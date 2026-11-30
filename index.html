@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.51">
+<meta name="app-version" content="2.52">
 <title>日記</title>
 <meta name="application-name" content="日記">
 <meta name="apple-mobile-web-app-title" content="日記">
@@ -136,6 +136,20 @@
   .backbtn:active { background: var(--card); }
   /* 操作系の要素はテキスト選択・コピー吹き出しを出さない（全アプリ共通ルール 2026-11-30）。読み物と入力・編集の面は対象外 */
   button, .popitem, .mfolderrow, .mrow, .memofolderrow, .mtagchip, .tdrow, .tdlistrow { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  /* モーション（v2.52）：署名は「日を開く」ページリフト（日記とメモの編集画面だけ）。タブ画面は従来のフェードのまま */
+  #view-entry.active, #view-memoedit.active { animation: pagein .28s cubic-bezier(.22,.9,.26,1); }
+  @keyframes pagein { from { opacity: 0; transform: translateY(16px); } }
+  /* 押下の手応え（丸ボタン系） */
+  #fab, .backbtn, .mroundbtn, .mcomposebtn, .qaadd { transition: transform .13s ease-out; }
+  .backbtn:active, .mroundbtn:active, .mcomposebtn:active { transform: scale(.92); }
+  .qaadd:active { transform: scale(.96); }
+  /* 保存して戻った先のカードが一度だけ静かに明るくなる */
+  .cardwrap.flash .card, .mnote.flash { animation: cardflash .8s ease-out; }
+  @keyframes cardflash { from { background: var(--card2); } }
+  @media (prefers-reduced-motion: reduce) {
+    .view.active, #view-entry.active, #view-memoedit.active, .cardwrap.flash .card, .mnote.flash { animation: none !important; }
+    #fab, .backbtn, .mroundbtn, .mcomposebtn, .qaadd { transition: none; }
+  }
   .iconbtn:active { background: var(--card); }
   .roundbtn {
     width: 46px; height: 46px; flex: none; border-radius: 50%;
@@ -1213,6 +1227,7 @@ window.addEventListener('scroll', ()=>{ if(navHealTimer) clearTimeout(navHealTim
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) setTimeout(healNav, 60); });
 document.addEventListener('touchstart', function(){}, { passive:true }); /* enables :active on iOS */
 const scrollSave={}, scrollWanted={};
+let flashEntryId=null, flashMemoId=null;
 function showView(v){
   if((currentView==='list' || currentView==='memolist') && v!==currentView){ scrollSave[currentView] = window.scrollY || 0; scrollWanted[currentView] = true; }
   if(currentView==='entry' && v!=='entry' && editing){ saveEdit(); }
@@ -1277,6 +1292,7 @@ function renderList(){
     html+=entryCardHTML(e);
   }
   $('listwrap').innerHTML=html;
+  if(flashEntryId){ const w=$('listwrap').querySelector('[data-eid="'+flashEntryId+'"]'); if(w) w.classList.add('flash'); flashEntryId=null; }
 }
 
 /* ================= calendar ================= */
@@ -1618,6 +1634,7 @@ function saveEdit(){
   const ntm=$('edittime').value || null;
   if(nt!==e.text || nd!==e.date || ntm!==e.time){
     e.text=nt; e.date=nd; e.time=ntm; e.updatedAt=Date.now();
+    flashEntryId=e.id;
     saveDB(); scheduleSync(); playSound('save');
   }
   editing=false;
@@ -2502,6 +2519,7 @@ function renderMemoList(){
     html+='<div class="mgrouphead"><span>'+memoMonthLabel(key)+'</span></div><div class="mnotecard">'+groups[key].map(m=> memoNoteRow(m, showFolder, isTrash)).join('')+'</div>';
   });
   el.innerHTML=html;
+  if(flashMemoId){ const w=el.querySelector('[data-id="'+flashMemoId+'"]'); if(w) w.classList.add('flash'); flashMemoId=null; }
   el.querySelectorAll('.mnote').forEach(b=>{
     let t=null;
     b.addEventListener('touchstart', ()=>{ t=setTimeout(()=>{ memoLpStamp=Date.now(); if(memoScope.kind==='trash') openTrashNoteMenu(b.dataset.id); else openMemoNoteMenu(b.dataset.id); }, 480); }, { passive:true });
@@ -2790,6 +2808,7 @@ function closeMemoEditor(){
     const hasImg=!!(ed && ed.querySelector('img'));
     if(m && !(m.body||'').trim() && !hasImg) deleteMemoById(memoEditId, !memoEditIsNew);
   }
+  if(memoEditId && memoById(memoEditId)) flashMemoId=memoEditId;
   memoEditId=null; memoEditIsNew=false;
   if(mWasNew) scrollWanted.memolist=false;
   memoBackFromEditor();
@@ -2945,7 +2964,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.51';
+const APP_VERSION='2.52';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
