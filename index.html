@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.52">
+<meta name="app-version" content="2.53">
 <title>日記</title>
 <meta name="application-name" content="日記">
 <meta name="apple-mobile-web-app-title" content="日記">
@@ -137,14 +137,14 @@
   /* 操作系の要素はテキスト選択・コピー吹き出しを出さない（全アプリ共通ルール 2026-11-30）。読み物と入力・編集の面は対象外 */
   button, .popitem, .mfolderrow, .mrow, .memofolderrow, .mtagchip, .tdrow, .tdlistrow { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   /* モーション（v2.52）：署名は「日を開く」ページリフト（日記とメモの編集画面だけ）。タブ画面は従来のフェードのまま */
-  #view-entry.active, #view-memoedit.active { animation: pagein .28s cubic-bezier(.22,.9,.26,1); }
-  @keyframes pagein { from { opacity: 0; transform: translateY(16px); } }
+  #view-entry.active, #view-memoedit.active { animation: pagein .34s cubic-bezier(.22,.9,.26,1); }
+  @keyframes pagein { from { opacity: 0; transform: translateY(56px); } }
   /* 押下の手応え（丸ボタン系） */
   #fab, .backbtn, .mroundbtn, .mcomposebtn, .qaadd { transition: transform .13s ease-out; }
-  .backbtn:active, .mroundbtn:active, .mcomposebtn:active { transform: scale(.92); }
+  .backbtn:active, .mroundbtn:active, .mcomposebtn:active { transform: scale(.90); }
   .qaadd:active { transform: scale(.96); }
   /* 保存して戻った先のカードが一度だけ静かに明るくなる */
-  .cardwrap.flash .card, .mnote.flash { animation: cardflash .8s ease-out; }
+  .cardwrap.flash .card, .mnote.flash { animation: cardflash 1.15s ease-out; }
   @keyframes cardflash { from { background: var(--card2); } }
   @media (prefers-reduced-motion: reduce) {
     .view.active, #view-entry.active, #view-memoedit.active, .cardwrap.flash .card, .mnote.flash { animation: none !important; }
@@ -2964,7 +2964,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.52';
+const APP_VERSION='2.53';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
