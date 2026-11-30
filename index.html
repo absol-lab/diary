@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.50.1">
+<meta name="app-version" content="2.51">
 <title>日記</title>
 <meta name="application-name" content="日記">
 <meta name="apple-mobile-web-app-title" content="日記">
@@ -134,6 +134,8 @@
   .backbtn { flex: 0 0 auto; width: 42px; height: 42px; border-radius: 50%; background: var(--card2); border: 1px solid var(--line); color: var(--text); display: inline-flex; align-items: center; justify-content: center; }
   .backbtn svg { width: 20px; height: 20px; }
   .backbtn:active { background: var(--card); }
+  /* 操作系の要素はテキスト選択・コピー吹き出しを出さない（全アプリ共通ルール 2026-11-30）。読み物と入力・編集の面は対象外 */
+  button, .popitem, .mfolderrow, .mrow, .memofolderrow, .mtagchip, .tdrow, .tdlistrow { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .iconbtn:active { background: var(--card); }
   .roundbtn {
     width: 46px; height: 46px; flex: none; border-radius: 50%;
@@ -2943,7 +2945,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.50.1';
+const APP_VERSION='2.51';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
