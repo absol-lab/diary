@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.54">
+<meta name="app-version" content="2.55">
 <title>日記</title>
 <meta name="application-name" content="日記">
 <meta name="apple-mobile-web-app-title" content="日記">
@@ -2969,25 +2969,33 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.54';
+const APP_VERSION='2.55';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
 function checkForUpdate(){
   if(location.hash && location.hash.indexOf('access_token')>=0){ splashGo(); return; } /* 認証戻りの時は触らない */
   try{
-    fetch(location.pathname+'?cv='+Date.now(), { cache:'no-store' })
+    fetch(location.pathname+'?cv='+Date.now(), { cache:'no-store', headers:{ 'Range':'bytes=0-4095' } })
       .then(r=>r.text())
       .then(t=>{
         const m=t.match(/name="app-version" content="([0-9.]+)"/);
-        if(!m) return;
+        if(!m){ splashGo(); return; }
         const latest=m[1];
-        if(latest===APP_VERSION){ splashGo(); return; }
-        let tried=null;
-        try{ tried=sessionStorage.getItem('diary.updateTried'); }catch(e){}
-        if(tried===latest) return; /* ループ防止：同じ版への再読み込みは1回だけ */
-        try{ sessionStorage.setItem('diary.updateTried', latest); }catch(e){}
-        location.replace(location.pathname+'?u='+Date.now());
+        if(latest===APP_VERSION){
+          try{ sessionStorage.removeItem('diary.updTo'); sessionStorage.removeItem('diary.updTry'); }catch(e){}
+          splashGo(); return;
+        }
+        if(editing){ splashGo(); return; } /* 編集中は再読み込みしない（次の定期確認で拾う） */
+        /* v2.55: 旧来の「同じ版は1回だけ」ガードは、再読み込みがキャッシュの旧版を掴むと
+           アプデが飲み込まれて二度と入らなかった。目標版と試行回数を記録し、
+           キャッシュを避けるURLで最大3回まで取り直す（Musilabo v3.231 と同じ仕組み）。 */
+        let to=null, tries=0;
+        try{ to=sessionStorage.getItem('diary.updTo'); tries=parseInt(sessionStorage.getItem('diary.updTry')||'0',10)||0; }catch(e){}
+        if(to===latest && tries>=3){ splashGo(); return; }
+        try{ sessionStorage.setItem('diary.updTo', latest); sessionStorage.setItem('diary.updTry', String(to===latest ? tries+1 : 1)); }catch(e){}
+        if(to===latest) location.replace(location.pathname+'?uv='+latest+'&try='+(tries+1));
+        else location.replace(location.pathname+'?u='+Date.now());
       })
       .catch(()=>{ splashGo(); });
   }catch(e){ splashGo(); }
@@ -3000,6 +3008,8 @@ document.addEventListener('visibilitychange', ()=>{
   /* 復帰時に取りに行く：裏で入った価格などを早く映す */
   if(!editing && canSync() && Date.now()-lastSyncAt>=30000) syncNow('foreground');
 });
+/* v2.55: 開いたままの間も3分ごとに新版を確認する（Musilabo v3.231 と同じ仕組み） */
+setInterval(()=>{ if(!document.hidden && !editing) checkForUpdate(); }, 3*60*1000);
 /* 開いている間の定期同期：外部の書き込み（価格など）を約1分で映す */
 setInterval(function(){
   if(document.hidden) return;
