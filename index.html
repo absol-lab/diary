@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.56">
+<meta name="app-version" content="2.57">
 <title>日記</title>
 <meta name="application-name" content="日記">
 <meta name="apple-mobile-web-app-title" content="日記">
@@ -762,32 +762,45 @@
   .sheetbtn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
   .yearitem { display: block; width: 100%; text-align: center; padding: 14px; font-size: calc(var(--fs) * 1.05); border-radius: 12px; }
   .yearitem.on { background: var(--card); font-weight: 700; }
-  /* ---------- home (生活ハブの玄関, v2.56) ---------- */
-  #view-home { background: #d9d6cd; color: #33322b; }
+  /* ---------- home (生活ハブの玄関, v2.56 / 色味と音声は v2.57) ---------- */
+  /* v2.57: 色味を「いつもの茶色と金」に。実値は図鑑 Arcanum のデフォルト
+     テーマ wood-wenge（ライブ v5.82.252 の :root[data-theme="wood-wenge"]、
+     本アプリの body[data-theme="wood-wenge"] と同値）から採取して移植：
+       --bg #100d0a / --bg2 #1b1611 / --card #211b15 / --card2 #2f261e /
+       --text #f3eee7 / --muted #c2ab8e / --accent #ddb55f /
+       --line #3d3227 / --lineStrong #ad8d66
+     部屋イラスト自体の色は変えず、UI の地・カード・文字・差し色だけを寄せる。
+     影色と時計プレートの地は --bg2 の実値から起こした rgba。 */
+  #view-home {
+    --hv-bg:#100d0a; --hv-bg2:#1b1611; --hv-card:#211b15; --hv-card2:#2f261e;
+    --hv-text:#f3eee7; --hv-muted:#c2ab8e; --hv-accent:#ddb55f;
+    --hv-line:#3d3227; --hv-line-strong:#ad8d66; --hv-shadow:rgba(0,0,0,.5);
+    background: var(--hv-bg); color: var(--hv-text);
+  }
   .hv-col { max-width: 430px; margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px 120px; font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif; font-size: 15px; line-height: 1.55; }
   .hv-dot { font-family: "DotGothic16", "Hiragino Kaku Gothic ProN", sans-serif; }
   .hv-col button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .hv-card { background: #efeee9; border: 2px solid #4a4a44; box-shadow: 7px 7px 0 #aeaba0; padding: 16px 16px 18px; margin-bottom: 22px; }
+  .hv-card { background: var(--hv-card); border: 2px solid var(--hv-line-strong); box-shadow: 7px 7px 0 var(--hv-shadow); padding: 16px 16px 18px; margin-bottom: 22px; }
   .hv-name-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   .hv-nm { font-size: 24px; letter-spacing: .04em; }
-  .hv-st { color: #6d6a5e; font-size: 14px; }
-  .hv-sq { font-size: 11px; }
-  .hv-date { color: #6d6a5e; font-size: 14px; margin: 2px 0 14px; letter-spacing: .06em; }
+  .hv-st { color: var(--hv-muted); font-size: 14px; }
+  .hv-sq { font-size: 11px; color: var(--hv-accent); }
+  .hv-date { color: var(--hv-muted); font-size: 14px; margin: 2px 0 14px; letter-spacing: .06em; }
   .hv-stat { display: flex; align-items: center; gap: 14px; padding: 5px 0; }
-  .hv-label { flex: 0 0 108px; background: #c7c4b9; border: 2px solid #a9a69b; text-align: center; font-size: 15px; padding: 5px 0 6px; letter-spacing: .08em; }
+  .hv-label { flex: 0 0 108px; background: var(--hv-card2); border: 2px solid var(--hv-line-strong); text-align: center; font-size: 15px; padding: 5px 0 6px; letter-spacing: .08em; }
   .hv-val { font-size: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .hv-sub { color: #6d6a5e; font-size: 14px; }
+  .hv-sub { color: var(--hv-muted); font-size: 14px; }
   .hv-big { font-size: 22px; }
-  .hv-count { color: #8a4b2a; }
+  .hv-count { color: var(--hv-accent); }
   .hv-room-card { padding: 10px; }
   .hv-room-wrap { position: relative; cursor: pointer; -webkit-touch-callout: none; user-select: none; }
   .hv-room-wrap:active .hv-room { filter: brightness(.97); }
-  .hv-room { width: 100%; display: block; border: 2px solid #4a4a44; }
-  .hv-clock { position: absolute; right: 10px; bottom: 10px; background: rgba(239,238,233,.94); border: 2px solid #4a4a44; padding: 5px 12px 7px; text-align: right; line-height: 1.15; }
+  .hv-room { width: 100%; display: block; border: 2px solid var(--hv-line-strong); }
+  .hv-clock { position: absolute; right: 10px; bottom: 10px; background: rgba(27,22,17,.92); border: 2px solid var(--hv-line-strong); padding: 5px 12px 7px; text-align: right; line-height: 1.15; }
   .hv-ct { font-size: 26px; letter-spacing: .03em; }
   .hv-ct small { font-size: 13px; margin-right: 4px; }
-  .hv-cd { font-size: 13px; color: #6d6a5e; display: flex; gap: 7px; align-items: center; justify-content: flex-end; }
-  .hv-dow { background: #55534b; color: #f2f1ec; padding: 0 7px; font-size: 12px; }
+  .hv-cd { font-size: 13px; color: var(--hv-muted); display: flex; gap: 7px; align-items: center; justify-content: flex-end; }
+  .hv-dow { background: var(--hv-accent); color: var(--hv-bg); padding: 0 7px; font-size: 12px; }
   .hv-pos { position: absolute; left: 47.4%; bottom: 11%; height: 65%; aspect-ratio: 816 / 1477; transform: translateX(-50%); transform-origin: 50% 100%; pointer-events: none; }
   .hv-idle { display: block; position: relative; height: 100%; transform-origin: 50% 100%; animation: hvIdle 8s ease-in-out infinite; }
   .hv-idle img { display: block; height: 100%; width: auto; }
@@ -801,27 +814,37 @@
   @keyframes hvFacesReact { 0%{ transform: translate(0,0) rotate(0deg); } 30%{ transform: translate(-2.5px,0) rotate(-.6deg); } 65%{ transform: translate(1px,0) rotate(.25deg); } 100%{ transform: translate(0,0) rotate(0deg); } }
   @media (prefers-reduced-motion: reduce){ .hv-idle, .hv-faces, .hv-pos.react, .hv-pos.react .hv-faces { animation: none; } }
   .hv-room-foot { display: flex; align-items: center; gap: 10px; padding: 12px 2px 2px; }
-  .hv-plate { background: #55534b; color: #f2f1ec; font-size: 16px; letter-spacing: .1em; padding: 6px 18px 7px; }
-  .hv-hint { color: #6d6a5e; font-size: 12px; }
-  .hv-from { color: #6d6a5e; font-size: 14px; letter-spacing: .1em; margin: 0 0 6px; }
+  .hv-plate { background: var(--hv-accent); color: var(--hv-bg); font-size: 16px; letter-spacing: .1em; padding: 6px 18px 7px; }
+  .hv-hint { color: var(--hv-muted); font-size: 12px; }
+  .hv-from-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; }
+  .hv-from { color: var(--hv-muted); font-size: 14px; letter-spacing: .1em; margin: 0; }
+  .hv-speak { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; border: 2px solid var(--hv-line-strong); color: var(--hv-accent); padding: 4px 11px 5px; font-size: 13px; letter-spacing: .06em; -webkit-touch-callout: none; user-select: none; }
+  .hv-speak svg { width: 16px; height: 16px; display: block; }
+  .hv-speak.on { background: var(--hv-accent); color: var(--hv-bg); }
+  /* .hv-col button のリセット（background:none / border:none）が .hv-mod /
+     .hv-speak より詳細度で勝ってカードの地と枠を消していたので、ここで再宣言する
+     （v2.56 からあった cascade の不具合。暗い地では箱が消えて見えるため v2.57 で修正） */
+  .hv-col button.hv-mod { background: var(--hv-card); border: 2px solid var(--hv-line-strong); }
+  .hv-col button.hv-speak { border: 2px solid var(--hv-line-strong); }
+  .hv-col button.hv-speak.on { background: var(--hv-accent); color: var(--hv-bg); }
   .hv-hito { font-size: 19px; line-height: 1.75; letter-spacing: .02em; min-height: 3.5em; margin: 0; }
-  .hv-key { background: linear-gradient(transparent 62%, #ddd6a8 62%); padding: 0 2px; }
-  .hv-plan { border-top: 2px solid #c9c6ba; margin-top: 14px; padding-top: 12px; display: flex; gap: 14px; }
+  .hv-key { background: linear-gradient(transparent 62%, rgba(221,181,95,.42) 62%); padding: 0 2px; }
+  .hv-plan { border-top: 2px solid var(--hv-line); margin-top: 14px; padding-top: 12px; display: flex; gap: 14px; }
   .hv-plan-title { flex: 0 0 auto; font-size: 15px; padding-top: 1px; }
-  .hv-plan-list { list-style: none; margin: 0; padding: 0; color: #55534a; font-size: 14.5px; }
+  .hv-plan-list { list-style: none; margin: 0; padding: 0; color: var(--hv-muted); font-size: 14.5px; }
   .hv-plan-list li { padding: 1.5px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hv-when { color: #33322b; margin-right: 8px; }
+  .hv-when { color: var(--hv-text); margin-right: 8px; }
   .hv-sec { font-size: 21px; letter-spacing: .08em; margin: 26px 2px 14px; font-weight: 400; }
   .hv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 8px; }
-  .hv-mod { background: #efeee9; border: 2px solid #4a4a44; box-shadow: 5px 5px 0 #aeaba0; padding: 14px; display: flex; gap: 12px; align-items: flex-start; text-align: left; width: 100%; min-height: 92px; text-decoration: none; color: #33322b; -webkit-touch-callout: none; user-select: none; transition: transform .06s ease, box-shadow .06s ease; box-sizing: border-box; }
-  .hv-mod:active { transform: translate(2px,2px); box-shadow: 3px 3px 0 #aeaba0; }
+  .hv-mod { background: var(--hv-card); border: 2px solid var(--hv-line-strong); box-shadow: 5px 5px 0 var(--hv-shadow); padding: 14px; display: flex; gap: 12px; align-items: flex-start; text-align: left; width: 100%; min-height: 92px; text-decoration: none; color: var(--hv-text); -webkit-touch-callout: none; user-select: none; transition: transform .06s ease, box-shadow .06s ease; box-sizing: border-box; }
+  .hv-mod:active { transform: translate(2px,2px); box-shadow: 3px 3px 0 var(--hv-shadow); }
   .hv-ic { flex: 0 0 34px; margin-top: 2px; }
   .hv-tx { min-width: 0; display: block; }
   .hv-mnm { font-size: 18px; letter-spacing: .05em; white-space: nowrap; display: block; }
-  .hv-ds { color: #6d6a5e; font-size: 12.5px; line-height: 1.5; margin-top: 2px; display: block; }
-  .hv-ds b { color: #33322b; font-weight: 600; }
-  .hv-soon .hv-mnm { color: #6d6a5e; }
-  .hv-toast { position: fixed; left: 50%; transform: translate(-50%, 16px); bottom: 110px; background: #55534b; color: #f2f1ec; border: 2px solid #4a4a44; box-shadow: 4px 4px 0 rgba(0,0,0,.18); padding: 9px 16px; font-size: 14.5px; letter-spacing: .03em; opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; max-width: 88vw; text-align: center; z-index: 60; }
+  .hv-ds { color: var(--hv-muted); font-size: 12.5px; line-height: 1.5; margin-top: 2px; display: block; }
+  .hv-ds b { color: var(--hv-text); font-weight: 600; }
+  .hv-soon .hv-mnm { color: var(--hv-muted); }
+  .hv-toast { position: fixed; left: 50%; transform: translate(-50%, 16px); bottom: 110px; background: var(--hv-card2); color: var(--hv-text); border: 2px solid var(--hv-line-strong); box-shadow: 4px 4px 0 rgba(0,0,0,.35); padding: 9px 16px; font-size: 14.5px; letter-spacing: .03em; opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; max-width: 88vw; text-align: center; z-index: 60; }
   .hv-toast.show { opacity: 1; transform: translate(-50%, 0); }
   @media (prefers-reduced-motion: reduce){ .hv-toast { transition: none; } .hv-mod { transition: none; } }
 </style>
@@ -877,7 +900,10 @@
       </section>
 
       <section class="hv-card" aria-label="ひとこと">
-        <p class="hv-from hv-dot">Human Voyager からのひとこと</p>
+        <div class="hv-from-row">
+          <p class="hv-from hv-dot">Human Voyager からのひとこと</p>
+          <button type="button" class="hv-speak hv-dot" id="hvSpeakBtn" onclick="hvSpeak(true)" aria-label="ひとことを読み上げる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.6V5.4L7.5 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.2 9.4a3.8 3.8 0 010 5.2"/><path d="M17.6 7a7.2 7.2 0 010 10"/></svg>よむ</button>
+        </div>
         <p class="hv-hito hv-dot" id="hvHitokoto"></p>
         <div class="hv-plan" id="hvPlan" style="display:none">
           <span class="hv-plan-title hv-dot">近日の予定</span>
@@ -3094,7 +3120,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.56';
+const APP_VERSION='2.57';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -4707,7 +4733,9 @@ document.addEventListener('pointerup', function () {
    世界観は試作 Space「生活アプリ ホーム試作」の移植。天気・歩数など
    実データ源のない項目は置かない（モックで誤魔化さない）。
    表示する数字は全て実状態：共テまでの日数（東京時間で計算）、
-   今日の日記の有無、Todo の期限と件数、メモ件数、今月の記入日数。 */
+   今日の日記の有無、Todo の期限と件数、メモ件数、今月の記入日数。
+   v2.57：色味を図鑑 wood-wenge の茶色と金へ（CSS 側コメント参照）、
+   ひとことの音声読み上げ（Web Speech API）を追加。 */
 function hvPad(n){ return (n<10?'0':'')+n; }
 function hvExamDays(){
   const parts=new Intl.DateTimeFormat('en-CA',{ timeZone:'Asia/Tokyo', year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(new Date());
@@ -4757,6 +4785,7 @@ function hvNextLine(){
   if(!hvLines.length) return;
   hvLineIdx=(hvLineIdx+1)%hvLines.length;
   $('hvHitokoto').innerHTML=hvLines[hvLineIdx];
+  hvSpeak(false); /* v2.57: 切替後の新しいひとことを読み上げる（中で前の発話を cancel する） */
   const pos=$('hvPos'); if(!pos) return;
   pos.classList.remove('react'); void pos.offsetWidth; pos.classList.add('react');
 }
@@ -4768,17 +4797,17 @@ function hvRenderPlan(){
   box.style.display='';
 }
 const HV_ICONS={
-  diary:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="2" y="2" width="5" height="1"/><rect x="9" y="2" width="5" height="1"/><rect x="2" y="13" width="5" height="1"/><rect x="9" y="13" width="5" height="1"/><rect x="1" y="3" width="1" height="10"/><rect x="14" y="3" width="1" height="10"/><rect x="7" y="3" width="2" height="10"/><rect x="4" y="6" width="2" height="1"/><rect x="10" y="6" width="2" height="1"/></g></svg>',
-  cal:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="2" y="2" width="12" height="1"/><rect x="2" y="13" width="12" height="1"/><rect x="2" y="3" width="1" height="10"/><rect x="13" y="3" width="1" height="10"/><rect x="2" y="5" width="12" height="1"/><rect x="5" y="8" width="2" height="2"/><rect x="9" y="8" width="2" height="2"/><rect x="5" y="11" width="2" height="2"/><rect x="9" y="11" width="2" height="2"/></g></svg>',
-  todo:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="2" y="2" width="12" height="1"/><rect x="2" y="13" width="12" height="1"/><rect x="2" y="3" width="1" height="10"/><rect x="13" y="3" width="1" height="10"/><rect x="4" y="8" width="2" height="2"/><rect x="6" y="10" width="2" height="2"/><rect x="8" y="8" width="2" height="2"/><rect x="10" y="6" width="2" height="2"/></g></svg>',
-  memo:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="3" y="1" width="10" height="1"/><rect x="3" y="14" width="10" height="1"/><rect x="2" y="2" width="1" height="12"/><rect x="13" y="2" width="1" height="12"/><rect x="5" y="5" width="6" height="1"/><rect x="5" y="8" width="6" height="1"/><rect x="5" y="11" width="4" height="1"/></g></svg>',
-  set:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="7" y="1" width="2" height="3"/><rect x="7" y="12" width="2" height="3"/><rect x="1" y="7" width="3" height="2"/><rect x="12" y="7" width="3" height="2"/><rect x="3" y="3" width="2" height="2"/><rect x="11" y="3" width="2" height="2"/><rect x="3" y="11" width="2" height="2"/><rect x="11" y="11" width="2" height="2"/><rect x="6" y="6" width="4" height="4"/></g></svg>',
-  zukan:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="2" y="1" width="12" height="1"/><rect x="2" y="14" width="12" height="1"/><rect x="1" y="2" width="1" height="12"/><rect x="14" y="2" width="1" height="12"/><rect x="4" y="10" width="2" height="1"/><rect x="6" y="9" width="2" height="1"/><rect x="8" y="10" width="2" height="1"/><rect x="10" y="8" width="2" height="2"/><rect x="4" y="4" width="2" height="2"/></g></svg>',
-  music:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="6" y="2" width="2" height="8"/><rect x="8" y="1" width="6" height="1"/><rect x="13" y="2" width="1" height="7"/><rect x="3" y="10" width="4" height="1"/><rect x="2" y="11" width="2" height="3"/><rect x="6" y="11" width="1" height="3"/><rect x="4" y="14" width="3" height="1"/><rect x="10" y="9" width="4" height="1"/><rect x="9" y="10" width="2" height="3"/><rect x="13" y="10" width="1" height="3"/><rect x="11" y="13" width="3" height="1"/></g></svg>',
-  study:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="9" y="1" width="2" height="2"/><rect x="8" y="3" width="2" height="2"/><rect x="7" y="5" width="2" height="2"/><rect x="6" y="7" width="2" height="2"/><rect x="5" y="9" width="2" height="2"/><rect x="4" y="11" width="2" height="2"/><rect x="2" y="13" width="3" height="2"/><rect x="5" y="13" width="1" height="1"/><rect x="11" y="3" width="3" height="1"/><rect x="13" y="4" width="1" height="3"/></g></svg>',
-  bkm:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="4" y="1" width="8" height="1"/><rect x="4" y="2" width="1" height="12"/><rect x="11" y="2" width="1" height="12"/><rect x="5" y="9" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="11" width="2" height="1"/><rect x="9" y="10" width="1" height="1"/><rect x="10" y="9" width="1" height="1"/></g></svg>',
-  money:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="2" y="4" width="12" height="1"/><rect x="2" y="12" width="12" height="1"/><rect x="1" y="5" width="1" height="7"/><rect x="14" y="5" width="1" height="7"/><rect x="2" y="7" width="12" height="1"/><rect x="11" y="9" width="2" height="2"/></g></svg>',
-  work:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="6" y="1" width="4" height="1"/><rect x="4" y="2" width="8" height="1"/><rect x="3" y="3" width="2" height="1"/><rect x="11" y="3" width="2" height="1"/><rect x="2" y="4" width="1" height="8"/><rect x="13" y="4" width="1" height="8"/><rect x="3" y="12" width="2" height="1"/><rect x="11" y="12" width="2" height="1"/><rect x="4" y="13" width="8" height="1"/><rect x="6" y="14" width="4" height="1"/><rect x="7" y="7" width="2" height="2"/><rect x="7" y="5" width="1" height="2"/><rect x="8" y="7" width="3" height="1"/></g></svg>'
+  diary:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#ad8d66"><rect x="2" y="2" width="5" height="1"/><rect x="9" y="2" width="5" height="1"/><rect x="2" y="13" width="5" height="1"/><rect x="9" y="13" width="5" height="1"/><rect x="1" y="3" width="1" height="10"/><rect x="14" y="3" width="1" height="10"/><rect x="7" y="3" width="2" height="10"/><rect x="4" y="6" width="2" height="1"/><rect x="10" y="6" width="2" height="1"/></g></svg>',
+  cal:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#ad8d66"><rect x="2" y="2" width="12" height="1"/><rect x="2" y="13" width="12" height="1"/><rect x="2" y="3" width="1" height="10"/><rect x="13" y="3" width="1" height="10"/><rect x="2" y="5" width="12" height="1"/><rect x="5" y="8" width="2" height="2"/><rect x="9" y="8" width="2" height="2"/><rect x="5" y="11" width="2" height="2"/><rect x="9" y="11" width="2" height="2"/></g></svg>',
+  todo:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#ad8d66"><rect x="2" y="2" width="12" height="1"/><rect x="2" y="13" width="12" height="1"/><rect x="2" y="3" width="1" height="10"/><rect x="13" y="3" width="1" height="10"/><rect x="4" y="8" width="2" height="2"/><rect x="6" y="10" width="2" height="2"/><rect x="8" y="8" width="2" height="2"/><rect x="10" y="6" width="2" height="2"/></g></svg>',
+  memo:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#ad8d66"><rect x="3" y="1" width="10" height="1"/><rect x="3" y="14" width="10" height="1"/><rect x="2" y="2" width="1" height="12"/><rect x="13" y="2" width="1" height="12"/><rect x="5" y="5" width="6" height="1"/><rect x="5" y="8" width="6" height="1"/><rect x="5" y="11" width="4" height="1"/></g></svg>',
+  set:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#ad8d66"><rect x="7" y="1" width="2" height="3"/><rect x="7" y="12" width="2" height="3"/><rect x="1" y="7" width="3" height="2"/><rect x="12" y="7" width="3" height="2"/><rect x="3" y="3" width="2" height="2"/><rect x="11" y="3" width="2" height="2"/><rect x="3" y="11" width="2" height="2"/><rect x="11" y="11" width="2" height="2"/><rect x="6" y="6" width="4" height="4"/></g></svg>',
+  zukan:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#ad8d66"><rect x="2" y="1" width="12" height="1"/><rect x="2" y="14" width="12" height="1"/><rect x="1" y="2" width="1" height="12"/><rect x="14" y="2" width="1" height="12"/><rect x="4" y="10" width="2" height="1"/><rect x="6" y="9" width="2" height="1"/><rect x="8" y="10" width="2" height="1"/><rect x="10" y="8" width="2" height="2"/><rect x="4" y="4" width="2" height="2"/></g></svg>',
+  music:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#ad8d66"><rect x="6" y="2" width="2" height="8"/><rect x="8" y="1" width="6" height="1"/><rect x="13" y="2" width="1" height="7"/><rect x="3" y="10" width="4" height="1"/><rect x="2" y="11" width="2" height="3"/><rect x="6" y="11" width="1" height="3"/><rect x="4" y="14" width="3" height="1"/><rect x="10" y="9" width="4" height="1"/><rect x="9" y="10" width="2" height="3"/><rect x="13" y="10" width="1" height="3"/><rect x="11" y="13" width="3" height="1"/></g></svg>',
+  study:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#ad8d66"><rect x="9" y="1" width="2" height="2"/><rect x="8" y="3" width="2" height="2"/><rect x="7" y="5" width="2" height="2"/><rect x="6" y="7" width="2" height="2"/><rect x="5" y="9" width="2" height="2"/><rect x="4" y="11" width="2" height="2"/><rect x="2" y="13" width="3" height="2"/><rect x="5" y="13" width="1" height="1"/><rect x="11" y="3" width="3" height="1"/><rect x="13" y="4" width="1" height="3"/></g></svg>',
+  bkm:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#ad8d66"><rect x="4" y="1" width="8" height="1"/><rect x="4" y="2" width="1" height="12"/><rect x="11" y="2" width="1" height="12"/><rect x="5" y="9" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="11" width="2" height="1"/><rect x="9" y="10" width="1" height="1"/><rect x="10" y="9" width="1" height="1"/></g></svg>',
+  money:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#ad8d66"><rect x="2" y="4" width="12" height="1"/><rect x="2" y="12" width="12" height="1"/><rect x="1" y="5" width="1" height="7"/><rect x="14" y="5" width="1" height="7"/><rect x="2" y="7" width="12" height="1"/><rect x="11" y="9" width="2" height="2"/></g></svg>',
+  work:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#ad8d66"><rect x="6" y="1" width="4" height="1"/><rect x="4" y="2" width="8" height="1"/><rect x="3" y="3" width="2" height="1"/><rect x="11" y="3" width="2" height="1"/><rect x="2" y="4" width="1" height="8"/><rect x="13" y="4" width="1" height="8"/><rect x="3" y="12" width="2" height="1"/><rect x="11" y="12" width="2" height="1"/><rect x="4" y="13" width="8" height="1"/><rect x="6" y="14" width="4" height="1"/><rect x="7" y="7" width="2" height="2"/><rect x="7" y="5" width="1" height="2"/><rect x="8" y="7" width="3" height="1"/></g></svg>'
 };
 function hvRenderGrid(wrote, days){
   const g=$('hvGrid'); if(!g) return;
@@ -4807,12 +4836,48 @@ function hvRenderGrid(wrote, days){
   }).join('');
 }
 let hvToastTimer=null;
-function hvSoon(name){
+function hvToastMsg(msg){
   const t=$('hvToast'); if(!t) return;
-  t.textContent=name+'はまだ作ってる途中。できたらここに並ぶよ。';
+  t.textContent=msg;
   t.classList.add('show');
   if(hvToastTimer) clearTimeout(hvToastTimer);
   hvToastTimer=setTimeout(()=>{ t.classList.remove('show'); }, 2600);
+}
+function hvSoon(name){
+  hvToastMsg(name+'はまだ作ってる途中。できたらここに並ぶよ。');
+}
+/* ---- 音声読み上げ（v2.57）: Web Speech API（speechSynthesis）。
+   音声ファイルは持たない。ひとことは実状態で動的に変わるため、その時点で
+   画面に出ている文をそのまま読む。声質・声の種類は端末依存で、アプリ側から
+   口調は指定できない（ja-JP の音声を優先選択し、rate/pitch だけ渡す）。
+   iOS はユーザー操作起点でないと発話できないので自動再生はしない：
+   発話は「よむ」ボタンか Voyager タップ（＝ひとこと切替）の流れでのみ行う。 */
+let hvSpeakSeq=0;
+function hvSetSpeaking(on){
+  const b=$('hvSpeakBtn'); if(b) b.classList.toggle('on', !!on);
+}
+function hvSpeak(fromBtn){
+  const ss=window.speechSynthesis;
+  if(!ss || typeof SpeechSynthesisUtterance==='undefined'){
+    if(fromBtn) hvToastMsg('この端末では読み上げが使えないみたい');
+    return;
+  }
+  const el=$('hvHitokoto'); if(!el) return;
+  const text=el.textContent.replace(/\s+/g,' ').trim();
+  if(!text) return;
+  const seq=++hvSpeakSeq;
+  if(ss.speaking || ss.pending) ss.cancel(); /* 前の発話は必ず止めてから話す */
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang='ja-JP'; u.rate=0.98; u.pitch=1.0;
+  try{
+    const vs=ss.getVoices ? ss.getVoices() : [];
+    const jv=vs.find(v=>/^ja[-_]JP$/i.test(v.lang)) || vs.find(v=>/^ja/i.test(v.lang));
+    if(jv) u.voice=jv;
+  }catch(e){}
+  u.onend=()=>{ if(seq===hvSpeakSeq) hvSetSpeaking(false); };
+  u.onerror=()=>{ if(seq===hvSpeakSeq) hvSetSpeaking(false); };
+  hvSetSpeaking(true);
+  ss.speak(u);
 }
 function renderHome(){
   hvTick();
