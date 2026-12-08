@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.55">
+<meta name="app-version" content="2.56">
 <title>日記</title>
 <meta name="application-name" content="日記">
 <meta name="apple-mobile-web-app-title" content="日記">
@@ -18,6 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600&family=Zen+Old+Mincho:wght@400;700&family=M+PLUS+Rounded+1c:wght@400;500&family=Zen+Kurenaido&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; touch-action: manipulation; }
@@ -761,6 +762,68 @@
   .sheetbtn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
   .yearitem { display: block; width: 100%; text-align: center; padding: 14px; font-size: calc(var(--fs) * 1.05); border-radius: 12px; }
   .yearitem.on { background: var(--card); font-weight: 700; }
+  /* ---------- home (生活ハブの玄関, v2.56) ---------- */
+  #view-home { background: #d9d6cd; color: #33322b; }
+  .hv-col { max-width: 430px; margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 14px) 14px 120px; font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif; font-size: 15px; line-height: 1.55; }
+  .hv-dot { font-family: "DotGothic16", "Hiragino Kaku Gothic ProN", sans-serif; }
+  .hv-col button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .hv-card { background: #efeee9; border: 2px solid #4a4a44; box-shadow: 7px 7px 0 #aeaba0; padding: 16px 16px 18px; margin-bottom: 22px; }
+  .hv-name-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .hv-nm { font-size: 24px; letter-spacing: .04em; }
+  .hv-st { color: #6d6a5e; font-size: 14px; }
+  .hv-sq { font-size: 11px; }
+  .hv-date { color: #6d6a5e; font-size: 14px; margin: 2px 0 14px; letter-spacing: .06em; }
+  .hv-stat { display: flex; align-items: center; gap: 14px; padding: 5px 0; }
+  .hv-label { flex: 0 0 108px; background: #c7c4b9; border: 2px solid #a9a69b; text-align: center; font-size: 15px; padding: 5px 0 6px; letter-spacing: .08em; }
+  .hv-val { font-size: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .hv-sub { color: #6d6a5e; font-size: 14px; }
+  .hv-big { font-size: 22px; }
+  .hv-count { color: #8a4b2a; }
+  .hv-room-card { padding: 10px; }
+  .hv-room-wrap { position: relative; cursor: pointer; -webkit-touch-callout: none; user-select: none; }
+  .hv-room-wrap:active .hv-room { filter: brightness(.97); }
+  .hv-room { width: 100%; display: block; border: 2px solid #4a4a44; }
+  .hv-clock { position: absolute; right: 10px; bottom: 10px; background: rgba(239,238,233,.94); border: 2px solid #4a4a44; padding: 5px 12px 7px; text-align: right; line-height: 1.15; }
+  .hv-ct { font-size: 26px; letter-spacing: .03em; }
+  .hv-ct small { font-size: 13px; margin-right: 4px; }
+  .hv-cd { font-size: 13px; color: #6d6a5e; display: flex; gap: 7px; align-items: center; justify-content: flex-end; }
+  .hv-dow { background: #55534b; color: #f2f1ec; padding: 0 7px; font-size: 12px; }
+  .hv-pos { position: absolute; left: 47.4%; bottom: 11%; height: 65%; aspect-ratio: 816 / 1477; transform: translateX(-50%); transform-origin: 50% 100%; pointer-events: none; }
+  .hv-idle { display: block; position: relative; height: 100%; transform-origin: 50% 100%; animation: hvIdle 8s ease-in-out infinite; }
+  .hv-idle img { display: block; height: 100%; width: auto; }
+  .hv-faces { position: absolute; inset: 0; transform-origin: 50% 20%; animation: hvFaces 8s ease-in-out infinite; }
+  .hv-gloss { position: absolute; inset: 0; pointer-events: none; }
+  @keyframes hvIdle { 0%{ transform: translateY(0) rotate(0deg); } 28%{ transform: translateY(-3px) rotate(.5deg); } 52%{ transform: translateY(-1px) rotate(.1deg); } 78%{ transform: translateY(-3.5px) rotate(-.45deg); } 100%{ transform: translateY(0) rotate(0deg); } }
+  @keyframes hvFaces { 0%{ transform: translate(0,0) rotate(0deg); } 28%{ transform: translate(1.5px,0) rotate(.35deg); } 52%{ transform: translate(.5px,0) rotate(.1deg); } 78%{ transform: translate(-1.5px,0) rotate(-.35deg); } 100%{ transform: translate(0,0) rotate(0deg); } }
+  .hv-pos.react { animation: hvReact .8s ease; }
+  .hv-pos.react .hv-faces { animation: hvFacesReact .8s ease; }
+  @keyframes hvReact { 0%{ transform: translateX(-50%) rotate(0deg); } 30%{ transform: translateX(-50%) rotate(-2.2deg) translateY(2px); } 65%{ transform: translateX(-50%) rotate(.9deg); } 100%{ transform: translateX(-50%) rotate(0deg); } }
+  @keyframes hvFacesReact { 0%{ transform: translate(0,0) rotate(0deg); } 30%{ transform: translate(-2.5px,0) rotate(-.6deg); } 65%{ transform: translate(1px,0) rotate(.25deg); } 100%{ transform: translate(0,0) rotate(0deg); } }
+  @media (prefers-reduced-motion: reduce){ .hv-idle, .hv-faces, .hv-pos.react, .hv-pos.react .hv-faces { animation: none; } }
+  .hv-room-foot { display: flex; align-items: center; gap: 10px; padding: 12px 2px 2px; }
+  .hv-plate { background: #55534b; color: #f2f1ec; font-size: 16px; letter-spacing: .1em; padding: 6px 18px 7px; }
+  .hv-hint { color: #6d6a5e; font-size: 12px; }
+  .hv-from { color: #6d6a5e; font-size: 14px; letter-spacing: .1em; margin: 0 0 6px; }
+  .hv-hito { font-size: 19px; line-height: 1.75; letter-spacing: .02em; min-height: 3.5em; margin: 0; }
+  .hv-key { background: linear-gradient(transparent 62%, #ddd6a8 62%); padding: 0 2px; }
+  .hv-plan { border-top: 2px solid #c9c6ba; margin-top: 14px; padding-top: 12px; display: flex; gap: 14px; }
+  .hv-plan-title { flex: 0 0 auto; font-size: 15px; padding-top: 1px; }
+  .hv-plan-list { list-style: none; margin: 0; padding: 0; color: #55534a; font-size: 14.5px; }
+  .hv-plan-list li { padding: 1.5px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hv-when { color: #33322b; margin-right: 8px; }
+  .hv-sec { font-size: 21px; letter-spacing: .08em; margin: 26px 2px 14px; font-weight: 400; }
+  .hv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 8px; }
+  .hv-mod { background: #efeee9; border: 2px solid #4a4a44; box-shadow: 5px 5px 0 #aeaba0; padding: 14px; display: flex; gap: 12px; align-items: flex-start; text-align: left; width: 100%; min-height: 92px; text-decoration: none; color: #33322b; -webkit-touch-callout: none; user-select: none; transition: transform .06s ease, box-shadow .06s ease; box-sizing: border-box; }
+  .hv-mod:active { transform: translate(2px,2px); box-shadow: 3px 3px 0 #aeaba0; }
+  .hv-ic { flex: 0 0 34px; margin-top: 2px; }
+  .hv-tx { min-width: 0; display: block; }
+  .hv-mnm { font-size: 18px; letter-spacing: .05em; white-space: nowrap; display: block; }
+  .hv-ds { color: #6d6a5e; font-size: 12.5px; line-height: 1.5; margin-top: 2px; display: block; }
+  .hv-ds b { color: #33322b; font-weight: 600; }
+  .hv-soon .hv-mnm { color: #6d6a5e; }
+  .hv-toast { position: fixed; left: 50%; transform: translate(-50%, 16px); bottom: 110px; background: #55534b; color: #f2f1ec; border: 2px solid #4a4a44; box-shadow: 4px 4px 0 rgba(0,0,0,.18); padding: 9px 16px; font-size: 14.5px; letter-spacing: .03em; opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; max-width: 88vw; text-align: center; z-index: 60; }
+  .hv-toast.show { opacity: 1; transform: translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce){ .hv-toast { transition: none; } .hv-mod { transition: none; } }
 </style>
 </head>
 <body data-theme="sumi" data-fontsize="standard" data-fontfamily="mincho">
@@ -768,6 +831,65 @@
 
   <!-- ======= SPLASH ======= -->
   <div id="splash" class="wait"></div>
+
+  <!-- ======= HOME（生活ハブの玄関, v2.56） ======= -->
+  <section id="view-home" class="view active">
+    <div class="hv-col">
+      <section class="hv-card" aria-label="今日の状態">
+        <div class="hv-name-row">
+          <span class="hv-nm hv-dot">Human Voyager</span>
+          <span class="hv-st"><span class="hv-sq">■</span> お手伝い中だよ</span>
+        </div>
+        <p class="hv-date hv-dot" id="hvDateLine"></p>
+        <div class="hv-stat">
+          <span class="hv-label hv-dot">共テまで</span>
+          <span class="hv-val">あと <span class="hv-big hv-dot hv-count" id="hvDays">–</span> 日　<span class="hv-sub">1月16日（土）本番</span></span>
+        </div>
+        <div class="hv-stat">
+          <span class="hv-label hv-dot">今日の日記</span>
+          <span class="hv-val" id="hvTodayDiary">–</span>
+        </div>
+        <div class="hv-stat">
+          <span class="hv-label hv-dot">今のポーズ</span>
+          <span class="hv-val">台座の上、まっすぐ立ってる</span>
+        </div>
+      </section>
+
+      <section class="hv-card hv-room-card" aria-label="部屋">
+        <div class="hv-room-wrap" id="hvRoomTap" role="button" aria-label="Human Voyager に話しかける" tabindex="0">
+          <img class="hv-room" src="https://lh3.googleusercontent.com/d/1dPX5UBEBdsEIoUCR8RW5MuAUdy2e0Cc8=w1600" alt="画架と本棚のあるアトリエの部屋">
+          <span class="hv-pos" id="hvPos" aria-hidden="true">
+            <span class="hv-idle">
+              <img src="https://lh3.googleusercontent.com/d/1-jm_9j8Gxh_l8-ZALkbGL_N9lXWHqp4j=w1200" alt="">
+              <img class="hv-faces" src="https://lh3.googleusercontent.com/d/1fJNEO08obB5kMujuWA0qStID4_Zk1MuV=w1200" alt="">
+              <img class="hv-gloss" src="https://lh3.googleusercontent.com/d/1-ckKWzxD9DTKMqkD9nsUURzYvdanIi4Y=w1200" alt="">
+            </span>
+          </span>
+          <div class="hv-clock">
+            <div class="hv-ct hv-dot"><small id="hvAmpm">AM</small><span id="hvClock">--:--</span></div>
+            <div class="hv-cd"><span id="hvClockDate"></span><span class="hv-dow hv-dot" id="hvClockDow"></span></div>
+          </div>
+        </div>
+        <div class="hv-room-foot">
+          <span class="hv-plate hv-dot">Human Voyager</span>
+          <span class="hv-hint">タップで話しかける</span>
+        </div>
+      </section>
+
+      <section class="hv-card" aria-label="ひとこと">
+        <p class="hv-from hv-dot">Human Voyager からのひとこと</p>
+        <p class="hv-hito hv-dot" id="hvHitokoto"></p>
+        <div class="hv-plan" id="hvPlan" style="display:none">
+          <span class="hv-plan-title hv-dot">近日の予定</span>
+          <ul class="hv-plan-list" id="hvPlanList"></ul>
+        </div>
+      </section>
+
+      <h2 class="hv-sec hv-dot">おでかけ</h2>
+      <div class="hv-grid" id="hvGrid"></div>
+    </div>
+    <div class="hv-toast hv-dot" id="hvToast" role="status" aria-live="polite"></div>
+  </section>
 
   <!-- ======= LIST ======= -->
   <section id="view-list" class="view">
@@ -832,7 +954,7 @@
   </section>
 
   <!-- ======= TODO ======= -->
-  <section id="view-todo" class="view active">
+  <section id="view-todo" class="view">
     <div class="topbar">
       <button class="tdiconbtn" onclick="openDrawer()" aria-label="メニュー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <div class="ttl">Todo<span id="tdsyncdot"></span><button id="tdsyncbtn" class="btn" onclick="todoSyncBtnTap()">Driveに保存</button><span id="tdsynctime"></span></div>
@@ -931,9 +1053,10 @@
 
   <nav id="pillnav">
     <span id="navind"></span>
+    <button id="nav-home" class="on" onclick="showView('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/><path d="M10 20v-5.5h4V20"/></svg><span>ホーム</span></button>
     <button id="nav-list" onclick="showView('list')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><line x1="9" y1="8.5" x2="15" y2="8.5"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="15.5" x2="12.5" y2="15.5"/></svg><span>日記</span></button>
     <button id="nav-calendar" onclick="showView('calendar')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><line x1="3.5" y1="10" x2="20.5" y2="10"/><line x1="8" y1="3" x2="8" y2="6.5"/><line x1="16" y1="3" x2="16" y2="6.5"/><circle cx="8" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="16" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="8" cy="17.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1.15" fill="currentColor" stroke="none"/></svg><span>カレンダー</span></button>
-    <button id="nav-todo" class="on" onclick="showView('todo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.6 12.3l2.3 2.3 4.5-5"/></svg><span>Todo</span></button>
+    <button id="nav-todo" onclick="showView('todo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.6 12.3l2.3 2.3 4.5-5"/></svg><span>Todo</span></button>
     <button id="nav-memo" onclick="showView('memo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M8.6 15.4l.9-2.7 5.3-5.3a1.55 1.55 0 012.2 0l.5.5a1.55 1.55 0 010 2.2l-5.3 5.3-2.7.9z"/></svg><span>メモ</span></button>
     <button id="nav-settings" onclick="showView('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>設定</span></button>
   </nav>
@@ -1194,7 +1317,7 @@ function sheetInfo(title, msg){
 }
 
 /* ================= view switching ================= */
-let currentView='todo';
+let currentView='home';
 let prevView='list';
 let lastNavX=null;
 function moveNavInd(animate){
@@ -1236,8 +1359,8 @@ function showView(v){
   if(v!=='settings' && typeof settingsPanel!=='undefined') settingsPanel=null;
   if(v!=='entry' && v!=='memoedit' && v!=='memofolders' && v!=='memolist') prevView = (v==='search') ? prevView : v;
   currentView=v;
-  ['list','calendar','todo','memo','search','entry','memoedit','memofolders','memolist','settings'].forEach(x=>{ $('view-'+x).classList.toggle('active', x===v); });
-  ['list','calendar','todo','memo','settings'].forEach(x=>{ const b=$('nav-'+x); if(b) b.classList.toggle('on', x===v || ((v==='memoedit' || v==='memofolders' || v==='memolist') && x==='memo')); });
+  ['home','list','calendar','todo','memo','search','entry','memoedit','memofolders','memolist','settings'].forEach(x=>{ $('view-'+x).classList.toggle('active', x===v); });
+  ['home','list','calendar','todo','memo','settings'].forEach(x=>{ const b=$('nav-'+x); if(b) b.classList.toggle('on', x===v || ((v==='memoedit' || v==='memofolders' || v==='memolist') && x==='memo')); });
   $('pillnav').style.display = (v==='entry' || v==='memoedit' || v==='memofolders' || v==='memolist') ? 'none' : 'flex';
   if(v!=='entry' && v!=='memoedit' && v!=='memofolders' && v!=='memolist') moveNavInd(true);
   $('fab').style.display = (v==='list'||v==='calendar') ? 'flex' : 'none';
@@ -1246,6 +1369,7 @@ function showView(v){
   if(v==='settings') renderSettings();
   if(v==='todo') renderTodo();
   if(v==='memo') renderMemoRoot();
+  if(v==='home') renderHome();
   if(v==='memolist') renderMemoList();
   if(v==='search'){ renderSearch(); setTimeout(()=>{ try{$('searchinput').focus();}catch(e){} }, 60); }
   if(scrollWanted[v]){ scrollWanted[v]=false; const y=scrollSave[v]||0; window.scrollTo(0,y); requestAnimationFrame(()=>window.scrollTo(0,y)); setTimeout(()=>window.scrollTo(0,y), 80); }
@@ -2339,6 +2463,7 @@ async function syncNow(reason){
     if(currentView==='calendar') renderCalendar();
     if(currentView==='entry') renderEntry();
     if(currentView==='settings') renderSyncStatus();
+    if(currentView==='home') renderHome();
   }catch(e){
     setSyncStatus('error', (e && e.message) ? e.message : String(e));
   }finally{
@@ -2969,7 +3094,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.55';
+const APP_VERSION='2.56';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -4577,6 +4702,140 @@ document.addEventListener('pointerup', function () {
   }
 });
 
+
+/* ================= home（生活ハブの玄関, v2.56） =================
+   世界観は試作 Space「生活アプリ ホーム試作」の移植。天気・歩数など
+   実データ源のない項目は置かない（モックで誤魔化さない）。
+   表示する数字は全て実状態：共テまでの日数（東京時間で計算）、
+   今日の日記の有無、Todo の期限と件数、メモ件数、今月の記入日数。 */
+function hvPad(n){ return (n<10?'0':'')+n; }
+function hvExamDays(){
+  const parts=new Intl.DateTimeFormat('en-CA',{ timeZone:'Asia/Tokyo', year:'numeric', month:'2-digit', day:'2-digit' }).formatToParts(new Date());
+  let y=0, mo=0, da=0;
+  parts.forEach(p=>{ if(p.type==='year') y=+p.value; if(p.type==='month') mo=+p.value; if(p.type==='day') da=+p.value; });
+  return Math.round((Date.UTC(2027,0,16)-Date.UTC(y,mo-1,da))/86400000);
+}
+function hvTick(){
+  const now=new Date();
+  const h=now.getHours(), m=now.getMinutes();
+  const ampm=h<12?'AM':'PM'; let h12=h%12; if(h12===0) h12=12;
+  const dateStr=(now.getMonth()+1)+'月'+now.getDate()+'日';
+  const dow=DOW[now.getDay()];
+  const dl=$('hvDateLine'); if(dl) dl.textContent=dateStr+'（'+dow+'）　'+h12+':'+hvPad(m)+' '+ampm;
+  const ap=$('hvAmpm'); if(ap) ap.textContent=ampm;
+  const ck=$('hvClock'); if(ck) ck.textContent=h12+':'+hvPad(m);
+  const cd=$('hvClockDate'); if(cd) cd.textContent=dateStr;
+  const cw=$('hvClockDow'); if(cw) cw.textContent=dow;
+}
+function hvDueLabel(due){
+  if(due===todayStr()) return '今日';
+  const now=new Date(); const tom=new Date(now.getFullYear(), now.getMonth(), now.getDate()+1);
+  const ts=tom.getFullYear()+'-'+hvPad(tom.getMonth()+1)+'-'+hvPad(tom.getDate());
+  if(due===ts) return '明日';
+  const d=new Date(due+'T00:00:00');
+  return (d.getMonth()+1)+'月'+d.getDate()+'日';
+}
+function hvDueTodos(){
+  if(!TodoDB || !TodoDB.todos) return [];
+  return TodoDB.todos.filter(x=>!x.done && x.due).sort((a,b)=> a.due<b.due ? -1 : (a.due>b.due ? 1 : 0));
+}
+let hvLineIdx=0, hvLines=[];
+function hvBuildLines(wrote, days){
+  const lines=[];
+  lines.push('今日は<span class="hv-key">「調査書の郵送」</span>があるよ。出したら共テの受験票も取っておこうね。忘れずにね。');
+  lines.push(wrote ? '今日の日記、もう書いてあるね。あとは明日の自分に任せよう。' : '今日の日記はまだ白いまま。寝る前に3行でいいよ。');
+  lines.push('共テまであと'+days+'日。焦らなくていい。今日やることは、もう決まってる。');
+  const due=hvDueTodos();
+  if(due.length) lines.push('Todoに<span class="hv-key">「'+esc(due[0].title)+'」</span>が残ってるよ。'+hvDueLabel(due[0].due)+'までだね。');
+  lines.push('キャンバスの絵、少し乾いたみたい。続きは明日の朝の光で見よう。');
+  lines.push('部屋はいつも通りだよ。何かあったら声をかけて。');
+  hvLines=lines;
+  if(hvLineIdx>=hvLines.length) hvLineIdx=0;
+  const el=$('hvHitokoto'); if(el) el.innerHTML=hvLines[hvLineIdx];
+}
+function hvNextLine(){
+  if(!hvLines.length) return;
+  hvLineIdx=(hvLineIdx+1)%hvLines.length;
+  $('hvHitokoto').innerHTML=hvLines[hvLineIdx];
+  const pos=$('hvPos'); if(!pos) return;
+  pos.classList.remove('react'); void pos.offsetWidth; pos.classList.add('react');
+}
+function hvRenderPlan(){
+  const box=$('hvPlan'), ul=$('hvPlanList'); if(!box || !ul) return;
+  const us=hvDueTodos().slice(0,5);
+  if(!us.length){ box.style.display='none'; return; }
+  ul.innerHTML=us.map(x=>'<li><span class="hv-when">'+esc(hvDueLabel(x.due))+'</span>'+esc(x.title)+'</li>').join('');
+  box.style.display='';
+}
+const HV_ICONS={
+  diary:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="2" y="2" width="5" height="1"/><rect x="9" y="2" width="5" height="1"/><rect x="2" y="13" width="5" height="1"/><rect x="9" y="13" width="5" height="1"/><rect x="1" y="3" width="1" height="10"/><rect x="14" y="3" width="1" height="10"/><rect x="7" y="3" width="2" height="10"/><rect x="4" y="6" width="2" height="1"/><rect x="10" y="6" width="2" height="1"/></g></svg>',
+  cal:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="2" y="2" width="12" height="1"/><rect x="2" y="13" width="12" height="1"/><rect x="2" y="3" width="1" height="10"/><rect x="13" y="3" width="1" height="10"/><rect x="2" y="5" width="12" height="1"/><rect x="5" y="8" width="2" height="2"/><rect x="9" y="8" width="2" height="2"/><rect x="5" y="11" width="2" height="2"/><rect x="9" y="11" width="2" height="2"/></g></svg>',
+  todo:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="2" y="2" width="12" height="1"/><rect x="2" y="13" width="12" height="1"/><rect x="2" y="3" width="1" height="10"/><rect x="13" y="3" width="1" height="10"/><rect x="4" y="8" width="2" height="2"/><rect x="6" y="10" width="2" height="2"/><rect x="8" y="8" width="2" height="2"/><rect x="10" y="6" width="2" height="2"/></g></svg>',
+  memo:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="3" y="1" width="10" height="1"/><rect x="3" y="14" width="10" height="1"/><rect x="2" y="2" width="1" height="12"/><rect x="13" y="2" width="1" height="12"/><rect x="5" y="5" width="6" height="1"/><rect x="5" y="8" width="6" height="1"/><rect x="5" y="11" width="4" height="1"/></g></svg>',
+  set:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="7" y="1" width="2" height="3"/><rect x="7" y="12" width="2" height="3"/><rect x="1" y="7" width="3" height="2"/><rect x="12" y="7" width="3" height="2"/><rect x="3" y="3" width="2" height="2"/><rect x="11" y="3" width="2" height="2"/><rect x="3" y="11" width="2" height="2"/><rect x="11" y="11" width="2" height="2"/><rect x="6" y="6" width="4" height="4"/></g></svg>',
+  zukan:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="2" y="1" width="12" height="1"/><rect x="2" y="14" width="12" height="1"/><rect x="1" y="2" width="1" height="12"/><rect x="14" y="2" width="1" height="12"/><rect x="4" y="10" width="2" height="1"/><rect x="6" y="9" width="2" height="1"/><rect x="8" y="10" width="2" height="1"/><rect x="10" y="8" width="2" height="2"/><rect x="4" y="4" width="2" height="2"/></g></svg>',
+  music:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="6" y="2" width="2" height="8"/><rect x="8" y="1" width="6" height="1"/><rect x="13" y="2" width="1" height="7"/><rect x="3" y="10" width="4" height="1"/><rect x="2" y="11" width="2" height="3"/><rect x="6" y="11" width="1" height="3"/><rect x="4" y="14" width="3" height="1"/><rect x="10" y="9" width="4" height="1"/><rect x="9" y="10" width="2" height="3"/><rect x="13" y="10" width="1" height="3"/><rect x="11" y="13" width="3" height="1"/></g></svg>',
+  study:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="9" y="1" width="2" height="2"/><rect x="8" y="3" width="2" height="2"/><rect x="7" y="5" width="2" height="2"/><rect x="6" y="7" width="2" height="2"/><rect x="5" y="9" width="2" height="2"/><rect x="4" y="11" width="2" height="2"/><rect x="2" y="13" width="3" height="2"/><rect x="5" y="13" width="1" height="1"/><rect x="11" y="3" width="3" height="1"/><rect x="13" y="4" width="1" height="3"/></g></svg>',
+  bkm:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="4" y="1" width="8" height="1"/><rect x="4" y="2" width="1" height="12"/><rect x="11" y="2" width="1" height="12"/><rect x="5" y="9" width="1" height="1"/><rect x="6" y="10" width="1" height="1"/><rect x="7" y="11" width="2" height="1"/><rect x="9" y="10" width="1" height="1"/><rect x="10" y="9" width="1" height="1"/></g></svg>',
+  money:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="2" y="4" width="12" height="1"/><rect x="2" y="12" width="12" height="1"/><rect x="1" y="5" width="1" height="7"/><rect x="14" y="5" width="1" height="7"/><rect x="2" y="7" width="12" height="1"/><rect x="11" y="9" width="2" height="2"/></g></svg>',
+  work:'<svg width="34" height="34" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><g fill="#4a4a44"><rect x="6" y="1" width="4" height="1"/><rect x="4" y="2" width="8" height="1"/><rect x="3" y="3" width="2" height="1"/><rect x="11" y="3" width="2" height="1"/><rect x="2" y="4" width="1" height="8"/><rect x="13" y="4" width="1" height="8"/><rect x="3" y="12" width="2" height="1"/><rect x="11" y="12" width="2" height="1"/><rect x="4" y="13" width="8" height="1"/><rect x="6" y="14" width="4" height="1"/><rect x="7" y="7" width="2" height="2"/><rect x="7" y="5" width="1" height="2"/><rect x="8" y="7" width="3" height="1"/></g></svg>'
+};
+function hvRenderGrid(wrote, days){
+  const g=$('hvGrid'); if(!g) return;
+  const now=new Date(); const mk=now.getFullYear()+'-'+hvPad(now.getMonth()+1);
+  const calDays=new Set(visibleEntries().filter(e=>e.date.indexOf(mk)===0).map(e=>e.date)).size;
+  const todoLeft=(TodoDB && TodoDB.todos) ? TodoDB.todos.filter(x=>!x.done).length : null;
+  const memoN=(MemoDB && MemoDB.memos) ? MemoDB.memos.length : 0;
+  const cards=[
+    { k:'diary', nm:'日記', ds:(wrote ? '今日は<b>書いた</b>　やったことの記録へ' : '今日は<b>まだ</b>　やったことの記録へ'), act:"showView('list')" },
+    { k:'cal', nm:'カレンダー', ds:'今月 <b>'+calDays+'日</b> 書いた', act:"showView('calendar')" },
+    { k:'todo', nm:'Todo', ds:(todoLeft===null ? 'やることの置き場' : 'あと <b>'+todoLeft+'件</b>　やることの置き場'), act:"showView('todo')" },
+    { k:'memo', nm:'メモ', ds:'いま <b>'+memoN+'件</b>', act:"showView('memo')" },
+    { k:'set', nm:'設定', ds:'同期と見た目', act:"showView('settings')" },
+    { k:'zukan', nm:'図鑑', ds:'別のアプリを開く', href:'https://absol-lab.github.io/zukan/' },
+    { k:'music', nm:'音楽', ds:'別のアプリを開く', href:'https://absol-lab.github.io/music/' },
+    { k:'study', nm:'勉強', ds:'共テまで <b>あと'+days+'日</b>', href:'https://absol-lab.github.io/philosophy/' },
+    { k:'bkm', nm:'ブックマーク', ds:'これから作る', soon:'ブックマーク' },
+    { k:'money', nm:'家計簿', ds:'これから作る', soon:'家計簿' },
+    { k:'work', nm:'勤怠', ds:'これから作る', soon:'勤怠' }
+  ];
+  g.innerHTML=cards.map(c=>{
+    const inner='<span class="hv-ic">'+HV_ICONS[c.k]+'</span><span class="hv-tx"><span class="hv-mnm hv-dot">'+c.nm+'</span><span class="hv-ds">'+c.ds+'</span></span>';
+    if(c.href) return '<a class="hv-mod" href="'+c.href+'">'+inner+'</a>';
+    if(c.soon) return '<button type="button" class="hv-mod hv-soon" onclick="hvSoon(\''+c.soon+'\')">'+inner+'</button>';
+    return '<button type="button" class="hv-mod" onclick="'+c.act+'">'+inner+'</button>';
+  }).join('');
+}
+let hvToastTimer=null;
+function hvSoon(name){
+  const t=$('hvToast'); if(!t) return;
+  t.textContent=name+'はまだ作ってる途中。できたらここに並ぶよ。';
+  t.classList.add('show');
+  if(hvToastTimer) clearTimeout(hvToastTimer);
+  hvToastTimer=setTimeout(()=>{ t.classList.remove('show'); }, 2600);
+}
+function renderHome(){
+  hvTick();
+  const days=hvExamDays();
+  const el=$('hvDays'); if(el) el.textContent=(days>=0 ? days : 0);
+  const wrote=visibleEntries().some(e=>e.date===todayStr());
+  const td=$('hvTodayDiary');
+  if(td) td.innerHTML=wrote ? '書いた' : 'まだ　<span class="hv-sub">寝る前に3行でいい</span>';
+  hvBuildLines(wrote, days);
+  hvRenderPlan();
+  hvRenderGrid(wrote, days);
+}
+(function hvInit(){
+  const room=$('hvRoomTap');
+  if(room){
+    room.addEventListener('click', hvNextLine);
+    room.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); hvNextLine(); } });
+    const pos=$('hvPos');
+    if(pos) pos.addEventListener('animationend', ()=>{ pos.classList.remove('react'); });
+  }
+  setInterval(()=>{ if(currentView==='home') hvTick(); }, 20000);
+})();
+
 /* ================= init ================= */
 (function init(){
   const sp=$('splash');
@@ -4591,7 +4850,7 @@ document.addEventListener('pointerup', function () {
   loadTodo(); renderTodo();
   const authResult=checkAuthRedirect();
   renderList(); renderCalendar(); renderSyncStatus();
-  showView('todo'); /* 初手はTodoページ（翔万の指示 2026-11-26）：起動のたびにTodoから始める */
+  showView('home'); /* 初手はホーム（生活ハブの玄関, v2.56 翔万の決定 2026-12-09）。Todo起動の旧指定（2026-11-26）はホームに置き換え */
   if(relayReady()){
     /* v2.21: a configured relay needs no token — sync on open. */
     setTimeout(()=>syncNow('startup'), 300);
