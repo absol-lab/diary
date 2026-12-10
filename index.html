@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.86">
+<meta name="app-version" content="2.87">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -774,19 +774,25 @@
      色はテーマ変数、カードは .card と同じ（地 var(--card)・丸角14・枠なし）、
      文字はゴシックUI、見出しは .monthhead と同じ、余白は main と同じ。
      部屋イラストと住人（Human Voyager）は中身なのでそのまま。 */
-  .hv-col { max-width: 720px; margin: 0 auto; padding: 4px 14px 118px; font-size: var(--fs); line-height: 1.45; } /* フォントは設定の選択に従う（v2.63） */
+  body.home-mode { overflow: hidden; }
+  .hv-col { max-width: 720px; margin: 0 auto; padding: 4px 14px 6px; font-size: var(--fs); line-height: 1.45;
+    height: calc(100dvh - var(--hdrh) - 84px); display: flex; flex-direction: column; box-sizing: border-box; }
+  .hv-col .hv-card { flex: none; margin-bottom: 10px; }
+  .hv-col .hv-room-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .hv-room-wrap { flex: 1; min-height: 0; }
+  .hv-room { height: 100%; object-fit: cover; } /* フォントは設定の選択に従う（v2.63） */
   .hv-col button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .hv-card { background: var(--card); border-radius: 14px; padding: 13px 16px; margin-bottom: 12px; }
+  .hv-card { background: var(--card); border-radius: 14px; padding: 10px 14px; margin-bottom: 12px; }
   .hv-name-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-  .hv-nm { font-size: calc(var(--fs) * 1.32); font-weight: 700; letter-spacing: .04em; }
+  .hv-nm { font-size: calc(var(--fs) * 1.12); font-weight: 700; letter-spacing: .04em; }
   .hv-st { color: var(--muted); font-size: calc(var(--fs) * .88); }
   .hv-sq { font-size: calc(var(--fs) * .7); color: var(--accent); }
-  .hv-date { color: var(--muted); font-size: calc(var(--fs) * .85); margin: 1px 0 7px; letter-spacing: .06em; }
-  .hv-stat { display: flex; align-items: baseline; gap: 12px; padding: 2.5px 0; }
-  .hv-label { flex: 0 0 88px; color: var(--muted); font-size: calc(var(--fs) * .88); letter-spacing: .04em; }
+  .hv-date { color: var(--muted); font-size: calc(var(--fs) * .8); margin: 0 0 4px; letter-spacing: .06em; }
+  .hv-stat { display: flex; align-items: baseline; gap: 10px; padding: 1px 0; }
+  .hv-label { flex: 0 0 76px; color: var(--muted); font-size: calc(var(--fs) * .88); letter-spacing: .04em; }
   .hv-val { font-size: var(--fs); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .hv-sub { color: var(--muted); font-size: calc(var(--fs) * .88); }
-  .hv-big { font-size: calc(var(--fs) * 1.28); font-weight: 700; }
+  .hv-big { font-size: calc(var(--fs) * 1.15); font-weight: 700; }
   .hv-count { color: var(--accent); }
   .hv-room-card { padding: 10px; }
   .hv-room-wrap { position: relative; cursor: pointer; -webkit-touch-callout: none; user-select: none; }
@@ -809,7 +815,7 @@
   @keyframes hvReact { 0%{ transform: translateX(-50%) rotate(0deg); } 30%{ transform: translateX(-50%) rotate(-2.2deg) translateY(2px); } 65%{ transform: translateX(-50%) rotate(.9deg); } 100%{ transform: translateX(-50%) rotate(0deg); } }
   @keyframes hvFacesReact { 0%{ transform: translate(0,0) rotate(0deg); } 30%{ transform: translate(-2.5px,0) rotate(-.6deg); } 65%{ transform: translate(1px,0) rotate(.25deg); } 100%{ transform: translate(0,0) rotate(0deg); } }
   @media (prefers-reduced-motion: reduce){ .hv-idle, .hv-faces, .hv-pos.react, .hv-pos.react .hv-faces { animation: none; } }
-  .hv-room-foot { display: flex; align-items: center; gap: 10px; padding: 12px 2px 2px; }
+  .hv-room-foot { display: flex; align-items: center; gap: 10px; padding: 8px 2px 0; flex: none; }
   .hv-plate { background: var(--accent); color: var(--bg); border-radius: 999px; font-size: var(--fs); font-weight: 700; letter-spacing: .06em; padding: 5px 16px 6px; }
   .hv-hint { color: var(--muted); font-size: calc(var(--fs) * .75); }
   .hv-from-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 6px; }
@@ -821,7 +827,7 @@
   .hv-col button.hv-mod:active { background: var(--card2); }
   .hv-col button.hv-speak { background: var(--card2); border: 1px solid var(--line); color: var(--text); }
   .hv-col button.hv-speak.on { background: var(--accent); color: var(--bg); border-color: transparent; }
-  .hv-hito { font-size: calc(var(--fs) * 1.19); line-height: 1.75; letter-spacing: .02em; min-height: 3.5em; margin: 0; }
+  .hv-hito { font-size: calc(var(--fs) * 1.05); line-height: 1.6; letter-spacing: .02em; margin: 0; }
   .hv-key { background: linear-gradient(transparent 62%, color-mix(in srgb, var(--accent) 42%, transparent) 62%); padding: 0 2px; }
   .hv-plan { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; display: flex; gap: 14px; }
   .hv-plan-title { flex: 0 0 auto; color: var(--muted); font-size: calc(var(--fs) * .94); padding-top: 1px; }
@@ -1977,6 +1983,7 @@ function showView(v){
   if(v==='money') renderMoney();
   { const g=$('navGear'); if(g) g.classList.toggle('on', v==='settings'); }
   document.body.classList.toggle('study-mode', v==='study');
+  document.body.classList.toggle('home-mode', v==='home');
   if(v==='study') philaboBoot();
   if(v==='memolist') renderMemoList();
   if(v==='search'){ renderSearch(); setTimeout(()=>{ try{$('searchinput').focus();}catch(e){} }, 60); }
@@ -3708,7 +3715,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.86';
+const APP_VERSION='2.87';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
