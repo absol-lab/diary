@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.85">
+<meta name="app-version" content="2.86">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -245,8 +245,8 @@
   .mfrow2 .mfchev { color: var(--muted); font-size: 18px; font-family: var(--uifont); }
   .msechead { font-family: var(--uifont); font-size: 19px; font-weight: 700; margin: 22px 16px 2px; }
   .mtagchips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 0; }
-  #view-memo main { padding-bottom: 186px; }
-  #view-memolist main { padding-bottom: 186px; }
+  #view-memo main { padding: 0 0 186px; }
+  #view-memolist main { padding: 0 0 186px; }
   #view-memoedit main { padding-bottom: 110px; }
   .mbottombar { position: fixed; left: 0; right: 0; bottom: calc(78px + env(safe-area-inset-bottom, 0px)); z-index: 31; display: flex; gap: 10px; padding: 0 14px; max-width: 748px; margin: 0 auto; box-sizing: border-box; }
   .msearchpill { flex: 1; display: flex; align-items: center; gap: 8px; background: var(--card2); border: 1px solid var(--line); border-radius: 999px; padding: 12px 16px; color: var(--muted); font-family: var(--uifont); font-size: 15px; box-shadow: 0 10px 26px rgba(0,0,0,.35); min-height: 48px; }
@@ -3708,7 +3708,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.85';
+const APP_VERSION='2.86';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
