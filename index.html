@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.84">
+<meta name="app-version" content="2.85">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -108,7 +108,7 @@
   body[data-theme^="wood-"] .tdrow::after { background: var(--muted); }
   body[data-theme^="wood-"] .tdlistrow { border-bottom-color: var(--muted); }
 
-  body:not(.study-mode) button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; padding: 0; }
+  :where(body:not(.study-mode)) button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; padding: 0; }
   /* UIの文字は常にゴシック体（本文とカードのタイトル／プレビューだけ選択フォント） */
   #syncbar, .searchbar input, .searchcount, .empty, .taglabel, .tagchip, .tagnote, .tagclear,
   .card .when, .card .tagline, .card .photomark,
@@ -119,8 +119,8 @@
     font-family: var(--uifont);
   }
   .tagnote { color: var(--muted); font-size: calc(var(--fs) * .85); margin: 0 4px; }
-  body:not(.study-mode) input, body:not(.study-mode) textarea, body:not(.study-mode) select { font: inherit; color: inherit; }
-  body:not(.study-mode) a { color: var(--accent); }
+  :where(body:not(.study-mode)) input, :where(body:not(.study-mode)) textarea, :where(body:not(.study-mode)) select { font: inherit; color: inherit; }
+  :where(body:not(.study-mode)) a { color: var(--accent); }
 
   /* ---------- top bar ---------- */
   .uifont { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif; }
@@ -283,7 +283,7 @@
   .fmtcolor { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); flex: 0 0 auto; }
   #syncbar .err { color: var(--danger); }
 
-  body:not(.study-mode) main { max-width: 720px; margin: 0 auto; padding: 0 14px; }
+  :where(body:not(.study-mode)) main { max-width: 720px; margin: 0 auto; padding: 0 14px; }
   .view { display: none; min-height: calc(100dvh + 2px); }
   .view.active { display: block; animation: viewin .18s ease-out; }
   @keyframes viewin { from { opacity: 0; } }
@@ -305,7 +305,7 @@
   .card {
     position: relative; overflow: hidden; z-index: 1;
     display: flex; gap: 16px; width: 100%; text-align: left; align-items: stretch;
-    background: var(--card); border: none; border-radius: 14px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
     padding: 16px; margin-bottom: 0; min-height: 106px;
     touch-action: pan-y; will-change: transform;
     transition: transform .3s cubic-bezier(.25,.9,.3,1);
@@ -371,7 +371,7 @@
   .spacer46 { width: 46px; flex: none; }
   .spacer42 { width: 42px; flex: none; }
   /* press feedback: subtle brighten while pressed, so taps are visible */
-  body:not(.study-mode) button:active, .calcell:active { filter: brightness(1.32); }
+  :where(body:not(.study-mode)) button:active, .calcell:active { filter: brightness(1.32); }
 
   /* ---------- todo ---------- */
   .tdfolders { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; }
@@ -3708,7 +3708,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.84';
+const APP_VERSION='2.85';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
