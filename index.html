@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.75">
+<meta name="app-version" content="2.76">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -1506,7 +1506,7 @@
   <!-- ======= 人間的魅力 (v2.64–2.65: 図鑑アプリから丸ごと移植) ======= -->
   <!-- ======= STUDY （Philabo埋め込み v2.71） ======= -->
   <section id="view-study" class="view">
-    <iframe id="studyFrame" title="Philabo" style="display:block;width:100%;height:calc(100dvh - 150px);border:none;background:transparent"></iframe>
+    <iframe id="studyFrame" title="Philabo" style="display:block;width:100%;height:calc(100dvh - var(--hdrh) - 78px);border:none;background:transparent"></iframe>
   </section>
 
   <!-- ======= MONEY （家計簿 v2.67） ======= -->
@@ -3654,7 +3654,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.75';
+const APP_VERSION='2.76';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
