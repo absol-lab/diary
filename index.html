@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.66">
+<meta name="app-version" content="2.67">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -350,11 +350,11 @@
   }
   #pillnav button {
     position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px;
-    min-width: 62px; padding: 6px 10px 5px; border-radius: 999px;
-    color: var(--muted); font-family: var(--uifont); font-size: 10.5px; font-weight: 600;
+    min-width: 48px; padding: 9px 6px; border-radius: 999px;
+    color: var(--muted);
     -webkit-touch-callout: none; user-select: none;
   }
-  #pillnav button svg { width: 21px; height: 21px; display: block; }
+  #pillnav button svg { width: 23px; height: 23px; display: block; }
   #pillnav button.on { background: var(--card2); color: var(--text); }
   #pillnav button:active { transform: scale(.94); }
   .spacer46 { width: 46px; flex: none; }
@@ -831,6 +831,36 @@
   .hv-toast { position: fixed; left: 50%; transform: translate(-50%, 16px); bottom: 112px; background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.35); padding: 9px 18px; font-size: calc(var(--fs) * .9); letter-spacing: .03em; opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; max-width: 88vw; text-align: center; z-index: 60; }
   .hv-toast.show { opacity: 1; transform: translate(-50%, 0); }
   @media (prefers-reduced-motion: reduce){ .hv-toast { transition: none; } }
+  /* ---------- 家計簿 (v2.67) ---------- */
+  .mn-col { max-width: 720px; margin: 0 auto; padding: 4px 14px 120px; }
+  .mn-sum-title { color: var(--muted); font-size: calc(var(--fs) * .9); margin: 0 0 8px; }
+  .mn-sum-row { display: flex; justify-content: space-between; align-items: baseline; padding: 3px 0; font-size: var(--fs); }
+  .mn-sum-row span { color: var(--muted); }
+  .mn-sum-net { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
+  .mn-sum-net b { font-size: calc(var(--fs) * 1.25); }
+  .mn-sum-net small { color: var(--muted); font-weight: 400; margin-left: 8px; font-size: calc(var(--fs) * .8); }
+  .mn-kind { display: flex; gap: 2px; background: var(--card2); border-radius: 999px; padding: 3px; margin-bottom: 14px; }
+  .mn-kind button { flex: 1; padding: 8px 0; border-radius: 999px; color: var(--muted); font-family: var(--uifont); font-size: calc(var(--fs) * .95); font-weight: 600; -webkit-touch-callout: none; user-select: none; }
+  .mn-kind button.on { background: var(--accent); color: var(--bg); }
+  .mn-amt-row { display: flex; align-items: baseline; gap: 6px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+  .mn-yen { color: var(--muted); font-size: calc(var(--fs) * 1.1); }
+  #mnAmount { flex: 1; min-width: 0; background: none; border: none; outline: none; color: var(--text); font-size: 28px; font-weight: 700; font-family: inherit; }
+  .mn-cats { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+  .mn-cat { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-family: var(--uifont); font-size: calc(var(--fs) * .9); -webkit-touch-callout: none; user-select: none; }
+  .mn-cat.on { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+  #mnMemo { width: 100%; box-sizing: border-box; background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: var(--text); font-size: 16px; font-family: inherit; outline: none; }
+  .mn-add { width: 100%; margin-top: 14px; padding: 13px 0; border-radius: 12px; background: var(--accent); color: var(--bg); font-family: var(--uifont); font-size: var(--fs); font-weight: 700; -webkit-touch-callout: none; user-select: none; }
+  .mn-add:active { filter: brightness(1.1); }
+  .mn-list-card { padding-top: 6px; padding-bottom: 6px; }
+  .mn-row { display: flex; align-items: baseline; gap: 10px; width: 100%; text-align: left; padding: 10px 0; border-bottom: 1px solid var(--line); color: var(--text); -webkit-touch-callout: none; user-select: none; }
+  .mn-row:last-child { border-bottom: none; }
+  .mn-date { color: var(--muted); font-size: calc(var(--fs) * .85); flex: 0 0 auto; }
+  .mn-catname { flex: 0 0 auto; font-size: calc(var(--fs) * .85); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; color: var(--muted); }
+  .mn-memo { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: calc(var(--fs) * .95); }
+  .mn-amt { flex: 0 0 auto; font-weight: 700; font-size: var(--fs); }
+  .mn-amt.in { color: var(--accent); }
+  .mn-empty { color: var(--muted); padding: 14px 0; font-size: calc(var(--fs) * .95); }
+
 </style>
 <style>
 /* 人間的魅力（図鑑アプリ v5.82.283 から移植、生活のテーマ変数に合わせてスコープ化） */
@@ -1259,8 +1289,6 @@
         </div>
       </section>
 
-      <h2 class="hv-sec hv-dot">おでかけ</h2>
-      <div class="hv-grid" id="hvGrid"></div>
     </div>
     <div class="hv-toast hv-dot" id="hvToast" role="status" aria-live="polite"></div>
   </section>
@@ -1416,6 +1444,38 @@
 
   <!-- ======= SETTINGS ======= -->
   <!-- ======= 人間的魅力 (v2.64–2.65: 図鑑アプリから丸ごと移植) ======= -->
+  <!-- ======= MONEY （家計簿 v2.67） ======= -->
+  <section id="view-money" class="view">
+    <div class="topbar">
+      <div class="spacer46"></div>
+      <div class="ttl">家計簿</div>
+      <div class="spacer46"></div>
+    </div>
+    <main class="mn-col">
+      <section class="hv-card" aria-label="今月のまとめ">
+        <p class="mn-sum-title" id="mnSumTitle"></p>
+        <div class="mn-sum-row"><span>支出</span><b id="mnSumOut"></b></div>
+        <div class="mn-sum-row"><span>収入</span><b id="mnSumIn"></b></div>
+        <div class="mn-sum-row mn-sum-net"><span>収支</span><b id="mnSumNet"></b></div>
+      </section>
+      <section class="hv-card" aria-label="記録する">
+        <div class="mn-kind" role="group" aria-label="支出か収入か">
+          <button type="button" id="mnKindOut" class="on" onclick="mnSetKind('out')">支出</button>
+          <button type="button" id="mnKindIn" onclick="mnSetKind('in')">収入</button>
+        </div>
+        <div class="mn-amt-row">
+          <span class="mn-yen">¥</span>
+          <input id="mnAmount" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" aria-label="金額">
+        </div>
+        <div class="mn-cats" id="mnCats"></div>
+        <input id="mnMemo" type="text" placeholder="メモ（任意）" aria-label="メモ">
+        <button type="button" class="mn-add" onclick="mnAdd()">記録する</button>
+      </section>
+      <h2 class="hv-sec" id="mnListTitle"></h2>
+      <section class="hv-card mn-list-card"><div id="mnList"></div></section>
+    </main>
+  </section>
+
   <section id="view-charm" class="view">
     <div class="topbar">
       <div class="spacer44"></div>
@@ -1451,11 +1511,13 @@
   <button id="fab" onclick="newEntry()" aria-label="新しい日記"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5l1-3.8L16.8 4.4a2.05 2.05 0 012.9 0l.4.4a2.05 2.05 0 010 2.9L8.8 19l-4.3.5z"/><line x1="14.8" y1="6.4" x2="17.6" y2="9.2"/></svg></button>
 
   <nav id="pillnav" aria-label="移動">
-    <button data-nav="list" onclick="showView('list')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><line x1="9" y1="8.5" x2="15" y2="8.5"/><line x1="9" y1="12.5" x2="15" y2="12.5"/></svg>日記</button>
-    <button data-nav="todo" onclick="showView('todo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.6 12.3l2.3 2.3 4.5-5"/></svg>Todo</button>
-    <button data-nav="home" onclick="showView('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/><path d="M10 20v-5.5h4V20"/></svg>ホーム</button>
-    <button data-nav="memo" onclick="showView('memo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M8.6 15.4l.9-2.7 5.3-5.3 1.8 1.8-5.3 5.3-2.7.9z"/></svg>メモ</button>
-    <button data-nav="settings" onclick="showView('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>設定</button>
+    <button data-nav="list" onclick="showView('list')" aria-label="日記"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><line x1="9" y1="8.5" x2="15" y2="8.5"/><line x1="9" y1="12.5" x2="15" y2="12.5"/></svg></button>
+    <button data-nav="todo" onclick="showView('todo')" aria-label="Todo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.6 12.3l2.3 2.3 4.5-5"/></svg></button>
+    <button data-nav="memo" onclick="showView('memo')" aria-label="メモ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M8.6 15.4l.9-2.7 5.3-5.3 1.8 1.8-5.3 5.3-2.7.9z"/></svg></button>
+    <button data-nav="home" onclick="showView('home')" aria-label="ホーム"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/><path d="M10 20v-5.5h4V20"/></svg></button>
+    <button data-nav="charm" onclick="showView('charm')" aria-label="人間的魅力"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5"/></svg></button>
+    <button data-nav="money" onclick="showView('money')" aria-label="家計簿"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 016.5 5h12v3"/><rect x="4" y="7.5" width="16.5" height="11.5" rx="2.5"/><circle cx="16.5" cy="13.2" r="1.1" fill="currentColor" stroke="none"/></svg></button>
+    <button data-nav="settings" onclick="showView('settings')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button>
   </nav>
   <div id="verbadge"></div>
   <div id="memotoast"><span id="memotoastmsg"></span><button onclick="memoToastAction()">元に戻す</button></div>
@@ -1620,8 +1682,24 @@ function normalizeEntry(e){
     deleted: e.deleted===true
   };
 }
+function normalizeMoney(m){
+  if(!m || typeof m!=='object') return null;
+  const amt=Math.round(Number(m.amount));
+  if(!isFinite(amt) || amt<=0) return null;
+  return {
+    id: (typeof m.id==='string' && m.id) ? m.id : genId(),
+    date: (typeof m.date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(m.date)) ? m.date : todayStr(),
+    kind: m.kind==='in' ? 'in' : 'out',
+    cat: typeof m.cat==='string' ? m.cat : 'その他',
+    amount: amt,
+    memo: typeof m.memo==='string' ? m.memo : '',
+    createdAt: typeof m.createdAt==='number' ? m.createdAt : Date.now(),
+    updatedAt: typeof m.updatedAt==='number' ? m.updatedAt : Date.now(),
+    deleted: m.deleted===true
+  };
+}
 function normalizeData(d){
-  const out = { version:1, entries:[], settings: defaultSettings(), settingsUpdatedAt: 0 };
+  const out = { version:1, entries:[], settings: defaultSettings(), settingsUpdatedAt: 0, money: [] };
   if(d && typeof d==='object'){
     if(Array.isArray(d.entries)){ for(const e of d.entries){ const n=normalizeEntry(e); if(n) out.entries.push(n); } }
     if(d.settings && typeof d.settings==='object'){
@@ -1631,6 +1709,7 @@ function normalizeData(d){
       if(LINEHEIGHTS.some(l=>l.id===d.settings.lineHeight)) out.settings.lineHeight=d.settings.lineHeight;
     }
     if(typeof d.settingsUpdatedAt==='number') out.settingsUpdatedAt=d.settingsUpdatedAt;
+    if(Array.isArray(d.money)){ for(const m of d.money){ const n=normalizeMoney(m); if(n) out.money.push(n); } }
   }
   return out;
 }
@@ -1691,7 +1770,19 @@ function mergeData(local, remote){
   if(remote.settings && (rAt>sAt || (isDef(local.settings) && !isDef(remote.settings)))){
     settings=remote.settings; sAt=Math.max(sAt, rAt);
   }
-  const merged = normalizeData({ version:1, entries:Array.from(map.values()), settings, settingsUpdatedAt:sAt });
+  const mmap=new Map();
+  const mput=(m)=>{
+    const cur=mmap.get(m.id);
+    if(!cur){ mmap.set(m.id, m); return; }
+    let winner;
+    if(m.updatedAt>cur.updatedAt) winner=m;
+    else if(m.updatedAt<cur.updatedAt) winner=cur;
+    else winner=(m.deleted && !cur.deleted) ? m : cur;
+    mmap.set(m.id, winner);
+  };
+  (local.money||[]).forEach(mput);
+  (remote.money||[]).forEach(mput);
+  const merged = normalizeData({ version:1, entries:Array.from(map.values()), settings, settingsUpdatedAt:sAt, money:Array.from(mmap.values()) });
   return merged;
 }
 
@@ -1736,10 +1827,10 @@ function showView(v){
   if(v!=='settings' && typeof settingsPanel!=='undefined') settingsPanel=null;
   if(v!=='entry' && v!=='memoedit' && v!=='memofolders' && v!=='memolist') prevView = (v==='search') ? prevView : v;
   currentView=v;
-  ['home','list','calendar','todo','memo','search','entry','memoedit','memofolders','memolist','settings','charm'].forEach(x=>{ $('view-'+x).classList.toggle('active', x===v); });
+  ['home','list','calendar','todo','memo','search','entry','memoedit','memofolders','memolist','settings','charm','money'].forEach(x=>{ $('view-'+x).classList.toggle('active', x===v); });
   const _pn=$('pillnav');
   if(_pn){
-    _pn.style.display = (['home','list','calendar','todo','memo','charm','settings'].includes(v)) ? 'flex' : 'none';
+    _pn.style.display = (['home','list','calendar','todo','memo','charm','money','settings'].includes(v)) ? 'flex' : 'none';
     _pn.querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.nav===v));
   }
   $('fab').style.display = (v==='list'||v==='calendar') ? 'flex' : 'none';
@@ -1750,6 +1841,7 @@ function showView(v){
   if(v==='memo') renderMemoRoot();
   if(v==='home') renderHome();
   if(v==='charm' && typeof renderHumor==='function') renderHumor();
+  if(v==='money') renderMoney();
   if(v==='memolist') renderMemoList();
   if(v==='search'){ renderSearch(); setTimeout(()=>{ try{$('searchinput').focus();}catch(e){} }, 60); }
   if(scrollWanted[v]){ scrollWanted[v]=false; const y=scrollSave[v]||0; window.scrollTo(0,y); requestAnimationFrame(()=>window.scrollTo(0,y)); setTimeout(()=>window.scrollTo(0,y), 80); }
@@ -3472,7 +3564,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.66';
+const APP_VERSION='2.67';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -5148,35 +5240,6 @@ function hvRenderPlan(){
   ul.innerHTML=us.map(x=>'<li><span class="hv-when">'+esc(hvDueLabel(x.due))+'</span>'+esc(x.title)+'</li>').join('');
   box.style.display='';
 }
-const HV_ICONS={
-  diary:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><line x1="9" y1="8.5" x2="15" y2="8.5"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="15.5" x2="12.5" y2="15.5"/></svg>',
-  cal:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><line x1="3.5" y1="10" x2="20.5" y2="10"/><line x1="8" y1="3" x2="8" y2="6.5"/><line x1="16" y1="3" x2="16" y2="6.5"/><circle cx="8" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="16" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="8" cy="17.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1.15" fill="currentColor" stroke="none"/></svg>',
-  todo:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.6 12.3l2.3 2.3 4.5-5"/></svg>',
-  memo:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M8.6 15.4l.9-2.7 5.3-5.3a1.55 1.55 0 012.2 0l.5.5a1.55 1.55 0 010 2.2l-5.3 5.3-2.7.9z"/></svg>',
-  charm:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5"/></svg>',
-  money:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 016.5 5h12v3"/><rect x="4" y="7.5" width="16.5" height="11.5" rx="2.5"/><circle cx="16.5" cy="13.2" r="1.1" fill="currentColor" stroke="none"/></svg>'
-};
-function hvRenderGrid(wrote, days){
-  const g=$('hvGrid'); if(!g) return;
-  const now=new Date(); const mk=now.getFullYear()+'-'+hvPad(now.getMonth()+1);
-  const calDays=new Set(visibleEntries().filter(e=>e.date.indexOf(mk)===0).map(e=>e.date)).size;
-  const todoLeft=(TodoDB && TodoDB.todos) ? TodoDB.todos.filter(x=>!x.done).length : null;
-  const memoN=(MemoDB && MemoDB.memos) ? MemoDB.memos.length : 0;
-  const cards=[
-    { k:'diary', nm:'日記', ds:(wrote ? '今日は<b>書いた</b>　やったことの記録へ' : '今日は<b>まだ</b>　やったことの記録へ'), act:"showView('list')" },
-    { k:'cal', nm:'カレンダー', ds:'今月 <b>'+calDays+'日</b> 書いた', act:"showView('calendar')" },
-    { k:'todo', nm:'Todo', ds:(todoLeft===null ? 'やることの置き場' : 'あと <b>'+todoLeft+'件</b>　やることの置き場'), act:"showView('todo')" },
-    { k:'memo', nm:'メモ', ds:'いま <b>'+memoN+'件</b>', act:"showView('memo')" },
-    { k:'charm', nm:'人間的魅力', ds:'ユーモア・教養・診断の棚', act:"showView('charm')" },
-    { k:'money', nm:'家計簿', ds:'これから作る', soon:'家計簿' },
-  ];
-  g.innerHTML=cards.map(c=>{
-    const inner='<span class="hv-ic">'+HV_ICONS[c.k]+'</span><span class="hv-tx"><span class="hv-mnm hv-dot">'+c.nm+'</span><span class="hv-ds">'+c.ds+'</span></span>';
-    if(c.href) return '<a class="hv-mod" href="'+c.href+'">'+inner+'</a>';
-    if(c.soon) return '<button type="button" class="hv-mod hv-soon" onclick="hvSoon(\''+c.soon+'\')">'+inner+'</button>';
-    return '<button type="button" class="hv-mod" onclick="'+c.act+'">'+inner+'</button>';
-  }).join('');
-}
 let hvToastTimer=null;
 function hvToastMsg(msg){
   const t=$('hvToast'); if(!t) return;
@@ -5184,9 +5247,6 @@ function hvToastMsg(msg){
   t.classList.add('show');
   if(hvToastTimer) clearTimeout(hvToastTimer);
   hvToastTimer=setTimeout(()=>{ t.classList.remove('show'); }, 2600);
-}
-function hvSoon(name){
-  hvToastMsg(name+'はまだ作ってる途中。できたらここに並ぶよ。');
 }
 /* ---- 音声読み上げ（v2.57）: Web Speech API（speechSynthesis）。
    音声ファイルは持たない。ひとことは実状態で動的に変わるため、その時点で
@@ -5230,7 +5290,73 @@ function renderHome(){
   if(td) td.innerHTML=wrote ? '書いた' : 'まだ　<span class="hv-sub">寝る前に3行でいい</span>';
   hvBuildLines(wrote, days);
   hvRenderPlan();
-  hvRenderGrid(wrote, days);
+}
+
+/* ================= 家計簿 (v2.67, とりあえず版) =================
+   データは diary.json の money 配列に同乗して同期する（中継の許可リストを増やさないため）。
+   マージは日記エントリと同じ方式（id単位・新しい方・削除は墓石）。 */
+const MN_CATS_OUT=['食費','日用品','交通','家賃・光熱','娯楽','その他'];
+const MN_CATS_IN=['給料','その他収入'];
+let mnKind='out', mnCat='食費';
+function mnYen(n){ return '¥'+Math.abs(n).toLocaleString('ja-JP'); }
+function mnSetKind(k){
+  mnKind=k;
+  mnCat=(k==='in'?MN_CATS_IN:MN_CATS_OUT)[0];
+  $('mnKindOut').classList.toggle('on', k==='out');
+  $('mnKindIn').classList.toggle('on', k==='in');
+  mnRenderCats();
+}
+function mnRenderCats(){
+  const cats=mnKind==='in'?MN_CATS_IN:MN_CATS_OUT;
+  $('mnCats').innerHTML=cats.map(c=>'<button type="button" class="mn-cat'+(c===mnCat?' on':'')+'" onclick="mnPickCat(\''+c+'\')">'+esc(c)+'</button>').join('');
+}
+function mnPickCat(c){ mnCat=c; mnRenderCats(); }
+function mnAdd(){
+  const amt=Math.round(Number(String($('mnAmount').value).replace(/[^0-9]/g,'')));
+  if(!amt || amt<=0){ $('mnAmount').focus(); return; }
+  const now=Date.now();
+  DB.money.push({ id:genId(), date:todayStr(), kind:mnKind, cat:mnCat, amount:amt,
+    memo:$('mnMemo').value.trim(), createdAt:now, updatedAt:now, deleted:false });
+  saveDB(); scheduleSync();
+  $('mnAmount').value=''; $('mnMemo').value='';
+  renderMoney();
+}
+function mnDelete(id){
+  const m=DB.money.find(x=>x.id===id);
+  if(m){ m.deleted=true; m.updatedAt=Date.now(); saveDB(); scheduleSync(); }
+  closeSheet(); renderMoney();
+}
+function mnRowTap(id){
+  const m=DB.money.find(x=>x.id===id && !x.deleted);
+  if(!m) return;
+  openSheet('<h3>'+esc(m.cat)+'　'+(m.kind==='in'?'+':'−')+mnYen(m.amount)+'</h3>'
+    +'<div class="msg">'+esc(m.date)+(m.memo?'　'+esc(m.memo):'')+'</div>'
+    +'<button class="sheetbtn danger" onclick="mnDelete(\''+m.id+'\')">この記録を消す</button>'
+    +'<button class="sheetbtn" onclick="closeSheet()">閉じる</button>');
+}
+function renderMoney(){
+  if(!$('mnList')) return;
+  mnRenderCats();
+  const now=new Date();
+  const mk=now.getFullYear()+'-'+pad2(now.getMonth()+1);
+  const alive=(DB.money||[]).filter(m=>!m.deleted);
+  const month=alive.filter(m=>m.date.indexOf(mk)===0);
+  const sumOut=month.filter(m=>m.kind==='out').reduce((a,m)=>a+m.amount,0);
+  const sumIn=month.filter(m=>m.kind==='in').reduce((a,m)=>a+m.amount,0);
+  const net=sumIn-sumOut;
+  $('mnSumTitle').textContent=now.getFullYear()+'年'+(now.getMonth()+1)+'月';
+  $('mnSumOut').textContent=mnYen(sumOut);
+  $('mnSumIn').textContent=mnYen(sumIn);
+  $('mnSumNet').innerHTML=(net<0?'−':'')+mnYen(net)+'<small>≈ $'+Math.round(Math.abs(net)/159).toLocaleString('en-US')+'</small>';
+  $('mnListTitle').textContent='今月の記録';
+  const rows=month.slice().sort((a,b)=> a.date!==b.date ? (a.date<b.date?1:-1) : b.createdAt-a.createdAt);
+  $('mnList').innerHTML= rows.length ? rows.map(m=>{
+    const d=m.date.slice(5).replace('-','/');
+    return '<button type="button" class="mn-row" onclick="mnRowTap(\''+m.id+'\')">'
+      +'<span class="mn-date">'+d+'</span><span class="mn-catname">'+esc(m.cat)+'</span>'
+      +'<span class="mn-memo">'+esc(m.memo)+'</span>'
+      +'<span class="mn-amt'+(m.kind==='in'?' in':'')+'">'+(m.kind==='in'?'+':'−')+mnYen(m.amount)+'</span></button>';
+  }).join('') : '<p class="mn-empty">まだ記録がない。上の欄から最初の一件をどうぞ。</p>';
 }
 (function hvInit(){
   const room=$('hvRoomTap');
