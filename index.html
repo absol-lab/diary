@@ -964,6 +964,14 @@
   .mn-sort button { flex: 0 0 auto; padding: 6px 12px; border-radius: 999px; background: var(--card); color: var(--muted); font-size: 13px; font-weight: 600; font-family: var(--uifont); -webkit-touch-callout: none; user-select: none; }
   .mn-sort button.on { background: var(--accent); color: var(--bg); }
   .mn-more { display: block; width: 100%; padding: 12px 0; color: var(--accent); font-family: var(--uifont); font-size: 14px; font-weight: 600; -webkit-touch-callout: none; user-select: none; }
+
+  .mn-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .mn-seg button { width: 52px; height: 46px; display: grid; place-items: center; background: rgba(0,0,0,.18); color: var(--muted); border-right: 1px solid var(--line); position: relative; }
+  .mn-seg button:last-child { border-right: none; }
+  .mn-seg button.on { color: var(--text); background: rgba(255,255,255,.05); }
+  .mn-seg button.on::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 3px; border-radius: 2px; background: var(--accent); }
+  .mn-grid-ic { display: grid; gap: 2.5px; }
+  .mn-grid-ic i { background: currentColor; border-radius: 1.5px; display: block; }
   .mn-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 8px 0 14px; }
   .mn-card { background: var(--card2); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
   .mn-card img { width: 100%; aspect-ratio: 4/3; object-fit: cover; display: block; background: var(--card); }
@@ -5662,8 +5670,11 @@ function mnGenreCards(items, bal){
   const groups={};
   items.forEach(x=>{ (groups[x.genre]=groups[x.genre]||[]).push(x); });
   const order=['本・書籍','画材・制作','音楽・楽器','服・身につけるもの','家電・ガジェット','家・暮らし','食べ物・飲み物','実験・素材','その他'].filter(g=>groups[g]);
+  const gridIc=n=>{ const s=n===1?17:n===2?8:n===3?5.5:4;
+    return '<span class="mn-grid-ic" style="grid-template-columns:repeat('+n+','+s+'px)">'
+      +Array(n*n).fill('<i style="width:'+s+'px;height:'+s+'px"></i>').join('')+'</span>'; };
   let h='<div class="mn-sort" style="flex-wrap:wrap;align-items:center">'
-    +[1,2,3,4].map(n=>'<button type="button" class="mn-cols'+(mnCardCols===n?' on':'')+'" onclick="mnSetCols('+n+')" aria-label="表示サイズ'+n+'列">'+'▦'.repeat(1)+'<small>'+n+'</small></button>').join('')
+    +'<span class="mn-seg">'+[1,2,3,4].map(n=>'<button type="button" class="'+(mnCardCols===n?'on':'')+'" onclick="mnSetCols('+n+')" aria-label="表示サイズ'+n+'列">'+gridIc(n)+'</button>').join('')+'</span>'
     +'<button type="button" class="mn-fold" style="margin-left:auto" onclick="mnToggleGenre()" aria-label="ジャンル選択を'+(mnGenreOpen?'しまう':'開く')+'">'+(mnGenreOpen?'⌃':'⌄')+'</button>'
     +'</div>';
   if(mnGenreOpen){
