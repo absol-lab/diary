@@ -2,7 +2,7 @@
 (function(){
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var canvas=document.createElement('canvas');
-  canvas.id='hv3d'; canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
+  canvas.id='hv3d'; canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated;';
   wrap.appendChild(canvas);
   var s=document.createElement('script');
   s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
@@ -12,7 +12,7 @@
   function init(){
     var pos=document.getElementById('hvPos'); if(pos) pos.style.display='none';
     var renderer=new THREE.WebGLRenderer({canvas:canvas,alpha:true,antialias:true});
-    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    renderer.setPixelRatio(1);
     var scene=new THREE.Scene();
     var camera=new THREE.PerspectiveCamera(38,1.4,0.1,50);
     camera.position.set(0,1.55,4.6); camera.lookAt(0,0.95,0);
@@ -20,7 +20,7 @@
     var key=new THREE.DirectionalLight(0xffe8c8,0.85); key.position.set(2.2,3.4,2.6); scene.add(key);
     var rim=new THREE.DirectionalLight(0xbfd4ff,0.35); rim.position.set(-2.4,2,-2); scene.add(rim);
 
-    function mat(c){ return new THREE.MeshStandardMaterial({color:c,roughness:0.62,metalness:0.08}); }
+    function mat(c){ return new THREE.MeshToonMaterial({color:c}); }
     var BLACK=mat(0x232326), CREAM=mat(0xf0e4cf), BLUE=mat(0x2c3e63), RED=mat(0xc93a32), TEAL=mat(0x2e9e86), DARK=mat(0x17181c);
     function capsule(r,len,m){ var g=new THREE.Group();
       var c=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.92,len,14),m); c.position.y=-len/2; g.add(c);
@@ -29,7 +29,7 @@
       return g; }
     function ball(r,m){ return new THREE.Mesh(new THREE.SphereGeometry(r,18,14),m); }
 
-    var root=new THREE.Group(); scene.add(root);          // 位置（部屋の中）
+    var root=new THREE.Group(); root.scale.set(0.74,0.74,0.74); scene.add(root);          // 位置（部屋の中）
     var hips=new THREE.Group(); hips.position.y=0.98; root.add(hips);
     var pelvis=new THREE.Mesh(new THREE.SphereGeometry(0.21,20,16),BLACK);
     pelvis.scale.set(1.05,0.78,0.82); hips.add(pelvis);
@@ -112,8 +112,8 @@
       requestAnimationFrame(animate);
       var dt=Math.min(clock.getDelta(),0.05), t=clock.elapsedTime;
       var w=wrap.clientWidth,h=wrap.clientHeight;
-      if(w&&h&&(canvas.width!==w*renderer.getPixelRatio()|0)){
-        renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
+      var pw=Math.max(2,Math.round(w/4)), ph=Math.max(2,Math.round(h/4));
+      if(w&&h&&canvas.width!==pw){ renderer.setSize(pw,ph,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
       if(act==='walk'&&target){
         var dx=target.x-cur.x, dz=target.z-cur.z, dist=Math.hypot(dx,dz);
         var speed=0.55*dt;
