@@ -16,7 +16,7 @@
     {x:24,y:12,h:56,pose:4,name:'絵を描いてる'},
     {x:47,y:15,h:54,pose:-1,name:'窓の外を見てる'},
     {x:72,y:13,h:56,pose:3,name:'本を読んでる'},
-    {x:80,y:16,h:44,pose:2,name:'ベッドに寝転がってる'},
+    {x:83,y:21,h:40,pose:2,name:'ベッドに寝転がってる'},
     {x:61,y:10,h:60,pose:-1,name:'観葉植物を眺めてる'},
     {x:38,y:8,h:62,pose:0,name:'しゃがんで床を見てる'},
     {x:44,y:8,h:64,pose:1,name:'手を振ってる'},
@@ -62,6 +62,7 @@
         if(label) label.textContent=target.name;
         if(target.pose>=0) setPose(target.pose); else { setWalk(); setFrame(3); }
         place(cur.x,cur.y,cur.h,false);
+        if(target.pose===2) el.style.transform='translateX(-50%) rotate(-9deg)';
         setTimeout(next,6000+Math.random()*6000);
       }
     } else if(target && target.pose===1){
