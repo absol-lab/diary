@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.91">
+<meta name="app-version" content="2.92">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -340,6 +340,7 @@
   #fab:active { transform: scale(.96); }
   /* 日記の完了ボタンは右下（2026-12-11 本人指示） */
   .addphotorow { display: flex; align-items: stretch; justify-content: space-between; gap: 10px; }
+  .addphotorow .addphoto { margin-top: 0; display: flex; align-items: center; min-height: 52px; box-sizing: border-box; }
   #entrydonebtn { width: 52px; min-height: 52px; border-radius: 999px; align-self: stretch; background: var(--fab); color: var(--fabink);
     display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 700; flex: none;
     box-shadow: 0 6px 22px rgba(0,0,0,.45); -webkit-touch-callout: none; user-select: none; }
@@ -3733,7 +3734,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.91';
+const APP_VERSION='2.92';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
