@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.74">
+<meta name="app-version" content="2.75">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -40,19 +40,19 @@
   body[data-theme="sumi"] {
     --bg:#000000; --bg2:#101012; --card:#26262b; --card2:#33333a;
     --text:#f4f4f6; --muted:#9c9ca4; --accent:#d9d9e0; --line:#33333a;
-    --danger:#ff453a; --sat:#5e9bff; --sun:#ff6b61; --nav:rgba(26,26,30,.92);
+    --danger:#ff453a; --sat:#5e9bff; --sun:#ff6b61; --nav:rgba(26,26,30,.72);
     --sheet:rgba(0,0,0,.55); --fab:#a9a9b0; --fabink:#ffffff; --tag:#4da3ff;
   }
   body[data-theme="ocher"] {
     --bg:#16110b; --bg2:#1d1610; --card:#251c12; --card2:#2f2416;
     --text:#f4ecdc; --muted:#b3a58c; --accent:#d9a441; --line:#3a2d1c;
-    --danger:#ff5a47; --sat:#6ea8d8; --sun:#e07856; --nav:rgba(33,25,16,.94);
+    --danger:#ff5a47; --sat:#6ea8d8; --sun:#e07856; --nav:rgba(33,25,16,.72);
     --sheet:rgba(0,0,0,.55); --fab:#d9a441; --fabink:#16110b; --tag:#64a8e8;
   }
   body[data-theme="spandrel"] {
     --bg:#0e100e; --bg2:#141713; --card:#191d18; --card2:#22271f;
     --text:#eef0e4; --muted:#a3ab97; --accent:#c9cfae; --line:#2c332a;
-    --danger:#ff5a47; --sat:#7ba7c9; --sun:#d98a7a; --nav:rgba(22,26,21,.94);
+    --danger:#ff5a47; --sat:#7ba7c9; --sun:#d98a7a; --nav:rgba(22,26,21,.72);
     --sheet:rgba(0,0,0,.55); --fab:#c9cfae; --fabink:#0e100e; --tag:#7fb0dd;
   }
   body[data-theme="kinari"] {
@@ -65,31 +65,31 @@
   body[data-theme="wood-wenge"] {
     --bg:#100d0a; --bg2:#1b1611; --card:#211b15; --card2:#2f261e;
     --text:#f3eee7; --muted:#c2ab8e; --accent:#ddb55f; --line:#3d3227; --lineStrong:#ad8d66;
-    --danger:#ff6a55; --sat:#7fa3c8; --sun:#e08a68; --nav:rgba(27,22,17,.94);
+    --danger:#ff6a55; --sat:#7fa3c8; --sun:#e08a68; --nav:rgba(27,22,17,.72);
     --sheet:rgba(0,0,0,.55); --fab:#ddb55f; --fabink:#100d0a; --tag:#6ea8e0; --desktex:var(--tex-wood-wenge);
   }
   body[data-theme="wood-teak"] {
     --bg:#150f0a; --bg2:#211810; --card:#281d13; --card2:#38281a;
     --text:#f3ede7; --muted:#c2a88e; --accent:#e2b75a; --line:#473422; --lineStrong:#ad8966;
-    --danger:#ff6a55; --sat:#7fa3c8; --sun:#e08a68; --nav:rgba(33,24,16,.94);
+    --danger:#ff6a55; --sat:#7fa3c8; --sun:#e08a68; --nav:rgba(33,24,16,.72);
     --sheet:rgba(0,0,0,.55); --fab:#e2b75a; --fabink:#150f0a; --tag:#6ea8e0; --desktex:var(--tex-wood-teak);
   }
   body[data-theme="wood-walnut-smoke"] {
     --bg:#110d09; --bg2:#1d160f; --card:#241b13; --card2:#33261b;
     --text:#f3ede7; --muted:#c2a68e; --accent:#e0b65c; --line:#423223; --lineStrong:#ad8766;
-    --danger:#ff6a55; --sat:#7fa3c8; --sun:#e08a68; --nav:rgba(29,22,15,.94);
+    --danger:#ff6a55; --sat:#7fa3c8; --sun:#e08a68; --nav:rgba(29,22,15,.72);
     --sheet:rgba(0,0,0,.55); --fab:#e0b65c; --fabink:#110d09; --tag:#6ea8e0; --desktex:var(--tex-wood-walnut-smoke);
   }
   body[data-theme="wood-sugi"] {
     --bg:#160f07; --bg2:#24180b; --card:#2c1e0e; --card2:#3d2a14;
     --text:#f3eee7; --muted:#c2aa8e; --accent:#e4b358; --line:#4f3619; --lineStrong:#ad8c66;
-    --danger:#ff6a55; --sat:#7fa3c8; --sun:#e08a68; --nav:rgba(36,24,11,.94);
+    --danger:#ff6a55; --sat:#7fa3c8; --sun:#e08a68; --nav:rgba(36,24,11,.72);
     --sheet:rgba(0,0,0,.55); --fab:#e4b358; --fabink:#160f07; --tag:#6ea8e0; --desktex:var(--tex-wood-sugi);
   }
   body[data-theme="wood-hinoki"] {
     --bg:#140f0b; --bg2:#201811; --card:#261e15; --card2:#352a1d;
     --text:#f3ede7; --muted:#c2a98e; --accent:#e0b65c; --line:#443525; --lineStrong:#ad8b66;
-    --danger:#ff6a55; --sat:#7fa3c8; --sun:#e08a68; --nav:rgba(32,24,17,.94);
+    --danger:#ff6a55; --sat:#7fa3c8; --sun:#e08a68; --nav:rgba(32,24,17,.72);
     --sheet:rgba(0,0,0,.55); --fab:#e0b65c; --fabink:#140f0b; --tag:#6ea8e0; --desktex:var(--tex-wood-hinoki);
   }
   /* v2.40: wood-grain photographs — the same files the zukan app uses (Poly Haven, CC0) */
@@ -344,9 +344,10 @@
     position: fixed; left: 50%; transform: translateX(-50%);
     bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 45;
     display: flex; gap: 2px; padding: 5px;
-    background: var(--nav); border: 1px solid var(--line); border-radius: 999px;
-    box-shadow: 0 8px 26px rgba(0,0,0,.4);
-    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+    background: var(--nav); border: 1px solid var(--line);
+    border: 1px solid color-mix(in srgb, var(--text) 13%, transparent); border-radius: 999px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.10), inset 0 -8px 16px rgba(255,255,255,.03);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
   }
   #pillnav button {
     position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px;
@@ -355,7 +356,11 @@
     -webkit-touch-callout: none; user-select: none;
   }
   #pillnav button svg { width: 23px; height: 23px; display: block; }
-  #pillnav button.on { background: var(--card2); color: var(--text); }
+  #pillnav button { border: 1px solid transparent; box-sizing: border-box; }
+  #pillnav button.on { color: var(--text); font-weight: 600;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--text) 21%, transparent), color-mix(in srgb, var(--text) 8%, transparent) 58%, color-mix(in srgb, var(--text) 13%, transparent));
+    border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25), inset 0 -6px 10px rgba(255,255,255,.05), 0 2px 10px rgba(0,0,0,.25); }
   #pillnav button:active { transform: scale(.94); }
   .spacer46 { width: 46px; flex: none; }
   .spacer42 { width: 42px; flex: none; }
@@ -3649,7 +3654,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.74';
+const APP_VERSION='2.75';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
