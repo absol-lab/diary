@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.67">
+<meta name="app-version" content="2.68">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -860,6 +860,20 @@
   .mn-amt { flex: 0 0 auto; font-weight: 700; font-size: var(--fs); }
   .mn-amt.in { color: var(--accent); }
   .mn-empty { color: var(--muted); padding: 14px 0; font-size: calc(var(--fs) * .95); }
+  .mn-balance { display: block; width: 100%; text-align: left; color: var(--text); font-size: 34px; font-weight: 700; padding: 2px 0; -webkit-touch-callout: none; user-select: none; }
+  .mn-balance small { font-size: calc(var(--fs) * .85); color: var(--muted); font-weight: 400; margin-left: 10px; }
+  .mn-balance-sub { color: var(--muted); font-size: calc(var(--fs) * .85); margin: 4px 0 0; }
+  .mn-poss-note { color: var(--muted); font-size: calc(var(--fs) * .88); line-height: 1.6; margin: 0 2px 10px; }
+  .mn-buy-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .mn-buy-row:last-child { border-bottom: none; }
+  .mn-buy-row img { width: 38px; height: 38px; object-fit: cover; border-radius: 8px; flex: 0 0 auto; background: var(--card2); }
+  .mn-buy-tx { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: calc(var(--fs) * .95); }
+  .mn-buy-price { flex: 0 0 auto; font-weight: 700; }
+  .mn-buy-left { flex: 0 0 auto; color: var(--muted); font-size: calc(var(--fs) * .85); }
+  .mn-do-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: calc(var(--fs) * .98); }
+  .mn-do-row:last-child { border-bottom: none; }
+  .mn-do-row .mn-do-price { color: var(--muted); flex: 0 0 auto; font-size: calc(var(--fs) * .88); }
+  .mn-do-row.top { font-weight: 700; }
 
 </style>
 <style>
@@ -1452,11 +1466,24 @@
       <div class="spacer46"></div>
     </div>
     <main class="mn-col">
+      <section class="hv-card mn-balance-card" aria-label="今持ってるお金">
+        <p class="mn-sum-title">今持ってるお金</p>
+        <button type="button" class="mn-balance" id="mnBalance" onclick="mnEditBase()"></button>
+        <p class="mn-balance-sub" id="mnBalanceSub"></p>
+      </section>
+      <div id="mnPossibility"></div>
       <section class="hv-card" aria-label="今月のまとめ">
         <p class="mn-sum-title" id="mnSumTitle"></p>
         <div class="mn-sum-row"><span>支出</span><b id="mnSumOut"></b></div>
         <div class="mn-sum-row"><span>収入</span><b id="mnSumIn"></b></div>
         <div class="mn-sum-row mn-sum-net"><span>収支</span><b id="mnSumNet"></b></div>
+      </section>
+      <h2 class="hv-sec">毎月の固定費</h2>
+      <section class="hv-card mn-list-card" aria-label="毎月の固定費">
+        <div id="mnFixedList"></div>
+        <div class="mn-sum-row mn-sum-net"><span>合計</span><b id="mnFixedTotal"></b></div>
+        <button type="button" class="mn-add" id="mnFixedBtn" onclick="mnRecordFixed()">今月分をまとめて記録する</button>
+        <p class="mn-balance-sub">金額はタップで直せる。電気・ガス・水道は秀太と折半した君の分（2026年10月分の実績）。</p>
       </section>
       <section class="hv-card" aria-label="記録する">
         <div class="mn-kind" role="group" aria-label="支出か収入か">
@@ -1699,7 +1726,7 @@ function normalizeMoney(m){
   };
 }
 function normalizeData(d){
-  const out = { version:1, entries:[], settings: defaultSettings(), settingsUpdatedAt: 0, money: [] };
+  const out = { version:1, entries:[], settings: defaultSettings(), settingsUpdatedAt: 0, money: [], moneyBase: null, moneyFixed: null, moneyFixedAt: 0 };
   if(d && typeof d==='object'){
     if(Array.isArray(d.entries)){ for(const e of d.entries){ const n=normalizeEntry(e); if(n) out.entries.push(n); } }
     if(d.settings && typeof d.settings==='object'){
@@ -1710,6 +1737,14 @@ function normalizeData(d){
     }
     if(typeof d.settingsUpdatedAt==='number') out.settingsUpdatedAt=d.settingsUpdatedAt;
     if(Array.isArray(d.money)){ for(const m of d.money){ const n=normalizeMoney(m); if(n) out.money.push(n); } }
+    if(Array.isArray(d.moneyFixed)){
+      out.moneyFixed=d.moneyFixed.filter(f=>f && typeof f.name==='string' && isFinite(Number(f.amount)))
+        .map(f=>({ name:f.name, amount:Math.round(Number(f.amount)) }));
+      out.moneyFixedAt=typeof d.moneyFixedAt==='number' ? d.moneyFixedAt : 0;
+    }
+    if(d.moneyBase && typeof d.moneyBase==='object' && isFinite(Number(d.moneyBase.amount))){
+      out.moneyBase={ amount:Math.round(Number(d.moneyBase.amount)), at: typeof d.moneyBase.at==='number' ? d.moneyBase.at : 0 };
+    }
   }
   return out;
 }
@@ -1782,7 +1817,11 @@ function mergeData(local, remote){
   };
   (local.money||[]).forEach(mput);
   (remote.money||[]).forEach(mput);
-  const merged = normalizeData({ version:1, entries:Array.from(map.values()), settings, settingsUpdatedAt:sAt, money:Array.from(mmap.values()) });
+  const lb=local.moneyBase, rb=remote.moneyBase;
+  const moneyBase = (!lb) ? rb : (!rb) ? lb : (rb.at>lb.at ? rb : lb);
+  const fixedSide = (remote.moneyFixedAt||0)>(local.moneyFixedAt||0) ? remote : local;
+  const merged = normalizeData({ version:1, entries:Array.from(map.values()), settings, settingsUpdatedAt:sAt, money:Array.from(mmap.values()), moneyBase,
+    moneyFixed: fixedSide.moneyFixed, moneyFixedAt: fixedSide.moneyFixedAt||0 });
   return merged;
 }
 
@@ -3564,7 +3603,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.67';
+const APP_VERSION='2.68';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -5334,9 +5373,163 @@ function mnRowTap(id){
     +'<button class="sheetbtn danger" onclick="mnDelete(\''+m.id+'\')">この記録を消す</button>'
     +'<button class="sheetbtn" onclick="closeSheet()">閉じる</button>');
 }
+
+/* 所持金と「今ならできること」(v2.68)。
+   本人の言葉:「お金が無くなってから、あれだけあったんだからあれができたのに、
+   あれが買えたのにってことがよくある」——金額のままでは可能性が見えないので、
+   持っている間に「買えるもの／できること」の形に変換して見せる。 */
+const MN_DO_BANDS=[
+  { price:1000,  label:'カフェで作業して、本を1冊買う' },
+  { price:3000,  label:'展覧会を見て、図録を持って帰る' },
+  { price:5000,  label:'画材を補充する（絵具・筆・紙）' },
+  { price:10000, label:'都内で一日遊ぶ（展示・映画・飯）' },
+  { price:20000, label:'日帰りで遠出する（鎌倉・横浜・千葉）' },
+  { price:30000, label:'1泊旅行に行く' },
+  { price:50000, label:'愛知に帰省して、実家でゆっくりする' },
+  { price:100000,label:'国内を2泊3日で回る' },
+];
+function mnBalance(){
+  const base=DB.moneyBase;
+  if(!base) return null;
+  let bal=base.amount;
+  (DB.money||[]).forEach(m=>{
+    if(m.deleted || m.createdAt<=base.at) return;
+    bal += (m.kind==='in' ? m.amount : -m.amount);
+  });
+  return bal;
+}
+function mnEditBase(){
+  const cur=DB.moneyBase ? DB.moneyBase.amount : '';
+  openSheet('<h3>今持ってるお金</h3>'
+    +'<div class="msg">財布と口座を合わせて、今いくら持ってる？　ここを基準に、以後の記録で増減する。</div>'
+    +'<div class="mn-amt-row" style="margin-bottom:16px"><span class="mn-yen">¥</span>'
+    +'<input id="mnBaseInput" type="text" inputmode="numeric" pattern="[0-9]*" value="'+cur+'" aria-label="所持金" style="flex:1;min-width:0;background:none;border:none;outline:none;color:var(--text);font-size:28px;font-weight:700;font-family:inherit"></div>'
+    +'<button class="sheetbtn primary" onclick="mnSaveBase()">この金額で記録する</button>'
+    +'<button class="sheetbtn" onclick="closeSheet()">キャンセル</button>');
+  setTimeout(()=>{ const el=$('mnBaseInput'); if(el) el.focus(); }, 80);
+}
+function mnSaveBase(){
+  const amt=Math.round(Number(String($('mnBaseInput').value).replace(/[^0-9]/g,'')));
+  DB.moneyBase={ amount:amt, at:Date.now() };
+  saveDB(); scheduleSync(); closeSheet(); renderMoney();
+}
+function mnWishItems(){
+  if(!TodoDB){ try{ loadTodo(); }catch(e){} }
+  if(!TodoDB || !TodoDB.todos) return [];
+  return TodoDB.todos
+    .filter(t=>!t.done && t.price!=null && todoInPriceScope(t))
+    .map(t=>{
+      const p = typeof t.price==='number' ? t.price : parseInt(String(t.price).split('-')[0],10);
+      return { title:t.title, price:p, img:t.img };
+    })
+    .filter(x=>isFinite(x.price) && x.price>0)
+    .sort((a,b)=>a.price-b.price);
+}
+function mnRenderPossibility(bal){
+  const box=$('mnPossibility');
+  if(!box) return;
+  if(bal===null){ box.innerHTML=''; return; }
+  const wish=mnWishItems();
+  const canBuy=wish.filter(x=>x.price<=bal);
+  const almost=wish.filter(x=>x.price>bal).slice(0,3);
+  const canDo=MN_DO_BANDS.filter(b=>b.price<=bal);
+  let h='<p class="mn-poss-note">無くなる前に見ておく。今の'+mnYen(bal)+'は、こういう可能性の形をしてる。</p>';
+  if(canBuy.length){
+    h+='<h2 class="hv-sec">今なら買える（ほしいものから）</h2><section class="hv-card mn-list-card">';
+    h+=canBuy.slice(0,8).map(x=>'<div class="mn-buy-row">'
+      +(x.img?'<img src="'+escA(x.img)+'" alt="" loading="lazy">':'')
+      +'<span class="mn-buy-tx">'+esc(x.title)+'</span>'
+      +'<span class="mn-buy-price">'+mnYen(x.price)+'</span></div>').join('');
+    if(canBuy.length>8) h+='<p class="mn-empty">ほか '+(canBuy.length-8)+' 件も買える</p>';
+    h+='</section>';
+  }
+  if(almost.length){
+    h+='<h2 class="hv-sec">あと少しで買える</h2><section class="hv-card mn-list-card">';
+    h+=almost.map(x=>'<div class="mn-buy-row">'
+      +(x.img?'<img src="'+escA(x.img)+'" alt="" loading="lazy">':'')
+      +'<span class="mn-buy-tx">'+esc(x.title)+'</span>'
+      +'<span class="mn-buy-left">あと '+mnYen(x.price-bal)+'</span></div>').join('');
+    h+='</section>';
+  }
+  if(canDo.length){
+    h+='<h2 class="hv-sec">今ならできること</h2><section class="hv-card mn-list-card">';
+    h+=canDo.map((b,i)=>'<div class="mn-do-row'+(i===canDo.length-1?' top':'')+'"><span>'+esc(b.label)+'</span><span class="mn-do-price">'+mnYen(b.price)+'〜</span></div>').join('');
+    h+='</section>';
+  }
+  box.innerHTML=h;
+}
+
+/* 毎月の固定費 (v2.68): 本人が2026-11-23に教えてくれた家賃・光熱費の分担を初期値にする。
+   家賃19,000円（総額6万のうち本人の分）、電気・ガス/5階電気/水道は秀太と折半（10月分実績）。 */
+const MN_FIXED_DEFAULT=[
+  { name:'家賃', amount:19000 },
+  { name:'電気・ガス（折半）', amount:3411 },
+  { name:'5階の電気（折半）', amount:862 },
+  { name:'水道（折半・2ヶ月分）', amount:3528 },
+];
+function mnFixed(){
+  if(!Array.isArray(DB.moneyFixed) || !DB.moneyFixed.length){
+    DB.moneyFixed=MN_FIXED_DEFAULT.map(f=>({name:f.name, amount:f.amount}));
+    DB.moneyFixedAt=Date.now();
+  }
+  return DB.moneyFixed;
+}
+function mnFixedRecordedThisMonth(){
+  const mk=todayStr().slice(0,7);
+  return (DB.money||[]).some(m=>!m.deleted && m.date.indexOf(mk)===0 && m.memo.indexOf('固定費：')===0);
+}
+function mnRenderFixed(){
+  const list=mnFixed();
+  $('mnFixedList').innerHTML=list.map((f,i)=>
+    '<button type="button" class="mn-row" onclick="mnEditFixed('+i+')">'
+    +'<span class="mn-memo">'+esc(f.name)+'</span>'
+    +'<span class="mn-amt">'+mnYen(f.amount)+'</span></button>').join('');
+  $('mnFixedTotal').textContent=mnYen(list.reduce((a,f)=>a+f.amount,0));
+  const done=mnFixedRecordedThisMonth();
+  const btn=$('mnFixedBtn');
+  btn.disabled=done;
+  btn.textContent=done ? '今月分は記録済み' : '今月分をまとめて記録する';
+  btn.style.opacity=done ? '.45' : '';
+}
+function mnEditFixed(i){
+  const f=mnFixed()[i];
+  if(!f) return;
+  openSheet('<h3>'+esc(f.name)+'</h3>'
+    +'<div class="msg">今月の金額に直せる。次に「まとめて記録」する時からこの金額になる。</div>'
+    +'<div class="mn-amt-row" style="margin-bottom:16px"><span class="mn-yen">¥</span>'
+    +'<input id="mnFixedInput" type="text" inputmode="numeric" pattern="[0-9]*" value="'+f.amount+'" aria-label="金額" style="flex:1;min-width:0;background:none;border:none;outline:none;color:var(--text);font-size:28px;font-weight:700;font-family:inherit"></div>'
+    +'<button class="sheetbtn primary" onclick="mnSaveFixed('+i+')">この金額にする</button>'
+    +'<button class="sheetbtn" onclick="closeSheet()">キャンセル</button>');
+  setTimeout(()=>{ const el=$('mnFixedInput'); if(el) el.focus(); }, 80);
+}
+function mnSaveFixed(i){
+  const amt=Math.round(Number(String($('mnFixedInput').value).replace(/[^0-9]/g,'')));
+  if(amt>0){ mnFixed()[i].amount=amt; DB.moneyFixedAt=Date.now(); saveDB(); scheduleSync(); }
+  closeSheet(); renderMoney();
+}
+function mnRecordFixed(){
+  if(mnFixedRecordedThisMonth()) return;
+  const now=Date.now();
+  mnFixed().forEach(f=>{
+    DB.money.push({ id:genId(), date:todayStr(), kind:'out', cat:'家賃・光熱', amount:f.amount,
+      memo:'固定費：'+f.name, createdAt:now, updatedAt:now, deleted:false });
+  });
+  saveDB(); scheduleSync(); renderMoney();
+}
 function renderMoney(){
   if(!$('mnList')) return;
   mnRenderCats();
+  const bal=mnBalance();
+  if(bal===null){
+    $('mnBalance').innerHTML='タップして記録する';
+    $('mnBalanceSub').textContent='今いくら持ってるかを入れると、買えるもの・できることが並ぶ';
+  } else {
+    $('mnBalance').innerHTML=(bal<0?'−':'')+mnYen(bal)+'<small>≈ $'+Math.round(Math.abs(bal)/159).toLocaleString('en-US')+'</small>';
+    const bd=new Date(DB.moneyBase.at);
+    $('mnBalanceSub').textContent='基準 '+mnYen(DB.moneyBase.amount)+'（'+(bd.getMonth()+1)+'/'+bd.getDate()+'時点）＋ 以後の記録で増減中。タップで直せる';
+  }
+  mnRenderPossibility(bal);
+  mnRenderFixed();
   const now=new Date();
   const mk=now.getFullYear()+'-'+pad2(now.getMonth()+1);
   const alive=(DB.money||[]).filter(m=>!m.deleted);
