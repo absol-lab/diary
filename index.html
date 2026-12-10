@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.96">
+<meta name="app-version" content="2.97">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -820,6 +820,19 @@
   @keyframes hvLegA { 0%,100% { transform: rotate(9deg); } 50% { transform: rotate(-9deg); } }
   @keyframes hvLegB { 0%,100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
   .hv-pos.lying .hv-idle { transform: rotate(-78deg) translateY(6%); }
+  .hv-alt { position: absolute; inset: 0; height: 100%; width: auto; display: none; }
+  .hv-pos.walking .hv-alt.hv-side { display: block; }
+  .hv-pos.faceback .hv-alt.hv-back { display: block; }
+  .hv-pos.walking .hv-idle > img:first-child, .hv-pos.walking .hv-leg,
+  .hv-pos.faceback .hv-idle > img:first-child, .hv-pos.faceback .hv-leg,
+  .hv-pos.walking .hv-faces, .hv-pos.walking .hv-gloss,
+  .hv-pos.faceback .hv-faces, .hv-pos.faceback .hv-gloss { visibility: hidden; }
+  .hv-pos.faceleft .hv-idle { transform: scaleX(-1); }
+  .hv-pos.crouch .hv-idle { transform: scaleY(.72) translateY(4%); transform-origin: 50% 100%; }
+  .hv-arm { position: absolute; inset: 0; height: 100%; width: auto; display: none; transform-origin: 72% 30%;
+    clip-path: inset(24% 0 38% 62%); }
+  .hv-pos.waving .hv-arm { display: block; animation: hvWave 0.7s ease-in-out infinite; }
+  @keyframes hvWave { 0%,100% { transform: rotate(-24deg); } 50% { transform: rotate(14deg); } }
   @keyframes hvBob { 0%,100% { transform: translateY(0) rotate(-1.1deg); } 50% { transform: translateY(-3px) rotate(1.1deg); } }
   .hv-idle img { display: block; height: 100%; width: auto; }
   .hv-faces { position: absolute; inset: 0; transform-origin: 50% 20%; animation: hvFaces 8s ease-in-out infinite; }
@@ -1372,6 +1385,9 @@
               <img src="https://lh3.googleusercontent.com/d/1-jm_9j8Gxh_l8-ZALkbGL_N9lXWHqp4j=w1200" alt="">
               <img class="hv-leg hv-leg-l" src="https://lh3.googleusercontent.com/d/1-jm_9j8Gxh_l8-ZALkbGL_N9lXWHqp4j=w1200" alt="">
               <img class="hv-leg hv-leg-r" src="https://lh3.googleusercontent.com/d/1-jm_9j8Gxh_l8-ZALkbGL_N9lXWHqp4j=w1200" alt="">
+              <img class="hv-alt hv-side" src="https://lh3.googleusercontent.com/d/1g2nZff9zls7hrF9tkS5_LX8LJHFEcoh9=w800" alt="">
+              <img class="hv-alt hv-back" src="https://lh3.googleusercontent.com/d/1hw5pO2s2qnsfPCZXHmadlcpl5XRyZ4ZD=w800" alt="">
+              <img class="hv-arm" src="https://lh3.googleusercontent.com/d/1-jm_9j8Gxh_l8-ZALkbGL_N9lXWHqp4j=w1200" alt="">
               <img class="hv-faces" src="https://lh3.googleusercontent.com/d/1fJNEO08obB5kMujuWA0qStID4_Zk1MuV=w1200" alt="">
               <img class="hv-gloss" src="https://lh3.googleusercontent.com/d/1-ckKWzxD9DTKMqkD9nsUURzYvdanIi4Y=w1200" alt="">
             </span>
@@ -3751,7 +3767,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.96';
+const APP_VERSION='2.97';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -5415,19 +5431,23 @@ function hvBuildLines(wrote, days){
   const el=$('hvHitokoto'); if(el) el.innerHTML=hvLines[hvLineIdx];
 }
 const HV_SPOTS=[
-  {left:'26%', bottom:'13%', height:'60%', pose:'絵を描いてる', cls:''},
-  {left:'47%', bottom:'16%', height:'58%', pose:'窓の外を見てる', cls:''},
-  {left:'70%', bottom:'14%', height:'60%', pose:'本を読んでる', cls:''},
+  {left:'26%', bottom:'13%', height:'60%', pose:'絵を描いてる', cls:'faceback'},
+  {left:'47%', bottom:'16%', height:'58%', pose:'窓の外を見てる', cls:'faceback'},
+  {left:'70%', bottom:'14%', height:'60%', pose:'本を読んでる', cls:'faceback'},
   {left:'82%', bottom:'20%', height:'52%', pose:'ベッドに寝転がってる', cls:'lying'},
   {left:'60%', bottom:'10%', height:'64%', pose:'観葉植物を眺めてる', cls:''},
-  {left:'38%', bottom:'8%', height:'68%', pose:'部屋をうろうろしてる', cls:''}
+  {left:'38%', bottom:'8%', height:'68%', pose:'部屋をうろうろしてる', cls:''},
+  {left:'55%', bottom:'9%', height:'66%', pose:'しゃがんで床を見てる', cls:'crouch'},
+  {left:'44%', bottom:'8%', height:'68%', pose:'手を振ってる', cls:'waving'}
 ];
 let hvSpotIdx=-1, hvBehaviorTimer=null;
 function hvBehavior(){
   const pos=$('hvPos'); if(!pos) return;
   let i; do{ i=Math.floor(Math.random()*HV_SPOTS.length); }while(i===hvSpotIdx);
   hvSpotIdx=i; const s=HV_SPOTS[i];
-  pos.classList.remove('lying'); pos.classList.add('walking');
+  const cur=parseFloat(pos.style.left)||47.4;
+  pos.classList.toggle('faceleft', parseFloat(s.left)<cur);
+  pos.classList.remove('lying','faceback','crouch','waving'); pos.classList.add('walking');
   pos.style.left=s.left; pos.style.bottom=s.bottom; pos.style.height=s.height;
   const label=$('hvPose'); if(label) label.textContent='移動中…';
   setTimeout(()=>{ pos.classList.remove('walking'); if(s.cls) pos.classList.add(s.cls);
