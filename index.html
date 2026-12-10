@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.70">
+<meta name="app-version" content="2.71">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -1477,6 +1477,16 @@
 
   <!-- ======= SETTINGS ======= -->
   <!-- ======= 人間的魅力 (v2.64–2.65: 図鑑アプリから丸ごと移植) ======= -->
+  <!-- ======= STUDY （Philabo埋め込み v2.71） ======= -->
+  <section id="view-study" class="view">
+    <div class="topbar">
+      <div class="spacer44"></div>
+      <div class="ttl">勉強</div>
+      <button class="roundbtn" onclick="openNotices()" aria-label="通知"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0112 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 004 0"/></svg></button><button class="roundbtn" onclick="showView('settings')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></button>
+    </div>
+    <iframe id="studyFrame" title="Philabo" style="display:block;width:100%;height:calc(100dvh - 150px);border:none;background:transparent"></iframe>
+  </section>
+
   <!-- ======= MONEY （家計簿 v2.67） ======= -->
   <section id="view-money" class="view">
     <div class="topbar">
@@ -1568,6 +1578,7 @@
     <button data-nav="memo" onclick="showView('memo')" aria-label="メモ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M8.6 15.4l.9-2.7 5.3-5.3 1.8 1.8-5.3 5.3-2.7.9z"/></svg></button>
     <button data-nav="home" onclick="showView('home')" aria-label="ホーム"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/><path d="M10 20v-5.5h4V20"/></svg></button>
     <button data-nav="charm" onclick="showView('charm')" aria-label="人間的魅力"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5"/></svg></button>
+    <button data-nav="study" onclick="showView('study')" aria-label="勉強"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-1.8-1.6-4.2-2.3-7-2.3v14c2.8 0 5.2.7 7 2.3 1.8-1.6 4.2-2.3 7-2.3v-14c-2.8 0-5.2.7-7 2.3z"/><path d="M12 6v14"/></svg></button>
     <button data-nav="money" onclick="showView('money')" aria-label="家計簿"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 016.5 5h12v3"/><rect x="4" y="7.5" width="16.5" height="11.5" rx="2.5"/><circle cx="16.5" cy="13.2" r="1.1" fill="currentColor" stroke="none"/></svg></button>
   </nav>
   <div id="verbadge"></div>
@@ -1890,10 +1901,10 @@ function showView(v){
   if(v!=='settings' && typeof settingsPanel!=='undefined') settingsPanel=null;
   if(v!=='entry' && v!=='memoedit' && v!=='memofolders' && v!=='memolist') prevView = (v==='search') ? prevView : v;
   currentView=v;
-  ['home','list','calendar','todo','memo','search','entry','memoedit','memofolders','memolist','settings','charm','money'].forEach(x=>{ $('view-'+x).classList.toggle('active', x===v); });
+  ['home','list','calendar','todo','memo','search','entry','memoedit','memofolders','memolist','settings','charm','money','study'].forEach(x=>{ $('view-'+x).classList.toggle('active', x===v); });
   const _pn=$('pillnav');
   if(_pn){
-    _pn.style.display = (['home','list','calendar','todo','memo','charm','money','settings'].includes(v)) ? 'flex' : 'none';
+    _pn.style.display = (['home','list','calendar','todo','memo','charm','money','study','settings'].includes(v)) ? 'flex' : 'none';
     _pn.querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.nav===v));
   }
   $('fab').style.display = (v==='list'||v==='calendar') ? 'flex' : 'none';
@@ -1905,6 +1916,7 @@ function showView(v){
   if(v==='home') renderHome();
   if(v==='charm' && typeof renderHumor==='function') renderHumor();
   if(v==='money') renderMoney();
+  if(v==='study'){ const f=$('studyFrame'); if(f && !f.src) f.src='https://absol-lab.github.io/philosophy/'; }
   if(v==='memolist') renderMemoList();
   if(v==='search'){ renderSearch(); setTimeout(()=>{ try{$('searchinput').focus();}catch(e){} }, 60); }
   if(scrollWanted[v]){ scrollWanted[v]=false; const y=scrollSave[v]||0; window.scrollTo(0,y); requestAnimationFrame(()=>window.scrollTo(0,y)); setTimeout(()=>window.scrollTo(0,y), 80); }
@@ -3627,7 +3639,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.70';
+const APP_VERSION='2.71';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
