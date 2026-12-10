@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.78">
+<meta name="app-version" content="2.79">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -3654,7 +3654,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.78';
+const APP_VERSION='2.79';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -5493,56 +5493,54 @@ function mnBuyRow(x, bal){
     +'<span class="mn-buy-tx">'+esc(x.title)+'</span>'
     +'<span class="mn-buy-price">'+mnYen(x.price)+(left?'<small class="mn-buy-left">あと '+mnYen(x.price-bal)+'</small>':'')+'</span></div>';
 }
+let mnPossTab='buy';
+function mnSetPossTab(k){ mnPossTab=k; renderMoney(); }
 function mnRenderPossibility(bal){
   const box=$('mnPossibility');
   if(!box) return;
   if(bal===null){ box.innerHTML='<p class="mn-poss-note">財布の金額を入れると、買えるもの・できることが並ぶ。</p>'; return; }
   const wish=mnWishItems();
   const canBuy=wish.filter(x=>x.price<=bal);
-  const almost=wish.filter(x=>x.price>bal).slice(0,3);
+  const almost=wish.filter(x=>x.price>bal).slice(0,10);
   const canDo=MN_DO_BANDS.filter(b=>b.price<=bal);
   let h='<p class="mn-poss-note">無くなる前に見ておく。今の'+mnYen(bal)+'は、こういう可能性の形をしてる。</p>';
-  if(canBuy.length){
-    h+='<h2 class="hv-sec">今なら買える（ほしいものから）</h2>';
-    h+='<div class="mn-sort">'
-      +[['high','高い順'],['low','安い順'],['genre','ジャンル順']].map(([k,lb])=>
-        '<button type="button" class="'+(mnSort===k?'on':'')+'" onclick="mnSetSort(\''+k+'\')">'+lb+'</button>').join('')
-      +'</div>';
-    h+='<section class="hv-card mn-list-card">';
-    if(mnSort==='genre'){
+  h+='<div class="mn-sort" style="flex-wrap:wrap">'
+    +[['buy','今買える物'],['almost','あと少しで買える'],['do','今ならできること']].map(([k,lb])=>
+      '<button type="button" class="'+(mnPossTab===k?'on':'')+'" onclick="mnSetPossTab(\''+k+'\')">'+lb+'</button>').join('')
+    +'</div>';
+  if(mnPossTab==='buy'){
+    if(canBuy.length){
       const groups={};
       canBuy.forEach(x=>{ (groups[x.genre]=groups[x.genre]||[]).push(x); });
-      const genreOrder=['本・書籍','画材・制作','音楽・楽器','服・身につけるもの','家電・ガジェット','家・暮らし','食べ物・飲み物','実験・素材','その他']
+      const order=['本・書籍','画材・制作','音楽・楽器','服・身につけるもの','家電・ガジェット','家・暮らし','食べ物・飲み物','実験・素材','その他']
         .filter(g=>groups[g]);
-      h=h.replace('<section class="hv-card mn-list-card">',
-        '<div class="mn-sort" style="flex-wrap:wrap">'
-        +['すべて'].concat(genreOrder).map(g=>'<button type="button" class="'+(mnGenreFilter===g?'on':'')+'" onclick="mnSetGenre(\''+g+'\')">'+g+(g==='すべて'?'':' '+groups[g].length)+'</button>').join('')
-        +'</div><section class="hv-card mn-list-card">');
-      ['本・書籍','画材・制作','音楽・楽器','服・身につけるもの','家電・ガジェット','家・暮らし','食べ物・飲み物','実験・素材','その他']
-        .filter(g=>groups[g] && (mnGenreFilter==='すべて' || mnGenreFilter===g))
-        .forEach(g=>{
+      h+='<div class="mn-sort" style="flex-wrap:wrap">'
+        +['すべて'].concat(order).map(g=>'<button type="button" class="'+(mnGenreFilter===g?'on':'')+'" onclick="mnSetGenre(\''+g+'\')">'+g+(g==='すべて'?'':' '+groups[g].length)+'</button>').join('')
+        +'</div>';
+      h+='<section class="hv-card mn-list-card">';
+      order.filter(g=>mnGenreFilter==='すべて' || mnGenreFilter===g).forEach(g=>{
         const items=groups[g].slice().sort((a,b)=>b.price-a.price);
         h+='<div class="mn-genre">'+esc(g)+'　'+items.length+'件</div>';
         h+=items.map(x=>mnBuyRow(x,bal)).join('');
       });
+      h+='</section>';
     } else {
-      const sorted=canBuy.slice().sort((a,b)=> mnSort==='high' ? b.price-a.price : a.price-b.price);
-      const shown=mnShowAll ? sorted : sorted.slice(0,10);
-      h+=shown.map(x=>mnBuyRow(x,bal)).join('');
-      if(!mnShowAll && sorted.length>10)
-        h+='<button type="button" class="mn-more" onclick="mnShowAll=true;renderMoney()">全部見る（'+sorted.length+'件）</button>';
+      h+='<p class="mn-empty">今の金額で買えるものは、ほしいものの中にない。</p>';
     }
-    h+='</section>';
-  }
-  if(almost.length){
-    h+='<h2 class="hv-sec">あと少しで買える</h2><section class="hv-card mn-list-card">';
-    h+=almost.map(x=>mnBuyRow(x,bal)).join('');
-    h+='</section>';
-  }
-  if(canDo.length){
-    h+='<h2 class="hv-sec">今ならできること</h2><section class="hv-card mn-list-card">';
-    h+=canDo.map((b,i)=>'<div class="mn-do-row'+(i===canDo.length-1?' top':'')+'"><span>'+esc(b.label)+'</span><span class="mn-do-price">'+mnYen(b.price)+'〜</span></div>').join('');
-    h+='</section><p class="mn-empty">金額は取手発の目安</p>';
+  } else if(mnPossTab==='almost'){
+    if(almost.length){
+      h+='<section class="hv-card mn-list-card">';
+      h+=almost.map(x=>mnBuyRow(x,bal)).join('');
+      h+='</section>';
+    } else {
+      h+='<p class="mn-empty">ほしいものは全部、今の金額で買える。</p>';
+    }
+  } else {
+    if(canDo.length){
+      h+='<section class="hv-card mn-list-card">';
+      h+=canDo.map((b,i)=>'<div class="mn-do-row'+(i===canDo.length-1?' top':'')+'"><span>'+esc(b.label)+'</span><span class="mn-do-price">'+mnYen(b.price)+'〜</span></div>').join('');
+      h+='</section><p class="mn-empty">金額は取手発の目安</p>';
+    }
   }
   box.innerHTML=h;
 }
