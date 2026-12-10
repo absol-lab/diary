@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.06">
+<meta name="app-version" content="3.07">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -965,13 +965,12 @@
   .mn-sort button.on { background: var(--accent); color: var(--bg); }
   .mn-more { display: block; width: 100%; padding: 12px 0; color: var(--accent); font-family: var(--uifont); font-size: 14px; font-weight: 600; -webkit-touch-callout: none; user-select: none; }
 
-  .mn-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-  .mn-seg button { width: 52px; height: 46px; display: grid; place-items: center; background: rgba(0,0,0,.18); color: var(--muted); border-right: 1px solid var(--line); position: relative; }
-  .mn-seg button:last-child { border-right: none; }
-  .mn-seg button.on { color: var(--text); background: rgba(255,255,255,.05); }
-  .mn-seg button.on::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 3px; border-radius: 2px; background: var(--accent); }
-  .mn-grid-ic { display: grid; gap: 2.5px; }
-  .mn-grid-ic i { background: currentColor; border-radius: 1.5px; display: block; }
+  /* 図鑑のmodebarをそのまま移植 */
+  .mn-modebar{display:flex; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden;}
+  .mn-modebar button{flex:0 0 40px; width:40px; background:none; border:none; border-left:1px solid var(--line); padding:9px 0; font-size:12.5px; letter-spacing:.06em; color:var(--muted); min-height:48px; border-radius:0;}
+  .mn-modebar button svg{width:19px; height:19px; display:block; margin:0 auto;}
+  .mn-modebar button:first-child{border-left:none;}
+  .mn-modebar button.on{color:var(--text); font-weight:600; box-shadow:inset 0 -3px 0 var(--accent);}
   .mn-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 8px 0 14px; }
   .mn-card { background: var(--card2); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
   .mn-card img { width: 100%; aspect-ratio: 4/3; object-fit: cover; display: block; background: var(--card); }
@@ -3792,7 +3791,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='3.06';
+const APP_VERSION='3.07';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -5670,11 +5669,10 @@ function mnGenreCards(items, bal){
   const groups={};
   items.forEach(x=>{ (groups[x.genre]=groups[x.genre]||[]).push(x); });
   const order=['本・書籍','画材・制作','音楽・楽器','服・身につけるもの','家電・ガジェット','家・暮らし','食べ物・飲み物','実験・素材','その他'].filter(g=>groups[g]);
-  const gridIc=n=>{ const s=n===1?17:n===2?8:n===3?5.5:4;
-    return '<span class="mn-grid-ic" style="grid-template-columns:repeat('+n+','+s+'px)">'
-      +Array(n*n).fill('<i style="width:'+s+'px;height:'+s+'px"></i>').join('')+'</span>'; };
   let h='<div class="mn-sort" style="flex-wrap:wrap;align-items:center">'
-    +'<span class="mn-seg">'+[1,2,3,4].map(n=>'<button type="button" class="'+(mnCardCols===n?'on':'')+'" onclick="mnSetCols('+n+')" aria-label="表示サイズ'+n+'列">'+gridIc(n)+'</button>').join('')+'</span>'
+    +'<div class="mn-modebar">'
+    +'<button type="button" class="'+(mnCardCols===1? 'on':'')+'" onclick="mnSetCols(1)" aria-label="表示サイズ1列"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.0" y="3.0" width="18.0" height="18.0" rx="1"/></svg></button>'+'<button type="button" class="'+(mnCardCols===2? 'on':'')+'" onclick="mnSetCols(2)" aria-label="表示サイズ2列"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.0" y="3.0" width="8.2" height="8.2" rx="1"/><rect x="12.8" y="3.0" width="8.2" height="8.2" rx="1"/><rect x="3.0" y="12.8" width="8.2" height="8.2" rx="1"/><rect x="12.8" y="12.8" width="8.2" height="8.2" rx="1"/></svg></button>'+'<button type="button" class="'+(mnCardCols===3? 'on':'')+'" onclick="mnSetCols(3)" aria-label="表示サイズ3列"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.0" y="3.0" width="4.9" height="4.9" rx="1"/><rect x="9.5" y="3.0" width="4.9" height="4.9" rx="1"/><rect x="16.1" y="3.0" width="4.9" height="4.9" rx="1"/><rect x="3.0" y="9.5" width="4.9" height="4.9" rx="1"/><rect x="9.5" y="9.5" width="4.9" height="4.9" rx="1"/><rect x="16.1" y="9.5" width="4.9" height="4.9" rx="1"/><rect x="3.0" y="16.1" width="4.9" height="4.9" rx="1"/><rect x="9.5" y="16.1" width="4.9" height="4.9" rx="1"/><rect x="16.1" y="16.1" width="4.9" height="4.9" rx="1"/></svg></button>'+'<button type="button" class="'+(mnCardCols===4? 'on':'')+'" onclick="mnSetCols(4)" aria-label="表示サイズ4列"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.0" y="3.0" width="3.3" height="3.3" rx="1"/><rect x="7.9" y="3.0" width="3.3" height="3.3" rx="1"/><rect x="12.8" y="3.0" width="3.3" height="3.3" rx="1"/><rect x="17.7" y="3.0" width="3.3" height="3.3" rx="1"/><rect x="3.0" y="7.9" width="3.3" height="3.3" rx="1"/><rect x="7.9" y="7.9" width="3.3" height="3.3" rx="1"/><rect x="12.8" y="7.9" width="3.3" height="3.3" rx="1"/><rect x="17.7" y="7.9" width="3.3" height="3.3" rx="1"/><rect x="3.0" y="12.8" width="3.3" height="3.3" rx="1"/><rect x="7.9" y="12.8" width="3.3" height="3.3" rx="1"/><rect x="12.8" y="12.8" width="3.3" height="3.3" rx="1"/><rect x="17.7" y="12.8" width="3.3" height="3.3" rx="1"/><rect x="3.0" y="17.7" width="3.3" height="3.3" rx="1"/><rect x="7.9" y="17.7" width="3.3" height="3.3" rx="1"/><rect x="12.8" y="17.7" width="3.3" height="3.3" rx="1"/><rect x="17.7" y="17.7" width="3.3" height="3.3" rx="1"/></svg></button>'+'<button type="button" class="'+(mnCardCols===5? 'on':'')+'" onclick="mnSetCols(5)" aria-label="表示サイズ5列"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.0" y="3.0" width="2.3" height="2.3" rx="1"/><rect x="6.9" y="3.0" width="2.3" height="2.3" rx="1"/><rect x="10.8" y="3.0" width="2.3" height="2.3" rx="1"/><rect x="14.8" y="3.0" width="2.3" height="2.3" rx="1"/><rect x="18.7" y="3.0" width="2.3" height="2.3" rx="1"/><rect x="3.0" y="6.9" width="2.3" height="2.3" rx="1"/><rect x="6.9" y="6.9" width="2.3" height="2.3" rx="1"/><rect x="10.8" y="6.9" width="2.3" height="2.3" rx="1"/><rect x="14.8" y="6.9" width="2.3" height="2.3" rx="1"/><rect x="18.7" y="6.9" width="2.3" height="2.3" rx="1"/><rect x="3.0" y="10.8" width="2.3" height="2.3" rx="1"/><rect x="6.9" y="10.8" width="2.3" height="2.3" rx="1"/><rect x="10.8" y="10.8" width="2.3" height="2.3" rx="1"/><rect x="14.8" y="10.8" width="2.3" height="2.3" rx="1"/><rect x="18.7" y="10.8" width="2.3" height="2.3" rx="1"/><rect x="3.0" y="14.8" width="2.3" height="2.3" rx="1"/><rect x="6.9" y="14.8" width="2.3" height="2.3" rx="1"/><rect x="10.8" y="14.8" width="2.3" height="2.3" rx="1"/><rect x="14.8" y="14.8" width="2.3" height="2.3" rx="1"/><rect x="18.7" y="14.8" width="2.3" height="2.3" rx="1"/><rect x="3.0" y="18.7" width="2.3" height="2.3" rx="1"/><rect x="6.9" y="18.7" width="2.3" height="2.3" rx="1"/><rect x="10.8" y="18.7" width="2.3" height="2.3" rx="1"/><rect x="14.8" y="18.7" width="2.3" height="2.3" rx="1"/><rect x="18.7" y="18.7" width="2.3" height="2.3" rx="1"/></svg></button>'+''
+    +'</div>'
     +'<button type="button" class="mn-fold" style="margin-left:auto" onclick="mnToggleGenre()" aria-label="ジャンル選択を'+(mnGenreOpen?'しまう':'開く')+'">'+(mnGenreOpen?'⌃':'⌄')+'</button>'
     +'</div>';
   if(mnGenreOpen){
