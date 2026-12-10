@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.97">
+<meta name="app-version" content="2.98">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -821,12 +821,9 @@
   @keyframes hvLegB { 0%,100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
   .hv-pos.lying .hv-idle { transform: rotate(-78deg) translateY(6%); }
   .hv-alt { position: absolute; inset: 0; height: 100%; width: auto; display: none; }
-  .hv-pos.walking .hv-alt.hv-side { display: block; }
+
   .hv-pos.faceback .hv-alt.hv-back { display: block; }
-  .hv-pos.walking .hv-idle > img:first-child, .hv-pos.walking .hv-leg,
-  .hv-pos.faceback .hv-idle > img:first-child, .hv-pos.faceback .hv-leg,
-  .hv-pos.walking .hv-faces, .hv-pos.walking .hv-gloss,
-  .hv-pos.faceback .hv-faces, .hv-pos.faceback .hv-gloss { visibility: hidden; }
+  .hv-pos.faceback .hv-part { visibility: hidden; }
   .hv-pos.faceleft .hv-idle { transform: scaleX(-1); }
   .hv-pos.crouch .hv-idle { transform: scaleY(.72) translateY(4%); transform-origin: 50% 100%; }
   .hv-arm { position: absolute; inset: 0; height: 100%; width: auto; display: none; transform-origin: 72% 30%;
@@ -835,6 +832,27 @@
   @keyframes hvWave { 0%,100% { transform: rotate(-24deg); } 50% { transform: rotate(14deg); } }
   @keyframes hvBob { 0%,100% { transform: translateY(0) rotate(-1.1deg); } 50% { transform: translateY(-3px) rotate(1.1deg); } }
   .hv-idle img { display: block; height: 100%; width: auto; }
+  .hv-part { position: absolute; inset: 0; }
+  .hv-p-arml { transform-origin: 40% 17%; }
+  .hv-p-armr { transform-origin: 76% 25%; }
+  .hv-p-legl { transform-origin: 50% 52%; }
+  .hv-p-legr { transform-origin: 68% 52%; }
+  .hv-p-torso { animation: hvBreath 3.6s ease-in-out infinite; transform-origin: 50% 52%; }
+  @keyframes hvBreath { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-0.6%); } }
+  .hv-pos.walking .hv-p-legl { animation: hvSwingA .55s ease-in-out infinite; }
+  .hv-pos.walking .hv-p-legr { animation: hvSwingB .55s ease-in-out infinite; }
+  .hv-pos.walking .hv-p-arml { animation: hvSwingB .55s ease-in-out infinite; }
+  .hv-pos.walking .hv-p-armr { animation: hvSwingA .55s ease-in-out infinite; }
+  @keyframes hvSwingA { 0%,100% { transform: rotate(13deg); } 50% { transform: rotate(-13deg); } }
+  @keyframes hvSwingB { 0%,100% { transform: rotate(-13deg); } 50% { transform: rotate(13deg); } }
+  .hv-pos.crouch .hv-p-legl { transform: rotate(38deg); }
+  .hv-pos.crouch .hv-p-legr { transform: rotate(-30deg); }
+  .hv-pos.crouch .hv-p-torso { transform: translateY(9%) rotate(7deg); }
+  .hv-pos.crouch .hv-p-arml { transform: rotate(24deg); }
+  .hv-pos.crouch .hv-p-armr { transform: rotate(-18deg); }
+  .hv-part { transition: transform .8s ease; }
+  .hv-pos.waving .hv-p-armr { animation: hvWaveArm .65s ease-in-out infinite; }
+  @keyframes hvWaveArm { 0%,100% { transform: rotate(-128deg); } 50% { transform: rotate(-102deg); } }
   .hv-faces { position: absolute; inset: 0; transform-origin: 50% 20%; animation: hvFaces 8s ease-in-out infinite; }
   .hv-gloss { position: absolute; inset: 0; pointer-events: none; }
   @keyframes hvIdle { 0%{ transform: translateY(0) rotate(0deg); } 28%{ transform: translateY(-3px) rotate(.5deg); } 52%{ transform: translateY(-1px) rotate(.1deg); } 78%{ transform: translateY(-3.5px) rotate(-.45deg); } 100%{ transform: translateY(0) rotate(0deg); } }
@@ -1382,14 +1400,13 @@
           <img class="hv-room" src="https://lh3.googleusercontent.com/d/1dPX5UBEBdsEIoUCR8RW5MuAUdy2e0Cc8=w1600" alt="画架と本棚のあるアトリエの部屋">
           <span class="hv-pos" id="hvPos" aria-hidden="true">
             <span class="hv-idle">
-              <img src="https://lh3.googleusercontent.com/d/1-jm_9j8Gxh_l8-ZALkbGL_N9lXWHqp4j=w1200" alt="">
-              <img class="hv-leg hv-leg-l" src="https://lh3.googleusercontent.com/d/1-jm_9j8Gxh_l8-ZALkbGL_N9lXWHqp4j=w1200" alt="">
-              <img class="hv-leg hv-leg-r" src="https://lh3.googleusercontent.com/d/1-jm_9j8Gxh_l8-ZALkbGL_N9lXWHqp4j=w1200" alt="">
+              <img class="hv-part hv-p-legl" src="https://lh3.googleusercontent.com/d/1Dkh2AFhbPkVK_JHu0DESVxeaqhPDncT6=w700" alt="">
+              <img class="hv-part hv-p-legr" src="https://lh3.googleusercontent.com/d/1X-9puRj4eTBQiWbbRH283Vxz-jFsrHpH=w700" alt="">
+              <img class="hv-part hv-p-arml" src="https://lh3.googleusercontent.com/d/1LVfmUeLy_m2vh0W6grY8xUOlB_8Z50hC=w700" alt="">
+              <img class="hv-part hv-p-torso" src="https://lh3.googleusercontent.com/d/1LJ4-Rzw2OdMePsb1eig7ZhuvZXPow4TK=w700" alt="">
+              <img class="hv-part hv-p-armr" src="https://lh3.googleusercontent.com/d/1Wh-C7qAFTb7rQ-jYo_6gzSRPuHusptDp=w700" alt="">
               <img class="hv-alt hv-side" src="https://lh3.googleusercontent.com/d/1g2nZff9zls7hrF9tkS5_LX8LJHFEcoh9=w800" alt="">
               <img class="hv-alt hv-back" src="https://lh3.googleusercontent.com/d/1hw5pO2s2qnsfPCZXHmadlcpl5XRyZ4ZD=w800" alt="">
-              <img class="hv-arm" src="https://lh3.googleusercontent.com/d/1-jm_9j8Gxh_l8-ZALkbGL_N9lXWHqp4j=w1200" alt="">
-              <img class="hv-faces" src="https://lh3.googleusercontent.com/d/1fJNEO08obB5kMujuWA0qStID4_Zk1MuV=w1200" alt="">
-              <img class="hv-gloss" src="https://lh3.googleusercontent.com/d/1-ckKWzxD9DTKMqkD9nsUURzYvdanIi4Y=w1200" alt="">
             </span>
           </span>
           <div class="hv-clock">
@@ -3767,7 +3784,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.97';
+const APP_VERSION='2.98';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
