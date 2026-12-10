@@ -31,8 +31,8 @@
       m.castShadow=true; m.receiveShadow=true; scene.add(m); return m;
     }
     /* 部屋 */
-    box(7,0.1,6,0x8a6a4a,0,-0.05,-0.6);                       /* 床 */
-    for(var i=0;i<9;i++) box(7,0.012,0.03,0x6e5238,0,0.006,-3.2+i*0.62);
+    box(7,0.1,6,0x6e5138,0,-0.05,-0.6);                       /* 床 */
+    for(var i=0;i<9;i++) box(7,0.012,0.03,0x543e2a,0,0.006,-3.2+i*0.62);
     box(7,3.4,0.1,0xcabfa8,0,1.7,-2.6);                       /* 奥壁 */
     box(0.1,3.4,6,0xbfb096,-3.1,1.7,-0.6);
     box(0.1,3.4,6,0xb5a488,3.1,1.7,-0.6);
@@ -47,11 +47,14 @@
       new THREE.MeshBasicMaterial({color:0xcfe0e8}));
     sky.position.set(-0.55,1.85,-2.56); scene.add(sky);
     /* ラグ */
-    var rug=new THREE.Mesh(new THREE.CircleGeometry(1.05,20),M(0xa08b6d));
+    var rug=new THREE.Mesh(new THREE.CircleGeometry(1.05,20),M(0x7d6a52));
     rug.rotation.x=-Math.PI/2; rug.position.set(-0.1,0.012,0.35);
     rug.receiveShadow=true; scene.add(rug);
     /* 本棚 */
-    box(1.25,2.25,0.34,0x7d5a38,1.75,1.13,-2.28);
+    box(1.25,2.25,0.05,0x6e4e30,1.75,1.13,-2.44);
+    box(0.06,2.25,0.34,0x7d5a38,1.15,1.13,-2.28);
+    box(0.06,2.25,0.34,0x7d5a38,2.35,1.13,-2.28);
+    box(1.25,0.06,0.34,0x7d5a38,1.75,2.24,-2.28);
     var bookCols=[0x8a4a3a,0x4a5a6a,0xa08b5a,0x5a6a4a,0xcabfa8,0x6a4a5a];
     for(var sh=0;sh<4;sh++){
       box(1.13,0.05,0.3,0x6e4e30,1.75,0.42+sh*0.52,-2.26);
@@ -107,7 +110,7 @@
     }
     function faceTex(){
       var c=document.createElement('canvas'); c.width=128; c.height=128;
-      var g=c.getContext('2d'); g.fillStyle='#1b1b20'; g.fillRect(0,0,128,128);
+      var g=c.getContext('2d'); g.clearRect(0,0,128,128);
       [38,84].forEach(function(x){
         g.fillStyle='rgba(216,204,224,0.85)';
         g.beginPath(); g.ellipse(x,58,15,26,0,0,7); g.fill();
@@ -144,7 +147,10 @@
     var neck=new THREE.Mesh(new THREE.CylinderGeometry(0.065,0.075,0.15,10),CREAM);
     neck.position.y=0.55; chest.add(neck);
     var headG=new THREE.Group(); headG.position.y=0.60; chest.add(headG);
-    var head=new THREE.Mesh(new THREE.SphereGeometry(0.175,16,12),faceTex());
+    var head=new THREE.Mesh(new THREE.SphereGeometry(0.175,16,12),scorched('#4a4238','#17171c',0.8));
+    var faceP=new THREE.Mesh(new THREE.PlaneGeometry(0.21,0.30),
+      new THREE.MeshBasicMaterial({map:faceTex().map,transparent:true}));
+    faceP.position.set(0,0.15,0.148); headG.add(faceP);
     head.scale.set(0.86,1.24,0.94); head.position.y=0.16; head.castShadow=true; headG.add(head);
     function arm(side,up,fore){
       var sh=new THREE.Group(); sh.position.set(0.295*side,0.42,0); chest.add(sh);
@@ -170,8 +176,19 @@
     }
     var armL=arm(-1,scorched('#4a3f74','#241f38',0.5),scorched('#c23b2e','#5e1a14',0.35)), armR=arm(1,scorched('#3a3a40','#1d1d22',0.5),scorched('#e3d2b2','#2a2420',0.45));
     var legL=leg(-1,scorched('#e9dabf','#3a3026',0.25)), legR=leg(1,scorched('#2f9e86','#173f36',0.35));
-    root.position.set(0.1,0,-0.35); root.rotation.y=0.35;
+    root.position.set(0.1,0,-0.35); root.rotation.y=-0.25;
 
+    var yaw=0,pitch=0,drag=null;
+    wrap.style.touchAction='none';
+    wrap.addEventListener('pointerdown',function(e){ drag={x:e.clientX,y:e.clientY,moved:false}; });
+    wrap.addEventListener('pointermove',function(e){ if(!drag)return;
+      var dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+      if(Math.abs(dx)+Math.abs(dy)>4) drag.moved=true;
+      yaw=Math.max(-0.85,Math.min(0.85,yaw-dx*0.005));
+      pitch=Math.max(-0.35,Math.min(0.45,pitch+dy*0.004));
+      drag.x=e.clientX; drag.y=e.clientY; });
+    wrap.addEventListener('pointerup',function(e){
+      if(drag&&drag.moved){ e.stopPropagation(); e.preventDefault(); } drag=null; },true);
     var clock=new THREE.Clock();
     function tick(){
       requestAnimationFrame(tick);
@@ -184,6 +201,9 @@
       headG.rotation.y=Math.sin(t*0.4)*0.35;
       armL.sh.rotation.x=Math.sin(t*1.6)*0.04;
       armR.sh.rotation.x=-Math.sin(t*1.6)*0.04;
+      var R=4.35;
+      camera.position.set(Math.sin(yaw)*R,1.72+pitch*2.2,Math.cos(yaw)*R-0.0);
+      camera.lookAt(0,1.02,-0.4);
       renderer.render(scene,camera);
     }
     tick();
