@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.80">
+<meta name="app-version" content="2.81">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -869,6 +869,8 @@
   /* 共通ヘッダー (v2.73): 図鑑 Arcanum の型を移植（本人の指示「丸々同じフォーマット」） */
   :root{ --hdrh: calc(env(safe-area-inset-top, 0px) + 47px); }
   body{ padding-top: var(--hdrh); }
+  body.study-mode{padding-top:0;}
+  body.study-mode header.top{display:none;}
   header.top{position:fixed; top:0; left:0; right:0; z-index:35; background:var(--bg); border-bottom:1px solid var(--line);}
   .toprow{display:flex; align-items:center; gap:3px; padding:calc(env(safe-area-inset-top, 0px) + 10px) 10px 4px; max-width:720px; margin:0 auto;}
   h1.appname{font-family:var(--uifont); font-size:19px; font-weight:700; letter-spacing:.12em; margin:0; white-space:nowrap; flex:none;}
@@ -1514,7 +1516,7 @@
   <!-- ======= 人間的魅力 (v2.64–2.65: 図鑑アプリから丸ごと移植) ======= -->
   <!-- ======= STUDY （Philabo埋め込み v2.71） ======= -->
   <section id="view-study" class="view">
-    <iframe id="studyFrame" title="Philabo" style="display:block;width:100%;height:calc(100dvh - var(--hdrh) - 78px);border:none;background:transparent"></iframe>
+    <iframe id="studyFrame" title="Philabo" style="display:block;width:100%;height:calc(100dvh - 78px);border:none;background:transparent"></iframe>
   </section>
 
   <!-- ======= MONEY （家計簿 v2.67） ======= -->
@@ -1932,7 +1934,13 @@ function showView(v){
   if(v==='charm' && typeof renderHumor==='function') renderHumor();
   if(v==='money') renderMoney();
   { const g=$('navGear'); if(g) g.classList.toggle('on', v==='settings'); }
-  if(v==='study'){ const f=$('studyFrame'); if(f && !f.src) f.src='https://absol-lab.github.io/philosophy/'; }
+  document.body.classList.toggle('study-mode', v==='study');
+  if(v==='study'){ const f=$('studyFrame'); if(f && !f.src){
+    /* Philaboは同じサイト内なので、生活の中継設定をそのまま渡せる。
+       渡さないと進捗0・中継未設定の別アプリ状態になる（2026-12-10 本人の指摘）。 */
+    try{ const r=relayCfg(); if(r) localStorage.setItem('philosophy.relay', JSON.stringify({url:r.url, secret:r.secret})); }catch(e){}
+    f.src='https://absol-lab.github.io/philosophy/';
+  } }
   if(v==='memolist') renderMemoList();
   if(v==='search'){ renderSearch(); setTimeout(()=>{ try{$('searchinput').focus();}catch(e){} }, 60); }
   if(scrollWanted[v]){ scrollWanted[v]=false; const y=scrollSave[v]||0; window.scrollTo(0,y); requestAnimationFrame(()=>window.scrollTo(0,y)); setTimeout(()=>window.scrollTo(0,y), 80); }
@@ -3662,7 +3670,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.80';
+const APP_VERSION='2.81';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
