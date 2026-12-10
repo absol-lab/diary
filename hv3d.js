@@ -84,7 +84,8 @@
       {x:0.62,z:-0.25,face:2.2,pose:'観葉植物を眺めてる',act:'idle'},
       {x:-0.5,z:0.25,face:0.3,pose:'しゃがんで床を見てる',act:'crouch'},
       {x:0.1,z:0.35,face:0,pose:'手を振ってる',act:'wave'},
-      {x:-0.85,z:0.1,face:-0.8,pose:'部屋をうろうろしてる',act:'idle'}
+      {x:-0.85,z:0.1,face:-0.8,pose:'部屋をうろうろしてる',act:'idle'},
+      {x:0,z:2.55,face:0,pose:'画面の前に来てる',act:'glass'}
     ];
     var cur={x:0,z:0,ry:0}, target=null, act='idle', actT=0, walkPhase=0, spotIdx=-1;
     var label=document.getElementById('hvPose');
@@ -146,6 +147,11 @@
           legL.hip.rotation.x=-1.85; legR.hip.rotation.x=-1.7;
           legL.knee.rotation.x=2.15; legR.knee.rotation.x=2.0;
           chest.rotation.x=0.38; armR.sh.rotation.x=-0.7+Math.sin(t*1.8)*0.12; headG.rotation.x=0.3; }
+        if(act==='glass'){ armL.sh.rotation.x=-1.45; armR.sh.rotation.x=-1.45;
+          armL.sh.rotation.z=-0.55; armR.sh.rotation.z=0.55;
+          armL.el.rotation.x=-0.25+Math.sin(t*2.2)*0.1; armR.el.rotation.x=-0.25+Math.cos(t*2.2)*0.1;
+          headG.rotation.z=Math.sin(t*0.9)*0.14; headG.rotation.x=-0.08;
+          chest.rotation.x=0.14; }
         if(act==='wave'){ armR.sh.rotation.z=2.55; armR.el.rotation.z=Math.sin(t*7)*0.45;
           headG.rotation.z=Math.sin(t*7)*0.06; }
         if(act==='lie'){ root.rotation.x=lerp(root.rotation.x,-Math.PI/2+0.12,dt*2.2);
