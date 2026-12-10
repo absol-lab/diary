@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.93">
+<meta name="app-version" content="2.94">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -804,8 +804,14 @@
   .hv-ct small { font-size: calc(var(--fs) * .81); font-weight: 400; margin-right: 4px; }
   .hv-cd { font-size: calc(var(--fs) * .81); color: var(--muted); display: flex; gap: 7px; align-items: center; justify-content: flex-end; }
   .hv-dow { background: var(--accent); color: var(--bg); border-radius: 999px; padding: 1px 8px; font-size: calc(var(--fs) * .75); font-weight: 700; }
-  .hv-pos { position: absolute; left: 47.4%; bottom: 11%; height: 65%; aspect-ratio: 816 / 1477; transform: translateX(-50%); transform-origin: 50% 100%; pointer-events: none; }
-  .hv-idle { display: block; position: relative; height: 100%; transform-origin: 50% 100%; animation: hvIdle 8s ease-in-out infinite; }
+  .hv-pos { position: absolute; left: 47.4%; bottom: 11%; height: 65%; aspect-ratio: 816 / 1477; transform: translateX(-50%); transform-origin: 50% 100%; pointer-events: none;
+    animation: hvWalk 26s ease-in-out infinite; }
+  @keyframes hvWalk {
+    0% { left: 47.4%; } 18% { left: 30%; } 30% { left: 30%; }
+    52% { left: 66%; } 64% { left: 66%; } 86% { left: 47.4%; } 100% { left: 47.4%; }
+  }
+  .hv-idle { display: block; position: relative; height: 100%; transform-origin: 50% 100%; animation: hvBob 0.9s ease-in-out infinite; }
+  @keyframes hvBob { 0%,100% { transform: translateY(0) rotate(-.6deg); } 50% { transform: translateY(-4px) rotate(.6deg); } }
   .hv-idle img { display: block; height: 100%; width: auto; }
   .hv-faces { position: absolute; inset: 0; transform-origin: 50% 20%; animation: hvFaces 8s ease-in-out infinite; }
   .hv-gloss { position: absolute; inset: 0; pointer-events: none; }
@@ -815,7 +821,7 @@
   .hv-pos.react .hv-faces { animation: hvFacesReact .8s ease; }
   @keyframes hvReact { 0%{ transform: translateX(-50%) rotate(0deg); } 30%{ transform: translateX(-50%) rotate(-2.2deg) translateY(2px); } 65%{ transform: translateX(-50%) rotate(.9deg); } 100%{ transform: translateX(-50%) rotate(0deg); } }
   @keyframes hvFacesReact { 0%{ transform: translate(0,0) rotate(0deg); } 30%{ transform: translate(-2.5px,0) rotate(-.6deg); } 65%{ transform: translate(1px,0) rotate(.25deg); } 100%{ transform: translate(0,0) rotate(0deg); } }
-  @media (prefers-reduced-motion: reduce){ .hv-idle, .hv-faces, .hv-pos.react, .hv-pos.react .hv-faces { animation: none; } }
+  @media (prefers-reduced-motion: reduce){ .hv-idle, .hv-faces, .hv-pos, .hv-pos.react, .hv-pos.react .hv-faces { animation: none; } }
   .hv-room-foot { display: flex; align-items: center; gap: 10px; padding: 8px 2px 0; flex: none; }
   .hv-plate { background: var(--accent); color: var(--bg); border-radius: 999px; font-size: var(--fs); font-weight: 700; letter-spacing: .06em; padding: 5px 16px 6px; }
   .hv-hint { color: var(--muted); font-size: calc(var(--fs) * .75); }
@@ -3734,7 +3740,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.93';
+const APP_VERSION='2.94';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
