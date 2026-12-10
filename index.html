@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.72">
+<meta name="app-version" content="2.73">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -125,9 +125,9 @@
   /* ---------- top bar ---------- */
   .uifont { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif; }
   .topbar {
-    position: sticky; top: 0; z-index: 30;
+    position: sticky; top: var(--hdrh); z-index: 30;
     display: flex; align-items: center; gap: 6px;
-    padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 10px;
+    padding: 10px 14px;
     background: var(--bg);
   }
   .topbar .ttl { flex: 1; text-align: center; font-size: calc(var(--fs) * 1.12); letter-spacing: .08em; font-weight: 700; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif; }
@@ -229,7 +229,7 @@
   #memotoast.on { display: flex; }
   #memotoast button { color: var(--accent, #d9a13b); font-weight: 700; font-family: var(--uifont); font-size: 13.5px; }
   /* ===== memo v2.47: Apple Notes style ===== */
-  .mtopbar { display: flex; align-items: flex-end; justify-content: space-between; padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px 4px; }
+  .mtopbar { display: flex; align-items: flex-end; justify-content: space-between; padding: 16px 16px 4px; }
   .mbigtitle { font-family: var(--uifont); font-size: 30px; font-weight: 800; letter-spacing: .01em; }
   .mtopbtns { display: flex; gap: 8px; align-items: center; }
   .mroundbtn { width: 42px; height: 42px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); color: var(--text); display: flex; align-items: center; justify-content: center; }
@@ -514,7 +514,7 @@
   .tdfinput { font-family: var(--uifont); }
   #view-todo .topbar .tdiconbtn { width: 42px; height: 42px; border-radius: 50%; background: var(--card2); align-items: center; justify-content: center; }
   #view-todo.td-sub .topbar { display: none; }
-  #view-todo.td-sub .tdbackbar, #view-todo.td-sub .tdedithead { padding-top: calc(env(safe-area-inset-top, 0px) + 10px); }
+  #view-todo.td-sub .tdbackbar, #view-todo.td-sub .tdedithead { padding-top: 10px; }
   .tdfpill { font-size: 15px; }
   .tdlistrow { font-size: 17px; padding: 14px 4px; }
   .tdlistrow .tdcnt { font-size: 16px; }
@@ -860,6 +860,23 @@
   .mn-amt { flex: 0 0 auto; font-weight: 700; font-size: var(--fs); }
   .mn-amt.in { color: var(--accent); }
   .mn-empty { color: var(--muted); padding: 14px 0; font-size: calc(var(--fs) * .95); }
+
+  /* 共通ヘッダー (v2.73): 図鑑 Arcanum の型を移植（本人の指示「丸々同じフォーマット」） */
+  :root{ --hdrh: calc(env(safe-area-inset-top, 0px) + 47px); }
+  body{ padding-top: var(--hdrh); }
+  header.top{position:fixed; top:0; left:0; right:0; z-index:35; background:var(--bg); border-bottom:1px solid var(--line);}
+  .toprow{display:flex; align-items:center; gap:3px; padding:calc(env(safe-area-inset-top, 0px) + 10px) 10px 4px; max-width:720px; margin:0 auto;}
+  h1.appname{font-family:var(--uifont); font-size:19px; font-weight:700; letter-spacing:.12em; margin:0; white-space:nowrap; flex:none;}
+  #syncdot{display:inline-block; width:8px; height:8px; border-radius:50%; background:#e5484d; vertical-align:2px; flex:none; cursor:pointer;}
+  #syncdot.pulsing{animation:syncpulse 2.2s ease-in-out infinite;}
+  .appsub{font-family:var(--uifont); font-size:11px; font-weight:700; letter-spacing:.22em; color:var(--accent); white-space:nowrap; flex:none;}
+  .topcount{font-size:12px; color:var(--muted); white-space:nowrap; flex:none;}
+  .topsp{flex:1;}
+  #navBell{position:relative; display:inline-flex; align-items:center; justify-content:center; width:36px; height:33px; padding:0; border:1px solid var(--line); background:var(--bg2); border-radius:999px; color:var(--text); flex:none; -webkit-touch-callout:none; user-select:none;}
+  #navBell svg{width:17px; height:17px; display:block;}
+  #navGear{position:relative; display:inline-flex; align-items:center; justify-content:center; width:36px; height:33px; padding:0; border:1px solid var(--line); background:var(--bg2); border-radius:999px; color:var(--text); flex:none; -webkit-touch-callout:none; user-select:none;}
+  #navGear svg{width:17px; height:17px; display:block;}
+  #navGear.on{color:var(--accent); border-color:var(--accent);}
   .plainiconbtn { width: 40px; height: 40px; flex: none; display: grid; place-items: center; color: var(--text); background: none; -webkit-touch-callout: none; user-select: none; }
   .plainiconbtn svg { width: 23px; height: 23px; }
   .mn-wallet { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px 2px 14px; color: var(--text); font-family: inherit; font-size: 30px; font-weight: 700; letter-spacing: .01em; -webkit-touch-callout: none; user-select: none; }
@@ -1263,13 +1280,18 @@
   <!-- ======= SPLASH ======= -->
   <div id="splash" class="wait"></div>
 
+  <header class="top">
+    <div class="toprow">
+      <h1 class="appname">生活</h1><span id="syncdot" onclick="showView('settings')" title="同期の状態"></span><span class="appsub">LIFE ATLAS</span>
+      <span class="topcount" id="topcount"></span>
+      <span class="topsp"></span>
+      <button class="txtbtn" id="navBell" onclick="openNotices()" aria-label="通知"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0112 0v5l1.2 2.6a.6.6 0 01-.55.9H5.35a.6.6 0 01-.55-.9L6 16z"/><path d="M10 21a2.2 2.2 0 004 0"/></svg></button>
+      <button class="txtbtn" id="navGear" onclick="showView('settings')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    </div>
+  </header>
+
   <!-- ======= HOME（生活ハブの玄関, v2.56） ======= -->
   <section id="view-home" class="view active">
-    <div class="topbar">
-      <div class="spacer44"></div>
-      <div class="ttl">ホーム</div>
-      <button class="plainiconbtn" onclick="openNotices()" aria-label="通知"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0112 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 004 0"/></svg></button><button class="plainiconbtn" onclick="showView('settings')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.3"/><circle cx="12" cy="12" r="6.6"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8" stroke-width="3"/></svg></button>
-    </div>
     <div class="hv-col">
       <section class="hv-card" aria-label="今日の状態">
         <div class="hv-name-row">
@@ -1334,7 +1356,6 @@
       <button class="roundbtn" onclick="openYearSheet()" aria-label="年を選ぶ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><line x1="3.5" y1="10" x2="20.5" y2="10"/><line x1="8" y1="3" x2="8" y2="6.5"/><line x1="16" y1="3" x2="16" y2="6.5"/><circle cx="8" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="16" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="8" cy="17.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1.15" fill="currentColor" stroke="none"/></svg></button>
       <div class="ttl">日記</div>
       <button class="roundbtn" onclick="showView('search')" aria-label="検索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><line x1="15.8" y1="15.8" x2="20.5" y2="20.5"/></svg></button>
-      <button class="plainiconbtn" onclick="openNotices()" aria-label="通知"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0112 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 004 0"/></svg></button><button class="plainiconbtn" onclick="showView('settings')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.3"/><circle cx="12" cy="12" r="6.6"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8" stroke-width="3"/></svg></button>
     </div>
     <div id="syncbar"></div>
     <main><div id="listwrap"></div></main>
@@ -1397,7 +1418,6 @@
       <button class="tdiconbtn" onclick="openDrawer()" aria-label="メニュー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <div class="ttl">Todo<span id="tdsyncdot"></span><button id="tdsyncbtn" class="btn" onclick="todoSyncBtnTap()">Driveに保存</button><span id="tdsynctime"></span></div>
       <button class="tdiconbtn" onclick="openTodoSearch()" aria-label="検索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg></button>
-      <button class="plainiconbtn" onclick="openNotices()" aria-label="通知"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0112 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 004 0"/></svg></button><button class="plainiconbtn" onclick="showView('settings')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.3"/><circle cx="12" cy="12" r="6.6"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8" stroke-width="3"/></svg></button>
     </div>
     <div id="tdsyncbox" style="display:none"><span id="tdsyncstat"></span></div>
     <main><div id="todowrap"></div></main>
@@ -1409,7 +1429,7 @@
       <div style="display:flex;align-items:center;gap:10px">
         <div class="mbigtitle">フォルダ</div>
       </div>
-      <div class="mtopbtns"><button class="plainiconbtn" onclick="openNotices()" aria-label="通知"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0112 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 004 0"/></svg></button><button class="plainiconbtn" onclick="showView('settings')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.3"/><circle cx="12" cy="12" r="6.6"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8" stroke-width="3"/></svg></button>
+      <div class="mtopbtns">
         <button class="mroundbtn" onclick="memoNewFolderPrompt()" aria-label="新規フォルダ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 015.5 5h3L10 7h8.5A2.5 2.5 0 0121 9.5v8A2.5 2.5 0 0118.5 20h-13A2.5 2.5 0 013 17.5v-10z"/><path d="M12 10.5v6M9 13.5h6"/></svg></button>
         <button class="mpillbtn" onclick="openMemoFolders()">編集</button>
       </div>
@@ -1481,21 +1501,11 @@
   <!-- ======= 人間的魅力 (v2.64–2.65: 図鑑アプリから丸ごと移植) ======= -->
   <!-- ======= STUDY （Philabo埋め込み v2.71） ======= -->
   <section id="view-study" class="view">
-    <div class="topbar">
-      <div class="spacer44"></div>
-      <div class="ttl">勉強</div>
-      <button class="plainiconbtn" onclick="openNotices()" aria-label="通知"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0112 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 004 0"/></svg></button><button class="plainiconbtn" onclick="showView('settings')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.3"/><circle cx="12" cy="12" r="6.6"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8" stroke-width="3"/></svg></button>
-    </div>
     <iframe id="studyFrame" title="Philabo" style="display:block;width:100%;height:calc(100dvh - 150px);border:none;background:transparent"></iframe>
   </section>
 
   <!-- ======= MONEY （家計簿 v2.67） ======= -->
   <section id="view-money" class="view">
-    <div class="topbar">
-      <div class="spacer46"></div>
-      <div class="ttl">家計簿</div>
-      <button class="plainiconbtn" onclick="openNotices()" aria-label="通知"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0112 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 004 0"/></svg></button><button class="plainiconbtn" onclick="showView('settings')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.3"/><circle cx="12" cy="12" r="6.6"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8" stroke-width="3"/></svg></button>
-    </div>
     <main class="mn-col">
       <button type="button" class="mn-wallet" id="mnBalance" onclick="mnEditBase()" aria-label="今持ってるお金"></button>
       <div class="mn-tabs" role="tablist" aria-label="家計簿の切り替え">
@@ -1541,11 +1551,6 @@
   </section>
 
   <section id="view-charm" class="view">
-    <div class="topbar">
-      <div class="spacer44"></div>
-      <div class="ttl">人間的魅力</div>
-      <button class="plainiconbtn" onclick="openNotices()" aria-label="通知"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0112 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 004 0"/></svg></button><button class="plainiconbtn" onclick="showView('settings')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.3"/><circle cx="12" cy="12" r="6.6"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8" stroke-width="3"/></svg></button>
-    </div>
     <main><div id="viewHumor"></div></main>
     <div id="modelsheet" class="hidden" role="dialog" onclick="if(event.target===this) closeModelSheet()"><div class="tscard" ontouchstart="modelSheetTouchStart(event)" ontouchmove="modelSheetTouchMove(event)"><div id="modelSheetBody"></div><button class="tsclose" onclick="closeModelSheet()">閉じる</button></div></div>
     <div id="figzoom" class="hidden" role="dialog" aria-label="図の拡大表示">
@@ -1561,11 +1566,6 @@
   </section>
 
   <section id="view-settings" class="view">
-    <div class="topbar">
-      <div class="spacer44"></div>
-      <div class="ttl">設定</div>
-      <button class="plainiconbtn" onclick="openNotices()" aria-label="通知"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0112 0v5l1.5 3h-15z"/><path d="M10 21a2.2 2.2 0 004 0"/></svg></button><button class="plainiconbtn" onclick="showView('settings')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.3"/><circle cx="12" cy="12" r="6.6"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.8 1.8M16.7 16.7l1.8 1.8M18.5 5.5l-1.8 1.8M7.3 16.7l-1.8 1.8" stroke-width="3"/></svg></button>
-    </div>
     <main>
       <div id="settingsmain"></div>
       <div id="settingspanel" style="display:none"></div>
@@ -1918,6 +1918,7 @@ function showView(v){
   if(v==='home') renderHome();
   if(v==='charm' && typeof renderHumor==='function') renderHumor();
   if(v==='money') renderMoney();
+  { const g=$('navGear'); if(g) g.classList.toggle('on', v==='settings'); }
   if(v==='study'){ const f=$('studyFrame'); if(f && !f.src) f.src='https://absol-lab.github.io/philosophy/'; }
   if(v==='memolist') renderMemoList();
   if(v==='search'){ renderSearch(); setTimeout(()=>{ try{$('searchinput').focus();}catch(e){} }, 60); }
@@ -2696,6 +2697,13 @@ function getValidToken(){
 function isDriveConnected(){ return !!getValidToken(); }
 function canSync(){ return relayReady(); }
 function renderSyncDot(){
+  const hd=$('syncdot');
+  if(hd){
+    if(syncStatus==='syncing'){ hd.style.background='#e5484d'; hd.classList.add('pulsing'); }
+    else { hd.classList.remove('pulsing'); hd.style.background=(syncStatus==='synced' && !todoDirty) ? '#46a758' : '#e5484d'; }
+  }
+  const tc=$('topcount');
+  if(tc){ try{ tc.textContent='日記'+visibleEntries().length+'件'; }catch(e){} }
   const el=$('tdsyncdot'); if(!el) return;
   /* v2.54: shared dot states — green only when synced with no
      unsaved Todo changes; red held otherwise; while syncing the
@@ -3641,7 +3649,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.72';
+const APP_VERSION='2.73';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
