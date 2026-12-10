@@ -416,6 +416,30 @@ window.__HV_TEX={"torso": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2w
     }
 
     var occluders=[shelf,desk,bed,easel,plant,chair,guitar];
+    var rt=new THREE.WebGLRenderTarget(320,240);
+    var postScene=new THREE.Scene();
+    var postCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+    var postMat=new THREE.ShaderMaterial({
+      uniforms:{tD:{value:rt.texture},res:{value:new THREE.Vector2(320,240)}},
+      vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.0,1.0); }',
+      fragmentShader:[
+        'uniform sampler2D tD; uniform vec2 res; varying vec2 vUv;',
+        'float bayer(vec2 p){',
+        '  int x=int(mod(p.x,4.0)); int y=int(mod(p.y,4.0));',
+        '  float m[16];',
+        '  m[0]=0.0;m[1]=8.0;m[2]=2.0;m[3]=10.0;',
+        '  m[4]=12.0;m[5]=4.0;m[6]=14.0;m[7]=6.0;',
+        '  m[8]=3.0;m[9]=11.0;m[10]=1.0;m[11]=9.0;',
+        '  m[12]=15.0;m[13]=7.0;m[14]=13.0;m[15]=5.0;',
+        '  return m[y*4+x]/16.0-0.5; }',
+        'void main(){',
+        '  vec3 c=texture2D(tD,vUv).rgb;',
+        '  float d=bayer(gl_FragCoord.xy)/14.0;',
+        '  c=floor((c+d)*14.0+0.5)/14.0;',
+        '  gl_FragColor=vec4(c,1.0); }'
+      ].join('\n')
+    });
+    postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),postMat));
     var clock=new THREE.Clock();
     function tick(){
       requestAnimationFrame(tick);
@@ -423,6 +447,7 @@ window.__HV_TEX={"torso": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2w
       var w=wrap.clientWidth,h=wrap.clientHeight;
       var pw=Math.max(2,Math.round(w/2.4)),ph=Math.max(2,Math.round(h/2.4));
       if(w&&h&&canvas.width!==pw){ renderer.setSize(pw,ph,false);
+        rt.setSize(pw,ph); postMat.uniforms.res.value.set(pw,ph);
         camera.aspect=w/h; camera.updateProjectionMatrix(); }
       step(t);
       var R=6.4;
@@ -445,7 +470,10 @@ window.__HV_TEX={"torso": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2w
         var hide=(along>0&&along<toC.length()-1.2&&perp<1.5);
         o.traverse(function(m){ if(m.isMesh){ m.visible=!hide; } });
       });
+      renderer.setRenderTarget(rt);
       renderer.render(scene,camera);
+      renderer.setRenderTarget(null);
+      renderer.render(postScene,postCam);
     }
     tick();
   }
