@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.79">
+<meta name="app-version" content="2.80">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -895,6 +895,14 @@
   .mn-sort button { flex: 0 0 auto; padding: 6px 12px; border-radius: 999px; background: var(--card); color: var(--muted); font-size: 13px; font-weight: 600; font-family: var(--uifont); -webkit-touch-callout: none; user-select: none; }
   .mn-sort button.on { background: var(--accent); color: var(--bg); }
   .mn-more { display: block; width: 100%; padding: 12px 0; color: var(--accent); font-family: var(--uifont); font-size: 14px; font-weight: 600; -webkit-touch-callout: none; user-select: none; }
+  .mn-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 8px 0 14px; }
+  .mn-card { background: var(--card2); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .mn-card img { width: 100%; aspect-ratio: 4/3; object-fit: cover; display: block; background: var(--card); }
+  .mn-card .mn-card-noimg { width: 100%; aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; color: var(--muted); background: var(--card); font-size: 26px; }
+  .mn-card-tx { padding: 8px 10px 10px; }
+  .mn-card-title { font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .mn-card-price { margin-top: 4px; font-size: 13.5px; font-weight: 700; }
+  .mn-card-price small { display: block; color: var(--accent); font-weight: 600; font-size: 12px; }
   .mn-genre { padding: 14px 18px 2px; color: var(--muted); font-family: var(--uifont); font-size: 12.5px; font-weight: 700; letter-spacing: .06em; }
   .tdbought { flex: none; width: 36px; height: 36px; display: grid; place-items: center; color: var(--muted); -webkit-touch-callout: none; user-select: none; }
   .tdbought svg { width: 21px; height: 21px; }
@@ -3654,7 +3662,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.79';
+const APP_VERSION='2.80';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -5493,6 +5501,27 @@ function mnBuyRow(x, bal){
     +'<span class="mn-buy-tx">'+esc(x.title)+'</span>'
     +'<span class="mn-buy-price">'+mnYen(x.price)+(left?'<small class="mn-buy-left">あと '+mnYen(x.price-bal)+'</small>':'')+'</span></div>';
 }
+function mnBuyCard(x, bal){
+  const left = x.price>bal;
+  return '<div class="mn-card">'
+    +(x.img?'<img src="'+escA(x.img)+'" alt="" loading="lazy">':'<div class="mn-card-noimg">◇</div>')
+    +'<div class="mn-card-tx"><div class="mn-card-title">'+esc(x.title)+'</div>'
+    +'<div class="mn-card-price">'+mnYen(x.price)+(left?'<small>あと '+mnYen(x.price-bal)+'</small>':'')+'</div></div></div>';
+}
+function mnGenreCards(items, bal){
+  const groups={};
+  items.forEach(x=>{ (groups[x.genre]=groups[x.genre]||[]).push(x); });
+  const order=['本・書籍','画材・制作','音楽・楽器','服・身につけるもの','家電・ガジェット','家・暮らし','食べ物・飲み物','実験・素材','その他'].filter(g=>groups[g]);
+  let h='<div class="mn-sort" style="flex-wrap:wrap">'
+    +['すべて'].concat(order).map(g=>'<button type="button" class="'+(mnGenreFilter===g?'on':'')+'" onclick="mnSetGenre(\''+g+'\')">'+g+(g==='すべて'?'':' '+groups[g].length)+'</button>').join('')
+    +'</div>';
+  order.filter(g=>mnGenreFilter==='すべて' || mnGenreFilter===g).forEach(g=>{
+    const its=groups[g].slice().sort((a,b)=>b.price-a.price);
+    h+='<div class="mn-genre" style="padding-left:2px">'+esc(g)+'　'+its.length+'件</div>';
+    h+='<div class="mn-cards">'+its.map(x=>mnBuyCard(x,bal)).join('')+'</div>';
+  });
+  return h;
+}
 let mnPossTab='buy';
 function mnSetPossTab(k){ mnPossTab=k; renderMoney(); }
 function mnRenderPossibility(bal){
@@ -5501,7 +5530,7 @@ function mnRenderPossibility(bal){
   if(bal===null){ box.innerHTML='<p class="mn-poss-note">財布の金額を入れると、買えるもの・できることが並ぶ。</p>'; return; }
   const wish=mnWishItems();
   const canBuy=wish.filter(x=>x.price<=bal);
-  const almost=wish.filter(x=>x.price>bal).slice(0,10);
+  const almost=wish.filter(x=>x.price>bal);
   const canDo=MN_DO_BANDS.filter(b=>b.price<=bal);
   let h='<p class="mn-poss-note">無くなる前に見ておく。今の'+mnYen(bal)+'は、こういう可能性の形をしてる。</p>';
   h+='<div class="mn-sort" style="flex-wrap:wrap">'
@@ -5509,32 +5538,11 @@ function mnRenderPossibility(bal){
       '<button type="button" class="'+(mnPossTab===k?'on':'')+'" onclick="mnSetPossTab(\''+k+'\')">'+lb+'</button>').join('')
     +'</div>';
   if(mnPossTab==='buy'){
-    if(canBuy.length){
-      const groups={};
-      canBuy.forEach(x=>{ (groups[x.genre]=groups[x.genre]||[]).push(x); });
-      const order=['本・書籍','画材・制作','音楽・楽器','服・身につけるもの','家電・ガジェット','家・暮らし','食べ物・飲み物','実験・素材','その他']
-        .filter(g=>groups[g]);
-      h+='<div class="mn-sort" style="flex-wrap:wrap">'
-        +['すべて'].concat(order).map(g=>'<button type="button" class="'+(mnGenreFilter===g?'on':'')+'" onclick="mnSetGenre(\''+g+'\')">'+g+(g==='すべて'?'':' '+groups[g].length)+'</button>').join('')
-        +'</div>';
-      h+='<section class="hv-card mn-list-card">';
-      order.filter(g=>mnGenreFilter==='すべて' || mnGenreFilter===g).forEach(g=>{
-        const items=groups[g].slice().sort((a,b)=>b.price-a.price);
-        h+='<div class="mn-genre">'+esc(g)+'　'+items.length+'件</div>';
-        h+=items.map(x=>mnBuyRow(x,bal)).join('');
-      });
-      h+='</section>';
-    } else {
-      h+='<p class="mn-empty">今の金額で買えるものは、ほしいものの中にない。</p>';
-    }
+    h+= canBuy.length ? mnGenreCards(canBuy,bal)
+      : '<p class="mn-empty">今の金額で買えるものは、ほしいものの中にない。</p>';
   } else if(mnPossTab==='almost'){
-    if(almost.length){
-      h+='<section class="hv-card mn-list-card">';
-      h+=almost.map(x=>mnBuyRow(x,bal)).join('');
-      h+='</section>';
-    } else {
-      h+='<p class="mn-empty">ほしいものは全部、今の金額で買える。</p>';
-    }
+    h+= almost.length ? mnGenreCards(almost,bal)
+      : '<p class="mn-empty">ほしいものは全部、今の金額で買える。</p>';
   } else {
     if(canDo.length){
       h+='<section class="hv-card mn-list-card">';
