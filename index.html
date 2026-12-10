@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.98">
+<meta name="app-version" content="2.99">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -3784,7 +3784,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.98';
+const APP_VERSION='2.99';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -5637,7 +5637,10 @@ function mnWishItems(){
     .filter(x=>isFinite(x.price) && x.price>0)
     .sort((a,b)=>a.price-b.price);
 }
-let mnSort='high', mnShowAll=false, mnGenreFilter='すべて';
+let mnSort='high', mnShowAll=false, mnGenreFilter='すべて', mnGenreOpen=true, mnCardCols=2;
+try{ mnCardCols=+localStorage.getItem('diaryStandalone.moneyCols.v1')||2; }catch(e){}
+function mnToggleGenre(){ mnGenreOpen=!mnGenreOpen; renderMoney(); }
+function mnSetCols(n){ mnCardCols=n; try{ localStorage.setItem('diaryStandalone.moneyCols.v1',n); }catch(e){} renderMoney(); }
 function mnSetGenre(g){ mnGenreFilter=g; renderMoney(); }
 try{ const s=localStorage.getItem('diaryStandalone.moneySort.v1'); if(['high','low','genre'].includes(s)) mnSort=s; }catch(e){}
 function mnSetSort(s){ mnSort=s; mnShowAll=false; try{ localStorage.setItem('diaryStandalone.moneySort.v1',s); }catch(e){} renderMoney(); }
@@ -5659,13 +5662,19 @@ function mnGenreCards(items, bal){
   const groups={};
   items.forEach(x=>{ (groups[x.genre]=groups[x.genre]||[]).push(x); });
   const order=['本・書籍','画材・制作','音楽・楽器','服・身につけるもの','家電・ガジェット','家・暮らし','食べ物・飲み物','実験・素材','その他'].filter(g=>groups[g]);
-  let h='<div class="mn-sort" style="flex-wrap:wrap">'
+  let h='<div class="mn-sort" style="flex-wrap:wrap;align-items:center">'
+    +'<button type="button" class="mn-fold" onclick="mnToggleGenre()" aria-label="ジャンル選択を'+(mnGenreOpen?'しまう':'開く')+'">'+(mnGenreOpen?'⌃':'⌄')+'</button>'
+    +[1,2,3,4].map(n=>'<button type="button" class="mn-cols'+(mnCardCols===n?' on':'')+'" onclick="mnSetCols('+n+')" aria-label="表示サイズ'+n+'列">'+'▦'.repeat(1)+'<small>'+n+'</small></button>').join('')
+    +'</div>';
+  if(mnGenreOpen){
+    h+='<div class="mn-sort" style="flex-wrap:wrap">'
     +['すべて'].concat(order).map(g=>'<button type="button" class="'+(mnGenreFilter===g?'on':'')+'" onclick="mnSetGenre(\''+g+'\')">'+g+(g==='すべて'?'':' '+groups[g].length)+'</button>').join('')
     +'</div>';
+  }
   order.filter(g=>mnGenreFilter==='すべて' || mnGenreFilter===g).forEach(g=>{
     const its=groups[g].slice().sort((a,b)=>b.price-a.price);
     h+='<div class="mn-genre" style="padding-left:2px">'+esc(g)+'　'+its.length+'件</div>';
-    h+='<div class="mn-cards">'+its.map(x=>mnBuyCard(x,bal)).join('')+'</div>';
+    h+='<div class="mn-cards" style="grid-template-columns:repeat('+mnCardCols+',1fr)">'+its.map(x=>mnBuyCard(x,bal)).join('')+'</div>';
   });
   return h;
 }
@@ -5679,7 +5688,7 @@ function mnRenderPossibility(bal){
   const canBuy=wish.filter(x=>x.price<=bal);
   const almost=wish.filter(x=>x.price>bal);
   const canDo=MN_DO_BANDS.filter(b=>b.price<=bal);
-  let h='<p class="mn-poss-note">無くなる前に見ておく。今の'+mnYen(bal)+'は、こういう可能性の形をしてる。</p>';
+  let h='';
   h+='<div class="mn-sort" style="flex-wrap:wrap">'
     +[['buy','今買える物'],['almost','あと少しで買える'],['do','今ならできること']].map(([k,lb])=>
       '<button type="button" class="'+(mnPossTab===k?'on':'')+'" onclick="mnSetPossTab(\''+k+'\')">'+lb+'</button>').join('')
