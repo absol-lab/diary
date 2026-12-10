@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.68">
+<meta name="app-version" content="2.69">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -860,6 +860,9 @@
   .mn-amt { flex: 0 0 auto; font-weight: 700; font-size: var(--fs); }
   .mn-amt.in { color: var(--accent); }
   .mn-empty { color: var(--muted); padding: 14px 0; font-size: calc(var(--fs) * .95); }
+  .mn-tabs { display: flex; gap: 2px; background: var(--card); border-radius: 999px; padding: 4px; margin: 0 0 16px; }
+  .mn-tabs button { flex: 1; padding: 9px 0; border-radius: 999px; color: var(--muted); font-family: var(--uifont); font-size: calc(var(--fs) * .98); font-weight: 600; -webkit-touch-callout: none; user-select: none; }
+  .mn-tabs button.on { background: var(--accent); color: var(--bg); }
   .mn-balance { display: block; width: 100%; text-align: left; color: var(--text); font-size: 34px; font-weight: 700; padding: 2px 0; -webkit-touch-callout: none; user-select: none; }
   .mn-balance small { font-size: calc(var(--fs) * .85); color: var(--muted); font-weight: 400; margin-left: 10px; }
   .mn-balance-sub { color: var(--muted); font-size: calc(var(--fs) * .85); margin: 4px 0 0; }
@@ -1471,35 +1474,45 @@
         <button type="button" class="mn-balance" id="mnBalance" onclick="mnEditBase()"></button>
         <p class="mn-balance-sub" id="mnBalanceSub"></p>
       </section>
-      <div id="mnPossibility"></div>
-      <section class="hv-card" aria-label="今月のまとめ">
-        <p class="mn-sum-title" id="mnSumTitle"></p>
-        <div class="mn-sum-row"><span>支出</span><b id="mnSumOut"></b></div>
-        <div class="mn-sum-row"><span>収入</span><b id="mnSumIn"></b></div>
-        <div class="mn-sum-row mn-sum-net"><span>収支</span><b id="mnSumNet"></b></div>
-      </section>
-      <h2 class="hv-sec">毎月の固定費</h2>
-      <section class="hv-card mn-list-card" aria-label="毎月の固定費">
-        <div id="mnFixedList"></div>
-        <div class="mn-sum-row mn-sum-net"><span>合計</span><b id="mnFixedTotal"></b></div>
-        <button type="button" class="mn-add" id="mnFixedBtn" onclick="mnRecordFixed()">今月分をまとめて記録する</button>
-        <p class="mn-balance-sub">金額はタップで直せる。電気・ガス・水道は秀太と折半した君の分（2026年10月分の実績）。</p>
-      </section>
-      <section class="hv-card" aria-label="記録する">
-        <div class="mn-kind" role="group" aria-label="支出か収入か">
-          <button type="button" id="mnKindOut" class="on" onclick="mnSetKind('out')">支出</button>
-          <button type="button" id="mnKindIn" onclick="mnSetKind('in')">収入</button>
-        </div>
-        <div class="mn-amt-row">
-          <span class="mn-yen">¥</span>
-          <input id="mnAmount" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" aria-label="金額">
-        </div>
-        <div class="mn-cats" id="mnCats"></div>
-        <input id="mnMemo" type="text" placeholder="メモ（任意）" aria-label="メモ">
-        <button type="button" class="mn-add" onclick="mnAdd()">記録する</button>
-      </section>
-      <h2 class="hv-sec" id="mnListTitle"></h2>
-      <section class="hv-card mn-list-card"><div id="mnList"></div></section>
+      <div class="mn-tabs" role="tablist" aria-label="家計簿の切り替え">
+        <button type="button" id="mnTabPossibility" onclick="mnSetTab('possibility')">可能性</button>
+        <button type="button" id="mnTabRecord" onclick="mnSetTab('record')">記録</button>
+        <button type="button" id="mnTabFixed" onclick="mnSetTab('fixed')">固定費</button>
+      </div>
+      <div id="mnPanePossibility">
+        <div id="mnPossibility"></div>
+      </div>
+      <div id="mnPaneRecord" style="display:none">
+        <section class="hv-card" aria-label="今月のまとめ">
+          <p class="mn-sum-title" id="mnSumTitle"></p>
+          <div class="mn-sum-row"><span>支出</span><b id="mnSumOut"></b></div>
+          <div class="mn-sum-row"><span>収入</span><b id="mnSumIn"></b></div>
+          <div class="mn-sum-row mn-sum-net"><span>収支</span><b id="mnSumNet"></b></div>
+        </section>
+        <section class="hv-card" aria-label="記録する">
+          <div class="mn-kind" role="group" aria-label="支出か収入か">
+            <button type="button" id="mnKindOut" class="on" onclick="mnSetKind('out')">支出</button>
+            <button type="button" id="mnKindIn" onclick="mnSetKind('in')">収入</button>
+          </div>
+          <div class="mn-amt-row">
+            <span class="mn-yen">¥</span>
+            <input id="mnAmount" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" aria-label="金額">
+          </div>
+          <div class="mn-cats" id="mnCats"></div>
+          <input id="mnMemo" type="text" placeholder="メモ（任意）" aria-label="メモ">
+          <button type="button" class="mn-add" onclick="mnAdd()">記録する</button>
+        </section>
+        <h2 class="hv-sec" id="mnListTitle"></h2>
+        <section class="hv-card mn-list-card"><div id="mnList"></div></section>
+      </div>
+      <div id="mnPaneFixed" style="display:none">
+        <section class="hv-card mn-list-card" aria-label="毎月の固定費">
+          <div id="mnFixedList"></div>
+          <div class="mn-sum-row mn-sum-net"><span>合計</span><b id="mnFixedTotal"></b></div>
+          <button type="button" class="mn-add" id="mnFixedBtn" onclick="mnRecordFixed()">今月分をまとめて記録する</button>
+          <p class="mn-balance-sub">金額はタップで直せる。電気・ガス・水道は秀太と折半した君の分（2026年10月分の実績）。</p>
+        </section>
+      </div>
     </main>
   </section>
 
@@ -3603,7 +3616,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.68';
+const APP_VERSION='2.69';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -5516,6 +5529,23 @@ function mnRecordFixed(){
   });
   saveDB(); scheduleSync(); renderMoney();
 }
+
+let mnTab='possibility';
+try{ const t=localStorage.getItem('diaryStandalone.moneyTab.v1'); if(['possibility','record','fixed'].includes(t)) mnTab=t; }catch(e){}
+function mnSetTab(t){
+  mnTab=t;
+  try{ localStorage.setItem('diaryStandalone.moneyTab.v1', t); }catch(e){}
+  mnApplyTab();
+}
+function mnApplyTab(){
+  [['possibility','mnPanePossibility','mnTabPossibility'],
+   ['record','mnPaneRecord','mnTabRecord'],
+   ['fixed','mnPaneFixed','mnTabFixed']].forEach(([k,pane,btn])=>{
+    const p=$(pane), b=$(btn);
+    if(p) p.style.display = mnTab===k ? '' : 'none';
+    if(b) b.classList.toggle('on', mnTab===k);
+  });
+}
 function renderMoney(){
   if(!$('mnList')) return;
   mnRenderCats();
@@ -5530,6 +5560,7 @@ function renderMoney(){
   }
   mnRenderPossibility(bal);
   mnRenderFixed();
+  mnApplyTab();
   const now=new Date();
   const mk=now.getFullYear()+'-'+pad2(now.getMonth()+1);
   const alive=(DB.money||[]).filter(m=>!m.deleted);
