@@ -21,7 +21,7 @@
     var rim=new THREE.DirectionalLight(0xbfd4ff,0.35); rim.position.set(-2.4,2,-2); scene.add(rim);
 
     function mat(c){ return new THREE.MeshToonMaterial({color:c}); }
-    var BLACK=mat(0x232326), CREAM=mat(0xf0e4cf), BLUE=mat(0x2c3e63), RED=mat(0xc93a32), TEAL=mat(0x2e9e86), DARK=mat(0x17181c);
+    var BLACK=mat(0x2b2b30), CREAM=mat(0xf0e4cf), BLUE=mat(0x3d4d6e), RED=mat(0xb0503f), TEAL=mat(0x4d9a84), DARK=mat(0x17181c);
     function capsule(r,len,m){ var g=new THREE.Group();
       var c=new THREE.Mesh(new THREE.CylinderGeometry(r,r*0.92,len,14),m); c.position.y=-len/2; g.add(c);
       var a=new THREE.Mesh(new THREE.SphereGeometry(r,14,12),m); g.add(a);
@@ -112,7 +112,7 @@
       requestAnimationFrame(animate);
       var dt=Math.min(clock.getDelta(),0.05), t=clock.elapsedTime;
       var w=wrap.clientWidth,h=wrap.clientHeight;
-      var pw=Math.max(2,Math.round(w/4)), ph=Math.max(2,Math.round(h/4));
+      var pw=Math.max(2,Math.round(w/6)), ph=Math.max(2,Math.round(h/6));
       if(w&&h&&canvas.width!==pw){ renderer.setSize(pw,ph,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
       if(act==='walk'&&target){
         var dx=target.x-cur.x, dz=target.z-cur.z, dist=Math.hypot(dx,dz);
