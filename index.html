@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.88">
+<meta name="app-version" content="2.89">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -1430,17 +1430,14 @@
   <section id="view-entry" class="view">
     <div class="topbar entrybar">
       <button class="backbtn" onclick="backFromEntry()" aria-label="戻る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>
-      <div class="datepill" id="entrypill"></div>
+      <button class="datepill" id="entrypill" onclick="openEntryDateEdit()" aria-label="日付と時刻を変更"></button>
       <button class="iconbtn" id="entryeditbtn" onclick="toggleEdit()" aria-label="編集">✎</button>
       <button class="iconbtn" onclick="openEntryMenu()" aria-label="メニュー">…</button>
     </div>
     <main>
       <div id="entryread"></div>
       <div id="entryedit" style="display:none">
-        <div class="editmeta">
-          <label>日付<input type="date" id="editdate"></label>
-          <label>時刻<input type="time" id="edittime"></label>
-        </div>
+        <input type="hidden" id="editdate"><input type="hidden" id="edittime">
         <textarea id="editarea" placeholder="ここに書く"></textarea>
       </div>
       <div id="entryphotos"></div>
@@ -2368,6 +2365,25 @@ function setSoundVol(v, preview) {
   if (preview) playSound('done');
 }
 
+function openEntryDateEdit(){
+  const e=entryById(currentEntryId); if(!e) return;
+  const d=editing ? ($('editdate').value||e.date) : e.date;
+  const t=editing ? ($('edittime').value||'') : (e.time||'');
+  openSheet('<h3>日付と時刻</h3>'
+    +'<div class="editmeta"><label>日付<input type="date" id="sheetdate" value="'+escA(d)+'"></label>'
+    +'<label>時刻<input type="time" id="sheettime" value="'+escA(t)+'"></label></div>'
+    +'<button class="sheetbtn primary" onclick="applyEntryDateEdit()">変更する</button>'
+    +'<button class="sheetbtn" onclick="closeSheet()">キャンセル</button>');
+}
+function applyEntryDateEdit(){
+  const e=entryById(currentEntryId); if(!e){ closeSheet(); return; }
+  const nd=$('sheetdate').value || e.date;
+  const nt=$('sheettime').value || null;
+  closeSheet();
+  if(editing){ $('editdate').value=nd; $('edittime').value=nt||''; renderEntry(); return; }
+  if(nd!==e.date || nt!==e.time){ e.date=nd; e.time=nt; e.updatedAt=Date.now(); saveDB(); scheduleSync(); }
+  renderEntry();
+}
 function saveEdit(){
   const e=entryById(currentEntryId); if(!e || !editing) { editing=false; return; }
   const nt=$('editarea').value;
@@ -3717,7 +3733,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.88';
+const APP_VERSION='2.89';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
