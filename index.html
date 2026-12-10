@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.95">
+<meta name="app-version" content="2.96">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -811,6 +811,14 @@
     background: radial-gradient(ellipse at center, rgba(20,12,6,.5), rgba(20,12,6,0) 70%); }
   .hv-idle { display: block; position: relative; height: 100%; transform-origin: 50% 100%; transition: transform 1.2s ease; }
   .hv-pos.walking .hv-idle { animation: hvBob 0.55s ease-in-out infinite; }
+  .hv-leg { position: absolute; inset: 0; height: 100%; width: auto; display: none; transform-origin: 50% 58%; }
+  .hv-leg-l { clip-path: inset(58% 50% 0 0); }
+  .hv-leg-r { clip-path: inset(58% 0 0 50%); }
+  .hv-pos.walking .hv-leg { display: block; }
+  .hv-pos.walking .hv-leg-l { animation: hvLegA 0.55s ease-in-out infinite; }
+  .hv-pos.walking .hv-leg-r { animation: hvLegB 0.55s ease-in-out infinite; }
+  @keyframes hvLegA { 0%,100% { transform: rotate(9deg); } 50% { transform: rotate(-9deg); } }
+  @keyframes hvLegB { 0%,100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
   .hv-pos.lying .hv-idle { transform: rotate(-78deg) translateY(6%); }
   @keyframes hvBob { 0%,100% { transform: translateY(0) rotate(-1.1deg); } 50% { transform: translateY(-3px) rotate(1.1deg); } }
   .hv-idle img { display: block; height: 100%; width: auto; }
@@ -1362,6 +1370,8 @@
           <span class="hv-pos" id="hvPos" aria-hidden="true">
             <span class="hv-idle">
               <img src="https://lh3.googleusercontent.com/d/1-jm_9j8Gxh_l8-ZALkbGL_N9lXWHqp4j=w1200" alt="">
+              <img class="hv-leg hv-leg-l" src="https://lh3.googleusercontent.com/d/1-jm_9j8Gxh_l8-ZALkbGL_N9lXWHqp4j=w1200" alt="">
+              <img class="hv-leg hv-leg-r" src="https://lh3.googleusercontent.com/d/1-jm_9j8Gxh_l8-ZALkbGL_N9lXWHqp4j=w1200" alt="">
               <img class="hv-faces" src="https://lh3.googleusercontent.com/d/1fJNEO08obB5kMujuWA0qStID4_Zk1MuV=w1200" alt="">
               <img class="hv-gloss" src="https://lh3.googleusercontent.com/d/1-ckKWzxD9DTKMqkD9nsUURzYvdanIi4Y=w1200" alt="">
             </span>
@@ -3741,7 +3751,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.95';
+const APP_VERSION='2.96';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
