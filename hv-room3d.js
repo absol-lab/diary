@@ -415,6 +415,7 @@ window.__HV_TEX={"torso": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2w
       }
     }
 
+    var occluders=[shelf,desk,bed,easel,plant,chair,guitar];
     var clock=new THREE.Clock();
     function tick(){
       requestAnimationFrame(tick);
@@ -427,14 +428,22 @@ window.__HV_TEX={"torso": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2w
       var R=6.4;
       camera.position.set(Math.sin(yaw)*R,1.5+pitch*3.4,Math.cos(yaw)*R);
       camera.lookAt(0,1.0,0);
-      /* 手前の壁は透明に */
+      /* 手前のものは透明に */
       walls.forEach(function(wm){
-        var toCam=new THREE.Vector3().subVectors(camera.position,wm.position);
-        var n=new THREE.Vector3(0,0,1).applyQuaternion(wm.quaternion);
-        var facing=n.dot(toCam.clone().normalize());
-        var d=camera.position.distanceTo(wm.position);
-        wm.material.opacity=(facing>0.25&&d<R+1.5)?0.07:1;
-        wm.material.depthWrite=wm.material.opacity>0.5;
+        var wp=wm.position;
+        var near=(wp.x*camera.position.x+wp.z*camera.position.z)>4;
+        wm.material.opacity=near?0.05:1;
+        wm.material.depthWrite=!near;
+        wm.visible=!near;
+      });
+      occluders.forEach(function(o){
+        var p=new THREE.Vector3(); o.getWorldPosition(p);
+        var toP=p.clone().sub(camera.position);
+        var toC=new THREE.Vector3(0,1,0).sub(camera.position);
+        var along=toP.dot(toC.clone().normalize());
+        var perp=toP.clone().sub(toC.clone().normalize().multiplyScalar(along)).length();
+        var hide=(along>0&&along<toC.length()-1.2&&perp<1.5);
+        o.traverse(function(m){ if(m.isMesh){ m.visible=!hide; } });
       });
       renderer.render(scene,camera);
     }
