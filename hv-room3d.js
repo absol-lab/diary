@@ -95,6 +95,30 @@
     }
 
     /* Human Voyager — デッサン人形のデザインそのまま */
+
+    function scorched(base,dark,amount){
+      var c=document.createElement('canvas'); c.width=64; c.height=128;
+      var g=c.getContext('2d'); var gr=g.createLinearGradient(0,0,0,128);
+      gr.addColorStop(0,dark); gr.addColorStop(Math.min(1,amount),base); gr.addColorStop(1,base);
+      g.fillStyle=gr; g.fillRect(0,0,64,128);
+      for(var i=0;i<260;i++){ g.fillStyle='rgba(20,16,12,'+(Math.random()*0.16)+')';
+        g.fillRect(Math.random()*64,Math.random()*128*amount*1.4,2,3); }
+      var t=new THREE.CanvasTexture(c); return new THREE.MeshLambertMaterial({map:t});
+    }
+    function faceTex(){
+      var c=document.createElement('canvas'); c.width=128; c.height=128;
+      var g=c.getContext('2d'); g.fillStyle='#1b1b20'; g.fillRect(0,0,128,128);
+      [38,84].forEach(function(x){
+        g.fillStyle='rgba(216,204,224,0.85)';
+        g.beginPath(); g.ellipse(x,58,15,26,0,0,7); g.fill();
+        g.fillStyle='rgba(30,28,36,0.9)';
+        g.fillRect(x-9,50,6,4); g.fillRect(x+4,50,6,4);
+        g.fillRect(x-2,58,4,10); g.fillRect(x-6,76,12,3);
+        for(var i=0;i<120;i++){ g.fillStyle='rgba(27,27,32,'+(Math.random()*0.5)+')';
+          g.fillRect(x-15+Math.random()*30,32+Math.random()*52,2,2); }
+      });
+      return new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(c)});
+    }
     var BLACK=M(0x26262b),DARK=M(0x191a1f),CREAM=M(0xead9bd),
         BLUE=M(0x33456b),RED=M(0xb23a30),TEAL=M(0x2f9e86);
     function seg(r,len,mat){
@@ -108,37 +132,35 @@
     }
     var root=new THREE.Group(); scene.add(root);
     var hips=new THREE.Group(); hips.position.y=0.94; root.add(hips);
-    var pelvis=new THREE.Mesh(new THREE.SphereGeometry(0.20,14,10),BLACK);
+    var pelvis=new THREE.Mesh(new THREE.SphereGeometry(0.20,14,10),scorched('#e3d2b2','#2a2420',0.55));
     pelvis.scale.set(1.02,0.8,0.84); pelvis.castShadow=true; hips.add(pelvis);
     for(var wr=0;wr<3;wr++){
       var ring=new THREE.Mesh(new THREE.TorusGeometry(0.145-wr*0.008,0.028,8,16),CREAM);
       ring.rotation.x=Math.PI/2; ring.position.y=0.14+wr*0.055; ring.castShadow=true; hips.add(ring);
     }
     var chest=new THREE.Group(); chest.position.y=0.26; hips.add(chest);
-    var torso=new THREE.Mesh(new THREE.SphereGeometry(0.265,16,12),BLACK);
+    var torso=new THREE.Mesh(new THREE.SphereGeometry(0.265,16,12),scorched('#dcc7a4','#211c18',0.72));
     torso.scale.set(1.1,1.18,0.82); torso.position.y=0.22; torso.castShadow=true; chest.add(torso);
     var neck=new THREE.Mesh(new THREE.CylinderGeometry(0.065,0.075,0.15,10),CREAM);
     neck.position.y=0.55; chest.add(neck);
     var headG=new THREE.Group(); headG.position.y=0.60; chest.add(headG);
-    var head=new THREE.Mesh(new THREE.SphereGeometry(0.175,16,12),DARK);
+    var head=new THREE.Mesh(new THREE.SphereGeometry(0.175,16,12),faceTex());
     head.scale.set(0.86,1.24,0.94); head.position.y=0.16; head.castShadow=true; headG.add(head);
-    var face=new THREE.Mesh(new THREE.SphereGeometry(0.145,14,10),M(0x30343f));
-    face.scale.set(0.8,1.16,0.62); face.position.set(0,0.15,0.075); headG.add(face);
     function arm(side,up,fore){
       var sh=new THREE.Group(); sh.position.set(0.295*side,0.42,0); chest.add(sh);
-      var ball=new THREE.Mesh(new THREE.SphereGeometry(0.095,12,10),BLACK);
+      var ball=new THREE.Mesh(new THREE.SphereGeometry(0.095,12,10),side<0?BLACK:CREAM);
       ball.castShadow=true; sh.add(ball);
       sh.add(seg(0.078,0.29,up));
       var el=new THREE.Group(); el.position.y=-0.33; sh.add(el);
       el.add(seg(0.072,0.27,fore));
-      var hand=new THREE.Mesh(new THREE.ConeGeometry(0.052,0.19,8),BLACK);
-      hand.position.y=-0.42; hand.rotation.x=Math.PI; hand.castShadow=true; el.add(hand);
+      var hand=new THREE.Mesh(new THREE.SphereGeometry(0.075,10,8),side<0?BLACK:CREAM);
+      hand.scale.set(0.75,1.5,0.32); hand.position.y=-0.42; hand.castShadow=true; el.add(hand);
       sh.rotation.z=0.13*side; el.rotation.x=-0.14;
       return {sh:sh,el:el};
     }
     function leg(side,shin){
       var hip=new THREE.Group(); hip.position.set(0.125*side,-0.05,0); hips.add(hip);
-      hip.add(seg(0.10,0.39,CREAM));
+      hip.add(seg(0.10,0.39,scorched('#e6d6b8','#241f1c',0.5)));
       var knee=new THREE.Group(); knee.position.y=-0.45; hip.add(knee);
       knee.add(seg(0.08,0.37,shin));
       var foot=new THREE.Mesh(new THREE.SphereGeometry(0.085,10,8),shin);
@@ -146,8 +168,8 @@
       foot.castShadow=true; knee.add(foot);
       return {hip:hip,knee:knee};
     }
-    var armL=arm(-1,BLUE,RED), armR=arm(1,BLACK,BLACK);
-    var legL=leg(-1,CREAM), legR=leg(1,TEAL);
+    var armL=arm(-1,scorched('#4a3f74','#241f38',0.5),scorched('#c23b2e','#5e1a14',0.35)), armR=arm(1,scorched('#3a3a40','#1d1d22',0.5),scorched('#e3d2b2','#2a2420',0.45));
+    var legL=leg(-1,scorched('#e9dabf','#3a3026',0.25)), legR=leg(1,scorched('#2f9e86','#173f36',0.35));
     root.position.set(0.1,0,-0.35); root.rotation.y=0.35;
 
     var clock=new THREE.Clock();
