@@ -420,7 +420,7 @@ window.__HV_TEX={"torso": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2w
       requestAnimationFrame(tick);
       var t=clock.getElapsedTime();
       var w=wrap.clientWidth,h=wrap.clientHeight;
-      var pw=Math.max(2,Math.round(w/3.2)),ph=Math.max(2,Math.round(h/3.2));
+      var pw=Math.max(2,Math.round(w/2.4)),ph=Math.max(2,Math.round(h/2.4));
       if(w&&h&&canvas.width!==pw){ renderer.setSize(pw,ph,false);
         camera.aspect=w/h; camera.updateProjectionMatrix(); }
       step(t);
