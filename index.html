@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.01">
+<meta name="app-version" content="3.02">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -3784,7 +3784,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='3.01';
+const APP_VERSION='3.02';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -5814,7 +5814,7 @@ function todoBoughtDone(id){
 }
 
 /* 通知 (v2.70): 図鑑のお知らせと同じ形（チップ＋本文＋日付）。
-   中身: 期限が近いTodo／固定費の未記録／図鑑の登録・追加の完了（zukan-requests）。 */
+   中身は生活アプリのものだけ: 期限が近いTodo／固定費の未記録。 */
 function noticeRow(chip, body, date){
   return '<div class="ntrow"><span class="ntchip">'+esc(chip)+'</span><span class="ntbody">'+body+'</span>'
     +(date?'<span class="ntdate">'+esc(date)+'</span>':'')+'</div>';
@@ -5833,24 +5833,9 @@ async function openNotices(){
     if(!mnFixedRecordedThisMonth() && new Date().getDate()>=25)
       rows.push(noticeRow('家計簿', '今月の固定費がまだ記録されてない', ''));
   }catch(e){}
-  h+=rows.join('');
-  h+='<div id="ntZukan"><p class="mn-empty">図鑑のお知らせを読み込み中…</p></div>';
+  h+=rows.join('') || '<p class="mn-empty">新しいお知らせはない</p>';
   h+='<button class="sheetbtn" onclick="closeSheet()">閉じる</button>';
   openSheet(h);
-  try{
-    if(!canSync()) throw new Error('no relay');
-    const got=await relayCall('get', 'zukan-requests.json');
-    const data=JSON.parse(got.content);
-    const reqs=(data.requests||data||[]).filter(r=>r && r.resolved_at)
-      .sort((a,b)=>a.resolved_at<b.resolved_at?1:-1).slice(0,15);
-    const chipOf=r=> r.kind==='update' ? '追加' : r.kind==='remove' ? '解除' : '登録';
-    $('ntZukan').innerHTML=reqs.length
-      ? reqs.map(r=>noticeRow(chipOf(r), esc(r.name||'')+(r.note?'　<span style="color:var(--muted)">'+esc(r.note)+'</span>':''),
-          String(r.resolved_at).slice(5,10).replace('-','/'))).join('')
-      : '';
-  }catch(e){
-    const el=$('ntZukan'); if(el) el.innerHTML=rows.length?'':'<p class="mn-empty">新しいお知らせはない</p>';
-  }
 }
 function renderMoney(){
   if(!$('mnList')) return;
