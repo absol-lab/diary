@@ -27,12 +27,21 @@ window.__HV_TEX={"torso": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2w
     scene.add(sun);
     var lampL=new THREE.PointLight(0xffc98a,0.6,7); lampL.position.set(3.1,1.9,-1.6); scene.add(lampL);
 
-    function M(c){ return new THREE.MeshLambertMaterial({color:c}); }
+    function psx(mat){
+      mat.flatShading=true;
+      mat.onBeforeCompile=function(sh){
+        sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>',
+          '#include <project_vertex>\n'+
+          'gl_Position.xy=floor(gl_Position.xy/gl_Position.w*vec2(160.0,120.0)+0.5)/vec2(160.0,120.0)*gl_Position.w;');
+      };
+      return mat;
+    }
+    function M(c){ return psx(new THREE.MeshLambertMaterial({color:c})); }
     function photoTex(uri,rx,ry){
       var t=new THREE.TextureLoader().load(uri);
       t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rx||1,ry||1);
       t.magFilter=THREE.NearestFilter; t.minFilter=THREE.NearestFilter;
-      return new THREE.MeshLambertMaterial({map:t});
+      return psx(new THREE.MeshLambertMaterial({map:t}));
     }
     var TEX=window.__HV_TEX||{};
     function box(w,h,d,mat,x,y,z,ry,parent){
@@ -245,7 +254,7 @@ window.__HV_TEX={"torso": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2w
     /* ===== Human Voyager（旋盤形状で実物の丸み） ===== */
     function lathe(points,mat){
       var pts=points.map(function(p){ return new THREE.Vector2(p[0],p[1]); });
-      var m=new THREE.Mesh(new THREE.LatheGeometry(pts,18),mat);
+      var m=new THREE.Mesh(new THREE.LatheGeometry(pts,10),mat);
       m.castShadow=true; return m;
     }
     function limb(r,len,mat){
@@ -278,16 +287,16 @@ window.__HV_TEX={"torso": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2w
     faceP.position.set(0,0.17,0.138); headG.add(faceP);
     function arm(side,upMat,foreMat){
       var sh=new THREE.Group(); sh.position.set(0.3*side,0.46,0); chest.add(sh);
-      var ball=new THREE.Mesh(new THREE.SphereGeometry(0.098,14,10),side<0?BLACK:CREAM);
+      var ball=new THREE.Mesh(new THREE.SphereGeometry(0.098,9,7),side<0?BLACK:CREAM);
       ball.castShadow=true; sh.add(ball);
       var screw=cyl(0.02,0.02,0.02,M(0xb89858),0.09*side,0,0,sh,8);
       screw.rotation.z=Math.PI/2;
       sh.add(limb(0.082,0.3,upMat));
       var el=new THREE.Group(); el.position.y=-0.34; sh.add(el);
-      var eball=new THREE.Mesh(new THREE.SphereGeometry(0.068,12,9),CREAM);
+      var eball=new THREE.Mesh(new THREE.SphereGeometry(0.068,8,6),CREAM);
       eball.castShadow=true; el.add(eball);
       el.add(limb(0.074,0.28,foreMat));
-      var hand=new THREE.Mesh(new THREE.SphereGeometry(0.078,12,9),side<0?BLACK:CREAM);
+      var hand=new THREE.Mesh(new THREE.SphereGeometry(0.078,8,6),side<0?BLACK:CREAM);
       hand.scale.set(0.72,1.55,0.3); hand.position.y=-0.4; hand.castShadow=true; el.add(hand);
       sh.rotation.z=0.13*side; el.rotation.x=-0.14;
       return {sh:sh,el:el};
@@ -296,7 +305,7 @@ window.__HV_TEX={"torso": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2w
       var hip=new THREE.Group(); hip.position.set(0.13*side,-0.08,0); hips.add(hip);
       hip.add(limb(0.105,0.4,photoTex(TEX.leg)));
       var knee=new THREE.Group(); knee.position.y=-0.46; hip.add(knee);
-      var kball=new THREE.Mesh(new THREE.SphereGeometry(0.082,12,9),BLACK);
+      var kball=new THREE.Mesh(new THREE.SphereGeometry(0.082,8,6),BLACK);
       kball.castShadow=true; knee.add(kball);
       knee.add(limb(0.082,0.38,shinMat));
       var foot=lathe([[0.001,0],[0.055,-0.02],[0.06,-0.07],[0.03,-0.1],[0.001,-0.1]],CREAM);
