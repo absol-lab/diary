@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.87">
+<meta name="app-version" content="2.88">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -774,7 +774,7 @@
      色はテーマ変数、カードは .card と同じ（地 var(--card)・丸角14・枠なし）、
      文字はゴシックUI、見出しは .monthhead と同じ、余白は main と同じ。
      部屋イラストと住人（Human Voyager）は中身なのでそのまま。 */
-  body.home-mode { overflow: hidden; }
+  body.home-mode, body.entryedit-mode { overflow: hidden; }
   .hv-col { max-width: 720px; margin: 0 auto; padding: 4px 14px 6px; font-size: var(--fs); line-height: 1.45;
     height: calc(100dvh - var(--hdrh) - 84px); display: flex; flex-direction: column; box-sizing: border-box; }
   .hv-col .hv-card { flex: none; margin-bottom: 10px; }
@@ -1984,6 +1984,7 @@ function showView(v){
   { const g=$('navGear'); if(g) g.classList.toggle('on', v==='settings'); }
   document.body.classList.toggle('study-mode', v==='study');
   document.body.classList.toggle('home-mode', v==='home');
+  if(v!=='entry') document.body.classList.remove('entryedit-mode');
   if(v==='study') philaboBoot();
   if(v==='memolist') renderMemoList();
   if(v==='search'){ renderSearch(); setTimeout(()=>{ try{$('searchinput').focus();}catch(e){} }, 60); }
@@ -2273,6 +2274,7 @@ function renderEntry(){
   const e=entryById(currentEntryId); if(!e){ showView('list'); return; }
   $('entrypill').textContent = fmtDateLabel(e.date) + (e.time ? '　'+e.time : '');
   $('entryeditbtn').textContent = editing ? '✓' : '✎';
+  document.body.classList.toggle('entryedit-mode', editing && currentView==='entry');
   $('entryread').style.display = editing ? 'none' : 'block';
   $('entryedit').style.display = editing ? 'block' : 'none';
   if(editing){
@@ -3715,7 +3717,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.87';
+const APP_VERSION='2.88';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
