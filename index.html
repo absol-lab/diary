@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.04">
+<meta name="app-version" content="3.05">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -3784,7 +3784,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='3.04';
+const APP_VERSION='3.05';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -5663,8 +5663,8 @@ function mnGenreCards(items, bal){
   items.forEach(x=>{ (groups[x.genre]=groups[x.genre]||[]).push(x); });
   const order=['本・書籍','画材・制作','音楽・楽器','服・身につけるもの','家電・ガジェット','家・暮らし','食べ物・飲み物','実験・素材','その他'].filter(g=>groups[g]);
   let h='<div class="mn-sort" style="flex-wrap:wrap;align-items:center">'
-    +'<button type="button" class="mn-fold" onclick="mnToggleGenre()" aria-label="ジャンル選択を'+(mnGenreOpen?'しまう':'開く')+'">'+(mnGenreOpen?'⌃':'⌄')+'</button>'
     +[1,2,3,4].map(n=>'<button type="button" class="mn-cols'+(mnCardCols===n?' on':'')+'" onclick="mnSetCols('+n+')" aria-label="表示サイズ'+n+'列">'+'▦'.repeat(1)+'<small>'+n+'</small></button>').join('')
+    +'<button type="button" class="mn-fold" style="margin-left:auto" onclick="mnToggleGenre()" aria-label="ジャンル選択を'+(mnGenreOpen?'しまう':'開く')+'">'+(mnGenreOpen?'⌃':'⌄')+'</button>'
     +'</div>';
   if(mnGenreOpen){
     h+='<div class="mn-sort" style="flex-wrap:wrap">'
