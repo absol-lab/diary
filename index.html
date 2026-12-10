@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.64">
+<meta name="app-version" content="2.65">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -1030,7 +1030,6 @@
 #view-charm .nrvn { flex:none; width:25px; height:25px; border-radius:50%; border:1px solid var(--gold, #c9a227); font-family: inherit; font-size:13px; color:var(--text); display:flex; align-items:center; justify-content:center; margin-top:2px; }
 #view-charm .nrvst { font-family: inherit; font-size:15.5px; color:var(--text); line-height:1.4; }
 #view-charm .nrvsd { font-size:13.5px; line-height:1.65; color:var(--muted); margin-top:3px; }
-#view-charm .quotemore { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; text-align:left; background:var(--bg2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:14px 0 4px; color:var(--text); font-family: inherit; font-size:15px; cursor:pointer; min-height:44px; }
 #view-charm .diagintro { font-size:12.5px; line-height:1.7; color:var(--muted); margin:10px 2px 0; }
 #view-charm .diaglegend { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:10px; padding:9px 11px; background:var(--bg2); border-radius:10px; }
 #view-charm .diagleg { font-size:11.5px; color:var(--muted); white-space:nowrap; }
@@ -1149,7 +1148,7 @@
 #figzoom .fzstage .figtable th, #figzoom .fzstage .figtable td { padding:10px 11px; }
 @keyframes modelSheetUp { from{transform:translateY(34px); opacity:.35;} to{transform:translateY(0); opacity:1;} }
 
-  /* ===== 人間的魅力（v2.64 移植）: 図鑑の色変数を生活のテーマ変数へ写す ===== */
+  /* ===== 人間的魅力（v2.64–2.65 移植）: 図鑑の色変数を生活のテーマ変数へ写す ===== */
   #view-charm { --ink: var(--text); --mut: var(--muted); --sub: var(--muted); --gold: var(--accent);
     --shu: var(--danger); --inbd: var(--line); --chblue: var(--sat); --chred: var(--sun);
     --ink35: color-mix(in srgb, var(--text) 65%, transparent);
@@ -1396,7 +1395,7 @@
   </section>
 
   <!-- ======= SETTINGS ======= -->
-  <!-- ======= 人間的魅力 (v2.64: 図鑑アプリから丸ごと移植) ======= -->
+  <!-- ======= 人間的魅力 (v2.64–2.65: 図鑑アプリから丸ごと移植) ======= -->
   <section id="view-charm" class="view">
     <div class="topbar">
       <button class="roundbtn" onclick="showView('home')" aria-label="ホーム"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/><path d="M10 20v-5.5h4V20"/></svg></button>
@@ -3443,7 +3442,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.64';
+const APP_VERSION='2.65';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -5249,7 +5248,7 @@ function renderHome(){
 })();
 </script>
 <script>
-/* ===== 人間的魅力（v2.64）: 図鑑アプリから丸ごと移植。
+/* ===== 人間的魅力（v2.64–2.65）: 図鑑アプリから丸ごと移植。
    章データ（production.json）と Dan Koe 全文は図鑑側のファイルを読みに行く（同じサイト内）。
    起動時には何も実行しない（開いた時に初めて描画・取得する）。 ===== */
 const IMG_SIZE = { thumb:400, plate:800, viewer:1600 };
@@ -5850,7 +5849,7 @@ function bizFigsHTML(figs){
       (f.items || []).forEach(it=>{
         const r = bizFigResolve(it.artist, it.work, it.drawing); if(!r) return;
         const ix = bizFigStore.length; bizFigStore.push(r.w);
-        cards.push('<button class="figwork" onclick="figOpenDetail(\'' + r.ds + '\',\'' + escA(r.a.id) + '\')"><figure class="work"><div class="ph" data-bfig="' + ix + '">' + imgHTML(r.w, IMG_SIZE.plate) + '</div></figure><div class="fwcap">' + esc(it.label || (r.w.caption || '')) + '</div><div class="fwartist">' + esc(dispName(r.a)) + '</div></button>');
+        cards.push('<div class="figwork" data-figdetail=(\'' + r.ds + '\',\'' + escA(r.a.id) + '\')"><figure class="work"><div class="ph" data-bfig="' + ix + '">' + imgHTML(r.w, IMG_SIZE.plate) + '</div></figure><div class="fwcap">' + esc(it.label || (r.w.caption || '')) + '</div><div class="fwartist">' + esc(dispName(r.a)) + '</div></div>');
       });
       if(!cards.length) return '';
       return '<div class="bizfig">' + (f.title? '<div class="figcap"><b>' + esc(f.title) + '</b></div>': '') + '<div class="figworks' + (f.stack? ' stack': '') + '">' + cards.join('') + '</div>' + (f.note? '<div class="figcap">' + esc(f.note) + '</div>': '') + '</div>';
@@ -5997,7 +5996,7 @@ function guideLinkHTML(t){
   let out = '', last = 0, m;
   while((m = re.exec(s)) !== null){
     out += guideTermLinkHTML(s.slice(last, m.index));
-    out += '<a class="gtermlink" data-gchap="' + escA(m[1]) + '"' + (m[2]? ' data-gtab="' + escA(m[2]) + '"': '') + '>' + esc(m[3]) + '</a>';
+    out += charmChapterById(m[1])? '<a class="gtermlink" data-gchap="' + escA(m[1]) + '"' + (m[2]? ' data-gtab="' + escA(m[2]) + '"': '') + '>' + esc(m[3]) + '</a>': esc(m[3]);
     last = m.index + m[0].length;
   }
   out += guideTermLinkHTML(s.slice(last));
@@ -6206,7 +6205,7 @@ function openViewer(ws, idx, artistId){
   ov.classList.remove('hidden');
 }
 function closeCharmViewer(){ const ov = $('charmviewer'); if(ov){ ov.classList.add('hidden'); ov.innerHTML = ''; } }
-function figOpenDetail(ds, id){ window.open(ZUKAN_BASE, '_blank'); }
+function figOpenDetail(ds, id){ /* 図鑑へは飛ばない（2026-12-10 本人指示） */ }
 function bizFigResolve(artistName, workSub, drawing){ return null; }
 function dispName(a){ return a? String(a.name || ''): ''; }
 
@@ -6272,7 +6271,6 @@ document.addEventListener('click', function(e){
   if(c){
     const ch = charmChapterById(c.dataset.gchap);
     if(ch){ const sec = CHARM_SECTIONS.find(s=> charmChapterById('guide-ch-' + s.key) === ch); if(sec){ setCharmTab(sec.key); return; } }
-    window.open(ZUKAN_BASE, '_blank');
   }
 });
 
@@ -6280,7 +6278,7 @@ function openHumorArtist(id){
   /* v5.82.215: the artist-page ユーモア tab is abolished (his
      call, 2026-12-05) — callers (charm quote cards) now simply
      open the artist page, landing on 作品 as usual. */
-  window.open('https://absol-lab.github.io/zukan/artists/', '_blank');
+  /* 図鑑へは飛ばない（2026-12-10 本人指示「図鑑に飛ぶやつは一旦やらなくていいよ」） */
 }
 /* v5.82.31: the 人間的魅力 page carries a pill tab bar under its
    heading (his call, 2026-11-26: 「上にユーモアタブ作って。今後
@@ -6400,9 +6398,7 @@ function openSpeakerQuotes(si){
   el.classList.remove('quoteflash'); void el.offsetWidth; el.classList.add('quoteflash');
 }
 function charmQuoteCardHTML(q){
-  const who = q.aid
-    ? '<button class="quotewho" onclick="openHumorArtist(\'' + q.aid + '\')">' + esc(q.who) + ' ›</button>'
-    : '<span class="quotewho">' + esc(q.who) + '</span>';
+  const who = '<span class="quotewho">' + esc(q.who) + '</span>';
   return '<div class="quotecard" data-spk="' + charmSpkIndex()[q.who] + '">'
     + '<div class="quoteq">「' + esc(q.q) + '」</div>'
     + (q.orig? '<div class="quoteorig">' + esc(q.orig) + '</div>': '')
@@ -6441,7 +6437,6 @@ function renderCharmHumor(){
   });
   html += '</div>';
   html += CHARM_QUOTES.map(charmQuoteCardHTML).join('');
-  html += '<button class="quotemore" onclick="openHumorArtist(\'76\')">フランシス・ベーコンの作家ページ<span class="charmxrefgo">開く ›</span></button>';
   const sp = charmChapterById('guide-ch-self-produce');
   const hsec = charmSecByHead(sp, '切れ味とユーモア');
   if(hsec){ bizFigStore = []; html += '<h3 class="subhead">読み物</h3>' + charmSecHTML(hsec); }
