@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.73">
+<meta name="app-version" content="2.74">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -3649,7 +3649,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.73';
+const APP_VERSION='2.74';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -4212,7 +4212,7 @@ function mergeTodoDb(local, remote) {
   (local.todos || []).forEach(function (t) {
     if (rTrash[t.id]) return;
     const r = rTodo[t.id];
-    if (r && ((r.price != null && t.price !== r.price) || r.img !== t.img || r.url !== t.url)) { const m = Object.assign({}, t); if (r.price != null) m.price = r.price; m.img = r.img; m.url = r.url; todos.push(m); }
+    if (r && ((r.price != null && t.price !== r.price) || r.img !== t.img || r.url !== t.url || r.genre !== t.genre)) { const m = Object.assign({}, t); if (r.price != null) m.price = r.price; m.img = r.img; m.url = r.url; m.genre = r.genre; todos.push(m); }
     else todos.push(t);
     done[t.id] = true;
   });
@@ -5472,8 +5472,7 @@ function mnWishItems(){
     .filter(t=>!t.done && t.price!=null && todoInPriceScope(t))
     .map(t=>{
       const p = typeof t.price==='number' ? t.price : parseInt(String(t.price).split('-')[0],10);
-      const l=t.listId ? listById(t.listId) : null;
-      return { title:t.title, price:p, img:t.img, genre:l ? l.name : 'ほしいもの' };
+      return { title:t.title, price:p, img:t.img, genre:t.genre || 'その他' };
     })
     .filter(x=>isFinite(x.price) && x.price>0)
     .sort((a,b)=>a.price-b.price);
@@ -5507,7 +5506,9 @@ function mnRenderPossibility(bal){
     if(mnSort==='genre'){
       const groups={};
       canBuy.forEach(x=>{ (groups[x.genre]=groups[x.genre]||[]).push(x); });
-      Object.keys(groups).sort().forEach(g=>{
+      ['本・書籍','画材・制作','音楽・楽器','服・身につけるもの','家電・ガジェット','家・暮らし','食べ物・飲み物','実験・素材','その他']
+        .filter(g=>groups[g]).concat(Object.keys(groups).filter(g=>!['本・書籍','画材・制作','音楽・楽器','服・身につけるもの','家電・ガジェット','家・暮らし','食べ物・飲み物','実験・素材','その他'].includes(g)))
+        .forEach(g=>{
         const items=groups[g].slice().sort((a,b)=>b.price-a.price);
         h+='<div class="mn-genre">'+esc(g)+'　'+items.length+'件</div>';
         h+=items.map(x=>mnBuyRow(x,bal)).join('');
