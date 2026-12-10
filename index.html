@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.60">
+<meta name="app-version" content="2.61">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -27,7 +27,7 @@
     --uifont: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
     background: var(--bg); color: var(--text);
     font-size: var(--fs); line-height: var(--lh, 1.7);
-    padding-bottom: 108px;
+    padding-bottom: 40px;
     -webkit-text-size-adjust: 100%;
   }
   body[data-fontfamily="mincho"] { font-family: "Hiragino Mincho ProN", "Hiragino Mincho Pro", "YuMincho", "Yu Mincho", "Noto Serif JP", serif; }
@@ -245,11 +245,10 @@
   .mfrow2 .mfchev { color: var(--muted); font-size: 18px; font-family: var(--uifont); }
   .msechead { font-family: var(--uifont); font-size: 19px; font-weight: 700; margin: 22px 16px 2px; }
   .mtagchips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px 0; }
-  #view-memo main { padding-bottom: 190px; }
+  #view-memo main { padding-bottom: 110px; }
   #view-memolist main { padding-bottom: 120px; }
   #view-memoedit main { padding-bottom: 110px; }
   .mbottombar { position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 31; display: flex; gap: 10px; padding: 0 14px; max-width: 748px; margin: 0 auto; box-sizing: border-box; }
-  #view-memo .mbottombar { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
   .msearchpill { flex: 1; display: flex; align-items: center; gap: 8px; background: var(--card2); border: 1px solid var(--line); border-radius: 999px; padding: 12px 16px; color: var(--muted); font-family: var(--uifont); font-size: 15px; box-shadow: 0 10px 26px rgba(0,0,0,.35); min-height: 48px; }
   .msearchpill svg { width: 18px; height: 18px; flex: 0 0 auto; }
   .mcomposebtn { width: 48px; height: 48px; flex: 0 0 auto; border-radius: 50%; background: var(--card2); border: 1px solid var(--line); color: var(--text); display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 26px rgba(0,0,0,.35); }
@@ -331,7 +330,7 @@
 
   /* ---------- FAB / pill nav ---------- */
   #fab {
-    position: fixed; right: 18px; bottom: 85px; z-index: 40;
+    position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 40;
     width: 60px; height: 60px; border-radius: 50%;
     background: var(--fab); color: var(--fabink);
     display: flex; align-items: center; justify-content: center;
@@ -339,31 +338,20 @@
   }
   #fab svg { width: 28px; height: 28px; }
   #fab:active { transform: scale(.96); }
-  #pillnav {
-    position: fixed; left: 0; right: 0; margin-left: auto; margin-right: auto; z-index: 40;
-    bottom: 15px;
-    width: calc(100vw - 92px); max-width: 430px; height: 56px;
-    display: flex; gap: 0; padding: 5px; box-sizing: border-box;
-    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
-    background: var(--nav);
-    background: color-mix(in srgb, var(--nav) 55%, transparent);
-    border: 1px solid var(--line);
-    border: 1px solid color-mix(in srgb, var(--text) 13%, transparent);
-    border-radius: 999px;
-    backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5);
-    box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.10), inset 0 -8px 16px rgba(255,255,255,.03);
+  /* v2.61: 下のピルタブは廃止（移動はホームのおでかけから）。
+     設定はホーム右下のギアボタンへ。 */
+  #hvgear {
+    position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 40;
+    width: 52px; height: 52px; border-radius: 50%;
+    background: var(--card); border: 1px solid var(--line); color: var(--text);
+    display: none; align-items: center; justify-content: center;
+    box-shadow: 0 6px 22px rgba(0,0,0,.35);
+    transition: transform .13s ease-out;
   }
-  #navind {
-    position: absolute; top: 5px; bottom: 5px; left: 0; width: 0; border-radius: 999px; pointer-events: none;
-    background: var(--card2);
-    background: linear-gradient(180deg, color-mix(in srgb, var(--text) 21%, transparent), color-mix(in srgb, var(--text) 8%, transparent) 58%, color-mix(in srgb, var(--text) 13%, transparent));
-    border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.25), inset 0 -6px 10px rgba(255,255,255,.05), 0 2px 10px rgba(0,0,0,.20);
-    transition: left .45s cubic-bezier(.25,1,.3,1), width .45s cubic-bezier(.25,1,.3,1);
-  }
-  #pillnav button { position: relative; z-index: 1; flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; border-radius: 999px; font-size: 10px; font-weight: 500; color: var(--muted); white-space: nowrap; transition: color .3s; }
-  #pillnav button svg { width: 21px; height: 21px; }
-  #pillnav button.on { color: var(--text); }
+  #hvgear svg { width: 24px; height: 24px; }
+  #hvgear:active { transform: scale(.92); background: var(--card2); }
+  .spacer46 { width: 46px; flex: none; }
+  .spacer42 { width: 42px; flex: none; }
   /* press feedback: subtle brighten while pressed, so taps are visible */
   button:active, .calcell:active { filter: brightness(1.32); }
 
@@ -768,7 +756,7 @@
      色はテーマ変数、カードは .card と同じ（地 var(--card)・丸角14・枠なし）、
      文字はゴシックUI、見出しは .monthhead と同じ、余白は main と同じ。
      部屋イラストと住人（Human Voyager）は中身なのでそのまま。 */
-  .hv-col { max-width: 720px; margin: 0 auto; padding: 4px 14px 120px; font-family: var(--uifont); font-size: var(--fs); line-height: 1.55; }
+  .hv-col { max-width: 720px; margin: 0 auto; padding: 4px 14px 104px; font-family: var(--uifont); font-size: var(--fs); line-height: 1.55; }
   .hv-col button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .hv-card { background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
   .hv-name-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
@@ -833,7 +821,7 @@
   .hv-ds { color: var(--muted); font-size: calc(var(--fs) * .78); line-height: 1.5; margin-top: 2px; display: block; }
   .hv-ds b { color: var(--text); font-weight: 600; }
   .hv-soon .hv-mnm { color: var(--muted); }
-  .hv-toast { position: fixed; left: 50%; transform: translate(-50%, 16px); bottom: 110px; background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.35); padding: 9px 18px; font-size: calc(var(--fs) * .9); letter-spacing: .03em; opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; max-width: 88vw; text-align: center; z-index: 60; }
+  .hv-toast { position: fixed; left: 50%; transform: translate(-50%, 16px); bottom: 84px; background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.35); padding: 9px 18px; font-size: calc(var(--fs) * .9); letter-spacing: .03em; opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; max-width: 88vw; text-align: center; z-index: 60; }
   .hv-toast.show { opacity: 1; transform: translate(-50%, 0); }
   @media (prefers-reduced-motion: reduce){ .hv-toast { transition: none; } }
 </style>
@@ -914,9 +902,11 @@
   <!-- ======= LIST ======= -->
   <section id="view-list" class="view">
     <div class="topbar">
+      <button class="roundbtn" onclick="showView('home')" aria-label="ホーム"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/><path d="M10 20v-5.5h4V20"/></svg></button>
       <button class="roundbtn" onclick="openYearSheet()" aria-label="年を選ぶ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><line x1="3.5" y1="10" x2="20.5" y2="10"/><line x1="8" y1="3" x2="8" y2="6.5"/><line x1="16" y1="3" x2="16" y2="6.5"/><circle cx="8" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="16" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="8" cy="17.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1.15" fill="currentColor" stroke="none"/></svg></button>
       <div class="ttl">日記</div>
       <button class="roundbtn" onclick="showView('search')" aria-label="検索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><line x1="15.8" y1="15.8" x2="20.5" y2="20.5"/></svg></button>
+      <div class="spacer46"></div>
     </div>
     <div id="syncbar"></div>
     <main><div id="listwrap"></div></main>
@@ -926,6 +916,7 @@
   <section id="view-calendar" class="view">
     <main>
       <div class="calhead2">
+        <button class="roundbtn" onclick="showView('home')" aria-label="ホーム"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/><path d="M10 20v-5.5h4V20"/></svg></button>
         <button class="chev" onclick="moveMonth(-1)" aria-label="前の月">‹</button>
         <div class="monthpill" id="calmonth"></div>
         <button class="chev" onclick="moveMonth(1)" aria-label="次の月">›</button>
@@ -976,9 +967,11 @@
   <!-- ======= TODO ======= -->
   <section id="view-todo" class="view">
     <div class="topbar">
+      <button class="tdiconbtn" onclick="showView('home')" aria-label="ホーム"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/><path d="M10 20v-5.5h4V20"/></svg></button>
       <button class="tdiconbtn" onclick="openDrawer()" aria-label="メニュー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
       <div class="ttl">Todo<span id="tdsyncdot"></span><button id="tdsyncbtn" class="btn" onclick="todoSyncBtnTap()">Driveに保存</button><span id="tdsynctime"></span></div>
       <button class="tdiconbtn" onclick="openTodoSearch()" aria-label="検索"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg></button>
+      <div class="spacer42"></div>
     </div>
     <div id="tdsyncbox" style="display:none"><span id="tdsyncstat"></span></div>
     <main><div id="todowrap"></div></main>
@@ -987,7 +980,10 @@
   <!-- ======= MEMO ======= -->
   <section id="view-memo" class="view">
     <div class="mtopbar">
-      <div class="mbigtitle">フォルダ</div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <button class="mroundbtn" onclick="showView('home')" aria-label="ホーム"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/><path d="M10 20v-5.5h4V20"/></svg></button>
+        <div class="mbigtitle">フォルダ</div>
+      </div>
       <div class="mtopbtns">
         <button class="mroundbtn" onclick="memoNewFolderPrompt()" aria-label="新規フォルダ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 015.5 5h3L10 7h8.5A2.5 2.5 0 0121 9.5v8A2.5 2.5 0 0118.5 20h-13A2.5 2.5 0 013 17.5v-10z"/><path d="M12 10.5v6M9 13.5h6"/></svg></button>
         <button class="mpillbtn" onclick="openMemoFolders()">編集</button>
@@ -1059,7 +1055,7 @@
   <!-- ======= SETTINGS ======= -->
   <section id="view-settings" class="view">
     <div class="topbar">
-      <div class="spacer44"></div>
+      <button class="backbtn" onclick="showView('home')" aria-label="戻る"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg></button>
       <div class="ttl">設定</div>
       <div class="spacer44"></div>
     </div>
@@ -1071,15 +1067,7 @@
 
   <button id="fab" onclick="newEntry()" aria-label="新しい日記"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5l1-3.8L16.8 4.4a2.05 2.05 0 012.9 0l.4.4a2.05 2.05 0 010 2.9L8.8 19l-4.3.5z"/><line x1="14.8" y1="6.4" x2="17.6" y2="9.2"/></svg></button>
 
-  <nav id="pillnav">
-    <span id="navind"></span>
-    <button id="nav-home" class="on" onclick="showView('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11.5L12 4l8 7.5"/><path d="M6.5 9.8V20h11V9.8"/><path d="M10 20v-5.5h4V20"/></svg><span>ホーム</span></button>
-    <button id="nav-list" onclick="showView('list')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><line x1="9" y1="8.5" x2="15" y2="8.5"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="15.5" x2="12.5" y2="15.5"/></svg><span>日記</span></button>
-    <button id="nav-calendar" onclick="showView('calendar')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><line x1="3.5" y1="10" x2="20.5" y2="10"/><line x1="8" y1="3" x2="8" y2="6.5"/><line x1="16" y1="3" x2="16" y2="6.5"/><circle cx="8" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="16" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="8" cy="17.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1.15" fill="currentColor" stroke="none"/></svg><span>カレンダー</span></button>
-    <button id="nav-todo" onclick="showView('todo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.6 12.3l2.3 2.3 4.5-5"/></svg><span>Todo</span></button>
-    <button id="nav-memo" onclick="showView('memo')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M8.6 15.4l.9-2.7 5.3-5.3a1.55 1.55 0 012.2 0l.5.5a1.55 1.55 0 010 2.2l-5.3 5.3-2.7.9z"/></svg><span>メモ</span></button>
-    <button id="nav-settings" onclick="showView('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>設定</span></button>
-  </nav>
+  <button id="hvgear" onclick="showView('settings')" aria-label="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
   <div id="verbadge"></div>
   <div id="memotoast"><span id="memotoastmsg"></span><button onclick="memoToastAction()">元に戻す</button></div>
 
@@ -1339,37 +1327,6 @@ function sheetInfo(title, msg){
 /* ================= view switching ================= */
 let currentView='home';
 let prevView='list';
-let lastNavX=null;
-function moveNavInd(animate){
-  const ind=$('navind'); if(!ind) return;
-  const b=document.querySelector('#pillnav button.on') || $('nav-'+(prevView||'list')) || $('nav-list'); if(!b) return;
-  const x=b.offsetLeft, w=b.offsetWidth;
-  if(!w) return;
-  ind.style.width=w+'px';
-  const from=lastNavX, to=x;
-  ind.style.left=to+'px';
-  lastNavX=to;
-  if(!animate){ ind.style.transition='none'; requestAnimationFrame(()=>{ ind.style.transition=''; }); }
-}
-function pinNav(){
-  /* iOS standalone shrinks the fixed-position frame when the page is not
-     scrollable, floating the bar up by ~59px. Measure the real gap to
-     the screen bottom and compensate so the bar always sits 15px above it. */
-  const nav=$('pillnav'); if(!nav || nav.style.display==='none') return;
-  nav.style.bottom='15px';
-  const gap=window.innerHeight - nav.getBoundingClientRect().bottom;
-  if(Math.abs(gap-15)>2) nav.style.bottom=(30-gap)+'px';
-}
-window.addEventListener('resize', ()=>{ moveNavInd(false); pinNav(); });
-function healNav(){
-  const nav=$('pillnav'); if(!nav || nav.style.display==='none') return;
-  pinNav();
-  nav.style.opacity='0.99';
-  requestAnimationFrame(()=>{ requestAnimationFrame(()=>{ nav.style.opacity=''; }); });
-}
-let navHealTimer=null;
-window.addEventListener('scroll', ()=>{ if(navHealTimer) clearTimeout(navHealTimer); navHealTimer=setTimeout(healNav, 160); }, { passive:true });
-document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) setTimeout(healNav, 60); });
 document.addEventListener('touchstart', function(){}, { passive:true }); /* enables :active on iOS */
 const scrollSave={}, scrollWanted={};
 let flashEntryId=null, flashMemoId=null;
@@ -1380,9 +1337,7 @@ function showView(v){
   if(v!=='entry' && v!=='memoedit' && v!=='memofolders' && v!=='memolist') prevView = (v==='search') ? prevView : v;
   currentView=v;
   ['home','list','calendar','todo','memo','search','entry','memoedit','memofolders','memolist','settings'].forEach(x=>{ $('view-'+x).classList.toggle('active', x===v); });
-  ['home','list','calendar','todo','memo','settings'].forEach(x=>{ const b=$('nav-'+x); if(b) b.classList.toggle('on', x===v || ((v==='memoedit' || v==='memofolders' || v==='memolist') && x==='memo')); });
-  $('pillnav').style.display = (v==='entry' || v==='memoedit' || v==='memofolders' || v==='memolist') ? 'none' : 'flex';
-  if(v!=='entry' && v!=='memoedit' && v!=='memofolders' && v!=='memolist') moveNavInd(true);
+  $('hvgear').style.display = (v==='home') ? 'flex' : 'none';
   $('fab').style.display = (v==='list'||v==='calendar') ? 'flex' : 'none';
   if(v==='list') renderList();
   if(v==='calendar') renderCalendar();
@@ -1394,7 +1349,6 @@ function showView(v){
   if(v==='search'){ renderSearch(); setTimeout(()=>{ try{$('searchinput').focus();}catch(e){} }, 60); }
   if(scrollWanted[v]){ scrollWanted[v]=false; const y=scrollSave[v]||0; window.scrollTo(0,y); requestAnimationFrame(()=>window.scrollTo(0,y)); setTimeout(()=>window.scrollTo(0,y), 80); }
   else window.scrollTo(0,0);
-  pinNav(); setTimeout(pinNav, 350); requestAnimationFrame(healNav); setTimeout(healNav, 380);
 }
 
 /* ================= list ================= */
@@ -1480,7 +1434,6 @@ function renderCalendar(){
   const es=visibleEntries().filter(e=>e.date===selectedDate).sort(cmpDesc);
   $('caldaylist').innerHTML = '<div class="caldayhead">'+fmtDateLabel(selectedDate)+'</div>'+
     (es.length ? es.map(entryCardHTML).join('') : '<div class="empty">この日の日記はありません。</div>');
-  pinNav();
 }
 let calAnim=null; /* 進行中の月スライド {delta} */
 let calSuppressClickUntil=0;
@@ -3114,7 +3067,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.60';
+const APP_VERSION='2.61';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -4795,7 +4748,6 @@ const HV_ICONS={
   cal:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><line x1="3.5" y1="10" x2="20.5" y2="10"/><line x1="8" y1="3" x2="8" y2="6.5"/><line x1="16" y1="3" x2="16" y2="6.5"/><circle cx="8" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="16" cy="14" r="1.15" fill="currentColor" stroke="none"/><circle cx="8" cy="17.5" r="1.15" fill="currentColor" stroke="none"/><circle cx="12" cy="17.5" r="1.15" fill="currentColor" stroke="none"/></svg>',
   todo:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="M8.6 12.3l2.3 2.3 4.5-5"/></svg>',
   memo:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M8.6 15.4l.9-2.7 5.3-5.3a1.55 1.55 0 012.2 0l.5.5a1.55 1.55 0 010 2.2l-5.3 5.3-2.7.9z"/></svg>',
-  set:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
   money:'<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 016.5 5h12v3"/><rect x="4" y="7.5" width="16.5" height="11.5" rx="2.5"/><circle cx="16.5" cy="13.2" r="1.1" fill="currentColor" stroke="none"/></svg>'
 };
 function hvRenderGrid(wrote, days){
@@ -4809,7 +4761,6 @@ function hvRenderGrid(wrote, days){
     { k:'cal', nm:'カレンダー', ds:'今月 <b>'+calDays+'日</b> 書いた', act:"showView('calendar')" },
     { k:'todo', nm:'Todo', ds:(todoLeft===null ? 'やることの置き場' : 'あと <b>'+todoLeft+'件</b>　やることの置き場'), act:"showView('todo')" },
     { k:'memo', nm:'メモ', ds:'いま <b>'+memoN+'件</b>', act:"showView('memo')" },
-    { k:'set', nm:'設定', ds:'同期と見た目', act:"showView('settings')" },
     { k:'money', nm:'家計簿', ds:'これから作る', soon:'家計簿' },
   ];
   g.innerHTML=cards.map(c=>{
@@ -4917,7 +4868,6 @@ function renderHome(){
     setTimeout(trySilentRefresh, 800);
   }
   checkForUpdate();
-  requestAnimationFrame(()=>moveNavInd(false));
 })();
 </script>
 </body>
