@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.81">
+<meta name="app-version" content="2.82">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -108,7 +108,7 @@
   body[data-theme^="wood-"] .tdrow::after { background: var(--muted); }
   body[data-theme^="wood-"] .tdlistrow { border-bottom-color: var(--muted); }
 
-  button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; padding: 0; }
+  body:not(.study-mode) button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; padding: 0; }
   /* UIの文字は常にゴシック体（本文とカードのタイトル／プレビューだけ選択フォント） */
   #syncbar, .searchbar input, .searchcount, .empty, .taglabel, .tagchip, .tagnote, .tagclear,
   .card .when, .card .tagline, .card .photomark,
@@ -119,8 +119,8 @@
     font-family: var(--uifont);
   }
   .tagnote { color: var(--muted); font-size: calc(var(--fs) * .85); margin: 0 4px; }
-  input, textarea, select { font: inherit; color: inherit; }
-  a { color: var(--accent); }
+  body:not(.study-mode) input, body:not(.study-mode) textarea, body:not(.study-mode) select { font: inherit; color: inherit; }
+  body:not(.study-mode) a { color: var(--accent); }
 
   /* ---------- top bar ---------- */
   .uifont { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif; }
@@ -283,7 +283,7 @@
   .fmtcolor { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); flex: 0 0 auto; }
   #syncbar .err { color: var(--danger); }
 
-  main { max-width: 720px; margin: 0 auto; padding: 0 14px; }
+  body:not(.study-mode) main { max-width: 720px; margin: 0 auto; padding: 0 14px; }
   .view { display: none; min-height: calc(100dvh + 2px); }
   .view.active { display: block; animation: viewin .18s ease-out; }
   @keyframes viewin { from { opacity: 0; } }
@@ -365,7 +365,7 @@
   .spacer46 { width: 46px; flex: none; }
   .spacer42 { width: 42px; flex: none; }
   /* press feedback: subtle brighten while pressed, so taps are visible */
-  button:active, .calcell:active { filter: brightness(1.32); }
+  body:not(.study-mode) button:active, .calcell:active { filter: brightness(1.32); }
 
   /* ---------- todo ---------- */
   .tdfolders { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; }
@@ -871,6 +871,14 @@
   body{ padding-top: var(--hdrh); }
   body.study-mode{padding-top:0;}
   body.study-mode header.top{display:none;}
+  body.study-mode #verbadge{display:none;}
+  /* Philabo 丸々移植 (v2.82): 本体は philabo/ 配下、勉強タブ初回表示で遅延読み込み。
+     Philabo 自身の固定ピル (z-20) は生活ピル (z45) の上に逃がし、
+     章ページャの高さは生活ピルの分だけ詰める。 */
+  #view-study{padding-bottom:96px; line-height:1.5;}
+  #view-study div.fixed.inset-x-0.z-20{bottom:calc(env(safe-area-inset-bottom, 0px) + 88px) !important;}
+  #view-study [data-chapter-pager]{height:calc(100dvh - env(safe-area-inset-top, 0px) - 56px - 78px) !important;}
+  #studyLoading{padding:calc(env(safe-area-inset-top, 0px) + 90px) 24px 24px;text-align:center;color:var(--muted);font-family:var(--uifont);font-size:14px;}
   header.top{position:fixed; top:0; left:0; right:0; z-index:35; background:var(--bg); border-bottom:1px solid var(--line);}
   .toprow{display:flex; align-items:center; gap:3px; padding:calc(env(safe-area-inset-top, 0px) + 10px) 10px 4px; max-width:720px; margin:0 auto;}
   h1.appname{font-family:var(--uifont); font-size:19px; font-weight:700; letter-spacing:.12em; margin:0; white-space:nowrap; flex:none;}
@@ -1514,9 +1522,10 @@
 
   <!-- ======= SETTINGS ======= -->
   <!-- ======= 人間的魅力 (v2.64–2.65: 図鑑アプリから丸ごと移植) ======= -->
-  <!-- ======= STUDY （Philabo埋め込み v2.71） ======= -->
+  <!-- ======= STUDY （Philabo丸々移植 v2.82。本体は philabo/ 配下） ======= -->
   <section id="view-study" class="view">
-    <iframe id="studyFrame" title="Philabo" style="display:block;width:100%;height:calc(100dvh - 78px);border:none;background:transparent"></iframe>
+    <div id="studyLoading">Philabo を読み込んでいる…</div>
+    <div data-generated-space-root="" data-generated-space-slug="philosophy-standalone"></div>
   </section>
 
   <!-- ======= MONEY （家計簿 v2.67） ======= -->
@@ -1912,6 +1921,33 @@ let prevView='list';
 document.addEventListener('touchstart', function(){}, { passive:true }); /* enables :active on iOS */
 const scrollSave={}, scrollWanted={};
 let flashEntryId=null, flashMemoId=null;
+/* Philabo 丸々移植 (v2.82): 勉強タブを初めて開いた時に philabo/ 配下の
+   style.css / portraits-data.js / main.js を遅延読み込みして生活ページ内で直接起動する。
+   Philabo 本体のコードは無改変。相対パスの fetch (checks.json 等) はここで philabo/ 配下へ寄せる。
+   進捗・中継設定の localStorage キー (philosophy.data / philosophy.relay) は本体のまま。 */
+let philaboBooted=false;
+function philaboBoot(){
+  if(philaboBooted) return;
+  philaboBooted=true;
+  /* 生活の中継設定をそのまま渡す (v2.81)。渡さないと進捗0・中継未設定の別状態になる。 */
+  try{ const r=relayCfg(); if(r) localStorage.setItem('philosophy.relay', JSON.stringify({url:r.url, secret:r.secret})); }catch(e){}
+  const origFetch=window.fetch.bind(window);
+  window.fetch=function(input, init){
+    if(typeof input==='string' && /^(checks|en-gloss|exam-checks|figures|hooks|index-terms|zukan)\.json/.test(input))
+      input='philabo/'+input;
+    else if(typeof input==='string' && /^exams\//.test(input))
+      input='philabo/'+input;
+    return origFetch(input, init);
+  };
+  const link=document.createElement('link');
+  link.rel='stylesheet'; link.href='philabo/style.css?v=7.66';
+  document.head.appendChild(link);
+  const load=(src)=>new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=rej; document.body.appendChild(s); });
+  load('philabo/portraits-data.js?v=7.66')
+    .then(()=>load('philabo/main.js?v=7.66'))
+    .then(()=>{ const l=$('studyLoading'); if(l) l.remove(); })
+    .catch(()=>{ const l=$('studyLoading'); if(l) l.textContent='Philabo の読み込みに失敗した。通信を確認して開き直して。'; philaboBooted=false; });
+}
 function showView(v){
   if((currentView==='list' || currentView==='memolist') && v!==currentView){ scrollSave[currentView] = window.scrollY || 0; scrollWanted[currentView] = true; }
   if(currentView==='entry' && v!=='entry' && editing){ saveEdit(); }
@@ -1935,12 +1971,7 @@ function showView(v){
   if(v==='money') renderMoney();
   { const g=$('navGear'); if(g) g.classList.toggle('on', v==='settings'); }
   document.body.classList.toggle('study-mode', v==='study');
-  if(v==='study'){ const f=$('studyFrame'); if(f && !f.src){
-    /* Philaboは同じサイト内なので、生活の中継設定をそのまま渡せる。
-       渡さないと進捗0・中継未設定の別アプリ状態になる（2026-12-10 本人の指摘）。 */
-    try{ const r=relayCfg(); if(r) localStorage.setItem('philosophy.relay', JSON.stringify({url:r.url, secret:r.secret})); }catch(e){}
-    f.src='https://absol-lab.github.io/philosophy/';
-  } }
+  if(v==='study') philaboBoot();
   if(v==='memolist') renderMemoList();
   if(v==='search'){ renderSearch(); setTimeout(()=>{ try{$('searchinput').focus();}catch(e){} }, 60); }
   if(scrollWanted[v]){ scrollWanted[v]=false; const y=scrollSave[v]||0; window.scrollTo(0,y); requestAnimationFrame(()=>window.scrollTo(0,y)); setTimeout(()=>window.scrollTo(0,y), 80); }
@@ -3670,7 +3701,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.81';
+const APP_VERSION='2.82';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
