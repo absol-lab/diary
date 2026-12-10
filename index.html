@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.17">
+<meta name="app-version" content="3.18">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -780,6 +780,7 @@
     height: calc(100dvh - var(--hdrh) - 84px); display: flex; flex-direction: column; box-sizing: border-box; }
   .hv-col .hv-card { flex: none; margin-bottom: 10px; }
   .hv-col .hv-room-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .hv-hito { height: calc(1.05em * 1.6 * 3); overflow: hidden; }
   .hv-room-wrap { flex: 1; min-height: 0; }
   .hv-room { height: 100%; object-fit: cover; } /* フォントは設定の選択に従う（v2.63） */
   .hv-col button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -3791,7 +3792,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='3.17';
+const APP_VERSION='3.18';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -9628,6 +9629,6 @@ function renderHumor(){
    it; the 問いと作家 themes block files in below it. */
 
 </script>
-<script src="hv-room3d.js?v=317"></script>
+<script src="hv-room3d.js?v=318"></script>
 </body>
 </html>
