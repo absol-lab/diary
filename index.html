@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.82">
+<meta name="app-version" content="2.83">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -338,6 +338,12 @@
   }
   #fab svg { width: 28px; height: 28px; }
   #fab:active { transform: scale(.96); }
+  /* 日記の完了ボタンは右下（2026-12-11 本人指示） */
+  #entrydonebtn { position: fixed; right: 18px; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); z-index: 46;
+    width: 60px; height: 60px; border-radius: 50%; background: var(--fab); color: var(--fabink);
+    display: none; align-items: center; justify-content: center; font-size: 26px; font-weight: 700;
+    box-shadow: 0 6px 22px rgba(0,0,0,.45); -webkit-touch-callout: none; user-select: none; }
+  #entrydonebtn:active { transform: scale(.96); }
   /* v2.66: ピルタブ復活（本人指示）。日記・Todo・ホーム（真ん中）・メモ・設定（一番右）。
      ホーム右下のギアは廃止。 */
   #pillnav {
@@ -1433,6 +1439,7 @@
       </div>
       <div id="entryphotos"></div>
     </main>
+    <button id="entrydonebtn" onclick="toggleEdit()" aria-label="完了">✓</button>
   </section>
 
   <!-- ======= TODO ======= -->
@@ -2260,6 +2267,7 @@ function renderEntry(){
   const e=entryById(currentEntryId); if(!e){ showView('list'); return; }
   $('entrypill').textContent = fmtDateLabel(e.date) + (e.time ? '　'+e.time : '');
   $('entryeditbtn').textContent = editing ? '✓' : '✎';
+  $('entrydonebtn').style.display = editing ? 'flex' : 'none';
   $('entryread').style.display = editing ? 'none' : 'block';
   $('entryedit').style.display = editing ? 'block' : 'none';
   if(editing){
@@ -3701,7 +3709,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.82';
+const APP_VERSION='2.83';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
