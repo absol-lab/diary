@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="2.89">
+<meta name="app-version" content="2.90">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -349,7 +349,7 @@
   #pillnav {
     position: fixed; left: 50%; transform: translateX(-50%);
     bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 45;
-    display: flex; gap: 2px; padding: 5px;
+    display: flex; gap: 1px; padding: 4px;
     background: var(--nav); border: 1px solid var(--line);
     border: 1px solid color-mix(in srgb, var(--text) 13%, transparent); border-radius: 999px;
     box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.10), inset 0 -8px 16px rgba(255,255,255,.03);
@@ -357,7 +357,7 @@
   }
   #pillnav button {
     position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px;
-    min-width: 48px; padding: 9px 6px; border-radius: 999px;
+    min-width: 44px; padding: 7px 4px; border-radius: 999px;
     color: var(--muted);
     -webkit-touch-callout: none; user-select: none;
   }
@@ -3733,7 +3733,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='2.89';
+const APP_VERSION='2.90';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
