@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=431',function(){load('hv-human-b64.js?v=431',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=433',function(){load('hv-human-b64.js?v=433',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -648,6 +648,18 @@
       sink:{level:0.02,faucet:0},bath:{level:0.0,temp:20,filling:false},
       time:0};
     window.__hvFanSet=function(l){ENV.fan.level=Math.max(0,Math.min(3,l|0));};
+    // O章統合第1便 (v4.32): EnvWorld/布/日だまり/衝突音/結露/永続化
+    var HVINT=null;
+    try{
+      HVINT=window.HVIntegrationO1.create({
+        O2:window.HVPhysicsO2,O3:window.HVPhysicsO3,O4:window.HVPhysicsO4,
+        storage:window.localStorage,
+        onEvent:function(type,detail){window.__hvEnvEvents=window.__hvEnvEvents||[];
+          window.__hvEnvEvents.push({type:type,detail:detail});}
+      });
+      HVINT.attachEnv(ENV);
+      window.__hvInt=HVINT;
+    }catch(e){HVINT=null;} // 物理が死んでも部屋は動く
     // wind field at a point: base breeze through window + fan jet cone
     // (decays with distance, spreads) + AC downdraft near south wall.
     function windAt(p,out){
@@ -764,6 +776,29 @@
         kettle:byName['vintage_electric_kettle'],pot:byName['brass_pot_01'],
         cycle:0};
       window.__hvPhys=PHYS;
+      // 日だまり (O4 windowSunPatch) 床メッシュ
+      var sunPatchMesh=new THREE.Mesh(new THREE.BufferGeometry(),
+        new THREE.MeshBasicMaterial({color:0xffe6b8,transparent:true,opacity:0,
+          blending:THREE.AdditiveBlending,depthWrite:false}));
+      sunPatchMesh.rotation.x=-Math.PI/2;sunPatchMesh.position.y=0.012;
+      sunPatchMesh.renderOrder=1;sunPatchMesh.visible=false;scene.add(sunPatchMesh);
+      PHYS.sunPatchMesh=sunPatchMesh;
+      if(HVINT){
+        // window_glass は wall2 と材質共有のため clone して結露が波及しないように
+        var wg=byName['window_glass'];
+        if(wg&&wg.material&&wg.material.clone)wg.material=wg.material.clone();
+        ['curtain_l','curtain_r'].forEach(function(nm){
+          var o=byName[nm];if(!o||!o.isMesh)return;
+          o.updateWorldMatrix(true,false);
+          var wp=new THREE.Vector3();o.getWorldPosition(wp);
+          try{HVINT.attachCurtain(o,{worldPos:[wp.x,wp.y,wp.z]});}catch(e){}
+        });
+        PHYS.cloths=PHYS.cloths.filter(function(c){
+          return c.o.name.indexOf('curtain')!==0;});
+        try{HVINT.restore(PHYS.bodies);}catch(e){}
+        document.addEventListener('visibilitychange',function(){
+          if(document.hidden)try{HVINT.save(PHYS.bodies);}catch(e){}});
+      }
     }
     window.__hvPhysStep=function(dt){physStep(dt);};
     var _wv=new THREE.Vector3(),_wv2=new THREE.Vector3();
@@ -822,7 +857,12 @@
           if(Math.abs(p.x-s.x)<s.hw&&Math.abs(p.z-s.z)<s.hd&&prevY>=s.y+b.r-0.02)
             floorY=Math.max(floorY,s.y+b.r);});
         if(p.y<floorY){p.y=floorY;
-          if(b.v.y<-0.4)b.v.y=-b.v.y*b.rest;else b.v.y=0;
+          if(b.v.y<-0.4){var _impV=Math.abs(b.v.y);b.v.y=-b.v.y*b.rest;
+            if(HVINT)try{HVINT.onImpact(PHYS.bodies.indexOf(b),_impV,'wood',
+              {massKg:b.mass,audioCtx:window.__hvAC||null,
+               listener:{x:camera.position.x,y:camera.position.y,z:camera.position.z},
+               source:{x:p.x,y:p.y,z:p.z}});}catch(e){}
+          }else b.v.y=0;
           var fr=Math.max(0,1-b.fric*dt*3.2);
           b.v.x*=fr;b.v.z*=fr;
           // rolling rotation for the ball
@@ -902,7 +942,6 @@
       [['kettle',-1.58,-3.56],['pot',-1.23,-3.84]].forEach(function(cfg){
         var s=ENV[cfg[0]];
         s.heating=cooking;
-        s.temp+=((s.heating?100:24)-s.temp)*Math.min(1,dt*(s.heating?0.045:0.012));
         if(s.temp>55)emitSteam(cfg[1],1.22,cfg[2],(s.temp-55)/45*14,dt,0.09);
       });
       if(act==='eat'&&window.__hvProps&&window.__hvProps.mug)
@@ -978,10 +1017,29 @@
           PHYS.dPos[di*3+2]=-3.7+Math.random()*0.8;}
       }
       PHYS.dGeo.attributes.position.needsUpdate=true;
-      // room temp/humidity respond to steam, bath, window
-      var steamSrc=(ENV.kettle.temp>70?1:0)+(ENV.bath.level>0.3?1:0);
-      ENV.humidity+=((0.5+steamSrc*0.09-ENV.windowOpen*0.06)-ENV.humidity)*dt*0.02;
-      ENV.temp+=((24.5+steamSrc*0.7-ENV.ac*1.2)-ENV.temp)*dt*0.01;
+      // O章統合第1便: EnvWorld が temp/humidity/kettle温度を所有
+      if(HVINT)try{HVINT.step(dt,{
+        activity:(window.__hvLife&&window.__hvLife.activity)||null,
+        bodies:PHYS.bodies,
+        windAt:function(x,y,z){return window.__hvWindAt(x,y,z);},
+        glassMesh:PHYS.byName['window_glass']||null,
+        reflector:(window.__hvReflectors||[]).filter(function(r){
+          return r.src&&r.src.name==='window_glass';})[0]||null,
+        swayPlants:PHYS.swayPlants,
+        onSunPatch:function(p){window.__hvSunPatch=p;
+          var m=PHYS.sunPatchMesh;if(!m)return;
+          if(!p||!p.visible||!p.polygon||p.polygon.length<3){m.visible=false;return;}
+          m.visible=true;
+          var pts=p.polygon.map(function(q){return new THREE.Vector2(q.x,-q.z);});
+          m.geometry.dispose();
+          m.geometry=new THREE.ShapeGeometry(new THREE.Shape(pts));
+          m.material.opacity=(p.opacity||0)*(window.__hvLight?1:0.55);
+          if(window.__hvWinLight&&p.lightPos&&p.lightTarget){
+            window.__hvWinLight.position.set(p.lightPos.x,p.lightPos.y,p.lightPos.z);
+            window.__hvWinLight.target.position.set(p.lightTarget.x,p.lightTarget.y,p.lightTarget.z);
+          }
+        }
+      });}catch(e){}
     }
     var lastFrameMs=0,frameCount=0;
     function frame(){drawMap();frameCount++;
@@ -1172,9 +1230,92 @@
             mg.visible=false;scene.add(mg);window.__hvProps.mug=mg;
             var tvM=(window.__hvMeshes||[]).filter(function(o){return o.name==='television_02';})[0];
             if(tvM){var c=tvM.userData.center;
-              var scr=new THREE.Mesh(new THREE.PlaneGeometry(0.95,0.6),new THREE.MeshBasicMaterial({color:0xbfd4e6}));
+              // Real moving programme on a canvas texture (news / weather /
+              // nature / sport / cooking rotating), PS2-lowres 256x144.
+              var tcv=document.createElement('canvas');tcv.width=256;tcv.height=144;
+              var tx2=tcv.getContext('2d');
+              var ttex=new THREE.CanvasTexture(tcv);
+              ttex.magFilter=THREE.NearestFilter;ttex.minFilter=THREE.LinearFilter;
+              var scr=new THREE.Mesh(new THREE.PlaneGeometry(0.95,0.6),
+                new THREE.MeshBasicMaterial({map:ttex}));
               scr.position.set(c.x+0.30,c.y+0.05,c.z);scr.rotation.y=Math.PI/2;scr.visible=false;
-              scene.add(scr);window.__hvProps.tv=scr;}}
+              scene.add(scr);window.__hvProps.tv=scr;
+              var tglow=new THREE.PointLight(0x9fc4e8,0,3.2,2);
+              tglow.position.set(c.x+0.55,c.y+0.05,c.z);scene.add(tglow);
+              window.__hvTv={cv:tcv,x:tx2,tex:ttex,glow:tglow,last:0,chan:-1};
+              window.__hvTvDraw=function(tt){
+                var T=window.__hvTv,x=T.x,W=256,H=144;
+                var chan=Math.floor(tt/9)%5,ph=tt%9;
+                function sky(a,b){var gr=x.createLinearGradient(0,0,0,H);gr.addColorStop(0,a);gr.addColorStop(1,b);x.fillStyle=gr;x.fillRect(0,0,W,H);}
+                function ticker(txt){x.fillStyle='rgba(10,16,40,0.92)';x.fillRect(0,122,W,22);
+                  x.fillStyle='#fff';x.font='bold 13px sans-serif';
+                  var off=256-((tt*55)%(txt.length*13+280));x.fillText(txt,off,138);
+                  x.fillStyle='#d33';x.fillRect(0,122,44,22);x.fillStyle='#fff';x.font='bold 11px sans-serif';x.fillText('NEWS',5,137);}
+                if(chan===0){ // news studio + anchor
+                  sky('#1c3d6e','#0d1d38');x.fillStyle='#2c5a96';x.fillRect(0,86,W,58);
+                  x.fillStyle='#7fb2e0';for(var i=0;i<6;i++)x.fillRect(12+i*42,14+((i*17)%20),30,4);
+                  x.fillStyle='#0a1428';x.beginPath();x.arc(178,52,17,0,7);x.fill();
+                  x.fillStyle='#e8b98f';x.beginPath();x.arc(178,50,13,0,7);x.fill();
+                  x.fillStyle='#14243e';x.fillRect(150,66,56,34);x.fillStyle='#fff';x.fillRect(172,66,12,20);
+                  x.fillStyle='#b03030';x.fillRect(176,68,4,16);
+                  x.fillStyle='#fff';x.font='bold 15px sans-serif';x.fillText('夕方のニュース',12,34);
+                  x.font='11px sans-serif';x.fillText('取手  晴れ  18℃',12,54);
+                  ticker('速報　仮想世界の物理演算が進展　／　ピカソのモデリングは本人の目待ち　／　今夜は冷え込みます');
+                }else if(chan===1){ // weather
+                  sky('#8fc7e8','#e8f4f8');
+                  x.fillStyle='#f7c948';x.beginPath();x.arc(205+Math.sin(tt)*3,36,20,0,7);x.fill();
+                  x.fillStyle='rgba(255,255,255,0.95)';
+                  [[60,40],[95,34],[150,58]].forEach(function(p,ci){
+                    var cx=((p[0]+tt*(6+ci*3))%300)-22;
+                    x.beginPath();x.arc(cx,p[1],17,0,7);x.arc(cx+18,p[1]+3,13,0,7);x.arc(cx-18,p[1]+4,12,0,7);x.fill();});
+                  x.fillStyle='#5d8a4a';x.beginPath();x.moveTo(0,144);x.lineTo(0,108);
+                  for(var i2=0;i2<=8;i2++)x.lineTo(i2*32,104-Math.sin(i2*1.3)*14);
+                  x.lineTo(256,144);x.fill();
+                  x.fillStyle='#123';x.font='bold 16px sans-serif';x.fillText('明日の天気',12,26);
+                  x.font='bold 22px sans-serif';x.fillText('晴れ  19℃',12,56);
+                  ticker('週間予報　木曜は雨　／　洗濯物は明日まで　／　窓の結露に注意');
+                }else if(chan===2){ // nature documentary, river moving
+                  sky('#bfe0ee','#eef6e8');
+                  x.fillStyle='#6d8a9e';x.beginPath();x.moveTo(0,96);x.lineTo(60,34);x.lineTo(120,96);x.fill();
+                  x.fillStyle='#59788c';x.beginPath();x.moveTo(80,96);x.lineTo(160,22);x.lineTo(240,96);x.fill();
+                  x.fillStyle='#fff';x.beginPath();x.moveTo(146,36);x.lineTo(160,22);x.lineTo(174,36);x.lineTo(164,40);x.lineTo(156,40);x.fill();
+                  x.fillStyle='#4a7a44';x.fillRect(0,96,W,48);
+                  x.strokeStyle='#7fc4dd';x.lineWidth=13;x.beginPath();
+                  x.moveTo(128,96);x.bezierCurveTo(100+Math.sin(tt*2)*8,112,160,124,120,144);x.stroke();
+                  x.fillStyle='#2e5a34';for(var i3=0;i3<9;i3++){var px=(i3*31+((tt*9)%31));x.beginPath();x.moveTo(px,112);x.lineTo(px+7,88);x.lineTo(px+14,112);x.fill();}
+                  x.fillStyle='rgba(0,0,0,0.55)';x.fillRect(0,0,W,20);
+                  x.fillStyle='#fff';x.font='12px sans-serif';x.fillText('自然ドキュメンタリー「川と山」',10,14);
+                }else if(chan===3){ // sport
+                  sky('#79b5d9','#cfe8f2');x.fillStyle='#3f8a3f';x.fillRect(0,74,W,70);
+                  x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(128,112,26,0,7);x.stroke();
+                  x.beginPath();x.moveTo(128,74);x.lineTo(128,144);x.stroke();
+                  for(var i4=0;i4<6;i4++){var px2=30+i4*40+Math.sin(tt*2.1+i4)*14,py2=96+((i4*23)%34);
+                    x.fillStyle=i4%2?'#d33':'#2456c8';x.fillRect(px2-4,py2-12,8,13);
+                    x.fillStyle='#e8b98f';x.beginPath();x.arc(px2,py2-16,4.5,0,7);x.fill();}
+                  var bx2=128+Math.sin(tt*1.7)*86,by2=112+Math.cos(tt*2.3)*16;
+                  x.fillStyle='#fff';x.beginPath();x.arc(bx2,by2,5,0,7);x.fill();
+                  x.fillStyle='rgba(0,0,0,0.6)';x.fillRect(8,8,92,24);
+                  x.fillStyle='#fff';x.font='bold 14px sans-serif';
+                  x.fillText('2 - 1   '+Math.floor(60+ph*3)+'\'',16,25);
+                  ticker('後半　同点ゴールでスタジアム沸く　／　次の試合は日曜日');
+                }else{ // cooking
+                  sky('#f2e2c4','#e2c49a');x.fillStyle='#8a5a34';x.fillRect(0,104,W,40);
+                  x.fillStyle='#3a3a3e';x.beginPath();x.arc(128,104,42,0,3.15);x.fill();
+                  x.fillStyle='#c8552e';x.beginPath();x.ellipse(128,102,38,9,0,0,7);x.fill();
+                  x.strokeStyle='rgba(255,255,255,0.85)';x.lineWidth=3;
+                  for(var i5=0;i5<3;i5++){x.beginPath();
+                    var sx=104+i5*24;x.moveTo(sx,94);
+                    x.bezierCurveTo(sx+Math.sin(tt*3+i5)*7,78,sx-Math.sin(tt*3+i5)*7,64,sx,48);x.stroke();}
+                  x.fillStyle='#5a3418';x.font='bold 15px sans-serif';x.fillText('今日の料理',12,28);
+                  x.font='12px sans-serif';x.fillText('トマト煮込み　弱火で20分',12,48);
+                  ticker('材料　トマト・玉ねぎ・にんにく　／　塩は最後に');
+                }
+                // scanlines + vignette (CRT / PS2 feel)
+                x.fillStyle='rgba(0,0,0,0.16)';
+                for(var sy=0;sy<H;sy+=3)x.fillRect(0,sy,W,1);
+                T.tex.needsUpdate=true;
+                window.__hvTvChan=chan;
+              };}}
           var P=window.__hvProps,ry2=window.__hvHuman.rotation.y;
           var fx2=Math.sin(ry2),fz2=Math.cos(ry2),seated=(W.sitState==='seated');
           ['book','brush','mug'].forEach(function(k){var pr=P[k];if(!pr)return;
@@ -1190,8 +1331,13 @@
               pr.position.set(pl.x,pl.y,pl.z);
               pr.rotation.set(k==='brush'?1.35:0,k==='book'?0.3:0.8,0);
             }});
-          if(P.tv){P.tv.visible=!!(doing&&W.act.tv);
-            if(P.tv.visible)P.tv.material.color.setHSL(0.58+Math.sin(tt*0.7)*0.08,0.35,0.55+Math.sin(tt*7.3)*0.06+Math.sin(tt*2.1)*0.05);}}
+          if(P.tv){var _hr=new Date().getHours();
+            var tvOn=!!(doing&&W.act.tv)||(_hr>=18&&_hr<23);
+            P.tv.visible=tvOn;window.__hvTvOn=tvOn;
+            if(tvOn&&window.__hvTvDraw&&tt-window.__hvTv.last>0.083){
+              window.__hvTv.last=tt;window.__hvTvDraw(tt);
+              window.__hvTv.glow.intensity=0.55+Math.sin(tt*7.3)*0.08+Math.sin(tt*2.1)*0.06;}
+            if(!tvOn&&window.__hvTv)window.__hvTv.glow.intensity=0;}}
       }
       var _now=new Date(),_s=_now.getSeconds()+_now.getMilliseconds()/1000,_m=_now.getMinutes()+_s/60,_h=(_now.getHours()%12)+_m/60;
       if(window.__hvSkyPlanes&&window.__hvSkyMin!==_now.getMinutes()){window.__hvSkyMin=_now.getMinutes();window.__hvSkyUpdate();}
