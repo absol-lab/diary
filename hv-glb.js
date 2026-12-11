@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=412',function(){load('hv-human-b64.js?v=412',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=413',function(){load('hv-human-b64.js?v=413',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -19,7 +19,7 @@
     for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
     new THREE.GLTFLoader().parse(bytes.buffer,'',function(g){
       g.scene.traverse(function(o){
-        if(o.isMesh){o.material.flatShading=true;o.castShadow=true;o.receiveShadow=true;
+        if(o.isMesh){o.material.flatShading=true;o.castShadow=!/lamp/i.test(o.name);o.receiveShadow=true;
           if(o.material.map){o.material.map.magFilter=THREE.LinearFilter;o.material.map.minFilter=THREE.LinearMipmapLinearFilter;o.material.map.anisotropy=8;}}
       });
       g.scene.updateMatrixWorld(true);
