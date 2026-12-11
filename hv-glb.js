@@ -43,7 +43,7 @@
       if(img) img.style.display='none';
       var pose=document.getElementById('hvPose'); if(pose) pose.textContent='部屋を歩いている';
     },undefined,function(e){console.warn('glb load failed',e);});
-    var yaw=0.45,pitch=0.3,R=3.8,drag=null;
+    var yaw=0.45,pitch=0.3,R=6.5,drag=null;
     canvas.addEventListener('pointerdown',function(e){drag={x:e.clientX,y:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);});
     canvas.addEventListener('pointermove',function(e){if(!drag)return;
       var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
