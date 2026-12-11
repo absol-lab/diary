@@ -44,18 +44,22 @@
       var pose=document.getElementById('hvPose'); if(pose) pose.textContent='部屋を歩いている';
     },undefined,function(e){console.warn('glb load failed',e);});
     var yaw=0.45,pitch=0.3,R=6.5,drag=null;
-    canvas.addEventListener('pointerdown',function(e){drag={x:e.clientX,y:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);});
-    canvas.addEventListener('pointermove',function(e){if(!drag)return;
+    var ptrs={};canvas.addEventListener('pointerdown',function(e){ptrs[e.pointerId]={x:e.clientX,y:e.clientY};drag={x:e.clientX,y:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);});
+    canvas.addEventListener('pointermove',function(e){ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
+      var ids=Object.keys(ptrs);
+      if(ids.length===2){var a=ptrs[ids[0]],b=ptrs[ids[1]],d=Math.hypot(a.x-b.x,a.y-b.y);
+        if(pinchD)R=Math.max(1.6,Math.min(10,R*pinchD/d));pinchD=d;drag=null;return;}
+      if(!drag)return;
       var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
       if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;
       yaw-=dx*0.008; pitch=Math.max(-0.1,Math.min(1.1,pitch+dy*0.006));
       drag.x=e.clientX;drag.y=e.clientY;});
-    var pinch=null;
+    var pinch=null,pinchD=null;
     canvas.addEventListener('touchmove',function(e){if(e.touches.length===2){e.preventDefault();
       var d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
       if(pinch)R=Math.max(1.6,Math.min(7,R*pinch/d)); pinch=d;}},{passive:false});
     canvas.addEventListener('touchend',function(){pinch=null;});
-    canvas.addEventListener('pointerup',function(e){if(drag&&drag.moved)e.stopPropagation();drag=null;},true);
+    canvas.addEventListener('pointerup',function(e){delete ptrs[e.pointerId];pinchD=null;if(drag&&drag.moved)e.stopPropagation();drag=null;},true);canvas.addEventListener('pointercancel',function(e){delete ptrs[e.pointerId];pinchD=null;});
     function frame(){
       requestAnimationFrame(frame);
       var w=wrap.clientWidth,h=wrap.clientHeight; if(!w||!h)return;
