@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=427',function(){load('hv-human-b64.js?v=427',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=428',function(){load('hv-human-b64.js?v=428',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -10,7 +10,7 @@
     var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:false});renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
     renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
     var scene=new THREE.Scene(); scene.background=new THREE.Color(0x1a1410);
-    scene.fog=new THREE.Fog(0x201812,8,18);
+    scene.fog=new THREE.Fog(0x201812,12,26);
     var camera=new THREE.PerspectiveCamera(42,4/3,0.1,50);
     var amb=new THREE.AmbientLight(0xffffff,1.15);scene.add(amb);window.__hvLight=false;
     var sun=new THREE.PointLight(0xffd9a8,0,9,1.6); sun.position.set(-4.7,1.70,-2.6); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); sun.shadow.bias=-0.003; sun.shadow.normalBias=0.02; sun.shadow.radius=4; sun.shadow.camera.near=0.2; sun.shadow.camera.far=20; scene.add(sun);var bounce=new THREE.PointLight(0xffe8c8,0,9,2.0);bounce.position.set(0,0.35,0);scene.add(bounce);window.__hvBounce=bounce;
@@ -27,6 +27,10 @@
       pl.shadow.bias=-0.003;pl.shadow.normalBias=0.02;pl.shadow.radius=4;
       pl.shadow.camera.near=0.1;pl.shadow.camera.far=12;});
     window.__hvPendants=[pendD,pendL];
+    // 2F ceiling light (empty same-layout floor): without it the slab
+    // top and 2F walls render near-black from above.
+    var light2=new THREE.PointLight(0xffe2b8,0,13,1.5);light2.position.set(0,5.1,0);scene.add(light2);
+    window.__hvLight2=light2;
     // Hemisphere fill (cool sky / warm floor) replaces part of the flat
     // orange ambient; window light comes through the north window and
     // follows the sky phase (day cool, dusk orange, night faint blue).
@@ -258,7 +262,11 @@
       g.scene.traverse(function(o){if(o.isMesh&&/floor/i.test(o.name)&&o.material.map){o.material.map.wrapS=o.material.map.wrapT=THREE.RepeatWrapping;o.material.map.repeat.set(3,3);o.material.map.needsUpdate=true;}if(o.isMesh&&o.name.indexOf('lamp_shade')===0){o.material=new THREE.MeshBasicMaterial({color:0xffe2b0});}if(o.isMesh&&o.material.map){o.material.map.wrapS=o.material.map.wrapT=THREE.RepeatWrapping;o.material.map.needsUpdate=true;}if(o.isMesh){o.material=o.material.clone();
         o.geometry.computeBoundingBox();
         var c=new THREE.Vector3();o.geometry.boundingBox.getCenter(c);o.localToWorld(c);
-        o.userData.center=c;window.__hvMeshes.push(o);}});
+        o.userData.center=c;
+        var sz=new THREE.Vector3();o.geometry.boundingBox.getSize(sz);
+        var ws=new THREE.Vector3();o.getWorldScale(ws);
+        o.userData.radius=0.5*Math.hypot(sz.x*ws.x,sz.y*ws.y,sz.z*ws.z);
+        window.__hvMeshes.push(o);}});
       g.scene.traverse(function(o){if(o.name==='Human')o.visible=false;});
       scene.add(g.scene);
       window.__hvApplyLampGlow();
@@ -373,11 +381,11 @@
     var camPos=new THREE.Vector3(3,2.5,5),camLook=new THREE.Vector3(0.2,0.85,0.2);
     var modeState={
       lock:{yaw:0.45,pitch:0.3,Rt:4.5},
-      doll:{yaw:0.45,pitch:0.85,Rt:11},
+      doll:{yaw:0.45,pitch:0.75,Rt:15},
       free:{yaw:0.45,pitch:0.35,Rt:6.5,tx:0.2,tz:0.2},
       cam:{}
     };
-    var RCLAMP={lock:[1.6,7],doll:[8,13],free:[1.6,10],cam:[0,0]};
+    var RCLAMP={lock:[1.6,7],doll:[8,17],free:[1.6,10],cam:[0,0]};
     var PCLAMP={lock:[-0.1,1.1],doll:[0.5,1.2],free:[-0.1,1.1],cam:[0,0]};
     window.__hvMode='lock';
     // fixed surveillance cameras at the room's 4 corners (walls x+-5.5, z+-4.2):
@@ -507,8 +515,8 @@
       lightBtn.setAttribute('aria-pressed',window.__hvLight?'true':'false');
       lightBtn.style.background=window.__hvLight?'rgba(150,110,50,.85)':'rgba(20,16,12,.72)';
       lightBtn.style.color=window.__hvLight?'#ffe9b8':'#f0e2c8';
-      if(window.__hvLight){amb.intensity=0.06;amb.color.set(0xf2e4cc);sun.intensity=0.70;window.__hvBounces[0].intensity=0.14;window.__hvBounces[1].intensity=0.10;window.__hvBounces[2].intensity=0.07;window.__hvPendants[0].intensity=0.55;window.__hvPendants[1].intensity=0.50;window.__hvApplyWindowLight();window.__hvApplyLampGlow();}
-      else{amb.intensity=1.15;amb.color.set(0xffffff);sun.intensity=0;window.__hvBounces.forEach(function(b){b.intensity=0;});window.__hvPendants[0].intensity=0;window.__hvPendants[1].intensity=0;window.__hvApplyWindowLight();window.__hvEnvDirty=true;window.__hvApplyLampGlow();}};
+      if(window.__hvLight){amb.intensity=0.06;amb.color.set(0xf2e4cc);sun.intensity=0.70;window.__hvBounces[0].intensity=0.14;window.__hvBounces[1].intensity=0.10;window.__hvBounces[2].intensity=0.07;window.__hvPendants[0].intensity=0.55;window.__hvPendants[1].intensity=0.50;window.__hvLight2.intensity=0.60;window.__hvApplyWindowLight();window.__hvApplyLampGlow();}
+      else{amb.intensity=1.15;amb.color.set(0xffffff);sun.intensity=0;window.__hvBounces.forEach(function(b){b.intensity=0;});window.__hvPendants[0].intensity=0;window.__hvPendants[1].intensity=0;window.__hvLight2.intensity=0;window.__hvApplyWindowLight();window.__hvEnvDirty=true;window.__hvApplyLampGlow();}};
     bar.appendChild(lightBtn);
     setMode('free');lightBtn.onclick({stopPropagation:function(){}});
     // ---- internal resolution slider (below the room) ----
@@ -544,7 +552,7 @@
     // Single source for pathfinding, avoidance steering, push-out and goal
     // picking -- they used to be three copies and drifted from the furniture.
     // Dining = table 1.71x1.06 at (-1.8,-1.4) + chairs at z=-2.24/-0.56.
-    var HV_RECTS=[[0.8,2.2,0.7,1.1],[-1.6,2.2,0.8,0.5],[-5,2.2,0.5,0.9],[-5.1,-0.6,0.5,0.8],[-3.2,-3.75,2.1,0.6],[-0.6,-3.7,0.6,0.6],[-1.8,-1.4,0.9,0.6],[-1.8,-2.24,0.3,0.3],[-1.8,-0.56,0.3,0.3],[4.1,-3.5,1.0,0.6],[4.8,-1.6,0.5,0.6]];
+    var HV_RECTS=[[0.8,2.2,0.7,1.1],[-1.6,2.2,0.8,0.5],[-5,2.2,0.5,0.9],[-5.1,-0.6,0.5,0.8],[-3.2,-3.75,2.1,0.6],[-0.6,-3.7,0.6,0.6],[-1.8,-1.4,0.9,0.6],[-1.8,-2.24,0.3,0.3],[-1.8,-0.56,0.3,0.3],[4.1,-3.5,1.0,0.6],[4.8,-1.6,0.5,0.6],[4.98,1.22,0.45,1.85]];
     window.__hvPath=function(sx,sz,gx,gz){
       function blocked(x,z){return HV_RECTS.some(function(r){return Math.abs(x-r[0])<r[2]+0.25&&Math.abs(z-r[1])<r[3]+0.25;});}
       var goalBlocked=blocked(gx,gz);
@@ -593,22 +601,69 @@
       var desPos,desLook;
       if(mode==='cam'){desPos=CAMS[camIdx][1];desLook=CAMS[camIdx][2];}
       else{
-        desPos=new THREE.Vector3(tx+Math.sin(yaw)*Math.cos(pitch)*R,0.85+Math.sin(pitch)*R,tz+Math.cos(yaw)*Math.cos(pitch)*R);
-        desLook=new THREE.Vector3(tx,0.85,tz);
+        var baseY=(mode==='doll')?1.7:0.85;  // dollhouse frames both floors
+        desPos=new THREE.Vector3(tx+Math.sin(yaw)*Math.cos(pitch)*R,baseY+Math.sin(pitch)*R,tz+Math.cos(yaw)*Math.cos(pitch)*R);
+        desLook=new THREE.Vector3(tx,baseY,tz);
       }
       var lk=1-Math.exp(-dtF*((mode==='cam')?2.8:26));
       camPos.lerp(desPos,lk);camLook.lerp(desLook,lk);
       camera.position.copy(camPos);camera.lookAt(camLook);
       if(window.__hvMeshes){
-        var target=window.__hvHuman?window.__hvHuman.position.clone().add(new THREE.Vector3(0,0.9,0)):new THREE.Vector3(0.2,0.75,0.2),dir=target.clone().sub(camera.position),len=dir.length();dir.normalize();
+        var target=((mode==='lock'||mode==='cam')&&window.__hvHuman)?window.__hvHuman.position.clone().add(new THREE.Vector3(0,0.9,0)):camLook.clone(),dir=target.clone().sub(camera.position),len=dir.length();dir.normalize();
         window.__hvMeshes.forEach(function(o){
           var rel=o.userData.center.clone().sub(camera.position),t=rel.dot(dir);
           var d=rel.sub(dir.clone().multiplyScalar(t)).length();
-          var hide=false;
-          if((o.name.indexOf('wall')>=0||o.name.indexOf('door_bath')===0||o.name.indexOf('window')===0||o.name.indexOf('curtain')===0||o.name.indexOf('ceiling')===0)){
-            var c=o.userData.center;
+          var hide=false,c=o.userData.center;
+          if(o.name.indexOf('wall2')===0){
+            // 2F (floor tiles/walls/guards): transparent when it comes to
+            // the front of the view, same treatment as the 1F walls.
+            // Front = centre projected onto the camera's horizontal
+            // direction from the house centre; surveillance cams keep
+            // the 2F floor as their ceiling.
+            if(window.__hvMode!=='cam'){
+              var cl=Math.hypot(camera.position.x,camera.position.z)||1;
+              hide=((c.x*camera.position.x+c.z*camera.position.z)/cl>0.55);
+            }
+          }else if((o.name.indexOf('wall')>=0||o.name.indexOf('door_bath')===0||o.name.indexOf('window')===0||o.name.indexOf('curtain')===0||o.name.indexOf('ceiling')===0)){
             hide=(window.__hvMode==='cam')?(t>0&&t<len&&d<2.5):(Math.abs(c.z)>Math.abs(c.x))?(camera.position.z*c.z>0&&Math.abs(camera.position.z)>Math.abs(c.z)-0.5):(camera.position.x*c.x>0&&Math.abs(camera.position.x)>Math.abs(c.x)-0.5);
           }
+          // furniture in front of the view fades transparent so the
+          // whole scene stays visible (architecture/ground/stair keep
+          // their own treatment above; surveillance cams keep furniture)
+          var fade=false;
+          if(!hide&&mode!=='cam'&&o.name.indexOf('wall')<0&&
+             !/^(floor|rug|sky_backdrop|stair_|base_|genkan|backsplash|frame|sash|window_sill|hall_runner|ceiling|curtain|window)/.test(o.name)){
+            var rr=Math.min(1.6,o.userData.radius||0.3);
+            if(mode==='lock'){
+              // following the human: only what blocks the human fades
+              fade=o.userData.__faded?(t>0.3&&t<len-0.1&&d<rr+0.35)
+                                      :(t>0.4&&t<len-0.25&&d<rr*0.9+0.1);
+            }else{
+              // overview: all furniture on the camera side of the centre
+              // fades (same front test as the 2F), so the whole scene
+              // behind it stays visible
+              var cl2=Math.hypot(camera.position.x-tx,camera.position.z-tz)||1;
+              var front=((c.x-tx)*(camera.position.x-tx)+(c.z-tz)*(camera.position.z-tz))/cl2;
+              fade=(c.y<2.6&&front>(o.userData.__faded?0.35:0.55));
+            }
+          }
+          if(o.material&&!Array.isArray(o.material)){
+            if(fade&&!o.userData.__faded){
+              o.userData.__op=o.material.opacity;
+              o.userData.__tr=o.material.transparent;
+              o.userData.__dw=o.material.depthWrite;
+            }
+            if(fade){
+              o.material.transparent=true;
+              o.material.opacity=Math.min(0.15,o.userData.__op===undefined?1:o.userData.__op);
+              o.material.depthWrite=false;
+            }else if(o.userData.__faded&&o.userData.__op!==undefined){
+              o.material.opacity=o.userData.__op;
+              o.material.transparent=o.userData.__tr;
+              o.material.depthWrite=o.userData.__dw;
+            }
+          }
+          o.userData.__faded=fade;
           o.visible=!hide;
         });
       }
@@ -684,7 +739,7 @@
       if(window.__hvSkyPlanes&&window.__hvSkyMin!==_now.getMinutes()){window.__hvSkyMin=_now.getMinutes();window.__hvSkyUpdate();}
       scene.traverse(function(o){if(o.name==='clock_sec')o.rotation.z=-(_s/60)*Math.PI*2;if(o.name==='clock_min')o.rotation.z=-(_m/60)*Math.PI*2;if(o.name==='clock_hour')o.rotation.z=-(_h/12)*Math.PI*2;});
       scene.traverse(function(o){if(o.name==='fan_rotor')o.rotation.z+=0.35;if(o.name==='fan_yaw')o.rotation.y=Math.sin(performance.now()/4000)*0.6;});
-      if(window.__hvReflectors)window.__hvReflectors.forEach(function(r){r.mesh.visible=r.src.visible;});
+      if(window.__hvReflectors)window.__hvReflectors.forEach(function(r){r.mesh.visible=r.src.visible&&!r.src.userData.__faded;});
       renderer.render(scene,camera);
     }
     frame();
