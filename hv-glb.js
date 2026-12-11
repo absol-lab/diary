@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=413',function(){load('hv-human-b64.js?v=413',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=414',function(){load('hv-human-b64.js?v=414',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -251,6 +251,8 @@
             window.__hvCur=want;}
           window.__hvMixer.update(dt);}
       }
+      var _now=new Date(),_s=_now.getSeconds()+_now.getMilliseconds()/1000,_m=_now.getMinutes()+_s/60,_h=(_now.getHours()%12)+_m/60;
+      scene.traverse(function(o){if(o.name==='clock_sec')o.rotation.z=-(_s/60)*Math.PI*2;if(o.name==='clock_min')o.rotation.z=-(_m/60)*Math.PI*2;if(o.name==='clock_hour')o.rotation.z=-(_h/12)*Math.PI*2;});
       scene.traverse(function(o){if(o.name==='fan_rotor')o.rotation.z+=0.35;if(o.name==='fan_yaw')o.rotation.y=Math.sin(performance.now()/4000)*0.6;});
       renderer.render(scene,camera);
     }
