@@ -50,6 +50,11 @@
       if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;
       yaw-=dx*0.008; pitch=Math.max(-0.1,Math.min(1.1,pitch+dy*0.006));
       drag.x=e.clientX;drag.y=e.clientY;});
+    var pinch=null;
+    canvas.addEventListener('touchmove',function(e){if(e.touches.length===2){e.preventDefault();
+      var d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+      if(pinch)R=Math.max(1.6,Math.min(7,R*pinch/d)); pinch=d;}},{passive:false});
+    canvas.addEventListener('touchend',function(){pinch=null;});
     canvas.addEventListener('pointerup',function(e){if(drag&&drag.moved)e.stopPropagation();drag=null;},true);
     function frame(){
       requestAnimationFrame(frame);
