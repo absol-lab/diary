@@ -66,7 +66,7 @@
     canvas.addEventListener('touchend',function(){pinch=null;});
     canvas.addEventListener('pointerup',function(e){delete ptrs[e.pointerId];pinchD=null;pinchM=null;if(drag&&drag.moved)e.stopPropagation();drag=null;},true);canvas.addEventListener('pointercancel',function(e){delete ptrs[e.pointerId];pinchD=null;});
     var map=document.createElement('canvas');map.width=110;map.height=84;
-    map.style.cssText='position:absolute;right:14px;top:14px;background:rgba(20,16,12,.72);border-radius:8px;pointer-events:none;z-index:5;width:30px;height:23px';
+    map.style.cssText='position:absolute;right:14px;top:14px;background:rgba(20,16,12,.72);border-radius:0;pointer-events:none;z-index:5;width:45px;height:35px';
     wrap.appendChild(map);
     function drawMap(){var c=map.getContext('2d');c.clearRect(0,0,110,84);map.style.transform='rotate('+(-yaw)+'rad)';
       function X(x){return (x+5.5)/11*110}function Y(z){return (z+4.2)/8.4*84}
