@@ -13,7 +13,7 @@
     scene.fog=new THREE.Fog(0x1a1410,6,14);
     var camera=new THREE.PerspectiveCamera(42,4/3,0.1,50);
     scene.add(new THREE.AmbientLight(0xffe0b8,0.08));
-    var sun=new THREE.PointLight(0xffc98a,30,0,1.6); sun.position.set(-4.7,1.55,-2.6); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
+    var sun=new THREE.PointLight(0xffc98a,9,0,1.4); sun.position.set(-4.7,1.55,-2.6); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
     
     var bin=atob(window.__HV_GLB_B64),bytes=new Uint8Array(bin.length);
     for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
@@ -24,7 +24,7 @@
       });
       g.scene.updateMatrixWorld(true);
       window.__hvMeshes=[];
-      g.scene.traverse(function(o){if(o.isMesh&&o.material.map){o.material.map.wrapS=o.material.map.wrapT=THREE.RepeatWrapping;o.material.map.needsUpdate=true;}if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;
+      g.scene.traverse(function(o){if(o.isMesh&&o.name.indexOf('lamp_shade')===0){o.material=new THREE.MeshBasicMaterial({color:0xffe2b0});}if(o.isMesh&&o.material.map){o.material.map.wrapS=o.material.map.wrapT=THREE.RepeatWrapping;o.material.map.needsUpdate=true;}if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;
         o.geometry.computeBoundingBox();
         var c=new THREE.Vector3();o.geometry.boundingBox.getCenter(c);o.localToWorld(c);
         o.userData.center=c;window.__hvMeshes.push(o);}});
