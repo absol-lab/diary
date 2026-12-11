@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=328',function(){load('hv-human-b64.js?v=328',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=329',function(){load('hv-human-b64.js?v=329',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -59,16 +59,16 @@
       camera.position.set(0.2+Math.sin(yaw)*Math.cos(pitch)*R,0.8+Math.sin(pitch)*R,0.2+Math.cos(yaw)*Math.cos(pitch)*R);
       camera.lookAt(0.2,0.75,0.2);
       if(window.__hvMeshes){
-        var target=new THREE.Vector3(0.2,0.75,0.2),dir=target.clone().sub(camera.position),len=dir.length();dir.normalize();
+        var target=window.__hvHuman?window.__hvHuman.position.clone().add(new THREE.Vector3(0,0.9,0)):new THREE.Vector3(0.2,0.75,0.2),dir=target.clone().sub(camera.position),len=dir.length();dir.normalize();
         window.__hvMeshes.forEach(function(o){
           var rel=o.userData.center.clone().sub(camera.position),t=rel.dot(dir);
           var d=rel.sub(dir.clone().multiplyScalar(t)).length();
-          var hide=(t>0.3&&t<len-0.55&&d<0.75);
+          var hide=(t>0.3&&t<len-0.4&&d<0.35);
           if(o.name.indexOf('wall_')===0){
             var c=o.userData.center;
-            hide=(Math.abs(c.z)>Math.abs(c.x))?(camera.position.z*c.z>0&&Math.abs(camera.position.z)>Math.abs(c.z)-0.1):(camera.position.x*c.x>0&&Math.abs(camera.position.x)>Math.abs(c.x)-0.1);
+            hide=(Math.abs(c.z)>Math.abs(c.x))?(camera.position.z*c.z>0):(camera.position.x*c.x>0);
           }
-          o.material.opacity=hide?0.12:1; o.material.depthWrite=!hide;
+          o.visible=!hide;
         });
       }
       if(window.__hvHuman&&window.__hvBones.thigh_l){
