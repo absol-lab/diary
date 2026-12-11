@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=417',function(){load('hv-human-b64.js?v=417',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=418',function(){load('hv-human-b64.js?v=418',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -13,13 +13,131 @@
     scene.fog=new THREE.Fog(0x1a1410,6,14);
     var camera=new THREE.PerspectiveCamera(42,4/3,0.1,50);
     var amb=new THREE.AmbientLight(0xffffff,1.15);scene.add(amb);window.__hvLight=false;
-    var sun=new THREE.PointLight(0xffd9a8,0,0,0.9); sun.position.set(-4.7,1.55,-2.6); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-0.004; sun.shadow.camera.near=0.2; sun.shadow.camera.far=20; scene.add(sun);
+    var sun=new THREE.PointLight(0xffd9a8,0,0,0.9); sun.position.set(-4.7,1.55,-2.6); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-0.004; sun.shadow.camera.near=0.2; sun.shadow.camera.far=20; scene.add(sun);var bounce=new THREE.PointLight(0xffe8c8,0,0,1.2);bounce.position.set(0,0.4,0);scene.add(bounce);window.__hvBounce=bounce;
     
+
+    // ---- planar reflectors (washstand mirror + faint window glass) ----
+    // Lightweight in-file Reflector (three r128 has no Reflector module loaded):
+    // 256px render targets, shadow maps are NOT re-rendered for the reflection
+    // pass, reflectors never recurse into each other, and the window reflection
+    // updates every 2nd frame. Reflection is skipped when the camera is behind
+    // the plane or far away (stale texture, plane is front-side only).
+    var hvReflecting=false;
+    function makeReflector(w,h,opts){
+      opts=opts||{};
+      var rt=new THREE.WebGLRenderTarget(opts.rt||256,opts.rt||256,
+        {minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+      var texMatrix=new THREE.Matrix4();
+      var mat=new THREE.ShaderMaterial({
+        uniforms:{tDiffuse:{value:rt.texture},textureMatrix:{value:texMatrix},
+          uTint:{value:new THREE.Color(opts.tint||0xffffff)},
+          uOpacity:{value:(opts.opacity===undefined?1:opts.opacity)}},
+        vertexShader:'uniform mat4 textureMatrix;varying vec4 vUv;'+
+          'void main(){vUv=textureMatrix*vec4(position,1.0);'+
+          'gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+        fragmentShader:'uniform sampler2D tDiffuse;uniform vec3 uTint;uniform float uOpacity;varying vec4 vUv;'+
+          'void main(){vec3 c=texture2DProj(tDiffuse,vUv).rgb*uTint;'+
+          'gl_FragColor=vec4(c,uOpacity);}',
+        transparent:(opts.opacity!==undefined&&opts.opacity<1),
+        depthWrite:!(opts.opacity!==undefined&&opts.opacity<1),
+        side:THREE.FrontSide});
+      var mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);
+      mesh.castShadow=false;mesh.receiveShadow=false;
+      var virtualCamera=new THREE.PerspectiveCamera();
+      var reflectorPlane=new THREE.Plane(),normal=new THREE.Vector3(),
+          reflectorWorldPosition=new THREE.Vector3(),cameraWorldPosition=new THREE.Vector3(),
+          rotationMatrix=new THREE.Matrix4(),lookAtPosition=new THREE.Vector3(),
+          clipPlane=new THREE.Vector4(),view=new THREE.Vector3(),target=new THREE.Vector3(),
+          q=new THREE.Vector4(),textureMatrix=new THREE.Matrix4(),
+          virtualCameraProjectionMatrix=new THREE.Matrix4();
+      var frameNo=0,every=opts.every||1,maxDist=opts.maxDist||12;
+      mesh.onBeforeRender=function(renderer,scene,camera){
+        if(hvReflecting)return;
+        frameNo++;if(every>1&&(frameNo%every)!==1&&frameNo>1)return;
+        reflectorWorldPosition.setFromMatrixPosition(mesh.matrixWorld);
+        if(camera.position.distanceTo(reflectorWorldPosition)>maxDist)return;
+        cameraWorldPosition.setFromMatrixPosition(camera.matrixWorld);
+        rotationMatrix.extractRotation(mesh.matrixWorld);
+        normal.set(0,0,1);normal.applyMatrix4(rotationMatrix);
+        view.subVectors(reflectorWorldPosition,cameraWorldPosition);
+        if(view.dot(normal)>0)return; // camera behind the mirror
+        view.reflect(normal).negate();view.add(reflectorWorldPosition);
+        rotationMatrix.extractRotation(camera.matrixWorld);
+        lookAtPosition.set(0,0,-1);lookAtPosition.applyMatrix4(rotationMatrix);
+        lookAtPosition.add(cameraWorldPosition);
+        target.subVectors(reflectorWorldPosition,lookAtPosition);
+        target.reflect(normal).negate();target.add(reflectorWorldPosition);
+        virtualCamera.position.copy(view);
+        virtualCamera.up.set(0,1,0);virtualCamera.up.applyMatrix4(rotationMatrix);
+        virtualCamera.up.reflect(normal);
+        virtualCamera.lookAt(target);
+        virtualCamera.far=camera.far;
+        virtualCamera.updateMatrixWorld();
+        virtualCamera.projectionMatrix.copy(camera.projectionMatrix);
+        textureMatrix.set(0.5,0,0,0.5,0,0.5,0,0.5,0,0,0.5,0.5,0,0,0,1);
+        textureMatrix.multiply(virtualCamera.projectionMatrix);
+        textureMatrix.multiply(virtualCamera.matrixWorldInverse);
+        textureMatrix.multiply(mesh.matrixWorld);
+        texMatrix.copy(textureMatrix);
+        // oblique near-plane clipping at the mirror plane
+        reflectorPlane.setFromNormalAndCoplanarPoint(normal,reflectorWorldPosition);
+        reflectorPlane.applyMatrix4(virtualCamera.matrixWorldInverse);
+        clipPlane.set(reflectorPlane.normal.x,reflectorPlane.normal.y,
+          reflectorPlane.normal.z,reflectorPlane.constant);
+        virtualCameraProjectionMatrix.copy(virtualCamera.projectionMatrix);
+        var pm=virtualCameraProjectionMatrix.elements;
+        q.x=(Math.sign(clipPlane.x)+pm[8])/pm[0];
+        q.y=(Math.sign(clipPlane.y)+pm[9])/pm[5];
+        q.z=-1;q.w=(1+pm[10])/pm[14];
+        clipPlane.multiplyScalar(2.0/clipPlane.dot(q));
+        pm[2]=clipPlane.x;pm[6]=clipPlane.y;
+        pm[10]=clipPlane.z+1.0-0.003;pm[14]=clipPlane.w;
+        virtualCamera.projectionMatrix.copy(virtualCameraProjectionMatrix);
+        // render reflection (no shadow re-render, no reflector recursion)
+        hvReflecting=true;mesh.visible=false;
+        var prevTarget=renderer.getRenderTarget();
+        var prevViewport=new THREE.Vector4();renderer.getViewport(prevViewport);
+        var prevShadowAuto=renderer.shadowMap.autoUpdate;
+        renderer.shadowMap.autoUpdate=false;
+        renderer.setRenderTarget(rt);
+        renderer.state.buffers.depth.setMask(true);
+        if(renderer.autoClear===false)renderer.clear();
+        renderer.render(scene,virtualCamera);
+        renderer.setRenderTarget(prevTarget);
+        renderer.setViewport(prevViewport);
+        renderer.shadowMap.autoUpdate=prevShadowAuto;
+        mesh.visible=true;hvReflecting=false;
+      };
+      return mesh;
+    }
+    window.__hvReflectors=[]; // {mesh,src} -- visibility follows the source mesh
+    function addReflectorFor(srcMesh,normal,opts){
+      srcMesh.updateWorldMatrix(true,false);
+      var box=new THREE.Box3().setFromObject(srcMesh);
+      var size=new THREE.Vector3(),center=new THREE.Vector3();
+      box.getSize(size);box.getCenter(center);
+      var n=normal.clone().normalize();
+      // extents along the plane's right/up axes (axis-aligned in practice)
+      var up=Math.abs(n.y)>0.9?new THREE.Vector3(0,0,1):new THREE.Vector3(0,1,0);
+      var right=new THREE.Vector3().crossVectors(up,n).normalize();
+      up=new THREE.Vector3().crossVectors(n,right).normalize();
+      var w=Math.abs(size.x*right.x)+Math.abs(size.y*right.y)+Math.abs(size.z*right.z);
+      var h=Math.abs(size.x*up.x)+Math.abs(size.y*up.y)+Math.abs(size.z*up.z);
+      var inset=(opts&&opts.inset!==undefined)?opts.inset:0.01;
+      var mesh=makeReflector(Math.max(0.05,w-inset),Math.max(0.05,h-inset),opts);
+      mesh.position.copy(center).addScaledVector(n,(opts&&opts.offset)||0.003);
+      mesh.lookAt(center.clone().add(n));
+      scene.add(mesh);
+      window.__hvReflectors.push({mesh:mesh,src:srcMesh});
+      return mesh;
+    }
+
     var bin=atob(window.__HV_GLB_B64),bytes=new Uint8Array(bin.length);
     for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
     new THREE.GLTFLoader().parse(bytes.buffer,'',function(g){
       g.scene.traverse(function(o){
         if(o.isMesh){o.material.flatShading=true;o.castShadow=!/lamp/i.test(o.name);o.receiveShadow=true;
+          if(o.name==='sky_backdrop'){o.castShadow=false;o.receiveShadow=false;o.material.fog=false;}
           if(o.material.map){o.material.map.magFilter=THREE.LinearFilter;o.material.map.minFilter=THREE.LinearMipmapLinearFilter;o.material.map.anisotropy=8;}}
       });
       g.scene.updateMatrixWorld(true);
@@ -30,6 +148,44 @@
         o.userData.center=c;window.__hvMeshes.push(o);}});
       g.scene.traverse(function(o){if(o.name==='Human')o.visible=false;});
       scene.add(g.scene);
+      // washstand mirror: find the flat mirror-face primitive under
+      // bathroomMirror, put a real reflector on it, hide the fake face.
+      (function(){
+        var face=null,faceArea=0;
+        g.scene.traverse(function(o){
+          if(o.name.indexOf('bathroomMirror')<0)return;
+          o.traverse(function(m){
+            if(!m.isMesh)return;
+            m.updateWorldMatrix(true,false);
+            var b=new THREE.Box3().setFromObject(m),sz=new THREE.Vector3();
+            b.getSize(sz);
+            var dims=[sz.x,sz.y,sz.z].sort(function(a,b2){return b2-a;});
+            var area=dims[0]*dims[1];
+            if(dims[2]<0.01&&area>faceArea){face=m;faceArea=area;}
+          });
+        });
+        if(face){
+          var nAttr=face.geometry.attributes.normal;
+          var n=new THREE.Vector3(nAttr.getX(0),nAttr.getY(0),nAttr.getZ(0));
+          n.transformDirection(face.matrixWorld);
+          addReflectorFor(face,n,{rt:256,opacity:1,tint:0xb8c4c6,every:1,maxDist:9,offset:0.003});
+          face.material=face.material.clone();face.material.visible=false;
+        }
+        // window glass: faint reflection over the see-through glass
+        var glass=null;
+        g.scene.traverse(function(o){if(o.name==='window_glass'&&o.isMesh)glass=o;});
+        if(glass){
+          glass.updateWorldMatrix(true,false);
+          var gb=new THREE.Box3().setFromObject(glass),gs=new THREE.Vector3(),gc=new THREE.Vector3();
+          gb.getSize(gs);gb.getCenter(gc);
+          var axis=(gs.x<=gs.y&&gs.x<=gs.z)?new THREE.Vector3(1,0,0):
+                   (gs.y<=gs.z)?new THREE.Vector3(0,1,0):new THREE.Vector3(0,0,1);
+          if(axis.dot(new THREE.Vector3(0,1,0).sub(gc))<0)axis.negate(); // face the room
+          var win=addReflectorFor(glass,axis,{rt:256,opacity:0.16,tint:0xdfe8ea,every:2,maxDist:12,offset:0.008,inset:0});
+          win.renderOrder=2;
+        }
+      })();
+
       var hb=atob(window.__HV_HUMAN_B64),hbytes=new Uint8Array(hb.length);
       for(var j=0;j<hb.length;j++)hbytes[j]=hb.charCodeAt(j);
       new THREE.GLTFLoader().parse(hbytes.buffer,'',function(hg){
@@ -77,8 +233,29 @@
       ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
       var ids=Object.keys(ptrs),mode=window.__hvMode;
       if(ids.length>=2){var a=ptrs[ids[0]],b=ptrs[ids[1]],d=Math.hypot(a.x-b.x,a.y-b.y);
-        if(pinchD&&d>0&&mode!=='cam'){var rc=RCLAMP[mode];Rt=Math.max(rc[0],Math.min(rc[1],Rt*pinchD/d));}pinchD=d;
         var mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+        if(pinchD&&d>0&&mode!=='cam'){var rc=RCLAMP[mode],RtOld=Rt;
+          Rt=Math.max(rc[0],Math.min(rc[1],Rt*pinchD/d));
+          // pinch pivot = midpoint of the two fingers, not screen centre:
+          // in free mode, shift the target so the ground point under the
+          // midpoint stays under the fingers while zooming (T' = T+(1-s)(P-T),
+          // s = Rt/RtOld, P = ray through midpoint hit on the y=0.85 plane).
+          if(mode==='free'&&Rt!==RtOld){var rect=canvas.getBoundingClientRect(),
+              nx=(mx-(rect.left+rect.width/2))/(rect.width/2),
+              ny=-((my-(rect.top+rect.height/2))/(rect.height/2)),
+              tanV=Math.tan(camera.fov*Math.PI/360),asp=rect.width/Math.max(1,rect.height),
+              sy=Math.sin(yawT),cy=Math.cos(yawT),sp=Math.sin(pitchT),cp=Math.cos(pitchT),
+              // ray dir = forward + right*(nx*tanV*asp) + up*(ny*tanV)
+              rdx=-sy*cp+cy*nx*tanV*asp-sy*sp*ny*tanV,
+              rdy=-sp+cp*ny*tanV,
+              rdz=-cy*cp-sy*nx*tanV*asp-cy*sp*ny*tanV,
+              camX=txT+sy*cp*RtOld,camY=0.85+sp*RtOld,camZ=tzT+cy*cp*RtOld;
+            if(rdy<-0.02){var tt=(0.85-camY)/rdy;
+              if(tt>0){var px=Math.max(-7,Math.min(7,camX+rdx*tt)),
+                  pz=Math.max(-5.5,Math.min(5.5,camZ+rdz*tt)),s=Rt/RtOld;
+                txT+=(1-s)*(px-txT);tzT+=(1-s)*(pz-tzT);
+                txT=Math.max(-5.5,Math.min(5.5,txT));tzT=Math.max(-4.2,Math.min(4.2,tzT));}}}}
+        pinchD=d;
         if(pinchM&&mode==='free'){var pdx=mx-pinchM.x,pdy=my-pinchM.y,
             k=0.77*Rt/Math.max(200,canvas.clientHeight); // world metres per screen px at target depth
           // horizontal: content follows fingers (target moves opposite
@@ -135,20 +312,39 @@
         if(m==='lock'&&window.__hvHuman){txT=window.__hvHuman.position.x;tzT=window.__hvHuman.position.z;}}
       Object.keys(modeBtns).forEach(function(k){
         modeBtns[k].style.background=(k===m)?'rgba(150,110,50,.85)':'rgba(20,16,12,.72)';});
-      if(modeBtns.cam)modeBtns.cam.textContent=(m==='cam')?('監視カメラ '+(camIdx+1)+'/4'):'監視カメラ';
+      if(camBadge){camBadge.textContent=(camIdx+1);camBadge.style.display=(m==='cam')?'block':'none';}
     }
+    // small icon buttons (no text labels); names live in title/aria-label
+    var ICONS={
+      lock:'<circle cx="12" cy="8" r="3.4"/><path d="M5 20c1.2-3.6 3.8-5.4 7-5.4s5.8 1.8 7 5.4"/>',
+      doll:'<path d="M4 11 12 4l8 7"/><path d="M6.5 9.5V20h11V9.5"/><path d="M10 20v-5h4v5"/>',
+      cam:'<rect x="3" y="7" width="12" height="10" rx="2"/><path d="M15 10.5 21 7v10l-6-3.5"/>',
+      free:'<path d="M12 3v18M3 12h18"/><path d="M8.5 6.5 12 3l3.5 3.5M8.5 17.5 12 21l3.5-3.5M6.5 8.5 3 12l3.5 3.5M17.5 8.5 21 12l-3.5 3.5"/>',
+      bulb:'<path d="M9.5 18h5M10.5 21h3"/><path d="M12 3a6 6 0 0 1 3.5 10.9c-.7.5-1 1.1-1 2.1h-5c0-1-.3-1.6-1-2.1A6 6 0 0 1 12 3Z"/>'};
+    function iconBtn(name,label){
+      var b=document.createElement('button');
+      b.title=label;b.setAttribute('aria-label',label);
+      b.style.cssText='position:relative;flex:none;width:42px;height:34px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid rgba(255,240,210,.35);background:rgba(20,16,12,.72);color:#f0e2c8;-webkit-touch-callout:none;user-select:none';
+      b.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[name]+'</svg>';
+      return b;}
+    var camBadge=null;
     [['人物','lock'],['ドールハウス','doll'],['監視カメラ','cam'],['自由','free']].forEach(function(m){
-      var b=document.createElement('button');b.textContent=m[0];
-      b.style.cssText='flex:1;padding:8px 2px;font-size:12px;border-radius:8px;border:1px solid rgba(255,240,210,.35);background:rgba(20,16,12,.72);color:#f0e2c8;-webkit-touch-callout:none;user-select:none';
+      var b=iconBtn(m[1],m[0]);
+      if(m[1]==='cam'){camBadge=document.createElement('span');
+        camBadge.style.cssText='position:absolute;right:2px;top:1px;font-size:9px;line-height:1;color:#ffd98a;display:none;pointer-events:none';
+        b.appendChild(camBadge);}
       b.onclick=function(e){e.stopPropagation();
         if(m[1]==='cam'&&window.__hvMode==='cam'){camIdx=(camIdx+1)%CAMS.length;setMode('cam');}
         else setMode(m[1]);};
       modeBtns[m[1]]=b;bar.appendChild(b);});
-    var lightBtn=document.createElement('button');lightBtn.textContent='照明オフ';
-    lightBtn.style.cssText='flex:1;padding:8px 2px;font-size:12px;border-radius:8px;border:1px solid rgba(255,240,210,.35);background:rgba(20,16,12,.72);color:#f0e2c8;-webkit-touch-callout:none;user-select:none';
+    var lightBtn=iconBtn('bulb','照明');
+    lightBtn.setAttribute('aria-pressed','false');
     lightBtn.onclick=function(e){e.stopPropagation();window.__hvLight=!window.__hvLight;
-      if(window.__hvLight){amb.intensity=0.14;amb.color.set(0xffe0b8);sun.intensity=0.8;lightBtn.textContent='照明オン';scene.traverse(function(o){if(o.isMesh&&/lamp/i.test(o.name))o.material.emissive&&o.material.emissive.set(0xffc978);o.material.emissiveIntensity=1.2;});}
-      else{amb.intensity=1.15;amb.color.set(0xffffff);sun.intensity=0;lightBtn.textContent='照明オフ';scene.traverse(function(o){if(o.isMesh&&/lamp/i.test(o.name))o.material.emissive&&o.material.emissive.set(0x000000);});}};
+      lightBtn.setAttribute('aria-pressed',window.__hvLight?'true':'false');
+      lightBtn.style.background=window.__hvLight?'rgba(150,110,50,.85)':'rgba(20,16,12,.72)';
+      lightBtn.style.color=window.__hvLight?'#ffe9b8':'#f0e2c8';
+      if(window.__hvLight){amb.intensity=0.14;amb.color.set(0xffe0b8);sun.intensity=0.8;window.__hvBounce.intensity=0.35;scene.traverse(function(o){if(o.isMesh&&/lamp/i.test(o.name))o.material.emissive&&o.material.emissive.set(0xffc978);o.material.emissiveIntensity=1.2;});}
+      else{amb.intensity=1.15;amb.color.set(0xffffff);sun.intensity=0;window.__hvBounce.intensity=0;scene.traverse(function(o){if(o.isMesh&&/lamp/i.test(o.name))o.material.emissive&&o.material.emissive.set(0x000000);});}};
     bar.appendChild(lightBtn);
     setMode('lock');
     // ---- internal resolution slider (below the room) ----
@@ -290,6 +486,7 @@
       var _now=new Date(),_s=_now.getSeconds()+_now.getMilliseconds()/1000,_m=_now.getMinutes()+_s/60,_h=(_now.getHours()%12)+_m/60;
       scene.traverse(function(o){if(o.name==='clock_sec')o.rotation.z=-(_s/60)*Math.PI*2;if(o.name==='clock_min')o.rotation.z=-(_m/60)*Math.PI*2;if(o.name==='clock_hour')o.rotation.z=-(_h/12)*Math.PI*2;});
       scene.traverse(function(o){if(o.name==='fan_rotor')o.rotation.z+=0.35;if(o.name==='fan_yaw')o.rotation.y=Math.sin(performance.now()/4000)*0.6;});
+      if(window.__hvReflectors)window.__hvReflectors.forEach(function(r){r.mesh.visible=r.src.visible;});
       renderer.render(scene,camera);
     }
     frame();
