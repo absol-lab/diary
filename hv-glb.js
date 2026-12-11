@@ -43,29 +43,34 @@
       if(img) img.style.display='none';
       var pose=document.getElementById('hvPose'); if(pose) pose.textContent='部屋を歩いている';
     },undefined,function(e){console.warn('glb load failed',e);});
-    var yaw=0.45,pitch=0.3,R=6.5,Rt=6.5,drag=null;
+    var yaw=0.45,pitch=0.3,R=6.5,Rt=6.5,drag=null,tx=0.2,tz=0.2;
     var ptrs={};canvas.addEventListener('pointerdown',function(e){ptrs[e.pointerId]={x:e.clientX,y:e.clientY};drag={x:e.clientX,y:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);});
     canvas.addEventListener('pointermove',function(e){ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
       var ids=Object.keys(ptrs);
       if(ids.length===2){var a=ptrs[ids[0]],b=ptrs[ids[1]],d=Math.hypot(a.x-b.x,a.y-b.y);
-        if(pinchD)Rt=Math.max(1.6,Math.min(10,Rt*pinchD/d));pinchD=d;drag=null;return;}
+        if(pinchD)Rt=Math.max(1.6,Math.min(10,Rt*pinchD/d));pinchD=d;
+        var mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
+        if(pinchM){var pdx=mx-pinchM.x,pdy=my-pinchM.y;
+          tx-= (Math.cos(yaw)*pdx)*0.01; tz-=(-Math.sin(yaw)*pdx)*0.01;
+          tx-= Math.sin(yaw)*pdy*0.01; tz-= Math.cos(yaw)*pdy*0.01;}
+        pinchM={x:mx,y:my};drag=null;return;}
       if(!drag)return;
       var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
       if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;
       yaw-=dx*0.008; pitch=Math.max(-0.1,Math.min(1.1,pitch+dy*0.006));
       drag.x=e.clientX;drag.y=e.clientY;});
-    var pinch=null,pinchD=null;
+    var pinch=null,pinchD=null,pinchM=null;
     canvas.addEventListener('touchmove',function(e){if(e.touches.length===2){e.preventDefault();
       var d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
       if(pinch)R=Math.max(1.6,Math.min(7,R*pinch/d)); pinch=d;}},{passive:false});
     canvas.addEventListener('touchend',function(){pinch=null;});
-    canvas.addEventListener('pointerup',function(e){delete ptrs[e.pointerId];pinchD=null;if(drag&&drag.moved)e.stopPropagation();drag=null;},true);canvas.addEventListener('pointercancel',function(e){delete ptrs[e.pointerId];pinchD=null;});
+    canvas.addEventListener('pointerup',function(e){delete ptrs[e.pointerId];pinchD=null;pinchM=null;if(drag&&drag.moved)e.stopPropagation();drag=null;},true);canvas.addEventListener('pointercancel',function(e){delete ptrs[e.pointerId];pinchD=null;});
     function frame(){R+=(Rt-R)*0.18;
       requestAnimationFrame(frame);
       var w=wrap.clientWidth,h=wrap.clientHeight; if(!w||!h)return;
       var iw=Math.max(160,Math.round(w/1.8)),ih=Math.max(120,Math.round(h/1.8));
       if(canvas.width!==iw||canvas.height!==ih){renderer.setSize(iw,ih,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
-      camera.position.set(0.2+Math.sin(yaw)*Math.cos(pitch)*R,0.8+Math.sin(pitch)*R,0.2+Math.cos(yaw)*Math.cos(pitch)*R);
+      camera.position.set(tx+Math.sin(yaw)*Math.cos(pitch)*R,0.8+Math.sin(pitch)*R,tz+Math.cos(yaw)*Math.cos(pitch)*R);
       camera.lookAt(0.2,0.75,0.2);
       if(window.__hvMeshes){
         var target=window.__hvHuman?window.__hvHuman.position.clone().add(new THREE.Vector3(0,0.9,0)):new THREE.Vector3(0.2,0.75,0.2),dir=target.clone().sub(camera.position),len=dir.length();dir.normalize();
