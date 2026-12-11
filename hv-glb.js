@@ -95,7 +95,7 @@
       var iw=Math.max(160,Math.round(w/1.8)),ih=Math.max(120,Math.round(h/1.8));
       if(canvas.width!==iw||canvas.height!==ih){renderer.setSize(iw,ih,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
       camera.position.set(tx+Math.sin(yaw)*Math.cos(pitch)*R,0.8+Math.sin(pitch)*R,tz+Math.cos(yaw)*Math.cos(pitch)*R);
-      camera.lookAt(0.2,0.75,0.2);
+      if(window.__hvMode==='lock'&&window.__hvHuman){tx+=(window.__hvHuman.position.x-tx)*0.06;tz+=(window.__hvHuman.position.z-tz)*0.06;}camera.lookAt(tx,0.8,tz);
       if(window.__hvMeshes){
         var target=window.__hvHuman?window.__hvHuman.position.clone().add(new THREE.Vector3(0,0.9,0)):new THREE.Vector3(0.2,0.75,0.2),dir=target.clone().sub(camera.position),len=dir.length();dir.normalize();
         window.__hvMeshes.forEach(function(o){
