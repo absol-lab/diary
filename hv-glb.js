@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=446',function(){load('hv-human-b64.js?v=446',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=447',function(){load('hv-human-b64.js?v=447',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -810,7 +810,7 @@
       //     cup (dining table). Support surfaces = tabletops + floor.
       var supports=[
         {x:-1.6,z:2.2,hw:0.62,hd:0.32,y:0.46},   // coffee table top
-        {x:-1.8,z:-1.4,hw:0.85,hd:0.53,y:0.862}, // dining cloth top (measured)
+        {x:-1.8,z:-1.4,hw:0.85,hd:0.53,y:0.786}, // dining cloth top (flat on tabletop 0.777)
         {x:0.85,z:0.72,hw:0.28,hd:0.28,y:0.66},  // side table
         {x:-3.2,z:-3.75,hw:2.0,hd:0.34,y:1.01}]; // kitchen counter
       function body(mesh,r,mass,rest,fric){
