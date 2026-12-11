@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=424',function(){load('hv-human-b64.js?v=424',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=425',function(){load('hv-human-b64.js?v=425',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -13,7 +13,7 @@
     scene.fog=new THREE.Fog(0x1a1410,6,14);
     var camera=new THREE.PerspectiveCamera(42,4/3,0.1,50);
     var amb=new THREE.AmbientLight(0xffffff,1.15);scene.add(amb);window.__hvLight=false;
-    var sun=new THREE.PointLight(0xffd9a8,0,0,0.9); sun.position.set(-4.7,1.55,-2.6); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); sun.shadow.bias=-0.004; sun.shadow.camera.near=0.2; sun.shadow.camera.far=20; scene.add(sun);var bounce=new THREE.PointLight(0xffe8c8,0,0,1.2);bounce.position.set(0,0.4,0);scene.add(bounce);window.__hvBounce=bounce;
+    var sun=new THREE.PointLight(0xffd9a8,0,0,0.9); sun.position.set(-4.7,1.70,-2.6); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); sun.shadow.bias=-0.004; sun.shadow.camera.near=0.2; sun.shadow.camera.far=20; scene.add(sun);var bounce=new THREE.PointLight(0xffe8c8,0,0,1.2);bounce.position.set(0,0.4,0);scene.add(bounce);window.__hvBounce=bounce;
     // ---- sky backdrop: day/dusk/night crossfade by device clock ----
     // Three stacked backdrop planes (day front, dusk, night back) share
     // one painting graded per phase; weights follow keyframes over the
@@ -176,8 +176,8 @@
           if(!o.userData.__lampOrig)o.userData.__lampOrig=o.material;
           if(!o.userData.__lampGlow){
             var fil=/filament/.test(mn)||/filament/.test(o.name);
-            o.userData.__lampGlow=new THREE.MeshBasicMaterial({color:fil?0xffc266:0xffe6b0,fog:false});
-            o.userData.__lampGlow.transparent=true;
+            var shell=o.name==='lamp_shade_shell';
+            o.userData.__lampGlow=new THREE.MeshBasicMaterial({color:fil?0xffc266:0xffe6b0,fog:false,transparent:shell,opacity:shell?0.72:1,depthWrite:!shell,side:shell?THREE.DoubleSide:THREE.FrontSide});
           }
           o.material=o.userData.__lampGlow;
         }else if(o.userData.__lampOrig){
