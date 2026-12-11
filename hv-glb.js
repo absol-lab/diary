@@ -12,8 +12,8 @@
     var scene=new THREE.Scene(); scene.background=new THREE.Color(0x1a1410);
     scene.fog=new THREE.Fog(0x1a1410,6,14);
     var camera=new THREE.PerspectiveCamera(42,4/3,0.1,50);
-    scene.add(new THREE.AmbientLight(0xffe0b8,0.08));
-    var sun=new THREE.PointLight(0xffc98a,9,0,1.4); sun.position.set(-4.7,1.55,-2.6); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
+    scene.add(new THREE.AmbientLight(0xffe0b8,0.14));
+    var sun=new THREE.PointLight(0xffd9a8,5,0,1.1); sun.position.set(-4.7,1.55,-2.6); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
     
     var bin=atob(window.__HV_GLB_B64),bytes=new Uint8Array(bin.length);
     for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
