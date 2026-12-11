@@ -89,9 +89,9 @@
           var rel=o.userData.center.clone().sub(camera.position),t=rel.dot(dir);
           var d=rel.sub(dir.clone().multiplyScalar(t)).length();
           var hide=false;
-          if(o.name.indexOf('wall_')===0){
+          if(o.name.indexOf('wall_')===0||o.name.indexOf('window')===0||o.name.indexOf('curtain')===0){
             var c=o.userData.center;
-            hide=(Math.abs(c.z)>Math.abs(c.x))?(camera.position.z*c.z>0):(camera.position.x*c.x>0);
+            hide=(Math.abs(c.z)>Math.abs(c.x))?(camera.position.z*c.z>0&&Math.abs(camera.position.z)>Math.abs(c.z)-0.5):(camera.position.x*c.x>0&&Math.abs(camera.position.x)>Math.abs(c.x)-0.5);
           }
           o.visible=!hide;
         });
