@@ -2,18 +2,52 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=426',function(){load('hv-human-b64.js?v=426',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=427',function(){load('hv-human-b64.js?v=427',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
     wrap.appendChild(canvas);
     var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:false});renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
-    renderer.outputEncoding=THREE.sRGBEncoding;
+    renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;
     var scene=new THREE.Scene(); scene.background=new THREE.Color(0x1a1410);
-    scene.fog=new THREE.Fog(0x1a1410,6,14);
+    scene.fog=new THREE.Fog(0x201812,8,18);
     var camera=new THREE.PerspectiveCamera(42,4/3,0.1,50);
     var amb=new THREE.AmbientLight(0xffffff,1.15);scene.add(amb);window.__hvLight=false;
-    var sun=new THREE.PointLight(0xffd9a8,0,0,0.9); sun.position.set(-4.7,1.70,-2.6); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); sun.shadow.bias=-0.004; sun.shadow.camera.near=0.2; sun.shadow.camera.far=20; scene.add(sun);var bounce=new THREE.PointLight(0xffe8c8,0,0,1.2);bounce.position.set(0,0.4,0);scene.add(bounce);window.__hvBounce=bounce;
+    var sun=new THREE.PointLight(0xffd9a8,0,9,1.6); sun.position.set(-4.7,1.70,-2.6); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); sun.shadow.bias=-0.003; sun.shadow.normalBias=0.02; sun.shadow.radius=4; sun.shadow.camera.near=0.2; sun.shadow.camera.far=20; scene.add(sun);var bounce=new THREE.PointLight(0xffe8c8,0,9,2.0);bounce.position.set(0,0.35,0);scene.add(bounce);window.__hvBounce=bounce;
+    // extra bounce approximations: warm floor bounce under dining,
+    // cool wall bounce by the window (tinted by what they bounce off)
+    var bounceD=new THREE.PointLight(0xffdfae,0,7,2.0);bounceD.position.set(-1.8,0.3,-1.4);scene.add(bounceD);
+    var bounceW=new THREE.PointLight(0xcfe0ee,0,7,2.0);bounceW.position.set(1.2,1.2,-3.4);scene.add(bounceW);
+    window.__hvBounces=[bounce,bounceD,bounceW];
+    // Pendant bulbs get real point lights (no shadow: perf), so the
+    // dining table / living centre are actually lit from above.
+    var pendD=new THREE.PointLight(0xffd2a0,0,7,1.8);pendD.position.set(-1.8,1.96,-1.4);scene.add(pendD);
+    var pendL=new THREE.PointLight(0xffd2a0,0,7,1.8);pendL.position.set(-0.4,1.96,2.2);scene.add(pendL);
+    [pendD,pendL].forEach(function(pl){pl.castShadow=true;pl.shadow.mapSize.set(512,512);
+      pl.shadow.bias=-0.003;pl.shadow.normalBias=0.02;pl.shadow.radius=4;
+      pl.shadow.camera.near=0.1;pl.shadow.camera.far=12;});
+    window.__hvPendants=[pendD,pendL];
+    // Hemisphere fill (cool sky / warm floor) replaces part of the flat
+    // orange ambient; window light comes through the north window and
+    // follows the sky phase (day cool, dusk orange, night faint blue).
+    var hemi=new THREE.HemisphereLight(0xcfe0ee,0x8a6a4a,0);scene.add(hemi);window.__hvHemi=hemi;
+    var winLight=new THREE.DirectionalLight(0xdceaf5,0);
+    winLight.position.set(1.2,2.3,-3.85);winLight.target.position.set(0.2,0.4,1.5);
+    winLight.castShadow=true;winLight.shadow.mapSize.set(1024,1024);
+    winLight.shadow.bias=-0.002;winLight.shadow.normalBias=0.03;winLight.shadow.radius=3;
+    winLight.shadow.camera.left=-6;winLight.shadow.camera.right=6;
+    winLight.shadow.camera.top=6;winLight.shadow.camera.bottom=-6;
+    winLight.shadow.camera.near=0.5;winLight.shadow.camera.far=15;
+    scene.add(winLight);scene.add(winLight.target);window.__hvWinLight=winLight;
+    window.__hvApplyWindowLight=function(){
+      var w=window.__hvSkyWeights||[1,0,0];
+      if(!window.__hvLight){winLight.intensity=0;hemi.intensity=0;return;}
+      winLight.intensity=0.30*w[0]+0.26*w[1]+0.04*w[2];
+      winLight.color.setRGB(0.86*w[0]+1.0*w[1]+0.45*w[2],
+                            0.92*w[0]+0.62*w[1]+0.55*w[2],
+                            0.96*w[0]+0.38*w[1]+0.85*w[2]);
+      hemi.intensity=0.12*w[0]+0.08*w[1]+0.04*w[2];
+    };
     // ---- sky backdrop: day/dusk/night crossfade by device clock ----
     // Three stacked backdrop planes (day front, dusk, night back) share
     // one painting graded per phase; weights follow keyframes over the
@@ -43,6 +77,7 @@
       P.day.material.opacity=w[0];
       window.__hvSkyWeights=w;
       window.__hvSkyPhase=(w[0]>=w[1]&&w[0]>=w[2])?'day':(w[1]>=w[2]?'dusk':'night');
+      if(window.__hvApplyWindowLight)window.__hvApplyWindowLight();
     };
     
 
@@ -177,7 +212,7 @@
           if(!o.userData.__lampGlow){
             var fil=/filament/.test(mn)||/filament/.test(o.name);
             var shell=o.name==='lamp_shade_shell';
-            o.userData.__lampGlow=new THREE.MeshBasicMaterial({color:fil?0xffcf87:0xfff6dc,fog:false,transparent:shell,opacity:shell?0.72:1,depthWrite:!shell,side:shell?THREE.DoubleSide:THREE.FrontSide});
+            o.userData.__lampGlow=new THREE.MeshBasicMaterial({color:fil?0xffcf87:0xffeec9,fog:false,transparent:shell,opacity:shell?0.85:1,depthWrite:true,side:shell?THREE.DoubleSide:THREE.FrontSide});
           }
           o.material=o.userData.__lampGlow;
         }else if(o.userData.__lampOrig){
@@ -202,7 +237,7 @@
           ctx.fillStyle=gr;ctx.fillRect(0,0,128,128);
           var tex=new THREE.CanvasTexture(cv);
           window.__hvLampHalos=bulbs.map(function(o){
-            var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0.85,fog:false}));
+            var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0.65,fog:false}));
             var p=new THREE.Vector3();o.getWorldPosition(p);sp.position.copy(p);
             var s=o.name==='lamp_shade'?0.55:0.62;sp.scale.set(s,s,1);
             sp.renderOrder=20;scene.add(sp);return sp;});
@@ -220,7 +255,7 @@
       });
       g.scene.updateMatrixWorld(true);
       window.__hvMeshes=[];
-      g.scene.traverse(function(o){if(o.isMesh&&/floor/i.test(o.name)&&o.material.map){o.material.map.wrapS=o.material.map.wrapT=THREE.RepeatWrapping;o.material.map.repeat.set(3,3);o.material.map.needsUpdate=true;}if(o.isMesh&&o.name.indexOf('lamp_shade')===0){o.material=new THREE.MeshBasicMaterial({color:0xffe2b0});}if(o.isMesh&&o.material.map){o.material.map.wrapS=o.material.map.wrapT=THREE.RepeatWrapping;o.material.map.needsUpdate=true;}if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;
+      g.scene.traverse(function(o){if(o.isMesh&&/floor/i.test(o.name)&&o.material.map){o.material.map.wrapS=o.material.map.wrapT=THREE.RepeatWrapping;o.material.map.repeat.set(3,3);o.material.map.needsUpdate=true;}if(o.isMesh&&o.name.indexOf('lamp_shade')===0){o.material=new THREE.MeshBasicMaterial({color:0xffe2b0});}if(o.isMesh&&o.material.map){o.material.map.wrapS=o.material.map.wrapT=THREE.RepeatWrapping;o.material.map.needsUpdate=true;}if(o.isMesh){o.material=o.material.clone();
         o.geometry.computeBoundingBox();
         var c=new THREE.Vector3();o.geometry.boundingBox.getCenter(c);o.localToWorld(c);
         o.userData.center=c;window.__hvMeshes.push(o);}});
@@ -275,6 +310,43 @@
           var win=addReflectorFor(glass,axis,{rt:256,opacity:0.16,tint:0xdfe8ea,every:4,maxDist:12,offset:0.008,inset:0});
           win.renderOrder=2;
         }
+        // every other flat glass pane (microwave/oven doors, clock...)
+        // gets its own faint planar reflector, facing the room centre
+        var panes=[];
+        g.scene.traverse(function(o){
+          if(!o.isMesh||o.name==='window_glass')return;
+          var mn=(o.material&&o.material.name)||'';
+          if(!/^glass(\.|$)/.test(mn))return;
+          o.updateWorldMatrix(true,false);
+          var b=new THREE.Box3().setFromObject(o),sz=new THREE.Vector3(),ct=new THREE.Vector3();
+          b.getSize(sz);b.getCenter(ct);
+          var dims=[sz.x,sz.y,sz.z].sort(function(a,b2){return b2-a;});
+          if(dims[2]<0.04&&dims[0]*dims[1]>0.02)panes.push({o:o,sz:sz,ct:ct,area:dims[0]*dims[1]});
+        });
+        panes.sort(function(a,b){return b.area-a.area;});
+        window.__hvGlassPanes=panes.slice(0,6).map(function(pn){
+          var ax=(pn.sz.x<=pn.sz.y&&pn.sz.x<=pn.sz.z)?new THREE.Vector3(1,0,0):
+                 (pn.sz.y<=pn.sz.z)?new THREE.Vector3(0,1,0):new THREE.Vector3(0,0,1);
+          if(ax.dot(new THREE.Vector3(0,1.2,0).sub(pn.ct))<0)ax.negate();
+          var r=addReflectorFor(pn.o,ax,{rt:128,opacity:0.38,tint:0xaebfc4,every:6,maxDist:8,offset:0.004});
+          r.renderOrder=2;return pn.o.name;});
+        // curved/small reflective things (kettle, pot, sink, handles,
+        // fridge, brass) reflect via a room cube-map env, refreshed
+        // periodically in the frame loop
+        var cubeRT=new THREE.WebGLCubeRenderTarget(128,
+          {generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
+        var cubeCam=new THREE.CubeCamera(0.1,20,cubeRT);
+        cubeCam.position.set(0,1.4,0);scene.add(cubeCam);
+        window.__hvCubeCam=cubeCam;window.__hvEnvDirty=true;
+        g.scene.traverse(function(o){
+          if(!o.isMesh||!o.material||!o.material.isMeshStandardMaterial)return;
+          var mn=o.material.name||'';
+          if(!/metal|steel|glass|chrome|brass/i.test(mn))return;
+          o.material.envMap=cubeRT.texture;
+          if(/glass/i.test(mn)){o.material.metalness=0.85;o.material.roughness=0.12;o.material.envMapIntensity=0.9;}
+          else{o.material.metalness=0.75;o.material.roughness=0.35;o.material.envMapIntensity=0.7;}
+          o.material.needsUpdate=true;
+        });
       })();
 
       var hb=atob(window.__HV_HUMAN_B64),hbytes=new Uint8Array(hb.length);
@@ -435,8 +507,8 @@
       lightBtn.setAttribute('aria-pressed',window.__hvLight?'true':'false');
       lightBtn.style.background=window.__hvLight?'rgba(150,110,50,.85)':'rgba(20,16,12,.72)';
       lightBtn.style.color=window.__hvLight?'#ffe9b8':'#f0e2c8';
-      if(window.__hvLight){amb.intensity=0.14;amb.color.set(0xffe0b8);sun.intensity=0.8;window.__hvBounce.intensity=0.35;window.__hvApplyLampGlow();}
-      else{amb.intensity=1.15;amb.color.set(0xffffff);sun.intensity=0;window.__hvBounce.intensity=0;window.__hvApplyLampGlow();}};
+      if(window.__hvLight){amb.intensity=0.06;amb.color.set(0xf2e4cc);sun.intensity=0.70;window.__hvBounces[0].intensity=0.14;window.__hvBounces[1].intensity=0.10;window.__hvBounces[2].intensity=0.07;window.__hvPendants[0].intensity=0.55;window.__hvPendants[1].intensity=0.50;window.__hvApplyWindowLight();window.__hvApplyLampGlow();}
+      else{amb.intensity=1.15;amb.color.set(0xffffff);sun.intensity=0;window.__hvBounces.forEach(function(b){b.intensity=0;});window.__hvPendants[0].intensity=0;window.__hvPendants[1].intensity=0;window.__hvApplyWindowLight();window.__hvEnvDirty=true;window.__hvApplyLampGlow();}};
     bar.appendChild(lightBtn);
     setMode('free');lightBtn.onclick({stopPropagation:function(){}});
     // ---- internal resolution slider (below the room) ----
@@ -489,7 +561,10 @@
     // Random goal must never land inside furniture (the dining table was not
     // excluded, so the final waypoint sat inside it and push-out held the
     // human walking into the table forever).
-    var HV_SEATS=[{ax:-0.05,az:2.2,sx:0.55,sz:2.2,ry:-Math.PI/2},{ax:-1.8,az:0.05,sx:-1.8,sz:-0.56,ry:Math.PI}];
+    // ry = facing (sofa->TV west, dining chair->table north) minus PI/4:
+// the sit mocap subject sits turned ~45deg (hip axis -135deg vs walk
+// -180deg in the BVH), so without the offset he sits askew.
+    var HV_SEATS=[{ax:-0.05,az:2.2,sx:0.55,sz:2.2,ry:-Math.PI/2-Math.PI/4},{ax:-1.8,az:0.05,sx:-1.8,sz:-0.56,ry:Math.PI-Math.PI/4}];
     function pickGoal(W){var tries=0;
       do{W.gx=-2.6+Math.random()*5.2;W.gz=-1.9+Math.random()*3.8;tries++;}
       while(tries<40&&((Math.abs(W.gx-0.2)<1.3&&W.gz>0.2&&W.gz<1.6)||(Math.abs(W.gx-0.2)<0.9&&Math.abs(W.gz+0.25)<0.9)||(Math.abs(W.gx-0.2)<1.1&&W.gz<-0.9)||(W.gx<-1.5&&W.gz>1.4)||
@@ -499,6 +574,7 @@
     function frame(){drawMap();frameCount++;
       var nowMs=performance.now(),dtF=lastFrameMs?Math.min(0.1,(nowMs-lastFrameMs)/1000):1/60;lastFrameMs=nowMs;
       if(window.__hvLight&&(frameCount%3)===1)renderer.shadowMap.needsUpdate=true;
+      if(window.__hvCubeCam&&(window.__hvEnvDirty||frameCount%180===2)){window.__hvEnvDirty=false;window.__hvCubeCam.update(renderer,scene);}
       requestAnimationFrame(frame);
       var w=wrap.clientWidth,h=wrap.clientHeight; if(!w||!h)return;
       var iw=Math.max(80,Math.round(resW)),ih=Math.max(60,Math.round(iw*h/w));
