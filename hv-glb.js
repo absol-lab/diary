@@ -2,12 +2,12 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=326',init);});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=327',init);});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
     wrap.appendChild(canvas);
-    var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:false});
+    var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});
     renderer.outputEncoding=THREE.sRGBEncoding;
     var scene=new THREE.Scene(); scene.background=new THREE.Color(0x1a1410);
     scene.fog=new THREE.Fog(0x1a1410,6,14);
@@ -22,6 +22,7 @@
         if(o.isMesh){o.material.flatShading=true;
           if(o.material.map){o.material.map.magFilter=THREE.NearestFilter;o.material.map.minFilter=THREE.NearestFilter;}}
       });
+      g.scene.updateMatrixWorld(true);
       window.__hvMeshes=[];
       g.scene.traverse(function(o){if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;
         o.geometry.computeBoundingBox();
@@ -42,7 +43,7 @@
     function frame(){
       requestAnimationFrame(frame);
       var w=wrap.clientWidth,h=wrap.clientHeight; if(!w||!h)return;
-      var iw=Math.max(160,Math.round(w/2.2)),ih=Math.max(120,Math.round(h/2.2));
+      var iw=Math.max(160,w*2),ih=Math.max(120,h*2);
       if(canvas.width!==iw||canvas.height!==ih){renderer.setSize(iw,ih,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
       camera.position.set(0.2+Math.sin(yaw)*Math.cos(pitch)*R,0.8+Math.sin(pitch)*R,0.2+Math.cos(yaw)*Math.cos(pitch)*R);
       camera.lookAt(0.2,0.75,0.2);
@@ -52,6 +53,10 @@
           var rel=o.userData.center.clone().sub(camera.position),t=rel.dot(dir);
           var d=rel.sub(dir.clone().multiplyScalar(t)).length();
           var hide=(t>0.3&&t<len-0.55&&d<0.75);
+          if(o.name.indexOf('wall_')===0){
+            var c=o.userData.center;
+            hide=(Math.abs(c.z)>Math.abs(c.x))?(camera.position.z*c.z>0&&Math.abs(camera.position.z)>Math.abs(c.z)-0.1):(camera.position.x*c.x>0&&Math.abs(camera.position.x)>Math.abs(c.x)-0.1);
+          }
           o.material.opacity=hide?0.12:1; o.material.depthWrite=!hide;
         });
       }
