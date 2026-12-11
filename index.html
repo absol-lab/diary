@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="4.15">
+<meta name="app-version" content="4.16">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -797,6 +797,13 @@
   .hv-big { font-size: calc(var(--fs) * 1.15); font-weight: 700; }
   .hv-count { color: var(--accent); }
   .hv-room-card { padding: 10px; }
+  /* 部屋の下の操作エリア：カメラボタン＋内部解像度バー（部屋に被せない） */
+  .hv-room-controls { flex: none; padding-top: 8px; -webkit-touch-callout: none; user-select: none; }
+  .hv-cam-bar { display: flex; gap: 6px; }
+  .hv-res-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px 0; color: var(--muted); font-size: calc(var(--fs) * .8); letter-spacing: .04em; }
+  .hv-res-row label { flex: none; }
+  .hv-res-row input[type="range"] { flex: 1; min-width: 0; margin: 0; accent-color: var(--accent); touch-action: pan-y; }
+  .hv-res-val { flex: none; min-width: 48px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
   .hv-room-wrap .hv-pos,.hv-room-wrap img.hv-room{display:none!important}
   .hv-room-wrap { position: relative; cursor: pointer; -webkit-touch-callout: none; user-select: none; }
   .hv-room-wrap:active .hv-room { filter: brightness(.97); }
@@ -1421,7 +1428,15 @@
             </span>
           </span>
         </div>
-                </section>
+        <div class="hv-room-controls">
+          <div class="hv-cam-bar" id="hvCamBar"></div>
+          <div class="hv-res-row">
+            <label for="hvRes">解像度</label>
+            <input id="hvRes" type="range" min="120" max="800" step="10" value="320" aria-label="内部解像度">
+            <span class="hv-res-val" id="hvResVal">320px</span>
+          </div>
+        </div>
+      </section>
 
       </div>
     <div class="hv-toast hv-dot" id="hvToast" role="status" aria-live="polite"></div>
@@ -3775,7 +3790,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='4.15';
+const APP_VERSION='4.16';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -9612,6 +9627,6 @@ function renderHumor(){
    it; the 問いと作家 themes block files in below it. */
 
 </script>
-<script src="hv-glb.js?v=415"></script>
+<script src="hv-glb.js?v=416"></script>
 </body>
 </html>

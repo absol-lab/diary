@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=415',function(){load('hv-human-b64.js?v=415',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=416',function(){load('hv-human-b64.js?v=416',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -81,9 +81,11 @@
         var mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
         if(pinchM&&mode==='free'){var pdx=mx-pinchM.x,pdy=my-pinchM.y,
             k=0.77*Rt/Math.max(200,canvas.clientHeight); // world metres per screen px at target depth
-          // content follows fingers: target moves opposite screen-right and screen-up(ground-projected)
-          txT+=(-Math.cos(yawT)*pdx+Math.sin(yawT)*pdy)*k;
-          tzT+=(Math.sin(yawT)*pdx+Math.cos(yawT)*pdy)*k;
+          // horizontal: content follows fingers (target moves opposite
+          // screen-right). Vertical inverted per on-device feel (2026-12-11):
+          // only the pdy terms flip sign, pdx terms stay as they were.
+          txT+=(-Math.cos(yawT)*pdx-Math.sin(yawT)*pdy)*k;
+          tzT+=(Math.sin(yawT)*pdx-Math.cos(yawT)*pdy)*k;
           txT=Math.max(-5.5,Math.min(5.5,txT));tzT=Math.max(-4.2,Math.min(4.2,tzT));}
         pinchM={x:mx,y:my};drag=null;return;} // 2 fingers: pan+zoom only, never rotate
       if(!drag||mode==='cam')return;
@@ -115,8 +117,12 @@
       var wz=Math.max(-4.2,Math.min(4.2,my/84*8.4-4.2));
       if(window.__hvMode!=='free')setMode('free');
       txT=wx;tzT=wz;});
-    var bar=document.createElement('div');
-    bar.style.cssText='position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;z-index:6';
+    // camera buttons live below the room (index.html #hvCamBar), not overlaid on it;
+    // fall back to the old overlay only if that container is missing (stale index).
+    var bar=document.getElementById('hvCamBar');
+    if(!bar){bar=document.createElement('div');
+      bar.style.cssText='position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;z-index:6';
+      wrap.appendChild(bar);}
     var modeBtns={};
     function setMode(m){
       var old=window.__hvMode;
@@ -138,7 +144,6 @@
         if(m[1]==='cam'&&window.__hvMode==='cam'){camIdx=(camIdx+1)%CAMS.length;setMode('cam');}
         else setMode(m[1]);};
       modeBtns[m[1]]=b;bar.appendChild(b);});
-    wrap.appendChild(bar);
     var homeBtn=document.createElement('button');homeBtn.textContent='人物へ';
     homeBtn.style.cssText='position:absolute;left:8px;top:8px;z-index:6;padding:6px 10px;font-size:12px;border-radius:8px;border:1px solid rgba(255,240,210,.35);background:rgba(20,16,12,.72);color:#f0e2c8;-webkit-touch-callout:none;user-select:none';
     homeBtn.onclick=function(e){e.stopPropagation();setMode('lock');};
@@ -150,13 +155,26 @@
       else{amb.intensity=1.15;amb.color.set(0xffffff);sun.intensity=0;lightBtn.textContent='照明オフ';scene.traverse(function(o){if(o.isMesh&&/lamp/i.test(o.name))o.material.emissive&&o.material.emissive.set(0x000000);});}};
     bar.appendChild(lightBtn);
     setMode('lock');
+    // ---- internal resolution slider (below the room) ----
+    // resW = internal render width in px; height follows the room aspect.
+    // Default keeps the previous look (display width / 1.15); choice is remembered.
+    var resW=320;
+    try{var savedRes=parseInt(localStorage.getItem('diaryStandalone.hvRes.v1'),10);
+      if(savedRes>=120&&savedRes<=800)resW=savedRes;
+      else if(wrap.clientWidth)resW=Math.max(120,Math.min(800,Math.round(wrap.clientWidth/1.15/10)*10));}catch(e){}
+    var resSlider=document.getElementById('hvRes'),resVal=document.getElementById('hvResVal');
+    function resLabel(){if(resVal)resVal.textContent=resW+'px';}
+    if(resSlider){resSlider.value=resW;resLabel();
+      resSlider.addEventListener('input',function(){resW=+resSlider.value;resLabel();
+        try{localStorage.setItem('diaryStandalone.hvRes.v1',String(resW));}catch(e){}});
+      resSlider.addEventListener('pointerdown',function(e){e.stopPropagation();});}
     function drawMap(){var c=map.getContext('2d');c.clearRect(0,0,110,84);
       var myaw=(window.__hvMode==='cam')?Math.atan2(camPos.x-camLook.x,camPos.z-camLook.z):yaw;
       window.__hvMapYaw=myaw;map.style.transform='rotate('+(myaw)+'rad)';
       function X(x){return (x+5.5)/11*110}function Y(z){return (z+4.2)/8.4*84}
       c.strokeStyle='rgba(255,240,210,.8)';c.strokeRect(1,1,108,82);
       c.fillStyle='rgba(180,150,110,.9)';
-      [[0.8,2.2,0.8,1.8],[-1.6,2.2,1.2,0.6],[-5,2.2,0.5,1.4],[-5.1,-0.6,0.5,1.2],[-3.2,-3.75,3.8,0.7],[-0.6,-3.7,0.65,0.65],[-1.8,-1.4,1.5,0.9],[4.1,-3.5,1.6,0.75],[4.8,-1.6,0.42,0.7],[2.2,1.6,0.3,0.3]].forEach(function(r){
+      [[0.8,2.2,0.8,1.8],[-1.6,2.2,1.2,0.6],[-5,2.2,0.5,1.4],[-5.1,-0.6,0.5,1.2],[-3.2,-3.75,3.8,0.7],[-0.6,-3.7,0.65,0.65],[-1.8,-1.4,1.7,1.1],[4.1,-3.5,1.6,0.75],[4.8,-1.6,0.42,0.7],[2.2,1.6,0.3,0.3]].forEach(function(r){
         c.fillRect(X(r[0]-r[2]/2),Y(r[1]-r[3]/2),r[2]/11*110,r[3]/8.4*84);});
       if(window.__hvHuman){var hx=X(window.__hvHuman.position.x),hy=Y(window.__hvHuman.position.z),ry=window.__hvHuman.rotation.y;
         var fx=Math.sin(ry),fz=Math.cos(ry),a=Math.atan2(fz,fx);
@@ -166,23 +184,38 @@
       var cx=X(camera.position.x),cy=Y(camera.position.z);
       c.strokeStyle='rgba(140,200,255,.8)';c.beginPath();c.moveTo(cx,cy);c.lineTo(X(tx),Y(tz));c.stroke();
       c.fillStyle='#8cc8ff';c.beginPath();c.arc(cx,cy,3,0,7);c.fill();}
+    // Collision rects [cx,cz,halfW,halfD] in three.js coords (z=-blender_y).
+    // Single source for pathfinding, avoidance steering, push-out and goal
+    // picking -- they used to be three copies and drifted from the furniture.
+    // Dining = table 1.71x1.06 at (-1.8,-1.4) + chairs at z=-2.24/-0.56.
+    var HV_RECTS=[[0.8,2.2,0.7,1.1],[-1.6,2.2,0.8,0.5],[-5,2.2,0.5,0.9],[-5.1,-0.6,0.5,0.8],[-3.2,-3.75,2.1,0.6],[-0.6,-3.7,0.6,0.6],[-1.8,-1.4,0.9,0.6],[-1.8,-2.24,0.3,0.3],[-1.8,-0.56,0.3,0.3],[4.1,-3.5,1.0,0.6],[4.8,-1.6,0.5,0.6]];
     window.__hvPath=function(sx,sz,gx,gz){
-      var R=[[0.8,2.2,0.7,1.1],[-1.6,2.2,0.8,0.5],[-5,2.2,0.5,0.9],[-5.1,-0.6,0.5,0.8],[-3.2,-3.75,2.1,0.6],[-0.6,-3.7,0.6,0.6],[-1.8,-1.4,1.0,0.7],[4.1,-3.5,1.0,0.6],[4.8,-1.6,0.5,0.6]];
-      function blocked(x,z){return R.some(function(r){return Math.abs(x-r[0])<r[2]+0.25&&Math.abs(z-r[1])<r[3]+0.25;});}
+      function blocked(x,z){return HV_RECTS.some(function(r){return Math.abs(x-r[0])<r[2]+0.25&&Math.abs(z-r[1])<r[3]+0.25;});}
+      var goalBlocked=blocked(gx,gz);
       var step=0.4,open=[{x:sx,z:sz,g:0,f:0,p:null}],seen={};
       function key(x,z){return Math.round(x/step)+','+Math.round(z/step);}
       while(open.length){open.sort(function(a,b){return a.f-b.f;});var n=open.shift();
-        if(Math.hypot(n.x-gx,n.z-gz)<0.5){var path=[];while(n.p){path.unshift([n.x,n.z]);n=n.p;}path.push([gx,gz]);return path;}
+        if(Math.hypot(n.x-gx,n.z-gz)<0.5){var path=[];while(n.p){path.unshift([n.x,n.z]);n=n.p;}
+          if(!goalBlocked)path.push([gx,gz]);return path;}
         if(seen[key(n.x,n.z)])continue;seen[key(n.x,n.z)]=1;
         for(var a=0;a<8;a++){var nx=n.x+Math.cos(a*Math.PI/4)*step,nz=n.z+Math.sin(a*Math.PI/4)*step;
           if(nx<-5||nx>5||nz<-3.7||nz>3.7||blocked(nx,nz))continue;
           open.push({x:nx,z:nz,g:n.g+step,f:n.g+step+Math.hypot(nx-gx,nz-gz),p:n});}}
-      return [[gx,gz]];};
+      return goalBlocked?[]:[[gx,gz]];};
+    // Random goal must never land inside furniture (the dining table was not
+    // excluded, so the final waypoint sat inside it and push-out held the
+    // human walking into the table forever).
+    function pickGoal(W){var tries=0;
+      do{W.gx=-2.6+Math.random()*5.2;W.gz=-1.9+Math.random()*3.8;tries++;}
+      while(tries<40&&((Math.abs(W.gx-0.2)<1.3&&W.gz>0.2&&W.gz<1.6)||(Math.abs(W.gx-0.2)<0.9&&Math.abs(W.gz+0.25)<0.9)||(Math.abs(W.gx-0.2)<1.1&&W.gz<-0.9)||(W.gx<-1.5&&W.gz>1.4)||
+        HV_RECTS.some(function(r){return Math.abs(W.gx-r[0])<r[2]+0.35&&Math.abs(W.gz-r[1])<r[3]+0.35;})));
+      W.path=window.__hvPath(W.x,W.z,W.gx,W.gz);}
     function frame(){drawMap();
       requestAnimationFrame(frame);
       var w=wrap.clientWidth,h=wrap.clientHeight; if(!w||!h)return;
-      var iw=Math.max(160,Math.round(w/1.15)),ih=Math.max(120,Math.round(h/1.15));
-      if(canvas.width!==iw||canvas.height!==ih){renderer.setSize(iw,ih,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+      var iw=Math.max(80,Math.round(resW)),ih=Math.max(60,Math.round(iw*h/w));
+      if(canvas.width!==iw||canvas.height!==ih){renderer.setSize(iw,ih,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+        canvas.style.imageRendering=(iw>=w)?'auto':'pixelated';}
       var mode=window.__hvMode,now=performance.now()/1000;
       if(mode==='lock'&&window.__hvHuman){txT=window.__hvHuman.position.x;tzT=window.__hvHuman.position.z;}
       if(mode==='doll'){txT=0;tzT=0;}
@@ -218,16 +251,23 @@
         var W=window.__hvWalk,dt=Math.min(0.05,t-W.last);W.last=t;
         if(W.path&&W.path.length){W.tx=W.path[0][0];W.tz=W.path[0][1];if(Math.hypot(W.tx-W.x,W.tz-W.z)<0.15)W.path.shift();}
         var dx=W.tx-W.x,dz=W.tz-W.z,dist=Math.hypot(dx,dz),moving=dist>0.05&&t>W.wait;
-        if(moving){W.stuck=(W.stuck||0)+dt;if(W.stuck>2.5){W.stuck=0;W.tx=-2.6+Math.random()*5.2;W.tz=-1.9+Math.random()*3.8;}}else W.stuck=0;
-        if(dist<=0.05&&t>W.wait){W.wait=t+2+Math.random()*4;do{W.gx=-2.6+Math.random()*5.2;W.gz=-1.9+Math.random()*3.8;}while((Math.abs(W.gx-0.2)<1.3&&W.gz>0.2&&W.gz<1.6)||(Math.abs(W.gx-0.2)<0.9&&Math.abs(W.gz+0.25)<0.9)||(Math.abs(W.gx-0.2)<1.1&&W.gz<-0.9)||(W.gx<-1.5&&W.gz>1.4));
-          W.path=window.__hvPath(W.x,W.z,W.gx,W.gz);}
+        // Stuck = trying to move but net displacement stays tiny (push-out
+        // pinning against furniture). Rescue by dropping the path and
+        // picking a fresh goal -- the old code only replaced tx/tz, which
+        // the path waypoint overwrote again on the next frame.
+        if(moving){
+          if(W.ax===undefined||Math.hypot(W.x-W.ax,W.z-W.az)>0.35){W.ax=W.x;W.az=W.z;W.stuckSince=t;W.stuck=0;}
+          else{W.stuck=t-(W.stuckSince===undefined?t:W.stuckSince);
+            if(W.stuck>2.5){W.stuck=0;W.stuckSince=t;W.ax=W.x;W.az=W.z;W.path=null;pickGoal(W);}}
+        }else{W.stuck=0;W.stuckSince=t;}
+        if(dist<=0.05&&t>W.wait){W.wait=t+2+Math.random()*4;pickGoal(W);}
         if(moving){var v=1.12*dt,mx=dx/dist,mz=dz/dist;
-          [[0.8,2.2,0.7,1.1],[-1.6,2.2,0.8,0.5],[-5,2.2,0.5,0.9],[-5.1,-0.6,0.5,0.8],[-3.2,-3.75,2.1,0.6],[-0.6,-3.7,0.6,0.6],[-1.8,-1.4,1.0,0.7],[4.1,-3.5,1.0,0.6],[4.8,-1.6,0.5,0.6]].forEach(function(r){
+          HV_RECTS.forEach(function(r){
             var ox=W.x-r[0],oz=W.z-r[1],d=Math.hypot(ox/r[2],oz/r[3]);
             if(d<1.6&&d>0.001){mx+=ox/Math.hypot(ox,oz)*(1.6-d)*1.4;mz+=oz/Math.hypot(ox,oz)*(1.6-d)*1.4;}});
           var ml=Math.hypot(mx,mz)||1;W.x+=mx/ml*v;W.z+=mz/ml*v;
           W.x=Math.max(-5,Math.min(5,W.x));W.z=Math.max(-3.7,Math.min(3.7,W.z));
-          [[0.8,2.2,0.7,1.1],[-1.6,2.2,0.8,0.5],[-5,2.2,0.5,0.9],[-5.1,-0.6,0.5,0.8],[-3.2,-3.75,2.1,0.6],[-0.6,-3.7,0.6,0.6],[-1.8,-1.4,1.0,0.7],[4.1,-3.5,1.0,0.6],[4.8,-1.6,0.5,0.6]].forEach(function(r){
+          HV_RECTS.forEach(function(r){
             var ox=W.x-r[0],oz=W.z-r[1];
             if(Math.abs(ox)<r[2]+0.2&&Math.abs(oz)<r[3]+0.2){
               if((r[2]+0.2-Math.abs(ox))<(r[3]+0.2-Math.abs(oz)))W.x=r[0]+Math.sign(ox||1)*(r[2]+0.2);
