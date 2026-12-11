@@ -120,6 +120,7 @@
         if(!window.__hvWalk)window.__hvWalk={x:0,z:0,tx:1,tz:0.5,wait:0,last:t};
         var W=window.__hvWalk,dt=Math.min(0.05,t-W.last);W.last=t;
         var dx=W.tx-W.x,dz=W.tz-W.z,dist=Math.hypot(dx,dz),moving=dist>0.05&&t>W.wait;
+        if(moving){W.stuck=(W.stuck||0)+dt;if(W.stuck>2.5){W.stuck=0;W.tx=-2.6+Math.random()*5.2;W.tz=-1.9+Math.random()*3.8;}}else W.stuck=0;
         if(dist<=0.05&&t>W.wait){W.wait=t+2+Math.random()*4;do{W.tx=-2.6+Math.random()*5.2;W.tz=-1.9+Math.random()*3.8;}while((Math.abs(W.tx-0.2)<1.3&&W.tz>0.2&&W.tz<1.6)||(Math.abs(W.tx-0.2)<0.9&&Math.abs(W.tz+0.25)<0.9)||(Math.abs(W.tx-0.2)<1.1&&W.tz<-0.9)||(W.tx<-1.5&&W.tz>1.4));}
         if(moving){var v=1.09*dt,mx=dx/dist,mz=dz/dist;
           [[0.8,2.2,0.7,1.1],[-1.6,2.2,0.8,0.5],[-5,2.2,0.5,0.9],[-5.1,-0.6,0.5,0.8],[-3.2,-3.75,2.1,0.6],[-0.6,-3.7,0.6,0.6],[-1.8,-1.4,1.0,0.7],[4.1,-3.5,1.0,0.6],[4.8,-1.6,0.5,0.6]].forEach(function(r){
