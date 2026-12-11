@@ -121,7 +121,12 @@
         var W=window.__hvWalk,dt=Math.min(0.05,t-W.last);W.last=t;
         var dx=W.tx-W.x,dz=W.tz-W.z,dist=Math.hypot(dx,dz),moving=dist>0.05&&t>W.wait;
         if(dist<=0.05&&t>W.wait){W.wait=t+2+Math.random()*4;do{W.tx=-2.6+Math.random()*5.2;W.tz=-1.9+Math.random()*3.8;}while((Math.abs(W.tx-0.2)<1.3&&W.tz>0.2&&W.tz<1.6)||(Math.abs(W.tx-0.2)<0.9&&Math.abs(W.tz+0.25)<0.9)||(Math.abs(W.tx-0.2)<1.1&&W.tz<-0.9)||(W.tx<-1.5&&W.tz>1.4));}
-        if(moving){var v=1.09*dt;W.x+=dx/dist*v;W.z+=dz/dist*v;}
+        if(moving){var v=1.09*dt,mx=dx/dist,mz=dz/dist;
+          [[0.8,2.2,0.7,1.1],[-1.6,2.2,0.8,0.5],[-5,2.2,0.5,0.9],[-5.1,-0.6,0.5,0.8],[-3.2,-3.75,2.1,0.6],[-0.6,-3.7,0.6,0.6],[-1.8,-1.4,1.0,0.7],[4.1,-3.5,1.0,0.6],[4.8,-1.6,0.5,0.6]].forEach(function(r){
+            var ox=W.x-r[0],oz=W.z-r[1],d=Math.hypot(ox/r[2],oz/r[3]);
+            if(d<1.6&&d>0.001){mx+=ox/Math.hypot(ox,oz)*(1.6-d)*1.4;mz+=oz/Math.hypot(ox,oz)*(1.6-d)*1.4;}});
+          var ml=Math.hypot(mx,mz)||1;W.x+=mx/ml*v;W.z+=mz/ml*v;
+          W.x=Math.max(-5,Math.min(5,W.x));W.z=Math.max(-3.7,Math.min(3.7,W.z));}
         var x=W.x,z=W.z,b=[W.tx,W.tz],a=[W.x,W.z];
         window.__hvPhase=(window.__hvPhase||0)+(moving?dt*3.8:0);t=window.__hvPhase;
         var stepIdx=Math.floor(t/Math.PI);
