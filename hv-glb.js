@@ -113,17 +113,17 @@
           o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+0.08);}catch(e){}}
         window.__hvHuman.position.set(x,-0.02+Math.abs(Math.cos(t))*0.03,z);
         window.__hvHuman.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);
-        var sw=Math.sin(t)*0.5,B=window.__hvBones;
+        window.__hvAmp=((window.__hvAmp||0)+((moving?1:0)-(window.__hvAmp||0))*Math.min(1,dt*6));var A=window.__hvAmp;var sw=Math.sin(t)*0.5*A,B=window.__hvBones;
         function rotZ(bone,ang){if(!bone)return;var q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),ang);bone.quaternion.multiply(q);}
         function rot(bone,ang){if(!bone)return;
           var q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),ang);
           bone.quaternion.copy(bone.userData.restQ||(bone.userData.restQ=bone.quaternion.clone())).multiply(q);}
         function rotY(bone,ang){if(!bone)return;var q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),ang);bone.quaternion.multiply(q);}
         rot(B.thigh_l,sw);rot(B.thigh_r,-sw);
-        rot(B.calf_l,Math.max(0,Math.sin(t-0.6))*0.9+0.08);rot(B.calf_r,Math.max(0,Math.sin(t+Math.PI-0.6))*0.9+0.08);
+        rot(B.calf_l,(Math.max(0,Math.sin(t-0.6))*0.9+0.08)*A);rot(B.calf_r,(Math.max(0,Math.sin(t+Math.PI-0.6))*0.9+0.08)*A);
         rot(B.foot_l,-sw*0.5+Math.max(0,Math.cos(t))*0.3);rot(B.foot_r,sw*0.5+Math.max(0,-Math.cos(t))*0.3);
         rot(B.upperarm_l,sw*0.7);rot(B.upperarm_r,-sw*0.7);rotZ(B.upperarm_l,-1.25);rotZ(B.upperarm_r,1.25);
-        rot(B.lowerarm_l,-0.35-Math.max(0,-Math.sin(t-0.35))*0.4);rot(B.lowerarm_r,-0.35-Math.max(0,Math.sin(t-0.35))*0.4);rot(B.hand_l,Math.sin(t-0.6)*0.25);rot(B.hand_r,-Math.sin(t-0.6)*0.25);
+        rot(B.lowerarm_l,(-0.35-Math.max(0,-Math.sin(t-0.35))*0.4)*A-0.15);rot(B.lowerarm_r,(-0.35-Math.max(0,Math.sin(t-0.35))*0.4)*A-0.15);rot(B.hand_l,Math.sin(t-0.6)*0.25);rot(B.hand_r,-Math.sin(t-0.6)*0.25);
         rot(B.pelvis,0);rotY(B.pelvis,Math.sin(t)*0.12);rotZ(B.pelvis,Math.sin(t)*0.06);
         rot(B.spine_02,0);rotY(B.spine_02,-Math.sin(t)*0.1);
         rot(B.head,-0.04);
