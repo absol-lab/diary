@@ -1,14 +1,9 @@
-// 生活 app service worker — caches ONLY immutable, versioned assets
-// (room/human data + three.js). HTML and app JS always come from the
-// network, so an app update can never be masked by a stale cache.
-// Bump the asset ?v= (and __hvAssetV in index.html) when the data changes;
-// the old entry then simply stops being requested.
-var CACHE = 'hv-assets-v1';
+// 生活 app service worker — caches ONLY the immutable, versioned 3D world
+// bundle. HTML and app JS always come from the network, so an app update
+// can never be masked by a stale cache. Bump ?v= when hv-world.js changes.
+var CACHE = 'hv-assets-v2';
 var ASSETS = [
-  'hv-scene-b64.js?v=450',
-  'hv-human-b64.js?v=450',
-  'three.min.js?v=1',
-  'GLTFLoader.js?v=1'
+  'hv-world.js?v=452'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(
@@ -32,8 +27,7 @@ self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
   var url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
-  if (!/(hv-scene|hv-human)-b64\.js$/.test(url.pathname) &&
-      !/(three\.min|GLTFLoader)\.js$/.test(url.pathname)) return;
+  if (!/hv-world\.js$/.test(url.pathname)) return;
   e.respondWith(
     caches.match(e.request).then(function (hit) {
       if (hit) return hit;
