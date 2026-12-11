@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=408',function(){load('hv-human-b64.js?v=408',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=409',function(){load('hv-human-b64.js?v=409',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -146,8 +146,8 @@
     var lightBtn=document.createElement('button');lightBtn.textContent='照明オフ';
     lightBtn.style.cssText='flex:1;padding:8px 2px;font-size:12px;border-radius:8px;border:1px solid rgba(255,240,210,.35);background:rgba(20,16,12,.72);color:#f0e2c8;-webkit-touch-callout:none;user-select:none';
     lightBtn.onclick=function(e){e.stopPropagation();window.__hvLight=!window.__hvLight;
-      if(window.__hvLight){amb.intensity=0.14;amb.color.set(0xffe0b8);sun.intensity=2.2;lightBtn.textContent='照明オン';}
-      else{amb.intensity=1.15;amb.color.set(0xffffff);sun.intensity=0;lightBtn.textContent='照明オフ';}};
+      if(window.__hvLight){amb.intensity=0.14;amb.color.set(0xffe0b8);sun.intensity=2.2;lightBtn.textContent='照明オン';scene.traverse(function(o){if(o.isMesh&&/lamp/i.test(o.name))o.material.emissive&&o.material.emissive.set(0xffc978);});}
+      else{amb.intensity=1.15;amb.color.set(0xffffff);sun.intensity=0;lightBtn.textContent='照明オフ';scene.traverse(function(o){if(o.isMesh&&/lamp/i.test(o.name))o.material.emissive&&o.material.emissive.set(0x000000);});}};
     bar.appendChild(lightBtn);
     setMode('lock');
     function drawMap(){var c=map.getContext('2d');c.clearRect(0,0,110,84);
