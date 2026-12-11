@@ -102,9 +102,9 @@
         var W=window.__hvWalk,dt=Math.min(0.05,t-W.last);W.last=t;
         var dx=W.tx-W.x,dz=W.tz-W.z,dist=Math.hypot(dx,dz),moving=dist>0.05&&t>W.wait;
         if(dist<=0.05&&t>W.wait){W.wait=t+2+Math.random()*4;do{W.tx=-2.6+Math.random()*5.2;W.tz=-1.9+Math.random()*3.8;}while((Math.abs(W.tx-0.2)<1.3&&W.tz>0.2&&W.tz<1.6)||(Math.abs(W.tx-0.2)<0.9&&Math.abs(W.tz+0.25)<0.9)||(Math.abs(W.tx-0.2)<1.1&&W.tz<-0.9)||(W.tx<-1.5&&W.tz>1.4));}
-        if(moving){var v=0.55*dt;W.x+=dx/dist*v;W.z+=dz/dist*v;}
+        if(moving){var v=0.75*dt;W.x+=dx/dist*v;W.z+=dz/dist*v;}
         var x=W.x,z=W.z,b=[W.tx,W.tz],a=[W.x,W.z];
-        window.__hvPhase=(window.__hvPhase||0)+(moving?dt*5.2:0);t=window.__hvPhase;
+        window.__hvPhase=(window.__hvPhase||0)+(moving?dt*3.8:0);t=window.__hvPhase;
         var stepIdx=Math.floor(t/Math.PI);
         if(moving&&stepIdx!==window.__hvStep){window.__hvStep=stepIdx;
           try{var AC=window.__hvAC||(window.__hvAC=new (window.AudioContext||window.webkitAudioContext)());
@@ -122,10 +122,10 @@
         rot(B.thigh_l,sw);rot(B.thigh_r,-sw);
         rot(B.calf_l,Math.max(0,Math.sin(t-0.6))*0.9+0.08);rot(B.calf_r,Math.max(0,Math.sin(t+Math.PI-0.6))*0.9+0.08);
         rot(B.foot_l,-sw*0.5+Math.max(0,Math.cos(t))*0.3);rot(B.foot_r,sw*0.5+Math.max(0,-Math.cos(t))*0.3);
-        rot(B.upperarm_l,-sw*0.7);rot(B.upperarm_r,sw*0.7);rotZ(B.upperarm_l,-1.25);rotZ(B.upperarm_r,1.25);
+        rot(B.upperarm_l,sw*0.7);rot(B.upperarm_r,-sw*0.7);rotZ(B.upperarm_l,-1.25);rotZ(B.upperarm_r,1.25);
         rot(B.lowerarm_l,-0.35-Math.max(0,-Math.sin(t-0.35))*0.4);rot(B.lowerarm_r,-0.35-Math.max(0,Math.sin(t-0.35))*0.4);rot(B.hand_l,Math.sin(t-0.6)*0.25);rot(B.hand_r,-Math.sin(t-0.6)*0.25);
-        rot(B.pelvis,0.06);rotY(B.pelvis,Math.sin(t)*0.12);rotZ(B.pelvis,Math.sin(t)*0.06);
-        rot(B.spine_02,0.05);rotY(B.spine_02,-Math.sin(t)*0.1);
+        rot(B.pelvis,0);rotY(B.pelvis,Math.sin(t)*0.12);rotZ(B.pelvis,Math.sin(t)*0.06);
+        rot(B.spine_02,0);rotY(B.spine_02,-Math.sin(t)*0.1);
         rot(B.head,-0.04);
       }
       renderer.render(scene,camera);
