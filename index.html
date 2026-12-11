@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="4.41">
+<meta name="app-version" content="4.44">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -1003,6 +1003,34 @@
   .ntlog-ver span { color:var(--muted); font-size:12px; }
   .ntlog ul { margin:4px 0 8px; padding-left:20px; }
   .ntlog li { font-size:14px; line-height:1.55; color:var(--text); }
+  /* 通知パネル (v4.43): 図鑑の通知画面の型を移植（タブ/版カード/NEW/確認した）。
+     CSSは図鑑 unified/index.html の .seg/.uprow/.newtag/.belldot/.seenbtn 系そのまま。
+     生活の .seg は別用途のためタブだけ .ntseg に改名。中身は生活のものだけ。 */
+  .ntseg{display:inline-flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; text-align:left;}
+  .ntseg button{background:var(--bg2); border:1px solid var(--line); color:var(--text); padding:8px 16px; font-size:13px; letter-spacing:.06em; border-radius:999px; font-family:var(--uifont); min-height:48px; display:inline-flex; align-items:center; justify-content:center; -webkit-touch-callout:none; user-select:none;}
+  .ntseg button.on{background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:600;}
+  .uprow{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:13px 14px 12px; margin:0 0 10px; text-align:left;}
+  #roadmaplist .uprow{padding:10px 12px 9px; margin:0 0 8px;}
+  #roadmaplist .upnotes{margin-top:4px;}
+  #roadmaplist .upnotes li{line-height:1.55; margin-top:1px;}
+  .uprow .nexp{position:absolute; right:2px; top:15px; color:var(--muted); font-size:17px; line-height:1; transition:transform .18s;}
+  .uprow .nexp.open{transform:rotate(90deg);}
+  .uprow.tap{cursor:pointer; position:relative; padding-right:24px; touch-action:manipulation; -webkit-tap-highlight-color:transparent; -webkit-touch-callout:none; user-select:none;}
+  .newtag{position:absolute; top:13px; right:2px; font-size:11px; font-weight:800; letter-spacing:.1em; color:#191204; background:#e6b93d; border-radius:999px; padding:2px 8px; line-height:1.5;}
+  .uprow.tap .newtag{right:24px;}
+  .newtag.inl{position:static; flex:none; align-self:center;}
+  .belldot{display:inline-block; min-width:17px; height:17px; padding:0 4px; margin-left:6px; border-radius:999px; background:#e6b93d; color:#191204; font-size:10.5px; font-weight:800; line-height:17px; text-align:center; box-sizing:border-box; vertical-align:2px;}
+  #updatelist .nexp{transition:none;}
+  .uphead{display:flex; align-items:baseline; gap:9px; flex-wrap:wrap;}
+  .upv{font-size:15px; font-weight:800;}
+  .upv.now{color:var(--tag);}
+  .upat{font-size:12px; color:var(--muted);}
+  .seenwrap{margin-left:auto; display:flex; align-self:center;}
+  .seenbtn{touch-action:manipulation; border:1px solid var(--accent); color:var(--accent); background:none; border-radius:999px; font-size:12px; font-weight:700; padding:8px 14px; min-height:40px; letter-spacing:.04em; font-family:var(--uifont); -webkit-touch-callout:none; user-select:none;}
+  .seenbtn.done{border-color:var(--line); color:var(--muted); background:var(--bg2); font-weight:400;}
+  .upnotes{margin:6px 0 0; padding-left:17px;}
+  .upnotes li{font-size:13.5px; line-height:1.75; margin-top:2px;}
+  .ntlist{max-height:58vh; overflow-y:auto; -webkit-overflow-scrolling:touch;}
   .mn-balance { display: block; width: 100%; text-align: left; color: var(--text); font-size: 34px; font-weight: 700; padding: 2px 0; -webkit-touch-callout: none; user-select: none; }
   .mn-balance small { font-size: calc(var(--fs) * .85); color: var(--muted); font-weight: 400; margin-left: 10px; }
   .mn-balance-sub { color: var(--muted); font-size: calc(var(--fs) * .85); margin: 4px 0 0; }
@@ -3798,7 +3826,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='4.41';
+const APP_VERSION='4.44';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -5836,34 +5864,133 @@ function noticeRow(chip, body, date){
     +(date?'<span class="ntdate">'+esc(date)+'</span>':'')+'</div>';
 }
 /* 更新履歴: 版を出すたびに先頭へ1件追加すること（お知らせに表示） */
-const APP_CHANGELOG=[{"v": "4.41", "d": "2026-12-11", "items": ["BGMの起動時自動再生を廃止。アプリを開いてもApple Musicの再生を止めない（BGMは音符ボタンを押した時だけ流れる）"]}, {"v": "4.40", "d": "2026-12-11", "items": ["お知らせに更新履歴を全部記録して表示するようにした"]}, {"v": "4.39", "d": "2026-12-11", "items": ["透明化は視点から全景を塞ぐ壁・壁際のものだけに修正。床と部屋の中の家具は消えない"]}, {"v": "4.36", "d": "2026-12-11", "items": ["BGM（Twin Peaksサントラ）をPremiumで開ける形にし、起動直後から裏で流れるようにした（音は最初のタップで出る）"]}, {"v": "4.34", "d": "2026-12-11", "items": ["BGMボタン追加：Twin Peaksサントラ7曲を公式YouTubeで再生"]}, {"v": "4.33", "d": "2026-12-11", "items": ["テレビが実際に映るようになった（ニュース／天気／自然／スポーツ／料理）", "スピーカー・本・クッション・コップ・観葉植物・キッチン棚・冷蔵庫をモデリングし直して写真テクスチャを貼った"]}, {"v": "4.32", "d": "2026-12-11", "items": ["物理の土台を統合：布のカーテン、日だまり、結露、衝突音の配線、状態の保存"]}, {"v": "4.31", "d": "2026-12-11", "items": ["物理演算 第1便：重力・衝突・摩擦・反発、扇風機と窓の風、水流、蒸気、埃"]}, {"v": "4.30", "d": "2026-12-11", "items": ["手前の遮蔽物を完全透明化（後に4.39で範囲を修正）", "写真テクスチャを強化、本に実在の書籍表紙、食器を立体化", "本／筆は置き場所から取って、使い終わったら置きに戻す", "吊り下げ照明の取り付け面を天井に密着"]}, {"v": "4.29", "d": "2026-12-11", "items": ["生活シミュレーション：テレビ・読書・食事・料理・冷蔵庫・窓・本棚・絵・ストレッチの9行動、時間帯で重みが変わる"]}, {"v": "4.28", "d": "2026-12-11", "items": ["階段と2階（同じ間取り・中身は空）を追加"]}, {"v": "4.27", "d": "2026-12-11", "items": ["照明と映像美：光の距離減衰、多方向の影、反射、ACESトーンマッピング", "座る向きをテレビ／テーブル正面に修正"]}, {"v": "4.26", "d": "2026-12-11", "items": ["吊り下げ照明のハロー、四角いクッション、キッチンの接地修正"]}, {"v": "4.25", "d": "2026-12-11", "items": ["小物の浮き・貫通を一掃、薄い布シェードに光が漏れる形"]}, {"v": "4.24", "d": "2026-12-11", "items": ["照明器具自体が光って見えるようにした"]}, {"v": "4.23", "d": "2026-12-11", "items": ["足音を実在サンプルに、座る動作、窓外の昼／夕／夜、カメラの重さ修正"]}, {"v": "4.22", "d": "2026-12-11", "items": ["トイレ小部屋と風呂場を仕切り、部屋の密度（絵・仕切り棚・イーゼル等）を追加"]}, {"v": "4.21", "d": "2026-12-11", "items": ["起動時の真っ黒バグを修正"]}, {"v": "4.20", "d": "2026-12-11", "items": ["初期値：自由カメラ・照明ON・解像度280px"]}, {"v": "4.19", "d": "2026-12-11", "items": ["元のグレーチェックのテーブルクロスを復元、ソファ・椅子のムラを保持"]}, {"v": "4.18", "d": "2026-12-11", "items": ["窓外の景色、エアコンを隅へ、鏡と窓の反射、ピンチの支点を指の位置に"]}, {"v": "4.16", "d": "2026-12-11", "items": ["家具を1.15倍、エジソン電球ペンダント、解像度スライダーとカメラボタンを部屋の下へ", "歩行が食卓で止まる不具合を修正"]}, {"v": "4.14", "d": "2026-12-11", "items": ["壁時計の針が現在時刻で動くようにした"]}, {"v": "4.12", "d": "2026-12-11", "items": ["全ての家具・小物に実写テクスチャ（ガラスと電球以外）"]}, {"v": "4.11", "d": "2026-12-11", "items": ["柔らかい影（PCFSoft）を戻した"]}, {"v": "4.06", "d": "2026-12-11", "items": ["家具を既製CC0モデルへ総入れ替え"]}, {"v": "4.05", "d": "2026-12-11", "items": ["生活用品を追加：本・リモコン・植物・クッション・キッチン小物・食器・靴など"]}, {"v": "4.04", "d": "2026-12-11", "items": ["壁紙を実寸UVで焼き直してモアレを抑えた"]}, {"v": "4.00–4.02", "d": "2026-12-11", "items": ["監視カメラ4台（押すたび切り替え）、手前の壁の透明化"]}, {"v": "3.97", "d": "2026-12-11", "items": ["部屋の作り込み：巾木・サッシ・ドア・キッチンの細部"]}, {"v": "3.94", "d": "2026-12-11", "items": ["カメラ4モード完成：人物／ドールハウス／監視カメラ／自由"]}, {"v": "3.92", "d": "2026-12-11", "items": ["全身モーションキャプチャの歩行・待機"]}, {"v": "3.87", "d": "2026-12-11", "items": ["実写の木床、扇風機の作り直し"]}, {"v": "2.82", "d": "2026-12-10", "items": ["勉強（Philabo）を生活アプリの勉強タブへ移植"]}, {"v": "2.70", "d": "2026-12-10", "items": ["お知らせ（期限・固定費）、買った→家計簿へ記録"]}, {"v": "2.4x–2.6x", "d": "2026-12-10", "items": ["家計簿：所持金→今買える物／今できること、固定費、可能性タブ"]}, {"v": "2.2x–2.3x", "d": "2026-12-10", "items": ["日記アプリを「生活」に改め、ホームにHuman Voyagerの部屋、7タブ構成"]}];
-function changelogHTML(){
-  let h='<div class="ntlog-h">更新履歴</div><div class="ntlog">';
-  APP_CHANGELOG.forEach(e=>{
-    h+='<div class="ntlog-ver"><b>v'+esc(e.v)+'</b><span>'+esc(e.d)+'</span></div><ul>'
-      +e.items.map(i=>'<li>'+esc(i)+'</li>').join('')+'</ul>';
-  });
-  return h+'</div>';
+const APP_CHANGELOG=[{"v": "4.44", "d": "2026-12-11", "items": ["天井（2階の床）の透明化を、ブロックごとの切り替えから滑らかなフェードに変更。視点が上がると手前からグラデーションで薄くなる"]}, {"v": "4.43", "d": "2026-12-11", "items": ["お知らせを図鑑と同じフォーマットにした：通知／更新履歴／更新予定のタブ、版カード、NEW、確認したボタン", "通知・更新履歴タブを2回連続でタップすると全開封（まとめて既読）"]}, {"v": "4.41", "d": "2026-12-11", "items": ["BGMの起動時自動再生を廃止。アプリを開いてもApple Musicの再生を止めない（BGMは音符ボタンを押した時だけ流れる）"]}, {"v": "4.40", "d": "2026-12-11", "items": ["お知らせに更新履歴を全部記録して表示するようにした"]}, {"v": "4.39", "d": "2026-12-11", "items": ["透明化は視点から全景を塞ぐ壁・壁際のものだけに修正。床と部屋の中の家具は消えない"]}, {"v": "4.36", "d": "2026-12-11", "items": ["BGM（Twin Peaksサントラ）をPremiumで開ける形にし、起動直後から裏で流れるようにした（音は最初のタップで出る）"]}, {"v": "4.34", "d": "2026-12-11", "items": ["BGMボタン追加：Twin Peaksサントラ7曲を公式YouTubeで再生"]}, {"v": "4.33", "d": "2026-12-11", "items": ["テレビが実際に映るようになった（ニュース／天気／自然／スポーツ／料理）", "スピーカー・本・クッション・コップ・観葉植物・キッチン棚・冷蔵庫をモデリングし直して写真テクスチャを貼った"]}, {"v": "4.32", "d": "2026-12-11", "items": ["物理の土台を統合：布のカーテン、日だまり、結露、衝突音の配線、状態の保存"]}, {"v": "4.31", "d": "2026-12-11", "items": ["物理演算 第1便：重力・衝突・摩擦・反発、扇風機と窓の風、水流、蒸気、埃"]}, {"v": "4.30", "d": "2026-12-11", "items": ["手前の遮蔽物を完全透明化（後に4.39で範囲を修正）", "写真テクスチャを強化、本に実在の書籍表紙、食器を立体化", "本／筆は置き場所から取って、使い終わったら置きに戻す", "吊り下げ照明の取り付け面を天井に密着"]}, {"v": "4.29", "d": "2026-12-11", "items": ["生活シミュレーション：テレビ・読書・食事・料理・冷蔵庫・窓・本棚・絵・ストレッチの9行動、時間帯で重みが変わる"]}, {"v": "4.28", "d": "2026-12-11", "items": ["階段と2階（同じ間取り・中身は空）を追加"]}, {"v": "4.27", "d": "2026-12-11", "items": ["照明と映像美：光の距離減衰、多方向の影、反射、ACESトーンマッピング", "座る向きをテレビ／テーブル正面に修正"]}, {"v": "4.26", "d": "2026-12-11", "items": ["吊り下げ照明のハロー、四角いクッション、キッチンの接地修正"]}, {"v": "4.25", "d": "2026-12-11", "items": ["小物の浮き・貫通を一掃、薄い布シェードに光が漏れる形"]}, {"v": "4.24", "d": "2026-12-11", "items": ["照明器具自体が光って見えるようにした"]}, {"v": "4.23", "d": "2026-12-11", "items": ["足音を実在サンプルに、座る動作、窓外の昼／夕／夜、カメラの重さ修正"]}, {"v": "4.22", "d": "2026-12-11", "items": ["トイレ小部屋と風呂場を仕切り、部屋の密度（絵・仕切り棚・イーゼル等）を追加"]}, {"v": "4.21", "d": "2026-12-11", "items": ["起動時の真っ黒バグを修正"]}, {"v": "4.20", "d": "2026-12-11", "items": ["初期値：自由カメラ・照明ON・解像度280px"]}, {"v": "4.19", "d": "2026-12-11", "items": ["元のグレーチェックのテーブルクロスを復元、ソファ・椅子のムラを保持"]}, {"v": "4.18", "d": "2026-12-11", "items": ["窓外の景色、エアコンを隅へ、鏡と窓の反射、ピンチの支点を指の位置に"]}, {"v": "4.16", "d": "2026-12-11", "items": ["家具を1.15倍、エジソン電球ペンダント、解像度スライダーとカメラボタンを部屋の下へ", "歩行が食卓で止まる不具合を修正"]}, {"v": "4.14", "d": "2026-12-11", "items": ["壁時計の針が現在時刻で動くようにした"]}, {"v": "4.12", "d": "2026-12-11", "items": ["全ての家具・小物に実写テクスチャ（ガラスと電球以外）"]}, {"v": "4.11", "d": "2026-12-11", "items": ["柔らかい影（PCFSoft）を戻した"]}, {"v": "4.06", "d": "2026-12-11", "items": ["家具を既製CC0モデルへ総入れ替え"]}, {"v": "4.05", "d": "2026-12-11", "items": ["生活用品を追加：本・リモコン・植物・クッション・キッチン小物・食器・靴など"]}, {"v": "4.04", "d": "2026-12-11", "items": ["壁紙を実寸UVで焼き直してモアレを抑えた"]}, {"v": "4.00–4.02", "d": "2026-12-11", "items": ["監視カメラ4台（押すたび切り替え）、手前の壁の透明化"]}, {"v": "3.97", "d": "2026-12-11", "items": ["部屋の作り込み：巾木・サッシ・ドア・キッチンの細部"]}, {"v": "3.94", "d": "2026-12-11", "items": ["カメラ4モード完成：人物／ドールハウス／監視カメラ／自由"]}, {"v": "3.92", "d": "2026-12-11", "items": ["全身モーションキャプチャの歩行・待機"]}, {"v": "3.87", "d": "2026-12-11", "items": ["実写の木床、扇風機の作り直し"]}, {"v": "2.82", "d": "2026-12-10", "items": ["勉強（Philabo）を生活アプリの勉強タブへ移植"]}, {"v": "2.70", "d": "2026-12-10", "items": ["お知らせ（期限・固定費）、買った→家計簿へ記録"]}, {"v": "2.4x–2.6x", "d": "2026-12-10", "items": ["家計簿：所持金→今買える物／今できること、固定費、可能性タブ"]}, {"v": "2.2x–2.3x", "d": "2026-12-10", "items": ["日記アプリを「生活」に改め、ホームにHuman Voyagerの部屋、7タブ構成"]}];
+/* 通知パネル (v4.43): 図鑑の通知画面（通知/更新履歴/更新予定タブ、版カード、
+   NEW、確認した）の型移植。中身は生活アプリのものだけ。
+   既読の規則も図鑑と同じ: 開いただけでは既読にならない。版カードを開くか
+   「確認した」を押すとその1件だけ NEW が消える。タブを2回連続でタップ
+   （表示中のタブをもう一度）で全開封（2026-12-11 本人、恒常ルール）。
+   初回だけ、最新版以外は既読として種まきする（図鑑 v27.4 と同じ）。 */
+const LS_CL_SEEN='life.changelogSeen', LS_NT_SEEN='life.notifSeen';
+let bellTab='notifs', changelogOpen={};
+function seenLoad(key){ try{ const d=JSON.parse(localStorage.getItem(key)||'null'); if(Array.isArray(d)) return d; }catch(e){} return null; }
+function seenSave(key,arr){ try{ localStorage.setItem(key, JSON.stringify(arr.slice(-300))); }catch(e){} }
+function changelogKey(e){ return String(e.v||'')+'|'+String(e.d||''); }
+function changelogSeen(){
+  let seen=seenLoad(LS_CL_SEEN);
+  if(!seen){ seen=APP_CHANGELOG.slice(1).map(changelogKey); seenSave(LS_CL_SEEN,seen); }
+  return seen;
 }
-async function openNotices(){
-  let h='<h3>お知らせ</h3>';
+function changelogUnseen(){ const set=new Set(changelogSeen()); return APP_CHANGELOG.filter(e=>!set.has(changelogKey(e))).length; }
+function changelogMarkSeen(k){ const seen=changelogSeen(); if(seen.indexOf(k)<0){ seen.push(k); seenSave(LS_CL_SEEN,seen); } }
+function fmtLogDate(d){ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||''); return m? m[1]+'年'+Number(m[2])+'月'+Number(m[3])+'日' : (d||''); }
+function renderUpdateList(){
+  const el=$('updatelist'); if(!el) return;
+  const seenSet=new Set(changelogSeen());
+  el.innerHTML=APP_CHANGELOG.map(e=>{
+    const k=changelogKey(e), open=!!changelogOpen[k], seen=seenSet.has(k);
+    return '<div class="uprow tap" data-ck="'+escA(k)+'" onclick="toggleChangelogDetail(\''+escA(k)+'\')">'
+      +'<div class="uphead"><span class="upv'+(e.v===APP_VERSION?' now':'')+'">v'+esc(e.v)+'</span>'
+      +'<span class="upat">'+esc(fmtLogDate(e.d))+'</span>'
+      +(e.v===APP_VERSION?'<span class="upat">（いまの版）</span>':'')
+      +(seen?'':'<span class="newtag inl">NEW</span>')
+      +(seen?'<span class="seenwrap" onclick="event.stopPropagation()"><button class="seenbtn done" disabled>確認済み</button></span>'
+            :'<span class="seenwrap" onclick="event.stopPropagation()"><button class="seenbtn" onclick="confirmChangelogEntry(\''+escA(k)+'\')">確認した</button></span>')
+      +'<span class="nexp'+(open?' open':'')+'">›</span></div>'
+      +(open?'<ul class="upnotes">'+e.items.map(i=>'<li>'+esc(i)+'</li>').join('')+'</ul>':'')
+      +'</div>';
+  }).join('');
+}
+function toggleChangelogDetail(k){
+  const was=!!changelogOpen[k];
+  changelogOpen={}; if(!was){ changelogOpen[k]=true; changelogMarkSeen(k); }
+  renderUpdateList(); refreshBellTabs();
+}
+function confirmChangelogEntry(k){ changelogMarkSeen(k); renderUpdateList(); refreshBellTabs(); }
+/* 更新予定: 生活アプリの予定だけ。版が決まっていないものは見出しをチップにする（図鑑と同じ形） */
+const APP_ROADMAP=[
+  {v:null,label:'物理の統合 第2・3便',lines:['人体の欲求（空腹・眠気・膀胱）で行動が選ばれる生活連携、匂い・埃・電気代の配線。','劣化・錆・カビ・虫などの長期変化と、注水・ろうそく・静電気などの小物物理。','ステージングでテスト済み。本体へ1便=1版で入れ、そのたび実機で確認する。']},
+  {v:null,label:'寝る・トイレ・飲む・掃除の行動',lines:['欲求と重み付けは用意済み。行動そのもの（ベッド／トイレ／シンク／掃除）を部屋に足す。']},
+  {v:null,label:'人物（ピカソ）',lines:['モデリングは君の目で確認しながら進める。全身ベースは条件付き合格、頭部と写真テクスチャが残っている。']},
+  {v:null,label:'カレンダーの入口',lines:['カレンダー画面はあるが入口がない。どこに置くか決まったら付ける。']},
+  {v:null,label:'ガチャ／ご褒美',lines:['中身の決め方が未定。決まったら設計する。']}
+];
+function renderRoadmapList(){
+  const el=$('roadmaplist'); if(!el) return;
+  el.innerHTML=APP_ROADMAP.map(e=>{
+    const chip=e.v?'<span class="upv">v'+esc(e.v)+'</span>':'<span class="upv">'+esc(e.label||'')+'</span>';
+    return '<div class="uprow"><div class="uphead">'+chip+(e.v&&e.label?'<span class="upat">'+esc(e.label)+'</span>':'')+'</div>'
+      +'<ul class="upnotes">'+(e.lines||[]).map(n=>'<li>'+esc(n)+'</li>').join('')+'</ul></div>';
+  }).join('');
+}
+function noticeItems(){
   const rows=[];
   if(!TodoDB){ try{ loadTodo(); }catch(e){} }
   if(TodoDB && TodoDB.todos){
     const today=todayStr();
     TodoDB.todos.filter(t=>!t.done && t.due && t.due<=today)
       .sort((a,b)=>a.due<b.due?-1:1).slice(0,5)
-      .forEach(t=>rows.push(noticeRow('期限', esc(t.title), t.due.slice(5).replace('-','/'))));
+      .forEach(t=>rows.push({key:'due|'+t.id+'|'+t.due, chip:'期限', body:esc(t.title), date:t.due.slice(5).replace('-','/')}));
   }
   try{
-    if(!mnFixedRecordedThisMonth() && new Date().getDate()>=25)
-      rows.push(noticeRow('家計簿', '今月の固定費がまだ記録されてない', ''));
+    if(!mnFixedRecordedThisMonth() && new Date().getDate()>=25){
+      const now=new Date();
+      rows.push({key:'fixed|'+now.getFullYear()+'-'+pad2(now.getMonth()+1), chip:'家計簿', body:'今月の固定費がまだ記録されてない', date:''});
+    }
   }catch(e){}
-  h+=rows.join('') || '<p class="mn-empty">新しいお知らせはない</p>';
-  h+=changelogHTML();
-  h+='<button class="sheetbtn" onclick="closeSheet()">閉じる</button>';
-  openSheet(h);
+  return rows;
 }
+function notifSeen(){ return seenLoad(LS_NT_SEEN)||[]; }
+function notifUnseen(){ const set=new Set(notifSeen()); return noticeItems().filter(r=>!set.has(r.key)).length; }
+function renderNotifList(){
+  const el=$('reqnotiflist'); if(!el) return;
+  const rows=noticeItems(), set=new Set(notifSeen());
+  el.innerHTML=rows.length? rows.map(r=>{
+    const seen=set.has(r.key);
+    return '<div class="uprow"><div class="uphead"><span class="ntchip">'+esc(r.chip)+'</span>'
+      +'<span class="ntbody">'+r.body+'</span>'
+      +(r.date?'<span class="ntdate">'+esc(r.date)+'</span>':'')
+      +(seen?'':'<span class="newtag inl">NEW</span>')
+      +(seen?'<span class="seenwrap"><button class="seenbtn done" disabled>確認済み</button></span>'
+            :'<span class="seenwrap"><button class="seenbtn" onclick="confirmNotif(\''+escA(r.key)+'\')">確認した</button></span>')
+      +'</div></div>';
+  }).join('') : '<p class="mn-empty">新しいお知らせはない</p>';
+}
+function confirmNotif(k){ const seen=notifSeen(); if(seen.indexOf(k)<0){ seen.push(k); seenSave(LS_NT_SEEN,seen); } renderNotifList(); refreshBellTabs(); }
+function bellBadge(n){ return n?'<span class="belldot">'+n+'</span>':''; }
+function refreshBellTabs(){
+  document.querySelectorAll('.ntseg button').forEach(b=>{
+    const oc=b.getAttribute('onclick')||'';
+    if(oc.indexOf("'notifs'")>=0) b.innerHTML='通知'+bellBadge(notifUnseen());
+    else if(oc.indexOf("'history'")>=0) b.innerHTML='更新履歴'+bellBadge(changelogUnseen());
+  });
+}
+function bellMarkAllRead(){
+  if(bellTab==='roadmap') return;
+  if(bellTab==='history'){ seenSave(LS_CL_SEEN, APP_CHANGELOG.map(changelogKey)); renderUpdateList(); }
+  else { const seen=notifSeen(); noticeItems().forEach(r=>{ if(seen.indexOf(r.key)<0) seen.push(r.key); }); seenSave(LS_NT_SEEN,seen); renderNotifList(); }
+  refreshBellTabs();
+}
+function setBellTab(t){
+  if(bellTab===t){ bellMarkAllRead(); return; } /* 表示中のタブをもう一度 = 全開封 */
+  bellTab=t; renderBellPanel();
+}
+function renderBellPanel(){
+  const h='<h3>通知</h3>'
+    +'<div class="ntseg" role="group" aria-label="通知と更新履歴">'
+    +'<button class="'+(bellTab==='notifs'?'on':'')+'" onclick="setBellTab(\'notifs\')">通知'+bellBadge(notifUnseen())+'</button>'
+    +'<button class="'+(bellTab==='history'?'on':'')+'" onclick="setBellTab(\'history\')">更新履歴'+bellBadge(changelogUnseen())+'</button>'
+    +'<button class="'+(bellTab==='roadmap'?'on':'')+'" onclick="setBellTab(\'roadmap\')">更新予定</button></div>'
+    +'<div id="reqnotiflist" class="ntlist"'+(bellTab==='notifs'?'':' style="display:none"')+'></div>'
+    +'<div id="updatelist" class="ntlist"'+(bellTab==='history'?'':' style="display:none"')+'></div>'
+    +'<div id="roadmaplist" class="ntlist"'+(bellTab==='roadmap'?'':' style="display:none"')+'></div>'
+    +'<button class="sheetbtn" onclick="closeSheet()">閉じる</button>';
+  openSheet(h);
+  if(bellTab==='notifs') renderNotifList();
+  else if(bellTab==='roadmap') renderRoadmapList();
+  else renderUpdateList();
+}
+async function openNotices(){ bellTab='notifs'; changelogOpen={}; renderBellPanel(); }
 function renderMoney(){
   if(!$('mnList')) return;
   mnRenderCats();
@@ -9646,7 +9773,7 @@ function renderHumor(){
    it; the 問いと作家 themes block files in below it. */
 
 </script>
-<script src="hv-physics.js?v=441"></script>
-<script src="hv-glb.js?v=441"></script>
+<script src="hv-physics.js?v=444"></script>
+<script src="hv-glb.js?v=444"></script>
 </body>
 </html>
