@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=333',function(){load('hv-human-b64.js?v=333',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=342',function(){load('hv-human-b64.js?v=342',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -43,12 +43,12 @@
       if(img) img.style.display='none';
       var pose=document.getElementById('hvPose'); if(pose) pose.textContent='部屋を歩いている';
     },undefined,function(e){console.warn('glb load failed',e);});
-    var yaw=0.45,pitch=0.3,R=6.5,drag=null;
+    var yaw=0.45,pitch=0.3,R=6.5,Rt=6.5,drag=null;
     var ptrs={};canvas.addEventListener('pointerdown',function(e){ptrs[e.pointerId]={x:e.clientX,y:e.clientY};drag={x:e.clientX,y:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);});
     canvas.addEventListener('pointermove',function(e){ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
       var ids=Object.keys(ptrs);
       if(ids.length===2){var a=ptrs[ids[0]],b=ptrs[ids[1]],d=Math.hypot(a.x-b.x,a.y-b.y);
-        if(pinchD)R=Math.max(1.6,Math.min(10,R*pinchD/d));pinchD=d;drag=null;return;}
+        if(pinchD)Rt=Math.max(1.6,Math.min(10,Rt*pinchD/d));pinchD=d;drag=null;return;}
       if(!drag)return;
       var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
       if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;
@@ -60,7 +60,7 @@
       if(pinch)R=Math.max(1.6,Math.min(7,R*pinch/d)); pinch=d;}},{passive:false});
     canvas.addEventListener('touchend',function(){pinch=null;});
     canvas.addEventListener('pointerup',function(e){delete ptrs[e.pointerId];pinchD=null;if(drag&&drag.moved)e.stopPropagation();drag=null;},true);canvas.addEventListener('pointercancel',function(e){delete ptrs[e.pointerId];pinchD=null;});
-    function frame(){
+    function frame(){R+=(Rt-R)*0.18;
       requestAnimationFrame(frame);
       var w=wrap.clientWidth,h=wrap.clientHeight; if(!w||!h)return;
       var iw=Math.max(160,Math.round(w/1.8)),ih=Math.max(120,Math.round(h/1.8));
