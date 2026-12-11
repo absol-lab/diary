@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=444',function(){load('hv-human-b64.js?v=444',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=446',function(){load('hv-human-b64.js?v=446',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -259,14 +259,14 @@
       });
       g.scene.updateMatrixWorld(true);
       window.__hvMeshes=[];
-      g.scene.traverse(function(o){if(o.isMesh&&/floor/i.test(o.name)&&o.material.map){o.material.map.wrapS=o.material.map.wrapT=THREE.RepeatWrapping;o.material.map.repeat.set(3,3);o.material.map.needsUpdate=true;}if(o.isMesh&&o.name.indexOf('lamp_shade')===0){o.material=new THREE.MeshBasicMaterial({color:0xffe2b0});}if(o.isMesh&&o.material.map){o.material.map.wrapS=o.material.map.wrapT=THREE.RepeatWrapping;o.material.map.needsUpdate=true;}if(o.isMesh){o.material=o.material.clone();
+      g.scene.traverse(function(o){if(o.isMesh&&/floor/i.test(o.name)&&o.material.map){o.material.map.wrapS=o.material.map.wrapT=THREE.RepeatWrapping;/* floor UV already baked to real scale; no extra repeat (read as black) */o.material.map.needsUpdate=true;}if(o.isMesh&&o.name.indexOf('lamp_shade')===0){o.material=new THREE.MeshBasicMaterial({color:0xffe2b0});}if(o.isMesh&&o.material.map){o.material.map.wrapS=o.material.map.wrapT=THREE.RepeatWrapping;o.material.map.needsUpdate=true;}if(o.isMesh){o.material=o.material.clone();
         o.geometry.computeBoundingBox();
         var c=new THREE.Vector3();o.geometry.boundingBox.getCenter(c);o.localToWorld(c);
         o.userData.center=c;
         var sz=new THREE.Vector3();o.geometry.boundingBox.getSize(sz);
         var ws=new THREE.Vector3();o.getWorldScale(ws);
         o.userData.radius=0.5*Math.hypot(sz.x*ws.x,sz.y*ws.y,sz.z*ws.z);
-        o.userData.size=new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()); // world bbox: raw geometry is int16-quantised, sz*ws is meaningless
+        o.userData.box=new THREE.Box3().setFromObject(o);o.userData.size=o.userData.box.getSize(new THREE.Vector3()); // world bbox: raw geometry is int16-quantised, sz*ws is meaningless
         window.__hvMeshes.push(o);}});
       g.scene.traverse(function(o){if(o.name==='Human')o.visible=false;});
       scene.add(g.scene);
@@ -300,6 +300,7 @@
         if(o.name.indexOf('wall2_slab')!==0&&o.name.indexOf('wall2_fascia')!==0)return;
         o.material.transparent=true;
         o.material.depthWrite=false;
+        o.castShadow=false; // ceiling never shadows the 1F floor
         o.renderOrder=1;
         o.material.onBeforeCompile=function(sh){
           sh.uniforms.uHvCeilDir=window.__hvCeilU.uHvCeilDir;
@@ -809,7 +810,7 @@
       //     cup (dining table). Support surfaces = tabletops + floor.
       var supports=[
         {x:-1.6,z:2.2,hw:0.62,hd:0.32,y:0.46},   // coffee table top
-        {x:-1.8,z:-1.4,hw:0.85,hd:0.53,y:0.87},  // dining top (1.15x)
+        {x:-1.8,z:-1.4,hw:0.85,hd:0.53,y:0.862}, // dining cloth top (measured)
         {x:0.85,z:0.72,hw:0.28,hd:0.28,y:0.66},  // side table
         {x:-3.2,z:-3.75,hw:2.0,hd:0.34,y:1.01}]; // kitchen counter
       function body(mesh,r,mass,rest,fric){
@@ -824,7 +825,7 @@
       block.castShadow=true;block.position.set(-1.85,0.49,2.15);block.rotation.y=0.4;
       var cup=new THREE.Mesh(new THREE.CylinderGeometry(0.042,0.036,0.095,14),
         new THREE.MeshStandardMaterial({color:0xe4ddcc,roughness:0.4}));
-      cup.castShadow=true;cup.position.set(-1.45,0.92,-1.15);
+      cup.castShadow=true;cup.position.set(-1.45,0.91,-1.15);
       var bodies=[body(ball,0.11,0.25,0.55,0.35),body(block,0.055,0.4,0.15,0.7),
                   body(cup,0.05,0.2,0.1,0.65)];
       window.__hvBodies=bodies;
@@ -1205,55 +1206,27 @@
           var rel=o.userData.center.clone().sub(camera.position),t=rel.dot(dir);
           var d=rel.sub(dir.clone().multiplyScalar(t)).length();
           var hide=false,c=o.userData.center;
-          // Transparency rule (user, 2026-12-11 23:11): hide ONLY what
-          // blocks the whole-room view from the current viewpoint --
-          // the foreground wall and wall-adjacent furniture/fixtures
-          // on the camera side. Furniture inside the room (sofa,
-          // dining, coffee table, divider, cushions...) NEVER hides,
-          // and neither does the floor (1F 'floor', 2F slab/fascia,
-          // rug, genkan tile, runner) in any mode.
-          // Wall-adjacent = mesh centre in the perimeter band
-          // (|x|>3.85 of +-5.5, |z|>3.0 of +-4.2): kitchen, fridge,
-          // bookshelf, TV cabinet/speakers, bath/toilet, stairs,
-          // window bench/curtains, clock, art, AC, doors, easel...
-          // Centre furniture sits well inside that band (sofa z=2.2,
-          // dining z=-1.4, divider x=2.95), so it can never qualify.
-          // Merged detail meshes spanning the room (books/plants
-          // detail_*) are exempt: hiding one would erase pieces all
-          // over the room, not just at the wall.
-          var sz2=o.userData.size||{x:0,z:0};
-          var mergedWide=(sz2.x>2.6&&sz2.z>1.0);
-          if(o.name==='floor'||o.name==='rug'||o.name==='genkan_tile'||o.name==='hall_runner'||
-             o.name.indexOf('sky_backdrop')===0||
-             o.name.indexOf('wall2_slab')===0||o.name.indexOf('wall2_fascia')===0){
-            hide=false; // 1F floor never fades; 2F slab/fascia fade smoothly in shader (above), never tile on/off
-          }else if(/^wall2_((nl|nr|nb|nt|s|e|w)([._]|$)|bath_|toilet_)/.test(o.name)){
-            // 2F walls only (not slab/fascia/guards/sash/glass):
-            // transparent when they come to the front of the view.
-            // Surveillance cams keep the 2F as their ceiling.
-            if(window.__hvMode!=='cam'){
-              var cl=Math.hypot(camera.position.x,camera.position.z)||1;
-              hide=((c.x*camera.position.x+c.z*camera.position.z)/cl>0.55);
-            }
-          }else if(/^(wall_[nsew]|bathwall|toilet_wall)/.test(o.name)){
-            hide=(window.__hvMode==='cam')?(t>0&&t<len&&d<2.5):(Math.abs(c.z)>Math.abs(c.x))?(camera.position.z*c.z>0&&Math.abs(camera.position.z)>Math.abs(c.z)-0.5):(camera.position.x*c.x>0&&Math.abs(camera.position.x)>Math.abs(c.x)-0.5);
-          }else if(!mergedWide&&window.__hvMode!=='cam'&&(Math.abs(c.x)>3.85||Math.abs(c.z)>3.0)){
-            // Wall-adjacent furniture/fixture: hide only on the
-            // camera side, where it blocks the panorama. Camera in
-            // or beyond the perimeter band (incl. the default free
-            // view at the room's edge) -> clear the foreground band,
-            // so fixtures never float where their wall vanished.
-            // Camera near the centre -> hide only what sits between
-            // camera & target.
-            // Only the wall band the mesh sits in counts, so the
-            // east-wall stairs don't half-vanish from due south and
-            // the west-wall TV/speakers stay in a south view.
-            var cl2=Math.hypot(camera.position.x,camera.position.z)||1;
-            var front=((Math.abs(c.x)>3.85)?c.x*camera.position.x/cl2:0)+
-                      ((Math.abs(c.z)>3.0)?c.z*camera.position.z/cl2:0);
-            var camOutside=(Math.abs(camera.position.x)>3.85||Math.abs(camera.position.z)>3.0);
-            hide=camOutside?(front>2.0):(front>0&&t>0&&t<len&&d<(o.userData.radius||0)+0.3);
+          // ONLY a wall segment that the camera->target sight line
+          // actually crosses may hide. Floor/furniture never enter
+          // this branch (names are an allowlist, not a denylist).
+          if(mode!=='cam'&&/^(wall_(nl|nr|nb|nt|s|e|w)|wall2_(nl|nr|nb|nt|s|e|w|bath_w|bath_div|bath_div2|bath_lintel|toilet_w|toilet_w2|toilet_s|toilet_lintel)|bathwall_(w|div|div2)|toilet_wall_(w|w2|s))$/.test(o.name)&&o.userData.box){
+            var ray=new THREE.Ray(camera.position,dir);
+            var hit=ray.intersectBox(o.userData.box,new THREE.Vector3());
+            if(hit){var ht=hit.distanceTo(camera.position);hide=ht>0.05&&ht<len-0.05;}
           }
+          // Transparency rule (user, 2026-12-11 23:11 + 23:25): hide
+          // ONLY the foreground wall that blocks the whole-room view
+          // from the current viewpoint. Furniture NEVER hides --
+          // centre or wall-adjacent -- and neither does the floor
+          // (1F 'floor', rug, genkan tile, runner) in any mode.
+          // 2F slab/fascia are the ceiling: smooth shader fade only.
+          // Furniture and floor NEVER hide (user, 2026-12-11 23:25:
+          // "still furniture and floor go transparent" -- the old
+          // wall-adjacent-furniture branch is abolished outright).
+          // Only wall meshes above may hide; every other mesh --
+          // centre or wall-adjacent furniture, fixtures, floor,
+          // rug, stairs, curtains, clock, art -- stays visible in
+          // every mode and from every viewpoint.
           o.userData.__faded=hide;
           o.visible=!hide;
         });
