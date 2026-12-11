@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=430',function(){load('hv-human-b64.js?v=430',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=431',function(){load('hv-human-b64.js?v=431',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -632,6 +632,357 @@
       window.__hvLife={activity:act.id,label:act.label,period:per};
       var pose=document.getElementById('hvPose');if(pose)pose.textContent=act.label;
     }
+    // ===== O章 物理演算・環境シミュレーション (v4.31) =====
+    // Shared environment state: every phenomenon reads/writes this one
+    // object (wind is a common parameter, not per-effect animation).
+    // Simplified physics (not a full engine): rigid bodies with gravity,
+    // friction, restitution and AABB/support collision; particle water
+    // and steam; vertex-displaced curtain/plant cloth. Distinguished
+    // from full simulation in the report to Shoma.
+    var ENV=window.__hvEnv={
+      wind:new THREE.Vector3(), windBase:new THREE.Vector3(0,0,0.12),
+      fan:{level:2,omega:0,yaw:0,pos:new THREE.Vector3(2.2,0.68,1.6),dir:new THREE.Vector3(0,0,1)},
+      windowOpen:0.35, ac:0.4,
+      temp:24.5,humidity:0.52,
+      kettle:{temp:32,heating:false},pot:{temp:30,heating:false},
+      sink:{level:0.02,faucet:0},bath:{level:0.0,temp:20,filling:false},
+      time:0};
+    window.__hvFanSet=function(l){ENV.fan.level=Math.max(0,Math.min(3,l|0));};
+    // wind field at a point: base breeze through window + fan jet cone
+    // (decays with distance, spreads) + AC downdraft near south wall.
+    function windAt(p,out){
+      out.copy(ENV.windBase).multiplyScalar(ENV.windowOpen);
+      var f=ENV.fan;
+      if(f.omega>0.5){
+        var dx=p.x-f.pos.x,dy=p.y-f.pos.y,dz=p.z-f.pos.z;
+        var along=dx*f.dir.x+dy*f.dir.y+dz*f.dir.z;
+        if(along>0&&along<6){
+          var px=dx-f.dir.x*along,py=dy-f.dir.y*along,pz=dz-f.dir.z*along;
+          var rad=0.22+along*0.16, d2=(px*px+py*py+pz*pz)/(rad*rad);
+          if(d2<2.5){
+            var s=(f.omega/38)*2.6*Math.exp(-d2*1.1)/(1+along*0.55);
+            out.x+=f.dir.x*s;out.y+=f.dir.y*s+Math.sin(ENV.time*7+p.x*3)*0.03*s;
+            out.z+=f.dir.z*s;
+          }
+        }
+      }
+      if(ENV.ac>0&&p.z>2.8&&p.x<-3.5){out.y-=ENV.ac*0.25;out.z-=ENV.ac*0.18;}
+      return out;
+    }
+    window.__hvWindAt=function(x,y,z){var v=windAt(new THREE.Vector3(x,y,z),new THREE.Vector3());return [v.x,v.y,v.z];};
+    var PHYS=null;
+    function physInit(){
+      if(PHYS||!window.__hvMeshes)return;
+      var byName={};
+      scene.traverse(function(o){if(o.name&&!byName[o.name])byName[o.name]=o;});
+      // soft round sprite texture for steam/dust
+      var cv=document.createElement('canvas');cv.width=cv.height=64;
+      var cx=cv.getContext('2d'),gr=cx.createRadialGradient(32,32,2,32,32,32);
+      gr.addColorStop(0,'rgba(255,255,255,0.85)');gr.addColorStop(0.55,'rgba(255,255,255,0.32)');
+      gr.addColorStop(1,'rgba(255,255,255,0)');cx.fillStyle=gr;cx.fillRect(0,0,64,64);
+      var softTex=new THREE.CanvasTexture(cv);
+      // --- rigid bodies: ball (floor), wooden block (coffee table),
+      //     cup (dining table). Support surfaces = tabletops + floor.
+      var supports=[
+        {x:-1.6,z:2.2,hw:0.62,hd:0.32,y:0.46},   // coffee table top
+        {x:-1.8,z:-1.4,hw:0.85,hd:0.53,y:0.87},  // dining top (1.15x)
+        {x:0.85,z:0.72,hw:0.28,hd:0.28,y:0.66},  // side table
+        {x:-3.2,z:-3.75,hw:2.0,hd:0.34,y:1.01}]; // kitchen counter
+      function body(mesh,r,mass,rest,fric){
+        scene.add(mesh);
+        return {m:mesh,r:r,mass:mass,rest:rest,fric:fric,
+          v:new THREE.Vector3(),av:new THREE.Vector3(),sleep:false};}
+      var ball=new THREE.Mesh(new THREE.SphereGeometry(0.11,18,14),
+        new THREE.MeshStandardMaterial({color:0xb8452e,roughness:0.55}));
+      ball.castShadow=true;ball.position.set(0.3,0.11,0.9);
+      var block=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.05,0.11),
+        new THREE.MeshStandardMaterial({color:0x9a6a3c,roughness:0.8}));
+      block.castShadow=true;block.position.set(-1.85,0.49,2.15);block.rotation.y=0.4;
+      var cup=new THREE.Mesh(new THREE.CylinderGeometry(0.042,0.036,0.095,14),
+        new THREE.MeshStandardMaterial({color:0xe4ddcc,roughness:0.4}));
+      cup.castShadow=true;cup.position.set(-1.45,0.92,-1.15);
+      var bodies=[body(ball,0.11,0.25,0.55,0.35),body(block,0.055,0.4,0.15,0.7),
+                  body(cup,0.05,0.2,0.1,0.65)];
+      window.__hvBodies=bodies;
+      // newspaper: light sheet the wind can slide/flutter on the dining table
+      var paper=byName['newspaper']||null,paperHome=null;
+      if(paper){paperHome=paper.position.clone();}
+      // --- curtain + plant cloth: clone geometry, displace vertices ---
+      var cloths=[];
+      ['curtain_l','curtain_r','potted_plant_02_leaves'].forEach(function(nm){
+        var o=byName[nm];if(!o||!o.isMesh)return;
+        o.geometry=o.geometry.clone();
+        var pos=o.geometry.attributes.position,base=new Float32Array(pos.array);
+        o.updateWorldMatrix(true,false);
+        var bb=new THREE.Box3().setFromObject(o);
+        cloths.push({o:o,base:base,minY:bb.min.y,maxY:bb.max.y,
+          amp:nm.indexOf('curtain')===0?0.16:0.05,phase:Math.random()*6});
+      });
+      var swayPlants=['shelf_plant','bench_plant','divider_plant'].map(function(nm){
+        return byName[nm];}).filter(Boolean);
+      swayPlants.forEach(function(o){o.userData.__rz=o.rotation.z;});
+      // --- steam particle pool (kettle / pot / bath / mug) ---
+      var steam=[];
+      for(var i=0;i<90;i++){
+        var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:softTex,
+          transparent:true,opacity:0,depthWrite:false,color:0xf4f6f8}));
+        sp.visible=false;scene.add(sp);
+        steam.push({sp:sp,life:0,max:1,v:new THREE.Vector3()});}
+      // --- water particle pool (faucet stream + splash + drips) ---
+      var WN=260,wPos=new Float32Array(WN*3),wVel=[];
+      for(var j=0;j<WN;j++){wPos[j*3+1]=-10;wVel.push(new THREE.Vector3());}
+      var wGeo=new THREE.BufferGeometry();
+      wGeo.setAttribute('position',new THREE.BufferAttribute(wPos,3));
+      var waterPts=new THREE.Points(wGeo,new THREE.PointsMaterial({
+        color:0x9fd4e8,size:0.016,transparent:true,opacity:0.85,depthWrite:false}));
+      waterPts.frustumCulled=false;scene.add(waterPts);
+      // sink + bath water surfaces (level rises/drains, gentle ripple)
+      function waterSurf(w,d,color){
+        var m=new THREE.Mesh(new THREE.PlaneGeometry(w,d,12,8),
+          new THREE.MeshStandardMaterial({color:color,transparent:true,
+            opacity:0.72,roughness:0.15,metalness:0.1}));
+        m.rotation.x=-Math.PI/2;m.visible=false;scene.add(m);return m;}
+      var sinkSurf=waterSurf(0.52,0.36,0x7fb8cc);
+      sinkSurf.position.set(-3.35,0.86,-3.72);
+      var bathSurf=waterSurf(1.35,0.58,0x86c2d4);
+      bathSurf.position.set(4.1,0.18,-3.5);
+      // dust motes drifting in the window light
+      var DN=70,dPos=new Float32Array(DN*3);
+      for(var k=0;k<DN;k++){dPos[k*3]=0.2+Math.random()*2;dPos[k*3+1]=0.4+Math.random()*2;
+        dPos[k*3+2]=-3.6+Math.random()*2.4;}
+      var dGeo=new THREE.BufferGeometry();
+      dGeo.setAttribute('position',new THREE.BufferAttribute(dPos,3));
+      var dust=new THREE.Points(dGeo,new THREE.PointsMaterial({map:softTex,
+        color:0xfff2d8,size:0.02,transparent:true,opacity:0.35,depthWrite:false}));
+      dust.frustumCulled=false;scene.add(dust);
+      PHYS={byName:byName,bodies:bodies,supports:supports,cloths:cloths,
+        swayPlants:swayPlants,steam:steam,steamAcc:0,
+        wPos:wPos,wVel:wVel,wGeo:wGeo,waterPts:waterPts,wHead:0,
+        sinkSurf:sinkSurf,bathSurf:bathSurf,dust:dust,dPos:dPos,dGeo:dGeo,
+        paper:paper,paperHome:paperHome,paperV:new THREE.Vector3(),
+        fanYaw:byName['fan_yaw'],fanRotor:byName['fan_rotor'],
+        kettle:byName['vintage_electric_kettle'],pot:byName['brass_pot_01'],
+        cycle:0};
+      window.__hvPhys=PHYS;
+    }
+    window.__hvPhysStep=function(dt){physStep(dt);};
+    var _wv=new THREE.Vector3(),_wv2=new THREE.Vector3();
+    function emitSteam(x,y,z,rate,dt,spread){
+      PHYS.steamAcc+=rate*dt;
+      while(PHYS.steamAcc>=1){PHYS.steamAcc-=1;
+        for(var i=0;i<PHYS.steam.length;i++){var s=PHYS.steam[i];
+          if(s.life>0)continue;
+          s.life=s.max=1.6+Math.random()*1.6;
+          s.sp.position.set(x+(Math.random()-0.5)*spread,y,z+(Math.random()-0.5)*spread);
+          s.v.set((Math.random()-0.5)*0.05,0.16+Math.random()*0.12,(Math.random()-0.5)*0.05);
+          s.sp.visible=true;break;}}
+    }
+    function emitWater(x,y,z,vx,vy,vz){
+      var i=PHYS.wHead;PHYS.wHead=(PHYS.wHead+1)%PHYS.wVel.length;
+      PHYS.wPos[i*3]=x;PHYS.wPos[i*3+1]=y;PHYS.wPos[i*3+2]=z;
+      PHYS.wVel[i].set(vx,vy,vz);
+    }
+    function physStep(dt){
+      if(dt>0.034){var n=Math.min(15,Math.ceil(dt/0.0167));
+        for(var si=0;si<n;si++)physStep(dt/n);return;}
+      if(!PHYS){physInit();if(!PHYS)return;}
+      dt=Math.min(dt,0.05);ENV.time+=dt;var t=ENV.time;
+      var act=(window.__hvLife&&(!window.__hvWalk||window.__hvWalk.actState==='doing'))
+        ?window.__hvLife.activity:null;
+      // ---- fan: spin-up / spin-down inertia + oscillation ----
+      var fan=ENV.fan,target=[0,14,24,38][fan.level];
+      fan.omega+=(target-fan.omega)*Math.min(1,dt*(target>fan.omega?0.55:0.28));
+      if(fan.omega>1)fan.yaw=Math.sin(t*0.55)*0.62;
+      fan.dir.set(Math.sin(fan.yaw),0.02,Math.cos(fan.yaw)).normalize();
+      if(PHYS.fanYaw)PHYS.fanYaw.rotation.y=fan.yaw;
+      if(PHYS.fanRotor)PHYS.fanRotor.rotation.z+=fan.omega*dt;
+      // fan level follows life: stronger when warm / painting, off at night sometimes
+      PHYS.cycle+=dt;
+      if(PHYS.cycle>45){PHYS.cycle=0;
+        var per=(window.__hvLife&&window.__hvLife.period)||'day';
+        fan.level=per==='night'?(Math.random()<0.5?0:1):(1+Math.floor(Math.random()*3));}
+      // window opens wider while he gazes out / morning airing
+      var winT=(act==='window')?1:(0.3+0.25*Math.sin(t*0.01));
+      ENV.windowOpen+=(winT-ENV.windowOpen)*Math.min(1,dt*0.25);
+      windAt(new THREE.Vector3(0,1.2,0),ENV.wind);
+      // ---- rigid bodies: gravity, wind drag, support/floor/wall/human ----
+      var human=window.__hvHuman;
+      PHYS.bodies.forEach(function(b){
+        var p=b.m.position;
+        windAt(p,_wv);
+        var dragK=(b.r>0.09?0.55:0.18)/b.mass*0.06;
+        b.v.x+=(_wv.x-b.v.x)*dragK*dt*8;
+        b.v.z+=(_wv.z-b.v.z)*dragK*dt*8;
+        b.v.y-=9.8*dt;
+        var prevY=p.y;
+        p.addScaledVector(b.v,dt);
+        // support surface under body
+        var floorY=b.r;
+        PHYS.supports.forEach(function(s){
+          if(Math.abs(p.x-s.x)<s.hw&&Math.abs(p.z-s.z)<s.hd&&prevY>=s.y+b.r-0.02)
+            floorY=Math.max(floorY,s.y+b.r);});
+        if(p.y<floorY){p.y=floorY;
+          if(b.v.y<-0.4)b.v.y=-b.v.y*b.rest;else b.v.y=0;
+          var fr=Math.max(0,1-b.fric*dt*3.2);
+          b.v.x*=fr;b.v.z*=fr;
+          // rolling rotation for the ball
+          if(b.r>0.09){b.m.rotation.x+=b.v.z*dt/b.r;b.m.rotation.z-=b.v.x*dt/b.r;}
+        }
+        // walls
+        if(p.x<-5.35+b.r){p.x=-5.35+b.r;b.v.x=Math.abs(b.v.x)*b.rest;}
+        if(p.x>5.35-b.r){p.x=5.35-b.r;b.v.x=-Math.abs(b.v.x)*b.rest;}
+        if(p.z<-4.0+b.r){p.z=-4.0+b.r;b.v.z=Math.abs(b.v.z)*b.rest;}
+        if(p.z>4.0-b.r){p.z=4.0-b.r;b.v.z=-Math.abs(b.v.z)*b.rest;}
+        // furniture AABB push-out (floor bodies only)
+        if(p.y<0.6)HV_RECTS.forEach(function(r){
+          var ox=p.x-r[0],oz=p.z-r[1];
+          if(Math.abs(ox)<r[2]+b.r&&Math.abs(oz)<r[3]+b.r){
+            if((r[2]+b.r-Math.abs(ox))<(r[3]+b.r-Math.abs(oz))){
+              p.x=r[0]+Math.sign(ox||1)*(r[2]+b.r);b.v.x*=-b.rest;}
+            else{p.z=r[1]+Math.sign(oz||1)*(r[3]+b.r);b.v.z*=-b.rest;}}});
+        // human kicks / nudges floor bodies
+        if(human&&p.y<0.6){
+          var hx=p.x-human.position.x,hz=p.z-human.position.z,hd=Math.hypot(hx,hz);
+          if(hd<0.34+b.r&&hd>0.001){
+            var push=(0.34+b.r-hd)*6;
+            b.v.x+=hx/hd*push*dt*8;b.v.z+=hz/hd*push*dt*8;
+            if(b.r>0.09)b.v.y+=push*dt*1.2;}}
+        b.sleep=(b.v.lengthSq()<0.0004&&p.y<=floorY+0.001);
+      });
+      // body-body collision (sphere approx)
+      for(var bi=0;bi<PHYS.bodies.length;bi++)for(var bj=bi+1;bj<PHYS.bodies.length;bj++){
+        var A=PHYS.bodies[bi],B=PHYS.bodies[bj];
+        _wv.subVectors(B.m.position,A.m.position);
+        var dd=_wv.length(),min=A.r+B.r;
+        if(dd>0.001&&dd<min){_wv.multiplyScalar(1/dd);
+          var rel=_wv2.subVectors(B.v,A.v).dot(_wv);
+          if(rel<0){var imp=-(1+0.4)*rel/(1/A.mass+1/B.mass);
+            A.v.addScaledVector(_wv,-imp/A.mass);
+            B.v.addScaledVector(_wv,imp/B.mass);}
+          A.m.position.addScaledVector(_wv,-(min-dd)/2);
+          B.m.position.addScaledVector(_wv,(min-dd)/2);}}
+      // newspaper slides / flutters under wind, friction holds it mostly
+      if(PHYS.paper&&PHYS.paperHome){
+        var pp=PHYS.paper.position;windAt(pp,_wv);
+        PHYS.paperV.x+=(_wv.x*0.9-PHYS.paperV.x)*dt*1.5;
+        PHYS.paperV.z+=(_wv.z*0.9-PHYS.paperV.z)*dt*1.5;
+        var sp=Math.hypot(PHYS.paperV.x,PHYS.paperV.z);
+        if(sp>0.55){pp.x+=PHYS.paperV.x*dt*0.25;pp.z+=PHYS.paperV.z*dt*0.25;
+          pp.x=Math.max(-2.55,Math.min(-1.05,pp.x));
+          pp.z=Math.max(-1.85,Math.min(-0.95,pp.z));}
+        PHYS.paper.rotation.z=Math.sin(t*6.3)*0.05*Math.min(1,sp);
+        PHYS.paper.rotation.x=Math.sin(t*5.1+1)*0.04*Math.min(1,sp);
+      }
+      // ---- curtain / plant cloth vertex displacement ----
+      PHYS.cloths.forEach(function(c){
+        var pos=c.o.geometry.attributes.position,arr=pos.array,base=c.base;
+        c.o.updateWorldMatrix(true,false);
+        var wp=new THREE.Vector3();c.o.getWorldPosition(wp);
+        windAt(wp,_wv);
+        var wmag=Math.min(1.6,_wv.length());
+        for(var i=0;i<pos.count;i++){
+          var bx=base[i*3],by=base[i*3+1],bz=base[i*3+2];
+          _wv2.set(bx,by,bz).applyMatrix4(c.o.matrixWorld);
+          var hFrac=1-Math.max(0,Math.min(1,(_wv2.y-c.minY)/Math.max(0.01,c.maxY-c.minY)));
+          var sway=Math.sin(t*2.4+c.phase+_wv2.x*4+_wv2.y*2)*0.35+0.65;
+          var amp=c.amp*hFrac*hFrac*wmag*sway;
+          // displace in world +z (into room) / wind dir, back to local approx
+          arr[i*3]=bx+_wv.x*amp*0.4;
+          arr[i*3+1]=by+Math.sin(t*3.1+c.phase+bx*6)*amp*0.12;
+          arr[i*3+2]=bz+amp*(0.6+_wv.z*0.4);
+        }
+        pos.needsUpdate=true;
+      });
+      PHYS.swayPlants.forEach(function(o,i){
+        var wp=new THREE.Vector3();o.getWorldPosition(wp);windAt(wp,_wv);
+        o.rotation.z=(o.userData.__rz||0)+
+          Math.sin(t*2.2+i*1.7)*0.03*Math.min(1.5,_wv.length()+0.25);});
+      // ---- heat / steam: kettle & pot heat while cooking, cool after ----
+      var cooking=(act==='kitchen');
+      [['kettle',-1.58,-3.56],['pot',-1.23,-3.84]].forEach(function(cfg){
+        var s=ENV[cfg[0]];
+        s.heating=cooking;
+        s.temp+=((s.heating?100:24)-s.temp)*Math.min(1,dt*(s.heating?0.045:0.012));
+        if(s.temp>55)emitSteam(cfg[1],1.22,cfg[2],(s.temp-55)/45*14,dt,0.09);
+      });
+      if(act==='eat'&&window.__hvProps&&window.__hvProps.mug)
+        emitSteam(window.__hvProps.mug.position.x,0.95,
+          window.__hvProps.mug.position.z,3.5,dt,0.05);
+      // bath fills slowly in the evening, steams, then drains
+      var per2=(window.__hvLife&&window.__hvLife.period)||'day';
+      ENV.bath.filling=(per2==='evening');
+      ENV.bath.level=Math.max(0,Math.min(1,ENV.bath.level+
+        (ENV.bath.filling?dt*0.008:-dt*0.004)));
+      ENV.bath.temp+=(((ENV.bath.level>0.1)?41:24)-ENV.bath.temp)*Math.min(1,dt*0.02);
+      PHYS.bathSurf.visible=ENV.bath.level>0.03;
+      if(PHYS.bathSurf.visible){
+        PHYS.bathSurf.position.y=0.16+ENV.bath.level*0.3;
+        var bp=PHYS.bathSurf.geometry.attributes.position;
+        for(var i2=0;i2<bp.count;i2++)
+          bp.setZ(i2,Math.sin(t*2.6+bp.getX(i2)*7+bp.getY(i2)*5)*0.004);
+        bp.needsUpdate=true;
+        if(ENV.bath.temp>36)emitSteam(4.1,PHYS.bathSurf.position.y+0.05,-3.5,7,dt,0.9);
+      }
+      // steam particles: rise, expand, drift with wind, fade
+      PHYS.steam.forEach(function(s){
+        if(s.life<=0)return;s.life-=dt;
+        if(s.life<=0){s.sp.visible=false;s.sp.material.opacity=0;return;}
+        windAt(s.sp.position,_wv);
+        s.v.x+=(_wv.x*0.75-s.v.x)*dt*1.4;
+        s.v.z+=(_wv.z*0.75-s.v.z)*dt*1.4;
+        s.v.y+=dt*0.05;
+        s.sp.position.addScaledVector(s.v,dt);
+        var age=1-s.life/s.max,sc=0.10+age*0.42;
+        s.sp.scale.set(sc,sc,1);
+        s.sp.material.opacity=0.34*Math.sin(Math.PI*Math.min(1,age));
+      });
+      // ---- faucet water: runs while cooking / fridge, sink level ----
+      var faucetT=(act==='kitchen')?1:0;
+      ENV.sink.faucet+=(faucetT-ENV.sink.faucet)*Math.min(1,dt*3);
+      if(ENV.sink.faucet>0.05){
+        var n=Math.round(ENV.sink.faucet*dt*220);
+        for(var wi=0;wi<n;wi++)
+          emitWater(-3.35+(Math.random()-0.5)*0.02,1.18,-3.86,
+            (Math.random()-0.5)*0.05,-0.6,0.28+Math.random()*0.06);
+        ENV.sink.level=Math.min(1,ENV.sink.level+dt*0.05*ENV.sink.faucet);
+      }else ENV.sink.level=Math.max(0.02,ENV.sink.level-dt*0.03);
+      PHYS.sinkSurf.visible=ENV.sink.level>0.04;
+      if(PHYS.sinkSurf.visible)PHYS.sinkSurf.position.y=0.84+ENV.sink.level*0.07;
+      // water particles: gravity, splash on sink surface
+      var surfY=PHYS.sinkSurf.visible?PHYS.sinkSurf.position.y:0.85;
+      for(var wj=0;wj<PHYS.wVel.length;wj++){
+        if(PHYS.wPos[wj*3+1]<-5)continue;
+        PHYS.wVel[wj].y-=9.8*dt;
+        PHYS.wPos[wj*3]+=PHYS.wVel[wj].x*dt;
+        PHYS.wPos[wj*3+1]+=PHYS.wVel[wj].y*dt;
+        PHYS.wPos[wj*3+2]+=PHYS.wVel[wj].z*dt;
+        if(PHYS.wPos[wj*3+1]<surfY&&PHYS.wVel[wj].y<0){
+          if(Math.random()<0.25){ // splash droplet bounces up
+            PHYS.wPos[wj*3+1]=surfY;
+            PHYS.wVel[wj].set((Math.random()-0.5)*0.5,0.5+Math.random()*0.6,
+              (Math.random()-0.5)*0.5);
+          }else PHYS.wPos[wj*3+1]=-10;
+        }
+      }
+      PHYS.wGeo.attributes.position.needsUpdate=true;
+      // dust motes drift with the wind field
+      for(var di=0;di<PHYS.dPos.length/3;di++){
+        _wv2.set(PHYS.dPos[di*3],PHYS.dPos[di*3+1],PHYS.dPos[di*3+2]);
+        windAt(_wv2,_wv);
+        PHYS.dPos[di*3]+=(_wv.x*0.35+Math.sin(t+di)*0.008)*dt;
+        PHYS.dPos[di*3+1]+=(Math.sin(t*0.7+di*2.1)*0.012-0.004)*dt;
+        PHYS.dPos[di*3+2]+=(_wv.z*0.35)*dt;
+        if(PHYS.dPos[di*3+1]<0.15||PHYS.dPos[di*3]>3.4||PHYS.dPos[di*3+2]>-0.6){
+          PHYS.dPos[di*3]=0.2+Math.random()*1.8;
+          PHYS.dPos[di*3+1]=0.6+Math.random()*1.9;
+          PHYS.dPos[di*3+2]=-3.7+Math.random()*0.8;}
+      }
+      PHYS.dGeo.attributes.position.needsUpdate=true;
+      // room temp/humidity respond to steam, bath, window
+      var steamSrc=(ENV.kettle.temp>70?1:0)+(ENV.bath.level>0.3?1:0);
+      ENV.humidity+=((0.5+steamSrc*0.09-ENV.windowOpen*0.06)-ENV.humidity)*dt*0.02;
+      ENV.temp+=((24.5+steamSrc*0.7-ENV.ac*1.2)-ENV.temp)*dt*0.01;
+    }
     var lastFrameMs=0,frameCount=0;
     function frame(){drawMap();frameCount++;
       var nowMs=performance.now(),dtF=lastFrameMs?Math.min(0.1,(nowMs-lastFrameMs)/1000):1/60;lastFrameMs=nowMs;
@@ -845,7 +1196,7 @@
       var _now=new Date(),_s=_now.getSeconds()+_now.getMilliseconds()/1000,_m=_now.getMinutes()+_s/60,_h=(_now.getHours()%12)+_m/60;
       if(window.__hvSkyPlanes&&window.__hvSkyMin!==_now.getMinutes()){window.__hvSkyMin=_now.getMinutes();window.__hvSkyUpdate();}
       scene.traverse(function(o){if(o.name==='clock_sec')o.rotation.z=-(_s/60)*Math.PI*2;if(o.name==='clock_min')o.rotation.z=-(_m/60)*Math.PI*2;if(o.name==='clock_hour')o.rotation.z=-(_h/12)*Math.PI*2;});
-      scene.traverse(function(o){if(o.name==='fan_rotor')o.rotation.z+=0.35;if(o.name==='fan_yaw')o.rotation.y=Math.sin(performance.now()/4000)*0.6;});
+      physStep(dtF);
       if(window.__hvReflectors)window.__hvReflectors.forEach(function(r){r.mesh.visible=r.src.visible&&!r.src.userData.__faded;});
       renderer.render(scene,camera);
     }
