@@ -95,6 +95,18 @@
         c.fillStyle='rgba(255,215,94,.45)';c.beginPath();c.moveTo(hx,hy);
         c.arc(hx,hy,16,a-0.5,a+0.5);c.closePath();c.fill();
         c.fillStyle='#ffd75e';c.beginPath();c.arc(hx,hy,3.5,0,7);c.fill();}}
+    window.__hvPath=function(sx,sz,gx,gz){
+      var R=[[0.8,2.2,0.7,1.1],[-1.6,2.2,0.8,0.5],[-5,2.2,0.5,0.9],[-5.1,-0.6,0.5,0.8],[-3.2,-3.75,2.1,0.6],[-0.6,-3.7,0.6,0.6],[-1.8,-1.4,1.0,0.7],[4.1,-3.5,1.0,0.6],[4.8,-1.6,0.5,0.6]];
+      function blocked(x,z){return R.some(function(r){return Math.abs(x-r[0])<r[2]+0.25&&Math.abs(z-r[1])<r[3]+0.25;});}
+      var step=0.4,open=[{x:sx,z:sz,g:0,f:0,p:null}],seen={};
+      function key(x,z){return Math.round(x/step)+','+Math.round(z/step);}
+      while(open.length){open.sort(function(a,b){return a.f-b.f;});var n=open.shift();
+        if(Math.hypot(n.x-gx,n.z-gz)<0.5){var path=[];while(n.p){path.unshift([n.x,n.z]);n=n.p;}path.push([gx,gz]);return path;}
+        if(seen[key(n.x,n.z)])continue;seen[key(n.x,n.z)]=1;
+        for(var a=0;a<8;a++){var nx=n.x+Math.cos(a*Math.PI/4)*step,nz=n.z+Math.sin(a*Math.PI/4)*step;
+          if(nx<-5||nx>5||nz<-3.7||nz>3.7||blocked(nx,nz))continue;
+          open.push({x:nx,z:nz,g:n.g+step,f:n.g+step+Math.hypot(nx-gx,nz-gz),p:n});}}
+      return [[gx,gz]];};
     function frame(){R+=(Rt-R)*0.18;drawMap();
       requestAnimationFrame(frame);
       var w=wrap.clientWidth,h=wrap.clientHeight; if(!w||!h)return;
@@ -119,9 +131,11 @@
         var t=performance.now()/1000;
         if(!window.__hvWalk)window.__hvWalk={x:0,z:0,tx:1,tz:0.5,wait:0,last:t};
         var W=window.__hvWalk,dt=Math.min(0.05,t-W.last);W.last=t;
+        if(W.path&&W.path.length){W.tx=W.path[0][0];W.tz=W.path[0][1];if(Math.hypot(W.tx-W.x,W.tz-W.z)<0.15)W.path.shift();}
         var dx=W.tx-W.x,dz=W.tz-W.z,dist=Math.hypot(dx,dz),moving=dist>0.05&&t>W.wait;
         if(moving){W.stuck=(W.stuck||0)+dt;if(W.stuck>2.5){W.stuck=0;W.tx=-2.6+Math.random()*5.2;W.tz=-1.9+Math.random()*3.8;}}else W.stuck=0;
-        if(dist<=0.05&&t>W.wait){W.wait=t+2+Math.random()*4;do{W.tx=-2.6+Math.random()*5.2;W.tz=-1.9+Math.random()*3.8;}while((Math.abs(W.tx-0.2)<1.3&&W.tz>0.2&&W.tz<1.6)||(Math.abs(W.tx-0.2)<0.9&&Math.abs(W.tz+0.25)<0.9)||(Math.abs(W.tx-0.2)<1.1&&W.tz<-0.9)||(W.tx<-1.5&&W.tz>1.4));}
+        if(dist<=0.05&&t>W.wait){W.wait=t+2+Math.random()*4;do{W.gx=-2.6+Math.random()*5.2;W.gz=-1.9+Math.random()*3.8;}while((Math.abs(W.gx-0.2)<1.3&&W.gz>0.2&&W.gz<1.6)||(Math.abs(W.gx-0.2)<0.9&&Math.abs(W.gz+0.25)<0.9)||(Math.abs(W.gx-0.2)<1.1&&W.gz<-0.9)||(W.gx<-1.5&&W.gz>1.4));
+          W.path=window.__hvPath(W.x,W.z,W.gx,W.gz);}
         if(moving){var v=1.09*dt,mx=dx/dist,mz=dz/dist;
           [[0.8,2.2,0.7,1.1],[-1.6,2.2,0.8,0.5],[-5,2.2,0.5,0.9],[-5.1,-0.6,0.5,0.8],[-3.2,-3.75,2.1,0.6],[-0.6,-3.7,0.6,0.6],[-1.8,-1.4,1.0,0.7],[4.1,-3.5,1.0,0.6],[4.8,-1.6,0.5,0.6]].forEach(function(r){
             var ox=W.x-r[0],oz=W.z-r[1],d=Math.hypot(ox/r[2],oz/r[3]);
