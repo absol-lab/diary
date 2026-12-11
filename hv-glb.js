@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=393',function(){load('hv-human-b64.js?v=393',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=394',function(){load('hv-human-b64.js?v=394',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -106,8 +106,8 @@
       var r=map.getBoundingClientRect();
       // undo CSS rotation (rotate(yaw)) around centre, then map px -> world
       var px=e.clientX-(r.left+r.width/2),py=e.clientY-(r.top+r.height/2);
-      var cs=Math.cos(-yaw),sn=Math.sin(-yaw);
-      var mx=(px*cs-py*sn)/r.width*110+55,my=(px*sn+py*cs)/r.height*84+42;
+      var myaw=window.__hvMapYaw||0,cs=Math.cos(-myaw),sn=Math.sin(-myaw);
+      var mx=(px*cs-py*sn)/map.offsetWidth*110+55,my=(px*sn+py*cs)/map.offsetHeight*84+42;
       var wx=Math.max(-5.5,Math.min(5.5,mx/110*11-5.5));
       var wz=Math.max(-4.2,Math.min(4.2,my/84*8.4-4.2));
       if(window.__hvMode!=='free')setMode('free');
@@ -139,7 +139,9 @@
     homeBtn.onclick=function(e){e.stopPropagation();setMode('lock');};
     wrap.appendChild(homeBtn);
     setMode('lock');
-    function drawMap(){var c=map.getContext('2d');c.clearRect(0,0,110,84);map.style.transform='rotate('+(yaw)+'rad)';
+    function drawMap(){var c=map.getContext('2d');c.clearRect(0,0,110,84);
+      var myaw=(window.__hvMode==='cam')?Math.atan2(camPos.x-camLook.x,camPos.z-camLook.z):yaw;
+      window.__hvMapYaw=myaw;map.style.transform='rotate('+(myaw)+'rad)';
       function X(x){return (x+5.5)/11*110}function Y(z){return (z+4.2)/8.4*84}
       c.strokeStyle='rgba(255,240,210,.8)';c.strokeRect(1,1,108,82);
       c.fillStyle='rgba(180,150,110,.9)';
