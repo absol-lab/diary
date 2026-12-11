@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=407',function(){load('hv-human-b64.js?v=407',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=408',function(){load('hv-human-b64.js?v=408',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -13,7 +13,7 @@
     scene.fog=new THREE.Fog(0x1a1410,6,14);
     var camera=new THREE.PerspectiveCamera(42,4/3,0.1,50);
     var amb=new THREE.AmbientLight(0xffffff,1.15);scene.add(amb);window.__hvLight=false;
-    var sun=new THREE.PointLight(0xffd9a8,0,0,0.9); sun.position.set(-4.7,1.55,-2.6); sun.castShadow=true; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
+    var sun=new THREE.PointLight(0xffd9a8,0,0,0.9); sun.position.set(-4.7,1.55,-2.6); sun.castShadow=false; sun.shadow.mapSize.set(1024,1024); scene.add(sun);
     
     var bin=atob(window.__HV_GLB_B64),bytes=new Uint8Array(bin.length);
     for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
