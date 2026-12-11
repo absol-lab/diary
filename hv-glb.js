@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=428',function(){load('hv-human-b64.js?v=428',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=429',function(){load('hv-human-b64.js?v=429',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -578,6 +578,39 @@
       while(tries<40&&((Math.abs(W.gx-0.2)<1.3&&W.gz>0.2&&W.gz<1.6)||(Math.abs(W.gx-0.2)<0.9&&Math.abs(W.gz+0.25)<0.9)||(Math.abs(W.gx-0.2)<1.1&&W.gz<-0.9)||(W.gx<-1.5&&W.gz>1.4)||
         HV_RECTS.some(function(r){return Math.abs(W.gx-r[0])<r[2]+0.35&&Math.abs(W.gz-r[1])<r[3]+0.35;})));
       W.path=window.__hvPath(W.x,W.z,W.gx,W.gz);}
+    // ---- P3 life simulation: purposeful activities by time of day ----
+    // ry: facing vector is (sin ry, cos ry); north(window/kitchen) = PI,
+    // west(TV/bookshelf) = -PI/2, south(easel) = 0.
+    var HV_ACTS=[
+      {id:'tv',label:'テレビを見ている',seat:0,dur:[25,50],tv:true,w:{morning:1,day:2,evening:6,night:4}},
+      {id:'read',label:'本を読んでいる',seat:0,dur:[25,45],prop:'book',gesture:'read',w:{morning:2,day:4,evening:4,night:2}},
+      {id:'eat',label:'食卓で食事をしている',seat:1,dur:[20,35],prop:'mug',w:{morning:6,day:3,evening:6,night:0.5}},
+      {id:'kitchen',label:'キッチンで料理をしている',ax:-3.0,az:-2.75,ry:Math.PI,dur:[18,30],gesture:'stir',w:{morning:6,day:4,evening:6,night:0.5}},
+      {id:'fridge',label:'冷蔵庫を開けている',ax:-0.6,az:-2.8,ry:Math.PI,dur:[6,10],gesture:'reach',w:{morning:3,day:3,evening:3,night:1}},
+      {id:'window',label:'窓の外を見ている',ax:1.2,az:-3.3,ry:Math.PI,dur:[12,25],gesture:'gaze',w:{morning:4,day:3,evening:4,night:2}},
+      {id:'bookshelf',label:'本棚で本を探している',ax:-4.3,az:-0.6,ry:-Math.PI/2,dur:[10,18],gesture:'reach',w:{morning:1,day:4,evening:3,night:0.5}},
+      {id:'paint',label:'イーゼルで絵を描いている',ax:3.35,az:2.7,ry:0,dur:[25,45],gesture:'paint',w:{morning:2,day:6,evening:3,night:0.5}},
+      {id:'stretch',label:'ストレッチをしている',ax:-0.4,az:0.4,ry:Math.PI/3,dur:[10,16],gesture:'stretch',w:{morning:6,day:2,evening:1,night:0}}
+    ];
+    function hvPeriod(){var h=(window.__hvSkyHour!==undefined)?window.__hvSkyHour
+        :(new Date().getHours()+new Date().getMinutes()/60);
+      return h<5?'night':h<10?'morning':h<17?'day':h<22?'evening':'night';}
+    function pickActivity(W,t){
+      if(Math.random()<0.15){W.act=null;W.actState=null;pickGoal(W);return;}
+      var per=hvPeriod(),pool=HV_ACTS.filter(function(a){
+        return a.seat===undefined||(window.__hvActs&&window.__hvActs.sit);});
+      var tot=0;pool.forEach(function(a){tot+=a.w[per]*(W.lastAct===a.id?0.15:1);});
+      var r=Math.random()*tot,act=pool[0];
+      for(var i=0;i<pool.length;i++){r-=pool[i].w[per]*(W.lastAct===pool[i].id?0.15:1);
+        if(r<=0){act=pool[i];break;}}
+      W.act=act;W.lastAct=act.id;
+      W.actDur=act.dur[0]+Math.random()*(act.dur[1]-act.dur[0]);
+      if(act.seat!==undefined){var st=HV_SEATS[act.seat];W.seat=st;W.sitState='go';
+        W.actState='go';W.gx=st.ax;W.gz=st.az;W.path=window.__hvPath(W.x,W.z,st.ax,st.az);}
+      else{W.actState='go';W.gx=act.ax;W.gz=act.az;W.path=window.__hvPath(W.x,W.z,act.ax,act.az);}
+      window.__hvLife={activity:act.id,label:act.label,period:per};
+      var pose=document.getElementById('hvPose');if(pose)pose.textContent=act.label;
+    }
     var lastFrameMs=0,frameCount=0;
     function frame(){drawMap();frameCount++;
       var nowMs=performance.now(),dtF=lastFrameMs?Math.min(0.1,(nowMs-lastFrameMs)/1000):1/60;lastFrameMs=nowMs;
@@ -674,10 +707,10 @@
         if(W.path&&W.path.length){W.tx=W.path[0][0];W.tz=W.path[0][1];if(Math.hypot(W.tx-W.x,W.tz-W.z)<0.15)W.path.shift();}
         var dx=W.tx-W.x,dz=W.tz-W.z,dist=Math.hypot(dx,dz),moving=dist>0.05&&t>W.wait&&W.sitState!=='sitting'&&W.sitState!=='seated'&&W.sitState!=='standing';
         if(W.sitState==='sitting'){var k=Math.min(1,(t-W.sitT)/1.67);W.x=W.fromX+(W.seat.sx-W.fromX)*k;W.z=W.fromZ+(W.seat.sz-W.fromZ)*k;
-          if(k>=1){W.sitState='seated';W.sitUntil=t+8+Math.random()*14;}}
+          if(k>=1){W.sitState='seated';W.actState='doing';W.sitUntil=t+(W.actDur||8+Math.random()*14);}}
         else if(W.sitState==='seated'&&t>W.sitUntil){W.sitState='standing';W.sitT=t;W.fromX=W.x;W.fromZ=W.z;}
         else if(W.sitState==='standing'){var k2=Math.min(1,(t-W.sitT)/1.67);W.x=W.fromX+(W.seat.ax-W.fromX)*k2;W.z=W.fromZ+(W.seat.az-W.fromZ)*k2;
-          if(k2>=1){W.sitState=null;W.wait=t+1;pickGoal(W);}}
+          if(k2>=1){W.sitState=null;W.act=null;W.actState=null;W.wait=t+1;pickActivity(W,t);}}
         // Stuck = trying to move but net displacement stays tiny (push-out
         // pinning against furniture). Rescue by dropping the path and
         // picking a fresh goal -- the old code only replaced tx/tz, which
@@ -685,13 +718,14 @@
         if(moving){
           if(W.ax===undefined||Math.hypot(W.x-W.ax,W.z-W.az)>0.35){W.ax=W.x;W.az=W.z;W.stuckSince=t;W.stuck=0;}
           else{W.stuck=t-(W.stuckSince===undefined?t:W.stuckSince);
-            if(W.stuck>2.5){W.stuck=0;W.stuckSince=t;W.ax=W.x;W.az=W.z;W.path=null;pickGoal(W);}}
+            if(W.stuck>2.5){W.stuck=0;W.stuckSince=t;W.ax=W.x;W.az=W.z;W.path=null;W.sitState=null;W.act=null;W.actState=null;pickGoal(W);}}
         }else{W.stuck=0;W.stuckSince=t;}
         if(W.sitState==='go'&&dist<=0.08&&t>W.wait){W.sitState='sitting';W.sitT=t;W.fromX=W.x;W.fromZ=W.z;}
-        else if(dist<=0.05&&t>W.wait&&!W.sitState){W.wait=t+2+Math.random()*4;
-          if(Math.random()<0.35&&window.__hvActs&&window.__hvActs.sit){var st=HV_SEATS[Math.floor(Math.random()*HV_SEATS.length)];
-            W.seat=st;W.sitState='go';W.gx=st.ax;W.gz=st.az;W.path=window.__hvPath(W.x,W.z,st.ax,st.az);}
-          else pickGoal(W);}
+        else if(W.actState==='doing'&&!W.sitState&&t>W.actUntil){
+          W.act=null;W.actState=null;W.wait=t+1+Math.random()*2;pickActivity(W,t);}
+        else if(dist<=0.05&&t>W.wait&&!W.sitState){
+          if(W.actState==='go'&&W.act){W.actState='doing';W.actUntil=t+W.actDur;W.wait=W.actUntil;}
+          else{W.wait=t+1.5+Math.random()*3;pickActivity(W,t);}}
         if(moving){var v=1.12*dt,mx=dx/dist,mz=dz/dist;
           HV_RECTS.forEach(function(r){
             var ox=W.x-r[0],oz=W.z-r[1],d=Math.hypot(ox/r[2],oz/r[3]);
@@ -724,7 +758,7 @@
             src.playbackRate.value=0.94+Math.random()*0.12;
             g.gain.value=0.22;src.connect(g);g.connect(AC.destination);src.start();}}catch(e){}}
         window.__hvHuman.position.set(x,0,z);
-        window.__hvHuman.rotation.y=(W.sitState==='sitting'||W.sitState==='seated'||W.sitState==='standing')?W.seat.ry:Math.atan2(b[0]-a[0],b[1]-a[1]);
+        window.__hvHuman.rotation.y=(W.sitState==='sitting'||W.sitState==='seated'||W.sitState==='standing')?W.seat.ry:(W.actState==='doing'&&W.act&&W.act.ry!==undefined)?W.act.ry:Math.atan2(b[0]-a[0],b[1]-a[1]);
         if(window.__hvMixer&&window.__hvActs){
           var want=W.sitState==='sitting'?'sit':W.sitState==='seated'?'sit_idle':W.sitState==='standing'?'stand':moving?'walk':'idle';
           if((want==='sit'||want==='stand')&&window.__hvActs[want]){window.__hvActs[want].setLoop(THREE.LoopOnce);window.__hvActs[want].clampWhenFinished=true;}
@@ -733,7 +767,37 @@
             next.reset().setEffectiveWeight(1).play();
             if(prev)prev.crossFadeTo(next,0.35,false);
             window.__hvCur=want;}
-          window.__hvMixer.update(dt);}
+          window.__hvMixer.update(dt);
+          // P3: gesture overlay + props + TV screen while doing an activity
+          var doing=(W.actState==='doing'&&W.act),tt=performance.now()/1000,B=window.__hvBones;
+          if(doing&&B.upperarm_r){var g=W.act.gesture;
+            if(g==='stir'){B.upperarm_r.rotation.x+=-0.7+Math.sin(tt*2.2)*0.15;B.upperarm_r.rotation.z+=Math.cos(tt*2.2)*0.15;}
+            else if(g==='paint'){B.upperarm_r.rotation.x+=-0.8+Math.sin(tt*1.7)*0.25;B.upperarm_r.rotation.z+=Math.sin(tt*0.9)*0.1;}
+            else if(g==='reach'){B.upperarm_r.rotation.x+=-1.0+Math.sin(tt*0.9)*0.2;}
+            else if(g==='read'){B.upperarm_r.rotation.x+=-0.55;B.upperarm_l.rotation.x+=-0.55;if(B.head)B.head.rotation.x+=0.35;}
+            else if(g==='stretch'){var sw=Math.sin(tt*0.8)*0.5;B.upperarm_r.rotation.z+=-2.4+sw;B.upperarm_l.rotation.z+=2.4-sw;}
+            else if(g==='gaze'){if(B.head)B.head.rotation.y+=Math.sin(tt*0.4)*0.25;}
+            if(W.act.id==='tv'&&B.head)B.head.rotation.y+=Math.sin(tt*0.3)*0.12;}
+          if(!window.__hvProps){window.__hvProps={};
+            var bk=new THREE.Group();
+            var cover=new THREE.Mesh(new THREE.BoxGeometry(0.26,0.34,0.035),new THREE.MeshStandardMaterial({color:0x7a4a3a,roughness:0.8}));
+            var pages=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.32,0.04),new THREE.MeshStandardMaterial({color:0xf2ead8,roughness:0.9}));
+            bk.add(cover);bk.add(pages);bk.visible=false;scene.add(bk);window.__hvProps.book=bk;
+            var mg=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.04,0.1,12),new THREE.MeshStandardMaterial({color:0xd8d2c4,roughness:0.5}));
+            mg.visible=false;scene.add(mg);window.__hvProps.mug=mg;
+            var tvM=(window.__hvMeshes||[]).filter(function(o){return o.name==='television_02';})[0];
+            if(tvM){var c=tvM.userData.center;
+              var scr=new THREE.Mesh(new THREE.PlaneGeometry(0.95,0.6),new THREE.MeshBasicMaterial({color:0xbfd4e6}));
+              scr.position.set(c.x+0.30,c.y+0.05,c.z);scr.rotation.y=Math.PI/2;scr.visible=false;
+              scene.add(scr);window.__hvProps.tv=scr;}}
+          var P=window.__hvProps,ry2=window.__hvHuman.rotation.y;
+          var fx2=Math.sin(ry2),fz2=Math.cos(ry2),seated=(W.sitState==='seated');
+          ['book','mug'].forEach(function(k){var pr=P[k];if(!pr)return;
+            pr.visible=!!(doing&&W.act.prop===k);
+            if(pr.visible){pr.position.set(W.x+fx2*0.34,seated?0.78:1.05,W.z+fz2*0.34);
+              pr.rotation.set(k==='book'?-0.5:0,ry2,0);}});
+          if(P.tv){P.tv.visible=!!(doing&&W.act.tv);
+            if(P.tv.visible)P.tv.material.color.setHSL(0.58+Math.sin(tt*0.7)*0.08,0.35,0.55+Math.sin(tt*7.3)*0.06+Math.sin(tt*2.1)*0.05);}}
       }
       var _now=new Date(),_s=_now.getSeconds()+_now.getMilliseconds()/1000,_m=_now.getMinutes()+_s/60,_h=(_now.getHours()%12)+_m/60;
       if(window.__hvSkyPlanes&&window.__hvSkyMin!==_now.getMinutes()){window.__hvSkyMin=_now.getMinutes();window.__hvSkyUpdate();}
