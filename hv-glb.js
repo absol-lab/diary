@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=423',function(){load('hv-human-b64.js?v=423',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=424',function(){load('hv-human-b64.js?v=424',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -162,6 +162,29 @@
       return mesh;
     }
 
+    // Lamp glow: shade/bulb/filament swap to unlit bright material when
+    // lighting is on (emissive alone looked dull). Called on toggle AND
+    // after the GLB loads, because the default-on toggle fires before
+    // the async GLB parse finishes.
+    window.__hvApplyLampGlow=function(){
+      scene.traverse(function(o){
+        if(!o.isMesh||!o.material)return;
+        var mn=o.material.name||'';
+        var glow=/^lamp($|\.|_bulb|_filament)/.test(mn)||o.name.indexOf('lamp_shade')===0||o.name.indexOf('lamp_pendant')===0&&o.name.indexOf('neck')<0||o.name.indexOf('lamp_filament')===0;
+        if(!glow&&!o.userData.__lampOrig)return;
+        if(window.__hvLight){
+          if(!o.userData.__lampOrig)o.userData.__lampOrig=o.material;
+          if(!o.userData.__lampGlow){
+            var fil=/filament/.test(mn)||/filament/.test(o.name);
+            o.userData.__lampGlow=new THREE.MeshBasicMaterial({color:fil?0xffc266:0xffe6b0,fog:false});
+            o.userData.__lampGlow.transparent=true;
+          }
+          o.material=o.userData.__lampGlow;
+        }else if(o.userData.__lampOrig){
+          o.material=o.userData.__lampOrig;
+        }
+      });
+    };
     var bin=atob(window.__HV_GLB_B64),bytes=new Uint8Array(bin.length);
     for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
     new THREE.GLTFLoader().parse(bytes.buffer,'',function(g){
@@ -178,6 +201,7 @@
         o.userData.center=c;window.__hvMeshes.push(o);}});
       g.scene.traverse(function(o){if(o.name==='Human')o.visible=false;});
       scene.add(g.scene);
+      window.__hvApplyLampGlow();
       // collect the 3 sky planes (materials already cloned above)
       window.__hvSkyPlanes={};
       g.scene.traverse(function(o){
@@ -386,8 +410,8 @@
       lightBtn.setAttribute('aria-pressed',window.__hvLight?'true':'false');
       lightBtn.style.background=window.__hvLight?'rgba(150,110,50,.85)':'rgba(20,16,12,.72)';
       lightBtn.style.color=window.__hvLight?'#ffe9b8':'#f0e2c8';
-      if(window.__hvLight){amb.intensity=0.14;amb.color.set(0xffe0b8);sun.intensity=0.8;window.__hvBounce.intensity=0.35;scene.traverse(function(o){if(o.isMesh&&/lamp/i.test(o.name)&&o.material&&o.material.emissive){o.material.emissive.set(0xffc978);o.material.emissiveIntensity=1.2;}});}
-      else{amb.intensity=1.15;amb.color.set(0xffffff);sun.intensity=0;window.__hvBounce.intensity=0;scene.traverse(function(o){if(o.isMesh&&/lamp/i.test(o.name)&&o.material&&o.material.emissive){o.material.emissive.set(0x000000);o.material.emissiveIntensity=1;}});}};
+      if(window.__hvLight){amb.intensity=0.14;amb.color.set(0xffe0b8);sun.intensity=0.8;window.__hvBounce.intensity=0.35;window.__hvApplyLampGlow();}
+      else{amb.intensity=1.15;amb.color.set(0xffffff);sun.intensity=0;window.__hvBounce.intensity=0;window.__hvApplyLampGlow();}};
     bar.appendChild(lightBtn);
     setMode('free');lightBtn.onclick({stopPropagation:function(){}});
     // ---- internal resolution slider (below the room) ----
