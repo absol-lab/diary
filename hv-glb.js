@@ -63,7 +63,7 @@
         window.__hvMeshes.forEach(function(o){
           var rel=o.userData.center.clone().sub(camera.position),t=rel.dot(dir);
           var d=rel.sub(dir.clone().multiplyScalar(t)).length();
-          var hide=(t>0.2&&t<len-0.3&&d<0.9);
+          var hide=false;
           if(o.name.indexOf('wall_')===0){
             var c=o.userData.center;
             hide=(Math.abs(c.z)>Math.abs(c.x))?(camera.position.z*c.z>0):(camera.position.x*c.x>0);
@@ -76,19 +76,20 @@
         if(!window.__hvWalk)window.__hvWalk={x:0,z:0,tx:1,tz:0.5,wait:0,last:t};
         var W=window.__hvWalk,dt=Math.min(0.05,t-W.last);W.last=t;
         var dx=W.tx-W.x,dz=W.tz-W.z,dist=Math.hypot(dx,dz),moving=dist>0.05&&t>W.wait;
-        if(dist<=0.05&&t>W.wait){W.wait=t+2+Math.random()*4;W.tx=-2.4+Math.random()*4.8;W.tz=-1.6+Math.random()*3.2;}
+        if(dist<=0.05&&t>W.wait){W.wait=t+2+Math.random()*4;do{W.tx=-2.6+Math.random()*5.2;W.tz=-1.9+Math.random()*3.8;}while((Math.abs(W.tx-0.2)<1.3&&W.tz>0.2&&W.tz<1.6)||(Math.abs(W.tx-0.2)<0.9&&Math.abs(W.tz+0.25)<0.9)||(Math.abs(W.tx-0.2)<1.1&&W.tz<-0.9)||(W.tx<-1.5&&W.tz>1.4));}
         if(moving){var v=0.55*dt;W.x+=dx/dist*v;W.z+=dz/dist*v;}
         var x=W.x,z=W.z,b=[W.tx,W.tz],a=[W.x,W.z];
         window.__hvPhase=(window.__hvPhase||0)+(moving?dt*5.2:0);t=window.__hvPhase;
         window.__hvHuman.position.set(x,Math.abs(Math.sin(t*5.2))*0.008-0.015,z);
         window.__hvHuman.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);
         var sw=Math.sin(t*5.2)*0.42,B=window.__hvBones;
+        function rotZ(bone,ang){if(!bone)return;var q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),ang);bone.quaternion.multiply(q);}
         function rot(bone,ang){if(!bone)return;
           var q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),ang);
           bone.quaternion.copy(bone.userData.restQ||(bone.userData.restQ=bone.quaternion.clone())).multiply(q);}
         rot(B.thigh_l,sw);rot(B.thigh_r,-sw);
         rot(B.calf_l,Math.max(0,-Math.sin(t*5.2))*0.7);rot(B.calf_r,Math.max(0,Math.sin(t*5.2))*0.7);
-        rot(B.upperarm_l,-sw*0.6);rot(B.upperarm_r,sw*0.6);
+        rot(B.upperarm_l,-sw*0.6);rot(B.upperarm_r,sw*0.6);rotZ(B.upperarm_l,0.95);rotZ(B.upperarm_r,-0.95);
       }
       renderer.render(scene,camera);
     }
