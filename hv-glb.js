@@ -87,8 +87,11 @@
       c.fillStyle='rgba(180,150,110,.9)';
       [[0.8,-2.2,0.8,1.8],[-1.6,-2.2,1.2,0.6],[-5,-2.2,0.5,1.4],[-5.1,0.6,0.5,1.2],[-3.2,3.75,3.8,0.7],[-0.6,3.7,0.65,0.65],[-1.8,1.4,1.5,0.9],[4.1,3.5,1.6,0.75],[4.8,1.6,0.42,0.7],[2.2,-1.6,0.3,0.3]].forEach(function(r){
         c.fillRect(X(r[0]-r[2]/2),Y(r[1]-r[3]/2),r[2]/11*110,r[3]/8.4*84);});
-      if(window.__hvHuman){c.fillStyle='#ffd75e';c.beginPath();
-        c.arc(X(window.__hvHuman.position.x),Y(window.__hvHuman.position.z),3.5,0,7);c.fill();}}
+      if(window.__hvHuman){var hx=X(window.__hvHuman.position.x),hy=Y(window.__hvHuman.position.z),ry=window.__hvHuman.rotation.y;
+        var fx=Math.sin(ry),fz=Math.cos(ry),a=Math.atan2(fz,fx);
+        c.fillStyle='rgba(255,215,94,.45)';c.beginPath();c.moveTo(hx,hy);
+        c.arc(hx,hy,16,a-0.5,a+0.5);c.closePath();c.fill();
+        c.fillStyle='#ffd75e';c.beginPath();c.arc(hx,hy,3.5,0,7);c.fill();}}
     function frame(){R+=(Rt-R)*0.18;drawMap();
       requestAnimationFrame(frame);
       var w=wrap.clientWidth,h=wrap.clientHeight; if(!w||!h)return;
