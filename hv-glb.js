@@ -68,6 +68,19 @@
     var map=document.createElement('canvas');map.width=110;map.height=84;
     map.style.cssText='position:absolute;right:14px;top:14px;background:rgba(20,16,12,.72);border-radius:0;pointer-events:none;z-index:5;width:45px;height:35px';
     wrap.appendChild(map);
+    var bar=document.createElement('div');
+    bar.style.cssText='position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;z-index:6';
+    [['人物','lock'],['ドールハウス','doll'],['監視カメラ','cam'],['自由','free']].forEach(function(m){
+      var b=document.createElement('button');b.textContent=m[0];
+      b.style.cssText='flex:1;padding:8px 2px;font-size:12px;border-radius:8px;border:1px solid rgba(255,240,210,.35);background:rgba(20,16,12,.72);color:#f0e2c8';
+      b.onclick=function(e){e.stopPropagation();window.__hvMode=m[1];
+        if(m[1]==='doll'){Rt=11;pitch=0.85;tx=0;tz=0;}
+        if(m[1]==='lock'){Rt=4.5;pitch=0.3;}
+        if(m[1]==='free'){Rt=6.5;}
+        [].forEach.call(bar.children,function(c){c.style.background='rgba(20,16,12,.72)';});
+        b.style.background='rgba(150,110,50,.85)';};
+      bar.appendChild(b);});
+    wrap.appendChild(bar);window.__hvMode='lock';
     function drawMap(){var c=map.getContext('2d');c.clearRect(0,0,110,84);map.style.transform='rotate('+(-yaw)+'rad)';
       function X(x){return (x+5.5)/11*110}function Y(z){return (z+4.2)/8.4*84}
       c.strokeStyle='rgba(255,240,210,.8)';c.strokeRect(1,1,108,82);
