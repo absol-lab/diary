@@ -20,7 +20,7 @@
     new THREE.GLTFLoader().parse(bytes.buffer,'',function(g){
       g.scene.traverse(function(o){
         if(o.isMesh){o.material.flatShading=true;o.castShadow=true;o.receiveShadow=true;
-          if(o.material.map){o.material.map.magFilter=THREE.NearestFilter;o.material.map.minFilter=THREE.NearestFilter;}}
+          if(o.material.map){o.material.map.magFilter=THREE.LinearFilter;o.material.map.minFilter=THREE.LinearMipmapLinearFilter;o.material.map.anisotropy=4;}}
       });
       g.scene.updateMatrixWorld(true);
       window.__hvMeshes=[];
@@ -34,7 +34,7 @@
       for(var j=0;j<hb.length;j++)hbytes[j]=hb.charCodeAt(j);
       new THREE.GLTFLoader().parse(hbytes.buffer,'',function(hg){
         hg.scene.traverse(function(o){if(o.isMesh){o.material.flatShading=true;o.castShadow=true;o.receiveShadow=true;
-          if(o.material.map){o.material.map.magFilter=THREE.NearestFilter;o.material.map.minFilter=THREE.NearestFilter;}}});
+          if(o.material.map){o.material.map.magFilter=THREE.LinearFilter;o.material.map.minFilter=THREE.LinearMipmapLinearFilter;o.material.map.anisotropy=4;}}});
         window.__hvHuman=hg.scene; window.__hvBones={};
         if(hg.animations&&hg.animations.length){window.__hvMixer=new THREE.AnimationMixer(hg.scene);window.__hvActs={};
           hg.animations.forEach(function(c){window.__hvActs[c.name]=window.__hvMixer.clipAction(c);});
