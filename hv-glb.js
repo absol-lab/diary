@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=419',function(){load('hv-human-b64.js?v=419',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=420',function(){load('hv-human-b64.js?v=420',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -346,12 +346,12 @@
       if(window.__hvLight){amb.intensity=0.14;amb.color.set(0xffe0b8);sun.intensity=0.8;window.__hvBounce.intensity=0.35;scene.traverse(function(o){if(o.isMesh&&/lamp/i.test(o.name))o.material.emissive&&o.material.emissive.set(0xffc978);o.material.emissiveIntensity=1.2;});}
       else{amb.intensity=1.15;amb.color.set(0xffffff);sun.intensity=0;window.__hvBounce.intensity=0;scene.traverse(function(o){if(o.isMesh&&/lamp/i.test(o.name))o.material.emissive&&o.material.emissive.set(0x000000);});}};
     bar.appendChild(lightBtn);
-    setMode('lock');
+    setMode('free');lightBtn.onclick({stopPropagation:function(){}});
     // ---- internal resolution slider (below the room) ----
     // resW = internal render width in px; height follows the room aspect.
     // Default keeps the previous look (display width / 1.15); choice is remembered.
     var resW=320;
-    try{var savedRes=parseInt(localStorage.getItem('diaryStandalone.hvRes.v1'),10);
+    try{var savedRes=280;
       if(savedRes>=120&&savedRes<=800)resW=savedRes;
       else if(wrap.clientWidth)resW=Math.max(120,Math.min(800,Math.round(wrap.clientWidth/1.15/10)*10));}catch(e){}
     var resSlider=document.getElementById('hvRes'),resVal=document.getElementById('hvResVal');
