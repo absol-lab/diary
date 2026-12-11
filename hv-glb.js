@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=433',function(){load('hv-human-b64.js?v=433',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=434',function(){load('hv-human-b64.js?v=434',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -518,6 +518,52 @@
       if(window.__hvLight){amb.intensity=0.06;amb.color.set(0xf2e4cc);sun.intensity=0.70;window.__hvBounces[0].intensity=0.14;window.__hvBounces[1].intensity=0.10;window.__hvBounces[2].intensity=0.07;window.__hvPendants[0].intensity=0.55;window.__hvPendants[1].intensity=0.50;window.__hvLight2.intensity=0.60;window.__hvApplyWindowLight();window.__hvApplyLampGlow();}
       else{amb.intensity=1.15;amb.color.set(0xffffff);sun.intensity=0;window.__hvBounces.forEach(function(b){b.intensity=0;});window.__hvPendants[0].intensity=0;window.__hvPendants[1].intensity=0;window.__hvLight2.intensity=0;window.__hvApplyWindowLight();window.__hvEnvDirty=true;window.__hvApplyLampGlow();}};
     bar.appendChild(lightBtn);
+
+    // ---- BGM: Twin Peaks soundtrack via official YouTube (Warner/Rhino Topic) ----
+    // No audio is copied into the app; playback is YouTube's own player (visible,
+    // per YouTube terms). Track IDs verified as label-provided Topic uploads:
+    // Twin Peaks Theme / Laura Palmer's Theme / Love Theme / The Bookhouse Boys
+    // (Warner 1990), Best Friends (Warner 1992), Half Heart (Rhino 2007),
+    // The Fireman (Rhino 2017).
+    var BGM_IDS=['Z30zg9a5M5k','woUt7wPe8Ow','JwHwyejd-vk','rQrVeoiebWs','DZ4S0UPavSk','DkxIywVRykM','ot-6xlS803E'];
+    var bgmBtn=document.createElement('button');
+    bgmBtn.title='BGM Twin Peaks';bgmBtn.setAttribute('aria-label','BGM Twin Peaks サントラ');
+    bgmBtn.setAttribute('aria-pressed','false');
+    bgmBtn.style.cssText='position:relative;flex:none;width:42px;height:34px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid rgba(255,240,210,.35);background:rgba(20,16,12,.72);color:#f0e2c8;-webkit-touch-callout:none;user-select:none';
+    bgmBtn.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+    var bgmPanel=null,bgmFrame=null,bgmOn=false;
+    function bgmSetVol(){try{if(bgmFrame&&bgmFrame.contentWindow){
+      bgmFrame.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[35]}),'https://www.youtube-nocookie.com');
+      bgmFrame.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'https://www.youtube-nocookie.com');}}catch(e){}}
+    bgmBtn.onclick=function(e){e.stopPropagation();bgmOn=!bgmOn;
+      bgmBtn.setAttribute('aria-pressed',bgmOn?'true':'false');
+      bgmBtn.style.background=bgmOn?'rgba(150,110,50,.85)':'rgba(20,16,12,.72)';
+      bgmBtn.style.color=bgmOn?'#ffe9b8':'#f0e2c8';
+      if(bgmOn){
+        if(!bgmPanel){bgmPanel=document.createElement('div');
+          bgmPanel.style.cssText='margin-top:8px;border-radius:10px;overflow:hidden;background:#0d0a08;border:1px solid rgba(255,240,210,.25)';
+          var cap=document.createElement('div');
+          cap.textContent='BGM — Twin Peaks サントラ（Angelo Badalamenti／YouTube公式音源）　鳴らない時はプレイヤーをタップ';
+          cap.style.cssText='padding:6px 10px;font-size:11px;letter-spacing:.04em;color:#c9b18a';
+          bgmFrame=document.createElement('iframe');
+          bgmFrame.title='Twin Peaks soundtrack BGM (YouTube)';
+          bgmFrame.setAttribute('allow','autoplay; encrypted-media; picture-in-picture');
+          bgmFrame.setAttribute('allowfullscreen','');
+          bgmFrame.style.cssText='display:block;width:100%;height:200px;border:0';
+          bgmFrame.onload=function(){setTimeout(bgmSetVol,600);setTimeout(bgmSetVol,1800);};
+          bgmPanel.appendChild(cap);bgmPanel.appendChild(bgmFrame);
+          bar.parentNode.insertBefore(bgmPanel,bar.nextSibling);}
+        bgmPanel.style.display='block';
+        if(!bgmFrame.src){bgmFrame.src='https://www.youtube-nocookie.com/embed/'+BGM_IDS[0]+
+          '?autoplay=1&loop=1&playlist='+BGM_IDS.join(',')+'&rel=0&playsinline=1&enablejsapi=1';}
+        else bgmSetVol();
+        window.__hvBgm='on';
+      }else{
+        try{if(bgmFrame&&bgmFrame.contentWindow)bgmFrame.contentWindow.postMessage(
+          JSON.stringify({event:'command',func:'pauseVideo',args:[]}),'https://www.youtube-nocookie.com');}catch(err){}
+        if(bgmPanel)bgmPanel.style.display='none';
+        window.__hvBgm='off';}};
+    bar.appendChild(bgmBtn);
     setMode('free');lightBtn.onclick({stopPropagation:function(){}});
     // ---- internal resolution slider (below the room) ----
     // resW = internal render width in px; height follows the room aspect.
