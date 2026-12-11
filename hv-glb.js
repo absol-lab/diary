@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=397',function(){load('hv-human-b64.js?v=397',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=398',function(){load('hv-human-b64.js?v=398',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -48,7 +48,7 @@
     },undefined,function(e){console.warn('glb load failed',e);});
     // ---- camera 4 modes (P1) ----
     // lock: follow human, orbit around human / doll: fixed overview of whole home
-    // cam: fixed area cameras, auto-switch / free: independent pan+orbit+zoom
+    // cam: 4 fixed corner cameras, button press cycles / free: independent pan+orbit+zoom
     var yaw=0.45,pitch=0.3,R=6.5,tx=0.2,tz=0.2;            // current (rendered)
     var yawT=0.45,pitchT=0.3,Rt=4.5,txT=0.2,tzT=0.2;        // targets (lerped)
     var camPos=new THREE.Vector3(3,2.5,5),camLook=new THREE.Vector3(0.2,0.85,0.2);
@@ -61,20 +61,16 @@
     var RCLAMP={lock:[1.6,7],doll:[8,13],free:[1.6,10],cam:[0,0]};
     var PCLAMP={lock:[-0.1,1.1],doll:[0.5,1.2],free:[-0.1,1.1],cam:[0,0]};
     window.__hvMode='lock';
-    // fixed surveillance cameras: [name, pos, look] -- inside room corners, furniture never hidden
+    // fixed surveillance cameras at the room's 4 corners (walls x+-5.5, z+-4.2):
+    // [name, pos, look] -- inset from corner, looking diagonally across the room.
+    // Walls stay visible and furniture is never hidden in this mode.
     var CAMS=[
-      ['living', new THREE.Vector3(4.9,2.55,3.9),  new THREE.Vector3(-1.2,0.75,2.0)],
-      ['dining', new THREE.Vector3(1.8,2.55,0.9),  new THREE.Vector3(-2.6,0.75,-2.4)],
-      ['bath',   new THREE.Vector3(1.6,2.55,-0.4), new THREE.Vector3(4.6,0.65,-2.9)],
-      ['entry',  new THREE.Vector3(-4.9,2.55,3.9), new THREE.Vector3(3.2,0.75,0.8)]
+      ['SE', new THREE.Vector3(5.0,2.6,3.7),   new THREE.Vector3(-1.0,0.7,-0.7)],
+      ['SW', new THREE.Vector3(-5.0,2.6,3.7),  new THREE.Vector3(1.0,0.7,-0.7)],
+      ['NW', new THREE.Vector3(-5.0,2.6,-3.7), new THREE.Vector3(1.0,0.7,0.7)],
+      ['NE', new THREE.Vector3(5.0,2.6,-3.7),  new THREE.Vector3(-1.0,0.7,0.7)]
     ];
-    var camIdx=0,camCand=-1,camCandSince=0,camLastSwitch=0;
-    function areaOf(x,z){
-      if(x>2.6&&z<-0.6)return 2;            // bath / toilet (NE)
-      if(z<-0.4&&x<2.6)return 1;            // kitchen / dining (N)
-      if(x>2.6)return 3;                    // entrance side (E/SE)
-      return 0;                             // living (S/W)
-    }
+    var camIdx=0;
     var drag=null,ptrs={},pinch=null,pinchD=null,pinchM=null;
     canvas.addEventListener('pointerdown',function(e){ptrs[e.pointerId]={x:e.clientX,y:e.clientY};drag={x:e.clientX,y:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);});
     canvas.addEventListener('pointermove',function(e){ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
@@ -124,14 +120,16 @@
         if(m==='doll'){txT=0;tzT=0;}
         if(m==='free'){txT=st.tx;tzT=st.tz;}
         if(m==='lock'&&window.__hvHuman){txT=window.__hvHuman.position.x;tzT=window.__hvHuman.position.z;}}
-      if(m==='cam'){camCand=-1;camLastSwitch=performance.now()/1000;}
       Object.keys(modeBtns).forEach(function(k){
         modeBtns[k].style.background=(k===m)?'rgba(150,110,50,.85)':'rgba(20,16,12,.72)';});
+      if(modeBtns.cam)modeBtns.cam.textContent=(m==='cam')?('監視カメラ '+(camIdx+1)+'/4'):'監視カメラ';
     }
     [['人物','lock'],['ドールハウス','doll'],['監視カメラ','cam'],['自由','free']].forEach(function(m){
       var b=document.createElement('button');b.textContent=m[0];
       b.style.cssText='flex:1;padding:8px 2px;font-size:12px;border-radius:8px;border:1px solid rgba(255,240,210,.35);background:rgba(20,16,12,.72);color:#f0e2c8;-webkit-touch-callout:none;user-select:none';
-      b.onclick=function(e){e.stopPropagation();setMode(m[1]);};
+      b.onclick=function(e){e.stopPropagation();
+        if(m[1]==='cam'&&window.__hvMode==='cam'){camIdx=(camIdx+1)%CAMS.length;setMode('cam');}
+        else setMode(m[1]);};
       modeBtns[m[1]]=b;bar.appendChild(b);});
     wrap.appendChild(bar);
     var homeBtn=document.createElement('button');homeBtn.textContent='人物へ';
@@ -175,13 +173,6 @@
       var mode=window.__hvMode,now=performance.now()/1000;
       if(mode==='lock'&&window.__hvHuman){txT=window.__hvHuman.position.x;tzT=window.__hvHuman.position.z;}
       if(mode==='doll'){txT=0;tzT=0;}
-      if(mode==='cam'&&window.__hvHuman){
-        var ar=areaOf(window.__hvHuman.position.x,window.__hvHuman.position.z);
-        if(ar!==camIdx){
-          if(ar!==camCand){camCand=ar;camCandSince=now;}
-          else if(now-camCandSince>1.2&&now-camLastSwitch>4){camIdx=ar;camCand=-1;camLastSwitch=now;}
-        }else camCand=-1;
-      }
       // smooth current -> target (angle-aware yaw)
       var dy=((yawT-yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;
       yaw+=dy*0.14;pitch+=(pitchT-pitch)*0.14;R+=(Rt-R)*0.14;
