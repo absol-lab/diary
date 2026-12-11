@@ -161,6 +161,7 @@
             window.__hvCur=want;}
           window.__hvMixer.update(dt);}
       }
+      scene.traverse(function(o){if(o.name==='fan_rotor')o.rotation.z+=0.35;if(o.name==='fan_yaw')o.rotation.y=Math.sin(performance.now()/4000)*0.6;});
       renderer.render(scene,camera);
     }
     frame();
