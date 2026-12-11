@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.30">
+<meta name="app-version" content="3.31">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -1004,6 +1004,7 @@
   .mn-do-row .mn-do-price { color: var(--muted); flex: 0 0 auto; font-size: calc(var(--fs) * .88); }
   .mn-do-row.top { font-weight: 700; }
 
+#view-home,#view-home *{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important}
 </style>
 <style>
 /* 人間的魅力（図鑑アプリ v5.82.283 から移植、生活のテーマ変数に合わせてスコープ化） */
@@ -3793,7 +3794,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='3.30';
+const APP_VERSION='3.31';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
