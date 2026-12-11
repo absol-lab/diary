@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=416',function(){load('hv-human-b64.js?v=416',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=417',function(){load('hv-human-b64.js?v=417',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -144,10 +144,6 @@
         if(m[1]==='cam'&&window.__hvMode==='cam'){camIdx=(camIdx+1)%CAMS.length;setMode('cam');}
         else setMode(m[1]);};
       modeBtns[m[1]]=b;bar.appendChild(b);});
-    var homeBtn=document.createElement('button');homeBtn.textContent='人物へ';
-    homeBtn.style.cssText='position:absolute;left:8px;top:8px;z-index:6;padding:6px 10px;font-size:12px;border-radius:8px;border:1px solid rgba(255,240,210,.35);background:rgba(20,16,12,.72);color:#f0e2c8;-webkit-touch-callout:none;user-select:none';
-    homeBtn.onclick=function(e){e.stopPropagation();setMode('lock');};
-    wrap.appendChild(homeBtn);
     var lightBtn=document.createElement('button');lightBtn.textContent='照明オフ';
     lightBtn.style.cssText='flex:1;padding:8px 2px;font-size:12px;border-radius:8px;border:1px solid rgba(255,240,210,.35);background:rgba(20,16,12,.72);color:#f0e2c8;-webkit-touch-callout:none;user-select:none';
     lightBtn.onclick=function(e){e.stopPropagation();window.__hvLight=!window.__hvLight;
