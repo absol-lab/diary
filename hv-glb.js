@@ -24,7 +24,7 @@
       });
       g.scene.updateMatrixWorld(true);
       window.__hvMeshes=[];
-      g.scene.traverse(function(o){if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;
+      g.scene.traverse(function(o){if(o.isMesh&&o.material.map){o.material.map.wrapS=o.material.map.wrapT=THREE.RepeatWrapping;o.material.map.needsUpdate=true;}if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;
         o.geometry.computeBoundingBox();
         var c=new THREE.Vector3();o.geometry.boundingBox.getCenter(c);o.localToWorld(c);
         o.userData.center=c;window.__hvMeshes.push(o);}});
