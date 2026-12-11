@@ -1,8 +1,31 @@
 (function(){
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
-  function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=447',function(){load('hv-human-b64.js?v=447',init);});});});
+  function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;s.onerror=cb;document.head.appendChild(s);}
+  // Room/human arrive as binary GLB fetched in parallel from <head>
+  // (window.__hvPreload). The old base64 scripts remain only as a fallback
+  // if the .glb fetch fails. Scene renders as soon as it is ready; the
+  // human joins when its download/parse finishes.
+  var sceneBuf=null,pending=2;
+  function ready(){if(--pending===0)init();}
+  function b64Fallback(src,key){
+    return new Promise(function(res,rej){
+      load(src,function(){
+        try{var bin=atob(window[key]),bytes=new Uint8Array(bin.length);
+          for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+          res(bytes.buffer);}catch(e){rej(e);}
+      });
+    });
+  }
+  var av=window.__hvAssetV||'447';
+  var pre=window.__hvPreload||{};
+  var sceneP=(pre.scene||Promise.reject(new Error('no preload')))
+    .catch(function(){return b64Fallback('hv-scene-b64.js?v='+av,'__HV_GLB_B64');});
+  var humanP=(pre.human||Promise.reject(new Error('no preload')))
+    .catch(function(){return b64Fallback('hv-human-b64.js?v='+av,'__HV_HUMAN_B64');});
+  sceneP.then(function(buf){sceneBuf=buf;ready();})
+        .catch(function(e){console.warn('scene load failed',e);});
+  load('three.min.js?v=1',function(){load('GLTFLoader.js?v=1',ready);});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -249,9 +272,7 @@
       }
       if(window.__hvLampHalos)window.__hvLampHalos.forEach(function(sp){sp.visible=!!window.__hvLight;});
     };
-    var bin=atob(window.__HV_GLB_B64),bytes=new Uint8Array(bin.length);
-    for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
-    new THREE.GLTFLoader().parse(bytes.buffer,'',function(g){
+    new THREE.GLTFLoader().parse(sceneBuf,'',function(g){
       g.scene.traverse(function(o){
         if(o.isMesh){o.material.flatShading=true;o.castShadow=!/lamp/i.test(o.name);o.receiveShadow=true;
           if(o.name.indexOf('sky_backdrop')===0){o.castShadow=false;o.receiveShadow=false;o.material.fog=false;}
@@ -283,42 +304,23 @@
       if(window.__hvSkyPlanes.day&&window.__hvSkyPlanes.dusk&&window.__hvSkyPlanes.night)
         window.__hvSkyUpdate();
       else window.__hvSkyPlanes=null;
-      // Ceiling (2F slab/fascia) smooth fade (user 2026-12-11 23:24):
-      // NOT tile-by-tile on/off. Alpha is a continuous function of
-      // world position projected onto the camera direction, computed
-      // per-fragment, so the slab dissolves in a smooth gradient
-      // toward the viewer instead of popping block by block.
-      // Strength (0..1) is driven per-frame from camera height:
-      // camera below the slab -> solid ceiling; camera rises above
-      // it (dollhouse/free) -> foreground slab fades away so the
-      // 1F panorama is not blocked. The 1F floor never fades.
-      window.__hvCeilU={uHvCeilDir:{value:new THREE.Vector2(0,1)},
-                        uHvCeilStrength:{value:0}};
+      // Ceiling (2F slab/fascia): SIMPLE opacity fade only.
+      // Rebuilt 2026-12-12: the per-fragment shader fade is gone.
+      // Slab meshes get their own cloned material (clone happened
+      // above for every mesh) and only their opacity changes.
+      // The 1F floor is forced opaque and never touched here.
+      window.__hvCeilMeshes=[];
       window.__hvCeilStrength=0;
       g.scene.traverse(function(o){
         if(!o.isMesh)return;
+        if(o.name==='floor'){o.material.transparent=false;o.material.opacity=1;o.material.depthWrite=true;o.visible=true;return;}
         if(o.name.indexOf('wall2_slab')!==0&&o.name.indexOf('wall2_fascia')!==0)return;
+        o.material=o.material.clone();
         o.material.transparent=true;
-        o.material.depthWrite=false;
-        o.castShadow=false; // ceiling never shadows the 1F floor
-        o.renderOrder=1;
-        o.material.onBeforeCompile=function(sh){
-          sh.uniforms.uHvCeilDir=window.__hvCeilU.uHvCeilDir;
-          sh.uniforms.uHvCeilStrength=window.__hvCeilU.uHvCeilStrength;
-          sh.vertexShader='varying vec3 vHvWorld;\n'+sh.vertexShader.replace(
-            '#include <project_vertex>',
-            '#include <project_vertex>\n vHvWorld=(modelMatrix*vec4(transformed,1.0)).xyz;');
-          sh.fragmentShader=('varying vec3 vHvWorld;\n'+
-            'uniform vec2 uHvCeilDir;\nuniform float uHvCeilStrength;\n')+
-            sh.fragmentShader.replace('#include <color_fragment>',
-            ['#include <color_fragment>',
-             ' float hvProj=dot(vHvWorld.xz,uHvCeilDir);',
-             ' float hvFade=1.0-smoothstep(-1.4,2.8,hvProj);',
-             ' diffuseColor.a*=mix(1.0,hvFade,uHvCeilStrength);',
-             ' if(diffuseColor.a<0.015) discard;'].join('\n'));
-        };
-        o.material.customProgramCacheKey=function(){return 'hvCeilFade';};
-        o.material.needsUpdate=true;
+        o.material.opacity=1;
+        o.material.depthWrite=true;
+        o.castShadow=false;
+        window.__hvCeilMeshes.push(o);
       });
       // washstand mirror: find the flat mirror-face primitive under
       // bathroomMirror, put a real reflector on it, hide the fake face.
@@ -395,9 +397,7 @@
         });
       })();
 
-      var hb=atob(window.__HV_HUMAN_B64),hbytes=new Uint8Array(hb.length);
-      for(var j=0;j<hb.length;j++)hbytes[j]=hb.charCodeAt(j);
-      new THREE.GLTFLoader().parse(hbytes.buffer,'',function(hg){
+      humanP.then(function(hbuf){new THREE.GLTFLoader().parse(hbuf,'',function(hg){
         hg.scene.traverse(function(o){if(o.isMesh){o.material.flatShading=true;o.castShadow=true;o.receiveShadow=true;
           if(o.material.map){o.material.map.magFilter=THREE.LinearFilter;o.material.map.minFilter=THREE.LinearMipmapLinearFilter;o.material.map.anisotropy=8;}}});
         window.__hvHuman=hg.scene; window.__hvBones={};
@@ -407,7 +407,7 @@
         hg.scene.traverse(function(o){if(o.isBone)window.__hvBones[o.name]=o;});
         hg.scene.position.set(-1.2,0,0.6);
         scene.add(hg.scene);
-      });
+      });}).catch(function(e){console.warn('human load failed',e);});
       if(img) img.style.display='none';
       var pose=document.getElementById('hvPose'); if(pose) pose.textContent='部屋を歩いている';
     },undefined,function(e){console.warn('glb load failed',e);});
@@ -1184,49 +1184,43 @@
       var lk=1-Math.exp(-dtF*((mode==='cam')?2.8:26));
       camPos.lerp(desPos,lk);camLook.lerp(desLook,lk);
       camera.position.copy(camPos);camera.lookAt(camLook);window.__hvCamPos=camera.position;
-      if(window.__hvCeilU){
-        // fade strength from camera height above the slab (y=3.0),
-        // smoothed in time so it breathes rather than switches;
-        // surveillance cams keep a solid ceiling.
+      if(window.__hvCeilMeshes){
         var ceilT=(mode==='cam')?0:Math.max(0,Math.min(1,(camera.position.y-3.05)/1.5));
         ceilT=ceilT*ceilT*(3-2*ceilT);
         var ck=1-Math.exp(-dtF*5);
         window.__hvCeilStrength+=(ceilT-window.__hvCeilStrength)*ck;
-        window.__hvCeilU.uHvCeilStrength.value=window.__hvCeilStrength;
-        var cdx=camera.position.x,cdz=camera.position.z,cl3=Math.hypot(cdx,cdz);
-        if(cl3>0.4){
-          var cd=window.__hvCeilU.uHvCeilDir.value;
-          cd.x+=(cdx/cl3-cd.x)*ck;cd.y+=(cdz/cl3-cd.y)*ck;
-          var cl4=Math.hypot(cd.x,cd.y)||1;cd.x/=cl4;cd.y/=cl4;
+        var ceilOp=1-0.92*window.__hvCeilStrength;
+        for(var ci=0;ci<window.__hvCeilMeshes.length;ci++){
+          var cm=window.__hvCeilMeshes[ci];
+          cm.material.opacity=ceilOp;
+          cm.material.depthWrite=ceilOp>0.98;
+          cm.visible=true;
         }
       }
       if(window.__hvMeshes){
-        var target=((mode==='lock'||mode==='cam')&&window.__hvHuman)?window.__hvHuman.position.clone().add(new THREE.Vector3(0,0.9,0)):camLook.clone(),dir=target.clone().sub(camera.position),len=dir.length();dir.normalize();
+        // Transparency, rebuilt from scratch (2026-12-12).
+        // ONE simple rule: an OUTER wall hides only while the
+        // camera is OUTSIDE the room on that wall's own side.
+        // Camera inside the room -> nothing hides, ever.
+        // Floor, furniture, fixtures, interior partitions,
+        // curtains, clock, art: never hide, in any mode.
+        var cp=camera.position, hideSide=null;
+        if(mode!=='cam'){
+          if(cp.z>4.15)hideSide='s';
+          else if(cp.z<-4.15)hideSide='n';
+          else if(cp.x>5.5)hideSide='e';
+          else if(cp.x<-5.5)hideSide='w';
+          // diagonal outside corner: hide both outer walls
+          var hideS=cp.z>4.15,hideN=cp.z<-4.15,hideE=cp.x>5.5,hideW=cp.x<-5.5;
+        }
         window.__hvMeshes.forEach(function(o){
-          var rel=o.userData.center.clone().sub(camera.position),t=rel.dot(dir);
-          var d=rel.sub(dir.clone().multiplyScalar(t)).length();
-          var hide=false,c=o.userData.center;
-          // ONLY a wall segment that the camera->target sight line
-          // actually crosses may hide. Floor/furniture never enter
-          // this branch (names are an allowlist, not a denylist).
-          if(mode!=='cam'&&/^(wall_(nl|nr|nb|nt|s|e|w)|wall2_(nl|nr|nb|nt|s|e|w|bath_w|bath_div|bath_div2|bath_lintel|toilet_w|toilet_w2|toilet_s|toilet_lintel)|bathwall_(w|div|div2)|toilet_wall_(w|w2|s))$/.test(o.name)&&o.userData.box){
-            var ray=new THREE.Ray(camera.position,dir);
-            var hit=ray.intersectBox(o.userData.box,new THREE.Vector3());
-            if(hit){var ht=hit.distanceTo(camera.position);hide=ht>0.05&&ht<len-0.05;}
+          var hide=false,n=o.name;
+          if(mode!=='cam'){
+            if(hideS&&(n==='wall_s'||n==='wall2_s'))hide=true;
+            else if(hideN&&/^(wall_nl|wall_nr|wall_nb|wall_nt|wall2_nl|wall2_nr|wall2_nb|wall2_nt)$/.test(n))hide=true;
+            else if(hideE&&(n==='wall_e'||n==='wall2_e'))hide=true;
+            else if(hideW&&(n==='wall_w'||n==='wall2_w'))hide=true;
           }
-          // Transparency rule (user, 2026-12-11 23:11 + 23:25): hide
-          // ONLY the foreground wall that blocks the whole-room view
-          // from the current viewpoint. Furniture NEVER hides --
-          // centre or wall-adjacent -- and neither does the floor
-          // (1F 'floor', rug, genkan tile, runner) in any mode.
-          // 2F slab/fascia are the ceiling: smooth shader fade only.
-          // Furniture and floor NEVER hide (user, 2026-12-11 23:25:
-          // "still furniture and floor go transparent" -- the old
-          // wall-adjacent-furniture branch is abolished outright).
-          // Only wall meshes above may hide; every other mesh --
-          // centre or wall-adjacent furniture, fixtures, floor,
-          // rug, stairs, curtains, clock, art -- stays visible in
-          // every mode and from every viewpoint.
           o.userData.__faded=hide;
           o.visible=!hide;
         });
