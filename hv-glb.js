@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=332',function(){load('hv-human-b64.js?v=332',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=333',function(){load('hv-human-b64.js?v=333',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -77,9 +77,9 @@
         var per=14,tt=(t%per)/per*4,seg=Math.floor(tt),fr=tt-seg;
         var a=spots[seg],b=spots[(seg+1)%4];
         var x=a[0]+(b[0]-a[0])*fr,z=a[1]+(b[1]-a[1])*fr;
-        window.__hvHuman.position.set(x,Math.abs(Math.sin(t*5.2))*0.03,z);
+        window.__hvHuman.position.set(x,Math.abs(Math.sin(t*5.2))*0.008-0.015,z);
         window.__hvHuman.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);
-        var sw=Math.sin(t*5.2)*0.55,B=window.__hvBones;
+        var sw=Math.sin(t*5.2)*0.42,B=window.__hvBones;
         function rot(bone,ang){if(!bone)return;
           var q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),ang);
           bone.quaternion.copy(bone.userData.restQ||(bone.userData.restQ=bone.quaternion.clone())).multiply(q);}
