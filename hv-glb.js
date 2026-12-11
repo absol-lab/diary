@@ -2,12 +2,12 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=329',function(){load('hv-human-b64.js?v=329',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=330',function(){load('hv-human-b64.js?v=330',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
     wrap.appendChild(canvas);
-    var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});
+    var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:false});
     renderer.outputEncoding=THREE.sRGBEncoding;
     var scene=new THREE.Scene(); scene.background=new THREE.Color(0x1a1410);
     scene.fog=new THREE.Fog(0x1a1410,6,14);
@@ -54,7 +54,7 @@
     function frame(){
       requestAnimationFrame(frame);
       var w=wrap.clientWidth,h=wrap.clientHeight; if(!w||!h)return;
-      var iw=Math.max(160,w*2),ih=Math.max(120,h*2);
+      var iw=Math.max(160,Math.round(w/1.8)),ih=Math.max(120,Math.round(h/1.8));
       if(canvas.width!==iw||canvas.height!==ih){renderer.setSize(iw,ih,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
       camera.position.set(0.2+Math.sin(yaw)*Math.cos(pitch)*R,0.8+Math.sin(pitch)*R,0.2+Math.cos(yaw)*Math.cos(pitch)*R);
       camera.lookAt(0.2,0.75,0.2);
