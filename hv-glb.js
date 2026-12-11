@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=434',function(){load('hv-human-b64.js?v=434',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=441',function(){load('hv-human-b64.js?v=441',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -266,6 +266,7 @@
         var sz=new THREE.Vector3();o.geometry.boundingBox.getSize(sz);
         var ws=new THREE.Vector3();o.getWorldScale(ws);
         o.userData.radius=0.5*Math.hypot(sz.x*ws.x,sz.y*ws.y,sz.z*ws.z);
+        o.userData.size=new THREE.Vector3(Math.abs(sz.x*ws.x),Math.abs(sz.y*ws.y),Math.abs(sz.z*ws.z));
         window.__hvMeshes.push(o);}});
       g.scene.traverse(function(o){if(o.name==='Human')o.visible=false;});
       scene.add(g.scene);
@@ -525,45 +526,74 @@
     // Twin Peaks Theme / Laura Palmer's Theme / Love Theme / The Bookhouse Boys
     // (Warner 1990), Best Friends (Warner 1992), Half Heart (Rhino 2007),
     // The Fireman (Rhino 2017).
+    // Premium: embed from www.youtube.com (NOT youtube-nocookie) so the
+    // signed-in Premium account's cookies can reach the player and ads are
+    // suppressed. This still needs third-party cookies: if ads appear, turn
+    // off Safari "Prevent Cross-Site Tracking" and sign in to YouTube again
+    // (the fix that worked on this device 2026-12-03).
+    // No launch autoplay: starting the YouTube player (even muted, then
+    // unmuting on first tap) takes the iOS audio session and stops Apple
+    // Music. BGM starts ONLY when the user taps the BGM button.
     var BGM_IDS=['Z30zg9a5M5k','woUt7wPe8Ow','JwHwyejd-vk','rQrVeoiebWs','DZ4S0UPavSk','DkxIywVRykM','ot-6xlS803E'];
+    var BGM_ORIGIN='https://www.youtube.com';
     var bgmBtn=document.createElement('button');
     bgmBtn.title='BGM Twin Peaks';bgmBtn.setAttribute('aria-label','BGM Twin Peaks サントラ');
     bgmBtn.setAttribute('aria-pressed','false');
     bgmBtn.style.cssText='position:relative;flex:none;width:42px;height:34px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid rgba(255,240,210,.35);background:rgba(20,16,12,.72);color:#f0e2c8;-webkit-touch-callout:none;user-select:none';
     bgmBtn.innerHTML='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
-    var bgmPanel=null,bgmFrame=null,bgmOn=false;
-    function bgmSetVol(){try{if(bgmFrame&&bgmFrame.contentWindow){
-      bgmFrame.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[35]}),'https://www.youtube-nocookie.com');
-      bgmFrame.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'https://www.youtube-nocookie.com');}}catch(e){}}
-    bgmBtn.onclick=function(e){e.stopPropagation();bgmOn=!bgmOn;
-      bgmBtn.setAttribute('aria-pressed',bgmOn?'true':'false');
-      bgmBtn.style.background=bgmOn?'rgba(150,110,50,.85)':'rgba(20,16,12,.72)';
-      bgmBtn.style.color=bgmOn?'#ffe9b8':'#f0e2c8';
-      if(bgmOn){
-        if(!bgmPanel){bgmPanel=document.createElement('div');
-          bgmPanel.style.cssText='margin-top:8px;border-radius:10px;overflow:hidden;background:#0d0a08;border:1px solid rgba(255,240,210,.25)';
-          var cap=document.createElement('div');
-          cap.textContent='BGM — Twin Peaks サントラ（Angelo Badalamenti／YouTube公式音源）　鳴らない時はプレイヤーをタップ';
-          cap.style.cssText='padding:6px 10px;font-size:11px;letter-spacing:.04em;color:#c9b18a';
-          bgmFrame=document.createElement('iframe');
-          bgmFrame.title='Twin Peaks soundtrack BGM (YouTube)';
-          bgmFrame.setAttribute('allow','autoplay; encrypted-media; picture-in-picture');
-          bgmFrame.setAttribute('allowfullscreen','');
-          bgmFrame.style.cssText='display:block;width:100%;height:200px;border:0';
-          bgmFrame.onload=function(){setTimeout(bgmSetVol,600);setTimeout(bgmSetVol,1800);};
-          bgmPanel.appendChild(cap);bgmPanel.appendChild(bgmFrame);
-          bar.parentNode.insertBefore(bgmPanel,bar.nextSibling);}
+    var bgmPanel=null,bgmFrame=null,bgmOn=false,bgmUnlocked=false;
+    function bgmCmd(func,args){try{if(bgmFrame&&bgmFrame.contentWindow)
+      bgmFrame.contentWindow.postMessage(JSON.stringify({event:'command',func:func,args:args||[]}),BGM_ORIGIN);}catch(e){}}
+    function bgmPlayAudible(){bgmCmd('unMute');bgmCmd('setVolume',[35]);bgmCmd('playVideo');}
+    function bgmEnsurePanel(){
+      if(bgmPanel)return;
+      bgmPanel=document.createElement('div');
+      bgmPanel.style.cssText='margin-top:8px;border-radius:10px;overflow:hidden;background:#0d0a08;border:1px solid rgba(255,240,210,.25)';
+      var cap=document.createElement('div');
+      cap.style.cssText='padding:6px 10px;font-size:11px;line-height:1.5;letter-spacing:.04em;color:#c9b18a';
+      cap.textContent='BGM — Twin Peaks サントラ（YouTube公式音源／Premiumで再生）　';
+      var open=document.createElement('a');
+      open.href='https://www.youtube.com/watch?v='+BGM_IDS[0];
+      open.target='_blank';open.rel='noopener';
+      open.textContent='YouTubeで開く';
+      open.style.cssText='color:#ffd98a;text-decoration:underline';
+      cap.appendChild(open);
+      bgmFrame=document.createElement('iframe');
+      bgmFrame.title='Twin Peaks soundtrack BGM (YouTube)';
+      bgmFrame.setAttribute('allow','autoplay; encrypted-media; picture-in-picture');
+      bgmFrame.setAttribute('allowfullscreen','');
+      bgmFrame.style.cssText='display:block;width:100%;height:200px;border:0';
+      bgmFrame.onload=function(){if(bgmOn&&bgmUnlocked){setTimeout(bgmPlayAudible,600);}};
+      bgmPanel.appendChild(cap);bgmPanel.appendChild(bgmFrame);
+      bar.parentNode.insertBefore(bgmPanel,bar.nextSibling);}
+    function bgmSet(on,auto){
+      bgmOn=on;
+      bgmBtn.setAttribute('aria-pressed',on?'true':'false');
+      bgmBtn.style.background=on?'rgba(150,110,50,.85)':'rgba(20,16,12,.72)';
+      bgmBtn.style.color=on?'#ffe9b8':'#f0e2c8';
+      try{localStorage.setItem('hvBgm',on?'on':'off');}catch(e){}
+      if(on){
+        bgmEnsurePanel();
         bgmPanel.style.display='block';
-        if(!bgmFrame.src){bgmFrame.src='https://www.youtube-nocookie.com/embed/'+BGM_IDS[0]+
-          '?autoplay=1&loop=1&playlist='+BGM_IDS.join(',')+'&rel=0&playsinline=1&enablejsapi=1';}
-        else bgmSetVol();
-        window.__hvBgm='on';
+        if(!bgmFrame.src){
+          // muted autoplay is the only autoplay iOS allows without a tap
+          bgmFrame.src=BGM_ORIGIN+'/embed/'+BGM_IDS[0]+
+            '?autoplay=1&mute=1&loop=1&playlist='+BGM_IDS.join(',')+
+            '&rel=0&playsinline=1&enablejsapi=1&origin='+encodeURIComponent(location.origin);
+        }else if(bgmUnlocked)bgmPlayAudible();
+        window.__hvBgm=auto?'auto':'on';
       }else{
-        try{if(bgmFrame&&bgmFrame.contentWindow)bgmFrame.contentWindow.postMessage(
-          JSON.stringify({event:'command',func:'pauseVideo',args:[]}),'https://www.youtube-nocookie.com');}catch(err){}
+        bgmCmd('pauseVideo');
         if(bgmPanel)bgmPanel.style.display='none';
-        window.__hvBgm='off';}};
+        window.__hvBgm='off';}}
+    bgmBtn.onclick=function(e){e.stopPropagation();
+      // tapping the button is itself the unlocking gesture
+      if(!bgmOn)bgmUnlocked=true,window.__hvBgmUnlocked=true;
+      bgmSet(!bgmOn,false);
+      if(bgmOn)setTimeout(bgmPlayAudible,700);};
     bar.appendChild(bgmBtn);
+    // Never autoplay at launch (would stop Apple Music). Button tap only.
+    window.__hvBgmUnlocked=false;window.__hvBgm='off';
     setMode('free');lightBtn.onclick({stopPropagation:function(){}});
     // ---- internal resolution slider (below the room) ----
     // resW = internal render width in px; height follows the room aspect.
@@ -1123,42 +1153,29 @@
           var rel=o.userData.center.clone().sub(camera.position),t=rel.dot(dir);
           var d=rel.sub(dir.clone().multiplyScalar(t)).length();
           var hide=false,c=o.userData.center;
-          if(o.name.indexOf('wall2')===0){
-            // 2F (floor tiles/walls/guards): transparent when it comes to
-            // the front of the view, same treatment as the 1F walls.
-            // Front = centre projected onto the camera's horizontal
-            // direction from the house centre; surveillance cams keep
-            // the 2F floor as their ceiling.
+          // Transparency rule (user, 2026-12-11 23:08): WALLS ONLY.
+          // Hiding everything was ugly. Furniture -- centre and
+          // wall-adjacent alike, in every camera mode -- always stays
+          // visible, as do fixtures/decor (window, curtain, clock,
+          // art, doors) and floors (1F 'floor', 2F slab/fascia, rug,
+          // genkan tile, runner). Only wall meshes clear out of view.
+          if(o.name==='floor'||o.name==='rug'||o.name==='genkan_tile'||o.name==='hall_runner'||
+             o.name.indexOf('sky_backdrop')===0||
+             o.name.indexOf('wall2_slab')===0||o.name.indexOf('wall2_fascia')===0){
+            hide=false; // floors: never transparent, in any mode
+          }else if(/^wall2_((nl|nr|nb|nt|s|e|w)([._]|$)|bath_|toilet_)/.test(o.name)){
+            // 2F walls only (not slab/fascia/guards/sash/glass):
+            // transparent when they come to the front of the view.
+            // Surveillance cams keep the 2F as their ceiling.
             if(window.__hvMode!=='cam'){
               var cl=Math.hypot(camera.position.x,camera.position.z)||1;
               hide=((c.x*camera.position.x+c.z*camera.position.z)/cl>0.55);
             }
-          }else if((o.name.indexOf('wall')>=0||o.name.indexOf('door_bath')===0||o.name.indexOf('window')===0||o.name.indexOf('curtain')===0||o.name.indexOf('ceiling')===0||/clock|art_|frame|sash/.test(o.name))){
+          }else if(/^(wall_[nsew]|bathwall|toilet_wall)/.test(o.name)){
             hide=(window.__hvMode==='cam')?(t>0&&t<len&&d<2.5):(Math.abs(c.z)>Math.abs(c.x))?(camera.position.z*c.z>0&&Math.abs(camera.position.z)>Math.abs(c.z)-0.5):(camera.position.x*c.x>0&&Math.abs(camera.position.x)>Math.abs(c.x)-0.5);
           }
-          // furniture in front of the view fades transparent so the
-          // whole scene stays visible (architecture/ground/stair keep
-          // their own treatment above; surveillance cams keep furniture)
-          var fade=false;
-          if(!hide&&mode!=='cam'&&o.name.indexOf('wall')<0&&
-             !/^(floor|rug|sky_backdrop|stair_|base_|genkan|backsplash|hall_runner)/.test(o.name)){
-            var rr=Math.min(1.6,o.userData.radius||0.3);
-            if(mode==='lock'){
-              // following the human: only what blocks the human fades
-              fade=o.userData.__faded?(t>0.3&&t<len-0.1&&d<rr+0.35)
-                                      :(t>0.4&&t<len-0.25&&d<rr*0.9+0.1);
-            }else{
-              // overview: all furniture on the camera side of the centre
-              // fades (same front test as the 2F), so the whole scene
-              // behind it stays visible
-              var cl2=Math.hypot(camera.position.x-tx,camera.position.z-tz)||1;
-              var front=((c.x-tx)*(camera.position.x-tx)+(c.z-tz)*(camera.position.z-tz))/cl2;
-              fade=(front>(o.userData.__faded?0.35:0.55));
-            }
-          }
-          // fully transparent (invisible), not semi-transparent ghosting
-          o.userData.__faded=fade;
-          o.visible=!hide&&!fade;
+          o.userData.__faded=hide;
+          o.visible=!hide;
         });
       }
       if(window.__hvHuman&&window.__hvBones.thigh_l){

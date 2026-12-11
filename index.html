@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="4.34">
+<meta name="app-version" content="4.41">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -995,6 +995,14 @@
   .ntchip { flex: none; padding: 2px 9px; border-radius: 999px; background: var(--card); color: var(--muted); font-family: var(--uifont); font-size: 11.5px; font-weight: 700; margin-top: 1px; }
   .ntbody { flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.5; }
   .ntdate { flex: none; color: var(--muted); font-size: 12px; margin-top: 3px; }
+
+  .ntlog-h { margin:22px 0 4px; font-size:15px; font-weight:700; text-align:left; }
+  .ntlog { max-height:46vh; overflow-y:auto; -webkit-overflow-scrolling:touch; text-align:left; }
+  .ntlog-ver { display:flex; gap:10px; align-items:baseline; padding:12px 2px 2px; }
+  .ntlog-ver b { font-size:14.5px; }
+  .ntlog-ver span { color:var(--muted); font-size:12px; }
+  .ntlog ul { margin:4px 0 8px; padding-left:20px; }
+  .ntlog li { font-size:14px; line-height:1.55; color:var(--text); }
   .mn-balance { display: block; width: 100%; text-align: left; color: var(--text); font-size: 34px; font-weight: 700; padding: 2px 0; -webkit-touch-callout: none; user-select: none; }
   .mn-balance small { font-size: calc(var(--fs) * .85); color: var(--muted); font-weight: 400; margin-left: 10px; }
   .mn-balance-sub { color: var(--muted); font-size: calc(var(--fs) * .85); margin: 4px 0 0; }
@@ -2006,11 +2014,11 @@ function philaboBoot(){
     return origFetch(input, init);
   };
   const link=document.createElement('link');
-  link.rel='stylesheet'; link.href='philabo/style.css?v=7.66';
+  link.rel='stylesheet'; link.href='philabo/style.css?v=440.66';
   document.head.appendChild(link);
   const load=(src)=>new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=rej; document.body.appendChild(s); });
-  load('philabo/portraits-data.js?v=7.66')
-    .then(()=>load('philabo/main.js?v=7.66'))
+  load('philabo/portraits-data.js?v=440.66')
+    .then(()=>load('philabo/main.js?v=440.66'))
     .then(()=>{ const l=$('studyLoading'); if(l) l.remove(); })
     .catch(()=>{ const l=$('studyLoading'); if(l) l.textContent='Philabo の読み込みに失敗した。通信を確認して開き直して。'; philaboBooted=false; });
 }
@@ -3790,7 +3798,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='4.34';
+const APP_VERSION='4.41';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -5827,6 +5835,16 @@ function noticeRow(chip, body, date){
   return '<div class="ntrow"><span class="ntchip">'+esc(chip)+'</span><span class="ntbody">'+body+'</span>'
     +(date?'<span class="ntdate">'+esc(date)+'</span>':'')+'</div>';
 }
+/* 更新履歴: 版を出すたびに先頭へ1件追加すること（お知らせに表示） */
+const APP_CHANGELOG=[{"v": "4.41", "d": "2026-12-11", "items": ["BGMの起動時自動再生を廃止。アプリを開いてもApple Musicの再生を止めない（BGMは音符ボタンを押した時だけ流れる）"]}, {"v": "4.40", "d": "2026-12-11", "items": ["お知らせに更新履歴を全部記録して表示するようにした"]}, {"v": "4.39", "d": "2026-12-11", "items": ["透明化は視点から全景を塞ぐ壁・壁際のものだけに修正。床と部屋の中の家具は消えない"]}, {"v": "4.36", "d": "2026-12-11", "items": ["BGM（Twin Peaksサントラ）をPremiumで開ける形にし、起動直後から裏で流れるようにした（音は最初のタップで出る）"]}, {"v": "4.34", "d": "2026-12-11", "items": ["BGMボタン追加：Twin Peaksサントラ7曲を公式YouTubeで再生"]}, {"v": "4.33", "d": "2026-12-11", "items": ["テレビが実際に映るようになった（ニュース／天気／自然／スポーツ／料理）", "スピーカー・本・クッション・コップ・観葉植物・キッチン棚・冷蔵庫をモデリングし直して写真テクスチャを貼った"]}, {"v": "4.32", "d": "2026-12-11", "items": ["物理の土台を統合：布のカーテン、日だまり、結露、衝突音の配線、状態の保存"]}, {"v": "4.31", "d": "2026-12-11", "items": ["物理演算 第1便：重力・衝突・摩擦・反発、扇風機と窓の風、水流、蒸気、埃"]}, {"v": "4.30", "d": "2026-12-11", "items": ["手前の遮蔽物を完全透明化（後に4.39で範囲を修正）", "写真テクスチャを強化、本に実在の書籍表紙、食器を立体化", "本／筆は置き場所から取って、使い終わったら置きに戻す", "吊り下げ照明の取り付け面を天井に密着"]}, {"v": "4.29", "d": "2026-12-11", "items": ["生活シミュレーション：テレビ・読書・食事・料理・冷蔵庫・窓・本棚・絵・ストレッチの9行動、時間帯で重みが変わる"]}, {"v": "4.28", "d": "2026-12-11", "items": ["階段と2階（同じ間取り・中身は空）を追加"]}, {"v": "4.27", "d": "2026-12-11", "items": ["照明と映像美：光の距離減衰、多方向の影、反射、ACESトーンマッピング", "座る向きをテレビ／テーブル正面に修正"]}, {"v": "4.26", "d": "2026-12-11", "items": ["吊り下げ照明のハロー、四角いクッション、キッチンの接地修正"]}, {"v": "4.25", "d": "2026-12-11", "items": ["小物の浮き・貫通を一掃、薄い布シェードに光が漏れる形"]}, {"v": "4.24", "d": "2026-12-11", "items": ["照明器具自体が光って見えるようにした"]}, {"v": "4.23", "d": "2026-12-11", "items": ["足音を実在サンプルに、座る動作、窓外の昼／夕／夜、カメラの重さ修正"]}, {"v": "4.22", "d": "2026-12-11", "items": ["トイレ小部屋と風呂場を仕切り、部屋の密度（絵・仕切り棚・イーゼル等）を追加"]}, {"v": "4.21", "d": "2026-12-11", "items": ["起動時の真っ黒バグを修正"]}, {"v": "4.20", "d": "2026-12-11", "items": ["初期値：自由カメラ・照明ON・解像度280px"]}, {"v": "4.19", "d": "2026-12-11", "items": ["元のグレーチェックのテーブルクロスを復元、ソファ・椅子のムラを保持"]}, {"v": "4.18", "d": "2026-12-11", "items": ["窓外の景色、エアコンを隅へ、鏡と窓の反射、ピンチの支点を指の位置に"]}, {"v": "4.16", "d": "2026-12-11", "items": ["家具を1.15倍、エジソン電球ペンダント、解像度スライダーとカメラボタンを部屋の下へ", "歩行が食卓で止まる不具合を修正"]}, {"v": "4.14", "d": "2026-12-11", "items": ["壁時計の針が現在時刻で動くようにした"]}, {"v": "4.12", "d": "2026-12-11", "items": ["全ての家具・小物に実写テクスチャ（ガラスと電球以外）"]}, {"v": "4.11", "d": "2026-12-11", "items": ["柔らかい影（PCFSoft）を戻した"]}, {"v": "4.06", "d": "2026-12-11", "items": ["家具を既製CC0モデルへ総入れ替え"]}, {"v": "4.05", "d": "2026-12-11", "items": ["生活用品を追加：本・リモコン・植物・クッション・キッチン小物・食器・靴など"]}, {"v": "4.04", "d": "2026-12-11", "items": ["壁紙を実寸UVで焼き直してモアレを抑えた"]}, {"v": "4.00–4.02", "d": "2026-12-11", "items": ["監視カメラ4台（押すたび切り替え）、手前の壁の透明化"]}, {"v": "3.97", "d": "2026-12-11", "items": ["部屋の作り込み：巾木・サッシ・ドア・キッチンの細部"]}, {"v": "3.94", "d": "2026-12-11", "items": ["カメラ4モード完成：人物／ドールハウス／監視カメラ／自由"]}, {"v": "3.92", "d": "2026-12-11", "items": ["全身モーションキャプチャの歩行・待機"]}, {"v": "3.87", "d": "2026-12-11", "items": ["実写の木床、扇風機の作り直し"]}, {"v": "2.82", "d": "2026-12-10", "items": ["勉強（Philabo）を生活アプリの勉強タブへ移植"]}, {"v": "2.70", "d": "2026-12-10", "items": ["お知らせ（期限・固定費）、買った→家計簿へ記録"]}, {"v": "2.4x–2.6x", "d": "2026-12-10", "items": ["家計簿：所持金→今買える物／今できること、固定費、可能性タブ"]}, {"v": "2.2x–2.3x", "d": "2026-12-10", "items": ["日記アプリを「生活」に改め、ホームにHuman Voyagerの部屋、7タブ構成"]}];
+function changelogHTML(){
+  let h='<div class="ntlog-h">更新履歴</div><div class="ntlog">';
+  APP_CHANGELOG.forEach(e=>{
+    h+='<div class="ntlog-ver"><b>v'+esc(e.v)+'</b><span>'+esc(e.d)+'</span></div><ul>'
+      +e.items.map(i=>'<li>'+esc(i)+'</li>').join('')+'</ul>';
+  });
+  return h+'</div>';
+}
 async function openNotices(){
   let h='<h3>お知らせ</h3>';
   const rows=[];
@@ -5842,6 +5860,7 @@ async function openNotices(){
       rows.push(noticeRow('家計簿', '今月の固定費がまだ記録されてない', ''));
   }catch(e){}
   h+=rows.join('') || '<p class="mn-empty">新しいお知らせはない</p>';
+  h+=changelogHTML();
   h+='<button class="sheetbtn" onclick="closeSheet()">閉じる</button>';
   openSheet(h);
 }
@@ -9627,7 +9646,7 @@ function renderHumor(){
    it; the 問いと作家 themes block files in below it. */
 
 </script>
-<script src="hv-physics.js?v=434"></script>
-<script src="hv-glb.js?v=434"></script>
+<script src="hv-physics.js?v=441"></script>
+<script src="hv-glb.js?v=441"></script>
 </body>
 </html>
