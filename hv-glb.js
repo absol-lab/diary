@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=420',function(){load('hv-human-b64.js?v=420',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=421',function(){load('hv-human-b64.js?v=421',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -343,8 +343,8 @@
       lightBtn.setAttribute('aria-pressed',window.__hvLight?'true':'false');
       lightBtn.style.background=window.__hvLight?'rgba(150,110,50,.85)':'rgba(20,16,12,.72)';
       lightBtn.style.color=window.__hvLight?'#ffe9b8':'#f0e2c8';
-      if(window.__hvLight){amb.intensity=0.14;amb.color.set(0xffe0b8);sun.intensity=0.8;window.__hvBounce.intensity=0.35;scene.traverse(function(o){if(o.isMesh&&/lamp/i.test(o.name))o.material.emissive&&o.material.emissive.set(0xffc978);o.material.emissiveIntensity=1.2;});}
-      else{amb.intensity=1.15;amb.color.set(0xffffff);sun.intensity=0;window.__hvBounce.intensity=0;scene.traverse(function(o){if(o.isMesh&&/lamp/i.test(o.name))o.material.emissive&&o.material.emissive.set(0x000000);});}};
+      if(window.__hvLight){amb.intensity=0.14;amb.color.set(0xffe0b8);sun.intensity=0.8;window.__hvBounce.intensity=0.35;scene.traverse(function(o){if(o.isMesh&&/lamp/i.test(o.name)&&o.material&&o.material.emissive){o.material.emissive.set(0xffc978);o.material.emissiveIntensity=1.2;}});}
+      else{amb.intensity=1.15;amb.color.set(0xffffff);sun.intensity=0;window.__hvBounce.intensity=0;scene.traverse(function(o){if(o.isMesh&&/lamp/i.test(o.name)&&o.material&&o.material.emissive){o.material.emissive.set(0x000000);o.material.emissiveIntensity=1;}});}};
     bar.appendChild(lightBtn);
     setMode('free');lightBtn.onclick({stopPropagation:function(){}});
     // ---- internal resolution slider (below the room) ----
