@@ -123,8 +123,8 @@
         rot(B.calf_l,Math.max(0,Math.sin(t-0.6))*0.9+0.08);rot(B.calf_r,Math.max(0,Math.sin(t+Math.PI-0.6))*0.9+0.08);
         rot(B.foot_l,-sw*0.5+Math.max(0,Math.cos(t))*0.3);rot(B.foot_r,sw*0.5+Math.max(0,-Math.cos(t))*0.3);
         rot(B.upperarm_l,-sw*0.7);rot(B.upperarm_r,sw*0.7);rotZ(B.upperarm_l,-1.25);rotZ(B.upperarm_r,1.25);
-        rot(B.lowerarm_l,-0.35-Math.max(0,-Math.sin(t))*0.4);rot(B.lowerarm_r,-0.35-Math.max(0,Math.sin(t))*0.4);
-        rot(B.pelvis,0.06);rotY(B.pelvis,Math.sin(t)*0.12);
+        rot(B.lowerarm_l,-0.35-Math.max(0,-Math.sin(t-0.35))*0.4);rot(B.lowerarm_r,-0.35-Math.max(0,Math.sin(t-0.35))*0.4);rot(B.hand_l,Math.sin(t-0.6)*0.25);rot(B.hand_r,-Math.sin(t-0.6)*0.25);
+        rot(B.pelvis,0.06);rotY(B.pelvis,Math.sin(t)*0.12);rotZ(B.pelvis,Math.sin(t)*0.06);
         rot(B.spine_02,0.05);rotY(B.spine_02,-Math.sin(t)*0.1);
         rot(B.head,-0.04);
       }
