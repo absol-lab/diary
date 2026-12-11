@@ -65,7 +65,7 @@
       if(pinch)R=Math.max(1.6,Math.min(7,R*pinch/d)); pinch=d;}},{passive:false});
     canvas.addEventListener('touchend',function(){pinch=null;});
     canvas.addEventListener('pointerup',function(e){delete ptrs[e.pointerId];pinchD=null;pinchM=null;if(drag&&drag.moved)e.stopPropagation();drag=null;},true);canvas.addEventListener('pointercancel',function(e){delete ptrs[e.pointerId];pinchD=null;});
-    var map=document.createElement('canvas');map.width=110;map.height=84;map.style.width='76px';map.style.height='58px';
+    var map=document.createElement('canvas');map.width=110;map.height=84;map.style.width='52px';map.style.height='40px';
     map.style.cssText='position:absolute;right:8px;top:8px;background:rgba(20,16,12,.72);border-radius:8px;pointer-events:none;z-index:5';
     wrap.appendChild(map);
     function drawMap(){var c=map.getContext('2d');c.clearRect(0,0,110,84);map.style.transform='rotate('+(-yaw)+'rad)';
