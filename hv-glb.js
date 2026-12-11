@@ -2,9 +2,9 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;s.onerror=cb;document.head.appendChild(s);}
-  // Room/human arrive as binary GLB fetched in parallel from <head>
-  // (window.__hvPreload). The old base64 scripts remain only as a fallback
-  // if the .glb fetch fails. Scene renders as soon as it is ready; the
+  // Room/human are fetched in parallel from <head> (window.__hvPreload)
+  // and decoded natively; executing them as scripts is only a fallback.
+  // Scene renders as soon as it is ready; the
   // human joins when its download/parse finishes.
   var sceneBuf=null,pending=2;
   function ready(){if(--pending===0)init();}
