@@ -141,7 +141,12 @@
             var ox=W.x-r[0],oz=W.z-r[1],d=Math.hypot(ox/r[2],oz/r[3]);
             if(d<1.6&&d>0.001){mx+=ox/Math.hypot(ox,oz)*(1.6-d)*1.4;mz+=oz/Math.hypot(ox,oz)*(1.6-d)*1.4;}});
           var ml=Math.hypot(mx,mz)||1;W.x+=mx/ml*v;W.z+=mz/ml*v;
-          W.x=Math.max(-5,Math.min(5,W.x));W.z=Math.max(-3.7,Math.min(3.7,W.z));}
+          W.x=Math.max(-5,Math.min(5,W.x));W.z=Math.max(-3.7,Math.min(3.7,W.z));
+          [[0.8,2.2,0.7,1.1],[-1.6,2.2,0.8,0.5],[-5,2.2,0.5,0.9],[-5.1,-0.6,0.5,0.8],[-3.2,-3.75,2.1,0.6],[-0.6,-3.7,0.6,0.6],[-1.8,-1.4,1.0,0.7],[4.1,-3.5,1.0,0.6],[4.8,-1.6,0.5,0.6]].forEach(function(r){
+            var ox=W.x-r[0],oz=W.z-r[1];
+            if(Math.abs(ox)<r[2]+0.2&&Math.abs(oz)<r[3]+0.2){
+              if((r[2]+0.2-Math.abs(ox))<(r[3]+0.2-Math.abs(oz)))W.x=r[0]+Math.sign(ox||1)*(r[2]+0.2);
+              else W.z=r[1]+Math.sign(oz||1)*(r[3]+0.2);}});}
         var x=W.x,z=W.z,b=[W.tx,W.tz],a=[W.x,W.z];
         window.__hvPhase=(window.__hvPhase||0)+(moving?dt*3.8:0);t=window.__hvPhase;
         var stepIdx=Math.floor(t/Math.PI);
