@@ -84,7 +84,7 @@
         b.style.background='rgba(150,110,50,.85)';};
       bar.appendChild(b);});
     wrap.appendChild(bar);window.__hvMode='lock';
-    function drawMap(){var c=map.getContext('2d');c.clearRect(0,0,110,84);map.style.transform='rotate('+(-yaw)+'rad)';
+    function drawMap(){var c=map.getContext('2d');c.clearRect(0,0,110,84);map.style.transform='rotate('+(yaw)+'rad)';
       function X(x){return (x+5.5)/11*110}function Y(z){return (z+4.2)/8.4*84}
       c.strokeStyle='rgba(255,240,210,.8)';c.strokeRect(1,1,108,82);
       c.fillStyle='rgba(180,150,110,.9)';
