@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=327',init);});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=328',function(){load('hv-human-b64.js?v=328',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -28,9 +28,20 @@
         o.geometry.computeBoundingBox();
         var c=new THREE.Vector3();o.geometry.boundingBox.getCenter(c);o.localToWorld(c);
         o.userData.center=c;window.__hvMeshes.push(o);}});
+      g.scene.traverse(function(o){if(o.name==='Human')o.visible=false;});
       scene.add(g.scene);
+      var hb=atob(window.__HV_HUMAN_B64),hbytes=new Uint8Array(hb.length);
+      for(var j=0;j<hb.length;j++)hbytes[j]=hb.charCodeAt(j);
+      new THREE.GLTFLoader().parse(hbytes.buffer,'',function(hg){
+        hg.scene.traverse(function(o){if(o.isMesh){o.material.flatShading=true;
+          if(o.material.map){o.material.map.magFilter=THREE.NearestFilter;o.material.map.minFilter=THREE.NearestFilter;}}});
+        window.__hvHuman=hg.scene; window.__hvBones={};
+        hg.scene.traverse(function(o){if(o.isBone)window.__hvBones[o.name]=o;});
+        hg.scene.position.set(-1.2,0,0.6);
+        scene.add(hg.scene);
+      });
       if(img) img.style.display='none';
-      var pose=document.getElementById('hvPose'); if(pose) pose.textContent='ソファでテレビを見ている';
+      var pose=document.getElementById('hvPose'); if(pose) pose.textContent='部屋を歩いている';
     },undefined,function(e){console.warn('glb load failed',e);});
     var yaw=0.45,pitch=0.3,R=3.8,drag=null;
     canvas.addEventListener('pointerdown',function(e){drag={x:e.clientX,y:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);});
@@ -59,6 +70,22 @@
           }
           o.material.opacity=hide?0.12:1; o.material.depthWrite=!hide;
         });
+      }
+      if(window.__hvHuman&&window.__hvBones.thigh_l){
+        var t=performance.now()/1000,sp=0.45;
+        var spots=[[-1.2,0.6],[1.4,0.6],[1.4,-0.9],[-1.2,-0.9]];
+        var per=14,tt=(t%per)/per*4,seg=Math.floor(tt),fr=tt-seg;
+        var a=spots[seg],b=spots[(seg+1)%4];
+        var x=a[0]+(b[0]-a[0])*fr,z=a[1]+(b[1]-a[1])*fr;
+        window.__hvHuman.position.set(x,Math.abs(Math.sin(t*5.2))*0.03,z);
+        window.__hvHuman.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);
+        var sw=Math.sin(t*5.2)*0.55,B=window.__hvBones;
+        function rot(bone,ang){if(!bone)return;
+          var q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),ang);
+          bone.quaternion.copy(bone.userData.restQ||(bone.userData.restQ=bone.quaternion.clone())).multiply(q);}
+        rot(B.thigh_l,sw);rot(B.thigh_r,-sw);
+        rot(B.calf_l,Math.max(0,-Math.sin(t*5.2))*0.7);rot(B.calf_r,Math.max(0,Math.sin(t*5.2))*0.7);
+        rot(B.upperarm_l,-sw*0.6);rot(B.upperarm_r,sw*0.6);
       }
       renderer.render(scene,camera);
     }
