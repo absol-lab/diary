@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=406',function(){load('hv-human-b64.js?v=406',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=407',function(){load('hv-human-b64.js?v=407',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -73,28 +73,35 @@
     var camIdx=0;
     var drag=null,ptrs={},pinch=null,pinchD=null,pinchM=null;
     canvas.addEventListener('pointerdown',function(e){ptrs[e.pointerId]={x:e.clientX,y:e.clientY};drag={x:e.clientX,y:e.clientY,moved:false};canvas.setPointerCapture(e.pointerId);});
-    canvas.addEventListener('pointermove',function(e){ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
+    canvas.addEventListener('pointermove',function(e){if(!ptrs[e.pointerId])return; // ignore hover / already-lifted pointers
+      ptrs[e.pointerId]={x:e.clientX,y:e.clientY};
       var ids=Object.keys(ptrs),mode=window.__hvMode;
-      if(ids.length===2){var a=ptrs[ids[0]],b=ptrs[ids[1]],d=Math.hypot(a.x-b.x,a.y-b.y);
-        if(pinchD&&mode!=='cam'){var rc=RCLAMP[mode];Rt=Math.max(rc[0],Math.min(rc[1],Rt*pinchD/d));}pinchD=d;
+      if(ids.length>=2){var a=ptrs[ids[0]],b=ptrs[ids[1]],d=Math.hypot(a.x-b.x,a.y-b.y);
+        if(pinchD&&d>0&&mode!=='cam'){var rc=RCLAMP[mode];Rt=Math.max(rc[0],Math.min(rc[1],Rt*pinchD/d));}pinchD=d;
         var mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
-        if(pinchM&&mode==='free'){var pdx=mx-pinchM.x,pdy=my-pinchM.y,k=0.006*Rt;
-          txT-=(Math.cos(yawT)*pdx+Math.sin(yawT)*pdy)*k;
-          tzT-=(-Math.sin(yawT)*pdx+Math.cos(yawT)*pdy)*k;
+        if(pinchM&&mode==='free'){var pdx=mx-pinchM.x,pdy=my-pinchM.y,
+            k=0.77*Rt/Math.max(200,canvas.clientHeight); // world metres per screen px at target depth
+          // content follows fingers: target moves opposite screen-right and screen-up(ground-projected)
+          txT+=(-Math.cos(yawT)*pdx+Math.sin(yawT)*pdy)*k;
+          tzT+=(Math.sin(yawT)*pdx+Math.cos(yawT)*pdy)*k;
           txT=Math.max(-5.5,Math.min(5.5,txT));tzT=Math.max(-4.2,Math.min(4.2,tzT));}
-        pinchM={x:mx,y:my};drag=null;return;}
+        pinchM={x:mx,y:my};drag=null;return;} // 2 fingers: pan+zoom only, never rotate
       if(!drag||mode==='cam')return;
       var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
       if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;
       yawT-=dx*0.008;var pc=PCLAMP[mode];
       pitchT=Math.max(pc[0],Math.min(pc[1],pitchT+dy*0.006));
       drag.x=e.clientX;drag.y=e.clientY;});
-    canvas.addEventListener('touchmove',function(e){if(e.touches.length===2){e.preventDefault();
-      var d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY),mode=window.__hvMode;
-      if(pinch&&mode!=='cam'){var rc=RCLAMP[mode];Rt=Math.max(rc[0],Math.min(rc[1],Rt*pinch/d));} pinch=d;}},{passive:false});
-    canvas.addEventListener('touchend',function(){pinch=null;});
-    canvas.addEventListener('pointerup',function(e){delete ptrs[e.pointerId];pinchD=null;pinchM=null;if(drag&&drag.moved)e.stopPropagation();drag=null;},true);
-    canvas.addEventListener('pointercancel',function(e){delete ptrs[e.pointerId];pinchD=null;pinchM=null;});
+    // touchmove only blocks page scroll; pinch/pan are handled once, in pointermove
+    // (applying zoom here too made pinch zoom double-fire and jitter on iOS).
+    canvas.addEventListener('touchmove',function(e){e.preventDefault();},{passive:false});
+    function ptrEnd(e){delete ptrs[e.pointerId];pinchD=null;pinchM=null;
+      var ids=Object.keys(ptrs);
+      // 2->1 fingers: re-seed drag at the remaining finger's current spot so
+      // 1-finger rotation continues with no jump; 0 fingers: clear.
+      drag=ids.length===1?{x:ptrs[ids[0]].x,y:ptrs[ids[0]].y,moved:true}:null;}
+    canvas.addEventListener('pointerup',function(e){if(drag&&drag.moved)e.stopPropagation();ptrEnd(e);},true);
+    canvas.addEventListener('pointercancel',ptrEnd);
     var map=document.createElement('canvas');map.width=110;map.height=84;
     map.style.cssText='position:absolute;right:14px;top:14px;background:rgba(20,16,12,.72);border-radius:0;pointer-events:auto;z-index:5;touch-action:none;width:45px;height:35px';
     wrap.appendChild(map);
