@@ -109,7 +109,7 @@
           bone.quaternion.copy(bone.userData.restQ||(bone.userData.restQ=bone.quaternion.clone())).multiply(q);}
         rot(B.thigh_l,sw);rot(B.thigh_r,-sw);
         rot(B.calf_l,Math.max(0,-Math.sin(t*5.2))*0.7);rot(B.calf_r,Math.max(0,Math.sin(t*5.2))*0.7);
-        rot(B.upperarm_l,-sw*0.6);rot(B.upperarm_r,sw*0.6);rotZ(B.upperarm_l,0.95);rotZ(B.upperarm_r,-0.95);
+        rot(B.upperarm_l,-sw*0.6);rot(B.upperarm_r,sw*0.6);rotZ(B.upperarm_l,-1.25);rotZ(B.upperarm_r,1.25);
       }
       renderer.render(scene,camera);
     }
