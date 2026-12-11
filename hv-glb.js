@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=399',function(){load('hv-human-b64.js?v=399',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=400',function(){load('hv-human-b64.js?v=400',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -65,10 +65,10 @@
     // [name, pos, look] -- inset from corner, looking diagonally across the room.
     // Walls stay visible and furniture is never hidden in this mode.
     var CAMS=[
-      ['SE', new THREE.Vector3(4.5,2.6,3.2),   new THREE.Vector3(-1.0,0.7,-0.7)],
-      ['SW', new THREE.Vector3(-4.5,2.6,3.2),  new THREE.Vector3(1.0,0.7,-0.7)],
-      ['NW', new THREE.Vector3(-4.5,2.6,-3.2), new THREE.Vector3(1.0,0.7,0.7)],
-      ['NE', new THREE.Vector3(4.5,2.6,-3.2),  new THREE.Vector3(-1.0,0.7,0.7)]
+      ['SE', new THREE.Vector3(5.0,2.6,3.7),   new THREE.Vector3(-1.0,0.7,-0.7)],
+      ['SW', new THREE.Vector3(-5.0,2.6,3.7),  new THREE.Vector3(1.0,0.7,-0.7)],
+      ['NW', new THREE.Vector3(-5.0,2.6,-3.7), new THREE.Vector3(1.0,0.7,0.7)],
+      ['NE', new THREE.Vector3(5.0,2.6,-3.7),  new THREE.Vector3(-1.0,0.7,0.7)]
     ];
     var camIdx=0;
     var drag=null,ptrs={},pinch=null,pinchD=null,pinchM=null;
@@ -192,7 +192,7 @@
           var rel=o.userData.center.clone().sub(camera.position),t=rel.dot(dir);
           var d=rel.sub(dir.clone().multiplyScalar(t)).length();
           var hide=false;
-          if(window.__hvMode!=='cam'&&(o.name.indexOf('wall_')===0||o.name.indexOf('window')===0||o.name.indexOf('curtain')===0||o.name.indexOf('ceiling')===0)){
+          if((o.name.indexOf('wall_')===0||o.name.indexOf('window')===0||o.name.indexOf('curtain')===0||o.name.indexOf('ceiling')===0)){
             var c=o.userData.center;
             hide=(Math.abs(c.z)>Math.abs(c.x))?(camera.position.z*c.z>0&&Math.abs(camera.position.z)>Math.abs(c.z)-0.5):(camera.position.x*c.x>0&&Math.abs(camera.position.x)>Math.abs(c.x)-0.5);
           }
