@@ -36,6 +36,9 @@
         hg.scene.traverse(function(o){if(o.isMesh){o.material.flatShading=true;o.castShadow=true;o.receiveShadow=true;
           if(o.material.map){o.material.map.magFilter=THREE.NearestFilter;o.material.map.minFilter=THREE.NearestFilter;}}});
         window.__hvHuman=hg.scene; window.__hvBones={};
+        if(hg.animations&&hg.animations.length){window.__hvMixer=new THREE.AnimationMixer(hg.scene);window.__hvActs={};
+          hg.animations.forEach(function(c){window.__hvActs[c.name]=window.__hvMixer.clipAction(c);});
+          if(window.__hvActs.idle)window.__hvActs.idle.play();}
         hg.scene.traverse(function(o){if(o.isBone)window.__hvBones[o.name]=o;});
         hg.scene.position.set(-1.2,0,0.6);
         scene.add(hg.scene);
@@ -118,7 +121,7 @@
         var W=window.__hvWalk,dt=Math.min(0.05,t-W.last);W.last=t;
         var dx=W.tx-W.x,dz=W.tz-W.z,dist=Math.hypot(dx,dz),moving=dist>0.05&&t>W.wait;
         if(dist<=0.05&&t>W.wait){W.wait=t+2+Math.random()*4;do{W.tx=-2.6+Math.random()*5.2;W.tz=-1.9+Math.random()*3.8;}while((Math.abs(W.tx-0.2)<1.3&&W.tz>0.2&&W.tz<1.6)||(Math.abs(W.tx-0.2)<0.9&&Math.abs(W.tz+0.25)<0.9)||(Math.abs(W.tx-0.2)<1.1&&W.tz<-0.9)||(W.tx<-1.5&&W.tz>1.4));}
-        if(moving){var v=0.75*dt;W.x+=dx/dist*v;W.z+=dz/dist*v;}
+        if(moving){var v=1.09*dt;W.x+=dx/dist*v;W.z+=dz/dist*v;}
         var x=W.x,z=W.z,b=[W.tx,W.tz],a=[W.x,W.z];
         window.__hvPhase=(window.__hvPhase||0)+(moving?dt*3.8:0);t=window.__hvPhase;
         var stepIdx=Math.floor(t/Math.PI);
@@ -127,22 +130,16 @@
           var o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=180;
           g.gain.setValueAtTime(0.06,AC.currentTime);g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+0.07);
           o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+0.08);}catch(e){}}
-        window.__hvHuman.position.set(x,-0.02+Math.abs(Math.cos(t))*0.03,z);
+        window.__hvHuman.position.set(x,0,z);
         window.__hvHuman.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);
-        window.__hvAmp=((window.__hvAmp||0)+((moving?1:0)-(window.__hvAmp||0))*Math.min(1,dt*6));var A=window.__hvAmp;var sw=Math.sin(t)*0.5*A,B=window.__hvBones;
-        function rotZ(bone,ang){if(!bone)return;var q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),ang);bone.quaternion.multiply(q);}
-        function rot(bone,ang){if(!bone)return;
-          var q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),ang);
-          bone.quaternion.copy(bone.userData.restQ||(bone.userData.restQ=bone.quaternion.clone())).multiply(q);}
-        function rotY(bone,ang){if(!bone)return;var q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),ang);bone.quaternion.multiply(q);}
-        rot(B.thigh_l,sw);rot(B.thigh_r,-sw);
-        rot(B.calf_l,(Math.max(0,Math.sin(t-0.6))*0.9+0.08)*A);rot(B.calf_r,(Math.max(0,Math.sin(t+Math.PI-0.6))*0.9+0.08)*A);
-        rot(B.foot_l,-sw*0.5+Math.max(0,Math.cos(t))*0.3);rot(B.foot_r,sw*0.5+Math.max(0,-Math.cos(t))*0.3);
-        rot(B.upperarm_l,sw*0.7);rot(B.upperarm_r,-sw*0.7);rotZ(B.upperarm_l,-1.25);rotZ(B.upperarm_r,1.25);
-        rot(B.lowerarm_l,(-0.35-Math.max(0,-Math.sin(t-0.35))*0.4)*A-0.15);rot(B.lowerarm_r,(-0.35-Math.max(0,Math.sin(t-0.35))*0.4)*A-0.15);rot(B.hand_l,Math.sin(t-0.6)*0.25);rot(B.hand_r,-Math.sin(t-0.6)*0.25);
-        rot(B.pelvis,0);rotY(B.pelvis,Math.sin(t)*0.12);rotZ(B.pelvis,Math.sin(t)*0.06);
-        rot(B.spine_02,0);rotY(B.spine_02,-Math.sin(t)*0.1);
-        rot(B.head,-0.04);
+        if(window.__hvMixer&&window.__hvActs){
+          var want=moving?'walk':'idle';
+          if(window.__hvCur!==want&&window.__hvActs[want]){
+            var prev=window.__hvActs[window.__hvCur],next=window.__hvActs[want];
+            next.reset().setEffectiveWeight(1).play();
+            if(prev)prev.crossFadeTo(next,0.35,false);
+            window.__hvCur=want;}
+          window.__hvMixer.update(dt);}
       }
       renderer.render(scene,camera);
     }
