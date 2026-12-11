@@ -5,8 +5,8 @@
 // the old entry then simply stops being requested.
 var CACHE = 'hv-assets-v1';
 var ASSETS = [
-  'hv-scene-b64.js?v=447',
-  'hv-human-b64.js?v=447',
+  'hv-scene-b64.js?v=450',
+  'hv-human-b64.js?v=450',
   'three.min.js?v=1',
   'GLTFLoader.js?v=1'
 ];

@@ -17,7 +17,7 @@
       });
     });
   }
-  var av=window.__hvAssetV||'447';
+  var av=window.__hvAssetV||'450';
   var pre=window.__hvPreload||{};
   var sceneP=(pre.scene||Promise.reject(new Error('no preload')))
     .catch(function(){return b64Fallback('hv-scene-b64.js?v='+av,'__HV_GLB_B64');});
@@ -691,6 +691,41 @@
       while(tries<40&&((Math.abs(W.gx-0.2)<1.3&&W.gz>0.2&&W.gz<1.6)||(Math.abs(W.gx-0.2)<0.9&&Math.abs(W.gz+0.25)<0.9)||(Math.abs(W.gx-0.2)<1.1&&W.gz<-0.9)||(W.gx<-1.5&&W.gz>1.4)||
         HV_RECTS.some(function(r){return Math.abs(W.gx-r[0])<r[2]+0.35&&Math.abs(W.gz-r[1])<r[3]+0.35;})));
       W.path=window.__hvPath(W.x,W.z,W.gx,W.gz);}
+    // Two-bone IK for holding the book: additive Euler tweaks on these
+    // bones swing the arms down/out (mirrored local axes, measured), so
+    // aim the hand at its target in world space instead. Elbows pole
+    // down-and-outward. w blends from the animated pose (book opening).
+    function hvSolveArm(upper,lower,hand,target,w,outward){
+      if(!upper||!lower||!hand||w<=0.01)return;
+      function applyDelta(bone,fromDir,toDir){
+        var qd=new THREE.Quaternion().setFromUnitVectors(fromDir,toDir);
+        var pq=bone.parent.getWorldQuaternion(new THREE.Quaternion());
+        var full=pq.clone().invert().multiply(qd).multiply(pq).multiply(bone.quaternion);
+        bone.quaternion.slerp(full,w);
+        bone.updateWorldMatrix(true,true);
+      }
+      var S=upper.getWorldPosition(new THREE.Vector3());
+      var E=lower.getWorldPosition(new THREE.Vector3());
+      var H=hand.getWorldPosition(new THREE.Vector3());
+      var L1=S.distanceTo(E),L2=E.distanceTo(H);
+      var toT=target.clone().sub(S);
+      var d=Math.min(toT.length(),(L1+L2)*0.995);
+      if(d<0.01)return;
+      var dir=toT.normalize();
+      var a=(L1*L1-L2*L2+d*d)/(2*d);
+      var h=Math.sqrt(Math.max(0,L1*L1-a*a));
+      var pole=new THREE.Vector3(outward.x,-1.15,outward.z);
+      pole.addScaledVector(dir,-pole.dot(dir));
+      if(pole.lengthSq()<0.0001)pole.set(0,-1,0);
+      pole.normalize();
+      var Ep=S.clone().addScaledVector(dir,a).addScaledVector(pole,h);
+      applyDelta(upper,E.clone().sub(S).normalize(),Ep.clone().sub(S).normalize());
+      E=lower.getWorldPosition(new THREE.Vector3());
+      H=hand.getWorldPosition(new THREE.Vector3());
+      var want=target.clone().sub(E);
+      if(want.lengthSq()>0.0001)
+        applyDelta(lower,H.clone().sub(E).normalize(),want.normalize());
+    }
     // ---- P3 life simulation: purposeful activities by time of day ----
     // ry: facing vector is (sin ry, cos ry); north(window/kitchen) = PI,
     // west(TV/bookshelf) = -PI/2, south(easel) = 0.
@@ -1307,25 +1342,164 @@
             if(BB.head)BB.head.rotation.y+=Math.sin(bt*0.17)*0.05;}
           // P3: gesture overlay + props + TV screen while doing an activity
           var doing=(W.actState==='doing'&&W.act),tt=performance.now()/1000,B=window.__hvBones;
+          // Reading state machine: the book opens only once he is seated
+          // and doing 'read', and closes again before he stands up, so the
+          // fetch/return trips always carry the closed book. While open,
+          // a page turns every few seconds (flipP 0..1 over 1.15s).
+          var BA=window.__hvBookAnim||(window.__hvBookAnim={open:0,flipStart:-99,nextFlip:0,flips:0,pageIdx:0,landed:true});
+          var reading=!!(doing&&W.act.id==='read'&&W.sitState==='seated');
+          BA.open=Math.max(0,Math.min(1,BA.open+(reading?dt/0.9:-dt/0.7)));
+          if(!reading)BA.nextFlip=Math.max(BA.nextFlip,tt+3.5);
+          if(reading&&BA.open>0.95&&tt>=BA.nextFlip&&tt-BA.flipStart>1.15){
+            BA.flipStart=tt;BA.flips++;BA.landed=false;
+            BA.nextFlip=tt+1.15+4.5+Math.random()*2.5;}
+          var flipP=0;
+          if(tt-BA.flipStart<1.15)flipP=Math.max(0,(tt-BA.flipStart)/1.15);
+          else if(!BA.landed){BA.landed=true;BA.pageIdx++;
+            if(window.__hvSetBookPages)window.__hvSetBookPages(BA.pageIdx);}
+          window.__hvBookState={open:BA.open,flipP:flipP,reading:reading,flips:BA.flips};
           if(doing&&B.upperarm_r){var g=W.act.gesture;
             if(g==='stir'){B.upperarm_r.rotation.x+=-0.7+Math.sin(tt*2.2)*0.15;B.upperarm_r.rotation.z+=Math.cos(tt*2.2)*0.15;}
             else if(g==='paint'){B.upperarm_r.rotation.x+=-0.8+Math.sin(tt*1.7)*0.25;B.upperarm_r.rotation.z+=Math.sin(tt*0.9)*0.1;}
             else if(g==='reach'){B.upperarm_r.rotation.x+=-1.0+Math.sin(tt*0.9)*0.2;}
-            else if(g==='read'){B.upperarm_r.rotation.x+=-0.55;B.upperarm_l.rotation.x+=-0.55;if(B.head)B.head.rotation.x+=0.35;}
+            else if(g==='read'){
+              // Both hands hold the open book at its bottom corners (IK
+              // to the book's own corners, one frame behind the book),
+              // head down at the pages, eyes scanning. The right hand
+              // leaves its corner and follows the leaf while it turns.
+              // Everything scales with the open amount so arms and book
+              // move together as it opens/closes.
+              var ea=BA.open*BA.open*(3-2*BA.open);
+              var lift=Math.sin(Math.min(1,flipP)*Math.PI);
+              if(B.head){B.head.rotation.x+=0.38*ea;
+                B.head.rotation.y+=Math.sin(tt*0.45)*0.07*ea;}
+              var bkP=window.__hvProps&&window.__hvProps.book;
+              if(bkP&&ea>0.01){
+                window.__hvHuman.updateMatrixWorld(true);
+                bkP.updateMatrixWorld(true);
+                var ryH=window.__hvHuman.rotation.y;
+                var leftVec=new THREE.Vector3(Math.cos(ryH),0,-Math.sin(ryH));
+                var tL=bkP.localToWorld(new THREE.Vector3(0.155,-0.02,-0.13));
+                var cornerR=new THREE.Vector3(-0.155,-0.02,-0.13);
+                if(lift>0&&window.__hvBookParts){
+                  var th=window.__hvBookParts.flipPivot.rotation.z;
+                  var px=-0.16,py=0.016;
+                  cornerR.lerp(new THREE.Vector3(
+                    px*Math.cos(th)-py*Math.sin(th),
+                    px*Math.sin(th)+py*Math.cos(th),-0.13),lift);
+                }
+                var tR=bkP.localToWorld(cornerR);
+                hvSolveArm(B.upperarm_l,B.lowerarm_l,B.hand_l,tL,ea,leftVec);
+                hvSolveArm(B.upperarm_r,B.lowerarm_r,B.hand_r,tR,ea,leftVec.clone().negate());
+              }}
             else if(g==='stretch'){var sw=Math.sin(tt*0.8)*0.5;B.upperarm_r.rotation.z+=-2.4+sw;B.upperarm_l.rotation.z+=2.4-sw;}
             else if(g==='gaze'){if(B.head)B.head.rotation.y+=Math.sin(tt*0.4)*0.25;}
             if(W.act.id==='tv'&&B.head)B.head.rotation.y+=Math.sin(tt*0.3)*0.12;}
           if(!window.__hvProps){window.__hvProps={};
-            var bk=new THREE.Group();
+            var bk=new THREE.Group();bk.rotation.order='YXZ';
             var cv2=document.createElement('canvas');cv2.width=128;cv2.height=176;
             var cx2=cv2.getContext('2d');cx2.fillStyle='#e8e0cc';cx2.fillRect(0,0,128,176);
             cx2.fillStyle='#222';cx2.font='bold 26px serif';cx2.fillText('PICASSO',8,42);
             cx2.fillStyle='#8a3324';cx2.beginPath();cx2.arc(64,108,38,0,7);cx2.fill();
             cx2.fillStyle='#e8e0cc';cx2.beginPath();cx2.arc(50,96,10,0,7);cx2.arc(80,96,10,0,7);cx2.fill();
+            var bkClosed=new THREE.Group();
             var cover=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.035,0.32),
               new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(cv2),roughness:0.8}));
             var pages=new THREE.Mesh(new THREE.BoxGeometry(0.23,0.04,0.31),new THREE.MeshStandardMaterial({color:0xf2ead8,roughness:0.9}));
-            bk.add(pages);bk.add(cover);scene.add(bk);window.__hvProps.book=bk;
+            bkClosed.add(pages);bkClosed.add(cover);bk.add(bkClosed);
+            // Open book: two cover boards + page stacks hinged at the spine,
+            // printed top pages, and a separate flipping leaf (segmented so
+            // it can bend mid-turn). Local frame: spine along Z, pages face
+            // +Y, text top toward +Z (away from the reader), reader's right
+            // page extends toward -X once the group is yawed to his facing.
+            var PW=0.17,PH=0.31;
+            function pageTexture(variant){
+              var c=document.createElement('canvas');c.width=256;c.height=384;
+              var x=c.getContext('2d');
+              x.fillStyle='#f4ecd9';x.fillRect(0,0,256,384);
+              x.fillStyle='rgba(120,90,50,0.18)';x.fillRect(0,0,10,384);
+              var seed=variant*37+11;
+              function rnd(){seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;}
+              function textLines(y0,y1){
+                x.font='15px serif';x.fillStyle='rgba(42,36,30,0.88)';
+                var chars='あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほ色形光影線面空海山川人手目心時';
+                for(var y=y0;y<y1;y+=24){
+                  var line='',n=11+Math.floor(rnd()*3);
+                  for(var i=0;i<n;i++)line+=chars[Math.floor(rnd()*chars.length)];
+                  if(rnd()<0.18)line=line.slice(0,6);
+                  x.fillText(line,26,y);}}
+              if(variant%3===2){ // art plate page
+                var gr=x.createLinearGradient(0,40,0,260);
+                gr.addColorStop(0,'#c8b490');gr.addColorStop(1,'#7a5c3e');
+                x.fillStyle=gr;x.fillRect(28,36,200,224);
+                x.fillStyle='#8a3324';x.beginPath();x.arc(128,140,62,0,7);x.fill();
+                x.fillStyle='#e8e0cc';x.beginPath();x.arc(104,118,16,0,7);x.arc(152,118,16,0,7);x.fill();
+                x.fillStyle='#2e2a24';x.fillRect(28,36,200,6);x.fillRect(28,254,200,6);
+                x.font='13px serif';x.fillStyle='rgba(42,36,30,0.85)';
+                x.fillText('図版 '+(variant+1)+'　油彩・カンヴァス',52,288);
+                textLines(322,368);
+              }else{
+                if(variant%3===0){x.font='bold 23px serif';x.fillStyle='#2e2a24';
+                  x.fillText('絵画について',26,52);
+                  x.fillStyle='#8a3324';x.fillRect(26,64,72,3);
+                  textLines(102,368);}
+                else textLines(52,368);
+              }
+              x.font='12px serif';x.fillStyle='rgba(42,36,30,0.6)';
+              x.fillText(String(variant+12),122,374);
+              var tex=new THREE.CanvasTexture(c);
+              tex.encoding=THREE.sRGBEncoding;tex.anisotropy=4;
+              return tex;
+            }
+            var pagePool=[],pagePoolM=[];
+            for(var pvi=0;pvi<6;pvi++){var pt=pageTexture(pvi);pagePool.push(pt);
+              var pm=pt.clone();pm.wrapS=THREE.RepeatWrapping;pm.repeat.x=-1;pm.needsUpdate=true;pagePoolM.push(pm);}
+            var matPageL=new THREE.MeshStandardMaterial({roughness:0.92});
+            var matPageR=new THREE.MeshStandardMaterial({roughness:0.92});
+            var matFlipF=new THREE.MeshStandardMaterial({roughness:0.92});
+            var matFlipB=new THREE.MeshStandardMaterial({roughness:0.92,side:THREE.BackSide});
+            // Page assignment keeps continuity across a turn: before the
+            // flip left=2i, leaf front=2i+1, leaf back=2i+2, right under
+            // the leaf=2i+3; advancing i makes the landed leaf exactly the
+            // new left page and the revealed right page the new leaf front.
+            window.__hvSetBookPages=function(idx){
+              matPageL.map=pagePool[(idx*2)%6];
+              matFlipF.map=pagePool[(idx*2+1)%6];
+              matFlipB.map=pagePoolM[(idx*2+2)%6];
+              matPageR.map=pagePool[(idx*2+3)%6];
+              [matPageL,matPageR,matFlipF,matFlipB].forEach(function(m){m.needsUpdate=true;});
+            };
+            window.__hvSetBookPages(window.__hvBookAnim?window.__hvBookAnim.pageIdx:0);
+            var coverMat=new THREE.MeshStandardMaterial({color:0x6e2f26,roughness:0.72});
+            var stackMat=new THREE.MeshStandardMaterial({color:0xe9dfc8,roughness:0.95});
+            var pageGeo=new THREE.PlaneGeometry(PW,PH);pageGeo.rotateX(-Math.PI/2);
+            function bookSide(sign,mat){
+              var piv=new THREE.Group();
+              var cov=new THREE.Mesh(new THREE.BoxGeometry(PW+0.014,0.006,PH+0.014),coverMat);
+              cov.position.set(sign*(PW/2),-0.015,0);cov.castShadow=true;piv.add(cov);
+              var stk=new THREE.Mesh(new THREE.BoxGeometry(PW-0.004,0.015,PH-0.006),stackMat);
+              stk.position.set(sign*(PW/2),-0.006,0);piv.add(stk);
+              var pg=new THREE.Mesh(pageGeo,mat);
+              pg.position.set(sign*(PW/2),0.0025,0);pg.rotation.y=Math.PI;piv.add(pg);
+              return piv;
+            }
+            var bkOpen=new THREE.Group();bkOpen.visible=false;
+            var spine=new THREE.Mesh(new THREE.BoxGeometry(0.032,0.012,PH+0.014),coverMat);
+            spine.position.set(0,-0.016,0);bkOpen.add(spine);
+            var leftPivot=bookSide(1,matPageL),rightPivot=bookSide(-1,matPageR);
+            bkOpen.add(leftPivot);bkOpen.add(rightPivot);
+            var flipGeo=new THREE.PlaneGeometry(PW,PH,14,1);flipGeo.rotateX(-Math.PI/2);
+            var flipBase=new Float32Array(flipGeo.attributes.position.array);
+            var flipPivot=new THREE.Group();flipPivot.position.y=0.006;
+            var flipFront=new THREE.Mesh(flipGeo,matFlipF);
+            flipFront.position.set(-PW/2,0,0);flipFront.rotation.y=Math.PI;
+            var flipBack=new THREE.Mesh(flipGeo,matFlipB);
+            flipBack.position.set(-PW/2,0,0);flipBack.rotation.y=Math.PI;
+            flipPivot.add(flipFront);flipPivot.add(flipBack);bkOpen.add(flipPivot);
+            bk.add(bkOpen);
+            window.__hvBookParts={closed:bkClosed,open:bkOpen,leftPivot:leftPivot,
+              rightPivot:rightPivot,flipPivot:flipPivot,flipGeo:flipGeo,flipBase:flipBase,pw:PW};
+            scene.add(bk);window.__hvProps.book=bk;
             var br=new THREE.Group();
             var handle=new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.010,0.30,8),
               new THREE.MeshStandardMaterial({color:0x8a5a30,roughness:0.7}));
@@ -1432,14 +1606,52 @@
             if(k==='mug'){pr.visible=!!(doing&&W.act.prop===k);
               if(pr.visible)pr.position.set(W.x+fx2*0.34,seated?0.78:1.05,W.z+fz2*0.34);
               return;}
+            if(k==='book'){
+              pr.visible=true; // it always exists somewhere in the room
+              var BP=window.__hvBookParts,amt=BA.open,ea2=amt*amt*(3-2*amt);
+              if(window.__hvCarrying==='book'){
+                // Closed: carried in front. Open: raised and tilted up
+                // toward his face, bottom corners at his hands.
+                var fwd=0.34-0.05*ea2,baseY=seated?0.78:1.02;
+                var by=baseY+(0.97-baseY)*ea2+Math.sin(tt*1.35)*0.004*ea2;
+                pr.position.set(W.x+fx2*fwd,by,W.z+fz2*fwd);
+                pr.rotation.set(-0.5-0.30*ea2,ry2,Math.sin(tt*0.5)*0.02*ea2);
+              }else{
+                var pl2=HV_PROP_PLACES.book[window.__hvPropPlace.book];
+                pr.position.set(pl2.x,pl2.y,pl2.z);
+                pr.rotation.set(0,0.3,0);
+              }
+              if(BP){
+                var openVis=amt>0.03;
+                BP.open.visible=openVis;BP.closed.visible=!openVis;
+                if(openVis){
+                  // Covers unfold from nearly shut to a shallow V; the
+                  // leaf swings from the right fold over the spine to the
+                  // left fold, bowing as it turns.
+                  var fold=0.85+(0.10-0.85)*ea2;
+                  BP.leftPivot.rotation.z=fold;
+                  BP.rightPivot.rotation.z=-fold;
+                  var fe=flipP<0.5?2*flipP*flipP:1-Math.pow(-2*flipP+2,2)/2;
+                  BP.flipPivot.rotation.z=-(fold+(Math.PI-2*fold)*fe);
+                  var pos=BP.flipGeo.attributes.position;
+                  var curl=Math.sin(flipP*Math.PI)*0.06;
+                  for(var vi=0;vi<pos.count;vi++){
+                    var u=BP.flipBase[vi*3]/BP.pw+0.5;
+                    pos.setY(vi,curl*u*u);}
+                  pos.needsUpdate=true;
+                  BP.flipGeo.computeVertexNormals();
+                }
+              }
+              return;
+            }
             pr.visible=true;  // it always exists somewhere in the room
             if(window.__hvCarrying===k){
               pr.position.set(W.x+fx2*0.34,seated?0.78:1.02,W.z+fz2*0.34);
-              pr.rotation.set(k==='book'?-0.5:1.1,ry2,k==='brush'?0.4:0);
+              pr.rotation.set(1.1,ry2,0.4);
             }else{
               var pl=HV_PROP_PLACES[k][window.__hvPropPlace[k]];
               pr.position.set(pl.x,pl.y,pl.z);
-              pr.rotation.set(k==='brush'?1.35:0,k==='book'?0.3:0.8,0);
+              pr.rotation.set(1.35,0.8,0);
             }});
           if(P.tv){var _hr=new Date().getHours();
             var tvOn=!!(doing&&W.act.tv)||(_hr>=18&&_hr<23);
