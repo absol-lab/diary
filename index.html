@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="3.37">
+<meta name="app-version" content="3.38">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -1385,6 +1385,11 @@
   <!-- ======= HOME（生活ハブの玄関, v2.56） ======= -->
   <section id="view-home" class="view active">
     <div class="hv-col">
+      <div class="hv-clock">
+        <div class="hv-ct hv-dot"><small id="hvAmpm">AM</small><span id="hvClock">--:--</span></div>
+        <div class="hv-cd"><span id="hvClockDate"></span><span class="hv-dow hv-dot" id="hvClockDow"></span></div>
+      </div>
+
       <section class="hv-card" aria-label="今日の状態">
         <div class="hv-name-row">
           <span class="hv-nm hv-dot">Human Voyager</span>
@@ -1420,11 +1425,7 @@
             </span>
           </span>
         </div>
-                  <div class="hv-clock">
-            <div class="hv-ct hv-dot"><small id="hvAmpm">AM</small><span id="hvClock">--:--</span></div>
-            <div class="hv-cd"><span id="hvClockDate"></span><span class="hv-dow hv-dot" id="hvClockDow"></span></div>
-          </div>
-        <div class="hv-room-foot">
+                <div class="hv-room-foot">
           <span class="hv-plate hv-dot">Human Voyager</span>
           <span class="hv-hint">タップで話しかける</span>
         </div>
@@ -3794,7 +3795,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='3.37';
+const APP_VERSION='3.38';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
