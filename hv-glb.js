@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=429',function(){load('hv-human-b64.js?v=429',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=430',function(){load('hv-human-b64.js?v=430',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -589,12 +589,30 @@
       {id:'fridge',label:'冷蔵庫を開けている',ax:-0.6,az:-2.8,ry:Math.PI,dur:[6,10],gesture:'reach',w:{morning:3,day:3,evening:3,night:1}},
       {id:'window',label:'窓の外を見ている',ax:1.2,az:-3.3,ry:Math.PI,dur:[12,25],gesture:'gaze',w:{morning:4,day:3,evening:4,night:2}},
       {id:'bookshelf',label:'本棚で本を探している',ax:-4.3,az:-0.6,ry:-Math.PI/2,dur:[10,18],gesture:'reach',w:{morning:1,day:4,evening:3,night:0.5}},
-      {id:'paint',label:'イーゼルで絵を描いている',ax:3.35,az:2.7,ry:0,dur:[25,45],gesture:'paint',w:{morning:2,day:6,evening:3,night:0.5}},
+      {id:'paint',label:'イーゼルで絵を描いている',ax:3.35,az:2.7,ry:0,dur:[25,45],prop:'brush',gesture:'paint',w:{morning:2,day:6,evening:3,night:0.5}},
       {id:'stretch',label:'ストレッチをしている',ax:-0.4,az:0.4,ry:Math.PI/3,dur:[10,16],gesture:'stretch',w:{morning:6,day:2,evening:1,night:0}}
     ];
     function hvPeriod(){var h=(window.__hvSkyHour!==undefined)?window.__hvSkyHour
         :(new Date().getHours()+new Date().getMinutes()/60);
       return h<5?'night':h<10?'morning':h<17?'day':h<22?'evening':'night';}
+    var HV_PROP_PLACES={
+      book:[{x:-1.72,z:2.55,y:0.52,ax:-0.45,az:2.2},{x:0.85,z:0.72,y:0.68,ax:0.85,az:0.15},{x:2.95,z:0.35,y:0.96,ax:2.35,az:0.35}],
+      brush:[{x:2.72,z:3.30,y:0.42,ax:2.72,az:2.75},{x:3.95,z:3.05,y:0.32,ax:3.95,az:2.55}]};
+    if(!window.__hvPropPlace)window.__hvPropPlace={book:0,brush:0};
+    if(!window.__hvCarrying)window.__hvCarrying=null;
+    function goMain(W,t){
+      var act=W.act;W.phase='main';
+      if(act.seat!==undefined){var st=HV_SEATS[act.seat];W.seat=st;W.sitState='go';
+        W.actState='go';W.gx=st.ax;W.gz=st.az;W.path=window.__hvPath(W.x,W.z,st.ax,st.az);}
+      else{W.actState='go';W.gx=act.ax;W.gz=act.az;W.path=window.__hvPath(W.x,W.z,act.ax,act.az);}}
+    function goReturn(W,t){
+      var k=window.__hvCarrying;
+      if(!k){W.act=null;W.actState=null;W.phase=null;W.wait=t+1;pickActivity(W,t);return;}
+      var places=HV_PROP_PLACES[k],idx=Math.floor(Math.random()*places.length);
+      window.__hvPropPlace[k]=idx;var pl=places[idx];
+      W.phase='return';W.actState='go';W.sitState=null;
+      W.gx=pl.ax;W.gz=pl.az;W.path=window.__hvPath(W.x,W.z,pl.ax,pl.az);
+      var pose=document.getElementById('hvPose');if(pose)pose.textContent=(k==='book'?'本を置きに戻っている':'筆を置きに戻っている');}
     function pickActivity(W,t){
       if(Math.random()<0.15){W.act=null;W.actState=null;pickGoal(W);return;}
       var per=hvPeriod(),pool=HV_ACTS.filter(function(a){
@@ -605,9 +623,12 @@
         if(r<=0){act=pool[i];break;}}
       W.act=act;W.lastAct=act.id;
       W.actDur=act.dur[0]+Math.random()*(act.dur[1]-act.dur[0]);
-      if(act.seat!==undefined){var st=HV_SEATS[act.seat];W.seat=st;W.sitState='go';
-        W.actState='go';W.gx=st.ax;W.gz=st.az;W.path=window.__hvPath(W.x,W.z,st.ax,st.az);}
-      else{W.actState='go';W.gx=act.ax;W.gz=act.az;W.path=window.__hvPath(W.x,W.z,act.ax,act.az);}
+      if(act.prop==='book'||act.prop==='brush'){
+        // fetch it from where it actually lies; never conjure from nowhere
+        var pl=HV_PROP_PLACES[act.prop][window.__hvPropPlace[act.prop]];
+        W.phase='fetch';W.actState='go';W.sitState=null;
+        W.gx=pl.ax;W.gz=pl.az;W.path=window.__hvPath(W.x,W.z,pl.ax,pl.az);
+      }else goMain(W,t);
       window.__hvLife={activity:act.id,label:act.label,period:per};
       var pose=document.getElementById('hvPose');if(pose)pose.textContent=act.label;
     }
@@ -657,7 +678,7 @@
               var cl=Math.hypot(camera.position.x,camera.position.z)||1;
               hide=((c.x*camera.position.x+c.z*camera.position.z)/cl>0.55);
             }
-          }else if((o.name.indexOf('wall')>=0||o.name.indexOf('door_bath')===0||o.name.indexOf('window')===0||o.name.indexOf('curtain')===0||o.name.indexOf('ceiling')===0)){
+          }else if((o.name.indexOf('wall')>=0||o.name.indexOf('door_bath')===0||o.name.indexOf('window')===0||o.name.indexOf('curtain')===0||o.name.indexOf('ceiling')===0||/clock|art_|frame|sash/.test(o.name))){
             hide=(window.__hvMode==='cam')?(t>0&&t<len&&d<2.5):(Math.abs(c.z)>Math.abs(c.x))?(camera.position.z*c.z>0&&Math.abs(camera.position.z)>Math.abs(c.z)-0.5):(camera.position.x*c.x>0&&Math.abs(camera.position.x)>Math.abs(c.x)-0.5);
           }
           // furniture in front of the view fades transparent so the
@@ -665,7 +686,7 @@
           // their own treatment above; surveillance cams keep furniture)
           var fade=false;
           if(!hide&&mode!=='cam'&&o.name.indexOf('wall')<0&&
-             !/^(floor|rug|sky_backdrop|stair_|base_|genkan|backsplash|frame|sash|window_sill|hall_runner|ceiling|curtain|window)/.test(o.name)){
+             !/^(floor|rug|sky_backdrop|stair_|base_|genkan|backsplash|hall_runner)/.test(o.name)){
             var rr=Math.min(1.6,o.userData.radius||0.3);
             if(mode==='lock'){
               // following the human: only what blocks the human fades
@@ -677,27 +698,12 @@
               // behind it stays visible
               var cl2=Math.hypot(camera.position.x-tx,camera.position.z-tz)||1;
               var front=((c.x-tx)*(camera.position.x-tx)+(c.z-tz)*(camera.position.z-tz))/cl2;
-              fade=(c.y<2.6&&front>(o.userData.__faded?0.35:0.55));
+              fade=(front>(o.userData.__faded?0.35:0.55));
             }
           }
-          if(o.material&&!Array.isArray(o.material)){
-            if(fade&&!o.userData.__faded){
-              o.userData.__op=o.material.opacity;
-              o.userData.__tr=o.material.transparent;
-              o.userData.__dw=o.material.depthWrite;
-            }
-            if(fade){
-              o.material.transparent=true;
-              o.material.opacity=Math.min(0.15,o.userData.__op===undefined?1:o.userData.__op);
-              o.material.depthWrite=false;
-            }else if(o.userData.__faded&&o.userData.__op!==undefined){
-              o.material.opacity=o.userData.__op;
-              o.material.transparent=o.userData.__tr;
-              o.material.depthWrite=o.userData.__dw;
-            }
-          }
+          // fully transparent (invisible), not semi-transparent ghosting
           o.userData.__faded=fade;
-          o.visible=!hide;
+          o.visible=!hide&&!fade;
         });
       }
       if(window.__hvHuman&&window.__hvBones.thigh_l){
@@ -710,7 +716,7 @@
           if(k>=1){W.sitState='seated';W.actState='doing';W.sitUntil=t+(W.actDur||8+Math.random()*14);}}
         else if(W.sitState==='seated'&&t>W.sitUntil){W.sitState='standing';W.sitT=t;W.fromX=W.x;W.fromZ=W.z;}
         else if(W.sitState==='standing'){var k2=Math.min(1,(t-W.sitT)/1.67);W.x=W.fromX+(W.seat.ax-W.fromX)*k2;W.z=W.fromZ+(W.seat.az-W.fromZ)*k2;
-          if(k2>=1){W.sitState=null;W.act=null;W.actState=null;W.wait=t+1;pickActivity(W,t);}}
+          if(k2>=1){W.sitState=null;if(window.__hvCarrying)goReturn(W,t);else{W.act=null;W.actState=null;W.wait=t+1;pickActivity(W,t);}}}
         // Stuck = trying to move but net displacement stays tiny (push-out
         // pinning against furniture). Rescue by dropping the path and
         // picking a fresh goal -- the old code only replaced tx/tz, which
@@ -718,13 +724,16 @@
         if(moving){
           if(W.ax===undefined||Math.hypot(W.x-W.ax,W.z-W.az)>0.35){W.ax=W.x;W.az=W.z;W.stuckSince=t;W.stuck=0;}
           else{W.stuck=t-(W.stuckSince===undefined?t:W.stuckSince);
-            if(W.stuck>2.5){W.stuck=0;W.stuckSince=t;W.ax=W.x;W.az=W.z;W.path=null;W.sitState=null;W.act=null;W.actState=null;pickGoal(W);}}
+            if(W.stuck>2.5){W.stuck=0;W.stuckSince=t;W.ax=W.x;W.az=W.z;W.path=null;W.sitState=null;window.__hvCarrying=null;W.phase=null;W.act=null;W.actState=null;pickGoal(W);}}
         }else{W.stuck=0;W.stuckSince=t;}
         if(W.sitState==='go'&&dist<=0.08&&t>W.wait){W.sitState='sitting';W.sitT=t;W.fromX=W.x;W.fromZ=W.z;}
         else if(W.actState==='doing'&&!W.sitState&&t>W.actUntil){
-          W.act=null;W.actState=null;W.wait=t+1+Math.random()*2;pickActivity(W,t);}
+          if(window.__hvCarrying)goReturn(W,t);
+          else{W.act=null;W.actState=null;W.wait=t+1+Math.random()*2;pickActivity(W,t);}}
         else if(dist<=0.05&&t>W.wait&&!W.sitState){
-          if(W.actState==='go'&&W.act){W.actState='doing';W.actUntil=t+W.actDur;W.wait=W.actUntil;}
+          if(W.phase==='fetch'&&W.act){window.__hvCarrying=W.act.prop;W.wait=t+0.6;goMain(W,t);}
+          else if(W.phase==='return'){window.__hvCarrying=null;W.phase=null;W.act=null;W.actState=null;W.wait=t+1+Math.random()*2;pickActivity(W,t);}
+          else if(W.actState==='go'&&W.act){W.actState='doing';W.actUntil=t+W.actDur;W.wait=W.actUntil;}
           else{W.wait=t+1.5+Math.random()*3;pickActivity(W,t);}}
         if(moving){var v=1.12*dt,mx=dx/dist,mz=dz/dist;
           HV_RECTS.forEach(function(r){
@@ -768,6 +777,15 @@
             if(prev)prev.crossFadeTo(next,0.35,false);
             window.__hvCur=want;}
           window.__hvMixer.update(dt);
+          // A-02: breathing + slow weight shift while idle (subtle, non-repetitive periods)
+          if(want==='idle'&&window.__hvBones.spine_03){var bt=performance.now()/1000,BB=window.__hvBones;
+            var br=Math.sin(bt*1.35)*0.5+Math.sin(bt*0.53)*0.5; // ~4.6s breath, varied depth
+            BB.spine_03.rotation.x+=br*0.012;
+            if(BB.clavicle_l)BB.clavicle_l.rotation.z+=br*0.008;
+            if(BB.clavicle_r)BB.clavicle_r.rotation.z-=br*0.008;
+            var ws=Math.sin(bt*0.21)+Math.sin(bt*0.083)*0.6; // weight shift, ~30-75s cycle
+            if(BB.pelvis){BB.pelvis.position.x+=ws*0.012;BB.pelvis.rotation.z+=ws*0.02;}
+            if(BB.head)BB.head.rotation.y+=Math.sin(bt*0.17)*0.05;}
           // P3: gesture overlay + props + TV screen while doing an activity
           var doing=(W.actState==='doing'&&W.act),tt=performance.now()/1000,B=window.__hvBones;
           if(doing&&B.upperarm_r){var g=W.act.gesture;
@@ -780,9 +798,25 @@
             if(W.act.id==='tv'&&B.head)B.head.rotation.y+=Math.sin(tt*0.3)*0.12;}
           if(!window.__hvProps){window.__hvProps={};
             var bk=new THREE.Group();
-            var cover=new THREE.Mesh(new THREE.BoxGeometry(0.26,0.34,0.035),new THREE.MeshStandardMaterial({color:0x7a4a3a,roughness:0.8}));
-            var pages=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.32,0.04),new THREE.MeshStandardMaterial({color:0xf2ead8,roughness:0.9}));
-            bk.add(cover);bk.add(pages);bk.visible=false;scene.add(bk);window.__hvProps.book=bk;
+            var cv2=document.createElement('canvas');cv2.width=128;cv2.height=176;
+            var cx2=cv2.getContext('2d');cx2.fillStyle='#e8e0cc';cx2.fillRect(0,0,128,176);
+            cx2.fillStyle='#222';cx2.font='bold 26px serif';cx2.fillText('PICASSO',8,42);
+            cx2.fillStyle='#8a3324';cx2.beginPath();cx2.arc(64,108,38,0,7);cx2.fill();
+            cx2.fillStyle='#e8e0cc';cx2.beginPath();cx2.arc(50,96,10,0,7);cx2.arc(80,96,10,0,7);cx2.fill();
+            var cover=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.035,0.32),
+              new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(cv2),roughness:0.8}));
+            var pages=new THREE.Mesh(new THREE.BoxGeometry(0.23,0.04,0.31),new THREE.MeshStandardMaterial({color:0xf2ead8,roughness:0.9}));
+            bk.add(pages);bk.add(cover);scene.add(bk);window.__hvProps.book=bk;
+            var br=new THREE.Group();
+            var handle=new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.010,0.30,8),
+              new THREE.MeshStandardMaterial({color:0x8a5a30,roughness:0.7}));
+            var ferrule=new THREE.Mesh(new THREE.CylinderGeometry(0.011,0.011,0.035,8),
+              new THREE.MeshStandardMaterial({color:0xb8b8bc,metalness:0.8,roughness:0.3}));
+            ferrule.position.y=0.165;
+            var bristle=new THREE.Mesh(new THREE.ConeGeometry(0.010,0.045,8),
+              new THREE.MeshStandardMaterial({color:0x3a2a1c,roughness:0.9}));
+            bristle.position.y=0.205;
+            br.add(handle);br.add(ferrule);br.add(bristle);scene.add(br);window.__hvProps.brush=br;
             var mg=new THREE.Mesh(new THREE.CylinderGeometry(0.045,0.04,0.1,12),new THREE.MeshStandardMaterial({color:0xd8d2c4,roughness:0.5}));
             mg.visible=false;scene.add(mg);window.__hvProps.mug=mg;
             var tvM=(window.__hvMeshes||[]).filter(function(o){return o.name==='television_02';})[0];
@@ -792,10 +826,19 @@
               scene.add(scr);window.__hvProps.tv=scr;}}
           var P=window.__hvProps,ry2=window.__hvHuman.rotation.y;
           var fx2=Math.sin(ry2),fz2=Math.cos(ry2),seated=(W.sitState==='seated');
-          ['book','mug'].forEach(function(k){var pr=P[k];if(!pr)return;
-            pr.visible=!!(doing&&W.act.prop===k);
-            if(pr.visible){pr.position.set(W.x+fx2*0.34,seated?0.78:1.05,W.z+fz2*0.34);
-              pr.rotation.set(k==='book'?-0.5:0,ry2,0);}});
+          ['book','brush','mug'].forEach(function(k){var pr=P[k];if(!pr)return;
+            if(k==='mug'){pr.visible=!!(doing&&W.act.prop===k);
+              if(pr.visible)pr.position.set(W.x+fx2*0.34,seated?0.78:1.05,W.z+fz2*0.34);
+              return;}
+            pr.visible=true;  // it always exists somewhere in the room
+            if(window.__hvCarrying===k){
+              pr.position.set(W.x+fx2*0.34,seated?0.78:1.02,W.z+fz2*0.34);
+              pr.rotation.set(k==='book'?-0.5:1.1,ry2,k==='brush'?0.4:0);
+            }else{
+              var pl=HV_PROP_PLACES[k][window.__hvPropPlace[k]];
+              pr.position.set(pl.x,pl.y,pl.z);
+              pr.rotation.set(k==='brush'?1.35:0,k==='book'?0.3:0.8,0);
+            }});
           if(P.tv){P.tv.visible=!!(doing&&W.act.tv);
             if(P.tv.visible)P.tv.material.color.setHSL(0.58+Math.sin(tt*0.7)*0.08,0.35,0.55+Math.sin(tt*7.3)*0.06+Math.sin(tt*2.1)*0.05);}}
       }
