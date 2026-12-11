@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=325',init);});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=326',init);});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -22,6 +22,11 @@
         if(o.isMesh){o.material.flatShading=true;
           if(o.material.map){o.material.map.magFilter=THREE.NearestFilter;o.material.map.minFilter=THREE.NearestFilter;}}
       });
+      window.__hvMeshes=[];
+      g.scene.traverse(function(o){if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;
+        o.geometry.computeBoundingBox();
+        var c=new THREE.Vector3();o.geometry.boundingBox.getCenter(c);o.localToWorld(c);
+        o.userData.center=c;window.__hvMeshes.push(o);}});
       scene.add(g.scene);
       if(img) img.style.display='none';
       var pose=document.getElementById('hvPose'); if(pose) pose.textContent='ソファでテレビを見ている';
@@ -41,6 +46,15 @@
       if(canvas.width!==iw||canvas.height!==ih){renderer.setSize(iw,ih,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
       camera.position.set(0.2+Math.sin(yaw)*Math.cos(pitch)*R,0.8+Math.sin(pitch)*R,0.2+Math.cos(yaw)*Math.cos(pitch)*R);
       camera.lookAt(0.2,0.75,0.2);
+      if(window.__hvMeshes){
+        var target=new THREE.Vector3(0.2,0.75,0.2),dir=target.clone().sub(camera.position),len=dir.length();dir.normalize();
+        window.__hvMeshes.forEach(function(o){
+          var rel=o.userData.center.clone().sub(camera.position),t=rel.dot(dir);
+          var d=rel.sub(dir.clone().multiplyScalar(t)).length();
+          var hide=(t>0.3&&t<len-0.55&&d<0.75);
+          o.material.opacity=hide?0.12:1; o.material.depthWrite=!hide;
+        });
+      }
       renderer.render(scene,camera);
     }
     frame();
