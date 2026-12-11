@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="4.57">
+<meta name="app-version" content="4.58">
 <title>生活</title>
 <meta name="application-name" content="生活">
 <meta name="apple-mobile-web-app-title" content="生活">
@@ -1396,6 +1396,14 @@
   #charmviewer img { max-width: 100%; max-height: 82dvh; object-fit: contain; border-radius: 10px; }
   #charmviewer .cvclose { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 14px; width: 42px; height: 42px; border-radius: 50%; background: var(--card2); color: var(--text); font-size: 20px; display: flex; align-items: center; justify-content: center; }
   #charmviewer .cvcap { color: var(--muted); font-size: calc(var(--fs) * .85); margin-top: 12px; text-align: center; }
+  #charmviewer.haspl img { max-height: 58dvh; }
+  #charmviewer .cvplrow { width: 100%; max-width: 640px; display: flex; justify-content: flex-end; margin-top: 10px; }
+  #charmviewer .cvplbtn { background: var(--card2); border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 8px 16px; font-size: 14px; cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+  #charmviewer .cvplpanel { width: 100%; max-width: 640px; margin-top: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px; max-height: 34dvh; overflow-y: auto; }
+  #charmviewer .cvplitem { display: flex; align-items: center; gap: 10px; padding: 11px 2px; font-size: 15px; color: var(--text); border-bottom: 1px solid var(--line); cursor: pointer; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  #charmviewer .cvplitem:last-child { border-bottom: none; }
+  #charmviewer .cvplitem input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); flex: 0 0 auto; }
+  #charmviewer .cvplitem .cvplcount { margin-left: auto; color: var(--muted); font-size: 12.5px; }
 
 /* v2.66: 人間的魅力フォーマット修正。本人判定「元のフォーマットが崩壊してる／タブとかボタンとか」。
    主因は生活側 .seg（設定のピルボタン）と移植側 .seg（ピル群の入れ物）の名前衝突で、
@@ -3833,7 +3841,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 /* ================= self update ================= */
-const APP_VERSION='4.57';
+const APP_VERSION='4.58';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
@@ -5871,7 +5879,7 @@ function noticeRow(chip, body, date){
     +(date?'<span class="ntdate">'+esc(date)+'</span>':'')+'</div>';
 }
 /* 更新履歴: 版を出すたびに先頭へ1件追加すること（お知らせに表示） */
-const APP_CHANGELOG=[{"v": "4.57", "d": "2026-12-12", "items": ["承認済みの壁線トレースで間取りを3D化：壁は原図の黒い壁線を一本ずつトレースした位置に置き、図面にない壁は足さず開口も塞いでいない。1階と2階は同一縮尺で重ね、2階は1階の西側の上（東壁はホール／W.I.Cの東側）", "階段は上下で同一の1本：1階ホール側から西へ直線8段、西端で南へ回り段、東へ出て2階廊下。ダミー人物がこの階段で2階の部屋まで行き来する", "家具はソファだけを図面の位置（LDK西壁際・東向き）に配置。窓は図面の窓一覧W101〜W109／W201〜W203だけに整理"]}, {"v": "4.56", "d": "2026-12-12", "items": ["女優ページの表示崩れを修正：「一覧へ戻る」ボタンが縦書きに潰れていたのと、作品の品番が2行に折り返していたのを直した"]}, {"v": "4.55", "d": "2026-12-12", "items": ["ソファが潰れて見えたのを修正：元のソファは両面描画のモデルなのに新世界では裏面が消えていた。初期のソファの形と大きさ（1.15倍）に戻した", "ライティングのオン／オフを復活：ONは光と影、OFFは平らに明るい表示。部屋の下のボタンで切り替え"]}, {"v": "4.54", "d": "2026-12-12", "items": ["ダミー人物が家の中をランダムにうろちょろするようになった。いろんな部屋へ行き、階段を登って2階の部屋にも行く（人物モデリング完成までの仮の姿）", "階段の向きを修正：1階のホール側から登って西側の踊り場で2階廊下へ出る形に", "LDKに前の部屋のソファをそのまま置いた（家具はソファだけ）", "画素を変えるバーとカメラボタン（人物／ドールハウス／監視カメラ／自由）を復活。ドラッグ回転・二本指の移動と拡大も復活"]}, {"v": "4.53", "d": "2026-12-12", "items": ["間取り図を再現（家具なし、間取りだけ）：1階はLDK(16)・主寝室(6)・風呂・洗面・トイレ・W.I.C・ホール・玄関・階段、2階は部屋1(5)・部屋2(4.5)・トイレ・クローゼット。壁・床・扉と窓の開口・階段・部屋名ラベルまで", "部屋の下に階の切り替え（1F／2F／両方）を追加。壁透過は手前の外壁だけ、内壁と床はどの視点でも消えない"]}, {"v": "4.52", "d": "2026-12-12", "items": ["3D世界をゼロから作り直し開始（ステップ1）：旧3D（Three.js＋GLB）を外し、Babylon.jsの箱型部屋に置き換えた。壁は4面とも存在し、カメラと部屋中心の間にある手前の壁だけが薄く透ける。奥の壁・床・ソファ・人物はどの視点でも消えない", "部屋の下に壁透過（自動／なし）と視点リセットのボタンを追加。日記・Todo・メモ・家計簿・人間的魅力・設定はそのまま"]}, {"v": "4.51", "d": "2026-12-12", "items": ["壁が黒くなる問題を根本修正：鏡・窓の反射板の大きさ計算が圧縮座標を読み違えて巨大な黒い面が壁を覆っていた。あわせて壁は影を受けない・裏面を描かない形にし、照明ON時の環境光も戻した"]}, {"v": "4.50", "d": "2026-12-12", "items": ["ホーム右上の通知ベルに赤い未読マークと件数を表示", "キッチンの扉が消えていた根本原因（圧縮の量子化で子メッシュが潰れていた）を修正し、扉・引出し等を全部復元", "コップの取っ手、ティッシュ、サイドテーブルの本のめり込み、ソファ横に浮いていた黄色いブランケット、クッションのパイピングを修正", "本を読む動き：本を開いて両手で持ち、ページをめくって読むようにした"]}, {"v": "4.49", "d": "2026-12-12", "items": ["起動を軽くした：部屋と人物の読み込みを、ページ解析と並行する取得＋ネイティブ復号に変え、巨大JSの解析を無くした。版が上がっても部屋・人物は再ダウンロードしない。2回目以降は端末キャッシュから即起動。画面の要素は一切減らしていない"]}, {"v": "4.48", "d": "2026-12-12", "items": ["透明化を根本から作り直し：消えるのはカメラが部屋の外にいる側の外壁だけ。カメラが部屋の中では何も消えない。床・家具・仕切り・カーテンはどの視点でも消えない。天井のシェーダーフェードも廃止して単純な不透明度フェードに"]}, {"v": "4.47", "d": "2026-12-12", "items": ["テーブルクロスと食器の浮きを根本修正：既製クロスの上面が天板より浮いていたため、天板に密着する平らな上面＋垂れる縁のクロスへ作り替え、食器をその面に接地"]}, {"v": "4.46", "d": "2026-12-11", "items": ["動画の破綻を根本修正：消えるのは視線が実際に貫く手前の壁だけ（壁名の許可リスト＋視線と壁の交差判定）。床・家具はどの視点でも消えず、壁が残って全景を塞ぐこともない"]}, {"v": "4.45", "d": "2026-12-11", "items": ["家具と床の透明化を根絶：消えるのは全景を塞ぐ手前の壁だけ。壁際の家具も含め、家具・床はどの視点でも消えない", "食卓の食器の浮きを接地：皿・椀・マグ・グラス・箸・新聞・調味料をテーブルクロスの面に乗せた"]}, {"v": "4.44", "d": "2026-12-11", "items": ["天井（2階の床）の透明化を、ブロックごとの切り替えから滑らかなフェードに変更。視点が上がると手前からグラデーションで薄くなる"]}, {"v": "4.43", "d": "2026-12-11", "items": ["お知らせを図鑑と同じフォーマットにした：通知／更新履歴／更新予定のタブ、版カード、NEW、確認したボタン", "通知・更新履歴タブを2回連続でタップすると全開封（まとめて既読）"]}, {"v": "4.41", "d": "2026-12-11", "items": ["BGMの起動時自動再生を廃止。アプリを開いてもApple Musicの再生を止めない（BGMは音符ボタンを押した時だけ流れる）"]}, {"v": "4.40", "d": "2026-12-11", "items": ["お知らせに更新履歴を全部記録して表示するようにした"]}, {"v": "4.39", "d": "2026-12-11", "items": ["透明化は視点から全景を塞ぐ壁・壁際のものだけに修正。床と部屋の中の家具は消えない"]}, {"v": "4.36", "d": "2026-12-11", "items": ["BGM（Twin Peaksサントラ）をPremiumで開ける形にし、起動直後から裏で流れるようにした（音は最初のタップで出る）"]}, {"v": "4.34", "d": "2026-12-11", "items": ["BGMボタン追加：Twin Peaksサントラ7曲を公式YouTubeで再生"]}, {"v": "4.33", "d": "2026-12-11", "items": ["テレビが実際に映るようになった（ニュース／天気／自然／スポーツ／料理）", "スピーカー・本・クッション・コップ・観葉植物・キッチン棚・冷蔵庫をモデリングし直して写真テクスチャを貼った"]}, {"v": "4.32", "d": "2026-12-11", "items": ["物理の土台を統合：布のカーテン、日だまり、結露、衝突音の配線、状態の保存"]}, {"v": "4.31", "d": "2026-12-11", "items": ["物理演算 第1便：重力・衝突・摩擦・反発、扇風機と窓の風、水流、蒸気、埃"]}, {"v": "4.30", "d": "2026-12-11", "items": ["手前の遮蔽物を完全透明化（後に4.39で範囲を修正）", "写真テクスチャを強化、本に実在の書籍表紙、食器を立体化", "本／筆は置き場所から取って、使い終わったら置きに戻す", "吊り下げ照明の取り付け面を天井に密着"]}, {"v": "4.29", "d": "2026-12-11", "items": ["生活シミュレーション：テレビ・読書・食事・料理・冷蔵庫・窓・本棚・絵・ストレッチの9行動、時間帯で重みが変わる"]}, {"v": "4.28", "d": "2026-12-11", "items": ["階段と2階（同じ間取り・中身は空）を追加"]}, {"v": "4.27", "d": "2026-12-11", "items": ["照明と映像美：光の距離減衰、多方向の影、反射、ACESトーンマッピング", "座る向きをテレビ／テーブル正面に修正"]}, {"v": "4.26", "d": "2026-12-11", "items": ["吊り下げ照明のハロー、四角いクッション、キッチンの接地修正"]}, {"v": "4.25", "d": "2026-12-11", "items": ["小物の浮き・貫通を一掃、薄い布シェードに光が漏れる形"]}, {"v": "4.24", "d": "2026-12-11", "items": ["照明器具自体が光って見えるようにした"]}, {"v": "4.23", "d": "2026-12-11", "items": ["足音を実在サンプルに、座る動作、窓外の昼／夕／夜、カメラの重さ修正"]}, {"v": "4.22", "d": "2026-12-11", "items": ["トイレ小部屋と風呂場を仕切り、部屋の密度（絵・仕切り棚・イーゼル等）を追加"]}, {"v": "4.21", "d": "2026-12-11", "items": ["起動時の真っ黒バグを修正"]}, {"v": "4.20", "d": "2026-12-11", "items": ["初期値：自由カメラ・照明ON・解像度280px"]}, {"v": "4.19", "d": "2026-12-11", "items": ["元のグレーチェックのテーブルクロスを復元、ソファ・椅子のムラを保持"]}, {"v": "4.18", "d": "2026-12-11", "items": ["窓外の景色、エアコンを隅へ、鏡と窓の反射、ピンチの支点を指の位置に"]}, {"v": "4.16", "d": "2026-12-11", "items": ["家具を1.15倍、エジソン電球ペンダント、解像度スライダーとカメラボタンを部屋の下へ", "歩行が食卓で止まる不具合を修正"]}, {"v": "4.14", "d": "2026-12-11", "items": ["壁時計の針が現在時刻で動くようにした"]}, {"v": "4.12", "d": "2026-12-11", "items": ["全ての家具・小物に実写テクスチャ（ガラスと電球以外）"]}, {"v": "4.11", "d": "2026-12-11", "items": ["柔らかい影（PCFSoft）を戻した"]}, {"v": "4.06", "d": "2026-12-11", "items": ["家具を既製CC0モデルへ総入れ替え"]}, {"v": "4.05", "d": "2026-12-11", "items": ["生活用品を追加：本・リモコン・植物・クッション・キッチン小物・食器・靴など"]}, {"v": "4.04", "d": "2026-12-11", "items": ["壁紙を実寸UVで焼き直してモアレを抑えた"]}, {"v": "4.00–4.02", "d": "2026-12-11", "items": ["監視カメラ4台（押すたび切り替え）、手前の壁の透明化"]}, {"v": "3.97", "d": "2026-12-11", "items": ["部屋の作り込み：巾木・サッシ・ドア・キッチンの細部"]}, {"v": "3.94", "d": "2026-12-11", "items": ["カメラ4モード完成：人物／ドールハウス／監視カメラ／自由"]}, {"v": "3.92", "d": "2026-12-11", "items": ["全身モーションキャプチャの歩行・待機"]}, {"v": "3.87", "d": "2026-12-11", "items": ["実写の木床、扇風機の作り直し"]}, {"v": "2.82", "d": "2026-12-10", "items": ["勉強（Philabo）を生活アプリの勉強タブへ移植"]}, {"v": "2.70", "d": "2026-12-10", "items": ["お知らせ（期限・固定費）、買った→家計簿へ記録"]}, {"v": "2.4x–2.6x", "d": "2026-12-10", "items": ["家計簿：所持金→今買える物／今できること、固定費、可能性タブ"]}, {"v": "2.2x–2.3x", "d": "2026-12-10", "items": ["日記アプリを「生活」に改め、ホームにHuman Voyagerの部屋、7タブ構成"]}];
+const APP_CHANGELOG=[{"v": "4.58", "d": "2026-12-12", "items": ["作品のジャケットを拡大した画面で、タイトルの下に「プレイリストに追加」ボタンを付けた。押すとプレイリスト一覧がチェックボックスで出て、チェックしたプレイリストにその作品が入る（外すと抜ける）"]}, {"v": "4.57", "d": "2026-12-12", "items": ["承認済みの壁線トレースで間取りを3D化：壁は原図の黒い壁線を一本ずつトレースした位置に置き、図面にない壁は足さず開口も塞いでいない。1階と2階は同一縮尺で重ね、2階は1階の西側の上（東壁はホール／W.I.Cの東側）", "階段は上下で同一の1本：1階ホール側から西へ直線8段、西端で南へ回り段、東へ出て2階廊下。ダミー人物がこの階段で2階の部屋まで行き来する", "家具はソファだけを図面の位置（LDK西壁際・東向き）に配置。窓は図面の窓一覧W101〜W109／W201〜W203だけに整理"]}, {"v": "4.56", "d": "2026-12-12", "items": ["女優ページの表示崩れを修正：「一覧へ戻る」ボタンが縦書きに潰れていたのと、作品の品番が2行に折り返していたのを直した"]}, {"v": "4.55", "d": "2026-12-12", "items": ["ソファが潰れて見えたのを修正：元のソファは両面描画のモデルなのに新世界では裏面が消えていた。初期のソファの形と大きさ（1.15倍）に戻した", "ライティングのオン／オフを復活：ONは光と影、OFFは平らに明るい表示。部屋の下のボタンで切り替え"]}, {"v": "4.54", "d": "2026-12-12", "items": ["ダミー人物が家の中をランダムにうろちょろするようになった。いろんな部屋へ行き、階段を登って2階の部屋にも行く（人物モデリング完成までの仮の姿）", "階段の向きを修正：1階のホール側から登って西側の踊り場で2階廊下へ出る形に", "LDKに前の部屋のソファをそのまま置いた（家具はソファだけ）", "画素を変えるバーとカメラボタン（人物／ドールハウス／監視カメラ／自由）を復活。ドラッグ回転・二本指の移動と拡大も復活"]}, {"v": "4.53", "d": "2026-12-12", "items": ["間取り図を再現（家具なし、間取りだけ）：1階はLDK(16)・主寝室(6)・風呂・洗面・トイレ・W.I.C・ホール・玄関・階段、2階は部屋1(5)・部屋2(4.5)・トイレ・クローゼット。壁・床・扉と窓の開口・階段・部屋名ラベルまで", "部屋の下に階の切り替え（1F／2F／両方）を追加。壁透過は手前の外壁だけ、内壁と床はどの視点でも消えない"]}, {"v": "4.52", "d": "2026-12-12", "items": ["3D世界をゼロから作り直し開始（ステップ1）：旧3D（Three.js＋GLB）を外し、Babylon.jsの箱型部屋に置き換えた。壁は4面とも存在し、カメラと部屋中心の間にある手前の壁だけが薄く透ける。奥の壁・床・ソファ・人物はどの視点でも消えない", "部屋の下に壁透過（自動／なし）と視点リセットのボタンを追加。日記・Todo・メモ・家計簿・人間的魅力・設定はそのまま"]}, {"v": "4.51", "d": "2026-12-12", "items": ["壁が黒くなる問題を根本修正：鏡・窓の反射板の大きさ計算が圧縮座標を読み違えて巨大な黒い面が壁を覆っていた。あわせて壁は影を受けない・裏面を描かない形にし、照明ON時の環境光も戻した"]}, {"v": "4.50", "d": "2026-12-12", "items": ["ホーム右上の通知ベルに赤い未読マークと件数を表示", "キッチンの扉が消えていた根本原因（圧縮の量子化で子メッシュが潰れていた）を修正し、扉・引出し等を全部復元", "コップの取っ手、ティッシュ、サイドテーブルの本のめり込み、ソファ横に浮いていた黄色いブランケット、クッションのパイピングを修正", "本を読む動き：本を開いて両手で持ち、ページをめくって読むようにした"]}, {"v": "4.49", "d": "2026-12-12", "items": ["起動を軽くした：部屋と人物の読み込みを、ページ解析と並行する取得＋ネイティブ復号に変え、巨大JSの解析を無くした。版が上がっても部屋・人物は再ダウンロードしない。2回目以降は端末キャッシュから即起動。画面の要素は一切減らしていない"]}, {"v": "4.48", "d": "2026-12-12", "items": ["透明化を根本から作り直し：消えるのはカメラが部屋の外にいる側の外壁だけ。カメラが部屋の中では何も消えない。床・家具・仕切り・カーテンはどの視点でも消えない。天井のシェーダーフェードも廃止して単純な不透明度フェードに"]}, {"v": "4.47", "d": "2026-12-12", "items": ["テーブルクロスと食器の浮きを根本修正：既製クロスの上面が天板より浮いていたため、天板に密着する平らな上面＋垂れる縁のクロスへ作り替え、食器をその面に接地"]}, {"v": "4.46", "d": "2026-12-11", "items": ["動画の破綻を根本修正：消えるのは視線が実際に貫く手前の壁だけ（壁名の許可リスト＋視線と壁の交差判定）。床・家具はどの視点でも消えず、壁が残って全景を塞ぐこともない"]}, {"v": "4.45", "d": "2026-12-11", "items": ["家具と床の透明化を根絶：消えるのは全景を塞ぐ手前の壁だけ。壁際の家具も含め、家具・床はどの視点でも消えない", "食卓の食器の浮きを接地：皿・椀・マグ・グラス・箸・新聞・調味料をテーブルクロスの面に乗せた"]}, {"v": "4.44", "d": "2026-12-11", "items": ["天井（2階の床）の透明化を、ブロックごとの切り替えから滑らかなフェードに変更。視点が上がると手前からグラデーションで薄くなる"]}, {"v": "4.43", "d": "2026-12-11", "items": ["お知らせを図鑑と同じフォーマットにした：通知／更新履歴／更新予定のタブ、版カード、NEW、確認したボタン", "通知・更新履歴タブを2回連続でタップすると全開封（まとめて既読）"]}, {"v": "4.41", "d": "2026-12-11", "items": ["BGMの起動時自動再生を廃止。アプリを開いてもApple Musicの再生を止めない（BGMは音符ボタンを押した時だけ流れる）"]}, {"v": "4.40", "d": "2026-12-11", "items": ["お知らせに更新履歴を全部記録して表示するようにした"]}, {"v": "4.39", "d": "2026-12-11", "items": ["透明化は視点から全景を塞ぐ壁・壁際のものだけに修正。床と部屋の中の家具は消えない"]}, {"v": "4.36", "d": "2026-12-11", "items": ["BGM（Twin Peaksサントラ）をPremiumで開ける形にし、起動直後から裏で流れるようにした（音は最初のタップで出る）"]}, {"v": "4.34", "d": "2026-12-11", "items": ["BGMボタン追加：Twin Peaksサントラ7曲を公式YouTubeで再生"]}, {"v": "4.33", "d": "2026-12-11", "items": ["テレビが実際に映るようになった（ニュース／天気／自然／スポーツ／料理）", "スピーカー・本・クッション・コップ・観葉植物・キッチン棚・冷蔵庫をモデリングし直して写真テクスチャを貼った"]}, {"v": "4.32", "d": "2026-12-11", "items": ["物理の土台を統合：布のカーテン、日だまり、結露、衝突音の配線、状態の保存"]}, {"v": "4.31", "d": "2026-12-11", "items": ["物理演算 第1便：重力・衝突・摩擦・反発、扇風機と窓の風、水流、蒸気、埃"]}, {"v": "4.30", "d": "2026-12-11", "items": ["手前の遮蔽物を完全透明化（後に4.39で範囲を修正）", "写真テクスチャを強化、本に実在の書籍表紙、食器を立体化", "本／筆は置き場所から取って、使い終わったら置きに戻す", "吊り下げ照明の取り付け面を天井に密着"]}, {"v": "4.29", "d": "2026-12-11", "items": ["生活シミュレーション：テレビ・読書・食事・料理・冷蔵庫・窓・本棚・絵・ストレッチの9行動、時間帯で重みが変わる"]}, {"v": "4.28", "d": "2026-12-11", "items": ["階段と2階（同じ間取り・中身は空）を追加"]}, {"v": "4.27", "d": "2026-12-11", "items": ["照明と映像美：光の距離減衰、多方向の影、反射、ACESトーンマッピング", "座る向きをテレビ／テーブル正面に修正"]}, {"v": "4.26", "d": "2026-12-11", "items": ["吊り下げ照明のハロー、四角いクッション、キッチンの接地修正"]}, {"v": "4.25", "d": "2026-12-11", "items": ["小物の浮き・貫通を一掃、薄い布シェードに光が漏れる形"]}, {"v": "4.24", "d": "2026-12-11", "items": ["照明器具自体が光って見えるようにした"]}, {"v": "4.23", "d": "2026-12-11", "items": ["足音を実在サンプルに、座る動作、窓外の昼／夕／夜、カメラの重さ修正"]}, {"v": "4.22", "d": "2026-12-11", "items": ["トイレ小部屋と風呂場を仕切り、部屋の密度（絵・仕切り棚・イーゼル等）を追加"]}, {"v": "4.21", "d": "2026-12-11", "items": ["起動時の真っ黒バグを修正"]}, {"v": "4.20", "d": "2026-12-11", "items": ["初期値：自由カメラ・照明ON・解像度280px"]}, {"v": "4.19", "d": "2026-12-11", "items": ["元のグレーチェックのテーブルクロスを復元、ソファ・椅子のムラを保持"]}, {"v": "4.18", "d": "2026-12-11", "items": ["窓外の景色、エアコンを隅へ、鏡と窓の反射、ピンチの支点を指の位置に"]}, {"v": "4.16", "d": "2026-12-11", "items": ["家具を1.15倍、エジソン電球ペンダント、解像度スライダーとカメラボタンを部屋の下へ", "歩行が食卓で止まる不具合を修正"]}, {"v": "4.14", "d": "2026-12-11", "items": ["壁時計の針が現在時刻で動くようにした"]}, {"v": "4.12", "d": "2026-12-11", "items": ["全ての家具・小物に実写テクスチャ（ガラスと電球以外）"]}, {"v": "4.11", "d": "2026-12-11", "items": ["柔らかい影（PCFSoft）を戻した"]}, {"v": "4.06", "d": "2026-12-11", "items": ["家具を既製CC0モデルへ総入れ替え"]}, {"v": "4.05", "d": "2026-12-11", "items": ["生活用品を追加：本・リモコン・植物・クッション・キッチン小物・食器・靴など"]}, {"v": "4.04", "d": "2026-12-11", "items": ["壁紙を実寸UVで焼き直してモアレを抑えた"]}, {"v": "4.00–4.02", "d": "2026-12-11", "items": ["監視カメラ4台（押すたび切り替え）、手前の壁の透明化"]}, {"v": "3.97", "d": "2026-12-11", "items": ["部屋の作り込み：巾木・サッシ・ドア・キッチンの細部"]}, {"v": "3.94", "d": "2026-12-11", "items": ["カメラ4モード完成：人物／ドールハウス／監視カメラ／自由"]}, {"v": "3.92", "d": "2026-12-11", "items": ["全身モーションキャプチャの歩行・待機"]}, {"v": "3.87", "d": "2026-12-11", "items": ["実写の木床、扇風機の作り直し"]}, {"v": "2.82", "d": "2026-12-10", "items": ["勉強（Philabo）を生活アプリの勉強タブへ移植"]}, {"v": "2.70", "d": "2026-12-10", "items": ["お知らせ（期限・固定費）、買った→家計簿へ記録"]}, {"v": "2.4x–2.6x", "d": "2026-12-10", "items": ["家計簿：所持金→今買える物／今できること、固定費、可能性タブ"]}, {"v": "2.2x–2.3x", "d": "2026-12-10", "items": ["日記アプリを「生活」に改め、ホームにHuman Voyagerの部屋、7タブ構成"]}];
 /* 通知パネル (v4.43): 図鑑の通知画面（通知/更新履歴/更新予定タブ、版カード、
    NEW、確認した）の型移植。中身は生活アプリのものだけ。
    既読の規則も図鑑と同じ: 開いただけでは既読にならない。版カードを開くか
@@ -6994,9 +7002,11 @@ const primary = lhSized || primaryUrl;
 if(primary) push(primary + (primary.indexOf('?') >= 0? '&': '?') + 'retry=1');
 return attempts;
 }
-function keyWork(key, caption){
+function keyWork(key, caption, plItem){
   const k = String(key || '');
-  return /^https?:\/\//.test(k)? { img: { url: k }, caption: caption || '' }: { img: { url: 'https://lh3.googleusercontent.com/d/' + k + '=w1200', fileId: k }, caption: caption || '' };
+  const w = /^https?:\/\//.test(k)? { img: { url: k }, caption: caption || '' }: { img: { url: 'https://lh3.googleusercontent.com/d/' + k + '=w1200', fileId: k }, caption: caption || '' };
+  if(plItem && plItem.code) w.plItem = plItem;
+  return w;
 }
 
 function hydrateImg(span, work){
@@ -7035,14 +7045,53 @@ function sheetLockSync(){
   const s = $('modelsheet');
   document.body.style.overflow = (s && !s.classList.contains('hidden'))? 'hidden': '';
 }
+let cvPlItem = null;
 function openViewer(ws, idx, artistId){
   const w = (ws || [])[idx || 0]; if(!w) return;
   const cands = imgCandidates(w, 1600).filter(c=> c.t === 'url');
   const ov = $('charmviewer'); if(!ov || !cands.length) return;
+  cvPlItem = (w.plItem && w.plItem.code)? w.plItem: null;
+  ov.classList.toggle('haspl', !!cvPlItem);
   ov.innerHTML = '<button class="cvclose" onclick="closeCharmViewer()" aria-label="閉じる">×</button>'
     + '<img src="' + escA(cands[0].u) + '" alt="">'
-    + (w.caption? '<div class="cvcap">' + esc(w.caption) + '</div>': '');
+    + (w.caption? '<div class="cvcap">' + esc(w.caption) + '</div>': '')
+    + (cvPlItem? '<div class="cvplrow"><button class="cvplbtn" onclick="toggleCvPlPanel()">プレイリストに追加</button></div><div class="cvplpanel" id="cvplpanel" style="display:none"></div>': '');
   ov.classList.remove('hidden');
+}
+function toggleCvPlPanel(){
+  const p = $('cvplpanel'); if(!p) return;
+  if(p.style.display !== 'none'){ p.style.display = 'none'; return; }
+  buildCvPlPanel();
+  p.style.display = '';
+}
+function buildCvPlPanel(){
+  const p = $('cvplpanel'); if(!p || !cvPlItem) return;
+  const pls = (guideData && Array.isArray(guideData.actressPlaylists))? guideData.actressPlaylists: [];
+  p.innerHTML = pls.map((pl, i)=>{
+    const eff = actressPlaylistEffective(pl);
+    const on = eff.items.some(it=> it.code === cvPlItem.code);
+    return '<label class="cvplitem"><input type="checkbox"' + (on? ' checked': '') + ' onchange="cvPlToggleIdx(' + i + ', this.checked)"><span>' + esc(pl.name) + '</span><span class="cvplcount">' + eff.items.length + '件</span></label>';
+  }).join('') || '<div class="cvplitem">プレイリストがまだない</div>';
+}
+function cvPlToggleIdx(i, checked){
+  const pls = (guideData && Array.isArray(guideData.actressPlaylists))? guideData.actressPlaylists: [];
+  const pl = pls[i]; if(!pl || !cvPlItem) return;
+  const code = cvPlItem.code, name = pl.name;
+  const add = plAddGet(); const list = add[name] || [];
+  const mv = plMoveGet(); const e = mv[name] = mv[name] || { promoted: [], demoted: [], deleted: [] };
+  if(checked){
+    if(!list.some(x=> x.code === code)) list.push({ code: code, title: cvPlItem.title || '', img: cvPlItem.img || '', url: cvPlItem.url || '' });
+    add[name] = list;
+    e.demoted = e.demoted.filter(c=> c !== code);
+    e.deleted = e.deleted.filter(c=> c !== code);
+  } else {
+    add[name] = list.filter(x=> x.code !== code);
+    e.promoted = e.promoted.filter(c=> c !== code);
+    if(e.demoted.indexOf(code) < 0) e.demoted.push(code);
+  }
+  plAddSave(add); plMoveSave(mv);
+  buildCvPlPanel();
+  const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
 }
 function closeCharmViewer(){ const ov = $('charmviewer'); if(ov){ ov.classList.add('hidden'); ov.innerHTML = ''; } }
 function figOpenDetail(ds, id){ /* 図鑑へは飛ばない（2026-12-10 本人指示） */ }
@@ -7795,16 +7844,26 @@ function plMoveGet(){
 function plMoveSave(st){
   try{ localStorage.setItem('zukan.actressplmove.v1', JSON.stringify(st)); }catch(e){}
 }
+function plAddGet(){
+  try{ return JSON.parse(localStorage.getItem('zukan.actresspladd.v1') || '{}'); }catch(e){ return {}; }
+}
+function plAddSave(st){
+  try{ localStorage.setItem('zukan.actresspladd.v1', JSON.stringify(st)); }catch(e){}
+}
 function actressPlaylistEffective(pl){
   const st = plMoveGet()[pl.name] || { promoted: [], demoted: [], deleted: [] };
   const recsAll = (guideData && guideData.actressPlaylistRecs) || {};
   const baseRecs = Array.isArray(recsAll[pl.name])? recsAll[pl.name]: [];
   const baseItems = pl.items || [];
   const has = (arr, code)=> arr.indexOf(code) >= 0;
-  const items = baseItems.filter(it=> !has(st.deleted, it.code) && !has(st.demoted, it.code))
+  const items0 = baseItems.filter(it=> !has(st.deleted, it.code) && !has(st.demoted, it.code))
     .concat(baseRecs.filter(it=> has(st.promoted, it.code) && !has(st.deleted, it.code)));
+  const added = plAddGet()[pl.name] || [];
+  const haveCode = {}; items0.forEach(it=> haveCode[it.code] = 1);
+  const items = items0.concat(added.filter(it=> !haveCode[it.code] && !has(st.deleted, it.code) && !has(st.demoted, it.code)));
+  const addedCodes = added.map(it=> it.code);
   const burn = recBurnGet()[pl.name] || [];
-  const benchAvail = baseRecs.filter(it=> !has(st.deleted, it.code) && !has(st.promoted, it.code) && !has(burn, it.code));
+  const benchAvail = baseRecs.filter(it=> !has(st.deleted, it.code) && !has(st.promoted, it.code) && !has(burn, it.code) && !has(addedCodes, it.code));
   const recs = benchAvail.slice(0, 10)
     .concat(baseItems.filter(it=> has(st.demoted, it.code) && !has(st.deleted, it.code)));
   return { items, recs };
@@ -8186,7 +8245,7 @@ function closeActressGwEdit(){
   document.addEventListener('contextmenu', e=>{ if(e.target && e.target.closest && e.target.closest('#actsecbody figure[data-gwi]')) e.preventDefault(); });
 })();
 let actressGwItems = [];
-function actressGenreZoom(i){ if(Date.now() - actressGwLpAt < 900) return; const it = actressGwItems[i]; if(!it || !it.img) return; openViewer([keyWork(it.img, it.title || it.code || '')], 0, null); }
+function actressGenreZoom(i){ if(Date.now() - actressGwLpAt < 900) return; const it = actressGwItems[i]; if(!it || !it.img) return; openViewer([keyWork(it.img, it.title || it.code || '', { code: it.code || '', title: it.title || '', img: it.img, url: it.url || '' })], 0, null); }
 function actressGenreOpen(url){ if(Date.now() - actressGwLpAt < 900) return;
   if(!url) return;
   location.href = 'brave://open-url?url=' + encodeURIComponent(url) + '&private=true';
@@ -9790,7 +9849,7 @@ function renderHumor(){
    it; the 問いと作家 themes block files in below it. */
 
 </script>
-<script src="hv-world.js?v=457"></script>
+<script src="hv-world.js?v=458"></script>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){setTimeout(function(){navigator.serviceWorker.register('sw.js').catch(function(){});},0);});}</script>
 </body>
 </html>
