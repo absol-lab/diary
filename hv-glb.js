@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=344',function(){load('hv-human-b64.js?v=344',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=345',function(){load('hv-human-b64.js?v=345',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -94,6 +94,12 @@
         if(moving){var v=0.55*dt;W.x+=dx/dist*v;W.z+=dz/dist*v;}
         var x=W.x,z=W.z,b=[W.tx,W.tz],a=[W.x,W.z];
         window.__hvPhase=(window.__hvPhase||0)+(moving?dt*5.2:0);t=window.__hvPhase;
+        var stepIdx=Math.floor(t/Math.PI);
+        if(moving&&stepIdx!==window.__hvStep){window.__hvStep=stepIdx;
+          try{var AC=window.__hvAC||(window.__hvAC=new (window.AudioContext||window.webkitAudioContext)());
+          var o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=180;
+          g.gain.setValueAtTime(0.06,AC.currentTime);g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+0.07);
+          o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+0.08);}catch(e){}}
         window.__hvHuman.position.set(x,Math.abs(Math.sin(t*5.2))*0.008-0.015,z);
         window.__hvHuman.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1]);
         var sw=Math.sin(t*5.2)*0.42,B=window.__hvBones;
