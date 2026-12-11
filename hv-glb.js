@@ -2,7 +2,7 @@
   var wrap=document.getElementById('hvRoomTap'); if(!wrap) return;
   var img=wrap.querySelector('img.hv-room');
   function load(src,cb){var s=document.createElement('script');s.src=src;s.onload=cb;document.head.appendChild(s);}
-  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=425',function(){load('hv-human-b64.js?v=425',init);});});});
+  load('three.min.js',function(){load('GLTFLoader.js',function(){load('hv-scene-b64.js?v=426',function(){load('hv-human-b64.js?v=426',init);});});});
   function init(){
     var canvas=document.createElement('canvas');
     canvas.style.cssText='width:100%;height:100%;display:block;border-radius:10px;image-rendering:pixelated;touch-action:none;';
@@ -177,13 +177,38 @@
           if(!o.userData.__lampGlow){
             var fil=/filament/.test(mn)||/filament/.test(o.name);
             var shell=o.name==='lamp_shade_shell';
-            o.userData.__lampGlow=new THREE.MeshBasicMaterial({color:fil?0xffc266:0xffe6b0,fog:false,transparent:shell,opacity:shell?0.72:1,depthWrite:!shell,side:shell?THREE.DoubleSide:THREE.FrontSide});
+            o.userData.__lampGlow=new THREE.MeshBasicMaterial({color:fil?0xffcf87:0xfff6dc,fog:false,transparent:shell,opacity:shell?0.72:1,depthWrite:!shell,side:shell?THREE.DoubleSide:THREE.FrontSide});
           }
           o.material=o.userData.__lampGlow;
         }else if(o.userData.__lampOrig){
           o.material=o.userData.__lampOrig;
         }
       });
+      // Halo sprites: a 9cm bulb at 280px is a pale dot even unlit-bright;
+      // the additive radial glow is what reads as "lit" (pendants + floor
+      // lamp bulb). Created once, after the GLB is in the scene.
+      if(!window.__hvLampHalos){
+        var bulbs=[];
+        scene.traverse(function(o){
+          if(o.isMesh&&((o.name.indexOf('lamp_pendant')===0&&o.name.indexOf('neck')<0)||o.name==='lamp_shade'))bulbs.push(o);});
+        if(bulbs.length){
+          var cv=document.createElement('canvas');cv.width=cv.height=128;
+          var ctx=cv.getContext('2d');
+          var gr=ctx.createRadialGradient(64,64,2,64,64,64);
+          gr.addColorStop(0,'rgba(255,240,200,0.95)');
+          gr.addColorStop(0.25,'rgba(255,214,140,0.55)');
+          gr.addColorStop(0.6,'rgba(255,190,110,0.18)');
+          gr.addColorStop(1,'rgba(255,180,100,0)');
+          ctx.fillStyle=gr;ctx.fillRect(0,0,128,128);
+          var tex=new THREE.CanvasTexture(cv);
+          window.__hvLampHalos=bulbs.map(function(o){
+            var sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:0.85,fog:false}));
+            var p=new THREE.Vector3();o.getWorldPosition(p);sp.position.copy(p);
+            var s=o.name==='lamp_shade'?0.55:0.62;sp.scale.set(s,s,1);
+            sp.renderOrder=20;scene.add(sp);return sp;});
+        }
+      }
+      if(window.__hvLampHalos)window.__hvLampHalos.forEach(function(sp){sp.visible=!!window.__hvLight;});
     };
     var bin=atob(window.__HV_GLB_B64),bytes=new Uint8Array(bin.length);
     for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
