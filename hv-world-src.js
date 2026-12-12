@@ -1,4 +1,4 @@
-// Human Voyager world — wide box room (v4.74: Constantine + irregular wander).
+// Human Voyager world — wide box room (v4.75: Constantine walk actually plays).
 // Shoma asked for three times the room and Kenney UI Pack Adventure
 // (CC0) applied to the app UI: one open space 24m x 13.5m (three
 // times the floor area of v4.66's 12m x 9m), four exterior walls with windows,
@@ -699,7 +699,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // walk clip natural speed ~1.2m/s; scale playback to actual speed,
       // freeze near a standing frame when stopped
       if (dummy.speedCur > 0.06) {
-        if (!constWalk.isPlaying) constWalk.start(true, 1.0);
+        // NOTE: AnimationGroup.start() is a no-op once started, even
+        // when paused — that froze his legs at frame 0 in v4.74.
+        // play(true) restarts a paused group (or starts a fresh one).
+        if (!constWalk.isPlaying) constWalk.play(true);
         constWalk.speedRatio = Math.max(0.35, Math.min(1.9, dummy.speedCur / 1.2));
       } else if (constWalk.isPlaying) {
         constWalk.goToFrame(0); constWalk.pause();
@@ -1164,6 +1167,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         node: dummy.node, targetRoom: dummy.targetRoom, state: dummy.state,
         mode: dummy.mode, speed: +dummy.speedCur.toFixed(2),
         person: constReady ? "constantine" : "dummy",
+        walkPlaying: !!(constWalk && constWalk.isPlaying),
+        walkFrame: constWalk && constWalk.animatables[0]
+          ? +constWalk.animatables[0].masterFrame.toFixed(1) : null,
         personError: constError,
         floor: dummy.y > 1.35 ? "2F" : "1F" };
     },
