@@ -326,6 +326,34 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return mesh;
   }
 
+  // WALLPAPER RULE (Shoma, 2026-12-12): bricks run horizontally on
+  // every wall. Babylon box UVs are rotated 90 degrees on the +/-x
+  // faces, so a plain texture scale makes east/west walls show
+  // vertical, crushed bricks. Rewrite wall UVs in real metres
+  // (tile 1.8m x 0.9m) so u is always along the wall and v is
+  // always height, on every face, whatever the wallpaper is.
+  function setBrickUV(mesh, axis, a0, len, lo, h) {
+    var pos = mesh.getVerticesData("position");
+    var nor = mesh.getVerticesData("normal");
+    if (!pos || !nor) return;
+    var uv = [];
+    for (var i = 0; i < pos.length / 3; i++) {
+      var lx = pos[i * 3], ly = pos[i * 3 + 1], lz = pos[i * 3 + 2];
+      var nx = nor[i * 3], ny = nor[i * 3 + 1], nz = nor[i * 3 + 2];
+      var along = axis === "x" ? a0 + len / 2 - lx : a0 + len / 2 + lz;
+      var heightAbove = lo + ly + h / 2;
+      if (Math.abs(ny) > 0.5) {
+        uv.push(along / 1.8, (axis === "x" ? lz : lx) / 0.9);
+      } else if ((axis === "x" && Math.abs(nz) > 0.5) ||
+                 (axis === "z" && Math.abs(nx) > 0.5)) {
+        uv.push(along / 1.8, -heightAbove / 0.9);
+      } else {
+        uv.push((axis === "x" ? lz : lx) / 1.8, -heightAbove / 0.9);
+      }
+    }
+    mesh.setVerticesData("uv", uv);
+  }
+
   // Wall run along x (fixed z) or along z (fixed x), with openings.
   // openings: [{a: start, b: end, sill: bottom height, top: top height}]
   // side: "N"|"S"|"E"|"W" for exterior (ghostable), null for interior.
@@ -358,12 +386,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var m = material.clone("extMat" + (++seq));
         if (!s.glass && m.diffuseTexture) {
           m.diffuseTexture = m.diffuseTexture.clone();
-          // Bricks094 tile = 1.8m x 0.9m; offsets keep courses aligned
-          // across window openings within the same wall run
-          m.diffuseTexture.uScale = len / 1.8;
-          m.diffuseTexture.vScale = h / 0.9;
-          m.diffuseTexture.uOffset = (axis === "x" ? -s.b : s.a) / 1.8;
-          m.diffuseTexture.vOffset = s.lo / 0.9;
+          // UVs are rewritten in metres by setBrickUV (tile
+          // 1.8m x 0.9m), keeping courses aligned across openings
+          m.diffuseTexture.uScale = 1;
+          m.diffuseTexture.vScale = 1;
+          m.diffuseTexture.uOffset = 0;
+          m.diffuseTexture.vOffset = 0;
         }
         mesh = axis === "x"
           ? box(group, "wall", len, h, s.glass ? 0.02 : T, mid, y + s.lo + h / 2, fixed, m)
@@ -400,7 +428,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           }
         }
       }
-      if (!s.glass) shadows.addShadowCaster(mesh);
+      if (!s.glass) { setBrickUV(mesh, axis, s.a, len, s.lo, h);
+        shadows.addShadowCaster(mesh); }
     });
   }
   function door(a) { return { a: a, b: a + 0.8, sill: 0, top: 2.0 }; }
@@ -1158,8 +1187,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     shelf: [1.0, 0.35, 1.8], sofa: [1.9, 0.9, 0.85] };
   var editWallMat = MAT.ext.clone("editWallMat");
   editWallMat.diffuseTexture = MAT.ext.diffuseTexture.clone();
-  editWallMat.diffuseTexture.uScale = 2.0 / 1.8; // 2m edit wall
-  editWallMat.diffuseTexture.vScale = 2.4 / 0.9;
+  editWallMat.diffuseTexture.uScale = 1; // UVs carry metres (setBrickUV)
+  editWallMat.diffuseTexture.vScale = 1;
   var EMAT = {
     wall: editWallMat, frame: mat("editFrame", 0.32, 0.24, 0.17),
     wood: mat("editWood", 0.55, 0.4, 0.26), dark: mat("editDark", 0.3, 0.22, 0.16),
@@ -1176,7 +1205,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function buildEditObject(type) {
     var root = new TransformNode("edit-" + type, scene);
     if (type === "wall") {
-      ebox(root, 2.0, 2.4, 0.12, 0, 1.2, 0, EMAT.wall);
+      setBrickUV(ebox(root, 2.0, 2.4, 0.12, 0, 1.2, 0, EMAT.wall),
+        "x", 0, 2.0, 0, 2.4);
       ebox(root, 2.0, 0.09, 0.16, 0, 0.045, 0, EMAT.dark); // skirting
     } else if (type === "window") {
       // window unit: frame + glass + sill; place it on/against a wall
@@ -1188,7 +1218,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ebox(root, 1.15, 0.05, 0.05, 0, 1.45, 0, EMAT.frame);
       var gl = ebox(root, 1.12, 1.12, 0.02, 0, 1.45, 0, MAT.glass);
       gl.isPickable = true; gl.metadata = { noReflect: true };
-      ebox(root, 1.2, 0.85, 0.08, 0, 0.425, 0, EMAT.wall); // wall below sill
+      setBrickUV(ebox(root, 1.2, 0.85, 0.08, 0, 0.425, 0, EMAT.wall),
+        "x", 0, 1.2, 0, 0.85); // wall below sill
     } else if (type === "mirror") {
       ebox(root, 1.25, 2.0, 0.07, 0, 1.25, 0, EMAT.frame);
       var mTex = registerReflection(new MirrorTexture(
