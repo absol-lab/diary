@@ -82,11 +82,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   camera.attachControl(canvas, true);
 
   var hemi = new HemisphericLight("hemi", new Vector3(0.2, 1, 0.1), scene);
-  hemi.intensity = 0.85;
+  hemi.intensity = 0.38;
   hemi.groundColor = new Color3(0.45, 0.36, 0.26);
   var sun = new DirectionalLight("sun", new Vector3(-0.45, -1, 0.35), scene);
   sun.position = new Vector3(6, 12, -6);
-  sun.intensity = 0.75;
+  sun.intensity = 0.32;
   var shadows = new ShadowGenerator(1024, sun);
   shadows.useBlurExponentialShadowMap = true;
   var lamp = new PointLight("roomLamp", new Vector3(0, 2.72, 0), scene);
@@ -148,15 +148,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     sun.position.copyFrom(sunVec.scale(34));
     sun.direction.copyFrom(sunVec.scale(-1));
     if (lightOn) {
-      sun.intensity = daylight * (0.95 - cloud * 0.45);
+      sun.intensity = daylight * (0.42 - cloud * 0.2); // ceiling premise: sun only through windows
       sun.diffuse = mix3(new Color3(1, 0.48, 0.22), new Color3(1, 0.96, 0.88),
         smoothstep(0, 28, elev * 180 / Math.PI));
-      hemi.intensity = 0.2 + daylight * (0.72 - cloud * 0.2);
+      hemi.intensity = 0.08 + daylight * (0.34 - cloud * 0.1); // ceiling premise: dim interior
       hemi.diffuse = mix3(new Color3(0.34, 0.42, 0.66),
         new Color3(1, 0.96, 0.88), daylight);
       hemi.groundColor = mix3(new Color3(0.12, 0.1, 0.13),
         new Color3(0.45, 0.36, 0.26), daylight);
-      lamp.intensity = (1 - daylight) * 1.25 + twilight * 0.18;
+      lamp.intensity = 0.38 + (1 - daylight) * 0.95 + twilight * 0.18; // ceiling lamp is main interior light
       scene.shadowsEnabled = daylight > 0.03;
     } else {
       hemi.intensity = 1.45; hemi.diffuse = new Color3(1, 1, 1);
