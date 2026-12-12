@@ -1,11 +1,11 @@
-// Human Voyager world — wide box room (v4.67).
-// Shoma asked to double the room, drop the sofa, and give the walls
-// and floor real photo textures: one open space 18m x 12m (twice the
-// floor area of v4.66's 12m x 9m), four exterior walls with windows,
+// Human Voyager world — wide box room (v4.68).
+// Shoma asked for three times the room and Kenney UI Pack Adventure
+// (CC0) applied to the app UI: one open space 24m x 13.5m (three
+// times the floor area of v4.66's 12m x 9m), four exterior walls with windows,
 // real wood floor + painted-plaster wall textures (Poly Haven CC0,
 // embedded), no furniture at all. Dummy wanders the whole room.
 // Building edit mode / camera / lighting / resolution bar stay.
-// Plan coordinates: x east 0..18, z south 0..12. World x is mirrored
+// Plan coordinates: x east 0..24, z south 0..13.5. World x is mirrored
 // (wx = OX - x, wz = z - OZ), as in the previous Babylon worlds.
 //
 // Wall transparency rule: an exterior wall (and its window glass)
@@ -33,9 +33,9 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   var wrap = document.getElementById("hvRoomTap");
   if (!wrap) return;
 
-  // Plan coordinates: x east 0..18, z south 0..12.
+  // Plan coordinates: x east 0..24, z south 0..13.5.
   // World: centred, north = -z.
-  var OX = 9, OZ = 6, WALL_H = 3.0, FLOOR2_Y = 3.0;
+  var OX = 12, OZ = 6.75, WALL_H = 3.0, FLOOR2_Y = 3.0;
   var wallMode = "auto";           // "auto" | "none"
   var floorMode = "1F";            // "1F" | "2F" | "both"
   var transparentSides = [];
@@ -52,9 +52,9 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   var scene = new Scene(engine);
   scene.clearColor = new Color4(0.09, 0.075, 0.06, 1);
 
-  var camera = new ArcRotateCamera("cam", 2.35, 0.95, 21, new Vector3(0, 0.6, 0), scene);
+  var camera = new ArcRotateCamera("cam", 2.35, 0.95, 26, new Vector3(0, 0.6, 0), scene);
   camera.lowerRadiusLimit = 1.2;
-  camera.upperRadiusLimit = 36;
+  camera.upperRadiusLimit = 44;
   camera.lowerBetaLimit = 0.15;
   camera.upperBetaLimit = 1.48;
   camera.panningSensibility = 250;
@@ -123,7 +123,7 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
     t.uScale = uScale; t.vScale = vScale;
     return t;
   }
-  MAT.wood.diffuseTexture = photoTex(FLOOR_TEX, 6, 4); // one tile = 3m
+  MAT.wood.diffuseTexture = photoTex(FLOOR_TEX, 8, 4.5); // one tile = 3m
   MAT.wood.diffuseColor = new Color3(1, 1, 1);
   MAT.ext.diffuseTexture = photoTex(WALL_TEX, 1, 1);
   MAT.ext.diffuseColor = new Color3(1, 0.98, 0.94);
@@ -220,13 +220,13 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 
   /* ================= wide box room ================= */
   var G = "1F", y = 0;
-  floor(G, 0, 0, 18, 12, y, MAT.wood);
+  floor(G, 0, 0, 24, 13.5, y, MAT.wood);
   // four exterior walls with windows; nothing else (no furniture)
-  wall(G, "x", 0, 0, 18, y, [win(2.7, 6.3, 0.8, 2.35),
-    win(11.7, 15.3, 0.8, 2.35)], "N");
-  wall(G, "x", 12, 0, 18, y, [win(6.0, 12.0, 0.45, 2.45)], "S");
-  wall(G, "z", 0, 0, 12, y, [win(4.1, 7.9, 0.8, 2.35)], "W");
-  wall(G, "z", 18, 0, 12, y, [win(4.1, 7.9, 0.8, 2.35)], "E");
+  wall(G, "x", 0, 0, 24, y, [win(3.6, 8.4, 0.8, 2.35),
+    win(15.6, 20.4, 0.8, 2.35)], "N");
+  wall(G, "x", 13.5, 0, 24, y, [win(8.0, 16.0, 0.45, 2.45)], "S");
+  wall(G, "z", 0, 0, 13.5, y, [win(4.6, 8.9, 0.8, 2.35)], "W");
+  wall(G, "z", 24, 0, 13.5, y, [win(4.6, 8.9, 0.8, 2.35)], "E");
 
   /* ================= dummy person + random wandering ================= */
   var dummyRoot = new TransformNode("dummy", scene);
@@ -251,13 +251,13 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   var legL = limb("legL", -0.1, 0.8, 0.78, 0.075), legR = limb("legR", 0.1, 0.8, 0.78, 0.075);
   var armL = limb("armL", -0.27, 1.42, 0.62, 0.055), armR = limb("armR", 0.27, 1.42, 0.62, 0.055);
 
-  // Waypoint graph in plan coords (x east 0..18, z south 0..12).
+  // Waypoint graph in plan coords (x east 0..24, z south 0..13.5).
   // Open empty room; the dummy roams the whole floor.
   var NODES = {
-    center: [9, 6.4, 0], north: [9, 2.6, 0],
-    northWest: [3.0, 2.4, 0], northEast: [15.0, 2.4, 0],
-    west: [2.4, 6.0, 0], east: [15.6, 6.0, 0],
-    southWest: [3.0, 9.9, 0], southEast: [15.0, 9.9, 0], south: [9, 10.1, 0]
+    center: [12, 7.2, 0], north: [12, 2.9, 0],
+    northWest: [4.0, 2.7, 0], northEast: [20.0, 2.7, 0],
+    west: [3.2, 6.75, 0], east: [20.8, 6.75, 0],
+    southWest: [4.0, 11.1, 0], southEast: [20.0, 11.1, 0], south: [12, 11.4, 0]
   };
   var EDGES = [
     ["center", "north"], ["center", "west"], ["center", "east"],
@@ -275,11 +275,11 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   });
   // visitable spots: node -> jitter rect [x1,z1,x2,z2]
   var ROOMS = {
-    center: [7.8, 5.5, 10.2, 7.3], north: [8.0, 1.6, 10.0, 3.6],
-    northWest: [1.8, 1.5, 4.3, 3.3], northEast: [13.7, 1.5, 16.2, 3.3],
-    west: [1.4, 5.1, 3.5, 6.9], east: [14.6, 5.1, 16.7, 6.9],
-    southWest: [1.8, 8.9, 4.3, 10.8], southEast: [13.7, 8.9, 16.2, 10.8],
-    south: [7.8, 9.3, 10.2, 10.9]
+    center: [10.4, 6.2, 13.6, 8.2], north: [10.7, 1.8, 13.3, 4.1],
+    northWest: [2.4, 1.7, 5.7, 3.7], northEast: [18.3, 1.7, 21.6, 3.7],
+    west: [1.9, 5.7, 4.7, 7.8], east: [19.5, 5.7, 22.3, 7.8],
+    southWest: [2.4, 10.0, 5.7, 12.2], southEast: [18.3, 10.0, 21.6, 12.2],
+    south: [10.4, 10.5, 13.6, 12.3]
   };
   function dist(a, b) {
     var A = NODES[a], B = NODES[b];
@@ -304,7 +304,7 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   }
 
   var dummy = {
-    x: 9, z: 6.4, y: 0, node: "center", targetRoom: null, path: [], wp: null,
+    x: 12, z: 7.2, y: 0, node: "center", targetRoom: null, path: [], wp: null,
     state: "idle", idleUntil: 0, speed: 0.85, phase: 0, heading: Math.PI, autoBoth: false
   };
   function dummyPlanToWorld() {
@@ -377,11 +377,12 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 
   /* ================= building edit mode (v4.62) =================
      Shoma can build/move walls, windows, stairs and furniture himself.
-     User-added objects are saved to localStorage (hvBuildEdits4-box2)
+     User-added objects are saved to localStorage (hvBuildEdits5-box3);
+     v4.67 placements (hvBuildEdits4-box2) are scaled into the new room.
      on every change and restored on load.
      // The base box room itself is not rewritten; editing adds a
      // layer on top of it (reset returns to the box room). */
-  var EDIT_KEY = "hvBuildEdits4-box2";
+  var EDIT_KEY = "hvBuildEdits5-box3";
   var editMode = false, editTool = "select", editItems = [], editSel = null;
   var syncEditPanel = function () {};
   var editSeq = 0, editUndo = [], editDrag = null, editTap = null;
@@ -512,8 +513,8 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   function addEditObject(type, x, z, floor, rot) {
     editPushUndo();
     var rec = { id: "e" + (++editSeq), type: type,
-      x: Math.round(Math.max(-1.5, Math.min(19.5, x)) * 10) / 10,
-      z: Math.round(Math.max(-1.5, Math.min(13.5, z)) * 10) / 10,
+      x: Math.round(Math.max(-1.5, Math.min(25.5, x)) * 10) / 10,
+      z: Math.round(Math.max(-1.5, Math.min(15.0, z)) * 10) / 10,
       floor: floor === "2F" ? "2F" : "1F", rot: rot || 0, root: buildEditObject(type) };
     tagEditMeshes(rec); placeEditRoot(rec); editItems.push(rec);
     editSel = rec.id; editSave(); updateEditHighlight();
@@ -525,8 +526,8 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   }
   function moveEdit(id, x, z) {
     var r = findEdit(id); if (!r) return null;
-    r.x = Math.round(Math.max(-1.5, Math.min(19.5, x)) * 10) / 10;
-    r.z = Math.round(Math.max(-1.5, Math.min(13.5, z)) * 10) / 10;
+    r.x = Math.round(Math.max(-1.5, Math.min(25.5, x)) * 10) / 10;
+    r.z = Math.round(Math.max(-1.5, Math.min(15.0, z)) * 10) / 10;
     placeEditRoot(r);
     updateEditHighlight(); return r;
   }
@@ -551,7 +552,7 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   var pickMat = mat("editPick", 1, 1, 1);
   pickMat.alpha = 0; pickMat.backFaceCulling = false; pickMat.disableLighting = true; pickMat.disableDepthWrite = true;
   pickMat.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
-  var pickPlane = MeshBuilder.CreatePlane("editPickPlane", { width: 30, height: 30 }, scene);
+  var pickPlane = MeshBuilder.CreatePlane("editPickPlane", { width: 40, height: 40 }, scene);
   pickPlane.rotation.x = Math.PI / 2; pickPlane.material = pickMat;
   pickPlane.isPickable = false; pickPlane.renderingGroupId = 3;
   function editPickPlan(e) {
@@ -657,6 +658,16 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   (function loadEdits() {
     var raw = null;
     try { raw = localStorage.getItem(EDIT_KEY); } catch (e) {}
+    if (!raw) {
+      // migrate v4.67 (18x12) placements into the 24x13.5 room
+      try {
+        var old = JSON.parse(localStorage.getItem("hvBuildEdits4-box2") || "null");
+        if (old && old.items && old.items.length) {
+          old.items.forEach(function (it) { it.x = it.x * 24 / 18; it.z = it.z * 13.5 / 12; });
+          raw = JSON.stringify(old);
+        }
+      } catch (e) {}
+    }
     if (raw) restoreEdit(raw);
   })();
 
@@ -690,15 +701,15 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   var camMode = "free"; // free | person | doll | surveil
   var surveilIdx = 0;
   var SURVEIL = [
-    { x: 17.3, z: 0.7, y: 2.6 }, { x: 0.7, z: 0.7, y: 2.6 },
-    { x: 0.7, z: 11.3, y: 2.6 }, { x: 17.3, z: 11.3, y: 2.6 }
+    { x: 23.3, z: 0.7, y: 2.6 }, { x: 0.7, z: 0.7, y: 2.6 },
+    { x: 0.7, z: 12.8, y: 2.6 }, { x: 23.3, z: 12.8, y: 2.6 }
   ];
   function setFloorMode(mode) { floorMode = mode; applyFloor(); updateWalls(); }
   function setCamMode(mode) {
     camMode = mode;
     if (mode === "doll") {
       setFloorMode("both");
-      camera.alpha = 2.35; camera.beta = 0.72; camera.radius = 23;
+      camera.alpha = 2.35; camera.beta = 0.72; camera.radius = 29;
       camera.target.set(0, 0.9, 0);
     } else if (mode === "person") {
       camera.radius = 4.2; camera.beta = 1.05;
@@ -725,9 +736,9 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 
   function deg(r) { return r * 180 / Math.PI; }
   function rad(d) { return d * Math.PI / 180; }
-  var HOME_CAM = { alpha: 2.35, beta: 0.95, radius: 21 };
+  var HOME_CAM = { alpha: 2.35, beta: 0.95, radius: 26 };
   window.HVWorld = {
-    version: "wide-box-room-v467",
+    version: "wide-box-room-v468",
     engine: "babylon-9.36.0",
     rooms: ["center", "north", "northWest", "northEast", "west", "east",
       "southWest", "southEast", "south"],
@@ -828,12 +839,10 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
     if (lightBtn) {
       lightBtn.textContent = "ライティング：" + (lightOn ? "ON" : "OFF");
       lightBtn.setAttribute("aria-pressed", lightOn ? "true" : "false");
-      lightBtn.style.background = lightOn ? "var(--accent)" : "var(--card)";
-      lightBtn.style.color = lightOn ? "#241a10" : "var(--text)";
+      lightBtn.classList.toggle("on", lightOn);
     }
     Object.keys(camBtns).forEach(function (k) {
-      camBtns[k].style.background = k === camMode ? "var(--accent)" : "var(--card)";
-      camBtns[k].style.color = k === camMode ? "#241a10" : "var(--text)";
+      camBtns[k].classList.toggle("on", k === camMode);
     });
   }
   if (bar) {
@@ -845,7 +854,7 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
       "-webkit-touch-callout:none;user-select:none;touch-action:manipulation;white-space:nowrap;";
     function mkBtn(label, fn) {
       var b = document.createElement("button");
-      b.type = "button"; b.style.cssText = btnStyle; b.textContent = label;
+      b.type = "button"; b.className = "hv-kenney-btn"; b.style.cssText = btnStyle; b.textContent = label;
       b.addEventListener("click", fn); bar.appendChild(b); return b;
     }
     [["person", "人物"], ["doll", "ドールハウス"], ["surveil", "監視カメラ"], ["free", "自由"]].forEach(function (pair) {
@@ -863,14 +872,12 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   syncEditPanel = function () {
     if (editBtn) {
       editBtn.textContent = "建物編集：" + (editMode ? "ON" : "OFF");
-      editBtn.style.background = editMode ? "var(--accent)" : "var(--card)";
-      editBtn.style.color = editMode ? "#241a10" : "var(--text)";
+      editBtn.classList.toggle("on", editMode);
       editBtn.setAttribute("aria-pressed", editMode ? "true" : "false");
     }
     if (editPanel) editPanel.style.display = editMode ? "" : "none";
     Object.keys(editToolBtns).forEach(function (k) {
-      editToolBtns[k].style.background = k === editTool ? "var(--accent)" : "var(--card)";
-      editToolBtns[k].style.color = k === editTool ? "#241a10" : "var(--text)";
+      editToolBtns[k].classList.toggle("on", k === editTool);
     });
     if (editStatus) {
       var r = editSel ? findEdit(editSel) : null;
@@ -886,6 +893,7 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
     editBtn = mkBtn("", function () { setEditMode(!editMode); });
     editBtn.style.flex = "0 1 32%";
     editPanel = document.createElement("div");
+    editPanel.id = "hvEditPanel";
     // fixed overlay so opening the panel never shrinks the 3D view
     editPanel.style.cssText = "display:none;position:fixed;left:10px;right:10px;bottom:88px;z-index:80;" +
       "max-height:46vh;overflow:auto;padding:8px;border-radius:14px;" +
@@ -896,6 +904,7 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
     headRow.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:7px;";
     var backBtn = document.createElement("button");
     backBtn.type = "button";
+    backBtn.className = "hv-kenney-btn on";
     backBtn.textContent = "‹ 戻る";
     backBtn.setAttribute("aria-label", "建物編集を終わって戻る");
     backBtn.style.cssText = btnStyle +
@@ -915,7 +924,7 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
     row1.style.cssText = "display:flex;flex-wrap:wrap;gap:5px;";
     tools.forEach(function (pair) {
       var b = document.createElement("button");
-      b.type = "button"; b.textContent = pair[1];
+      b.type = "button"; b.className = "hv-kenney-btn"; b.textContent = pair[1];
       b.style.cssText = btnStyle + "flex:0 1 auto;padding:7px 11px;";
       b.addEventListener("click", function () { editTool = pair[0]; syncEditPanel(); });
       editToolBtns[pair[0]] = b; row1.appendChild(b);
@@ -928,7 +937,7 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
         if (window.confirm("置いた壁・家具などを全部消して、元の箱部屋に戻す？")) clearAllEdits();
       }]].forEach(function (pair) {
       var b = document.createElement("button");
-      b.type = "button"; b.textContent = pair[0];
+      b.type = "button"; b.className = "hv-kenney-btn"; b.textContent = pair[0];
       b.style.cssText = btnStyle + "flex:1 1 21%;";
       b.addEventListener("click", pair[1]); row2.appendChild(b);
     });
