@@ -1,9 +1,10 @@
-// Human Voyager world — wide box room (v4.71: TextureLabs brick walls).
+// Human Voyager world — wide box room (v4.74: Constantine + irregular wander).
 // Shoma asked for three times the room and Kenney UI Pack Adventure
 // (CC0) applied to the app UI: one open space 24m x 13.5m (three
 // times the floor area of v4.66's 12m x 9m), four exterior walls with windows,
 // real wood floor + painted-plaster wall textures (Poly Haven CC0,
-// embedded), no furniture at all. Dummy wanders the whole room.
+// embedded), no furniture at all. Constantine (Tripo model Shoma made,
+// photo texture, hv-constantine-b64.js) wanders irregularly / freely.
 // Building edit mode / camera / lighting / resolution bar stay.
 // Plan coordinates: x east 0..24, z south 0..13.5. World x is mirrored
 // (wx = OX - x, wz = z - OZ), as in the previous Babylon worlds.
@@ -31,6 +32,8 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
+import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
+import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone init (Babylon 9)
 
 (function () {
   var wrap = document.getElementById("hvRoomTap");
@@ -461,6 +464,54 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   var legL = limb("legL", -0.1, 0.8, 0.78, 0.075), legR = limb("legR", 0.1, 0.8, 0.78, 0.075);
   var armL = limb("armL", -0.27, 1.42, 0.62, 0.055), armR = limb("armR", 0.27, 1.42, 0.62, 0.055);
 
+  /* Constantine swap (v4.74): Tripo model Shoma made + photo texture,
+     walk clip included. Capsule dummy stays only until the GLB arrives
+     (or if loading fails). Modelling tweaks happen on this figure in-room. */
+  var constNode = null, constWalk = null, constReady = false, constError = null;
+  function loadConstantine() {
+    var getB64 = window.HV_CONSTANTINE_B64 ? Promise.resolve(window.HV_CONSTANTINE_B64)
+      : fetch("hv-constantine-b64.js?v=474").then(function (r) {
+          if (!r.ok) throw new Error("constantine " + r.status);
+          return r.text();
+        }).then(function (t) { (0, eval)(t); return window.HV_CONSTANTINE_B64; });
+    return getB64.then(function (b64) {
+      if (!b64) throw new Error("constantine payload");
+      var bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
+      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
+    }).then(function (res) {
+      constNode = new TransformNode("constantine", scene);
+      constNode.parent = dummyRoot;
+      var scale = 1.86 / 0.981; // model height 0.981 units -> 1.86m
+      res.meshes.forEach(function (m) {
+        if (!m.parent) m.parent = constNode;
+        m.isPickable = false;
+        if (m.getTotalVertices && m.getTotalVertices() > 0) shadows.addShadowCaster(m);
+      });
+      res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = constNode; });
+      constNode.scaling.set(scale, scale, scale);
+      constNode.rotation.y = Math.PI; // glTF model faces -Z; dummy faces +Z
+      // Strip root-motion translation (forward travel) so our wander
+      // steering owns the position; keep rotations + hip bob height.
+      res.animationGroups.forEach(function (g) {
+        g.targetedAnimations = g.targetedAnimations.filter(function (ta) {
+          var nm = (ta.target && ta.target.name) || "";
+          var prop = ta.animation && ta.animation.targetProperty;
+          return !(prop === "position" && /^(Armature|BoneRoot|__root__)/.test(nm));
+        });
+      });
+      constWalk = res.animationGroups.filter(function (g) {
+        return /walk/i.test(g.name);
+      })[0] || res.animationGroups[0] || null;
+      if (constWalk) { constWalk.start(true, 1.0); }
+      dummyBody.setEnabled(false);
+      constReady = true;
+      refreshReflectionLists();
+    }).catch(function (e) { constError = String(e && e.message || e); });
+  }
+  loadConstantine();
+
   // Waypoint graph in plan coords (x east 0..24, z south 0..13.5).
   // Open empty room; the dummy roams the whole floor.
   var NODES = {
@@ -513,74 +564,159 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
     return path;
   }
 
+  /* Irregular free wander (v4.74): no fixed route or rhythm. He picks
+     a mood every fraction of a second to a few seconds — drift in a
+     curve, hurry, dawdle, stop and look around, turn on the spot,
+     sometimes double back. Walls and edit-mode furniture steer him
+     away; speed eases in and out so starts/stops are not robotic. */
   var dummy = {
     x: 12, z: 7.2, y: 0, node: "center", targetRoom: null, path: [], wp: null,
-    state: "idle", idleUntil: 0, speed: 0.85, phase: 0, heading: Math.PI, autoBoth: false
+    state: "walk", idleUntil: 0, speed: 0.85, phase: 0, heading: Math.PI,
+    autoBoth: false,
+    dir: Math.random() * Math.PI * 2, // plan-space heading (dx=cos, dz=sin)
+    speedCur: 0, speedGoal: 0.7, turnRate: 0, decideAt: 0,
+    mode: "walk", modeUntil: 0, goal: null, lookPhase: Math.random() * 9
   };
   function dummyPlanToWorld() {
     dummyRoot.position.set(OX - dummy.x, dummy.y, dummy.z - OZ);
   }
   function pickTarget(forceRoom) {
-    var names = Object.keys(ROOMS).filter(function (r) { return r !== dummy.node; });
-    var room = forceRoom || names[Math.floor(Math.random() * names.length)];
-    var rect = ROOMS[room];
-    var dest = {
-      x: rect[0] + Math.random() * (rect[2] - rect[0]),
-      z: rect[1] + Math.random() * (rect[3] - rect[1]),
-      y: NODES[room][2]
-    };
-    dummy.targetRoom = room;
-    dummy.path = route(dummy.node, room).slice(1).map(function (n) {
-      return { x: NODES[n][0], z: NODES[n][1], y: NODES[n][2], node: n };
-    });
-    dummy.path.push({ x: dest.x, z: dest.z, y: dest.y, node: room });
-    dummy.state = "walk";
+    if (forceRoom && ROOMS[forceRoom]) {
+      var rect = ROOMS[forceRoom];
+      dummy.targetRoom = forceRoom;
+      dummy.goal = { x: rect[0] + Math.random() * (rect[2] - rect[0]),
+                     z: rect[1] + Math.random() * (rect[3] - rect[1]) };
+      dummy.mode = "walk"; dummy.state = "walk"; dummy.decideAt = 0;
+    }
+  }
+  function angDiff(a, b) {
+    var d = a - b;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+  function decide(now) {
+    // next decision after an irregular interval
+    dummy.decideAt = now + 350 + Math.pow(Math.random(), 1.6) * 3200;
+    var r = Math.random();
+    if (dummy.goal) { dummy.mode = "walk"; }
+    else if (r < 0.13) { // stop, look around for a while
+      dummy.mode = "idle";
+      dummy.modeUntil = now + 900 + Math.pow(Math.random(), 1.5) * 6500;
+      dummy.speedGoal = 0;
+      return;
+    } else if (r < 0.21) { // turn on the spot to a fresh heading
+      dummy.mode = "turn";
+      dummy.modeUntil = now + 600 + Math.random() * 1400;
+      dummy.turnGoal = dummy.dir + (Math.random() - 0.5) * Math.PI * 1.7;
+      dummy.speedGoal = 0;
+      return;
+    } else dummy.mode = "walk";
+    // curved drift: mostly gentle, sometimes a sharp veer / double-back
+    var t = Math.random();
+    dummy.turnRate = t < 0.62 ? (Math.random() - 0.5) * 0.55
+      : t < 0.9 ? (Math.random() - 0.5) * 1.5
+      : (Math.random() < 0.5 ? -1 : 1) * (1.1 + Math.random() * 0.9);
+    // speed mood: dawdle / stroll / brisk / rare hurry
+    var v = Math.random();
+    dummy.speedGoal = dummy.speed * (v < 0.3 ? 0.45 + Math.random() * 0.35
+      : v < 0.78 ? 0.85 + Math.random() * 0.45
+      : v < 0.96 ? 1.35 + Math.random() * 0.45
+      : 1.9 + Math.random() * 0.5);
   }
   function updateDummy(dt, now) {
-    if (dummy.state === "idle") {
-      dummy.phase += dt * 1.6;
-      legL.rotation.x = legR.rotation.x = armL.rotation.x = armR.rotation.x = 0;
-      dummyBody.position.y = Math.sin(dummy.phase) * 0.008;
-      dummyBody.rotation.y = Math.sin(now * 0.00035) * 0.5; // looking around
-      if (now >= dummy.idleUntil) pickTarget();
-    } else {
-      dummyBody.rotation.y = 0;
-      var wp = dummy.path[0];
-      if (!wp) {
-        dummy.state = "idle";
-        dummy.idleUntil = now + 2500 + Math.random() * 4500;
-      } else {
-        var dx = wp.x - dummy.x, dz = wp.z - dummy.z, dy = wp.y - dummy.y;
-        var dh = Math.hypot(dx, dz);
-        var onStairs = Math.abs(dy) > 0.01 && dh < 1.2;
-        var sp = dummy.speed * (onStairs ? 0.62 : 1);
-        var step = sp * dt;
-        if (dh <= Math.max(step, 0.02)) {
-          dummy.x = wp.x; dummy.z = wp.z; dummy.y = wp.y;
-          if (wp.node) dummy.node = wp.node;
-          dummy.path.shift();
-        } else {
-          dummy.x += dx / dh * step; dummy.z += dz / dh * step;
-          dummy.y += dy * (step / dh);
-          var targetHeading = Math.atan2(-dx, dz); // plan -> world (x mirrored)
-          var dh2 = targetHeading - dummy.heading;
-          while (dh2 > Math.PI) dh2 -= Math.PI * 2;
-          while (dh2 < -Math.PI) dh2 += Math.PI * 2;
-          dummy.heading += dh2 * Math.min(1, dt * 7);
+    if (now >= dummy.decideAt && dummy.mode === "walk") decide(now);
+    if (dummy.mode !== "walk" && now >= dummy.modeUntil) { dummy.mode = "walk"; decide(now); }
+    dummy.state = dummy.mode === "walk" ? "walk" : "idle";
+
+    if (dummy.mode === "turn") {
+      var dd = angDiff(dummy.turnGoal, dummy.dir);
+      dummy.dir += Math.max(-1.7 * dt, Math.min(1.7 * dt, dd));
+      if (Math.abs(dd) < 0.03) { dummy.mode = "walk"; decide(now); }
+    } else if (dummy.mode === "walk") {
+      dummy.dir += dummy.turnRate * dt
+        + Math.sin(now * 0.0007 + dummy.lookPhase) * 0.12 * dt; // breathing wobble
+      // goal bias (only when a target room was forced via the API)
+      if (dummy.goal) {
+        var gx = dummy.goal.x - dummy.x, gz = dummy.goal.z - dummy.z;
+        if (Math.hypot(gx, gz) < 0.7) { dummy.goal = null; dummy.targetRoom = null; decide(now); }
+        else dummy.dir += angDiff(Math.atan2(gz, gx), dummy.dir) * Math.min(1, dt * 1.6);
+      }
+      // wall avoidance: steer inward well before the wall
+      var margin = 1.6, steer = 0;
+      if (dummy.x < margin) steer += (margin - dummy.x) / margin;
+      if (dummy.x > 24 - margin) steer -= (dummy.x - (24 - margin)) / margin;
+      var inward = null;
+      if (dummy.x < margin || dummy.x > 24 - margin)
+        inward = Math.atan2(Math.sin(dummy.dir), steer > 0 ? 1 : -1);
+      if (dummy.z < margin || dummy.z > 13.5 - margin) {
+        var iz = dummy.z < margin ? 1 : -1;
+        var cand = Math.atan2(iz, Math.cos(dummy.dir));
+        inward = inward == null ? cand
+          : Math.atan2(Math.sin(inward) + Math.sin(cand), Math.cos(inward) + Math.cos(cand));
+      }
+      if (inward != null)
+        dummy.dir += angDiff(inward, dummy.dir) * Math.min(1, dt * 2.4);
+      // edit-mode furniture avoidance (placed walls/furniture, 1F)
+      if (typeof editItems !== "undefined" && editItems) {
+        for (var i = 0; i < editItems.length; i++) {
+          var it = editItems[i];
+          if (it.floor !== "1F") continue;
+          var fx = dummy.x - it.x, fz = dummy.z - it.z;
+          var fd = Math.hypot(fx, fz), fr = 1.15;
+          if (fd > 0.01 && fd < fr) {
+            var away = Math.atan2(fz, fx);
+            dummy.dir += angDiff(away, dummy.dir) * Math.min(1, dt * 3.2) * (1 - fd / fr + 0.35);
+          }
         }
-        dummy.phase += dt * sp * 5.2;
-        var sw = Math.sin(dummy.phase) * 0.55;
-        legL.rotation.x = sw; legR.rotation.x = -sw;
-        armL.rotation.x = -sw * 0.7; armR.rotation.x = sw * 0.7;
-        dummyBody.position.y = Math.abs(Math.cos(dummy.phase)) * 0.035;
-        dummyBody.rotation.x = onStairs ? 0.1 : 0.03;
       }
     }
+    // ease speed toward the mood (never instant start/stop)
+    var accel = dummy.speedGoal > dummy.speedCur ? 0.9 : 1.6;
+    dummy.speedCur += Math.max(-accel * dt,
+      Math.min(accel * dt, dummy.speedGoal - dummy.speedCur));
+    if (dummy.mode === "walk" && dummy.speedCur > 0.01) {
+      dummy.x += Math.cos(dummy.dir) * dummy.speedCur * dt;
+      dummy.z += Math.sin(dummy.dir) * dummy.speedCur * dt;
+      dummy.x = Math.max(0.65, Math.min(23.35, dummy.x));
+      dummy.z = Math.max(0.65, Math.min(12.85, dummy.z));
+    }
+    // nearest named spot, for getDummy() compatibility
+    var best = dummy.node, bd = 1e9;
+    Object.keys(NODES).forEach(function (n) {
+      var d = Math.hypot(NODES[n][0] - dummy.x, NODES[n][1] - dummy.z);
+      if (d < bd) { bd = d; best = n; }
+    });
+    dummy.node = best;
+
+    // facing: plan dir -> world (x mirrored)
+    var targetHeading = Math.atan2(-Math.cos(dummy.dir), Math.sin(dummy.dir));
+    dummy.heading += angDiff(targetHeading, dummy.heading) * Math.min(1, dt * 5);
     dummyRoot.rotation.y = dummy.heading;
     dummyPlanToWorld();
-    // follow between floors: 1F view -> both while upstairs (only if we switched)
-    if (dummy.y > 1.35 && floorMode === "1F") { dummy.autoBoth = true; setFloorMode("both"); }
-    if (dummy.y < 0.4 && dummy.autoBoth && floorMode === "both") { dummy.autoBoth = false; setFloorMode("1F"); }
+
+    if (constReady && constWalk) {
+      // walk clip natural speed ~1.2m/s; scale playback to actual speed,
+      // freeze near a standing frame when stopped
+      if (dummy.speedCur > 0.06) {
+        if (!constWalk.isPlaying) constWalk.start(true, 1.0);
+        constWalk.speedRatio = Math.max(0.35, Math.min(1.9, dummy.speedCur / 1.2));
+      } else if (constWalk.isPlaying) {
+        constWalk.goToFrame(0); constWalk.pause();
+      }
+      if (constNode) constNode.rotation.y = Math.PI
+        + (dummy.mode === "idle" ? Math.sin(now * 0.00045 + dummy.lookPhase) * 0.45 : 0);
+    } else {
+      // capsule fallback animation (until Constantine arrives)
+      dummy.phase += dt * (2 + dummy.speedCur * 5.2);
+      var sw = Math.sin(dummy.phase) * 0.55 * Math.min(1, dummy.speedCur);
+      legL.rotation.x = sw; legR.rotation.x = -sw;
+      armL.rotation.x = -sw * 0.7; armR.rotation.x = sw * 0.7;
+      dummyBody.position.y = Math.abs(Math.cos(dummy.phase)) * 0.035 * Math.min(1, dummy.speedCur);
+      dummyBody.rotation.y = dummy.mode === "idle"
+        ? Math.sin(now * 0.00035) * 0.5 : 0;
+      dummyBody.rotation.x = 0.03 * Math.min(1, dummy.speedCur);
+    }
   }
   dummyPlanToWorld();
 
@@ -1026,6 +1162,9 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
     getDummy: function () {
       return { x: +dummy.x.toFixed(2), z: +dummy.z.toFixed(2), y: +dummy.y.toFixed(2),
         node: dummy.node, targetRoom: dummy.targetRoom, state: dummy.state,
+        mode: dummy.mode, speed: +dummy.speedCur.toFixed(2),
+        person: constReady ? "constantine" : "dummy",
+        personError: constError,
         floor: dummy.y > 1.35 ? "2F" : "1F" };
     },
     setDummyTarget: function (room) {
