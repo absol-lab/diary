@@ -21,6 +21,7 @@ import "@babylonjs/core/Culling/ray";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { SpotLight } from "@babylonjs/core/Lights/spotLight";
 import { MirrorTexture } from "@babylonjs/core/Materials/Textures/mirrorTexture";
 import { FresnelParameters } from "@babylonjs/core/Materials/fresnelParameters";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
@@ -94,8 +95,67 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var sun = new DirectionalLight("sun", new Vector3(-0.45, -1, 0.35), scene);
   sun.position = new Vector3(6, 12, -6);
   sun.intensity = 0.32;
-  var shadows = new ShadowGenerator(1024, sun);
+  var shadows = new ShadowGenerator(2048, sun);
   shadows.useBlurExponentialShadowMap = true;
+  shadows.blurKernel = 16; shadows.bias = 0.0004; shadows.normalBias = 0.02;
+  shadows.darkness = 0.22;
+  // v4.93: real interior lights with shadows. Until now the only
+  // shadow came from the sun and shadowsEnabled turned OFF at
+  // night, so chairs/people floated with no contact shadow at all
+  // (Shoma, 2026-12-13). Ceiling bare bulb + hanging industrial
+  // lamp + floor lamp each get a downward SpotLight with its own
+  // shadow map; casters register into every generator.
+  var shadowGens = [shadows];
+  var shadowCasters = [];
+  function addCaster(m) {
+    shadowCasters.push(m);
+    shadowGens.forEach(function (g) { g.addShadowCaster(m); });
+  }
+  function makeSpotShadow(light, size) {
+    var g = new ShadowGenerator(size, light);
+    g.useBlurExponentialShadowMap = true;
+    g.blurKernel = 12; g.bias = 0.0004; g.normalBias = 0.02;
+    g.darkness = 0.18;
+    shadowCasters.forEach(function (m) { g.addShadowCaster(m); });
+    shadowGens.push(g);
+    return g;
+  }
+  // user light level (slider, v4.93), 0..2, default 1
+  var lightLevel = 1;
+  try { var ll0 = parseFloat(localStorage.getItem("hvLightLevel"));
+    if (ll0 >= 0 && ll0 <= 2) lightLevel = ll0; } catch (e) {}
+  // ceiling bare-bulb spot (bulb visual at 0,2.72,0)
+  var bulbSpot = new SpotLight("bulbSpot", new Vector3(0, 2.7, 0),
+    new Vector3(0, -1, 0), 2.25, 1.1, scene);
+  bulbSpot.diffuse = new Color3(1, 0.76, 0.48);
+  bulbSpot.specular = new Color3(0.3, 0.2, 0.1);
+  bulbSpot.range = 30; bulbSpot.intensity = 0;
+  makeSpotShadow(bulbSpot, 2048);
+  // hanging industrial lamp over the dining table (plan 7.5,6.8)
+  var hangSpot = new SpotLight("hangSpot",
+    new Vector3(OX - 7.5, 1.95, 6.8 - OZ), new Vector3(0, -1, 0),
+    1.9, 1.4, scene);
+  hangSpot.diffuse = new Color3(1, 0.72, 0.42);
+  hangSpot.specular = new Color3(0.3, 0.2, 0.1);
+  hangSpot.range = 16; hangSpot.intensity = 0;
+  makeSpotShadow(hangSpot, 1024);
+  var hangPoint = new PointLight("hangPoint",
+    new Vector3(OX - 7.5, 1.9, 6.8 - OZ), scene);
+  hangPoint.diffuse = new Color3(1, 0.72, 0.42);
+  hangPoint.range = 11; hangPoint.intensity = 0;
+  // floor lamp (Kenney Lamp Round Floor, CC0) by the sofa, plan 21.6,11.2
+  var FLOOR_LAMP = { x: 21.6, z: 11.2 };
+  var floorSpot = new SpotLight("floorSpot",
+    new Vector3(OX - FLOOR_LAMP.x, 1.42, FLOOR_LAMP.z - OZ),
+    new Vector3(0, -1, 0), 2.3, 1.2, scene);
+  floorSpot.diffuse = new Color3(1, 0.78, 0.52);
+  floorSpot.specular = new Color3(0.3, 0.2, 0.1);
+  floorSpot.range = 15; floorSpot.intensity = 0;
+  makeSpotShadow(floorSpot, 1024);
+  var floorPoint = new PointLight("floorPoint",
+    new Vector3(OX - FLOOR_LAMP.x, 1.45, FLOOR_LAMP.z - OZ), scene);
+  floorPoint.diffuse = new Color3(1, 0.78, 0.52);
+  floorPoint.range = 10; floorPoint.intensity = 0;
   var lamp = new PointLight("roomLamp", new Vector3(0, 2.72, 0), scene);
   lamp.diffuse = new Color3(1, 0.72, 0.42);
   lamp.specular = new Color3(0.35, 0.22, 0.12);
@@ -163,15 +223,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         new Color3(1, 0.96, 0.88), daylight);
       hemi.groundColor = mix3(new Color3(0.12, 0.1, 0.13),
         new Color3(0.45, 0.36, 0.26), daylight);
-      lamp.intensity = 0.38 + (1 - daylight) * 0.95 + twilight * 0.18; // ceiling lamp is main interior light
-      scene.shadowsEnabled = daylight > 0.03;
+      lamp.intensity = (0.38 + (1 - daylight) * 0.95 + twilight * 0.18) * lightLevel;
+      // v4.93 interior lights: always on while lighting is ON (the
+      // room was too dark), stronger as daylight falls; slider scales all
+      var lampBase = (0.55 + (1 - daylight) * 1.15 + twilight * 0.2) * lightLevel;
+      bulbSpot.intensity = lampBase * 1.5;
+      hangSpot.intensity = lampBase * 1.15;
+      hangPoint.intensity = lampBase * 0.4;
+      floorSpot.intensity = lampBase * 1.0;
+      floorPoint.intensity = lampBase * 0.38;
+      scene.shadowsEnabled = true; // contact shadows day and night
     } else {
       hemi.intensity = 1.45; hemi.diffuse = new Color3(1, 1, 1);
       hemi.groundColor = new Color3(0.55, 0.5, 0.45);
       sun.intensity = 0; lamp.intensity = 0; scene.shadowsEnabled = false;
+      bulbSpot.intensity = 0; hangSpot.intensity = 0; hangPoint.intensity = 0;
+      floorSpot.intensity = 0; floorPoint.intensity = 0;
     }
     if (bulbMat) {
-      var glow = lightOn ? clamp01((1 - daylight) + twilight * 0.35) : 0;
+      var glow = lightOn ? clamp01(0.45 + (1 - daylight) * 0.75 + twilight * 0.35) * Math.min(1.4, lightLevel) : 0;
       bulbMat.emissiveColor = new Color3(glow, glow * 0.62, glow * 0.28);
     }
     var sky = mix3(new Color3(0.025, 0.04, 0.09),
@@ -429,7 +499,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }
       }
       if (!s.glass) { setBrickUV(mesh, axis, s.a, len, s.lo, h);
-        shadows.addShadowCaster(mesh); }
+        addCaster(mesh); }
     });
   }
   function door(a) { return { a: a, b: a + 0.8, sill: 0, top: 2.0 }; }
@@ -531,10 +601,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var PROP_OBS = [
     { x: 4.2, z: 12.35, r: 0.85 },   // suitcase
     { x: 7.5, z: 6.8, r: 1.3 },      // dining table
-    { x: 5.0, z: 4.4, r: 0.65 },     // lounge chair
-    { x: 10.0, z: 4.6, r: 0.62 },    // arm chair
+    { x: 5.0, z: 4.4, r: 0.34 },     // lounge chair (pushable v4.93)
+    { x: 10.0, z: 4.6, r: 0.34 },    // arm chair (pushable v4.93)
     { x: 19.0, z: 12.45, r: 1.0 },   // sofa
-    { x: 19.0, z: 11.15, r: 0.58 },  // ottoman (leather)
+    { x: 19.0, z: 11.15, r: 0.3 },   // ottoman (pushable v4.93)
     { x: 2.3, z: 0.5, r: 0.88 },     // bookshelf
     { x: 1.0, z: 12.55, r: 0.38 },   // lpg tank
     { x: 22.7, z: 12.35, r: 0.48 },  // cardboard boxes
@@ -645,6 +715,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      by its measured bounding box to real-world size (1 unit = 1m)
      and grounded at y=0. */
   var propsState = { loaded: [], error: null, leafyTiles: 0 };
+  var propRoots = {};
+  // v4.93 light physics: chairs/ottoman get pushed and wobble when
+  // a person bumps them, then settle back toward home (spring).
+  var dynFurn = [];
   function loadProps() {
     function fetchPayload(file, globalName) {
       return window[globalName] ? Promise.resolve(window[globalName])
@@ -680,7 +754,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         // Leafy tiles are ~47k verts each x12: casting shadows and
         // reflecting them multiplied that cost several times over
         if (!isLeafy && !tiny && m.getTotalVertices && m.getTotalVertices() > 0)
-          shadows.addShadowCaster(m);
+          addCaster(m);
         groups["1F"].push(m);
       });
       res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = root; });
@@ -702,6 +776,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       root.position.set((OX - px) - (cx * cos + cz * sin),
         (py || 0) - min.y * sc,
         (pz - OZ) - (-cx * sin + cz * cos));
+      propRoots[name] = root;
       propsState.loaded.push({ name: name, w: +(w * sc).toFixed(3),
         h: +((max.y - min.y) * sc).toFixed(3) });
       root.metadata = { cx: cx, cz: cz, sc: sc, minY: min.y };
@@ -788,6 +863,98 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       .catch(function (e) { propsState.error = String(e && e.message || e); });
   }
   loadProps();
+  // Floor lamp real model (Kenney "Lamp Round Floor", CC0, via
+  // poly.pizza/m/8LiDIfXVLi), lazy payload hv-floorlamp-b64.js.
+  (function loadFloorLamp() {
+    var getB64 = window.HV_FLOORLAMP_B64 ? Promise.resolve(window.HV_FLOORLAMP_B64)
+      : fetch("hv-floorlamp-b64.js?v=493").then(function (r) {
+          if (!r.ok) throw new Error("floorlamp " + r.status);
+          return r.text();
+        }).then(function (t) { (0, eval)(t); return window.HV_FLOORLAMP_B64; });
+    getB64.then(function (b64) {
+      var bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
+      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
+    }).then(function (res) {
+      var root = new TransformNode("prop-floorlamp", scene);
+      res.meshes.forEach(function (m) {
+        if (!m.parent) m.parent = root;
+        m.isPickable = false; m.receiveShadows = true;
+        if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
+        groups["1F"].push(m);
+      });
+      res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = root; });
+      root.computeWorldMatrix(true);
+      var min = new Vector3(1e9, 1e9, 1e9), max = new Vector3(-1e9, -1e9, -1e9);
+      res.meshes.forEach(function (m) {
+        if (!m.getBoundingInfo || !m.getTotalVertices || !m.getTotalVertices()) return;
+        m.computeWorldMatrix(true);
+        var bb = m.getBoundingInfo().boundingBox;
+        min = Vector3.Minimize(min, bb.minimumWorld); max = Vector3.Maximize(max, bb.maximumWorld);
+      });
+      var sc = 1.55 / Math.max(0.01, max.y - min.y); // real floor-lamp height
+      root.scaling.set(sc, sc, sc);
+      root.position.set((OX - FLOOR_LAMP.x) - (min.x + max.x) / 2 * sc,
+        -min.y * sc, (FLOOR_LAMP.z - OZ) - (min.z + max.z) / 2 * sc);
+      root.getChildMeshes().forEach(function (m) { m.freezeWorldMatrix(); });
+      propRoots["prop-floorlamp"] = root;
+      propsState.loaded.push({ name: "prop-floorlamp", w: 0.42, h: 1.55 });
+      refreshReflectionLists();
+    }).catch(function (e) { propsState.error = String(e && e.message || e); });
+  })();
+  // register pushable furniture once props arrive (poll briefly)
+  (function registerDynFurn() {
+    var defs = [["prop-lounge", 5.0, 4.4, 0.62], ["prop-armchair", 10.0, 4.6, 0.6],
+                ["prop-ottoman", 19.0, 11.15, 0.55]];
+    var tries = 0;
+    var iv = setInterval(function () {
+      tries++;
+      defs.forEach(function (d) {
+        if (propRoots[d[0]] && !dynFurn.some(function (f) { return f.name === d[0]; })) {
+          var root = propRoots[d[0]];
+          root.getChildMeshes().forEach(function (m) { m.unfreezeWorldMatrix(); });
+          dynFurn.push({ name: d[0], root: root, hx: d[1], hz: d[2], r: d[3],
+            x: d[1], z: d[2], vx: 0, vz: 0, rot: root.rotation.y, vrot: 0,
+            basePos: root.position.clone(), baseRot: root.rotation.y });
+        }
+      });
+      if (dynFurn.length >= defs.length || tries > 60) clearInterval(iv);
+    }, 500);
+  })();
+  function updateDynFurn(dt) {
+    if (!dynFurn.length) return;
+    var people = [dummy, person2, person3];
+    if (typeof person4 !== "undefined" && person4) people.push(person4);
+    dynFurn.forEach(function (f) {
+      people.forEach(function (p) {
+        var dx = f.x - p.x, dz = f.z - p.z;
+        var d = Math.hypot(dx, dz), minD = f.r + 0.32;
+        if (d > 0.001 && d < minD) {
+          var push = (minD - d) * 3.2 + (p.speedCur || 0) * 0.55;
+          f.vx += dx / d * push * dt * 3;
+          f.vz += dz / d * push * dt * 3;
+          f.vrot += ((dx * (p.speedCur ? Math.sin(p.dir) : 0) -
+                      dz * (p.speedCur ? Math.cos(p.dir) : 0)) * 0.6 +
+                     (Math.random() - 0.5) * 0.35) * dt * 3;
+        }
+      });
+      // spring home + friction: wobble, settle, never drift away
+      f.vx += (f.hx - f.x) * 1.6 * dt; f.vz += (f.hz - f.z) * 1.6 * dt;
+      var fr = Math.exp(-dt * 2.6);
+      f.vx *= fr; f.vz *= fr; f.vrot *= Math.exp(-dt * 2.2);
+      f.vrot += (f.baseRot - f.rot) * 1.4 * dt;
+      f.x += f.vx * dt; f.z += f.vz * dt; f.rot += f.vrot * dt;
+      // keep inside room, cap displacement
+      f.x = Math.max(0.7, Math.min(23.3, f.x));
+      f.z = Math.max(0.7, Math.min(12.8, f.z));
+      var ox = f.x - f.hx, oz = f.z - f.hz, od = Math.hypot(ox, oz);
+      if (od > 0.85) { f.x = f.hx + ox / od * 0.85; f.z = f.hz + oz / od * 0.85; }
+      f.root.position.set(f.basePos.x - (f.x - f.hx), f.basePos.y,
+        f.basePos.z + (f.z - f.hz));
+      f.root.rotation.y = f.rot;
+    });
+  }
 
   /* ================= dummy person + random wandering ================= */
   var dummyRoot = new TransformNode("dummy", scene);
@@ -795,13 +962,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function capsule(name, h, r, px, py, pz, material, parent) {
     var m = MeshBuilder.CreateCapsule(name, { height: h, radius: r, tessellation: 10 }, scene);
     m.position.set(px, py, pz); m.material = material; m.isPickable = false;
-    m.parent = parent; shadows.addShadowCaster(m); return m;
+    m.parent = parent; addCaster(m); return m;
   }
   var dummyBody = new TransformNode("dummyBody", scene); dummyBody.parent = dummyRoot;
   capsule("dummy-torso", 1.02, 0.19, 0, 1.04, 0, MAT.dummy, dummyBody);
   var dHead = MeshBuilder.CreateSphere("dummy-head", { diameter: 0.27, segments: 14 }, scene);
   dHead.position.set(0, 1.66, 0); dHead.material = MAT.head; dHead.isPickable = false;
-  dHead.parent = dummyBody; shadows.addShadowCaster(dHead);
+  dHead.parent = dummyBody; addCaster(dHead);
   capsule("dummy-cap", 0.1, 0.145, 0, 1.76, 0.02, limbMat, dummyBody); // cap shows facing
   function limb(name, px, py, len, r) {
     var pivot = new TransformNode(name, scene);
@@ -844,7 +1011,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       res.meshes.forEach(function (m) {
         if (!m.parent) m.parent = constNode;
         m.isPickable = false;
-        if (m.getTotalVertices && m.getTotalVertices() > 0) shadows.addShadowCaster(m);
+        if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
       });
       res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = constNode; });
       constNode.scaling.set(scale, scale, scale);
@@ -1007,6 +1174,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       list.push({ x: person2.x, z: person2.z, r: BODY_R * 2 });
     if (typeof person3 !== "undefined" && person3 && self !== person3)
       list.push({ x: person3.x, z: person3.z, r: BODY_R * 2 });
+    if (typeof person4 !== "undefined" && person4 && self !== person4)
+      list.push({ x: person4.x, z: person4.z, r: BODY_R * 2 });
+    list.push({ x: FLOOR_LAMP.x, z: FLOOR_LAMP.z, r: 0.24 + BODY_R });
     if (typeof editItems !== "undefined" && editItems) {
       for (var i = 0; i < editItems.length; i++) {
         var it = editItems[i];
@@ -1197,7 +1367,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       res.meshes.forEach(function (m) {
         if (!m.parent) m.parent = qNode;
         m.isPickable = false;
-        if (m.getTotalVertices && m.getTotalVertices() > 0) shadows.addShadowCaster(m);
+        if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
       });
       res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = qNode; });
       qNode.scaling.set(scale, scale, scale);
@@ -1346,7 +1516,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       res.meshes.forEach(function (m) {
         if (!m.parent) m.parent = c2Node;
         m.isPickable = false;
-        if (m.getTotalVertices && m.getTotalVertices() > 0) shadows.addShadowCaster(m);
+        if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
       });
       res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = c2Node; });
       c2Node.scaling.set(scale, scale, scale);
@@ -1493,6 +1663,176 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   person3PlanToWorld();
 
+
+  /* Fourth person (v4.93): the human from the old house
+     (hv-human.glb, UE-style bones, idle/walk clips of its own).
+     Punch/Kick/Hit retargeted from the Quaternius CC0 clips and
+     shovel retargeted from Constantine v2, baked into
+     hv-human4-b64.js. Height 1.658m model -> placed at 1.70m.
+     Behaviour mirrors person2/person3; while standing he
+     sometimes digs like person3. */
+  var H_WALK_NATURAL = 1.25;
+  var person4Root = new TransformNode("person4", scene);
+  var person4 = {
+    x: 17.5, z: 9.5, dir: Math.random() * Math.PI * 2,
+    mode: "idle", modeUntil: performance.now() + 6000, goal: null,
+    speedCur: 0, speedGoal: 0, cruise: 0.85, blend: 0,
+    digBlend: 0, digUntil: 0
+  };
+  var hNode = null, hWalk = null, hIdle = null, hShovel = null, hFight = {};
+  var hReady = false, hError = null;
+  function person4PlanToWorld() {
+    person4Root.position.set(OX - person4.x, 0, person4.z - OZ);
+    person4Root.rotation.y = Math.atan2(-Math.cos(person4.dir), Math.sin(person4.dir));
+  }
+  function loadHuman4() {
+    var getB64 = window.HV_HUMAN4_B64 ? Promise.resolve(window.HV_HUMAN4_B64)
+      : fetch("hv-human4-b64.js?v=493").then(function (r) {
+          if (!r.ok) throw new Error("human4 " + r.status);
+          return r.text();
+        }).then(function (t) { (0, eval)(t); return window.HV_HUMAN4_B64; });
+    return getB64.then(function (b64) {
+      if (!b64) throw new Error("human4 payload");
+      var bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
+      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
+    }).then(function (res) {
+      hNode = new TransformNode("human4", scene);
+      hNode.parent = person4Root;
+      var scale = 1.70 / 1.658; // model height 1.658m -> 1.70m
+      res.meshes.forEach(function (m) {
+        if (!m.parent) m.parent = hNode;
+        m.isPickable = false; m.receiveShadows = true;
+        if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
+      });
+      res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = hNode; });
+      hNode.scaling.set(scale, scale, scale);
+      hNode.rotation.y = 0; // faces +Z like the others
+      res.animationGroups.forEach(function (g) {
+        if (/\|walk$/i.test(g.name)) hWalk = g;
+        if (/\|Idle$/.test(g.name)) hIdle = g;
+        if (/\|shovel$/i.test(g.name)) hShovel = g;
+        var fm = g.name.match(/\|(Punch_Left|Punch_Right|Kick_Right|HitRecieve|HitRecieve_2)$/);
+        if (fm) hFight[fm[1]] = g;
+      });
+      [hWalk, hIdle, hShovel].forEach(function (g) {
+        if (g) { g.start(true, 1.0); g.setWeightForAllAnimatables(0); }
+      });
+      if (hIdle) hIdle.setWeightForAllAnimatables(1);
+      Object.keys(hFight).forEach(function (k) {
+        hFight[k].start(true, 1.0); hFight[k].setWeightForAllAnimatables(0);
+      });
+      hReady = true;
+      refreshReflectionLists();
+    }).catch(function (e) { hError = String(e && e.message || e); });
+  }
+  loadHuman4();
+  function pickDestination4() {
+    var obs = obstacles(person4);
+    for (var tries = 0; tries < 40; tries++) {
+      var x = 1.1 + Math.random() * (24 - 2.2);
+      var z = 1.1 + Math.random() * (13.5 - 2.2);
+      var d = Math.hypot(x - person4.x, z - person4.z);
+      if (d < 3.5 || d > 15) continue;
+      var bad = false;
+      for (var i = 0; i < obs.length; i++)
+        if (Math.hypot(x - obs[i].x, z - obs[i].z) < obs[i].r + 0.5) { bad = true; break; }
+      if (bad) continue;
+      return { x: x, z: z };
+    }
+    return { x: 10, z: 9 };
+  }
+  function startTrip4(goal) {
+    person4.goal = goal;
+    person4.cruise = 0.74 + Math.random() * 0.32;
+    var want = Math.atan2(goal.z - person4.z, goal.x - person4.x);
+    person4.mode = Math.abs(angDiff(want, person4.dir)) > 0.85 ? "turn" : "walk";
+  }
+  function updatePerson4(dt, now) {
+    var p = person4;
+    if (p.mode === "idle") {
+      p.speedGoal = 0;
+      if (now >= p.modeUntil) startTrip4(pickDestination4());
+    } else if (p.mode === "turn") {
+      p.speedGoal = 0;
+      var wantT = Math.atan2(p.goal.z - p.z, p.goal.x - p.x);
+      var dd = angDiff(wantT, p.dir);
+      p.dir += Math.max(-1.15 * dt, Math.min(1.15 * dt, dd));
+      if (Math.abs(dd) < 0.04 && p.speedCur < 0.05) p.mode = "walk";
+    } else if (p.mode === "walk" && p.goal) {
+      var gx = p.goal.x - p.x, gz = p.goal.z - p.z;
+      var distGoal = Math.hypot(gx, gz);
+      var want = Math.atan2(gz, gx);
+      var maxTurn = (1.05 - 0.5 * Math.min(1, p.speedCur / H_WALK_NATURAL)) * dt;
+      p.dir += Math.max(-maxTurn, Math.min(maxTurn, angDiff(want, p.dir)));
+      var obs = obstacles(p);
+      for (var i = 0; i < obs.length; i++) {
+        var ox = p.x - obs[i].x, oz = p.z - obs[i].z;
+        var od = Math.hypot(ox, oz), orr = obs[i].r + 0.55;
+        if (od > 0.01 && od < orr) {
+          var away = Math.atan2(oz, ox);
+          var side = angDiff(away, p.dir) > 0 ? 1 : -1;
+          var tangent = away + side * Math.PI / 2;
+          p.dir += angDiff(tangent, p.dir) * Math.min(1, dt * 2.2) * (1 - od / orr + 0.3);
+        }
+      }
+      var stopDist = p.speedCur * p.speedCur / (2 * 0.75) + 0.12;
+      p.speedGoal = distGoal < stopDist
+        ? Math.max(0, p.cruise * distGoal / stopDist) : p.cruise;
+      if (distGoal < 0.18 && p.speedCur < 0.12) {
+        p.goal = null; p.mode = "idle"; p.speedGoal = 0;
+        p.modeUntil = now + 4000 + Math.pow(Math.random(), 1.3) * 11000;
+        // sometimes dig while standing (shovel transplanted from c2)
+        p.digUntil = Math.random() < 0.45 ? now + 6000 + Math.random() * 9000 : 0;
+        if (p.digUntil > p.modeUntil) p.modeUntil = p.digUntil + 800;
+      }
+    }
+    var accel = p.speedGoal > p.speedCur ? 0.55 : 0.85;
+    p.speedCur += Math.max(-accel * dt, Math.min(accel * dt, p.speedGoal - p.speedCur));
+    if (p.speedCur < 0.001 && p.speedGoal === 0) p.speedCur = 0;
+    if (p.mode === "walk" && p.speedCur > 0.001) {
+      p.x += Math.cos(p.dir) * p.speedCur * dt;
+      p.z += Math.sin(p.dir) * p.speedCur * dt;
+      p.x = Math.max(WALK_RECT.x1, Math.min(WALK_RECT.x2, p.x));
+      p.z = Math.max(WALK_RECT.z1, Math.min(WALK_RECT.z2, p.z));
+      var obs2 = obstacles(p);
+      for (var j = 0; j < obs2.length; j++) {
+        var px = p.x - obs2[j].x, pz = p.z - obs2[j].z;
+        var pd = Math.hypot(px, pz);
+        if (pd > 0.0001 && pd < obs2[j].r) {
+          p.x = obs2[j].x + px / pd * obs2[j].r;
+          p.z = obs2[j].z + pz / pd * obs2[j].r;
+        }
+      }
+    }
+    person4PlanToWorld();
+    if (p.mode === "fight") return; // fight controller sets anim weights
+    var wantBlend = p.speedCur > 0.04 ? 1 : 0;
+    p.blend += Math.max(-dt / 0.45, Math.min(dt / 0.45, wantBlend - p.blend));
+    var wantDig = (p.mode === "idle" && now < p.digUntil) ? 1 : 0;
+    p.digBlend += Math.max(-dt / 0.6, Math.min(dt / 0.6, wantDig - p.digBlend));
+    if (hReady) {
+      if (hWalk) {
+        if (!hWalk.isPlaying) hWalk.play(true);
+        hWalk.speedRatio = Math.max(0.05, p.speedCur / H_WALK_NATURAL);
+        hWalk.setWeightForAllAnimatables(p.blend);
+      }
+      if (hShovel) {
+        if (!hShovel.isPlaying) hShovel.play(true);
+        hShovel.setWeightForAllAnimatables((1 - p.blend) * p.digBlend);
+      }
+      if (hIdle) {
+        if (!hIdle.isPlaying) hIdle.play(true);
+        hIdle.setWeightForAllAnimatables((1 - p.blend) * (1 - p.digBlend));
+      }
+      Object.keys(hFight).forEach(function (k) {
+        hFight[k].setWeightForAllAnimatables(0);
+      });
+    }
+  }
+  person4PlanToWorld();
+
   /* Fight (v4.88, generalised v4.92): any two of the three people
      who come within 4.6m of each other (cooldown passed) square up,
      walk to punching range (~0.9m apart) and trade blows, then
@@ -1523,7 +1863,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       idle: function () { return c2IdleClip; },
       walk: function () { return c2Walk; }, walkNatural: WALK_NATURAL,
       baseOff: function () { if (c2Anim) c2Anim.setWeightForAllAnimatables(0); },
-      trip: function (goal) { startTrip3(goal); } }
+      trip: function (goal) { startTrip3(goal); } },
+    { key: "human4", p: person4, root: person4Root, sync: person4PlanToWorld,
+      ready: function () { return hReady; },
+      clips: function () { return hFight; },
+      idle: function () { return hIdle; },
+      walk: function () { return hWalk; }, walkNatural: H_WALK_NATURAL,
+      baseOff: function () { if (hShovel) hShovel.setWeightForAllAnimatables(0); },
+      trip: function (goal) { startTrip4(goal); } }
   ];
   var fight = { phase: "none", t: 0, dur: 0, cooldownUntil: performance.now() + 2500,
     seekAt: performance.now() + 20000, seekIdx: 0, a: null, b: null,
@@ -1605,7 +1952,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function updateFight(dt, now) {
     if (fight.phase === "none") {
-      var pairs = [[0, 1], [0, 2], [1, 2]];
+      var pairs = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
       var best = null, bestD = 4.6;
       pairs.forEach(function (pr) {
         var fa = FIGHTERS[pr[0]], fb = FIGHTERS[pr[1]];
@@ -1753,7 +2100,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var m = MeshBuilder.CreateBox("editPart" + (++seq), { width: w, height: h, depth: d }, scene);
     m.position.set(px, py, pz); if (ry) m.rotation.y = ry;
     m.material = material; m.receiveShadows = true; m.parent = root;
-    shadows.addShadowCaster(m); return m;
+    addCaster(m); return m;
   }
   function buildEditObject(type) {
     var root = new TransformNode("edit-" + type, scene);
@@ -2163,12 +2510,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         dummy: window.HVWorld.getDummy(),
         person2: window.HVWorld.getPerson2(),
         person3: window.HVWorld.getPerson3(),
+        person4: window.HVWorld.getPerson4(),
+        lightLevel: lightLevel,
         fight: { phase: fight.phase, strikes: fight.strikes, pw: +(fight.pw || 0).toFixed(2),
           attacker: fight.attacker, dist: +fightDist().toFixed(2),
           pair: fight.a && fight.b ? [fight.a.key, fight.b.key] : null,
           qClips: Object.keys(qFight),
           constClips: Object.keys(constFight),
           c2Clips: Object.keys(c2Fight),
+          hClips: Object.keys(hFight),
           clip: fight.clip, hitClip: fight.hitClip,
           clipFrame: (function () {
             var f = fight.attacker === 0 ? fight.a : fight.b;
@@ -2264,6 +2614,39 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         person3.modeUntil = performance.now() + (o.idleMs || 30000); }
       person3PlanToWorld();
       return window.HVWorld.getPerson3();
+    },
+    getPerson4: function () {
+      return { x: +person4.x.toFixed(2), z: +person4.z.toFixed(2),
+        mode: person4.mode, speed: +person4.speedCur.toFixed(2),
+        dirDeg: +deg(person4.dir).toFixed(1),
+        goal: person4.goal ? { x: +person4.goal.x.toFixed(2), z: +person4.goal.z.toFixed(2) } : null,
+        blend: +person4.blend.toFixed(2), digBlend: +person4.digBlend.toFixed(2),
+        person: hReady ? "human4" : "loading",
+        walkPlaying: !!(hWalk && hWalk.isPlaying),
+        shovelPlaying: !!(hShovel && hShovel.isPlaying),
+        clips: Object.keys(hFight),
+        personError: hError };
+    },
+    debugPerson4: function (o) {
+      o = o || {};
+      if (o.x != null) person4.x = o.x;
+      if (o.z != null) person4.z = o.z;
+      if (o.dirDeg != null) person4.dir = rad(o.dirDeg);
+      person4.speedCur = 0;
+      if (o.goalX != null && o.goalZ != null) startTrip4({ x: o.goalX, z: o.goalZ });
+      else if (o.dig) { person4.mode = "idle"; person4.goal = null;
+        person4.digUntil = performance.now() + (o.digMs || 20000);
+        person4.modeUntil = person4.digUntil + 1000; }
+      else if (o.idle) { person4.mode = "idle"; person4.goal = null; person4.digUntil = 0;
+        person4.modeUntil = performance.now() + (o.idleMs || 30000); }
+      person4PlanToWorld();
+      return window.HVWorld.getPerson4();
+    },
+    setLightLevel: function (v) {
+      lightLevel = Math.max(0, Math.min(2, +v || 0));
+      try { localStorage.setItem("hvLightLevel", String(lightLevel)); } catch (e) {}
+      updateEnvironment();
+      return lightLevel;
     },
     debugPerson2: function (o) {
       o = o || {};
@@ -2526,6 +2909,31 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     resInput.addEventListener("input", applyRes);
   }
 
+  // light level bar (v4.93): scales every interior lamp
+  if (resRow) {
+    var lightRow = document.createElement("div");
+    lightRow.className = "hv-res-row";
+    lightRow.style.cssText = resRow.style.cssText;
+    var lightLabel = document.createElement("span");
+    lightLabel.textContent = "光";
+    lightLabel.style.cssText = "-webkit-touch-callout:none;user-select:none;";
+    var lightInput = document.createElement("input");
+    lightInput.type = "range"; lightInput.min = "0"; lightInput.max = "200";
+    lightInput.step = "5"; lightInput.value = String(Math.round(lightLevel * 100));
+    lightInput.setAttribute("aria-label", "照明の強さ");
+    lightInput.style.cssText = "flex:1;min-width:0;";
+    var lightVal = document.createElement("span");
+    lightVal.textContent = lightInput.value + "%";
+    lightInput.addEventListener("input", function () {
+      lightVal.textContent = lightInput.value + "%";
+      window.HVWorld.setLightLevel(+lightInput.value / 100);
+    });
+    lightRow.appendChild(lightLabel);
+    lightRow.appendChild(lightInput);
+    lightRow.appendChild(lightVal);
+    resRow.parentNode.insertBefore(lightRow, resRow.nextSibling);
+  }
+
   var downX = 0, downY = 0, dragged = false;
   canvas.addEventListener("pointerdown", function (e) { downX = e.clientX; downY = e.clientY; dragged = false; });
   canvas.addEventListener("pointermove", function (e) {
@@ -2553,6 +2961,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     updateDummy(dt, now);
     updatePerson2(dt, now);
     updatePerson3(dt, now);
+    updatePerson4(dt, now);
+    updateDynFurn(dt);
     updateFight(dt, now);
     if (camMode === "person") {
       var tx = OX - dummy.x, ty = dummy.y + 1.25, tz = dummy.z - OZ;
