@@ -15,7 +15,7 @@
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
-import { Vector3, Color3, Color4, Matrix } from "@babylonjs/core/Maths/math";
+import { Vector3, Color3, Color4, Matrix, Quaternion } from "@babylonjs/core/Maths/math";
 import { Plane } from "@babylonjs/core/Maths/math.plane";
 import "@babylonjs/core/Culling/ray";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
@@ -699,7 +699,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   /* Constantine swap (v4.74): Tripo model Shoma made + photo texture,
      walk clip included. Capsule dummy stays only until the GLB arrives
      (or if loading fails). Modelling tweaks happen on this figure in-room. */
-  var constNode = null, constWalk = null, constIdle = null;
+  var constNode = null, constWalk = null, constIdle = null, constBones = {};
   var constReady = false, constError = null, constRootFixed = false;
   // Walk clip facts measured from the GLB itself (v4.84): the clip is
   // a proper root-motion walk. Hip translation carries the travel:
@@ -778,6 +778,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           constIdle.setWeightForAllAnimatables(0);
         } catch (e) { constIdle = null; }
       }
+      res.transformNodes.forEach(function (n) { constBones[n.name] = n; });
       dummyBody.setEnabled(false);
       constReady = true;
       refreshReflectionLists();
@@ -992,7 +993,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // clip's measured natural speed, so stance feet do not slide.
     // No minimum clamp: as he eases to a stop the legs ease too,
     // then weight crossfades to the standing pose.
-    var wantBlend = dummy.speedCur > 0.04 ? 1 : 0;
+    var wantBlend = (dummy.mode !== "fight" && dummy.speedCur > 0.04) ? 1 : 0;
     dummy.blend += Math.max(-dt / 0.45, Math.min(dt / 0.45, wantBlend - dummy.blend));
     if (constReady && constWalk) {
       if (!constWalk.isPlaying) constWalk.play(true);
@@ -1036,7 +1037,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     mode: "idle", modeUntil: performance.now() + 3500, goal: null,
     speedCur: 0, speedGoal: 0, cruise: 0.9, blend: 0
   };
-  var qNode = null, qWalk = null, qIdle = null;
+  var qNode = null, qWalk = null, qIdle = null, qFight = {};
   var qReady = false, qError = null;
   function person2PlanToWorld() {
     person2Root.position.set(OX - person2.x, 0, person2.z - OZ);
@@ -1044,7 +1045,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function loadQuaternius() {
     var getB64 = window.HV_QUATERNIUS_B64 ? Promise.resolve(window.HV_QUATERNIUS_B64)
-      : fetch("hv-quaternius-b64.js?v=486").then(function (r) {
+      : fetch("hv-quaternius-b64.js?v=488").then(function (r) {
           if (!r.ok) throw new Error("quaternius " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_QUATERNIUS_B64; });
@@ -1069,9 +1070,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       res.animationGroups.forEach(function (g) {
         if (/\|Walk$/.test(g.name)) qWalk = g;
         if (/\|Idle$/.test(g.name)) qIdle = g;
+        var fm = g.name.match(/\|(Punch_Left|Punch_Right|Kick_Right|HitRecieve|HitRecieve_2)$/);
+        if (fm) qFight[fm[1]] = g;
       });
       if (qWalk) { qWalk.start(true, 1.0); qWalk.setWeightForAllAnimatables(0); }
       if (qIdle) { qIdle.start(true, 1.0); qIdle.setWeightForAllAnimatables(1); }
+      Object.keys(qFight).forEach(function (k) {
+        qFight[k].start(true, 1.0); qFight[k].setWeightForAllAnimatables(0);
+      });
       qReady = true;
       refreshReflectionLists();
     }).catch(function (e) { qError = String(e && e.message || e); });
@@ -1153,6 +1159,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
     }
     person2PlanToWorld();
+    if (p.mode === "fight") return; // fight controller sets anim weights
     var wantBlend = p.speedCur > 0.04 ? 1 : 0;
     p.blend += Math.max(-dt / 0.45, Math.min(dt / 0.45, wantBlend - p.blend));
     if (qReady && qWalk) {
@@ -1166,6 +1173,180 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
   }
   person2PlanToWorld();
+
+  /* Fight (v4.88): when the two come within 3.2m of each other
+     (and the cooldown has passed) they stop, square up, walk to
+     punching range (~0.9m apart) and trade blows for a while,
+     then break off and walk away. Person2 uses the pack's real
+     Punch/Kick/HitRecieve clips (kept in the GLB prune).
+     Constantine's GLB only has a walk clip, so his guard/punch
+     is a procedural bone offset applied after animation
+     evaluation: in his rig the upper-arm local +Y runs down the
+     arm and local +X points forward, so a negative local-Z
+     rotation swings the arm forward/up (measured from the GLB). */
+  var fight = { phase: "none", t: 0, dur: 0, cooldownUntil: performance.now() + 6000,
+    midX: 0, midZ: 0, axis: 0, cirDir: 1, strikeT: 9, nextStrike: 0,
+    attacker: 0, clip: null, hitDone: true, hitT: 9, strikes: 0, bob: 0 };
+  function fightDist() { return Math.hypot(dummy.x - person2.x, dummy.z - person2.z); }
+  function faceToward(p, tx, tz, dt, rate) {
+    var want = Math.atan2(tz - p.z, tx - p.x);
+    p.dir += Math.max(-rate * dt, Math.min(rate * dt, angDiff(want, p.dir)));
+  }
+  function moveToward(p, tx, tz, dt, speed) {
+    var dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
+    if (d < 0.02) return d;
+    var step = Math.min(d, speed * dt);
+    p.x += dx / d * step; p.z += dz / d * step;
+    p.x = Math.max(WALK_RECT.x1, Math.min(WALK_RECT.x2, p.x));
+    p.z = Math.max(WALK_RECT.z1, Math.min(WALK_RECT.z2, p.z));
+    return d - step;
+  }
+  function startFight(now) {
+    fight.phase = "approach"; fight.t = 0; fight.strikes = 0;
+    fight.midX = (dummy.x + person2.x) / 2; fight.midZ = (dummy.z + person2.z) / 2;
+    fight.axis = Math.atan2(dummy.z - person2.z, dummy.x - person2.x);
+    fight.cirDir = Math.random() < 0.5 ? -1 : 1;
+    [dummy, person2].forEach(function (p) {
+      p.mode = "fight"; p.goal = null; p.speedGoal = 0;
+    });
+    dummy.state = "fight";
+  }
+  function endFight(now) {
+    fight.phase = "none";
+    fight.cooldownUntil = now + 40000 + Math.random() * 40000;
+    if (constNode) { constNode.rotation.x = 0; constNode.position.y = 0; }
+    dummy.y = 0;
+    Object.keys(qFight).forEach(function (k) { qFight[k].setWeightForAllAnimatables(0); });
+    // break off in opposite directions
+    var away = Math.atan2(dummy.z - person2.z, dummy.x - person2.x);
+    startTrip(now, { x: Math.max(1.2, Math.min(22.8, dummy.x + Math.cos(away) * 4)),
+                     z: Math.max(1.2, Math.min(12.3, dummy.z + Math.sin(away) * 4)) });
+    startTrip2({ x: Math.max(1.2, Math.min(22.8, person2.x - Math.cos(away) * 4)),
+                 z: Math.max(1.2, Math.min(12.3, person2.z - Math.sin(away) * 4)) });
+  }
+  function qClipWeight(name, w) {
+    Object.keys(qFight).forEach(function (k) {
+      qFight[k].setWeightForAllAnimatables(k === name ? w : 0);
+    });
+    if (qIdle) qIdle.setWeightForAllAnimatables(1 - w);
+    if (qWalk) qWalk.setWeightForAllAnimatables(0);
+  }
+  function updateFight(dt, now) {
+    if (fight.phase === "none") {
+      if (constReady && qReady && now >= fight.cooldownUntil && fightDist() < 3.2)
+        startFight(now);
+      return;
+    }
+    fight.t += dt; fight.strikeT += dt; fight.hitT += dt;
+    // spots either side of the midpoint, slowly circling
+    if (fight.phase === "brawl") fight.axis += fight.cirDir * 0.22 * dt;
+    var ax = Math.cos(fight.axis), az = Math.sin(fight.axis);
+    var spotD = { x: fight.midX + ax * 0.46, z: fight.midZ + az * 0.46 };
+    var spotP = { x: fight.midX - ax * 0.46, z: fight.midZ - az * 0.46 };
+    faceToward(dummy, person2.x, person2.z, dt, 3.2);
+    faceToward(person2, dummy.x, dummy.z, dt, 3.2);
+    dummy.heading = Math.atan2(-Math.cos(dummy.dir), Math.sin(dummy.dir));
+    dummyRoot.rotation.y = dummy.heading;
+    var lunge = 0;
+    if (fight.phase === "approach") {
+      var rd = moveToward(dummy, spotD.x, spotD.z, dt, 0.9);
+      var rp = moveToward(person2, spotP.x, spotP.z, dt, 0.9);
+      dummy.speedCur = rd > 0.05 ? 0.9 : 0; person2.speedCur = rp > 0.05 ? 0.9 : 0;
+      dummy.blend = Math.min(1, dummy.blend + dt / 0.3);
+      person2.blend = Math.min(1, person2.blend + dt / 0.3);
+      if (qWalk && qIdle) {
+        qWalk.setWeightForAllAnimatables(person2.blend);
+        qIdle.setWeightForAllAnimatables(1 - person2.blend);
+        qWalk.speedRatio = Math.max(0.05, person2.speedCur / Q_WALK_NATURAL);
+      }
+      if ((rd < 0.07 && rp < 0.07) || fight.t > 5) {
+        fight.phase = "brawl"; fight.t = 0;
+        fight.dur = 7 + Math.random() * 4;
+        fight.nextStrike = 0.35; fight.attacker = Math.random() < 0.5 ? 0 : 1;
+        dummy.speedCur = 0; person2.speedCur = 0;
+      }
+    } else if (fight.phase === "brawl") {
+      dummy.blend = Math.max(0, dummy.blend - dt / 0.3);
+      person2.blend = Math.max(0, person2.blend - dt / 0.3);
+      // hold range, small bounce
+      moveToward(dummy, spotD.x, spotD.z, dt, 0.55);
+      moveToward(person2, spotP.x, spotP.z, dt, 0.55);
+      fight.bob += dt * 7;
+      dummy.y = Math.abs(Math.sin(fight.bob)) * 0.03;
+      // strike scheduling: mostly alternate, sometimes same again
+      if (fight.t >= fight.nextStrike) {
+        if (fight.strikes > 0 && Math.random() < 0.72) fight.attacker = 1 - fight.attacker;
+        fight.strikeT = 0; fight.hitDone = false; fight.strikes++;
+        fight.nextStrike = fight.t + 0.8 + Math.random() * 0.45;
+        if (fight.attacker === 1) {
+          fight.clip = (fight.strikes % 4 === 0) ? "Kick_Right"
+            : (Math.random() < 0.5 ? "Punch_Left" : "Punch_Right");
+          var g = qFight[fight.clip];
+          // stop+start: play() on an already-looping group is a
+          // no-op (the v4.75 frozen-walk lesson), so restart properly
+          if (g) { g.stop(); g.start(true, 1.0, g.from, g.to); } // loop: weight envelope gates it to the strike window
+        }
+      }
+      // hit lands part-way through the swing
+      if (!fight.hitDone && fight.strikeT > 0.3) {
+        fight.hitDone = true; fight.hitT = 0;
+        var dirx = fight.attacker === 0 ? -ax : ax, dirz = fight.attacker === 0 ? -az : az;
+        fight.midX = Math.max(1.4, Math.min(22.6, fight.midX + dirx * 0.13));
+        fight.midZ = Math.max(1.4, Math.min(12.1, fight.midZ + dirz * 0.13));
+        if (fight.attacker === 0) { // person2 takes the hit
+          fight.clip = Math.random() < 0.5 ? "HitRecieve" : "HitRecieve_2";
+          var hg = qFight[fight.clip];
+          if (hg) { hg.stop(); hg.start(true, 1.0, hg.from, hg.to); }
+        }
+      }
+      // person2 clip weights (attack or hit reaction, else idle guard)
+      var pw = 0;
+      if (fight.attacker === 1 && fight.strikeT < 0.75)
+        pw = Math.sin(Math.PI * Math.min(1, fight.strikeT / 0.75));
+      else if (fight.attacker === 0 && fight.hitT < 0.55)
+        pw = Math.sin(Math.PI * Math.min(1, fight.hitT / 0.55));
+      fight.pw = pw;
+      qClipWeight(pw > 0.01 ? fight.clip : null, pw);
+      // Constantine lunge on his own punch, recoil when hit
+      if (fight.attacker === 0 && fight.strikeT < 0.6)
+        lunge = Math.sin(Math.PI * fight.strikeT / 0.6) * 0.22;
+      else if (fight.attacker === 1 && fight.hitT < 0.5)
+        lunge = -Math.sin(Math.PI * fight.hitT / 0.5) * 0.14;
+      if (fight.t >= fight.dur) { endFight(now); return; }
+    }
+    dummyPlanToWorld();
+    if (lunge) {
+      dummyRoot.position.x += -Math.cos(dummy.dir) * lunge;
+      dummyRoot.position.z += Math.sin(dummy.dir) * lunge;
+    }
+    person2PlanToWorld();
+    person2Root.position.y = Math.abs(Math.cos(fight.bob)) * 0.03;
+  }
+  // Constantine guard/punch bone offsets, after animation eval
+  scene.onAfterAnimationsObservable.add(function () {
+    if (fight.phase !== "brawl" || !constReady) return;
+    var punch = (fight.attacker === 0 && fight.strikeT < 0.6)
+      ? Math.sin(Math.PI * fight.strikeT / 0.6) : 0;
+    var recoil = (fight.attacker === 1 && fight.hitT < 0.5)
+      ? Math.sin(Math.PI * fight.hitT / 0.5) : 0;
+    var guard = 0.8 + Math.sin(fight.bob) * 0.08;
+    function rot(name, axis, ang) {
+      var n = constBones[name]; if (!n) return;
+      if (!n.rotationQuaternion) n.rotationQuaternion = n.rotation.toQuaternion();
+      n.rotationQuaternion = n.rotationQuaternion.multiply(
+        Quaternion.RotationAxis(axis, ang));
+    }
+    var Z = new Vector3(0, 0, 1), Y = new Vector3(0, 1, 0);
+    // right arm: guard up, punch extends it forward
+    rot("R_Upperarm", Z, -(guard + punch * 0.75 - recoil * 0.3));
+    rot("R_Forearm", Z, -((1 - punch) * 0.95 + recoil * 0.4));
+    // left arm stays in guard
+    rot("L_Upperarm", Z, -(guard * 0.9 - recoil * 0.2));
+    rot("L_Forearm", Z, -1.0);
+    // torso twist into the punch, twist away on recoil
+    rot("Spine02", Y, punch * 0.4 - recoil * 0.35);
+    if (constNode) constNode.rotation.x = punch * 0.14 - recoil * 0.12;
+  });
 
 
   /* ================= building edit mode (v4.62) =================
@@ -1609,6 +1790,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         editMode: editMode, editTool: editTool, editCount: editItems.length, editSelected: editSel,
         dummy: window.HVWorld.getDummy(),
         person2: window.HVWorld.getPerson2(),
+        fight: { phase: fight.phase, strikes: fight.strikes, pw: +(fight.pw || 0).toFixed(2),
+          attacker: fight.attacker, dist: +fightDist().toFixed(2),
+          qClips: Object.keys(qFight),
+          clip: fight.clip,
+          clipFrame: fight.clip && qFight[fight.clip] && qFight[fight.clip].animatables[0]
+            ? +qFight[fight.clip].animatables[0].masterFrame.toFixed(1) : null,
+          clipWeight: fight.clip && qFight[fight.clip] && qFight[fight.clip].animatables[0]
+            ? +qFight[fight.clip].animatables[0].weight.toFixed(2) : null },
         transparentSides: transparentSides.slice(),
         floorAlpha: MAT.wood.alpha,
         opaqueWallSides: ["N","S","E","W"].filter(function (sd) {
@@ -1662,6 +1851,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         person: qReady ? "quaternius" : "loading",
         walkPlaying: !!(qWalk && qWalk.isPlaying),
         idlePlaying: !!(qIdle && qIdle.isPlaying),
+        fightClip: fight.phase === "brawl" ? fight.clip : null,
         personError: qError };
     },
     debugPerson2: function (o) {
@@ -1939,6 +2129,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
     updateDummy(dt, now);
     updatePerson2(dt, now);
+    updateFight(dt, now);
     if (camMode === "person") {
       var tx = OX - dummy.x, ty = dummy.y + 1.25, tz = dummy.z - OZ;
       var k = 1 - Math.exp(-dt * 4.5); // frame-rate independent
