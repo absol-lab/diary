@@ -839,8 +839,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     while (d < -Math.PI) d += Math.PI * 2;
     return d;
   }
-  function obstacles() {
+  function obstacles(self) {
     var list = [{ x: DIORAMA.x, z: DIORAMA.z, r: DIORAMA.r + BODY_R }];
+    if (self !== dummy) list.push({ x: dummy.x, z: dummy.z, r: BODY_R * 2 });
+    if (typeof person2 !== "undefined" && person2 && self !== person2)
+      list.push({ x: person2.x, z: person2.z, r: BODY_R * 2 });
     if (typeof editItems !== "undefined" && editItems) {
       for (var i = 0; i < editItems.length; i++) {
         var it = editItems[i];
@@ -852,7 +855,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return list;
   }
   function pickDestination() {
-    var obs = obstacles();
+    var obs = obstacles(dummy);
     for (var tries = 0; tries < 40; tries++) {
       var x = 1.1 + Math.random() * (24 - 2.2);
       var z = 1.1 + Math.random() * (13.5 - 2.2);
@@ -902,7 +905,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var maxTurn = (1.05 - 0.5 * Math.min(1, dummy.speedCur / WALK_NATURAL)) * dt;
       dummy.dir += Math.max(-maxTurn, Math.min(maxTurn, angDiff(want, dummy.dir)));
       // obstacle steering: bend tangentially around circles ahead
-      var obs = obstacles();
+      var obs = obstacles(dummy);
       for (var i = 0; i < obs.length; i++) {
         var ox = dummy.x - obs[i].x, oz = dummy.z - obs[i].z;
         var od = Math.hypot(ox, oz), orr = obs[i].r + 0.55;
@@ -936,7 +939,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // hard collision: walls (explicit walkable rect) + circles
       dummy.x = Math.max(WALK_RECT.x1, Math.min(WALK_RECT.x2, dummy.x));
       dummy.z = Math.max(WALK_RECT.z1, Math.min(WALK_RECT.z2, dummy.z));
-      var obs2 = obstacles();
+      var obs2 = obstacles(dummy);
       for (var j = 0; j < obs2.length; j++) {
         var px = dummy.x - obs2[j].x, pz = dummy.z - obs2[j].z;
         var pd = Math.hypot(px, pz);
@@ -984,6 +987,156 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   dummy.modeUntil = performance.now() + 1800;
   dummyPlanToWorld();
+
+  /* Second person (v4.86): Quaternius "Casual Character"
+     (Ultimate Modular Men pack, CC0, hv-quaternius-b64.js).
+     Same behaviour shape as Constantine (stand -> choose a
+     destination -> turn -> walk at a steady pace -> arrive and
+     stand), own destinations and timing, and the two avoid
+     each other through obstacles(). The Walk clip is in-place
+     (no root motion, measured from the GLB: Body translation
+     only sways +-2cm), 1.333s cycle, foot travel 0.88m per
+     stance half-cycle -> natural speed ~1.3m/s. Model faces
+     +Z (eyes/toes on the -Y side of the mesh, mapped to +Z by
+     the armature rotation), height 1.856m at scale 1; placed
+     at 1.76m so the two read as different people. */
+  var Q_WALK_NATURAL = 1.3;
+  var person2Root = new TransformNode("person2", scene);
+  var person2 = {
+    x: 17.5, z: 9.5, dir: Math.random() * Math.PI * 2,
+    mode: "idle", modeUntil: performance.now() + 3500, goal: null,
+    speedCur: 0, speedGoal: 0, cruise: 0.9, blend: 0
+  };
+  var qNode = null, qWalk = null, qIdle = null;
+  var qReady = false, qError = null;
+  function person2PlanToWorld() {
+    person2Root.position.set(OX - person2.x, 0, person2.z - OZ);
+    person2Root.rotation.y = Math.atan2(-Math.cos(person2.dir), Math.sin(person2.dir));
+  }
+  function loadQuaternius() {
+    var getB64 = window.HV_QUATERNIUS_B64 ? Promise.resolve(window.HV_QUATERNIUS_B64)
+      : fetch("hv-quaternius-b64.js?v=486").then(function (r) {
+          if (!r.ok) throw new Error("quaternius " + r.status);
+          return r.text();
+        }).then(function (t) { (0, eval)(t); return window.HV_QUATERNIUS_B64; });
+    return getB64.then(function (b64) {
+      if (!b64) throw new Error("quaternius payload");
+      var bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
+      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
+    }).then(function (res) {
+      qNode = new TransformNode("quaternius", scene);
+      qNode.parent = person2Root;
+      var scale = 1.76 / 1.856; // model height 1.856m -> 1.76m
+      res.meshes.forEach(function (m) {
+        if (!m.parent) m.parent = qNode;
+        m.isPickable = false;
+        if (m.getTotalVertices && m.getTotalVertices() > 0) shadows.addShadowCaster(m);
+      });
+      res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = qNode; });
+      qNode.scaling.set(scale, scale, scale);
+      qNode.rotation.y = 0; // faces +Z, same convention as Constantine
+      res.animationGroups.forEach(function (g) {
+        if (/\|Walk$/.test(g.name)) qWalk = g;
+        if (/\|Idle$/.test(g.name)) qIdle = g;
+      });
+      if (qWalk) { qWalk.start(true, 1.0); qWalk.setWeightForAllAnimatables(0); }
+      if (qIdle) { qIdle.start(true, 1.0); qIdle.setWeightForAllAnimatables(1); }
+      qReady = true;
+      refreshReflectionLists();
+    }).catch(function (e) { qError = String(e && e.message || e); });
+  }
+  loadQuaternius();
+  function pickDestination2() {
+    var obs = obstacles(person2);
+    for (var tries = 0; tries < 40; tries++) {
+      var x = 1.1 + Math.random() * (24 - 2.2);
+      var z = 1.1 + Math.random() * (13.5 - 2.2);
+      var d = Math.hypot(x - person2.x, z - person2.z);
+      if (d < 3.5 || d > 15) continue;
+      var bad = false;
+      for (var i = 0; i < obs.length; i++)
+        if (Math.hypot(x - obs[i].x, z - obs[i].z) < obs[i].r + 0.5) { bad = true; break; }
+      if (bad) continue;
+      return { x: x, z: z };
+    }
+    return { x: 7, z: 6.75 };
+  }
+  function startTrip2(goal) {
+    person2.goal = goal;
+    person2.cruise = 0.72 + Math.random() * 0.32; // 0.72-1.04 m/s
+    var want = Math.atan2(goal.z - person2.z, goal.x - person2.x);
+    person2.mode = Math.abs(angDiff(want, person2.dir)) > 0.85 ? "turn" : "walk";
+  }
+  function updatePerson2(dt, now) {
+    var p = person2;
+    if (p.mode === "idle") {
+      p.speedGoal = 0;
+      if (now >= p.modeUntil) startTrip2(pickDestination2());
+    } else if (p.mode === "turn") {
+      p.speedGoal = 0;
+      var wantT = Math.atan2(p.goal.z - p.z, p.goal.x - p.x);
+      var dd = angDiff(wantT, p.dir);
+      p.dir += Math.max(-1.15 * dt, Math.min(1.15 * dt, dd));
+      if (Math.abs(dd) < 0.04 && p.speedCur < 0.05) p.mode = "walk";
+    } else if (p.mode === "walk" && p.goal) {
+      var gx = p.goal.x - p.x, gz = p.goal.z - p.z;
+      var distGoal = Math.hypot(gx, gz);
+      var want = Math.atan2(gz, gx);
+      var maxTurn = (1.05 - 0.5 * Math.min(1, p.speedCur / Q_WALK_NATURAL)) * dt;
+      p.dir += Math.max(-maxTurn, Math.min(maxTurn, angDiff(want, p.dir)));
+      var obs = obstacles(p);
+      for (var i = 0; i < obs.length; i++) {
+        var ox = p.x - obs[i].x, oz = p.z - obs[i].z;
+        var od = Math.hypot(ox, oz), orr = obs[i].r + 0.55;
+        if (od > 0.01 && od < orr) {
+          var away = Math.atan2(oz, ox);
+          var side = angDiff(away, p.dir) > 0 ? 1 : -1;
+          var tangent = away + side * Math.PI / 2;
+          p.dir += angDiff(tangent, p.dir) * Math.min(1, dt * 2.2) * (1 - od / orr + 0.3);
+        }
+      }
+      var stopDist = p.speedCur * p.speedCur / (2 * 0.75) + 0.12;
+      p.speedGoal = distGoal < stopDist
+        ? Math.max(0, p.cruise * distGoal / stopDist) : p.cruise;
+      if (distGoal < 0.18 && p.speedCur < 0.12) {
+        p.goal = null; p.mode = "idle"; p.speedGoal = 0;
+        p.modeUntil = now + 2500 + Math.pow(Math.random(), 1.4) * 9000;
+      }
+    }
+    var accel = p.speedGoal > p.speedCur ? 0.55 : 0.85;
+    p.speedCur += Math.max(-accel * dt, Math.min(accel * dt, p.speedGoal - p.speedCur));
+    if (p.speedCur < 0.001 && p.speedGoal === 0) p.speedCur = 0;
+    if (p.mode === "walk" && p.speedCur > 0.001) {
+      p.x += Math.cos(p.dir) * p.speedCur * dt;
+      p.z += Math.sin(p.dir) * p.speedCur * dt;
+      p.x = Math.max(WALK_RECT.x1, Math.min(WALK_RECT.x2, p.x));
+      p.z = Math.max(WALK_RECT.z1, Math.min(WALK_RECT.z2, p.z));
+      var obs2 = obstacles(p);
+      for (var j = 0; j < obs2.length; j++) {
+        var px = p.x - obs2[j].x, pz = p.z - obs2[j].z;
+        var pd = Math.hypot(px, pz);
+        if (pd > 0.0001 && pd < obs2[j].r) {
+          p.x = obs2[j].x + px / pd * obs2[j].r;
+          p.z = obs2[j].z + pz / pd * obs2[j].r;
+        }
+      }
+    }
+    person2PlanToWorld();
+    var wantBlend = p.speedCur > 0.04 ? 1 : 0;
+    p.blend += Math.max(-dt / 0.45, Math.min(dt / 0.45, wantBlend - p.blend));
+    if (qReady && qWalk) {
+      if (!qWalk.isPlaying) qWalk.play(true);
+      qWalk.speedRatio = Math.max(0.05, p.speedCur / Q_WALK_NATURAL);
+      qWalk.setWeightForAllAnimatables(p.blend);
+      if (qIdle) {
+        if (!qIdle.isPlaying) qIdle.play(true);
+        qIdle.setWeightForAllAnimatables(1 - p.blend);
+      }
+    }
+  }
+  person2PlanToWorld();
 
 
   /* ================= building edit mode (v4.62) =================
@@ -1424,6 +1577,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           mirror: true, glassSides: Object.keys(glassReflection) },
         editMode: editMode, editTool: editTool, editCount: editItems.length, editSelected: editSel,
         dummy: window.HVWorld.getDummy(),
+        person2: window.HVWorld.getPerson2(),
         transparentSides: transparentSides.slice(),
         floorAlpha: MAT.wood.alpha,
         opaqueWallSides: ["N","S","E","W"].filter(function (sd) {
@@ -1467,6 +1621,29 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           ? +constWalk.animatables[0].masterFrame.toFixed(1) : null,
         personError: constError,
         floor: dummy.y > 1.35 ? "2F" : "1F" };
+    },
+    getPerson2: function () {
+      return { x: +person2.x.toFixed(2), z: +person2.z.toFixed(2),
+        mode: person2.mode, speed: +person2.speedCur.toFixed(2),
+        dirDeg: +deg(person2.dir).toFixed(1),
+        goal: person2.goal ? { x: +person2.goal.x.toFixed(2), z: +person2.goal.z.toFixed(2) } : null,
+        blend: +person2.blend.toFixed(2),
+        person: qReady ? "quaternius" : "loading",
+        walkPlaying: !!(qWalk && qWalk.isPlaying),
+        idlePlaying: !!(qIdle && qIdle.isPlaying),
+        personError: qError };
+    },
+    debugPerson2: function (o) {
+      o = o || {};
+      if (o.x != null) person2.x = o.x;
+      if (o.z != null) person2.z = o.z;
+      if (o.dirDeg != null) person2.dir = rad(o.dirDeg);
+      person2.speedCur = 0;
+      if (o.goalX != null && o.goalZ != null) startTrip2({ x: o.goalX, z: o.goalZ });
+      else if (o.idle) { person2.mode = "idle"; person2.goal = null;
+        person2.modeUntil = performance.now() + (o.idleMs || 30000); }
+      person2PlanToWorld();
+      return window.HVWorld.getPerson2();
     },
     setDummyTarget: function (room) {
       if (!ROOMS[room]) throw new Error("unknown room: " + room);
@@ -1730,6 +1907,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var now = performance.now();
     var dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
     updateDummy(dt, now);
+    updatePerson2(dt, now);
     if (camMode === "person") {
       var tx = OX - dummy.x, ty = dummy.y + 1.25, tz = dummy.z - OZ;
       var k = 1 - Math.exp(-dt * 4.5); // frame-rate independent
