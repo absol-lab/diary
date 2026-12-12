@@ -3,7 +3,8 @@
 // can never be masked by a stale cache. Bump ?v= when hv-world.js changes.
 var CACHE = 'hv-assets-v2';
 var ASSETS = [
-  'hv-world.js?v=463'
+  'hv-world.js?v=464',
+  'hv-scene-b64.js?v=450'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(
@@ -27,7 +28,7 @@ self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
   var url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
-  if (!/hv-world\.js$/.test(url.pathname)) return;
+  if (!/(hv-world|hv-scene-b64)\.js$/.test(url.pathname)) return;
   e.respondWith(
     caches.match(e.request).then(function (hit) {
       if (hit) return hit;
