@@ -75,11 +75,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   scene.clearColor = new Color4(0.09, 0.075, 0.06, 1);
 
   var camera = new ArcRotateCamera("cam", 2.35, 0.95, 26, new Vector3(0, 0.6, 0), scene);
-  camera.lowerRadiusLimit = 3.0;
+  camera.lowerRadiusLimit = 0.9; // v4.92: close-up zoom for small props
   camera.upperRadiusLimit = 34;
   camera.lowerBetaLimit = 0.18;
   camera.upperBetaLimit = 1.25;
-  camera.minZ = 0.08;
+  camera.minZ = 0.03;
   camera.maxZ = 140;
   camera.panningSensibility = 250;
   camera.multiTouchPanAndZoom = false;
@@ -462,7 +462,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   /* ================= mirror + glass reflections ================= */
   var reflectionTextures = [];
   function registerReflection(tex) {
-    tex.refreshRate = 2; // every second frame: live, but phone-friendly
+    tex.refreshRate = 3; // every third frame: live, but phone-friendly (v4.92)
     reflectionTextures.push(tex);
     return tex;
   }
@@ -478,7 +478,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     reflectionTextures.forEach(function (tex) { tex.renderList = list; });
   }
   // Large framed mirror on the north wall, between the two windows.
-  var mirrorTex = registerReflection(new MirrorTexture("wallMirror", 512, scene, true));
+  var mirrorTex = registerReflection(new MirrorTexture("wallMirror", 384, scene, true));
   mirrorTex.mirrorPlane = new Plane(0, 0, -1, -(OZ - 0.13)); // normal into the mirror
   var mirrorMat = mat("mirror", 0.08, 0.1, 0.12);
   mirrorMat.reflectionTexture = mirrorTex;
@@ -496,10 +496,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   groups["1F"].push(wallMirror);
   // One planar reflection per exterior wall orientation for its glass.
   var glassReflection = {
-    N: registerReflection(new MirrorTexture("glassNorth", 256, scene, true)),
-    S: registerReflection(new MirrorTexture("glassSouth", 256, scene, true)),
-    W: registerReflection(new MirrorTexture("glassWest", 256, scene, true)),
-    E: registerReflection(new MirrorTexture("glassEast", 256, scene, true))
+    N: registerReflection(new MirrorTexture("glassNorth", 128, scene, true)),
+    S: registerReflection(new MirrorTexture("glassSouth", 128, scene, true)),
+    W: registerReflection(new MirrorTexture("glassWest", 128, scene, true)),
+    E: registerReflection(new MirrorTexture("glassEast", 128, scene, true))
   };
   glassReflection.N.mirrorPlane = new Plane(0, 0, -1, -OZ);
   glassReflection.S.mirrorPlane = new Plane(0, 0, 1, -OZ);
@@ -545,8 +545,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     function add(mesh, material, px, py, pz) {
       var w = P(px, pz); mesh.position.set(w[0], py, w[1]);
       mesh.material = material; mesh.isPickable = false;
-      mesh.receiveShadows = true; shadows.addShadowCaster(mesh);
-      groups["1F"].push(mesh); return mesh;
+      mesh.receiveShadows = true;
+      // outside only: seen directly through glass, never needed in
+      // reflections or the shadow map -- excluding ~260 meshes from
+      // those extra passes is the main v4.92 lightweight fix
+      mesh.metadata = { neverGhost: true, noReflect: true };
+      groups["1F"].push(mesh);
+      mesh.freezeWorldMatrix();
+      return mesh;
     }
     var grass = mat("surGrass", 0.32, 0.42, 0.24);
     var grass2 = mat("surGrass2", 0.38, 0.48, 0.27);
@@ -559,7 +565,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       { width: 86, height: 0.1, depth: 64 }, scene);
     ground.position.set(0, -0.14, 0); ground.material = grass;
     ground.isPickable = false; ground.receiveShadows = true;
-    ground.metadata = { neverGhost: true }; groups["1F"].push(ground);
+    ground.metadata = { neverGhost: true, noReflect: true }; groups["1F"].push(ground);
     // deterministic pseudo-random so the layout is stable between loads
     var seed = 1234567;
     function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
@@ -648,8 +654,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           }).then(function (t) { (0, eval)(t); return window[globalName]; });
     }
     var get = Promise.all([
-      fetchPayload("hv-props-b64.js?v=491", "HV_PROPS_B64"),
-      fetchPayload("hv-props2-b64.js?v=491", "HV_PROPS2_B64")
+      fetchPayload("hv-props-b64.js?v=492", "HV_PROPS_B64"),
+      fetchPayload("hv-props2-b64.js?v=492", "HV_PROPS2_B64")
     ]).then(function (parts) {
       var all = {};
       parts.forEach(function (part) {
@@ -665,10 +671,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     function place(res, name, targetW, px, pz, ry, py) {
       var root = new TransformNode(name, scene);
+      var isLeafy = name.indexOf("prop-leafy") === 0;
+      var tiny = /prop-(simple|cigarette|lighter)/.test(name);
       res.meshes.forEach(function (m) {
         if (!m.parent) m.parent = root;
         m.isPickable = false; m.receiveShadows = true;
-        if (m.getTotalVertices && m.getTotalVertices() > 0) shadows.addShadowCaster(m);
+        if (isLeafy) m.metadata = { neverGhost: true, noReflect: true };
+        // Leafy tiles are ~47k verts each x12: casting shadows and
+        // reflecting them multiplied that cost several times over
+        if (!isLeafy && !tiny && m.getTotalVertices && m.getTotalVertices() > 0)
+          shadows.addShadowCaster(m);
         groups["1F"].push(m);
       });
       res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = root; });
@@ -692,6 +704,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         (pz - OZ) - (-cx * sin + cz * cos));
       propsState.loaded.push({ name: name, w: +(w * sc).toFixed(3),
         h: +((max.y - min.y) * sc).toFixed(3) });
+      root.metadata = { cx: cx, cz: cz, sc: sc, minY: min.y };
+      if (!isLeafy) root.getChildMeshes().forEach(function (m) { m.freezeWorldMatrix(); });
       return root;
     }
     return get.then(function (all) {
@@ -727,21 +741,45 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           place(res, "prop-cardboard-2", 0.52, 22.7, 12.35, -0.25, 0.34);
         });
       });
-      // Leafy Floor tiles around the outside (never inside the walls)
+      // Leafy Floor tiles around the outside (never inside the walls).
+      // v4.92 root fix: the old code cloned individual meshes after
+      // place() had re-parented them under a scaled root, so every
+      // tile after the first inherited a wrong transform and the
+      // model effectively never showed. Now the placed template root
+      // is cloned whole (geometry shared) and each clone is centred
+      // with the same formula place() uses.
       chain = chain.then(function () {
         return importOne(all.leafy).then(function (res) {
           var spots = [];
-          [2.5, 8.5, 14.5, 20.5].forEach(function (x) { spots.push([x, -2.1]); spots.push([x, 15.6]); });
-          [3.2, 10.2].forEach(function (z) { spots.push([-2.1, z]); spots.push([26.1, z]); });
-          spots.forEach(function (sp, idx) {
-            var root = place(res, "prop-leafy-" + idx, 4.4, sp[0], sp[1], idx * 1.37, -0.06);
-            if (idx < spots.length - 1) {
-              // place() re-parents the same meshes; clone for next tile
-              res = { meshes: res.meshes.map(function (m) { return m.clone(m.name + "-t" + idx, null); }),
-                      transformNodes: [] };
-            }
-            propsState.leafyTiles++;
+          [2.5, 8.5, 14.5, 20.5].forEach(function (x) {
+            spots.push([x, -2.6, 0]); spots.push([x, 16.1, Math.PI]);
           });
+          [3.4, 10.1].forEach(function (z) {
+            spots.push([-2.6, z, Math.PI / 2]); spots.push([26.6, z, -Math.PI / 2]);
+          });
+          var template = place(res, "prop-leafy-0", 5.0,
+            spots[0][0], spots[0][1], spots[0][2], -0.03);
+          var md = template.metadata;
+          var roots = [template];
+          for (var idx = 1; idx < spots.length; idx++) {
+            var sp = spots[idx];
+            var root = template.clone("prop-leafy-" + idx, null);
+            root.rotation.y = sp[2];
+            var cos = Math.cos(sp[2]), sin = Math.sin(sp[2]);
+            root.position.set((OX - sp[0]) - (md.cx * cos + md.cz * sin),
+              -0.03 - md.minY * md.sc,
+              (sp[1] - OZ) - (-md.cx * sin + md.cz * cos));
+            root.getChildMeshes().forEach(function (m) {
+              m.isPickable = false; m.receiveShadows = true;
+              m.metadata = { neverGhost: true, noReflect: true };
+              groups["1F"].push(m);
+            });
+            roots.push(root);
+          }
+          roots.forEach(function (r) {
+            r.getChildMeshes().forEach(function (m) { m.freezeWorldMatrix(); });
+          });
+          propsState.leafyTiles = roots.length;
           surroundCount += propsState.leafyTiles;
         });
       });
@@ -778,6 +816,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      walk clip included. Capsule dummy stays only until the GLB arrives
      (or if loading fails). Modelling tweaks happen on this figure in-room. */
   var constNode = null, constWalk = null, constIdle = null, constBones = {};
+  var constFight = {}, constIdleClip = null; // v4.92 retargeted clips
   var constReady = false, constError = null, constRootFixed = false;
   // Walk clip facts measured from the GLB itself (v4.84): the clip is
   // a proper root-motion walk. Hip translation carries the travel:
@@ -788,7 +827,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var WALK_NATURAL = 1.164;
   function loadConstantine() {
     var getB64 = window.HV_CONSTANTINE_B64 ? Promise.resolve(window.HV_CONSTANTINE_B64)
-      : fetch("hv-constantine-b64.js?v=474").then(function (r) {
+      : fetch("hv-constantine-b64.js?v=492").then(function (r) {
           if (!r.ok) throw new Error("constantine " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_CONSTANTINE_B64; });
@@ -821,7 +860,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // loop, on top of the JavaScript movement. Detrend the Hip
       // translation keys: subtract the straight-line travel, keep
       // the residual hip sway/bob, so steering owns the position.
+      // (walk only: fight clips keep their hip motion)
       res.animationGroups.forEach(function (g) {
+        if (!/walk/i.test(g.name)) return;
         g.targetedAnimations.forEach(function (ta) {
           var nm = (ta.target && ta.target.name) || "";
           var prop = ta.animation && ta.animation.targetProperty;
@@ -843,6 +884,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       constWalk = res.animationGroups.filter(function (g) {
         return /walk/i.test(g.name);
       })[0] || res.animationGroups[0] || null;
+      res.animationGroups.forEach(function (g) {
+        var fm = g.name.match(/\|(Punch_Left|Punch_Right|Kick_Right|HitRecieve|HitRecieve_2)$/);
+        if (fm) constFight[fm[1]] = g;
+        if (/\|Idle$/.test(g.name)) constIdleClip = g;
+      });
+      Object.keys(constFight).forEach(function (k) {
+        constFight[k].start(true, 1.0); constFight[k].setWeightForAllAnimatables(0);
+      });
+      if (constIdleClip) {
+        constIdleClip.start(true, 1.0); constIdleClip.setWeightForAllAnimatables(0);
+      }
       if (constWalk) {
         constWalk.start(true, 1.0);
         // Standing pose = the same clip frozen at its first frame,
@@ -1076,7 +1128,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // then weight crossfades to the standing pose.
     var wantBlend = (dummy.mode !== "fight" && dummy.speedCur > 0.04) ? 1 : 0;
     dummy.blend += Math.max(-dt / 0.45, Math.min(dt / 0.45, wantBlend - dummy.blend));
-    if (constReady && constWalk) {
+    if (dummy.mode === "fight") {
+      // fight controller sets clip weights
+    } else if (constReady && constWalk) {
       if (!constWalk.isPlaying) constWalk.play(true);
       constWalk.speedRatio = dummy.speedCur / WALK_NATURAL;
       if (constIdle) {
@@ -1268,13 +1322,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     speedCur: 0, speedGoal: 0, cruise: 0.72, blend: 0
   };
   var c2Node = null, c2Anim = null, c2Ready = false, c2Error = null;
+  var c2Walk = null, c2Fight = {}, c2IdleClip = null; // v4.92 transplanted clips
   function person3PlanToWorld() {
     person3Root.position.set(OX - person3.x, 0, person3.z - OZ);
     person3Root.rotation.y = Math.atan2(-Math.cos(person3.dir), Math.sin(person3.dir));
   }
   function loadConstantine2() {
     var getB64 = window.HV_CONSTANTINE2_B64 ? Promise.resolve(window.HV_CONSTANTINE2_B64)
-      : fetch("hv-constantine2-b64.js?v=491").then(function (r) {
+      : fetch("hv-constantine2-b64.js?v=492").then(function (r) {
           if (!r.ok) throw new Error("constantine2 " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_CONSTANTINE2_B64; });
@@ -1297,7 +1352,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       c2Node.scaling.set(scale, scale, scale);
       c2Node.rotation.y = 0; // faces +Z, same convention as v1
       // detrend Hip travel like v1 so steering owns the position
+      // (walk/shovel only; fight clips keep their hip motion)
       res.animationGroups.forEach(function (g) {
+        if (!/walk|shovel/i.test(g.name)) return;
         g.targetedAnimations.forEach(function (ta) {
           var nm = (ta.target && ta.target.name) || "";
           var prop = ta.animation && ta.animation.targetProperty;
@@ -1315,8 +1372,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           });
         });
       });
-      c2Anim = res.animationGroups[0] || null;
+      c2Anim = res.animationGroups.filter(function (g) {
+        return /shovel/i.test(g.name);
+      })[0] || res.animationGroups[0] || null;
+      res.animationGroups.forEach(function (g) {
+        if (/\|walk$/i.test(g.name)) c2Walk = g;
+        var fm = g.name.match(/\|(Punch_Left|Punch_Right|Kick_Right|HitRecieve|HitRecieve_2)$/);
+        if (fm) c2Fight[fm[1]] = g;
+        if (/\|Idle$/.test(g.name)) c2IdleClip = g;
+      });
       if (c2Anim) c2Anim.start(true, 1.0);
+      if (c2Walk) { c2Walk.start(true, 1.0); c2Walk.setWeightForAllAnimatables(0); }
+      Object.keys(c2Fight).forEach(function (k) {
+        c2Fight[k].start(true, 1.0); c2Fight[k].setWeightForAllAnimatables(0);
+      });
+      if (c2IdleClip) {
+        c2IdleClip.start(true, 1.0); c2IdleClip.setWeightForAllAnimatables(0);
+      }
       c2Ready = true;
       refreshReflectionLists();
     }).catch(function (e) { c2Error = String(e && e.message || e); });
@@ -1339,7 +1411,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function startTrip3(goal) {
     person3.goal = goal;
-    person3.cruise = 0.66 + Math.random() * 0.24;
+    person3.cruise = 0.78 + Math.random() * 0.3; // walk clip natural 1.164m/s
     var want = Math.atan2(goal.z - person3.z, goal.x - person3.x);
     person3.mode = Math.abs(angDiff(want, person3.dir)) > 0.85 ? "turn" : "walk";
   }
@@ -1398,24 +1470,73 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
     }
     person3PlanToWorld();
-    if (c2Ready && c2Anim && !c2Anim.isPlaying) c2Anim.play(true);
+    if (p.mode === "fight") return; // fight controller sets anim weights
+    var wantBlend3 = p.speedCur > 0.04 ? 1 : 0;
+    p.blend += Math.max(-dt / 0.45, Math.min(dt / 0.45, wantBlend3 - p.blend));
+    if (c2Ready) {
+      // walk clip (transplanted from v1) while moving, shovel while
+      // standing around -- he still digs, he just no longer glides
+      if (c2Walk) {
+        if (!c2Walk.isPlaying) c2Walk.play(true);
+        c2Walk.speedRatio = Math.max(0.05, p.speedCur / WALK_NATURAL);
+        c2Walk.setWeightForAllAnimatables(p.blend);
+      }
+      if (c2Anim) {
+        if (!c2Anim.isPlaying) c2Anim.play(true);
+        c2Anim.setWeightForAllAnimatables(1 - p.blend);
+      }
+      if (c2IdleClip) c2IdleClip.setWeightForAllAnimatables(0);
+      Object.keys(c2Fight).forEach(function (k) {
+        c2Fight[k].setWeightForAllAnimatables(0);
+      });
+    }
   }
   person3PlanToWorld();
 
-  /* Fight (v4.88): when the two come within 3.2m of each other
-     (and the cooldown has passed) they stop, square up, walk to
-     punching range (~0.9m apart) and trade blows for a while,
-     then break off and walk away. Person2 uses the pack's real
-     Punch/Kick/HitRecieve clips (kept in the GLB prune).
-     Constantine's GLB only has a walk clip, so his guard/punch
-     is a procedural bone offset applied after animation
-     evaluation: in his rig the upper-arm local +Y runs down the
-     arm and local +X points forward, so a negative local-Z
-     rotation swings the arm forward/up (measured from the GLB). */
-  var fight = { phase: "none", t: 0, dur: 0, cooldownUntil: performance.now() + 2500, seekAt: performance.now() + 20000,
+  /* Fight (v4.88, generalised v4.92): any two of the three people
+     who come within 4.6m of each other (cooldown passed) square up,
+     walk to punching range (~0.9m apart) and trade blows, then
+     break off. All three now use real clips: person2 from its own
+     pack, both Constantines from the same Punch/Kick/Hit clips
+     retargeted onto their skeleton (the old procedural arm-bone
+     hack for Constantine is gone). Periodically one person is sent
+     toward another so approaches actually happen (they otherwise
+     avoid each other forever -- the v4.88/v4.90 bug reports). */
+  var FIGHTERS = [
+    { key: "constantine", p: dummy, root: dummyRoot, sync: dummyPlanToWorld,
+      ready: function () { return constReady; },
+      clips: function () { return constFight; },
+      idle: function () { return constIdleClip; },
+      walk: function () { return constWalk; }, walkNatural: WALK_NATURAL,
+      baseOff: function () { if (constIdle) constIdle.setWeightForAllAnimatables(0); },
+      trip: function (goal) { startTrip(performance.now(), goal); } },
+    { key: "quaternius", p: person2, root: person2Root, sync: person2PlanToWorld,
+      ready: function () { return qReady; },
+      clips: function () { return qFight; },
+      idle: function () { return qIdle; },
+      walk: function () { return qWalk; }, walkNatural: Q_WALK_NATURAL,
+      baseOff: function () {},
+      trip: function (goal) { startTrip2(goal); } },
+    { key: "constantine2", p: person3, root: person3Root, sync: person3PlanToWorld,
+      ready: function () { return c2Ready; },
+      clips: function () { return c2Fight; },
+      idle: function () { return c2IdleClip; },
+      walk: function () { return c2Walk; }, walkNatural: WALK_NATURAL,
+      baseOff: function () { if (c2Anim) c2Anim.setWeightForAllAnimatables(0); },
+      trip: function (goal) { startTrip3(goal); } }
+  ];
+  var fight = { phase: "none", t: 0, dur: 0, cooldownUntil: performance.now() + 2500,
+    seekAt: performance.now() + 20000, seekIdx: 0, a: null, b: null,
     midX: 0, midZ: 0, axis: 0, cirDir: 1, strikeT: 9, nextStrike: 0,
-    attacker: 0, clip: null, hitDone: true, hitT: 9, strikes: 0, bob: 0 };
-  function fightDist() { return Math.hypot(dummy.x - person2.x, dummy.z - person2.z); }
+    attacker: 0, clip: null, hitClip: null, hitDone: true, hitT: 9,
+    strikes: 0, bob: 0, pw: 0 };
+  function fighterDist(fa, fb) {
+    return Math.hypot(fa.p.x - fb.p.x, fa.p.z - fb.p.z);
+  }
+  function fightDist() {
+    return fight.a && fight.b ? fighterDist(fight.a, fight.b)
+      : Math.hypot(dummy.x - person2.x, dummy.z - person2.z);
+  }
   function faceToward(p, tx, tz, dt, rate) {
     var want = Math.atan2(tz - p.z, tx - p.x);
     p.dir += Math.max(-rate * dt, Math.min(rate * dt, angDiff(want, p.dir)));
@@ -1429,159 +1550,175 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     p.z = Math.max(WALK_RECT.z1, Math.min(WALK_RECT.z2, p.z));
     return d - step;
   }
-  function startFight(now) {
-    fight.phase = "approach"; fight.t = 0; fight.strikes = 0;
-    fight.midX = (dummy.x + person2.x) / 2; fight.midZ = (dummy.z + person2.z) / 2;
-    fight.axis = Math.atan2(dummy.z - person2.z, dummy.x - person2.x);
-    fight.cirDir = Math.random() < 0.5 ? -1 : 1;
-    [dummy, person2].forEach(function (p) {
-      p.mode = "fight"; p.goal = null; p.speedGoal = 0;
+  function fighterClipWeight(f, name, w) {
+    var clips = f.clips();
+    Object.keys(clips).forEach(function (k) {
+      clips[k].setWeightForAllAnimatables(k === name ? w : 0);
     });
-    dummy.state = "fight";
+    var idle = f.idle();
+    if (idle) idle.setWeightForAllAnimatables(1 - w);
+    var walk = f.walk();
+    if (walk) walk.setWeightForAllAnimatables(0);
+    f.baseOff();
+  }
+  function fighterRestart(f, name) {
+    var g = f.clips()[name];
+    // stop+start: play() on an already-looping group is a no-op
+    // (the v4.75 frozen-walk lesson), so restart properly
+    if (g) { g.stop(); g.start(true, 1.0, g.from, g.to); }
+    return g;
+  }
+  function startFight(now, fa, fb) {
+    fight.a = fa; fight.b = fb;
+    fight.phase = "approach"; fight.t = 0; fight.strikes = 0;
+    fight.clip = null; fight.hitClip = null;
+    fight.midX = (fa.p.x + fb.p.x) / 2; fight.midZ = (fa.p.z + fb.p.z) / 2;
+    fight.axis = Math.atan2(fa.p.z - fb.p.z, fa.p.x - fb.p.x);
+    fight.cirDir = Math.random() < 0.5 ? -1 : 1;
+    [fa, fb].forEach(function (f) {
+      f.p.mode = "fight"; f.p.goal = null; f.p.speedGoal = 0;
+    });
+    dummy.state = dummy.mode;
   }
   function endFight(now) {
-    fight.phase = "none";
-    fight.cooldownUntil = now + 14000 + Math.random() * 12000; fight.seekAt = now + 30000;
-    if (constNode) { constNode.rotation.x = 0; constNode.position.y = 0; }
+    var fa = fight.a, fb = fight.b;
+    fight.phase = "none"; fight.a = null; fight.b = null;
+    fight.cooldownUntil = now + 14000 + Math.random() * 12000;
+    fight.seekAt = now + 30000;
     dummy.y = 0;
-    Object.keys(qFight).forEach(function (k) { qFight[k].setWeightForAllAnimatables(0); });
-    // break off in opposite directions
-    var away = Math.atan2(dummy.z - person2.z, dummy.x - person2.x);
-    startTrip(now, { x: Math.max(1.2, Math.min(22.8, dummy.x + Math.cos(away) * 4)),
-                     z: Math.max(1.2, Math.min(12.3, dummy.z + Math.sin(away) * 4)) });
-    startTrip2({ x: Math.max(1.2, Math.min(22.8, person2.x - Math.cos(away) * 4)),
-                 z: Math.max(1.2, Math.min(12.3, person2.z - Math.sin(away) * 4)) });
-  }
-  function qClipWeight(name, w) {
-    Object.keys(qFight).forEach(function (k) {
-      qFight[k].setWeightForAllAnimatables(k === name ? w : 0);
+    [fa, fb].forEach(function (f) {
+      if (!f) return;
+      var clips = f.clips();
+      Object.keys(clips).forEach(function (k) {
+        clips[k].setWeightForAllAnimatables(0);
+      });
+      var idle = f.idle();
+      if (idle && f.key !== "quaternius") idle.setWeightForAllAnimatables(0);
+      f.root.position.y = 0;
     });
-    if (qIdle) qIdle.setWeightForAllAnimatables(1 - w);
-    if (qWalk) qWalk.setWeightForAllAnimatables(0);
+    // break off in opposite directions
+    var away = Math.atan2(fa.p.z - fb.p.z, fa.p.x - fb.p.x);
+    fa.trip({ x: Math.max(1.2, Math.min(22.8, fa.p.x + Math.cos(away) * 4)),
+              z: Math.max(1.2, Math.min(12.3, fa.p.z + Math.sin(away) * 4)) });
+    fb.trip({ x: Math.max(1.2, Math.min(22.8, fb.p.x - Math.cos(away) * 4)),
+              z: Math.max(1.2, Math.min(12.3, fb.p.z - Math.sin(away) * 4)) });
   }
   function updateFight(dt, now) {
     if (fight.phase === "none") {
-      if (constReady && qReady && now >= fight.cooldownUntil && fightDist() < 4.6)
-        startFight(now);
-      else if (constReady && qReady && now >= fight.seekAt && fightDist() >= 4.6) {
-        // they kept avoiding each other forever (v4.88 bug report):
-        // periodically one heads for the other so approach happens
+      var pairs = [[0, 1], [0, 2], [1, 2]];
+      var best = null, bestD = 4.6;
+      pairs.forEach(function (pr) {
+        var fa = FIGHTERS[pr[0]], fb = FIGHTERS[pr[1]];
+        if (!fa.ready() || !fb.ready()) return;
+        if (fa.p.mode === "fight" || fb.p.mode === "fight") return;
+        var d = fighterDist(fa, fb);
+        if (d < bestD) { bestD = d; best = [fa, fb]; }
+      });
+      if (best && now >= fight.cooldownUntil) startFight(now, best[0], best[1]);
+      else if (now >= fight.seekAt) {
         fight.seekAt = now + 26000;
-        startTrip2({ x: Math.max(1.2, Math.min(22.8, dummy.x + 2.2)),
-                     z: Math.max(1.2, Math.min(12.3, dummy.z + 1.2)) });
+        var pr2 = pairs[fight.seekIdx++ % pairs.length];
+        var seeker = FIGHTERS[pr2[1]], target = FIGHTERS[pr2[0]];
+        if (seeker.ready() && target.ready() && seeker.p.mode !== "fight")
+          seeker.trip({ x: Math.max(1.2, Math.min(22.8, target.p.x + 2.2)),
+                        z: Math.max(1.2, Math.min(12.3, target.p.z + 1.2)) });
       }
       return;
     }
+    var A = fight.a, B = fight.b;
     fight.t += dt; fight.strikeT += dt; fight.hitT += dt;
-    // spots either side of the midpoint, slowly circling
     if (fight.phase === "brawl") fight.axis += fight.cirDir * 0.22 * dt;
     var ax = Math.cos(fight.axis), az = Math.sin(fight.axis);
-    var spotD = { x: fight.midX + ax * 0.46, z: fight.midZ + az * 0.46 };
-    var spotP = { x: fight.midX - ax * 0.46, z: fight.midZ - az * 0.46 };
-    faceToward(dummy, person2.x, person2.z, dt, 3.2);
-    faceToward(person2, dummy.x, dummy.z, dt, 3.2);
+    var spotA = { x: fight.midX + ax * 0.46, z: fight.midZ + az * 0.46 };
+    var spotB = { x: fight.midX - ax * 0.46, z: fight.midZ - az * 0.46 };
+    faceToward(A.p, B.p.x, B.p.z, dt, 3.2);
+    faceToward(B.p, A.p.x, A.p.z, dt, 3.2);
     dummy.heading = Math.atan2(-Math.cos(dummy.dir), Math.sin(dummy.dir));
     dummyRoot.rotation.y = dummy.heading;
-    var lunge = 0;
+    var lungeA = 0, lungeB = 0;
     if (fight.phase === "approach") {
-      var rd = moveToward(dummy, spotD.x, spotD.z, dt, 0.9);
-      var rp = moveToward(person2, spotP.x, spotP.z, dt, 0.9);
-      dummy.speedCur = rd > 0.05 ? 0.9 : 0; person2.speedCur = rp > 0.05 ? 0.9 : 0;
-      dummy.blend = Math.min(1, dummy.blend + dt / 0.3);
-      person2.blend = Math.min(1, person2.blend + dt / 0.3);
-      if (qWalk && qIdle) {
-        qWalk.setWeightForAllAnimatables(person2.blend);
-        qIdle.setWeightForAllAnimatables(1 - person2.blend);
-        qWalk.speedRatio = Math.max(0.05, person2.speedCur / Q_WALK_NATURAL);
-      }
-      if ((rd < 0.07 && rp < 0.07) || fight.t > 5) {
+      var ra = moveToward(A.p, spotA.x, spotA.z, dt, 0.9);
+      var rb = moveToward(B.p, spotB.x, spotB.z, dt, 0.9);
+      [[A, ra], [B, rb]].forEach(function (pair) {
+        var f = pair[0];
+        f.p.speedCur = pair[1] > 0.05 ? 0.9 : 0;
+        f.p.blend = Math.min(1, f.p.blend + dt / 0.3);
+        var walk = f.walk(), idle = f.idle();
+        if (walk) {
+          walk.setWeightForAllAnimatables(f.p.blend);
+          walk.speedRatio = Math.max(0.05, f.p.speedCur / f.walkNatural);
+        }
+        if (idle) idle.setWeightForAllAnimatables(1 - f.p.blend);
+        var clips = f.clips();
+        Object.keys(clips).forEach(function (k) {
+          clips[k].setWeightForAllAnimatables(0);
+        });
+        f.baseOff();
+      });
+      if ((ra < 0.07 && rb < 0.07) || fight.t > 5) {
         fight.phase = "brawl"; fight.t = 0;
         fight.dur = 7 + Math.random() * 4;
         fight.nextStrike = 0.35; fight.attacker = Math.random() < 0.5 ? 0 : 1;
-        dummy.speedCur = 0; person2.speedCur = 0;
+        A.p.speedCur = 0; B.p.speedCur = 0;
       }
     } else if (fight.phase === "brawl") {
-      dummy.blend = Math.max(0, dummy.blend - dt / 0.3);
-      person2.blend = Math.max(0, person2.blend - dt / 0.3);
-      // hold range, small bounce
-      moveToward(dummy, spotD.x, spotD.z, dt, 0.55);
-      moveToward(person2, spotP.x, spotP.z, dt, 0.55);
+      A.p.blend = Math.max(0, A.p.blend - dt / 0.3);
+      B.p.blend = Math.max(0, B.p.blend - dt / 0.3);
+      moveToward(A.p, spotA.x, spotA.z, dt, 0.55);
+      moveToward(B.p, spotB.x, spotB.z, dt, 0.55);
       fight.bob += dt * 7;
-      dummy.y = Math.abs(Math.sin(fight.bob)) * 0.03;
-      // strike scheduling: mostly alternate, sometimes same again
+      var atk = fight.attacker === 0 ? A : B;
+      var def = fight.attacker === 0 ? B : A;
       if (fight.t >= fight.nextStrike) {
-        if (fight.strikes > 0 && Math.random() < 0.72) fight.attacker = 1 - fight.attacker;
+        if (fight.strikes > 0 && Math.random() < 0.72)
+          fight.attacker = 1 - fight.attacker;
+        atk = fight.attacker === 0 ? A : B;
+        def = fight.attacker === 0 ? B : A;
         fight.strikeT = 0; fight.hitDone = false; fight.strikes++;
         fight.nextStrike = fight.t + 0.8 + Math.random() * 0.45;
-        if (fight.attacker === 1) {
-          fight.clip = (fight.strikes % 4 === 0) ? "Kick_Right"
-            : (Math.random() < 0.5 ? "Punch_Left" : "Punch_Right");
-          var g = qFight[fight.clip];
-          // stop+start: play() on an already-looping group is a
-          // no-op (the v4.75 frozen-walk lesson), so restart properly
-          if (g) { g.stop(); g.start(true, 1.0, g.from, g.to); } // loop: weight envelope gates it to the strike window
-        }
+        fight.clip = (fight.strikes % 4 === 0) ? "Kick_Right"
+          : (Math.random() < 0.5 ? "Punch_Left" : "Punch_Right");
+        fighterRestart(atk, fight.clip);
       }
-      // hit lands part-way through the swing
       if (!fight.hitDone && fight.strikeT > 0.3) {
         fight.hitDone = true; fight.hitT = 0;
-        var dirx = fight.attacker === 0 ? -ax : ax, dirz = fight.attacker === 0 ? -az : az;
+        var dirx = fight.attacker === 0 ? -ax : ax;
+        var dirz = fight.attacker === 0 ? -az : az;
         fight.midX = Math.max(1.4, Math.min(22.6, fight.midX + dirx * 0.13));
         fight.midZ = Math.max(1.4, Math.min(12.1, fight.midZ + dirz * 0.13));
-        if (fight.attacker === 0) { // person2 takes the hit
-          fight.clip = Math.random() < 0.5 ? "HitRecieve" : "HitRecieve_2";
-          var hg = qFight[fight.clip];
-          if (hg) { hg.stop(); hg.start(true, 1.0, hg.from, hg.to); }
-        }
+        fight.hitClip = Math.random() < 0.5 ? "HitRecieve" : "HitRecieve_2";
+        fighterRestart(def, fight.hitClip);
       }
-      // person2 clip weights (attack or hit reaction, else idle guard)
-      var pw = 0;
-      if (fight.attacker === 1 && fight.strikeT < 0.75)
-        pw = Math.sin(Math.PI * Math.min(1, fight.strikeT / 0.75));
-      else if (fight.attacker === 0 && fight.hitT < 0.55)
-        pw = Math.sin(Math.PI * Math.min(1, fight.hitT / 0.55));
-      fight.pw = pw;
-      qClipWeight(pw > 0.01 ? fight.clip : null, pw);
-      // Constantine lunge on his own punch, recoil when hit
-      if (fight.attacker === 0 && fight.strikeT < 0.6)
-        lunge = Math.sin(Math.PI * fight.strikeT / 0.6) * 0.22;
-      else if (fight.attacker === 1 && fight.hitT < 0.5)
-        lunge = -Math.sin(Math.PI * fight.hitT / 0.5) * 0.14;
+      var pwA = 0, pwD = 0;
+      if (fight.strikeT < 0.75)
+        pwA = Math.sin(Math.PI * Math.min(1, fight.strikeT / 0.75));
+      if (fight.hitT < 0.55)
+        pwD = Math.sin(Math.PI * Math.min(1, fight.hitT / 0.55));
+      fight.pw = pwA;
+      fighterClipWeight(atk, pwA > 0.01 ? fight.clip : null, pwA);
+      fighterClipWeight(def, pwD > 0.01 ? fight.hitClip : null, pwD);
+      var lungeAtk = fight.strikeT < 0.6
+        ? Math.sin(Math.PI * fight.strikeT / 0.6) * 0.18 : 0;
+      var lungeDef = fight.hitT < 0.5
+        ? -Math.sin(Math.PI * fight.hitT / 0.5) * 0.12 : 0;
+      if (fight.attacker === 0) { lungeA = lungeAtk; lungeB = lungeDef; }
+      else { lungeB = lungeAtk; lungeA = lungeDef; }
       if (fight.t >= fight.dur) { endFight(now); return; }
     }
-    dummyPlanToWorld();
-    if (lunge) {
-      dummyRoot.position.x += -Math.cos(dummy.dir) * lunge;
-      dummyRoot.position.z += Math.sin(dummy.dir) * lunge;
+    A.sync(); B.sync();
+    if (lungeA) {
+      A.root.position.x += -Math.cos(A.p.dir) * lungeA;
+      A.root.position.z += Math.sin(A.p.dir) * lungeA;
     }
-    person2PlanToWorld();
-    person2Root.position.y = Math.abs(Math.cos(fight.bob)) * 0.03;
+    if (lungeB) {
+      B.root.position.x += -Math.cos(B.p.dir) * lungeB;
+      B.root.position.z += Math.sin(B.p.dir) * lungeB;
+    }
+    A.root.position.y = Math.abs(Math.sin(fight.bob)) * 0.03;
+    B.root.position.y = Math.abs(Math.cos(fight.bob)) * 0.03;
+    if (A.p === dummy) dummy.y = A.root.position.y;
+    if (B.p === dummy) dummy.y = B.root.position.y;
   }
-  // Constantine guard/punch bone offsets, after animation eval
-  scene.onAfterAnimationsObservable.add(function () {
-    if (fight.phase !== "brawl" || !constReady) return;
-    var punch = (fight.attacker === 0 && fight.strikeT < 0.6)
-      ? Math.sin(Math.PI * fight.strikeT / 0.6) : 0;
-    var recoil = (fight.attacker === 1 && fight.hitT < 0.5)
-      ? Math.sin(Math.PI * fight.hitT / 0.5) : 0;
-    var guard = 0.8 + Math.sin(fight.bob) * 0.08;
-    function rot(name, axis, ang) {
-      var n = constBones[name]; if (!n) return;
-      if (!n.rotationQuaternion) n.rotationQuaternion = n.rotation.toQuaternion();
-      n.rotationQuaternion = n.rotationQuaternion.multiply(
-        Quaternion.RotationAxis(axis, ang));
-    }
-    var Z = new Vector3(0, 0, 1), Y = new Vector3(0, 1, 0);
-    // right arm: guard up, punch extends it forward
-    rot("R_Upperarm", Z, -(guard + punch * 0.75 - recoil * 0.3));
-    rot("R_Forearm", Z, -((1 - punch) * 0.95 + recoil * 0.4));
-    // left arm stays in guard
-    rot("L_Upperarm", Z, -(guard * 0.9 - recoil * 0.2));
-    rot("L_Forearm", Z, -1.0);
-    // torso twist into the punch, twist away on recoil
-    rot("Spine02", Y, punch * 0.4 - recoil * 0.35);
-    if (constNode) constNode.rotation.x = punch * 0.14 - recoil * 0.12;
-  });
 
 
   /* ================= building edit mode (v4.62) =================
@@ -1928,10 +2065,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // stays inside the room, radius/beta stay in a range where the
   // camera cannot go under the floor or inside a wall.
   function sanitizeCamera() {
-    camera.target.x = Math.max(-10.5, Math.min(10.5, camera.target.x));
-    camera.target.z = Math.max(-5.6, Math.min(5.6, camera.target.z));
-    camera.target.y = Math.max(0.4, Math.min(2.2, camera.target.y));
-    camera.radius = Math.max(3.0, Math.min(34, camera.radius));
+    camera.target.x = Math.max(-11.4, Math.min(11.4, camera.target.x));
+    camera.target.z = Math.max(-6.3, Math.min(6.3, camera.target.z));
+    camera.target.y = Math.max(0.15, Math.min(2.6, camera.target.y));
+    camera.radius = Math.max(0.9, Math.min(34, camera.radius));
     camera.beta = Math.max(0.18, Math.min(1.25, camera.beta));
     if (!isFinite(camera.alpha)) camera.alpha = 2.35;
     if (!isFinite(camera.beta)) camera.beta = 0.95;
@@ -2028,12 +2165,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         person3: window.HVWorld.getPerson3(),
         fight: { phase: fight.phase, strikes: fight.strikes, pw: +(fight.pw || 0).toFixed(2),
           attacker: fight.attacker, dist: +fightDist().toFixed(2),
+          pair: fight.a && fight.b ? [fight.a.key, fight.b.key] : null,
           qClips: Object.keys(qFight),
-          clip: fight.clip,
-          clipFrame: fight.clip && qFight[fight.clip] && qFight[fight.clip].animatables[0]
-            ? +qFight[fight.clip].animatables[0].masterFrame.toFixed(1) : null,
-          clipWeight: fight.clip && qFight[fight.clip] && qFight[fight.clip].animatables[0]
-            ? +qFight[fight.clip].animatables[0].weight.toFixed(2) : null },
+          constClips: Object.keys(constFight),
+          c2Clips: Object.keys(c2Fight),
+          clip: fight.clip, hitClip: fight.hitClip,
+          clipFrame: (function () {
+            var f = fight.attacker === 0 ? fight.a : fight.b;
+            var g = f && fight.clip && f.clips()[fight.clip];
+            return g && g.animatables[0]
+              ? +g.animatables[0].masterFrame.toFixed(1) : null;
+          })(),
+          clipWeight: (function () {
+            var f = fight.attacker === 0 ? fight.a : fight.b;
+            var g = f && fight.clip && f.clips()[fight.clip];
+            return g && g.animatables[0]
+              ? +g.animatables[0].weight.toFixed(2) : null;
+          })() },
         transparentSides: transparentSides.slice(),
         floorAlpha: MAT.wood.alpha,
         opaqueWallSides: ["N","S","E","W"].filter(function (sd) {
@@ -2100,6 +2248,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         animPlaying: !!(c2Anim && c2Anim.isPlaying),
         animFrame: c2Anim && c2Anim.animatables[0]
           ? +c2Anim.animatables[0].masterFrame.toFixed(1) : null,
+        blend: +person3.blend.toFixed(2),
+        walkPlaying: !!(c2Walk && c2Walk.isPlaying),
+        clips: Object.keys(c2Fight),
         personError: c2Error };
     },
     debugPerson3: function (o) {
@@ -2141,6 +2292,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       else if (o.idle) { dummy.mode = "idle"; dummy.goal = null; dummy.modeUntil = performance.now() + (o.idleMs || 30000); }
       dummyPlanToWorld();
       return window.HVWorld.getDummy();
+    },
+    debugFight: function (aKey, bKey) {
+      fight.cooldownUntil = 0; fight.seekAt = 0;
+      if (aKey && bKey) {
+        var fa = FIGHTERS.filter(function (f) { return f.key === aKey; })[0];
+        var fb = FIGHTERS.filter(function (f) { return f.key === bKey; })[0];
+        if (fa && fb && fa.ready() && fb.ready()) {
+          fight.phase = "none"; fight.a = null; fight.b = null;
+          startFight(performance.now(), fa, fb);
+        }
+      }
+      return window.HVWorld.getState().fight;
     },
     getEnvironment: function () { return updateEnvironment(); },
     setTimeOverride: function (minutes) {
