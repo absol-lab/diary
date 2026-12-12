@@ -1,4 +1,4 @@
-// Human Voyager world — wide box room (v4.82: human-height real-world scale).
+// Human Voyager world — wide box room (v4.84: person behaviour root fix).
 // Shoma asked for three times the room and Kenney UI Pack Adventure
 // (CC0) applied to the app UI: one open space 24m x 13.5m (three
 // times the floor area of v4.66's 12m x 9m), four exterior walls with windows,
@@ -670,7 +670,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   /* Constantine swap (v4.74): Tripo model Shoma made + photo texture,
      walk clip included. Capsule dummy stays only until the GLB arrives
      (or if loading fails). Modelling tweaks happen on this figure in-room. */
-  var constNode = null, constWalk = null, constReady = false, constError = null;
+  var constNode = null, constWalk = null, constIdle = null;
+  var constReady = false, constError = null, constRootFixed = false;
+  // Walk clip facts measured from the GLB itself (v4.84): the clip is
+  // a proper root-motion walk. Hip translation carries the travel:
+  // +1.433 model units per 2.333s cycle, stance feet planted
+  // (horizontal foot speed ~0.05m/s in armature space). Scaled to
+  // the 1.86m figure that is 2.72m per cycle = 1.164m/s natural
+  // speed, travelling toward +Z in armature space.
+  var WALK_NATURAL = 1.164;
   function loadConstantine() {
     var getB64 = window.HV_CONSTANTINE_B64 ? Promise.resolve(window.HV_CONSTANTINE_B64)
       : fetch("hv-constantine-b64.js?v=474").then(function (r) {
@@ -694,20 +702,53 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       });
       res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = constNode; });
       constNode.scaling.set(scale, scale, scale);
-      constNode.rotation.y = Math.PI; // glTF model faces -Z; dummy faces +Z
-      // Strip root-motion translation (forward travel) so our wander
-      // steering owns the position; keep rotations + hip bob height.
+      // The model faces +Z (its root motion travels +Z). The old
+      // rotation.y = PI flipped him to face -Z, so he walked
+      // backwards relative to his movement (v4.84 root fix).
+      constNode.rotation.y = 0;
+      // Root motion lives on the Hip node, NOT on BoneRoot (whose
+      // translation is constant). The old strip only removed
+      // Armature/BoneRoot/__root__ position tracks, so the Hip
+      // travel survived: every cycle the figure slid up to 2.72m
+      // inside dummyRoot (through walls), then snapped back at the
+      // loop, on top of the JavaScript movement. Detrend the Hip
+      // translation keys: subtract the straight-line travel, keep
+      // the residual hip sway/bob, so steering owns the position.
       res.animationGroups.forEach(function (g) {
-        g.targetedAnimations = g.targetedAnimations.filter(function (ta) {
+        g.targetedAnimations.forEach(function (ta) {
           var nm = (ta.target && ta.target.name) || "";
           var prop = ta.animation && ta.animation.targetProperty;
-          return !(prop === "position" && /^(Armature|BoneRoot|__root__)/.test(nm));
+          if (nm !== "Hip" || prop !== "position") return;
+          var keys = ta.animation.getKeys();
+          if (!keys || keys.length < 2) return;
+          var f0 = keys[0].frame, f1 = keys[keys.length - 1].frame;
+          var v0 = keys[0].value.clone(), v1 = keys[keys.length - 1].value;
+          keys.forEach(function (k) {
+            var t = f1 > f0 ? (k.frame - f0) / (f1 - f0) : 0;
+            k.value = new Vector3(
+              k.value.x - (v1.x - v0.x) * t,
+              k.value.y - (v1.y - v0.y) * t,
+              k.value.z - (v1.z - v0.z) * t);
+          });
+          constRootFixed = true;
         });
       });
       constWalk = res.animationGroups.filter(function (g) {
         return /walk/i.test(g.name);
       })[0] || res.animationGroups[0] || null;
-      if (constWalk) { constWalk.start(true, 1.0); }
+      if (constWalk) {
+        constWalk.start(true, 1.0);
+        // Standing pose = the same clip frozen at its first frame,
+        // where the feet pass each other (separation 0.17m, the
+        // closest in the cycle). A cloned group lets walk and
+        // stand crossfade by weight instead of snapping.
+        try {
+          constIdle = constWalk.clone("constantine-stand");
+          constIdle.start(false, 1.0, constWalk.from, constWalk.from);
+          constIdle.pause();
+          constIdle.setWeightForAllAnimatables(0);
+        } catch (e) { constIdle = null; }
+      }
       dummyBody.setEnabled(false);
       constReady = true;
       refreshReflectionLists();
@@ -767,30 +808,30 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return path;
   }
 
-  /* Irregular free wander (v4.74): no fixed route or rhythm. He picks
-     a mood every fraction of a second to a few seconds — drift in a
-     curve, hurry, dawdle, stop and look around, turn on the spot,
-     sometimes double back. Walls and edit-mode furniture steer him
-     away; speed eases in and out so starts/stops are not robotic. */
+  /* Person behaviour (v4.84 root rebuild). The old controller
+     re-rolled a random turn rate (up to +-2.0rad/s) and speed mood
+     every 0.35-3.5s with no destination, so he veered, doubled
+     back and changed pace constantly, and facing lagged behind
+     travel (crab-walking). Now he behaves like a person in a room:
+     stand a while -> choose a destination -> turn toward it if
+     needed -> walk there at a steady pace, easing in and out ->
+     arrive and stand. Facing always equals travel direction; the
+     turn rate itself is limited, which is what makes it smooth.
+     Walkable floor is explicit: the room inset by his body radius,
+     minus the diorama and edit-mode furniture circles. */
+  var BODY_R = 0.35;
+  var WALK_RECT = { x1: BODY_R + 0.1, z1: BODY_R + 0.1, x2: 24 - BODY_R - 0.1, z2: 13.5 - BODY_R - 0.1 };
   var dummy = {
     x: 12, z: 7.2, y: 0, node: "center", targetRoom: null, path: [], wp: null,
-    state: "walk", idleUntil: 0, speed: 0.85, phase: 0, heading: Math.PI,
+    state: "idle", idleUntil: 0, speed: 0.95, phase: 0, heading: Math.PI,
     autoBoth: false,
     dir: Math.random() * Math.PI * 2, // plan-space heading (dx=cos, dz=sin)
-    speedCur: 0, speedGoal: 0.7, turnRate: 0, decideAt: 0,
-    mode: "walk", modeUntil: 0, goal: null, lookPhase: Math.random() * 9
+    speedCur: 0, speedGoal: 0, cruise: 0.95,
+    mode: "idle", modeUntil: 0, goal: null, lookPhase: Math.random() * 9,
+    blend: 0 // 0 = standing pose, 1 = walk clip
   };
   function dummyPlanToWorld() {
     dummyRoot.position.set(OX - dummy.x, dummy.y, dummy.z - OZ);
-  }
-  function pickTarget(forceRoom) {
-    if (forceRoom && ROOMS[forceRoom]) {
-      var rect = ROOMS[forceRoom];
-      dummy.targetRoom = forceRoom;
-      dummy.goal = { x: rect[0] + Math.random() * (rect[2] - rect[0]),
-                     z: rect[1] + Math.random() * (rect[3] - rect[1]) };
-      dummy.mode = "walk"; dummy.state = "walk"; dummy.decideAt = 0;
-    }
   }
   function angDiff(a, b) {
     var d = a - b;
@@ -798,141 +839,150 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     while (d < -Math.PI) d += Math.PI * 2;
     return d;
   }
-  function decide(now) {
-    // next decision after an irregular interval
-    dummy.decideAt = now + 350 + Math.pow(Math.random(), 1.6) * 3200;
-    var r = Math.random();
-    if (dummy.goal) { dummy.mode = "walk"; }
-    else if (r < 0.13) { // stop, look around for a while
-      dummy.mode = "idle";
-      dummy.modeUntil = now + 900 + Math.pow(Math.random(), 1.5) * 6500;
-      dummy.speedGoal = 0;
-      return;
-    } else if (r < 0.21) { // turn on the spot to a fresh heading
-      dummy.mode = "turn";
-      dummy.modeUntil = now + 600 + Math.random() * 1400;
-      dummy.turnGoal = dummy.dir + (Math.random() - 0.5) * Math.PI * 1.7;
-      dummy.speedGoal = 0;
-      return;
-    } else dummy.mode = "walk";
-    // curved drift: mostly gentle, sometimes a sharp veer / double-back
-    var t = Math.random();
-    dummy.turnRate = t < 0.62 ? (Math.random() - 0.5) * 0.55
-      : t < 0.9 ? (Math.random() - 0.5) * 1.5
-      : (Math.random() < 0.5 ? -1 : 1) * (1.1 + Math.random() * 0.9);
-    // speed mood: dawdle / stroll / brisk / rare hurry
-    var v = Math.random();
-    dummy.speedGoal = dummy.speed * (v < 0.3 ? 0.45 + Math.random() * 0.35
-      : v < 0.78 ? 0.85 + Math.random() * 0.45
-      : v < 0.96 ? 1.35 + Math.random() * 0.45
-      : 1.9 + Math.random() * 0.5);
+  function obstacles() {
+    var list = [{ x: DIORAMA.x, z: DIORAMA.z, r: DIORAMA.r + BODY_R }];
+    if (typeof editItems !== "undefined" && editItems) {
+      for (var i = 0; i < editItems.length; i++) {
+        var it = editItems[i];
+        if (it.floor !== "1F") continue;
+        var s = EDIT_SIZE[it.type] || [0.8, 0.8];
+        list.push({ x: it.x, z: it.z, r: Math.max(s[0], s[1]) / 2 + BODY_R });
+      }
+    }
+    return list;
+  }
+  function pickDestination() {
+    var obs = obstacles();
+    for (var tries = 0; tries < 40; tries++) {
+      var x = 1.1 + Math.random() * (24 - 2.2);
+      var z = 1.1 + Math.random() * (13.5 - 2.2);
+      var d = Math.hypot(x - dummy.x, z - dummy.z);
+      if (d < 3.5 || d > 15) continue;
+      var bad = false;
+      for (var i = 0; i < obs.length; i++)
+        if (Math.hypot(x - obs[i].x, z - obs[i].z) < obs[i].r + 0.5) { bad = true; break; }
+      if (bad) continue;
+      return { x: x, z: z };
+    }
+    return { x: 12, z: 6.75 };
+  }
+  function startTrip(now, goal) {
+    dummy.goal = goal;
+    dummy.cruise = 0.78 + Math.random() * 0.34; // 0.78-1.12 m/s, near clip natural 1.164
+    var want = Math.atan2(goal.z - dummy.z, goal.x - dummy.x);
+    dummy.mode = Math.abs(angDiff(want, dummy.dir)) > 0.85 ? "turn" : "walk";
+    dummy.state = dummy.mode;
+  }
+  function pickTarget(forceRoom) {
+    if (forceRoom && ROOMS[forceRoom]) {
+      var rect = ROOMS[forceRoom];
+      dummy.targetRoom = forceRoom;
+      startTrip(performance.now(), {
+        x: rect[0] + Math.random() * (rect[2] - rect[0]),
+        z: rect[1] + Math.random() * (rect[3] - rect[1]) });
+    }
   }
   function updateDummy(dt, now) {
-    if (now >= dummy.decideAt && dummy.mode === "walk") decide(now);
-    if (dummy.mode !== "walk" && now >= dummy.modeUntil) { dummy.mode = "walk"; decide(now); }
-    dummy.state = dummy.mode === "walk" ? "walk" : "idle";
-
-    if (dummy.mode === "turn") {
-      var dd = angDiff(dummy.turnGoal, dummy.dir);
-      dummy.dir += Math.max(-1.7 * dt, Math.min(1.7 * dt, dd));
-      if (Math.abs(dd) < 0.03) { dummy.mode = "walk"; decide(now); }
-    } else if (dummy.mode === "walk") {
-      dummy.dir += dummy.turnRate * dt
-        + Math.sin(now * 0.0007 + dummy.lookPhase) * 0.12 * dt; // breathing wobble
-      // goal bias (only when a target room was forced via the API)
-      if (dummy.goal) {
-        var gx = dummy.goal.x - dummy.x, gz = dummy.goal.z - dummy.z;
-        if (Math.hypot(gx, gz) < 0.7) { dummy.goal = null; dummy.targetRoom = null; decide(now); }
-        else dummy.dir += angDiff(Math.atan2(gz, gx), dummy.dir) * Math.min(1, dt * 1.6);
-      }
-      // wall avoidance: steer inward well before the wall
-      var margin = 1.6, steer = 0;
-      if (dummy.x < margin) steer += (margin - dummy.x) / margin;
-      if (dummy.x > 24 - margin) steer -= (dummy.x - (24 - margin)) / margin;
-      var inward = null;
-      if (dummy.x < margin || dummy.x > 24 - margin)
-        inward = Math.atan2(Math.sin(dummy.dir), steer > 0 ? 1 : -1);
-      if (dummy.z < margin || dummy.z > 13.5 - margin) {
-        var iz = dummy.z < margin ? 1 : -1;
-        var cand = Math.atan2(iz, Math.cos(dummy.dir));
-        inward = inward == null ? cand
-          : Math.atan2(Math.sin(inward) + Math.sin(cand), Math.cos(inward) + Math.cos(cand));
-      }
-      if (inward != null)
-        dummy.dir += angDiff(inward, dummy.dir) * Math.min(1, dt * 2.4);
-      // floor diorama avoidance (sketchbook set, NE corner)
-      {
-        var dx0 = dummy.x - DIORAMA.x, dz0 = dummy.z - DIORAMA.z;
-        var dd0 = Math.hypot(dx0, dz0);
-        if (dd0 > 0.01 && dd0 < DIORAMA.r) {
-          var away0 = Math.atan2(dz0, dx0);
-          dummy.dir += angDiff(away0, dummy.dir) * Math.min(1, dt * 3.2) * (1 - dd0 / DIORAMA.r + 0.35);
+    if (dummy.mode === "idle") {
+      dummy.speedGoal = 0;
+      if (now >= dummy.modeUntil) startTrip(now, pickDestination());
+    } else if (dummy.mode === "turn") {
+      dummy.speedGoal = 0;
+      var wantT = Math.atan2(dummy.goal.z - dummy.z, dummy.goal.x - dummy.x);
+      var dd = angDiff(wantT, dummy.dir);
+      var step = Math.max(-1.15 * dt, Math.min(1.15 * dt, dd));
+      dummy.dir += step;
+      if (Math.abs(dd) < 0.04 && dummy.speedCur < 0.05) dummy.mode = "walk";
+    } else if (dummy.mode === "walk" && dummy.goal) {
+      var gx = dummy.goal.x - dummy.x, gz = dummy.goal.z - dummy.z;
+      var distGoal = Math.hypot(gx, gz);
+      // steer toward the destination with a speed-dependent turn
+      // limit: slower = can turn tighter, like a real walker
+      var want = Math.atan2(gz, gx);
+      var maxTurn = (1.05 - 0.5 * Math.min(1, dummy.speedCur / WALK_NATURAL)) * dt;
+      dummy.dir += Math.max(-maxTurn, Math.min(maxTurn, angDiff(want, dummy.dir)));
+      // obstacle steering: bend tangentially around circles ahead
+      var obs = obstacles();
+      for (var i = 0; i < obs.length; i++) {
+        var ox = dummy.x - obs[i].x, oz = dummy.z - obs[i].z;
+        var od = Math.hypot(ox, oz), orr = obs[i].r + 0.55;
+        if (od > 0.01 && od < orr) {
+          var away = Math.atan2(oz, ox);
+          var side = angDiff(away, dummy.dir) > 0 ? 1 : -1;
+          var tangent = away + side * Math.PI / 2;
+          dummy.dir += angDiff(tangent, dummy.dir) * Math.min(1, dt * 2.2) * (1 - od / orr + 0.3);
         }
       }
-      // edit-mode furniture avoidance (placed walls/furniture, 1F)
-      if (typeof editItems !== "undefined" && editItems) {
-        for (var i = 0; i < editItems.length; i++) {
-          var it = editItems[i];
-          if (it.floor !== "1F") continue;
-          var fx = dummy.x - it.x, fz = dummy.z - it.z;
-          var fd = Math.hypot(fx, fz), fr = 1.15;
-          if (fd > 0.01 && fd < fr) {
-            var away = Math.atan2(fz, fx);
-            dummy.dir += angDiff(away, dummy.dir) * Math.min(1, dt * 3.2) * (1 - fd / fr + 0.35);
-          }
-        }
+      // pace: cruise, easing down so he stops AT the destination
+      var stopDist = dummy.speedCur * dummy.speedCur / (2 * 0.75) + 0.12;
+      dummy.speedGoal = distGoal < stopDist
+        ? Math.max(0, dummy.cruise * distGoal / stopDist)
+        : dummy.cruise;
+      if (distGoal < 0.18 && dummy.speedCur < 0.12) {
+        dummy.goal = null; dummy.targetRoom = null;
+        dummy.mode = "idle"; dummy.speedGoal = 0;
+        dummy.modeUntil = now + 2500 + Math.pow(Math.random(), 1.4) * 9000;
       }
     }
-    // ease speed toward the mood (never instant start/stop)
-    var accel = dummy.speedGoal > dummy.speedCur ? 0.9 : 1.6;
+    dummy.state = dummy.mode;
+    // acceleration limits (gentle start, firmer stop), dt-based
+    var accel = dummy.speedGoal > dummy.speedCur ? 0.55 : 0.85;
     dummy.speedCur += Math.max(-accel * dt,
       Math.min(accel * dt, dummy.speedGoal - dummy.speedCur));
-    if (dummy.mode === "walk" && dummy.speedCur > 0.01) {
+    if (dummy.speedCur < 0.001 && dummy.speedGoal === 0) dummy.speedCur = 0;
+    if (dummy.mode === "walk" && dummy.speedCur > 0.001) {
       dummy.x += Math.cos(dummy.dir) * dummy.speedCur * dt;
       dummy.z += Math.sin(dummy.dir) * dummy.speedCur * dt;
-      dummy.x = Math.max(0.65, Math.min(23.35, dummy.x));
-      dummy.z = Math.max(0.65, Math.min(12.85, dummy.z));
+      // hard collision: walls (explicit walkable rect) + circles
+      dummy.x = Math.max(WALK_RECT.x1, Math.min(WALK_RECT.x2, dummy.x));
+      dummy.z = Math.max(WALK_RECT.z1, Math.min(WALK_RECT.z2, dummy.z));
+      var obs2 = obstacles();
+      for (var j = 0; j < obs2.length; j++) {
+        var px = dummy.x - obs2[j].x, pz = dummy.z - obs2[j].z;
+        var pd = Math.hypot(px, pz);
+        if (pd > 0.0001 && pd < obs2[j].r) {
+          dummy.x = obs2[j].x + px / pd * obs2[j].r;
+          dummy.z = obs2[j].z + pz / pd * obs2[j].r;
+        }
+      }
     }
-    // nearest named spot, for getDummy() compatibility
     var best = dummy.node, bd = 1e9;
     Object.keys(NODES).forEach(function (n) {
       var d = Math.hypot(NODES[n][0] - dummy.x, NODES[n][1] - dummy.z);
       if (d < bd) { bd = d; best = n; }
     });
     dummy.node = best;
-
-    // facing: plan dir -> world (x mirrored)
-    var targetHeading = Math.atan2(-Math.cos(dummy.dir), Math.sin(dummy.dir));
-    dummy.heading += angDiff(targetHeading, dummy.heading) * Math.min(1, dt * 5);
+    // facing == travel direction (plan x is mirrored into world)
+    dummy.heading = Math.atan2(-Math.cos(dummy.dir), Math.sin(dummy.dir));
     dummyRoot.rotation.y = dummy.heading;
     dummyPlanToWorld();
-
+    // animation: playback speed locked to ground speed through the
+    // clip's measured natural speed, so stance feet do not slide.
+    // No minimum clamp: as he eases to a stop the legs ease too,
+    // then weight crossfades to the standing pose.
+    var wantBlend = dummy.speedCur > 0.04 ? 1 : 0;
+    dummy.blend += Math.max(-dt / 0.45, Math.min(dt / 0.45, wantBlend - dummy.blend));
     if (constReady && constWalk) {
-      // walk clip natural speed ~1.2m/s; scale playback to actual speed,
-      // freeze near a standing frame when stopped
-      if (dummy.speedCur > 0.06) {
-        // NOTE: AnimationGroup.start() is a no-op once started, even
-        // when paused — that froze his legs at frame 0 in v4.74.
-        // play(true) restarts a paused group (or starts a fresh one).
-        if (!constWalk.isPlaying) constWalk.play(true);
-        constWalk.speedRatio = Math.max(0.35, Math.min(1.9, dummy.speedCur / 1.2));
-      } else if (constWalk.isPlaying) {
-        constWalk.goToFrame(0); constWalk.pause();
+      if (!constWalk.isPlaying) constWalk.play(true);
+      constWalk.speedRatio = dummy.speedCur / WALK_NATURAL;
+      if (constIdle) {
+        constWalk.setWeightForAllAnimatables(dummy.blend);
+        constIdle.setWeightForAllAnimatables(1 - dummy.blend);
+      } else if (dummy.blend <= 0 && constWalk.isPlaying) {
+        constWalk.goToFrame(constWalk.from); constWalk.pause();
       }
-      if (constNode) constNode.rotation.y = Math.PI
-        + (dummy.mode === "idle" ? Math.sin(now * 0.00045 + dummy.lookPhase) * 0.45 : 0);
+      if (constNode) constNode.rotation.y = 0;
     } else {
-      // capsule fallback animation (until Constantine arrives)
-      dummy.phase += dt * (2 + dummy.speedCur * 5.2);
-      var sw = Math.sin(dummy.phase) * 0.55 * Math.min(1, dummy.speedCur);
+      dummy.phase += dt * dummy.speedCur / WALK_NATURAL * Math.PI * 2 / 2.333;
+      var sw = Math.sin(dummy.phase) * 0.55 * dummy.blend;
       legL.rotation.x = sw; legR.rotation.x = -sw;
       armL.rotation.x = -sw * 0.7; armR.rotation.x = sw * 0.7;
-      dummyBody.position.y = Math.abs(Math.cos(dummy.phase)) * 0.035 * Math.min(1, dummy.speedCur);
-      dummyBody.rotation.y = dummy.mode === "idle"
-        ? Math.sin(now * 0.00035) * 0.5 : 0;
-      dummyBody.rotation.x = 0.03 * Math.min(1, dummy.speedCur);
+      dummyBody.position.y = Math.abs(Math.cos(dummy.phase)) * 0.035 * dummy.blend;
+      dummyBody.rotation.y = 0;
+      dummyBody.rotation.x = 0.03 * dummy.blend;
     }
   }
+  dummy.modeUntil = performance.now() + 1800;
   dummyPlanToWorld();
 
 
@@ -1407,6 +1457,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return { x: +dummy.x.toFixed(2), z: +dummy.z.toFixed(2), y: +dummy.y.toFixed(2),
         node: dummy.node, targetRoom: dummy.targetRoom, state: dummy.state,
         mode: dummy.mode, speed: +dummy.speedCur.toFixed(2),
+        dirDeg: +deg(dummy.dir).toFixed(1),
+        goal: dummy.goal ? { x: +dummy.goal.x.toFixed(2), z: +dummy.goal.z.toFixed(2) } : null,
+        blend: +dummy.blend.toFixed(2), rootFixed: constRootFixed,
+        walkRatio: constWalk ? +constWalk.speedRatio.toFixed(3) : null,
         person: constReady ? "constantine" : "dummy",
         walkPlaying: !!(constWalk && constWalk.isPlaying),
         walkFrame: constWalk && constWalk.animatables[0]
@@ -1419,6 +1473,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       pickTarget(room); return window.HVWorld.getDummy();
     },
     setDummySpeed: function (v) { dummy.speed = v; return dummy.speed; },
+    debugPerson: function (o) {
+      o = o || {};
+      if (o.x != null) dummy.x = o.x;
+      if (o.z != null) dummy.z = o.z;
+      if (o.dirDeg != null) dummy.dir = rad(o.dirDeg);
+      dummy.speedCur = 0;
+      if (o.goalX != null && o.goalZ != null) startTrip(performance.now(), { x: o.goalX, z: o.goalZ });
+      else if (o.idle) { dummy.mode = "idle"; dummy.goal = null; dummy.modeUntil = performance.now() + (o.idleMs || 30000); }
+      dummyPlanToWorld();
+      return window.HVWorld.getDummy();
+    },
     getEnvironment: function () { return updateEnvironment(); },
     setTimeOverride: function (minutes) {
       envOverrideMinutes = minutes == null ? null : +minutes;
@@ -1667,9 +1732,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     updateDummy(dt, now);
     if (camMode === "person") {
       var tx = OX - dummy.x, ty = dummy.y + 1.25, tz = dummy.z - OZ;
-      camera.target.x += (tx - camera.target.x) * 0.08;
-      camera.target.y += (ty - camera.target.y) * 0.08;
-      camera.target.z += (tz - camera.target.z) * 0.08;
+      var k = 1 - Math.exp(-dt * 4.5); // frame-rate independent
+      camera.target.x += (tx - camera.target.x) * k;
+      camera.target.y += (ty - camera.target.y) * k;
+      camera.target.z += (tz - camera.target.z) * k;
     }
     updateWalls();
     refreshReflectionLists();
