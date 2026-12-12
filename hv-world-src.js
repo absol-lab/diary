@@ -1,4 +1,4 @@
-// Human Voyager world — wide box room (v4.81: surroundings + floor diorama).
+// Human Voyager world — wide box room (v4.82: human-height real-world scale).
 // Shoma asked for three times the room and Kenney UI Pack Adventure
 // (CC0) applied to the app UI: one open space 24m x 13.5m (three
 // times the floor area of v4.66's 12m x 9m), four exterior walls with windows,
@@ -42,6 +42,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // Plan coordinates: x east 0..24, z south 0..13.5.
   // World: centred, north = -z.
   var OX = 12, OZ = 6.75, WALL_H = 3.0, FLOOR2_Y = 3.0;
+  // SCALE STANDARD (v4.82): 1 world unit = 1 metre. The person is
+  // PERSON_H = 1.86m tall and every object is sized in real metres
+  // against that height (sketchbook 0.32m, mug 0.095m, chair seat
+  // 0.45m, table 0.75m, door head 2.0m, ceiling/wall 3.0m).
+  // The room itself stays 24m x 13.5m because Shoma asked for a
+  // room three times the original floor area; objects inside it
+  // must NOT be enlarged to fill it.
   var wallMode = "auto";           // "auto" | "none"
   var floorMode = "1F";            // "1F" | "2F" | "both"
   var transparentSides = [];
@@ -365,6 +372,33 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var dir = axis === "x" ? (fixed > OZ ? 1 : -1) : (fixed > OX ? -1 : 1);
         extWalls.push({ mesh: mesh, material: m, side: side, plane: plane,
           axis: axis, dir: dir, glass: !!s.glass, group: group });
+        if (s.glass) {
+          // Real-scale window framing: mullions every ~1.2m and a
+          // transom at 1.55m, so a wide opening still reads against
+          // the 1.86m person instead of one giant sheet of glass.
+          // Bars ghost together with their wall (same extWalls rule).
+          var frameBase = mat("winFrame", 0.23, 0.19, 0.15);
+          var nPane = Math.max(1, Math.round(len / 1.2));
+          for (var fi = 0; fi <= nPane; fi++) {
+            var fa = s.a + len * fi / nPane;
+            var fm = frameBase.clone("winFrameMat" + (++seq));
+            var fmesh = axis === "x"
+              ? box(group, "winBar", 0.06, h, 0.09, fa, y + s.lo + h / 2, fixed, fm)
+              : box(group, "winBar", 0.09, h, 0.06, fixed, y + s.lo + h / 2, fa, fm);
+            fmesh.metadata = { noReflect: true };
+            extWalls.push({ mesh: fmesh, material: fm, side: side, plane: plane,
+              axis: axis, dir: dir, glass: true, group: group });
+          }
+          if (s.lo < 1.55 && s.hi > 1.55) {
+            var tm = frameBase.clone("winFrameMat" + (++seq));
+            var tmesh = axis === "x"
+              ? box(group, "winBar", len, 0.06, 0.09, mid, y + 1.55, fixed, tm)
+              : box(group, "winBar", 0.09, 0.06, len, fixed, y + 1.55, mid, tm);
+            tmesh.metadata = { noReflect: true };
+            extWalls.push({ mesh: tmesh, material: tm, side: side, plane: plane,
+              axis: axis, dir: dir, glass: true, group: group });
+          }
+        }
       }
       if (!s.glass) shadows.addShadowCaster(mesh);
     });
@@ -388,12 +422,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // Ceiling bulb: visible source for the warm night light.
   bulbMat = mat("bulb", 0.92, 0.82, 0.62);
   var bulb = MeshBuilder.CreateSphere("ceilingBulb",
-    { diameter: 0.34, segments: 18 }, scene);
+    { diameter: 0.12, segments: 18 }, scene);
   bulb.position.set(0, 2.72, 0); bulb.material = bulbMat; bulb.isPickable = false;
   groups["1F"].push(bulb);
   var cord = MeshBuilder.CreateCylinder("bulbCord",
-    { height: 0.3, diameter: 0.025, tessellation: 8 }, scene);
-  cord.position.set(0, 2.92, 0); cord.material = MAT.dummy; cord.isPickable = false;
+    { height: 0.22, diameter: 0.012, tessellation: 8 }, scene);
+  cord.position.set(0, 2.89, 0); cord.material = MAT.dummy; cord.isPickable = false;
   groups["1F"].push(cord);
 
   /* ================= mirror + glass reflections ================= */
@@ -421,12 +455,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   mirrorMat.reflectionTexture = mirrorTex;
   mirrorMat.specularColor = new Color3(1, 1, 1); mirrorMat.specularPower = 128;
   mirrorMat.backFaceCulling = false;
-  var mirrorFrame = box(G, "mirrorFrame", 4.85, 2.32, 0.09, 12, 1.42, 0.1,
+  var mirrorFrame = box(G, "mirrorFrame", 1.9, 1.6, 0.06, 12, 1.45, 0.08,
     mat("mirrorFrame", 0.24, 0.17, 0.11));
   mirrorFrame.metadata = { noReflect: true };
   var wallMirror = MeshBuilder.CreatePlane("wallMirrorMesh",
-    { width: 4.55, height: 2.05 }, scene);
-  wallMirror.position.set(0, 1.42, -OZ + 0.16);
+    { width: 1.8, height: 1.5 }, scene);
+  wallMirror.position.set(0, 1.45, -OZ + 0.13);
   wallMirror.rotation.y = Math.PI; // plane normal -z -> face into the room (+z)
   wallMirror.material = mirrorMat; wallMirror.isPickable = false;
   wallMirror.metadata = { noReflect: true };
@@ -456,12 +490,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      no connector), so the originals cannot be fetched here. Until he
      logs in / sends the files, these are honest in-scene stand-ins
      built from primitives: the same desk objects (sketchbook, purple
-     pen, eraser, glasses, red mug with lemon) enlarged on the floor,
+     pen, eraser, glasses, red mug with lemon) at REAL size on the
+     floor (v4.82; they were ~5x enlarged before and dwarfed the
+     1.86m person),
      and trees/bushes/rocks/ground wrapping the house outside the
      walls — nothing penetrates the interior. Swap in the real GLBs
      when the files arrive; positions/scale below are the landing spots. */
   var surroundCount = 0, dioramaCount = 0;
-  var DIORAMA = { x: 19.6, z: 3.1, r: 1.45 }; // plan coords, obstacle for wander
+  var DIORAMA = { x: 19.6, z: 3.1, r: 0.42 }; // plan coords, obstacle for wander
   (function buildSurroundingsAndDiorama() {
     function P(px, pz) { return [OX - px, pz - OZ]; } // plan -> world xz
     function add(mesh, material, px, py, pz) {
@@ -487,53 +523,53 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
     function tree(px, pz, s) {
       var trunk = MeshBuilder.CreateCylinder("surTrunk" + (++seq),
-        { height: 1.6 * s, diameterTop: 0.16 * s, diameterBottom: 0.26 * s, tessellation: 7 }, scene);
-      add(trunk, trunkM, px, 0.8 * s, pz); surroundCount++;
+        { height: 2.2 * s, diameterTop: 0.14 * s, diameterBottom: 0.24 * s, tessellation: 7 }, scene);
+      add(trunk, trunkM, px, 1.1 * s, pz); surroundCount++;
       for (var i = 0; i < 3; i++) {
         var blob = MeshBuilder.CreateSphere("surLeaf" + (++seq),
-          { diameter: (1.7 - i * 0.32) * s, segments: 9 }, scene);
+          { diameter: (1.55 - i * 0.28) * s, segments: 9 }, scene);
         blob.scaling.y = 0.82;
         add(blob, leafM[(seq + i) % 3],
-          px + (rnd() - 0.5) * 0.5 * s, (1.9 + i * 0.55) * s, pz + (rnd() - 0.5) * 0.5 * s);
+          px + (rnd() - 0.5) * 0.45 * s, (2.55 + i * 0.62) * s, pz + (rnd() - 0.5) * 0.45 * s);
         surroundCount++;
       }
     }
     function bush(px, pz, s) {
       var b = MeshBuilder.CreateSphere("surBush" + (++seq),
-        { diameter: 1.1 * s, segments: 8 }, scene);
-      b.scaling.y = 0.62; add(b, leafM[seq % 3], px, 0.32 * s, pz); surroundCount++;
+        { diameter: 0.72 * s, segments: 8 }, scene);
+      b.scaling.y = 0.68; add(b, leafM[seq % 3], px, 0.22 * s, pz); surroundCount++;
     }
     function rock(px, pz, s) {
       var r = MeshBuilder.CreateSphere("surRock" + (++seq),
-        { diameter: 0.8 * s, segments: 7 }, scene);
+        { diameter: 0.46 * s, segments: 7 }, scene);
       r.scaling.set(1.25, 0.62, 0.9); r.rotation.y = rnd() * 3;
-      add(r, rockM, px, 0.2 * s, pz); surroundCount++;
+      add(r, rockM, px, 0.12 * s, pz); surroundCount++;
     }
     // ring of trees/bushes/rocks OUTSIDE the walls (plan rect 0..24 x
     // 0..13.5, kept >=1.6m clear of every wall so nothing pokes inside)
     var i, t;
-    for (i = 0; i < 15; i++) { t = i / 14; tree(-3 + t * 30 + (rnd() - 0.5) * 1.6, -2.6 - rnd() * 3.2, 1.15 + rnd() * 0.9); }
-    for (i = 0; i < 15; i++) { t = i / 14; tree(-3 + t * 30 + (rnd() - 0.5) * 1.6, 16.1 + rnd() * 3.2, 1.15 + rnd() * 0.9); }
-    for (i = 0; i < 8; i++) { t = i / 7; tree(-2.8 - rnd() * 3, -1 + t * 15.5, 1.1 + rnd() * 0.9); }
-    for (i = 0; i < 8; i++) { t = i / 7; tree(26.8 + rnd() * 3, -1 + t * 15.5, 1.1 + rnd() * 0.9); }
+    for (i = 0; i < 15; i++) { t = i / 14; tree(-3 + t * 30 + (rnd() - 0.5) * 1.6, -2.6 - rnd() * 3.2, 0.85 + rnd() * 0.45); }
+    for (i = 0; i < 15; i++) { t = i / 14; tree(-3 + t * 30 + (rnd() - 0.5) * 1.6, 16.1 + rnd() * 3.2, 0.85 + rnd() * 0.45); }
+    for (i = 0; i < 8; i++) { t = i / 7; tree(-2.8 - rnd() * 3, -1 + t * 15.5, 0.85 + rnd() * 0.45); }
+    for (i = 0; i < 8; i++) { t = i / 7; tree(26.8 + rnd() * 3, -1 + t * 15.5, 0.85 + rnd() * 0.45); }
     for (i = 0; i < 26; i++) { // bushes hugging the outside of the walls
       var side = i % 4, u = rnd();
-      if (side === 0) bush(u * 24, -1.15 - rnd() * 0.5, 0.8 + rnd() * 0.7);
-      else if (side === 1) bush(u * 24, 14.65 + rnd() * 0.5, 0.8 + rnd() * 0.7);
-      else if (side === 2) bush(-1.15 - rnd() * 0.5, u * 13.5, 0.8 + rnd() * 0.7);
-      else bush(25.15 + rnd() * 0.5, u * 13.5, 0.8 + rnd() * 0.7);
+      if (side === 0) bush(u * 24, -1.15 - rnd() * 0.5, 0.75 + rnd() * 0.55);
+      else if (side === 1) bush(u * 24, 14.65 + rnd() * 0.5, 0.75 + rnd() * 0.55);
+      else if (side === 2) bush(-1.15 - rnd() * 0.5, u * 13.5, 0.75 + rnd() * 0.55);
+      else bush(25.15 + rnd() * 0.5, u * 13.5, 0.75 + rnd() * 0.55);
     }
     for (i = 0; i < 14; i++) {
       var s2 = i % 4, u2 = rnd();
-      if (s2 === 0) rock(u2 * 26 - 1, -1.9 - rnd() * 2, 0.7 + rnd());
-      else if (s2 === 1) rock(u2 * 26 - 1, 15.4 + rnd() * 2, 0.7 + rnd());
-      else if (s2 === 2) rock(-2 - rnd() * 2, u2 * 15 - 0.7, 0.7 + rnd());
-      else rock(26 + rnd() * 2, u2 * 15 - 0.7, 0.7 + rnd());
+      if (s2 === 0) rock(u2 * 26 - 1, -1.9 - rnd() * 2, 0.65 + rnd() * 0.75);
+      else if (s2 === 1) rock(u2 * 26 - 1, 15.4 + rnd() * 2, 0.65 + rnd() * 0.75);
+      else if (s2 === 2) rock(-2 - rnd() * 2, u2 * 15 - 0.7, 0.65 + rnd() * 0.75);
+      else rock(26 + rnd() * 2, u2 * 15 - 0.7, 0.65 + rnd() * 0.75);
     }
     // stepping stones south of the house
     for (i = 0; i < 6; i++) {
       var st = MeshBuilder.CreateCylinder("surStone" + (++seq),
-        { height: 0.09, diameter: 1.05, tessellation: 9 }, scene);
+        { height: 0.06, diameter: 0.55, tessellation: 9 }, scene);
       add(st, rockM, 10.2 + i * 0.75 + (rnd() - 0.5) * 0.3, 0.0, 15 + i * 0.95);
       surroundCount++;
     }
@@ -542,12 +578,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var gx = -6 + rnd() * 36, gz = -5 + rnd() * 23.5;
       if (gx > -1.4 && gx < 25.4 && gz > -1.4 && gz < 14.9) continue;
       var tuft = MeshBuilder.CreateCylinder("surTuft" + (++seq),
-        { height: 0.42, diameterTop: 0.02, diameterBottom: 0.34, tessellation: 6 }, scene);
-      add(tuft, grass2, gx, 0.12, gz); surroundCount++;
+        { height: 0.18, diameterTop: 0.015, diameterBottom: 0.18, tessellation: 6 }, scene);
+      add(tuft, grass2, gx, 0.05, gz); surroundCount++;
     }
 
-    /* ---- floor diorama: sketchbook + purple pen + eraser + glasses
-       + red mug (tea, lemon), enlarged so it reads at room scale ---- */
+    /* ---- floor diorama at REAL size (1 unit = 1m, person 1.86m):
+       sketchbook 0.32x0.23m, pen 0.15m, eraser 0.055m, glasses
+       0.14m wide, mug 0.095m tall. Small on the floor is correct. ---- */
     var cx = DIORAMA.x, cz = DIORAMA.z;
     function dbox(w, h, d, dx, py, dz, material, ry) {
       var m = MeshBuilder.CreateBox("diorama" + (++seq),
@@ -564,46 +601,46 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var teaM = mat("dioTea", 0.45, 0.26, 0.1);
     var lemonM = mat("dioLemon", 0.95, 0.82, 0.25);
     var darkM = mat("dioDark", 0.16, 0.15, 0.16);
-    dbox(1.62, 0.045, 1.14, -0.25, 0.025, 0, coverM, 0.16);       // cover
-    dbox(1.52, 0.05, 1.05, -0.25, 0.07, 0, paperM, 0.16);         // pages
+    dbox(0.32, 0.012, 0.23, -0.08, 0.006, 0, coverM, 0.16);       // cover
+    dbox(0.30, 0.014, 0.21, -0.08, 0.016, 0, paperM, 0.16);       // pages
     for (i = 0; i < 6; i++) // ruled lines on the page
-      dbox(1.28, 0.012, 0.022, -0.25, 0.1, -0.38 + i * 0.15, lineM, 0.16);
+      dbox(0.24, 0.002, 0.004, -0.08, 0.024, -0.075 + i * 0.03, lineM, 0.16);
     for (i = 0; i < 7; i++) { // spiral rings along the left edge
       var ring = MeshBuilder.CreateTorus("dioRing" + (++seq),
-        { diameter: 0.11, thickness: 0.018, tessellation: 10 }, scene);
+        { diameter: 0.018, thickness: 0.0025, tessellation: 10 }, scene);
       ring.rotation.x = Math.PI / 2;
-      add(ring, darkM, cx - 1.02, 0.07, cz - 0.45 + i * 0.15); dioramaCount++;
+      add(ring, darkM, cx - 0.245, 0.014, cz - 0.09 + i * 0.03); dioramaCount++;
     }
     var pen = MeshBuilder.CreateCylinder("dioPen" + (++seq),
-      { height: 1.05, diameter: 0.075, tessellation: 10 }, scene);
+      { height: 0.15, diameter: 0.009, tessellation: 10 }, scene);
     pen.rotation.z = Math.PI / 2; pen.rotation.y = -0.5;
-    add(pen, penM, cx + 0.15, 0.14, cz + 0.18); dioramaCount++;
+    add(pen, penM, cx + 0.02, 0.03, cz + 0.02); dioramaCount++;
     var tip = MeshBuilder.CreateCylinder("dioTip" + (++seq),
-      { height: 0.16, diameterTop: 0.012, diameterBottom: 0.07, tessellation: 10 }, scene);
+      { height: 0.025, diameterTop: 0.0015, diameterBottom: 0.008, tessellation: 10 }, scene);
     tip.rotation.z = Math.PI / 2; tip.rotation.y = -0.5;
-    add(tip, darkM, cx + 0.66, 0.14, cz - 0.08); dioramaCount++;
-    dbox(0.42, 0.13, 0.2, 0.72, 0.065, 0.52, eraserM, -0.35);     // eraser
-    dbox(0.44, 0.05, 0.22, 0.72, 0.145, 0.52, paperM, -0.35);     // eraser sleeve
-    [-0.24, 0.24].forEach(function (off) {                          // glasses
+    add(tip, darkM, cx + 0.085, 0.03, cz - 0.015); dioramaCount++;
+    dbox(0.055, 0.018, 0.025, 0.17, 0.009, 0.10, eraserM, -0.35); // eraser
+    dbox(0.057, 0.008, 0.027, 0.17, 0.022, 0.10, paperM, -0.35);  // eraser sleeve
+    [-0.032, 0.032].forEach(function (off) {                        // glasses
       var lens = MeshBuilder.CreateTorus("dioLens" + (++seq),
-        { diameter: 0.4, thickness: 0.035, tessellation: 18 }, scene);
+        { diameter: 0.052, thickness: 0.0035, tessellation: 18 }, scene);
       lens.rotation.x = Math.PI / 2;
-      add(lens, darkM, cx + 0.55 + off, 0.05, cz - 0.62); dioramaCount++;
+      add(lens, darkM, cx + 0.10 + off, 0.006, cz - 0.14); dioramaCount++;
     });
-    dbox(0.16, 0.04, 0.05, 0.55, 0.05, -0.62, darkM, 0);          // bridge
+    dbox(0.018, 0.003, 0.004, 0.10, 0.006, -0.14, darkM, 0);      // bridge
     var mug = MeshBuilder.CreateCylinder("dioMug" + (++seq),
-      { height: 0.52, diameterTop: 0.46, diameterBottom: 0.4, tessellation: 18 }, scene);
-    add(mug, mugM, cx + 1.05, 0.26, cz - 0.35); dioramaCount++;
+      { height: 0.095, diameterTop: 0.082, diameterBottom: 0.07, tessellation: 18 }, scene);
+    add(mug, mugM, cx + 0.27, 0.0475, cz - 0.07); dioramaCount++;
     var tea = MeshBuilder.CreateCylinder("dioTea" + (++seq),
-      { height: 0.03, diameter: 0.4, tessellation: 18 }, scene);
-    add(tea, teaM, cx + 1.05, 0.5, cz - 0.35); dioramaCount++;
+      { height: 0.004, diameter: 0.072, tessellation: 18 }, scene);
+    add(tea, teaM, cx + 0.27, 0.092, cz - 0.07); dioramaCount++;
     var lemon = MeshBuilder.CreateCylinder("dioLemon" + (++seq),
-      { height: 0.035, diameter: 0.2, tessellation: 14 }, scene);
+      { height: 0.005, diameter: 0.035, tessellation: 14 }, scene);
     lemon.rotation.z = 0.5;
-    add(lemon, lemonM, cx + 0.92, 0.54, cz - 0.35); dioramaCount++;
+    add(lemon, lemonM, cx + 0.245, 0.098, cz - 0.07); dioramaCount++;
     var handle = MeshBuilder.CreateTorus("dioHandle" + (++seq),
-      { diameter: 0.3, thickness: 0.055, tessellation: 14 }, scene);
-    add(handle, mugM, cx + 1.34, 0.27, cz - 0.35); dioramaCount++;
+      { diameter: 0.052, thickness: 0.008, tessellation: 14 }, scene);
+    add(handle, mugM, cx + 0.325, 0.05, cz - 0.07); dioramaCount++;
   })();
 
 
@@ -913,7 +950,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var EDIT_LABEL = { wall: "壁", window: "窓", mirror: "鏡", stairs: "階段",
     table: "テーブル", chair: "椅子", bed: "ベッド", shelf: "本棚", sofa: "ソファ" };
   var EDIT_SIZE = { wall: [2.0, 0.16, 2.4], window: [1.3, 0.18, 2.1],
-    mirror: [1.25, 0.16, 2.0], stairs: [0.95, 2.6, 2.7],
+    mirror: [1.25, 0.16, 2.0], stairs: [0.95, 3.9, 3.0],
     table: [1.4, 0.9, 0.75], chair: [0.5, 0.5, 0.9], bed: [1.1, 2.1, 0.55],
     shelf: [1.0, 0.35, 1.8], sofa: [1.9, 0.9, 0.85] };
   var editWallMat = MAT.ext.clone("editWallMat");
@@ -963,12 +1000,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       mMesh.metadata = { noReflect: true };
       root.metadata = { mirrorTex: mTex };
     } else if (type === "stairs") {
-      for (var i = 0; i < 10; i++) {
-        var sh = 0.27 * (i + 1);
-        ebox(root, 0.9, sh, 0.26, 0, sh / 2, 1.17 - 0.26 * i, MAT.stair);
+      // real stair: 15 risers x 0.20m = 3.0m floor height,
+      // tread 0.26m, total run 3.9m (was 10 x 0.27m, far too steep)
+      for (var i = 0; i < 15; i++) {
+        var sh = 0.20 * (i + 1);
+        ebox(root, 0.9, sh, 0.26, 0, sh / 2, 1.82 - 0.26 * i, MAT.stair);
       }
-      ebox(root, 0.05, 0.05, 2.9, -0.5, 1.85, 0, EMAT.dark, 0).rotation.x = -0.81; // handrail
-      ebox(root, 0.05, 0.05, 2.9, 0.5, 1.85, 0, EMAT.dark, 0).rotation.x = -0.81;
+      ebox(root, 0.05, 0.05, 4.4, -0.5, 2.35, 0, EMAT.dark, 0).rotation.x = -0.65; // handrail
+      ebox(root, 0.05, 0.05, 4.4, 0.5, 2.35, 0, EMAT.dark, 0).rotation.x = -0.65;
     } else if (type === "table") {
       ebox(root, 1.4, 0.06, 0.85, 0, 0.72, 0, EMAT.wood);
       [[-0.62, -0.35], [0.62, -0.35], [-0.62, 0.35], [0.62, 0.35]].forEach(function (p) {
@@ -1341,6 +1380,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           return transparentSides.indexOf(sd) < 0; }),
         meshCount: scene.meshes.length,
         surroundCount: surroundCount, dioramaCount: dioramaCount,
+        scale: { unit: "1m", personHeight: 1.86, room: [24, 13.5], wallHeight: WALL_H, sketchbook: [0.32, 0.23], mugHeight: 0.095 },
         fps: Math.round(engine.getFps())
       };
     },
