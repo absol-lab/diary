@@ -3,7 +3,7 @@
 // can never be masked by a stale cache. Bump ?v= when hv-world.js changes.
 var CACHE = 'hv-assets-v2';
 var ASSETS = [
-  'hv-world.js?v=457'
+  'hv-world.js?v=462'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(
