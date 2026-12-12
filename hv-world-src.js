@@ -1085,6 +1085,25 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
     editPanel.style.cssText = "display:none;position:fixed;left:10px;right:10px;bottom:88px;z-index:80;" +
       "max-height:46vh;overflow:auto;padding:8px;border-radius:14px;" +
       "border:1px solid var(--border,#8884);background:var(--card);box-shadow:0 10px 34px rgba(0,0,0,.45);";
+    // Back button INSIDE the panel: the panel overlays the bar that holds
+    // the 建物編集 toggle, so without this there is no way out of edit mode.
+    var headRow = document.createElement("div");
+    headRow.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:7px;";
+    var backBtn = document.createElement("button");
+    backBtn.type = "button";
+    backBtn.textContent = "‹ 戻る";
+    backBtn.setAttribute("aria-label", "建物編集を終わって戻る");
+    backBtn.style.cssText = btnStyle +
+      "flex:0 1 auto;padding:9px 18px;font-size:calc(var(--fs)*.95);font-weight:700;" +
+      "background:var(--accent);color:#241a10;border-color:transparent;";
+    backBtn.addEventListener("click", function () { setEditMode(false); });
+    headRow.appendChild(backBtn);
+    var headTitle = document.createElement("div");
+    headTitle.textContent = "建物編集";
+    headTitle.style.cssText = "font-size:calc(var(--fs)*.95);font-weight:700;color:var(--text);" +
+      "-webkit-touch-callout:none;user-select:none;";
+    headRow.appendChild(headTitle);
+    editPanel.appendChild(headRow);
     var tools = [["select", "選択・移動"], ["wall", "壁"], ["window", "窓"], ["stairs", "階段"],
       ["table", "テーブル"], ["chair", "椅子"], ["bed", "ベッド"], ["shelf", "本棚"], ["sofa", "ソファ"]];
     var row1 = document.createElement("div");
