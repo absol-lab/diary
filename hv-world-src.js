@@ -526,7 +526,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      walls — nothing penetrates the interior. Swap in the real GLBs
      when the files arrive; positions/scale below are the landing spots. */
   var surroundCount = 0, dioramaCount = 0;
-  var DIORAMA = { x: 19.6, z: 3.1, r: 0.42 }; // plan coords, obstacle for wander
+  var DIORAMA = { x: 19.6, z: 3.1, r: 0.58 }; // plan coords, obstacle for wander
   (function buildSurroundingsAndDiorama() {
     function P(px, pz) { return [OX - px, pz - OZ]; } // plan -> world xz
     function add(mesh, material, px, py, pz) {
@@ -611,67 +611,101 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       add(tuft, grass2, gx, 0.05, gz); surroundCount++;
     }
 
-    /* ---- floor diorama at REAL size (1 unit = 1m, person 1.86m):
-       sketchbook 0.32x0.23m, pen 0.15m, eraser 0.055m, glasses
-       0.14m wide, mug 0.095m tall. Small on the floor is correct. ---- */
-    var cx = DIORAMA.x, cz = DIORAMA.z;
-    function dbox(w, h, d, dx, py, dz, material, ry) {
-      var m = MeshBuilder.CreateBox("diorama" + (++seq),
-        { width: w, height: h, depth: d }, scene);
-      if (ry) m.rotation.y = ry;
-      add(m, material, cx + dx, py, cz + dz); dioramaCount++; return m;
-    }
-    var paperM = mat("dioPaper", 0.94, 0.92, 0.86);
-    var coverM = mat("dioCover", 0.35, 0.28, 0.55);
-    var lineM = mat("dioLine", 0.55, 0.58, 0.66);
-    var penM = mat("dioPen", 0.45, 0.25, 0.72);
-    var eraserM = mat("dioEraser", 0.92, 0.62, 0.68);
-    var mugM = mat("dioMug", 0.72, 0.16, 0.14);
-    var teaM = mat("dioTea", 0.45, 0.26, 0.1);
-    var lemonM = mat("dioLemon", 0.95, 0.82, 0.25);
-    var darkM = mat("dioDark", 0.16, 0.15, 0.16);
-    dbox(0.32, 0.012, 0.23, -0.08, 0.006, 0, coverM, 0.16);       // cover
-    dbox(0.30, 0.014, 0.21, -0.08, 0.016, 0, paperM, 0.16);       // pages
-    for (i = 0; i < 6; i++) // ruled lines on the page
-      dbox(0.24, 0.002, 0.004, -0.08, 0.024, -0.075 + i * 0.03, lineM, 0.16);
-    for (i = 0; i < 7; i++) { // spiral rings along the left edge
-      var ring = MeshBuilder.CreateTorus("dioRing" + (++seq),
-        { diameter: 0.018, thickness: 0.0025, tessellation: 10 }, scene);
-      ring.rotation.x = Math.PI / 2;
-      add(ring, darkM, cx - 0.245, 0.014, cz - 0.09 + i * 0.03); dioramaCount++;
-    }
-    var pen = MeshBuilder.CreateCylinder("dioPen" + (++seq),
-      { height: 0.15, diameter: 0.009, tessellation: 10 }, scene);
-    pen.rotation.z = Math.PI / 2; pen.rotation.y = -0.5;
-    add(pen, penM, cx + 0.02, 0.03, cz + 0.02); dioramaCount++;
-    var tip = MeshBuilder.CreateCylinder("dioTip" + (++seq),
-      { height: 0.025, diameterTop: 0.0015, diameterBottom: 0.008, tessellation: 10 }, scene);
-    tip.rotation.z = Math.PI / 2; tip.rotation.y = -0.5;
-    add(tip, darkM, cx + 0.085, 0.03, cz - 0.015); dioramaCount++;
-    dbox(0.055, 0.018, 0.025, 0.17, 0.009, 0.10, eraserM, -0.35); // eraser
-    dbox(0.057, 0.008, 0.027, 0.17, 0.022, 0.10, paperM, -0.35);  // eraser sleeve
-    [-0.032, 0.032].forEach(function (off) {                        // glasses
-      var lens = MeshBuilder.CreateTorus("dioLens" + (++seq),
-        { diameter: 0.052, thickness: 0.0035, tessellation: 18 }, scene);
-      lens.rotation.x = Math.PI / 2;
-      add(lens, darkM, cx + 0.10 + off, 0.006, cz - 0.14); dioramaCount++;
-    });
-    dbox(0.018, 0.003, 0.004, 0.10, 0.006, -0.14, darkM, 0);      // bridge
-    var mug = MeshBuilder.CreateCylinder("dioMug" + (++seq),
-      { height: 0.095, diameterTop: 0.082, diameterBottom: 0.07, tessellation: 18 }, scene);
-    add(mug, mugM, cx + 0.27, 0.0475, cz - 0.07); dioramaCount++;
-    var tea = MeshBuilder.CreateCylinder("dioTea" + (++seq),
-      { height: 0.004, diameter: 0.072, tessellation: 18 }, scene);
-    add(tea, teaM, cx + 0.27, 0.092, cz - 0.07); dioramaCount++;
-    var lemon = MeshBuilder.CreateCylinder("dioLemon" + (++seq),
-      { height: 0.005, diameter: 0.035, tessellation: 14 }, scene);
-    lemon.rotation.z = 0.5;
-    add(lemon, lemonM, cx + 0.245, 0.098, cz - 0.07); dioramaCount++;
-    var handle = MeshBuilder.CreateTorus("dioHandle" + (++seq),
-      { diameter: 0.052, thickness: 0.008, tessellation: 14 }, scene);
-    add(handle, mugM, cx + 0.325, 0.05, cz - 0.07); dioramaCount++;
+    /* floor diorama: real Sketchfab model loaded by loadProps() below */
   })();
 
+
+
+  /* Real props (v4.90): Sketchfab "Simple Things" (Andy Zarn, CC BY 4.0)
+     + "Leafy Floor" (umii, CC BY 4.0, tiled outside the walls) and
+     Poly Haven cigarette_pack / vintage_lighter / vintage_suitcase
+     (CC0), lazy-loaded from hv-props-b64.js. Each model is normalised
+     by its measured bounding box to real-world size (1 unit = 1m)
+     and grounded at y=0. */
+  var propsState = { loaded: [], error: null, leafyTiles: 0 };
+  function loadProps() {
+    var get = window.HV_PROPS_B64 ? Promise.resolve(window.HV_PROPS_B64)
+      : fetch("hv-props-b64.js?v=490").then(function (r) {
+          if (!r.ok) throw new Error("props " + r.status);
+          return r.text();
+        }).then(function (t) { (0, eval)(t); return window.HV_PROPS_B64; });
+    function importOne(b64) {
+      var bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
+      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
+    }
+    function place(res, name, targetW, px, pz, ry, py) {
+      var root = new TransformNode(name, scene);
+      res.meshes.forEach(function (m) {
+        if (!m.parent) m.parent = root;
+        m.isPickable = false; m.receiveShadows = true;
+        if (m.getTotalVertices && m.getTotalVertices() > 0) shadows.addShadowCaster(m);
+        groups["1F"].push(m);
+      });
+      res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = root; });
+      root.computeWorldMatrix(true);
+      var min = new Vector3(1e9, 1e9, 1e9), max = new Vector3(-1e9, -1e9, -1e9);
+      res.meshes.forEach(function (m) {
+        if (!m.getBoundingInfo || !m.getTotalVertices || !m.getTotalVertices()) return;
+        m.computeWorldMatrix(true);
+        var bb = m.getBoundingInfo().boundingBox;
+        min = Vector3.Minimize(min, bb.minimumWorld); max = Vector3.Maximize(max, bb.maximumWorld);
+      });
+      var w = Math.max(max.x - min.x, max.z - min.z) || 1;
+      var sc = targetW / w;
+      root.scaling.set(sc, sc, sc);
+      root.rotation.y = ry || 0;
+      // centre on (px,pz) in plan coords, bottom at py (default floor)
+      var cx = (min.x + max.x) / 2 * sc, cz = (min.z + max.z) / 2 * sc;
+      var cos = Math.cos(ry || 0), sin = Math.sin(ry || 0);
+      root.position.set((OX - px) - (cx * cos + cz * sin),
+        (py || 0) - min.y * sc,
+        (pz - OZ) - (-cx * sin + cz * cos));
+      propsState.loaded.push({ name: name, w: +(w * sc).toFixed(3),
+        h: +((max.y - min.y) * sc).toFixed(3) });
+      return root;
+    }
+    return get.then(function (all) {
+      if (!all) throw new Error("props payload");
+      var jobs = [
+        ["simple", 0.95, DIORAMA.x, DIORAMA.z, 0.3, 0],
+        ["suitcase", 1.45, 4.2, 12.35, 0.12, 0],
+        ["cigarette", 0.062, 4.05, 11.55, -0.5, 0],
+        ["lighter", 0.055, 4.32, 11.62, 0.9, 0]
+      ];
+      var chain = Promise.resolve();
+      jobs.forEach(function (j) {
+        chain = chain.then(function () {
+          return importOne(all[j[0]]).then(function (res) {
+            place(res, "prop-" + j[0], j[1], j[2], j[3], j[4], j[5]);
+            if (j[0] === "simple") dioramaCount = res.meshes.length;
+          });
+        });
+      });
+      // Leafy Floor tiles around the outside (never inside the walls)
+      chain = chain.then(function () {
+        return importOne(all.leafy).then(function (res) {
+          var spots = [];
+          [2.5, 8.5, 14.5, 20.5].forEach(function (x) { spots.push([x, -2.1]); spots.push([x, 15.6]); });
+          [3.2, 10.2].forEach(function (z) { spots.push([-2.1, z]); spots.push([26.1, z]); });
+          spots.forEach(function (sp, idx) {
+            var root = place(res, "prop-leafy-" + idx, 4.4, sp[0], sp[1], idx * 1.37, -0.06);
+            if (idx < spots.length - 1) {
+              // place() re-parents the same meshes; clone for next tile
+              res = { meshes: res.meshes.map(function (m) { return m.clone(m.name + "-t" + idx, null); }),
+                      transformNodes: [] };
+            }
+            propsState.leafyTiles++;
+          });
+          surroundCount += propsState.leafyTiles;
+        });
+      });
+      return chain;
+    }).then(function () { refreshReflectionLists(); })
+      .catch(function (e) { propsState.error = String(e && e.message || e); });
+  }
+  loadProps();
 
   /* ================= dummy person + random wandering ================= */
   var dummyRoot = new TransformNode("dummy", scene);
@@ -1033,7 +1067,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var Q_WALK_NATURAL = 1.3;
   var person2Root = new TransformNode("person2", scene);
   var person2 = {
-    x: 17.5, z: 9.5, dir: Math.random() * Math.PI * 2,
+    x: 15.6, z: 8.6, dir: Math.random() * Math.PI * 2,
     mode: "idle", modeUntil: performance.now() + 3500, goal: null,
     speedCur: 0, speedGoal: 0, cruise: 0.9, blend: 0
   };
@@ -1184,7 +1218,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      evaluation: in his rig the upper-arm local +Y runs down the
      arm and local +X points forward, so a negative local-Z
      rotation swings the arm forward/up (measured from the GLB). */
-  var fight = { phase: "none", t: 0, dur: 0, cooldownUntil: performance.now() + 6000,
+  var fight = { phase: "none", t: 0, dur: 0, cooldownUntil: performance.now() + 2500, seekAt: performance.now() + 20000,
     midX: 0, midZ: 0, axis: 0, cirDir: 1, strikeT: 9, nextStrike: 0,
     attacker: 0, clip: null, hitDone: true, hitT: 9, strikes: 0, bob: 0 };
   function fightDist() { return Math.hypot(dummy.x - person2.x, dummy.z - person2.z); }
@@ -1213,7 +1247,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function endFight(now) {
     fight.phase = "none";
-    fight.cooldownUntil = now + 40000 + Math.random() * 40000;
+    fight.cooldownUntil = now + 14000 + Math.random() * 12000; fight.seekAt = now + 30000;
     if (constNode) { constNode.rotation.x = 0; constNode.position.y = 0; }
     dummy.y = 0;
     Object.keys(qFight).forEach(function (k) { qFight[k].setWeightForAllAnimatables(0); });
@@ -1233,8 +1267,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function updateFight(dt, now) {
     if (fight.phase === "none") {
-      if (constReady && qReady && now >= fight.cooldownUntil && fightDist() < 3.2)
+      if (constReady && qReady && now >= fight.cooldownUntil && fightDist() < 4.6)
         startFight(now);
+      else if (constReady && qReady && now >= fight.seekAt && fightDist() >= 4.6) {
+        // they kept avoiding each other forever (v4.88 bug report):
+        // periodically one heads for the other so approach happens
+        fight.seekAt = now + 26000;
+        startTrip2({ x: Math.max(1.2, Math.min(22.8, dummy.x + 2.2)),
+                     z: Math.max(1.2, Math.min(12.3, dummy.z + 1.2)) });
+      }
       return;
     }
     fight.t += dt; fight.strikeT += dt; fight.hitT += dt;
@@ -1803,7 +1844,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         opaqueWallSides: ["N","S","E","W"].filter(function (sd) {
           return transparentSides.indexOf(sd) < 0; }),
         meshCount: scene.meshes.length,
-        surroundCount: surroundCount, dioramaCount: dioramaCount,
+        surroundCount: surroundCount, dioramaCount: dioramaCount, props: propsState,
         scale: { unit: "1m", personHeight: 1.86, room: [24, 13.5], wallHeight: WALL_H, sketchbook: [0.32, 0.23], mugHeight: 0.095 },
         fps: Math.round(engine.getFps())
       };
