@@ -74,6 +74,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2));
   var scene = new Scene(engine);
   scene.clearColor = new Color4(0.09, 0.075, 0.06, 1);
+  // v4.94 (Shoma approved trial): ACES tone mapping. Exposure up a
+  // little to offset ACES darkening. Weak bloom needs
+  // DefaultRenderingPipeline, which is not in the current bundle
+  // (no rebuild route on this cell) — deferred, see report.
+  scene.imageProcessingConfiguration.toneMappingEnabled = true;
+  scene.imageProcessingConfiguration.toneMappingType = 1; // ACES
+  scene.imageProcessingConfiguration.exposure = 1.7;
+  scene.imageProcessingConfiguration.contrast = 1.0;
 
   var camera = new ArcRotateCamera("cam", 2.35, 0.95, 26, new Vector3(0, 0.6, 0), scene);
   camera.lowerRadiusLimit = 0.9; // v4.92: close-up zoom for small props
@@ -99,7 +107,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   shadows.useBlurExponentialShadowMap = true;
   shadows.blurKernel = 16; shadows.bias = 0.0004; shadows.normalBias = 0.02;
   shadows.darkness = 0.22;
-  // v4.93: real interior lights with shadows. Until now the only
+  // v4.93/v4.94: interior lights with shadows. v4.94 root fix: v4.93
+  // added ~5x warm spot intensity with narrow angles, making hard
+  // circular pools on the floor (Shoma). Now wide angle (2.9rad) +
+  // high exponent soft falloff, no specular, total budget near v4.92,
+  // spots mainly carry contact shadows. Until now the only
   // shadow came from the sun and shadowsEnabled turned OFF at
   // night, so chairs/people floated with no contact shadow at all
   // (Shoma, 2026-12-13). Ceiling bare bulb + hanging industrial
@@ -115,7 +127,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var g = new ShadowGenerator(size, light);
     g.useBlurExponentialShadowMap = true;
     g.blurKernel = 12; g.bias = 0.0004; g.normalBias = 0.02;
-    g.darkness = 0.18;
+    g.darkness = 0.08;
     shadowCasters.forEach(function (m) { g.addShadowCaster(m); });
     shadowGens.push(g);
     return g;
@@ -126,17 +138,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (ll0 >= 0 && ll0 <= 2) lightLevel = ll0; } catch (e) {}
   // ceiling bare-bulb spot (bulb visual at 0,2.72,0)
   var bulbSpot = new SpotLight("bulbSpot", new Vector3(0, 2.7, 0),
-    new Vector3(0, -1, 0), 2.25, 1.1, scene);
-  bulbSpot.diffuse = new Color3(1, 0.76, 0.48);
-  bulbSpot.specular = new Color3(0.3, 0.2, 0.1);
+    new Vector3(0, -1, 0), 2.9, 3.5, scene);
+  bulbSpot.diffuse = new Color3(1, 0.84, 0.64);
+  bulbSpot.specular = new Color3(0, 0, 0);
   bulbSpot.range = 30; bulbSpot.intensity = 0;
   makeSpotShadow(bulbSpot, 2048);
   // hanging industrial lamp over the dining table (plan 7.5,6.8)
   var hangSpot = new SpotLight("hangSpot",
     new Vector3(OX - 7.5, 1.95, 6.8 - OZ), new Vector3(0, -1, 0),
-    1.9, 1.4, scene);
-  hangSpot.diffuse = new Color3(1, 0.72, 0.42);
-  hangSpot.specular = new Color3(0.3, 0.2, 0.1);
+    2.9, 3.5, scene);
+  hangSpot.diffuse = new Color3(1, 0.84, 0.64);
+  hangSpot.specular = new Color3(0, 0, 0);
   hangSpot.range = 16; hangSpot.intensity = 0;
   makeSpotShadow(hangSpot, 1024);
   var hangPoint = new PointLight("hangPoint",
@@ -147,9 +159,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var FLOOR_LAMP = { x: 21.6, z: 11.2 };
   var floorSpot = new SpotLight("floorSpot",
     new Vector3(OX - FLOOR_LAMP.x, 1.42, FLOOR_LAMP.z - OZ),
-    new Vector3(0, -1, 0), 2.3, 1.2, scene);
-  floorSpot.diffuse = new Color3(1, 0.78, 0.52);
-  floorSpot.specular = new Color3(0.3, 0.2, 0.1);
+    new Vector3(0, -1, 0), 2.9, 3.5, scene);
+  floorSpot.diffuse = new Color3(1, 0.84, 0.64);
+  floorSpot.specular = new Color3(0, 0, 0);
   floorSpot.range = 15; floorSpot.intensity = 0;
   makeSpotShadow(floorSpot, 1024);
   var floorPoint = new PointLight("floorPoint",
@@ -223,15 +235,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         new Color3(1, 0.96, 0.88), daylight);
       hemi.groundColor = mix3(new Color3(0.12, 0.1, 0.13),
         new Color3(0.45, 0.36, 0.26), daylight);
-      lamp.intensity = (0.38 + (1 - daylight) * 0.95 + twilight * 0.18) * lightLevel;
+      lamp.intensity = (0.38 + (1 - daylight) * 0.95 + twilight * 0.18) * lightLevel * 0.55; // v4.94: budget shared with shadow spots, total back near v4.92
       // v4.93 interior lights: always on while lighting is ON (the
       // room was too dark), stronger as daylight falls; slider scales all
       var lampBase = (0.55 + (1 - daylight) * 1.15 + twilight * 0.2) * lightLevel;
-      bulbSpot.intensity = lampBase * 1.5;
-      hangSpot.intensity = lampBase * 1.15;
-      hangPoint.intensity = lampBase * 0.4;
-      floorSpot.intensity = lampBase * 1.0;
-      floorPoint.intensity = lampBase * 0.38;
+      bulbSpot.intensity = lampBase * 0.5;
+      hangSpot.intensity = lampBase * 0.3;
+      hangPoint.intensity = lampBase * 0.1;
+      floorSpot.intensity = lampBase * 0.3;
+      floorPoint.intensity = lampBase * 0.1;
       scene.shadowsEnabled = true; // contact shadows day and night
     } else {
       hemi.intensity = 1.45; hemi.diffuse = new Color3(1, 1, 1);
@@ -716,8 +728,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      and grounded at y=0. */
   var propsState = { loaded: [], error: null, leafyTiles: 0 };
   var propRoots = {};
-  // v4.93 light physics: chairs/ottoman get pushed and wobble when
-  // a person bumps them, then settle back toward home (spring).
+  // v4.93 light physics, v4.94: chairs/ottoman get pushed and wobble
+  // when a person bumps them, and STAY where pushed (no spring home).
   var dynFurn = [];
   function loadProps() {
     function fetchPayload(file, globalName) {
@@ -939,17 +951,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
                      (Math.random() - 0.5) * 0.35) * dt * 3;
         }
       });
-      // spring home + friction: wobble, settle, never drift away
-      f.vx += (f.hx - f.x) * 1.6 * dt; f.vz += (f.hz - f.z) * 1.6 * dt;
+      // friction only: pushed chairs stay where they land (Shoma v4.94)
       var fr = Math.exp(-dt * 2.6);
       f.vx *= fr; f.vz *= fr; f.vrot *= Math.exp(-dt * 2.2);
-      f.vrot += (f.baseRot - f.rot) * 1.4 * dt;
       f.x += f.vx * dt; f.z += f.vz * dt; f.rot += f.vrot * dt;
       // keep inside room, cap displacement
       f.x = Math.max(0.7, Math.min(23.3, f.x));
       f.z = Math.max(0.7, Math.min(12.8, f.z));
-      var ox = f.x - f.hx, oz = f.z - f.hz, od = Math.hypot(ox, oz);
-      if (od > 0.85) { f.x = f.hx + ox / od * 0.85; f.z = f.hz + oz / od * 0.85; }
+      // no displacement cap: chairs can travel across the room
       f.root.position.set(f.basePos.x - (f.x - f.hx), f.basePos.y,
         f.basePos.z + (f.z - f.hz));
       f.root.rotation.y = f.rot;
@@ -2306,6 +2315,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ? hitObj.pickedMesh.metadata.editId : null, plan: plan };
   }
   function setEditMode(on) {
+    on = false; // v4.94: building edit entry removed (Shoma); code kept for later
     editMode = !!on;
     pickPlane.isPickable = editMode;
     pickPlane.position.y = editFloorY(floorMode === "2F" ? "2F" : "1F") + 0.01;
@@ -2823,7 +2833,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             (floorMode === "2F" ? "2F" : "1F") + "）・保存済み " + editItems.length + "点";
     }
   };
-  if (bar) {
+  if (false) { // v4.94: building edit button/panel not created
     editBtn = mkBtn("建物編集", function () { setEditMode(!editMode); }, HV_ICON.edit);
     editPanel = document.createElement("div");
     editPanel.id = "hvEditPanel";
