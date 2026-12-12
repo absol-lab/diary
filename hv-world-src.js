@@ -1,4 +1,4 @@
-// Human Voyager world — wide box room (v4.75: Constantine walk actually plays).
+// Human Voyager world — wide box room (v4.78: wall/camera root fix).
 // Shoma asked for three times the room and Kenney UI Pack Adventure
 // (CC0) applied to the app UI: one open space 24m x 13.5m (three
 // times the floor area of v4.66's 12m x 9m), four exterior walls with windows,
@@ -68,10 +68,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   scene.clearColor = new Color4(0.09, 0.075, 0.06, 1);
 
   var camera = new ArcRotateCamera("cam", 2.35, 0.95, 26, new Vector3(0, 0.6, 0), scene);
-  camera.lowerRadiusLimit = 1.2;
-  camera.upperRadiusLimit = 44;
-  camera.lowerBetaLimit = 0.15;
-  camera.upperBetaLimit = 1.48;
+  camera.lowerRadiusLimit = 3.0;
+  camera.upperRadiusLimit = 34;
+  camera.lowerBetaLimit = 0.18;
+  camera.upperBetaLimit = 1.25;
+  camera.minZ = 0.08;
+  camera.maxZ = 140;
   camera.panningSensibility = 250;
   camera.multiTouchPanAndZoom = false;
   camera.inertia = 0.85;
@@ -375,7 +377,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
 
   /* ================= wide box room ================= */
   var G = "1F", y = 0;
-  floor(G, 0, 0, 24, 13.5, y, MAT.wood);
+  var roomFloor = floor(G, 0, 0, 24, 13.5, y, MAT.wood);
+  roomFloor.metadata = { neverGhost: true };
+  MAT.wood.alpha = 1;
+  MAT.wood.transparencyMode = StandardMaterial.MATERIAL_OPAQUE;
   // four exterior walls with windows; nothing else (no furniture)
   wall(G, "x", 0, 0, 24, y, [win(3.6, 8.4, 0.8, 2.35),
     win(15.6, 20.4, 0.8, 2.35)], "N");
@@ -403,7 +408,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function refreshReflectionLists() {
     var list = scene.meshes.filter(function (m) {
-      return m.isEnabled() && !(m.metadata && m.metadata.noReflect);
+      if (!m.isEnabled() || (m.metadata && m.metadata.noReflect)) return false;
+      // Ghosted (alpha-blended) exterior walls in reflections turned
+      // the mirror/glass into a flat blue slab and made far walls
+      // look vanished. Reflections only ever see opaque geometry.
+      var mt = m.material;
+      return !mt || mt.alpha >= 0.99;
     });
     reflectionTextures.forEach(function (tex) { tex.renderList = list; });
   }
@@ -413,6 +423,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var mirrorMat = mat("mirror", 0.08, 0.1, 0.12);
   mirrorMat.reflectionTexture = mirrorTex;
   mirrorMat.specularColor = new Color3(1, 1, 1); mirrorMat.specularPower = 128;
+  mirrorMat.backFaceCulling = false;
   var mirrorFrame = box(G, "mirrorFrame", 4.85, 2.32, 0.09, 12, 1.42, 0.1,
     mat("mirrorFrame", 0.24, 0.17, 0.11));
   mirrorFrame.metadata = { noReflect: true };
@@ -1056,7 +1067,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
 
 
   /* ================= view logic ================= */
-  var FRONT_ALPHA = 0.07;
+  var FRONT_ALPHA = 0.16;
+  // Camera sanitisation (root fix for the old-game slicing bug):
+  // two-finger pan could drag the target outside/under the room and
+  // pinch could push the camera through floor, walls and the person,
+  // so the near plane sliced geometry open. The target now always
+  // stays inside the room, radius/beta stay in a range where the
+  // camera cannot go under the floor or inside a wall.
+  function sanitizeCamera() {
+    camera.target.x = Math.max(-10.5, Math.min(10.5, camera.target.x));
+    camera.target.z = Math.max(-5.6, Math.min(5.6, camera.target.z));
+    camera.target.y = Math.max(0.4, Math.min(2.2, camera.target.y));
+    camera.radius = Math.max(3.0, Math.min(34, camera.radius));
+    camera.beta = Math.max(0.18, Math.min(1.25, camera.beta));
+    if (!isFinite(camera.alpha)) camera.alpha = 2.35;
+    if (!isFinite(camera.beta)) camera.beta = 0.95;
+    if (!isFinite(camera.radius)) camera.radius = 26;
+  }
   function camPos() {
     var sb = Math.sin(camera.beta);
     return new Vector3(
@@ -1065,13 +1092,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       camera.target.z + camera.radius * sb * Math.sin(camera.alpha));
   }
   function updateWalls() {
+    sanitizeCamera();
     var cam = camPos();
     var sides = {};
+    // Ghosting is allowed ONLY when the camera is actually outside
+    // the room rectangle. Inside the room every wall stays fully
+    // opaque (previously panning inside still ghosted the far wall
+    // on whichever plane the camera had crossed, so walls vanished).
+    var camOutside = Math.abs(cam.x) > OX || Math.abs(cam.z) > OZ;
     extWalls.forEach(function (w) {
       var coord = w.axis === "x" ? cam.z : cam.x;
       var beyond = w.dir > 0 ? coord > w.plane : coord < w.plane;
       var visible = floorMode === "both" || floorMode === w.group;
-      var ghost = wallMode === "auto" && beyond && visible;
+      var ghost = wallMode === "auto" && camOutside && beyond && visible;
       if (ghost) sides[w.side] = true;
       w.material.alpha = ghost ? FRONT_ALPHA : (w.glass ? glassBaseAlpha : 1);
       w.material.transparencyMode = (ghost || w.glass)
@@ -1139,6 +1172,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         editMode: editMode, editTool: editTool, editCount: editItems.length, editSelected: editSel,
         dummy: window.HVWorld.getDummy(),
         transparentSides: transparentSides.slice(),
+        floorAlpha: MAT.wood.alpha,
+        opaqueWallSides: ["N","S","E","W"].filter(function (sd) {
+          return transparentSides.indexOf(sd) < 0; }),
         meshCount: scene.meshes.length,
         fps: Math.round(engine.getFps())
       };
