@@ -1,4 +1,4 @@
-// Human Voyager world — wide box room (v4.68).
+// Human Voyager world — wide box room (v4.69).
 // Shoma asked for three times the room and Kenney UI Pack Adventure
 // (CC0) applied to the app UI: one open space 24m x 13.5m (three
 // times the floor area of v4.66's 12m x 9m), four exterior walls with windows,
@@ -19,6 +19,9 @@ import { Plane } from "@babylonjs/core/Maths/math.plane";
 import "@babylonjs/core/Culling/ray";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { PointLight } from "@babylonjs/core/Lights/pointLight";
+import { MirrorTexture } from "@babylonjs/core/Materials/Textures/mirrorTexture";
+import { FresnelParameters } from "@babylonjs/core/Materials/fresnelParameters";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
@@ -46,6 +49,15 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
     "width:100%;height:100%;display:block;border-radius:10px;touch-action:none;outline:none;";
   canvas.setAttribute("aria-label", "部屋（ドラッグで回転）");
   wrap.appendChild(canvas);
+  var envChip = document.createElement("div");
+  envChip.id = "hvEnvChip";
+  envChip.setAttribute("aria-label", "現在の時刻と取手の気温・湿度");
+  envChip.style.cssText = "position:absolute;left:10px;top:10px;z-index:5;pointer-events:none;" +
+    "padding:7px 10px;border-radius:10px;background:rgba(20,16,12,.58);color:#fff8ec;" +
+    "font-size:13px;line-height:1.35;font-variant-numeric:tabular-nums;white-space:pre-line;" +
+    "box-shadow:0 4px 16px rgba(0,0,0,.25);-webkit-touch-callout:none;user-select:none;";
+  envChip.textContent = "--:--:--\n取手 気温・湿度を取得中";
+  wrap.appendChild(envChip);
 
   var engine = new Engine(canvas, true, { antialias: true, stencil: false });
   engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2));
@@ -72,21 +84,146 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   sun.intensity = 0.75;
   var shadows = new ShadowGenerator(1024, sun);
   shadows.useBlurExponentialShadowMap = true;
+  var lamp = new PointLight("roomLamp", new Vector3(0, 2.72, 0), scene);
+  lamp.diffuse = new Color3(1, 0.72, 0.42);
+  lamp.specular = new Color3(0.35, 0.22, 0.12);
+  lamp.range = 34; lamp.intensity = 0;
+  var bulbMat = null;
+  var glassBaseAlpha = 0.35;
+  var envOverrideMinutes = null;
+  var weather = { status: "loading", temperature: null, humidity: null,
+    cloudCover: null, weatherCode: null, observedAt: null, fetchedAt: null };
+  try {
+    var cachedWeather = JSON.parse(localStorage.getItem("hvWeather1") || "null");
+    if (cachedWeather && cachedWeather.temperature != null) {
+      weather = cachedWeather; weather.status = "cached";
+    }
+  } catch (e) {}
+  var envState = { time: null, minutes: null, sunElevationDeg: null,
+    sunAzimuthDeg: null, daylight: null, weather: weather };
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+  function smoothstep(a, b, v) {
+    var t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t);
+  }
+  function mix3(a, b, t) {
+    return new Color3(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t,
+      a.b + (b.b - a.b) * t);
+  }
+  function pad2(v) { return (v < 10 ? "0" : "") + v; }
+  function updateEnvironment() {
+    var now = new Date();
+    var minutes = envOverrideMinutes == null
+      ? now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60
+      : envOverrideMinutes;
+    var shownMinutes = ((Math.floor(minutes) % 1440) + 1440) % 1440;
+    var timeText = pad2(Math.floor(shownMinutes / 60)) + ":" +
+      pad2(shownMinutes % 60) + ":" +
+      (envOverrideMinutes == null ? pad2(now.getSeconds()) : "00");
+    // Approximate solar position for Toride (latitude 35.9): date gives
+    // declination, local clock time gives hour angle. Enough for the
+    // room light to follow morning / noon / dusk / night continuously.
+    var start = new Date(now.getFullYear(), 0, 0);
+    var dayOfYear = Math.floor((now - start) / 86400000);
+    var decl = -23.44 * Math.cos((360 / 365) * (dayOfYear + 10) * Math.PI / 180);
+    var lat = 35.9 * Math.PI / 180, dec = decl * Math.PI / 180;
+    var hourAngle = (minutes / 60 - 12) * 15 * Math.PI / 180;
+    var sinElev = Math.sin(lat) * Math.sin(dec) +
+      Math.cos(lat) * Math.cos(dec) * Math.cos(hourAngle);
+    var elev = Math.asin(Math.max(-1, Math.min(1, sinElev)));
+    var azim = Math.atan2(Math.sin(hourAngle),
+      Math.cos(hourAngle) * Math.sin(lat) - Math.tan(dec) * Math.cos(lat)) + Math.PI;
+    var daylight = smoothstep(-7, 14, elev * 180 / Math.PI);
+    var twilight = clamp01(1 - Math.abs(elev * 180 / Math.PI + 1) / 9);
+    var cloud = weather.cloudCover == null ? 0.35 : clamp01(weather.cloudCover / 100);
+    var east = Math.sin(azim) * Math.cos(elev);
+    var north = Math.cos(azim) * Math.cos(elev);
+    var up = Math.max(0.04, Math.sin(elev));
+    // Plan east is world -x (mirrored plan), north is world -z.
+    var sunVec = new Vector3(-east, up, -north).normalize();
+    sun.position.copyFrom(sunVec.scale(34));
+    sun.direction.copyFrom(sunVec.scale(-1));
+    if (lightOn) {
+      sun.intensity = daylight * (0.95 - cloud * 0.45);
+      sun.diffuse = mix3(new Color3(1, 0.48, 0.22), new Color3(1, 0.96, 0.88),
+        smoothstep(0, 28, elev * 180 / Math.PI));
+      hemi.intensity = 0.2 + daylight * (0.72 - cloud * 0.2);
+      hemi.diffuse = mix3(new Color3(0.34, 0.42, 0.66),
+        new Color3(1, 0.96, 0.88), daylight);
+      hemi.groundColor = mix3(new Color3(0.12, 0.1, 0.13),
+        new Color3(0.45, 0.36, 0.26), daylight);
+      lamp.intensity = (1 - daylight) * 1.25 + twilight * 0.18;
+      scene.shadowsEnabled = daylight > 0.03;
+    } else {
+      hemi.intensity = 1.45; hemi.diffuse = new Color3(1, 1, 1);
+      hemi.groundColor = new Color3(0.55, 0.5, 0.45);
+      sun.intensity = 0; lamp.intensity = 0; scene.shadowsEnabled = false;
+    }
+    if (bulbMat) {
+      var glow = lightOn ? clamp01((1 - daylight) + twilight * 0.35) : 0;
+      bulbMat.emissiveColor = new Color3(glow, glow * 0.62, glow * 0.28);
+    }
+    var sky = mix3(new Color3(0.025, 0.04, 0.09),
+      new Color3(0.52, 0.72, 0.9), daylight);
+    sky = mix3(sky, new Color3(0.98, 0.48, 0.24), twilight * 0.42);
+    sky = mix3(sky, new Color3(0.48, 0.52, 0.56), cloud * daylight * 0.38);
+    scene.clearColor = new Color4(sky.r, sky.g, sky.b, 1);
+    // Humid air fogs the glass a little; dry air clears it.
+    glassBaseAlpha = weather.humidity == null ? 0.35
+      : 0.24 + clamp01((weather.humidity - 35) / 65) * 0.24;
+    var weatherText = weather.temperature == null
+      ? "取手 気温・湿度を取得中"
+      : "取手 " + weather.temperature.toFixed(1) + "°C・湿度" +
+        Math.round(weather.humidity) + "%" +
+        (weather.status === "cached" ? "（前回値）" : "");
+    envChip.textContent = timeText + "\n" + weatherText;
+    envState = { time: timeText, minutes: +minutes.toFixed(2),
+      sunElevationDeg: +(elev * 180 / Math.PI).toFixed(2),
+      sunAzimuthDeg: +(azim * 180 / Math.PI).toFixed(2),
+      daylight: +daylight.toFixed(3), twilight: +twilight.toFixed(3),
+      cloudCover: weather.cloudCover, glassAlpha: +glassBaseAlpha.toFixed(3),
+      lightOn: lightOn, weather: weather };
+    return envState;
+  }
+  var weatherFetchBusy = false;
+  function fetchWeather() {
+    if (weatherFetchBusy || typeof fetch !== "function") return Promise.resolve(weather);
+    weatherFetchBusy = true;
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=35.895&longitude=140.064" +
+      "&current=temperature_2m,relative_humidity_2m,cloud_cover,weather_code,is_day" +
+      "&timezone=Asia%2FTokyo";
+    return fetch(url).then(function (res) {
+      if (!res.ok) throw new Error("weather " + res.status);
+      return res.json();
+    }).then(function (data) {
+      var c = data && data.current;
+      if (!c || c.temperature_2m == null || c.relative_humidity_2m == null) {
+        throw new Error("weather payload");
+      }
+      weather = { status: "live", temperature: +c.temperature_2m,
+        humidity: +c.relative_humidity_2m,
+        cloudCover: c.cloud_cover == null ? null : +c.cloud_cover,
+        weatherCode: c.weather_code == null ? null : +c.weather_code,
+        isDay: c.is_day == null ? null : !!c.is_day,
+        observedAt: c.time || null, fetchedAt: new Date().toISOString(),
+        place: "取手", source: "Open-Meteo" };
+      try { localStorage.setItem("hvWeather1", JSON.stringify(weather)); } catch (e) {}
+      updateEnvironment(); updateWalls();
+      return weather;
+    }).catch(function () {
+      if (weather.temperature == null) weather.status = "unavailable";
+      else weather.status = "cached";
+      updateEnvironment();
+      return weather;
+    }).then(function (w) { weatherFetchBusy = false; return w; });
+  }
   // Lighting ON/OFF restored from the old room: ON = sun + shadows +
   // warm ambient (dramatic), OFF = flat bright ambient, no shadows.
   var lightOn = true;
   try { lightOn = localStorage.getItem("hvLight") !== "off"; } catch (e) {}
   function applyLighting() {
-    if (lightOn) {
-      hemi.intensity = 0.85; hemi.diffuse = new Color3(1, 0.96, 0.88);
-      sun.intensity = 0.75; scene.shadowsEnabled = true;
-    } else {
-      hemi.intensity = 1.45; hemi.diffuse = new Color3(1, 1, 1);
-      sun.intensity = 0; scene.shadowsEnabled = false;
-    }
     try { localStorage.setItem("hvLight", lightOn ? "on" : "off"); } catch (e) {}
+    updateEnvironment();
   }
-  applyLighting();
 
   function mat(name, r, g, b) {
     var m = new StandardMaterial(name, scene);
@@ -112,6 +249,12 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   };
   MAT.glass.alpha = 0.35;
   MAT.glass.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
+  MAT.glass.diffuseColor = new Color3(0.62, 0.78, 0.88);
+  MAT.glass.specularColor = new Color3(0.9, 0.95, 1);
+  MAT.glass.specularPower = 96;
+  MAT.glass.reflectionFresnelParameters = new FresnelParameters();
+  MAT.glass.reflectionFresnelParameters.bias = 0.08;
+  MAT.glass.reflectionFresnelParameters.power = 2;
   // Real photo textures (Poly Haven CC0, 512px embedded): wood floor
   // and painted plaster walls. Diffuse colour stays near-white so the
   // photo itself carries the colour.
@@ -227,6 +370,64 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   wall(G, "x", 13.5, 0, 24, y, [win(8.0, 16.0, 0.45, 2.45)], "S");
   wall(G, "z", 0, 0, 13.5, y, [win(4.6, 8.9, 0.8, 2.35)], "W");
   wall(G, "z", 24, 0, 13.5, y, [win(4.6, 8.9, 0.8, 2.35)], "E");
+
+  // Ceiling bulb: visible source for the warm night light.
+  bulbMat = mat("bulb", 0.92, 0.82, 0.62);
+  var bulb = MeshBuilder.CreateSphere("ceilingBulb",
+    { diameter: 0.34, segments: 18 }, scene);
+  bulb.position.set(0, 2.72, 0); bulb.material = bulbMat; bulb.isPickable = false;
+  groups["1F"].push(bulb);
+  var cord = MeshBuilder.CreateCylinder("bulbCord",
+    { height: 0.3, diameter: 0.025, tessellation: 8 }, scene);
+  cord.position.set(0, 2.92, 0); cord.material = MAT.dummy; cord.isPickable = false;
+  groups["1F"].push(cord);
+
+  /* ================= mirror + glass reflections ================= */
+  var reflectionTextures = [];
+  function registerReflection(tex) {
+    tex.refreshRate = 2; // every second frame: live, but phone-friendly
+    reflectionTextures.push(tex);
+    return tex;
+  }
+  function refreshReflectionLists() {
+    var list = scene.meshes.filter(function (m) {
+      return m.isEnabled() && !(m.metadata && m.metadata.noReflect);
+    });
+    reflectionTextures.forEach(function (tex) { tex.renderList = list; });
+  }
+  // Large framed mirror on the north wall, between the two windows.
+  var mirrorTex = registerReflection(new MirrorTexture("wallMirror", 512, scene, true));
+  mirrorTex.mirrorPlane = new Plane(0, 0, -1, -(OZ - 0.13)); // normal into the mirror
+  var mirrorMat = mat("mirror", 0.08, 0.1, 0.12);
+  mirrorMat.reflectionTexture = mirrorTex;
+  mirrorMat.specularColor = new Color3(1, 1, 1); mirrorMat.specularPower = 128;
+  var mirrorFrame = box(G, "mirrorFrame", 4.85, 2.32, 0.09, 12, 1.42, 0.1,
+    mat("mirrorFrame", 0.24, 0.17, 0.11));
+  mirrorFrame.metadata = { noReflect: true };
+  var wallMirror = MeshBuilder.CreatePlane("wallMirrorMesh",
+    { width: 4.55, height: 2.05 }, scene);
+  wallMirror.position.set(0, 1.42, -OZ + 0.16);
+  wallMirror.rotation.y = Math.PI; // plane normal -z -> face into the room (+z)
+  wallMirror.material = mirrorMat; wallMirror.isPickable = false;
+  wallMirror.metadata = { noReflect: true };
+  groups["1F"].push(wallMirror);
+  // One planar reflection per exterior wall orientation for its glass.
+  var glassReflection = {
+    N: registerReflection(new MirrorTexture("glassNorth", 256, scene, true)),
+    S: registerReflection(new MirrorTexture("glassSouth", 256, scene, true)),
+    W: registerReflection(new MirrorTexture("glassWest", 256, scene, true)),
+    E: registerReflection(new MirrorTexture("glassEast", 256, scene, true))
+  };
+  glassReflection.N.mirrorPlane = new Plane(0, 0, -1, -OZ);
+  glassReflection.S.mirrorPlane = new Plane(0, 0, 1, -OZ);
+  glassReflection.W.mirrorPlane = new Plane(1, 0, 0, -OX);
+  glassReflection.E.mirrorPlane = new Plane(-1, 0, 0, -OX);
+  extWalls.forEach(function (w) {
+    if (!w.glass) return;
+    w.material.reflectionTexture = glassReflection[w.side];
+    w.mesh.metadata = { noReflect: true };
+  });
+  MAT.glass.reflectionTexture = mirrorTex; // edit-mode window units
 
   /* ================= dummy person + random wandering ================= */
   var dummyRoot = new TransformNode("dummy", scene);
@@ -386,9 +587,10 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   var editMode = false, editTool = "select", editItems = [], editSel = null;
   var syncEditPanel = function () {};
   var editSeq = 0, editUndo = [], editDrag = null, editTap = null;
-  var EDIT_LABEL = { wall: "壁", window: "窓", stairs: "階段", table: "テーブル",
-    chair: "椅子", bed: "ベッド", shelf: "本棚", sofa: "ソファ" };
-  var EDIT_SIZE = { wall: [2.0, 0.16, 2.4], window: [1.3, 0.18, 2.1], stairs: [0.95, 2.6, 2.7],
+  var EDIT_LABEL = { wall: "壁", window: "窓", mirror: "鏡", stairs: "階段",
+    table: "テーブル", chair: "椅子", bed: "ベッド", shelf: "本棚", sofa: "ソファ" };
+  var EDIT_SIZE = { wall: [2.0, 0.16, 2.4], window: [1.3, 0.18, 2.1],
+    mirror: [1.25, 0.16, 2.0], stairs: [0.95, 2.6, 2.7],
     table: [1.4, 0.9, 0.75], chair: [0.5, 0.5, 0.9], bed: [1.1, 2.1, 0.55],
     shelf: [1.0, 0.35, 1.8], sofa: [1.9, 0.9, 0.85] };
   var EMAT = {
@@ -418,8 +620,21 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
       ebox(root, 0.05, 1.15, 0.05, 0, 1.45, 0, EMAT.frame);
       ebox(root, 1.15, 0.05, 0.05, 0, 1.45, 0, EMAT.frame);
       var gl = ebox(root, 1.12, 1.12, 0.02, 0, 1.45, 0, MAT.glass);
-      gl.isPickable = true;
+      gl.isPickable = true; gl.metadata = { noReflect: true };
       ebox(root, 1.2, 0.85, 0.08, 0, 0.425, 0, EMAT.wall); // wall below sill
+    } else if (type === "mirror") {
+      ebox(root, 1.25, 2.0, 0.07, 0, 1.25, 0, EMAT.frame);
+      var mTex = registerReflection(new MirrorTexture(
+        "editMirror" + (++seq), 256, scene, true));
+      var mMat = mat("editMirrorMat" + seq, 0.08, 0.1, 0.12);
+      mMat.reflectionTexture = mTex;
+      mMat.specularColor = new Color3(1, 1, 1); mMat.specularPower = 128;
+      var mMesh = MeshBuilder.CreatePlane("editMirrorMesh" + seq,
+        { width: 1.08, height: 1.82 }, scene);
+      mMesh.position.set(0, 1.25, 0.045); mMesh.rotation.y = Math.PI;
+      mMesh.material = mMat; mMesh.parent = root; mMesh.isPickable = true;
+      mMesh.metadata = { noReflect: true };
+      root.metadata = { mirrorTex: mTex };
     } else if (type === "stairs") {
       for (var i = 0; i < 10; i++) {
         var sh = 0.27 * (i + 1);
@@ -472,6 +687,22 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
     rec.root.position.set(OX - rec.x, editFloorY(rec.floor), rec.z - OZ);
     rec.root.rotation.y = rec.rot;
     rec.root.setEnabled(floorMode === "both" || floorMode === rec.floor);
+    var tex = rec.root.metadata && rec.root.metadata.mirrorTex;
+    if (tex) {
+      var nx = Math.sin(rec.rot), nz = Math.cos(rec.rot);
+      var px = rec.root.position.x + nx * 0.045;
+      var pz = rec.root.position.z + nz * 0.045;
+      tex.mirrorPlane = new Plane(-nx, 0, -nz, nx * px + nz * pz); // normal into the mirror
+    }
+    refreshReflectionLists();
+  }
+  function disposeEditRoot(root) {
+    var tex = root.metadata && root.metadata.mirrorTex;
+    if (tex) {
+      reflectionTextures = reflectionTextures.filter(function (t) { return t !== tex; });
+      tex.dispose();
+    }
+    root.dispose();
   }
   function tagEditMeshes(rec) {
     rec.root.getChildMeshes().forEach(function (m) {
@@ -492,7 +723,7 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
     if (editUndo.length > 40) editUndo.shift();
   }
   function clearEditObjects() {
-    editItems.forEach(function (r) { r.root.dispose(); });
+    editItems.forEach(function (r) { disposeEditRoot(r.root); });
     editItems = []; editSel = null;
   }
   function restoreEdit(json) {
@@ -641,7 +872,7 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   function deleteSelected() {
     var r = editSel ? findEdit(editSel) : null; if (!r) return;
     editPushUndo();
-    r.root.dispose();
+    disposeEditRoot(r.root);
     editItems = editItems.filter(function (x) { return x.id !== r.id; });
     editSel = null; editSave(); updateEditHighlight();
   }
@@ -690,7 +921,7 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
       var visible = floorMode === "both" || floorMode === w.group;
       var ghost = wallMode === "auto" && beyond && visible;
       if (ghost) sides[w.side] = true;
-      w.material.alpha = ghost ? FRONT_ALPHA : (w.glass ? 0.35 : 1);
+      w.material.alpha = ghost ? FRONT_ALPHA : (w.glass ? glassBaseAlpha : 1);
       w.material.transparencyMode = (ghost || w.glass)
         ? StandardMaterial.MATERIAL_ALPHABLEND : StandardMaterial.MATERIAL_OPAQUE;
       w.material.disableDepthWrite = ghost;
@@ -738,7 +969,7 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
   function rad(d) { return d * Math.PI / 180; }
   var HOME_CAM = { alpha: 2.35, beta: 0.95, radius: 26 };
   window.HVWorld = {
-    version: "wide-box-room-v468",
+    version: "wide-box-room-v469",
     engine: "babylon-9.36.0",
     rooms: ["center", "north", "northWest", "northEast", "west", "east",
       "southWest", "southEast", "south"],
@@ -750,6 +981,9 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
           radius: +camera.radius.toFixed(2),
           position: { x: +p.x.toFixed(2), y: +p.y.toFixed(2), z: +p.z.toFixed(2) } },
         wallMode: wallMode, floorMode: floorMode, camMode: camMode, lightOn: lightOn,
+        environment: envState,
+        reflections: { textures: reflectionTextures.length,
+          mirror: true, glassSides: Object.keys(glassReflection) },
         editMode: editMode, editTool: editTool, editCount: editItems.length, editSelected: editSel,
         dummy: window.HVWorld.getDummy(),
         transparentSides: transparentSides.slice(),
@@ -786,6 +1020,13 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
       pickTarget(room); return window.HVWorld.getDummy();
     },
     setDummySpeed: function (v) { dummy.speed = v; return dummy.speed; },
+    getEnvironment: function () { return updateEnvironment(); },
+    setTimeOverride: function (minutes) {
+      envOverrideMinutes = minutes == null ? null : +minutes;
+      updateEnvironment(); updateWalls();
+      return window.HVWorld.getState();
+    },
+    refreshWeather: function () { return fetchWeather(); },
     setLighting: function (on) {
       lightOn = !!on; applyLighting(); syncButtons();
       return window.HVWorld.getState();
@@ -826,6 +1067,8 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
       if (cmd.type === "resetCamera") return window.HVWorld.resetCamera();
       if (cmd.type === "setCamMode") return window.HVWorld.setCamMode(cmd.mode);
       if (cmd.type === "setLighting") return window.HVWorld.setLighting(cmd.on);
+      if (cmd.type === "getEnvironment") return window.HVWorld.getEnvironment();
+      if (cmd.type === "setTimeOverride") return window.HVWorld.setTimeOverride(cmd.minutes);
       if (cmd.type === "setDummyTarget") return window.HVWorld.setDummyTarget(cmd.room);
       throw new Error("unknown command: " + cmd.type);
     }
@@ -918,7 +1161,8 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
       "-webkit-touch-callout:none;user-select:none;";
     headRow.appendChild(headTitle);
     editPanel.appendChild(headRow);
-    var tools = [["select", "選択・移動"], ["wall", "壁"], ["window", "窓"], ["stairs", "階段"],
+    var tools = [["select", "選択・移動"], ["wall", "壁"], ["window", "窓"],
+      ["mirror", "鏡"], ["stairs", "階段"],
       ["table", "テーブル"], ["chair", "椅子"], ["bed", "ベッド"], ["shelf", "本棚"], ["sofa", "ソファ"]];
     var row1 = document.createElement("div");
     row1.style.cssText = "display:flex;flex-wrap:wrap;gap:5px;";
@@ -1007,9 +1251,15 @@ import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
       camera.target.z += (tz - camera.target.z) * 0.08;
     }
     updateWalls();
+    refreshReflectionLists();
     scene.render();
   });
   resize();
   applyFloor();
+  applyLighting();
   updateWalls();
+  refreshReflectionLists();
+  fetchWeather();
+  setInterval(function () { updateEnvironment(); updateWalls(); }, 1000);
+  setInterval(fetchWeather, 10 * 60 * 1000);
 })();
