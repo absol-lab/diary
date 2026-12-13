@@ -332,7 +332,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   bulbSpot.diffuse = new Color3(1, 0.84, 0.64);
   bulbSpot.specular = new Color3(0, 0, 0);
   bulbSpot.range = 22; bulbSpot.intensity = 0;
-  makeSpotShadow(bulbSpot, 768);
+  makeSpotShadow(bulbSpot, 512);
   // hanging industrial lamp over the living table (plan 10.0,8.6)
   var hangSpot = new SpotLight("hangSpot",
     new Vector3(OX - 10.0, 1.95, 8.6 - OZ), new Vector3(0, -1, 0),
@@ -340,7 +340,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   hangSpot.diffuse = new Color3(1, 0.84, 0.64);
   hangSpot.specular = new Color3(0, 0, 0);
   hangSpot.range = 14; hangSpot.intensity = 0;
-  makeSpotShadow(hangSpot, 768);
+  makeSpotShadow(hangSpot, 512);
   // floor lamp (Kenney Lamp Round Floor, CC0) by the armchair, plan 5.75,6.95
   var FLOOR_LAMP = { x: 5.75, z: 6.95 };
   var floorSpot = new SpotLight("floorSpot",
@@ -349,34 +349,50 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   floorSpot.diffuse = new Color3(1, 0.84, 0.64);
   floorSpot.specular = new Color3(0, 0, 0);
   floorSpot.range = 15; floorSpot.intensity = 0;
-  makeSpotShadow(floorSpot, 768);
-  // red corridor: one warm-red point at the middle bare bulb
+  makeSpotShadow(floorSpot, 512);
+  // v5.07 (Shoma: shadows on everything, no exceptions): the
+  // corridor / atelier / kitchen lights used to be shadowless
+  // PointLights, so people and furniture in those rooms floated
+  // with no contact shadow. They are ceiling lights, so each is
+  // now a wide downward SpotLight (soft angular falloff, no hard
+  // round pool) with its own 512 shadow map.
+  // red corridor: one warm-red spot at the middle bare bulb
   // (plan 7.5,5.9); the three bulb visuals glow emissive
-  var corridorPoint = new PointLight("corridorPoint",
-    new Vector3(OX - 7.5, 2.4, 5.9 - OZ), scene);
-  corridorPoint.diffuse = new Color3(1, 0.52, 0.38);
-  corridorPoint.specular = new Color3(0, 0, 0);
-  corridorPoint.range = 15; corridorPoint.intensity = 0;
-  // atelier point between the two bare bulbs (plan 19,9.4)
-  var atelierPoint = new PointLight("atelierPoint",
-    new Vector3(OX - 19, 2.6, 9.4 - OZ), scene);
-  atelierPoint.diffuse = new Color3(1, 0.88, 0.72);
-  atelierPoint.specular = new Color3(0, 0, 0);
-  atelierPoint.range = 19; atelierPoint.intensity = 0;
-  // kitchen pendant point (plan 10.8,13.2)
-  var kitchenPoint = new PointLight("kitchenPoint",
-    new Vector3(OX - 10.8, 2.42, 13.2 - OZ), scene);
-  kitchenPoint.diffuse = new Color3(1, 0.84, 0.64);
-  kitchenPoint.specular = new Color3(0, 0, 0);
-  kitchenPoint.range = 11; kitchenPoint.intensity = 0;
+  var corridorSpot = new SpotLight("corridorSpot",
+    new Vector3(OX - 7.5, 2.4, 5.9 - OZ), new Vector3(0, -1, 0),
+    2.55, 1.4, scene);
+  corridorSpot.diffuse = new Color3(1, 0.52, 0.38);
+  corridorSpot.specular = new Color3(0, 0, 0);
+  corridorSpot.range = 16; corridorSpot.intensity = 0;
+  makeSpotShadow(corridorSpot, 512);
+  // atelier spot between the two bare bulbs (plan 19,9.4)
+  var atelierSpot = new SpotLight("atelierSpot",
+    new Vector3(OX - 19, 2.6, 9.4 - OZ), new Vector3(0, -1, 0),
+    2.55, 1.4, scene);
+  atelierSpot.diffuse = new Color3(1, 0.88, 0.72);
+  atelierSpot.specular = new Color3(0, 0, 0);
+  atelierSpot.range = 18; atelierSpot.intensity = 0;
+  makeSpotShadow(atelierSpot, 512);
+  // kitchen pendant spot (plan 10.8,13.2)
+  var kitchenSpot = new SpotLight("kitchenSpot",
+    new Vector3(OX - 10.8, 2.42, 13.2 - OZ), new Vector3(0, -1, 0),
+    2.45, 1.4, scene);
+  kitchenSpot.diffuse = new Color3(1, 0.84, 0.64);
+  kitchenSpot.specular = new Color3(0, 0, 0);
+  kitchenSpot.range = 12; kitchenSpot.intensity = 0;
+  makeSpotShadow(kitchenSpot, 512);
   // bonfire point light in the camp lot (plan 28,9): bright, warm,
-  // soft distance falloff, no shadow map (lightweight; sun shadows
-  // and bloom settings are unchanged, per Shoma).
+  // soft distance falloff. v5.07: it now casts real shadows
+  // (cube shadow map, 512/face) so every chair, person, stone
+  // and log around the fire throws a shadow outward. Range is
+  // long so the falloff never cuts in a visible circle.
   var bonfirePoint = new PointLight("bonfirePoint",
     new Vector3(OX - CAMP.cx, 1.05, CAMP.cz - OZ), scene);
   bonfirePoint.diffuse = new Color3(1, 0.52, 0.2);
   bonfirePoint.specular = new Color3(0, 0, 0);
-  bonfirePoint.range = 19; bonfirePoint.intensity = bonfireBaseIntensity;
+  bonfirePoint.range = 28; bonfirePoint.intensity = bonfireBaseIntensity;
+  bonfirePoint.shadowMinZ = 0.25; bonfirePoint.shadowMaxZ = 28;
+  makeSpotShadow(bonfirePoint, 512);
   function applyLightAdjust() {
     function tint(base) {
       var cool = [0.7, 0.84, 1], warm = [1, 0.6, 0.36], t = lightTemp;
@@ -387,9 +403,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     var lamp = tint([1, 0.84, 0.64]);
     bulbSpot.diffuse = lamp; hangSpot.diffuse = lamp;
-    floorSpot.diffuse = lamp; kitchenPoint.diffuse = lamp;
-    atelierPoint.diffuse = tint([1, 0.88, 0.72]);
-    corridorPoint.diffuse = tint([1, 0.52, 0.38]);
+    floorSpot.diffuse = lamp; kitchenSpot.diffuse = lamp;
+    atelierSpot.diffuse = tint([1, 0.88, 0.72]);
+    corridorSpot.diffuse = tint([1, 0.52, 0.38]);
     // darkness 0 = deepest shadow; slider only lightens it, and
     // the floor is capped so shadows never vanish entirely
     var dk = (1 - shadowStrength) * 0.55;
@@ -467,15 +483,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // v5.04: rooms nobody has been in for minutes dim down
       var lf = (typeof lifeState !== "undefined" && lifeState)
         ? lifeState.lampFactor : null;
-      // shadow-casting spots carry the room; shadowless points/hemi
-      // are only fill, otherwise they wash contact shadows out
+      // every interior light casts shadows now (v5.07); hemi is
+      // the only shadowless fill and stays dim so it cannot wash
+      // contact shadows out
       bulbSpot.intensity = lampBase * 1.15 * (lf ? lf.living : 1);
       hangSpot.intensity = lampBase * 0.8 * (lf ? lf.living : 1);
       floorSpot.intensity = lampBase * 0.7 * (lf ? lf.living : 1);
-      corridorPoint.intensity = lampBase * 0.22 * (lf ? lf.corridor : 1);
-      atelierPoint.intensity = lampBase * 0.24 * (lf ? lf.atelier : 1);
-      kitchenPoint.intensity = lampBase * 0.18 * (lf ? lf.kitchen : 1);
-      bonfireBaseIntensity = (2.5 + (1 - daylight) * 1.7) *
+      corridorSpot.intensity = lampBase * 0.6 * (lf ? lf.corridor : 1);
+      atelierSpot.intensity = lampBase * 0.65 * (lf ? lf.atelier : 1);
+      kitchenSpot.intensity = lampBase * 0.55 * (lf ? lf.kitchen : 1);
+      bonfireBaseIntensity = (2.3 + (1 - daylight) * 1.55) *
         Math.max(0.35, lightLevel);
       bonfirePoint.intensity = bonfireBaseIntensity;
       scene.shadowsEnabled = true; // contact shadows day and night
@@ -484,8 +501,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       hemi.groundColor = new Color3(0.55, 0.5, 0.45);
       sun.intensity = 0; scene.shadowsEnabled = false;
       bulbSpot.intensity = 0; hangSpot.intensity = 0;
-      floorSpot.intensity = 0; corridorPoint.intensity = 0;
-      atelierPoint.intensity = 0; kitchenPoint.intensity = 0;
+      floorSpot.intensity = 0; corridorSpot.intensity = 0;
+      atelierSpot.intensity = 0; kitchenSpot.intensity = 0;
       bonfireBaseIntensity = 1.6; bonfirePoint.intensity = 1.6;
     }
     if (typeof bulbMats !== "undefined") {
@@ -1896,6 +1913,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               ? box(group, "winBar", 0.06, h, 0.09, fa, y + s.lo + h / 2, fixed, fm)
               : box(group, "winBar", 0.09, h, 0.06, fixed, y + s.lo + h / 2, fa, fm);
             fmesh.metadata = { noReflect: true };
+            addCaster(fmesh); fmesh.freezeWorldMatrix();
             extWalls.push({ mesh: fmesh, material: fm, side: side, plane: plane,
               axis: axis, dir: dir, glass: true, group: group, bld: opt.bld || "main" });
           }
@@ -1905,6 +1923,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               ? box(group, "winBar", len, 0.06, 0.09, mid, y + 1.55, fixed, tm)
               : box(group, "winBar", 0.09, 0.06, len, fixed, y + 1.55, mid, tm);
             tmesh.metadata = { noReflect: true };
+            addCaster(tmesh); tmesh.freezeWorldMatrix();
             extWalls.push({ mesh: tmesh, material: tm, side: side, plane: plane,
               axis: axis, dir: dir, glass: true, group: group, bld: opt.bld || "main" });
           }
@@ -1985,8 +2004,36 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var stoneM = mat("campStone", 0.52, 0.5, 0.46);
     var logM = mat("campLog", 0.3, 0.19, 0.11);
     var charM = mat("campChar", 0.08, 0.06, 0.05);
-    fcyl("campGravel", 3.7, 0.035, CAMP.cx, 0.018, CAMP.cz, ashM);
-    fcyl("campAshPit", 1.75, 0.07, CAMP.cx, 0.045, CAMP.cz, charM);
+    // v5.07: ash/gravel discs get a jittered, irregular rim --
+    // the old perfect cylinders had a hard circular edge that
+    // read as a round pool of light cut off mid-ground (Shoma).
+    // (An alpha-gradient plane was tried first and rendered as a
+    // black square in this material setup, so geometry it is.)
+    function ashDisc(name, size, y, material, seed) {
+      var p = MeshBuilder.CreateDisc(name + (++seq),
+        { radius: size / 2, tessellation: 56 }, scene);
+      var pos = p.getVerticesData("position");
+      for (var i = 0; i < pos.length / 3; i++) {
+        var vx = pos[i * 3], vy = pos[i * 3 + 1];
+        var r = Math.hypot(vx, vy);
+        if (r > size * 0.49) {
+          var a = Math.atan2(vy, vx);
+          var k = 0.8 + 0.2 * Math.abs(Math.sin(a * 3 + seed) *
+            Math.cos(a * 5 - seed));
+          pos[i * 3] = vx * k; pos[i * 3 + 1] = vy * k;
+        }
+      }
+      p.setVerticesData("position", pos);
+      p.rotation.x = Math.PI / 2;
+      p.position.set(OX - CAMP.cx, y, CAMP.cz - OZ);
+      p.material = material; p.isPickable = false;
+      p.receiveShadows = true;
+      p.metadata = { neverGhost: true, noReflect: true };
+      groups["1F"].push(p); p.freezeWorldMatrix();
+      return p;
+    }
+    ashDisc("campGravel", 5.4, 0.02, ashM, 1.7);
+    ashDisc("campAshPit", 2.5, 0.035, charM, 4.2);
     for (var si = 0; si < 14; si++) {
       var sa = si * Math.PI * 2 / 14;
       var stone = MeshBuilder.CreateSphere("campStone" + (++seq),
@@ -2375,6 +2422,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var mirrorFrame = box(G, "mirrorFrame", 1.5, 1.25, 0.06, 11, 1.45, 6.68,
     mat("mirrorFrame", 0.24, 0.17, 0.11));
   mirrorFrame.metadata = { noReflect: true };
+  addCaster(mirrorFrame); mirrorFrame.freezeWorldMatrix();
   var wallMirror = MeshBuilder.CreatePlane("wallMirrorMesh",
     { width: 1.4, height: 1.15 }, scene);
   wallMirror.position.set(OX - 11, 1.45, 6.6 - OZ + 0.13);
@@ -2433,10 +2481,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var w = P(px, pz); mesh.position.set(w[0], py, w[1]);
       mesh.material = material; mesh.isPickable = false;
       mesh.receiveShadows = true;
-      // outside only: seen directly through glass, never needed in
-      // reflections or the shadow map -- excluding ~260 meshes from
-      // those extra passes is the main v4.92 lightweight fix
+      // outside only: never needed in reflections, but v5.07
+      // (Shoma: shadows on everything) trees/bushes/rocks cast
+      // real shadows too -- they merge by material+zone first,
+      // so the shadow pass only draws the merged meshes
       mesh.metadata = { neverGhost: true, noReflect: true, mergeStatic: true };
+      addCaster(mesh);
       groups["1F"].push(mesh);
       mesh.freezeWorldMatrix();
       return mesh;
@@ -2582,9 +2632,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         if (!m.parent) m.parent = root;
         m.isPickable = false; m.receiveShadows = true;
         if (isLeafy) m.metadata = { neverGhost: true, noReflect: true };
-        // Leafy tiles are ~47k verts each x12: casting shadows and
-        // reflecting them multiplied that cost several times over
-        if (!isLeafy && !tiny && m.getTotalVertices && m.getTotalVertices() > 0)
+        // Leafy tiles are ~47k verts each x12 of flat ground
+        // foliage: casting them multiplied shadow-pass cost for
+        // noise, so the carpet stays a receiver. Everything else,
+        // tiny props included, casts (v5.07).
+        if (!isLeafy && m.getTotalVertices && m.getTotalVertices() > 0)
           addCaster(m);
         groups["1F"].push(m);
       });
@@ -4191,6 +4243,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       m.position.set(sign * 0.085, 0, cover ? 0.004 : -0.004);
       m.material = cover ? coverM : pageM;
       m.isPickable = false; m.parent = pivot;
+      m.receiveShadows = true; addCaster(m);
       if (cover) bookHalves.push({ pivot: pivot, sign: sign });
       else bookHalves.push({ pivot: pivot, sign: sign, page: true });
       return pivot;
@@ -4208,6 +4261,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       fp.position.set(0.0825, 0, z);
       fp.material = pageM; fp.isPickable = false;
       fp.parent = pivot;
+      fp.receiveShadows = true; addCaster(fp);
       flipPages.push({ pivot: pivot, mesh: fp, side: "right", z: z });
     });
   })();
@@ -7789,6 +7843,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         addCaster(merged);
       } else {
         merged.metadata = { neverGhost: true, noReflect: true };
+        list.forEach(function (m) {
+          shadowGens.forEach(function (g) { g.removeShadowCaster(m); });
+          var ci = shadowCasters.indexOf(m);
+          if (ci >= 0) shadowCasters.splice(ci, 1);
+        });
+        addCaster(merged);
       }
       groups["1F"].push(merged);
       merged.freezeWorldMatrix();
@@ -7798,7 +7858,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   scene.meshes.forEach(function (m) {
     if (m.isWorldMatrixFrozen) m.doNotSyncBoundingInfo = true;
   });
-  var SPOT_SHADOW_RADIUS = { bulbSpot: 10, hangSpot: 8, floorSpot: 8 };
+  var SPOT_SHADOW_RADIUS = { bulbSpot: 10, hangSpot: 8, floorSpot: 8,
+    corridorSpot: 9, atelierSpot: 10, kitchenSpot: 7,
+    bonfirePoint: 12 };
   function refreshShadowCasterLists() {
     shadowGens.forEach(function (g) {
       var light = g.getLight();
