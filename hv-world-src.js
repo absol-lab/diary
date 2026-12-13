@@ -367,7 +367,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   makeSpotShadow(corridorSpot, 512);
   // atelier spot between the two bare bulbs (plan 19,9.4)
   var atelierSpot = new SpotLight("atelierSpot",
-    new Vector3(OX - 19, 2.6, 9.4 - OZ), new Vector3(0, -1, 0),
+    new Vector3(OX - 19, 3.35, 9.4 - OZ), new Vector3(0, -1, 0),
     2.55, 1.4, scene);
   atelierSpot.diffuse = new Color3(1, 0.88, 0.72);
   atelierSpot.specular = new Color3(0, 0, 0);
@@ -742,11 +742,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     ["x", 11.2, 13, 16, [win(13.5, 15.5, 0.85, 2.25)], "S", "bridge"],
     // atelier exterior (whitewashed brick, 3.0m)
     ["z", 16, 3, 15, [win(4.2, 8.6, 0.8, 2.5), doorOp(10.5),
-      win(11.5, 13.5, 0.8, 2.5)], "W", "atelier", "atelierWall"],
+      win(11.5, 13.5, 0.8, 2.5)], "W", "atelier", "atelierWall", 3.6],
     ["z", 22, 3, 15, [win(3.6, 7.8, 0.8, 2.5), doorOp(9.0),
-      win(10.0, 13.0, 0.8, 2.5)], "E", "atelier", "atelierWall"],
-    ["x", 3, 16, 22, [win(17, 21, 1.0, 2.6)], "N", "atelier", "atelierWall"],
-    ["x", 15, 16, 22, [doorOp(19.0), win(20.2, 21.6, 0.9, 2.3)], "S", "atelier", "atelierWall"],
+      win(10.0, 13.0, 0.8, 2.5)], "E", "atelier", "atelierWall", 3.6],
+    ["x", 3, 16, 22, [win(17, 21, 1.0, 2.6)], "N", "atelier", "atelierWall", 3.6],
+    ["x", 15, 16, 22, [doorOp(19.0), win(20.2, 21.6, 0.9, 2.3)], "S", "atelier", "atelierWall", 3.6],
     // camp lot walls (brick, 2.2m): west side is the atelier east
     // wall above, plus corner fillers north/south of the atelier
     ["x", 2, 22, 34, [], "N", "camp", "campWall", CAMP.wallH],
@@ -1986,6 +1986,109 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     wall(G, r[0], r[1], r[2], r[3], y, r[4], r[5],
       { bld: r[6], mat: r[7] ? MAT[r[7]] : null, h: r[8] || (r[5] ? WALL_H : 2.55) });
   });
+  // v5.08 floor-plan decisions (the decidable undecided points):
+  // atelier ceiling 3.6m with exposed beams (north window stays
+  // the main daylight), secret-room entrance is a sliding
+  // bookshelf door on the living-room side. 2F use stays undecided.
+  (function atelierBeams() {
+    for (var bz = 4.2; bz <= 14.01; bz += 1.96)
+      fbox("atelierBeam", 6.0, 0.18, 0.14, 19, 3.48, bz, MAT.woodDark);
+    fbox("atelierRidge", 0.16, 0.2, 12.0, 19, 3.56, 9, MAT.woodDark);
+  })();
+  var secretDoor = { node: null, open: 0, x: 5.38, z: 8.0 };
+  (function buildSecretDoor() {
+    var node = new TransformNode("secretBookshelfDoor", scene);
+    node.position.set(OX - secretDoor.x, 0, secretDoor.z - OZ);
+    secretDoor.node = node;
+    function part(w, h, d, lx, ly, lz, material) {
+      var m = MeshBuilder.CreateBox("secretDoorPart" + (++seq),
+        { width: w, height: h, depth: d }, scene);
+      m.position.set(lx, ly, lz);
+      m.material = material; m.isPickable = false;
+      m.receiveShadows = true; addCaster(m);
+      m.parent = node;
+      return m;
+    }
+    // frame: depth x 0.26, width z 0.98, height 2.12
+    part(0.26, 2.12, 0.05, 0, 1.06, -0.465, MAT.woodDark);
+    part(0.26, 2.12, 0.05, 0, 1.06, 0.465, MAT.woodDark);
+    part(0.26, 0.05, 0.98, 0, 2.095, 0, MAT.woodDark);
+    part(0.26, 0.08, 0.98, 0, 0.04, 0, MAT.woodDark);
+    part(0.03, 2.12, 0.98, -0.115, 1.06, 0, MAT.woodMid); // back panel
+    var spineCols = [[0.42,0.12,0.14],[0.16,0.24,0.36],[0.2,0.32,0.2],
+      [0.55,0.42,0.2],[0.3,0.2,0.36],[0.62,0.55,0.42],[0.14,0.14,0.16]];
+    for (var sh = 0; sh < 4; sh++) {
+      var sy = 0.14 + sh * 0.5;
+      part(0.24, 0.035, 0.9, 0, sy, 0, MAT.woodDark);
+      var zz = -0.42;
+      var bi = 0;
+      while (zz < 0.38) {
+        var bw = 0.035 + ((sh * 7 + bi * 3) % 4) * 0.012;
+        var bh = 0.3 + ((sh + bi) % 3) * 0.045;
+        var col = spineCols[(sh * 3 + bi) % spineCols.length];
+        part(0.17, bh, bw, 0.01, sy + 0.02 + bh / 2, zz + bw / 2,
+          mat("spine" + sh + "_" + bi, col[0], col[1], col[2]));
+        zz += bw + 0.006; bi++;
+      }
+    }
+  })();
+  function updateSecretDoor(dt) {
+    if (!secretDoor.node) return;
+    var near = false;
+    var folks = [person3];
+    if (typeof person4 !== "undefined" && person4) folks.push(person4);
+    if (typeof person5 !== "undefined" && person5) folks.push(person5);
+    folks.forEach(function (p) {
+      if (Math.hypot(p.x - secretDoor.x, p.z - secretDoor.z) < 1.35)
+        near = true;
+    });
+    var goal = near ? 1 : 0;
+    var prev = secretDoor.open;
+    secretDoor.open += Math.max(-dt * 1.4,
+      Math.min(dt * 1.4, goal - secretDoor.open));
+    if (secretDoor.open !== prev) {
+      // slides south along the living-room wall (plan +z)
+      secretDoor.node.position.z =
+        secretDoor.z - OZ + secretDoor.open * 1.02;
+      if (prev === 0 && secretDoor.open > 0)
+        sePlay("wood", secretDoor.x, secretDoor.z, 0.35, 400);
+    }
+  }
+  // ---- world SE (v5.08): real CC0 samples via window.HVSE
+  // (index.html), gain by distance from the camera target.
+  function sePlay(kind, px, pz, base, minGapMs) {
+    if (!window.HVSE) return;
+    var tx = OX - camera.target.x, tz = camera.target.z + OZ;
+    var d = Math.hypot(px - tx, pz - tz);
+    var gain = (base == null ? 0.6 : base) /
+      (1 + Math.max(0, d - 3) * 0.22);
+    if (gain < 0.015) return;
+    window.HVSE.play(kind, gain, minGapMs || 0);
+  }
+  var seStepAcc = {};
+  function updateFootsteps(dt) {
+    var folks = [["person3", person3]];
+    if (typeof person4 !== "undefined" && person4)
+      folks.push(["person4", person4]);
+    if (typeof person5 !== "undefined" && person5)
+      folks.push(["person5", person5]);
+    folks.forEach(function (e) {
+      var key = e[0], p = e[1];
+      var st = seStepAcc[key] || (seStepAcc[key] =
+        { x: p.x, z: p.z, acc: 0 });
+      var moved = Math.hypot(p.x - st.x, p.z - st.z);
+      st.x = p.x; st.z = p.z;
+      if (moved > 0.5) { st.acc = 0; return; } // teleport/launch
+      if ((p.speedCur || 0) < 0.25 || p._air) return;
+      st.acc += moved;
+      if (st.acc >= 0.72) { // one stride
+        st.acc = 0;
+        var gravel = p.x > 22 || p.x < 2 || p.z < 2 || p.z > 15;
+        sePlay(gravel ? "stepGravel" : "stepWood",
+          p.x, p.z, 0.5, 90);
+      }
+    });
+  }
   // Camp lot ground, bonfire and 10 radial chairs (v5.05).
   (function buildCamp() {
     var dirtM = mat("campDirt", 1, 1, 1);
@@ -2850,6 +2953,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           f.vrot += ((dx * (p.speedCur ? Math.sin(p.dir) : 0) -
                       dz * (p.speedCur ? Math.cos(p.dir) : 0)) * 0.6 +
                      (Math.random() - 0.5) * 0.35) * dt * 3;
+          if (f.wob < 0.01 && push > 0.9)
+            sePlay("wood", f.x, f.z, 0.4, 350);
           f.wob = Math.min(0.06, f.wob + push * dt * 0.05); // impact wobble
         }
       });
@@ -3020,6 +3125,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             if (it.kind === "ball") it.vy = Math.max(it.vy, 0.9);
             it.rest = false;
             physLog("bump", it.name);
+            sePlay("generic", it.x, it.z, 0.35, 140);
           }
         });
         var groundY = supportTopAt(it.x, it.z, it.y) + it.halfH;
@@ -3034,8 +3140,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               it.vy = -it.vy * 0.38;
               it.vx *= 0.75; it.vz *= 0.75;
               physLog("bounce", it.name);
+              sePlay(it.kind === "can" ? "generic" : "wood",
+                it.x, it.z, Math.min(0.8, -it.vy * 0.25), 90);
             } else {
-              if (it.vy < -0.5) physLog("land", it.name);
+              if (it.vy < -0.5) { physLog("land", it.name);
+              sePlay("soft", it.x, it.z, 0.4, 90); }
               it.vy = 0;
             }
           }
@@ -4275,7 +4384,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function loadPerson5() {
     var getB64 = window.HV_PERSON5_B64 ? Promise.resolve(window.HV_PERSON5_B64)
-      : fetch("hv-person5-b64.js?v=505").then(function (r) {
+      : fetch("hv-person5-b64.js?v=508").then(function (r) {
           if (!r.ok) throw new Error("person5 " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_PERSON5_B64; });
@@ -4973,6 +5082,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         a.y = 0;
         if (a.vy < -2.3 && !a.bounced) {
           a.bounced = true; a.vy = -a.vy * 0.28;
+          sePlay("hitHeavy", p.x, p.z, 0.55, 120);
           a.vx *= 0.55; a.vz *= 0.55;
         } else {
           p._air = null; p._down = 0.9; p._kb = null;
@@ -5374,6 +5484,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           citH.vx = -citH.vx * 0.3; citH.vz = -citH.vz * 0.3;
           citH.vy = Math.max(citH.vy, 1.0);
           physLog("cushion-hit", def.key);
+          sePlay("soft", def.p.x, def.p.z, 0.7, 80);
         }
       }
       if (citH && citH.thrownBy && !citH.held && citH.rest &&
@@ -5406,6 +5517,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         } else {
         var power = fight.clip === "DropKick" ? 36
           : fight.clip === "Kick_Right" ? 17 : 9;
+        sePlay(fight.clip === "DropKick" ? "hitHeavy" : "hit",
+          def.p.x, def.p.z, fight.clip === "DropKick" ? 0.95 : 0.75, 60);
         fight.hitPower = power;
         var ddx = def.p.x - atk.p.x, ddz = def.p.z - atk.p.z;
         var dd = Math.hypot(ddx, ddz) || 1;
@@ -7038,7 +7151,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         houseConstantines: window.HVWorld.getHouseConstantines(),
         meshCount: scene.meshes.length, personCam: PERSON_CAM[personCamIdx % PERSON_CAM.length], shadowGens: shadowGens.length, casters: shadowCasters.length,
         surroundCount: surroundCount, dioramaCount: dioramaCount, props: propsState,
-        scale: { unit: "1m", personHeight: 1.86, site: [34, 18], mainHouse: [11, 13], atelier: [6, 12], camp: [12, 14], wallHeight: WALL_H, interiorWallHeight: 2.55, campWallHeight: CAMP.wallH },
+        scale: { unit: "1m", personHeight: 1.86, site: [34, 18], mainHouse: [11, 13], atelier: [6, 12], camp: [12, 14], wallHeight: WALL_H, interiorWallHeight: 2.55, campWallHeight: CAMP.wallH, atelierCeiling: 3.6 },
+        secretDoorOpen: +secretDoor.open.toFixed(2),
+        se: window.HVSE ? window.HVSE.getState() : null,
         fps: Math.round(engine.getFps())
       };
     },
@@ -7928,6 +8043,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     updatePerson5(dt, now);
     lifeUpdateActivities(dt, now);
     updateDynFurn(dt);
+    updateSecretDoor(dt);
+    updateFootsteps(dt);
     updatePhysics(dt, now);
     updateFight(dt, now);
     updateHouseConstantines(dt, now);
