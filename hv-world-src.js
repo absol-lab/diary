@@ -106,7 +106,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   sun.intensity = 0.32;
   var shadows = new ShadowGenerator(1024, sun);
   shadows.usePercentageCloserFiltering = true;
-  shadows.filteringQuality = ShadowGenerator.QUALITY_HIGH;
+  shadows.filteringQuality = ShadowGenerator.QUALITY_MEDIUM; // v4.99 lightweight: fewer PCF taps, shadow stays clear
   shadows.bias = 0.0004; shadows.normalBias = 0.02;
   // v4.98 shadow root fix (Shoma: no shadows at noon, light 200%):
   // darkness 0.22 + blur 16 + strong shadowless fill (hemi + point
@@ -140,7 +140,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // missing shadows was the 2.9rad cone: the 1024 shadow map
     // covered ~44m, so a person was ~9 texels and blur ate it.
     g.usePercentageCloserFiltering = true;
-    g.filteringQuality = ShadowGenerator.QUALITY_HIGH;
+    g.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
     g.bias = 0.0004; g.normalBias = 0.02;
     g.darkness = 0;
     shadowCasters.forEach(function (m) { g.addShadowCaster(m); });
@@ -163,7 +163,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   bulbSpot.diffuse = new Color3(1, 0.84, 0.64);
   bulbSpot.specular = new Color3(0, 0, 0);
   bulbSpot.range = 22; bulbSpot.intensity = 0;
-  makeSpotShadow(bulbSpot, 1024);
+  makeSpotShadow(bulbSpot, 768);
   // hanging industrial lamp over the living table (plan 10.0,8.6)
   var hangSpot = new SpotLight("hangSpot",
     new Vector3(OX - 10.0, 1.95, 8.6 - OZ), new Vector3(0, -1, 0),
@@ -171,7 +171,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   hangSpot.diffuse = new Color3(1, 0.84, 0.64);
   hangSpot.specular = new Color3(0, 0, 0);
   hangSpot.range = 14; hangSpot.intensity = 0;
-  makeSpotShadow(hangSpot, 1024);
+  makeSpotShadow(hangSpot, 768);
   // floor lamp (Kenney Lamp Round Floor, CC0) by the armchair, plan 5.75,6.95
   var FLOOR_LAMP = { x: 5.75, z: 6.95 };
   var floorSpot = new SpotLight("floorSpot",
@@ -180,7 +180,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   floorSpot.diffuse = new Color3(1, 0.84, 0.64);
   floorSpot.specular = new Color3(0, 0, 0);
   floorSpot.range = 15; floorSpot.intensity = 0;
-  makeSpotShadow(floorSpot, 1024);
+  makeSpotShadow(floorSpot, 768);
   // red corridor: one warm-red point at the middle bare bulb
   // (plan 7.5,5.9); the three bulb visuals glow emissive
   var corridorPoint = new PointLight("corridorPoint",
@@ -1158,7 +1158,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // v4.95 lightweight: the house has ~2x the meshes of the box
     // room, and five reflection targets re-render the scene; glass
     // reflections update every 8th frame, the mirror every 4th
-    tex.refreshRate = tex.name === "wallMirror" ? 4 : 8;
+    tex.refreshRate = tex.name === "wallMirror" ? 6 : 12; // v4.99 lightweight
     reflectionTextures.push(tex);
     return tex;
   }
@@ -1174,7 +1174,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     reflectionTextures.forEach(function (tex) { tex.renderList = list; });
   }
   // Large framed mirror on the north wall, between the two windows.
-  var mirrorTex = registerReflection(new MirrorTexture("wallMirror", 256, scene, true));
+  var mirrorTex = registerReflection(new MirrorTexture("wallMirror", 192, scene, true));
   mirrorTex.mirrorPlane = new Plane(0, 0, -1, -(6.6 - OZ + 0.13)); // living north wall
   var mirrorMat = mat("mirror", 0.08, 0.1, 0.12);
   mirrorMat.reflectionTexture = mirrorTex;
@@ -1247,7 +1247,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // outside only: seen directly through glass, never needed in
       // reflections or the shadow map -- excluding ~260 meshes from
       // those extra passes is the main v4.92 lightweight fix
-      mesh.metadata = { neverGhost: true, noReflect: true };
+      mesh.metadata = { neverGhost: true, noReflect: true, mergeStatic: true };
       groups["1F"].push(mesh);
       mesh.freezeWorldMatrix();
       return mesh;
@@ -2827,6 +2827,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         res.skeletons[0].bones.forEach(function (b) {
           p5Bones[b.name] = b;
           p5Rest[b.name] = b.rotationQuaternion ? b.rotationQuaternion.clone() : null;
+          // v4.99 rig root fix: glTF bones are linked to transform
+          // nodes, and skeleton.prepare() copies node matrices over
+          // the bones every frame, erasing manual bone rotation
+          // (Shoma on device: rigging not working). Unlink so the
+          // bone rotations we set actually skin the mesh.
+          if (b.linkTransformNode) b.linkTransformNode(null);
         });
       }
       p5Node.scaling.set(scale, scale, scale);
@@ -2899,24 +2905,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var U = new Vector3(0, 1, 0);
     function rot(bone, axis, ang) {
       if (bone && Math.abs(ang) > 0.0001) {
-        bone.setAxisAngle(axis, ang, Space.WORLD, p5Mesh);
+        bone.rotate(axis, ang, Space.WORLD, p5Mesh); // v4.99 rig fix: setAxisAngle SET the absolute rotation (rest pose lost, limbs barely moved on device); rotate() increments from the rest pose reset above
       }
     }
-    rot(B.spine, L, torsoZ * 0.55);
-    rot(B.chest, L, torsoZ * 0.45);
+    // v4.99: pose convention is "negative = forward", and rotating
+    // about +L by a negative angle swung limbs BACK/up on device
+    // verification, so lateral-axis angles are applied negated.
+    rot(B.spine, L, -torsoZ * 0.55);
+    rot(B.chest, L, -torsoZ * 0.45);
     rot(B.chest, U, torsoY);
     rot(B.hips, F, torsoX);
-    rot(B.head, L, headZ);
+    rot(B.head, L, -headZ);
     rot(B.head, U, headY);
     // arms: rest offset brings A-pose arms down; swing about lateral
-    rot(B.upperArmL, F, -0.2); rot(B.upperArmL, L, armL);
-    rot(B.upperArmR, F, 0.2); rot(B.upperArmR, L, armR);
-    rot(B.forearmL, L, armL * 0.3 - g * 0.55 - dig * 0.3);
-    rot(B.forearmR, L, armR * 0.3 - g * 0.55 - dig * 0.3);
-    rot(B.thighL, L, legL);
-    rot(B.thighR, L, legR);
-    rot(B.shinL, L, b * 0.35 * (0.5 - 0.5 * Math.cos(p.phase)) + dig * 0.15);
-    rot(B.shinR, L, b * 0.35 * (0.5 + 0.5 * Math.cos(p.phase)) + dig * 0.15);
+    rot(B.upperArmL, F, 0.55); rot(B.upperArmL, L, -armL);
+    rot(B.upperArmR, F, -0.55); rot(B.upperArmR, L, -armR);
+    rot(B.forearmL, L, -(armL * 0.3 - g * 0.55 - dig * 0.3));
+    rot(B.forearmR, L, -(armR * 0.3 - g * 0.55 - dig * 0.3));
+    rot(B.thighL, L, -legL);
+    rot(B.thighR, L, -legR);
+    rot(B.shinL, L, -(b * 0.35 * (0.5 - 0.5 * Math.cos(p.phase)) + dig * 0.15));
+    rot(B.shinR, L, -(b * 0.35 * (0.5 + 0.5 * Math.cos(p.phase)) + dig * 0.15));
   }
   function startTrip5(goal) {
     person5.cruise = 0.74 + Math.random() * 0.32;
@@ -3732,7 +3741,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { x: 12.6, z: 14.6, tx: 9.2, tz: 11.9 }   // kitchen
   ];
   function setFloorMode(mode) { floorMode = mode; applyFloor(); updateWalls(); }
+  var personCamIdx = 0;
+  var PERSON_CAM = ["dummy", "person2", "person3", "person4", "person5"];
+  function personCamTarget() {
+    var k = PERSON_CAM[personCamIdx % PERSON_CAM.length];
+    var p = k === "dummy" ? dummy : k === "person2" ? person2 :
+      k === "person3" ? person3 : k === "person4" ? person4 : person5;
+    return { key: k, x: p.x, y: (p.y || 0) + 1.25, z: p.z };
+  }
   function setCamMode(mode) {
+    // v4.99 (Shoma): pressing the person button again cycles the
+    // target through all five people in order
+    if (mode === "person" && camMode === "person") {
+      personCamIdx = (personCamIdx + 1) % PERSON_CAM.length;
+    }
     camMode = mode;
     if (mode === "doll") {
       setFloorMode("both");
@@ -3811,7 +3833,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         physics: physState(), physEvents: physEvents.slice(-12),
         opaqueWallSides: ["N","S","E","W"].filter(function (sd) {
           return transparentSides.indexOf(sd) < 0; }),
-        meshCount: scene.meshes.length,
+        meshCount: scene.meshes.length, personCam: PERSON_CAM[personCamIdx % PERSON_CAM.length], shadowGens: shadowGens.length, casters: shadowCasters.length,
         surroundCount: surroundCount, dioramaCount: dioramaCount, props: propsState,
         scale: { unit: "1m", personHeight: 1.86, site: [26, 18], mainHouse: [11, 13], atelier: [6, 12], wallHeight: WALL_H, interiorWallHeight: 2.55 },
         fps: Math.round(engine.getFps())
@@ -4285,6 +4307,35 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   window.addEventListener("resize", resize);
   window.addEventListener("orientationchange", function () { setTimeout(resize, 200); });
 
+  /* v4.99 lightweight (Shoma: heavy): merge static surroundings
+     (~260 meshes, few materials) into one mesh per material.
+     Draw calls were the main cost: 1089 meshes total, each drawn
+     in the main pass plus shadow/reflection passes. */
+  (function mergeStaticMeshes() {
+    var byMat = {};
+    scene.meshes.slice().forEach(function (m) {
+      if (!m.metadata || !m.metadata.mergeStatic || !m.material) return;
+      if (m.getTotalVertices && m.getTotalVertices() === 0) return;
+      var k = m.material.uniqueId;
+      (byMat[k] = byMat[k] || []).push(m);
+    });
+    Object.keys(byMat).forEach(function (k) {
+      var list = byMat[k];
+      if (list.length < 2) return;
+      var merged = Mesh.MergeMeshes(list, true, true, undefined, false, false);
+      if (!merged) return;
+      merged.isPickable = false;
+      merged.receiveShadows = true;
+      merged.metadata = { neverGhost: true, noReflect: true };
+      groups["1F"].push(merged);
+      merged.freezeWorldMatrix();
+    });
+  })();
+  // static meshes: skip bounding-info sync each frame
+  scene.meshes.forEach(function (m) {
+    if (m.isWorldMatrixFrozen) m.doNotSyncBoundingInfo = true;
+  });
+
   var lastT = performance.now();
   var frameNo = 0;
   engine.runRenderLoop(function () {
@@ -4313,7 +4364,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         m.maxSimultaneousLights = 8;
     });
     if (camMode === "person") {
-      var tx = OX - dummy.x, ty = dummy.y + 1.25, tz = dummy.z - OZ;
+      var pct = personCamTarget();
+      var tx = OX - pct.x, ty = pct.y, tz = pct.z - OZ;
       var k = 1 - Math.exp(-dt * 4.5); // frame-rate independent
       camera.target.x += (tx - camera.target.x) * k;
       camera.target.y += (ty - camera.target.y) * k;
