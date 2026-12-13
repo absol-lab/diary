@@ -637,7 +637,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { x1: 8.65, z1: 13.3, x2: 9.25, z2: 14.5, top: 0.9 },  // kitchen counter W
     { x1: 17.6, z1: 9.9, x2: 20.4, z2: 11.2, top: 0.86 },  // atelier work table
     { x1: 3.05, z1: 6.95, x2: 4.15, z2: 7.65, top: 0.74 }, // secret table
-    { x1: 2.3, z1: 10.2, x2: 3.7, z2: 10.9, top: 0.75 }    // study desk
+    { x1: 2.3, z1: 10.2, x2: 3.7, z2: 10.9, top: 0.75 },   // study desk
+    { x1: 6.2, z1: 10.1, x2: 7.6, z2: 11.0, top: 0.55 }  // living sofa seat
   ];
 
   // extra materials for the house (mat() caps simultaneous lights at 8:
@@ -1680,8 +1681,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     tube.material = mat("tubeMat", 0.85, 0.82, 0.78);
     tube.rotation.z = Math.PI / 2;
     addPhysItem("paintTube", tube, 18.6, 0.03, 7.9, 0.06, 0.024, "can");
+    var cushion = MeshBuilder.CreateBox("throwCushion",
+      { width: 0.42, height: 0.14, depth: 0.42 }, scene);
+    cushion.material = mat("cushionMat", 0.55, 0.16, 0.18);
+    var cit = addPhysItem("cushion", cushion, 6.55, 0.62, 10.55,
+      0.24, 0.07, "cushion");
+    cit.held = false; cit.thrownBy = null; cit.resetAt = 0;
     physItems.forEach(syncPhysMesh);
   })();
+  function cushionItem() {
+    return physItems.filter(function (i) { return i.name === "cushion"; })[0];
+  }
   function syncPhysMesh(it) {
     it.mesh.position.set(OX - it.x, it.y, it.z - OZ);
     if (it.kind === "ball" || it.kind === "can") {
@@ -1729,8 +1739,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
     }
     physItems.forEach(function (it) {
+      if (it.held) { syncPhysMesh(it); return; }
+      // thrown cushion quietly returns home after resting
+      if (it.name === "cushion" && it.rest && it.resetAt &&
+          now >= it.resetAt) {
+        it.x = it.home.x; it.y = it.home.y; it.z = it.home.z;
+        it.vx = it.vy = it.vz = 0; it.ax = it.az = 0;
+        it.thrownBy = null; it.resetAt = 0; it.rest = true;
+        physLog("cushion-reset", it.name);
+      }
       // people knock floor-level items
-      if (it.y < 1.0) people.forEach(function (p) {
+      if (it.y < 1.0 && !it.thrownBy) people.forEach(function (p) {
         var dx = it.x - p.x, dz = it.z - p.z;
         var d = Math.hypot(dx, dz), minD = it.r + 0.34;
         if (d > 0.001 && d < minD) {
@@ -2457,6 +2476,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     speedCur: 0, speedGoal: 0, cruise: 0.72, blend: 0
   };
   var c2Node = null, c2Anim = null, c2Ready = false, c2Error = null;
+  var c2Hand = null, hHand = null, p5Hand = null;
   var c2Walk = null, c2Fight = {}, c2IdleClip = null; // v4.92 transplanted clips
   function person3PlanToWorld() {
     person3Root.position.set(OX - person3.x, 0, person3.z - OZ);
@@ -2483,7 +2503,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         m.isPickable = false;
         if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
       });
-      res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = c2Node; });
+      res.transformNodes.forEach(function (n) {
+        if (!n.parent) n.parent = c2Node;
+        if (/RightHand|hand\.R|Hand_R/i.test(n.name)) c2Hand = n;
+      });
       c2Node.scaling.set(scale, scale, scale);
       c2Node.rotation.y = 0; // faces +Z, same convention as v1
       // detrend Hip travel like v1 so steering owns the position
@@ -2661,7 +2684,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         m.isPickable = false; m.receiveShadows = true;
         if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
       });
-      res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = hNode; });
+      res.transformNodes.forEach(function (n) {
+        if (!n.parent) n.parent = hNode;
+        if (/RightHand|hand\.R|Hand_R/i.test(n.name)) hHand = n;
+      });
       hNode.scaling.set(scale, scale, scale);
       hNode.rotation.y = 0; // faces +Z like the others
       res.animationGroups.forEach(function (g) {
@@ -2786,18 +2812,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   person4PlanToWorld();
 
 
-  /* Fifth person (v4.97 white clay body, replaced v4.98): the
-     completed Miles joined Constantine Shoma made and approved
-     (photo head + photo body, ~6.2 heads tall), rigged with a
-     12-bone skeleton (hips/spine/chest/head, upper+forearm,
-     thigh+shin) and posed through the bones. v4.98 standing rule
-     (every added person gets ALL existing animations): the body
-     mesh is split into torso/armL/armR/legL/legR with joint pivots
-     (shoulder/hip/waist/neck, overlap bands at the joints) and
-     posed procedurally -- walk arm/leg swing synced to ground
-     speed, dig with both arms, Punch_Left/Right, Kick_Right and
-     HitRecieve poses driven by the same fight system as the
-     clip-based fighters. Payload hv-person5-b64.js. */
+  /* Fifth person (v4.97 white clay, v4.98 Miles Constantine,
+     v5.03 Shoma's own Mixamo rig): Shoma rigged the completed
+     Miles Constantine himself in Mixamo (25 mixamorig bones,
+     No Fingers) and downloaded the Walking clip (In Place).
+     That clip is used as-is for walking. The other animations
+     (idle / dig / guard / punch / kick / hit / read-sit / reach)
+     were procedural pose formulas on the old 12-bone rig; they
+     are baked into clips on the Mixamo skeleton (build script:
+     hv-blender/shoma-rig/build_glb.py) and blended by weight
+     like the other fighters. Payload hv-person5-b64.js. */
   var person5Root = new TransformNode("person5", scene);
   var person5 = {
     x: 8.2, z: 9.2, dir: Math.random() * Math.PI * 2,
@@ -2808,7 +2832,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     readPhase: null, readUntil: 0, readBlend: 0, sitBlend: 0,
     reachBlend: 0, flipStart: 0, nextFlip: 0, flips: 0
   };
-  var p5Node = null, p5Ready = false, p5Error = null, p5Bones = {}, p5Rest = {}, p5Mesh = null;
+  var p5Node = null, p5Ready = false, p5Error = null, p5Mesh = null;
+  var p5Clips = {}; var P5_WALK_NATURAL = 0.85; // m/s, measured from clip foot travel
   function person5PlanToWorld() {
     person5Root.position.set(OX - person5.x, 0, person5.z - OZ);
     person5Root.rotation.y = Math.atan2(-Math.cos(person5.dir), Math.sin(person5.dir));
@@ -2866,7 +2891,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   })();
   function loadPerson5() {
     var getB64 = window.HV_PERSON5_B64 ? Promise.resolve(window.HV_PERSON5_B64)
-      : fetch("hv-person5-b64.js?v=501").then(function (r) {
+      : fetch("hv-person5-b64.js?v=503").then(function (r) {
           if (!r.ok) throw new Error("person5 " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_PERSON5_B64; });
@@ -2896,21 +2921,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           }
         }
       });
-      res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = p5Node; });
-      // rigged Miles Constantine: drive the skeleton bones directly
+      res.transformNodes.forEach(function (n) {
+        if (!n.parent) n.parent = p5Node;
+        if (/RightHand/i.test(n.name)) p5Hand = n;
+      });
       p5Mesh = res.meshes.filter(function (m) { return m.skeleton; })[0] || res.meshes[0];
-      if (res.skeletons && res.skeletons[0]) {
-        res.skeletons[0].bones.forEach(function (b) {
-          p5Bones[b.name] = b;
-          p5Rest[b.name] = b.rotationQuaternion ? b.rotationQuaternion.clone() : null;
-          // v4.99 rig root fix: glTF bones are linked to transform
-          // nodes, and skeleton.prepare() copies node matrices over
-          // the bones every frame, erasing manual bone rotation
-          // (Shoma on device: rigging not working). Unlink so the
-          // bone rotations we set actually skin the mesh.
-          if (b.linkTransformNode) b.linkTransformNode(null);
-        });
-      }
+      // v5.03: clip-driven (Shoma's Walking + baked pose clips).
+      // Bones stay linked to their transform nodes; animation
+      // groups drive them. All clips loop at weight 0 except Idle.
+      (res.animationGroups || []).forEach(function (g) {
+        p5Clips[g.name] = g;
+        g.start(true, 1.0);
+        g.setWeightForAllAnimatables(g.name === "Idle" ? 1 : 0);
+      });
       p5Node.scaling.set(scale, scale, scale);
       p5Node.rotation.y = 0; // Miles model front is +Z like the others
       p5Ready = true;
@@ -2918,110 +2941,48 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }).catch(function (e) { p5Error = String(e && e.message || e); });
   }
   loadPerson5();
-  // Joint pose for the split Miles body. Model local axes: +z
-  // front, +y up, x lateral; pose values below use the convention
-  // "negative = limb forward" and are applied negated on rotation.x.
-  function applyPerson5Pose(now) {
+  // v5.03 clip weight partition. Walking is Shoma's Mixamo clip;
+  // the rest are baked from the old procedural pose formulas.
+  // Weights sum to ~1 so Babylon blending does not dilute poses.
+  function setPerson5ClipWeights(now) {
     var p = person5;
-    if (!p5Bones.hips) return;
-    var sw = Math.sin(p.phase), cw = Math.cos(p.phase);
-    var b = p.blend, dig = p.digBlend;
-    var idle = Math.max(0, 1 - b - dig);
-    // walk: legs swing, arms counter-swing, torso counter-twists
-    var legL = sw * 0.58 * b, legR = -sw * 0.58 * b;
-    var armL = -sw * 0.48 * b, armR = sw * 0.48 * b;
-    var torsoZ = -0.07 * b, torsoY = sw * 0.09 * b, torsoX = cw * 0.035 * b;
-    var headZ = 0.05 * b, headY = Math.sin(now * 0.00035) * 0.22 * idle;
-    // idle breathing / slight arm sway
-    armL += Math.sin(now * 0.0016) * 0.05 * idle - 0.06 * idle;
-    armR += Math.cos(now * 0.0014) * 0.05 * idle - 0.06 * idle;
-    torsoZ += Math.sin(now * 0.0016) * 0.012 * idle;
-    // dig: waist bend + both arms scoop alternately, knees soft
-    if (dig > 0.01) {
-      var scoop = Math.sin(now * 0.0042);
-      torsoZ += -0.62 * dig * (0.82 + scoop * 0.18);
-      armL += dig * (-1.05 + scoop * 0.38);
-      armR += dig * (-1.05 - scoop * 0.38);
-      legL += dig * -0.16; legR += dig * 0.1;
-      headZ += 0.3 * dig;
-    }
-    // fight guard stance + strike/hit poses (same names as clips)
-    var g = p.guardW;
-    if (g > 0.01) {
-      armL += g * -0.62; armR += g * -0.62;
-      legL += g * -0.14; legR += g * 0.14;
-      torsoZ += g * -0.1;
-    }
-    // v5.00 reading: both arms forward holding the book, head
-    // bowed; page flip lifts the right forearm; sitting bends
-    // thighs forward and shins back; reaching extends right arm
-    var rd = p.readBlend, st = p.sitBlend, rc = p.reachBlend;
     var flipW = 0;
     if (p.flipStart && now - p.flipStart < 950)
       flipW = Math.sin((now - p.flipStart) / 950 * Math.PI);
-    if (rd > 0.01) {
-      armL += rd * -0.55; armR += rd * -0.55 - flipW * 0.25;
-      headZ += rd * 0.4; torsoZ += rd * -0.14;
-      idle = Math.max(0, idle - rd);
-    }
-    if (st > 0.01) { legL += st * -1.32; legR += st * -1.32; }
-    if (rc > 0.01) { armR += rc * -1.25; torsoZ += rc * -0.18; }
     p._flipW = flipW;
-    var w = p.poseW;
-    if (w > 0.01 && p.poseName) {
-      if (p.poseName === "Punch_Left") {
-        armL += w * -1.55; torsoY += w * 0.42; torsoZ += w * -0.12;
-      } else if (p.poseName === "Punch_Right") {
-        armR += w * -1.55; torsoY += w * -0.42; torsoZ += w * -0.12;
-      } else if (p.poseName === "Kick_Right") {
-        legR += w * -1.3; torsoZ += w * 0.18;
-        armL += w * -0.5; armR += w * 0.35;
-      } else { // HitRecieve / HitRecieve_2: recoil back, arms flail
-        torsoZ += w * 0.38; headZ += w * 0.34;
-        armL += w * -0.75; armR += w * -0.55;
-        legL += w * 0.18;
-      }
+    // debug limb-swing values (walk phase), kept for getPerson5()
+    var sw = Math.sin(p.phase);
+    person5._armL = -sw * 0.48 * p.blend;
+    person5._armR = sw * 0.48 * p.blend;
+    person5._legL = sw * 0.58 * p.blend;
+    person5._legR = -sw * 0.58 * p.blend;
+    if (!p5Ready || p.mode === "fight") return; // fight controller sets weights
+    if (p._debugClip && p5Clips[p._debugClip]) {
+      Object.keys(p5Clips).forEach(function (k) {
+        if (!p5Clips[k].isPlaying) p5Clips[k].start(true, 1.0);
+        p5Clips[k].setWeightForAllAnimatables(k === p._debugClip ? 1 : 0);
+      });
+      p._clipWeights = {}; p._clipWeights[p._debugClip] = 1;
+      return;
     }
-    person5._armL = armL; person5._armR = armR;
-    person5._legL = legL; person5._legR = legR;
-    // apply to skeleton bones in world space (reset to rest first)
-    var B = p5Bones;
-    if (!B.hips) return;
-    Object.keys(B).forEach(function (k) {
-      if (p5Rest[k]) B[k].rotationQuaternion = p5Rest[k].clone();
+    var walkW = p.blend;
+    var rest = Math.max(0, 1 - walkW);
+    var readSitW = rest * p.sitBlend;
+    var reachW = rest * p.reachBlend * (1 - p.sitBlend);
+    var digW = rest * p.digBlend * (1 - p.sitBlend) * (1 - p.reachBlend);
+    var idleW = Math.max(0, rest - readSitW - reachW - digW);
+    var W = { Walking: walkW, Idle: idleW, Dig: digW, ReadSit: readSitW,
+      Reach: reachW, Guard: 0, Punch_Left: 0, Punch_Right: 0,
+      Kick_Right: 0, HitRecieve: 0, HitRecieve_2: 0 };
+    Object.keys(W).forEach(function (k) {
+      var g = p5Clips[k];
+      if (!g) return;
+      if (!g.isPlaying) g.start(true, 1.0);
+      g.setWeightForAllAnimatables(W[k]);
     });
-    var ry = person5Root.rotation.y;
-    var F = new Vector3(Math.sin(ry), 0, Math.cos(ry));   // front
-    var L = new Vector3(Math.cos(ry), 0, -Math.sin(ry));  // lateral
-    var U = new Vector3(0, 1, 0);
-    function rot(bone, axis, ang) {
-      if (bone && Math.abs(ang) > 0.0001) {
-        bone.rotate(axis, ang, Space.WORLD, p5Mesh); // v4.99 rig fix: setAxisAngle SET the absolute rotation (rest pose lost, limbs barely moved on device); rotate() increments from the rest pose reset above
-      }
-    }
-    // v5.01 root fix (Shoma device report: arms abnormally long,
-    // spread in a V): lateral-axis angles were applied negated,
-    // which swung arms BACKWARD/outward and thighs backward into
-    // the sofa. Pose convention "negative = forward" must be
-    // applied as-is about +L (verified by screenshot: reading arms
-    // come forward to the book, sitting thighs come forward).
-    // The A-pose rest offset about F also raised both arms, so it
-    // is removed; the rest A-pose is the natural arm hang.
-    rot(B.spine, L, torsoZ * 0.55);
-    rot(B.chest, L, torsoZ * 0.45);
-    rot(B.chest, U, torsoY);
-    rot(B.hips, F, torsoX);
-    rot(B.head, L, headZ);
-    rot(B.head, U, headY);
-    // arms: rest offset brings A-pose arms down; swing about lateral
-    rot(B.upperArmL, F, 0); // v5.01: no A-pose offset (rest pose is natural; offset raised arms into a V) rot(B.upperArmL, L, armL);
-    rot(B.upperArmR, F, 0); rot(B.upperArmR, L, armR);
-    rot(B.forearmL, L, armL * 0.3 - g * 0.55 - dig * 0.3 - rd * 0.55);
-    rot(B.forearmR, L, armR * 0.3 - g * 0.55 - dig * 0.3 - rd * 0.55 - flipW * 0.5);
-    rot(B.thighL, L, legL);
-    rot(B.thighR, L, legR);
-    rot(B.shinL, L, b * 0.35 * (0.5 - 0.5 * Math.cos(p.phase)) + dig * 0.15 - st * 1.28);
-    rot(B.shinR, L, b * 0.35 * (0.5 + 0.5 * Math.cos(p.phase)) + dig * 0.15 - st * 1.28);
+    if (p5Clips.Walking)
+      p5Clips.Walking.speedRatio = Math.max(0.05, p.speedCur / P5_WALK_NATURAL);
+    p._clipWeights = W;
   }
   function startTrip5(goal) {
     person5.cruise = 0.74 + Math.random() * 0.32;
@@ -3177,15 +3138,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     var wantBlend = p.speedCur > 0.04 ? 1 : 0;
     p.blend += Math.max(-dt / 0.45, Math.min(dt / 0.45, wantBlend - p.blend));
-    var wantDig = (p.mode === "idle" && now < p.digUntil) ? 1 : 0;
+    var wantDig = (p.mode === "idle" && now < p.digUntil && !p.readPhase) ? 1 : 0;
     p.digBlend += Math.max(-dt / 0.6, Math.min(dt / 0.6, wantDig - p.digBlend));
+    // v5.03 fix: read/sit/reach blends were only updated in
+    // updatePerson4 (wrong person), so person5 reading pose never
+    // actually blended in. Update them here from readPhase.
+    var wantRead = (p.readPhase === "read" || p.readPhase === "toRead" ||
+      p.readPhase === "return") ? 1 : 0;
+    p.readBlend += Math.max(-dt / 0.7, Math.min(dt / 0.7, wantRead - p.readBlend));
+    var wantSit = p.readPhase === "read" ? 1 : 0;
+    p.sitBlend += Math.max(-dt / 0.8, Math.min(dt / 0.8, wantSit - p.sitBlend));
+    var wantReach = (p.readPhase === "pick" || p.readPhase === "put") ? 1 : 0;
+    p.reachBlend += Math.max(-dt / 0.5, Math.min(dt / 0.5, wantReach - p.reachBlend));
     if (p5Node) {
-      // stride phase from ground speed so feet do not slide visually
       p.phase += dt * (2.2 + p.speedCur * 4.6) * p.blend;
-      var bob = Math.abs(Math.sin(p.phase)) * 0.035 * p.blend;
-      p5Node.position.y = bob - p.sitBlend * 0.38;
-      p5Node.rotation.x = 0; p5Node.rotation.z = 0;
-      applyPerson5Pose(now);
+      // Walking clip carries its own hip bob; only the sofa drop
+      // is applied to the node.
+      p5Node.position.y = -p.sitBlend * 0.38;
+      // fight controller owns node pitch (stagger/launch/down);
+      // resetting it here erased the pitch on hold frames
+      if (p.mode !== "fight") { p5Node.rotation.x = 0; p5Node.rotation.z = 0; }
+      setPerson5ClipWeights(now);
     }
   }
   person5PlanToWorld();
@@ -3201,6 +3174,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      avoid each other forever -- the v4.88/v4.90 bug reports). */
   var FIGHTERS = [
     { key: "constantine2", p: person3, root: person3Root, sync: person3PlanToWorld,
+      node: function () { return c2Node; },
+      hand: function () { return c2Hand; },
       ready: function () { return c2Ready; },
       clips: function () { return c2Fight; },
       idle: function () { return c2IdleClip; },
@@ -3208,6 +3183,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       baseOff: function () { if (c2Anim) c2Anim.setWeightForAllAnimatables(0); },
       trip: function (goal) { startTrip3(goal); } },
     { key: "human4", p: person4, root: person4Root, sync: person4PlanToWorld,
+      node: function () { return hNode; },
+      hand: function () { return hHand; },
       ready: function () { return hReady; },
       clips: function () { return hFight; },
       idle: function () { return hIdle; },
@@ -3215,18 +3192,29 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       baseOff: function () { if (hShovel) hShovel.setWeightForAllAnimatables(0); },
       trip: function (goal) { startTrip4(goal); } },
     { key: "person5", p: person5, root: person5Root, sync: person5PlanToWorld,
+      node: function () { return p5Node; },
+      hand: function () { return p5Hand; },
       ready: function () { return p5Ready; },
-      clips: function () { return {}; },
-      idle: function () { return null; },
-      walk: function () { return null; }, walkNatural: 1.1,
-      baseOff: function () {},
+      clips: function () { return { Punch_Left: p5Clips.Punch_Left,
+        Punch_Right: p5Clips.Punch_Right, Kick_Right: p5Clips.Kick_Right,
+        HitRecieve: p5Clips.HitRecieve, HitRecieve_2: p5Clips.HitRecieve_2,
+        Guard: p5Clips.Guard, DropKick: p5Clips.DropKick,
+        Throw: p5Clips.Throw }; },
+      idle: function () { return p5Clips.Idle || null; },
+      walk: function () { return p5Clips.Walking || null; },
+      walkNatural: P5_WALK_NATURAL,
+      baseOff: function () {
+        ["Dig", "ReadSit", "Reach"].forEach(function (k) {
+          if (p5Clips[k]) p5Clips[k].setWeightForAllAnimatables(0);
+        });
+      },
       trip: function (goal) { startTrip5(goal); } }
   ];
   var fight = { phase: "none", t: 0, dur: 0, cooldownUntil: performance.now() + 2500,
     seekAt: performance.now() + 20000, seekIdx: 0, a: null, b: null,
     midX: 0, midZ: 0, axis: 0, cirDir: 1, strikeT: 9, nextStrike: 0,
     attacker: 0, clip: null, hitClip: null, hitDone: true, hitT: 9,
-    strikes: 0, bob: 0, pw: 0 };
+    strikes: 0, bob: 0, pw: 0, hitPower: 0, staggerDur: 0.5 };
   function fighterDist(fa, fb) {
     return Math.hypot(fa.p.x - fb.p.x, fa.p.z - fb.p.z);
   }
@@ -3246,27 +3234,109 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     collideWalls(p);
     return d - step;
   }
+  function fighterClipName(f, name) {
+    if (name && !f.clips()[name] && name === "DropKick") return "Kick_Right";
+    if (name && !f.clips()[name] && name === "Throw") return "Punch_Right";
+    return name;
+  }
   function fighterClipWeight(f, name, w) {
+    name = fighterClipName(f, name);
     if (f.key === "person5") {
       person5.poseName = name; person5.poseW = w;
       person5.guardW = Math.min(1, person5.guardW + 0.08);
     }
     var clips = f.clips();
     Object.keys(clips).forEach(function (k) {
-      clips[k].setWeightForAllAnimatables(k === name ? w : 0);
+      if (clips[k]) clips[k].setWeightForAllAnimatables(k === name ? w : 0);
     });
     var idle = f.idle();
-    if (idle) idle.setWeightForAllAnimatables(1 - w);
+    if (f.key === "person5" && p5Clips.Guard) {
+      // between strikes he holds the guard pose, not idle
+      var gw = Math.min(1, person5.guardW);
+      p5Clips.Guard.setWeightForAllAnimatables((1 - w) * gw);
+      if (idle) idle.setWeightForAllAnimatables((1 - w) * (1 - gw));
+    } else if (idle) idle.setWeightForAllAnimatables(1 - w);
     var walk = f.walk();
     if (walk) walk.setWeightForAllAnimatables(0);
     f.baseOff();
   }
   function fighterRestart(f, name) {
-    var g = f.clips()[name];
+    var g = f.clips()[fighterClipName(f, name)];
     // stop+start: play() on an already-looping group is a no-op
     // (the v4.75 frozen-walk lesson), so restart properly
     if (g) { g.stop(); g.start(true, 1.0, g.from, g.to); }
     return g;
+  }
+  /* Hit reaction physics (v5.03, Shoma): a landed strike gives the
+     defender real knockback velocity (friction + wall/furniture
+     collision), scaled by strike power and accumulated damage.
+     DropKick (or hp running out) launches the defender: ballistic
+     arc under gravity, backward pitch, bounce, lying down, then
+     getting up and resuming. No ragdoll. */
+  function collideKnock(p, airY) {
+    collideWalls(p);
+    if (airY > 0.9) return; // sails over low furniture
+    [STATIC_OBS, PROP_OBS].forEach(function (list) {
+      list.forEach(function (o) {
+        var dx = p.x - o.x, dz = p.z - o.z;
+        var d = Math.hypot(dx, dz), min = o.r + 0.30;
+        if (d < min && d > 1e-6) {
+          p.x = o.x + dx / d * min; p.z = o.z + dz / d * min;
+        }
+      });
+    });
+  }
+  function integrateKnock(f, dt) {
+    var p = f.p;
+    if (p._air) {
+      var a = p._air;
+      a.vy -= 9.8 * dt;
+      a.y += a.vy * dt;
+      var ox = p.x, oz = p.z;
+      p.x += a.vx * dt; p.z += a.vz * dt;
+      collideKnock(p, a.y);
+      // blocked by wall/furniture: kill that velocity, small bounce
+      if (Math.abs(p.x - ox) < Math.abs(a.vx * dt) * 0.4) a.vx *= -0.25;
+      if (Math.abs(p.z - oz) < Math.abs(a.vz * dt) * 0.4) a.vz *= -0.25;
+      p._pitch = Math.min(1.25, p._pitch + dt * 2.4);
+      if (a.y <= 0) {
+        a.y = 0;
+        if (a.vy < -2.3 && !a.bounced) {
+          a.bounced = true; a.vy = -a.vy * 0.28;
+          a.vx *= 0.55; a.vz *= 0.55;
+        } else {
+          p._air = null; p._down = 0.9; p._kb = null;
+        }
+      }
+    } else if (p._down > 0) {
+      p._down -= dt;
+      p._pitch += (1.38 - p._pitch) * Math.min(1, dt * 10);
+      if (p._down <= 0) p._getup = 0.55;
+    } else if (p._getup > 0) {
+      p._getup -= dt;
+      p._pitch += (0 - p._pitch) * Math.min(1, dt * 7);
+      if (p._getup <= 0) {
+        p._pitch = 0;
+        p._hp = Math.max(p._hp || 0, 65);
+        fight.midX = (fight.a.p.x + fight.b.p.x) / 2;
+        fight.midZ = (fight.a.p.z + fight.b.p.z) / 2;
+        fight.axis = Math.atan2(fight.a.p.z - fight.b.p.z,
+                                fight.a.p.x - fight.b.p.x);
+        fight.nextStrike = Math.max(fight.nextStrike, fight.t + 0.6);
+      }
+    } else if (p._kb) {
+      var k = p._kb, kx = p.x, kz = p.z;
+      p.x += k.vx * dt; p.z += k.vz * dt;
+      collideKnock(p, 0);
+      if (Math.abs(p.x - kx) < Math.abs(k.vx * dt) * 0.4) k.vx *= -0.2;
+      if (Math.abs(p.z - kz) < Math.abs(k.vz * dt) * 0.4) k.vz *= -0.2;
+      var fr = Math.exp(-5.5 * dt);
+      k.vx *= fr; k.vz *= fr;
+      if (Math.hypot(k.vx, k.vz) < 0.06) p._kb = null;
+    }
+  }
+  function fighterBusy(f) { // airborne / down / getting up: no spot steering
+    return !!(f.p._air || f.p._down > 0 || f.p._getup > 0);
   }
   function startFight(now, fa, fb) {
     fight.a = fa; fight.b = fb;
@@ -3277,6 +3347,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     fight.cirDir = Math.random() < 0.5 ? -1 : 1;
     [fa, fb].forEach(function (f) {
       f.p.mode = "fight"; f.p.goal = null; f.p.speedGoal = 0;
+      f.p._hp = 100; f.p._kb = null; f.p._air = null;
+      f.p._down = 0; f.p._getup = 0; f.p._pitch = 0;
+      f.root.rotation.x = 0;
     });
   }
   function endFight(now) {
@@ -3293,7 +3366,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       });
       var idle = f.idle();
       if (idle && f.key !== "quaternius") idle.setWeightForAllAnimatables(0);
-      f.root.position.y = 0;
+      f.root.position.y = 0; f.root.rotation.x = 0;
+      if (f.node && f.node()) f.node().rotation.x = 0;
+      f.p._kb = null; f.p._air = null; f.p._down = 0;
+      f.p._getup = 0; f.p._pitch = 0;
     });
     // break off in opposite directions
     var away = Math.atan2(fa.p.z - fb.p.z, fa.p.x - fb.p.x);
@@ -3303,6 +3379,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               z: Math.max(2.6, Math.min(14.4, fb.p.z - Math.sin(away) * 4)) });
   }
   function updateFight(dt, now) {
+    if (fight._hold) return; // verification freeze-frame
     if (fight.phase === "none") {
       var pairs = [[0, 1], [0, 2], [1, 2]]; // v5.00: three people left
       var best = null, bestD = 4.6;
@@ -3332,8 +3409,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var ax = Math.cos(fight.axis), az = Math.sin(fight.axis);
     var spotA = { x: fight.midX + ax * 0.46, z: fight.midZ + az * 0.46 };
     var spotB = { x: fight.midX - ax * 0.46, z: fight.midZ - az * 0.46 };
-    faceToward(A.p, B.p.x, B.p.z, dt, 3.2);
-    faceToward(B.p, A.p.x, A.p.z, dt, 3.2);
+    if (!fighterBusy(A)) faceToward(A.p, B.p.x, B.p.z, dt, 3.2);
+    if (!fighterBusy(B)) faceToward(B.p, A.p.x, A.p.z, dt, 3.2);
     var lungeA = 0, lungeB = 0;
     if (fight.phase === "approach") {
       var ra = moveToward(A.p, spotA.x, spotA.z, dt, 0.9);
@@ -3364,46 +3441,162 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     } else if (fight.phase === "brawl") {
       A.p.blend = Math.max(0, A.p.blend - dt / 0.3);
       B.p.blend = Math.max(0, B.p.blend - dt / 0.3);
-      moveToward(A.p, spotA.x, spotA.z, dt, 0.55);
-      moveToward(B.p, spotB.x, spotB.z, dt, 0.55);
+      if (!fighterBusy(A) && !A.p._kb) moveToward(A.p, spotA.x, spotA.z, dt, 0.55);
+      if (!fighterBusy(B) && !B.p._kb) moveToward(B.p, spotB.x, spotB.z, dt, 0.55);
+      integrateKnock(A, dt);
+      integrateKnock(B, dt);
       fight.bob += dt * 7;
       var atk = fight.attacker === 0 ? A : B;
       var def = fight.attacker === 0 ? B : A;
-      if (fight.t >= fight.nextStrike) {
+      var anyBusy = fighterBusy(A) || fighterBusy(B);
+      if (!anyBusy && fight.t >= fight.nextStrike) {
         if (fight.strikes > 0 && Math.random() < 0.72)
           fight.attacker = 1 - fight.attacker;
         atk = fight.attacker === 0 ? A : B;
         def = fight.attacker === 0 ? B : A;
         fight.strikeT = 0; fight.hitDone = false; fight.strikes++;
-        fight.nextStrike = fight.t + 0.8 + Math.random() * 0.45;
-        fight.clip = (fight.strikes % 4 === 0) ? "Kick_Right"
+        fight.nextStrike = fight.t + 0.85 + Math.random() * 0.45;
+        // every 11th strike throws the cushion, every 7th is a
+        // dropkick: jump + both feet, launches the defender
+        fight.clip = (fight.strikes % 11 === 0) ? "Throw"
+          : (fight.strikes % 7 === 0) ? "DropKick"
+          : (fight.strikes % 4 === 0) ? "Kick_Right"
           : (Math.random() < 0.5 ? "Punch_Left" : "Punch_Right");
         fighterRestart(atk, fight.clip);
+        if (fight.clip === "Throw") {
+          var cit0 = cushionItem();
+          if (cit0) {
+            cit0.held = true; cit0.thrownBy = atk.key;
+            cit0.vx = cit0.vy = cit0.vz = 0; cit0.rest = false;
+            cit0.resetAt = 0;
+          }
+        }
       }
-      if (!fight.hitDone && fight.strikeT > 0.3) {
+      // cushion follows the thrower's right hand bone while held
+      var citH = cushionItem();
+      if (citH && citH.held) {
+        var hand = atk.hand && atk.hand();
+        if (hand) {
+          var hp3 = hand.getAbsolutePosition();
+          citH.x = OX - hp3.x; citH.y = hp3.y; citH.z = hp3.z + OZ;
+        } else {
+          citH.x = atk.p.x + Math.cos(atk.p.dir) * 0.35;
+          citH.z = atk.p.z + Math.sin(atk.p.dir) * 0.35;
+          citH.y = 1.45;
+        }
+        citH.spin += dt * 2;
+      }
+      // cushion in flight: hitting the defender triggers the same
+      // hit reaction as a strike (hp, knockback, stagger pitch)
+      if (citH && citH.thrownBy && !citH.held && !citH.hitDone) {
+        var tp = def.p;
+        var cdx = citH.x - tp.x, cdz = citH.z - tp.z;
+        if (Math.hypot(cdx, cdz) < 0.45 && citH.y > 0.25 && citH.y < 1.9) {
+          citH.hitDone = true;
+          var cv = Math.hypot(citH.vx, citH.vz) || 1;
+          var ndx = citH.vx / cv, ndz = citH.vz / cv;
+          tp._hp = (tp._hp == null ? 100 : tp._hp) - 12;
+          fight.hitPower = 12; fight.hitT = 0;
+          fight.staggerDur = 0.55;
+          fight.hitClip = Math.random() < 0.5 ? "HitRecieve" : "HitRecieve_2";
+          fighterRestart(def, fight.hitClip);
+          if (tp._hp <= 0) {
+            tp._air = { vx: ndx * 2.3, vz: ndz * 2.3, vy: 1.9,
+              y: 0.01, bounced: false };
+            tp._kb = null;
+          } else {
+            tp._kb = { vx: ndx * 1.7, vz: ndz * 1.7 };
+          }
+          citH.vx = -citH.vx * 0.3; citH.vz = -citH.vz * 0.3;
+          citH.vy = Math.max(citH.vy, 1.0);
+          physLog("cushion-hit", def.key);
+        }
+      }
+      if (citH && citH.thrownBy && !citH.held && citH.rest &&
+          !citH.resetAt)
+        citH.resetAt = now + 6000;
+      // contact moment per strike: the hit reaction starts exactly
+      // when the fist/foot arrives, never before
+      var contactT = fight.clip === "Throw" ? 0.62
+        : fight.clip === "DropKick" ? 0.38
+        : fight.clip === "Kick_Right" ? 0.34 : 0.30;
+      if (!fight.hitDone && fight.clip && fight.strikeT >= contactT) {
         fight.hitDone = true; fight.hitT = 0;
-        var dirx = fight.attacker === 0 ? -ax : ax;
-        var dirz = fight.attacker === 0 ? -az : az;
-        fight.midX = Math.max(1.4, Math.min(22.6, fight.midX + dirx * 0.13));
-        fight.midZ = Math.max(1.4, Math.min(12.1, fight.midZ + dirz * 0.13));
+        if (fight.clip === "Throw") {
+          // release: hand velocity/direction at the forward swing
+          // goes to the cushion; gravity + wall/floor physics in
+          // updatePhysics take it from here
+          var citR = cushionItem();
+          if (citR && citR.held) {
+            var rdx = def.p.x - atk.p.x, rdz = def.p.z - atk.p.z;
+            var rd = Math.hypot(rdx, rdz) || 1;
+            citR.held = false; citR.hitDone = false;
+            citR.vx = rdx / rd * 5.2; citR.vz = rdz / rd * 5.2;
+            citR.vy = 2.1; citR.rest = false;
+            physLog("cushion-throw", atk.key);
+          }
+          fight.nextStrike = Math.max(fight.nextStrike, fight.t + 0.9);
+        } else {
+        var power = fight.clip === "DropKick" ? 36
+          : fight.clip === "Kick_Right" ? 17 : 9;
+        fight.hitPower = power;
+        var ddx = def.p.x - atk.p.x, ddz = def.p.z - atk.p.z;
+        var dd = Math.hypot(ddx, ddz) || 1;
+        ddx /= dd; ddz /= dd;
+        def.p._hp = (def.p._hp == null ? 100 : def.p._hp) - power;
+        var accum = Math.max(0, (100 - def.p._hp) / 100);
+        var scale = power / 9; // punch 1, kick ~1.9, dropkick 4
+        fight.staggerDur = 0.42 + 0.22 * scale;
+        fight.midX = Math.max(1.4, Math.min(22.6,
+          fight.midX + ddx * Math.min(0.5, 0.10 * scale)));
+        fight.midZ = Math.max(1.4, Math.min(12.1,
+          fight.midZ + ddz * Math.min(0.5, 0.10 * scale)));
         fight.hitClip = Math.random() < 0.5 ? "HitRecieve" : "HitRecieve_2";
         fighterRestart(def, fight.hitClip);
+        if (fight.clip === "DropKick" || def.p._hp <= 0) {
+          // launched: ballistic arc, gravity, backward pitch,
+          // bounce, down, get up (integrateKnock)
+          var launch = fight.clip === "DropKick" ? 3.4 : 2.3;
+          def.p._air = { vx: ddx * launch, vz: ddz * launch,
+            vy: fight.clip === "DropKick" ? 2.7 : 1.9,
+            y: 0.01, bounced: false };
+          def.p._kb = null;
+          fight.nextStrike = fight.t + 2.6;
+        } else {
+          var kbSpeed = 0.95 * scale * (1 + accum * 0.8);
+          def.p._kb = { vx: ddx * kbSpeed, vz: ddz * kbSpeed };
+          fight.nextStrike = Math.max(fight.nextStrike,
+            fight.t + fight.staggerDur + 0.3);
+        }
+        }
       }
       var pwA = 0, pwD = 0;
-      if (fight.strikeT < 0.75)
-        pwA = Math.sin(Math.PI * Math.min(1, fight.strikeT / 0.75));
-      if (fight.hitT < 0.55)
-        pwD = Math.sin(Math.PI * Math.min(1, fight.hitT / 0.55));
+      var atkDur = fight.clip === "Throw" ? 1.2
+        : fight.clip === "DropKick" ? 0.9 : 0.75;
+      if (fight.clip && fight.strikeT < atkDur)
+        pwA = Math.sin(Math.PI * Math.min(1, fight.strikeT / atkDur));
+      if (fight.hitT < fight.staggerDur)
+        pwD = Math.sin(Math.PI * Math.min(1, fight.hitT / fight.staggerDur));
       fight.pw = pwA;
       fighterClipWeight(atk, pwA > 0.01 ? fight.clip : null, pwA);
-      fighterClipWeight(def, pwD > 0.01 ? fight.hitClip : null, pwD);
+      if (fighterBusy(def))
+        fighterClipWeight(def, fight.hitClip || "HitRecieve", 1);
+      else
+        fighterClipWeight(def, pwD > 0.01 ? fight.hitClip : null, pwD);
+      // root pitch: stagger lean-back (plus hit clip torso), launch
+      // pitch is integrated in integrateKnock
+      if (!fighterBusy(def))
+        def.p._pitch = 0.30 * Math.min(2, fight.hitPower / 9) * pwD;
+      if (!fighterBusy(atk) && fight.clip !== "DropKick")
+        atk.p._pitch = 0;
       var lungeAtk = fight.strikeT < 0.6
-        ? Math.sin(Math.PI * fight.strikeT / 0.6) * 0.18 : 0;
-      var lungeDef = fight.hitT < 0.5
-        ? -Math.sin(Math.PI * fight.hitT / 0.5) * 0.12 : 0;
-      if (fight.attacker === 0) { lungeA = lungeAtk; lungeB = lungeDef; }
-      else { lungeB = lungeAtk; lungeA = lungeDef; }
-      if (fight.t >= fight.dur) { endFight(now); return; }
+        ? Math.sin(Math.PI * fight.strikeT / 0.6) *
+          (fight.clip === "DropKick" ? 0.42 : 0.18) : 0;
+      if (fight.attacker === 0) { lungeA = lungeAtk; }
+      else { lungeB = lungeAtk; }
+      if (fight.t >= fight.dur && !fighterBusy(A) && !fighterBusy(B)) {
+        endFight(now); return;
+      }
     }
     A.sync(); B.sync();
     if (lungeA) {
@@ -3414,8 +3607,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       B.root.position.x += -Math.cos(B.p.dir) * lungeB;
       B.root.position.z += Math.sin(B.p.dir) * lungeB;
     }
-    A.root.position.y = Math.abs(Math.sin(fight.bob)) * 0.03;
-    B.root.position.y = Math.abs(Math.cos(fight.bob)) * 0.03;
+    [A, B].forEach(function (f, i) {
+      var jump = 0;
+      var isAtk = (fight.attacker === 0) === (i === 0);
+      if (fight.phase === "brawl" && isAtk && fight.clip === "DropKick" &&
+          fight.strikeT < 0.9)
+        jump = Math.sin(Math.PI * fight.strikeT / 0.9) * 0.55;
+      var airY = f.p._air ? f.p._air.y : 0;
+      var bobY = fighterBusy(f) ? 0
+        : Math.abs(Math.sin(fight.bob + i * 1.57)) * 0.03;
+      f.root.position.y = bobY + airY + jump;
+      var pitch = (f.p._pitch || 0) +
+        (jump > 0 ? 0.22 * Math.sin(Math.PI * fight.strikeT / 0.9) : 0);
+      // node only: root.rotation.x is ignored once rotation.y is
+      // driven every frame (verified by screenshot)
+      if (f.node()) f.node().rotation.x = pitch;
+    });
     if (A.p === dummy) dummy.y = A.root.position.y;
     if (B.p === dummy) dummy.y = B.root.position.y;
   }
@@ -3978,6 +4185,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           c2Clips: Object.keys(c2Fight),
           hClips: Object.keys(hFight),
           clip: fight.clip, hitClip: fight.hitClip,
+          hitPower: fight.hitPower,
+          fighters: [fight.a, fight.b].map(function (f) {
+            return f ? { key: f.key, x: +f.p.x.toFixed(2),
+              z: +f.p.z.toFixed(2), hp: f.p._hp,
+              airY: f.p._air ? +f.p._air.y.toFixed(2) : 0,
+              pitch: +(f.p._pitch || 0).toFixed(2),
+              down: +(f.p._down || 0).toFixed(2),
+              kb: f.p._kb ? +Math.hypot(f.p._kb.vx, f.p._kb.vz).toFixed(2) : 0
+            } : null;
+          }),
           clipFrame: (function () {
             var f = fight.attacker === 0 ? fight.a : fight.b;
             var g = f && fight.clip && f.clips()[fight.clip];
@@ -4091,7 +4308,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         room: roomAt(person5.x, person5.z), mode: person5.mode,
         speed: +person5.speedCur.toFixed(2), ready: p5Ready, error: p5Error,
         pose: person5.poseName, poseW: +person5.poseW.toFixed(2),
-        bones: Object.keys(p5Bones),
+        clips: Object.keys(p5Clips), clipWeights: person5._clipWeights || null,
         armL: person5._armL != null ? +person5._armL.toFixed(2) : null,
         armR: person5._armR != null ? +person5._armR.toFixed(2) : null,
         legL: person5._legL != null ? +person5._legL.toFixed(2) : null,
@@ -4124,6 +4341,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (o.z != null) person5.z = o.z;
       if (o.dirDeg != null) person5.dir = rad(o.dirDeg);
       person5.speedCur = 0;
+      if (o.clip !== undefined) person5._debugClip = o.clip;
       if (o.goalX != null && o.goalZ != null) startTrip5({ x: o.goalX, z: o.goalZ });
       else if (o.dig) { person5.mode = "idle"; person5.goal = null;
         person5.digUntil = performance.now() + (o.digMs || 20000);
@@ -4236,6 +4454,40 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       else if (o.idle) { dummy.mode = "idle"; dummy.goal = null; dummy.modeUntil = performance.now() + (o.idleMs || 30000); }
       dummyPlanToWorld();
       return window.HVWorld.getDummy();
+    },
+    getFight: function () {
+      return { phase: fight.phase, clip: fight.clip,
+        hitClip: fight.hitClip, hitPower: fight.hitPower,
+        strikes: fight.strikes, attacker: fight.attacker,
+        strikeT: +fight.strikeT.toFixed(2), hitT: +fight.hitT.toFixed(2),
+        cushion: (function () { var c = cushionItem();
+          return c ? { x: +c.x.toFixed(2), y: +c.y.toFixed(2),
+            z: +c.z.toFixed(2), held: !!c.held,
+            thrownBy: c.thrownBy, rest: c.rest,
+            vx: +c.vx.toFixed(2), vy: +c.vy.toFixed(2),
+            vz: +c.vz.toFixed(2) } : null; })(),
+        fighters: [fight.a, fight.b].map(function (f) {
+          return f ? { key: f.key, x: +f.p.x.toFixed(2),
+            z: +f.p.z.toFixed(2), hp: f.p._hp,
+            airY: f.p._air ? +f.p._air.y.toFixed(2) : 0,
+            pitch: +(f.p._pitch || 0).toFixed(2),
+            down: +(f.p._down || 0).toFixed(2),
+            getup: +(f.p._getup || 0).toFixed(2),
+            kb: f.p._kb ? +Math.hypot(f.p._kb.vx, f.p._kb.vz).toFixed(2) : 0,
+            rootRotX: +f.root.rotation.x.toFixed(2),
+            nodeRotX: f.node() ? +f.node().rotation.x.toFixed(2) : null
+          } : null;
+        }) };
+    },
+    debugHoldFight: function (on) { fight._hold = !!on; return fight._hold; },
+    debugStrike: function (clip) {
+      // verification: force the next strike type, start it now
+      if (fight.phase !== "brawl") return null;
+      fight.nextStrike = fight.t;
+      fight.strikes = clip === "Throw" ? 10
+        : clip === "DropKick" ? 6
+        : clip === "Kick_Right" ? 3 : 0;
+      return clip;
     },
     debugFight: function (aKey, bKey) {
       fight.cooldownUntil = 0; fight.seekAt = 0;
