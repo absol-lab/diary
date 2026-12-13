@@ -1471,6 +1471,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!dynFurn.length) return;
     var people = [dummy, person2, person3];
     if (typeof person4 !== "undefined" && person4) people.push(person4);
+    if (typeof person5 !== "undefined" && person5) people.push(person5);
     dynFurn.forEach(function (f) {
       people.forEach(function (p) {
         var dx = f.x - p.x, dz = f.z - p.z;
@@ -1587,6 +1588,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (typeof person2 !== "undefined" && person2) people.push(person2);
     if (typeof person3 !== "undefined" && person3) people.push(person3);
     if (typeof person4 !== "undefined" && person4) people.push(person4);
+    if (typeof person5 !== "undefined" && person5) people.push(person5);
     // haunted secret-room book
     var secretBook = physItems.filter(function (i) { return i.name === "bookSecret"; })[0];
     if (secretBook) {
@@ -1994,6 +1996,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (typeof person2 !== "undefined" && person2) people.push(person2);
     if (typeof person3 !== "undefined" && person3) people.push(person3);
     if (typeof person4 !== "undefined" && person4) people.push(person4);
+    if (typeof person5 !== "undefined" && person5) people.push(person5);
     people.forEach(function (p) {
       if (p.mode !== "walk" || !p.goal) return;
       if (!p.stuckAt) { p.stuckAt = now; p.stuckX = p.x; p.stuckZ = p.z; return; }
@@ -2047,6 +2050,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       list.push({ x: person3.x, z: person3.z, r: BODY_R * 2 });
     if (typeof person4 !== "undefined" && person4 && self !== person4)
       list.push({ x: person4.x, z: person4.z, r: BODY_R * 2 });
+    if (typeof person5 !== "undefined" && person5 && self !== person5)
+      list.push({ x: person5.x, z: person5.z, r: BODY_R * 2 });
     list.push({ x: FLOOR_LAMP.x, z: FLOOR_LAMP.z, r: 0.24 + BODY_R });
     if (typeof editItems !== "undefined" && editItems) {
       for (var i = 0; i < editItems.length; i++) {
@@ -2660,6 +2665,147 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   person4PlanToWorld();
 
+
+  /* Fifth person (v4.97): Shoma's finished Miles-method head
+     (photo texture) on the Tripo clay body, balance A (head x0.85,
+     ~5.3 heads tall), placed as-is at his instruction. No bones:
+     walk = bob + sway synced to ground speed, dig = forward bend,
+     fight = controller lunge/bob. Payload hv-person5-b64.js. */
+  var person5Root = new TransformNode("person5", scene);
+  var person5 = {
+    x: 8.2, z: 9.2, dir: Math.random() * Math.PI * 2,
+    mode: "idle", modeUntil: performance.now() + 3000, goal: null, path: [],
+    speedCur: 0, speedGoal: 0, cruise: 0.85, blend: 0,
+    digBlend: 0, digUntil: 0, phase: 0
+  };
+  var p5Node = null, p5Ready = false, p5Error = null;
+  function person5PlanToWorld() {
+    person5Root.position.set(OX - person5.x, 0, person5.z - OZ);
+    person5Root.rotation.y = Math.atan2(-Math.cos(person5.dir), Math.sin(person5.dir));
+  }
+  function loadPerson5() {
+    var getB64 = window.HV_PERSON5_B64 ? Promise.resolve(window.HV_PERSON5_B64)
+      : fetch("hv-person5-b64.js?v=497").then(function (r) {
+          if (!r.ok) throw new Error("person5 " + r.status);
+          return r.text();
+        }).then(function (t) { (0, eval)(t); return window.HV_PERSON5_B64; });
+    return getB64.then(function (b64) {
+      if (!b64) throw new Error("person5 payload");
+      var bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
+      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
+    }).then(function (res) {
+      p5Node = new TransformNode("person5model", scene);
+      p5Node.parent = person5Root;
+      var scale = 1.86 / 0.9778; // model height 0.978 -> 1.86m
+      res.meshes.forEach(function (m) {
+        if (!m.parent) m.parent = p5Node;
+        m.isPickable = false; m.receiveShadows = true;
+        if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
+        if (m.material) {
+          m.material.maxSimultaneousLights = 8;
+          if (m.material.name && m.material.name.indexOf("face") >= 0) {
+            // photo head: keep it unlit-looking like the blend
+            if (m.material.emissiveColor) m.material.emissiveColor.set(1, 1, 1);
+            if (m.material.albedoTexture) {
+              m.material.emissiveTexture = m.material.albedoTexture;
+              m.material.emissiveTexture.updateSamplingMode(1); // nearest
+            }
+          }
+        }
+      });
+      res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = p5Node; });
+      p5Node.scaling.set(scale, scale, scale);
+      p5Node.rotation.y = -Math.PI / 2; // model front +X -> +Z like others
+      p5Ready = true;
+      refreshReflectionLists();
+    }).catch(function (e) { p5Error = String(e && e.message || e); });
+  }
+  loadPerson5();
+  function startTrip5(goal) {
+    person5.cruise = 0.74 + Math.random() * 0.32;
+    setPath(person5, goal);
+  }
+  function updatePerson5(dt, now) {
+    var p = person5;
+    if (p.mode === "idle") {
+      p.speedGoal = 0;
+      if (now >= p.modeUntil) startTrip5(pickDest(p));
+    } else if (p.mode === "turn") {
+      p.speedGoal = 0;
+      var wantT = Math.atan2(p.goal.z - p.z, p.goal.x - p.x);
+      var dd = angDiff(wantT, p.dir);
+      p.dir += Math.max(-1.15 * dt, Math.min(1.15 * dt, dd));
+      if (Math.abs(dd) < 0.04 && p.speedCur < 0.05) p.mode = "walk";
+    } else if (p.mode === "walk" && p.goal) {
+      var gx = p.goal.x - p.x, gz = p.goal.z - p.z;
+      var distGoal = Math.hypot(gx, gz);
+      var want = Math.atan2(gz, gx);
+      var maxTurn = (1.05 - 0.5 * Math.min(1, p.speedCur / 1.1)) * dt;
+      p.dir += Math.max(-maxTurn, Math.min(maxTurn, angDiff(want, p.dir)));
+      var obs = obstacles(p);
+      for (var i = 0; i < obs.length; i++) {
+        var ox = p.x - obs[i].x, oz = p.z - obs[i].z;
+        var od = Math.hypot(ox, oz), orr = obs[i].r + 0.3;
+        if (od > 0.01 && od < orr &&
+            Math.cos(Math.atan2(-oz, -ox) - p.dir) > 0.15) {
+          var away = Math.atan2(oz, ox);
+          var t1 = away + Math.PI / 2, t2 = away - Math.PI / 2;
+          var tangent = Math.abs(angDiff(t1, want)) <
+            Math.abs(angDiff(t2, want)) ? t1 : t2;
+          p.dir += angDiff(tangent, p.dir) * Math.min(1, dt * 2.2) * (1 - od / orr + 0.3);
+        }
+      }
+      var stopDist = p.speedCur * p.speedCur / (2 * 0.75) + 0.12;
+      p.speedGoal = distGoal < stopDist
+        ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
+        : p.cruise;
+      if (distGoal < (p.path.length ? 0.38 : 0.45)) {
+        if (!advanceWaypoint(p)) {
+          p.goal = null; p.mode = "idle"; p.speedGoal = 0;
+          p.modeUntil = now + 4000 + Math.pow(Math.random(), 1.3) * 11000;
+          p.digUntil = Math.random() < 0.45 ? now + 6000 + Math.random() * 9000 : 0;
+          if (p.digUntil > p.modeUntil) p.modeUntil = p.digUntil + 800;
+        }
+      }
+    }
+    var accel = p.speedGoal > p.speedCur ? 0.55 : 0.85;
+    p.speedCur += Math.max(-accel * dt, Math.min(accel * dt, p.speedGoal - p.speedCur));
+    if (p.speedCur < 0.001 && p.speedGoal === 0) p.speedCur = 0;
+    if (p.mode === "walk" && p.speedCur > 0.001) {
+      p.x += Math.cos(p.dir) * p.speedCur * dt;
+      p.z += Math.sin(p.dir) * p.speedCur * dt;
+      collideWalls(p);
+      var obs2 = obstacles(p);
+      for (var j = 0; j < obs2.length; j++) {
+        var px = p.x - obs2[j].x, pz = p.z - obs2[j].z;
+        var pd = Math.hypot(px, pz);
+        if (pd > 0.0001 && pd < obs2[j].r) {
+          p.x = obs2[j].x + px / pd * obs2[j].r;
+          p.z = obs2[j].z + pz / pd * obs2[j].r;
+        }
+      }
+    }
+    person5PlanToWorld();
+    if (p.mode === "fight") return;
+    var wantBlend = p.speedCur > 0.04 ? 1 : 0;
+    p.blend += Math.max(-dt / 0.45, Math.min(dt / 0.45, wantBlend - p.blend));
+    var wantDig = (p.mode === "idle" && now < p.digUntil) ? 1 : 0;
+    p.digBlend += Math.max(-dt / 0.6, Math.min(dt / 0.6, wantDig - p.digBlend));
+    if (p5Node) {
+      // stride phase from ground speed so feet do not slide visually
+      p.phase += dt * (2.2 + p.speedCur * 4.6) * p.blend;
+      var bob = Math.abs(Math.sin(p.phase)) * 0.035 * p.blend;
+      var sway = Math.sin(p.phase) * 0.045 * p.blend;
+      var digBend = p.digBlend * (0.42 + Math.sin(now * 0.004) * 0.14);
+      p5Node.position.y = bob;
+      p5Node.rotation.x = digBend + p.blend * 0.05;
+      p5Node.rotation.z = sway;
+    }
+  }
+  person5PlanToWorld();
+
   /* Fight (v4.88, generalised v4.92): any two of the three people
      who come within 4.6m of each other (cooldown passed) square up,
      walk to punching range (~0.9m apart) and trade blows, then
@@ -2697,7 +2843,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       idle: function () { return hIdle; },
       walk: function () { return hWalk; }, walkNatural: H_WALK_NATURAL,
       baseOff: function () { if (hShovel) hShovel.setWeightForAllAnimatables(0); },
-      trip: function (goal) { startTrip4(goal); } }
+      trip: function (goal) { startTrip4(goal); } },
+    { key: "person5", p: person5, root: person5Root, sync: person5PlanToWorld,
+      ready: function () { return p5Ready; },
+      clips: function () { return {}; },
+      idle: function () { return null; },
+      walk: function () { return null; }, walkNatural: 1.1,
+      baseOff: function () {},
+      trip: function (goal) { startTrip5(goal); } }
   ];
   var fight = { phase: "none", t: 0, dur: 0, cooldownUntil: performance.now() + 2500,
     seekAt: performance.now() + 20000, seekIdx: 0, a: null, b: null,
@@ -2778,7 +2931,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function updateFight(dt, now) {
     if (fight.phase === "none") {
-      var pairs = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
+      var pairs = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4]];
       var best = null, bestD = 4.6;
       pairs.forEach(function (pr) {
         var fa = FIGHTERS[pr[0]], fb = FIGHTERS[pr[1]];
@@ -3362,6 +3515,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         person2: window.HVWorld.getPerson2(),
         person3: window.HVWorld.getPerson3(),
         person4: window.HVWorld.getPerson4(),
+        person5: window.HVWorld.getPerson5(),
         lightLevel: lightLevel,
         fight: { phase: fight.phase, strikes: fight.strikes, pw: +(fight.pw || 0).toFixed(2),
           attacker: fight.attacker, dist: +fightDist().toFixed(2),
@@ -3478,6 +3632,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         shovelPlaying: !!(hShovel && hShovel.isPlaying),
         clips: Object.keys(hFight),
         personError: hError };
+    },
+    getPerson5: function () {
+      return { x: +person5.x.toFixed(2), z: +person5.z.toFixed(2),
+        room: roomAt(person5.x, person5.z), mode: person5.mode,
+        speed: +person5.speedCur.toFixed(2), ready: p5Ready, error: p5Error,
+        goal: person5.goal ? { x: +person5.goal.x.toFixed(2), z: +person5.goal.z.toFixed(2) } : null };
     },
     debugPerson4: function (o) {
       o = o || {};
@@ -3835,6 +3995,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     updatePerson2(dt, now);
     updatePerson3(dt, now);
     updatePerson4(dt, now);
+    updatePerson5(dt, now);
     updateDynFurn(dt);
     updatePhysics(dt, now);
     updateFight(dt, now);
