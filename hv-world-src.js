@@ -34,6 +34,7 @@ import { VertexData } from "@babylonjs/core/Meshes/mesh.vertexData";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
+import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone init (Babylon 9)
 
@@ -61,24 +62,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     "width:100%;height:100%;display:block;border-radius:10px;touch-action:none;outline:none;";
   canvas.setAttribute("aria-label", "部屋（ドラッグで回転）");
   wrap.appendChild(canvas);
-  var envChip = document.createElement("div");
-  envChip.id = "hvEnvChip";
-  envChip.setAttribute("aria-label", "現在の時刻と取手の気温・湿度");
-  envChip.style.cssText = "position:absolute;left:10px;top:10px;z-index:5;pointer-events:none;" +
-    "padding:7px 10px;border-radius:10px;background:rgba(20,16,12,.58);color:#fff8ec;" +
-    "font-size:13px;line-height:1.35;font-variant-numeric:tabular-nums;white-space:pre-line;" +
-    "box-shadow:0 4px 16px rgba(0,0,0,.25);-webkit-touch-callout:none;user-select:none;";
-  envChip.textContent = "--:--:--\n取手 気温・湿度を取得中";
-  wrap.appendChild(envChip);
+  // v5.00 (Shoma): time + Toride weather moved out of the 3D
+  // view into the Human Voyager card above it (#hvEnvLine)
+  var envChip = document.getElementById("hvEnvLine");
+  if (envChip) envChip.textContent = "--:--:--　取手 気温・湿度を取得中";
 
   var engine = new Engine(canvas, true, { antialias: true, stencil: false });
   engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2));
   var scene = new Scene(engine);
   scene.clearColor = new Color4(0.09, 0.075, 0.06, 1);
   // v4.94 (Shoma approved trial): ACES tone mapping. Exposure up a
-  // little to offset ACES darkening. Weak bloom needs
-  // DefaultRenderingPipeline, which is not in the current bundle
-  // (no rebuild route on this cell) — deferred, see report.
+  // little to offset ACES darkening.
   scene.imageProcessingConfiguration.toneMappingEnabled = true;
   scene.imageProcessingConfiguration.toneMappingType = 1; // ACES
   scene.imageProcessingConfiguration.exposure = 1.7;
@@ -97,6 +91,38 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   camera.wheelPrecision = 30;
   camera.pinchPrecision = 50;
   camera.attachControl(canvas, true);
+
+  // v5.02 (Shoma): weak bloom. Only the brightest things (bare
+  // bulbs, window light) bleed a little; the whole picture must
+  // not go soft. High threshold + low weight + small kernel.
+  // Lightweight set: bloom renders at 1/4 scale, no FXAA/sharpen/
+  // grain/DOF, MSAA samples stay 1 (the world is deliberately
+  // low-resolution). Internal render width is already capped by
+  // the resolution bar, so the extra full-screen pass is small.
+  // Toggle lives in settings -> light (hvBloom, default on).
+  var bloomOn = true;
+  try { bloomOn = localStorage.getItem("hvBloom") !== "off"; } catch (e) {}
+  var pipeline = null;
+  try {
+    pipeline = new DefaultRenderingPipeline("hvPipeline", true, scene, [camera]);
+    pipeline.bloomThreshold = 0.85;
+    pipeline.bloomWeight = 0.28;
+    pipeline.bloomKernel = 32;
+    pipeline.bloomScale = 0.25;
+    pipeline.bloomEnabled = bloomOn;
+    pipeline.fxaaEnabled = false;
+    pipeline.sharpenEnabled = false;
+    pipeline.grainEnabled = false;
+    pipeline.chromaticAberrationEnabled = false;
+    pipeline.depthOfFieldEnabled = false;
+    pipeline.samples = 1;
+  } catch (e) { pipeline = null; bloomOn = false; }
+  function setBloom(on) {
+    bloomOn = !!on;
+    try { localStorage.setItem("hvBloom", bloomOn ? "on" : "off"); } catch (e) {}
+    if (pipeline) pipeline.bloomEnabled = bloomOn;
+    return bloomOn;
+  }
 
   var hemi = new HemisphericLight("hemi", new Vector3(0.2, 1, 0.1), scene);
   hemi.intensity = 0.38;
@@ -151,6 +177,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var lightLevel = 1;
   try { var ll0 = parseFloat(localStorage.getItem("hvLightLevel"));
     if (ll0 >= 0 && ll0 <= 2) lightLevel = ll0; } catch (e) {}
+  // v5.00 light adjustment (settings UI, no Tweakpane): colour
+  // temperature -1 (cool) .. +1 (warm), shadow strength 0..1.
+  // Brightness reuses lightLevel above. Persisted on device.
+  var lightTemp = 0, shadowStrength = 1;
+  try { var la0 = JSON.parse(localStorage.getItem("hvLightAdjust") || "null");
+    if (la0) {
+      if (la0.temp >= -1 && la0.temp <= 1) lightTemp = la0.temp;
+      if (la0.shadow >= 0 && la0.shadow <= 1) shadowStrength = la0.shadow;
+    } } catch (e) {}
   // v4.95 house lights. Babylon feeds a material only the first
   // maxSimultaneousLights scene lights IN SCENE ORDER (no distance
   // sort), so creation order is importance order and mat() raises
@@ -200,6 +235,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   kitchenPoint.diffuse = new Color3(1, 0.84, 0.64);
   kitchenPoint.specular = new Color3(0, 0, 0);
   kitchenPoint.range = 11; kitchenPoint.intensity = 0;
+  function applyLightAdjust() {
+    function tint(base) {
+      var cool = [0.7, 0.84, 1], warm = [1, 0.6, 0.36], t = lightTemp;
+      var dst = t < 0 ? cool : warm, k = Math.abs(t);
+      return new Color3(base[0] + (dst[0] - base[0]) * k,
+        base[1] + (dst[1] - base[1]) * k,
+        base[2] + (dst[2] - base[2]) * k);
+    }
+    var lamp = tint([1, 0.84, 0.64]);
+    bulbSpot.diffuse = lamp; hangSpot.diffuse = lamp;
+    floorSpot.diffuse = lamp; kitchenPoint.diffuse = lamp;
+    atelierPoint.diffuse = tint([1, 0.88, 0.72]);
+    corridorPoint.diffuse = tint([1, 0.52, 0.38]);
+    // darkness 0 = deepest shadow; slider only lightens it, and
+    // the floor is capped so shadows never vanish entirely
+    var dk = (1 - shadowStrength) * 0.55;
+    shadowGens.forEach(function (g) { g.darkness = dk; });
+  }
+  applyLightAdjust();
   var bulbMat = null;
   var glassBaseAlpha = 0.35;
   var envOverrideMinutes = null;
@@ -306,7 +360,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       : "取手 " + weather.temperature.toFixed(1) + "°C・湿度" +
         Math.round(weather.humidity) + "%" +
         (weather.status === "cached" ? "（前回値）" : "");
-    envChip.textContent = timeText + "\n" + weatherText;
+    if (envChip) envChip.textContent = timeText + "　" + weatherText;
     envState = { time: timeText, minutes: +minutes.toFixed(2),
       sunElevationDeg: +(elev * 180 / Math.PI).toFixed(2),
       sunAzimuthDeg: +(azim * 180 / Math.PI).toFixed(2),
@@ -447,27 +501,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return box(group, "floor", x2 - x1, 0.08, z2 - z1,
       (x1 + x2) / 2, y - 0.04, (z1 + z2) / 2, material);
   }
-  function label(group, text, px, pz, y, scale) {
-    var tex = new DynamicTexture("label" + (++seq), { width: 256, height: 80 }, scene, false);
-    tex.hasAlpha = true;
-    var ctx = tex.getContext();
-    ctx.clearRect(0, 0, 256, 80);
-    ctx.font = "bold 34px sans-serif";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(40,30,20,0.85)";
-    ctx.fillText(text, 128, 42);
-    tex.update();
-    var m = new StandardMaterial("labelMat" + seq, scene);
-    m.diffuseTexture = tex; m.emissiveColor = new Color3(0.55, 0.5, 0.45);
-    m.disableLighting = true; m.backFaceCulling = false;
-    var w = (scale || 1.5);
-    var mesh = MeshBuilder.CreatePlane("labelMesh" + seq, { width: w, height: w * 0.31 }, scene);
-    mesh.rotation.x = Math.PI / 2; mesh.rotation.z = Math.PI;
-    mesh.position.set(OX - px, y + 0.012, pz - OZ);
-    mesh.material = m; mesh.isPickable = false;
-    groups[group].push(mesh);
-    return mesh;
-  }
+  // v5.02 (Shoma): floor room-name labels removed
 
 
   /* ================= HOUSE & ATELIER plan 02 (v4.95) =================
@@ -489,12 +523,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     bath: [2, 11.4, 5.2, 15], living: [5.2, 6.6, 13, 11.4],
     entrance: [5.2, 11.4, 8.6, 15], kitchen: [8.6, 11.4, 13, 15],
     bridge: [13, 9.8, 16, 11.2], atelier: [16, 3, 22, 15]
-  };
-  var ROOM_LABEL = {
-    roomA: "個室A", roomB: "個室B", roomC: "個室C", corridor: "赤い廊下",
-    secret: "秘密の部屋", study: "書斎", bath: "浴室・洗濯",
-    living: "音楽・リビング", entrance: "玄関・階段",
-    kitchen: "キッチン", bridge: "渡り廊下", atelier: "アトリエ"
   };
   var ROOM_WEIGHT = { living: 5, atelier: 5, corridor: 2, kitchen: 2,
     roomA: 1.2, roomB: 1.2, roomC: 1.2, study: 1.2, secret: 0.7,
@@ -951,13 +979,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   bareBulb(7.8, 8.8, 2.68, false);                 // living
   bareBulb(10.8, 13.2, 2.45, false);               // kitchen
   bareBulb(19, 6.2, 2.68, false); bareBulb(19, 12.6, 2.68, false); // atelier
-  // room name labels on the floor (orientation, muted)
-  Object.keys(ROOM_RECTS).forEach(function (k) {
-    var r = ROOM_RECTS[k];
-    label(G, ROOM_LABEL[k], (r[0] + r[2]) / 2,
-      k === "atelier" ? 14.35 : r[3] - 0.42, 0.005,
-      Math.min(2.2, (r[2] - r[0]) * 0.62));
-  });
+  // v5.02 (Shoma): no text on the floor
 
   /* ---- simple finished furniture (beds/desks/easels etc: no real
      models exist in the asset set for these; built to real size with
@@ -1566,7 +1588,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   })();
   function updateDynFurn(dt) {
     if (!dynFurn.length) return;
-    var people = [dummy, person2, person3];
+    var people = [person3];
     if (typeof person4 !== "undefined" && person4) people.push(person4);
     if (typeof person5 !== "undefined" && person5) people.push(person5);
     dynFurn.forEach(function (f) {
@@ -1681,8 +1703,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   var haunted = { nextAt: performance.now() + 20000, phase: "waiting", resetAt: 0 };
   function updatePhysics(dt, now) {
-    var people = [dummy];
-    if (typeof person2 !== "undefined" && person2) people.push(person2);
+    var people = [];
     if (typeof person3 !== "undefined" && person3) people.push(person3);
     if (typeof person4 !== "undefined" && person4) people.push(person4);
     if (typeof person5 !== "undefined" && person5) people.push(person5);
@@ -1909,7 +1930,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       refreshReflectionLists();
     }).catch(function (e) { constError = String(e && e.message || e); });
   }
-  loadConstantine();
+  // v5.00 removed by Shoma: Constantine v1 (Tripo) not loaded
+  dummyRoot.setEnabled(false);
 
   /* Navigation (v4.95): room graph + door waypoints. People choose a
      room, route through doors (approach -> centre -> exit points so
@@ -2089,8 +2111,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // if somebody has been walking without getting anywhere for 4s
   // (wedged on furniture / each other in a doorway), re-route
   function checkStuck(now) {
-    var people = [dummy];
-    if (typeof person2 !== "undefined" && person2) people.push(person2);
+    var people = [];
     if (typeof person3 !== "undefined" && person3) people.push(person3);
     if (typeof person4 !== "undefined" && person4) people.push(person4);
     if (typeof person5 !== "undefined" && person5) people.push(person5);
@@ -2140,9 +2161,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var list = [{ x: DIORAMA.x, z: DIORAMA.z, r: DIORAMA.r + BODY_R }];
     PROP_OBS.forEach(function (o) { list.push({ x: o.x, z: o.z, r: o.r + BODY_R }); });
     STATIC_OBS.forEach(function (o) { list.push({ x: o.x, z: o.z, r: o.r + BODY_R }); });
-    if (self !== dummy) list.push({ x: dummy.x, z: dummy.z, r: BODY_R * 2 });
-    if (typeof person2 !== "undefined" && person2 && self !== person2)
-      list.push({ x: person2.x, z: person2.z, r: BODY_R * 2 });
+    // v5.00: removed people are not obstacles
     if (typeof person3 !== "undefined" && person3 && self !== person3)
       list.push({ x: person3.x, z: person3.z, r: BODY_R * 2 });
     if (typeof person4 !== "undefined" && person4 && self !== person4)
@@ -2164,7 +2183,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function startTrip(now, goal) {
     dummy.cruise = 0.78 + Math.random() * 0.34; // 0.78-1.12 m/s, near clip natural 1.164
     setPath(dummy, goal);
-    dummy.state = dummy.mode;
   }
   function pickTarget(forceRoom) {
     if (forceRoom && ROOM_RECTS[forceRoom]) {
@@ -2225,7 +2243,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }
       }
     }
-    dummy.state = dummy.mode;
     // acceleration limits (gentle start, firmer stop), dt-based
     var accel = dummy.speedGoal > dummy.speedCur ? 0.55 : 0.85;
     dummy.speedCur += Math.max(-accel * dt,
@@ -2248,8 +2265,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     dummy.node = roomAt(dummy.x, dummy.z) || dummy.node;
     // facing == travel direction (plan x is mirrored into world)
-    dummy.heading = Math.atan2(-Math.cos(dummy.dir), Math.sin(dummy.dir));
-    dummyRoot.rotation.y = dummy.heading;
     dummyPlanToWorld();
     // animation: playback speed locked to ground speed through the
     // clip's measured natural speed, so stance feet do not slide.
@@ -2346,7 +2361,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       refreshReflectionLists();
     }).catch(function (e) { qError = String(e && e.message || e); });
   }
-  loadQuaternius();
+  // v5.00 removed by Shoma: grey-clothes tied-hair person not loaded
+  person2Root.setEnabled(false);
   function pickDestination2() { return pickDest(person2); }
   function startTrip2(goal) {
     person2.cruise = 0.72 + Math.random() * 0.32;
@@ -2739,8 +2755,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (p.mode === "fight") return; // fight controller sets anim weights
     var wantBlend = p.speedCur > 0.04 ? 1 : 0;
     p.blend += Math.max(-dt / 0.45, Math.min(dt / 0.45, wantBlend - p.blend));
-    var wantDig = (p.mode === "idle" && now < p.digUntil) ? 1 : 0;
+    var wantDig = (p.mode === "idle" && now < p.digUntil && !p.readPhase) ? 1 : 0;
     p.digBlend += Math.max(-dt / 0.6, Math.min(dt / 0.6, wantDig - p.digBlend));
+    var wantRead = (p.readPhase === "read" || p.readPhase === "toRead" ||
+      p.readPhase === "return") ? 1 : 0;
+    p.readBlend += Math.max(-dt / 0.7, Math.min(dt / 0.7, wantRead - p.readBlend));
+    var wantSit = p.readPhase === "read" ? 1 : 0;
+    p.sitBlend += Math.max(-dt / 0.8, Math.min(dt / 0.8, wantSit - p.sitBlend));
+    var wantReach = (p.readPhase === "pick" || p.readPhase === "put") ? 1 : 0;
+    p.reachBlend += Math.max(-dt / 0.5, Math.min(dt / 0.5, wantReach - p.reachBlend));
     if (hReady) {
       if (hWalk) {
         if (!hWalk.isPlaying) hWalk.play(true);
@@ -2781,16 +2804,69 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     mode: "idle", modeUntil: performance.now() + 3000, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.85, blend: 0,
     digBlend: 0, digUntil: 0, phase: 0,
-    poseName: null, poseW: 0, guardW: 0
+    poseName: null, poseW: 0, guardW: 0,
+    readPhase: null, readUntil: 0, readBlend: 0, sitBlend: 0,
+    reachBlend: 0, flipStart: 0, nextFlip: 0, flips: 0
   };
   var p5Node = null, p5Ready = false, p5Error = null, p5Bones = {}, p5Rest = {}, p5Mesh = null;
   function person5PlanToWorld() {
     person5Root.position.set(OX - person5.x, 0, person5.z - OZ);
     person5Root.rotation.y = Math.atan2(-Math.cos(person5.dir), Math.sin(person5.dir));
   }
+  // v5.00 held open book for the reading behaviour: two covers,
+  // two printed pages (canvas text lines) and one flipping page
+  // pivoting on the spine. Parent = person5Root, chest height,
+  // pages tilted up toward the reader's face.
+  var bookNode = new TransformNode("heldBook", scene);
+  bookNode.parent = person5Root;
+  bookNode.position.set(0, 1.07, 0.35);
+  bookNode.rotation.x = -0.48;
+  bookNode.setEnabled(false);
+  var bookFlipPivot = null;
+  (function buildBook() {
+    var coverM = new StandardMaterial("bookCover", scene);
+    coverM.diffuseColor = new Color3(0.42, 0.12, 0.14);
+    coverM.emissiveColor = new Color3(0.1, 0.03, 0.03);
+    coverM.specularColor = new Color3(0, 0, 0);
+    var pageTex = new DynamicTexture("bookPageTex", { width: 256, height: 256 }, scene, false);
+    var ctx = pageTex.getContext();
+    ctx.fillStyle = "#f3ead6"; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = "rgba(60,50,40,0.85)";
+    for (var i = 0; i < 11; i++) {
+      var w = 190 - (i % 3) * 34;
+      ctx.fillRect(28, 30 + i * 19, w, 5);
+    }
+    pageTex.update();
+    var pageM = new StandardMaterial("bookPage", scene);
+    pageM.diffuseTexture = pageTex;
+    pageM.emissiveColor = new Color3(0.42, 0.4, 0.36);
+    pageM.emissiveTexture = pageTex;
+    pageM.specularColor = new Color3(0, 0, 0);
+    pageM.backFaceCulling = false;
+    function half(sign, cover) {
+      var pivot = new TransformNode("bookHalf", scene);
+      pivot.parent = bookNode;
+      pivot.rotation.y = sign * 0.34;
+      var m = MeshBuilder.CreateBox("bookHalfMesh",
+        { width: 0.17, height: 0.25, depth: cover ? 0.01 : 0.004 }, scene);
+      m.position.set(sign * 0.085, 0, cover ? 0.004 : -0.004);
+      m.material = cover ? coverM : pageM;
+      m.isPickable = false; m.parent = pivot;
+      return pivot;
+    }
+    half(-1, true); half(1, true); half(-1, false); half(1, false);
+    bookFlipPivot = new TransformNode("bookFlip", scene);
+    bookFlipPivot.parent = bookNode;
+    bookFlipPivot.rotation.y = -0.34;
+    var fp = MeshBuilder.CreateBox("bookFlipPage",
+      { width: 0.165, height: 0.245, depth: 0.002 }, scene);
+    fp.position.set(0.0825, 0, -0.007);
+    fp.material = pageM; fp.isPickable = false;
+    fp.parent = bookFlipPivot;
+  })();
   function loadPerson5() {
     var getB64 = window.HV_PERSON5_B64 ? Promise.resolve(window.HV_PERSON5_B64)
-      : fetch("hv-person5-b64.js?v=498").then(function (r) {
+      : fetch("hv-person5-b64.js?v=501").then(function (r) {
           if (!r.ok) throw new Error("person5 " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_PERSON5_B64; });
@@ -2876,6 +2952,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       legL += g * -0.14; legR += g * 0.14;
       torsoZ += g * -0.1;
     }
+    // v5.00 reading: both arms forward holding the book, head
+    // bowed; page flip lifts the right forearm; sitting bends
+    // thighs forward and shins back; reaching extends right arm
+    var rd = p.readBlend, st = p.sitBlend, rc = p.reachBlend;
+    var flipW = 0;
+    if (p.flipStart && now - p.flipStart < 950)
+      flipW = Math.sin((now - p.flipStart) / 950 * Math.PI);
+    if (rd > 0.01) {
+      armL += rd * -0.55; armR += rd * -0.55 - flipW * 0.25;
+      headZ += rd * 0.4; torsoZ += rd * -0.14;
+      idle = Math.max(0, idle - rd);
+    }
+    if (st > 0.01) { legL += st * -1.32; legR += st * -1.32; }
+    if (rc > 0.01) { armR += rc * -1.25; torsoZ += rc * -0.18; }
+    p._flipW = flipW;
     var w = p.poseW;
     if (w > 0.01 && p.poseName) {
       if (p.poseName === "Punch_Left") {
@@ -2908,34 +2999,122 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         bone.rotate(axis, ang, Space.WORLD, p5Mesh); // v4.99 rig fix: setAxisAngle SET the absolute rotation (rest pose lost, limbs barely moved on device); rotate() increments from the rest pose reset above
       }
     }
-    // v4.99: pose convention is "negative = forward", and rotating
-    // about +L by a negative angle swung limbs BACK/up on device
-    // verification, so lateral-axis angles are applied negated.
-    rot(B.spine, L, -torsoZ * 0.55);
-    rot(B.chest, L, -torsoZ * 0.45);
+    // v5.01 root fix (Shoma device report: arms abnormally long,
+    // spread in a V): lateral-axis angles were applied negated,
+    // which swung arms BACKWARD/outward and thighs backward into
+    // the sofa. Pose convention "negative = forward" must be
+    // applied as-is about +L (verified by screenshot: reading arms
+    // come forward to the book, sitting thighs come forward).
+    // The A-pose rest offset about F also raised both arms, so it
+    // is removed; the rest A-pose is the natural arm hang.
+    rot(B.spine, L, torsoZ * 0.55);
+    rot(B.chest, L, torsoZ * 0.45);
     rot(B.chest, U, torsoY);
     rot(B.hips, F, torsoX);
-    rot(B.head, L, -headZ);
+    rot(B.head, L, headZ);
     rot(B.head, U, headY);
     // arms: rest offset brings A-pose arms down; swing about lateral
-    rot(B.upperArmL, F, 0.55); rot(B.upperArmL, L, -armL);
-    rot(B.upperArmR, F, -0.55); rot(B.upperArmR, L, -armR);
-    rot(B.forearmL, L, -(armL * 0.3 - g * 0.55 - dig * 0.3));
-    rot(B.forearmR, L, -(armR * 0.3 - g * 0.55 - dig * 0.3));
-    rot(B.thighL, L, -legL);
-    rot(B.thighR, L, -legR);
-    rot(B.shinL, L, -(b * 0.35 * (0.5 - 0.5 * Math.cos(p.phase)) + dig * 0.15));
-    rot(B.shinR, L, -(b * 0.35 * (0.5 + 0.5 * Math.cos(p.phase)) + dig * 0.15));
+    rot(B.upperArmL, F, 0); // v5.01: no A-pose offset (rest pose is natural; offset raised arms into a V) rot(B.upperArmL, L, armL);
+    rot(B.upperArmR, F, 0); rot(B.upperArmR, L, armR);
+    rot(B.forearmL, L, armL * 0.3 - g * 0.55 - dig * 0.3 - rd * 0.55);
+    rot(B.forearmR, L, armR * 0.3 - g * 0.55 - dig * 0.3 - rd * 0.55 - flipW * 0.5);
+    rot(B.thighL, L, legL);
+    rot(B.thighR, L, legR);
+    rot(B.shinL, L, b * 0.35 * (0.5 - 0.5 * Math.cos(p.phase)) + dig * 0.15 - st * 1.28);
+    rot(B.shinR, L, b * 0.35 * (0.5 + 0.5 * Math.cos(p.phase)) + dig * 0.15 - st * 1.28);
   }
   function startTrip5(goal) {
     person5.cruise = 0.74 + Math.random() * 0.32;
     setPath(person5, goal);
   }
+  // v5.00 reading behaviour: walk to the study bookshelf, take a
+  // book, carry it to the living sofa, sit and read flipping
+  // pages, then return it to the shelf. Mixamo has no reading
+  // clip, so the pose is hand-keyed on the bone rig.
+  var SHELF_FRONT = { x: 4.55, z: 9.4 };
+  var SOFA_FRONT = { x: 6.9, z: 9.95 };
+  var SOFA_SEAT = { x: 6.9, z: 10.55 };
+  function startReading(now) {
+    var p = person5;
+    p.readPhase = "toShelf"; p.digUntil = 0;
+    startTrip5({ x: SHELF_FRONT.x, z: SHELF_FRONT.z });
+  }
+  function cancelReading() {
+    var p = person5;
+    p.readPhase = null; p.flipStart = 0;
+    bookNode.setEnabled(false);
+  }
+  function updateReading(dt, now) {
+    var p = person5;
+    if (!p.readPhase) return;
+    if (p.mode === "fight") { cancelReading(); return; }
+    var arrived = p.mode === "idle" && p.speedCur < 0.05;
+    if (p.readPhase === "toShelf" && arrived) {
+      p.readPhase = "pick"; p.readUntil = now + 2600;
+      p.modeUntil = p.readUntil + 60000;
+    } else if (p.readPhase === "pick") {
+      p.dir += angDiff(Math.PI, p.dir) * Math.min(1, dt * 3);
+      if (now > p.readUntil - 900) bookNode.setEnabled(true);
+      if (now >= p.readUntil) {
+        p.readPhase = "toRead";
+        startTrip5({ x: SOFA_FRONT.x, z: SOFA_FRONT.z });
+      }
+    } else if (p.readPhase === "toRead" && arrived) {
+      p.readPhase = "read";
+      p.readUntil = now + 24000 + Math.random() * 16000;
+      p.nextFlip = now + 2600; p.flips = 0;
+      p.modeUntil = p.readUntil + 60000;
+    } else if (p.readPhase === "read") {
+      // settle onto the sofa, facing north into the room
+      p.x += (SOFA_SEAT.x - p.x) * Math.min(1, dt * 1.6);
+      p.z += (SOFA_SEAT.z - p.z) * Math.min(1, dt * 1.6);
+      p.dir += angDiff(-Math.PI / 2, p.dir) * Math.min(1, dt * 2.4);
+      if (now >= p.nextFlip && now < p.readUntil - 1500) {
+        p.flipStart = now; p.flips++;
+        p.nextFlip = now + 4200 + Math.random() * 3200;
+      }
+      if (now >= p.readUntil) {
+        p.readPhase = "stand"; p.readUntil = now + 1400;
+      }
+    } else if (p.readPhase === "stand") {
+      p.x += (SOFA_FRONT.x - p.x) * Math.min(1, dt * 1.8);
+      p.z += (SOFA_FRONT.z - p.z) * Math.min(1, dt * 1.8);
+      if (now >= p.readUntil) {
+        p.readPhase = "return";
+        startTrip5({ x: SHELF_FRONT.x, z: SHELF_FRONT.z });
+      }
+    } else if (p.readPhase === "return" && arrived) {
+      p.readPhase = "put"; p.readUntil = now + 2200;
+      p.modeUntil = p.readUntil + 60000;
+    } else if (p.readPhase === "put") {
+      p.dir += angDiff(Math.PI, p.dir) * Math.min(1, dt * 3);
+      if (now > p.readUntil - 800) bookNode.setEnabled(false);
+      if (now >= p.readUntil) {
+        p.readPhase = null;
+        p.modeUntil = now + 3000 + Math.random() * 6000;
+      }
+    }
+    // flipping page rotation: right page sweeps over the spine
+    if (bookFlipPivot) {
+      var ft = p.flipStart ? (now - p.flipStart) / 950 : 1;
+      if (ft >= 1) { bookFlipPivot.rotation.y = -0.34; p.flipStart = 0; }
+      else {
+        var e = ft * ft * (3 - 2 * ft);
+        bookFlipPivot.rotation.y = -0.34 + e * (Math.PI - 0.0);
+        if (bookFlipPivot.rotation.y > Math.PI - 0.34)
+          bookFlipPivot.rotation.y = Math.PI - 0.34;
+      }
+    }
+  }
   function updatePerson5(dt, now) {
     var p = person5;
+    updateReading(dt, now);
     if (p.mode === "idle") {
       p.speedGoal = 0;
-      if (now >= p.modeUntil) startTrip5(pickDest(p));
+      if (!p.readPhase && now >= p.modeUntil) {
+        if (p5Ready && Math.random() < 0.38) startReading(now);
+        else startTrip5(pickDest(p));
+      }
     } else if (p.mode === "turn") {
       p.speedGoal = 0;
       var wantT = Math.atan2(p.goal.z - p.z, p.goal.x - p.x);
@@ -3004,7 +3183,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // stride phase from ground speed so feet do not slide visually
       p.phase += dt * (2.2 + p.speedCur * 4.6) * p.blend;
       var bob = Math.abs(Math.sin(p.phase)) * 0.035 * p.blend;
-      p5Node.position.y = bob;
+      p5Node.position.y = bob - p.sitBlend * 0.38;
       p5Node.rotation.x = 0; p5Node.rotation.z = 0;
       applyPerson5Pose(now);
     }
@@ -3021,20 +3200,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      toward another so approaches actually happen (they otherwise
      avoid each other forever -- the v4.88/v4.90 bug reports). */
   var FIGHTERS = [
-    { key: "constantine", p: dummy, root: dummyRoot, sync: dummyPlanToWorld,
-      ready: function () { return constReady; },
-      clips: function () { return constFight; },
-      idle: function () { return constIdleClip; },
-      walk: function () { return constWalk; }, walkNatural: WALK_NATURAL,
-      baseOff: function () { if (constIdle) constIdle.setWeightForAllAnimatables(0); },
-      trip: function (goal) { startTrip(performance.now(), goal); } },
-    { key: "quaternius", p: person2, root: person2Root, sync: person2PlanToWorld,
-      ready: function () { return qReady; },
-      clips: function () { return qFight; },
-      idle: function () { return qIdle; },
-      walk: function () { return qWalk; }, walkNatural: Q_WALK_NATURAL,
-      baseOff: function () {},
-      trip: function (goal) { startTrip2(goal); } },
     { key: "constantine2", p: person3, root: person3Root, sync: person3PlanToWorld,
       ready: function () { return c2Ready; },
       clips: function () { return c2Fight; },
@@ -3067,7 +3232,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function fightDist() {
     return fight.a && fight.b ? fighterDist(fight.a, fight.b)
-      : Math.hypot(dummy.x - person2.x, dummy.z - person2.z);
+      : Math.hypot(person3.x - person4.x, person3.z - person4.z);
   }
   function faceToward(p, tx, tz, dt, rate) {
     var want = Math.atan2(tz - p.z, tx - p.x);
@@ -3113,14 +3278,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     [fa, fb].forEach(function (f) {
       f.p.mode = "fight"; f.p.goal = null; f.p.speedGoal = 0;
     });
-    dummy.state = dummy.mode;
   }
   function endFight(now) {
     var fa = fight.a, fb = fight.b;
     fight.phase = "none"; fight.a = null; fight.b = null;
     fight.cooldownUntil = now + 14000 + Math.random() * 12000;
     fight.seekAt = now + 30000;
-    dummy.y = 0;
     person5.poseName = null; person5.poseW = 0; person5.guardW = 0;
     [fa, fb].forEach(function (f) {
       if (!f) return;
@@ -3141,12 +3304,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function updateFight(dt, now) {
     if (fight.phase === "none") {
-      var pairs = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4]];
+      var pairs = [[0, 1], [0, 2], [1, 2]]; // v5.00: three people left
       var best = null, bestD = 4.6;
       pairs.forEach(function (pr) {
         var fa = FIGHTERS[pr[0]], fb = FIGHTERS[pr[1]];
         if (!fa.ready() || !fb.ready()) return;
         if (fa.p.mode === "fight" || fb.p.mode === "fight") return;
+        if (person5.readPhase && (fa.key === "person5" || fb.key === "person5")) return; // do not brawl with the reader
         var d = fighterDist(fa, fb);
         if (d < bestD && losClear(fa.p, fb.p)) { bestD = d; best = [fa, fb]; } // no fighting through walls
       });
@@ -3155,7 +3319,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         fight.seekAt = now + 26000;
         var pr2 = pairs[fight.seekIdx++ % pairs.length];
         var seeker = FIGHTERS[pr2[1]], target = FIGHTERS[pr2[0]];
-        if (seeker.ready() && target.ready() && seeker.p.mode !== "fight")
+        if (seeker.ready() && target.ready() && seeker.p.mode !== "fight" &&
+            !(person5.readPhase && (seeker.key === "person5" || target.key === "person5")))
           seeker.trip({ x: Math.max(2.6, Math.min(21.4, target.p.x + 2.2)),
                         z: Math.max(2.6, Math.min(14.4, target.p.z + 1.2)) });
       }
@@ -3169,8 +3334,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var spotB = { x: fight.midX - ax * 0.46, z: fight.midZ - az * 0.46 };
     faceToward(A.p, B.p.x, B.p.z, dt, 3.2);
     faceToward(B.p, A.p.x, A.p.z, dt, 3.2);
-    dummy.heading = Math.atan2(-Math.cos(dummy.dir), Math.sin(dummy.dir));
-    dummyRoot.rotation.y = dummy.heading;
     var lungeA = 0, lungeB = 0;
     if (fight.phase === "approach") {
       var ra = moveToward(A.p, spotA.x, spotA.z, dt, 0.9);
@@ -3742,11 +3905,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   ];
   function setFloorMode(mode) { floorMode = mode; applyFloor(); updateWalls(); }
   var personCamIdx = 0;
-  var PERSON_CAM = ["dummy", "person2", "person3", "person4", "person5"];
+  var PERSON_CAM = ["person3", "person4", "person5"]; // v5.00: three people left
   function personCamTarget() {
     var k = PERSON_CAM[personCamIdx % PERSON_CAM.length];
-    var p = k === "dummy" ? dummy : k === "person2" ? person2 :
-      k === "person3" ? person3 : k === "person4" ? person4 : person5;
+    var p = k === "person3" ? person3 : k === "person4" ? person4 : person5;
     return { key: k, x: p.x, y: (p.y || 0) + 1.25, z: p.z };
   }
   function setCamMode(mode) {
@@ -3807,7 +3969,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         person3: window.HVWorld.getPerson3(),
         person4: window.HVWorld.getPerson4(),
         person5: window.HVWorld.getPerson5(),
-        lightLevel: lightLevel,
+        lightLevel: lightLevel, bloom: window.HVWorld.getBloom(),
         fight: { phase: fight.phase, strikes: fight.strikes, pw: +(fight.pw || 0).toFixed(2),
           attacker: fight.attacker, dist: +fightDist().toFixed(2),
           pair: fight.a && fight.b ? [fight.a.key, fight.b.key] : null,
@@ -3934,6 +4096,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         armR: person5._armR != null ? +person5._armR.toFixed(2) : null,
         legL: person5._legL != null ? +person5._legL.toFixed(2) : null,
         legR: person5._legR != null ? +person5._legR.toFixed(2) : null,
+        readPhase: person5.readPhase, flips: person5.flips,
+        readBlend: +person5.readBlend.toFixed(2),
+        sitBlend: +person5.sitBlend.toFixed(2),
+        bookVisible: bookNode.isEnabled(),
         goal: person5.goal ? { x: +person5.goal.x.toFixed(2), z: +person5.goal.z.toFixed(2) } : null };
     },
     debugPerson4: function (o) {
@@ -3977,6 +4143,46 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }),
         lights: scene.lights.map(function (l) { return l.name + ":" + l.intensity.toFixed(2); }),
         camDbg: { segsInt: WALL_SEGS_INT.length, prev: prevCamPlan } };
+    },
+    debugRead: function (o) {
+      o = o || {};
+      if (o.now) { // jump straight to sitting and reading
+        person5.x = SOFA_SEAT.x; person5.z = SOFA_SEAT.z;
+        person5.dir = -Math.PI / 2; person5.mode = "idle";
+        person5.goal = null; person5.speedCur = 0; person5.digUntil = 0;
+        person5.readPhase = "read";
+        person5.readUntil = performance.now() + (o.ms || 60000);
+        person5.nextFlip = performance.now() + 800; person5.flips = 0;
+        person5.modeUntil = person5.readUntil + 60000;
+        person5.readBlend = 1; person5.sitBlend = 1;
+        bookNode.setEnabled(true);
+        person5PlanToWorld();
+      } else startReading(performance.now());
+      return window.HVWorld.getPerson5();
+    },
+    getBloom: function () {
+      return { on: bloomOn, pipeline: !!pipeline,
+        threshold: pipeline ? pipeline.bloomThreshold : null,
+        weight: pipeline ? pipeline.bloomWeight : null,
+        kernel: pipeline ? pipeline.bloomKernel : null,
+        scale: pipeline ? pipeline.bloomScale : null };
+    },
+    setBloom: function (on) { setBloom(on); return window.HVWorld.getBloom(); },
+    getLightAdjust: function () {
+      return { level: lightLevel, temp: lightTemp, shadow: shadowStrength, bloom: bloomOn };
+    },
+    setLightAdjust: function (o) {
+      o = o || {};
+      if (o.level != null) {
+        lightLevel = Math.max(0, Math.min(2, +o.level || 0));
+        try { localStorage.setItem("hvLightLevel", String(lightLevel)); } catch (e) {}
+      }
+      if (o.temp != null) lightTemp = Math.max(-1, Math.min(1, +o.temp || 0));
+      if (o.shadow != null) shadowStrength = Math.max(0, Math.min(1, +o.shadow || 0));
+      try { localStorage.setItem("hvLightAdjust",
+        JSON.stringify({ temp: lightTemp, shadow: shadowStrength })); } catch (e) {}
+      applyLightAdjust(); updateEnvironment();
+      return window.HVWorld.getLightAdjust();
     },
     setLightLevel: function (v) {
       lightLevel = Math.max(0, Math.min(2, +v || 0));
@@ -4344,8 +4550,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (home && !home.classList.contains("active")) return;
     var now = performance.now();
     var dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
-    updateDummy(dt, now);
-    updatePerson2(dt, now);
+    // v5.00: dummy/person2 removed, not updated
     updatePerson3(dt, now);
     updatePerson4(dt, now);
     updatePerson5(dt, now);
