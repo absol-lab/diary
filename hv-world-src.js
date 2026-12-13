@@ -1702,6 +1702,47 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ctx.beginPath(); ctx.moveTo(0, i * 64); ctx.lineTo(256, i * 64); ctx.stroke();
     }
   });
+  // v5.06 (Shoma): atelier canvases carry real works by favourite
+  // artists from the encyclopedia (artists.json). Each work was
+  // chosen so its image width/height ratio matches the canvas it
+  // sits on (easel face 1.04x1.34m = 0.776, stored canvas
+  // 0.95x1.25m = 0.76) within 1%, so nothing is stretched. Only the face texture changes:
+  // the canvas geometry is untouched, so the painting cannot float
+  // or protrude from the canvas surface. Images load straight from
+  // Drive at w512 (small; the canvases are ~1m in a phone viewport).
+  var ATELIER_ART = [
+    // easels (canvas ratio 0.776; image ratios measured 0.773-0.782)
+    { artist: "Gommaar Gilliams", title: "Calitea (2022)",
+      ratio: 0.782, id: "1Mj5hycd0CQE2YLFxwmN0UOMsyIJV-QxC" },
+    { artist: "Koji Nakazono", title: "Untitled (2014)",
+      ratio: 0.777, id: "1JuMSvpGLyll_lzkJzO_HwgpYlwE4md8L" },
+    { artist: "Mamma Andersson", title: "The Lost Paradise I (2020)",
+      ratio: 0.773, id: "1Avgc6k-F0JgtbHZ9ePiQnLiAen1FVR1y" },
+    // stored canvases leaning at the wall (canvas ratio 0.76;
+    // image ratios measured 0.756-0.765)
+    { artist: "Mark Rothko", title: "No. 3/No. 13 (1949)",
+      ratio: 0.756, id: "1ULBMye9DYB-GcgbGM4VkzuwZXtRhGX57" },
+    { artist: "Luc Tuymans", title: "Orchid (1998)",
+      ratio: 0.762, id: "1r9RJHsV9nfy091hrFkikoMtiUXPEErh2" },
+    { artist: "Michael Borremans", title: "The Talent (2023)",
+      ratio: 0.765, id: "1XjJZ1pmzMFKHookH4PqL3nqKKHheetAb" },
+    { artist: "Kazu Wakita", title: "Pigeon House (1967)",
+      ratio: 0.763, id: "1Nj7f7z6OKjLnfw3ax5jqZPl1PlnI8Ih2" }
+  ];
+  var atelierArtMats = [];
+  function artworkMat(art) {
+    var m = mat("atelierArt" + (++seq), 1, 1, 1);
+    var tex = new Texture(
+      "https://lh3.googleusercontent.com/d/" + art.id + "=w512", scene);
+    tex.wrapU = Texture.CLAMP_ADDRESSMODE;
+    tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+    tex.anisotropicFilteringLevel = 4;
+    m.diffuseTexture = tex;
+    m.specularColor = new Color3(0.02, 0.02, 0.02);
+    art.material = m; art.texture = tex;
+    atelierArtMats.push(m);
+    return m;
+  }
   // painted canvas faces for the easels (abstract colour fields)
   function canvasMat(c1, c2, c3) {
     var m = mat("painting" + (++seq), 1, 1, 1);
@@ -2223,9 +2264,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       fcyl("stoolLeg", 0.06, 0.44, s[0], 0.22, s[1], MAT.woodDark);
     });
     // atelier: 3 easels with painted canvases facing east
-    var paintMats = [canvasMat("#8a7a5c", "#4c4232", "#7e2434"),
-      canvasMat("#b9ac8f", "#5c6650", "#2e2e3a"),
-      canvasMat("#6b5c48", "#3a3f4a", "#c8b88a")];
+    var paintMats = ATELIER_ART.slice(0, 3).map(artworkMat);
     [4.6, 6.6, 8.6].forEach(function (ez, i) {
       var node = new TransformNode("easel" + i, scene);
       node.position.set(OX - 17.4, 0, ez - OZ);
@@ -2277,7 +2316,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     fbox("workTableShelf", 2.6, 0.04, 1.1, 19.0, 0.22, 10.55, MAT.woodMid);
     for (var cv = 0; cv < 4; cv++) {
       var lean = fbox("storedCanvas", 0.05, 1.25, 0.95,
-        16.55 + cv * 0.16, 0.6, 13.95, cv % 2 ? MAT.canvas : MAT.woodPale);
+        16.55 + cv * 0.16, 0.6, 13.95, artworkMat(ATELIER_ART[3 + cv]));
       lean.unfreezeWorldMatrix(); lean.rotation.z = -0.18; lean.freezeWorldMatrix();
     }
     fbox("atelierSofaBase", 1.7, 0.42, 0.85, 20.85, 0.3, 14.35, MAT.fabricGreen);
@@ -7148,6 +7187,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         person5PlanToWorld();
       } else startReading(performance.now());
       return window.HVWorld.getPerson5();
+    },
+    getAtelierArt: function () {
+      return ATELIER_ART.map(function (a) {
+        return { artist: a.artist, title: a.title, ratio: a.ratio,
+          ready: !!(a.texture && a.texture.isReady()),
+          size: a.texture ? a.texture.getSize() : null };
+      });
     },
     getBloom: function () {
       return { on: bloomOn, pipeline: !!pipeline,
