@@ -2051,7 +2051,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       secretDoor.node.position.z =
         secretDoor.z - OZ + secretDoor.open * 1.02;
       if (prev === 0 && secretDoor.open > 0)
-        sePlay("wood", secretDoor.x, secretDoor.z, 0.35, 400);
+        sePlay("creak", secretDoor.x, secretDoor.z, 0.4, 400);
     }
   }
   // ---- world SE (v5.08): real CC0 samples via window.HVSE
@@ -2084,8 +2084,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (st.acc >= 0.72) { // one stride
         st.acc = 0;
         var gravel = p.x > 22 || p.x < 2 || p.z < 2 || p.z > 15;
-        sePlay(gravel ? "stepGravel" : "stepWood",
-          p.x, p.z, 0.5, 90);
+        var room = (typeof roomAt === "function") ? roomAt(p.x, p.z) : null;
+        var wetOut = gravel && typeof PHYS !== "undefined" && PHYS &&
+          PHYS.state.wet > 0.45;
+        var kind = wetOut ? "stepWet" : gravel ? "stepGravel"
+          : (room === "bath" || room === "kitchen") ? "stepTile"
+          : (room === "living" || room === "roomA" || room === "roomB" ||
+             room === "roomC" || room === "secret") ? "stepCarpet"
+          : "stepWood";
+        sePlay(kind, p.x, p.z, kind === "stepCarpet" ? 0.32 : 0.5, 90);
       }
     });
   }
@@ -2954,7 +2961,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
                       dz * (p.speedCur ? Math.cos(p.dir) : 0)) * 0.6 +
                      (Math.random() - 0.5) * 0.35) * dt * 3;
           if (f.wob < 0.01 && push > 0.9)
-            sePlay("wood", f.x, f.z, 0.4, 350);
+            sePlay("creak", f.x, f.z, 0.38, 350);
           f.wob = Math.min(0.06, f.wob + push * dt * 0.05); // impact wobble
         }
       });
@@ -5687,6 +5694,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return st;
   }
   var lifeState = lifeDefaultState();
+  var lifeAbsenceRealSec = 0;
   function lifeClampNeeds(n) {
     LIFE_NEED_KEYS.forEach(function (k) {
       n[k] = Math.max(0, Math.min(100, +n[k] || 0));
@@ -5731,6 +5739,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       def.rooms[r].odor = Math.max(0, Math.min(100, +def.rooms[r].odor || 0));
       def.rooms[r].dust = Math.max(0, Math.min(100, +def.rooms[r].dust || 0));
     });
+    if (raw.phys && typeof raw.phys === "object") def.phys = raw.phys;
     def.kwh = +raw.kwh || 0; def.kwhMonth = +raw.kwhMonth || 0;
     def.month = raw.month || def.month;
     def.absenceLog = Array.isArray(raw.absenceLog)
@@ -5743,6 +5752,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // roughly what life went on meanwhile (GPT review, v5.04).
     var elapsedReal = Math.min(ABSENCE_CAP_REAL_SEC,
       Math.max(0, (Date.now() - (+raw.savedAt || Date.now())) / 1000));
+    lifeAbsenceRealSec = elapsedReal;
     if (elapsedReal > 5) {
       var elapsedLifeHours = elapsedReal * LIFE_RATE / 3600;
       lifeAdvanceNeeds(elapsedReal * LIFE_RATE, null);
@@ -6375,6 +6385,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     lifeState.loadW = Math.round(lifeLoadWatts());
     var kwh = lifeState.loadW / 1000 * dtReal / 3600;
     lifeState.kwh += kwh; lifeState.kwhMonth += kwh;
+    if (typeof PHYS !== "undefined" && PHYS) PHYS.tick(dtReal, dtLife, occupied);
     if (nowMs - lifeSaveAt > 10000) { lifeSaveAt = nowMs; lifeSave(); }
   }
   setInterval(lifeTick, 1000);
@@ -6402,6 +6413,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return { rate: LIFE_RATE, absenceLog: lifeState.absenceLog || [],
       people: people, rooms: rooms,
       lampFactor: JSON.parse(JSON.stringify(lifeState.lampFactor)),
+      physics: (typeof PHYS !== "undefined" && PHYS) ? PHYS.getState() : null,
       electricity: { loadW: lifeState.loadW,
         kwhMonth: +lifeState.kwhMonth.toFixed(3),
         yenMonth: Math.round(lifeState.kwhMonth * LIFE_YEN_PER_KWH),
@@ -6431,12 +6443,714 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (lifeDustPlanes[r])
         lifeDustPlanes[r].alpha = 0.03 + rm.dust / 100 * 0.34;
     });
+    if (typeof PHYS !== "undefined" && PHYS) PHYS.catchUp(sec / LIFE_RATE);
     var kwh = lifeLoadWatts() / 1000 * (sec / LIFE_RATE) / 3600;
     lifeState.kwh += kwh; lifeState.kwhMonth += kwh;
     lifeSave();
     return lifeGetState();
   }
 
+
+  /* ================= physics stage 3: everything (v5.09, Shoma) =================
+     Long-term + environmental physics on top of stage 2, all cheap:
+     per-room temperature / humidity with diffusion between rooms and
+     outside, wall heat storage, window condensation (frost when
+     freezing), mold, rust, wear/peeling, cobwebs, insects, candle
+     shortening, water pouring / levels / evaporation / steam /
+     buoyancy, static electricity, smelly-room window opening with
+     sliding sashes, bonfire fuel + smoke + embers, wind gusts,
+     rain puddles + wet ground drying, dust motes, falling leaves,
+     food spoilage + fridge cycle. State persists inside hvLife1
+     (lifeState.phys); absence catch-up is analytic and capped.
+     No new lights (shadow rule: every light casts), ~90 tiny meshes,
+     simulation at 1Hz, visuals per frame with plain arithmetic. */
+  var PHYS = (function () {
+    function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+    function P(x, y, z) { return new Vector3(OX - x, y, z - OZ); }
+    function alphaMat(name, r, g, b, a) {
+      var m = mat(name, r, g, b);
+      m.alpha = a; m.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
+      m.disableDepthWrite = true; m.specularColor = new Color3(0, 0, 0);
+      return m;
+    }
+    function plane(name, w, h, x, y, z, material, rx, ry) {
+      var m = MeshBuilder.CreatePlane(name + (++seq),
+        { width: w, height: h }, scene);
+      m.position.copyFrom(P(x, y, z));
+      if (rx) m.rotation.x = rx;
+      if (ry) m.rotation.y = ry;
+      m.material = material; m.isPickable = false;
+      m.metadata = { noReflect: true, neverGhost: true };
+      groups["1F"].push(m);
+      return m;
+    }
+    function ball(name, d, x, y, z, material, shadow) {
+      var m = MeshBuilder.CreateSphere(name + (++seq),
+        { diameter: d, segments: 7 }, scene);
+      m.position.copyFrom(P(x, y, z));
+      m.material = material; m.isPickable = false;
+      m.receiveShadows = true;
+      m.metadata = { noReflect: true, neverGhost: true };
+      groups["1F"].push(m);
+      if (shadow) addCaster(m);
+      return m;
+    }
+    function solidBox(name, w, h, d, x, y, z, material) {
+      var m = box("1F", name, w, h, d, x, y, z, material);
+      m.metadata = { neverGhost: true };
+      addCaster(m);
+      return m;
+    }
+    // ---- state (merged into lifeState.phys, persisted by lifeSave)
+    if (!lifeState.phys || typeof lifeState.phys !== "object")
+      lifeState.phys = {};
+    var S = lifeState.phys;
+    if (!S.rooms) S.rooms = {};
+    Object.keys(ROOM_RECTS).forEach(function (r) {
+      if (!S.rooms[r]) S.rooms[r] = {};
+      var q = S.rooms[r];
+      if (q.temp == null) q.temp = r === "camp" ? 8 : 19;
+      if (q.humidity == null)
+        q.humidity = r === "bath" ? 68 : r === "kitchen" ? 58 : 48;
+      if (q.mold == null) q.mold = r === "bath" ? 18 : r === "kitchen" ? 8 : 2;
+      if (q.rust == null) q.rust = (r === "bath" || r === "kitchen") ? 12 : 2;
+      if (q.wear == null) q.wear = 10;
+      if (q.web == null) q.web = 8;
+      if (q.window == null) q.window = 0;
+      if (q.cond == null) q.cond = 0;
+    });
+    var defs = { candle: 0.82, candleCount: 0, fuel: 0.8, refuels: 0,
+      waterBath: 0.55, waterSink: 0.1, faucet: 0, puddle: 0.15,
+      wet: 0.1, foodSpoil: 22, fridgeTemp: 4, fridgeOn: 1,
+      wallHeat: 0.4, wind: 0.3, sparks: 0, insectsDead: 0,
+      staticCharge: { person3: 0, person4: 0, person5: 0 } };
+    Object.keys(defs).forEach(function (k) {
+      if (S[k] == null) S[k] = defs[k];
+    });
+    // ---- visuals
+    var moldM = alphaMat("physMold", 0.16, 0.28, 0.14, 0.2);
+    var rustM = alphaMat("physRust", 0.45, 0.22, 0.1, 0.25);
+    var peelM = alphaMat("physPeel", 0.62, 0.55, 0.44, 0.2);
+    var webM = alphaMat("physWeb", 0.85, 0.85, 0.82, 0.12);
+    var condM = alphaMat("physCond", 0.85, 0.92, 0.97, 0.1);
+    var moldPatches = [
+      plane("mold", 1.1, 0.7, 2.35, 0.55, 11.55, moldM, 0, Math.PI / 2),
+      plane("mold", 0.9, 0.6, 4.9, 0.5, 14.82, moldM),
+      plane("mold", 0.8, 0.55, 12.82, 0.5, 12.6, moldM, 0, Math.PI / 2),
+      plane("mold", 0.7, 0.5, 8.78, 0.45, 14.6, moldM, 0, Math.PI / 2)];
+    var rustPatches = [
+      plane("rust", 0.5, 0.35, 3.5, 0.62, 14.78, rustM),
+      plane("rust", 0.45, 0.3, 9.5, 0.68, 11.44, rustM),
+      plane("rust", 0.4, 0.3, 4.55, 0.3, 14.12, rustM)];
+    var peelPatches = [
+      plane("peel", 0.7, 0.5, 2.18, 1.9, 3.4, peelM, 0, Math.PI / 2),
+      plane("peel", 0.8, 0.55, 12.82, 1.8, 9.0, peelM, 0, Math.PI / 2),
+      plane("peel", 0.9, 0.6, 16.18, 2.2, 6.0, peelM, 0, Math.PI / 2)];
+    var webPatches = [
+      plane("web", 0.55, 0.55, 2.3, 2.3, 2.3, webM, 0, Math.PI / 4),
+      plane("web", 0.55, 0.55, 12.7, 2.3, 6.9, webM, 0, -Math.PI / 4),
+      plane("web", 0.6, 0.6, 21.7, 2.7, 3.3, webM, 0, Math.PI / 4),
+      plane("web", 0.5, 0.5, 5.45, 2.3, 6.85, webM, 0, Math.PI / 4)];
+    // operable sashes: kitchen south, bath west, roomA north.
+    // Slide sideways when the room smells / is humid (window opening).
+    function sash(name, w, h, x, y, z, axis, slide) {
+      var node = new TransformNode(name, scene);
+      node.position.copyFrom(P(x, y, z));
+      var frameM = MAT.woodDark;
+      var parts = axis === "x"
+        ? [[w, 0.06, 0.05, 0, h / 2, 0], [w, 0.06, 0.05, 0, -h / 2, 0],
+           [0.06, h, 0.05, -w / 2, 0, 0], [0.06, h, 0.05, w / 2, 0, 0],
+           [0.04, h, 0.04, 0, 0, 0]]
+        : [[0.05, 0.06, w, 0, h / 2, 0], [0.05, 0.06, w, 0, -h / 2, 0],
+           [0.05, h, 0.06, 0, 0, -w / 2], [0.05, h, 0.06, 0, 0, w / 2],
+           [0.04, h, 0.04, 0, 0, 0]];
+      parts.forEach(function (p) {
+        var m = MeshBuilder.CreateBox(name + "F" + (++seq),
+          { width: p[0], height: p[1], depth: p[2] }, scene);
+        m.position.set(axis === "x" ? -p[3] : p[3], p[4], p[5]);
+        m.material = frameM; m.isPickable = false;
+        m.receiveShadows = true; addCaster(m); m.parent = node;
+      });
+      var glass = MeshBuilder.CreatePlane(name + "Glass",
+        { width: w, height: h }, scene);
+      if (axis === "z") glass.rotation.y = Math.PI / 2;
+      glass.material = MAT.glass; glass.isPickable = false;
+      glass.metadata = { neverGhost: true };
+      glass.parent = node;
+      var cond = MeshBuilder.CreatePlane(name + "Cond",
+        { width: w * 0.92, height: h * 0.92 }, scene);
+      if (axis === "z") cond.rotation.y = Math.PI / 2;
+      cond.position.set(axis === "x" ? 0 : 0.035, 0, axis === "x" ? -0.035 : 0);
+      cond.material = condM; cond.isPickable = false;
+      cond.metadata = { noReflect: true, neverGhost: true };
+      cond.parent = node;
+      return { node: node, axis: axis, slide: slide,
+        baseX: node.position.x, baseZ: node.position.z };
+    }
+    var sashes = {
+      kitchen: sash("sashKitchen", 1.25, 1.4, 10.25, 1.57, 14.9, "x", 1.15),
+      bath: sash("sashBath", 0.7, 1.05, 2.1, 1.55, 12.55, "z", 0.65),
+      roomA: sash("sashRoomA", 0.85, 1.4, 3.15, 1.57, 2.1, "x", 0.8)
+    };
+    // candle on the kitchen table: wax shrinks, flame flickers
+    var candleMesh = MeshBuilder.CreateCylinder("physCandle",
+      { height: 0.16, diameter: 0.055, tessellation: 10 }, scene);
+    candleMesh.position.copyFrom(P(11.25, 0.85, 13.45));
+    candleMesh.material = mat("physWax", 0.92, 0.88, 0.78);
+    candleMesh.isPickable = false; candleMesh.receiveShadows = true;
+    groups["1F"].push(candleMesh); addCaster(candleMesh);
+    var waxPool = MeshBuilder.CreateCylinder("physWaxPool",
+      { height: 0.012, diameter: 0.11, tessellation: 10 }, scene);
+    waxPool.position.copyFrom(P(11.25, 0.775, 13.45));
+    waxPool.material = candleMesh.material; waxPool.isPickable = false;
+    waxPool.receiveShadows = true; groups["1F"].push(waxPool);
+    addCaster(waxPool);
+    var candleFlameM = mat("physCandleFlame", 1, 0.72, 0.3);
+    candleFlameM.emissiveColor = new Color3(1, 0.55, 0.16);
+    var candleFlame = ball("physCandleFlame", 0.035, 11.25, 0.96, 13.45,
+      candleFlameM, false);
+    candleFlame.scaling.y = 1.8;
+    // water: faucet streams, sink level, tub level + buoyant duck
+    var streamM = alphaMat("physStream", 0.65, 0.8, 0.9, 0.55);
+    function stream(x, yTop, yBot, z) {
+      var m = MeshBuilder.CreateCylinder("physStream" + (++seq),
+        { height: yTop - yBot, diameter: 0.022, tessellation: 7 }, scene);
+      m.position.copyFrom(P(x, (yTop + yBot) / 2, z));
+      m.material = streamM; m.isPickable = false;
+      m.metadata = { noReflect: true, neverGhost: true };
+      groups["1F"].push(m); m.setEnabled(false);
+      return m;
+    }
+    solidBox("physBathFaucet", 0.05, 0.22, 0.05, 3.5, 0.98, 14.72, MAT.metal);
+    var streamBath = stream(3.5, 1.0, 0.86, 14.62);
+    var streamKitchen = stream(9.5, 1.12, 0.92, 11.62);
+    var waterM = alphaMat("physWater", 0.35, 0.55, 0.65, 0.72);
+    var sinkWater = MeshBuilder.CreateCylinder("physSinkWater",
+      { height: 0.02, diameter: 0.42, tessellation: 12 }, scene);
+    sinkWater.position.copyFrom(P(3.5, 0.87, 14.5));
+    sinkWater.material = waterM; sinkWater.isPickable = false;
+    sinkWater.receiveShadows = true; groups["1F"].push(sinkWater);
+    var tubWater = plane("physTubWater", 1.56, 0.64, 3.05, 0.54, 11.95,
+      waterM, Math.PI / 2);
+    tubWater.receiveShadows = true;
+    var duckM = mat("physDuck", 0.95, 0.78, 0.15);
+    var duckBody = ball("physDuck", 0.11, 2.7, 0.58, 11.9, duckM, true);
+    duckBody.scaling.set(1.25, 0.8, 0.9);
+    var duckHead = ball("physDuckHead", 0.065, 2.62, 0.65, 11.9, duckM, true);
+    var drip = ball("physDrip", 0.018, 9.5, 1.1, 11.62, waterM, false);
+    drip.setEnabled(false);
+    // steam wisps (bath + kitchen)
+    var steamM = alphaMat("physSteam", 0.9, 0.93, 0.95, 0.16);
+    var steams = [];
+    for (var sti = 0; sti < 6; sti++) {
+      var st = ball("physSteam", 0.22 + (sti % 3) * 0.07,
+        sti < 3 ? 3.05 : 9.5, 0.8, sti < 3 ? 11.95 : 11.75, steamM, false);
+      steams.push({ mesh: st, phase: sti / 6, bath: sti < 3 });
+    }
+    // bonfire smoke + rising embers
+    var smokeM = alphaMat("physSmoke", 0.55, 0.55, 0.58, 0.2);
+    var smokes = [];
+    for (var smi = 0; smi < 10; smi++) {
+      var sm = ball("physSmoke", 0.5, CAMP.cx, 1.6, CAMP.cz, smokeM, false);
+      smokes.push({ mesh: sm, phase: smi / 10 });
+    }
+    var emberM2 = mat("physEmberFly", 1, 0.5, 0.1);
+    emberM2.emissiveColor = new Color3(1, 0.42, 0.06);
+    var embers = [];
+    for (var emi = 0; emi < 12; emi++) {
+      var em = ball("physEmberFly", 0.03, CAMP.cx, 0.8, CAMP.cz, emberM2, false);
+      embers.push({ mesh: em, phase: emi / 12, ang: emi * 2.4 });
+    }
+    // insects: tiny dark bodies orbiting kitchen / bath / camp light
+    var insectM = mat("physInsect", 0.08, 0.07, 0.06);
+    var insects = [];
+    for (var ini = 0; ini < 18; ini++) {
+      var ins = ball("physInsect", 0.025, 10, 1.4, 13, insectM, true);
+      insects.push({ mesh: ins, phase: ini * 0.77,
+        home: ini < 7 ? "kitchen" : ini < 12 ? "bath" : "camp" });
+    }
+    // dust motes drifting in the living-room light
+    var moteM = alphaMat("physMote", 0.95, 0.9, 0.8, 0.5);
+    var motes = [];
+    for (var moi = 0; moi < 20; moi++) {
+      var mo = ball("physMote", 0.014, 8.6, 1.5, 9, moteM, false);
+      motes.push({ mesh: mo, phase: moi * 1.31,
+        x: 6.5 + (moi % 5) * 1.1, z: 7.6 + Math.floor(moi / 5) * 1.05 });
+    }
+    // falling leaves outside (air resistance + wind swirl)
+    var leafM = mat("physLeaf", 0.45, 0.32, 0.14);
+    leafM.backFaceCulling = false;
+    var leaves = [];
+    for (var lfi = 0; lfi < 8; lfi++) {
+      var lf = plane("physLeaf", 0.09, 0.12, 0, 2, 0, leafM);
+      leaves.push({ mesh: lf, phase: lfi / 8,
+        x: [1.2, 14.5, 15.2, 23.5, 33, 7, 19, 30][lfi],
+        z: [4, 8, 13, 4, 12, 16.2, 16.2, 3][lfi] });
+    }
+    // puddles + wet ground outside
+    var puddleM = alphaMat("physPuddle", 0.4, 0.52, 0.62, 0.55);
+    puddleM.specularColor = new Color3(0.9, 0.95, 1);
+    puddleM.specularPower = 128;
+    var puddles = [[7, 16.4, 1.6], [18, 16.3, 2.0], [26, 13.8, 1.4],
+      [14.6, 5, 1.2]].map(function (pd) {
+      var m = MeshBuilder.CreateCylinder("physPuddle" + (++seq),
+        { height: 0.012, diameter: pd[2], tessellation: 14 }, scene);
+      m.position.copyFrom(P(pd[0], 0.012, pd[1]));
+      m.material = puddleM; m.isPickable = false;
+      m.receiveShadows = true;
+      m.metadata = { noReflect: true, neverGhost: true };
+      groups["1F"].push(m);
+      return m;
+    });
+    var wetM = alphaMat("physWetGround", 0.16, 0.14, 0.11, 0.1);
+    var wetGround = plane("physWetGround", 30, 13, 17.5, 0.008, 9, wetM,
+      Math.PI / 2);
+    wetGround.receiveShadows = true;
+    // ash flakes blown off the bonfire by the wind
+    var ashM = alphaMat("physAsh", 0.78, 0.76, 0.72, 0.75);
+    ashM.backFaceCulling = false;
+    var ashes = [];
+    for (var asi = 0; asi < 14; asi++) {
+      var ash = plane("physAsh", 0.035, 0.05, CAMP.cx, 1, CAMP.cz, ashM);
+      ashes.push({ mesh: ash, phase: asi / 14, ang: asi * 1.9 });
+    }
+    // cleaned spot: a pale dust-free patch where someone cleaned,
+    // slowly re-dusting over life-hours
+    var cleanM = alphaMat("physCleanSpot", 0.88, 0.84, 0.74, 0);
+    var cleanPatch = plane("physCleanSpot", 1.5, 1.5, 8.6, 0.022, 9,
+      cleanM, Math.PI / 2);
+    cleanPatch.receiveShadows = true;
+    if (S.cleanSpot == null) S.cleanSpot = 0;
+    if (S.doorCreaks == null) S.doorCreaks = 0;
+    if (S.bookShifts == null) S.bookShifts = 0;
+    var lastRoom = {};
+    // static spark flash
+    var sparkM = mat("physSpark", 0.8, 0.9, 1);
+    sparkM.emissiveColor = new Color3(0.75, 0.85, 1);
+    var spark = solidBox("physSpark", 0.02, 0.16, 0.02, 8, 1, 9, sparkM);
+    spark.setEnabled(false);
+    var sparkUntil = 0, dripState = { y: 1.1, vy: 0, wait: 4 };
+    function outside() {
+      var w = (typeof weather !== "undefined" && weather) || {};
+      return { temp: w.temperature == null ? 8 : w.temperature,
+        humidity: w.humidity == null ? 55 : w.humidity,
+        code: w.weatherCode == null ? 0 : w.weatherCode };
+    }
+    // ---- principles (Shoma 2026-12-13): phenomena are derived
+    // from state quantities, not staged. Saturation vapour
+    // pressure (Magnus), dew point, evaporation driving force
+    // (vapour-pressure deficit x wind), glass temperature as the
+    // mean of in/out air, mold/rust rate laws in humidity x
+    // temperature, logistic insect population, triboelectric
+    // charge vs humidity leakage, combustion vs wind/oxygen.
+    function satVapour(t) { return 6.112 * Math.exp(17.67 * t / (t + 243.5)); }
+    function dewPoint(t, rh) {
+      var a = Math.log(Math.max(0.01, rh / 100)) + 17.67 * t / (t + 243.5);
+      return 243.5 * a / (17.67 - a);
+    }
+    function evapRate(t, rh, wind) { // relative, 0..~2
+      return Math.max(0, satVapour(t) * (1 - rh / 100)) / 12 *
+        (0.55 + wind);
+    }
+    function isRaining() {
+      var c = outside().code;
+      return (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
+    }
+    // analytic absence catch-up (called once, capped by caller hours)
+    function catchUp(realSec) {
+      var h = Math.min(12, realSec / 3600), out = outside();
+      Object.keys(S.rooms).forEach(function (r) {
+        var q = S.rooms[r], rm = lifeState.rooms[r];
+        q.humidity += (out.humidity - q.humidity) * (1 - Math.exp(-h / 6));
+        if (r === "bath") q.humidity = Math.min(92, q.humidity + h * 1.2);
+        q.temp += ((r === "camp" ? out.temp : out.temp + 9) - q.temp) *
+          (1 - Math.exp(-h / 8));
+        if (q.humidity > 65) q.mold = clamp(q.mold + h * 0.55, 0, 100);
+        q.rust = clamp(q.rust + h * 0.08 * q.humidity / 60, 0, 100);
+        q.wear = clamp(q.wear + h * 0.05, 0, 100);
+        q.web = clamp(q.web + h * 0.3, 0, 100);
+        if (rm && rm.odor > 55) q.window = 1;
+      });
+      S.candle = Math.max(0.06, S.candle - h * 0.035);
+      S.fuel = Math.max(0.12, S.fuel - h * 0.05);
+      S.waterBath = clamp(S.waterBath - h * 0.01, 0.3, 0.95);
+      S.foodSpoil = clamp(S.foodSpoil + h * 1.4, 0, 100);
+      S.puddle = clamp(S.puddle + (isRaining() ? h * 0.2 : -h * 0.06), 0, 1);
+      S.wet = clamp(S.wet + (isRaining() ? h * 0.25 : -h * 0.05), 0, 1);
+    }
+    // 1Hz simulation. dtReal real seconds, dtLife life seconds.
+    function tick(dtReal, dtLife, occupied) {
+      if (dtReal > 5) { dtLife *= 5 / dtReal; dtReal = 5; }
+      var out = outside();
+      var daylight = envState && envState.daylight != null
+        ? envState.daylight : 0.5;
+      var hLife = dtLife / 3600, hReal = dtReal / 3600;
+      S.wind = 0.3 + 0.25 * Math.sin(Date.now() / 47000) +
+        (isRaining() ? 0.35 : 0);
+      S.wallHeat += (daylight - S.wallHeat) * Math.min(1, dtReal / 1800);
+      var acts = {};
+      Object.keys(LIFE_BEDS).forEach(function (k) {
+        var a = lifePersonObj(k)._act;
+        if (a && a.phase === "do") acts[a.kind] = a.room || lifeRoomOf(lifePersonObj(k));
+      });
+      var meanTemp = 0, meanHum = 0, roomCount = 0;
+      Object.keys(S.rooms).forEach(function (r) {
+        if (r === "camp") return;
+        meanTemp += S.rooms[r].temp; meanHum += S.rooms[r].humidity;
+        roomCount++;
+      });
+      meanTemp /= roomCount; meanHum /= roomCount;
+      Object.keys(S.rooms).forEach(function (r) {
+        var q = S.rooms[r], rm = lifeState.rooms[r] || { odor: 0, dust: 0 };
+        if (r !== "camp") { // conduction/diffusion through walls
+          q.temp += (meanTemp - q.temp) * dtReal * 0.002;
+          q.humidity += (meanHum - q.humidity) * dtReal * 0.002;
+        }
+        var occ = occupied[r] || 0;
+        // window opening: smelly or humid rooms get aired out
+        var wantOpen = (rm.odor > 52 || q.humidity > 82) ? 1
+          : (rm.odor < 26 && q.humidity < 66) ? 0 : q.window;
+        q.window += (wantOpen - q.window) * Math.min(1, dtReal / 6);
+        var vent = 0.12 + q.window * 2.2; // air changes, relative
+        // temperature: outside + sun through glass + wall heat
+        // storage + occupants + bonfire (camp) + lamps, vented
+        var target = r === "camp"
+          ? out.temp + daylight * 3 + S.fuel * 9
+          : out.temp + 8.5 + daylight * 2.2 + S.wallHeat * 2.4 +
+            occ * 0.7 + (r === "kitchen" && acts.eat ? 1.6 : 0) +
+            (r === "bath" && occ ? 1.2 : 0);
+        q.temp += (target - q.temp) *
+          (1 - Math.exp(-dtReal * (0.004 + vent * 0.01)));
+        if (q.window > 0.05 && r !== "camp")
+          q.temp += (out.temp - q.temp) * q.window * dtReal * 0.004;
+        // humidity: occupants, cooking, bath water, evaporation;
+        // ventilation toward outside humidity
+        var src = occ * 1.1 + (r === "bath" ? S.waterBath * 2.4 : 0) +
+          (r === "kitchen" && acts.eat ? 3.2 : 0) +
+          (r === "kitchen" ? S.foodSpoil * 0.012 : 0);
+        q.humidity += src * hLife * 3;
+        q.humidity += (out.humidity - q.humidity) *
+          (1 - Math.exp(-dtReal * (0.003 + vent * 0.012)));
+        q.humidity = clamp(q.humidity, 18, 97);
+        // condensation: humid room air on cold glass (frost < 2C out)
+        // condensation iff glass temp (mean of in/out, sun-warmed
+        // by day -> morning thick, noon gone) is below dew point
+        var glassTemp = (q.temp + out.temp) / 2 + daylight * 5;
+        var dp = dewPoint(q.temp, q.humidity);
+        q.dewPoint = dp; q.glassTemp = glassTemp;
+        var condRate = (dp - glassTemp) * 0.006;
+        q.cond = clamp(q.cond + condRate * dtReal, 0, 1);
+        // mold / rust / wear / cobweb: slow life-clock growth,
+        // cleaning in the room reverses them
+        var cleaning = acts.clean === r;
+        // mold: growth only above ~65% RH, fastest near 25C;
+        // rust: oxidation rate rises with humidity and warmth
+        var moldRate = r === "camp" ? 0
+          : Math.max(0, (q.humidity - 65) / 35) *
+            Math.exp(-Math.pow(q.temp - 25, 2) / 180) * 2.2;
+        q.mold = clamp(q.mold + (moldRate - 0.08) * hLife * 10, 0, 100);
+        q.rust = clamp(q.rust + Math.pow(q.humidity / 100, 2) *
+          (0.4 + Math.max(0, q.temp) / 30) * 0.16 * hLife * 10, 0, 100);
+        q.wear = clamp(q.wear + (occ * 0.05 + rm.dust * 0.0006) * hLife * 10, 0, 100);
+        q.web = clamp(q.web + (occ ? -0.6 : 0.22) * hLife * 10, 0, 100);
+        if (cleaning) {
+          q.mold = clamp(q.mold - dtReal * 1.6, 0, 100);
+          q.rust = clamp(q.rust - dtReal * 0.5, 0, 100);
+          q.wear = clamp(q.wear - dtReal * 0.35, 0, 100);
+          q.web = clamp(q.web - dtReal * 3, 0, 100);
+          q.humidity = clamp(q.humidity - dtReal * 0.25, 18, 97);
+        }
+        if (q.mold > 45) rm.odor = Math.min(100, rm.odor + dtReal * 0.02);
+      });
+      // candle burns down (life clock), replaced when spent
+      S.candle -= hLife * 0.16 *
+        (1 + S.rooms.kitchen.window * S.wind * 0.8);
+      if (S.candle <= 0.05) { S.candle = 1; S.candleCount++; }
+      // bonfire fuel: burns, someone at camp refuels when low
+      S.fuel = clamp(S.fuel - (hReal * 0.55 + hLife * 0.012) *
+        (0.75 + S.wind * 0.7) * (isRaining() ? 1.5 : 1), 0.08, 1);
+      if (S.fuel < 0.3 && (occupied.camp || 0) > 0) {
+        S.fuel = 1; S.refuels++;
+      }
+      // water: faucet while drinking / toilet / eating; levels,
+      // drainage, evaporation into bath humidity
+      var pouring = acts.drink ? "bath" : acts.toilet ? "bath"
+        : acts.eat ? "kitchen" : null;
+      S.faucet = pouring || 0;
+      if (pouring === "bath") S.waterSink = clamp(S.waterSink + dtReal * 0.25, 0, 1);
+      else S.waterSink = clamp(S.waterSink - dtReal * 0.12, 0, 1);
+      if ((occupied.bath || 0) > 0)
+        S.waterBath = clamp(S.waterBath + dtReal * 0.008, 0.3, 0.95);
+      else S.waterBath = clamp(S.waterBath - dtReal * 0.0015, 0.42, 0.95);
+      // food spoilage + fridge compressor cycle
+      S.fridgeOn = S.fridgeTemp > 5 ? 1 : S.fridgeTemp < 3 ? 0 : S.fridgeOn;
+      S.fridgeTemp += (S.fridgeOn ? -dtReal * 0.05 : dtReal * 0.035);
+      S.foodSpoil = clamp(S.foodSpoil +
+        hLife * (S.fridgeTemp > 6 ? 6 : 1.1), 0, 100);
+      if (acts.eat) S.foodSpoil = clamp(S.foodSpoil - dtReal * 2.2, 0, 100);
+      if (S.foodSpoil > 70)
+        lifeState.rooms.kitchen.odor =
+          Math.min(100, lifeState.rooms.kitchen.odor + dtReal * 0.05);
+      // rain puddles + wet ground, drying by sun / warmth
+      var rain = isRaining();
+      var evap = evapRate(out.temp + daylight * 6, out.humidity, S.wind);
+      S.evap = evap;
+      S.puddle = clamp(S.puddle + dtReal * (rain ? 0.01
+        : -0.0022 * evap), 0, 1);
+      S.wet = clamp(S.wet + dtReal * (rain ? 0.014
+        : -0.0016 * evap), 0, 1);
+      S.waterBath = clamp(S.waterBath - dtReal * 0.0006 *
+        evapRate(S.rooms.bath.temp, S.rooms.bath.humidity, 0.2), 0.3, 0.95);
+      // static electricity: dry air + walking charges, discharge
+      Object.keys(LIFE_BEDS).forEach(function (k) {
+        var p = lifePersonObj(k), room = lifeRoomOf(p);
+        var hum = room && S.rooms[room] ? S.rooms[room].humidity : 50;
+        var moving = (p.speedCur || 0) > 0.15;
+        if (moving && hum < 48)
+          S.staticCharge[k] = clamp(S.staticCharge[k] +
+            dtReal * (48 - hum) * 0.09, 0, 100);
+        else S.staticCharge[k] = clamp(S.staticCharge[k] -
+          dtReal * (hum > 65 ? 6 : 1.2), 0, 100);
+        if (S.staticCharge[k] > 82 && Math.random() < dtReal * 0.5) {
+          S.staticCharge[k] = 0; S.sparks++;
+          spark.position.copyFrom(P(p.x, 1.0, p.z));
+          spark.setEnabled(true);
+          sparkUntil = performance.now() + 140;
+          if (typeof sePlay === "function")
+            sePlay("generic", p.x, p.z, 0.25, 160);
+        }
+      });
+      // insects: logistic population toward a carrying capacity
+      // set by odor/food/temperature; window lets them in
+      if (!S.insectPop) S.insectPop = { kitchen: 2, bath: 1, camp: 3 };
+      var capK = { kitchen: clamp((lifeState.rooms.kitchen.odor +
+            S.foodSpoil) / 22, 0, 7) * (0.35 + S.rooms.kitchen.window * 0.65) *
+            clamp(S.rooms.kitchen.temp / 22, 0.2, 1.2),
+        bath: clamp(S.rooms.bath.humidity / 20, 0, 5),
+        camp: 2 + S.fuel * 4 };
+      Object.keys(capK).forEach(function (k) {
+        var pop = S.insectPop[k];
+        S.insectPop[k] = clamp(pop + pop * (1 - pop / Math.max(0.1, capK[k])) *
+          dtReal * 0.02 + (capK[k] > pop ? dtReal * 0.01 : -dtReal * 0.02),
+          0, 8);
+      });
+      // cleaned spot follows the cleaner, then re-dusts slowly
+      Object.keys(LIFE_BEDS).forEach(function (k) {
+        var p = lifePersonObj(k), a = p._act;
+        if (a && a.kind === "clean" && a.phase === "do") {
+          S.cleanSpot = Math.min(1, S.cleanSpot + dtReal * 0.25);
+          cleanPatch.position.copyFrom(P(p.x, 0.022, p.z));
+        }
+        // door creak when a person crosses into another room
+        var room = lifeRoomOf(p);
+        if (room && lastRoom[k] && room !== lastRoom[k] &&
+            room !== "camp" && lastRoom[k] !== "camp") {
+          S.doorCreaks++;
+          if (typeof sePlay === "function")
+            sePlay("creak", p.x, p.z, 0.32, 900);
+        }
+        if (room) lastRoom[k] = room;
+      });
+      S.cleanSpot = Math.max(0, S.cleanSpot - dtReal * 0.0012);
+      cleanM.alpha = S.cleanSpot * 0.34;
+      // books and small props creep millimetres when people pass
+      // or a fight shakes the room; displacement accumulates
+      if (typeof physItems !== "undefined") physItems.forEach(function (it) {
+        if (!it.rest || it.held) return;
+        Object.keys(LIFE_BEDS).forEach(function (k) {
+          var p = lifePersonObj(k);
+          var d = Math.hypot(it.x - p.x, it.z - p.z);
+          if (d < 1.1 && (p.speedCur || 0) > 0.3 &&
+              Math.random() < dtReal * 0.35) {
+            it.x += (Math.random() - 0.5) * 0.006;
+            it.z += (Math.random() - 0.5) * 0.006;
+            it.ax += (Math.random() - 0.5) * 0.01;
+            S.bookShifts++;
+            if (typeof syncPhysMesh === "function") syncPhysMesh(it);
+          }
+        });
+      });
+      syncVisuals();
+    }
+    function syncVisuals() {
+      var bath = S.rooms.bath, kitchen = S.rooms.kitchen;
+      moldM.alpha = 0.05 + Math.max(bath.mold, kitchen.mold) / 100 * 0.5;
+      rustM.alpha = 0.06 + Math.max(bath.rust, kitchen.rust) / 100 * 0.45;
+      peelM.alpha = 0.05 + S.rooms.living.wear / 100 * 0.4;
+      webM.alpha = 0.04 + S.rooms.secret.web / 100 * 0.3;
+      condM.alpha = 0.04 + Math.max(bath.cond, kitchen.cond,
+        S.rooms.roomA.cond) * 0.42;
+      condM.diffuseColor = outside().temp < 2
+        ? new Color3(0.94, 0.97, 1) : new Color3(0.85, 0.92, 0.97);
+      Object.keys(sashes).forEach(function (r) {
+        var sh = sashes[r], open = S.rooms[r].window;
+        if (sh.axis === "x") sh.node.position.x = sh.baseX - open * sh.slide;
+        else sh.node.position.z = sh.baseZ + open * sh.slide;
+      });
+      var ch = 0.16 * S.candle;
+      candleMesh.scaling.y = Math.max(0.08, S.candle);
+      candleMesh.position.y = 0.77 + ch / 2;
+      candleFlame.position.y = 0.79 + ch;
+      waxPool.scaling.set(1 + (1 - S.candle) * 0.7, 1,
+        1 + (1 - S.candle) * 0.7);
+      streamBath.setEnabled(S.faucet === "bath");
+      streamKitchen.setEnabled(S.faucet === "kitchen");
+      sinkWater.position.y = 0.855 + S.waterSink * 0.035;
+      sinkWater.scaling.set(0.4 + S.waterSink * 0.6, 1,
+        0.4 + S.waterSink * 0.6);
+      tubWater.position.y = 0.4 + S.waterBath * 0.22;
+      puddles.forEach(function (m, i) {
+        var s = 0.25 + S.puddle * 0.85;
+        m.scaling.set(s, 1, s * (0.75 + i * 0.06));
+        m.setEnabled(S.puddle > 0.03);
+      });
+      puddleM.alpha = 0.2 + S.puddle * 0.45;
+      wetM.alpha = S.wet * 0.34;
+    }
+    // per-frame visuals: insects, smoke, embers, motes, leaves,
+    // steam, duck buoyancy, candle/bonfire flame, drip, spark
+    function frame(dt, now) {
+      var t = now / 1000, wind = S.wind;
+      var homes = { kitchen: [10.6, 1.5, 13.2], bath: [3.6, 1.6, 13.4],
+        camp: [CAMP.cx, 1.5, CAMP.cz] };
+      var pop = S.insectPop || { kitchen: 2, bath: 1, camp: 3 };
+      insects.forEach(function (ins, i) {
+        var n = Math.round(pop[ins.home]);
+        var idx = ins.home === "kitchen" ? i : ins.home === "bath" ? i - 7 : i - 12;
+        ins.mesh.setEnabled(idx < n);
+        if (idx >= n) return;
+        var c = homes[ins.home], a = t * (1.6 + (i % 3) * 0.5) + ins.phase;
+        var r = 0.35 + 0.3 * Math.sin(t * 0.7 + ins.phase * 2);
+        ins.mesh.position.copyFrom(P(
+          c[0] + Math.cos(a) * r + wind * 0.08 * Math.sin(t + i),
+          c[1] + Math.sin(t * 2.3 + ins.phase * 3) * 0.22,
+          c[2] + Math.sin(a * 1.3) * r));
+      });
+      smokes.forEach(function (sm) {
+        var u = (t * 0.09 + sm.phase) % 1;
+        sm.mesh.position.copyFrom(P(
+          CAMP.cx + Math.sin(u * 9 + sm.phase * 7) * 0.22 + wind * u * 2.4,
+          1.5 + u * 3.4, CAMP.cz + Math.cos(u * 7) * 0.18 + wind * u * 0.7));
+        var s = 0.5 + u * 1.7;
+        sm.mesh.scaling.set(s, s * 0.75, s);
+      });
+      smokeM.alpha = 0.05 + S.fuel * 0.16;
+      embers.forEach(function (em) {
+        var u = (t * 0.35 + em.phase) % 1;
+        em.mesh.position.copyFrom(P(
+          CAMP.cx + Math.cos(em.ang + u * 5) * (0.15 + u * 0.35) +
+            wind * u * 0.9,
+          0.7 + u * 1.9, CAMP.cz + Math.sin(em.ang + u * 5) * 0.3));
+        em.mesh.setEnabled(S.fuel > 0.15);
+      });
+      ashes.forEach(function (ash) {
+        var u = (t * 0.07 + ash.phase) % 1;
+        ash.mesh.position.copyFrom(P(
+          CAMP.cx + Math.cos(ash.ang) * 0.3 + wind * u * 5.5,
+          1.1 + Math.sin(u * Math.PI) * 1.5 - u * 0.9,
+          CAMP.cz + Math.sin(ash.ang) * 0.3 + wind * u * 1.8 +
+            Math.sin(u * 16 + ash.phase * 8) * 0.18));
+        ash.mesh.rotation.set(t * 2.1 + ash.phase * 7, t * 1.6, t);
+        ash.mesh.setEnabled(S.fuel > 0.12);
+      });
+      moteM.alpha = 0.12 + (envState && envState.daylight != null
+        ? envState.daylight : 0.5) * 0.5;
+      motes.forEach(function (mo) {
+        mo.mesh.position.copyFrom(P(
+          mo.x + Math.sin(t * 0.24 + mo.phase) * 0.35,
+          1.1 + Math.sin(t * 0.17 + mo.phase * 2) * 0.55 -
+            ((t * 0.012 + mo.phase) % 0.6),
+          mo.z + Math.cos(t * 0.2 + mo.phase) * 0.3));
+      });
+      leaves.forEach(function (lf) {
+        var u = (t * 0.055 + lf.phase) % 1;
+        lf.mesh.position.copyFrom(P(
+          lf.x + Math.sin(u * 14 + lf.phase * 9) * 0.4 + wind * u * 1.6,
+          2.6 - u * 2.55, lf.z + Math.cos(u * 11) * 0.35));
+        lf.mesh.rotation.set(t * 1.7 + lf.phase * 6, t * 1.1, t * 0.8);
+      });
+      steams.forEach(function (st) {
+        var u = (t * 0.14 + st.phase) % 1;
+        var base = st.bath ? [3.05, 11.95] : [9.5, 11.75];
+        var strength = st.bath ? S.rooms.bath.humidity / 100
+          : (S.faucet === "kitchen" ? 0.85 : 0.25);
+        st.mesh.position.copyFrom(P(base[0] + Math.sin(u * 8 + st.phase * 5) * 0.14,
+          (st.bath ? 0.75 : 1.0) + u * 0.85, base[1]));
+        var s = (0.5 + u) * strength;
+        st.mesh.scaling.set(s, s * 0.8, s);
+        st.mesh.setEnabled(strength > 0.3);
+      });
+      // duck buoyancy: rides the tub water level, bobbing + tilt
+      var wy = 0.4 + S.waterBath * 0.22;
+      duckBody.position.y = wy + 0.035 + Math.sin(t * 1.8) * 0.008;
+      duckBody.rotation.z = Math.sin(t * 1.3) * 0.09;
+      duckBody.rotation.x = Math.cos(t * 1.1) * 0.07;
+      duckHead.position.y = wy + 0.105 + Math.sin(t * 1.8 + 0.4) * 0.008;
+      duckHead.rotation.z = duckBody.rotation.z;
+      // candle flame flicker leans with window draft
+      var draft = S.rooms.kitchen.window * wind;
+      var fl = 0.85 + Math.sin(now * 0.013) * 0.12 + Math.sin(now * 0.047) * 0.08;
+      candleFlame.scaling.set(fl, 1.8 * (2 - fl) * 0.62, fl);
+      candleFlame.rotation.z = draft * 0.35 + Math.sin(now * 0.021) * 0.05;
+      // bonfire flame height follows fuel, leans with wind
+      campFlames.forEach(function (f) {
+        f.mesh.scaling.y *= 0.35 + S.fuel * 0.75;
+        f.mesh.rotation.z = wind * 0.14;
+      });
+      if (bonfirePoint)
+        bonfirePoint.intensity *= 0.45 + S.fuel * 0.65;
+      // faucet drip: surface tension holds, then gravity
+      if (!S.faucet) {
+        dripState.wait -= dt;
+        if (dripState.wait <= 0) {
+          drip.setEnabled(true);
+          dripState.vy -= 9.8 * dt;
+          dripState.y += dripState.vy * dt;
+          drip.position.y = dripState.y;
+          drip.scaling.y = 1 + Math.abs(dripState.vy) * 0.35;
+          if (dripState.y <= 0.93) {
+            drip.setEnabled(false);
+            dripState = { y: 1.1, vy: 0, wait: 3 + Math.random() * 6 };
+            S.waterSink = clamp(S.waterSink + 0.004, 0, 1);
+          }
+        }
+      } else drip.setEnabled(false);
+      if (sparkUntil && now > sparkUntil) {
+        spark.setEnabled(false); sparkUntil = 0;
+      }
+    }
+    function getState() {
+      var rooms = {};
+      Object.keys(S.rooms).forEach(function (r) {
+        var q = S.rooms[r];
+        rooms[r] = { temp: +q.temp.toFixed(1),
+          humidity: Math.round(q.humidity), mold: +q.mold.toFixed(1),
+          rust: +q.rust.toFixed(1), wear: +q.wear.toFixed(1),
+          web: +q.web.toFixed(1), window: +q.window.toFixed(2),
+          condensation: +q.cond.toFixed(2),
+          dewPoint: q.dewPoint == null ? null : +q.dewPoint.toFixed(1),
+          glassTemp: q.glassTemp == null ? null : +q.glassTemp.toFixed(1) };
+      });
+      return { rooms: rooms, candle: +S.candle.toFixed(3),
+        candleReplacements: S.candleCount, bonfireFuel: +S.fuel.toFixed(3),
+        refuels: S.refuels, waterBath: +S.waterBath.toFixed(3),
+        waterSink: +S.waterSink.toFixed(3), faucet: S.faucet || null,
+        puddle: +S.puddle.toFixed(3), wetGround: +S.wet.toFixed(3),
+        raining: isRaining(), wind: +S.wind.toFixed(2),
+        foodSpoil: +S.foodSpoil.toFixed(1),
+        fridgeTemp: +S.fridgeTemp.toFixed(1),
+        staticSparks: S.sparks, doorCreaks: S.doorCreaks,
+        evaporation: +(S.evap || 0).toFixed(3),
+        insectPop: S.insectPop || null,
+        bookShifts: S.bookShifts, cleanSpot: +S.cleanSpot.toFixed(2),
+        staticCharge: JSON.parse(JSON.stringify(S.staticCharge)) };
+    }
+    syncVisuals();
+    return { tick: tick, frame: frame, getState: getState,
+      catchUp: catchUp, state: S };
+  })();
+
+  if (lifeAbsenceRealSec > 5) PHYS.catchUp(lifeAbsenceRealSec);
   /* Animation clip metadata (GPT review, v5.04): selection from the
      123-file Mixamo library is recorded with start/end posture, root
      motion handling, contact / hold / release timing and whether the
@@ -8066,6 +8780,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var fl = 0.85 + Math.sin(now * 0.013) * 0.12 + Math.sin(now * 0.047) * 0.08;
       window.__hvFlame.scaling.set(fl, 1.7 * (2 - fl) * 0.62, fl);
     }
+    PHYS.frame(dt, now);
     // GLB materials arrive with the default 4-light cap; raise them
     // to the house cap so corridor/atelier/kitchen lights reach them
     if ((frameNo++ % 30) === 0) scene.materials.forEach(function (m) {
