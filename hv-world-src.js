@@ -1,4 +1,4 @@
-// Human Voyager world — wide box room (v4.84: person behaviour root fix).
+// Human Voyager world — HOUSE & ATELIER plan 02 (v4.95).
 // Shoma asked for three times the room and Kenney UI Pack Adventure
 // (CC0) applied to the app UI: one open space 24m x 13.5m (three
 // times the floor area of v4.66's 12m x 9m), four exterior walls with windows,
@@ -40,9 +40,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var wrap = document.getElementById("hvRoomTap");
   if (!wrap) return;
 
-  // Plan coordinates: x east 0..24, z south 0..13.5.
-  // World: centred, north = -z.
-  var OX = 12, OZ = 6.75, WALL_H = 3.0, FLOOR2_Y = 3.0;
+  // Plan coordinates: site x east 0..26, z south 0..18 (2D plan 02).
+  // World: centred on the site, north = -z, plan east = world -x.
+  var OX = 13, OZ = 9, WALL_H = 3.0, FLOOR2_Y = 3.0;
   // SCALE STANDARD (v4.82): 1 world unit = 1 metre. The person is
   // PERSON_H = 1.86m tall and every object is sized in real metres
   // against that height (sketchbook 0.32m, mug 0.095m, chair seat
@@ -83,9 +83,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   scene.imageProcessingConfiguration.exposure = 1.7;
   scene.imageProcessingConfiguration.contrast = 1.0;
 
-  var camera = new ArcRotateCamera("cam", 2.35, 0.95, 26, new Vector3(0, 0.6, 0), scene);
+  var camera = new ArcRotateCamera("cam", 0.8, 0.78, 37, new Vector3(1, 0.7, -0.5), scene);
   camera.lowerRadiusLimit = 0.9; // v4.92: close-up zoom for small props
-  camera.upperRadiusLimit = 34;
+  camera.upperRadiusLimit = 42;
   camera.lowerBetaLimit = 0.18;
   camera.upperBetaLimit = 1.25;
   camera.minZ = 0.03;
@@ -103,7 +103,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var sun = new DirectionalLight("sun", new Vector3(-0.45, -1, 0.35), scene);
   sun.position = new Vector3(6, 12, -6);
   sun.intensity = 0.32;
-  var shadows = new ShadowGenerator(2048, sun);
+  var shadows = new ShadowGenerator(1024, sun);
   shadows.useBlurExponentialShadowMap = true;
   shadows.blurKernel = 16; shadows.bias = 0.0004; shadows.normalBias = 0.02;
   shadows.darkness = 0.22;
@@ -136,27 +136,29 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var lightLevel = 1;
   try { var ll0 = parseFloat(localStorage.getItem("hvLightLevel"));
     if (ll0 >= 0 && ll0 <= 2) lightLevel = ll0; } catch (e) {}
-  // ceiling bare-bulb spot (bulb visual at 0,2.72,0)
-  var bulbSpot = new SpotLight("bulbSpot", new Vector3(0, 2.7, 0),
-    new Vector3(0, -1, 0), 2.9, 3.5, scene);
+  // v4.95 house lights. Babylon feeds a material only the first
+  // maxSimultaneousLights scene lights IN SCENE ORDER (no distance
+  // sort), so creation order is importance order and mat() raises
+  // the cap to 8: hemi, sun, living spot, table spot, floor-lamp
+  // spot, red-corridor point, atelier point, kitchen point.
+  // living bare bulb spot (plan 7.8,8.8)
+  var bulbSpot = new SpotLight("bulbSpot",
+    new Vector3(OX - 7.8, 2.66, 8.8 - OZ), new Vector3(0, -1, 0),
+    2.9, 3.5, scene);
   bulbSpot.diffuse = new Color3(1, 0.84, 0.64);
   bulbSpot.specular = new Color3(0, 0, 0);
-  bulbSpot.range = 30; bulbSpot.intensity = 0;
-  makeSpotShadow(bulbSpot, 2048);
-  // hanging industrial lamp over the dining table (plan 7.5,6.8)
+  bulbSpot.range = 22; bulbSpot.intensity = 0;
+  makeSpotShadow(bulbSpot, 1024);
+  // hanging industrial lamp over the living table (plan 10.0,8.6)
   var hangSpot = new SpotLight("hangSpot",
-    new Vector3(OX - 7.5, 1.95, 6.8 - OZ), new Vector3(0, -1, 0),
+    new Vector3(OX - 10.0, 1.95, 8.6 - OZ), new Vector3(0, -1, 0),
     2.9, 3.5, scene);
   hangSpot.diffuse = new Color3(1, 0.84, 0.64);
   hangSpot.specular = new Color3(0, 0, 0);
-  hangSpot.range = 16; hangSpot.intensity = 0;
+  hangSpot.range = 14; hangSpot.intensity = 0;
   makeSpotShadow(hangSpot, 1024);
-  var hangPoint = new PointLight("hangPoint",
-    new Vector3(OX - 7.5, 1.9, 6.8 - OZ), scene);
-  hangPoint.diffuse = new Color3(1, 0.72, 0.42);
-  hangPoint.range = 11; hangPoint.intensity = 0;
-  // floor lamp (Kenney Lamp Round Floor, CC0) by the sofa, plan 21.6,11.2
-  var FLOOR_LAMP = { x: 21.6, z: 11.2 };
+  // floor lamp (Kenney Lamp Round Floor, CC0) by the armchair, plan 5.75,6.95
+  var FLOOR_LAMP = { x: 5.75, z: 6.95 };
   var floorSpot = new SpotLight("floorSpot",
     new Vector3(OX - FLOOR_LAMP.x, 1.42, FLOOR_LAMP.z - OZ),
     new Vector3(0, -1, 0), 2.9, 3.5, scene);
@@ -164,14 +166,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   floorSpot.specular = new Color3(0, 0, 0);
   floorSpot.range = 15; floorSpot.intensity = 0;
   makeSpotShadow(floorSpot, 1024);
-  var floorPoint = new PointLight("floorPoint",
-    new Vector3(OX - FLOOR_LAMP.x, 1.45, FLOOR_LAMP.z - OZ), scene);
-  floorPoint.diffuse = new Color3(1, 0.78, 0.52);
-  floorPoint.range = 10; floorPoint.intensity = 0;
-  var lamp = new PointLight("roomLamp", new Vector3(0, 2.72, 0), scene);
-  lamp.diffuse = new Color3(1, 0.72, 0.42);
-  lamp.specular = new Color3(0.35, 0.22, 0.12);
-  lamp.range = 34; lamp.intensity = 0;
+  // red corridor: one warm-red point at the middle bare bulb
+  // (plan 7.5,5.9); the three bulb visuals glow emissive
+  var corridorPoint = new PointLight("corridorPoint",
+    new Vector3(OX - 7.5, 2.4, 5.9 - OZ), scene);
+  corridorPoint.diffuse = new Color3(1, 0.52, 0.38);
+  corridorPoint.specular = new Color3(0, 0, 0);
+  corridorPoint.range = 15; corridorPoint.intensity = 0;
+  // atelier point between the two bare bulbs (plan 19,9.4)
+  var atelierPoint = new PointLight("atelierPoint",
+    new Vector3(OX - 19, 2.6, 9.4 - OZ), scene);
+  atelierPoint.diffuse = new Color3(1, 0.88, 0.72);
+  atelierPoint.specular = new Color3(0, 0, 0);
+  atelierPoint.range = 19; atelierPoint.intensity = 0;
+  // kitchen pendant point (plan 10.8,13.2)
+  var kitchenPoint = new PointLight("kitchenPoint",
+    new Vector3(OX - 10.8, 2.42, 13.2 - OZ), scene);
+  kitchenPoint.diffuse = new Color3(1, 0.84, 0.64);
+  kitchenPoint.specular = new Color3(0, 0, 0);
+  kitchenPoint.range = 11; kitchenPoint.intensity = 0;
   var bulbMat = null;
   var glassBaseAlpha = 0.35;
   var envOverrideMinutes = null;
@@ -230,31 +243,38 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       sun.intensity = daylight * (0.42 - cloud * 0.2); // ceiling premise: sun only through windows
       sun.diffuse = mix3(new Color3(1, 0.48, 0.22), new Color3(1, 0.96, 0.88),
         smoothstep(0, 28, elev * 180 / Math.PI));
-      hemi.intensity = 0.08 + daylight * (0.34 - cloud * 0.1); // ceiling premise: dim interior
+      hemi.intensity = 0.11 + daylight * (0.4 - cloud * 0.1); // ceiling premise: dim interior
       hemi.diffuse = mix3(new Color3(0.34, 0.42, 0.66),
         new Color3(1, 0.96, 0.88), daylight);
       hemi.groundColor = mix3(new Color3(0.12, 0.1, 0.13),
         new Color3(0.45, 0.36, 0.26), daylight);
-      lamp.intensity = (0.38 + (1 - daylight) * 0.95 + twilight * 0.18) * lightLevel * 0.55; // v4.94: budget shared with shadow spots, total back near v4.92
-      // v4.93 interior lights: always on while lighting is ON (the
-      // room was too dark), stronger as daylight falls; slider scales all
-      var lampBase = (0.55 + (1 - daylight) * 1.15 + twilight * 0.2) * lightLevel;
-      bulbSpot.intensity = lampBase * 0.5;
-      hangSpot.intensity = lampBase * 0.3;
-      hangPoint.intensity = lampBase * 0.1;
+      // interior lights: always on while lighting is ON, stronger
+      // as daylight falls; slider scales all. Total budget kept at
+      // the v4.94 level, spread over the rooms (wide angle + soft
+      // falloff spots, so no round pools of light on the floor).
+      var lampBase = (0.65 + (1 - daylight) * 1.05 + twilight * 0.2) * lightLevel;
+      bulbSpot.intensity = lampBase * 0.55;
+      hangSpot.intensity = lampBase * 0.32;
       floorSpot.intensity = lampBase * 0.3;
-      floorPoint.intensity = lampBase * 0.1;
+      corridorPoint.intensity = lampBase * 0.42;
+      atelierPoint.intensity = lampBase * 0.45;
+      kitchenPoint.intensity = lampBase * 0.32;
       scene.shadowsEnabled = true; // contact shadows day and night
     } else {
       hemi.intensity = 1.45; hemi.diffuse = new Color3(1, 1, 1);
       hemi.groundColor = new Color3(0.55, 0.5, 0.45);
-      sun.intensity = 0; lamp.intensity = 0; scene.shadowsEnabled = false;
-      bulbSpot.intensity = 0; hangSpot.intensity = 0; hangPoint.intensity = 0;
-      floorSpot.intensity = 0; floorPoint.intensity = 0;
+      sun.intensity = 0; scene.shadowsEnabled = false;
+      bulbSpot.intensity = 0; hangSpot.intensity = 0;
+      floorSpot.intensity = 0; corridorPoint.intensity = 0;
+      atelierPoint.intensity = 0; kitchenPoint.intensity = 0;
     }
-    if (bulbMat) {
+    if (typeof bulbMats !== "undefined") {
       var glow = lightOn ? clamp01(0.45 + (1 - daylight) * 0.75 + twilight * 0.35) * Math.min(1.4, lightLevel) : 0;
-      bulbMat.emissiveColor = new Color3(glow, glow * 0.62, glow * 0.28);
+      bulbMats.forEach(function (m, i) {
+        m.emissiveColor = i === 0
+          ? new Color3(glow, glow * 0.62, glow * 0.28)
+          : new Color3(glow, glow * 0.3, glow * 0.22);
+      });
     }
     var sky = mix3(new Color3(0.025, 0.04, 0.09),
       new Color3(0.52, 0.72, 0.9), daylight);
@@ -323,6 +343,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var m = new StandardMaterial(name, scene);
     m.diffuseColor = new Color3(r, g, b);
     m.specularColor = new Color3(0.03, 0.03, 0.03);
+    m.maxSimultaneousLights = 8;
     return m;
   }
   var MAT = {
@@ -362,12 +383,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     t.uScale = uScale; t.vScale = vScale;
     return t;
   }
-  MAT.wood.diffuseTexture = photoTex(FLOOR_TEX, 12, 6.75); // old_wooden_floor_02, one tile = 2m
+  MAT.wood.diffuseTexture = photoTex(FLOOR_TEX, 1, 1); // old_wooden_floor_02, UVs in metres (tile = 2m)
   MAT.wood.diffuseColor = new Color3(1, 1, 1);
   MAT.ext.diffuseTexture = photoTex(WALL_TEX, 1, 1);
   MAT.ext.diffuseColor = new Color3(1, 1, 1);
-  MAT.int.diffuseTexture = MAT.ext.diffuseTexture;
-  MAT.int.diffuseColor = new Color3(1, 1, 1);
+  // interior walls are warm plaster (brick stays outside + atelier
+  // whitewash): brick in every small room read as dark brown mush
+  MAT.int.diffuseColor = new Color3(0.87, 0.82, 0.74);
 
   var groups = { "1F": [], "2F": [] };
   var extWalls = []; // {mesh, material, side, plane}
@@ -408,6 +430,243 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return mesh;
   }
 
+
+  /* ================= HOUSE & ATELIER plan 02 (v4.95) =================
+     Plan coordinates are the 2D plan's site coordinates verbatim:
+     x east 0..26, z south 0..18, north up. Main house x2..13 z2..15
+     (11x13m), atelier x16..22 z3..15 (6x12m), bridge x13..16
+     z9.8..11.2. World: wx = OX - x, wz = z - OZ (mirrored, as before).
+     Two openings were added to the drawn plan so the house is actually
+     connected (the drawing left the red corridor and the entrance with
+     no way into the living room): corridor<->living at x9.0 and
+     living<->entrance at x7.0. The bath door moved north (z12.0) so it
+     does not open into the staircase. Interior walls are 2.55m (door
+     head 2.0 + lintel) so rooms read from dollhouse angles without
+     ghosting interior walls; exterior walls stay 3.0m. */
+  var ROOM_RECTS = {
+    roomA: [2, 2, 5.667, 5.2], roomB: [5.667, 2, 9.333, 5.2],
+    roomC: [9.333, 2, 13, 5.2], corridor: [2, 5.2, 13, 6.6],
+    secret: [2, 6.6, 5.2, 9.0], study: [2, 9.0, 5.2, 11.4],
+    bath: [2, 11.4, 5.2, 15], living: [5.2, 6.6, 13, 11.4],
+    entrance: [5.2, 11.4, 8.6, 15], kitchen: [8.6, 11.4, 13, 15],
+    bridge: [13, 9.8, 16, 11.2], atelier: [16, 3, 22, 15]
+  };
+  var ROOM_LABEL = {
+    roomA: "個室A", roomB: "個室B", roomC: "個室C", corridor: "赤い廊下",
+    secret: "秘密の部屋", study: "書斎", bath: "浴室・洗濯",
+    living: "音楽・リビング", entrance: "玄関・階段",
+    kitchen: "キッチン", bridge: "渡り廊下", atelier: "アトリエ"
+  };
+  var ROOM_WEIGHT = { living: 5, atelier: 5, corridor: 2, kitchen: 2,
+    roomA: 1.2, roomB: 1.2, roomC: 1.2, study: 1.2, secret: 0.7,
+    bath: 0.7, entrance: 1, bridge: 0.6 };
+  // doors: centre + the two rooms + unit normal from a to b
+  var ROOM_VIA = { living: [9.3, 10.6], entrance: [7.6, 12.6],
+    atelier: [19.8, 12.4] };
+  var DOORS = [
+    { x: 3.5, z: 5.2, a: "roomA", b: "corridor", nx: 0, nz: 1 },
+    { x: 7.17, z: 5.2, a: "roomB", b: "corridor", nx: 0, nz: 1 },
+    { x: 10.83, z: 5.2, a: "roomC", b: "corridor", nx: 0, nz: 1 },
+    { x: 9.0, z: 6.6, a: "corridor", b: "living", nx: 0, nz: 1 },
+    { x: 5.2, z: 8.0, a: "secret", b: "living", nx: 1, nz: 0 },
+    { x: 5.2, z: 10.4, a: "study", b: "living", nx: 1, nz: 0 },
+    { x: 5.2, z: 12.0, a: "bath", b: "entrance", nx: 1, nz: 0 },
+    { x: 8.2, z: 11.4, a: "living", b: "entrance", nx: 0, nz: 1 },
+    { x: 8.6, z: 12.6, a: "entrance", b: "kitchen", nx: 1, nz: 0 },
+    { x: 13, z: 10.5, a: "living", b: "bridge", nx: 1, nz: 0 },
+    { x: 16, z: 10.5, a: "bridge", b: "atelier", nx: 1, nz: 0 }
+  ];
+  var BLD_RECTS = { // plan rects, for wall ghosting per building
+    main: [2, 2, 13, 15], bridge: [13, 9.8, 16, 11.2],
+    atelier: [16, 3, 22, 15]
+  };
+  function doorOp(c) { return { a: c - 0.425, b: c + 0.425, sill: 0, top: 2.0, door: true }; }
+  // wall runs: [axis, fixed, a1, a2, openings, side, building, matKey]
+  // side null = interior (never ghosted, 2.55m). Openings use plan coords.
+  var WALL_RUNS = [
+    // main exterior (brick, 3.0m)
+    ["x", 2, 2, 13, [win(2.7, 4.4, 0.85, 2.3), win(6.37, 8.07, 0.85, 2.3),
+      win(10.03, 11.73, 0.85, 2.3)], "N", "main"],
+    ["x", 15, 2, 13, [doorOp(6.93), win(9.6, 12.2, 0.85, 2.3)], "S", "main"],
+    ["z", 2, 2, 15, [win(7.2, 8.4, 1.0, 2.1), win(12.2, 13.6, 1.0, 2.1)], "W", "main"],
+    ["z", 13, 2, 15, [win(7.4, 9.2, 0.7, 2.4), doorOp(10.5),
+      win(12.4, 14.2, 0.9, 2.2)], "E", "main"],
+    // main interior (2.55m)
+    ["x", 5.2, 2, 13, [doorOp(3.5), doorOp(7.17), doorOp(10.83)], null, "main"],
+    ["z", 5.667, 2, 5.2, [], null, "main"],
+    ["z", 9.333, 2, 5.2, [], null, "main"],
+    ["x", 6.6, 2, 13, [doorOp(9.0)], null, "main"],
+    ["z", 5.2, 6.6, 15, [doorOp(8.0), doorOp(10.4), doorOp(12.0)], null, "main", "secretSide"],
+    ["x", 9.0, 2, 5.2, [], null, "main"],
+    ["x", 11.4, 2, 13, [doorOp(8.2)], null, "main"],
+    ["z", 8.6, 11.4, 15, [doorOp(12.6)], null, "main"],
+    // bridge (glass sides)
+    ["x", 9.8, 13, 16, [win(13.5, 15.5, 0.85, 2.25)], "N", "bridge"],
+    ["x", 11.2, 13, 16, [win(13.5, 15.5, 0.85, 2.25)], "S", "bridge"],
+    // atelier exterior (whitewashed brick, 3.0m)
+    ["z", 16, 3, 15, [win(4.2, 8.6, 0.8, 2.5), doorOp(10.5),
+      win(11.5, 13.5, 0.8, 2.5)], "W", "atelier", "atelierWall"],
+    ["z", 22, 3, 15, [win(3.6, 9.0, 0.8, 2.5), win(10.0, 13.0, 0.8, 2.5)], "E", "atelier", "atelierWall"],
+    ["x", 3, 16, 22, [win(17, 21, 1.0, 2.6)], "N", "atelier", "atelierWall"],
+    ["x", 15, 16, 22, [doorOp(19.0), win(20.2, 21.6, 0.9, 2.3)], "S", "atelier", "atelierWall"]
+  ];
+  // collision segments = wall runs minus door openings (windows block)
+  var WALL_SEGS = [];
+  WALL_RUNS.forEach(function (r) {
+    var axis = r[0], fixed = r[1], a1 = r[2], a2 = r[3];
+    var cuts = (r[4] || []).filter(function (o) { return o.door; })
+      .sort(function (p, q) { return p.a - q.a; });
+    var cur = a1;
+    cuts.forEach(function (o) {
+      if (o.a > cur) WALL_SEGS.push(axis === "x"
+        ? [cur, fixed, o.a, fixed] : [fixed, cur, fixed, o.a]);
+      cur = Math.max(cur, o.b);
+    });
+    if (cur < a2) WALL_SEGS.push(axis === "x"
+      ? [cur, fixed, a2, fixed] : [fixed, cur, fixed, a2]);
+  });
+  // static furniture obstacle circles (plan coords) people walk around
+  var STATIC_OBS = [
+    { x: 2.8, z: 3.35, r: 0.8 }, { x: 4.95, z: 2.6, r: 0.55 }, { x: 5.35, z: 4.15, r: 0.5 },
+    { x: 6.47, z: 3.35, r: 0.8 }, { x: 8.62, z: 2.6, r: 0.55 }, { x: 9.02, z: 4.15, r: 0.5 },
+    { x: 10.13, z: 3.35, r: 0.8 }, { x: 12.28, z: 2.6, r: 0.55 }, { x: 12.68, z: 4.15, r: 0.5 },
+    { x: 3.6, z: 7.3, r: 0.55 },                    // secret table
+    { x: 3.0, z: 10.55, r: 0.6 },                   // study desk
+    { x: 3.05, z: 11.95, r: 0.8 }, { x: 4.55, z: 14.45, r: 0.45 },
+    { x: 3.5, z: 14.5, r: 0.4 }, { x: 2.7, z: 14.5, r: 0.4 },   // bath
+    { x: 12.6, z: 8.2, r: 0.55 },                   // piano
+    { x: 6.05, z: 13.4, r: 0.65 }, { x: 6.05, z: 14.35, r: 0.6 }, // stair
+    { x: 8.25, z: 14.2, r: 0.4 },                   // shoe shelf
+    { x: 9.3, z: 11.75, r: 0.35 }, { x: 10.9, z: 11.75, r: 0.35 },
+    { x: 8.95, z: 13.9, r: 0.45 }, { x: 12.5, z: 14.5, r: 0.5 },
+    { x: 11.0, z: 13.7, r: 0.65 },                  // kitchen
+    { x: 17.4, z: 4.6, r: 0.7 }, { x: 17.4, z: 6.6, r: 0.7 },
+    { x: 17.4, z: 8.6, r: 0.7 },                    // easels
+    { x: 21.3, z: 5.4, r: 0.75 }, { x: 21.3, z: 8.1, r: 0.55 },
+    { x: 19.0, z: 10.55, r: 0.9 },                  // atelier work table
+    { x: 17.35, z: 13.95, r: 0.8 }, { x: 20.85, z: 14.0, r: 0.8 }
+  ];
+  // physics support surfaces (table tops etc): rect + top height
+  var SUPPORTS = [
+    { x1: 8.9, z1: 7.9, x2: 11.1, z2: 9.3, top: 0.76 },   // living table
+    { x1: 8.7, z1: 11.45, x2: 11.3, z2: 12.05, top: 0.9 }, // kitchen counter N
+    { x1: 8.65, z1: 13.3, x2: 9.25, z2: 14.5, top: 0.9 },  // kitchen counter W
+    { x1: 17.6, z1: 9.9, x2: 20.4, z2: 11.2, top: 0.86 },  // atelier work table
+    { x1: 3.05, z1: 6.95, x2: 4.15, z2: 7.65, top: 0.74 }, // secret table
+    { x1: 2.3, z1: 10.2, x2: 3.7, z2: 10.9, top: 0.75 }    // study desk
+  ];
+
+  // extra materials for the house (mat() caps simultaneous lights at 8:
+  // Babylon only feeds the first N scene lights to a material, in scene
+  // order, so the 8 house lights are ordered by importance)
+  MAT.atelierWall = mat("atelierWall", 1.38, 1.32, 1.2);
+  MAT.atelierWall.diffuseTexture = MAT.ext.diffuseTexture;
+  MAT.secretSide = mat("secretSide", 0.45, 0.36, 0.43);
+  MAT.redWall = mat("redWall", 0.4, 0.065, 0.09);
+  MAT.redDark = mat("redDark", 0.27, 0.045, 0.07);
+  MAT.doorLeaf = mat("doorLeaf", 0.34, 0.21, 0.13);
+  MAT.doorRed = mat("doorRed", 0.48, 0.09, 0.12);
+  MAT.woodDark = mat("woodDark", 0.3, 0.2, 0.12);
+  MAT.woodMid = mat("woodMid", 0.48, 0.34, 0.2);
+  MAT.woodPale = mat("woodPale", 0.72, 0.6, 0.44);
+  MAT.white = mat("white", 0.92, 0.9, 0.86);
+  MAT.black = mat("black", 0.08, 0.08, 0.09);
+  MAT.metal = mat("metal", 0.55, 0.57, 0.6);
+  MAT.ceramic = mat("ceramic", 0.88, 0.9, 0.9);
+  MAT.canvas = mat("canvas", 0.94, 0.91, 0.83);
+  MAT.rugRed = mat("rugRed", 0.36, 0.08, 0.11);
+  MAT.rugBlue = mat("rugBlue", 0.16, 0.2, 0.3);
+  MAT.fabricGreen = mat("fabricGreen", 0.32, 0.4, 0.32);
+  MAT.concrete = mat("concrete", 0.62, 0.6, 0.56);
+  // floor variants share the wood photo texture, tinted per room;
+  // UVs are rewritten in metres by setFloorUV (tile = 2m)
+  function woodFloorMat(name, r, g, b) {
+    var m = mat(name, r, g, b);
+    m.diffuseTexture = photoTex(FLOOR_TEX, 1, 1);
+    return m;
+  }
+  MAT.floorLiving = woodFloorMat("floorLiving", 0.92, 0.84, 0.74);
+  MAT.floorRoom = woodFloorMat("floorRoom", 0.85, 0.78, 0.68);
+  MAT.floorRed = woodFloorMat("floorRed", 0.66, 0.17, 0.19);
+  MAT.floorSecret = woodFloorMat("floorSecret", 0.42, 0.33, 0.32);
+  MAT.floorAtelier = woodFloorMat("floorAtelier", 1.28, 1.2, 1.06);
+  MAT.floorBridge = woodFloorMat("floorBridge", 0.8, 0.72, 0.62);
+  // checkerboard kitchen floor + bath tile (drawn, real pattern scale:
+  // kitchen check = 0.5m, bath tile = 0.25m)
+  function patternTex(draw) {
+    var tex = new DynamicTexture("pat" + (++seq), { width: 256, height: 256 }, scene, false);
+    draw(tex.getContext()); tex.update();
+    tex.wrapU = Texture.WRAP_ADDRESSMODE; tex.wrapV = Texture.WRAP_ADDRESSMODE;
+    return tex;
+  }
+  MAT.floorChecker = mat("floorChecker", 1, 1, 1);
+  MAT.floorChecker.diffuseTexture = patternTex(function (ctx) {
+    ctx.fillStyle = "#e8e2d4"; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = "#232323";
+    ctx.fillRect(0, 0, 128, 128); ctx.fillRect(128, 128, 128, 128);
+    ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.strokeRect(0, 0, 256, 256);
+  });
+  MAT.floorBath = mat("floorBath", 1, 1, 1);
+  MAT.floorBath.diffuseTexture = patternTex(function (ctx) {
+    ctx.fillStyle = "#b9c8c4"; ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = "rgba(70,90,88,.55)"; ctx.lineWidth = 3;
+    for (var i = 0; i <= 4; i++) {
+      ctx.beginPath(); ctx.moveTo(i * 64, 0); ctx.lineTo(i * 64, 256); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i * 64); ctx.lineTo(256, i * 64); ctx.stroke();
+    }
+  });
+  // painted canvas faces for the easels (abstract colour fields)
+  function canvasMat(c1, c2, c3) {
+    var m = mat("painting" + (++seq), 1, 1, 1);
+    m.diffuseTexture = patternTex(function (ctx) {
+      ctx.fillStyle = c1; ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = c2; ctx.fillRect(0, 150, 256, 106);
+      ctx.fillStyle = c3;
+      ctx.beginPath(); ctx.ellipse(128, 105, 52, 74, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.25; ctx.fillStyle = "#000";
+      for (var i = 0; i < 40; i++) ctx.fillRect(Math.random() * 256, Math.random() * 256, 26, 3);
+      ctx.globalAlpha = 1;
+    });
+    return m;
+  }
+
+  // furniture helpers (plan coords, cast shadow, frozen once placed)
+  function fbox(name, w, h, d, px, py, pz, material, ry) {
+    var mesh = box("1F", name, w, h, d, px, py, pz, material);
+    if (ry) mesh.rotation.y = ry;
+    addCaster(mesh); mesh.freezeWorldMatrix();
+    return mesh;
+  }
+  function fcyl(name, dia, h, px, py, pz, material, rx, rz) {
+    var mesh = MeshBuilder.CreateCylinder(name + (++seq),
+      { height: h, diameter: dia, tessellation: 14 }, scene);
+    mesh.position.set(OX - px, py, pz - OZ);
+    if (rx) mesh.rotation.x = rx;
+    if (rz) mesh.rotation.z = rz;
+    mesh.material = material; mesh.isPickable = false;
+    mesh.receiveShadows = true;
+    groups["1F"].push(mesh); addCaster(mesh); mesh.freezeWorldMatrix();
+    return mesh;
+  }
+  function setFloorUV(mesh, x1, z1, x2, z2, tileM) {
+    var pos = mesh.getVerticesData("position");
+    var nor = mesh.getVerticesData("normal");
+    if (!pos || !nor) return;
+    var cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, uv = [];
+    for (var i = 0; i < pos.length / 3; i++) {
+      var lx = pos[i * 3], lz = pos[i * 3 + 2];
+      uv.push((cx - lx) / tileM, (cz + lz) / tileM);
+    }
+    mesh.setVerticesData("uv", uv);
+  }
+  function roomFloor(x1, z1, x2, z2, material, tileM) {
+    var mesh = floor("1F", x1, z1, x2, z2, 0, material);
+    mesh.metadata = { neverGhost: true };
+    if (tileM) setFloorUV(mesh, x1, z1, x2, z2, tileM);
+    mesh.freezeWorldMatrix();
+    return mesh;
+  }
+
   // WALLPAPER RULE (Shoma, 2026-12-12): bricks run horizontally on
   // every wall. Babylon box UVs are rotated 90 degrees on the +/-x
   // faces, so a plain texture scale makes east/west walls show
@@ -439,20 +698,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // Wall run along x (fixed z) or along z (fixed x), with openings.
   // openings: [{a: start, b: end, sill: bottom height, top: top height}]
   // side: "N"|"S"|"E"|"W" for exterior (ghostable), null for interior.
-  function wall(group, axis, fixed, a1, a2, y, openings, side) {
+  function wall(group, axis, fixed, a1, a2, y, openings, side, opt) {
+    opt = opt || {};
     var T = side ? 0.12 : 0.09;
-    var baseMat = side ? MAT.ext : MAT.int;
+    var WH = opt.h || WALL_H;
+    var baseMat = opt.mat || (side ? MAT.ext : MAT.int);
     var cuts = (openings || []).slice().sort(function (p, q) { return p.a - q.a; });
     var spans = [], cur = a1;
     cuts.forEach(function (o) {
-      if (o.a > cur) spans.push({ a: cur, b: o.a, lo: 0, hi: WALL_H });
+      if (o.a > cur) spans.push({ a: cur, b: o.a, lo: 0, hi: WH });
       if (o.sill > 0) spans.push({ a: o.a, b: o.b, lo: 0, hi: o.sill });
-      if (o.top < WALL_H) spans.push({ a: o.a, b: o.b, lo: o.top, hi: WALL_H });
+      if (o.top < WH) spans.push({ a: o.a, b: o.b, lo: o.top, hi: WH });
       // faint glass pane in window openings (sill > 0)
       if (o.sill > 0) spans.push({ a: o.a, b: o.b, lo: o.sill, hi: o.top, glass: true });
       cur = Math.max(cur, o.b);
     });
-    if (cur < a2) spans.push({ a: cur, b: a2, lo: 0, hi: WALL_H });
+    if (cur < a2) spans.push({ a: cur, b: a2, lo: 0, hi: WH });
     spans.forEach(function (s) {
       if (s.b - s.a < 0.01 || s.hi - s.lo < 0.01) return;
       var mid = (s.a + s.b) / 2, len = s.b - s.a, h = s.hi - s.lo;
@@ -479,9 +740,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           ? box(group, "wall", len, h, s.glass ? 0.02 : T, mid, y + s.lo + h / 2, fixed, m)
           : box(group, "wall", s.glass ? 0.02 : T, h, len, fixed, y + s.lo + h / 2, mid, m);
         var plane = axis === "x" ? fixed - OZ : OX - fixed;
-        var dir = axis === "x" ? (fixed > OZ ? 1 : -1) : (fixed > OX ? -1 : 1);
+        // outward direction from the side name (two buildings now, so
+        // "beyond the centre" no longer identifies the outward side)
+        var dir = side === "S" || side === "W" ? 1 : -1;
         extWalls.push({ mesh: mesh, material: m, side: side, plane: plane,
-          axis: axis, dir: dir, glass: !!s.glass, group: group });
+          axis: axis, dir: dir, glass: !!s.glass, group: group,
+          bld: opt.bld || "main" });
         if (s.glass) {
           // Real-scale window framing: mullions every ~1.2m and a
           // transom at 1.55m, so a wide opening still reads against
@@ -497,7 +761,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               : box(group, "winBar", 0.09, h, 0.06, fixed, y + s.lo + h / 2, fa, fm);
             fmesh.metadata = { noReflect: true };
             extWalls.push({ mesh: fmesh, material: fm, side: side, plane: plane,
-              axis: axis, dir: dir, glass: true, group: group });
+              axis: axis, dir: dir, glass: true, group: group, bld: opt.bld || "main" });
           }
           if (s.lo < 1.55 && s.hi > 1.55) {
             var tm = frameBase.clone("winFrameMat" + (++seq));
@@ -506,45 +770,298 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               : box(group, "winBar", 0.09, 0.06, len, fixed, y + 1.55, mid, tm);
             tmesh.metadata = { noReflect: true };
             extWalls.push({ mesh: tmesh, material: tm, side: side, plane: plane,
-              axis: axis, dir: dir, glass: true, group: group });
+              axis: axis, dir: dir, glass: true, group: group, bld: opt.bld || "main" });
           }
         }
       }
       if (!s.glass) { setBrickUV(mesh, axis, s.a, len, s.lo, h);
-        addCaster(mesh); }
+        addCaster(mesh); mesh.freezeWorldMatrix(); }
     });
   }
   function door(a) { return { a: a, b: a + 0.8, sill: 0, top: 2.0 }; }
   function win(a, b, sill, top) { return { a: a, b: b, sill: sill, top: top }; }
 
-  /* ================= wide box room ================= */
+  /* ================= HOUSE & ATELIER (v4.95) ================= */
   var G = "1F", y = 0;
-  var roomFloor = floor(G, 0, 0, 24, 13.5, y, MAT.wood);
-  roomFloor.metadata = { neverGhost: true };
-  MAT.wood.alpha = 1;
-  MAT.wood.transparencyMode = StandardMaterial.MATERIAL_OPAQUE;
-  // four exterior walls with windows; nothing else (no furniture)
-  wall(G, "x", 0, 0, 24, y, [win(3.6, 8.4, 0.8, 2.35),
-    win(15.6, 20.4, 0.8, 2.35)], "N");
-  wall(G, "x", 13.5, 0, 24, y, [win(8.0, 16.0, 0.45, 2.45)], "S");
-  wall(G, "z", 0, 0, 13.5, y, [win(4.6, 8.9, 0.8, 2.35)], "W");
-  wall(G, "z", 24, 0, 13.5, y, [win(4.6, 8.9, 0.8, 2.35)], "E");
-
-  // Ceiling bulb: visible source for the warm night light.
+  // floors per room (never ghosted)
+  roomFloor(2, 2, 5.667, 5.2, MAT.floorRoom, 2);
+  roomFloor(5.667, 2, 9.333, 5.2, MAT.floorRoom, 2);
+  roomFloor(9.333, 2, 13, 5.2, MAT.floorRoom, 2);
+  roomFloor(2, 5.2, 13, 6.6, MAT.floorRed, 2);            // red corridor
+  roomFloor(2, 6.6, 5.2, 9.0, MAT.floorSecret, 2);        // secret room
+  roomFloor(2, 9.0, 5.2, 11.4, MAT.floorRoom, 2);         // study
+  roomFloor(2, 11.4, 5.2, 15, MAT.floorBath, 1);          // bath tile
+  roomFloor(5.2, 6.6, 13, 11.4, MAT.floorLiving, 2);      // living
+  roomFloor(5.2, 11.4, 8.6, 15, MAT.floorRoom, 2);        // entrance
+  roomFloor(8.6, 11.4, 13, 15, MAT.floorChecker, 1);      // checker kitchen
+  roomFloor(13, 9.8, 16, 11.2, MAT.floorBridge, 2);       // bridge
+  roomFloor(16, 3, 22, 15, MAT.floorAtelier, 2);          // atelier
+  // foundation slabs + porches
+  fbox("slabMain", 11.5, 0.16, 13.5, 7.5, -0.1, 8.5, MAT.concrete);
+  fbox("slabAtelier", 6.5, 0.16, 12.5, 19, -0.1, 9, MAT.concrete);
+  fbox("slabBridge", 3.4, 0.14, 1.8, 14.5, -0.09, 10.5, MAT.concrete);
+  fbox("porchMain", 1.9, 0.12, 0.9, 6.93, -0.04, 15.45, MAT.concrete);
+  fbox("porchAtelier", 1.9, 0.12, 0.9, 19.0, -0.04, 15.45, MAT.concrete);
+  // walls from the plan runs
+  WALL_RUNS.forEach(function (r) {
+    wall(G, r[0], r[1], r[2], r[3], y, r[4], r[5],
+      { bld: r[6], mat: r[7] ? MAT[r[7]] : null, h: r[5] ? WALL_H : 2.55 });
+  });
+  // red corridor lining: red panels on both long sides + ends, with
+  // gaps at the doors, black skirting. The rooms behind stay normal.
+  (function redCorridor() {
+    function panel(x1, x2, z) {
+      fbox("redPanel", x2 - x1, 2.55, 0.03, (x1 + x2) / 2, 1.275, z, MAT.redWall);
+      fbox("redSkirt", x2 - x1, 0.12, 0.04, (x1 + x2) / 2, 0.06, z, MAT.black);
+    }
+    // north side (z=5.2 wall, corridor face z=5.26), doors at 3.5/7.17/10.83
+    panel(2.05, 3.02, 5.265); panel(3.98, 6.69, 5.265);
+    panel(7.65, 10.35, 5.265); panel(11.31, 12.95, 5.265);
+    // south side (z=6.6 wall, corridor face z=6.54), door at 9.0
+    panel(2.05, 8.52, 6.535); panel(9.48, 12.95, 6.535);
+    // ends
+    fbox("redPanelW", 0.03, 2.55, 1.34, 2.065, 1.275, 5.9, MAT.redWall);
+    fbox("redPanelE", 0.03, 2.55, 1.34, 12.935, 1.275, 5.9, MAT.redWall);
+    // crooked portrait frames on the south wall between doors
+    [[4.6, 0.05], [6.4, -0.04], [11.6, 0.07]].forEach(function (fr) {
+      var f = fbox("portrait", 0.62, 0.82, 0.04, fr[0], 1.62, 6.5, MAT.woodDark);
+      f.unfreezeWorldMatrix(); f.rotation.z = fr[1]; f.freezeWorldMatrix();
+      fbox("portraitIn", 0.5, 0.7, 0.045, fr[0], 1.62, 6.5, MAT.rugBlue);
+    });
+  })();
+  // door leaves: interior doors stand open flat against the wall,
+  // exterior doors are closed. Corridor doors are red.
+  (function doorLeaves() {
+    DOORS.forEach(function (d) {
+      var red = d.a === "corridor" || d.b === "corridor";
+      var m = red ? MAT.doorRed : MAT.doorLeaf;
+      if (d.nz === 1) { // wall along x, leaf flat on the b-side wall
+        fbox("doorLeaf", 0.82, 2.0, 0.04, d.x + 0.86, 1.0, d.z + 0.1, m);
+        fcyl("knob", 0.055, 0.05, d.x + 0.52, 1.02, d.z + 0.14, MAT.metal, Math.PI / 2);
+      } else {          // wall along z
+        fbox("doorLeaf", 0.04, 2.0, 0.82, d.x + 0.1, 1.0, d.z + 0.86, m);
+        fcyl("knob", 0.055, 0.05, d.x + 0.14, 1.02, d.z + 0.52, MAT.metal, 0, Math.PI / 2);
+      }
+    });
+    // closed exterior doors (entrance south, atelier south)
+    [[6.93, 15], [19.0, 15]].forEach(function (d) {
+      fbox("extDoor", 0.85, 2.0, 0.07, d[0], 1.0, d[1], MAT.doorLeaf);
+      fbox("extDoorWin", 0.5, 0.6, 0.08, d[0], 1.55, d[1], MAT.glass);
+      fcyl("knob", 0.06, 0.06, d[0] + 0.32, 1.02, d[1] - 0.07, MAT.metal, Math.PI / 2);
+    });
+  })();
+  // bare bulbs: corridor x3, living, kitchen pendant, atelier x2.
+  // Real point/spot lights sit at the living/corridor/kitchen/atelier
+  // positions (see light setup); every bulb visual glows via bulbMats.
   bulbMat = mat("bulb", 0.92, 0.82, 0.62);
-  var bulb = MeshBuilder.CreateSphere("ceilingBulb",
-    { diameter: 0.12, segments: 18 }, scene);
-  bulb.position.set(0, 2.72, 0); bulb.material = bulbMat; bulb.isPickable = false;
-  groups["1F"].push(bulb);
-  var cord = MeshBuilder.CreateCylinder("bulbCord",
-    { height: 0.22, diameter: 0.012, tessellation: 8 }, scene);
-  cord.position.set(0, 2.89, 0); cord.material = MAT.dummy; cord.isPickable = false;
-  groups["1F"].push(cord);
+  var bulbMats = [bulbMat];
+  function bareBulb(px, pz, py, red) {
+    var m = red ? mat("bulbRed", 0.9, 0.5, 0.4) : bulbMat;
+    if (red) bulbMats.push(m);
+    var bulb = MeshBuilder.CreateSphere("bulb" + (++seq),
+      { diameter: 0.12, segments: 14 }, scene);
+    bulb.position.set(OX - px, py, pz - OZ);
+    bulb.material = m; bulb.isPickable = false; groups["1F"].push(bulb);
+    var cord = MeshBuilder.CreateCylinder("bulbCord" + (++seq),
+      { height: 2.95 - py, diameter: 0.012, tessellation: 6 }, scene);
+    cord.position.set(OX - px, (2.95 + py) / 2, pz - OZ);
+    cord.material = MAT.black; cord.isPickable = false; groups["1F"].push(cord);
+    fcyl("socket", 0.045, 0.07, px, py + 0.09, pz, MAT.metal);
+  }
+  bareBulb(3.8, 5.9, 2.42, true); bareBulb(7.5, 5.9, 2.42, true);
+  bareBulb(11.2, 5.9, 2.42, true);                 // red corridor x3
+  bareBulb(7.8, 8.8, 2.68, false);                 // living
+  bareBulb(10.8, 13.2, 2.45, false);               // kitchen
+  bareBulb(19, 6.2, 2.68, false); bareBulb(19, 12.6, 2.68, false); // atelier
+  // room name labels on the floor (orientation, muted)
+  Object.keys(ROOM_RECTS).forEach(function (k) {
+    var r = ROOM_RECTS[k];
+    label(G, ROOM_LABEL[k], (r[0] + r[2]) / 2,
+      k === "atelier" ? 14.35 : r[3] - 0.42, 0.005,
+      Math.min(2.2, (r[2] - r[0]) * 0.62));
+  });
+
+  /* ---- simple finished furniture (beds/desks/easels etc: no real
+     models exist in the asset set for these; built to real size with
+     proper materials, reported as such). Real-model furniture
+     (sofa/table/chairs/bookshelf/lamp) is placed by loadProps. ---- */
+  (function furnish() {
+    var blanketCols = [[0.45, 0.2, 0.22], [0.25, 0.35, 0.3], [0.3, 0.28, 0.45]];
+    [2, 5.667, 9.333].forEach(function (x0, i) { // private rooms A/B/C
+      var cx = x0 + 0.8;
+      fbox("bedFrame", 1.05, 0.28, 2.1, cx, 0.14, 3.35, MAT.woodDark);
+      fbox("headboard", 1.05, 0.85, 0.07, cx, 0.55, 2.34, MAT.woodDark);
+      fbox("mattress", 0.98, 0.18, 2.0, cx, 0.37, 3.38, MAT.white);
+      fbox("pillow", 0.62, 0.13, 0.4, cx, 0.5, 2.62, MAT.white);
+      fbox("blanket", 1.0, 0.09, 1.35, cx,
+        0.47, 3.72, mat("blanket" + i, blanketCols[i][0], blanketCols[i][1], blanketCols[i][2]));
+      // desk + chair, north-east
+      fbox("deskTop", 1.1, 0.05, 0.6, x0 + 2.95, 0.73, 2.6, MAT.woodMid);
+      [[-0.5, -0.24], [0.5, -0.24], [-0.5, 0.24], [0.5, 0.24]].forEach(function (o) {
+        fbox("deskLeg", 0.05, 0.71, 0.05, x0 + 2.95 + o[0], 0.355, 2.6 + o[1], MAT.woodDark);
+      });
+      fbox("chairSeat", 0.42, 0.05, 0.42, x0 + 2.95, 0.45, 3.25, MAT.woodMid);
+      fbox("chairBack", 0.42, 0.5, 0.04, x0 + 2.95, 0.72, 3.45, MAT.woodMid);
+      [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]].forEach(function (o) {
+        fbox("chairLeg", 0.04, 0.45, 0.04, x0 + 2.95 + o[0], 0.225, 3.25 + o[1], MAT.woodDark);
+      });
+      // storage wardrobe on the east wall
+      fbox("wardrobe", 0.55, 2.05, 1.5, x0 + 3.35, 1.025, 4.15, MAT.woodMid);
+      fbox("wardrobeDoor", 0.03, 1.85, 0.68, x0 + 3.06, 1.0, 3.8, MAT.woodDark);
+      fbox("wardrobeDoor", 0.03, 1.85, 0.68, x0 + 3.06, 1.0, 4.52, MAT.woodDark);
+      fbox("rug", 1.5, 0.02, 1.1, x0 + 1.95, 0.012, 4.35, i === 1 ? MAT.rugBlue : MAT.rugRed);
+    });
+    // secret room: table, shelf, candle, crooked frame, rug
+    fbox("secretTableTop", 1.1, 0.05, 0.7, 3.6, 0.72, 7.3, MAT.woodDark);
+    [[-0.48, -0.28], [0.48, -0.28], [-0.48, 0.28], [0.48, 0.28]].forEach(function (o) {
+      fbox("secretTableLeg", 0.06, 0.7, 0.06, 3.6 + o[0], 0.35, 7.3 + o[1], MAT.woodDark);
+    });
+    fbox("secretShelf", 1.6, 0.05, 0.3, 3.6, 1.7, 6.82, MAT.woodDark);
+    fbox("secretRug", 1.9, 0.02, 1.3, 3.6, 0.012, 8.1, MAT.rugRed);
+    fcyl("candle", 0.07, 0.16, 3.95, 0.83, 7.15, MAT.white);
+    var flame = MeshBuilder.CreateSphere("candleFlame", { diameter: 0.045, segments: 10 }, scene);
+    flame.position.set(OX - 3.95, 0.95, 7.15 - OZ);
+    flame.scaling.y = 1.7;
+    flame.material = mat("flame", 1, 0.72, 0.3);
+    flame.material.emissiveColor = new Color3(1, 0.55, 0.16);
+    flame.isPickable = false; groups["1F"].push(flame);
+    window.__hvFlame = flame;
+    var sf = fbox("secretFrame", 0.7, 0.9, 0.04, 2.12, 1.65, 7.9, MAT.woodDark);
+    sf.unfreezeWorldMatrix(); sf.rotation.x = 0.08; sf.freezeWorldMatrix();
+    fbox("secretFrameIn", 0.58, 0.78, 0.045, 2.12, 1.65, 7.9, MAT.black);
+    // study desk (bookshelf real model placed by loadProps)
+    fbox("studyDeskTop", 1.4, 0.05, 0.7, 3.0, 0.73, 10.55, MAT.woodMid);
+    [[-0.64, -0.29], [0.64, -0.29], [-0.64, 0.29], [0.64, 0.29]].forEach(function (o) {
+      fbox("studyDeskLeg", 0.05, 0.71, 0.05, 3.0 + o[0], 0.355, 10.55 + o[1], MAT.woodDark);
+    });
+    fbox("studyChairSeat", 0.44, 0.05, 0.44, 3.0, 0.45, 11.05, MAT.woodMid);
+    fbox("studyChairBack", 0.44, 0.52, 0.04, 3.0, 0.73, 11.26, MAT.woodMid);
+    // bath: tub, washer, sink, wc
+    fbox("tubOuter", 1.75, 0.58, 0.82, 3.05, 0.29, 11.95, MAT.ceramic);
+    fbox("tubWater", 1.58, 0.04, 0.66, 3.05, 0.52, 11.95, mat("bathWater", 0.35, 0.5, 0.55));
+    fbox("washer", 0.62, 0.85, 0.6, 4.55, 0.425, 14.45, MAT.white);
+    fcyl("washerDoor", 0.42, 0.04, 4.55, 0.45, 14.13, MAT.black, Math.PI / 2);
+    fcyl("sinkBasin", 0.5, 0.14, 3.5, 0.82, 14.5, MAT.ceramic);
+    fcyl("sinkPost", 0.16, 0.78, 3.5, 0.39, 14.5, MAT.ceramic);
+    fbox("wcTank", 0.44, 0.55, 0.16, 2.7, 0.72, 14.78, MAT.ceramic);
+    fcyl("wcSeat", 0.44, 0.42, 2.7, 0.21, 14.42, MAT.ceramic);
+    // living: rug, upright piano + speakers on the east wall
+    fbox("livingRug", 3.6, 0.02, 2.6, 8.6, 0.012, 9.2, MAT.rugRed);
+    fbox("pianoBody", 0.62, 1.28, 1.5, 12.6, 0.64, 8.2, MAT.black);
+    fbox("pianoKeys", 0.34, 0.05, 1.24, 12.28, 0.72, 8.2, MAT.white);
+    fbox("pianoTop", 0.66, 0.05, 1.54, 12.6, 1.31, 8.2, MAT.black);
+    [7.15, 9.25].forEach(function (z) {
+      fcyl("speakerStand", 0.05, 0.95, 12.55, 0.475, z, MAT.black);
+      fbox("speaker", 0.34, 0.52, 0.3, 12.55, 1.22, z, MAT.black);
+      fcyl("speakerCone", 0.2, 0.03, 12.36, 1.18, z, MAT.woodDark, 0, Math.PI / 2);
+    });
+    // entrance: staircase (11 steps to a landing + closed door; 2F
+    // itself is still undecided in the plan), shoe shelf
+    for (var si = 0; si < 11; si++) {
+      var sh = (si + 1) * 0.273;
+      fbox("stairStep", 1.0, sh, 0.27, 6.05, sh / 2, 14.56 - si * 0.27, MAT.woodMid);
+    }
+    fbox("stairLanding", 1.0, 0.12, 0.62, 6.05, 2.94, 11.72, MAT.woodMid);
+    fbox("stairDoor", 0.85, 1.7, 0.06, 6.05, 2.15, 11.44, MAT.doorLeaf);
+    var rail = fbox("stairRail", 0.05, 0.05, 3.6, 6.52, 2.35, 13.1, MAT.woodDark);
+    rail.unfreezeWorldMatrix();
+    rail.rotation.x = Math.atan2(3.0, 2.97); rail.freezeWorldMatrix();
+    [14.4, 13.4, 12.4].forEach(function (z, i2) {
+      fbox("railPost", 0.045, 0.95, 0.045, 6.52, 0.75 + i2 * 0.92, z, MAT.woodDark);
+    });
+    fbox("shoeShelf", 0.34, 0.95, 1.1, 8.32, 0.475, 14.2, MAT.woodMid);
+    [0.28, 0.58, 0.88].forEach(function (yy) {
+      fbox("shoeBoard", 0.36, 0.04, 1.12, 8.32, yy, 14.2, MAT.woodDark);
+    });
+    fcyl("umbrellaStand", 0.3, 0.55, 8.25, 0.275, 13.35, MAT.metal);
+    // kitchen: L counter, sink, stove, fridge, small table + stools
+    fbox("counterN", 2.6, 0.86, 0.62, 10.0, 0.43, 11.75, MAT.woodMid);
+    fbox("counterNTop", 2.66, 0.05, 0.68, 10.0, 0.885, 11.75, MAT.white);
+    fbox("counterW", 0.62, 0.86, 1.5, 8.95, 0.43, 13.9, MAT.woodMid);
+    fbox("counterWTop", 0.68, 0.05, 1.56, 8.95, 0.885, 13.9, MAT.white);
+    fbox("kitchenSink", 0.7, 0.06, 0.44, 9.5, 0.9, 11.75, MAT.metal);
+    fcyl("faucet", 0.045, 0.3, 9.5, 1.05, 11.52, MAT.metal);
+    fbox("stoveTop", 0.62, 0.04, 0.55, 8.95, 0.92, 13.55, MAT.black);
+    [[-0.15, -0.13], [0.15, -0.13], [-0.15, 0.13], [0.15, 0.13]].forEach(function (o) {
+      fcyl("burner", 0.17, 0.02, 8.95 + o[0], 0.945, 13.55 + o[1], MAT.woodDark);
+    });
+    fbox("fridge", 0.78, 1.82, 0.72, 12.5, 0.91, 14.5, MAT.ceramic);
+    fbox("fridgeLine", 0.8, 0.03, 0.74, 12.5, 1.28, 14.5, MAT.metal);
+    fcyl("kitchenTableTop", 1.05, 0.05, 11.0, 0.74, 13.7, MAT.woodPale);
+    fcyl("kitchenTableLeg", 0.09, 0.72, 11.0, 0.36, 13.7, MAT.woodDark);
+    [[10.25, 13.15], [11.75, 14.25]].forEach(function (s) {
+      fcyl("stool", 0.34, 0.06, s[0], 0.46, s[1], MAT.woodMid);
+      fcyl("stoolLeg", 0.06, 0.44, s[0], 0.22, s[1], MAT.woodDark);
+    });
+    // atelier: 3 easels with painted canvases facing east
+    var paintMats = [canvasMat("#8a7a5c", "#4c4232", "#7e2434"),
+      canvasMat("#b9ac8f", "#5c6650", "#2e2e3a"),
+      canvasMat("#6b5c48", "#3a3f4a", "#c8b88a")];
+    [4.6, 6.6, 8.6].forEach(function (ez, i) {
+      var node = new TransformNode("easel" + i, scene);
+      node.position.set(OX - 17.4, 0, ez - OZ);
+      node.rotation.y = -Math.PI / 2 + (i - 1) * 0.1; // canvas faces east into the room
+      function part(w, h, d, px, py, pz, m, rx) {
+        var mesh = MeshBuilder.CreateBox("easelPart" + (++seq),
+          { width: w, height: h, depth: d }, scene);
+        mesh.position.set(px, py, pz);
+        if (rx) mesh.rotation.x = rx;
+        mesh.material = m; mesh.isPickable = false;
+        mesh.receiveShadows = true; mesh.parent = node;
+        groups["1F"].push(mesh); addCaster(mesh);
+        return mesh;
+      }
+      part(0.06, 2.1, 0.06, -0.42, 1.0, 0.12, MAT.woodMid, 0.16);
+      part(0.06, 2.1, 0.06, 0.42, 1.0, 0.12, MAT.woodMid, 0.16);
+      part(0.06, 2.0, 0.06, 0, 0.95, -0.42, MAT.woodMid, -0.42);
+      part(1.05, 0.07, 0.09, 0, 0.52, 0.3, MAT.woodDark);
+      part(0.07, 0.5, 0.07, 0, 1.95, 0.02, MAT.woodMid, 0.16);
+      part(1.12, 1.42, 0.045, 0, 1.28, 0.24, MAT.canvas, 0.1);
+      var face = part(1.04, 1.34, 0.02, 0, 1.28, 0.275, paintMats[i], 0.1);
+      face.material = paintMats[i];
+    });
+    // atelier shelf with paint cans + boxes (east wall)
+    fbox("atelierShelfSide", 0.42, 2.1, 0.05, 21.55, 1.05, 3.85, MAT.woodMid);
+    fbox("atelierShelfSide", 0.42, 2.1, 0.05, 21.55, 1.05, 6.95, MAT.woodMid);
+    var canCols = [[0.7, 0.2, 0.2], [0.2, 0.35, 0.6], [0.85, 0.7, 0.25],
+      [0.3, 0.5, 0.35], [0.9, 0.88, 0.82], [0.15, 0.15, 0.18]];
+    for (var sh2 = 0; sh2 < 4; sh2++) {
+      var yy2 = 0.35 + sh2 * 0.52;
+      fbox("atelierShelfBoard", 0.42, 0.045, 3.15, 21.55, yy2, 5.4, MAT.woodMid);
+      for (var ci = 0; ci < 5; ci++) {
+        var cc = canCols[(sh2 * 5 + ci) % canCols.length];
+        fcyl("paintCan", 0.15, 0.19, 21.55, yy2 + 0.12, 4.15 + ci * 0.62,
+          mat("canCol" + sh2 + "_" + ci, cc[0], cc[1], cc[2]));
+      }
+    }
+    // atelier sink, work table, canvas storage, simple sofa
+    fbox("atelierSinkCab", 0.6, 0.82, 1.1, 21.6, 0.41, 8.1, MAT.white);
+    fbox("atelierSinkBasin", 0.5, 0.07, 0.9, 21.6, 0.85, 8.1, MAT.metal);
+    fcyl("atelierFaucet", 0.045, 0.32, 21.82, 1.02, 8.1, MAT.metal);
+    fbox("workTableTop", 2.8, 0.07, 1.3, 19.0, 0.825, 10.55, MAT.woodPale);
+    [[-1.3, -0.55], [1.3, -0.55], [-1.3, 0.55], [1.3, 0.55]].forEach(function (o) {
+      fbox("workTableLeg", 0.08, 0.8, 0.08, 19.0 + o[0], 0.4, 10.55 + o[1], MAT.woodDark);
+    });
+    fbox("workTableShelf", 2.6, 0.04, 1.1, 19.0, 0.22, 10.55, MAT.woodMid);
+    for (var cv = 0; cv < 4; cv++) {
+      var lean = fbox("storedCanvas", 0.05, 1.25, 0.95,
+        16.55 + cv * 0.16, 0.6, 13.95, cv % 2 ? MAT.canvas : MAT.woodPale);
+      lean.unfreezeWorldMatrix(); lean.rotation.z = -0.18; lean.freezeWorldMatrix();
+    }
+    fbox("atelierSofaBase", 1.7, 0.42, 0.85, 20.85, 0.3, 14.35, MAT.fabricGreen);
+    fbox("atelierSofaBack", 1.7, 0.55, 0.22, 20.85, 0.72, 14.72, MAT.fabricGreen);
+    fbox("atelierSofaArm", 0.22, 0.3, 0.85, 20.08, 0.62, 14.35, MAT.fabricGreen);
+    fbox("atelierSofaArm", 0.22, 0.3, 0.85, 21.62, 0.62, 14.35, MAT.fabricGreen);
+    fbox("atelierRug", 2.6, 0.02, 1.9, 19.6, 0.012, 13.6, MAT.rugBlue);
+  })();
 
   /* ================= mirror + glass reflections ================= */
   var reflectionTextures = [];
   function registerReflection(tex) {
-    tex.refreshRate = 3; // every third frame: live, but phone-friendly (v4.92)
+    // v4.95 lightweight: the house has ~2x the meshes of the box
+    // room, and five reflection targets re-render the scene; glass
+    // reflections update every 8th frame, the mirror every 4th
+    tex.refreshRate = tex.name === "wallMirror" ? 4 : 8;
     reflectionTextures.push(tex);
     return tex;
   }
@@ -560,18 +1077,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     reflectionTextures.forEach(function (tex) { tex.renderList = list; });
   }
   // Large framed mirror on the north wall, between the two windows.
-  var mirrorTex = registerReflection(new MirrorTexture("wallMirror", 384, scene, true));
-  mirrorTex.mirrorPlane = new Plane(0, 0, -1, -(OZ - 0.13)); // normal into the mirror
+  var mirrorTex = registerReflection(new MirrorTexture("wallMirror", 256, scene, true));
+  mirrorTex.mirrorPlane = new Plane(0, 0, -1, -(6.6 - OZ + 0.13)); // living north wall
   var mirrorMat = mat("mirror", 0.08, 0.1, 0.12);
   mirrorMat.reflectionTexture = mirrorTex;
   mirrorMat.specularColor = new Color3(1, 1, 1); mirrorMat.specularPower = 128;
+  mirrorMat.reflectionFresnelParameters = new FresnelParameters();
+  mirrorMat.reflectionFresnelParameters.bias = 0.25;
+  mirrorMat.reflectionFresnelParameters.power = 2;
   mirrorMat.backFaceCulling = false;
-  var mirrorFrame = box(G, "mirrorFrame", 1.9, 1.6, 0.06, 12, 1.45, 0.08,
+  var mirrorFrame = box(G, "mirrorFrame", 1.5, 1.25, 0.06, 11, 1.45, 6.68,
     mat("mirrorFrame", 0.24, 0.17, 0.11));
   mirrorFrame.metadata = { noReflect: true };
   var wallMirror = MeshBuilder.CreatePlane("wallMirrorMesh",
-    { width: 1.8, height: 1.5 }, scene);
-  wallMirror.position.set(0, 1.45, -OZ + 0.13);
+    { width: 1.4, height: 1.15 }, scene);
+  wallMirror.position.set(OX - 11, 1.45, 6.6 - OZ + 0.13);
   wallMirror.rotation.y = Math.PI; // plane normal -z -> face into the room (+z)
   wallMirror.material = mirrorMat; wallMirror.isPickable = false;
   wallMirror.metadata = { noReflect: true };
@@ -583,10 +1103,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     W: registerReflection(new MirrorTexture("glassWest", 128, scene, true)),
     E: registerReflection(new MirrorTexture("glassEast", 128, scene, true))
   };
-  glassReflection.N.mirrorPlane = new Plane(0, 0, -1, -OZ);
-  glassReflection.S.mirrorPlane = new Plane(0, 0, 1, -OZ);
-  glassReflection.W.mirrorPlane = new Plane(1, 0, 0, -OX);
-  glassReflection.E.mirrorPlane = new Plane(-1, 0, 0, -OX);
+  glassReflection.N.mirrorPlane = new Plane(0, 0, -1, -(2 - OZ));
+  glassReflection.S.mirrorPlane = new Plane(0, 0, 1, -(15 - OZ));
+  glassReflection.W.mirrorPlane = new Plane(1, 0, 0, -(OX - 2));
+  glassReflection.E.mirrorPlane = new Plane(-1, 0, 0, -(OX - 22));
   extWalls.forEach(function (w) {
     if (!w.glass) return;
     w.material.reflectionTexture = glassReflection[w.side];
@@ -608,19 +1128,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      walls — nothing penetrates the interior. Swap in the real GLBs
      when the files arrive; positions/scale below are the landing spots. */
   var surroundCount = 0, dioramaCount = 0;
-  var DIORAMA = { x: 19.6, z: 3.1, r: 0.58 }; // plan coords, obstacle for wander
+  var DIORAMA = { x: 18.2, z: 12.9, r: 0.58 }; // atelier floor, obstacle for wander
   // Real furniture placed in v4.90/v4.91 (plan coords) — people walk around it
   var PROP_OBS = [
-    { x: 4.2, z: 12.35, r: 0.85 },   // suitcase
-    { x: 7.5, z: 6.8, r: 1.3 },      // dining table
-    { x: 5.0, z: 4.4, r: 0.34 },     // lounge chair (pushable v4.93)
-    { x: 10.0, z: 4.6, r: 0.34 },    // arm chair (pushable v4.93)
-    { x: 19.0, z: 12.45, r: 1.0 },   // sofa
-    { x: 19.0, z: 11.15, r: 0.3 },   // ottoman (pushable v4.93)
-    { x: 2.3, z: 0.5, r: 0.88 },     // bookshelf
-    { x: 1.0, z: 12.55, r: 0.38 },   // lpg tank
-    { x: 22.7, z: 12.35, r: 0.48 },  // cardboard boxes
-    { x: 23.25, z: 6.8, r: 0.62 }    // ladder
+    { x: 7.35, z: 14.45, r: 0.55 },  // suitcase (entrance)
+    { x: 10.0, z: 8.6, r: 0.85 },    // living table
+    { x: 11.8, z: 7.4, r: 0.34 },    // lounge chair (pushable)
+    { x: 6.4, z: 7.35, r: 0.34 },    // arm chair (pushable)
+    { x: 6.9, z: 10.85, r: 0.65 },   // sofa (living south wall)
+    { x: 3.6, z: 9.4, r: 0.7 },      // bookshelf (study)
+    { x: 12.6, z: 12.0, r: 0.3 },    // lpg tank (kitchen)
+    { x: 2.75, z: 8.45, r: 0.42 },   // cardboard boxes (secret room)
+    { x: 21.6, z: 11.3, r: 0.45 }    // ladder (atelier)
   ];
   (function buildSurroundingsAndDiorama() {
     function P(px, pz) { return [OX - px, pz - OZ]; } // plan -> world xz
@@ -675,38 +1194,51 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       r.scaling.set(1.25, 0.62, 0.9); r.rotation.y = rnd() * 3;
       add(r, rockM, px, 0.12 * s, pz); surroundCount++;
     }
-    // ring of trees/bushes/rocks OUTSIDE the walls (plan rect 0..24 x
-    // 0..13.5, kept >=1.6m clear of every wall so nothing pokes inside)
+    // trees/bushes/rocks around the site (plan 0..26 x 0..18),
+    // kept clear of both buildings and the bridge
     var i, t;
-    for (i = 0; i < 15; i++) { t = i / 14; tree(-3 + t * 30 + (rnd() - 0.5) * 1.6, -2.6 - rnd() * 3.2, 0.85 + rnd() * 0.45); }
-    for (i = 0; i < 15; i++) { t = i / 14; tree(-3 + t * 30 + (rnd() - 0.5) * 1.6, 16.1 + rnd() * 3.2, 0.85 + rnd() * 0.45); }
-    for (i = 0; i < 8; i++) { t = i / 7; tree(-2.8 - rnd() * 3, -1 + t * 15.5, 0.85 + rnd() * 0.45); }
-    for (i = 0; i < 8; i++) { t = i / 7; tree(26.8 + rnd() * 3, -1 + t * 15.5, 0.85 + rnd() * 0.45); }
-    for (i = 0; i < 26; i++) { // bushes hugging the outside of the walls
-      var side = i % 4, u = rnd();
-      if (side === 0) bush(u * 24, -1.15 - rnd() * 0.5, 0.75 + rnd() * 0.55);
-      else if (side === 1) bush(u * 24, 14.65 + rnd() * 0.5, 0.75 + rnd() * 0.55);
-      else if (side === 2) bush(-1.15 - rnd() * 0.5, u * 13.5, 0.75 + rnd() * 0.55);
-      else bush(25.15 + rnd() * 0.5, u * 13.5, 0.75 + rnd() * 0.55);
+    var treeSpots = [[1, 1], [4, 0.9], [7.5, 0.9], [11, 0.9], [14.5, 0.9],
+      [19, 0.9], [23, 0.9], [25, 2], [25, 6], [25, 10], [25, 14],
+      [23, 17], [19, 17.1], [14.5, 17.1], [10, 17.1], [5.5, 17.1],
+      [1, 16.5], [0.9, 12], [0.9, 8], [0.9, 4], [14.5, 4],
+      [-2.5, 4], [-2.5, 12], [28.5, 5], [28.5, 13], [6, -2.8], [18, -2.8],
+      [7, 20.8], [19, 20.8]];
+    treeSpots.forEach(function (tp) {
+      tree(tp[0] + (rnd() - 0.5) * 0.7, tp[1] + (rnd() - 0.5) * 0.7,
+        0.85 + rnd() * 0.45);
+    });
+    for (i = 0; i < 30; i++) { // bushes hugging exterior walls
+      var side = i % 5, u = rnd();
+      if (side === 0) bush(2.4 + u * 10.2, 0.95, 0.75 + rnd() * 0.55);
+      else if (side === 1) bush(2.4 + u * 10.2, 16.05, 0.75 + rnd() * 0.55);
+      else if (side === 2) bush(0.95, 2.4 + u * 12.2, 0.75 + rnd() * 0.55);
+      else if (side === 3) bush(23.05, 3.4 + u * 11.2, 0.75 + rnd() * 0.55);
+      else bush(16.4 + u * 5.2, 1.95, 0.75 + rnd() * 0.55);
     }
     for (i = 0; i < 14; i++) {
       var s2 = i % 4, u2 = rnd();
-      if (s2 === 0) rock(u2 * 26 - 1, -1.9 - rnd() * 2, 0.65 + rnd() * 0.75);
-      else if (s2 === 1) rock(u2 * 26 - 1, 15.4 + rnd() * 2, 0.65 + rnd() * 0.75);
-      else if (s2 === 2) rock(-2 - rnd() * 2, u2 * 15 - 0.7, 0.65 + rnd() * 0.75);
-      else rock(26 + rnd() * 2, u2 * 15 - 0.7, 0.65 + rnd() * 0.75);
+      if (s2 === 0) rock(u2 * 28 - 1, -1.6 - rnd() * 2, 0.65 + rnd() * 0.75);
+      else if (s2 === 1) rock(u2 * 28 - 1, 19.6 + rnd() * 2, 0.65 + rnd() * 0.75);
+      else if (s2 === 2) rock(-2 - rnd() * 2, u2 * 20 - 1, 0.65 + rnd() * 0.75);
+      else rock(28 + rnd() * 2, u2 * 20 - 1, 0.65 + rnd() * 0.75);
     }
-    // stepping stones south of the house
-    for (i = 0; i < 6; i++) {
+    // stepping stones to the entrance (south) and atelier door
+    for (i = 0; i < 5; i++) {
       var st = MeshBuilder.CreateCylinder("surStone" + (++seq),
         { height: 0.06, diameter: 0.55, tessellation: 9 }, scene);
-      add(st, rockM, 10.2 + i * 0.75 + (rnd() - 0.5) * 0.3, 0.0, 15 + i * 0.95);
+      add(st, rockM, 6.93 + (rnd() - 0.5) * 0.3, 0.0, 16.3 + i * 0.95);
+      surroundCount++;
+      var st2 = MeshBuilder.CreateCylinder("surStone" + (++seq),
+        { height: 0.06, diameter: 0.55, tessellation: 9 }, scene);
+      add(st2, rockM, 19.0 + (rnd() - 0.5) * 0.3, 0.0, 16.3 + i * 0.95);
       surroundCount++;
     }
-    // scattered grass tufts (flat cones) on the apron, outside only
+    // scattered grass tufts on the apron, outside the buildings
     for (i = 0; i < 60; i++) {
-      var gx = -6 + rnd() * 36, gz = -5 + rnd() * 23.5;
-      if (gx > -1.4 && gx < 25.4 && gz > -1.4 && gz < 14.9) continue;
+      var gx = -6 + rnd() * 38, gz = -5 + rnd() * 28;
+      if (gx > 1.2 && gx < 13.8 && gz > 1.2 && gz < 15.8) continue;
+      if (gx > 15.2 && gx < 22.8 && gz > 2.2 && gz < 15.8) continue;
+      if (gx > 12.2 && gx < 16.8 && gz > 9 && gz < 12) continue;
       var tuft = MeshBuilder.CreateCylinder("surTuft" + (++seq),
         { height: 0.18, diameterTop: 0.015, diameterBottom: 0.18, tessellation: 6 }, scene);
       add(tuft, grass2, gx, 0.05, gz); surroundCount++;
@@ -799,20 +1331,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (!all) throw new Error("props payload");
       var jobs = [
         ["simple", 0.95, DIORAMA.x, DIORAMA.z, 0.3, 0],
-        ["suitcase", 1.45, 4.2, 12.35, 0.12, 0],
-        ["cigarette", 0.062, 4.05, 11.55, -0.5, 0],
-        ["lighter", 0.055, 4.32, 11.62, 0.9, 0],
-        // v4.91 Poly Haven furniture (CC0), native real-metre size
-        ["table", 2.26, 7.5, 6.8, 0, 0],
-        ["lounge", 1.01, 5.0, 4.4, 2.6, 0],
-        ["armchair", 0.97, 10.0, 4.6, -2.6, 0],
-        ["sofa", 1.81, 19.0, 12.45, Math.PI, 0],
-        ["ottoman", 0.88, 19.0, 11.15, 0.15, 0],
-        ["bookshelf", 1.37, 2.3, 0.5, 0, 0],
-        ["lpg", 0.41, 1.0, 12.55, 0.4, 0],
-        ["cardboard", 0.52, 22.7, 12.35, 0.3, 0],
-        ["lamp", 0.55, 7.5, 6.8, 0, 1.66],
-        ["ladder", 0.96, 23.25, 6.8, Math.PI / 2, 0]
+        ["suitcase", 1.45, 7.35, 14.45, 0.12, 0],
+        ["cigarette", 0.062, 9.7, 8.35, -0.5, 0.76],
+        ["lighter", 0.055, 9.95, 8.5, 0.9, 0.76],
+        // v4.91 Poly Haven furniture (CC0), native real-metre size,
+        // placed into the plan-02 rooms (v4.95)
+        ["table", 2.26, 10.0, 8.6, 0, 0],
+        ["lounge", 1.01, 11.8, 7.4, 2.6, 0],
+        ["armchair", 0.97, 6.4, 7.35, -2.6, 0],
+        ["sofa", 1.81, 6.9, 10.85, Math.PI, 0],
+        ["ottoman", 0.88, 6.9, 9.7, 0.15, 0],
+        ["bookshelf", 1.37, 3.6, 9.4, 0, 0],
+        ["lpg", 0.41, 12.6, 12.0, 0.4, 0],
+        ["cardboard", 0.52, 2.75, 8.45, 0.3, 0],
+        ["lamp", 0.55, 10.0, 8.6, 0, 1.66],
+        ["ladder", 0.96, 21.6, 11.3, Math.PI / 2, 0]
       ];
       // import in parallel: sequential loading left the room
       // half-empty for a long while once there were 15 props
@@ -825,7 +1358,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // a second cardboard box stacked on the first
       chain = chain.then(function () {
         return importOne(all.cardboard).then(function (res) {
-          place(res, "prop-cardboard-2", 0.52, 22.7, 12.35, -0.25, 0.34);
+          place(res, "prop-cardboard-2", 0.52, 2.75, 8.45, -0.25, 0.34);
         });
       });
       // Leafy Floor tiles around the outside (never inside the walls).
@@ -837,13 +1370,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // with the same formula place() uses.
       chain = chain.then(function () {
         return importOne(all.leafy).then(function (res) {
-          var spots = [];
-          [2.5, 8.5, 14.5, 20.5].forEach(function (x) {
-            spots.push([x, -2.6, 0]); spots.push([x, 16.1, Math.PI]);
-          });
-          [3.4, 10.1].forEach(function (z) {
-            spots.push([-2.6, z, Math.PI / 2]); spots.push([26.6, z, -Math.PI / 2]);
-          });
+          var spots = [
+            [4.5, -0.6, 0], [10, -0.6, 0], [19, -0.6, 0],
+            [4.5, 17.6, Math.PI], [10, 17.6, Math.PI], [19, 17.6, Math.PI],
+            [-0.6, 5, Math.PI / 2], [-0.6, 11, Math.PI / 2],
+            [24.6, 5, -Math.PI / 2], [24.6, 11, -Math.PI / 2]
+          ];
           var template = place(res, "prop-leafy-0", 5.0,
             spots[0][0], spots[0][1], spots[0][2], -0.03);
           var md = template.metadata;
@@ -917,8 +1449,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   })();
   // register pushable furniture once props arrive (poll briefly)
   (function registerDynFurn() {
-    var defs = [["prop-lounge", 5.0, 4.4, 0.62], ["prop-armchair", 10.0, 4.6, 0.6],
-                ["prop-ottoman", 19.0, 11.15, 0.55]];
+    var defs = [["prop-lounge", 11.8, 7.4, 0.62], ["prop-armchair", 6.4, 7.35, 0.6],
+                ["prop-ottoman", 6.9, 9.7, 0.55]];
     var tries = 0;
     var iv = setInterval(function () {
       tries++;
@@ -928,6 +1460,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           root.getChildMeshes().forEach(function (m) { m.unfreezeWorldMatrix(); });
           dynFurn.push({ name: d[0], root: root, hx: d[1], hz: d[2], r: d[3],
             x: d[1], z: d[2], vx: 0, vz: 0, rot: root.rotation.y, vrot: 0,
+            wob: 0, wobT: 0,
             basePos: root.position.clone(), baseRot: root.rotation.y });
         }
       });
@@ -949,19 +1482,206 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           f.vrot += ((dx * (p.speedCur ? Math.sin(p.dir) : 0) -
                       dz * (p.speedCur ? Math.cos(p.dir) : 0)) * 0.6 +
                      (Math.random() - 0.5) * 0.35) * dt * 3;
+          f.wob = Math.min(0.06, f.wob + push * dt * 0.05); // impact wobble
         }
       });
       // friction only: pushed chairs stay where they land (Shoma v4.94)
       var fr = Math.exp(-dt * 2.6);
       f.vx *= fr; f.vz *= fr; f.vrot *= Math.exp(-dt * 2.2);
       f.x += f.vx * dt; f.z += f.vz * dt; f.rot += f.vrot * dt;
-      // keep inside room, cap displacement
-      f.x = Math.max(0.7, Math.min(23.3, f.x));
-      f.z = Math.max(0.7, Math.min(12.8, f.z));
-      // no displacement cap: chairs can travel across the room
+      // wall collision: chairs slide along walls, never through them
+      var beforeX = f.x, beforeZ = f.z;
+      collideWalls(f, f.r * 0.72);
+      if (Math.abs(f.x - beforeX) > 0.001) f.vx *= -0.25;
+      if (Math.abs(f.z - beforeZ) > 0.001) f.vz *= -0.25;
+      f.wob *= Math.exp(-dt * 3.2); f.wobT += dt;
       f.root.position.set(f.basePos.x - (f.x - f.hx), f.basePos.y,
         f.basePos.z + (f.z - f.hz));
       f.root.rotation.y = f.rot;
+      f.root.rotation.z = Math.sin(f.wobT * 17) * f.wob;
+      f.root.rotation.x = Math.cos(f.wobT * 13) * f.wob * 0.7;
+    });
+  }
+
+
+  /* Physics (v4.95): lightweight rigid-body-ish simulation for small
+     props — gravity, velocity, floor/support landing with bounce,
+     wall collision with restitution, ground friction, rolling for
+     round things, tumbling + settle for books. People bump floor
+     items and knock them; pushable chairs (dynFurn above) collide
+     with walls and stay where pushed. The secret-room book slides
+     off its table by itself every so often (thriller), then is
+     quietly back on the table later. */
+  var physItems = [];
+  var physEvents = [];
+  function physLog(type, name) {
+    physEvents.push({ t: Math.round(performance.now()), type: type, item: name });
+    if (physEvents.length > 60) physEvents.shift();
+  }
+  function addPhysItem(name, mesh, x, y, z, r, halfH, kind) {
+    mesh.isPickable = false; mesh.receiveShadows = true;
+    groups["1F"].push(mesh); addCaster(mesh);
+    var it = { name: name, mesh: mesh, x: x, y: y, z: z, r: r, halfH: halfH,
+      kind: kind, vx: 0, vy: 0, vz: 0, ax: 0, az: 0, spin: Math.random() * 6,
+      rest: false, home: { x: x, y: y, z: z } };
+    physItems.push(it);
+    return it;
+  }
+  (function buildPhysItems() {
+    function book(name, x, y, z, col, ry) {
+      var m = MeshBuilder.CreateBox(name, { width: 0.24, height: 0.045, depth: 0.17 }, scene);
+      m.material = mat(name + "Mat", col[0], col[1], col[2]);
+      m.rotation.y = ry || 0;
+      var it = addPhysItem(name, m, x, y, z, 0.15, 0.023, "book");
+      it.spin = ry || 0;
+      return it;
+    }
+    function can(name, x, y, z, col) {
+      var m = MeshBuilder.CreateCylinder(name,
+        { height: 0.13, diameter: 0.075, tessellation: 14 }, scene);
+      m.material = mat(name + "Mat", col[0], col[1], col[2]);
+      return addPhysItem(name, m, x, y, z, 0.055, 0.065, "can");
+    }
+    var ball = MeshBuilder.CreateSphere("physBall", { diameter: 0.32, segments: 18 }, scene);
+    ball.material = mat("ballMat", 0.62, 0.14, 0.16);
+    addPhysItem("ball", ball, 10.7, 0.16, 10.7, 0.16, 0.16, "ball");
+    book("bookSecret", 3.92, 0.763, 7.35, [0.4, 0.1, 0.14], 0.4);
+    book("bookStudy", 3.3, 0.773, 10.5, [0.16, 0.24, 0.4], -0.3);
+    book("bookAtelier", 19.35, 0.883, 10.75, [0.75, 0.68, 0.5], 0.2);
+    book("bookLiving", 10.45, 0.783, 8.25, [0.2, 0.36, 0.28], 0.9);
+    can("canKitchen", 10.75, 0.965, 11.8, [0.75, 0.72, 0.7]);
+    can("canAtelier", 18.25, 0.925, 10.35, [0.7, 0.25, 0.2]);
+    var mug = MeshBuilder.CreateCylinder("physMug",
+      { height: 0.1, diameter: 0.085, tessellation: 14 }, scene);
+    mug.material = mat("mugMat", 0.75, 0.2, 0.2);
+    addPhysItem("mug", mug, 9.35, 0.81, 9.0, 0.06, 0.05, "can");
+    var tube = MeshBuilder.CreateCylinder("paintTube",
+      { height: 0.16, diameter: 0.045, tessellation: 10 }, scene);
+    tube.material = mat("tubeMat", 0.85, 0.82, 0.78);
+    tube.rotation.z = Math.PI / 2;
+    addPhysItem("paintTube", tube, 18.6, 0.03, 7.9, 0.06, 0.024, "can");
+    physItems.forEach(syncPhysMesh);
+  })();
+  function syncPhysMesh(it) {
+    it.mesh.position.set(OX - it.x, it.y, it.z - OZ);
+    if (it.kind === "ball" || it.kind === "can") {
+      it.mesh.rotation.x = it.ax; it.mesh.rotation.z = it.az;
+      it.mesh.rotation.y = it.spin;
+    } else {
+      it.mesh.rotation.x = it.ax; it.mesh.rotation.z = it.az;
+      it.mesh.rotation.y = it.spin;
+    }
+  }
+  function supportTopAt(x, z, y) {
+    var top = 0;
+    for (var i = 0; i < SUPPORTS.length; i++) {
+      var s = SUPPORTS[i];
+      if (x >= s.x1 && x <= s.x2 && z >= s.z1 && z <= s.z2 &&
+          s.top <= y + 0.05 && s.top > top) top = s.top;
+    }
+    return top;
+  }
+  var haunted = { nextAt: performance.now() + 20000, phase: "waiting", resetAt: 0 };
+  function updatePhysics(dt, now) {
+    var people = [dummy];
+    if (typeof person2 !== "undefined" && person2) people.push(person2);
+    if (typeof person3 !== "undefined" && person3) people.push(person3);
+    if (typeof person4 !== "undefined" && person4) people.push(person4);
+    // haunted secret-room book
+    var secretBook = physItems.filter(function (i) { return i.name === "bookSecret"; })[0];
+    if (secretBook) {
+      if (haunted.phase === "waiting" && now >= haunted.nextAt) {
+        haunted.phase = "falling";
+        secretBook.vx = 0.85; secretBook.vz = 0.45; secretBook.vy = 0.25;
+        secretBook.rest = false;
+        physLog("haunted-drop", "bookSecret");
+      } else if (haunted.phase === "falling" && secretBook.rest &&
+                 secretBook.y < 0.2) {
+        haunted.phase = "down"; haunted.resetAt = now + 22000;
+      } else if (haunted.phase === "down" && now >= haunted.resetAt) {
+        secretBook.x = secretBook.home.x; secretBook.y = secretBook.home.y;
+        secretBook.z = secretBook.home.z;
+        secretBook.vx = secretBook.vy = secretBook.vz = 0;
+        secretBook.ax = secretBook.az = 0; secretBook.rest = true;
+        haunted.phase = "waiting";
+        haunted.nextAt = now + 30000 + Math.random() * 25000;
+        physLog("haunted-reset", "bookSecret");
+      }
+    }
+    physItems.forEach(function (it) {
+      // people knock floor-level items
+      if (it.y < 1.0) people.forEach(function (p) {
+        var dx = it.x - p.x, dz = it.z - p.z;
+        var d = Math.hypot(dx, dz), minD = it.r + 0.34;
+        if (d > 0.001 && d < minD) {
+          var kick = 0.7 + (p.speedCur || 0) * 1.5;
+          it.vx += dx / d * kick; it.vz += dz / d * kick;
+          if (it.kind === "ball") it.vy = Math.max(it.vy, 0.9);
+          it.rest = false;
+          physLog("bump", it.name);
+        }
+      });
+      var groundY = supportTopAt(it.x, it.z, it.y) + it.halfH;
+      var airborne = it.y > groundY + 0.002 || it.vy > 0.01;
+      if (airborne) {
+        it.vy -= 9.8 * dt;
+        it.y += it.vy * dt;
+        it.ax += it.vz * dt * 2.2; it.az -= it.vx * dt * 2.2;
+        if (it.y <= groundY) {
+          it.y = groundY;
+          if (it.vy < -1.1) {
+            it.vy = -it.vy * 0.38;
+            it.vx *= 0.75; it.vz *= 0.75;
+            physLog("bounce", it.name);
+          } else {
+            if (it.vy < -0.5) physLog("land", it.name);
+            it.vy = 0;
+          }
+        }
+      } else {
+        it.y = groundY;
+      }
+      it.x += it.vx * dt; it.z += it.vz * dt;
+      // wall collision with restitution
+      for (var i = 0; i < WALL_SEGS.length; i++) {
+        var s = WALL_SEGS[i];
+        if (it.x < Math.min(s[0], s[2]) - 0.6 || it.x > Math.max(s[0], s[2]) + 0.6 ||
+            it.z < Math.min(s[1], s[3]) - 0.6 || it.z > Math.max(s[1], s[3]) + 0.6) continue;
+        var hit = segDist(it.x, it.z, s);
+        if (hit.d < it.r && hit.d > 1e-6) {
+          var nx = (it.x - hit.cx) / hit.d, nz = (it.z - hit.cz) / hit.d;
+          it.x = hit.cx + nx * it.r; it.z = hit.cz + nz * it.r;
+          var vn = it.vx * nx + it.vz * nz;
+          if (vn < 0) {
+            it.vx -= 1.45 * vn * nx; it.vz -= 1.45 * vn * nz;
+            physLog("wall-hit", it.name);
+          }
+        }
+      }
+      // ground friction + rolling / settling
+      var onGround = it.y <= groundY + 0.002 && it.vy === 0;
+      if (onGround) {
+        var fr = Math.exp(-dt * (it.kind === "ball" ? 0.9 : 3.2));
+        it.vx *= fr; it.vz *= fr;
+        if (it.kind === "ball" || it.kind === "can") {
+          it.ax += it.vz / Math.max(0.03, it.r) * dt;
+          it.az -= it.vx / Math.max(0.03, it.r) * dt;
+        } else {
+          // books settle flat
+          it.ax *= Math.exp(-dt * 6); it.az *= Math.exp(-dt * 6);
+        }
+        if (Math.hypot(it.vx, it.vz) < 0.02) {
+          it.vx = 0; it.vz = 0; it.rest = true;
+        } else it.rest = false;
+      }
+      syncPhysMesh(it);
+    });
+  }
+  function physState() {
+    return physItems.map(function (it) {
+      return { name: it.name, x: +it.x.toFixed(2), y: +it.y.toFixed(2),
+        z: +it.z.toFixed(2), vx: +it.vx.toFixed(2), vy: +it.vy.toFixed(2),
+        vz: +it.vz.toFixed(2), rest: it.rest, room: roomAt(it.x, it.z) };
     });
   }
 
@@ -1092,41 +1812,30 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   loadConstantine();
 
-  // Waypoint graph in plan coords (x east 0..24, z south 0..13.5).
-  // Open empty room; the dummy roams the whole floor.
-  var NODES = {
-    center: [12, 7.2, 0], north: [12, 2.9, 0],
-    northWest: [4.0, 2.7, 0], northEast: [20.0, 2.7, 0],
-    west: [3.2, 6.75, 0], east: [20.8, 6.75, 0],
-    southWest: [4.0, 11.1, 0], southEast: [20.0, 11.1, 0], south: [12, 11.4, 0]
-  };
-  var EDGES = [
-    ["center", "north"], ["center", "west"], ["center", "east"],
-    ["center", "south"], ["center", "southWest"], ["center", "southEast"],
-    ["center", "northWest"], ["center", "northEast"],
-    ["north", "northWest"], ["north", "northEast"],
-    ["north", "west"], ["north", "east"],
-    ["northWest", "west"], ["west", "southWest"], ["southWest", "south"],
-    ["south", "southEast"], ["southEast", "east"], ["east", "northEast"]
-  ];
-  var ADJ = {};
-  EDGES.forEach(function (e) {
-    (ADJ[e[0]] = ADJ[e[0]] || []).push(e[1]);
-    (ADJ[e[1]] = ADJ[e[1]] || []).push(e[0]);
+  /* Navigation (v4.95): room graph + door waypoints. People choose a
+     room, route through doors (approach -> centre -> exit points so
+     they pass through the opening, not the wall beside it), and a
+     hard circle-vs-wall-segment collision guarantees nobody crosses
+     a wall even when obstacle steering or a fight shoves them. */
+  var ROOM_ADJ = {};
+  DOORS.forEach(function (d) {
+    (ROOM_ADJ[d.a] = ROOM_ADJ[d.a] || []).push({ to: d.b, door: d, sgn: 1 });
+    (ROOM_ADJ[d.b] = ROOM_ADJ[d.b] || []).push({ to: d.a, door: d, sgn: -1 });
   });
-  // visitable spots: node -> jitter rect [x1,z1,x2,z2]
-  var ROOMS = {
-    center: [10.4, 6.2, 13.6, 8.2], north: [10.7, 1.8, 13.3, 4.1],
-    northWest: [2.4, 1.7, 5.7, 3.7], northEast: [18.3, 1.7, 21.6, 3.7],
-    west: [1.9, 5.7, 4.7, 7.8], east: [19.5, 5.7, 22.3, 7.8],
-    southWest: [2.4, 10.0, 5.7, 12.2], southEast: [18.3, 10.0, 21.6, 12.2],
-    south: [10.4, 10.5, 13.6, 12.3]
-  };
-  function dist(a, b) {
-    var A = NODES[a], B = NODES[b];
-    return Math.hypot(A[0] - B[0], A[1] - B[1]) + Math.abs(A[2] - B[2]) * 1.4;
+  function roomAt(x, z) {
+    var keys = Object.keys(ROOM_RECTS);
+    for (var i = 0; i < keys.length; i++) {
+      var r = ROOM_RECTS[keys[i]];
+      if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) return keys[i];
+    }
+    return null;
   }
-  function route(from, to) {
+  function roomCenter(k) {
+    var r = ROOM_RECTS[k];
+    return { x: (r[0] + r[2]) / 2, z: (r[1] + r[3]) / 2 };
+  }
+  function routeRooms(from, to) {
+    if (from === to) return [];
     var prev = {}, seen = {}, q = [[0, from]];
     seen[from] = 0;
     while (q.length) {
@@ -1134,14 +1843,166 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var cur = q.shift(), d = cur[0], n = cur[1];
       if (n === to) break;
       if (d > seen[n]) continue;
-      (ADJ[n] || []).forEach(function (m) {
-        var nd = d + dist(n, m);
-        if (seen[m] == null || nd < seen[m]) { seen[m] = nd; prev[m] = n; q.push([nd, m]); }
+      (ROOM_ADJ[n] || []).forEach(function (e) {
+        var c = roomCenter(e.to);
+        var nd = d + Math.hypot(c.x - e.door.x, c.z - e.door.z) + 1;
+        if (seen[e.to] == null || nd < seen[e.to]) {
+          seen[e.to] = nd; prev[e.to] = { from: n, edge: e };
+          q.push([nd, e.to]);
+        }
       });
     }
-    var path = [], n2 = to;
-    while (n2) { path.unshift(n2); n2 = prev[n2]; }
-    return path;
+    if (!prev[to]) return null;
+    var hops = [], n2 = to;
+    while (prev[n2]) { hops.unshift(prev[n2].edge); n2 = prev[n2].from; }
+    return hops;
+  }
+  function segDist(px, pz, s) {
+    var vx = s[2] - s[0], vz = s[3] - s[1];
+    var len2 = vx * vx + vz * vz || 1e-9;
+    var t = Math.max(0, Math.min(1, ((px - s[0]) * vx + (pz - s[1]) * vz) / len2));
+    var cx = s[0] + vx * t, cz = s[1] + vz * t;
+    return { d: Math.hypot(px - cx, pz - cz), cx: cx, cz: cz };
+  }
+  function collideWalls(p, r) {
+    r = r || 0.34;
+    for (var i = 0; i < WALL_SEGS.length; i++) {
+      var s = WALL_SEGS[i];
+      if (p.x < Math.min(s[0], s[2]) - 1 || p.x > Math.max(s[0], s[2]) + 1 ||
+          p.z < Math.min(s[1], s[3]) - 1 || p.z > Math.max(s[1], s[3]) + 1) continue;
+      var hit = segDist(p.x, p.z, s);
+      if (hit.d < r && hit.d > 1e-6) {
+        p.x = hit.cx + (p.x - hit.cx) / hit.d * r;
+        p.z = hit.cz + (p.z - hit.cz) / hit.d * r;
+      } else if (hit.d <= 1e-6) {
+        p.x += r;
+      }
+    }
+    p.x = Math.max(0.4, Math.min(25.6, p.x));
+    p.z = Math.max(0.4, Math.min(17.6, p.z));
+  }
+  function losClear(a, b) {
+    for (var i = 0; i < WALL_SEGS.length; i++) {
+      var s = WALL_SEGS[i];
+      var d1 = (b.x - a.x) * (s[1] - a.z) - (b.z - a.z) * (s[0] - a.x);
+      var d2 = (b.x - a.x) * (s[3] - a.z) - (b.z - a.z) * (s[2] - a.x);
+      var d3 = (s[2] - s[0]) * (a.z - s[1]) - (s[3] - s[1]) * (a.x - s[0]);
+      var d4 = (s[2] - s[0]) * (b.z - s[1]) - (s[3] - s[1]) * (b.x - s[0]);
+      if (((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0))) return false;
+    }
+    return true;
+  }
+  function sanitizeGoal(g) {
+    var room = roomAt(g.x, g.z);
+    if (!room) {
+      var best = "living", bd = 1e9;
+      Object.keys(ROOM_RECTS).forEach(function (k) {
+        var c = roomCenter(k), d = Math.hypot(c.x - g.x, c.z - g.z);
+        if (d < bd) { bd = d; best = k; }
+      });
+      return roomCenter(best);
+    }
+    var c = roomCenter(room), x = g.x, z = g.z;
+    // candidates: goal, pulled toward room centre, then a spiral
+    // (room centre itself can sit inside a furniture circle)
+    var cand = [];
+    for (var t = 0; t <= 1.0001; t += 0.125)
+      cand.push([g.x + (c.x - g.x) * t, g.z + (c.z - g.z) * t]);
+    for (var rr = 0.5; rr <= 1.51; rr += 0.5)
+      for (var aa = 0; aa < 8; aa++)
+        cand.push([g.x + Math.cos(aa * Math.PI / 4) * rr,
+                   g.z + Math.sin(aa * Math.PI / 4) * rr]);
+    for (var ci = 0; ci < cand.length; ci++) {
+      x = cand[ci][0]; z = cand[ci][1];
+      if (roomAt(x, z) !== room) continue;
+      var bad = false;
+      for (var i = 0; i < WALL_SEGS.length && !bad; i++)
+        if (segDist(x, z, WALL_SEGS[i]).d < 0.45) bad = true;
+      // goals inside big furniture circles are unreachable (the
+      // obstacle push-out holds walkers at the circle edge forever)
+      for (var j = 0; j < STATIC_OBS.length && !bad; j++)
+        if (Math.hypot(x - STATIC_OBS[j].x, z - STATIC_OBS[j].z) <
+            STATIC_OBS[j].r + 0.45) bad = true;
+      for (var k2 = 0; k2 < PROP_OBS.length && !bad; k2++)
+        if (Math.hypot(x - PROP_OBS[k2].x, z - PROP_OBS[k2].z) <
+            PROP_OBS[k2].r + 0.45) bad = true;
+      if (!bad) break;
+    }
+    return { x: x, z: z };
+  }
+  function setPath(p, goal) {
+    goal = sanitizeGoal(goal);
+    p.finalGoal = goal;
+    var from = roomAt(p.x, p.z) || "living";
+    var to = roomAt(goal.x, goal.z) || from;
+    var hops = routeRooms(from, to) || [];
+    var pts = [];
+    hops.forEach(function (e, hi) {
+      var d = e.door, s = e.sgn;
+      pts.push({ x: d.x - d.nx * s * 0.62, z: d.z - d.nz * s * 0.62 });
+      pts.push({ x: d.x, z: d.z });
+      pts.push({ x: d.x + d.nx * s * 0.62, z: d.z + d.nz * s * 0.62 });
+      // clear lane through big intermediate rooms (straight lines
+      // between doors clip the sofa/table obstacle circles)
+      if (hi < hops.length - 1 && ROOM_VIA[e.to])
+        pts.push({ x: ROOM_VIA[e.to][0], z: ROOM_VIA[e.to][1] });
+    });
+    pts.push(goal);
+    // drop waypoints already passed / duplicated
+    p.path = pts.filter(function (pt, i) {
+      return i === pts.length - 1 ||
+        Math.hypot(pt.x - p.x, pt.z - p.z) > 0.3;
+    });
+    p.goal = p.path.shift() || goal;
+    var want = Math.atan2(p.goal.z - p.z, p.goal.x - p.x);
+    p.mode = Math.abs(angDiff(want, p.dir)) > 0.85 ? "turn" : "walk";
+    p.stuckAt = performance.now(); p.stuckX = p.x; p.stuckZ = p.z;
+  }
+  function advanceWaypoint(p) {
+    if (p.path && p.path.length) { p.goal = p.path.shift(); return true; }
+    return false;
+  }
+  function pickDest(p) {
+    var cur = roomAt(p.x, p.z);
+    var keys = Object.keys(ROOM_RECTS);
+    var total = 0;
+    keys.forEach(function (k) { total += ROOM_WEIGHT[k] * (k === cur ? 0.35 : 1); });
+    var obs = obstacles(p);
+    for (var tries = 0; tries < 60; tries++) {
+      var roll = Math.random() * total, room = "living";
+      for (var i = 0; i < keys.length; i++) {
+        roll -= ROOM_WEIGHT[keys[i]] * (keys[i] === cur ? 0.35 : 1);
+        if (roll <= 0) { room = keys[i]; break; }
+      }
+      var r = ROOM_RECTS[room];
+      var inset = Math.min(0.6, (r[2] - r[0]) / 3, (r[3] - r[1]) / 3);
+      var x = r[0] + inset + Math.random() * Math.max(0.1, r[2] - r[0] - inset * 2);
+      var z = r[1] + inset + Math.random() * Math.max(0.1, r[3] - r[1] - inset * 2);
+      if (Math.hypot(x - p.x, z - p.z) < 2.2) continue;
+      var bad = false;
+      for (var j = 0; j < obs.length; j++)
+        if (Math.hypot(x - obs[j].x, z - obs[j].z) < obs[j].r + 0.3) { bad = true; break; }
+      if (bad) continue;
+      return { x: x, z: z, room: room };
+    }
+    return roomCenter("living");
+  }
+  // if somebody has been walking without getting anywhere for 4s
+  // (wedged on furniture / each other in a doorway), re-route
+  function checkStuck(now) {
+    var people = [dummy];
+    if (typeof person2 !== "undefined" && person2) people.push(person2);
+    if (typeof person3 !== "undefined" && person3) people.push(person3);
+    if (typeof person4 !== "undefined" && person4) people.push(person4);
+    people.forEach(function (p) {
+      if (p.mode !== "walk" || !p.goal) return;
+      if (!p.stuckAt) { p.stuckAt = now; p.stuckX = p.x; p.stuckZ = p.z; return; }
+      if (now - p.stuckAt > 4000) {
+        var moved = Math.hypot(p.x - p.stuckX, p.z - p.stuckZ);
+        p.stuckAt = now; p.stuckX = p.x; p.stuckZ = p.z;
+        if (moved < 0.12 && p.finalGoal) setPath(p, p.finalGoal);
+      }
+    });
   }
 
   /* Person behaviour (v4.84 root rebuild). The old controller
@@ -1156,9 +2017,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      Walkable floor is explicit: the room inset by his body radius,
      minus the diorama and edit-mode furniture circles. */
   var BODY_R = 0.35;
-  var WALK_RECT = { x1: BODY_R + 0.1, z1: BODY_R + 0.1, x2: 24 - BODY_R - 0.1, z2: 13.5 - BODY_R - 0.1 };
+  var WALK_RECT = { x1: 0.45, z1: 0.45, x2: 25.55, z2: 17.55 }; // site inset; walls do the real work
   var dummy = {
-    x: 12, z: 7.2, y: 0, node: "center", targetRoom: null, path: [], wp: null,
+    x: 9.0, z: 10.3, y: 0, node: "living", targetRoom: null, path: [], wp: null,
     state: "idle", idleUntil: 0, speed: 0.95, phase: 0, heading: Math.PI,
     autoBoth: false,
     dir: Math.random() * Math.PI * 2, // plan-space heading (dx=cos, dz=sin)
@@ -1178,6 +2039,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function obstacles(self) {
     var list = [{ x: DIORAMA.x, z: DIORAMA.z, r: DIORAMA.r + BODY_R }];
     PROP_OBS.forEach(function (o) { list.push({ x: o.x, z: o.z, r: o.r + BODY_R }); });
+    STATIC_OBS.forEach(function (o) { list.push({ x: o.x, z: o.z, r: o.r + BODY_R }); });
     if (self !== dummy) list.push({ x: dummy.x, z: dummy.z, r: BODY_R * 2 });
     if (typeof person2 !== "undefined" && person2 && self !== person2)
       list.push({ x: person2.x, z: person2.z, r: BODY_R * 2 });
@@ -1196,35 +2058,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     return list;
   }
-  function pickDestination() {
-    var obs = obstacles(dummy);
-    for (var tries = 0; tries < 40; tries++) {
-      var x = 1.1 + Math.random() * (24 - 2.2);
-      var z = 1.1 + Math.random() * (13.5 - 2.2);
-      var d = Math.hypot(x - dummy.x, z - dummy.z);
-      if (d < 3.5 || d > 15) continue;
-      var bad = false;
-      for (var i = 0; i < obs.length; i++)
-        if (Math.hypot(x - obs[i].x, z - obs[i].z) < obs[i].r + 0.5) { bad = true; break; }
-      if (bad) continue;
-      return { x: x, z: z };
-    }
-    return { x: 12, z: 6.75 };
-  }
+  function pickDestination() { return pickDest(dummy); }
   function startTrip(now, goal) {
-    dummy.goal = goal;
     dummy.cruise = 0.78 + Math.random() * 0.34; // 0.78-1.12 m/s, near clip natural 1.164
-    var want = Math.atan2(goal.z - dummy.z, goal.x - dummy.x);
-    dummy.mode = Math.abs(angDiff(want, dummy.dir)) > 0.85 ? "turn" : "walk";
+    setPath(dummy, goal);
     dummy.state = dummy.mode;
   }
   function pickTarget(forceRoom) {
-    if (forceRoom && ROOMS[forceRoom]) {
-      var rect = ROOMS[forceRoom];
+    if (forceRoom && ROOM_RECTS[forceRoom]) {
+      var rect = ROOM_RECTS[forceRoom];
       dummy.targetRoom = forceRoom;
+      var inset = Math.min(0.6, (rect[2] - rect[0]) / 3, (rect[3] - rect[1]) / 3);
       startTrip(performance.now(), {
-        x: rect[0] + Math.random() * (rect[2] - rect[0]),
-        z: rect[1] + Math.random() * (rect[3] - rect[1]) });
+        x: rect[0] + inset + Math.random() * Math.max(0.1, rect[2] - rect[0] - inset * 2),
+        z: rect[1] + inset + Math.random() * Math.max(0.1, rect[3] - rect[1] - inset * 2) });
     }
   }
   function updateDummy(dt, now) {
@@ -1250,23 +2097,30 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var obs = obstacles(dummy);
       for (var i = 0; i < obs.length; i++) {
         var ox = dummy.x - obs[i].x, oz = dummy.z - obs[i].z;
-        var od = Math.hypot(ox, oz), orr = obs[i].r + 0.55;
-        if (od > 0.01 && od < orr) {
+        var od = Math.hypot(ox, oz), orr = obs[i].r + 0.3;
+        if (od > 0.01 && od < orr &&
+            Math.cos(Math.atan2(-oz, -ox) - dummy.dir) > 0.15) {
           var away = Math.atan2(oz, ox);
-          var side = angDiff(away, dummy.dir) > 0 ? 1 : -1;
-          var tangent = away + side * Math.PI / 2;
+          // tangent side that leads toward the goal (the old side
+          // choice could steer straight into big furniture and trap)
+          var t1 = away + Math.PI / 2, t2 = away - Math.PI / 2;
+          var tangent = Math.abs(angDiff(t1, want)) <
+            Math.abs(angDiff(t2, want)) ? t1 : t2;
           dummy.dir += angDiff(tangent, dummy.dir) * Math.min(1, dt * 2.2) * (1 - od / orr + 0.3);
         }
       }
       // pace: cruise, easing down so he stops AT the destination
       var stopDist = dummy.speedCur * dummy.speedCur / (2 * 0.75) + 0.12;
       dummy.speedGoal = distGoal < stopDist
-        ? Math.max(0, dummy.cruise * distGoal / stopDist)
+        ? Math.max(dummy.path.length ? 0.38 : 0,
+            dummy.cruise * distGoal / stopDist)
         : dummy.cruise;
-      if (distGoal < 0.18 && dummy.speedCur < 0.12) {
-        dummy.goal = null; dummy.targetRoom = null;
-        dummy.mode = "idle"; dummy.speedGoal = 0;
-        dummy.modeUntil = now + 2500 + Math.pow(Math.random(), 1.4) * 9000;
+      if (distGoal < (dummy.path.length ? 0.38 : 0.45)) {
+        if (!advanceWaypoint(dummy)) {
+          dummy.goal = null; dummy.targetRoom = null;
+          dummy.mode = "idle"; dummy.speedGoal = 0;
+          dummy.modeUntil = now + 2500 + Math.pow(Math.random(), 1.4) * 9000;
+        }
       }
     }
     dummy.state = dummy.mode;
@@ -1279,8 +2133,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       dummy.x += Math.cos(dummy.dir) * dummy.speedCur * dt;
       dummy.z += Math.sin(dummy.dir) * dummy.speedCur * dt;
       // hard collision: walls (explicit walkable rect) + circles
-      dummy.x = Math.max(WALK_RECT.x1, Math.min(WALK_RECT.x2, dummy.x));
-      dummy.z = Math.max(WALK_RECT.z1, Math.min(WALK_RECT.z2, dummy.z));
+      collideWalls(dummy);
       var obs2 = obstacles(dummy);
       for (var j = 0; j < obs2.length; j++) {
         var px = dummy.x - obs2[j].x, pz = dummy.z - obs2[j].z;
@@ -1291,12 +2144,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }
       }
     }
-    var best = dummy.node, bd = 1e9;
-    Object.keys(NODES).forEach(function (n) {
-      var d = Math.hypot(NODES[n][0] - dummy.x, NODES[n][1] - dummy.z);
-      if (d < bd) { bd = d; best = n; }
-    });
-    dummy.node = best;
+    dummy.node = roomAt(dummy.x, dummy.z) || dummy.node;
     // facing == travel direction (plan x is mirrored into world)
     dummy.heading = Math.atan2(-Math.cos(dummy.dir), Math.sin(dummy.dir));
     dummyRoot.rotation.y = dummy.heading;
@@ -1347,8 +2195,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var Q_WALK_NATURAL = 1.3;
   var person2Root = new TransformNode("person2", scene);
   var person2 = {
-    x: 15.6, z: 8.6, dir: Math.random() * Math.PI * 2,
-    mode: "idle", modeUntil: performance.now() + 3500, goal: null,
+    x: 7.5, z: 5.9, dir: Math.random() * Math.PI * 2,
+    mode: "idle", modeUntil: performance.now() + 3500, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.9, blend: 0
   };
   var qNode = null, qWalk = null, qIdle = null, qFight = {};
@@ -1397,26 +2245,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }).catch(function (e) { qError = String(e && e.message || e); });
   }
   loadQuaternius();
-  function pickDestination2() {
-    var obs = obstacles(person2);
-    for (var tries = 0; tries < 40; tries++) {
-      var x = 1.1 + Math.random() * (24 - 2.2);
-      var z = 1.1 + Math.random() * (13.5 - 2.2);
-      var d = Math.hypot(x - person2.x, z - person2.z);
-      if (d < 3.5 || d > 15) continue;
-      var bad = false;
-      for (var i = 0; i < obs.length; i++)
-        if (Math.hypot(x - obs[i].x, z - obs[i].z) < obs[i].r + 0.5) { bad = true; break; }
-      if (bad) continue;
-      return { x: x, z: z };
-    }
-    return { x: 7, z: 6.75 };
-  }
+  function pickDestination2() { return pickDest(person2); }
   function startTrip2(goal) {
-    person2.goal = goal;
-    person2.cruise = 0.72 + Math.random() * 0.32; // 0.72-1.04 m/s
-    var want = Math.atan2(goal.z - person2.z, goal.x - person2.x);
-    person2.mode = Math.abs(angDiff(want, person2.dir)) > 0.85 ? "turn" : "walk";
+    person2.cruise = 0.72 + Math.random() * 0.32;
+    setPath(person2, goal);
   }
   function updatePerson2(dt, now) {
     var p = person2;
@@ -1438,20 +2270,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var obs = obstacles(p);
       for (var i = 0; i < obs.length; i++) {
         var ox = p.x - obs[i].x, oz = p.z - obs[i].z;
-        var od = Math.hypot(ox, oz), orr = obs[i].r + 0.55;
-        if (od > 0.01 && od < orr) {
+        var od = Math.hypot(ox, oz), orr = obs[i].r + 0.3;
+        if (od > 0.01 && od < orr &&
+            Math.cos(Math.atan2(-oz, -ox) - p.dir) > 0.15) {
           var away = Math.atan2(oz, ox);
-          var side = angDiff(away, p.dir) > 0 ? 1 : -1;
-          var tangent = away + side * Math.PI / 2;
+          // tangent side that leads toward the goal (the old side
+          // choice could steer straight into big furniture and trap)
+          var t1 = away + Math.PI / 2, t2 = away - Math.PI / 2;
+          var tangent = Math.abs(angDiff(t1, want)) <
+            Math.abs(angDiff(t2, want)) ? t1 : t2;
           p.dir += angDiff(tangent, p.dir) * Math.min(1, dt * 2.2) * (1 - od / orr + 0.3);
         }
       }
       var stopDist = p.speedCur * p.speedCur / (2 * 0.75) + 0.12;
       p.speedGoal = distGoal < stopDist
-        ? Math.max(0, p.cruise * distGoal / stopDist) : p.cruise;
-      if (distGoal < 0.18 && p.speedCur < 0.12) {
-        p.goal = null; p.mode = "idle"; p.speedGoal = 0;
-        p.modeUntil = now + 2500 + Math.pow(Math.random(), 1.4) * 9000;
+        ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
+        : p.cruise;
+      if (distGoal < (p.path.length ? 0.38 : 0.45)) {
+        if (!advanceWaypoint(p)) {
+          p.goal = null; p.mode = "idle"; p.speedGoal = 0;
+          p.modeUntil = now + 2500 + Math.pow(Math.random(), 1.4) * 9000;
+        }
       }
     }
     var accel = p.speedGoal > p.speedCur ? 0.55 : 0.85;
@@ -1460,8 +2299,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (p.mode === "walk" && p.speedCur > 0.001) {
       p.x += Math.cos(p.dir) * p.speedCur * dt;
       p.z += Math.sin(p.dir) * p.speedCur * dt;
-      p.x = Math.max(WALK_RECT.x1, Math.min(WALK_RECT.x2, p.x));
-      p.z = Math.max(WALK_RECT.z1, Math.min(WALK_RECT.z2, p.z));
+      collideWalls(p);
       var obs2 = obstacles(p);
       for (var j = 0; j < obs2.length; j++) {
         var px = p.x - obs2[j].x, pz = p.z - obs2[j].z;
@@ -1496,8 +2334,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      again. Height 1.0 model units -> 1.86m, faces +Z like v1. */
   var person3Root = new TransformNode("person3", scene);
   var person3 = {
-    x: 14.5, z: 3.4, dir: Math.random() * Math.PI * 2,
-    mode: "idle", modeUntil: performance.now() + 14000, goal: null,
+    x: 19.0, z: 6.5, dir: Math.random() * Math.PI * 2,
+    mode: "idle", modeUntil: performance.now() + 14000, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.72, blend: 0
   };
   var c2Node = null, c2Anim = null, c2Ready = false, c2Error = null;
@@ -1573,26 +2411,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }).catch(function (e) { c2Error = String(e && e.message || e); });
   }
   loadConstantine2();
-  function pickDestination3() {
-    var obs = obstacles(person3);
-    for (var tries = 0; tries < 40; tries++) {
-      var x = 1.1 + Math.random() * (24 - 2.2);
-      var z = 1.1 + Math.random() * (13.5 - 2.2);
-      var d = Math.hypot(x - person3.x, z - person3.z);
-      if (d < 3.5 || d > 15) continue;
-      var bad = false;
-      for (var i = 0; i < obs.length; i++)
-        if (Math.hypot(x - obs[i].x, z - obs[i].z) < obs[i].r + 0.5) { bad = true; break; }
-      if (bad) continue;
-      return { x: x, z: z };
-    }
-    return { x: 14, z: 6.75 };
-  }
+  function pickDestination3() { return pickDest(person3); }
   function startTrip3(goal) {
-    person3.goal = goal;
-    person3.cruise = 0.78 + Math.random() * 0.3; // walk clip natural 1.164m/s
-    var want = Math.atan2(goal.z - person3.z, goal.x - person3.x);
-    person3.mode = Math.abs(angDiff(want, person3.dir)) > 0.85 ? "turn" : "walk";
+    person3.cruise = 0.78 + Math.random() * 0.3;
+    setPath(person3, goal);
   }
   function updatePerson3(dt, now) {
     var p = person3;
@@ -1614,20 +2436,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var obs = obstacles(p);
       for (var i = 0; i < obs.length; i++) {
         var ox = p.x - obs[i].x, oz = p.z - obs[i].z;
-        var od = Math.hypot(ox, oz), orr = obs[i].r + 0.55;
-        if (od > 0.01 && od < orr) {
+        var od = Math.hypot(ox, oz), orr = obs[i].r + 0.3;
+        if (od > 0.01 && od < orr &&
+            Math.cos(Math.atan2(-oz, -ox) - p.dir) > 0.15) {
           var away = Math.atan2(oz, ox);
-          var side = angDiff(away, p.dir) > 0 ? 1 : -1;
-          var tangent = away + side * Math.PI / 2;
+          // tangent side that leads toward the goal (the old side
+          // choice could steer straight into big furniture and trap)
+          var t1 = away + Math.PI / 2, t2 = away - Math.PI / 2;
+          var tangent = Math.abs(angDiff(t1, want)) <
+            Math.abs(angDiff(t2, want)) ? t1 : t2;
           p.dir += angDiff(tangent, p.dir) * Math.min(1, dt * 2.2) * (1 - od / orr + 0.3);
         }
       }
       var stopDist = p.speedCur * p.speedCur / (2 * 0.75) + 0.12;
       p.speedGoal = distGoal < stopDist
-        ? Math.max(0, p.cruise * distGoal / stopDist) : p.cruise;
-      if (distGoal < 0.18 && p.speedCur < 0.12) {
-        p.goal = null; p.mode = "idle"; p.speedGoal = 0;
-        p.modeUntil = now + 9000 + Math.random() * 14000; // dig a while
+        ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
+        : p.cruise;
+      if (distGoal < (p.path.length ? 0.38 : 0.45)) {
+        if (!advanceWaypoint(p)) {
+          p.goal = null; p.mode = "idle"; p.speedGoal = 0;
+          p.modeUntil = now + 9000 + Math.random() * 14000; // dig a while
+        }
       }
     }
     var accel = p.speedGoal > p.speedCur ? 0.55 : 0.85;
@@ -1636,8 +2465,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (p.mode === "walk" && p.speedCur > 0.001) {
       p.x += Math.cos(p.dir) * p.speedCur * dt;
       p.z += Math.sin(p.dir) * p.speedCur * dt;
-      p.x = Math.max(WALK_RECT.x1, Math.min(WALK_RECT.x2, p.x));
-      p.z = Math.max(WALK_RECT.z1, Math.min(WALK_RECT.z2, p.z));
+      collideWalls(p);
       var obs2 = obstacles(p);
       for (var j = 0; j < obs2.length; j++) {
         var px = p.x - obs2[j].x, pz = p.z - obs2[j].z;
@@ -1683,8 +2511,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var H_WALK_NATURAL = 1.25;
   var person4Root = new TransformNode("person4", scene);
   var person4 = {
-    x: 17.5, z: 9.5, dir: Math.random() * Math.PI * 2,
-    mode: "idle", modeUntil: performance.now() + 6000, goal: null,
+    x: 10.2, z: 14.3, dir: Math.random() * Math.PI * 2,
+    mode: "idle", modeUntil: performance.now() + 6000, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.85, blend: 0,
     digBlend: 0, digUntil: 0
   };
@@ -1737,26 +2565,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }).catch(function (e) { hError = String(e && e.message || e); });
   }
   loadHuman4();
-  function pickDestination4() {
-    var obs = obstacles(person4);
-    for (var tries = 0; tries < 40; tries++) {
-      var x = 1.1 + Math.random() * (24 - 2.2);
-      var z = 1.1 + Math.random() * (13.5 - 2.2);
-      var d = Math.hypot(x - person4.x, z - person4.z);
-      if (d < 3.5 || d > 15) continue;
-      var bad = false;
-      for (var i = 0; i < obs.length; i++)
-        if (Math.hypot(x - obs[i].x, z - obs[i].z) < obs[i].r + 0.5) { bad = true; break; }
-      if (bad) continue;
-      return { x: x, z: z };
-    }
-    return { x: 10, z: 9 };
-  }
+  function pickDestination4() { return pickDest(person4); }
   function startTrip4(goal) {
-    person4.goal = goal;
     person4.cruise = 0.74 + Math.random() * 0.32;
-    var want = Math.atan2(goal.z - person4.z, goal.x - person4.x);
-    person4.mode = Math.abs(angDiff(want, person4.dir)) > 0.85 ? "turn" : "walk";
+    setPath(person4, goal);
   }
   function updatePerson4(dt, now) {
     var p = person4;
@@ -1778,24 +2590,31 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var obs = obstacles(p);
       for (var i = 0; i < obs.length; i++) {
         var ox = p.x - obs[i].x, oz = p.z - obs[i].z;
-        var od = Math.hypot(ox, oz), orr = obs[i].r + 0.55;
-        if (od > 0.01 && od < orr) {
+        var od = Math.hypot(ox, oz), orr = obs[i].r + 0.3;
+        if (od > 0.01 && od < orr &&
+            Math.cos(Math.atan2(-oz, -ox) - p.dir) > 0.15) {
           var away = Math.atan2(oz, ox);
-          var side = angDiff(away, p.dir) > 0 ? 1 : -1;
-          var tangent = away + side * Math.PI / 2;
+          // tangent side that leads toward the goal (the old side
+          // choice could steer straight into big furniture and trap)
+          var t1 = away + Math.PI / 2, t2 = away - Math.PI / 2;
+          var tangent = Math.abs(angDiff(t1, want)) <
+            Math.abs(angDiff(t2, want)) ? t1 : t2;
           p.dir += angDiff(tangent, p.dir) * Math.min(1, dt * 2.2) * (1 - od / orr + 0.3);
         }
       }
       var stopDist = p.speedCur * p.speedCur / (2 * 0.75) + 0.12;
       p.speedGoal = distGoal < stopDist
-        ? Math.max(0, p.cruise * distGoal / stopDist) : p.cruise;
-      if (distGoal < 0.18 && p.speedCur < 0.12) {
+        ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
+        : p.cruise;
+      if (distGoal < (p.path.length ? 0.38 : 0.45)) {
+        if (!advanceWaypoint(p)) {
         p.goal = null; p.mode = "idle"; p.speedGoal = 0;
         p.modeUntil = now + 4000 + Math.pow(Math.random(), 1.3) * 11000;
         // sometimes dig while standing (shovel transplanted from c2)
         p.digUntil = Math.random() < 0.45 ? now + 6000 + Math.random() * 9000 : 0;
         if (p.digUntil > p.modeUntil) p.modeUntil = p.digUntil + 800;
       }
+        }
     }
     var accel = p.speedGoal > p.speedCur ? 0.55 : 0.85;
     p.speedCur += Math.max(-accel * dt, Math.min(accel * dt, p.speedGoal - p.speedCur));
@@ -1803,8 +2622,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (p.mode === "walk" && p.speedCur > 0.001) {
       p.x += Math.cos(p.dir) * p.speedCur * dt;
       p.z += Math.sin(p.dir) * p.speedCur * dt;
-      p.x = Math.max(WALK_RECT.x1, Math.min(WALK_RECT.x2, p.x));
-      p.z = Math.max(WALK_RECT.z1, Math.min(WALK_RECT.z2, p.z));
+      collideWalls(p);
       var obs2 = obstacles(p);
       for (var j = 0; j < obs2.length; j++) {
         var px = p.x - obs2[j].x, pz = p.z - obs2[j].z;
@@ -1902,8 +2720,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (d < 0.02) return d;
     var step = Math.min(d, speed * dt);
     p.x += dx / d * step; p.z += dz / d * step;
-    p.x = Math.max(WALK_RECT.x1, Math.min(WALK_RECT.x2, p.x));
-    p.z = Math.max(WALK_RECT.z1, Math.min(WALK_RECT.z2, p.z));
+    collideWalls(p);
     return d - step;
   }
   function fighterClipWeight(f, name, w) {
@@ -1954,10 +2771,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
     // break off in opposite directions
     var away = Math.atan2(fa.p.z - fb.p.z, fa.p.x - fb.p.x);
-    fa.trip({ x: Math.max(1.2, Math.min(22.8, fa.p.x + Math.cos(away) * 4)),
-              z: Math.max(1.2, Math.min(12.3, fa.p.z + Math.sin(away) * 4)) });
-    fb.trip({ x: Math.max(1.2, Math.min(22.8, fb.p.x - Math.cos(away) * 4)),
-              z: Math.max(1.2, Math.min(12.3, fb.p.z - Math.sin(away) * 4)) });
+    fa.trip({ x: Math.max(2.6, Math.min(21.4, fa.p.x + Math.cos(away) * 4)),
+              z: Math.max(2.6, Math.min(14.4, fa.p.z + Math.sin(away) * 4)) });
+    fb.trip({ x: Math.max(2.6, Math.min(21.4, fb.p.x - Math.cos(away) * 4)),
+              z: Math.max(2.6, Math.min(14.4, fb.p.z - Math.sin(away) * 4)) });
   }
   function updateFight(dt, now) {
     if (fight.phase === "none") {
@@ -1968,7 +2785,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         if (!fa.ready() || !fb.ready()) return;
         if (fa.p.mode === "fight" || fb.p.mode === "fight") return;
         var d = fighterDist(fa, fb);
-        if (d < bestD) { bestD = d; best = [fa, fb]; }
+        if (d < bestD && losClear(fa.p, fb.p)) { bestD = d; best = [fa, fb]; } // no fighting through walls
       });
       if (best && now >= fight.cooldownUntil) startFight(now, best[0], best[1]);
       else if (now >= fight.seekAt) {
@@ -1976,8 +2793,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var pr2 = pairs[fight.seekIdx++ % pairs.length];
         var seeker = FIGHTERS[pr2[1]], target = FIGHTERS[pr2[0]];
         if (seeker.ready() && target.ready() && seeker.p.mode !== "fight")
-          seeker.trip({ x: Math.max(1.2, Math.min(22.8, target.p.x + 2.2)),
-                        z: Math.max(1.2, Math.min(12.3, target.p.z + 1.2)) });
+          seeker.trip({ x: Math.max(2.6, Math.min(21.4, target.p.x + 2.2)),
+                        z: Math.max(2.6, Math.min(14.4, target.p.z + 1.2)) });
       }
       return;
     }
@@ -2409,7 +3226,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }
       } catch (e) {}
     }
-    if (raw) restoreEdit(raw);
+    if (raw) {
+      // v4.95: remap box-room (24x13.5) placements into the main
+      // house footprint once, so saved edits are not lost in the move
+      try {
+        if (!localStorage.getItem("hvBuildEdits495")) {
+          var parsed = JSON.parse(raw);
+          (parsed.items || []).forEach(function (it) {
+            it.x = 2 + it.x / 24 * 11; it.z = 2 + it.z / 13.5 * 13;
+          });
+          raw = JSON.stringify(parsed);
+          localStorage.setItem("hvBuildEdits495", "1");
+        }
+      } catch (e) {}
+      restoreEdit(raw);
+    }
   })();
 
 
@@ -2422,14 +3253,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // stays inside the room, radius/beta stay in a range where the
   // camera cannot go under the floor or inside a wall.
   function sanitizeCamera() {
-    camera.target.x = Math.max(-11.4, Math.min(11.4, camera.target.x));
-    camera.target.z = Math.max(-6.3, Math.min(6.3, camera.target.z));
+    camera.target.x = Math.max(-10.5, Math.min(12, camera.target.x));
+    camera.target.z = Math.max(-8, Math.min(8, camera.target.z));
     camera.target.y = Math.max(0.15, Math.min(2.6, camera.target.y));
-    camera.radius = Math.max(0.9, Math.min(34, camera.radius));
+    camera.radius = Math.max(0.9, Math.min(42, camera.radius));
     camera.beta = Math.max(0.18, Math.min(1.25, camera.beta));
-    if (!isFinite(camera.alpha)) camera.alpha = 2.35;
+    if (!isFinite(camera.alpha)) camera.alpha = 0.8;
     if (!isFinite(camera.beta)) camera.beta = 0.95;
-    if (!isFinite(camera.radius)) camera.radius = 26;
+    if (!isFinite(camera.radius)) camera.radius = 37;
   }
   function camPos() {
     var sb = Math.sin(camera.beta);
@@ -2446,12 +3277,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // the room rectangle. Inside the room every wall stays fully
     // opaque (previously panning inside still ghosted the far wall
     // on whichever plane the camera had crossed, so walls vanished).
-    var camOutside = Math.abs(cam.x) > OX || Math.abs(cam.z) > OZ;
+    // camera plan position; ghosting only from outside every
+    // building, and only the near exterior walls of each building
+    var camPlanX = OX - cam.x, camPlanZ = cam.z + OZ;
+    function insideRect(r) {
+      return camPlanX > r[0] && camPlanX < r[2] && camPlanZ > r[1] && camPlanZ < r[3];
+    }
+    var camInsideAny = Object.keys(BLD_RECTS).some(function (k) {
+      return insideRect(BLD_RECTS[k]);
+    });
     extWalls.forEach(function (w) {
       var coord = w.axis === "x" ? cam.z : cam.x;
       var beyond = w.dir > 0 ? coord > w.plane : coord < w.plane;
       var visible = floorMode === "both" || floorMode === w.group;
-      var ghost = wallMode === "auto" && camOutside && beyond && visible;
+      var ghost = wallMode === "auto" && !camInsideAny &&
+        !insideRect(BLD_RECTS[w.bld] || BLD_RECTS.main) && beyond && visible;
       if (ghost) sides[w.side] = true;
       w.material.alpha = ghost ? FRONT_ALPHA : (w.glass ? glassBaseAlpha : 1);
       w.material.transparencyMode = (ghost || w.glass)
@@ -2463,22 +3303,24 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   var camMode = "free"; // free | person | doll | surveil
   var surveilIdx = 0;
-  var SURVEIL = [
-    { x: 23.3, z: 0.7, y: 2.6 }, { x: 0.7, z: 0.7, y: 2.6 },
-    { x: 0.7, z: 12.8, y: 2.6 }, { x: 23.3, z: 12.8, y: 2.6 }
+  var SURVEIL = [ // plan cam pos + look target, one per key space
+    { x: 5.6, z: 7.0, tx: 10.5, tz: 10.2 },   // living
+    { x: 2.45, z: 5.9, tx: 12.4, tz: 5.9 },   // red corridor
+    { x: 21.6, z: 3.45, tx: 17.2, tz: 12.5 }, // atelier
+    { x: 12.6, z: 14.6, tx: 9.2, tz: 11.9 }   // kitchen
   ];
   function setFloorMode(mode) { floorMode = mode; applyFloor(); updateWalls(); }
   function setCamMode(mode) {
     camMode = mode;
     if (mode === "doll") {
       setFloorMode("both");
-      camera.alpha = 2.35; camera.beta = 0.72; camera.radius = 29;
-      camera.target.set(0, 0.9, 0);
+      camera.alpha = 0.8; camera.beta = 0.7; camera.radius = 39;
+      camera.target.set(1, 0.9, -0.5);
     } else if (mode === "person") {
       camera.radius = 4.2; camera.beta = 1.05;
     } else if (mode === "surveil") {
       var c = SURVEIL[surveilIdx % SURVEIL.length];
-      camera.target.set(0, 0.8, 0);
+      camera.target.set(OX - c.tx, 0.8, c.tz - OZ);
       var px = OX - c.x, pz = c.z - OZ;
       camera.alpha = Math.atan2(pz - camera.target.z, px - camera.target.x);
       camera.beta = 1.12;
@@ -2493,18 +3335,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     pickPlane.position.y = editFloorY(floorMode === "2F" ? "2F" : "1F") + 0.01;
     updateEditHighlight();
     camera.target.y = floorMode === "2F" ? FLOOR2_Y + 0.6 : 0.6;
-    camera.target.x = 0;
+    camera.target.x = 1;
     syncButtons();
   }
 
   function deg(r) { return r * 180 / Math.PI; }
   function rad(d) { return d * Math.PI / 180; }
-  var HOME_CAM = { alpha: 2.35, beta: 0.95, radius: 26 };
+  var HOME_CAM = { alpha: 0.8, beta: 0.78, radius: 37 };
   window.HVWorld = {
-    version: "wide-box-room-v469",
+    version: "house-atelier-v495",
     engine: "babylon-9.36.0",
-    rooms: ["center", "north", "northWest", "northEast", "west", "east",
-      "southWest", "southEast", "south"],
+    rooms: Object.keys(ROOM_RECTS),
     getState: function () {
       updateWalls();
       var p = camPos();
@@ -2543,12 +3384,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               ? +g.animatables[0].weight.toFixed(2) : null;
           })() },
         transparentSides: transparentSides.slice(),
-        floorAlpha: MAT.wood.alpha,
+        floorAlpha: MAT.floorLiving.alpha,
+        physics: physState(), physEvents: physEvents.slice(-12),
         opaqueWallSides: ["N","S","E","W"].filter(function (sd) {
           return transparentSides.indexOf(sd) < 0; }),
         meshCount: scene.meshes.length,
         surroundCount: surroundCount, dioramaCount: dioramaCount, props: propsState,
-        scale: { unit: "1m", personHeight: 1.86, room: [24, 13.5], wallHeight: WALL_H, sketchbook: [0.32, 0.23], mugHeight: 0.095 },
+        scale: { unit: "1m", personHeight: 1.86, site: [26, 18], mainHouse: [11, 13], atelier: [6, 12], wallHeight: WALL_H, interiorWallHeight: 2.55 },
         fps: Math.round(engine.getFps())
       };
     },
@@ -2573,7 +3415,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     },
     getDummy: function () {
       return { x: +dummy.x.toFixed(2), z: +dummy.z.toFixed(2), y: +dummy.y.toFixed(2),
-        node: dummy.node, targetRoom: dummy.targetRoom, state: dummy.state,
+        node: dummy.node, room: roomAt(dummy.x, dummy.z), targetRoom: dummy.targetRoom, state: dummy.state,
         mode: dummy.mode, speed: +dummy.speedCur.toFixed(2),
         dirDeg: +deg(dummy.dir).toFixed(1),
         goal: dummy.goal ? { x: +dummy.goal.x.toFixed(2), z: +dummy.goal.z.toFixed(2) } : null,
@@ -2588,7 +3430,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     },
     getPerson2: function () {
       return { x: +person2.x.toFixed(2), z: +person2.z.toFixed(2),
-        mode: person2.mode, speed: +person2.speedCur.toFixed(2),
+        room: roomAt(person2.x, person2.z), mode: person2.mode, speed: +person2.speedCur.toFixed(2),
         dirDeg: +deg(person2.dir).toFixed(1),
         goal: person2.goal ? { x: +person2.goal.x.toFixed(2), z: +person2.goal.z.toFixed(2) } : null,
         blend: +person2.blend.toFixed(2),
@@ -2600,7 +3442,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     },
     getPerson3: function () {
       return { x: +person3.x.toFixed(2), z: +person3.z.toFixed(2),
-        mode: person3.mode, speed: +person3.speedCur.toFixed(2),
+        room: roomAt(person3.x, person3.z), mode: person3.mode, speed: +person3.speedCur.toFixed(2),
         dirDeg: +deg(person3.dir).toFixed(1),
         goal: person3.goal ? { x: +person3.goal.x.toFixed(2), z: +person3.goal.z.toFixed(2) } : null,
         person: c2Ready ? "constantine2" : "loading",
@@ -2627,7 +3469,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     },
     getPerson4: function () {
       return { x: +person4.x.toFixed(2), z: +person4.z.toFixed(2),
-        mode: person4.mode, speed: +person4.speedCur.toFixed(2),
+        room: roomAt(person4.x, person4.z), mode: person4.mode, speed: +person4.speedCur.toFixed(2),
         dirDeg: +deg(person4.dir).toFixed(1),
         goal: person4.goal ? { x: +person4.goal.x.toFixed(2), z: +person4.goal.z.toFixed(2) } : null,
         blend: +person4.blend.toFixed(2), digBlend: +person4.digBlend.toFixed(2),
@@ -2658,6 +3500,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       updateEnvironment();
       return lightLevel;
     },
+    physics: {
+      items: function () { return physState(); },
+      events: function () { return physEvents.slice(); },
+      drop: function (name) {
+        var it = physItems.filter(function (i) { return i.name === name; })[0];
+        if (!it) return null;
+        it.y += 1.3; it.vy = 0; it.vx = 0.35; it.vz = 0.2; it.rest = false;
+        physLog("debug-drop", name);
+        return physState();
+      },
+      kick: function (name, vx, vz) {
+        var it = physItems.filter(function (i) { return i.name === name; })[0];
+        if (!it) return null;
+        it.vx = vx || 1.6; it.vz = vz || 0.8;
+        if (it.kind === "ball") it.vy = 1.6;
+        it.rest = false;
+        return physState();
+      }
+    },
     debugPerson2: function (o) {
       o = o || {};
       if (o.x != null) person2.x = o.x;
@@ -2671,7 +3532,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return window.HVWorld.getPerson2();
     },
     setDummyTarget: function (room) {
-      if (!ROOMS[room]) throw new Error("unknown room: " + room);
+      if (!ROOM_RECTS[room]) throw new Error("unknown room: " + room);
       pickTarget(room); return window.HVWorld.getDummy();
     },
     setDummySpeed: function (v) { dummy.speed = v; return dummy.speed; },
@@ -2716,6 +3577,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     },
     resetCamera: function () {
       camera.alpha = HOME_CAM.alpha; camera.beta = HOME_CAM.beta; camera.radius = HOME_CAM.radius;
+      camera.target.set(1, 0.7, -0.5);
       updateWalls();
       return window.HVWorld.getState();
     },
@@ -2962,6 +3824,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   window.addEventListener("orientationchange", function () { setTimeout(resize, 200); });
 
   var lastT = performance.now();
+  var frameNo = 0;
   engine.runRenderLoop(function () {
     var home = document.getElementById("view-home");
     if (document.hidden) return;
@@ -2973,7 +3836,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     updatePerson3(dt, now);
     updatePerson4(dt, now);
     updateDynFurn(dt);
+    updatePhysics(dt, now);
     updateFight(dt, now);
+    checkStuck(now);
+    if (window.__hvFlame) {
+      var fl = 0.85 + Math.sin(now * 0.013) * 0.12 + Math.sin(now * 0.047) * 0.08;
+      window.__hvFlame.scaling.set(fl, 1.7 * (2 - fl) * 0.62, fl);
+    }
+    // GLB materials arrive with the default 4-light cap; raise them
+    // to the house cap so corridor/atelier/kitchen lights reach them
+    if ((frameNo++ % 240) === 0) scene.materials.forEach(function (m) {
+      if (m.maxSimultaneousLights != null && m.maxSimultaneousLights < 8)
+        m.maxSimultaneousLights = 8;
+    });
     if (camMode === "person") {
       var tx = OX - dummy.x, ty = dummy.y + 1.25, tz = dummy.z - OZ;
       var k = 1 - Math.exp(-dt * 4.5); // frame-rate independent
@@ -2982,7 +3857,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       camera.target.z += (tz - camera.target.z) * k;
     }
     updateWalls();
-    refreshReflectionLists();
+    if ((frameNo % 240) === 0) refreshReflectionLists();
     scene.render();
   });
   resize();
