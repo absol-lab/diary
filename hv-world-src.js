@@ -27,6 +27,7 @@ import { MirrorTexture } from "@babylonjs/core/Materials/Textures/mirrorTexture"
 import { FresnelParameters } from "@babylonjs/core/Materials/fresnelParameters";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { ShaderMaterial } from "@babylonjs/core/Materials/shaderMaterial";
 import { MaterialPluginBase } from "@babylonjs/core/Materials/materialPluginBase";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
@@ -53,11 +54,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     chairR: 2.6, wallH: 2.2 };
   var CAMP_CHAIRS = [];
   for (var campChairI = 0; campChairI < 10; campChairI++) {
-    var campAng = campChairI * Math.PI * 2 / 10;
-    var campChairX = CAMP.cx + Math.cos(campAng) * CAMP.chairR;
-    var campChairZ = CAMP.cz + Math.sin(campAng) * CAMP.chairR;
+    // radial as asked, but placed by hand, not by compass: angle,
+    // radius and facing all jittered per chair, every load
+    var campAng = campChairI * Math.PI * 2 / 10 +
+      (Math.random() - 0.5) * 0.1;
+    var campR = CAMP.chairR + (Math.random() - 0.5) * 0.42;
+    var campChairX = CAMP.cx + Math.cos(campAng) * campR;
+    var campChairZ = CAMP.cz + Math.sin(campAng) * campR;
     CAMP_CHAIRS.push({ index: campChairI, x: campChairX, z: campChairZ,
-      dir: Math.atan2(CAMP.cz - campChairZ, CAMP.cx - campChairX) });
+      dir: Math.atan2(CAMP.cz - campChairZ, CAMP.cx - campChairX) +
+        (Math.random() - 0.5) * 0.24 });
   }
   var campFlames = [];
   var bonfireBaseIntensity = 2.6;
@@ -1705,14 +1711,35 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   MAT.floorChecker = mat("floorChecker", 1, 1, 1);
   MAT.floorChecker.diffuseTexture = patternTex(function (ctx) {
-    ctx.fillStyle = "#e8e2d4"; ctx.fillRect(0, 0, 256, 256);
-    ctx.fillStyle = "#232323";
-    ctx.fillRect(0, 0, 128, 128); ctx.fillRect(128, 128, 128, 128);
+    var tones = ["#e8e2d4", "#ded4c2", "#262626", "#1d1d1f"];
+    ctx.fillStyle = tones[0]; ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = tones[1]; ctx.fillRect(128, 128, 128, 128);
+    ctx.fillStyle = tones[2]; ctx.fillRect(128, 0, 128, 128);
+    ctx.fillStyle = tones[3]; ctx.fillRect(0, 128, 128, 128);
+    for (var i = 0; i < 420; i++) { // wear, grit, scuffs
+      ctx.fillStyle = Math.random() < 0.5 ? "#000" : "#fff";
+      ctx.globalAlpha = 0.03 + Math.random() * 0.09;
+      ctx.fillRect(Math.random() * 256, Math.random() * 256,
+        1 + Math.random() * 7, 1 + Math.random() * 3);
+    }
+    ctx.globalAlpha = 1;
     ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.strokeRect(0, 0, 256, 256);
   });
   MAT.floorBath = mat("floorBath", 1, 1, 1);
   MAT.floorBath.diffuseTexture = patternTex(function (ctx) {
     ctx.fillStyle = "#b9c8c4"; ctx.fillRect(0, 0, 256, 256);
+    for (var ty = 0; ty < 4; ty++) for (var tx = 0; tx < 4; tx++) {
+      ctx.fillStyle = ["#b9c8c4", "#aec0ba", "#c2d0ca", "#a7bab2"]
+        [Math.floor(Math.random() * 4)];
+      ctx.fillRect(tx * 64, ty * 64, 64, 64);
+    }
+    for (var i = 0; i < 260; i++) {
+      ctx.fillStyle = Math.random() < 0.6 ? "#5d7268" : "#eef4f1";
+      ctx.globalAlpha = 0.04 + Math.random() * 0.08;
+      ctx.fillRect(Math.random() * 256, Math.random() * 256,
+        1 + Math.random() * 5, 1 + Math.random() * 3);
+    }
+    ctx.globalAlpha = 1;
     ctx.strokeStyle = "rgba(70,90,88,.55)"; ctx.lineWidth = 3;
     for (var i = 0; i <= 4; i++) {
       ctx.beginPath(); ctx.moveTo(i * 64, 0); ctx.lineTo(i * 64, 256); ctx.stroke();
@@ -2081,8 +2108,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (moved > 0.5) { st.acc = 0; return; } // teleport/launch
       if ((p.speedCur || 0) < 0.25 || p._air) return;
       st.acc += moved;
-      if (st.acc >= 0.72) { // one stride
+      if (st.acc >= (st.stride || 0.72)) { // one stride, never metronomic
         st.acc = 0;
+        st.stride = 0.6 + Math.random() * 0.28;
         var gravel = p.x > 22 || p.x < 2 || p.z < 2 || p.z > 15;
         var room = (typeof roomAt === "function") ? roomAt(p.x, p.z) : null;
         var wetOut = gravel && typeof PHYS !== "undefined" && PHYS &&
@@ -2101,11 +2129,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var dirtM = mat("campDirt", 1, 1, 1);
     dirtM.diffuseTexture = patternTex(function (ctx) {
       ctx.fillStyle = "#6d5b43"; ctx.fillRect(0, 0, 256, 256);
-      for (var i = 0; i < 900; i++) {
-        ctx.fillStyle = ["#7a684d", "#5d4d38", "#867354", "#4f4232"][i % 4];
-        ctx.globalAlpha = 0.35 + (i % 5) * 0.1;
-        ctx.fillRect((i * 73) % 256, (i * 149) % 256,
-          2 + (i % 4), 2 + (i % 3));
+      for (var b = 0; b < 46; b++) { // broad uneven patches
+        ctx.fillStyle = ["#75634a", "#63523c", "#7d6c50"][b % 3];
+        ctx.globalAlpha = 0.1 + Math.random() * 0.16;
+        ctx.beginPath();
+        ctx.ellipse(Math.random() * 256, Math.random() * 256,
+          18 + Math.random() * 55, 10 + Math.random() * 34,
+          Math.random() * 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      for (var i = 0; i < 1500; i++) {
+        ctx.fillStyle = ["#7a684d", "#5d4d38", "#867354", "#4f4232"]
+          [Math.floor(Math.random() * 4)];
+        ctx.globalAlpha = 0.2 + Math.random() * 0.55;
+        ctx.fillRect(Math.random() * 256, Math.random() * 256,
+          1 + Math.random() * 4, 1 + Math.random() * 3);
       }
       ctx.globalAlpha = 1;
     });
@@ -2145,13 +2183,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     ashDisc("campGravel", 5.4, 0.02, ashM, 1.7);
     ashDisc("campAshPit", 2.5, 0.035, charM, 4.2);
     for (var si = 0; si < 14; si++) {
-      var sa = si * Math.PI * 2 / 14;
+      var sa = si * Math.PI * 2 / 14 + (Math.random() - 0.5) * 0.16;
+      var sr = 0.82 + (Math.random() - 0.5) * 0.14;
       var stone = MeshBuilder.CreateSphere("campStone" + (++seq),
-        { diameter: 0.3 + (si % 3) * 0.05, segments: 7 }, scene);
-      stone.scaling.set(1.15, 0.62, 0.9);
-      stone.rotation.y = sa;
-      stone.position.set(OX - (CAMP.cx + Math.cos(sa) * 0.82), 0.1,
-        CAMP.cz + Math.sin(sa) * 0.82 - OZ);
+        { diameter: 0.24 + Math.random() * 0.18, segments: 7 }, scene);
+      stone.scaling.set(0.9 + Math.random() * 0.55,
+        0.45 + Math.random() * 0.35, 0.75 + Math.random() * 0.45);
+      stone.rotation.set((Math.random() - 0.5) * 0.4,
+        Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.4);
+      stone.position.set(OX - (CAMP.cx + Math.cos(sa) * sr),
+        0.07 + Math.random() * 0.06,
+        CAMP.cz + Math.sin(sa) * sr - OZ);
       stone.material = stoneM; stone.isPickable = false;
       stone.receiveShadows = true;
       stone.metadata = { mergeStatic: true, mergeKeep: true };
@@ -2159,13 +2201,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       stone.freezeWorldMatrix();
     }
     for (var li = 0; li < 7; li++) {
-      var la = li * Math.PI / 3.5 + 0.25;
-      var log = fbox("campLog", 1.0, 0.13, 0.15,
-        CAMP.cx + Math.cos(la) * 0.12, 0.13 + (li % 3) * 0.09,
-        CAMP.cz + Math.sin(la) * 0.12, li % 2 ? charM : logM,
+      var la = Math.random() * Math.PI * 2;
+      var log = fbox("campLog", 0.75 + Math.random() * 0.5,
+        0.1 + Math.random() * 0.07, 0.11 + Math.random() * 0.08,
+        CAMP.cx + (Math.random() - 0.5) * 0.3,
+        0.1 + Math.random() * 0.22,
+        CAMP.cz + (Math.random() - 0.5) * 0.3,
+        Math.random() < 0.5 ? charM : logM,
         Math.atan2(-Math.cos(la), Math.sin(la)));
       log.unfreezeWorldMatrix();
-      log.rotation.z = (li % 2 ? 1 : -1) * 0.16;
+      log.rotation.z = (Math.random() - 0.5) * 0.45;
       log.freezeWorldMatrix();
     }
     var emberM = mat("campEmber", 0.45, 0.12, 0.03);
@@ -4496,31 +4541,73 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   }
   function updateHouseConstantines(dt, now) {
+    // v5.10 (Shoma): nobody loops one clip in one spot forever.
+    // Each clone works through a shuffled repertoire with random
+    // durations and speeds, rests in Idle/FoldArms, and turns to a
+    // new facing while resting. Drop-kicks arrive irregularly.
     houseConstantines.forEach(function (clone) {
       if (!clone.ready) return;
-      var primary = clone.clips[clone.clip];
+      if (!clone._rep) {
+        clone._rep = [clone.clip, "Idle", "FoldArms", "Taunt",
+          "Guitar", "Charleston", "Dancing", "Idle"]
+          .filter(function (n) { return clone.clips[n]; });
+        clone._cur = clone.clip; clone._prev = null;
+        clone._until = now + 9000 + Math.random() * 14000;
+        clone._fade = 1;
+        clone._baseRotY = clone.root ? clone.root.rotation.y : 0;
+        clone._rotY = clone._baseRotY; clone._rotTarget = clone._rotY;
+      }
       var drop = clone.clips.DropKick;
       if (drop && now >= clone.nextDrop && now >= clone.dropUntil) {
         clone.dropUntil = now + 950;
-        clone.nextDrop = now + 17000 + Math.random() * 9000;
+        clone.nextDrop = now + 12000 +
+          Math.pow(Math.random(), 1.6) * 34000;
         drop.stop(); drop.start(true, 1.0, drop.from, drop.to);
       }
+      if (now >= clone._until && now >= clone.dropUntil) {
+        var pool = clone._rep.filter(function (n) {
+          return n !== clone._cur;
+        });
+        clone._prev = clone._cur;
+        clone._cur = pool[Math.floor(Math.random() * pool.length)];
+        clone._fade = 0;
+        var g = clone.clips[clone._cur];
+        if (g) {
+          g.stop();
+          g.start(true, 0.9 + Math.random() * 0.18,
+            g.from + Math.random() * (g.to - g.from) * 0.4, g.to);
+        }
+        var rest = clone._cur === "Idle" || clone._cur === "FoldArms";
+        clone._until = now + (rest ? 5000 + Math.random() * 9000
+          : 10000 + Math.random() * 20000);
+        if (rest)
+          clone._rotTarget = clone._baseRotY +
+            (Math.random() - 0.5) * 1.5;
+      }
+      clone._fade = Math.min(1, clone._fade + dt / 0.7);
       var target = now < clone.dropUntil ? 1 : 0;
       clone.dropWeight += Math.max(-dt / 0.16,
         Math.min(dt / 0.16, target - clone.dropWeight));
       var dw = Math.max(0, Math.min(1, clone.dropWeight));
-      if (primary) {
-        if (!primary.isPlaying) primary.start(true, 1.0);
-        primary.setWeightForAllAnimatables(1 - dw);
-        clone.weight = 1 - dw;
-      }
+      Object.keys(clone.clips).forEach(function (n) {
+        var w = 0;
+        if (n === clone._cur) w = clone._fade;
+        else if (n === clone._prev) w = 1 - clone._fade;
+        clone.clips[n].setWeightForAllAnimatables(w * (1 - dw));
+        if (w > 0 && !clone.clips[n].isPlaying)
+          clone.clips[n].start(true, 1.0);
+      });
       if (drop) drop.setWeightForAllAnimatables(dw);
+      clone.weight = 1 - dw;
       if (clone.root) {
         var t = 1 - Math.max(0, (clone.dropUntil - now) / 950);
         clone.root.position.y = now < clone.dropUntil
           ? Math.sin(Math.PI * Math.max(0, Math.min(1, t))) * 0.5 : 0;
         clone.root.rotation.x = now < clone.dropUntil
           ? Math.sin(Math.PI * Math.max(0, Math.min(1, t))) * 0.18 : 0;
+        clone._rotY += (clone._rotTarget - clone._rotY) *
+          Math.min(1, dt * 0.55);
+        clone.root.rotation.y = clone._rotY;
       }
     });
   }
@@ -5789,6 +5876,28 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var rc = ROOM_RECTS[r];
       var m = new StandardMaterial("dust-" + r, scene);
       m.diffuseColor = new Color3(0.55, 0.5, 0.42);
+      // v5.10: dust settles unevenly -- unique blotch alpha per
+      // room, heavier near walls/corners, never a uniform sheet
+      var dtex = new DynamicTexture("dustTex-" + r,
+        { width: 256, height: 256 }, scene, false);
+      var dctx = dtex.getContext();
+      dctx.clearRect(0, 0, 256, 256);
+      for (var di = 0; di < 900; di++) {
+        var edge = Math.pow(Math.random(), 2.2);
+        var dx = Math.random() < 0.5 ? edge * 128
+          : 256 - edge * 128;
+        var dy = Math.random() * 256;
+        if (Math.random() < 0.45) { var tmp = dx; dx = dy; dy = tmp; }
+        dctx.fillStyle = "#ffffff";
+        dctx.globalAlpha = 0.05 + Math.random() * 0.3;
+        dctx.beginPath();
+        dctx.ellipse(dx, dy, 2 + Math.random() * 16,
+          1 + Math.random() * 7, Math.random() * 3, 0, Math.PI * 2);
+        dctx.fill();
+      }
+      dctx.globalAlpha = 1; dtex.update(); dtex.hasAlpha = true;
+      m.diffuseTexture = dtex;
+      m.useAlphaFromDiffuseTexture = true;
       m.emissiveColor = new Color3(0.16, 0.14, 0.11);
       m.specularColor = new Color3(0, 0, 0);
       m.alpha = 0.05;
@@ -5863,7 +5972,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var idx = key === "person3" ? 0 : key === "person4" ? 1 : 2;
     var goal, settle = null, room = LIFE_ACT[kind].room;
     var standGoal = null;
-    if (kind === "eat") goal = INTERACTION_ANCHORS.counter.use(idx);
+    if (kind === "eat") {
+      goal = INTERACTION_ANCHORS.counter.use(idx);
+      goal = { x: goal.x + (Math.random() - 0.5) * 0.5, z: goal.z };
+    }
     else if (kind === "drink") goal = INTERACTION_ANCHORS.sink.use();
     else if (kind === "toilet") {
       goal = INTERACTION_ANCHORS.wc.use();
@@ -5877,7 +5989,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       Object.keys(lifeState.rooms).forEach(function (r) {
         if (lifeState.rooms[r].dust > wd) { wd = lifeState.rooms[r].dust; worst = r; }
       });
-      room = worst; goal = sanitizeGoal(roomCenter(worst));
+      room = worst;
+      var rc2 = ROOM_RECTS[worst] || [6, 7, 12, 11];
+      goal = sanitizeGoal({ x: rc2[0] + 0.7 +
+          Math.random() * Math.max(0.2, rc2[2] - rc2[0] - 1.4),
+        z: rc2[1] + 0.7 +
+          Math.random() * Math.max(0.2, rc2[3] - rc2[1] - 1.4) });
     }
     p._act = { kind: kind, phase: "go", room: room, settle: settle,
       standGoal: standGoal, goal: goal, retries: 0,
@@ -6013,7 +6130,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             lifeTrip(key, a.goal, a.kind !== "clean");
             return;
           }
-          a.phase = "do"; a.until = now + LIFE_ACT[a.kind].dur * 1000;
+          a.phase = "do";
+          a.durSec = LIFE_ACT[a.kind].dur * (0.6 + Math.random() * 1.0);
+          a.sweep = (Math.random() < 0.5 ? -1 : 1) *
+            (0.18 + Math.random() * 0.4);
+          a.until = now + a.durSec * 1000;
           p.modeUntil = a.until + 60000;
           if (a.kind === "eat") lifeState.rooms.kitchen.odor =
             Math.min(100, lifeState.rooms.kitchen.odor + 6);
@@ -6031,9 +6152,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           p.z += (a.settle.z - p.z) * k;
         }
         if (a.face != null) p.dir += angDiff(a.face, p.dir) * Math.min(1, dt * 2.6);
-        else p.dir += dt * 0.35; // cleaning: slow sweep around
+        else { // cleaning: sweep that reverses irregularly
+          if (Math.random() < dt * 0.12) a.sweep = -a.sweep;
+          p.dir += dt * (a.sweep || 0.35);
+        }
         // gradual recovery across the activity duration
-        var dur = LIFE_ACT[a.kind].dur;
+        var dur = a.durSec || LIFE_ACT[a.kind].dur;
         if (a.kind === "eat") needs.hunger = Math.max(0, needs.hunger - 100 / dur * dt);
         if (a.kind === "drink") needs.thirst = Math.max(0, needs.thirst - 100 / dur * dt);
         if (a.kind === "toilet") needs.bladder = Math.max(0, needs.bladder - 100 / dur * dt);
@@ -6062,7 +6186,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           if (a.kind === "eat" || a.kind === "drink")
             p._bladderBoostUntil = Date.now() + 180000;
           if (a.kind === "drink") needs.bladder = Math.min(100, needs.bladder + 25);
-          a.phase = "stand"; a.until = now + 1300;
+          a.phase = "stand";
+          a.until = now + 850 + Math.random() * 1500;
         }
         return;
       }
@@ -6501,6 +6626,346 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       addCaster(m);
       return m;
     }
+    // ---- v5.10 (Shoma): no impossible regularity. Nothing here
+    // moves on a phase, a sine, or a fixed orbit any more. Motion
+    // is stateful and stochastic: Ornstein-Uhlenbeck noise (a
+    // random walk pulled back to a mean -- how gusts, flicker and
+    // turbulence actually behave), ballistic particles that are
+    // born, live a random lifetime and die, and insects steered
+    // by odor/light/wind/people. A trajectory cannot repeat.
+    function gauss() {
+      return (Math.random() + Math.random() + Math.random() - 1.5) * 0.82;
+    }
+    function ou(cur, mean, tau, sigma, dt) {
+      return cur + (mean - cur) * (1 - Math.exp(-dt / tau)) +
+        sigma * Math.sqrt(Math.max(dt, 0.0001)) * gauss();
+    }
+    function expWait(mean) { return -Math.log(1 - Math.random()) * mean; }
+    // wind: OU base + random gust impulses + wandering direction
+    var windBase = 0.32, windGust = 0,
+      windDir = Math.random() * Math.PI * 2;
+    function updateWind(dt) {
+      windBase = clamp(ou(windBase, isRaining() ? 0.55 : 0.3,
+        70, 0.055, dt), 0.04, 1.05);
+      if (Math.random() < dt * 0.045) // a gust arrives, unannounced
+        windGust += 0.2 + Math.random() * 0.6;
+      windGust *= Math.exp(-dt / 2.6);
+      windDir += gauss() * 0.17 * Math.sqrt(dt) +
+        (Math.random() < dt * 0.02 ? gauss() * 0.8 : 0);
+      S.wind = clamp(windBase + windGust, 0.03, 1.65);
+      S.windDir = windDir;
+    }
+    function windVec(scale) {
+      return [Math.cos(windDir) * S.wind * scale,
+        Math.sin(windDir) * S.wind * scale];
+    }
+    // unique procedural alpha textures: every patch of mold, rust,
+    // peel, web, dew and frost is drawn once, differently, and
+    // never tiles -- no rectangle, no repeated motif.
+    function blotchTex(w, h, draw) {
+      var tex = new DynamicTexture("physTex" + (++seq),
+        { width: w, height: h }, scene, false);
+      var ctx = tex.getContext();
+      ctx.clearRect(0, 0, w, h);
+      draw(ctx, w, h);
+      tex.update(); tex.hasAlpha = true;
+      tex.wrapU = Texture.CLAMP_ADDRESSMODE;
+      tex.wrapV = Texture.CLAMP_ADDRESSMODE;
+      return tex;
+    }
+    function speckleMat(name, r, g, b, a, kind) {
+      var m = alphaMat(name, r, g, b, a);
+      m.diffuseTexture = blotchTex(256, 256, function (ctx, w, h) {
+        var i, j;
+        if (kind === "mold") {
+          // colonies: clustered speckle, denser low on the wall
+          for (i = 0; i < 34; i++) {
+            var cx = Math.random() * w,
+              cy = h - Math.pow(Math.random(), 1.6) * h * 0.92;
+            var spread = 6 + Math.random() * 34;
+            for (j = 0; j < 90; j++) {
+              ctx.fillStyle = Math.random() < 0.25 ? "#cfd8c8" : "#ffffff";
+              ctx.globalAlpha = 0.08 + Math.random() * 0.5;
+              ctx.beginPath();
+              ctx.arc(cx + gauss() * spread, cy + gauss() * spread * 0.7,
+                0.6 + Math.pow(Math.random(), 2) * 3.4, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        } else if (kind === "rust") {
+          // oxidation weeps downward from random points
+          for (i = 0; i < 22; i++) {
+            var x = Math.random() * w, y = Math.random() * h * 0.45,
+              len = 30 + Math.random() * 170, wid = 1 + Math.random() * 5;
+            for (j = 0; j < len; j += 3) {
+              ctx.fillStyle = "#ffffff";
+              ctx.globalAlpha = 0.34 * (1 - j / len) *
+                (0.5 + Math.random() * 0.5);
+              ctx.fillRect(x + gauss() * 2.2, y + j,
+                wid * (0.6 + Math.random() * 0.8), 3.4);
+            }
+          }
+          for (i = 0; i < 500; i++) {
+            ctx.fillStyle = "#ffffff";
+            ctx.globalAlpha = 0.05 + Math.random() * 0.3;
+            ctx.fillRect(Math.random() * w,
+              h - Math.pow(Math.random(), 1.8) * h,
+              1 + Math.random() * 3, 1 + Math.random() * 3);
+          }
+        } else if (kind === "peel") {
+          // irregular lifted patches with random-walk outlines
+          for (i = 0; i < 7; i++) {
+            var px = 30 + Math.random() * (w - 60),
+              py = 30 + Math.random() * (h - 60),
+              rad = 14 + Math.random() * 46, steps = 14;
+            ctx.fillStyle = "#ffffff";
+            ctx.globalAlpha = 0.35 + Math.random() * 0.4;
+            ctx.beginPath();
+            for (j = 0; j <= steps; j++) {
+              var ang = j / steps * Math.PI * 2;
+              var rr = rad * (0.45 + Math.random() * 0.75);
+              var vx = px + Math.cos(ang) * rr,
+                vy = py + Math.sin(ang) * rr * 0.75;
+              if (j === 0) ctx.moveTo(vx, vy); else ctx.lineTo(vx, vy);
+            }
+            ctx.fill();
+          }
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1;
+          for (i = 0; i < 9; i++) { // hairline cracks
+            var kx = Math.random() * w, ky = Math.random() * h;
+            ctx.globalAlpha = 0.25 + Math.random() * 0.3;
+            ctx.beginPath(); ctx.moveTo(kx, ky);
+            for (j = 0; j < 8; j++) {
+              kx += gauss() * 16; ky += Math.random() * 18;
+              ctx.lineTo(kx, ky);
+            }
+            ctx.stroke();
+          }
+        } else if (kind === "web") {
+          // spokes + sagging arcs from one corner, all jittered
+          var ox = Math.random() < 0.5 ? 0 : w, oy = 0;
+          var spokes = 7 + Math.floor(Math.random() * 4), angs = [];
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1;
+          for (i = 0; i < spokes; i++) {
+            var a = (i / (spokes - 1)) * Math.PI / 2 +
+              gauss() * 0.05;
+            angs.push(a);
+            ctx.globalAlpha = 0.5 + Math.random() * 0.4;
+            ctx.beginPath(); ctx.moveTo(ox, oy);
+            ctx.lineTo(ox + (ox === 0 ? 1 : -1) * Math.cos(a) * w * 1.3,
+              oy + Math.sin(a) * h * 1.3);
+            ctx.stroke();
+          }
+          for (var ring = 1; ring <= 7; ring++) {
+            var rr2 = ring / 7 * w * (0.75 + Math.random() * 0.3);
+            ctx.globalAlpha = 0.3 + Math.random() * 0.35;
+            ctx.beginPath();
+            for (i = 0; i < spokes; i++) {
+              var sag = rr2 * (0.9 + Math.random() * 0.12);
+              var wx = ox + (ox === 0 ? 1 : -1) *
+                  Math.cos(angs[i]) * sag,
+                wy = oy + Math.sin(angs[i]) * sag;
+              if (i === 0) ctx.moveTo(wx, wy);
+              else {
+                var mx = (wx + (ox + (ox === 0 ? 1 : -1) *
+                    Math.cos(angs[i - 1]) * sag)) / 2,
+                  my = (wy + Math.sin(angs[i - 1]) * sag) / 2;
+                ctx.quadraticCurveTo(mx * 0.96 + ox * 0.04,
+                  my * 0.96, wx, wy);
+              }
+            }
+            ctx.stroke();
+          }
+        } else { // generic soft blotch (clean spot / wet ground)
+          for (i = 0; i < 260; i++) {
+            var bx = w / 2 + gauss() * w * 0.3,
+              by = h / 2 + gauss() * h * 0.3;
+            ctx.fillStyle = "#ffffff";
+            ctx.globalAlpha = 0.04 + Math.random() * 0.16;
+            ctx.beginPath();
+            ctx.ellipse(bx, by, 4 + Math.random() * 30,
+              3 + Math.random() * 18, Math.random() * 3,
+              0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
+      });
+      m.useAlphaFromDiffuseTexture = true;
+      m._patchFactor = 0.55 + Math.random() * 0.65;
+      return m;
+    }
+    // condensation: a unique droplet field per window. Droplets
+    // nucleate denser at the cold edges and bottom, sizes follow
+    // a power law, some have already run down in wobbling streaks.
+    // Frost is a different drawing: branching crystals from edges.
+    function condTextures() {
+      var dew = blotchTex(256, 256, function (ctx, w, h) {
+        var i;
+        var grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, "rgba(255,255,255,0.05)");
+        grad.addColorStop(1, "rgba(255,255,255,0.30)");
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+        for (i = 0; i < 26; i++) { // runnels that already ran
+          var x = Math.random() * w, y0 = Math.random() * h * 0.5,
+            len = 40 + Math.random() * 170;
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1 + Math.random() * 2;
+          ctx.globalAlpha = 0.16 + Math.random() * 0.2;
+          ctx.beginPath(); ctx.moveTo(x, y0);
+          for (var yy = 0; yy < len; yy += 9)
+            ctx.lineTo(x + gauss() * 2.4, y0 + yy);
+          ctx.stroke();
+        }
+        for (i = 0; i < 1500; i++) {
+          var edgeBias = Math.random();
+          var dx = edgeBias < 0.3
+            ? (Math.random() < 0.5 ? Math.pow(Math.random(), 2) * 40
+              : w - Math.pow(Math.random(), 2) * 40)
+            : Math.random() * w;
+          var dy = h - Math.pow(Math.random(), 1.35) * h;
+          var rad = 0.5 + Math.pow(Math.random(), 3.2) * 4.2;
+          ctx.fillStyle = "#ffffff";
+          ctx.globalAlpha = 0.25 + Math.random() * 0.6;
+          ctx.beginPath(); ctx.arc(dx, dy, rad, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 0.5; // specular kiss, offset per drop
+          ctx.beginPath();
+          ctx.arc(dx - rad * 0.35, dy - rad * 0.35,
+            Math.max(0.4, rad * 0.32), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      });
+      var frost = blotchTex(256, 256, function (ctx, w, h) {
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1;
+        function branch(x, y, ang, len, depth) {
+          if (depth <= 0 || len < 3) return;
+          var nx = x + Math.cos(ang) * len,
+            ny = y + Math.sin(ang) * len;
+          ctx.globalAlpha = 0.3 + Math.random() * 0.5;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny);
+          ctx.stroke();
+          var kids = 2 + Math.floor(Math.random() * 2);
+          for (var k = 0; k < kids; k++)
+            branch(nx, ny, ang + gauss() * 0.75,
+              len * (0.5 + Math.random() * 0.3), depth - 1);
+        }
+        for (var i = 0; i < 42; i++) {
+          var side = Math.floor(Math.random() * 4);
+          var sx = side === 0 ? 0 : side === 1 ? w
+              : Math.random() * w,
+            sy = side === 2 ? 0 : side === 3 ? h
+              : Math.random() * h;
+          branch(sx, sy, Math.atan2(h / 2 - sy, w / 2 - sx) +
+            gauss() * 0.4, 22 + Math.random() * 40, 4);
+        }
+        for (i = 0; i < 700; i++) {
+          ctx.fillStyle = "#ffffff";
+          ctx.globalAlpha = 0.1 + Math.random() * 0.35;
+          ctx.fillRect(Math.random() * w, Math.random() * h,
+            1 + Math.random() * 2, 1 + Math.random() * 2);
+        }
+        ctx.globalAlpha = 1;
+      });
+      return { dew: dew, frost: frost };
+    }
+    // ---- atmosphere (Shoma 2026-12-13): smoke has no outline.
+    // A puff is a camera-facing plane whose density is fractal
+    // noise, domain-warped by the wind flow, dissolving at an
+    // irregular edge. No sphere, no disc, no rim anywhere. The
+    // same material serves bonfire smoke, steam, ground mist and
+    // heat shimmer; only colour, alpha and flow differ.
+    var ATMO_VERT = [
+      "attribute vec3 position; attribute vec2 uv;",
+      "uniform mat4 world; uniform mat4 view; uniform mat4 projection;",
+      "uniform vec2 uScale; uniform float uRot;",
+      "varying vec2 vUv;",
+      "void main() {",
+      "  vUv = uv;",
+      "  vec3 center = vec3(world[3][0], world[3][1], world[3][2]);",
+      "  vec3 right = vec3(view[0][0], view[1][0], view[2][0]);",
+      "  vec3 up = vec3(view[0][1], view[1][1], view[2][1]);",
+      "  float c = cos(uRot), sn = sin(uRot);",
+      "  vec2 p = position.xy * uScale;",
+      "  p = mat2(c, -sn, sn, c) * p;",
+      "  vec3 wp = center + right * p.x + up * p.y;",
+      "  gl_Position = projection * view * vec4(wp, 1.0);",
+      "}"
+    ].join("\n");
+    var ATMO_FRAG = [
+      "precision highp float;",
+      "uniform float uAlpha; uniform float uSeed; uniform float uGlow;",
+      "uniform vec2 uFlow; uniform vec3 uColA; uniform vec3 uColB;",
+      "varying vec2 vUv;",
+      "float hash(vec2 p) {",
+      "  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }",
+      "float noise(vec2 p) {",
+      "  vec2 i = floor(p), f = fract(p);",
+      "  f = f * f * (3.0 - 2.0 * f);",
+      "  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),",
+      "    mix(hash(i + vec2(0.0, 1.0)),",
+      "      hash(i + vec2(1.0, 1.0)), f.x), f.y); }",
+      "float fbm(vec2 p) {",
+      "  float v = 0.0, a = 0.52;",
+      "  for (int i = 0; i < 4; i++) {",
+      "    v += a * noise(p);",
+      "    p = p * 2.03 + vec2(17.3, 9.1); a *= 0.55; }",
+      "  return v; }",
+      "void main() {",
+      "  vec2 p = vUv - 0.5;",
+      "  float warp = fbm(vUv * 3.1 + uSeed + uFlow * 0.6);",
+      "  float n = fbm(vUv * 4.3 + uSeed * 1.71 + uFlow + warp * 1.5);",
+      "  float r = length(p * vec2(1.12, 1.0));",
+      // the edge itself is noise: density dies at a different
+      // radius in every direction, so no outline can be traced
+      "  float edge = smoothstep(0.54, 0.06, r + (n - 0.5) * 0.38);",
+      "  float dens = smoothstep(0.32, 0.88, n) * edge;",
+      "  float a = dens * uAlpha;",
+      "  if (a < 0.003) discard;",
+      "  vec3 col = mix(uColA, uColB, vUv.y);",
+      "  col += vec3(1.0, 0.4, 0.11) * uGlow * (1.0 - vUv.y) * dens;",
+      "  gl_FragColor = vec4(col, a);",
+      "}"
+    ].join("\n");
+    function atmoMat(colA, colB) {
+      var m = new ShaderMaterial("atmo" + (++seq), scene,
+        { vertexSource: ATMO_VERT, fragmentSource: ATMO_FRAG },
+        { attributes: ["position", "uv"],
+          uniforms: ["world", "view", "projection", "uScale", "uRot",
+            "uAlpha", "uSeed", "uGlow", "uFlow", "uColA", "uColB"],
+          needAlphaBlending: true, needAlphaTesting: false });
+      m.backFaceCulling = false;
+      m.disableDepthWrite = true;
+      m.setColor3("uColA", new Color3(colA[0], colA[1], colA[2]));
+      m.setColor3("uColB", new Color3(colB[0], colB[1], colB[2]));
+      m.setFloat("uSeed", Math.random() * 40);
+      m.setFloat("uAlpha", 0);
+      m.setFloat("uGlow", 0);
+      m.setFloat("uRot", 0);
+      m.setVector2("uScale", new Vector3(1, 1, 0));
+      m.setVector2("uFlow", new Vector3(0, 0, 0));
+      return m;
+    }
+    function atmoPuff(colA, colB) {
+      var mesh = MeshBuilder.CreatePlane("atmo" + (++seq),
+        { width: 1, height: 1 }, scene);
+      mesh.material = atmoMat(colA, colB);
+      mesh.isPickable = false;
+      mesh.metadata = { noReflect: true, neverGhost: true };
+      mesh.renderingGroupId = 1;
+      groups["1F"].push(mesh);
+      return mesh;
+    }
+    // setVector2 takes a Vector2; keep one scratch pair per call
+    function setAtmo(mesh, sx, sy, rot, alpha, flowX, flowY, glow) {
+      var m = mesh.material;
+      m.setVector2("uScale", { x: sx, y: sy });
+      m.setFloat("uRot", rot);
+      m.setFloat("uAlpha", alpha);
+      m.setVector2("uFlow", { x: flowX, y: flowY });
+      m.setFloat("uGlow", glow || 0);
+    }
     // ---- state (merged into lifeState.phys, persisted by lifeSave)
     if (!lifeState.phys || typeof lifeState.phys !== "object")
       lifeState.phys = {};
@@ -6528,29 +6993,53 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (S[k] == null) S[k] = defs[k];
     });
     // ---- visuals
-    var moldM = alphaMat("physMold", 0.16, 0.28, 0.14, 0.2);
-    var rustM = alphaMat("physRust", 0.45, 0.22, 0.1, 0.25);
-    var peelM = alphaMat("physPeel", 0.62, 0.55, 0.44, 0.2);
-    var webM = alphaMat("physWeb", 0.85, 0.85, 0.82, 0.12);
-    var condM = alphaMat("physCond", 0.85, 0.92, 0.97, 0.1);
+    var moldMats = [], rustMats = [], peelMats = [], webMats = [];
+    function patchMat(list, name, r, g, b, a, kind) {
+      var m = speckleMat(name, r, g, b, a, kind);
+      list.push(m); return m;
+    }
     var moldPatches = [
-      plane("mold", 1.1, 0.7, 2.35, 0.55, 11.55, moldM, 0, Math.PI / 2),
-      plane("mold", 0.9, 0.6, 4.9, 0.5, 14.82, moldM),
-      plane("mold", 0.8, 0.55, 12.82, 0.5, 12.6, moldM, 0, Math.PI / 2),
-      plane("mold", 0.7, 0.5, 8.78, 0.45, 14.6, moldM, 0, Math.PI / 2)];
+      plane("mold", 1.1, 0.7, 2.35, 0.55, 11.55,
+        patchMat(moldMats, "physMold", 0.16, 0.28, 0.14, 0.2, "mold"),
+        0, Math.PI / 2),
+      plane("mold", 0.9, 0.6, 4.9, 0.5, 14.82,
+        patchMat(moldMats, "physMold", 0.14, 0.25, 0.13, 0.2, "mold")),
+      plane("mold", 0.8, 0.55, 12.82, 0.5, 12.6,
+        patchMat(moldMats, "physMold", 0.18, 0.3, 0.15, 0.2, "mold"),
+        0, Math.PI / 2),
+      plane("mold", 0.7, 0.5, 8.78, 0.45, 14.6,
+        patchMat(moldMats, "physMold", 0.15, 0.26, 0.12, 0.2, "mold"),
+        0, Math.PI / 2)];
     var rustPatches = [
-      plane("rust", 0.5, 0.35, 3.5, 0.62, 14.78, rustM),
-      plane("rust", 0.45, 0.3, 9.5, 0.68, 11.44, rustM),
-      plane("rust", 0.4, 0.3, 4.55, 0.3, 14.12, rustM)];
+      plane("rust", 0.5, 0.35, 3.5, 0.62, 14.78,
+        patchMat(rustMats, "physRust", 0.45, 0.22, 0.1, 0.25, "rust")),
+      plane("rust", 0.45, 0.3, 9.5, 0.68, 11.44,
+        patchMat(rustMats, "physRust", 0.42, 0.2, 0.09, 0.25, "rust")),
+      plane("rust", 0.4, 0.3, 4.55, 0.3, 14.12,
+        patchMat(rustMats, "physRust", 0.48, 0.24, 0.11, 0.25, "rust"))];
     var peelPatches = [
-      plane("peel", 0.7, 0.5, 2.18, 1.9, 3.4, peelM, 0, Math.PI / 2),
-      plane("peel", 0.8, 0.55, 12.82, 1.8, 9.0, peelM, 0, Math.PI / 2),
-      plane("peel", 0.9, 0.6, 16.18, 2.2, 6.0, peelM, 0, Math.PI / 2)];
+      plane("peel", 0.7, 0.5, 2.18, 1.9, 3.4,
+        patchMat(peelMats, "physPeel", 0.62, 0.55, 0.44, 0.2, "peel"),
+        0, Math.PI / 2),
+      plane("peel", 0.8, 0.55, 12.82, 1.8, 9.0,
+        patchMat(peelMats, "physPeel", 0.6, 0.53, 0.42, 0.2, "peel"),
+        0, Math.PI / 2),
+      plane("peel", 0.9, 0.6, 16.18, 2.2, 6.0,
+        patchMat(peelMats, "physPeel", 0.64, 0.57, 0.46, 0.2, "peel"),
+        0, Math.PI / 2)];
     var webPatches = [
-      plane("web", 0.55, 0.55, 2.3, 2.3, 2.3, webM, 0, Math.PI / 4),
-      plane("web", 0.55, 0.55, 12.7, 2.3, 6.9, webM, 0, -Math.PI / 4),
-      plane("web", 0.6, 0.6, 21.7, 2.7, 3.3, webM, 0, Math.PI / 4),
-      plane("web", 0.5, 0.5, 5.45, 2.3, 6.85, webM, 0, Math.PI / 4)];
+      plane("web", 0.55, 0.55, 2.3, 2.3, 2.3,
+        patchMat(webMats, "physWeb", 0.85, 0.85, 0.82, 0.12, "web"),
+        0, Math.PI / 4),
+      plane("web", 0.55, 0.55, 12.7, 2.3, 6.9,
+        patchMat(webMats, "physWeb", 0.85, 0.85, 0.82, 0.12, "web"),
+        0, -Math.PI / 4),
+      plane("web", 0.6, 0.6, 21.7, 2.7, 3.3,
+        patchMat(webMats, "physWeb", 0.85, 0.85, 0.82, 0.12, "web"),
+        0, Math.PI / 4),
+      plane("web", 0.5, 0.5, 5.45, 2.3, 6.85,
+        patchMat(webMats, "physWeb", 0.85, 0.85, 0.82, 0.12, "web"),
+        0, Math.PI / 4)];
     // operable sashes: kitchen south, bath west, roomA north.
     // Slide sideways when the room smells / is humid (window opening).
     function sash(name, w, h, x, y, z, axis, slide) {
@@ -6581,10 +7070,29 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         { width: w * 0.92, height: h * 0.92 }, scene);
       if (axis === "z") cond.rotation.y = Math.PI / 2;
       cond.position.set(axis === "x" ? 0 : 0.035, 0, axis === "x" ? -0.035 : 0);
-      cond.material = condM; cond.isPickable = false;
+      var ctex = condTextures();
+      var cmat = alphaMat(name + "CondM", 0.85, 0.92, 0.97, 0.1);
+      cmat.diffuseTexture = ctex.dew;
+      cmat.useAlphaFromDiffuseTexture = true;
+      cond.material = cmat; cond.isPickable = false;
       cond.metadata = { noReflect: true, neverGhost: true };
       cond.parent = node;
-      return { node: node, axis: axis, slide: slide,
+      // droplet runners: drops that grow heavy, then run down the
+      // glass in a wobbling line, each on its own schedule
+      var dropM = alphaMat(name + "Drop", 0.8, 0.9, 0.96, 0.8);
+      var runners = [];
+      for (var ri = 0; ri < 5; ri++) {
+        var rm2 = MeshBuilder.CreateSphere(name + "Drop" + ri,
+          { diameter: 0.016, segments: 6 }, scene);
+        rm2.material = dropM; rm2.isPickable = false;
+        rm2.metadata = { noReflect: true, neverGhost: true };
+        rm2.parent = cond;
+        runners.push({ mesh: rm2, x: 0, y: 0, vy: 0, size: 0,
+          state: "wait", wait: expWait(9) });
+      }
+      return { node: node, axis: axis, slide: slide, w: w, h: h,
+        condMat: cmat, dewTex: ctex.dew, frostTex: ctex.frost,
+        runners: runners,
         baseX: node.position.x, baseZ: node.position.z };
     }
     var sashes = {
@@ -6592,6 +7100,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       bath: sash("sashBath", 0.7, 1.05, 2.1, 1.55, 12.55, "z", 0.65),
       roomA: sash("sashRoomA", 0.85, 1.4, 3.15, 1.57, 2.1, "x", 0.8)
     };
+    Object.keys(sashes).forEach(function (r) { sashes[r].room = r; });
     // candle on the kitchen table: wax shrinks, flame flickers
     var candleMesh = MeshBuilder.CreateCylinder("physCandle",
       { height: 0.16, diameter: 0.055, tessellation: 10 }, scene);
@@ -6639,70 +7148,148 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var duckHead = ball("physDuckHead", 0.065, 2.62, 0.65, 11.9, duckM, true);
     var drip = ball("physDrip", 0.018, 9.5, 1.1, 11.62, waterM, false);
     drip.setEnabled(false);
-    // steam wisps (bath + kitchen)
-    var steamM = alphaMat("physSteam", 0.9, 0.93, 0.95, 0.16);
+    // steam wisps (bath + kitchen): atmosphere puffs, no outline
     var steams = [];
-    for (var sti = 0; sti < 6; sti++) {
-      var st = ball("physSteam", 0.22 + (sti % 3) * 0.07,
-        sti < 3 ? 3.05 : 9.5, 0.8, sti < 3 ? 11.95 : 11.75, steamM, false);
-      steams.push({ mesh: st, phase: sti / 6, bath: sti < 3 });
+    for (var sti = 0; sti < 10; sti++) {
+      var st = atmoPuff([0.82, 0.86, 0.9], [0.93, 0.95, 0.97]);
+      steams.push({ mesh: st, bath: sti < 5, age: Math.random() * 4,
+        life: 2.5 + Math.random() * 3, x: 0, y: 0, z: 0,
+        vx: 0, vy: 0, vz: 0, size: 0.3, rot: Math.random() * 6,
+        rotV: gauss() * 0.2, flow: Math.random() * 10 });
     }
-    // bonfire smoke + rising embers
-    var smokeM = alphaMat("physSmoke", 0.55, 0.55, 0.58, 0.2);
+    // bonfire smoke: many thin wisps, each dissolving on its own
+    // schedule, swaying with the wind state (Shoma: the elusive
+    // smoke that trembles in a light wind)
     var smokes = [];
-    for (var smi = 0; smi < 10; smi++) {
-      var sm = ball("physSmoke", 0.5, CAMP.cx, 1.6, CAMP.cz, smokeM, false);
-      smokes.push({ mesh: sm, phase: smi / 10 });
+    for (var smi = 0; smi < 26; smi++) {
+      var sm = atmoPuff([0.34, 0.31, 0.3], [0.62, 0.62, 0.66]);
+      smokes.push({ mesh: sm, age: Math.random() * 8,
+        life: 6 + Math.random() * 6, x: CAMP.cx, y: 1.6, z: CAMP.cz,
+        vx: 0, vy: 0.6, vz: 0, tx: 0, tz: 0, size: 0.5,
+        rot: Math.random() * 6, rotV: gauss() * 0.15,
+        flow: Math.random() * 10, alpha: 0.5 + Math.random() * 0.7 });
     }
+    // ground mist: broad, low, almost nothing -- air made visible
+    // where humidity and cold meet. Drifts with the wind, wraps
+    // around the lot and the house apron.
+    var mists = [];
+    for (var mii = 0; mii < 9; mii++) {
+      var mm = atmoPuff([0.62, 0.66, 0.72], [0.78, 0.81, 0.86]);
+      mists.push({ mesh: mm,
+        x: 2 + Math.random() * 32, y: 0.3 + Math.random() * 0.55,
+        z: 1 + Math.random() * 16, w: 5 + Math.random() * 6,
+        h: 0.9 + Math.random() * 1.1, rot: gauss() * 0.06,
+        flow: Math.random() * 10, alpha: 0.5 + Math.random() * 0.8 });
+    }
+    // heat shimmer above the fire: air itself, barely there
+    var hazes = [];
+    for (var hzi = 0; hzi < 3; hzi++) {
+      var hz = atmoPuff([0.85, 0.72, 0.6], [0.9, 0.84, 0.78]);
+      hazes.push({ mesh: hz, age: Math.random() * 2,
+        life: 1.4 + Math.random() * 1.4, x: CAMP.cx, y: 1.2,
+        z: CAMP.cz, flow: Math.random() * 10 });
+    }
+    var mistLevel = 0;
+    scene.fogMode = 2; // EXP2: distance itself has air in it
+    scene.fogDensity = 0.004;
+    scene.fogColor = new Color3(0.4, 0.44, 0.5);
     var emberM2 = mat("physEmberFly", 1, 0.5, 0.1);
     emberM2.emissiveColor = new Color3(1, 0.42, 0.06);
     var embers = [];
-    for (var emi = 0; emi < 12; emi++) {
+    for (var emi = 0; emi < 14; emi++) {
       var em = ball("physEmberFly", 0.03, CAMP.cx, 0.8, CAMP.cz, emberM2, false);
-      embers.push({ mesh: em, phase: emi / 12, ang: emi * 2.4 });
+      embers.push({ mesh: em, age: Math.random() * 2,
+        life: 0.8 + Math.random() * 1.8, x: CAMP.cx, y: 0.8,
+        z: CAMP.cz, vx: 0, vy: 1, vz: 0 });
     }
-    // insects: tiny dark bodies orbiting kitchen / bath / camp light
+    // insects: steered by odor, light, wind and people (v5.10).
+    // Each carries position/velocity and a wandering anchor near
+    // what attracts it; Brownian jitter + random darts + perching
+    // on walls. No orbit exists to repeat.
     var insectM = mat("physInsect", 0.08, 0.07, 0.06);
+    var INSECT_HOME = {
+      kitchen: { attract: [10.6, 1.35, 13.1], spread: 0.95,
+        bounds: [8.85, 11.65, 12.75, 14.75] },
+      bath: { attract: [3.4, 1.45, 12.9], spread: 0.8,
+        bounds: [2.25, 11.65, 4.95, 14.75] },
+      camp: { attract: [CAMP.cx, 1.7, CAMP.cz], spread: 1.9,
+        bounds: [22.5, 2.5, 33.5, 15.5] }
+    };
     var insects = [];
     for (var ini = 0; ini < 18; ini++) {
-      var ins = ball("physInsect", 0.025, 10, 1.4, 13, insectM, true);
-      insects.push({ mesh: ins, phase: ini * 0.77,
-        home: ini < 7 ? "kitchen" : ini < 12 ? "bath" : "camp" });
+      var home = ini < 7 ? "kitchen" : ini < 12 ? "bath" : "camp";
+      var ha = INSECT_HOME[home].attract;
+      var ins = ball("physInsect", 0.025, ha[0], ha[1], ha[2],
+        insectM, true);
+      insects.push({ mesh: ins, home: home,
+        x: ha[0] + gauss() * 0.5, y: ha[1] + gauss() * 0.3,
+        z: ha[2] + gauss() * 0.5, vx: 0, vy: 0, vz: 0,
+        ax: ha[0], ay: ha[1], az: ha[2],
+        mode: "fly", timer: expWait(4), speed: 0.7 + Math.random() * 0.7 });
     }
     // dust motes drifting in the living-room light
     var moteM = alphaMat("physMote", 0.95, 0.9, 0.8, 0.5);
     var motes = [];
-    for (var moi = 0; moi < 20; moi++) {
+    for (var moi = 0; moi < 22; moi++) {
       var mo = ball("physMote", 0.014, 8.6, 1.5, 9, moteM, false);
-      motes.push({ mesh: mo, phase: moi * 1.31,
-        x: 6.5 + (moi % 5) * 1.1, z: 7.6 + Math.floor(moi / 5) * 1.05 });
+      motes.push({ mesh: mo,
+        x: 5.6 + Math.random() * 7, y: 0.4 + Math.random() * 2.3,
+        z: 7 + Math.random() * 4, vx: 0, vy: 0, vz: 0,
+        settle: 0.008 + Math.random() * 0.03 });
     }
     // falling leaves outside (air resistance + wind swirl)
     var leafM = mat("physLeaf", 0.45, 0.32, 0.14);
     leafM.backFaceCulling = false;
     var leaves = [];
-    for (var lfi = 0; lfi < 8; lfi++) {
-      var lf = plane("physLeaf", 0.09, 0.12, 0, 2, 0, leafM);
-      leaves.push({ mesh: lf, phase: lfi / 8,
-        x: [1.2, 14.5, 15.2, 23.5, 33, 7, 19, 30][lfi],
-        z: [4, 8, 13, 4, 12, 16.2, 16.2, 3][lfi] });
+    for (var lfi = 0; lfi < 9; lfi++) {
+      var lf = plane("physLeaf", 0.07 + Math.random() * 0.05,
+        0.09 + Math.random() * 0.06, 0, 2, 0, leafM);
+      leaves.push({ mesh: lf, x: 0, y: -1, z: 0, vx: 0, vy: 0, vz: 0,
+        rx: Math.random() * 3, ry: Math.random() * 3,
+        rz: Math.random() * 3, avx: 0, avy: 0, avz: 0,
+        term: 0.32 + Math.random() * 0.38, rest: Math.random() * 6 });
     }
     // puddles + wet ground outside
     var puddleM = alphaMat("physPuddle", 0.4, 0.52, 0.62, 0.55);
     puddleM.specularColor = new Color3(0.9, 0.95, 1);
     puddleM.specularPower = 128;
     var puddles = [[7, 16.4, 1.6], [18, 16.3, 2.0], [26, 13.8, 1.4],
-      [14.6, 5, 1.2]].map(function (pd) {
+      [14.6, 5, 1.2], [24.5, 17.2, 1.1], [4.5, 16.9, 0.9]
+    ].map(function (pd) {
+      // v5.10: water finds its own outline -- rim radius is a
+      // random walk around the circle, never a true disc, and
+      // each puddle fills/dries at its own level
       var m = MeshBuilder.CreateCylinder("physPuddle" + (++seq),
-        { height: 0.012, diameter: pd[2], tessellation: 14 }, scene);
+        { height: 0.012, diameter: pd[2], tessellation: 26 }, scene);
+      var pos = m.getVerticesData("position");
+      var rim = [], rv = 1;
+      for (var ri2 = 0; ri2 < 26; ri2++) {
+        rv = clamp(rv + gauss() * 0.16, 0.62, 1.38);
+        rim.push(rv);
+      }
+      for (var vi = 0; vi < pos.length / 3; vi++) {
+        var vx = pos[vi * 3], vz = pos[vi * 3 + 2];
+        var rr = Math.hypot(vx, vz);
+        if (rr > pd[2] * 0.2) {
+          var ai = Math.floor(((Math.atan2(vz, vx) + Math.PI) /
+            (Math.PI * 2)) * 26) % 26;
+          pos[vi * 3] = vx * rim[ai];
+          pos[vi * 3 + 2] = vz * rim[ai];
+        }
+      }
+      m.setVerticesData("position", pos);
       m.position.copyFrom(P(pd[0], 0.012, pd[1]));
+      m.rotation.y = Math.random() * Math.PI * 2;
       m.material = puddleM; m.isPickable = false;
       m.receiveShadows = true;
       m.metadata = { noReflect: true, neverGhost: true };
       groups["1F"].push(m);
-      return m;
+      return { mesh: m, level: Math.random() * 0.45,
+        grow: 0.75 + Math.random() * 0.55,
+        squash: 0.65 + Math.random() * 0.5 };
     });
-    var wetM = alphaMat("physWetGround", 0.16, 0.14, 0.11, 0.1);
+    var wetM = speckleMat("physWetGround", 0.16, 0.14, 0.11, 0.1,
+      "blotch");
     var wetGround = plane("physWetGround", 30, 13, 17.5, 0.008, 9, wetM,
       Math.PI / 2);
     wetGround.receiveShadows = true;
@@ -6711,12 +7298,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     ashM.backFaceCulling = false;
     var ashes = [];
     for (var asi = 0; asi < 14; asi++) {
-      var ash = plane("physAsh", 0.035, 0.05, CAMP.cx, 1, CAMP.cz, ashM);
-      ashes.push({ mesh: ash, phase: asi / 14, ang: asi * 1.9 });
+      var ash = plane("physAsh", 0.025 + Math.random() * 0.03,
+        0.035 + Math.random() * 0.04, CAMP.cx, 1, CAMP.cz, ashM);
+      ashes.push({ mesh: ash, age: Math.random() * 10,
+        life: 7 + Math.random() * 11, x: CAMP.cx, y: 1, z: CAMP.cz,
+        vx: 0, vy: 0.5, vz: 0, rx: Math.random() * 3,
+        ry: Math.random() * 3, rz: Math.random() * 3,
+        avx: 0, avy: 0, avz: 0, settle: 0.14 + Math.random() * 0.22 });
     }
     // cleaned spot: a pale dust-free patch where someone cleaned,
     // slowly re-dusting over life-hours
-    var cleanM = alphaMat("physCleanSpot", 0.88, 0.84, 0.74, 0);
+    var cleanM = speckleMat("physCleanSpot", 0.88, 0.84, 0.74, 0,
+      "blotch");
     var cleanPatch = plane("physCleanSpot", 1.5, 1.5, 8.6, 0.022, 9,
       cleanM, Math.PI / 2);
     cleanPatch.receiveShadows = true;
@@ -6785,8 +7378,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var daylight = envState && envState.daylight != null
         ? envState.daylight : 0.5;
       var hLife = dtLife / 3600, hReal = dtReal / 3600;
-      S.wind = 0.3 + 0.25 * Math.sin(Date.now() / 47000) +
-        (isRaining() ? 0.35 : 0);
+      // wind itself is updated per frame (updateWind): OU base +
+      // gust impulses + wandering direction, no period at all
       S.wallHeat += (daylight - S.wallHeat) * Math.min(1, dtReal / 1800);
       var acts = {};
       Object.keys(LIFE_BEDS).forEach(function (k) {
@@ -6974,14 +7567,32 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     function syncVisuals() {
       var bath = S.rooms.bath, kitchen = S.rooms.kitchen;
-      moldM.alpha = 0.05 + Math.max(bath.mold, kitchen.mold) / 100 * 0.5;
-      rustM.alpha = 0.06 + Math.max(bath.rust, kitchen.rust) / 100 * 0.45;
-      peelM.alpha = 0.05 + S.rooms.living.wear / 100 * 0.4;
-      webM.alpha = 0.04 + S.rooms.secret.web / 100 * 0.3;
-      condM.alpha = 0.04 + Math.max(bath.cond, kitchen.cond,
-        S.rooms.roomA.cond) * 0.42;
-      condM.diffuseColor = outside().temp < 2
-        ? new Color3(0.94, 0.97, 1) : new Color3(0.85, 0.92, 0.97);
+      moldMats.forEach(function (m) {
+        m.alpha = (0.04 + Math.max(bath.mold, kitchen.mold) / 100 *
+          0.55) * m._patchFactor;
+      });
+      rustMats.forEach(function (m) {
+        m.alpha = (0.05 + Math.max(bath.rust, kitchen.rust) / 100 *
+          0.5) * m._patchFactor;
+      });
+      peelMats.forEach(function (m) {
+        m.alpha = (0.04 + S.rooms.living.wear / 100 * 0.45) *
+          m._patchFactor;
+      });
+      webMats.forEach(function (m) {
+        m.alpha = (0.03 + S.rooms.secret.web / 100 * 0.34) *
+          m._patchFactor;
+      });
+      // condensation is per window: each room's own dew state,
+      // frost drawing when it is freezing outside
+      var freezing = outside().temp < 2;
+      Object.keys(sashes).forEach(function (r) {
+        var sh = sashes[r], q = S.rooms[r];
+        sh.condMat.alpha = 0.03 + q.cond * 0.5;
+        sh.condMat.diffuseTexture = freezing ? sh.frostTex : sh.dewTex;
+        sh.condMat.diffuseColor = freezing
+          ? new Color3(0.94, 0.97, 1) : new Color3(0.85, 0.92, 0.97);
+      });
       Object.keys(sashes).forEach(function (r) {
         var sh = sashes[r], open = S.rooms[r].window;
         if (sh.axis === "x") sh.node.position.x = sh.baseX - open * sh.slide;
@@ -6999,103 +7610,437 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       sinkWater.scaling.set(0.4 + S.waterSink * 0.6, 1,
         0.4 + S.waterSink * 0.6);
       tubWater.position.y = 0.4 + S.waterBath * 0.22;
-      puddles.forEach(function (m, i) {
-        var s = 0.25 + S.puddle * 0.85;
-        m.scaling.set(s, 1, s * (0.75 + i * 0.06));
-        m.setEnabled(S.puddle > 0.03);
+      puddles.forEach(function (pd) {
+        var fill = clamp((S.puddle - pd.level) /
+          Math.max(0.1, 1 - pd.level), 0, 1);
+        var s = (0.18 + fill * 0.9) * pd.grow;
+        pd.mesh.scaling.set(s, 1, s * pd.squash);
+        pd.mesh.setEnabled(fill > 0.02);
       });
       puddleM.alpha = 0.2 + S.puddle * 0.45;
       wetM.alpha = S.wet * 0.34;
     }
-    // per-frame visuals: insects, smoke, embers, motes, leaves,
-    // steam, duck buoyancy, candle/bonfire flame, drip, spark
+    // per-frame visuals (v5.10): every mover is a small stateful
+    // stochastic system -- born, steered by forces, dead, reborn
+    // elsewhere. No phase, no orbit, no loop to recognise.
+    var candleFlick = 0.9, candleLean = 0, duckBob = 0, duckTilt = 0;
+    function spawnSmoke(sm, preAge) {
+      sm.life = 6 + Math.random() * 6;
+      sm.age = preAge ? Math.random() * sm.life : 0;
+      var a = Math.random() * Math.PI * 2, r = Math.random() * 0.3;
+      sm.x = CAMP.cx + Math.cos(a) * r;
+      sm.z = CAMP.cz + Math.sin(a) * r;
+      sm.y = 1.25 + Math.random() * 0.35;
+      sm.vx = gauss() * 0.08; sm.vz = gauss() * 0.08;
+      sm.vy = (0.5 + Math.random() * 0.45) * (0.5 + S.fuel * 0.7);
+      sm.tx = 0; sm.tz = 0;
+      sm.size = 0.32 + Math.random() * 0.25;
+      if (preAge) { // scatter the first frame through its life
+        var u = sm.age / sm.life, wv = windVec(1);
+        sm.y += u * 2.6;
+        sm.x += wv[0] * u * 2.2; sm.z += wv[1] * u * 2.2;
+        sm.size += u * 1.3;
+      }
+    }
+    function spawnEmber(em) {
+      em.life = 0.7 + Math.random() * 1.9; em.age = 0;
+      em.x = CAMP.cx + gauss() * 0.16; em.z = CAMP.cz + gauss() * 0.16;
+      em.y = 0.55 + Math.random() * 0.3;
+      em.vx = gauss() * 0.35; em.vz = gauss() * 0.35;
+      em.vy = 0.9 + Math.random() * 1.5 * (0.4 + S.fuel);
+    }
+    function spawnAsh(ash, preAge) {
+      ash.life = 7 + Math.random() * 11;
+      ash.age = preAge ? Math.random() * ash.life : 0;
+      ash.x = CAMP.cx + gauss() * 0.25;
+      ash.z = CAMP.cz + gauss() * 0.25;
+      ash.y = 0.9 + Math.random() * 0.5;
+      ash.vx = gauss() * 0.15; ash.vz = gauss() * 0.15;
+      ash.vy = 0.5 + Math.random() * 0.8;
+      ash.avx = gauss() * 2; ash.avy = gauss() * 2; ash.avz = gauss() * 2;
+      if (preAge) {
+        var wv = windVec(1), u = ash.age / ash.life;
+        ash.x += wv[0] * u * 4; ash.z += wv[1] * u * 4;
+        ash.y += Math.sin(u * Math.PI) * 1.1;
+      }
+    }
+    function spawnSteam(st, preAge) {
+      st.life = 2.2 + Math.random() * 3.2;
+      st.age = preAge ? Math.random() * st.life : 0;
+      var base = st.bath ? [3.05, 11.95] : [9.5, 11.75];
+      st.x = base[0] + gauss() * 0.22; st.z = base[1] + gauss() * 0.16;
+      st.y = st.bath ? 0.72 : 0.98;
+      st.vx = gauss() * 0.03; st.vz = gauss() * 0.03;
+      st.vy = 0.22 + Math.random() * 0.25;
+      st.size = 0.2 + Math.random() * 0.18;
+      if (preAge) st.y += (st.age / st.life) * 0.8;
+    }
+    function spawnLeaf(lf) {
+      // drop from a random point of canopy / open sky, never the
+      // same tree twice in a row by construction
+      for (var tries = 0; tries < 12; tries++) {
+        lf.x = -3 + Math.random() * 40;
+        lf.z = -2 + Math.random() * 22;
+        var inHouse = lf.x > 1.5 && lf.x < 22.5 &&
+          lf.z > 1.5 && lf.z < 15.5;
+        if (!inHouse) break;
+      }
+      lf.y = 2.4 + Math.random() * 2.2;
+      lf.vx = gauss() * 0.1; lf.vz = gauss() * 0.1; lf.vy = 0;
+      lf.avx = gauss() * 1.6; lf.avy = gauss() * 1.6;
+      lf.avz = gauss() * 1.6;
+      lf.rest = 0;
+    }
     function frame(dt, now) {
-      var t = now / 1000, wind = S.wind;
-      var homes = { kitchen: [10.6, 1.5, 13.2], bath: [3.6, 1.6, 13.4],
-        camp: [CAMP.cx, 1.5, CAMP.cz] };
+      if (dt <= 0) dt = 0.016;
+      if (dt > 0.05) dt = 0.05;
+      updateWind(dt);
+      var wv = windVec(1);
+      var daylight = envState && envState.daylight != null
+        ? envState.daylight : 0.5;
+      // ---- insects: odor/light anchor + Brownian jitter + darts
+      // + people avoidance + wind + perching. Trajectory is a
+      // stochastic process; it cannot close into a loop.
       var pop = S.insectPop || { kitchen: 2, bath: 1, camp: 3 };
+      var peoplePos = Object.keys(LIFE_BEDS).map(function (k) {
+        var p = lifePersonObj(k); return [p.x, p.z];
+      });
       insects.forEach(function (ins, i) {
         var n = Math.round(pop[ins.home]);
-        var idx = ins.home === "kitchen" ? i : ins.home === "bath" ? i - 7 : i - 12;
+        var idx = ins.home === "kitchen" ? i
+          : ins.home === "bath" ? i - 7 : i - 12;
         ins.mesh.setEnabled(idx < n);
         if (idx >= n) return;
-        var c = homes[ins.home], a = t * (1.6 + (i % 3) * 0.5) + ins.phase;
-        var r = 0.35 + 0.3 * Math.sin(t * 0.7 + ins.phase * 2);
-        ins.mesh.position.copyFrom(P(
-          c[0] + Math.cos(a) * r + wind * 0.08 * Math.sin(t + i),
-          c[1] + Math.sin(t * 2.3 + ins.phase * 3) * 0.22,
-          c[2] + Math.sin(a * 1.3) * r));
+        var H = INSECT_HOME[ins.home], b = H.bounds;
+        ins.timer -= dt;
+        if (ins.mode === "rest") {
+          ins.x += gauss() * 0.0015; ins.y += gauss() * 0.0015;
+          if (ins.timer <= 0) {
+            ins.mode = "fly"; ins.timer = expWait(4.5);
+            ins.vx = gauss() * 0.9; ins.vy = 0.3 + Math.random() * 0.5;
+            ins.vz = gauss() * 0.9;
+          }
+        } else {
+          if (ins.timer <= 0) {
+            ins.timer = expWait(4.5);
+            if (Math.random() < 0.3) {
+              // perch: pick a wall point and go sit on it
+              ins.mode = "perch";
+              var side = Math.floor(Math.random() * 4);
+              ins.ax = side === 0 ? b[0] : side === 1 ? b[2]
+                : b[0] + Math.random() * (b[2] - b[0]);
+              ins.az = side === 2 ? b[1] : side === 3 ? b[3]
+                : b[1] + Math.random() * (b[3] - b[1]);
+              ins.ay = 0.6 + Math.random() * 1.9;
+            } else {
+              ins.mode = "fly";
+              // new anchor near what attracts it: food odor in the
+              // kitchen, humidity in the bath, firelight at camp
+              // (tighter to the light after dark)
+              var spread = H.spread * (ins.home === "camp"
+                ? 0.55 + daylight * 0.8 : 1);
+              ins.ax = H.attract[0] + gauss() * spread;
+              ins.ay = H.attract[1] + gauss() * 0.45;
+              ins.az = H.attract[2] + gauss() * spread;
+            }
+          }
+          var k = ins.mode === "perch" ? 5.5 : 2.1;
+          ins.vx += (ins.ax - ins.x) * k * dt;
+          ins.vy += (ins.ay - ins.y) * k * dt;
+          ins.vz += (ins.az - ins.z) * k * dt;
+          // Brownian wing jitter
+          var jit = ins.mode === "perch" ? 0.25 : 1.55;
+          ins.vx += gauss() * jit * Math.sqrt(dt);
+          ins.vy += gauss() * jit * 0.8 * Math.sqrt(dt);
+          ins.vz += gauss() * jit * Math.sqrt(dt);
+          // sudden dart
+          if (ins.mode === "fly" && Math.random() < dt * 0.4) {
+            var da = Math.random() * Math.PI * 2,
+              dp = 0.7 + Math.random() * 1.1;
+            ins.vx += Math.cos(da) * dp;
+            ins.vz += Math.sin(da) * dp;
+            ins.vy += gauss() * 0.6;
+          }
+          // wind carries the camp ones; indoor draft is weaker
+          var windK = ins.home === "camp" ? 0.85
+            : 0.1 + (S.rooms[ins.home] ?
+              S.rooms[ins.home].window * 0.35 : 0);
+          ins.vx += (wv[0] * windK - ins.vx) * dt * 0.35;
+          ins.vz += (wv[1] * windK - ins.vz) * dt * 0.35;
+          // people are moving obstacles: veer away
+          peoplePos.forEach(function (pp) {
+            var dx = ins.x - pp[0], dz = ins.z - pp[1];
+            var d = Math.hypot(dx, dz);
+            if (d < 0.85 && d > 0.001) {
+              var push = (0.85 - d) * 7 * dt;
+              ins.vx += dx / d * push; ins.vz += dz / d * push;
+              ins.vy += push * 0.4;
+            }
+          });
+          // fire heat: camp insects keep out of the flame core
+          if (ins.home === "camp") {
+            var fx = ins.x - CAMP.cx, fz = ins.z - CAMP.cz;
+            var fd = Math.hypot(fx, fz);
+            if (fd < 0.62 && ins.y < 1.7 && fd > 0.001) {
+              ins.vx += fx / fd * dt * 5;
+              ins.vz += fz / fd * dt * 5;
+              ins.vy += dt * 3;
+            }
+          }
+          var damp = Math.exp(-dt * (ins.mode === "perch" ? 3.2 : 1.5));
+          ins.vx *= damp; ins.vy *= damp; ins.vz *= damp;
+          var sp = Math.hypot(ins.vx, ins.vy, ins.vz);
+          var maxSp = 1.15 * ins.speed + (ins.mode === "fly" ? 0.7 : 0);
+          if (sp > maxSp) {
+            ins.vx *= maxSp / sp; ins.vy *= maxSp / sp;
+            ins.vz *= maxSp / sp;
+          }
+          ins.x += ins.vx * dt; ins.y += ins.vy * dt;
+          ins.z += ins.vz * dt;
+          // soft walls / floor / ceiling
+          if (ins.x < b[0]) { ins.x = b[0]; ins.vx = Math.abs(ins.vx) * 0.6; }
+          if (ins.x > b[2]) { ins.x = b[2]; ins.vx = -Math.abs(ins.vx) * 0.6; }
+          if (ins.z < b[1]) { ins.z = b[1]; ins.vz = Math.abs(ins.vz) * 0.6; }
+          if (ins.z > b[3]) { ins.z = b[3]; ins.vz = -Math.abs(ins.vz) * 0.6; }
+          ins.y = clamp(ins.y, 0.25, 2.75);
+          if (ins.mode === "perch" &&
+              Math.hypot(ins.ax - ins.x, ins.ay - ins.y,
+                ins.az - ins.z) < 0.07) {
+            ins.mode = "rest"; ins.timer = 2 + expWait(7);
+            ins.vx = ins.vy = ins.vz = 0;
+          }
+        }
+        ins.mesh.position.copyFrom(P(ins.x, ins.y, ins.z));
       });
+      // ---- smoke: wisps with no outline, swaying in the wind.
+      // Density lives in the shader's fractal noise; the flow
+      // uniform drags the noise with the wind state, so a gust
+      // visibly tears the column sideways and it re-forms.
       smokes.forEach(function (sm) {
-        var u = (t * 0.09 + sm.phase) % 1;
-        sm.mesh.position.copyFrom(P(
-          CAMP.cx + Math.sin(u * 9 + sm.phase * 7) * 0.22 + wind * u * 2.4,
-          1.5 + u * 3.4, CAMP.cz + Math.cos(u * 7) * 0.18 + wind * u * 0.7));
-        var s = 0.5 + u * 1.7;
-        sm.mesh.scaling.set(s, s * 0.75, s);
+        if (sm.age >= sm.life) spawnSmoke(sm, false);
+        sm.age += dt;
+        var u = sm.age / sm.life;
+        sm.tx = ou(sm.tx, 0, 1.6, 0.2, dt);
+        sm.tz = ou(sm.tz, 0, 1.6, 0.2, dt);
+        var buoy = (0.5 + S.fuel * 0.45) * (1 - u * 0.5);
+        sm.vy += (buoy - sm.vy) * dt * 0.8;
+        sm.vx += (wv[0] * (0.3 + u * 1.05) + sm.tx - sm.vx) * dt * 0.55;
+        sm.vz += (wv[1] * (0.3 + u * 1.05) + sm.tz - sm.vz) * dt * 0.55;
+        sm.x += sm.vx * dt; sm.y += sm.vy * dt; sm.z += sm.vz * dt;
+        sm.size += dt * (0.4 + u * 0.55);
+        sm.rotV = ou(sm.rotV, 0, 2.2, 0.14, dt);
+        sm.rot += sm.rotV * dt;
+        sm.flow += dt * (0.25 + S.wind * 0.5);
+        var fade = Math.sin(Math.PI * clamp(u, 0, 1));
+        var sc = sm.size * (0.4 + fade * 0.9);
+        sm.mesh.position.copyFrom(P(sm.x, sm.y, sm.z));
+        // elongated along its travel, leaning with the wind;
+        // thin alpha -- many wisps overlap into one smoke
+        setAtmo(sm.mesh, sc * 0.92, sc * (1.15 + u * 0.5),
+          sm.rot + clamp(wv[0] * 0.35, -0.5, 0.5),
+          fade * sm.alpha * (0.15 + S.fuel * 0.3) *
+            (daylight * 0.4 + 0.6),
+          sm.flow * (0.4 + wv[0] * 0.5), -sm.flow * 0.55,
+          (1 - u) * S.fuel * 0.5);
+        sm.mesh.setEnabled(S.fuel > 0.1);
       });
-      smokeM.alpha = 0.05 + S.fuel * 0.16;
+      // ---- atmosphere: mist level from humidity x cold x dark,
+      // fog density follows, mist sheets drift and wrap
+      var outA = outside();
+      var mistTarget = clamp((outA.humidity - 70) / 30, 0, 1) *
+        clamp((15 - outA.temp) / 15, 0.12, 1) *
+        (1 - daylight * 0.55) + (isRaining() ? 0.22 : 0);
+      mistLevel += (clamp(mistTarget, 0, 1) - mistLevel) *
+        Math.min(1, dt * 0.05);
+      scene.fogDensity = 0.0032 + mistLevel * 0.017 +
+        (isRaining() ? 0.005 : 0);
+      scene.fogColor.set(
+        0.05 + daylight * 0.55, 0.06 + daylight * 0.58,
+        0.09 + daylight * 0.6);
+      mists.forEach(function (mi) {
+        mi.x += (wv[0] * 0.55 + 0.015) * dt;
+        mi.z += wv[1] * 0.55 * dt;
+        mi.flow += dt * (0.05 + S.wind * 0.12);
+        if (mi.x > 38) mi.x = -4;
+        if (mi.x < -5) mi.x = 37;
+        if (mi.z > 21) mi.z = -3;
+        if (mi.z < -4) mi.z = 20;
+        mi.mesh.position.copyFrom(P(mi.x, mi.y, mi.z));
+        setAtmo(mi.mesh, mi.w, mi.h, mi.rot,
+          mistLevel * mi.alpha * 0.24,
+          mi.flow, mi.flow * 0.13, 0);
+        mi.mesh.setEnabled(mistLevel > 0.03);
+      });
+      // ---- heat shimmer: rising air above the flame
+      hazes.forEach(function (hz) {
+        hz.age += dt;
+        if (hz.age >= hz.life) {
+          hz.age = 0; hz.life = 1.2 + Math.random() * 1.6;
+          hz.x = CAMP.cx + gauss() * 0.2;
+          hz.z = CAMP.cz + gauss() * 0.2; hz.y = 1.05;
+        }
+        hz.y += dt * (0.85 + S.fuel * 0.6);
+        hz.x += wv[0] * dt * 0.5; hz.z += wv[1] * dt * 0.5;
+        hz.flow += dt * 1.5;
+        var hu = hz.age / hz.life;
+        hz.mesh.position.copyFrom(P(hz.x, hz.y, hz.z));
+        setAtmo(hz.mesh, 0.75 + hu * 0.7, 1.15 + hu * 0.9,
+          gauss() * 0.01, Math.sin(Math.PI * hu) * 0.055 * S.fuel,
+          hz.flow * 0.3, -hz.flow, 0.12);
+        hz.mesh.setEnabled(S.fuel > 0.15);
+      });
+      // ---- embers: ballistic, drag, wind, random lifetimes
       embers.forEach(function (em) {
-        var u = (t * 0.35 + em.phase) % 1;
-        em.mesh.position.copyFrom(P(
-          CAMP.cx + Math.cos(em.ang + u * 5) * (0.15 + u * 0.35) +
-            wind * u * 0.9,
-          0.7 + u * 1.9, CAMP.cz + Math.sin(em.ang + u * 5) * 0.3));
-        em.mesh.setEnabled(S.fuel > 0.15);
+        em.age += dt;
+        if (em.age >= em.life) spawnEmber(em);
+        em.vy -= 2.6 * dt; // hot air still lifts: reduced gravity
+        var drag = Math.exp(-dt * 0.9);
+        em.vx = em.vx * drag + wv[0] * dt * 0.7;
+        em.vz = em.vz * drag + wv[1] * dt * 0.7;
+        em.vy *= Math.exp(-dt * 0.35);
+        em.x += em.vx * dt; em.y += em.vy * dt; em.z += em.vz * dt;
+        if (em.y < 0.45) { em.y = 0.45; em.age = em.life; }
+        em.mesh.position.copyFrom(P(em.x, em.y, em.z));
+        em.mesh.setEnabled(S.fuel > 0.15 &&
+          Math.random() > dt * 2.2); // guttering, not steady
       });
+      // ---- ash: updraft, then flutter down on the wind
       ashes.forEach(function (ash) {
-        var u = (t * 0.07 + ash.phase) % 1;
-        ash.mesh.position.copyFrom(P(
-          CAMP.cx + Math.cos(ash.ang) * 0.3 + wind * u * 5.5,
-          1.1 + Math.sin(u * Math.PI) * 1.5 - u * 0.9,
-          CAMP.cz + Math.sin(ash.ang) * 0.3 + wind * u * 1.8 +
-            Math.sin(u * 16 + ash.phase * 8) * 0.18));
-        ash.mesh.rotation.set(t * 2.1 + ash.phase * 7, t * 1.6, t);
+        ash.age += dt;
+        if (ash.age >= ash.life || ash.y < 0.03) spawnAsh(ash, false);
+        var lift = ash.age < 1.6 ? 0.85 * S.fuel : 0;
+        ash.vy += ((lift - ash.settle) - ash.vy) * dt * 0.7;
+        ash.vx += (wv[0] * 0.92 + gauss() * 0.12 - ash.vx) * dt * 0.6;
+        ash.vz += (wv[1] * 0.92 + gauss() * 0.12 - ash.vz) * dt * 0.6;
+        ash.x += ash.vx * dt; ash.y += ash.vy * dt; ash.z += ash.vz * dt;
+        ash.avx = ou(ash.avx, 0, 0.9, 2.6, dt);
+        ash.avy = ou(ash.avy, 0, 0.9, 2.6, dt);
+        ash.avz = ou(ash.avz, 0, 0.9, 2.6, dt);
+        ash.rx += ash.avx * dt; ash.ry += ash.avy * dt;
+        ash.rz += ash.avz * dt;
+        ash.mesh.position.copyFrom(P(ash.x, Math.max(0.03, ash.y), ash.z));
+        ash.mesh.rotation.set(ash.rx, ash.ry, ash.rz);
         ash.mesh.setEnabled(S.fuel > 0.12);
       });
-      moteM.alpha = 0.12 + (envState && envState.daylight != null
-        ? envState.daylight : 0.5) * 0.5;
+      // ---- dust motes: Brownian drift + slow settling in light
+      moteM.alpha = 0.1 + daylight * 0.5;
       motes.forEach(function (mo) {
-        mo.mesh.position.copyFrom(P(
-          mo.x + Math.sin(t * 0.24 + mo.phase) * 0.35,
-          1.1 + Math.sin(t * 0.17 + mo.phase * 2) * 0.55 -
-            ((t * 0.012 + mo.phase) % 0.6),
-          mo.z + Math.cos(t * 0.2 + mo.phase) * 0.3));
+        mo.vx = ou(mo.vx, wv[0] * 0.02, 2.4, 0.035, dt);
+        mo.vz = ou(mo.vz, wv[1] * 0.02, 2.4, 0.035, dt);
+        mo.vy = ou(mo.vy, -mo.settle, 2.4, 0.02, dt);
+        mo.x += mo.vx * dt; mo.y += mo.vy * dt; mo.z += mo.vz * dt;
+        if (mo.y < 0.25 || mo.x < 5.4 || mo.x > 12.9 ||
+            mo.z < 6.8 || mo.z > 11.3) {
+          mo.x = 5.6 + Math.random() * 7;
+          mo.y = 1.2 + Math.random() * 1.6;
+          mo.z = 7 + Math.random() * 4;
+        }
+        mo.mesh.position.copyFrom(P(mo.x, mo.y, mo.z));
       });
+      // ---- leaves: terminal-velocity fall, flutter, wind, rest
       leaves.forEach(function (lf) {
-        var u = (t * 0.055 + lf.phase) % 1;
-        lf.mesh.position.copyFrom(P(
-          lf.x + Math.sin(u * 14 + lf.phase * 9) * 0.4 + wind * u * 1.6,
-          2.6 - u * 2.55, lf.z + Math.cos(u * 11) * 0.35));
-        lf.mesh.rotation.set(t * 1.7 + lf.phase * 6, t * 1.1, t * 0.8);
+        if (lf.rest > 0) {
+          lf.rest -= dt;
+          // a gust can pick a resting leaf back up
+          if (windGust > 0.55 && Math.random() < dt * 0.5) {
+            lf.rest = 0; lf.vy = 0.5 + Math.random() * 0.7;
+            lf.vx = wv[0] * 0.8; lf.vz = wv[1] * 0.8;
+          } else if (lf.rest <= 0) spawnLeaf(lf);
+        } else {
+          lf.vy += (-lf.term - lf.vy) * dt * 1.6;
+          lf.vx += (wv[0] * 0.85 + gauss() * 0.3 - lf.vx) * dt * 0.8;
+          lf.vz += (wv[1] * 0.85 + gauss() * 0.3 - lf.vz) * dt * 0.8;
+          lf.x += lf.vx * dt; lf.y += lf.vy * dt; lf.z += lf.vz * dt;
+          lf.avx = ou(lf.avx, 0, 0.7, 3.4, dt);
+          lf.avy = ou(lf.avy, 0, 0.7, 3.4, dt);
+          lf.avz = ou(lf.avz, 0, 0.7, 3.4, dt);
+          lf.rx += lf.avx * dt; lf.ry += lf.avy * dt;
+          lf.rz += lf.avz * dt;
+          if (lf.y <= 0.04) {
+            lf.y = 0.04; lf.rest = 3 + expWait(14);
+            lf.rx = -Math.PI / 2 + gauss() * 0.25;
+          }
+        }
+        lf.mesh.position.copyFrom(P(lf.x, lf.y, lf.z));
+        lf.mesh.rotation.set(lf.rx, lf.ry, lf.rz);
       });
+      // ---- steam: same elusive material, whiter and thinner
       steams.forEach(function (st) {
-        var u = (t * 0.14 + st.phase) % 1;
-        var base = st.bath ? [3.05, 11.95] : [9.5, 11.75];
+        st.age += dt;
+        if (st.age >= st.life) spawnSteam(st, false);
         var strength = st.bath ? S.rooms.bath.humidity / 100
           : (S.faucet === "kitchen" ? 0.85 : 0.25);
-        st.mesh.position.copyFrom(P(base[0] + Math.sin(u * 8 + st.phase * 5) * 0.14,
-          (st.bath ? 0.75 : 1.0) + u * 0.85, base[1]));
-        var s = (0.5 + u) * strength;
-        st.mesh.scaling.set(s, s * 0.8, s);
+        st.vy += (0.32 - st.vy) * dt * 0.7;
+        st.vx = ou(st.vx, wv[0] * 0.03, 1.4, 0.045, dt);
+        st.vz = ou(st.vz, wv[1] * 0.03, 1.4, 0.045, dt);
+        st.x += st.vx * dt; st.y += st.vy * dt; st.z += st.vz * dt;
+        st.size += dt * 0.15;
+        st.rotV = ou(st.rotV, 0, 2, 0.12, dt);
+        st.rot += st.rotV * dt;
+        st.flow += dt * 0.4;
+        var u2 = st.age / st.life;
+        var sc2 = st.size * (0.45 + u2 * 0.9);
+        st.mesh.position.copyFrom(P(st.x, st.y, st.z));
+        setAtmo(st.mesh, sc2 * 0.9, sc2 * 1.25, st.rot,
+          Math.sin(Math.PI * clamp(u2, 0, 1)) * strength * 0.27,
+          st.flow * 0.4, -st.flow * 0.7, 0);
         st.mesh.setEnabled(strength > 0.3);
       });
-      // duck buoyancy: rides the tub water level, bobbing + tilt
+      // ---- droplet runners on the condensation glass
+      Object.keys(sashes).forEach(function (r) {
+        var sh = sashes[r], cond = S.rooms[r].cond;
+        sh.runners.forEach(function (rn) {
+          if (rn.state === "wait") {
+            rn.mesh.setEnabled(false);
+            rn.wait -= dt * (0.25 + cond * 1.6);
+            if (rn.wait <= 0 && cond > 0.22) {
+              rn.state = "grow"; rn.size = 0.25;
+              rn.x = (Math.random() - 0.5) * sh.w * 0.8;
+              rn.y = sh.h * (0.05 + Math.random() * 0.36);
+              rn.vy = 0;
+            }
+          } else if (rn.state === "grow") {
+            rn.size += dt * (0.12 + cond * 0.3) *
+              (0.6 + Math.random() * 0.8);
+            rn.mesh.setEnabled(cond > 0.18);
+            if (rn.size >= 1) { rn.state = "run"; rn.vy = 0.02; }
+          } else { // run: gravity vs surface tension, wobbling
+            rn.vy = Math.min(0.55, rn.vy + dt * 0.85);
+            rn.y -= rn.vy * dt;
+            rn.x += gauss() * 0.012;
+            rn.size = Math.max(0.35, rn.size - dt * 0.22);
+            rn.mesh.setEnabled(true);
+            if (rn.y < -sh.h * 0.44) {
+              rn.state = "wait"; rn.wait = expWait(11);
+            }
+          }
+          rn.mesh.position.set(rn.x, rn.y, 0.014);
+          rn.mesh.scaling.set(rn.size * 0.8,
+            rn.size * (rn.state === "run" ? 1.9 : 1.15), rn.size * 0.5);
+        });
+      });
+      // duck buoyancy: OU bob/tilt on the tub water, no period
       var wy = 0.4 + S.waterBath * 0.22;
-      duckBody.position.y = wy + 0.035 + Math.sin(t * 1.8) * 0.008;
-      duckBody.rotation.z = Math.sin(t * 1.3) * 0.09;
-      duckBody.rotation.x = Math.cos(t * 1.1) * 0.07;
-      duckHead.position.y = wy + 0.105 + Math.sin(t * 1.8 + 0.4) * 0.008;
-      duckHead.rotation.z = duckBody.rotation.z;
-      // candle flame flicker leans with window draft
-      var draft = S.rooms.kitchen.window * wind;
-      var fl = 0.85 + Math.sin(now * 0.013) * 0.12 + Math.sin(now * 0.047) * 0.08;
-      candleFlame.scaling.set(fl, 1.8 * (2 - fl) * 0.62, fl);
-      candleFlame.rotation.z = draft * 0.35 + Math.sin(now * 0.021) * 0.05;
+      duckBob = ou(duckBob, 0, 0.8, 0.016, dt);
+      duckTilt = ou(duckTilt, 0, 0.9, 0.11, dt);
+      duckBody.position.y = wy + 0.035 + duckBob;
+      duckBody.rotation.z = duckTilt;
+      duckBody.rotation.x = duckTilt * 0.6;
+      duckHead.position.y = wy + 0.105 + duckBob * 1.15;
+      duckHead.rotation.z = duckTilt;
+      // candle flame: OU flicker, leans with the window draft
+      var draft = S.rooms.kitchen.window * S.wind;
+      candleFlick = clamp(ou(candleFlick, 0.92 - draft * 0.12,
+        0.14, 0.55, dt), 0.55, 1.3);
+      candleLean = ou(candleLean, draft * 0.4, 0.3, 0.16, dt);
+      candleFlame.scaling.set(candleFlick,
+        1.8 * (2 - candleFlick) * 0.62, candleFlick);
+      candleFlame.rotation.z = candleLean;
       // bonfire flame height follows fuel, leans with wind
       campFlames.forEach(function (f) {
         f.mesh.scaling.y *= 0.35 + S.fuel * 0.75;
-        f.mesh.rotation.z = wind * 0.14;
+        f.mesh.rotation.z = wv[0] * 0.16;
+        f.mesh.rotation.x = -wv[1] * 0.16;
       });
       if (bonfirePoint)
         bonfirePoint.intensity *= 0.45 + S.fuel * 0.65;
@@ -7110,7 +8055,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           drip.scaling.y = 1 + Math.abs(dripState.vy) * 0.35;
           if (dripState.y <= 0.93) {
             drip.setEnabled(false);
-            dripState = { y: 1.1, vy: 0, wait: 3 + Math.random() * 6 };
+            dripState = { y: 1.1, vy: 0,
+              wait: 2 + expWait(7) };
             S.waterSink = clamp(S.waterSink + 0.004, 0, 1);
           }
         }
@@ -7137,6 +8083,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         waterSink: +S.waterSink.toFixed(3), faucet: S.faucet || null,
         puddle: +S.puddle.toFixed(3), wetGround: +S.wet.toFixed(3),
         raining: isRaining(), wind: +S.wind.toFixed(2),
+        windDir: +(S.windDir || 0).toFixed(2),
+        mist: +mistLevel.toFixed(3),
+        insects: insects.map(function (ins) {
+          return { home: ins.home, mode: ins.mode,
+            x: +ins.x.toFixed(3), y: +ins.y.toFixed(3),
+            z: +ins.z.toFixed(3) };
+        }),
         foodSpoil: +S.foodSpoil.toFixed(1),
         fridgeTemp: +S.fridgeTemp.toFixed(1),
         staticSparks: S.sparks, doorCreaks: S.doorCreaks,
@@ -8302,6 +9255,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         lifeUpdateActivities(dt, t);
         updateDynFurn(dt); updatePhysics(dt, t); updateFight(dt, t);
         updateHouseConstantines(dt, t);
+        if (typeof PHYS !== "undefined" && PHYS) PHYS.frame(dt, t);
         checkStuck(t);
         // render once per game second so animation pose + collision
         // solver run on the stepped state
@@ -8764,20 +9718,36 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     updateHouseConstantines(dt, now);
     checkStuck(now);
     if (bonfirePoint) {
-      var flick = 0.9 + Math.sin(now * 0.011) * 0.06 +
-        Math.sin(now * 0.037 + 1.3) * 0.05 +
-        Math.sin(now * 0.083) * 0.03;
-      bonfirePoint.intensity = bonfireBaseIntensity * flick;
+      // v5.10: flame flicker is OU noise per flame, rotation
+      // speed wanders -- no sine sum, no fixed spin rate
+      if (window.__hvFlick == null) window.__hvFlick = 0.95;
+      var gaussF = function () {
+        return (Math.random() + Math.random() + Math.random() - 1.5) * 0.82;
+      };
+      window.__hvFlick += (0.95 - window.__hvFlick) *
+        (1 - Math.exp(-dt / 0.16)) + 0.34 * Math.sqrt(dt) * gaussF();
+      window.__hvFlick = Math.max(0.72, Math.min(1.22, window.__hvFlick));
+      bonfirePoint.intensity = bonfireBaseIntensity * window.__hvFlick;
       campFlames.forEach(function (f) {
-        var s = 0.92 + Math.sin(now * 0.013 + f.phase) * 0.08 +
-          Math.sin(now * 0.041 + f.phase * 2) * 0.05;
+        if (f._ou == null) { f._ou = 0.95; f._rotV = 0.3; }
+        f._ou += (0.95 - f._ou) * (1 - Math.exp(-dt / 0.2)) +
+          0.3 * Math.sqrt(dt) * gaussF();
+        f._ou = Math.max(0.68, Math.min(1.28, f._ou));
+        f._rotV += (0.32 - f._rotV) * (1 - Math.exp(-dt / 1.8)) +
+          0.22 * Math.sqrt(dt) * gaussF();
+        var s = f._ou;
         f.mesh.scaling.set(2 - s, s, 2 - s);
         f.mesh.position.y = f.baseY + (s - 1) * f.baseH * 0.28;
-        f.mesh.rotation.y += dt * (0.35 + f.phase * 0.05);
+        f.mesh.rotation.y += dt * f._rotV;
       });
     }
     if (window.__hvFlame) {
-      var fl = 0.85 + Math.sin(now * 0.013) * 0.12 + Math.sin(now * 0.047) * 0.08;
+      if (window.__hvFlameOu == null) window.__hvFlameOu = 0.9;
+      window.__hvFlameOu += (0.9 - window.__hvFlameOu) *
+        (1 - Math.exp(-dt / 0.15)) +
+        0.4 * Math.sqrt(dt) *
+        ((Math.random() + Math.random() - 1) * 0.9);
+      var fl = Math.max(0.6, Math.min(1.25, window.__hvFlameOu));
       window.__hvFlame.scaling.set(fl, 1.7 * (2 - fl) * 0.62, fl);
     }
     PHYS.frame(dt, now);
