@@ -265,6 +265,7 @@ function renderSettingsPanel(){
       cr('BGM：The Pink Panther Theme — Henry Mancini（archive.org）','https://archive.org/details/worthastare','出典：archive.org。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
       cr('BGM：The Swan — Saint-Saëns（archive.org）','https://archive.org/details/Saint-saensCarnivalOfTheAnimalsbernstein','出典：archive.org（動物の謝肉祭）。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
       cr('BGM：August 10 — Julie Doiron（YouTube）','https://www.youtube.com/watch?v=DWSw1fuDCv4','出典：YouTubeの無料アップロード。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
+      cr('ゴジラの咆哮（1954）・テーマ（伊福部昭）','https://wikizilla.org/','出典：咆哮はWikizilla、テーマはWikipediaのサンプル音源。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
       cr('モーション移植元：Casual Character — Quaternius','https://poly.pizza/m/kZ3DmIoGip','CC0')+
       cr('小物：Simple Things — Andy Zarn','https://sketchfab.com/3d-models/simple-things-xyz-school-daily-challenge-72a51d9519c74369914822593f399c41','CC BY 4.0')+
       cr('監視カメラ：Weathered CCTV Security Camera — garwiglino1','https://sketchfab.com/3d-models/weathered-cctv-security-camera-rigged-256f864b503d4ff9becbb08d1f51dee7','CC BY 4.0')+

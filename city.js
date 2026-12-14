@@ -4,7 +4,7 @@
   st.textContent="#navCity{position:relative;display:inline-flex;align-items:center;justify-content:center;width:33px;height:30px;padding:0;flex:none;background:var(--win-face);color:var(--win-ink);border-radius:0;border:2px solid;border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);box-shadow:inset 2px 2px 0 var(--win-hi),inset -2px -2px 0 var(--win-shadow);-webkit-touch-callout:none;user-select:none}\n#navCity:active{border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);box-shadow:inset 2px 2px 0 var(--win-shadow)}\n#simCity{position:fixed;inset:0;z-index:120;display:none;flex-direction:column;background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-close{flex:none;width:30px;height:26px;font-size:16px;line-height:1;background:var(--win-face,#c0c0c0);color:#111;border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-main{flex:1;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:repeating-conic-gradient(#d8d8d8 0% 25%,#b8b8b8 0% 50%) 0 0/4px 4px}\n#simCity .sc-stage{flex:1;position:relative;min-width:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}\n#simCity #scLabels{z-index:2;pointer-events:none}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.35;min-height:30px}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n";
   document.head.appendChild(st);
   var wrap=document.createElement('div');
-  wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"SimCity 取手駅東口\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">取手駅東口 - SimCity v"+(typeof APP_VERSION!=='undefined'?APP_VERSION:'')+"</span><button type=\"button\" class=\"sc-close\" id=\"scClose\" aria-label=\"閉じる\">×</button></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。ドラッグで移動、タップで区画指定、建物をタップで中へ\"></canvas>\n      <canvas id=\"scLabels\" aria-hidden=\"true\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
+  wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"SimCity 取手駅東口\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">取手駅東口 - SimCity v"+(typeof APP_VERSION!=='undefined'?APP_VERSION:'')+"</span><button type=\"button\" class=\"sc-close\" id=\"scClose\" aria-label=\"閉じる\">×</button></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。ドラッグで移動、建物をタップで中へ\"></canvas>\n      <canvas id=\"scLabels\" aria-hidden=\"true\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
   document.body.appendChild(wrap.firstElementChild);
 })();
 (function(){
@@ -23,7 +23,7 @@ var root=document.getElementById("simCity"),canvas=document.getElementById("scCa
 var ctx=canvas.getContext("2d");
 var labelCanvas=document.getElementById("scLabels"),lctx=labelCanvas.getContext("2d");
 var pendingLabels=[],viewW=0,viewH=0;
-var tiles=[],funds=2000,year=2026,month=4,tool="R",speed=1,msg="";
+var tiles=[],funds=2000,year=2026,month=4,tool="enter",speed=1,msg="";
 var cam={ox:0,oy:0,zoom:0.72},sel=null,interior=null,raf=0,lastT=0,tickAcc=0;
 var cars=[],trainY=-8,trainWait=2,demand={R:40,C:20,I:10};
 var seed=20261214;
@@ -267,22 +267,21 @@ function tickMonth(){
  /* v5.40 (Shoma 2026-12-14 23:38): buildings no longer grow on
     their own -- no auto-spawn on zoned land, no level up/down.
     The month still passes and tax/upkeep still settle. */
- if(funds<0)msg="資金が尽きた。区画と税収を見直そう";
+ if(funds<0)msg="資金が尽きた";
  updateStatus();save();
 }
 /* ---------- tools / UI ---------- */
-var TOOLS=[["R","住宅","#3fae4a"],["C","商業","#3a6fd8"],["I","工業","#e8c33c"],
- ["road","道路","#555"],["park","公園","#7ac74f"],["bull","壊す","#c0392b"],
- ["enter","中へ","#f2ead8"]];
+/* v5.41 (Shoma 2026-12-14 23:39): building tools removed. This
+   screen reproduces the neighbourhood around his house; it is
+   not a building/growth game. Existing saved buildings stay. */
+var TOOLS=[["enter","中へ","#f2ead8"]];
 TOOLS.forEach(function(t){
  var b=document.createElement("button");b.type="button";b.className="sc-tool";
  b.dataset.tool=t[0];
  b.innerHTML='<span class="chip" style="background:'+t[2]+'"></span>'+t[1]+
    (COST[t[0]]?'<br>'+COST[t[0]]+"万":"");
  b.addEventListener("click",function(){tool=t[0];syncTools();
-  msg={R:"住宅区画：空き地をタップ",C:"商業区画：空き地をタップ",I:"工業区画：空き地をタップ",
-   road:"道路：空き地をタップ",park:"公園：空き地をタップ",bull:"壊す：建物・道路をタップ",
-   enter:"建物をタップすると中が見える"}[tool];updateStatus();});
+  msg="建物をタップすると中が見える";updateStatus();});
  toolsEl.appendChild(b);
 });
 var speedBtn=document.createElement("button");speedBtn.type="button";speedBtn.className="sc-tool";
@@ -291,8 +290,8 @@ toolsEl.appendChild(speedBtn);
 var resetBtn=document.createElement("button");resetBtn.type="button";resetBtn.className="sc-tool";
 resetBtn.textContent="最初";
 resetBtn.addEventListener("click",function(){
- if(window.confirm("取手駅東口の街を最初から作り直す？")){baseMap();interior=null;
-  root.classList.remove("interior");msg="取手駅東口。区画を指定して街を育てよう";save();updateStatus();}});
+ if(window.confirm("取手駅東口の街を最初の姿に戻す？")){baseMap();interior=null;
+  root.classList.remove("interior");msg="取手駅東口の街";save();updateStatus();}});
 toolsEl.appendChild(resetBtn);
 var viewBtn=document.createElement("button");viewBtn.type="button";viewBtn.className="sc-tool";
 viewBtn.addEventListener("click",function(){
@@ -320,36 +319,17 @@ function updateStatus(){
   "<span>仕事 <b>"+c.jobs.toLocaleString()+"</b></span>"+
   '<span class="sc-rci" title="需要 R/C/I">'+rciBar(demand.R,"#3fae4a")+
   rciBar(demand.C,"#3a6fd8")+rciBar(demand.I,"#e8c33c")+"</span>";
- msgEl.textContent=msg||"区画を指定すると家が建つ。建物をタップすると中が見える。";
+ msgEl.textContent=msg||"建物をタップすると中が見える。ドラッグで移動。";
 }
 function applyTool(x,y){
  var a=tile(x,y);if(!a)return;
  sel={x:x,y:y};
- if(a.b&&(tool==="enter"||tool==="R"||tool==="C"||tool==="I")){
-  interior={x:x,y:y,b:a.b};root.classList.add("interior");
-  msg=a.b.name+"の中";updateStatus();return;
- }
- if(a.fixed){msg="ここは壊せない・変えられない場所";updateStatus();return;}
- if(tool==="bull"){
-  if(a.b||a.zone||a.t==="road"||a.t==="park"){
-   if(funds<COST.bull){msg="資金が足りない";updateStatus();return;}
-   funds-=COST.bull;a.b=null;a.zone=null;a.t="grass";msg="更地にした";
-  }else msg="壊すものがない";
- }else if(tool==="R"||tool==="C"||tool==="I"){
-  if(a.t!=="grass"||a.b){msg="空き地にだけ区画指定できる";}
-  else if(funds<COST[tool]){msg="資金が足りない";}
-  else{funds-=COST[tool];a.zone=tool;a.tree=0;
-   msg={R:"住宅区画を指定した",C:"商業区画を指定した",I:"工業区画を指定した"}[tool]+
-     (nearRoad(x,y)?"。人が来れば建ち始める":"。道路に面していないと建ちにくい");}
- }else if(tool==="road"||tool==="park"){
-  if(a.t!=="grass"||a.b||a.zone){msg="空き地にだけ作れる";}
-  else if(funds<COST[tool]){msg="資金が足りない";}
-  else{funds-=COST[tool];a.t=tool;a.tree=tool==="park"?1:0;
-   msg=tool==="road"?"道路を敷いた":"公園を作った";}
- }else if(tool==="enter"){
-  msg=a.zone?"まだ建っていない区画":"空き地。区画を指定しよう";
- }
- updateStatus();save();
+ if(a.b){interior={x:x,y:y,b:a.b};root.classList.add("interior");
+  msg=a.b.name+"の中";updateStatus();return;}
+ msg={road:"道路",plaza:"駅前広場",park:"公園",levee:"利根川の堤防",
+  water:"利根川",track:"線路",slope:"坂",grass:"空き地"}[a.t]||"空き地";
+ if(a.zone)msg="区画（建っていない）";
+ updateStatus();
 }
 /* ---------- isometric drawing ---------- */
 function TW(){return viewMode==="top"?56*cam.zoom:64*cam.zoom;}
@@ -936,6 +916,234 @@ function drawTrain(dt){
   ctx.restore();
  }
 }
+/* v5.41 (Shoma 2026-12-15 00:01): Godzilla walks Toride.
+   Big dot-picture sprite, limited palette, shaded like the rest
+   of the map. It only walks -- it breaks nothing; the screen is
+   a reproduction of his neighbourhood. Slow wander between
+   waypoints, pauses, facing flips with heading, legs step. */
+var GZ_ROWS=[
+"............................#####...",
+"...........................#BBBBB#..",
+"..........................#BLBBBB##.",
+"..........................#BBBEBBB#.",
+".........................#BBBBBBBB#.",
+"...................P.....#BBTMTMTM#.",
+"..................PPP....#BBBB####..",
+"...........P.....PPPPP..#BBBB#......",
+"..........PPP...PPBBBPP#BBBB#.......",
+".....P...PPPPP.PBBBBBBBBBBB#........",
+"....PPP.PBBBBBPBBBBBBBBBBB#.........",
+"...PPBBPBBBBBBBBBBBBBBBB#...........",
+"..PBBBBBBBBBBBBLLBBBBBB#............",
+".#BBBBBBBBBBBBLLLLBBBWW#............",
+"#BBBBBBBBBBBBLLLLBBWWWW#............",
+"#BBBBBBBBBBBLLLLBWWWWWW#............",
+".#BBBBBBBBBLLLLBWWWWWB#.............",
+"..#BBBBBBBLLLLBWWWW#BB#.............",
+"...#BBBBBBLBBBWWWW#.#B#.............",
+"....#BBBBBBBBBWWW#..##..............",
+".....#BBBBBBBBBWW#..................",
+"......#BBBBBBBBB#...................",
+".......#BBBBBBBB#...................",
+".......#BBB##BBB#...................",
+".......#BB#..#BB#...................",
+"......#BBB#...#BBB#.................",
+"......#BB#.....#BB#.................",
+".....#BBB#......#BBB#...............",
+"....#BBBB#.......#BBBB#.............",
+"...#####..........#####............."];
+var GZ_LEGS2=[
+".......#BBB##BBB#...................",
+"......#BBB#...#BB#..................",
+".....#BBB#.....#BBB#................",
+"....#BB#........#BB#................",
+"...#BBB#.........#BBB#..............",
+"..#BBBB#..........#BBBB#............",
+".#####.............#####............"];
+var GZ_PAL={"#":"#1c2420",B:"#3d5a4a",L:"#6d8a72",P:"#d8d8c8",
+ W:"#b8b090",E:"#e8d84a",T:"#f0f0e6",M:"#5a2020"};
+var gz={x:-6,y:34.5,wi:0,wait:0,phase:0,ang:0,flip:false,
+ mode:"absent",nextIn:10,roarAt:0,themeOn:false};
+/* Test (Shoma 2026-12-15 00:04): first appearance 10s after
+   opening SimCity. After that, every few minutes at random.
+   Flow: distant roar -> walks in from outside the map ->
+   theme + BGM duck when near -> crosses town -> leaves ->
+   BGM returns. Audio lives only in Drive (1954 roar via
+   Wikizilla, 1954 main theme sample via Wikipedia; rights
+   ambiguous, no paid source), fetched through the relay and
+   played through the same muffled era chain. */
+var GZ_WAY=[[20.5,33.5],[24.5,31.5],[28.5,28.5],[31.5,26.5],
+ [36.5,25.5],[41.5,24.5],[44.5,21.5],[47.5,17.5],[52.5,13.5],
+ [58.5,10.5],[64,8]];
+var gzAudio={ctx:null,roar:null,theme:null,roarGain:null,themeGain:null,
+ loading:false,loaded:false};
+function gzLoadAudio(){
+ if(gzAudio.loaded||gzAudio.loading)return;
+ gzAudio.loading=true;
+ function get(name,key){
+  var cached=null;
+  try{cached=localStorage.getItem(key);}catch(e){}
+  if(cached)return Promise.resolve(cached);
+  if(typeof relayCall!=="function"||!relayReady())
+   return Promise.reject(new Error("relay"));
+  return relayCall("get",name).then(function(got){
+   var c=got.content||"",m=c.indexOf('"b64"');
+   var q1=m>=0?c.indexOf('"',c.indexOf(":",m)+1):-1;
+   var q2=q1>=0?c.indexOf('"',q1+1):-1;
+   var b64=(q1>=0&&q2>q1)?c.slice(q1+1,q2):null;
+   if(!b64)throw new Error("empty");
+   setTimeout(function(){try{localStorage.setItem(key,b64);}catch(e){}},800);
+   return b64;
+  });
+ }
+ function toUrl(b64){
+  return fetch("data:audio/mpeg;base64,"+b64)
+   .then(function(r){return r.blob();})
+   .then(function(b){return URL.createObjectURL(b);});
+ }
+ Promise.all([get("damplow-godzilla-roar.json","damplow.gzRoarB64"),
+              get("damplow-godzilla-theme.json","damplow.gzThemeB64")])
+ .then(function(bs){return Promise.all([toUrl(bs[0]),toUrl(bs[1])]);})
+ .then(function(urls){
+  gzAudio.roar=new Audio(urls[0]);gzAudio.roar.preload="auto";
+  gzAudio.theme=new Audio(urls[1]);gzAudio.theme.preload="auto";
+  gzAudio.theme.loop=true;
+  gzAudio.loaded=true;gzAudio.loading=false;
+ }).catch(function(){gzAudio.loading=false;});
+}
+function gzEnsureCtx(){
+ /* Called from openSimCity (a tap) so iOS lets it run. */
+ try{
+  if(!gzAudio.ctx&&window.HVEraContext){
+   gzAudio.ctx=window.HVEraContext();
+   var era=window.HVEraAudio(gzAudio.ctx);
+   era.output.connect(gzAudio.ctx.destination);
+   gzAudio.roarGain=gzAudio.ctx.createGain();gzAudio.roarGain.gain.value=0;
+   gzAudio.themeGain=gzAudio.ctx.createGain();gzAudio.themeGain.gain.value=0;
+   gzAudio.roarGain.connect(era.input);
+   gzAudio.themeGain.connect(era.input);
+   gzAudio.eraInput=era.input;
+  }
+  if(gzAudio.ctx&&gzAudio.ctx.state!=="running")gzAudio.ctx.resume();
+ }catch(e){}
+}
+function gzRoute(el,gain){
+ if(!el||el._gzRouted||!gzAudio.ctx||gzAudio.ctx.state!=="running")return false;
+ try{
+  var src=gzAudio.ctx.createMediaElementSource(el);
+  src.connect(gain);el.volume=1;el._gzRouted=true;return true;
+ }catch(e){return false;}
+}
+function gzSetVol(el,gain,v){
+ v=Math.max(0,Math.min(1,v));
+ if(el&&gzRoute(el,gain)&&gain)gain.gain.value=v;
+ else if(el)el.volume=v;
+}
+function gzRoar(vol){
+ if(!gzAudio.roar)return;
+ gzEnsureCtx();
+ try{gzAudio.roar.currentTime=0;}catch(e){}
+ gzSetVol(gzAudio.roar,gzAudio.roarGain,vol);
+ var pr=gzAudio.roar.play();if(pr&&pr.catch)pr.catch(function(){});
+}
+function gzTheme(on){
+ if(on===gz.themeOn)return;
+ gz.themeOn=on;
+ if(window.HVBGM&&HVBGM.duckForGodzilla)HVBGM.duckForGodzilla(on);
+ if(!gzAudio.theme)return;
+ gzEnsureCtx();
+ if(on){
+  gzSetVol(gzAudio.theme,gzAudio.themeGain,0);
+  var pr=gzAudio.theme.play();if(pr&&pr.catch)pr.catch(function(){});
+  gzAudio.themeFade={to:0.55,t:0};
+ }else{
+  gzAudio.themeFade={to:0,t:0};
+ }
+}
+function gzStopAudio(){
+ /* Leftover check: leaving/closing leaves no sound behind. */
+ if(gzAudio.roar){gzAudio.roar.pause();try{gzAudio.roar.currentTime=0;}catch(e){}}
+ if(gzAudio.theme){gzAudio.theme.pause();try{gzAudio.theme.currentTime=0;}catch(e){}}
+ gzAudio.themeFade=null;
+ if(gz.themeOn){gz.themeOn=false;
+  if(window.HVBGM&&HVBGM.duckForGodzilla)HVBGM.duckForGodzilla(false);}
+}
+function gzUpdate(dt){
+ if(gzAudio.themeFade&&gzAudio.theme){
+  var f=gzAudio.themeFade;f.t+=dt;
+  var cur=gzAudio.theme._gzRouted&&gzAudio.themeGain?
+   gzAudio.themeGain.gain.value:gzAudio.theme.volume;
+  var nv=cur+(f.to-cur)*Math.min(1,dt*1.4);
+  gzSetVol(gzAudio.theme,gzAudio.themeGain,nv);
+  if(Math.abs(nv-f.to)<0.02){
+   if(f.to===0){gzAudio.theme.pause();
+    try{gzAudio.theme.currentTime=0;}catch(e){}}
+   gzAudio.themeFade=null;
+  }
+ }
+ if(gz.mode==="absent"){
+  gz.nextIn-=dt;
+  if(gz.nextIn<=0){
+   gz.mode="approach";gz.x=-6;gz.y=34.5;gz.wi=0;gz.roarAt=0;
+   gzLoadAudio();
+  }
+  return;
+ }
+ var target=GZ_WAY[Math.min(gz.wi,GZ_WAY.length-1)];
+ var dx=target[0]-gz.x,dy=target[1]-gz.y,d=Math.hypot(dx,dy);
+ if(d<0.2){
+  gz.wi++;
+  if(gz.wi>=GZ_WAY.length){
+   gz.mode="absent";gz.nextIn=150+rnd()*180;
+   gzStopAudio();
+   return;
+  }
+  return;
+ }
+ var speed=gz.mode==="approach"?2.1:0.62;
+ gz.x+=dx/d*Math.min(speed*dt,d);
+ gz.y+=dy/d*Math.min(speed*dt,d);
+ gz.phase+=dt*(gz.mode==="approach"?7.5:5.2);
+ var a=proj(gz.x,gz.y,0),b=proj(gz.x+dx/d,gz.y+dy/d,0);
+ gz.ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
+ gz.flip=(b[0]-a[0])<0;
+ if(gz.mode==="approach"){
+  gz.roarAt-=dt;
+  var prog=Math.max(0,Math.min(1,(gz.x+6)/26));
+  if(gz.roarAt<=0){gzRoar(0.06+0.5*prog);gz.roarAt=5.5;}
+  if(gz.x>=20.5){gz.mode="walk";gzRoar(0.6);gzTheme(true);}
+ }else if(gz.mode==="walk"&&gz.x>=56){
+  gzTheme(false);gz.mode="leave";
+ }
+}
+function drawGodzilla(dt){
+ gzUpdate(dt);
+ if(gz.mode==="absent")return;
+ var base=proj(gz.x,gz.y,elevAt(gz.x,gz.y));
+ var px=Math.max(1.6,TW()*(viewMode==="top"?0.145:0.095));
+ var wpx=36*px,hpx=30*px;
+ var bob=Math.abs(Math.sin(gz.phase))*px*0.7;
+ ctx.save();
+ ctx.fillStyle="rgba(0,0,0,.28)";
+ ctx.beginPath();
+ ctx.ellipse(base[0],base[1],wpx*0.34,px*2.2,0,0,7);
+ ctx.fill();
+ ctx.translate(base[0],base[1]-bob);
+ if(viewMode==="top")ctx.rotate(gz.ang);
+ else if(gz.flip)ctx.scale(-1,1);
+ var frame=Math.floor(gz.phase/Math.PI)%2;
+ for(var ry=0;ry<30;ry++){
+  var row=(frame&&ry>=23)?GZ_LEGS2[ry-23]:GZ_ROWS[ry];
+  for(var rx=0;rx<row.length;rx++){
+   var c=row[rx];if(c===".")continue;
+   ctx.fillStyle=GZ_PAL[c]||"#3d5a4a";
+   ctx.fillRect(-wpx/2+rx*px,-hpx+ry*px,px+0.6,px+0.6);
+  }
+ }
+ ctx.restore();
+ if(cam.zoom>0.32&&gz.mode!=="approach")
+  drawLabel(gz.x,viewMode==="top"?gz.y-2.4:gz.y,elevAt(gz.x,gz.y)+86,"ゴジラ");
+}
 /* v5.34: no flat fill -- deterministic dither grain over the
    whole scene, as a palette screen would leave it. */
 var grainPat=null;
@@ -967,7 +1175,7 @@ function drawCity(dt){
   else if(a.tree&&a.t==="grass")drawTree(o[1],o[2],a.tree,0.85);
  });
  drawStationFront();
- drawCars(dt);drawTrain(dt);
+ drawCars(dt);drawTrain(dt);drawGodzilla(dt);
  if(cam.zoom>0.32){
   drawLabel(36.5,30.2,elevAt(36.5,30.2)+6,"芸大通り");
   drawLabel(34.5,29.2,elevAt(34.5,29.2)+10,"さくら坂");
@@ -1115,15 +1323,15 @@ function centerCam(){
 window.openSimCity=function(){
  root.classList.add("open");document.body.style.overflow="hidden";
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="none"; /* v5.28 (Shoma): no version badge at SimCity bottom-right */
- resize();if(!cam.ox&&!cam.oy)centerCam();
- msg=msg||"取手駅東口。区画を指定して街を育てよう";
+ resize();if(!cam.ox&&!cam.oy)centerCam();gzEnsureCtx();gzLoadAudio();
+ msg=msg||"取手駅東口の街。建物をタップすると中が見える";
  syncTools();updateStatus();lastT=performance.now();
  cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);
 };
 function closeSimCity(){
  root.classList.remove("open");document.body.style.overflow="";
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="";
- cancelAnimationFrame(raf);save();
+ cancelAnimationFrame(raf);gzStopAudio();save();
 }
 document.getElementById("scClose").addEventListener("click",closeSimCity);
 document.getElementById("scBack").addEventListener("click",function(){
@@ -1200,7 +1408,7 @@ canvas.addEventListener("wheel",function(e){
 window.HVSimCity={open:window.openSimCity,close:closeSimCity,
  getState:function(){var c=counts();return {funds:funds,year:year,month:month,
   pop:c.pop,jobs:c.jobs,buildings:c.buildings,demand:demand,tool:tool,
-  interior:interior?interior.b.name:null};},
+  interior:interior?interior.b.name:null,godzilla:{x:+gz.x.toFixed(2),y:+gz.y.toFixed(2),mode:gz.mode,nextIn:Math.round(gz.nextIn)}};},
  applyAt:function(x,y,t){if(t)tool=t;applyTool(x,y);return window.HVSimCity.getState();},
  tick:function(){tickMonth();return window.HVSimCity.getState();}};
 syncTools();updateStatus();

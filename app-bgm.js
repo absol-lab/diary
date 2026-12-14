@@ -165,6 +165,18 @@
   } catch (e) {}
   function currentId() { return zone === "home" ? homeId : awayId; }
   var on = false, loadingId = null, listOpen = false;
+  /* v5.41 (Shoma 2026-12-14 23:42: switching music froze the map
+     and every settings control). Root causes, all leftovers:
+     the track panel stayed open over the screen until the new
+     track finished loading (seconds, from Drive); the multi-MB
+     base64 decode + localStorage cache write ran synchronously
+     on the main thread; and if the load failed, "on" stayed true
+     with nothing playing, so EVERY later tap re-ran the whole
+     fetch+decode and froze the screen again. Fixes below: panel
+     closes the moment a track is tapped, decode is async/chunked,
+     cache write is deferred, a failed switch reverts to the
+     track that was playing, and tap-retry has a cooldown. */
+  var loadPromise = null, lastFailAt = 0, lastFailId = null;
   var players = {}; /* id -> {audio, gain, routed, level, promise} */
   var bgmCtx = null, bgmEraInput = null;
   var fadeTimer = null, fadeGen = 0;
@@ -307,6 +319,7 @@
     } catch (e) { return false; }
   }
   function applyLevel(p) {
+    if (!p || !p.audio) return; /* still loading: nothing to set yet */
     if (p.routed && p.gain) p.gain.gain.value = p.level;
     else p.audio.volume = Math.min(1, Math.max(0, p.level));
   }
@@ -327,7 +340,7 @@
         var target = (id in targets) ? targets[id] : 0;
         p.level = starts[id] + (target - starts[id]) * e;
         applyLevel(p);
-        if (k >= 1 && target === 0 && !p.audio.paused) p.audio.pause();
+        if (k >= 1 && target === 0 && p.audio && !p.audio.paused) p.audio.pause();
       });
       if (k >= 1 && fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
     }
@@ -337,10 +350,30 @@
 
   /* ---------- track loading ---------- */
   function b64ToUrl(b64) {
-    var bin = atob(b64);
-    var bytes = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
+    /* Async decode: a track is 1.7-3.7MB of base64; atob + a
+       per-byte loop blocked the main thread (map/settings froze).
+       fetch() on a data: URL decodes off the critical path;
+       chunked fallback yields between slices. */
+    if (window.fetch) {
+      return fetch("data:audio/mpeg;base64," + b64)
+        .then(function (r) { return r.blob(); })
+        .then(function (b) { return URL.createObjectURL(b); })
+        .catch(function () { return b64ToUrlChunked(b64); });
+    }
+    return b64ToUrlChunked(b64);
+  }
+  function b64ToUrlChunked(b64) {
+    return new Promise(function (resolve, reject) {
+      var bin;
+      try { bin = atob(b64); } catch (e) { reject(e); return; }
+      var bytes = new Uint8Array(bin.length), i = 0;
+      (function slice() {
+        var end = Math.min(bin.length, i + 262144);
+        for (; i < end; i++) bytes[i] = bin.charCodeAt(i);
+        if (i < bin.length) { setTimeout(slice, 0); return; }
+        resolve(URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" })));
+      })();
+    });
   }
   function loadDanube() {
     return (window.HV_BGM_B64
@@ -362,12 +395,19 @@
       return Promise.reject(new Error("中継が未設定で曲を取りに行けない"));
     }
     return relayCall("get", track.file).then(function (got) {
-      var b64 = JSON.parse(got.content).b64;
+      /* Extract b64 without JSON.parse over megabytes. */
+      var c = got.content || "", m = c.indexOf('"b64"');
+      var q1 = m >= 0 ? c.indexOf('"', c.indexOf(":", m) + 1) : -1;
+      var q2 = q1 >= 0 ? c.indexOf('"', q1 + 1) : -1;
+      var b64 = (q1 >= 0 && q2 > q1) ? c.slice(q1 + 1, q2) : null;
+      if (!b64) { try { b64 = JSON.parse(c).b64; } catch (e) {} }
       if (!b64) throw new Error("曲データが空");
-      /* Cache is best-effort: each track is ~1.7-3.7MB of base64 and
-         localStorage may refuse once several are kept; then the track
-         is simply fetched again next time. */
-      try { localStorage.setItem(track.cacheKey, b64); } catch (e) {}
+      /* Cache write deferred off the switch path: writing ~3MB to
+         localStorage synchronously froze the screen, and quota
+         refusals are fine (refetch next time). */
+      setTimeout(function () {
+        try { localStorage.setItem(track.cacheKey, b64); } catch (e) {}
+      }, 1500);
       return b64ToUrl(b64);
     });
   }
@@ -390,8 +430,9 @@
   function startTrack(id, fadeMs) {
     ensureCtx(); /* synchronous when called from a tap */
     if (!canPlay()) return Promise.resolve(state());
+    if (loadingId === id && loadPromise) return loadPromise;
     loadingId = id; sync();
-    return ensurePlayer(id).then(function (p) {
+    loadPromise = ensurePlayer(id).then(function (p) {
       if (!canPlay()) { loadingId = null; sync(); return state(); }
       ensureCtx();
       return resumeCtx().then(function () {
@@ -407,12 +448,17 @@
         });
       });
     }).catch(function (e) {
-      loadingId = null; sync();
+      loadingId = null; lastFailAt = Date.now(); lastFailId = id; sync();
       throw e;
     });
+    loadPromise.then(function () { loadPromise = null; },
+                     function () { loadPromise = null; });
+    return loadPromise;
   }
   function selectTrack(id, forZone) {
     forZone = (forZone === "away" || forZone === "home") ? forZone : zone;
+    var prevId = forZone === "home" ? homeId : awayId;
+    setList(false); /* never leave the panel over the screen while loading */
     if (forZone === "home") homeId = id; else awayId = id;
     try { localStorage.setItem(forZone === "home" ? LS_TRACK : LS_TRACK_AWAY, id); } catch (e) {}
     stopped[forZone] = false;
@@ -423,13 +469,17 @@
     }
     on = true;
     ensureCtx();
-    noteEl.textContent = "読み込み中…";
     sync();
     return startTrack(id, FADE_MS).then(function (st) {
       noteEl.textContent = "";
-      setList(false);
       return st;
     }).catch(function (e) {
+      /* Revert to the track that was playing: leaving the failed
+         id current made every later tap retry the whole load. */
+      if (forZone === "home") homeId = prevId; else awayId = prevId;
+      try { localStorage.setItem(forZone === "home" ? LS_TRACK : LS_TRACK_AWAY, prevId); } catch (e2) {}
+      var pp = players[prevId];
+      on = !!(pp && pp.audio && !pp.audio.paused);
       noteEl.textContent = "再生できなかった：" + ((e && e.message) || e);
       sync();
       return state();
@@ -456,6 +506,10 @@
       sync();
       return Promise.resolve(state());
     }
+    if (loadingId) return Promise.resolve(state());
+    if (lastFailId === currentId() && Date.now() - lastFailAt < 20000) {
+      return Promise.resolve(state()); /* no refetch freeze on every tap */
+    }
     on = true;
     return startTrack(currentId(), 900).catch(function () {
       /* autoplay blocked: stay "on" so the first tap retries */
@@ -470,7 +524,7 @@
     return startBgm();
   }
   function state() {
-    var p = players[currentId];
+    var p = players[currentId()];
     var t = trackOf(currentId());
     return { on: on, loading: !!loadingId, loadingId: loadingId,
       track: currentId(), zone: zone, homeTrack: homeId, awayTrack: awayId,
@@ -491,6 +545,14 @@
       return { id: t.id, title: t.title, sub: t.sub || "", author: t.author }; }); },
     selectTrack: selectTrack, stopZone: stopBgm,
     openList: function () { setList(true); },
+    /* v5.41 Godzilla: duck BGM while his theme plays, restore after.
+       No timers left behind: fadeTo clears its own interval. */
+    duckForGodzilla: function (duck) {
+      if (duck) { fadeTo({}, 1500); return; }
+      if (on && canPlay()) {
+        startTrack(currentId(), 1800).catch(function () { sync(); });
+      }
+    },
     setWorldVisible: function (v) { setWorldVisible(v); },
     setVolume: function (v) {
       var g = Math.min(1, Math.max(0, +v || 0));
