@@ -181,10 +181,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
            Babylon and with them the pan, so the free camera
            could not move its target at all. Spacing change
            zooms (above); centre movement pans the target,
-           both at once. Grab-the-world: fingers right =
-           furniture right, so the target moves opposite the
-           screen-right vector; fingers down = furniture
-           down, target moves away along the ground forward.
+           both at once. v5.20 (Shoma 2026-12-14 19:54:
+           rotation is ideal, movement is all reversed):
+           the viewpoint/target moves the way the fingers
+           move -- fingers right = target right along the
+           screen-right vector; fingers down = target back
+           toward the camera along the ground forward.
+           Rotation (one finger) and pinch zoom unchanged.
            Scale is 1:1 at the target depth. Walls do not
            block it (v5.11 pass-through); sanitizeCamera
            keeps the target on site. */
@@ -204,8 +207,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             var scale = 2 * camera.radius *
               Math.tan((camera.fov || 0.8) / 2) /
               Math.max(200, canvas.clientHeight || 600);
-            camera.target.x += (-rx * dcx + gx * dcy) * scale;
-            camera.target.z += (-rz * dcx + gz * dcy) * scale;
+            camera.target.x += (rx * dcx - gx * dcy) * scale;
+            camera.target.z += (rz * dcx - gz * dcy) * scale;
             camera.target.x = Math.max(-23, Math.min(13, camera.target.x));
             camera.target.z = Math.max(-9, Math.min(26, camera.target.z));
             camera.inertialPanningX = 0; camera.inertialPanningY = 0;
