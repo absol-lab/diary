@@ -1406,6 +1406,8 @@ canvas.addEventListener("wheel",function(e){
  cam.zoom=nz;
 },{passive:false});
 window.HVSimCity={open:window.openSimCity,close:closeSimCity,
+ summonGodzilla:function(){gzEnsureCtx();gzLoadAudio();
+  if(gz.mode==="absent")gz.nextIn=Math.min(gz.nextIn,0.1);},
  getState:function(){var c=counts();return {funds:funds,year:year,month:month,
   pop:c.pop,jobs:c.jobs,buildings:c.buildings,demand:demand,tool:tool,
   interior:interior?interior.b.name:null,godzilla:{x:+gz.x.toFixed(2),y:+gz.y.toFixed(2),mode:gz.mode,nextIn:Math.round(gz.nextIn)}};},

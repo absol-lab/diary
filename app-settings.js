@@ -4,9 +4,8 @@
 function applyAppearance(){
   document.body.dataset.theme='sumi'; /* v5.40: theme-colour change removed (Shoma 22:51); fixed */
   document.body.dataset.fontsize=DB.settings.fontSize;
-  document.body.dataset.fontfamily=DB.settings.fontFamily;
+  document.body.dataset.fontfamily='dot'; /* v5.45: font fixed (Shoma 00:42); saved value ignored */
   document.body.style.fontFamily='"DotGothic16","MS PGothic","Hiragino Kaku Gothic ProN",sans-serif'; /* v5.18: dot everywhere (Shoma 16:33); font picker previews keep their own faces */
-  ensureFontLoaded(fontFamById(DB.settings.fontFamily));
   document.body.style.setProperty('--lh', lineHeightById(DB.settings.lineHeight).val);
   const tc=document.querySelector('meta[name="theme-color"]');
   if(tc) tc.setAttribute('content', '#008080');
@@ -22,6 +21,7 @@ const SICON = {
   leading: '<img class="pxicon" style="width:26px;height:26px" src="data:image/png;base64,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" alt="" aria-hidden="true">'
 };
 let settingsPanel=null;
+function setMannerMode(on){ if(window.HVSetMannerMode) HVSetMannerMode(on); renderSettingsPanel(); }
 function sizeName(){ return ({small:'小',standard:'標準',large:'大',xlarge:'特大'})[DB.settings.fontSize]||'標準'; }
 function famName(){ return fontFamById(DB.settings.fontFamily).name; }
 function lhName(){ return lineHeightById(DB.settings.lineHeight).name; }
@@ -99,7 +99,6 @@ function renderSettingsMain(){
     '<button class="pillrow" onclick="openSettingsPanel(\'drive\')"><span class="ic">'+SICON.cloud+'</span><span class="lb">Google Drive 同期</span><span style="color:var(--muted)">'+esc(driveVal())+'</span><span class="chev">›</span></button>'+
     '<div class="groupcard">'+
       srow(SICON.aaBig, '文字設定', sizeName(), "openSettingsPanel('text')")+
-      srow(SICON.aa, 'フォントスタイル', famName(), "openSettingsPanel('font')")+
       srow(SICON.leading, '行間', lhName(), "openSettingsPanel('leading')")+
     '</div>'+
     '<div class="groupcard">'+
@@ -168,16 +167,7 @@ function renderSettingsPanel(){
     const sizes=[['small','小'],['standard','標準'],['large','大'],['xlarge','特大']];
     $('fontsizeseg').innerHTML = sizes.map(s=>'<button class="seg'+(DB.settings.fontSize===s[0]?' on':'')+'" onclick="setFontSize(\''+s[0]+'\')">'+s[1]+'</button>').join('');
   }
-  else if(settingsPanel==='font'){
-    const cats=[]; FONTFAMS.forEach(f=>{ if(!cats.includes(f.cat)) cats.push(f.cat); });
-    let fhtml='';
-    cats.forEach(c=>{
-      fhtml+='<div class="taglabel" style="margin:16px 4px 8px">'+esc(c)+'</div><div class="groupcard" style="margin-bottom:6px">'+
-        FONTFAMS.filter(f=>f.cat===c).map(f=>'<button class="srow" onclick="setFontFamily(\''+f.id+'\')"><span class="lb" style="font-family:'+f.stack.replace(/"/g,'&quot;')+'">'+esc(f.name)+'</span>'+(DB.settings.fontFamily===f.id?'<span style="color:var(--accent); font-size:19px">✓</span>':'')+'</button>').join('')+'</div>';
-    });
-    p.innerHTML = panelShell('フォントスタイル', fhtml+'<div class="note">オフラインでは端末の明朝／ゴシックで表示されます。</div>');
-    ensureAllFontsLoaded();
-  }
+  else if(settingsPanel==='font'){ settingsPanel=null; renderSettings(); return; }
   else if(settingsPanel==='leading'){
     p.innerHTML = panelShell('行間', '<div class="setbox"><div class="setlabel">本文の行間</div><div class="segrow" id="lhseg"></div></div>');
     $('lhseg').innerHTML = LINEHEIGHTS.map(l=>'<button class="seg'+(DB.settings.lineHeight===l.id?' on':'')+'" onclick="setLineHeight(\''+l.id+'\')">'+l.name+'</button>').join('');
@@ -191,6 +181,10 @@ function renderSettingsPanel(){
       '<div class="setbox"><div class="setlabel">サウンド</div><div class="segrow">' +
       '<button class="seg' + (soundOn ? ' on' : '') + '" onclick="setSoundOn(true)">オン</button>' +
       '<button class="seg' + (!soundOn ? ' on' : '') + '" onclick="setSoundOn(false)">オフ</button></div>' +
+      '<div class="setlabel" style="margin-top:18px">マナーモードでも音を出す</div><div class="segrow">' +
+      '<button class="seg' + (window.HVMannerMode && HVMannerMode() ? ' on' : '') + '" onclick="setMannerMode(true)">オン</button>' +
+      '<button class="seg' + (window.HVMannerMode && HVMannerMode() ? '' : ' on') + '" onclick="setMannerMode(false)">オフ</button></div>' +
+      '<div class="note">オンにすると、iPhoneのサイレントスイッチが入っていても音が出る（その代わり他のアプリの音楽は止まる）。オフはサイレントスイッチを尊重して、他のアプリの音楽も止めない。</div>' +
        '<div class="setlabel" style="margin-top:18px">BGM音量 <span id="bgmvolval">' + bpct + '%</span></div>' +
       '<input type="range" min="0" max="100" step="5" value="' + bpct + '" oninput="setBgmVol(this.value)" style="width:100%; accent-color:var(--accent)">' +
       '<div class="setlabel" style="margin-top:18px">音質（くぐもり） <span id="eraqualval">' + Math.round(window.HVEraQuality ? window.HVEraQuality() : 50) + '</span></div>' +

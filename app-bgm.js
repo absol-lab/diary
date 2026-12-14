@@ -63,8 +63,12 @@
    The Swan (Saint-Saens, archive.org Carnival of the Animals /
    Bernstein item -- not the Ray Chen recording Shoma linked);
    August 10 (Julie Doiron, free YouTube upload; Bandcamp is paid
-   and was not used). Over the Rainbow (Instrumental) deferred
-   to v5.41: separation still running when v5.40 was cut.
+   and was not used).
+   v5.42 (Shoma 2026-12-15): Over the Rainbow (Instrumental)
+   (Judy Garland, audio.com mia-lucarelli
+   judy-garland-somewhere-over-the-rainbow-lyrics-1, vocals
+   removed by source separation; damplow-bgm-over-the-rainbow-
+   instrumental.json in Drive, same Drive-only rule).
    Home and non-home screens now have separate track choices
    (settings -> BGM); leaving home crossfades instead of stopping.
    v5.36 (Shoma 2026-12-14): music switch button in the camera bar.
@@ -140,6 +144,10 @@
     { id: "august-10", title: "August 10", author: "Julie Doiron",
       source: "youtube (free upload)", license: "none (not stated)",
       file: "damplow-bgm-august-10.json", cacheKey: "damplow.bgmB64.august-10" },
+    { id: "over-the-rainbow-instrumental", title: "Over the Rainbow", sub: "Instrumental",
+      author: "Judy Garland", source: "audio.com", license: "none (not stated)",
+      file: "damplow-bgm-over-the-rainbow-instrumental.json",
+      cacheKey: "damplow.bgmB64.over-the-rainbow-instrumental" },
   ];
   /* v5.40: home / non-home zones (Shoma 22:56-23:04). Home choice
      keeps the old key; away has its own. One-time v5.40 placement:
@@ -280,7 +288,7 @@
     /* Called synchronously inside tap handlers so the context is
        created/resumed within the user gesture (iOS only lets it run
        then). Safe to call repeatedly. */
-    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+    if (window.HVApplyAudioSession) window.HVApplyAudioSession();
     if (!bgmCtx) {
       try {
         bgmCtx = window.HVEraContext();
@@ -577,10 +585,14 @@
     var next = vis ? "home" : "away";
     if (!vis) setList(false);
     if (next === zone) { resumeBgm(); return; }
+    var prevId = currentId();
     zone = next;
-    if (stopped[zone]) { on = false; fadeTo({}, 700); sync(); return; }
+    /* v5.45 (Shoma 00:43): home <-> away cuts instantly, no
+       crossfade. Track-list changes keep their crossfade. */
+    if (stopped[zone]) { on = false; fadeTo({}, 0); sync(); return; }
     on = true;
-    startTrack(currentId(), FADE_MS).catch(function () { sync(); });
+    if (currentId() !== prevId) fadeTo({}, 0);
+    startTrack(currentId(), 0).catch(function () { sync(); });
     sync();
   }
   document.addEventListener("visibilitychange", function () {

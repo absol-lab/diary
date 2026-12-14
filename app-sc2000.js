@@ -1,0 +1,329 @@
+/* Damplow v5.45 (Shoma 2026-12-15 00:35-00:43): SimCity 2000
+   format -- menu strip + place/date/funds strip on the map,
+   Video Player window (The Shining car scene, clip lives only
+   in Drive), icon-only world toolbar with the sliders tucked
+   behind an icon. No fakes: every menu item and button works. */
+(function () {
+  "use strict";
+  var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun",
+                "Jul","Aug","Sep","Oct","Nov","Dec"];
+  function el(tag, cls, html) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html != null) e.innerHTML = html;
+    return e;
+  }
+  function msg(t) {
+    var m = document.getElementById("scMsg");
+    if (m) m.textContent = t;
+  }
+
+  /* ---------- Video Player window ---------- */
+  var vp = null, vpVideo = null, vpSeek = null, vpTime = null,
+      vpLoaded = false, vpLoading = false, vpDucked = false;
+  function fmtT(s) {
+    s = Math.max(0, Math.floor(s || 0));
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    return p(Math.floor(s / 3600)) + ":" + p(Math.floor(s / 60) % 60) +
+           ":" + p(s % 60);
+  }
+  function vpDuck(on) {
+    if (on === vpDucked) return;
+    vpDucked = on;
+    if (window.HVBGM && HVBGM.duckForGodzilla) HVBGM.duckForGodzilla(on);
+  }
+  function vpLoad() {
+    if (vpLoaded || vpLoading) return;
+    vpLoading = true;
+    var cached = null;
+    try { cached = localStorage.getItem("damplow.videoShiningB64"); } catch (e) {}
+    var got = cached ? Promise.resolve(cached)
+      : (typeof relayCall === "function" && relayReady()
+          ? relayCall("get", "damplow-video-shining-car.json").then(function (g) {
+              var c = g.content || "", m = c.indexOf('"b64"');
+              var q1 = m >= 0 ? c.indexOf('"', c.indexOf(":", m) + 1) : -1;
+              var q2 = q1 >= 0 ? c.indexOf('"', q1 + 1) : -1;
+              var b64 = (q1 >= 0 && q2 > q1) ? c.slice(q1 + 1, q2) : null;
+              if (!b64) throw new Error("empty");
+              setTimeout(function () {
+                try { localStorage.setItem("damplow.videoShiningB64", b64); } catch (e) {}
+              }, 800);
+              return b64;
+            })
+          : Promise.reject(new Error("relay")));
+    got.then(function (b64) {
+      return fetch("data:video/mp4;base64," + b64)
+        .then(function (r) { return r.blob(); })
+        .then(function (b) { return URL.createObjectURL(b); });
+    }).then(function (url) {
+      vpVideo.src = url; vpLoaded = true; vpLoading = false;
+    }).catch(function () {
+      vpLoading = false;
+      if (vpTime) vpTime.textContent = "ERROR";
+    });
+  }
+  function buildVideoPlayer() {
+    if (vp) return vp;
+    vp = el("div", "hv-vp");
+    vp.id = "hvVideoWin";
+    vp.setAttribute("role", "dialog");
+    vp.setAttribute("aria-label", "Video Player");
+    vp.innerHTML =
+      '<div class="hv-vp-titlebar">' +
+        '<span class="hv-vp-x" aria-hidden="true">×</span>' +
+        '<span class="hv-vp-title">Video Player</span>' +
+        '<button type="button" class="hv-vp-tbtn" data-vp="min" aria-label="最小化">_</button>' +
+        '<button type="button" class="hv-vp-tbtn" data-vp="max" aria-label="最大化">□</button>' +
+        '<button type="button" class="hv-vp-tbtn" data-vp="close" aria-label="閉じる">×</button>' +
+      '</div>' +
+      '<div class="hv-vp-body">' +
+        '<div class="hv-vp-main">' +
+          '<video class="hv-vp-video" playsinline preload="auto"></video>' +
+          '<div class="hv-vp-side">' +
+            '<button type="button" class="hv-vp-sbtn" data-vp="open" aria-label="開く" title="開く">' +
+              '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" fill="#e8d878" stroke="#333"/></svg></button>' +
+            '<button type="button" class="hv-vp-sbtn" data-vp="info" aria-label="情報" title="情報">' +
+              '<svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" fill="#fff" stroke="#333"/><path d="M9 8h6M9 12h6M9 16h4" stroke="#36c" stroke-width="1.6"/></svg></button>' +
+            '<button type="button" class="hv-vp-sbtn" data-vp="mute" aria-label="音" title="音">' +
+              '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" fill="#444"/><path d="M16 9q3 3 0 6M18.5 6.5q5 5.5 0 11" stroke="#2a2" fill="none" stroke-width="1.8"/></svg></button>' +
+            '<button type="button" class="hv-vp-sbtn" data-vp="full" aria-label="全画面" title="全画面">' +
+              '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="#333" stroke-width="2.2" fill="none"/></svg></button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="hv-vp-seekrow">' +
+          '<input class="hv-vp-seek" type="range" min="0" max="1000" value="0" aria-label="シーク">' +
+          '<span class="hv-vp-time">00:00:00 / 00:00:00</span>' +
+        '</div>' +
+        '<div class="hv-vp-btns">' +
+          '<button type="button" class="hv-vp-btn" data-vp="stop" aria-label="停止">■</button>' +
+          '<button type="button" class="hv-vp-btn" data-vp="back" aria-label="10秒戻る">◀◀</button>' +
+          '<button type="button" class="hv-vp-btn" data-vp="play" aria-label="再生">▶</button>' +
+          '<button type="button" class="hv-vp-btn" data-vp="pause" aria-label="一時停止">❚❚</button>' +
+          '<button type="button" class="hv-vp-btn" data-vp="fwd" aria-label="10秒進む">▶▶</button>' +
+          '<button type="button" class="hv-vp-btn" data-vp="prev" aria-label="頭へ">|◀</button>' +
+          '<button type="button" class="hv-vp-btn" data-vp="next" aria-label="終わりへ">▶|</button>' +
+        '</div>' +
+        '<div class="hv-vp-note" style="display:none"></div>' +
+      '</div>';
+    vp.style.display = "none";
+    document.body.appendChild(vp);
+    vpVideo = vp.querySelector(".hv-vp-video");
+    vpSeek = vp.querySelector(".hv-vp-seek");
+    vpTime = vp.querySelector(".hv-vp-time");
+    var note = vp.querySelector(".hv-vp-note");
+    function syncTime() {
+      var d = vpVideo.duration || 0, t = vpVideo.currentTime || 0;
+      vpTime.textContent = fmtT(t) + " / " + fmtT(d);
+      if (d > 0 && document.activeElement !== vpSeek)
+        vpSeek.value = String(Math.round(t / d * 1000));
+    }
+    vpVideo.addEventListener("timeupdate", syncTime);
+    vpVideo.addEventListener("loadedmetadata", syncTime);
+    vpVideo.addEventListener("play", function () { vpDuck(true); });
+    vpVideo.addEventListener("pause", function () { vpDuck(false); });
+    vpVideo.addEventListener("ended", function () { vpDuck(false); syncTime(); });
+    vpSeek.addEventListener("input", function () {
+      var d = vpVideo.duration || 0;
+      if (d > 0) vpVideo.currentTime = d * (+vpSeek.value) / 1000;
+    });
+    vp.addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("[data-vp]") : null;
+      if (!b) return;
+      var act = b.getAttribute("data-vp");
+      if (act === "close") closeVideoPlayer();
+      else if (act === "min") {
+        var body = vp.querySelector(".hv-vp-body");
+        body.style.display = body.style.display === "none" ? "" : "none";
+      } else if (act === "max") vp.classList.toggle("hv-vp-wide");
+      else if (act === "play") { vpLoad(); var p = vpVideo.play(); if (p && p.catch) p.catch(function () {}); }
+      else if (act === "pause") vpVideo.pause();
+      else if (act === "stop") { vpVideo.pause(); try { vpVideo.currentTime = 0; } catch (err) {} syncTime(); }
+      else if (act === "back") vpVideo.currentTime = Math.max(0, vpVideo.currentTime - 10);
+      else if (act === "fwd") vpVideo.currentTime = Math.min(vpVideo.duration || 0, vpVideo.currentTime + 10);
+      else if (act === "prev") vpVideo.currentTime = 0;
+      else if (act === "next") vpVideo.currentTime = Math.max(0, (vpVideo.duration || 0) - 0.1);
+      else if (act === "mute") {
+        vpVideo.muted = !vpVideo.muted;
+        b.classList.toggle("on", vpVideo.muted);
+      } else if (act === "full") {
+        if (vpVideo.requestFullscreen) vpVideo.requestFullscreen().catch(function () {});
+        else if (vpVideo.webkitEnterFullscreen) vpVideo.webkitEnterFullscreen();
+      } else if (act === "open") { vpLoad(); var p2 = vpVideo.play(); if (p2 && p2.catch) p2.catch(function () {}); }
+      else if (act === "info") {
+        note.style.display = note.style.display === "none" ? "" : "none";
+        note.textContent = "The Shining (1980) — 車のシーン";
+      }
+    });
+    /* drag by the title bar */
+    var bar = vp.querySelector(".hv-vp-titlebar");
+    var drag = null;
+    bar.addEventListener("pointerdown", function (e) {
+      if (e.target.closest && e.target.closest("button")) return;
+      var r = vp.getBoundingClientRect();
+      drag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
+      vp.style.left = r.left + "px"; vp.style.top = r.top + "px";
+      vp.style.transform = "none";
+      try { bar.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    bar.addEventListener("pointermove", function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      vp.style.left = Math.max(0, Math.min(innerWidth - 60, e.clientX - drag.dx)) + "px";
+      vp.style.top = Math.max(0, Math.min(innerHeight - 40, e.clientY - drag.dy)) + "px";
+    });
+    function endDrag(e) { if (drag && e.pointerId === drag.id) drag = null; }
+    bar.addEventListener("pointerup", endDrag);
+    bar.addEventListener("pointercancel", endDrag);
+    return vp;
+  }
+  function openVideoPlayer() {
+    buildVideoPlayer();
+    vp.style.display = "";
+    vpLoad();
+  }
+  function closeVideoPlayer() {
+    if (!vp) return;
+    /* Leftover check: no sound, no timer survives closing. */
+    if (vpVideo) {
+      vpVideo.pause();
+      try { vpVideo.currentTime = 0; } catch (e) {}
+    }
+    vpDuck(false);
+    vp.style.display = "none";
+  }
+  window.HVVideoPlayer = {
+    open: openVideoPlayer, close: closeVideoPlayer,
+    toggle: function () {
+      buildVideoPlayer();
+      if (vp.style.display === "none") openVideoPlayer();
+      else closeVideoPlayer();
+    },
+    isOpen: function () { return !!vp && vp.style.display !== "none"; }
+  };
+
+  /* ---------- map menu strip + info strip ---------- */
+  function updateInfoStrip() {
+    var s = document.getElementById("scInfoRight");
+    if (!s) return;
+    var d = new Date();
+    var funds = 0;
+    try { funds = window.HVSimCity.getState().funds; } catch (e) {}
+    s.textContent = MONTHS[d.getMonth()] + " " + d.getFullYear() +
+      " (Toride) ¥" + (funds * 10000).toLocaleString("en-US");
+  }
+  function buildMenuStrip() {
+    var root = document.getElementById("simCity");
+    if (!root || document.getElementById("scMenuBar")) return;
+    var titlebar = root.querySelector(".sc-titlebar");
+    var menu = el("div", "sc-menubar");
+    menu.id = "scMenuBar";
+    var items = [
+      ["File", function () {
+        if (typeof syncNow === "function") { syncNow("manual"); msg("同期してる"); }
+        else msg("同期の準備ができていない");
+      }],
+      ["Speed", function () {
+        var btns = document.querySelectorAll("#scTools .sc-tool");
+        for (var i = 0; i < btns.length; i++) {
+          if (btns[i].textContent.indexOf("速度") === 0) { btns[i].click(); break; }
+        }
+        updateInfoStrip();
+      }],
+      ["Options", function () {
+        if (window.HVSimCity) HVSimCity.close();
+        if (typeof showView === "function") showView("settings");
+      }],
+      ["Disasters", function () {
+        if (window.HVSimCity && HVSimCity.summonGodzilla) {
+          HVSimCity.summonGodzilla();
+          msg("遠くで何か聞こえる");
+        }
+      }],
+      ["Windows", function () { window.HVVideoPlayer.toggle(); }],
+      ["Newspaper", function () {
+        if (window.HVSimCity) HVSimCity.close();
+        if (typeof openNotices === "function") openNotices();
+      }]
+    ];
+    items.forEach(function (it) {
+      var b = el("button", "sc-menu-item", it[0]);
+      b.type = "button";
+      b.addEventListener("click", it[1]);
+      menu.appendChild(b);
+    });
+    var info = el("div", "sc-infostrip");
+    info.innerHTML =
+      '<span class="sc-info-place">TORIDE</span>' +
+      '<span class="sc-info-cloud" aria-hidden="true">' +
+        '<svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 01-.6-7.95A5.5 5.5 0 0117.3 8.6 4.2 4.2 0 0117 18z" fill="#e8f2f8" stroke="#5a7a8a"/></svg>' +
+      '</span>' +
+      '<span class="sc-info-right" id="scInfoRight"></span>';
+    if (titlebar && titlebar.nextSibling) {
+      root.insertBefore(menu, titlebar.nextSibling);
+      root.insertBefore(info, menu.nextSibling);
+    } else {
+      root.insertBefore(info, root.firstChild);
+      root.insertBefore(menu, root.firstChild);
+    }
+    updateInfoStrip();
+    /* refresh the funds figure whenever the map opens */
+    var origOpen = window.openSimCity;
+    if (origOpen && !origOpen._sc2000) {
+      var wrapped = function () { origOpen(); updateInfoStrip(); };
+      wrapped._sc2000 = true;
+      window.openSimCity = wrapped;
+      if (window.HVSimCity) HVSimCity.open = wrapped;
+    }
+  }
+
+  /* ---------- world toolbar: icons only, sliders tucked away ---------- */
+  var ICONS = {
+    camera: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" fill="#8a8a8a" stroke="#222"/><circle cx="12" cy="13.5" r="4" fill="#cfe8f8" stroke="#222"/><rect x="8" y="4" width="8" height="3" fill="#666" stroke="#222"/></svg>',
+    info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#e8f2f8" stroke="#36c"/><rect x="11" y="10" width="2.4" height="7" fill="#36c"/><rect x="11" y="6" width="2.4" height="2.4" fill="#36c"/></svg>',
+    sliders: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 12h4M12 12h8M4 17h12M20 17h0" stroke="#333" stroke-width="2"/><rect x="14" y="4.5" width="4" height="5" fill="#c0c0c0" stroke="#222"/><rect x="8" y="9.5" width="4" height="5" fill="#c0c0c0" stroke="#222"/><rect x="16" y="14.5" width="4" height="5" fill="#c0c0c0" stroke="#222"/></svg>',
+    video: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" fill="#222" stroke="#000"/><path d="M10 8.5v7l6-3.5z" fill="#e8e8e8"/></svg>'
+  };
+  function buildToolbar() {
+    var tabs = document.querySelectorAll(".hv-lower-tab");
+    tabs.forEach(function (b) {
+      var name = b.getAttribute("data-ltab");
+      b.innerHTML = ICONS[name === "info" ? "info" : "camera"];
+      b.setAttribute("aria-label", name === "info" ? "情報" : "カメラ");
+      b.title = name === "info" ? "情報" : "カメラ";
+    });
+    var panel = document.getElementById("hvPanelCamera");
+    var bar = document.getElementById("hvCamBar");
+    if (!panel || !bar || document.getElementById("hvSliderBox")) return;
+    /* tuck the resolution + light rows behind one icon */
+    var box = el("div", "hv-slider-box");
+    box.id = "hvSliderBox";
+    box.style.display = "none";
+    var rows = panel.querySelectorAll(".hv-res-row");
+    rows.forEach(function (row) {
+      var lab = row.querySelector("label, span");
+      if (lab && !lab.classList.contains("hv-res-val") &&
+          /解像度|光/.test(lab.textContent)) lab.style.display = "none";
+      box.appendChild(row);
+    });
+    panel.appendChild(box);
+    function mkBarBtn(icon, label, fn) {
+      var b = el("button", "hv-kenney-btn win95-btn", icon);
+      b.type = "button";
+      b.setAttribute("aria-label", label);
+      b.title = label;
+      b.addEventListener("click", fn);
+      bar.appendChild(b);
+      return b;
+    }
+    var sliderBtn = mkBarBtn(ICONS.sliders, "解像度と光", function () {
+      var open = box.style.display === "none";
+      box.style.display = open ? "" : "none";
+      sliderBtn.classList.toggle("on", open);
+    });
+    mkBarBtn(ICONS.video, "Video Player", function () {
+      window.HVVideoPlayer.toggle();
+    });
+  }
+
+  buildMenuStrip();
+  buildToolbar();
+})();

@@ -323,7 +323,7 @@ let AC = null;
 function audioCtx() {
   if (SOUND_MASTER_MUTE || !soundOn) return null;
   if (!AC) {
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    window.HVApplyAudioSession();
     try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
   }
   if (AC.state !== 'running') { AC.resume(); }
@@ -459,6 +459,25 @@ window.HVEraAudio = function (ctx) {
   eraChains.push({ ctx: ctx, lp: lp, hp: hp, shaper: shaper });
   return { input: input, output: out };
 };
+/* v5.45 manner mode (Shoma 00:38): ON = playback session
+   (sound even with the silent switch on), OFF = ambient
+   (silent switch respected, other apps' music keeps playing).
+   Saved on-device; applied at every audio start. */
+window.HVMannerMode = function () {
+  try { return localStorage.getItem('damplow.mannerMode.v1') === '1'; }
+  catch (e) { return false; }
+};
+window.HVApplyAudioSession = function () {
+  try {
+    if (navigator.audioSession)
+      navigator.audioSession.type = window.HVMannerMode() ? 'playback' : 'ambient';
+  } catch (e) {}
+};
+window.HVSetMannerMode = function (on) {
+  try { localStorage.setItem('damplow.mannerMode.v1', on ? '1' : '0'); } catch (e) {}
+  window.HVApplyAudioSession();
+};
+window.HVApplyAudioSession();
 window.HVEraContext = function () {
   var AC = window.AudioContext || window.webkitAudioContext;
   try { return new AC({ sampleRate: 22050 }); }
@@ -473,7 +492,7 @@ window.HVStartupSound = (function () {
   function play() {
     if (done || !soundOn) return;
     done = true;
-    try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
+    window.HVApplyAudioSession();
     /* sound itself lives only in Drive (damplow-startup.json),
        fetched through the relay with the device-held secret;
        public code carries no audio. Cached on-device after the
@@ -513,7 +532,7 @@ window.HVSE = (function () {
   function ensure() {
     if (!soundOn) return null;
     if (!ctx) {
-      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+      window.HVApplyAudioSession();
       try { ctx = window.HVEraContext(); }
       catch (e) { return null; }
       master = ctx.createGain(); master.gain.value = vol;

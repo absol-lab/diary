@@ -778,3 +778,106 @@ header.top .appsub, .win95-title, .hv-lower-tab,
 .hv-strip{ flex-direction:column; align-items:stretch; gap:8px;
   padding-top:8px; overflow-wrap:anywhere; }
 .hv-strip .hv-calbtn{ margin-left:0; justify-content:center; }
+
+/* ===== v5.45 SC2000 format (Shoma 2026-12-15 00:35) + camera
+   leftover fix (00:38: camera dead again after the toolbar
+   arrived). The toolbar box itself must never eat touches:
+   only its buttons/inputs take pointer events, everything
+   else falls through to the world. Same for overlays. ===== */
+.hv-room-controls{ pointer-events:none; }
+.hv-room-controls button, .hv-room-controls input,
+.hv-room-controls a{ pointer-events:auto; }
+.hv-room-wrap{ touch-action:none; }
+#hvWorldCanvas{ touch-action:none; }
+#hvSurveilUI, .hv-gloss{ pointer-events:none !important; }
+.hv-lower-tab svg{ width:20px; height:20px; display:block; margin:0 auto; }
+.hv-slider-box{ padding-top:4px; }
+.hv-slider-box .hv-res-row{ padding-top:2px; }
+
+/* map menu strip + info strip, reference format */
+#simCity .sc-menubar{ display:flex; gap:2px; flex-wrap:nowrap;
+  background:repeating-conic-gradient(#c6c6c6 0% 25%,#bcbcbc 0% 50%) 0 0/4px 4px;
+  padding:2px 6px; border-bottom:1px solid #808080;
+  overflow-x:auto; scrollbar-width:none; }
+#simCity .sc-menubar::-webkit-scrollbar{ display:none; }
+#simCity .sc-menu-item{ flex:none; font-family:var(--win-font);
+  font-size:15px; line-height:1.25; color:#111; background:none;
+  border:none; padding:2px 7px; cursor:pointer;
+  -webkit-touch-callout:none; user-select:none; touch-action:manipulation; }
+#simCity .sc-menu-item:active{ background:#000080; color:#fff; }
+#simCity .sc-infostrip{ display:flex; align-items:center; gap:8px;
+  background:repeating-conic-gradient(#c6c6c6 0% 25%,#bcbcbc 0% 50%) 0 0/4px 4px;
+  padding:2px 8px; border-bottom:2px solid #808080;
+  font-family:var(--win-font); color:#111; }
+#simCity .sc-info-place{ font-size:18px; letter-spacing:.35em;
+  text-shadow:1px 1px 0 rgba(110,110,110,.55); }
+#simCity .sc-info-cloud{ flex:none; width:30px; height:24px;
+  display:flex; align-items:center; justify-content:center;
+  background:#7ab8c8; border:1px solid;
+  border-color:#808080 #fff #fff #808080; }
+#simCity .sc-info-cloud svg{ width:22px; height:22px; }
+#simCity .sc-info-right{ margin-left:auto; font-size:16px;
+  white-space:nowrap; text-shadow:1px 1px 0 rgba(110,110,110,.55); }
+
+/* Video Player window, reference format */
+.hv-vp{ position:fixed; z-index:200; left:50%; top:16%;
+  transform:translateX(-50%); width:min(92vw,430px);
+  background:repeating-conic-gradient(#c6c6c6 0% 25%,#bcbcbc 0% 50%) 0 0/4px 4px;
+  border:1px solid; border-color:#dfdfdf #000 #000 #dfdfdf;
+  box-shadow:inset 1px 1px 0 #fff, inset -1px -1px 0 #808080,
+    4px 4px 0 rgba(0,0,0,.4);
+  font-family:var(--win-font); color:#111; padding:2px;
+  box-sizing:border-box;
+  -webkit-touch-callout:none; user-select:none; }
+.hv-vp.hv-vp-wide{ width:min(98vw,720px); }
+.hv-vp-titlebar{ display:flex; align-items:center; gap:4px;
+  background:linear-gradient(90deg,#000080,#1084d0); color:#fff;
+  padding:3px 4px; cursor:grab; touch-action:none; }
+.hv-vp-x{ flex:none; width:18px; height:16px; text-align:center;
+  background:#c0c0c0; color:#111; font-size:13px; line-height:16px;
+  border:1px solid; border-color:#fff #000 #000 #fff; }
+.hv-vp-title{ flex:1; min-width:0; font-size:15px; font-weight:700;
+  white-space:nowrap; overflow:hidden; }
+.hv-vp-tbtn{ flex:none; width:22px; height:19px; padding:0;
+  font-family:inherit; font-size:13px; line-height:1; color:#111;
+  background:#c0c0c0; border:1px solid;
+  border-color:#fff #000 #000 #fff;
+  box-shadow:inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #808080;
+  cursor:pointer; touch-action:manipulation; }
+.hv-vp-tbtn:active{ border-color:#000 #fff #fff #000; }
+.hv-vp-body{ padding:5px; }
+.hv-vp-main{ display:flex; gap:5px; }
+.hv-vp-video{ flex:1; min-width:0; aspect-ratio:16/9; background:#000;
+  border:2px solid; border-color:#808080 #fff #fff #808080;
+  image-rendering:pixelated; }
+.hv-vp-side{ flex:none; display:flex; flex-direction:column; gap:5px; }
+.hv-vp-sbtn{ width:42px; height:42px; padding:5px; cursor:pointer;
+  background:#c0c0c0; border:1px solid;
+  border-color:#fff #000 #000 #fff;
+  box-shadow:inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #808080;
+  touch-action:manipulation; }
+.hv-vp-sbtn:active, .hv-vp-sbtn.on{ border-color:#000 #fff #fff #000;
+  background:#b0b0b0; }
+.hv-vp-sbtn svg{ width:100%; height:100%; display:block; }
+.hv-vp-seekrow{ display:flex; align-items:center; gap:7px; padding-top:6px; }
+.hv-vp-seek{ flex:1; min-width:0; -webkit-appearance:none;
+  appearance:none; height:20px; background:transparent; margin:0;
+  touch-action:pan-y; }
+.hv-vp-seek::-webkit-slider-runnable-track{ height:5px; background:#fff;
+  border:1px solid; border-color:#808080 #fff #fff #808080;
+  box-shadow:inset 1px 1px 0 #000; }
+.hv-vp-seek::-webkit-slider-thumb{ -webkit-appearance:none;
+  width:14px; height:20px; margin-top:-9px; background:#c0c0c0;
+  border:1px solid; border-color:#fff #000 #000 #fff; }
+.hv-vp-time{ flex:none; font-family:"Courier New",monospace;
+  font-size:13px; font-weight:700; color:#48f; background:#000;
+  padding:2px 6px; letter-spacing:.05em; }
+.hv-vp-btns{ display:flex; gap:4px; padding-top:6px; }
+.hv-vp-btn{ flex:1; min-width:0; height:38px; padding:0;
+  font-family:inherit; font-size:15px; color:#111; cursor:pointer;
+  background:#c0c0c0; border:1px solid;
+  border-color:#fff #000 #000 #fff;
+  box-shadow:inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #808080;
+  touch-action:manipulation; }
+.hv-vp-btn:active{ border-color:#000 #fff #fff #000; background:#b0b0b0; }
+.hv-vp-note{ padding-top:6px; font-size:14px; }
