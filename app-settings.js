@@ -222,6 +222,15 @@ function renderSettingsPanel(){
       '<div class="setbox">'+
       cr('BGM：Danube Incident — Le 4 Mains（audio.com）','https://audio.com/le-4-mains/audio/danube-incident-1','出典：audio.com。ライセンス表記はページで確認できなかった（API上は license: none、ダウンロード可）')+
       cr('BGM：Twin Peaks Theme (Instrumental) — Angelo Badalamenti（audio.com）','https://audio.com/elena-perna/audio/spotifydowncom-twin-peaks-theme-instrumental','出典：audio.com。ライセンス表記は確認できなかった（API上は license: none）。音源は公開リポジトリに置かず、Driveの非公開置き場から取得する')+
+      cr('BGM：I Want You To Love Me — Fiona Apple（audio.com）','https://audio.com/madison-wasai/audio/fiona-apple-i-want-you-to-love-me-official-audio','出典：audio.com。ライセンス表記は確認できなかった（API上は license: none）。音源は公開リポジトリに置かず、Driveの非公開置き場から取得する')+
+      cr('BGM：Criminal — Fiona Apple（audio.com）','https://audio.com/paula-thome/audio/fiona-apple-criminal','出典：audio.com。ライセンス表記は確認できなかった（API上は license: none）。音源は公開リポジトリに置かず、Driveの非公開置き場から取得する')+
+      cr('BGM：So Real — Jeff Buckley（audio.com）','https://audio.com/okky-1/audio/jeff-buckley-so-real','出典：audio.com。ライセンス表記は確認できなかった（API上は license: none）。音源は公開リポジトリに置かず、Driveの非公開置き場から取得する')+
+      cr('BGM：Hallelujah — Jeff Buckley（audio.com）','https://audio.com/filip-cudzis/audio/jeff-buckley-hallelujah-official-video','出典：audio.com。ライセンス表記は確認できなかった（API上は license: none）。音源は公開リポジトリに置かず、Driveの非公開置き場から取得する')+
+      cr('BGM：Every 27 Years — Benjamin Wallfisch（audio.com）','https://audio.com/leonorio-badillo/audio/every-27-years','出典：audio.com。ライセンス表記は確認できなかった（API上は license: none）。音源は公開リポジトリに置かず、Driveの非公開置き場から取得する')+
+      cr('BGM：Laura Palmer\'s Theme (Instrumental) — Angelo Badalamenti（audio.com）','https://audio.com/marta-guinot/audio/laura-palmer-s-theme-instrumental','出典：audio.com。ライセンス表記は確認できなかった（API上は license: none）。音源は公開リポジトリに置かず、Driveの非公開置き場から取得する')+
+      cr('BGM：Alberto Balsalm — Aphex Twin（archive.org）','https://archive.org/details/aphextwin_discography','出典：archive.org。ライセンス表記は確認できなかった。音源は公開リポジトリに置かず、Driveの非公開置き場から取得する')+
+      cr('BGM：I\'ve Told Every Little Star — Linda Scott（archive.org）','https://archive.org/details/098fourprepsmoremoneyforyouandme','出典：archive.org。ライセンス表記は確認できなかった。音源は公開リポジトリに置かず、Driveの非公開置き場から取得する')+
+      cr('BGM：Save Me (Live 2014) — Aimee Mann（archive.org）','https://archive.org/details/Mann-2014-12-09','出典：archive.org（2014-12-09 Wilbur Theatre ライブ録音）。ライセンス表記は確認できなかった。音源は公開リポジトリに置かず、Driveの非公開置き場から取得する')+
       cr('モーション移植元：Casual Character — Quaternius','https://poly.pizza/m/kZ3DmIoGip','CC0')+
       cr('小物：Simple Things — Andy Zarn','https://sketchfab.com/3d-models/simple-things-xyz-school-daily-challenge-72a51d9519c74369914822593f399c41','CC BY 4.0')+
       cr('監視カメラ：Weathered CCTV Security Camera — garwiglino1','https://sketchfab.com/3d-models/weathered-cctv-security-camera-rigged-256f864b503d4ff9becbb08d1f51dee7','CC BY 4.0')+

@@ -12,6 +12,42 @@
      (damplow-bgm-twinpeaks.json, same private relay folder as the startup
      sound) and is fetched through the relay with the device-held secret.
      Public code carries no Twin Peaks audio.
+   v5.38 (Shoma 2026-12-14): nine more tracks, same Drive-only rule
+   (all audio.com, license "none" per API; 64kbps base64 JSON in Drive,
+   fetched through the relay; public code carries no audio for them):
+   - "I Want You To Love Me" by Fiona Apple
+     https://audio.com/madison-wasai/audio/fiona-apple-i-want-you-to-love-me-official-audio
+     (damplow-bgm-fiona-love.json, is_downloadable false)
+   - "Criminal" by Fiona Apple
+     https://audio.com/paula-thome/audio/fiona-apple-criminal
+     (damplow-bgm-fiona-criminal.json, is_downloadable true)
+   - "So Real" by Jeff Buckley
+     https://audio.com/okky-1/audio/jeff-buckley-so-real
+     (damplow-bgm-buckley-soreal.json, is_downloadable true)
+   - "Hallelujah" by Jeff Buckley
+     https://audio.com/filip-cudzis/audio/jeff-buckley-hallelujah-official-video
+     (damplow-bgm-buckley-hallelujah.json, is_downloadable false)
+   - "Every 27 Years" by Benjamin Wallfisch (IT soundtrack; identified
+     by title + 2:36 duration)
+     https://audio.com/leonorio-badillo/audio/every-27-years
+     (damplow-bgm-every27.json, is_downloadable true)
+   - "Laura Palmer's Theme (Instrumental)" by Angelo Badalamenti
+     https://audio.com/marta-guinot/audio/laura-palmer-s-theme-instrumental
+     (damplow-bgm-laura-palmer.json, is_downloadable true)
+   - "Alberto Balsalm" by Aphex Twin, from archive.org
+     https://archive.org/details/aphextwin_discography
+     (RDJ/1995 - ...I Care Because You Do/10 - Alberto Balsalm.mp3,
+     derivative VBR MP3, MD5 verified; damplow-bgm-alberto-balsalm.json)
+   - "I've Told Every Little Star" by Linda Scott, from archive.org
+     https://archive.org/details/098fourprepsmoremoneyforyouandme
+     (074 - Linda Scott - I've Told Every Little Star.mp3, MD5 verified;
+     damplow-bgm-linda-scott-star.json)
+   - "Save Me" by Aimee Mann (live, Wilbur Theatre 2014-12-09),
+     from archive.org https://archive.org/details/Mann-2014-12-09
+     (track 29 derivative VBR MP3, MD5 verified;
+     damplow-bgm-aimee-mann-save-me.json)
+   Archive.org items carry no license statement either, so the same
+   Drive-only rule applies. No paid sources were used.
    v5.36 (Shoma 2026-12-14): music switch button in the camera bar.
    Tapping it lists the tracks; tapping a track crossfades to it
    (transition, ~2.5s). The chosen track is remembered on-device.
@@ -25,7 +61,36 @@
       source: "audio.com", license: "none (not stated)" },
     { id: "twinpeaks", title: "Twin Peaks Theme", sub: "Instrumental",
       author: "Angelo Badalamenti", source: "audio.com",
-      license: "none (not stated)" }
+      license: "none (not stated)",
+      file: "damplow-bgm-twinpeaks.json", cacheKey: "damplow.bgmTwinB64" },
+    { id: "fiona-love", title: "I Want You To Love Me", author: "Fiona Apple",
+      source: "audio.com", license: "none (not stated)",
+      file: "damplow-bgm-fiona-love.json", cacheKey: "damplow.bgmB64.fiona-love" },
+    { id: "fiona-criminal", title: "Criminal", author: "Fiona Apple",
+      source: "audio.com", license: "none (not stated)",
+      file: "damplow-bgm-fiona-criminal.json", cacheKey: "damplow.bgmB64.fiona-criminal" },
+    { id: "buckley-soreal", title: "So Real", author: "Jeff Buckley",
+      source: "audio.com", license: "none (not stated)",
+      file: "damplow-bgm-buckley-soreal.json", cacheKey: "damplow.bgmB64.buckley-soreal" },
+    { id: "buckley-hallelujah", title: "Hallelujah", author: "Jeff Buckley",
+      source: "audio.com", license: "none (not stated)",
+      file: "damplow-bgm-buckley-hallelujah.json", cacheKey: "damplow.bgmB64.buckley-hallelujah" },
+    { id: "every27", title: "Every 27 Years", author: "Benjamin Wallfisch",
+      source: "audio.com", license: "none (not stated)",
+      file: "damplow-bgm-every27.json", cacheKey: "damplow.bgmB64.every27" },
+    { id: "laura-palmer", title: "Laura Palmer's Theme", sub: "Instrumental",
+      author: "Angelo Badalamenti", source: "audio.com",
+      license: "none (not stated)",
+      file: "damplow-bgm-laura-palmer.json", cacheKey: "damplow.bgmB64.laura-palmer" },
+    { id: "alberto-balsalm", title: "Alberto Balsalm", author: "Aphex Twin",
+      source: "archive.org", license: "none (not stated)",
+      file: "damplow-bgm-alberto-balsalm.json", cacheKey: "damplow.bgmB64.alberto-balsalm" },
+    { id: "linda-scott-star", title: "I've Told Every Little Star", author: "Linda Scott",
+      source: "archive.org", license: "none (not stated)",
+      file: "damplow-bgm-linda-scott-star.json", cacheKey: "damplow.bgmB64.linda-scott-star" },
+    { id: "aimee-mann-save-me", title: "Save Me", sub: "Live 2014", author: "Aimee Mann",
+      source: "archive.org", license: "none (not stated)",
+      file: "damplow-bgm-aimee-mann-save-me.json", cacheKey: "damplow.bgmB64.aimee-mann-save-me" }
   ];
   var LS_TRACK = "damplow.bgmTrack";
   var currentId = "danube";
@@ -56,6 +121,7 @@
   panel.id = "hvBgmPanel";
   panel.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);" +
     "bottom:calc(env(safe-area-inset-bottom,0px) + 150px);z-index:9998;width:min(320px,calc(100vw - 24px));" +
+    "max-height:calc(100dvh - 190px);overflow-y:auto;-webkit-overflow-scrolling:touch;" +
     "display:none;color:#000;font-family:var(--win-font,'DotGothic16',sans-serif);" +
     "background:repeating-conic-gradient(#c6c6c6 0% 25%,#bcbcbc 0% 50%) 0 0/4px 4px;" +
     "border:1px solid;border-color:#dfdfdf #000 #000 #dfdfdf;" +
@@ -222,17 +288,20 @@
       return b64ToUrl(window.HV_BGM_B64);
     });
   }
-  function loadTwinPeaks() {
+  function loadRelayTrack(track) {
     var cached = null;
-    try { cached = localStorage.getItem("damplow.bgmTwinB64"); } catch (e) {}
+    try { cached = localStorage.getItem(track.cacheKey); } catch (e) {}
     if (cached) return Promise.resolve(b64ToUrl(cached));
     if (typeof relayCall !== "function" || !relayReady()) {
       return Promise.reject(new Error("中継が未設定で曲を取りに行けない"));
     }
-    return relayCall("get", "damplow-bgm-twinpeaks.json").then(function (got) {
+    return relayCall("get", track.file).then(function (got) {
       var b64 = JSON.parse(got.content).b64;
       if (!b64) throw new Error("曲データが空");
-      try { localStorage.setItem("damplow.bgmTwinB64", b64); } catch (e) {}
+      /* Cache is best-effort: each track is ~1.7-3.7MB of base64 and
+         localStorage may refuse once several are kept; then the track
+         is simply fetched again next time. */
+      try { localStorage.setItem(track.cacheKey, b64); } catch (e) {}
       return b64ToUrl(b64);
     });
   }
@@ -241,7 +310,8 @@
     if (p && p.audio) return Promise.resolve(p);
     if (p && p.promise) return p.promise;
     p = players[id] = { audio: null, gain: null, routed: false, level: 0, promise: null };
-    p.promise = (id === "twinpeaks" ? loadTwinPeaks() : loadDanube()).then(function (url) {
+    var track = trackOf(id);
+    p.promise = (track.file ? loadRelayTrack(track) : loadDanube()).then(function (url) {
       var a = new Audio(url);
       a.loop = true; a.preload = "auto"; a.volume = 0;
       p.audio = a; p.promise = null;
