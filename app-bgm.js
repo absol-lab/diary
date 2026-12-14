@@ -160,6 +160,10 @@
     { id: "long-may-you-burn-instrumental", title: "Long May You Burn", sub: "Instrumental", author: "Papa M",
       source: "vocal separation", license: "none (not stated)",
       file: "damplow-bgm-long-may-you-burn-instrumental.json", cacheKey: "damplow.bgmB64.long-may-you-burn-instrumental" },
+    /* v5.61: 23:35, ~15MB -- first fetch takes a while. */
+    { id: "echoes-instrumental", title: "Echoes", sub: "Instrumental", author: "Pink Floyd",
+      source: "vocal separation", license: "none (not stated)",
+      file: "damplow-bgm-echoes-instrumental.json", cacheKey: "damplow.bgmB64.echoes-instrumental" },
   ];
   /* v5.40: home / non-home zones (Shoma 22:56-23:04). Home choice
      keeps the old key; away has its own. One-time v5.40 placement:
@@ -245,6 +249,7 @@
     "where-is-my-mind-instrumental": "https://lh3.googleusercontent.com/d/1AhBMBAGf_ru2gq9Vh7zEdMObEKPeeduT=w72",
     "bathroom-girl-instrumental": "https://lh3.googleusercontent.com/d/1XXzzhLiIn9nTPshtvfHodgJH4dG2n3pq=w72",
     "long-may-you-burn-instrumental": "https://lh3.googleusercontent.com/d/1TfRkyaTJNjMucJgfDdlZDVd1xBPAPPyX=w72",
+    "echoes-instrumental": "https://lh3.googleusercontent.com/d/1j21Kuxi7B7mIRIXDt5Qci2K6XVA8NBRG=w72",
   };
   function jacketOf(t) { return JACKETS[t.id] || ""; }
   function trackOf(id) {
