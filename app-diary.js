@@ -390,19 +390,25 @@ function setSoundVol(v, preview) {
    quantises coarsely. One shared chain for BGM and SE so
    they live in the same room. */
 window.HVEraAudio = function (ctx) {
-  var input = ctx.createGain(); input.gain.value = 1.15;
+  /* v5.40 (Shoma 23:21-23:22, video checked): the unyo-unyo noise
+     was the coarse 40-step quantisation + hard tanh drive singing
+     over quiet passages -- broadband hiss to ~9.5kHz in his
+     recording. What he wants is muffled, not noisy: degrade by
+     band-limiting (lowpass 3.6kHz) with only a whisper of soft
+     clip left, quantisation effectively removed. */
+  var input = ctx.createGain(); input.gain.value = 1.0;
   var shaper = ctx.createWaveShaper();
-  var n = 1024, curve = new Float32Array(n), steps = 40;
+  var n = 1024, curve = new Float32Array(n), steps = 512;
   for (var i = 0; i < n; i++) {
     var x = i / (n - 1) * 2 - 1;
-    var y = Math.tanh(1.7 * x) / Math.tanh(1.7);
+    var y = Math.tanh(1.15 * x) / Math.tanh(1.15);
     curve[i] = Math.round(y * steps) / steps;
   }
-  shaper.curve = curve; shaper.oversample = "none";
+  shaper.curve = curve; shaper.oversample = "2x";
   var lp = ctx.createBiquadFilter(); lp.type = "lowpass";
-  lp.frequency.value = 5000; lp.Q.value = 0.4;
+  lp.frequency.value = 3600; lp.Q.value = 0.3;
   var hp = ctx.createBiquadFilter(); hp.type = "highpass";
-  hp.frequency.value = 110; hp.Q.value = 0.4;
+  hp.frequency.value = 90; hp.Q.value = 0.4;
   var out = ctx.createGain(); out.gain.value = 0.92;
   input.connect(shaper); shaper.connect(lp); lp.connect(hp);
   hp.connect(out);

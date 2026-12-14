@@ -1,26 +1,15 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= settings ================= */
-const THEMES=[
-  { id:'sumi', name:'墨', chip:'linear-gradient(135deg,#000,#26262b)' },
-  { id:'ocher', name:'オーカー', chip:'linear-gradient(135deg,#16110b,#d9a441)' },
-  { id:'spandrel', name:'スパンドレル', chip:'linear-gradient(135deg,#0e100e,#c9cfae)' },
-  { id:'kinari', name:'生成り', chip:'linear-gradient(135deg,#f1ebda,#faf6ea)' },
-  { id:'wood-wenge', name:'ウェンジ', chip:'var(--tex-wood-wenge) center/cover' },
-  { id:'wood-teak', name:'チーク', chip:'var(--tex-wood-teak) center/cover' },
-  { id:'wood-walnut-smoke', name:'スモークウォールナット', chip:'var(--tex-wood-walnut-smoke) center/cover' },
-  { id:'wood-sugi', name:'杉', chip:'var(--tex-wood-sugi) center/cover' },
-  { id:'wood-hinoki', name:'檜', chip:'var(--tex-wood-hinoki) center/cover' }
-];
 function applyAppearance(){
-  document.body.dataset.theme=DB.settings.theme;
+  document.body.dataset.theme='sumi'; /* v5.40: theme-colour change removed (Shoma 22:51); fixed */
   document.body.dataset.fontsize=DB.settings.fontSize;
   document.body.dataset.fontfamily=DB.settings.fontFamily;
   document.body.style.fontFamily='"DotGothic16","MS PGothic","Hiragino Kaku Gothic ProN",sans-serif'; /* v5.18: dot everywhere (Shoma 16:33); font picker previews keep their own faces */
   ensureFontLoaded(fontFamById(DB.settings.fontFamily));
   document.body.style.setProperty('--lh', lineHeightById(DB.settings.lineHeight).val);
   const tc=document.querySelector('meta[name="theme-color"]');
-  if(tc) tc.setAttribute('content', ({'kinari':'#f1ebda','wood-wenge':'#100d0a','wood-teak':'#150f0a','wood-walnut-smoke':'#110d09','wood-sugi':'#160f07','wood-hinoki':'#140f0b'})[DB.settings.theme] || '#000000');
+  if(tc) tc.setAttribute('content', '#008080');
 }
 const SICON = {
   cloud: '<img class="pxicon" style="width:26px;height:26px" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJMAAACUCAMAAACgPuufAAAA/1BMVEX9/v7c5fLk6vUHBwqquM34+vsTNqTR2+uUpcHBzd4XI1ELEjOGkqZmc5IkNGKgq744S4AkNGKuvNDY3unn7PSgq74LDA2GkqYLEjMXI1Fmc5LBzd4kNGLBzd5mc5I4S4A4S4DY3uk4S4CvvdFmc5Jmc5KGkqYXI1EkNGKgq74LEjM4S4CxvtKGkqagq76xvtIkNGKGkqaGkqagq74AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACl79P8AAAAQHRSTlMA///9/v///////v7///7//9YlBgMm2ira2S0jvQhDRLsj0gi70EK8RkG+LkG7u9k7CdwIAAAAAAAAAAAAAAAA7AZnIAAADtFJREFUeNrtWwd3m8wSDQh5acuCQELdtlxSvvbK//9vb8pWQLLjxPZ552gSy5IswWXKnbLLly9XucpVrnKVq1zlKle5ylWucpWrBNLudotQdu0nQ+qWd81A7rafB6pr2/v7xXE9G8p+2XZd9ylG67fHx6dTUxSFxlKwzFbfttu+Xz58gtH26xUAqcqhVLPVarXe7LeHDzbbbnm7IuVIEYcipFZb87xr2w8z4X+3t6ikIi+KHDDNfQFM8HaR58Vsvb/d9h/j791h+4OsphKQLB5gijN8X5US3Gy1ult8hKbaxXND/oxWm4+FLZglZY4GXB+Xhw8It7tNATpSKptC5DApKUlV+3c3X7u8gxMVQy8aYooytGtSoarulu8L6rC9XQMiqeJzgOAHHiORISpZAar17fbhXQ23B+/OVXxBS/gQoZCqSjTf13fMNof+qZgVVZ3MLxmOMWnzlTkS+22/eCdU7XYPVy2TaecOmdNgUmVZg/max3fihANRt4zjV2BCN88YFfJ60fS/DVMLxdFysWRBXoL8JqZAhXAifBBCsKYw+jbP7W8Ls/0GZL1Zk8Cx6+QcpBEwDD6RoaKQPZ5+ByN0XXvom0FpNNZSbBggZkjeYwSqQkxlDS5VnPrDr5Njv70dQprQUuyrh4zmvUKHUmlaYp4p9v2v8/UaUn8lPakrKaIpLZ0RIk5IQgAKc99q2/0qOY6qo0zKMsCkVRbHI08yZCAikfwuTIfltxWmfqiO3PmzchJTbDBFvnszGaA//SZMEG5rcGfM/d75wRIZOMwlTnKYolinFyimAFNFmH4h8qDURn8Oy6OYk5jBFNvE5gwWWUenD8IPEJQiUBJCb3X79gRzWB43s6ouxZiD4CzxeUKKtIoioylBtgNIKZlvvX+rpsC9N7O8FOJsitUUNB9ZTKsyivRzwekFEClFLrVfvFFN0EVeSv02+Yd0FGnPNjqLCFOSaYpiTM2bMHUtOFOhzpeR5EUGUxyFkcaOFBtvIkwZQtKh1yzfRJVYSObJJUhzL+y1phiDISajJuQCpM30lzB1u8fNqpClOGs0W3D7/GhDzTMd8xPRgcO0eROmJ8izFxsSk15tnDlI0YA3Bfu48jH9PG12f54Q07SCwgjjf4aIjM2c30fMBFpLb8fU3f9dTWKae+qxj8aXjaIMRsPignJL6mNaHxeL3c/NzA7f/1PNijqbDxjcaskpISDw2Pg3cyX/mSwHDp54mKAwb5qfGrh0/V1V1GUSB5gMQUbGd2Mv3B0XWbjuDah9VappnPmJ5etPWLDrN0VRaqWM8qw7c+R1uk4yD6BgxvQ/oqD/RMnRgq8fmHVbqLhL680O0DxMHAyxhCLvpia5uYEnpYisgpAEMAFT3GVCa42MqSoct/z4179f27+tPEyB4bQXW1xwCsB044sUKNqTBD+yRD6LZDRDgMLl4VUGbI+MyUCK50HWN7bRThsiAk2VJcBMAYKgH23ByB6Kr1CQDYvZ+vZVPcP948xisgHnCDoys8GbcwIng4pdWNaiL/p50nAW9qGrr/0rJov3TzNru2Hz75rb5DwmtKBxdt21ZBE3EiSoOnYrKjxPz7vulZjieFSwWV1BnyDTi6CwudHwsdPBoscqKyZ7Em0xrf913700FDwxJueVPvvAf5EgHukslcN/kKryDShJUeB2pYS/JjZP6vpZcLFQ59AdN98PL1cpgElg8owGNS3jArO5YMvzwkqe+5oCRwctgcPLqsBZFR+Du9NIswTU6Tiaai5xOvaYNPAuvfidxy7XI+uk0kGqPEgAytdUXqcRqzT3MLHDk3cSUWUpVcNnOb1rF9AX4DQ3Z0xIMCboNHnThUurpLwCsqxqMCDRJhjRQ0VJ7oYx2QM43TMmheZbHR/OKel4B2kFp7k0EKCOI/LcCXOrjTd0IQCfZlbgGiT5lbNfTfBJT5ZLHKqIGSGtgRL+mLRet0BEsjSTU/39uZ/kIIpuPB2BdyeRJ0KirgK3ujGYvL7PxQ2PywDT7Mdycu71DHYrlAtZhuRhYv+2jlTjAQVHUWRqbyCdfAjK86fIFV/cY2EFWuMEdoI6H/rHZpb73ZOnZ4uI3IMNV1Vl5FoVTxL0rrOYIld9YWKmEhTyTLG67Yfjsq7fF9BiZtlwKSeohVJ3llqryO9QTHGSpHU+icm3H1cMgspiWllb3+2GiReH8KO2wODhR5F6hssie+GhnlBV1QhTUPdxGuQKlEp1SjKDVrRdNlCBj/o5zwnoEKmNuFxmHIcimpBspKeUL0xElFg8f0oSO3EJMR22TYEjlInFgLmbjugMhzQpIavy+0K4JsrqYFA0ECbbkbr+wQ0SdCvqezlNddzky4fkYSqNlqA0DtRjTai9JUlKOaGnyMadrdRpknAGE45QkuFSpSktNf86THmVCufTlrts9inlmAucV3oOhZzpMG2eD60XdGtqe+P5uZYAtSAkORKcoATLiQEmV8eMa0+jp/AKDBdggwwJC1A1x/4+xDQe5MRB9ygkQypC7h5AijNqFiYw2ZbZjIQ0Jm6yUpornv6xK7tQgSOmOOx4PV+ix9RMo7Owo/NrqzhGyiTwPqYitU2hs6FImAy8xq9KzETu2BR5nU13c67V1hwlKKC9jpJ/rKYSRuSBqtDcA+ymrUqCIZDFtLtbF1JlscMUjiYD27j5kvAOHpyJtzxAwUtFaA4Qa1kmmjmYYake52oo8YdAs1xjWjSmTRmtCHrz0mHkx96LwHMNbUKJYOo9mWUi8hofwsSlpiGoSUz42WA0ENvLHwWxGQ+GsYdVmoOJrYExYhlAsian0DuPSWpLWcNxDtD6Zr72tSQiW6EI4WBxC0yPIpghGBhx7F0E15nGdrQFJ1cepshUS/M4SHJhynfFW/DUf8WAhBjnQcbkOSDAFmLgT2cxDdxkTI5nRJgRmJkQaBsNv83DDfqoNl0yZTt9tc5wUXCp3PqkdtpWJh5W6yIDTA6NCPXFFs502F3EFJxgSCauLuBJhXAWCb6iQzwTZoThjiUiM2Mhw2ktneUCKSKP+ryJpJ1U0hKONxDgVsVVJ0Yr1p+Enqn4CjOcEFEj5enpLKYzSUwnu/ommDRROyezaKBbYXnd4HKGjNwTOxu7xJk2kMM4MkwUCaTlMN9jn5CYP/uG0xric9JUZeDz7OUCd0iZ1DKlJ8qIYhjbwvATYBo2bZA1QE9mMcwxk54Ywu+Sl4/rOhXDoKMH2rUVYqpCPYnMTRyF818oKQRX2NUAErQJmW80T088NZGmOU21u8felNM4E80xlFJTmGKrJ6tmBMmVPGHKh4aTWo3ahazhzKKPKd8Rkw03tqkFpIunlPa4jTBl2uyZjhX6Kpc5iRhiAkSm2DTfssTEs4PERAQWdPQ+HibiYINHQJNwkUlbDyre3RlgIq6ga9Gq9fU1gQmKTWHcR+smM8/od1LfBJj40nihg5hJEaYg6jxMd8UM3BVDIPNwZMKNkcW4Y6sSMRBtMvoSTudcKCTuUHwSf4o/iantTzm+4vqYXV0kiq6KtEdbcwZxB94EjY5WinmgRoTd22mpVgQSiwPSnwJQGSjJRpyPqfnHNsFPyAyCqYRBWO9K+CKTERdgWWTGTpkwTzQ7m7EZdRR8GO2ndBLj4MrmT8K0+nq8D4YFiioeXoUQdsqlfVZkE/wkE/epzMu9iZQOEzTxwk7NLB67BsOQJE57Zqtv3vy+hV6qKJkpEj46L5KYZVMPk1f7Q24py1Q47IIW6pJUerO8mmukTIhwqQjjzqw0Mg+EOzS6fgNUjsyVKrIe/7DCBV+WxlSFXVJVlaGjJ5gFjZJw2skRnWSBX3NKsbbT25VXfTgvWGHo4T4XvITEKVrHiMFEo9SAFWRK5Y+xQxkEZ1En9kg0uuTwT7waBRBJXg+arftwdyPu26uVuYjMaImPiJU8t0ZFlSbj2aA15jD7oMsl5j/tMUjYZvSO9u+qsBvzB/OnDe1LV0azziu1YxImmhWkcmKMOhI0nJTkMyqx3q18A6qABsaD+x1Oe8A7rLn1XE/pgyayosFTRWepivxFSAXPYK1iAjQKDsz7MnSim80234eL1i1tuswNpkSxsyujp0xWuqFFqfNBlTBaLqNRnuNqrRZ88DMvGC43lmt240Vg3JxawEmVKds9IR6n8Zw+R1nW4XR+YDaADzRhlUT5NtVvOA6wLEDetJvYxEu7CwvcF8af5yhkvQEmarIdTHpdnYGE2910eKVeYnOObejbYlr9mNoU9bBtZvoGDP6G7wngT1h/lw4TvbbdtxUcWtTIGKWfZN2hPESqpOVzhnTbP0xvdyZQoHabh1jRYbC4N0D1waqUXpuS9lKQgtFkKS0GKRv9KV+3Z7j1uV34Le7po2GrLAeYlLJM59tDVmNQeenXIUY1/NxZDRc/C/+eofOrd3yLEYSxtZ/J4J6ilH1RSjYhL5ORQEdwDpNWP4+nKm9fbHG6cLNCt7jj+54Kbt9SzSYOIKmdrIJFqzIlvmdtY2GVTkvJy3wepPzpz/bizr6jt7m3SvU5tVOyZqTxDKVUMi2pMpDGyDwv4suvnv6+v7xCfVie3AWMboICnUOqpzOW7CNTsIzrlFNSDyCd/vrzpWXzL+2zu20N7y3KQzfGNyVtci7TQdpQw3CH9DoOgVBNxdP3+5e3POCdYrPLUvMVs/uoVA21hIgptooXDlQ0j8tX3d/VLp8fNy8cq6gtqDANKd7ohBQk85cgNY/fX7vPFpfPv65XIOcPl2PJzagC2xE94i4aWefnv70i+Xpc/MRNcN1D3/fb7bfVJVUxZY8rEZW+pCK6g3Hb9w8/udWv67q2/3pZWbM6NTyRKidpedmRaCtP98Z7PQ/b7R9/3O6bsegoqKRH5J5UvpnWm4374ul0ujv+0o1TXdviXa07FL7pl+/9XR5fCk3PTMslftHK/X37HjcogVU3r8S0/rC7hLvFY9NsNpeVRVbb9x92e2mHRlw+X9LW+tj3YLYPvpkaqogLmE7L9jNuom77fYM3UmFcmd82wB53n3Jf95eDvteMYlH/tvflfw4kYtbus859latc5SpXucr/r/wPXnc9Rqh+/SsAAAAASUVORK5CYII=" alt="" aria-hidden="true">',
@@ -33,7 +22,6 @@ const SICON = {
   leading: '<img class="pxicon" style="width:26px;height:26px" src="data:image/png;base64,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" alt="" aria-hidden="true">'
 };
 let settingsPanel=null;
-function themeName(){ const t=THEMES.find(t=>t.id===DB.settings.theme); return t?t.name:''; }
 function sizeName(){ return ({small:'小',standard:'標準',large:'大',xlarge:'特大'})[DB.settings.fontSize]||'標準'; }
 function famName(){ return fontFamById(DB.settings.fontFamily).name; }
 function lhName(){ return lineHeightById(DB.settings.lineHeight).name; }
@@ -110,13 +98,13 @@ function renderSettingsMain(){
   $('settingsmain').innerHTML =
     '<button class="pillrow" onclick="openSettingsPanel(\'drive\')"><span class="ic">'+SICON.cloud+'</span><span class="lb">Google Drive 同期</span><span style="color:var(--muted)">'+esc(driveVal())+'</span><span class="chev">›</span></button>'+
     '<div class="groupcard">'+
-      srow(SICON.palette, 'テーマカラー', themeName(), "openSettingsPanel('theme')")+
       srow(SICON.aaBig, '文字設定', sizeName(), "openSettingsPanel('text')")+
       srow(SICON.aa, 'フォントスタイル', famName(), "openSettingsPanel('font')")+
       srow(SICON.leading, '行間', lhName(), "openSettingsPanel('leading')")+
     '</div>'+
     '<div class="groupcard">'+
       srow(SICON.sound, 'サウンド', 'BGM ' + Math.round(bgmVol * 100) + '%・SE ' + (soundOn ? Math.round(soundVol * 100) + '%' : 'オフ'), "openSettingsPanel('sound')")+
+      srow(SICON.sound, 'BGM', bgmZoneVal(), "openSettingsPanel('bgm')")+
       srow(SICON.sound, '光の調整（世界画面へ移動）', 'ホームの電球ボタン', "showView('home');setTimeout(function(){if(window.HVWorld)window.HVWorld.openLightPanel(true);},80)")+
     '</div>'+
     '<div class="groupcard">'+
@@ -124,6 +112,46 @@ function renderSettingsMain(){
     '</div>'+
     '<div class="groupcard">'+
       srow(SICON.sound, 'クレジット', '', "openSettingsPanel('credits')")+
+    '</div>';
+}
+
+/* v5.40 BGM panel (Shoma 22:57): home / non-home track choices. */
+function bgmZoneVal(){
+  try{
+    if(!window.HVBGM) return '';
+    const st=HVBGM.getState(), tr=HVBGM.getTracks();
+    const name=id=>{ const t=tr.find(x=>x.id===id); return t?t.title:''; };
+    return name(st.homeTrack)+' / '+name(st.awayTrack);
+  }catch(e){ return ''; }
+}
+function bgmPick(zoneName, id){
+  if(window.HVBGM) HVBGM.selectTrack(id, zoneName);
+  renderSettings();
+}
+function bgmStop(zoneName){
+  if(window.HVBGM) HVBGM.stopZone(zoneName);
+  renderSettings();
+}
+function bgmPanelHTML(){
+  if(!window.HVBGM) return '<div class="setbox"><div class="note">音楽の読み込みが終わってから開いてほしい。</div></div>';
+  const st=HVBGM.getState(), tr=HVBGM.getTracks();
+  const section=(zoneName, label, curId, isStopped)=>{
+    let h='<div class="setlabel" style="margin-top:14px">'+label+'</div>';
+    h+=tr.map(t=>{
+      const cur=t.id===curId;
+      return '<button class="srow" onclick="bgmPick(\''+zoneName+'\',\''+t.id+'\')"'+
+        (cur?' style="background:#000080;color:#fff"':'')+'>'+
+        '<span class="lb">'+esc(t.title)+(t.sub?' ('+esc(t.sub)+')':'')+
+        '<br><span style="font-size:13px;opacity:.8">'+esc(t.author)+'</span></span>'+
+        (cur?'<span>'+(isStopped?'止まってる':'▶')+'</span>':'')+'</button>';
+    }).join('');
+    h+='<button class="srow" onclick="bgmStop(\''+zoneName+'\')"><span class="lb">止める</span></button>';
+    return h;
+  };
+  return '<div class="setbox">'+
+    '<div class="note">ホーム（世界画面）とホーム以外（日記・メモ・Todo・魅力・設定など）で、流れる曲を別々に選べる。画面を移ると曲も切り替わる。</div>'+
+    section('home','ホーム',st.homeTrack,st.stopped.home)+
+    section('away','ホーム以外',st.awayTrack,st.stopped.away)+
     '</div>';
 }
 function openSettingsPanel(name){ settingsPanel=name; renderSettingsPanel(); window.scrollTo(0,0); }
@@ -134,11 +162,7 @@ function panelShell(title, inner){
 function renderSettingsPanel(){
   $('settingsmain').style.display='none';
   const p=$('settingspanel'); p.style.display='block';
-  if(settingsPanel==='theme'){
-    p.innerHTML = panelShell('テーマカラー', '<div class="setbox"><div class="swatches" id="themeswatches"></div></div>');
-    $('themeswatches').innerHTML = THEMES.map(t=>'<button class="swatch'+(DB.settings.theme===t.id?' on':'')+'" onclick="setTheme(\''+t.id+'\')"><div class="chip" style="background:'+t.chip+'"></div>'+t.name+'</button>').join('');
-  }
-  else if(settingsPanel==='text'){
+  if(settingsPanel==='text'){
     p.innerHTML = panelShell('文字設定', '<div class="setbox"><div class="setlabel">大きさ</div><div class="segrow" id="fontsizeseg"></div></div>');
     const sizes=[['small','小'],['standard','標準'],['large','大'],['xlarge','特大']];
     $('fontsizeseg').innerHTML = sizes.map(s=>'<button class="seg'+(DB.settings.fontSize===s[0]?' on':'')+'" onclick="setFontSize(\''+s[0]+'\')">'+s[1]+'</button>').join('');
@@ -156,6 +180,9 @@ function renderSettingsPanel(){
   else if(settingsPanel==='leading'){
     p.innerHTML = panelShell('行間', '<div class="setbox"><div class="setlabel">本文の行間</div><div class="segrow" id="lhseg"></div></div>');
     $('lhseg').innerHTML = LINEHEIGHTS.map(l=>'<button class="seg'+(DB.settings.lineHeight===l.id?' on':'')+'" onclick="setLineHeight(\''+l.id+'\')">'+l.name+'</button>').join('');
+  }
+  else if(settingsPanel==='bgm'){
+    p.innerHTML = panelShell('BGM', bgmPanelHTML());
   }
   else if(settingsPanel==='sound'){
     const pct = Math.round(soundVol * 100); const bpct = Math.round(bgmVol * 100);
@@ -231,6 +258,13 @@ function renderSettingsPanel(){
       cr('BGM：Alberto Balsalm — Aphex Twin（archive.org）','https://archive.org/details/aphextwin_discography','出典：archive.org。ライセンス表記は確認できなかった。音源は公開リポジトリに置かず、Driveの非公開置き場から取得する')+
       cr('BGM：I\'ve Told Every Little Star — Linda Scott（archive.org）','https://archive.org/details/098fourprepsmoremoneyforyouandme','出典：archive.org。ライセンス表記は確認できなかった。音源は公開リポジトリに置かず、Driveの非公開置き場から取得する')+
       cr('BGM：Save Me (Live 2014) — Aimee Mann（archive.org）','https://archive.org/details/Mann-2014-12-09','出典：archive.org（2014-12-09 Wilbur Theatre ライブ録音）。ライセンス表記は確認できなかった。音源は公開リポジトリに置かず、Driveの非公開置き場から取得する')+
+      cr('BGM：The Bookhouse Boys / Dance of the Dream Man / Into the Night / Audrey\'s Dance — Angelo Badalamenti（archive.org）','https://archive.org/details/the-complete-twin-peaks-soundtrack-s1-2','出典：archive.org。ライセンス表記は確認できなかった。音源は公開リポジトリに置かず、Driveの非公開置き場から取得する')+
+      cr('BGM：Funny How Time Slips Away — Elvis Presley（archive.org）','https://archive.org/details/elvis-presley-elvis-country-original-ftd-release-8869740723240','出典：archive.org（Elvis Country）。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
+      cr('BGM：Forever — The Little Dippers（archive.org）','https://archive.org/details/082-bob-dylan-rainy-day-women-12-35','出典：archive.org（Billboard 1960）。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
+      cr('BGM：Killer Queen (Instrumental) — Queen（archive.org）','https://archive.org/details/y-2mate.com-queen-killer-queen-top-of-the-pops-1974','出典：archive.org（Top Of The Pops 1974）。ボーカル分離で歌を抜いた版。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
+      cr('BGM：The Pink Panther Theme — Henry Mancini（archive.org）','https://archive.org/details/worthastare','出典：archive.org。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
+      cr('BGM：The Swan — Saint-Saëns（archive.org）','https://archive.org/details/Saint-saensCarnivalOfTheAnimalsbernstein','出典：archive.org（動物の謝肉祭）。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
+      cr('BGM：August 10 — Julie Doiron（YouTube）','https://www.youtube.com/watch?v=DWSw1fuDCv4','出典：YouTubeの無料アップロード。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
       cr('モーション移植元：Casual Character — Quaternius','https://poly.pizza/m/kZ3DmIoGip','CC0')+
       cr('小物：Simple Things — Andy Zarn','https://sketchfab.com/3d-models/simple-things-xyz-school-daily-challenge-72a51d9519c74369914822593f399c41','CC BY 4.0')+
       cr('監視カメラ：Weathered CCTV Security Camera — garwiglino1','https://sketchfab.com/3d-models/weathered-cctv-security-camera-rigged-256f864b503d4ff9becbb08d1f51dee7','CC BY 4.0')+
@@ -258,7 +292,6 @@ function renderSettingsPanel(){
     $('delmonth').innerHTML = Array.from({length:12},(_,i)=>'<option value="'+pad2(i+1)+'">'+(i+1)+'月</option>').join('');
   }
 }
-function setTheme(id){ DB.settings.theme=id; DB.settingsUpdatedAt=Date.now(); saveDB(); applyAppearance(); renderSettings(); scheduleSync(); }
 function setFontSize(id){ DB.settings.fontSize=id; DB.settingsUpdatedAt=Date.now(); saveDB(); applyAppearance(); renderSettings(); scheduleSync(); }
 function setFontFamily(id){ DB.settings.fontFamily=id; DB.settingsUpdatedAt=Date.now(); saveDB(); applyAppearance(); renderSettings(); scheduleSync(); }
 function setLineHeight(id){ DB.settings.lineHeight=id; DB.settingsUpdatedAt=Date.now(); saveDB(); applyAppearance(); renderSettings(); scheduleSync(); }

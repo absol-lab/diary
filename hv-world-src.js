@@ -157,6 +157,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     function clampR(r) { return Math.max(3, Math.min(40, r)); }
     canvas.addEventListener("pointerdown", function (e) {
+      /* v5.40: a fresh primary touch clears stale pointer ids.
+         A missed pointerup/cancel used to leave pinching=true
+         forever and swallow every one-finger move (camera dead,
+         Shoma 22:53). Window cleanup below is the other half. */
+      if (e.isPrimary) { pts = {}; pinching = false; startDist = 0; lastCenter = null; }
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       pts[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (Object.keys(pts).length === 2) {
         pinching = true; startDist = dist(); startRadius = camera.radius;
@@ -226,6 +232,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     canvas.addEventListener("pointerup", end, true);
     canvas.addEventListener("pointercancel", end, true);
+    window.addEventListener("pointerup", end, true);
+    window.addEventListener("pointercancel", end, true);
+    window.addEventListener("blur", function () {
+      pts = {}; pinching = false; startDist = 0; lastCenter = null;
+    });
     canvas.addEventListener("wheel", function (e) {
       e.stopPropagation(); e.preventDefault();
       if (typeof camMode !== "undefined" && camMode !== "free" && camMode !== "doll") return;

@@ -48,6 +48,25 @@
      damplow-bgm-aimee-mann-save-me.json)
    Archive.org items carry no license statement either, so the same
    Drive-only rule applies. No paid sources were used.
+   v5.40 (Shoma 2026-12-14 22:56-23:05): eleven more tracks, same
+   Drive-only rule, no paid sources: The Bookhouse Boys / Dance of
+   the Dream Man / Into the Night / Audrey's Dance (Angelo
+   Badalamenti; the archive.org collection Shoma named lists them,
+   audio taken from archive.org item
+   the-complete-twin-peaks-soundtrack-s1-2, MD5 verified);
+   Funny How Time Slips Away (Elvis Presley, archive.org Elvis
+   Country FTD item, MD5 verified); Forever (The Little Dippers,
+   archive.org Billboard 1960 item, MD5 verified); Killer Queen
+   (Instrumental) (Queen, archive.org Top Of The Pops 1974 item,
+   vocals removed by source separation); The Pink Panther Theme
+   (Henry Mancini, archive.org worthastare item, MD5 verified);
+   The Swan (Saint-Saens, archive.org Carnival of the Animals /
+   Bernstein item -- not the Ray Chen recording Shoma linked);
+   August 10 (Julie Doiron, free YouTube upload; Bandcamp is paid
+   and was not used). Over the Rainbow (Instrumental) deferred
+   to v5.41: separation still running when v5.40 was cut.
+   Home and non-home screens now have separate track choices
+   (settings -> BGM); leaving home crossfades instead of stopping.
    v5.36 (Shoma 2026-12-14): music switch button in the camera bar.
    Tapping it lists the tracks; tapping a track crossfades to it
    (transition, ~2.5s). The chosen track is remembered on-device.
@@ -90,15 +109,62 @@
       file: "damplow-bgm-linda-scott-star.json", cacheKey: "damplow.bgmB64.linda-scott-star" },
     { id: "aimee-mann-save-me", title: "Save Me", sub: "Live 2014", author: "Aimee Mann",
       source: "archive.org", license: "none (not stated)",
-      file: "damplow-bgm-aimee-mann-save-me.json", cacheKey: "damplow.bgmB64.aimee-mann-save-me" }
+      file: "damplow-bgm-aimee-mann-save-me.json", cacheKey: "damplow.bgmB64.aimee-mann-save-me" },
+    { id: "bookhouse-boys", title: "The Bookhouse Boys", author: "Angelo Badalamenti",
+      source: "archive.org", license: "none (not stated)",
+      file: "damplow-bgm-bookhouse-boys.json", cacheKey: "damplow.bgmB64.bookhouse-boys" },
+    { id: "dance-dream-man", title: "Dance of the Dream Man", author: "Angelo Badalamenti",
+      source: "archive.org", license: "none (not stated)",
+      file: "damplow-bgm-dance-dream-man.json", cacheKey: "damplow.bgmB64.dance-dream-man" },
+    { id: "into-the-night", title: "Into the Night", author: "Angelo Badalamenti",
+      source: "archive.org", license: "none (not stated)",
+      file: "damplow-bgm-into-the-night.json", cacheKey: "damplow.bgmB64.into-the-night" },
+    { id: "audreys-dance", title: "Audrey's Dance", author: "Angelo Badalamenti",
+      source: "archive.org", license: "none (not stated)",
+      file: "damplow-bgm-audreys-dance.json", cacheKey: "damplow.bgmB64.audreys-dance" },
+    { id: "funny-how-time-slips-away", title: "Funny How Time Slips Away", author: "Elvis Presley",
+      source: "archive.org", license: "none (not stated)",
+      file: "damplow-bgm-funny-how-time-slips-away.json", cacheKey: "damplow.bgmB64.funny-how-time-slips-away" },
+    { id: "forever-little-dippers", title: "Forever", author: "The Little Dippers",
+      source: "archive.org", license: "none (not stated)",
+      file: "damplow-bgm-forever-little-dippers.json", cacheKey: "damplow.bgmB64.forever-little-dippers" },
+    { id: "killer-queen-instrumental", title: "Killer Queen", sub: "Instrumental", author: "Queen",
+      source: "archive.org", license: "none (not stated)",
+      file: "damplow-bgm-killer-queen-instrumental.json", cacheKey: "damplow.bgmB64.killer-queen-instrumental" },
+    { id: "pink-panther-theme", title: "The Pink Panther Theme", author: "Henry Mancini",
+      source: "archive.org", license: "none (not stated)",
+      file: "damplow-bgm-pink-panther-theme.json", cacheKey: "damplow.bgmB64.pink-panther-theme" },
+    { id: "the-swan", title: "The Swan", author: "Saint-Sa\u00ebns",
+      source: "archive.org", license: "none (not stated)",
+      file: "damplow-bgm-the-swan.json", cacheKey: "damplow.bgmB64.the-swan" },
+    { id: "august-10", title: "August 10", author: "Julie Doiron",
+      source: "youtube (free upload)", license: "none (not stated)",
+      file: "damplow-bgm-august-10.json", cacheKey: "damplow.bgmB64.august-10" },
   ];
-  var LS_TRACK = "damplow.bgmTrack";
-  var currentId = "danube";
+  /* v5.40: home / non-home zones (Shoma 22:56-23:04). Home choice
+     keeps the old key; away has its own. One-time v5.40 placement:
+     home = The Pink Panther Theme (23:01), away = I've Told Every
+     Little Star (23:04, moved there). After that the settings BGM
+     panel owns both choices. */
+  var LS_TRACK = "damplow.bgmTrack", LS_TRACK_AWAY = "damplow.bgmTrackAway";
+  var homeId = "danube", awayId = "linda-scott-star";
+  var zone = (window.__hvWorldVisible === false) ? "away" : "home";
+  var stopped = { home: false, away: false };
+  function validId(id) { return TRACKS.some(function (t) { return t.id === id; }); }
   try {
     var saved = localStorage.getItem(LS_TRACK);
-    if (saved && TRACKS.some(function (t) { return t.id === saved; })) currentId = saved;
+    if (saved && validId(saved)) homeId = saved;
+    var savedAway = localStorage.getItem(LS_TRACK_AWAY);
+    if (savedAway && validId(savedAway)) awayId = savedAway;
+    if (!localStorage.getItem("damplow.bgmV540")) {
+      homeId = "pink-panther-theme"; awayId = "linda-scott-star";
+      localStorage.setItem(LS_TRACK, homeId);
+      localStorage.setItem(LS_TRACK_AWAY, awayId);
+      localStorage.setItem("damplow.bgmV540", "1");
+    }
   } catch (e) {}
-  var on = false, userStopped = false, loadingId = null, listOpen = false;
+  function currentId() { return zone === "home" ? homeId : awayId; }
+  var on = false, loadingId = null, listOpen = false;
   var players = {}; /* id -> {audio, gain, routed, level, promise} */
   var bgmCtx = null, bgmEraInput = null;
   var fadeTimer = null, fadeGen = 0;
@@ -110,7 +176,7 @@
   }
   function vol() { return (typeof bgmVol === "number" ? bgmVol : 0.55); }
   function canPlay() {
-    return !userStopped && !document.hidden && window.__hvWorldVisible !== false;
+    return !stopped[zone] && !document.hidden;
   }
 
   /* ---------- button + track list (old-Windows window) ---------- */
@@ -141,7 +207,7 @@
   var noteEl = panel.querySelector("#hvBgmNote");
 
   function sync() {
-    var t = trackOf(currentId);
+    var t = trackOf(currentId());
     var label = loadingId ? "音楽：読み込み中" :
       "音楽：" + t.title + (on ? "" : "（止まってる）");
     btn.setAttribute("aria-label", label); btn.title = label;
@@ -153,7 +219,7 @@
     if (!listOpen) return;
     var html = "";
     TRACKS.forEach(function (t) {
-      var cur = t.id === currentId;
+      var cur = t.id === currentId();
       var mark = loadingId === t.id ? "…" : (cur && on ? "▶" : "♪");
       html += '<button type="button" data-track="' + t.id + '" style="display:flex;align-items:center;gap:8px;width:100%;' +
         'text-align:left;padding:7px 8px;margin:0 0 3px;font-family:inherit;font-size:15px;line-height:1.35;cursor:pointer;' +
@@ -345,14 +411,17 @@
       throw e;
     });
   }
-  function selectTrack(id) {
-    if (id === currentId && on && players[id] && players[id].audio && !players[id].audio.paused) {
-      setList(false);
+  function selectTrack(id, forZone) {
+    forZone = (forZone === "away" || forZone === "home") ? forZone : zone;
+    if (forZone === "home") homeId = id; else awayId = id;
+    try { localStorage.setItem(forZone === "home" ? LS_TRACK : LS_TRACK_AWAY, id); } catch (e) {}
+    stopped[forZone] = false;
+    if (forZone !== zone) { sync(); return Promise.resolve(state()); }
+    if (on && players[id] && players[id].audio && !players[id].audio.paused) {
+      setList(false); sync();
       return Promise.resolve(state());
     }
-    currentId = id;
-    try { localStorage.setItem(LS_TRACK, id); } catch (e) {}
-    userStopped = false; on = true;
+    on = true;
     ensureCtx();
     noteEl.textContent = "読み込み中…";
     sync();
@@ -366,44 +435,46 @@
       return state();
     });
   }
-  function stopBgm() {
-    userStopped = true; on = false;
-    fadeTo({}, 700);
+  function stopBgm(forZone) {
+    forZone = (forZone === "away" || forZone === "home") ? forZone : zone;
+    stopped[forZone] = true;
+    if (forZone === zone) { on = false; fadeTo({}, 700); }
     sync();
     return Promise.resolve(state());
   }
   function startBgm() {
     if (!canPlay()) return Promise.resolve(state());
-    var p = players[currentId];
+    var p = players[currentId()];
     if (p && p.audio && !p.audio.paused) {
       /* already playing is not enough if routed into a suspended
          context (silent): resume and route on every tap (v5.18). */
       on = true; ensureCtx();
       resumeCtx().then(function () {
         if (routePlayer(p)) applyLevel(p);
-        if (p.level === 0) fadeTo((function () { var t = {}; t[currentId] = vol(); return t; })(), 600);
+        if (p.level === 0) fadeTo((function () { var t = {}; t[currentId()] = vol(); return t; })(), 600);
       });
       sync();
       return Promise.resolve(state());
     }
     on = true;
-    return startTrack(currentId, 900).catch(function () {
+    return startTrack(currentId(), 900).catch(function () {
       /* autoplay blocked: stay "on" so the first tap retries */
       sync();
       return state();
     });
   }
   function toggle() {
-    var p = players[currentId];
+    var p = players[currentId()];
     if (on && p && p.audio && !p.audio.paused) return stopBgm();
-    userStopped = false; on = true;
+    stopped[zone] = false; on = true;
     return startBgm();
   }
   function state() {
     var p = players[currentId];
-    var t = trackOf(currentId);
+    var t = trackOf(currentId());
     return { on: on, loading: !!loadingId, loadingId: loadingId,
-      track: currentId, title: t.title, author: t.author,
+      track: currentId(), zone: zone, homeTrack: homeId, awayTrack: awayId,
+      stopped: { home: stopped.home, away: stopped.away }, title: t.title, author: t.author,
       source: t.source, license: t.license,
       tracks: TRACKS.map(function (x) { return x.id; }),
       paused: p && p.audio ? p.audio.paused : null,
@@ -416,11 +487,14 @@
   }
   sync();
   window.HVBGM = { toggle: toggle, getState: state, btn: btn,
-    selectTrack: selectTrack, openList: function () { setList(true); },
+    getTracks: function () { return TRACKS.map(function (t) {
+      return { id: t.id, title: t.title, sub: t.sub || "", author: t.author }; }); },
+    selectTrack: selectTrack, stopZone: stopBgm,
+    openList: function () { setList(true); },
     setWorldVisible: function (v) { setWorldVisible(v); },
     setVolume: function (v) {
       var g = Math.min(1, Math.max(0, +v || 0));
-      var p = players[currentId];
+      var p = players[currentId()];
       if (p && on && !fadeTimer) { p.level = g; applyLevel(p); }
     } };
   /* Pause when the app leaves the screen or the world tab is left;
@@ -435,7 +509,17 @@
   }
   function resumeBgm() { if (on) startBgm(); }
   function setWorldVisible(vis) {
-    if (!vis) { suspendBgm(); setList(false); } else resumeBgm();
+    /* v5.40: leaving home switches to the away track (crossfade),
+       coming back switches to the home track. A stopped zone
+       stays silent until its track is picked again. */
+    var next = vis ? "home" : "away";
+    if (!vis) setList(false);
+    if (next === zone) { resumeBgm(); return; }
+    zone = next;
+    if (stopped[zone]) { on = false; fadeTo({}, 700); sync(); return; }
+    on = true;
+    startTrack(currentId(), FADE_MS).catch(function () { sync(); });
+    sync();
   }
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) suspendBgm(); else resumeBgm();

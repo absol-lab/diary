@@ -264,21 +264,9 @@ function tickMonth(){
  var tax=Math.round(c.pop*0.030+c.jobs*0.025);
  var upkeep=Math.round(c.roads*0.15+c.buildings*0.3);
  funds+=tax-upkeep;
- for(var y=0;y<H;y++)for(var x=0;x<W;x++){
-  var a=tile(x,y);
-  if(a.zone&&!a.b&&a.t==="grass"&&nearRoad(x,y)){
-   var d=demand[a.zone];
-   if(d>-20&&rnd()<0.10+d*0.0022){
-    a.b=mkBuilding(a.zone,1,null,null,districtRot(x,y));a.b.grow=0.05;a.tree=0;
-    msg=a.b.name+"が建ち始めた（"+x+","+y+"）";
-   }
-  }else if(a.b&&!a.b.special&&a.b.grow>=1){
-   var dd=demand[a.b.kind];
-   if(a.b.level<5&&dd>25&&rnd()<0.05){a.b.level++;a.b.grow=0.45;
-    msg=a.b.name+"が大きくなった";}
-   else if(a.b.level>1&&dd<-55&&rnd()<0.04){a.b.level--;}
-  }
- }
+ /* v5.40 (Shoma 2026-12-14 23:38): buildings no longer grow on
+    their own -- no auto-spawn on zoned land, no level up/down.
+    The month still passes and tax/upkeep still settle. */
  if(funds<0)msg="資金が尽きた。区画と税収を見直そう";
  updateStatus();save();
 }
