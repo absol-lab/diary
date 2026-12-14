@@ -115,13 +115,15 @@ function renderSettingsMain(){
     '</div>';
 }
 
-/* v5.40 BGM panel (Shoma 22:57): home / non-home track choices. */
+/* v5.42 BGM panel (Shoma 2026-12-15 00:16): settings shows the
+   non-home track only; the home track is changed from the home
+   music button. Saved homeTrack value is left untouched. */
 function bgmZoneVal(){
   try{
     if(!window.HVBGM) return '';
     const st=HVBGM.getState(), tr=HVBGM.getTracks();
     const name=id=>{ const t=tr.find(x=>x.id===id); return t?t.title:''; };
-    return name(st.homeTrack)+' / '+name(st.awayTrack);
+    return name(st.awayTrack);
   }catch(e){ return ''; }
 }
 function bgmPick(zoneName, id){
@@ -149,8 +151,7 @@ function bgmPanelHTML(){
     return h;
   };
   return '<div class="setbox">'+
-    '<div class="note">ホーム（世界画面）とホーム以外（日記・メモ・Todo・魅力・設定など）で、流れる曲を別々に選べる。画面を移ると曲も切り替わる。</div>'+
-    section('home','ホーム',st.homeTrack,st.stopped.home)+
+    '<div class="note">ホーム以外（日記・メモ・Todo・魅力・設定など）で流れる曲を選べる。ホーム（世界画面）の曲は、ホーム画面の音楽ボタンで変える。</div>'+
     section('away','ホーム以外',st.awayTrack,st.stopped.away)+
     '</div>';
 }

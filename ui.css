@@ -731,3 +731,11 @@ header.top .appsub, .win95-title, .hv-lower-tab,
 .srow .chev, .pillrow .chev{ flex:0 0 auto; }
 .panelnav .pttl, .setlabel, .seg, .groupcard, .setbox{
   font-size:16px; letter-spacing:0; }
+
+/* ===== v5.42 settings row padding (Shoma 2026-12-15 00:16:
+   row text sat hard against the left/right edges). Rows carry
+   their own side padding now; gap widens icon-label and
+   value-chevron spacing too. ===== */
+.srow{ padding-left:18px; padding-right:18px; }
+.pillrow{ padding-left:26px; padding-right:26px; }
+.srow, .pillrow{ gap:14px; }
