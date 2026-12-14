@@ -959,8 +959,8 @@ function drawTrain(dt){
    Footsteps/crashes are real samples (Kenney CC0 impacts +
    gravel steps, pitched down heavy), never synthesised. */
 var gz={x:-6,y:34.5,wi:0,phase:0,hx:1,hy:0,stepSide:-1,lastStep:0,
- mode:"absent",nextIn:10,roarAt:0,themeOn:false,bgmStopped:false,
- shake:0,roll:0,themeIn:-1};
+ mode:"absent",nextIn:10,roared:false,themeOn:false,bgmStopped:false,
+ shake:0,roll:0,themeIn:-1,themeRetry:0};
 var GZ_WAY=[[20.5,33.5],[24.5,31.5],[28.5,28.5],[31.5,26.5],
  [36.5,25.5],[41.5,24.5],[44.5,21.5],[47.5,17.5],[52.5,13.5],
  [58.5,10.5],[64,8]];
@@ -1007,6 +1007,10 @@ function gzLoadAudio(){
   gzAudio.theme.loop=true;
   gzAudio.loaded=true;gzAudio.loading=false;
   gzDecodeBufs();
+  /* v5.56: if he appeared before the audio arrived, the one
+     roar (and then the theme) starts now instead of never. */
+  if(gz.mode!=="absent"&&!gz.roared)gzRoarOnce();
+  else if(gz.themeOn)gzThemeStart();
  }).catch(function(){gzAudio.loading=false;});
 }
 function gzDecodeBufs(){
@@ -1048,8 +1052,13 @@ function gzRoute(el,gain){
 }
 function gzSetVol(el,gain,v){
  v=Math.max(0,Math.min(1,v));
- if(el&&gzRoute(el,gain)&&gain)gain.gain.value=v;
- else if(el)el.volume=v;
+ /* v5.56 root fix: gzRoute returns false once routed, so the
+    old code fell back to el.volume and the gain stayed at its
+    first value. The theme starts at gain 0 and fades up, so
+    it stayed silent forever. Once routed, always set gain. */
+ if(el&&gain&&(el._gzRouted||gzRoute(el,gain))){
+  gain.gain.value=v;el.volume=1;
+ }else if(el)el.volume=v;
 }
 function gzPlayBuf(buf,vol,rate){
  if(!buf||!gzAudio.ctx||gzAudio.ctx.state!=="running")return;
@@ -1066,28 +1075,39 @@ function gzBgmStop(on){
  gz.bgmStopped=on;
  if(window.HVBGM&&HVBGM.duckForGodzilla)HVBGM.duckForGodzilla(on);
 }
-function gzRoar(vol){
- /* Shoma 01:02/01:14: the roar cuts the BGM hard (no tension
-    otherwise), the roar itself is big, then a beat of silence
-    before the theme enters. */
+function gzRoarOnce(){
+ /* Shoma 01:02/01:14/07:45: ONE roar when he appears. It cuts
+    the BGM hard (no tension otherwise), then a beat of
+    silence, then his theme. No repeated roaring. */
+ if(gz.roared)return;
  gzBgmStop(true);
- if(!gzAudio.roar)return;
+ if(!gzAudio.roar){gzLoadAudio();return;}
+ gz.roared=true;
  gzEnsureCtx();
  try{gzAudio.roar.currentTime=0;}catch(e){}
- gzSetVol(gzAudio.roar,gzAudio.roarGain,vol);
+ gzSetVol(gzAudio.roar,gzAudio.roarGain,1.0);
  var pr=gzAudio.roar.play();if(pr&&pr.catch)pr.catch(function(){});
+ gz.themeIn=6.4; /* roar is 5.6s: silence, then theme */
+}
+function gzThemeStart(){
+ if(!gz.themeOn||!gzAudio.theme)return;
+ gzEnsureCtx();
+ gzAudio.theme.loop=true;
+ if(gzAudio.theme.paused){
+  gzSetVol(gzAudio.theme,gzAudio.themeGain,0);
+  var pr=gzAudio.theme.play();
+  if(pr&&pr.catch)pr.catch(function(){gz.themeRetry=1;});
+ }
+ gzAudio.themeFade={to:0.55,t:0};
 }
 function gzTheme(on){
- if(on===gz.themeOn)return;
+ if(on===gz.themeOn&&on&&gzAudio.theme&&!gzAudio.theme.paused)return;
  gz.themeOn=on;
- if(on)gzBgmStop(true);
- if(!gzAudio.theme)return;
- gzEnsureCtx();
  if(on){
-  gzSetVol(gzAudio.theme,gzAudio.themeGain,0);
-  var pr=gzAudio.theme.play();if(pr&&pr.catch)pr.catch(function(){});
-  gzAudio.themeFade={to:0.55,t:0};
- }else{
+  gzBgmStop(true);
+  if(!gzAudio.theme){gzLoadAudio();return;}
+  gzThemeStart();
+ }else if(gzAudio.theme){
   gzAudio.themeFade={to:0,t:0};
  }
 }
@@ -1096,7 +1116,7 @@ function gzStopAudio(){
     and the BGM comes back. */
  if(gzAudio.roar){gzAudio.roar.pause();try{gzAudio.roar.currentTime=0;}catch(e){}}
  if(gzAudio.theme){gzAudio.theme.pause();try{gzAudio.theme.currentTime=0;}catch(e){}}
- gzAudio.themeFade=null;gz.themeOn=false;gz.themeIn=-1;
+ gzAudio.themeFade=null;gz.themeOn=false;gz.themeIn=-1;gz.themeRetry=0;
  gzBgmStop(false);
 }
 /* ---------- destruction (visual only, never saved) ---------- */
@@ -1197,8 +1217,9 @@ function gzUpdate(dt){
  if(gz.mode==="absent"){
   gz.nextIn-=dt;
   if(gz.nextIn<=0){
-   gz.mode="approach";gz.x=-6;gz.y=34.5;gz.wi=0;gz.roarAt=0;
-   gzLoadAudio();
+   gz.mode="approach";gz.x=-6;gz.y=34.5;gz.wi=0;
+   gz.roared=false;gz.themeOn=false;gz.themeIn=-1;
+   gzLoadAudio();gzRoarOnce();
   }
   return;
  }
@@ -1224,16 +1245,23 @@ function gzUpdate(dt){
     Math.floor((prevPhase-Math.PI/2)/Math.PI))
   gzFootPlant();
  gzSmash();
+ if(!gz.roared)gzRoarOnce();
  if(gz.mode==="approach"){
-  gz.roarAt-=dt;
-  var prog=Math.max(0,Math.min(1,(gz.x+6)/26));
-  if(gz.roarAt<=0){gzRoar(0.45+0.45*prog);gz.roarAt=5.5;}
-  if(gz.x>=20.5){gz.mode="walk";gzRoar(1.0);gz.themeIn=2.4;}
+  if(gz.x>=20.5)gz.mode="walk";
  }else if(gz.mode==="walk"&&gz.x>=56){
   gzTheme(false);gz.themeIn=-1;gz.mode="leave";
  }
  if(gz.themeIn>0){gz.themeIn-=dt;
   if(gz.themeIn<=0){gz.themeIn=-1;gzTheme(true);}}
+ else if(gz.roared&&gz.mode!=="leave"&&gz.x<56){
+  /* Theme must actually sound until he leaves: retry a
+     rejected play(), and resume after close/reopen. */
+  if(!gz.themeOn)gzTheme(true);
+  else if(gzAudio.theme&&gzAudio.theme.paused){
+   gz.themeRetry-=dt;
+   if(gz.themeRetry<=0){gz.themeRetry=1;gzThemeStart();}
+  }
+ }
 }
 /* ---------- 3D body: shaded boxes in map space ---------- */
 function gzDrawBody(){
