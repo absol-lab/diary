@@ -15,7 +15,7 @@
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
-import { Vector3, Color3, Color4, Matrix, Quaternion } from "@babylonjs/core/Maths/math";
+import { Vector3, Vector4, Color3, Color4, Matrix, Quaternion } from "@babylonjs/core/Maths/math";
 import { Plane } from "@babylonjs/core/Maths/math.plane";
 import { Space } from "@babylonjs/core/Maths/math.axis";
 import "@babylonjs/core/Culling/ray";
@@ -3092,18 +3092,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // v5.13 (Shoma): the stick easel was upside down and the
       // painting floated. Real model "Easel Low Poly" by
       // Marcin.Kwiatkowski (CC BY) is loaded by loadEasels();
-      // its own canvas mesh was removed from the payload and
-      // this painting canvas sits on its shelf (shelf top
-      // y=0.57 in model space, canvas bottom resting on it,
-      // leaning back against the mast, top under the clamp).
+      // its own canvas mesh was removed from the payload.
       easelNodes.push(node);
-      /* v5.18 (Shoma 16:31: キャンバスまえのめり): rotation.x
-         +0.1 tipped the top toward the front (+z local).
-         Lean back is -0.1; centre z moves back by the same
-         amount the bottom edge would swing forward, so the
-         bottom stays resting on the shelf where it was. */
-      part(0.98, 1.24, 0.045, 0, 1.19, 0.116, MAT.canvas, -0.1);
-      var face = part(0.91, 1.17, 0.02, 0, 1.19, 0.151, paintMats[i], -0.1);
+      /* v5.33 (Shoma 21:11: キャンバスにイーゼルが貫通してる):
+         measured from the easel GLB itself (scaled to 1.95m,
+         front = +z local). The front legs/mast plane runs
+         z ~ 0.39 - 0.165*y (z=0.30 at the shelf, 0.17 at the
+         rail tops y=1.3), the shelf top is y~0.59 with its
+         front lip at z~0.34, and the top clamp crossbar sits
+         at y~1.68 reaching z~0.16. The old canvas (centre
+         z=0.116, lean -0.1) lay BEHIND that plane, so the
+         legs and mast poked through its face. Now the bottom
+         edge rests on the shelf (bottom y~0.60), the back face sits
+         just in front of the legs at the bottom and clears
+         the clamp at the top: centre y=1.22, z=0.242,
+         lean -0.13 (back plane z ~ 0.378 - 0.13*y). */
+      part(0.98, 1.24, 0.045, 0, 1.22, 0.242, MAT.canvas, -0.13);
+      var face = part(0.91, 1.17, 0.02, 0, 1.22, 0.277, paintMats[i], -0.13);
       face.material = paintMats[i];
     });
     // atelier shelf with paint cans + boxes (east wall)
@@ -3432,8 +3437,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     m.diffuseTexture = tex; m.emissiveTexture = tex;
     m.emissiveColor = new Color3(0.55, 0.55, 0.55);
     m.specularColor = new Color3(0, 0, 0);
+    /* v5.33 (Shoma 21:12: 実験場の看板が逆さま): Babylon box
+       UVs put v=1 at the BOTTOM of the +z face, so the sign
+       texture read upside down from the front (and mirrored
+       from the back). faceUV per face: +z upright, -z upright
+       and unmirrored, the other four faces sample a plain
+       dark corner of the texture so no text smears round
+       the edges. */
+    var darkUV = new Vector4(0.02, 0.02, 0.05, 0.05);
     var board = MeshBuilder.CreateBox("labSignBoard" + seq,
-      { width: w || 1.9, height: 0.53, depth: 0.05 }, scene);
+      { width: w || 1.9, height: 0.53, depth: 0.05,
+        faceUV: [new Vector4(0, 1, 1, 0), new Vector4(1, 0, 0, 1),
+          darkUV, darkUV, darkUV, darkUV] }, scene);
     board.position.set(OX - px, 1.05, pz - OZ);
     board.material = m; board.isPickable = false;
     board.receiveShadows = true; addCaster(board);
