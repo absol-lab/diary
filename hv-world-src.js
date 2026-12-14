@@ -137,9 +137,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var pipeline = null;
   try {
     pipeline = new DefaultRenderingPipeline("hvPipeline", true, scene, [camera]);
-    pipeline.bloomThreshold = 0.85;
-    pipeline.bloomWeight = 0.28;
-    pipeline.bloomKernel = 32;
+    // v5.11 root fix (Shoma: bloom "not working at all"): the old
+    // threshold 0.85 + weight 0.28 meant almost nothing in the
+    // scene ever crossed it (pendant glow peaks below it after
+    // ACES), so on/off looked identical. Lower threshold, real
+    // weight; the lab's emissive spheres prove it on device.
+    pipeline.bloomThreshold = 0.62;
+    pipeline.bloomWeight = 0.55;
+    pipeline.bloomKernel = 64;
     pipeline.bloomScale = 0.25;
     pipeline.bloomEnabled = bloomOn;
     pipeline.fxaaEnabled = false;
@@ -178,7 +183,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // strength 0 -> 320 columns (barely there), 0.35 -> ~197
     // (subtle default), 1 -> 80 (strong PS1). Rows follow the
     // canvas aspect so grid cells stay roughly square.
-    var gx = Math.max(64, Math.round(320 * Math.pow(0.25, st)));
+    var gx = Math.max(48, Math.round(320 * Math.pow(0.16, st))); // v5.11: stronger mapping so 35% is visible, 100% is unmistakable
     var aspect = canvas.clientHeight > 0
       ? canvas.clientWidth / canvas.clientHeight : 1.25;
     aspect = Math.max(0.45, Math.min(2.2, aspect));
@@ -326,78 +331,119 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (la0.temp >= -1 && la0.temp <= 1) lightTemp = la0.temp;
       if (la0.shadow >= 0 && la0.shadow <= 1) shadowStrength = la0.shadow;
     } } catch (e) {}
-  // v4.95 house lights. Babylon feeds a material only the first
-  // maxSimultaneousLights scene lights IN SCENE ORDER (no distance
-  // sort), so creation order is importance order and mat() raises
-  // the cap to 8: hemi, sun, living spot, table spot, floor-lamp
-  // spot, red-corridor point, atelier point, kitchen point.
-  // living bare bulb spot (plan 7.8,8.8)
-  var bulbSpot = new SpotLight("bulbSpot",
-    new Vector3(OX - 7.8, 2.66, 8.8 - OZ), new Vector3(0, -1, 0),
-    2.3, 2.1, scene);
-  bulbSpot.diffuse = new Color3(1, 0.84, 0.64);
-  bulbSpot.specular = new Color3(0, 0, 0);
-  bulbSpot.range = 22; bulbSpot.intensity = 0;
-  makeSpotShadow(bulbSpot, 512);
-  // hanging industrial lamp over the living table (plan 10.0,8.6)
-  var hangSpot = new SpotLight("hangSpot",
-    new Vector3(OX - 10.0, 1.95, 8.6 - OZ), new Vector3(0, -1, 0),
-    2.15, 2.1, scene);
-  hangSpot.diffuse = new Color3(1, 0.84, 0.64);
-  hangSpot.specular = new Color3(0, 0, 0);
-  hangSpot.range = 14; hangSpot.intensity = 0;
-  makeSpotShadow(hangSpot, 512);
-  // floor lamp (Kenney Lamp Round Floor, CC0) by the armchair, plan 5.75,6.95
-  var FLOOR_LAMP = { x: 5.75, z: 6.95 };
-  var floorSpot = new SpotLight("floorSpot",
-    new Vector3(OX - FLOOR_LAMP.x, 1.42, FLOOR_LAMP.z - OZ),
-    new Vector3(0, -1, 0), 2.3, 2.1, scene);
-  floorSpot.diffuse = new Color3(1, 0.84, 0.64);
-  floorSpot.specular = new Color3(0, 0, 0);
-  floorSpot.range = 15; floorSpot.intensity = 0;
-  makeSpotShadow(floorSpot, 512);
-  // v5.07 (Shoma: shadows on everything, no exceptions): the
-  // corridor / atelier / kitchen lights used to be shadowless
-  // PointLights, so people and furniture in those rooms floated
-  // with no contact shadow. They are ceiling lights, so each is
-  // now a wide downward SpotLight (soft angular falloff, no hard
-  // round pool) with its own 512 shadow map.
-  // red corridor: one warm-red spot at the middle bare bulb
-  // (plan 7.5,5.9); the three bulb visuals glow emissive
-  var corridorSpot = new SpotLight("corridorSpot",
-    new Vector3(OX - 7.5, 2.4, 5.9 - OZ), new Vector3(0, -1, 0),
-    2.55, 1.4, scene);
-  corridorSpot.diffuse = new Color3(1, 0.52, 0.38);
-  corridorSpot.specular = new Color3(0, 0, 0);
-  corridorSpot.range = 16; corridorSpot.intensity = 0;
-  makeSpotShadow(corridorSpot, 512);
-  // atelier spot between the two bare bulbs (plan 19,9.4)
-  var atelierSpot = new SpotLight("atelierSpot",
-    new Vector3(OX - 19, 3.35, 9.4 - OZ), new Vector3(0, -1, 0),
-    2.55, 1.4, scene);
-  atelierSpot.diffuse = new Color3(1, 0.88, 0.72);
-  atelierSpot.specular = new Color3(0, 0, 0);
-  atelierSpot.range = 18; atelierSpot.intensity = 0;
-  makeSpotShadow(atelierSpot, 512);
-  // kitchen pendant spot (plan 10.8,13.2)
-  var kitchenSpot = new SpotLight("kitchenSpot",
-    new Vector3(OX - 10.8, 2.42, 13.2 - OZ), new Vector3(0, -1, 0),
-    2.45, 1.4, scene);
-  kitchenSpot.diffuse = new Color3(1, 0.84, 0.64);
-  kitchenSpot.specular = new Color3(0, 0, 0);
-  kitchenSpot.range = 12; kitchenSpot.intensity = 0;
-  makeSpotShadow(kitchenSpot, 512);
+  // v5.11 (Shoma 2026-12-14): every room's lighting is now ONE
+  // pendant lamp hung at the room centre, and it is the light
+  // source. All previous room lighting is gone (living bare bulb,
+  // hanging industrial lamp, floor lamp, corridor/atelier/kitchen
+  // spots and their fixtures). Rooms were too dark because only
+  // four rooms had a light at all; now all twelve interior rooms
+  // have one. The fixture is the real model "765027 Loft Lightstar
+  // pendant lamp" (LIGHTSTAR GROUP, CC BY 4.0, lazy payload
+  // hv-pendant-b64.js, cloned per room, geometry shared).
+  // Light/shadow boundary stays soft (Shoma: no hard outline even
+  // with a shade): very wide cone + low exponent so there is no
+  // circular cut on the floor, and contact-hardening shadows so
+  // the penumbra widens with distance like a real shaded bulb.
+  // Lightweighting: each pendant only affects meshes in/near its
+  // own room (includedOnlyMeshes, reassigned by assignRoomLights
+  // when membership changes), so a mesh is lit by hemi + sun +
+  // bonfire + 1-3 pendants instead of all fifteen lights; shadow
+  // maps are 256 (384 for the big rooms) and caster lists are
+  // trimmed to the room radius.
+  var PENDANT_ROOMS = [
+    // room, rect x1,z1,x2,z2 (plan), ceiling Y, intensity scale,
+    // shadow map size, watts (electricity meter)
+    ["roomA",    2, 2, 5.667, 5.2,   2.95, 2.17, 256, 10],
+    ["roomB",    5.667, 2, 9.333, 5.2, 2.95, 2.17, 256, 10],
+    ["roomC",    9.333, 2, 13, 5.2,  2.95, 2.17, 256, 10],
+    ["corridor", 2, 5.2, 13, 6.6,    2.95, 2.66, 384, 12],
+    ["secret",   2, 6.6, 5.2, 9.0,   2.95, 1.89, 256, 8],
+    ["study",    2, 9.0, 5.2, 11.4,  2.95, 2.03, 256, 10],
+    ["bath",     2, 11.4, 5.2, 15,   2.95, 2.1, 256, 10],
+    ["living",   5.2, 6.6, 13, 11.4, 2.95, 3.5, 384, 16],
+    ["entrance", 5.2, 11.4, 8.6, 15, 2.95, 2.1, 256, 10],
+    ["kitchen",  8.6, 11.4, 13, 15,  2.95, 2.66, 256, 12],
+    ["bridge",   13, 9.8, 16, 11.2,  2.95, 1.89, 256, 8],
+    ["atelier",  16, 3, 22, 15,      3.55, 4.34, 384, 18]
+  ];
+  var PENDANT_H = 0.9; // fixture height at real scale (shade dia 0.36m)
+  var pendants = PENDANT_ROOMS.map(function (d) {
+    var cx = (d[1] + d[3]) / 2, cz = (d[2] + d[4]) / 2;
+    var bulbY = d[5] - PENDANT_H + 0.14; // bulb centre inside shade
+    var light = new SpotLight("pendant-" + d[0],
+      new Vector3(OX - cx, bulbY, cz - OZ), new Vector3(0, -1, 0),
+      2.72, 1.05, scene);
+    light.diffuse = new Color3(1, 0.84, 0.64);
+    light.specular = new Color3(0, 0, 0);
+    var diag = Math.hypot(d[3] - d[1], d[4] - d[2]);
+    light.range = diag + 7; // long range: falloff never cuts a circle
+    light.intensity = 0;
+    light.includedOnlyMeshes = [];
+    var gen = makeSpotShadow(light, d[7]);
+    // PCF at 256/384 is itself soft-edged; contact-hardening
+    // (PCSS) over twelve maps was far too heavy in verification
+    // and would hitch on the phone. Softness comes from the
+    // wide cone, low exponent, darkness floor and ambient fill.
+    gen.getShadowMap().refreshRate = 3;
+    return { room: d[0], rect: [d[1], d[2], d[3], d[4]], cx: cx, cz: cz,
+      ceilY: d[5], bulbY: bulbY, scale: d[6], watts: d[8],
+      radius: diag / 2 + 1.6, light: light, gen: gen, root: null };
+  });
+  var pendantByRoom = {};
+  pendants.forEach(function (p) { pendantByRoom[p.room] = p; });
+  // Assign each mesh to the pendants of the room(s) it sits in
+  // (rect expanded a little so walls are lit from both sides).
+  // Only changed lights are reassigned, so people crossing a room
+  // boundary cost one resync, not a full rebuild.
+  var pendantAssignSig = "";
+  function assignRoomLights() {
+    var sets = pendants.map(function () { return []; });
+    scene.meshes.forEach(function (m) {
+      if (!m.getTotalVertices || !m.getTotalVertices()) return;
+      if (m.metadata && m.metadata.outdoorTree) return;
+      var c = m.getBoundingInfo().boundingSphere.centerWorld;
+      var px = OX - c.x, pz = c.z + OZ;
+      // at most the two nearest pendants (walls lit from both
+      // sides, but shader light-count variants stay at 1-2)
+      var near = [];
+      pendants.forEach(function (p, i) {
+        var r = p.rect;
+        if (px > r[0] - 0.45 && px < r[2] + 0.45 &&
+            pz > r[1] - 0.45 && pz < r[3] + 0.45)
+          near.push([Math.hypot(px - p.cx, pz - p.cz), i]);
+      });
+      near.sort(function (a, b) { return a[0] - b[0]; });
+      near.slice(0, 2).forEach(function (n) { sets[n[1]].push(m); });
+    });
+    var sig = sets.map(function (a) { return a.length; }).join(",");
+    // membership can change without counts changing (a person
+    // swaps rooms with another mesh): include a cheap hash
+    var hash = 0;
+    sets.forEach(function (a, i) {
+      a.forEach(function (m) { hash = (hash * 31 + m.uniqueId + i) | 0; });
+    });
+    sig += "|" + hash;
+    if (sig === pendantAssignSig) return false;
+    pendantAssignSig = sig;
+    sets.forEach(function (a, i) {
+      var cur = pendants[i].light.includedOnlyMeshes;
+      var same = cur.length === a.length &&
+        a.every(function (m) { return cur.indexOf(m) >= 0; });
+      if (!same) pendants[i].light.includedOnlyMeshes = a;
+    });
+    return true;
+  }
   // bonfire point light in the camp lot (plan 28,9): bright, warm,
   // soft distance falloff. v5.07: it now casts real shadows
   // (cube shadow map, 512/face) so every chair, person, stone
   // and log around the fire throws a shadow outward. Range is
   // long so the falloff never cuts in a visible circle.
   var bonfirePoint = new PointLight("bonfirePoint",
-    new Vector3(OX - CAMP.cx, 1.05, CAMP.cz - OZ), scene);
-  bonfirePoint.diffuse = new Color3(1, 0.52, 0.2);
+    new Vector3(OX - CAMP.cx, 1.3, CAMP.cz - OZ), scene);
+  bonfirePoint.diffuse = new Color3(1, 0.58, 0.3);
   bonfirePoint.specular = new Color3(0, 0, 0);
-  bonfirePoint.range = 28; bonfirePoint.intensity = bonfireBaseIntensity;
-  bonfirePoint.shadowMinZ = 0.25; bonfirePoint.shadowMaxZ = 28;
+  bonfirePoint.range = 19; bonfirePoint.intensity = bonfireBaseIntensity;
+  bonfirePoint.shadowMinZ = 0.25; bonfirePoint.shadowMaxZ = 19;
   makeSpotShadow(bonfirePoint, 512);
   function applyLightAdjust() {
     function tint(base) {
@@ -408,17 +454,64 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         base[2] + (dst[2] - base[2]) * k);
     }
     var lamp = tint([1, 0.84, 0.64]);
-    bulbSpot.diffuse = lamp; hangSpot.diffuse = lamp;
-    floorSpot.diffuse = lamp; kitchenSpot.diffuse = lamp;
-    atelierSpot.diffuse = tint([1, 0.88, 0.72]);
-    corridorSpot.diffuse = tint([1, 0.52, 0.38]);
-    // darkness 0 = deepest shadow; slider only lightens it, and
-    // the floor is capped so shadows never vanish entirely
-    var dk = (1 - shadowStrength) * 0.55;
+    pendants.forEach(function (p) { p.light.diffuse = lamp; });
+    if (labLight) {
+      labLight.diffuse = lamp;
+      labLight.intensity = labState.active ? 2.6 * lightLevel : 0;
+    }
+    (typeof labGlowMats !== "undefined" && labGlowMats ? labGlowMats : []).forEach(function (m) {
+      m.emissiveColor = new Color3(lamp.r * 1.6, lamp.g * 1.6, lamp.b * 1.6);
+    });
+    // Shadow is never unrecognisable black (Shoma 2026-12-14:
+    // painting shadows were crushed flat black; in reality
+    // ambient and reflected light always wrap into shadow and
+    // the form stays readable). darkness has a floor of 0.24
+    // even at maximum shadow strength; the slider lightens
+    // from there, capped so shadows never vanish entirely.
+    var dk = 0.24 + (1 - shadowStrength) * 0.42;
     shadowGens.forEach(function (g) { g.darkness = dk; });
   }
   applyLightAdjust();
-  var bulbMat = null;
+  var pendantMats = []; // bulb glass + shade interior, glow when on
+  // v5.11 experiment lab + visible rain (Shoma 2026-12-14):
+  // declared here, built later; lab light/meshes stay off until
+  // the lab is entered so the house pays nothing for it.
+  var labState = { active: false, built: false, rainForce: false,
+    atmoForce: false, stations: [] };
+  var labRoot = null, labLight = null, labLightGen = null;
+  var LAB_READ = { x: 16.5, z: 28.2, dir: Math.PI / 2 };
+  var labGlowMats = [], labSmoke = [], labFog = [], labUI = null;
+  var weatherOverride = null; // verification / lab rain forcing
+  var rainMesh = null, rainDrops = [], rainIntensity = 0;
+  function effectiveWeather() {
+    return weatherOverride || weather;
+  }
+  function weatherRainIntensity(w) {
+    var c = w && w.weatherCode;
+    if (c == null) return 0;
+    if (c >= 51 && c <= 55) return 0.35;          // drizzle
+    if (c === 56 || c === 57) return 0.45;        // freezing drizzle
+    if (c === 61 || c === 66 || c === 80) return 0.6;
+    if (c === 63 || c === 81) return 0.8;
+    if (c === 65 || c === 67 || c === 82) return 1;
+    if (c >= 95) return 1;                        // thunderstorm
+    return 0;
+  }
+  function weatherLabel(w) {
+    var c = w && w.weatherCode;
+    if (c == null) return "";
+    if (c === 0) return "晴れ";
+    if (c === 1 || c === 2) return "晴れ時々曇り";
+    if (c === 3) return "曇り";
+    if (c === 45 || c === 48) return "霧";
+    if (c >= 51 && c <= 57) return "霧雨";
+    if (c >= 61 && c <= 67) return "雨";
+    if (c >= 71 && c <= 77) return "雪";
+    if (c >= 80 && c <= 82) return "にわか雨";
+    if (c === 85 || c === 86) return "にわか雪";
+    if (c >= 95) return "雷雨";
+    return "";
+  }
   var glassBaseAlpha = 0.35;
   var envOverrideMinutes = null;
   var weather = { status: "loading", temperature: null, humidity: null,
@@ -440,20 +533,39 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       a.b + (b.b - a.b) * t);
   }
   function pad2(v) { return (v < 10 ? "0" : "") + v; }
+  function torideNow() {
+    // The world's clock is Toride's, not the device's timezone:
+    // a phone set elsewhere must not turn 9am into night.
+    try {
+      var parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Tokyo", year: "numeric", month: "numeric",
+        day: "numeric", hour: "numeric", minute: "numeric",
+        second: "numeric", hour12: false }).formatToParts(new Date());
+      var o = {};
+      parts.forEach(function (p) { o[p.type] = +p.value; });
+      return o;
+    } catch (e) {
+      var d = new Date();
+      return { year: d.getFullYear(), month: d.getMonth() + 1,
+        day: d.getDate(), hour: d.getHours(), minute: d.getMinutes(),
+        second: d.getSeconds() };
+    }
+  }
   function updateEnvironment() {
     var now = new Date();
+    var tk = torideNow();
     var minutes = envOverrideMinutes == null
-      ? now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60
+      ? (tk.hour % 24) * 60 + tk.minute + tk.second / 60
       : envOverrideMinutes;
     var shownMinutes = ((Math.floor(minutes) % 1440) + 1440) % 1440;
     var timeText = pad2(Math.floor(shownMinutes / 60)) + ":" +
       pad2(shownMinutes % 60) + ":" +
-      (envOverrideMinutes == null ? pad2(now.getSeconds()) : "00");
+      (envOverrideMinutes == null ? pad2(tk.second) : "00");
     // Approximate solar position for Toride (latitude 35.9): date gives
     // declination, local clock time gives hour angle. Enough for the
     // room light to follow morning / noon / dusk / night continuously.
-    var start = new Date(now.getFullYear(), 0, 0);
-    var dayOfYear = Math.floor((now - start) / 86400000);
+    var dayOfYear = Math.floor((Date.UTC(tk.year, tk.month - 1, tk.day) -
+      Date.UTC(tk.year, 0, 0)) / 86400000);
     var decl = -23.44 * Math.cos((360 / 365) * (dayOfYear + 10) * Math.PI / 180);
     var lat = 35.9 * Math.PI / 180, dec = decl * Math.PI / 180;
     var hourAngle = (minutes / 60 - 12) * 15 * Math.PI / 180;
@@ -464,7 +576,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       Math.cos(hourAngle) * Math.sin(lat) - Math.tan(dec) * Math.cos(lat)) + Math.PI;
     var daylight = smoothstep(-7, 14, elev * 180 / Math.PI);
     var twilight = clamp01(1 - Math.abs(elev * 180 / Math.PI + 1) / 9);
-    var cloud = weather.cloudCover == null ? 0.35 : clamp01(weather.cloudCover / 100);
+    var effW = effectiveWeather();
+    var cloud = effW.cloudCover == null ? 0.35 : clamp01(effW.cloudCover / 100);
+    rainIntensity = labState.rainForce ? 0.85 : weatherRainIntensity(effW);
+    if (rainIntensity > 0) cloud = Math.max(cloud, 0.75);
     var east = Math.sin(azim) * Math.cos(elev);
     var north = Math.cos(azim) * Math.cos(elev);
     var up = Math.max(0.04, Math.sin(elev));
@@ -473,65 +588,89 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     sun.position.copyFrom(sunVec.scale(34).add(new Vector3(-5, 0, 0))); // shadow frustum centred on house+camp
     sun.direction.copyFrom(sunVec.scale(-1));
     if (lightOn) {
-      sun.intensity = daylight * (0.62 - cloud * 0.25); // ceiling premise: sun only through windows
+      // v5.11 root fix (Shoma: bright rainy morning looked dark,
+      // no light coming through the windows): the sun was capped
+      // at 0.62 and the brightness slider never touched sun/hemi
+      // at all, so daytime was carried by the pendants. Sun is
+      // now the daytime source (walls cast, glass does not, so
+      // it enters through the window openings), hemi is sky
+      // fill, pendants take over as daylight falls. Rain greys
+      // and dims the sun but morning stays morning.
+      var levelF = 0.35 + 0.65 * lightLevel;
+      sun.intensity = daylight * (1.3 - cloud * 0.55) *
+        (rainIntensity > 0 ? 0.72 : 1) * levelF;
       sun.diffuse = mix3(new Color3(1, 0.48, 0.22), new Color3(1, 0.96, 0.88),
         smoothstep(0, 28, elev * 180 / Math.PI));
-      hemi.intensity = 0.05 + daylight * (0.15 - cloud * 0.04); // ceiling premise: dim interior
+      // ambient / reflected fill: always wraps into shadow so
+      // forms stay readable there (never crushed black), while
+      // the pendants carry the modelling and contact shadows
+      hemi.intensity = (0.17 + daylight * (0.46 - cloud * 0.14)) * levelF;
       hemi.diffuse = mix3(new Color3(0.34, 0.42, 0.66),
         new Color3(1, 0.96, 0.88), daylight);
-      hemi.groundColor = mix3(new Color3(0.12, 0.1, 0.13),
-        new Color3(0.45, 0.36, 0.26), daylight);
+      hemi.groundColor = mix3(new Color3(0.3, 0.24, 0.18),
+        new Color3(0.5, 0.42, 0.32), daylight); // warm bounce off floors
       // interior lights: always on while lighting is ON, stronger
       // as daylight falls; slider scales all. Total budget kept at
       // the v4.94 level, spread over the rooms (wide angle + soft
       // falloff spots, so no round pools of light on the floor).
-      var lampBase = (0.65 + (1 - daylight) * 1.05 + twilight * 0.2) * lightLevel;
+      var lampBase = (0.34 + (1 - daylight) * 1.36 + twilight * 0.2) * lightLevel;
       // v5.04: rooms nobody has been in for minutes dim down
       var lf = (typeof lifeState !== "undefined" && lifeState)
         ? lifeState.lampFactor : null;
       // every interior light casts shadows now (v5.07); hemi is
       // the only shadowless fill and stays dim so it cannot wash
       // contact shadows out
-      bulbSpot.intensity = lampBase * 1.15 * (lf ? lf.living : 1);
-      hangSpot.intensity = lampBase * 0.8 * (lf ? lf.living : 1);
-      floorSpot.intensity = lampBase * 0.7 * (lf ? lf.living : 1);
-      corridorSpot.intensity = lampBase * 0.6 * (lf ? lf.corridor : 1);
-      atelierSpot.intensity = lampBase * 0.65 * (lf ? lf.atelier : 1);
-      kitchenSpot.intensity = lampBase * 0.55 * (lf ? lf.kitchen : 1);
-      bonfireBaseIntensity = (2.3 + (1 - daylight) * 1.55) *
-        Math.max(0.35, lightLevel);
+      pendants.forEach(function (p) {
+        var f = lf && lf[p.room] != null ? lf[p.room] : 1;
+        p.light.intensity = lampBase * p.scale * f;
+      });
+      // daytime fire is a small warm accent, not an orange flood
+      // (Shoma's 09:01 screenshot: the whole camp ground was one
+      // flat orange face at light 195%)
+      bonfireBaseIntensity = (0.5 + (1 - daylight) * 2.1) *
+        Math.min(1.15, Math.max(0.35, lightLevel));
       bonfirePoint.intensity = bonfireBaseIntensity;
       scene.shadowsEnabled = true; // contact shadows day and night
     } else {
       hemi.intensity = 1.45; hemi.diffuse = new Color3(1, 1, 1);
       hemi.groundColor = new Color3(0.55, 0.5, 0.45);
       sun.intensity = 0; scene.shadowsEnabled = false;
-      bulbSpot.intensity = 0; hangSpot.intensity = 0;
-      floorSpot.intensity = 0; corridorSpot.intensity = 0;
-      atelierSpot.intensity = 0; kitchenSpot.intensity = 0;
+      pendants.forEach(function (p) { p.light.intensity = 0; });
       bonfireBaseIntensity = 1.6; bonfirePoint.intensity = 1.6;
     }
-    if (typeof bulbMats !== "undefined") {
+    if (pendantMats.length) {
       var glow = lightOn ? clamp01(0.45 + (1 - daylight) * 0.75 + twilight * 0.35) * Math.min(1.4, lightLevel) : 0;
-      bulbMats.forEach(function (m, i) {
-        m.emissiveColor = i === 0
-          ? new Color3(glow, glow * 0.62, glow * 0.28)
-          : new Color3(glow, glow * 0.3, glow * 0.22);
+      pendantMats.forEach(function (m) {
+        m.emissiveColor = new Color3(glow, glow * 0.66, glow * 0.34);
       });
     }
     var sky = mix3(new Color3(0.025, 0.04, 0.09),
-      new Color3(0.52, 0.72, 0.9), daylight);
+      new Color3(0.62, 0.78, 0.93), daylight);
     sky = mix3(sky, new Color3(0.98, 0.48, 0.24), twilight * 0.42);
     sky = mix3(sky, new Color3(0.48, 0.52, 0.56), cloud * daylight * 0.38);
     scene.clearColor = new Color4(sky.r, sky.g, sky.b, 1);
     // Humid air fogs the glass a little; dry air clears it.
-    glassBaseAlpha = weather.humidity == null ? 0.35
-      : 0.24 + clamp01((weather.humidity - 35) / 65) * 0.24;
-    var weatherText = weather.temperature == null
-      ? "取手 気温・湿度を取得中"
-      : "取手 " + weather.temperature.toFixed(1) + "°C・湿度" +
+    glassBaseAlpha = effW.humidity == null ? 0.35
+      : 0.24 + clamp01((effW.humidity - 35) / 65) * 0.24;
+    // weather state is always visible: condition word, and a
+    // failed/stale fetch says so instead of silently pretending
+    var wAgeMin = weather.fetchedAt
+      ? (Date.now() - Date.parse(weather.fetchedAt)) / 60000 : null;
+    var wStale = weather.status === "cached" ||
+      (wAgeMin != null && wAgeMin > 30);
+    var weatherText;
+    if (weatherOverride) {
+      weatherText = "取手 " + weatherLabel(effW) + "（実験中）";
+    } else if (weather.temperature == null) {
+      weatherText = weather.status === "unavailable"
+        ? "取手 天候取得失敗（明るさは時刻のみ）"
+        : "取手 天候を取得中";
+    } else {
+      weatherText = "取手 " + weatherLabel(weather) + " " +
+        weather.temperature.toFixed(1) + "°C・湿度" +
         Math.round(weather.humidity) + "%" +
-        (weather.status === "cached" ? "（前回値）" : "");
+        (wStale ? "（前回値）" : "");
+    }
     var lifeText = (typeof lifeState !== "undefined" && lifeState)
       ? "　電気代 今月¥" + Math.round(lifeState.kwhMonth * 31) : "";
     if (envChip) envChip.textContent = timeText + "　" + weatherText + lifeText;
@@ -539,7 +678,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       sunElevationDeg: +(elev * 180 / Math.PI).toFixed(2),
       sunAzimuthDeg: +(azim * 180 / Math.PI).toFixed(2),
       daylight: +daylight.toFixed(3), twilight: +twilight.toFixed(3),
-      cloudCover: weather.cloudCover, glassAlpha: +glassBaseAlpha.toFixed(3),
+      cloudCover: effW.cloudCover, glassAlpha: +glassBaseAlpha.toFixed(3),
+      rain: +rainIntensity.toFixed(2), raining: rainIntensity > 0,
+      weatherLabel: weatherLabel(effW),
+      sunIntensity: +sun.intensity.toFixed(3),
+      hemiIntensity: +hemi.intensity.toFixed(3),
       lightOn: lightOn, weather: weather };
     return envState;
   }
@@ -984,7 +1127,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   boxC("workTable", 19.0, 10.55, 1.4, 0.65, 0, 0.86, 0, { supportTop: 0.86 });
   boxC("storedCanvas", 16.79, 13.95, 0.49, 0.48, 0, 1.25, 0);
   boxC("atelierSofa", 20.85, 14.35, 0.85, 0.48, 0, 1.0, 0, { supportTop: 0.51 });
-  cylC("floorLamp", 5.75, 6.95, 0.24, 0, 1.55);
   // real-model furniture: approximate boxes until the GLB arrives,
   // then registerPropCollider replaces them with the measured AABB
   boxC("prop-table", 10.0, 8.6, 1.1, 0.7, 0, 0.76, 0, { supportTop: 0.76 });
@@ -1535,14 +1677,24 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var floorPen = 0;
     entries.forEach(function (e) {
       var p = e.p;
-      if (p._act || p.readPhase === "read" || p.readPhase === "campRead" || p._campSit || p._down > 0) return;
+      // intended supports (bed / WC / sofa / camp chair) own the
+      // height; everything else -- including knocked down, getting
+      // up, staggering, drop-kicking -- must stay out of the floor
+      if (p._act || p.readPhase === "read" || p.readPhase === "campRead" || p._campSit) return;
       var worst = 0;
       e.segments.forEach(function (s) {
-        if (s.name.indexOf("foot") !== 0) return;
-        // foot bone centre sits ~3.5cm above the sole
-        worst = Math.max(worst, 0.035 - s.y0);
+        if (s.name === "body" || s.name === "heldCushion") return;
+        if (s.name.indexOf("foot") === 0) {
+          // foot bone centre sits ~3.5cm above the sole
+          worst = Math.max(worst, 0.035 - s.y0);
+        } else {
+          // limb capsule underside: a pitched-down body rotates
+          // around the feet, so head / thigh / calf capsules are
+          // what actually sink through the floorboards
+          worst = Math.max(worst, s.r - s.y0);
+        }
       });
-      if (worst > 0.015 && worst < 0.3) {
+      if (worst > 0.015 && worst < 0.45) {
         e.dy = worst;
         floorPen = Math.max(floorPen, worst);
       }
@@ -2309,29 +2461,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       fcyl("knob", 0.06, 0.06, d[0] + 0.32, 1.02, d[1] - 0.07, MAT.metal, Math.PI / 2);
     });
   })();
-  // bare bulbs: corridor x3, living, kitchen pendant, atelier x2.
-  // Real point/spot lights sit at the living/corridor/kitchen/atelier
-  // positions (see light setup); every bulb visual glows via bulbMats.
-  bulbMat = mat("bulb", 0.92, 0.82, 0.62);
-  var bulbMats = [bulbMat];
-  function bareBulb(px, pz, py, red) {
-    var m = red ? mat("bulbRed", 0.9, 0.5, 0.4) : bulbMat;
-    if (red) bulbMats.push(m);
-    var bulb = MeshBuilder.CreateSphere("bulb" + (++seq),
-      { diameter: 0.12, segments: 14 }, scene);
-    bulb.position.set(OX - px, py, pz - OZ);
-    bulb.material = m; bulb.isPickable = false; groups["1F"].push(bulb);
-    var cord = MeshBuilder.CreateCylinder("bulbCord" + (++seq),
-      { height: 2.95 - py, diameter: 0.012, tessellation: 6 }, scene);
-    cord.position.set(OX - px, (2.95 + py) / 2, pz - OZ);
-    cord.material = MAT.black; cord.isPickable = false; groups["1F"].push(cord);
-    fcyl("socket", 0.045, 0.07, px, py + 0.09, pz, MAT.metal);
-  }
-  bareBulb(3.8, 5.9, 2.42, true); bareBulb(7.5, 5.9, 2.42, true);
-  bareBulb(11.2, 5.9, 2.42, true);                 // red corridor x3
-  bareBulb(7.8, 8.8, 2.68, false);                 // living
-  bareBulb(10.8, 13.2, 2.45, false);               // kitchen
-  bareBulb(19, 6.2, 2.68, false); bareBulb(19, 12.6, 2.68, false); // atelier
+  // v5.11: bare-bulb fixtures removed -- every room now has the
+  // pendant lamp at its centre (see PENDANT_ROOMS / loadPendants).
   // v5.02 (Shoma): no text on the floor
 
   /* ---- simple finished furniture (beds/desks/easels etc: no real
@@ -2617,6 +2748,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      walls — nothing penetrates the interior. Swap in the real GLBs
      when the files arrive; positions/scale below are the landing spots. */
   var surroundCount = 0, dioramaCount = 0;
+  var treePlacements = []; // filled in buildSurroundingsAndDiorama
   var DIORAMA = { x: 18.2, z: 12.9, r: 0.58 }; // atelier floor, obstacle for wander
   // Real furniture placed in v4.90/v4.91 (plan coords) — people walk around it
   var PROP_OBS = [
@@ -2661,19 +2793,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // deterministic pseudo-random so the layout is stable between loads
     var seed = 1234567;
     function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
-    function tree(px, pz, s) {
-      var trunk = MeshBuilder.CreateCylinder("surTrunk" + (++seq),
-        { height: 2.2 * s, diameterTop: 0.14 * s, diameterBottom: 0.24 * s, tessellation: 7 }, scene);
-      add(trunk, trunkM, px, 1.1 * s, pz); surroundCount++;
-      for (var i = 0; i < 3; i++) {
-        var blob = MeshBuilder.CreateSphere("surLeaf" + (++seq),
-          { diameter: (1.55 - i * 0.28) * s, segments: 9 }, scene);
-        blob.scaling.y = 0.82;
-        add(blob, leafM[(seq + i) % 3],
-          px + (rnd() - 0.5) * 0.45 * s, (2.55 + i * 0.62) * s, pz + (rnd() - 0.5) * 0.45 * s);
-        surroundCount++;
-      }
-    }
+    // v5.11 (Shoma 2026-12-14): the primitive cylinder+sphere trees
+    // are gone. Real Poly Haven trees (tree_small_02 / jacaranda_tree
+    // / pine_tree_01, CC0) are placed by loadTrees() below from the
+    // lazy payload hv-trees-b64.js; here we only decide where each
+    // tree stands, its species, height, facing, lean and tint, with
+    // the same deterministic rnd() so the layout is stable. No two
+    // neighbours share a species, heights/facings/tints all vary --
+    // no impossible regularity (Shoma: copies must not read as copies).
     function bush(px, pz, s) {
       var b = MeshBuilder.CreateSphere("surBush" + (++seq),
         { diameter: 0.72 * s, segments: 8 }, scene);
@@ -2694,9 +2821,32 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       [1, 16.5], [0.9, 12], [0.9, 8], [0.9, 4], [14.5, 4],
       [-2.5, 4], [-2.5, 12], [37.5, 5], [37.5, 13], [6, -2.8], [18, -2.8],
       [7, 20.8], [19, 20.8]];
-    treeSpots.forEach(function (tp) {
-      tree(tp[0] + (rnd() - 0.5) * 0.7, tp[1] + (rnd() - 0.5) * 0.7,
-        0.85 + rnd() * 0.45);
+    var treeSpecies = ["tree_small_02", "pine_tree_01", "tree_small_02",
+      "pine_tree_01", "tree_small_02", "pine_tree_01", "jacaranda_tree",
+      "pine_tree_01", "jacaranda_tree", "tree_small_02", "pine_tree_01",
+      "jacaranda_tree", "tree_small_02", "pine_tree_01", "tree_small_02",
+      "jacaranda_tree", "pine_tree_01", "tree_small_02", "pine_tree_01",
+      "jacaranda_tree", "tree_small_02", "jacaranda_tree", "pine_tree_01",
+      "jacaranda_tree", "tree_small_02", "pine_tree_01", "jacaranda_tree",
+      "tree_small_02", "pine_tree_01"];
+    treeSpots.forEach(function (tp, ti) {
+      var sp = treeSpecies[ti % treeSpecies.length];
+      var h = sp === "jacaranda_tree" ? 5.8 + rnd() * 2.2
+        : sp === "pine_tree_01" ? 5.2 + rnd() * 2.6
+        : 4.0 + rnd() * 1.6;
+      if (ti === 20) h = 3.6 + rnd() * 0.6; // between house and atelier
+      treePlacements.push({
+        species: sp,
+        px: tp[0] + (rnd() - 0.5) * 0.9,
+        pz: tp[1] + (rnd() - 0.5) * 0.9,
+        h: h,
+        yaw: rnd() * Math.PI * 2,
+        tiltX: (rnd() - 0.5) * 0.045,
+        tiltZ: (rnd() - 0.5) * 0.045,
+        widthVar: 0.9 + rnd() * 0.22,
+        tint: [0.86 + rnd() * 0.2, 0.9 + rnd() * 0.18, 0.82 + rnd() * 0.16]
+      });
+      surroundCount++;
     });
     for (i = 0; i < 30; i++) { // bushes hugging exterior walls
       var side = i % 5, u = rnd();
@@ -2750,6 +2900,522 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      wooden_ladder, lazy-loaded from hv-props-b64.js. Each model is normalised
      by its measured bounding box to real-world size (1 unit = 1m)
      and grounded at y=0. */
+
+  /* ===== experiment lab (v5.11, Shoma 2026-12-14) =====
+     A test yard a little way south of the buildings where every
+     shipped feature can be checked on the phone: bloom, vertex
+     wobble, shadow + light adjustment, rain/fog/smoke, reading
+     with a real book, drop-kick. Built once, disabled until
+     entered (lab button in the camera bar / settings), so the
+     house pays nothing for it. Plan coords: platform x5..23,
+     z25..33, stations along z=27.6 facing south. */
+  var LAB = { x1: 5, z1: 25, x2: 23, z2: 33, cx: 14, cz: 29 };
+  function labSign(text, sub, px, pz, w) {
+    var tex = new DynamicTexture("labSign" + (++seq),
+      { width: 512, height: 144 }, scene, false);
+    var ctx = tex.getContext();
+    ctx.fillStyle = "#20242a"; ctx.fillRect(0, 0, 512, 144);
+    ctx.strokeStyle = "#c8a24a"; ctx.lineWidth = 6;
+    ctx.strokeRect(6, 6, 500, 132);
+    ctx.fillStyle = "#f2ead8"; ctx.textAlign = "center";
+    ctx.font = "bold 52px sans-serif";
+    ctx.fillText(text, 256, 66);
+    ctx.fillStyle = "#b9c0c8"; ctx.font = "30px sans-serif";
+    ctx.fillText(sub, 256, 114);
+    tex.update();
+    var m = new StandardMaterial("labSignMat" + seq, scene);
+    m.diffuseTexture = tex; m.emissiveTexture = tex;
+    m.emissiveColor = new Color3(0.55, 0.55, 0.55);
+    m.specularColor = new Color3(0, 0, 0);
+    var board = MeshBuilder.CreateBox("labSignBoard" + seq,
+      { width: w || 1.9, height: 0.53, depth: 0.05 }, scene);
+    board.position.set(OX - px, 1.05, pz - OZ);
+    board.material = m; board.isPickable = false;
+    board.receiveShadows = true; addCaster(board);
+    board.parent = labRoot;
+    [-0.7, 0.7].forEach(function (o) {
+      var post = MeshBuilder.CreateBox("labSignPost" + (++seq),
+        { width: 0.06, height: 1.05, depth: 0.06 }, scene);
+      post.position.set(OX - (px + o), 0.52, pz - OZ - 0.05);
+      post.material = mat("labPost", 0.25, 0.22, 0.2);
+      post.isPickable = false; post.receiveShadows = true;
+      addCaster(post); post.parent = labRoot;
+    });
+    return board;
+  }
+  function labBox(w, h, d, px, py, pz, material, ry) {
+    var m = MeshBuilder.CreateBox("lab" + (++seq),
+      { width: w, height: h, depth: d }, scene);
+    m.position.set(OX - px, py, pz - OZ);
+    if (ry) m.rotation.y = ry;
+    m.material = material; m.isPickable = false;
+    m.receiveShadows = true; addCaster(m); m.parent = labRoot;
+    return m;
+  }
+  function labSphere(dia, px, py, pz, material) {
+    var m = MeshBuilder.CreateSphere("lab" + (++seq),
+      { diameter: dia, segments: 14 }, scene);
+    m.position.set(OX - px, py, pz - OZ);
+    m.material = material; m.isPickable = false;
+    m.receiveShadows = true; addCaster(m); m.parent = labRoot;
+    return m;
+  }
+  function buildLab() {
+    if (labState.built) return;
+    labState.built = true;
+    labRoot = new TransformNode("experimentLab", scene);
+    var concrete = mat("labConcrete", 0.62, 0.62, 0.6);
+    var dark = mat("labDark", 0.22, 0.22, 0.24);
+    var white = mat("labWhite", 0.92, 0.92, 0.9);
+    // platform + edge stripe
+    labBox(LAB.x2 - LAB.x1, 0.12, LAB.z2 - LAB.z1, LAB.cx, -0.03, LAB.cz, concrete);
+    labBox(LAB.x2 - LAB.x1, 0.14, 0.18, LAB.cx, -0.02, LAB.z2 - 0.1,
+      mat("labStripe", 0.85, 0.65, 0.2));
+    // entrance sign
+    labSign("実験場", "アップデート確認用", LAB.cx, LAB.z2 - 0.7, 2.6);
+    var SZ = 27.4; // station row
+    // 1. bloom: emissive spheres well past the threshold
+    labSign("ブルーム", "設定でオン・オフ", 6.5, SZ + 1.5);
+    labBox(1.7, 0.5, 0.6, 6.5, 0.25, SZ, dark);
+    [[-0.55, 1, 0.95, 0.85], [0, 1, 0.62, 0.25], [0.55, 0.45, 0.8, 1]]
+      .forEach(function (s) {
+        var gm = new StandardMaterial("labGlow" + (++seq), scene);
+        gm.diffuseColor = new Color3(s[1], s[2], s[3]);
+        gm.emissiveColor = new Color3(s[1] * 2.4, s[2] * 2.4, s[3] * 2.4);
+        gm.specularColor = new Color3(0, 0, 0);
+        labSphere(0.42, 6.5 + s[0], 0.78, SZ, gm);
+      });
+    var lampGlow = new StandardMaterial("labLampGlow", scene);
+    lampGlow.diffuseColor = new Color3(1, 0.85, 0.6);
+    lampGlow.emissiveColor = new Color3(1.6, 1.34, 1.02);
+    lampGlow.specularColor = new Color3(0, 0, 0);
+    labGlowMats.push(lampGlow);
+    // 2. vertex wobble: lattice tower + checker block
+    labSign("頂点ゆらぎ", "強さ100%で一目瞭然", 9.3, SZ + 1.5);
+    var latM = mat("labLattice", 0.75, 0.72, 0.68);
+    for (var i = 0; i < 5; i++) {
+      labBox(0.07, 2.2, 0.07, 8.85, 1.1, SZ - 0.45 + i * 0.225, latM);
+      labBox(0.07, 2.2, 0.07, 9.75, 1.1, SZ - 0.45 + i * 0.225, latM);
+      labBox(0.97, 0.07, 0.07, 9.3, 0.25 + i * 0.48, SZ - 0.45, latM);
+      labBox(0.97, 0.07, 0.07, 9.3, 0.25 + i * 0.48, SZ + 0.45, latM);
+    }
+    labBox(0.8, 0.8, 0.8, 9.3, 0.4, SZ + 0.95, white);
+    labBox(0.8, 0.8, 0.8, 9.3, 1.2, SZ + 0.95, dark);
+    // 3. shadow + light adjustment: own spot lamp over white slab
+    labSign("影・光の調整", "明るさ・色温度・影の濃さ", 12.1, SZ + 1.5);
+    labBox(2.0, 0.08, 1.6, 12.1, 0.04, SZ, white);
+    labSphere(0.55, 11.75, 0.42, SZ, mat("labOcc1", 0.7, 0.3, 0.25));
+    labBox(0.5, 0.9, 0.5, 12.55, 0.45, SZ + 0.25, mat("labOcc2", 0.25, 0.4, 0.65));
+    labBox(0.07, 2.6, 0.07, 12.1, 1.3, SZ - 0.85, dark);
+    labBox(0.07, 0.07, 0.9, 12.1, 2.58, SZ - 0.42, dark);
+    var shade = MeshBuilder.CreateCylinder("labShade" + (++seq),
+      { height: 0.3, diameterTop: 0.16, diameterBottom: 0.52,
+        tessellation: 14 }, scene);
+    shade.position.set(OX - 12.1, 2.45, SZ - OZ);
+    shade.material = dark; shade.isPickable = false;
+    shade.receiveShadows = true; addCaster(shade); shade.parent = labRoot;
+    labSphere(0.2, 12.1, 2.32, SZ, lampGlow);
+    labLight = new SpotLight("labLight",
+      new Vector3(OX - 12.1, 2.32, SZ - OZ), new Vector3(0, -1, 0),
+      1.15, 1.1, scene);
+    labLight.diffuse = new Color3(1, 0.84, 0.64);
+    labLight.specular = new Color3(0, 0, 0);
+    labLight.range = 12; labLight.intensity = 0;
+    labLightGen = makeSpotShadow(labLight, 512);
+    labLightGen.getShadowMap().refreshRate = 0; // off until lab entered
+    // 4. rain / fog / smoke
+    labSign("雨・霧・煙", "下のボタンで発生", 14.9, SZ + 1.5);
+    var bowl = MeshBuilder.CreateCylinder("labBowl" + (++seq),
+      { height: 0.35, diameterTop: 0.85, diameterBottom: 0.5,
+        tessellation: 12 }, scene);
+    bowl.position.set(OX - 14.9, 0.18, SZ - OZ);
+    bowl.material = dark; bowl.isPickable = false;
+    bowl.receiveShadows = true; addCaster(bowl); bowl.parent = labRoot;
+    var ember = new StandardMaterial("labEmber", scene);
+    ember.diffuseColor = new Color3(0.5, 0.15, 0.04);
+    ember.emissiveColor = new Color3(1.8, 0.55, 0.1);
+    ember.specularColor = new Color3(0, 0, 0);
+    labSphere(0.55, 14.9, 0.38, SZ, ember);
+    // soft round sprite texture: alpha falls to zero at the rim,
+    // so wisps have no outline (never a board, never a disc)
+    var puffTex = new DynamicTexture("labPuffTex",
+      { width: 128, height: 128 }, scene, false);
+    var pctx = puffTex.getContext();
+    var grad = pctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+    grad.addColorStop(0, "rgba(255,255,255,0.85)");
+    grad.addColorStop(0.55, "rgba(255,255,255,0.32)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    pctx.fillStyle = grad; pctx.fillRect(0, 0, 128, 128);
+    puffTex.update();
+    function puff(kind, px, py, pz, size, alpha, tint) {
+      var m = new StandardMaterial("labPuff" + (++seq), scene);
+      m.diffuseTexture = puffTex; m.opacityTexture = puffTex;
+      m.diffuseColor = tint; m.emissiveColor = tint.scale(0.35);
+      m.alpha = alpha; m.specularColor = new Color3(0, 0, 0);
+      m.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
+      m.disableDepthWrite = true; m.backFaceCulling = false;
+      var p = MeshBuilder.CreatePlane("labPuff" + seq,
+        { width: size, height: size }, scene);
+      p.position.set(OX - px, py, pz - OZ);
+      p.material = m; p.isPickable = false;
+      p.billboardMode = 7; p.parent = labRoot;
+      p.renderingGroupId = 1;
+      return { mesh: p, kind: kind, age: Math.random() * 6,
+        life: 5 + Math.random() * 7, vx: 0, vy: 0, vz: 0,
+        x0: px, z0: pz, size: size, alpha: alpha };
+    }
+    for (var si = 0; si < 10; si++)
+      labSmoke.push(puff("smoke", 14.9, 0.7 + si * 0.22, SZ,
+        0.7 + si * 0.14, 0.34, new Color3(0.62, 0.62, 0.66)));
+    for (var fi = 0; fi < 8; fi++)
+      labFog.push(puff("fog", 13.6 + fi * 0.4, 0.32, SZ + 0.9,
+        2.4 + (fi % 3) * 0.7, 0.16, new Color3(0.85, 0.88, 0.92)));
+    // 5. reading chair
+    labSign("読書", "本を持ってページを捲る", 17.7, SZ + 1.5);
+    labBox(0.5, 0.06, 0.48, LAB_READ.x, 0.45, LAB_READ.z, mat("labChair", 0.45, 0.32, 0.2));
+    labBox(0.5, 0.62, 0.06, LAB_READ.x, 0.78, LAB_READ.z - 0.24, mat("labChairB", 0.4, 0.28, 0.18));
+    [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].forEach(function (o) {
+      labBox(0.05, 0.45, 0.05, LAB_READ.x + o[0], 0.22, LAB_READ.z + o[1], dark);
+    });
+    labBox(0.34, 0.05, 0.26, 17.35, 0.52, LAB_READ.z,
+      mat("labBookStack", 0.5, 0.16, 0.18));
+    labBox(0.3, 0.05, 0.23, 17.35, 0.57, LAB_READ.z,
+      mat("labBookStack2", 0.18, 0.3, 0.5));
+    // 6. drop-kick sandbag
+    labSign("ドロップキック", "下のボタンで開始", 20.5, SZ + 1.5);
+    labBox(2.2, 0.06, 1.4, 20.5, 0.03, SZ + 0.3, mat("labMat", 0.3, 0.42, 0.55));
+    var bag = MeshBuilder.CreateCylinder("labBag" + (++seq),
+      { height: 1.5, diameter: 0.55, tessellation: 12 }, scene);
+    bag.position.set(OX - 21.1, 0.85, SZ - OZ);
+    bag.material = mat("labBagM", 0.62, 0.2, 0.16);
+    bag.isPickable = false; bag.receiveShadows = true;
+    addCaster(bag); bag.parent = labRoot;
+    labBox(0.07, 2.1, 0.07, 21.1, 1.05, SZ - 0.55, dark);
+    labBox(0.07, 0.07, 0.6, 21.1, 2.08, SZ - 0.28, dark);
+    labState.stations = ["bloom", "vertex", "shadow-light",
+      "rain-fog-smoke", "reading", "dropkick"];
+    labRoot.setEnabled(false);
+    buildLabUI();
+  }
+  function buildLabUI() {
+    if (labUI) return;
+    var root = document.createElement("div");
+    root.id = "hvLabUI";
+    root.style.cssText = "position:absolute;left:8px;top:8px;z-index:6;" +
+      "display:none;flex-direction:column;gap:6px;" +
+      "-webkit-touch-callout:none;user-select:none;";
+    function btn(label, fn) {
+      var b = document.createElement("button");
+      b.type = "button"; b.textContent = label;
+      b.style.cssText = "padding:8px 12px;border-radius:999px;" +
+        "border:1px solid var(--border,#8884);background:var(--card);" +
+        "color:var(--text);font-size:13px;font-weight:700;" +
+        "-webkit-touch-callout:none;user-select:none;touch-action:manipulation;";
+      b.addEventListener("click", fn);
+      root.appendChild(b); return b;
+    }
+    btn("読書を開始", function () { labRead(); });
+    btn("ドロップキック", function () { labDropKick(); });
+    var rainBtn = btn("雨を降らせる", function () {
+      labState.rainForce = !labState.rainForce;
+      rainBtn.textContent = labState.rainForce ? "雨を止める" : "雨を降らせる";
+      updateEnvironment();
+    });
+    var atmoBtn = btn("霧・煙を出す", function () {
+      labState.atmoForce = !labState.atmoForce;
+      atmoBtn.textContent = labState.atmoForce ? "霧・煙を止める" : "霧・煙を出す";
+    });
+    btn("家へ戻る", function () { leaveLab(); });
+    wrap.appendChild(root);
+    labUI = root;
+  }
+  function goLab() {
+    buildLab();
+    labState.active = true;
+    labRoot.setEnabled(true);
+    if (labUI) labUI.style.display = "flex";
+    camMode = "free";
+    releaseSurveilCam();
+    if (labLightGen) labLightGen.getShadowMap().refreshRate = 2;
+    camera.target.set(OX - LAB.cx, 1.0, LAB.cz - OZ);
+    camera.alpha = Math.PI / 2; camera.beta = 0.98; camera.radius = 15.5;
+    prevCamPlan = null;
+    applyLightAdjust(); updateEnvironment();
+    syncButtons(); updateWalls();
+    return labState;
+  }
+  function leaveLab() {
+    labState.active = false;
+    labState.rainForce = false; labState.atmoForce = false;
+    if (labRoot) labRoot.setEnabled(false);
+    if (labUI) labUI.style.display = "none";
+    if (labLight) labLight.intensity = 0;
+    if (labLightGen) labLightGen.getShadowMap().refreshRate = 0;
+    camera.alpha = 0.8; camera.beta = 0.78; camera.radius = 45;
+    camera.target.set(-3.5, 0.7, -0.5);
+    prevCamPlan = null;
+    updateEnvironment(); syncButtons(); updateWalls();
+    return labState;
+  }
+  function labRead() {
+    buildLab();
+    var p = person5, now = performance.now();
+    if (p.mode === "fight") return false;
+    p._act = null; p._emote = null; p._camp = false; p._campSit = false;
+    p.x = LAB_READ.x; p.z = LAB_READ.z; p.dir = LAB_READ.dir;
+    p.mode = "idle"; p.goal = null; p.speedCur = 0; p.speedGoal = 0;
+    p.readPhase = "labRead"; p.readUntil = now + 45000;
+    p.nextFlip = now + 1800; p.flips = 0;
+    p.modeUntil = p.readUntil + 60000;
+    p.sitBlend = 1; p.readBlend = 1; holdBlend = 1; bookOpenBlend = 1;
+    bookNode.setEnabled(true); resetFlipPages();
+    person5PlanToWorld();
+    return true;
+  }
+  function labDropKick() {
+    buildLab();
+    var p = person5, now = performance.now();
+    if (p.mode === "fight" || !p5Ready || !p5Clips.DropKick) return false;
+    cancelReading();
+    p._act = null; p._camp = true; p._campSit = false;
+    p.x = 19.9; p.z = 27.4; p.dir = 0; // facing the sandbag (plan +x)
+    p.mode = "idle"; p.goal = null; p.speedCur = 0; p.speedGoal = 0;
+    p.sitBlend = 0;
+    p._emote = { clip: "DropKick", until: now + 2800 };
+    var g = p5Clips.DropKick; g.stop(); g.start(true, 1.0, g.from, g.to);
+    p.modeUntil = now + 6000;
+    person5PlanToWorld();
+    return true;
+  }
+  // visible rain: one thin-instanced streak mesh over the whole
+  // site, only drawn while it is actually raining (real weather
+  // code or lab forcing). Drops fall at varied speeds, slant
+  // with a wandering gust, respawn at irregular heights -- no
+  // pattern to read. Rain sound is the real CC0 loop sample.
+  function buildRain() {
+    if (rainMesh) return;
+    var m = new StandardMaterial("rainStreak", scene);
+    m.diffuseColor = new Color3(0.75, 0.85, 0.95);
+    m.emissiveColor = new Color3(0.35, 0.42, 0.5);
+    m.alpha = 0.5; m.specularColor = new Color3(0, 0, 0);
+    m.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
+    m.disableDepthWrite = true;
+    rainMesh = MeshBuilder.CreateBox("rainStreaks",
+      { width: 0.008, height: 0.42, depth: 0.008 }, scene);
+    rainMesh.material = m; rainMesh.isPickable = false;
+    rainMesh.alwaysSelectAsActiveMesh = true;
+    rainMesh.renderingGroupId = 1;
+    for (var i = 0; i < 800; i++) {
+      rainDrops.push({
+        x: -2 + Math.random() * 42, z: -2 + Math.random() * 38,
+        y: Math.random() * 10, v: 6.5 + Math.random() * 4.5,
+        len: 0.7 + Math.random() * 0.8 });
+      rainMesh.thinInstanceAdd(Matrix.Identity());
+    }
+    rainMesh.thinInstanceCount = 0;
+    rainMesh.setEnabled(false);
+  }
+  var rainGust = 0;
+  function updateRain(dt) {
+    var inten = labState.rainForce ? 0.85
+      : weatherRainIntensity(effectiveWeather());
+    rainIntensity = inten;
+    if (window.HVSE && window.HVSE.setLoop)
+      window.HVSE.setLoop("rain", inten > 0, 0.16 * inten);
+    if (inten <= 0) {
+      if (rainMesh) rainMesh.setEnabled(false);
+      return;
+    }
+    buildRain();
+    rainMesh.setEnabled(true);
+    rainGust += ((Math.random() - 0.5) * 2.2 - rainGust) *
+      Math.min(1, dt * 0.7);
+    var active = Math.floor(800 * inten);
+    rainMesh.thinInstanceCount = active;
+    var slant = Math.atan2(rainGust, 8);
+    var q = Quaternion.RotationAxis(new Vector3(0, 0, 1), slant);
+    for (var i = 0; i < active; i++) {
+      var d = rainDrops[i];
+      d.y -= d.v * dt * (0.7 + inten * 0.5);
+      d.x += rainGust * dt * 0.55;
+      if (d.y < 0) {
+        d.y = 7 + Math.random() * 4;
+        d.x = -2 + Math.random() * 42;
+        d.z = -2 + Math.random() * 38;
+      }
+      var mat4 = Matrix.Compose(
+        new Vector3(1, d.len, 1), q,
+        new Vector3(OX - d.x, d.y, d.z - OZ));
+      rainMesh.thinInstanceSetMatrixAt(i, mat4, false);
+    }
+    rainMesh.thinInstanceBufferUpdated("matrix");
+  }
+  function updateLab(dt, now) {
+    if (!labState.active) return;
+    var atmo = labState.atmoForce;
+    labSmoke.forEach(function (s) {
+      s.mesh.setEnabled(atmo);
+      if (!atmo) return;
+      s.age += dt;
+      if (s.age > s.life) {
+        s.age = 0; s.life = 5 + Math.random() * 7;
+        s.mesh.position.set(OX - s.x0, 0.65, s.z0 - OZ);
+        s.vx = 0; s.vz = 0;
+      }
+      // buoyant rise + wandering drift, swelling as it thins
+      s.vx += ((Math.random() - 0.5) * 0.5 - s.vx) * Math.min(1, dt * 0.8);
+      s.vz += ((Math.random() - 0.5) * 0.5 - s.vz) * Math.min(1, dt * 0.8);
+      var p = s.mesh.position;
+      p.x += s.vx * dt; p.z += s.vz * dt;
+      p.y += dt * (0.42 - s.age / s.life * 0.2);
+      var grow = 1 + s.age / s.life * 1.6;
+      s.mesh.scaling.set(grow, grow, 1);
+      s.mesh.material.alpha = s.alpha *
+        Math.sin(Math.PI * Math.min(1, s.age / s.life));
+    });
+    labFog.forEach(function (s) {
+      s.mesh.setEnabled(atmo);
+      if (!atmo) return;
+      s.age += dt;
+      if (s.age > s.life) {
+        s.age = 0; s.life = 7 + Math.random() * 9;
+        s.mesh.position.set(OX - s.x0, 0.32, s.z0 - OZ);
+      }
+      s.vx += ((Math.random() - 0.5) * 0.24 - s.vx) * Math.min(1, dt * 0.5);
+      s.mesh.position.x += s.vx * dt;
+      s.mesh.material.alpha = s.alpha *
+        Math.sin(Math.PI * Math.min(1, s.age / s.life));
+    });
+  }
+  buildLab();
+
+  /* ===== light adjustment panel ON the world (v5.11) =====
+     Shoma 2026-12-14: inside settings you cannot watch the
+     world while adjusting, so light adjustment moved out of
+     settings onto the world screen itself (light button in the
+     camera bar). Works in the house and in the lab alike. */
+  var lightPanel = null, lightPanelOpen = false;
+  function buildLightPanel() {
+    if (lightPanel) return;
+    var root = document.createElement("div");
+    root.id = "hvLightPanel";
+    root.style.cssText = "position:absolute;right:8px;top:8px;z-index:7;" +
+      "width:min(248px,72vw);display:none;flex-direction:column;gap:4px;" +
+      "padding:12px 14px;border-radius:16px;background:var(--card);" +
+      "border:1px solid var(--border,#8884);color:var(--text);" +
+      "box-shadow:0 8px 28px rgba(0,0,0,.28);" +
+      "-webkit-touch-callout:none;user-select:none;";
+    function row(label) {
+      var d = document.createElement("div");
+      d.style.cssText = "display:flex;justify-content:space-between;" +
+        "align-items:baseline;font-size:13px;font-weight:700;margin-top:8px;";
+      var a = document.createElement("span"); a.textContent = label;
+      var b = document.createElement("span");
+      b.style.cssText = "color:var(--muted);font-weight:600;";
+      d.appendChild(a); d.appendChild(b); root.appendChild(d);
+      return b;
+    }
+    function slider(min, max, step, fn) {
+      var s = document.createElement("input");
+      s.type = "range"; s.min = min; s.max = max; s.step = step;
+      s.style.cssText = "width:100%;accent-color:var(--accent);margin:2px 0 0;";
+      s.addEventListener("input", function () { fn(+s.value); });
+      root.appendChild(s); return s;
+    }
+    function toggle(label, fn) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.style.cssText = "margin-top:8px;padding:8px 10px;border-radius:999px;" +
+        "border:1px solid var(--border,#8884);background:transparent;" +
+        "color:var(--text);font-size:13px;font-weight:700;width:100%;" +
+        "-webkit-touch-callout:none;user-select:none;touch-action:manipulation;";
+      b.addEventListener("click", fn);
+      root.appendChild(b);
+      b._label = label; return b;
+    }
+    var title = document.createElement("div");
+    title.textContent = "光の調整";
+    title.style.cssText = "font-size:15px;font-weight:800;";
+    root.appendChild(title);
+    var vLevel = row("明るさ");
+    var sLevel = slider(0, 200, 5, function (v) {
+      window.HVWorld.setLightAdjust({ level: v / 100 });
+      vLevel.textContent = v + "%";
+    });
+    var vTemp = row("色温度（冷たい⇔暖かい）");
+    var sTemp = slider(-100, 100, 5, function (v) {
+      window.HVWorld.setLightAdjust({ temp: v / 100 });
+      vTemp.textContent = v === 0 ? "標準" : (v < 0 ? "冷たい " + -v : "暖かい " + v);
+    });
+    var vShadow = row("影の濃さ");
+    var sShadow = slider(0, 100, 5, function (v) {
+      window.HVWorld.setLightAdjust({ shadow: v / 100 });
+      vShadow.textContent = v + "%";
+    });
+    var bBloom = toggle("ブルーム", function () {
+      window.HVWorld.setBloom(!bloomOn); refreshLightPanel();
+    });
+    var bVertex = toggle("頂点ゆらぎ", function () {
+      window.HVWorld.setVertexSnap({ on: !vertexSnapOn,
+        strength: vertexSnapStrength });
+      refreshLightPanel();
+    });
+    var vVertex = row("ゆらぎの強さ");
+    var sVertex = slider(0, 100, 5, function (v) {
+      window.HVWorld.setVertexSnap({ on: vertexSnapOn, strength: v / 100 });
+      vVertex.textContent = v + "%";
+    });
+    var bLight = toggle("ライティング", function () {
+      window.HVWorld.setLighting(!lightOn); refreshLightPanel();
+    });
+    var bLab = toggle("実験場", function () {
+      if (labState.active) window.HVWorld.leaveLab();
+      else window.HVWorld.goLab();
+      refreshLightPanel();
+    });
+    toggle("初期値に戻す", function () {
+      window.HVWorld.setLightAdjust({ level: 1, temp: 0, shadow: 1 });
+      window.HVWorld.setBloom(true);
+      window.HVWorld.setVertexSnap({ on: true, strength: 0.35 });
+      refreshLightPanel();
+    });
+    toggle("閉じる", function () { setLightPanel(false); });
+    root._ui = { sLevel: sLevel, vLevel: vLevel, sTemp: sTemp,
+      vTemp: vTemp, sShadow: sShadow, vShadow: vShadow,
+      bBloom: bBloom, bVertex: bVertex, sVertex: sVertex,
+      vVertex: vVertex, bLight: bLight, bLab: bLab };
+    wrap.appendChild(root);
+    lightPanel = root;
+  }
+  function refreshLightPanel() {
+    if (!lightPanel) return;
+    var u = lightPanel._ui;
+    u.sLevel.value = Math.round(lightLevel * 100);
+    u.vLevel.textContent = Math.round(lightLevel * 100) + "%";
+    u.sTemp.value = Math.round(lightTemp * 100);
+    u.vTemp.textContent = lightTemp === 0 ? "標準"
+      : (lightTemp < 0 ? "冷たい " + Math.round(-lightTemp * 100)
+                       : "暖かい " + Math.round(lightTemp * 100));
+    u.sShadow.value = Math.round(shadowStrength * 100);
+    u.vShadow.textContent = Math.round(shadowStrength * 100) + "%";
+    u.bBloom.textContent = "ブルーム：" + (bloomOn ? "オン" : "オフ");
+    u.bVertex.textContent = "頂点ゆらぎ：" + (vertexSnapOn ? "オン" : "オフ");
+    u.sVertex.value = Math.round(vertexSnapStrength * 100);
+    u.sVertex.disabled = !vertexSnapOn;
+    u.vVertex.textContent = Math.round(vertexSnapStrength * 100) + "%";
+    u.bLight.textContent = "ライティング：" + (lightOn ? "オン" : "オフ");
+    u.bLab.textContent = labState.active ? "実験場から家へ戻る" : "実験場へ行く";
+  }
+  function setLightPanel(open) {
+    buildLightPanel();
+    lightPanelOpen = !!open;
+    lightPanel.style.display = lightPanelOpen ? "flex" : "none";
+    if (lightPanelOpen) refreshLightPanel();
+    syncButtons();
+    return lightPanelOpen;
+  }
+  buildLightPanel();
+
   var propsState = { loaded: [], error: null, leafyTiles: 0 };
   var propRoots = {};
   // v4.93 light physics, v4.94: chairs/ottoman get pushed and wobble
@@ -2839,7 +3505,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ["bookshelf", 1.37, 3.6, 9.4, 0, 0],
         ["lpg", 0.41, 12.6, 12.0, 0.4, 0],
         ["cardboard", 0.52, 2.75, 8.45, 0.3, 0],
-        ["lamp", 0.55, 10.0, 8.6, 0, 1.66],
         ["ladder", 0.96, 21.6, 11.3, Math.PI / 2, 0]
       ];
       // import in parallel: sequential loading left the room
@@ -2902,45 +3567,171 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       .catch(function (e) { propsState.error = String(e && e.message || e); });
   }
   loadProps();
-  // Floor lamp real model (Kenney "Lamp Round Floor", CC0, via
-  // poly.pizza/m/8LiDIfXVLi), lazy payload hv-floorlamp-b64.js.
-  (function loadFloorLamp() {
-    var getB64 = window.HV_FLOORLAMP_B64 ? Promise.resolve(window.HV_FLOORLAMP_B64)
-      : fetch("hv-floorlamp-b64.js?v=493").then(function (r) {
-          if (!r.ok) throw new Error("floorlamp " + r.status);
+  // Pendant lamps (v5.11): real model "765027 Loft Lightstar
+  // pendant lamp" by LIGHTSTAR GROUP (CC BY 4.0), lazy payload
+  // hv-pendant-b64.js (UVs stripped, indices 16-bit: 299KB ->
+  // 202KB). Imported once, cloned into every room centre with
+  // shared geometry/materials; scaled to real size (shade
+  // diameter 0.36m, total height 0.9m) and hung from the ceiling.
+  var pendantState = { loaded: 0, error: null };
+  (function loadPendants() {
+    var getB64 = window.HV_PENDANT_B64 ? Promise.resolve(window.HV_PENDANT_B64)
+      : fetch("hv-pendant-b64.js?v=511").then(function (r) {
+          if (!r.ok) throw new Error("pendant " + r.status);
           return r.text();
-        }).then(function (t) { (0, eval)(t); return window.HV_FLOORLAMP_B64; });
+        }).then(function (t) { (0, eval)(t); return window.HV_PENDANT_B64; });
     getB64.then(function (b64) {
       var bin = atob(b64), bytes = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
       var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
       return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
     }).then(function (res) {
-      var root = new TransformNode("prop-floorlamp", scene);
+      var template = new TransformNode("pendant-template", scene);
       res.meshes.forEach(function (m) {
-        if (!m.parent) m.parent = root;
+        if (!m.parent) m.parent = template;
         m.isPickable = false; m.receiveShadows = true;
-        if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
-        groups["1F"].push(m);
+        if (m.material) m.material.maxSimultaneousLights = 9;
+        // bulb glass + shade interior glow with the light
+        if (m.material && /Glass|Plafon_vnytri/.test(m.material.name) &&
+            pendantMats.indexOf(m.material) < 0)
+          pendantMats.push(m.material);
       });
-      res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = root; });
-      root.computeWorldMatrix(true);
+      res.transformNodes.forEach(function (n) {
+        if (!n.parent) n.parent = template;
+      });
+      template.computeWorldMatrix(true);
       var min = new Vector3(1e9, 1e9, 1e9), max = new Vector3(-1e9, -1e9, -1e9);
       res.meshes.forEach(function (m) {
         if (!m.getBoundingInfo || !m.getTotalVertices || !m.getTotalVertices()) return;
         m.computeWorldMatrix(true);
         var bb = m.getBoundingInfo().boundingBox;
-        min = Vector3.Minimize(min, bb.minimumWorld); max = Vector3.Maximize(max, bb.maximumWorld);
+        min = Vector3.Minimize(min, bb.minimumWorld);
+        max = Vector3.Maximize(max, bb.maximumWorld);
       });
-      var sc = 1.55 / Math.max(0.01, max.y - min.y); // real floor-lamp height
-      root.scaling.set(sc, sc, sc);
-      root.position.set((OX - FLOOR_LAMP.x) - (min.x + max.x) / 2 * sc,
-        -min.y * sc, (FLOOR_LAMP.z - OZ) - (min.z + max.z) / 2 * sc);
-      root.getChildMeshes().forEach(function (m) { m.freezeWorldMatrix(); });
-      propRoots["prop-floorlamp"] = root;
-      propsState.loaded.push({ name: "prop-floorlamp", w: 0.42, h: 1.55 });
+      var sc = PENDANT_H / Math.max(0.01, max.y - min.y);
+      var ccx = (min.x + max.x) / 2 * sc, ccz = (min.z + max.z) / 2 * sc;
+      pendants.forEach(function (p, idx) {
+        var root = idx === 0 ? template
+          : template.clone("pendant-" + p.room, null);
+        if (idx === 0) root.name = "pendant-" + p.room;
+        root.scaling.set(sc, sc, sc);
+        root.position.set((OX - p.cx) - ccx,
+          p.ceilY - max.y * sc, (p.cz - OZ) - ccz);
+        root.getChildMeshes().forEach(function (m) {
+          m.isPickable = false; m.receiveShadows = true;
+          m.metadata = { neverGhost: true };
+          groups["1F"].push(m);
+          // the fixture casts shadows from sun/other lights, but
+          // never from its own bulb (the shade would blacken the
+          // room); the light sits just below the shade rim
+          if (m.getTotalVertices && m.getTotalVertices() > 0) {
+            addCaster(m);
+            p.gen.removeShadowCaster(m);
+          }
+          m.freezeWorldMatrix();
+        });
+        p.root = root;
+        pendantState.loaded++;
+      });
+      assignRoomLights();
+      refreshShadowCasterLists();
+      updateEnvironment();
+    }).catch(function (e) { pendantState.error = String(e && e.message || e); });
+  })();
+  // Trees (v5.11, Shoma 2026-12-14): Poly Haven tree_small_02 /
+  // jacaranda_tree / pine_tree_01 (CC0), chosen by Shoma. The models
+  // are millions of triangles (leaves/twigs alone 1.9M-4.1M), so the
+  // payload GLB is rebuilt light: trunk/bark quadric-decimated with
+  // the real bark photo texture, canopy rebuilt as a low-poly shell
+  // from where the real leaves actually are, textured with a foliage
+  // tile composited from the model's own leaf photo (decimating the
+  // leaf geometry itself shreds it -- 30k disconnected components).
+  // ~2.6k-2.8k tris per species, thin-instanced per zone (west /
+  // central / east) with per-tree rotation, height, lean and tint,
+  // so 29 trees cost ~24 draw calls and share geometry/materials.
+  // Lazy payload hv-trees-b64.js, not in the initial load.
+  var treeState = { loaded: 0, error: null, meshes: 0, tris: 0 };
+  (function loadTrees() {
+    var getB64 = window.HV_TREES_B64 ? Promise.resolve(window.HV_TREES_B64)
+      : fetch("hv-trees-b64.js?v=511").then(function (r) {
+          if (!r.ok) throw new Error("trees " + r.status);
+          return r.text();
+        }).then(function (t) { (0, eval)(t); return window.HV_TREES_B64; });
+    getB64.then(function (b64) {
+      var bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
+      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
+    }).then(function (res) {
+      var XZ = { tree_small_02: 1.0, jacaranda_tree: 0.62, pine_tree_01: 0.92 };
+      var bySpecies = {};
+      res.transformNodes.forEach(function (n) { bySpecies[n.name] = n; });
+      Object.keys(bySpecies).forEach(function (name) {
+        var node = bySpecies[name];
+        var prims = node.getChildMeshes();
+        var min = new Vector3(1e9, 1e9, 1e9), max = new Vector3(-1e9, -1e9, -1e9);
+        prims.forEach(function (m) {
+          m.computeWorldMatrix(true);
+          var bb = m.getBoundingInfo().boundingBox;
+          min = Vector3.Minimize(min, bb.minimumWorld);
+          max = Vector3.Maximize(max, bb.maximumWorld);
+        });
+        var natH = Math.max(0.01, max.y - min.y);
+        var cx = (min.x + max.x) / 2, cz = (min.z + max.z) / 2;
+        var spots = treePlacements.filter(function (t) { return t.species === name; });
+        // zones keep shadow-map caster trimming meaningful: a zone
+        // mesh's bounding sphere is site-quarter sized, not whole-site
+        var zones = [[], [], []];
+        spots.forEach(function (t) {
+          zones[t.px < 8 ? 0 : t.px <= 24 ? 1 : 2].push(t);
+        });
+        prims.forEach(function (prim, pi) {
+          if (prim.material) {
+            prim.material.maxSimultaneousLights = 9;
+            prim.material.backFaceCulling = false;
+          }
+          var usedOriginal = false;
+          zones.forEach(function (zone, zi) {
+            if (!zone.length) return;
+            var mesh = usedOriginal ? prim.clone(name + "-z" + zi, null) : prim;
+            usedOriginal = true;
+            mesh.name = name + "_p" + pi + "_z" + zi;
+            mesh.parent = null;
+            mesh.position.set(0, 0, 0); mesh.scaling.set(1, 1, 1);
+            mesh.rotation.set(0, 0, 0);
+            var colors = new Float32Array(zone.length * 4);
+            zone.forEach(function (t, ti) {
+              var sy = t.h / natH;
+              var sxz = sy * (XZ[name] || 1) * t.widthVar;
+              var quat = Quaternion.RotationYawPitchRoll(t.yaw, t.tiltX, t.tiltZ);
+              var m = Matrix.Translation(-cx, -min.y, -cz).multiply(
+                Matrix.Compose(new Vector3(sxz, sy, sxz), quat,
+                  new Vector3(OX - t.px, 0, t.pz - OZ)));
+              mesh.thinInstanceAdd(m, false);
+              colors[ti * 4] = t.tint[0]; colors[ti * 4 + 1] = t.tint[1];
+              colors[ti * 4 + 2] = t.tint[2]; colors[ti * 4 + 3] = 1;
+            });
+            mesh.useVertexColors = true;
+            mesh.thinInstanceSetBuffer("color", colors, 4, true);
+            // thinInstanceAdd(..., false) defers the GPU buffer
+            // upload; without this the instances never draw
+            mesh.thinInstanceBufferUpdated("matrix");
+            mesh.thinInstanceRefreshBoundingInfo();
+            mesh.isPickable = false; mesh.receiveShadows = true;
+            mesh.metadata = { neverGhost: true, noReflect: true, outdoorTree: true };
+            groups["1F"].push(mesh);
+            addCaster(mesh); // sun + bonfire shadows (pendants trimmed)
+            mesh.freezeWorldMatrix();
+            mesh.doNotSyncBoundingInfo = true;
+            treeState.meshes++;
+            treeState.tris += (mesh.getTotalIndices() / 3) * zone.length;
+          });
+        });
+        treeState.loaded += spots.length;
+      });
+      refreshShadowCasterLists();
       refreshReflectionLists();
-    }).catch(function (e) { propsState.error = String(e && e.message || e); });
+    }).catch(function (e) { treeState.error = String(e && e.message || e); });
   })();
   // register pushable furniture once props arrive (poll briefly)
   (function registerDynFurn() {
@@ -3700,7 +4491,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       STATIC_OBS.forEach(function (o) {
         NAV_OBS.push({ x: o.x, z: o.z, r: o.r + BODY_R });
       });
-      NAV_OBS.push({ x: FLOOR_LAMP.x, z: FLOOR_LAMP.z, r: 0.24 + BODY_R });
     }
     var list = NAV_OBS.slice();
     // v5.00: removed people are not obstacles
@@ -4144,6 +4934,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       collideWalls(p);
       // furniture / people push-out: resolveCollisions (bone capsules)
     }
+    if (!p._campSit && !p._act && (p._rootY || 0) < 0)
+      p._rootY = Math.min(0, p._rootY + dt * 1.4); // stand back up
     person3PlanToWorld();
     if (p.mode === "fight") return; // fight controller sets anim weights
     var wantBlend3 = p.speedCur > 0.04 ? 1 : 0;
@@ -4289,6 +5081,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       collideWalls(p);
       // furniture / people push-out: resolveCollisions (bone capsules)
     }
+    if (!p._campSit && !p._act && (p._rootY || 0) < 0)
+      p._rootY = Math.min(0, p._rootY + dt * 1.4); // stand back up
     person4PlanToWorld();
     if (p.mode === "fight") return; // fight controller sets anim weights
     var wantBlend = p.speedCur > 0.04 ? 1 : 0;
@@ -4544,7 +5338,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // v5.10 (Shoma): nobody loops one clip in one spot forever.
     // Each clone works through a shuffled repertoire with random
     // durations and speeds, rests in Idle/FoldArms, and turns to a
-    // new facing while resting. Drop-kicks arrive irregularly.
+    // new facing while resting.
+    // v5.11 (Shoma): no solo drop-kicks. A strike only exists
+    // against a nearby opponent (the fight controller owns that);
+    // a man alone in a room does not drop-kick the air.
     houseConstantines.forEach(function (clone) {
       if (!clone.ready) return;
       if (!clone._rep) {
@@ -4558,13 +5355,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         clone._rotY = clone._baseRotY; clone._rotTarget = clone._rotY;
       }
       var drop = clone.clips.DropKick;
-      if (drop && now >= clone.nextDrop && now >= clone.dropUntil) {
-        clone.dropUntil = now + 950;
-        clone.nextDrop = now + 12000 +
-          Math.pow(Math.random(), 1.6) * 34000;
-        drop.stop(); drop.start(true, 1.0, drop.from, drop.to);
-      }
-      if (now >= clone._until && now >= clone.dropUntil) {
+      clone.dropUntil = 0;
+      if (now >= clone._until) {
         var pool = clone._rep.filter(function (n) {
           return n !== clone._cur;
         });
@@ -4585,7 +5377,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             (Math.random() - 0.5) * 1.5;
       }
       clone._fade = Math.min(1, clone._fade + dt / 0.7);
-      var target = now < clone.dropUntil ? 1 : 0;
+      var target = 0; // DropKick weight decays to zero, never rises
       clone.dropWeight += Math.max(-dt / 0.16,
         Math.min(dt / 0.16, target - clone.dropWeight));
       var dw = Math.max(0, Math.min(1, clone.dropWeight));
@@ -4600,11 +5392,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (drop) drop.setWeightForAllAnimatables(dw);
       clone.weight = 1 - dw;
       if (clone.root) {
-        var t = 1 - Math.max(0, (clone.dropUntil - now) / 950);
-        clone.root.position.y = now < clone.dropUntil
-          ? Math.sin(Math.PI * Math.max(0, Math.min(1, t))) * 0.5 : 0;
-        clone.root.rotation.x = now < clone.dropUntil
-          ? Math.sin(Math.PI * Math.max(0, Math.min(1, t))) * 0.18 : 0;
+        clone.root.position.y = 0; // feet on the floor, always
+        clone.root.rotation.x = 0;
         clone._rotY += (clone._rotTarget - clone._rotY) *
           Math.min(1, dt * 0.55);
         clone.root.rotation.y = clone._rotY;
@@ -4652,6 +5441,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ? walkW : 0;
     walkW -= drunkW;
     var rest = Math.max(0, 1 - walkW - drunkW);
+    // v5.11 root fix (Shoma: "not even holding a book"): sitting
+    // at the campfire used the ReadSit pose (arms held forward)
+    // whether or not he was reading, and the book only exists
+    // during campRead. Reading pose now requires an actual
+    // reading phase; plain sitting keeps the pose but the arms
+    // are IK'd down onto the knees (applyReadingIK).
+    var isReading = p.readPhase === "read" || p.readPhase === "campRead" ||
+      p.readPhase === "labRead";
     var readSitW = rest * p.sitBlend;
     var reachW = rest * p.reachBlend * (1 - p.sitBlend);
     var digW = rest * p.digBlend * (1 - p.sitBlend) * (1 - p.reachBlend);
@@ -4757,6 +5554,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         bookNode.setEnabled(false); resetFlipPages();
         p.modeUntil = now + 4000 + Math.random() * 6000;
       }
+    } else if (p.readPhase === "labRead") {
+      p.x += (LAB_READ.x - p.x) * Math.min(1, dt * 1.8);
+      p.z += (LAB_READ.z - p.z) * Math.min(1, dt * 1.8);
+      p.dir += angDiff(LAB_READ.dir, p.dir) * Math.min(1, dt * 2.4);
+      if (now >= p.nextFlip && now < p.readUntil - 2000) {
+        startFlip(now);
+        p.nextFlip = now + 4200 + Math.random() * 3200;
+      }
+      if (now >= p.readUntil) {
+        p.readPhase = null; p.flipStart = 0;
+        bookNode.setEnabled(false); resetFlipPages();
+        p._camp = true; p._campSit = false;
+        campSitAt("person5", 6, now, 14000);
+      }
     } else if (p.readPhase === "stand") {
       p.x += (SOFA_FRONT.x - p.x) * Math.min(1, dt * 1.8);
       p.z += (SOFA_FRONT.z - p.z) * Math.min(1, dt * 1.8);
@@ -4781,12 +5592,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // the old fixed chest-height book never did).
   function updateHeldBook(dt, now) {
     var p = person5;
-    var openWant = (p.readPhase === "read" || p.readPhase === "campRead") ? 1 : 0;
+    var openWant = (p.readPhase === "read" || p.readPhase === "campRead" ||
+      p.readPhase === "labRead") ? 1 : 0;
+    // invariant: a reading phase ALWAYS has the book in hand
+    if ((p.readPhase === "read" || p.readPhase === "campRead" ||
+         p.readPhase === "labRead" || p.readPhase === "toRead" ||
+         p.readPhase === "stand" || p.readPhase === "return") &&
+        !bookNode.isEnabled()) bookNode.setEnabled(true);
     bookOpenBlend += Math.max(-dt / 0.55,
       Math.min(dt / 0.55, openWant - bookOpenBlend));
     var holdWant = (p.readPhase === "pick" || p.readPhase === "put" ||
       p.readPhase === "toRead" || p.readPhase === "read" ||
-      p.readPhase === "campRead" ||
+      p.readPhase === "campRead" || p.readPhase === "labRead" ||
       p.readPhase === "stand" || p.readPhase === "return") ? 1 : 0;
     holdBlend += Math.max(-dt / 0.45, Math.min(dt / 0.45, holdWant - holdBlend));
     var ob = bookOpenBlend;
@@ -4904,7 +5721,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // top corner, carries it over the spine and returns.
   function applyReadingIK() {
     var p = person5;
-    if (!p5Ready || holdBlend <= 0.001 || p.mode === "fight") return;
+    if (!p5Ready || p.mode === "fight") return;
+    if (holdBlend <= 0.001) {
+      // sitting with no book: hands rest on the knees, never
+      // held out in front holding nothing
+      if (p._campSit && p.sitBlend > 0.4 && !p.readPhase) {
+        person5Root.computeWorldMatrix(true);
+        var rm = person5Root.getWorldMatrix();
+        var kneeL = Vector3.TransformCoordinates(
+          new Vector3(-0.17, 0.60, 0.40), rm);
+        var kneeR = Vector3.TransformCoordinates(
+          new Vector3(0.17, 0.60, 0.40), rm);
+        var kw = Math.min(1, p.sitBlend);
+        p._handDistL = solveArm("Left", kneeL, kw);
+        p._handDistR = solveArm("Right", kneeR, kw);
+      }
+      return;
+    }
     bookNode.computeWorldMatrix(true);
     person5Root.computeWorldMatrix(true);
     var bm = bookNode.getWorldMatrix();
@@ -4998,6 +5831,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }
       }
     }
+    if (!p._campSit && !p._act && (p._rootY || 0) < 0)
+      p._rootY = Math.min(0, p._rootY + dt * 1.4); // stand back up
     person5PlanToWorld();
     if (p.mode !== "fight") {
       p.guardW = Math.max(0, p.guardW - dt * 1.5);
@@ -5011,10 +5846,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // updatePerson4 (wrong person), so person5 reading pose never
     // actually blended in. Update them here from readPhase.
     var wantRead = (p.readPhase === "read" || p.readPhase === "toRead" ||
-      p.readPhase === "return" || p.readPhase === "campRead") ? 1 : 0;
+      p.readPhase === "return" || p.readPhase === "campRead" ||
+      p.readPhase === "labRead") ? 1 : 0;
     p.readBlend += Math.max(-dt / 0.7, Math.min(dt / 0.7, wantRead - p.readBlend));
     var wantSit = (p.readPhase === "read" || p.readPhase === "campRead" ||
-      p._campSit) ? 1 : 0;
+      p.readPhase === "labRead" || p._campSit) ? 1 : 0;
     p.sitBlend += Math.max(-dt / 0.8, Math.min(dt / 0.8, wantSit - p.sitBlend));
     var wantReach = (p.readPhase === "pick" || p.readPhase === "put") ? 1 : 0;
     p.reachBlend += Math.max(-dt / 0.5, Math.min(dt / 0.5, wantReach - p.reachBlend));
@@ -5094,6 +5930,40 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function fightDist() {
     return fight.a && fight.b ? fighterDist(fight.a, fight.b)
       : Math.hypot(person3.x - person4.x, person3.z - person4.z);
+  }
+  /* v5.11 (Shoma): a strike only exists against a nearby opponent
+     it can actually reach, facing him, with nothing between them.
+     No swinging at empty air, no hit reaction from across the room. */
+  function strikeReach(clip) {
+    return clip === "Throw" ? 4.5
+      : clip === "DropKick" ? 1.55
+      : clip === "Kick_Right" ? 1.4 : 1.25;
+  }
+  function canStrike(atk, def, clip, slack) {
+    if (!atk || !def || fighterBusy(atk) || fighterBusy(def)) return false;
+    var d = fighterDist(atk, def);
+    if (d > strikeReach(clip) + (slack || 0) || d < 0.35) return false;
+    var want = Math.atan2(def.p.z - atk.p.z, def.p.x - atk.p.x);
+    if (Math.abs(angDiff(want, atk.p.dir)) > 0.55) return false;
+    return losClear(atk.p, def.p);
+  }
+  function boutSpotClear(x, z) {
+    if (!roomAt(x, z)) return false;
+    var blocked = false;
+    allColliders().forEach(function (c) {
+      if (blocked) return;
+      var info = segmentColliderPen(x, z, x, z, 0.14, 1.7, 0.30, c,
+        _penTmp);
+      if (info.pen > 0.001) blocked = true;
+    });
+    return !blocked;
+  }
+  function boutSpotsClear(midX, midZ, axis) {
+    var ax = Math.cos(axis), az = Math.sin(axis);
+    var sa = { x: midX + ax * 0.49, z: midZ + az * 0.49 };
+    var sb = { x: midX - ax * 0.49, z: midZ - az * 0.49 };
+    return boutSpotClear(sa.x, sa.z) && boutSpotClear(sb.x, sb.z) &&
+      losClear(sa, sb);
   }
   function faceToward(p, tx, tz, dt, rate) {
     var want = Math.atan2(tz - p.z, tx - p.x);
@@ -5192,10 +6062,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (p._getup <= 0) {
         p._pitch = 0;
         p._hp = Math.max(p._hp || 0, 65);
-        fight.midX = (fight.a.p.x + fight.b.p.x) / 2;
-        fight.midZ = (fight.a.p.z + fight.b.p.z) / 2;
-        fight.axis = Math.atan2(fight.a.p.z - fight.b.p.z,
-                                fight.a.p.x - fight.b.p.x);
+        if (fight.a && fight.b) {
+          fight.midX = (fight.a.p.x + fight.b.p.x) / 2;
+          fight.midZ = (fight.a.p.z + fight.b.p.z) / 2;
+          fight.axis = Math.atan2(fight.a.p.z - fight.b.p.z,
+                                  fight.a.p.x - fight.b.p.x);
+        }
         fight.nextStrike = Math.max(fight.nextStrike, fight.t + 0.6);
       }
     } else if (p._kb) {
@@ -5218,24 +6090,36 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function fighterBusy(f) { // airborne / down / getting up: no spot steering
     return !!(f.p._air || f.p._down > 0 || f.p._getup > 0);
   }
-  function startFight(now, fa, fb) {
+  function startFight(now, fa, fb, force) {
+    // only when the opponent is actually near (debug may force)
+    if (!force && fighterDist(fa, fb) > 2.6) return false;
+    if (!losClear(fa.p, fb.p)) return false;
+    var midX = (fa.p.x + fb.p.x) / 2, midZ = (fa.p.z + fb.p.z) / 2;
+    var axis = Math.atan2(fa.p.z - fb.p.z, fa.p.x - fb.p.x);
+    if (fa.p._camp || fb.p._camp) {
+      var cdx = midX - CAMP.cx, cdz = midZ - CAMP.cz;
+      var cfd = Math.hypot(cdx, cdz);
+      if (cfd < 1.75) {
+        if (cfd < 0.05) { cdx = Math.cos(axis + Math.PI / 2);
+          cdz = Math.sin(axis + Math.PI / 2); cfd = 1; }
+        midX = CAMP.cx + cdx / cfd * 1.75;
+        midZ = CAMP.cz + cdz / cfd * 1.75;
+      }
+    }
+    // both fighting spots must be standable ground; try other
+    // axes around the same midpoint before giving up entirely
+    var axisOk = false;
+    for (var ai2 = 0; ai2 < 12; ai2++) {
+      var candAxis = axis + ai2 * Math.PI / 6;
+      if (boutSpotsClear(midX, midZ, candAxis)) {
+        axis = candAxis; axisOk = true; break;
+      }
+    }
+    if (!axisOk) return false;
     fight.a = fa; fight.b = fb;
     fight.phase = "approach"; fight.t = 0; fight.strikes = 0;
     fight.clip = null; fight.hitClip = null;
-    fight.midX = (fa.p.x + fb.p.x) / 2; fight.midZ = (fa.p.z + fb.p.z) / 2;
-    if (fa.p._camp || fb.p._camp) {
-      // Opposite chairs put the midpoint in the bonfire itself;
-      // shift the bout to a clear ring beside the fire.
-      var fdx = fight.midX - CAMP.cx, fdz = fight.midZ - CAMP.cz;
-      var fd = Math.hypot(fdx, fdz);
-      if (fd < 1.75) {
-        if (fd < 0.05) { fdx = Math.cos(fight.axis + Math.PI / 2);
-          fdz = Math.sin(fight.axis + Math.PI / 2); fd = 1; }
-        fight.midX = CAMP.cx + fdx / fd * 1.75;
-        fight.midZ = CAMP.cz + fdz / fd * 1.75;
-      }
-    }
-    fight.axis = Math.atan2(fa.p.z - fb.p.z, fa.p.x - fb.p.x);
+    fight.midX = midX; fight.midZ = midZ; fight.axis = axis;
     fight.cirDir = Math.random() < 0.5 ? -1 : 1;
     fight._tauntApproach = Math.random() < 0.5;
     [fa, fb].forEach(function (f) {
@@ -5247,11 +6131,36 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       f.p._lungeX = 0; f.p._lungeZ = 0; f.p._visualY = 0;
       f.root.rotation.x = 0;
     });
+    return true;
+  }
+  function abortFight(now) {
+    // spots unreachable / opponent gone: stop calmly where they
+    // stand instead of brawling with the air or charging off
+    var fa = fight.a, fb = fight.b;
+    fight.phase = "none"; fight.a = null; fight.b = null;
+    fight.clip = null; fight.hitClip = null;
+    fight.cooldownUntil = now + 30000 + Math.random() * 20000;
+    person5.poseName = null; person5.poseW = 0; person5.guardW = 0;
+    [fa, fb].forEach(function (f) {
+      if (!f) return;
+      var clips = f.clips();
+      Object.keys(clips).forEach(function (k) {
+        clips[k].setWeightForAllAnimatables(0);
+      });
+      f.root.position.y = 0; f.root.rotation.x = 0;
+      if (f.node && f.node()) f.node().rotation.x = 0;
+      f.p.mode = "idle"; f.p.goal = null; f.p.speedGoal = 0;
+      f.p.speedCur = 0; f.p.modeUntil = now + 6000;
+      f.p._kb = null; f.p._air = null; f.p._down = 0;
+      f.p._getup = 0; f.p._pitch = 0; f.p._rootY = 0;
+      f.p._lungeX = 0; f.p._lungeZ = 0; f.p._visualY = 0;
+    });
+    physLog("fight-abort", "");
   }
   function endFight(now) {
     var fa = fight.a, fb = fight.b;
     fight.phase = "none"; fight.a = null; fight.b = null;
-    fight.cooldownUntil = now + ((fa.p._camp || fb.p._camp) ? 60000 + Math.random() * 30000 : 14000 + Math.random() * 12000);
+    fight.cooldownUntil = now + 60000 + Math.random() * 30000;
     fight.seekAt = now + 30000;
     person5.poseName = null; person5.poseW = 0; person5.guardW = 0;
     [fa, fb].forEach(function (f) {
@@ -5295,12 +6204,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (fight._hold) return; // verification freeze-frame
     if (fight.phase === "none") {
       var pairs = [[0, 1], [0, 2], [1, 2]]; // v5.00: three people left
-      var best = null, bestD = 4.6;
+      var best = null, bestD = 2.6; // v5.11: opponent must be near
       pairs.forEach(function (pr) {
         var fa = FIGHTERS[pr[0]], fb = FIGHTERS[pr[1]];
         if (!fa.ready() || !fb.ready()) return;
         if (fa.p.mode === "fight" || fb.p.mode === "fight") return;
         if (fa.p._act || fb.p._act) return; // eating/sleeping/toilet: no brawl
+        if (fa.p._campSit || fb.p._campSit) return; // seated: no brawl
+        if (fa.p.readPhase || fb.p.readPhase) return;
         var na = lifeState.people[fa.key === "constantine2" ? "person3"
           : fa.key === "human4" ? "person4" : "person5"];
         var nb = lifeState.people[fb.key === "constantine2" ? "person3"
@@ -5323,24 +6234,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var cdOk = now >= fight.cooldownUntil ||
         (irrit > 70 && now >= fight.cooldownUntil - 9000);
       if (best && cdOk) startFight(now, best[0], best[1]);
-      else if (now >= fight.seekAt) {
-        fight.seekAt = now + 26000;
-        var pr2 = pairs[fight.seekIdx++ % pairs.length];
-        var seeker = FIGHTERS[pr2[1]], target = FIGHTERS[pr2[0]];
-        if (seeker.ready() && target.ready() && seeker.p.mode !== "fight" &&
-            !seeker.p._act && !target.p._act &&
-            !(person5.readPhase && (seeker.key === "person5" || target.key === "person5")))
-          seeker.trip(seeker.p._camp
-            ? { x: Math.max(23, Math.min(33, target.p.x + 2.2)),
-                z: Math.max(3, Math.min(15, target.p.z + 1.2)) }
-            : { x: Math.max(2.6, Math.min(21.4, target.p.x + 2.2)),
-                z: Math.max(2.6, Math.min(14.4, target.p.z + 1.2)) });
-      }
+      // v5.11: nobody is sent hunting for a fight any more; a
+      // brawl only starts when two people actually come near
       return;
     }
     var A = fight.a, B = fight.b;
     fight.t += dt; fight.strikeT += dt; fight.hitT += dt;
-    if (fight.phase === "brawl") fight.axis += fight.cirDir * 0.22 * dt;
+    if (fight.phase === "brawl") {
+      var candAxis2 = fight.axis + fight.cirDir * 0.22 * dt;
+      if (boutSpotsClear(fight.midX, fight.midZ, candAxis2))
+        fight.axis = candAxis2;
+    }
     var ax = Math.cos(fight.axis), az = Math.sin(fight.axis);
     var spotA = { x: fight.midX + ax * 0.49, z: fight.midZ + az * 0.49 };
     var spotB = { x: fight.midX - ax * 0.49, z: fight.midZ - az * 0.49 };
@@ -5350,6 +6254,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (fight.phase === "approach") {
       var ra = moveToward(A.p, spotA.x, spotA.z, dt, 0.9);
       var rb = moveToward(B.p, spotB.x, spotB.z, dt, 0.9);
+      resolveBodyColliders(A.p); resolveBodyColliders(B.p);
+      ra = Math.hypot(spotA.x - A.p.x, spotA.z - A.p.z);
+      rb = Math.hypot(spotB.x - B.p.x, spotB.z - B.p.z);
       [[A, ra], [B, rb]].forEach(function (pair) {
         var f = pair[0];
         f.p.speedCur = pair[1] > 0.05 ? 0.9 : 0;
@@ -5379,11 +6286,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }
         f.baseOff();
       });
-      if ((ra < 0.07 && rb < 0.07) || fight.t > 5) {
+      if (ra < 0.12 && rb < 0.12 &&
+          fighterDist(A, B) > 0.65 && fighterDist(A, B) < 1.3) {
         fight.phase = "brawl"; fight.t = 0;
-        fight.dur = 7 + Math.random() * 4;
+        fight.dur = fight.strikes > 0 ? 4 : 7 + Math.random() * 4;
         fight.nextStrike = 0.35; fight.attacker = Math.random() < 0.5 ? 0 : 1;
         A.p.speedCur = 0; B.p.speedCur = 0;
+      } else if (fight.t > 6) {
+        // never reached each other: no brawl with empty air
+        abortFight(now); return;
       }
     } else if (fight.phase === "fetch" || fight.phase === "pickup" ||
                fight.phase === "return") {
@@ -5491,8 +6402,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     } else if (fight.phase === "brawl") {
       A.p.blend = Math.max(0, A.p.blend - dt / 0.3);
       B.p.blend = Math.max(0, B.p.blend - dt / 0.3);
-      if (!fighterBusy(A) && !A.p._kb) moveToward(A.p, spotA.x, spotA.z, dt, 0.55);
-      if (!fighterBusy(B) && !B.p._kb) moveToward(B.p, spotB.x, spotB.z, dt, 0.55);
+      if (!fighterBusy(A) && !A.p._kb) {
+        moveToward(A.p, spotA.x, spotA.z, dt, 0.55);
+        resolveBodyColliders(A.p);
+      }
+      if (!fighterBusy(B) && !B.p._kb) {
+        moveToward(B.p, spotB.x, spotB.z, dt, 0.55);
+        resolveBodyColliders(B.p);
+      }
+      if (!fighterBusy(A) && !fighterBusy(B) &&
+          fighterDist(A, B) > 1.6) {
+        // knocked / drifted too far apart to hit anyone: walk
+        // back into range first, around a fresh clear midpoint
+        var nmx2 = (A.p.x + B.p.x) / 2, nmz2 = (A.p.z + B.p.z) / 2;
+        if (boutSpotsClear(nmx2, nmz2, fight.axis)) {
+          fight.midX = nmx2; fight.midZ = nmz2;
+          fight.phase = "approach"; fight.t = 0;
+          fight.clip = null; fight.hitDone = true;
+        } else { abortFight(now); return; }
+      }
       integrateKnock(A, dt);
       integrateKnock(B, dt);
       fight.bob += dt * 7;
@@ -5517,7 +6445,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           : (Math.random() < 0.5 ? "Punch_Left" : "Punch_Right");
         if (fight.clip === "Throw" && (atk.p._camp || def.p._camp))
           fight.clip = "DropKick";
-        if (fight.clip === "Throw") {
+        if (!canStrike(atk, def, fight.clip)) {
+          // out of reach / not facing / wall between: do not swing
+          fight.clip = null; fight.strikes--; fight.hitDone = true;
+          fight.nextStrike = fight.t + 0.4;
+          if (fighterDist(A, B) > 1.3) {
+            var nmx3 = (A.p.x + B.p.x) / 2, nmz3 = (A.p.z + B.p.z) / 2;
+            if (boutSpotsClear(nmx3, nmz3, fight.axis)) {
+              fight.midX = nmx3; fight.midZ = nmz3;
+              fight.phase = "approach"; fight.t = 0;
+            }
+          }
+        } else if (fight.clip === "Throw") {
           var cit0 = cushionItem();
           if (cit0 && !(cit0.held && cit0.thrownBy === atk.key)) {
             // v5.04: no more teleporting cushion. The thrower
@@ -5591,7 +6530,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         : fight.clip === "Kick_Right" ? 0.34 : 0.30;
       if (!fight.hitDone && fight.clip && fight.strikeT >= contactT) {
         fight.hitDone = true; fight.hitT = 0;
-        if (fight.clip === "Throw") {
+        if (!canStrike(atk, def, fight.clip, 0.15)) {
+          // swung and missed: no damage, no knockback, no hit sound
+          physLog("strike-whiff", atk.key + ":" + fight.clip);
+        } else if (fight.clip === "Throw") {
           // release: hand velocity/direction at the forward swing
           // goes to the cushion; gravity + wall/floor physics in
           // updatePhysics take it from here
@@ -5623,12 +6565,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var scale = power / 9; // punch 1, kick ~1.9, dropkick 4
         fight.staggerDur = 0.42 + 0.22 * scale;
         var campFight = atk.p._camp || def.p._camp;
-        fight.midX = Math.max(campFight ? 23 : 1.4,
+        var shiftX = Math.max(campFight ? 23 : 1.4,
           Math.min(campFight ? 33 : 22.6,
             fight.midX + ddx * Math.min(0.5, 0.10 * scale)));
-        fight.midZ = Math.max(campFight ? 3 : 1.4,
+        var shiftZ = Math.max(campFight ? 3 : 1.4,
           Math.min(campFight ? 15 : 12.1,
             fight.midZ + ddz * Math.min(0.5, 0.10 * scale)));
+        if (boutSpotsClear(shiftX, shiftZ, fight.axis)) {
+          fight.midX = shiftX; fight.midZ = shiftZ;
+        }
         if (campFight) {
           var mdx = fight.midX - CAMP.cx, mdz = fight.midZ - CAMP.cz;
           var md = Math.hypot(mdx, mdz);
@@ -5710,10 +6655,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var airY = f.p._air ? f.p._air.y : 0;
       var bobY = fighterBusy(f) ? 0
         : Math.abs(Math.sin(fight.bob + i * 1.57)) * 0.03;
-      f.p._visualY = bobY + jump;
-      f.root.position.y = bobY + airY + jump;
       var pitch = (f.p._pitch || 0) +
         (jump > 0 ? 0.22 * Math.sin(Math.PI * fight.strikeT / 0.9) : 0);
+      // a body pitched down around its feet would bury its own
+      // thickness in the floor; lift by that thickness instead
+      var lyingLift = (f.p._air || f.p._down > 0 || f.p._getup > 0)
+        ? Math.sin(Math.max(0, Math.min(1.38, pitch))) * 0.19 : 0;
+      f.p._visualY = bobY + jump + lyingLift;
+      f.root.position.y = bobY + airY + jump + lyingLift;
       // node only: root.rotation.x is ignored once rotation.y is
       // driven every frame (verified by screenshot)
       if (f.node()) f.node().rotation.x = pitch;
@@ -5767,8 +6716,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       month: now.getFullYear() + "-" + (now.getMonth() + 1),
       kwh: 0, kwhMonth: 0, loadW: 0,
       people: {}, rooms: {}, absenceLog: [],
-      lampFactor: { living: 1, corridor: 1, atelier: 1, kitchen: 1 },
-      emptySec: { living: 0, corridor: 0, atelier: 0, kitchen: 0 } };
+      lampFactor: {}, emptySec: {} };
+    PENDANT_ROOMS.forEach(function (d) {
+      st.lampFactor[d[0]] = 1; st.emptySec[d[0]] = 0;
+    });
     Object.keys(LIFE_BEDS).forEach(function (k, i) {
       st.people[k] = { bed: LIFE_BEDS[k].room,
         hunger: 25 + i * 14, thirst: 35 + i * 11, bladder: 18 + i * 16,
@@ -5848,7 +6799,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         rm.odor *= Math.exp(-elapsedReal / 1800);
         rm.dust = Math.min(100, rm.dust + elapsedReal / 3600 * 1.5);
       });
-      var kwhAway = 70 / 1000 * elapsedReal / 3600;
+      var kwhAway = 140 / 1000 * elapsedReal / 3600; // fridge/washer + pendants dimmed
       lifeState.kwh += kwhAway; lifeState.kwhMonth += kwhAway;
       var worstOdor = 0;
       Object.keys(lifeState.rooms).forEach(function (r) {
@@ -6435,19 +7386,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function lifeLoadWatts() {
     var w = 45 + 25; // fridge + washer (assumed averages)
     if (lightOn) {
-      w += 24 * lifeState.lampFactor.living +
-           18 * lifeState.lampFactor.corridor +
-           16 * lifeState.lampFactor.atelier +
-           8 * lifeState.lampFactor.kitchen;
-      var seen = {};
-      Object.keys(LIFE_BEDS).forEach(function (k) {
-        var p = lifePersonObj(k), room = lifeRoomOf(p);
-        var sleeping = p._act && p._act.kind === "sleep" && p._act.phase === "do";
-        if (room && !sleeping && !seen[room] &&
-            ["roomA", "roomB", "roomC", "study", "bath", "secret",
-             "entrance", "bridge"].indexOf(room) >= 0) {
-          seen[room] = true; w += 6;
-        }
+      // twelve pendant lamps, dimmed when their room stays empty
+      pendants.forEach(function (p) {
+        var f = lifeState.lampFactor[p.room];
+        w += p.watts * (f == null ? 1 : f);
       });
     }
     return w;
@@ -6496,10 +7438,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (lifeDustPlanes[r])
         lifeDustPlanes[r].alpha = 0.03 + rm.dust / 100 * 0.34;
     });
-    ["living", "corridor", "atelier", "kitchen"].forEach(function (r) {
-      if (occupied[r]) lifeState.emptySec[r] = 0;
+    // house clones count as occupants for their room's lamp
+    var lampOccupied = {};
+    Object.keys(occupied).forEach(function (r) { lampOccupied[r] = 1; });
+    houseConstantines.forEach(function (c) {
+      var r = lifeRoomOf(c); if (r) lampOccupied[r] = 1;
+    });
+    pendants.forEach(function (p) {
+      var r = p.room;
+      if (lifeState.emptySec[r] == null) lifeState.emptySec[r] = 0;
+      if (lifeState.lampFactor[r] == null) lifeState.lampFactor[r] = 1;
+      if (lampOccupied[r]) lifeState.emptySec[r] = 0;
       else lifeState.emptySec[r] += dtReal;
-      var target = lifeState.emptySec[r] > 180 ? 0.12 : 1;
+      // empty rooms dim gently, never to near-black: the house
+      // was too dark overall (Shoma 2026-12-14)
+      var target = lifeState.emptySec[r] > 180 ? 0.5 : 1;
       var f = lifeState.lampFactor[r];
       lifeState.lampFactor[r] = f + (target - f) * Math.min(1, dtReal / 20);
     });
@@ -6896,6 +7849,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var ATMO_FRAG = [
       "precision highp float;",
       "uniform float uAlpha; uniform float uSeed; uniform float uGlow;",
+      "uniform float uEdge;",
       "uniform vec2 uFlow; uniform vec3 uColA; uniform vec3 uColB;",
       "varying vec2 vUv;",
       "float hash(vec2 p) {",
@@ -6919,7 +7873,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       "  float r = length(p * vec2(1.12, 1.0));",
       // the edge itself is noise: density dies at a different
       // radius in every direction, so no outline can be traced
-      "  float edge = smoothstep(0.54, 0.06, r + (n - 0.5) * 0.38);",
+      "  float edge = smoothstep(0.56, 0.02, r + (n - 0.5) * uEdge);",
       "  float dens = smoothstep(0.32, 0.88, n) * edge;",
       "  float a = dens * uAlpha;",
       "  if (a < 0.003) discard;",
@@ -6933,7 +7887,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         { vertexSource: ATMO_VERT, fragmentSource: ATMO_FRAG },
         { attributes: ["position", "uv"],
           uniforms: ["world", "view", "projection", "uScale", "uRot",
-            "uAlpha", "uSeed", "uGlow", "uFlow", "uColA", "uColB"],
+            "uAlpha", "uSeed", "uGlow", "uEdge", "uFlow", "uColA", "uColB"],
           needAlphaBlending: true, needAlphaTesting: false });
       m.backFaceCulling = false;
       m.disableDepthWrite = true;
@@ -6942,6 +7896,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       m.setFloat("uSeed", Math.random() * 40);
       m.setFloat("uAlpha", 0);
       m.setFloat("uGlow", 0);
+      m.setFloat("uEdge", 0.38);
       m.setFloat("uRot", 0);
       m.setVector2("uScale", new Vector3(1, 1, 0));
       m.setVector2("uFlow", new Vector3(0, 0, 0));
@@ -7169,17 +8124,48 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         rot: Math.random() * 6, rotV: gauss() * 0.15,
         flow: Math.random() * 10, alpha: 0.5 + Math.random() * 0.7 });
     }
-    // ground mist: broad, low, almost nothing -- air made visible
-    // where humidity and cold meet. Drifts with the wind, wraps
-    // around the lot and the house apron.
+    // ground mist (rebuilt v5.11, Shoma: it looked like a
+    // motionless board; mist is elusive, has no outline, lives
+    // outdoors only and flows away dissolving). Small wisps are
+    // born in outdoor zones only (camp lot and the aprons around
+    // the buildings -- never inside a room), drift with the
+    // wind, grow as they thin, and dissolve on their own
+    // schedules. No sheet, no constant alpha, no outline.
+    var MIST_ZONES = [
+      [22.6, 2.6, 33.4, 15.4],   // camp lot
+      [-1.5, 15.6, 23.5, 18.5],  // south apron
+      [-1.5, -1.8, 23.5, 1.4],   // north apron
+      [-1.8, 1.4, 1.4, 15.6],    // west apron
+      [13.4, 1.4, 15.6, 9.2],    // between house and atelier, north
+      [13.4, 11.8, 15.6, 15.6]   // between house and atelier, south
+    ];
+    function mistSpawn(mi, randomAge) {
+      var z = MIST_ZONES[Math.floor(Math.random() * MIST_ZONES.length)];
+      mi.x = z[0] + Math.random() * (z[2] - z[0]);
+      mi.z = z[1] + Math.random() * (z[3] - z[1]);
+      mi.y = 0.32 + Math.random() * 0.5;
+      mi.w = 2.2 + Math.random() * 2.8;
+      mi.h = 0.55 + Math.random() * 0.75;
+      mi.life = 14 + Math.random() * 22;
+      mi.age = randomAge ? Math.random() * mi.life : 0;
+      mi.alpha = 0.4 + Math.random() * 0.7;
+      mi.rot = gauss() * 0.05;
+      mi.rotV = gauss() * 0.012;
+      mi.flow = Math.random() * 10;
+      mi.mesh.material.setFloat("uSeed", Math.random() * 40);
+      mi.mesh.material.setFloat("uEdge", 0.95); // edge fully dissolved
+    }
+    function mistIndoors(x, z) {
+      return (x > 1.6 && x < 13.4 && z > 1.6 && z < 15.4) ||
+        (x > 15.6 && x < 22.4 && z > 2.6 && z < 15.4) ||
+        (x > 12.6 && x < 16.4 && z > 9.4 && z < 11.6);
+    }
     var mists = [];
-    for (var mii = 0; mii < 9; mii++) {
-      var mm = atmoPuff([0.62, 0.66, 0.72], [0.78, 0.81, 0.86]);
-      mists.push({ mesh: mm,
-        x: 2 + Math.random() * 32, y: 0.3 + Math.random() * 0.55,
-        z: 1 + Math.random() * 16, w: 5 + Math.random() * 6,
-        h: 0.9 + Math.random() * 1.1, rot: gauss() * 0.06,
-        flow: Math.random() * 10, alpha: 0.5 + Math.random() * 0.8 });
+    for (var mii = 0; mii < 20; mii++) {
+      var mm = atmoPuff([0.66, 0.7, 0.76], [0.8, 0.83, 0.88]);
+      var mi0 = { mesh: mm };
+      mistSpawn(mi0, true);
+      mists.push(mi0);
     }
     // heat shimmer above the fire: air itself, barely there
     var hazes = [];
@@ -7324,7 +8310,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     spark.setEnabled(false);
     var sparkUntil = 0, dripState = { y: 1.1, vy: 0, wait: 4 };
     function outside() {
-      var w = (typeof weather !== "undefined" && weather) || {};
+      var w = effectiveWeather() || {};
       return { temp: w.temperature == null ? 8 : w.temperature,
         humidity: w.humidity == null ? 55 : w.humidity,
         code: w.weatherCode == null ? 0 : w.weatherCode };
@@ -7346,6 +8332,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         (0.55 + wind);
     }
     function isRaining() {
+      if (labState.rainForce) return true;
       var c = outside().code;
       return (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
     }
@@ -7852,24 +8839,41 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         (1 - daylight * 0.55) + (isRaining() ? 0.22 : 0);
       mistLevel += (clamp(mistTarget, 0, 1) - mistLevel) *
         Math.min(1, dt * 0.05);
-      scene.fogDensity = 0.0032 + mistLevel * 0.017 +
-        (isRaining() ? 0.005 : 0);
+      // distance haze stays gentle; the mist itself is the
+      // outdoor wisps below, interiors are not fogged
+      scene.fogDensity = 0.0026 + mistLevel * 0.0075 +
+        (isRaining() ? 0.003 : 0);
       scene.fogColor.set(
         0.05 + daylight * 0.55, 0.06 + daylight * 0.58,
         0.09 + daylight * 0.6);
       mists.forEach(function (mi) {
-        mi.x += (wv[0] * 0.55 + 0.015) * dt;
-        mi.z += wv[1] * 0.55 * dt;
-        mi.flow += dt * (0.05 + S.wind * 0.12);
-        if (mi.x > 38) mi.x = -4;
-        if (mi.x < -5) mi.x = 37;
-        if (mi.z > 21) mi.z = -3;
-        if (mi.z < -4) mi.z = 20;
+        mi.age += dt;
+        if (mi.age >= mi.life) mistSpawn(mi, false);
+        var mu = mi.age / mi.life;
+        // drift with the wind state, plus a slow personal wander
+        mi.x += (wv[0] * 0.75 + Math.sin(mi.flow * 0.7) * 0.03) * dt;
+        mi.z += (wv[1] * 0.75 + Math.cos(mi.flow * 0.6) * 0.03) * dt;
+        mi.y += Math.sin(mi.flow * 0.9) * 0.012 * dt;
+        mi.rot += mi.rotV * dt;
+        mi.flow += dt * (0.1 + S.wind * 0.22);
+        // never indoors: a wisp that would drift into a building
+        // dissolves early and is reborn outside
+        if (mistIndoors(mi.x, mi.z)) {
+          mi.age = Math.max(mi.age, mi.life * 0.92);
+          mi.x -= wv[0] * dt * 1.6; mi.z -= wv[1] * dt * 1.6;
+        }
+        if (mi.x > 39 || mi.x < -6 || mi.z > 22 || mi.z < -5)
+          mistSpawn(mi, false);
         mi.mesh.position.copyFrom(P(mi.x, mi.y, mi.z));
-        setAtmo(mi.mesh, mi.w, mi.h, mi.rot,
-          mistLevel * mi.alpha * 0.24,
-          mi.flow, mi.flow * 0.13, 0);
-        mi.mesh.setEnabled(mistLevel > 0.03);
+        // born faint, thickens a little, then dissolves away
+        // while growing -- no outline at any point
+        var fade = Math.sin(Math.PI * Math.min(1, mu));
+        fade = fade * fade * (3 - 2 * fade);
+        var grow = 0.75 + mu * 0.9;
+        setAtmo(mi.mesh, mi.w * grow, mi.h * (0.8 + mu * 0.7), mi.rot,
+          mistLevel * mi.alpha * 0.13 * fade,
+          mi.flow, mi.flow * 0.21, 0);
+        mi.mesh.setEnabled(mistLevel > 0.03 && fade > 0.01);
       });
       // ---- heat shimmer: rising air above the flame
       hazes.forEach(function (hz) {
@@ -8619,7 +9623,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // through a wall either (doors are gaps, so it can pass)
     var tgtWasIn = planInsideBld(prevCamTargetPlan[0],
       prevCamTargetPlan[1], 0.02);
-    if (tgtWasIn && camWasIn && tJump > 0.0001) {
+    // v5.11: in person mode the target IS a person; it must be
+    // allowed to cross walls/doors or the follow gets stuck at
+    // the first wall and that person is never reached
+    if (camMode !== "person" && tgtWasIn && camWasIn && tJump > 0.0001) {
       var tSegs = pickSegs(camera.target.y);
       if (tSegs.length) {
         var nt = slidePlan(prevCamTargetPlan, [tx, tz], tSegs, 0.06);
@@ -8664,7 +9671,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function updateWalls() {
     sanitizeCamera();
-    collideCamera();
+    // v5.11 (Shoma, 2026-12-14): the free camera passes through
+    // walls. The old collideCamera() push-out stopped/slid both
+    // the camera and its target at every wall segment, so it
+    // could not move between rooms. No wall collision for
+    // free/person/doll any more. Surveillance stays fixed at
+    // its ceiling-corner mount: re-apply the mount transform
+    // here (control is detached in that mode).
+    if (camMode === "surveil") applySurveilCam();
     var cam = camPos();
     var sides = {};
     // Ghosting is allowed ONLY when the camera is actually outside
@@ -8697,28 +9711,364 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   var camMode = "free"; // free | person | doll | surveil
   var surveilIdx = 0;
-  var SURVEIL = [ // plan cam pos + look target, one per key space
-    { x: 5.6, z: 7.0, tx: 10.5, tz: 10.2 },   // living
-    { x: 2.45, z: 5.9, tx: 12.4, tz: 5.9 },   // red corridor
-    { x: 21.6, z: 3.45, tx: 17.2, tz: 12.5 }, // atelier
-    { x: 12.6, z: 14.6, tx: 9.2, tz: 11.9 }   // kitchen
+  // Fixed mounts at ceiling corners (plan x/z + height y) with a
+  // fixed look direction (tx/ty/tz). The camera sits AT the mount
+  // and looks where the mount points; there is no orbit centre.
+  var SURVEIL = [
+    { name: "LIVING", x: 5.8, y: 2.55, z: 6.8, tx: 10.3, ty: 0.9, tz: 10.0 },
+    { name: "CORRIDOR", x: 2.85, y: 2.45, z: 5.35, tx: 12.2, ty: 1.0, tz: 6.2 },
+    { name: "ATELIER", x: 21.6, y: 3.3, z: 3.5, tx: 17.4, ty: 0.9, tz: 12.3 },
+    { name: "KITCHEN", x: 12.6, y: 2.55, z: 14.6, tx: 9.2, ty: 0.9, tz: 11.9 },
+    { name: "YARD", x: 22.6, y: 2.05, z: 2.6, tx: 28.6, ty: 0.8, tz: 9.4 }
   ];
+  // ---- surveillance camera bodies (v5.11, Shoma's pick):
+  // "Weathered CCTV Security Camera (Rigged)" by garwiglino1
+  // (CC BY 4.0, Sketchfab), textures downscaled 12.8MB -> ~194KB
+  // and weathered further (rust streaks, grime, fade). One body
+  // at each SURVEIL mount, lens pointing where that camera
+  // looks, real size (~0.41m housing), each casting shadows.
+  // The five differ slightly in tint/roughness so they do not
+  // read as copies. Lazy payload hv-cctv-b64.js.
+  var cctvState = { loaded: 0, error: null, mounts: [] };
+  (function loadCctvModels() {
+    var getB64 = window.HV_CCTV_B64 ? Promise.resolve(window.HV_CCTV_B64)
+      : fetch("hv-cctv-b64.js?v=511").then(function (r) {
+          if (!r.ok) throw new Error("cctv " + r.status);
+          return r.text();
+        }).then(function (t) { (0, eval)(t); return window.HV_CCTV_B64; });
+    getB64.then(function (b64) {
+      var bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes],
+        { type: "model/gltf-binary" }));
+      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
+    }).then(function (res) {
+      var template = new TransformNode("cctv-template", scene);
+      res.meshes.forEach(function (m) { if (!m.parent) m.parent = template; });
+      res.transformNodes.forEach(function (n) {
+        if (!n.parent) n.parent = template;
+      });
+      template.setEnabled(false);
+      var tints = [[1, 1, 1], [0.93, 0.91, 0.87], [1.03, 0.99, 0.93],
+        [0.9, 0.93, 0.97], [0.96, 0.9, 0.83]];
+      var rough = [0, 0.08, -0.04, 0.05, 0.12];
+      var SC = 0.85; // native 0.48m long -> 0.41m housing
+      SURVEIL.forEach(function (c, idx) {
+        var root = template.clone("cctv-" + c.name, null);
+        root.setEnabled(true);
+        var mount = new Vector3(OX - c.x, c.y, c.z - OZ);
+        var look = new Vector3(OX - c.tx, c.ty, c.tz - OZ);
+        var dir = look.subtract(mount).normalize();
+        // model forward is +Z (lens at local z~0.45, y~0.21)
+        var yaw = Math.atan2(dir.x, dir.z);
+        var pitch = Math.asin(Math.max(-1, Math.min(1, -dir.y)));
+        root.rotation.set(pitch, yaw, 0);
+        root.scaling.set(SC, SC, SC);
+        var lensLocal = new Vector3(0, 0.21 * SC, 0.45 * SC);
+        var q = Quaternion.FromEulerAngles(pitch, yaw, 0);
+        var lensOff = lensLocal.applyRotationQuaternion(q);
+        root.position.copyFrom(mount.subtract(lensOff));
+        var seenMat = {};
+        root.getChildMeshes().forEach(function (m) {
+          m.isPickable = false; m.receiveShadows = true;
+          if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
+          groups["1F"].push(m);
+          if (m.material && !seenMat[m.material.uniqueId]) {
+            var mc = m.material.clone(m.material.name + "-" + c.name);
+            seenMat[m.material.uniqueId] = mc;
+            if (mc.albedoColor) mc.albedoColor = new Color3(
+              tints[idx][0], tints[idx][1], tints[idx][2]);
+            if (mc.roughness != null)
+              mc.roughness = Math.min(1, Math.max(0,
+                (mc.roughness || 0.6) + rough[idx]));
+          }
+          if (m.material) m.material = seenMat[m.material.uniqueId] ||
+            m.material;
+        });
+        root.computeWorldMatrix(true);
+        root.getChildMeshes().forEach(function (m) {
+          m.freezeWorldMatrix();
+        });
+        // verify lens direction numerically for the state report
+        var lensWorld = root.position.add(lensOff);
+        cctvState.mounts.push({ name: c.name,
+          lens: { x: +lensWorld.x.toFixed(3), y: +lensWorld.y.toFixed(3),
+            z: +lensWorld.z.toFixed(3) },
+          dir: { x: +dir.x.toFixed(3), y: +dir.y.toFixed(3),
+            z: +dir.z.toFixed(3) } });
+        cctvState.loaded++;
+      });
+      if (typeof refreshReflectionLists === "function")
+        refreshReflectionLists();
+    }).catch(function (e) {
+      cctvState.error = String(e && e.message || e);
+    });
+  })();
+  var surveilLocked = false;
+  function applySurveilCam() {
+    var c = SURVEIL[surveilIdx % SURVEIL.length];
+    var mx = OX - c.x, mz = c.z - OZ;          // mount, world
+    var lx = OX - c.tx, lz = c.tz - OZ;        // look point, world
+    camera.target.set(lx, c.ty, lz);
+    var dx = mx - lx, dy = c.y - c.ty, dz = mz - lz;
+    camera.radius = Math.hypot(dx, dy, dz);
+    camera.beta = Math.acos(Math.max(-1, Math.min(1, dy / camera.radius)));
+    camera.alpha = Math.atan2(dz, dx);
+    camera.fov = 0.92; // fixed surveillance lens; aspect untouched
+    if (!surveilLocked) {
+      surveilLocked = true;
+      try { camera.detachControl(canvas); }
+      catch (e) { try { camera.detachControl(); } catch (e2) {} }
+    }
+  }
+  function releaseSurveilCam() {
+    if (!surveilLocked) return;
+    surveilLocked = false;
+    camera.fov = 0.8;
+    camera.attachControl(canvas, true);
+  }
+  // ---- surveillance OSD (v5.11, Shoma): 1995-2005 professional
+  // CCTV, not a futuristic HUD. Analog colour by day, infrared
+  // B/W at night (auto by daylight). Plain OSD text, hard REC
+  // blink, scanlines, a rolling tracking bar, tape noise,
+  // vignette, and a static burst when the camera switches.
+  var surveilUI = null, surveilIR = null, surveilGlitch = 0;
+  var surveilTrackY = 0.2, surveilTrackV = 0.05;
+  function surveilIsIR() {
+    return (envState.daylight == null ? 1 : envState.daylight) < 0.25;
+  }
+  function buildSurveilUI() {
+    if (surveilUI) return surveilUI;
+    var root = document.createElement("div");
+    root.id = "hvSurveilUI";
+    root.style.cssText = "position:absolute;inset:0;z-index:5;" +
+      "pointer-events:none;display:none;overflow:hidden;" +
+      "border-radius:10px;-webkit-touch-callout:none;user-select:none;" +
+      "font-family:'Courier New',ui-monospace,monospace;font-weight:700;" +
+      "color:#e9e9df;letter-spacing:.08em;";
+    function layer(css) {
+      var d = document.createElement("div");
+      d.style.cssText = "position:absolute;inset:0;pointer-events:none;" + css;
+      root.appendChild(d); return d;
+    }
+    var tint = layer("mix-blend-mode:screen;background:rgba(255,190,90,.05);");
+    var scan = layer("background:repeating-linear-gradient(0deg," +
+      "rgba(0,0,0,.28) 0 1px,transparent 1px 3px);opacity:.55;");
+    var noiseBg = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' " +
+      "width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' " +
+      "baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' " +
+      "filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E\")";
+    var noise = layer("background-image:" + noiseBg + ";opacity:.07;" +
+      "mix-blend-mode:overlay;");
+    var track = layer("inset:auto;left:0;right:0;height:52px;" +
+      "background:linear-gradient(180deg,transparent," +
+      "rgba(255,255,255,.13) 45%,rgba(0,0,0,.18) 55%,transparent);");
+    var vig = layer("background:radial-gradient(ellipse at center," +
+      "transparent 52%,rgba(0,0,0,.55) 100%);" +
+      "box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);");
+    var burst = layer("background-image:" + noiseBg + ";opacity:0;");
+    function osd(css) {
+      var d = document.createElement("div");
+      d.style.cssText = "position:absolute;font-size:12px;line-height:1.35;" +
+        "text-shadow:1px 0 rgba(255,0,60,.5),-1px 0 rgba(0,200,255,.5)," +
+        "0 1px 2px rgba(0,0,0,.9);" + css;
+      root.appendChild(d); return d;
+    }
+    var camEl = osd("top:8px;left:10px;");
+    var clockEl = osd("top:8px;right:10px;text-align:right;");
+    var recEl = osd("bottom:8px;left:10px;");
+    var modeEl = osd("bottom:8px;right:10px;text-align:right;");
+    wrap.appendChild(root);
+    surveilUI = { root: root, tint: tint, noise: noise, track: track,
+      burst: burst, camEl: camEl, clockEl: clockEl, recEl: recEl,
+      modeEl: modeEl };
+    setInterval(updateSurveilUI, 200);
+    return surveilUI;
+  }
+  function updateSurveilUI() {
+    var ui = buildSurveilUI();
+    var on = camMode === "surveil";
+    ui.root.style.display = on ? "block" : "none";
+    if (!on) {
+      if (surveilIR !== null) { canvas.style.filter = ""; surveilIR = null; }
+      return;
+    }
+    var ir = surveilIsIR();
+    if (ir !== surveilIR) {
+      surveilIR = ir;
+      canvas.style.filter = ir
+        ? "grayscale(1) contrast(1.14) brightness(1.22)"
+        : "saturate(.5) contrast(1.07) brightness(1.03) sepia(.22) hue-rotate(-6deg)";
+      ui.tint.style.background = ir
+        ? "rgba(34,255,110,.17)" : "rgba(255,190,90,.05)";
+    }
+    var c = SURVEIL[surveilIdx % SURVEIL.length];
+    var num = ("0" + (surveilIdx % SURVEIL.length + 1)).slice(-2);
+    ui.camEl.textContent = "CAM " + num + "  " + c.name;
+    var d = new Date();
+    function p2(n) { return ("0" + n).slice(-2); }
+    ui.clockEl.textContent =
+      p2(d.getFullYear() % 100) + "-" + p2(d.getMonth() + 1) + "-" +
+      p2(d.getDate()) + "  " + p2(d.getHours()) + ":" +
+      p2(d.getMinutes()) + ":" + p2(d.getSeconds());
+    var blink = Math.floor(Date.now() / 1000) % 2 === 0;
+    ui.recEl.innerHTML = '<span style="color:#e33;visibility:' +
+      (blink ? "visible" : "hidden") + '">\u25CF</span> REC';
+    ui.modeEl.textContent = ir ? "IR B/W  SP" : "COLOR  SP";
+    // rolling tracking bar: speed wanders, never a fixed loop
+    surveilTrackV += (0.045 - surveilTrackV) * 0.02 +
+      (Math.random() - 0.5) * 0.012;
+    surveilTrackY += surveilTrackV * 0.2;
+    if (surveilTrackY > 1.15) surveilTrackY = -0.15;
+    if (surveilTrackY < -0.2) surveilTrackY = 1.1;
+    ui.track.style.top = (surveilTrackY * 100) + "%";
+    ui.noise.style.backgroundPosition =
+      Math.floor(Math.random() * 140) + "px " +
+      Math.floor(Math.random() * 140) + "px";
+    ui.noise.style.opacity = (0.05 + Math.random() * 0.05).toFixed(3);
+    if (surveilGlitch > 0) {
+      surveilGlitch -= 0.2;
+      ui.burst.style.opacity = Math.max(0, surveilGlitch).toFixed(2);
+      ui.burst.style.backgroundPosition =
+        Math.floor(Math.random() * 140) + "px 0";
+      canvas.style.transform = "translateX(" +
+        ((Math.random() - 0.5) * 5).toFixed(1) + "px)";
+      if (surveilGlitch <= 0) canvas.style.transform = "";
+    }
+  }
   function setFloorMode(mode) { floorMode = mode; applyFloor(); updateWalls(); }
   var personCamIdx = 0;
-  var PERSON_CAM = ["person3", "person4", "person5",
-    "houseTaunt", "houseGuitar", "houseCharleston"];
+  // v5.11 (Shoma): the person camera covers EVERY person, and
+  // anyone added later is in by default. PEOPLE is the single
+  // registry: it auto-collects the fighters and the house clones
+  // (so new HOUSE_CLONES entries / fighters join automatically),
+  // and any future person only has to call registerPerson once
+  // (also exposed as HVWorld.registerPerson) to be included.
+  var PEOPLE = [];
+  function registerPerson(entry) {
+    if (!entry || !entry.key || typeof entry.get !== "function") return;
+    if (PEOPLE.some(function (e) { return e.key === entry.key; })) return;
+    PEOPLE.push(entry);
+  }
+  FIGHTERS.forEach(function (f) {
+    registerPerson({ key: f.key,
+      get: function () { return f.p; },
+      root: function () { return f.root; } });
+  });
+  houseConstantines.forEach(function (c) {
+    registerPerson({ key: c.key,
+      get: function () { return c; },
+      root: function () { return c.root; } });
+  });
+  function personCamList() {
+    // re-collect in case clones/fighters were added after load
+    FIGHTERS.forEach(function (f) {
+      registerPerson({ key: f.key,
+        get: function () { return f.p; },
+        root: function () { return f.root; } });
+    });
+    houseConstantines.forEach(function (c) {
+      registerPerson({ key: c.key,
+        get: function () { return c; },
+        root: function () { return c.root; } });
+    });
+    return PEOPLE.filter(function (e) {
+      var p = e.get();
+      if (!p || p.x == null || p.z == null) return false;
+      var r = e.root ? e.root() : null;
+      return !r || r.isEnabled();
+    });
+  }
+  function personCamEntry() {
+    var list = personCamList();
+    if (!list.length) return null;
+    return list[((personCamIdx % list.length) + list.length) % list.length];
+  }
   function personCamTarget() {
-    var k = PERSON_CAM[personCamIdx % PERSON_CAM.length];
-    var p = k === "person3" ? person3 : k === "person4" ? person4
-      : k === "person5" ? person5
-      : houseConstantines.filter(function (c) { return c.key === k; })[0];
-    return { key: k, x: p.x, y: (p.y || 0) + 1.25, z: p.z };
+    var e = personCamEntry();
+    if (!e) return { key: null, x: 13, y: 1.25, z: 9 };
+    var p = e.get();
+    return { key: e.key, x: p.x, y: (p.y || 0) + 1.25, z: p.z,
+      dir: p.dir };
+  }
+  function segCross(ax, az, bx, bz, cx, cz, dx, dz) {
+    function cr(ox, oz, px, pz, qx, qz) {
+      return (px - ox) * (qz - oz) - (pz - oz) * (qx - ox);
+    }
+    var d1 = cr(cx, cz, dx, dz, ax, az), d2 = cr(cx, cz, dx, dz, bx, bz);
+    var d3 = cr(ax, az, bx, bz, cx, cz), d4 = cr(ax, az, bx, bz, dx, dz);
+    return ((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0));
+  }
+  // Snap straight to the person on switch. The old lerp dragged
+  // the target across the map and the wall slide stopped it at
+  // the first wall -- that is why only some people were visible.
+  // Pick an angle with no wall between camera and person, inside
+  // the same building when the person is indoors, preferring a
+  // front-ish view near the current angle.
+  function snapPersonCam() {
+    var t = personCamTarget();
+    camera.target.set(OX - t.x, t.y, t.z - OZ);
+    camera.beta = 1.05;
+    var sb = Math.sin(camera.beta);
+    var best = null;
+    for (var i = 0; i < 24; i++) {
+      var ang = i * Math.PI * 2 / 24; // plan-space offset angle
+      for (var ri = 0; ri < 4; ri++) {
+        var radius = [2.8, 3.4, 2.2, 4.2][ri];
+        var cxp = t.x + Math.cos(ang) * radius * sb;
+        var czp = t.z + Math.sin(ang) * radius * sb;
+        var score = ri * 2;
+        for (var wi = 0; wi < WALL_SEGS_CAM.length; wi++) {
+          var sg = WALL_SEGS_CAM[wi].seg;
+          if (segCross(t.x, t.z, cxp, czp, sg[0], sg[1], sg[2], sg[3]))
+            score += 100;
+        }
+        var personBld = null, camBld = null;
+        Object.keys(BLD_RECTS).forEach(function (k) {
+          var r = BLD_RECTS[k];
+          if (t.x > r[0] && t.x < r[2] && t.z > r[1] && t.z < r[3])
+            personBld = k;
+          if (cxp > r[0] && cxp < r[2] && czp > r[1] && czp < r[3])
+            camBld = k;
+        });
+        if (personBld && camBld !== personBld) score += 10;
+        // furniture between camera and person occludes just as
+        // surely as a wall (houseTaunt behind the sofa, v5.11)
+        var obs = STATIC_OBS.concat(PROP_OBS);
+        for (var oi = 0; oi < obs.length; oi++) {
+          var o = obs[oi];
+          var vx = cxp - t.x, vz = czp - t.z;
+          var len2 = vx * vx + vz * vz || 1;
+          var tt = Math.max(0, Math.min(1,
+            ((o.x - t.x) * vx + (o.z - t.z) * vz) / len2));
+          var dObs = Math.hypot(o.x - (t.x + vx * tt),
+            o.z - (t.z + vz * tt));
+          if (tt > 0.08 && tt < 0.97 && dObs < o.r + 0.12) score += 7;
+          if (Math.hypot(o.x - cxp, o.z - czp) < o.r + 0.3) score += 20;
+        }
+        if (t.dir != null)
+          score += Math.abs(angDiff(ang, t.dir)) * 0.35;
+        var curAng = Math.atan2(Math.sin(camera.alpha),
+          -Math.cos(camera.alpha));
+        score += Math.abs(angDiff(ang, curAng)) * 0.15;
+        if (!best || score < best.score)
+          best = { score: score, ang: ang, radius: radius };
+      }
+    }
+    camera.radius = best.radius;
+    // plan offset (dx,dz) -> alpha: dx=-r*sb*cos(a), dz=r*sb*sin(a)
+    camera.alpha = Math.atan2(Math.sin(best.ang), -Math.cos(best.ang));
+    prevCamPlan = null; // teleport: next frame starts fresh
   }
   function setCamMode(mode) {
+    if (mode === "lab") { goLab(); return; }
+    if (labState.active && mode !== "free") leaveLab();
     // v4.99 (Shoma): pressing the person button again cycles the
-    // target through all five people in order
+    // target through all people in order; v5.11: the cycle is
+    // the PEOPLE registry, so it always covers everyone
     if (mode === "person" && camMode === "person") {
-      personCamIdx = (personCamIdx + 1) % PERSON_CAM.length;
+      var n = Math.max(1, personCamList().length);
+      personCamIdx = (personCamIdx + 1) % n;
     }
     camMode = mode;
     if (mode === "doll") {
@@ -8726,16 +10076,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       camera.alpha = 0.8; camera.beta = 0.7; camera.radius = 48;
       camera.target.set(-3.5, 0.9, -0.5);
     } else if (mode === "person") {
-      camera.radius = 4.2; camera.beta = 1.05;
+      snapPersonCam();
     } else if (mode === "surveil") {
-      var c = SURVEIL[surveilIdx % SURVEIL.length];
-      camera.target.set(OX - c.tx, 0.8, c.tz - OZ);
-      var px = OX - c.x, pz = c.z - OZ;
-      camera.alpha = Math.atan2(pz - camera.target.z, px - camera.target.x);
-      camera.beta = 1.12;
-      camera.radius = Math.hypot(px - camera.target.x, pz - camera.target.z) / Math.sin(camera.beta);
+      applySurveilCam();
     }
+    if (mode !== "surveil") releaseSurveilCam();
     prevCamPlan = null; // teleport: next frame starts fresh
+    if (mode === "surveil") surveilGlitch = 0.55;
+    updateSurveilUI();
     syncButtons(); updateWalls();
   }
   function applyFloor() {
@@ -8816,8 +10164,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         life: lifeGetState(),
         camp: window.HVWorld.getCamp(),
         houseConstantines: window.HVWorld.getHouseConstantines(),
-        meshCount: scene.meshes.length, personCam: PERSON_CAM[personCamIdx % PERSON_CAM.length], shadowGens: shadowGens.length, casters: shadowCasters.length,
+        meshCount: scene.meshes.length,
+        personCam: personCamTarget().key,
+        personCamList: personCamList().map(function (e) { return e.key; }),
+        surveil: { idx: surveilIdx % SURVEIL.length,
+          name: SURVEIL[surveilIdx % SURVEIL.length].name,
+          count: SURVEIL.length,
+          mode: camMode === "surveil"
+            ? (surveilIsIR() ? "ir" : "analog") : null,
+          mount: (function () {
+            var c = SURVEIL[surveilIdx % SURVEIL.length];
+            return { x: c.x, y: c.y, z: c.z,
+              look: { x: c.tx, y: c.ty, z: c.tz } };
+          })(),
+          locked: surveilLocked, models: cctvState },
+        shadowGens: shadowGens.length, casters: shadowCasters.length,
         surroundCount: surroundCount, dioramaCount: dioramaCount, props: propsState,
+        trees: treeState, lab: window.HVWorld.getLab(),
         scale: { unit: "1m", personHeight: 1.86, site: [34, 18], mainHouse: [11, 13], atelier: [6, 12], camp: [12, 14], wallHeight: WALL_H, interiorWallHeight: 2.55, campWallHeight: CAMP.wallH, atelierCeiling: 3.6 },
         secretDoorOpen: +secretDoor.open.toFixed(2),
         se: window.HVSE ? window.HVSE.getState() : null,
@@ -8949,6 +10312,45 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             pending: p._campPending ? p._campPending.type : null,
             dropKickPose: +(p._dropKickPose || 0).toFixed(2) };
         }) };
+    },
+    getPendants: function () {
+      return { loaded: pendantState.loaded, error: pendantState.error,
+        shadowGens: shadowGens.length,
+        lights: scene.lights.map(function (l) { return l.name; }),
+        pendants: pendants.map(function (p) {
+          return { room: p.room, cx: p.cx, cz: p.cz, ceilY: p.ceilY,
+            bulbY: +p.bulbY.toFixed(2),
+            intensity: +p.light.intensity.toFixed(3),
+            angle: p.light.angle, exponent: p.light.exponent,
+            range: +p.light.range.toFixed(1),
+            included: p.light.includedOnlyMeshes.length,
+            shadowMap: p.gen.getShadowMap().getSize().width,
+            casters: p.gen.getShadowMap().renderList
+              ? p.gen.getShadowMap().renderList.length : null,
+            darkness: p.gen.darkness,
+            contactHardening: !!p.gen.useContactHardeningShadow,
+            rootY: p.root ? +p.root.position.y.toFixed(2) : null };
+        }) };
+    },
+    getTrees: function () {
+      return { loaded: treeState.loaded, error: treeState.error,
+        meshes: treeState.meshes, tris: Math.round(treeState.tris),
+        placements: treePlacements.map(function (t) {
+          return { species: t.species, px: +t.px.toFixed(2),
+            pz: +t.pz.toFixed(2), h: +t.h.toFixed(2) }; }),
+        casters: shadowCasters.filter(function (m) {
+          return m.metadata && m.metadata.outdoorTree; }).length,
+        bounds: scene.meshes.filter(function (m) {
+          return m.metadata && m.metadata.outdoorTree;
+        }).map(function (m) {
+          var bs = m.getBoundingInfo().boundingSphere;
+          return { name: m.name, count: m.thinInstanceCount,
+            cx: +bs.centerWorld.x.toFixed(1), cy: +bs.centerWorld.y.toFixed(1),
+            cz: +bs.centerWorld.z.toFixed(1), r: +bs.radiusWorld.toFixed(1) };
+        }),
+        sunCasters: shadows.getShadowMap().renderList
+          ? shadows.getShadowMap().renderList.filter(function (m) {
+              return m.metadata && m.metadata.outdoorTree; }).length : null };
     },
     getHouseConstantines: function () {
       return houseConstantines.map(function (c) {
@@ -9119,6 +10521,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     },
     getFight: function () {
       return { phase: fight.phase, clip: fight.clip,
+        dist: fight.a && fight.b ? +fighterDist(fight.a, fight.b).toFixed(2) : null,
         hitClip: fight.hitClip, hitPower: fight.hitPower,
         strikes: fight.strikes, attacker: fight.attacker,
         strikeT: +fight.strikeT.toFixed(2), hitT: +fight.hitT.toFixed(2),
@@ -9136,6 +10539,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             down: +(f.p._down || 0).toFixed(2),
             getup: +(f.p._getup || 0).toFixed(2),
             kb: f.p._kb ? +Math.hypot(f.p._kb.vx, f.p._kb.vz).toFixed(2) : 0,
+            rootY: +f.root.position.y.toFixed(2),
             rootRotX: +f.root.rotation.x.toFixed(2),
             nodeRotX: f.node() ? +f.node().rotation.x.toFixed(2) : null
           } : null;
@@ -9158,7 +10562,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var fb = FIGHTERS.filter(function (f) { return f.key === bKey; })[0];
         if (fa && fb && fa.ready() && fb.ready()) {
           fight.phase = "none"; fight.a = null; fight.b = null;
-          startFight(performance.now(), fa, fb);
+          startFight(performance.now(), fa, fb, true);
         }
       }
       return window.HVWorld.getState().fight;
@@ -9335,10 +10739,46 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       lightOn = !!on; applyLighting(); syncButtons();
       return window.HVWorld.getState();
     },
+    // v5.11: future people register here (or via FIGHTERS /
+    // HOUSE_CLONES) and join the person-camera cycle by default
+    registerPerson: function (entry) {
+      registerPerson(entry);
+      return personCamList().map(function (e) { return e.key; });
+    },
     setCamMode: function (mode) {
-      if (["free", "person", "doll", "surveil"].indexOf(mode) < 0) throw new Error("camMode");
+      if (["free", "person", "doll", "surveil", "lab"].indexOf(mode) < 0) throw new Error("camMode");
       if (mode === "surveil" && camMode === "surveil") surveilIdx++;
       setCamMode(mode); return window.HVWorld.getState();
+    },
+    openLightPanel: function (open) {
+      return { open: setLightPanel(open !== false) };
+    },
+    goLab: function () { goLab(); return window.HVWorld.getLab(); },
+    leaveLab: function () { leaveLab(); return window.HVWorld.getLab(); },
+    getLab: function () {
+      return { active: labState.active, built: labState.built,
+        stations: labState.stations.slice(),
+        rainForce: labState.rainForce, atmoForce: labState.atmoForce,
+        labLightIntensity: labLight ? +labLight.intensity.toFixed(2) : null,
+        smoke: labSmoke.length, fog: labFog.length };
+    },
+    labRead: function () { return labRead(); },
+    labDropKick: function () { return labDropKick(); },
+    setWeatherOverride: function (o) {
+      weatherOverride = o == null ? null : {
+        status: "override",
+        temperature: o.temperature == null ? 8 : o.temperature,
+        humidity: o.humidity == null ? 90 : o.humidity,
+        cloudCover: o.cloudCover == null ? 100 : o.cloudCover,
+        weatherCode: o.weatherCode == null ? 63 : o.weatherCode,
+        observedAt: null, fetchedAt: new Date().toISOString() };
+      updateEnvironment(); updateWalls();
+      return window.HVWorld.getEnvironment();
+    },
+    getRain: function () {
+      return { intensity: +rainIntensity.toFixed(2),
+        active: rainMesh ? rainMesh.thinInstanceCount : 0,
+        enabled: rainMesh ? rainMesh.isEnabled() : false };
     },
     resetCamera: function () {
       camera.alpha = HOME_CAM.alpha; camera.beta = HOME_CAM.beta; camera.radius = HOME_CAM.radius;
@@ -9393,10 +10833,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     wall: hvIcon('<path d="M4 5h16M4 12h16M4 19h16M4 5v14M20 5v14M9 5v7M15 12v7M9 12v7"/>'),
     reset: hvIcon('<circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>'),
     light: hvIcon('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 1 3.5 10.9c-.7.5-1 1.2-1 2.1h-5c0-.9-.3-1.6-1-2.1A6 6 0 0 1 12 3z"/>'),
+    lab: hvIcon('<path d="M10 3h4M11 3v5.5L5.5 18a2 2 0 0 0 1.8 3h9.4a2 2 0 0 0 1.8-3L13 8.5V3"/><path d="M8 15h8"/>'),
     edit: hvIcon('<path d="M14.5 4.5 19.5 9.5 9 20H4v-5z"/><path d="M12.5 6.5l5 5"/>')
   };
   var bar = document.getElementById("hvCamBar");
-  var wallBtn = null, floorBtn = null, lightBtn = null, camBtns = {};
+  var wallBtn = null, floorBtn = null, lightBtn = null, labBtn = null, camBtns = {};
   function syncButtons() {
     if (wallBtn) { var wl = "壁透過：" + (wallMode === "auto" ? "自動" : "なし");
       wallBtn.setAttribute("aria-label", wl); wallBtn.title = wl;
@@ -9412,6 +10853,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     Object.keys(camBtns).forEach(function (k) {
       camBtns[k].classList.toggle("on", k === camMode);
     });
+    if (labBtn) labBtn.classList.toggle("on", labState.active);
+    if (lightBtn) lightBtn.classList.toggle("on", lightPanelOpen);
   }
   if (bar) {
     bar.innerHTML = "";
@@ -9435,7 +10878,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       window.HVWorld.setWallMode(wallMode === "auto" ? "none" : "auto");
     }, HV_ICON.wall);
     mkBtn("視点リセット", function () { window.HVWorld.resetCamera(); }, HV_ICON.reset);
-    lightBtn = mkBtn("ライティング", function () { window.HVWorld.setLighting(!lightOn); }, HV_ICON.light);
+    lightBtn = mkBtn("光の調整", function () { setLightPanel(!lightPanelOpen); }, HV_ICON.light);
+    labBtn = mkBtn("実験場", function () {
+      if (labState.active) window.HVWorld.leaveLab();
+      else window.HVWorld.goLab();
+    }, HV_ICON.lab);
     syncButtons();
   // ---- building edit panel ----
   var editBtn = null, editPanel = null, editStatus = null, editToolBtns = {};
@@ -9641,21 +11088,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   scene.meshes.forEach(function (m) {
     if (m.isWorldMatrixFrozen) m.doNotSyncBoundingInfo = true;
   });
-  var SPOT_SHADOW_RADIUS = { bulbSpot: 10, hangSpot: 8, floorSpot: 8,
-    corridorSpot: 9, atelierSpot: 10, kitchenSpot: 7,
-    bonfirePoint: 12 };
+  var SPOT_SHADOW_RADIUS = { bonfirePoint: 12, labLight: 6 };
+  pendants.forEach(function (p) {
+    SPOT_SHADOW_RADIUS[p.light.name] = p.radius;
+  });
   function refreshShadowCasterLists() {
     shadowGens.forEach(function (g) {
       var light = g.getLight();
       var radius = SPOT_SHADOW_RADIUS[light.name];
       if (!radius) return; // sun: every caster
       var lp = light.position;
+      var isPendant = light.name.indexOf("pendant-") === 0;
       var list = shadowCasters.filter(function (m) {
-        if (!m.isWorldMatrixFrozen) return true; // people / props move
+        if (isPendant && m.metadata && m.metadata.outdoorTree) return false;
+        // movers (people/props) are distance-trimmed too: with
+        // twelve pendant shadow maps, casting everyone into
+        // every map was the main cost. Their bounding sphere
+        // centre follows the root node, which is where they are.
         var bs = m.getBoundingInfo().boundingSphere;
         var d = Math.hypot(bs.centerWorld.x - lp.x,
           bs.centerWorld.z - lp.z);
-        return d < radius + bs.radiusWorld;
+        return d < radius + Math.min(bs.radiusWorld, 2.5);
       });
       g.getShadowMap().renderList = list;
     });
@@ -9716,6 +11169,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     updatePhysics(dt, now);
     updateFight(dt, now);
     updateHouseConstantines(dt, now);
+    updateRain(dt);
+    updateLab(dt, now);
     checkStuck(now);
     if (bonfirePoint) {
       // v5.10: flame flicker is OU noise per flame, rotation
@@ -9770,6 +11225,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if ((frameNo % 240) === 0) {
       refreshReflectionLists(); refreshShadowCasterLists();
     }
+    if ((frameNo % 90) === 0) assignRoomLights();
     var renderStart = performance.now();
     scene.render();
     var renderEnd = performance.now();
