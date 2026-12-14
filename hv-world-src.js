@@ -114,7 +114,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   camera.lowerRadiusLimit = 0.9; // v4.92: close-up zoom for small props
   camera.upperRadiusLimit = 40; // v5.13: 55 let pinch+inertia blow out to fog/sky whiteout
   camera.lowerBetaLimit = 0.18;
-  camera.upperBetaLimit = 1.38; // v5.14: near-horizontal beta filled the frame with sky/fog (whiteout)
+  camera.upperBetaLimit = 1.25; // v5.15: 1.38 still let sky/fog fill the frame on device (Shoma 15:22 white world); 1.25 keeps ground in frame
   camera.minZ = 0.03;
   camera.maxZ = 140;
   camera.panningSensibility = 900; // v5.14: 450 panned the target into empty corners too easily (higher = slower)
@@ -650,9 +650,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       });
     }
     var sky = mix3(new Color3(0.025, 0.04, 0.09),
-      new Color3(0.62, 0.78, 0.93), daylight);
+      new Color3(0.34, 0.48, 0.64), daylight); // v5.15: capped so a sky-filled frame is blue-grey, never white
     sky = mix3(sky, new Color3(0.98, 0.48, 0.24), twilight * 0.42);
-    sky = mix3(sky, new Color3(0.48, 0.52, 0.56), cloud * daylight * 0.38);
+    sky = mix3(sky, new Color3(0.40, 0.44, 0.48), cloud * daylight * 0.38);
     scene.clearColor = new Color4(sky.r, sky.g, sky.b, 1);
     // Humid air fogs the glass a little; dry air clears it.
     glassBaseAlpha = effW.humidity == null ? 0.35
@@ -3832,6 +3832,39 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return lightPanelOpen;
   }
   buildLightPanel();
+
+  /* v5.15 (Shoma): floating windows close when you tap
+     outside them. Tap, not drag: a camera orbit that starts
+     outside the window must not close it, so only a short
+     press with almost no movement counts. */
+  (function () {
+    var downAt = 0, downX = 0, downY = 0, downTarget = null;
+    document.addEventListener("pointerdown", function (e) {
+      downAt = e.timeStamp; downX = e.clientX;
+      downY = e.clientY; downTarget = e.target;
+    }, true);
+    document.addEventListener("pointerup", function (e) {
+      // No duration limit: movement alone separates tap from
+      // camera drag. A duration cap measured over the limit
+      // for a real tap under a busy main thread in
+      // verification, and a long press outside closing the
+      // window is fine anyway.
+      if (Math.abs(e.clientX - downX) + Math.abs(e.clientY - downY) > 10)
+        return;
+      var t = downTarget;
+      function inside(el) {
+        return el && el.style.display !== "none" &&
+          t && el.contains(t);
+      }
+      if (lightPanelOpen && !inside(lightPanel) &&
+          !(t && t.closest && t.closest("#hvCamBar")))
+        setLightPanel(false);
+      if (labState.active && labUI && !inside(labUI) &&
+          !(t && t.closest && t.closest("#hvCamBar")) &&
+          !(lightPanelOpen && inside(lightPanel)))
+        labUI.style.display = "none"; /* window only; flask button reopens, lab itself continues */
+    }, true);
+  })();
 
   var propsState = { loaded: [], error: null, leafyTiles: 0 };
   var propRoots = {};
@@ -9269,8 +9302,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       scene.fogDensity = Math.min(0.0045, 0.0016 + mistLevel * 0.0045 +
         (isRaining() ? 0.0018 : 0)); // v5.14 cap: fog must not white out the frame
       scene.fogColor.set(
-        0.05 + daylight * 0.55, 0.06 + daylight * 0.58,
-        0.09 + daylight * 0.6);
+        0.05 + daylight * 0.38, 0.06 + daylight * 0.42,
+        0.09 + daylight * 0.46); // v5.15: fog cap below white
       mists.forEach(function (mi) {
         mi.age += dt;
         if (mi.age >= mi.life) mistSpawn(mi, false);
@@ -9954,10 +9987,75 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     camera.target.z = Math.max(-9, Math.min(26, camera.target.z));
     camera.target.y = Math.max(0.15, Math.min(2.6, camera.target.y));
     camera.radius = Math.max(0.9, Math.min(40, camera.radius));
-    camera.beta = Math.max(0.18, Math.min(1.38, camera.beta)); // v5.14: 1.45 let sky/fog fill the frame
+    camera.beta = Math.max(0.18, Math.min(1.25, camera.beta)); // v5.15: see upperBetaLimit
     if (!isFinite(camera.alpha)) camera.alpha = 0.8;
     if (!isFinite(camera.beta)) camera.beta = 0.95;
     if (!isFinite(camera.radius)) camera.radius = 37;
+    // v5.15 white-world watchdog (Shoma 15:22: free camera
+    // stayed uniform sky colour on device while headless was
+    // fine): whatever path the camera took -- degenerate
+    // close-up saved/restored, person-mode close-up carried
+    // into free, pinch/pan inertia applied after this clamp
+    // during render -- if no part of the site is actually in
+    // the frustum, the view is degenerate by definition and
+    // goes home. Legit close-ups of props keep the site in
+    // frame, so they never trip this.
+    if (camMode === "free" || camMode === "doll") {
+      var pos = camPos();
+      if (pos.y < 0.2 || !siteInFrame(pos)) resetCamHome();
+    }
+  }
+  function resetCamHome() {
+    camera.alpha = 0.8; camera.beta = 0.78; camera.radius = 36;
+    camera.target.set(-3.5, 0.7, -0.5);
+    clearCamInertia();
+  }
+  function clearCamInertia() {
+    camera.inertialAlphaOffset = 0;
+    camera.inertialBetaOffset = 0;
+    camera.inertialRadiusOffset = 0;
+    camera.inertialPanningX = 0;
+    camera.inertialPanningY = 0;
+  }
+  // Is any site landmark inside the frustum? Project house /
+  // camp / lab / ground corners into view space by hand.
+  function siteInFrame(pos) {
+    var f = camera.target.subtract(pos);
+    if (f.lengthSquared() < 0.0001) return false;
+    f.normalize();
+    var r = Vector3.Cross(f, new Vector3(0, 1, 0));
+    if (r.lengthSquared() < 0.0001) return true; // looking straight down
+    r.normalize();
+    var u = Vector3.Cross(r, f);
+    var tanV = Math.tan((camera.fov || 0.8) / 2);
+    var aspect = canvas.clientHeight > 0
+      ? canvas.clientWidth / canvas.clientHeight : 0.65;
+    var tanH = tanV * Math.max(0.3, aspect);
+    // house / camp / lab only: ground corners kept a mostly
+    // empty sky+ground frame "sane" in verification, so they
+    // do not count as the site being in frame.
+    var pts = [[-3.5, 1, -0.5], [-12, 1, -6], [4, 1, 6],
+               [OX - 28, 1, 0]];
+    // lab landmark only while the lab is actually shown: it is
+    // hidden when unused, and counting it kept an empty
+    // sky+ground frame "sane" in verification.
+    if (typeof labState !== "undefined" && labState.active)
+      pts.push([OX - 14, 1, 20]);
+    for (var i = 0; i < pts.length; i++) {
+      var v = new Vector3(pts[i][0] - pos.x, pts[i][1] - pos.y,
+        pts[i][2] - pos.z);
+      var z = Vector3.Dot(v, f);
+      if (z <= 0.1) continue;
+      var nx = Vector3.Dot(v, r) / (z * tanH);
+      var ny = Vector3.Dot(v, u) / (z * tanV);
+      if (Math.abs(nx) < 1.05 && Math.abs(ny) < 1.05) return true;
+    }
+    return false;
+  }
+  function viewIsSane() {
+    var tx = OX - camera.target.x, tz = camera.target.z + OZ;
+    return camera.radius >= 5 && camera.radius <= 40 &&
+      camera.beta <= 1.2 && tx > -2 && tx < 38 && tz > -2 && tz < 37;
   }
   function camPos() {
     var sb = Math.sin(camera.beta);
@@ -10584,10 +10682,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // when leaving it, restore it on return, and pull back out
     // of any extreme close-up so the world is always in frame.
     var prevMode = camMode;
-    if (camMode === "free" && mode !== "free") {
+    // v5.15: only a sane view is worth restoring. Saving a
+    // degenerate white close-up and restoring it on return
+    // was one path that kept the world white.
+    if (camMode === "free" && mode !== "free" && viewIsSane()) {
       savedFreeCam = { alpha: camera.alpha, beta: camera.beta,
         radius: camera.radius, target: camera.target.clone() };
     }
+    clearCamInertia();
     if (labState.active && mode !== "free") leaveLab();
     // v4.99 (Shoma): pressing the person button again cycles the
     // target through all people in order; v5.11: the cycle is
@@ -10606,14 +10708,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     } else if (mode === "surveil") {
       applySurveilCam();
     } else if (mode === "free") {
-      if (prevMode === "surveil" && savedFreeCam) {
+      if (prevMode !== "free" && savedFreeCam) {
         camera.alpha = savedFreeCam.alpha;
         camera.beta = savedFreeCam.beta;
         camera.radius = savedFreeCam.radius;
         camera.target.copyFrom(savedFreeCam.target);
+      } else if (prevMode !== "free" && !viewIsSane()) {
+        // e.g. person-mode close-up carried into free: that
+        // target/radius inside a wall is a white frame
+        resetCamHome();
       }
       if (camera.radius < 4) camera.radius = 6;
-      camera.beta = Math.max(0.18, Math.min(1.38, camera.beta));
+      camera.beta = Math.max(0.18, Math.min(1.25, camera.beta));
       sanitizeCamera();
     }
     if (mode !== "surveil") releaseSurveilCam();
@@ -11385,15 +11491,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return '<img class="pxicon" src="' + uri + '" alt="" aria-hidden="true">';
   }
   var HV_ICON = {
-    person: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAO0lEQVR42mNgoDH4D8Vka8bGJlkzXkOYaO1/sr1AlUCkD2AkIRYI6SHKgP+UaMYqz0TLuCdKHdOARyMAiSsQ+MKwLykAAAAASUVORK5CYII="),
-    doll: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAQ0lEQVR42mNgGArgPzU0/6eGzf+p4ez/1PAzijwjGTYwQtUxkhNg/4mx7D8p3mMiwr94vcVEaSobeAMYyUgHjFTNaQDu8BP6m6BnPgAAAABJRU5ErkJggg=="),
-    surveil: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAUUlEQVR42sWSSQ6AMAwDxyj//7K5oopQIyrqSy6e7LBbCjxu/AaoCXCFPEQBrkmVu+QiqJqMA+Bj5RL90L4b1hUC6jx6CcXyb/DyK3x5+U06AVh8FAvBnstdAAAAAElFTkSuQmCC"),
-    free: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAASklEQVR42r1TQQ4AIAiC/v9nura2GknlyU3FAQp8CO2KzRxWsrkEIiNfUhAA3hRMrqiqgDJReaaqgNYdDcYG28b4kHhgK588UxwdOgEf6j726AsAAAAASUVORK5CYII="),
-    wall: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVR42mNgGGjACKX/U6gfqwGEDP3PwMDAwESpF5gGdRgQCpOREAb0SQdU88LAAQCxGQ0GatAKWQAAAABJRU5ErkJggg=="),
-    reset: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAOElEQVR42mNgoAP4j0+SiVLTKTaAkQSnM1Lq7//UCLT/VA8DFlKdh6aWkWIvUByINIvGIZSUKQYAvAwOBv7CQ9wAAAAASUVORK5CYII="),
-    light: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAN0lEQVR42mNgoBAw4pH7T4JagppxiTEwMdAA/CdFjmIX0MQL9A1EitMBzcJg4JMyVaPzP01tAAASiAsG6Big9wAAAABJRU5ErkJggg=="),
-    lab: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAPUlEQVR42mNgoBAw4pH7T4JavIb8x6eAiVIvDAMDGIiMhf90d8F/IsUYWEg0hGzbccoxUTsv/KdCHqIzAAChIAsKCZTqjgAAAABJRU5ErkJggg=="),
-    edit: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAU0lEQVR42s2SMQ4AIAgDgfj/L9fFwRhMiw7aiQGuAWr2Wj7VuJiVAVh7o+CI4QpGV5xRAWRDMmDnKAEggOkRkb1rVpC9nb0mKkGpAFwNRztI42fqvNMY/Rw6tiwAAAAASUVORK5CYII=")
+    person: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA1ElEQVR42p2SUZHDMAxEXzoFEAiGYAgLIRACoRAC4SAchIOwEAzBEMLA/UiT3l2c1K1+NCPLO28lwUkoUBQoZz3d0cda3Xnff+GNqAlfq9gKKA4wp6XYR5x+sDMvCZzhNk547qGPRI18eeY2ThDESwKgSykV9c9CjIGUErYbvUpl9ncp2VsehrE0b2EVkRZk29ju3hKA3cSbBQqaFoq8ZIIwQuxJLkefNysZzMMKQlI5FFg9b1FZ2yrWfIkO5+/XM3WjKsVjwN1/gsIH8YdAtF3a7647CY5Ukt3oGbYAAAAASUVORK5CYII="),
+    doll: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA90lEQVR42s2SwW3DMAxFn4vc4xE4Qjbw7yTVCB5B3iAjqBtkBI7gETiCN3APatwoqYMC7aG8CBD5v94XCP+9Vhnrs4FuryFjlYEkPIJcovuxwVWcEAkoQLEgl3jQdN8gU0zNZQonp3qn7I2ua8QSZSdSwUloM/So2qvB+om+X3dU7pXk0JCY1pRSqzMjIogIRhlnD3LOG/nh/qGIAGCUcRzeABgMXlMBxDxHM/9o4PU8E+DTRrH1evYN+t5IozaSkmuc/pSQxChjnhculycEwzDc7kOtk2FmHM2INgEvv931hmBZgmmquec5WKJSuDuSePevT/6z+gAGO15dB9CxAQAAAABJRU5ErkJggg=="),
+    surveil: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA2ElEQVR42tWSLXLDMBCFP3kCAgUNFxYGBuoIhoY5To5QqCP4CHsEH2FhoWDYBjg/rmwnnekUdIlGmrfvvX1a+DeVUnLA6/fdq4YYBYDDQZCPIzEKZcyuRlgj8K47TWAR2LffCKXd0/U9uRiYOkwkzYryohlAVcmf5yfmNs7cQRiG7ABd38PlCzNjHA2AUqYzqaITwWoGYRiy38HzDFQNVYVZ81aIAfBUAev7PYPdu++rR1DVsGB5qAiOpEV4Ne7lCDEKpdhCaaua325oeGM//NyBpK39/9u6AoL4UNJWMyKRAAAAAElFTkSuQmCC"),
+    free: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAf0lEQVR42s2S3Q2DMBCD3Yo9yAgd4RuFTbiRGCGjZBP3oYBQiPJQVNGT7uFk+/5k6b+DsAj3KENfPG+VlePRoj1vP+EkAI4Ck7TXQKchYYU/uZLKgsuCd2GFd3+wTR5fiFQqcFa1aftmwDElf/8TXfAB4HzFB1nc4YN2+KdmfQPPUkwTAD8eDgAAAABJRU5ErkJggg=="),
+    wall: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA6ElEQVR42tWTS3HEQAxEn1MGYAiCMAx2IASCISyEgWAIDoMwiMxAEBrCBsHk4I0/ZceXXBIdW1JXd5cE/74agCqvby7sEbtmSgmAiA3+nMnFG4AWYBLIC4xCeZ4zB0qGLqH7sODFaUqmfvO1ADeD1Bfoz2UmH1clPoAZoJWgsUzpjV6GXmfZ9r63owx06UDeAuScyQay2XdELJKX6tKSyYHgYyx8SkTEGthmISK4dYkp4pxgEvhYsIsQfatI4i+GmBKyuAwRYISqs0ucBJJ2O2b2tDzj9gjyfWgOMqq8/nTrVz2Al98+0xfLnX3WUJDkiAAAAABJRU5ErkJggg=="),
+    reset: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAhUlEQVR42tWQ0Q2EMAxDHcQgGYERPEpG6SiMklHYJPdxd1KJaCl8IOHPxLGcBzwqIvJouhgANYt7AURQCeX2D4nr9QsiNxi/Xxlc2WfQMmXPMINiGl6+B24uR55uAFWhC0BtA5tbNd1cWFx+tKUVsGtQ16x+laPfUS97kLIyi+nMMLp7sT5agDWYZh5g3AAAAABJRU5ErkJggg=="),
+    light: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA0ElEQVR42r2TXXHEMAyENzfhEUM4CGJQCoZQCCqDQDCEHIOFEAgKku1Dc3PnOn8vrWb8ZOmzdiUDByGH5BD+LXZe04WcNjwncfxUTCbPSb9Bp8UKrselcNHtGsQS1iLWEEFm1gBuACC9kZM10GUmsDgsRTOhfsuUZSaG+zW53ZbrMRmGD2J51N3kESBZ1fRb0DxCBYbh/gJ8eQEZ3ZUOfsw001MzIzUvVybuLQkjgZEOl62S0HndUc4ZADBN3M3pjxwupZxO4bZ38a6Z5N99wG+hFH3sEAcmmQAAAABJRU5ErkJggg=="),
+    lab: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAA5UlEQVR42qWTwXFCMQxE10wKcAfsLUd8yzHbQXzk6BJ+CZTySyAdqITQgeggHSgHMxwCBv58nWxJfrPyrICVkUYFEfE/Z37b//aIrnboD81gZmmRNElxdI+IiFpbjPo2z0Du/rC+WfuJQ0DOxC668lK4HFD3++u5tAZJ8TKg1hafH+/X+9d2C0lYAOjNp5RwSgnf5zMk3VVx6wMhDmaAGQCAcsiF2R18RQHZ4CSmqYByME/INYNyWB8jxgAhnIRoYK6opQIApuMvzPtYbG2oIMh28bxQ5xk/ThTeNVKMlinWLuHi+AOsHk6v0Y+3JwAAAABJRU5ErkJggg=="),
+    edit: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAABAElEQVR42sWTsXHDMAxFH3UewCNgg2QEjOARXGYLkZOE2iIl3CVd3CUdvIE2QApFPsuh7BS5CyoQJD7wPwH4b0sXfqgq2600H46jY2bpFliYWaxZrTWAuE7aXAfc/QeyiODuZAVEIldPqwAAx5R4iDj7fIP2CvQOQuQ80d+0ql2qIMAwDECGfm5TAF+ncDqdJuFEGF8/cMv0z9N9KXBJ4a6IOeeITEQQkQmVpZBNDWYhD2+fi9aLC+bL6t1a8jEl/OXpTPtQtNl61xRRhPdaQXyqXiBXaw5Pd3NOffqPA8r2cf97AHdHVTEXSgGXPbud3t0FVHWhsJnN8fmc/nwbvwC/2JtrbMnHDQAAAABJRU5ErkJggg==")
   };
   var bar = document.getElementById("hvCamBar");
   var wallBtn = null, floorBtn = null, lightBtn = null, labBtn = null, camBtns = {};
@@ -11794,6 +11900,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     perfStats.totalUpdateMs += perfStats.updateMs;
     perfStats.totalRenderMs += perfStats.renderMs;
   });
+  resetCamHome(); // v5.15: startup always opens on the house
   resize();
   applyFloor();
   applyLighting();
