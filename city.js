@@ -948,6 +948,23 @@ function drawTrain(dt){
   ctx.restore();
  }
 }
+/* v5.34: no flat fill -- deterministic dither grain over the
+   whole scene, as a palette screen would leave it. */
+var grainPat=null;
+function drawGrain(w,h){
+ if(!grainPat){
+  var c=document.createElement("canvas");c.width=c.height=128;
+  var g=c.getContext("2d"),seed=534;
+  function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;}
+  for(var i=0;i<2600;i++){
+   var v=rnd();
+   g.fillStyle=v<0.5?"rgba(0,0,0,0.10)":"rgba(255,255,255,0.10)";
+   g.fillRect(Math.floor(rnd()*128),Math.floor(rnd()*128),2,2);
+  }
+  grainPat=ctx.createPattern(c,"repeat");
+ }
+ ctx.save();ctx.fillStyle=grainPat;ctx.fillRect(0,0,w,h);ctx.restore();
+}
 function drawCity(dt){
  var w=canvas.clientWidth,h=canvas.clientHeight;
  ctx.fillStyle="#5d8a4a";ctx.fillRect(0,0,w,h);
@@ -982,6 +999,7 @@ function drawCity(dt){
   drawLabel(20,39.5,24,"利根川");
   drawLabel(40,17.5,40,"常磐線");
  }
+ drawGrain(w,h);
 }
 /* ---------- interior (dollhouse) ---------- */
 function roomProjFactory(w,h){

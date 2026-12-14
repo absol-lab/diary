@@ -601,3 +601,84 @@ button, input, select, textarea, optgroup { font-family: var(--uifont); }
    height goes to the world itself (flex column). */
 .hv-col{ padding-left:0; padding-right:0; }
 .hv-col .hv-card{ margin-bottom:0; }
+
+/* ===== v5.34: Miles / SimCity 2000 texture, dissected again
+   (Shoma 2026-12-14 21:16: lowering the pixel count alone
+   made it monotone and too clean; even the flat areas are
+   slightly disordered in the reference).
+   What the reference actually is: pre-rendered small pictures
+   with real shading, squeezed through a 256-colour palette.
+   Flat areas are never one colour -- they are two near
+   colours checker-dithered, with sparse darker/lighter
+   specks, and every surface is lit from the top-left, so
+   the top of a panel is lighter than its bottom. Text has
+   grey anti-alias fringe pixels. v5.15 said "flat fills
+   only"; that was the mistake. Now: no flat fill anywhere.
+   Face = dither pair + irregular speckle (two coprime
+   periods, so no visible repeat) + top-left light falloff.
+   Icons were re-rendered the same way: directional shade,
+   rim light/shadow, cast shadow, 26-colour Floyd-Steinberg
+   dither, slight value disorder inside flat areas. */
+:root{
+  --tex-face:
+    linear-gradient(180deg, rgba(255,255,255,.20), rgba(255,255,255,0) 42%, rgba(0,0,0,.11)),
+    radial-gradient(rgba(0,0,0,.08) 1px, transparent 1.5px) 0 0/37px 29px,
+    radial-gradient(rgba(255,255,255,.12) 1px, transparent 1.5px) 13px 7px/41px 31px,
+    radial-gradient(rgba(0,0,0,.05) 1px, transparent 1.5px) 23px 17px/53px 43px,
+    repeating-conic-gradient(#c6c6c6 0% 25%, #bababa 0% 50%) 0 0/4px 4px;
+  --tex-face-on:
+    linear-gradient(180deg, rgba(0,0,0,.10), rgba(0,0,0,0) 45%, rgba(255,255,255,.14)),
+    radial-gradient(rgba(0,0,0,.09) 1px, transparent 1.5px) 5px 3px/37px 29px,
+    repeating-conic-gradient(#d4d4d4 0% 25%, #acacac 0% 50%) 0 0/4px 4px;
+  --tex-paper:
+    linear-gradient(180deg, rgba(255,255,255,.35), rgba(0,0,0,.05)),
+    radial-gradient(rgba(0,0,0,.05) 1px, transparent 1.5px) 0 0/37px 29px,
+    radial-gradient(rgba(120,110,90,.06) 1px, transparent 1.5px) 17px 11px/47px 39px,
+    repeating-conic-gradient(#f7f7f2 0% 25%, #ecece6 0% 50%) 0 0/4px 4px;
+  --tex-navy:
+    linear-gradient(180deg, rgba(255,255,255,.16), rgba(0,0,0,.22)),
+    radial-gradient(rgba(255,255,255,.10) 1px, transparent 1.5px) 0 0/37px 29px,
+    repeating-conic-gradient(#00008c 0% 25%, #000074 0% 50%) 0 0/4px 4px;
+  --tex-teal:
+    linear-gradient(180deg, rgba(255,255,255,.10), rgba(0,0,0,.16)),
+    radial-gradient(rgba(0,0,0,.10) 1px, transparent 1.5px) 0 0/37px 29px,
+    radial-gradient(rgba(255,255,255,.08) 1px, transparent 1.5px) 19px 9px/43px 37px,
+    repeating-conic-gradient(#008a8a 0% 25%, #007474 0% 50%) 0 0/4px 4px;
+}
+body{ background:var(--tex-teal); }
+.win95-btn, .win95-tbtn, .hv-calbtn, .hv-lower-tab,
+#navData, #navBell, #navGear, #pillnav, #pillnav button,
+.hv-card, .win95-window, .sheet, .pillrow, .hv-strip,
+.panel, .setbox, .az-card, .tscard, .upcard, .card,
+#simCity .sc-tools, #simCity .sc-tool, #simCity .sc-status,
+#simCity .sc-close, #simCity .sc-back, #simCity .sc-msg{
+  background:var(--tex-face); }
+.win95-btn.on, #pillnav button.on, .hv-lower-tab.on,
+#simCity .sc-tool.on{ background:var(--tex-face-on); }
+.win95-btn:active, .win95-tbtn:active, #pillnav button:active,
+#navData:active, #navBell:active, #navGear:active,
+.hv-calbtn:active{ background:var(--tex-face-on); }
+header.top{
+  background:
+    linear-gradient(to bottom, var(--win-teal) 0,
+      var(--win-teal) calc(var(--satop) * 1.03),
+      transparent calc(var(--satop) * 1.03)),
+    var(--tex-face); }
+.win95-titlebar, #simCity .sc-titlebar{ background:var(--tex-navy); }
+.win95-menubar{ background:var(--tex-face); }
+input[type=text], input[type=search], input[type=date],
+textarea, select, .win95-val, .hv-res-val, .tdrow, .calcell{
+  background:var(--tex-paper); }
+::-webkit-scrollbar-thumb{ background:var(--tex-face); }
+::-webkit-scrollbar-track{
+  background:repeating-conic-gradient(#d6d6d6 0% 25%, #b2b2b2 0% 50%) 0 0/4px 4px; }
+input[type=range]{ background:transparent; }
+input[type=range]::-webkit-slider-runnable-track{
+  background:repeating-conic-gradient(#a8a8a8 0% 25%, #8c8c8c 0% 50%) 0 0/4px 4px;
+  border:1px solid; border-color:var(--win-shadow) var(--win-light) var(--win-light) var(--win-shadow); }
+input[type=range]::-webkit-slider-thumb{ background:var(--tex-face); }
+/* grey anti-alias fringe on display text, as in the reference */
+header.top .appsub, .win95-title, .hv-lower-tab,
+#simCity .sc-title, #simCity .sc-status{
+  text-shadow:1px 1px 0 rgba(110,110,110,.55); }
+.win95-title{ text-shadow:1px 1px 0 rgba(0,0,40,.8); }
