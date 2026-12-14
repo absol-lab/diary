@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="5.26">
+<meta name="app-version" content="5.27">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -21,9 +21,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600&family=Zen+Old+Mincho:wght@400;700&family=M+PLUS+Rounded+1c:wght@400;500&family=Zen+Kurenaido&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600&family=Zen+Old+Mincho:wght@400;700&family=M+PLUS+Rounded+1c:wght@400;500&family=Zen+Kurenaido&display=swap" rel="stylesheet"></noscript>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="app.css?v=526">
-<link rel="stylesheet" href="charm.css?v=526">
-<link rel="stylesheet" href="ui.css?v=526">
+<link rel="stylesheet" href="app.css?v=527">
+<link rel="stylesheet" href="charm.css?v=527">
+<link rel="stylesheet" href="ui.css?v=527">
 </head>
 <body data-theme="sumi" data-fontsize="standard" data-fontfamily="mincho">
 <script>try{var r=localStorage.getItem('diaryStandalone.data.v1');if(r){var s=(JSON.parse(r)||{}).settings;if(s){if(s.theme)document.body.dataset.theme=s.theme;if(s.fontSize)document.body.dataset.fontsize=s.fontSize;if(s.fontFamily)document.body.dataset.fontfamily=s.fontFamily;}}}catch(e){}</script>
@@ -383,21 +383,21 @@
   <input type="file" id="photofile" accept="image/*" style="display:none" onchange="onPhotoFile(this)">
 
 <!-- 機能ごとに分離 (v5.23)。読み込み順は分離前と同一。順番を変えないこと -->
-<script src="app-core.js?v=526"></script>
-<script src="app-assets.js?v=526"></script>
-<script src="app-diary.js?v=526"></script>
-<script src="app-settings.js?v=526"></script>
-<script src="app-sync.js?v=526"></script>
-<script src="app-memo.js?v=526"></script>
-<script src="app-update.js?v=526"></script>
-<script src="app-todo.js?v=526"></script>
-<script src="app-home.js?v=526"></script>
-<script src="app-money.js?v=526"></script>
-<script src="app-notifications.js?v=526"></script>
-<script src="app-init.js?v=526"></script>
-<script src="app-charm.js?v=526"></script>
-<script src="hv-world.js?v=526"></script>
-<script src="app-bgm.js?v=526"></script>
+<script src="app-core.js?v=527"></script>
+<script src="app-assets.js?v=527"></script>
+<script src="app-diary.js?v=527"></script>
+<script src="app-settings.js?v=527"></script>
+<script src="app-sync.js?v=527"></script>
+<script src="app-memo.js?v=527"></script>
+<script src="app-update.js?v=527"></script>
+<script src="app-todo.js?v=527"></script>
+<script src="app-home.js?v=527"></script>
+<script src="app-money.js?v=527"></script>
+<script src="app-notifications.js?v=527"></script>
+<script src="app-init.js?v=527"></script>
+<script src="app-charm.js?v=527"></script>
+<script src="hv-world.js?v=527"></script>
+<script src="app-bgm.js?v=527"></script>
 
 
 <script>
@@ -433,7 +433,7 @@
       var e = document.getElementById(id); if (e) e.remove();
     });
     var s = document.createElement("script");
-    s.src = "hv-world.js?v=526&r=" + tries + "_" + Date.now();
+    s.src = "hv-world.js?v=527&r=" + tries + "_" + Date.now();
     s.onload = function () {
       if (window.HVWorld) {
         msg.remove();
@@ -451,7 +451,7 @@
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){setTimeout(function(){navigator.serviceWorker.register('sw.js').catch(function(){});},0);});}</script>
 
 <!-- ======= SimCity 取手駅東口 (city.js, v5.23で分離) ======= -->
-<script src="city.js?v=526"></script>
+<script src="city.js?v=527"></script>
 
 </body>
 </html>

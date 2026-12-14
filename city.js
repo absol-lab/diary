@@ -406,10 +406,10 @@ function drawLabel(x,y,z,text){
  pendingLabels.push({x:p[0],y:p[1],text:text});
 }
 function drawCompass(){
- // 方位記号: 立体と同じ向き。北=右上、東=右下、南=左下、西=左上。
+ // 方位記号（左下）: 立体と同じ向き。北=右上、東=右下、南=左下、西=左上。
  // Grid axes: +x=east -> screen right-down, -y=north -> screen right-up.
- var cx=viewW-46,cy=54;
- if(viewW<150)return;
+ var cx=46,cy=viewH-46;
+ if(viewW<150||viewH<150)return;
  lctx.fillStyle="rgba(16,20,28,.82)";
  lctx.fillRect(cx-40,cy-40,80,80);
  lctx.strokeStyle="rgba(242,234,216,.55)";lctx.lineWidth=1;
