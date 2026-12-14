@@ -725,6 +725,7 @@ function centerCam(){
 }
 window.openSimCity=function(){
  root.classList.add("open");document.body.style.overflow="hidden";
+ var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="none"; /* v5.28 (Shoma): no version badge at SimCity bottom-right */
  resize();if(!cam.ox)centerCam();
  msg=msg||"取手駅東口。区画を指定して街を育てよう";
  syncTools();updateStatus();lastT=performance.now();
@@ -732,6 +733,7 @@ window.openSimCity=function(){
 };
 function closeSimCity(){
  root.classList.remove("open");document.body.style.overflow="";
+ var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="";
  cancelAnimationFrame(raf);save();
 }
 document.getElementById("scClose").addEventListener("click",closeSimCity);
