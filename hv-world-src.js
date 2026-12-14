@@ -112,21 +112,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
 
   var camera = new ArcRotateCamera("cam", 0.8, 0.78, 45, new Vector3(-3.5, 0.7, -0.5), scene);
   camera.lowerRadiusLimit = 0.9; // v4.92: close-up zoom for small props
-  camera.upperRadiusLimit = 55;
+  camera.upperRadiusLimit = 40; // v5.13: 55 let pinch+inertia blow out to fog/sky whiteout
   camera.lowerBetaLimit = 0.18;
   camera.upperBetaLimit = 1.45;
   camera.minZ = 0.03;
   camera.maxZ = 140;
-  camera.panningSensibility = 250;
+  camera.panningSensibility = 450; // v5.13: gentler pan
   // v5.12 (Shoma 2026-12-14): grab-and-turn feel. Sliding the
   // finger right turns the viewpoint left (scene follows the
   // finger), the reverse of Babylon's default. Negative
   // sensibility flips the horizontal drag direction only.
   camera.angularSensibilityX = -1000;
   camera.multiTouchPanAndZoom = false;
-  camera.inertia = 0.85;
+  camera.inertia = 0.6; // v5.13: less runaway inertia
   camera.wheelPrecision = 30;
-  camera.pinchPrecision = 50;
+  camera.pinchPrecision = 120; // v5.13: pinch zoom was far too fast
   camera.attachControl(canvas, true);
 
   // v5.02 (Shoma): weak bloom. Only the brightest things (bare
@@ -1060,14 +1060,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // must not pass through it
     if (d.nz === 1) {
       boxC("doorLintel", d.x, d.z, 0.425, 0.065, 2.0, 3.2, 0);
-      boxC("doorLeaf", d.x + 0.86, d.z + 0.1, 0.41, 0.02, 0, 2.0, 0);
     } else {
       boxC("doorLintel", d.x, d.z, 0.065, 0.425, 2.0, 3.2, 0);
-      boxC("doorLeaf", d.x + 0.1, d.z + 0.86, 0.02, 0.41, 0, 2.0, 0);
     }
   });
-  boxC("extDoor", 6.93, 15, 0.425, 0.06, 0, 3.2, 0);
-  boxC("extDoor", 19.0, 15, 0.425, 0.06, 0, 3.2, 0);
+  // v5.13: exterior doors are real opening leaves now; their
+  // colliders are the dynamic doorLeaf colliders in doorStates
   cylC("bonfire", CAMP.cx, CAMP.cz, 0.82, 0, 1.05, { supportTop: 0.18 });
   CAMP_CHAIRS.forEach(function (c) {
     boxC("campChair:" + c.index, c.x, c.z, 0.25, 0.25, 0, 0.98,
@@ -1911,6 +1909,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // the canvas geometry is untouched, so the painting cannot float
   // or protrude from the canvas surface. Images load straight from
   // Drive at w512 (small; the canvases are ~1m in a phone viewport).
+  var easelNodes = []; // v5.13 real easel model anchors
   var ATELIER_ART = [
     // easels (canvas ratio 0.776; image ratios measured 0.773-0.782)
     { artist: "Gommaar Gilliams", title: "Calitea (2022)",
@@ -2470,27 +2469,301 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       fbox("portraitIn", 0.5, 0.7, 0.045, fr[0], 1.62, 6.5, MAT.rugBlue);
     });
   })();
-  // door leaves: interior doors stand open flat against the wall,
-  // exterior doors are closed. Corridor doors are red.
-  (function doorLeaves() {
+
+  // v5.13 (Shoma): real doors + real easels.
+  // Door model: "Low-Poly PSX Style Essential Doors Pack" by
+  // Icevanilla (CC BY). Shoma picked the 2nd from the right of
+  // the 6-door preview = 5th from left, medium-dark brown,
+  // 3 panels (1 upper, 2 lower), black lever handle on the
+  // left. In the GLB that is node "Worn Door_004.001" +
+  // "Door Handle.022" + "Worn Doorframe_004.001" (verified by
+  // rendering the pack in preview order and by rendering the
+  // pruned payload alone). It has NO glass part (glass exists
+  // only on the pack's front door), so nothing to make
+  // transparent/reflective here. The secret-room bookshelf
+  // door is untouched. Doors swing on their hinge 0..100deg:
+  // a person approaching opens (Open_Door_RT motion for the
+  // Mixamo-rigged people, arm raise for the other two), walks
+  // through, and the door closes behind them. Real CC0 door
+  // samples (rubberduck) with distance attenuation.
+  var doorStates = [];
+  var doorState = { loaded: false, error: null, count: 0 };
+  var easelState = { loaded: false, error: null, count: 0 };
+  (function buildDoorStates() {
     DOORS.forEach(function (d) {
-      var red = d.a === "corridor" || d.b === "corridor";
-      var m = red ? MAT.doorRed : MAT.doorLeaf;
-      if (d.nz === 1) { // wall along x, leaf flat on the b-side wall
-        fbox("doorLeaf", 0.82, 2.0, 0.04, d.x + 0.86, 1.0, d.z + 0.1, m);
-        fcyl("knob", 0.055, 0.05, d.x + 0.52, 1.02, d.z + 0.14, MAT.metal, Math.PI / 2);
-      } else {          // wall along z
-        fbox("doorLeaf", 0.04, 2.0, 0.82, d.x + 0.1, 1.0, d.z + 0.86, m);
-        fcyl("knob", 0.055, 0.05, d.x + 0.14, 1.02, d.z + 0.52, MAT.metal, 0, Math.PI / 2);
-      }
+      if (d.a === "secret") return; // bookshelf door stays
+      var openSide = (d.a === "roomA" || d.a === "roomB" ||
+        d.a === "roomC" || d.a === "bath") ? -1 : 1;
+      doorStates.push({ a: d.a, b: d.b, x: d.x, z: d.z,
+        nx: d.nx, nz: d.nz, openSide: openSide, open: 0,
+        target: 0, hinge: null, swingSign: 1, ext: false,
+        collider: boxC("doorLeaf", d.x, d.z, 0.41, 0.025, 0, 2.0,
+          d.nz === 1 ? 0 : Math.PI / 2) });
     });
-    // closed exterior doors (entrance south, atelier south)
-    [[6.93, 15], [19.0, 15]].forEach(function (d) {
-      fbox("extDoor", 0.85, 2.0, 0.07, d[0], 1.0, d[1], MAT.doorLeaf);
-      fbox("extDoorWin", 0.5, 0.6, 0.08, d[0], 1.55, d[1], MAT.glass);
-      fcyl("knob", 0.06, 0.06, d[0] + 0.32, 1.02, d[1] - 0.07, MAT.metal, Math.PI / 2);
+    [[6.93, 15, "entrance"], [19.0, 15, "atelier"]].forEach(function (d) {
+      doorStates.push({ a: d[2], b: "outside", x: d[0], z: d[1],
+        nx: 0, nz: 1, openSide: -1, open: 0, target: 0,
+        hinge: null, swingSign: 1, ext: true,
+        collider: boxC("doorLeaf", d[0], d[1], 0.41, 0.025, 0, 2.0, 0) });
     });
   })();
+  function loadPayloadGLB(globalName, file, cb) {
+    var get = window[globalName] ? Promise.resolve(window[globalName])
+      : fetch(file + "?v=513").then(function (r) { return r.text(); })
+        .then(function (t) { eval(t); return window[globalName]; });
+    get.then(function (b64) {
+      var bin = atob(b64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([bytes],
+        { type: "model/gltf-binary" }));
+      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
+    }).then(cb).catch(function (e) {
+      doorState.error = String(e && e.message || e);
+    });
+  }
+  function templateRoot(res, refSuffix) {
+    var root = res.transformNodes.filter(function (n) {
+      return !n.parent; })[0] || res.meshes[0];
+    var min = null, max = null;
+    // v5.13: door payload meshes sit ~17m from origin and one
+    // bbox reaches the origin, so whole-model bbox centred the
+    // doors 8m away from their openings. Centre on the frame.
+    var meshes = res.meshes;
+    if (refSuffix) {
+      var ref = meshes.filter(function (m) {
+        return m.name.endsWith(refSuffix); });
+      if (ref.length) meshes = ref;
+    }
+    meshes.forEach(function (m) {
+      m.computeWorldMatrix(true);
+      var bb = m.getBoundingInfo().boundingBox;
+      if (!min) { min = bb.minimumWorld.clone(); max = bb.maximumWorld.clone(); }
+      else {
+        min = Vector3.Minimize(min, bb.minimumWorld);
+        max = Vector3.Maximize(max, bb.maximumWorld);
+      }
+    });
+    return { root: root, min: min, max: max };
+  }
+  (function loadDoors() {
+    loadPayloadGLB("HV_DOOR_B64", "hv-door-b64.js", function (res) {
+      var t = templateRoot(res, "Worn Doorframe_004.001_Doors_0");
+      var height = t.max.y - t.min.y, k = 2.0 / height;
+      var cx = (t.min.x + t.max.x) / 2, cz = (t.min.z + t.max.z) / 2;
+      // front = handle side, measured on the template
+      var handle0 = null, leaf0 = null;
+      res.transformNodes.concat(res.meshes).forEach(function (n) {
+        if (n.name === "Door Handle.022") handle0 = n;
+        if (n.name === "Worn Door_004.001") leaf0 = n;
+      });
+      var frontSign = 1;
+      if (handle0 && leaf0) {
+        handle0.computeWorldMatrix(true); leaf0.computeWorldMatrix(true);
+        frontSign = Math.sign(handle0.getAbsolutePosition().z -
+          leaf0.getAbsolutePosition().z) || 1;
+      }
+      doorState.frontSign = frontSign;
+      doorState.debug = { height: height, k: k, cx: cx, cz: cz,
+        min: [t.min.x, t.min.y, t.min.z], max: [t.max.x, t.max.y, t.max.z],
+        root: t.root.name };
+      doorState.names = res.transformNodes.concat(res.meshes).map(function (n) { return n.name; });
+      var template = new TransformNode("doorTemplate", scene);
+      t.root.parent = template;
+      t.root.position.set(-cx, -t.min.y, -cz);
+      template.scaling.setAll(k);
+      template.setEnabled(false);
+      doorStates.forEach(function (d, di) {
+        var wrap = template.clone("doorWrap" + di, null);
+        wrap.setEnabled(true);
+        wrap.scaling.setAll(k);
+        wrap.position.set(OX - d.x, 0, d.z - OZ);
+        var wn = { x: -d.nx, z: d.nz }; // plan normal -> world
+        wrap.rotation.y = Math.atan2(wn.x * frontSign, wn.z * frontSign);
+        wrap.getChildMeshes().forEach(function (m) {
+          m.isPickable = false; m.receiveShadows = true;
+          m.metadata = { neverGhost: true };
+          groups["1F"].push(m); addCaster(m);
+        });
+        if (di === 0) doorState.wrapNames = wrap.getDescendants().map(function (n) { return n.name; });
+        var leaf = null, handle = null;
+        // Babylon clone prefixes descendant names with the
+        // full path (doorWrap0.__root__....Worn Door_004.001)
+        wrap.getDescendants().forEach(function (n) {
+          if (n.name.endsWith(".Worn Door_004.001")) leaf = n;
+          if (n.name.endsWith(".Door Handle.022")) handle = n;
+        });
+        // Hinge setup deferred 2 rendered frames: world
+        // matrices measured right after clone were stale
+        // (hinge landed metres away, v5.13 verify).
+        d._leaf = leaf; d._handle = handle; d.wrap = wrap;
+      });
+      doorState.loaded = true;
+      doorState.count = doorStates.length;
+      doorState.pendingHinge = 2;
+    });
+  })();
+  var easelLoadStarted = false;
+  function loadEasels() {
+    if (easelLoadStarted) return;
+    easelLoadStarted = true;
+    loadPayloadGLB("HV_EASEL_B64", "hv-easel-b64.js", function (res) {
+      var t = templateRoot(res);
+      var height = t.max.y - t.min.y, k = 1.95 / height;
+      var cx = (t.min.x + t.max.x) / 2, cz = (t.min.z + t.max.z) / 2;
+      // front = away from the rear leg ("back" mesh centre)
+      var back = null, legs = null;
+      res.meshes.forEach(function (m) {
+        if (m.name === "back") back = m;
+        if (m.name === "legs") legs = m;
+      });
+      var frontSign = 1;
+      if (back && legs) {
+        var bc = back.getBoundingInfo().boundingBox.centerWorld;
+        var lc = legs.getBoundingInfo().boundingBox.centerWorld;
+        frontSign = Math.sign(lc.z - bc.z) || 1;
+      }
+      easelState.frontSign = frontSign;
+      easelState.height = height * k;
+      var template = new TransformNode("easelTemplate", scene);
+      t.root.parent = template;
+      t.root.position.set(-cx, -t.min.y, -cz);
+      template.scaling.setAll(k);
+      template.setEnabled(false);
+      easelNodes.forEach(function (node, i) {
+        var wrap = template.clone("easelWrap" + i, node);
+        wrap.setEnabled(true);
+        wrap.scaling.setAll(k);
+        wrap.position.set(0, 0, 0);
+        wrap.rotation.y = frontSign > 0 ? 0 : Math.PI;
+        wrap.getChildMeshes().forEach(function (m) {
+          m.isPickable = false; m.receiveShadows = true;
+          m.metadata = { neverGhost: true };
+          groups["1F"].push(m); addCaster(m);
+        });
+      });
+      easelState.loaded = true;
+      easelState.count = easelNodes.length;
+    });
+  }
+  function doorKnobPlan(d) {
+    var phi = d.open * 100 * Math.PI / 180;
+    var cd = { x: d.x - d.hingePlan.x, z: d.z - d.hingePlan.z };
+    var cl = Math.hypot(cd.x, cd.z) || 1;
+    cd = { x: cd.x / cl, z: cd.z / cl };
+    var on = { x: d.nx * d.openSide, z: d.nz * d.openSide };
+    var dir = { x: cd.x * Math.cos(phi) + on.x * Math.sin(phi),
+      z: cd.z * Math.cos(phi) + on.z * Math.sin(phi) };
+    return { dir: dir, x: d.hingePlan.x + dir.x * 0.72,
+      z: d.hingePlan.z + dir.z * 0.72, y: d.handleY || 1.0 };
+  }
+  function setupDoorHinges() {
+    doorStates.forEach(function (d, di) {
+      var leaf = d._leaf, handle = d._handle, wrap = d.wrap;
+      if (!leaf || !wrap) return;
+      wrap.computeWorldMatrix(true);
+      leaf.computeWorldMatrix(true);
+      var leafAbs = leaf.getAbsolutePosition().clone();
+      var hinge = new TransformNode("doorHinge" + di, scene);
+      hinge.parent = wrap;
+      hinge.position.copyFrom(Vector3.TransformCoordinates(leafAbs,
+        wrap.getWorldMatrix().clone().invert()));
+      leaf.setParent(hinge);
+      d.hinge = hinge;
+      d.hingePlan = { x: OX - leafAbs.x, z: leafAbs.z + OZ };
+      if (handle) {
+        handle.computeWorldMatrix(true);
+        var hAbs = handle.getAbsolutePosition().clone();
+        var v = { x: hAbs.x - leafAbs.x, z: hAbs.z - leafAbs.z };
+        var ow = { x: -d.nx * d.openSide, z: d.nz * d.openSide };
+        d.swingSign = Math.sign(v.z * ow.x - v.x * ow.z) || 1;
+        d.handleY = hAbs.y;
+      }
+    });
+  }
+  function updateDoors(dt, now) {
+    loadEasels();
+    if (doorState.pendingHinge > 0 &&
+        --doorState.pendingHinge === 0) setupDoorHinges();
+    var walkers = [];
+    [typeof person3 !== "undefined" ? person3 : null,
+     typeof person4 !== "undefined" ? person4 : null,
+     typeof person5 !== "undefined" ? person5 : null
+    ].forEach(function (p) { if (p) walkers.push(p); });
+    walkers.forEach(function (p) { p._doorHold = false; });
+    doorStates.forEach(function (d) {
+      var near = null, nearDist = 1e9;
+      walkers.forEach(function (p) {
+        var dist = Math.hypot(p.x - d.x, p.z - d.z);
+        if (dist < nearDist) { nearDist = dist; near = p; }
+      });
+      var cloneNear = null;
+      if (typeof houseConstantines !== "undefined")
+        houseConstantines.forEach(function (c) {
+          if (!c.root) return;
+          var px = OX - c.root.position.x, pz = c.root.position.z + OZ;
+          if (Math.hypot(px - d.x, pz - d.z) < 1.2) cloneNear = c;
+        });
+      var want = (nearDist < 1.15 || cloneNear) ? 1 : 0;
+      if (want !== d.target) {
+        d.target = want;
+        sePlay(want ? "doorOpen" : "doorClose", d.x, d.z, 0.5, 300);
+        if (want && cloneNear && (!near || nearDist > 1.15))
+          cloneNear._doorPlayUntil = now + 2600;
+      }
+      var rate = d.target > d.open ? 1.5 : 1.1;
+      d.open += Math.max(-rate * dt,
+        Math.min(rate * dt, d.target - d.open));
+      d.open = Math.max(0, Math.min(1, d.open));
+      if (d.hinge)
+        d.hinge.rotation.y = d.swingSign * d.open * 100 * Math.PI / 180;
+      if (d.hingePlan) {
+        var kp = doorKnobPlan(d);
+        d.knob = kp;
+        d.collider.x = d.hingePlan.x + kp.dir.x * 0.41;
+        d.collider.z = d.hingePlan.z + kp.dir.z * 0.41;
+        d.collider.rot = Math.atan2(kp.dir.z, kp.dir.x);
+        d.collider.cos = Math.cos(d.collider.rot);
+        d.collider.sin = Math.sin(d.collider.rot);
+      }
+      // hold the approaching walker until the door is open
+      // enough; he faces the door and plays the open motion
+      if (near && nearDist < 1.05 && d.open < 0.72 &&
+          near.mode !== "fight" && near.speedGoal > 0.01) {
+        var toDoor = Math.atan2(d.z - near.z, d.x - near.x);
+        var facing = Math.cos(toDoor - near.dir);
+        if (facing > 0.25) {
+          if (!near._doorHold)
+            near._doorClipUntil = now + 2800;
+          near._doorHold = true;
+          near._doorNear = d;
+          near.dir = toDoor;
+        }
+      }
+    });
+    walkers.forEach(function (p) {
+      p._doorW = Math.max(0, Math.min(1,
+        (p._doorW || 0) + (p._doorHold ? dt * 3 : -dt * 3)));
+    });
+  }
+  // person3/person4 have no Mixamo skeleton, so Open_Door_RT
+  // cannot retarget cleanly; they raise the right arm toward
+  // the knob instead (person5 + house clones play the clip).
+  scene.onAfterAnimationsObservable.add(function () {
+    [[typeof person3 !== "undefined" ? person3 : null,
+      typeof c2Bones !== "undefined" ? c2Bones : {}, "R_Upperarm", "R_Forearm"],
+     [typeof person4 !== "undefined" ? person4 : null,
+      typeof hBones !== "undefined" ? hBones : {}, "upperarm_r", "lowerarm_r"]
+    ].forEach(function (cfg) {
+      var p = cfg[0];
+      if (!p || !p._doorW || p._doorW < 0.02) return;
+      var up = cfg[1][cfg[2]], fo = cfg[1][cfg[3]];
+      if (!up) return;
+      var axis = new Vector3(Math.sin(p.dir), 0, -Math.cos(p.dir));
+      up.rotate(axis, -0.85 * p._doorW, Space.WORLD);
+      if (fo) fo.rotate(axis, -0.35 * p._doorW, Space.WORLD);
+    });
+  });
+
   // v5.11: bare-bulb fixtures removed -- every room now has the
   // pendant lamp at its centre (see PENDANT_ROOMS / loadPendants).
   // v5.02 (Shoma): no text on the floor
@@ -2663,13 +2936,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         groups["1F"].push(mesh); addCaster(mesh);
         return mesh;
       }
-      part(0.06, 2.1, 0.06, -0.42, 1.0, 0.12, MAT.woodMid, 0.16);
-      part(0.06, 2.1, 0.06, 0.42, 1.0, 0.12, MAT.woodMid, 0.16);
-      part(0.06, 2.0, 0.06, 0, 0.95, -0.42, MAT.woodMid, -0.42);
-      part(1.05, 0.07, 0.09, 0, 0.52, 0.3, MAT.woodDark);
-      part(0.07, 0.5, 0.07, 0, 1.95, 0.02, MAT.woodMid, 0.16);
-      part(1.12, 1.42, 0.045, 0, 1.28, 0.24, MAT.canvas, 0.1);
-      var face = part(1.04, 1.34, 0.02, 0, 1.28, 0.275, paintMats[i], 0.1);
+      // v5.13 (Shoma): the stick easel was upside down and the
+      // painting floated. Real model "Easel Low Poly" by
+      // Marcin.Kwiatkowski (CC BY) is loaded by loadEasels();
+      // its own canvas mesh was removed from the payload and
+      // this painting canvas sits on its shelf (shelf top
+      // y=0.57 in model space, canvas bottom resting on it,
+      // leaning back against the mast, top under the clamp).
+      easelNodes.push(node);
+      part(0.98, 1.24, 0.045, 0, 1.19, 0.24, MAT.canvas, 0.1);
+      var face = part(0.91, 1.17, 0.02, 0, 1.19, 0.275, paintMats[i], 0.1);
       face.material = paintMats[i];
     });
     // atelier shelf with paint cans + boxes (east wall)
@@ -2698,9 +2974,31 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
     fbox("workTableShelf", 2.6, 0.04, 1.1, 19.0, 0.22, 10.55, MAT.woodMid);
     for (var cv = 0; cv < 4; cv++) {
-      var lean = fbox("storedCanvas", 0.05, 1.25, 0.95,
-        16.55 + cv * 0.16, 0.6, 13.95, artworkMat(ATELIER_ART[3 + cv]));
-      lean.unfreezeWorldMatrix(); lean.rotation.z = -0.18; lean.freezeWorldMatrix();
+      // v5.13: stored canvases get a real stretcher frame on
+      // the back (wood bars + cross bar) and canvas thickness
+      var cnode = new TransformNode("storedCanvas" + cv, scene);
+      cnode.position.set(OX - (16.55 + cv * 0.16), 0.6, 13.95 - OZ);
+      cnode.rotation.z = -0.18;
+      (function (node2, art) {
+        function cpart(w, h, d, px, py, pz, m) {
+          var mesh = MeshBuilder.CreateBox("storedCanvasPart" + (++seq),
+            { width: w, height: h, depth: d }, scene);
+          mesh.position.set(px, py, pz);
+          mesh.material = m; mesh.isPickable = false;
+          mesh.metadata = { mergeStatic: true, mergeKeep: true };
+          mesh.receiveShadows = true; mesh.parent = node2;
+          groups["1F"].push(mesh); addCaster(mesh);
+          return mesh;
+        }
+        cpart(0.06, 1.25, 0.95, 0, 0, 0, artworkMat(art));
+        // stretcher bars on the back face (plan west = +x local,
+        // world x is mirrored; verified in screenshot v5.13)
+        cpart(0.03, 1.17, 0.06, 0.045, 0, -0.42, MAT.woodPale);
+        cpart(0.03, 1.17, 0.06, 0.045, 0, 0.42, MAT.woodPale);
+        cpart(0.03, 0.06, 0.9, 0.045, -0.56, 0, MAT.woodPale);
+        cpart(0.03, 0.06, 0.9, 0.045, 0.56, 0, MAT.woodPale);
+        cpart(0.03, 0.05, 0.84, 0.045, 0, 0, MAT.woodPale);
+      })(cnode, ATELIER_ART[3 + cv]);
     }
     fbox("atelierSofaBase", 1.7, 0.42, 0.85, 20.85, 0.3, 14.35, MAT.fabricGreen);
     fbox("atelierSofaBack", 1.7, 0.55, 0.22, 20.85, 0.72, 14.72, MAT.fabricGreen);
@@ -3268,7 +3566,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (labUI) labUI.style.display = "none";
     if (labLight) labLight.intensity = 0;
     if (labLightGen) labLightGen.getShadowMap().refreshRate = 0;
-    camera.alpha = 0.8; camera.beta = 0.78; camera.radius = 45;
+    camera.alpha = 0.8; camera.beta = 0.78; camera.radius = 36;
     camera.target.set(-3.5, 0.7, -0.5);
     prevCamPlan = null;
     updateEnvironment(); syncButtons(); updateWalls();
@@ -4882,7 +5180,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       p.speedGoal = distGoal < stopDist
         ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
         : p.cruise;
-      p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow);
+      p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) * (p._doorHold ? 0 : 1); // v5.13 door hold
       if (distGoal < (p.path.length ? 0.38 : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
@@ -5035,7 +5333,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       p.speedGoal = distGoal < stopDist
         ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
         : p.cruise;
-      p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow);
+      p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) * (p._doorHold ? 0 : 1); // v5.13 door hold
       if (distGoal < (p.path.length ? 0.38 : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
@@ -5179,7 +5477,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       p.speedGoal = distGoal < stopDist
         ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
         : p.cruise;
-      p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow);
+      p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) * (p._doorHold ? 0 : 1); // v5.13 door hold
       if (distGoal < (p.path.length ? 0.38 : 0.45)) {
         if (!advanceWaypoint(p)) {
         p.goal = null; p.mode = "idle"; p.speedGoal = 0;
@@ -5348,7 +5646,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function loadPerson5() {
     var getB64 = window.HV_PERSON5_B64 ? Promise.resolve(window.HV_PERSON5_B64)
-      : fetch("hv-person5-b64.js?v=508").then(function (r) {
+      : fetch("hv-person5-b64.js?v=513").then(function (r) {
           if (!r.ok) throw new Error("person5 " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_PERSON5_B64; });
@@ -5499,10 +5797,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       clone.dropWeight += Math.max(-dt / 0.16,
         Math.min(dt / 0.16, target - clone.dropWeight));
       var dw = Math.max(0, Math.min(1, clone.dropWeight));
+      var doorDw = (clone._doorPlayUntil && now < clone._doorPlayUntil &&
+        clone.clips.OpenDoor) ? 0.92 : 0;
       Object.keys(clone.clips).forEach(function (n) {
         var w = 0;
-        if (n === clone._cur) w = clone._fade;
-        else if (n === clone._prev) w = 1 - clone._fade;
+        if (n === "OpenDoor") w = doorDw;
+        else if (n === clone._cur) w = clone._fade * (1 - doorDw);
+        else if (n === clone._prev) w = (1 - clone._fade) * (1 - doorDw);
         clone.clips[n].setWeightForAllAnimatables(w * (1 - dw));
         if (w > 0 && !clone.clips[n].isPlaying)
           clone.clips[n].start(true, 1.0);
@@ -5553,12 +5854,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return;
     }
     if (p._emote && now >= p._emote.until) p._emote = null;
-    var walkW = p.blend;
+    // v5.13: Open_Door_RT (Mesh2Motion 113, merged into the
+    // person5 payload as "OpenDoor") while opening a door
+    var doorW = 0;
+    if (p._doorHold || (p._doorClipUntil && now < p._doorClipUntil))
+      doorW = p5Clips.OpenDoor ? 0.92 : 0;
+    p._doorW = doorW;
+    var walkW = p.blend * (1 - doorW);
     // sleepiness at the limit: the walk itself goes drunk/stumbling
     var drunkW = (lifeState.people.person5.sleepy > 82 && p5Clips.DrunkWalk)
       ? walkW : 0;
     walkW -= drunkW;
-    var rest = Math.max(0, 1 - walkW - drunkW);
+    var rest = Math.max(0, 1 - walkW - drunkW - doorW);
     // v5.11 root fix (Shoma: "not even holding a book"): sitting
     // at the campfire used the ReadSit pose (arms held forward)
     // whether or not he was reading, and the book only exists
@@ -5580,7 +5887,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       PickUp: 0, Slip: 0, Scared: 0, DrunkWalk: drunkW, Dancing: 0,
       Moonwalk: 0, Angry: 0, HeadHit: 0,
       Sleep: 0, Consume: 0, WalkCarry: 0, Tired: tiredW,
-      FoldArms: 0, HitKnockback: 0, SitEnter: 0, SitExit: 0,
+      FoldArms: 0, HitKnockback: 0, SitEnter: 0, SitExit: 0, OpenDoor: doorW,
       Taunt: 0, Guitar: 0, Charleston: 0 };
     Object.keys(W).forEach(function (k) {
       var g = p5Clips[k];
@@ -5922,7 +6229,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       p.speedGoal = distGoal < stopDist
         ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
         : p.cruise;
-      p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow);
+      p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) * (p._doorHold ? 0 : 1); // v5.13 door hold
       if (distGoal < (p.path.length ? 0.38 : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
@@ -8959,8 +9266,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         Math.min(1, dt * 0.05);
       // distance haze stays gentle; the mist itself is the
       // outdoor wisps below, interiors are not fogged
-      scene.fogDensity = 0.0026 + mistLevel * 0.0075 +
-        (isRaining() ? 0.003 : 0);
+      scene.fogDensity = Math.min(0.0075, 0.0026 + mistLevel * 0.0075 +
+        (isRaining() ? 0.003 : 0)); // v5.13 cap: fog must not white out the frame
       scene.fogColor.set(
         0.05 + daylight * 0.55, 0.06 + daylight * 0.58,
         0.09 + daylight * 0.6);
@@ -9636,10 +9943,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // never stay at the lab. Bounds now cover house, camp and
     // lab (plan x -5..41, z -5..37) with margin, while still
     // keeping the target from being panned into the void.
-    camera.target.x = Math.max(-28, Math.min(18, camera.target.x));
-    camera.target.z = Math.max(-14, Math.min(28, camera.target.z));
+    // v5.13 (Shoma video): radius 55 + a target panned into the
+    // void left only fog/sky on screen (whiteout). Bounds now
+    // hug the site (plan x 0..36, z 0..35 incl. lab) and the
+    // radius cap keeps the house in frame at full zoom-out.
+    if (!isFinite(camera.target.x)) camera.target.x = -3.5;
+    if (!isFinite(camera.target.z)) camera.target.z = -0.5;
+    if (!isFinite(camera.target.y)) camera.target.y = 0.7;
+    camera.target.x = Math.max(-23, Math.min(13, camera.target.x));
+    camera.target.z = Math.max(-9, Math.min(26, camera.target.z));
     camera.target.y = Math.max(0.15, Math.min(2.6, camera.target.y));
-    camera.radius = Math.max(0.9, Math.min(55, camera.radius));
+    camera.radius = Math.max(0.9, Math.min(40, camera.radius));
     camera.beta = Math.max(0.18, Math.min(1.45, camera.beta)); // 1.45: wall-collision clamp needs near-horizontal beta
     if (!isFinite(camera.alpha)) camera.alpha = 0.8;
     if (!isFinite(camera.beta)) camera.beta = 0.95;
@@ -10273,7 +10587,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     camMode = mode;
     if (mode === "doll") {
       setFloorMode("both");
-      camera.alpha = 0.8; camera.beta = 0.7; camera.radius = 48;
+      camera.alpha = 0.8; camera.beta = 0.7; camera.radius = 38;
       camera.target.set(-3.5, 0.9, -0.5);
     } else if (mode === "person") {
       snapPersonCam();
@@ -10299,7 +10613,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
 
   function deg(r) { return r * 180 / Math.PI; }
   function rad(d) { return d * Math.PI / 180; }
-  var HOME_CAM = { alpha: 0.8, beta: 0.78, radius: 45 };
+  var HOME_CAM = { alpha: 0.8, beta: 0.78, radius: 36 };
   window.HVWorld = {
     version: "house-atelier-v495",
     engine: "babylon-9.36.0",
@@ -10535,6 +10849,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             contactHardening: !!p.gen.useContactHardeningShadow,
             rootY: p.root ? +p.root.position.y.toFixed(2) : null };
         }) };
+    },
+    getDoors: function () {
+      return { loaded: doorState.loaded, error: doorState.error,
+        count: doorState.count, frontSign: doorState.frontSign, names: doorState.names, debug: doorState.debug,
+        doors: doorStates.map(function (d) {
+          return { a: d.a, b: d.b, x: d.x, z: d.z, open: +d.open.toFixed(3),
+            target: d.target, openSide: d.openSide,
+            hinge: d.hingePlan || null,
+            knob: d.knob ? { x: +d.knob.x.toFixed(2),
+              z: +d.knob.z.toFixed(2), y: +d.knob.y.toFixed(2) } : null };
+        }) };
+    },
+    getEasels: function () {
+      return { loaded: easelState.loaded, error: easelState.error,
+        count: easelState.count, frontSign: easelState.frontSign,
+        height: easelState.height };
     },
     getTrees: function () {
       return { loaded: treeState.loaded, error: treeState.error,
@@ -11361,6 +11691,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var frameStart = now;
     var dt = Math.min(PHYS_DT_MAX, (now - lastT) / 1000); lastT = now;
     // v5.00: dummy/person2 removed, not updated
+    updateDoors(dt, now); // v5.13 before walkers move
     updatePerson3(dt, now);
     updatePerson4(dt, now);
     updatePerson5(dt, now);
