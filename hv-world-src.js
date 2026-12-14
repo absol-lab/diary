@@ -3699,8 +3699,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (labUI) return;
     var win = win95Window("hvLabUI", "実験場 - 操作", "\u2697");
     var root = win.root;
-    root.style.cssText = "position:absolute;left:6px;top:6px;z-index:6;" +
-      "width:164px;display:none;";
+    root.style.cssText = "position:absolute;right:8px;top:8px;z-index:9;" +
+      "width:min(192px,58vw);display:none;";
     win.btns.close.addEventListener("click", function () { leaveLab(); });
     var grid = document.createElement("div");
     grid.className = "win95-grid";
@@ -3732,7 +3732,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     buildLab();
     labState.active = true;
     labRoot.setEnabled(true);
-    if (labUI) labUI.style.display = "block";
+    if (labUI) {
+      /* v5.52: always reopen in the right-hand space, even if
+         it was dragged under the toolbar last time */
+      labUI.style.left = "auto"; labUI.style.right = "8px";
+      labUI.style.top = "8px"; labUI.style.display = "block";
+    }
     camMode = "free";
     releaseSurveilCam();
     if (labLightGen) labLightGen.getShadowMap().refreshRate = 2;
@@ -4010,6 +4015,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function setLightPanel(open) {
     buildLightPanel();
     lightPanelOpen = !!open;
+    if (lightPanelOpen) {
+      lightPanel.style.left = "auto"; lightPanel.style.right = "8px";
+      lightPanel.style.top = "8px";
+    }
     lightPanel.style.display = lightPanelOpen ? "block" : "none";
     if (lightPanelOpen) refreshLightPanel();
     syncButtons();
