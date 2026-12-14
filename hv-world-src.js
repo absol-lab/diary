@@ -2369,15 +2369,62 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
   }
   // ---- world SE (v5.08): real CC0 samples via window.HVSE
-  // (index.html), gain by distance from the camera target.
+  // (index.html). v5.21 (Shoma): footsteps were far too loud --
+  // a person far away was clearly audible. The old curve was
+  // measured from the camera TARGET with a gentle 1/(1+0.22d)
+  // falloff, so 20m away still played at ~1/5 volume and the
+  // audibility threshold sat ~150m out. Realism rules now:
+  // the ear is at the camera POSITION (zooming out really does
+  // move you away), level falls with distance roughly like
+  // sound pressure (near 1/d, a bit steeper indoors), each
+  // wall between ear and source cuts level hard and muffles
+  // (lowpass, passed to HVSE), and beyond a hard range the
+  // sound simply does not exist. Footsteps are quiet, short-
+  // range sounds; impacts/doors carry a little further.
+  function seWallCount(x1, z1, x2, z2) {
+    // count wall segments crossed by the ear->source line in
+    // plan coords. WALL_SEGS already has door openings cut
+    // out, so sound through an open doorway is unoccluded;
+    // windows are not cut, so they occlude like wall.
+    var n = 0;
+    for (var i = 0; i < WALL_SEGS.length; i++) {
+      var w = WALL_SEGS[i];
+      var d1 = (x2 - x1) * (w[1] - z1) - (z2 - z1) * (w[0] - x1);
+      var d2 = (x2 - x1) * (w[3] - z1) - (z2 - z1) * (w[2] - x1);
+      var d3 = (w[2] - w[0]) * (z1 - w[1]) - (w[3] - w[1]) * (x1 - w[0]);
+      var d4 = (w[2] - w[0]) * (z2 - w[1]) - (w[3] - w[1]) * (x2 - w[0]);
+      if (((d1 > 0) !== (d2 > 0)) && ((d3 > 0) !== (d4 > 0))) n++;
+    }
+    return n;
+  }
   function sePlay(kind, px, pz, base, minGapMs) {
     if (!window.HVSE) return;
-    var tx = OX - camera.target.x, tz = camera.target.z + OZ;
-    var d = Math.hypot(px - tx, pz - tz);
-    var gain = (base == null ? 0.6 : base) /
-      (1 + Math.max(0, d - 3) * 0.22);
-    if (gain < 0.015) return;
-    window.HVSE.play(kind, gain, minGapMs || 0);
+    // ear at the camera position, in plan coords + height
+    var sb = Math.sin(camera.beta);
+    var ex = OX - (camera.target.x +
+      camera.radius * sb * Math.cos(camera.alpha));
+    var ez = camera.target.z +
+      camera.radius * sb * Math.sin(camera.alpha) + OZ;
+    var ey = camera.target.y + camera.radius * Math.cos(camera.beta);
+    var d = Math.hypot(px - ex, pz - ez, Math.max(0, ey - 0.1));
+    var step = kind.indexOf("step") === 0;
+    var range = step ? 16 : 30;      // beyond this: silence
+    if (d > range) return;
+    var ref = step ? 1.6 : 2.5;      // full level inside ref
+    var fall = Math.pow(ref / Math.max(d, ref), step ? 1.7 : 1.35);
+    var walls = seWallCount(ex, ez, px, pz);
+    var gain = (base == null ? 0.6 : base) * fall *
+      Math.pow(0.38, walls);
+    if (gain < 0.012) return;
+    // muffle: walls kill the top end; distance eats a little
+    // air absorption too. Cutoff in Hz, 0 = no extra filter.
+    var cutoff = 0;
+    if (walls > 0) cutoff = [0, 900, 520, 360][Math.min(walls, 3)];
+    if (d > 7) {
+      var air = d > 12 ? 1800 : 2800;
+      cutoff = cutoff ? Math.min(cutoff, air) : air;
+    }
+    window.HVSE.play(kind, gain, minGapMs || 0, cutoff);
   }
   var seStepAcc = {};
   function updateFootsteps(dt) {
@@ -2407,7 +2454,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           : (room === "living" || room === "roomA" || room === "roomB" ||
              room === "roomC" || room === "secret") ? "stepCarpet"
           : "stepWood";
-        sePlay(kind, p.x, p.z, kind === "stepCarpet" ? 0.32 : 0.5, 90);
+        sePlay(kind, p.x, p.z, kind === "stepCarpet" ? 0.2 : 0.34, 90);
       }
     });
   }
