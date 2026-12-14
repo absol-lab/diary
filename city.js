@@ -9,14 +9,14 @@
 })();
 (function(){
 "use strict";
-var W=56,H=46,KEY="hvSimCityToride6",OLDKEYS=["hvSimCityToride5","hvSimCityToride4","hvSimCityToride3","hvSimCityToride2","hvSimCityToride1"];
+var W=56,H=46,KEY="hvSimCityToride7",OLDKEYS=["hvSimCityToride6","hvSimCityToride5","hvSimCityToride4","hvSimCityToride3","hvSimCityToride2","hvSimCityToride1"];
 var DX=22,DY=20; /* v5.31: old station-front layout shifted east/south so the
    whole satellite-photo frame fits on the same uncompressed 50m grid:
    Nishi-Toride/Hakusan/Shinmachi west, Kirin plant north-east, Joban curve,
    Ino danchi east, Daishuku south, Tone river + green park along the south. */
 var viewMode="top"; /* v5.31 (Shoma 21:01): top-down plan map by default */
 try{var _vm=localStorage.getItem("hvSimCityView");if(_vm==="iso"||_vm==="top")viewMode=_vm;}catch(e){}
-var projOX=0,projOY=0;
+var projOX=0,projOY=0,projRot=0,projPivotX=0,projPivotY=0; /* v5.32: station-front detail frame rotation */
 var root=document.getElementById("simCity"),canvas=document.getElementById("scCanvas"),
     stage=document.getElementById("scStage"),statusEl=document.getElementById("scStatus"),
     msgEl=document.getElementById("scMsg"),toolsEl=document.getElementById("scTools");
@@ -35,22 +35,39 @@ var POP=[0,8,24,60,120,220],JOBC=[0,6,18,45,90,160],JOBI=[0,10,28,60,110,180];
 var COST={R:100,C:100,I:100,road:10,park:50,bull:5};
 var NAMES={R:["一戸建て","アパート","井野団地風の住棟","マンション","住宅"],
  C:["居酒屋","食堂","商店","カフェ","コンビニ","銀行"],I:["倉庫","工場","作業場","配送所"]};
-function mkBuilding(kind,level,special,name){
- return {kind:kind,level:level||1,seed:Math.floor(rnd()*1e9),grow:1,
+function mkBuilding(kind,level,special,name,rot){
+ return {kind:kind,level:level||1,seed:Math.floor(rnd()*1e9),grow:1,rot:rot||0,
    special:special||null,name:name||NAMES[kind][Math.floor(rnd()*NAMES[kind].length)]};
 }
+/* 建物の向き (v5.32, Shoma 2026-12-14 21:07「それぞれ建物の向き合ってない。
+   駅とかロータリーとかの向き違うもん。そのせいで周りの建物の向きもつられて
+   間違ってる」). rot = degrees clockwise from east for the building's width
+   axis, so the depth (long) axis of the station at rot=22 runs SSW-NNE,
+   matching the real Joban-line station (南南西-北北東; east exit on the
+   south side, west exit on the north, diagonal opposite each other).
+   Districts follow their street grids in the satellite photo: west town
+   along the R6/Joban diagonal, Kirin sheds NNW-SSE, Ino danchi slabs
+   east-west, Daishuku grid tilted, station-east town near east-west. */
+function districtRot(x,y){
+ if(x>=39&&y<11)return -12;          // キリン工場 NNW-SSE sheds
+ if(x<20)return -28;                 // 白山・新町: diagonal streets
+ if(y>=31&&x>=27)return -18;         // 台宿 grid tilt
+ if(x>=36&&y>=20&&y<31)return 4;     // 井野団地・東側 grid
+ return 10;                          // 駅東の街
+}
 function riverY(x){return 38+Math.min(4,Math.floor(x/12));} /* levee row; water below */
-var JOBAN=[[56,11],[50,15],[44,18],[38,21],[32,23],[28,22],[24,22],[23,25],[22,30],[20,36],[17,41],[15,46]];
-var JOSO=[[0,15],[3,17],[8,19],[14,21],[19,23],[23,24]];
+var JOBAN=[[56,11],[50,14],[44,17],[38,20],[33,21],[29.5,21.5],[27.5,23],[26.5,26],[25.5,29],[23.5,34],[20.5,40],[17.5,45]];
+var JOSO=[[0,15],[3,17],[8,19],[14,21],[19,22.5],[24,24]];
 function baseMap(){
  tiles=[];seed=20261214;
  for(var y=0;y<H;y++)for(var x=0;x<W;x++)
   tiles.push({t:"grass",zone:null,b:null,tree:rnd()<0.10?(rnd()<0.25?2:1):0,fixed:false});
  function set(x,y,t,fixed){var a=tile(x,y);if(a){a.t=t;a.tree=0;if(fixed)a.fixed=true;}}
  function road(x,y){var a=tile(x,y);if(a&&a.t==="grass"){a.t="road";a.tree=0;}}
- function build(x,y,kind,level,special,name){
+ function build(x,y,kind,level,special,name,rot){
    var a=tile(x,y);if(!a)return;a.t="grass";a.tree=0;a.zone=kind;
-   a.b=mkBuilding(kind,level,special,name);if(special)a.fixed=true;}
+   a.b=mkBuilding(kind,level,special,name,rot==null?districtRot(x,y):rot);
+   if(special)a.fixed=true;}
  function line(pts,fn){ /* rasterise a polyline onto tiles, no compression */
   for(var i=0;i<pts.length-1;i++){
    var ax=pts[i][0],ay=pts[i][1],bx=pts[i+1][0],by=pts[i+1][1];
@@ -74,7 +91,7 @@ function baseMap(){
  line(JOBAN,function(x,y){set(x,y,"track",true);});
  // 関東鉄道常総線: Nishi-Toride down to Toride station
  line(JOSO,function(x,y){set(x,y,"track",true);});
- build(3,17,"C",2,"nishitoride","西取手駅");
+ build(3,17,"C",2,"nishitoride","西取手駅",-35);
  set(2,17,"plaza",true);set(4,17,"plaza",true);set(3,18,"plaza",true);
  // 国道6号: diagonal from south-west to north-east, west of the Kirin plant
  line([[0,35],[7,28],[13,21],[20,14],[28,8],[36,3],[42,0]],
@@ -82,54 +99,60 @@ function baseMap(){
  // キリンビール取手工場: large plant grounds north-east, long sheds N-S
  for(y=1;y<9;y++)for(x=40;x<48;x++)set(x,y,"plaza",true);
  [[41,2],[42,2],[44,2],[45,2],[41,4],[42,4],[44,4],[45,4],[41,6],[44,6],[46,3],[46,5]]
-  .forEach(function(p){build(p[0],p[1],"I",4,"kirin","キリンビール取手工場");});
+  .forEach(function(p){build(p[0],p[1],"I",4,"kirin","キリンビール取手工場",-12);});
  road(39,5);for(y=5;y<20;y++)road(39,y);for(x=32;x<40;x++)road(x,9);
- // station: long building west of the rotary; east exit is the southern part
- for(y=2;y<10;y++)set(2+DX,y+DY,"plaza",true);
- for(y=3;y<9;y++)build(2+DX,y+DY,"C",3,"station",y===6?"取手駅 東口":"取手駅東口駅舎");
- // 東口ロータリー east of the exit: taxi north, bus 1-4 south, dolphin by bus stop 1
- for(y=4;y<8;y++)for(x=3;x<6;x++)set(x+DX,y+DY,"plaza",true);
- set(4+DX,5+DY,"park",true);set(4+DX,6+DY,"park",true);
- build(3+DX,6+DY,"C",1,"dolphin","シュプリンゲン（イルカの像）");
- // 雁耕坂: slope climbing north from the rotary
- for(y=1;y<4;y++)for(x=4;x<7;x++)if(x-4>=3-y)set(x+DX,y+DY,"slope",true);
- road(5+DX,3+DY);road(5+DX,2+DY);road(6+DX,1+DY);
+ // station: long axis SSW-NNE along the Joban curve (rot=22). West exit
+ // (Atre) on the north-west side, east exit at the southern end, south-east
+ // side -- diagonal opposite, as in reality. Rotary south-east of the east
+ // exit, elongated parallel to the station; shops along its east street.
+ build(26,23,"C",3,"station","取手駅 西口",22);
+ build(27,24,"C",3,"station","取手駅東口駅舎",22);
+ build(26,26,"C",3,"station","取手駅東口駅舎",22);
+ build(25,28,"C",3,"station","取手駅 東口",22);
+ [[27,27],[28,27],[27,28],[28,28],[28,29],[29,28]].forEach(function(p){
+  set(p[0],p[1],"plaza",true);});
+ set(28,28,"park",true); /* planted island */
+ build(27,26,"C",1,"dolphin","シュプリンゲン（イルカの像）",22);
+ // 雁耕坂: slope climbing north-east from the rotary
+ [[30,24],[31,23],[31,24]].forEach(function(p){set(p[0],p[1],"slope",true);});
+ road(29,24);road(30,23);road(31,22);
  // 県道269号 south from the rotary to 県道11号 east-west
- for(y=8;y<14;y++)road(6+DX,y+DY);
- for(x=6;x<24;x++)road(x+DX,13+DY);
+ for(y=30;y<34;y++)road(28,y);
+ for(x=28;x<48;x++)road(x,33);
  // 芸大通り south-east diagonal, さくら坂 cherries
- [[7,7],[8,8],[9,8],[10,9],[11,9],[12,10],[13,10],[14,11],[15,11],[16,12],[17,12],[18,13]]
-  .forEach(function(p){road(p[0]+DX,p[1]+DY);});
- [[8,7],[10,8],[12,9],[14,10],[16,11],[18,12]].forEach(function(p){
-   var a=tile(p[0]+DX,p[1]+DY);if(a&&a.t==="grass"){a.tree=2;a.b=null;a.zone=null;}});
- // 大師通り north-south, curving east at the south end
- for(y=6;y<14;y++)road(8+DX,y+DY);
- [[9,14],[10,14],[11,15],[12,15],[13,16]].forEach(function(p){road(p[0]+DX,p[1]+DY);});
+ [[33,29],[34,30],[35,30],[36,31],[37,31],[38,32],[39,32],[40,33]]
+  .forEach(function(p){road(p[0],p[1]);});
+ [[34,29],[36,30],[38,31]].forEach(function(p){
+   var a=tile(p[0],p[1]);if(a&&a.t==="grass"){a.tree=2;a.b=null;a.zone=null;}});
+ // 大師通り north-south east of the shop row, curving east at the south end
+ for(y=31;y<35;y++)road(32,y);
+ [[33,35],[34,35],[35,36]].forEach(function(p){road(p[0],p[1]);});
  // east-west road to 井野団地 (bus route via 台宿坂上), south front of danchi
- for(x=7;x<26;x++)road(x+DX,5+DY);
- for(y=2;y<6;y++)road(25+DX,y+DY);
- [11,15,19].forEach(function(rx){for(y=6;y<13;y++)road(rx+DX,y+DY);});
- for(x=10;x<24;x++)road(x+DX,9+DY);
+ for(x=28;x<48;x++)road(x,25);
+ for(y=22;y<26;y++)road(47,y);
+ [35,39,43].forEach(function(rx){for(y=26;y<33;y++)road(rx,y);});
+ for(x=34;x<46;x++)road(x,29);
  // 長禅寺 on its hill + 大師公園
- [[4,10],[5,10],[4,11],[5,11]].forEach(function(p){
-  set(p[0]+DX,p[1]+DY,"park",true);tile(p[0]+DX,p[1]+DY).tree=2;});
- build(4+DX,10+DY,"C",2,"temple","長禅寺");
- build(5+DX,8+DY,"C",3,"bank","常陽銀行 取手支店");
- // 駅前ロータリー東側の店並び (v5.30)
- build(7+DX,7+DY,"C",2,"conveni","ローソン 取手駅東口バスターミナル");
- build(7+DX,8+DY,"C",2,"matsuya","松屋・松のや 取手店");
- build(7+DX,9+DY,"C",2,"hidakaya","日高屋 取手東口店");
- build(7+DX,10+DY,"C",2,"bamiyan","バーミヤン 取手駅東口店");
- build(7+DX,11+DY,"C",2,"izakaya","居酒屋 さつま本店");
- build(7+DX,12+DY,"C",1,"mosh","MOSH＆TACOS");
- build(9+DX,8+DY,"C",1,"shinroku","新六");
- build(9+DX,10+DY,"C",2,null,"食堂");
- build(9+DX,12+DY,"C",1,null,"商店");
+ [[26,32],[27,32],[26,33],[27,33]].forEach(function(p){
+  set(p[0],p[1],"park",true);tile(p[0],p[1]).tree=2;});
+ build(27,32,"C",2,"temple","長禅寺",15);
+ build(32,30,"C",3,"bank","常陽銀行 取手支店",22);
+ // 駅前ロータリー東側の店並び: row parallel to the station (rot=22),
+ // stepping south-west as it goes south, like the real street
+ build(31,26,"C",2,"conveni","ローソン 取手駅東口バスターミナル",22);
+ build(31,27,"C",2,"matsuya","松屋・松のや 取手店",22);
+ build(31,28,"C",2,"hidakaya","日高屋 取手東口店",22);
+ build(30,29,"C",2,"bamiyan","バーミヤン 取手駅東口店",22);
+ build(30,30,"C",2,"izakaya","居酒屋 さつま本店",22);
+ build(29,31,"C",1,"mosh","MOSH＆TACOS",22);
+ build(33,28,"C",1,"shinroku","新六",10);
+ build(33,30,"C",2,null,"食堂",10);
+ build(33,32,"C",1,null,"商店",-10);
  // 井野団地: 5-storey UR slabs east of the station (home mark in the photo)
- for(x=21;x<25;x++){build(x+DX,1+DY,"R",5,"danchi","井野団地 "+(x-20)+"号棟");
-   build(x+DX,3+DY,"R",5,"danchi","井野団地 "+(x-16)+"号棟");}
+ for(x=21;x<25;x++){build(x+DX,1+DY,"R",5,"danchi","井野団地 "+(x-20)+"号棟",6);
+   build(x+DX,3+DY,"R",5,"danchi","井野団地 "+(x-16)+"号棟",6);}
  // 越後屋 south-west of the danchi, 台宿 district to the south
- build(39,29,"C",2,"echigoya","越後屋");
+ build(39,29,"C",2,"echigoya","越後屋",-10);
  for(x=30;x<48;x++)road(x,30);
  for(y=26;y<38;y++){road(34,y);road(42,y);}
  for(x=28;x<50;x++)road(x,35);
@@ -142,21 +165,23 @@ function baseMap(){
   [12,11,"R",2],[14,12,"C",1],[17,10,"R",1],[19,11,"R",3],[21,10,"C",2],
   [10,15,"R",1],[14,15,"C",2],[17,15,"R",2],[20,15,"R",1],[22,14,"C",1],
   [9,16,"R",1],[11,17,"R",2]];
- pre.forEach(function(p){build(p[0]+DX,p[1]+DY,p[2],p[3]);});
+ pre.forEach(function(p){var a=tile(p[0]+DX,p[1]+DY);
+  if(a&&a.t==="grass"&&!a.b&&!a.fixed)build(p[0]+DX,p[1]+DY,p[2],p[3]);});
  var west=[[4,20,"R",2],[8,20,"R",1],[13,19,"R",2],[4,24,"R",1],[8,25,"C",1],
   [13,24,"R",2],[4,29,"R",2],[8,30,"R",1],[13,29,"R",1],[18,27,"R",2],
   [18,32,"R",1],[8,34,"R",1],[13,34,"C",1],[32,27,"R",2],[36,27,"R",1],
   [45,27,"R",2],[32,32,"R",1],[37,33,"R",2],[45,32,"R",1],[36,37,"R",1],
   [44,37,"R",2],[30,12,"R",1],[34,13,"C",1],[36,16,"R",2],[48,24,"R",2],
   [50,28,"R",1],[50,33,"C",1]];
- west.forEach(function(p){build(p[0],p[1],p[2],p[3]);});
+ west.forEach(function(p){var a=tile(p[0],p[1]);
+  if(a&&a.t==="grass"&&!a.b&&!a.fixed)build(p[0],p[1],p[2],p[3]);});
  [[12,7],[16,8],[20,12],[24,9]].forEach(function(p){
   set(p[0]+DX,p[1]+DY,"park");tile(p[0]+DX,p[1]+DY).tree=1;});
  funds=2000;year=2026;month=4;
 }
 function save(){
  try{localStorage.setItem(KEY,JSON.stringify({funds:funds,year:year,month:month,
-  tiles:tiles.map(function(a){return [a.t,a.zone,a.b?[a.b.kind,a.b.level,a.b.seed,a.b.special,a.b.name]:null,a.tree,a.fixed?1:0];})}));}catch(e){}
+  tiles:tiles.map(function(a){return [a.t,a.zone,a.b?[a.b.kind,a.b.level,a.b.seed,a.b.special,a.b.name,a.b.rot||0]:null,a.tree,a.fixed?1:0];})}));}catch(e){}
 }
 function parseSave(k){
  try{var s=JSON.parse(localStorage.getItem(k)||"null");
@@ -167,7 +192,7 @@ function load(){
  var s=parseSave(KEY);
  if(s){
   tiles=s.tiles.map(function(a){return {t:a[0],zone:a[1],
-   b:a[2]?{kind:a[2][0],level:a[2][1],seed:a[2][2],special:a[2][3],name:a[2][4],grow:1}:null,
+   b:a[2]?{kind:a[2][0],level:a[2][1],seed:a[2][2],special:a[2][3],name:a[2][4],rot:a[2][5]||0,grow:1}:null,
    tree:a[3]||0,fixed:!!a[4]};});
   funds=s.funds;year=s.year;month=s.month;return true;
  }
@@ -191,18 +216,19 @@ function load(){
     return;
    }
    if(a[2]&&!a[2][3]){t.zone=a[1]||a[2][0];
-    t.b={kind:a[2][0],level:a[2][1],seed:a[2][2],special:null,name:a[2][4],grow:1};t.tree=0;}
+    t.b={kind:a[2][0],level:a[2][1],seed:a[2][2],special:null,name:a[2][4],rot:a[2][5]==null?districtRot(i%W,Math.floor(i/W)):a[2][5],grow:1};t.tree=0;}
    else if(a[1]&&!a[2]){t.zone=a[1];t.tree=0;}
   });
   displaced.forEach(function(a){
-   var best=null,bd=1e9;
+   var best=null,bd=1e9,bx=0,by=0;
    tiles.forEach(function(t,i){
     if(t.fixed||t.t!=="grass"||t.b||t.zone)return;
     var d=Math.abs((i%W)-(14+DX))+Math.abs(Math.floor(i/W)-(10+DY));
-    if(d<bd){bd=d;best=t;}
+    if(d<bd){bd=d;best=t;bx=i%W;by=Math.floor(i/W);}
    });
    if(best){best.zone=a[1]||a[2][0];
-    best.b={kind:a[2][0],level:a[2][1],seed:a[2][2],special:null,name:a[2][4],grow:1};
+    best.b={kind:a[2][0],level:a[2][1],seed:a[2][2],special:null,name:a[2][4],
+     rot:a[2][5]==null?districtRot(bx,by):a[2][5],grow:1};
     best.tree=0;}
   });
   funds=old.funds;year=old.year;month=old.month;save();return true;
@@ -243,7 +269,7 @@ function tickMonth(){
   if(a.zone&&!a.b&&a.t==="grass"&&nearRoad(x,y)){
    var d=demand[a.zone];
    if(d>-20&&rnd()<0.10+d*0.0022){
-    a.b=mkBuilding(a.zone,1);a.b.grow=0.05;a.tree=0;
+    a.b=mkBuilding(a.zone,1,null,null,districtRot(x,y));a.b.grow=0.05;a.tree=0;
     msg=a.b.name+"が建ち始めた（"+x+","+y+"）";
    }
   }else if(a.b&&!a.b.special&&a.b.grow>=1){
@@ -342,6 +368,9 @@ function TW(){return viewMode==="top"?56*cam.zoom:64*cam.zoom;}
 function TH(){return viewMode==="top"?56*cam.zoom:32*cam.zoom;}
 function proj(x,y,z){
  x+=projOX;y+=projOY;
+ if(projRot){var dx=x-projPivotX,dy=y-projPivotY,
+   co=Math.cos(projRot),si=Math.sin(projRot);
+  x=projPivotX+dx*co-dy*si;y=projPivotY+dx*si+dy*co;}
  if(viewMode==="top")return [cam.ox+x*TW(),cam.oy+y*TH()];
  return [cam.ox+(x-y)*TW()/2,cam.oy+(x+y)*TH()/2-(z||0)*cam.zoom];
 }
@@ -376,17 +405,17 @@ function elevAt(x,y){
  if(x>=39&&x<49&&y<10)return 30;       // キリン工場の台地 (north-east)
  if(x<14&&y>18&&y<36)return 20;        // 白山・新町の丘 (west)
  x-=DX;y-=DY;                          // station-front hills keep their shape
- if(x<2.25&&y<15)return 11;            // 常磐線 cutting / station level
+ if(x<3.5&&y<15)return 11;             // 常磐線 cutting / station level
  var e=9;
  e+=smooth01((11-y)/11)*13;            // rises to the northern plateau
  e+=smooth01((x-7)/15)*8;              // rises east toward 井野台
  e+=smooth01((x-13)/8)*smooth01((8-y)/8)*13; // 井野団地 plateau (NE, high)
  e-=smooth01((x-10)/5)*(1-smooth01((x-17)/5))*smooth01((y-5)/6)*5; // valley dip
  // 長禅寺の丘: isolated wooded hill, steep sides, flat-ish top
- var dx=(x-4.6)/2.3,dy=(y-10.6)/2.0;
+ var dx=(x-5.0)/2.3,dy=(y-12.0)/2.0;
  e+=21*Math.exp(-(dx*dx+dy*dy));
  // 雁耕坂 ridge climbing NE from the rotary to 取手一高/台宿
- var gx=(x-5.6)/2.6,gy=(y-1.8)/2.4;
+ var gx=(x-8.0)/2.6,gy=(y-3.0)/2.4;
  e+=10*Math.exp(-(gx*gx+gy*gy));
  // さくら坂: gentle rise along 芸大通り heading east-south-east
  e+=smooth01((x-7)/9)*smooth01((y-5)/7)*6;
@@ -434,6 +463,34 @@ function drawTree(x,y,kind,s){
   ctx.fillStyle=cols[i%3];ctx.beginPath();
   ctx.arc(p[0]+o[0]*s,p[1]+o[1]*s,o[2]*s,0,7);ctx.fill();});
 }
+/* Rotated footprint box (v5.32): corners in grid coords, width axis u and
+   depth axis v rotated by rot degrees, so buildings can face their street
+   instead of every building sitting axis-aligned on the grid. */
+function rotAxes(rot){var a=(rot||0)*Math.PI/180;
+ return {u:[Math.cos(a),Math.sin(a)],v:[-Math.sin(a),Math.cos(a)]};}
+function localPt(cx,cy,lx,ly,rot){var ax=rotAxes(rot);
+ return [cx+lx*ax.u[0]+ly*ax.v[0],cy+lx*ax.u[1]+ly*ax.v[1]];}
+function boxRot(cx,cy,w,d,rot,h,colors,baseZ){
+ var bz=baseZ||0,ax=rotAxes(rot);
+ var local=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]];
+ var grid=local.map(function(q){return localPt(cx,cy,q[0],q[1],rot);});
+ var top=grid.map(function(q){return proj(q[0],q[1],bz+h);});
+ var bot=grid.map(function(q){return proj(q[0],q[1],bz);});
+ if(viewMode==="top"){
+  poly(top,colors[2],"rgba(0,0,0,.35)");
+ }else{
+  var normals=[[-ax.v[0],-ax.v[1]],ax.u,ax.v,[-ax.u[0],-ax.u[1]]];
+  for(var i=0;i<4;i++){
+   var n=normals[i],dot=n[0]*0.707+n[1]*0.707;
+   if(dot<=0.03)continue; /* face away from viewer */
+   var j=(i+1)%4;
+   poly([top[i],top[j],bot[j],bot[i]],shade(colors[1],0.68+0.42*dot));
+  }
+  poly(top,colors[2]);
+ }
+ return {A:top[0],B:top[1],C:top[2],D:top[3],
+         A0:bot[0],B0:bot[1],C0:bot[2],D0:bot[3],grid:grid};
+}
 function drawBuilding(x,y,a){
  var b=a.b;if(!b)return;
  var z=cam.zoom,grow=b.grow==null?1:b.grow;
@@ -452,18 +509,26 @@ function drawBuilding(x,y,a){
  if(b.special==="kirin")baseH=54;
  if(b.special==="dolphin"){drawDolphin(x,y);return;}
  var h=baseH*(0.9+((s>>4)%20)/100)*grow;
- var inset=b.special==="danchi"||b.special==="station"||b.special==="kirin"?0.03:0.13;
  var bz=elevAt(x+0.5,y+0.5);
- var f=boxIso(x,y,1,1,h,[shade(pal[0],1),shade(pal[1],1),shade(pal[2],1)],inset,bz);
- var D0=proj(x+inset,y+1-inset,bz),C0=proj(x+1-inset,y+1-inset,bz),B0=proj(x+1-inset,y+inset,bz);
- var rows=Math.max(1,Math.round(h/15)),cols=b.special==="danchi"?4:3;
+ /* footprint + orientation per building (v5.32): station/kirin long sheds,
+    danchi long east-west slabs, shops parallel to the station street */
+ var fp={station:[0.95,1.9],danchi:[1.75,0.58],kirin:[0.9,1.75],
+   nishitoride:[1.4,0.8],temple:[0.9,0.9]}[b.special]||
+   (b.special?[0.92,0.98]:[0.86,0.72]);
+ var f=boxRot(x+0.5,y+0.5,fp[0],fp[1],b.rot||0,h,
+   [shade(pal[0],1),shade(pal[1],1),shade(pal[2],1)],bz);
+ var D0=f.D0,C0=f.C0,B0=f.B0;
+ var rows=Math.max(1,Math.round(h/15)),
+     cols=b.special==="danchi"?6:(b.special==="station"?2:3);
  if(grow>0.55&&viewMode!=="top"){
   windowsOn(D0,C0,h*z,rows,cols,s);
   windowsOn(C0,B0,h*z,rows,2,s>>5);
  }
  if(b.kind==="R"&&b.level<=2&&!b.special&&viewMode!=="top"){
   // gable roof
-  var ridge1=proj(x+0.13,y+0.5,bz+h+9*grow),ridge2=proj(x+0.87,y+0.5,bz+h+9*grow);
+  var rp1=localPt(x+0.5,y+0.5,-0.37,0,b.rot||0),
+      rp2=localPt(x+0.5,y+0.5,0.37,0,b.rot||0);
+  var ridge1=proj(rp1[0],rp1[1],bz+h+9*grow),ridge2=proj(rp2[0],rp2[1],bz+h+9*grow);
   poly([f.D,f.C,ridge2,ridge1],shade(pal[2],0.82));
   poly([f.B,f.C,ridge2],shade(pal[2],1.05));
  }
@@ -477,14 +542,17 @@ function drawBuilding(x,y,a){
  }
  if(b.kind==="C"&&grow>0.7&&viewMode!=="top"){
   // awning + sign board on south face
-  var aw1=proj(x+0.08,y+0.98,bz+13*grow),aw2=proj(x+0.92,y+0.98,bz+13*grow),
-      aw3=proj(x+0.92,y+0.82,bz+17*grow),aw4=proj(x+0.08,y+0.82,bz+17*grow);
+  var awp=[[-0.42,0.55],[0.42,0.55],[0.42,0.38],[-0.42,0.38]].map(function(q){
+    return localPt(x+0.5,y+0.5,q[0],q[1],b.rot||0);});
+  var aw1=proj(awp[0][0],awp[0][1],bz+13*grow),aw2=proj(awp[1][0],awp[1][1],bz+13*grow),
+      aw3=proj(awp[2][0],awp[2][1],bz+17*grow),aw4=proj(awp[3][0],awp[3][1],bz+17*grow);
   poly([aw1,aw2,aw3,aw4],{izakaya:"#8a2e2e",conveni:"#2e6fd8",matsuya:"#e8b81c",
     hidakaya:"#c0392b",bamiyan:"#e88aa0",shinroku:"#4a3a2a",mosh:"#2a6a6a"}[b.special]||"#3a6a4a");
  }
  if(b.kind==="I"&&grow>0.7&&viewMode!=="top"){
-  var ch=boxIso(x+0.68,y+0.15,0.18,0.18,h+18*grow,
-    ["#7a6a5a","#9a8a76","#5a4f42"],0.02,bz);
+  var chp=localPt(x+0.5,y+0.5,0.25,-0.45,b.rot||0);
+  var ch=boxRot(chp[0],chp[1],0.18,0.18,b.rot||0,h+18*grow,
+    ["#7a6a5a","#9a8a76","#5a4f42"],bz);
   ctx.fillStyle="rgba(230,230,230,.75)";
   var t=performance.now()/900;
   for(var i=0;i<3;i++){ctx.beginPath();
@@ -503,8 +571,9 @@ function drawBuilding(x,y,a){
    conveni:"ローソン",bank:"常陽銀行",temple:"長禅寺",matsuya:"松屋・松のや",
    hidakaya:"日高屋",bamiyan:"バーミヤン",shinroku:"新六",mosh:"MOSH＆TACOS",
    kirin:"キリンビール取手工場",nishitoride:"西取手駅",echigoya:"越後屋"}[b.special];
+  if(b.special==="station")label=b.name;
   var show=(b.special!=="station"&&b.special!=="danchi"&&b.special!=="kirin")||
-   (b.special==="station"&&/東口$/.test(b.name))||
+   (b.special==="station"&&/(東口|西口)$/.test(b.name))||
    (b.special==="kirin"&&x===44&&y===4);
   if(label&&show)drawLabel(x+0.5,y+0.5,bz+h+14,label);
  }
@@ -693,8 +762,14 @@ function drawTile(x,y){
    tactile paving. Shop row east of the rotary is in baseMap. */
 function drawStationFront(){
  if(cam.zoom<0.42)return;
- projOX=DX;projOY=DY; /* detail coords are station-local (pre-v5.31 layout) */
- try{drawStationFrontInner();}finally{projOX=0;projOY=0;}
+ /* v5.32: detail coords are station-local; the whole frame is rotated
+    +22 degrees around the rotary centre (28.3,28.0) so the rotary loop,
+    bus bays, taxi rank and canopy run SSW-NNE parallel to the station,
+    instead of due north-south. */
+ projOX=DX+1.8;projOY=DY+2.1;
+ projRot=22*Math.PI/180;projPivotX=28.3;projPivotY=28.0;
+ try{drawStationFrontInner();}
+ finally{projOX=0;projOY=0;projRot=0;}
 }
 function drawStationFrontInner(){
  var z=cam.zoom;
@@ -711,7 +786,7 @@ function drawStationFrontInner(){
   var p=P(x,y,dz);ctx.fillStyle=color||"#f2ead8";
   ctx.font=Math.max(8,(size||11)*z)+"px DotGothic16,sans-serif";
   ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(str,p[0],p[1]);}
- // rotary loop: asphalt ring around the planted island (elongated N-S)
+ // rotary loop: asphalt ring around the planted island (elongated SSW-NNE)
  poly(ring(4.5,5.9,1.55,1.85,1.0),"#4c4f55");
  poly(ring(4.5,5.9,1.55,1.85,1.05),null,"#d8d2b8");
  poly(ring(4.5,5.9,0.92,1.18,1.5),"#7fae5e");
@@ -889,14 +964,14 @@ function drawCity(dt){
  drawStationFront();
  drawCars(dt);drawTrain(dt);
  if(cam.zoom>0.32){
-  drawLabel(13.5+DX,10.2+DY,elevAt(13.5+DX,10.2+DY)+6,"芸大通り");
-  drawLabel(11.5+DX,9.2+DY,elevAt(11.5+DX,9.2+DY)+10,"さくら坂");
-  drawLabel(8.5+DX,11.5+DY,elevAt(8.5+DX,11.5+DY)+6,"大師通り");
-  drawLabel(5.5+DX,2.2+DY,elevAt(5.5+DX,2.2+DY)+16,"雁耕坂");
+  drawLabel(36.5,30.2,elevAt(36.5,30.2)+6,"芸大通り");
+  drawLabel(34.5,29.2,elevAt(34.5,29.2)+10,"さくら坂");
+  drawLabel(32.5,32.5,elevAt(32.5,32.5)+6,"大師通り");
+  drawLabel(30.5,22.6,elevAt(30.5,22.6)+16,"雁耕坂");
   drawLabel(17.5+DX,5.2+DY,elevAt(17.5+DX,5.2+DY)+12,"台宿坂上");
   drawLabel(22.5+DX,2.2+DY,elevAt(22.5+DX,2.2+DY)+34,"井野団地");
-  drawLabel(4.6+DX,10.6+DY,elevAt(4.6+DX,10.6+DY)+42,"長禅寺の丘");
-  drawLabel(4.5+DX,4.2+DY,elevAt(4.5+DX,4.2+DY)+8,"東口ロータリー");
+  drawLabel(27.5,32.6,elevAt(27.5,32.6)+42,"長禅寺の丘");
+  drawLabel(28.3,26.0,elevAt(28.3,26.0)+8,"東口ロータリー");
   drawLabel(43.5,4.5,60,"キリンビール取手工場");
   drawLabel(3.5,16.2,40,"西取手");
   drawLabel(7.5,24.5,36,"白山");
