@@ -459,7 +459,35 @@ function boxRot(cx,cy,w,d,rot,h,colors,baseZ){
  return {A:top[0],B:top[1],C:top[2],D:top[3],
          A0:bot[0],B0:bot[1],C0:bot[2],D0:bot[3],grid:grid};
 }
+/* v5.47: buildings Godzilla touched topple (visual only).
+   Saved town data is untouched; rubble stands back up after
+   he leaves (see gzPhysics). */
 function drawBuilding(x,y,a){
+ var hit=(typeof gzHit!=="undefined")?gzHit[x+","+y]:null;
+ if(!hit){drawBuildingRaw(x,y,a);return;}
+ var p=Math.min(1,hit.t/1.5),e=p*p*(3-2*p);
+ var bz=elevAt(x+0.5,y+0.5),base=proj(x+0.5,y+0.5,bz);
+ if(p<1){
+  ctx.save();
+  ctx.translate(base[0]+hit.dx*TW()*0.55*e,base[1]+hit.dy*TH()*0.55*e);
+  ctx.rotate((hit.dx>=0?1:-1)*0.42*e);
+  ctx.scale(1,1-0.62*e*e);
+  ctx.translate(-base[0],-base[1]);
+  drawBuildingRaw(x,y,a);
+  ctx.restore();
+ }
+ /* rubble pile: broken slabs at odd angles */
+ var s=hit.seed;
+ var cols=["#7d7a72","#655c4e","#94876f","#57504a"];
+ for(var i=0;i<5;i++){
+  var ox=((s>>(i*3))%7-3)*0.11+hit.dx*0.22*e,
+      oy=((s>>(i*3+1))%7-3)*0.11+hit.dy*0.22*e;
+  boxRot(x+0.5+ox,y+0.5+oy,0.55-((s>>i)%3)*0.12,0.42,
+   ((s>>(i*2))%70)-35,5+((s>>(i*4))%9),
+   [cols[i%4],cols[(i+1)%4],cols[(i+2)%4]],bz);
+ }
+}
+function drawBuildingRaw(x,y,a){
  var b=a.b;if(!b)return;
  var z=cam.zoom,grow=b.grow==null?1:b.grow;
  var s=b.seed;
@@ -916,66 +944,29 @@ function drawTrain(dt){
   ctx.restore();
  }
 }
-/* v5.41 (Shoma 2026-12-15 00:01): Godzilla walks Toride.
-   Big dot-picture sprite, limited palette, shaded like the rest
-   of the map. It only walks -- it breaks nothing; the screen is
-   a reproduction of his neighbourhood. Slow wander between
-   waypoints, pauses, facing flips with heading, legs step. */
-var GZ_ROWS=[
-"............................#####...",
-"...........................#BBBBB#..",
-"..........................#BLBBBB##.",
-"..........................#BBBEBBB#.",
-".........................#BBBBBBBB#.",
-"...................P.....#BBTMTMTM#.",
-"..................PPP....#BBBB####..",
-"...........P.....PPPPP..#BBBB#......",
-"..........PPP...PPBBBPP#BBBB#.......",
-".....P...PPPPP.PBBBBBBBBBBB#........",
-"....PPP.PBBBBBPBBBBBBBBBBB#.........",
-"...PPBBPBBBBBBBBBBBBBBBB#...........",
-"..PBBBBBBBBBBBBLLBBBBBB#............",
-".#BBBBBBBBBBBBLLLLBBBWW#............",
-"#BBBBBBBBBBBBLLLLBBWWWW#............",
-"#BBBBBBBBBBBLLLLBWWWWWW#............",
-".#BBBBBBBBBLLLLBWWWWWB#.............",
-"..#BBBBBBBLLLLBWWWW#BB#.............",
-"...#BBBBBBLBBBWWWW#.#B#.............",
-"....#BBBBBBBBBWWW#..##..............",
-".....#BBBBBBBBBWW#..................",
-"......#BBBBBBBBB#...................",
-".......#BBBBBBBB#...................",
-".......#BBB##BBB#...................",
-".......#BB#..#BB#...................",
-"......#BBB#...#BBB#.................",
-"......#BB#.....#BB#.................",
-".....#BBB#......#BBB#...............",
-"....#BBBB#.......#BBBB#.............",
-"...#####..........#####............."];
-var GZ_LEGS2=[
-".......#BBB##BBB#...................",
-"......#BBB#...#BB#..................",
-".....#BBB#.....#BBB#................",
-"....#BB#........#BB#................",
-"...#BBB#.........#BBB#..............",
-"..#BBBB#..........#BBBB#............",
-".#####.............#####............"];
-var GZ_PAL={"#":"#1c2420",B:"#3d5a4a",L:"#6d8a72",P:"#d8d8c8",
- W:"#b8b090",E:"#e8d84a",T:"#f0f0e6",M:"#5a2020"};
-var gz={x:-6,y:34.5,wi:0,wait:0,phase:0,ang:0,flip:false,
- mode:"absent",nextIn:10,roarAt:0,themeOn:false};
-/* Test (Shoma 2026-12-15 00:04): first appearance 10s after
-   opening SimCity. After that, every few minutes at random.
-   Flow: distant roar -> walks in from outside the map ->
-   theme + BGM duck when near -> crosses town -> leaves ->
-   BGM returns. Audio lives only in Drive (1954 roar via
-   Wikizilla, 1954 main theme sample via Wikipedia; rights
-   ambiguous, no paid source), fetched through the relay and
-   played through the same muffled era chain. */
+/* v5.47 (Shoma 2026-12-15 01:03): Godzilla rebuilt in 3D.
+   The v5.41 flat sprite that slid across town is abolished.
+   He is now built from shaded low-poly boxes in map space --
+   1954 shape: upright body, thick tail dragging, maple-leaf
+   dorsal fins in three rows, short arms, heavy legs that
+   actually step (thigh/shin/foot, feet plant with dust,
+   footprints and a screen shake). He is the symbol of
+   destruction: buildings he touches topple with debris
+   physics (chunks fly, bounce, settle), dust clouds and a
+   crash. The destruction is visual only -- saved town data
+   is never touched, and the town stands back up after he
+   leaves. Roar stops the BGM outright; his theme takes over.
+   Footsteps/crashes are real samples (Kenney CC0 impacts +
+   gravel steps, pitched down heavy), never synthesised. */
+var gz={x:-6,y:34.5,wi:0,phase:0,hx:1,hy:0,stepSide:-1,lastStep:0,
+ mode:"absent",nextIn:10,roarAt:0,themeOn:false,bgmStopped:false,
+ shake:0,roll:0};
 var GZ_WAY=[[20.5,33.5],[24.5,31.5],[28.5,28.5],[31.5,26.5],
  [36.5,25.5],[41.5,24.5],[44.5,21.5],[47.5,17.5],[52.5,13.5],
  [58.5,10.5],[64,8]];
+var gzHit={},gzDebris=[],gzDust=[],gzPrints=[];
 var gzAudio={ctx:null,roar:null,theme:null,roarGain:null,themeGain:null,
+ stepBuf:null,crashBuf:null,stepB64:null,crashB64:null,
  loading:false,loaded:false};
 function gzLoadAudio(){
  if(gzAudio.loaded||gzAudio.loading)return;
@@ -1002,14 +993,34 @@ function gzLoadAudio(){
    .then(function(b){return URL.createObjectURL(b);});
  }
  Promise.all([get("damplow-godzilla-roar.json","damplow.gzRoarB64"),
-              get("damplow-godzilla-theme.json","damplow.gzThemeB64")])
- .then(function(bs){return Promise.all([toUrl(bs[0]),toUrl(bs[1])]);})
- .then(function(urls){
+              get("damplow-godzilla-theme.json","damplow.gzThemeB64"),
+              get("damplow-godzilla-step.json","damplow.gzStepB64")
+               .catch(function(){return null;}),
+              get("damplow-godzilla-crash.json","damplow.gzCrashB64")
+               .catch(function(){return null;})])
+ .then(function(bs){
+  gzAudio.stepB64=bs[2];gzAudio.crashB64=bs[3];
+  return Promise.all([toUrl(bs[0]),toUrl(bs[1])]);
+ }).then(function(urls){
   gzAudio.roar=new Audio(urls[0]);gzAudio.roar.preload="auto";
   gzAudio.theme=new Audio(urls[1]);gzAudio.theme.preload="auto";
   gzAudio.theme.loop=true;
   gzAudio.loaded=true;gzAudio.loading=false;
+  gzDecodeBufs();
  }).catch(function(){gzAudio.loading=false;});
+}
+function gzDecodeBufs(){
+ if(!gzAudio.ctx||gzAudio.ctx.state!=="running")return;
+ [["stepB64","stepBuf"],["crashB64","crashBuf"]].forEach(function(pr){
+  if(!gzAudio[pr[0]]||gzAudio[pr[1]])return;
+  try{
+   var bin=atob(gzAudio[pr[0]]),buf=new ArrayBuffer(bin.length),
+       u8=new Uint8Array(buf);
+   for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+   gzAudio.ctx.decodeAudioData(buf,function(b){gzAudio[pr[1]]=b;},
+    function(){});
+  }catch(e){}
+ });
 }
 function gzEnsureCtx(){
  /* Called from openSimCity (a tap) so iOS lets it run. */
@@ -1025,6 +1036,7 @@ function gzEnsureCtx(){
    gzAudio.eraInput=era.input;
   }
   if(gzAudio.ctx&&gzAudio.ctx.state!=="running")gzAudio.ctx.resume();
+  gzDecodeBufs();
  }catch(e){}
 }
 function gzRoute(el,gain){
@@ -1039,7 +1051,24 @@ function gzSetVol(el,gain,v){
  if(el&&gzRoute(el,gain)&&gain)gain.gain.value=v;
  else if(el)el.volume=v;
 }
+function gzPlayBuf(buf,vol,rate){
+ if(!buf||!gzAudio.ctx||gzAudio.ctx.state!=="running")return;
+ try{
+  var src=gzAudio.ctx.createBufferSource();src.buffer=buf;
+  src.playbackRate.value=rate||1;
+  var g=gzAudio.ctx.createGain();g.gain.value=Math.min(1,vol);
+  src.connect(g);g.connect(gzAudio.eraInput||gzAudio.ctx.destination);
+  src.start();
+ }catch(e){}
+}
+function gzBgmStop(on){
+ if(on===gz.bgmStopped)return;
+ gz.bgmStopped=on;
+ if(window.HVBGM&&HVBGM.duckForGodzilla)HVBGM.duckForGodzilla(on);
+}
 function gzRoar(vol){
+ /* Shoma 01:02: when the roar sounds, BGM stops; the theme follows. */
+ gzBgmStop(true);
  if(!gzAudio.roar)return;
  gzEnsureCtx();
  try{gzAudio.roar.currentTime=0;}catch(e){}
@@ -1049,7 +1078,7 @@ function gzRoar(vol){
 function gzTheme(on){
  if(on===gz.themeOn)return;
  gz.themeOn=on;
- if(window.HVBGM&&HVBGM.duckForGodzilla)HVBGM.duckForGodzilla(on);
+ if(on)gzBgmStop(true);
  if(!gzAudio.theme)return;
  gzEnsureCtx();
  if(on){
@@ -1061,14 +1090,96 @@ function gzTheme(on){
  }
 }
 function gzStopAudio(){
- /* Leftover check: leaving/closing leaves no sound behind. */
+ /* Leftover check: leaving/closing leaves no sound behind,
+    and the BGM comes back. */
  if(gzAudio.roar){gzAudio.roar.pause();try{gzAudio.roar.currentTime=0;}catch(e){}}
  if(gzAudio.theme){gzAudio.theme.pause();try{gzAudio.theme.currentTime=0;}catch(e){}}
- gzAudio.themeFade=null;
- if(gz.themeOn){gz.themeOn=false;
-  if(window.HVBGM&&HVBGM.duckForGodzilla)HVBGM.duckForGodzilla(false);}
+ gzAudio.themeFade=null;gz.themeOn=false;
+ gzBgmStop(false);
+}
+/* ---------- destruction (visual only, never saved) ---------- */
+function gzScreenVol(x,y){
+ var p=proj(x,y,elevAt(x,y));
+ var dx=Math.max(0,Math.max(-p[0],p[0]-viewW)),
+     dy=Math.max(0,Math.max(-p[1],p[1]-viewH));
+ var d=Math.hypot(dx,dy);
+ return Math.max(0.12,1-d/420);
+}
+function gzSpawnDebris(x,y,n,spread,up){
+ var cols=["#8a8d90","#6a6255","#a89880","#5a4f42","#c8b8a0","#7a3a2e"];
+ for(var i=0;i<n;i++){
+  gzDebris.push({x:x+(rnd()-0.5)*0.7,y:y+(rnd()-0.5)*0.7,
+   z:elevAt(x,y)+8+rnd()*30,
+   vx:(rnd()-0.5)*spread+gz.hx*1.6,vy:(rnd()-0.5)*spread+gz.hy*1.6,
+   vz:up*(0.4+rnd()*0.9),rot:rnd()*6.28,vr:(rnd()-0.5)*9,
+   s:0.10+rnd()*0.20,c:cols[Math.floor(rnd()*cols.length)],life:0});
+ }
+ if(gzDebris.length>260)gzDebris.splice(0,gzDebris.length-260);
+}
+function gzSpawnDust(x,y,n,big){
+ for(var i=0;i<n;i++){
+  gzDust.push({x:x+(rnd()-0.5)*0.9,y:y+(rnd()-0.5)*0.9,
+   z:elevAt(x,y)+4+rnd()*10,vx:(rnd()-0.5)*0.7,vy:(rnd()-0.5)*0.7,
+   vz:6+rnd()*9,r:(big?0.35:0.2)+rnd()*0.3,life:0,
+   max:1.6+rnd()*1.4});
+ }
+ if(gzDust.length>160)gzDust.splice(0,gzDust.length-160);
+}
+function gzSmash(){
+ if(gz.x<-1||gz.x>W+1)return;
+ var cx=Math.round(gz.x),cy=Math.round(gz.y);
+ for(var y=cy-2;y<=cy+2;y++)for(var x=cx-2;x<=cx+2;x++){
+  var a=tile(x,y);if(!a||!a.b)continue;
+  var key=x+","+y;if(gzHit[key])continue;
+  var d=Math.hypot(x+0.5-gz.x,y+0.5-gz.y);
+  if(d>1.18)continue;
+  var px=(x+0.5-gz.x)+gz.hx*0.9,py=(y+0.5-gz.y)+gz.hy*0.9,
+      pl=Math.hypot(px,py)||1;
+  gzHit[key]={t:0,dx:px/pl,dy:py/pl,seed:a.b.seed};
+  gzSpawnDebris(x+0.5,y+0.5,24,3.4,34);
+  gzSpawnDust(x+0.5,y+0.5,9,true);
+  gz.shake=Math.min(1.6,gz.shake+0.9*gzScreenVol(x,y));
+  gzPlayBuf(gzAudio.crashBuf,0.95*gzScreenVol(x,y),0.92+rnd()*0.16);
+ }
+}
+function gzPhysics(dt){
+ var i,p;
+ for(i=gzDebris.length-1;i>=0;i--){p=gzDebris[i];p.life+=dt;
+  p.vz-=95*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.rot+=p.vr*dt;
+  var g=elevAt(p.x,p.y)+2;
+  if(p.z<g){p.z=g;p.vz*=-0.32;p.vx*=0.55;p.vy*=0.55;p.vr*=0.5;
+   if(Math.abs(p.vz)<7)p.vz=0;}
+  if(p.life>7)gzDebris.splice(i,1);}
+ for(i=gzDust.length-1;i>=0;i--){p=gzDust[i];p.life+=dt;
+  p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vz*=0.94;p.r+=dt*0.34;
+  if(p.life>p.max)gzDust.splice(i,1);}
+ for(i=gzPrints.length-1;i>=0;i--){gzPrints[i].life+=dt;
+  if(gzPrints[i].life>26)gzPrints.splice(i,1);}
+ Object.keys(gzHit).forEach(function(key){
+  var hit=gzHit[key];hit.t+=dt;
+  /* After he leaves, the town stands back up (regrow). */
+  if(gz.mode==="absent"&&hit.t>2.2){
+   var xy=key.split(","),a=tile(+xy[0],+xy[1]);
+   if(a&&a.b)a.b.grow=Math.min(a.b.grow,0.15);
+   delete gzHit[key];
+  }
+ });
+ gz.shake=Math.max(0,gz.shake-dt*2.6);
+}
+function gzFootPlant(){
+ gz.stepSide*=-1;
+ var side=gz.stepSide;
+ var fx=gz.x+gz.hx*0.35+(-gz.hy)*0.34*side,
+     fy=gz.y+gz.hy*0.35+(gz.hx)*0.34*side;
+ var vol=gzScreenVol(gz.x,gz.y);
+ gzPlayBuf(gzAudio.stepBuf,0.95*vol,0.94+rnd()*0.1);
+ gz.shake=Math.min(1.4,gz.shake+0.55*vol);
+ gzSpawnDust(fx,fy,4,false);
+ gzPrints.push({x:fx,y:fy,ang:Math.atan2(gz.hy,gz.hx),life:0});
+ if(gzPrints.length>60)gzPrints.shift();
 }
 function gzUpdate(dt){
+ gzPhysics(dt);
  if(gzAudio.themeFade&&gzAudio.theme){
   var f=gzAudio.themeFade;f.t+=dt;
   var cur=gzAudio.theme._gzRouted&&gzAudio.themeGain?
@@ -1100,49 +1211,240 @@ function gzUpdate(dt){
   }
   return;
  }
- var speed=gz.mode==="approach"?2.1:0.62;
- gz.x+=dx/d*Math.min(speed*dt,d);
- gz.y+=dy/d*Math.min(speed*dt,d);
- gz.phase+=dt*(gz.mode==="approach"?7.5:5.2);
- var a=proj(gz.x,gz.y,0),b=proj(gz.x+dx/d,gz.y+dy/d,0);
- gz.ang=Math.atan2(b[1]-a[1],b[0]-a[0]);
- gz.flip=(b[0]-a[0])<0;
+ var speed=gz.mode==="approach"?1.35:0.62;
+ gz.hx=dx/d;gz.hy=dy/d;
+ gz.x+=gz.hx*Math.min(speed*dt,d);
+ gz.y+=gz.hy*Math.min(speed*dt,d);
+ var prevPhase=gz.phase;
+ gz.phase+=dt*speed/0.55*Math.PI;
+ gz.roll=Math.sin(gz.phase)*0.045;
+ if(Math.floor((gz.phase-Math.PI/2)/Math.PI)!==
+    Math.floor((prevPhase-Math.PI/2)/Math.PI))
+  gzFootPlant();
+ gzSmash();
  if(gz.mode==="approach"){
   gz.roarAt-=dt;
   var prog=Math.max(0,Math.min(1,(gz.x+6)/26));
-  if(gz.roarAt<=0){gzRoar(0.06+0.5*prog);gz.roarAt=5.5;}
-  if(gz.x>=20.5){gz.mode="walk";gzRoar(0.6);gzTheme(true);}
+  if(gz.roarAt<=0){gzRoar(0.10+0.55*prog);gz.roarAt=5.5;}
+  if(gz.x>=20.5){gz.mode="walk";gzRoar(0.65);gzTheme(true);}
  }else if(gz.mode==="walk"&&gz.x>=56){
   gzTheme(false);gz.mode="leave";
  }
 }
-function drawGodzilla(dt){
- gzUpdate(dt);
- if(gz.mode==="absent")return;
+/* ---------- 3D body: shaded boxes in map space ---------- */
+function gzDrawBody(){
  var base=proj(gz.x,gz.y,elevAt(gz.x,gz.y));
- var px=Math.max(1.6,TW()*(viewMode==="top"?0.145:0.095));
- var wpx=36*px,hpx=30*px;
- var bob=Math.abs(Math.sin(gz.phase))*px*0.7;
- ctx.save();
- ctx.fillStyle="rgba(0,0,0,.28)";
- ctx.beginPath();
- ctx.ellipse(base[0],base[1],wpx*0.34,px*2.2,0,0,7);
- ctx.fill();
- ctx.translate(base[0],base[1]-bob);
- if(viewMode==="top")ctx.rotate(gz.ang);
- else if(gz.flip)ctx.scale(-1,1);
- var frame=Math.floor(gz.phase/Math.PI)%2;
- for(var ry=0;ry<30;ry++){
-  var row=(frame&&ry>=23)?GZ_LEGS2[ry-23]:GZ_ROWS[ry];
-  for(var rx=0;rx<row.length;rx++){
-   var c=row[rx];if(c===".")continue;
-   ctx.fillStyle=GZ_PAL[c]||"#3d5a4a";
-   ctx.fillRect(-wpx/2+rx*px,-hpx+ry*px,px+0.6,px+0.6);
+ var hd=[gz.hx,gz.hy],sd=[-gz.hy,gz.hx];
+ var pf=proj(gz.x+hd[0],gz.y+hd[1],elevAt(gz.x,gz.y)),
+     ps=proj(gz.x+sd[0],gz.y+sd[1],elevAt(gz.x,gz.y));
+ var fwdS=[pf[0]-base[0],pf[1]-base[1]],
+     sideS=[ps[0]-base[0],ps[1]-base[1]],
+     upS=[0,-TW()*0.98];
+ var bob=Math.abs(Math.sin(gz.phase))*0.045;
+ var viewer=viewMode==="top"?[0.35,0.94]:[0.707,0.707];
+ function P(p){
+  var yy=p[1]+p[2]*gz.roll;
+  return [base[0]+fwdS[0]*p[0]+sideS[0]*yy+upS[0]*(p[2]+bob),
+          base[1]+fwdS[1]*p[0]+sideS[1]*yy+upS[1]*(p[2]+bob)];
+ }
+ function depth(p){
+  var wx=hd[0]*p[0]+sd[0]*p[1],wy=hd[1]*p[0]+sd[1]*p[1];
+  return wx*viewer[0]+wy*viewer[1]+p[2]*0.12;
+ }
+ var faces=[];
+ function addFace(pts,color){
+  var a=pts[0],b=pts[1],c=pts[2];
+  var ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],
+      vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+  var nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+  var nl=Math.hypot(nx,ny,nz)||1;nx/=nl;ny/=nl;nz/=nl;
+  /* light from upper-left-front; limited palette shading */
+  var li=0.60+0.58*Math.max(0,nx*0.45+ny*-0.35+nz*0.82);
+  var dsum=0;pts.forEach(function(p){dsum+=depth(p);});
+  faces.push({pts:pts.map(P),d:dsum/pts.length,
+   fill:shade(color,Math.min(1.25,li))});
+ }
+ function box(cx,cy,cz,lx,ly,lz,color,opt){
+  opt=opt||{};
+  var tt=opt.taperTop==null?1:opt.taperTop,
+      tf=opt.taperFront==null?1:opt.taperFront,
+      sx=opt.shiftTopX||0;
+  var x0=cx-lx/2,x1=cx+lx/2,y0=cy-ly/2,y1=cy+ly/2,
+      z0=cz-lz/2,z1=cz+lz/2;
+  var c000=[x0,y0,z0],c100=[x1,cy+(y0-cy)*tf,z0+lz*(1-tf)/2],
+      c110=[x1,cy+(y1-cy)*tf,z0+lz*(1-tf)/2],c010=[x0,y1,z0],
+      c001=[x0+sx,cy+(y0-cy)*tt,z1],c101=[x1+sx,cy+(y0-cy)*tt*tf,
+        z1-lz*(1-tf)/2],c111=[x1+sx,cy+(y1-cy)*tt*tf,z1-lz*(1-tf)/2],
+      c011=[x0+sx,cy+(y1-cy)*tt,z1];
+  addFace([c000,c100,c110,c010],color);
+  addFace([c001,c011,c111,c101],color);
+  addFace([c000,c001,c101,c100],color);
+  addFace([c010,c110,c111,c011],color);
+  addFace([c000,c010,c011,c001],color);
+  addFace([c100,c101,c111,c110],color);
+ }
+ function seg(p1,p2,w1,w2,color){
+  var ax=p2[0]-p1[0],ay=p2[1]-p1[1],az=p2[2]-p1[2];
+  var al=Math.hypot(ax,ay,az)||1;ax/=al;ay/=al;az/=al;
+  var ref=Math.abs(ay)<0.8?[0,1,0]:[1,0,0];
+  var ux=ay*ref[2]-az*ref[1],uy=az*ref[0]-ax*ref[2],
+      uz=ax*ref[1]-ay*ref[0];
+  var ul=Math.hypot(ux,uy,uz)||1;ux/=ul;uy/=ul;uz/=ul;
+  var vx=ay*uz-az*uy,vy=az*ux-ax*uz,vz=ax*uy-ay*ux;
+  function ring(p,w){
+   return [[p[0]+(ux+vx)*w,p[1]+(uy+vy)*w,p[2]+(uz+vz)*w],
+           [p[0]+(ux-vx)*w,p[1]+(uy-vy)*w,p[2]+(uz-vz)*w],
+           [p[0]-(ux+vx)*w,p[1]-(uy+vy)*w,p[2]-(uz+vz)*w],
+           [p[0]-(ux-vx)*w,p[1]-(uy-vy)*w,p[2]-(uz-vz)*w]];
   }
+  var r1=ring(p1,w1),r2=ring(p2,w2);
+  for(var i=0;i<4;i++){var j=(i+1)%4;
+   addFace([r1[i],r1[j],r2[j],r2[i]],color);}
+  addFace(r2,color);
+ }
+ function fin(x,z,s,yOff,color){
+  var t=0.035;
+  var shape=[[x-s*0.55,z],[x-s*0.30,z+s*0.55],[x-s*0.05,z+s*0.42],
+             [x+s*0.10,z+s],[x+s*0.34,z+s*0.45],[x+s*0.55,z]];
+  [-t,t].forEach(function(yy){
+   addFace(shape.map(function(p){return [p[0],yOff+yy,p[1]];}),color);
+  });
+ }
+ var BODY="#476b52",DARK="#334f3d",BELLY="#b8b090",FIN="#d4d6c0";
+ var ph=gz.phase;
+ /* tail: thick, dragging, swaying behind */
+ var tailPts=[[ -0.45,0,0.98]];
+ for(var i=1;i<=6;i++){
+  tailPts.push([-0.45-i*0.36,
+   Math.sin(ph*0.9-i*0.75)*0.055*i,
+   Math.max(0.16,0.98-i*0.145)]);
+ }
+ for(i=0;i<6;i++)
+  seg(tailPts[i],tailPts[i+1],0.34*(1-i/8.5),0.34*(1-(i+1)/8.5),BODY);
+ /* legs: thigh, shin, planted foot with toes */
+ [1,-1].forEach(function(side){
+  var lp=ph+(side>0?0:Math.PI);
+  var fx=0.44*Math.sin(lp),
+      lift=0.17*Math.max(0,Math.cos(lp));
+  var hip=[-0.16,0.30*side,0.94],
+      knee=[(hip[0]+fx)/2+0.24,0.37*side,0.54+lift*0.45],
+      ankle=[fx-0.06,0.35*side,0.16+lift];
+  seg(hip,knee,0.27,0.19,BODY);
+  seg(knee,ankle,0.18,0.125,DARK);
+  box(fx+0.09,0.35*side,0.075+lift,0.46,0.31,0.15,DARK,
+   {taperFront:0.8});
+  [-0.10,0,0.10].forEach(function(to){
+   box(fx+0.38,0.35*side+to,0.05+lift,0.16,0.085,0.09,BELLY,
+    {taperFront:0.45});
+  });
+ });
+ /* pelvis + chest, upright and heavy */
+ box(-0.14,0,1.04,0.88,0.74,0.80,BODY,{taperTop:0.88,shiftTopX:0.06});
+ box(0.30,0,1.30,0.82,0.80,0.98,BODY,{taperTop:0.82,shiftTopX:0.10});
+ box(0.58,0,1.08,0.34,0.56,0.82,BELLY,{taperTop:0.8});
+ /* short arms with claws */
+ [1,-1].forEach(function(side){
+  var sw=Math.sin(ph+(side>0?Math.PI:0))*0.07;
+  var sh=[0.52,0.43*side,1.48],el=[0.60+sw,0.52*side,1.14],
+      ha=[0.80+sw,0.49*side,0.94];
+  seg(sh,el,0.115,0.09,BODY);
+  seg(el,ha,0.085,0.065,DARK);
+  [-0.06,0,0.06].forEach(function(co){
+   seg([ha[0],ha[1]+co,ha[2]-0.03],
+       [ha[0]+0.13,ha[1]+co*1.5,ha[2]-0.13],0.028,0.006,BELLY);
+  });
+ });
+ /* neck + head: brow, snout, open jaw */
+ seg([0.60,0,1.60],[0.94,0,1.87],0.31,0.24,BODY);
+ box(1.10,0,1.94,0.56,0.44,0.44,BODY,{taperFront:0.82});
+ box(1.16,0,2.13,0.42,0.48,0.15,DARK,{taperFront:0.85});
+ box(1.44,0,1.89,0.36,0.35,0.29,BODY,{taperFront:0.72});
+ seg([1.16,0,1.76],[1.58,0,1.66],0.15,0.10,DARK);
+ /* dorsal fins: three rows, biggest mid-back (1954) */
+ var finLine=[[0.62,1.82,0.30],[0.30,1.86,0.42],[-0.05,1.62,0.46],
+   [-0.42,1.36,0.42],[-0.82,1.16,0.36],[-1.22,0.98,0.30],
+   [-1.62,0.80,0.24],[-2.02,0.62,0.18],[-2.40,0.46,0.13]];
+ finLine.forEach(function(f){
+  fin(f[0],f[1],f[2],0,FIN);
+  fin(f[0]-0.10,f[1]-0.06,f[2]*0.62,0.17,FIN);
+  fin(f[0]-0.10,f[1]-0.06,f[2]*0.62,-0.17,FIN);
+ });
+ faces.sort(function(a,b){return a.d-b.d;});
+ /* shadow first */
+ ctx.save();
+ ctx.fillStyle="rgba(0,0,0,.30)";
+ ctx.beginPath();
+ var shA=Math.atan2(fwdS[1],fwdS[0]);
+ ctx.ellipse(base[0]-fwdS[0]*0.4,base[1]-fwdS[1]*0.4+TW()*0.06,
+  TW()*1.15,TW()*0.30,shA,0,7);
+ ctx.fill();
+ ctx.lineJoin="round";
+ faces.forEach(function(f){
+  poly(f.pts,f.fill,"rgba(12,20,15,.55)");
+ });
+ /* eye + teeth on the viewer side */
+ var eyeSide=(sd[0]*viewer[0]+sd[1]*viewer[1])>=0?1:-1;
+ var ep=P([1.26,0.23*eyeSide,2.00]);
+ ctx.fillStyle="#e8d84a";ctx.beginPath();
+ ctx.arc(ep[0],ep[1],Math.max(1.6,TW()*0.042),0,7);ctx.fill();
+ ctx.fillStyle="#14181a";ctx.beginPath();
+ ctx.arc(ep[0]+TW()*0.012,ep[1],Math.max(0.8,TW()*0.020),0,7);ctx.fill();
+ ctx.fillStyle="#f0f0e6";
+ for(i=0;i<4;i++){
+  var tx=1.34+i*0.085;
+  var t1=P([tx,0.17*eyeSide,1.79]),t2=P([tx+0.05,0.17*eyeSide,1.79]),
+      t3=P([tx+0.025,0.17*eyeSide,1.70]);
+  poly([t1,t2,t3],"#f0f0e6");
  }
  ctx.restore();
+}
+function gzDrawPrints(){
+ gzPrints.forEach(function(p){
+  var s=proj(p.x,p.y,elevAt(p.x,p.y));
+  var a=0.34*(1-p.life/26);
+  ctx.save();ctx.translate(s[0],s[1]);
+  var q=proj(p.x+Math.cos(p.ang),p.y+Math.sin(p.ang),elevAt(p.x,p.y));
+  ctx.rotate(Math.atan2(q[1]-s[1],q[0]-s[0]));
+  ctx.fillStyle="rgba(30,26,18,"+a.toFixed(3)+")";
+  ctx.beginPath();ctx.ellipse(0,0,TW()*0.20,TW()*0.13,0,0,7);ctx.fill();
+  [-0.10,0,0.10].forEach(function(to){
+   ctx.beginPath();
+   ctx.ellipse(TW()*0.22,to*TW(),TW()*0.07,TW()*0.045,0,0,7);ctx.fill();
+  });
+  ctx.restore();
+ });
+}
+function gzDrawDebris(){
+ gzDebris.forEach(function(p){
+  var s=proj(p.x,p.y,p.z),sz=Math.max(1.5,p.s*TW());
+  ctx.save();ctx.translate(s[0],s[1]);ctx.rotate(p.rot);
+  ctx.fillStyle=p.c;
+  ctx.fillRect(-sz/2,-sz/2,sz,sz*0.78);
+  ctx.fillStyle="rgba(255,255,255,.20)";
+  ctx.fillRect(-sz/2,-sz/2,sz,sz*0.30);
+  ctx.strokeStyle="rgba(0,0,0,.4)";ctx.lineWidth=1;
+  ctx.strokeRect(-sz/2,-sz/2,sz,sz*0.78);
+  ctx.restore();
+ });
+ gzDust.forEach(function(p){
+  var s=proj(p.x,p.y,p.z);
+  var a=0.16*(1-p.life/p.max);
+  ctx.fillStyle="rgba(196,184,158,"+a.toFixed(3)+")";
+  ctx.beginPath();ctx.arc(s[0],s[1],p.r*TW(),0,7);ctx.fill();
+  ctx.fillStyle="rgba(160,148,124,"+(a*0.7).toFixed(3)+")";
+  ctx.beginPath();
+  ctx.arc(s[0]+p.r*TW()*0.4,s[1]+p.r*TW()*0.25,p.r*TW()*0.62,0,7);
+  ctx.fill();
+ });
+}
+function drawGodzilla(dt){
+ gzUpdate(dt);
+ gzDrawPrints();
+ if(gz.mode==="absent"){gzDrawDebris();return;}
+ gzDrawBody();
+ gzDrawDebris();
  if(cam.zoom>0.32&&gz.mode!=="approach")
-  drawLabel(gz.x,viewMode==="top"?gz.y-2.4:gz.y,elevAt(gz.x,gz.y)+86,"ゴジラ");
+  drawLabel(gz.x,gz.y,elevAt(gz.x,gz.y)+150,"ゴジラ");
 }
 /* v5.34: no flat fill -- deterministic dither grain over the
    whole scene, as a palette screen would leave it. */
@@ -1159,11 +1461,21 @@ function drawGrain(w,h){
   }
   grainPat=ctx.createPattern(c,"repeat");
  }
+ if(grainPat.setTransform&&window.DOMMatrix){
+  var gs=Math.max(0.35,Math.min(3.2,cam.zoom/0.62));
+  grainPat.setTransform(new DOMMatrix()
+   .translate(cam.ox%128,cam.oy%128).scale(gs,gs));
+ }
  ctx.save();ctx.fillStyle=grainPat;ctx.fillRect(0,0,w,h);ctx.restore();
 }
 function drawCity(dt){
  var w=canvas.clientWidth,h=canvas.clientHeight;
  ctx.fillStyle="#5d8a4a";ctx.fillRect(0,0,w,h);
+ ctx.save();
+ if(gz.shake>0.01){
+  var sh=gz.shake*Math.min(9,TW()*0.14);
+  ctx.translate((Math.random()-0.5)*2*sh,(Math.random()-0.5)*1.4*sh);
+ }
  // (v5.30: no flat slab -- terrain relief carries the ground)
  var order=[];
  for(var y=0;y<H;y++)for(var x=0;x<W;x++)order.push([x+y,x,y]);
@@ -1195,6 +1507,7 @@ function drawCity(dt){
   drawLabel(20,39.5,24,"利根川");
   drawLabel(40,17.5,40,"常磐線");
  }
+ ctx.restore();
  drawGrain(w,h);
 }
 /* ---------- interior (dollhouse) ---------- */

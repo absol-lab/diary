@@ -586,10 +586,11 @@
       return { id: t.id, title: t.title, sub: t.sub || "", author: t.author, jacket: jacketOf(t) }; }); },
     selectTrack: selectTrack, stopZone: stopBgm,
     openList: function () { setList(true); },
-    /* v5.41 Godzilla: duck BGM while his theme plays, restore after.
+    /* v5.47 Godzilla (Shoma 01:02): the roar stops the BGM
+       outright, his theme takes over; restore after he leaves.
        No timers left behind: fadeTo clears its own interval. */
     duckForGodzilla: function (duck) {
-      if (duck) { fadeTo({}, 1500); return; }
+      if (duck) { fadeTo({}, 280); return; }
       if (on && canPlay()) {
         startTrack(currentId(), 1800).catch(function () { sync(); });
       }
