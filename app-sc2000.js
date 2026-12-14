@@ -37,6 +37,32 @@
     if (vpLoaded) return Promise.resolve();
     if (vpLoading) return vpLoadPromise;
     vpLoading = true;
+    /* v5.60: the boot clip already caches the same file in
+       Cache Storage, but vpLoad never read it -- and the
+       localStorage copy usually died on quota, so opening the
+       player early meant a relay fetch, then a muted start.
+       Read the cache first. */
+    if (window.caches) {
+      vpLoadPromise = caches.open("damplow-clips-v1").then(function (c) {
+        return c.match("damplow-video-shining-car.json");
+      }).then(function (r) {
+        if (!r) throw new Error("nocache");
+        return r.blob();
+      }).then(function (b) {
+        vpVideo.src = URL.createObjectURL(b);
+        vpLoaded = true; vpLoading = false;
+      }).catch(function () {
+        vpLoading = false;
+        return vpLoadUncached();
+      });
+      return vpLoadPromise;
+    }
+    return vpLoadUncached();
+  }
+  function vpLoadUncached() {
+    if (vpLoaded) return Promise.resolve();
+    if (vpLoading) return vpLoadPromise;
+    vpLoading = true;
     var cached = null;
     try { cached = localStorage.getItem("damplow.videoShiningB64.v4"); } catch (e) {}
     var got = cached ? Promise.resolve(cached)
@@ -415,8 +441,9 @@
   buildMenuStrip();
   buildWorldStrip();
   buildToolbar();
-  if (window.requestIdleCallback) requestIdleCallback(vpPreload, { timeout: 4000 });
-  else setTimeout(vpPreload, 2000);
+  /* v5.60: preload now, not at idle -- waiting up to 4s meant
+     an early open had no clip and started muted. */
+  vpPreload();
   /* v5.46 (Shoma 00:59): panels that open over the screen close
      when the outside is tapped -- Video Player and the slider
      box here; the music list and sheets already did. Closing

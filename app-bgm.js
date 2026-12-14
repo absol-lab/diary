@@ -463,6 +463,15 @@
   }
 
   /* ---------- track loading ---------- */
+  function b64ToBlob(b64) {
+    if (window.fetch) {
+      return fetch("data:audio/mpeg;base64," + b64)
+        .then(function (r) { return r.blob(); });
+    }
+    return b64ToUrlChunked(b64).then(function (url) {
+      return fetch(url).then(function (r) { return r.blob(); });
+    });
+  }
   function b64ToUrl(b64) {
     /* Async decode: a track is 1.7-3.7MB of base64; atob + a
        per-byte loop blocked the main thread (map/settings froze).
@@ -501,10 +510,50 @@
       return b64ToUrl(window.HV_BGM_B64);
     });
   }
+  /* v5.60 (Shoma 2026-12-15 07:57: no sound for the first
+     while after opening, BGM and Video Player both). Root
+     causes found: (1) a track is 1.7-3.7MB of base64 and
+     localStorage quota silently refused most cache writes,
+     so nearly every launch refetched the track through the
+     relay -- many seconds of silence; (2) when that load
+     finally finished, play() without a tap was refused by
+     iOS, and the refusal was recorded as a load failure,
+     which armed the 20s no-retry cooldown -- so taps during
+     the first ~20s did nothing at all. Fixes: tracks are
+     cached in Cache Storage (real quota), an autoplay
+     refusal is not a load failure, and a tap plays the
+     element synchronously inside the gesture. */
+  var BGM_CACHE = "damplow-bgm-v1";
+  function cacheGetTrack(track) {
+    if (!window.caches) return Promise.resolve(null);
+    return caches.open(BGM_CACHE).then(function (c) {
+      return c.match(track.file);
+    }).then(function (r) {
+      return r ? r.blob() : null;
+    }).catch(function () { return null; });
+  }
+  function cachePutTrack(track, blob) {
+    if (!window.caches || !blob) return;
+    caches.open(BGM_CACHE).then(function (c) {
+      return c.put(track.file, new Response(blob,
+        { headers: { "Content-Type": "audio/mpeg" } }));
+    }).catch(function () {});
+  }
   function loadRelayTrack(track) {
+    return cacheGetTrack(track).then(function (blob) {
+      if (blob) return URL.createObjectURL(blob);
+      return loadRelayTrackUncached(track);
+    });
+  }
+  function loadRelayTrackUncached(track) {
     var cached = null;
     try { cached = localStorage.getItem(track.cacheKey); } catch (e) {}
-    if (cached) return Promise.resolve(b64ToUrl(cached));
+    if (cached) {
+      return b64ToBlob(cached).then(function (blob) {
+        cachePutTrack(track, blob);
+        return URL.createObjectURL(blob);
+      });
+    }
     if (typeof relayCall !== "function" || !relayReady()) {
       return Promise.reject(new Error("中継が未設定で曲を取りに行けない"));
     }
@@ -522,7 +571,10 @@
       setTimeout(function () {
         try { localStorage.setItem(track.cacheKey, b64); } catch (e) {}
       }, 1500);
-      return b64ToUrl(b64);
+      return b64ToBlob(b64).then(function (blob) {
+        cachePutTrack(track, blob);
+        return URL.createObjectURL(blob);
+      });
     });
   }
   function ensurePlayer(id) {
@@ -562,7 +614,14 @@
         });
       });
     }).catch(function (e) {
-      loadingId = null; lastFailAt = Date.now(); lastFailId = id; sync();
+      loadingId = null;
+      /* v5.60: iOS refusing play() without a tap is not a load
+         failure. Recording it as one armed the 20s cooldown
+         and made the first taps do nothing. */
+      if (!e || e.name !== "NotAllowedError") {
+        lastFailAt = Date.now(); lastFailId = id;
+      }
+      sync();
       throw e;
     });
     loadPromise.then(function () { loadPromise = null; },
@@ -609,7 +668,7 @@
     sync();
     return Promise.resolve(state());
   }
-  function startBgm() {
+  function startBgm(force) {
     if (!canPlay()) return Promise.resolve(state());
     var p = players[currentId()];
     if (p && p.audio && !p.audio.paused) {
@@ -624,7 +683,7 @@
       return Promise.resolve(state());
     }
     if (loadingId) return Promise.resolve(state());
-    if (lastFailId === currentId() && Date.now() - lastFailAt < 20000) {
+    if (!force && lastFailId === currentId() && Date.now() - lastFailAt < 20000) {
       return Promise.resolve(state()); /* no refetch freeze on every tap */
     }
     on = true;
@@ -724,12 +783,35 @@
   window.addEventListener("pageshow", resumeBgm);
   on = true; /* autoplay + loop on open (Shoma 2026-12-13) */
   startBgm();
+  /* Warm the other zone's track in the background so crossing
+     home <-> away right after opening is not silent either. */
+  (window.requestIdleCallback || function (f) { setTimeout(f, 6000); })(
+    function () {
+      ensurePlayer(zone === "home" ? awayId : homeId).catch(function () {});
+    }, { timeout: 10000 });
   ["pointerdown", "touchend", "keydown"].forEach(function (ev) {
     document.addEventListener(ev, function (e) {
       if (!on || !canPlay()) return;
       if (panel.contains(e.target)) return;
       ensureCtx(); /* synchronous, inside the gesture */
-      startBgm();
+      /* v5.60: if the element already exists, play() it right
+         here inside the gesture -- going through the async
+         load/resume chain first can lose iOS user activation,
+         and the cooldown must never swallow a real tap. */
+      var p = players[currentId()];
+      if (p && p.audio && p.audio.paused && !loadingId) {
+        routePlayer(p);
+        var pr = p.audio.play();
+        if (pr && pr.then) pr.then(function () {
+          var t = {}; t[currentId()] = vol();
+          fadeTo(t, 600); sync();
+        }).catch(function () { startBgm(true); });
+        resumeCtx().then(function () {
+          if (routePlayer(p)) applyLevel(p);
+        });
+        return;
+      }
+      startBgm(true);
     }, true);
   });
 })();
