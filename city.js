@@ -9,7 +9,14 @@
 })();
 (function(){
 "use strict";
-var W=28,H=22,KEY="hvSimCityToride5",OLDKEYS=["hvSimCityToride4","hvSimCityToride3","hvSimCityToride2","hvSimCityToride1"];
+var W=56,H=46,KEY="hvSimCityToride6",OLDKEYS=["hvSimCityToride5","hvSimCityToride4","hvSimCityToride3","hvSimCityToride2","hvSimCityToride1"];
+var DX=22,DY=20; /* v5.31: old station-front layout shifted east/south so the
+   whole satellite-photo frame fits on the same uncompressed 50m grid:
+   Nishi-Toride/Hakusan/Shinmachi west, Kirin plant north-east, Joban curve,
+   Ino danchi east, Daishuku south, Tone river + green park along the south. */
+var viewMode="top"; /* v5.31 (Shoma 21:01): top-down plan map by default */
+try{var _vm=localStorage.getItem("hvSimCityView");if(_vm==="iso"||_vm==="top")viewMode=_vm;}catch(e){}
+var projOX=0,projOY=0;
 var root=document.getElementById("simCity"),canvas=document.getElementById("scCanvas"),
     stage=document.getElementById("scStage"),statusEl=document.getElementById("scStatus"),
     msgEl=document.getElementById("scMsg"),toolsEl=document.getElementById("scTools");
@@ -32,6 +39,9 @@ function mkBuilding(kind,level,special,name){
  return {kind:kind,level:level||1,seed:Math.floor(rnd()*1e9),grow:1,
    special:special||null,name:name||NAMES[kind][Math.floor(rnd()*NAMES[kind].length)]};
 }
+function riverY(x){return 38+Math.min(4,Math.floor(x/12));} /* levee row; water below */
+var JOBAN=[[56,11],[50,15],[44,18],[38,21],[32,23],[28,22],[24,22],[23,25],[22,30],[20,36],[17,41],[15,46]];
+var JOSO=[[0,15],[3,17],[8,19],[14,21],[19,23],[23,24]];
 function baseMap(){
  tiles=[];seed=20261214;
  for(var y=0;y<H;y++)for(var x=0;x<W;x++)
@@ -41,77 +51,107 @@ function baseMap(){
  function build(x,y,kind,level,special,name){
    var a=tile(x,y);if(!a)return;a.t="grass";a.tree=0;a.zone=kind;
    a.b=mkBuilding(kind,level,special,name);if(special)a.fixed=true;}
+ function line(pts,fn){ /* rasterise a polyline onto tiles, no compression */
+  for(var i=0;i<pts.length-1;i++){
+   var ax=pts[i][0],ay=pts[i][1],bx=pts[i+1][0],by=pts[i+1][1];
+   var n=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)*4));
+   for(var j=0;j<=n;j++)fn(Math.round(ax+(bx-ax)*j/n),Math.round(ay+(by-ay)*j/n));
+  }}
  var x,y;
- /* 平面図投影 (v5.25): 実際の緯度経度を上から格子へ写した配置。
-    1マス=約50m、x=東、y=南。原点=取手駅(35.89575,140.06297)を(2,5)に置く。
-    常陽銀行(35.89440,140.06475)=駅の南東約220m -> (5,8)
-    長禅寺(35.89369,140.06400)=駅の南南東約250mの丘 -> (4,10)
-    井野団地中心(35.89735,140.07404)=駅から東約1,000m・北約180m。
-    距離圧縮はしない(v5.29、翔万指示)。同じ50m格子へそのまま投影し、
-    住棟群の中心が約(22.5,2)になるよう (21..24,1と3) へ置く。
-    立体の向き: 北=右上、東=右下、南=左下、西=左上(方位記号も同じ向き)。
-    利根川=駅の南約800mを東へ流れる -> 下端 y19..21 */
- // 利根川 (south) + levee, flowing east
- for(x=0;x<W;x++){set(x,19,"levee",true);set(x,20,"water",true);set(x,21,"water",true);}
- // 常磐線 tracks west edge, bending south-east to the river bridge
- for(y=0;y<15;y++)set(1,y,"track",true);
- [[2,15],[2,16],[3,17],[3,18],[4,19]].forEach(function(p){set(p[0],p[1],"track",true);});
- // station: long building along tracks; east exit is the southern part
- for(y=2;y<10;y++)set(2,y,"plaza",true);
- for(y=3;y<9;y++)build(2,y,"C",3,"station",y===6?"取手駅 東口":"取手駅東口駅舎");
+ /* 平面図投影 (v5.31): 翔万の衛星写真の画面内を全部、同じ50m格子へ。
+    原点=取手駅(35.89575,140.06297)を(24,25)。x=東、y=南、圧縮・省略なし。
+    キリンビール取手工場(35.9057,140.0736)=東約960m・北約1,100m -> 中心(43,4)
+    井野団地中心(35.89735,140.07404)=東約1,000m・北約180m -> (44,22)
+    西取手駅=西約1.3km・北約400m -> (3,17)。白山・新町はその南。
+    常磐線は北東から大きくカーブして駅へ入り、南西へ利根川橋梁へ抜ける。
+    利根川は南西から東へ流れ、南岸に取手緑地運動公園。台宿は南、
+    越後屋は井野団地の南西。立体では北=右上、平面では北=上。 */
+ // 利根川: enters from the south-west, flows east; levee + green park south bank
+ for(x=0;x<W;x++){var ry=riverY(x);set(x,ry,"levee",true);
+  set(x,ry+1,"water",true);set(x,ry+2,"water",true);
+  for(y=ry+3;y<H;y++)set(x,y,"park",true);}
+ // 常磐線: big curve from the north-east, through Toride, south-west to the bridge
+ line(JOBAN,function(x,y){set(x,y,"track",true);});
+ // 関東鉄道常総線: Nishi-Toride down to Toride station
+ line(JOSO,function(x,y){set(x,y,"track",true);});
+ build(3,17,"C",2,"nishitoride","西取手駅");
+ set(2,17,"plaza",true);set(4,17,"plaza",true);set(3,18,"plaza",true);
+ // 国道6号: diagonal from south-west to north-east, west of the Kirin plant
+ line([[0,35],[7,28],[13,21],[20,14],[28,8],[36,3],[42,0]],
+  function(x,y){road(x,y);});
+ // キリンビール取手工場: large plant grounds north-east, long sheds N-S
+ for(y=1;y<9;y++)for(x=40;x<48;x++)set(x,y,"plaza",true);
+ [[41,2],[42,2],[44,2],[45,2],[41,4],[42,4],[44,4],[45,4],[41,6],[44,6],[46,3],[46,5]]
+  .forEach(function(p){build(p[0],p[1],"I",4,"kirin","キリンビール取手工場");});
+ road(39,5);for(y=5;y<20;y++)road(39,y);for(x=32;x<40;x++)road(x,9);
+ // station: long building west of the rotary; east exit is the southern part
+ for(y=2;y<10;y++)set(2+DX,y+DY,"plaza",true);
+ for(y=3;y<9;y++)build(2+DX,y+DY,"C",3,"station",y===6?"取手駅 東口":"取手駅東口駅舎");
  // 東口ロータリー east of the exit: taxi north, bus 1-4 south, dolphin by bus stop 1
- for(y=4;y<8;y++)for(x=3;x<6;x++)set(x,y,"plaza",true);
- set(4,5,"park",true);set(4,6,"park",true);
- build(3,6,"C",1,"dolphin","シュプリンゲン（イルカの像）");
+ for(y=4;y<8;y++)for(x=3;x<6;x++)set(x+DX,y+DY,"plaza",true);
+ set(4+DX,5+DY,"park",true);set(4+DX,6+DY,"park",true);
+ build(3+DX,6+DY,"C",1,"dolphin","シュプリンゲン（イルカの像）");
  // 雁耕坂: slope climbing north from the rotary
- for(y=1;y<4;y++)for(x=4;x<7;x++)if(x-4>=3-y)set(x,y,"slope",true);
- road(5,3);road(5,2);road(6,1);
- // 県道269号: south from the rotary (~200m) to 県道11号 east-west
- for(y=8;y<14;y++)road(6,y);
- for(x=6;x<24;x++)road(x,13);
- // 芸大通り: south-east diagonal from the station front, さくら坂 cherries
+ for(y=1;y<4;y++)for(x=4;x<7;x++)if(x-4>=3-y)set(x+DX,y+DY,"slope",true);
+ road(5+DX,3+DY);road(5+DX,2+DY);road(6+DX,1+DY);
+ // 県道269号 south from the rotary to 県道11号 east-west
+ for(y=8;y<14;y++)road(6+DX,y+DY);
+ for(x=6;x<24;x++)road(x+DX,13+DY);
+ // 芸大通り south-east diagonal, さくら坂 cherries
  [[7,7],[8,8],[9,8],[10,9],[11,9],[12,10],[13,10],[14,11],[15,11],[16,12],[17,12],[18,13]]
-  .forEach(function(p){road(p[0],p[1]);});
+  .forEach(function(p){road(p[0]+DX,p[1]+DY);});
  [[8,7],[10,8],[12,9],[14,10],[16,11],[18,12]].forEach(function(p){
-   var a=tile(p[0],p[1]);if(a&&a.t==="grass"){a.tree=2;a.b=null;a.zone=null;}});
- // 大師通り: narrow north-south street east of 県道269, curving east at the south end
- for(y=6;y<14;y++)road(8,y);
- [[9,14],[10,14],[11,15],[12,15],[13,16]].forEach(function(p){road(p[0],p[1]);});
+   var a=tile(p[0]+DX,p[1]+DY);if(a&&a.t==="grass"){a.tree=2;a.b=null;a.zone=null;}});
+ // 大師通り north-south, curving east at the south end
+ for(y=6;y<14;y++)road(8+DX,y+DY);
+ [[9,14],[10,14],[11,15],[12,15],[13,16]].forEach(function(p){road(p[0]+DX,p[1]+DY);});
  // east-west road to 井野団地 (bus route via 台宿坂上), south front of danchi
- for(x=7;x<26;x++)road(x,5);
- for(y=2;y<6;y++)road(25,y);
- [11,15,19].forEach(function(rx){for(y=6;y<13;y++)road(rx,y);});
- for(x=10;x<24;x++)road(x,9);
- // 長禅寺 on its hill south-east of the station + 大師公園 beside it
- [[4,10],[5,10],[4,11],[5,11]].forEach(function(p){set(p[0],p[1],"park",true);tile(p[0],p[1]).tree=2;});
- build(4,10,"C",2,"temple","長禅寺");
- // 常陽銀行: south-east of the rotary, on the way to the temple
- build(5,8,"C",3,"bank","常陽銀行 取手支店");
- // 駅前ロータリー東側の店並び (v5.30): ローソンは東口バスターミナル前、
- // 松屋・松のや／日高屋／バーミヤンは同じ取手プラザ(取手3-1-2)側に並ぶ。
- // その南の大師通り沿いに、長禅寺下の飲食店街(さつま本店ほか)が続く。
- build(7,7,"C",2,"conveni","ローソン 取手駅東口バスターミナル");
- build(7,8,"C",2,"matsuya","松屋・松のや 取手店");
- build(7,9,"C",2,"hidakaya","日高屋 取手東口店");
- build(7,10,"C",2,"bamiyan","バーミヤン 取手駅東口店");
- build(7,11,"C",2,"izakaya","居酒屋 さつま本店");
- build(7,12,"C",1,"mosh","MOSH＆TACOS");
- build(9,8,"C",1,"shinroku","新六");
- build(9,10,"C",2,null,"食堂");
- build(9,12,"C",1,null,"商店");
- // 井野団地: 5-storey UR slabs at the real projected distance (no compression)
- for(x=21;x<25;x++){build(x,1,"R",5,"danchi","井野団地 "+(x-20)+"号棟");
-   build(x,3,"R",5,"danchi","井野団地 "+(x-16)+"号棟");}
- // green east of the danchi (empty lots to zone later)
- [[26,1],[26,3],[24,7],[26,6]].forEach(function(p){set(p[0],p[1],"park");tile(p[0],p[1]).tree=1;});
- // prebuilt town between station and danchi (leaving many empty lots to zone)
+ for(x=7;x<26;x++)road(x+DX,5+DY);
+ for(y=2;y<6;y++)road(25+DX,y+DY);
+ [11,15,19].forEach(function(rx){for(y=6;y<13;y++)road(rx+DX,y+DY);});
+ for(x=10;x<24;x++)road(x+DX,9+DY);
+ // 長禅寺 on its hill + 大師公園
+ [[4,10],[5,10],[4,11],[5,11]].forEach(function(p){
+  set(p[0]+DX,p[1]+DY,"park",true);tile(p[0]+DX,p[1]+DY).tree=2;});
+ build(4+DX,10+DY,"C",2,"temple","長禅寺");
+ build(5+DX,8+DY,"C",3,"bank","常陽銀行 取手支店");
+ // 駅前ロータリー東側の店並び (v5.30)
+ build(7+DX,7+DY,"C",2,"conveni","ローソン 取手駅東口バスターミナル");
+ build(7+DX,8+DY,"C",2,"matsuya","松屋・松のや 取手店");
+ build(7+DX,9+DY,"C",2,"hidakaya","日高屋 取手東口店");
+ build(7+DX,10+DY,"C",2,"bamiyan","バーミヤン 取手駅東口店");
+ build(7+DX,11+DY,"C",2,"izakaya","居酒屋 さつま本店");
+ build(7+DX,12+DY,"C",1,"mosh","MOSH＆TACOS");
+ build(9+DX,8+DY,"C",1,"shinroku","新六");
+ build(9+DX,10+DY,"C",2,null,"食堂");
+ build(9+DX,12+DY,"C",1,null,"商店");
+ // 井野団地: 5-storey UR slabs east of the station (home mark in the photo)
+ for(x=21;x<25;x++){build(x+DX,1+DY,"R",5,"danchi","井野団地 "+(x-20)+"号棟");
+   build(x+DX,3+DY,"R",5,"danchi","井野団地 "+(x-16)+"号棟");}
+ // 越後屋 south-west of the danchi, 台宿 district to the south
+ build(39,29,"C",2,"echigoya","越後屋");
+ for(x=30;x<48;x++)road(x,30);
+ for(y=26;y<38;y++){road(34,y);road(42,y);}
+ for(x=28;x<50;x++)road(x,35);
+ // west districts: 白山 / 新町 street grids and houses
+ for(x=2;x<16;x++){road(x,22);road(x,27);road(x,32);}
+ for(y=18;y<36;y++){road(6,y);road(11,y);road(16,y);}
+ // prebuilt town (leaving many empty lots to zone)
  var pre=[[10,3,"R",2],[12,3,"R",1],[14,4,"R",3],[10,6,"R",1],[13,6,"C",2],
-  [16,3,"R",2],[18,4,"R",1], [17,2,"R",2],[21,7,"R",1],[20,7,"C",2],
+  [16,3,"R",2],[18,4,"R",1],[17,2,"R",2],[21,7,"R",1],[20,7,"C",2],
   [12,11,"R",2],[14,12,"C",1],[17,10,"R",1],[19,11,"R",3],[21,10,"C",2],
   [10,15,"R",1],[14,15,"C",2],[17,15,"R",2],[20,15,"R",1],[22,14,"C",1],
-  [18,17,"I",2],[20,17,"I",1],[22,17,"I",2],[24,16,"I",1],[9,16,"R",1],[11,17,"R",2]];
- pre.forEach(function(p){build(p[0],p[1],p[2],p[3]);});
- [[12,7],[16,8],[20,12],[24,9]].forEach(function(p){set(p[0],p[1],"park");tile(p[0],p[1]).tree=1;});
+  [9,16,"R",1],[11,17,"R",2]];
+ pre.forEach(function(p){build(p[0]+DX,p[1]+DY,p[2],p[3]);});
+ var west=[[4,20,"R",2],[8,20,"R",1],[13,19,"R",2],[4,24,"R",1],[8,25,"C",1],
+  [13,24,"R",2],[4,29,"R",2],[8,30,"R",1],[13,29,"R",1],[18,27,"R",2],
+  [18,32,"R",1],[8,34,"R",1],[13,34,"C",1],[32,27,"R",2],[36,27,"R",1],
+  [45,27,"R",2],[32,32,"R",1],[37,33,"R",2],[45,32,"R",1],[36,37,"R",1],
+  [44,37,"R",2],[30,12,"R",1],[34,13,"C",1],[36,16,"R",2],[48,24,"R",2],
+  [50,28,"R",1],[50,33,"C",1]];
+ west.forEach(function(p){build(p[0],p[1],p[2],p[3]);});
+ [[12,7],[16,8],[20,12],[24,9]].forEach(function(p){
+  set(p[0]+DX,p[1]+DY,"park");tile(p[0]+DX,p[1]+DY).tree=1;});
  funds=2000;year=2026;month=4;
 }
 function save(){
@@ -120,7 +160,8 @@ function save(){
 }
 function parseSave(k){
  try{var s=JSON.parse(localStorage.getItem(k)||"null");
-  if(!s||!s.tiles||s.tiles.length!==W*H)return null;return s;}catch(e){return null;}
+  if(!s||!s.tiles||(s.tiles.length!==W*H&&s.tiles.length!==28*22))return null;
+  return s;}catch(e){return null;}
 }
 function load(){
  var s=parseSave(KEY);
@@ -137,8 +178,12 @@ function load(){
      plan-projected map; fixed landmarks/roads/river take their real places. */
   baseMap();
   var displaced=[];
+  var oldW=old.tiles.length===28*22?28:W;
   old.tiles.forEach(function(a,i){
-   var t=tiles[i];if(!t)return;
+   /* v5.31: the map grew west/north; grown buildings keep their place
+      relative to the station, shifted by (DX,DY) onto the wider frame. */
+   var ox=i%oldW,oy=Math.floor(i/oldW);
+   var t=oldW===W?tiles[i]:tile(ox+DX,oy+DY);if(!t)return;
    if(t.fixed||t.t!=="grass"||t.b){
     // v5.30: a grown building may sit where the detailed station front
     // now is; keep it by moving it to the nearest empty lot, not deleting.
@@ -153,7 +198,7 @@ function load(){
    var best=null,bd=1e9;
    tiles.forEach(function(t,i){
     if(t.fixed||t.t!=="grass"||t.b||t.zone)return;
-    var d=Math.abs((i%W)-14)+Math.abs(Math.floor(i/W)-10);
+    var d=Math.abs((i%W)-(14+DX))+Math.abs(Math.floor(i/W)-(10+DY));
     if(d<bd){bd=d;best=t;}
    });
    if(best){best.zone=a[1]||a[2][0];
@@ -174,6 +219,7 @@ function counts(){
    if(a.b.kind==="R")pop+=POP[a.b.level];
    else if(a.b.kind==="C")jobs+=JOBC[a.b.level];else jobs+=JOBI[a.b.level];}
   if(a.b&&a.b.special==="danchi"){buildings++;pop+=60;}
+  if(a.b&&a.b.special==="kirin"){buildings++;jobs+=90;}
  });
  return {pop:pop,jobs:jobs,buildings:buildings,roads:roads,zoned:zoned};
 }
@@ -234,10 +280,19 @@ resetBtn.addEventListener("click",function(){
  if(window.confirm("取手駅東口の街を最初から作り直す？")){baseMap();interior=null;
   root.classList.remove("interior");msg="取手駅東口。区画を指定して街を育てよう";save();updateStatus();}});
 toolsEl.appendChild(resetBtn);
+var viewBtn=document.createElement("button");viewBtn.type="button";viewBtn.className="sc-tool";
+viewBtn.addEventListener("click",function(){
+ viewMode=viewMode==="top"?"iso":"top";
+ try{localStorage.setItem("hvSimCityView",viewMode);}catch(e){}
+ centerCam();syncTools();
+ msg=viewMode==="top"?"上からの平面マップ（北が上）":"立体表示（北は右上）";
+ updateStatus();});
+toolsEl.appendChild(viewBtn);
 function syncTools(){
  Array.prototype.forEach.call(toolsEl.querySelectorAll(".sc-tool"),function(b){
   if(b.dataset.tool)b.classList.toggle("on",b.dataset.tool===tool);});
  speedBtn.textContent="速度\n"+["止","▶","▶▶"][speed];
+ viewBtn.textContent=viewMode==="top"?"立体へ":"上から";
 }
 function rciBar(v,color){
  var h=4+Math.max(0,v)/100*13;
@@ -283,8 +338,13 @@ function applyTool(x,y){
  updateStatus();save();
 }
 /* ---------- isometric drawing ---------- */
-function TW(){return 64*cam.zoom;}function TH(){return 32*cam.zoom;}
-function proj(x,y,z){return [cam.ox+(x-y)*TW()/2,cam.oy+(x+y)*TH()/2-(z||0)*cam.zoom];}
+function TW(){return viewMode==="top"?56*cam.zoom:64*cam.zoom;}
+function TH(){return viewMode==="top"?56*cam.zoom:32*cam.zoom;}
+function proj(x,y,z){
+ x+=projOX;y+=projOY;
+ if(viewMode==="top")return [cam.ox+x*TW(),cam.oy+y*TH()];
+ return [cam.ox+(x-y)*TW()/2,cam.oy+(x+y)*TH()/2-(z||0)*cam.zoom];
+}
 function poly(pts,fill,stroke){
  ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
  for(var i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);
@@ -310,8 +370,12 @@ function smooth01(v){v=clamp01(v);return v*v*(3-2*v);}
    利根川 floodplain and levee. Values are visual metres on the same
    uncompressed 50m grid -- no distance compression, no omission. */
 function elevAt(x,y){
- if(y>=19.5)return -5;                 // 利根川 water
- if(y>=18.5)return 13;                 // 利根川堤防 crown
+ x+=projOX;y+=projOY;
+ if(y>=riverY(Math.floor(x))+0.5)return y>=riverY(Math.floor(x))+2.5?10:-5;
+ if(y>=riverY(Math.floor(x))-0.5)return 13;  // 利根川堤防 crown
+ if(x>=39&&x<49&&y<10)return 30;       // キリン工場の台地 (north-east)
+ if(x<14&&y>18&&y<36)return 20;        // 白山・新町の丘 (west)
+ x-=DX;y-=DY;                          // station-front hills keep their shape
  if(x<2.25&&y<15)return 11;            // 常磐線 cutting / station level
  var e=9;
  e+=smooth01((11-y)/11)*13;            // rises to the northern plateau
@@ -332,6 +396,11 @@ function elevAt(x,y){
 }
 function boxIso(x,y,w,d,h,colors,inset,baseZ){
  var i=inset==null?0.10:inset,bz=baseZ||0;
+ if(viewMode==="top"){
+  var A2=proj(x+i,y+i),B2=proj(x+w-i,y+i),C2=proj(x+w-i,y+d-i),D2=proj(x+i,y+d-i);
+  poly([A2,B2,C2,D2],colors[2],"rgba(0,0,0,.35)");
+  return {A:A2,B:B2,C:C2,D:D2};
+ }
  var A=proj(x+i,y+i,bz+h),B=proj(x+w-i,y+i,bz+h),C=proj(x+w-i,y+d-i,bz+h),D=proj(x+i,y+d-i,bz+h);
  var C0=proj(x+w-i,y+d-i,bz),D0=proj(x+i,y+d-i,bz),B0=proj(x+w-i,y+i,bz);
  poly([D,C,C0,D0],colors[0]);       // south face
@@ -353,6 +422,12 @@ function windowsOn(faceP,faceQ,h,rows,cols,litSeed){
 }
 function drawTree(x,y,kind,s){
  var p=proj(x+0.5,y+0.5,elevAt(x+0.5,y+0.5));s=(s||1)*cam.zoom;
+ if(viewMode==="top"){
+  ctx.fillStyle=kind===2?"#d97fa5":"#2e6b34";ctx.beginPath();
+  ctx.arc(p[0],p[1],11*s,0,7);ctx.fill();
+  ctx.fillStyle=kind===2?"#f2c4d4":"#57a05a";ctx.beginPath();
+  ctx.arc(p[0]-3*s,p[1]-3*s,6*s,0,7);ctx.fill();return;
+ }
  ctx.fillStyle="#5a4030";ctx.fillRect(p[0]-1.5*s,p[1]-10*s,3*s,10*s);
  var cols=kind===2?["#e8a7bf","#d97fa5","#f2c4d4"]:["#2e6b34","#3d8544","#57a05a"];
  [[0,-20,13],[-8,-14,9],[8,-14,9],[0,-27,9]].forEach(function(o,i){
@@ -374,24 +449,25 @@ function drawBuilding(x,y,a){
  if(b.special==="station")baseH=36;
  if(b.special==="danchi")baseH=88;
  if(b.special==="temple")baseH=30;
+ if(b.special==="kirin")baseH=54;
  if(b.special==="dolphin"){drawDolphin(x,y);return;}
  var h=baseH*(0.9+((s>>4)%20)/100)*grow;
- var inset=b.special==="danchi"||b.special==="station"?0.03:0.13;
+ var inset=b.special==="danchi"||b.special==="station"||b.special==="kirin"?0.03:0.13;
  var bz=elevAt(x+0.5,y+0.5);
  var f=boxIso(x,y,1,1,h,[shade(pal[0],1),shade(pal[1],1),shade(pal[2],1)],inset,bz);
  var D0=proj(x+inset,y+1-inset,bz),C0=proj(x+1-inset,y+1-inset,bz),B0=proj(x+1-inset,y+inset,bz);
  var rows=Math.max(1,Math.round(h/15)),cols=b.special==="danchi"?4:3;
- if(grow>0.55){
+ if(grow>0.55&&viewMode!=="top"){
   windowsOn(D0,C0,h*z,rows,cols,s);
   windowsOn(C0,B0,h*z,rows,2,s>>5);
  }
- if(b.kind==="R"&&b.level<=2&&!b.special){
+ if(b.kind==="R"&&b.level<=2&&!b.special&&viewMode!=="top"){
   // gable roof
   var ridge1=proj(x+0.13,y+0.5,bz+h+9*grow),ridge2=proj(x+0.87,y+0.5,bz+h+9*grow);
   poly([f.D,f.C,ridge2,ridge1],shade(pal[2],0.82));
   poly([f.B,f.C,ridge2],shade(pal[2],1.05));
  }
- if(b.special==="danchi"){
+ if(b.special==="danchi"&&viewMode!=="top"){
   // balconies on the south face, floor by floor
   ctx.strokeStyle="rgba(60,60,60,.55)";ctx.lineWidth=Math.max(1,1.6*z);
   for(var r=1;r<5;r++){
@@ -399,14 +475,14 @@ function drawBuilding(x,y,a){
    ctx.beginPath();
    ctx.moveTo(D0[0],D0[1]-h*z*v);ctx.lineTo(C0[0],C0[1]-h*z*v);ctx.stroke();}
  }
- if(b.kind==="C"&&grow>0.7){
+ if(b.kind==="C"&&grow>0.7&&viewMode!=="top"){
   // awning + sign board on south face
   var aw1=proj(x+0.08,y+0.98,bz+13*grow),aw2=proj(x+0.92,y+0.98,bz+13*grow),
       aw3=proj(x+0.92,y+0.82,bz+17*grow),aw4=proj(x+0.08,y+0.82,bz+17*grow);
   poly([aw1,aw2,aw3,aw4],{izakaya:"#8a2e2e",conveni:"#2e6fd8",matsuya:"#e8b81c",
     hidakaya:"#c0392b",bamiyan:"#e88aa0",shinroku:"#4a3a2a",mosh:"#2a6a6a"}[b.special]||"#3a6a4a");
  }
- if(b.kind==="I"&&grow>0.7){
+ if(b.kind==="I"&&grow>0.7&&viewMode!=="top"){
   var ch=boxIso(x+0.68,y+0.15,0.18,0.18,h+18*grow,
     ["#7a6a5a","#9a8a76","#5a4f42"],0.02,bz);
   ctx.fillStyle="rgba(230,230,230,.75)";
@@ -414,7 +490,7 @@ function drawBuilding(x,y,a){
   for(var i=0;i<3;i++){ctx.beginPath();
    ctx.arc(ch.A[0]+Math.sin(t+i)*4*z,ch.A[1]-(6+i*8)*z,(3+i*2)*z,0,7);ctx.fill();}
  }
- if(grow<1){
+ if(grow<1&&viewMode!=="top"){
   // construction scaffold
   ctx.strokeStyle="#c8a24a";ctx.lineWidth=Math.max(1,1.5*z);
   [f.D,f.C,f.B].forEach(function(p){
@@ -422,18 +498,23 @@ function drawBuilding(x,y,a){
   var cp=proj(x+0.5,y+0.5,bz+h+16*grow);
   ctx.beginPath();ctx.moveTo(cp[0]-16*z,cp[1]);ctx.lineTo(cp[0]+16*z,cp[1]);ctx.stroke();
  }
- if(b.special&&cam.zoom>0.72){
+ if(b.special&&cam.zoom>0.38){
   var label={station:"取手駅東口",danchi:"井野団地",izakaya:"さつま本店",
    conveni:"ローソン",bank:"常陽銀行",temple:"長禅寺",matsuya:"松屋・松のや",
-   hidakaya:"日高屋",bamiyan:"バーミヤン",shinroku:"新六",mosh:"MOSH＆TACOS"}[b.special];
-  var show=(b.special!=="station"&&b.special!=="danchi")||
+   hidakaya:"日高屋",bamiyan:"バーミヤン",shinroku:"新六",mosh:"MOSH＆TACOS",
+   kirin:"キリンビール取手工場",nishitoride:"西取手駅",echigoya:"越後屋"}[b.special];
+  var show=(b.special!=="station"&&b.special!=="danchi"&&b.special!=="kirin")||
    (b.special==="station"&&/東口$/.test(b.name))||
-   false;
+   (b.special==="kirin"&&x===44&&y===4);
   if(label&&show)drawLabel(x+0.5,y+0.5,bz+h+14,label);
  }
 }
 function drawDolphin(x,y){
  var bz=elevAt(x+0.5,y+0.5),p=proj(x+0.5,y+0.5,bz),z=cam.zoom;
+ if(viewMode==="top"){
+  ctx.fillStyle="#d8a83c";ctx.beginPath();ctx.arc(p[0],p[1],7*z,0,7);ctx.fill();
+  if(cam.zoom>0.38)drawLabel(x+0.5,y+0.5,bz+52,"シュプリンゲン");return;
+ }
  ctx.fillStyle="#2a2a30";ctx.beginPath();
  ctx.ellipse(p[0],p[1]-4*z,15*z,7*z,0,0,7);ctx.fill();
  ctx.strokeStyle="#444";ctx.lineWidth=3*z;
@@ -461,15 +542,16 @@ function drawLabel(x,y,z,text){
  pendingLabels.push({x:p[0],y:p[1],text:text});
 }
 function drawCompass(){
- // 方位記号（左下）: 立体と同じ向き。北=右上、東=右下、南=左下、西=左上。
+ // 方位記号（左下）: 平面では北=上。立体では北=右上、東=右下、南=左下、西=左上。
  // Grid axes: +x=east -> screen right-down, -y=north -> screen right-up.
  var cx=46,cy=viewH-46;
  if(viewW<150||viewH<150)return;
  // v5.28 (Shoma): arrows and N/E/W/S only -- no black box.
  // A soft shadow keeps them readable over the terrain.
  lctx.shadowColor="rgba(0,0,0,.85)";lctx.shadowBlur=3;
- var dirs=[["N",26,-13,"#e05545"],["E",26,13,"#f2ead8"],
-           ["S",-26,13,"#f2ead8"],["W",-26,-13,"#f2ead8"]];
+ var dirs=viewMode==="top"
+  ?[["N",0,-26,"#e05545"],["E",26,0,"#f2ead8"],["S",0,26,"#f2ead8"],["W",-26,0,"#f2ead8"]]
+  :[["N",26,-13,"#e05545"],["E",26,13,"#f2ead8"],["S",-26,13,"#f2ead8"],["W",-26,-13,"#f2ead8"]];
  lctx.font="16px DotGothic16,sans-serif";
  lctx.textAlign="center";lctx.textBaseline="middle";
  dirs.forEach(function(d){
@@ -530,14 +612,14 @@ function drawTile(x,y){
  var a=tile(x,y),z=cam.zoom,e=elevAt(x+0.5,y+0.5);
  var checker=(x+y)%2===0;
  if(a.t==="water"){
-  poly(diamond(x,y,-5),"#2e6a9e");
+  poly(diamond(x,y,e),"#2e6a9e");
   ctx.strokeStyle="rgba(190,225,245,.55)";ctx.lineWidth=1.4*z;
   var t=performance.now()/1400,off=((x*7+y*13+t)%1);
-  var p1=proj(x+0.15+off*0.3,y+0.45,-5),p2=proj(x+0.55+off*0.3,y+0.45,-5);
+  var p1=proj(x+0.15+off*0.3,y+0.45,e),p2=proj(x+0.55+off*0.3,y+0.45,e);
   ctx.beginPath();ctx.moveTo(p1[0],p1[1]);ctx.lineTo(p2[0],p2[1]);ctx.stroke();
   return;
  }
- terrainSides(x,y,e);
+ if(viewMode!=="top")terrainSides(x,y,e);
  if(a.t==="levee"){
   poly(diamond(x,y,e),"#93bd72","rgba(0,0,0,.13)");
   ctx.strokeStyle="#cbb98f";ctx.lineWidth=5*z;
@@ -580,15 +662,17 @@ function drawTile(x,y){
   ctx.setLineDash([]);
  }
  if(a.t==="track"){
-  poly(diamond(x,y,e+0.4,0.05),"#7d7668");
-  ctx.strokeStyle="#3c3c40";ctx.lineWidth=Math.max(1,2*z);
-  [-0.16,0.16].forEach(function(o){
-   var q1=proj(x+0.5+o,y,e+1),q2=proj(x+0.5+o,y+1,e+1);
-   ctx.beginPath();ctx.moveTo(q1[0],q1[1]);ctx.lineTo(q2[0],q2[1]);ctx.stroke();});
-  ctx.strokeStyle="#5a4632";ctx.lineWidth=Math.max(1,2.4*z);
-  for(var i=0;i<3;i++){
-   var s1=proj(x+0.28,y+0.18+i*0.32,e+0.8),s2=proj(x+0.72,y+0.18+i*0.32,e+0.8);
-   ctx.beginPath();ctx.moveTo(s1[0],s1[1]);ctx.lineTo(s2[0],s2[1]);ctx.stroke();}
+  poly(diamond(x,y,e+0.4,0.02),"#7d7668");
+  var c2=proj(x+0.5,y+0.5,e+1);
+  ctx.strokeStyle="#3c3c40";ctx.lineWidth=Math.max(1,2.4*z);
+  var linked=false;
+  for(var ty2=-1;ty2<=1;ty2++)for(var tx2=-1;tx2<=1;tx2++){
+   if(!tx2&&!ty2)continue;
+   var nn=tile(x+tx2,y+ty2);
+   if(nn&&nn.t==="track"){linked=true;
+    var qq=proj(x+0.5+tx2*0.5,y+0.5+ty2*0.5,e+1);
+    ctx.beginPath();ctx.moveTo(c2[0],c2[1]);ctx.lineTo(qq[0],qq[1]);ctx.stroke();}}
+  if(!linked){ctx.beginPath();ctx.arc(c2[0],c2[1],2*z,0,7);ctx.fillStyle="#3c3c40";ctx.fill();}
  }
  if(a.t==="park"){
   ctx.strokeStyle="#cbb98f";ctx.lineWidth=4*z;
@@ -609,6 +693,10 @@ function drawTile(x,y){
    tactile paving. Shop row east of the rotary is in baseMap. */
 function drawStationFront(){
  if(cam.zoom<0.42)return;
+ projOX=DX;projOY=DY; /* detail coords are station-local (pre-v5.31 layout) */
+ try{drawStationFrontInner();}finally{projOX=0;projOY=0;}
+}
+function drawStationFrontInner(){
  var z=cam.zoom;
  function P(x,y,dz){return proj(x,y,elevAt(x,y)+(dz||0));}
  function line(a,b,color,w){
@@ -752,20 +840,37 @@ function drawCars(dt){
   return true;
  });
 }
+var trainS=-6;
+function pathPoint(pts,s){
+ var acc=0;
+ for(var i=0;i<pts.length-1;i++){
+  var ax=pts[i][0],ay=pts[i][1],bx=pts[i+1][0],by=pts[i+1][1];
+  var len=Math.hypot(bx-ax,by-ay);
+  if(s<=acc+len){var u=len?(s-acc)/len:0;
+   return [ax+(bx-ax)*u,ay+(by-ay)*u,Math.atan2(by-ay,bx-ax)];}
+  acc+=len;
+ }
+ return null;
+}
+function pathLen(pts){var a=0;for(var i=0;i<pts.length-1;i++)
+ a+=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]);return a;}
 function drawTrain(dt){
  trainWait-=dt;
- if(trainWait<=0){trainY+=dt*7;if(trainY>H+4){trainY=-8;trainWait=6+rnd()*8;}}
- if(trainY<-7)return;
+ if(trainWait<=0){trainS+=dt*7;
+  if(trainS>pathLen(JOBAN)+6){trainS=-6;trainWait=6+rnd()*8;}}
+ if(trainS<-5)return;
  for(var i=0;i<3;i++){
-  var ty=trainY+i*3.1;
-  var f=boxIso(0.68,ty,0.64,2.9,30,["#b9c2c8","#d7dee2","#9aa6ae"],0.02,11);
-  // blue-green stripe + windows on east face
-  var p1=proj(1.32,ty+0.1,28),p2=proj(1.32,ty+2.8,28);
-  ctx.strokeStyle="#1a7a8c";ctx.lineWidth=4*cam.zoom;
-  ctx.beginPath();ctx.moveTo(p1[0],p1[1]);ctx.lineTo(p2[0],p2[1]);ctx.stroke();
-  var w1=proj(1.32,ty+0.2,35),w2=proj(1.32,ty+2.7,35);
-  ctx.strokeStyle="#24384a";ctx.lineWidth=5*cam.zoom;
-  ctx.beginPath();ctx.moveTo(w1[0],w1[1]);ctx.lineTo(w2[0],w2[1]);ctx.stroke();
+  var pt=pathPoint(JOBAN,trainS-i*3.1);if(!pt)continue;
+  var p=proj(pt[0],pt[1],11),q=proj(pt[0]+Math.cos(pt[2]),pt[1]+Math.sin(pt[2]),11);
+  var ang=Math.atan2(q[1]-p[1],q[0]-p[0]);
+  var len=TW()*1.35,wid=(viewMode==="top"?0.42:0.30)*TW();
+  ctx.save();ctx.translate(p[0],p[1]);ctx.rotate(ang);
+  ctx.fillStyle="#d7dee2";ctx.fillRect(-len/2,-wid/2,len,wid);
+  ctx.fillStyle="#1a7a8c";ctx.fillRect(-len/2,wid*0.08,len,wid*0.22);
+  ctx.fillStyle="#24384a";ctx.fillRect(-len/2,-wid*0.34,len,wid*0.26);
+  ctx.strokeStyle="rgba(0,0,0,.4)";ctx.lineWidth=1;
+  ctx.strokeRect(-len/2,-wid/2,len,wid);
+  ctx.restore();
  }
 }
 function drawCity(dt){
@@ -783,16 +888,24 @@ function drawCity(dt){
  });
  drawStationFront();
  drawCars(dt);drawTrain(dt);
- if(cam.zoom>0.66){
-  drawLabel(13.5,10.2,elevAt(13.5,10.2)+6,"芸大通り");
-  drawLabel(11.5,9.2,elevAt(11.5,9.2)+10,"さくら坂");
-  drawLabel(8.5,11.5,elevAt(8.5,11.5)+6,"大師通り");
-  drawLabel(5.5,2.2,elevAt(5.5,2.2)+16,"雁耕坂");
-  drawLabel(17.5,5.2,elevAt(17.5,5.2)+12,"台宿坂上");
-  drawLabel(22.5,2.2,elevAt(22.5,2.2)+34,"井野団地");
-  drawLabel(4.6,10.6,elevAt(4.6,10.6)+42,"長禅寺の丘");
-  drawLabel(20.5,18.6,24,"利根川堤防");
-  drawLabel(4.5,4.2,elevAt(4.5,4.2)+8,"東口ロータリー");
+ if(cam.zoom>0.32){
+  drawLabel(13.5+DX,10.2+DY,elevAt(13.5+DX,10.2+DY)+6,"芸大通り");
+  drawLabel(11.5+DX,9.2+DY,elevAt(11.5+DX,9.2+DY)+10,"さくら坂");
+  drawLabel(8.5+DX,11.5+DY,elevAt(8.5+DX,11.5+DY)+6,"大師通り");
+  drawLabel(5.5+DX,2.2+DY,elevAt(5.5+DX,2.2+DY)+16,"雁耕坂");
+  drawLabel(17.5+DX,5.2+DY,elevAt(17.5+DX,5.2+DY)+12,"台宿坂上");
+  drawLabel(22.5+DX,2.2+DY,elevAt(22.5+DX,2.2+DY)+34,"井野団地");
+  drawLabel(4.6+DX,10.6+DY,elevAt(4.6+DX,10.6+DY)+42,"長禅寺の丘");
+  drawLabel(4.5+DX,4.2+DY,elevAt(4.5+DX,4.2+DY)+8,"東口ロータリー");
+  drawLabel(43.5,4.5,60,"キリンビール取手工場");
+  drawLabel(3.5,16.2,40,"西取手");
+  drawLabel(7.5,24.5,36,"白山");
+  drawLabel(8.5,31.5,36,"新町");
+  drawLabel(36.5,34.5,30,"台宿");
+  drawLabel(39.5,28.2,36,"越後屋");
+  drawLabel(41,44.5,24,"取手緑地運動公園");
+  drawLabel(20,39.5,24,"利根川");
+  drawLabel(40,17.5,40,"常磐線");
  }
 }
 /* ---------- interior (dollhouse) ---------- */
@@ -911,14 +1024,17 @@ function frame(now){
 }
 function centerCam(){
  var r=stage.getBoundingClientRect();
- cam.zoom=Math.max(0.62,Math.min(0.95,r.width/430));
- var c=proj(10.5,10,0);
+ cam.zoom=viewMode==="top"
+  ?Math.max(0.34,Math.min(0.62,r.width/760))
+  :Math.max(0.5,Math.min(0.85,r.width/560));
+ cam.ox=0;cam.oy=0;
+ var c=proj(30,25,0);
  cam.ox+=r.width/2-c[0];cam.oy+=r.height/2-c[1];
 }
 window.openSimCity=function(){
  root.classList.add("open");document.body.style.overflow="hidden";
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="none"; /* v5.28 (Shoma): no version badge at SimCity bottom-right */
- resize();if(!cam.ox)centerCam();
+ resize();if(!cam.ox&&!cam.oy)centerCam();
  msg=msg||"取手駅東口。区画を指定して街を育てよう";
  syncTools();updateStatus();lastT=performance.now();
  cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);
@@ -954,7 +1070,7 @@ canvas.addEventListener("pointermove",function(e){
   if(pinchD>0){
    var r=canvas.getBoundingClientRect();
    var cx=(p[0].x+p[1].x)/2-r.left,cy=(p[0].y+p[1].y)/2-r.top;
-   var nz=Math.max(0.3,Math.min(1.7,cam.zoom*d/pinchD));
+   var nz=Math.max(0.22,Math.min(1.9,cam.zoom*d/pinchD));
    cam.ox=cx-(cx-cam.ox)*nz/cam.zoom;
    cam.oy=cy-(cy-cam.oy)*nz/cam.zoom;
    cam.zoom=nz;
@@ -984,7 +1100,7 @@ function pointerUp(e){
     d=Math.min(d,Math.hypot((px-bc[0])/(TW()/2),(py-bc[1])/(TH()/2)));}
    if(d<bd){bd=d;best=[xx,yy];}
   }
-  if(best&&bd<1.6)applyTool(best[0],best[1]);
+  if(best&&bd<(viewMode==="top"?0.85:1.6))applyTool(best[0],best[1]);
  }
  downInfo=null;
 }
@@ -995,7 +1111,7 @@ canvas.addEventListener("wheel",function(e){
  e.preventDefault();if(interior)return;
  var r=canvas.getBoundingClientRect();
  var cx=e.clientX-r.left,cy=e.clientY-r.top;
- var nz=Math.max(0.3,Math.min(1.7,cam.zoom*(e.deltaY<0?1.12:0.89)));
+ var nz=Math.max(0.22,Math.min(1.9,cam.zoom*(e.deltaY<0?1.12:0.89)));
  cam.ox=cx-(cx-cam.ox)*nz/cam.zoom;
  cam.oy=cy-(cy-cam.oy)*nz/cam.zoom;
  cam.zoom=nz;
