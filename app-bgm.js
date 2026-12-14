@@ -86,18 +86,6 @@
       author: "Angelo Badalamenti", source: "audio.com",
       license: "none (not stated)",
       file: "damplow-bgm-twinpeaks.json", cacheKey: "damplow.bgmTwinB64" },
-    { id: "fiona-love", title: "I Want You To Love Me", author: "Fiona Apple",
-      source: "audio.com", license: "none (not stated)",
-      file: "damplow-bgm-fiona-love.json", cacheKey: "damplow.bgmB64.fiona-love" },
-    { id: "fiona-criminal", title: "Criminal", author: "Fiona Apple",
-      source: "audio.com", license: "none (not stated)",
-      file: "damplow-bgm-fiona-criminal.json", cacheKey: "damplow.bgmB64.fiona-criminal" },
-    { id: "buckley-soreal", title: "So Real", author: "Jeff Buckley",
-      source: "audio.com", license: "none (not stated)",
-      file: "damplow-bgm-buckley-soreal.json", cacheKey: "damplow.bgmB64.buckley-soreal" },
-    { id: "buckley-hallelujah", title: "Hallelujah", author: "Jeff Buckley",
-      source: "audio.com", license: "none (not stated)",
-      file: "damplow-bgm-buckley-hallelujah.json", cacheKey: "damplow.bgmB64.buckley-hallelujah" },
     { id: "every27", title: "Every 27 Years", author: "Benjamin Wallfisch",
       source: "audio.com", license: "none (not stated)",
       file: "damplow-bgm-every27.json", cacheKey: "damplow.bgmB64.every27" },
@@ -126,12 +114,6 @@
     { id: "audreys-dance", title: "Audrey's Dance", author: "Angelo Badalamenti",
       source: "archive.org", license: "none (not stated)",
       file: "damplow-bgm-audreys-dance.json", cacheKey: "damplow.bgmB64.audreys-dance" },
-    { id: "funny-how-time-slips-away", title: "Funny How Time Slips Away", author: "Elvis Presley",
-      source: "archive.org", license: "none (not stated)",
-      file: "damplow-bgm-funny-how-time-slips-away.json", cacheKey: "damplow.bgmB64.funny-how-time-slips-away" },
-    { id: "forever-little-dippers", title: "Forever", author: "The Little Dippers",
-      source: "archive.org", license: "none (not stated)",
-      file: "damplow-bgm-forever-little-dippers.json", cacheKey: "damplow.bgmB64.forever-little-dippers" },
     { id: "killer-queen-instrumental", title: "Killer Queen", sub: "Instrumental", author: "Queen",
       source: "archive.org", license: "none (not stated)",
       file: "damplow-bgm-killer-queen-instrumental.json", cacheKey: "damplow.bgmB64.killer-queen-instrumental" },
@@ -141,9 +123,6 @@
     { id: "the-swan", title: "The Swan", sub: "Instrumental", author: "Julee Cruise",
       source: "vocal separation", license: "none (not stated)",
       file: "damplow-bgm-the-swan-instrumental.json", cacheKey: "damplow.bgmB64.the-swan-instrumental" },
-    { id: "august-10", title: "August 10", author: "Julie Doiron",
-      source: "youtube (free upload)", license: "none (not stated)",
-      file: "damplow-bgm-august-10.json", cacheKey: "damplow.bgmB64.august-10" },
     { id: "over-the-rainbow-instrumental", title: "Over the Rainbow", sub: "Instrumental",
       author: "Judy Garland", source: "audio.com", license: "none (not stated)",
       file: "damplow-bgm-over-the-rainbow-instrumental.json",
@@ -188,15 +167,28 @@
      Little Star (23:04, moved there). After that the settings BGM
      panel owns both choices. */
   var LS_TRACK = "damplow.bgmTrack", LS_TRACK_AWAY = "damplow.bgmTrackAway";
+  /* v5.59 (Shoma 2026-12-15 07:56): vocal versions that have an
+     instrumental version were removed from the list; a saved
+     home/away choice pointing at one moves to the instrumental. */
+  var REMOVED_TRACKS = {
+    "fiona-love": "i-want-you-to-love-me-instrumental",
+    "fiona-criminal": "criminal-instrumental",
+    "buckley-soreal": "so-real-instrumental",
+    "buckley-hallelujah": "hallelujah-instrumental",
+    "funny-how-time-slips-away": "funny-how-time-slips-away-instrumental",
+    "forever-little-dippers": "forever-instrumental",
+    "august-10": "august-10-instrumental"
+  };
+  function migrateId(id) { return REMOVED_TRACKS[id] || id; }
   var homeId = "danube", awayId = "linda-scott-star";
   var zone = (window.__hvWorldVisible === false) ? "away" : "home";
   var stopped = { home: false, away: false };
   function validId(id) { return TRACKS.some(function (t) { return t.id === id; }); }
   try {
-    var saved = localStorage.getItem(LS_TRACK);
-    if (saved && validId(saved)) homeId = saved;
-    var savedAway = localStorage.getItem(LS_TRACK_AWAY);
-    if (savedAway && validId(savedAway)) awayId = savedAway;
+    var saved = migrateId(localStorage.getItem(LS_TRACK));
+    if (saved && validId(saved)) { homeId = saved; localStorage.setItem(LS_TRACK, saved); }
+    var savedAway = migrateId(localStorage.getItem(LS_TRACK_AWAY));
+    if (savedAway && validId(savedAway)) { awayId = savedAway; localStorage.setItem(LS_TRACK_AWAY, savedAway); }
     if (!localStorage.getItem("damplow.bgmV540")) {
       homeId = "pink-panther-theme"; awayId = "linda-scott-star";
       localStorage.setItem(LS_TRACK, homeId);
@@ -231,16 +223,9 @@
     "aimee-mann-save-me": "https://lh3.googleusercontent.com/d/1S9q_dwaWC0UFS1NUw4LYOxT8UP8be9k3=w72",
     "alberto-balsalm": "https://lh3.googleusercontent.com/d/1lvb54aSqcCzJOHm5EgXqYwaXfwdDZ9fv=w72",
     "audreys-dance": "https://lh3.googleusercontent.com/d/1ocILdTmjHouaywxJ2v5tUuIdY4vLreZV=w72",
-    "august-10": "https://lh3.googleusercontent.com/d/1jzUlhx9hljV2M-v5Z3qZ4R604-rvDDHH=w72",
     "bookhouse-boys": "https://lh3.googleusercontent.com/d/1C87g9vIwT_7_DrDwOfuCKAeN_M6pVybw=w72",
-    "buckley-hallelujah": "https://lh3.googleusercontent.com/d/19fkwCMNeJAYF718cdCMtcTvHnIYT2o3J=w72",
-    "buckley-soreal": "https://lh3.googleusercontent.com/d/1ZmiBLAxluuImjBNaUjohFqyLQ2hBAmVK=w72",
     "dance-dream-man": "https://lh3.googleusercontent.com/d/1G5LDXVcZOT59uBXOZAB5wdhvDp1Juc3E=w72",
     "every27": "https://lh3.googleusercontent.com/d/1BZjXPgHWkek0pFJa4UaBHLvo_cLHmBPw=w72",
-    "fiona-criminal": "https://lh3.googleusercontent.com/d/1e4jKtmIAynmVzdN-pXPloWZTm4SfSCQc=w72",
-    "fiona-love": "https://lh3.googleusercontent.com/d/1FUh9n7P58R8GenXzk6njzdfiDReTrb7U=w72",
-    "forever-little-dippers": "https://lh3.googleusercontent.com/d/16jfpXX656Q-IXiUkIlcoZI_XrgLHHb5F=w72",
-    "funny-how-time-slips-away": "https://lh3.googleusercontent.com/d/108mXlQ774p9IRzVoEG_KJUqIluLCHu6X=w72",
     "into-the-night": "https://lh3.googleusercontent.com/d/1oTAj6B4cOXENSMtt7TCok1Xcz7HqpwwJ=w72",
     "killer-queen-instrumental": "https://lh3.googleusercontent.com/d/17_4K39Mo5yrdo3kxmXekN4XUBvQQzWf6=w72",
     "laura-palmer": "https://lh3.googleusercontent.com/d/1yvvbp411rYoIwWQ2JsRryLRImVrGNGBe=w72",
@@ -304,11 +289,34 @@
     '<button type="button" id="hvBgmClose" aria-label="閉じる" style="width:20px;height:18px;padding:0;' +
     'font-family:inherit;font-size:12px;line-height:1;background:#c0c0c0;color:#000;cursor:pointer;' +
     'border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080">×</button></div>' +
+    '<div style="padding:4px 4px 0"><input id="hvBgmSearch" type="search" placeholder="曲名・アーティストで検索" ' +
+    'autocomplete="off" style="width:100%;box-sizing:border-box;padding:6px 8px;font-family:inherit;font-size:15px;' +
+    'background:#fff;color:#000;border:1px solid;border-color:#808080 #fff #fff #808080;' +
+    'box-shadow:inset 1px 1px 0 #000;outline:none"></div>' +
     '<div id="hvBgmList" style="padding:4px"></div>' +
     '<div id="hvBgmNote" style="padding:0 6px 5px;font-size:12px;color:#222;min-height:15px"></div>';
   document.body.appendChild(panel);
   var listEl = panel.querySelector("#hvBgmList");
   var noteEl = panel.querySelector("#hvBgmNote");
+  var searchEl = panel.querySelector("#hvBgmSearch");
+  var searchQuery = "";
+  searchEl.addEventListener("input", function () {
+    searchQuery = searchEl.value.trim().toLowerCase();
+    renderList();
+  });
+  /* v5.59: group by artist (first-appearance order), filtered by
+     the search box (title / artist). */
+  function groupedTracks() {
+    var groups = [], byAuthor = {};
+    TRACKS.forEach(function (t) {
+      if (searchQuery &&
+          t.title.toLowerCase().indexOf(searchQuery) < 0 &&
+          t.author.toLowerCase().indexOf(searchQuery) < 0) return;
+      if (!byAuthor[t.author]) { byAuthor[t.author] = []; groups.push(t.author); }
+      byAuthor[t.author].push(t);
+    });
+    return groups.map(function (a) { return { author: a, tracks: byAuthor[a] }; });
+  }
 
   function sync() {
     var t = trackOf(currentId());
@@ -322,7 +330,14 @@
   function renderList() {
     if (!listOpen) return;
     var html = "";
-    TRACKS.forEach(function (t) {
+    var groups = groupedTracks();
+    if (!groups.length) {
+      html += '<div style="padding:10px 8px;font-size:14px;color:#222">見つからなかった</div>';
+    }
+    groups.forEach(function (g) {
+      html += '<div style="margin:8px 0 4px;padding:3px 8px;font-size:13px;font-weight:bold;' +
+        'color:#fff;background:linear-gradient(90deg,#000080,#1084d0)">' + g.author + '</div>';
+      g.tracks.forEach(function (t) {
       var cur = t.id === currentId();
       var mark = loadingId === t.id ? "…" : (cur && on ? "▶" : "♪");
       html += '<button type="button" data-track="' + t.id + '" style="display:flex;align-items:center;gap:8px;width:100%;' +
@@ -341,6 +356,7 @@
           'border:1px solid;border-color:#808080 #fff #fff #808080" ' +
           'onerror="this.style.display=\'none\'">' : '') +
         '</button>';
+      });
     });
     html += '<button type="button" data-track="__stop" style="display:flex;align-items:center;gap:8px;width:100%;' +
       'text-align:left;padding:7px 8px;font-family:inherit;font-size:15px;line-height:1.35;cursor:pointer;' +
@@ -359,6 +375,7 @@
   }
   function setList(open) {
     listOpen = !!open;
+    if (listOpen && searchQuery) { searchQuery = ""; searchEl.value = ""; }
     panel.style.display = listOpen ? "block" : "none";
     if (!listOpen) noteEl.textContent = "";
     sync();
@@ -553,6 +570,8 @@
     return loadPromise;
   }
   function selectTrack(id, forZone) {
+    id = migrateId(id);
+    if (!validId(id)) return Promise.resolve(state());
     forZone = (forZone === "away" || forZone === "home") ? forZone : zone;
     var prevId = forZone === "home" ? homeId : awayId;
     setList(false); /* never leave the panel over the screen while loading */

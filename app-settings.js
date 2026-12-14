@@ -133,27 +133,51 @@ function bgmStop(zoneName){
   if(window.HVBGM) HVBGM.stopZone(zoneName);
   renderSettings();
 }
-function bgmPanelHTML(){
-  if(!window.HVBGM) return '<div class="setbox"><div class="note">音楽の読み込みが終わってから開いてほしい。</div></div>';
+/* v5.59 (Shoma 2026-12-15 07:56): same as the home list --
+   grouped by artist, with a search box (title / artist). The
+   search re-renders only the list wrap so focus is kept. */
+let bgmSearchQuery='';
+function bgmSearchInput(el){
+  bgmSearchQuery=el.value.trim().toLowerCase();
+  const w=document.getElementById('bgmListWrap');
+  if(w) w.innerHTML=bgmListHTML();
+}
+function bgmListHTML(){
   const st=HVBGM.getState(), tr=HVBGM.getTracks();
-  const section=(zoneName, label, curId, isStopped)=>{
-    let h='<div class="setlabel" style="margin-top:14px">'+label+'</div>';
-    h+=tr.map(t=>{
+  const zoneName='away', curId=st.awayTrack, isStopped=st.stopped.away;
+  const groups=[], byAuthor={};
+  tr.forEach(t=>{
+    if(bgmSearchQuery && t.title.toLowerCase().indexOf(bgmSearchQuery)<0 &&
+       t.author.toLowerCase().indexOf(bgmSearchQuery)<0) return;
+    if(!byAuthor[t.author]){ byAuthor[t.author]=[]; groups.push(t.author); }
+    byAuthor[t.author].push(t);
+  });
+  let h='<div class="setlabel" style="margin-top:14px">ホーム以外</div>';
+  if(!groups.length) h+='<div class="note">見つからなかった。</div>';
+  groups.forEach(a=>{
+    h+='<div style="margin:10px 0 4px;padding:3px 8px;font-size:13px;font-weight:bold;color:#fff;background:linear-gradient(90deg,#000080,#1084d0)">'+esc(a)+'</div>';
+    h+=byAuthor[a].map(t=>{
       const cur=t.id===curId;
       return '<button class="srow" onclick="bgmPick(\''+zoneName+'\',\''+t.id+'\')"'+
         (cur?' style="background:#000080;color:#fff"':'')+'>'+
         '<span class="lb">'+esc(t.title)+(t.sub?' ('+esc(t.sub)+')':'')+
         '<br><span style="font-size:13px;opacity:.8">'+esc(t.author)+'</span></span>'+
-        (cur?'<span>'+(isStopped?'止まってる':'▶')+'</span>':'')+
+        (cur?'<span>'+(isStopped?'止まってる':'\u25b6')+'</span>':'')+
         (t.jacket?'<img alt="" loading="lazy" width="44" height="44" src="'+t.jacket+'" style="flex:0 0 44px;width:44px;height:44px;image-rendering:pixelated;border:1px solid;border-color:#808080 #fff #fff #808080" onerror="this.style.display=\'none\'">':'')+
         '</button>';
     }).join('');
-    h+='<button class="srow" onclick="bgmStop(\''+zoneName+'\')"><span class="lb">止める</span></button>';
-    return h;
-  };
+  });
+  h+='<button class="srow" onclick="bgmStop(\''+zoneName+'\')"><span class="lb">止める</span></button>';
+  return h;
+}
+function bgmPanelHTML(){
+  if(!window.HVBGM) return '<div class="setbox"><div class="note">音楽の読み込みが終わってから開いてほしい。</div></div>';
+  bgmSearchQuery='';
   return '<div class="setbox">'+
     '<div class="note">ホーム以外（日記・メモ・Todo・魅力・設定など）で流れる曲を選べる。ホーム（世界画面）の曲は、ホーム画面の音楽ボタンで変える。</div>'+
-    section('away','ホーム以外',st.awayTrack,st.stopped.away)+
+    '<input type="search" placeholder="曲名・アーティストで検索" autocomplete="off" oninput="bgmSearchInput(this)" '+
+    'style="width:100%;box-sizing:border-box;margin-top:10px;padding:8px;font-family:inherit;font-size:15px;background:#fff;color:#000;border:1px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px 0 #000;outline:none">'+
+    '<div id="bgmListWrap">'+bgmListHTML()+'</div>'+
     '</div>';
 }
 function openSettingsPanel(name){ settingsPanel=name; renderSettingsPanel(); window.scrollTo(0,0); }
