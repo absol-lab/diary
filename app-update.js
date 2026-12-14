@@ -1,7 +1,7 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= self update ================= */
-const APP_VERSION='5.42';
+const APP_VERSION='5.43';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v5.39: bottom-right version badge removed (Shoma 2026-12-14).
    Header version (verbadge) and SimCity title-bar version remain. */
@@ -32,7 +32,7 @@ function checkForUpdate(){
         try{ to=sessionStorage.getItem('diary.updTo'); tries=parseInt(sessionStorage.getItem('diary.updTry')||'0',10)||0; }catch(e){}
         if(to===latest && tries>=3){ splashGo(); return; }
         try{ sessionStorage.setItem('diary.updTo', latest); sessionStorage.setItem('diary.updTry', String(to===latest ? tries+1 : 1)); }catch(e){}
-        if(window.__damplowBoot) __damplowBoot.status('新しい版を取りに行ってる');
+        if(window.__damplowBoot) __damplowBoot.status();
         if(to===latest) location.replace(location.pathname+'?uv='+latest+'&try='+(tries+1));
         else location.replace(location.pathname+'?u='+Date.now());
       })

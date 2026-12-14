@@ -10,7 +10,7 @@
        check settled", and the screen leaves when boot scripts are
        also done. The 1.5s cap keeps a slow update check from
        trapping the user here. */
-    if(window.__damplowBoot) __damplowBoot.set(14,'玄関を開けてる');
+    if(window.__damplowBoot) __damplowBoot.set(14);
     setTimeout(splashGo, 1500); /* 保険：更新確認が終わらなくても開始する */
   }
   applyAppearance();

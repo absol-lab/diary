@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="5.42">
+<meta name="app-version" content="5.43">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -138,9 +138,9 @@
 .boot-name span{font-size:16px;color:#333}
 .boot-statusrow{display:flex;align-items:baseline;gap:5px;margin-top:7px;font-size:16px;line-height:1.35;
   text-shadow:1px 1px 0 rgba(110,110,110,.50)}
-#bootStatus{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.boot-cursor{flex:0 0 auto;width:8px;height:15px;background:#111;box-shadow:1px 1px 0 rgba(110,110,110,.55);
-  animation:bootBlink 1s steps(1,end) infinite}
+#bootStatus{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.08em}
+.boot-dots{display:inline-block;width:3ch;text-align:left}
+.boot-dots::after{content:".";animation:bootDots 1.2s steps(1,end) infinite}
 #bootPct{flex:0 0 auto;min-width:43px;text-align:right}
 .boot-track{position:relative;height:22px;margin-top:7px;overflow:hidden;box-sizing:border-box;
   border:2px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 2px 2px 0 #000;
@@ -150,33 +150,30 @@
     repeating-linear-gradient(90deg,#000080 0 12px,#1084d0 12px 14px,#000080 14px 24px,#f7f7f2 24px 26px)}
 #bootFill::after{content:"";position:absolute;inset:0;
   background:repeating-conic-gradient(rgba(255,255,255,.13) 0% 25%,rgba(0,0,0,.10) 0% 50%) 0 0/4px 4px}
-.boot-sub{margin-top:8px;font-size:14px;line-height:1.45;color:#222;text-shadow:1px 1px 0 rgba(110,110,110,.45)}
 #bootReload{margin-top:9px;padding:6px 14px;color:#111;font:inherit;font-size:16px;cursor:pointer;
   border:2px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080;
   background:repeating-conic-gradient(#c6c6c6 0% 25%,#bababa 0% 50%) 0 0/4px 4px;
   -webkit-touch-callout:none;user-select:none}
 #bootReload:active{border-color:#000 #fff #fff #000;box-shadow:inset 2px 2px 0 #808080}
-.boot-foot{position:absolute;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));
-  text-align:center;color:#e8f2ef;font-size:14px;text-shadow:2px 2px 0 rgba(0,0,0,.55)}
-@keyframes bootBlink{0%,55%{opacity:1}56%,100%{opacity:0}}
+@keyframes bootDots{0%{content:"."}33%{content:".."}66%{content:"..."}}
 @keyframes bootLamp{0%,82%{filter:brightness(1)}83%,88%{filter:brightness(.72)}89%,100%{filter:brightness(1.12)}}
 @keyframes bootFire{0%{transform:translateX(-50%) scale(1,1)}50%{transform:translateX(-52%) scale(.92,1.10)}100%{transform:translateX(-48%) scale(1.05,.94)}}
 @keyframes bootTrain{0%{transform:translateX(0)}72%{transform:translateX(520px)}100%{transform:translateX(520px)}}
-@media (max-height:640px){.boot-scene{height:132px}.boot-name{font-size:24px;margin-top:8px}.boot-foot{display:none}}
+@media (max-height:640px){.boot-scene{height:132px}.boot-name{font-size:24px;margin-top:8px}}
 @media (prefers-reduced-motion:reduce){#splash.boot *,#splash.boot *::before,#splash.boot *::after{animation:none!important;transition:none!important}}
 </style>
-<link rel="preload" as="script" href="hv-world.js?v=542">
-<link rel="stylesheet" href="app.css?v=542">
-<link rel="stylesheet" href="charm.css?v=542">
-<link rel="stylesheet" href="ui.css?v=542">
+<link rel="preload" as="script" href="hv-world.js?v=543">
+<link rel="stylesheet" href="app.css?v=543">
+<link rel="stylesheet" href="charm.css?v=543">
+<link rel="stylesheet" href="ui.css?v=543">
 </head>
 <body data-theme="sumi" data-fontsize="standard" data-fontfamily="mincho">
 <script>try{var r=localStorage.getItem('diaryStandalone.data.v1');if(r){var s=(JSON.parse(r)||{}).settings;if(s){document.body.dataset.theme='sumi';if(s.fontSize)document.body.dataset.fontsize=s.fontSize;if(s.fontFamily)document.body.dataset.fontfamily=s.fontFamily;}}}catch(e){}</script>
 
   <!-- ======= STARTUP / LOADING (v5.35) ======= -->
-  <div id="splash" class="wait boot" role="status" aria-label="Damplowを読み込んでいる">
+  <div id="splash" class="wait boot" role="status" aria-label="NOW LOADING">
     <div class="boot-window">
-      <div class="boot-titlebar"><span class="boot-appicon" aria-hidden="true"></span><span class="boot-title">Damplow - 起動中</span><span class="boot-winbtns" aria-hidden="true"><span>_</span><span>□</span></span></div>
+      <div class="boot-titlebar"><span class="boot-appicon" aria-hidden="true"></span><span class="boot-title">Damplow</span><span class="boot-winbtns" aria-hidden="true"><span>_</span><span>□</span></span></div>
       <div class="boot-body">
         <div class="boot-scene" aria-hidden="true">
           <span class="boot-moon"></span><span class="boot-block b1"></span><span class="boot-block b2"></span>
@@ -184,14 +181,12 @@
           <span class="boot-house"><i class="boot-roof"></i><i class="boot-wall left"></i><i class="boot-wall right"></i><i class="boot-pane w1"></i><i class="boot-pane w2"></i><i class="boot-door"></i></span>
           <span class="boot-ground"></span><span class="boot-fire"></span><span class="boot-train"></span>
         </div>
-        <div class="boot-name">DAMPLOW <span>v5.42</span></div>
-        <div class="boot-statusrow"><span id="bootStatus">画面を用意してる</span><span class="boot-cursor" aria-hidden="true"></span><span id="bootPct">3%</span></div>
-        <div class="boot-track" role="progressbar" aria-label="読み込みの進み具合" aria-valuemin="0" aria-valuemax="100" aria-valuenow="3" id="bootTrack"><div id="bootFill"></div></div>
-        <div class="boot-sub" id="bootSub">部屋と街を読み込んでる。終わるまでこの画面。</div>
+        <div class="boot-name">DAMPLOW <span>v5.43</span></div>
+        <div class="boot-statusrow"><span id="bootStatus">NOW LOADING<span class="boot-dots" aria-hidden="true"></span></span><span id="bootPct">3%</span></div>
+        <div class="boot-track" role="progressbar" aria-label="NOW LOADING" aria-valuemin="0" aria-valuemax="100" aria-valuenow="3" id="bootTrack"><div id="bootFill"></div></div>
         <button id="bootReload" type="button" hidden onclick="location.reload()">再読み込み</button>
       </div>
     </div>
-    <div class="boot-foot" aria-hidden="true">取手 ・ 部屋 ・ 街</div>
   </div>
   <script>
   /* Boot progress is tied to the real script stages below (weighted by
@@ -202,14 +197,17 @@
   window.__damplowBoot=(function(){
     var sp=document.getElementById('splash'), status=document.getElementById('bootStatus'),
       pctEl=document.getElementById('bootPct'), fill=document.getElementById('bootFill'),
-      track=document.getElementById('bootTrack'), sub=document.getElementById('bootSub'),
+      track=document.getElementById('bootTrack'),
       reload=document.getElementById('bootReload');
     var started=Date.now(), pct=3, scripts=false, update=false, world=false, done=false, essentialError=false;
     function render(){ if(fill) fill.style.width=pct+'%'; if(pctEl) pctEl.textContent=pct+'%';
       if(track) track.setAttribute('aria-valuenow',String(pct)); }
-    function set(p,label){ if(done) return;
+    /* v5.43 (Shoma 2026-12-15): no stage explanations. The status
+       line is always NOW LOADING with animated dots; only the
+       percentage and bar move. Labels passed in are ignored. */
+    function set(p){ if(done) return;
       if(typeof p==='number') pct=Math.max(pct,Math.min(100,Math.round(p)));
-      if(label&&status) status.textContent=label; render(); }
+      render(); }
     /* v5.40 (Shoma 22:50+22:52): open only at a visible 100%, and
        only once the world is actually movable. Scripts finishing is
        not enough: GLB/shader-compile jank used to land after the
@@ -218,7 +216,7 @@
        and frame intervals calm (no long stall) for a run of real
        animation frames. Then 100% is shown and held before fading. */
     function maybe(){ if(done||!scripts||!update||!world||essentialError) return;
-      set(100,'できた');
+      set(100);
       var wait=Math.max(500,750-(Date.now()-started));
       setTimeout(function(){ if(done) return; done=true;
         if(sp){ sp.classList.remove('wait'); sp.classList.add('hide'); sp.setAttribute('aria-hidden','true');
@@ -239,29 +237,28 @@
              a still-compiling world keeps resetting this. A slow
              but steady phone (even ~15fps, dt~66ms) still passes. */
           if(frames>=18&&t-calmSince>=900){
-            world=true; set(97,'世界が動くようになった'); maybe(); return;
+            world=true; set(97); maybe(); return;
           }
-          if(scripts&&pct<96) set(92+Math.min(4,Math.floor(frames/5)),'世界が動くか確かめてる');
+          if(scripts&&pct<96) set(92+Math.min(4,Math.floor(frames/5)));
         }
         last=t; requestAnimationFrame(tick);
       }
       requestAnimationFrame(tick);
     })();
-    function fail(label){ essentialError=true; set(pct,label||'読み込みに失敗した');
-      if(sub) sub.textContent='途中で止まった。再読み込みしてほしい。';
+    function fail(){ essentialError=true;
+      if(status) status.textContent='ERROR';
       if(reload) reload.hidden=false; }
     setTimeout(function(){ if(done||essentialError||world) return;
-      if(sub) sub.textContent='時間がかかってる。通信が遅いか、途中で止まってる。';
       if(reload) reload.hidden=false; },15000);
     render();
     return {
       set:set,
-      status:function(label){ set(null,label); },
+      status:function(){ set(null); },
       scriptsDone:function(){ scripts=true;
-        if(essentialError){ set(pct,'読み込みに失敗した'); return; }
-        set(92,'世界が動くか確かめてる'); maybe(); },
+        if(essentialError){ return; }
+        set(92); maybe(); },
       updateDone:function(){ update=true; maybe(); },
-      scriptError:function(name){ fail(name+'を読み込めなかった'); },
+      scriptError:function(){ fail(); },
       fail:fail
     };
   })();
@@ -618,36 +615,36 @@
   <input type="file" id="photofile" accept="image/*" style="display:none" onchange="onPhotoFile(this)">
 
 <!-- 機能ごとに分離 (v5.23)。読み込み順は分離前と同一。順番を変えないこと -->
-<script src="app-core.js?v=542" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-core.js')"></script>
-<script>window.__damplowBoot&&__damplowBoot.set(5,'資料の棚を置いてる');</script>
-<script src="app-assets.js?v=542" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-assets.js')"></script>
-<script>window.__damplowBoot&&__damplowBoot.set(7,'日記を開いてる');</script>
-<script src="app-diary.js?v=542" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-diary.js')"></script>
-<script>window.__damplowBoot&&__damplowBoot.set(8,'設定を出してる');</script>
-<script src="app-settings.js?v=542" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-settings.js')"></script>
-<script>window.__damplowBoot&&__damplowBoot.set(8,'同期の用意をしてる');</script>
-<script src="app-sync.js?v=542" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-sync.js')"></script>
-<script>window.__damplowBoot&&__damplowBoot.set(9,'メモを出してる');</script>
-<script src="app-memo.js?v=542" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-memo.js')"></script>
-<script>window.__damplowBoot&&__damplowBoot.set(9,'版を確認してる');</script>
-<script src="app-update.js?v=542" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-update.js')"></script>
-<script>window.__damplowBoot&&__damplowBoot.set(10,'Todoを出してる');</script>
-<script src="app-todo.js?v=542" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-todo.js')"></script>
-<script>window.__damplowBoot&&__damplowBoot.set(11,'玄関を用意してる');</script>
-<script src="app-home.js?v=542" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-home.js')"></script>
-<script>window.__damplowBoot&&__damplowBoot.set(12,'家計簿を出してる');</script>
-<script src="app-money.js?v=542" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-money.js')"></script>
-<script>window.__damplowBoot&&__damplowBoot.set(12,'お知らせを出してる');</script>
-<script src="app-notifications.js?v=542" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-notifications.js')"></script>
-<script>window.__damplowBoot&&__damplowBoot.set(14,'玄関を開けてる');</script>
-<script src="app-init.js?v=542" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-init.js')"></script>
-<script>window.__damplowBoot&&__damplowBoot.set(14,'本棚を置いてる');</script>
-<script src="app-charm.js?v=542"></script>
-<script>window.__damplowBoot&&__damplowBoot.set(16,'世界を建ててる');</script>
-<script src="hv-world.js?v=542"></script>
-<script>window.__damplowBoot&&__damplowBoot.set(88,'音と街を置いてる');</script>
-<script src="app-bgm.js?v=542"></script>
-<script>window.__damplowBoot&&__damplowBoot.set(90,'街を置いてる');</script>
+<script src="app-core.js?v=543" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-core.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(5);</script>
+<script src="app-assets.js?v=543" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-assets.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(7);</script>
+<script src="app-diary.js?v=543" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-diary.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(8);</script>
+<script src="app-settings.js?v=543" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-settings.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(8);</script>
+<script src="app-sync.js?v=543" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-sync.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(9);</script>
+<script src="app-memo.js?v=543" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-memo.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(9);</script>
+<script src="app-update.js?v=543" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-update.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(10);</script>
+<script src="app-todo.js?v=543" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-todo.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(11);</script>
+<script src="app-home.js?v=543" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-home.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(12);</script>
+<script src="app-money.js?v=543" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-money.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(12);</script>
+<script src="app-notifications.js?v=543" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-notifications.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(14);</script>
+<script src="app-init.js?v=543" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-init.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(14);</script>
+<script src="app-charm.js?v=543"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(16);</script>
+<script src="hv-world.js?v=543"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(88);</script>
+<script src="app-bgm.js?v=543"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(90);</script>
 
 
 <script>
@@ -683,7 +680,7 @@
       var e = document.getElementById(id); if (e) e.remove();
     });
     var s = document.createElement("script");
-    s.src = "hv-world.js?v=542&r=" + tries + "_" + Date.now();
+    s.src = "hv-world.js?v=543&r=" + tries + "_" + Date.now();
     s.onload = function () {
       if (window.HVWorld) {
         msg.remove();
@@ -701,7 +698,7 @@
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){setTimeout(function(){navigator.serviceWorker.register('sw.js').catch(function(){});},0);});}</script>
 
 <!-- ======= SimCity 取手駅東口 (city.js, v5.23で分離) ======= -->
-<script src="city.js?v=542"></script>
+<script src="city.js?v=543"></script>
 <script>window.__damplowBoot&&__damplowBoot.scriptsDone();</script>
 
 
