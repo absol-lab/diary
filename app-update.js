@@ -3,6 +3,12 @@
 /* ================= self update ================= */
 const APP_VERSION='5.27';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
+/* v5.27: version visible everywhere (Shoma 2026-12-14) - fixed mini badge above every screen incl. SimCity */
+{ const gb=document.createElement('div'); gb.id='globalverbadge'; gb.textContent='v'+APP_VERSION;
+  gb.style.cssText='position:fixed;right:6px;bottom:calc(env(safe-area-inset-bottom,0px) + 66px);z-index:9999;pointer-events:none;'
+    +'font-family:var(--win-font,"DotGothic16",sans-serif);font-size:13px;line-height:1.2;color:#222;'
+    +'background:rgba(192,192,192,.88);border:1px solid #808080;padding:1px 5px;';
+  (document.body||document.documentElement).appendChild(gb); }
 function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
 function checkForUpdate(){
