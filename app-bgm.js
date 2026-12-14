@@ -1,105 +1,155 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
-/* BGM (v4.94): "Danube Incident" by Le 4 Mains, from audio.com
-   https://audio.com/le-4-mains/audio/danube-incident-1
-   License was not stated on the page (API: license "none", downloadable).
-   Autoplay + loop on open (Shoma 2026-12-13, overrides the old no-autoplay
-   rule). If the browser blocks autoplay, the first tap anywhere starts it.
-   The MP3 (80kbps, base64 text file ~1.6MB) is fetched on load and cached
-   by the service worker. */
+/* BGM tracks:
+   - "Danube Incident" by Le 4 Mains, from audio.com
+     https://audio.com/le-4-mains/audio/danube-incident-1
+     License was not stated on the page (API: license "none", downloadable).
+     MP3 (80kbps, base64 text file ~1.6MB) fetched on load, cached by SW.
+   - "Twin Peaks Theme - Instrumental" by Angelo Badalamenti, via audio.com
+     https://audio.com/elena-perna/audio/spotifydowncom-twin-peaks-theme-instrumental
+     License not stated (API: license "none", is_downloadable false).
+     Rights-ambiguous, so per Shoma's standing rule (2026-12-14) the audio
+     itself is NOT in the public repo: it lives only in Drive
+     (damplow-bgm-twinpeaks.json, same private relay folder as the startup
+     sound) and is fetched through the relay with the device-held secret.
+     Public code carries no Twin Peaks audio.
+   v5.36 (Shoma 2026-12-14): music switch button in the camera bar.
+   Tapping it lists the tracks; tapping a track crossfades to it
+   (transition, ~2.5s). The chosen track is remembered on-device.
+   Autoplay + loop on open (Shoma 2026-12-13). If autoplay is blocked,
+   the first tap anywhere starts it. Sound only while viewing the world. */
 (function () {
   var bar = document.getElementById("hvCamBar");
   if (!bar) return;
-  var audio = null, loading = false, on = false;
-  var bgmCtx = null, bgmGain = null, bgmEraInput = null, bgmRouted = false;
-  /* v5.17: exactly one BGM element, ever. Autoplay and the
-     first-tap handler used to race while the payload fetched:
-     both called ensureAudio(), both built an Audio element,
-     and both looped (Shoma 2026-12-14: 曲が二重). The load
-     and the start are each a single shared promise now. */
-  var audioPromise = null, startPromise = null, audioCount = 0;
+  var TRACKS = [
+    { id: "danube", title: "Danube Incident", author: "Le 4 Mains",
+      source: "audio.com", license: "none (not stated)" },
+    { id: "twinpeaks", title: "Twin Peaks Theme", sub: "Instrumental",
+      author: "Angelo Badalamenti", source: "audio.com",
+      license: "none (not stated)" }
+  ];
+  var LS_TRACK = "damplow.bgmTrack";
+  var currentId = "danube";
+  try {
+    var saved = localStorage.getItem(LS_TRACK);
+    if (saved && TRACKS.some(function (t) { return t.id === saved; })) currentId = saved;
+  } catch (e) {}
+  var on = false, userStopped = false, loadingId = null, listOpen = false;
+  var players = {}; /* id -> {audio, gain, routed, level, promise} */
+  var bgmCtx = null, bgmEraInput = null;
+  var fadeTimer = null, fadeGen = 0;
+  var FADE_MS = 2500;
+
+  function trackOf(id) {
+    for (var i = 0; i < TRACKS.length; i++) if (TRACKS[i].id === id) return TRACKS[i];
+    return TRACKS[0];
+  }
+  function vol() { return (typeof bgmVol === "number" ? bgmVol : 0.55); }
+  function canPlay() {
+    return !userStopped && !document.hidden && window.__hvWorldVisible !== false;
+  }
+
+  /* ---------- button + track list (old-Windows window) ---------- */
   var btn = document.createElement("button");
   btn.type = "button"; btn.className = "hv-kenney-btn"; btn.id = "hvBgmBtn";
-  btn.style.cssText = "flex:1 1 0;min-width:0;height:38px;padding:2px;border-radius:10px;" +
-    "border:1px solid var(--border,#8884);background:var(--card);color:var(--text);" +
-    "display:flex;align-items:center;justify-content:center;" +
-    "-webkit-touch-callout:none;user-select:none;touch-action:manipulation;";
-  btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+  btn.innerHTML = '<img alt="" width="24" height="24" style="image-rendering:pixelated;display:block" src="data:image/png;base64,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">';
+  var panel = document.createElement("div");
+  panel.id = "hvBgmPanel";
+  panel.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);" +
+    "bottom:calc(env(safe-area-inset-bottom,0px) + 150px);z-index:9998;width:min(320px,calc(100vw - 24px));" +
+    "display:none;color:#000;font-family:var(--win-font,'DotGothic16',sans-serif);" +
+    "background:repeating-conic-gradient(#c6c6c6 0% 25%,#bcbcbc 0% 50%) 0 0/4px 4px;" +
+    "border:1px solid;border-color:#dfdfdf #000 #000 #dfdfdf;" +
+    "box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #808080,4px 4px 0 rgba(0,0,0,.35);" +
+    "padding:2px;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;";
+  panel.innerHTML =
+    '<div style="display:flex;align-items:center;gap:6px;padding:3px 6px;color:#fff;' +
+    'background:linear-gradient(90deg,#000080,#1084d0);font-size:14px;line-height:1.3">' +
+    '<span style="flex:1">音楽</span>' +
+    '<button type="button" id="hvBgmClose" aria-label="閉じる" style="width:20px;height:18px;padding:0;' +
+    'font-family:inherit;font-size:12px;line-height:1;background:#c0c0c0;color:#000;cursor:pointer;' +
+    'border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080">×</button></div>' +
+    '<div id="hvBgmList" style="padding:4px"></div>' +
+    '<div id="hvBgmNote" style="padding:0 6px 5px;font-size:12px;color:#222;min-height:15px"></div>';
+  document.body.appendChild(panel);
+  var listEl = panel.querySelector("#hvBgmList");
+  var noteEl = panel.querySelector("#hvBgmNote");
+
   function sync() {
-    var bl = loading ? "BGM読込中" : "BGM：" + (on ? "ON" : "OFF");
-    btn.setAttribute("aria-label", bl); btn.title = bl;
+    var t = trackOf(currentId);
+    var label = loadingId ? "音楽：読み込み中" :
+      "音楽：" + t.title + (on ? "" : "（止まってる）");
+    btn.setAttribute("aria-label", label); btn.title = label;
     btn.classList.toggle("on", on);
-    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    btn.setAttribute("aria-pressed", listOpen ? "true" : "false");
+    renderList();
   }
-  function ensureAudio() {
-    if (audio) return Promise.resolve(audio);
-    if (audioPromise) return audioPromise;
-    audioPromise = (window.HV_BGM_B64
-      ? Promise.resolve()
-      : fetch("hv-bgm-b64.js?v=494").then(function (r) {
-          if (!r.ok) throw new Error("bgm " + r.status);
-          return r.text();
-        }).then(function (t) { (0, eval)(t); })
-    ).then(function () {
-      if (!window.HV_BGM_B64) throw new Error("bgm payload");
-      return makeAudio();
-    }).catch(function (e) { audioPromise = null; throw e; });
-    return audioPromise;
+  function renderList() {
+    if (!listOpen) return;
+    var html = "";
+    TRACKS.forEach(function (t) {
+      var cur = t.id === currentId;
+      var mark = loadingId === t.id ? "…" : (cur && on ? "▶" : "♪");
+      html += '<button type="button" data-track="' + t.id + '" style="display:flex;align-items:center;gap:8px;width:100%;' +
+        'text-align:left;padding:7px 8px;margin:0 0 3px;font-family:inherit;font-size:15px;line-height:1.35;cursor:pointer;' +
+        (cur
+          ? 'background:#000080;color:#fff;border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;'
+          : 'background:repeating-conic-gradient(#c6c6c6 0% 25%,#bcbcbc 0% 50%) 0 0/4px 4px;color:#000;' +
+            'border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;') +
+        '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">' +
+        '<span style="flex:0 0 18px;text-align:center">' + mark + '</span>' +
+        '<span style="flex:1;min-width:0">' + t.title +
+        (t.sub ? ' <span style="font-size:12px;opacity:.8">(' + t.sub + ')</span>' : '') +
+        '<br><span style="font-size:12px;opacity:.8">' + t.author + '</span></span></button>';
+    });
+    html += '<button type="button" data-track="__stop" style="display:flex;align-items:center;gap:8px;width:100%;' +
+      'text-align:left;padding:7px 8px;font-family:inherit;font-size:15px;line-height:1.35;cursor:pointer;' +
+      'background:repeating-conic-gradient(#c6c6c6 0% 25%,#bcbcbc 0% 50%) 0 0/4px 4px;color:#000;' +
+      'border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;' +
+      '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">' +
+      '<span style="flex:0 0 18px;text-align:center">■</span><span style="flex:1">止める</span></button>';
+    listEl.innerHTML = html;
+    Array.prototype.forEach.call(listEl.querySelectorAll("button[data-track]"), function (b) {
+      b.addEventListener("click", function () {
+        var id = b.getAttribute("data-track");
+        if (id === "__stop") { stopBgm(); setList(false); return; }
+        selectTrack(id);
+      });
+    });
   }
-  function makeAudio() {
-    if (audio) return audio;
-    var bin = atob(window.HV_BGM_B64);
-    var bytes = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    var url = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
-    audio = new Audio(url); audioCount++;
-    audio.loop = true; audio.preload = "auto";
-    audio.volume = (typeof bgmVol === 'number' ? bgmVol : 0.55);
-    /* v5.18: do NOT route through WebAudio yet unless the
-       context is already running. v5.17 routed at autoplay
-       time, when iOS creates the context suspended: the
-       element then "plays" (paused=false, time advances)
-       into a stopped context and is silent, and the tap
-       handler saw !paused and never resumed the context
-       (Shoma 2026-12-14: 音楽は聞こえない). Routing now
-       happens only into a running context (first tap);
-       until then the plain element is the audible path. */
-    routeBgm();
-    return audio;
+  function setList(open) {
+    listOpen = !!open;
+    panel.style.display = listOpen ? "block" : "none";
+    if (!listOpen) noteEl.textContent = "";
+    sync();
   }
-  function ensureBgmCtx() {
-    /* Called synchronously inside tap handlers so the context
-       is created/resumed within the user gesture (iOS only
-       lets it run then). Safe to call repeatedly. */
+  btn.addEventListener("click", function () { setList(!listOpen); });
+  panel.querySelector("#hvBgmClose").addEventListener("click", function () { setList(false); });
+  document.addEventListener("pointerdown", function (e) {
+    if (!listOpen) return;
+    if (panel.contains(e.target) || btn.contains(e.target)) return;
+    setList(false);
+  }, true);
+  bar.appendChild(btn);
+
+  /* ---------- audio graph (era chain, one gain per track) ---------- */
+  function ensureCtx() {
+    /* Called synchronously inside tap handlers so the context is
+       created/resumed within the user gesture (iOS only lets it run
+       then). Safe to call repeatedly. */
     try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
     if (!bgmCtx) {
       try {
         bgmCtx = window.HVEraContext();
         var era = window.HVEraAudio(bgmCtx);
-        bgmGain = bgmCtx.createGain();
-        bgmGain.gain.value = (typeof bgmVol === 'number' ? bgmVol : 0.55);
-        bgmGain.connect(era.input);
         era.output.connect(bgmCtx.destination);
         bgmEraInput = era.input;
-      } catch (e) { bgmCtx = null; bgmGain = null; bgmEraInput = null; return null; }
+      } catch (e) { bgmCtx = null; bgmEraInput = null; return null; }
     }
     if (bgmCtx.state !== "running") {
       var pr = bgmCtx.resume();
       if (pr && pr.catch) pr.catch(function () {});
     }
     return bgmCtx;
-  }
-  function routeBgm() {
-    /* v5.15 era chain (22.05kHz device, narrow speaker band,
-       slight clip), applied only once the context runs. */
-    if (bgmRouted || !audio || !bgmCtx || bgmCtx.state !== "running") return false;
-    try {
-      bgmGain.gain.value = (typeof bgmVol === 'number' ? bgmVol : 0.55);
-      var node = bgmCtx.createMediaElementSource(audio);
-      node.connect(bgmGain);
-      audio.volume = 1;
-      bgmRouted = true;
-      return true;
-    } catch (e) { return false; }
   }
   function resumeCtx() {
     if (!bgmCtx || bgmCtx.state === "running") return Promise.resolve();
@@ -108,85 +158,227 @@
       new Promise(function (r) { setTimeout(r, 350); })
     ]);
   }
-  function canPlay() {
-    return !userStopped && !document.hidden && window.__hvWorldVisible !== false;
+  function routePlayer(p) {
+    /* v5.15 era chain, applied only into a running context: routing
+       into a suspended iOS context plays silently (v5.18 lesson).
+       Until routed, the plain element volume is the audible path. */
+    if (!p || p.routed || !bgmCtx || bgmCtx.state !== "running") return false;
+    try {
+      p.gain = bgmCtx.createGain();
+      p.gain.gain.value = p.level;
+      var node = bgmCtx.createMediaElementSource(p.audio);
+      node.connect(p.gain);
+      p.gain.connect(bgmEraInput);
+      p.audio.volume = 1;
+      p.routed = true;
+      return true;
+    } catch (e) { return false; }
+  }
+  function applyLevel(p) {
+    if (p.routed && p.gain) p.gain.gain.value = p.level;
+    else p.audio.volume = Math.min(1, Math.max(0, p.level));
+  }
+  /* Crossfade every playing player toward its target level.
+     targets: {id: level}; players not listed fade to 0 and pause. */
+  function fadeTo(targets, ms) {
+    var gen = ++fadeGen;
+    if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+    var starts = {};
+    Object.keys(players).forEach(function (id) { starts[id] = players[id].level; });
+    var t0 = Date.now();
+    function step() {
+      if (gen !== fadeGen) return;
+      var k = ms > 0 ? Math.min(1, (Date.now() - t0) / ms) : 1;
+      var e = k * k * (3 - 2 * k); /* smoothstep */
+      Object.keys(players).forEach(function (id) {
+        var p = players[id];
+        var target = (id in targets) ? targets[id] : 0;
+        p.level = starts[id] + (target - starts[id]) * e;
+        applyLevel(p);
+        if (k >= 1 && target === 0 && !p.audio.paused) p.audio.pause();
+      });
+      if (k >= 1 && fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+    }
+    step();
+    if (ms > 0) fadeTimer = setInterval(step, 50);
+  }
+
+  /* ---------- track loading ---------- */
+  function b64ToUrl(b64) {
+    var bin = atob(b64);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
+  }
+  function loadDanube() {
+    return (window.HV_BGM_B64
+      ? Promise.resolve()
+      : fetch("hv-bgm-b64.js?v=494").then(function (r) {
+          if (!r.ok) throw new Error("bgm " + r.status);
+          return r.text();
+        }).then(function (t) { (0, eval)(t); })
+    ).then(function () {
+      if (!window.HV_BGM_B64) throw new Error("bgm payload");
+      return b64ToUrl(window.HV_BGM_B64);
+    });
+  }
+  function loadTwinPeaks() {
+    var cached = null;
+    try { cached = localStorage.getItem("damplow.bgmTwinB64"); } catch (e) {}
+    if (cached) return Promise.resolve(b64ToUrl(cached));
+    if (typeof relayCall !== "function" || !relayReady()) {
+      return Promise.reject(new Error("中継が未設定で曲を取りに行けない"));
+    }
+    return relayCall("get", "damplow-bgm-twinpeaks.json").then(function (got) {
+      var b64 = JSON.parse(got.content).b64;
+      if (!b64) throw new Error("曲データが空");
+      try { localStorage.setItem("damplow.bgmTwinB64", b64); } catch (e) {}
+      return b64ToUrl(b64);
+    });
+  }
+  function ensurePlayer(id) {
+    var p = players[id];
+    if (p && p.audio) return Promise.resolve(p);
+    if (p && p.promise) return p.promise;
+    p = players[id] = { audio: null, gain: null, routed: false, level: 0, promise: null };
+    p.promise = (id === "twinpeaks" ? loadTwinPeaks() : loadDanube()).then(function (url) {
+      var a = new Audio(url);
+      a.loop = true; a.preload = "auto"; a.volume = 0;
+      p.audio = a; p.promise = null;
+      return p;
+    }).catch(function (e) { p.promise = null; throw e; });
+    return p.promise;
+  }
+
+  /* ---------- play / switch / stop ---------- */
+  function startTrack(id, fadeMs) {
+    ensureCtx(); /* synchronous when called from a tap */
+    if (!canPlay()) return Promise.resolve(state());
+    loadingId = id; sync();
+    return ensurePlayer(id).then(function (p) {
+      if (!canPlay()) { loadingId = null; sync(); return state(); }
+      ensureCtx();
+      return resumeCtx().then(function () {
+        loadingId = null;
+        if (!canPlay()) { sync(); return state(); }
+        routePlayer(p);
+        var targets = {}; targets[id] = vol();
+        return p.audio.play().then(function () {
+          on = true;
+          fadeTo(targets, fadeMs);
+          sync();
+          return state();
+        });
+      });
+    }).catch(function (e) {
+      loadingId = null; sync();
+      throw e;
+    });
+  }
+  function selectTrack(id) {
+    if (id === currentId && on && players[id] && players[id].audio && !players[id].audio.paused) {
+      setList(false);
+      return Promise.resolve(state());
+    }
+    currentId = id;
+    try { localStorage.setItem(LS_TRACK, id); } catch (e) {}
+    userStopped = false; on = true;
+    ensureCtx();
+    noteEl.textContent = "読み込み中…";
+    sync();
+    return startTrack(id, FADE_MS).then(function (st) {
+      noteEl.textContent = "";
+      setList(false);
+      return st;
+    }).catch(function (e) {
+      noteEl.textContent = "再生できなかった：" + ((e && e.message) || e);
+      sync();
+      return state();
+    });
+  }
+  function stopBgm() {
+    userStopped = true; on = false;
+    fadeTo({}, 700);
+    sync();
+    return Promise.resolve(state());
   }
   function startBgm() {
     if (!canPlay()) return Promise.resolve(state());
-    if (audio && !audio.paused) {
-      /* v5.18: already "playing" is not enough — if routed
-         into a suspended context it is silent. Resume and
-         route on every tap until the chain really runs. */
-      on = true; ensureBgmCtx();
-      resumeCtx().then(function () { routeBgm(); });
-      sync(); return Promise.resolve(state());
-    }
-    if (startPromise) return startPromise;
-    on = true; loading = true; sync();
-    startPromise = ensureAudio().then(function (a) {
-      if (!canPlay()) { a.pause(); return state(); }
-      ensureBgmCtx();
-      return resumeCtx().then(function () {
-        if (!canPlay()) { a.pause(); return state(); }
-        routeBgm();
-        return a.play();
+    var p = players[currentId];
+    if (p && p.audio && !p.audio.paused) {
+      /* already playing is not enough if routed into a suspended
+         context (silent): resume and route on every tap (v5.18). */
+      on = true; ensureCtx();
+      resumeCtx().then(function () {
+        if (routePlayer(p)) applyLevel(p);
+        if (p.level === 0) fadeTo((function () { var t = {}; t[currentId] = vol(); return t; })(), 600);
       });
-    }).then(function () {
-      loading = false; sync(); return state();
-    }).catch(function (e) {
-      /* autoplay blocked: stay "on" so the first tap / return
-         to the world retries through this same single path */
-      loading = false; sync();
-      btn.setAttribute("aria-label", "BGM：再生できず"); btn.title = "BGM：再生できず";
+      sync();
+      return Promise.resolve(state());
+    }
+    on = true;
+    return startTrack(currentId, 900).catch(function () {
+      /* autoplay blocked: stay "on" so the first tap retries */
+      sync();
       return state();
-    }).then(function (st) { startPromise = null; return st; });
-    return startPromise;
+    });
   }
   function toggle() {
-    if (on && audio && !audio.paused) { audio.pause(); on = false; sync(); return Promise.resolve(state()); }
-    if (on && startPromise) return startPromise;
-    on = true;
+    var p = players[currentId];
+    if (on && p && p.audio && !p.audio.paused) return stopBgm();
+    userStopped = false; on = true;
     return startBgm();
   }
   function state() {
-    return { on: on, loading: loading,
-      paused: audio ? audio.paused : null,
-      duration: audio && isFinite(audio.duration) ? +audio.duration.toFixed(2) : null,
-      currentTime: audio ? +audio.currentTime.toFixed(2) : null,
-      loop: audio ? audio.loop : null, volume: audio ? audio.volume : null, audioCount: audioCount,
-      ctxState: bgmCtx ? bgmCtx.state : null, routed: bgmRouted,
-      gain: bgmGain ? +bgmGain.gain.value.toFixed(3) : null,
-      title: "Danube Incident", source: "audio.com", author: "Le 4 Mains", license: "none (not stated)" };
+    var p = players[currentId];
+    var t = trackOf(currentId);
+    return { on: on, loading: !!loadingId, loadingId: loadingId,
+      track: currentId, title: t.title, author: t.author,
+      source: t.source, license: t.license,
+      tracks: TRACKS.map(function (x) { return x.id; }),
+      paused: p && p.audio ? p.audio.paused : null,
+      duration: p && p.audio && isFinite(p.audio.duration) ? +p.audio.duration.toFixed(2) : null,
+      currentTime: p && p.audio ? +p.audio.currentTime.toFixed(2) : null,
+      loop: p && p.audio ? p.audio.loop : null,
+      level: p ? +p.level.toFixed(3) : null,
+      ctxState: bgmCtx ? bgmCtx.state : null,
+      routed: p ? p.routed : null, listOpen: listOpen };
   }
-  btn.addEventListener("click", function () { userStopped = on; toggle(); });
-  // v5.00 (Shoma): BGM autoplays, so no music-note button in the bar
   sync();
-  window.HVBGM = { toggle: toggle, getState: state, btn: btn, setWorldVisible: function (v) { setWorldVisible(v); }, setVolume: function (v) { var g = Math.min(1, Math.max(0, +v || 0)); if (bgmGain) bgmGain.gain.value = g; if (audio && !bgmRouted) audio.volume = g; } };
-  var userStopped = false;
-  /* v4.96: pause BGM when the app leaves the screen (Shoma 2026-12-13
-     report: music kept playing after leaving the app). Resume on return
-     only if it was playing when hidden and the user has not stopped it. */
-  function suspendBgm() { if (audio && !audio.paused) audio.pause(); }
+  window.HVBGM = { toggle: toggle, getState: state, btn: btn,
+    selectTrack: selectTrack, openList: function () { setList(true); },
+    setWorldVisible: function (v) { setWorldVisible(v); },
+    setVolume: function (v) {
+      var g = Math.min(1, Math.max(0, +v || 0));
+      var p = players[currentId];
+      if (p && on && !fadeTimer) { p.level = g; applyLevel(p); }
+    } };
+  /* Pause when the app leaves the screen or the world tab is left;
+     resume on return only if it was on (v4.96 / v5.13 / v5.17). */
+  function suspendBgm() {
+    if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; fadeGen++; }
+    Object.keys(players).forEach(function (id) {
+      var p = players[id];
+      if (p.audio && !p.audio.paused) p.audio.pause();
+      p.level = 0; if (p.audio) applyLevel(p);
+    });
+  }
   function resumeBgm() { if (on) startBgm(); }
+  function setWorldVisible(vis) {
+    if (!vis) { suspendBgm(); setList(false); } else resumeBgm();
+  }
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) suspendBgm(); else resumeBgm();
   });
-  /* v5.13: leaving the world tab stops BGM; returning resumes.
-     v5.17: one gate (canPlay) for every resume path, so a
-     pageshow/visibility return can never restart it off-world,
-     and returning to the world starts it even if autoplay was
-     blocked or the first tap happened on another tab. */
-  function setWorldVisible(vis) {
-    if (!vis) suspendBgm(); else resumeBgm();
-  }
   window.addEventListener("pagehide", suspendBgm);
   window.addEventListener("pageshow", resumeBgm);
   on = true; /* autoplay + loop on open (Shoma 2026-12-13) */
   startBgm();
   ["pointerdown", "touchend", "keydown"].forEach(function (ev) {
-    document.addEventListener(ev, function () {
+    document.addEventListener(ev, function (e) {
       if (!on || !canPlay()) return;
-      ensureBgmCtx(); /* synchronous, inside the gesture */
+      if (panel.contains(e.target)) return;
+      ensureCtx(); /* synchronous, inside the gesture */
       startBgm();
     }, true);
   });
