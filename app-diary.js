@@ -1,0 +1,773 @@
+/* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
+'use strict';
+/* ================= list ================= */
+let selectedYear = (()=>{ const ys=visibleEntries().map(e=>+e.date.slice(0,4)); const y=new Date().getFullYear(); return ys.includes(y)?y:(ys.length?Math.max.apply(null,ys):y); })();
+function openYearSheet(){
+  const years=Array.from(new Set(visibleEntries().map(e=>+e.date.slice(0,4)))).sort((a,b)=>b-a);
+  const cy=new Date().getFullYear(); if(!years.includes(cy)) years.unshift(cy);
+  let html='<h3>年を選ぶ</h3>';
+  years.forEach(y=>{ html+='<button class="yearitem'+(y===selectedYear?' on':'')+'" onclick="pickYear('+y+')">'+y+'年</button>'; });
+  html+='<button class="sheetbtn" onclick="closeSheet()">閉じる</button>';
+  openSheet(html);
+}
+function pickYear(y){ selectedYear=y; closeSheet(); renderList(); }
+function entryCardHTML(e){
+  const d=parseDateStr(e.date); const dow=d?DOW[d.getDay()]:'';
+  const dowCls = d ? (d.getDay()===6?'sat':(d.getDay()===0?'sun':'')) : '';
+  const title=firstLine(e.text)||'（タイトルなし）';
+  const prev=restPreview(e.text);
+  const nPhotos=(e.photoFileIds||[]).length + Math.max(LocalPhotos[e.id]?LocalPhotos[e.id].length:0, (e.photosInline||[]).length) + (e.photoNames||[]).length;
+  const tags=entryTags(e);
+  return '<div class="cardwrap" data-eid="'+escA(e.id)+'">'+
+    '<button class="carddel" onclick="swipeDeleteEntry(\''+escA(e.id)+'\')" aria-label="この日記を削除">削除</button>'+
+    '<button class="card" onclick="openEntry(\''+escA(e.id)+'\')">'+
+    '<div class="when"><div class="dow '+dowCls+'">'+esc(dow)+'</div><div class="day">'+(d?d.getDate():'')+'</div><div class="time">'+esc(e.time||'')+'</div></div>'+
+    '<div class="body"><div class="title">'+esc(title)+'</div>'+
+    (prev?'<div class="preview">'+esc(prev)+'</div>':'')+
+    (tags.length?'<div class="tagline">'+tags.map(t=>'#'+esc(t)).join('　')+'</div>':'')+
+    (nPhotos?'<div class="photomark">▦ 写真 '+nPhotos+' 件</div>':'')+
+    '</div></button></div>';
+}
+function renderList(){
+  const key=dataRev+'|'+photoRev+'|'+selectedYear;
+  if(key===renderList._key && $('listwrap').innerHTML) return; /* unchanged: skip the heavy rebuild so tab switches stay smooth */
+  renderList._key=key;
+  const es=visibleEntries().filter(e=>+e.date.slice(0,4)===selectedYear).sort(cmpDesc);
+  if(!es.length){ $('listwrap').innerHTML='<div class="empty">'+selectedYear+'年の日記はまだありません。<br>右下の鉛筆から書けます。</div>'; return; }
+  let html=''; let curMonth='';
+  for(const e of es){
+    const mk=e.date.slice(0,7);
+    if(mk!==curMonth){ curMonth=mk; const d=parseDateStr(e.date); html+='<div class="monthhead">'+d.getFullYear()+'年'+(d.getMonth()+1)+'月</div>'; }
+    html+=entryCardHTML(e);
+  }
+  $('listwrap').innerHTML=html;
+  if(flashEntryId){ const w=$('listwrap').querySelector('[data-eid="'+flashEntryId+'"]'); if(w) w.classList.add('flash'); flashEntryId=null; }
+}
+
+/* ================= calendar ================= */
+let calY=new Date().getFullYear(), calM=new Date().getMonth();
+let selectedDate=todayStr();
+function calGridHTML(y, m){
+  const first=new Date(y, m, 1);
+  const startOffset=(first.getDay()+6)%7; /* 月曜始まり */
+  const startDate=new Date(y, m, 1-startOffset);
+  const have=new Set(visibleEntries().map(e=>e.date));
+  let html=['月','火','水','木','金','土','日'].map((w,i)=>'<div class="dowh'+(i===5?' sat':(i===6?' sun':''))+'">'+w+'</div>').join('');
+  for(let i=0;i<42;i++){
+    const d=new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate()+i);
+    const ds=d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+    const dow=(d.getDay()+6)%7; /* 0=月 .. 6=日 */
+    const cls=['calcell'];
+    if(d.getMonth()!==m) cls.push('dim');
+    if(dow===5) cls.push('sat'); if(dow===6) cls.push('sun');
+    if(ds===todayStr()) cls.push('today');
+    if(ds===selectedDate) cls.push('sel');
+    if(have.has(ds)) cls.push('has');
+    html+='<button class="'+cls.join(' ')+'" onclick="pickDate(\''+ds+'\')"><span class="tnum">'+d.getDate()+'</span></button>';
+  }
+  return html;
+}
+function calWrapW(){ const w=$('calwrap'); return w ? w.clientWidth : 0; }
+function calTrackReset(){
+  const tr=$('caltrack'); if(!tr) return;
+  tr.classList.remove('anim');
+  tr.style.transform='translateX('+(-calWrapW())+'px)';
+}
+function renderCalendar(){
+  $('calmonth').textContent = calY+'年'+(calM+1)+'月';
+  const pm=new Date(calY, calM-1, 1), nm=new Date(calY, calM+1, 1);
+  $('calprev').innerHTML=calGridHTML(pm.getFullYear(), pm.getMonth());
+  $('calgrid').innerHTML=calGridHTML(calY, calM);
+  $('calnext').innerHTML=calGridHTML(nm.getFullYear(), nm.getMonth());
+  calTrackReset();
+  const es=visibleEntries().filter(e=>e.date===selectedDate).sort(cmpDesc);
+  $('caldaylist').innerHTML = '<div class="caldayhead">'+fmtDateLabel(selectedDate)+'</div>'+
+    (es.length ? es.map(entryCardHTML).join('') : '<div class="empty">この日の日記はありません。</div>');
+}
+let calAnim=null; /* 進行中の月スライド {delta} */
+let calSuppressClickUntil=0;
+function shiftMonth(delta){ calM+=delta; if(calM<0){ calM=11; calY--; } if(calM>11){ calM=0; calY++; } }
+function settleMonth(delta){
+  /* delta: 1=翌月へ / -1=前月へ / 0=元の月へ戻る。今の位置からアニメーションで確定位置まで滑らせる */
+  if(calAnim) return;
+  const tr=$('caltrack'); const W=calWrapW();
+  if(!tr || !W){ if(delta){ shiftMonth(delta); renderCalendar(); } return; }
+  calAnim={delta:delta};
+  tr.classList.add('anim');
+  tr.style.transform='translateX('+(-(1+delta)*W)+'px)';
+  setTimeout(finishMonthSlide, 380);
+}
+function finishMonthSlide(){
+  if(!calAnim) return;
+  const delta=calAnim.delta; calAnim=null;
+  if(delta) shiftMonth(delta);
+  renderCalendar();
+}
+function pickDate(ds){
+  if(calAnim) return;
+  if(Date.now()<calSuppressClickUntil) return;
+  selectedDate=ds;
+  const d=parseDateStr(ds);
+  if(d && (d.getFullYear()!==calY || d.getMonth()!==calM)){
+    const diff=(d.getFullYear()-calY)*12+(d.getMonth()-calM);
+    if(diff===1 || diff===-1){ settleMonth(diff); return; }
+    calY=d.getFullYear(); calM=d.getMonth();
+  }
+  renderCalendar();
+}
+function moveMonth(delta){ settleMonth(delta); }
+function goToday(){ const d=new Date(); calY=d.getFullYear(); calM=d.getMonth(); selectedDate=todayStr(); renderCalendar(); }
+(function initCalSwipe(){
+  let sx=0, sy=0, tracking=false, lock=null, dxCur=0;
+  const wrap=$('calwrap'); const tr=$('caltrack');
+  wrap.addEventListener('touchstart', (ev)=>{ if(ev.touches.length===1 && !calAnim){ sx=ev.touches[0].clientX; sy=ev.touches[0].clientY; tracking=true; lock=null; dxCur=0; } }, {passive:true});
+  wrap.addEventListener('touchmove', (ev)=>{
+    if(!tracking) return;
+    const dx=ev.touches[0].clientX-sx, dy=ev.touches[0].clientY-sy;
+    if(!lock){ if(Math.abs(dx)>8 && Math.abs(dx)>Math.abs(dy)*1.15) lock='h'; else if(Math.abs(dy)>8) lock='v'; }
+    if(lock==='h'){
+      const W=calWrapW(); dxCur=Math.max(-W, Math.min(W, dx));
+      tr.classList.remove('anim');
+      tr.style.transform='translateX('+(-W+dxCur)+'px)';
+    }
+  }, {passive:true});
+  const end=()=>{
+    if(!tracking) return; tracking=false;
+    if(lock==='h'){
+      calSuppressClickUntil=Date.now()+400;
+      if(dxCur<=-56) settleMonth(1);
+      else if(dxCur>=56) settleMonth(-1);
+      else settleMonth(0);
+    }
+    lock=null;
+  };
+  wrap.addEventListener('touchend', end, {passive:true});
+  wrap.addEventListener('touchcancel', end, {passive:true});
+})();
+
+/* ================= card swipe delete ================= */
+const CARD_SWIPE_W=88;
+let openSwipeCard=null;
+let cardSuppressClickUntil=0;
+function closeSwipeCard(el){
+  const c=el||openSwipeCard; if(!c) return;
+  c.style.transition=''; c.style.transform='translateX(0px)'; c.dataset.open='';
+  if(openSwipeCard===c) openSwipeCard=null;
+}
+async function swipeDeleteEntry(id){
+  const e=entryById(id); if(!e) return;
+  closeSwipeCard();
+  const ok=await sheetConfirm('削除', 'この日記を削除しますか？', '削除する', true);
+  if(!ok) return;
+  e.deleted=true; e.updatedAt=Date.now(); saveDB(); scheduleSync();
+  renderList(); renderCalendar(); if(currentView==='search') renderSearch();
+}
+(function initCardSwipe(){
+  let t=null;
+  document.addEventListener('touchstart', (ev)=>{
+    if(ev.target.closest && ev.target.closest('.carddel')){ t=null; return; }
+    const card=ev.target.closest ? ev.target.closest('.card') : null;
+    if(openSwipeCard && openSwipeCard!==card) closeSwipeCard();
+    if(!card || ev.touches.length!==1){ t=null; return; }
+    t={ el:card, x0:ev.touches[0].clientX, y0:ev.touches[0].clientY, base:(card.dataset.open==='1'?-CARD_SWIPE_W:0), lock:null, dx:0 };
+  }, {passive:true});
+  document.addEventListener('touchmove', (ev)=>{
+    if(!t) return;
+    const dx=ev.touches[0].clientX-t.x0, dy=ev.touches[0].clientY-t.y0;
+    if(!t.lock){ if(Math.abs(dx)>8 && Math.abs(dx)>Math.abs(dy)*1.15) t.lock='h'; else if(Math.abs(dy)>8) t.lock='v'; }
+    if(t.lock==='h'){
+      t.dx=Math.max(-CARD_SWIPE_W, Math.min(0, t.base+dx));
+      t.el.style.transition='none';
+      t.el.style.transform='translateX('+t.dx+'px)';
+    }
+  }, {passive:true});
+  const end=()=>{
+    if(!t) return;
+    if(t.lock==='h'){
+      cardSuppressClickUntil=Date.now()+400;
+      t.el.style.transition='';
+      if(t.dx<=-40){ t.el.style.transform='translateX('+(-CARD_SWIPE_W)+'px)'; t.el.dataset.open='1'; openSwipeCard=t.el; }
+      else closeSwipeCard(t.el);
+    }
+    t=null;
+  };
+  document.addEventListener('touchend', end, {passive:true});
+  document.addEventListener('touchcancel', end, {passive:true});
+  document.addEventListener('click', (ev)=>{
+    const card=ev.target.closest ? ev.target.closest('.card') : null;
+    if(!card) return;
+    if(Date.now()<cardSuppressClickUntil){ ev.stopPropagation(); ev.preventDefault(); return; }
+    if(card.dataset.open==='1'){ closeSwipeCard(card); ev.stopPropagation(); ev.preventDefault(); }
+  }, true);
+})();
+
+/* ================= search / hashtags ================= */
+const TAG_RE = /[#＃]([^\s#＃、。，．！？!?,.;:・「」『』（）()[\]{}<>＜＞"“”'‘’/\\|｜]+)/g;
+function entryTags(e){
+  const out=[]; const seen=new Set();
+  const re=new RegExp(TAG_RE.source, 'g');
+  let m; const text=e.text||'';
+  while((m=re.exec(text))){ const t=m[1]; if(t && !seen.has(t)){ seen.add(t); out.push(t); } }
+  return out;
+}
+function allTags(){
+  const map=new Map();
+  visibleEntries().forEach(e=>{ entryTags(e).forEach(t=>map.set(t, (map.get(t)||0)+1)); });
+  return Array.from(map.entries()).sort((a,b)=> (b[1]-a[1]) || (a[0]<b[0]?-1:1));
+}
+function tagChipHTML(t, cnt){
+  return '<button class="tagchip" onclick="openTag(\''+escA(t)+'\')">#'+esc(t)+(cnt!=null?'<span class="cnt">'+cnt+'</span>':'')+'</button>';
+}
+function linkifyTags(escapedHtml){
+  return escapedHtml.replace(new RegExp(TAG_RE.source, 'g'), (m,t)=>'<button class="taglink" onclick="openTag(\''+escA(t)+'\')">#'+esc(t)+'</button>');
+}
+let searchQuery='';
+let searchTag=null;
+function onSearchInput(v){ searchQuery=v; if(v.trim()) searchTag=null; renderSearch(); }
+function openTag(t){
+  searchTag=t; searchQuery='';
+  const inp=$('searchinput'); if(inp) inp.value='';
+  if(currentView!=='search') showView('search'); else renderSearch();
+}
+function clearTag(){ searchTag=null; renderSearch(); }
+function renderSearch(){
+  if(searchTag){
+    const es=visibleEntries().filter(e=>entryTags(e).includes(searchTag)).sort(cmpDesc);
+    $('searchcount').innerHTML = '#'+esc(searchTag)+'　'+es.length+' 件 <button class="tagclear" onclick="clearTag()">✕ タグを解除</button>';
+    $('searchresults').innerHTML = es.length ? es.map(entryCardHTML).join('') : '<div class="empty">このタグの日記はありません。</div>';
+    return;
+  }
+  const q=searchQuery.trim();
+  if(!q){
+    const tags=allTags();
+    $('searchcount').textContent='';
+    $('searchresults').innerHTML = '<div class="empty">タイトルと本文から探します。</div>'+
+      '<div class="taglabel">タグ</div>'+
+      (tags.length
+        ? '<div class="tagcloud">'+tags.map(tc=>tagChipHTML(tc[0], tc[1])).join('')+'</div>'
+        : '<div class="tagnote">まだタグはありません。本文に #制作 のように書くと、ここに自動で集まります。</div>');
+    return;
+  }
+  const es=visibleEntries().filter(e=>(e.text||'').includes(q)).sort(cmpDesc);
+  $('searchcount').textContent = '「'+q+'」 '+es.length+' 件';
+  $('searchresults').innerHTML = es.length ? es.map(entryCardHTML).join('') : '<div class="empty">見つかりませんでした。</div>';
+}
+
+/* ================= entry view ================= */
+let currentEntryId=null;
+let editing=false;
+let currentIsNew=false;
+function openEntry(id){
+  if(currentView!=='entry') prevView=currentView;
+  currentEntryId=id; currentIsNew=false; editing=false;
+  showView('entry'); renderEntry();
+}
+function newEntry(){
+  if(currentView!=='entry') prevView=currentView;
+  const e=normalizeEntry({ id:genId(), date:todayStr(), time:nowTimeStr(), text:'', createdAt:Date.now(), updatedAt:Date.now() });
+  DB.entries.push(e); saveDB();
+  currentEntryId=e.id; currentIsNew=true;
+  showView('entry'); editing=false; renderEntry(); toggleEdit(true);
+}
+function backFromEntry(){
+  if(editing){ saveEdit(); }
+  const e=entryById(currentEntryId);
+  if(e && currentIsNew && !e.text.trim()){ e.deleted=true; e.updatedAt=Date.now(); saveDB(); scheduleSync(); }
+  const wasNew = currentIsNew;
+  currentIsNew=false; currentEntryId=null;
+  if(wasNew) scrollWanted.list=false;
+  showView(prevView==='entry' ? 'list' : prevView);
+}
+function renderEntry(){
+  const e=entryById(currentEntryId); if(!e){ showView('list'); return; }
+  $('entrypill').textContent = fmtDateLabel(e.date) + (e.time ? '　'+e.time : '');
+  $('entryeditbtn').textContent = editing ? '✓' : '✎';
+  document.body.classList.toggle('entryedit-mode', editing && currentView==='entry');
+  $('entryread').style.display = editing ? 'none' : 'block';
+  $('entryedit').style.display = editing ? 'block' : 'none';
+  if(editing){
+    $('editdate').value=e.date; $('edittime').value=e.time||'';
+    const ta=$('editarea'); if(ta.value!==e.text) ta.value=e.text;
+  } else {
+    const lines=String(e.text||'').split('\n');
+    let hi=0; while(hi<lines.length && lines[hi].trim()==='') hi++;
+    const title = hi<lines.length ? lines[hi] : '';
+    const rest = lines.slice(hi+1).join('\n').replace(/^\n+/, '');
+    let html='<div class="entrybody">';
+    html+='<h1>'+(title?linkifyTags(esc(title)):'（タイトルなし）')+'</h1>';
+    const etags=entryTags(e);
+    if(etags.length) html+='<div class="tagrow">'+etags.map(t=>tagChipHTML(t)).join('')+'</div>';
+    if(rest){
+      html+=rest.split(/\n{2,}/).map(p=>'<p>'+linkifyTags(esc(p).replace(/\n/g,'<br>'))+'</p>').join('');
+    }
+    if((e.photoNames||[]).length){
+      html+='<div class="photoline">移行元の写真： '+e.photoNames.map(esc).join('、')+'（実体は移行元にあります）</div>';
+    }
+    html+='</div>';
+    $('entryread').innerHTML=html;
+  }
+  renderEntryPhotos();
+}
+function toggleEdit(force){
+  const to = (typeof force==='boolean') ? force : !editing;
+  if(editing && !to){ saveEdit(); renderEntry(); return; }
+  editing=to;
+  renderEntry();
+  if(editing){ setTimeout(()=>{ try{$('editarea').focus();}catch(e){} }, 60); }
+}
+/* ---------- sound (Web Audio synthesized feedback; small, short, quiet) ---------- */
+const SOUND_MASTER_MUTE = true; /* 2026-11-13: mute all sounds for now (Shoma's all-apps instruction). Settings UI + saved on/off + volume are kept; set this back to false to re-enable. */
+let soundOn = true; try { soundOn = localStorage.getItem('diaryStandalone.sound.v1') !== '0'; } catch (e) {}
+let soundVol = 1; try { const sv = parseFloat(localStorage.getItem('diaryStandalone.soundVol.v1')); if (isFinite(sv) && sv >= 0 && sv <= 1) soundVol = sv; } catch (e) {} let bgmVol = 0.55; try { const bv = parseFloat(localStorage.getItem('diaryStandalone.bgmVol.v1')); if (isFinite(bv) && bv >= 0 && bv <= 1) bgmVol = bv; } catch (e) {} function setBgmVol(v) { bgmVol = Math.min(100, Math.max(0, +v || 0)) / 100; try { localStorage.setItem('diaryStandalone.bgmVol.v1', String(bgmVol)); } catch (e) {} const el = document.getElementById('bgmvolval'); if (el) el.textContent = Math.round(bgmVol * 100) + '%'; if (window.HVBGM && window.HVBGM.setVolume) window.HVBGM.setVolume(bgmVol); }
+let AC = null;
+function audioCtx() {
+  if (SOUND_MASTER_MUTE || !soundOn) return null;
+  if (!AC) {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
+  }
+  if (AC.state !== 'running') { AC.resume(); }
+  return AC;
+}
+function tone(ac, f0, f1, delay, dur, peak, type) {
+  const t = ac.currentTime + 0.03 + delay;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(f0, t);
+  if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(peak * soundVol, 0.0001), t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(t); o.stop(t + dur + 0.05);
+}
+function playSound(kind) {
+  if (SOUND_MASTER_MUTE || !soundOn) return;
+  const ac = audioCtx(); if (!ac) return;
+  if (kind === 'done') { tone(ac, 784, 784, 0, 0.09, 0.12, 'triangle'); tone(ac, 1047, 1047, 0.07, 0.15, 0.12, 'triangle'); }
+  else if (kind === 'save') { tone(ac, 587, 587, 0, 0.1, 0.09, 'sine'); }
+  else if (kind === 'sync') { tone(ac, 523, 523, 0, 0.09, 0.065, 'sine'); tone(ac, 784, 784, 0.08, 0.14, 0.065, 'sine'); }
+  else if (kind === 'trash') { tone(ac, 330, 185, 0, 0.17, 0.09, 'triangle'); }
+  else if (kind === 'tap') { tone(ac, 800, 800, 0, 0.03, 0.05, 'triangle'); }
+  else if (kind === 'restore') { tone(ac, 440, 440, 0, 0.07, 0.07, 'sine'); tone(ac, 659, 659, 0.06, 0.12, 0.07, 'sine'); }
+}
+document.addEventListener('pointerdown', function () {
+  const ac = audioCtx(); if (!ac || AC._warmed) return;
+  AC._warmed = true;
+  tone(ac, 440, 440, 0, 0.02, 0.0001, 'sine');
+}, true);
+document.addEventListener('pointerdown', function (e) {
+  if (!soundOn) return;
+  const t = e.target;
+  const b = t && t.closest ? t.closest('button, a, [onclick]') : null;
+  if (!b || b.disabled) return;
+  playSound('tap');
+}, true);
+function setSoundOn(onOff) {
+  soundOn = !!onOff;
+  try { localStorage.setItem('diaryStandalone.sound.v1', soundOn ? '1' : '0'); } catch (e) {}
+  renderSettingsPanel();
+  if (soundOn && window.HVSE) window.HVSE.play('soft', 0.7);
+}
+function setSoundVol(v, preview) {
+  soundVol = Math.min(100, Math.max(0, +v || 0)) / 100;
+  try { localStorage.setItem('diaryStandalone.soundVol.v1', String(soundVol)); } catch (e) {}
+  const el = document.getElementById('sndvolval'); if (el) el.textContent = Math.round(soundVol * 100) + '%';
+  if (window.HVSE) window.HVSE.setVolume(soundVol);
+  if (preview && window.HVSE) window.HVSE.play('soft', 0.7);
+}
+/* ---- world SE (v5.08): footsteps + collision, real CC0 samples
+   only (hv-se-b64.js, lazy). Volume/on-off are the settings SE bar.
+   Autoplay policy: the AudioContext resumes on first tap; before
+   that, play() is a no-op. Distance gain is computed by the world. */
+
+/* v5.15 (Shoma): sound passes through the same low-spec
+   playback the screen does. Miles Buckle degrades his BGM on
+   purpose; hi-fi audio over a coarse screen was inconsistent.
+   Era logic, not noise sprinkled on: the playback device is
+   22.05kHz (half rate), its speaker only passes roughly
+   110Hz-5kHz, and its cheap amp soft-clips a little and
+   quantises coarsely. One shared chain for BGM and SE so
+   they live in the same room. */
+window.HVEraAudio = function (ctx) {
+  var input = ctx.createGain(); input.gain.value = 1.15;
+  var shaper = ctx.createWaveShaper();
+  var n = 1024, curve = new Float32Array(n), steps = 40;
+  for (var i = 0; i < n; i++) {
+    var x = i / (n - 1) * 2 - 1;
+    var y = Math.tanh(1.7 * x) / Math.tanh(1.7);
+    curve[i] = Math.round(y * steps) / steps;
+  }
+  shaper.curve = curve; shaper.oversample = "none";
+  var lp = ctx.createBiquadFilter(); lp.type = "lowpass";
+  lp.frequency.value = 5000; lp.Q.value = 0.4;
+  var hp = ctx.createBiquadFilter(); hp.type = "highpass";
+  hp.frequency.value = 110; hp.Q.value = 0.4;
+  var out = ctx.createGain(); out.gain.value = 0.92;
+  input.connect(shaper); shaper.connect(lp); lp.connect(hp);
+  hp.connect(out);
+  return { input: input, output: out };
+};
+window.HVEraContext = function () {
+  var AC = window.AudioContext || window.webkitAudioContext;
+  try { return new AC({ sampleRate: 22050 }); }
+  catch (e) { return new AC(); }
+};
+/* v5.18 startup sound (Shoma): 4.9s startup sound stored only in Drive, fetched via relay; public code has no audio,
+   through the same era chain (slight clip, narrow band). Session is
+   ambient so other apps' music (Apple Music etc.) keeps playing;
+   if autoplay is blocked it plays once on the first tap instead. */
+window.HVStartupSound = (function () {
+  var done = false, ctx = null;
+  function play() {
+    if (done || !soundOn) return;
+    done = true;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
+    /* sound itself lives only in Drive (damplow-startup.json),
+       fetched through the relay with the device-held secret;
+       public code carries no audio. Cached on-device after the
+       first fetch so later startups play immediately. */
+    var cached = null;
+    try { cached = localStorage.getItem('damplow.startupB64'); } catch (e) {}
+    if (cached) { decode(cached); return; }
+    if (typeof relayCall !== 'function' || !relayReady()) { done = false; return; }
+    relayCall('get', 'damplow-startup.json').then(function (got) {
+      var b64 = JSON.parse(got.content).b64;
+      try { localStorage.setItem('damplow.startupB64', b64); } catch (e) {}
+      decode(b64);
+    }).catch(function () { done = false; });
+  }
+  function decode(B64) {
+    try { ctx = window.HVEraContext(); } catch (e) { return; }
+    var bin = atob(B64), arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    ctx.decodeAudioData(arr.buffer).then(function (buf) {
+      var src = ctx.createBufferSource(); src.buffer = buf;
+      var g = ctx.createGain(); var gv = Math.min(1, soundVol) * 0.55; g.gain.value = gv;
+      var era = window.HVEraAudio(ctx);
+      src.connect(g); g.connect(era.input); era.output.connect(ctx.destination);
+      var start = function () { try { var t0 = ctx.currentTime; g.gain.setValueAtTime(gv, t0); g.gain.setValueAtTime(gv, t0 + Math.max(0, buf.duration - 1.6)); g.gain.linearRampToValueAtTime(0.0001, t0 + buf.duration); src.start(); } catch (e) {} };
+      if (ctx.state === 'running') start();
+      else ctx.resume().then(start).catch(function () { done = false; });
+    }).catch(function () {});
+  }
+  document.addEventListener('pointerdown', function () { play(); }, { once: true, capture: true });
+  return { play: play, played: function () { return done; } };
+})();
+setTimeout(function () { window.HVStartupSound.play(); }, 350);
+window.HVSE = (function () {
+  var ctx = null, master = null, buffers = {}, loading = false,
+      loaded = false, counts = {}, lastAt = {}, vol = soundVol,
+      loops = {};
+  function ensure() {
+    if (!soundOn) return null;
+    if (!ctx) {
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+      try { ctx = window.HVEraContext(); }
+      catch (e) { return null; }
+      master = ctx.createGain(); master.gain.value = vol;
+      var era = window.HVEraAudio(ctx);
+      master.connect(era.input); era.output.connect(ctx.destination);
+    }
+    if (ctx.state !== 'running') ctx.resume();
+    if (!loaded && !loading) {
+      loading = true;
+      fetch('hv-se-b64.js?v=523').then(function (r) { return r.text(); })
+        .then(function (t) {
+          (0, eval)(t);
+          var sets = window.HV_SE_B64 || {};
+          var jobs = [];
+          Object.keys(sets).forEach(function (kind) {
+            buffers[kind] = [];
+            sets[kind].forEach(function (b64, i) {
+              var bin = atob(b64), arr = new Uint8Array(bin.length);
+              for (var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+              jobs.push(ctx.decodeAudioData(arr.buffer).then(function (buf) {
+                buffers[kind][i] = buf;
+              }).catch(function () {}));
+            });
+          });
+          return Promise.all(jobs);
+        }).then(function () { loaded = true; loading = false; })
+        .catch(function () { loading = false; });
+    }
+    return ctx;
+  }
+  document.addEventListener('pointerdown', function () { ensure(); }, true);
+  return {
+    play: function (kind, gain, minGapMs, cutoffHz) {
+      if (window.__hvWorldVisible === false) return false;
+      if (!soundOn || vol <= 0) return false;
+      var c = ensure(); if (!c || c.state !== 'running') return false;
+      var list = (buffers[kind] || []).filter(Boolean);
+      if (!list.length) return false;
+      var now = performance.now();
+      if (minGapMs && lastAt[kind] && now - lastAt[kind] < minGapMs) return false;
+      lastAt[kind] = now;
+      var bi = Math.floor(Math.random() * list.length);
+      if (list.length > 1 && lastAt[kind + ':i'] === bi)
+        bi = (bi + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+      lastAt[kind + ':i'] = bi;
+      var buf = list[bi];
+      var src = c.createBufferSource(); src.buffer = buf;
+      src.playbackRate.value = 0.94 + Math.random() * 0.12;
+      var g = c.createGain();
+      g.gain.value = Math.max(0, Math.min(1,
+        (gain == null ? 0.6 : gain) * (0.82 + Math.random() * 0.36)));
+      src.connect(g);
+      if (cutoffHz) {
+        // v5.21: wall/distance muffle -- one lowpass per hit,
+        // cutoff decided by the world (walls crossed, range)
+        var lp = c.createBiquadFilter(); lp.type = 'lowpass';
+        lp.frequency.value = cutoffHz; lp.Q.value = 0.5;
+        g.connect(lp); lp.connect(master);
+      } else g.connect(master);
+      src.start();
+      counts[kind] = (counts[kind] || 0) + 1;
+      return true;
+    },
+    setWorldVisible: function (vis) {
+      if (!vis) Object.keys(loops).forEach(function (kind) {
+        if (loops[kind]) {
+          var old = loops[kind]; loops[kind] = null;
+          try { old.src.stop(); } catch (e) {}
+        }
+      });
+    },
+    setLoop: function (kind, on, gain) {
+      if (window.__hvWorldVisible === false) on = false;
+      // looping ambience (rain): real sample, fades with gain
+      if (!on || !soundOn || vol <= 0) {
+        if (loops[kind]) {
+          try { loops[kind].gain.gain.setTargetAtTime(0, ctx.currentTime, 0.4); } catch (e) {}
+          var old = loops[kind]; loops[kind] = null;
+          setTimeout(function () { try { old.src.stop(); } catch (e) {} }, 1600);
+        }
+        return false;
+      }
+      var c = ensure(); if (!c || c.state !== 'running') return false;
+      var list = (buffers[kind] || []).filter(Boolean);
+      if (!list.length) return false;
+      if (!loops[kind]) {
+        var src = c.createBufferSource();
+        src.buffer = list[0]; src.loop = true;
+        var g = c.createGain(); g.gain.value = 0;
+        src.connect(g);
+      if (cutoffHz) {
+        // v5.21: wall/distance muffle -- one lowpass per hit,
+        // cutoff decided by the world (walls crossed, range)
+        var lp = c.createBiquadFilter(); lp.type = 'lowpass';
+        lp.frequency.value = cutoffHz; lp.Q.value = 0.5;
+        g.connect(lp); lp.connect(master);
+      } else g.connect(master);
+      src.start();
+        loops[kind] = { src: src, gain: g };
+        counts[kind + ':loop'] = (counts[kind + ':loop'] || 0) + 1;
+      }
+      loops[kind].gain.gain.setTargetAtTime(
+        Math.max(0, Math.min(0.6, gain == null ? 0.15 : gain)),
+        c.currentTime, 0.6);
+      return true;
+    },
+    setVolume: function (v) {
+      vol = Math.max(0, Math.min(1, +v || 0));
+      if (master) master.gain.value = vol;
+    },
+    getState: function () {
+      return { loaded: loaded, loading: loading, vol: vol, on: soundOn,
+        ctxState: ctx ? ctx.state : null, counts: counts,
+        loops: Object.keys(loops).filter(function (k) { return loops[k]; }),
+        kinds: Object.keys(buffers).map(function (k) {
+          return k + ':' + buffers[k].filter(Boolean).length; }) };
+    }
+  };
+})();
+
+function openEntryDateEdit(){
+  const e=entryById(currentEntryId); if(!e) return;
+  const d=editing ? ($('editdate').value||e.date) : e.date;
+  const t=editing ? ($('edittime').value||'') : (e.time||'');
+  openSheet('<h3>日付と時刻</h3>'
+    +'<div class="editmeta"><label>日付<input type="date" id="sheetdate" value="'+escA(d)+'"></label>'
+    +'<label>時刻<input type="time" id="sheettime" value="'+escA(t)+'"></label></div>'
+    +'<button class="sheetbtn primary" onclick="applyEntryDateEdit()">変更する</button>'
+    +'<button class="sheetbtn" onclick="closeSheet()">キャンセル</button>');
+}
+function applyEntryDateEdit(){
+  const e=entryById(currentEntryId); if(!e){ closeSheet(); return; }
+  const nd=$('sheetdate').value || e.date;
+  const nt=$('sheettime').value || null;
+  closeSheet();
+  if(editing){ $('editdate').value=nd; $('edittime').value=nt||''; renderEntry(); return; }
+  if(nd!==e.date || nt!==e.time){ e.date=nd; e.time=nt; e.updatedAt=Date.now(); saveDB(); scheduleSync(); }
+  renderEntry();
+}
+function saveEdit(){
+  const e=entryById(currentEntryId); if(!e || !editing) { editing=false; return; }
+  const nt=$('editarea').value;
+  const nd=$('editdate').value || e.date;
+  const ntm=$('edittime').value || null;
+  if(nt!==e.text || nd!==e.date || ntm!==e.time){
+    e.text=nt; e.date=nd; e.time=ntm; e.updatedAt=Date.now();
+    flashEntryId=e.id;
+    saveDB(); scheduleSync(); playSound('save');
+  }
+  editing=false;
+}
+function openEntryMenu(){
+  const e=entryById(currentEntryId); if(!e) return;
+  openSheet('<h3>この日記</h3>'+
+    '<button class="sheetbtn" id="m-copy">コピー</button>'+
+    '<button class="sheetbtn" id="m-share">テキスト送信</button>'+
+    '<button class="sheetbtn danger" id="m-del">削除</button>'+
+    '<button class="sheetbtn" id="m-cancel">キャンセル</button>');
+  $('m-copy').onclick=async ()=>{ closeSheet(); await copyText(e.text||''); sheetInfo('コピー', '本文をコピーしました。'); };
+  $('m-share').onclick=async ()=>{
+    closeSheet();
+    const text=e.text||'';
+    if(navigator.share){ try{ await navigator.share({ text: text }); }catch(err){} }
+    else { await copyText(text); sheetInfo('送信', '共有シートが使えないため、本文をコピーしました。'); }
+  };
+  $('m-del').onclick=async ()=>{
+    closeSheet();
+    const ok=await sheetConfirm('削除', 'この日記を削除しますか？', '削除する', true);
+    if(ok){
+      if(editing){ editing=false; }
+      e.deleted=true; e.updatedAt=Date.now(); saveDB(); scheduleSync(); playSound('trash');
+      currentEntryId=null; showView(prevView==='entry'?'list':prevView);
+    }
+  };
+  $('m-cancel').onclick=closeSheet;
+}
+async function copyText(t){
+  try{ await navigator.clipboard.writeText(t); return true; }catch(e){
+    const ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta);
+    ta.select(); try{ document.execCommand('copy'); }catch(err){} ta.remove(); return true;
+  }
+}
+
+/* ---------- entry photos ---------- */
+const drivePhotoCache = {}; /* fileId -> objectURL */
+function renderEntryPhotos(){
+  const e=entryById(currentEntryId); if(!e){ $('entryphotos').innerHTML=''; return; }
+  const local=LocalPhotos[e.id]||[];
+  const driveIds=e.photoFileIds||[];
+  const inline=(e.photosInline||[]);
+  const showInline=!local.length && inline.length>0;
+  let html='';
+  if(local.length || driveIds.length || showInline){
+    html+='<div class="photogrid">';
+    local.forEach((url,i)=>{ html+='<div class="phototile"><img src="'+url+'" alt="写真">'+(editing?'<button class="del" onclick="removeLocalPhoto('+i+')">×</button>':'')+'</div>'; });
+    if(showInline){ inline.forEach((url,i)=>{ html+='<div class="phototile"><img src="'+url+'" alt="写真">'+(editing?'<button class="del" onclick="removeInlinePhoto('+i+')">×</button>':'')+'</div>'; }); }
+    driveIds.forEach((fid)=>{ html+='<div class="phototile" id="ph-'+escA(fid)+'"><div class="loading">読み込み中…</div>'+(editing?'<button class="del" onclick="removeDrivePhoto(\''+escA(fid)+'\')">×</button>':'')+'</div>'; });
+    html+='</div>';
+  }
+  html+='<div class="addphotorow"><button class="addphoto" onclick="document.getElementById(\'photofile\').click()">＋ 写真を追加</button>'
+    +(editing?'<button id="entrydonebtn" onclick="toggleEdit()" aria-label="完了">✓</button>':'')+'</div>';
+  if(!isDriveConnected()){
+    html+='<div class="note">写真は通常の同期で Drive に保存されます（写真用の接続は不要です）。</div>';
+  }
+  $('entryphotos').innerHTML=html;
+  driveIds.forEach((fid)=>{ loadDrivePhoto(fid); });
+}
+async function loadDrivePhoto(fid){
+  const box=$('ph-'+CSS.escape(fid)); if(!box) return;
+  if(drivePhotoCache[fid]){ box.innerHTML='<img src="'+drivePhotoCache[fid]+'" alt="写真">'+(editing?'<button class="del" onclick="removeDrivePhoto(\''+escA(fid)+'\')">×</button>':''); return; }
+  const tok=getValidToken();
+  if(!tok){ box.innerHTML='<div class="loading">写真用の Google 接続がないため表示できません</div>'; return; }
+  try{
+    const res=await fetch('https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(fid)+'?alt=media', { headers:{ Authorization:'Bearer '+tok } });
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const blob=await res.blob();
+    const url=URL.createObjectURL(blob); drivePhotoCache[fid]=url;
+    const b2=$('ph-'+CSS.escape(fid));
+    if(b2) b2.innerHTML='<img src="'+url+'" alt="写真">'+(editing?'<button class="del" onclick="removeDrivePhoto(\''+escA(fid)+'\')">×</button>':'');
+  }catch(err){
+    if(box) box.innerHTML='<div class="loading">写真を読み込めませんでした</div>';
+  }
+}
+function removeLocalPhoto(i){
+  const e=entryById(currentEntryId); if(!e) return;
+  const arr=LocalPhotos[e.id]||[];
+  const hadInline=(e.photosInline||[]).length===arr.length;
+  arr.splice(i,1);
+  if(hadInline) e.photosInline.splice(i,1);
+  if(arr.length) LocalPhotos[e.id]=arr; else delete LocalPhotos[e.id];
+  saveLocalPhotos(); e.updatedAt=Date.now(); saveDB(); renderEntryPhotos(); scheduleSync();
+}
+function removeInlinePhoto(i){
+  const e=entryById(currentEntryId); if(!e) return;
+  (e.photosInline||[]).splice(i,1);
+  e.updatedAt=Date.now(); saveDB(); renderEntryPhotos(); scheduleSync();
+}
+function removeDrivePhoto(fid){
+  const e=entryById(currentEntryId); if(!e) return;
+  e.photoFileIds=(e.photoFileIds||[]).filter(x=>x!==fid);
+  e.updatedAt=Date.now(); saveDB(); renderEntryPhotos(); scheduleSync();
+}
+/* v2.35: 写真は端末内コピーに加えて、縮小コピーを diary.json の photosInline に
+   埋め込んでいつもの中継同期で Drive に届ける（写真用トークンが無くても届く）。 */
+function downscaleDataUrl(dataUrl, maxDim, quality){
+  return new Promise((resolve)=>{
+    const img=new Image();
+    img.onload=()=>{ try{
+      let w=img.naturalWidth, h=img.naturalHeight;
+      const scale=Math.min(1, maxDim/Math.max(w,h));
+      if(scale>=1){ resolve(dataUrl); return; }
+      w=Math.max(1,Math.round(w*scale)); h=Math.max(1,Math.round(h*scale));
+      const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+      cv.getContext('2d').drawImage(img,0,0,w,h);
+      resolve(cv.toDataURL('image/jpeg', quality));
+    }catch(err){ resolve(dataUrl); } };
+    img.onerror=()=>resolve(dataUrl);
+    img.src=dataUrl;
+  });
+}
+async function makeInlineCopy(dataUrl){
+  let out=await downscaleDataUrl(dataUrl, 1280, 0.78);
+  if(out.length>900000) out=await downscaleDataUrl(dataUrl, 1000, 0.68);
+  return out;
+}
+async function ensureInlinePhotos(e){
+  if(!e) return false;
+  const local=LocalPhotos[e.id]||[];
+  if(!Array.isArray(e.photosInline)) e.photosInline=[];
+  if(e.photosInline.length>=local.length) return false;
+  for(let i=e.photosInline.length;i<local.length;i++){
+    e.photosInline.push(await makeInlineCopy(local[i]));
+  }
+  e.updatedAt=Date.now(); saveDB();
+  return true;
+}
+async function migrateInlinePhotos(){
+  for(const e of DB.entries){ if(!e.deleted && (LocalPhotos[e.id]||[]).length) await ensureInlinePhotos(e); }
+}
+function onPhotoFile(input){
+  const file=input.files && input.files[0]; input.value='';
+  const e=entryById(currentEntryId); if(!file || !e) return;
+  processPhotoFile(file).then(async (dataUrl)=>{
+    if(!LocalPhotos[e.id]) LocalPhotos[e.id]=[];
+    LocalPhotos[e.id].push(dataUrl); saveLocalPhotos();
+    await ensureInlinePhotos(e);
+    e.updatedAt=Date.now(); saveDB(); renderEntryPhotos(); scheduleSync();
+  }).catch(()=>{ sheetInfo('写真', '写真を読み込めませんでした。'); });
+}
+function processPhotoFile(file){
+  return new Promise((resolve, reject)=>{
+    const url=URL.createObjectURL(file);
+    const img=new Image();
+    img.onload=()=>{
+      try{
+        const max=1600; let w=img.naturalWidth, h=img.naturalHeight;
+        const scale=Math.min(1, max/Math.max(w,h)); w=Math.round(w*scale); h=Math.round(h*scale);
+        const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
+        cv.getContext('2d').drawImage(img,0,0,w,h);
+        URL.revokeObjectURL(url);
+        resolve(cv.toDataURL('image/jpeg', 0.82));
+      }catch(err){ reject(err); }
+    };
+    img.onerror=()=>{ URL.revokeObjectURL(url); reject(new Error('image load failed')); };
+    img.src=url;
+  });
+}
+

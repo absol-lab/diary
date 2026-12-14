@@ -1,0 +1,303 @@
+/* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
+'use strict';
+/* ================= utilities ================= */
+const $ = (id) => document.getElementById(id);
+const DOW = ['日','月','火','水','木','金','土'];
+function pad2(n){ return String(n).padStart(2,'0'); }
+function todayStr(){ const d=new Date(); return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
+function nowTimeStr(){ const d=new Date(); return pad2(d.getHours())+':'+pad2(d.getMinutes()); }
+function parseDateStr(s){ const p=(s||'').split('-'); if(p.length!==3) return null; const d=new Date(+p[0], +p[1]-1, +p[2]); return isNaN(d.getTime())?null:d; }
+function fmtDateLabel(s){ const d=parseDateStr(s); if(!d) return s||''; return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日（'+DOW[d.getDay()]+'）'; }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escA(s){ return esc(s).replace(/"/g,'&quot;'); }
+function firstLine(text){ const lines=String(text||'').split('\n'); for(const l of lines){ if(l.trim()!=='') return l; } return ''; }
+function restPreview(text){
+  const lines=String(text||'').split('\n'); let seen=false; const out=[];
+  for(const l of lines){ if(!seen){ if(l.trim()!==''){ seen=true; } continue; } out.push(l); }
+  return out.join('\n').trim();
+}
+let _idc = 0;
+function genId(){ _idc++; return 'e-'+Date.now().toString(36)+'-'+_idc.toString(36)+Math.floor(Math.random()*1e6).toString(36); }
+function storeSet(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ return false; } }
+function storeGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function storeDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+
+/* ================= data store ================= */
+const LS_DATA='diaryStandalone.data.v1';
+const LS_PHOTOS='diaryStandalone.photos.v1';
+const LS_CID='diaryStandalone.clientId';
+const LS_TOKEN_EXP='diaryStandalone.tokenExpiry';
+const LS_AUTH_ERR='diaryStandalone.authError';
+const LS_PENDING='diaryStandalone.pendingConnect';
+const SS_TOKEN='diaryStandalone.accessToken';
+
+const FONTFAMS=[
+  { id:'mincho', name:'明朝', cat:'端末フォント', stack:'"Hiragino Mincho ProN","Hiragino Mincho Pro","YuMincho","Yu Mincho","Noto Serif JP",serif' },
+  { id:'gothic', name:'ゴシック', cat:'端末フォント', stack:'-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif' },
+  { id:'maru', name:'丸ゴシック', cat:'端末フォント', stack:'"Hiragino Maru Gothic ProN","TsukuARdGothic","Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif' },
+  { id:'shippori', name:'しっぽり明朝', cat:'明朝', gf:'Shippori Mincho', w:'400;600', stack:'"Shippori Mincho","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'shipporib1', name:'しっぽり明朝B1', cat:'明朝', gf:'Shippori Mincho B1', w:'400;600', stack:'"Shippori Mincho B1","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'zenmincho', name:'Zen明朝', cat:'明朝', gf:'Zen Old Mincho', w:'400;700', stack:'"Zen Old Mincho","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'notoserif', name:'Noto明朝', cat:'明朝', gf:'Noto Serif JP', w:'400;600', stack:'"Noto Serif JP","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'sawarabimincho', name:'さわらび明朝', cat:'明朝', gf:'Sawarabi Mincho', w:'400', stack:'"Sawarabi Mincho","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'hina', name:'ひな明朝', cat:'明朝', gf:'Hina Mincho', w:'400', stack:'"Hina Mincho","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'bizmincho', name:'BIZ UD明朝', cat:'明朝', gf:'BIZ UDMincho', w:'400', stack:'"BIZ UDMincho","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'bizpmincho', name:'BIZ UDP明朝', cat:'明朝', gf:'BIZ UDPMincho', w:'400', stack:'"BIZ UDPMincho","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'kaiseitokumin', name:'解星 特ミン', cat:'明朝', gf:'Kaisei Tokumin', w:'400;800', stack:'"Kaisei Tokumin","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'kaiseiopti', name:'解星 オプティ', cat:'明朝', gf:'Kaisei Opti', w:'400;700', stack:'"Kaisei Opti","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'kaiseiharuno', name:'解星 春の海', cat:'明朝', gf:'Kaisei HarunoUmi', w:'400;700', stack:'"Kaisei HarunoUmi","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'kaiseidecol', name:'解星 デコール', cat:'明朝', gf:'Kaisei Decol', w:'400;700', stack:'"Kaisei Decol","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'shipporiantique', name:'しっぽりアンティーク', cat:'明朝', gf:'Shippori Antique', w:'400', stack:'"Shippori Antique","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'shipporiantiqueb1', name:'しっぽりアンティークB1', cat:'明朝', gf:'Shippori Antique B1', w:'400', stack:'"Shippori Antique B1","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'notosans', name:'Notoゴシック', cat:'ゴシック', gf:'Noto Sans JP', w:'400;700', stack:'"Noto Sans JP","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'zenkaku', name:'Zen角ゴシック', cat:'ゴシック', gf:'Zen Kaku Gothic New', w:'400;700', stack:'"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'zenkakuantique', name:'Zen角ゴ アンティーク', cat:'ゴシック', gf:'Zen Kaku Gothic Antique', w:'400;700', stack:'"Zen Kaku Gothic Antique","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'mplus1p', name:'M PLUS 1p', cat:'ゴシック', gf:'M PLUS 1p', w:'400;700', stack:'"M PLUS 1p","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'mplus2', name:'M PLUS 2', cat:'ゴシック', gf:'M PLUS 2', w:'400;600', stack:'"M PLUS 2","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'ibmplex', name:'IBM Plex Sans JP', cat:'ゴシック', gf:'IBM Plex Sans JP', w:'400;600', stack:'"IBM Plex Sans JP","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'kosugi', name:'小杉ゴシック', cat:'ゴシック', gf:'Kosugi', w:'400', stack:'"Kosugi","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'sawarabigothic', name:'さわらびゴシック', cat:'ゴシック', gf:'Sawarabi Gothic', w:'400', stack:'"Sawarabi Gothic","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'bizgothic', name:'BIZ UDゴシック', cat:'ゴシック', gf:'BIZ UDGothic', w:'400;700', stack:'"BIZ UDGothic","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'bizpgothic', name:'BIZ UDPゴシック', cat:'ゴシック', gf:'BIZ UDPGothic', w:'400;700', stack:'"BIZ UDPGothic","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'mpluscode', name:'M PLUS Code（等幅）', cat:'ゴシック', gf:'M PLUS 1 Code', w:'400;500', stack:'"M PLUS 1 Code","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'rounded', name:'M PLUS Rounded', cat:'丸ゴシック', gf:'M PLUS Rounded 1c', w:'400;500', stack:'"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'zenmaru', name:'Zen丸ゴシック', cat:'丸ゴシック', gf:'Zen Maru Gothic', w:'400;700', stack:'"Zen Maru Gothic","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'kosugimaru', name:'小杉丸ゴシック', cat:'丸ゴシック', gf:'Kosugi Maru', w:'400', stack:'"Kosugi Maru","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'kiwi', name:'キウイ丸', cat:'丸ゴシック', gf:'Kiwi Maru', w:'400;500', stack:'"Kiwi Maru","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'klee', name:'クレー', cat:'丸ゴシック', gf:'Klee One', w:'400;600', stack:'"Klee One","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'kurenaido', name:'手書き（Zen紅）', cat:'手書き・デザイン', gf:'Zen Kurenaido', w:'400', stack:'"Zen Kurenaido","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'yomogi', name:'よもぎ', cat:'手書き・デザイン', gf:'Yomogi', w:'400', stack:'"Yomogi","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'yujisyuku', name:'佑字・肅', cat:'手書き・デザイン', gf:'Yuji Syuku', w:'400', stack:'"Yuji Syuku","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'yujiboku', name:'佑字・朴', cat:'手書き・デザイン', gf:'Yuji Boku', w:'400', stack:'"Yuji Boku","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'yujimai', name:'佑字・舞', cat:'手書き・デザイン', gf:'Yuji Mai', w:'400', stack:'"Yuji Mai","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'tegomin', name:'ニューてごみん', cat:'手書き・デザイン', gf:'New Tegomin', w:'400', stack:'"New Tegomin","Hiragino Mincho ProN","Noto Serif JP",serif' },
+  { id:'yusei', name:'ゆせいマジック', cat:'手書き・デザイン', gf:'Yusei Magic', w:'400', stack:'"Yusei Magic","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'dot', name:'ドットゴシック', cat:'手書き・デザイン', gf:'DotGothic16', w:'400', stack:'"DotGothic16","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'dela', name:'デラゴシック', cat:'手書き・デザイン', gf:'Dela Gothic One', w:'400', stack:'"Dela Gothic One","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'reggae', name:'レゲエ', cat:'手書き・デザイン', gf:'Reggae One', w:'400', stack:'"Reggae One","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'rock', name:'ロックンロール', cat:'手書き・デザイン', gf:'RocknRoll One', w:'400', stack:'"RocknRoll One","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'train', name:'トレイン', cat:'手書き・デザイン', gf:'Train One', w:'400', stack:'"Train One","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'mochiy', name:'もちポップ', cat:'手書き・デザイン', gf:'Mochiy Pop One', w:'400', stack:'"Mochiy Pop One","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'mochiyp', name:'もちポップP', cat:'手書き・デザイン', gf:'Mochiy Pop P One', w:'400', stack:'"Mochiy Pop P One","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'rampart', name:'ランパート', cat:'手書き・デザイン', gf:'Rampart One', w:'400', stack:'"Rampart One","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'hachi', name:'ハチ丸ポップ', cat:'手書き・デザイン', gf:'Hachi Maru Pop', w:'400', stack:'"Hachi Maru Pop","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'daruma', name:'だるまドロップ', cat:'手書き・デザイン', gf:'Darumadrop One', w:'400', stack:'"Darumadrop One","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'slack', name:'スラックサイド', cat:'手書き・デザイン', gf:'Slackside One', w:'400', stack:'"Slackside One","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'aoboshi', name:'あおぼし', cat:'手書き・デザイン', gf:'Aoboshi One', w:'400', stack:'"Aoboshi One","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'cherry', name:'チェリーボム', cat:'手書き・デザイン', gf:'Cherry Bomb One', w:'400', stack:'"Cherry Bomb One","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif' },
+  { id:'monomaniac', name:'モノマニアック', cat:'手書き・デザイン', gf:'Monomaniac One', w:'400', stack:'"Monomaniac One","Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif' },
+];
+const LINEHEIGHTS=[
+  { id:'narrow', name:'狭い', val:1.5 },
+  { id:'standard', name:'標準', val:1.7 },
+  { id:'wide', name:'広い', val:1.9 },
+  { id:'xwide', name:'とても広い', val:2.1 }
+];
+function fontFamById(id){ return FONTFAMS.find(f=>f.id===id) || FONTFAMS[0]; }
+const loadedFonts={};
+function ensureFontLoaded(f){
+  if(!f || !f.gf || loadedFonts[f.id]) return;
+  loadedFonts[f.id]=true;
+  const l=document.createElement('link');
+  l.rel='stylesheet';
+  l.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(f.gf).replace(/%20/g,'+')+':wght@'+f.w+'&display=swap';
+  document.head.appendChild(l);
+}
+function ensureAllFontsLoaded(){ FONTFAMS.forEach(ensureFontLoaded); }
+function lineHeightById(id){ return LINEHEIGHTS.find(l=>l.id===id) || LINEHEIGHTS[1]; }
+function defaultSettings(){ return { theme:'sumi', fontSize:'standard', fontFamily:'mincho', lineHeight:'standard' }; }
+function normalizeEntry(e){
+  if(!e || typeof e!=='object') return null;
+  const id = (typeof e.id==='string' && e.id) ? e.id : genId();
+  return {
+    id: id,
+    date: (typeof e.date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date)) ? e.date : todayStr(),
+    time: (typeof e.time==='string' && e.time) ? e.time : null,
+    text: typeof e.text==='string' ? e.text : '',
+    photoNames: Array.isArray(e.photoNames) ? e.photoNames.filter(x=>typeof x==='string') : [],
+    photoFileIds: Array.isArray(e.photoFileIds) ? e.photoFileIds.filter(x=>typeof x==='string') : [],
+    photosInline: Array.isArray(e.photosInline) ? e.photosInline.filter(x=>typeof x==='string' && x.indexOf('data:image/')===0) : [],
+    createdAt: typeof e.createdAt==='number' ? e.createdAt : Date.now(),
+    updatedAt: typeof e.updatedAt==='number' ? e.updatedAt : Date.now(),
+    deleted: e.deleted===true
+  };
+}
+function normalizeMoney(m){
+  if(!m || typeof m!=='object') return null;
+  const amt=Math.round(Number(m.amount));
+  if(!isFinite(amt) || amt<=0) return null;
+  return {
+    id: (typeof m.id==='string' && m.id) ? m.id : genId(),
+    date: (typeof m.date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(m.date)) ? m.date : todayStr(),
+    kind: m.kind==='in' ? 'in' : 'out',
+    cat: typeof m.cat==='string' ? m.cat : 'その他',
+    amount: amt,
+    memo: typeof m.memo==='string' ? m.memo : '',
+    createdAt: typeof m.createdAt==='number' ? m.createdAt : Date.now(),
+    updatedAt: typeof m.updatedAt==='number' ? m.updatedAt : Date.now(),
+    deleted: m.deleted===true
+  };
+}
+function normalizeData(d){
+  const out = { version:1, entries:[], settings: defaultSettings(), settingsUpdatedAt: 0, money: [], moneyBase: null, moneyFixed: null, moneyFixedAt: 0 };
+  if(d && typeof d==='object'){
+    if(Array.isArray(d.entries)){ for(const e of d.entries){ const n=normalizeEntry(e); if(n) out.entries.push(n); } }
+    if(d.settings && typeof d.settings==='object'){
+      if(['sumi','ocher','spandrel','kinari','wood-wenge','wood-teak','wood-walnut-smoke','wood-sugi','wood-hinoki'].includes(d.settings.theme)) out.settings.theme=d.settings.theme;
+      if(['small','standard','large','xlarge'].includes(d.settings.fontSize)) out.settings.fontSize=d.settings.fontSize;
+      if(FONTFAMS.some(f=>f.id===d.settings.fontFamily)) out.settings.fontFamily=d.settings.fontFamily;
+      if(LINEHEIGHTS.some(l=>l.id===d.settings.lineHeight)) out.settings.lineHeight=d.settings.lineHeight;
+    }
+    if(typeof d.settingsUpdatedAt==='number') out.settingsUpdatedAt=d.settingsUpdatedAt;
+    if(Array.isArray(d.money)){ for(const m of d.money){ const n=normalizeMoney(m); if(n) out.money.push(n); } }
+    if(Array.isArray(d.moneyFixed)){
+      out.moneyFixed=d.moneyFixed.filter(f=>f && typeof f.name==='string' && isFinite(Number(f.amount)))
+        .map(f=>({ name:f.name, amount:Math.round(Number(f.amount)) }));
+      out.moneyFixedAt=typeof d.moneyFixedAt==='number' ? d.moneyFixedAt : 0;
+    }
+    if(d.moneyBase && typeof d.moneyBase==='object' && isFinite(Number(d.moneyBase.amount))){
+      out.moneyBase={ amount:Math.round(Number(d.moneyBase.amount)), at: typeof d.moneyBase.at==='number' ? d.moneyBase.at : 0 };
+    }
+  }
+  return out;
+}
+function loadDB(){
+  try{ const raw=storeGet(LS_DATA); if(raw) return normalizeData(JSON.parse(raw)); }catch(e){}
+  return normalizeData(null);
+}
+let DB = loadDB();
+let LocalPhotos = {};   // entryId -> [dataUrl,...]（端末内の原寸コピー。v2.35〜縮小コピーが photosInline として同期JSONにも入る）
+try{ const raw=storeGet(LS_PHOTOS); if(raw) LocalPhotos=JSON.parse(raw)||{}; }catch(e){ LocalPhotos={}; }
+
+let saveWarned=false;
+let dataRev=0, photoRev=0;
+function saveDB(){
+  dataRev++;
+  if(!storeSet(LS_DATA, JSON.stringify(DB)) && !saveWarned){ saveWarned=true; alert('端末の保存容量がいっぱいで、保存できませんでした。写真を減らすか、Driveへ同期してください。'); }
+}
+function saveLocalPhotos(){
+  photoRev++;
+  if(!storeSet(LS_PHOTOS, JSON.stringify(LocalPhotos)) && !saveWarned){ saveWarned=true; alert('端末の保存容量がいっぱいで、写真を保存できませんでした。'); }
+}
+function visibleEntries(){ return DB.entries.filter(e=>!e.deleted); }
+function entryById(id){ return DB.entries.find(e=>e.id===id) || null; }
+function cmpDesc(a,b){
+  if(a.date!==b.date) return a.date<b.date?1:-1;
+  const ta=a.time||'99:99', tb=b.time||'99:99';
+  if(ta!==tb) return ta<tb?1:-1;
+  return b.createdAt-a.createdAt;
+}
+function cmpAsc(a,b){ return -cmpDesc(a,b); }
+
+/* エントリ単位マージ：updatedAt が新しい方を採用、同点なら tombstone 優先。写真参照は和集合を保持。 */
+function mergeData(local, remote){
+  const map=new Map();
+  const put=(e)=>{
+    const cur=map.get(e.id);
+    if(!cur){ map.set(e.id, e); return; }
+    let winner;
+    if(e.updatedAt>cur.updatedAt) winner=e;
+    else if(e.updatedAt<cur.updatedAt) winner=cur;
+    else winner = (e.deleted && !cur.deleted) ? e : cur;
+    const loser = winner===e ? cur : e;
+    winner = Object.assign({}, winner);
+    winner.photoNames = Array.from(new Set([].concat(winner.photoNames||[], loser.photoNames||[])));
+    winner.photoFileIds = Array.from(new Set([].concat(winner.photoFileIds||[], loser.photoFileIds||[])));
+    winner.photosInline = Array.from(new Set([].concat(winner.photosInline||[], loser.photosInline||[])));
+    map.set(e.id, winner);
+  };
+  (local.entries||[]).forEach(put);
+  (remote.entries||[]).forEach(put);
+  /* 設定のマージ（v2.62）: 変更時刻が新しい方を採用。端末側が初期値のままなら
+     Drive 側を採用する（ショートカット再追加で端末設定が消えた時の自己回復）。
+     以前は常に端末側が勝ち、テーマが墨に戻ったまま Drive 側も上書きされていた。 */
+  const def=defaultSettings();
+  const isDef=s=>s && s.theme===def.theme && s.fontSize===def.fontSize && s.fontFamily===def.fontFamily && s.lineHeight===def.lineHeight;
+  let settings=local.settings, sAt=local.settingsUpdatedAt||0;
+  const rAt=remote.settingsUpdatedAt||0;
+  if(remote.settings && (rAt>sAt || (isDef(local.settings) && !isDef(remote.settings)))){
+    settings=remote.settings; sAt=Math.max(sAt, rAt);
+  }
+  const mmap=new Map();
+  const mput=(m)=>{
+    const cur=mmap.get(m.id);
+    if(!cur){ mmap.set(m.id, m); return; }
+    let winner;
+    if(m.updatedAt>cur.updatedAt) winner=m;
+    else if(m.updatedAt<cur.updatedAt) winner=cur;
+    else winner=(m.deleted && !cur.deleted) ? m : cur;
+    mmap.set(m.id, winner);
+  };
+  (local.money||[]).forEach(mput);
+  (remote.money||[]).forEach(mput);
+  const lb=local.moneyBase, rb=remote.moneyBase;
+  const moneyBase = (!lb) ? rb : (!rb) ? lb : (rb.at>lb.at ? rb : lb);
+  const fixedSide = (remote.moneyFixedAt||0)>(local.moneyFixedAt||0) ? remote : local;
+  const merged = normalizeData({ version:1, entries:Array.from(map.values()), settings, settingsUpdatedAt:sAt, money:Array.from(mmap.values()), moneyBase,
+    moneyFixed: fixedSide.moneyFixed, moneyFixedAt: fixedSide.moneyFixedAt||0 });
+  return merged;
+}
+
+/* ================= sheet / modal ================= */
+let sheetCloseTimer = null;
+function openSheet(html){
+  if (sheetCloseTimer) { clearTimeout(sheetCloseTimer); sheetCloseTimer = null; }
+  const ov = $('overlay'); ov.classList.remove('closing');
+  $('sheet').innerHTML = html; ov.classList.add('open');
+}
+function closeSheet(){
+  const ov = $('overlay'); if (!ov.classList.contains('open')) return;
+  ov.classList.add('closing');
+  if (sheetCloseTimer) clearTimeout(sheetCloseTimer);
+  sheetCloseTimer = setTimeout(function () { ov.classList.remove('open'); ov.classList.remove('closing'); $('sheet').innerHTML = ''; sheetCloseTimer = null; }, 250);
+}
+function sheetConfirm(title, msg, okLabel, danger){
+  return new Promise((resolve)=>{
+    openSheet('<h3>'+esc(title)+'</h3><div class="msg">'+esc(msg)+'</div>'+
+      '<button class="sheetbtn '+(danger?'danger':'primary')+'" id="sh-ok">'+esc(okLabel)+'</button>'+
+      '<button class="sheetbtn" id="sh-cancel">キャンセル</button>');
+    $('sh-ok').onclick=()=>{ closeSheet(); resolve(true); };
+    $('sh-cancel').onclick=()=>{ closeSheet(); resolve(false); };
+  });
+}
+function sheetInfo(title, msg){
+  return new Promise((resolve)=>{
+    openSheet('<h3>'+esc(title)+'</h3><div class="msg">'+esc(msg)+'</div><button class="sheetbtn primary" id="sh-ok">閉じる</button>');
+    $('sh-ok').onclick=()=>{ closeSheet(); resolve(); };
+  });
+}
+
+/* ================= view switching ================= */
+let currentView='home';
+let prevView='list';
+document.addEventListener('touchstart', function(){}, { passive:true }); /* enables :active on iOS */
+const scrollSave={}, scrollWanted={};
+let flashEntryId=null, flashMemoId=null;
+/* Philabo 丸々移植 (v2.82): 勉強タブを初めて開いた時に philabo/ 配下の
+   style.css / portraits-data.js / main.js を遅延読み込みして生活ページ内で直接起動する。
+   Philabo 本体のコードは無改変。相対パスの fetch (checks.json 等) はここで philabo/ 配下へ寄せる。
+   進捗・中継設定の localStorage キー (philosophy.data / philosophy.relay) は本体のまま。 */
+let philaboBooted=false;
+function philaboBoot(){
+  if(philaboBooted) return;
+  philaboBooted=true;
+  /* 生活の中継設定をそのまま渡す (v2.81)。渡さないと進捗0・中継未設定の別状態になる。 */
+  try{ const r=relayCfg(); if(r) localStorage.setItem('philosophy.relay', JSON.stringify({url:r.url, secret:r.secret})); }catch(e){}
+  const origFetch=window.fetch.bind(window);
+  window.fetch=function(input, init){
+    if(typeof input==='string' && /^(checks|en-gloss|exam-checks|figures|hooks|index-terms|zukan)\.json/.test(input))
+      input='philabo/'+input;
+    else if(typeof input==='string' && /^exams\//.test(input))
+      input='philabo/'+input;
+    return origFetch(input, init);
+  };
+  const link=document.createElement('link');
+  link.rel='stylesheet'; link.href='philabo/style.css?v=440.66';
+  document.head.appendChild(link);
+  const load=(src)=>new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=rej; document.body.appendChild(s); });
+  load('philabo/portraits-data.js?v=440.66')
+    .then(()=>load('philabo/main.js?v=440.66'))
+    .then(()=>{ const l=$('studyLoading'); if(l) l.remove(); })
+    .catch(()=>{ const l=$('studyLoading'); if(l) l.textContent='Philabo の読み込みに失敗した。通信を確認して開き直して。'; philaboBooted=false; });
+}
+

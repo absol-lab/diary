@@ -1,0 +1,278 @@
+/* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
+'use strict';
+/* ================= 家計簿 (v2.67, とりあえず版) =================
+   データは diary.json の money 配列に同乗して同期する（中継の許可リストを増やさないため）。
+   マージは日記エントリと同じ方式（id単位・新しい方・削除は墓石）。 */
+const MN_CATS_OUT=['食費','日用品','交通','家賃・光熱','娯楽','その他'];
+const MN_CATS_IN=['給料','その他収入'];
+let mnKind='out', mnCat='食費';
+function mnYen(n){ return '¥'+Math.abs(n).toLocaleString('ja-JP'); }
+function mnSetKind(k){
+  mnKind=k;
+  mnCat=(k==='in'?MN_CATS_IN:MN_CATS_OUT)[0];
+  $('mnKindOut').classList.toggle('on', k==='out');
+  $('mnKindIn').classList.toggle('on', k==='in');
+  mnRenderCats();
+}
+function mnRenderCats(){
+  const cats=mnKind==='in'?MN_CATS_IN:MN_CATS_OUT;
+  $('mnCats').innerHTML=cats.map(c=>'<button type="button" class="mn-cat'+(c===mnCat?' on':'')+'" onclick="mnPickCat(\''+c+'\')">'+esc(c)+'</button>').join('');
+}
+function mnPickCat(c){ mnCat=c; mnRenderCats(); }
+function mnAdd(){
+  const amt=Math.round(Number(String($('mnAmount').value).replace(/[^0-9]/g,'')));
+  if(!amt || amt<=0){ $('mnAmount').focus(); return; }
+  const now=Date.now();
+  DB.money.push({ id:genId(), date:todayStr(), kind:mnKind, cat:mnCat, amount:amt,
+    memo:$('mnMemo').value.trim(), createdAt:now, updatedAt:now, deleted:false });
+  saveDB(); scheduleSync();
+  $('mnAmount').value=''; $('mnMemo').value='';
+  renderMoney();
+}
+function mnDelete(id){
+  const m=DB.money.find(x=>x.id===id);
+  if(m){ m.deleted=true; m.updatedAt=Date.now(); saveDB(); scheduleSync(); }
+  closeSheet(); renderMoney();
+}
+function mnRowTap(id){
+  const m=DB.money.find(x=>x.id===id && !x.deleted);
+  if(!m) return;
+  openSheet('<h3>'+esc(m.cat)+'　'+(m.kind==='in'?'+':'−')+mnYen(m.amount)+'</h3>'
+    +'<div class="msg">'+esc(m.date)+(m.memo?'　'+esc(m.memo):'')+'</div>'
+    +'<button class="sheetbtn danger" onclick="mnDelete(\''+m.id+'\')">この記録を消す</button>'
+    +'<button class="sheetbtn" onclick="closeSheet()">閉じる</button>');
+}
+
+/* 所持金と「今ならできること」(v2.68)。
+   本人の言葉:「お金が無くなってから、あれだけあったんだからあれができたのに、
+   あれが買えたのにってことがよくある」——金額のままでは可能性が見えないので、
+   持っている間に「買えるもの／できること」の形に変換して見せる。 */
+const MN_DO_BANDS=[
+  { price:1500,  label:'上野で展覧会を1本見る（取手⇔上野の電車＋入館料）' },
+  { price:3000,  label:'展覧会を見て、図録を持って帰る' },
+  { price:5000,  label:'画材を補充する（絵具・筆・キャンバス）' },
+  { price:8000,  label:'都内で映画＋飯＋本屋巡りの一日' },
+  { price:12000, label:'鎌倉へ日帰り（電車＋昼飯＋寺を2つ）' },
+  { price:15000, label:'横浜・みなとみらい＋中華街で食べ歩き' },
+  { price:25000, label:'箱根に1泊（温泉＋美術館）' },
+  { price:35000, label:'京都に1泊（新幹線＋宿＋寺巡り）' },
+  { price:50000, label:'愛知に帰省する（新幹線往復）' },
+  { price:80000, label:'直島・豊島を2泊3日で回る' },
+  { price:120000,label:'北海道を2泊3日で回る' },
+  { price:200000,label:'台湾に3泊4日で行く' },
+];
+function mnBalance(){
+  const base=DB.moneyBase;
+  if(!base) return null;
+  let bal=base.amount;
+  (DB.money||[]).forEach(m=>{
+    if(m.deleted || m.createdAt<=base.at) return;
+    bal += (m.kind==='in' ? m.amount : -m.amount);
+  });
+  return bal;
+}
+function mnEditBase(){
+  const cur=DB.moneyBase ? DB.moneyBase.amount : '';
+  openSheet('<h3>今持ってるお金</h3>'
+    +'<div class="msg">財布と口座を合わせて、今いくら持ってる？　ここを基準に、以後の記録で増減する。</div>'
+    +'<div class="mn-amt-row" style="margin-bottom:16px"><span class="mn-yen">¥</span>'
+    +'<input id="mnBaseInput" type="text" inputmode="numeric" pattern="[0-9]*" value="'+cur+'" aria-label="所持金" style="flex:1;min-width:0;background:none;border:none;outline:none;color:var(--text);font-size:28px;font-weight:700;font-family:inherit"></div>'
+    +'<button class="sheetbtn primary" onclick="mnSaveBase()">この金額で記録する</button>'
+    +'<button class="sheetbtn" onclick="closeSheet()">キャンセル</button>');
+  setTimeout(()=>{ const el=$('mnBaseInput'); if(el) el.focus(); }, 80);
+}
+function mnSaveBase(){
+  const amt=Math.round(Number(String($('mnBaseInput').value).replace(/[^0-9]/g,'')));
+  DB.moneyBase={ amount:amt, at:Date.now() };
+  saveDB(); scheduleSync(); closeSheet(); renderMoney();
+}
+function mnWishItems(){
+  if(!TodoDB){ try{ loadTodo(); }catch(e){} }
+  if(!TodoDB || !TodoDB.todos) return [];
+  return TodoDB.todos
+    .filter(t=>!t.done && t.price!=null && todoInPriceScope(t))
+    .map(t=>{
+      const p = typeof t.price==='number' ? t.price : parseInt(String(t.price).split('-')[0],10);
+      return { title:t.title, price:p, img:t.img, genre:t.genre || 'その他' };
+    })
+    .filter(x=>isFinite(x.price) && x.price>0)
+    .sort((a,b)=>a.price-b.price);
+}
+let mnSort='high', mnShowAll=false, mnGenreFilter='すべて', mnGenreOpen=true, mnCardCols=2;
+try{ mnCardCols=+localStorage.getItem('diaryStandalone.moneyCols.v1')||2; }catch(e){}
+function mnToggleGenre(){ mnGenreOpen=!mnGenreOpen; renderMoney(); }
+function mnSetCols(n){ mnCardCols=n; try{ localStorage.setItem('diaryStandalone.moneyCols.v1',n); }catch(e){} renderMoney(); }
+function mnSetGenre(g){ mnGenreFilter=g; renderMoney(); }
+try{ const s=localStorage.getItem('diaryStandalone.moneySort.v1'); if(['high','low','genre'].includes(s)) mnSort=s; }catch(e){}
+function mnSetSort(s){ mnSort=s; mnShowAll=false; try{ localStorage.setItem('diaryStandalone.moneySort.v1',s); }catch(e){} renderMoney(); }
+function mnBuyRow(x, bal){
+  const left = x.price>bal;
+  return '<div class="mn-buy-row">'
+    +(x.img?'<img src="'+escA(x.img)+'" alt="" loading="lazy">':'')
+    +'<span class="mn-buy-tx">'+esc(x.title)+'</span>'
+    +'<span class="mn-buy-price">'+mnYen(x.price)+(left?'<small class="mn-buy-left">あと '+mnYen(x.price-bal)+'</small>':'')+'</span></div>';
+}
+function mnBuyCard(x, bal){
+  const left = x.price>bal;
+  return '<div class="mn-card">'
+    +(x.img?'<img src="'+escA(x.img)+'" alt="" loading="lazy">':'<div class="mn-card-noimg">◇</div>')
+    +'<div class="mn-card-tx"><div class="mn-card-title">'+esc(x.title)+'</div>'
+    +'<div class="mn-card-price">'+mnYen(x.price)+(left?'<small>あと '+mnYen(x.price-bal)+'</small>':'')+'</div></div></div>';
+}
+function mnGenreCards(items, bal){
+  const groups={};
+  items.forEach(x=>{ (groups[x.genre]=groups[x.genre]||[]).push(x); });
+  const order=['本・書籍','画材・制作','音楽・楽器','服・身につけるもの','家電・ガジェット','家・暮らし','食べ物・飲み物','実験・素材','その他'].filter(g=>groups[g]);
+  let h='<div class="mn-sort" style="flex-wrap:wrap;align-items:center">'
+    +'<div class="mn-modebar">'
+    +'<button type="button" class="'+(mnCardCols===1? 'on':'')+'" onclick="mnSetCols(1)" aria-label="表示サイズ1列"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.0" y="3.0" width="18.0" height="18.0" rx="1"/></svg></button>'+'<button type="button" class="'+(mnCardCols===2? 'on':'')+'" onclick="mnSetCols(2)" aria-label="表示サイズ2列"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.0" y="3.0" width="8.2" height="8.2" rx="1"/><rect x="12.8" y="3.0" width="8.2" height="8.2" rx="1"/><rect x="3.0" y="12.8" width="8.2" height="8.2" rx="1"/><rect x="12.8" y="12.8" width="8.2" height="8.2" rx="1"/></svg></button>'+'<button type="button" class="'+(mnCardCols===3? 'on':'')+'" onclick="mnSetCols(3)" aria-label="表示サイズ3列"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.0" y="3.0" width="4.9" height="4.9" rx="1"/><rect x="9.5" y="3.0" width="4.9" height="4.9" rx="1"/><rect x="16.1" y="3.0" width="4.9" height="4.9" rx="1"/><rect x="3.0" y="9.5" width="4.9" height="4.9" rx="1"/><rect x="9.5" y="9.5" width="4.9" height="4.9" rx="1"/><rect x="16.1" y="9.5" width="4.9" height="4.9" rx="1"/><rect x="3.0" y="16.1" width="4.9" height="4.9" rx="1"/><rect x="9.5" y="16.1" width="4.9" height="4.9" rx="1"/><rect x="16.1" y="16.1" width="4.9" height="4.9" rx="1"/></svg></button>'+'<button type="button" class="'+(mnCardCols===4? 'on':'')+'" onclick="mnSetCols(4)" aria-label="表示サイズ4列"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.0" y="3.0" width="3.3" height="3.3" rx="1"/><rect x="7.9" y="3.0" width="3.3" height="3.3" rx="1"/><rect x="12.8" y="3.0" width="3.3" height="3.3" rx="1"/><rect x="17.7" y="3.0" width="3.3" height="3.3" rx="1"/><rect x="3.0" y="7.9" width="3.3" height="3.3" rx="1"/><rect x="7.9" y="7.9" width="3.3" height="3.3" rx="1"/><rect x="12.8" y="7.9" width="3.3" height="3.3" rx="1"/><rect x="17.7" y="7.9" width="3.3" height="3.3" rx="1"/><rect x="3.0" y="12.8" width="3.3" height="3.3" rx="1"/><rect x="7.9" y="12.8" width="3.3" height="3.3" rx="1"/><rect x="12.8" y="12.8" width="3.3" height="3.3" rx="1"/><rect x="17.7" y="12.8" width="3.3" height="3.3" rx="1"/><rect x="3.0" y="17.7" width="3.3" height="3.3" rx="1"/><rect x="7.9" y="17.7" width="3.3" height="3.3" rx="1"/><rect x="12.8" y="17.7" width="3.3" height="3.3" rx="1"/><rect x="17.7" y="17.7" width="3.3" height="3.3" rx="1"/></svg></button>'+'<button type="button" class="'+(mnCardCols===5? 'on':'')+'" onclick="mnSetCols(5)" aria-label="表示サイズ5列"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.0" y="3.0" width="2.3" height="2.3" rx="1"/><rect x="6.9" y="3.0" width="2.3" height="2.3" rx="1"/><rect x="10.8" y="3.0" width="2.3" height="2.3" rx="1"/><rect x="14.8" y="3.0" width="2.3" height="2.3" rx="1"/><rect x="18.7" y="3.0" width="2.3" height="2.3" rx="1"/><rect x="3.0" y="6.9" width="2.3" height="2.3" rx="1"/><rect x="6.9" y="6.9" width="2.3" height="2.3" rx="1"/><rect x="10.8" y="6.9" width="2.3" height="2.3" rx="1"/><rect x="14.8" y="6.9" width="2.3" height="2.3" rx="1"/><rect x="18.7" y="6.9" width="2.3" height="2.3" rx="1"/><rect x="3.0" y="10.8" width="2.3" height="2.3" rx="1"/><rect x="6.9" y="10.8" width="2.3" height="2.3" rx="1"/><rect x="10.8" y="10.8" width="2.3" height="2.3" rx="1"/><rect x="14.8" y="10.8" width="2.3" height="2.3" rx="1"/><rect x="18.7" y="10.8" width="2.3" height="2.3" rx="1"/><rect x="3.0" y="14.8" width="2.3" height="2.3" rx="1"/><rect x="6.9" y="14.8" width="2.3" height="2.3" rx="1"/><rect x="10.8" y="14.8" width="2.3" height="2.3" rx="1"/><rect x="14.8" y="14.8" width="2.3" height="2.3" rx="1"/><rect x="18.7" y="14.8" width="2.3" height="2.3" rx="1"/><rect x="3.0" y="18.7" width="2.3" height="2.3" rx="1"/><rect x="6.9" y="18.7" width="2.3" height="2.3" rx="1"/><rect x="10.8" y="18.7" width="2.3" height="2.3" rx="1"/><rect x="14.8" y="18.7" width="2.3" height="2.3" rx="1"/><rect x="18.7" y="18.7" width="2.3" height="2.3" rx="1"/></svg></button>'+''
+    +'</div>'
+    +'<button type="button" class="mn-fold" style="margin-left:auto" onclick="mnToggleGenre()" aria-label="ジャンル選択を'+(mnGenreOpen?'しまう':'開く')+'">'+(mnGenreOpen?'⌃':'⌄')+'</button>'
+    +'</div>';
+  if(mnGenreOpen){
+    h+='<div class="mn-sort" style="flex-wrap:wrap">'
+    +['すべて'].concat(order).map(g=>'<button type="button" class="'+(mnGenreFilter===g?'on':'')+'" onclick="mnSetGenre(\''+g+'\')">'+g+(g==='すべて'?'':' '+groups[g].length)+'</button>').join('')
+    +'</div>';
+  }
+  order.filter(g=>mnGenreFilter==='すべて' || mnGenreFilter===g).forEach(g=>{
+    const its=groups[g].slice().sort((a,b)=>b.price-a.price);
+    h+='<div class="mn-genre" style="padding-left:2px">'+esc(g)+'　'+its.length+'件</div>';
+    h+='<div class="mn-cards" style="grid-template-columns:repeat('+mnCardCols+',1fr)">'+its.map(x=>mnBuyCard(x,bal)).join('')+'</div>';
+  });
+  return h;
+}
+let mnPossTab='buy';
+function mnSetPossTab(k){ mnPossTab=k; renderMoney(); }
+function mnRenderPossibility(bal){
+  const box=$('mnPossibility');
+  if(!box) return;
+  if(bal===null){ box.innerHTML='<p class="mn-poss-note">財布の金額を入れると、買えるもの・できることが並ぶ。</p>'; return; }
+  const wish=mnWishItems();
+  const canBuy=wish.filter(x=>x.price<=bal);
+  const almost=wish.filter(x=>x.price>bal);
+  const canDo=MN_DO_BANDS.filter(b=>b.price<=bal);
+  let h='';
+  h+='<div class="mn-sort" style="flex-wrap:wrap">'
+    +[['buy','今買える物'],['almost','あと少しで買える'],['do','今ならできること']].map(([k,lb])=>
+      '<button type="button" class="'+(mnPossTab===k?'on':'')+'" onclick="mnSetPossTab(\''+k+'\')">'+lb+'</button>').join('')
+    +'</div>';
+  if(mnPossTab==='buy'){
+    h+= canBuy.length ? mnGenreCards(canBuy,bal)
+      : '<p class="mn-empty">今の金額で買えるものは、ほしいものの中にない。</p>';
+  } else if(mnPossTab==='almost'){
+    h+= almost.length ? mnGenreCards(almost,bal)
+      : '<p class="mn-empty">ほしいものは全部、今の金額で買える。</p>';
+  } else {
+    if(canDo.length){
+      h+='<section class="hv-card mn-list-card">';
+      h+=canDo.map((b,i)=>'<div class="mn-do-row'+(i===canDo.length-1?' top':'')+'"><span>'+esc(b.label)+'</span><span class="mn-do-price">'+mnYen(b.price)+'〜</span></div>').join('');
+      h+='</section><p class="mn-empty">金額は取手発の目安</p>';
+    }
+  }
+  box.innerHTML=h;
+}
+
+/* 毎月の固定費 (v2.68): 本人が2026-11-23に教えてくれた家賃・光熱費の分担を初期値にする。
+   家賃19,000円（総額6万のうち本人の分）、電気・ガス/5階電気/水道は秀太と折半（10月分実績）。 */
+const MN_FIXED_DEFAULT=[
+  { name:'家賃', amount:19000 },
+  { name:'電気・ガス（折半）', amount:3411 },
+  { name:'5階の電気（折半）', amount:862 },
+  { name:'水道（折半・2ヶ月分）', amount:3528 },
+];
+function mnFixed(){
+  if(!Array.isArray(DB.moneyFixed) || !DB.moneyFixed.length){
+    DB.moneyFixed=MN_FIXED_DEFAULT.map(f=>({name:f.name, amount:f.amount}));
+    DB.moneyFixedAt=Date.now();
+  }
+  return DB.moneyFixed;
+}
+function mnFixedRecordedThisMonth(){
+  const mk=todayStr().slice(0,7);
+  return (DB.money||[]).some(m=>!m.deleted && m.date.indexOf(mk)===0 && m.memo.indexOf('固定費：')===0);
+}
+function mnRenderFixed(){
+  const list=mnFixed();
+  $('mnFixedList').innerHTML=list.map((f,i)=>
+    '<button type="button" class="mn-row" onclick="mnEditFixed('+i+')">'
+    +'<span class="mn-memo">'+esc(f.name)+'</span>'
+    +'<span class="mn-amt">'+mnYen(f.amount)+'</span></button>').join('');
+  $('mnFixedTotal').textContent=mnYen(list.reduce((a,f)=>a+f.amount,0));
+  const done=mnFixedRecordedThisMonth();
+  const btn=$('mnFixedBtn');
+  btn.disabled=done;
+  btn.textContent=done ? '今月分は記録済み' : '今月分をまとめて記録する';
+  btn.style.opacity=done ? '.45' : '';
+}
+function mnEditFixed(i){
+  const f=mnFixed()[i];
+  if(!f) return;
+  openSheet('<h3>'+esc(f.name)+'</h3>'
+    +'<div class="msg">今月の金額に直せる。次に「まとめて記録」する時からこの金額になる。</div>'
+    +'<div class="mn-amt-row" style="margin-bottom:16px"><span class="mn-yen">¥</span>'
+    +'<input id="mnFixedInput" type="text" inputmode="numeric" pattern="[0-9]*" value="'+f.amount+'" aria-label="金額" style="flex:1;min-width:0;background:none;border:none;outline:none;color:var(--text);font-size:28px;font-weight:700;font-family:inherit"></div>'
+    +'<button class="sheetbtn primary" onclick="mnSaveFixed('+i+')">この金額にする</button>'
+    +'<button class="sheetbtn" onclick="closeSheet()">キャンセル</button>');
+  setTimeout(()=>{ const el=$('mnFixedInput'); if(el) el.focus(); }, 80);
+}
+function mnSaveFixed(i){
+  const amt=Math.round(Number(String($('mnFixedInput').value).replace(/[^0-9]/g,'')));
+  if(amt>0){ mnFixed()[i].amount=amt; DB.moneyFixedAt=Date.now(); saveDB(); scheduleSync(); }
+  closeSheet(); renderMoney();
+}
+function mnRecordFixed(){
+  if(mnFixedRecordedThisMonth()) return;
+  const now=Date.now();
+  mnFixed().forEach(f=>{
+    DB.money.push({ id:genId(), date:todayStr(), kind:'out', cat:'家賃・光熱', amount:f.amount,
+      memo:'固定費：'+f.name, createdAt:now, updatedAt:now, deleted:false });
+  });
+  saveDB(); scheduleSync(); renderMoney();
+}
+
+let mnTab='possibility';
+try{ const t=localStorage.getItem('diaryStandalone.moneyTab.v1'); if(['possibility','record','fixed'].includes(t)) mnTab=t; }catch(e){}
+function mnSetTab(t){
+  mnTab=t;
+  try{ localStorage.setItem('diaryStandalone.moneyTab.v1', t); }catch(e){}
+  mnApplyTab();
+}
+function mnApplyTab(){
+  [['possibility','mnPanePossibility','mnTabPossibility'],
+   ['record','mnPaneRecord','mnTabRecord'],
+   ['fixed','mnPaneFixed','mnTabFixed']].forEach(([k,pane,btn])=>{
+    const p=$(pane), b=$(btn);
+    if(p) p.style.display = mnTab===k ? '' : 'none';
+    if(b) b.classList.toggle('on', mnTab===k);
+  });
+}
+
+/* 買った (v2.70): 完了＋家計簿へ支出記録＋所持金から引かれる */
+function todoBought(id){
+  const t=TodoDB.todos.find(x=>x.id===id);
+  if(!t) return;
+  let amt='';
+  if(t.price!=null){ const p=typeof t.price==='number' ? t.price : parseInt(String(t.price).split('-')[0],10); if(isFinite(p)) amt=p; }
+  openSheet('<h3>買った</h3>'
+    +'<div class="msg">'+esc(t.title)+'　いくらだった？　家計簿に支出として記録されて、所持金から引かれる。</div>'
+    +'<div class="mn-amt-row" style="margin-bottom:16px"><span class="mn-yen">¥</span>'
+    +'<input id="boughtAmt" type="text" inputmode="numeric" pattern="[0-9]*" value="'+amt+'" aria-label="金額" style="flex:1;min-width:0;background:none;border:none;outline:none;color:var(--text);font-size:28px;font-weight:700;font-family:inherit"></div>'
+    +'<button class="sheetbtn primary" onclick="todoBoughtDone('+id+')">買ったことにする</button>'
+    +'<button class="sheetbtn" onclick="closeSheet()">キャンセル</button>');
+  setTimeout(()=>{ const el=$('boughtAmt'); if(el) el.focus(); }, 80);
+}
+function todoBoughtDone(id){
+  const t=TodoDB.todos.find(x=>x.id===id);
+  if(!t){ closeSheet(); return; }
+  const amt=Math.round(Number(String($('boughtAmt').value).replace(/[^0-9]/g,'')));
+  t.done=true;
+  saveTodoLocal(); scheduleTodoSync();
+  if(amt>0){
+    const now=Date.now();
+    DB.money.push({ id:genId(), date:todayStr(), kind:'out', cat:'その他', amount:amt,
+      memo:t.title, createdAt:now, updatedAt:now, deleted:false });
+    saveDB(); scheduleSync();
+  }
+  closeSheet(); renderTodo();
+}
+

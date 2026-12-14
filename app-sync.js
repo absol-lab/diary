@@ -1,0 +1,355 @@
+/* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
+'use strict';
+/* ================= Google Drive sync ================= */
+const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.file';
+const DRIVE_API='https://www.googleapis.com/drive/v3';
+const UPLOAD_API='https://www.googleapis.com/upload/drive/v3';
+let syncStatus='disconnected'; /* disconnected | syncing | synced | error */
+let syncMsg='';
+let lastSyncAt=+(localStorage.getItem('diaryStandalone.lastSyncAt')||0);
+let todoDirty=false, todoEditSeq=0, lastRefreshTry=0;
+const bootAt=Date.now();
+let syncTimer=null;
+let syncRunning=false;
+
+const DEFAULT_CLIENT_ID='386087008053-de53ufnkvcnbjslkuhmq2l2pm9fj4c2t.apps.googleusercontent.com';
+function getClientId(){ return (storeGet(LS_CID)||'').trim() || DEFAULT_CLIENT_ID; }
+function getValidToken(){
+  const tok=storeGet(SS_TOKEN);
+  const exp=+(storeGet(LS_TOKEN_EXP)||0);
+  if(tok && exp && Date.now()<exp-15000) return tok;
+  return null;
+}
+function isDriveConnected(){ return !!getValidToken(); }
+function canSync(){ return relayReady(); }
+function renderSyncDot(){
+  const hd=$('syncdot');
+  if(hd){
+    if(syncStatus==='syncing'){ hd.style.background='#e5484d'; hd.classList.add('pulsing'); }
+    else { hd.classList.remove('pulsing'); hd.style.background=(syncStatus==='synced' && !todoDirty) ? '#46a758' : '#e5484d'; }
+  }
+  const tc=$('topcount');
+  if(tc){ try{ tc.textContent='日記'+visibleEntries().length+'件'; }catch(e){} }
+  const el=$('tdsyncdot'); if(!el) return;
+  /* v2.54: shared dot states — green only when synced with no
+     unsaved Todo changes; red held otherwise; while syncing the
+     red breathes softly (never a hard blink). */
+  if(syncStatus==='syncing'){ el.style.background = '#e5484d'; el.classList.add('pulsing'); }
+  else { el.classList.remove('pulsing'); el.style.background = (syncStatus==='synced' && !todoDirty) ? '#46a758' : '#e5484d'; }
+}
+function storeToken(tok, expiresInSec){
+  storeSet(SS_TOKEN, tok);
+  storeSet(LS_TOKEN_EXP, String(Date.now() + (expiresInSec||3600)*1000));
+  storeDel(LS_AUTH_ERR);
+}
+function clearToken(){
+  storeDel(SS_TOKEN);
+  storeDel(LS_TOKEN_EXP);
+  storeDel(LS_AUTH_ERR);
+}
+function setSyncStatus(st, msg){
+  syncStatus=st; if(typeof msg==='string') syncMsg=msg;
+  renderSyncStatus();
+}
+function renderSyncStatus(){
+  let label, cls='';
+  if(syncStatus==='synced') label='同期済み'+(lastSyncAt ? '（'+pad2(new Date(lastSyncAt).getHours())+':'+pad2(new Date(lastSyncAt).getMinutes())+'）' : '');
+  else if(syncStatus==='syncing') label='同期中…';
+  else if(syncStatus==='error'){ label='同期エラー'+(syncMsg ? '：'+syncMsg : ''); cls='err'; }
+  else if(relayReady()) label='中継で接続済み（未同期）';
+  else label='中継未設定（端末内に保存中）';
+  if (todoDirty) label += '・未保存の変更あり';
+  const bar=$('syncbar'); if(bar) bar.innerHTML='<span class="'+cls+'">'+esc(label)+'</span>';
+  const st=$('syncstat'); if(st) st.innerHTML='<span class="'+cls+'">'+esc(label)+'</span>';
+  renderSyncDot();
+  if (typeof renderTodoSyncNote === 'function') renderTodoSyncNote();
+  if (typeof renderMemoSyncNote === 'function') renderMemoSyncNote();
+}
+function scheduleSync(){
+  if(!relayReady()) return;
+  if(syncTimer) clearTimeout(syncTimer);
+  syncTimer=setTimeout(()=>{ syncNow('auto'); }, 1500);
+}
+function redirectUri(){ return location.origin + location.pathname; }
+
+function connectDrive(){
+  const cid=getClientId();
+  if(!cid){ sheetInfo('Drive接続', '先に OAuth クライアントID を入力してください。'); return; }
+  storeSet(LS_CID, cid);
+  if(!(window.google && google.accounts && google.accounts.oauth2)){
+    sheetInfo('Drive接続', 'Googleのライブラリを読み込めませんでした。通信環境を確認して、もう一度お試しください。'); return;
+  }
+  try{
+    const tc=google.accounts.oauth2.initTokenClient({
+      client_id: cid,
+      scope: DRIVE_SCOPE,
+      ux_mode: 'popup',
+      callback: function(resp){
+        if(resp && resp.access_token){
+          storeToken(resp.access_token, parseInt(resp.expires_in||'3600',10));
+          storeDel(LS_PENDING);
+          uploadPendingPhotos();
+          if(currentEntryId) renderEntryPhotos();
+          sheetInfo('写真用 Google 接続', '写真の表示・アップロードができるようになりました。');
+        } else {
+          setSyncStatus('error', 'トークンを取得できませんでした');
+        }
+      },
+      error_callback: function(err){
+        const t='認証エラー：'+((err && (err.type || err.message)) || 'unknown');
+        storeSet(LS_AUTH_ERR, t);
+        sheetInfo('写真用 Google 接続', t);
+        storeDel(LS_PENDING);
+      }
+    });
+    storeSet(LS_PENDING, String(Date.now()));
+    tc.requestAccessToken();
+  }catch(e){
+    sheetInfo('Drive接続', '接続を開始できませんでした：'+(e && e.message ? e.message : e));
+  }
+}
+function disconnectDrive(){
+  const tok=getValidToken();
+  if(tok && window.google && google.accounts && google.accounts.oauth2){
+    try{ google.accounts.oauth2.revoke(tok, function(){}); }catch(e){}
+  }
+  clearToken(); renderSyncStatus();
+  if(currentEntryId) renderEntryPhotos();
+}
+function checkAuthRedirect(){
+  let handled=null;
+  const hadPending=!!storeGet(LS_PENDING);
+  if(location.hash && location.hash.indexOf('access_token')>=0){
+    const p=new URLSearchParams(location.hash.slice(1));
+    const tok=p.get('access_token');
+    const exp=parseInt(p.get('expires_in')||'3600', 10);
+    if(tok){ storeToken(tok, exp); storeDel(LS_PENDING); handled='token'; }
+    try{ history.replaceState(null, '', location.pathname+location.search); }catch(e){}
+  } else if(location.hash && location.hash.indexOf('error')>=0){
+    const p=new URLSearchParams(location.hash.slice(1));
+    const errTxt='認証エラー：'+(p.get('error')||'unknown')+((p.get('error_description')) ? '（'+p.get('error_description')+'）' : '');
+    storeSet(LS_AUTH_ERR, errTxt);
+    setSyncStatus('error', errTxt);
+    storeDel(LS_PENDING);
+    handled='error';
+    try{ history.replaceState(null, '', location.pathname+location.search); }catch(e){}
+  } else if(location.hash && location.hash.length>1){
+    const noteTxt='認証の戻り（トークンなし）：'+location.hash.slice(0,120);
+    storeSet(LS_AUTH_ERR, noteTxt);
+    setSyncStatus('error', noteTxt);
+    storeDel(LS_PENDING);
+    handled='error';
+    try{ history.replaceState(null, '', location.pathname+location.search); }catch(e){}
+  }
+  if(!handled && hadPending && !isDriveConnected()){
+    const diagTxt='診断：接続ボタンは押されましたが、認証の戻り（URLの # 以降）が確認できませんでした';
+    storeSet(LS_AUTH_ERR, diagTxt);
+    setSyncStatus('error', diagTxt);
+    storeDel(LS_PENDING);
+    handled='error';
+  }
+  return handled;
+}
+function trySilentRefresh(){
+  const cid=getClientId(); if(!cid) return;
+  if(!(window.google && google.accounts && google.accounts.oauth2)) return;
+  try{
+    const tc=google.accounts.oauth2.initTokenClient({
+      client_id: cid,
+      scope: DRIVE_SCOPE,
+      ux_mode: 'popup',
+      callback: function(resp){
+        if(resp && resp.access_token){ storeToken(resp.access_token, parseInt(resp.expires_in||'3600',10)); uploadPendingPhotos(); if(currentEntryId) renderEntryPhotos(); }
+      },
+      error_callback: function(){ /* 写真用トークンを取れなかっただけ：同期状態には触らない */ }
+    });
+    tc.requestAccessToken({ prompt: '' });
+  }catch(e){}
+}
+
+/* ---------- 中継（Apps Script）: v2.21 ----------
+   A relay deployed under the user's own Google account reads and
+   writes this app's JSON files (server-side name allowlist +
+   shared secret). When configured, sync needs no Google token at
+   all, so the connection can never lapse. URL + secret live only in
+   this device's localStorage. As of v2.23 sync never falls back to
+   GIS: GIS remains only for entry photos. In relay mode a file's
+   "id" is its name.
+   driveFetch is the single chokepoint for list + download calls in
+   every flow (diary / todo / memo / price-check), so branching here
+   covers them all; uploads route through driveUploadPatch /
+   driveUploadCreate below. */
+const LS_RELAY='diaryStandalone.relay';
+/* v2.22: the relay URL is not a secret (without the secret every
+   call is rejected), so it is embedded as the default — the user
+   pastes only the secret, once. The secret itself must never be
+   embedded: this file is public, and whoever holds the secret can
+   read and write the app's Drive files. */
+const RELAY_URL_DEFAULT='https://script.google.com/macros/s/AKfycbziV1Wpv7AWSUJJgaKyRzFeBR81Td4CjryGGuq4avt1xAo-e2mbeyS2vBpCuqx4_KI/exec';
+function relayCfg(){ try{ const r=JSON.parse(storeGet(LS_RELAY)||'null'); return (r && r.secret) ? { url: r.url || RELAY_URL_DEFAULT, secret: r.secret } : null; }catch(e){ return null; } }
+function relayReady(){ return !!relayCfg(); }
+async function relayCall(op, name, content){
+  const c=relayCfg(); if(!c) throw new Error('中継が未設定です');
+  const res=await fetch(c.url, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ secret:c.secret, op:op, name:name, content:content }) });
+  if(!res.ok) throw new Error('中継 HTTP '+res.status);
+  const j=JSON.parse(await res.text());
+  if(!j || !j.ok) throw new Error('中継エラー：'+((j && j.error) || 'unknown'));
+  return j;
+}
+function relayFakeRes(jsonObj, text){
+  return { ok:true, status:200,
+    json: async()=> jsonObj,
+    text: async()=> (text !== undefined ? text : JSON.stringify(jsonObj)) };
+}
+async function relayDriveFetch(path){
+  const listM=/^\/files\?q=/.exec(path);
+  if(listM){
+    const q=decodeURIComponent(path.slice('/files?q='.length).split('&')[0]);
+    const nm=/name='([^']+)'/.exec(q);
+    if(!nm) throw new Error('中継：解釈できない検索です');
+    const st=await relayCall('stat', nm[1]);
+    return relayFakeRes({ files: st.exists ? [{ id:nm[1], name:nm[1] }] : [] });
+  }
+  const dlM=/^\/files\/([^?]+)\?alt=media/.exec(path);
+  if(dlM){
+    const got=await relayCall('get', decodeURIComponent(dlM[1]));
+    return relayFakeRes(null, got.content);
+  }
+  if(/^\/files\/[^?]+\?fields=headRevisionId/.test(path)) return relayFakeRes({ headRevisionId:null });
+  throw new Error('中継：未対応のリクエストです');
+}
+async function driveUploadPatch(fileId, bodyStr, tok){
+  if(relayReady()){ await relayCall('put', fileId, bodyStr); return { ok:true, status:200 }; }
+  throw new Error('中継が未設定です');
+}
+async function driveUploadCreate(name, bodyStr, tok){
+  if(relayReady()){ await relayCall('put', name, bodyStr); return { ok:true, status:200, json: async()=>({ id:name }) }; }
+  throw new Error('中継が未設定です');
+}
+function relaySaveAndTest(){
+  const u=$('relayurl'), s=$('relaysecret'), st=$('relaystat');
+  const url=(u ? u.value : '').trim() || RELAY_URL_DEFAULT, secret=(s ? s.value : '').trim();
+  if(!secret){ if(st) st.textContent='シークレットを入力してください（URLは入力済みです）'; return; }
+  storeSet(LS_RELAY, JSON.stringify({ url:url, secret:secret }));
+  if(st) st.textContent='接続テスト中…';
+  relayCall('ping').then(()=>{
+    if(st) st.textContent='接続OK — この端末では Google ログインなしで同期します。';
+    renderSyncStatus();
+    syncNow('relay');
+  }).catch(e=>{ if(st) st.textContent='接続に失敗しました：'+((e && e.message) || e); });
+}
+function relayClear(){
+  storeDel(LS_RELAY);
+  const u=$('relayurl'), s=$('relaysecret'), st=$('relaystat');
+  if(u) u.value=''; if(s) s.value=''; if(st) st.textContent='未設定です。';
+  renderSyncStatus();
+}
+
+async function driveFetch(path, opts){
+  /* v2.23: sync transport is relay-only. GIS no longer carries sync;
+     it remains solely for entry photos (upload + display). */
+  if(relayReady()) return relayDriveFetch(path);
+  throw new Error('中継が未設定です');
+}
+function dataURLtoBlob(dataUrl){
+  const m=/^data:([^;,]+)?(;base64)?,(.*)$/.exec(dataUrl||'');
+  if(!m) return new Blob([]);
+  if(m[2]){ const bin=atob(m[3]); const arr=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i); return new Blob([arr], { type:m[1]||'image/jpeg' }); }
+  return new Blob([decodeURIComponent(m[3])], { type:m[1]||'image/jpeg' });
+}
+async function uploadPendingPhotos(){
+  const tok=getValidToken(); if(!tok) return;
+  for(const entryId of Object.keys(LocalPhotos)){
+    const e=entryById(entryId); if(!e) continue;
+    const arr=LocalPhotos[entryId]||[];
+    const remaining=[];
+    const successIdx=[];
+    for(let i=0;i<arr.length;i++){
+      try{
+        const name='photo_'+entryId+'_'+((e.photoFileIds||[]).length+ (arr.length-remaining.length)) +'.jpg';
+        const meta={ name:name, mimeType:'image/jpeg' };
+        const form=new FormData();
+        form.append('metadata', new Blob([JSON.stringify(meta)], { type:'application/json' }));
+        form.append('file', dataURLtoBlob(arr[i]), name);
+        const res=await fetch(UPLOAD_API+'/files?uploadType=multipart&fields=id', { method:'POST', headers:{ Authorization:'Bearer '+tok }, body: form });
+        if(!res.ok) throw new Error('photo upload HTTP '+res.status);
+        const j=await res.json();
+        if(j && j.id){ e.photoFileIds=(e.photoFileIds||[]).concat([j.id]); e.updatedAt=Date.now(); successIdx.push(i); }
+        else remaining.push(arr[i]);
+      }catch(err){ remaining.push(arr[i]); }
+    }
+    if(successIdx.length && (e.photosInline||[]).length===arr.length){ e.photosInline=e.photosInline.filter((_,idx)=>successIdx.indexOf(idx)<0); }
+    if(remaining.length) LocalPhotos[entryId]=remaining; else delete LocalPhotos[entryId];
+  }
+  saveLocalPhotos(); saveDB();
+}
+async function findDiaryFile(){
+  const q=encodeURIComponent("name='diary.json' and trashed=false");
+  const res=await driveFetch('/files?q='+q+'&fields='+encodeURIComponent('files(id,name,createdTime,headRevisionId)')+'&orderBy=createdTime');
+  if(!res.ok) throw new Error('files.list HTTP '+res.status);
+  const j=await res.json();
+  const files=(j.files||[]).filter(f=>f.name==='diary.json');
+  return files.length ? files[0] : null;
+}
+async function downloadDiary(fileId){
+  const res=await driveFetch('/files/'+encodeURIComponent(fileId)+'?alt=media');
+  if(!res.ok) throw new Error('download HTTP '+res.status);
+  const text=await res.text();
+  return normalizeData(JSON.parse(text));
+}
+async function getHeadRevision(fileId){
+  const res=await driveFetch('/files/'+encodeURIComponent(fileId)+'?fields=headRevisionId');
+  if(!res.ok) return null;
+  const j=await res.json(); return j.headRevisionId||null;
+}
+async function uploadDiaryUpdate(fileId, data){
+  const tok=null; if(!relayReady()) throw new Error('中継が未設定です');
+  const res=await driveUploadPatch(fileId, JSON.stringify(data), tok);
+  if(!res.ok) throw new Error('update HTTP '+res.status);
+}
+async function createDiary(data){
+  const tok=null; if(!relayReady()) throw new Error('中継が未設定です');
+  const res=await driveUploadCreate('diary.json', JSON.stringify(data), tok);
+  if(!res.ok) throw new Error('create HTTP '+res.status);
+  return res.json();
+}
+
+async function syncNow(reason){
+  if(reason==='manual') audioCtx();
+  if(syncRunning) return;
+  if(!relayReady()){ setSyncStatus('disconnected', ''); return; }
+  syncRunning=true; setSyncStatus('syncing');
+  try{
+    await migrateInlinePhotos();
+    await uploadPendingPhotos();
+    let file=await findDiaryFile();
+    if(!file){
+      await createDiary(DB);
+    } else {
+      let remote=await downloadDiary(file.id);
+      let merged=mergeData(DB, remote);
+      const rev=await getHeadRevision(file.id);
+      if(rev && file.headRevisionId && rev!==file.headRevisionId){
+        remote=await downloadDiary(file.id);
+        merged=mergeData(DB, remote);
+      }
+      DB=merged; saveDB(); applyAppearance();
+      await uploadDiaryUpdate(file.id, DB);
+    }
+    await syncTodo();
+    await syncMemo();
+    lastSyncAt=Date.now(); try{ localStorage.setItem('diaryStandalone.lastSyncAt', String(lastSyncAt)); }catch(e){}
+    setSyncStatus('synced'); if(reason==='manual') playSound('sync');
+    if(currentView==='list') renderList();
+    if(currentView==='calendar') renderCalendar();
+    if(currentView==='entry') renderEntry();
+    if(currentView==='settings') renderSyncStatus();
+    if(currentView==='home') renderHome();
+    updateNavBellBadge();
+  }catch(e){
+    setSyncStatus('error', (e && e.message) ? e.message : String(e));
+  }finally{
+    syncRunning=false;
+  }
+}
+

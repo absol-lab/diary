@@ -1,0 +1,604 @@
+/* Damplow home/assets + Win95 UI styles, split from index.html in v5.23. Load order: app.css, charm.css, ui.css. Blocks below are in original order. */
+/* v4.72: 余白を潰して3Dを最大化（本人指示）。ピルタブ・上部カード・
+   部屋操作をコンパクトにし、浮いた高さは全部3Dへ返す。 */
+:root{ --hdrh: calc(env(safe-area-inset-top, 0px) + 38px); }
+/* ヘッダーの曇り除去（2026-12-12 本人指示）: ぼかしなし・不透明背景でくっきり */
+header.top{ background:var(--bg); background-image:none; -webkit-backdrop-filter:none; backdrop-filter:none; filter:none; opacity:1; border-bottom:1px solid var(--line); }
+header.top .appsub{ color:var(--text); font-size:13px; font-weight:800; letter-spacing:.18em; }
+header.top .topcount{ color:var(--text); font-size:12.5px; font-weight:600; }
+#verbadge{ position:static; transform:none; opacity:1; color:var(--muted); font-size:11.5px; font-weight:700; letter-spacing:.02em; }
+#navData, #navBell, #navGear{ background:var(--card); border-color:var(--muted); color:var(--text); }
+.toprow{ padding: calc(env(safe-area-inset-top, 0px) + 3px) 8px 2px; }
+#navData, #navBell, #navGear{ width:33px; height:30px; }
+body{ padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
+#pillnav{ bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
+#pillnav button{ min-width:46px; padding:3px 2px; }
+#pillnav button svg{ width:21px; height:21px; }
+
+.hv-col{ padding:2px 6px 2px; height: calc(100dvh - var(--hdrh) - 54px - env(safe-area-inset-bottom, 0px)); }
+.hv-col .hv-card{ margin-bottom:4px; }
+.hv-col > .hv-card:not(.hv-room-card){ display:flex; flex-wrap:wrap; align-items:center; gap:1px 10px;
+  padding:3px 8px; }
+.hv-name-row{ padding:1px 8px 3px; margin:0; gap:6px; flex-wrap:nowrap; }
+.hv-nm{ font-size:12.5px; white-space:nowrap; }
+.hv-st{ font-size:10.5px; white-space:nowrap; }
+.hv-date{ margin:0 0 0 auto; font-size:11.5px; white-space:nowrap; }
+.hv-calbtn{ margin-left:auto; display:inline-flex; align-items:center; gap:4px; font-family:var(--uifont); font-size:11.5px; font-weight:700; color:var(--text); background:var(--card2); border:1px solid var(--line); border-radius:999px; padding:3px 10px 3px 8px; cursor:pointer; -webkit-touch-callout:none; user-select:none; white-space:nowrap; }
+.hv-calbtn svg{ width:13px; height:13px; display:block; }
+.hv-calbtn:active{ transform:scale(.96); }
+.hv-stat{ padding:0; gap:4px; flex-wrap:nowrap; }
+.hv-label{ flex:none; font-size:11.5px; white-space:nowrap; }
+.hv-val{ font-size:12.5px; gap:4px; flex-wrap:nowrap; white-space:nowrap; }
+.hv-sub{ font-size:11px; }
+.hv-big{ font-size:15px; }
+.hv-room-card{ padding:3px; }
+.hv-room-controls{ padding-top:4px; }
+.hv-cam-bar{ gap:4px; flex-wrap:nowrap !important; }
+.hv-cam-bar .hv-kenney-btn{ flex:1 1 0 !important; min-width:0 !important; height:38px;
+  padding:2px !important; display:flex; align-items:center; justify-content:center; }
+.hv-cam-bar .hv-kenney-btn svg{ width:20px; height:20px; display:block; }
+.hv-res-row{ padding:2px 2px 0; gap:8px; font-size:12px; }
+.hv-res-val{ min-width:42px; }
+.hv-toast{ bottom:66px; }
+
+/* v4.77 素材図鑑（サイトカード層） */
+.az-wrap{padding:2px 8px 18px}
+.az-head{display:flex;align-items:baseline;gap:8px;padding:2px 2px 6px}
+.az-title{font-size:19px;font-weight:700;letter-spacing:.08em;white-space:nowrap}
+.az-count{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.az-note{font-size:11.5px;line-height:1.55;color:var(--muted);padding:0 2px 8px}
+.az-search{width:100%;box-sizing:border-box;background:var(--card);border:1px solid var(--line);border-radius:999px;color:var(--text);font-family:var(--uifont);font-size:16px;padding:8px 14px;outline:none;margin-bottom:7px}
+.az-chips{display:flex;gap:5px;overflow-x:auto;padding:1px 1px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.az-chips::-webkit-scrollbar{display:none}
+.az-chip{flex:0 0 auto;font-family:var(--uifont);font-size:12px;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 10px;cursor:pointer;-webkit-touch-callout:none;user-select:none}
+.az-chip.on{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:700}
+.az-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.az-card{display:block;min-width:0;overflow:hidden;text-decoration:none;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:13px;padding:9px 10px 8px;box-sizing:border-box;-webkit-touch-callout:none}
+.az-card:active{transform:scale(.98)}
+.az-top{display:flex;align-items:center;gap:6px}
+.az-grade{flex:0 0 auto;font-family:var(--uifont);font-size:10px;font-weight:800;line-height:1;padding:3px 5px;border-radius:5px;background:var(--accent);color:var(--bg)}
+.az-name{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.az-cat{font-family:var(--uifont);font-size:10.5px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.az-desc{font-size:11.5px;line-height:1.5;color:var(--muted);margin-top:4px;min-height:34px}
+.az-tags{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}
+.az-tag{font-family:var(--uifont);font-size:9.5px;line-height:1.35;color:var(--muted);background:var(--card2);border-radius:999px;padding:1px 6px;white-space:nowrap}
+.az-tag.cc0{color:var(--bg);background:var(--accent);font-weight:700}
+.az-shot{position:relative;width:100%;aspect-ratio:16/10;border-radius:8px;overflow:hidden;margin-bottom:7px;background:linear-gradient(135deg,var(--card2),var(--card));display:flex;align-items:center;justify-content:center}
+.az-shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.az-shot .az-shot-cat{font-family:var(--uifont);font-size:11px;color:var(--muted);letter-spacing:.06em;padding:0 8px;text-align:center}
+.az-grid.az-lg{grid-template-columns:1fr}
+.az-grid.az-sm{grid-template-columns:1fr 1fr 1fr}
+.az-grid.az-sm .az-desc{display:none}
+.az-grid.az-sm .az-name{font-size:12px}
+.az-size-row{display:flex;gap:5px;align-items:center;padding:0 1px 8px}
+.az-genres{display:flex;gap:5px;overflow-x:auto;flex:1 1 auto;min-width:0;padding:1px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.az-genres::-webkit-scrollbar{display:none}
+.az-size-btn{flex:0 0 auto;width:38px;height:30px;display:flex;align-items:center;justify-content:center;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0;cursor:pointer;-webkit-touch-callout:none;user-select:none}
+.az-size-btn.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.az-size-btn svg{width:18px;height:18px;display:block}
+
+#azChips{display:block;overflow:visible;padding:1px 1px 0}
+.az-seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:7px}
+.az-seg button{flex:1 1 0;min-width:0;font-family:var(--uifont);font-size:13px;color:var(--muted);background:none;border:none;border-right:1px solid var(--line);padding:9px 2px;cursor:pointer;white-space:nowrap;-webkit-touch-callout:none;user-select:none;position:relative}
+.az-seg button:last-child{border-right:none}
+.az-seg button.on{color:var(--text);font-weight:700}
+.az-seg button.on::after{content:'';position:absolute;left:18%;right:18%;bottom:0;height:2px;background:var(--accent)}
+.az-genre-panel{display:grid;grid-template-columns:1fr 1fr;gap:5px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:7px}
+.az-genre-item{display:flex;justify-content:space-between;align-items:center;gap:6px;font-family:var(--uifont);font-size:12px;color:var(--muted);background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:7px 9px;cursor:pointer;text-align:left;-webkit-touch-callout:none;user-select:none;min-width:0}
+.az-genre-item span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.az-genre-item .az-gn{flex:0 0 auto;font-size:10.5px;opacity:.75}
+.az-genre-item.on{color:var(--bg);background:var(--text);border-color:var(--text);font-weight:700}
+.az-row2{display:flex;gap:5px;align-items:center;padding:0 1px 8px}
+.az-cur{flex:1 1 auto;min-width:0;font-family:var(--uifont);font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:2px}
+.az-empty{text-align:center;color:var(--muted);padding:44px 16px;line-height:1.8}
+.az-card{position:relative}
+.az-card-link{display:block;text-decoration:none;color:inherit}
+.az-fav{position:absolute;top:6px;right:6px;z-index:2;width:34px;height:34px;display:flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid var(--line);background:rgba(20,16,12,.55);color:#fff8ec;cursor:pointer;padding:0;-webkit-touch-callout:none;user-select:none}
+.az-fav svg{width:19px;height:19px;display:block}
+.az-fav.on{color:var(--accent);border-color:var(--accent)}
+.az-fav.on svg{fill:currentColor}
+/* ===== v5.12: old-Windows (95) UI (Shoma 2026-12-14) =====
+   Grey bevels, navy title bars, sunken fields, raised buttons
+   that sink when pressed, taskbar + start + clock. CSS only,
+   no image assets. Readability first: body text stays >=12.5px
+   on the home screen; diary/todo/memo content keeps its size. */
+:root{
+  --win-face:#c0c0c0; --win-light:#ffffff; --win-hi:#dfdfdf;
+  --win-shadow:#808080; --win-dark:#000000; --win-navy:#000080;
+  --win-navy2:#1084d0; --win-teal:#008080; --win-ink:#000;
+  --win-font:"DotGothic16","MS PGothic","Hiragino Kaku Gothic ProN",sans-serif;
+}
+.win95-btn{
+  font-family:var(--win-font); font-size:12.5px; color:var(--win-ink);
+  background:var(--win-face); border-radius:0; cursor:pointer;
+  border:1px solid; border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);
+  box-shadow:inset 1px 1px 0 var(--win-hi), inset -1px -1px 0 var(--win-shadow);
+  padding:5px 8px; white-space:nowrap;
+  -webkit-touch-callout:none; user-select:none; -webkit-user-select:none;
+  touch-action:manipulation;
+}
+.win95-btn:active, .win95-btn.on{
+  border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);
+  box-shadow:inset 1px 1px 0 var(--win-shadow), inset -1px -1px 0 var(--win-hi);
+  background:#b8b8b8;
+}
+.win95-btn.on{ background:repeating-conic-gradient(#c8c8c8 0% 25%, #b4b4b4 0% 50%) 0 0/3px 3px; font-weight:700; }
+.win95-wide{ width:100%; margin-top:6px; padding:6px 8px; }
+/* light window stays small enough to see the world behind it */
+#hvLightPanel .win95-btn{ min-height:27px; padding:2px 6px; }
+#hvLightPanel .win95-body>div{ margin-top:3px !important; }
+#hvLightPanel .win95-wide{ margin-top:4px; }
+#hvLightPanel input.win95-range{ height:18px; }
+#hvLabUI .win95-btn{ min-height:30px; font-size:11px; padding:2px 1px; }
+.win95-window{
+  background:var(--win-face); color:var(--win-ink);
+  font-family:var(--win-font);
+  border:1px solid; border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);
+  box-shadow:inset 1px 1px 0 var(--win-light), inset -1px -1px 0 var(--win-shadow),
+    2px 2px 0 rgba(0,0,0,.35);
+  padding:2px; box-sizing:border-box;
+  -webkit-touch-callout:none; user-select:none; -webkit-user-select:none;
+}
+.win95-titlebar{
+  display:flex; align-items:center; gap:2px; padding:2px 2px 2px 5px;
+  background:linear-gradient(90deg,var(--win-navy),var(--win-navy2));
+  color:#fff; font-size:12.5px; font-weight:700; line-height:1.25;
+  cursor:grab; touch-action:none;
+  -webkit-touch-callout:none; user-select:none; -webkit-user-select:none;
+}
+.win95-title{ flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.win95-tbtn{
+  flex:0 0 auto; width:20px; height:18px; padding:0; font-size:12px; line-height:1;
+  font-family:var(--win-font); color:var(--win-ink); background:var(--win-face);
+  border:1px solid; border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);
+  box-shadow:inset 1px 1px 0 var(--win-hi), inset -1px -1px 0 var(--win-shadow);
+  cursor:pointer; -webkit-touch-callout:none; user-select:none; touch-action:manipulation;
+}
+.win95-tbtn:active{
+  border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);
+  box-shadow:inset 1px 1px 0 var(--win-shadow);
+}
+.win95-body{ padding:4px 6px 7px; }
+.win95-menubar{ display:flex; gap:12px; font-size:12.5px; padding:2px 1px 3px; }
+.win95-menubar u{ text-decoration:underline; }
+.win95-grid{ display:grid; grid-template-columns:1fr 1fr; gap:5px; padding-top:3px; }
+.win95-grid .win95-btn{ padding:7px 4px; }
+.win95-val{
+  font-size:12px; background:#fff; padding:0 5px; min-width:44px; text-align:right;
+  border:1px solid; border-color:var(--win-shadow) var(--win-light) var(--win-light) var(--win-shadow);
+  box-shadow:inset 1px 1px 0 var(--win-dark);
+}
+input.win95-range, .hv-res-row input[type=range]{
+  -webkit-appearance:none; appearance:none; width:100%; height:22px;
+  background:transparent; margin:0; touch-action:pan-y;
+}
+input.win95-range::-webkit-slider-runnable-track,
+.hv-res-row input[type=range]::-webkit-slider-runnable-track{
+  height:4px; background:#fff;
+  border:1px solid; border-color:var(--win-shadow) var(--win-light) var(--win-light) var(--win-shadow);
+  box-shadow:inset 1px 1px 0 var(--win-dark);
+}
+input.win95-range::-webkit-slider-thumb,
+.hv-res-row input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none; width:13px; height:21px; margin-top:-10px;
+  background:var(--win-face); border-radius:0;
+  border:1px solid; border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);
+  box-shadow:inset 1px 1px 0 var(--win-hi), inset -1px -1px 0 var(--win-shadow);
+}
+input.win95-range:disabled{ opacity:.45; }
+
+/* desktop + header */
+body{ background:var(--win-teal); }
+header.top{
+  /* v5.13: safe-area band filled solid with desktop teal,
+     header row starts right below env(safe-area-inset-top) */
+  background:linear-gradient(to bottom, var(--win-teal) 0,
+    var(--win-teal) env(safe-area-inset-top, 0px),
+    var(--win-face) env(safe-area-inset-top, 0px));
+  border-bottom:1px solid var(--win-dark);
+  box-shadow:inset 0 -1px 0 var(--win-shadow), inset 0 1px 0 var(--win-light);
+}
+header.top .appsub{ color:var(--win-ink); font-family:var(--win-font); letter-spacing:.06em; }
+header.top .topcount, #verbadge{ color:#222; font-family:var(--win-font); }
+#navData, #navBell, #navGear{
+  background:var(--win-face); color:var(--win-ink); border-radius:0;
+  border:1px solid; border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);
+  box-shadow:inset 1px 1px 0 var(--win-hi), inset -1px -1px 0 var(--win-shadow);
+  -webkit-touch-callout:none; user-select:none;
+}
+#navData:active, #navBell:active, #navGear:active{
+  border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);
+  box-shadow:inset 1px 1px 0 var(--win-shadow);
+}
+
+/* home cards as windows */
+.hv-card{
+  background:var(--win-face); color:var(--win-ink); border-radius:0;
+  border:1px solid; border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);
+  box-shadow:inset 1px 1px 0 var(--win-light), inset -1px -1px 0 var(--win-shadow);
+  font-family:var(--win-font);
+}
+.hv-card .hv-nm{ font-weight:700; font-size:14px; }
+.hv-card .hv-st, .hv-card .hv-date, .hv-card .hv-label,
+.hv-card .hv-val, .hv-card .hv-sub{ color:var(--win-ink); }
+.hv-card .hv-big{ color:var(--win-navy); }
+.hv-calbtn{
+  background:var(--win-face); color:var(--win-ink); border-radius:0;
+  border:1px solid; border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);
+  box-shadow:inset 1px 1px 0 var(--win-hi), inset -1px -1px 0 var(--win-shadow);
+  font-family:var(--win-font);
+}
+.hv-calbtn:active{ transform:none;
+  border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);
+  box-shadow:inset 1px 1px 0 var(--win-shadow); }
+.hv-room-card{ padding:2px; }
+.hv-room-card::before{
+  content:"\25a3  Human Voyager - 世界";
+  display:block; padding:3px 6px; margin-bottom:2px;
+  background:linear-gradient(90deg,var(--win-navy),var(--win-navy2));
+  color:#fff; font-size:12.5px; font-weight:700; line-height:1.3;
+  white-space:nowrap; overflow:hidden;
+  -webkit-touch-callout:none; user-select:none;
+}
+.hv-room-wrap{ border:1px solid; border-color:var(--win-shadow) var(--win-light) var(--win-light) var(--win-shadow);
+  box-shadow:inset 1px 1px 0 var(--win-dark); }
+#hvWorldCanvas{ border-radius:0 !important; }
+.hv-room-controls{ padding:4px 2px 2px; }
+.hv-cam-bar{ gap:3px; }
+.hv-cam-bar .hv-kenney-btn{ height:36px; color:var(--win-ink); }
+.hv-cam-bar .hv-kenney-btn svg{ width:19px; height:19px; }
+.hv-res-row{ color:var(--win-ink); font-family:var(--win-font); font-size:12.5px; }
+.hv-res-val{
+  background:#fff; padding:0 5px; text-align:right; color:var(--win-ink);
+  border:1px solid; border-color:var(--win-shadow) var(--win-light) var(--win-light) var(--win-shadow);
+  box-shadow:inset 1px 1px 0 var(--win-dark);
+}
+
+/* taskbar */
+#pillnav{
+  left:0; right:0; transform:none; width:100%; box-sizing:border-box;
+  bottom:0; padding:3px 4px calc(3px + env(safe-area-inset-bottom, 0px));
+  background:var(--win-face); border-radius:0; gap:3px; align-items:stretch;
+  border-top:1px solid var(--win-hi);
+  box-shadow:inset 0 1px 0 var(--win-light);
+}
+#pillnav button{
+  flex:1 1 0; min-width:0; padding:3px 1px; border-radius:0;
+  color:var(--win-ink); background:var(--win-face);
+  border:1px solid; border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);
+  box-shadow:inset 1px 1px 0 var(--win-hi), inset -1px -1px 0 var(--win-shadow);
+  font-family:var(--win-font);
+}
+#pillnav button svg{ width:19px; height:19px; }
+#pillnav button.on{
+  background:repeating-conic-gradient(#c8c8c8 0% 25%, #b4b4b4 0% 50%) 0 0/3px 3px;
+  border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);
+  box-shadow:inset 1px 1px 0 var(--win-shadow), inset -1px -1px 0 var(--win-hi);
+  color:var(--win-ink);
+}
+#pillnav button:active{ transform:none;
+  border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);
+  box-shadow:inset 1px 1px 0 var(--win-shadow); }
+/* settings rows as Win95 panels */
+.pillrow{ background:var(--win-face) !important; color:var(--win-ink) !important; border-radius:0 !important;
+  border:1px solid; border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);
+  box-shadow:inset 1px 1px 0 var(--win-light), inset -1px -1px 0 var(--win-shadow);
+  font-family:var(--win-font); }
+.winflag{ display:grid; grid-template-columns:7px 7px; grid-template-rows:6px 6px; gap:1px; transform:skewY(-6deg); }
+.winflag i:nth-child(1){ background:#f65314; } .winflag i:nth-child(2){ background:#7fba00; }
+.winflag i:nth-child(3){ background:#00a1f1; } .winflag i:nth-child(4){ background:#ffbb00; }
+.win95-start-sep{ height:0; margin:3px 4px;
+  border-top:1px solid var(--win-shadow); border-bottom:1px solid var(--win-light); }
+body{ padding-bottom:calc(52px + env(safe-area-inset-bottom, 0px)); }
+/* v5.13 (Shoma, SimCity 2000 reference): UI was too clean.
+   Bitmap-style font, no font smoothing, crisp-edge icons --
+   low-resolution pixel feel, readability kept. */
+header.top, .hv-card, #pillnav, .win95-window, .sheet, .pillrow{
+  -webkit-font-smoothing:none; font-smooth:never;
+  text-rendering:optimizeSpeed; letter-spacing:0;
+}
+#pillnav button svg, .hv-cam-bar svg, header.top svg{
+  shape-rendering:crispEdges;
+}
+.hv-card img, .sheet img{ image-rendering:pixelated; }
+
+/* sheets + fields elsewhere: sunken / window feel, content untouched */
+.sheet{
+  background:var(--win-face); color:var(--win-ink); border-radius:0;
+  border:1px solid; border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);
+  box-shadow:inset 1px 1px 0 var(--win-light), inset -1px -1px 0 var(--win-shadow);
+}
+input[type=text], input[type=search], input[type=date], textarea, select{
+  border-radius:0 !important;
+  border:1px solid; border-color:var(--win-shadow) var(--win-light) var(--win-light) var(--win-shadow);
+  box-shadow:inset 1px 1px 0 var(--win-dark);
+  background:#fff; color:#000; font-family:var(--win-font);
+}
+/* v5.13 (Shoma): ALL tabs/screens unified Win95/SimCity2000.
+   Old dark wood themes + round buttons retired by variable
+   override; function untouched. */
+body[data-theme]{
+  --bg:#008080; --bg2:#c0c0c0; --card:#c0c0c0; --card2:#dfdfdf;
+  --text:#000; --muted:#404040; --accent:#000080; --line:#808080;
+  --lineStrong:#404040; --mut:#404040;
+  background-color:var(--win-teal); background-image:none;
+  font-family:var(--win-font);
+  -webkit-font-smoothing:none; text-rendering:optimizeSpeed;
+}
+body[data-theme^="wood-"]{ background-image:none; }
+body button, body input, body textarea, body select{
+  font-family:var(--win-font);
+  -webkit-font-smoothing:none; text-rendering:optimizeSpeed;
+}
+.view{ background:transparent; color:#000; }
+.card, .setbox, .tscard, .mn-wallet, .tdsheet, .panel{
+  background:var(--win-face) !important; color:#000 !important;
+  border-radius:0 !important;
+  border:1px solid; border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);
+  box-shadow:inset 1px 1px 0 var(--win-light), inset -1px -1px 0 var(--win-shadow);
+}
+.btn, .iconbtn, .backbtn, .tdiconbtn, .mroundbtn, .mpillbtn,
+.mbarpill, .mebarpill, .msearchpill, .mcomposebtn, .txtbtn,
+.mbottombar button, .mtopbtns button, .mn-tabs button,
+.mn-cats button, .seg button, .chip, .pill{
+  border-radius:0 !important;
+  background:var(--win-face) !important; color:#000 !important;
+  border:1px solid !important;
+  border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light) !important;
+  box-shadow:inset 1px 1px 0 var(--win-hi), inset -1px -1px 0 var(--win-shadow);
+  -webkit-touch-callout:none; user-select:none;
+}
+.btn:active, .iconbtn:active, .backbtn:active, .mroundbtn:active,
+.mpillbtn:active, .txtbtn:active{
+  border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark) !important;
+  box-shadow:inset 1px 1px 0 var(--win-shadow);
+}
+.topbar, .mtopbar{
+  background:var(--win-face); color:#000; border-radius:0;
+  border-bottom:1px solid var(--win-dark);
+  box-shadow:inset 0 -1px 0 var(--win-shadow), inset 0 1px 0 var(--win-light);
+}
+.mbigtitle, .ttl, .mlistsub{ color:#000; font-family:var(--win-font); }
+.view svg{ shape-rendering:crispEdges; }
+.view img{ image-rendering:pixelated; }
+::-webkit-scrollbar{ width:14px; height:14px; }
+::-webkit-scrollbar-track{
+  background:repeating-conic-gradient(#c8c8c8 0% 25%, #b4b4b4 0% 50%) 0 0/3px 3px;
+}
+/* settings + modals + every remaining surface (v5.13 audit:
+   views home/list/calendar/search/entry/todo/memo/memolist/
+   memoedit/memofolders/study/money/charm/settings/assets;
+   sheet/tdsheet/tdmodal/tddrawer/modelsheet/toasts/notices) */
+body[data-theme]{ --ink:#000; --border:#808080; }
+.groupcard, .srow, .panelnav, #sheet, #tdmodal .mcard,
+#tddrawer .panel, #modelsheet, #memotoast, #charmtoast,
+.noticecard, .upcard, .az-card, .calcell{
+  background:var(--win-face) !important; color:#000 !important;
+  border-radius:0 !important;
+  border:1px solid; border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);
+  box-shadow:inset 1px 1px 0 var(--win-light), inset -1px -1px 0 var(--win-shadow);
+  font-family:var(--win-font);
+}
+.sheetbtn, .yearitem, .seg button, .swatches button,
+.panelnav .back, .qabtn, .fab, #fab{
+  border-radius:0 !important;
+  background:var(--win-face) !important; color:#000 !important;
+  border:1px solid !important;
+  border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light) !important;
+  box-shadow:inset 1px 1px 0 var(--win-hi), inset -1px -1px 0 var(--win-shadow);
+  font-family:var(--win-font);
+  -webkit-touch-callout:none; user-select:none;
+}
+input[type=range]{ -webkit-appearance:none; appearance:none; background:transparent; }
+input[type=range]::-webkit-slider-runnable-track{
+  height:4px; background:#fff; border:1px solid;
+  border-color:var(--win-shadow) var(--win-light) var(--win-light) var(--win-shadow);
+  box-shadow:inset 1px 1px 0 var(--win-dark);
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none; width:13px; height:21px; margin-top:-10px;
+  background:var(--win-face); border-radius:0; border:1px solid;
+  border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);
+  box-shadow:inset 1px 1px 0 var(--win-hi), inset -1px -1px 0 var(--win-shadow);
+}
+/* no round buttons anywhere (v5.13 audit, todo pills/FAB) */
+button{ border-radius:0 !important; }
+.tdfpill, .tdfab, .tdfabpill, .tdfabpill button, .tdseg button,
+.tdfopt, .tdfok, .tdfx, .tdback, .tdghost, .tdpagenew{
+  border-radius:0 !important;
+  background:var(--win-face) !important; color:#000 !important;
+  border:1px solid !important;
+  border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light) !important;
+  box-shadow:inset 1px 1px 0 var(--win-hi), inset -1px -1px 0 var(--win-shadow) !important;
+  font-family:var(--win-font);
+  -webkit-touch-callout:none; user-select:none;
+}
+.tdfcard, .tdlistrow, .tdrow, .tdmain{
+  background:var(--win-face) !important; color:#000 !important;
+  border-radius:0 !important; font-family:var(--win-font);
+}
+#tdsyncbox{
+  background:var(--win-face) !important; border-radius:0 !important;
+  border:1px solid; border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);
+  box-shadow:inset 1px 1px 0 var(--win-light), inset -1px -1px 0 var(--win-shadow);
+  font-family:var(--win-font);
+}
+::-webkit-scrollbar-thumb{
+  background:var(--win-face); border-radius:0;
+  border:1px solid; border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);
+  box-shadow:inset 1px 1px 0 var(--win-hi), inset -1px -1px 0 var(--win-shadow);
+}
+
+/* ===== v5.14 (Shoma): UI still too clean =====
+   DotGothic16 is a 16px bitmap design: at 12.5px on a 3x
+   screen the dot grid scales non-integer and blurs. UI text
+   now sits on the 16px grid (1 dot = 3 device px, crisp),
+   icons are true 16x16 pixel-art PNGs shown pixelated. */
+.pxicon{ width:24px; height:24px; image-rendering:pixelated;
+  image-rendering:crisp-edges; display:block; pointer-events:none; }
+#pillnav button .pxicon{ width:24px; height:24px; margin:0 auto; }
+.hv-cam-bar .pxicon{ width:24px; height:24px; }
+header.top .pxicon{ width:22px; height:22px; }
+.hv-calbtn .pxicon{ width:20px; height:20px; display:inline-block; vertical-align:-4px; }
+.win95-btn, .win95-titlebar, .win95-menubar, .hv-res-row,
+.hv-card .hv-nm, header.top .appsub{
+  font-size:16px; line-height:1.3; font-weight:400; }
+.hv-card .hv-val, .hv-card .hv-label, .hv-card .hv-date,
+.hv-card .hv-st, .hv-card .hv-sub, .hv-calbtn{
+  font-size:16px; line-height:1.35; }
+.hv-room-card::before{ font-size:16px; font-weight:400; }
+.win95-val, .hv-res-val{ font-size:16px; }
+#hvLightPanel .win95-btn{ min-height:32px; }
+header.top .topcount, #verbadge{ font-size:16px; }
+/* v5.16 header margin, root fix. Measured on Shoma's
+   screenshots (1179x2556, 393x852@3): safe-area edge 59pt,
+   iOS 26 Liquid Glass blur fades ~33pt below it (to ~92pt),
+   no CSS/meta opt-out while black-translucent draws page
+   pixels under the status bar. So the meta is now default:
+   after delete + re-add of the home-screen shortcut the web
+   view starts below the status bar (inset-top = 0) and
+   theme-color paints the bar teal; header sits at the top
+   with no dead band and no blur. Until re-added, the old
+   install keeps inset-top = 59pt, so every offset below
+   scales with the inset: at 59pt it reproduces the v5.15
+   clear-of-blur layout (grey from +2 so the teal dead band
+   shrinks to the status strip itself, text at +34 just
+   past the blur fade); at 0 it collapses to a tight header. */
+:root{ --satop: env(safe-area-inset-top, 0px);
+  --hdrh: calc(var(--satop) * 1.58 + 35px); }
+header.top{
+  background:linear-gradient(to bottom, var(--win-teal) 0,
+    var(--win-teal) calc(var(--satop) * 1.03),
+    var(--win-face) calc(var(--satop) * 1.03));
+}
+.toprow{ padding: max(3px, calc(var(--satop) * 1.58 - 1px)) 8px 3px; }
+/* env line must wrap, never run off the right edge */
+.hv-stat{ flex-wrap:wrap !important; }
+.hv-val{ white-space:normal !important; flex-wrap:wrap !important;
+  min-width:0; overflow-wrap:anywhere; }
+#hvEnvLine{ min-width:0; overflow-wrap:anywhere; }
+.hv-name-row{ flex-wrap:wrap !important; }
+
+.hv-strip{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px;
+  background:var(--win-face); color:var(--win-ink); font-family:var(--win-font);
+  font-size:16px; line-height:1.35; padding:4px 8px; margin-bottom:4px;
+  border:1px solid; border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);
+  box-shadow:inset 1px 1px 0 var(--win-light), inset -1px -1px 0 var(--win-shadow); }
+.hv-strip #hvDays{ color:var(--win-navy); }
+.hv-strip #hvEnvLine{ flex:1 1 100%; min-width:0; overflow-wrap:anywhere; }
+.hv-strip .hv-calbtn{ margin-left:auto; font-size:16px; padding:2px 8px; }
+
+.hv-lower-tabs{ display:flex; gap:3px; padding:2px 2px 0; }
+.hv-lower-tab{ font-family:var(--win-font); font-size:16px; line-height:1.3;
+  color:var(--win-ink); background:var(--win-face); padding:3px 18px;
+  border:1px solid; border-color:var(--win-light) var(--win-dark) var(--win-face) var(--win-light);
+  box-shadow:inset 1px 1px 0 var(--win-hi);
+  -webkit-touch-callout:none; user-select:none; }
+.hv-lower-tab.on{ background:repeating-conic-gradient(#c8c8c8 0% 25%, #b4b4b4 0% 50%) 0 0/3px 3px;
+  box-shadow:inset 1px 1px 0 var(--win-shadow); }
+.hv-lower-panel{ height:98px; box-sizing:border-box; overflow-y:auto; }
+#hvPanelInfo{ display:flex; margin-bottom:0; border:none; box-shadow:none; }
+
+#view-charm .stcheck{ border-radius:0; background:#fff; color:#000;
+  border:1px solid; border-color:var(--win-shadow) var(--win-light) var(--win-light) var(--win-shadow);
+  box-shadow:inset 1px 1px 0 var(--win-dark); font-family:var(--win-font); }
+#view-charm .stcheck.on{ background:var(--win-face); border-color:var(--win-shadow) var(--win-light) var(--win-light) var(--win-shadow); }
+/* ===== v5.15: SimCity 2000 dissected, not imitated =====
+   Why it looked that way, and what is reproduced here:
+   1. Logical resolution. SC2K drew 640x480; every element
+      lived on that coarse grid. Here the logical pixel is
+      2 CSS px: bevels, borders, gaps and padding are all
+      multiples of it, so edges snap to one shared grid
+      instead of landing at arbitrary sub-pixel offsets.
+   2. Few colours. 256-colour palette: UI colours are the
+      fixed system set (face/light/hi/shadow/dark/navy/teal),
+      flat fills only -- no gradients, no alpha, no soft
+      shadow. Intermediate tones are checker dither, the
+      era's way of faking a colour it did not have.
+   3. Bitmap text. DotGothic16 at exactly 16px: one glyph
+      dot = one logical pixel pair, integer scale only.
+      Letter-spacing and bold (which smear the dots) are off.
+   4. Icons are good small pictures -- colour + shade +
+      highlight, told apart by hue (green=residential,
+      blue=commercial...) -- passed through a 16x16,
+      palette-quantised screen and shown at integer 2x.
+      The design was never crude; the display was.
+   5. Bevel = one light source, top-left, everywhere:
+      raised = hi/light top-left, shadow/dark bottom-right;
+      sunken = the reverse. Pressed = sunken + dither.
+   6. Density: toolbars pack edge to edge, 2px separators,
+      no breathing room -- screen area was the scarce thing. */
+:root{ --px:2px; }
+.win95-btn, #navData, #navBell, #navGear, .hv-calbtn,
+#pillnav button, .hv-lower-tab, .win95-tbtn{
+  border-width:var(--px);
+  box-shadow:inset var(--px) var(--px) 0 var(--win-hi),
+             inset calc(-1*var(--px)) calc(-1*var(--px)) 0 var(--win-shadow);
+  letter-spacing:0; font-weight:400; }
+.win95-btn:active, .win95-btn.on, #pillnav button.on,
+#navData:active, #navBell:active, #navGear:active,
+.hv-calbtn:active, .win95-tbtn:active{
+  border-width:var(--px);
+  box-shadow:inset var(--px) var(--px) 0 var(--win-shadow),
+             inset calc(-1*var(--px)) calc(-1*var(--px)) 0 var(--win-hi); }
+.win95-btn.on, #pillnav button.on, .hv-lower-tab.on{
+  background:repeating-conic-gradient(var(--win-hi) 0% 25%,
+    var(--win-face) 0% 50%) 0 0/var(--px) var(--px);
+  font-weight:400; }
+.hv-card, .win95-window, .sheet, .pillrow{
+  border-width:var(--px);
+  box-shadow:inset var(--px) var(--px) 0 var(--win-light),
+             inset calc(-1*var(--px)) calc(-1*var(--px)) 0 var(--win-shadow); }
+.win95-window{ box-shadow:inset var(--px) var(--px) 0 var(--win-light),
+  inset calc(-1*var(--px)) calc(-1*var(--px)) 0 var(--win-shadow),
+  var(--px) var(--px) 0 var(--win-dark); }
+.hv-room-wrap, .win95-val, .hv-res-val,
+input[type=text], input[type=search], input[type=date],
+textarea, select{
+  border-width:var(--px);
+  box-shadow:inset var(--px) var(--px) 0 var(--win-shadow); }
+/* flat title bars: the navy gradient is a later era */
+.win95-titlebar, .hv-room-card::before{
+  background:var(--win-navy); font-weight:400; letter-spacing:0; }
+header.top .appsub{ letter-spacing:0; }
+/* icons: 16x16 picture at integer 2x */
+.pxicon{ width:32px; height:32px; }
+#pillnav button .pxicon{ width:32px; height:32px; }
+.hv-cam-bar .pxicon{ width:32px; height:32px; }
+header.top .pxicon{ width:32px; height:32px; }
+.hv-calbtn .pxicon{ width:32px; height:32px; vertical-align:-10px; }
+.hv-cam-bar{ gap:var(--px); }
+.hv-cam-bar .hv-kenney-btn{ height:40px; padding:2px; }
+#pillnav{ gap:var(--px); padding:2px 2px calc(2px + env(safe-area-inset-bottom, 0px)); }
+#pillnav button{ padding:2px 0; }
+body{ padding-bottom:calc(48px + env(safe-area-inset-bottom, 0px)); }
+.hv-lower-tabs{ gap:var(--px); }
+.hv-lower-panel{ height:102px; }
+/* chunky scrollbar, era proportions */
+::-webkit-scrollbar{ width:16px; height:16px; }
+::-webkit-scrollbar-track{
+  background:repeating-conic-gradient(var(--win-hi) 0% 25%,
+    var(--win-face) 0% 50%) 0 0/var(--px) var(--px); }
+::-webkit-scrollbar-thumb{
+  background:var(--win-face);
+  border:var(--px) solid;
+  border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);
+  box-shadow:inset var(--px) var(--px) 0 var(--win-hi),
+             inset calc(-1*var(--px)) calc(-1*var(--px)) 0 var(--win-shadow); }
+#hvWorldCanvas{ image-rendering:pixelated; image-rendering:crisp-edges; }
+/* v5.18 (Shoma 16:33): old-font text remained in places
+   (Todo/diary headings, Drive save, calendar, material
+   encyclopedia...). Root was --uifont being the smooth
+   system stack plus body inheriting the mincho setting.
+   --uifont is dot now; this covers form controls (which do
+   not inherit by default) and the Philabo study tab, whose
+   own stylesheet set Zen Maru Gothic. Surveillance OSD
+   keeps Courier on purpose (analog CCTV), and the font
+   picker previews keep each font's own face. */
+button, input, select, textarea, optgroup { font-family: var(--uifont); }
+#view-study { --font-sans: var(--uifont); --font-serif: var(--uifont);
+  --font-mono: var(--uifont); --default-font-family: var(--uifont);
+  --default-mono-font-family: var(--uifont); font-family: var(--uifont); }
+#view-study button, #view-study input, #view-study select,
+#view-study textarea { font-family: var(--uifont); }
+#view-study * { font-family: var(--uifont) !important; }
