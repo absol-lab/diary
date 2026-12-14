@@ -1,7 +1,7 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= self update ================= */
-const APP_VERSION='5.34';
+const APP_VERSION='5.35';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v5.27: version visible everywhere (Shoma 2026-12-14) - fixed mini badge above every screen incl. SimCity */
 { const gb=document.createElement('div'); gb.id='globalverbadge'; gb.textContent='v'+APP_VERSION;
@@ -9,7 +9,11 @@ const APP_VERSION='5.34';
     +'font-family:var(--win-font,"DotGothic16",sans-serif);font-size:13px;line-height:1.2;color:#222;'
     +'background:rgba(192,192,192,.88);border:1px solid #808080;padding:1px 5px;';
   (document.body||document.documentElement).appendChild(gb); }
-function splashGo(){ const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
+function splashGo(){
+  /* v5.35: settled update check is one of two boot conditions; the
+     boot controller hides the screen once scripts are done too. */
+  if(window.__damplowBoot){ __damplowBoot.updateDone(); return; }
+  const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
 function checkForUpdate(){
   if(location.hash && location.hash.indexOf('access_token')>=0){ splashGo(); return; } /* 認証戻りの時は触らない */
@@ -32,6 +36,7 @@ function checkForUpdate(){
         try{ to=sessionStorage.getItem('diary.updTo'); tries=parseInt(sessionStorage.getItem('diary.updTry')||'0',10)||0; }catch(e){}
         if(to===latest && tries>=3){ splashGo(); return; }
         try{ sessionStorage.setItem('diary.updTo', latest); sessionStorage.setItem('diary.updTry', String(to===latest ? tries+1 : 1)); }catch(e){}
+        if(window.__damplowBoot) __damplowBoot.status('新しい版を取りに行ってる');
         if(to===latest) location.replace(location.pathname+'?uv='+latest+'&try='+(tries+1));
         else location.replace(location.pathname+'?u='+Date.now());
       })

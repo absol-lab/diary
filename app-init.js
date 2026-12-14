@@ -4,11 +4,14 @@
 (function init(){
   const sp=$('splash');
   if(sp){
-    const hideSplash=()=>{ if(!sp.classList.contains('hide')){ sp.classList.add('hide'); setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 260); } };
-    sp.addEventListener('click', hideSplash);
-    if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) hideSplash();
+    /* v5.35: the boot screen is the loading screen. Tapping it or
+       reduced-motion must not skip ahead of the load; reduced motion
+       only stills the animation (CSS). splashGo now means "update
+       check settled", and the screen leaves when boot scripts are
+       also done. The 1.5s cap keeps a slow update check from
+       trapping the user here. */
+    if(window.__damplowBoot) __damplowBoot.set(14,'玄関を開けてる');
     setTimeout(splashGo, 1500); /* 保険：更新確認が終わらなくても開始する */
-    setTimeout(hideSplash, 2800); /* 保険：何があっても必ず消す */
   }
   applyAppearance();
   loadTodo(); renderTodo();

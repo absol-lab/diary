@@ -269,7 +269,9 @@
   @keyframes viewin { from { opacity: 0; } }
 
   /* ---------- splash (opening) ---------- */
-  #splash { position: fixed; inset: 0; z-index: 200; background: var(--bg); transition: opacity .45s ease; }
+  /* v5.35: full boot/loading styles are critical CSS in index.html;
+     this only keeps the overlay above every app surface. */
+  #splash { position: fixed; inset: 0; z-index: 10000; background: #008080; transition: opacity .5s ease; }
   #splash.hide { opacity: 0; pointer-events: none; }
 
   /* ---------- entry cards ---------- */

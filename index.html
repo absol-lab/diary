@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="5.34">
+<meta name="app-version" content="5.35">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -21,24 +21,229 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600&family=Zen+Old+Mincho:wght@400;700&family=M+PLUS+Rounded+1c:wght@400;500&family=Zen+Kurenaido&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600&family=Zen+Old+Mincho:wght@400;700&family=M+PLUS+Rounded+1c:wght@400;500&family=Zen+Kurenaido&display=swap" rel="stylesheet"></noscript>
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><noscript><link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet"></noscript>
-<link rel="stylesheet" href="app.css?v=534">
-<link rel="stylesheet" href="charm.css?v=534">
-<link rel="stylesheet" href="ui.css?v=534">
+
+<!-- v5.35: startup + loading are one screen. Critical CSS is inline so
+     the boot window is styled before the app stylesheets arrive; the
+     texture follows v5.34 (no flat fill: near-colour checker dither,
+     sparse speckle, top-left light) rather than clean vector UI. -->
+<style id="boot-critical">
+#splash.boot{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;
+  padding:calc(18px + env(safe-area-inset-top,0px)) 16px calc(18px + env(safe-area-inset-bottom,0px));
+  box-sizing:border-box;color:#111;opacity:1;transition:opacity .5s steps(6,end);
+  font-family:"DotGothic16","MS PGothic","Hiragino Kaku Gothic ProN",sans-serif;
+  background:
+    radial-gradient(rgba(0,0,0,.13) 1px,transparent 1.6px) 0 0/37px 29px,
+    radial-gradient(rgba(255,255,255,.10) 1px,transparent 1.6px) 19px 9px/43px 37px,
+    linear-gradient(180deg,rgba(255,255,255,.10),rgba(0,0,0,.18)),
+    repeating-conic-gradient(#008a8a 0% 25%,#007474 0% 50%) 0 0/4px 4px;
+  -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none}
+#splash.boot.hide{opacity:0;pointer-events:none}
+.boot-window{width:min(88vw,368px);box-sizing:border-box;padding:3px;
+  border:2px solid;border-color:#dfdfdf #000 #000 #dfdfdf;
+  box-shadow:inset 2px 2px 0 #fff,inset -2px -2px 0 #808080,6px 6px 0 rgba(0,0,0,.38);
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.20),rgba(255,255,255,0) 42%,rgba(0,0,0,.11)),
+    radial-gradient(rgba(0,0,0,.08) 1px,transparent 1.5px) 0 0/37px 29px,
+    radial-gradient(rgba(255,255,255,.12) 1px,transparent 1.5px) 13px 7px/41px 31px,
+    repeating-conic-gradient(#c6c6c6 0% 25%,#bababa 0% 50%) 0 0/4px 4px}
+.boot-titlebar{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 7px;color:#fff;
+  font-size:16px;line-height:1.25;text-shadow:1px 1px 0 rgba(0,0,40,.85);
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.16),rgba(0,0,0,.22)),
+    radial-gradient(rgba(255,255,255,.10) 1px,transparent 1.5px) 0 0/37px 29px,
+    repeating-conic-gradient(#00008c 0% 25%,#000074 0% 50%) 0 0/4px 4px}
+.boot-appicon{position:relative;flex:0 0 auto;width:18px;height:16px;background:
+  linear-gradient(180deg,#7a4a2b 0 5px,#d8c9a3 5px 13px,#315c3a 13px);
+  box-shadow:inset 2px 2px 0 rgba(255,255,255,.35),inset -2px -2px 0 rgba(0,0,0,.35),1px 1px 0 #000}
+.boot-appicon::after{content:"";position:absolute;left:7px;top:7px;width:4px;height:6px;
+  background:repeating-conic-gradient(#ffe58a 0% 25%,#d99a2b 0% 50%) 0 0/2px 2px;box-shadow:1px 1px 0 rgba(0,0,0,.55)}
+.boot-title{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.boot-winbtns{display:flex;gap:3px}.boot-winbtns span{display:flex;align-items:center;justify-content:center;
+  width:20px;height:18px;color:#111;font-size:13px;line-height:1;text-shadow:1px 1px 0 rgba(110,110,110,.55);
+  border:2px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;
+  background:repeating-conic-gradient(#c6c6c6 0% 25%,#bababa 0% 50%) 0 0/4px 4px}
+.boot-body{padding:10px 10px 11px}
+.boot-scene{position:relative;height:184px;overflow:hidden;box-sizing:border-box;
+  border:2px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 2px 2px 0 #000;
+  background:
+    radial-gradient(rgba(255,255,255,.55) 1px,transparent 1.6px) 7px 11px/53px 41px,
+    radial-gradient(rgba(255,255,255,.32) 1px,transparent 1.6px) 29px 23px/67px 47px,
+    linear-gradient(180deg,#17243d 0 34%,#27405a 34% 52%,#4b5a52 52% 68%,#6b6a4d 68% 76%,#3d5138 76%);
+  image-rendering:pixelated}
+.boot-scene::before{content:"";position:absolute;inset:0;opacity:.55;
+  background:repeating-conic-gradient(rgba(255,255,255,.06) 0% 25%,rgba(0,0,0,.07) 0% 50%) 0 0/4px 4px}
+.boot-scene::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(180deg,transparent 0 3px,rgba(0,0,0,.13) 3px 4px)}
+.boot-moon{position:absolute;right:28px;top:17px;width:25px;height:25px;
+  clip-path:polygon(25% 0,75% 0,100% 25%,100% 75%,75% 100%,25% 100%,0 75%,0 25%);
+  background:radial-gradient(circle at 35% 32%,#fff8cf 0 18%,transparent 19%),
+    repeating-conic-gradient(#e8dd9e 0% 25%,#cfc078 0% 50%) 0 0/4px 4px;
+  box-shadow:3px 3px 0 rgba(0,0,0,.28)}
+.boot-block{position:absolute;bottom:38px;width:58px;height:86px;
+  border:2px solid rgba(0,0,0,.55);box-shadow:inset 3px 3px 0 rgba(255,255,255,.20),inset -5px 0 0 rgba(0,0,0,.24),4px 4px 0 rgba(0,0,0,.25);
+  background:
+    repeating-linear-gradient(90deg,transparent 0 8px,rgba(255,229,138,.82) 8px 12px,transparent 12px 18px),
+    repeating-linear-gradient(180deg,transparent 0 10px,rgba(20,24,30,.72) 10px 15px,transparent 15px 22px),
+    repeating-conic-gradient(#8d8a7c 0% 25%,#767365 0% 50%) 0 0/4px 4px}
+.boot-block.b1{left:15px;height:74px;opacity:.92}.boot-block.b2{right:13px;height:98px;width:66px}
+.boot-house{position:absolute;left:50%;bottom:31px;width:142px;height:104px;transform:translateX(-50%)}
+.boot-roof{position:absolute;left:8px;right:8px;top:0;height:39px;
+  clip-path:polygon(50% 0,100% 100%,0 100%);
+  background:linear-gradient(90deg,rgba(255,255,255,.18),transparent 48%,rgba(0,0,0,.34)),
+    repeating-linear-gradient(180deg,transparent 0 7px,rgba(0,0,0,.28) 7px 9px),
+    repeating-conic-gradient(#6d3d2c 0% 25%,#553022 0% 50%) 0 0/4px 4px;
+  filter:drop-shadow(3px 3px 0 rgba(0,0,0,.30))}
+.boot-wall{position:absolute;top:35px;width:62px;height:66px;
+  background:
+    linear-gradient(180deg,rgba(255,255,255,.20),rgba(0,0,0,.16)),
+    radial-gradient(rgba(0,0,0,.10) 1px,transparent 1.5px) 3px 5px/29px 23px,
+    repeating-conic-gradient(#d8c9a3 0% 25%,#c3b18b 0% 50%) 0 0/4px 4px;
+  box-shadow:inset 3px 3px 0 rgba(255,255,255,.24),inset -4px -4px 0 rgba(0,0,0,.20)}
+.boot-wall.left{left:9px;clip-path:polygon(0 12%,100% 0,100% 100%,0 100%)}
+.boot-wall.right{right:9px;clip-path:polygon(0 0,100% 12%,100% 100%,0 100%);
+  background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.28)),
+    repeating-conic-gradient(#b7a37e 0% 25%,#9d8a68 0% 50%) 0 0/4px 4px}
+.boot-window{position:absolute;top:52px;width:17px;height:21px;border:2px solid #3a2b20;
+  background:repeating-conic-gradient(#ffe58a 0% 25%,#d99a2b 0% 50%) 0 0/4px 4px;
+  box-shadow:inset 2px 2px 0 rgba(255,255,255,.45),2px 2px 0 rgba(0,0,0,.30);
+  animation:bootLamp 1.7s steps(1,end) infinite}
+.boot-window.w1{left:28px}.boot-window.w2{right:28px;animation-delay:.63s}
+.boot-door{position:absolute;left:50%;top:58px;width:20px;height:43px;transform:translateX(-50%);
+  border:2px solid #241811;background:linear-gradient(90deg,rgba(255,255,255,.16),transparent 45%,rgba(0,0,0,.38)),
+    repeating-conic-gradient(#5b3a28 0% 25%,#46301f 0% 50%) 0 0/4px 4px}
+.boot-tree{position:absolute;bottom:29px;width:34px;height:82px;
+  clip-path:polygon(50% 0,66% 18%,82% 30%,70% 43%,88% 58%,68% 70%,78% 84%,58% 84%,58% 100%,42% 100%,42% 84%,22% 84%,32% 70%,12% 58%,30% 43%,18% 30%,34% 18%);
+  background:linear-gradient(90deg,rgba(255,255,255,.16),transparent 45%,rgba(0,0,0,.42)),
+    radial-gradient(rgba(255,255,255,.14) 1px,transparent 1.6px) 4px 7px/17px 19px,
+    repeating-conic-gradient(#24452e 0% 25%,#172e20 0% 50%) 0 0/4px 4px;
+  filter:drop-shadow(3px 3px 0 rgba(0,0,0,.28))}
+.boot-tree.t1{left:76px;height:66px}.boot-tree.t2{right:76px}
+.boot-ground{position:absolute;left:-8%;right:-8%;bottom:-18px;height:58px;
+  clip-path:polygon(8% 0,92% 0,100% 100%,0 100%);
+  background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(0,0,0,.28)),
+    repeating-conic-gradient(#52663d 0% 25%,#3f5232 0% 50%) 0 0/8px 8px}
+.boot-fire{position:absolute;left:50%;bottom:24px;width:24px;height:30px;transform:translateX(-50%);
+  clip-path:polygon(50% 0,72% 28%,88% 58%,76% 88%,58% 100%,38% 96%,18% 76%,25% 42%,38% 22%);
+  background:radial-gradient(circle at 50% 78%,#fff2a8 0 16%,transparent 17%),
+    repeating-conic-gradient(#f2a541 0% 25%,#c85d25 0% 50%) 0 0/4px 4px;
+  filter:drop-shadow(0 0 7px rgba(242,165,65,.75));transform-origin:50% 100%;
+  animation:bootFire .72s steps(2,end) infinite}
+.boot-train{position:absolute;left:-92px;bottom:13px;width:86px;height:17px;
+  border:2px solid rgba(0,0,0,.65);box-shadow:3px 3px 0 rgba(0,0,0,.30);
+  background:repeating-linear-gradient(90deg,#d8d2bd 0 13px,#26343c 13px 21px,#8a332b 21px 25px),
+    repeating-conic-gradient(#b9b29c 0% 25%,#98917c 0% 50%) 0 0/4px 4px;
+  animation:bootTrain 5.6s steps(28,end) infinite}
+.boot-name{margin-top:11px;font-size:28px;line-height:1.15;letter-spacing:.04em;
+  text-shadow:2px 2px 0 rgba(110,110,110,.55)}
+.boot-name span{font-size:16px;color:#333}
+.boot-statusrow{display:flex;align-items:baseline;gap:5px;margin-top:7px;font-size:16px;line-height:1.35;
+  text-shadow:1px 1px 0 rgba(110,110,110,.50)}
+#bootStatus{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.boot-cursor{flex:0 0 auto;width:8px;height:15px;background:#111;box-shadow:1px 1px 0 rgba(110,110,110,.55);
+  animation:bootBlink 1s steps(1,end) infinite}
+#bootPct{flex:0 0 auto;min-width:43px;text-align:right}
+.boot-track{position:relative;height:22px;margin-top:7px;overflow:hidden;box-sizing:border-box;
+  border:2px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 2px 2px 0 #000;
+  background:repeating-conic-gradient(#f7f7f2 0% 25%,#ecece6 0% 50%) 0 0/4px 4px}
+#bootFill{position:relative;height:100%;width:3%;transition:width .28s steps(8,end);
+  background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(0,0,0,.20)),
+    repeating-linear-gradient(90deg,#000080 0 12px,#1084d0 12px 14px,#000080 14px 24px,#f7f7f2 24px 26px)}
+#bootFill::after{content:"";position:absolute;inset:0;
+  background:repeating-conic-gradient(rgba(255,255,255,.13) 0% 25%,rgba(0,0,0,.10) 0% 50%) 0 0/4px 4px}
+.boot-sub{margin-top:8px;font-size:14px;line-height:1.45;color:#222;text-shadow:1px 1px 0 rgba(110,110,110,.45)}
+#bootReload{margin-top:9px;padding:6px 14px;color:#111;font:inherit;font-size:16px;cursor:pointer;
+  border:2px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080;
+  background:repeating-conic-gradient(#c6c6c6 0% 25%,#bababa 0% 50%) 0 0/4px 4px;
+  -webkit-touch-callout:none;user-select:none}
+#bootReload:active{border-color:#000 #fff #fff #000;box-shadow:inset 2px 2px 0 #808080}
+.boot-foot{position:absolute;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));
+  text-align:center;color:#e8f2ef;font-size:14px;text-shadow:2px 2px 0 rgba(0,0,0,.55)}
+@keyframes bootBlink{0%,55%{opacity:1}56%,100%{opacity:0}}
+@keyframes bootLamp{0%,82%{filter:brightness(1)}83%,88%{filter:brightness(.72)}89%,100%{filter:brightness(1.12)}}
+@keyframes bootFire{0%{transform:translateX(-50%) scale(1,1)}50%{transform:translateX(-52%) scale(.92,1.10)}100%{transform:translateX(-48%) scale(1.05,.94)}}
+@keyframes bootTrain{0%{transform:translateX(0)}72%{transform:translateX(520px)}100%{transform:translateX(520px)}}
+@media (max-height:640px){.boot-scene{height:132px}.boot-name{font-size:24px;margin-top:8px}.boot-foot{display:none}}
+@media (prefers-reduced-motion:reduce){#splash.boot *,#splash.boot *::before,#splash.boot *::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="preload" as="script" href="hv-world.js?v=535">
+<link rel="stylesheet" href="app.css?v=535">
+<link rel="stylesheet" href="charm.css?v=535">
+<link rel="stylesheet" href="ui.css?v=535">
 </head>
 <body data-theme="sumi" data-fontsize="standard" data-fontfamily="mincho">
 <script>try{var r=localStorage.getItem('diaryStandalone.data.v1');if(r){var s=(JSON.parse(r)||{}).settings;if(s){if(s.theme)document.body.dataset.theme=s.theme;if(s.fontSize)document.body.dataset.fontsize=s.fontSize;if(s.fontFamily)document.body.dataset.fontfamily=s.fontFamily;}}}catch(e){}</script>
 
-  <!-- ======= SPLASH ======= -->
-  <div id="splash" class="wait"></div>
+  <!-- ======= STARTUP / LOADING (v5.35) ======= -->
+  <div id="splash" class="wait boot" role="status" aria-label="Damplowを読み込んでいる">
+    <div class="boot-window">
+      <div class="boot-titlebar"><span class="boot-appicon" aria-hidden="true"></span><span class="boot-title">Damplow - 起動中</span><span class="boot-winbtns" aria-hidden="true"><span>_</span><span>□</span></span></div>
+      <div class="boot-body">
+        <div class="boot-scene" aria-hidden="true">
+          <span class="boot-moon"></span><span class="boot-block b1"></span><span class="boot-block b2"></span>
+          <span class="boot-tree t1"></span><span class="boot-tree t2"></span>
+          <span class="boot-house"><i class="boot-roof"></i><i class="boot-wall left"></i><i class="boot-wall right"></i><i class="boot-window w1"></i><i class="boot-window w2"></i><i class="boot-door"></i></span>
+          <span class="boot-ground"></span><span class="boot-fire"></span><span class="boot-train"></span>
+        </div>
+        <div class="boot-name">DAMPLOW <span>v5.35</span></div>
+        <div class="boot-statusrow"><span id="bootStatus">画面を用意してる</span><span class="boot-cursor" aria-hidden="true"></span><span id="bootPct">3%</span></div>
+        <div class="boot-track" role="progressbar" aria-label="読み込みの進み具合" aria-valuemin="0" aria-valuemax="100" aria-valuenow="3" id="bootTrack"><div id="bootFill"></div></div>
+        <div class="boot-sub" id="bootSub">部屋と街を読み込んでる。終わるまでこの画面。</div>
+        <button id="bootReload" type="button" hidden onclick="location.reload()">再読み込み</button>
+      </div>
+    </div>
+    <div class="boot-foot" aria-hidden="true">取手 ・ 部屋 ・ 街</div>
+  </div>
+  <script>
+  /* Boot progress is tied to the real script stages below (weighted by
+     file size; hv-world.js is most of the load), not a fake timer.
+     The screen stays until every boot script has run AND the update
+     check has settled (or its 1.5s cap in app-init), so what the user
+     cannot touch yet is exactly what this screen is showing. */
+  window.__damplowBoot=(function(){
+    var sp=document.getElementById('splash'), status=document.getElementById('bootStatus'),
+      pctEl=document.getElementById('bootPct'), fill=document.getElementById('bootFill'),
+      track=document.getElementById('bootTrack'), sub=document.getElementById('bootSub'),
+      reload=document.getElementById('bootReload');
+    var started=Date.now(), pct=3, scripts=false, update=false, done=false, essentialError=false;
+    function render(){ if(fill) fill.style.width=pct+'%'; if(pctEl) pctEl.textContent=pct+'%';
+      if(track) track.setAttribute('aria-valuenow',String(pct)); }
+    function set(p,label){ if(done) return;
+      if(typeof p==='number') pct=Math.max(pct,Math.min(100,Math.round(p)));
+      if(label&&status) status.textContent=label; render(); }
+    function maybe(){ if(done||!scripts||!update||essentialError) return;
+      set(100,'できた');
+      var wait=Math.max(0,750-(Date.now()-started));
+      setTimeout(function(){ if(done) return; done=true;
+        if(sp){ sp.classList.remove('wait'); sp.classList.add('hide'); sp.setAttribute('aria-hidden','true');
+          setTimeout(function(){ try{ sp.remove(); }catch(e){} },560); } },wait); }
+    function fail(label){ essentialError=true; set(pct,label||'読み込みに失敗した');
+      if(sub) sub.textContent='途中で止まった。再読み込みしてほしい。';
+      if(reload) reload.hidden=false; }
+    setTimeout(function(){ if(done||essentialError) return;
+      if(sub) sub.textContent='時間がかかってる。通信が遅いか、途中で止まってる。';
+      if(reload) reload.hidden=false; },15000);
+    render();
+    return {
+      set:set,
+      status:function(label){ set(null,label); },
+      scriptsDone:function(){ scripts=true;
+        if(essentialError){ set(100,'読み込みに失敗した'); return; }
+        set(100,'もう少し'); maybe(); },
+      updateDone:function(){ update=true; maybe(); },
+      scriptError:function(name){ fail(name+'を読み込めなかった'); },
+      fail:fail
+    };
+  })();
+  </script>
 
   <header class="top">
     <div class="toprow">
       <span id="syncdot" onclick="showView('settings')" title="同期の状態"></span><span class="appsub">DAMPLOW</span><span id="verbadge"></span>
       <span class="topsp"></span><span class="topcount" id="topcount"></span>
-      <button class="txtbtn" id="navCity" onclick="openSimCity()" aria-label="街（取手駅東口）" title="街"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADc0lEQVR42u1XO2/TUBT+4sZc1477iFQpdKhaRYAXBIu3duwCYmSsYIEFqUj8An4AA+3E2h/AwoSUkaVSt0YVaQTCRX1YtdzGruPYvmnMkPrKTuLUSREIibPE9+T43O9855UA/+UvSy6r4ZMnT0Nd12EYBjStlvtdAPJZDff39+E4DhzH+bMMqOpKCACfP31guucv30LTNFSrO7k0e8/z4Ps+6vXd3I0YMAwDzWaTnav7BqrVakIXT9PPhQUAAAdgEoA6PR2enJzg8PDbQCDcdQBkWcbs7GxCFwQBbNuGoijriqKsx9PUK5ZlwbbtVP/XAvB9v09HKR1o67puqq4XbOYUBEHQR3en0xloK4pi5iCuBaCqK6HneTg+PgYhhOnv35sDx3GYmpoCz8sb5+fnALCZ5kcURfi+OzoAy7JYDQRBkPhOkiQAwMHBwdDoJusGDk0ThIijAVDVlXDi2QTkQonpHn98xc533j4EAFw4OgDgcusyBICdnS94sLrK3mndnQPZI0NnRyoDcqHELojOkUT6yObo6AimaQJArlWphEEQoN1uo9VqwXGcRArHnoSD5MLRIRdKoPQ7CCFYWlLWf/w4iOWcXhUhMD9fzA7A87xE1BeOzi7rZQMAeJ5ntbC0dPt1rVbbHNRyY82BLJI2F268jC4cHZdbl+gtyHhtJKfm3Ea3iLuflmWNtwuGtdYwe03T4Ps+isVuvs/OzsZjoF7/iqLTdRKPvjfySF8o/EShUMDn90KPpyk8elNcB4BarbY5QgpoTn+nh0EQgOM4iOIZXNdlbdWdgjw47hCdTgccx131utDnqdO5tXH1uDnaHJBlmKaJfD4P13WRz+dZP8ernlKKYrGIdruNwWzujv6DZG3tRUgpBc/zCX2j0YAkSX3LaWZmBnF7SikqlQpM8xSKUn4dt+1NRSoD0SXR3I9fGl0YsdFoNPp2BSFk6A4YCEBVV0LLskApZRfv7e1BEASUSqV4FNGOTzjTNA2Li4uMifgWzFSElmXBdd1E9IIgsOd4SjzP64tcEARIkgRKaebhlACg6zps+xTLy8uM9nK53PdSnI24lMtlNJtNSJIEw9DZLsgMwLZPcwCwvb0dRiz4vg9CCGu3eBcQQkApTQwunucHFt9Ig0jTvveg51POfKYox/5fkHWjDZO04vut2/Cfll95Crw9D3kzxwAAAABJRU5ErkJggg==" alt=""></button>
-      <button class="txtbtn" id="navData" onclick="showView('assets')" aria-label="資料・素材図鑑" title="資料"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAD5ElEQVR42u2Xy2sbVxTGf/JoRuORPZWDSxKqyq6Lw2xS2hjShSGtXEwpDQQcugik62xKvM2/oe4KXWTR0lUXpYtSTFBDCbSFBIckVJA0kRzVMtVgKyNZ8/Kd6WKkieX6IavB7SJ3de/VmXPO953HPYKX6z9eiUE+yufzYdWqAtCqmNTMjcSROnByfCzs7mvmxsB6Bvrw42vXwuWnT5FlmQ8uXgRg7dYtAO58+cWh2UgeJDA9Mx0CnJqPjJ2YneXT1Dkyuv5caBZSqRSlep35+7+EAEu/Pki8EAdaFROAlc1NACZSqdh4w7IAsG0b27bRNA2A+3+s/rsQTM9Mh13EE3NzuK7L9KvnI0espVjOdV1s247Pb+U+YcVaot1uc/vGDXLpNF7xe/ZjJLkX6lK9jqZpTHQQNiyrl3ZACIGiKEiShBAivvc8j3q9zvr6OsEBbOwbgna7jeu6u/7mui6aptFut3uM5/R5dCzmFkBRFCqrkQO1YjE0DGOxVCp93pcDmqbRbDYRQjA8PBzHvNFoAJHyRqOBoigASJIU50RG11lrR8wMlITjly7H+0qhEJXau1GpvXLmDLnMh1E+eD9GlaHlyeg6pbXvYvmqVaVVMUl+dB7f92N9hmFc3c7Crg7k0ml+zmQAWDcMmo7D+zdvoqoqG3fvolxR8DwvjvfX335GEARopd8I3j6HEILK5HtREpfL+zIwdJim4TjO3oqGhmhVTBzHQZIkwq2tODTbGegrBCubm5DJYLVa0YXvUzx7FmSZN2s1nEIBVVVxHIdk+y/8N04jyzLjly7TbDZxHIcTjx6RTqd7EvRQDGw3DoAsk0gmEUKgqmosV97yOmJ+jFgIgedaaJp2YCLumQOVkZH43HQcQtsmBCqTk7HS3OPHZPUsPxkGo6pKs1TC931UVUVVVRqNBr7vI8vyYDnQ7MQ87HY733++30W2myNdFiRJQlXVfVnYMweaqkpo21idZALQx8aijWn2hGKiXI6Mdow5jsOf2SyJ4eEDq2BXB8xvvmLqwkKsaDvKUVXF8zyCIOhpyV3E3fPrq6tIkkT5+vVu/S/27UDN3ODYeq2D+jRWq0UimSTc2sJqtRgNAoQQ/6Dc9/34LgiCfcuvr4HEMIyrIi0KrYqJdmEBIQTlbJZjD+6gpHTeefYMgB9mZgB47ckTTnV6f7FY3BV532/BznkgbkS+j5LSextTB6kQgtK9ZUYmxl/8SHZyfCysmRvk83l+P34cSZJitN3e//D2wz1jvRN53wzsGD6pWlXSU1PxWwBQurd8dGN55zUr7Lhb7BfxwAwcZPBI/xdsZ2MQ1C/X/2r9DSZt85m73wmWAAAAAElFTkSuQmCC" alt="" aria-hidden="true"></button>
-      <button class="txtbtn" id="navBell" onclick="openNotices()" aria-label="通知"><span class="navbellbadge" id="navBellBadge" style="display:none"></span><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAtElEQVR42r2SwQHCMAwDr4FBPAIbYDbpJgmTsAY/MkJH8AhsEB40tJQktA/Qox/JqqwYfonQS4pBU0vjWqSKIAcAqia7xnwSgeE6AGB3zlsSpBDAXwwUtAeVcgpXHfbjGigAt4qJ+9x7Gn7B5MmpsMoAIG98JE6k2HeDOEZei0ICq4r91jso38Z7kW5J+pzAl3+7LHI/fz6AswnxtGjb4qxKy9qO/Kke09hnNIhW1rY66PgHHkZJM+MamN57AAAAAElFTkSuQmCC" alt="" aria-hidden="true"></button>
-      <button class="txtbtn" id="navGear" onclick="showView('settings')" aria-label="設定"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAFFUlEQVR42u2Xy08bVxTGf8RjDx6PsSHU5IGbJgVhREOeBCmNIJEiRalUCfWVpkqkSq26yAJ2+ROyabugWXXXRaSolSKlDcqbCEjSKKVSagEqUXjWcVDAxgw2Y49nBroYPLwJzqLtomdj3dG9537nnO+75xj+t3/ZCvI9cP78+blUKoMsF1JY6AZgeDjK1NQ01679lLc/Id8Dfw09x+mWGBuLIcsSAOPjUVKp1GtlYE0A5841zwEkkyrj41Fu3bpRAJBIJgic/hAZ8Hq9AEQuXEBREoRCoea6uiOtOR8byYqw1uVlZZvxeDwM1dbiBc4Gts/paZUHD+4jXbqCYRjgLwKgs7MTgDNnvmgVTzUBsDMcRhRF/P6iucUBLLdNq32cHI/h8XjsdTKZJBIZIK7E8Jf6APDPX77YhoaeoiYSaJqGpmWZnrbORaOR/DLgdEtomgZANpvF6/XidLrQ9SxvBt9m794qBEFAFMX5VH9sAZ8co7ynB4/Hw8CeWkRRRG+/B0AoFGoG6O/v/+6VGYhEBhBFEVEUcblcJJNJdD1rgTDSS/bmgAJIkptAIIAgCDY/FCXBVEzJX4Znz345F49NAKCmFRoaGgEIVuzDW+QnOT2Ft8hvlWh6yrpsfIB77fcBMGezpFIp4vGJlsV+l2dgTRVMTU2jTE8CIMsyRUVWRLnLl5u3yI8yDrqRRlXTdvR5yfDTjz6biysxNvtK+fHKZQAaG63IyysOAvB84Hfa2tosrjhdOAU37x45xAvDoGpPI1vC/cRjE9y4+QsATU2nW7XMDGpaoaOjo2BdADOaAUDJV59zXImh61mOHTuGICxsu3OnnWCwglRKBcAwDK5fv2lx58ABxFNNbAOOG2l0PcvBgzUYhsHdto5XZ8AjCmQyC2tdNwFsti9PvWEYKxzmSJkjrWEYmObsmkpYAqAkUIrTLZHNZpHlUmR5ZZ1z/ACorn4LgHA4yeysybbfuhmel58oukmlUjzdtQt/WRmlPc+Y+HNsYw+Ry+VCdMwjFARmZmZW7DGNBfnl+kAmk8ZUVVwu1+v1gsHBZ2haGufX33D37p35r6eRZYmqPVYJ6usP0dXVidPpIhzusaS5NYhmwv7D7+Hre4jS08Pt2zdtv6PrKGIJgGg0suLRkGUJPa2uenh21rTJu5ioi210cMTy/fI5VVVVG3uIQqFQc2VlbWsms0C6o0cbURSFyncO0+UxMVWV8p4eCgvdBCv22ft++P5bnE6rfrFYDMMwWpb7X0zCgrWGjsmGBlwuF9u7u9G0LF1dnei6SUnJVryfvI9DkjBVFYckUdHbi2nO0t5+j0AgiCxLiKeaUBMJZn++QSKZYHR0uGU1AKvm7cmTP9hSX2+vM5m0LUlBEHBI1iCS+82ZoiQIBIKkUipmIoFDkngRe0EsFlvxBK8LYNMmB1sfP8bn8xGtq2Pq5Ut4+AiAq1cvc3h8aXu99OsDAGpqanB/cNJq14+6KS0tZmgeeF7dMBqN4PP5UBSFZDKJQ5IYHRyxmbyY0bl6AzaBpeJiyso243BsYnRwhL6+vvy74YkTJ+dy+laUhE2m6ur9rZWV5VZf2L0bhyQRuXgRXTeJxydaduzY2app6TVJuOFu2BfuXSpHvzUhaZmZ+ccnYxNR101GB0eQ/Z4VUs6de+2xPFc7G7Eg2ENnsfsNayyPDOR03pKLcvm5vEi4nvX29hbkgE0kx+woq/xV/8wfk7Uys5Fo/7f/pP0Nn2hmzN61tO8AAAAASUVORK5CYII=" alt="" aria-hidden="true"></button>
+      <button class="txtbtn" id="navCity" onclick="openSimCity()" aria-label="街（取手駅東口）" title="街"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAB5ElEQVR4nOVXbXHDMAx92w3AIATCICgMBqEIOgqPwoogEMqggjAIgTAG3g9biZwPp26z7sfeXc5SzvZ7lnSOAvwxnn5hz1DD/bI/MbMhG0lMsZeAMGw+50jvmZ44SUSOwD4puDLkHAcSIvIBbEfgqs2pPahdtOWQ3o0+pVldWxIQSEJVAQAiAgCZzxR2ardI7P1ZTSQ8l8hLIAk/h9KMJyWLp94SMJxcVSEiEJHM92MkPzghznaRibnHLALTFAQ7ncFIvO9Tcy9mNWDkSzm30SIwCNIO1D6u1y6l4DD6QHUNVOPWGpgiqGpATEUgmdnmkwwiEkQk+tqP85wN0vmMT9pDRI4ictwtArdiVgO+uCzPU3vPGli8iBivysG+Bj7/IEFwEFWDYg2YXXpqa6D6a/jdn9P4BQB4bd7w2rxXn9RQXQOe2PsPrYFGmMjP45pH1cB3fx7e9crMx7+4ByznQKyDP6mB+zC2Y4sC1r6C5lv1AzEa5hdbMnDoiD05MG9KN3vAW++BoX1zQlT1tNYVhzQpi0CpCfH9gs33PicRUNUTsNKWW89+uehn4VBVaNs89Ibif4EJiWIu1WLatl0kBTYiUBKSFn8CyHpDF/JVUk9sqP4z8mJMyBbxlPQuAWtiakg9fgAT/7Mfsf1bSwAAAABJRU5ErkJggg==" alt=""></button>
+      <button class="txtbtn" id="navData" onclick="showView('assets')" aria-label="資料・素材図鑑" title="資料"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACY0lEQVR4nO2XPbabMBCFP3JSUKqkVOmSJWgJLCFlKic7eJMdxF7BWwJL0BIoXVK6VOlOKZCEwAbDc36a3HN0QCDp3rkzEjb8xz9G8eJ8/+q6n18kAiRc3/ZyA/Bp60AJzYaWw3uZ9I0xR2PMcZeSJ/AWvPfeC3gZHAnNe+/xIKGx1B5iswN7IELKjMhra3nAu771BAdscIPUJDjgQ8Mjwzsx47iltCwVoQforaB0/VIEvRUAtJFTeHR+JsDnxK7vwrWlKIpU8yPeGPz+MT6Skfg95CAT4sm2yqMaKLS5p1lDUazs0gzaCMaYb3kqFs+BGHnuRG8FbWS2De/3fW8lRf4lXN9n1WiMOVprz2unxiQVSjcPRLZ3QvNxYkYBMfr4zlp7hicnodJ1WjDmMHfE9d1dreQQC2IEMcscq+eA0g3NQaUIvn/9uTY8CGnTfXNQ1FWJ2OmYGD08cWBYwFFX0F1VEpUT5SnI7a+rkt7d0KpEq5L24h5y7D4Jo51KN4lQG0Hphroqk2NbsepAXbkUebzvrormMPTFDuR1NUQJ0LvbICrrd9fbIseqA2JZtA5YLS4Y5nbXG3VVLo7ZVANiHe2FFDmMNQEOrcpJ5N31RntxE2eWXNhUA2JIuZ1XdI5IDKxGnWN3DTQHhVgHOMRAexnT1BxUyvm8Jj4kQOxg+xxjaqLQ0eq9WBNQALQXF740KpA5gLQb2svjGoj9mPv8GN4qYDKxtfa0Z48/I47Y/BM2fkKttScYt6DYaQpiPSwR58fwLgFLQmAQ8CziOfGHBSwJ2Uv8soC5kL3Evx1/4s/IX8Ev2K5Y4CoqYNQAAAAASUVORK5CYII=" alt="" aria-hidden="true"></button>
+      <button class="txtbtn" id="navBell" onclick="openNotices()" aria-label="通知"><span class="navbellbadge" id="navBellBadge" style="display:none"></span><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABY0lEQVR4nO2X3W3DMAyEz0UHySZhF2pHiDyCM4G7yXmTbMI+KHJlwz8k6zQo0AMChw+iydMnQgb+9WQ1wXV6VL7XYAEQkckzpRTKc6gDIvIBACSv1kRhB9jn5/kkAIBGGMrzElijSlksiGTnTRbZgjUAQ3kjDkApueM+/69jABCRd2uuEAPDjePeDzcC+GYB4FiEBUaXA6qqpcs1sQcEdhbcDqx1Xse8u2BRiAGrLCy4HdjqvI6t8jhgOX6jrDPh7zCgqhg+bfPlkgQp17XLgcuB80mexoBr/4ssHLgc2JqA89jKwUPnQNEWBw9lQClohF25qCzJ4kCe/8Obp1ZcyjHYkckBT+fzuHLBdVUr0qN+axzsbcHm5BER0224MLBUhGm0zReS7FTzaGjbFkC+lm/BVq2dbIOJAZLXeRHlxSQtKRZfDsS/CwBAU0ogCZKT7j2w/aQA4D6i59b/ZgFLfLiO2hewidyojrqW1AAAAABJRU5ErkJggg==" alt="" aria-hidden="true"></button>
+      <button class="txtbtn" id="navGear" onclick="showView('settings')" aria-label="設定"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAB20lEQVR4nOVX23EDMQhEmRRwHZmKzi3gEpyKcEfugHzk9gahp2X/hRmPrAdiWUDSEf13SYt69qn9vhcBkKpmrYgs7fM2AGY+x5h5P+Z+3gXwLsXT+k0GRhSPKJ8N0ashMLM/5x6PBzHzuTEzEzPfe8q1EA0ZQIyjYcx5z0QEQKo5UpMpBi6XC91ut9OINxQYIFUlVS3AvQwgeonNfGwBpNWfAfHVm6xRPBIA9KB6MsWAj2krq2vMYE0PhAdQ1G7cyI+bPbOxlLbCewB3YUGV3Ok4EzIGkEDeOBFlDHjjKW1/yO1JZs8MhM+F2HqHhjmAX5SUtnMcQKLeYO+dmfcMAOiCsohkMY2benr9GPQABuO19V0GeoIwqGqRDxifkSwHYrLVckBVKaXtjDskpa04B3w7cxekw9juANxrlQAQPfAIwxG6a9U6Va5HZt5duWSx9FUSPY0nIgD4UNSAtO5384eIT5549vt+bCuAp59spqqmqiYi5vv4T0TGzGcf60SkGMccSs8bmqoCn1y1RAMT8DhS35Pp94D/38oFv/aj7wEH4Hq01ZcP5n0Sj2R4G7aoHNX5SH8awKrM6rcAFIdSlEGMh/ojAENZ/RKKsvptSERtD/WFL6Pl2/BT8gsiiKD7RbL/xgAAAABJRU5ErkJggg==" alt="" aria-hidden="true"></button>
     </div>
   </header>
 
@@ -80,7 +285,7 @@
             <span id="hvDateLine"></span>
             <span>共テまであと <span id="hvDays">–</span> 日（1月16日 本番）</span>
             <span>今日の日記 <span id="hvTodayDiary">–</span></span>
-            <button type="button" class="hv-calbtn" onclick="showView('calendar')" aria-label="カレンダーを開く"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADYklEQVR42u2Wz2scZRjHP7OZdzKzi0PaHmLdZinLhmyhFoJVUCos9GCgFxHxoAfBi556zh/gsQftRchRxYMHT61UoUqiGCI1BxFNaFpbaHebQzCd7M5M3pm+62FmXrbd7W6mSUGwD7zs+3z3+877/J6BZ/Jfl7Nn3+hOuM9198qvVCq5+IVRhOvX/8plsLf9Ty6+OYowPX0CgLt3b58HWFtbuzg/P9/d2vLpdCI2N29y9ep3RsZ/6eXX+vjDnm8MAj+ae7E7u3QDgK9ffT0xRDQBmF26obFM3ln+Se8H8QE+9H1jzxH4c+Mmk0HQhwF9OEBzADaMP9KA95pd5hoNAH68/bPGAOYaDTZT77JLPki5vfwvpl4B4EpzBYB6pTIwJYW9FsvMgwdP3EnNIVF4bBFWlpcBWEz17PfKygqz6f4zpQBYSL0EWEwx7iynLhb214aZrI+NPZU5MzACi2++z7WS0G02OVnV//Xqi0OwDM/mSDGPAaWSYGHhU61HUYRhGHS7XQzD0JjjOAAopdjd3dV60JPzz7/6BoBPLny8vxQAGIZBFEV6ZaKyvKd70zQPZhLGcczfrRbK9ykUiyjfp1qtcuvePZTv02q1kg6ZmcE0TdbX1xOvikWmp6YAuLXxx8EUYSZCCG3QUyvCTicJr2ma/PD9EvXaMdq1Gp5SVKOIVaWg3cZ1XQCOeh4Aq0rh/bIKwLF339I1sbXl549AFEU6t2sbdzQeBAGWZfVFBXgIdxxHnz9ypJi/BoQQxHFM48zpJP/tNhQKCCE4ZVlgWQkGOOUyjuNw6v591JnTyWs5jcqoCJjDIhDHMatKYUmJTL05GkVca7cTb00TKSUz6ZnfpdTYuf3UQKkkECJZlmUhpQTAdd1k7ewQhiG2bWPbtm7JR3m97XlgXQAQhqG+LEvXWDqqLcsiDEOUUiilOF47ObQGhhqglEJKiWVZDxWYbdu4rovneXieRxzH2lspJVJKlFL4fpL747WTTzaIlFK8XasRBAGO4+hqP1cuJx1x+DDj4+MU0jdehgshdFp+W/k1fwo6nUjP8yAIEELoMdw753tbLbswuzzTh4X/sRH49tKX1OuX+7503YlDub6K3YlDWn/+hfLeDdj2doxtb4d6vX4eoJhj7D7KHXW2wDP5v8u/uReg94snur8AAAAASUVORK5CYII=" alt="" aria-hidden="true">カレンダー</button>
+            <button type="button" class="hv-calbtn" onclick="showView('calendar')" aria-label="カレンダーを開く"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABOElEQVR4nO2W4XGDMAyFn3r9DxuQTaIROklXqLpCJ+kI7ibJBskE7o9ixxhky5C01zu+Oy7RA5kX+SUB2PljyHCNX7h+izbhyWAAzrmZJiImbak35dliIMDMr/miK7QPy718eoiIzzXnnElLe4OJFHUL3HjkmmSaKFreq2EywMxR43B+HC8rWt6LWz2ZgimE+SKAPYRLvSlqCBnA0Xu8LZzzBu0IxN53otk2VQ0AwBfRbZTj69paoziB30A1cDl9AgC64cfK9ew21UR9m4F73TjUGtVfwv7wEt97f2mua6hfw+vZRffiTlFrrbuB4zSaDKQIHzbVJaoZyMPYWu8Z2DOwZ6AbeGLKbCBlSwaI+uKD6UMzQNRDRIoGTBNYQ+2TB9QJaH+fLdQex0oGaFxg9hh9bx62Bf+Gb3BHKg5Z6IURAAAAAElFTkSuQmCC" alt="" aria-hidden="true">カレンダー</button>
             <span id="hvEnvLine" aria-label="現在の時刻と取手の気温・湿度">--:--:--　取手 気温・湿度を取得中</span>
           </div>
         </div>
@@ -103,9 +308,9 @@
   <!-- ======= LIST ======= -->
   <section id="view-list" class="view">
     <div class="topbar">
-      <button class="roundbtn" onclick="openYearSheet()" aria-label="年を選ぶ"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADbUlEQVR42u2WT2hcVRTGf3fuHfMyw4NKIBCHCZlFaMBRKFjRFKkGXZTShaAL3eneLlxl79KFVAQXXbRQFAShSHGRKtUsHKm6EKaLgUkz0SE4mRIoTN+beZl757p4f5iZpJO82hIXvZv33n3fOec753z3Dzwd//dx9uzrtlAo2KPiC4VCKnzmMMDGRv2JJqgOA5w69Qqdzi6u614EqNVqn6+urtqdnQf4fpdW6y7r6z+LSfhJ/sVBkx+9+bwtVxoAfH36ZVx3hlKvBkC50uDGyjkAOp1dAN7//bfE9sbKOTqdXV7M3kvwVdvji+5AHLkCteYm5TFuteZm6BCRBHbdGTqdXaq2l+DC7Geo1W8DYG2QvgXvNAXnl5cB+Lb5C0ELPv7L8ncmw/nlZe7wT0iqfptngNUzK4ntBxH+SvEMAN83KwAsLc0f2JLMca+yh4rwufV1ANai7zUpw4wqFcrR3KW+BuBylOX8YMCaMeHPzdCebHakRalXwUFjfjBIh804/JiGwK0L73Eres/lpgHw/S6edx+AfP4Eudw0V/1uYuN598nnT3A1eo9xrdZdNjbquGkrcO3alyilEELQ7/dRKoQGQYCUEqUUQRAq3HGciISHjFolpWRvb4+vvvkOgM8+/STdTmiMwRiDtRalFMaYkeBJBkPvUkpMpIH4CdCoV9NpIJebxnEcrLVsbW2N/CuVSjQajZG5ubk5jDG02+1krlgs4jjOxOCHilCIcDOanZ0FoN1uY+3+cyYmO+JYqcdzFvzw068APPvaaZRSLAB3Iue9Xg+lFKWI7J/AvQj/YbGY6CH1aej7XbTW+9kOCW9YfHH2wzYH2afSgFKKfr/PW2+8ypBXHMehPOY8btVLSkGEdxwHz/P+WwvisuoosNaaEvDHGIEFaxFCJPOO47Bg7aNXwPe79Pt9jDFJ8HFhxYS01vtw4+Xf2XmQvgJCiIkiioPHRKSUSWCtdaKV0uILQDX9lSwIArLZbKL24aAMtWV409Jao5RCKYWUkqmpqSESKSuQy+UAeHdxMQkqpSQIAi4UiyilsFHv42zfLpWSNsXbd6NendiCzMNWge/7ybe1Fq01Qogk67hCSiny+XyyRVtr8TwPY8yjr4KbN69z8uT1x3rxcF336AS2t7dFeI1auvikb0THfiV7Oo59/As6jZ1FRXOxhgAAAABJRU5ErkJggg==" alt=""></button>
+      <button class="roundbtn" onclick="openYearSheet()" aria-label="年を選ぶ"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABOElEQVR4nO2W4XGDMAyFn3r9DxuQTaIROklXqLpCJ+kI7ibJBskE7o9ixxhky5C01zu+Oy7RA5kX+SUB2PljyHCNX7h+izbhyWAAzrmZJiImbak35dliIMDMr/miK7QPy718eoiIzzXnnElLe4OJFHUL3HjkmmSaKFreq2EywMxR43B+HC8rWt6LWz2ZgimE+SKAPYRLvSlqCBnA0Xu8LZzzBu0IxN53otk2VQ0AwBfRbZTj69paoziB30A1cDl9AgC64cfK9ew21UR9m4F73TjUGtVfwv7wEt97f2mua6hfw+vZRffiTlFrrbuB4zSaDKQIHzbVJaoZyMPYWu8Z2DOwZ6AbeGLKbCBlSwaI+uKD6UMzQNRDRIoGTBNYQ+2TB9QJaH+fLdQex0oGaFxg9hh9bx62Bf+Gb3BHKg5Z6IURAAAAAElFTkSuQmCC" alt=""></button>
       <div class="ttl">日記</div>
-      <button class="roundbtn" onclick="showView('search')" aria-label="検索"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADrUlEQVR42uWWT2gjdRTHP5lOkmnSf5BiE1pSypaSni0IIpawCB686EFBhR4qiJcWQfC2hz2oh1Xs7kEoVinsQTwKyoIsgojUPz0pNBSSkJRmpps2TNcmM+lMfuOhOz+StGm3aYoH3+nHm99v3vf3fd/3fg/+Ywtc9sDSO294f2UfYRgGW1tbgasCUC974Pe/C5TLZY6Ojq6XgXQ67VmWBUB/f7/0G4Yh1/F4XK4ty2JjYyPQMwYsy6JcLuO6LpFIhOPjY0KhELVajUgkIsH4/kql0jsG0um05/88mUwC8PLN5wF47oWXOMz+AMDn9//Asix0XQcgkUhgmuZyJpO5eyUAs7Oznk/v2toaAJOTkyiK0rJPCAHAnY9vAbD69Tckk8lLCfSpRBiLxU4FB075QqEQhmFQKpW6S0E6nfYAcrkc6+vrRKNR5ubmWg64rsvOzg6appFIJADI5/MALC4uUiwWKRQKTE9PLwNclA71LOGp6om7Wq0ihKDRaBAIBPA8DwBN07BtGyEEQgg0TZPn9/f3icVi3VdBKBQiHo8zPz+P4zgIIQgGgy17EokEjuNQKBQAmJqaAuDVV26Sz+cloKexliQ213tznh3HwXXdFn8wGETTtFPBBgYGME2zOwb8xuNbX1+fvOXExIT0+2Vn27ashkajIRnsuhEdHh5Sq9UwDANd14lGo5JeXddlQF8H/u0VRUFRFB48/JVardZ9CiqVCru7uwwPD0sRdjLbtolGox2/dcXA3t5e4AkT3ie33gfg0y/uo6oqY2Njsu4dx5E6GBoa4ruvPiSjB8nlcqiqei7wcxk4c8MTEfrB/e7nr4UQZPSTKlFVFdd1OzJzqU74/U9/nizefROA195+D4BkMkmxWATgt19+BOCze1/KCliY3CHrCjZJdM9AqVQ69d433+qiG8Ym+q8+D6iq6rUDGB0dBZDgbNumWq0yPj6ObdusfrTA5vqdlv/c/lkEuh7JUqnUUlOPWFFVVb79BwcHst+//sz2ir/v2YUPACSQx4MzDP2z3RHIua9hJpO564MwTbOjurNZcSb1Zj0M9QImYcDqzVDazEozUIBbLyqeWQ8zEq5LJh6u3mMkXAfg20czp4YVhR6aH9ysh6XPD97suxIDF5nPgh+8XRPtwlR7DeBEDxY3bigdtXKtDPj21jieL8yRcJ3HgzM8yLLcrh31ugBsDqZOSjS8vZLNCjYHW4NfWwraK8Mc7l9pL8HLjO09s1QqtXRWCSv83+1fkT2vBp+HLj0AAAAASUVORK5CYII=" alt=""></button>
+      <button class="roundbtn" onclick="showView('search')" aria-label="検索"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABkUlEQVR4nO1W23HDIBBcZ/KfdBCVcqWogrgEn0twKnAp605wB0oF5AOBkYV5yBrlI9kZRjMI2L0F7gD+8cvYNY63K6yxaHKKeBUhpUlTYhKKDgCgMK5P5CkhucE38pFY5TwfRUkJeWpbYgEWpGtQawY7a4BakFZprJ8jIp+rkbuF5+TWzkU4oW0iXkoDVM4ww2HS9/E2/ZrhAAgb4svDAshG7vFoO9DgQtGBGD5iALh+N4bVKiBcswRy5P6aepRcqHYgjn5NZBzokuQl63PO1QrYAYBKB2VfTd69H6HsQ0ISkf1SAQEKg+PlWkUOSnP0OQEulY7RHC9XR/KAXNkjHh9HT/IrJ+C1pFClc7WAfVqEj3wkVwFYWjRCUzVUmmBzqIrSRWIjXZB9KfoqjPfYlprKrRmqVal6Q9SVTZ9MSJ4S/8J+C27/e1WcVaHMczTV7Zrc3ipi0cMhJSTe79j+WidWx9Iz8fdEbLIvqcj9mWh6kCwWcHcACdn7g7zpyVSBJaZVchMHgoB7J9ZI1UsQ55EfoSA4Pysihx8AAAAASUVORK5CYII=" alt=""></button>
     </div>
     <div id="syncbar"></div>
     <main><div id="listwrap"></div></main>
@@ -332,16 +537,16 @@
     </main>
   </section>
 
-  <button id="fab" onclick="newEntry()" aria-label="新しい日記"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADLUlEQVR42u2WP2gTURzHP7neXeOl8aT10tbGxnaomXRx0U3URYeuOigI6uBgJ6UO/ikKOik4KCr4B3VRRAqODnWQSgdRQRIqxqa0EDxPSWsO6V3vHC53TdrGJmlAhH7heO/93rv3fr/v7897sIY1/GOElhP2xDvc/Qe2A6C2KcQT/Uxlh4N5f7y4Tb1+z4s3X0Or1qq1tdUdGRlxx8bG3Fpw8/YDtyfe4UabZbfas4TlhKoi097ejmmaZXLHccpagLm5ueAD+K7/qMlYsdLE7OwsiqKQmpwkFokAoOs6AK6ieP4rKtjb2wvAVHaYM4c2AbBlc8QFOHzpU6guBXzEIhG+FQpeX9PKFPEhy3LQf/fZP69QPwN5c648UmWZXDZLKJFAk6RAnsvnAdAMI1Dy2Z6vHkvnvDVScpsLMDj4MVQXA7ploUkSbmdnIHMVhVgkErjCZyqe6IfpFwubiyJWeqa+GDBNE0VR6IvFEASBtra2YM7v++2tOw8BmPl5jaYhEdu2AbBtO3BJMpk8BZBOp29UzUA+n2d8fBxN08hkMkFWuOEwAKkPaQCM0YsADN6doHg2V49v8dYYzQM1p2HpIT4KJanXSFRkICIImJJEX18fgiCwKxoNot3PeZ+Bs90TADSJIvMXPAruvfoNQHOLZ8hi6ldkwDRNLMvCtm0cx0EUxZos+67/qKooVdzVsixUVQ2sNgwjmHv6/GWZ75vuLwTelUnP91094YG6S3EpC6XpuBhScv2y/y0Uo1XEgFQsOOlcDk2S0CQJXdfJ5fOB5We7J6AbbNvL+cfnt/Lk7XyZ5ZV8X1UauuEwyY6OYByNRnk0dJB1xXHTkPf7/AWbeWzO3zdobtnQmCywLAssC8dxEAQBx3GQZZl4op+Z9V8qBl5XUYGVLK+KATEaRRCWhklpebVtm/ebjpGeHmXvDpOU0aA6oKpq2Z3vYyo7HLjAr/fp6dHGFyL/LvCRyWQA2L37JDcvngDg8tG4dyfsPA3AviOQun519QpYhV9eDKyASmm46kep/zBd7o2gKvKSCrdRa10Iwp7egVqC8K8Vw79C60G1CgiN2GQN/zX+AHtBdY4riOkuAAAAAElFTkSuQmCC" alt=""></button>
+  <button id="fab" onclick="newEntry()" aria-label="新しい日記"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABnUlEQVR4nOWX4W2DMBCFP1cdICMwQjfIjZAROkE6Qr1CMwEjZIRjg47ACNnA/WHsAgHjFLuq1CdFCebgu/fOIAX+u0zFe7sc7nMlsAHQ4QMgs+9aDTjnwBjvXkdAHRWJyBlAVS9PReEqGAMuFf5MpRJwbvDsm1DAu9ehQFYuLJGAczq9/fw4pb0JROd0A/So8WROG3sSuHM+l7ZD4VAnIm8i8jau+WkC6847wYhGqLYaj43oR4kGBue6eNKIRudB2vr1AFfVS6x/GB4esU7894rzrvfrx0Ym8NjU0MQjeyA58yXnYX0NDvkj2Jy5Fe8213lQTgKbzq3Au5W79S04bO+BzZkH+KPOg1IJVHUe61MNwOi1Wth5UHIP9GoxotOOCzmP162su1t/BeDWf9KIDW+yYs6Dsh5Dn4RFWw+cONgBh0QCvVoADs0L8J1EeNnsdR6U3AON2MlxrxZ59b9LwCGRwBwckjg0J4Ai8OwGxpqD98BheQS/BofMp6AGOGgyglt/dWszrgGHWQKH5jRu6FwTHLS4CcM/l1rQP6UvDQkVjXFACs8AAAAASUVORK5CYII=" alt=""></button>
 
   <nav id="pillnav" aria-label="移動">
-    <button data-nav="list" onclick="showView('list')" aria-label="日記"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADMUlEQVR42u2Wz28bRRTHP5mdroc1SdVGQpFSOaJR4944ECElVVDyF6CKU5EQByQuVMBfwIG/APXGX5AjB3pBqghSSwtFlXqoKhOrUesSfjRKo9jJeDyMdzl4d7OOY69tKpBQ32V3dt+bee/7vu+9gZfyH8tEnsIH716OJn/7Nl1vPBp+84c7TaIoGniGzNtk95cb/OlAa40oFHm4o/8dBK4uBRHAaz8ZAG4vKLTWrNbg9Vjn3lKQe8DjhgfA9QeNiZEQeNzwqNcbrIad9fKmwcXvi5feAqDw831a1qY2Bd8HoGVtqvNx/S5jp2BqapJXg3a6PtAaKUSXTnJoIi1ru74FQUD1UZOLF8ufAFQqlWtDO+Dc0eHflUBrWK2FfBU+YHnyDPLLL/pG9M1nnyOlhBKoM6/Q7nOGGIUwU1OTqDi62429gbrGWowxaK35R1WQKkovfh6ZvPPe+z16d+5XAVC+j8nwY2QHnGujteYgDqBejyMzAlAAPK9tAnC2tNBjv28t00FAEMCu6e/AUCnIEu8wDHv+P69tps6k5BwSWTEIclEoIoVAKUUQdGr+dIbhZ0sLJ0afrRqtNWavOR4Cyoti2M2RQ3Jo2tAaBt188skehxL56MOrfe3mhaAVp2vsMtRa45xDSpn2BOfcUNFnuTIoBTKvCR2GIU5r3t7y2beWfeDNO0l5fd1jl7ZjwHge100BaI5HwoTNUgiccz3MNp7Xm3dru+bDtHoBjUgphTGGFlAUgsWlRQDslbW+Nv76BgDrT++O34gSKKUxKKVwWnMYhlTXFpibmeXchfN9N35Gx4GbTztTuDxuCopCcBiGHGiN8n2KQjA3M8uTP7ZfyIUkNwUuZvP3JQgCyfKmw1/f4ALwQ6wzNzPbA/2tH++h2m1WSgkiY5RhdvolZXlSK04ki4pqtzGex64J2P59YnQEDlohyos6jchalmpH/6prnfZ7aWUFgF+rW+n62Ub3TJhWmm3GcGBnP8LsNXnjr6hrwBy/EWUjz5Ky4PswxDjOvZbPn5qIjn/bGtAMz8uTdcvl8qcjX8kATs13DLNSHoHlebq594FKpXLtuNcv5X8lfwMNODvUN3843QAAAABJRU5ErkJggg==" alt="" aria-hidden="true"></button>
-    <button data-nav="todo" onclick="showView('todo')" aria-label="Todo"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADFUlEQVR42u2WT0gUcRTHP7s7TLMzKyamtq39YdxyVwgPYkR0lJDo0DXo2CE85KFDR6E6FXXYkwePHQoUpCyCSiL6JxEUhG3LKtFqspiZOrMzDiPbYZ1tx21dd9WC6HsZmN97v9977/e+3/eD//jL8FTqcPnK1ex4MgFAW/gQAOPJBEuz89x/cK/i/YRKHZzDAMbJBZL+ktr6CnQdiWYBdkU7i9Y6T3cAoH9Ycv3XkkN84TBLs/O8e/YEgGkt46kqgFBAzgL0nAm5/j9ONiP7A2QMrchH9gc4Fopjmiajoyk0Dd4vrH/N616BoWUwTRNJkgAwTbPoQAcZQyNjaEU2kUjkAkA8Ho9VFEC0bT/G9EeeT4UB6Ovr4+38e/rbulEU5bc+uq5z62pX7jq0jfWAt+TKj89FmXbUtaMoCrquo+t6SVdJkmho8m+eBX7Fz47Vw4PBIOn5NKFQqKR9IpFgS2lo6AYrq802MzODV/Ji2zYAPp8Pj8eDbdsIguDK3jRNDN3YHh0QBCEfhG3b+Hw+bg7H2BdVib24Bkd35wxHU9sTgBNEYTAji8MwBhNzE7Q2teYqpPgBg+Wqm3DngT8yC4SNsAAgHA6j6zqJRAJVVbEsiwepUQA+pT8B0FLfQtfzKUzT5G56tQdqqq3AOrAsq+TaWiGqugIfv3oAmZ5wLqM7b4YAGFkczne+822pbwFg4PgAg69PVRSEt5wUl0IhE7alB6J7ssAvNeuoawdg+PsgE3MTLtuLBy8BoKpqPvtAYGNyXJaGL6cjZAyNs8EgAA87H9J9u9tFx/MnziGKIpOTkxVXwFtOCZ2x6wwgWZYRBMElSKIouhrTmZ5bKkTJZBKv5EW1VfqP9qMoimsuWJZFc3Oza45omrG5Cqyngs40LKyCKIp5Khq6QWphkzQ0NLh4MkfD69duUNNQx9NHz0puNvZqjGMhKd+Ie2upXoodChZy2nmMlkJNQ13FQlT2Gd1eS/bbiswuXyZfUn9ALqsTDhojkd6qnmQOloOR3hpypWwMrsl4C4ZR2SaMx+OxUtH/xz+Bn0AxSooRJkOxAAAAAElFTkSuQmCC" alt="" aria-hidden="true"></button>
-    <button data-nav="memo" onclick="showView('memo')" aria-label="メモ"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADmklEQVR42u2Wz4scRRTHP9NdVV1bvT8msugKChviIbD+giAxSEiUHAKeRVAR9eQpePQ/0LNnT+KfkCAI4i9MFE8RDysuBmTVrK67y2z3UFNV3eOhf2RmcdbZWcGD+2Comunqea/f90c/OImT+I+jM+nC26+uDQHeeulhAD772k78k7X75wH44c4W737isb0dvt/4uTNNAWLShZefPg3AA+cuAfDiOcBaiON7h4qiWuMYpGTu0xtc2fqDrjF89OAzQ4DPv/zq0EKiaaoc7OxAv199kXL8otZVId4zv6jpmoK9fjw1BBM7cOO7DQAefeESSim8c8g0Be+rIryvntxW0Pg8xznHXj+mawounN6r17Xh9Zv7EyGZ2IHVlRUAhllGR4gqeVFUyeukFAXEMYN+n7Isx+5vOnH95j7bmTt6B0SeVyyNIry1CCHoRFGVvCwZhtCyWClFWZY89NhF3nkiqoqUEvp9br3yMTrP6Xa71wDW19ffm6oDG/v71cYYoigihADGVG03hk6SUJYl3lo6SUI8N1dB4Rw+zxlmGcO6K7a3c/QOjEYIgc3bt5hf1AA451BKkfUqKJrfs55F6QhnS1bWnsIYMzsJL6+uVhvvCSFw57YHPFJKvPfAgIWFBQB+876+K6YoCrz3nDk/T55llVAW7yPr26PJMF0UVaJG64CUknjEB3yd2FqLtRYpJVprtNZ45xBCkNdcmkmGe/2YC85hjOHKm1crzXuPz3OkUjBCUOcciTFQlgysxTmH1po0TQ8tIpoG/xAChbsnpVZyZYkQghACidYtCUMICCGIlZqdA88//gh3f9mtWp+mfPPBF1hr8d6jtR7hQmMJRQvPVq/H1dcukxzwhpk6oJQas19Z7xvMi6JosW+4sKQUQohWhsfiwEXnSKxl9UkAPXJCtjJU2tXFLrQyTWoi/hMJp+LAwXBu3FqdLXH2wNMefGnNYkRdU5CeOvW3yUeLUDpqjWhEo+0Z29sBYWY0otrTf/zWtzNMg/92nrOkVMuL7brdS0px5nztJ2l6TCv2niIErB13su08ZzlNxwxpOU2J47g9K4Q4HgRNxErx7BvPEUURrtZ5oxCpNX6kOKkUA2vxIxAdZsXiMCv+8/eM4WDQYpkYQyIESVnincPVn+al06/ngkRrkJJ8d3f2Drz+/iabv95l+cOf2M4cy/OqXYFDhwygPd8Suts92lTcxNmzZ6/9m2P41APJSfxv4i/10swcSKbt3gAAAABJRU5ErkJggg==" alt="" aria-hidden="true"></button>
-    <button data-nav="home" onclick="showView('home')" aria-label="ホーム"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAC5UlEQVR42u2W30tTYRjHPxueuRq1o0taiKYTYd0ohlcHjKEgQXUb1Y0/EqKL1D8hoouILtSbuggUb/KqSwm62bDSWhkGs0m03IZ0EsfOkMU8U08Xp61tbmvOVRB+b87hfc/zPs/zfb7P8x44xCH+MQzlGElSl5aQfdiIAfA8sGP4awH0Sy6tw+RlPRnncn0PADP2JuwfZhhxx/d9XtV+DdbkOepP7QDwsdMJgH126s+XoF9yaQD1Bjc3qrtRVZWRYzUAPNyKA/Dq/BnuP3rCcniTRDJpqCgDa/IcAB2NFgBMJhNqfOPnKUcA+DY7xXJYrQwDZx21GkCbvQ2AO2Zj1r6q/nJ0NbCAaNZ40OlKrw28fV8SEwUZWA5vAmBjDiVhAOe5rH2TyZR+F81aQfuyGJCkLq3GKhKNKUwbNZ1uVU07TWWfGYSqqkxqL7hR3Z111vVVT9FWNeSjfTm8SVfDLgBKwoBo1tLP1Fpm5qm9uF3KOrzGKgIQjSksehfylsOYS1smdbnOlYRhj/N8sFRt66zEN/i68pKE7APA6XQOl1QCp9M53NLcOh6NKQwNDRR05HA4AAgEAgCEQiFGXU0AjLlXCQZl5ufdI7l2fr9/Ii8DuUhRmAur1VqxuyBvF/j9/omW5tbxVFaZGHU1cVS6BIAgCAC01el6ufh4EtDHs/f1O6IxJW/WBTVQKlKOf4dCDJY8CaMxhWBQRlH0USuKFsbcsPV0iOrahvR3jY2N6felpc96i5pF1IRSfgAms8hJs0hf35Ws9Ugkwr1bd7M6Yan9GgC9vT1pET574wWOc/vLp6IBFCyBKFqKGhZrw4pex5IkIQgCyWQSQRDweDz0Nm9na6K9JV2K3Tq9HN9P7O4R8IFEmAoiEomUnF2mNsoOoFTFlwvjftvPZrOV/H0pJSiogZUVHwnZx+DgzT3ri16dldSFFZnWZ8zp9guEQroegkGZdXnt4L9k+S6QclDRSXiI/wo/AFF2GvCNkXeYAAAAAElFTkSuQmCC" alt="" aria-hidden="true"></button>
-    <button data-nav="charm" onclick="showView('charm')" aria-label="人間的魅力"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAC9ElEQVR42u2Xz0sUYRjHP+uM4+oMk78K9VIoyhJziciyQuoQ9gd0CzMwETrUrUPQwXOX6BISBFHgpUOnLlGEBykiLCgxSg8Suuo6syyz6+zsrNNhndfdRVub3DzUA8O8z/u+zzzP833e9/u+A/sskTBGT88c8hcP2EK/9SITCRtATRijYud/HYHy7Mvld9Go2c/sAeTdThw6fsgvtGy+LGtMrcmcbvGYWpMZOZoE4N4UxGKxGwCzs7P39zSApZZeHCfF5XMG/brOtVwO13W5sjmuKArwgEfzVUJAq1cAHV3XSaVSKIqCJEkAuK7L+vp6dUvQ1NpGE/DwfQorERd9wJbefhXmX1dvGwaOip2Xt6uGgPfxGW/nbJ7cGaav75Lo30jkqGmtZSOR49Ttu9Ujoqm1Qqz5fJ6NRE484kOttZg/5qtPRIZh+D1dPSXQT756DoAU1W8G8/Z8G4pSeN7Nma8zBWXzLUX1v3sYwRbhbCe7zf6/hBZvaMhfGhjwd9Krfh9Yjcd5ZU+X9GUymeoswuHh676ViIstN+6lWY0XGPFgW5sIKJPJcLizk1FZFcQF8PjDSiTUNjQMw8/aJiMndNJpifMtx4nIMr7n0SYXzObHxwHoHB3F9zwissxVaxrXdRn7FsM0TWAlHA8ErGZZFgBZx6EuGhVBRORS06AfQFULKGRts+L9YMcALnRpvJyzURQF13V5Y02jaRpnm46xPDGxrc1k8qOga4A6rRlvM6hQTKg2NoozPzj3HdsuWXQNDQ0A+J6H67oFZiyyCU3FSy29tKspkU0QwBt3mouDgyVleGd/xnEc8vk8A+19RGSZMT6Rtc2KNC1XugGpqipqCpDL5QQKUU3D9zwsy0KSJOrr6wUauy1BRR7ojcY4qRkAIstAAkeB42Lou7sNOjqOhOeB/v7+iswWjeo4TgrTNGlubt6+lAvfSSeTLCa3/1/YeQ0sfC/R08kkamOjgDZrmyVjxXq53R8x4a+O3TBSzgc1/OvyE1QAUCYTLRD/AAAAAElFTkSuQmCC" alt="" aria-hidden="true"></button>
-    <button data-nav="study" onclick="showView('study')" aria-label="勉強"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADhUlEQVR42u2Xz28bRRTHP+uZrXdlmzgkViVKVKlIrYM4IbggbnBH3JEQHDm0J4rUGzcuHOhfQCUOXHqoxAEkuKAcoBI9IdXuoVKUZEWI3bjxbHa3s5PlsD/T2HHsICGhPsmyPfPG7zvf+X7frOFF/MdhzUq4eetW0u97PLj/CwDNZhOl1MTcZrMJUMwHQcBgMDi1hpwFoN/3GG5u43keruvieR7GmGJeCIExBiEErusWAPLxhRlYX19PlFL8/fpnxVgcx5goot5oABCFIYQhCJEm2DZoTc1xsG2byPdZ27zD/v4+SqmJtWrTAOzt7eF5HnEcF2MmCEAItNbZgEmL5p+1BtvGsiy01tQuXODyxWusra1NZWAqgDAMMcYgpSQaj4l8H+G6aaF891qnr+MLkVJiWRa2bbNy+VUAut3u9W63e30uDYiM2prjcPTsGVJKkiThyBgwhpvviWp25X3MN3+0zuQCeZYk27YLqm3bJrYspOMA46lrcr0Mh9vnB/B8rK4OAfjqixvsPX5E58rVUjuPHwHw9e/3S3EuAsBxHJRSmDCkJgSWZaUiNAbaZV61eDXMaAT1+uIAwjBECEGS7SJJklwYJx2T7RrggZe5RspCsAsBWF5eBkDbdqp4Y6i3WpkFDyeu6Vy5ypuUYOrtNgxPBzDVhkEQHLMWQhD5/lxaqfaQuRlwXZcwDMudZKG1ZvevJdCaDz/9cuoP19vXUuaAlcYlBmp7fhcopRBxXJ4/YFlW2nxqtVN3prUGpcCCob8zPwP5EZgogiAAKam32ymtWc//YfRa2ilHI6jQXVtaSu+CZhP8BTWQ048Q4LoQx2itUzYyBqSU+WGfbFz5/fBvdMJ6owGNBtE47Xwff/72zDWj7+5BE+7d/Tm/CxYEYAxxHJe7jaJi6pPMqieOz/f5/qMP0i93vz0nA0JglMI4DvVWC1qtiQUB3Ow5YZ6Y2YoxJtWBMWity/OtFP7TO8hGDtj48Sd2n0h+O1wB4N233mfo7xxz0nwMaE293SbyfY6ePiWqTJWF4Y1XXgJg43gnYni4s5gLKlSUbphyueTFn2uDICUrjUuLHcFgMEgRClF0tKxFnsitMrH7RHLx5RgOMvD+4ja0AN45+DXZ3O0Xg1tbW9zZOMszwyqdToeNhw/PZ8OB2r7RqKh72g9NiiRJZubP1ECv17vd6/Vuv/gP97+NfwD+P44ll6zQvQAAAABJRU5ErkJggg==" alt="" aria-hidden="true"></button>
-    <button data-nav="money" onclick="showView('money')" aria-label="家計簿"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADt0lEQVR42u2Wz28bRRTHPzu7k8na7hpUUVtNUKG/tEgcOOQACKmHHlD/AMSfgBBSJLhw4ciZA39IhSqkqlJQJUBVDwFxKG1E0iZBuCGOItZu5Ml0dnY5rL2xSUzsEolL3sWz857fe/P9vvdm4FRO5X8Wb5zii4+v5cutOgtzHQCWW/WxTgY291clS0tL3jQJBOMUg4DNTz4AwNy7NdZJ893Cxt27BUvTISBOGtI4jhfjOF58IQo++vCd3NveZCNaAEB3OiPGYb1AJe31ALDWlvtpr4e1trRZmOuM0FZ5fIebvxrvXynYefAz7Y5hNi4CSClHnP4zsJTyUKIDm/urEmsP9v9smclr4Mv3s3L93W9PicK/ANjtdgveRMGc7/sAdPv7URRx/eqrQ578cvVZcpm4GSwCrKysfD02gXN1NfLtnGMnSXAuI00tQSBJU1sGBJhvNOhqXSLzwl3w/e8FpN07AmttH+KLYx2H+oB7eBmAu+sOKSVBpVLqpJT0NtegGR9PQfpsj8vpQ5qvz2BtipQB1qYoNUOapgghsDbt10BA9lKGEAIpJVEY0tUaYwzGGAghCCRSBnyzPGEbBmdq1BsOrTW+L8iyjEolxJjnBEFAlhVUpKnF2hTninrJsoO6McYQhmH5PaybCIH5xkW6WpNlxemcc8zOKvI8R0qJEEViQRDg+z63b6+W9dPuGJwD3z+BQeScK9f7+wbf98nzHK112QXOOQZm7Y7hXF3h++Ac5f6Qm+MRCM7UyrXWGq01URSh1EwZVCmFMQalFJ7nlae9ceNK2Yaff1tEfcNbpb2zy5Mxc2AsAlEYopQiCOTIaa21Je/WWvI8P7J9bdI6aO1Xzk5XAztJghACIQRBEJSDplarIaXsF1XxO6Cj3THcXb/A9atFcr3NNWq7azw4IrljJ6FSCmstWmuq1WoJuRCCKAzZ7aMwoOHNy+epNxyd7Yd8+tVTtIa33zoPwKP8Cl0pobU0OQW9XnGqarWK53kYY0oqdpIEKSVKzRBFEVJK6o2DKvN9GHTg8P5UCPz4xyWuXVgfmfuD/pZS4pwr7wEhBFEUYa2ldsnn7Nx8PxGBc4L35h+j1Aw3lydIIH22V95ySqmS+zAM0VpTqUSHWnS4DkZ8pQWVReLPJ0Mg6b8Poq0f8p+24EnLEIbDQ2V7pOLbnaK19vaG7ocQBvkMqPB92Eig2ZyQguGefbR1WP/aXqHfSI74czJmPU0N/JIUSMRxvHhU1vuDt2Dzvz/hTvxNeCqnMq38DVYtucfxKTyeAAAAAElFTkSuQmCC" alt="" aria-hidden="true"></button>
+    <button data-nav="list" onclick="showView('list')" aria-label="日記"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABp0lEQVR4nOWX3XWDMAyFP/f0PWwQRmCDaoSMkAnSbFCv0EzQETKCukFGIBuQCegDmBiHHzuhD23ui5GOLF3JFx+AZ4dJjK8f3H83gRrAAqfWUbT2Azmjg7uuN21hAiK+fUysFUVAAWW045vJMGAHe83NwxQBC3zUNd/GoK1TgnWIlCNydInqCmOyXt3XCAKTcIUcEQ38AFV5ZLWWzhaRHYCqHqII+MnDQmO29dbVWricXUQfSROwsxHpsVEEFHhrn0ttUmd5AUBVnm7sXGxPG5ez9o7Ax0sk0V9Dkgag6TTLT1xfNIfGrsoCuGoCFtSAQ1UWg6O/B8kaGCsc2uLtn9LAXRP4Uhg6gv22SM51lwb22+HOq/LU2ertWVQDWb5J3TKJJA0o8zdgaMN/ugeU+M6dDdMa+BsTUBoNCM+qAQtYY7AMdypBvLLsPWCg+Yqxqp/TNP01DkkXkYi8D/k1ICb0J3A5a3eBhTmiCajqwSOymyMqHqks34ySf/jPpkX772ABO1rMh2toybfAhOfvT833DfkfRQ3d0dQisps7JoelJmBGnmfxA8ScsMSblqiZAAAAAElFTkSuQmCC" alt="" aria-hidden="true"></button>
+    <button data-nav="todo" onclick="showView('todo')" aria-label="Todo"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABwUlEQVR4nO2XsVHDMBSGP3H0qEwHJWVG0AgewRNANpCyQY4JGMEjaISUKUlHqUwgCkfGUmIsCQMN/50v93J6T7+ePss2/OuPJSpy/JJ1byoMYK3FGHMRj/9byoC/cgFgjEEpNVy5ealu5xw2jxKA9cr1E9t+xanGJppHOYzfv0u6g5usP2tgStbaYdKc1iulns55L0UG1iuHsdAdomLDvgcT4650BzeMN8pFuamyO+DeOgDkQ3NtzyN57zgdLfKhma07a2D/LgHH3b2KjIT4dLQX8elohzjkT6nqNgQQW1mbGimLge5A3FLzacJrB1zvxDi/2kAq7z1i2x90ru3YbnfJiD0Am3adVa+YgTA5Bu60YtP24RQTyzJgikZnqYgB13bI1wavHQIZ0f4rDAQIBbKPz2a+o2IGxhB67SYh1HoT5VcbSDWGEP1Je9r6XBUxkEK4BANFd4FrO6BvfTiSv6siBoSQAAjT/4aHDtSfA1UnIYAQPQu7132wGo3TWmXVK2Mg0eloB9p/7VkQVr6UihjI2fMfYyAAuLSyGFivwkqI3nZz468YmNvQnK+gLCmlnqH8rVick5+WMpKq+p1wKX0AxuIYjtMtyTwAAAAASUVORK5CYII=" alt="" aria-hidden="true"></button>
+    <button data-nav="memo" onclick="showView('memo')" aria-label="メモ"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABjklEQVR4nO1W0W3CMBB9rjpAR2CT3AgdgQnoClkBJsgIjPCyQUfICGxw/bgYgmM7doIKqvqkSPeM7Xd3ecEG/lEH3chneKsRb9t2ummOa4RvTgAkr8nkuOpsfhIlCcwq0KCekMcgIgcROYTj7wvCFlCAhnCOFveAajl3wqRIqgOqFNvsbjCcVMdjSHagH3gjDYFebjFQzxOoMuFaqAIkj7Hfkh1odjJGtGoylTrxcwFgGgNKHxEx5ExoyzrACaEKONdGhZRcfhV+lciB5GkxAe8B6wSBXsqEXtEDOSx64Po1PMsDUzzCA8UJPNsDTvbZdQ9D9hU0O/n7HshB2UGVorDDyR6FPSs4AA2P5F/7H8gdySmoUpSdXUi2Vn4ZztcOTLtQ1AF2gHPVBRQha8J+YNWpGONOiMtwxmX4rk9gK7z4x+4zPSez3m66nRHZj1esXmwgUnnqNYnIVzjmj+RcB9woPLvZ3Tv6FseElrBoLe9Ykkd21ok1QuMep3Cs2NuxO32NUArVH9c0kRqhl8UP8qNt5PxZN/0AAAAASUVORK5CYII=" alt="" aria-hidden="true"></button>
+    <button data-nav="home" onclick="showView('home')" aria-label="ホーム"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAB+ElEQVR4nO1Wy3WDMBAc8lIARx855ugOsunAHcQV4BKyKcGugBLcQbYEStDRRzrYHPRBBvEz5OXieQ/LAkkzO1p9gCeeWA9d0/llLTmnRWjiSSJbS06uQvfjKbOVJiIQkUGuRxxQtJEHcPQt1YmISiIqu+9fl5J7YopKdqW4hwEfNYgo/E9hiQPaHYYswYl7TedjrgPKsNERouiJTr4kkTNcG/cOAEajB+Y5cBc5eUJHHiEjohNhFkKejK0CBUJyhcgTxBCRSxBIVIpzYwLZmIAQtcQiOuQxcWoMRH0ZABNwZEZBDFjHypQAlQ7xFjBiR6uYwdIG001CBdokizvmxR4A0Jh6cd1FnERXQHDEz+Ua4rheuZ3xyAyOBCWXYXfHyotDr413JkYq0sZcUxTjAqLkOvtIWIwtqQLAg5FKZTu+fwJZ1n4/Oge8E6MC5iDlyl9AG3N1BwwrwMpiwhF7eMuVCcrUHruq9pHK1n1/384IKwD1h9MCB9j+jmQ0YG1fgkkBjalhpD/nBTH2uwb1Lfct0Zjr4GoYyoG1N6LVmHRgKNsBoL7l2O8afP20Gb90H9jEge+Px/vOygGg7wSAXg7kxX4yBwriu0Pt4X1gKfwu2T1RpxbNqjt/jKF7RF8Ab0c6KEbo5Lf7fxEAbnkHpyB1h98aInL5BVYjGULCc1hbAAAAAElFTkSuQmCC" alt="" aria-hidden="true"></button>
+    <button data-nav="charm" onclick="showView('charm')" aria-label="人間的魅力"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAByklEQVR4nMVWu3HDMAx9zGUAlilVuswIGMEjaAJnBYyQZAKPoBEwQkqVKlNyA6QQKetHipQV+93xZJj46QECCTwZ5g5bPcLnngQUAM4nCwB4f3MAgJ/fXm5aV+T3pTQ4E8AUV/B7MXYWKGVAY2++l4lSBopARJcj/en5ZJUJCsQXEwYdIrpsJfFakkHTOjQt0AnDogIAOHQAMMiW6hKXeQmcT1ab1iUDB9nJtSiRrB5oWjdpppjzijgr6BhFJbCo4NBFmXByHeRc/OtXkIMSBoylWkONP7leKNTcM2OpBhF9ZDktSCBAx1TPS1ERL4KLyHfM2Z4SGEt1/6a+Jxw6WFSoiKE6ncKp4HuQHELjdfgU7BcpwBvBea6TRE4JFGAANP3TUy1RMwo2ySQ2E2DpfJjgsP9tzFr/st8f66cPpQfMAYKIfMWS2JoDGpzcyCb/lEFSVc+ILPantkskGWDpwHSNZ6ebPTbBGgsZk1CC+UxeDVGo/7CzoO+DtZ0UA6P6A3lvJoX6BzBwbx9EGbg1oART/wwywxgz+gJ4tj/XX8cD7wO82gcxBjyvgvyaxvZj+j1i94GywhYg3BXCMR1jwHjlQ4/UNTz9TvgH7iTbWPGRQdoAAAAASUVORK5CYII=" alt="" aria-hidden="true"></button>
+    <button data-nav="study" onclick="showView('study')" aria-label="勉強"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAABkElEQVR4nO1X25HCMAzc3Nw/6QBKoASVQAlUAHSQ0AFQwZVACSqBEkgHSQW+j1iOcGScm3vPZGcYHGmtXcvOYIAZM/4pnP/kYlm8fFDQAXDt/QrnWolDYu39OuJ+xsBI0LlWRAKIaPcwSfEMQyMUCeEgtFgSAKBr2HwuVxu092uWt1gSiqIc6Zod8O39clh1Xy1i1/BoBae3m8/231V1CPzFktA1rDjAYTvkdB1g2DZmvpgGBMfjKYxFUBeKcdiug+Aw9xZyFkwDsiJdMLW3Mo7jsWHJx5j6Gn4bfuUMZA0I5jPwE5jPwHwGJp+B1LOMc7zU1v3NDuRWJL/rcmfoGka52oSYjAX6vjDJgIXHojWACuWqUDnnx32MPdOWzRjQK3oUBYAK/YWmjvJyyXGIL1q6O5MM9BNSgjWIaA8AzHyWOUOsCLEBDsDRWFRyC2pTMM/tjTDzmTBsw7PuJA08F9WVa6e5zHwBcCaiPfkOPeuOZUAs7uKEL27xTS4RmduUMzBF1BLbKa7uczAoef1f4h0uo1PF4LymEgAAAABJRU5ErkJggg==" alt="" aria-hidden="true"></button>
+    <button data-nav="money" onclick="showView('money')" aria-label="家計簿"><img class="pxicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAACE0lEQVR4nO2XPXLbMBCFP2ZSuGTpUiVL38DrG/AIKlMpPsLqBparlMoNdITVDViqVKmSpTqkgEiJJCARJjNp8mYwxELAvrfA4kfwH/8YWUJf9zd4vie5UVARXzXz3wc2msRwFw7FpQDFAU5EViKyCjn9lqJARcjWGdk6Y71/Y71/83bmS2tffm9m4x6SBIRVgW3BOVCx5OFJOaBm3TVWTwyw/+2FyBLU5JoDcwpIhvqPmW0uLZ9T3Dk18Ymll7rfmtGigiuL3JVF3rQNMOYciO5/FahOOQAvzzUQt3eHGhH5CWBm7UyElqBDqELUcXV6TNzYu0M4iL4A148M6vDIEfj49d7Wl8BCdNPMQkiAK4uc3aGmOuWjI1uqRgVsVQf9+xi9C2JE7z8+7goMQURWTR50BBzrczu4T/iIaJw9FDWYgbLIUaupeoSQRyO6hVpT8+OuyTckHwhY5E+dWYD0SHcHcCbsj4Ysvd++HRUwJ2QJcjm2MzFsG+43yIFF/kR1On9xjQFq9kcbEL0uBBi2396GWXU6h2V+Ac4EM/Nle22/uReAwBLMkQN+ra312bfvCpiKsrgvsNklzVkwEDA1B8bkyC2CL6LmSJ4Tu0Md9BnNAfDqUyONHUT9SygqIAWebBxRDKEHSfseKAt/K16j6iKVDLqPkZiAJkM3L88+IecgiiH6JIv9kZhCliQgJGQKUQx/AElFhnRwkW+hAAAAAElFTkSuQmCC" alt="" aria-hidden="true"></button>
   </nav>
   <div id="memotoast"><span id="memotoastmsg"></span><button onclick="memoToastAction()">元に戻す</button></div>
 
@@ -382,21 +587,36 @@
   <input type="file" id="photofile" accept="image/*" style="display:none" onchange="onPhotoFile(this)">
 
 <!-- 機能ごとに分離 (v5.23)。読み込み順は分離前と同一。順番を変えないこと -->
-<script src="app-core.js?v=534"></script>
-<script src="app-assets.js?v=534"></script>
-<script src="app-diary.js?v=534"></script>
-<script src="app-settings.js?v=534"></script>
-<script src="app-sync.js?v=534"></script>
-<script src="app-memo.js?v=534"></script>
-<script src="app-update.js?v=534"></script>
-<script src="app-todo.js?v=534"></script>
-<script src="app-home.js?v=534"></script>
-<script src="app-money.js?v=534"></script>
-<script src="app-notifications.js?v=534"></script>
-<script src="app-init.js?v=534"></script>
-<script src="app-charm.js?v=534"></script>
-<script src="hv-world.js?v=534"></script>
-<script src="app-bgm.js?v=534"></script>
+<script src="app-core.js?v=535" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-core.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(5,'資料の棚を置いてる');</script>
+<script src="app-assets.js?v=535" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-assets.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(7,'日記を開いてる');</script>
+<script src="app-diary.js?v=535" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-diary.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(8,'設定を出してる');</script>
+<script src="app-settings.js?v=535" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-settings.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(8,'同期の用意をしてる');</script>
+<script src="app-sync.js?v=535" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-sync.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(9,'メモを出してる');</script>
+<script src="app-memo.js?v=535" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-memo.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(9,'版を確認してる');</script>
+<script src="app-update.js?v=535" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-update.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(10,'Todoを出してる');</script>
+<script src="app-todo.js?v=535" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-todo.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(11,'玄関を用意してる');</script>
+<script src="app-home.js?v=535" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-home.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(12,'家計簿を出してる');</script>
+<script src="app-money.js?v=535" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-money.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(12,'お知らせを出してる');</script>
+<script src="app-notifications.js?v=535" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-notifications.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(14,'玄関を開けてる');</script>
+<script src="app-init.js?v=535" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-init.js')"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(14,'本棚を置いてる');</script>
+<script src="app-charm.js?v=535"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(16,'世界を建ててる');</script>
+<script src="hv-world.js?v=535"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(96,'音と街を置いてる');</script>
+<script src="app-bgm.js?v=535"></script>
+<script>window.__damplowBoot&&__damplowBoot.set(97,'街を置いてる');</script>
 
 
 <script>
@@ -432,7 +652,7 @@
       var e = document.getElementById(id); if (e) e.remove();
     });
     var s = document.createElement("script");
-    s.src = "hv-world.js?v=534&r=" + tries + "_" + Date.now();
+    s.src = "hv-world.js?v=535&r=" + tries + "_" + Date.now();
     s.onload = function () {
       if (window.HVWorld) {
         msg.remove();
@@ -450,7 +670,8 @@
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){setTimeout(function(){navigator.serviceWorker.register('sw.js').catch(function(){});},0);});}</script>
 
 <!-- ======= SimCity 取手駅東口 (city.js, v5.23で分離) ======= -->
-<script src="city.js?v=534"></script>
+<script src="city.js?v=535"></script>
+<script>window.__damplowBoot&&__damplowBoot.scriptsDone();</script>
 
 </body>
 </html>
