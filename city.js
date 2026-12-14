@@ -410,18 +410,11 @@ function drawCompass(){
  // Grid axes: +x=east -> screen right-down, -y=north -> screen right-up.
  var cx=46,cy=viewH-46;
  if(viewW<150||viewH<150)return;
- lctx.fillStyle="rgba(16,20,28,.82)";
- lctx.fillRect(cx-40,cy-40,80,80);
- lctx.strokeStyle="rgba(242,234,216,.55)";lctx.lineWidth=1;
- lctx.strokeRect(cx-40.5,cy-40.5,80,80);
+ // v5.28 (Shoma): arrows and N/E/W/S only -- no black box.
+ // A soft shadow keeps them readable over the terrain.
+ lctx.shadowColor="rgba(0,0,0,.85)";lctx.shadowBlur=3;
  var dirs=[["N",26,-13,"#e05545"],["E",26,13,"#f2ead8"],
            ["S",-26,13,"#f2ead8"],["W",-26,-13,"#f2ead8"]];
- // iso diamond outline
- lctx.beginPath();
- dirs.forEach(function(d,i){
-  var px=cx+d[1],py=cy+d[2];
-  if(i===0)lctx.moveTo(px,py);else lctx.lineTo(px,py);});
- lctx.closePath();lctx.stroke();
  lctx.font="16px DotGothic16,sans-serif";
  lctx.textAlign="center";lctx.textBaseline="middle";
  dirs.forEach(function(d){
@@ -439,8 +432,7 @@ function drawCompass(){
   lctx.closePath();lctx.fill();
   lctx.fillText(d[0],px,py);
  });
- lctx.fillStyle="#f2ead8";
- lctx.beginPath();lctx.arc(cx,cy,2,0,7);lctx.fill();
+ lctx.shadowBlur=0;
 }
 function drawLabels(){
  lctx.clearRect(0,0,viewW,viewH);
