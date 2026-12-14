@@ -144,6 +144,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      never reach Babylon (no pinch-pan target drift). */
   (function ownPinch() {
     var pts = {}, startDist = 0, startRadius = 0, pinching = false;
+    var pinchLock = false; // v5.63: swallow moves until every finger is up
     var lastCenter = null; // v5.18 two-finger pan (below)
     function center() {
       var k = Object.keys(pts); if (k.length < 2) return null;
@@ -161,22 +162,40 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
          A missed pointerup/cancel used to leave pinching=true
          forever and swallow every one-finger move (camera dead,
          Shoma 22:53). Window cleanup below is the other half. */
-      if (e.isPrimary) { pts = {}; pinching = false; startDist = 0; lastCenter = null; }
+      if (e.isPrimary && !pinchLock) { pts = {}; pinching = false; startDist = 0; lastCenter = null; }
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       pts[e.pointerId] = { x: e.clientX, y: e.clientY };
-      if (Object.keys(pts).length === 2) {
-        pinching = true; startDist = dist(); startRadius = camera.radius;
+      if (Object.keys(pts).length === 2 && !pinching) {
+        pinching = true; pinchLock = true;
+        startDist = dist(); startRadius = camera.radius;
         lastCenter = center();
+        /* v5.63 (Shoma video 08:48: zoom snapped in/out, view
+           flew): Babylon still tracked the first finger while
+           our pinch swallowed its moves, so when one finger
+           lifted Babylon resumed from the stale pre-pinch
+           position and the view jumped. Detach Babylon for
+           the whole gesture and kill every inertia term. */
+        try { camera.detachControl(canvas); } catch (err) {}
+        camera.inertialAlphaOffset = 0; camera.inertialBetaOffset = 0;
         camera.inertialRadiusOffset = 0;
+        camera.inertialPanningX = 0; camera.inertialPanningY = 0;
         e.stopPropagation(); e.preventDefault();
-      } else if (pinching) { e.stopPropagation(); e.preventDefault(); }
+      } else if (pinching || pinchLock) { e.stopPropagation(); e.preventDefault(); }
     }, true);
     canvas.addEventListener("pointermove", function (e) {
       if (!pts[e.pointerId]) return;
       pts[e.pointerId] = { x: e.clientX, y: e.clientY };
-      if (!pinching) return;
+      if (!pinching) {
+        if (pinchLock) { e.stopPropagation(); e.preventDefault(); }
+        return;
+      }
       e.stopPropagation(); e.preventDefault();
       var d = dist();
+      /* v5.63: fingers landing close together made the ratio
+         explode (startDist tiny -> radius slammed to a clamp).
+         Rebase until the spacing is meaningful. */
+      if (d < 48) { startDist = d; startRadius = camera.radius;
+        lastCenter = center(); return; }
       if (typeof camMode === "undefined" || camMode === "free" || camMode === "doll") {
         if (d > 10 && startDist > 10) {
           camera.radius = clampR(startRadius * startDist / d);
@@ -224,9 +243,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
     }, true);
     function end(e) {
-      var was = pinching;
+      var was = pinching || pinchLock;
       delete pts[e.pointerId];
       if (Object.keys(pts).length < 2) { pinching = false; startDist = 0; lastCenter = null; }
+      if (Object.keys(pts).length === 0 && pinchLock) {
+        pinchLock = false;
+        camera.inertialAlphaOffset = 0; camera.inertialBetaOffset = 0;
+        camera.inertialRadiusOffset = 0;
+        camera.inertialPanningX = 0; camera.inertialPanningY = 0;
+        try { camera.attachControl(canvas, true); } catch (err) {}
+      }
       if (was) { e.stopPropagation(); e.preventDefault(); }
       camera.inertialRadiusOffset = 0;
     }
@@ -235,7 +261,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     window.addEventListener("pointerup", end, true);
     window.addEventListener("pointercancel", end, true);
     window.addEventListener("blur", function () {
-      pts = {}; pinching = false; startDist = 0; lastCenter = null;
+      var wasLock = pinchLock;
+      pts = {}; pinching = false; pinchLock = false;
+      startDist = 0; lastCenter = null;
+      if (wasLock) { try { camera.attachControl(canvas, true); } catch (err) {} }
     });
     canvas.addEventListener("wheel", function (e) {
       e.stopPropagation(); e.preventDefault();
@@ -3174,10 +3203,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         cpart(0.03, 0.05, 0.84, 0.045, 0, 0, MAT.woodPale);
       })(cnode, ATELIER_ART[3 + cv]);
     }
-    fbox("atelierSofaBase", 1.7, 0.42, 0.85, 20.85, 0.3, 14.35, MAT.fabricGreen);
-    fbox("atelierSofaBack", 1.7, 0.55, 0.22, 20.85, 0.72, 14.72, MAT.fabricGreen);
-    fbox("atelierSofaArm", 0.22, 0.3, 0.85, 20.08, 0.62, 14.35, MAT.fabricGreen);
-    fbox("atelierSofaArm", 0.22, 0.3, 0.85, 21.62, 0.62, 14.35, MAT.fabricGreen);
+    // v5.62: primitive atelier sofa removed; Vintage Day Bed (real model) stands here
     fbox("atelierRug", 2.6, 0.02, 1.9, 19.6, 0.012, 13.6, MAT.rugBlue);
   })();
 
@@ -3270,6 +3296,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      walls — nothing penetrates the interior. Swap in the real GLBs
      when the files arrive; positions/scale below are the landing spots. */
   var surroundCount = 0, dioramaCount = 0;
+  var surGroundMesh = null; // v5.62: ground texture applied by loadProps
   var treePlacements = []; // filled in buildSurroundingsAndDiorama
   var DIORAMA = { x: 18.2, z: 12.9, r: 0.58 }; // atelier floor, obstacle for wander
   // Real furniture placed in v4.90/v4.91 (plan coords) — people walk around it
@@ -3279,6 +3306,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { x: 11.8, z: 7.4, r: 0.34 },    // lounge chair (pushable)
     { x: 6.4, z: 7.35, r: 0.34 },    // arm chair (pushable)
     { x: 6.9, z: 10.85, r: 0.65 },   // sofa (living south wall)
+    { x: 6.9, z: 9.7, r: 0.55 },     // low table (v5.62)
+    { x: 6.9, z: 8.85, r: 0.38 },    // CRT television (v5.62)
+    { x: 10.9, z: 11.05, r: 0.55 },  // bookshelf (v5.62)
+    { x: 20.85, z: 14.35, r: 0.8 },  // day bed (atelier, v5.62)
     { x: 12.6, z: 12.0, r: 0.3 },    // lpg tank (kitchen)
     { x: 2.75, z: 8.45, r: 0.42 },   // cardboard boxes (secret room)
     { x: 21.6, z: 11.3, r: 0.45 }    // ladder (atelier)
@@ -3311,6 +3342,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     ground.position.set(0, -0.14, 0); ground.material = grass;
     ground.isPickable = false; ground.receiveShadows = true;
     ground.metadata = { neverGhost: true, noReflect: true }; groups["1F"].push(ground);
+    surGroundMesh = ground;
     // deterministic pseudo-random so the layout is stable between loads
     var seed = 1234567;
     function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
@@ -4073,8 +4105,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           }).then(function (t) { (0, eval)(t); return window[globalName]; });
     }
     var get = Promise.all([
-      fetchPayload("hv-props-b64.js?v=492", "HV_PROPS_B64"),
-      fetchPayload("hv-props2-b64.js?v=492", "HV_PROPS2_B64")
+      fetchPayload("hv-props-b64.js?v=562", "HV_PROPS_B64"),
+      fetchPayload("hv-props2-b64.js?v=562", "HV_PROPS2_B64"),
+      fetchPayload("hv-props3-b64.js?v=562", "HV_PROPS3_B64")
     ]).then(function (parts) {
       var all = {};
       parts.forEach(function (part) {
@@ -4133,6 +4166,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     return get.then(function (all) {
       if (!all) throw new Error("props payload");
+      // v5.62: mottled ground (Leafy Grass / Forest Ground 01 /
+      // Forest Leaves 02, Poly Haven CC0 1K diffuse only, blended
+      // offline into one tile so the apron is not flat green)
+      if (all.ground && surGroundMesh) {
+        var gtex = new Texture("data:image/jpeg;base64," + all.ground, scene);
+        gtex.uScale = 16; gtex.vScale = 12;
+        gtex.updateSamplingMode(Texture.NEAREST_NEAREST_MIPLINEAR);
+        var gmat = new StandardMaterial("surGroundTex", scene);
+        gmat.diffuseTexture = gtex;
+        gmat.specularColor = new Color3(0, 0, 0);
+        surGroundMesh.material = gmat;
+      }
       var jobs = [
         ["simple", 0.95, DIORAMA.x, DIORAMA.z, 0.3, 0],
         ["suitcase", 1.45, 7.35, 14.45, 0.12, 0],
@@ -4142,9 +4187,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         // placed into the plan-02 rooms (v4.95)
         ["table", 2.26, 10.0, 8.6, 0, 0],
         ["lounge", 1.01, 11.8, 7.4, 2.6, 0],
-        ["armchair", 0.97, 6.4, 7.35, -2.6, 0],
+        // v5.62 environment art: Poly Haven CC0 replacements,
+        // decimated, diffuse-only, Nearest sampling (hv-props3)
+        ["greenchair", 0.72, 6.4, 7.35, -2.6, 0, "prop-armchair"],
         ["sofa", 1.81, 6.9, 10.85, Math.PI, 0],
-        ["ottoman", 0.88, 6.9, 9.7, 0.15, 0],
+        ["lowtable", 1.35, 6.9, 9.7, 0.04, 0],
+        ["tv", 0.62, 6.9, 8.85, 0, 0],
+        ["bookshelf", 1.25, 10.9, 11.05, Math.PI, 0],
+        ["daybed", 1.9, 20.85, 14.35, Math.PI, 0],
         ["lpg", 0.41, 12.6, 12.0, 0.4, 0],
         ["cardboard", 0.52, 2.75, 8.45, 0.3, 0],
         ["ladder", 0.96, 21.6, 11.3, Math.PI / 2, 0]
@@ -4153,7 +4203,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // half-empty for a long while once there were 15 props
       var chain = Promise.all(jobs.map(function (j) {
         return importOne(all[j[0]]).then(function (res) {
-          place(res, "prop-" + j[0], j[1], j[2], j[3], j[4], j[5]);
+          place(res, j[6] || ("prop-" + j[0]), j[1], j[2], j[3], j[4], j[5]);
           if (j[0] === "simple") dioramaCount = res.meshes.length;
         });
       }));
@@ -4377,8 +4427,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   })();
   // register pushable furniture once props arrive (poll briefly)
   (function registerDynFurn() {
-    var defs = [["prop-lounge", 11.8, 7.4, 0.62], ["prop-armchair", 6.4, 7.35, 0.6],
-                ["prop-ottoman", 6.9, 9.7, 0.55]];
+    var defs = [["prop-lounge", 11.8, 7.4, 0.62], ["prop-armchair", 6.4, 7.35, 0.6]];
     var tries = 0;
     var iv = setInterval(function () {
       tries++;
@@ -10198,7 +10247,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // frame, so they never trip this.
     if (camMode === "free" || camMode === "doll") {
       var pos = camPos();
-      if (pos.y < 0.2 || !siteInFrame(pos)) resetCamHome();
+      /* v5.63 (Shoma video 08:48): this watchdog was the other
+         half of the snap. Pinching into a room legitimately
+         puts every landmark out of frame, so it reset home
+         (radius 36) mid-gesture -- then the next pinch move
+         re-applied the gesture ratio and slammed back in.
+         Close-ups are the user's choice; only a far view
+         with no site in frame (the v5.15 whiteout) resets. */
+      if (pos.y < 0.2 || (camera.radius >= 12 && !siteInFrame(pos)))
+        resetCamHome();
     }
   }
   function resetCamHome() {
