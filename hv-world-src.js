@@ -114,19 +114,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   camera.lowerRadiusLimit = 0.9; // v4.92: close-up zoom for small props
   camera.upperRadiusLimit = 40; // v5.13: 55 let pinch+inertia blow out to fog/sky whiteout
   camera.lowerBetaLimit = 0.18;
-  camera.upperBetaLimit = 1.45;
+  camera.upperBetaLimit = 1.38; // v5.14: near-horizontal beta filled the frame with sky/fog (whiteout)
   camera.minZ = 0.03;
   camera.maxZ = 140;
-  camera.panningSensibility = 450; // v5.13: gentler pan
+  camera.panningSensibility = 900; // v5.14: 450 panned the target into empty corners too easily (higher = slower)
   // v5.12 (Shoma 2026-12-14): grab-and-turn feel. Sliding the
   // finger right turns the viewpoint left (scene follows the
   // finger), the reverse of Babylon's default. Negative
   // sensibility flips the horizontal drag direction only.
   camera.angularSensibilityX = -1000;
   camera.multiTouchPanAndZoom = false;
-  camera.inertia = 0.6; // v5.13: less runaway inertia
+  camera.inertia = 0.5; // v5.14: less runaway inertia
   camera.wheelPrecision = 30;
-  camera.pinchPrecision = 120; // v5.13: pinch zoom was far too fast
+  camera.pinchPrecision = 160; // v5.14: pinch zoom gentler still
   camera.attachControl(canvas, true);
 
   // v5.02 (Shoma): weak bloom. Only the brightest things (bare
@@ -147,8 +147,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // scene ever crossed it (pendant glow peaks below it after
     // ACES), so on/off looked identical. Lower threshold, real
     // weight; the lab's emissive spheres prove it on device.
-    pipeline.bloomThreshold = 0.62;
-    pipeline.bloomWeight = 0.55;
+    pipeline.bloomThreshold = 0.72; // v5.14: bright wall close-up flooded the frame
+    pipeline.bloomWeight = 0.4; // v5.14: bloom must not white out the frame
     pipeline.bloomKernel = 64;
     pipeline.bloomScale = 0.25;
     pipeline.bloomEnabled = bloomOn;
@@ -3753,7 +3753,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       b.className = "win95-btn win95-wide";
       b.addEventListener("click", fn);
       bodyEl.appendChild(b);
-      b._label = label; return b;
+      b._label = label; b.textContent = label; return b;
     }
     var vLevel = row("明るさ");
     var sLevel = slider(0, 200, 5, function (v) {
@@ -9266,8 +9266,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         Math.min(1, dt * 0.05);
       // distance haze stays gentle; the mist itself is the
       // outdoor wisps below, interiors are not fogged
-      scene.fogDensity = Math.min(0.0075, 0.0026 + mistLevel * 0.0075 +
-        (isRaining() ? 0.003 : 0)); // v5.13 cap: fog must not white out the frame
+      scene.fogDensity = Math.min(0.0045, 0.0016 + mistLevel * 0.0045 +
+        (isRaining() ? 0.0018 : 0)); // v5.14 cap: fog must not white out the frame
       scene.fogColor.set(
         0.05 + daylight * 0.55, 0.06 + daylight * 0.58,
         0.09 + daylight * 0.6);
@@ -9954,7 +9954,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     camera.target.z = Math.max(-9, Math.min(26, camera.target.z));
     camera.target.y = Math.max(0.15, Math.min(2.6, camera.target.y));
     camera.radius = Math.max(0.9, Math.min(40, camera.radius));
-    camera.beta = Math.max(0.18, Math.min(1.45, camera.beta)); // 1.45: wall-collision clamp needs near-horizontal beta
+    camera.beta = Math.max(0.18, Math.min(1.38, camera.beta)); // v5.14: 1.45 let sky/fog fill the frame
     if (!isFinite(camera.alpha)) camera.alpha = 0.8;
     if (!isFinite(camera.beta)) camera.beta = 0.95;
     if (!isFinite(camera.radius)) camera.radius = 37;
@@ -10574,8 +10574,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     camera.alpha = Math.atan2(Math.sin(best.ang), -Math.cos(best.ang));
     prevCamPlan = null; // teleport: next frame starts fresh
   }
+  var savedFreeCam = null;
   function setCamMode(mode) {
     if (mode === "lab") { goLab(); return; }
+    // v5.14 (Shoma video): zooming in left the free camera in a
+    // degenerate close-up (white wall / sky / fog filling the
+    // frame); surveillance looked fine but returning to free
+    // restored nothing, so it stayed white. Save the free view
+    // when leaving it, restore it on return, and pull back out
+    // of any extreme close-up so the world is always in frame.
+    var prevMode = camMode;
+    if (camMode === "free" && mode !== "free") {
+      savedFreeCam = { alpha: camera.alpha, beta: camera.beta,
+        radius: camera.radius, target: camera.target.clone() };
+    }
     if (labState.active && mode !== "free") leaveLab();
     // v4.99 (Shoma): pressing the person button again cycles the
     // target through all people in order; v5.11: the cycle is
@@ -10593,6 +10605,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       snapPersonCam();
     } else if (mode === "surveil") {
       applySurveilCam();
+    } else if (mode === "free") {
+      if (prevMode === "surveil" && savedFreeCam) {
+        camera.alpha = savedFreeCam.alpha;
+        camera.beta = savedFreeCam.beta;
+        camera.radius = savedFreeCam.radius;
+        camera.target.copyFrom(savedFreeCam.target);
+      }
+      if (camera.radius < 4) camera.radius = 6;
+      camera.beta = Math.max(0.18, Math.min(1.38, camera.beta));
+      sanitizeCamera();
     }
     if (mode !== "surveil") releaseSurveilCam();
     prevCamPlan = null; // teleport: next frame starts fresh
@@ -11356,19 +11378,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
 
   // v4.72: room controls are icon-only (labels live in aria-label/title)
   // so the whole bar fits one row and the 3D view gets the height back.
-  function hvIcon(paths) {
-    return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
+  // v5.14 (Shoma): icons were clean line drawings. True 16x16
+  // pixel-art PNGs, shown at 24px with image-rendering:pixelated
+  // so every dot is visible, SimCity 2000 style.
+  function hvIcon(uri) {
+    return '<img class="pxicon" src="' + uri + '" alt="" aria-hidden="true">';
   }
   var HV_ICON = {
-    person: hvIcon('<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/>'),
-    doll: hvIcon('<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>'),
-    surveil: hvIcon('<path d="M3 8.5 15 6l1.2 5L4.2 13.5z"/><path d="M16.2 8.2 21 6.5v6l-4-1.2"/><path d="M8 13l-1 4h5"/>'),
-    free: hvIcon('<path d="M12 3v18M3 12h18"/><path d="M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>'),
-    wall: hvIcon('<path d="M4 5h16M4 12h16M4 19h16M4 5v14M20 5v14M9 5v7M15 12v7M9 12v7"/>'),
-    reset: hvIcon('<circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>'),
-    light: hvIcon('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 1 3.5 10.9c-.7.5-1 1.2-1 2.1h-5c0-.9-.3-1.6-1-2.1A6 6 0 0 1 12 3z"/>'),
-    lab: hvIcon('<path d="M10 3h4M11 3v5.5L5.5 18a2 2 0 0 0 1.8 3h9.4a2 2 0 0 0 1.8-3L13 8.5V3"/><path d="M8 15h8"/>'),
-    edit: hvIcon('<path d="M14.5 4.5 19.5 9.5 9 20H4v-5z"/><path d="M12.5 6.5l5 5"/>')
+    person: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAO0lEQVR42mNgoDH4D8Vka8bGJlkzXkOYaO1/sr1AlUCkD2AkIRYI6SHKgP+UaMYqz0TLuCdKHdOARyMAiSsQ+MKwLykAAAAASUVORK5CYII="),
+    doll: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAQ0lEQVR42mNgGArgPzU0/6eGzf+p4ez/1PAzijwjGTYwQtUxkhNg/4mx7D8p3mMiwr94vcVEaSobeAMYyUgHjFTNaQDu8BP6m6BnPgAAAABJRU5ErkJggg=="),
+    surveil: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAUUlEQVR42sWSSQ6AMAwDxyj//7K5oopQIyrqSy6e7LBbCjxu/AaoCXCFPEQBrkmVu+QiqJqMA+Bj5RL90L4b1hUC6jx6CcXyb/DyK3x5+U06AVh8FAvBnstdAAAAAElFTkSuQmCC"),
+    free: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAASklEQVR42r1TQQ4AIAiC/v9nura2GknlyU3FAQp8CO2KzRxWsrkEIiNfUhAA3hRMrqiqgDJReaaqgNYdDcYG28b4kHhgK588UxwdOgEf6j726AsAAAAASUVORK5CYII="),
+    wall: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAMUlEQVR42mNgGGjACKX/U6gfqwGEDP3PwMDAwESpF5gGdRgQCpOREAb0SQdU88LAAQCxGQ0GatAKWQAAAABJRU5ErkJggg=="),
+    reset: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAOElEQVR42mNgoAP4j0+SiVLTKTaAkQSnM1Lq7//UCLT/VA8DFlKdh6aWkWIvUByINIvGIZSUKQYAvAwOBv7CQ9wAAAAASUVORK5CYII="),
+    light: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAN0lEQVR42mNgoBAw4pH7T4JagppxiTEwMdAA/CdFjmIX0MQL9A1EitMBzcJg4JMyVaPzP01tAAASiAsG6Big9wAAAABJRU5ErkJggg=="),
+    lab: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAPUlEQVR42mNgoBAw4pH7T4JavIb8x6eAiVIvDAMDGIiMhf90d8F/IsUYWEg0hGzbccoxUTsv/KdCHqIzAAChIAsKCZTqjgAAAABJRU5ErkJggg=="),
+    edit: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAU0lEQVR42s2SMQ4AIAgDgfj/L9fFwRhMiw7aiQGuAWr2Wj7VuJiVAVh7o+CI4QpGV5xRAWRDMmDnKAEggOkRkb1rVpC9nb0mKkGpAFwNRztI42fqvNMY/Rw6tiwAAAAASUVORK5CYII=")
   };
   var bar = document.getElementById("hvCamBar");
   var wallBtn = null, floorBtn = null, lightBtn = null, labBtn = null, camBtns = {};
