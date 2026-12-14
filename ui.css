@@ -922,3 +922,12 @@ header.top .appsub, .win95-title, .hv-lower-tab,
 .hv-vp-video{ image-rendering:pixelated; }
 .hv-vp-side{ gap:3px; }
 .hv-vp-sbtn{ width:30px; height:30px; padding:3px; }
+
+/* ===== v5.51 (Shoma 2026-12-15 01:24): the left icon column
+   overlapped the SC2000 strip and hid File / TORIDE. The strip
+   rows get fixed heights (28px menu + 30px info) and the
+   toolbar starts below them. Map screen already stacks its
+   tools under the strip (flex column), so no overlap there. */
+.hv-scstrip .sc-menubar{ height:28px; box-sizing:border-box; align-items:center; }
+.hv-scstrip .sc-infostrip{ height:30px; box-sizing:border-box; }
+.hv-room-controls{ top:66px; max-height:calc(100% - 74px); }
