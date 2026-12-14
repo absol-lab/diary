@@ -38,7 +38,7 @@
     if (vpLoading) return vpLoadPromise;
     vpLoading = true;
     var cached = null;
-    try { cached = localStorage.getItem("damplow.videoShiningB64.v2"); } catch (e) {}
+    try { cached = localStorage.getItem("damplow.videoShiningB64.v3"); } catch (e) {}
     var got = cached ? Promise.resolve(cached)
       : (typeof relayCall === "function" && relayReady()
           ? relayCall("get", "damplow-video-shining-car.json").then(function (g) {
@@ -48,7 +48,7 @@
               var b64 = (q1 >= 0 && q2 > q1) ? c.slice(q1 + 1, q2) : null;
               if (!b64) throw new Error("empty");
               setTimeout(function () {
-                try { localStorage.setItem("damplow.videoShiningB64.v2", b64); } catch (e) {}
+                try { localStorage.setItem("damplow.videoShiningB64.v3", b64); } catch (e) {}
               }, 800);
               return b64;
             })

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="5.47">
+<meta name="app-version" content="5.48">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -72,8 +72,14 @@
   image-rendering:pixelated}
 .boot-scene::before{content:"";position:absolute;inset:0;opacity:.55;
   background:repeating-conic-gradient(rgba(255,255,255,.06) 0% 25%,rgba(0,0,0,.07) 0% 50%) 0 0/4px 4px}
-.boot-scene::after{content:"";position:absolute;inset:0;pointer-events:none;
+.boot-scene::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
   background:repeating-linear-gradient(180deg,transparent 0 3px,rgba(0,0,0,.13) 3px 4px)}
+/* v5.48: a movie scene plays where the house picture is, once the
+   clip arrives; until then (or if it never does) the house stays. */
+.boot-video{position:absolute;inset:0;z-index:1;width:100%;height:100%;
+  object-fit:cover;image-rendering:pixelated;opacity:0;
+  transition:opacity .45s steps(5,end);pointer-events:none;background:#000}
+.boot-video.on{opacity:1}
 .boot-moon{position:absolute;right:28px;top:17px;width:25px;height:25px;
   clip-path:polygon(25% 0,75% 0,100% 25%,100% 75%,75% 100%,25% 100%,0 75%,0 25%);
   background:radial-gradient(circle at 35% 32%,#fff8cf 0 18%,transparent 19%),
@@ -162,10 +168,10 @@
 @media (max-height:640px){.boot-scene{height:132px}.boot-name{font-size:24px;margin-top:8px}}
 @media (prefers-reduced-motion:reduce){#splash.boot *,#splash.boot *::before,#splash.boot *::after{animation:none!important;transition:none!important}}
 </style>
-<link rel="preload" as="script" href="hv-world.js?v=547">
-<link rel="stylesheet" href="app.css?v=547">
-<link rel="stylesheet" href="charm.css?v=547">
-<link rel="stylesheet" href="ui.css?v=547">
+<link rel="preload" as="script" href="hv-world.js?v=548">
+<link rel="stylesheet" href="app.css?v=548">
+<link rel="stylesheet" href="charm.css?v=548">
+<link rel="stylesheet" href="ui.css?v=548">
 </head>
 <body data-theme="sumi" data-fontsize="standard" data-fontfamily="mincho">
 <script>try{var r=localStorage.getItem('diaryStandalone.data.v1');if(r){var s=(JSON.parse(r)||{}).settings;if(s){document.body.dataset.theme='sumi';if(s.fontSize)document.body.dataset.fontsize=s.fontSize;if(s.fontFamily)document.body.dataset.fontfamily=s.fontFamily;}}}catch(e){}</script>
@@ -181,7 +187,7 @@
           <span class="boot-house"><i class="boot-roof"></i><i class="boot-wall left"></i><i class="boot-wall right"></i><i class="boot-pane w1"></i><i class="boot-pane w2"></i><i class="boot-door"></i></span>
           <span class="boot-ground"></span><span class="boot-fire"></span><span class="boot-train"></span>
         </div>
-        <div class="boot-name">DAMPLOW <span>v5.47</span></div>
+        <div class="boot-name">DAMPLOW <span>v5.48</span></div>
         <div class="boot-statusrow"><span id="bootStatus">NOW LOADING<span class="boot-dots" aria-hidden="true"></span></span><span id="bootPct">3%</span></div>
         <div class="boot-track" role="progressbar" aria-label="NOW LOADING" aria-valuemin="0" aria-valuemax="100" aria-valuenow="3" id="bootTrack"><div id="bootFill"></div></div>
         <button id="bootReload" type="button" hidden onclick="location.reload()">再読み込み</button>
@@ -200,6 +206,79 @@
       track=document.getElementById('bootTrack'),
       reload=document.getElementById('bootReload');
     var started=Date.now(), pct=3, scripts=false, update=false, world=false, done=false, essentialError=false;
+    /* v5.48 (Shoma 2026-12-15 01:09): instead of the house
+       picture, a movie scene plays in the boot window. Clips
+       live only in Drive (fetched via the relay, cached on the
+       device under the same key the Video Player uses). Add
+       entries here and one is picked at random each boot.
+       Loading never waits for this: if the clip does not arrive
+       in time the house picture simply stays. Muted, looping.
+       Everything (fetch, playback, object URL) is torn down
+       when the boot screen opens or fails -- nothing remains. */
+    var BOOT_CLIPS=[
+      { file:'damplow-video-shining-car.json', cache:'damplow.videoShiningB64.v3' }
+    ];
+    var bootVid=null, bootVidUrl=null, bootVidAbort=null, bootVidDead=false;
+    function bootVidCleanup(){
+      bootVidDead=true;
+      if(bootVidAbort){ try{ bootVidAbort.abort(); }catch(e){} bootVidAbort=null; }
+      if(bootVid){ try{ bootVid.pause(); bootVid.removeAttribute('src'); bootVid.load(); }catch(e){}
+        try{ bootVid.remove(); }catch(e){} bootVid=null; }
+      if(bootVidUrl){ try{ URL.revokeObjectURL(bootVidUrl); }catch(e){} bootVidUrl=null; }
+    }
+    (function bootMovie(){
+      try{
+        if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        var scene=sp&&sp.querySelector('.boot-scene'); if(!scene) return;
+        var clip=BOOT_CLIPS[Math.floor(Math.random()*BOOT_CLIPS.length)];
+        var cached=null;
+        try{ cached=localStorage.getItem(clip.cache); }catch(e){}
+        var got;
+        if(cached){ got=Promise.resolve(cached); }
+        else{
+          var cfg=null;
+          try{ cfg=JSON.parse(localStorage.getItem('diaryStandalone.relay')||'null'); }catch(e){}
+          if(!cfg||!cfg.secret) return; /* no relay: house stays */
+          bootVidAbort=(typeof AbortController!=='undefined')?new AbortController():null;
+          got=fetch(cfg.url||'https://script.google.com/macros/s/AKfycbziV1Wpv7AWSUJJgaKyRzFeBR81Td4CjryGGuq4avt1xAo-e2mbeyS2vBpCuqx4_KI/exec',
+            { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' },
+              body:JSON.stringify({ secret:cfg.secret, op:'get', name:clip.file }),
+              signal:bootVidAbort?bootVidAbort.signal:undefined })
+          .then(function(r){ if(!r.ok) throw new Error('relay'); return r.json(); })
+          .then(function(g){
+            var c=(g&&g.content)||'', m=c.indexOf('"b64"');
+            var q1=m>=0?c.indexOf('"',c.indexOf(':',m)+1):-1;
+            var q2=q1>=0?c.indexOf('"',q1+1):-1;
+            var b64=(q1>=0&&q2>q1)?c.slice(q1+1,q2):null;
+            if(!b64) throw new Error('empty');
+            try{ localStorage.setItem(clip.cache,b64); }catch(e){}
+            return b64;
+          });
+        }
+        got.then(function(b64){
+          if(bootVidDead) return null;
+          return fetch('data:video/mp4;base64,'+b64)
+            .then(function(r){ return r.blob(); });
+        }).then(function(blob){
+          if(!blob||bootVidDead||done) return;
+          bootVidUrl=URL.createObjectURL(blob);
+          bootVid=document.createElement('video');
+          bootVid.className='boot-video';
+          bootVid.muted=true; bootVid.loop=true; bootVid.playsInline=true;
+          bootVid.setAttribute('playsinline',''); bootVid.setAttribute('muted','');
+          bootVid.preload='auto'; bootVid.src=bootVidUrl;
+          bootVid.addEventListener('loadedmetadata',function(){
+            /* start somewhere inside the scene, not always 0:00 */
+            try{ var d=bootVid.duration||0;
+              if(d>8) bootVid.currentTime=Math.random()*(d-6); }catch(e){}
+          });
+          bootVid.addEventListener('playing',function(){
+            if(bootVid) bootVid.classList.add('on'); });
+          scene.appendChild(bootVid);
+          var pr=bootVid.play(); if(pr&&pr.catch) pr.catch(function(){});
+        }).catch(function(){ /* house picture stays */ });
+      }catch(e){}
+    })();
     function render(){ if(fill) fill.style.width=pct+'%'; if(pctEl) pctEl.textContent=pct+'%';
       if(track) track.setAttribute('aria-valuenow',String(pct)); }
     /* v5.43 (Shoma 2026-12-15): no stage explanations. The status
@@ -219,6 +298,7 @@
       set(100);
       var wait=Math.max(500,750-(Date.now()-started));
       setTimeout(function(){ if(done) return; done=true;
+        bootVidCleanup();
         if(sp){ sp.classList.remove('wait'); sp.classList.add('hide'); sp.setAttribute('aria-hidden','true');
           setTimeout(function(){ try{ sp.remove(); }catch(e){} },560); } },wait); }
     (function watchWorld(){
@@ -245,7 +325,7 @@
       }
       requestAnimationFrame(tick);
     })();
-    function fail(){ essentialError=true;
+    function fail(){ essentialError=true; bootVidCleanup();
       if(status) status.textContent='ERROR';
       if(reload) reload.hidden=false; }
     setTimeout(function(){ if(done||essentialError||world) return;
@@ -615,35 +695,35 @@
   <input type="file" id="photofile" accept="image/*" style="display:none" onchange="onPhotoFile(this)">
 
 <!-- 機能ごとに分離 (v5.23)。読み込み順は分離前と同一。順番を変えないこと -->
-<script src="app-core.js?v=547" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-core.js')"></script>
+<script src="app-core.js?v=548" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-core.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(5);</script>
-<script src="app-assets.js?v=547" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-assets.js')"></script>
+<script src="app-assets.js?v=548" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-assets.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(7);</script>
-<script src="app-diary.js?v=547" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-diary.js')"></script>
+<script src="app-diary.js?v=548" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-diary.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(8);</script>
-<script src="app-settings.js?v=547" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-settings.js')"></script>
+<script src="app-settings.js?v=548" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-settings.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(8);</script>
-<script src="app-sync.js?v=547" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-sync.js')"></script>
+<script src="app-sync.js?v=548" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-sync.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(9);</script>
-<script src="app-memo.js?v=547" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-memo.js')"></script>
+<script src="app-memo.js?v=548" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-memo.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(9);</script>
-<script src="app-update.js?v=547" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-update.js')"></script>
+<script src="app-update.js?v=548" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-update.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(10);</script>
-<script src="app-todo.js?v=547" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-todo.js')"></script>
+<script src="app-todo.js?v=548" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-todo.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(11);</script>
-<script src="app-home.js?v=547" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-home.js')"></script>
+<script src="app-home.js?v=548" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-home.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(12);</script>
-<script src="app-money.js?v=547" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-money.js')"></script>
+<script src="app-money.js?v=548" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-money.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(12);</script>
-<script src="app-notifications.js?v=547" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-notifications.js')"></script>
+<script src="app-notifications.js?v=548" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-notifications.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(14);</script>
-<script src="app-init.js?v=547" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-init.js')"></script>
+<script src="app-init.js?v=548" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-init.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(14);</script>
-<script src="app-charm.js?v=5471"></script>
+<script src="app-charm.js?v=5481"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(16);</script>
-<script src="hv-world.js?v=547"></script>
+<script src="hv-world.js?v=548"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(88);</script>
-<script src="app-bgm.js?v=547"></script>
+<script src="app-bgm.js?v=548"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(90);</script>
 
 
@@ -680,7 +760,7 @@
       var e = document.getElementById(id); if (e) e.remove();
     });
     var s = document.createElement("script");
-    s.src = "hv-world.js?v=547&r=" + tries + "_" + Date.now();
+    s.src = "hv-world.js?v=548&r=" + tries + "_" + Date.now();
     s.onload = function () {
       if (window.HVWorld) {
         msg.remove();
@@ -698,8 +778,8 @@
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){setTimeout(function(){navigator.serviceWorker.register('sw.js').catch(function(){});},0);});}</script>
 
 <!-- ======= SimCity 取手駅東口 (city.js, v5.23で分離) ======= -->
-<script src="city.js?v=547"></script>
-<script src="app-sc2000.js?v=547"></script>
+<script src="city.js?v=548"></script>
+<script src="app-sc2000.js?v=548"></script>
 <script>window.__damplowBoot&&__damplowBoot.scriptsDone();</script>
 
 
