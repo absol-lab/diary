@@ -9,7 +9,7 @@
 })();
 (function(){
 "use strict";
-var W=28,H=22,KEY="hvSimCityToride1";
+var W=28,H=22,KEY="hvSimCityToride2",OLDKEY="hvSimCityToride1";
 var root=document.getElementById("simCity"),canvas=document.getElementById("scCanvas"),
     stage=document.getElementById("scStage"),statusEl=document.getElementById("scStatus"),
     msgEl=document.getElementById("scMsg"),toolsEl=document.getElementById("scTools");
@@ -42,63 +42,97 @@ function baseMap(){
    var a=tile(x,y);if(!a)return;a.t="grass";a.tree=0;a.zone=kind;
    a.b=mkBuilding(kind,level,special,name);if(special)a.fixed=true;}
  var x,y;
- // 利根川 (south) + levee
+ /* 平面図投影 (v5.25): 実際の緯度経度を上から格子へ写した配置。
+    1マス=約50m、x=東、y=南。原点=取手駅(35.89575,140.06297)を(2,5)に置く。
+    常陽銀行(35.89440,140.06475)=駅の南東約220m -> (5,8)
+    長禅寺(35.89369,140.06400)=駅の南南東約250mの丘 -> (4,10)
+    井野団地(35.89599,140.07584)=駅のほぼ真東約1.2km -> (23..26,3..6)
+    利根川=駅の南約800mを東へ流れる -> 下端 y19..21 */
+ // 利根川 (south) + levee, flowing east
  for(x=0;x<W;x++){set(x,19,"levee",true);set(x,20,"water",true);set(x,21,"water",true);}
- // tracks + platform + long thin east-exit station building
- for(y=0;y<19;y++)set(1,y,"track",true);
- for(y=5;y<17;y++)set(2,y,"plaza",true);
- for(y=7;y<15;y++)build(3,y,"C",3,"station",y===10?"取手駅 東口":"取手駅東口駅舎");
- // rotary: bus south, taxi north, island + dolphin monument
- for(y=8;y<14;y++)for(x=4;x<8;x++)set(x,y,"plaza",true);
- for(y=10;y<12;y++)for(x=5;x<7;x++)set(x,y,"park",true);
- build(5,10,"C",1,"dolphin","シュプリンゲン（イルカの像）");
- // 雁耕坂 slope north-west
- for(y=3;y<7;y++)for(x=4;x<8;x++)if(x-4>=y-3)set(x,y,"slope",true);
- // roads: east-west, north-south, 大師通り, 芸大通り diagonal
- for(x=8;x<26;x++)road(x,7);
- [9,13,18,23].forEach(function(rx){for(y=2;y<19;y++)road(rx,y);});
- for(x=10;x<26;x++)road(x,16);
- [[8,13],[9,13],[10,14],[11,14],[12,15],[13,15],[14,16],[15,16],
-  [16,17],[17,17],[18,18],[19,18],[20,18]].forEach(function(p){road(p[0],p[1]);});
- // cherry trees along 芸大通り / さくら坂
- [[10,13],[12,14],[14,15],[16,16],[18,17],[20,17]].forEach(function(p){
+ // 常磐線 tracks west edge, bending south-east to the river bridge
+ for(y=0;y<15;y++)set(1,y,"track",true);
+ [[2,15],[2,16],[3,17],[3,18],[4,19]].forEach(function(p){set(p[0],p[1],"track",true);});
+ // station: long building along tracks; east exit is the southern part
+ for(y=2;y<10;y++)set(2,y,"plaza",true);
+ for(y=3;y<9;y++)build(2,y,"C",3,"station",y===6?"取手駅 東口":"取手駅東口駅舎");
+ // 東口ロータリー east of the exit: taxi north, bus 1-4 south, dolphin by bus stop 1
+ for(y=4;y<8;y++)for(x=3;x<6;x++)set(x,y,"plaza",true);
+ set(4,5,"park",true);set(4,6,"park",true);
+ build(3,6,"C",1,"dolphin","シュプリンゲン（イルカの像）");
+ // 雁耕坂: slope climbing north from the rotary
+ for(y=1;y<4;y++)for(x=4;x<7;x++)if(x-4>=3-y)set(x,y,"slope",true);
+ road(5,3);road(5,2);road(6,1);
+ // 県道269号: south from the rotary (~200m) to 県道11号 east-west
+ for(y=8;y<14;y++)road(6,y);
+ for(x=6;x<24;x++)road(x,13);
+ // 芸大通り: south-east diagonal from the station front, さくら坂 cherries
+ [[7,7],[8,8],[9,8],[10,9],[11,9],[12,10],[13,10],[14,11],[15,11],[16,12],[17,12],[18,13]]
+  .forEach(function(p){road(p[0],p[1]);});
+ [[8,7],[10,8],[12,9],[14,10],[16,11],[18,12]].forEach(function(p){
    var a=tile(p[0],p[1]);if(a&&a.t==="grass"){a.tree=2;a.b=null;a.zone=null;}});
- // 大師公園 + 長禅寺
- [[10,4],[11,4],[10,5],[11,5]].forEach(function(p){set(p[0],p[1],"park",true);tile(p[0],p[1]).tree=2;});
- build(10,3,"C",2,"temple","長禅寺");
- // 大師通り small old shops (west side) + izakaya
- build(8,4,"C",1,null,"商店");build(8,5,"C",2,null,"食堂");
- build(8,6,"C",1,null,"商店");build(8,9,"C",2,"izakaya","居酒屋 さつま本店");
- build(8,10,"C",1,null,"居酒屋");build(8,11,"C",2,null,"食堂");
- build(8,12,"C",2,"matsuya","松屋・松のや");
- build(10,8,"C",2,"conveni","コンビニ（東口ロータリー前）");
- build(10,9,"C",1,null,"居酒屋");build(10,11,"C",3,null,"雑居ビル");
- build(11,15,"C",3,"bank","常陽銀行 取手支店");
- // 井野団地: 5-storey UR slabs, north-east
- for(x=19;x<23;x++){build(x,1,"R",5,"danchi","井野団地 "+(x-18)+"号棟");
-   build(x,3,"R",5,"danchi","井野団地 "+(x-14)+"号棟");}
- // prebuilt town east of the station (leaving many empty lots to zone)
- var pre=[[14,3,"R",2],[15,3,"R",1],[16,4,"R",3],[14,5,"R",1],[17,5,"R",2],
-  [15,6,"C",2],[20,4,"R",2],[21,5,"R",1],[24,3,"R",2],[25,4,"R",1],[24,6,"C",2],
-  [14,9,"R",2],[15,10,"C",2],[16,9,"R",1],[17,11,"R",3],[14,12,"C",1],
-  [20,9,"R",2],[21,10,"R",1],[22,12,"C",2],[24,9,"R",1],[25,11,"R",2],
-  [14,14,"R",1],[19,14,"C",2],[21,15,"R",2],[24,14,"R",1],
-  [20,17,"I",2],[22,17,"I",1],[24,17,"I",2],[25,18,"I",1],[11,17,"R",1],[12,18,"R",2]];
+ // 大師通り: narrow north-south street east of 県道269, curving east at the south end
+ for(y=6;y<14;y++)road(8,y);
+ [[9,14],[10,14],[11,15],[12,15],[13,16]].forEach(function(p){road(p[0],p[1]);});
+ // east-west road to 井野団地 (bus route), north side
+ for(x=7;x<23;x++)road(x,5);
+ [11,15,19].forEach(function(rx){for(y=6;y<13;y++)road(rx,y);});
+ for(x=10;x<24;x++)road(x,9);
+ // 長禅寺 on its hill south-east of the station + 大師公園 beside it
+ [[4,10],[5,10],[4,11],[5,11]].forEach(function(p){set(p[0],p[1],"park",true);tile(p[0],p[1]).tree=2;});
+ build(4,10,"C",2,"temple","長禅寺");
+ // 常陽銀行: south-east of the rotary, on the way to the temple
+ build(5,8,"C",3,"bank","常陽銀行 取手支店");
+ // 大師通り small old shops + izakaya along the narrow street
+ build(7,7,"C",2,"conveni","コンビニ（東口ロータリー前）");
+ build(7,9,"C",2,"izakaya","居酒屋 さつま本店");
+ build(7,10,"C",1,null,"居酒屋");build(7,11,"C",2,null,"食堂");
+ build(7,12,"C",2,"matsuya","松屋・松のや");
+ build(9,8,"C",1,null,"商店");build(9,10,"C",2,null,"食堂");
+ build(9,12,"C",1,null,"商店");
+ // 井野団地: 5-storey UR slabs due east, slightly north of the station
+ for(x=23;x<27;x++){build(x,3,"R",5,"danchi","井野団地 "+(x-22)+"号棟");
+   build(x,6,"R",5,"danchi","井野団地 "+(x-18)+"号棟");}
+ // prebuilt town between station and danchi (leaving many empty lots to zone)
+ var pre=[[10,3,"R",2],[12,3,"R",1],[14,4,"R",3],[10,6,"R",1],[13,6,"C",2],
+  [16,3,"R",2],[18,4,"R",1],[20,3,"R",2],[21,6,"R",1],[20,7,"C",2],
+  [12,11,"R",2],[14,12,"C",1],[17,10,"R",1],[19,11,"R",3],[21,10,"C",2],
+  [10,15,"R",1],[14,15,"C",2],[17,15,"R",2],[20,15,"R",1],[22,14,"C",1],
+  [18,17,"I",2],[20,17,"I",1],[22,17,"I",2],[24,16,"I",1],[9,16,"R",1],[11,17,"R",2]];
  pre.forEach(function(p){build(p[0],p[1],p[2],p[3]);});
- [[11,10],[12,11],[16,13],[20,13],[25,13]].forEach(function(p){set(p[0],p[1],"park");tile(p[0],p[1]).tree=1;});
+ [[12,7],[16,8],[20,12],[24,9]].forEach(function(p){set(p[0],p[1],"park");tile(p[0],p[1]).tree=1;});
  funds=2000;year=2026;month=4;
 }
 function save(){
  try{localStorage.setItem(KEY,JSON.stringify({funds:funds,year:year,month:month,
   tiles:tiles.map(function(a){return [a.t,a.zone,a.b?[a.b.kind,a.b.level,a.b.seed,a.b.special,a.b.name]:null,a.tree,a.fixed?1:0];})}));}catch(e){}
 }
+function parseSave(k){
+ try{var s=JSON.parse(localStorage.getItem(k)||"null");
+  if(!s||!s.tiles||s.tiles.length!==W*H)return null;return s;}catch(e){return null;}
+}
 function load(){
- try{var s=JSON.parse(localStorage.getItem(KEY)||"null");
-  if(!s||!s.tiles||s.tiles.length!==W*H)return false;
+ var s=parseSave(KEY);
+ if(s){
   tiles=s.tiles.map(function(a){return {t:a[0],zone:a[1],
    b:a[2]?{kind:a[2][0],level:a[2][1],seed:a[2][2],special:a[2][3],name:a[2][4],grow:1}:null,
    tree:a[3]||0,fixed:!!a[4]};});
-  funds=s.funds;year=s.year;month=s.month;return true;}catch(e){return false;}
+  funds=s.funds;year=s.year;month=s.month;return true;
+ }
+ var old=parseSave(OLDKEY);
+ if(old){
+  /* v5.25 layout fix: keep the grown city (funds/date/buildings) on the new
+     plan-projected map; fixed landmarks/roads/river take their real places. */
+  baseMap();
+  old.tiles.forEach(function(a,i){
+   var t=tiles[i];if(!t||t.fixed||t.t!=="grass"||t.b)return;
+   if(a[2]&&!a[2][3]){t.zone=a[1]||a[2][0];
+    t.b={kind:a[2][0],level:a[2][1],seed:a[2][2],special:null,name:a[2][4],grow:1};t.tree=0;}
+   else if(a[1]&&!a[2]){t.zone=a[1];t.tree=0;}
+  });
+  funds=old.funds;year=old.year;month=old.month;save();return true;
+ }
+ return false;
 }
 if(!load())baseMap();
 function counts(){
@@ -513,11 +547,11 @@ function drawCity(dt){
  });
  drawCars(dt);drawTrain(dt);
  if(cam.zoom>0.66){
-  drawLabel(13.5,14.2,4,"芸大通り");
-  drawLabel(9.5,2.2,4,"大師通り");
-  drawLabel(5.5,3.2,26,"雁耕坂");
+  drawLabel(13.5,10.2,4,"芸大通り");
+  drawLabel(8.5,11.5,4,"大師通り");
+  drawLabel(5.5,2.2,26,"雁耕坂");
   drawLabel(20.5,18.6,20,"利根川堤防");
-  drawLabel(5.5,7.4,4,"東口ロータリー");
+  drawLabel(4.5,4.2,4,"東口ロータリー");
  }
 }
 /* ---------- interior (dollhouse) ---------- */
