@@ -74,25 +74,48 @@
     });
     return vpLoadPromise;
   }
-  /* v5.46 (Shoma 00:55-00:56): sound was inaudible (clip mean
-     -29dB; remade louder) and opening should autoplay WITH
-     sound. Opening is a tap, so unmuted play is allowed; if
-     iOS still refuses, fall back to muted autoplay and one
-     tap on the picture turns the sound on. */
-  function vpPlayWithSound() {
-    if (window.HVApplyAudioSession) window.HVApplyAudioSession();
+  /* v5.55 (Shoma 2026-12-15 07:43): sound from the first
+     moment, and no "tap for sound" note. Root cause of the
+     old fallback: play() was called only after the async
+     clip load resolved, by which time iOS no longer counted
+     the opening tap as user activation and refused unmuted
+     playback. Fix: preload the clip in the background (see
+     vpPreload below) so src is ready, and call play()
+     synchronously inside the tap handler. If the clip is
+     somehow not ready yet, load then play; if iOS still
+     refuses unmuted, play muted and unmute on the next tap
+     anywhere -- silently, with no note shown. */
+  var vpUnmuteArmed = false;
+  function vpArmUnmute() {
+    if (vpUnmuteArmed) return;
+    vpUnmuteArmed = true;
+    document.addEventListener("pointerdown", function () {
+      vpUnmuteArmed = false;
+      if (vpVideo && vp && vp.style.display !== "none") {
+        vpVideo.muted = false; vpVideo.volume = 1;
+        var pr = vpVideo.play(); if (pr && pr.catch) pr.catch(function () {});
+      }
+    }, { once: true, capture: true });
+  }
+  function vpPlayNow() {
     vpVideo.muted = false;
     vpVideo.volume = 1;
-    var note = vp.querySelector(".hv-vp-note");
-    return vpLoad().then(function () {
-      var pr = vpVideo.play();
-      if (pr && pr.catch) return pr.catch(function () {
-        vpVideo.muted = true;
-        note.style.display = "";
-        note.textContent = "画面をタップで音が出る";
-        return vpVideo.play().catch(function () {});
-      });
-    }).catch(function () {});
+    var pr = vpVideo.play();
+    if (pr && pr.catch) pr.catch(function () {
+      vpVideo.muted = true;
+      vpArmUnmute();
+      var pr2 = vpVideo.play(); if (pr2 && pr2.catch) pr2.catch(function () {});
+    });
+  }
+  function vpPlayWithSound() {
+    if (window.HVApplyAudioSession) window.HVApplyAudioSession();
+    if (vpLoaded) { vpPlayNow(); return; }
+    vpLoad().then(vpPlayNow).catch(function () {});
+  }
+  /* Preload so the opening tap can play with sound at once. */
+  function vpPreload() {
+    buildVideoPlayer();
+    vpLoad().catch(function () {});
   }
   function buildVideoPlayer() {
     if (vp) return vp;
@@ -155,7 +178,6 @@
     vpVideo.addEventListener("click", function () {
       if (vpVideo.muted) {
         vpVideo.muted = false; vpVideo.volume = 1;
-        note.style.display = "none";
         var pr = vpVideo.play(); if (pr && pr.catch) pr.catch(function () {});
       }
     });
@@ -393,6 +415,8 @@
   buildMenuStrip();
   buildWorldStrip();
   buildToolbar();
+  if (window.requestIdleCallback) requestIdleCallback(vpPreload, { timeout: 4000 });
+  else setTimeout(vpPreload, 2000);
   /* v5.46 (Shoma 00:59): panels that open over the screen close
      when the outside is tapped -- Video Player and the slider
      box here; the music list and sheets already did. Closing
