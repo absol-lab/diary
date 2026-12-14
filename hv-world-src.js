@@ -118,6 +118,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   camera.minZ = 0.03;
   camera.maxZ = 140;
   camera.panningSensibility = 250;
+  // v5.12 (Shoma 2026-12-14): grab-and-turn feel. Sliding the
+  // finger right turns the viewpoint left (scene follows the
+  // finger), the reverse of Babylon's default. Negative
+  // sensibility flips the horizontal drag direction only.
+  camera.angularSensibilityX = -1000;
   camera.multiTouchPanAndZoom = false;
   camera.inertia = 0.85;
   camera.wheelPrecision = 30;
@@ -604,16 +609,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // ambient / reflected fill: always wraps into shadow so
       // forms stay readable there (never crushed black), while
       // the pendants carry the modelling and contact shadows
-      hemi.intensity = (0.17 + daylight * (0.46 - cloud * 0.14)) * levelF;
+      hemi.intensity = (0.15 + daylight * (0.36 - cloud * 0.11)) * levelF;
       hemi.diffuse = mix3(new Color3(0.34, 0.42, 0.66),
         new Color3(1, 0.96, 0.88), daylight);
-      hemi.groundColor = mix3(new Color3(0.3, 0.24, 0.18),
-        new Color3(0.5, 0.42, 0.32), daylight); // warm bounce off floors
+      hemi.groundColor = mix3(new Color3(0.34, 0.27, 0.2),
+        new Color3(0.58, 0.48, 0.36), daylight); // warm bounce off floors/walls
       // interior lights: always on while lighting is ON, stronger
       // as daylight falls; slider scales all. Total budget kept at
       // the v4.94 level, spread over the rooms (wide angle + soft
       // falloff spots, so no round pools of light on the floor).
-      var lampBase = (0.34 + (1 - daylight) * 1.36 + twilight * 0.2) * lightLevel;
+      var lampBase = (0.58 + (1 - daylight) * 1.22 + twilight * 0.2) * lightLevel;
       // v5.04: rooms nobody has been in for minutes dim down
       var lf = (typeof lifeState !== "undefined" && lifeState)
         ? lifeState.lampFactor : null;
@@ -843,7 +848,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     camp: [22, 2, 34, 16]
   };
   var ROOM_WEIGHT = { living: 5, atelier: 5, corridor: 2, kitchen: 2,
-    roomA: 1.2, roomB: 1.2, roomC: 1.2, study: 1.2, secret: 0.7,
+    roomA: 1.2, roomB: 1.2, roomC: 1.2, study: 0.001, secret: 0.7,
     bath: 0.7, entrance: 1, bridge: 0.6, camp: 0.001 };
   // doors: centre + the two rooms + unit normal from a to b
   var ROOM_VIA = { living: [9.3, 10.6], entrance: [7.6, 12.6],
@@ -854,7 +859,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { x: 10.83, z: 5.2, a: "roomC", b: "corridor", nx: 0, nz: 1 },
     { x: 9.0, z: 6.6, a: "corridor", b: "living", nx: 0, nz: 1 },
     { x: 5.2, z: 8.0, a: "secret", b: "living", nx: 1, nz: 0 },
-    { x: 5.2, z: 10.4, a: "study", b: "living", nx: 1, nz: 0 },
     { x: 5.2, z: 12.0, a: "bath", b: "entrance", nx: 1, nz: 0 },
     { x: 8.2, z: 11.4, a: "living", b: "entrance", nx: 0, nz: 1 },
     { x: 8.6, z: 12.6, a: "entrance", b: "kitchen", nx: 1, nz: 0 },
@@ -882,7 +886,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     ["z", 5.667, 2, 5.2, [], null, "main"],
     ["z", 9.333, 2, 5.2, [], null, "main"],
     ["x", 6.6, 2, 13, [doorOp(9.0)], null, "main"],
-    ["z", 5.2, 6.6, 15, [doorOp(8.0), doorOp(10.4), doorOp(12.0)], null, "main", "secretSide"],
+    // v5.12: study front wall removed (open stair hall to living);
+    // secret-room and bath segments of this wall stay
+    ["z", 5.2, 6.6, 9.0, [doorOp(8.0)], null, "main", "secretSide"],
+    ["z", 5.2, 11.4, 15, [doorOp(12.0)], null, "main", "secretSide"],
     ["x", 9.0, 2, 5.2, [], null, "main"],
     ["x", 11.4, 2, 13, [doorOp(8.2)], null, "main"],
     ["z", 8.6, 11.4, 15, [doorOp(12.6)], null, "main"],
@@ -964,11 +971,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { x: 6.47, z: 3.35, r: 0.8 }, { x: 8.62, z: 2.6, r: 0.55 }, { x: 9.02, z: 4.15, r: 0.5 },
     { x: 10.13, z: 3.35, r: 0.8 }, { x: 12.28, z: 2.6, r: 0.55 }, { x: 12.68, z: 4.15, r: 0.5 },
     { x: 3.6, z: 7.3, r: 0.55 },                    // secret table
-    { x: 3.0, z: 10.55, r: 0.6 },                   // study desk
+    { x: 4.1, z: 10.82, r: 0.85 }, { x: 2.66, z: 10.2, r: 0.9 },
+    { x: 4.1, z: 9.58, r: 0.85 },                   // switchback stair
     { x: 3.05, z: 11.95, r: 0.8 }, { x: 4.55, z: 14.45, r: 0.45 },
     { x: 3.5, z: 14.5, r: 0.4 }, { x: 2.7, z: 14.5, r: 0.4 },   // bath
     { x: 12.6, z: 8.2, r: 0.55 },                   // piano
-    { x: 6.05, z: 13.4, r: 0.65 }, { x: 6.05, z: 14.35, r: 0.6 }, // stair
     { x: 8.25, z: 14.2, r: 0.4 },                   // shoe shelf
     { x: 9.3, z: 11.75, r: 0.35 }, { x: 10.9, z: 11.75, r: 0.35 },
     { x: 8.95, z: 13.9, r: 0.45 }, { x: 12.5, z: 14.5, r: 0.5 },
@@ -993,7 +1000,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { x1: 8.65, z1: 13.3, x2: 9.25, z2: 14.5, top: 0.9 },  // kitchen counter W
     { x1: 17.6, z1: 9.9, x2: 20.4, z2: 11.2, top: 0.86 },  // atelier work table
     { x1: 3.05, z1: 6.95, x2: 4.15, z2: 7.65, top: 0.74 }, // secret table
-    { x1: 2.3, z1: 10.2, x2: 3.7, z2: 10.9, top: 0.75 },   // study desk
     { x1: 6.2, z1: 10.1, x2: 7.6, z2: 11.0, top: 0.55 }  // living sofa seat
   ];
   /* ================= zero-penetration collision (v5.04, Shoma) =================
@@ -1097,9 +1103,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   boxC("secretTable", 3.6, 7.3, 0.55, 0.35, 0, 0.75, 0, { supportTop: 0.75 });
   boxC("secretShelf", 3.6, 6.82, 0.8, 0.15, 1.68, 1.73, 0, { supportTop: 1.73 });
   boxC("secretFrame", 2.12, 7.9, 0.35, 0.03, 1.2, 2.1, 0);
-  boxC("studyDesk", 3.0, 10.55, 0.7, 0.35, 0, 0.76, 0, { supportTop: 0.76 });
-  boxC("studyChair", 3.0, 11.08, 0.22, 0.24, 0, 0.99, 0, { supportTop: 0.48 });
-  boxC("bookshelf", 3.6, 9.4, 0.69, 0.22, 0, 1.9, 0, { supportTop: 1.9 });
+  boxC("stairFlightA", 4.1, 10.82, 0.9, 0.5, 0, 1.4, 0);
+  boxC("stairLanding", 2.66, 10.2, 0.61, 1.12, 0, 1.5, 0);
+  boxC("stairFlightB", 4.1, 9.58, 0.9, 0.5, 0, 3.0, 0);
   boxC("tub", 3.05, 11.95, 0.88, 0.41, 0, 0.58, 0, { supportTop: 0.58 });
   boxC("washer", 4.55, 14.45, 0.31, 0.3, 0, 0.85, 0, { supportTop: 0.85 });
   cylC("sink", 3.5, 14.5, 0.25, 0, 0.89, { supportTop: 0.89 });
@@ -1109,7 +1115,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   [7.15, 9.25].forEach(function (z) {
     boxC("speaker", 12.55, z, 0.17, 0.15, 0, 1.48, 0, { supportTop: 1.48 });
   });
-  boxC("stairs", 6.05, 13.05, 0.5, 1.65, 0, 3.0, 0);
   boxC("shoeShelf", 8.32, 14.2, 0.18, 0.56, 0, 0.95, 0, { supportTop: 0.95 });
   cylC("umbrellaStand", 8.25, 13.35, 0.15, 0, 0.55, { supportTop: 0.55 });
   boxC("counterN", 10.0, 11.75, 1.33, 0.34, 0, 0.91, 0, { supportTop: 0.91 });
@@ -2160,6 +2165,31 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   fbox("slabBridge", 3.4, 0.14, 1.8, 14.5, -0.09, 10.5, MAT.concrete);
   fbox("porchMain", 1.9, 0.12, 0.9, 6.93, -0.04, 15.45, MAT.concrete);
   fbox("porchAtelier", 1.9, 0.12, 0.9, 19.0, -0.04, 15.45, MAT.concrete);
+  // v5.12 (Shoma 2026-12-14): ceilings exist for LIGHT, not for
+  // sight. Invisible slabs over main house / bridge / atelier cast
+  // the sun's shadow, so daylight enters only through the window
+  // openings and rooms get their real ceiling darkness, while the
+  // dollhouse view still sees straight in (no colour, no depth).
+  // Rain likewise stops at the roof (updateRain). Pendant spots
+  // hang below the slab, so it is a caster for the sun only.
+  (function invisibleCeilings() {
+    var cm = new StandardMaterial("ceilingShadowOnly", scene);
+    cm.disableColorWrite = true;
+    cm.disableDepthWrite = true;
+    [[7.5, 8.5, 11.2, 13.2, 3.02],      // main house
+     [14.5, 10.5, 3.2, 1.6, 3.02],      // bridge
+     [19, 9, 6.2, 12.2, 3.62]].forEach(function (c, i) {  // atelier
+      var slab = MeshBuilder.CreateBox("ceilingSlab" + i,
+        { width: c[2], height: 0.08, depth: c[3] }, scene);
+      slab.position.set(OX - c[0], c[4], c[1] - OZ);
+      slab.material = cm;
+      slab.isPickable = false;
+      slab.receiveShadows = false;
+      slab.metadata = { neverGhost: true, noReflect: true };
+      shadows.addShadowCaster(slab);   // sun only, not pendants
+      slab.freezeWorldMatrix();
+    });
+  })();
   // walls from the plan runs
   WALL_RUNS.forEach(function (r) {
     wall(G, r[0], r[1], r[2], r[3], y, r[4], r[5],
@@ -2513,13 +2543,43 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var sf = fbox("secretFrame", 0.7, 0.9, 0.04, 2.12, 1.65, 7.9, MAT.woodDark);
     sf.unfreezeWorldMatrix(); sf.rotation.x = 0.08; sf.freezeWorldMatrix();
     fbox("secretFrameIn", 0.58, 0.78, 0.045, 2.12, 1.65, 7.9, MAT.black);
-    // study desk (bookshelf real model placed by loadProps)
-    fbox("studyDeskTop", 1.4, 0.05, 0.7, 3.0, 0.73, 10.55, MAT.woodMid);
-    [[-0.64, -0.29], [0.64, -0.29], [-0.64, 0.29], [0.64, 0.29]].forEach(function (o) {
-      fbox("studyDeskLeg", 0.05, 0.71, 0.05, 3.0 + o[0], 0.355, 10.55 + o[1], MAT.woodDark);
-    });
-    fbox("studyChairSeat", 0.44, 0.05, 0.44, 3.0, 0.45, 11.05, MAT.woodMid);
-    fbox("studyChairBack", 0.44, 0.52, 0.04, 3.0, 0.73, 11.26, MAT.woodMid);
+    // v5.12 (Shoma 2026-12-14): study emptied and turned into a
+    // switchback stair hall. Flight A (south) climbs west from the
+    // living opening to a half landing at 1.5m; flight B (north)
+    // turns back east and reaches the 2F floor height (3.0m) at
+    // the opening. 16 risers x 0.1875m, treads 0.24m, width 1.0m.
+    (function switchbackStair() {
+      var riser = 3.0 / 16, tread = 0.24;
+      for (var i = 0; i < 7; i++) {           // flight A, east -> west
+        var topA = (i + 1) * riser;
+        fbox("stairStepA", tread, topA, 1.0, 4.83 - i * tread,
+          topA / 2, 10.82, MAT.woodMid);
+      }
+      fbox("stairLanding", 1.22, 1.5, 2.24, 2.66, 0.75, 10.2, MAT.woodMid);
+      for (var j = 0; j < 7; j++) {           // flight B, west -> east
+        var topB = 1.5 + (j + 1) * riser;
+        fbox("stairStepB", tread, topB, 1.0, 3.39 + j * tread,
+          topB / 2, 9.58, MAT.woodMid);
+      }
+      fbox("stairTopStep", 0.3, 3.0, 1.0, 5.05, 1.5, 9.58, MAT.woodMid);
+      // handrails along the open centre gap + landing edge
+      function railRun(x1, y1, x2, y2, z) {
+        var len = Math.hypot(x2 - x1, y2 - y1);
+        var r = fbox("stairRail", len, 0.05, 0.05, (x1 + x2) / 2,
+          (y1 + y2) / 2, z, MAT.woodDark);
+        r.unfreezeWorldMatrix();
+        r.rotation.z = Math.atan2(y2 - y1, -(x2 - x1)); // plan x mirrors to world
+        r.freezeWorldMatrix();
+      }
+      railRun(4.95, 0.95, 3.3, 2.35, 10.28);
+      railRun(3.3, 2.45, 4.95, 3.85, 10.12);
+      [[4.9, 0.5], [4.1, 0.95], [3.35, 1.4]].forEach(function (p) {
+        fbox("railPost", 0.045, 0.95, 0.045, p[0], p[1] + 0.45, 10.28, MAT.woodDark);
+      });
+      [[3.35, 2.0], [4.1, 2.45], [4.9, 2.9]].forEach(function (p) {
+        fbox("railPost", 0.045, 0.95, 0.045, p[0], p[1] + 0.45, 10.12, MAT.woodDark);
+      });
+    })();
     // bath: tub, washer, sink, wc
     fbox("tubOuter", 1.75, 0.58, 0.82, 3.05, 0.29, 11.95, MAT.ceramic);
     fbox("tubWater", 1.58, 0.04, 0.66, 3.05, 0.52, 11.95, mat("bathWater", 0.35, 0.5, 0.55));
@@ -2558,20 +2618,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       fcyl("speakerDustCap", 0.09, 0.05, 12.345, 1.13, z, MAT.black, 0, Math.PI / 2);
       fcyl("speakerTweeter", 0.085, 0.04, 12.365, 1.38, z, MAT.speakerCone, 0, Math.PI / 2);
     });
-    // entrance: staircase (11 steps to a landing + closed door; 2F
-    // itself is still undecided in the plan), shoe shelf
-    for (var si = 0; si < 11; si++) {
-      var sh = (si + 1) * 0.273;
-      fbox("stairStep", 1.0, sh, 0.27, 6.05, sh / 2, 14.56 - si * 0.27, MAT.woodMid);
-    }
-    fbox("stairLanding", 1.0, 0.12, 0.62, 6.05, 2.94, 11.72, MAT.woodMid);
-    fbox("stairDoor", 0.85, 1.7, 0.06, 6.05, 2.15, 11.44, MAT.doorLeaf);
-    var rail = fbox("stairRail", 0.05, 0.05, 3.6, 6.52, 2.35, 13.1, MAT.woodDark);
-    rail.unfreezeWorldMatrix();
-    rail.rotation.x = Math.atan2(3.0, 2.97); rail.freezeWorldMatrix();
-    [14.4, 13.4, 12.4].forEach(function (z, i2) {
-      fbox("railPost", 0.045, 0.95, 0.045, 6.52, 0.75 + i2 * 0.92, z, MAT.woodDark);
-    });
+    // v5.12 (Shoma 2026-12-14): the entrance staircase is gone --
+    // it stood in front of the bath door and nobody could get in.
+    // The stair moved to the old study as a switchback (below).
+    // shoe shelf
     fbox("shoeShelf", 0.34, 0.95, 1.1, 8.32, 0.475, 14.2, MAT.woodMid);
     [0.28, 0.58, 0.88].forEach(function (yy) {
       fbox("shoeBoard", 0.36, 0.04, 1.12, 8.32, yy, 14.2, MAT.woodDark);
@@ -2757,7 +2807,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { x: 11.8, z: 7.4, r: 0.34 },    // lounge chair (pushable)
     { x: 6.4, z: 7.35, r: 0.34 },    // arm chair (pushable)
     { x: 6.9, z: 10.85, r: 0.65 },   // sofa (living south wall)
-    { x: 3.6, z: 9.4, r: 0.7 },      // bookshelf (study)
     { x: 12.6, z: 12.0, r: 0.3 },    // lpg tank (kitchen)
     { x: 2.75, z: 8.45, r: 0.42 },   // cardboard boxes (secret room)
     { x: 21.6, z: 11.3, r: 0.45 }    // ladder (atelier)
@@ -3097,22 +3146,89 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     labRoot.setEnabled(false);
     buildLabUI();
   }
+  // v5.12 (Shoma): old-Windows (95) window chrome. The v5.11
+  // light panel covered most of the world and overlapped the lab
+  // buttons; panels are now small draggable windows with a navy
+  // title bar, minimize/maximize/close, and the world stays
+  // visible around them. All styling is CSS (index.html .win95-*)
+  // -- no image assets.
+  function win95Window(id, title, icon) {
+    var root = document.createElement("div");
+    root.id = id; root.className = "win95-window";
+    var bar = document.createElement("div");
+    bar.className = "win95-titlebar";
+    var t = document.createElement("span");
+    t.className = "win95-title";
+    t.textContent = (icon ? icon + " " : "") + title;
+    bar.appendChild(t);
+    var btns = {};
+    [["min", "\u2013", "最小化"], ["max", "\u25a1", "最大化"],
+     ["close", "\u00d7", "閉じる"]].forEach(function (p) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "win95-tbtn";
+      b.textContent = p[1]; b.setAttribute("aria-label", p[2]);
+      bar.appendChild(b); btns[p[0]] = b;
+    });
+    var body = document.createElement("div");
+    body.className = "win95-body";
+    root.appendChild(bar); root.appendChild(body);
+    // drag by the title bar (touch + mouse), clamped to the wrap
+    bar.addEventListener("pointerdown", function (e) {
+      if (e.target !== bar && e.target !== t) return;
+      e.preventDefault(); e.stopPropagation();
+      var r = root.getBoundingClientRect();
+      var wr = wrap.getBoundingClientRect();
+      var dx = e.clientX - r.left, dy = e.clientY - r.top;
+      root.style.right = "auto";
+      root.style.left = (r.left - wr.left) + "px";
+      root.style.top = (r.top - wr.top) + "px";
+      function mv(ev) {
+        var x = ev.clientX - wr.left - dx, y = ev.clientY - wr.top - dy;
+        x = Math.max(-r.width + 56, Math.min(wr.width - 56, x));
+        y = Math.max(0, Math.min(wr.height - 28, y));
+        root.style.left = x + "px"; root.style.top = y + "px";
+      }
+      function up() {
+        document.removeEventListener("pointermove", mv);
+        document.removeEventListener("pointerup", up);
+        document.removeEventListener("pointercancel", up);
+      }
+      document.addEventListener("pointermove", mv);
+      document.addEventListener("pointerup", up);
+      document.addEventListener("pointercancel", up);
+    });
+    var minimized = false;
+    btns.min.addEventListener("click", function () {
+      minimized = !minimized;
+      body.style.display = minimized ? "none" : "";
+      root.classList.toggle("win95-min", minimized);
+    });
+    var maximized = false, savedW = "";
+    btns.max.addEventListener("click", function () {
+      maximized = !maximized;
+      if (maximized) { savedW = root.style.width; root.style.width = "min(320px,92%)"; }
+      else root.style.width = savedW;
+      root.classList.toggle("win95-max", maximized);
+    });
+    return { root: root, body: body, btns: btns,
+      isMinimized: function () { return minimized; } };
+  }
   function buildLabUI() {
     if (labUI) return;
-    var root = document.createElement("div");
-    root.id = "hvLabUI";
-    root.style.cssText = "position:absolute;left:8px;top:8px;z-index:6;" +
-      "display:none;flex-direction:column;gap:6px;" +
-      "-webkit-touch-callout:none;user-select:none;";
+    var win = win95Window("hvLabUI", "実験場 - 操作", "\u2697");
+    var root = win.root;
+    root.style.cssText = "position:absolute;left:6px;top:6px;z-index:6;" +
+      "width:164px;display:none;";
+    win.btns.close.addEventListener("click", function () { leaveLab(); });
+    var grid = document.createElement("div");
+    grid.className = "win95-grid";
+    win.body.appendChild(grid);
     function btn(label, fn) {
       var b = document.createElement("button");
       b.type = "button"; b.textContent = label;
-      b.style.cssText = "padding:8px 12px;border-radius:999px;" +
-        "border:1px solid var(--border,#8884);background:var(--card);" +
-        "color:var(--text);font-size:13px;font-weight:700;" +
-        "-webkit-touch-callout:none;user-select:none;touch-action:manipulation;";
+      b.className = "win95-btn";
       b.addEventListener("click", fn);
-      root.appendChild(b); return b;
+      grid.appendChild(b); return b;
     }
     btn("読書を開始", function () { labRead(); });
     btn("ドロップキック", function () { labDropKick(); });
@@ -3125,7 +3241,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       labState.atmoForce = !labState.atmoForce;
       atmoBtn.textContent = labState.atmoForce ? "霧・煙を止める" : "霧・煙を出す";
     });
-    btn("家へ戻る", function () { leaveLab(); });
+    var homeBtn = btn("家へ戻る", function () { leaveLab(); });
+    homeBtn.style.gridColumn = "1 / -1";
     wrap.appendChild(root);
     labUI = root;
   }
@@ -3133,7 +3250,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     buildLab();
     labState.active = true;
     labRoot.setEnabled(true);
-    if (labUI) labUI.style.display = "flex";
+    if (labUI) labUI.style.display = "block";
     camMode = "free";
     releaseSurveilCam();
     if (labLightGen) labLightGen.getShadowMap().refreshRate = 2;
@@ -3238,7 +3355,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var d = rainDrops[i];
       d.y -= d.v * dt * (0.7 + inten * 0.5);
       d.x += rainGust * dt * 0.55;
-      if (d.y < 0) {
+      // v5.12: rain hits the (invisible) roof and respawns --
+      // it never falls inside a room
+      var roofY = (d.x > 2 && d.x < 13 && d.z > 2 && d.z < 15) ? 3.05
+        : (d.x >= 13 && d.x < 16 && d.z > 9.8 && d.z < 11.2) ? 3.05
+        : (d.x >= 16 && d.x < 22 && d.z > 3 && d.z < 15) ? 3.65 : 0;
+      if (d.y < roofY) {
         d.y = 7 + Math.random() * 4;
         d.x = -2 + Math.random() * 42;
         d.z = -2 + Math.random() * 38;
@@ -3297,46 +3419,44 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var lightPanel = null, lightPanelOpen = false;
   function buildLightPanel() {
     if (lightPanel) return;
-    var root = document.createElement("div");
-    root.id = "hvLightPanel";
-    root.style.cssText = "position:absolute;right:8px;top:8px;z-index:7;" +
-      "width:min(248px,72vw);display:none;flex-direction:column;gap:4px;" +
-      "padding:12px 14px;border-radius:16px;background:var(--card);" +
-      "border:1px solid var(--border,#8884);color:var(--text);" +
-      "box-shadow:0 8px 28px rgba(0,0,0,.28);" +
-      "-webkit-touch-callout:none;user-select:none;";
+    var win = win95Window("hvLightPanel", "光の調整", "\u2600");
+    var root = win.root;
+    root.style.cssText = "position:absolute;right:6px;top:6px;z-index:7;" +
+      "width:min(192px,53vw);display:none;";
+    win.btns.close.addEventListener("click", function () {
+      setLightPanel(false);
+    });
+    var bodyEl = win.body;
+    var menu = document.createElement("div");
+    menu.className = "win95-menubar";
+    menu.innerHTML = "<span><u>フ</u>ァイル</span><span><u>表</u>示</span>" +
+      "<span><u>ヘ</u>ルプ</span>";
+    bodyEl.appendChild(menu);
     function row(label) {
       var d = document.createElement("div");
       d.style.cssText = "display:flex;justify-content:space-between;" +
-        "align-items:baseline;font-size:13px;font-weight:700;margin-top:8px;";
+        "align-items:baseline;font-size:12.5px;margin-top:7px;";
       var a = document.createElement("span"); a.textContent = label;
       var b = document.createElement("span");
-      b.style.cssText = "color:var(--muted);font-weight:600;";
-      d.appendChild(a); d.appendChild(b); root.appendChild(d);
+      b.className = "win95-val";
+      d.appendChild(a); d.appendChild(b); bodyEl.appendChild(d);
       return b;
     }
     function slider(min, max, step, fn) {
       var s = document.createElement("input");
       s.type = "range"; s.min = min; s.max = max; s.step = step;
-      s.style.cssText = "width:100%;accent-color:var(--accent);margin:2px 0 0;";
+      s.className = "win95-range";
       s.addEventListener("input", function () { fn(+s.value); });
-      root.appendChild(s); return s;
+      bodyEl.appendChild(s); return s;
     }
     function toggle(label, fn) {
       var b = document.createElement("button");
       b.type = "button";
-      b.style.cssText = "margin-top:8px;padding:8px 10px;border-radius:999px;" +
-        "border:1px solid var(--border,#8884);background:transparent;" +
-        "color:var(--text);font-size:13px;font-weight:700;width:100%;" +
-        "-webkit-touch-callout:none;user-select:none;touch-action:manipulation;";
+      b.className = "win95-btn win95-wide";
       b.addEventListener("click", fn);
-      root.appendChild(b);
+      bodyEl.appendChild(b);
       b._label = label; return b;
     }
-    var title = document.createElement("div");
-    title.textContent = "光の調整";
-    title.style.cssText = "font-size:15px;font-weight:800;";
-    root.appendChild(title);
     var vLevel = row("明るさ");
     var sLevel = slider(0, 200, 5, function (v) {
       window.HVWorld.setLightAdjust({ level: v / 100 });
@@ -3379,7 +3499,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       window.HVWorld.setVertexSnap({ on: true, strength: 0.35 });
       refreshLightPanel();
     });
-    toggle("閉じる", function () { setLightPanel(false); });
     root._ui = { sLevel: sLevel, vLevel: vLevel, sTemp: sTemp,
       vTemp: vTemp, sShadow: sShadow, vShadow: vShadow,
       bBloom: bBloom, bVertex: bVertex, sVertex: sVertex,
@@ -3409,7 +3528,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function setLightPanel(open) {
     buildLightPanel();
     lightPanelOpen = !!open;
-    lightPanel.style.display = lightPanelOpen ? "flex" : "none";
+    lightPanel.style.display = lightPanelOpen ? "block" : "none";
     if (lightPanelOpen) refreshLightPanel();
     syncButtons();
     return lightPanelOpen;
@@ -3502,7 +3621,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ["armchair", 0.97, 6.4, 7.35, -2.6, 0],
         ["sofa", 1.81, 6.9, 10.85, Math.PI, 0],
         ["ottoman", 0.88, 6.9, 9.7, 0.15, 0],
-        ["bookshelf", 1.37, 3.6, 9.4, 0, 0],
         ["lpg", 0.41, 12.6, 12.0, 0.4, 0],
         ["cardboard", 0.52, 2.75, 8.45, 0.3, 0],
         ["ladder", 0.96, 21.6, 11.3, Math.PI / 2, 0]
@@ -5484,7 +5602,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // book, carry it to the living sofa, sit and read flipping
   // pages, then return it to the shelf. Mixamo has no reading
   // clip, so the pose is hand-keyed on the bone rig.
-  var SHELF_FRONT = { x: 4.62, z: 9.4 };
+  var SHELF_FRONT = { x: 5.9, z: 8.0 }; // v5.12: secret bookshelf door, living side
   var SOFA_FRONT = { x: 6.9, z: 9.92 };
   var SOFA_SEAT = { x: 6.9, z: 10.52 };
   function startReading(now) {
@@ -9510,8 +9628,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // stays inside the room, radius/beta stay in a range where the
   // camera cannot go under the floor or inside a wall.
   function sanitizeCamera() {
-    camera.target.x = Math.max(-22, Math.min(12, camera.target.x));
-    camera.target.z = Math.max(-8, Math.min(8, camera.target.z));
+    // v5.12 root fix (Shoma: camera range was fixed around the
+    // house and could not reach the lab): the old target clamp
+    // (x -22..12, z -8..8) predates the lab. The lab centre is
+    // world (-1, 20), so every frame sanitizeCamera dragged the
+    // target back to z=8 -- goLab and free panning alike could
+    // never stay at the lab. Bounds now cover house, camp and
+    // lab (plan x -5..41, z -5..37) with margin, while still
+    // keeping the target from being panned into the void.
+    camera.target.x = Math.max(-28, Math.min(18, camera.target.x));
+    camera.target.z = Math.max(-14, Math.min(28, camera.target.z));
     camera.target.y = Math.max(0.15, Math.min(2.6, camera.target.y));
     camera.radius = Math.max(0.9, Math.min(55, camera.radius));
     camera.beta = Math.max(0.18, Math.min(1.45, camera.beta)); // 1.45: wall-collision clamp needs near-horizontal beta
@@ -9729,7 +9855,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // looks, real size (~0.41m housing), each casting shadows.
   // The five differ slightly in tint/roughness so they do not
   // read as copies. Lazy payload hv-cctv-b64.js.
-  var cctvState = { loaded: 0, error: null, mounts: [] };
+  var cctvState = { loaded: 0, error: null, mounts: [], roots: [] };
   (function loadCctvModels() {
     var getB64 = window.HV_CCTV_B64 ? Promise.resolve(window.HV_CCTV_B64)
       : fetch("hv-cctv-b64.js?v=511").then(function (r) {
@@ -9786,9 +9912,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             m.material;
         });
         root.computeWorldMatrix(true);
-        root.getChildMeshes().forEach(function (m) {
-          m.freezeWorldMatrix();
-        });
+        // not frozen: the body pans with the surveillance view
+        cctvState.roots[idx] = { root: root, pitch: pitch,
+          mount: mount, sc: SC };
         // verify lens direction numerically for the state report
         var lensWorld = root.position.add(lensOff);
         cctvState.mounts.push({ name: c.name,
@@ -9805,16 +9931,90 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   })();
   var surveilLocked = false;
+  // ---- surveillance pan (v5.12, Shoma 2026-12-14): ONE mode.
+  // The fixed ceiling-corner camera slowly pans left/right on a
+  // regular period by itself; sliding a finger on the picture
+  // turns it by hand in the same mode (no mode switch). After a
+  // slide it holds still a few seconds, then resumes panning
+  // around the direction the finger left it in. The physical
+  // CCTV body yaws with the view.
+  var SURVEIL_PAN_AMP = 0.45;      // ~26 degrees each way
+  var SURVEIL_PAN_PERIOD = 14;     // seconds, full left-right cycle
+  var SURVEIL_PAN_LIMIT = 0.75;    // hand-turn limit from mount centre
+  var surveilPan = SURVEIL.map(function () {
+    return { center: 0, offset: 0, t: 0, pauseUntil: 0, dragging: false };
+  });
+  var surveilLastNow = 0;
+  function surveilPanState() {
+    return surveilPan[surveilIdx % SURVEIL.length];
+  }
+  (function surveilDrag() {
+    var lastX = 0, active = false;
+    canvas.addEventListener("pointerdown", function (e) {
+      if (camMode !== "surveil") return;
+      active = true; lastX = e.clientX;
+      surveilPanState().dragging = true;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault();
+    });
+    canvas.addEventListener("pointermove", function (e) {
+      if (!active || camMode !== "surveil") return;
+      var st = surveilPanState();
+      var dx = e.clientX - lastX; lastX = e.clientX;
+      // same grab-and-turn feel as the free camera (Shoma
+      // 2026-12-14): slide right = look left, ~0.25 deg per px
+      st.offset = Math.max(-SURVEIL_PAN_LIMIT,
+        Math.min(SURVEIL_PAN_LIMIT, st.offset - dx * 0.0044));
+      e.preventDefault();
+    });
+    function endDrag() {
+      if (!active) return;
+      active = false;
+      var st = surveilPanState();
+      st.dragging = false;
+      st.center = st.offset;   // resume around where the finger left it
+      st.t = 0;                // sin(0)=0, so no jump on resume
+      st.pauseUntil = performance.now() + 4000; // hold, then pan again
+    }
+    canvas.addEventListener("pointerup", endDrag);
+    canvas.addEventListener("pointercancel", endDrag);
+  })();
   function applySurveilCam() {
     var c = SURVEIL[surveilIdx % SURVEIL.length];
+    var st = surveilPanState();
+    var now = performance.now();
+    var dt = surveilLastNow ? Math.min(0.1, (now - surveilLastNow) / 1000) : 0;
+    surveilLastNow = now;
+    if (!st.dragging && now >= st.pauseUntil) {
+      st.t += dt;
+      st.offset = st.center + SURVEIL_PAN_AMP *
+        Math.sin(2 * Math.PI * st.t / SURVEIL_PAN_PERIOD);
+    }
     var mx = OX - c.x, mz = c.z - OZ;          // mount, world
-    var lx = OX - c.tx, lz = c.tz - OZ;        // look point, world
-    camera.target.set(lx, c.ty, lz);
-    var dx = mx - lx, dy = c.y - c.ty, dz = mz - lz;
-    camera.radius = Math.hypot(dx, dy, dz);
-    camera.beta = Math.acos(Math.max(-1, Math.min(1, dy / camera.radius)));
+    var lx = OX - c.tx, lz = c.tz - OZ;        // base look point, world
+    var bx = lx - mx, by = c.ty - c.y, bz = lz - mz;
+    var dist = Math.hypot(bx, by, bz);
+    var yaw = Math.atan2(bx, bz) + st.offset;
+    var pitch = Math.asin(Math.max(-1, Math.min(1, -by / dist)));
+    var fx = Math.sin(yaw) * Math.cos(pitch);
+    var fy = -Math.sin(pitch);
+    var fz = Math.cos(yaw) * Math.cos(pitch);
+    var tx2 = mx + fx * dist, ty2 = c.y + fy * dist, tz2 = mz + fz * dist;
+    camera.target.set(tx2, ty2, tz2);
+    var dx = mx - tx2, dy = c.y - ty2, dz = mz - tz2;
+    camera.radius = dist;
+    camera.beta = Math.acos(Math.max(-1, Math.min(1, dy / dist)));
     camera.alpha = Math.atan2(dz, dx);
     camera.fov = 0.92; // fixed surveillance lens; aspect untouched
+    // physical body follows the pan
+    var body = cctvState.roots[surveilIdx % SURVEIL.length];
+    if (body) {
+      body.root.rotation.set(body.pitch, yaw, 0);
+      var lensLocal = new Vector3(0, 0.21 * body.sc, 0.45 * body.sc);
+      var q = Quaternion.FromEulerAngles(body.pitch, yaw, 0);
+      var lensOff = lensLocal.applyRotationQuaternion(q);
+      body.root.position.copyFrom(body.mount.subtract(lensOff));
+    }
     if (!surveilLocked) {
       surveilLocked = true;
       try { camera.detachControl(canvas); }
@@ -10172,6 +10372,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           count: SURVEIL.length,
           mode: camMode === "surveil"
             ? (surveilIsIR() ? "ir" : "analog") : null,
+          panDeg: +(surveilPanState().offset * 180 / Math.PI).toFixed(1),
+          panCenterDeg: +(surveilPanState().center * 180 / Math.PI).toFixed(1),
+          panPaused: performance.now() < surveilPanState().pauseUntil ||
+            surveilPanState().dragging,
           mount: (function () {
             var c = SURVEIL[surveilIdx % SURVEIL.length];
             return { x: c.x, y: c.y, z: c.z,
@@ -10860,13 +11064,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     bar.innerHTML = "";
     bar.style.flexWrap = "nowrap";
     var btnStyle =
-      "flex:1 1 0;min-width:0;height:38px;padding:2px;border-radius:10px;" +
-      "border:1px solid var(--border,#8884);background:var(--card);color:var(--text);" +
-      "display:flex;align-items:center;justify-content:center;" +
-      "-webkit-touch-callout:none;user-select:none;touch-action:manipulation;";
+      "flex:1 1 0;min-width:0;height:36px;padding:2px;" +
+      "display:flex;align-items:center;justify-content:center;";
     function mkBtn(label, fn, icon) {
       var b = document.createElement("button");
-      b.type = "button"; b.className = "hv-kenney-btn"; b.style.cssText = btnStyle;
+      b.type = "button"; b.className = "hv-kenney-btn win95-btn"; b.style.cssText = btnStyle;
       if (icon) b.innerHTML = icon; else b.textContent = label;
       if (label) { b.setAttribute("aria-label", label); b.title = label; }
       b.addEventListener("click", fn); bar.appendChild(b); return b;
