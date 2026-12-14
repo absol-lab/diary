@@ -1,10 +1,10 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). SimCity (取手駅東口). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 (function(){
   var st=document.createElement('style');
-  st.textContent="#navCity{position:relative;display:inline-flex;align-items:center;justify-content:center;width:33px;height:30px;padding:0;flex:none;background:var(--win-face);color:var(--win-ink);border-radius:0;border:2px solid;border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);box-shadow:inset 2px 2px 0 var(--win-hi),inset -2px -2px 0 var(--win-shadow);-webkit-touch-callout:none;user-select:none}\n#navCity:active{border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);box-shadow:inset 2px 2px 0 var(--win-shadow)}\n#simCity{position:fixed;inset:0;z-index:120;display:none;flex-direction:column;background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-close{flex:none;width:30px;height:26px;font-size:16px;line-height:1;background:var(--win-face,#c0c0c0);color:#111;border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-main{flex:1;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:repeating-conic-gradient(#d8d8d8 0% 25%,#b8b8b8 0% 50%) 0 0/4px 4px}\n#simCity .sc-stage{flex:1;position:relative;min-width:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.35;min-height:30px}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n";
+  st.textContent="#navCity{position:relative;display:inline-flex;align-items:center;justify-content:center;width:33px;height:30px;padding:0;flex:none;background:var(--win-face);color:var(--win-ink);border-radius:0;border:2px solid;border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);box-shadow:inset 2px 2px 0 var(--win-hi),inset -2px -2px 0 var(--win-shadow);-webkit-touch-callout:none;user-select:none}\n#navCity:active{border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);box-shadow:inset 2px 2px 0 var(--win-shadow)}\n#simCity{position:fixed;inset:0;z-index:120;display:none;flex-direction:column;background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-close{flex:none;width:30px;height:26px;font-size:16px;line-height:1;background:var(--win-face,#c0c0c0);color:#111;border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-main{flex:1;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:repeating-conic-gradient(#d8d8d8 0% 25%,#b8b8b8 0% 50%) 0 0/4px 4px}\n#simCity .sc-stage{flex:1;position:relative;min-width:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}\n#simCity #scLabels{z-index:2;pointer-events:none}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.35;min-height:30px}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n";
   document.head.appendChild(st);
   var wrap=document.createElement('div');
-  wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"SimCity 取手駅東口\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">取手駅東口 - SimCity</span><button type=\"button\" class=\"sc-close\" id=\"scClose\" aria-label=\"閉じる\">×</button></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。ドラッグで移動、タップで区画指定、建物をタップで中へ\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
+  wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"SimCity 取手駅東口\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">取手駅東口 - SimCity</span><button type=\"button\" class=\"sc-close\" id=\"scClose\" aria-label=\"閉じる\">×</button></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。ドラッグで移動、タップで区画指定、建物をタップで中へ\"></canvas>\n      <canvas id=\"scLabels\" aria-hidden=\"true\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
   document.body.appendChild(wrap.firstElementChild);
 })();
 (function(){
@@ -14,6 +14,8 @@ var root=document.getElementById("simCity"),canvas=document.getElementById("scCa
     stage=document.getElementById("scStage"),statusEl=document.getElementById("scStatus"),
     msgEl=document.getElementById("scMsg"),toolsEl=document.getElementById("scTools");
 var ctx=canvas.getContext("2d");
+var labelCanvas=document.getElementById("scLabels"),lctx=labelCanvas.getContext("2d");
+var pendingLabels=[],viewW=0,viewH=0;
 var tiles=[],funds=2000,year=2026,month=4,tool="R",speed=1,msg="";
 var cam={ox:0,oy:0,zoom:0.72},sel=null,interior=null,raf=0,lastT=0,tickAcc=0;
 var cars=[],trainY=-8,trainWait=2,demand={R:40,C:20,I:10};
@@ -351,13 +353,29 @@ function drawDolphin(x,y){
  if(cam.zoom>0.72)drawLabel(x+0.5,y+0.5,52,"シュプリンゲン");
 }
 function drawLabel(x,y,z,text){
+ // Labels are collected and drawn last, on their own layer: the city canvas
+ // is rendered at 0.62x for chunky pixels, which crushed 13px label text to
+ // ~8 backing pixels and made names unreadable (Shoma 2026-12-14 20:37).
+ // The label layer is 1x, so DotGothic16 at 14px stays barely-readable
+ // rough -- readable, but not clean. Drawing last also stops buildings in
+ // front from clipping the name plates.
  var p=proj(x,y,z);
- ctx.font=Math.max(10,13*cam.zoom)+"px DotGothic16,sans-serif";
- var w=ctx.measureText(text).width+8;
- ctx.fillStyle="rgba(16,20,28,.78)";
- ctx.fillRect(p[0]-w/2,p[1]-9,w,17);
- ctx.fillStyle="#f2ead8";ctx.textAlign="center";ctx.textBaseline="middle";
- ctx.fillText(text,p[0],p[1]);
+ pendingLabels.push({x:p[0],y:p[1],text:text});
+}
+function drawLabels(){
+ lctx.clearRect(0,0,viewW,viewH);
+ if(!pendingLabels.length)return;
+ lctx.font="14px DotGothic16,sans-serif";
+ lctx.textAlign="center";lctx.textBaseline="middle";
+ pendingLabels.forEach(function(L){
+  var w=Math.ceil(lctx.measureText(L.text).width)+10,h=19;
+  var x=Math.round(Math.max(2,Math.min(viewW-w-2,L.x-w/2)));
+  var y=Math.round(Math.max(2,Math.min(viewH-h-2,L.y-h/2)));
+  lctx.fillStyle="rgba(16,20,28,.82)";
+  lctx.fillRect(x,y,w,h);
+  lctx.fillStyle="#f2ead8";
+  lctx.fillText(L.text,x+w/2,y+h/2+0.5);
+ });
 }
 function drawTile(x,y){
  var a=tile(x,y),z=cam.zoom;
@@ -599,6 +617,10 @@ function resize(){
  canvas.width=Math.max(160,Math.round(r.width*scale));
  canvas.height=Math.max(160,Math.round(r.height*scale));
  ctx.setTransform(canvas.width/r.width,0,0,canvas.height/r.height,0,0);
+ viewW=r.width;viewH=r.height;
+ labelCanvas.width=Math.max(160,Math.round(r.width));
+ labelCanvas.height=Math.max(160,Math.round(r.height));
+ lctx.setTransform(labelCanvas.width/r.width,0,0,labelCanvas.height/r.height,0,0);
 }
 function frame(now){
  if(!root.classList.contains("open"))return;
@@ -608,7 +630,8 @@ function frame(now){
   tickAcc+=dt*(speed===2?2.6:1);
   if(tickAcc>1.25){tickAcc=0;tickMonth();}
  }
- if(interior)drawInterior();else drawCity(dt);
+ pendingLabels=[];
+ if(interior){drawInterior();drawLabels();}else{drawCity(dt);drawLabels();}
  raf=requestAnimationFrame(frame);
 }
 function centerCam(){
