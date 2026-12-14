@@ -9,7 +9,7 @@
 })();
 (function(){
 "use strict";
-var W=28,H=22,KEY="hvSimCityToride4",OLDKEYS=["hvSimCityToride3","hvSimCityToride2","hvSimCityToride1"];
+var W=28,H=22,KEY="hvSimCityToride5",OLDKEYS=["hvSimCityToride4","hvSimCityToride3","hvSimCityToride2","hvSimCityToride1"];
 var root=document.getElementById("simCity"),canvas=document.getElementById("scCanvas"),
     stage=document.getElementById("scStage"),statusEl=document.getElementById("scStatus"),
     msgEl=document.getElementById("scMsg"),toolsEl=document.getElementById("scTools");
@@ -87,12 +87,17 @@ function baseMap(){
  build(4,10,"C",2,"temple","長禅寺");
  // 常陽銀行: south-east of the rotary, on the way to the temple
  build(5,8,"C",3,"bank","常陽銀行 取手支店");
- // 大師通り small old shops + izakaya along the narrow street
- build(7,7,"C",2,"conveni","コンビニ（東口ロータリー前）");
- build(7,9,"C",2,"izakaya","居酒屋 さつま本店");
- build(7,10,"C",1,null,"居酒屋");build(7,11,"C",2,null,"食堂");
- build(7,12,"C",2,"matsuya","松屋・松のや");
- build(9,8,"C",1,null,"商店");build(9,10,"C",2,null,"食堂");
+ // 駅前ロータリー東側の店並び (v5.30): ローソンは東口バスターミナル前、
+ // 松屋・松のや／日高屋／バーミヤンは同じ取手プラザ(取手3-1-2)側に並ぶ。
+ // その南の大師通り沿いに、長禅寺下の飲食店街(さつま本店ほか)が続く。
+ build(7,7,"C",2,"conveni","ローソン 取手駅東口バスターミナル");
+ build(7,8,"C",2,"matsuya","松屋・松のや 取手店");
+ build(7,9,"C",2,"hidakaya","日高屋 取手東口店");
+ build(7,10,"C",2,"bamiyan","バーミヤン 取手駅東口店");
+ build(7,11,"C",2,"izakaya","居酒屋 さつま本店");
+ build(7,12,"C",1,"mosh","MOSH＆TACOS");
+ build(9,8,"C",1,"shinroku","新六");
+ build(9,10,"C",2,null,"食堂");
  build(9,12,"C",1,null,"商店");
  // 井野団地: 5-storey UR slabs at the real projected distance (no compression)
  for(x=21;x<25;x++){build(x,1,"R",5,"danchi","井野団地 "+(x-20)+"号棟");
@@ -131,11 +136,29 @@ function load(){
   /* layout fix (v5.25/v5.26/v5.29): keep the grown city (funds/date/buildings) on the new
      plan-projected map; fixed landmarks/roads/river take their real places. */
   baseMap();
+  var displaced=[];
   old.tiles.forEach(function(a,i){
-   var t=tiles[i];if(!t||t.fixed||t.t!=="grass"||t.b)return;
+   var t=tiles[i];if(!t)return;
+   if(t.fixed||t.t!=="grass"||t.b){
+    // v5.30: a grown building may sit where the detailed station front
+    // now is; keep it by moving it to the nearest empty lot, not deleting.
+    if(a[2]&&!a[2][3])displaced.push(a);
+    return;
+   }
    if(a[2]&&!a[2][3]){t.zone=a[1]||a[2][0];
     t.b={kind:a[2][0],level:a[2][1],seed:a[2][2],special:null,name:a[2][4],grow:1};t.tree=0;}
    else if(a[1]&&!a[2]){t.zone=a[1];t.tree=0;}
+  });
+  displaced.forEach(function(a){
+   var best=null,bd=1e9;
+   tiles.forEach(function(t,i){
+    if(t.fixed||t.t!=="grass"||t.b||t.zone)return;
+    var d=Math.abs((i%W)-14)+Math.abs(Math.floor(i/W)-10);
+    if(d<bd){bd=d;best=t;}
+   });
+   if(best){best.zone=a[1]||a[2][0];
+    best.b={kind:a[2][0],level:a[2][1],seed:a[2][2],special:null,name:a[2][4],grow:1};
+    best.tree=0;}
   });
   funds=old.funds;year=old.year;month=old.month;save();return true;
  }
@@ -277,10 +300,40 @@ function shade(hex,f){
  r=Math.min(255,Math.round(r*f));g=Math.min(255,Math.round(g*f));b=Math.min(255,Math.round(b*f));
  return "rgb("+r+","+g+","+b+")";
 }
-function boxIso(x,y,w,d,h,colors,inset){
- var i=inset==null?0.10:inset;
- var A=proj(x+i,y+i,h),B=proj(x+w-i,y+i,h),C=proj(x+w-i,y+d-i,h),D=proj(x+i,y+d-i,h);
- var C0=proj(x+w-i,y+d-i,0),D0=proj(x+i,y+d-i,0),B0=proj(x+w-i,y+i,0);
+function clamp01(v){return Math.max(0,Math.min(1,v));}
+function smooth01(v){v=clamp01(v);return v*v*(3-2*v);}
+/* 地形の高低差 (v5.30, Shoma 2026-12-14 20:56「取手はもっと高低差がある」).
+   Toride is a town of slopes: the station/rotary sit in a cut, 雁耕坂 climbs
+   north-east to the 台宿 plateau, 芸大通り/さくら坂 rises gently east then
+   falls into a valley before the 井野団地 plateau, 長禅寺 stands on its own
+   wooded hill south-east of the station, and the land drops south to the
+   利根川 floodplain and levee. Values are visual metres on the same
+   uncompressed 50m grid -- no distance compression, no omission. */
+function elevAt(x,y){
+ if(y>=19.5)return -5;                 // 利根川 water
+ if(y>=18.5)return 13;                 // 利根川堤防 crown
+ if(x<2.25&&y<15)return 11;            // 常磐線 cutting / station level
+ var e=9;
+ e+=smooth01((11-y)/11)*13;            // rises to the northern plateau
+ e+=smooth01((x-7)/15)*8;              // rises east toward 井野台
+ e+=smooth01((x-13)/8)*smooth01((8-y)/8)*13; // 井野団地 plateau (NE, high)
+ e-=smooth01((x-10)/5)*(1-smooth01((x-17)/5))*smooth01((y-5)/6)*5; // valley dip
+ // 長禅寺の丘: isolated wooded hill, steep sides, flat-ish top
+ var dx=(x-4.6)/2.3,dy=(y-10.6)/2.0;
+ e+=21*Math.exp(-(dx*dx+dy*dy));
+ // 雁耕坂 ridge climbing NE from the rotary to 取手一高/台宿
+ var gx=(x-5.6)/2.6,gy=(y-1.8)/2.4;
+ e+=10*Math.exp(-(gx*gx+gy*gy));
+ // さくら坂: gentle rise along 芸大通り heading east-south-east
+ e+=smooth01((x-7)/9)*smooth01((y-5)/7)*6;
+ // southern fall toward the river plain
+ e-=smooth01((y-13)/6)*9;
+ return e;
+}
+function boxIso(x,y,w,d,h,colors,inset,baseZ){
+ var i=inset==null?0.10:inset,bz=baseZ||0;
+ var A=proj(x+i,y+i,bz+h),B=proj(x+w-i,y+i,bz+h),C=proj(x+w-i,y+d-i,bz+h),D=proj(x+i,y+d-i,bz+h);
+ var C0=proj(x+w-i,y+d-i,bz),D0=proj(x+i,y+d-i,bz),B0=proj(x+w-i,y+i,bz);
  poly([D,C,C0,D0],colors[0]);       // south face
  poly([B,C,C0,B0],colors[1]);       // east face
  poly([A,B,C,D],colors[2]);         // roof
@@ -299,7 +352,7 @@ function windowsOn(faceP,faceQ,h,rows,cols,litSeed){
  }
 }
 function drawTree(x,y,kind,s){
- var p=proj(x+0.5,y+0.5,0);s=(s||1)*cam.zoom;
+ var p=proj(x+0.5,y+0.5,elevAt(x+0.5,y+0.5));s=(s||1)*cam.zoom;
  ctx.fillStyle="#5a4030";ctx.fillRect(p[0]-1.5*s,p[1]-10*s,3*s,10*s);
  var cols=kind===2?["#e8a7bf","#d97fa5","#f2c4d4"]:["#2e6b34","#3d8544","#57a05a"];
  [[0,-20,13],[-8,-14,9],[8,-14,9],[0,-27,9]].forEach(function(o,i){
@@ -324,8 +377,9 @@ function drawBuilding(x,y,a){
  if(b.special==="dolphin"){drawDolphin(x,y);return;}
  var h=baseH*(0.9+((s>>4)%20)/100)*grow;
  var inset=b.special==="danchi"||b.special==="station"?0.03:0.13;
- var f=boxIso(x,y,1,1,h,[shade(pal[0],1),shade(pal[1],1),shade(pal[2],1)],inset);
- var D0=proj(x+inset,y+1-inset,0),C0=proj(x+1-inset,y+1-inset,0),B0=proj(x+1-inset,y+inset,0);
+ var bz=elevAt(x+0.5,y+0.5);
+ var f=boxIso(x,y,1,1,h,[shade(pal[0],1),shade(pal[1],1),shade(pal[2],1)],inset,bz);
+ var D0=proj(x+inset,y+1-inset,bz),C0=proj(x+1-inset,y+1-inset,bz),B0=proj(x+1-inset,y+inset,bz);
  var rows=Math.max(1,Math.round(h/15)),cols=b.special==="danchi"?4:3;
  if(grow>0.55){
   windowsOn(D0,C0,h*z,rows,cols,s);
@@ -333,7 +387,7 @@ function drawBuilding(x,y,a){
  }
  if(b.kind==="R"&&b.level<=2&&!b.special){
   // gable roof
-  var ridge1=proj(x+0.13,y+0.5,h+9*grow),ridge2=proj(x+0.87,y+0.5,h+9*grow);
+  var ridge1=proj(x+0.13,y+0.5,bz+h+9*grow),ridge2=proj(x+0.87,y+0.5,bz+h+9*grow);
   poly([f.D,f.C,ridge2,ridge1],shade(pal[2],0.82));
   poly([f.B,f.C,ridge2],shade(pal[2],1.05));
  }
@@ -347,14 +401,14 @@ function drawBuilding(x,y,a){
  }
  if(b.kind==="C"&&grow>0.7){
   // awning + sign board on south face
-  var aw1=proj(x+0.08,y+0.98,13*grow),aw2=proj(x+0.92,y+0.98,13*grow),
-      aw3=proj(x+0.92,y+0.82,17*grow),aw4=proj(x+0.08,y+0.82,17*grow);
-  poly([aw1,aw2,aw3,aw4],b.special==="izakaya"?"#8a2e2e":
-    b.special==="conveni"?"#2e6fd8":"#3a6a4a");
+  var aw1=proj(x+0.08,y+0.98,bz+13*grow),aw2=proj(x+0.92,y+0.98,bz+13*grow),
+      aw3=proj(x+0.92,y+0.82,bz+17*grow),aw4=proj(x+0.08,y+0.82,bz+17*grow);
+  poly([aw1,aw2,aw3,aw4],{izakaya:"#8a2e2e",conveni:"#2e6fd8",matsuya:"#e8b81c",
+    hidakaya:"#c0392b",bamiyan:"#e88aa0",shinroku:"#4a3a2a",mosh:"#2a6a6a"}[b.special]||"#3a6a4a");
  }
  if(b.kind==="I"&&grow>0.7){
   var ch=boxIso(x+0.68,y+0.15,0.18,0.18,h+18*grow,
-    ["#7a6a5a","#9a8a76","#5a4f42"],0.02);
+    ["#7a6a5a","#9a8a76","#5a4f42"],0.02,bz);
   ctx.fillStyle="rgba(230,230,230,.75)";
   var t=performance.now()/900;
   for(var i=0;i<3;i++){ctx.beginPath();
@@ -365,20 +419,21 @@ function drawBuilding(x,y,a){
   ctx.strokeStyle="#c8a24a";ctx.lineWidth=Math.max(1,1.5*z);
   [f.D,f.C,f.B].forEach(function(p){
    ctx.beginPath();ctx.moveTo(p[0],p[1]+h*z);ctx.lineTo(p[0],p[1]-8*z);ctx.stroke();});
-  var cp=proj(x+0.5,y+0.5,h+16*grow);
+  var cp=proj(x+0.5,y+0.5,bz+h+16*grow);
   ctx.beginPath();ctx.moveTo(cp[0]-16*z,cp[1]);ctx.lineTo(cp[0]+16*z,cp[1]);ctx.stroke();
  }
  if(b.special&&cam.zoom>0.72){
-  var label={station:"取手駅東口",danchi:"井野団地",izakaya:"居酒屋",
-   conveni:"コンビニ",bank:"常陽銀行",temple:"長禅寺",matsuya:"松屋"}[b.special];
+  var label={station:"取手駅東口",danchi:"井野団地",izakaya:"さつま本店",
+   conveni:"ローソン",bank:"常陽銀行",temple:"長禅寺",matsuya:"松屋・松のや",
+   hidakaya:"日高屋",bamiyan:"バーミヤン",shinroku:"新六",mosh:"MOSH＆TACOS"}[b.special];
   var show=(b.special!=="station"&&b.special!=="danchi")||
    (b.special==="station"&&/東口$/.test(b.name))||
-   (b.special==="danchi"&&/1号棟$/.test(b.name));
-  if(label&&show)drawLabel(x+0.5,y+0.5,h+14,label);
+   false;
+  if(label&&show)drawLabel(x+0.5,y+0.5,bz+h+14,label);
  }
 }
 function drawDolphin(x,y){
- var p=proj(x+0.5,y+0.5,0),z=cam.zoom;
+ var bz=elevAt(x+0.5,y+0.5),p=proj(x+0.5,y+0.5,bz),z=cam.zoom;
  ctx.fillStyle="#2a2a30";ctx.beginPath();
  ctx.ellipse(p[0],p[1]-4*z,15*z,7*z,0,0,7);ctx.fill();
  ctx.strokeStyle="#444";ctx.lineWidth=3*z;
@@ -393,7 +448,7 @@ function drawDolphin(x,y){
   ctx.beginPath();ctx.moveTo(0,-3*z);ctx.lineTo(4*z,-9*z);
   ctx.lineTo(6*z,-2*z);ctx.closePath();ctx.fill();
   ctx.restore();});
- if(cam.zoom>0.72)drawLabel(x+0.5,y+0.5,52,"シュプリンゲン");
+ if(cam.zoom>0.72)drawLabel(x+0.5,y+0.5,bz+52,"シュプリンゲン");
 }
 function drawLabel(x,y,z,text){
  // Labels are collected and drawn last, on their own layer: the city canvas
@@ -450,82 +505,214 @@ function drawLabels(){
   lctx.fillText(L.text,x+w/2,y+h/2+0.5);
  });
 }
+function terrainSides(x,y,e){
+ // Exposed south/east faces where this tile stands above its neighbour:
+ // this is what makes the slopes read as real relief, not flat colour.
+ var se=elevAt(x+0.5,y+1.5),ee=elevAt(x+1.5,y+0.5);
+ if(e-se>0.7){
+  var steep=e-se>7;
+  poly([proj(x,y+1,e),proj(x+1,y+1,e),proj(x+1,y+1,se),proj(x,y+1,se)],
+   steep?"#8a7a5e":"#5d7f45");
+  if(steep){ // retaining-wall courses on steep faces
+   ctx.strokeStyle="rgba(70,60,45,.6)";ctx.lineWidth=1;
+   for(var i=1;i<4;i++){var zz=se+(e-se)*i/4;
+    var q1=proj(x,y+1,zz),q2=proj(x+1,y+1,zz);
+    ctx.beginPath();ctx.moveTo(q1[0],q1[1]);ctx.lineTo(q2[0],q2[1]);ctx.stroke();}
+  }
+ }
+ if(e-ee>0.7){
+  var steep2=e-ee>7;
+  poly([proj(x+1,y,e),proj(x+1,y+1,e),proj(x+1,y+1,ee),proj(x+1,y,ee)],
+   steep2?"#7d6e54":"#54763e");
+ }
+}
 function drawTile(x,y){
- var a=tile(x,y),z=cam.zoom;
+ var a=tile(x,y),z=cam.zoom,e=elevAt(x+0.5,y+0.5);
  var checker=(x+y)%2===0;
  if(a.t==="water"){
-  poly(diamond(x,y,0),"#2e6a9e");
+  poly(diamond(x,y,-5),"#2e6a9e");
   ctx.strokeStyle="rgba(190,225,245,.55)";ctx.lineWidth=1.4*z;
   var t=performance.now()/1400,off=((x*7+y*13+t)%1);
-  var p1=proj(x+0.15+off*0.3,y+0.45,0),p2=proj(x+0.55+off*0.3,y+0.45,0);
+  var p1=proj(x+0.15+off*0.3,y+0.45,-5),p2=proj(x+0.55+off*0.3,y+0.45,-5);
   ctx.beginPath();ctx.moveTo(p1[0],p1[1]);ctx.lineTo(p2[0],p2[1]);ctx.stroke();
   return;
  }
+ terrainSides(x,y,e);
  if(a.t==="levee"){
-  var f=boxIso(x,y,1,1,10,["#6f9a52","#82b062","#93bd72"],0);
-  var p=proj(x+0.5,y+0.5,10);
+  poly(diamond(x,y,e),"#93bd72","rgba(0,0,0,.13)");
   ctx.strokeStyle="#cbb98f";ctx.lineWidth=5*z;
-  var q1=proj(x,y+0.5,10),q2=proj(x+1,y+0.5,10);
+  var q1=proj(x,y+0.5,e+0.4),q2=proj(x+1,y+0.5,e+0.4);
   ctx.beginPath();ctx.moveTo(q1[0],q1[1]);ctx.lineTo(q2[0],q2[1]);ctx.stroke();
-  return;
- }
- if(a.t==="slope"){
-  var hh=6+(x-3)*5;
-  boxIso(x,y,1,1,hh,["#7d9a5e","#8fae6c","#a3bd7e"],0);
   return;
  }
  var ground=checker?"#6f9a52":"#67904c";
  if(a.t==="park")ground=checker?"#7fae5e":"#76a356";
- poly(diamond(x,y,0),ground,"rgba(0,0,0,.13)");
+ if(a.t==="slope")ground=checker?"#84a862":"#7a9c58";
+ // hill shading: higher ground reads lighter, valley floors deeper green
+ var lf=0.82+Math.min(0.38,Math.max(0,e)/70);
+ poly(diamond(x,y,e),shade(ground,lf),"rgba(0,0,0,.13)");
+ if(a.t==="slope"){
+  // contour/step lines across the slope face direction (雁耕坂)
+  ctx.strokeStyle="rgba(240,235,210,.5)";ctx.lineWidth=Math.max(1,1.6*z);
+  for(var si=1;si<4;si++){
+   var s1=proj(x+0.08,y+si/4,e+0.3),s2=proj(x+0.92,y+si/4,e+0.3);
+   ctx.beginPath();ctx.moveTo(s1[0],s1[1]);ctx.lineTo(s2[0],s2[1]);ctx.stroke();}
+ }
  if(a.zone&&!a.b){
   var zc={R:"rgba(63,174,74,.55)",C:"rgba(58,111,216,.55)",I:"rgba(232,195,60,.60)"}[a.zone];
-  poly(diamond(x,y,0.6,0.06),zc,"rgba(255,255,255,.65)");
-  var p=proj(x+0.5,y+0.5,0);
+  poly(diamond(x,y,e+0.6,0.06),zc,"rgba(255,255,255,.65)");
+  var p=proj(x+0.5,y+0.5,e);
   ctx.fillStyle="#fff";ctx.font="bold "+Math.max(10,15*z)+"px sans-serif";
   ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(a.zone,p[0],p[1]);
  }
  if(a.t==="road"||a.t==="plaza"){
-  poly(diamond(x,y,0.4,0.02),"#8f9296");
-  poly(diamond(x,y,0.8,0.10),"#4c4f55");
-  // centre lines toward connected neighbours
-  var c=proj(x+0.5,y+0.5,1);
+  poly(diamond(x,y,e+0.4,0.02),"#8f9296");
+  poly(diamond(x,y,e+0.8,0.10),a.t==="plaza"?"#5a5e66":"#4c4f55");
+  var c=proj(x+0.5,y+0.5,e+1);
   ctx.strokeStyle="#e8e2c8";ctx.lineWidth=Math.max(1,2*z);
   ctx.setLineDash([5*z,5*z]);
   [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){
    var n=tile(x+d[0],y+d[1]);
    if(n&&(n.t==="road"||n.t==="plaza")){
-    var q=proj(x+0.5+d[0]*0.5,y+0.5+d[1]*0.5,1);
+    var ne=elevAt(x+d[0]+0.5,y+d[1]+0.5);
+    var q=proj(x+0.5+d[0]*0.5,y+0.5+d[1]*0.5,(e+ne)/2+1);
     ctx.beginPath();ctx.moveTo(c[0],c[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();}});
   ctx.setLineDash([]);
-  if(a.t==="plaza"&&y===4&&x===4){
-   var tp=proj(x+0.5,y+0.5,0);
-   ctx.fillStyle="#f2ead8";ctx.font=Math.max(9,11*z)+"px DotGothic16,sans-serif";
-   ctx.textAlign="center";ctx.fillText("タクシー",tp[0],tp[1]);}
-  if(a.t==="plaza"&&y===7&&x===4){
-   var bp=proj(x+0.5,y+0.5,0);
-   ctx.fillStyle="#f2ead8";ctx.font=Math.max(9,11*z)+"px DotGothic16,sans-serif";
-   ctx.textAlign="center";ctx.fillText("バスのりば",bp[0],bp[1]);}
  }
  if(a.t==="track"){
-  poly(diamond(x,y,0.4,0.05),"#7d7668");
+  poly(diamond(x,y,e+0.4,0.05),"#7d7668");
   ctx.strokeStyle="#3c3c40";ctx.lineWidth=Math.max(1,2*z);
   [-0.16,0.16].forEach(function(o){
-   var q1=proj(x+0.5+o,y,1),q2=proj(x+0.5+o,y+1,1);
+   var q1=proj(x+0.5+o,y,e+1),q2=proj(x+0.5+o,y+1,e+1);
    ctx.beginPath();ctx.moveTo(q1[0],q1[1]);ctx.lineTo(q2[0],q2[1]);ctx.stroke();});
   ctx.strokeStyle="#5a4632";ctx.lineWidth=Math.max(1,2.4*z);
   for(var i=0;i<3;i++){
-   var s1=proj(x+0.28,y+0.18+i*0.32,0.8),s2=proj(x+0.72,y+0.18+i*0.32,0.8);
+   var s1=proj(x+0.28,y+0.18+i*0.32,e+0.8),s2=proj(x+0.72,y+0.18+i*0.32,e+0.8);
    ctx.beginPath();ctx.moveTo(s1[0],s1[1]);ctx.lineTo(s2[0],s2[1]);ctx.stroke();}
  }
  if(a.t==="park"){
-  var pp=proj(x+0.5,y+0.5,0);
   ctx.strokeStyle="#cbb98f";ctx.lineWidth=4*z;
-  var r1=proj(x+0.1,y+0.5,0),r2=proj(x+0.9,y+0.5,0);
+  var r1=proj(x+0.1,y+0.5,e+0.3),r2=proj(x+0.9,y+0.5,e+0.3);
   ctx.beginPath();ctx.moveTo(r1[0],r1[1]);ctx.lineTo(r2[0],r2[1]);ctx.stroke();
   if(!a.b)drawTree(x,y,a.tree||1,0.9);
  }
  if(sel&&sel.x===x&&sel.y===y)
-  poly(diamond(x,y,1.2,0.02),null,"#ffe95a");
+  poly(diamond(x,y,e+1.2,0.02),null,"#ffe95a");
+}
+/* 駅前細部 (v5.30, Shoma 2026-12-14 20:55「駅前もっと細かく作って」).
+   Sub-tile detail inside the uncompressed 50m grid: the rotary loop and
+   planted island, bus bays 1-4 with shelters/signs/destinations
+   (1 光風台団地・関鉄竜ヶ崎駅 / 2 大利根交通・利根ニュータウン東 /
+    3 井野団地循環・JAとりで総合医療センター / 4 ことバス),
+   taxi rank on the north side, シュプリンゲン by bus bay 1, station canopy,
+   clock, elevator tower, 東西連絡地下通路 entrance, 交番, crosswalks and
+   tactile paving. Shop row east of the rotary is in baseMap. */
+function drawStationFront(){
+ if(cam.zoom<0.42)return;
+ var z=cam.zoom;
+ function P(x,y,dz){return proj(x,y,elevAt(x,y)+(dz||0));}
+ function line(a,b,color,w){
+  ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,(w||2)*z);
+  ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();}
+ function ring(cx,cy,rx,ry,dz){
+  var pts=[];
+  for(var i=0;i<28;i++){var t=i/28*Math.PI*2;
+   pts.push(P(cx+Math.cos(t)*rx,cy+Math.sin(t)*ry,dz));}
+  return pts;}
+ function text(x,y,dz,str,color,size){
+  var p=P(x,y,dz);ctx.fillStyle=color||"#f2ead8";
+  ctx.font=Math.max(8,(size||11)*z)+"px DotGothic16,sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(str,p[0],p[1]);}
+ // rotary loop: asphalt ring around the planted island (elongated N-S)
+ poly(ring(4.5,5.9,1.55,1.85,1.0),"#4c4f55");
+ poly(ring(4.5,5.9,1.55,1.85,1.05),null,"#d8d2b8");
+ poly(ring(4.5,5.9,0.92,1.18,1.5),"#7fae5e");
+ poly(ring(4.5,5.9,0.92,1.18,1.55),null,"#e8e2c8");
+ // island paving cross + benches + planters
+ line(P(3.9,5.9,2),P(5.1,5.9,2),"#cbb98f",5);
+ line(P(4.5,5.0,2),P(4.5,6.8,2),"#cbb98f",5);
+ [[4.15,5.35],[4.85,5.35],[4.15,6.45],[4.85,6.45]].forEach(function(bp){
+  boxIso(bp[0],bp[1],0.34,0.16,4,["#7a5a38","#8f6c44","#a87f52"],0.02,elevAt(bp[0],bp[1])+1.5);});
+ [[4.5,5.15],[4.5,6.65]].forEach(function(tp){
+  var p=P(tp[0],tp[1],2);
+  ctx.fillStyle="#2e6b34";ctx.beginPath();ctx.arc(p[0],p[1]-12*z,9*z,0,7);ctx.fill();
+  ctx.fillStyle="#57a05a";ctx.beginPath();ctx.arc(p[0]-5*z,p[1]-17*z,6*z,0,7);ctx.fill();});
+ // crosswalks: station exit -> island, island -> east shops, north crossing
+ function zebra(x1,y1,x2,y2){
+  for(var i=0;i<5;i++){var u=i/5,v=(i+0.55)/5;
+   var ax=x1+(x2-x1)*u,ay=y1+(y2-y1)*u,bx=x1+(x2-x1)*v,by=y1+(y2-y1)*v;
+   var px=-(y2-y1),py=(x2-x1),pl=Math.hypot(px,py)||1;px/=pl;py/=pl;
+   poly([P(ax+px*0.16,ay+py*0.16,1.3),P(bx+px*0.16,by+py*0.16,1.3),
+         P(bx-px*0.16,by-py*0.16,1.3),P(ax-px*0.16,ay-py*0.16,1.3)],
+        "rgba(245,245,240,.88)");}}
+ zebra(2.95,6.55,3.75,6.35);
+ zebra(5.35,6.9,6.85,7.25);
+ zebra(4.5,3.95,4.5,4.75);
+ // tactile paving (yellow dots) from the exit toward the bus bays
+ ctx.fillStyle="#e8c33c";
+ for(var ti=0;ti<14;ti++){
+  var tx=3.05+ti*0.19,ty=6.72+Math.sin(ti*0.7)*0.05;
+  var tp2=P(tx,ty,1.4);ctx.fillRect(tp2[0]-1.6*z,tp2[1]-1.6*z,3.2*z,3.2*z);}
+ // taxi rank: north side of the rotary, queued taxis + sign
+ text(4.45,4.18,7,"タクシーのりば","#f2ead8",10);
+ [[3.55,"#222"],[4.15,"#e8e8e8"],[4.75,"#333"]].forEach(function(tc){
+  boxIso(tc[0],4.28,0.46,0.26,8,
+   [shade(tc[1],0.8),tc[1],shade(tc[1],1.1)],0.02,elevAt(tc[0],4.4)+1);
+  var sp=P(tc[0]+0.23,4.41,12);
+  ctx.fillStyle="#ffd98a";ctx.fillRect(sp[0]-3*z,sp[1]-3*z,6*z,4*z);});
+ // bus bays 1-4 along the east curb, shelters + numbered signs
+ var bays=[
+  {n:"1",y:4.72,dest:"光風台・竜ヶ崎",bus:"#e8e2d2",stripe:"#2e7a4a"},
+  {n:"2",y:5.52,dest:"利根ニュータウン",bus:"#f0ece2",stripe:"#c0392b"},
+  {n:"3",y:6.32,dest:"井野団地・JAとりで",bus:"#e8e2d2",stripe:"#2e7a4a"},
+  {n:"4",y:7.12,dest:"ことバス",bus:null,stripe:"#3a6fd8"}];
+ bays.forEach(function(bay){
+  // shelter roof + posts on the east pavement
+  boxIso(5.78,bay.y-0.34,0.30,0.68,3,["#5a6a72","#6d7f88","#9fb4bc"],0.02,
+   elevAt(5.9,bay.y)+15);
+  [[5.84,bay.y-0.28],[5.84,bay.y+0.28],[6.02,bay.y-0.28],[6.02,bay.y+0.28]]
+   .forEach(function(pp){line(P(pp[0],pp[1],1),P(pp[0],pp[1],15),"#444",1.6);});
+  // numbered sign plate
+  var sp=P(5.72,bay.y,20);
+  ctx.fillStyle="#123a6a";ctx.fillRect(sp[0]-8*z,sp[1]-8*z,16*z,16*z);
+  ctx.fillStyle="#fff";ctx.font="bold "+Math.max(9,13*z)+"px sans-serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(bay.n,sp[0],sp[1]+0.5);
+  if(bay.bus){
+   // waiting bus, nose north, stripe + windows on the west face
+   boxIso(5.18,bay.y-0.36,0.42,0.74,17,
+    [shade(bay.bus,0.86),bay.bus,"#c8ccd0"],0.02,elevAt(5.4,bay.y)+1);
+   line(P(5.20,bay.y-0.30,12),P(5.20,bay.y+0.30,12),bay.stripe,4);
+   line(P(5.20,bay.y-0.30,16),P(5.20,bay.y+0.30,16),"#24384a",4);
+  }
+  if(cam.zoom>0.95)drawLabel(5.95,bay.y,elevAt(5.95,bay.y)+30,
+   bay.n+"番 "+bay.dest);
+ });
+ // station canopy over the east exit + clock + elevator tower
+ boxIso(2.78,6.02,0.55,0.96,3,["#4a5a66","#5d707c","#8fa4ae"],0.02,
+  elevAt(3.0,6.5)+25);
+ var cp=P(2.98,6.5,34);
+ ctx.fillStyle="#f4f6f8";ctx.beginPath();ctx.arc(cp[0],cp[1],7*z,0,7);ctx.fill();
+ ctx.strokeStyle="#333";ctx.lineWidth=Math.max(1,1.4*z);
+ ctx.beginPath();ctx.arc(cp[0],cp[1],7*z,0,7);ctx.stroke();
+ line(cp,[cp[0],cp[1]-5*z],"#333",1.4);line(cp,[cp[0]+4*z,cp[1]+1*z],"#333",1.4);
+ boxIso(2.72,5.18,0.42,0.42,34,["#7fa8b8","#a8cfe0","#c8dde8"],0.03,
+  elevAt(2.9,5.4));
+ if(cam.zoom>0.95)drawLabel(2.9,5.35,elevAt(2.9,5.35)+48,"エレベーター");
+ // 東西連絡地下通路 (gallery road) entrance, north of the exit
+ boxIso(2.95,3.62,0.62,0.34,10,["#6a6255","#8a8072","#a89c88"],0.03,
+  elevAt(3.25,3.8));
+ if(cam.zoom>0.9)drawLabel(3.25,3.72,elevAt(3.25,3.72)+24,"東西連絡地下通路");
+ // 交番 beside the passage
+ boxIso(3.72,3.42,0.52,0.46,15,["#c8d4de","#e2ecf2","#3a5a7a"],0.04,
+  elevAt(3.98,3.65));
+ text(3.98,3.90,10,"交番","#123a6a",10);
+ // lamp posts around the rotary
+ [[3.35,4.5],[5.65,4.5],[3.35,7.3],[5.65,7.3]].forEach(function(lp){
+  line(P(lp[0],lp[1],1),P(lp[0],lp[1],24),"#3c4046",2);
+  var hp=P(lp[0],lp[1],25);
+  ctx.fillStyle="#ffe9b0";ctx.beginPath();ctx.arc(hp[0],hp[1],3.4*z,0,7);ctx.fill();});
+ // シュプリンゲン stands by bus bay 1: redraw above the rotary surface
+ drawDolphin(3,6);
 }
 function drawCars(dt){
  // spawn/keep simple road agents
@@ -560,7 +747,8 @@ function drawCars(dt){
   var horiz=car.dx!==0||Math.abs(car.tx-car.x)>Math.abs(car.ty-car.y);
   boxIso(car.x-(horiz?0.22:0.13),car.y-(horiz?0.13:0.22),
    horiz?0.44:0.26,horiz?0.26:0.44,9,
-   [shade(car.color,0.75),shade(car.color,1),shade(car.color,1.15)],0.02);
+   [shade(car.color,0.75),shade(car.color,1),shade(car.color,1.15)],0.02,
+   elevAt(car.x,car.y)+0.8);
   return true;
  });
 }
@@ -570,12 +758,12 @@ function drawTrain(dt){
  if(trainY<-7)return;
  for(var i=0;i<3;i++){
   var ty=trainY+i*3.1;
-  var f=boxIso(0.68,ty,0.64,2.9,30,["#b9c2c8","#d7dee2","#9aa6ae"],0.02);
+  var f=boxIso(0.68,ty,0.64,2.9,30,["#b9c2c8","#d7dee2","#9aa6ae"],0.02,11);
   // blue-green stripe + windows on east face
-  var p1=proj(1.32,ty+0.1,17),p2=proj(1.32,ty+2.8,17);
+  var p1=proj(1.32,ty+0.1,28),p2=proj(1.32,ty+2.8,28);
   ctx.strokeStyle="#1a7a8c";ctx.lineWidth=4*cam.zoom;
   ctx.beginPath();ctx.moveTo(p1[0],p1[1]);ctx.lineTo(p2[0],p2[1]);ctx.stroke();
-  var w1=proj(1.32,ty+0.2,24),w2=proj(1.32,ty+2.7,24);
+  var w1=proj(1.32,ty+0.2,35),w2=proj(1.32,ty+2.7,35);
   ctx.strokeStyle="#24384a";ctx.lineWidth=5*cam.zoom;
   ctx.beginPath();ctx.moveTo(w1[0],w1[1]);ctx.lineTo(w2[0],w2[1]);ctx.stroke();
  }
@@ -583,8 +771,7 @@ function drawTrain(dt){
 function drawCity(dt){
  var w=canvas.clientWidth,h=canvas.clientHeight;
  ctx.fillStyle="#5d8a4a";ctx.fillRect(0,0,w,h);
- // ground slab edge
- poly([proj(0,0,0),proj(W,0,0),proj(W,H,0),proj(0,H,0)],"#67904c");
+ // (v5.30: no flat slab -- terrain relief carries the ground)
  var order=[];
  for(var y=0;y<H;y++)for(var x=0;x<W;x++)order.push([x+y,x,y]);
  order.sort(function(a,b){return a[0]-b[0];});
@@ -594,13 +781,18 @@ function drawCity(dt){
   if(a.b)drawBuilding(o[1],o[2],a);
   else if(a.tree&&a.t==="grass")drawTree(o[1],o[2],a.tree,0.85);
  });
+ drawStationFront();
  drawCars(dt);drawTrain(dt);
  if(cam.zoom>0.66){
-  drawLabel(13.5,10.2,4,"芸大通り");
-  drawLabel(8.5,11.5,4,"大師通り");
-  drawLabel(5.5,2.2,26,"雁耕坂");
-  drawLabel(20.5,18.6,20,"利根川堤防");
-  drawLabel(4.5,4.2,4,"東口ロータリー");
+  drawLabel(13.5,10.2,elevAt(13.5,10.2)+6,"芸大通り");
+  drawLabel(11.5,9.2,elevAt(11.5,9.2)+10,"さくら坂");
+  drawLabel(8.5,11.5,elevAt(8.5,11.5)+6,"大師通り");
+  drawLabel(5.5,2.2,elevAt(5.5,2.2)+16,"雁耕坂");
+  drawLabel(17.5,5.2,elevAt(17.5,5.2)+12,"台宿坂上");
+  drawLabel(22.5,2.2,elevAt(22.5,2.2)+34,"井野団地");
+  drawLabel(4.6,10.6,elevAt(4.6,10.6)+42,"長禅寺の丘");
+  drawLabel(20.5,18.6,24,"利根川堤防");
+  drawLabel(4.5,4.2,elevAt(4.5,4.2)+8,"東口ロータリー");
  }
 }
 /* ---------- interior (dollhouse) ---------- */
@@ -780,9 +972,19 @@ function pointerUp(e){
  if(wasDown&&!wasDown.moved&&performance.now()-wasDown.t<600){
   var r=canvas.getBoundingClientRect();
   var px=e.clientX-r.left,py=e.clientY-r.top;
-  var dx=(px-cam.ox)/(TW()/2),dy=(py-cam.oy)/(TH()/2);
-  var tx=Math.floor((dx+dy)/2),ty=Math.floor((dy-dx)/2);
-  if(inB(tx,ty))applyTool(tx,ty);
+  // Elevation-aware picking (v5.30): raised tiles/buildings are drawn
+  // higher on screen, so pick the nearest projected tile/building centre
+  // instead of the flat inverse projection.
+  var best=null,bd=1e9;
+  for(var yy=0;yy<H;yy++)for(var xx=0;xx<W;xx++){
+   var a=tile(xx,yy),e0=elevAt(xx+0.5,yy+0.5);
+   var c=proj(xx+0.5,yy+0.5,e0);
+   var d=Math.hypot((px-c[0])/(TW()/2),(py-c[1])/(TH()/2));
+   if(a.b){var bc=proj(xx+0.5,yy+0.5,e0+22);
+    d=Math.min(d,Math.hypot((px-bc[0])/(TW()/2),(py-bc[1])/(TH()/2)));}
+   if(d<bd){bd=d;best=[xx,yy];}
+  }
+  if(best&&bd<1.6)applyTool(best[0],best[1]);
  }
  downInfo=null;
 }
