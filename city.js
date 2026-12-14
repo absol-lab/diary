@@ -9,7 +9,7 @@
 })();
 (function(){
 "use strict";
-var W=28,H=22,KEY="hvSimCityToride3",OLDKEYS=["hvSimCityToride2","hvSimCityToride1"];
+var W=28,H=22,KEY="hvSimCityToride4",OLDKEYS=["hvSimCityToride3","hvSimCityToride2","hvSimCityToride1"];
 var root=document.getElementById("simCity"),canvas=document.getElementById("scCanvas"),
     stage=document.getElementById("scStage"),statusEl=document.getElementById("scStatus"),
     msgEl=document.getElementById("scMsg"),toolsEl=document.getElementById("scTools");
@@ -46,9 +46,9 @@ function baseMap(){
     1マス=約50m、x=東、y=南。原点=取手駅(35.89575,140.06297)を(2,5)に置く。
     常陽銀行(35.89440,140.06475)=駅の南東約220m -> (5,8)
     長禅寺(35.89369,140.06400)=駅の南南東約250mの丘 -> (4,10)
-    井野団地=駅から北東約1.5km・徒歩15-20分(資料)。v5.26でやり方を変えた:
-    距離をそのまま写すと団地が東の端へ押し出されて実感と合わないため、
-    東西の距離は圧縮し、北東の向き(坂を上った先)を優先して (19..22,2と4) へ。
+    井野団地中心(35.89735,140.07404)=駅から東約1,000m・北約180m。
+    距離圧縮はしない(v5.29、翔万指示)。同じ50m格子へそのまま投影し、
+    住棟群の中心が約(22.5,2)になるよう (21..24,1と3) へ置く。
     立体の向き: 北=右上、東=右下、南=左下、西=左上(方位記号も同じ向き)。
     利根川=駅の南約800mを東へ流れる -> 下端 y19..21 */
  // 利根川 (south) + levee, flowing east
@@ -78,8 +78,8 @@ function baseMap(){
  for(y=6;y<14;y++)road(8,y);
  [[9,14],[10,14],[11,15],[12,15],[13,16]].forEach(function(p){road(p[0],p[1]);});
  // east-west road to 井野団地 (bus route via 台宿坂上), south front of danchi
- for(x=7;x<24;x++)road(x,5);
- for(y=2;y<6;y++)road(23,y);
+ for(x=7;x<26;x++)road(x,5);
+ for(y=2;y<6;y++)road(25,y);
  [11,15,19].forEach(function(rx){for(y=6;y<13;y++)road(rx,y);});
  for(x=10;x<24;x++)road(x,9);
  // 長禅寺 on its hill south-east of the station + 大師公園 beside it
@@ -94,11 +94,11 @@ function baseMap(){
  build(7,12,"C",2,"matsuya","松屋・松のや");
  build(9,8,"C",1,null,"商店");build(9,10,"C",2,null,"食堂");
  build(9,12,"C",1,null,"商店");
- // 井野団地: 5-storey UR slabs north-east of the station (compressed distance)
- for(x=19;x<23;x++){build(x,2,"R",5,"danchi","井野団地 "+(x-18)+"号棟");
-   build(x,4,"R",5,"danchi","井野団地 "+(x-14)+"号棟");}
+ // 井野団地: 5-storey UR slabs at the real projected distance (no compression)
+ for(x=21;x<25;x++){build(x,1,"R",5,"danchi","井野団地 "+(x-20)+"号棟");
+   build(x,3,"R",5,"danchi","井野団地 "+(x-16)+"号棟");}
  // green east of the danchi (empty lots to zone later)
- [[24,2],[25,3],[24,7],[26,6]].forEach(function(p){set(p[0],p[1],"park");tile(p[0],p[1]).tree=1;});
+ [[26,1],[26,3],[24,7],[26,6]].forEach(function(p){set(p[0],p[1],"park");tile(p[0],p[1]).tree=1;});
  // prebuilt town between station and danchi (leaving many empty lots to zone)
  var pre=[[10,3,"R",2],[12,3,"R",1],[14,4,"R",3],[10,6,"R",1],[13,6,"C",2],
   [16,3,"R",2],[18,4,"R",1], [17,2,"R",2],[21,7,"R",1],[20,7,"C",2],
@@ -128,7 +128,7 @@ function load(){
  var old=null;
  for(var oi=0;oi<OLDKEYS.length&&!old;oi++)old=parseSave(OLDKEYS[oi]);
  if(old){
-  /* layout fix (v5.25/v5.26): keep the grown city (funds/date/buildings) on the new
+  /* layout fix (v5.25/v5.26/v5.29): keep the grown city (funds/date/buildings) on the new
      plan-projected map; fixed landmarks/roads/river take their real places. */
   baseMap();
   old.tiles.forEach(function(a,i){

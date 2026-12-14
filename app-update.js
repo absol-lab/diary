@@ -1,7 +1,7 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= self update ================= */
-const APP_VERSION='5.28';
+const APP_VERSION='5.29';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v5.27: version visible everywhere (Shoma 2026-12-14) - fixed mini badge above every screen incl. SimCity */
 { const gb=document.createElement('div'); gb.id='globalverbadge'; gb.textContent='v'+APP_VERSION;
