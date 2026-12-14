@@ -1,10 +1,10 @@
 // 生活 app service worker — caches ONLY the immutable, versioned 3D world
 // bundle. HTML and app JS always come from the network, so an app update
 // can never be masked by a stale cache. Bump ?v= when hv-world.js changes.
-var CACHE = 'hv-assets-v50';
+var CACHE = 'hv-assets-v51';
 var ASSETS = [
-  'hv-world.js?v=511',
-  'hv-person5-b64.js?v=511',
+  'hv-world.js?v=512',
+  'hv-person5-b64.js?v=512',
   'hv-quaternius-b64.js?v=489',
   'hv-props-b64.js?v=492',
   'hv-props2-b64.js?v=492',
@@ -12,10 +12,10 @@ var ASSETS = [
   'hv-constantine-b64.js?v=492',
   'hv-bgm-b64.js?v=494',
   'hv-human4-b64.js?v=493',
-  'hv-pendant-b64.js?v=511',
-  'hv-se-b64.js?v=511',
-  'hv-cctv-b64.js?v=511',
-  'hv-trees-b64.js?v=511'
+  'hv-pendant-b64.js?v=512',
+  'hv-se-b64.js?v=512',
+  'hv-cctv-b64.js?v=512',
+  'hv-trees-b64.js?v=512'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(
