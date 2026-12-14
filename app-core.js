@@ -240,6 +240,7 @@ function mergeData(local, remote){
 
 /* ================= sheet / modal ================= */
 let sheetCloseTimer = null;
+let sheetPendingResolve = null; /* v5.46: outside tap closes; a pending confirm resolves as cancel */
 function openSheet(html){
   if (sheetCloseTimer) { clearTimeout(sheetCloseTimer); sheetCloseTimer = null; }
   const ov = $('overlay'); ov.classList.remove('closing');
@@ -247,23 +248,26 @@ function openSheet(html){
 }
 function closeSheet(){
   const ov = $('overlay'); if (!ov.classList.contains('open')) return;
+  if (sheetPendingResolve) { const r = sheetPendingResolve; sheetPendingResolve = null; r(false); }
   ov.classList.add('closing');
   if (sheetCloseTimer) clearTimeout(sheetCloseTimer);
   sheetCloseTimer = setTimeout(function () { ov.classList.remove('open'); ov.classList.remove('closing'); $('sheet').innerHTML = ''; sheetCloseTimer = null; }, 250);
 }
 function sheetConfirm(title, msg, okLabel, danger){
   return new Promise((resolve)=>{
+    sheetPendingResolve = resolve;
     openSheet('<h3>'+esc(title)+'</h3><div class="msg">'+esc(msg)+'</div>'+
       '<button class="sheetbtn '+(danger?'danger':'primary')+'" id="sh-ok">'+esc(okLabel)+'</button>'+
       '<button class="sheetbtn" id="sh-cancel">キャンセル</button>');
-    $('sh-ok').onclick=()=>{ closeSheet(); resolve(true); };
-    $('sh-cancel').onclick=()=>{ closeSheet(); resolve(false); };
+    $('sh-ok').onclick=()=>{ sheetPendingResolve=null; closeSheet(); resolve(true); };
+    $('sh-cancel').onclick=()=>{ sheetPendingResolve=null; closeSheet(); resolve(false); };
   });
 }
 function sheetInfo(title, msg){
   return new Promise((resolve)=>{
+    sheetPendingResolve = resolve;
     openSheet('<h3>'+esc(title)+'</h3><div class="msg">'+esc(msg)+'</div><button class="sheetbtn primary" id="sh-ok">閉じる</button>');
-    $('sh-ok').onclick=()=>{ closeSheet(); resolve(); };
+    $('sh-ok').onclick=()=>{ sheetPendingResolve=null; closeSheet(); resolve(); };
   });
 }
 

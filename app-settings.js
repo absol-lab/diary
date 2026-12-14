@@ -144,7 +144,9 @@ function bgmPanelHTML(){
         (cur?' style="background:#000080;color:#fff"':'')+'>'+
         '<span class="lb">'+esc(t.title)+(t.sub?' ('+esc(t.sub)+')':'')+
         '<br><span style="font-size:13px;opacity:.8">'+esc(t.author)+'</span></span>'+
-        (cur?'<span>'+(isStopped?'止まってる':'▶')+'</span>':'')+'</button>';
+        (cur?'<span>'+(isStopped?'止まってる':'▶')+'</span>':'')+
+        (t.jacket?'<img alt="" loading="lazy" width="44" height="44" src="'+t.jacket+'" style="flex:0 0 44px;width:44px;height:44px;image-rendering:pixelated;border:1px solid;border-color:#808080 #fff #fff #808080" onerror="this.style.display=\'none\'">':'')+
+        '</button>';
     }).join('');
     h+='<button class="srow" onclick="bgmStop(\''+zoneName+'\')"><span class="lb">止める</span></button>';
     return h;

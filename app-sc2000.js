@@ -32,11 +32,13 @@
     vpDucked = on;
     if (window.HVBGM && HVBGM.duckForGodzilla) HVBGM.duckForGodzilla(on);
   }
+  var vpLoadPromise = null;
   function vpLoad() {
-    if (vpLoaded || vpLoading) return;
+    if (vpLoaded) return Promise.resolve();
+    if (vpLoading) return vpLoadPromise;
     vpLoading = true;
     var cached = null;
-    try { cached = localStorage.getItem("damplow.videoShiningB64"); } catch (e) {}
+    try { cached = localStorage.getItem("damplow.videoShiningB64.v2"); } catch (e) {}
     var got = cached ? Promise.resolve(cached)
       : (typeof relayCall === "function" && relayReady()
           ? relayCall("get", "damplow-video-shining-car.json").then(function (g) {
@@ -46,12 +48,12 @@
               var b64 = (q1 >= 0 && q2 > q1) ? c.slice(q1 + 1, q2) : null;
               if (!b64) throw new Error("empty");
               setTimeout(function () {
-                try { localStorage.setItem("damplow.videoShiningB64", b64); } catch (e) {}
+                try { localStorage.setItem("damplow.videoShiningB64.v2", b64); } catch (e) {}
               }, 800);
               return b64;
             })
           : Promise.reject(new Error("relay")));
-    got.then(function (b64) {
+    vpLoadPromise = got.then(function (b64) {
       return fetch("data:video/mp4;base64," + b64)
         .then(function (r) { return r.blob(); })
         .then(function (b) { return URL.createObjectURL(b); });
@@ -60,7 +62,29 @@
     }).catch(function () {
       vpLoading = false;
       if (vpTime) vpTime.textContent = "ERROR";
+      throw new Error("vp load");
     });
+    return vpLoadPromise;
+  }
+  /* v5.46 (Shoma 00:55-00:56): sound was inaudible (clip mean
+     -29dB; remade louder) and opening should autoplay WITH
+     sound. Opening is a tap, so unmuted play is allowed; if
+     iOS still refuses, fall back to muted autoplay and one
+     tap on the picture turns the sound on. */
+  function vpPlayWithSound() {
+    if (window.HVApplyAudioSession) window.HVApplyAudioSession();
+    vpVideo.muted = false;
+    vpVideo.volume = 1;
+    var note = vp.querySelector(".hv-vp-note");
+    return vpLoad().then(function () {
+      var pr = vpVideo.play();
+      if (pr && pr.catch) return pr.catch(function () {
+        vpVideo.muted = true;
+        note.style.display = "";
+        note.textContent = "画面をタップで音が出る";
+        return vpVideo.play().catch(function () {});
+      });
+    }).catch(function () {});
   }
   function buildVideoPlayer() {
     if (vp) return vp;
@@ -120,6 +144,13 @@
     vpVideo.addEventListener("timeupdate", syncTime);
     vpVideo.addEventListener("loadedmetadata", syncTime);
     vpVideo.addEventListener("play", function () { vpDuck(true); });
+    vpVideo.addEventListener("click", function () {
+      if (vpVideo.muted) {
+        vpVideo.muted = false; vpVideo.volume = 1;
+        note.style.display = "none";
+        var pr = vpVideo.play(); if (pr && pr.catch) pr.catch(function () {});
+      }
+    });
     vpVideo.addEventListener("pause", function () { vpDuck(false); });
     vpVideo.addEventListener("ended", function () { vpDuck(false); syncTime(); });
     vpSeek.addEventListener("input", function () {
@@ -135,7 +166,7 @@
         var body = vp.querySelector(".hv-vp-body");
         body.style.display = body.style.display === "none" ? "" : "none";
       } else if (act === "max") vp.classList.toggle("hv-vp-wide");
-      else if (act === "play") { vpLoad(); var p = vpVideo.play(); if (p && p.catch) p.catch(function () {}); }
+      else if (act === "play") { vpPlayWithSound(); }
       else if (act === "pause") vpVideo.pause();
       else if (act === "stop") { vpVideo.pause(); try { vpVideo.currentTime = 0; } catch (err) {} syncTime(); }
       else if (act === "back") vpVideo.currentTime = Math.max(0, vpVideo.currentTime - 10);
@@ -148,7 +179,7 @@
       } else if (act === "full") {
         if (vpVideo.requestFullscreen) vpVideo.requestFullscreen().catch(function () {});
         else if (vpVideo.webkitEnterFullscreen) vpVideo.webkitEnterFullscreen();
-      } else if (act === "open") { vpLoad(); var p2 = vpVideo.play(); if (p2 && p2.catch) p2.catch(function () {}); }
+      } else if (act === "open") { vpPlayWithSound(); }
       else if (act === "info") {
         note.style.display = note.style.display === "none" ? "" : "none";
         note.textContent = "The Shining (1980) — 車のシーン";
@@ -178,7 +209,7 @@
   function openVideoPlayer() {
     buildVideoPlayer();
     vp.style.display = "";
-    vpLoad();
+    vpPlayWithSound();
   }
   function closeVideoPlayer() {
     if (!vp) return;
@@ -202,26 +233,23 @@
 
   /* ---------- map menu strip + info strip ---------- */
   function updateInfoStrip() {
-    var s = document.getElementById("scInfoRight");
-    if (!s) return;
+    var els = document.querySelectorAll(".sc-info-right");
+    if (!els.length) return;
     var d = new Date();
     var funds = 0;
     try { funds = window.HVSimCity.getState().funds; } catch (e) {}
-    s.textContent = MONTHS[d.getMonth()] + " " + d.getFullYear() +
+    var text = MONTHS[d.getMonth()] + " " + d.getFullYear() +
       " (Toride) ¥" + (funds * 10000).toLocaleString("en-US");
+    els.forEach(function (s) { s.textContent = text; });
   }
-  function buildMenuStrip() {
-    var root = document.getElementById("simCity");
-    if (!root || document.getElementById("scMenuBar")) return;
-    var titlebar = root.querySelector(".sc-titlebar");
-    var menu = el("div", "sc-menubar");
-    menu.id = "scMenuBar";
-    var items = [
+  function menuItems(world) {
+    return [
       ["File", function () {
         if (typeof syncNow === "function") { syncNow("manual"); msg("同期してる"); }
         else msg("同期の準備ができていない");
       }],
       ["Speed", function () {
+        if (world && window.openSimCity) openSimCity();
         var btns = document.querySelectorAll("#scTools .sc-tool");
         for (var i = 0; i < btns.length; i++) {
           if (btns[i].textContent.indexOf("速度") === 0) { btns[i].click(); break; }
@@ -233,6 +261,7 @@
         if (typeof showView === "function") showView("settings");
       }],
       ["Disasters", function () {
+        if (world && window.openSimCity) openSimCity();
         if (window.HVSimCity && HVSimCity.summonGodzilla) {
           HVSimCity.summonGodzilla();
           msg("遠くで何か聞こえる");
@@ -244,7 +273,11 @@
         if (typeof openNotices === "function") openNotices();
       }]
     ];
-    items.forEach(function (it) {
+  }
+  function buildStrip(world) {
+    var wrap = el("div", world ? "hv-scstrip" : "");
+    var menu = el("div", "sc-menubar");
+    menuItems(world).forEach(function (it) {
       var b = el("button", "sc-menu-item", it[0]);
       b.type = "button";
       b.addEventListener("click", it[1]);
@@ -256,16 +289,34 @@
       '<span class="sc-info-cloud" aria-hidden="true">' +
         '<svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 01-.6-7.95A5.5 5.5 0 0117.3 8.6 4.2 4.2 0 0117 18z" fill="#e8f2f8" stroke="#5a7a8a"/></svg>' +
       '</span>' +
-      '<span class="sc-info-right" id="scInfoRight"></span>';
+      '<span class="sc-info-right"></span>';
+    wrap.appendChild(menu);
+    wrap.appendChild(info);
+    return wrap;
+  }
+  /* v5.46 (Shoma 00:54): the strip belongs on the world screen
+     too, same format, not only on the map. */
+  function buildWorldStrip() {
+    var card = document.querySelector(".hv-room-card");
+    var wrap = document.getElementById("hvRoomTap");
+    if (!card || !wrap || document.getElementById("hvWorldStrip")) return;
+    var strip = buildStrip(true);
+    strip.id = "hvWorldStrip";
+    card.insertBefore(strip, wrap);
+    updateInfoStrip();
+  }
+  function buildMenuStrip() {
+    var root = document.getElementById("simCity");
+    if (!root || document.getElementById("scMenuBar")) return;
+    var titlebar = root.querySelector(".sc-titlebar");
+    var strip = buildStrip(false);
+    strip.id = "scMenuBar";
     if (titlebar && titlebar.nextSibling) {
-      root.insertBefore(menu, titlebar.nextSibling);
-      root.insertBefore(info, menu.nextSibling);
+      root.insertBefore(strip, titlebar.nextSibling);
     } else {
-      root.insertBefore(info, root.firstChild);
-      root.insertBefore(menu, root.firstChild);
+      root.insertBefore(strip, root.firstChild);
     }
     updateInfoStrip();
-    /* refresh the funds figure whenever the map opens */
     var origOpen = window.openSimCity;
     if (origOpen && !origOpen._sc2000) {
       var wrapped = function () { origOpen(); updateInfoStrip(); };
@@ -325,5 +376,23 @@
   }
 
   buildMenuStrip();
+  buildWorldStrip();
   buildToolbar();
+  /* v5.46 (Shoma 00:59): panels that open over the screen close
+     when the outside is tapped -- Video Player and the slider
+     box here; the music list and sheets already did. Closing
+     leaves no sound/timer/touch-eating layer behind. */
+  document.addEventListener("pointerdown", function (e) {
+    if (vp && vp.style.display !== "none" &&
+        !vp.contains(e.target) &&
+        !(e.target.closest && e.target.closest("[aria-label='Video Player']"))) {
+      closeVideoPlayer();
+    }
+    var box = document.getElementById("hvSliderBox");
+    if (box && box.style.display !== "none" &&
+        !box.contains(e.target) &&
+        !(e.target.closest && e.target.closest("[aria-label='解像度と光']"))) {
+      box.style.display = "none";
+    }
+  }, true);
 })();
