@@ -964,14 +964,15 @@ function drawTrain(dt){
 var gz={x:-6,y:34.5,wi:0,phase:0,hx:1,hy:0,stepSide:-1,lastStep:0,
  mode:"absent",nextIn:10,roared:false,themeOn:false,bgmStopped:false,
  shake:0,roll:0,themeIn:-1,themeRetry:0,roaredLeave:false,
- actT:9,act:"none",actPhase:0,actDur:0,beamTx:0,beamTy:0,charge:0,tailSweep:0};
+ actT:9,act:"none",actPhase:0,actDur:0,beamTx:0,beamTy:0,charge:0,tailSweep:0,
+ compress:0,snapped:false,hidden:false};
 var GZ_WAY=[[20.5,33.5],[24.5,31.5],[28.5,28.5],[31.5,26.5],
  [36.5,25.5],[41.5,24.5],[44.5,21.5],[47.5,17.5],[52.5,13.5],
  [58.5,10.5],[64,8]];
 var gzHit={},gzDebris=[],gzDust=[],gzPrints=[],gzFire=[];
 var gzAudio={ctx:null,roar:null,theme:null,roarGain:null,themeGain:null,
  stepBuf:null,crashBuf:null,beamBuf:null,stepB64:null,crashB64:null,beamB64:null,
- loading:false,loaded:false};
+ loading:false,loaded:false,sources:[]};
 function gzLoadAudio(){
  if(gzAudio.loaded||gzAudio.loading)return;
  gzAudio.loading=true;
@@ -1015,7 +1016,8 @@ function gzLoadAudio(){
   gzDecodeBufs();
   /* v5.56: if he appeared before the audio arrived, the one
      roar (and then the theme) starts now instead of never. */
-  if(gz.mode!=="absent"&&!gz.roared)gzRoarOnce();
+  if(document.hidden){/* v5.64: never start sound off-screen */}
+  else if(gz.mode!=="absent"&&!gz.roared)gzRoarOnce();
   else if(gz.themeOn)gzThemeStart();
  }).catch(function(){gzAudio.loading=false;});
 }
@@ -1067,12 +1069,16 @@ function gzSetVol(el,gain,v){
  }else if(el)el.volume=v;
 }
 function gzPlayBuf(buf,vol,rate){
+ if(document.hidden)return; /* v5.64: no sound off-screen */
  if(!buf||!gzAudio.ctx||gzAudio.ctx.state!=="running")return;
  try{
   var src=gzAudio.ctx.createBufferSource();src.buffer=buf;
   src.playbackRate.value=rate||1;
   var g=gzAudio.ctx.createGain();g.gain.value=Math.min(1,vol);
   src.connect(g);g.connect(gzAudio.eraInput||gzAudio.ctx.destination);
+  gzAudio.sources.push(src);
+  src.onended=function(){var i=gzAudio.sources.indexOf(src);
+   if(i>=0)gzAudio.sources.splice(i,1);};
   src.start();
  }catch(e){}
 }
@@ -1087,6 +1093,10 @@ function gzRoarOnce(leave){
     then silence, then his theme. No repeated roaring. */
  if(leave?gz.roaredLeave:gz.roared)return;
  gzBgmStop(true);
+ if(document.hidden){/* mark done so it never fires late off-screen;
+    theme countdown still runs on return via gzUpdate */
+  if(leave)gz.roaredLeave=true;else{gz.roared=true;gz.themeIn=6.4;}
+  return;}
  if(!gzAudio.roar){gzLoadAudio();return;}
  if(leave)gz.roaredLeave=true;else gz.roared=true;
  gzEnsureCtx();
@@ -1096,6 +1106,7 @@ function gzRoarOnce(leave){
  if(!leave)gz.themeIn=6.4; /* roar 5.6s: silence, then theme */
 }
 function gzThemeStart(){
+ if(document.hidden)return; /* v5.64 */
  if(!gz.themeOn||!gzAudio.theme)return;
  gzEnsureCtx();
  gzAudio.theme.loop=true;
@@ -1125,6 +1136,33 @@ function gzStopAudio(){
  gzAudio.themeFade=null;gz.themeOn=false;gz.themeIn=-1;gz.themeRetry=0;
  gzBgmStop(false);
 }
+/* v5.64 (Shoma 08:51): leaving the app must silence Godzilla
+   too -- theme, roar and beam/step/crash buffer sounds. The
+   BGM duck is left as-is (BGM suspends itself off-screen);
+   on return the theme resumes if he is still here, the roar
+   is never replayed. */
+function gzSuspendAudio(){
+ gz.hidden=true;
+ if(gzAudio.roar&&!gzAudio.roar.paused)gzAudio.roar.pause();
+ if(gzAudio.theme&&!gzAudio.theme.paused)gzAudio.theme.pause();
+ gzAudio.themeFade=null;
+ gzAudio.sources.slice().forEach(function(src){
+  try{src.stop();}catch(e){}});
+ gzAudio.sources.length=0;
+}
+function gzResumeAudio(){
+ if(!gz.hidden)return;
+ gz.hidden=false;
+ if(gz.mode==="absent"||gz.mode==="leave")return;
+ if(gz.themeOn&&gzAudio.theme)gzThemeStart();
+ /* if the roar was cut by leaving, themeIn continues in
+    gzUpdate and the theme follows; no second roar. */
+}
+document.addEventListener("visibilitychange",function(){
+ if(document.hidden)gzSuspendAudio();else gzResumeAudio();
+});
+window.addEventListener("pagehide",gzSuspendAudio);
+window.addEventListener("pageshow",gzResumeAudio);
 /* ---------- destruction (visual only, never saved) ---------- */
 function gzScreenVol(x,y){
  var p=proj(x,y,elevAt(x,y));
@@ -1260,13 +1298,13 @@ function gzPickBeamTarget(){
  for(var y=0;y<H;y++)for(var x=0;x<W;x++){
   var a=tile(x,y);if(!a||!a.b||gzHit[x+","+y])continue;
   var dx=x+0.5-gz.x,dy=y+0.5-gz.y,d=Math.hypot(dx,dy);
-  if(d<3.2||d>10.5)continue;
+  if(d<6.5||d>17)continue; /* v5.64: far target, long beam */
   var dot=(dx*gz.hx+dy*gz.hy)/(d||1);
-  if(dot<0.25)continue;
-  var score=d-dot*3;
+  if(dot<0.35)continue;
+  var score=Math.abs(d-12.5)-dot*3;
   if(score<bd){bd=score;best=[x+0.5,y+0.5];}
  }
- return best||[gz.x+gz.hx*7.5,gz.y+gz.hy*7.5];
+ return best||[gz.x+gz.hx*13,gz.y+gz.hy*13];
 }
 function gzActUpdate(dt){
  if(gz.mode!=="walk"){gz.charge=0;return;}
@@ -1275,29 +1313,40 @@ function gzActUpdate(dt){
   if(gz.actT<=0&&gz.x>17&&gz.x<53){
    gz.act=(gz.actCount=(gz.actCount||0)+1)%2?"beam":"tail";
    gz.actPhase=0;
-   gz.actDur=gz.act==="beam"?4.4:1.5;
+   gz.actDur=gz.act==="beam"?8.4:1.5;
    if(gz.act==="beam"){
     var t=gzPickBeamTarget();gz.beamTx=t[0];gz.beamTy=t[1];
-    gz.beamBlasted=false;
+    gz.beamBlasted=false;gz.snapped=false;gz.compress=0;
    }
   }
   return;
  }
  gz.actPhase+=dt;
  if(gz.act==="beam"){
-  /* charge 0-2.3s: fins pop tail->head, glowing blue.
-     fire 2.3-3.9s. recover to 4.4s. */
-  gz.charge=Math.min(1,gz.actPhase/2.3);
-  if(gz.actPhase>=2.3&&!gz.beamBlasted){
+  /* v5.64 (Shoma 08:50) Minus One sequence, slowed right
+     down: 0-4.4s fins pop OUT one by one from the tail,
+     glowing as they extend; 4.4-4.9 hold, all out;
+     4.9-5.1 every fin snaps back at once (gachan);
+     5.1-5.6 the energy compresses, throat glowing;
+     5.6-7.8 long beam; recover to 8.4s. */
+  var ph=gz.actPhase;
+  gz.charge=Math.min(1,ph/4.4);
+  gz.compress=ph<4.9?0:Math.min(1,(ph-4.9)/0.7);
+  if(ph>=4.9&&!gz.snapped){
+   gz.snapped=true;
+   gz.shake=Math.min(2.0,gz.shake+0.85);
+   gzPlayBuf(gzAudio.crashBuf,0.55*gzScreenVol(gz.x,gz.y),1.5);
+  }
+  if(ph>=5.6&&!gz.beamBlasted){
    gz.beamBlasted=true;
    gzPlayBuf(gzAudio.beamBuf,1.0*gzScreenVol(gz.x,gz.y),0.96);
    gzBlastAt(gz.beamTx,gz.beamTy,1.85,1.5);
    gz.shake=Math.min(2.0,gz.shake+0.7);
   }
-  if(gz.actPhase>2.3&&gz.actPhase<3.9&&rnd()<dt*14){
+  if(ph>5.6&&ph<7.8&&rnd()<dt*14){
    /* beam keeps chewing the impact point, sweeping a little */
-   var sx=gz.beamTx+Math.sin(gz.actPhase*2.6)*0.8,
-       sy=gz.beamTy+Math.cos(gz.actPhase*2.1)*0.8;
+   var sx=gz.beamTx+Math.sin(ph*2.6)*0.8,
+       sy=gz.beamTy+Math.cos(ph*2.1)*0.8;
    gzBlastAt(sx,sy,1.15,0.8);
   }
  }else if(gz.act==="tail"){
@@ -1323,6 +1372,7 @@ function gzActUpdate(dt){
  }
  if(gz.actPhase>=gz.actDur){
   gz.act="none";gz.actPhase=0;gz.charge=0;gz.tailSweep=0;
+  gz.compress=0;gz.snapped=false;
   gz.actT=9+rnd()*8;
  }
 }
@@ -1342,45 +1392,82 @@ function gzDrawFire(){
   ctx.beginPath();ctx.arc(s[0],s[1],Math.max(1.5,p.r*TW()),0,7);ctx.fill();
  });
 }
+function gzMouthScreen(){
+ /* same projection the body uses, so the beam really
+    leaves his mouth (head local x 1.57, z 1.74) */
+ var base=proj(gz.x,gz.y,elevAt(gz.x,gz.y));
+ var pf=proj(gz.x+gz.hx,gz.y+gz.hy,elevAt(gz.x,gz.y));
+ var bob=Math.abs(Math.sin(gz.phase))*0.045-(gz.compress||0)*0.07;
+ return [base[0]+(pf[0]-base[0])*1.57,
+         base[1]+(pf[1]-base[1])*1.57-TW()*0.98*(1.74+bob)];
+}
 function gzDrawBeam(){
- if(gz.act!=="beam"||gz.actPhase<2.3||gz.actPhase>3.9)return;
- var fade=Math.min(1,(gz.actPhase-2.3)/0.12,(3.9-gz.actPhase)/0.35);
- var mx=gz.x+gz.hx*1.75,my=gz.y+gz.hy*1.75;
- var mouth=proj(mx,my,elevAt(gz.x,gz.y)+86);
- mouth[1]-=TW()*0.55;
- var sx=gz.beamTx+Math.sin(gz.actPhase*2.6)*0.8,
-     sy=gz.beamTy+Math.cos(gz.actPhase*2.1)*0.8;
- var hit=proj(sx,sy,elevAt(sx,sy)+16);
+ if(gz.act!=="beam")return;
+ var ph=gz.actPhase,mouth=gzMouthScreen();
  ctx.save();
+ if(ph>=4.9&&ph<5.6){
+  /* compression: a small, fierce glow gathers in his
+     throat -- not an explosion at his mouth */
+  var k=(ph-4.9)/0.7,r=TW()*(0.10+0.16*k);
+  var g0=ctx.createRadialGradient(mouth[0],mouth[1],0,mouth[0],mouth[1],r);
+  g0.addColorStop(0,"rgba(255,255,255,"+(0.55+0.45*k)+")");
+  g0.addColorStop(0.4,"rgba(140,210,255,"+(0.5*k)+")");
+  g0.addColorStop(1,"rgba(60,140,255,0)");
+  ctx.fillStyle=g0;ctx.beginPath();ctx.arc(mouth[0],mouth[1],r,0,7);ctx.fill();
+  ctx.restore();return;
+ }
+ if(ph<5.6||ph>7.8){ctx.restore();return;}
+ var fade=Math.min(1,(ph-5.6)/0.10,(7.8-ph)/0.35);
+ var sx=gz.beamTx+Math.sin(ph*2.6)*0.8,
+     sy=gz.beamTy+Math.cos(ph*2.1)*0.8;
+ var hit=proj(sx,sy,elevAt(sx,sy)+16);
+ /* v5.64: a long beam, drawn as tapered segments --
+    thick blue sheath, bright core, white centre line.
+    It reaches far across town to the impact point. */
  ctx.lineCap="round";
- var layers=[[TW()*0.34,"rgba(40,110,255,"+(0.30*fade)+")"],
-             [TW()*0.20,"rgba(90,180,255,"+(0.55*fade)+")"],
-             [TW()*0.10,"rgba(190,235,255,"+(0.9*fade)+")"],
-             [TW()*0.045,"rgba(255,255,255,"+fade+")"]];
+ var layers=[[0.30,"rgba(40,110,255,",0.30],
+             [0.18,"rgba(90,180,255,",0.55],
+             [0.09,"rgba(190,235,255,",0.9],
+             [0.04,"rgba(255,255,255,",1]];
+ var seg=16,pts=[];
+ for(var i=0;i<=seg;i++){
+  var t=i/seg;
+  var jit=(i>0&&i<seg)?(rnd()-0.5)*TW()*0.05:0;
+  pts.push([mouth[0]+(hit[0]-mouth[0])*t+jit,
+            mouth[1]+(hit[1]-mouth[1])*t+jit*0.6,t]);
+ }
  layers.forEach(function(L){
-  ctx.strokeStyle=L[1];ctx.lineWidth=Math.max(1,L[0]);
-  ctx.beginPath();ctx.moveTo(mouth[0],mouth[1]);
-  var seg=7;
+  ctx.strokeStyle=L[1]+(L[2]*fade)+")";
   for(var i=1;i<=seg;i++){
-   var t=i/seg,jit=(i<seg)?(rnd()-0.5)*TW()*0.10:0;
-   ctx.lineTo(mouth[0]+(hit[0]-mouth[0])*t+jit,
-              mouth[1]+(hit[1]-mouth[1])*t+jit*0.6);
+   var t=pts[i][2];
+   /* taper: full at the mouth, slimmer far away */
+   ctx.lineWidth=Math.max(1,TW()*L[0]*(1.15-0.55*t));
+   ctx.beginPath();ctx.moveTo(pts[i-1][0],pts[i-1][1]);
+   ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke();
   }
-  ctx.stroke();
  });
+ /* sparks streaming along the beam */
+ ctx.fillStyle="rgba(200,238,255,"+(0.85*fade)+")";
+ for(i=0;i<26;i++){
+  var tt=rnd(),px=mouth[0]+(hit[0]-mouth[0])*tt,
+      py=mouth[1]+(hit[1]-mouth[1])*tt;
+  ctx.beginPath();
+  ctx.arc(px+(rnd()-0.5)*TW()*0.16,py+(rnd()-0.5)*TW()*0.10,
+          Math.max(0.8,TW()*0.022),0,7);ctx.fill();
+ }
  /* impact flash */
- var fr=TW()*(0.55+0.25*Math.sin(gz.actPhase*31));
+ var fr=TW()*(0.55+0.25*Math.sin(ph*31));
  var grd=ctx.createRadialGradient(hit[0],hit[1],0,hit[0],hit[1],fr);
  grd.addColorStop(0,"rgba(255,255,255,"+(0.95*fade)+")");
  grd.addColorStop(0.35,"rgba(150,210,255,"+(0.7*fade)+")");
  grd.addColorStop(1,"rgba(60,120,255,0)");
  ctx.fillStyle=grd;ctx.beginPath();ctx.arc(hit[0],hit[1],fr,0,7);ctx.fill();
- /* mouth glow */
- grd=ctx.createRadialGradient(mouth[0],mouth[1],0,mouth[0],mouth[1],TW()*0.4);
- grd.addColorStop(0,"rgba(220,245,255,"+(0.9*fade)+")");
+ /* small mouth glow only -- the beam is the show */
+ grd=ctx.createRadialGradient(mouth[0],mouth[1],0,mouth[0],mouth[1],TW()*0.20);
+ grd.addColorStop(0,"rgba(230,248,255,"+(0.85*fade)+")");
  grd.addColorStop(1,"rgba(60,140,255,0)");
  ctx.fillStyle=grd;ctx.beginPath();
- ctx.arc(mouth[0],mouth[1],TW()*0.4,0,7);ctx.fill();
+ ctx.arc(mouth[0],mouth[1],TW()*0.20,0,7);ctx.fill();
  ctx.restore();
 }
 function gzUpdate(dt){
@@ -1403,7 +1490,7 @@ function gzUpdate(dt){
   if(gz.nextIn<=0){
    gz.mode="approach";gz.x=-6;gz.y=34.5;gz.wi=0;
    gz.roared=false;gz.roaredLeave=false;gz.themeOn=false;gz.themeIn=-1;
-   gz.act="none";gz.actT=8+rnd()*6;gz.charge=0;gz.tailSweep=0;
+   gz.act="none";gz.actT=8+rnd()*6;gz.charge=0;gz.tailSweep=0;gz.compress=0;
    gzLoadAudio();gzRoarOnce();
   }
   return;
@@ -1435,7 +1522,7 @@ function gzUpdate(dt){
   if(gz.x>=20.5)gz.mode="walk";
  }else if(gz.mode==="walk"&&gz.x>=56){
   gzTheme(false);gz.themeIn=-1;gz.mode="leave";
-  gz.act="none";gz.charge=0;
+  gz.act="none";gz.charge=0;gz.compress=0;
   gzRoarOnce(true); /* one last roar before he goes */
  }
  if(gz.themeIn>0){gz.themeIn-=dt;
@@ -1459,7 +1546,7 @@ function gzDrawBody(){
  var fwdS=[pf[0]-base[0],pf[1]-base[1]],
      sideS=[ps[0]-base[0],ps[1]-base[1]],
      upS=[0,-TW()*0.98];
- var bob=Math.abs(Math.sin(gz.phase))*0.045;
+ var bob=Math.abs(Math.sin(gz.phase))*0.045-(gz.compress||0)*0.07;
  var viewer=viewMode==="top"?[0.35,0.94]:[0.707,0.707];
  function P(p){
   var yy=p[1]+p[2]*gz.roll;
@@ -1521,7 +1608,10 @@ function gzDrawBody(){
    addFace([r1[i],r1[j],r2[j],r2[i]],color);}
   addFace(r2,color);
  }
- function fin(x,z,s,yOff,color){
+ function fin(x,z,s,yOff,color,ext){
+  /* v5.64: ext 0..1 pushes the whole plate out of his back
+     (up and taller), the Minus One pop-out, not just a glow. */
+  ext=ext||0;z=z+s*0.42*ext;s=s*(1+0.62*ext);
   /* 1954 dorsal fin: irregular maple-leaf plate leaning back,
      not a neat triangle; side rows splay outward. */
   var t=0.04,splay=yOff*0.55;
@@ -1601,7 +1691,7 @@ function gzDrawBody(){
   /* small ears behind the jaw -- a 1954-only trait */
   seg([0.82,0.21*side,1.94],[0.74,0.30*side,2.01],0.05,0.018,DARK);
  });
- var jawDrop=(gz.act==="beam"&&gz.actPhase>1.9)?0.30:0.13;
+ var jawDrop=(gz.act==="beam"&&gz.actPhase>4.9)?0.34:0.13;
  seg([1.00,0,1.72],[1.48,0,1.72-jawDrop],0.16,0.10,DARK);
  box(1.34,0,1.70-jawDrop*0.8,0.34,0.30,0.12,DARK,{taperFront:0.8});
  /* dorsal fins: three rows, biggest mid-back (1954) */
@@ -1609,16 +1699,34 @@ function gzDrawBody(){
    [-0.44,1.34,0.56],[-0.84,1.14,0.47],[-1.24,0.96,0.39],
    [-1.64,0.78,0.31],[-2.04,0.60,0.23],[-2.42,0.44,0.16]];
  finLine.forEach(function(f,fi){
-  /* charge runs tail->head: each fin pops out and turns
-     blue as the wave reaches it (Godzilla Minus One) */
-  var fromTail=(finLine.length-1-fi)/finLine.length;
-  var lit=gz.charge>fromTail?Math.min(1,(gz.charge-fromTail)*6):0;
-  var pop=1+0.38*lit*(gz.act==="beam"?1:0);
-  var fc=lit>0.03?("rgb("+Math.round(210-140*lit)+","+
-    Math.round(204-30*lit)+","+Math.round(182+73*lit)+")"):FIN;
-  fin(f[0],f[1],f[2]*pop,0,fc);
-  fin(f[0]-0.12,f[1]-0.08,f[2]*0.66*pop,0.20,fc);
-  fin(f[0]-0.12,f[1]-0.08,f[2]*0.66*pop,-0.20,fc);
+  /* v5.64 (Shoma 08:50): fins pop OUT one by one from the
+     tail, glowing blue as each extends; when all are out
+     they all snap back at once and the glow compresses
+     toward his throat. fi 0 is nearest the head. */
+  var ext=0,lit=0;
+  if(gz.act==="beam"){
+   var order=finLine.length-1-fi; /* 0 = tail tip */
+   var start=order*0.46;          /* each fin 0.46s apart */
+   var k=(gz.actPhase-start)/0.42;
+   if(k>0){
+    k=Math.min(1,k);
+    /* back-out overshoot: it springs out, then settles */
+    var c=1.9,u=k-1;
+    ext=Math.max(0,Math.min(1.18,1+(c+1)*u*u*u+c*u*u));
+    lit=Math.min(1,k*1.6);
+   }
+   if(gz.actPhase>=4.9){
+    /* gachan: all fins slam back together in 0.18s */
+    var back=Math.min(1,(gz.actPhase-4.9)/0.18);
+    ext*=1-back*back;
+    lit*=1-back*0.85;
+   }
+  }
+  var fc=lit>0.03?("rgb("+Math.round(226-176*lit)+","+
+    Math.round(220-52*lit)+","+Math.round(196+59*lit)+")"):FIN;
+  fin(f[0],f[1],f[2],0,fc,ext);
+  fin(f[0]-0.12,f[1]-0.08,f[2]*0.66,0.20,fc,ext);
+  fin(f[0]-0.12,f[1]-0.08,f[2]*0.66,-0.20,fc,ext);
  });
  faces.sort(function(a,b){return a.d-b.d;});
  /* shadow first */
@@ -1638,7 +1746,7 @@ function gzDrawBody(){
  var ep=P([1.20,0.22*eyeSide,1.92]);
  ctx.fillStyle="rgba(10,12,10,.85)";ctx.beginPath();
  ctx.ellipse(ep[0],ep[1],Math.max(2,TW()*0.055),Math.max(1.4,TW()*0.038),0,0,7);ctx.fill();
- ctx.fillStyle=gz.charge>0.85?"#bfe8ff":"#e8d84a";ctx.beginPath();
+ ctx.fillStyle=(gz.compress>0.3||gz.charge>0.9)?"#bfe8ff":"#e8d84a";ctx.beginPath();
  ctx.arc(ep[0],ep[1],Math.max(1.1,TW()*0.026),0,7);ctx.fill();
  ctx.fillStyle="#14181a";ctx.beginPath();
  ctx.arc(ep[0]+TW()*0.008,ep[1],Math.max(0.6,TW()*0.012),0,7);ctx.fill();
