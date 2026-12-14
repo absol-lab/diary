@@ -363,7 +363,14 @@
           /解像度|光/.test(lab.textContent)) lab.style.display = "none";
       box.appendChild(row);
     });
-    panel.appendChild(box);
+    /* v5.52: panels open in the empty right-hand space, not
+       under the left toolbar. Move the slider box and the info
+       panel out of the toolbar onto the card (CSS places them
+       top-right, clear of the strip). */
+    var card = document.querySelector(".hv-room-card");
+    (card || panel).appendChild(box);
+    var info = document.getElementById("hvPanelInfo");
+    if (card && info) card.appendChild(info);
     function mkBarBtn(icon, label, fn) {
       var b = el("button", "hv-kenney-btn win95-btn", icon);
       b.type = "button";
@@ -401,6 +408,13 @@
         !box.contains(e.target) &&
         !(e.target.closest && e.target.closest("[aria-label='解像度と光']"))) {
       box.style.display = "none";
+    }
+    var info = document.getElementById("hvPanelInfo");
+    if (info && info.style.display !== "none" &&
+        !info.contains(e.target) &&
+        !(e.target.closest && e.target.closest(".hv-lower-tabs")) &&
+        typeof hvLowerTab === "function") {
+      hvLowerTab("camera");
     }
   }, true);
 })();
