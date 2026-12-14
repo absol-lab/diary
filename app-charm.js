@@ -3756,10 +3756,63 @@ function renderCharmCulture(){
   html += '<button class="charmxref" onclick="setCharmTab(\'sociality\')">社会の仕組みの作法は「社会性」タブで読む<span class="charmxrefgo">「社会性」タブへ ›</span></button>';
   return { html, wiring: [] };
 }
+
+/* Actress lock (Shoma 2026-12-15): the 18 mark became a lock mark;
+   the actress tab opens only after a password he sets in-app.
+   Hash only in localStorage; unlock lasts for the session. */
+let actressUnlocked = false;
+let actressLockMode = 'open'; /* open | set | change */
+let actressLockErr = '';
+function actressLockHash(){ try{ return localStorage.getItem('zukan.actresslock.v1') || ''; }catch(e){ return ''; } }
+async function actressHashPw(pw){
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('damplow-lock:' + pw));
+  return Array.from(new Uint8Array(buf)).map(b=> b.toString(16).padStart(2, '0')).join('');
+}
+function actressLockHTML(){
+  const has = !!actressLockHash();
+  const mode = has? actressLockMode: 'set';
+  const title = mode === 'set'? 'パスワードを設定': (mode === 'change'? 'パスワードを変更': 'パスワードを入力');
+  let fields = '';
+  if(mode === 'change') fields += '<input id="actlock-cur" type="password" placeholder="今のパスワード" autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:16px;margin-bottom:10px">';
+  fields += '<input id="actlock-pw" type="password" placeholder="' + (mode === 'open'? 'パスワード': '新しいパスワード') + '" autocomplete="' + (mode === 'open'? 'current-password': 'new-password') + '" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:16px;margin-bottom:10px">';
+  if(mode !== 'open') fields += '<input id="actlock-pw2" type="password" placeholder="もう一度入力" autocomplete="new-password" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:16px;margin-bottom:10px">';
+  return '<div style="max-width:320px;margin:64px auto 0;text-align:center;padding:0 16px">'
+    + '<div style="font-size:44px;line-height:1;margin-bottom:14px">\u{1F512}</div>'
+    + '<div style="font-size:16px;margin-bottom:18px">' + title + '</div>'
+    + fields
+    + (actressLockErr? '<div style="color:#e06c5c;font-size:13px;margin-bottom:10px">' + actressLockErr + '</div>': '')
+    + '<button onclick="actressLockSubmit()" style="width:100%;padding:13px;border-radius:999px;border:none;background:var(--accent);color:#1a1408;font-size:15px;font-weight:700;cursor:pointer">' + (mode === 'open'? '開く': '設定する') + '</button>'
+    + (has && mode === 'open'? '<button onclick="actressLockMode=\'change\';actressLockErr=\'\';renderHumor()" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">パスワードを変更</button>': '')
+    + (mode === 'change'? '<button onclick="actressLockMode=\'open\';actressLockErr=\'\';renderHumor()" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">戻る</button>': '')
+    + '</div>';
+}
+async function actressLockSubmit(){
+  const has = !!actressLockHash();
+  const mode = has? actressLockMode: 'set';
+  const pw = ($('actlock-pw') || {}).value || '';
+  if(mode === 'open'){
+    if(!pw){ actressLockErr = 'パスワードを入れてね'; renderHumor(); return; }
+    if(await actressHashPw(pw) === actressLockHash()){ actressUnlocked = true; actressLockErr = ''; renderHumor(); }
+    else { actressLockErr = 'パスワードが違うよ'; renderHumor(); }
+    return;
+  }
+  if(mode === 'change'){
+    const cur = ($('actlock-cur') || {}).value || '';
+    if(await actressHashPw(cur) !== actressLockHash()){ actressLockErr = '今のパスワードが違うよ'; renderHumor(); return; }
+  }
+  const pw2 = ($('actlock-pw2') || {}).value || '';
+  if(pw.length < 4){ actressLockErr = '4文字以上にしてね'; renderHumor(); return; }
+  if(pw !== pw2){ actressLockErr = '2回の入力が合ってないよ'; renderHumor(); return; }
+  try{ localStorage.setItem('zukan.actresslock.v1', await actressHashPw(pw)); }catch(e){}
+  actressUnlocked = true; actressLockMode = 'open'; actressLockErr = '';
+  renderHumor();
+}
+
 function renderHumor(){
   const v = $('viewHumor'); if(!v) return;
+  if(charmTab === 'actress' && !actressUnlocked){ v.innerHTML = actressLockHTML(); return; }
   if(!guideData && !guideError) guideEnsure();
-  let html = '<div style="display:flex;justify-content:flex-end;margin-bottom:2px"><button onclick="setCharmTab(\'actress\')" aria-label="Secret" style="width:38px;height:38px;border-radius:50%;border:1.5px solid ' + (charmTab === 'actress'? 'var(--accent)': 'var(--line)') + ';background:transparent;color:' + (charmTab === 'actress'? 'var(--accent)': 'var(--muted)') + ';display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><text x="12" y="12.4" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="700" fill="currentColor">18</text><line x1="4.9" y1="4.9" x2="19.1" y2="19.1" stroke="currentColor" stroke-width="1.7"/></svg></button></div>';
+  let html = '<div style="display:flex;justify-content:flex-end;margin-bottom:2px"><button onclick="setCharmTab(\'actress\')" aria-label="Secret" style="width:38px;height:38px;border-radius:50%;border:1.5px solid ' + (charmTab === 'actress'? 'var(--accent)': 'var(--line)') + ';background:transparent;color:' + (charmTab === 'actress'? 'var(--accent)': 'var(--muted)') + ';display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0"><span aria-hidden="true" style="font-size:19px;line-height:1">\u{1F512}</span></button></div>';
   const secs = CHARM_SECTIONS.filter(s=>{ try{ return s.hasData(); }catch(e){ return false; } });
   if(!secs.length){
     html += '<div class="empty" style="margin-top:26px">まだ集まっていません。<br>書籍の中身を吸収するたびに、ここに増えていきます。</div>';
