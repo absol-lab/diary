@@ -111,7 +111,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   scene.imageProcessingConfiguration.contrast = 1.0;
 
   var camera = new ArcRotateCamera("cam", 0.8, 0.78, 45, new Vector3(-3.5, 0.7, -0.5), scene);
-  camera.lowerRadiusLimit = 0.9; // v4.92: close-up zoom for small props
+  camera.lowerRadiusLimit = 3; // v5.17: 0.9 let a pinch dive to the floor (Shoma 16:10)
   camera.upperRadiusLimit = 40; // v5.13: 55 let pinch+inertia blow out to fog/sky whiteout
   camera.lowerBetaLimit = 0.18;
   camera.upperBetaLimit = 1.25; // v5.15: 1.38 still let sky/fog fill the frame on device (Shoma 15:22 white world); 1.25 keeps ground in frame
@@ -124,10 +124,64 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // sensibility flips the horizontal drag direction only.
   camera.angularSensibilityX = -1000;
   camera.multiTouchPanAndZoom = false;
-  camera.inertia = 0.5; // v5.14: less runaway inertia
+  camera.inertia = 0.25; // v5.17: pinch/wheel have no inertia at all (below)
   camera.wheelPrecision = 30;
-  camera.pinchPrecision = 160; // v5.14: pinch zoom gentler still
+  camera.pinchPrecision = 160; // unused: pinch is ours (below)
   camera.attachControl(canvas, true);
+  /* v5.17 pinch, rebuilt (Shoma 2026-12-14 16:10: a small
+     pinch dived to the floor, pinching back white-outed and
+     froze). Babylon's pinch feeds squared finger distance
+     into inertialRadiusOffset, so one gesture could spend
+     tens of metres and inertia kept spending after release.
+     Ours is proportional and boring by design: radius follows
+     finger spacing ratio from where the gesture started,
+     hard-clamped 3..40m, no inertia, and two-finger events
+     never reach Babylon (no pinch-pan target drift). */
+  (function ownPinch() {
+    var pts = {}, startDist = 0, startRadius = 0, pinching = false;
+    function dist() {
+      var k = Object.keys(pts); if (k.length < 2) return 0;
+      var a = pts[k[0]], b = pts[k[1]];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+    function clampR(r) { return Math.max(3, Math.min(40, r)); }
+    canvas.addEventListener("pointerdown", function (e) {
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (Object.keys(pts).length === 2) {
+        pinching = true; startDist = dist(); startRadius = camera.radius;
+        camera.inertialRadiusOffset = 0;
+        e.stopPropagation(); e.preventDefault();
+      } else if (pinching) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+    canvas.addEventListener("pointermove", function (e) {
+      if (!pts[e.pointerId]) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (!pinching) return;
+      e.stopPropagation(); e.preventDefault();
+      var d = dist();
+      if (d > 10 && startDist > 10 &&
+          (typeof camMode === "undefined" || camMode === "free" || camMode === "doll")) {
+        camera.radius = clampR(startRadius * startDist / d);
+        camera.inertialRadiusOffset = 0;
+      }
+    }, true);
+    function end(e) {
+      var was = pinching;
+      delete pts[e.pointerId];
+      if (Object.keys(pts).length < 2) { pinching = false; startDist = 0; }
+      if (was) { e.stopPropagation(); e.preventDefault(); }
+      camera.inertialRadiusOffset = 0;
+    }
+    canvas.addEventListener("pointerup", end, true);
+    canvas.addEventListener("pointercancel", end, true);
+    canvas.addEventListener("wheel", function (e) {
+      e.stopPropagation(); e.preventDefault();
+      if (typeof camMode !== "undefined" && camMode !== "free" && camMode !== "doll") return;
+      var f = Math.exp(Math.max(-0.12, Math.min(0.12, e.deltaY * 0.0012)));
+      camera.radius = clampR(camera.radius * f);
+      camera.inertialRadiusOffset = 0;
+    }, { capture: true, passive: false });
+  })();
 
   // v5.02 (Shoma): weak bloom. Only the brightest things (bare
   // bulbs, window light) bleed a little; the whole picture must
@@ -9986,7 +10040,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     camera.target.x = Math.max(-23, Math.min(13, camera.target.x));
     camera.target.z = Math.max(-9, Math.min(26, camera.target.z));
     camera.target.y = Math.max(0.15, Math.min(2.6, camera.target.y));
-    camera.radius = Math.max(0.9, Math.min(40, camera.radius));
+    camera.radius = Math.max(
+      (camMode === "free" || camMode === "doll") ? 3 : 0.9,
+      Math.min(40, camera.radius));
+    camera.inertialRadiusOffset = 0; // v5.17: zoom never coasts
     camera.beta = Math.max(0.18, Math.min(1.25, camera.beta)); // v5.15: see upperBetaLimit
     if (!isFinite(camera.alpha)) camera.alpha = 0.8;
     if (!isFinite(camera.beta)) camera.beta = 0.95;
