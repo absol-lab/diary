@@ -69,18 +69,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var bonfireBaseIntensity = 2.6;
   // Three newest Constantines stay in the house, each performing a
   // different new clip (Taunt_Gesture + Mesh2Motion 113 library).
-  // v5.54: real Toride Ino 3K+SF plan (Shoma 2026-12-15).
-  // Footprint 5.62m x 8.73m at plan x3.2..8.82, z2.2..10.93
-  // (44m2 4F + 48m2 5F service field). North up (z small):
-  // 4F washitsu(2)/bath/stair north, kitchen west-centre,
-  // washitsu(1)+(3) south; 5F open service field above.
   var HOUSE_CLONES = [
-    { key: "houseTaunt", clip: "Taunt", x: 4.6, z: 7.0,
+    { key: "houseTaunt", clip: "Taunt", x: 8.7, z: 8.1,
       dir: -Math.PI / 2, room: "living" },
-    { key: "houseGuitar", clip: "Guitar", x: 7.4, z: 9.2,
-      dir: Math.PI, room: "roomB" },
-    { key: "houseCharleston", clip: "Charleston", x: 4.6, z: 9.6,
-      dir: -Math.PI / 2, room: "roomC" }
+    { key: "houseGuitar", clip: "Guitar", x: 19.2, z: 7.2,
+      dir: Math.PI, room: "atelier" },
+    { key: "houseCharleston", clip: "Charleston", x: 9.95, z: 14.3,
+      dir: -Math.PI / 2, room: "kitchen" }
   ];
   // SCALE STANDARD (v4.82): 1 world unit = 1 metre. The person is
   // PERSON_H = 1.86m tall and every object is sized in real metres
@@ -115,7 +110,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   scene.imageProcessingConfiguration.exposure = 1.7;
   scene.imageProcessingConfiguration.contrast = 1.0;
 
-  var camera = new ArcRotateCamera("cam", 0.8, 0.78, 30, new Vector3(7, 0.7, -2.4), scene);
+  var camera = new ArcRotateCamera("cam", 0.8, 0.78, 45, new Vector3(-3.5, 0.7, -0.5), scene);
   camera.lowerRadiusLimit = 3; // v5.17: 0.9 let a pinch dive to the floor (Shoma 16:10)
   camera.upperRadiusLimit = 40; // v5.13: 55 let pinch+inertia blow out to fog/sky whiteout
   camera.lowerBetaLimit = 0.18;
@@ -479,16 +474,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // trimmed to the room radius.
   var PENDANT_ROOMS = [
     // room, rect x1,z1,x2,z2 (plan), ceiling Y, intensity scale,
-    // shadow map size, watts (electricity meter) -- v5.54 real plan
-    ["roomA",    3.2, 2.2, 5.78, 4.78,  2.95, 2.17, 256, 10],
-    ["bath",     5.78, 2.2, 7.05, 3.55, 2.95, 1.89, 256, 8],
-    ["study",    5.78, 3.55, 7.05, 5.73, 2.95, 2.03, 256, 10],
-    ["bridge",   7.05, 2.2, 8.82, 5.73, 2.95, 2.03, 256, 10],
-    ["living",   3.2, 5.73, 6.02, 8.35, 2.95, 3.5, 384, 16],
-    ["corridor", 6.02, 5.73, 8.82, 7.53, 2.95, 2.17, 256, 10],
-    ["roomC",    3.2, 8.35, 6.02, 10.93, 2.95, 2.17, 256, 10],
-    ["roomB",    6.02, 7.53, 8.82, 10.93, 2.95, 2.66, 384, 12],
-    ["atelier",  3.2, 2.2, 8.82, 10.93, 5.95, 4.34, 384, 18]
+    // shadow map size, watts (electricity meter)
+    ["roomA",    2, 2, 5.667, 5.2,   2.95, 2.17, 256, 10],
+    ["roomB",    5.667, 2, 9.333, 5.2, 2.95, 2.17, 256, 10],
+    ["roomC",    9.333, 2, 13, 5.2,  2.95, 2.17, 256, 10],
+    ["corridor", 2, 5.2, 13, 6.6,    2.95, 2.66, 384, 12],
+    ["secret",   2, 6.6, 5.2, 9.0,   2.95, 1.89, 256, 8],
+    ["study",    2, 9.0, 5.2, 11.4,  2.95, 2.03, 256, 10],
+    ["bath",     2, 11.4, 5.2, 15,   2.95, 2.1, 256, 10],
+    ["living",   5.2, 6.6, 13, 11.4, 2.95, 3.5, 384, 16],
+    ["entrance", 5.2, 11.4, 8.6, 15, 2.95, 2.1, 256, 10],
+    ["kitchen",  8.6, 11.4, 13, 15,  2.95, 2.66, 256, 12],
+    ["bridge",   13, 9.8, 16, 11.2,  2.95, 1.89, 256, 8],
+    ["atelier",  16, 3, 22, 15,      3.55, 4.34, 384, 18]
   ];
   var PENDANT_H = 0.9; // fixture height at real scale (shade dia 0.36m)
   var pendants = PENDANT_ROOMS.map(function (d) {
@@ -531,8 +529,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // sides, but shader light-count variants stay at 1-2)
       var near = [];
       pendants.forEach(function (p, i) {
-        if (p.room === "atelier" && c.y < 2.9) return; // SF is upstairs
-        if (p.room !== "atelier" && c.y >= 2.9) return;
         var r = p.rect;
         if (px > r[0] - 0.45 && px < r[2] + 0.45 &&
             pz > r[1] - 0.45 && pz < r[3] + 0.45)
@@ -960,83 +956,81 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      head 2.0 + lintel) so rooms read from dollhouse angles without
      ghosting interior walls; exterior walls stay 3.0m. */
   var ROOM_RECTS = {
-    roomA: [3.2, 2.2, 5.78, 4.78],          // washitsu (2)
-    bath: [5.78, 2.2, 7.05, 3.55],          // bath
-    study: [5.78, 3.55, 7.05, 5.73],        // washroom
-    bridge: [7.05, 2.2, 8.82, 5.73],        // stairwell
-    secret: [3.2, 4.78, 5.78, 5.73],        // oshiire / monoire
-    entrance: [6.2, 5.0, 7.74, 5.73],       // genkan
-    living: [3.2, 5.73, 6.02, 8.35],        // kitchen
-    kitchen: [3.2, 5.73, 6.02, 8.35],
-    corridor: [6.02, 5.73, 8.82, 7.53],     // hall / toilet / oshiire
-    roomC: [3.2, 8.35, 6.02, 10.93],        // washitsu (1)
-    roomB: [6.02, 7.53, 8.82, 10.93],       // washitsu (3)
-    atelier: [3.2, 2.2, 8.82, 10.93],       // 5F service field (upstairs)
+    roomA: [2, 2, 5.667, 5.2], roomB: [5.667, 2, 9.333, 5.2],
+    roomC: [9.333, 2, 13, 5.2], corridor: [2, 5.2, 13, 6.6],
+    secret: [2, 6.6, 5.2, 9.0], study: [2, 9.0, 5.2, 11.4],
+    bath: [2, 11.4, 5.2, 15], living: [5.2, 6.6, 13, 11.4],
+    entrance: [5.2, 11.4, 8.6, 15], kitchen: [8.6, 11.4, 13, 15],
+    bridge: [13, 9.8, 16, 11.2], atelier: [16, 3, 22, 15],
     camp: [22, 2, 34, 16]
   };
-  var ROOM_WEIGHT = { living: 5, kitchen: 0.001, corridor: 2,
-    roomA: 1.2, roomB: 2, roomC: 1.2, study: 0.7, secret: 0.001,
-    bath: 0.7, entrance: 1, bridge: 0.6, atelier: 0.001, camp: 0.001 };
+  var ROOM_WEIGHT = { living: 5, atelier: 5, corridor: 2, kitchen: 2,
+    roomA: 1.2, roomB: 1.2, roomC: 1.2, study: 0.001, secret: 0.7,
+    bath: 0.7, entrance: 1, bridge: 0.6, camp: 0.001 };
   // doors: centre + the two rooms + unit normal from a to b
-  var ROOM_VIA = { living: [4.6, 7.0], entrance: [6.9, 5.4],
-    corridor: [6.5, 6.6] };
+  var ROOM_VIA = { living: [9.3, 10.6], entrance: [7.6, 12.6],
+    atelier: [19.8, 12.4] };
   var DOORS = [
-    { x: 5.78, z: 5.25, a: "secret", b: "study", nx: 1, nz: 0 },
-    { x: 4.5, z: 4.78, a: "roomA", b: "secret", nx: 0, nz: 1 },
-    { x: 6.4, z: 3.55, a: "bath", b: "study", nx: 0, nz: 1 },
-    { x: 7.05, z: 5.35, a: "study", b: "bridge", nx: 1, nz: 0 },
-    { x: 6.5, z: 5.73, a: "entrance", b: "corridor", nx: 0, nz: 1 },
-    { x: 6.02, z: 6.6, a: "living", b: "corridor", nx: 1, nz: 0 },
-    { x: 4.6, z: 8.35, a: "living", b: "roomC", nx: 0, nz: 1 },
-    { x: 6.02, z: 9.6, a: "roomC", b: "roomB", nx: 1, nz: 0 },
-    { x: 7.4, z: 7.53, a: "corridor", b: "roomB", nx: 0, nz: 1 },
+    { x: 3.5, z: 5.2, a: "roomA", b: "corridor", nx: 0, nz: 1 },
+    { x: 7.17, z: 5.2, a: "roomB", b: "corridor", nx: 0, nz: 1 },
+    { x: 10.83, z: 5.2, a: "roomC", b: "corridor", nx: 0, nz: 1 },
+    { x: 9.0, z: 6.6, a: "corridor", b: "living", nx: 0, nz: 1 },
+    { x: 5.2, z: 8.0, a: "secret", b: "living", nx: 1, nz: 0 },
+    { x: 5.2, z: 12.0, a: "bath", b: "entrance", nx: 1, nz: 0 },
+    { x: 8.2, z: 11.4, a: "living", b: "entrance", nx: 0, nz: 1 },
+    { x: 8.6, z: 12.6, a: "entrance", b: "kitchen", nx: 1, nz: 0 },
+    { x: 13, z: 10.5, a: "living", b: "bridge", nx: 1, nz: 0 },
+    { x: 16, z: 10.5, a: "bridge", b: "atelier", nx: 1, nz: 0 },
     { x: 22, z: 9, a: "atelier", b: "camp", nx: 1, nz: 0 }
   ];
-  var BLD_RECTS = {
-    main: [3.2, 2.2, 8.82, 10.93], camp: [22, 2, 34, 16]
+  var BLD_RECTS = { // plan rects, for wall ghosting per building
+    main: [2, 2, 13, 15], bridge: [13, 9.8, 16, 11.2],
+    atelier: [16, 3, 22, 15], camp: [22, 2, 34, 16]
   };
   function doorOp(c) { return { a: c - 0.425, b: c + 0.425, sill: 0, top: 2.0, door: true }; }
   // wall runs: [axis, fixed, a1, a2, openings, side, building, matKey]
   // side null = interior (never ghosted, 2.55m). Openings use plan coords.
   var WALL_RUNS = [
-    // 4F exterior (brick, 3.0m) -- footprint 5.62 x 8.73
-    ["x", 2.2, 3.2, 8.82, [win(3.7, 5.3, 0.85, 2.3), win(6.0, 6.85, 1.1, 2.1)], "N", "main"],
-    ["x", 10.93, 3.2, 8.82, [win(3.6, 5.6, 0.7, 2.4), win(6.5, 8.4, 0.7, 2.4)], "S", "main"],
-    ["z", 3.2, 2.2, 10.93, [win(2.8, 4.2, 0.85, 2.3), win(6.2, 8.0, 0.7, 2.4),
-      win(8.8, 10.4, 0.7, 2.4)], "W", "main"],
-    ["z", 8.82, 2.2, 10.93, [doorOp(5.0), win(8.0, 10.4, 0.7, 2.4)], "E", "main"],
-    // 4F interior (2.55m)
-    ["x", 4.78, 3.2, 5.78, [doorOp(4.5)], null, "main"],
-    ["x", 5.73, 3.2, 8.82, [doorOp(6.5)], null, "main"],
-    ["x", 8.35, 3.2, 6.02, [doorOp(4.6)], null, "main"],
-    ["x", 7.53, 6.02, 8.82, [doorOp(7.4)], null, "main"],
-    ["x", 3.55, 5.78, 7.05, [doorOp(6.4)], null, "main"],
-    ["z", 5.78, 2.2, 5.73, [doorOp(5.25)], null, "main"],
-    ["z", 7.05, 2.2, 5.73, [doorOp(5.35)], null, "main"],
-    ["z", 6.02, 5.73, 10.93, [doorOp(6.6), doorOp(9.6)], null, "main"],
-    ["x", 6.63, 7.05, 8.82, [], null, "main"],
-    ["z", 7.05, 5.73, 7.53, [], null, "main"],
-    // 5F service field exterior (group 2F, y=FLOOR2_Y)
-    ["x", 2.2, 3.2, 8.82, [win(3.7, 5.3, 0.85, 2.3)], "N", "main", null, null, "2F"],
-    ["x", 10.93, 3.2, 8.82, [win(3.6, 5.6, 0.7, 2.4), win(6.5, 8.4, 0.7, 2.4)], "S", "main", null, null, "2F"],
-    ["z", 3.2, 2.2, 10.93, [win(6.2, 8.0, 0.7, 2.4), win(8.8, 10.4, 0.7, 2.4)], "W", "main", null, null, "2F"],
-    ["z", 8.82, 2.2, 10.93, [win(8.0, 10.4, 0.7, 2.4)], "E", "main", null, null, "2F"],
-    // 5F interior: stairwell walls + shelf partitions
-    ["z", 7.05, 2.2, 5.73, [doorOp(5.35)], null, "main", null, null, "2F"],
-    ["x", 5.73, 7.05, 8.82, [], null, "main", null, null, "2F"],
-    ["x", 4.78, 3.2, 5.1, [], null, "main", null, null, "2F"],
-    ["z", 5.1, 4.78, 5.73, [], null, "main", null, null, "2F"],
-    ["x", 5.73, 3.2, 5.1, [], null, "main", null, null, "2F"],
-    // camp lot walls (brick, 2.2m)
+    // main exterior (brick, 3.0m)
+    ["x", 2, 2, 13, [win(2.7, 4.4, 0.85, 2.3), win(6.37, 8.07, 0.85, 2.3),
+      win(10.03, 11.73, 0.85, 2.3)], "N", "main"],
+    ["x", 15, 2, 13, [doorOp(6.93), win(9.6, 12.2, 0.85, 2.3)], "S", "main"],
+    ["z", 2, 2, 15, [win(7.2, 8.4, 1.0, 2.1), win(12.2, 13.6, 1.0, 2.1)], "W", "main"],
+    ["z", 13, 2, 15, [win(7.4, 9.2, 0.7, 2.4), doorOp(10.5),
+      win(12.4, 14.2, 0.9, 2.2)], "E", "main"],
+    // main interior (2.55m)
+    ["x", 5.2, 2, 13, [doorOp(3.5), doorOp(7.17), doorOp(10.83)], null, "main"],
+    ["z", 5.667, 2, 5.2, [], null, "main"],
+    ["z", 9.333, 2, 5.2, [], null, "main"],
+    ["x", 6.6, 2, 13, [doorOp(9.0)], null, "main"],
+    // v5.12: study front wall removed (open stair hall to living);
+    // secret-room and bath segments of this wall stay
+    ["z", 5.2, 6.6, 9.0, [doorOp(8.0)], null, "main", "secretSide"],
+    ["z", 5.2, 11.4, 15, [doorOp(12.0)], null, "main", "secretSide"],
+    ["x", 9.0, 2, 5.2, [], null, "main"],
+    ["x", 11.4, 2, 13, [doorOp(8.2)], null, "main"],
+    ["z", 8.6, 11.4, 15, [doorOp(12.6)], null, "main"],
+    // bridge (glass sides)
+    ["x", 9.8, 13, 16, [win(13.5, 15.5, 0.85, 2.25)], "N", "bridge"],
+    ["x", 11.2, 13, 16, [win(13.5, 15.5, 0.85, 2.25)], "S", "bridge"],
+    // atelier exterior (whitewashed brick, 3.0m)
+    ["z", 16, 3, 15, [win(4.2, 8.6, 0.8, 2.5), doorOp(10.5),
+      win(11.5, 13.5, 0.8, 2.5)], "W", "atelier", "atelierWall", 3.6],
+    ["z", 22, 3, 15, [win(3.6, 7.8, 0.8, 2.5), doorOp(9.0),
+      win(10.0, 13.0, 0.8, 2.5)], "E", "atelier", "atelierWall", 3.6],
+    ["x", 3, 16, 22, [win(17, 21, 1.0, 2.6)], "N", "atelier", "atelierWall", 3.6],
+    ["x", 15, 16, 22, [doorOp(19.0), win(20.2, 21.6, 0.9, 2.3)], "S", "atelier", "atelierWall", 3.6],
+    // camp lot walls (brick, 2.2m): west side is the atelier east
+    // wall above, plus corner fillers north/south of the atelier
     ["x", 2, 22, 34, [], "N", "camp", "campWall", CAMP.wallH],
     ["x", 16, 22, 34, [], "S", "camp", "campWall", CAMP.wallH],
     ["z", 34, 2, 16, [], "E", "camp", "campWall", CAMP.wallH],
-    ["z", 22, 2, 16, [doorOp(9)], "W", "camp", "campWall", CAMP.wallH]
+    ["z", 22, 2, 3, [], "W", "camp", "campWall", CAMP.wallH],
+    ["z", 22, 15, 16, [], "W", "camp", "campWall", CAMP.wallH]
   ];
   // collision segments = wall runs minus door openings (windows block)
   var WALL_SEGS = [];
   WALL_RUNS.forEach(function (r) {
-    if (r[9] === "2F") return;
     var axis = r[0], fixed = r[1], a1 = r[2], a2 = r[3];
     var cuts = (r[4] || []).filter(function (o) { return o.door; })
       .sort(function (p, q) { return p.a - q.a; });
@@ -1053,7 +1047,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // walls stay passable: dollhouse ghost view zooms through them)
   var WALL_SEGS_INT = [];
   WALL_RUNS.forEach(function (r) {
-    if (r[5] || r[9] === "2F") return;
+    if (r[5]) return;
     var axis = r[0], fixed = r[1], a1 = r[2], a2 = r[3];
     var cuts = (r[4] || []).filter(function (o) { return o.door; })
       .sort(function (p, q) { return p.a - q.a; });
@@ -1074,7 +1068,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // through interior ones.
   var WALL_SEGS_CAM = [];
   WALL_RUNS.forEach(function (r) {
-    if (r[9] === "2F") return;
     var axis = r[0], fixed = r[1], a1 = r[2], a2 = r[3];
     var ext = !!r[5];
     var h = r[8] || (!ext ? 2.55 : (r[6] === "bridge" ? 2.55 : 3.0));
@@ -1091,15 +1084,24 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   });
   // static furniture obstacle circles (plan coords) people walk around
   var STATIC_OBS = [
-    { x: 3.9, z: 3.5, r: 0.75 }, { x: 5.2, z: 2.7, r: 0.45 },   // washitsu2 futon/desk
-    { x: 6.4, z: 2.9, r: 0.55 },                               // tub
-    { x: 6.15, z: 4.3, r: 0.4 },                               // washbasin
-    { x: 7.9, z: 3.9, r: 0.8 },                                // stairs
-    { x: 3.7, z: 6.15, r: 0.5 }, { x: 5.5, z: 6.1, r: 0.45 },  // kitchen counter/fridge
-    { x: 4.6, z: 7.5, r: 0.55 },                               // kitchen table
-    { x: 7.55, z: 6.18, r: 0.4 },                              // WC
-    { x: 3.9, z: 9.6, r: 0.75 }, { x: 5.4, z: 10.3, r: 0.45 }, // washitsu1
-    { x: 7.4, z: 9.2, r: 0.8 }, { x: 8.35, z: 8.1, r: 0.45 }   // washitsu3
+    { x: 2.8, z: 3.35, r: 0.8 }, { x: 4.95, z: 2.6, r: 0.55 }, { x: 5.35, z: 4.15, r: 0.5 },
+    { x: 6.47, z: 3.35, r: 0.8 }, { x: 8.62, z: 2.6, r: 0.55 }, { x: 9.02, z: 4.15, r: 0.5 },
+    { x: 10.13, z: 3.35, r: 0.8 }, { x: 12.28, z: 2.6, r: 0.55 }, { x: 12.68, z: 4.15, r: 0.5 },
+    { x: 3.6, z: 7.3, r: 0.55 },                    // secret table
+    { x: 4.1, z: 10.82, r: 0.85 }, { x: 2.66, z: 10.2, r: 0.9 },
+    { x: 4.1, z: 9.58, r: 0.85 },                   // switchback stair
+    { x: 3.05, z: 11.95, r: 0.8 }, { x: 4.55, z: 14.45, r: 0.45 },
+    { x: 3.5, z: 14.5, r: 0.4 }, { x: 2.7, z: 14.5, r: 0.4 },   // bath
+    { x: 12.6, z: 8.2, r: 0.55 },                   // piano
+    { x: 8.25, z: 14.2, r: 0.4 },                   // shoe shelf
+    { x: 9.3, z: 11.75, r: 0.35 }, { x: 10.9, z: 11.75, r: 0.35 },
+    { x: 8.95, z: 13.9, r: 0.45 }, { x: 12.5, z: 14.5, r: 0.5 },
+    { x: 11.0, z: 13.7, r: 0.65 },                  // kitchen
+    { x: 17.4, z: 4.6, r: 0.7 }, { x: 17.4, z: 6.6, r: 0.7 },
+    { x: 17.4, z: 8.6, r: 0.7 },                    // easels
+    { x: 21.3, z: 5.4, r: 0.75 }, { x: 21.3, z: 8.1, r: 0.55 },
+    { x: 19.0, z: 10.55, r: 0.9 },                  // atelier work table
+    { x: 17.35, z: 13.95, r: 0.8 }, { x: 20.85, z: 14.0, r: 0.8 }
   ];
   STATIC_OBS.push({ x: CAMP.cx, z: CAMP.cz, r: 0.85 }); // bonfire
   CAMP_CHAIRS.forEach(function (c) {
@@ -1110,9 +1112,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   });
   // physics support surfaces (table tops etc): rect + top height
   var SUPPORTS = [
-    { x1: 4.05, z1: 7.05, x2: 5.15, z2: 7.95, top: 0.76 },  // kitchen table
-    { x1: 3.25, z1: 5.78, x2: 4.9, z2: 6.4, top: 0.9 },     // kitchen counter
-    { x1: 6.6, z1: 8.6, x2: 8.2, z2: 9.8, top: 0.55 }       // washitsu3 sofa/futon
+    { x1: 8.9, z1: 7.9, x2: 11.1, z2: 9.3, top: 0.76 },   // living table
+    { x1: 8.7, z1: 11.45, x2: 11.3, z2: 12.05, top: 0.9 }, // kitchen counter N
+    { x1: 8.65, z1: 13.3, x2: 9.25, z2: 14.5, top: 0.9 },  // kitchen counter W
+    { x1: 17.6, z1: 9.9, x2: 20.4, z2: 11.2, top: 0.86 },  // atelier work table
+    { x1: 3.05, z1: 6.95, x2: 4.15, z2: 7.65, top: 0.74 }, // secret table
+    { x1: 6.2, z1: 10.1, x2: 7.6, z2: 11.0, top: 0.55 }  // living sofa seat
   ];
   /* ================= zero-penetration collision (v5.04, Shoma) =================
      Acceptance standard: visible embedding is zero (within 2mm proxy
@@ -1186,24 +1191,74 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   HOUSE_CLONES.forEach(function (c) {
     cylC("houseConstantine:" + c.key, c.x, c.z, 0.34, 0, 1.86);
   });
-  // v5.54 real-plan furniture colliders
-  boxC("futon:person3", 3.9, 3.5, 0.5, 1.0, 0, 0.3, 0, { supportTop: 0.3 });
-  boxC("desk", 5.2, 2.7, 0.5, 0.28, 0, 0.76, 0, { supportTop: 0.76 });
-  boxC("tub", 6.4, 2.9, 0.55, 0.4, 0, 0.58, 0, { supportTop: 0.58 });
-  cylC("sink", 6.15, 4.3, 0.25, 0, 0.89, { supportTop: 0.89 });
-  boxC("stairs", 7.9, 3.9, 0.8, 1.5, 0, 3.0, 0);
-  boxC("counter", 4.05, 6.08, 0.85, 0.32, 0, 0.91, 0, { supportTop: 0.91 });
-  boxC("fridge", 5.5, 6.1, 0.38, 0.35, 0, 1.82, 0, { supportTop: 1.82 });
-  cylC("kitchenTable", 4.6, 7.5, 0.53, 0, 0.77, { supportTop: 0.77 });
-  cylC("wcSeat", 7.55, 6.18, 0.22, 0, 0.42, { supportTop: 0.42 });
-  boxC("wcTank", 7.55, 5.92, 0.22, 0.08, 0.45, 1.0, 0, { supportTop: 1.0 });
-  boxC("futon:person5", 3.9, 9.6, 0.5, 1.0, 0, 0.3, 0, { supportTop: 0.3 });
-  boxC("desk", 5.4, 10.3, 0.5, 0.28, 0, 0.76, 0, { supportTop: 0.76 });
-  boxC("sofaLiving", 7.4, 9.2, 0.85, 0.45, 0, 0.92, 0, { supportTop: 0.55 });
-  boxC("piano", 8.35, 8.1, 0.4, 0.6, 0, 1.34, 0, { supportTop: 1.34 });
-  boxC("prop-table", 4.6, 7.5, 0.55, 0.55, 0, 0.76, 0, { supportTop: 0.76 });
-  boxC("prop-suitcase", 6.55, 5.45, 0.5, 0.2, 0, 0.75, -0.12, { supportTop: 0.75 });
-  boxC("prop-cardboard", 4.0, 5.25, 0.26, 0.26, 0, 0.68, -0.3, { supportTop: 0.68 });
+  // corridor portraits + living mirror (proud of the wall face)
+  [4.6, 6.4, 11.6].forEach(function (px) {
+    boxC("portrait", px, 6.5, 0.31, 0.035, 1.21, 2.03, 0);
+  });
+  boxC("mirror", 11, 6.68, 0.75, 0.04, 0.83, 2.08, 0);
+  // bare bulbs (a raised arm / jumping head can reach them)
+  [[3.8, 5.9, 2.42], [7.5, 5.9, 2.42], [11.2, 5.9, 2.42],
+   [7.8, 8.8, 2.68], [10.8, 13.2, 2.45], [19, 6.2, 2.68],
+   [19, 12.6, 2.68]].forEach(function (b) {
+    boxC("bulb", b[0], b[1], 0.06, 0.06, b[2] - 0.06, b[2] + 0.06, 0);
+  });
+  // private rooms A/B/C: bed (assigned sleeper contact), desk, chair, wardrobe
+  [2, 5.667, 9.333].forEach(function (x0, i) {
+    var cx = x0 + 0.8, key = ["person3", "person4", "person5"][i];
+    boxC("bed:" + key, cx, 3.35, 0.525, 1.05, 0, 0.52, 0,
+      { supportTop: 0.52 });
+    boxC("bed:" + key, cx, 2.34, 0.525, 0.04, 0, 0.98, 0);
+    boxC("desk", x0 + 2.95, 2.6, 0.55, 0.3, 0, 0.76, 0,
+      { supportTop: 0.76 });
+    boxC("chair", x0 + 2.95, 3.28, 0.21, 0.23, 0, 0.97, 0,
+      { supportTop: 0.48 });
+    boxC("wardrobe", x0 + 3.35, 4.15, 0.28, 0.75, 0, 2.05, 0,
+      { supportTop: 2.05 });
+  });
+  boxC("secretTable", 3.6, 7.3, 0.55, 0.35, 0, 0.75, 0, { supportTop: 0.75 });
+  boxC("secretShelf", 3.6, 6.82, 0.8, 0.15, 1.68, 1.73, 0, { supportTop: 1.73 });
+  boxC("secretFrame", 2.12, 7.9, 0.35, 0.03, 1.2, 2.1, 0);
+  boxC("stairFlightA", 4.1, 10.82, 0.9, 0.5, 0, 1.4, 0);
+  boxC("stairLanding", 2.66, 10.2, 0.61, 1.12, 0, 1.5, 0);
+  boxC("stairFlightB", 4.1, 9.58, 0.9, 0.5, 0, 3.0, 0);
+  boxC("tub", 3.05, 11.95, 0.88, 0.41, 0, 0.58, 0, { supportTop: 0.58 });
+  boxC("washer", 4.55, 14.45, 0.31, 0.3, 0, 0.85, 0, { supportTop: 0.85 });
+  cylC("sink", 3.5, 14.5, 0.25, 0, 0.89, { supportTop: 0.89 });
+  cylC("wcSeat", 2.7, 14.42, 0.22, 0, 0.42, { supportTop: 0.42 });
+  boxC("wcTank", 2.7, 14.78, 0.22, 0.08, 0.45, 1.0, 0, { supportTop: 1.0 });
+  boxC("piano", 12.52, 8.2, 0.42, 0.77, 0, 1.34, 0, { supportTop: 1.34 });
+  [7.15, 9.25].forEach(function (z) {
+    boxC("speaker", 12.55, z, 0.17, 0.15, 0, 1.48, 0, { supportTop: 1.48 });
+  });
+  boxC("shoeShelf", 8.32, 14.2, 0.18, 0.56, 0, 0.95, 0, { supportTop: 0.95 });
+  cylC("umbrellaStand", 8.25, 13.35, 0.15, 0, 0.55, { supportTop: 0.55 });
+  boxC("counterN", 10.0, 11.75, 1.33, 0.34, 0, 0.91, 0, { supportTop: 0.91 });
+  boxC("counterW", 8.95, 13.9, 0.34, 0.78, 0, 0.91, 0, { supportTop: 0.91 });
+  boxC("fridge", 12.5, 14.5, 0.4, 0.37, 0, 1.82, 0, { supportTop: 1.82 });
+  cylC("kitchenTable", 11.0, 13.7, 0.53, 0, 0.77, { supportTop: 0.77 });
+  [[10.25, 13.15], [11.75, 14.25]].forEach(function (st) {
+    cylC("stool", st[0], st[1], 0.17, 0, 0.49, { supportTop: 0.49 });
+  });
+  [4.6, 6.6, 8.6].forEach(function (ez, i) {
+    boxC("easel", 17.4, ez, 0.56, 0.45, 0, 2.1, Math.PI / 2 - (i - 1) * 0.1);
+  });
+  boxC("atelierShelf", 21.55, 5.4, 0.21, 1.58, 0, 2.1, 0, { supportTop: 2.1 });
+  boxC("atelierSink", 21.6, 8.1, 0.3, 0.55, 0, 0.89, 0, { supportTop: 0.89 });
+  boxC("workTable", 19.0, 10.55, 1.4, 0.65, 0, 0.86, 0, { supportTop: 0.86 });
+  boxC("storedCanvas", 16.79, 13.95, 0.49, 0.48, 0, 1.25, 0);
+  boxC("atelierSofa", 20.85, 14.35, 0.85, 0.48, 0, 1.0, 0, { supportTop: 0.51 });
+  // real-model furniture: approximate boxes until the GLB arrives,
+  // then registerPropCollider replaces them with the measured AABB
+  boxC("prop-table", 10.0, 8.6, 1.1, 0.7, 0, 0.76, 0, { supportTop: 0.76 });
+  boxC("sofaLiving", 6.9, 10.85, 0.91, 0.45, 0, 0.92, 0, { supportTop: 0.55 });
+  boxC("prop-suitcase", 7.35, 14.45, 0.73, 0.25, 0, 0.75, -0.12,
+    { supportTop: 0.75 });
+  boxC("prop-cardboard", 2.75, 8.45, 0.26, 0.26, 0, 0.68, -0.3,
+    { supportTop: 0.68 });
+  boxC("prop-lpg", 12.6, 12.0, 0.21, 0.21, 0, 0.85, -0.4, { supportTop: 0.85 });
+  boxC("prop-ladder", 21.6, 11.3, 0.24, 0.48, 0, 1.9, 0);
+  boxC("prop-simple", 18.2, 12.9, 0.48, 0.48, 0, 0.55, -0.3,
+    { supportTop: 0.55 });
 
   function clampN(v, a, b) { return Math.max(a, Math.min(b, v)); }
   var _segTmp = {};
@@ -2025,8 +2080,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // + material, never as one whole-house mesh; anything that moves
   // (people, props, pushable chairs, edit items) stays independent.
   var MERGE_PARTS = null; // every fbox/fcyl part is static furniture
-  function fbox(name, w, h, d, px, py, pz, material, ry, group) {
-    var mesh = box(group || "1F", name, w, h, d, px, py, pz, material);
+  function fbox(name, w, h, d, px, py, pz, material, ry) {
+    var mesh = box("1F", name, w, h, d, px, py, pz, material);
     if (ry) mesh.rotation.y = ry;
     // v5.04 lightweight: repeated static small parts merge by
     // material + zone at startup (draw calls, not appearance)
@@ -2057,8 +2112,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     mesh.setVerticesData("uv", uv);
   }
-  function roomFloor(x1, z1, x2, z2, material, tileM, group, y) {
-    var mesh = floor(group || "1F", x1, z1, x2, z2, y || 0, material);
+  function roomFloor(x1, z1, x2, z2, material, tileM) {
+    var mesh = floor("1F", x1, z1, x2, z2, 0, material);
     mesh.metadata = { neverGhost: true };
     if (tileM) setFloorUV(mesh, x1, z1, x2, z2, tileM);
     mesh.freezeWorldMatrix();
@@ -2207,31 +2262,39 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
 
   /* ================= HOUSE & ATELIER (v4.95) ================= */
   var G = "1F", y = 0;
-  // floors per room (never ghosted) -- v5.54 real plan.
-  // 4F (y=0): tatami washitsu, kitchen, bath tile, hall.
-  roomFloor(3.2, 2.2, 5.78, 4.78, MAT.floorRoom, 2);       // washitsu(2)
-  roomFloor(5.78, 2.2, 7.05, 3.55, MAT.floorBath, 1);      // bath
-  roomFloor(5.78, 3.55, 8.82, 5.73, MAT.floorRoom, 2);     // washroom/genkan/stair
-  roomFloor(3.2, 4.78, 5.78, 5.73, MAT.floorRoom, 2);      // oshiire
-  roomFloor(3.2, 5.73, 6.02, 8.35, MAT.floorChecker, 1);   // kitchen
-  roomFloor(6.02, 5.73, 8.82, 7.53, MAT.floorRoom, 2);     // hall/toilet/oshiire
-  roomFloor(3.2, 8.35, 6.02, 10.93, MAT.floorRoom, 2);     // washitsu(1)
-  roomFloor(6.02, 7.53, 8.82, 10.93, MAT.floorLiving, 2);  // washitsu(3)
-  roomFloor(2.1, 5.73, 3.2, 8.35, MAT.concrete, 1);        // west balcony
-  roomFloor(4.2, 10.93, 8.82, 12.03, MAT.concrete, 1);     // south balcony
-  // 5F service field (y=FLOOR2_Y): one open atelier floor + balconies
-  roomFloor(3.2, 2.2, 8.82, 10.93, MAT.floorAtelier, 2, "2F", FLOOR2_Y);
-  roomFloor(2.1, 5.73, 3.2, 8.35, MAT.concrete, 1, "2F", FLOOR2_Y);
-  roomFloor(4.2, 10.93, 8.82, 12.03, MAT.concrete, 1, "2F", FLOOR2_Y);
-  // foundation slab
-  fbox("slabMain", 6.1, 0.16, 9.2, 6.01, -0.1, 6.57, MAT.concrete);
-  // invisible ceilings for light (sun shadow only), 4F and 5F
+  // floors per room (never ghosted)
+  roomFloor(2, 2, 5.667, 5.2, MAT.floorRoom, 2);
+  roomFloor(5.667, 2, 9.333, 5.2, MAT.floorRoom, 2);
+  roomFloor(9.333, 2, 13, 5.2, MAT.floorRoom, 2);
+  roomFloor(2, 5.2, 13, 6.6, MAT.floorRed, 2);            // red corridor
+  roomFloor(2, 6.6, 5.2, 9.0, MAT.floorSecret, 2);        // secret room
+  roomFloor(2, 9.0, 5.2, 11.4, MAT.floorRoom, 2);         // study
+  roomFloor(2, 11.4, 5.2, 15, MAT.floorBath, 1);          // bath tile
+  roomFloor(5.2, 6.6, 13, 11.4, MAT.floorLiving, 2);      // living
+  roomFloor(5.2, 11.4, 8.6, 15, MAT.floorRoom, 2);        // entrance
+  roomFloor(8.6, 11.4, 13, 15, MAT.floorChecker, 1);      // checker kitchen
+  roomFloor(13, 9.8, 16, 11.2, MAT.floorBridge, 2);       // bridge
+  roomFloor(16, 3, 22, 15, MAT.floorAtelier, 2);          // atelier
+  // foundation slabs + porches
+  fbox("slabMain", 11.5, 0.16, 13.5, 7.5, -0.1, 8.5, MAT.concrete);
+  fbox("slabAtelier", 6.5, 0.16, 12.5, 19, -0.1, 9, MAT.concrete);
+  fbox("slabBridge", 3.4, 0.14, 1.8, 14.5, -0.09, 10.5, MAT.concrete);
+  fbox("porchMain", 1.9, 0.12, 0.9, 6.93, -0.04, 15.45, MAT.concrete);
+  fbox("porchAtelier", 1.9, 0.12, 0.9, 19.0, -0.04, 15.45, MAT.concrete);
+  // v5.12 (Shoma 2026-12-14): ceilings exist for LIGHT, not for
+  // sight. Invisible slabs over main house / bridge / atelier cast
+  // the sun's shadow, so daylight enters only through the window
+  // openings and rooms get their real ceiling darkness, while the
+  // dollhouse view still sees straight in (no colour, no depth).
+  // Rain likewise stops at the roof (updateRain). Pendant spots
+  // hang below the slab, so it is a caster for the sun only.
   (function invisibleCeilings() {
     var cm = new StandardMaterial("ceilingShadowOnly", scene);
     cm.disableColorWrite = true;
     cm.disableDepthWrite = true;
-    [[6.01, 6.57, 5.82, 8.93, 3.02],
-     [6.01, 6.57, 5.82, 8.93, 6.02]].forEach(function (c, i) {
+    [[7.5, 8.5, 11.2, 13.2, 3.02],      // main house
+     [14.5, 10.5, 3.2, 1.6, 3.02],      // bridge
+     [19, 9, 6.2, 12.2, 3.62]].forEach(function (c, i) {  // atelier
       var slab = MeshBuilder.CreateBox("ceilingSlab" + i,
         { width: c[2], height: 0.08, depth: c[3] }, scene);
       slab.position.set(OX - c[0], c[4], c[1] - OZ);
@@ -2239,44 +2302,28 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       slab.isPickable = false;
       slab.receiveShadows = false;
       slab.metadata = { neverGhost: true, noReflect: true };
-      shadows.addShadowCaster(slab);
+      shadows.addShadowCaster(slab);   // sun only, not pendants
       slab.freezeWorldMatrix();
     });
   })();
-  // walls from the plan runs (2F runs sit on FLOOR2_Y)
+  // walls from the plan runs
   WALL_RUNS.forEach(function (r) {
-    var grp = r[9] || G;
-    wall(grp, r[0], r[1], r[2], r[3], grp === "2F" ? FLOOR2_Y : y,
-      r[4], r[5],
+    wall(G, r[0], r[1], r[2], r[3], y, r[4], r[5],
       { bld: r[6], mat: r[7] ? MAT[r[7]] : null, h: r[8] || (r[5] ? WALL_H : 2.55) });
   });
-  // balcony railings (west + south, both floors)
-  [0, FLOOR2_Y].forEach(function (by) {
-    var grp = by ? "2F" : "1F";
-    fbox("railW", 0.05, 1.05, 2.62, 2.14, by + 0.53, 7.04, MAT.metal, 0, grp);
-    fbox("railS", 4.62, 1.05, 0.05, 6.51, by + 0.53, 11.99, MAT.metal, 0, grp);
-    fbox("railSW", 0.05, 1.05, 1.1, 4.24, by + 0.53, 11.48, MAT.metal, 0, grp);
-  });
-  // stair flights in the stairwell (4F up to 5F, switchback)
-  (function buildStairs() {
-    for (var i = 0; i < 9; i++) {
-      fbox("stairA", 0.8, 0.09, 0.28, 7.5, 0.17 + i * 0.167, 5.3 - i * 0.28, MAT.woodMid);
-      fbox("stairB", 0.8, 0.09, 0.28, 8.35, 1.67 + i * 0.167, 3.05 + i * 0.28, MAT.woodMid);
-    }
-    fbox("stairLanding", 1.7, 0.09, 0.8, 7.93, 1.55, 2.65, MAT.woodMid);
-  })();
   // v5.08 floor-plan decisions (the decidable undecided points):
   // atelier ceiling 3.6m with exposed beams (north window stays
   // the main daylight), secret-room entrance is a sliding
   // bookshelf door on the living-room side. 2F use stays undecided.
   (function atelierBeams() {
-    for (var bz = 3.2; bz <= 10.41; bz += 1.8)
-      fbox("sfBeam", 5.6, 0.18, 0.14, 6.01, FLOOR2_Y + 2.85, bz, MAT.woodDark, 0, "2F");
+    for (var bz = 4.2; bz <= 14.01; bz += 1.96)
+      fbox("atelierBeam", 6.0, 0.18, 0.14, 19, 3.48, bz, MAT.woodDark);
+    fbox("atelierRidge", 0.16, 0.2, 12.0, 19, 3.56, 9, MAT.woodDark);
   })();
-  var secretDoor = { node: null, open: 0, x: 7.4, z: 7.62 };
+  var secretDoor = { node: null, open: 0, x: 5.38, z: 8.0 };
   (function buildSecretDoor() {
     var node = new TransformNode("secretBookshelfDoor", scene);
-    node.position.set(OX - secretDoor.x, 0, secretDoor.z - OZ); node.rotation.y = Math.PI / 2;
+    node.position.set(OX - secretDoor.x, 0, secretDoor.z - OZ);
     secretDoor.node = node;
     function part(w, h, d, lx, ly, lz, material) {
       var m = MeshBuilder.CreateBox("secretDoorPart" + (++seq),
@@ -2564,7 +2611,28 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         });
     });
   })();
-  // v5.54: red corridor removed with the fictional plan.
+  // red corridor lining: red panels on both long sides + ends, with
+  // gaps at the doors, black skirting. The rooms behind stay normal.
+  (function redCorridor() {
+    function panel(x1, x2, z) {
+      fbox("redPanel", x2 - x1, 2.55, 0.03, (x1 + x2) / 2, 1.275, z, MAT.redWall);
+      fbox("redSkirt", x2 - x1, 0.12, 0.04, (x1 + x2) / 2, 0.06, z, MAT.black);
+    }
+    // north side (z=5.2 wall, corridor face z=5.26), doors at 3.5/7.17/10.83
+    panel(2.05, 3.02, 5.265); panel(3.98, 6.69, 5.265);
+    panel(7.65, 10.35, 5.265); panel(11.31, 12.95, 5.265);
+    // south side (z=6.6 wall, corridor face z=6.54), door at 9.0
+    panel(2.05, 8.52, 6.535); panel(9.48, 12.95, 6.535);
+    // ends
+    fbox("redPanelW", 0.03, 2.55, 1.34, 2.065, 1.275, 5.9, MAT.redWall);
+    fbox("redPanelE", 0.03, 2.55, 1.34, 12.935, 1.275, 5.9, MAT.redWall);
+    // crooked portrait frames on the south wall between doors
+    [[4.6, 0.05], [6.4, -0.04], [11.6, 0.07]].forEach(function (fr) {
+      var f = fbox("portrait", 0.62, 0.82, 0.04, fr[0], 1.62, 6.5, MAT.woodDark);
+      f.unfreezeWorldMatrix(); f.rotation.z = fr[1]; f.freezeWorldMatrix();
+      fbox("portraitIn", 0.5, 0.7, 0.045, fr[0], 1.62, 6.5, MAT.rugBlue);
+    });
+  })();
 
   // v5.13 (Shoma): real doors + real easels.
   // Door model: "Low-Poly PSX Style Essential Doors Pack" by
@@ -2596,7 +2664,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         collider: boxC("doorLeaf", d.x, d.z, 0.41, 0.025, 0, 2.0,
           d.nz === 1 ? 0 : Math.PI / 2) });
     });
-    [[8.82, 5.0, "bridge"]].forEach(function (d) {
+    [[6.93, 15, "entrance"], [19.0, 15, "atelier"]].forEach(function (d) {
       doorStates.push({ a: d[2], b: "outside", x: d[0], z: d[1],
         nx: 0, nz: 1, openSide: -1, open: 0, target: 0,
         hinge: null, swingSign: 1, ext: true,
@@ -2734,7 +2802,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         wrap.getChildMeshes().forEach(function (m) {
           m.isPickable = false; m.receiveShadows = true;
           m.metadata = { neverGhost: true };
-          groups["2F"].push(m); addCaster(m);
+          groups["1F"].push(m); addCaster(m);
         });
       });
       easelState.loaded = true;
@@ -2869,65 +2937,158 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      proper materials, reported as such). Real-model furniture
      (sofa/table/chairs/bookshelf/lamp) is placed by loadProps. ---- */
   (function furnish() {
-    // v5.54: furniture for the real 3K+SF plan.
-    function futon(cx, cz, col) {
-      fbox("futon", 1.0, 0.12, 2.0, cx, 0.06, cz, MAT.white);
-      fbox("blanket", 1.0, 0.09, 1.35, cx, 0.16, cz + 0.3,
-        mat("blanket" + cx, col[0], col[1], col[2]));
-      fbox("pillow", 0.6, 0.12, 0.38, cx, 0.18, cz - 0.75, MAT.white);
-    }
-    function desk(cx, cz) {
-      fbox("deskTop", 1.05, 0.05, 0.55, cx, 0.73, cz, MAT.woodMid);
-      [[-0.48, -0.22], [0.48, -0.22], [-0.48, 0.22], [0.48, 0.22]].forEach(function (o) {
-        fbox("deskLeg", 0.05, 0.71, 0.05, cx + o[0], 0.355, cz + o[1], MAT.woodDark);
+    var blanketCols = [[0.45, 0.2, 0.22], [0.25, 0.35, 0.3], [0.3, 0.28, 0.45]];
+    [2, 5.667, 9.333].forEach(function (x0, i) { // private rooms A/B/C
+      var cx = x0 + 0.8;
+      fbox("bedFrame", 1.05, 0.28, 2.1, cx, 0.14, 3.35, MAT.woodDark);
+      fbox("headboard", 1.05, 0.85, 0.07, cx, 0.55, 2.34, MAT.woodDark);
+      fbox("mattress", 0.98, 0.18, 2.0, cx, 0.37, 3.38, MAT.white);
+      fbox("pillow", 0.62, 0.13, 0.4, cx, 0.5, 2.62, MAT.white);
+      fbox("blanket", 1.0, 0.09, 1.35, cx,
+        0.47, 3.72, mat("blanket" + i, blanketCols[i][0], blanketCols[i][1], blanketCols[i][2]));
+      // desk + chair, north-east
+      fbox("deskTop", 1.1, 0.05, 0.6, x0 + 2.95, 0.73, 2.6, MAT.woodMid);
+      [[-0.5, -0.24], [0.5, -0.24], [-0.5, 0.24], [0.5, 0.24]].forEach(function (o) {
+        fbox("deskLeg", 0.05, 0.71, 0.05, x0 + 2.95 + o[0], 0.355, 2.6 + o[1], MAT.woodDark);
       });
-      fbox("chairSeat", 0.42, 0.05, 0.42, cx, 0.45, cz + 0.55, MAT.woodMid);
-      fbox("chairBack", 0.42, 0.5, 0.04, cx, 0.72, cz + 0.75, MAT.woodMid);
+      fbox("chairSeat", 0.42, 0.05, 0.42, x0 + 2.95, 0.45, 3.25, MAT.woodMid);
+      fbox("chairBack", 0.42, 0.5, 0.04, x0 + 2.95, 0.72, 3.45, MAT.woodMid);
+      [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]].forEach(function (o) {
+        fbox("chairLeg", 0.04, 0.45, 0.04, x0 + 2.95 + o[0], 0.225, 3.25 + o[1], MAT.woodDark);
+      });
+      // storage wardrobe on the east wall
+      fbox("wardrobe", 0.55, 2.05, 1.5, x0 + 3.35, 1.025, 4.15, MAT.woodMid);
+      fbox("wardrobeDoor", 0.03, 1.85, 0.68, x0 + 3.06, 1.0, 3.8, MAT.woodDark);
+      fbox("wardrobeDoor", 0.03, 1.85, 0.68, x0 + 3.06, 1.0, 4.52, MAT.woodDark);
+      fbox("rug", 1.5, 0.02, 1.1, x0 + 1.95, 0.012, 4.35, i === 1 ? MAT.rugBlue : MAT.rugRed);
+    });
+    // secret room: table, shelf, candle, crooked frame, rug
+    fbox("secretTableTop", 1.1, 0.05, 0.7, 3.6, 0.72, 7.3, MAT.woodDark);
+    [[-0.48, -0.28], [0.48, -0.28], [-0.48, 0.28], [0.48, 0.28]].forEach(function (o) {
+      fbox("secretTableLeg", 0.06, 0.7, 0.06, 3.6 + o[0], 0.35, 7.3 + o[1], MAT.woodDark);
+    });
+    fbox("secretShelf", 1.6, 0.05, 0.3, 3.6, 1.7, 6.82, MAT.woodDark);
+    fbox("secretRug", 1.9, 0.02, 1.3, 3.6, 0.012, 8.1, MAT.rugRed);
+    fcyl("candle", 0.07, 0.16, 3.95, 0.83, 7.15, MAT.white);
+    var flame = MeshBuilder.CreateSphere("candleFlame", { diameter: 0.045, segments: 10 }, scene);
+    flame.position.set(OX - 3.95, 0.95, 7.15 - OZ);
+    flame.scaling.y = 1.7;
+    flame.material = mat("flame", 1, 0.72, 0.3);
+    flame.material.emissiveColor = new Color3(1, 0.55, 0.16);
+    flame.isPickable = false; groups["1F"].push(flame);
+    window.__hvFlame = flame;
+    var sf = fbox("secretFrame", 0.7, 0.9, 0.04, 2.12, 1.65, 7.9, MAT.woodDark);
+    sf.unfreezeWorldMatrix(); sf.rotation.x = 0.08; sf.freezeWorldMatrix();
+    fbox("secretFrameIn", 0.58, 0.78, 0.045, 2.12, 1.65, 7.9, MAT.black);
+    // v5.12 (Shoma 2026-12-14): study emptied and turned into a
+    // switchback stair hall. Flight A (south) climbs west from the
+    // living opening to a half landing at 1.5m; flight B (north)
+    // turns back east and reaches the 2F floor height (3.0m) at
+    // the opening. 16 risers x 0.1875m, treads 0.24m, width 1.0m.
+    (function switchbackStair() {
+      var riser = 3.0 / 16, tread = 0.24;
+      for (var i = 0; i < 7; i++) {           // flight A, east -> west
+        var topA = (i + 1) * riser;
+        fbox("stairStepA", tread, topA, 1.0, 4.83 - i * tread,
+          topA / 2, 10.82, MAT.woodMid);
+      }
+      fbox("stairLanding", 1.22, 1.5, 2.24, 2.66, 0.75, 10.2, MAT.woodMid);
+      for (var j = 0; j < 7; j++) {           // flight B, west -> east
+        var topB = 1.5 + (j + 1) * riser;
+        fbox("stairStepB", tread, topB, 1.0, 3.39 + j * tread,
+          topB / 2, 9.58, MAT.woodMid);
+      }
+      fbox("stairTopStep", 0.3, 3.0, 1.0, 5.05, 1.5, 9.58, MAT.woodMid);
+      // handrails along the open centre gap + landing edge
+      function railRun(x1, y1, x2, y2, z) {
+        var len = Math.hypot(x2 - x1, y2 - y1);
+        var r = fbox("stairRail", len, 0.05, 0.05, (x1 + x2) / 2,
+          (y1 + y2) / 2, z, MAT.woodDark);
+        r.unfreezeWorldMatrix();
+        r.rotation.z = Math.atan2(y2 - y1, -(x2 - x1)); // plan x mirrors to world
+        r.freezeWorldMatrix();
+      }
+      railRun(4.95, 0.95, 3.3, 2.35, 10.28);
+      railRun(3.3, 2.45, 4.95, 3.85, 10.12);
+      [[4.9, 0.5], [4.1, 0.95], [3.35, 1.4]].forEach(function (p) {
+        fbox("railPost", 0.045, 0.95, 0.045, p[0], p[1] + 0.45, 10.28, MAT.woodDark);
+      });
+      [[3.35, 2.0], [4.1, 2.45], [4.9, 2.9]].forEach(function (p) {
+        fbox("railPost", 0.045, 0.95, 0.045, p[0], p[1] + 0.45, 10.12, MAT.woodDark);
+      });
+    })();
+    // bath: tub, washer, sink, wc
+    fbox("tubOuter", 1.75, 0.58, 0.82, 3.05, 0.29, 11.95, MAT.ceramic);
+    fbox("tubWater", 1.58, 0.04, 0.66, 3.05, 0.52, 11.95, mat("bathWater", 0.35, 0.5, 0.55));
+    fbox("washer", 0.62, 0.85, 0.6, 4.55, 0.425, 14.45, MAT.white);
+    fcyl("washerDoor", 0.42, 0.04, 4.55, 0.45, 14.13, MAT.black, Math.PI / 2);
+    fcyl("sinkBasin", 0.5, 0.14, 3.5, 0.82, 14.5, MAT.ceramic);
+    fcyl("sinkPost", 0.16, 0.78, 3.5, 0.39, 14.5, MAT.ceramic);
+    fbox("wcTank", 0.44, 0.55, 0.16, 2.7, 0.72, 14.78, MAT.ceramic);
+    fcyl("wcSeat", 0.44, 0.42, 2.7, 0.21, 14.42, MAT.ceramic);
+    // living: rug, upright piano + speakers on the east wall
+    fbox("livingRug", 3.6, 0.02, 2.6, 8.6, 0.012, 9.2, MAT.rugRed);
+    // upright piano: Poly Haven "dark_wood" (CC0) body, real key bed
+    // with black keys, fallboard, music desk, pedals (v4.98)
+    fbox("pianoBody", 0.62, 1.28, 1.5, 12.6, 0.64, 8.2, MAT.pianoWood);
+    fbox("pianoTop", 0.66, 0.05, 1.54, 12.6, 1.31, 8.2, MAT.pianoWood);
+    fbox("pianoFall", 0.1, 0.34, 1.34, 12.34, 0.95, 8.2, MAT.pianoWood);
+    fbox("pianoKeys", 0.36, 0.045, 1.24, 12.26, 0.715, 8.2, MAT.white);
+    for (var ki = 0; ki < 36; ki++) {
+      if ([1, 2, 4, 5, 6].indexOf(ki % 7) < 0) continue; // black-key pattern
+      fbox("pianoBlackKey", 0.17, 0.028, 0.02, 12.33, 0.752,
+        7.63 + ki * 0.0325, MAT.black);
     }
-    // washitsu (2): futon + desk; washitsu (1): futon + desk
-    futon(3.9, 3.5, [0.45, 0.2, 0.22]); desk(5.2, 2.7);
-    futon(3.9, 9.6, [0.3, 0.28, 0.45]); desk(5.4, 10.3);
-    // tatami mats (washitsu floors read as tatami)
-    [[4.49, 3.49, 2.5, 2.5], [4.61, 9.64, 2.74, 2.5], [7.42, 9.23, 2.72, 3.32]].forEach(function (t) {
-      fbox("tatami", t[2], 0.03, t[3], t[0], 0.015, t[1],
-        mat("tatami" + t[0], 0.62, 0.6, 0.42));
+    var desk = fbox("pianoDesk", 0.03, 0.42, 0.9, 12.42, 1.16, 8.2, MAT.pianoWood);
+    desk.unfreezeWorldMatrix(); desk.rotation.z = 0.32; desk.freezeWorldMatrix();
+    fbox("pianoPedalBox", 0.3, 0.09, 0.34, 12.42, 0.045, 8.2, MAT.pianoWood);
+    [-0.07, 0, 0.07].forEach(function (o) {
+      fbox("pianoPedal", 0.16, 0.025, 0.035, 12.3, 0.06, 8.2 + o, MAT.metal);
     });
-    // bath: tub; washroom: basin + washer
-    fbox("tubOuter", 1.1, 0.58, 0.75, 6.4, 0.29, 2.9, MAT.ceramic);
-    fbox("tubWater", 0.95, 0.04, 0.6, 6.4, 0.52, 2.9, mat("bathWater", 0.35, 0.5, 0.55));
-    fcyl("sinkBasin", 0.5, 0.14, 6.15, 0.82, 4.3, MAT.ceramic);
-    fcyl("sinkPost", 0.16, 0.78, 6.15, 0.39, 4.3, MAT.ceramic);
-    fbox("washer", 0.6, 0.85, 0.6, 6.65, 0.425, 5.35, MAT.white);
-    // toilet
-    fbox("wcTank", 0.44, 0.55, 0.16, 7.55, 0.72, 5.92, MAT.ceramic);
-    fcyl("wcSeat", 0.44, 0.42, 7.55, 0.21, 6.18, MAT.ceramic);
-    // kitchen: counter along north wall, fridge, table + stools
-    fbox("counter", 1.7, 0.86, 0.62, 4.05, 0.43, 6.08, MAT.woodMid);
-    fbox("counterTop", 1.76, 0.05, 0.68, 4.05, 0.885, 6.08, MAT.white);
-    fbox("kitchenSink", 0.7, 0.06, 0.44, 3.7, 0.9, 6.08, MAT.metal);
-    fbox("stoveTop", 0.55, 0.04, 0.5, 4.55, 0.92, 6.08, MAT.black);
-    fbox("fridge", 0.72, 1.82, 0.68, 5.5, 0.91, 6.1, MAT.ceramic);
-    fcyl("kitchenTableTop", 1.05, 0.05, 4.6, 0.74, 7.5, MAT.woodPale);
-    fcyl("kitchenTableLeg", 0.09, 0.72, 4.6, 0.36, 7.5, MAT.woodDark);
-    [[3.95, 7.5], [5.25, 7.5]].forEach(function (st) {
-      fcyl("stool", 0.34, 0.06, st[0], 0.46, st[1], MAT.woodMid);
-      fcyl("stoolLeg", 0.06, 0.44, st[0], 0.22, st[1], MAT.woodDark);
+    // speakers: dark-wood cabinet, fabric grille (denim_fabric_03
+    // CC0 tinted charcoal), woofer + tweeter cones proud of the cloth
+    [7.15, 9.25].forEach(function (z) {
+      fcyl("speakerStand", 0.05, 0.95, 12.55, 0.475, z, MAT.black);
+      fbox("speaker", 0.34, 0.52, 0.3, 12.55, 1.22, z, MAT.pianoWood);
+      fbox("speakerGrille", 0.03, 0.46, 0.26, 12.375, 1.22, z, MAT.speakerFabric);
+      fcyl("speakerWoofer", 0.21, 0.045, 12.36, 1.13, z, MAT.speakerCone, 0, Math.PI / 2);
+      fcyl("speakerDustCap", 0.09, 0.05, 12.345, 1.13, z, MAT.black, 0, Math.PI / 2);
+      fcyl("speakerTweeter", 0.085, 0.04, 12.365, 1.38, z, MAT.speakerCone, 0, Math.PI / 2);
     });
-    // washitsu (3): sofa + piano
-    fbox("sofaBase", 1.7, 0.42, 0.85, 7.4, 0.3, 9.2, MAT.fabricGreen);
-    fbox("sofaBack", 1.7, 0.55, 0.22, 7.4, 0.72, 9.57, MAT.fabricGreen);
-    fbox("sofaArm", 0.22, 0.3, 0.85, 6.63, 0.62, 9.2, MAT.fabricGreen);
-    fbox("sofaArm", 0.22, 0.3, 0.85, 8.17, 0.62, 9.2, MAT.fabricGreen);
-    fbox("pianoBody", 0.6, 1.28, 1.4, 8.35, 0.64, 8.1, MAT.pianoWood);
-    fbox("pianoKeys", 0.34, 0.045, 1.2, 8.0, 0.715, 8.1, MAT.white);
-    // genkan shoe shelf
-    fbox("shoeShelf", 0.9, 0.95, 0.32, 6.65, 0.475, 5.55, MAT.woodMid);
-    // ---- 5F service field: easels, work table, shelves, canvases
+    // v5.12 (Shoma 2026-12-14): the entrance staircase is gone --
+    // it stood in front of the bath door and nobody could get in.
+    // The stair moved to the old study as a switchback (below).
+    // shoe shelf
+    fbox("shoeShelf", 0.34, 0.95, 1.1, 8.32, 0.475, 14.2, MAT.woodMid);
+    [0.28, 0.58, 0.88].forEach(function (yy) {
+      fbox("shoeBoard", 0.36, 0.04, 1.12, 8.32, yy, 14.2, MAT.woodDark);
+    });
+    fcyl("umbrellaStand", 0.3, 0.55, 8.25, 0.275, 13.35, MAT.metal);
+    // kitchen: L counter, sink, stove, fridge, small table + stools
+    fbox("counterN", 2.6, 0.86, 0.62, 10.0, 0.43, 11.75, MAT.woodMid);
+    fbox("counterNTop", 2.66, 0.05, 0.68, 10.0, 0.885, 11.75, MAT.white);
+    fbox("counterW", 0.62, 0.86, 1.5, 8.95, 0.43, 13.9, MAT.woodMid);
+    fbox("counterWTop", 0.68, 0.05, 1.56, 8.95, 0.885, 13.9, MAT.white);
+    fbox("kitchenSink", 0.7, 0.06, 0.44, 9.5, 0.9, 11.75, MAT.metal);
+    fcyl("faucet", 0.045, 0.3, 9.5, 1.05, 11.52, MAT.metal);
+    fbox("stoveTop", 0.62, 0.04, 0.55, 8.95, 0.92, 13.55, MAT.black);
+    [[-0.15, -0.13], [0.15, -0.13], [-0.15, 0.13], [0.15, 0.13]].forEach(function (o) {
+      fcyl("burner", 0.17, 0.02, 8.95 + o[0], 0.945, 13.55 + o[1], MAT.woodDark);
+    });
+    fbox("fridge", 0.78, 1.82, 0.72, 12.5, 0.91, 14.5, MAT.ceramic);
+    fbox("fridgeLine", 0.8, 0.03, 0.74, 12.5, 1.28, 14.5, MAT.metal);
+    fcyl("kitchenTableTop", 1.05, 0.05, 11.0, 0.74, 13.7, MAT.woodPale);
+    fcyl("kitchenTableLeg", 0.09, 0.72, 11.0, 0.36, 13.7, MAT.woodDark);
+    [[10.25, 13.15], [11.75, 14.25]].forEach(function (s) {
+      fcyl("stool", 0.34, 0.06, s[0], 0.46, s[1], MAT.woodMid);
+      fcyl("stoolLeg", 0.06, 0.44, s[0], 0.22, s[1], MAT.woodDark);
+    });
+    // atelier: 3 easels with painted canvases facing east
     var paintMats = ATELIER_ART.slice(0, 3).map(artworkMat);
-    [6.8, 8.4, 10.0].forEach(function (ez, i) {
+    [4.6, 6.6, 8.6].forEach(function (ez, i) {
       var node = new TransformNode("easel" + i, scene);
-      node.position.set(OX - 3.9, FLOOR2_Y, ez - OZ);
-      node.rotation.y = -Math.PI / 2 + (i - 1) * 0.1;
+      node.position.set(OX - 17.4, 0, ez - OZ);
+      node.rotation.y = -Math.PI / 2 + (i - 1) * 0.1; // canvas faces east into the room
       function part(w, h, d, px, py, pz, m, rx) {
         var mesh = MeshBuilder.CreateBox("easelPart" + (++seq),
           { width: w, height: h, depth: d }, scene);
@@ -2936,27 +3097,62 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         mesh.material = m; mesh.isPickable = false;
         mesh.metadata = { mergeStatic: true, mergeKeep: true };
         mesh.receiveShadows = true; mesh.parent = node;
-        groups["2F"].push(mesh); addCaster(mesh);
+        groups["1F"].push(mesh); addCaster(mesh);
         return mesh;
       }
+      // v5.13 (Shoma): the stick easel was upside down and the
+      // painting floated. Real model "Easel Low Poly" by
+      // Marcin.Kwiatkowski (CC BY) is loaded by loadEasels();
+      // its own canvas mesh was removed from the payload.
       easelNodes.push(node);
+      /* v5.33 (Shoma 21:11: キャンバスにイーゼルが貫通してる):
+         measured from the easel GLB itself (scaled to 1.95m,
+         front = +z local). The front legs/mast plane runs
+         z ~ 0.39 - 0.165*y (z=0.30 at the shelf, 0.17 at the
+         rail tops y=1.3), the shelf top is y~0.59 with its
+         front lip at z~0.34, and the top clamp crossbar sits
+         at y~1.68 reaching z~0.16. The old canvas (centre
+         z=0.116, lean -0.1) lay BEHIND that plane, so the
+         legs and mast poked through its face. Now the bottom
+         edge rests on the shelf (bottom y~0.60), the back face sits
+         just in front of the legs at the bottom and clears
+         the clamp at the top: centre y=1.22, z=0.242,
+         lean -0.13 (back plane z ~ 0.378 - 0.13*y). */
       part(0.98, 1.24, 0.045, 0, 1.22, 0.242, MAT.canvas, -0.13);
-      part(0.91, 1.17, 0.02, 0, 1.22, 0.277, paintMats[i], -0.13);
+      var face = part(0.91, 1.17, 0.02, 0, 1.22, 0.277, paintMats[i], -0.13);
+      face.material = paintMats[i];
     });
-    fbox("workTableTop", 2.2, 0.07, 1.1, 6.2, FLOOR2_Y + 0.825, 8.6, MAT.woodPale, 0, "2F");
-    [[-1.0, -0.45], [1.0, -0.45], [-1.0, 0.45], [1.0, 0.45]].forEach(function (o) {
-      fbox("workTableLeg", 0.08, 0.8, 0.08, 6.2 + o[0], FLOOR2_Y + 0.4, 8.6 + o[1], MAT.woodDark, 0, "2F");
+    // atelier shelf with paint cans + boxes (east wall)
+    fbox("atelierShelfSide", 0.42, 2.1, 0.05, 21.55, 1.05, 3.85, MAT.woodMid);
+    fbox("atelierShelfSide", 0.42, 2.1, 0.05, 21.55, 1.05, 6.95, MAT.woodMid);
+    var canCols = [[0.7, 0.2, 0.2], [0.2, 0.35, 0.6], [0.85, 0.7, 0.25],
+      [0.3, 0.5, 0.35], [0.9, 0.88, 0.82], [0.15, 0.15, 0.18]];
+    var canMats = canCols.map(function (cc, ci) {
+      return mat("canCol" + ci, cc[0], cc[1], cc[2]);
     });
-    // SF shelves (west shelf block + east shelf block from the plan)
     for (var sh2 = 0; sh2 < 4; sh2++) {
-      var yy2 = FLOOR2_Y + 0.35 + sh2 * 0.52;
-      fbox("sfShelfBoard", 1.8, 0.045, 0.85, 4.15, yy2, 5.25, MAT.woodMid, 0, "2F");
-      fbox("sfShelfBoardE", 1.6, 0.045, 0.8, 7.9, yy2, 7.0, MAT.woodMid, 0, "2F");
+      var yy2 = 0.35 + sh2 * 0.52;
+      fbox("atelierShelfBoard", 0.42, 0.045, 3.15, 21.55, yy2, 5.4, MAT.woodMid);
+      for (var ci = 0; ci < 5; ci++) {
+        fcyl("paintCan", 0.15, 0.19, 21.55, yy2 + 0.12, 4.15 + ci * 0.62,
+          canMats[(sh2 * 5 + ci) % canMats.length]);
+      }
     }
+    // atelier sink, work table, canvas storage, simple sofa
+    fbox("atelierSinkCab", 0.6, 0.82, 1.1, 21.6, 0.41, 8.1, MAT.white);
+    fbox("atelierSinkBasin", 0.5, 0.07, 0.9, 21.6, 0.85, 8.1, MAT.metal);
+    fcyl("atelierFaucet", 0.045, 0.32, 21.82, 1.02, 8.1, MAT.metal);
+    fbox("workTableTop", 2.8, 0.07, 1.3, 19.0, 0.825, 10.55, MAT.woodPale);
+    [[-1.3, -0.55], [1.3, -0.55], [-1.3, 0.55], [1.3, 0.55]].forEach(function (o) {
+      fbox("workTableLeg", 0.08, 0.8, 0.08, 19.0 + o[0], 0.4, 10.55 + o[1], MAT.woodDark);
+    });
+    fbox("workTableShelf", 2.6, 0.04, 1.1, 19.0, 0.22, 10.55, MAT.woodMid);
     for (var cv = 0; cv < 4; cv++) {
+      // v5.13: stored canvases get a real stretcher frame on
+      // the back (wood bars + cross bar) and canvas thickness
       var cnode = new TransformNode("storedCanvas" + cv, scene);
-      cnode.position.set(OX - (8.35 - cv * 0.16), FLOOR2_Y + 0.6, 10.2 - OZ);
-      cnode.rotation.z = 0.18;
+      cnode.position.set(OX - (16.55 + cv * 0.16), 0.6, 13.95 - OZ);
+      cnode.rotation.z = -0.18;
       (function (node2, art) {
         function cpart(w, h, d, px, py, pz, m) {
           var mesh = MeshBuilder.CreateBox("storedCanvasPart" + (++seq),
@@ -2965,17 +3161,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           mesh.material = m; mesh.isPickable = false;
           mesh.metadata = { mergeStatic: true, mergeKeep: true };
           mesh.receiveShadows = true; mesh.parent = node2;
-          groups["2F"].push(mesh); addCaster(mesh);
+          groups["1F"].push(mesh); addCaster(mesh);
           return mesh;
         }
         cpart(0.06, 1.25, 0.95, 0, 0, 0, artworkMat(art));
-        cpart(0.03, 1.17, 0.06, -0.045, 0, -0.42, MAT.woodPale);
-        cpart(0.03, 1.17, 0.06, -0.045, 0, 0.42, MAT.woodPale);
+        // stretcher bars on the back face (plan west = +x local,
+        // world x is mirrored; verified in screenshot v5.13)
+        cpart(0.03, 1.17, 0.06, 0.045, 0, -0.42, MAT.woodPale);
+        cpart(0.03, 1.17, 0.06, 0.045, 0, 0.42, MAT.woodPale);
+        cpart(0.03, 0.06, 0.9, 0.045, -0.56, 0, MAT.woodPale);
+        cpart(0.03, 0.06, 0.9, 0.045, 0.56, 0, MAT.woodPale);
+        cpart(0.03, 0.05, 0.84, 0.045, 0, 0, MAT.woodPale);
       })(cnode, ATELIER_ART[3 + cv]);
     }
-    fbox("sfRug", 2.6, 0.02, 1.9, 5.8, FLOOR2_Y + 0.012, 9.6, MAT.rugBlue, 0, "2F");
+    fbox("atelierSofaBase", 1.7, 0.42, 0.85, 20.85, 0.3, 14.35, MAT.fabricGreen);
+    fbox("atelierSofaBack", 1.7, 0.55, 0.22, 20.85, 0.72, 14.72, MAT.fabricGreen);
+    fbox("atelierSofaArm", 0.22, 0.3, 0.85, 20.08, 0.62, 14.35, MAT.fabricGreen);
+    fbox("atelierSofaArm", 0.22, 0.3, 0.85, 21.62, 0.62, 14.35, MAT.fabricGreen);
+    fbox("atelierRug", 2.6, 0.02, 1.9, 19.6, 0.012, 13.6, MAT.rugBlue);
   })();
-
 
   /* ================= mirror + glass reflections ================= */
   var reflectionTextures = [];
@@ -3041,10 +3245,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     W: registerReflection(new MirrorTexture("glassWest", 128, scene, true)),
     E: registerReflection(new MirrorTexture("glassEast", 128, scene, true))
   };
-  glassReflection.N.mirrorPlane = new Plane(0, 0, -1, -(2.2 - OZ));
-  glassReflection.S.mirrorPlane = new Plane(0, 0, 1, -(10.93 - OZ));
-  glassReflection.W.mirrorPlane = new Plane(1, 0, 0, -(OX - 3.2));
-  glassReflection.E.mirrorPlane = new Plane(-1, 0, 0, -(OX - 8.82));
+  glassReflection.N.mirrorPlane = new Plane(0, 0, -1, -(2 - OZ));
+  glassReflection.S.mirrorPlane = new Plane(0, 0, 1, -(15 - OZ));
+  glassReflection.W.mirrorPlane = new Plane(1, 0, 0, -(OX - 2));
+  glassReflection.E.mirrorPlane = new Plane(-1, 0, 0, -(OX - 22));
   extWalls.forEach(function (w) {
     if (!w.glass) return;
     w.material.reflectionTexture = glassReflection[w.side];
@@ -3067,13 +3271,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      when the files arrive; positions/scale below are the landing spots. */
   var surroundCount = 0, dioramaCount = 0;
   var treePlacements = []; // filled in buildSurroundingsAndDiorama
-  var DIORAMA = { x: 5.6, z: 9.8, r: 0.58 }; // atelier floor, obstacle for wander
+  var DIORAMA = { x: 18.2, z: 12.9, r: 0.58 }; // atelier floor, obstacle for wander
   // Real furniture placed in v4.90/v4.91 (plan coords) — people walk around it
   var PROP_OBS = [
-    { x: 6.55, z: 5.45, r: 0.5 },   // suitcase (genkan)
-    { x: 4.6, z: 7.5, r: 0.6 },     // kitchen table
-    { x: 7.4, z: 9.2, r: 0.65 },    // sofa (washitsu3)
-    { x: 4.0, z: 5.25, r: 0.42 }    // cardboard (oshiire)
+    { x: 7.35, z: 14.45, r: 0.55 },  // suitcase (entrance)
+    { x: 10.0, z: 8.6, r: 0.85 },    // living table
+    { x: 11.8, z: 7.4, r: 0.34 },    // lounge chair (pushable)
+    { x: 6.4, z: 7.35, r: 0.34 },    // arm chair (pushable)
+    { x: 6.9, z: 10.85, r: 0.65 },   // sofa (living south wall)
+    { x: 12.6, z: 12.0, r: 0.3 },    // lpg tank (kitchen)
+    { x: 2.75, z: 8.45, r: 0.42 },   // cardboard boxes (secret room)
+    { x: 21.6, z: 11.3, r: 0.45 }    // ladder (atelier)
   ];
   (function buildSurroundingsAndDiorama() {
     function P(px, pz) { return [OX - px, pz - OZ]; } // plan -> world xz
@@ -3190,7 +3398,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // scattered grass tufts on the apron, outside the buildings
     for (i = 0; i < 60; i++) {
       var gx = -6 + rnd() * 38, gz = -5 + rnd() * 28;
-      if (gx > 1.8 && gx < 9.2 && gz > 1.8 && gz < 12.4) continue;
+      if (gx > 1.2 && gx < 13.8 && gz > 1.2 && gz < 15.8) continue;
+      if (gx > 15.2 && gx < 22.8 && gz > 2.2 && gz < 15.8) continue;
+      if (gx > 12.2 && gx < 16.8 && gz > 9 && gz < 12) continue;
       if (gx > 21.2 && gx < 34.8 && gz > 1.2 && gz < 16.8) continue; // camp lot
       var tuft = MeshBuilder.CreateCylinder("surTuft" + (++seq),
         { height: 0.18, diameterTop: 0.015, diameterBottom: 0.18, tessellation: 6 }, scene);
@@ -3925,12 +4135,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (!all) throw new Error("props payload");
       var jobs = [
         ["simple", 0.95, DIORAMA.x, DIORAMA.z, 0.3, 0],
-        ["suitcase", 1.45, 6.55, 5.45, 0.12, 0],
-        ["cigarette", 0.062, 4.45, 7.35, -0.5, 0.76],
-        ["lighter", 0.055, 4.7, 7.5, 0.9, 0.76],
-        ["table", 1.1, 4.6, 7.5, 0, 0],
-        ["sofa", 1.81, 7.4, 9.2, Math.PI, 0],
-        ["cardboard", 0.52, 4.0, 5.25, 0.3, 0]
+        ["suitcase", 1.45, 7.35, 14.45, 0.12, 0],
+        ["cigarette", 0.062, 9.7, 8.35, -0.5, 0.76],
+        ["lighter", 0.055, 9.95, 8.5, 0.9, 0.76],
+        // v4.91 Poly Haven furniture (CC0), native real-metre size,
+        // placed into the plan-02 rooms (v4.95)
+        ["table", 2.26, 10.0, 8.6, 0, 0],
+        ["lounge", 1.01, 11.8, 7.4, 2.6, 0],
+        ["armchair", 0.97, 6.4, 7.35, -2.6, 0],
+        ["sofa", 1.81, 6.9, 10.85, Math.PI, 0],
+        ["ottoman", 0.88, 6.9, 9.7, 0.15, 0],
+        ["lpg", 0.41, 12.6, 12.0, 0.4, 0],
+        ["cardboard", 0.52, 2.75, 8.45, 0.3, 0],
+        ["ladder", 0.96, 21.6, 11.3, Math.PI / 2, 0]
       ];
       // import in parallel: sequential loading left the room
       // half-empty for a long while once there were 15 props
@@ -3943,7 +4160,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // a second cardboard box stacked on the first
       chain = chain.then(function () {
         return importOne(all.cardboard).then(function (res) {
-          place(res, "prop-cardboard-2", 0.52, 4.0, 5.25, -0.25, 0.34);
+          place(res, "prop-cardboard-2", 0.52, 2.75, 8.45, -0.25, 0.34);
         });
       });
       // Leafy Floor tiles around the outside (never inside the walls).
@@ -4045,7 +4262,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         root.getChildMeshes().forEach(function (m) {
           m.isPickable = false; m.receiveShadows = true;
           m.metadata = { neverGhost: true };
-          groups[p.room === "atelier" ? "2F" : "1F"].push(m);
+          groups["1F"].push(m);
           // the fixture casts shadows from sun/other lights, but
           // never from its own bulb (the shade would blacken the
           // room); the light sits just below the shade rim
@@ -4288,7 +4505,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     addPhysItem("ball", ball, 10.7, 0.16, 10.7, 0.16, 0.16, "ball");
     book("bookSecret", 3.92, 0.763, 7.35, [0.4, 0.1, 0.14], 0.4);
     book("bookStudy", 3.3, 0.773, 10.5, [0.16, 0.24, 0.4], -0.3);
-    book("bookAtelier", 4.85, 0.783, 7.65, [0.75, 0.68, 0.5], 0.2);
+    book("bookAtelier", 19.35, 0.883, 10.75, [0.75, 0.68, 0.5], 0.2);
     book("bookLiving", 10.45, 0.783, 8.25, [0.2, 0.36, 0.28], 0.9);
     can("canKitchen", 10.75, 0.965, 11.8, [0.75, 0.72, 0.7]);
     can("canAtelier", 18.25, 0.925, 10.35, [0.7, 0.25, 0.2]);
@@ -4887,7 +5104,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var BODY_R = 0.35;
   var WALK_RECT = { x1: 0.45, z1: 0.45, x2: 25.55, z2: 17.55 }; // site inset; walls do the real work
   var dummy = {
-    x: 4.6, z: 7.0, y: 0, node: "living", targetRoom: null, path: [], wp: null,
+    x: 9.0, z: 10.3, y: 0, node: "living", targetRoom: null, path: [], wp: null,
     state: "idle", idleUntil: 0, speed: 0.95, phase: 0, heading: Math.PI,
     autoBoth: false,
     dir: Math.random() * Math.PI * 2, // plan-space heading (dx=cos, dz=sin)
@@ -5111,7 +5328,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var Q_WALK_NATURAL = 1.3;
   var person2Root = new TransformNode("person2", scene);
   var person2 = {
-    x: 7.4, z: 8.6, dir: Math.random() * Math.PI * 2,
+    x: 7.5, z: 5.9, dir: Math.random() * Math.PI * 2,
     mode: "idle", modeUntil: performance.now() + 3500, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.9, blend: 0
   };
@@ -5918,9 +6135,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // book, carry it to the living sofa, sit and read flipping
   // pages, then return it to the shelf. Mixamo has no reading
   // clip, so the pose is hand-keyed on the bone rig.
-  var SHELF_FRONT = { x: 7.4, z: 8.15 }; // v5.12: secret bookshelf door, living side
-  var SOFA_FRONT = { x: 7.4, z: 8.55 };
-  var SOFA_SEAT = { x: 7.4, z: 9.15 };
+  var SHELF_FRONT = { x: 5.9, z: 8.0 }; // v5.12: secret bookshelf door, living side
+  var SOFA_FRONT = { x: 6.9, z: 9.92 };
+  var SOFA_SEAT = { x: 6.9, z: 10.52 };
   function startReading(now) {
     var p = person5;
     p.readPhase = "toShelf"; p.digUntil = 0;
@@ -7133,9 +7350,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var LIFE_YEN_PER_KWH = 31;
   var LIFE_NEED_KEYS = ["hunger", "thirst", "bladder", "sleepy", "boredom"];
   var LIFE_RATES = { hunger: 25, thirst: 35, bladder: 30, boredom: 15 };
-  var LIFE_BEDS = { person3: { room: "roomA", cx: 3.9, cz: 3.5 },
-                    person4: { room: "roomB", cx: 7.4, cz: 9.2 },
-                    person5: { room: "roomC", cx: 3.9, cz: 9.6 } };
+  var LIFE_BEDS = { person3: { room: "roomA", cx: 2.8 },
+                    person4: { room: "roomB", cx: 6.467 },
+                    person5: { room: "roomC", cx: 10.133 } };
   function lifePersonObj(key) {
     return key === "person3" ? person3 : key === "person4" ? person4 : person5;
   }
@@ -7319,28 +7536,28 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // (sit / sleep / pick up / eat / drink) is placed clear of the
   // furniture volume instead of being tuned per behaviour.
   var INTERACTION_ANCHORS = {
-    counter: { contact: { x: 4.05, z: 6.08, y: 0.91 },
-      use: function (idx) { return { x: 4.05 + (idx - 1) * 0.6, z: 6.75 }; },
-      face: Math.PI / 2 },
-    sink: { contact: { x: 6.15, z: 4.3, y: 0.89 },
-      use: function () { return { x: 6.15, z: 4.85 }; }, face: Math.PI / 2 },
-    wc: { contact: { x: 7.55, z: 6.18, y: 0.42 },
-      use: function () { return { x: 7.55, z: 6.75 }; },
-      settle: function () { return { x: 7.55, z: 6.25 }; },
+    counter: { contact: { x: 10.0, z: 12.09, y: 0.91 },
+      use: function (idx) { return { x: 10.0 + (idx - 1) * 0.75, z: 12.58 }; },
+      face: -Math.PI / 2 },
+    sink: { contact: { x: 3.5, z: 14.25, y: 0.89 },
+      use: function () { return { x: 3.5, z: 13.58 }; }, face: Math.PI / 2 },
+    wc: { contact: { x: 2.7, z: 14.42, y: 0.42 },
+      use: function () { return { x: 2.7, z: 13.55 }; },
+      settle: function () { return { x: 2.7, z: 14.34 }; },
       face: -Math.PI / 2, exception: "wcSeat" },
-    sofa: { contact: { x: 7.4, z: 9.15, y: 0.55 },
-      use: function () { return { x: 7.4, z: 8.55 }; },
+    sofa: { contact: { x: 6.9, z: 10.52, y: 0.55 },
+      use: function () { return { x: 6.9, z: 9.92 }; },
       face: -Math.PI / 2, exception: "sofaLiving" },
-    shelf: { contact: { x: 7.4, z: 7.62, y: 1.2 },
-      use: function () { return { x: 7.4, z: 8.15 }; }, face: Math.PI },
+    shelf: { contact: { x: 4.29, z: 9.4, y: 1.2 },
+      use: function () { return { x: 4.62, z: 9.4 }; }, face: Math.PI },
     cushion: { contact: null, // wherever the cushion rests
       useDistance: 0.54, note: "stand point chosen on the clearest side" }
   };
   function bedAnchor(key) {
     var bed = LIFE_BEDS[key];
-    return { contact: { x: bed.cx, z: bed.cz, y: 0.3 },
-      use: { x: bed.cx + 1.02, z: bed.cz },
-      settle: { x: bed.cx, z: bed.cz + 0.8 },
+    return { contact: { x: bed.cx, z: 3.35, y: 0.52 },
+      use: { x: bed.cx + 1.02, z: 3.55 },
+      settle: { x: bed.cx, z: 4.30 },
       face: Math.PI / 2, exception: "bed:" + key };
   }
   function lifeStartActivity(key, kind, now, force) {
@@ -8388,45 +8605,45 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       list.push(m); return m;
     }
     var moldPatches = [
-      plane("mold", 1.1, 0.7, 5.9, 0.55, 2.9,
+      plane("mold", 1.1, 0.7, 2.35, 0.55, 11.55,
         patchMat(moldMats, "physMold", 0.16, 0.28, 0.14, 0.2, "mold"),
         0, Math.PI / 2),
-      plane("mold", 0.9, 0.6, 6.4, 0.5, 3.45,
+      plane("mold", 0.9, 0.6, 4.9, 0.5, 14.82,
         patchMat(moldMats, "physMold", 0.14, 0.25, 0.13, 0.2, "mold")),
-      plane("mold", 0.8, 0.55, 8.7, 0.5, 8.6,
+      plane("mold", 0.8, 0.55, 12.82, 0.5, 12.6,
         patchMat(moldMats, "physMold", 0.18, 0.3, 0.15, 0.2, "mold"),
         0, Math.PI / 2),
-      plane("mold", 0.7, 0.5, 3.35, 0.45, 7.0,
+      plane("mold", 0.7, 0.5, 8.78, 0.45, 14.6,
         patchMat(moldMats, "physMold", 0.15, 0.26, 0.12, 0.2, "mold"),
         0, Math.PI / 2)];
     var rustPatches = [
-      plane("rust", 0.5, 0.35, 6.15, 0.62, 4.55,
+      plane("rust", 0.5, 0.35, 3.5, 0.62, 14.78,
         patchMat(rustMats, "physRust", 0.45, 0.22, 0.1, 0.25, "rust")),
-      plane("rust", 0.45, 0.3, 4.05, 0.68, 5.85,
+      plane("rust", 0.45, 0.3, 9.5, 0.68, 11.44,
         patchMat(rustMats, "physRust", 0.42, 0.2, 0.09, 0.25, "rust")),
-      plane("rust", 0.4, 0.3, 6.65, 0.3, 5.65,
+      plane("rust", 0.4, 0.3, 4.55, 0.3, 14.12,
         patchMat(rustMats, "physRust", 0.48, 0.24, 0.11, 0.25, "rust"))];
     var peelPatches = [
-      plane("peel", 0.7, 0.5, 3.35, 1.9, 3.4,
+      plane("peel", 0.7, 0.5, 2.18, 1.9, 3.4,
         patchMat(peelMats, "physPeel", 0.62, 0.55, 0.44, 0.2, "peel"),
         0, Math.PI / 2),
-      plane("peel", 0.8, 0.55, 8.7, 1.8, 9.0,
+      plane("peel", 0.8, 0.55, 12.82, 1.8, 9.0,
         patchMat(peelMats, "physPeel", 0.6, 0.53, 0.42, 0.2, "peel"),
         0, Math.PI / 2),
-      plane("peel", 0.9, 0.6, 3.35, 5.2, 6.0,
+      plane("peel", 0.9, 0.6, 16.18, 2.2, 6.0,
         patchMat(peelMats, "physPeel", 0.64, 0.57, 0.46, 0.2, "peel"),
         0, Math.PI / 2)];
     var webPatches = [
-      plane("web", 0.55, 0.55, 3.45, 2.3, 2.45,
+      plane("web", 0.55, 0.55, 2.3, 2.3, 2.3,
         patchMat(webMats, "physWeb", 0.85, 0.85, 0.82, 0.12, "web"),
         0, Math.PI / 4),
-      plane("web", 0.55, 0.55, 8.6, 2.3, 7.7,
+      plane("web", 0.55, 0.55, 12.7, 2.3, 6.9,
         patchMat(webMats, "physWeb", 0.85, 0.85, 0.82, 0.12, "web"),
         0, -Math.PI / 4),
-      plane("web", 0.6, 0.6, 8.6, 5.7, 3.3,
+      plane("web", 0.6, 0.6, 21.7, 2.7, 3.3,
         patchMat(webMats, "physWeb", 0.85, 0.85, 0.82, 0.12, "web"),
         0, Math.PI / 4),
-      plane("web", 0.5, 0.5, 5.9, 2.3, 5.85,
+      plane("web", 0.5, 0.5, 5.45, 2.3, 6.85,
         patchMat(webMats, "physWeb", 0.85, 0.85, 0.82, 0.12, "web"),
         0, Math.PI / 4)];
     // operable sashes: kitchen south, bath west, roomA north.
@@ -8485,27 +8702,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         baseX: node.position.x, baseZ: node.position.z };
     }
     var sashes = {
-      kitchen: sash("sashKitchen", 1.25, 1.4, 3.25, 1.57, 7.1, "z", 1.15),
-      bath: sash("sashBath", 0.7, 1.05, 6.4, 1.55, 2.25, "x", 0.65),
-      roomA: sash("sashRoomA", 0.85, 1.4, 4.5, 1.57, 2.25, "x", 0.8)
+      kitchen: sash("sashKitchen", 1.25, 1.4, 10.25, 1.57, 14.9, "x", 1.15),
+      bath: sash("sashBath", 0.7, 1.05, 2.1, 1.55, 12.55, "z", 0.65),
+      roomA: sash("sashRoomA", 0.85, 1.4, 3.15, 1.57, 2.1, "x", 0.8)
     };
     Object.keys(sashes).forEach(function (r) { sashes[r].room = r; });
     // candle on the kitchen table: wax shrinks, flame flickers
     var candleMesh = MeshBuilder.CreateCylinder("physCandle",
       { height: 0.16, diameter: 0.055, tessellation: 10 }, scene);
-    candleMesh.position.copyFrom(P(4.85, 0.85, 7.35));
+    candleMesh.position.copyFrom(P(11.25, 0.85, 13.45));
     candleMesh.material = mat("physWax", 0.92, 0.88, 0.78);
     candleMesh.isPickable = false; candleMesh.receiveShadows = true;
     groups["1F"].push(candleMesh); addCaster(candleMesh);
     var waxPool = MeshBuilder.CreateCylinder("physWaxPool",
       { height: 0.012, diameter: 0.11, tessellation: 10 }, scene);
-    waxPool.position.copyFrom(P(4.85, 0.775, 7.35));
+    waxPool.position.copyFrom(P(11.25, 0.775, 13.45));
     waxPool.material = candleMesh.material; waxPool.isPickable = false;
     waxPool.receiveShadows = true; groups["1F"].push(waxPool);
     addCaster(waxPool);
     var candleFlameM = mat("physCandleFlame", 1, 0.72, 0.3);
     candleFlameM.emissiveColor = new Color3(1, 0.55, 0.16);
-    var candleFlame = ball("physCandleFlame", 0.035, 4.85, 0.96, 7.35,
+    var candleFlame = ball("physCandleFlame", 0.035, 11.25, 0.96, 13.45,
       candleFlameM, false);
     candleFlame.scaling.y = 1.8;
     // water: faucet streams, sink level, tub level + buoyant duck
@@ -8628,10 +8845,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // on walls. No orbit exists to repeat.
     var insectM = mat("physInsect", 0.08, 0.07, 0.06);
     var INSECT_HOME = {
-      kitchen: { attract: [4.6, 1.35, 6.8], spread: 0.95,
-        bounds: [3.45, 5.95, 5.85, 8.15] },
-      bath: { attract: [6.4, 1.45, 3.2], spread: 0.8,
-        bounds: [5.95, 2.4, 6.9, 5.5] },
+      kitchen: { attract: [10.6, 1.35, 13.1], spread: 0.95,
+        bounds: [8.85, 11.65, 12.75, 14.75] },
+      bath: { attract: [3.4, 1.45, 12.9], spread: 0.8,
+        bounds: [2.25, 11.65, 4.95, 14.75] },
       camp: { attract: [CAMP.cx, 1.7, CAMP.cz], spread: 1.9,
         bounds: [22.5, 2.5, 33.5, 15.5] }
     };
@@ -8653,8 +8870,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     for (var moi = 0; moi < 22; moi++) {
       var mo = ball("physMote", 0.014, 8.6, 1.5, 9, moteM, false);
       motes.push({ mesh: mo,
-        x: 3.6 + Math.random() * 4.6, y: 0.4 + Math.random() * 2.3,
-        z: 6 + Math.random() * 4.4, vx: 0, vy: 0, vz: 0,
+        x: 5.6 + Math.random() * 7, y: 0.4 + Math.random() * 2.3,
+        z: 7 + Math.random() * 4, vx: 0, vy: 0, vz: 0,
         settle: 0.008 + Math.random() * 0.03 });
     }
     // falling leaves outside (air resistance + wind swirl)
@@ -10232,10 +10449,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // fixed look direction (tx/ty/tz). The camera sits AT the mount
   // and looks where the mount points; there is no orbit centre.
   var SURVEIL = [
-    { name: "KITCHEN", x: 3.45, y: 2.55, z: 5.95, tx: 5.6, ty: 0.9, tz: 8.0 },
-    { name: "WASHITSU3", x: 8.55, y: 2.55, z: 7.8, tx: 6.6, ty: 0.9, tz: 10.4 },
-    { name: "SF", x: 8.55, y: 5.55, z: 10.65, tx: 4.2, ty: 3.9, tz: 6.0 },
-    { name: "GENKAN", x: 8.55, y: 2.55, z: 2.45, tx: 6.6, ty: 0.9, tz: 5.4 },
+    { name: "LIVING", x: 5.8, y: 2.55, z: 6.8, tx: 10.3, ty: 0.9, tz: 10.0 },
+    { name: "CORRIDOR", x: 2.85, y: 2.45, z: 5.35, tx: 12.2, ty: 1.0, tz: 6.2 },
+    { name: "ATELIER", x: 21.6, y: 3.3, z: 3.5, tx: 17.4, ty: 0.9, tz: 12.3 },
+    { name: "KITCHEN", x: 12.6, y: 2.55, z: 14.6, tx: 9.2, ty: 0.9, tz: 11.9 },
     { name: "YARD", x: 22.6, y: 2.05, z: 2.6, tx: 28.6, ty: 0.8, tz: 9.4 }
   ];
   // ---- surveillance camera bodies (v5.11, Shoma's pick):
@@ -10724,6 +10941,211 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function deg(r) { return r * 180 / Math.PI; }
   function rad(d) { return d * Math.PI / 180; }
   var HOME_CAM = { alpha: 0.8, beta: 0.78, radius: 36 };
+  // ---- v5.57: Toride Ino 3K+SF plan house, SEPARATE from the
+  // original house (Shoma 2026-12-15: 別で作って欲しかった).
+  // Drawing coords: x east 0..5.62, z south 0..8.73 (44m2 4F +
+  // 48m2 5F service field). His unit is the MIRRORED type
+  // (反転タイプ, 2026-12-15 07:48), so every drawing x is
+  // flipped: mx = 5.62 - x. Built south of the original site,
+  // hidden until the 間取り図の家 button is pressed.
+  var planBtn = null;
+  var planHouse = { active: false, root: null, savedCam: null };
+  (function buildPlanHouse() {
+    var root = new TransformNode("planHouse", scene);
+    root.position.set(0, 0, 19);
+    planHouse.root = root;
+    function pm(name, r, g, b) {
+      var m = new StandardMaterial("ph_" + name, scene);
+      m.diffuseColor = new Color3(r, g, b);
+      m.specularColor = new Color3(0.08, 0.08, 0.08);
+      return m;
+    }
+    var tatami = pm("tatami", 0.62, 0.66, 0.42);
+    var tatamiEdge = pm("tatamiEdge", 0.25, 0.32, 0.22);
+    var white = pm("white", 0.92, 0.9, 0.86);
+    var dark = pm("dark", 0.3, 0.24, 0.18);
+    var sofaM = pm("sofa", 0.35, 0.42, 0.5);
+    var futonM = pm("futon", 0.75, 0.78, 0.85);
+    var canvasM = pm("canvas", 0.94, 0.92, 0.88);
+    // drawing rect (x,z,w,d) -> mirrored local box
+    function boxD(x, z, w, d, h, y, material) {
+      var b = MeshBuilder.CreateBox("ph", { width: w, height: h, depth: d }, scene);
+      b.position.set((5.62 - (x + w / 2)) - 2.81, y, (z + d / 2) - 4.365);
+      b.material = material; b.parent = root;
+      b.receiveShadows = true;
+      return b;
+    }
+    function boxL(cx, cz, w, d, h, y, material) { // local coords
+      var b = MeshBuilder.CreateBox("ph", { width: w, height: h, depth: d }, scene);
+      b.position.set(cx, y, cz); b.material = material; b.parent = root;
+      b.receiveShadows = true;
+      return b;
+    }
+    // room floors [x,z,w,d,mat]
+    var floors = [
+      [0, 0, 2.58, 2.58, tatami],            // washitsu (2)
+      [2.58, 0, 1.27, 1.35, MAT.wet],        // bath
+      [2.58, 1.35, 1.27, 2.18, MAT.wet2],    // washroom
+      [3.85, 0, 1.77, 3.53, MAT.tile],       // stairwell
+      [0, 2.58, 2.58, 0.95, MAT.closet],     // oshiire
+      [0, 3.53, 2.82, 2.62, MAT.wood],       // kitchen
+      [2.82, 3.53, 2.8, 1.8, MAT.wood2],     // hall/toilet
+      [0, 6.15, 2.82, 2.58, tatami],         // washitsu (1)
+      [2.82, 5.33, 2.8, 3.4, tatami]         // washitsu (3)
+    ];
+    floors.forEach(function (f) { boxD(f[0], f[1], f[2], f[3], 0.08, 0.04, f[4]); });
+    // tatami edge strips on washitsu floors
+    [[0, 0, 2.58, 2.58], [0, 6.15, 2.82, 2.58], [2.82, 5.33, 2.8, 3.4]].forEach(function (r) {
+      boxD(r[0], r[1] + r[3] / 2 - 0.03, r[2], 0.06, 0.02, 0.09, tatamiEdge);
+      boxD(r[0] + r[2] / 2 - 0.03, r[1], 0.06, r[3], 0.02, 0.09, tatamiEdge);
+    });
+    // wall runs in drawing coords:
+    // [axis, fixed, a1, a2, openings[a,b,sill,top], ext, baseY]
+    function door(c) { return [c - 0.425, c + 0.425, 0, 2.0]; }
+    function win(a, b) { return [a, b, 0.85, 2.3]; }
+    var runs4 = [
+      ["x", 0, 0, 5.62, [win(0.5, 2.1), win(2.8, 3.65)], 1],
+      ["x", 8.73, 0, 5.62, [win(0.4, 2.4), win(3.3, 5.2)], 1],
+      ["z", 0, 0, 8.73, [win(0.6, 2.0), win(4.0, 5.8), win(6.6, 8.2)], 1],
+      ["z", 5.62, 0, 8.73, [door(2.8), win(5.8, 8.2)], 1],
+      ["x", 2.58, 0, 2.58, [door(1.3)], 0],
+      ["x", 3.53, 0, 5.62, [door(3.3)], 0],
+      ["x", 6.15, 0, 2.82, [door(1.4)], 0],
+      ["x", 5.33, 2.82, 5.62, [door(4.2)], 0],
+      ["x", 1.35, 2.58, 3.85, [door(3.2)], 0],
+      ["z", 2.58, 0, 3.53, [door(3.05)], 0],
+      ["z", 3.85, 0, 3.53, [door(3.15)], 0],
+      ["z", 2.82, 3.53, 8.73, [door(4.4), door(7.4)], 0],
+      ["x", 4.43, 3.85, 5.62, [], 0],
+      ["z", 3.85, 3.53, 5.33, [], 0]
+    ];
+    var runs5 = [
+      ["x", 0, 0, 5.62, [win(0.5, 2.1)], 1],
+      ["x", 8.73, 0, 5.62, [win(0.4, 2.4), win(3.3, 5.2)], 1],
+      ["z", 0, 0, 8.73, [win(4.0, 5.8), win(6.6, 8.2)], 1],
+      ["z", 5.62, 0, 8.73, [win(5.8, 8.2)], 1],
+      ["z", 3.85, 0, 3.53, [door(3.15)], 0],
+      ["x", 3.53, 3.85, 5.62, [], 0],
+      ["x", 2.58, 0, 1.9, [], 0],
+      ["z", 1.9, 2.58, 3.53, [], 0],
+      ["x", 3.53, 0, 1.9, [], 0]
+    ];
+    function buildRun(r, baseY) {
+      var axis = r[0], fixed = r[1], a1 = r[2], a2 = r[3];
+      var ops = (r[4] || []).slice().sort(function (p, q) { return p[0] - q[0]; });
+      var H = r[5] ? 3.0 : 2.55, T = 0.12;
+      var material = r[5] ? MAT.ext : MAT.int;
+      function seg(s, e, y0, y1, mat) {
+        if (e - s < 0.01 || y1 - y0 < 0.01) return;
+        var len = e - s, c = (s + e) / 2;
+        if (axis === "x") boxD(c - len / 2, fixed - T / 2, len, T, y1 - y0, baseY + (y0 + y1) / 2, mat || material);
+        else boxD(fixed - T / 2, c - len / 2, T, len, y1 - y0, baseY + (y0 + y1) / 2, mat || material);
+      }
+      var cur = a1;
+      ops.forEach(function (o) {
+        seg(cur, o[0], 0, H);
+        if (o[2] > 0) { seg(o[0], o[1], 0, o[2]); seg(o[0], o[1], o[2], o[3], MAT.glass); }
+        seg(o[0], o[1], o[3], H);
+        cur = o[1];
+      });
+      seg(cur, a2, 0, H);
+    }
+    runs4.forEach(function (r) { buildRun(r, 0); });
+    runs5.forEach(function (r) { buildRun(r, 3.0); });
+    // 5F slab (service field floor), stairwell left open
+    boxD(1.77, 0, 3.85, 8.73, 0.12, 2.99, MAT.wood2);
+    boxD(0, 3.53, 1.77, 5.2, 0.12, 2.99, MAT.wood2);
+    // balconies (drawing west + south; mirrored by boxD)
+    function balcony(x, z, w, d, baseY) {
+      boxD(x, z, w, d, 0.1, baseY + 0.05, MAT.slab);
+      var railH = 1.05;
+      boxD(x, z, w, 0.05, 0.05, baseY + railH, dark);
+      boxD(x, z + d - 0.05, w, 0.05, 0.05, baseY + railH, dark);
+      boxD(x, z, 0.05, d, 0.05, baseY + railH, dark);
+      boxD(x + w - 0.05, z, 0.05, d, 0.05, baseY + railH, dark);
+      for (var i = 0; i <= 6; i++) {
+        boxD(x + (w - 0.05) * i / 6, z, 0.04, 0.04, railH, baseY + railH / 2, dark);
+        boxD(x + (w - 0.05) * i / 6, z + d - 0.04, 0.04, 0.04, railH, baseY + railH / 2, dark);
+      }
+    }
+    balcony(-1.1, 3.53, 1.1, 5.2, 0);
+    balcony(2.82, 8.73, 2.8, 1.1, 0);
+    balcony(-1.1, 3.53, 1.1, 5.2, 3.0);
+    balcony(2.82, 8.73, 2.8, 1.1, 3.0);
+    // stairs in the stairwell (two flights, both floors share it)
+    for (var si = 0; si < 9; si++) {
+      boxD(4.75, 0.25 + si * 0.34, 0.8, 0.34, 0.09, 0.17 + si * 0.167, MAT.stair);
+      boxD(3.95, 3.1 - si * 0.34, 0.8, 0.34, 0.09, 1.67 + si * 0.167, MAT.stair);
+    }
+    // 4F furniture (drawing coords)
+    boxD(0.25, 0.3, 1.4, 2.0, 0.18, 0.17, futonM);          // futon washitsu2
+    boxD(1.85, 0.15, 0.65, 0.45, 0.72, 0.44, dark);          // desk
+    boxD(2.7, 0.12, 1.05, 0.75, 0.55, 0.36, white);          // tub
+    boxD(2.7, 1.6, 0.6, 0.5, 0.8, 0.48, white);              // washbasin
+    boxD(3.35, 1.6, 0.45, 0.45, 0.85, 0.5, white);           // washing machine
+    boxD(4.95, 3.75, 0.45, 0.65, 0.42, 0.29, white);         // toilet
+    boxD(0.08, 3.65, 2.3, 0.6, 0.85, 0.5, MAT.closet);       // kitchen counter
+    boxD(2.42, 3.6, 0.35, 0.6, 1.7, 0.93, white);            // fridge
+    boxD(0.85, 4.9, 1.2, 0.8, 0.06, 0.72, dark);             // kitchen table top
+    boxD(0.95, 5.15, 0.08, 0.08, 0.68, 0.4, dark);
+    boxD(1.85, 5.15, 0.08, 0.08, 0.68, 0.4, dark);
+    boxD(0.3, 6.5, 1.4, 2.0, 0.18, 0.17, futonM);            // futon washitsu1
+    boxD(3.1, 7.9, 1.9, 0.75, 0.45, 0.3, sofaM);             // sofa washitsu3
+    boxD(3.1, 7.55, 1.9, 0.18, 0.55, 0.62, sofaM);
+    boxD(4.9, 5.6, 0.55, 1.45, 1.25, 0.7, dark);             // piano-ish cabinet
+    boxD(3.0, 3.65, 0.9, 0.35, 0.9, 0.53, dark);             // shoe shelf genkan
+    // 5F service field: easels, work table, shelves, stored canvases
+    function easel(x, z, ry) {
+      var g = new TransformNode("phEasel", scene);
+      g.position.set((5.62 - x) - 2.81, 3.05, z - 4.365);
+      g.rotation.y = ry; g.parent = root;
+      [[-0.3, 0], [0.3, 0]].forEach(function (p) {
+        var leg = MeshBuilder.CreateBox("ph", { width: 0.06, height: 1.95, depth: 0.06 }, scene);
+        leg.position.set(p[0], 0.97, 0); leg.rotation.x = -0.13;
+        leg.material = dark; leg.parent = g;
+      });
+      var back = MeshBuilder.CreateBox("ph", { width: 0.06, height: 1.95, depth: 0.06 }, scene);
+      back.position.set(0, 0.97, -0.42); back.rotation.x = 0.35;
+      back.material = dark; back.parent = g;
+      var cv = MeshBuilder.CreateBox("ph", { width: 0.9, height: 1.15, depth: 0.04 }, scene);
+      cv.position.set(0, 1.17, 0.1); cv.rotation.x = -0.13;
+      cv.material = canvasM; cv.parent = g;
+    }
+    easel(1.2, 5.2, 0.4); easel(1.2, 7.0, 0.2); easel(2.6, 8.0, -0.3);
+    boxD(0.3, 4.0, 1.8, 0.9, 0.07, 3.82, dark);              // work table top (SF)
+    boxD(0.4, 4.1, 0.08, 0.08, 0.72, 3.42, dark);
+    boxD(1.9, 4.1, 0.08, 0.08, 0.72, 3.42, dark);
+    boxD(0.08, 0.15, 1.7, 0.4, 1.9, 4.0, MAT.closet);        // shelf (SF north)
+    boxD(4.6, 6.2, 0.9, 2.2, 1.6, 3.85, MAT.closet);         // shelf (SF)
+    for (var ci = 0; ci < 4; ci++) {
+      var cv2 = boxD(0.25 + ci * 0.16, 8.25, 0.05, 0.9, 1.2, 3.68, canvasM);
+      cv2.rotation.z = 0.12;
+    }
+    // lights (only matter near the plan house)
+    var pl1 = new PointLight("phLight4F", new Vector3(0, 2.5, 0), scene);
+    pl1.intensity = 0.9; pl1.range = 14; pl1.parent = root;
+    var pl2 = new PointLight("phLight5F", new Vector3(0, 5.5, 0.5), scene);
+    pl2.intensity = 1.1; pl2.range = 16; pl2.parent = root;
+    root.setEnabled(false);
+  })();
+  function togglePlanHouse() {
+    planHouse.active = !planHouse.active;
+    if (planHouse.root) planHouse.root.setEnabled(planHouse.active);
+    if (planHouse.active) {
+      planHouse.savedCam = { alpha: camera.alpha, beta: camera.beta,
+        radius: camera.radius, tx: camera.target.x, ty: camera.target.y,
+        tz: camera.target.z };
+      camera.target.set(0, 1.2, 19);
+      camera.alpha = 0.8; camera.beta = 0.85; camera.radius = 17;
+    } else if (planHouse.savedCam) {
+      var s = planHouse.savedCam;
+      camera.alpha = s.alpha; camera.beta = s.beta; camera.radius = s.radius;
+      camera.target.set(s.tx, s.ty, s.tz);
+    }
+    if (typeof syncButtons === "function") syncButtons();
+    return planHouse.active;
+  }
+
   window.HVWorld = {
     version: "house-atelier-v495",
     engine: "babylon-9.36.0",
@@ -10739,7 +11161,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           targetPlan: { x: +(OX - camera.target.x).toFixed(2),
             z: +(camera.target.z + OZ).toFixed(2) },
           inside: planInsideBld(OX - p.x, p.z + OZ, 0.02) },
-        wallMode: wallMode, floorMode: floorMode, camMode: camMode, lightOn: lightOn,
+        wallMode: wallMode, floorMode: floorMode, planHouse: planHouse.active, camMode: camMode, lightOn: lightOn,
         environment: envState,
         reflections: { textures: reflectionTextures.length,
           mirror: true, glassSides: Object.keys(glassReflection) },
@@ -10824,6 +11246,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       updateWalls();
       return window.HVWorld.getState();
     },
+    togglePlanHouse: function () { return togglePlanHouse(); },
+    getPlanHouse: function () { return { active: planHouse.active, mirrored: true }; },
     setWallMode: function (mode) {
       if (mode !== "auto" && mode !== "none") throw new Error("wallMode: auto|none");
       wallMode = mode; updateWalls(); syncButtons();
@@ -11501,6 +11925,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       camBtns[k].classList.toggle("on", k === camMode);
     });
     if (labBtn) labBtn.classList.toggle("on", labState.active);
+    if (planBtn) { planBtn.classList.toggle("on", planHouse.active);
+      var pl2 = planHouse.active ? "元の家に戻る" : "間取り図の家（取手井野3K+SF・反転タイプ）";
+      planBtn.setAttribute("aria-label", pl2); planBtn.title = pl2; }
     if (lightBtn) lightBtn.classList.toggle("on", lightPanelOpen);
   }
   if (bar) {
@@ -11528,6 +11955,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (labState.active) window.HVWorld.leaveLab();
       else window.HVWorld.goLab();
     }, HV_ICON.lab);
+    planBtn = mkBtn("間取り図の家", function () {
+      window.HVWorld.togglePlanHouse();
+    }, HV_ICON.edit);
     syncButtons();
   // ---- building edit panel ----
   var editBtn = null, editPanel = null, editStatus = null, editToolBtns = {};
