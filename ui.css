@@ -739,3 +739,42 @@ header.top .appsub, .win95-title, .hv-lower-tab,
 .srow{ padding-left:18px; padding-right:18px; }
 .pillrow{ padding-left:26px; padding-right:26px; }
 .srow, .pillrow{ gap:14px; }
+
+/* ===== v5.44 world frame, no fakes (Shoma 2026-12-15 00:31,
+   layout 00:33 with SimCity 2000 reference): the decorative
+   left icon column and the right/bottom fake scrollbars are
+   gone (bars only; the frame stays). The world runs to the
+   left edge and the real controls float over its top-left,
+   SC2000-toolbar style. No bottom panel. ===== */
+.hv-col .hv-room-card{ flex-direction:column; position:relative; }
+.hv-room-wrap{ flex:1 1 auto; min-width:0; min-height:0;
+  padding:6px;
+  background-image:repeating-conic-gradient(#c6c6c6 0% 25%, #bcbcbc 0% 50%);
+  background-size:4px 4px; background-position:0 0;
+  background-repeat:repeat; }
+.hv-room-wrap::before, .hv-room-wrap::after{ display:none; }
+#hvSurveilUI{ inset:6px !important; }
+.hv-room-controls{ position:absolute; z-index:8; left:8px; top:8px;
+  width:96px; max-height:calc(100% - 16px);
+  display:flex; flex-direction:column; padding:3px;
+  box-sizing:border-box; overflow-y:auto; overflow-x:hidden;
+  background:repeating-conic-gradient(#c6c6c6 0% 25%, #bcbcbc 0% 50%) 0 0/4px 4px;
+  border:1px solid; border-color:#dfdfdf #000 #000 #dfdfdf;
+  box-shadow:inset 1px 1px 0 #fff, inset -1px -1px 0 #808080,
+    3px 3px 0 rgba(0,0,0,.35); }
+.hv-lower-tabs{ flex-direction:row; padding:0; }
+.hv-lower-tab{ flex:1 1 0; min-width:0; box-sizing:border-box;
+  text-align:center; padding:3px 0; }
+.hv-lower-panel{ height:auto; flex:none; min-height:0; overflow:visible; }
+.hv-cam-bar{ display:grid; grid-template-columns:repeat(3,1fr); gap:2px; }
+.hv-cam-bar .hv-kenney-btn{ width:100%; min-width:0; height:34px;
+  box-sizing:border-box; padding:1px; }
+.hv-cam-bar .pxicon{ width:24px; height:24px; }
+.hv-res-row{ flex-direction:column; align-items:stretch; gap:1px;
+  padding:7px 1px 0; }
+.hv-res-row label{ flex:none; }
+.hv-res-row input[type=range]{ width:100%; flex:none; }
+.hv-res-val{ min-width:0; text-align:left; }
+.hv-strip{ flex-direction:column; align-items:stretch; gap:8px;
+  padding-top:8px; overflow-wrap:anywhere; }
+.hv-strip .hv-calbtn{ margin-left:0; justify-content:center; }

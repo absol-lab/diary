@@ -389,6 +389,55 @@ function setSoundVol(v, preview) {
    110Hz-5kHz, and its cheap amp soft-clips a little and
    quantises coarsely. One shared chain for BGM and SE so
    they live in the same room. */
+/* v5.44 (Shoma 2026-12-15 00:30): a temporary "lower the sound
+   quality" bar in settings, so he can listen and pick the spot;
+   the bar comes out and the value gets fixed once he decides.
+   The value is a plain 0..100 number in localStorage
+   ('damplow.eraQuality.v1'), default 50 = exactly the v5.40
+   chain (lowpass 3.6kHz, highpass 90Hz, tanh drive 1.15).
+   Higher = more muffled (lowpass down to 900Hz); lower =
+   clearer (lowpass up to 9kHz). Every live chain (BGM, SE,
+   startup, Godzilla) registers here, so moving the bar is
+   heard immediately on whatever is playing. */
+var eraQuality = 50, eraChains = [];
+try {
+  var eq0 = parseFloat(localStorage.getItem('damplow.eraQuality.v1'));
+  if (eq0 >= 0 && eq0 <= 100) eraQuality = eq0;
+} catch (e) {}
+function eraParams(v) {
+  var t = (v - 50) / 50; /* -1 clearer .. 0 current .. 1 muffled */
+  return {
+    lp: t >= 0 ? 3600 * Math.pow(900 / 3600, t)
+               : 3600 * Math.pow(9000 / 3600, -t),
+    hp: 90 + 70 * t,
+    drive: 1.15 + 0.35 * t
+  };
+}
+function eraCurve(drive) {
+  var n = 1024, curve = new Float32Array(n), steps = 512;
+  for (var i = 0; i < n; i++) {
+    var x = i / (n - 1) * 2 - 1;
+    var y = Math.tanh(drive * x) / Math.tanh(drive);
+    curve[i] = Math.round(y * steps) / steps;
+  }
+  return curve;
+}
+window.HVEraQuality = function () { return eraQuality; };
+window.HVSetEraQuality = function (v) {
+  eraQuality = Math.min(100, Math.max(0, +v || 0));
+  try { localStorage.setItem('damplow.eraQuality.v1', String(eraQuality)); } catch (e) {}
+  var pr = eraParams(eraQuality);
+  eraChains = eraChains.filter(function (c) { return c.ctx.state !== 'closed'; });
+  eraChains.forEach(function (c) {
+    var t = c.ctx.currentTime;
+    c.lp.frequency.setTargetAtTime(pr.lp, t, 0.03);
+    c.hp.frequency.setTargetAtTime(pr.hp, t, 0.03);
+    c.shaper.curve = eraCurve(pr.drive);
+  });
+  var el = document.getElementById('eraqualval');
+  if (el) el.textContent = Math.round(eraQuality);
+  return eraQuality;
+};
 window.HVEraAudio = function (ctx) {
   /* v5.40 (Shoma 23:21-23:22, video checked): the unyo-unyo noise
      was the coarse 40-step quantisation + hard tanh drive singing
@@ -396,22 +445,18 @@ window.HVEraAudio = function (ctx) {
      recording. What he wants is muffled, not noisy: degrade by
      band-limiting (lowpass 3.6kHz) with only a whisper of soft
      clip left, quantisation effectively removed. */
+  var pr = eraParams(eraQuality);
   var input = ctx.createGain(); input.gain.value = 1.0;
   var shaper = ctx.createWaveShaper();
-  var n = 1024, curve = new Float32Array(n), steps = 512;
-  for (var i = 0; i < n; i++) {
-    var x = i / (n - 1) * 2 - 1;
-    var y = Math.tanh(1.15 * x) / Math.tanh(1.15);
-    curve[i] = Math.round(y * steps) / steps;
-  }
-  shaper.curve = curve; shaper.oversample = "2x";
+  shaper.curve = eraCurve(pr.drive); shaper.oversample = "2x";
   var lp = ctx.createBiquadFilter(); lp.type = "lowpass";
-  lp.frequency.value = 3600; lp.Q.value = 0.3;
+  lp.frequency.value = pr.lp; lp.Q.value = 0.3;
   var hp = ctx.createBiquadFilter(); hp.type = "highpass";
-  hp.frequency.value = 90; hp.Q.value = 0.4;
+  hp.frequency.value = pr.hp; hp.Q.value = 0.4;
   var out = ctx.createGain(); out.gain.value = 0.92;
   input.connect(shaper); shaper.connect(lp); lp.connect(hp);
   hp.connect(out);
+  eraChains.push({ ctx: ctx, lp: lp, hp: hp, shaper: shaper });
   return { input: input, output: out };
 };
 window.HVEraContext = function () {

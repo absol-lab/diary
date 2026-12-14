@@ -193,6 +193,9 @@ function renderSettingsPanel(){
       '<button class="seg' + (!soundOn ? ' on' : '') + '" onclick="setSoundOn(false)">オフ</button></div>' +
        '<div class="setlabel" style="margin-top:18px">BGM音量 <span id="bgmvolval">' + bpct + '%</span></div>' +
       '<input type="range" min="0" max="100" step="5" value="' + bpct + '" oninput="setBgmVol(this.value)" style="width:100%; accent-color:var(--accent)">' +
+      '<div class="setlabel" style="margin-top:18px">音質（くぐもり） <span id="eraqualval">' + Math.round(window.HVEraQuality ? window.HVEraQuality() : 50) + '</span></div>' +
+      '<input type="range" min="0" max="100" step="1" value="' + Math.round(window.HVEraQuality ? window.HVEraQuality() : 50) + '" oninput="window.HVSetEraQuality && window.HVSetEraQuality(this.value)" style="width:100%; accent-color:var(--accent)">' +
+      '<div style="display:flex;justify-content:space-between;color:var(--muted);font-size:12px"><span>くっきり</span><span>くぐもる</span></div>' +
       '<div class="setlabel" style="margin-top:18px">SE音量 <span id="sndvolval">' + pct + '%</span></div>' +
       '<input type="range" min="0" max="100" step="5" value="' + pct + '" oninput="setSoundVol(this.value, false)" onchange="setSoundVol(this.value, true)" style="width:100%; accent-color:var(--accent)"' + (soundOn ? '' : ' disabled') + '>' +
       '<div class="note">BGMは部屋で流れる曲、SEはタップ音・完了音などの効果音全体の音量です（端末の音量とは別）。SEスライダーを離すと、完了音でその音量を試聴できます。</div></div>');
@@ -266,6 +269,7 @@ function renderSettingsPanel(){
       cr('BGM：The Pink Panther Theme — Henry Mancini（archive.org）','https://archive.org/details/worthastare','出典：archive.org。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
       cr('BGM：The Swan — Saint-Saëns（archive.org）','https://archive.org/details/Saint-saensCarnivalOfTheAnimalsbernstein','出典：archive.org（動物の謝肉祭）。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
       cr('BGM：August 10 — Julie Doiron（YouTube）','https://www.youtube.com/watch?v=DWSw1fuDCv4','出典：YouTubeの無料アップロード。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
+      cr('BGM：Over the Rainbow (Instrumental) — Judy Garland（audio.com）','https://audio.com/mia-lucarelli/audio/judy-garland-somewhere-over-the-rainbow-lyrics-1','出典：audio.com。ボーカル分離で歌を抜いた版。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
       cr('ゴジラの咆哮（1954）・テーマ（伊福部昭）','https://wikizilla.org/','出典：咆哮はWikizilla、テーマはWikipediaのサンプル音源。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
       cr('モーション移植元：Casual Character — Quaternius','https://poly.pizza/m/kZ3DmIoGip','CC0')+
       cr('小物：Simple Things — Andy Zarn','https://sketchfab.com/3d-models/simple-things-xyz-school-daily-challenge-72a51d9519c74369914822593f399c41','CC BY 4.0')+
