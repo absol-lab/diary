@@ -30,7 +30,7 @@
   function vpDuck(on) {
     if (on === vpDucked) return;
     vpDucked = on;
-    if (window.HVBGM && HVBGM.duckForGodzilla) HVBGM.duckForGodzilla(on);
+    if (window.HVBGM && HVBGM.duckForGodzilla) HVBGM.duckForGodzilla(on, "video");
   }
   var vpLoadPromise = null;
   function vpLoad() {
@@ -38,7 +38,7 @@
     if (vpLoading) return vpLoadPromise;
     vpLoading = true;
     var cached = null;
-    try { cached = localStorage.getItem("damplow.videoShiningB64.v3"); } catch (e) {}
+    try { cached = localStorage.getItem("damplow.videoShiningB64.v4"); } catch (e) {}
     var got = cached ? Promise.resolve(cached)
       : (typeof relayCall === "function" && relayReady()
           ? relayCall("get", "damplow-video-shining-car.json").then(function (g) {
@@ -48,7 +48,7 @@
               var b64 = (q1 >= 0 && q2 > q1) ? c.slice(q1 + 1, q2) : null;
               if (!b64) throw new Error("empty");
               setTimeout(function () {
-                try { localStorage.setItem("damplow.videoShiningB64.v3", b64); } catch (e) {}
+                try { localStorage.setItem("damplow.videoShiningB64.v4", b64); } catch (e) {}
               }, 800);
               return b64;
             })
@@ -56,7 +56,15 @@
     vpLoadPromise = got.then(function (b64) {
       return fetch("data:video/mp4;base64," + b64)
         .then(function (r) { return r.blob(); })
-        .then(function (b) { return URL.createObjectURL(b); });
+        .then(function (b) {
+          if (window.caches) {
+            caches.open("damplow-clips-v1").then(function (c) {
+              return c.put("damplow-video-shining-car.json",
+                new Response(b, { headers: { "Content-Type": "video/mp4" } }));
+            }).catch(function () {});
+          }
+          return URL.createObjectURL(b);
+        });
     }).then(function (url) {
       vpVideo.src = url; vpLoaded = true; vpLoading = false;
     }).catch(function () {

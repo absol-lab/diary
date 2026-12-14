@@ -223,8 +223,20 @@
     return TRACKS[0];
   }
   function vol() { return (typeof bgmVol === "number" ? bgmVol : 0.55); }
+  /* v5.49 (Shoma 01:14): ducking used to be only a fadeTo({}) --
+     `on` stayed true, so the global tap listener (and zone
+     switches, pageshow, in-flight track loads) restarted the
+     BGM on the very next touch while Godzilla was roaring.
+     Ducking is now a state, per source (godzilla / video):
+     while any source holds it, nothing may start the BGM;
+     releasing the last source restores the current zone. */
+  var duckSources = {};
+  function ducked() {
+    for (var k in duckSources) if (duckSources[k]) return true;
+    return false;
+  }
   function canPlay() {
-    return !stopped[zone] && !document.hidden;
+    return !stopped[zone] && !document.hidden && !ducked();
   }
 
   /* ---------- button + track list (old-Windows window) ---------- */
@@ -504,6 +516,7 @@
     try { localStorage.setItem(forZone === "home" ? LS_TRACK : LS_TRACK_AWAY, id); } catch (e) {}
     stopped[forZone] = false;
     if (forZone !== zone) { sync(); return Promise.resolve(state()); }
+    if (ducked()) { on = true; sync(); return Promise.resolve(state()); }
     if (on && players[id] && players[id].audio && !players[id].audio.paused) {
       setList(false); sync();
       return Promise.resolve(state());
@@ -560,6 +573,11 @@
   }
   function toggle() {
     var p = players[currentId()];
+    if (ducked()) {
+      if (on) return stopBgm();
+      stopped[zone] = false; on = true; sync();
+      return Promise.resolve(state());
+    }
     if (on && p && p.audio && !p.audio.paused) return stopBgm();
     stopped[zone] = false; on = true;
     return startBgm();
@@ -578,7 +596,7 @@
       loop: p && p.audio ? p.audio.loop : null,
       level: p ? +p.level.toFixed(3) : null,
       ctxState: bgmCtx ? bgmCtx.state : null,
-      routed: p ? p.routed : null, listOpen: listOpen };
+      routed: p ? p.routed : null, listOpen: listOpen, ducked: ducked() };
   }
   sync();
   window.HVBGM = { toggle: toggle, getState: state, btn: btn,
@@ -586,11 +604,14 @@
       return { id: t.id, title: t.title, sub: t.sub || "", author: t.author, jacket: jacketOf(t) }; }); },
     selectTrack: selectTrack, stopZone: stopBgm,
     openList: function () { setList(true); },
-    /* v5.47 Godzilla (Shoma 01:02): the roar stops the BGM
-       outright, his theme takes over; restore after he leaves.
-       No timers left behind: fadeTo clears its own interval. */
-    duckForGodzilla: function (duck) {
-      if (duck) { fadeTo({}, 280); return; }
+    /* v5.47/v5.49 Godzilla (Shoma 01:02, 01:14): the roar cuts
+       the BGM hard -- a slow fade has no tension -- and the
+       duck is held as state so taps cannot restart it. The
+       Video Player shares this through its own source name,
+       so closing the video cannot restore music mid-roar. */
+    duckForGodzilla: function (duck, source) {
+      duckSources[source || "godzilla"] = !!duck;
+      if (ducked()) { fadeTo({}, 70); return; }
       if (on && canPlay()) {
         startTrack(currentId(), 1800).catch(function () { sync(); });
       }
@@ -599,7 +620,7 @@
     setVolume: function (v) {
       var g = Math.min(1, Math.max(0, +v || 0));
       var p = players[currentId()];
-      if (p && on && !fadeTimer) { p.level = g; applyLevel(p); }
+      if (p && on && !fadeTimer && !ducked()) { p.level = g; applyLevel(p); }
     } };
   /* Pause when the app leaves the screen or the world tab is left;
      resume on return only if it was on (v4.96 / v5.13 / v5.17). */
@@ -621,6 +642,10 @@
     if (next === zone) { resumeBgm(); return; }
     var prevId = currentId();
     zone = next;
+    if (ducked()) {
+      if (!stopped[zone]) on = true;
+      fadeTo({}, 0); sync(); return;
+    }
     /* v5.45 (Shoma 00:43): home <-> away cuts instantly, no
        crossfade. Track-list changes keep their crossfade. */
     if (stopped[zone]) { on = false; fadeTo({}, 0); sync(); return; }

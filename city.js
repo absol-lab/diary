@@ -960,7 +960,7 @@ function drawTrain(dt){
    gravel steps, pitched down heavy), never synthesised. */
 var gz={x:-6,y:34.5,wi:0,phase:0,hx:1,hy:0,stepSide:-1,lastStep:0,
  mode:"absent",nextIn:10,roarAt:0,themeOn:false,bgmStopped:false,
- shake:0,roll:0};
+ shake:0,roll:0,themeIn:-1};
 var GZ_WAY=[[20.5,33.5],[24.5,31.5],[28.5,28.5],[31.5,26.5],
  [36.5,25.5],[41.5,24.5],[44.5,21.5],[47.5,17.5],[52.5,13.5],
  [58.5,10.5],[64,8]];
@@ -1067,7 +1067,9 @@ function gzBgmStop(on){
  if(window.HVBGM&&HVBGM.duckForGodzilla)HVBGM.duckForGodzilla(on);
 }
 function gzRoar(vol){
- /* Shoma 01:02: when the roar sounds, BGM stops; the theme follows. */
+ /* Shoma 01:02/01:14: the roar cuts the BGM hard (no tension
+    otherwise), the roar itself is big, then a beat of silence
+    before the theme enters. */
  gzBgmStop(true);
  if(!gzAudio.roar)return;
  gzEnsureCtx();
@@ -1094,7 +1096,7 @@ function gzStopAudio(){
     and the BGM comes back. */
  if(gzAudio.roar){gzAudio.roar.pause();try{gzAudio.roar.currentTime=0;}catch(e){}}
  if(gzAudio.theme){gzAudio.theme.pause();try{gzAudio.theme.currentTime=0;}catch(e){}}
- gzAudio.themeFade=null;gz.themeOn=false;
+ gzAudio.themeFade=null;gz.themeOn=false;gz.themeIn=-1;
  gzBgmStop(false);
 }
 /* ---------- destruction (visual only, never saved) ---------- */
@@ -1225,11 +1227,13 @@ function gzUpdate(dt){
  if(gz.mode==="approach"){
   gz.roarAt-=dt;
   var prog=Math.max(0,Math.min(1,(gz.x+6)/26));
-  if(gz.roarAt<=0){gzRoar(0.10+0.55*prog);gz.roarAt=5.5;}
-  if(gz.x>=20.5){gz.mode="walk";gzRoar(0.65);gzTheme(true);}
+  if(gz.roarAt<=0){gzRoar(0.45+0.45*prog);gz.roarAt=5.5;}
+  if(gz.x>=20.5){gz.mode="walk";gzRoar(1.0);gz.themeIn=2.4;}
  }else if(gz.mode==="walk"&&gz.x>=56){
-  gzTheme(false);gz.mode="leave";
+  gzTheme(false);gz.themeIn=-1;gz.mode="leave";
  }
+ if(gz.themeIn>0){gz.themeIn-=dt;
+  if(gz.themeIn<=0){gz.themeIn=-1;gzTheme(true);}}
 }
 /* ---------- 3D body: shaded boxes in map space ---------- */
 function gzDrawBody(){
@@ -1303,14 +1307,20 @@ function gzDrawBody(){
   addFace(r2,color);
  }
  function fin(x,z,s,yOff,color){
-  var t=0.035;
-  var shape=[[x-s*0.55,z],[x-s*0.30,z+s*0.55],[x-s*0.05,z+s*0.42],
-             [x+s*0.10,z+s],[x+s*0.34,z+s*0.45],[x+s*0.55,z]];
+  /* 1954 dorsal fin: irregular maple-leaf plate leaning back,
+     not a neat triangle; side rows splay outward. */
+  var t=0.04,splay=yOff*0.55;
+  var shape=[[x-s*0.62,z],[x-s*0.52,z+s*0.38],[x-s*0.34,z+s*0.30],
+             [x-s*0.30,z+s*0.72],[x-s*0.12,z+s*0.52],[x+s*0.02,z+s*1.02],
+             [x+s*0.16,z+s*0.55],[x+s*0.34,z+s*0.78],[x+s*0.42,z+s*0.34],
+             [x+s*0.62,z]];
   [-t,t].forEach(function(yy){
-   addFace(shape.map(function(p){return [p[0],yOff+yy,p[1]];}),color);
+   addFace(shape.map(function(p){
+    var h=(p[1]-z)/s;
+    return [p[0]-s*0.16*h,yOff+yy+splay*h,p[1]];}),color);
   });
  }
- var BODY="#476b52",DARK="#334f3d",BELLY="#b8b090",FIN="#d4d6c0";
+ var BODY="#4c4f45",DARK="#33362e",BELLY="#9d957c",FIN="#d2ccb6";
  var ph=gz.phase;
  /* tail: thick, dragging, swaying behind */
  var tailPts=[[ -0.45,0,0.98]];
@@ -1320,7 +1330,7 @@ function gzDrawBody(){
    Math.max(0.16,0.98-i*0.145)]);
  }
  for(i=0;i<6;i++)
-  seg(tailPts[i],tailPts[i+1],0.34*(1-i/8.5),0.34*(1-(i+1)/8.5),BODY);
+  seg(tailPts[i],tailPts[i+1],0.47*(1-i/10),0.47*(1-(i+1)/10),BODY);
  /* legs: thigh, shin, planted foot with toes */
  [1,-1].forEach(function(side){
   var lp=ph+(side>0?0:Math.PI);
@@ -1329,9 +1339,9 @@ function gzDrawBody(){
   var hip=[-0.16,0.30*side,0.94],
       knee=[(hip[0]+fx)/2+0.24,0.37*side,0.54+lift*0.45],
       ankle=[fx-0.06,0.35*side,0.16+lift];
-  seg(hip,knee,0.27,0.19,BODY);
-  seg(knee,ankle,0.18,0.125,DARK);
-  box(fx+0.09,0.35*side,0.075+lift,0.46,0.31,0.15,DARK,
+  seg(hip,knee,0.37,0.25,BODY);
+  seg(knee,ankle,0.24,0.16,DARK);
+  box(fx+0.09,0.35*side,0.075+lift,0.52,0.36,0.17,DARK,
    {taperFront:0.8});
   [-0.10,0,0.10].forEach(function(to){
    box(fx+0.38,0.35*side+to,0.05+lift,0.16,0.085,0.09,BELLY,
@@ -1339,35 +1349,46 @@ function gzDrawBody(){
   });
  });
  /* pelvis + chest, upright and heavy */
- box(-0.14,0,1.04,0.88,0.74,0.80,BODY,{taperTop:0.88,shiftTopX:0.06});
- box(0.30,0,1.30,0.82,0.80,0.98,BODY,{taperTop:0.82,shiftTopX:0.10});
- box(0.58,0,1.08,0.34,0.56,0.82,BELLY,{taperTop:0.8});
+ box(-0.14,0,1.04,0.94,0.92,0.86,BODY,{taperTop:0.86,shiftTopX:0.06});
+ box(0.30,0,1.30,0.88,0.98,1.02,BODY,{taperTop:0.80,shiftTopX:0.10});
+ /* segmented belly plates down the front (1954 suit) */
+ [0.78,1.02,1.26,1.50].forEach(function(bz,bi){
+  box(0.60-bi*0.015,0,bz,0.36,0.62-bi*0.03,0.20,BELLY,{taperTop:0.92});
+ });
  /* short arms with claws */
  [1,-1].forEach(function(side){
   var sw=Math.sin(ph+(side>0?Math.PI:0))*0.07;
   var sh=[0.52,0.43*side,1.48],el=[0.60+sw,0.52*side,1.14],
       ha=[0.80+sw,0.49*side,0.94];
-  seg(sh,el,0.115,0.09,BODY);
-  seg(el,ha,0.085,0.065,DARK);
+  seg(sh,el,0.14,0.11,BODY);
+  seg(el,ha,0.10,0.075,DARK);
   [-0.06,0,0.06].forEach(function(co){
    seg([ha[0],ha[1]+co,ha[2]-0.03],
-       [ha[0]+0.13,ha[1]+co*1.5,ha[2]-0.13],0.028,0.006,BELLY);
+       [ha[0]+0.17,ha[1]+co*1.6,ha[2]-0.16],0.032,0.006,BELLY);
   });
  });
  /* neck + head: brow, snout, open jaw */
- seg([0.60,0,1.60],[0.94,0,1.87],0.31,0.24,BODY);
- box(1.10,0,1.94,0.56,0.44,0.44,BODY,{taperFront:0.82});
- box(1.16,0,2.13,0.42,0.48,0.15,DARK,{taperFront:0.85});
- box(1.44,0,1.89,0.36,0.35,0.29,BODY,{taperFront:0.72});
- seg([1.16,0,1.76],[1.58,0,1.66],0.15,0.10,DARK);
+ seg([0.58,0,1.58],[0.92,0,1.86],0.36,0.27,BODY);
+ box(1.08,0,1.94,0.58,0.48,0.46,BODY,{taperFront:0.80});
+ /* heavy brow ridge overhanging the eyes (1954) */
+ box(1.22,0,2.10,0.48,0.56,0.18,DARK,{taperFront:0.78});
+ box(1.34,0,2.02,0.34,0.52,0.14,DARK,{taperFront:0.72});
+ /* blunt, wide snout + nostril bumps */
+ box(1.42,0,1.88,0.34,0.40,0.30,BODY,{taperFront:0.78});
+ [1,-1].forEach(function(side){
+  seg([1.52,0.11*side,1.99],[1.58,0.12*side,2.03],0.045,0.03,DARK);
+  /* small ears behind the jaw -- a 1954-only trait */
+  seg([0.88,0.24*side,1.98],[0.80,0.34*side,2.06],0.055,0.02,DARK);
+ });
+ seg([1.14,0,1.74],[1.56,0,1.62],0.17,0.11,DARK);
  /* dorsal fins: three rows, biggest mid-back (1954) */
- var finLine=[[0.62,1.82,0.30],[0.30,1.86,0.42],[-0.05,1.62,0.46],
-   [-0.42,1.36,0.42],[-0.82,1.16,0.36],[-1.22,0.98,0.30],
-   [-1.62,0.80,0.24],[-2.02,0.62,0.18],[-2.40,0.46,0.13]];
+ var finLine=[[0.62,1.80,0.40],[0.28,1.84,0.56],[-0.08,1.60,0.62],
+   [-0.44,1.34,0.56],[-0.84,1.14,0.47],[-1.24,0.96,0.39],
+   [-1.64,0.78,0.31],[-2.04,0.60,0.23],[-2.42,0.44,0.16]];
  finLine.forEach(function(f){
   fin(f[0],f[1],f[2],0,FIN);
-  fin(f[0]-0.10,f[1]-0.06,f[2]*0.62,0.17,FIN);
-  fin(f[0]-0.10,f[1]-0.06,f[2]*0.62,-0.17,FIN);
+  fin(f[0]-0.12,f[1]-0.08,f[2]*0.66,0.20,FIN);
+  fin(f[0]-0.12,f[1]-0.08,f[2]*0.66,-0.20,FIN);
  });
  faces.sort(function(a,b){return a.d-b.d;});
  /* shadow first */
@@ -1384,16 +1405,16 @@ function gzDrawBody(){
  });
  /* eye + teeth on the viewer side */
  var eyeSide=(sd[0]*viewer[0]+sd[1]*viewer[1])>=0?1:-1;
- var ep=P([1.26,0.23*eyeSide,2.00]);
+ var ep=P([1.28,0.25*eyeSide,1.97]);
  ctx.fillStyle="#e8d84a";ctx.beginPath();
  ctx.arc(ep[0],ep[1],Math.max(1.6,TW()*0.042),0,7);ctx.fill();
  ctx.fillStyle="#14181a";ctx.beginPath();
  ctx.arc(ep[0]+TW()*0.012,ep[1],Math.max(0.8,TW()*0.020),0,7);ctx.fill();
  ctx.fillStyle="#f0f0e6";
- for(i=0;i<4;i++){
-  var tx=1.34+i*0.085;
-  var t1=P([tx,0.17*eyeSide,1.79]),t2=P([tx+0.05,0.17*eyeSide,1.79]),
-      t3=P([tx+0.025,0.17*eyeSide,1.70]);
+ for(i=0;i<5;i++){
+  var tx=1.30+i*0.07,tl=(i===1||i===4)?0.15:0.09;
+  var t1=P([tx,0.19*eyeSide,1.78]),t2=P([tx+0.045,0.19*eyeSide,1.78]),
+      t3=P([tx+0.022,0.19*eyeSide,1.78-tl]);
   poly([t1,t2,t3],"#f0f0e6");
  }
  ctx.restore();
