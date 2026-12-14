@@ -9,7 +9,7 @@
 })();
 (function(){
 "use strict";
-var W=28,H=22,KEY="hvSimCityToride2",OLDKEY="hvSimCityToride1";
+var W=28,H=22,KEY="hvSimCityToride3",OLDKEYS=["hvSimCityToride2","hvSimCityToride1"];
 var root=document.getElementById("simCity"),canvas=document.getElementById("scCanvas"),
     stage=document.getElementById("scStage"),statusEl=document.getElementById("scStatus"),
     msgEl=document.getElementById("scMsg"),toolsEl=document.getElementById("scTools");
@@ -46,7 +46,10 @@ function baseMap(){
     1マス=約50m、x=東、y=南。原点=取手駅(35.89575,140.06297)を(2,5)に置く。
     常陽銀行(35.89440,140.06475)=駅の南東約220m -> (5,8)
     長禅寺(35.89369,140.06400)=駅の南南東約250mの丘 -> (4,10)
-    井野団地(35.89599,140.07584)=駅のほぼ真東約1.2km -> (23..26,3..6)
+    井野団地=駅から北東約1.5km・徒歩15-20分(資料)。v5.26でやり方を変えた:
+    距離をそのまま写すと団地が東の端へ押し出されて実感と合わないため、
+    東西の距離は圧縮し、北東の向き(坂を上った先)を優先して (19..22,2と4) へ。
+    立体の向き: 北=右上、東=右下、南=左下、西=左上(方位記号も同じ向き)。
     利根川=駅の南約800mを東へ流れる -> 下端 y19..21 */
  // 利根川 (south) + levee, flowing east
  for(x=0;x<W;x++){set(x,19,"levee",true);set(x,20,"water",true);set(x,21,"water",true);}
@@ -74,8 +77,9 @@ function baseMap(){
  // 大師通り: narrow north-south street east of 県道269, curving east at the south end
  for(y=6;y<14;y++)road(8,y);
  [[9,14],[10,14],[11,15],[12,15],[13,16]].forEach(function(p){road(p[0],p[1]);});
- // east-west road to 井野団地 (bus route), north side
- for(x=7;x<23;x++)road(x,5);
+ // east-west road to 井野団地 (bus route via 台宿坂上), south front of danchi
+ for(x=7;x<24;x++)road(x,5);
+ for(y=2;y<6;y++)road(23,y);
  [11,15,19].forEach(function(rx){for(y=6;y<13;y++)road(rx,y);});
  for(x=10;x<24;x++)road(x,9);
  // 長禅寺 on its hill south-east of the station + 大師公園 beside it
@@ -90,12 +94,14 @@ function baseMap(){
  build(7,12,"C",2,"matsuya","松屋・松のや");
  build(9,8,"C",1,null,"商店");build(9,10,"C",2,null,"食堂");
  build(9,12,"C",1,null,"商店");
- // 井野団地: 5-storey UR slabs due east, slightly north of the station
- for(x=23;x<27;x++){build(x,3,"R",5,"danchi","井野団地 "+(x-22)+"号棟");
-   build(x,6,"R",5,"danchi","井野団地 "+(x-18)+"号棟");}
+ // 井野団地: 5-storey UR slabs north-east of the station (compressed distance)
+ for(x=19;x<23;x++){build(x,2,"R",5,"danchi","井野団地 "+(x-18)+"号棟");
+   build(x,4,"R",5,"danchi","井野団地 "+(x-14)+"号棟");}
+ // green east of the danchi (empty lots to zone later)
+ [[24,2],[25,3],[24,7],[26,6]].forEach(function(p){set(p[0],p[1],"park");tile(p[0],p[1]).tree=1;});
  // prebuilt town between station and danchi (leaving many empty lots to zone)
  var pre=[[10,3,"R",2],[12,3,"R",1],[14,4,"R",3],[10,6,"R",1],[13,6,"C",2],
-  [16,3,"R",2],[18,4,"R",1],[20,3,"R",2],[21,6,"R",1],[20,7,"C",2],
+  [16,3,"R",2],[18,4,"R",1], [17,2,"R",2],[21,7,"R",1],[20,7,"C",2],
   [12,11,"R",2],[14,12,"C",1],[17,10,"R",1],[19,11,"R",3],[21,10,"C",2],
   [10,15,"R",1],[14,15,"C",2],[17,15,"R",2],[20,15,"R",1],[22,14,"C",1],
   [18,17,"I",2],[20,17,"I",1],[22,17,"I",2],[24,16,"I",1],[9,16,"R",1],[11,17,"R",2]];
@@ -119,9 +125,10 @@ function load(){
    tree:a[3]||0,fixed:!!a[4]};});
   funds=s.funds;year=s.year;month=s.month;return true;
  }
- var old=parseSave(OLDKEY);
+ var old=null;
+ for(var oi=0;oi<OLDKEYS.length&&!old;oi++)old=parseSave(OLDKEYS[oi]);
  if(old){
-  /* v5.25 layout fix: keep the grown city (funds/date/buildings) on the new
+  /* layout fix (v5.25/v5.26): keep the grown city (funds/date/buildings) on the new
      plan-projected map; fixed landmarks/roads/river take their real places. */
   baseMap();
   old.tiles.forEach(function(a,i){
@@ -364,8 +371,10 @@ function drawBuilding(x,y,a){
  if(b.special&&cam.zoom>0.72){
   var label={station:"取手駅東口",danchi:"井野団地",izakaya:"居酒屋",
    conveni:"コンビニ",bank:"常陽銀行",temple:"長禅寺",matsuya:"松屋"}[b.special];
-  if(label&&(b.special!=="station"||y===10)&&(b.special!=="danchi"||x===20&&y===1))
-   drawLabel(x+0.5,y+0.5,h+14,label);
+  var show=(b.special!=="station"&&b.special!=="danchi")||
+   (b.special==="station"&&/東口$/.test(b.name))||
+   (b.special==="danchi"&&/1号棟$/.test(b.name));
+  if(label&&show)drawLabel(x+0.5,y+0.5,h+14,label);
  }
 }
 function drawDolphin(x,y){
@@ -396,8 +405,46 @@ function drawLabel(x,y,z,text){
  var p=proj(x,y,z);
  pendingLabels.push({x:p[0],y:p[1],text:text});
 }
+function drawCompass(){
+ // 方位記号: 立体と同じ向き。北=右上、東=右下、南=左下、西=左上。
+ // Grid axes: +x=east -> screen right-down, -y=north -> screen right-up.
+ var cx=viewW-46,cy=54;
+ if(viewW<150)return;
+ lctx.fillStyle="rgba(16,20,28,.82)";
+ lctx.fillRect(cx-40,cy-40,80,80);
+ lctx.strokeStyle="rgba(242,234,216,.55)";lctx.lineWidth=1;
+ lctx.strokeRect(cx-40.5,cy-40.5,80,80);
+ var dirs=[["N",26,-13,"#e05545"],["E",26,13,"#f2ead8"],
+           ["S",-26,13,"#f2ead8"],["W",-26,-13,"#f2ead8"]];
+ // iso diamond outline
+ lctx.beginPath();
+ dirs.forEach(function(d,i){
+  var px=cx+d[1],py=cy+d[2];
+  if(i===0)lctx.moveTo(px,py);else lctx.lineTo(px,py);});
+ lctx.closePath();lctx.stroke();
+ lctx.font="16px DotGothic16,sans-serif";
+ lctx.textAlign="center";lctx.textBaseline="middle";
+ dirs.forEach(function(d){
+  var px=cx+d[1],py=cy+d[2];
+  // arrow shaft from centre toward the symbol
+  lctx.strokeStyle=d[3];lctx.lineWidth=d[0]==="N"?2.5:1.5;
+  lctx.beginPath();lctx.moveTo(cx,cy);
+  lctx.lineTo(cx+d[1]*0.62,cy+d[2]*0.62);lctx.stroke();
+  // arrow head
+  var ang=Math.atan2(d[2],d[1]);
+  lctx.fillStyle=d[3];lctx.beginPath();
+  lctx.moveTo(cx+d[1]*0.78,cy+d[2]*0.78);
+  lctx.lineTo(cx+d[1]*0.78-Math.cos(ang-0.45)*7,cy+d[2]*0.78-Math.sin(ang-0.45)*7);
+  lctx.lineTo(cx+d[1]*0.78-Math.cos(ang+0.45)*7,cy+d[2]*0.78-Math.sin(ang+0.45)*7);
+  lctx.closePath();lctx.fill();
+  lctx.fillText(d[0],px,py);
+ });
+ lctx.fillStyle="#f2ead8";
+ lctx.beginPath();lctx.arc(cx,cy,2,0,7);lctx.fill();
+}
 function drawLabels(){
  lctx.clearRect(0,0,viewW,viewH);
+ if(!interior)drawCompass();
  if(!pendingLabels.length)return;
  lctx.font="14px DotGothic16,sans-serif";
  lctx.textAlign="center";lctx.textBaseline="middle";
@@ -458,14 +505,14 @@ function drawTile(x,y){
     var q=proj(x+0.5+d[0]*0.5,y+0.5+d[1]*0.5,1);
     ctx.beginPath();ctx.moveTo(c[0],c[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();}});
   ctx.setLineDash([]);
-  if(a.t==="plaza"&&y===8&&x>=4&&x<8){
+  if(a.t==="plaza"&&y===4&&x===4){
    var tp=proj(x+0.5,y+0.5,0);
    ctx.fillStyle="#f2ead8";ctx.font=Math.max(9,11*z)+"px DotGothic16,sans-serif";
    ctx.textAlign="center";ctx.fillText("タクシー",tp[0],tp[1]);}
-  if(a.t==="plaza"&&y===13&&x>=4&&x<8){
+  if(a.t==="plaza"&&y===7&&x===4){
    var bp=proj(x+0.5,y+0.5,0);
    ctx.fillStyle="#f2ead8";ctx.font=Math.max(9,11*z)+"px DotGothic16,sans-serif";
-   ctx.textAlign="center";ctx.fillText((x-3)+"番のりば",bp[0],bp[1]);}
+   ctx.textAlign="center";ctx.fillText("バスのりば",bp[0],bp[1]);}
  }
  if(a.t==="track"){
   poly(diamond(x,y,0.4,0.05),"#7d7668");
@@ -495,20 +542,30 @@ function drawCars(dt){
   tiles.forEach(function(a,i){if(a.t==="road")roads.push(i);});
   if(roads.length){var ri=roads[Math.floor(rnd()*roads.length)];
    cars.push({x:ri%W+0.5,y:Math.floor(ri/W)+0.5,tx:ri%W+0.5,ty:Math.floor(ri/W)+0.5,
+    dx:0,dy:0,
     color:["#c0392b","#2e6fd8","#e8e8e8","#333","#e8a33c"][Math.floor(rnd()*5)],
     speed:1.4+rnd()});}
  }
  cars=cars.filter(function(car){
   var dx=car.tx-car.x,dy=car.ty-car.y,d=Math.hypot(dx,dy);
   if(d<0.05){
+   // Run through: keep the heading, prefer straight, never U-turn
+   // (the old code picked a random neighbour each tile, so cars
+   //  jittered back and forth -- Shoma 2026-12-14 20:47).
    var cx=Math.floor(car.x),cy=Math.floor(car.y),opts=[];
    [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(dd){
+    if(car.dx||car.dy){if(dd[0]===-car.dx&&dd[1]===-car.dy)return;}
     var n=tile(cx+dd[0],cy+dd[1]);
-    if(n&&(n.t==="road"||n.t==="plaza"))opts.push([cx+dd[0]+0.5,cy+dd[1]+0.5]);});
-   if(!opts.length)return false;
-   var o=opts[Math.floor(rnd()*opts.length)];car.tx=o[0];car.ty=o[1];
+    if(n&&(n.t==="road"||n.t==="plaza"))opts.push(dd);});
+   if(!opts.length)return false; // dead end: leave, never reverse visibly
+   var straight=null;
+   opts.forEach(function(dd){if(dd[0]===car.dx&&dd[1]===car.dy)straight=dd;});
+   var pick=(straight&&rnd()<0.78)?straight:
+     opts[Math.floor(rnd()*opts.length)];
+   car.dx=pick[0];car.dy=pick[1];
+   car.tx=cx+pick[0]+0.5;car.ty=cy+pick[1]+0.5;
   }else{car.x+=dx/d*car.speed*dt;car.y+=dy/d*car.speed*dt;}
-  var horiz=Math.abs(car.tx-car.x)>Math.abs(car.ty-car.y);
+  var horiz=car.dx!==0||Math.abs(car.tx-car.x)>Math.abs(car.ty-car.y);
   boxIso(car.x-(horiz?0.22:0.13),car.y-(horiz?0.13:0.22),
    horiz?0.44:0.26,horiz?0.26:0.44,9,
    [shade(car.color,0.75),shade(car.color,1),shade(car.color,1.15)],0.02);
