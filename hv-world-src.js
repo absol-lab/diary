@@ -118,11 +118,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   camera.minZ = 0.03;
   camera.maxZ = 140;
   camera.panningSensibility = 900; // v5.14: 450 panned the target into empty corners too easily (higher = slower)
-  // v5.12 (Shoma 2026-12-14): grab-and-turn feel. Sliding the
-  // finger right turns the viewpoint left (scene follows the
-  // finger), the reverse of Babylon's default. Negative
-  // sensibility flips the horizontal drag direction only.
-  camera.angularSensibilityX = -1000;
+  // v5.18 (Shoma 2026-12-14 16:27): finger right = the
+  // furniture moves right. Measured sign: alpha increasing
+  // moves the scene left on screen, and with sensibility
+  // -1000 a rightward drag increased alpha -- furniture went
+  // left, the opposite of the v5.12 comment. Positive
+  // sensibility makes a rightward drag decrease alpha.
+  // 1000 -> 700: a little faster, both axes (16:28).
+  // Vertical sign unchanged (16:27: 上下は今のまま).
+  camera.angularSensibilityX = 700;
+  camera.angularSensibilityY = 700;
   camera.multiTouchPanAndZoom = false;
   camera.inertia = 0.25; // v5.17: pinch/wheel have no inertia at all (below)
   camera.wheelPrecision = 30;
@@ -139,6 +144,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      never reach Babylon (no pinch-pan target drift). */
   (function ownPinch() {
     var pts = {}, startDist = 0, startRadius = 0, pinching = false;
+    var lastCenter = null; // v5.18 two-finger pan (below)
+    function center() {
+      var k = Object.keys(pts); if (k.length < 2) return null;
+      var a = pts[k[0]], b = pts[k[1]];
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    }
     function dist() {
       var k = Object.keys(pts); if (k.length < 2) return 0;
       var a = pts[k[0]], b = pts[k[1]];
@@ -149,6 +160,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       pts[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (Object.keys(pts).length === 2) {
         pinching = true; startDist = dist(); startRadius = camera.radius;
+        lastCenter = center();
         camera.inertialRadiusOffset = 0;
         e.stopPropagation(); e.preventDefault();
       } else if (pinching) { e.stopPropagation(); e.preventDefault(); }
@@ -159,16 +171,53 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (!pinching) return;
       e.stopPropagation(); e.preventDefault();
       var d = dist();
-      if (d > 10 && startDist > 10 &&
-          (typeof camMode === "undefined" || camMode === "free" || camMode === "doll")) {
-        camera.radius = clampR(startRadius * startDist / d);
-        camera.inertialRadiusOffset = 0;
+      if (typeof camMode === "undefined" || camMode === "free" || camMode === "doll") {
+        if (d > 10 && startDist > 10) {
+          camera.radius = clampR(startRadius * startDist / d);
+          camera.inertialRadiusOffset = 0;
+        }
+        /* v5.18 (Shoma 16:28-16:29): two-finger move, as
+           before. v5.17 stopped two-finger events reaching
+           Babylon and with them the pan, so the free camera
+           could not move its target at all. Spacing change
+           zooms (above); centre movement pans the target,
+           both at once. Grab-the-world: fingers right =
+           furniture right, so the target moves opposite the
+           screen-right vector; fingers down = furniture
+           down, target moves away along the ground forward.
+           Scale is 1:1 at the target depth. Walls do not
+           block it (v5.11 pass-through); sanitizeCamera
+           keeps the target on site. */
+        var c = center();
+        if (c && lastCenter) {
+          var dcx = c.x - lastCenter.x, dcy = c.y - lastCenter.y;
+          if (dcx || dcy) {
+            var fx = camera.target.x -
+                  camera.radius * Math.sin(camera.beta) * Math.cos(camera.alpha);
+            var fz = camera.target.z -
+                  camera.radius * Math.sin(camera.beta) * Math.sin(camera.alpha);
+            // forward (camera -> target), ground-projected
+            var gx = camera.target.x - fx, gz = camera.target.z - fz;
+            var gl = Math.hypot(gx, gz) || 1; gx /= gl; gz /= gl;
+            // screen-right on the ground (Babylon left-handed)
+            var rx = gz, rz = -gx;
+            var scale = 2 * camera.radius *
+              Math.tan((camera.fov || 0.8) / 2) /
+              Math.max(200, canvas.clientHeight || 600);
+            camera.target.x += (-rx * dcx + gx * dcy) * scale;
+            camera.target.z += (-rz * dcx + gz * dcy) * scale;
+            camera.target.x = Math.max(-23, Math.min(13, camera.target.x));
+            camera.target.z = Math.max(-9, Math.min(26, camera.target.z));
+            camera.inertialPanningX = 0; camera.inertialPanningY = 0;
+          }
+        }
+        if (c) lastCenter = c;
       }
     }, true);
     function end(e) {
       var was = pinching;
       delete pts[e.pointerId];
-      if (Object.keys(pts).length < 2) { pinching = false; startDist = 0; }
+      if (Object.keys(pts).length < 2) { pinching = false; startDist = 0; lastCenter = null; }
       if (was) { e.stopPropagation(); e.preventDefault(); }
       camera.inertialRadiusOffset = 0;
     }
@@ -2998,8 +3047,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // y=0.57 in model space, canvas bottom resting on it,
       // leaning back against the mast, top under the clamp).
       easelNodes.push(node);
-      part(0.98, 1.24, 0.045, 0, 1.19, 0.24, MAT.canvas, 0.1);
-      var face = part(0.91, 1.17, 0.02, 0, 1.19, 0.275, paintMats[i], 0.1);
+      /* v5.18 (Shoma 16:31: キャンバスまえのめり): rotation.x
+         +0.1 tipped the top toward the front (+z local).
+         Lean back is -0.1; centre z moves back by the same
+         amount the bottom edge would swing forward, so the
+         bottom stays resting on the shelf where it was. */
+      part(0.98, 1.24, 0.045, 0, 1.19, 0.116, MAT.canvas, -0.1);
+      var face = part(0.91, 1.17, 0.02, 0, 1.19, 0.151, paintMats[i], -0.1);
       face.material = paintMats[i];
     });
     // atelier shelf with paint cans + boxes (east wall)
@@ -3319,9 +3373,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     ctx.strokeStyle = "#c8a24a"; ctx.lineWidth = 6;
     ctx.strokeRect(6, 6, 500, 132);
     ctx.fillStyle = "#f2ead8"; ctx.textAlign = "center";
-    ctx.font = "bold 52px sans-serif";
+    ctx.font = "52px DotGothic16, sans-serif";
     ctx.fillText(text, 256, 66);
-    ctx.fillStyle = "#b9c0c8"; ctx.font = "30px sans-serif";
+    ctx.fillStyle = "#b9c0c8"; ctx.font = "30px DotGothic16, sans-serif";
     ctx.fillText(sub, 256, 114);
     tex.update();
     var m = new StandardMaterial("labSignMat" + seq, scene);
@@ -10430,10 +10484,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (!active || camMode !== "surveil") return;
       var st = surveilPanState();
       var dx = e.clientX - lastX; lastX = e.clientX;
-      // same grab-and-turn feel as the free camera (Shoma
-      // 2026-12-14): slide right = look left, ~0.25 deg per px
+      // same feel as the free camera (Shoma 2026-12-14
+      // 16:27): finger right = furniture right. Yaw
+      // decreasing moves the scene right, so offset -= dx
+      // was already the right sign; 0.0044 -> 0.0062 to
+      // match the free camera's faster drag.
       st.offset = Math.max(-SURVEIL_PAN_LIMIT,
-        Math.min(SURVEIL_PAN_LIMIT, st.offset - dx * 0.0044));
+        Math.min(SURVEIL_PAN_LIMIT, st.offset - dx * 0.0062));
       e.preventDefault();
     });
     function endDrag() {
