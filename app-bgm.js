@@ -794,10 +794,9 @@
     function () {
       ensurePlayer(zone === "home" ? awayId : homeId).catch(function () {});
     }, { timeout: 10000 });
-  ["pointerdown", "touchend", "keydown"].forEach(function (ev) {
-    document.addEventListener(ev, function (e) {
+  function gestureStart(e) {
       if (!on || !canPlay()) return;
-      if (panel.contains(e.target)) return;
+      if (e && e.target && panel.contains(e.target)) return;
       ensureCtx(); /* synchronous, inside the gesture */
       /* v5.60: if the element already exists, play() it right
          here inside the gesture -- going through the async
@@ -817,6 +816,10 @@
         return;
       }
       startBgm(true);
-    }, true);
+  }
+  ["pointerdown", "touchend", "keydown"].forEach(function (ev) {
+    document.addEventListener(ev, gestureStart, true);
   });
+  /* v5.63: boot START button calls this inside its click */
+  window.HVBGM.startGesture = function () { gestureStart(null); };
 })();
