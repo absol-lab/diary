@@ -3338,6 +3338,22 @@ function gzLeanShift(lean,z){
  var q=Math.max(0,Math.min(1,(z-0.80)/1.05));
  return 0.44*(lean||0)*q*q*(3-2*q);
 }
+/* v6.52 (Shoma 2026-12-15 22:15-22:16): the firing
+   head sat too high -- "it should be lower, because
+   he is crouching." The hunch was a horizontal shear
+   only, so the head travelled forward at arch height.
+   A crouch also DROPS: the drop grows through the
+   abdomen and chest on the same curve as the forward
+   shift and plateaus at the neck, so head, neck and
+   shoulders sink as one piece (the face itself is
+   rigid, nothing stretches, nothing tears) while the
+   face stays pointing forward. At full firing lean
+   (-1.45) the head sits about 0.25 lower. */
+function gzLeanDrop(lean,z){
+ if(!lean||lean>=0)return 0;
+ var q=Math.max(0,Math.min(1,(z-0.80)/1.05));
+ return 0.17*(-lean)*q*q*(3-2*q);
+}
 /* v6.38 (Shoma 2026-12-15 21:03-21:04): a complete
    freeze has no realism. Standing still he breathes,
    shifts his weight, turns his head a little, and the
@@ -4260,7 +4276,7 @@ function gzMouthScreen(exit){
     thrusts FORWARD into the hunch, and the mouth (and
     the beam root) travel with that same lean shift */
  var px=(p[0]-gzLeanShift(pose.lean,p[2]))*GZ_SIZE;
- var pz=p[2]*GZ_SIZE;
+ var pz=(p[2]-gzLeanDrop(pose.lean,p[2]))*GZ_SIZE;
  var yy=p[1]*GZ_SIZE+pz*(gz.roll||0);
  return [base[0]+(pf[0]-base[0])*px+(ps[0]-base[0])*yy,
          base[1]+(pf[1]-base[1])*px+(ps[1]-base[1])*yy
@@ -4576,7 +4592,7 @@ function gzDrawBody(beamFn){
  function gzWidthK(z){return 1.12+0.43*smooth01((z-0.45)/0.80);}
  function P(p){
   var px=(p[0]-gzLeanShift(pose0.lean,p[2]))*GZ_SIZE,
-      pz=p[2]*GZ_SIZE;
+      pz=(p[2]-gzLeanDrop(pose0.lean,p[2]))*GZ_SIZE;
   var yy0=p[1]*gzWidthK(p[2])*GZ_SIZE+pz*gz.roll;
   /* v6.27: death topple -- rotate side/up so the whole
      mass lies on its side, underside flattened at 0 */
@@ -4731,8 +4747,9 @@ function gzDrawBody(beamFn){
   /* tremor grows with height: feet stay planted */
   var _hw=smooth01((z-0.70)/1.20); /* legs/feet stay planted */
   x+=_tremX*_hw;y+=_tremY*_hw;
-  xyz[vi*3]=x;xyz[vi*3+1]=y;xyz[vi*3+2]=z;
-  var px=(x-gzLeanShift(pose0.lean,z))*GZ_SIZE,pz=z*GZ_SIZE;
+  var zd=z-gzLeanDrop(pose0.lean,z);
+  xyz[vi*3]=x;xyz[vi*3+1]=y;xyz[vi*3+2]=zd;
+  var px=(x-gzLeanShift(pose0.lean,z))*GZ_SIZE,pz=zd*GZ_SIZE;
   var yy=y*gzWidthK(z)*GZ_SIZE+pz*gz.roll;
   scr[vi*2]=base[0]+fwdS[0]*px+sideS[0]*yy+upS[0]*(pz+bob*GZ_SIZE);
   scr[vi*2+1]=base[1]+fwdS[1]*px+sideS[1]*yy+upS[1]*(pz+bob*GZ_SIZE);
