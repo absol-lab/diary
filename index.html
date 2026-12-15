@@ -107,7 +107,7 @@
 @media (max-height:640px){.boot-scene{height:132px}}
 @media (prefers-reduced-motion:reduce){#splash.boot *,#splash.boot *::before,#splash.boot *::after{animation:none!important;transition:none!important}}
 </style>
-<link rel="preload" as="script" href="hv-world.js?v=565">
+<link rel="preload" as="script" href="hv-world.js?v=565-roam1">
 <link rel="stylesheet" href="app.css?v=565">
 <link rel="stylesheet" href="charm.css?v=565">
 <link rel="stylesheet" href="ui.css?v=565">
@@ -681,7 +681,7 @@
 <script>window.__damplowBoot&&__damplowBoot.set(14);</script>
 <script src="app-charm.js?v=5501"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(16);</script>
-<script src="hv-world.js?v=565"></script>
+<script src="hv-world.js?v=565-roam1"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(88);</script>
 <script src="app-bgm.js?v=565"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(90);</script>
@@ -720,7 +720,7 @@
       var e = document.getElementById(id); if (e) e.remove();
     });
     var s = document.createElement("script");
-    s.src = "hv-world.js?v=565&r=" + tries + "_" + Date.now();
+    s.src = "hv-world.js?v=565-roam1&r=" + tries + "_" + Date.now();
     s.onload = function () {
       if (window.HVWorld) {
         msg.remove();

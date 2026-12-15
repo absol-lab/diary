@@ -67,7 +67,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   var campFlames = [];
   var bonfireBaseIntensity = 2.6;
-  // Three newest Constantines stay in the house, each performing a
+  // Three newest Constantines start in the house, each performing a
   // different new clip (Taunt_Gesture + Mesh2Motion 113 library).
   var HOUSE_CLONES = [
     { key: "houseTaunt", clip: "Taunt", x: 8.7, z: 8.1,
@@ -1136,9 +1136,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   CAMP_CHAIRS.forEach(function (c) {
     STATIC_OBS.push({ x: c.x, z: c.z, r: 0.34 });
   });
-  HOUSE_CLONES.forEach(function (c) {
-    STATIC_OBS.push({ x: c.x, z: c.z, r: 0.36 });
-  });
   // physics support surfaces (table tops etc): rect + top height
   var SUPPORTS = [
     { x1: 8.9, z1: 7.9, x2: 11.1, z2: 9.3, top: 0.76 },   // living table
@@ -1216,9 +1213,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   CAMP_CHAIRS.forEach(function (c) {
     boxC("campChair:" + c.index, c.x, c.z, 0.25, 0.25, 0, 0.98,
       -c.dir, { supportTop: 0.46 });
-  });
-  HOUSE_CLONES.forEach(function (c) {
-    cylC("houseConstantine:" + c.key, c.x, c.z, 0.34, 0, 1.86);
   });
   // corridor portraits + living mirror (proud of the wall face)
   [4.6, 6.4, 11.6].forEach(function (px) {
@@ -1572,6 +1566,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       { key: "person5", p: person5, root: person5Root,
         bones: (typeof p5Bones !== "undefined" && p5Bones) || {} }
     ];
+    // Roaming house residents use moving body capsules, not spawn-point obstacles.
+    if (houseConstantines) houseConstantines.forEach(function (c) {
+      if (c.ready) defs.push({ key: c.key, p: c, root: c.root, bones: {} });
+    });
     return defs.map(function (d) {
       var entry = { key: d.key, p: d.p, root: d.root, dx: 0, dz: 0, dy: 0,
         exceptions: personExceptions(d.key, d.p), segments: [] };
@@ -1771,7 +1769,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
                 ? (s.ax + s.bx) / 2 + e.dx - c.x
                 : (s.az + s.bz) / 2 + e.dz - c.z;
               var half = thinX ? c.hx : c.hz;
-              if (Math.abs(safeCoord) > half &&
+              // A limb can cross the plane of a wall in a doorway.
+              // Only apply the anti-tunnelling correction over the actual
+              // wall span, not an infinite plane extending past each jamb.
+              var across = thinX ? (s.az + s.bz) / 2 + e.dz - c.z
+                                 : (s.ax + s.bx) / 2 + e.dx - c.x;
+              var span = thinX ? c.hz + Math.abs(s.bz - s.az) / 2
+                               : c.hx + Math.abs(s.bx - s.ax) / 2;
+              if (Math.abs(across) <= span + s.r && Math.abs(safeCoord) > half &&
                   (safeCoord > 0) !== (curCoord > 0)) {
                 var sign = safeCoord > 0 ? 1 : -1;
                 info = { pen: Math.abs(sign * (half + s.r) - curCoord),
@@ -1863,7 +1868,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
     });
     entries.forEach(function (e) {
-      if (roomAt(e.p.x, e.p.z)) {
+      if (navRoom(e.p)) {
         e.p._safeX = e.p.x; e.p._safeZ = e.p.z;
       }
     });
@@ -2882,6 +2887,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      typeof person4 !== "undefined" ? person4 : null,
      typeof person5 !== "undefined" ? person5 : null
     ].forEach(function (p) { if (p) walkers.push(p); });
+    houseConstantines.forEach(function (c) { if (c.ready) walkers.push(c); });
     walkers.forEach(function (p) { p._doorHold = false; });
     doorStates.forEach(function (d) {
       var near = null, nearDist = 1e9;
@@ -2889,19 +2895,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var dist = Math.hypot(p.x - d.x, p.z - d.z);
         if (dist < nearDist) { nearDist = dist; near = p; }
       });
-      var cloneNear = null;
-      if (typeof houseConstantines !== "undefined")
-        houseConstantines.forEach(function (c) {
-          if (!c.root) return;
-          var px = OX - c.root.position.x, pz = c.root.position.z + OZ;
-          if (Math.hypot(px - d.x, pz - d.z) < 1.2) cloneNear = c;
-        });
-      var want = (nearDist < 1.15 || cloneNear) ? 1 : 0;
+      // Open before a walker steps into the swept arc of an outward
+      // swinging door. Proximity alone (1.15 m) was too late for feet.
+      var approaching = walkers.some(function (p) {
+        return p.goal && p.goal.door === d.b && Math.hypot(p.x - d.x, p.z - d.z) < 2;
+      });
+      var want = approaching || nearDist < 1.15 ? 1 : 0;
       if (want !== d.target) {
         d.target = want;
         sePlay(want ? "doorOpen" : "doorClose", d.x, d.z, 0.5, 300);
-        if (want && cloneNear && (!near || nearDist > 1.15))
-          cloneNear._doorPlayUntil = now + 2600;
+        if (want && near.clips) near._doorPlayUntil = now + 1100;
       }
       var rate = d.target > d.open ? 1.5 : 1.1;
       d.open += Math.max(-rate * dt,
@@ -2920,7 +2923,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       // hold the approaching walker until the door is open
       // enough; he faces the door and plays the open motion
-      if (near && nearDist < 1.05 && d.open < 0.72 &&
+      if (near && nearDist < (approaching ? 1.45 : 1.05) && d.open < (approaching ? 0.95 : 0.72) &&
           near.mode !== "fight" && near.speedGoal > 0.01) {
         var toDoor = Math.atan2(d.z - near.z, d.x - near.x);
         var facing = Math.cos(toDoor - near.dir);
@@ -4889,8 +4892,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      they pass through the opening, not the wall beside it), and a
      hard circle-vs-wall-segment collision guarantees nobody crosses
      a wall even when obstacle steering or a fight shoves them. */
+  // Use the existing clear south porch. The main porch is obstructed
+  // by a suitcase. Keep the garden out of indoor climate/save records.
+  function navRoom(p) {
+    return roomAt(p.x, p.z) || (p.z >= 15 && p.x >= 15 && p.x <= 22 ? "outside" : null);
+  }
   var ROOM_ADJ = {};
-  DOORS.forEach(function (d) {
+  DOORS.concat(doorStates.filter(function (d) {
+    return d.ext && d.a === "atelier";
+  })).forEach(function (d) {
     (ROOM_ADJ[d.a] = ROOM_ADJ[d.a] || []).push({ to: d.b, door: d, sgn: 1 });
     (ROOM_ADJ[d.b] = ROOM_ADJ[d.b] || []).push({ to: d.a, door: d, sgn: -1 });
   });
@@ -4903,6 +4913,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return null;
   }
   function roomCenter(k) {
+    if (k === "outside") return { x: 19, z: 16.5 };
     var r = ROOM_RECTS[k];
     return { x: (r[0] + r[2]) / 2, z: (r[1] + r[3]) / 2 };
   }
@@ -4965,6 +4976,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return true;
   }
   function sanitizeGoal(g) {
+    if (navRoom(g) === "outside") return { x: Math.max(16, Math.min(21, g.x)), z: 16.5 };
     var room = roomAt(g.x, g.z);
     if (!room) {
       var best = "living", bd = 1e9;
@@ -5008,15 +5020,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // stops at the circle edge, within arrival distance
     if (!raw) goal = sanitizeGoal(goal);
     p.finalGoal = goal;
-    var from = roomAt(p.x, p.z) || "living";
-    var to = roomAt(goal.x, goal.z) || from;
+    var from = navRoom(p) || "living";
+    var to = navRoom(goal) || from;
     var hops = routeRooms(from, to) || [];
     var pts = [];
+    // Step away from the fire first and skirt the ring of chairs.
+    if (from === "camp" && to !== "camp" && p.x > CAMP.cx - 3.6) {
+      var angle = Math.atan2(p.z - CAMP.cz, p.x - CAMP.cx);
+      var arc = angDiff(Math.PI, angle), count = Math.ceil(Math.abs(arc) / 0.65);
+      for (var k = 0; k <= count; k++) {
+        var a = angle + arc * k / Math.max(count, 1);
+        pts.push({ x: CAMP.cx + 4.2 * Math.cos(a), z: CAMP.cz + 4.2 * Math.sin(a) });
+      }
+    }
     hops.forEach(function (e, hi) {
       var d = e.door, s = e.sgn;
-      pts.push({ x: d.x - d.nx * s * 0.62, z: d.z - d.nz * s * 0.62 });
-      pts.push({ x: d.x, z: d.z });
-      pts.push({ x: d.x + d.nx * s * 0.62, z: d.z + d.nz * s * 0.62 });
+      // Line up clear of the swinging door before crossing its threshold.
+      if (d.b === "camp" && s < 0 && (p.x > 23.5 || Math.abs(p.z - d.z) > 0.45))
+        pts.push({ x: d.x + 1.5, z: d.z, align: true, door: d.b });
+      pts.push({ x: d.x - d.nx * s * 0.62, z: d.z - d.nz * s * 0.62, door: d.b });
+      pts.push({ x: d.x, z: d.z, door: d.b });
+      pts.push({ x: d.x + d.nx * s * 0.62, z: d.z + d.nz * s * 0.62, door: d.b });
       // clear lane through big intermediate rooms (straight lines
       // between doors clip the sofa/table obstacle circles)
       if (hi < hops.length - 1 && ROOM_VIA[e.to])
@@ -5032,6 +5056,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var obsAll = STATIC_OBS.concat(PROP_OBS);
       for (var oi = 0; oi < obsAll.length; oi++) {
         var o = obsAll[oi], rr = o.r + BODY_R;
+        if (p._campChair != null && from === "camp" && to !== "camp" &&
+            o.x === CAMP_CHAIRS[p._campChair].x && o.z === CAMP_CHAIRS[p._campChair].z) continue;
         var vx = pt.x - prevPt.x, vz = pt.z - prevPt.z;
         var len2 = vx * vx + vz * vz;
         if (len2 < 0.04) continue;
@@ -5063,13 +5089,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     p.goal = p.path.shift() || goal;
     var want = Math.atan2(p.goal.z - p.z, p.goal.x - p.x);
     p.mode = Math.abs(angDiff(want, p.dir)) > 0.85 ? "turn" : "walk";
-    p.stuckAt = performance.now(); p.stuckX = p.x; p.stuckZ = p.z;
+    p.stuckAt = 0; // begin timing on the first walking tick, not during a turn
   }
   function advanceWaypoint(p) {
-    if (p.path && p.path.length) { p.goal = p.path.shift(); return true; }
+    if (p.path && p.path.length) {
+      var align = p.goal.align;
+      p.goal = p.path.shift();
+      // Turn before moving into a tight bend instead of orbiting the waypoint.
+      if (align || Math.abs(angDiff(Math.atan2(p.goal.z - p.z, p.goal.x - p.x), p.dir)) > 0.8)
+        p.mode = "turn";
+      return true;
+    }
     return false;
   }
   function pickDest(p) {
+    var here = navRoom(p);
+    if (here === "outside") return { x: 19, z: 12.6 };
+    if (here === "camp") return { x: 20.55, z: 9.2 };
+    if (here === "atelier" && Math.random() < 0.45)
+      return { x: 16 + Math.random() * 5, z: 16.5 };
+    if (here === "atelier" && Math.random() < 0.28)
+      return { x: 23.5 + Math.random() * 1.5, z: 7 + Math.random() * 4 };
     var cur = roomAt(p.x, p.z);
     var keys = Object.keys(ROOM_RECTS);
     var total = 0;
@@ -5110,6 +5150,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (typeof person3 !== "undefined" && person3) people.push(person3);
     if (typeof person4 !== "undefined" && person4) people.push(person4);
     if (typeof person5 !== "undefined" && person5) people.push(person5);
+    houseConstantines.forEach(function (c) { if (c.ready) people.push(c); });
     people.forEach(function (p) {
       if (p.mode !== "walk" || !p.goal) return;
       if (!p.stuckAt) { p.stuckAt = now; p.stuckX = p.x; p.stuckZ = p.z; return; }
@@ -5118,7 +5159,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var farGoal = p.finalGoal &&
           Math.hypot(p.finalGoal.x - p.x, p.finalGoal.z - p.z) > 0.8;
         p.stuckAt = now; p.stuckX = p.x; p.stuckZ = p.z;
-        if (moved < 0.16 && farGoal) {
+        if (moved < 0.16 && !farGoal && !p._act && !p.readPhase && !p._campPending) {
+          p.goal = null; p.mode = "idle"; p.speedCur = p.speedGoal = 0;
+          p.modeUntil = now + 3500; p._until = now;
+        } else if (moved < 0.16 && farGoal) {
           // v5.04 (Shoma): wedged on a wall/furniture/person --
           // step sideways/back first, then take the route again.
           // Never keep walking into the obstacle.
@@ -5184,6 +5228,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       });
     }
     var list = NAV_OBS.slice();
+    if (houseConstantines) houseConstantines.forEach(function (c) {
+      if (c.ready && c !== self) list.push({ x: c.x, z: c.z, r: BODY_R * 2 });
+    });
     // v5.00: removed people are not obstacles
     if (typeof person3 !== "undefined" && person3 && self !== person3)
       list.push({ x: person3.x, z: person3.z, r: BODY_R * 2 });
@@ -5207,6 +5254,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // ahead so nobody shoves straight into an obstacle at full pace.
   function steerAvoid(p, want, dt) {
     p._avoidSlow = 1;
+    // Steering around the edge of a door swings the walker into the jamb.
+    // Keep the last metre in line with the centre of the narrow opening.
+    if (p.goal && p.goal.door && Math.hypot(p.x - p.goal.x, p.z - p.goal.z) < 1.35) {
+      p.dir += Math.max(-2 * dt, Math.min(2 * dt, angDiff(want, p.dir)));
+      return;
+    }
+    // Ignore the repulsion of the seat being vacated until clear.
+    if (p._campChair != null && !p._camp && navRoom(p) === "camp") {
+      var seat = CAMP_CHAIRS[p._campChair];
+      if (Math.hypot(seat.x - p.x, seat.z - p.z) < 1.15) return;
+    }
     var obs = obstacles(p);
     for (var i = 0; i < obs.length; i++) {
       var ox = p.x - obs[i].x, oz = p.z - obs[i].z;
@@ -5497,7 +5555,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var person3Root = new TransformNode("person3", scene);
   var person3 = {
     x: CAMP_CHAIRS[0].x, z: CAMP_CHAIRS[0].z, dir: CAMP_CHAIRS[0].dir,
-    mode: "idle", modeUntil: performance.now() + 75000, goal: null, path: [],
+    mode: "idle", modeUntil: performance.now() + 25000, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.72, blend: 0,
     _camp: true, _campChair: 0, _campSit: true, _campPending: null,
     _rootY: -0.34
@@ -5666,7 +5724,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var person4Root = new TransformNode("person4", scene);
   var person4 = {
     x: CAMP_CHAIRS[3].x, z: CAMP_CHAIRS[3].z, dir: CAMP_CHAIRS[3].dir,
-    mode: "idle", modeUntil: performance.now() + 65000, goal: null, path: [],
+    mode: "idle", modeUntil: performance.now() + 8500, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.85, blend: 0,
     digBlend: 0, digUntil: 0,
     _camp: true, _campChair: 3, _campSit: true, _campPending: null,
@@ -5822,7 +5880,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var person5Root = new TransformNode("person5", scene);
   var person5 = {
     x: CAMP_CHAIRS[6].x, z: CAMP_CHAIRS[6].z, dir: CAMP_CHAIRS[6].dir,
-    mode: "idle", modeUntil: performance.now() + 70000, goal: null, path: [],
+    mode: "idle", modeUntil: performance.now() + 46000, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.85, blend: 0,
     digBlend: 0, digUntil: 0, phase: 0,
     poseName: null, poseW: 0, guardW: 0,
@@ -5835,6 +5893,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var p5PayloadUrl = null, p5MaterialsByName = {};
   var houseConstantines = HOUSE_CLONES.map(function (c, i) {
     return { key: c.key, clip: c.clip, x: c.x, z: c.z, dir: c.dir,
+      mode: "idle", speedCur: 0, speedGoal: 0, cruise: 0.85,
       room: c.room, ready: false, error: null, root: null, node: null,
       clips: {}, weight: 0, dropWeight: 0, dropUntil: 0,
       nextDrop: performance.now() + 9000 + i * 5200 };
@@ -6040,25 +6099,51 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           "Guitar", "Charleston", "Dancing", "Idle"]
           .filter(function (n) { return clone.clips[n]; });
         clone._cur = clone.clip; clone._prev = null;
-        clone._until = now + 9000 + Math.random() * 14000;
+        clone._until = now + (clone.room === "atelier" ? 3500 : 8500 + Math.random() * 9000);
         clone._fade = 1;
         clone._baseRotY = clone.root ? clone.root.rotation.y : 0;
         clone._rotY = clone._baseRotY; clone._rotTarget = clone._rotY;
       }
       var drop = clone.clips.DropKick;
       clone.dropUntil = 0;
-      if (now >= clone._until) {
+      if (clone.goal) {
+        var dx = clone.goal.x - clone.x, dz = clone.goal.z - clone.z;
+        var turn = angDiff(Math.atan2(dz, dx), clone.dir);
+        clone.dir += Math.max(-2.5 * dt, Math.min(2.5 * dt, turn));
+        clone.speedGoal = Math.abs(turn) > 0.5 ? 0 : clone.cruise;
+        clone.speedCur = clone._doorHold ? 0 : clone.speedCur +
+          Math.max(-2 * dt, Math.min(1.4 * dt, clone.speedGoal - clone.speedCur));
+        var step = Math.min(Math.hypot(dx, dz), dt * clone.speedCur);
+        clone.x += Math.cos(clone.dir) * step;
+        clone.z += Math.sin(clone.dir) * step;
+        collideWalls(clone);
+        clone.mode = "walk";
+        clone._rotY = clone._rotTarget = clone._baseRotY = clone.dir - Math.PI / 2;
+        clone.clips.Walking.speedRatio = Math.max(0.05, clone.speedCur / P5_WALK_NATURAL);
+        if (Math.hypot(dx, dz) < (clone.path.length ? 0.14 : 0.35) && !advanceWaypoint(clone)) {
+          clone.goal = null; clone.mode = "idle"; clone._until = now;
+          clone.speedCur = clone.speedGoal = 0;
+        }
+      }
+      if (!clone.goal && now >= clone._until) {
         var pool = clone._rep.filter(function (n) {
           return n !== clone._cur;
         });
         clone._prev = clone._cur;
         clone._cur = pool[Math.floor(Math.random() * pool.length)];
+        if (clone._prev !== "Walking" && clone.clips.Walking) {
+          var dest = !clone._strolled && clone.room === "atelier"
+            ? { x: 17, z: 16.5 } : pickDest(clone);
+          clone._strolled = true;
+          setPath(clone, dest);
+          clone._cur = "Walking";
+        }
         clone._fade = 0;
         var g = clone.clips[clone._cur];
         if (g) {
           g.stop();
           g.start(true, 0.9 + Math.random() * 0.18,
-            g.from + Math.random() * (g.to - g.from) * 0.4, g.to);
+            clone.goal ? g.from : g.from + Math.random() * (g.to - g.from) * 0.4, g.to);
         }
         var rest = clone._cur === "Idle" || clone._cur === "FoldArms";
         clone._until = now + (rest ? 5000 + Math.random() * 9000
@@ -6086,7 +6171,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (drop) drop.setWeightForAllAnimatables(dw);
       clone.weight = 1 - dw;
       if (clone.root) {
-        clone.root.position.y = 0; // feet on the floor, always
+        clone.root.position.set(OX - clone.x, 0, clone.z - OZ);
+        if (!clone.goal) clone.dir = clone._rotY + Math.PI / 2;
         clone.root.rotation.x = 0;
         clone._rotY += (clone._rotTarget - clone._rotY) *
           Math.min(1, dt * 0.55);
@@ -6521,15 +6607,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       p.x += Math.cos(p.dir) * p.speedCur * dt;
       p.z += Math.sin(p.dir) * p.speedCur * dt;
       collideWalls(p);
-      var obs2 = obstacles(p);
-      for (var j = 0; j < obs2.length; j++) {
-        var px = p.x - obs2[j].x, pz = p.z - obs2[j].z;
-        var pd = Math.hypot(px, pz);
-        if (pd > 0.0001 && pd < obs2[j].r) {
-          p.x = obs2[j].x + px / pd * obs2[j].r;
-          p.z = obs2[j].z + pz / pd * obs2[j].r;
-        }
-      }
+      // Match the other walkers: the capsule solver knows which chair
+      // we are standing up from. A second circle push-out snaps us away.
     }
     if (!p._campSit && !p._act && (p._rootY || 0) < 0)
       p._rootY = Math.min(0, p._rootY + dt * 1.4); // stand back up
@@ -7611,9 +7690,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function lifeStartActivity(key, kind, now, force) {
     var p = lifePersonObj(key);
-    // Camp gathering (Shoma): existing people stay at the bonfire
-    // lot; house life activities do not pull them indoors unless
-    // explicitly forced for verification.
+    // Let seated camp activities finish before an ordinary house trip.
     if (p._camp && !force) return false;
     // behaviour commitment (GPT review, v5.04): an activity runs to
     // completion as one act; a slightly larger other need does not
@@ -8010,7 +8087,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function lifeDecideNext(key, now) {
     var p = lifePersonObj(key), needs = lifeState.people[key];
     if (p._act) { p.modeUntil = now + 4000; return; }
-    if (p._camp) { campDecide(key, now); return; }
+    if (p._camp) {
+      if (p._campPending || (p._leftCamp && Math.random() < 0.45)) {
+        campDecide(key, now); return;
+      }
+      p._camp = p._campSit = false;
+      p._leftCamp = true;
+    } else if (navRoom(p) === "camp" && Math.random() < 0.35) {
+      p._camp = true;
+      campDecide(key, now); return;
+    }
     var bathFree = !lifeBathReserved(key);
     var worstDust = 0;
     Object.keys(lifeState.rooms).forEach(function (r) {
@@ -8062,6 +8148,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       lifeStartActivity(key, best.kind, now);
       return;
+    }
+    // Get clear of the camp/porch before choosing a long indoor activity.
+    if (navRoom(p) === "camp" || navRoom(p) === "outside") {
+      lifeTrip(key, pickDest(p)); return;
     }
     // no pressing need: previous behaviour (wander / read / dig)
     if (key === "person5") {
@@ -11780,6 +11870,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       while (left > 0) {
         var dt = Math.min(1 / 30, left);
         t += dt * 1000; left -= dt;
+        updateDoors(dt, t);
         updatePerson3(dt, t); updatePerson4(dt, t); updatePerson5(dt, t);
         lifeUpdateActivities(dt, t);
         updateDynFurn(dt); updatePhysics(dt, t); updateFight(dt, t);
