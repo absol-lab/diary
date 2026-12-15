@@ -3859,16 +3859,20 @@ function gzFootPlant(){
  var vol=gzScreenVol(gz.x,gz.y);
  var _ft=tile(Math.floor(fx),Math.floor(fy));
  /* v6.70 (Shoma 08:04): ground rumble while he is
-    still swimming is wrong -- the rumble starts
-    after landfall, when he walks. The sea check
-    below returns before any sound or shake. */
+    still swimming is wrong.
+    v6.73 (Shoma 08:16): once he stands up in the
+    shallows the footsteps, ground rumble and tremor
+    come back -- suppression is only while he is
+    actually swimming (swimAmt high), not until the
+    landed flag flips at the shoreline. */
  /* v6.66 (Shoma 06:35): "the sea is exploding while
     he swims". One cause was here: the walk cycle
     kept planting feet in the sea, each plant a
     splash column with step/crash sounds and shake.
     Before landfall a footfall in the water is only
     a ripple -- no splash, no sound, no crush. */
- if(_ft&&(_ft.t==="sea"||_ft.t==="shore")&&gz.landed===false){
+ if(_ft&&(_ft.t==="sea"||_ft.t==="shore")&&gz.landed===false&&
+    (gz.swimAmt||0)>0.15){
   gzFire.push({kind:"ripple",x:fx,y:fy,z:elevAt(fx,fy),
    vx:0,vy:0,vz:0,life:0,max:3.4,seed:rnd(),strength:0.5,scale:1.6});
   return;
