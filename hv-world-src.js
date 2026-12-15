@@ -99,7 +99,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var envChip = document.getElementById("hvEnvLine");
   if (envChip) envChip.textContent = "--:--:--　取手 気温・湿度を取得中";
 
-  var engine = new Engine(canvas, true, { antialias: true, stencil: false });
+  var engine = new Engine(canvas, true, { antialias: false, stencil: false }); // v5.75: low-res world, MSAA was pure cost
   engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2));
   var scene = new Scene(engine);
   scene.clearColor = new Color4(0.09, 0.075, 0.06, 1);
@@ -129,10 +129,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   camera.angularSensibilityX = 700;
   camera.angularSensibilityY = 700;
   camera.multiTouchPanAndZoom = false;
-  camera.inertia = 0.25; // v5.17: pinch/wheel have no inertia at all (below)
+  camera.inertia = 0; // v5.75: no inertia anywhere; the view stops with the finger
   camera.wheelPrecision = 30;
   camera.pinchPrecision = 160; // unused: pinch is ours (below)
-  camera.attachControl(canvas, true);
+  // v5.75: Babylon camera control stays detached; own controls below
   /* v5.17 pinch, rebuilt (Shoma 2026-12-14 16:10: a small
      pinch dived to the floor, pinching back white-outed and
      froze). Babylon's pinch feeds squared finger distance
@@ -142,10 +142,28 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      finger spacing ratio from where the gesture started,
      hard-clamped 3..40m, no inertia, and two-finger events
      never reach Babylon (no pinch-pan target drift). */
-  (function ownPinch() {
-    var pts = {}, startDist = 0, startRadius = 0, pinching = false;
-    var pinchLock = false; // v5.63: swallow moves until every finger is up
-    var lastCenter = null; // v5.18 two-finger pan (below)
+  /* v5.75 camera controls, rebuilt whole (Shoma 2026-12-15
+     video: view flew off, a strange axis appeared and the view
+     was pulled back). Root causes were layered: Babylon's
+     pointer control (velocity/inertia, stale tracking across
+     detach/reattach) owned one-finger rotation, our handler
+     owned pinch/pan, and the whiteout watchdog reset the view
+     home. Now ONE handler owns every gesture and Babylon's
+     control is never attached:
+       one finger  = rotate around the current target only
+                     (target never moves, no inertia)
+       two fingers = pinch zoom + centre pan (free/doll)
+       lifting one finger of a pinch never resumes rotation
+                     from a stale point: rotation restarts
+                     only after every finger is up.
+     Signs keep the settled feel: finger right = furniture
+     right (alpha decreases), finger down = scene pulled down
+     (beta decreases), 700px per radian as before. */
+  (function ownCameraControls() {
+    var pts = {}, pinching = false, pinchLock = false;
+    var startDist = 0, startRadius = 0, lastCenter = null, lastOne = null;
+    function mode() { return typeof camMode === "undefined" ? "free" : camMode; }
+    function editing() { return typeof editMode !== "undefined" && editMode; }
     function center() {
       var k = Object.keys(pts); if (k.length < 2) return null;
       var a = pts[k[0]], b = pts[k[1]];
@@ -156,125 +174,123 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var a = pts[k[0]], b = pts[k[1]];
       return Math.hypot(a.x - b.x, a.y - b.y);
     }
-    function clampR(r) { return Math.max(3, Math.min(40, r)); }
+    function clampR(r) {
+      var lo = mode() === "person" ? 1.2 : 3;
+      return Math.max(lo, Math.min(40, r));
+    }
+    function killInertia() {
+      camera.inertialAlphaOffset = 0; camera.inertialBetaOffset = 0;
+      camera.inertialRadiusOffset = 0;
+      camera.inertialPanningX = 0; camera.inertialPanningY = 0;
+    }
     canvas.addEventListener("pointerdown", function (e) {
-      /* v5.40: a fresh primary touch clears stale pointer ids.
-         A missed pointerup/cancel used to leave pinching=true
-         forever and swallow every one-finger move (camera dead,
-         Shoma 22:53). Window cleanup below is the other half. */
-      if (e.isPrimary && !pinchLock) { pts = {}; pinching = false; startDist = 0; lastCenter = null; }
+      if (mode() === "surveil" || editing()) return;
+      if (e.isPrimary && !pinchLock) {
+        pts = {}; pinching = false; startDist = 0;
+        lastCenter = null; lastOne = null;
+      }
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       pts[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (Object.keys(pts).length === 2 && !pinching) {
         pinching = true; pinchLock = true;
         startDist = dist(); startRadius = camera.radius;
-        lastCenter = center();
-        /* v5.63 (Shoma video 08:48: zoom snapped in/out, view
-           flew): Babylon still tracked the first finger while
-           our pinch swallowed its moves, so when one finger
-           lifted Babylon resumed from the stale pre-pinch
-           position and the view jumped. Detach Babylon for
-           the whole gesture and kill every inertia term. */
-        try { camera.detachControl(canvas); } catch (err) {}
-        camera.inertialAlphaOffset = 0; camera.inertialBetaOffset = 0;
-        camera.inertialRadiusOffset = 0;
-        camera.inertialPanningX = 0; camera.inertialPanningY = 0;
-        e.stopPropagation(); e.preventDefault();
-      } else if (pinching || pinchLock) { e.stopPropagation(); e.preventDefault(); }
+        lastCenter = center(); lastOne = null;
+        killInertia();
+      } else if (Object.keys(pts).length === 1 && !pinchLock) {
+        lastOne = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      }
+      e.preventDefault();
     }, true);
     canvas.addEventListener("pointermove", function (e) {
+      if (mode() === "surveil" || editing()) return;
       if (!pts[e.pointerId]) return;
       pts[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (!pinching) {
-        if (pinchLock) { e.stopPropagation(); e.preventDefault(); }
+        if (pinchLock) { e.preventDefault(); return; }
+        if (lastOne && lastOne.id === e.pointerId) {
+          var dx = e.clientX - lastOne.x, dy = e.clientY - lastOne.y;
+          lastOne.x = e.clientX; lastOne.y = e.clientY;
+          // a single coalesced/stale jump must not fling the view
+          dx = Math.max(-160, Math.min(160, dx));
+          dy = Math.max(-160, Math.min(160, dy));
+          camera.alpha -= dx / 700;
+          camera.beta = Math.max(0.18, Math.min(1.25,
+            camera.beta - dy / 700));
+          killInertia();
+        }
+        e.preventDefault();
         return;
       }
-      e.stopPropagation(); e.preventDefault();
+      e.preventDefault();
       var d = dist();
-      /* v5.63: fingers landing close together made the ratio
-         explode (startDist tiny -> radius slammed to a clamp).
-         Rebase until the spacing is meaningful. */
-      if (d < 48) { startDist = d; startRadius = camera.radius;
-        lastCenter = center(); return; }
-      if (typeof camMode === "undefined" || camMode === "free" || camMode === "doll") {
-        if (d > 10 && startDist > 10) {
-          camera.radius = clampR(startRadius * startDist / d);
-          camera.inertialRadiusOffset = 0;
-        }
-        /* v5.18 (Shoma 16:28-16:29): two-finger move, as
-           before. v5.17 stopped two-finger events reaching
-           Babylon and with them the pan, so the free camera
-           could not move its target at all. Spacing change
-           zooms (above); centre movement pans the target,
-           both at once. v5.20 (Shoma 2026-12-14 19:54:
-           rotation is ideal, movement is all reversed):
-           the viewpoint/target moves the way the fingers
-           move -- fingers right = target right along the
-           screen-right vector; fingers down = target back
-           toward the camera along the ground forward.
-           Rotation (one finger) and pinch zoom unchanged.
-           Scale is 1:1 at the target depth. Walls do not
-           block it (v5.11 pass-through); sanitizeCamera
-           keeps the target on site. */
-        var c = center();
-        if (c && lastCenter) {
-          var dcx = c.x - lastCenter.x, dcy = c.y - lastCenter.y;
-          if (dcx || dcy) {
-            var fx = camera.target.x -
-                  camera.radius * Math.sin(camera.beta) * Math.cos(camera.alpha);
-            var fz = camera.target.z -
-                  camera.radius * Math.sin(camera.beta) * Math.sin(camera.alpha);
-            // forward (camera -> target), ground-projected
-            var gx = camera.target.x - fx, gz = camera.target.z - fz;
-            var gl = Math.hypot(gx, gz) || 1; gx /= gl; gz /= gl;
-            // screen-right on the ground (Babylon left-handed)
-            var rx = gz, rz = -gx;
-            var scale = 2 * camera.radius *
-              Math.tan((camera.fov || 0.8) / 2) /
-              Math.max(200, canvas.clientHeight || 600);
-            camera.target.x += (rx * dcx - gx * dcy) * scale;
-            camera.target.z += (rz * dcx - gz * dcy) * scale;
-            camera.target.x = Math.max(-23, Math.min(13, camera.target.x));
-            camera.target.z = Math.max(-9, Math.min(26, camera.target.z));
-            camera.inertialPanningX = 0; camera.inertialPanningY = 0;
-          }
-        }
-        if (c) lastCenter = c;
+      if (d < 48) { // spacing too small to trust: rebase
+        startDist = d; startRadius = camera.radius;
+        lastCenter = center(); return;
       }
+      if (d > 10 && startDist > 10) {
+        var want = clampR(startRadius * startDist / d);
+        // cap the per-move zoom step so one stale coordinate
+        // cannot slam the radius to a clamp
+        want = Math.max(camera.radius * 0.8,
+          Math.min(camera.radius * 1.25, want));
+        camera.radius = clampR(want);
+      }
+      // two-finger centre movement pans the target (free/doll
+      // only; person target is the person). Fingers right =
+      // target right on screen, fingers down = target back
+      // toward the camera, 1:1 at target depth (v5.20 signs).
+      var c = center();
+      if (c && lastCenter && (mode() === "free" || mode() === "doll")) {
+        var dcx = Math.max(-80, Math.min(80, c.x - lastCenter.x));
+        var dcy = Math.max(-80, Math.min(80, c.y - lastCenter.y));
+        if (dcx || dcy) {
+          var fx = camera.target.x -
+                camera.radius * Math.sin(camera.beta) * Math.cos(camera.alpha);
+          var fz = camera.target.z -
+                camera.radius * Math.sin(camera.beta) * Math.sin(camera.alpha);
+          var gx = camera.target.x - fx, gz = camera.target.z - fz;
+          var gl = Math.hypot(gx, gz) || 1; gx /= gl; gz /= gl;
+          var rx = gz, rz = -gx;
+          var scale = 2 * camera.radius *
+            Math.tan((camera.fov || 0.8) / 2) /
+            Math.max(200, canvas.clientHeight || 600);
+          camera.target.x += (rx * dcx - gx * dcy) * scale;
+          camera.target.z += (rz * dcx - gz * dcy) * scale;
+          camera.target.x = Math.max(-35, Math.min(25, camera.target.x));
+          camera.target.z = Math.max(-21, Math.min(29, camera.target.z));
+        }
+      }
+      if (c) lastCenter = c;
+      killInertia();
     }, true);
     function end(e) {
-      var was = pinching || pinchLock;
+      if (!pts[e.pointerId]) return;
       delete pts[e.pointerId];
-      if (Object.keys(pts).length < 2) { pinching = false; startDist = 0; lastCenter = null; }
-      if (Object.keys(pts).length === 0 && pinchLock) {
-        pinchLock = false;
-        camera.inertialAlphaOffset = 0; camera.inertialBetaOffset = 0;
-        camera.inertialRadiusOffset = 0;
-        camera.inertialPanningX = 0; camera.inertialPanningY = 0;
-        try { camera.attachControl(canvas, true); } catch (err) {}
+      if (Object.keys(pts).length < 2) {
+        pinching = false; startDist = 0; lastCenter = null;
       }
-      if (was) { e.stopPropagation(); e.preventDefault(); }
-      camera.inertialRadiusOffset = 0;
+      if (Object.keys(pts).length === 0) {
+        pinchLock = false; lastOne = null;
+      }
+      killInertia();
     }
     canvas.addEventListener("pointerup", end, true);
     canvas.addEventListener("pointercancel", end, true);
     window.addEventListener("pointerup", end, true);
     window.addEventListener("pointercancel", end, true);
     window.addEventListener("blur", function () {
-      var wasLock = pinchLock;
       pts = {}; pinching = false; pinchLock = false;
-      startDist = 0; lastCenter = null;
-      if (wasLock) { try { camera.attachControl(canvas, true); } catch (err) {} }
+      startDist = 0; lastCenter = null; lastOne = null;
+      killInertia();
     });
     canvas.addEventListener("wheel", function (e) {
       e.stopPropagation(); e.preventDefault();
-      if (typeof camMode !== "undefined" && camMode !== "free" && camMode !== "doll") return;
+      if (mode() !== "free" && mode() !== "doll" && mode() !== "person") return;
       var f = Math.exp(Math.max(-0.12, Math.min(0.12, e.deltaY * 0.0012)));
       camera.radius = clampR(camera.radius * f);
-      camera.inertialRadiusOffset = 0;
+      killInertia();
     }, { capture: true, passive: false });
   })();
-
   // v5.02 (Shoma): weak bloom. Only the brightest things (bare
   // bulbs, window light) bleed a little; the whole picture must
   // not go soft. High threshold + low weight + small kernel.
@@ -295,7 +311,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // weight; the lab's emissive spheres prove it on device.
     pipeline.bloomThreshold = 0.72; // v5.14: bright wall close-up flooded the frame
     pipeline.bloomWeight = 0.4; // v5.14: bloom must not white out the frame
-    pipeline.bloomKernel = 64;
+    pipeline.bloomKernel = 32; // v5.75 lightweight
     pipeline.bloomScale = 0.25;
     pipeline.bloomEnabled = bloomOn;
     pipeline.fxaaEnabled = false;
@@ -433,7 +449,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // lights) washed contact shadows out entirely. Darkness 0, tighter
   // blur, fixed ortho box over the site, less fill, stronger spots.
   shadows.darkness = 0;
-  shadows.getShadowMap().refreshRate = 2; // v5.04 lightweight: 2-frame shadow update
+  shadows.getShadowMap().refreshRate = 3; // v5.75 lightweight
   sun.autoUpdateExtends = false;
   sun.orthoLeft = -17; sun.orthoRight = 17;
   sun.orthoTop = 17; sun.orthoBottom = -17;
@@ -464,7 +480,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     g.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
     g.bias = 0.0004; g.normalBias = 0.02;
     g.darkness = 0;
-    g.getShadowMap().refreshRate = 2; // v5.04 lightweight
+    g.getShadowMap().refreshRate = 3; // v5.75 lightweight
     shadowCasters.forEach(function (m) { g.addShadowCaster(m); });
     shadowGens.push(g);
     return g;
@@ -535,7 +551,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // (PCSS) over twelve maps was far too heavy in verification
     // and would hitch on the phone. Softness comes from the
     // wide cone, low exponent, darkness floor and ambient fill.
-    gen.getShadowMap().refreshRate = 3;
+    gen.getShadowMap().refreshRate = 4; // v5.75 lightweight
     return { room: d[0], rect: [d[1], d[2], d[3], d[4]], cx: cx, cz: cz,
       ceilY: d[5], bulbY: bulbY, scale: d[6], watts: d[8],
       radius: diag / 2 + 1.6, light: light, gen: gen, root: null };
@@ -954,6 +970,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
 
   var groups = { "1F": [], "2F": [] };
   var extWalls = []; // {mesh, material, side, plane}
+  var intWalls = []; // v5.75 interior wall runs, ghostable by material
   var seq = 0;
   function box(group, name, w, h, d, px, py, pz, material) {
     var mesh = MeshBuilder.CreateBox(name + (++seq), { width: w, height: h, depth: d }, scene);
@@ -994,8 +1011,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     camp: [22, 2, 34, 16]
   };
   var ROOM_WEIGHT = { living: 5, atelier: 5, corridor: 2, kitchen: 2,
-    roomA: 1.2, roomB: 1.2, roomC: 1.2, study: 0.001, secret: 0.7,
-    bath: 0.7, entrance: 1, bridge: 0.6, camp: 0.001 };
+    roomA: 1.2, roomB: 1.2, roomC: 1.2, study: 1, secret: 0.7,
+    bath: 0.7, entrance: 1, bridge: 0.6, camp: 2.5 };
   // doors: centre + the two rooms + unit normal from a to b
   var ROOM_VIA = { living: [9.3, 10.6], entrance: [7.6, 12.6],
     atelier: [19.8, 12.4] };
@@ -1132,12 +1149,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { x: 19.0, z: 10.55, r: 0.9 },                  // atelier work table
     { x: 17.35, z: 13.95, r: 0.8 }, { x: 20.85, z: 14.0, r: 0.8 }
   ];
+  var OUTDOOR_OBS = []; // trees/bushes/rocks, filled by surroundings
   STATIC_OBS.push({ x: CAMP.cx, z: CAMP.cz, r: 0.85 }); // bonfire
   CAMP_CHAIRS.forEach(function (c) {
     STATIC_OBS.push({ x: c.x, z: c.z, r: 0.34 });
-  });
-  HOUSE_CLONES.forEach(function (c) {
-    STATIC_OBS.push({ x: c.x, z: c.z, r: 0.36 });
   });
   // physics support surfaces (table tops etc): rect + top height
   var SUPPORTS = [
@@ -1280,7 +1295,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // then registerPropCollider replaces them with the measured AABB
   boxC("prop-table", 10.0, 8.6, 1.1, 0.7, 0, 0.76, 0, { supportTop: 0.76 });
   boxC("sofaLiving", 6.9, 10.85, 0.91, 0.45, 0, 0.92, 0, { supportTop: 0.55 });
-  boxC("prop-suitcase", 7.35, 14.45, 0.73, 0.25, 0, 0.75, -0.12,
+  boxC("prop-suitcase", 5.62, 13.9, 0.25, 0.73, 0, 0.75, -0.12,
     { supportTop: 0.75 });
   boxC("prop-cardboard", 2.75, 8.45, 0.26, 0.26, 0, 0.68, -0.3,
     { supportTop: 0.68 });
@@ -1526,8 +1541,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var fx = Math.cos(p.dir), fz = Math.sin(p.dir);
     var lx = -fz, lz = fx;
     var cx = p.x + (p._lungeX || 0), cz = p.z + (p._lungeZ || 0);
-    var rootY = (p._rootY || 0) + (p._air ? p._air.y : 0) +
-      (p._visualY || 0);
+    var rootY = (p._rootY || 0) + (p._groundY || 0) +
+      (p._air ? p._air.y : 0) + (p._visualY || 0);
     var lying = (p._act && p._act.kind === "sleep" &&
         p._act.phase !== "go" && (p._posePitch || 0) > 0.55) ||
       p._down > 0 || (p.mode === "fight" && (p._pitch || 0) > 0.85);
@@ -1554,13 +1569,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         p.readPhase === "stand")) ex.sofaLiving = true;
     if (p._campSit && p._campChair != null)
       ex["campChair:" + p._campChair] = true;
-    if (p._campPending && p._campPending.chair != null)
-      ex["campChair:" + p._campPending.chair] = true;
-    if (p._campChair != null) {
-      var ownChair = CAMP_CHAIRS[p._campChair];
-      if (ownChair && Math.hypot(p.x - ownChair.x, p.z - ownChair.z) < 0.85)
-        ex["campChair:" + p._campChair] = true;
-    }
     return ex;
   }
   function personEntries() {
@@ -1752,7 +1760,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         return Math.hypot(e.p.x - c.x, e.p.z - c.z) < c.boundR + 1.45;
       });
     });
-    for (var iter = 0; iter < 8; iter++) {
+    for (var iter = 0; iter < 14; iter++) {
       var maxPen = 0;
       entries.forEach(function (e) {
         e.segments.forEach(function (s) {
@@ -1831,16 +1839,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // up, staggering, drop-kicking -- must stay out of the floor
       if (p._act || p.readPhase === "read" || p.readPhase === "campRead" || p._campSit) return;
       var worst = 0;
+      var gy = (typeof groundYAt === "function")
+        ? groundYAt(p.x, p.z) : 0;
       e.segments.forEach(function (s) {
         if (s.name === "body" || s.name === "heldCushion") return;
         if (s.name.indexOf("foot") === 0) {
           // foot bone centre sits ~3.5cm above the sole
-          worst = Math.max(worst, 0.035 - s.y0);
+          worst = Math.max(worst, gy + 0.035 - s.y0);
         } else {
           // limb capsule underside: a pitched-down body rotates
           // around the feet, so head / thigh / calf capsules are
           // what actually sink through the floorboards
-          worst = Math.max(worst, s.r - s.y0);
+          worst = Math.max(worst, gy + s.r - s.y0);
         }
       });
       if (worst > 0.015 && worst < 0.45) {
@@ -1852,7 +1862,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var dLen = Math.hypot(e.dx, e.dz);
       collisionStats.worstDelta = Math.max(
         collisionStats.worstDelta || 0, dLen);
-      if (dLen > 0.35) { e.dx *= 0.35 / dLen; e.dz *= 0.35 / dLen; }
+      if (dLen > 0.6) { e.dx *= 0.6 / dLen; e.dz *= 0.6 / dLen; }
       if (e.dx || e.dz || e.dy) {
         e.p.x += e.dx; e.p.z += e.dz;
         e.root.position.x -= e.dx;
@@ -1862,12 +1872,49 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         if (e.p.mode === "walk" && fwd < -0.018) e.p.speedCur *= 0.62;
       }
     });
+    var after = measurePenetration(entries, colliders, "normal");
+    // v5.72 last-resort escape: if somebody is STILL embedded after
+    // the full solve (door leaf swept them into a corner, settle
+    // lerp, conflicting pushes), move them to the nearest provably
+    // clear standing point and re-route. Nobody stays buried.
     entries.forEach(function (e) {
-      if (roomAt(e.p.x, e.p.z)) {
+      var p = e.p;
+      if (p._act && p._act.phase !== "go") return;
+      if (p.readPhase === "read" || p.readPhase === "campRead" ||
+          p._campSit) return;
+      if (typeof nearestClearPoint !== "function") return;
+      var penHere = 0;
+      e.segments.forEach(function (sg) {
+        e.nearColliders.forEach(function (c) {
+          if (e.exceptions[c.name]) return;
+          var info = segmentColliderPen(sg.ax + e.dx, sg.az + e.dz,
+            sg.bx + e.dx, sg.bz + e.dz, sg.y0 + e.dy, sg.y1 + e.dy,
+            sg.r, c, _penTmp);
+          if (info.pen > penHere) penHere = info.pen;
+        });
+      });
+      var nowMs = performance.now();
+      if (penHere > 0.04 && nowMs > (p._escapeCd || 0)) {
+        var spot = nearestClearPoint(p.x, p.z, 2.6);
+        if (spot) {
+          p._escapeCd = nowMs + 2500;
+          collisionStats.escapes = (collisionStats.escapes || 0) + 1;
+          e.root.position.x -= spot.x - p.x;
+          e.root.position.z += spot.z - p.z;
+          p.x = spot.x; p.z = spot.z;
+          p.speedCur = Math.min(p.speedCur || 0, 0.2);
+          if (p.mode === "walk" && p.finalGoal &&
+              typeof setPath === "function")
+            setPath(p, p.finalGoal, !!p._act);
+          after = measurePenetration(entries, colliders, "normal");
+        }
+      }
+    });
+    entries.forEach(function (e) {
+      if (after.pen <= 0.02) {
         e.p._safeX = e.p.x; e.p._safeZ = e.p.z;
       }
     });
-    var after = measurePenetration(entries, colliders, "normal");
     var intended = measurePenetration(entries, colliders, "intended");
     collisionStats.frames++;
     collisionStats.lastMaxPen = after.pen;
@@ -1893,14 +1940,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // body-only resolution for sub-stepped knockback / launch / fetch
   // movement, where bone poses are not yet evaluated for this frame
   function resolveBodyColliders(p) {
-    var key = p === person3 ? "person3" : p === person4 ? "person4" : "person5";
+    var key = p._key || (p === person3 ? "person3"
+      : p === person4 ? "person4" : "person5");
     var seg = bodySegment(key, p);
     var ex = personExceptions(key, p);
     var colliders = allColliders();
-    for (var iter = 0; iter < 3; iter++) {
+    for (var iter = 0; iter < 6; iter++) {
       var moved = 0;
       colliders.forEach(function (c) {
         if (ex[c.name]) return;
+        if (Math.hypot(p.x - c.x, p.z - c.z) > c.boundR + 1.2) return;
         var info = segmentColliderPen(seg.ax, seg.az, seg.bx, seg.bz,
           seg.y0, seg.y1, seg.r, c, _penTmp);
         if (info.pen <= 0.0012) return;
@@ -2186,6 +2235,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var WH = opt.h || WALL_H;
     var baseMat = opt.mat || (side ? MAT.ext : MAT.int);
     var cuts = (openings || []).slice().sort(function (p, q) { return p.a - q.a; });
+    // v5.75: interior runs get their own material clone so the
+    // whole run can ghost when it blocks the view into a room
+    // (spans still merge by material+zone, draw calls unchanged
+    // in kind). Floors and furniture are never registered here.
+    var intMat = null;
+    if (!side) {
+      intMat = baseMat.clone("intWallMat" + (++seq));
+      intWalls.push({ material: intMat, axis: axis, fixed: fixed,
+        a1: a1, a2: a2, group: group, bld: opt.bld || "main",
+        ghost: null });
+    }
     var spans = [], cur = a1;
     cuts.forEach(function (o) {
       if (o.a > cur) spans.push({ a: cur, b: o.a, lo: 0, hi: WH });
@@ -2199,7 +2259,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     spans.forEach(function (s) {
       if (s.b - s.a < 0.01 || s.hi - s.lo < 0.01) return;
       var mid = (s.a + s.b) / 2, len = s.b - s.a, h = s.hi - s.lo;
-      var material = s.glass ? MAT.glass : baseMat;
+      var material = s.glass ? MAT.glass : (side ? baseMat : intMat);
       var mesh;
       if (!side) {
         mesh = axis === "x"
@@ -2349,7 +2409,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       fbox("atelierBeam", 6.0, 0.18, 0.14, 19, 3.48, bz, MAT.woodDark);
     fbox("atelierRidge", 0.16, 0.2, 12.0, 19, 3.56, 9, MAT.woodDark);
   })();
-  var secretDoor = { node: null, open: 0, x: 5.38, z: 8.0 };
+  var secretDoor = { node: null, open: 0, x: 5.38, z: 8.0,
+    collider: boxC("secretDoor", 5.38, 8.0, 0.14, 0.49, 0, 2.12, 0) };
+  colliderCache = null;
   (function buildSecretDoor() {
     var node = new TransformNode("secretBookshelfDoor", scene);
     node.position.set(OX - secretDoor.x, 0, secretDoor.z - OZ);
@@ -2389,9 +2451,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function updateSecretDoor(dt) {
     if (!secretDoor.node) return;
     var near = false;
-    var folks = [person3];
-    if (typeof person4 !== "undefined" && person4) folks.push(person4);
-    if (typeof person5 !== "undefined" && person5) folks.push(person5);
+    var folks = allWalkers();
     folks.forEach(function (p) {
       if (Math.hypot(p.x - secretDoor.x, p.z - secretDoor.z) < 1.35)
         near = true;
@@ -2404,6 +2464,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // slides south along the living-room wall (plan +z)
       secretDoor.node.position.z =
         secretDoor.z - OZ + secretDoor.open * 1.02;
+      if (secretDoor.collider)
+        secretDoor.collider.z = secretDoor.z + secretDoor.open * 1.02;
       if (prev === 0 && secretDoor.open > 0)
         sePlay("creak", secretDoor.x, secretDoor.z, 0.4, 400);
     }
@@ -2877,11 +2939,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     loadEasels();
     if (doorState.pendingHinge > 0 &&
         --doorState.pendingHinge === 0) setupDoorHinges();
-    var walkers = [];
-    [typeof person3 !== "undefined" ? person3 : null,
-     typeof person4 !== "undefined" ? person4 : null,
-     typeof person5 !== "undefined" ? person5 : null
-    ].forEach(function (p) { if (p) walkers.push(p); });
+    var walkers = allWalkers();
     walkers.forEach(function (p) { p._doorHold = false; });
     doorStates.forEach(function (d) {
       var near = null, nearDist = 1e9;
@@ -3213,7 +3271,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // v4.95 lightweight: the house has ~2x the meshes of the box
     // room, and five reflection targets re-render the scene; glass
     // reflections update every 8th frame, the mirror every 4th
-    tex.refreshRate = tex.name === "wallMirror" ? 6 : 12; // v4.99 lightweight
+    tex.refreshRate = tex.name === "wallMirror" ? 10 : 20; // v5.75 lightweight
     reflectionTextures.push(tex);
     return tex;
   }
@@ -3244,7 +3302,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   }
   // Large framed mirror on the north wall, between the two windows.
-  var mirrorTex = registerReflection(new MirrorTexture("wallMirror", 192, scene, true));
+  var mirrorTex = registerReflection(new MirrorTexture("wallMirror", 160, scene, true));
   mirrorTex.mirrorPlane = new Plane(0, 0, -1, -(6.6 - OZ + 0.13)); // living north wall
   var mirrorMat = mat("mirror", 0.08, 0.1, 0.12);
   mirrorMat.reflectionTexture = mirrorTex;
@@ -3266,10 +3324,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   groups["1F"].push(wallMirror);
   // One planar reflection per exterior wall orientation for its glass.
   var glassReflection = {
-    N: registerReflection(new MirrorTexture("glassNorth", 128, scene, true)),
-    S: registerReflection(new MirrorTexture("glassSouth", 128, scene, true)),
-    W: registerReflection(new MirrorTexture("glassWest", 128, scene, true)),
-    E: registerReflection(new MirrorTexture("glassEast", 128, scene, true))
+    N: registerReflection(new MirrorTexture("glassNorth", 96, scene, true)),
+    S: registerReflection(new MirrorTexture("glassSouth", 96, scene, true)),
+    W: registerReflection(new MirrorTexture("glassWest", 96, scene, true)),
+    E: registerReflection(new MirrorTexture("glassEast", 96, scene, true))
   };
   glassReflection.N.mirrorPlane = new Plane(0, 0, -1, -(2 - OZ));
   glassReflection.S.mirrorPlane = new Plane(0, 0, 1, -(15 - OZ));
@@ -3301,7 +3359,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var DIORAMA = { x: 18.2, z: 12.9, r: 0.58 }; // atelier floor, obstacle for wander
   // Real furniture placed in v4.90/v4.91 (plan coords) — people walk around it
   var PROP_OBS = [
-    { x: 7.35, z: 14.45, r: 0.55 },  // suitcase (entrance)
+    { x: 5.62, z: 13.9, r: 0.5 },  // suitcase (entrance west wall; was sealing the front door)
     { x: 10.0, z: 8.6, r: 0.85 },    // living table
     { x: 11.8, z: 7.4, r: 0.34 },    // lounge chair (pushable)
     { x: 6.4, z: 7.35, r: 0.34 },    // arm chair (pushable)
@@ -3358,12 +3416,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var b = MeshBuilder.CreateSphere("surBush" + (++seq),
         { diameter: 0.72 * s, segments: 8 }, scene);
       b.scaling.y = 0.68; add(b, leafM[seq % 3], px, 0.22 * s, pz); surroundCount++;
+      OUTDOOR_OBS.push({ x: px, z: pz, r: 0.28 * s });
+      cylC("bush", px, pz, 0.26 * s, 0, 0.62 * s);
     }
     function rock(px, pz, s) {
       var r = MeshBuilder.CreateSphere("surRock" + (++seq),
         { diameter: 0.46 * s, segments: 7 }, scene);
       r.scaling.set(1.25, 0.62, 0.9); r.rotation.y = rnd() * 3;
       add(r, rockM, px, 0.12 * s, pz); surroundCount++;
+      OUTDOOR_OBS.push({ x: px, z: pz, r: 0.30 * s });
+      cylC("rock", px, pz, 0.28 * s, 0, 0.34 * s);
     }
     // trees/bushes/rocks around the site (plan 0..26 x 0..18),
     // kept clear of both buildings and the bridge
@@ -3401,10 +3463,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       });
       surroundCount++;
     });
+    // tree trunks are solid (canopy is overhead, trunk is not)
+    treePlacements.forEach(function (tp) {
+      var tr = 0.20 * tp.widthVar + 0.05;
+      OUTDOOR_OBS.push({ x: tp.px, z: tp.pz, r: tr + 0.06 });
+      cylC("treeTrunk", tp.px, tp.pz, tr, 0, 3.2);
+    });
+    colliderCache = null;
     for (i = 0; i < 30; i++) { // bushes hugging exterior walls
       var side = i % 5, u = rnd();
       if (side === 0) bush(2.4 + u * 10.2, 0.95, 0.75 + rnd() * 0.55);
-      else if (side === 1) bush(2.4 + u * 10.2, 16.05, 0.75 + rnd() * 0.55);
+      else if (side === 1) {
+        var bx = 2.4 + u * 10.2;
+        if (Math.abs(bx - 6.93) < 1.3) bx += 2.6; // never seal the entrance
+        bush(bx, 16.05, 0.75 + rnd() * 0.55);
+      }
       else if (side === 2) bush(0.95, 2.4 + u * 12.2, 0.75 + rnd() * 0.55);
       else if (side === 3) bush(35.05, 3.4 + u * 11.2, 0.75 + rnd() * 0.55);
       else bush(16.4 + u * 5.2, 1.95, 0.75 + rnd() * 0.55);
@@ -4180,7 +4253,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       var jobs = [
         ["simple", 0.95, DIORAMA.x, DIORAMA.z, 0.3, 0],
-        ["suitcase", 1.45, 7.35, 14.45, 0.12, 0],
+        ["suitcase", 1.45, 5.62, 13.9, Math.PI / 2 + 0.12, 0],
         ["cigarette", 0.062, 9.7, 8.35, -0.5, 0.76],
         ["lighter", 0.055, 9.95, 8.5, 0.9, 0.76],
         // v4.91 Poly Haven furniture (CC0), native real-metre size,
@@ -4884,16 +4957,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // v5.00 removed by Shoma: Constantine v1 (Tripo) not loaded
   dummyRoot.setEnabled(false);
 
-  /* Navigation (v4.95): room graph + door waypoints. People choose a
-     room, route through doors (approach -> centre -> exit points so
-     they pass through the opening, not the wall beside it), and a
-     hard circle-vs-wall-segment collision guarantees nobody crosses
-     a wall even when obstacle steering or a fight shoves them. */
-  var ROOM_ADJ = {};
-  DOORS.forEach(function (d) {
-    (ROOM_ADJ[d.a] = ROOM_ADJ[d.a] || []).push({ to: d.b, door: d, sgn: 1 });
-    (ROOM_ADJ[d.b] = ROOM_ADJ[d.b] || []).push({ to: d.a, door: d, sgn: -1 });
-  });
+  /* Navigation: grid A* over the whole ground (v5.72, see
+     gridPath below). A hard circle-vs-wall-segment collision
+     guarantees nobody crosses a wall even when obstacle
+     steering or a fight shoves them. */
   function roomAt(x, z) {
     var keys = Object.keys(ROOM_RECTS);
     for (var i = 0; i < keys.length; i++) {
@@ -4905,29 +4972,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function roomCenter(k) {
     var r = ROOM_RECTS[k];
     return { x: (r[0] + r[2]) / 2, z: (r[1] + r[3]) / 2 };
-  }
-  function routeRooms(from, to) {
-    if (from === to) return [];
-    var prev = {}, seen = {}, q = [[0, from]];
-    seen[from] = 0;
-    while (q.length) {
-      q.sort(function (a, b) { return a[0] - b[0]; });
-      var cur = q.shift(), d = cur[0], n = cur[1];
-      if (n === to) break;
-      if (d > seen[n]) continue;
-      (ROOM_ADJ[n] || []).forEach(function (e) {
-        var c = roomCenter(e.to);
-        var nd = d + Math.hypot(c.x - e.door.x, c.z - e.door.z) + 1;
-        if (seen[e.to] == null || nd < seen[e.to]) {
-          seen[e.to] = nd; prev[e.to] = { from: n, edge: e };
-          q.push([nd, e.to]);
-        }
-      });
-    }
-    if (!prev[to]) return null;
-    var hops = [], n2 = to;
-    while (prev[n2]) { hops.unshift(prev[n2].edge); n2 = prev[n2].from; }
-    return hops;
   }
   function segDist(px, pz, s) {
     var vx = s[2] - s[0], vz = s[3] - s[1];
@@ -4950,8 +4994,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         p.x += r;
       }
     }
-    p.x = Math.max(0.4, Math.min(34.6, p.x));
-    p.z = Math.max(0.4, Math.min(17.6, p.z));
+    p.x = Math.max(-16, Math.min(48, p.x));
+    p.z = Math.max(-12, Math.min(34, p.z));
   }
   function losClear(a, b) {
     for (var i = 0; i < WALL_SEGS.length; i++) {
@@ -4964,181 +5008,433 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     return true;
   }
+  /* ===== v5.72 free-roam navigation (Shoma 2026-12-15) =====
+     Nobody is bound to a room, the house, the camp lot or the site
+     any more. Destinations can be any room, the camp, or anywhere
+     on the outdoor apron; routes are planned on a 0.3m grid over
+     the whole ground (house + atelier + camp + outside + lab),
+     around walls, furniture colliders, trees/bushes/rocks and the
+     plan-house annex, through whichever doors the route needs.
+     The old room-graph router only knew rooms, so "outside" did
+     not exist as a place a person could be, and straight legs
+     between door waypoints clipped furniture and wedged people
+     into corners (the embedding Shoma kept seeing). */
+  var NAV = { x1: -18, z1: -14, x2: 50, z2: 36, cell: 0.3 };
+  var ANNEX_RECT = [9.9, 23.4, 16.1, 32.6]; // plan house, no colliders of its own
+  function groundYAt(x, z) {
+    if (roomAt(x, z)) return 0; // house / atelier / bridge / camp floors
+    if (x >= 5 && x <= 23 && z >= 25 && z <= 33) return 0.03; // lab platform
+    return -0.09; // outdoor apron top
+  }
+  function navObsAll() {
+    return STATIC_OBS.concat(PROP_OBS).concat(
+      (typeof OUTDOOR_OBS !== "undefined" && OUTDOOR_OBS) || [])
+      .concat([{ x: DIORAMA.x, z: DIORAMA.z, r: DIORAMA.r }]);
+  }
+  function clearPoint(x, z, strict) {
+    if (x < NAV.x1 + 0.4 || x > NAV.x2 - 0.4 ||
+        z < NAV.z1 + 0.4 || z > NAV.z2 - 0.4) return false;
+    if (x > ANNEX_RECT[0] - 0.35 && x < ANNEX_RECT[2] + 0.35 &&
+        z > ANNEX_RECT[1] - 0.35 && z < ANNEX_RECT[3] + 0.35) return false;
+    var wallD = strict ? 0.34 : 0.26;
+    for (var i = 0; i < WALL_SEGS.length; i++) {
+      var s = WALL_SEGS[i];
+      if (x < Math.min(s[0], s[2]) - 0.6 || x > Math.max(s[0], s[2]) + 0.6 ||
+          z < Math.min(s[1], s[3]) - 0.6 || z > Math.max(s[1], s[3]) + 0.6)
+        continue;
+      if (segDist(x, z, s).d < wallD) return false;
+    }
+    var pad = strict ? 0.30 : 0.22;
+    var colliders = allColliders();
+    for (var ci = 0; ci < colliders.length; ci++) {
+      var c = colliders[ci];
+      if (c.name === "doorLeaf" || c.name === "secretDoor") continue;
+      if (c.y1 <= 0.12 || c.y0 >= 1.78) continue;
+      if (Math.hypot(x - c.x, z - c.z) > c.boundR + pad + 0.05) continue;
+      if (pointInCollider(x, z, c, pad)) return false;
+    }
+    var obs = navObsAll(), extra = strict ? 0.30 : 0.16;
+    for (var oi = 0; oi < obs.length; oi++)
+      if (Math.hypot(x - obs[oi].x, z - obs[oi].z) < obs[oi].r + extra)
+        return false;
+    return true;
+  }
+  function nearestClearPoint(x, z, maxR) {
+    if (clearPoint(x, z, true)) return { x: x, z: z };
+    for (var r = 0.3; r <= (maxR || 2.6); r += 0.3) {
+      var steps = Math.max(8, Math.round(r * 28));
+      for (var i = 0; i < steps; i++) {
+        var a = i / steps * Math.PI * 2;
+        var px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+        if (clearPoint(px, pz, true)) return { x: px, z: pz };
+      }
+    }
+    return null;
+  }
   function sanitizeGoal(g) {
-    var room = roomAt(g.x, g.z);
-    if (!room) {
-      var best = "living", bd = 1e9;
-      Object.keys(ROOM_RECTS).forEach(function (k) {
-        var c = roomCenter(k), d = Math.hypot(c.x - g.x, c.z - g.z);
-        if (d < bd) { bd = d; best = k; }
-      });
-      return roomCenter(best);
+    if (clearPoint(g.x, g.z, false)) return { x: g.x, z: g.z };
+    var spot = nearestClearPoint(g.x, g.z, 3.4);
+    return spot || roomCenter("living");
+  }
+  var navGridCache = null;
+  function navGrid() {
+    var key = Object.keys(propColliders).length + "|" + COLLIDERS.length +
+      "|" + ((typeof OUTDOOR_OBS !== "undefined" && OUTDOOR_OBS)
+        ? OUTDOOR_OBS.length : 0);
+    if (navGridCache && navGridCache.key === key) return navGridCache;
+    var cell = NAV.cell;
+    var nx = Math.ceil((NAV.x2 - NAV.x1) / cell);
+    var nz = Math.ceil((NAV.z2 - NAV.z1) / cell);
+    var blocked = new Uint8Array(nx * nz);
+    var cost = new Float32Array(nx * nz);
+    function cellX(i) { return NAV.x1 + (i + 0.5) * cell; }
+    function cellZ(j) { return NAV.z1 + (j + 0.5) * cell; }
+    function range(v1, v2, origin, n) {
+      return [Math.max(0, Math.floor((v1 - origin) / cell)),
+              Math.min(n - 1, Math.floor((v2 - origin) / cell))];
     }
-    var c = roomCenter(room), x = g.x, z = g.z;
-    // candidates: goal, pulled toward room centre, then a spiral
-    // (room centre itself can sit inside a furniture circle)
-    var cand = [];
-    for (var t = 0; t <= 1.0001; t += 0.125)
-      cand.push([g.x + (c.x - g.x) * t, g.z + (c.z - g.z) * t]);
-    for (var rr = 0.5; rr <= 1.51; rr += 0.5)
-      for (var aa = 0; aa < 8; aa++)
-        cand.push([g.x + Math.cos(aa * Math.PI / 4) * rr,
-                   g.z + Math.sin(aa * Math.PI / 4) * rr]);
-    for (var ci = 0; ci < cand.length; ci++) {
-      x = cand[ci][0]; z = cand[ci][1];
-      if (roomAt(x, z) !== room) continue;
-      var bad = false;
-      for (var i = 0; i < WALL_SEGS.length && !bad; i++)
-        if (segDist(x, z, WALL_SEGS[i]).d < 0.45) bad = true;
-      // goals inside big furniture circles are unreachable (the
-      // obstacle push-out holds walkers at the circle edge forever)
-      for (var j = 0; j < STATIC_OBS.length && !bad; j++)
-        if (Math.hypot(x - STATIC_OBS[j].x, z - STATIC_OBS[j].z) <
-            STATIC_OBS[j].r + 0.45) bad = true;
-      for (var k2 = 0; k2 < PROP_OBS.length && !bad; k2++)
-        if (Math.hypot(x - PROP_OBS[k2].x, z - PROP_OBS[k2].z) <
-            PROP_OBS[k2].r + 0.45) bad = true;
-      if (!bad) break;
+    // plan-house annex: solid for routing even though it has no
+    // colliders of its own (people must not walk through it)
+    var ar = range(ANNEX_RECT[0] - 0.3, ANNEX_RECT[2] + 0.3, NAV.x1, nx);
+    var az = range(ANNEX_RECT[1] - 0.3, ANNEX_RECT[3] + 0.3, NAV.z1, nz);
+    for (var aj = az[0]; aj <= az[1]; aj++)
+      for (var ai = ar[0]; ai <= ar[1]; ai++) blocked[aj * nx + ai] = 1;
+    WALL_SEGS.forEach(function (s) {
+      var xr = range(Math.min(s[0], s[2]) - 0.6, Math.max(s[0], s[2]) + 0.6,
+        NAV.x1, nx);
+      var zr = range(Math.min(s[1], s[3]) - 0.6, Math.max(s[1], s[3]) + 0.6,
+        NAV.z1, nz);
+      for (var j = zr[0]; j <= zr[1]; j++)
+        for (var i = xr[0]; i <= xr[1]; i++) {
+          var d = segDist(cellX(i), cellZ(j), s).d;
+          if (d < 0.24) blocked[j * nx + i] = 1;
+          else if (d < 0.58) cost[j * nx + i] += (0.58 - d) * 1.1;
+        }
+    });
+    allColliders().forEach(function (c) {
+      // doors open on approach; clones and pushable/edit furniture
+      // move, so none of them are baked into the static grid
+      if (c.dyn || c.edit || c.name === "doorLeaf" ||
+          c.name === "secretDoor" ||
+          c.name.indexOf("houseConstantine:") === 0) return;
+      if (c.y1 <= 0.12 || c.y0 >= 1.78) return;
+      var xr = range(c.x - c.boundR - 0.55, c.x + c.boundR + 0.55, NAV.x1, nx);
+      var zr = range(c.z - c.boundR - 0.55, c.z + c.boundR + 0.55, NAV.z1, nz);
+      for (var j = zr[0]; j <= zr[1]; j++)
+        for (var i = xr[0]; i <= xr[1]; i++) {
+          var px = cellX(i), pz = cellZ(j);
+          if (pointInCollider(px, pz, c, 0.20)) blocked[j * nx + i] = 1;
+          else if (pointInCollider(px, pz, c, 0.50))
+            cost[j * nx + i] += 0.35;
+        }
+    });
+    navObsAll().forEach(function (o) {
+      var xr = range(o.x - o.r - 0.6, o.x + o.r + 0.6, NAV.x1, nx);
+      var zr = range(o.z - o.r - 0.6, o.z + o.r + 0.6, NAV.z1, nz);
+      for (var j = zr[0]; j <= zr[1]; j++)
+        for (var i = xr[0]; i <= xr[1]; i++) {
+          var d = Math.hypot(cellX(i) - o.x, cellZ(j) - o.z);
+          if (d < o.r + 0.05) blocked[j * nx + i] = 1;
+          else if (d < o.r + 0.55) cost[j * nx + i] += (o.r + 0.55 - d) * 0.7;
+        }
+    });
+    navGridCache = { key: key, nx: nx, nz: nz, blocked: blocked, cost: cost };
+    return navGridCache;
+  }
+  function gridPath(from, goal) {
+    var g = navGrid(), cell = NAV.cell, nx = g.nx, nz = g.nz;
+    function toCell(x, z) {
+      return [Math.max(0, Math.min(nx - 1, Math.floor((x - NAV.x1) / cell))),
+              Math.max(0, Math.min(nz - 1, Math.floor((z - NAV.z1) / cell)))];
     }
-    return { x: x, z: z };
+    function nearestFree(cx, cz) {
+      if (!g.blocked[cz * nx + cx]) return [cx, cz];
+      for (var r = 1; r <= 14; r++)
+        for (var j = cz - r; j <= cz + r; j++)
+          for (var i = cx - r; i <= cx + r; i++) {
+            if (i < 0 || j < 0 || i >= nx || j >= nz) continue;
+            if (Math.max(Math.abs(i - cx), Math.abs(j - cz)) !== r) continue;
+            if (!g.blocked[j * nx + i]) return [i, j];
+          }
+      return null;
+    }
+    var sc = toCell(from.x, from.z), gc = toCell(goal.x, goal.z);
+    var start = nearestFree(sc[0], sc[1]), target = nearestFree(gc[0], gc[1]);
+    if (!start || !target) return null;
+    var total = nx * nz;
+    var gScore = new Float32Array(total).fill(Infinity);
+    var came = new Int32Array(total).fill(-1);
+    var closed = new Uint8Array(total);
+    var heap = [], heapF = [];
+    function push(idx, f) {
+      heap.push(idx); heapF.push(f);
+      var i = heap.length - 1;
+      while (i > 0) {
+        var par = (i - 1) >> 1;
+        if (heapF[par] <= heapF[i]) break;
+        var ti = heap[par]; heap[par] = heap[i]; heap[i] = ti;
+        var tf = heapF[par]; heapF[par] = heapF[i]; heapF[i] = tf;
+        i = par;
+      }
+    }
+    function pop() {
+      var top = heap[0], last = heap.pop(), lastF = heapF.pop();
+      if (heap.length) {
+        heap[0] = last; heapF[0] = lastF;
+        var i = 0;
+        for (;;) {
+          var l = i * 2 + 1, r = l + 1, m = i;
+          if (l < heap.length && heapF[l] < heapF[m]) m = l;
+          if (r < heap.length && heapF[r] < heapF[m]) m = r;
+          if (m === i) break;
+          var ti = heap[m]; heap[m] = heap[i]; heap[i] = ti;
+          var tf = heapF[m]; heapF[m] = heapF[i]; heapF[i] = tf;
+          i = m;
+        }
+      }
+      return top;
+    }
+    var sIdx = start[1] * nx + start[0], tIdx = target[1] * nx + target[0];
+    gScore[sIdx] = 0;
+    push(sIdx, Math.hypot(target[0] - start[0], target[1] - start[1]) * cell);
+    var found = false, guard = 0;
+    while (heap.length && guard++ < total * 2) {
+      var cur = pop();
+      if (closed[cur]) continue;
+      closed[cur] = 1;
+      if (cur === tIdx) { found = true; break; }
+      var cx = cur % nx, cz = (cur / nx) | 0;
+      for (var dj = -1; dj <= 1; dj++)
+        for (var di = -1; di <= 1; di++) {
+          if (!di && !dj) continue;
+          var ni = cx + di, nj = cz + dj;
+          if (ni < 0 || nj < 0 || ni >= nx || nj >= nz) continue;
+          var nIdx = nj * nx + ni;
+          if (g.blocked[nIdx] || closed[nIdx]) continue;
+          if (di && dj && (g.blocked[cz * nx + ni] ||
+              g.blocked[nj * nx + cx])) continue; // no corner cutting
+          var step = cell * Math.hypot(di, dj) * (1 + g.cost[nIdx]);
+          var ng = gScore[cur] + step;
+          if (ng < gScore[nIdx]) {
+            gScore[nIdx] = ng; came[nIdx] = cur;
+            push(nIdx, ng + Math.hypot(target[0] - ni,
+              target[1] - nj) * cell);
+          }
+        }
+    }
+    if (!found) return null;
+    var cells = [], cur2 = tIdx;
+    while (cur2 !== -1) { cells.push(cur2); cur2 = came[cur2]; }
+    cells.reverse();
+    var pts = cells.map(function (idx) {
+      return { x: NAV.x1 + ((idx % nx) + 0.5) * cell,
+               z: NAV.z1 + (((idx / nx) | 0) + 0.5) * cell };
+    });
+    // exact goal last when it is standable, or close enough that
+    // the arrival radius / body push-out finishes the approach
+    var lastPt = pts[pts.length - 1];
+    if (Math.hypot(goal.x - lastPt.x, goal.z - lastPt.z) > 0.05)
+      pts.push({ x: goal.x, z: goal.z });
+    // string-pulling: keep only waypoints a clear straight leg
+    // cannot skip, so walking looks like walking, not grid steps
+    function legClear(a, b) {
+      // sample the grid itself (blocked / high-cost cells), not
+      // every collider: clearPoint per sample made smoothing a
+      // long route take seconds and froze the frame
+      if (!losClear(a, b)) return false;
+      var d = Math.hypot(b.x - a.x, b.z - a.z);
+      var steps = Math.max(1, Math.ceil(d / 0.15));
+      for (var i = 1; i < steps; i++) {
+        var t = i / steps;
+        var px = a.x + (b.x - a.x) * t, pz = a.z + (b.z - a.z) * t;
+        var ci = Math.floor((px - NAV.x1) / cell);
+        var cj = Math.floor((pz - NAV.z1) / cell);
+        if (ci < 0 || cj < 0 || ci >= nx || cj >= nz) return false;
+        var idx = cj * nx + ci;
+        if (g.blocked[idx] || g.cost[idx] > 0.85) return false;
+      }
+      return true;
+    }
+    var smooth = [], anchor = { x: from.x, z: from.z }, ai = 0;
+    while (ai < pts.length) {
+      var far = ai;
+      for (var k = pts.length - 1; k > ai; k--) {
+        if (legClear(anchor, pts[k])) { far = k; break; }
+      }
+      smooth.push(pts[far]);
+      anchor = pts[far];
+      ai = far + 1;
+      if (smooth.length > 60) break;
+    }
+    return smooth;
   }
   function setPath(p, goal, raw) {
-    // raw goals are activity anchors (bed side, sink, WC front)
-    // that sit inside a furniture circle by design; the walker
-    // stops at the circle edge, within arrival distance
+    // raw goals are activity anchors (bed side, sink, WC front,
+    // chair front) that sit close to furniture by design
     if (!raw) goal = sanitizeGoal(goal);
+    var prevFinal = p.finalGoal;
     p.finalGoal = goal;
-    var from = roomAt(p.x, p.z) || "living";
-    var to = roomAt(goal.x, goal.z) || from;
-    var hops = routeRooms(from, to) || [];
-    var pts = [];
-    hops.forEach(function (e, hi) {
-      var d = e.door, s = e.sgn;
-      pts.push({ x: d.x - d.nx * s * 0.62, z: d.z - d.nz * s * 0.62 });
-      pts.push({ x: d.x, z: d.z });
-      pts.push({ x: d.x + d.nx * s * 0.62, z: d.z + d.nz * s * 0.62 });
-      // clear lane through big intermediate rooms (straight lines
-      // between doors clip the sofa/table obstacle circles)
-      if (hi < hops.length - 1 && ROOM_VIA[e.to])
-        pts.push({ x: ROOM_VIA[e.to][0], z: ROOM_VIA[e.to][1] });
-    });
-    pts.push(goal);
-    // v5.04 (Shoma): route AROUND furniture instead of into it.
-    // Any leg that cuts through a furniture obstacle circle gets
-    // a detour point pushed out to the circle edge + clearance.
-    var detoured = [];
-    var prevPt = { x: p.x, z: p.z };
-    pts.forEach(function (pt) {
-      var obsAll = STATIC_OBS.concat(PROP_OBS);
-      for (var oi = 0; oi < obsAll.length; oi++) {
-        var o = obsAll[oi], rr = o.r + BODY_R;
-        var vx = pt.x - prevPt.x, vz = pt.z - prevPt.z;
-        var len2 = vx * vx + vz * vz;
-        if (len2 < 0.04) continue;
-        var t = ((o.x - prevPt.x) * vx + (o.z - prevPt.z) * vz) / len2;
-        if (t < 0.12 || t > 0.88) continue;
-        var cx = prevPt.x + vx * t, cz = prevPt.z + vz * t;
-        var dc = Math.hypot(o.x - cx, o.z - cz);
-        if (dc >= rr + 0.08) continue;
-        // detour point: from obstacle centre through the closest
-        // point, out to clearance radius (side the leg already favours)
-        var ux = dc > 0.01 ? (cx - o.x) / dc : -vz / Math.sqrt(len2);
-        var uz = dc > 0.01 ? (cz - o.z) / dc : vx / Math.sqrt(len2);
-        var dp = { x: o.x + ux * (rr + 0.42), z: o.z + uz * (rr + 0.42) };
-        var wallBad = false;
-        for (var wi = 0; wi < WALL_SEGS.length && !wallBad; wi++)
-          if (segDist(dp.x, dp.z, WALL_SEGS[wi]).d < 0.42) wallBad = true;
-        if (!wallBad && roomAt(dp.x, dp.z)) detoured.push(dp);
-        break; // one detour per leg is enough; steering handles rest
-      }
-      detoured.push(pt);
-      prevPt = pt;
-    });
-    pts = detoured;
-    // drop waypoints already passed / duplicated
+    if (!prevFinal || Math.hypot(prevFinal.x - goal.x,
+        prevFinal.z - goal.z) > 0.5) p._stuckCount = 0;
+    var pts = gridPath(p, goal);
+    if (!pts || !pts.length) pts = [{ x: goal.x, z: goal.z }];
     p.path = pts.filter(function (pt, i) {
       return i === pts.length - 1 ||
-        Math.hypot(pt.x - p.x, pt.z - p.z) > 0.3;
+        Math.hypot(pt.x - p.x, pt.z - p.z) > 0.24;
     });
     p.goal = p.path.shift() || goal;
     var want = Math.atan2(p.goal.z - p.z, p.goal.x - p.x);
     p.mode = Math.abs(angDiff(want, p.dir)) > 0.85 ? "turn" : "walk";
     p.stuckAt = performance.now(); p.stuckX = p.x; p.stuckZ = p.z;
   }
+  /* One movement integrator for everybody who walks (v5.72).
+     The old per-person blocks moved the root first and only let
+     the bone solver push it back out afterwards, with a capped
+     correction -- walk into a corner and each frame buried you
+     a little deeper than the solver could undo. Now every step
+     is sub-stepped to ~3.5cm and resolved against walls, the
+     body capsule vs every collider, and other people, before
+     the next sub-step. Embedding cannot accumulate. */
+  function allWalkers() {
+    var list = [];
+    if (typeof person3 !== "undefined" && person3) list.push(person3);
+    if (typeof person4 !== "undefined" && person4) list.push(person4);
+    if (typeof person5 !== "undefined" && person5) list.push(person5);
+    if (typeof houseConstantines !== "undefined" && houseConstantines)
+      houseConstantines.forEach(function (c) { list.push(c); });
+    return list;
+  }
+  function movePerson(p, dt) {
+    if (p.mode !== "walk" || !(p.speedCur > 0.001)) return;
+    var dist = p.speedCur * dt;
+    var steps = Math.max(1, Math.min(8, Math.ceil(dist / 0.035)));
+    var sdt = dt / steps, sx = p.x, sz = p.z;
+    for (var i = 0; i < steps; i++) {
+      p.x += Math.cos(p.dir) * p.speedCur * sdt;
+      p.z += Math.sin(p.dir) * p.speedCur * sdt;
+      collideWalls(p);
+      resolveBodyColliders(p);
+      allWalkers().forEach(function (q) {
+        if (q === p) return;
+        var dx = p.x - q.x, dz = p.z - q.z;
+        var d = Math.hypot(dx, dz), minD = 0.62;
+        if (d > 0.001 && d < minD) {
+          p.x = q.x + dx / d * minD;
+          p.z = q.z + dz / d * minD;
+        } else if (d <= 0.001) {
+          p.x += minD;
+        }
+      });
+      collideWalls(p);
+    }
+    var along = (p.x - sx) * Math.cos(p.dir) + (p.z - sz) * Math.sin(p.dir);
+    if (dist > 0.01 && along < dist * 0.35) p.speedCur *= 0.55;
+    var gy = groundYAt(p.x, p.z);
+    p._groundY = (p._groundY || 0) +
+      (gy - (p._groundY || 0)) * Math.min(1, dt * 6);
+  }
   function advanceWaypoint(p) {
     if (p.path && p.path.length) { p.goal = p.path.shift(); return true; }
     return false;
   }
+  var OUTSIDE_ZONES = [
+    [-12, -9, 46, 1.0],    // north apron, full width
+    [-12, 1.0, 1.0, 16.8], // west of the house
+    [35, 1.0, 46, 16.8],   // east of the camp
+    [-12, 16.8, 46, 22.8], // south apron (before lab / annex)
+    [13.2, 11.4, 15.8, 16.8], // between the buildings, south of bridge
+    [13.2, 1.0, 15.8, 9.5]    // between the buildings, north of bridge
+  ];
   function pickDest(p) {
     var cur = roomAt(p.x, p.z);
     var keys = Object.keys(ROOM_RECTS);
-    var total = 0;
-    // v5.04: smelly rooms are avoided when wandering
     function odorFactor(k) {
       if (typeof lifeState === "undefined" || !lifeState) return 1;
       var od = lifeState.rooms[k] ? lifeState.rooms[k].odor : 0;
       return od > 60 ? 0.22 : od > 40 ? 0.55 : 1;
     }
-    keys.forEach(function (k) {
-      total += ROOM_WEIGHT[k] * (k === cur ? 0.35 : 1) * odorFactor(k);
-    });
-    var obs = obstacles(p);
-    for (var tries = 0; tries < 60; tries++) {
-      var roll = Math.random() * total, room = "living";
-      for (var i = 0; i < keys.length; i++) {
-        roll -= ROOM_WEIGHT[keys[i]] * (keys[i] === cur ? 0.35 : 1) *
-          odorFactor(keys[i]);
-        if (roll <= 0) { room = keys[i]; break; }
+    for (var tries = 0; tries < 90; tries++) {
+      var roll = Math.random();
+      var x, z, room = null;
+      if (roll < 0.42) {
+        // outside: anywhere on the apron, no fence, no lot line
+        var zone = OUTSIDE_ZONES[
+          Math.floor(Math.random() * OUTSIDE_ZONES.length)];
+        x = zone[0] + Math.random() * (zone[2] - zone[0]);
+        z = zone[1] + Math.random() * (zone[3] - zone[1]);
+        room = "outside";
+        if (Math.hypot(x - p.x, z - p.z) < 3) continue;
+      } else {
+        var total = 0;
+        keys.forEach(function (k) {
+          total += ROOM_WEIGHT[k] * (k === cur ? 0.35 : 1) * odorFactor(k);
+        });
+        var r2 = Math.random() * total; room = "living";
+        for (var i = 0; i < keys.length; i++) {
+          r2 -= ROOM_WEIGHT[keys[i]] * (keys[i] === cur ? 0.35 : 1) *
+            odorFactor(keys[i]);
+          if (r2 <= 0) { room = keys[i]; break; }
+        }
+        var r = ROOM_RECTS[room];
+        var inset = Math.min(0.6, (r[2] - r[0]) / 3, (r[3] - r[1]) / 3);
+        x = r[0] + inset + Math.random() * Math.max(0.1, r[2] - r[0] - inset * 2);
+        z = r[1] + inset + Math.random() * Math.max(0.1, r[3] - r[1] - inset * 2);
+        if (Math.hypot(x - p.x, z - p.z) < 2.2) continue;
       }
-      var r = ROOM_RECTS[room];
-      var inset = Math.min(0.6, (r[2] - r[0]) / 3, (r[3] - r[1]) / 3);
-      var x = r[0] + inset + Math.random() * Math.max(0.1, r[2] - r[0] - inset * 2);
-      var z = r[1] + inset + Math.random() * Math.max(0.1, r[3] - r[1] - inset * 2);
-      if (Math.hypot(x - p.x, z - p.z) < 2.2) continue;
-      var bad = false;
-      for (var j = 0; j < obs.length; j++)
-        if (Math.hypot(x - obs[j].x, z - obs[j].z) < obs[j].r + 0.3) { bad = true; break; }
-      if (bad) continue;
+      if (!clearPoint(x, z, false)) continue;
       return { x: x, z: z, room: room };
     }
     return roomCenter("living");
   }
-  // if somebody has been walking without getting anywhere for 4s
-  // (wedged on furniture / each other in a doorway), re-route
+  // Walking without getting anywhere (wedged on furniture, a door
+  // leaf, each other) re-routes on the grid; repeated wedging
+  // steps the person to the nearest provably clear point first.
+  // Nobody grinds into an obstacle forever.
   function checkStuck(now) {
-    var people = [];
-    if (typeof person3 !== "undefined" && person3) people.push(person3);
-    if (typeof person4 !== "undefined" && person4) people.push(person4);
-    if (typeof person5 !== "undefined" && person5) people.push(person5);
-    people.forEach(function (p) {
+    allWalkers().forEach(function (p) {
       if (p.mode !== "walk" || !p.goal) return;
+      if (p._doorHold) {
+        p.stuckAt = now; p.stuckX = p.x; p.stuckZ = p.z; return;
+      }
       if (!p.stuckAt) { p.stuckAt = now; p.stuckX = p.x; p.stuckZ = p.z; return; }
-      if (now - p.stuckAt > 3500) {
-        var moved = Math.hypot(p.x - p.stuckX, p.z - p.stuckZ);
-        var farGoal = p.finalGoal &&
-          Math.hypot(p.finalGoal.x - p.x, p.finalGoal.z - p.z) > 0.8;
-        p.stuckAt = now; p.stuckX = p.x; p.stuckZ = p.z;
-        if (moved < 0.16 && farGoal) {
-          // v5.04 (Shoma): wedged on a wall/furniture/person --
-          // step sideways/back first, then take the route again.
-          // Never keep walking into the obstacle.
-          p._stuckCount = (p._stuckCount || 0) + 1;
-          var side = (p._stuckCount % 2 === 0) ? 1 : -1;
-          var back = { x: p.x - Math.cos(p.dir) * 0.45 -
-                         Math.sin(p.dir) * 0.85 * side,
-                       z: p.z - Math.sin(p.dir) * 0.45 +
-                         Math.cos(p.dir) * 0.85 * side };
-          back = sanitizeGoal(back);
-          var fg = p.finalGoal;
-          setPath(p, fg, !!p._act);
-          if (p.goal) p.path.unshift(p.goal);
-          p.goal = back; p.mode = "walk";
-          p.stuckAt = now + 2500; p.stuckX = p.x; p.stuckZ = p.z;
+      if (now - p.stuckAt <= 2200) return;
+      var moved = Math.hypot(p.x - p.stuckX, p.z - p.stuckZ);
+      var distFinal = p.finalGoal
+        ? Math.hypot(p.finalGoal.x - p.x, p.finalGoal.z - p.z) : 0;
+      p.stuckAt = now; p.stuckX = p.x; p.stuckZ = p.z;
+      if (moved >= 0.14) return;
+      if (distFinal <= 0.7) {
+        // close enough: the anchor's own furniture holds the last
+        // few centimetres; count it as arrived instead of grinding
+        p.mode = "idle"; p.goal = null; p.path = [];
+        p.modeUntil = now + 2500 + Math.random() * 3000;
+        return;
+      }
+      p._stuckCount = (p._stuckCount || 0) + 1;
+      var fg = p.finalGoal;
+      if (p._stuckCount >= 3) {
+        var spot = nearestClearPoint(p.x, p.z, 2.6);
+        if (spot) { p.x = spot.x; p.z = spot.z; }
+        p._stuckCount = 0;
+        if (fg) setPath(p, fg, !!p._act);
+        return;
+      }
+      var side = (p._stuckCount % 2 === 0) ? 1 : -1;
+      var back = { x: p.x - Math.cos(p.dir) * 0.45 -
+                     Math.sin(p.dir) * 0.85 * side,
+                   z: p.z - Math.sin(p.dir) * 0.45 +
+                     Math.cos(p.dir) * 0.85 * side };
+      if (!clearPoint(back.x, back.z, false))
+        back = nearestClearPoint(p.x, p.z, 1.8) || back;
+      if (fg) {
+        setPath(p, fg, !!p._act);
+        if (Math.hypot(back.x - p.x, back.z - p.z) > 0.3) {
+          p.path.unshift(p.goal);
+          p.goal = back;
         }
       }
     });
   }
-
   /* Person behaviour (v4.84 root rebuild). The old controller
      re-rolled a random turn rate (up to +-2.0rad/s) and speed mood
      every 0.35-3.5s with no destination, so he veered, doubled
@@ -5174,7 +5470,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function obstacles(self) {
     // v5.04 lightweight: static navigation circles are built once;
     // only people / edit items are appended per call
-    if (!NAV_OBS) {
+    var outdoorN = (typeof OUTDOOR_OBS !== "undefined" && OUTDOOR_OBS)
+      ? OUTDOOR_OBS.length : 0;
+    if (!NAV_OBS || NAV_OBS._outdoorN !== outdoorN) {
       NAV_OBS = [{ x: DIORAMA.x, z: DIORAMA.z, r: DIORAMA.r + BODY_R }];
       PROP_OBS.forEach(function (o) {
         NAV_OBS.push({ x: o.x, z: o.z, r: o.r + BODY_R });
@@ -5182,15 +5480,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       STATIC_OBS.forEach(function (o) {
         NAV_OBS.push({ x: o.x, z: o.z, r: o.r + BODY_R });
       });
+      if (typeof OUTDOOR_OBS !== "undefined" && OUTDOOR_OBS)
+        OUTDOOR_OBS.forEach(function (o) {
+          NAV_OBS.push({ x: o.x, z: o.z, r: o.r + 0.18 });
+        });
+      NAV_OBS._outdoorN = outdoorN;
     }
     var list = NAV_OBS.slice();
-    // v5.00: removed people are not obstacles
-    if (typeof person3 !== "undefined" && person3 && self !== person3)
-      list.push({ x: person3.x, z: person3.z, r: BODY_R * 2 });
-    if (typeof person4 !== "undefined" && person4 && self !== person4)
-      list.push({ x: person4.x, z: person4.z, r: BODY_R * 2 });
-    if (typeof person5 !== "undefined" && person5 && self !== person5)
-      list.push({ x: person5.x, z: person5.z, r: BODY_R * 2 });
+    allWalkers().forEach(function (q) {
+      if (q && q !== self) list.push({ x: q.x, z: q.z, r: BODY_R * 2 });
+    });
     if (typeof editItems !== "undefined" && editItems) {
       for (var i = 0; i < editItems.length; i++) {
         var it = editItems[i];
@@ -5456,7 +5755,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) * (p._doorHold ? 0 : 1); // v5.13 door hold
-      if (distGoal < (p.path.length ? 0.38 : 0.45)) {
+      if (distGoal < (p.path.length ? 0.22 : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
           p.modeUntil = now + 2500 + Math.pow(Math.random(), 1.4) * 9000;
@@ -5497,7 +5796,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var person3Root = new TransformNode("person3", scene);
   var person3 = {
     x: CAMP_CHAIRS[0].x, z: CAMP_CHAIRS[0].z, dir: CAMP_CHAIRS[0].dir,
-    mode: "idle", modeUntil: performance.now() + 75000, goal: null, path: [],
+    mode: "idle", modeUntil: performance.now() + 9000, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.72, blend: 0,
     _camp: true, _campChair: 0, _campSit: true, _campPending: null,
     _rootY: -0.34
@@ -5507,7 +5806,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var c2Bones = {}, hBones = {}, p5Bones = {}; // limb capsule sources
   var c2Walk = null, c2Fight = {}, c2IdleClip = null; // v4.92 transplanted clips
   function person3PlanToWorld() {
-    person3Root.position.set(OX - person3.x, person3._rootY || 0, person3.z - OZ);
+    person3Root.position.set(OX - person3.x,
+      (person3._rootY || 0) + (person3._groundY || 0), person3.z - OZ);
     person3Root.rotation.y = Math.atan2(-Math.cos(person3.dir), Math.sin(person3.dir));
   }
   function loadConstantine2() {
@@ -5609,7 +5909,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) * (p._doorHold ? 0 : 1); // v5.13 door hold
-      if (distGoal < (p.path.length ? 0.38 : 0.45)) {
+      if (distGoal < (p.path.length ? 0.22 : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
           p.modeUntil = now + 9000 + Math.random() * 14000; // dig a while
@@ -5619,12 +5919,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var accel = p.speedGoal > p.speedCur ? 0.55 : 0.85;
     p.speedCur += Math.max(-accel * dt, Math.min(accel * dt, p.speedGoal - p.speedCur));
     if (p.speedCur < 0.001 && p.speedGoal === 0) p.speedCur = 0;
-    if (p.mode === "walk" && p.speedCur > 0.001) {
-      p.x += Math.cos(p.dir) * p.speedCur * dt;
-      p.z += Math.sin(p.dir) * p.speedCur * dt;
-      collideWalls(p);
-      // furniture / people push-out: resolveCollisions (bone capsules)
-    }
+    movePerson(p, dt);
     if (!p._campSit && !p._act && (p._rootY || 0) < 0)
       p._rootY = Math.min(0, p._rootY + dt * 1.4); // stand back up
     person3PlanToWorld();
@@ -5666,7 +5961,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var person4Root = new TransformNode("person4", scene);
   var person4 = {
     x: CAMP_CHAIRS[3].x, z: CAMP_CHAIRS[3].z, dir: CAMP_CHAIRS[3].dir,
-    mode: "idle", modeUntil: performance.now() + 65000, goal: null, path: [],
+    mode: "idle", modeUntil: performance.now() + 16000, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.85, blend: 0,
     digBlend: 0, digUntil: 0,
     _camp: true, _campChair: 3, _campSit: true, _campPending: null,
@@ -5675,7 +5970,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var hNode = null, hWalk = null, hIdle = null, hShovel = null, hFight = {};
   var hReady = false, hError = null;
   function person4PlanToWorld() {
-    person4Root.position.set(OX - person4.x, person4._rootY || 0, person4.z - OZ);
+    person4Root.position.set(OX - person4.x,
+      (person4._rootY || 0) + (person4._groundY || 0), person4.z - OZ);
     person4Root.rotation.y = Math.atan2(-Math.cos(person4.dir), Math.sin(person4.dir));
   }
   function loadHuman4() {
@@ -5753,7 +6049,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) * (p._doorHold ? 0 : 1); // v5.13 door hold
-      if (distGoal < (p.path.length ? 0.38 : 0.45)) {
+      if (distGoal < (p.path.length ? 0.22 : 0.45)) {
         if (!advanceWaypoint(p)) {
         p.goal = null; p.mode = "idle"; p.speedGoal = 0;
         p.modeUntil = now + 4000 + Math.pow(Math.random(), 1.3) * 11000;
@@ -5766,12 +6062,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var accel = p.speedGoal > p.speedCur ? 0.55 : 0.85;
     p.speedCur += Math.max(-accel * dt, Math.min(accel * dt, p.speedGoal - p.speedCur));
     if (p.speedCur < 0.001 && p.speedGoal === 0) p.speedCur = 0;
-    if (p.mode === "walk" && p.speedCur > 0.001) {
-      p.x += Math.cos(p.dir) * p.speedCur * dt;
-      p.z += Math.sin(p.dir) * p.speedCur * dt;
-      collideWalls(p);
-      // furniture / people push-out: resolveCollisions (bone capsules)
-    }
+    movePerson(p, dt);
     if (!p._campSit && !p._act && (p._rootY || 0) < 0)
       p._rootY = Math.min(0, p._rootY + dt * 1.4); // stand back up
     person4PlanToWorld();
@@ -5822,7 +6113,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var person5Root = new TransformNode("person5", scene);
   var person5 = {
     x: CAMP_CHAIRS[6].x, z: CAMP_CHAIRS[6].z, dir: CAMP_CHAIRS[6].dir,
-    mode: "idle", modeUntil: performance.now() + 70000, goal: null, path: [],
+    mode: "idle", modeUntil: performance.now() + 23000, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.85, blend: 0,
     digBlend: 0, digUntil: 0, phase: 0,
     poseName: null, poseW: 0, guardW: 0,
@@ -5834,14 +6125,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var p5Node = null, p5Ready = false, p5Error = null, p5Mesh = null;
   var p5PayloadUrl = null, p5MaterialsByName = {};
   var houseConstantines = HOUSE_CLONES.map(function (c, i) {
-    return { key: c.key, clip: c.clip, x: c.x, z: c.z, dir: c.dir,
+    return { key: c.key, _key: c.key, clip: c.clip,
+      x: c.x, z: c.z, dir: c.dir,
       room: c.room, ready: false, error: null, root: null, node: null,
       clips: {}, weight: 0, dropWeight: 0, dropUntil: 0,
+      mode: "idle", goal: null, path: [], finalGoal: null,
+      speedCur: 0, speedGoal: 0, cruise: 0.8, blend: 0,
       nextDrop: performance.now() + 9000 + i * 5200 };
   });
   var p5Clips = {}; var P5_WALK_NATURAL = 0.85; // m/s, measured from clip foot travel
   function person5PlanToWorld() {
-    person5Root.position.set(OX - person5.x, person5._rootY || 0, person5.z - OZ);
+    person5Root.position.set(OX - person5.x,
+      (person5._rootY || 0) + (person5._groundY || 0), person5.z - OZ);
     person5Root.rotation.y = Math.atan2(-Math.cos(person5.dir), Math.sin(person5.dir));
   }
   // Held book (v5.00, rebuilt v5.05). Shoma's video showed the
@@ -6033,40 +6328,114 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // v5.11 (Shoma): no solo drop-kicks. A strike only exists
     // against a nearby opponent (the fight controller owns that);
     // a man alone in a room does not drop-kick the air.
-    houseConstantines.forEach(function (clone) {
+    // v5.72 (Shoma): the house three roam like everybody else --
+    // repertoire for a while, then walk somewhere else entirely
+    // (another room, the camp, outside), through doors, on the
+    // same grid routes and collision rules as the main three.
+    houseConstantines.forEach(function (clone, ci) {
       if (!clone.ready) return;
       if (!clone._rep) {
         clone._rep = [clone.clip, "Idle", "FoldArms", "Taunt",
           "Guitar", "Charleston", "Dancing", "Idle"]
           .filter(function (n) { return clone.clips[n]; });
         clone._cur = clone.clip; clone._prev = null;
-        clone._until = now + 9000 + Math.random() * 14000;
+        clone._until = now + 6000 + ci * 7000 + Math.random() * 8000;
         clone._fade = 1;
         clone._baseRotY = clone.root ? clone.root.rotation.y : 0;
         clone._rotY = clone._baseRotY; clone._rotTarget = clone._rotY;
+        clone._collider = null;
+        COLLIDERS.forEach(function (c) {
+          if (c.name === "houseConstantine:" + clone.key)
+            clone._collider = c;
+        });
       }
       var drop = clone.clips.DropKick;
       clone.dropUntil = 0;
-      if (now >= clone._until) {
-        var pool = clone._rep.filter(function (n) {
-          return n !== clone._cur;
-        });
-        clone._prev = clone._cur;
-        clone._cur = pool[Math.floor(Math.random() * pool.length)];
-        clone._fade = 0;
-        var g = clone.clips[clone._cur];
-        if (g) {
-          g.stop();
-          g.start(true, 0.9 + Math.random() * 0.18,
-            g.from + Math.random() * (g.to - g.from) * 0.4, g.to);
+      var walking = clone.mode === "walk" || clone.mode === "turn";
+      if (!walking && now >= clone._until) {
+        if (Math.random() < 0.62) {
+          setPath(clone, pickDest(clone));
+          walking = true;
+        } else {
+          var pool = clone._rep.filter(function (n) {
+            return n !== clone._cur;
+          });
+          clone._prev = clone._cur;
+          clone._cur = pool[Math.floor(Math.random() * pool.length)];
+          clone._fade = 0;
+          var g = clone.clips[clone._cur];
+          if (g) {
+            g.stop();
+            g.start(true, 0.9 + Math.random() * 0.18,
+              g.from + Math.random() * (g.to - g.from) * 0.4, g.to);
+          }
+          var rest = clone._cur === "Idle" || clone._cur === "FoldArms";
+          clone._until = now + (rest ? 5000 + Math.random() * 9000
+            : 10000 + Math.random() * 20000);
+          if (rest)
+            clone._rotTarget = clone._baseRotY +
+              (Math.random() - 0.5) * 1.5;
         }
-        var rest = clone._cur === "Idle" || clone._cur === "FoldArms";
-        clone._until = now + (rest ? 5000 + Math.random() * 9000
-          : 10000 + Math.random() * 20000);
-        if (rest)
-          clone._rotTarget = clone._baseRotY +
-            (Math.random() - 0.5) * 1.5;
       }
+      if (walking && clone.goal) {
+        var gx = clone.goal.x - clone.x, gz = clone.goal.z - clone.z;
+        var distGoal = Math.hypot(gx, gz);
+        var want = Math.atan2(gz, gx);
+        if (clone.mode === "turn") {
+          clone.speedGoal = 0;
+          var dd = angDiff(want, clone.dir);
+          clone.dir += Math.max(-1.15 * dt, Math.min(1.15 * dt, dd));
+          if (Math.abs(dd) < 0.04 && clone.speedCur < 0.05)
+            clone.mode = "walk";
+        } else {
+          var maxTurn = (1.05 - 0.5 *
+            Math.min(1, clone.speedCur / 0.85)) * dt;
+          clone.dir += Math.max(-maxTurn,
+            Math.min(maxTurn, angDiff(want, clone.dir)));
+          steerAvoid(clone, want, dt);
+          var stopDist = clone.speedCur * clone.speedCur / (2 * 0.75) + 0.12;
+          clone.speedGoal = distGoal < stopDist
+            ? Math.max(clone.path.length ? 0.38 : 0,
+                clone.cruise * distGoal / stopDist)
+            : clone.cruise;
+          clone.speedGoal *= (clone._avoidSlow == null
+            ? 1 : clone._avoidSlow) * (clone._doorHold ? 0 : 1);
+          if (distGoal < (clone.path.length ? 0.22 : 0.45)) {
+            if (!advanceWaypoint(clone)) {
+              clone.goal = null; clone.mode = "idle";
+              clone.speedGoal = 0;
+              clone._prev = "Walking";
+              clone._cur = clone._rep[
+                Math.floor(Math.random() * clone._rep.length)];
+              clone._fade = 0;
+              var g2 = clone.clips[clone._cur];
+              if (g2) {
+                g2.stop();
+                g2.start(true, 0.9 + Math.random() * 0.18,
+                  g2.from + Math.random() * (g2.to - g2.from) * 0.4,
+                  g2.to);
+              }
+              clone._until = now + 9000 + Math.random() * 16000;
+              clone._baseRotY = Math.atan2(-Math.cos(clone.dir),
+                Math.sin(clone.dir));
+              clone._rotTarget = clone._baseRotY;
+            }
+          }
+        }
+      } else if (!walking) {
+        clone.speedGoal = 0;
+        clone.dir = Math.atan2(Math.cos(clone._rotY),
+          -Math.sin(clone._rotY));
+      }
+      var accel = clone.speedGoal > clone.speedCur ? 0.55 : 0.85;
+      clone.speedCur += Math.max(-accel * dt,
+        Math.min(accel * dt, clone.speedGoal - clone.speedCur));
+      if (clone.speedCur < 0.001 && clone.speedGoal === 0)
+        clone.speedCur = 0;
+      movePerson(clone, dt);
+      var wantBlend = clone.speedCur > 0.04 ? 1 : 0;
+      clone.blend += Math.max(-dt / 0.45,
+        Math.min(dt / 0.45, wantBlend - clone.blend));
       clone._fade = Math.min(1, clone._fade + dt / 0.7);
       var target = 0; // DropKick weight decays to zero, never rises
       clone.dropWeight += Math.max(-dt / 0.16,
@@ -6074,10 +6443,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var dw = Math.max(0, Math.min(1, clone.dropWeight));
       var doorDw = (clone._doorPlayUntil && now < clone._doorPlayUntil &&
         clone.clips.OpenDoor) ? 0.92 : 0;
+      if (clone.clips.Walking) {
+        if (!clone.clips.Walking.isPlaying)
+          clone.clips.Walking.start(true, 1.0);
+        clone.clips.Walking.speedRatio =
+          Math.max(0.05, clone.speedCur / 0.85);
+      }
       Object.keys(clone.clips).forEach(function (n) {
         var w = 0;
         if (n === "OpenDoor") w = doorDw;
-        else if (n === clone._cur) w = clone._fade * (1 - doorDw);
+        else if (walking || clone.blend > 0.02) {
+          if (n === "Walking") w = clone.blend * (1 - doorDw);
+          else if (n === clone._cur)
+            w = (1 - clone.blend) * clone._fade * (1 - doorDw);
+          else if (n === clone._prev)
+            w = (1 - clone.blend) * (1 - clone._fade) * (1 - doorDw);
+        } else if (n === clone._cur) w = clone._fade * (1 - doorDw);
         else if (n === clone._prev) w = (1 - clone._fade) * (1 - doorDw);
         clone.clips[n].setWeightForAllAnimatables(w * (1 - dw));
         if (w > 0 && !clone.clips[n].isPlaying)
@@ -6085,11 +6466,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       });
       if (drop) drop.setWeightForAllAnimatables(dw);
       clone.weight = 1 - dw;
+      if (clone._collider) {
+        clone._collider.x = clone.x;
+        clone._collider.z = clone.z;
+      }
       if (clone.root) {
-        clone.root.position.y = 0; // feet on the floor, always
+        clone.root.position.set(OX - clone.x,
+          clone._groundY || 0, clone.z - OZ);
         clone.root.rotation.x = 0;
-        clone._rotY += (clone._rotTarget - clone._rotY) *
-          Math.min(1, dt * 0.55);
+        if (walking) {
+          clone._rotY = Math.atan2(-Math.cos(clone.dir),
+            Math.sin(clone.dir));
+          clone._rotTarget = clone._rotY;
+          clone._baseRotY = clone._rotY;
+        } else {
+          clone._rotY += (clone._rotTarget - clone._rotY) *
+            Math.min(1, dt * 0.55);
+        }
         clone.root.rotation.y = clone._rotY;
       }
     });
@@ -6477,7 +6870,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function updatePerson5(dt, now) {
     var p = person5;
-    if (p.readPhase && !p._camp && p.mode !== "fight" &&
+    if (p.readPhase && p.mode !== "fight" &&
         lifeState.people.person5.bladder > 95 && !lifeBathReserved("person5")) {
       cancelReading();
       lifeStartActivity("person5", "toilet", now);
@@ -6505,7 +6898,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) * (p._doorHold ? 0 : 1); // v5.13 door hold
-      if (distGoal < (p.path.length ? 0.38 : 0.45)) {
+      if (distGoal < (p.path.length ? 0.22 : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
           p.modeUntil = now + 4000 + Math.pow(Math.random(), 1.3) * 11000;
@@ -6517,20 +6910,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var accel = p.speedGoal > p.speedCur ? 0.55 : 0.85;
     p.speedCur += Math.max(-accel * dt, Math.min(accel * dt, p.speedGoal - p.speedCur));
     if (p.speedCur < 0.001 && p.speedGoal === 0) p.speedCur = 0;
-    if (p.mode === "walk" && p.speedCur > 0.001) {
-      p.x += Math.cos(p.dir) * p.speedCur * dt;
-      p.z += Math.sin(p.dir) * p.speedCur * dt;
-      collideWalls(p);
-      var obs2 = obstacles(p);
-      for (var j = 0; j < obs2.length; j++) {
-        var px = p.x - obs2[j].x, pz = p.z - obs2[j].z;
-        var pd = Math.hypot(px, pz);
-        if (pd > 0.0001 && pd < obs2[j].r) {
-          p.x = obs2[j].x + px / pd * obs2[j].r;
-          p.z = obs2[j].z + pz / pd * obs2[j].r;
-        }
-      }
-    }
+    movePerson(p, dt);
     if (!p._campSit && !p._act && (p._rootY || 0) < 0)
       p._rootY = Math.min(0, p._rootY + dt * 1.4); // stand back up
     person5PlanToWorld();
@@ -6648,7 +7028,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return losClear(atk.p, def.p);
   }
   function boutSpotClear(x, z) {
-    if (!roomAt(x, z)) return false;
+    if (x > ANNEX_RECT[0] - 0.3 && x < ANNEX_RECT[2] + 0.3 &&
+        z > ANNEX_RECT[1] - 0.3 && z < ANNEX_RECT[3] + 0.3) return false;
     var blocked = false;
     allColliders().forEach(function (c) {
       if (blocked) return;
@@ -6673,9 +7054,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var dx = tx - p.x, dz = tz - p.z, d = Math.hypot(dx, dz);
     if (d < 0.02) return d;
     var step = Math.min(d, speed * dt);
-    p.x += dx / d * step; p.z += dz / d * step;
-    collideWalls(p);
-    return d - step;
+    var steps = Math.max(1, Math.ceil(step / 0.035));
+    for (var i = 0; i < steps; i++) {
+      p.x += dx / d * step / steps; p.z += dz / d * step / steps;
+      collideWalls(p);
+      resolveBodyColliders(p);
+    }
+    p._groundY = groundYAt(p.x, p.z);
+    return Math.hypot(tx - p.x, tz - p.z);
   }
   function fighterClipName(f, name) {
     if (name && !f.clips()[name] && name === "DropKick") return "Kick_Right";
@@ -6796,7 +7182,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!losClear(fa.p, fb.p)) return false;
     var midX = (fa.p.x + fb.p.x) / 2, midZ = (fa.p.z + fb.p.z) / 2;
     var axis = Math.atan2(fa.p.z - fb.p.z, fa.p.x - fb.p.x);
-    if (fa.p._camp || fb.p._camp) {
+    if (Math.hypot(midX - CAMP.cx, midZ - CAMP.cz) < 4.2) {
       var cdx = midX - CAMP.cx, cdz = midZ - CAMP.cz;
       var cfd = Math.hypot(cdx, cdz);
       if (cfd < 1.75) {
@@ -6847,7 +7233,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       Object.keys(clips).forEach(function (k) {
         clips[k].setWeightForAllAnimatables(0);
       });
-      f.root.position.y = 0; f.root.rotation.x = 0;
+      f.root.position.y = groundYAt(f.p.x, f.p.z);
+      f.root.rotation.x = 0;
       if (f.node && f.node()) f.node().rotation.x = 0;
       f.p.mode = "idle"; f.p.goal = null; f.p.speedGoal = 0;
       f.p.speedCur = 0; f.p.modeUntil = now + 6000;
@@ -6871,7 +7258,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       });
       var idle = f.idle();
       if (idle && f.key !== "quaternius") idle.setWeightForAllAnimatables(0);
-      f.root.position.y = 0; f.root.rotation.x = 0;
+      f.root.position.y = groundYAt(f.p.x, f.p.z);
+      f.root.rotation.x = 0;
       if (f.node && f.node()) f.node().rotation.x = 0;
       f.p._kb = null; f.p._air = null; f.p._down = 0;
       f.p._getup = 0; f.p._pitch = 0;
@@ -6890,12 +7278,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // break off in opposite directions
     var away = Math.atan2(fa.p.z - fb.p.z, fa.p.x - fb.p.x);
     function breakGoal(f, sign) {
-      var gx = f.p.x + Math.cos(away) * 4 * sign;
-      var gz = f.p.z + Math.sin(away) * 4 * sign;
-      if (f.p._camp) return { x: Math.max(23, Math.min(33, gx)),
-        z: Math.max(3, Math.min(15, gz)) };
-      return { x: Math.max(2.6, Math.min(21.4, gx)),
-        z: Math.max(2.6, Math.min(14.4, gz)) };
+      return sanitizeGoal({
+        x: f.p.x + Math.cos(away) * 4 * sign,
+        z: f.p.z + Math.sin(away) * 4 * sign });
     }
     if (!(p5f === fa && person5._emote)) fa.trip(breakGoal(fa, 1));
     if (!(p5f === fb && person5._emote)) fb.trip(breakGoal(fb, -1));
@@ -7143,7 +7528,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           : (fight.strikes % 5 === 0) ? "DropKick"
           : (fight.strikes % 4 === 0) ? "Kick_Right"
           : (Math.random() < 0.5 ? "Punch_Left" : "Punch_Right");
-        if (fight.clip === "Throw" && (atk.p._camp || def.p._camp))
+        if (fight.clip === "Throw" &&
+            Math.hypot(atk.p.x - CAMP.cx, atk.p.z - CAMP.cz) < 4.2)
           fight.clip = "DropKick";
         if (!canStrike(atk, def, fight.clip)) {
           // out of reach / not facing / wall between: do not swing
@@ -7264,13 +7650,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var accum = Math.max(0, (100 - def.p._hp) / 100);
         var scale = power / 9; // punch 1, kick ~1.9, dropkick 4
         fight.staggerDur = 0.42 + 0.22 * scale;
-        var campFight = atk.p._camp || def.p._camp;
-        var shiftX = Math.max(campFight ? 23 : 1.4,
-          Math.min(campFight ? 33 : 22.6,
-            fight.midX + ddx * Math.min(0.5, 0.10 * scale)));
-        var shiftZ = Math.max(campFight ? 3 : 1.4,
-          Math.min(campFight ? 15 : 12.1,
-            fight.midZ + ddz * Math.min(0.5, 0.10 * scale)));
+        var campFight = Math.hypot(fight.midX - CAMP.cx,
+          fight.midZ - CAMP.cz) < 4.2;
+        var shiftX = fight.midX + ddx * Math.min(0.5, 0.10 * scale);
+        var shiftZ = fight.midZ + ddz * Math.min(0.5, 0.10 * scale);
         if (boutSpotsClear(shiftX, shiftZ, fight.axis)) {
           fight.midX = shiftX; fight.midZ = shiftZ;
         }
@@ -7611,10 +7994,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function lifeStartActivity(key, kind, now, force) {
     var p = lifePersonObj(key);
-    // Camp gathering (Shoma): existing people stay at the bonfire
-    // lot; house life activities do not pull them indoors unless
-    // explicitly forced for verification.
-    if (p._camp && !force) return false;
+    // v5.72: needs pull people indoors from anywhere -- camp,
+    // outside, wherever they happen to be. Starting an activity
+    // stands them up from the fire first.
+    p._campSit = false; p._campPending = null;
     // behaviour commitment (GPT review, v5.04): an activity runs to
     // completion as one act; a slightly larger other need does not
     // interrupt it. Only bladder emergency (handled by the caller)
@@ -7874,23 +8257,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       p.modeUntil = now + dur;
     } else {
       p._campPending = { type: "sit", chair: chairIdx, dur: dur };
-      campTrip(key, { x: c.x, z: c.z });
+      campTrip(key, { x: c.x - Math.cos(c.dir) * 0.62,
+        z: c.z - Math.sin(c.dir) * 0.62 });
     }
   }
   function campDecide(key, now) {
     var p = lifePersonObj(key), needs = lifeState.people[key];
-    // Needs are satisfied around the fire / capped at camp so the
-    // gathering is not broken by house activities. Phase-2 life
-    // state, odor/dust and electricity keep running.
-    needs.hunger = Math.min(needs.hunger, 68);
-    needs.thirst = Math.min(needs.thirst, 68);
-    needs.bladder = Math.min(needs.bladder, 68);
-    needs.sleepy = Math.min(needs.sleepy, 72);
-    if (roomAt(p.x, p.z) !== "camp") {
-      var homeChair = key === "person3" ? 0 : key === "person4" ? 3 : 6;
-      campSitAt(key, homeChair, now, 16000 + Math.random() * 14000);
-      return;
-    }
+    // v5.72: camp is one choice among many, reachable from
+    // anywhere. Needs are no longer capped here -- if somebody
+    // gets hungry by the fire, he walks to the kitchen.
+    p._camp = true;
     var roll = Math.random();
     if (key === "person5" && needs.boredom > 24 && roll < 0.34) {
       var chairIdx = p._campChair == null ? 6 : p._campChair;
@@ -7969,10 +8345,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function campUpdate(dt, now) {
     ["person3", "person4", "person5"].forEach(function (key) {
       var p = lifePersonObj(key);
-      if (!p._camp || p.mode === "fight" || p._act) return;
-      var needs = lifeState.people[key];
-      needs.bladder = Math.min(needs.bladder, 82);
-      needs.sleepy = Math.min(needs.sleepy, 86);
+      if (p.mode === "fight" || p._act) return;
       if (p._campPending && p.mode === "idle" && p.speedCur < 0.06) {
         var pending = p._campPending;
         if (pending.type === "sit" || pending.type === "campRead") {
@@ -8010,7 +8383,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function lifeDecideNext(key, now) {
     var p = lifePersonObj(key), needs = lifeState.people[key];
     if (p._act) { p.modeUntil = now + 4000; return; }
-    if (p._camp) { campDecide(key, now); return; }
+    p._campSit = false; p._campPending = null;
     var bathFree = !lifeBathReserved(key);
     var worstDust = 0;
     Object.keys(lifeState.rooms).forEach(function (r) {
@@ -8019,8 +8392,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     function score(need, weight, tx, tz, blocked) {
       if (blocked) return -1e9;
       var dist = Math.hypot(tx - p.x, tz - p.z);
-      return Math.pow(Math.max(0, need), 1.5) / 100 * weight +
-        Math.random() * 8 - dist * 2.2;
+      // v5.72: the old scale (need^1.5/100, threshold 250) could
+      // never fire -- max score was ~10. Needs now actually send
+      // people to eat / drink / toilet / sleep from anywhere.
+      return Math.pow(Math.max(0, need), 1.5) / 10 * weight +
+        Math.random() * 8 - dist * 1.2;
     }
     var bed = LIFE_BEDS[key];
     var cands = [
@@ -8028,13 +8404,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       { kind: "drink", s: score(needs.thirst, 1.0, 3.5, 13.62, !bathFree) },
       { kind: "toilet", s: score(needs.bladder, 1.35, 2.7, 13.62, !bathFree) },
       { kind: "sleep", s: score(needs.sleepy, 1.1, bed.cx, 3.6, false) },
-      { kind: "clean", s: worstDust > 34
-          ? score(worstDust * 0.85, 0.55, p.x, p.z, false) : -1e9 },
-      { kind: "bored", s: score(needs.boredom, 0.8, p.x, p.z, false) }
+      { kind: "clean", s: worstDust > 55
+          ? 46 + Math.random() * 10 : -1e9 },
+      { kind: "bored", s: score(needs.boredom, 0.45, p.x, p.z, false) }
     ].sort(function (a, b) { return b.s - a.s; });
     var best = cands[0];
-    // threshold ~ a need of 40: below it, life is just wandering
-    if (best.s >= 250) {
+    // threshold ~ a need of 65 nearby, higher from far outside
+    if (best.s >= 45) {
       if (best.kind === "bored") {
         if (key === "person5" && p5Ready) {
           // bored stiff: sometimes he just dances (rare, in place)
@@ -8063,7 +8439,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       lifeStartActivity(key, best.kind, now);
       return;
     }
-    // no pressing need: previous behaviour (wander / read / dig)
+    // no pressing need: sometimes the fire, sometimes anywhere
+    if (Math.random() < 0.22) { campDecide(key, now); return; }
+    p._camp = false;
     if (key === "person5") {
       if (p5Ready && needs.boredom > 22 && Math.random() < 0.38) {
         startReading(now); return;
@@ -10093,7 +10471,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     editMode = !!on;
     pickPlane.isPickable = editMode;
     pickPlane.position.y = editFloorY(floorMode === "2F" ? "2F" : "1F") + 0.01;
-    if (!editMode) { editSel = null; editDrag = null; camera.attachControl(canvas, true); }
+    if (!editMode) { editSel = null; editDrag = null; /* v5.75: own camera controls, Babylon stays detached */ }
     updateEditHighlight(); syncEditPanel(); syncButtons();
   }
   canvas.addEventListener("pointerdown", function (e) {
@@ -10123,7 +10501,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!editMode) return;
     if (editDrag) {
       if (!editDrag.moved) editUndo.pop();
-      editDrag = null; camera.attachControl(canvas, true);
+      editDrag = null; /* v5.75: own camera controls, Babylon stays detached */
       editSave(); return;
     }
     // tap (not drag) on empty floor with a tool armed -> place it there
@@ -10143,7 +10521,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   canvas.addEventListener("pointerup", editPointerUp);
   canvas.addEventListener("pointercancel", function () {
-    if (editDrag) { editDrag = null; camera.attachControl(canvas, true); editSave(); }
+    if (editDrag) { editDrag = null; /* v5.75: own camera controls, Babylon stays detached */ editSave(); }
     editTap = null;
   });
   function rotateSelected() {
@@ -10202,7 +10580,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
 
 
   /* ================= view logic ================= */
-  var FRONT_ALPHA = 0.16;
+  var FRONT_ALPHA = 0.10; // v5.75: rooms must read through it
+  var INT_ALPHA = 0.08;
   // Camera sanitisation (root fix for the old-game slicing bug):
   // two-finger pan could drag the target outside/under the room and
   // pinch could push the camera through floor, walls and the person,
@@ -10225,8 +10604,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!isFinite(camera.target.x)) camera.target.x = -3.5;
     if (!isFinite(camera.target.z)) camera.target.z = -0.5;
     if (!isFinite(camera.target.y)) camera.target.y = 0.7;
-    camera.target.x = Math.max(-23, Math.min(13, camera.target.x));
-    camera.target.z = Math.max(-9, Math.min(26, camera.target.z));
+    camera.target.x = Math.max(-35, Math.min(25, camera.target.x));
+    camera.target.z = Math.max(-21, Math.min(29, camera.target.z));
     camera.target.y = Math.max(0.15, Math.min(2.6, camera.target.y));
     camera.radius = Math.max(
       (camMode === "free" || camMode === "doll") ? 3 : 0.9,
@@ -10236,26 +10615,24 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!isFinite(camera.alpha)) camera.alpha = 0.8;
     if (!isFinite(camera.beta)) camera.beta = 0.95;
     if (!isFinite(camera.radius)) camera.radius = 37;
-    // v5.15 white-world watchdog (Shoma 15:22: free camera
-    // stayed uniform sky colour on device while headless was
-    // fine): whatever path the camera took -- degenerate
-    // close-up saved/restored, person-mode close-up carried
-    // into free, pinch/pan inertia applied after this clamp
-    // during render -- if no part of the site is actually in
-    // the frustum, the view is degenerate by definition and
-    // goes home. Legit close-ups of props keep the site in
-    // frame, so they never trip this.
-    if (camMode === "free" || camMode === "doll") {
-      var pos = camPos();
-      /* v5.63 (Shoma video 08:48): this watchdog was the other
-         half of the snap. Pinching into a room legitimately
-         puts every landmark out of frame, so it reset home
-         (radius 36) mid-gesture -- then the next pinch move
-         re-applied the gesture ratio and slammed back in.
-         Close-ups are the user's choice; only a far view
-         with no site in frame (the v5.15 whiteout) resets. */
-      if (pos.y < 0.2 || (camera.radius >= 12 && !siteInFrame(pos)))
-        resetCamHome();
+    /* v5.75: the whiteout watchdog is gone. It reset the view
+       home (radius 36, fixed target) whenever a far view had no
+       landmark in frame -- that was the "pulled back" in
+       Shoma's video, and it fought legitimate pans. The view
+       the user chose is the view that stays; only impossible
+       states are corrected, in place, preserving target/alpha:
+       non-finite values (above), clamps (above), and a camera
+       below the floor (raise beta just enough). */
+    camera.alpha = Math.atan2(Math.sin(camera.alpha),
+      Math.cos(camera.alpha));
+    clearCamInertia();
+    if (camMode === "free" || camMode === "doll" || camMode === "person") {
+      var posY = camera.target.y + camera.radius * Math.cos(camera.beta);
+      if (posY < 0.25 && camera.radius > 0.3) {
+        var need = Math.max(-1, Math.min(1,
+          (0.25 - camera.target.y) / camera.radius));
+        camera.beta = Math.max(0.18, Math.min(1.25, Math.acos(need)));
+      }
     }
   }
   function resetCamHome() {
@@ -10270,45 +10647,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     camera.inertialPanningX = 0;
     camera.inertialPanningY = 0;
   }
-  // Is any site landmark inside the frustum? Project house /
-  // camp / lab / ground corners into view space by hand.
-  function siteInFrame(pos) {
-    var f = camera.target.subtract(pos);
-    if (f.lengthSquared() < 0.0001) return false;
-    f.normalize();
-    var r = Vector3.Cross(f, new Vector3(0, 1, 0));
-    if (r.lengthSquared() < 0.0001) return true; // looking straight down
-    r.normalize();
-    var u = Vector3.Cross(r, f);
-    var tanV = Math.tan((camera.fov || 0.8) / 2);
-    var aspect = canvas.clientHeight > 0
-      ? canvas.clientWidth / canvas.clientHeight : 0.65;
-    var tanH = tanV * Math.max(0.3, aspect);
-    // house / camp / lab only: ground corners kept a mostly
-    // empty sky+ground frame "sane" in verification, so they
-    // do not count as the site being in frame.
-    var pts = [[-3.5, 1, -0.5], [-12, 1, -6], [4, 1, 6],
-               [OX - 28, 1, 0]];
-    // lab landmark only while the lab is actually shown: it is
-    // hidden when unused, and counting it kept an empty
-    // sky+ground frame "sane" in verification.
-    if (typeof labState !== "undefined" && labState.active)
-      pts.push([OX - 14, 1, 20]);
-    for (var i = 0; i < pts.length; i++) {
-      var v = new Vector3(pts[i][0] - pos.x, pts[i][1] - pos.y,
-        pts[i][2] - pos.z);
-      var z = Vector3.Dot(v, f);
-      if (z <= 0.1) continue;
-      var nx = Vector3.Dot(v, r) / (z * tanH);
-      var ny = Vector3.Dot(v, u) / (z * tanV);
-      if (Math.abs(nx) < 1.05 && Math.abs(ny) < 1.05) return true;
-    }
-    return false;
-  }
   function viewIsSane() {
     var tx = OX - camera.target.x, tz = camera.target.z + OZ;
     return camera.radius >= 5 && camera.radius <= 40 &&
-      camera.beta <= 1.2 && tx > -2 && tx < 38 && tz > -2 && tz < 37;
+      camera.beta <= 1.2 && tx > -14 && tx < 50 && tz > -14 && tz < 40;
   }
   function camPos() {
     var sb = Math.sin(camera.beta);
@@ -10460,43 +10802,103 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     prevCamPlan = [px, pz]; prevCamTargetPlan = [tx, tz];
     prevCamRadius = camera.radius; prevCamY = pos.y;
   }
+  var lastWallKey = "";
   function updateWalls() {
     sanitizeCamera();
     // v5.11 (Shoma, 2026-12-14): the free camera passes through
-    // walls. The old collideCamera() push-out stopped/slid both
-    // the camera and its target at every wall segment, so it
-    // could not move between rooms. No wall collision for
-    // free/person/doll any more. Surveillance stays fixed at
-    // its ceiling-corner mount: re-apply the mount transform
-    // here (control is detached in that mode).
+    // walls; no wall collision. Surveillance stays fixed at its
+    // ceiling-corner mount.
     if (camMode === "surveil") applySurveilCam();
     var cam = camPos();
-    var sides = {};
-    // Ghosting is allowed ONLY when the camera is actually outside
-    // the room rectangle. Inside the room every wall stays fully
-    // opaque (previously panning inside still ghosted the far wall
-    // on whichever plane the camera had crossed, so walls vanished).
-    // camera plan position; ghosting only from outside every
-    // building, and only the near exterior walls of each building
     var camPlanX = OX - cam.x, camPlanZ = cam.z + OZ;
+    var tgtPlanX = OX - camera.target.x, tgtPlanZ = camera.target.z + OZ;
+    /* v5.75 lightweight: this used to rewrite every wall
+       material every frame. Ghost state only depends on where
+       the camera/target are (5cm granularity), the mode and
+       the glass alpha, so identical frames cost one key build,
+       and material state is only written on an actual flip. */
+    var key = camMode === "surveil"
+      ? "surveil|" + wallMode + "|" + floorMode
+      : [camMode, wallMode, floorMode,
+        Math.round(camPlanX * 10), Math.round(camPlanZ * 10),
+        Math.round(cam.y * 10), Math.round(tgtPlanX * 10),
+        Math.round(tgtPlanZ * 10), glassBaseAlpha.toFixed(2)].join("|");
+    if (key === lastWallKey) return;
+    lastWallKey = key;
     function insideRect(r) {
-      return camPlanX > r[0] && camPlanX < r[2] && camPlanZ > r[1] && camPlanZ < r[3];
+      return camPlanX > r[0] && camPlanX < r[2] &&
+        camPlanZ > r[1] && camPlanZ < r[3];
     }
     var camInsideAny = Object.keys(BLD_RECTS).some(function (k) {
       return insideRect(BLD_RECTS[k]);
     });
+    // above the roof the plan position is "inside" but the
+    // dollhouse view still needs the near walls ghosted
+    var camAbove = cam.y > 3.2;
+    var sides = {};
     extWalls.forEach(function (w) {
       var coord = w.axis === "x" ? cam.z : cam.x;
       var beyond = w.dir > 0 ? coord > w.plane : coord < w.plane;
       var visible = floorMode === "both" || floorMode === w.group;
-      var ghost = wallMode === "auto" && !camInsideAny &&
-        !insideRect(BLD_RECTS[w.bld] || BLD_RECTS.main) && beyond && visible;
+      var ghost = wallMode === "auto" && camMode !== "surveil" &&
+        (!camInsideAny || camAbove) &&
+        (!insideRect(BLD_RECTS[w.bld] || BLD_RECTS.main) || camAbove) &&
+        beyond && visible;
       if (ghost) sides[w.side] = true;
-      w.material.alpha = ghost ? FRONT_ALPHA : (w.glass ? glassBaseAlpha : 1);
-      w.material.transparencyMode = (ghost || w.glass)
-        ? StandardMaterial.MATERIAL_ALPHABLEND : StandardMaterial.MATERIAL_OPAQUE;
-      w.material.disableDepthWrite = ghost;
-      w.mesh.renderingGroupId = ghost ? 1 : 0;
+      if (w.ghost !== ghost || (w.glass && !ghost)) {
+        w.ghost = ghost;
+        w.material.alpha = ghost ? FRONT_ALPHA
+          : (w.glass ? glassBaseAlpha : 1);
+        w.material.transparencyMode = (ghost || w.glass)
+          ? StandardMaterial.MATERIAL_ALPHABLEND
+          : StandardMaterial.MATERIAL_OPAQUE;
+        w.material.disableDepthWrite = ghost;
+        w.mesh.renderingGroupId = ghost ? 1 : 0;
+      }
+    });
+    /* v5.75 (Shoma: room walls barely transparent, cannot see
+       in): interior walls ghost too, but only the ones between
+       the camera and the rooms. From outside/above a building
+       that is the camera-side half of its interior runs; from
+       inside, only a run the camera->target line actually
+       crosses. Far walls, floors and furniture never ghost. */
+    intWalls.forEach(function (w) {
+      var rect = BLD_RECTS[w.bld] || BLD_RECTS.main;
+      var visible = floorMode === "both" || floorMode === w.group;
+      var ghost = false;
+      if (wallMode === "auto" && camMode !== "surveil" && visible) {
+        if (!insideRect(rect) || camAbove) {
+          var cxr = (rect[0] + rect[2]) / 2, czr = (rect[1] + rect[3]) / 2;
+          ghost = w.axis === "x"
+            ? (camPlanZ - czr) * (w.fixed - czr) > 0
+            : (camPlanX - cxr) * (w.fixed - cxr) > 0;
+        } else {
+          // inside: ghost only if the view line crosses this run
+          if (w.axis === "x") {
+            var dz = tgtPlanZ - camPlanZ;
+            if (Math.abs(dz) > 0.001) {
+              var t = (w.fixed - camPlanZ) / dz;
+              var hx = camPlanX + t * (tgtPlanX - camPlanX);
+              ghost = t > 0.05 && t < 0.95 && hx >= w.a1 && hx <= w.a2;
+            }
+          } else {
+            var dx = tgtPlanX - camPlanX;
+            if (Math.abs(dx) > 0.001) {
+              var t2 = (w.fixed - camPlanX) / dx;
+              var hz = camPlanZ + t2 * (tgtPlanZ - camPlanZ);
+              ghost = t2 > 0.05 && t2 < 0.95 && hz >= w.a1 && hz <= w.a2;
+            }
+          }
+        }
+      }
+      if (w.ghost !== ghost) {
+        w.ghost = ghost;
+        w.material.alpha = ghost ? INT_ALPHA : 1;
+        w.material.transparencyMode = ghost
+          ? StandardMaterial.MATERIAL_ALPHABLEND
+          : StandardMaterial.MATERIAL_OPAQUE;
+        w.material.disableDepthWrite = ghost;
+      }
     });
     transparentSides = Object.keys(sides).sort();
   }
@@ -10693,7 +11095,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!surveilLocked) return;
     surveilLocked = false;
     camera.fov = 0.8;
-    camera.attachControl(canvas, true);
+    /* v5.75: own camera controls, Babylon stays detached */
   }
   // ---- surveillance OSD (v5.11, Shoma): 1995-2005 professional
   // CCTV, not a futuristic HUD. Analog colour by day, infrared
@@ -11477,11 +11879,55 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           ? shadows.getShadowMap().renderList.filter(function (m) {
               return m.metadata && m.metadata.outdoorTree; }).length : null };
     },
+    getNav: function () {
+      return {
+        people: allWalkers().map(function (q) {
+          return { key: q._key || q.key ||
+              (q === person3 ? "person3" : q === person4
+                ? "person4" : "person5"),
+            x: +q.x.toFixed(2), z: +q.z.toFixed(2),
+            room: roomAt(q.x, q.z), mode: q.mode,
+            dirDeg: Math.round(q.dir * 180 / Math.PI),
+            speed: +(q.speedCur || 0).toFixed(2),
+            groundY: +(q._groundY || 0).toFixed(3),
+            goal: q.finalGoal ? { x: +q.finalGoal.x.toFixed(2),
+              z: +q.finalGoal.z.toFixed(2) } : null,
+            pathLen: q.path ? q.path.length : 0,
+            stuck: q._stuckCount || 0 };
+        }),
+        outdoorObstacles: OUTDOOR_OBS.length,
+        escapes: collisionStats.escapes || 0,
+        lastMaxPen: +collisionStats.lastMaxPen.toFixed(4),
+        worstMaxPen: +collisionStats.worstMaxPen.toFixed(4),
+        colliders: collisionStats.lastColliders
+      };
+    },
+    sendPerson: function (key, x, z) {
+      var q = null;
+      allWalkers().forEach(function (w) {
+        var k = w._key || w.key || (w === person3 ? "person3"
+          : w === person4 ? "person4" : "person5");
+        if (k === key) q = w;
+      });
+      if (!q) return null;
+      q._campSit = false; q._campPending = null; q._act = null;
+      if (q.readPhase) cancelReading();
+      setPath(q, { x: x, z: z });
+      return window.HVWorld.getNav();
+    },
+    routeTest: function (x1, z1, x2, z2) {
+      var pts = gridPath({ x: x1, z: z1 },
+        sanitizeGoal({ x: x2, z: z2 }));
+      return pts ? pts.map(function (pt) {
+        return { x: +pt.x.toFixed(2), z: +pt.z.toFixed(2) };
+      }) : null;
+    },
     getHouseConstantines: function () {
       return houseConstantines.map(function (c) {
         var primary = c.clips[c.clip];
         var drop = c.clips.DropKick;
-        return { key: c.key, clip: c.clip, x: c.x, z: c.z,
+        return { key: c.key, clip: c.clip, x: +c.x.toFixed(2),
+          z: +c.z.toFixed(2), mode: c.mode,
           room: roomAt(c.x, c.z), ready: c.ready, error: c.error,
           clips: Object.keys(c.clips),
           clipWeight: primary && primary.animatables[0]
@@ -12186,6 +12632,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
 
   var lastT = performance.now();
   var frameNo = 0;
+  var lastMatCount = -1, lastListSig = "", lastRoomSig = "";
   var perfStats = { frames: 0, updateMs: 0, renderMs: 0, frameMs: 0,
     totalUpdateMs: 0, totalRenderMs: 0 };
   // zero-penetration solver runs on the evaluated pose, before the
@@ -12278,11 +12725,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     PHYS.frame(dt, now);
     // GLB materials arrive with the default 4-light cap; raise them
     // to the house cap so corridor/atelier/kitchen lights reach them
-    if ((frameNo++ % 30) === 0) scene.materials.forEach(function (m) {
-      if (m.maxSimultaneousLights != null && m.maxSimultaneousLights < 9)
-        m.maxSimultaneousLights = 9;
-      ensureVertexSnap(m); // GLB/cloned materials arriving late
-    });
+    if ((frameNo++ % 30) === 0 &&
+        scene.materials.length !== lastMatCount) {
+      lastMatCount = scene.materials.length;
+      scene.materials.forEach(function (m) {
+        if (m.maxSimultaneousLights != null && m.maxSimultaneousLights < 9)
+          m.maxSimultaneousLights = 9;
+        ensureVertexSnap(m); // GLB/cloned materials arriving late
+      });
+    }
     if (camMode === "person") {
       var pct = personCamTarget();
       var tx = OX - pct.x, ty = pct.y, tz = pct.z - OZ;
@@ -12293,9 +12744,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     updateWalls();
     if ((frameNo % 240) === 0) {
-      refreshReflectionLists(); refreshShadowCasterLists();
+      var listSig = scene.meshes.length + "|" + allWalkers().map(
+        function (q) { return Math.round(q.x) + "," + Math.round(q.z); }
+      ).join(";");
+      if (listSig !== lastListSig) {
+        lastListSig = listSig;
+        refreshReflectionLists(); refreshShadowCasterLists();
+      }
     }
-    if ((frameNo % 90) === 0) assignRoomLights();
+    if ((frameNo % 90) === 0) {
+      var roomSig = scene.meshes.length + "|" + allWalkers().map(
+        function (q) { return roomAt(q.x, q.z) || "-"; }).join(";");
+      if (roomSig !== lastRoomSig) {
+        lastRoomSig = roomSig;
+        assignRoomLights();
+      }
+    }
     var renderStart = performance.now();
     scene.render();
     var renderEnd = performance.now();
