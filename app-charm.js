@@ -3792,15 +3792,15 @@ async function actressLockLoadSounds(){
   actressLockLoading = true;
   try{
     let data = null;
-    try{ data = JSON.parse(localStorage.getItem('zukan.locksnd.v9') || 'null'); }catch(e){}
+    try{ data = JSON.parse(localStorage.getItem('zukan.locksnd.v10') || 'null'); }catch(e){}
     if(!data){
       const j = await relayCall('get', 'damplow-lock-sounds.json');
       data = JSON.parse(j.content);
-      try{ localStorage.setItem('zukan.locksnd.v9', JSON.stringify(data)); }catch(e){}
+      try{ localStorage.setItem('zukan.locksnd.v10', JSON.stringify(data)); }catch(e){}
     }
     const ac = actressLockACtx();
     const bufs = {};
-    if(data.cat) actressLockCat = 'data:video/mp4;base64,' + data.cat;
+    if(data.cat){ const cb = atob(data.cat); const ca = new Uint8Array(cb.length); for(let i = 0; i < cb.length; i++) ca[i] = cb.charCodeAt(i); actressLockCat = URL.createObjectURL(new Blob([ca], {type:'video/mp4'})); }
     for(const k of Object.keys(data)){ if(k === 'cat') continue;
       const bin = atob(data[k]);
       const arr = new Uint8Array(bin.length);
