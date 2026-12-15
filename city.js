@@ -2226,8 +2226,10 @@ var GZ_BREATH_B64="SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYyLjEyLjEwMgAAAAAAAAAAAAAA/
 var gzAudio={ctx:null,roar:null,theme:null,roarGain:null,themeGain:null,
  stepBuf:null,crashBuf:null,beamBuf:null,breathBuf:null,
  finBuf:null,inhaleBuf:null,gachanBuf:null,beamClipBuf:null,
+ explosionBuf:null,
  stepB64:null,crashB64:null,beamB64:null,breathB64:GZ_BREATH_B64,
  finB64:null,inhaleB64:null,gachanB64:null,beamClipB64:null,
+ explosionB64:null,
  loading:false,loaded:false,sources:[]};
 function gzLoadAudio(){
  if(gzAudio.loaded||gzAudio.loading)return;
@@ -2361,6 +2363,14 @@ function gzLoadAudio(){
   function(){
    return get("damplow-godzilla-beamclip.json","damplow.gzBeamClipB64")
     .then(function(b64){gzAudio.beamClipB64=b64;});
+  },
+  /* v6.45 (Shoma 21:45-21:47): the explosion itself,
+     clipped from the same video, same private Drive
+     relay home. Played at the blast instant; the old
+     crash sample remains as fallback. */
+  function(){
+   return get("damplow-godzilla-explosion.json","damplow.gzExplosionB64")
+    .then(function(b64){gzAudio.explosionB64=b64;});
   }];
  seq.reduce(function(chain,fn){
   return chain.then(function(){return fn().catch(function(){});});
@@ -2379,7 +2389,8 @@ function gzDecodeBufs(){
  if(!gzAudio.ctx||gzAudio.ctx.state!=="running"||gzAudio.decoding)return;
  var pr=[["breathB64","breathBuf"],["finB64","finBuf"],
          ["inhaleB64","inhaleBuf"],["gachanB64","gachanBuf"],
-         ["beamClipB64","beamClipBuf"],["stepB64","stepBuf"],
+         ["beamClipB64","beamClipBuf"],
+         ["explosionB64","explosionBuf"],["stepB64","stepBuf"],
          ["crashB64","crashBuf"],["beamB64","beamBuf"]]
   .filter(function(x){return gzAudio[x[0]]&&!gzAudio[x[1]];})[0];
  if(!pr)return;
@@ -2753,14 +2764,14 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
   gzFire.push({kind:"disc",x:x,y:y,z:baseZ,life:0,max:3.2,
    scale:blastScale});
   gzFire.push({kind:"ball",x:x,y:y,z:baseZ,seed:rnd(),
-   life:0,max:3.4,scale:blastScale});
+   life:0,max:4.6,scale:blastScale});
   /* thin stem: puffs are born at the ground one after
      another for ~10s and each climbs to the cap underside,
      so the column stays connected ground-to-cap while it
      forms, then thins out under the hanging cap */
   for(i=0;i<56;i++){
    var sa=rnd()*6.28,sr=Math.pow(rnd(),0.6)*0.17;
-   var sdelay=0.75+i*0.17;
+   var sdelay=1.45+i*0.17;
    gzFire.push({kind:"stem2",ox:x,oy:y,baseZ:baseZ,
     ang:sa,rad:sr,seed:rnd(),r:0.26+rnd()*0.16,
     delay:sdelay,rise:5.2,life:-sdelay,max:5.2});
@@ -2769,7 +2780,7 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
      outer puffs end lower than the centre (rim curl) */
   for(i=0;i<42;i++){
    var ca2=rnd()*6.28,cr2=Math.pow(rnd(),0.62)*2.05;
-   var cdelay=0.55+rnd()*0.9;
+   var cdelay=2.25+rnd()*1.2;
    gzFire.push({kind:"cap2",ox:x,oy:y,baseZ:baseZ,
     ang:ca2,rad:cr2,seed:rnd(),zoff:(rnd()-0.5)*13,
     r:0.42+rnd()*0.40,delay:cdelay,scale:blastScale,
@@ -2778,7 +2789,14 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
  }
  if(gzFire.length>320)gzFire.splice(0,gzFire.length-320);
  gz.shake=Math.min(2.8,gz.shake+(big?2.3:1.0)*gzScreenVol(x,y));
- gzPlayBuf(gzAudio.crashBuf,1.0*gzScreenVol(x,y),big?0.62:0.78+rnd()*0.1);
+ /* v6.45: the big blast speaks with the explosion
+    clipped from Shoma's video, exactly at the blast
+    instant (after tail-arrival + stillness); the crash
+    sample is only the fallback if the clip is absent. */
+ if(big&&gzAudio.explosionBuf)
+  gzPlayBuf(gzAudio.explosionBuf,1.0*gzScreenVol(x,y),1.0);
+ else
+  gzPlayBuf(gzAudio.crashBuf,1.0*gzScreenVol(x,y),big?0.62:0.78+rnd()*0.1);
 }
 /* v6.10 (Shoma 2026-12-15 18:23): while the beam is
    being spat out, the buildings around the shaft are
@@ -2953,8 +2971,13 @@ function gzPickBeamTarget(){
    The shaft never vanishes mid-flight: it shortens from
    the mouth end as the tail advances, and only after
    the tail arrives does the stillness run to the boom. */
-var GZ_BEAM={fin:16.5,hold:19.1,fire:20.0,hit:21.0,end:21.22,
- tail:22.22,boom:22.58,dur:23.48};
+/* v6.45 (Shoma 21:44-21:49): the fin timing measured
+   from his video, whole charge lengthened to match --
+   16 rows from 0 to 19.0s, 1.6s all-lit, inhale 2.6s,
+   gachan, 0.55s silence, fire at 23.75s. Beam tail
+   arrival + stillness -> boom is unchanged. */
+var GZ_BEAM={fin:20.6,hold:23.2,fire:23.75,hit:24.75,end:24.97,
+ tail:25.97,boom:26.33,dur:27.23};
 /* v5.93 (Shoma 14:32): the head was far too large for the
    body, and the inhale was missing. All head geometry is
    authored in the old local coordinates, then scaled to
@@ -3047,20 +3070,20 @@ var GZ_BODY_XYZ=new Float32Array(7214*3),
    x spacing would leave the last rows empty and pop
    half the back in one step. Boundaries are the plate
    centre quantiles, tail row first. */
-var GZ_FIN_ROW_X=[-2.36,-1.80,-1.25,-0.95,-0.63,-0.53,
- -0.39,-0.31,-0.15,-0.07,0.04,0.11];
+var GZ_FIN_ROW_X=[-2.36,-2.05,-1.80,-1.25,-0.95,-0.63,-0.53,
+ -0.45,-0.39,-0.31,-0.15,-0.11,-0.07,0.04,0.11];
+/* v6.45 (Shoma 21:44-21:49): row start times measured
+   frame-and-sound from his video. Intervals run
+   3.4, 3.2, 1.8, 2.2, 1.3, 1.4, 1.0, 0.6, 0.5, 0.5,
+   0.5, 0.9, 0.5, 0.8, 0.4s -- slow at first, tightening
+   unevenly, not a smooth curve. The row sounds read
+   the same table. */
+var GZ_FIN_TIMES=[0,3.4,6.6,8.4,10.6,11.9,13.3,14.3,
+ 14.9,15.4,15.9,16.4,17.3,17.8,18.6,19.0];
 function gzFinRowStart(x){
  var row=0;
- while(row<12&&x>=GZ_FIN_ROW_X[row])row++;
- /* v6.42 (Shoma 21:28): measured from his video, not
-    guessed. The scrape onsets run about 2.0s apart at
-    the tail (7.3, 9.2, 11.4s), tighten through 1.2-1.5s
-    (12.5, 14.0s) and end about 0.4s apart (14.5-20.1s):
-    slow at first, faster and faster. The 13 rows keep
-    the same total span (first 0, last 14.7) with
-    geometric intervals 2.42s -> 0.48s, that measured
-    5:1 tightening. The row sounds read the same table. */
- return 14.7*(1-Math.pow(0.864,row))/(1-Math.pow(0.864,12));
+ while(row<15&&x>=GZ_FIN_ROW_X[row])row++;
+ return GZ_FIN_TIMES[row];
 }
 function gzMeshMeta(){
  if(GZ_MESH_META)return GZ_MESH_META;
@@ -3593,8 +3616,7 @@ function gzActUpdate(dt){
      it pops, pitch climbing toward the head, so the
      steps are audible as well as visible. */
   var rowsOut=0;
-  while(rowsOut<13&&ph>=14.7*(1-Math.pow(0.864,rowsOut))
-   /(1-Math.pow(0.864,12)))rowsOut++;
+  while(rowsOut<16&&ph>=GZ_FIN_TIMES[rowsOut])rowsOut++;
   if(ph<GZ_BEAM.hold&&(gz.finRowSounded||0)<rowsOut){
    gz.finRowSounded=rowsOut;
    /* v6.40: each row lands with the scrape clipped
@@ -3603,7 +3625,7 @@ function gzActUpdate(dt){
       clank stays only as fallback. */
    if(gzAudio.finBuf)
     gzPlayBuf(gzAudio.finBuf,
-     (0.55+0.45*rowsOut/13)*gzScreenVol(gz.x,gz.y),
+     (0.55+0.45*rowsOut/16)*gzScreenVol(gz.x,gz.y),
      0.94+rowsOut*0.012);
    else
     gzPlayBuf(gzAudio.crashBuf,
@@ -3979,34 +4001,64 @@ function gzDrawFire(){
      "232,218,192",0.8);
    }
   }else if(p.kind==="ball"){
+   /* v6.45 (Shoma 21:47): after the white flash there
+      must be a great explosion that itself glows --
+      before, the ball was small, translucent and
+      swallowed by the flash and the cap, so it read as
+      flash -> mushroom with no explosion between. Now
+      the fireball swells big from the impact point,
+      stays near-opaque, white -> yellow -> orange,
+      throws light on the ground around it, and only
+      then cools into the rising cap. Irregular seeded
+      lobes and flame tongues throughout -- no ellipse,
+      no radial-gradient ball. */
    var bage=p.life;
-   var br=Math.max(2,(0.42+1.18*(1-Math.exp(-bage*1.55)))*TW()*(0.72+0.28*(p.scale||1)));
-   var bs=gzFirePoint(p.x,p.y,p.z+16+46*smooth01(bage/2.8));
-   var bFade=1-smooth01((bage-2.3)/1.1);
+   var bScale=0.72+0.28*(p.scale||1);
+   var br=Math.max(2,(0.50+1.72*(1-Math.exp(-bage*1.35)))*TW()*bScale);
+   var bs=gzFirePoint(p.x,p.y,p.z+10+52*smooth01(bage/3.4));
+   var bFade=1-smooth01((bage-3.2)/1.4);
    if(bFade<=0)return;
-   var outer=rgbOf(bage,[[0,[255,238,180]],[1.1,[250,182,76]],
-    [2.4,[222,112,42]],[3.4,[146,70,36]]]);
-   var mid=rgbOf(bage,[[0,[255,252,232]],[0.9,[255,228,132]],
-    [2.1,[250,164,58]],[3.4,[206,96,38]]]);
-   var core=rgbOf(bage,[[0,[255,255,255]],[0.7,[255,248,205]],
-    [1.7,[255,218,110]],[2.8,[248,156,60]],[3.4,[226,112,44]]]);
-   gzSmokeBlob(bs[0],bs[1],br,br*0.84,seed,0.78*bFade,outer,1.0);
-   for(var li=0;li<9;li++){
+   var flick=0.92+0.08*Math.sin(bage*37+seed);
+   var outer=rgbOf(bage,[[0,[255,224,140]],[1.4,[252,168,52]],
+    [2.8,[230,104,34]],[4.6,[150,66,32]]]);
+   var mid=rgbOf(bage,[[0,[255,250,220]],[1.2,[255,226,120]],
+    [2.6,[252,160,52]],[4.6,[210,92,36]]]);
+   var core=rgbOf(bage,[[0,[255,255,255]],[1.0,[255,250,214]],
+    [2.2,[255,224,112]],[3.6,[250,160,58]],[4.6,[228,108,42]]]);
+   /* light thrown on the ground and dust around the
+      impact point, strongest while the ball is white */
+   var glowA=bFade*flick*Math.exp(-bage*0.85);
+   if(glowA>0.02){
+    var gs=gzFirePoint(p.x,p.y,p.z+4);
+    ctx.save();ctx.globalCompositeOperation="lighter";
+    gzSmokeBlob(gs[0],gs[1],br*1.85,br*0.78,seed+401,
+     0.34*glowA,"255,196,96",0.9);
+    gzSmokeBlob(gs[0],gs[1],br*1.25,br*0.55,seed+503,
+     0.40*glowA,"255,226,150",0.9);
+    /* halo of light around the ball itself */
+    gzSmokeBlob(bs[0],bs[1],br*1.45,br*1.22,seed+601,
+     0.30*glowA,"255,214,120",0.9);
+    gzSmokeBlob(bs[0],bs[1],br*1.16,br*0.98,seed+701,
+     0.36*glowA,"255,238,180",0.9);
+    ctx.restore();
+   }
+   gzSmokeBlob(bs[0],bs[1],br*0.88,br*0.76,seed,0.97*bFade,outer,1.0);
+   for(var li=0;li<15;li++){
     var la=seed+li*2.39996+bage*0.22;
-    var lr=br*(0.34+0.48*gzNoise(seed+li*7.7));
+    var lr=br*(0.30+0.52*gzNoise(seed+li*7.7));
     gzSmokeBlob(bs[0]+Math.cos(la)*lr,
      bs[1]+Math.sin(la)*lr*0.82,
-     br*(0.30+0.18*gzNoise(seed+li*3.9)),
-     br*(0.24+0.14*gzNoise(seed+li*5.1)),
-     seed+900+li*31,0.52*bFade,mid,0.9);
+     br*(0.30+0.24*gzNoise(seed+li*3.9)),
+     br*(0.24+0.18*gzNoise(seed+li*5.1)),
+     seed+900+li*31,0.85*bFade,li%3?mid:outer,0.9);
    }
-   gzSmokeBlob(bs[0]-br*0.13,bs[1]-br*0.16,br*0.62,br*0.50,
-    seed+101,0.88*bFade,mid,0.9);
-   gzSmokeBlob(bs[0]-br*0.08,bs[1]-br*0.22,br*0.36,br*0.29,
-    seed+211,0.97*bFade,core,0.65);
-   if(bage<2.3)
-    gzFlameTongues(bs[0],bs[1]+br*0.18,br*0.92,br*0.74,
-     seed+307,bFade*(1-bage/2.6),13);
+   gzSmokeBlob(bs[0]-br*0.13,bs[1]-br*0.16,br*0.66,br*0.53,
+    seed+101,0.98*bFade,mid,0.9);
+   gzSmokeBlob(bs[0]-br*0.08,bs[1]-br*0.22,br*0.40,br*0.32,
+    seed+211,1.0*bFade*flick,core,0.65);
+   if(bage<3.4)
+    gzFlameTongues(bs[0],bs[1]+br*0.34,br*0.90,br*0.46,
+     seed+307,bFade*(1-bage/3.8)*0.55,13);
   }else if(p.kind==="stem2"){
    var sage=p.life+p.delay;
    var prog=Math.max(0,Math.min(1,p.life/p.rise));
@@ -4034,14 +4086,14 @@ function gzDrawFire(){
   }else if(p.kind==="cap2"){
    var cage=p.life+p.delay;
    var grow=smooth01((cage-0.6)/5.5);
-   var crad=p.rad*(0.28+0.88*grow)*(0.72+0.28*(p.scale||1));
+   var crad=p.rad*(0.48+0.68*grow)*(0.72+0.28*(p.scale||1));
    var curl=smooth01((cage-3)/4)*Math.pow(p.rad/2.05,2);
    var cz=gzCapZ(cage,p.baseZ)-curl*22+p.zoff*(1-grow*0.4);
    var cs=gzFirePoint(p.ox+Math.cos(p.ang)*crad,
                       p.oy+Math.sin(p.ang)*crad,cz);
    var crx=Math.max(2,p.r*(0.55+0.75*grow)*TW()*(0.85+0.15*(p.scale||1)));
    var cry=crx*(viewMode==="top"?0.80:0.50);
-   var cFade=Math.min(1,p.life/0.8)*
+   var cFade=Math.min(1,p.life/1.5)*
      Math.min(1,Math.max(0,(p.max-p.life)/4));
    if(cFade<=0.01)return;
    var capStops=[[0.6,[238,116,38]],[3,[205,96,42]],
@@ -4517,10 +4569,12 @@ function gzDrawBody(beamFn){
    if(dtp>0&&dtp<0.55)lit=Math.max(lit,0.30*(1-dtp/0.55));
    var t=gz.actPhase-start;
    if(t>0){
-    /* v6.23: a row does not glide out over 1.6s -- it
-       shoots out in about 0.2s, overshoots, and settles
-       by 0.42s, one row at a time from the tail. */
-    var k=Math.min(1,t/0.42),c=2.4,u=k-1;
+    /* v6.23/v6.45: a row shoots out, overshoots and
+       settles, one row at a time from the tail. Measured
+       pop time 0.25s early, 0.35s mid-charge, 0.30s
+       late (glow area 10->90% in his video). */
+    var popT=start<7?0.25:(start<14?0.35:0.30);
+    var k=Math.min(1,t/(popT+0.10)),c=2.4,u=k-1;
     ext=Math.max(0,Math.min(1.22,1+(c+1)*u*u*u+c*u*u));
     lit=Math.max(lit,Math.min(1,t/0.12));
    }
