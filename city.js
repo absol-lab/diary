@@ -2128,7 +2128,16 @@ function vehicleShock(x,y,radius,power,kind){
    leaves. Roar stops the BGM outright; his theme takes over.
    Footsteps/crashes are real samples (Kenney CC0 impacts +
    gravel steps, pitched down heavy), never synthesised. */
-var gz={kind:"godzilla",name:"ゴジラ",foe:null,anger:0,hp:100,hpMax:100,
+/* v6.27 (Shoma 2026-12-15 20:06): Godzilla is
+   tremendously tough. His health is six times what it
+   was (the others sit at 110-130), he barely staggers
+   or gets knocked back, and wounds slowly close again.
+   But when the bar does empty -- his, any kaiju's,
+   Ultraman's -- he properly dies: topples over where
+   he stands instead of walking away with an empty bar
+   (Shoma 20:07 correction). */
+var GZ_HP_MAX=600;
+var gz={kind:"godzilla",name:"ゴジラ",foe:null,anger:0,hp:GZ_HP_MAX,hpMax:GZ_HP_MAX,hurtAgo:99,fall:0,deadT:0,
  x:-6,y:34.5,wi:0,phase:0,hx:1,hy:0,stepSide:-1,lastStep:0,
  mode:"absent",nextIn:10,roared:false,themeOn:false,bgmStopped:false,
  shake:0,roll:0,swayAmp:0,roarIn:-1,roarPending:false,themeStarted:false,
@@ -3744,6 +3753,10 @@ function gzDrawMouthGlow(){
  }
 }
 function gzUpdate(dt){
+ if(gz.mode==="dead"){
+  if(gz.roarT>=0){gz.roarT+=dt;if(gz.roarT>3.1)gz.roarT=-1;}
+  gzPhysics(dt);kaijuDeadUpdate(gz,dt);return;
+ }
  if(gz.roarT>=0){
   gz.roarT+=dt;
   if(gz.roarT>3.1)gz.roarT=-1;
@@ -3777,6 +3790,10 @@ function gzUpdate(dt){
  gzOmenUpdate(dt); /* test-button omen over a present Godzilla */
  gz.anger=Math.max(0,(gz.anger||0)-dt);
  if(gz.anger<=0)gz.foe=null;
+ gz.hurtAgo=(gz.hurtAgo==null?99:gz.hurtAgo)+dt;
+ if(gz.hurtAgo>10&&gz.hp<gz.hpMax&&
+    (gz.mode==="walk"||gz.mode==="approach"))
+  gz.hp=Math.min(gz.hpMax,gz.hp+4*dt);
  var foe=(gz.mode==="walk"||gz.mode==="approach")?kaijuFoe(gz):null;
  var target=foe?[foe.x,foe.y]:gzWay[Math.min(gz.wi,gzWay.length-1)];
  var dx=target[0]-gz.x,dy=target[1]-gz.y,d=Math.hypot(dx,dy);
@@ -3887,9 +3904,14 @@ function gzDrawBody(beamFn){
   var px=p[0]*1.10-gzLeanShift(pose0.lean,p[2]), pz=p[2]*0.96;
   /* v6.13: lean shear -- arch back on the inhale, snap
      into the forward hunch at firing (see gzHeadPose) */
-  var yy=p[1]*0.92+pz*gz.roll;
-  return [base[0]+fwdS[0]*px+sideS[0]*yy+upS[0]*(pz+bob),
-          base[1]+fwdS[1]*px+sideS[1]*yy+upS[1]*(pz+bob)];
+  var yy0=p[1]*0.92+pz*gz.roll;
+  /* v6.27: death topple -- rotate side/up so the whole
+     mass lies on its side, underside flattened at 0 */
+  var fa=(gz.fall||0)*1.35,fc=Math.cos(fa),fs=Math.sin(fa);
+  var yy=yy0*fc+pz*fs;
+  var zz=Math.max(0.02,-yy0*fs+pz*fc);
+  return [base[0]+fwdS[0]*px+sideS[0]*yy+upS[0]*(zz+bob*(1-(gz.fall||0))),
+          base[1]+fwdS[1]*px+sideS[1]*yy+upS[1]*(zz+bob*(1-(gz.fall||0)))];
  }
  function depth(p){
   var lx=p[0]-gzLeanShift(pose0.lean,p[2])/1.10;
@@ -4215,9 +4237,12 @@ function gzDrawBody(beamFn){
    for(var si=0;si<n3;si++){
     var vi3=inds[si]+off;
     var qx0=xyz[vi3*3],qy0=xyz[vi3*3+1],qz0=xyz[vi3*3+2];
-    var qh=qz0*0.96+bob;
+    var qh0=qz0*0.96+bob;
+    var qfa=(gz.fall||0)*1.35,qfc=Math.cos(qfa),qfs=Math.sin(qfa);
+    var qyRaw=qy0*0.92+qh0*gz.roll;
+    var qh=Math.max(0,-qyRaw*qfs+qh0*qfc);
     var qx=qx0*1.10-gzLeanShift(pose0.lean,qz0)-0.20*qh;
-    var qy=qy0*0.92+qh*gz.roll+0.30*qh;
+    var qy=qyRaw*qfc+qh0*qfs+0.30*qh;
     sp.push([base[0]+fwdS[0]*qx+sideS[0]*qy,
              base[1]+fwdS[1]*qx+sideS[1]*qy]);
    }
@@ -4362,7 +4387,7 @@ function gzDrawDebris(){
    only; saved town data is never touched. */
 function kaijuActor(kind,name){
  return {kind:kind,name:name,x:-8,y:20,hx:1,hy:0,phase:0,roll:0,stepSide:-1,
-  mode:"absent",wi:0,way:[],hp:100,hpMax:100,foe:null,anger:0,
+  mode:"absent",wi:0,way:[],hp:100,hpMax:100,foe:null,anger:0,fall:0,deadT:0,
   stagger:0,act:"none",
   actPhase:0,actT:6,hitDone:false,zOff:0,beamT:[],timer:0,
   victory:0,seed:rnd()*10};
@@ -4456,7 +4481,7 @@ function gzOmenUpdate(dt){
 function gzSpawnGodzilla(route){
  var rt=route||kaijuRoute(true);
  gz.mode="approach";gz.x=rt.x;gz.y=rt.y;gz.wi=0;gzWay=rt.way;
- gz.hx=rt.hx;gz.hy=rt.hy;gz.hp=100;gz.hpMax=100;gz.stagger=0;
+ gz.hx=rt.hx;gz.hy=rt.hy;gz.hp=GZ_HP_MAX;gz.hpMax=GZ_HP_MAX;gz.hurtAgo=99;gz.fall=0;gz.deadT=0;gz.stagger=0;
  gz.foe=null;gz.anger=0;
  gz.roaredLeave=false;gz.roarT=-1;
  gz.act="none";gz.actT=8+rnd()*6;gz.charge=0;gz.tailSweep=0;gz.compress=0;
@@ -4468,7 +4493,7 @@ function gzTestSummon(){
  if(gz.mode==="omen"){
   /* press again to hear the omen from the top */
   gzStartOmen(gz.omenRoute);
- }else if(gz.mode==="absent"||gz.mode==="leave"){
+ }else if(gz.mode==="absent"||gz.mode==="leave"||gz.mode==="dead"){
   gz.beamQueued=false;
   gzStartOmen(kaijuRoute(true));
  }else if(gz.act==="beam"){
@@ -4482,7 +4507,7 @@ function gzTestSummon(){
 }
 function gzTestBeam(){
  gzEnsureCtx();gzLoadAudio();
- if(gz.mode==="absent"||gz.mode==="leave"){
+ if(gz.mode==="absent"||gz.mode==="leave"||gz.mode==="dead"){
   gzStartOmen(kaijuRoute(true));gz.beamQueued=true;
   msg="地鳴りが近づいてくる…町に入ったらチャージ開始";
  }else if(gz.mode==="omen"||gz.mode==="approach"){
@@ -4507,7 +4532,7 @@ function summonKaiju(kind){
  k.mode="approach";k.hp=kind==="ghidorah"?130:110;k.hpMax=k.hp;
  k.foe=null;k.anger=0;
  k.act="none";k.actPhase=0;k.actT=5+rnd()*4;k.stagger=0;
- k.victory=0;k.timer=0;
+ k.victory=0;k.timer=0;k.fall=0;k.deadT=0;
  k.zOff=kind==="ghidorah"?0.55:kind==="ultraman"?2.4:0;
  gz.shake=Math.min(2.0,gz.shake+0.7);
  gzPlayBuf(gzAudio.crashBuf,0.8,0.7);
@@ -4565,7 +4590,8 @@ function kaijuMeleeHit(attacker,radius,dmg){
   if(k===attacker||!kaijuAlive(k))return;
   if(Math.hypot(k.x-attacker.x,k.y-attacker.y)>radius)return;
   kaijuDamage(k,dmg,attacker);
-  k.x+=(k.x-attacker.x)*0.12;k.y+=(k.y-attacker.y)*0.12;
+  var shove=k===gz?0.02:0.12;
+  k.x+=(k.x-attacker.x)*shove;k.y+=(k.y-attacker.y)*shove;
  });
 }
 function kaijuBodyBump(attacker,radius){
@@ -4587,35 +4613,60 @@ function kaijuTurn(k,dx,dy,dt,rate){
  cur+=Math.max(-max,Math.min(max,diff));
  k.hx=Math.cos(cur);k.hy=Math.sin(cur);
 }
-function kaijuRetreat(k){
- k.foe=null;k.anger=0;
+/* v6.27 (Shoma 2026-12-15 20:07): an empty health bar
+   means death, for every kaiju and for Ultraman. Before,
+   hp<=0 only made them turn and walk away, bar empty,
+   still on their feet. Now they topple sideways where
+   they stand (fall 0->1 rotates the body onto its side
+   in the draw code), land with dust and a shake, lie
+   there a while, then fade out. */
+function kaijuDie(k){
+ k.hp=0;k.mode="dead";k.deadT=0;k.fall=0;k.act="none";
+ k.foe=null;k.anger=0;k.stagger=0;k.victory=0;
+ kaijuAll().forEach(function(o){
+  if(o.foe===k){o.foe=null;o.anger=0;}
+ });
+ if(k!==ultra&&kaijuAlive(ultra))ultra.victory=2.2;
+ msg=(k===gz?"ゴジラ":k.name)+"が倒れた";updateStatus();
  if(k===gz){
-  gz.mode="leave";gz.act="none";gz.charge=0;gz.compress=0;
-  gz.beamQueued=false;gz.omenT=-1;gz.omenStep=0;gz.omenRoute=null;
-  /* v6.22: even leaving, he goes on a broad curve */
-  gzWay=[];gz.wi=0;
-  var ra0=Math.atan2(gz.hy,gz.hx),rturn=(rnd()<0.5?-1:1)*(0.35+rnd()*0.3);
-  var rx=gz.x,ry=gz.y;
-  for(var ri=1;ri<=10;ri++){
-   var ra=ra0+rturn*(ri/10);
-   rx+=Math.cos(ra)*3.6;ry+=Math.sin(ra)*3.6;
-   gzWay.push([rx,ry]);
-  }
-  gzTheme(false);gz.roarIn=-1;gz.roarPending=false;gzRoarOnce(true);
-  return;
+  gz.charge=0;gz.compress=0;gz.beamQueued=false;
+  gz.omenT=-1;gz.omenStep=0;gz.omenRoute=null;
+  if(gz.beamVoice){try{gz.beamVoice.src.stop();}catch(e){}
+   gz.beamVoice=null;}
+  gzStopAudio(); /* Suite cut; town music back after */
+  gz.roaredLeave=false;gzRoarOnce(true); /* last roar */
  }
- k.mode="leave";k.act="none";
- k.way=[[k.x+k.hx*34,k.y+k.hy*34]];k.wi=0;
+}
+function kaijuDeadUpdate(k,dt){
+ var before=k.deadT||0;
+ k.deadT=before+dt;
+ var t=Math.min(1,k.deadT/1.6);
+ k.fall=t*t*(3-2*t); /* topple, easing into the ground */
+ if(k.zOff)k.zOff=Math.max(0,k.zOff-dt*1.4);
+ if(before<1.35&&k.deadT>=1.35){ /* the landing */
+  gz.shake=Math.min(2.2,gz.shake+1.15*gzScreenVol(k.x,k.y));
+  gzSpawnDust(k.x,k.y,16,true);
+  gzSpawnDebris(k.x,k.y,6,2.0,16);
+  vehicleShock(k.x,k.y,3.0,2.0,k.kind);
+  gzPlayBuf(gzAudio.crashBuf,0.95*gzScreenVol(k.x,k.y),0.55);
+  gzPlayBuf(gzAudio.stepBuf,0.8*gzScreenVol(k.x,k.y),0.6,0.12);
+ }
+ if(k.deadT>=10){
+  k.mode="absent";k.fall=0;k.deadT=0;
+  if(k===gz){gz.nextIn=150+rnd()*180;gzStopAudio();}
+ }
 }
 function kaijuDamage(k,amt,attacker){
- if(!k||k.mode==="absent"||k.mode==="leave")return;
- k.hp=(k.hp==null?100:k.hp)-amt;
+ if(!k||k.mode==="absent"||k.mode==="leave"||k.mode==="dead")return;
+ k.hp=Math.max(0,(k.hp==null?(k===gz?GZ_HP_MAX:100):k.hp)-amt);
+ if(k===gz)k.hurtAgo=0;
  if(attacker&&k.hp>0)kaijuAnger(k,attacker);
- k.stagger=Math.min(1,(k.stagger||0)+0.55);
+ k.stagger=k===gz?Math.min(0.35,(k.stagger||0)+0.08)
+  :Math.min(1,(k.stagger||0)+0.55);
  gzSpawnDust(k.x+k.hx,k.y+k.hy,7,true);
  gz.shake=Math.min(2.0,gz.shake+0.55);
  gzPlayBuf(gzAudio.crashBuf,0.75*gzScreenVol(k.x,k.y),1.25+rnd()*0.2);
- if(k.hp<=0)kaijuRetreat(k);
+ if(k.hp<=0)kaijuDie(k);
 }
 function kaijuTarget(){
  if(ultra.foe&&kaijuAlive(ultra.foe))return ultra.foe;
@@ -4682,6 +4733,7 @@ function kaijuMove(k,tx,ty,speed,dt){
 }
 function kaijuUpdate(k,dt){
  if(k.mode==="absent")return;
+ if(k.mode==="dead"){kaijuDeadUpdate(k,dt);return;}
  k.anger=Math.max(0,(k.anger||0)-dt);
  if(k.anger<=0)k.foe=null;
  k.stagger=Math.max(0,k.stagger-dt);
@@ -4821,13 +4873,15 @@ function ultraUpdate(k,dt){
    if(!k.hitDone&&k.actPhase>0.42){
     k.hitDone=true;
     kaijuDamage(foe,k.act==="kick"?15:11,k);
-    if(dist<2.4){ /* knock the kaiju back a step */
-     foe.x+=k.hx*0.35;foe.y+=k.hy*0.35;
+    if(dist<2.4){ /* knock the kaiju back a step --
+       Godzilla, barely at all */
+     var kb=foe===gz?0.07:0.35;
+     foe.x+=k.hx*kb;foe.y+=k.hy*kb;
     }
    }
    if(k.actPhase>=0.95){
     k.act="none";k.actT=Math.max(k.actT,0.4);
-    if(foe.mode==="leave")k.victory=2.2;
+    if(foe.mode==="leave"||foe.mode==="dead")k.victory=2.2;
    }
   }
   return;
@@ -4875,9 +4929,13 @@ function kaijuDraw(k){
   var sc=k.kind==="ghidorah"?[1.08,0.94,1.0]
         :k.kind==="kong"?[1.06,0.90,0.98]:[0.92,0.82,1.04];
   var px=p[0]*sc[0], pz=p[2]*sc[2];
-  var yy=p[1]*sc[1]+pz*(k.roll||0);
-  return [base[0]+fwdS[0]*px+sideS[0]*yy+upS[0]*(pz+bob+(k.zOff||0)),
-          base[1]+fwdS[1]*px+sideS[1]*yy+upS[1]*(pz+bob+(k.zOff||0))];
+  var yy0=p[1]*sc[1]+pz*(k.roll||0);
+  /* v6.27: death topple, same rotation as Godzilla */
+  var fa=(k.fall||0)*1.35,fc=Math.cos(fa),fs=Math.sin(fa);
+  var yy=yy0*fc+pz*fs;
+  var zz=Math.max(0.02,-yy0*fs+pz*fc);
+  return [base[0]+fwdS[0]*px+sideS[0]*yy+upS[0]*(zz+bob*(1-(k.fall||0))+(k.zOff||0)),
+          base[1]+fwdS[1]*px+sideS[1]*yy+upS[1]*(zz+bob*(1-(k.fall||0))+(k.zOff||0))];
  }
  function depth(p){
   var wx=hd[0]*p[0]+sd[0]*p[1],wy=hd[1]*p[0]+sd[1]*p[1];
@@ -5290,16 +5348,19 @@ function updateKaiju(dt){
  return actors;
 }
 function drawKaijuActor(k){
+ if(k.mode==="dead"&&(k.deadT||0)>8)
+  ctx.globalAlpha=Math.max(0,1-((k.deadT||0)-8)/2);
  if(k===gz){
   gzDrawBody(function(){gzDrawBeam();gzDrawMouthGlow();});
  }else{
   kaijuDrawBeam(k);kaijuDraw(k);
  }
+ ctx.globalAlpha=1;
 }
 function kaijuLabels(actors){
  if(cam.zoom<=0.32)return;
  actors.forEach(function(k){
-  if(k.mode==="approach")return;
+  if(k.mode==="approach"||k.mode==="dead")return;
   drawLabel(k.x,k.y,elevAt(k.x,k.y)+(k===gz?192:165),
    (k===gz?"ゴジラ":k.name)+(kaijuFoe(k)?"！":""));
   if(k.hp!=null&&k.hpMax&&k.hp<k.hpMax){
