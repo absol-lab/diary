@@ -3211,6 +3211,23 @@ function gzMeshMeta(){
    baseV[vi2]=rootZ[r2];
   }
   for(var fi2=fr[0];fi2<fr[1];fi2++)startF[fi2]=startV[f[fi2][0]];
+  /* v6.49 (Shoma 2026-12-15 21:56): the tail plates
+     stopped reading as lit. The glow gradient was the
+     face height above a centreline back-surface table
+     over a fixed 0.55, so a tail plate only ~0.2 tall
+     topped out at ~0.13 of the gradient -- a ~12% tint,
+     invisible -- while tall back plates reached the
+     full blue. Each face now carries its height within
+     its own plate (0 at the buried root, 1 at the tip),
+     so small tail plates glow like big back plates. */
+  var hgtF=new Float32Array(f.length);
+  for(var fi4=fr[0];fi4<fr[1];fi4++){
+   var r4=find(f[fi4][0]),
+       ph4=Math.max(0.05,tipZ[r4]-rootZ[r4]);
+   hgtF[fi4]=Math.max(0,Math.min(1,
+    (GZ_MESH_META.body.cz[fi4]-rootZ[r4])/ph4));
+  }
+  GZ_MESH_META.body.finHgtF=hgtF;
   GZ_MESH_META.body.finStartV=startV;
   GZ_MESH_META.body.finStartF=startF;
   GZ_MESH_META.body.finBaseV=baseV;
@@ -4954,14 +4971,18 @@ function gzDrawBody(beamFn){
   if(fi>=GZ_BODY_MESH.fr[6][0]){
    var fst=finStateForStart(bm.finStartF[fi]),lit=fst[1];
    if(lit>0.03){
-    var hh=clamp01((bm.cz[fi]-gzInterp(DORSAL_BASE,bm.cx[fi]))/0.55);
     /* v6.43 (Shoma 21:34): plates read as huge blue
-       shards. The glow now tints the plate instead of
-       replacing it -- dark at the root, blue at the tip. */
-    var k2=Math.min(1,lit*(0.08+0.36*hh));
-    fill="rgb("+Math.round(bm.rgb[fi*3]+(70-bm.rgb[fi*3])*k2)+","
-     +Math.round(bm.rgb[fi*3+1]+(150-bm.rgb[fi*3+1])*k2)+","
-     +Math.round(bm.rgb[fi*3+2]+(230-bm.rgb[fi*3+2])*k2)+")";
+       shards. The glow tints the plate instead of
+       replacing it -- dark at the root, blue at the tip.
+       v6.49: the gradient is the height within the
+       plate itself (finHgtF), not above the back
+       centreline, so the small tail plates reach the
+       same blue at their tips as the back plates. */
+    var hh=bm.finHgtF[fi];
+    var k2=Math.min(1,lit*(0.06+0.46*Math.pow(hh,1.5)));
+    fill="rgb("+Math.round(bm.rgb[fi*3]+(80-bm.rgb[fi*3])*k2)+","
+     +Math.round(bm.rgb[fi*3+1]+(175-bm.rgb[fi*3+1])*k2)+","
+     +Math.round(bm.rgb[fi*3+2]+(245-bm.rgb[fi*3+2])*k2)+")";
    }
   }
   pushFace(GZ_BODY_SCR,GZ_BODY_DEP,GZ_BODY_MESH.f[fi],fill,"",null);
@@ -5078,11 +5099,19 @@ function gzDrawBody(beamFn){
  }
  var faces=GZ_FACE_LIST;faces.length=faceCount;
  var finGlowPts=[];
- [0.15,-0.25,-0.70,-1.20].forEach(function(fx){ /* v6.41: no aura over the tail */
+ /* v6.49: a tight aura over the tail plates too --
+    v6.41 removed it entirely so the tail body would
+    not read as glowing, but with the plate tint also
+    near-invisible the tail rows looked unlit. The
+    tail points sit at plate height with a small
+    radius, so the light hugs the plates and does not
+    wash the tail skin blue. */
+ [0.15,-0.25,-0.70,-1.20,-1.65,-2.05,-2.45,-2.85,-3.25]
+ .forEach(function(fx){
   var st=finStateAt(fx);
   if(st[1]>0.03)finGlowPts.push([fx,spineYAt(fx),
-   gzInterp(DORSAL_BASE,fx)+(fx<-2.0?0.06+0.04*st[0]
-    :0.16+0.10*st[0]),st[1],0.22]);
+   gzInterp(DORSAL_BASE,fx)+(fx<-1.4?0.09+0.05*st[0]
+    :0.16+0.10*st[0]),st[1],fx<-1.4?0.02:0.22]);
  });
  faces.sort(function(a,b){return a.d-b.d;});
  /* shadow first. v6.17 (Shoma 19:15): it was just a
