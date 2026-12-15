@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="5.86">
+<meta name="app-version" content="5.87">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -166,11 +166,9 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
   font-family:"DotGothic16","MS PGothic",sans-serif;font-size:16px;cursor:pointer;
   -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 #bootSettingsBack:active{border-color:#000 #fff #fff #000;box-shadow:inset 2px 2px 0 #808080}
-/* v5.83: placeholder inside the world frame while the 3D
-   bundle is still arriving -- entry is never held hostage. */
-#hvWorldLoading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-  color:#d8d2c2;background:#171410;font-family:"DotGothic16","MS PGothic",sans-serif;
-  font-size:15px;letter-spacing:.14em;z-index:2;pointer-events:none}
+/* v5.87: no Loading placeholder inside the world frame.
+   The Loading dialog is where loading happens; entry
+   waits until the world is actually rendering. */
 #splash.home #bootSettings{background:#c0c0c0;color:#111}
 #splash.home .boot-btnrow button:active{transform:none;
   border-color:#000 #fff #fff #000;
@@ -221,16 +219,17 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       startBtn=document.getElementById('bootStart'), settingsBtn=document.getElementById('bootSettings');
     var pct=0, scripts=false, update=false, world=false, done=false,
       essentialError=false, loading=false, generation=0, stageIndex=0, pendingView='home',
-      essentialPromise=null, settingsPending=false, entered=false;
+      essentialPromise=null, settingsPending=false, entered=false,
+      worldWanted=false;
     var STAGES=[
-      {css:'app.css?v=586',w:195},{css:'ui.css?v=586',w:192},
-      {js:'app-core.js?v=586',w:33},{js:'app-diary.js?v=586',w:51},
-      {js:'app-settings.js?v=586',w:72},{js:'app-sync.js?v=586',w:17},
-      {js:'app-memo.js?v=586',w:37},{js:'app-update.js?v=586',w:4},
-      {js:'app-todo.js?v=586',w:99},{js:'app-home.js?v=586',w:8},
-      {js:'app-money.js?v=586',w:19},{js:'app-init.js?v=586',w:2},
-      {js:'app-bgm.js?v=586',w:57},
-      {js:'app-sc2000.js?v=586',w:30}
+      {css:'app.css?v=587',w:195},{css:'ui.css?v=587',w:192},
+      {js:'app-core.js?v=587',w:33},{js:'app-diary.js?v=587',w:51},
+      {js:'app-settings.js?v=587',w:72},{js:'app-sync.js?v=587',w:17},
+      {js:'app-memo.js?v=587',w:37},{js:'app-update.js?v=587',w:4},
+      {js:'app-todo.js?v=587',w:99},{js:'app-home.js?v=587',w:8},
+      {js:'app-money.js?v=587',w:19},{js:'app-init.js?v=587',w:2},
+      {js:'app-bgm.js?v=587',w:57},
+      {js:'app-sc2000.js?v=587',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     function render(){ if(fill) fill.style.width=pct+'%'; if(pctEl) pctEl.textContent=pct+'%';
@@ -331,19 +330,10 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
        retries. It now retries with backoff and a fresh URL up
        to 10 times, clearing any half-built canvas between
        attempts, and only then shows ERROR. */
-    function worldPlaceholder(){
-      var wrap=document.getElementById('hvRoomTap');
-      if(!wrap||window.HVWorld) return;
-      if(!document.getElementById('hvWorldLoading')){
-        var d=document.createElement('div');
-        d.id='hvWorldLoading'; d.textContent='Loading...';
-        wrap.appendChild(d);
-      }
-    }
     function worldArrived(){
-      var d=document.getElementById('hvWorldLoading');
-      if(d) try{ d.remove(); }catch(e){}
-      set(94); maybe();
+      /* bundle executed and HVWorld exists; first stable
+         frames (watchWorld) are the remaining real work */
+      set(88); maybe();
     }
     /* v5.83 (Shoma 13:02 video: stuck at 90%): 90% means the
        essential scripts are done and only the 5.1MB world
@@ -382,7 +372,12 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
           if(err){ try{ sc.remove(); }catch(e){} reject(err); }
           else resolve();
         }
-        sc.src='hv-world.js'+(retry?('?r='+retry+'_'+Date.now()):'');
+        /* v5.87: bundle changed (insect merge fix), so its
+           URL carries this release -- a stable URL would
+           serve the broken cached bundle first on every
+           device. Releases that do not touch the bundle
+           keep the previous URL and its cache. */
+        sc.src='hv-world.js?v=587'+(retry?('&r='+retry+'_'+Date.now()):'');
         sc.async=true;
         sc.onload=function(){
           if(window.HVWorld) done(null);
@@ -393,11 +388,16 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       });
     }
     function startWorldLoad(){
-      if(window.HVWorld){ worldArrived(); return; }
-      worldPlaceholder();
+      worldWanted=true;
+      if(window.HVWorld){
+        if(window.HVWorld.setActive) HVWorld.setActive(true);
+        worldArrived(); return;
+      }
+      set(60); /* world bundle load/execute is the long pole */
       if(worldStarted) return;
       worldStarted=true;
       (function attempt(){
+        if(!worldWanted){ worldStarted=false; return; }
         if(window.HVWorld){ worldStarted=false; worldArrived(); return; }
         if(worldTries>0){
           document.querySelectorAll('#hvWorldCanvas').forEach(function(c){
@@ -405,26 +405,35 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
           });
         }
         loadWorldScript(worldTries).then(function(){
-          worldStarted=false; worldTries=0; worldArrived();
+          worldStarted=false; worldTries=0;
+          if(!worldWanted&&window.HVWorld&&HVWorld.setActive)
+            HVWorld.setActive(false);
+          worldArrived();
         }).catch(function(){
           worldTries++;
-          /* retry forever with capped backoff; every attempt
-             settles via timeout, so this can never latch */
+          if(worldTries>=8){
+            worldStarted=false;
+            if(loading) fail();
+            return;
+          }
           setTimeout(attempt,Math.min(15000,700*Math.pow(2,Math.min(worldTries,5))));
         });
       })();
     }
-    /* v5.82: essential scripts run ONCE, in order, behind the
-       home screen (started at idle), so settings can open with
-       no loading screen and START only waits for the world.
-       One shared promise: background, START and settings can
-       never execute a stage twice. */
+    /* v5.87 (Shoma 13:32: loading finishes instantly, then
+       Loading inside the world -- the Loading screen means
+       nothing): essential scripts no longer EXECUTE behind
+       the title screen. They are download-prefetched only;
+       execution happens after START (or when settings is
+       opened), in order, once, behind one shared promise.
+       Progress is real work: essentials 0-55, world bundle
+       load/execute 60-88, first stable frames 98, entry 100. */
     function ensureEssential(){
       if(scripts) return Promise.resolve(true);
       if(essentialPromise) return essentialPromise;
       essentialPromise=(function loop(){
         if(stageIndex>=STAGES.length){
-          scripts=true; set(90);
+          scripts=true; set(55);
           if(settingsPending){ settingsPending=false; openSettingsOverlay(); }
           maybe();
           return Promise.resolve(true);
@@ -432,7 +441,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
         var stage=STAGES[stageIndex];
         return loadStageRetry(stage,false,6).then(function(){
           doneWeight+=stage.w; stageIndex++;
-          set(Math.min(90,Math.round(doneWeight/TOTAL*90)));
+          set(Math.min(55,Math.round(doneWeight/TOTAL*55)));
           return new Promise(function(r){ setTimeout(r,0); }).then(loop);
         });
       })();
@@ -450,16 +459,15 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       if(sp){ sp.classList.remove('wait','home','loading'); sp.classList.add('hide');
         sp.setAttribute('aria-hidden','true');
         setTimeout(function(){ try{ sp.remove(); }catch(e){} },560); }
+      if(window.HVWorld&&HVWorld.setActive) HVWorld.setActive(true);
       if(window.__damplowWarmLazy) __damplowWarmLazy();
     }
     function maybe(){
-      /* v5.83: entry requires essential scripts + settled
-         update check only. The world bundle must never hold
-         the Loading screen hostage (13:02 stuck-at-90% video);
-         it keeps loading behind the entered app and its frame
-         shows a Loading placeholder until the canvas lands,
-         so there is no grey empty world either. */
-      if(done||entered||!scripts||!update||essentialError||!loading) return;
+      /* v5.87: entry requires essentials + update check +
+         the world actually rendering (watchWorld stable
+         frames). Loading happens ON the Loading screen;
+         there is no Loading text inside the world frame. */
+      if(done||entered||!scripts||!update||!world||essentialError||!loading) return;
       set(100);
       setTimeout(function(){
         if(done||entered||essentialError||!loading) return;
@@ -547,7 +555,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
           if(gen!==generation||!loading||entered) return;
           if(!scripts) ensureEssential().catch(function(){ if(loading) fail(); });
           if(!window.HVWorld&&!worldStarted) startWorldLoad();
-          if(scripts&&!update){ update=true; }
+          if(scripts&&world&&!update){ update=true; }
           maybe();
           if(n<12) watchdog(n+1);
         },8000);
@@ -559,7 +567,9 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
     if(settingsBtn) settingsBtn.addEventListener('click',function(){ openSettings(); });
     if(cancelBtn) cancelBtn.addEventListener('click',function(){
       if(entered||!loading) return;
-      generation++; /* essential/world keep warming behind home */
+      generation++;
+      worldWanted=false;
+      if(window.HVWorld&&HVWorld.setActive) HVWorld.setActive(false);
       showHome();
     });
     /* v5.82 (Shoma 12:53): reload must make progress, not drop
@@ -570,35 +580,44 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       location.reload();
     };
     (function watchWorld(){
-      var frames=0,last=0;
-      function tick(t){
+      var baseFrames=null;
+      function tick(){
         if(world) return;
         var cv=document.getElementById('hvWorldCanvas');
-        /* v5.82: do not require on-screen size. If settings was
-           opened first the home view is inactive and clientWidth
-           is 0, which used to trap the boot at 90%. The canvas
-           buffer + HVWorld is enough; ResizeObserver in the
-           world sizes it when home is shown. */
         var ready=!!(window.HVWorld&&cv&&cv.width>40&&cv.height>40);
-        if(!ready){ frames=0; last=t; requestAnimationFrame(tick); return; }
-        if(last&&t-last<=200) frames++; else frames=0;
-        last=t;
-        if(frames>=3){ world=true; worldArrived(); set(98); maybe(); return; }
+        if(!ready){ baseFrames=null; requestAnimationFrame(tick); return; }
+        /* v5.87: count REAL Babylon frames. The old rule
+           (3 rAF ticks each <=200ms apart) reset forever on
+           a slow first render -- shader compile / payload
+           decode -- trapping Loading at 88% even though the
+           world was up. Frame count advancing is the truth. */
+        var fc=(window.HVWorld.getFrameCount)
+          ? HVWorld.getFrameCount() : null;
+        if(fc==null){ world=true; worldArrived(); set(98); maybe(); return; }
+        if(baseFrames==null) baseFrames=fc;
+        if(fc>=baseFrames+3){
+          world=true; worldArrived(); set(98); maybe(); return;
+        }
         requestAnimationFrame(tick);
       }
       requestAnimationFrame(tick);
     })();
-    /* v5.82: behind the title screen, EXECUTE the essential
-       scripts (shared promise, so settings opens instantly and
-       START only waits for the world) and download-only the
-       world bundle. The 14 payload scripts are no longer
-       preloaded here: that download/memory contention behind
-       the title screen is a suspected ERROR 90% contributor,
-       and the world fetches payloads lazily itself. */
+    /* v5.87: behind the title screen, DOWNLOAD-prefetch the
+       essential files only (no execution, no world bundle).
+       Executing essentials behind the title also ran
+       app-init -> showView('home') -> ensureWorld, so the
+       5.1MB world built itself behind the title screen and
+       START had nothing left to load. */
     function prefetch(){
-      ensureEssential().catch(function(){});
-      /* v5.84: no hv-world preload -- it duplicated the 5.1MB
-         bundle in memory next to the real load (Safari crash) */
+      try{
+        STAGES.forEach(function(stage){
+          var l=document.createElement('link');
+          l.rel='prefetch';
+          l.as=stage.css?'style':'script';
+          l.href=stage.css||stage.js;
+          document.head.appendChild(l);
+        });
+      }catch(e){}
       if('serviceWorker' in navigator)
         navigator.serviceWorker.register('sw.js').catch(function(){});
     }
@@ -620,7 +639,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
     return {
       set:set,
       status:function(){ set(null); },
-      scriptsDone:function(){ scripts=true; set(90); maybe(); },
+      scriptsDone:function(){ scripts=true; set(55); maybe(); },
       updateDone:function(){ update=true; maybe(); },
       scriptError:function(){ fail(); },
       fail:fail,

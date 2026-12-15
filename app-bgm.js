@@ -160,12 +160,6 @@
     { id: "long-may-you-burn-instrumental", title: "Long May You Burn", sub: "Instrumental", author: "Papa M",
       source: "vocal separation", license: "none (not stated)",
       file: "damplow-bgm-long-may-you-burn-instrumental.json", cacheKey: "damplow.bgmB64.long-may-you-burn-instrumental" },
-    /* v5.61: 23:35, ~15MB -- first fetch takes a while.
-       v5.76: bytes = exact MP3 size, used to reject a
-       truncated cache/relay copy instead of playing it. */
-    { id: "echoes-instrumental", title: "Echoes", sub: "Instrumental", author: "Pink Floyd",
-      source: "vocal separation", license: "none (not stated)", bytes: 11320050,
-      file: "damplow-bgm-echoes-instrumental.json", cacheKey: "damplow.bgmB64.echoes-instrumental" },
   ];
   /* v5.40: home / non-home zones (Shoma 22:56-23:04). Home choice
      keeps the old key; away has its own. One-time v5.40 placement:
@@ -193,8 +187,21 @@
   try {
     var saved = migrateId(localStorage.getItem(LS_TRACK));
     if (saved && validId(saved)) { homeId = saved; localStorage.setItem(LS_TRACK, saved); }
+    else if (saved) localStorage.setItem(LS_TRACK, homeId);
     var savedAway = migrateId(localStorage.getItem(LS_TRACK_AWAY));
     if (savedAway && validId(savedAway)) { awayId = savedAway; localStorage.setItem(LS_TRACK_AWAY, savedAway); }
+    else if (savedAway) localStorage.setItem(LS_TRACK_AWAY, awayId);
+    /* v5.87 (Shoma 13:38: erase a removed track without a
+       trace): purge cached data for any track no longer in
+       the list -- old localStorage base64 copies here, and
+       Cache Storage entries in purgeStaleTrackCache below.
+       Generic on purpose: no removed track is named. */
+    var liveCacheKeys = {};
+    TRACKS.forEach(function (t) { if (t.cacheKey) liveCacheKeys[t.cacheKey] = 1; });
+    Object.keys(localStorage).forEach(function (k) {
+      if ((k.indexOf("damplow.bgmB64.") === 0 || k === "damplow.bgmTwinB64") &&
+          !liveCacheKeys[k]) localStorage.removeItem(k);
+    });
     if (!localStorage.getItem("damplow.bgmV540")) {
       homeId = "pink-panther-theme"; awayId = "linda-scott-star";
       localStorage.setItem(LS_TRACK, homeId);
@@ -254,7 +261,6 @@
     "where-is-my-mind-instrumental": "https://lh3.googleusercontent.com/d/1AhBMBAGf_ru2gq9Vh7zEdMObEKPeeduT=w72",
     "bathroom-girl-instrumental": "https://lh3.googleusercontent.com/d/1XXzzhLiIn9nTPshtvfHodgJH4dG2n3pq=w72",
     "long-may-you-burn-instrumental": "https://lh3.googleusercontent.com/d/1TfRkyaTJNjMucJgfDdlZDVd1xBPAPPyX=w72",
-    "echoes-instrumental": "https://lh3.googleusercontent.com/d/1j21Kuxi7B7mIRIXDt5Qci2K6XVA8NBRG=w72",
   };
   function jacketOf(t) { return JACKETS[t.id] || ""; }
   function trackOf(id) {
@@ -597,16 +603,10 @@
 
   /* ---------- track loading ---------- */
   function b64ToBlob(b64) {
-    /* v5.76 (Shoma 2026-12-15 11:16: Echoes sound is buggy).
-       The file itself is intact (Drive MD5 matches the local
-       original, full decode clean) -- Echoes is simply the
-       only track big enough to break the old path: 15MB of
-       base64 was concatenated into a data: URL and fetched,
-       so several 11-15MB copies existed at once on top of the
-       3D world, and a truncated copy was played as-is.
-       Decode in 1M-char slices (multiple of 4), yielding
+    /* Decode in 1M-char slices (multiple of 4), yielding
        between slices, no data: URL, no whole-file binary
-       string. */
+       string -- a multi-MB base64 track must never exist
+       in several full copies at once next to the 3D world. */
     return new Promise(function (resolve, reject) {
       var parts = [], i = 0, SLICE = 1048576;
       (function step() {
@@ -654,6 +654,21 @@
      refusal is not a load failure, and a tap plays the
      element synchronously inside the gesture. */
   var BGM_CACHE = "damplow-bgm-v1";
+  /* v5.87: delete Cache Storage entries for tracks no
+     longer in the list (removed track, no trace left). */
+  (function purgeStaleTrackCache() {
+    if (!window.caches) return;
+    var liveFiles = {};
+    TRACKS.forEach(function (t) { if (t.file) liveFiles[t.file] = 1; });
+    caches.open(BGM_CACHE).then(function (c) {
+      return c.keys().then(function (reqs) {
+        return Promise.all(reqs.map(function (r) {
+          var base = new URL(r.url).pathname.split("/").pop();
+          return liveFiles[base] ? null : c.delete(r);
+        }));
+      });
+    }).catch(function () {});
+  })();
   function cacheGetTrack(track) {
     if (!window.caches) return Promise.resolve(null);
     return caches.open(BGM_CACHE).then(function (c) {
@@ -724,7 +739,7 @@
         return URL.createObjectURL(blob);
       });
     }).catch(function (e) {
-      /* v5.76: one retry -- a 15MB relay response is the one
+      /* One retry -- a large relay response is the one
          most likely to arrive truncated. */
       if (attempt < 1) return loadRelayTrackUncached(track, attempt + 1);
       throw e;
@@ -739,10 +754,9 @@
     p.promise = (track.file ? loadRelayTrack(track) : loadDanube()).then(function (url) {
       var a = new Audio(url);
       a.loop = true; a.volume = 0;
-      /* v5.86: long tracks (Echoes 23min) stream through
-         the media element; preload="auto" invited iOS to
-         buffer/decode far ahead. Metadata only for big
-         files -- playback itself is unchanged. */
+      /* Long tracks stream through the media element;
+         preload="auto" invited iOS to buffer/decode far
+         ahead. Metadata only for big files. */
       a.preload = (track.bytes && track.bytes > 8000000)
         ? "metadata" : "auto";
       p.audio = a; p.promise = null; p.url = url;
