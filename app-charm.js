@@ -3763,48 +3763,92 @@ function renderCharmCulture(){
 let actressUnlocked = false;
 let actressLockMode = 'open'; /* open | set | change */
 let actressLockErr = '';
+let actressLockPin = '';
+let actressLockStep = 0; /* set/change: 0=first entry, 1=confirm; change step0=current */
+let actressLockTmp = '';
+let actressLockText = false; /* fallback text entry for non-numeric passwords */
 function actressLockHash(){ try{ return localStorage.getItem('zukan.actresslock.v1') || ''; }catch(e){ return ''; } }
 async function actressHashPw(pw){
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('damplow-lock:' + pw));
   return Array.from(new Uint8Array(buf)).map(b=> b.toString(16).padStart(2, '0')).join('');
 }
+function actressLockReset(mode){ actressLockMode = mode; actressLockErr = ''; actressLockPin = ''; actressLockStep = 0; actressLockTmp = ''; actressLockText = false; renderHumor(); }
+function actressLockKey(k){
+  if(k === 'del') actressLockPin = actressLockPin.slice(0, -1);
+  else if(actressLockPin.length < 12) actressLockPin += k;
+  actressLockErr = '';
+  renderHumor();
+  if(actressLockPin.length >= 4) actressLockTryOpen();
+}
+async function actressLockTryOpen(){
+  const has = !!actressLockHash();
+  if(!has || actressLockMode !== 'open' || actressLockText) return;
+  if(await actressHashPw(actressLockPin) === actressLockHash()){
+    actressUnlocked = true; actressLockPin = ''; actressLockErr = ''; renderHumor();
+  }
+}
 function actressLockHTML(){
   const has = !!actressLockHash();
   const mode = has? actressLockMode: 'set';
-  const title = mode === 'set'? 'パスワードを設定': (mode === 'change'? 'パスワードを変更': 'パスワードを入力');
-  let fields = '';
-  if(mode === 'change') fields += '<input id="actlock-cur" type="password" placeholder="今のパスワード" autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:16px;margin-bottom:10px">';
-  fields += '<input id="actlock-pw" type="password" placeholder="' + (mode === 'open'? 'パスワード': '新しいパスワード') + '" autocomplete="' + (mode === 'open'? 'current-password': 'new-password') + '" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:16px;margin-bottom:10px">';
-  if(mode !== 'open') fields += '<input id="actlock-pw2" type="password" placeholder="もう一度入力" autocomplete="new-password" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:16px;margin-bottom:10px">';
-  return '<div style="max-width:320px;margin:64px auto 0;text-align:center;padding:0 16px">'
+  let title = 'パスワードを入力';
+  if(mode === 'set') title = actressLockStep === 0? 'パスワードを設定（数字4桁以上）': 'もう一度入力';
+  if(mode === 'change') title = actressLockStep === 0? '今のパスワード': (actressLockStep === 1? '新しいパスワード（数字4桁以上）': 'もう一度入力');
+  let body = '';
+  if(actressLockText){
+    body = '<input id="actlock-pw" type="password" placeholder="パスワード" autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:16px;margin-bottom:10px">'
+      + '<button onclick="actressLockSubmitText()" style="width:100%;padding:13px;border-radius:999px;border:none;background:var(--accent);color:#1a1408;font-size:15px;font-weight:700;cursor:pointer">開く</button>'
+      + '<button onclick="actressLockText=false;actressLockErr=\'\';renderHumor()" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">テンキーに戻る</button>';
+  } else {
+    const dots = actressLockPin? '●'.repeat(actressLockPin.length): '<span style="color:var(--muted)">○○○○</span>';
+    let pad = '<div style="display:grid;grid-template-columns:repeat(3,72px);gap:12px;justify-content:center;margin:6px 0 14px">';
+    ['1','2','3','4','5','6','7','8','9','','0','del'].forEach(k=>{
+      if(k === ''){ pad += '<span></span>'; return; }
+      pad += '<button onclick="actressLockKey(\'' + k + '\')" style="height:72px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:' + (k === 'del'? '20': '26') + 'px;cursor:pointer;-webkit-touch-callout:none;user-select:none">' + (k === 'del'? '⌫': k) + '</button>';
+    });
+    pad += '</div>';
+    body = '<div style="font-size:20px;letter-spacing:6px;min-height:28px;margin-bottom:10px">' + dots + '</div>'
+      + pad
+      + (mode === 'open'
+        ? '<button onclick="actressLockSubmit()" style="width:100%;padding:13px;border-radius:999px;border:none;background:var(--accent);color:#1a1408;font-size:15px;font-weight:700;cursor:pointer">開く</button>'
+        : '<button onclick="actressLockSubmit()" style="width:100%;padding:13px;border-radius:999px;border:none;background:var(--accent);color:#1a1408;font-size:15px;font-weight:700;cursor:pointer">' + ((mode === 'set' && actressLockStep === 0) || (mode === 'change' && actressLockStep < 2)? '次へ': '設定する') + '</button>');
+  }
+  return '<div style="max-width:320px;margin:48px auto 0;text-align:center;padding:0 16px">'
     + '<div style="font-size:44px;line-height:1;margin-bottom:14px">\u{1F512}</div>'
     + '<div style="font-size:16px;margin-bottom:18px">' + title + '</div>'
-    + fields
-    + (actressLockErr? '<div style="color:#e06c5c;font-size:13px;margin-bottom:10px">' + actressLockErr + '</div>': '')
-    + '<button onclick="actressLockSubmit()" style="width:100%;padding:13px;border-radius:999px;border:none;background:var(--accent);color:#1a1408;font-size:15px;font-weight:700;cursor:pointer">' + (mode === 'open'? '開く': '設定する') + '</button>'
-    + (has && mode === 'open'? '<button onclick="actressLockMode=\'change\';actressLockErr=\'\';renderHumor()" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">パスワードを変更</button>': '')
-    + (mode === 'change'? '<button onclick="actressLockMode=\'open\';actressLockErr=\'\';renderHumor()" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">戻る</button>': '')
+    + body
+    + (actressLockErr? '<div style="color:#e06c5c;font-size:13px;margin-top:12px">' + actressLockErr + '</div>': '')
+    + (has && mode === 'open' && !actressLockText? '<div><button onclick="actressLockReset(\'change\')" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">パスワードを変更</button>'
+      + '<button onclick="actressLockText=true;actressLockErr=\'\';renderHumor()" style="margin-top:16px;margin-left:18px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">文字で入力</button></div>': '')
+    + (mode === 'change'? '<div><button onclick="actressLockReset(\'open\')" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">戻る</button></div>': '')
     + '</div>';
+}
+async function actressLockSubmitText(){
+  const pw = ($('actlock-pw') || {}).value || '';
+  if(await actressHashPw(pw) === actressLockHash()){ actressUnlocked = true; actressLockErr = ''; actressLockText = false; renderHumor(); }
+  else { actressLockErr = 'パスワードが違うよ'; renderHumor(); }
 }
 async function actressLockSubmit(){
   const has = !!actressLockHash();
   const mode = has? actressLockMode: 'set';
-  const pw = ($('actlock-pw') || {}).value || '';
+  const pin = actressLockPin;
   if(mode === 'open'){
-    if(!pw){ actressLockErr = 'パスワードを入れてね'; renderHumor(); return; }
-    if(await actressHashPw(pw) === actressLockHash()){ actressUnlocked = true; actressLockErr = ''; renderHumor(); }
-    else { actressLockErr = 'パスワードが違うよ'; renderHumor(); }
+    if(!pin){ actressLockErr = 'パスワードを入れてね'; renderHumor(); return; }
+    if(await actressHashPw(pin) === actressLockHash()){ actressUnlocked = true; actressLockPin = ''; actressLockErr = ''; renderHumor(); }
+    else { actressLockErr = 'パスワードが違うよ'; actressLockPin = ''; renderHumor(); }
     return;
   }
-  if(mode === 'change'){
-    const cur = ($('actlock-cur') || {}).value || '';
-    if(await actressHashPw(cur) !== actressLockHash()){ actressLockErr = '今のパスワードが違うよ'; renderHumor(); return; }
+  if(mode === 'change' && actressLockStep === 0){
+    if(await actressHashPw(pin) !== actressLockHash()){ actressLockErr = '今のパスワードが違うよ'; actressLockPin = ''; renderHumor(); return; }
+    actressLockStep = 1; actressLockPin = ''; actressLockErr = ''; renderHumor(); return;
   }
-  const pw2 = ($('actlock-pw2') || {}).value || '';
-  if(pw.length < 4){ actressLockErr = '4文字以上にしてね'; renderHumor(); return; }
-  if(pw !== pw2){ actressLockErr = '2回の入力が合ってないよ'; renderHumor(); return; }
-  try{ localStorage.setItem('zukan.actresslock.v1', await actressHashPw(pw)); }catch(e){}
-  actressUnlocked = true; actressLockMode = 'open'; actressLockErr = '';
+  const firstStep = (mode === 'set' && actressLockStep === 0) || (mode === 'change' && actressLockStep === 1);
+  if(firstStep){
+    if(pin.length < 4){ actressLockErr = '4桁以上にしてね'; renderHumor(); return; }
+    actressLockTmp = pin; actressLockStep += 1; actressLockPin = ''; actressLockErr = ''; renderHumor(); return;
+  }
+  if(pin !== actressLockTmp){ actressLockErr = '2回の入力が合ってないよ'; actressLockPin = ''; renderHumor(); return; }
+  try{ localStorage.setItem('zukan.actresslock.v1', await actressHashPw(pin)); }catch(e){}
+  actressUnlocked = true; actressLockMode = 'open'; actressLockPin = ''; actressLockStep = 0; actressLockTmp = ''; actressLockErr = '';
   renderHumor();
 }
 
