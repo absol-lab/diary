@@ -3157,6 +3157,54 @@ function gzMeshMeta(){
       startF=new Float32Array(f.length),
       baseV=new Float32Array(v.length/3);
   function rowStart(cx){return gzFinRowStart(cx);}
+  /* v6.47 (Shoma 2026-12-15 21:51): the pop slid the
+     plates vertically instead of pushing them out along
+     the way they grow. The old draw code scaled only the
+     height above a centreline back-surface table, so the
+     tip travelled straight up (and side plates whose tips
+     sat below that table barely moved at all -- the plate
+     sheared). Measure each plate's own growth direction
+     here -- root centroid (lowest fifth) to tip centroid
+     (top sixth); back plates run about (-0.45, +-0.25,
+     0.87), tail plates (-0.25, 0, 0.97) -- plus a weight
+     that is 0 at the buried root and 1 at the tip, so the
+     draw code can extend the plate outward along its own
+     axis with the root planted in the back. */
+  var tipZ={},plates={};
+  for(var vi3=vr[0];vi3<vr[1];vi3++){
+   var r3=find(vi3);
+   if(tipZ[r3]===undefined||v[vi3*3+2]>tipZ[r3])
+    tipZ[r3]=v[vi3*3+2];
+   (plates[r3]=plates[r3]||[]).push(vi3);
+  }
+  var dirV=new Float32Array(v.length),
+      wgtV=new Float32Array(v.length/3),
+      amtV=new Float32Array(v.length/3),
+      rootV=new Float32Array(v.length/3*2);
+  for(var pk in plates){
+   var pl=plates[pk],ph2=Math.max(0.05,tipZ[pk]-rootZ[pk]),
+       rc=[0,0,0],rn=0,tc=[0,0,0],tn=0;
+   for(var pj=0;pj<pl.length;pj++){
+    var pv=pl[pj],pz=v[pv*3+2];
+    if(pz<rootZ[pk]+0.20*ph2){
+     rc[0]+=v[pv*3];rc[1]+=v[pv*3+1];rc[2]+=pz;rn++;}
+    if(pz>tipZ[pk]-0.16*ph2){
+     tc[0]+=v[pv*3];tc[1]+=v[pv*3+1];tc[2]+=pz;tn++;}
+   }
+   var dx=tc[0]/tn-rc[0]/rn,dy=tc[1]/tn-rc[1]/rn,
+       dz=tc[2]/tn-rc[2]/rn,dl=Math.hypot(dx,dy,dz);
+   if(!(dl>0.03)){dx=-0.30;dy=0;dz=0.95;dl=1;}
+   dx/=dl;dy/=dl;dz/=dl;
+   for(var pj2=0;pj2<pl.length;pj2++){
+    var pv2=pl[pj2],
+        tt=Math.max(0,Math.min(1,
+         (v[pv2*3+2]-rootZ[pk])/ph2));
+    dirV[pv2*3]=dx;dirV[pv2*3+1]=dy;dirV[pv2*3+2]=dz;
+    wgtV[pv2]=Math.pow(tt,1.35);
+    amtV[pv2]=ph2;
+    rootV[pv2*2]=rc[0]/rn;rootV[pv2*2+1]=rc[2]/rn;
+   }
+  }
   for(var vi2=vr[0];vi2<vr[1];vi2++){
    var r2=find(vi2);
    startV[vi2]=rowStart(sum[r2]/cnt[r2]);
@@ -3166,6 +3214,10 @@ function gzMeshMeta(){
   GZ_MESH_META.body.finStartV=startV;
   GZ_MESH_META.body.finStartF=startF;
   GZ_MESH_META.body.finBaseV=baseV;
+  GZ_MESH_META.body.finDirV=dirV;
+  GZ_MESH_META.body.finWgtV=wgtV;
+  GZ_MESH_META.body.finAmtV=amtV;
+  GZ_MESH_META.body.finRootV=rootV;
  })();
  return GZ_MESH_META;
 }
@@ -4801,25 +4853,40 @@ function gzDrawBody(beamFn){
     y+=(headPose.swayY||0)*fw*0.8;
     z+=(headPose.lift||0)*fw*0.8;
     if(gi===6){ /* dorsal plates pop out of the back */
-     /* v6.41 (Shoma 21:19): the pop looked wrong. Plate
-        roots are buried deep below the back (root z 0.68
-        against a back top of 1.31 at x -0.6), and the
-        old code scaled the whole plate about that buried
-        root, so a popped plate shot up by ~0.6 and its
-        buried part emerged -- plates leapt out of the
-        back with gaps between rows. Now only the part
-        above the measured back surface grows, gently
-        (0.94 sunk -> 1.24 popped), the buried root never
-        moves, and there is no backward slide. */
+     /* v6.47 (Shoma 21:51): the plates slid vertically
+        instead of being pushed out along the way they
+        grow. The v6.41 code scaled only the height above
+        a centreline surface table, so every tip travelled
+        straight up and the plate sheared; side plates
+        below that table did not move at all. Now each
+        plate extends along its own measured root->tip
+        direction (gzMeshMeta finDirV): back plates push
+        up-and-back-and-out, tail plates up-and-back, the
+        buried root (weight 0) stays planted in the back
+        and the tip travels furthest. Rest sits a little
+        sunk along the same axis, popped stands out along
+        it; the gachan slams it back past rest. The tail
+        lean toward perpendicular is a rotation about the
+        plate's own root, applied to the plate and to its
+        growth direction alike. */
      var st2=finStateForStart(meta.body.finStartV[vi]),
-         surfZ=gzInterp(DORSAL_BASE,x)-Math.abs(y)*0.35,
-         h=z-surfZ;
-     if(h>0){
-      var hh2=h*(0.97+0.10*st2[0]), /* v6.43: calmer still */
-          tilt=gzInterp(TAIL_FIN_TILT,x);
-      z=surfZ+hh2*Math.cos(tilt);
-      x+=hh2*Math.sin(tilt);
+         tilt=gzInterp(TAIL_FIN_TILT,x),
+         fdx=meta.body.finDirV[vi*3],
+         fdy=meta.body.finDirV[vi*3+1],
+         fdz=meta.body.finDirV[vi*3+2];
+     if(tilt){
+      var tc2=Math.cos(tilt),ts2=Math.sin(tilt),
+          rx0=meta.body.finRootV[vi*2],
+          rz0=meta.body.finRootV[vi*2+1],
+          rdx=x-rx0,rdz=z-rz0;
+      x=rx0+rdx*tc2+rdz*ts2;
+      z=rz0-rdx*ts2+rdz*tc2;
+      var ndx=fdx*tc2+fdz*ts2;
+      fdz=-fdx*ts2+fdz*tc2;fdx=ndx;
      }
+     var push=(st2[0]*0.30-0.06)*meta.body.finAmtV[vi]
+      *meta.body.finWgtV[vi];
+     x+=fdx*push;y+=fdy*push;z+=fdz*push;
     }
    }
    /* v6.42: shoulders and the plates behind the head ride
