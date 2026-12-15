@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="6.02">
+<meta name="app-version" content="6.03">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -157,6 +157,7 @@
 #splash.home #bootStart{background:#c0c0c0;color:#111}
 /* v5.83 (Shoma 13:04): home-screen settings opens IN PLACE,
    over the title screen -- it does not enter the app/world. */
+body.boot-settings-open #pillnav,body.boot-settings-open #fab{display:none!important}
 body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:10001;
   display:block!important;overflow-y:auto;-webkit-overflow-scrolling:touch;
   background:#008080;padding:calc(84px + env(safe-area-inset-top,0px)) 10px calc(18px + env(safe-area-inset-bottom,0px))}
@@ -224,14 +225,14 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false;
     var STAGES=[
-      {css:'app.css?v=602',w:195},{css:'ui.css?v=602',w:192},
-      {js:'app-core.js?v=602',w:33},{js:'app-diary.js?v=602',w:51},
-      {js:'app-settings.js?v=602',w:72},{js:'app-sync.js?v=602',w:17},
-      {js:'app-memo.js?v=602',w:37},{js:'app-update.js?v=602',w:4},
-      {js:'app-todo.js?v=602',w:99},{js:'app-home.js?v=602',w:8},
-      {js:'app-money.js?v=602',w:19},{js:'app-init.js?v=602',w:2},
-      {js:'app-bgm.js?v=602',w:57},
-      {js:'app-sc2000.js?v=602',w:30}
+      {css:'app.css?v=603',w:195},{css:'ui.css?v=603',w:192},
+      {js:'app-core.js?v=603',w:33},{js:'app-diary.js?v=603',w:51},
+      {js:'app-settings.js?v=603',w:72},{js:'app-sync.js?v=603',w:17},
+      {js:'app-memo.js?v=603',w:37},{js:'app-update.js?v=603',w:4},
+      {js:'app-todo.js?v=603',w:99},{js:'app-home.js?v=603',w:8},
+      {js:'app-money.js?v=603',w:19},{js:'app-init.js?v=603',w:2},
+      {js:'app-bgm.js?v=603',w:57},
+      {js:'app-sc2000.js?v=603',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     function render(){ if(fill) fill.style.width=pct+'%'; if(pctEl) pctEl.textContent=pct+'%';

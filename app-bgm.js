@@ -306,7 +306,7 @@
     'font-family:inherit;font-size:12px;line-height:1;background:#c0c0c0;color:#000;cursor:pointer;' +
     'border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080">×</button></div>' +
     '<div style="padding:4px 4px 0"><input id="hvBgmSearch" type="search" placeholder="曲名・アーティストで検索" ' +
-    'autocomplete="off" style="width:100%;box-sizing:border-box;padding:6px 8px;font-family:inherit;font-size:15px;' +
+    'autocomplete="off" style="width:100%;box-sizing:border-box;padding:6px 8px;font-family:inherit;font-size:16px;' +
     'background:#fff;color:#000;border:1px solid;border-color:#808080 #fff #fff #808080;' +
     'box-shadow:inset 1px 1px 0 #000;outline:none"></div>' +
     '<div id="hvBgmList" style="padding:4px"></div>' +

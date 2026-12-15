@@ -169,13 +169,19 @@ function bgmListHTML(){
   h+='<button class="srow" onclick="bgmStop(\''+zoneName+'\')"><span class="lb">止める</span></button>';
   return h;
 }
+/* v6.03 (Shoma 2026-12-15 15:54, iPhone 12): the track list
+   ran the full page height and pushed through under the tab
+   bar, which floated mid-screen. The list is now its own
+   bounded scroll region that ends above the tab bar, and the
+   search field is 16px so iOS does not auto-zoom the page
+   (which also displaces fixed bars). */
 function bgmPanelHTML(){
   if(!window.HVBGM) return '<div class="setbox"><div class="note">音楽の読み込みが終わってから開いてほしい。</div></div>';
   bgmSearchQuery='';
   return '<div class="setbox">'+
     '<input type="search" placeholder="曲名・アーティストで検索" autocomplete="off" oninput="bgmSearchInput(this)" '+
-    'style="width:100%;box-sizing:border-box;margin-top:10px;padding:8px;font-family:inherit;font-size:15px;background:#fff;color:#000;border:1px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px 0 #000;outline:none">'+
-    '<div id="bgmListWrap">'+bgmListHTML()+'</div>'+
+    'style="width:100%;box-sizing:border-box;margin-top:10px;padding:8px;font-family:inherit;font-size:16px;background:#fff;color:#000;border:1px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px 0 #000;outline:none">'+
+    '<div id="bgmListWrap" style="max-height:calc(100dvh - 262px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));min-height:min(160px,40dvh);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box">'+bgmListHTML()+'</div>'+
     '</div>';
 }
 function openSettingsPanel(name){ settingsPanel=name; renderSettingsPanel(); window.scrollTo(0,0); }
