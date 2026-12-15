@@ -1255,10 +1255,10 @@ function gzPhysics(dt){
      fraction of a second at 60fps, so no great cloud formed.
      Now the stem keeps rising for seconds and the cap spreads
      slowly over the town. */
-  if(p.kind==="cap"){p.vz*=Math.exp(-0.32*dt);p.r+=dt*0.72;}
-  else if(p.kind==="stem"){p.vz*=Math.exp(-0.16*dt);p.r+=dt*0.52;}
-  else if(p.kind==="ball"){p.vz*=Math.exp(-0.75*dt);p.r+=dt*4.4;}
-  else if(p.kind==="ring"){p.r+=dt*7.2;}
+  if(p.kind==="cap"){p.vz*=Math.exp(-0.32*dt);p.r+=dt*0.07;}
+  else if(p.kind==="stem"){p.vz*=Math.exp(-0.28*dt);p.r+=dt*0.05;}
+  else if(p.kind==="ball"){p.vz*=Math.exp(-0.75*dt);p.r+=dt*1.6;}
+  else if(p.kind==="ring"){p.r+=dt*3.2;}
   else{p.vz-=55*dt;if(p.z<elevAt(p.x,p.y)+2)p.z=elevAt(p.x,p.y)+2;}
   if(p.life>p.max)gzFire.splice(i,1);}
  for(i=gzPrints.length-1;i>=0;i--){gzPrints[i].life+=dt;
@@ -1313,7 +1313,7 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
   var ang=rnd()*6.28,sp=(0.4+rnd()*1.9)*power;
   gzFire.push({kind:"flame",x:x,y:y,z:elevAt(x,y)+6+rnd()*(big?46:22),
    vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,vz:(26+rnd()*52)*(big?1.55:1),
-   r:(0.30+rnd()*0.46)*(big?2.05:1),life:0,max:1.0+rnd()*1.25});
+   r:(0.30+rnd()*0.46)*(big?1.35:1),life:0,max:1.0+rnd()*1.25});
  }
  if(big){
   /* v5.79/v5.82 (Shoma 12:24, 12:51): where the beam lands,
@@ -1323,25 +1323,30 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
      starting low -- not a pre-stacked column), rises the
      whole time, and only then does the great cap spread and
      hang over the town. */
-  gzFire.push({kind:"ball",x:x,y:y,z:elevAt(x,y)+30,vx:0,vy:0,vz:22,
-   r:1.05,life:0,max:1.25});
-  gzFire.push({kind:"ball",x:x,y:y,z:elevAt(x,y)+16,vx:0,vy:0,vz:13,
-   r:0.75,life:-0.16,max:1.45});
+  /* v5.83 (Shoma 13:06): the mushroom cloud is NOT a
+     screen-wide spread. It rises from the impact point:
+     a narrow stem column climbs straight up from where the
+     beam landed, and only at the top does the cap open --
+     stem and cap clearly readable, like the film. */
+  gzFire.push({kind:"ball",x:x,y:y,z:elevAt(x,y)+22,vx:0,vy:0,vz:16,
+   r:0.70,life:0,max:1.15});
+  gzFire.push({kind:"ball",x:x,y:y,z:elevAt(x,y)+12,vx:0,vy:0,vz:10,
+   r:0.50,life:-0.16,max:1.30});
   gzFire.push({kind:"ring",x:x,y:y,z:elevAt(x,y)+3,vx:0,vy:0,vz:0,
-   r:0.6,life:0,max:1.7});
-  gzFire.push({kind:"ring",x:x,y:y,z:elevAt(x,y)+6,vx:0,vy:0,vz:0,
-   r:0.4,life:-0.28,max:2.0});
-  for(i=0;i<46;i++)
-   gzFire.push({kind:"stem",x:x+(rnd()-0.5)*1.15,y:y+(rnd()-0.5)*1.15,
-    z:elevAt(x,y)+10+rnd()*16,vx:(rnd()-0.5)*0.34,vy:(rnd()-0.5)*0.34,
-    vz:30+rnd()*15,r:0.72+rnd()*0.55,
-    life:-0.25-i*0.085,max:8.6+rnd()*2.4});
-  for(i=0;i<48;i++){
-   var ca=rnd()*6.28,cr=Math.pow(rnd(),0.65)*1.9;
+   r:0.5,life:0,max:1.5});
+  gzFire.push({kind:"ring",x:x,y:y,z:elevAt(x,y)+5,vx:0,vy:0,vz:0,
+   r:0.35,life:-0.28,max:1.8});
+  for(i=0;i<52;i++)
+   gzFire.push({kind:"stem",x:x+(rnd()-0.5)*0.42,y:y+(rnd()-0.5)*0.42,
+    z:elevAt(x,y)+6+rnd()*8,vx:(rnd()-0.5)*0.08,vy:(rnd()-0.5)*0.08,
+    vz:17+rnd()*6,r:0.34+rnd()*0.18,
+    life:-0.20-i*0.075,max:8.6+rnd()*2.4});
+  for(i=0;i<44;i++){
+   var ca=rnd()*6.28,cr=Math.pow(rnd(),0.65)*1.05;
    gzFire.push({kind:"cap",x:x+Math.cos(ca)*cr,y:y+Math.sin(ca)*cr,
-    z:elevAt(x,y)+118+rnd()*38,vx:Math.cos(ca)*(0.85+rnd()*1.05),
-    vy:Math.sin(ca)*(0.85+rnd()*1.05),vz:5.5+rnd()*6,
-    r:1.15+rnd()*0.95,life:-1.15-rnd()*1.7,max:9.2+rnd()*2.6});
+    z:elevAt(x,y)+96+rnd()*16,vx:Math.cos(ca)*(0.08+rnd()*0.10),
+    vy:Math.sin(ca)*(0.08+rnd()*0.10),vz:2.5+rnd()*2.5,
+    r:0.52+rnd()*0.34,life:-2.3-rnd()*1.5,max:7.6+rnd()*1.8});
   }
  }
  if(gzFire.length>780)gzFire.splice(0,gzFire.length-780);
@@ -1506,13 +1511,19 @@ function gzDrawFire(){
  });
 }
 function gzMouthScreen(){
- /* same projection the body uses, so the beam really
-    leaves his mouth (head local x 1.57, z 1.74) */
+ /* v5.83 (Shoma 13:08 photo: beam came from his eyes):
+    the origin is the MOUTH -- snout front x=1.58, mouth
+    height z=1.58 (upper mouth line 1.70, jaw dropped for
+    the beam), projected exactly like the body P() including
+    roll, not the old eye-height z=1.74. */
  var base=proj(gz.x,gz.y,elevAt(gz.x,gz.y));
  var pf=proj(gz.x+gz.hx,gz.y+gz.hy,elevAt(gz.x,gz.y));
+ var ps=proj(gz.x-gz.hy,gz.y+gz.hx,elevAt(gz.x,gz.y));
  var bob=Math.abs(Math.sin(gz.phase))*0.045-(gz.compress||0)*0.07;
- return [base[0]+(pf[0]-base[0])*1.57,
-         base[1]+(pf[1]-base[1])*1.57-TW()*0.98*(1.74+bob)];
+ var mx=1.63,mz=1.56,my=mz*(gz.roll||0);
+ return [base[0]+(pf[0]-base[0])*mx+(ps[0]-base[0])*my,
+         base[1]+(pf[1]-base[1])*mx+(ps[1]-base[1])*my
+           -TW()*0.98*(mz+bob)];
 }
 function gzDrawBeam(){
  if(gz.act!=="beam")return;
@@ -1699,9 +1710,13 @@ function gzDrawBody(){
  var bob=Math.abs(Math.sin(gz.phase))*0.045-(gz.compress||0)*0.07;
  var viewer=viewMode==="top"?[0.35,0.94]:[0.707,0.707];
  function P(p){
-  var yy=p[1]+p[2]*gz.roll;
-  return [base[0]+fwdS[0]*p[0]+sideS[0]*yy+upS[0]*(p[2]+bob),
-          base[1]+fwdS[1]*p[0]+sideS[1]*yy+upS[1]*(p[2]+bob)];
+  /* v5.83 (Shoma 13:09-13:10): less deformed -- longer
+     body axis, slimmer width, slightly lower stance, closer
+     to the real suit proportions */
+  var px=p[0]*1.10, pz=p[2]*0.96;
+  var yy=p[1]*0.92+pz*gz.roll;
+  return [base[0]+fwdS[0]*px+sideS[0]*yy+upS[0]*(pz+bob),
+          base[1]+fwdS[1]*px+sideS[1]*yy+upS[1]*(pz+bob)];
  }
  function depth(p){
   var wx=hd[0]*p[0]+sd[0]*p[1],wy=hd[1]*p[0]+sd[1]*p[1];
@@ -1782,7 +1797,7 @@ function gzDrawBody(){
      spikes, real thickness, and a paler raised inner plate
      on each face. Every fin differs a little (seeded by its
      place on the back), so the row reads grown, not stamped. */
-  ext=ext||0;z=z+s*0.42*ext;s=s*(1+0.62*ext);
+  ext=ext||0;z=z+s*0.22*ext;s=s*(1+0.28*ext);
   var t=Math.max(0.026,s*0.075),splay=yOff*0.55;
   var seed=x*3.7+yOff*9.1;
   /* normalised Minus One plate outline: [along-body, height],
@@ -1886,13 +1901,13 @@ function gzDrawBody(){
  var jawDrop=(gz.act==="beam"&&gz.actPhase>4.9)?0.34:0.13;
  /* skull profile: throat -> back of head -> crown -> brow ->
     nose dip -> blunt snout -> mouth line -> jaw hinge */
- prism([[0.78,1.66,0.82],[0.76,1.92,0.88],[0.88,2.09,0.92],
-        [1.08,2.16,0.95],[1.28,2.10,0.98],[1.44,2.00,1.0],
-        [1.41,1.93,1.0],[1.56,1.91,0.96],[1.60,1.79,0.94],
-        [1.56,1.70,0.92],[1.28,1.67,0.95],[0.98,1.63,0.9],
-        [0.84,1.60,0.85]],0.215,BODY);
+ prism([[0.79,1.66,0.82],[0.77,1.88,0.88],[0.88,2.03,0.92],
+        [1.05,2.09,0.95],[1.22,2.04,0.98],[1.36,1.95,1.0],
+        [1.33,1.89,1.0],[1.46,1.87,0.96],[1.50,1.77,0.94],
+        [1.46,1.69,0.92],[1.22,1.67,0.95],[0.96,1.63,0.9],
+        [0.84,1.61,0.85]],0.19,BODY);
  /* crown mass so the top is rounded, not a flat slab */
- box(1.02,0,2.09,0.50,0.36,0.20,BODY,{taperTop:0.72,taperFront:0.9});
+ box(1.00,0,2.03,0.44,0.32,0.18,BODY,{taperTop:0.72,taperFront:0.9});
  /* cheeks / jaw muscles */
  [1,-1].forEach(function(side){
   box(1.00,0.20*side,1.79,0.44,0.15,0.36,BODY,{taperFront:0.85});
@@ -1923,17 +1938,17 @@ function gzDrawBody(){
  seg([1.50,0,1.98],[1.30,0,2.09],0.095,0.082,DARK);
  seg([1.36,0,1.96],[1.59,0,1.89],0.068,0.052,DARK);
  /* blunt squared snout, wider than tall */
- box(1.48,0,1.81,0.30,0.37,0.25,BODY,{taperFront:0.88});
+ box(1.40,0,1.79,0.27,0.33,0.23,BODY,{taperFront:0.88});
  /* mouth interior, then the dropped lower jaw as a profile */
  box(1.30,0,1.66-jawDrop*0.45,0.52,0.30,0.10,"#2a2018");
- prism([[0.90,1.67,0.9],[1.46,1.67-jawDrop,0.92],
-        [1.57,1.59-jawDrop,0.88],[1.42,1.50-jawDrop,0.9],
-        [1.04,1.52,0.95],[0.87,1.58,0.9]],0.175,DARK);
+ prism([[0.89,1.67,0.9],[1.37,1.67-jawDrop,0.92],
+        [1.47,1.60-jawDrop,0.88],[1.34,1.52-jawDrop,0.9],
+        [1.01,1.54,0.95],[0.87,1.59,0.9]],0.16,DARK);
  /* fangs: long upper fangs hang OUTSIDE the lower jaw (the
     1954 look), smaller teeth behind them, lower fangs up */
  [1,-1].forEach(function(side){
   /* one pair of large upper fangs; the rest uniform conical */
-  seg([1.50,0.16*side,1.71],[1.52,0.17*side,1.45],0.050,0.006,BELLY);
+  seg([1.42,0.15*side,1.70],[1.44,0.16*side,1.46],0.046,0.006,BELLY);
   [1.38,1.27,1.16,1.05].forEach(function(tx){
    seg([tx,0.18*side,1.70],[tx+0.01,0.19*side,1.58],0.031,0.006,BELLY);
   });
@@ -1946,8 +1961,8 @@ function gzDrawBody(){
     tail row sits higher and larger now that the tail itself
     is slimmer, so every plate stands clear of the tail
     instead of being buried in it (Shoma 12:50). */
- var finLine=[[0.62,1.78,0.46],[0.28,1.82,0.64],[-0.08,1.58,0.72],
-   [-0.44,1.30,0.64],[-0.84,1.02,0.54],[-1.24,0.86,0.46],
+ var finLine=[[0.62,1.70,0.18],[0.28,1.76,0.34],[-0.08,1.56,0.52],
+   [-0.44,1.30,0.62],[-0.84,1.02,0.54],[-1.24,0.86,0.46],
    [-1.64,0.70,0.38],[-2.04,0.62,0.34],[-2.42,0.52,0.28],
    [-2.82,0.40,0.20],[-3.22,0.32,0.15],[-3.62,0.24,0.11],
    [-4.00,0.16,0.08]];
@@ -1965,7 +1980,7 @@ function gzDrawBody(){
     k=Math.min(1,k);
     /* back-out overshoot: it springs out, then settles */
     var c=1.9,u=k-1;
-    ext=Math.max(0,Math.min(1.18,1+(c+1)*u*u*u+c*u*u));
+    ext=Math.max(0,Math.min(1.08,1+(c+1)*u*u*u+c*u*u));
     lit=Math.min(1,k*1.6);
    }
    if(gz.actPhase>=4.9){
@@ -1998,20 +2013,20 @@ function gzDrawBody(){
  /* eye + teeth on the viewer side: the eye is tiny and deep
     under the brow shelf (1954), mostly socket shadow */
  var eyeSide=(sd[0]*viewer[0]+sd[1]*viewer[1])>=0?1:-1;
- var ep=P([1.26,0.23*eyeSide,1.94]);
+ var ep=P([1.20,0.21*eyeSide,1.90]);
  /* 1954 eye: perfectly round, white of the eye showing, a
     large black pupil painted looking DOWN, brow clear of it */
  ctx.fillStyle="rgba(8,10,8,.92)";ctx.beginPath();
- ctx.ellipse(ep[0],ep[1],Math.max(3,TW()*0.082),Math.max(3,TW()*0.082),0,0,7);ctx.fill();
+ ctx.ellipse(ep[0],ep[1],Math.max(2.6,TW()*0.068),Math.max(2.6,TW()*0.068),0,0,7);ctx.fill();
  ctx.fillStyle=(gz.compress>0.3||gz.charge>0.9)?"#cfeaff":"#e9e6da";ctx.beginPath();
- ctx.ellipse(ep[0],ep[1],Math.max(2.4,TW()*0.066),Math.max(2.4,TW()*0.066),0,0,7);ctx.fill();
+ ctx.ellipse(ep[0],ep[1],Math.max(2,TW()*0.054),Math.max(2,TW()*0.054),0,0,7);ctx.fill();
  ctx.fillStyle="#0c0e0c";ctx.beginPath();
  ctx.arc(ep[0]+TW()*0.014,ep[1]+TW()*0.030,Math.max(1.3,TW()*0.036),0,7);ctx.fill();
  ctx.fillStyle="rgba(255,255,255,.9)";ctx.beginPath();
  ctx.arc(ep[0]+TW()*0.004,ep[1]+TW()*0.018,Math.max(0.5,TW()*0.011),0,7);ctx.fill();
  /* mouth line running back from the snout to the jaw hinge */
- var ml1=P([1.57,0.20*eyeSide,1.70]),ml2=P([1.28,0.23*eyeSide,1.68]),
-     ml3=P([0.96,0.24*eyeSide,1.66]);
+ var ml1=P([1.48,0.19*eyeSide,1.69]),ml2=P([1.22,0.21*eyeSide,1.67]),
+     ml3=P([0.94,0.22*eyeSide,1.65]);
  ctx.strokeStyle="rgba(10,12,10,.75)";ctx.lineWidth=Math.max(1,TW()*0.016);
  ctx.beginPath();ctx.moveTo(ml1[0],ml1[1]);ctx.lineTo(ml2[0],ml2[1]);
  ctx.lineTo(ml3[0],ml3[1]);ctx.stroke();
@@ -2397,9 +2412,15 @@ function kaijuDraw(k){
         :Math.abs(Math.sin(k.phase))*0.04;
  var viewer=viewMode==="top"?[0.35,0.94]:[0.707,0.707];
  function P(p){
-  var yy=p[1]+p[2]*(k.roll||0);
-  return [base[0]+fwdS[0]*p[0]+sideS[0]*yy+upS[0]*(p[2]+bob+(k.zOff||0)),
-          base[1]+fwdS[1]*p[0]+sideS[1]*yy+upS[1]*(p[2]+bob+(k.zOff||0))];
+  /* v5.83 (Shoma 13:10): less deformed, closer to the real
+     proportions -- Ghidorah longer/slimmer, Kong less wide,
+     Ultraman a slim tall humanoid */
+  var sc=k.kind==="ghidorah"?[1.08,0.94,1.0]
+        :k.kind==="kong"?[1.06,0.90,0.98]:[0.92,0.82,1.04];
+  var px=p[0]*sc[0], pz=p[2]*sc[2];
+  var yy=p[1]*sc[1]+pz*(k.roll||0);
+  return [base[0]+fwdS[0]*px+sideS[0]*yy+upS[0]*(pz+bob+(k.zOff||0)),
+          base[1]+fwdS[1]*px+sideS[1]*yy+upS[1]*(pz+bob+(k.zOff||0))];
  }
  function depth(p){
   var wx=hd[0]*p[0]+sd[0]*p[1],wy=hd[1]*p[0]+sd[1]*p[1];
@@ -2538,11 +2559,11 @@ function kaijuDraw(k){
    seg([baseN[0]+0.16,baseN[1],baseN[2]-0.05],
        [mid1[0]+0.14,mid1[1],mid1[2]-0.05],0.17,0.13,GBELLY);
    var hx=head[0],hy=head[1],hz=head[2];
-   prism([[hx-0.30,hz-0.16,0.85],[hx-0.28,hz+0.14,0.9],
-          [hx-0.08,hz+0.24,0.95],[hx+0.16,hz+0.18,0.95],
-          [hx+0.42,hz+0.08,0.85],[hx+0.48,hz-0.04,0.8],
-          [hx+0.30,hz-0.14,0.85],[hx-0.05,hz-0.20,0.9]],
-         0.155,hy,GOLD);
+   prism([[hx-0.26,hz-0.14,0.85],[hx-0.24,hz+0.12,0.9],
+          [hx-0.07,hz+0.20,0.95],[hx+0.14,hz+0.15,0.95],
+          [hx+0.36,hz+0.07,0.85],[hx+0.41,hz-0.03,0.8],
+          [hx+0.26,hz-0.12,0.85],[hx-0.04,hz-0.17,0.9]],
+         0.13,hy,GOLD);
    /* two horns sweeping back, small ears, fangs */
    [1,-1].forEach(function(side){
     seg([hx-0.10,hy+0.11*side,hz+0.20],
@@ -2608,11 +2629,11 @@ function kaijuDraw(k){
   });
   /* head: heavy brow, deep-set eyes, broad muzzle, fangs */
   seg([0.55,0,1.95],[0.88,0,2.14],0.40,0.30,FUR);
-  prism([[0.74,1.92,0.9],[0.76,2.28,0.95],[0.96,2.48,1.0],
-         [1.24,2.46,1.05],[1.42,2.32,1.05],[1.58,2.18,1.0],
-         [1.60,1.98,0.97],[1.42,1.86,1.0],[1.00,1.82,0.95],
-         [0.80,1.84,0.9]],0.30,0,FUR);
-  box(1.44,0,2.02,0.40,0.52,0.34,FACE,{taperFront:0.88});
+  prism([[0.76,1.94,0.9],[0.78,2.24,0.95],[0.96,2.42,1.0],
+         [1.20,2.40,1.05],[1.36,2.28,1.05],[1.50,2.15,1.0],
+         [1.52,1.98,0.97],[1.36,1.88,1.0],[1.00,1.84,0.95],
+         [0.82,1.86,0.9]],0.26,0,FUR);
+  box(1.38,0,2.02,0.36,0.46,0.31,FACE,{taperFront:0.88});
   [1,-1].forEach(function(side){
    seg([1.42,0.06*side,2.30],[1.16,0.28*side,2.36],0.10,0.085,FDARK);
    /* round ear at the side of the skull */
@@ -2682,13 +2703,13 @@ function kaijuDraw(k){
   });
   /* head: silver, fin crest swept back, pointed ears */
   seg([0.06,0,2.58],[0.14,0,2.82],0.20,0.17,SIL);
-  prism([[-0.20,2.70,0.85],[-0.22,3.04,0.9],[0.02,3.24,0.95],
-         [0.28,3.22,1.0],[0.44,3.04,1.0],[0.46,2.86,0.95],
-         [0.30,2.70,0.92],[-0.04,2.66,0.9]],0.235,0,SIL);
+  prism([[-0.18,2.72,0.85],[-0.20,3.02,0.9],[0.02,3.20,0.95],
+         [0.25,3.18,1.0],[0.40,3.02,1.0],[0.42,2.86,0.95],
+         [0.27,2.72,0.92],[-0.04,2.68,0.9]],0.20,0,SIL);
   /* the fin */
-  prism([[-0.34,3.02,0.16],[-0.10,3.34,0.16],[0.16,3.40,0.16],
-         [0.34,3.24,0.16],[0.30,3.10,0.16],[-0.05,3.06,0.16]],
-        0.045,0,SDARK);
+  prism([[-0.30,3.02,0.16],[-0.09,3.30,0.16],[0.14,3.35,0.16],
+         [0.30,3.21,0.16],[0.27,3.09,0.16],[-0.05,3.06,0.16]],
+        0.04,0,SDARK);
   [1,-1].forEach(function(side){
    seg([-0.08,0.18*side,2.94],[-0.22,0.34*side,3.06],0.06,0.015,SIL);
   });
