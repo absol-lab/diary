@@ -1,4 +1,4 @@
-// Damplow service worker v6.27.
+// Damplow service worker v6.29.
 // Root fix for slow boots: the old worker changed cache name
 // every release, precached ~15MB of payloads with cache:'reload'
 // on install, then deleted the previous cache -- so every
@@ -10,13 +10,13 @@
 // never cached, so updates are never masked.
 var CACHE = 'damplow-assets-v1';
 var SHELL = [
-  'app.css?v=627','ui.css?v=627','charm.css?v=627',
-  'app-core.js?v=627','app-diary.js?v=627','app-settings.js?v=627',
-  'app-sync.js?v=627','app-memo.js?v=627','app-update.js?v=627',
-  'app-todo.js?v=627','app-home.js?v=627','app-money.js?v=627',
-  'app-init.js?v=627','hv-world.js?v=621','app-bgm.js?v=627',
-  'app-sc2000.js?v=627','app-assets.js?v=627',
-  'app-notifications.js?v=627','city.js?v=627','app-charm.js?v=5527'
+  'app.css?v=629','ui.css?v=629','charm.css?v=629',
+  'app-core.js?v=629','app-diary.js?v=629','app-settings.js?v=629',
+  'app-sync.js?v=629','app-memo.js?v=629','app-update.js?v=629',
+  'app-todo.js?v=629','app-home.js?v=629','app-money.js?v=629',
+  'app-init.js?v=629','hv-world.js?v=621','app-bgm.js?v=629',
+  'app-sc2000.js?v=629','app-assets.js?v=629','app-bgm-tracks.js?v=629',
+  'app-notifications.js?v=629','city.js?v=629','app-charm.js?v=5527'
 ];
 var PAYLOADS = [
   'hv-props-b64.js?v=562','hv-props2-b64.js?v=589',
@@ -86,6 +86,17 @@ self.addEventListener('fetch', function (e) {
   if (!isShell && !isPayload) return; // HTML etc: network, untouched
   e.respondWith((async function () {
     var cache = await caches.open(CACHE);
+    // v6.28 (Shoma 20:11: whole screen unstyled): never
+    // cache -- and never serve from cache -- a shell file
+    // whose content type is not what its name promises.
+    // A deploy-window HTML error page cached under a .css
+    // URL parses to zero rules and the app boots naked;
+    // cache-first would then serve the poison forever.
+    function typeOk(res) {
+      var ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (/\.css$/.test(base)) return ct.indexOf('text/css') >= 0;
+      return ct.indexOf('javascript') >= 0 || ct.indexOf('ecmascript') >= 0;
+    }
     // v5.84 (Safari memory crash): cache-first with NO
     // background revalidation. Stale-while-revalidate fetched
     // a second full copy of the 5.1MB world bundle (and every
@@ -96,10 +107,22 @@ self.addEventListener('fetch', function (e) {
     var bust = url.searchParams.has('r');
     if (!bust) {
       var hit = await cache.match(e.request);
-      if (hit) return hit;
+      if (hit && typeOk(hit)) return hit;
+      if (hit) await cache.delete(e.request); // poisoned entry: heal below
     }
     var res = await fetch(e.request);
-    if (res.ok) {
+    if (res.ok && !typeOk(res)) {
+      // Wrong type from the network (deploy window): one
+      // cache-bypassing refetch before giving the page a
+      // body it cannot use.
+      try {
+        var retryUrl = new URL(url.href);
+        retryUrl.searchParams.set('r', 'sw' + Date.now());
+        var res2 = await fetch(retryUrl.href, { cache: 'reload' });
+        if (res2.ok && typeOk(res2)) res = res2;
+      } catch (err) {}
+    }
+    if (res.ok && typeOk(res)) {
       var copy = res.clone();
       var canonical = e.request;
       if (bust) {

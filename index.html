@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="6.27">
+<meta name="app-version" content="6.29">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -211,6 +211,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       </div>
     </div>
   </div>
+  <script src="app-bgm-tracks.js?v=629"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -234,14 +235,14 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false;
     var STAGES=[
-      {css:'app.css?v=627',w:195},{css:'ui.css?v=627',w:192},
-      {js:'app-core.js?v=627',w:33},{js:'app-diary.js?v=627',w:51},
-      {js:'app-settings.js?v=627',w:72},{js:'app-sync.js?v=627',w:17},
-      {js:'app-memo.js?v=627',w:37},{js:'app-update.js?v=627',w:4},
-      {js:'app-todo.js?v=627',w:99},{js:'app-home.js?v=627',w:8},
-      {js:'app-money.js?v=627',w:19},{js:'app-init.js?v=627',w:2},
-      {js:'app-bgm.js?v=627',w:57},
-      {js:'app-sc2000.js?v=627',w:30}
+      {css:'app.css?v=629',w:195},{css:'ui.css?v=629',w:192},
+      {js:'app-core.js?v=629',w:33},{js:'app-diary.js?v=629',w:51},
+      {js:'app-settings.js?v=629',w:72},{js:'app-sync.js?v=629',w:17},
+      {js:'app-memo.js?v=629',w:37},{js:'app-update.js?v=629',w:4},
+      {js:'app-todo.js?v=629',w:99},{js:'app-home.js?v=629',w:8},
+      {js:'app-money.js?v=629',w:19},{js:'app-init.js?v=629',w:2},
+      {js:'app-bgm.js?v=629',w:57},
+      {js:'app-sc2000.js?v=629',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     function render(){ if(fill) fill.style.width=pct+'%'; if(pctEl) pctEl.textContent=pct+'%';
@@ -285,6 +286,26 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
           }).catch(function(){ return null; });
       }catch(e){ window.__damplowUpdateFetch=Promise.resolve(null); }
     }
+    /* Sentinel probe: does a known rule from this sheet
+       actually apply right now? app.css sets
+       *{box-sizing:border-box}; ui.css alone defines
+       :root{--win-face:...}. */
+    function cssApplied(css){
+      var probe=null, applied=false;
+      try{
+        if(css.indexOf('ui.css')===0){
+          applied=getComputedStyle(document.documentElement)
+            .getPropertyValue('--win-face').trim()!=='';
+        }else{
+          probe=document.createElement('div');
+          probe.style.cssText='position:absolute;left:-9999px;top:-9999px;visibility:hidden';
+          document.documentElement.appendChild(probe);
+          applied=getComputedStyle(probe).boxSizing==='border-box';
+        }
+      }catch(e){ applied=false; }
+      try{ if(probe) probe.remove(); }catch(e){}
+      return applied;
+    }
     function loadStage(stage,parallel,retry){
       return new Promise(function(resolve,reject){
         var settled=false;
@@ -301,7 +322,26 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
           if(stage.applied){ ok(); return; }
           var l=document.createElement('link');
           l.rel='stylesheet'; l.href=stage.css+bust;
-          l.onload=function(){ stage.applied=true; ok(); };
+          /* v6.28 (Shoma 20:11: whole screen unstyled, giant
+             icons, every view stacked): a stylesheet link's
+             onload only says SOMETHING arrived. If a deploy
+             window or a poisoned SW cache entry served HTML
+             (or an empty body) under the .css URL, onload
+             still fires, the sheet parses to zero rules, and
+             boot entered with no styles at all. Verify a
+             sentinel rule from THIS sheet actually applies
+             before counting the stage done; on failure drop
+             the link and reject, so the retry goes out with
+             a cache-busting URL and repairs the SW entry. */
+          l.onload=function(){
+            if(cssApplied(stage.css)){ stage.applied=true; ok(); return; }
+            setTimeout(function(){
+              if(settled) return;
+              if(cssApplied(stage.css)){ stage.applied=true; ok(); return; }
+              try{ l.remove(); }catch(e){}
+              ng(new Error(stage.css+' not applied'));
+            },250);
+          };
           l.onerror=function(){ try{ l.remove(); }catch(e){}
             ng(new Error(stage.css)); };
           document.head.appendChild(l);
@@ -488,6 +528,275 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
         hideSplash();
       },120);
     }
+
+    /* v6.28 (Shoma 20:10: music must start the instant START
+       is pressed): v6.20 only unlocked a silent element in the
+       tap and the real track began at entry, after loading.
+       Now the selected home track is prepared behind the title
+       screen (Cache Storage first, then the same Drive relay
+       app-bgm uses; no essentials or world are executed), and
+       START plays that very element synchronously in the click.
+       The element starts life playing silence at gain 0 if the
+       track is still arriving, so iOS unlocks the exact element;
+       when the blob lands it is swapped in and played at once,
+       still during loading. Sound goes through the same era
+       muffle chain app-bgm uses (built here, adopted there;
+       EQ/FX are spliced in front when app-bgm loads), never raw. */
+    var bootMusic=null;
+    function bootMusicVol(){
+      try{
+        var v=parseFloat(localStorage.getItem('diaryStandalone.bgmVol.v1'));
+        if(isFinite(v)&&v>=0&&v<=1) return v;
+      }catch(e){}
+      return 0.55;
+    }
+    function bootSelectedTrack(){
+      var tracks=window.DAMPLOW_BGM_TRACKS||[];
+      if(!tracks.length) return null;
+      var removed={
+        'fiona-love':'i-want-you-to-love-me-instrumental',
+        'fiona-criminal':'criminal-instrumental',
+        'buckley-soreal':'so-real-instrumental',
+        'buckley-hallelujah':'hallelujah-instrumental',
+        'funny-how-time-slips-away':'funny-how-time-slips-away-instrumental',
+        'forever-little-dippers':'forever-instrumental',
+        'august-10':'august-10-instrumental'
+      };
+      var id=null;
+      try{
+        if(!localStorage.getItem('damplow.bgmV540')) id='pink-panther-theme';
+        else id=localStorage.getItem('damplow.bgmTrack');
+      }catch(e){}
+      id=removed[id]||id;
+      for(var i=0;i<tracks.length;i++)
+        if(tracks[i].id===id) return tracks[i];
+      for(var j=0;j<tracks.length;j++)
+        if(tracks[j].id==='danube') return tracks[j];
+      return tracks[0];
+    }
+    function bootB64ToBlob(b64){
+      return new Promise(function(resolve,reject){
+        var parts=[],i=0,SLICE=1048576;
+        (function step(){
+          try{
+            var end=Math.min(b64.length,i+SLICE);
+            var bin=atob(b64.slice(i,end));
+            var bytes=new Uint8Array(bin.length);
+            for(var k=0;k<bin.length;k++) bytes[k]=bin.charCodeAt(k);
+            parts.push(bytes); i=end;
+            if(i<b64.length){ setTimeout(step,0); return; }
+            resolve(new Blob(parts,{type:'audio/mpeg'}));
+          }catch(e){ reject(e); }
+        })();
+      });
+    }
+    function bootCacheGet(track){
+      if(!window.caches||!track.file) return Promise.resolve(null);
+      return caches.open('damplow-bgm-v1').then(function(c){
+        return c.match(track.file).then(function(r){
+          return r?r.blob():null;
+        });
+      }).catch(function(){ return null; });
+    }
+    function bootCachePut(track,blob){
+      if(!window.caches||!track.file||!blob) return;
+      caches.open('damplow-bgm-v1').then(function(c){
+        return c.put(track.file,new Response(blob,
+          {headers:{'Content-Type':'audio/mpeg'}}));
+      }).catch(function(){});
+    }
+    function bootRelayCfg(){
+      try{
+        var r=JSON.parse(localStorage.getItem('diaryStandalone.relay')||'null');
+        if(r&&r.secret) return {
+          url:r.url||'https://script.google.com/macros/s/AKfycbziV1Wpv7AWSUJJgaKyRzFeBR81Td4CjryGGuq4avt1xAo-e2mbeyS2vBpCuqx4_KI/exec',
+          secret:r.secret
+        };
+      }catch(e){}
+      return null;
+    }
+    function bootLoadTrackBlob(track,attempt){
+      attempt=attempt||0;
+      if(!track.file){
+        return fetch('hv-bgm-b64.js?v=494').then(function(r){
+          if(!r.ok) throw new Error('bgm '+r.status);
+          return r.text();
+        }).then(function(t){
+          (0,eval)(t);
+          var b64=window.HV_BGM_B64;
+          try{ delete window.HV_BGM_B64; }
+          catch(e){ window.HV_BGM_B64=null; }
+          if(!b64) throw new Error('bgm payload');
+          return bootB64ToBlob(b64);
+        });
+      }
+      return bootCacheGet(track).then(function(blob){
+        if(blob) return blob;
+        var cfg=bootRelayCfg();
+        if(!cfg){
+          var cached=null;
+          try{ cached=track.cacheKey?localStorage.getItem(track.cacheKey):null; }
+          catch(e){}
+          if(!cached) throw new Error('relay not configured');
+          return bootB64ToBlob(cached).then(function(b){
+            bootCachePut(track,b);
+            try{ localStorage.removeItem(track.cacheKey); }catch(e){}
+            return b;
+          });
+        }
+        try{ if(track.cacheKey) localStorage.removeItem(track.cacheKey); }
+        catch(e){}
+        return fetch(cfg.url,{method:'POST',
+          headers:{'Content-Type':'text/plain;charset=utf-8'},
+          body:JSON.stringify({secret:cfg.secret,op:'get',name:track.file})
+        }).then(function(res){
+          if(!res.ok) throw new Error('relay HTTP '+res.status);
+          return res.text();
+        }).then(function(text){
+          var j=JSON.parse(text);
+          if(!j||!j.ok) throw new Error('relay error');
+          var c=j.content||'',m=c.indexOf('"b64"');
+          var q1=m>=0?c.indexOf('"',c.indexOf(':',m)+1):-1;
+          var q2=q1>=0?c.indexOf('"',q1+1):-1;
+          var b64=(q1>=0&&q2>q1)?c.slice(q1+1,q2):null;
+          if(!b64){ try{ b64=JSON.parse(c).b64; }catch(e){} }
+          if(!b64) throw new Error('track data empty');
+          return bootB64ToBlob(b64);
+        }).then(function(b){
+          bootCachePut(track,b);
+          return b;
+        });
+      }).catch(function(e){
+        if(attempt<1) return bootLoadTrackBlob(track,attempt+1);
+        throw e;
+      });
+    }
+    function bootEraChain(ctx){
+      var quality=50;
+      try{
+        var q=parseFloat(localStorage.getItem('damplow.eraQuality.v1'));
+        if(isFinite(q)&&q>=0&&q<=100) quality=q;
+      }catch(e){}
+      var t=(quality-50)/50;
+      var lpFreq=t>=0?3600*Math.pow(900/3600,t)
+                     :3600*Math.pow(9000/3600,-t);
+      var drive=1.15+0.35*t;
+      var input=ctx.createGain(); input.gain.value=1.0;
+      var shaper=ctx.createWaveShaper();
+      var n=1024,curve=new Float32Array(n),steps=512;
+      for(var i=0;i<n;i++){
+        var x=i/(n-1)*2-1;
+        var y=Math.tanh(drive*x)/Math.tanh(drive);
+        curve[i]=Math.round(y*steps)/steps;
+      }
+      shaper.curve=curve; shaper.oversample='2x';
+      var lp=ctx.createBiquadFilter(); lp.type='lowpass';
+      lp.frequency.value=lpFreq; lp.Q.value=0.3;
+      var hp=ctx.createBiquadFilter(); hp.type='highpass';
+      hp.frequency.value=90+70*t; hp.Q.value=0.4;
+      var out=ctx.createGain(); out.gain.value=0.92;
+      input.connect(shaper); shaper.connect(lp); lp.connect(hp);
+      hp.connect(out); out.connect(ctx.destination);
+      var chain={ctx:ctx,input:input,lp:lp,hp:hp,shaper:shaper};
+      try{
+        var chains=window.__damplowEraChains;
+        if(chains&&chains.indexOf(chain)<0) chains.push(chain);
+      }catch(e){}
+      return chain;
+    }
+    function ensureBootMusicGraph(){
+      var bm=bootMusic;
+      if(!bm||bm.invalid) return null;
+      if(bm.ctx&&bm.gain) return bm;
+      try{
+        var manner=false;
+        try{ manner=localStorage.getItem('damplow.mannerMode.v1')==='1'; }
+        catch(e){}
+        if(navigator.audioSession)
+          navigator.audioSession.type=manner?'playback':'ambient';
+        if(!window.__damplowBootAudioCtx){
+          var AC=window.AudioContext||window.webkitAudioContext;
+          try{ window.__damplowBootAudioCtx=new AC({sampleRate:22050}); }
+          catch(e){ window.__damplowBootAudioCtx=new AC(); }
+        }
+        bm.ctx=window.__damplowBootAudioCtx;
+        if(!bm.era) bm.era=bootEraChain(bm.ctx);
+        bm.eraInput=bm.era.input;
+        if(!bm.gain){
+          var wasPlaying=!bm.audio.paused;
+          if(wasPlaying) bm.audio.pause();
+          bm.gain=bm.ctx.createGain();
+          bm.gain.gain.value=bm.ready?bootMusicVol():0;
+          bm.gain.connect(bm.eraInput);
+          bm.srcNode=bm.ctx.createMediaElementSource(bm.audio);
+          bm.srcNode.connect(bm.gain);
+          bm.audio.volume=1;
+          bm.routed=true;
+        }
+        return bm;
+      }catch(e){
+        bm.gain=null; bm.srcNode=null; bm.routed=false;
+        return null;
+      }
+    }
+    function playBootMusic(){
+      var bm=bootMusic;
+      if(!bm||bm.invalid||!bm.ready||bm.held) return false;
+      if(bm.adopted&&bm.adoptedId!==bm.id) return false;
+      ensureBootMusicGraph();
+      try{
+        if(bm.ctx&&bm.ctx.state!=='running'){
+          var rp=bm.ctx.resume();
+          if(rp&&rp.catch) rp.catch(function(){});
+        }
+        if(bm.gain) bm.gain.gain.value=bootMusicVol();
+        else bm.audio.volume=bootMusicVol();
+        var pp=bm.audio.play();
+        if(pp&&pp.catch) pp.catch(function(){});
+        return true;
+      }catch(e){ return false; }
+    }
+    function holdBootMusic(){
+      var bm=bootMusic;
+      window.__damplowBootMusicHeld=true;
+      if(!bm) return;
+      bm.wanted=false; bm.held=true;
+      try{ bm.audio.pause(); }catch(e){}
+    }
+    function prepareBootMusic(){
+      var track=bootSelectedTrack();
+      if(!track) return;
+      var audio=new Audio(
+        'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==');
+      audio.loop=true; audio.volume=0; audio.preload='auto';
+      bootMusic={
+        id:track.id,track:track,audio:audio,url:null,ready:false,
+        failed:false,wanted:false,held:false,adopted:false,adoptedId:null,
+        invalid:false,ctx:null,era:null,eraInput:null,gain:null,
+        srcNode:null,routed:false,eqSpliced:false,eqInput:null,
+        ensureGraph:ensureBootMusicGraph,promise:null
+      };
+      window.__damplowBootMusic=bootMusic;
+      bootMusic.promise=bootLoadTrackBlob(track).then(function(blob){
+        var bm=bootMusic;
+        if(!bm||bm.invalid||bm.adopted) return false;
+        bm.url=URL.createObjectURL(blob);
+        try{ bm.audio.pause(); }catch(e){}
+        bm.audio.src=bm.url;
+        bm.audio.loop=true;
+        bm.audio.preload='auto';
+        try{ bm.audio.load(); }catch(e){}
+        bm.ready=true;
+        if(bm.wanted&&!bm.held){
+          if(window.HVBGM&&HVBGM.startGesture) HVBGM.startGesture();
+          else playBootMusic();
+        }
+        return true;
+      }).catch(function(){
+        if(bootMusic) bootMusic.failed=true;
+        return false;
+      });
+    }
     function initAudioGesture(){
       /* Create/resume the audio context inside this gesture;
          app-diary's HVEraContext reuses it, so BGM can sound
@@ -520,6 +829,35 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
           var g=ctx.createGain(); g.gain.value=0;
           src.connect(g); g.connect(ctx.destination); src.start(0);
         }catch(e){}
+        /* v6.28: play the prepared home track NOW, in this
+           click -- not at entry. If it is still arriving, play
+           its silent placeholder at gain 0 so this exact
+           element is unlocked; prepareBootMusic swaps the
+           track in and plays it the moment it lands. If BGM
+           already loaded (settings first) and the user stopped
+           it there, respect that instead of forcing sound. */
+        if(bootMusic&&!bootMusic.invalid){
+          var bmState=null;
+          try{ bmState=window.HVBGM&&HVBGM.getState?HVBGM.getState():null; }
+          catch(e){}
+          if(bmState&&(!bmState.on||bmState.stopped.home||bmState.ducked)){
+            if(window.HVBGM&&HVBGM.startGesture) HVBGM.startGesture();
+            return;
+          }
+          ensureBootMusicGraph();
+          if(bootMusic.ready){ playBootMusic(); return; }
+          if(!bootMusic.adopted){
+            try{
+              if(bootMusic.gain) bootMusic.gain.gain.value=0;
+              else bootMusic.audio.volume=0;
+              var bp=bootMusic.audio.play();
+              if(bp&&bp.catch) bp.catch(function(){});
+            }catch(e){}
+            return;
+          }
+          if(window.HVBGM&&HVBGM.startGesture) HVBGM.startGesture();
+          return;
+        }
         if(!window.__damplowBootAudioEl){
           var el=new Audio('data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==')
           ;
@@ -583,6 +921,8 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       pendingView='home';
       essentialError=false;
       closeSettingsOverlay();
+      window.__damplowBootMusicHeld=false;
+      if(bootMusic){ bootMusic.wanted=true; bootMusic.held=false; }
       initAudioGesture();
       showLoading();
       var gen=++generation;
@@ -622,6 +962,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
     if(cancelBtn) cancelBtn.addEventListener('click',function(){
       if(entered||!loading) return;
       generation++;
+      holdBootMusic();
       worldWanted=false;
       if(window.HVWorld&&HVWorld.setActive) HVWorld.setActive(false);
       showHome();
@@ -677,6 +1018,9 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
     }
     if(window.requestIdleCallback) requestIdleCallback(prefetch,{timeout:1200});
     else setTimeout(prefetch,50);
+    /* v6.28: prepare the home track immediately behind the
+       title screen so START can play it in the same tap. */
+    prepareBootMusic();
     showHome(); render();
     /* v5.82: resume after an ERROR reload instead of showing
        the title screen again. */

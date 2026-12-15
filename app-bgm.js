@@ -79,88 +79,8 @@
 (function () {
   var bar = document.getElementById("hvCamBar");
   if (!bar) return;
-  var TRACKS = [
-    { id: "danube", title: "Danube Incident", author: "Le 4 Mains",
-      source: "audio.com", license: "none (not stated)" },
-    { id: "twinpeaks", title: "Twin Peaks Theme", sub: "Instrumental",
-      author: "Angelo Badalamenti", source: "audio.com",
-      license: "none (not stated)",
-      file: "damplow-bgm-twinpeaks.json", cacheKey: "damplow.bgmTwinB64" },
-    { id: "every27", title: "Every 27 Years", author: "Benjamin Wallfisch",
-      source: "audio.com", license: "none (not stated)",
-      file: "damplow-bgm-every27.json", cacheKey: "damplow.bgmB64.every27" },
-    { id: "laura-palmer", title: "Laura Palmer's Theme", sub: "Instrumental",
-      author: "Angelo Badalamenti", source: "audio.com",
-      license: "none (not stated)",
-      file: "damplow-bgm-laura-palmer.json", cacheKey: "damplow.bgmB64.laura-palmer" },
-    { id: "alberto-balsalm", title: "Alberto Balsalm", author: "Aphex Twin",
-      source: "archive.org", license: "none (not stated)",
-      file: "damplow-bgm-alberto-balsalm.json", cacheKey: "damplow.bgmB64.alberto-balsalm" },
-    { id: "linda-scott-star", title: "I've Told Every Little Star", author: "Linda Scott",
-      source: "archive.org", license: "none (not stated)",
-      file: "damplow-bgm-linda-scott-star.json", cacheKey: "damplow.bgmB64.linda-scott-star" },
-    { id: "aimee-mann-save-me", title: "Save Me", sub: "Live 2014", author: "Aimee Mann",
-      source: "archive.org", license: "none (not stated)",
-      file: "damplow-bgm-aimee-mann-save-me.json", cacheKey: "damplow.bgmB64.aimee-mann-save-me" },
-    { id: "bookhouse-boys", title: "The Bookhouse Boys", author: "Angelo Badalamenti",
-      source: "archive.org", license: "none (not stated)",
-      file: "damplow-bgm-bookhouse-boys.json", cacheKey: "damplow.bgmB64.bookhouse-boys" },
-    { id: "dance-dream-man", title: "Dance of the Dream Man", author: "Angelo Badalamenti",
-      source: "archive.org", license: "none (not stated)",
-      file: "damplow-bgm-dance-dream-man.json", cacheKey: "damplow.bgmB64.dance-dream-man" },
-    { id: "into-the-night", title: "Into the Night", author: "Angelo Badalamenti",
-      source: "archive.org", license: "none (not stated)",
-      file: "damplow-bgm-into-the-night.json", cacheKey: "damplow.bgmB64.into-the-night" },
-    { id: "audreys-dance", title: "Audrey's Dance", author: "Angelo Badalamenti",
-      source: "archive.org", license: "none (not stated)",
-      file: "damplow-bgm-audreys-dance.json", cacheKey: "damplow.bgmB64.audreys-dance" },
-    { id: "killer-queen-instrumental", title: "Killer Queen", sub: "Instrumental", author: "Queen",
-      source: "archive.org", license: "none (not stated)",
-      file: "damplow-bgm-killer-queen-instrumental.json", cacheKey: "damplow.bgmB64.killer-queen-instrumental" },
-    { id: "pink-panther-theme", title: "The Pink Panther Theme", author: "Henry Mancini",
-      source: "archive.org", license: "none (not stated)",
-      file: "damplow-bgm-pink-panther-theme.json", cacheKey: "damplow.bgmB64.pink-panther-theme" },
-    { id: "the-swan", title: "The Swan", sub: "Instrumental", author: "Julee Cruise",
-      source: "vocal separation", license: "none (not stated)",
-      file: "damplow-bgm-the-swan-instrumental.json", cacheKey: "damplow.bgmB64.the-swan-instrumental" },
-    { id: "over-the-rainbow-instrumental", title: "Over the Rainbow", sub: "Instrumental",
-      author: "Judy Garland", source: "audio.com", license: "none (not stated)",
-      file: "damplow-bgm-over-the-rainbow-instrumental.json",
-      cacheKey: "damplow.bgmB64.over-the-rainbow-instrumental" },
-    { id: "criminal-instrumental", title: "Criminal", sub: "Instrumental", author: "Fiona Apple",
-      source: "vocal separation", license: "none (not stated)",
-      file: "damplow-bgm-criminal-instrumental.json", cacheKey: "damplow.bgmB64.criminal-instrumental" },
-    { id: "i-want-you-to-love-me-instrumental", title: "I Want You To Love Me", sub: "Instrumental", author: "Fiona Apple",
-      source: "vocal separation", license: "none (not stated)",
-      file: "damplow-bgm-i-want-you-to-love-me-instrumental.json", cacheKey: "damplow.bgmB64.i-want-you-to-love-me-instrumental" },
-    { id: "hallelujah-instrumental", title: "Hallelujah", sub: "Instrumental", author: "Jeff Buckley",
-      source: "vocal separation", license: "none (not stated)",
-      file: "damplow-bgm-hallelujah-instrumental.json", cacheKey: "damplow.bgmB64.hallelujah-instrumental" },
-    { id: "so-real-instrumental", title: "So Real", sub: "Instrumental", author: "Jeff Buckley",
-      source: "vocal separation", license: "none (not stated)",
-      file: "damplow-bgm-so-real-instrumental.json", cacheKey: "damplow.bgmB64.so-real-instrumental" },
-    { id: "funny-how-time-slips-away-instrumental", title: "Funny How Time Slips Away", sub: "Instrumental", author: "Elvis Presley",
-      source: "vocal separation", license: "none (not stated)",
-      file: "damplow-bgm-funny-how-time-slips-away-instrumental.json", cacheKey: "damplow.bgmB64.funny-how-time-slips-away-instrumental" },
-    { id: "forever-instrumental", title: "Forever", sub: "Instrumental", author: "The Little Dippers",
-      source: "vocal separation", license: "none (not stated)",
-      file: "damplow-bgm-forever-instrumental.json", cacheKey: "damplow.bgmB64.forever-instrumental" },
-    { id: "august-10-instrumental", title: "August 10", sub: "Instrumental", author: "Julie Doiron",
-      source: "vocal separation", license: "none (not stated)",
-      file: "damplow-bgm-august-10-instrumental.json", cacheKey: "damplow.bgmB64.august-10-instrumental" },
-    { id: "good-old-fashioned-lover-boy-instrumental", title: "Good Old-Fashioned Lover Boy", sub: "Instrumental", author: "Queen",
-      source: "vocal separation", license: "none (not stated)",
-      file: "damplow-bgm-good-old-fashioned-lover-boy-instrumental.json", cacheKey: "damplow.bgmB64.good-old-fashioned-lover-boy-instrumental" },
-    { id: "where-is-my-mind-instrumental", title: "Where Is My Mind?", sub: "Instrumental", author: "Pixies",
-      source: "vocal separation", license: "none (not stated)",
-      file: "damplow-bgm-where-is-my-mind-instrumental.json", cacheKey: "damplow.bgmB64.where-is-my-mind-instrumental" },
-    { id: "bathroom-girl-instrumental", title: "Bathroom Girl", sub: "Instrumental", author: "Air",
-      source: "vocal separation", license: "none (not stated)",
-      file: "damplow-bgm-bathroom-girl-instrumental.json", cacheKey: "damplow.bgmB64.bathroom-girl-instrumental" },
-    { id: "long-may-you-burn-instrumental", title: "Long May You Burn", sub: "Instrumental", author: "Papa M",
-      source: "vocal separation", license: "none (not stated)",
-      file: "damplow-bgm-long-may-you-burn-instrumental.json", cacheKey: "damplow.bgmB64.long-may-you-burn-instrumental" },
-  ];
+  var TRACKS = window.DAMPLOW_BGM_TRACKS || [];
+  if (!TRACKS.length) return;
   /* v5.40: home / non-home zones (Shoma 22:56-23:04). Home choice
      keeps the old key; away has its own. One-time v5.40 placement:
      home = The Pink Panther Theme (23:01), away = I've Told Every
@@ -230,7 +150,8 @@
   /* v6.20: START was tapped before this file existed; the boot
      script unlocked a media element inside that click and
      stashed it. That counts as the unlocking tap. */
-  var audioUnlocked = !!window.__damplowBootAudioEl;
+  var audioUnlocked = !!window.__damplowBootAudioEl ||
+    !!(window.__damplowBootMusic && window.__damplowBootMusic.wanted);
   var fadeTimer = null, fadeGen = 0;
   var FADE_MS = 800; /* v5.68 (Shoma 2026-12-15 10:28): crossfade 2.5s -> 0.8s */
 
@@ -284,7 +205,11 @@
     return false;
   }
   function canPlay() {
-    return !stopped[zone] && !document.hidden && !ducked();
+    /* v6.28: Cancel on the Loading screen holds the boot
+       music; nothing (watchdog included) restarts it until
+       START is pressed again. */
+    return !stopped[zone] && !document.hidden && !ducked() &&
+      !window.__damplowBootMusicHeld;
   }
 
   /* ---------- button + track list (old-Windows window) ---------- */
@@ -416,9 +341,21 @@
     if (window.HVApplyAudioSession) window.HVApplyAudioSession();
     if (!bgmCtx) {
       try {
-        bgmCtx = window.HVEraContext();
-        var era = window.HVEraAudio(bgmCtx);
-        era.output.connect(bgmCtx.destination);
+        /* v6.28: START already plays the prepared home track
+           through a boot-built era chain. Adopt that context
+           and chain (never capture the element twice), and
+           splice EQ/FX in front of it below. */
+        var bm = window.__damplowBootMusic;
+        if (bm && !bm.invalid && bm.ensureGraph) bm.ensureGraph();
+        var era;
+        if (bm && !bm.invalid && bm.ctx && bm.eraInput) {
+          bgmCtx = bm.ctx;
+          era = { input: bm.eraInput, output: null };
+        } else {
+          bgmCtx = window.HVEraContext();
+          era = window.HVEraAudio(bgmCtx);
+          era.output.connect(bgmCtx.destination);
+        }
         /* v5.73: BGM equaliser in front of the era chain, so
            tone shaping and the muffle coexist (EQ first, era
            band-limit last). Players connect to the EQ input;
@@ -428,6 +365,11 @@
         if (fx) fx.output.connect(era.input);
         if (eq) { eq.output.connect(fx ? fx.input : era.input); bgmEraInput = eq.input; }
         else bgmEraInput = fx ? fx.input : era.input;
+        if (bm && !bm.invalid && bm.gain && !bm.eqSpliced) {
+          try { bm.gain.disconnect(); } catch (e) {}
+          bm.gain.connect(bgmEraInput);
+          bm.eqSpliced = true; bm.eqInput = bgmEraInput;
+        }
         /* v5.70: the moment the context starts running, pull any
            already-playing element into the era chain. */
         bgmCtx.onstatechange = function () {
@@ -587,6 +529,11 @@
     var p = players[id];
     if (!p) return;
     delete players[id];
+    if (p.bootMusic && window.__damplowBootMusic) {
+      var bm = window.__damplowBootMusic;
+      bm.adopted = false; bm.adoptedId = null;
+      bm.invalid = true; bm.ready = false;
+    }
     try { if (p.gain) p.gain.disconnect(); } catch (e) {}
     try { if (p.srcNode) p.srcNode.disconnect(); } catch (e) {}
     if (p.audio) {
@@ -748,51 +695,100 @@
       throw e;
     });
   }
+  function attachPlayerError(p, id, a) {
+    /* v5.76: a decode error mid-play used to leave the
+       track "on" but broken forever. Rebuild the player
+       once (fresh element, same position) instead. */
+    a.addEventListener("error", function () {
+      if (players[id] !== p || currentId() !== id || !on) return;
+      var now = Date.now();
+      if (p.recoveredAt && now - p.recoveredAt < 30000) return;
+      var pos = a.currentTime || 0;
+      disposePlayer(id);
+      ensurePlayer(id).then(function (np) {
+        np.recoveredAt = now;
+        try { np.audio.currentTime = pos; } catch (e) {}
+        if (canPlay()) startTrack(id, 400).catch(function () {});
+      }).catch(function () {});
+    });
+  }
   function ensurePlayer(id) {
     var p = players[id];
     if (p && p.audio) return Promise.resolve(p);
     if (p && p.promise) return p.promise;
     p = players[id] = { audio: null, gain: null, routed: false, level: 0, promise: null };
     var track = trackOf(id);
-    p.promise = (track.file ? loadRelayTrack(track) : loadDanube()).then(function (url) {
-      /* v6.20 (Shoma 19:31: START pressed, music never
-         started): the first track reuses the element the
-         boot script played (silence) inside the START click.
-         iOS refuses play() on a never-played element once
-         user activation has expired during loading; an
-         element already played in the gesture may change
-         src and play again. Pause before capture so routing
-         still happens while paused, never raw (v5.71). */
+    function finishWithUrl(url, a) {
+      a.src = url;
+      a.loop = true; a.volume = p.routed ? 1 : 0;
+      a.preload = (track.bytes && track.bytes > 8000000)
+        ? "metadata" : "auto";
+      p.audio = a; p.promise = null; p.url = url;
+      attachPlayerError(p, id, a);
+      return p;
+    }
+    function loadInto(a) {
+      return (track.file ? loadRelayTrack(track) : loadDanube())
+        .then(function (url) { return finishWithUrl(url, a); });
+    }
+    function normalLoad() {
+      /* v6.20 fallback: reuse the silent element unlocked in
+         the START click when there is no prepared track. */
       var a = window.__damplowBootAudioEl || new Audio();
       if (window.__damplowBootAudioEl) {
         window.__damplowBootAudioEl = null;
         try { a.pause(); } catch (e) {}
       }
-      a.src = url;
-      a.loop = true; a.volume = 0;
-      /* Long tracks stream through the media element;
-         preload="auto" invited iOS to buffer/decode far
-         ahead. Metadata only for big files. */
-      a.preload = (track.bytes && track.bytes > 8000000)
-        ? "metadata" : "auto";
-      p.audio = a; p.promise = null; p.url = url;
-      /* v5.76: a decode error mid-play used to leave the
-         track "on" but broken forever. Rebuild the player
-         once (fresh element, same position) instead. */
-      a.addEventListener("error", function () {
-        if (players[id] !== p || currentId() !== id || !on) return;
-        var now = Date.now();
-        if (p.recoveredAt && now - p.recoveredAt < 30000) return;
-        var pos = a.currentTime || 0;
-        disposePlayer(id);
-        ensurePlayer(id).then(function (np) {
-          np.recoveredAt = now;
-          try { np.audio.currentTime = pos; } catch (e) {}
-          if (canPlay()) startTrack(id, 400).catch(function () {});
-        }).catch(function () {});
-      });
+      return loadInto(a);
+    }
+    /* v6.28: adopt the element START is already playing.
+       Same track ready: take it over as-is, position and
+       level untouched, so entry does not restart or dip the
+       music. Still arriving: wait for that one fetch instead
+       of starting a second multi-MB load. A different track
+       may steal the element only while boot music is not
+       wanted (settings before START); while it is playing,
+       a switch crossfades on a fresh element as before. */
+    var bm = window.__damplowBootMusic;
+    function adoptReady() {
+      ensureCtx();
+      bm.adopted = true; bm.adoptedId = id;
+      p.bootMusic = true;
+      p.audio = bm.audio; p.gain = bm.gain; p.srcNode = bm.srcNode;
+      p.routed = !!bm.gain;
+      p.level = bm.gain ? bm.gain.gain.value : bm.audio.volume;
+      p.url = bm.url; p.promise = null;
+      attachPlayerError(p, id, bm.audio);
       return p;
-    }).catch(function (e) { p.promise = null; throw e; });
+    }
+    function stealAndLoad() {
+      ensureCtx();
+      bm.adopted = true; bm.adoptedId = id;
+      p.bootMusic = true;
+      p.gain = bm.gain; p.srcNode = bm.srcNode;
+      p.routed = !!bm.gain; p.level = 0;
+      if (bm.gain) bm.gain.gain.value = 0;
+      try { bm.audio.pause(); } catch (e) {}
+      return loadInto(bm.audio);
+    }
+    if (bm && !bm.invalid && !bm.adopted && bm.audio) {
+      if (bm.id === id && bm.ready) return Promise.resolve(adoptReady());
+      if (bm.id === id && bm.promise && !bm.failed) {
+        p.promise = bm.promise.then(function (ok) {
+          if (ok && bm.ready && !bm.adopted) return adoptReady();
+          if (!bm.adopted) return stealAndLoad();
+          return normalLoad();
+        }).catch(function (e) { p.promise = null; throw e; });
+        return p.promise;
+      }
+      if ((bm.id === id && bm.failed) || !bm.wanted) {
+        p.promise = stealAndLoad()
+          .catch(function (e) { p.promise = null; throw e; });
+        return p.promise;
+      }
+    }
+    p.promise = normalLoad()
+      .catch(function (e) { p.promise = null; throw e; });
     return p.promise;
   }
 

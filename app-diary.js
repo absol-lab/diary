@@ -399,6 +399,16 @@ function setSoundVol(v, preview) {
    startup, Godzilla) registers here, so moving the bar is
    heard immediately on whatever is playing. */
 var eraQuality = 50, eraChains = [];
+/* v6.28: the boot script may already be playing the home
+   track through its own era chain (START = instant music).
+   Register that chain so the quality bar moves it too, and
+   expose the list so a chain built after this file loads
+   registers itself. */
+window.__damplowEraChains = eraChains;
+try {
+  var bootEra = window.__damplowBootMusic && window.__damplowBootMusic.era;
+  if (bootEra && eraChains.indexOf(bootEra) < 0) eraChains.push(bootEra);
+} catch (e) {}
 try {
   var eq0 = parseFloat(localStorage.getItem('damplow.eraQuality.v1'));
   if (eq0 >= 0 && eq0 <= 100) eraQuality = eq0;

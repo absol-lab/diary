@@ -2688,7 +2688,8 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
      screen-wide spread (v5.83). */
   var baseZ=elevAt(x,y);
   var blastScale=Math.max(1,radius/3.4); /* v6.12 visual reach */
-  gzFire.push({kind:"flash",x:x,y:y,z:baseZ,life:0,max:0.70});
+  gzFire.push({kind:"flash",x:x,y:y,z:baseZ,seed:rnd(),
+   life:0,max:1.15,scale:blastScale}); /* v6.29 fiercer */
   gzFire.push({kind:"disc",x:x,y:y,z:baseZ,life:0,max:3.2,
    scale:blastScale});
   gzFire.push({kind:"ball",x:x,y:y,z:baseZ,seed:rnd(),
@@ -3355,16 +3356,50 @@ function gzFirePoint(x,y,z){
 /* v5.94 (Shoma 14:39): first the whole screen blows out
    white. Drawn on the label layer, over the town and the
    name plates, after they are drawn; the layer is cleared
-   every frame so no white can be left behind. */
+   every frame so no white can be left behind.
+   v6.29 (Shoma 20:13): fiercer. No ramp -- the first frame
+   is already full white and holds ~0.13s so the impact
+   point is simply gone, then the screen white decays
+   slower than before while an irregular white core stays
+   blown out over the impact point a beat longer. */
+function gzFlashBlob(cx,cy,rx,ry,seed,alpha){
+ if(rx<0.6||alpha<=0.003)return;
+ var n=13,pts=[];
+ for(var i=0;i<n;i++){
+  var a=i/n*Math.PI*2;
+  var w=0.72+0.52*gzNoise(seed+i*3.17);
+  pts.push([cx+Math.cos(a)*rx*w,cy+Math.sin(a)*ry*w]);
+ }
+ lctx.fillStyle="rgba(255,255,255,"+alpha.toFixed(3)+")";
+ lctx.beginPath();
+ var mx=(pts[n-1][0]+pts[0][0])/2,my=(pts[n-1][1]+pts[0][1])/2;
+ lctx.moveTo(mx,my);
+ for(var j=0;j<n;j++){
+  var q=pts[j],r=pts[(j+1)%n];
+  lctx.quadraticCurveTo(q[0],q[1],(q[0]+r[0])/2,(q[1]+r[1])/2);
+ }
+ lctx.closePath();lctx.fill();
+}
 function gzDrawFlash(){
  for(var i=0;i<gzFire.length;i++){
   var p=gzFire[i];
   if(p.kind!=="flash"||p.life<0)continue;
-  var a=p.life<0.06?(p.life/0.06)*0.97
-                   :0.97*Math.exp(-(p.life-0.06)*5.2);
-  if(a<0.01)continue;
-  lctx.fillStyle="rgba(255,255,255,"+a.toFixed(3)+")";
-  lctx.fillRect(0,0,viewW,viewH);
+  var t=p.life;
+  var a=t<0.13?1:Math.exp(-(t-0.13)*3.1);
+  if(a>=0.01){
+   lctx.fillStyle="rgba(255,255,255,"+a.toFixed(3)+")";
+   lctx.fillRect(0,0,viewW,viewH);
+  }
+  /* the impact point itself stays white longest */
+  var ca=t<0.20?1:Math.exp(-(t-0.20)*5.5);
+  if(ca<0.01)continue;
+  var s=gzFirePoint(p.x,p.y,p.z+14);
+  var cr=TW()*(1.1+2.6*(1-Math.exp(-t*7)))*
+         (0.72+0.28*(p.scale||1));
+  var seed=(p.seed==null?7:p.seed*997.3);
+  gzFlashBlob(s[0],s[1],cr,cr*0.82,seed,0.55*ca);
+  gzFlashBlob(s[0],s[1],cr*0.72,cr*0.59,seed+41.3,0.75*ca);
+  gzFlashBlob(s[0],s[1],cr*0.45,cr*0.37,seed+101,ca);
  }
 }
 /* v5.99 (Shoma 2026-12-15 15:07): explosion and mushroom
