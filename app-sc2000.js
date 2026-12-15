@@ -168,21 +168,44 @@
   function vpStartSync(gen) {
     if (!vpSync || vpSync.gen !== gen || !vpSync.getTime) return;
     if (vpSync.timer) clearInterval(vpSync.timer);
+    vpSync.lastSeek = 0; vpSync.lastT = -1; vpSync.stallN = 0;
     vpSync.timer = setInterval(function () {
       if (!vpSync || vpSync.gen !== gen || !vpIsOpen() ||
-          !vpVideo || vpVideo.paused || vpVideo.ended) return;
+          !vpVideo || vpVideo.ended) return;
       var want = null;
       try { want = vpSync.getTime(); } catch (e) {}
       if (want == null || !isFinite(want)) return;
       if (vpVideo.duration && want > vpVideo.duration - 0.05)
         want = vpVideo.duration - 0.05;
+      /* v6.75 (Shoma 08:34): the beam film froze. Two
+         causes: this loop returned forever once the
+         element paused (iOS pauses on seek stalls), and
+         hard-seeking every 200ms whenever drift passed
+         0.4s kept restarting decode so it never played.
+         Now: a paused element is restarted, hard seeks
+         are throttled, and a stalled clock is kicked. */
+      if (vpVideo.paused) {
+        var pr3 = vpVideo.play();
+        if (pr3 && pr3.catch) pr3.catch(function () {
+          vpVideo.muted = true; vpArmUnmute();
+          var pr4 = vpVideo.play();
+          if (pr4 && pr4.catch) pr4.catch(function () {});
+        });
+        return;
+      }
+      if (Math.abs(vpVideo.currentTime - vpSync.lastT) < 0.01)
+        vpSync.stallN++; else vpSync.stallN = 0;
+      vpSync.lastT = vpVideo.currentTime;
       var diff = want - vpVideo.currentTime;
-      if (Math.abs(diff) > 0.40) {
+      var nowMs = Date.now();
+      if ((Math.abs(diff) > 0.90 || vpSync.stallN >= 6) &&
+          nowMs - vpSync.lastSeek > 1500) {
+        vpSync.lastSeek = nowMs; vpSync.stallN = 0;
         try { vpVideo.currentTime = Math.max(0, want); } catch (e) {}
         try { vpVideo.playbackRate = 1; } catch (e) {}
       } else {
-        var rate = 1 + diff * 0.45;
-        rate = Math.max(0.86, Math.min(1.14, rate));
+        var rate = 1 + diff * 0.35;
+        rate = Math.max(0.88, Math.min(1.12, rate));
         try { vpVideo.playbackRate = rate; } catch (e) {}
       }
     }, 200);

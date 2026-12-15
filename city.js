@@ -3470,7 +3470,7 @@ function gzLoadAudio(){
      The sea is a CC0 field recording of ocean waves
      (derjuli, Freesound 535069), same relay home. */
   function(){
-   return get("damplow-godzilla-swim.json","damplow.gzSwimB64")
+   return get("damplow-godzilla-swim.json","damplow.gzSwimB64v2")
     .then(function(b64){gzAudio.swimB64=b64;});
   },
   function(){
@@ -3639,11 +3639,11 @@ function gzSeaSwimUpdate(dt){
     swimming in, scaled by how much of him is in the
     swim state and how near he is on screen; it dies
     away as he rises and lands. */
- gzLoopVoice("sea",gzAudio.seaBuf,0.15,dt);
+ gzLoopVoice("sea",gzAudio.seaBuf,0.07,dt); /* v6.75: quieter */
  var swimT=0;
  if(gz.landed===false&&(gz.swimAmt||0)>0.15&&
     gz.mode!=="absent"&&gz.mode!=="dead")
-  swimT=0.55*(gz.swimAmt||0)*gzScreenVol(gz.x,gz.y);
+  swimT=0.09*(gz.swimAmt||0)*gzScreenVol(gz.x,gz.y); /* v6.75: matched to sea */
  gzLoopVoice("swim",gzAudio.swimBuf,swimT,dt);
 }
 function gzLoopVoicesStop(){
@@ -3717,7 +3717,7 @@ function gzAppearanceAudio(){
     swim-in. Until landed flips true at the shoreline
     (gzUpdate), this is a no-op and the approach stays
     quiet after the omen cut the town music. */
- if(gz.landed===false)return;
+ if(gz.landed===false&&!gz.risen)return; /* v6.75: music from rising */
  gzBgmStop(true);
  gz.themeOn=true;gz.themeStarted=false;
  gz.roared=false;gz.roarIn=-1;gz.roarPending=false;
@@ -4040,10 +4040,10 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
      being born for ~11s, cap faded over 5.5s, drift was
      near zero, every new blast renewed it). */
   gzFire.push({kind:"stem2",ox:x,oy:y,baseZ:baseZ,
-   seed:rnd(),delay:1.15,life:-1.15,max:9.2,
+   seed:rnd(),delay:1.15,life:-1.15,max:17.0,
    scale:blastScale});
   gzFire.push({kind:"cap2",ox:x,oy:y,baseZ:baseZ,
-   seed:rnd(),delay:2.1,life:-2.1,max:8.4,
+   seed:rnd(),delay:2.1,life:-2.1,max:16.0,
    scale:blastScale});
  }
  if(gzFire.length>320)gzFire.splice(0,gzFire.length-320);
@@ -5338,7 +5338,7 @@ function gzBlastCol(age,stops,alpha){
 /* v5.94: cap centre height over the blast timeline --
    born inside the fireball, then rises slowly and hangs */
 function gzCapZ(age,baseZ){
- return baseZ+38+150*smooth01((age-1.0)/7.5);
+ return baseZ+50+560*smooth01((age-1.0)/9.0); /* v6.75: 4x taller */
 }
 function gzFirePoint(x,y,z){
  var s=proj(x,y,z);
@@ -5944,8 +5944,8 @@ function gzDrawFire(){
       no radial-gradient ball. */
    var bage=p.life;
    var bScale=0.72+0.28*(p.scale||1);
-   var br=Math.max(2,(0.70+2.85*(1-Math.exp(-bage*1.15)))*TW()*bScale);
-   var bs=gzFirePoint(p.x,p.y,p.z+14+78*smooth01(bage/3.8));
+   var br=Math.max(2,(0.90+3.90*(1-Math.exp(-bage*1.15)))*TW()*bScale);
+   var bs=gzFirePoint(p.x,p.y,p.z+16+190*smooth01(bage/3.8));
    var bFade=1-smooth01((bage-3.8)/1.4);
    if(bFade<=0)return;
    var flick=0.92+0.08*Math.sin(bage*37+seed);
@@ -5988,15 +5988,15 @@ function gzDrawFire(){
       wind and thinning away (v6.66 revert) */
    var sage=p.life+p.delay;
    var sFade=Math.min(1,p.life/0.6)*
-     (1-smooth01((sage-7.6)/2.2));
+     (1-smooth01((sage-14.5)/3.0));
    if(sFade<=0.01)return;
    var driftS=Math.max(0,sage-3);
    var topZ=gzCapZ(sage,p.baseZ)-8;
    var bot=gzFirePoint(p.ox,p.oy,p.baseZ+2);
    var top=gzFirePoint(p.ox+skyWind.vx*driftS*1.7,
      p.oy+skyWind.vy*driftS*1.7,topZ);
-   var wBot=TW()*(0.55+0.30*smooth01(sage/6))*(p.scale||1);
-   var wTop=TW()*(0.34+0.42*smooth01(sage/6))*(p.scale||1);
+   var wBot=TW()*(0.72+0.38*smooth01(sage/6))*(p.scale||1);
+   var wTop=TW()*(0.42+0.55*smooth01(sage/6))*(p.scale||1);
    var sBase=rgbOf(sage,[[0.7,[168,116,72]],[3,[140,104,70]],
     [7,[116,94,74]],[10,[98,84,72]]]);
    var sDark=rgbOf(sage,[[0.7,[96,66,42]],[3,[84,62,42]],
@@ -6023,15 +6023,15 @@ function gzDrawFire(){
       drifting downwind and gone by ~10.5s (v6.66) */
    var cage=p.life+p.delay;
    var cFade=Math.min(1,p.life/0.9)*
-     (1-smooth01((cage-8.2)/2.3));
+     (1-smooth01((cage-14.0)/3.2));
    if(cFade<=0.01)return;
-   var grow=smooth01((cage-1.2)/5.0);
+   var grow=smooth01((cage-1.2)/7.0);
    var driftC=Math.max(0,cage-3);
    var cz=gzCapZ(cage,p.baseZ);
    var cs=gzFirePoint(p.ox+skyWind.vx*driftC*1.7,
      p.oy+skyWind.vy*driftC*1.7,cz);
-   var crx=TW()*(0.85+2.45*grow)*(0.72+0.28*(p.scale||1));
-   var cry=crx*(viewMode==="top"?0.46:0.34);
+   var crx=TW()*(1.05+3.85*grow)*(0.72+0.28*(p.scale||1));
+   var cry=crx*(viewMode==="top"?0.52:0.44); /* domed, not a disc */
    var capStops=[[1,[238,116,38]],[3.5,[205,96,42]],
     [6.5,[150,92,58]],[10.5,[112,88,70]]];
    var cBase=rgbOf(cage,capStops);
@@ -6051,10 +6051,12 @@ function gzDrawFire(){
    capEll(crx,cry,0,cry*0.34,cDark,0.95*cFade);
    capEll(crx*0.30,cry*0.62,-crx*0.82,cry*0.52,cDark,0.9*cFade);
    capEll(crx*0.30,cry*0.62,crx*0.82,cry*0.52,cDark,0.9*cFade);
-   /* main flat cap */
+   /* main cap: flat underside, domed top, rim
+      curling under (v6.75, not a flat disc) */
    capEll(crx*0.98,cry*0.94,0,0,cBase,0.97*cFade);
-   capEll(crx*0.72,cry*0.72,-crx*0.08,-cry*0.30,cLight,0.92*cFade);
-   capEll(crx*0.42,cry*0.46,-crx*0.05,-cry*0.48,
+   capEll(crx*0.80,cry*0.95,-crx*0.06,-cry*0.42,cBase,0.97*cFade);
+   capEll(crx*0.58,cry*0.82,-crx*0.07,-cry*0.72,cLight,0.94*cFade);
+   capEll(crx*0.34,cry*0.58,-crx*0.05,-cry*0.95,
     cage<4.5?"255,190,90":cLight,
     (cage<4.5?0.85:0.55)*cFade);
   }else if(p.kind==="flame"){
@@ -6607,6 +6609,14 @@ function gzUpdate(dt){
      via gzThemeStart). */
   if(gz.landed===false){
    gzThemePrime(); /* ready before the shoreline */
+   /* v6.75 (Shoma 08:32-08:33): he rises and walks
+      from ~100m offshore (2 rows on the 50m grid) and
+      the music starts then; the emergency broadcast
+      still waits for landfall below. */
+   if(!gz.risen&&gz.mode!=="absent"&&gz.mode!=="dead"&&
+      gz.y-coastY(Math.floor(gz.x))<=2.2){
+    gz.risen=true;gzAppearanceAudio();
+   }
    var _lt=tile(Math.floor(gz.x),Math.floor(gz.y));
    if(_lt&&_lt.t!=="sea"){
     gz.landed=true;gz.landT=0;gz.reported=true;
@@ -7045,7 +7055,7 @@ function gzHeliDraw(){
  /* the machine: tiny against Godzilla. Body length
     about 0.62 tile, rotor disc about 1.0 tile, where
     Godzilla stands about 5.7 tiles tall on screen. */
- var s=tw*0.74;
+ var s=tw*0.37; /* v6.75: half size */
  var bob=Math.sin(now*2.1)*tw*0.03;
  var cxp=hp[0],cyp=hp[1]+bob;
  var vd=viewerDir();
@@ -7187,7 +7197,7 @@ function gzDrawBody(beamFn){
       of the sea -- unsightly. Sink far enough that
       the back skin stays under; only the dorsal
       plates and the face break the surface. */
-   target=0.18+1.36*smooth01((rows-1)/13);
+   target=0.18+1.36*smooth01((rows-1.5)/3.5); /* v6.75: rises ~100m offshore */
    /* v6.62 (Shoma 23:41): far out he swims with only
       the dorsal fins showing, undulating -- the back
       rolls and rises/falls in a slow wave, the spine
@@ -7501,7 +7511,7 @@ function gzDrawBody(beamFn){
       rgb=new Float32Array(n*3);
   var dl=_envL.daylight,tw=_envL.twilight,cl=_envL.cloud;
   var sunI=dl*(1-cl*0.62)*(0.55+0.45*Math.min(1,_envL.sunUp*2.2));
-  var amb=0.20+0.62*dl+0.10*cl*dl;
+  var amb=0.10+0.40*dl+0.06*cl*dl; /* v6.75: real shading */
   /* sun direction in model space (x fwd, y side, z up) */
   var lx=hd[0]*_envL.sunEast+hd[1]*(-_envL.sunNorth);
   var ly=sd[0]*_envL.sunEast+sd[1]*(-_envL.sunNorth);
@@ -7512,7 +7522,7 @@ function gzDrawBody(beamFn){
        nz=part.normals[i*3+2];
    var diff=Math.max(0,nx*lx+ny*ly+nz*lz);
    var sky=0.5+0.5*nz; /* hemisphere ambient */
-   var li=amb*(0.55+0.45*sky)+sunI*diff*1.05;
+   var li=amb*(0.34+0.66*sky)+sunI*diff*1.85;
    /* dorsal rim from the charging fins */
    var rim=_finGlowL*Math.max(0,-nx)*Math.max(0,nz)*0.55;
    /* v6.63: his own dorsal light falls back on him --
@@ -7629,7 +7639,7 @@ function gzDrawBody(beamFn){
       not drawn. One blend factor for every vertex
       carries the switch as he rises (swimAmt falls). */
    if(_swimA>0.01){
-    var _sk=smooth01((_swimA-0.18)/0.50);
+    var _sk=_swimA>0.62?1:smooth01((_swimA-0.18)/0.50); /* v6.75: one body */
     if(_sk>0){
      var _ss2=clamp01((0.45-x)/3.9);
      var _sph2=_swimT*3.0-_ss2*5.4;
@@ -7640,10 +7650,10 @@ function gzDrawBody(beamFn){
      var _sx,_sy,_sz;
      if(kind===1){ /* dorsal plate: rigid, root at surface */
       _sx=x+0.55;_sy=y+_waveY;
-      _sz=1.46+(z-gzInterp(DORSAL_BASE,Math.min(0.3,x)))+_waveZ;
+      _sz=1.52+(z-gzInterp(DORSAL_BASE,Math.min(0.3,x)))+_waveZ;
      }else if(kind===2){ /* head: rigid, face at surface */
       _sx=x+0.55;_sy=y+_waveY*0.3;
-      _sz=1.62+(z-2.11)+_waveZ*0.3;
+      _sz=1.47+(z-2.11)+_waveZ*0.3; /* v6.75: only crown of head out */
      }else{ /* the rest: under water, not drawn */
       _sx=x+0.55;_sy=y+_waveY;
       _sz=1.02+(z-1.02)*0.30;
@@ -7995,8 +8005,8 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
         and tip, with the blue bleed around it.
         Range stays on the plates; the body does not
         blow out. */
-     var core=Math.exp(-Math.pow((hh-0.55)/0.36,2));
-     var k2=Math.min(1,lit*(0.94+0.45*core));
+     var core=Math.exp(-Math.pow((hh-0.38)/0.30,2)); /* v6.75 core/root */
+     var k2=Math.min(1,lit*(0.94+0.45*core))*(1-smooth01((hh-0.72)/0.28)*0.72); /* tip stays dark */
      var tr=16+(150-16)*core,tg=120+(228-120)*core,
          tb=255;
      fill="rgb("+Math.round(_bodyLit.rgb[fi*3]+(tr-_bodyLit.rgb[fi*3])*k2)+","
@@ -8035,7 +8045,7 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
     _zSum+=_vz;if(_vz>0.03)_aboveN++;
    }
    if(_swimOnly){
-    if(_zSum/(_fc.length-1)<=-0.06)continue;
+    if(_zSum/(_fc.length-1)<=-0.16)continue; /* v6.75: full plates */
    }else if(!_aboveN)continue;
   }
   pushFace(GZ_BODY_SCR,GZ_BODY_DEP,GZ_BODY_MESH.f[fi],fill,"",null);
@@ -8179,9 +8189,25 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
   -1.62,-1.84,-2.06,-2.28,-2.50,-2.72,-2.94,-3.16]
  .forEach(function(fx){
   var st=finStateAt(fx);
-  if(st[1]>0.03)finGlowPts.push([fx,spineYAt(fx),
-   gzInterp(DORSAL_BASE,fx)+(fx<-1.4?0.09+0.05*st[0]
-    :0.16+0.10*st[0]),st[1],fx<-1.4?0.02:0.22]);
+  if(st[1]>0.03){
+   /* v6.75: glow sits in the plate core near its
+      root, not at the tip; while swimming it takes
+      the same separate-model transform as the plates
+      so light, fins and shadow stay one body */
+   var _gx=fx,_gy=spineYAt(fx),
+       _gz2=gzInterp(DORSAL_BASE,fx)+
+        (fx<-1.4?0.03+0.02*st[0]:0.05+0.03*st[0]);
+   if(_swimA>0.62){
+    var _gss=clamp01((0.45-fx)/3.9);
+    var _gph=_swimT*3.0-_gss*5.4;
+    _gx=fx+0.55;
+    _gy=spineYAt(fx)+Math.sin(_gph)*
+     (0.02+0.55*Math.pow(_gss,1.25));
+    _gz2=1.52+(_gz2-gzInterp(DORSAL_BASE,Math.min(0.3,fx)))
+     +Math.sin(_gph+1.25)*0.10*_gss;
+   }
+   finGlowPts.push([_gx,_gy,_gz2,st[1],fx<-1.4?0.02:0.22]);
+  }
  });
  faces.sort(function(a,b){return a.d-b.d;});
  /* v6.62: the 3D town draws this same deformed mesh in
@@ -8202,7 +8228,7 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
     polygon is wound the same way so overlaps fill
     instead of cancelling. One path, one fill. */
  ctx.save();
- var _shA=0.30*_envL.daylight*(1-_envL.cloud*0.65);
+ var _shA=(gz.swimAmt||0)>0.62?0.52:0.46*_envL.daylight*(1-_envL.cloud*0.45);
  /* v6.68 (Shoma 07:34): the swimming shadow was the
     upright body's shadow. The mesh XYZ already carry
     the horizontal swim transform, so the silhouette
@@ -8258,20 +8284,23 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
      var _fx2=1.25-_si*(4.35/14);
      var _ss3=clamp01((0.45-(_fx2-0.55))/3.9);
      var _wy=Math.sin(_swimT*3.0-_ss3*5.4)*
-       (0.02+0.55*Math.pow(_ss3,1.25));
-     var _wid=0.20*Math.sin(Math.PI*Math.min(1,_si/13*0.92+0.06))
-       *(1-_ss3*0.55)+0.02;
+       (0.02+0.55*Math.pow(_ss3,1.25))
+       +spineYAt(_fx2-0.55);
+     /* v6.75: body-scale silhouette, broad trunk
+        tapering to the tail, on the fin centreline */
+     var _wid=0.52*Math.sin(Math.PI*(0.12+0.76*_si/14))
+       *(1-Math.pow(_ss3,1.6)*0.88)+0.015;
      _pts.push([_fx2,_wy,_wid]);
     }
     for(var _sj2=0;_sj2<_pts.length;_sj2++){
      var _a=_pts[_sj2];
-     var _sp=P([_a[0],_a[1]+_a[2],1.44]);
+     var _sp=P([_a[0],_a[1]+_a[2],1.50]);
      if(_sj2===0)ctx.moveTo(_sp[0]+ox2,_sp[1]+oy2);
      else ctx.lineTo(_sp[0]+ox2,_sp[1]+oy2);
     }
     for(var _sj3=_pts.length-1;_sj3>=0;_sj3--){
      var _b=_pts[_sj3];
-     var _sp2=P([_b[0],_b[1]-_b[2],1.44]);
+     var _sp2=P([_b[0],_b[1]-_b[2],1.50]);
      ctx.lineTo(_sp2[0]+ox2,_sp2[1]+oy2);
     }
     ctx.closePath();
@@ -8618,7 +8647,7 @@ function gzSpawnGodzilla(route){
  /* v6.59: dobaan -- he bursts out of Tokyo Bay in a
     water explosion, then lands and walks ashore. */
  gz.emergeStart=performance.now();gz.emergeSplash=false;
- gz.sink=1.54;gz.swimAmt=1;gz.broadcastPending=true;
+ gz.sink=1.54;gz.swimAmt=1;gz.broadcastPending=true;gz.risen=false;
  gz.tsunamiPending=true;
  gz.appearHold=999;gz.appearT=0;
  gz.discovered=false;gz.reported=false;gz.heliWait0=0;
@@ -9563,7 +9592,7 @@ function drawGodzilla(dt){
   var _up=Math.max(0.14,_envS.sunUp||0.5);
   var _k=Math.min(3.0,0.72/_up);
   var _ox=-(_envS.sunEast||0)*_k,_oy=(_envS.sunNorth||0)*_k;
-  var _alpha=0.30*_envS.daylight*(1-_envS.cloud*0.65);
+  var _alpha=0.46*_envS.daylight*(1-_envS.cloud*0.45);
   if(_alpha<0.015)return;
   ctx.fillStyle="rgba(10,14,24,"+_alpha.toFixed(3)+")";
   ctx.beginPath();
