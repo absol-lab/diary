@@ -389,26 +389,16 @@ function setSoundVol(v, preview) {
    quantises coarsely. One shared chain for BGM and SE so
    they live in the same room. */
 /* v5.44 (Shoma 2026-12-15 00:30): a temporary "lower the sound
-   quality" bar in settings, so he can listen and pick the spot;
-   the bar comes out and the value gets fixed once he decides.
-   The value is a plain 0..100 number in localStorage
+   quality" bar in settings, so he could listen and pick the spot.
+   v6.64 (Shoma 2026-12-16 05:57): he picked it ("今いい感じ"),
+   so the bar is out and the value he left on his device is fixed
+   as-is. The value is a plain 0..100 number in localStorage
    ('damplow.eraQuality.v1'), default 50 = exactly the v5.40
    chain (lowpass 3.6kHz, highpass 90Hz, tanh drive 1.15).
    Higher = more muffled (lowpass down to 900Hz); lower =
-   clearer (lowpass up to 9kHz). Every live chain (BGM, SE,
-   startup, Godzilla) registers here, so moving the bar is
-   heard immediately on whatever is playing. */
-var eraQuality = 50, eraChains = [];
-/* v6.28: the boot script may already be playing the home
-   track through its own era chain (START = instant music).
-   Register that chain so the quality bar moves it too, and
-   expose the list so a chain built after this file loads
-   registers itself. */
-window.__damplowEraChains = eraChains;
-try {
-  var bootEra = window.__damplowBootMusic && window.__damplowBootMusic.era;
-  if (bootEra && eraChains.indexOf(bootEra) < 0) eraChains.push(bootEra);
-} catch (e) {}
+   clearer (lowpass up to 9kHz). Chains are built once with
+   that value; nothing changes it any more. */
+var eraQuality = 50;
 try {
   var eq0 = parseFloat(localStorage.getItem('damplow.eraQuality.v1'));
   if (eq0 >= 0 && eq0 <= 100) eraQuality = eq0;
@@ -431,22 +421,6 @@ function eraCurve(drive) {
   }
   return curve;
 }
-window.HVEraQuality = function () { return eraQuality; };
-window.HVSetEraQuality = function (v) {
-  eraQuality = Math.min(100, Math.max(0, +v || 0));
-  try { localStorage.setItem('damplow.eraQuality.v1', String(eraQuality)); } catch (e) {}
-  var pr = eraParams(eraQuality);
-  eraChains = eraChains.filter(function (c) { return c.ctx.state !== 'closed'; });
-  eraChains.forEach(function (c) {
-    var t = c.ctx.currentTime;
-    c.lp.frequency.setTargetAtTime(pr.lp, t, 0.03);
-    c.hp.frequency.setTargetAtTime(pr.hp, t, 0.03);
-    c.shaper.curve = eraCurve(pr.drive);
-  });
-  var el = document.getElementById('eraqualval');
-  if (el) el.textContent = Math.round(eraQuality);
-  return eraQuality;
-};
 window.HVEraAudio = function (ctx) {
   /* v5.40 (Shoma 23:21-23:22, video checked): the unyo-unyo noise
      was the coarse 40-step quantisation + hard tanh drive singing
@@ -465,7 +439,6 @@ window.HVEraAudio = function (ctx) {
   var out = ctx.createGain(); out.gain.value = 0.92;
   input.connect(shaper); shaper.connect(lp); lp.connect(hp);
   hp.connect(out);
-  eraChains.push({ ctx: ctx, lp: lp, hp: hp, shaper: shaper });
   return { input: input, output: out };
 };
 /* v5.73 (Shoma 2026-12-15 10:49): BGM equaliser. Five bands,

@@ -4,7 +4,7 @@
   st.textContent="#navCity{position:relative;display:inline-flex;align-items:center;justify-content:center;width:33px;height:30px;padding:0;flex:none;background:var(--win-face);color:var(--win-ink);border-radius:0;border:2px solid;border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);box-shadow:inset 2px 2px 0 var(--win-hi),inset -2px -2px 0 var(--win-shadow);-webkit-touch-callout:none;user-select:none}\n#navCity:active{border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);box-shadow:inset 2px 2px 0 var(--win-shadow)}\n#simCity{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:120;display:none;flex-direction:column;overflow:hidden;box-sizing:border-box;background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-close{flex:none;width:30px;height:26px;font-size:16px;line-height:1;background:var(--win-face,#c0c0c0);color:#111;border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-titlebar,#simCity #scMenuBar,#simCity .sc-status,#simCity .sc-msg{flex:none}\n#simCity .sc-main{flex:1 1 auto;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1 1 auto;position:relative;min-width:0;min-height:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:auto}\n#simCity #scLabels{z-index:2;pointer-events:none;image-rendering:auto}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.35;min-height:30px}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n#simCity .sc-rotbtn{position:absolute;top:8px;z-index:3;display:none;width:48px;height:40px;font-family:inherit;font-size:19px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-rotbtn:active{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080)}\n#simCity #scRotL{right:62px}#simCity #scRotR{right:8px}\n#simCity.interior .sc-rotbtn{display:block}\n@media (orientation:landscape) and (max-height:540px){\n#simCity .sc-titlebar{padding:2px calc(6px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:14px;line-height:1.15}\n#simCity .sc-close{width:28px;height:22px;font-size:14px}\n#simCity #scMenuBar{display:flex;align-items:stretch}\n#simCity .sc-menubar{flex:none;height:22px}\n#simCity .sc-infostrip{flex:1 1 auto;min-width:0;height:22px;border-bottom:1px solid #808080}\n#simCity .sc-status{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;gap:2px 8px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25}\n#simCity .sc-tools{width:calc(54px + env(safe-area-inset-left,0px));padding:2px 2px 2px calc(2px + env(safe-area-inset-left,0px))}\n#simCity .sc-tool{min-height:38px;font-size:12px}\n#simCity .sc-msg{min-height:0;padding:2px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n}\n";
   document.head.appendChild(st);
   var wrap=document.createElement('div');
-  wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"SimCity 取手駅東口\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">東京湾岸 - SimCity v"+(typeof APP_VERSION!=='undefined'?APP_VERSION:'')+"</span><button type=\"button\" class=\"sc-close\" id=\"scClose\" aria-label=\"閉じる\">×</button></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。ドラッグで移動、建物をタップで中へ。中ではドラッグで部屋を回転\"></canvas>\n      <canvas id=\"scLabels\" aria-hidden=\"true\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotL\" aria-label=\"部屋を左へ回転\">↺</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotR\" aria-label=\"部屋を右へ回転\">↻</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
+  wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"SimCity 取手駅東口\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">東京湾岸 - SimCity v"+(typeof APP_VERSION!=='undefined'?APP_VERSION:'')+"</span><button type=\"button\" class=\"sc-close\" id=\"scClose\" aria-label=\"閉じる\">×</button></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。指1本のドラッグで回転、指2本で拡大と移動、建物をタップで中へ。中ではドラッグで部屋を回転\"></canvas>\n      <canvas id=\"scLabels\" aria-hidden=\"true\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotL\" aria-label=\"部屋を左へ回転\">↺</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotR\" aria-label=\"部屋を右へ回転\">↻</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
   document.body.appendChild(wrap.firstElementChild);
 })();
 (function(){
@@ -83,7 +83,8 @@ var cam={ox:0,oy:0,zoom:0.72,rot:0},sel=null,interior=null,roomRot=0,interiorPer
    depth order, building faces, terrain sides and kaiju
    face culling all follow the viewer direction. */
 try{var _cr=parseFloat(localStorage.getItem("hvSimCityRot"));
- if(isFinite(_cr))cam.rot=_cr*Math.PI/180;}catch(e){}
+ if(isFinite(_cr)){_cr=((_cr+180)%360+360)%360-180;
+  cam.rot=_cr*Math.PI/180;}}catch(e){}
 var cars=[],trainY=-8,trainWait=2,demand={R:40,C:20,I:10};
 var seed=20261214;
 function rnd(){seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;}
@@ -1188,6 +1189,121 @@ function drawBuilding(x,y,a){
   }
  }
 }
+
+/* v6.64 (Shoma 2026-12-16 06:04): real house texture on
+   the 2D town -- roof tiles, siding/stucco/concrete
+   walls, rain streaks -- per material and per face,
+   never a uniform grain over the whole screen (that
+   was rejected 2026-12-15). Patterns are built once
+   and reused; they are black/white relief only, so the
+   building's own colour and the time-of-day shading
+   stay in charge. */
+var houseTex=null;
+function makeHouseTex(){
+ function tile(draw){
+  var c=document.createElement("canvas");c.width=c.height=96;
+  var g=c.getContext("2d"),seed=1234567;
+  function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;
+   return seed/0x7fffffff;}
+  draw(g,rnd);
+  return ctx.createPattern(c,"repeat");
+ }
+ function speckle(g,rnd,n,a){
+  for(var i=0;i<n;i++){
+   var v=rnd();
+   g.fillStyle=v<0.5?"rgba(0,0,0,"+a+")":"rgba(255,255,255,"+a+")";
+   g.fillRect(Math.floor(rnd()*96),Math.floor(rnd()*96),1,1);
+  }
+ }
+ function streaks(g,rnd,n){
+  for(var i=0;i<n;i++){
+   var x=Math.floor(rnd()*96),len=18+rnd()*46,y0=rnd()*40;
+   var gr=g.createLinearGradient(0,y0,0,y0+len);
+   gr.addColorStop(0,"rgba(40,36,30,0.16)");
+   gr.addColorStop(1,"rgba(40,36,30,0)");
+   g.fillStyle=gr;g.fillRect(x,y0,1.6,len);
+  }
+ }
+ houseTex={
+  roof:tile(function(g,rnd){
+   /* curved tile rows: shadow line, lit lip, joints */
+   for(var y=0;y<96;y+=12){
+    g.fillStyle="rgba(0,0,0,0.30)";g.fillRect(0,y+9,96,2.4);
+    g.fillStyle="rgba(255,255,255,0.16)";g.fillRect(0,y+11.4,96,1.2);
+    g.fillStyle="rgba(0,0,0,0.10)";g.fillRect(0,y,96,3);
+    var off=(y/12)%2?8:0;
+    g.fillStyle="rgba(0,0,0,0.22)";
+    for(var x=off;x<96;x+=16)g.fillRect(x,y,1.4,10);
+    g.fillStyle="rgba(255,255,255,0.10)";
+    for(var x2=off+2;x2<96;x2+=16)g.fillRect(x2,y+1,2,7);
+   }
+   speckle(g,rnd,260,0.05);
+  }),
+  siding:tile(function(g,rnd){
+   for(var y=0;y<96;y+=8){
+    g.fillStyle="rgba(0,0,0,0.20)";g.fillRect(0,y+6.4,96,1.6);
+    g.fillStyle="rgba(255,255,255,0.13)";g.fillRect(0,y,96,1.4);
+   }
+   speckle(g,rnd,420,0.045);streaks(g,rnd,5);
+  }),
+  stucco:tile(function(g,rnd){
+   speckle(g,rnd,1500,0.055);
+   for(var i=0;i<26;i++){
+    g.fillStyle="rgba(70,60,48,"+(0.03+rnd()*0.05)+")";
+    g.beginPath();g.ellipse(rnd()*96,rnd()*96,
+     3+rnd()*9,2+rnd()*5,rnd()*3,0,7);g.fill();
+   }
+   streaks(g,rnd,7);
+  }),
+  concrete:tile(function(g,rnd){
+   speckle(g,rnd,900,0.05);
+   g.fillStyle="rgba(0,0,0,0.24)";
+   for(var x=0;x<96;x+=32)g.fillRect(x,0,1.6,96);
+   for(var y=0;y<96;y+=24)g.fillRect(0,y,96,1.6);
+   g.fillStyle="rgba(255,255,255,0.10)";
+   for(var x2=1.6;x2<96;x2+=32)g.fillRect(x2,0,1,96);
+   streaks(g,rnd,9);
+  })
+ };
+}
+function texPoly(pts,pat,scale,seed,alpha){
+ if(!pat||alpha<=0.01)return;
+ ctx.save();
+ ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
+ for(var i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);
+ ctx.closePath();ctx.clip();
+ if(pat.setTransform&&window.DOMMatrix){
+  pat.setTransform(new DOMMatrix()
+   .translate((seed%61),(seed>>3)%53).scale(scale,scale));
+ }
+ ctx.globalAlpha=alpha;ctx.fillStyle=pat;
+ var mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
+ pts.forEach(function(q){
+  mnx=Math.min(mnx,q[0]);mxx=Math.max(mxx,q[0]);
+  mny=Math.min(mny,q[1]);mxy=Math.max(mxy,q[1]);});
+ ctx.fillRect(mnx-2,mny-2,mxx-mnx+4,mxy-mny+4);
+ ctx.restore();
+}
+function houseTexture(x,y,a,f,h){
+ if(cam.zoom<0.42||viewMode==="top")return;
+ if(!houseTex)makeHouseTex();
+ var b=a.b,s=b.seed,z=cam.zoom;
+ var dl=cityEnv().daylight;
+ var alpha=0.34+0.40*dl;
+ var scale=Math.max(0.16,0.62*z);
+ /* roof face */
+ texPoly([f.A,f.B,f.C,f.D],houseTex.roof,scale,s,alpha);
+ /* visible walls */
+ var wall=(b.kind==="R"&&b.level<=2&&!b.special)
+  ?houseTex.siding:(b.kind==="R"?houseTex.stucco:houseTex.concrete);
+ var _ax=rotAxes(b.rot||0),_vd=viewerDir();
+ var sd=_ax.v[0]*_vd[0]+_ax.v[1]*_vd[1];
+ var ed=_ax.u[0]*_vd[0]+_ax.u[1]*_vd[1];
+ if(sd>0.03)texPoly([f.D,f.C,f.C0,f.D0],wall,scale,s>>2,alpha*0.9);
+ else if(sd<-0.03)texPoly([f.A,f.B,f.B0,f.A0],wall,scale,s>>2,alpha*0.9);
+ if(ed>0.03)texPoly([f.B,f.C,f.C0,f.B0],wall,scale,s>>5,alpha*0.9);
+ else if(ed<-0.03)texPoly([f.A,f.D,f.D0,f.A0],wall,scale,s>>5,alpha*0.9);
+}
 function drawBuildingRaw(x,y,a){
  var b=a.b;if(!b)return;
  var z=cam.zoom,grow=b.grow==null?1:b.grow;
@@ -1224,6 +1340,7 @@ function drawBuildingRaw(x,y,a){
  var f=boxRot(x+0.5,y+0.5,fp[0],fp[1],b.rot||0,h,
    [shade(pal[0],0.94+((s>>3)%13)/100),shade(pal[1],0.96+((s>>7)%11)/100),shade(pal[2],0.92+((s>>11)%15)/100)],bz,
    detail===0);
+ houseTexture(x,y,a,f,h);
  var D0=f.D0,C0=f.C0,B0=f.B0;
  var rows=Math.max(1,Math.round(h/15)),
      cols=b.special==="danchi"?6:(b.special==="station"?2:3);
@@ -1268,8 +1385,12 @@ function drawBuildingRaw(x,y,a){
   var rp1=localPt(x+0.5,y+0.5,-0.37,0,b.rot||0),
       rp2=localPt(x+0.5,y+0.5,0.37,0,b.rot||0);
   var ridge1=proj(rp1[0],rp1[1],bz+h+9*grow),ridge2=proj(rp2[0],rp2[1],bz+h+9*grow);
-  if(_south)poly([f.D,f.C,ridge2,ridge1],shade(pal[2],0.82));
-  else poly([f.B,f.A,ridge1,ridge2],shade(pal[2],0.82));
+  if(_south){poly([f.D,f.C,ridge2,ridge1],shade(pal[2],0.82));
+   if(houseTex)texPoly([f.D,f.C,ridge2,ridge1],houseTex.roof,
+    Math.max(0.16,0.62*z),s,0.34+0.40*cityEnv().daylight);}
+  else{poly([f.B,f.A,ridge1,ridge2],shade(pal[2],0.82));
+   if(houseTex)texPoly([f.B,f.A,ridge1,ridge2],houseTex.roof,
+    Math.max(0.16,0.62*z),s,0.34+0.40*cityEnv().daylight);}
   if(_east)poly([f.B,f.C,ridge2],shade(pal[2],1.05));
   else poly([f.A,f.D,ridge1],shade(pal[2],1.05));
  }
@@ -1395,6 +1516,22 @@ function drawCompass(){
  lctx.shadowBlur=0;
 }
 function drawLabels(){
+ /* v6.64: the label layer is device-resolution; when
+    no label, the compass or the view moved, keep the
+    last painting instead of clearing and redrawing it
+    every frame. A blast flash still forces a repaint
+    so it cannot leave residue. */
+ var _flash=false;
+ for(var fi=0;fi<gzFire.length;fi++)
+  if(gzFire[fi].kind==="flash"&&gzFire[fi].life>=0){_flash=true;break;}
+ var _sig=viewW+"x"+viewH+"|"+(interior?1:0)+"|"+
+  Math.round(cam.rot*200)+"|"+Math.round(cam.zoom*200);
+ for(var li2=0;li2<pendingLabels.length;li2++){
+  var L2=pendingLabels[li2];
+  _sig+="|"+L2.text+"@"+Math.round(L2.x)+","+Math.round(L2.y);
+ }
+ if(!_flash&&drawLabels._sig===_sig)return;
+ drawLabels._sig=_flash?null:_sig;
  lctx.clearRect(0,0,viewW,viewH);
  if(!interior)drawCompass();
  if(!pendingLabels.length){gzDrawFlash();return;}
@@ -3482,7 +3619,7 @@ function gzPhysics(dt){
      !(typeof KAIJU!=="undefined"&&KAIJU.some(function(k){
        return k.mode==="walk"||k.mode==="approach";}))){
    var xy=key.split(","),a=tile(+xy[0],+xy[1]);
-   if(a&&a.b)a.b.grow=Math.min(a.b.grow,0.15);
+   if(a&&a.b){a.b.grow=Math.min(a.b.grow,0.15);growActive=true;}
    delete gzHit[key];
   }
  });
@@ -9052,24 +9189,40 @@ function drawCityEnv(w,h,env,order,onScr){
    (0.30*env.fog*(0.4+0.6*env.daylight)).toFixed(3)+")";
   ctx.fillRect(0,0,w,h);
  }
- /* soft vignette: edges fall off, centre holds */
- var vg=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*0.42,
-  w/2,h/2,Math.max(w,h)*0.78);
- vg.addColorStop(0,"rgba(4,6,14,0)");
- vg.addColorStop(1,"rgba(4,6,14,"+
-  (0.08+0.14*env.night).toFixed(3)+")");
- ctx.fillStyle=vg;ctx.fillRect(0,0,w,h);
+ /* soft vignette: edges fall off, centre holds.
+    v6.64: cached by size + night bucket instead of
+    building a gradient every frame. */
+ var _vgk=w+"x"+h+"|"+Math.round(env.night*20);
+ if(drawCityEnv._vgk!==_vgk){
+  drawCityEnv._vgk=_vgk;
+  var vg=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*0.42,
+   w/2,h/2,Math.max(w,h)*0.78);
+  vg.addColorStop(0,"rgba(4,6,14,0)");
+  vg.addColorStop(1,"rgba(4,6,14,"+
+   (0.08+0.14*env.night).toFixed(3)+")");
+  drawCityEnv._vg=vg;
+ }
+ ctx.fillStyle=drawCityEnv._vg;ctx.fillRect(0,0,w,h);
  var night=env.night;
  if(night>0.04){
   ctx.save();ctx.globalCompositeOperation="lighter";
   /* streetlights: deterministic lamps along roads,
      warm pool on the ground + bright head */
+  /* v6.64: lamp tiles precomputed once per map instead
+     of scanning all 12,880 tiles every night frame */
+  if(drawCityEnv._lampSrc!==tiles){
+   drawCityEnv._lampSrc=tiles;drawCityEnv._lamps=[];
+   for(var li=0;li<order.length;li++){
+    var lx=order[li][1],ly=order[li][2];
+    if((lx*7+ly*13)%9!==0)continue;
+    var lt=tile(lx,ly);
+    if(lt&&lt.t==="road")drawCityEnv._lamps.push([lx,ly]);
+   }
+  }
   var lampBudget=260;
-  for(var oi=0;oi<order.length&&lampBudget>0;oi++){
-   var ox=order[oi][1],oy=order[oi][2];
-   if((ox*7+oy*13)%9!==0)continue;
-   var ta=tile(ox,oy);
-   if(!ta||ta.t!=="road"||!onScr(ox,oy))continue;
+  for(var oi=0;oi<drawCityEnv._lamps.length&&lampBudget>0;oi++){
+   var ox=drawCityEnv._lamps[oi][0],oy=drawCityEnv._lamps[oi][1];
+   if(!onScr(ox,oy))continue;
    lampBudget--;
    var lp=proj(ox+0.5,oy+0.5,elevAt(ox+0.5,oy+0.5));
    var lr=Math.max(7,TW()*0.55);
@@ -9289,6 +9442,7 @@ function drawCityEnv(w,h,env,order,onScr){
    draws exactly as before.
    ============================================================ */
 var ZS3=1/44; /* old z units (elev/heights) -> tiles */
+var growActive=false;
 var gl3={on:false,ready:false,failed:false,canvas:null,gl:null,
  prog:null,smokeProg:null,staticBuf:null,staticN:0,
  dynBuf:null,dirty:true,dirtyAt:0,buildKey:"",houses:null,
@@ -9610,7 +9764,7 @@ function gl3LoadHouses(){
  if(window.__HV_HOUSES){gl3DecodeHouses();return;}
  gl3.housesLoading=true;
  var s=document.createElement("script");
- s.src="city-houses.js?v=663";
+ s.src="city-houses.js?v=664";
  s.onload=function(){gl3.housesLoading=false;
   gl3DecodeHouses();};
  s.onerror=function(){gl3.housesLoading=false;};
@@ -9751,7 +9905,7 @@ function gl3EnsureCam(w,h){
  var pxPerTile=viewMode==="top"?TW():46*cam.zoom;
  gl3.dist=Math.max(6,Math.min(190,focal/
   Math.max(2,pxPerTile)));
- gl3.camInit=true;gl3.camView=viewMode;
+ gl3.camInit=true;gl3.camView=viewMode;gl3.elUser=null;
 }
 function gl3SyncOldCam(w,h){
  cam.rot=gl3BaseAz()-gl3.az;
@@ -9793,7 +9947,7 @@ function gl3Camera(w,h){
  var tz=elevAt(Math.max(0,Math.min(W-1,tx)),
                Math.max(0,Math.min(H-1,ty)))*ZS3;
  gl3.target=[tx,ty,tz];
- gl3.el=viewMode==="top"?1.06:0.63;
+ gl3.el=gl3.elUser!=null?gl3.elUser:(viewMode==="top"?1.06:0.63);
  var fov=0.68;
  var dist=gl3.dist;
  var ce=Math.cos(gl3.el),se=Math.sin(gl3.el);
@@ -11077,12 +11231,161 @@ function gzBroadcastEnd(){
 }
 
 var cachedOrder=null,cachedOrderKey="";
+
+/* v6.64 (Shoma 2026-12-16 06:03): the town is 2D again
+   ("街だけ2Dに戻して、ゴジラと光は今のまま" -- the
+   true-3D town made it heavy at a stroke). The coast
+   detail that only existed in the 3D build (beaches,
+   seawall promenade, tetrapods, piers with cranes and
+   containers, breakwater beacons) is drawn here in 2D
+   so the shore still reads as Tokyo Bay. */
+function drawCoast2D(w,h){
+ var z=cam.zoom;
+ function onScrPt(q,m){return q[0]>-m&&q[0]<w+m&&q[1]>-m&&q[1]<h+m;}
+ function beachAt(x){
+  return (x>=16&&x<=34)||(x>=56&&x<=74)||(x>=118&&x<=130);}
+ for(var x=0;x<W;x++){
+  var cy=coastY(x),cy1=coastY(Math.min(W-1,x+1));
+  var mid=proj(x+0.5,cy,0);
+  if(!onScrPt(mid,TW()*2.2))continue;
+  var topE=elevAt(x+0.5,cy-1.5);
+  if(beachAt(x)){
+   poly([proj(x,cy-1.7,topE),proj(x+1,cy1-1.7,topE),
+         proj(x+1,cy1-0.15,0.5),proj(x,cy-0.15,0.5)],
+        shade("#d9c49a",1.0));
+   poly([proj(x,cy-0.15,0.5),proj(x+1,cy1-0.15,0.5),
+         proj(x+1,cy1+0.55,-3),proj(x,cy+0.55,-3)],
+        shade("#b39b72",0.95));
+   if(x%7===3&&z>=0.42){
+    var pp=proj(x+0.5,cy-1.05,topE+2);
+    ctx.strokeStyle="rgba(40,36,30,.8)";
+    ctx.lineWidth=Math.max(1,1.4*z);
+    ctx.beginPath();ctx.moveTo(pp[0],pp[1]+7*z);
+    ctx.lineTo(pp[0],pp[1]);ctx.stroke();
+    ctx.fillStyle=["#c85a4a","#4a7ac8","#e0b84a","#5aa86a"][x%4];
+    ctx.beginPath();ctx.ellipse(pp[0],pp[1],9*z,3.4*z,0,Math.PI,0);
+    ctx.fill();
+   }
+  }else{
+   poly([proj(x,cy-1.15,topE),proj(x+1,cy1-1.15,topE),
+         proj(x+1,cy1-0.05,topE),proj(x,cy-0.05,topE)],
+        shade("#9aa0a2",1.0));
+   poly([proj(x,cy-0.05,topE),proj(x+1,cy1-0.05,topE),
+         proj(x+1,cy1+0.12,-6),proj(x,cy+0.12,-6)],
+        shade("#767c7e",0.9));
+   if(z>=0.42){
+    var r1=proj(x,cy-0.18,topE+3),r2=proj(x+1,cy1-0.18,topE+3);
+    ctx.strokeStyle="rgba(35,38,42,.75)";
+    ctx.lineWidth=Math.max(0.8,1.1*z);
+    ctx.beginPath();ctx.moveTo(r1[0],r1[1]);
+    ctx.lineTo(r2[0],r2[1]);ctx.stroke();
+   }
+   if(x%3!==0&&(x<52||x>80)&&z>=0.42){
+    var tp=proj(x+0.5,cy+0.38,-3.4);
+    ctx.fillStyle=shade("#6d6a63",0.95);
+    ctx.beginPath();ctx.ellipse(tp[0],tp[1],
+     Math.max(1.6,TW()*0.13),Math.max(1.1,TW()*0.08),0,0,7);
+    ctx.fill();
+   }
+  }
+ }
+ /* piers, cranes, containers, moored boats */
+ [44,92,100,108,116,126].forEach(function(px,pi){
+  var cy=coastY(px);
+  var mid2=proj(px+0.5,cy+1.6,0);
+  if(!onScrPt(mid2,TW()*4))return;
+  poly([proj(px-0.35,cy-1.1,1),proj(px+1.35,cy-1.1,1),
+        proj(px+1.35,cy+4.3,1),proj(px-0.35,cy+4.3,1)],
+       shade("#8a8d90",1.0),"rgba(0,0,0,.25)");
+  ctx.strokeStyle="rgba(60,64,68,.8)";
+  ctx.lineWidth=Math.max(1,1.6*z);
+  for(var py=cy-0.6;py<cy+4.2;py+=1.1){
+   var q1=proj(px-0.25,py,1),q2=proj(px+1.25,py,1);
+   ctx.beginPath();ctx.moveTo(q1[0],q1[1]+5*z);
+   ctx.lineTo(q1[0],q1[1]);ctx.moveTo(q2[0],q2[1]+5*z);
+   ctx.lineTo(q2[0],q2[1]);ctx.stroke();
+  }
+  var cols=["#b8543e","#3e6ab8","#3e8a5a","#c8a23c",
+            "#7a5aa8","#b8b0a4"];
+  for(var ci=0;ci<5;ci++){
+   var cx2=px-1.6+(ci%3)*1.15,cyy=cy-2.3+Math.floor(ci/3)*0.62;
+   boxRot(cx2,cyy,1.05,0.52,0,7+(ci%2)*6,
+    [cols[(pi+ci)%6],cols[(pi+ci+2)%6],cols[(pi+ci+3)%6]],
+    elevAt(cx2,cyy));
+  }
+  /* gantry crane: legs, top beam, boom over the water */
+  var kx=px+0.5,ky=cy+0.4,kz=elevAt(kx,ky);
+  ctx.strokeStyle=shade("#c86432",1.0);
+  ctx.lineWidth=Math.max(1.4,2.6*z);ctx.lineCap="round";
+  [[-0.7,-0.5],[0.7,-0.5],[-0.7,0.5],[0.7,0.5]].forEach(function(o){
+   var a=proj(kx+o[0],ky+o[1],kz),b=proj(kx+o[0],ky+o[1],kz+30);
+   ctx.beginPath();ctx.moveTo(a[0],a[1]);
+   ctx.lineTo(b[0],b[1]);ctx.stroke();
+  });
+  var t1=proj(kx-0.85,ky,kz+30),t2=proj(kx+0.85,ky,kz+30);
+  var boom=proj(kx,ky+2.6,kz+32);
+  ctx.beginPath();ctx.moveTo(t1[0],t1[1]);ctx.lineTo(t2[0],t2[1]);
+  ctx.moveTo(proj(kx,ky,kz+30)[0],proj(kx,ky,kz+30)[1]);
+  ctx.lineTo(boom[0],boom[1]);ctx.stroke();
+  ctx.strokeStyle="rgba(35,38,42,.85)";
+  ctx.lineWidth=Math.max(0.8,1.1*z);
+  ctx.beginPath();ctx.moveTo(boom[0],boom[1]);
+  ctx.lineTo(boom[0],boom[1]+16*z);ctx.stroke();
+  ctx.fillStyle=shade("#38506a",1.0);
+  var bp=proj(px+2.3,cy+2.6,-3);
+  ctx.beginPath();ctx.ellipse(bp[0],bp[1],
+   Math.max(3,TW()*0.30),Math.max(1.6,TW()*0.13),0.5,0,7);
+  ctx.fill();
+ });
+ /* offshore breakwater + beacons */
+ for(var bx2=8;bx2<W-6;bx2+=2){
+  var by2=coastY(bx2)+9+Math.sin(bx2/17)*1.6;
+  if(by2>H-3)continue;
+  var bq=proj(bx2+0.5,by2,-3.6);
+  if(!onScrPt(bq,TW()*2))continue;
+  ctx.fillStyle=shade("#6d6a63",0.95);
+  ctx.beginPath();ctx.ellipse(bq[0],bq[1],
+   Math.max(2.4,TW()*0.55),Math.max(1.2,TW()*0.16),0,0,7);
+  ctx.fill();
+  if(bx2%26===8){
+   var bc=bx2%52===8?"#ff5a4a":"#4aff8a";
+   ctx.fillStyle=bc;ctx.beginPath();
+   ctx.arc(bq[0],bq[1]-9*z,Math.max(1.6,2.6*z),0,7);ctx.fill();
+  }
+ }
+}
+/* Camera sanity (v6.64, green-screen report): whatever
+   state gestures, rotation, zoom or an old saved angle
+   left behind, the town centre must stay within reach
+   of the screen and every value must be finite. If not,
+   pull it back -- the town can never be lost. */
+function camSanity(w,h){
+ if(!isFinite(cam.zoom)||cam.zoom<=0)cam.zoom=0.55;
+ cam.zoom=Math.max(0.10,Math.min(2.2,cam.zoom));
+ if(!isFinite(cam.rot))cam.rot=0;
+ while(cam.rot>Math.PI)cam.rot-=Math.PI*2;
+ while(cam.rot<=-Math.PI)cam.rot+=Math.PI*2;
+ if(!isFinite(cam.ox)||!isFinite(cam.oy)){centerCam();return;}
+ var c=proj(W/2,H/2,0);
+ var mx=w*0.9,my=h*0.9;
+ if(c[0]<-mx)cam.ox+=-mx-c[0];
+ if(c[0]>w+mx)cam.ox-=c[0]-(w+mx);
+ if(c[1]<-my)cam.oy+=-my-c[1];
+ if(c[1]>h+my)cam.oy-=c[1]-(h+my);
+}
 function drawCity(dt){
  var w=canvas.clientWidth,h=canvas.clientHeight;
- /* v6.62: true-3D town first; painter town as fallback */
- if(!interior&&drawCity3D(dt))return;
+ /* v6.64 (Shoma 2026-12-16 06:03): town back to 2D.
+    The WebGL town (drawCity3D and friends, kept in the
+    file but never called) made it heavy at a stroke
+    and could leave a green plane with streetlights
+    when its context died. Godzilla, the helicopter
+    light, dorsal glow, beam and mushroom cloud are
+    the painter path's own and stay as they are.
+    city-houses.js is never loaded any more. */
  if(typeof gl3!=="undefined"){gl3.on=false;
   if(gl3.canvas)gl3.canvas.style.display="none";}
+ camSanity(w,h);
  ctx.fillStyle="#5d8a4a";ctx.fillRect(0,0,w,h);
  ctx.save();
  if(gz.shake>0.01){
@@ -11118,6 +11421,7 @@ function drawCity(dt){
  }
  order.forEach(function(o){if(onScr(o[1],o[2]))drawTile(o[1],o[2]);});
  drawSeaSurface(w,h);
+ drawCoast2D(w,h);
  /* v5.99 (Shoma 15:06): one merged depth list. Buildings,
     trees, station detail, cars, train cars and kaiju all
     draw back-to-front, so a foreground building occludes
@@ -11394,10 +11698,21 @@ function drawKeanu3D(P,s,v,p){
     ~1.52x larger, shadow included. */
  var u=s*0.92*1.52;
  var dh=1.86*u*(144/132),dw=dh*72/108;
+ /* v6.64 (Shoma 2026-12-16 05:59「浮いてる」): the sheet
+    cell is 108px tall and his soles sit at y=96..100 in
+    the idle row (measured on the sheet, all 16 dirs);
+    the old anchor put cell y=103.5 on the floor point,
+    so he hovered ~5px over his own shadow. Anchor cell
+    y=100 -- the ground origin the frames were rendered
+    around -- on the floor point instead: soles touch,
+    the forward foot in a stride lands a little below
+    the point as it should (nearer the viewer), and the
+    shadow stays centred under his feet at any room
+    rotation because both use the same projected point. */
  ctx.fillStyle="rgba(0,0,0,.30)";ctx.beginPath();
- ctx.ellipse(feet[0],feet[1]+2,0.30*u,0.10*u,0,0,7);ctx.fill();
+ ctx.ellipse(feet[0],feet[1]+1,0.30*u,0.10*u,0,0,7);ctx.fill();
  ctx.drawImage(keanuSheet,dir*72,row*108,72,108,
-  feet[0]-dw/2,feet[1]-dh*(138/144),dw,dh);
+  feet[0]-dw/2,feet[1]-dh*(100/108),dw,dh);
  return true;
 }
 function drawKeanu(P,s,v,p){
@@ -11715,7 +12030,12 @@ function frameDraw(now){
  if(now-lastDrawT<33){return;} /* next frame already scheduled by frame() */
  lastDrawT=now;
  var dt=Math.min(0.05,(now-lastT)/1000||0.016);lastT=now;
- tiles.forEach(function(a){if(a.b&&a.b.grow<1)a.b.grow=Math.min(1,a.b.grow+dt*0.55);});
+ /* v6.64: only scan all 12,880 tiles while a destroyed
+    building is actually regrowing */
+ if(growActive){var _anyGrow=false;
+  tiles.forEach(function(a){if(a.b&&a.b.grow<1){
+   a.b.grow=Math.min(1,a.b.grow+dt*0.55);_anyGrow=true;}});
+  growActive=_anyGrow;}
  var _sec=Math.floor(now/1000);
  if(_sec!==frameDraw._sec){frameDraw._sec=_sec;
   if(!interior)updateStatus();}
@@ -11739,7 +12059,7 @@ function centerCam(){
   var pxPerTile=viewMode==="top"?56*cam.zoom:46*cam.zoom;
   gl3.dist=Math.max(10,Math.min(160,focal/
    Math.max(2,pxPerTile)));
-  gl3.camInit=true;gl3.camView=viewMode;
+  gl3.camInit=true;gl3.camView=viewMode;gl3.elUser=null;
   cam.rot=(viewMode==="top"?0:Math.PI/4)-gl3.az;
  }
  cam.ox=0;cam.oy=0;
@@ -11758,6 +12078,7 @@ window.openSimCity=function(){
     theme) is a separate source and still applies. The
     close handler still releases any stale "city" duck
     left by an older version. */
+ if(typeof resetGesture==="function")resetGesture();
  root.classList.add("open");document.body.style.overflow="hidden";
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="none"; /* v5.28 (Shoma): no version badge at SimCity bottom-right */
  resize();centerCam();gzEnsureCtx();gzLoadAudio();
@@ -11799,7 +12120,14 @@ document.getElementById("scBack").addEventListener("click",function(){
 document.getElementById("scRotL").addEventListener("click",function(){roomRot-=Math.PI/12;});
 document.getElementById("scRotR").addEventListener("click",function(){roomRot+=Math.PI/12;});
 window.addEventListener("resize",queueResize);
-/* v5.81 (Shoma 12:42): pinch zoom and drag pan rebuilt as one
+/* v6.64 (Shoma 2026-12-16 05:58): town camera gestures are
+   one finger = rotate (drag sideways turns the town around
+   its centre, drag up/down tilts the eye), two fingers =
+   pinch zoom + drag to move the target. No twist any more:
+   rotation belongs to the one-finger drag alone, so the
+   two gestures cannot fight. Interior keeps its own room
+   drag/twist below.
+   v5.81 (Shoma 12:42): pinch zoom and drag pan rebuilt as one
    explicit gesture state machine. The old handler kept stale
    pointers when iOS swallowed pointerup/cancel (phantom pinch,
    dead drag), never rebased the remaining finger after a pinch
@@ -11874,10 +12202,6 @@ canvas.addEventListener("pointermove",function(e){
     var ratio2=Math.max(0.78,Math.min(1.28,
      ps.d/gesture.pinchD));
     gl3.dist=Math.max(6,Math.min(190,gl3.dist/ratio2));
-    var dAng3=ps.ang-gesture.pinchAng;
-    while(dAng3>Math.PI)dAng3-=Math.PI*2;
-    while(dAng3<=-Math.PI)dAng3+=Math.PI*2;
-    gl3.az-=Math.max(-0.35,Math.min(0.35,dAng3));
    }
    gl3PanBy(ps.cx-gesture.pinchCx,ps.cy-gesture.pinchCy);
    gesture.pinchD=ps.d;gesture.pinchCx=ps.cx;
@@ -11893,35 +12217,34 @@ canvas.addEventListener("pointermove",function(e){
   }
   cam.ox+=ps.cx-gesture.pinchCx;
   cam.oy+=ps.cy-gesture.pinchCy;
-  /* v6.11 (Shoma 18:31): two-finger twist turns the map
-     around the pinch centre, like a paper map under the
-     fingers. Clamped per event so crossing fingers or a
-     swallowed pointer event cannot slam the angle. */
-  if(gesture.pinchD>=24&&ps.d>=24&&gesture.pinchAng!=null){
-   var dAng=ps.ang-gesture.pinchAng;
-   while(dAng>Math.PI)dAng-=Math.PI*2;
-   while(dAng<=-Math.PI)dAng+=Math.PI*2;
-   dAng=Math.max(-0.35,Math.min(0.35,dAng));
-   if(dAng)setMapRot(cam.rot+dAng,cx,cy);
-  }
   gesture.pinchD=ps.d;gesture.pinchCx=ps.cx;gesture.pinchCy=ps.cy;
   gesture.pinchAng=ps.ang;
   return;
  }
  if(gesture.mode==="maybeTap"||gesture.mode==="rebase"){
   if(Math.hypot(e.clientX-gesture.downX,e.clientY-gesture.downY)<=9)
-   return; /* lastX stays at the down point: no lost first 9px */
+   return;
   gesture.mode="drag";
+  /* rebase here so the first rotate step is not the whole
+     9px tap threshold landing at once (a visible snap) */
+  gesture.lastX=e.clientX;gesture.lastY=e.clientY;
+  return;
  }
  if(gesture.mode==="drag"){
-  if(typeof gl3!=="undefined"&&gl3.on&&gl3.camInit){
-   gl3PanBy(e.clientX-gesture.lastX,
-            e.clientY-gesture.lastY);
-  }else{
-   cam.ox+=e.clientX-gesture.lastX;
-   cam.oy+=e.clientY-gesture.lastY;
-  }
+  var dxr=e.clientX-gesture.lastX,dyr=e.clientY-gesture.lastY;
   gesture.lastX=e.clientX;gesture.lastY=e.clientY;
+  if(!dxr&&!dyr)return;
+  /* one finger rotates the town around the screen centre.
+     Sideways drag turns it (angle saved by setMapRot, same
+     store the rotate buttons and north-up use); vertical
+     drag tilts the eye in 3D. Dragging right pulls the
+     near side right, like grabbing the town itself. */
+  var rr=canvas.getBoundingClientRect();
+  setMapRot(cam.rot-dxr*0.005,rr.width/2,rr.height/2);
+  if(typeof gl3!=="undefined"&&gl3.on&&gl3.camInit){
+   var el0=gl3.elUser!=null?gl3.elUser:(viewMode==="top"?1.06:0.63);
+   gl3.elUser=Math.max(0.22,Math.min(1.30,el0-dyr*0.003));
+  }
  }
 });
 function pointerEnd(e,cancelled){
@@ -11938,6 +12261,7 @@ function pointerEnd(e,cancelled){
  }
  if(rest.length>0){gesture={mode:"dead"};return;}
  gesture={mode:"idle"};
+ if(g.mode==="drag"&&!interior&&typeof syncTools==="function")syncTools();
  if(cancelled||interior||g.mode!=="maybeTap")return;
  if(performance.now()-g.t>=600)return;
  if(Math.hypot(e.clientX-g.downX,e.clientY-g.downY)>9)return;
@@ -11977,7 +12301,7 @@ canvas.addEventListener("wheel",function(e){
  cam.oy=cy-(cy-cam.oy)*nz/cam.zoom;
  cam.zoom=nz;
 },{passive:false});
-window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_heli:gzHeli,_gl3:gl3,_emergency:gzEmergencyBroadcast,_gzFire:gzFire,_train:trainCars,_trainReset:trainReset,ships:function(){return ships;},spawnShips:function(){for(var i=0;i<4;i++)shipSpawn(true);},crashHeli:function(kind){gzHeliDamage(999,kind||"test",kind==="explode");},
+window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_gesture:function(){return {mode:gesture.mode,pointers:Object.keys(pointers).length,lamps:(drawCityEnv._lamps||[]).length,glOn:gl3.on,houses:!!gl3.houses};},_heli:gzHeli,_gl3:gl3,_emergency:gzEmergencyBroadcast,_gzFire:gzFire,_train:trainCars,_trainReset:trainReset,ships:function(){return ships;},spawnShips:function(){for(var i=0;i<4;i++)shipSpawn(true);},crashHeli:function(kind){gzHeliDamage(999,kind||"test",kind==="explode");},
  _cars:cars,_trainCars:trainCars,_scorch:gzScorch,_rubble:gzRubble,
  summonGodzilla:function(){summonKaiju("godzilla");},
  testSummonGodzilla:gzTestSummon,testBeam:gzTestBeam,

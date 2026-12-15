@@ -216,9 +216,6 @@ function renderSettingsPanel(){
       '<button class="seg' + (window.HVMannerMode && HVMannerMode() ? '' : ' on') + '" onclick="setMannerMode(false)">オフ</button></div>' +
        '<div class="setlabel" style="margin-top:18px">BGM音量 <span id="bgmvolval">' + bpct + '%</span></div>' +
       '<input type="range" min="0" max="100" step="5" value="' + bpct + '" oninput="setBgmVol(this.value)" style="width:100%; accent-color:var(--accent)">' +
-      '<div class="setlabel" style="margin-top:18px">音質（くぐもり） <span id="eraqualval">' + Math.round(window.HVEraQuality ? window.HVEraQuality() : 50) + '</span></div>' +
-      '<input type="range" min="0" max="100" step="1" value="' + Math.round(window.HVEraQuality ? window.HVEraQuality() : 50) + '" oninput="window.HVSetEraQuality && window.HVSetEraQuality(this.value)" style="width:100%; accent-color:var(--accent)">' +
-      '<div style="display:flex;justify-content:space-between;color:var(--muted);font-size:12px"><span>くっきり</span><span>くぐもる</span></div>' +
       '<div class="setlabel" style="margin-top:18px">イコライザー</div>' +
       (window.HVEQBands ? window.HVEQBands().map(function (b, i) {
         var g = window.HVEQGains()[i];

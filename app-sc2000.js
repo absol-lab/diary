@@ -330,7 +330,7 @@
     var funds = 0;
     try { funds = window.HVSimCity.getState().funds; } catch (e) {}
     var text = MONTHS[d.getMonth()] + " " + d.getFullYear() +
-      " (Toride) ¥" + (funds * 10000).toLocaleString("en-US");
+      " (Tokyo Bay) ¥" + funds.toLocaleString("en-US");
     els.forEach(function (s) { s.textContent = text; });
   }
   /* v5.79 (Shoma 12:26): Disasters opens a choice --
@@ -412,7 +412,7 @@
     });
     var info = el("div", "sc-infostrip");
     info.innerHTML =
-      '<span class="sc-info-place">TORIDE</span>' +
+      '<span class="sc-info-place">TOKYO BAY</span>' +
       '<span class="sc-info-cloud" aria-hidden="true">' +
         '<svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 01-.6-7.95A5.5 5.5 0 0117.3 8.6 4.2 4.2 0 0117 18z" fill="#e8f2f8" stroke="#5a7a8a"/></svg>' +
       '</span>' +

@@ -83,4 +83,11 @@ window.DAMPLOW_BGM_TRACKS = [
   { id: "long-may-you-burn-instrumental", title: "Long May You Burn", sub: "Instrumental", author: "Papa M",
     source: "vocal separation", license: "none (not stated)",
     file: "damplow-bgm-long-may-you-burn-instrumental.json", cacheKey: "damplow.bgmB64.long-may-you-burn-instrumental" },
+  { id: "blue-velvet", title: "Blue Velvet", author: "Bobby Vinton",
+    source: "Drive (private)", license: "none (not stated)",
+    file: "damplow-bgm-blue-velvet.json", cacheKey: "damplow.bgmB64.blue-velvet" },
+  { id: "blue-velvet-instrumental", title: "Blue Velvet", sub: "Instrumental",
+    author: "Bobby Vinton", source: "vocal separation", license: "none (not stated)",
+    file: "damplow-bgm-blue-velvet-instrumental.json",
+    cacheKey: "damplow.bgmB64.blue-velvet-instrumental" },
 ];
