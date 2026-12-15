@@ -2598,8 +2598,24 @@ function gzRoarEnv(){
  if(gz.act==="beam")e*=0.3; /* the shot owns the head */
  return e;
 }
+/* v6.13 (Shoma 2026-12-15 19:07): the final inhale is
+   not just the face lifting -- his whole upper body
+   arches BACK as he draws the breath in, holds that
+   arch through the gachan and the silence, and at the
+   instant of firing snaps from the arch into a forward
+   hunch as the beam spouts from his mouth. lean is
+   +1 arched back / -1 hunched forward; the shift grows
+   with height (feet and pelvis stay planted, chest
+   moves less than the head), so the torso bends instead
+   of the whole body sliding. The same shift drives the
+   body projection, the depth sort and the mouth/beam
+   origin, so the shaft root can never detach. */
+function gzLeanShift(lean,z){
+ var q=Math.max(0,Math.min(1,(z-0.75)/1.65));
+ return 0.20*(lean||0)*Math.pow(q,1.35);
+}
 function gzHeadPose(){
- var angle=0,lift=0,breath=0;
+ var angle=0,lift=0,breath=0,lean=0;
  /* v6.07 (Shoma 17:56): the neck must shake as he walks --
     a neck that does not move with the footsteps is
     impossible. The sway lags the gait (phase advances pi
@@ -2621,23 +2637,39 @@ function gzHeadPose(){
    var k=smooth01(ph/GZ_BEAM.fin);
    angle=-0.035*k;lift=-0.012*k;
   }else if(ph<GZ_BEAM.hold){
+   /* inhale: head up AND the upper body arches back */
    var k2=smooth01((ph-GZ_BEAM.fin)/(GZ_BEAM.hold-GZ_BEAM.fin));
    angle=-0.035+0.435*k2;
    lift=-0.012+0.122*k2;
    breath=k2;
+   lean=k2;
   }else if(ph<GZ_BEAM.fire){
+   /* gachan + silence: the arch is HELD (deepening a
+      little as he compresses), chest still full -- the
+      release is saved for the firing instant */
    var k3=smooth01((ph-GZ_BEAM.hold)/(GZ_BEAM.fire-GZ_BEAM.hold));
-   angle=0.40-0.375*k3;
-   lift=0.11-0.095*k3;
-   breath=1-k3*0.82;
+   angle=0.40-0.06*k3;
+   lift=0.11-0.01*k3;
+   breath=1-0.25*k3;
+   lean=1+0.08*k3;
   }else if(ph<=GZ_BEAM.end){
-   var rec=Math.exp(-(ph-GZ_BEAM.fire)*2.2);
-   angle=0.025+0.105*rec;
-   lift=0.015+0.035*rec;
-   breath=0.18*(1-(ph-GZ_BEAM.fire)/(GZ_BEAM.end-GZ_BEAM.fire));
+   /* firing: in 0.22s he snaps from the arch into a
+      forward hunch, head dropping toward the target as
+      the beam leaves his mouth, then keeps pushing
+      into the hunch while the shaft travels */
+   var u=Math.min(1,(ph-GZ_BEAM.fire)/0.22);
+   var snap=1-Math.pow(1-u,3); /* ease-out: sudden */
+   lean=1.08-1.96*snap
+    -0.10*smooth01(Math.min(1,
+      (ph-GZ_BEAM.fire)/(GZ_BEAM.hit-GZ_BEAM.fire)));
+   angle=0.34-0.58*snap;
+   lift=0.10-0.17*snap;
+   breath=0.75*(1-0.75*snap);
   }else{
    var k4=smooth01((ph-GZ_BEAM.end)/(GZ_BEAM.dur-GZ_BEAM.end));
-   angle=0.025*(1-k4);lift=0.015*(1-k4);
+   angle=-0.24*(1-k4);lift=-0.07*(1-k4);
+   lean=-0.98*(1-k4);
+   breath=0.1875*(1-k4);
   }
  }
  var roar=gzRoarEnv();
@@ -2646,12 +2678,13 @@ function gzHeadPose(){
       with a tremor running through the neck */
    angle+=0.55*roar;
    lift+=0.10*roar;
+   lean=Math.max(lean,0.65*roar);
    breath=Math.max(breath,roar);
    swayX+=roar*0.012*Math.sin(gz.roarT*52);
    swayY+=roar*0.010*Math.sin(gz.roarT*47+1.3);
   }
  return {angle:angle,lift:lift,breath:Math.max(0,breath),
-   swayX:swayX,swayY:swayY,swayZ:swayZ,roar:roar};
+   lean:lean,swayX:swayX,swayY:swayY,swayZ:swayZ,roar:roar};
 }
 function gzHeadPoint(p,pose){
  pose=pose||gzHeadPose();
@@ -2733,6 +2766,8 @@ function gzActUpdate(dt){
   }
   if(ph>=GZ_BEAM.fire&&!gz.beamSounded){
    gz.beamSounded=true;
+   /* v6.13: the arch-to-hunch snap lands in the ground */
+   gz.shake=Math.max(gz.shake,0.45*gzScreenVol(gz.x,gz.y));
    gz.beamVoice=gzPlayBuf(gzAudio.beamBuf,
     1.0*gzScreenVol(gz.x,gz.y),0.96);
    /* v6.07: the theme stays down through impact and the
@@ -3067,9 +3102,10 @@ function gzMouthScreen(exit){
  var p=gzHeadPoint(local,pose);
  var bob=-0.04*Math.pow(Math.abs(Math.sin(gz.phase)),3)
         -(gz.compress||0)*0.035+pose.lift*0.45;
- var recoil=(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.fire)
-  ?0.10*Math.exp(-(gz.actPhase-GZ_BEAM.fire)*2.2):0;
- var px=p[0]*1.10-recoil*Math.max(0,p[2]*0.96-0.8);
+ /* v6.13: no backward recoil any more -- at firing he
+    thrusts FORWARD into the hunch, and the mouth (and
+    the beam root) travel with that same lean shift */
+ var px=p[0]*1.10-gzLeanShift(pose.lean,p[2]);
  var pz=p[2]*0.96;
  var yy=p[1]*0.92+pz*(gz.roll||0);
  return [base[0]+(pf[0]-base[0])*px+(ps[0]-base[0])*yy,
@@ -3334,23 +3370,24 @@ function gzDrawBody(beamFn){
  var fwdS=[pf[0]-base[0],pf[1]-base[1]],
      sideS=[ps[0]-base[0],ps[1]-base[1]],
      upS=[0,-TW()*0.98];
+ var pose0=gzHeadPose();
  var bob=-0.04*Math.pow(Math.abs(Math.sin(gz.phase)),3)
-        -(gz.compress||0)*0.035+gzHeadPose().lift*0.45;
+        -(gz.compress||0)*0.035+pose0.lift*0.45;
  var viewer=viewerDir(); /* v6.11: turns with the map */
  function P(p){
   /* v5.83 (Shoma 13:09-13:10): less deformed -- longer
      body axis, slimmer width, slightly lower stance, closer
      to the real suit proportions */
-  var px=p[0]*1.10, pz=p[2]*0.96;
-  /* firing recoil: the head and chest are thrown back */
-  if(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.fire)
-   px-=0.10*Math.exp(-(gz.actPhase-GZ_BEAM.fire)*2.2)*Math.max(0,pz-0.8);
+  var px=p[0]*1.10-gzLeanShift(pose0.lean,p[2]), pz=p[2]*0.96;
+  /* v6.13: lean shear -- arch back on the inhale, snap
+     into the forward hunch at firing (see gzHeadPose) */
   var yy=p[1]*0.92+pz*gz.roll;
   return [base[0]+fwdS[0]*px+sideS[0]*yy+upS[0]*(pz+bob),
           base[1]+fwdS[1]*px+sideS[1]*yy+upS[1]*(pz+bob)];
  }
  function depth(p){
-  var wx=hd[0]*p[0]+sd[0]*p[1],wy=hd[1]*p[0]+sd[1]*p[1];
+  var lx=p[0]-gzLeanShift(pose0.lean,p[2])/1.10;
+  var wx=hd[0]*lx+sd[0]*p[1],wy=hd[1]*lx+sd[1]*p[1];
   return wx*viewer[0]+wy*viewer[1]+p[2]*0.12;
  }
  var faces=kaijuFacePool;faces.length=0; /* v5.86: reused */
@@ -3421,7 +3458,7 @@ function gzDrawBody(beamFn){
  /* head-space wrapper: every mesh vertex is scaled and
     pitched as one rigid head, so the inhale motion cannot
     tear the face apart. */
- var headPose=gzHeadPose();
+ var headPose=pose0;
  function HP(p){return gzHeadPoint(p,headPose);}
  function hbox(cx,cy,cz,lx,ly,lz,color,opt){
   opt=opt||{};
@@ -3599,7 +3636,8 @@ function gzDrawBody(beamFn){
   tailGlow.push(glow);
   tailPts.push([tx,spineYAt(tx),
    Math.max(0.09,0.98-i*0.095)+Math.abs(gz.tailSweep)*tt*0.18
-    +lift*0.15*(1-tt*0.30)+gzRoarEnv()*tt*0.12]);
+    +lift*0.15*(1-tt*0.30)+gzRoarEnv()*tt*0.12
+     -(headPose.lean||0)*tt*0.05]); /* counterbalance */
  }
  function tailW(i){return 0.35*Math.pow(1-i/11,0.88)+0.006;}
  for(i=0;i<11;i++){
@@ -3654,14 +3692,17 @@ function gzDrawBody(beamFn){
   var sw=Math.sin(ph+(side>0?Math.PI:0))*0.07*(1-roarE);
   /* v6.11: roaring, the short arms spread wide and rise,
      claws splayed -- the whole upper body opens up */
+  /* v6.13: arms trail back in the arch and thrust
+     forward/down in the firing hunch */
+  var leanE=headPose.lean||0;
   var sh=[0.48,0.40*side,1.52],
-      el=[0.56+sw-0.10*roarE,(0.48+0.22*roarE)*side,1.22+0.18*roarE],
-      ha=[0.74+sw-0.16*roarE,(0.45+0.34*roarE)*side,1.04+0.42*roarE];
+      el=[0.56+sw-0.10*roarE-0.08*leanE,(0.48+0.22*roarE)*side,1.22+0.18*roarE+0.03*leanE],
+      ha=[0.74+sw-0.16*roarE-0.14*leanE,(0.45+0.34*roarE)*side,1.04+0.42*roarE+0.06*leanE];
   seg(sh,el,0.13,0.10,BODY);
   seg(el,ha,0.095,0.07,DARK);
   [-0.06,0,0.06].forEach(function(co){
    seg([ha[0],ha[1]+co*(1+roarE),ha[2]-0.03],
-       [ha[0]+0.17,ha[1]+co*1.6*(1+roarE*1.4),ha[2]-0.16+0.10*roarE],
+       [ha[0]+0.17-0.05*leanE,ha[1]+co*1.6*(1+roarE*1.4),ha[2]-0.16+0.10*roarE],
        0.032,0.006,BELLY);
   });
  });
@@ -3743,7 +3784,7 @@ function gzDrawBody(beamFn){
  var jawDrop=gzJawDrop();
  /* v6.09: lowpoly indexed head mesh replaces the stacked
     boxes. Both parts pass through HP(), so head pose,
-    walking sway, inhale lift and recoil move the whole
+    walking sway, inhale arch and firing hunch move the whole
     skull as one rigid piece; the jaw additionally rotates
     about its own pivot by the opening beyond its baked
     open rest pose (gzJawDrop rest 0.22 -> max 0.54).
