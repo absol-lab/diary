@@ -649,14 +649,14 @@ function drawLabels(){
  lctx.clearRect(0,0,viewW,viewH);
  if(!interior)drawCompass();
  if(!pendingLabels.length)return;
- /* v5.91 (Shoma 14:27): label size follows the zoom.
-    Fixed 14px meant zooming out filled the world with
-    name plates and zooming in left them tiny against the
-    town. 14px at the reference zoom 0.52 (about the
-    default framing), scaling with
-    cam.zoom, clamped so far-out labels stay just readable
-    and close-up labels do not take over the screen. */
- var fs=Math.max(8,Math.min(34,14*cam.zoom/0.52));
+ /* v5.92 (Shoma 14:30): the reverse of v5.91. Labels are
+    NOT stuck to the world at world size: the more you
+    zoom in, the SMALLER the text gets on screen (and so
+    far smaller relative to the town); zooming out makes
+    it larger so names stay findable. Inverse square-root
+    of zoom around 14px at the reference zoom 0.52,
+    clamped 9..17px so neither end takes over. */
+ var fs=Math.max(9,Math.min(17,14*Math.sqrt(0.52/cam.zoom)));
  lctx.font=fs.toFixed(1)+"px DotGothic16,sans-serif";
  lctx.textAlign="center";lctx.textBaseline="middle";
  pendingLabels.forEach(function(L){
@@ -1784,10 +1784,16 @@ function gzUpdate(dt){
     were landing a foot every 1.5-1.8s. With the 0.78-tile
     stride: approach/leave and foe advance 0.39 tiles/s
     (2.0s per step), town walk 0.30 (2.6s per step). No
-    mode steps faster than the film's interval. */
- var speed=gz.act!=="none"?0:((gz.mode==="approach"||gz.mode==="leave")?0.39:(foe?0.39:0.30));
+    mode steps faster than the film's interval.
+    v5.92 (Shoma 14:31): still too fast -- 1.5x slower
+    again. Approach/leave/foe 0.26 tiles/s (3.0s per
+    step), town walk 0.20 (3.9s per step); the turn rate
+    scales with it so he does not pivot faster than he
+    steps. Phase is tied to speed, so foot plants, roll
+    and the seismic step all slow together. */
+ var speed=gz.act!=="none"?0:((gz.mode==="approach"||gz.mode==="leave")?0.26:(foe?0.26:0.20));
  if(foe&&d<=3.6)speed=0; /* in range: stand and fight */
- kaijuTurn(gz,dx,dy,dt,0.85); /* turning that mass is slow */
+ kaijuTurn(gz,dx,dy,dt,0.57); /* turning that mass is slow */
  if(d>0.05){
   var step=Math.min(speed*dt,d);
   gz.x+=dx/d*step;gz.y+=dy/d*step;
@@ -1913,7 +1919,7 @@ function gzDrawBody(){
    addFace([L[i],L[j],R[j],R[i]],color);
   }
  }
- function fin(x,z,s,yOff,color,ext){
+ function fin(x,z,s,yOff,color,ext,central,spineY){
   /* v5.64: ext 0..1 pushes the whole plate out of his back
      (up and taller), the Minus One pop-out, not just a glow.
      v5.82 (Shoma 12:51): the plate shape itself is now built
@@ -1928,8 +1934,14 @@ function gzDrawBody(){
      Every fin differs a little (seeded by its place on the
      back), so the row reads grown, not stamped. */
   ext=ext||0;z=z+s*0.22*ext;s=s*(1+0.28*ext);
-  var t=Math.max(0.026,s*0.075),splay=yOff*0.55;
-  var seed=x*3.7+yOff*9.1;
+  /* v5.92 (Shoma 14:29): yOff is measured from the spine
+     centreline at this x, which sways with the tail; splay
+     and the shape seed use only the offset FROM that
+     centreline, so the fin neither tilts nor morphs as
+     the tail swings underneath it. */
+  spineY=spineY||0;
+  var t=Math.max(0.026,s*0.075),splay=(yOff-spineY)*0.55;
+  var seed=x*3.7+(yOff-spineY)*9.1;
   /* normalised Minus One plate outline: [along-body, height],
      rear base -> serrated crest -> front base */
   /* notches cut deep, almost to the root, so the plate
@@ -1967,7 +1979,7 @@ function gzDrawBody(){
   /* gnarled trunk splitting into prongs (v5.91). Central
      row gets the full branching; side rows fewer prongs,
      so the face count stays below the old plate cluster. */
-  var central=(yOff===0);
+  central=!!central;
   var trunkBase=[x-s*0.04,yOff,z-s*0.06];
   var trunkMid=[x-s*0.24,yOff+splay*0.4,z+s*0.46];
   seg(trunkBase,trunkMid,Math.max(0.026,s*0.125),
@@ -2017,6 +2029,19 @@ function gzDrawBody(){
   chargeEnv=gz.actPhase<GZ_BEAM.hold
    ?Math.min(1,gz.actPhase/1.4)
    :Math.max(0,1-(gz.actPhase-GZ_BEAM.hold)/0.7);
+ /* v5.92 (Shoma 14:29): the dorsal row was fixed on the
+    body centreline while the tail sways sideways under
+    it, so the fins drifted onto the edge of the tail.
+    One spine function now drives BOTH the tail segments
+    and every fin, so the row can never leave the
+    centreline of the tail/body at its x. */
+ function spineYAt(x){
+  if(x>=-0.45)return 0;
+  var fi2=Math.min(11,(-0.45-x)/0.36),tt2=fi2/11;
+  return Math.sin(ph*0.9-fi2*0.62)*0.040*fi2
+   +gz.tailSweep*tt2*tt2*1.35
+   +Math.sin(gz.actPhase*2.1-fi2*0.68)*0.030*fi2*chargeEnv;
+ }
  function finStartAt(x){
   /* fin row x -> pop start time (tail tip first) */
   var fi=3+(-0.44-x)/0.40,order=12-fi;
@@ -2040,9 +2065,7 @@ function gzDrawBody(){
         *(gdtp<-0.7?Math.max(0,1-(-gdtp-0.7)/1.6):1);
   }
   tailGlow.push(glow);
-  tailPts.push([tx,
-   Math.sin(ph*0.9-i*0.62)*0.040*i+gz.tailSweep*tt*tt*1.35
-    +Math.sin(gz.actPhase*2.1-i*0.68)*0.030*i*chargeEnv,
+  tailPts.push([tx,spineYAt(tx),
    Math.max(0.09,0.98-i*0.095)+Math.abs(gz.tailSweep)*tt*0.18
     +lift*0.15*(1-tt*0.30)]);
  }
@@ -2225,10 +2248,13 @@ function gzDrawBody(){
   }
   var fc=lit>0.03?("rgb("+Math.round(75-25*lit)+","+
     Math.round(74+94*lit)+","+Math.round(67+188*lit)+")"):FIN;
-  fin(f[0],f[1]+preLift,f[2],0,fc,ext);
+  /* v5.92: every row rides the spine centreline at its
+     own x (side rows offset from that line, not from 0) */
+  var spC=spineYAt(f[0]),spS=spineYAt(f[0]-0.10);
+  fin(f[0],f[1]+preLift,f[2],spC,fc,ext,true,spC);
   var sideOff=Math.min(0.20,f[2]*0.34);
-  fin(f[0]-0.10,f[1]-0.06+preLift*0.8,f[2]*0.72,sideOff,fc,ext);
-  fin(f[0]-0.10,f[1]-0.06+preLift*0.8,f[2]*0.72,-sideOff,fc,ext);
+  fin(f[0]-0.10,f[1]-0.06+preLift*0.8,f[2]*0.72,spS+sideOff,fc,ext,false,spS);
+  fin(f[0]-0.10,f[1]-0.06+preLift*0.8,f[2]*0.72,spS-sideOff,fc,ext,false,spS);
  });
  faces.sort(function(a,b){return a.d-b.d;});
  /* shadow first */
