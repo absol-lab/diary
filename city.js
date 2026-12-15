@@ -594,6 +594,25 @@ function turnMap(d){
    Godzilla on demand (with his music) and start the beam
    from the charge stage on demand, so the whole sequence
    can be checked without waiting for the random visit. */
+/* v6.78 (Shoma 08:50): Godzilla-focus / free-view
+   camera switch. Focus keeps Godzilla centred as he
+   swims, lands and walks (zoom and rotation still
+   work); free leaves the camera entirely to the
+   viewer. The choice is saved. */
+var camFocusMode="godzilla";
+try{camFocusMode=localStorage.getItem("hvSimCityCamFocus")
+  ==="free"?"free":"godzilla";}catch(e){}
+var camFocusBtn=document.createElement("button");
+camFocusBtn.type="button";camFocusBtn.className="sc-tool";
+camFocusBtn.addEventListener("click",function(){
+ camFocusMode=camFocusMode==="godzilla"?"free":"godzilla";
+ try{localStorage.setItem("hvSimCityCamFocus",camFocusMode);}
+ catch(e){}
+ syncTools();
+ msg=camFocusMode==="godzilla"
+  ?"ゴジラ焦点モード":"自由視点モード";
+ updateStatus();});
+toolsEl.appendChild(camFocusBtn);
 var godzillaBtn=document.createElement("button");godzillaBtn.type="button";
 godzillaBtn.className="sc-tool";
 godzillaBtn.innerHTML='<span class="chip" style="background:#3c3c3e"></span>ゴジラ<br>出現';
@@ -626,6 +645,12 @@ function syncTools(){
  northBtn.innerHTML='<span class="chip" style="background:#e05545"></span>北を上'+
   (_rd?'<br>'+(_rd>0?"+":"")+_rd+"°":"");
  northBtn.classList.toggle("on",_rd!==0);
+ camFocusBtn.innerHTML='<span class="chip" '+
+  'style="background:#3c3c3e"></span>'+
+  (camFocusMode==="godzilla"?"ゴジラ<br>焦点":"自由<br>視点");
+ camFocusBtn.classList.toggle("on",camFocusMode==="godzilla");
+ camFocusBtn.setAttribute("aria-pressed",
+  camFocusMode==="godzilla"?"true":"false");
 }
 function rciBar(v,color){
  var h=4+Math.max(0,v)/100*13;
@@ -2846,6 +2871,8 @@ function updateShips(dt){
    if(sh.sink>1.4)ships.splice(i,1);
    continue;
   }
+  /* v6.78: held in Godzilla's jaws -- no sailing */
+  if(sh.state==="bitten")continue;
   var vx=sh.dir*sh.speed,vy=Math.sin(performance.now()/9000+sh.seed)*0.08;
   if(typeof gz!=="undefined"&&gz.mode!=="absent"&&gz.mode!=="omen"){
    var gd=Math.hypot(gz.x-sh.x,gz.y-sh.y);
@@ -2879,11 +2906,16 @@ function drawShip(sh){
  var tS=performance.now()/1000;
  var envS=cityEnv();
  var roll=Math.sin(tS*0.62+sh.seed)*0.05
-   +(sh.state==="sink"?sh.sink*0.55:0);
- var bobZ=Math.sin(tS*0.8+sh.seed*2)*1.6-sh.sink*26;
- var pitch=Math.sin(tS*0.5+sh.seed)*0.03;
- var L=sh.kind==="cargo"?7.6:sh.kind==="ferry"?5.0:
-       sh.kind==="tug"?2.7:3.3;
+   +(sh.state==="sink"?sh.sink*0.55:0)
+   +(sh.biteLift||0)*0.42+(sh.biteShake||0);
+ var bobZ=Math.sin(tS*0.8+sh.seed*2)*1.6-sh.sink*26
+   +(sh.biteLift||0)*13; /* v6.78: lifted out of the sea */
+ var pitch=Math.sin(tS*0.5+sh.seed)*0.03
+   +(sh.biteLift||0)*0.10;
+ /* v6.78 (Shoma 08:49): ships were too big next to
+    Godzilla and the houses -- about half the length */
+ var L=sh.kind==="cargo"?4.2:sh.kind==="ferry"?2.8:
+       sh.kind==="tug"?1.6:1.9;
  var Wd=L*0.24;
  var rot=(sh.ang||0)*180/Math.PI;
  var baseZ=-2.5+bobZ;
@@ -4912,6 +4944,43 @@ function gzHeadPoint(p,pose){
          fx*syw+fy*cyw+(pose.swayY||0),
          GZ_HEAD_PIVOT[2]+pose.lift+dx*sa+dz*ca];
 }
+/* v6.78 (Shoma 2026-12-16 08:47): "from under the
+   ship, gabutto" -- in the film he comes at the
+   Shinsei-maru from below. While swimming, the chase
+   now ends under the hull: he dives (fins and head
+   sink away, only the dark shape under the sea),
+   rises under the ship with jaws wide, snaps shut,
+   lifts and shakes the ship, then lets go and it
+   sinks. One envelope drives head, fins, jaw and
+   the ship's lift so they land together. */
+function gzShipBiteEnv(){
+ var e={headZ:0,finZ:0,bodyZ:0,jaw:0.26,pitch:0,
+  shakeY:0,lift:0};
+ if(gz.shipBiteT==null)return e;
+ var t=gz.shipBiteT;
+ if(t<0.70){var k=smooth01(t/0.70);
+  e.headZ=-0.48*k;e.finZ=-0.34*k;
+  e.jaw=0.30+0.55*k;e.pitch=-0.18*k;
+ }else if(t<1.10){var k2=smooth01((t-0.70)/0.40);
+  e.headZ=-0.48+1.08*k2;e.finZ=-0.34+0.52*k2;
+  e.jaw=0.85;e.pitch=-0.18+0.73*k2;e.lift=k2;
+ }else if(t<1.25){var k3=smooth01((t-1.10)/0.15);
+  e.headZ=0.60-0.08*k3;e.finZ=0.18;
+  e.jaw=0.85-0.57*k3;e.pitch=0.55-0.33*k3;e.lift=1;
+ }else if(t<2.10){
+  e.headZ=0.52+Math.sin((t-1.25)*16)*0.03;e.finZ=0.18;
+  e.jaw=0.28;e.pitch=0.22+Math.sin((t-1.25)*16+1)*0.07;
+  e.shakeY=Math.sin((t-1.25)*16)*0.07;e.lift=1;
+ }else if(t<2.90){var k4=smooth01((t-2.10)/0.80);
+  e.headZ=0.52*(1-k4);e.finZ=0.18*(1-k4);
+  e.jaw=k4<0.4?0.28+0.52*(k4/0.4)
+              :0.80-0.50*((k4-0.4)/0.6);
+  e.pitch=0.22*(1-k4);
+  e.lift=1-smooth01((t-2.10)/0.45);
+ }
+ e.bodyZ=e.finZ*0.5;
+ return e;
+}
 /* v6.06 (Shoma 17:45, Godzilla 2023 head model): the
    mouth hangs wide open even at rest, red interior and
    thin fangs showing; wider still for the inhale/shot. */
@@ -4921,6 +4990,7 @@ function gzJawDrop(){
     rest a crack open, inhale ~24 degrees, firing ~28,
     roar widest ~33. Mouth interior, fangs and tongue
     show in all three. */
+ if(gz.shipBiteT!=null)return gzShipBiteEnv().jaw;
  var roarJaw=0.26+0.36*gzRoarEnv(); /* roar: widest of all */
  if(gz.act==="bite"){
   var be=gzAtkEnv();
@@ -6398,12 +6468,68 @@ function gzUpdate(dt){
  var target=foe?[foe.x,foe.y]:gzWay[Math.min(gz.wi,gzWay.length-1)];
  /* v6.68 (Shoma 07:29-07:30, film frame): in
     Godzilla-1.0 he chases the Shinsei-maru with face
-    and dorsal fins out of the sea, Jaws-like. While
-    swimming in, if a ship is near he turns toward it
-    and closes in -- but pre-landfall he does not
-    attack: inside 7 tiles he breaks back to his
-    route, no ramming, no explosion. */
- if(!foe&&gz.landed===false&&!(gz.appearHold>0)&&
+    and dorsal fins out of the sea, Jaws-like.
+    v6.78 (Shoma 08:47): "from under the ship,
+    gabutto" -- the chase no longer breaks off at
+    7 tiles. He runs the ship down, dives under the
+    hull and bites it from below (gzShipBiteEnv),
+    lifts and shakes it, lets go and it sinks.
+    Once per appearance; afterwards he returns to
+    his route for the coast. This is the one
+    pre-landfall attack -- the town attacks still
+    wait for landfall (v6.66). */
+ gz._shipChaseSpeed=0;
+ if(gz.shipBiteShip){
+  var _bs=gz.shipBiteShip;
+  if(ships.indexOf(_bs)<0||gz.landed!==false){
+   _bs.biteLift=0;_bs.biteShake=0;
+   if(_bs.state==="bitten"){_bs.state="sink";_bs.sink=0.05;}
+   gz.shipBiteShip=null;gz.shipBiteT=null;
+   gz.shipBiteDone=true;
+  }else{
+   gz.shipBiteT+=dt;
+   var _be=gzShipBiteEnv();
+   _bs.biteLift=_be.lift;
+   _bs.biteShake=_be.shakeY*1.6;
+   target=[_bs.x-(gz.shipBiteHx||gz.hx)*2.0,
+           _bs.y-(gz.shipBiteHy||gz.hy)*2.0];
+   gz._shipChaseSpeed=gz.shipBiteT<1.1?1.7:0.45;
+   if(gz.shipBiteT>=1.10&&!gz.shipBiteHit){
+    gz.shipBiteHit=true;
+    msg="船の下からガブッと噛みついた";updateStatus();
+    gz.shake=Math.min(2.8,(gz.shake||0)+0.55);
+    gzFire.push({kind:"splash",x:_bs.x,y:_bs.y,z:-4,
+     vx:0,vy:0,vz:0,life:0,max:2.8,seed:rnd(),
+     strength:1.0,scale:1.15});
+    gzFire.push({kind:"ripple",x:_bs.x,y:_bs.y,z:-4,
+     vx:0,vy:0,vz:0,life:0,max:6,seed:rnd(),
+     strength:0.95,scale:3.4});
+    if(typeof gzPlayBuf==="function"&&gzAudio.crashBuf)
+     gzPlayBuf(gzAudio.crashBuf,
+      0.95*gzScreenVol(_bs.x,_bs.y),0.58+rnd()*0.08);
+    var _crew={fishing:[2,3],tug:[3,4],
+     cargo:[8,14],ferry:[18,40]}[_bs.kind]||[3,5];
+    gzAddCasualties(_crew[0],_crew[1]);
+   }
+   if(gz.shipBiteT>=2.10&&!gz.shipBiteDropped){
+    gz.shipBiteDropped=true;
+    gzFire.push({kind:"splash",x:_bs.x,y:_bs.y,z:-4,
+     vx:0,vy:0,vz:0,life:0,max:2.6,seed:rnd(),
+     strength:0.9,scale:1.0});
+    gzFire.push({kind:"ripple",x:_bs.x,y:_bs.y,z:-4,
+     vx:0,vy:0,vz:0,life:0,max:6,seed:rnd(),
+     strength:0.9,scale:3.2});
+   }
+   if(gz.shipBiteT>=2.95){
+    _bs.state="sink";_bs.sink=0.05;_bs.burn=0;
+    _bs.biteLift=0;_bs.biteShake=0;
+    gz.shipBiteShip=null;gz.shipBiteT=null;
+    gz.shipBiteDone=true;
+    msg="船が沈んでいく";updateStatus();
+   }
+  }
+ }else if(!foe&&gz.landed===false&&!(gz.appearHold>0)&&
+    !gz.shipBiteDone&&
     (gz.swimAmt||0)>0.2&&typeof ships!=="undefined"){
   var _chase=null,_chaseD=26;
   for(var _shi=0;_shi<ships.length;_shi++){
@@ -6412,8 +6538,11 @@ function gzUpdate(dt){
    var _sd=Math.hypot(_sh.x-gz.x,_sh.y-gz.y);
    if(_sd<_chaseD){_chaseD=_sd;_chase=_sh;}
   }
-  if(_chase&&_chaseD>7){
+  if(_chase){
    target=[_chase.x,_chase.y];
+   /* he runs the ship down: faster than a fleeing
+      ship, or the bite could never land */
+   gz._shipChaseSpeed=2.40;
    if(!gz.chaseMsg){
     gz.chaseMsg=true;gz.chaseT=0;
     msg="船を追って、顔と背鰭を出して迫ってくる";
@@ -6429,10 +6558,19 @@ function gzUpdate(dt){
       {getTime:function(){
          return gz.chaseMsg?(gz.chaseT||0):null;}});
    }
+   /* head under the hull: dive and bite from below */
+   if(_chaseD<=3.4&&(gz.swimAmt||0)>0.45){
+    gz.shipBiteShip=_chase;gz.shipBiteT=0;
+    gz.shipBiteHit=false;gz.shipBiteDropped=false;
+    gz.shipBiteHx=gz.hx;gz.shipBiteHy=gz.hy;
+    _chase.state="bitten";_chase.biteLift=0;
+    _chase.biteShake=0;
+    msg="船の下へ潜っていく";updateStatus();
+   }
   }
  }
  var dx=target[0]-gz.x,dy=target[1]-gz.y,d=Math.hypot(dx,dy);
- if(!foe&&d<0.2){
+ if(!foe&&d<0.2&&gz.shipBiteT==null){
   gz.wi++;
   if(gz.wi>=gzWay.length){
    gz.mode="absent";gz.nextIn=150+rnd()*180;gz.foe=null;
@@ -6480,6 +6618,7 @@ function gzUpdate(dt){
   }else speed=0;
  }
  speed*=1-0.65*gzRoarEnv(); /* he plants himself to roar */
+ if(gz._shipChaseSpeed)speed=Math.max(speed,gz._shipChaseSpeed);
  if(foe&&d<=5.2)speed=0; /* in range: stand and fight */
  /* v5.97 (Shoma 14:51): during the 20s charge he kept
     turning toward his next waypoint, so by firing time
@@ -7630,6 +7769,7 @@ function gzDrawBody(beamFn){
  var _tremX=_trem*(0.0032*Math.sin(_it*43+0.4)+0.0019*Math.sin(_it*61)),
      _tremY=_trem*(0.0027*Math.sin(_it*51+1.9)+0.0015*Math.sin(_it*71+0.8));
  var _swimA=gz.swimAmt||0,_swimT=gz.swimT||0;
+ var _biteE=gz.shipBiteT!=null?gzShipBiteEnv():null;
   function projectInto(x,y,z,xyz,scr,dep,vi,kind){
    /* tremor grows with height: feet stay planted */
    var _hw=smooth01((z-0.70)/1.20);
@@ -7663,13 +7803,24 @@ function gzDrawBody(beamFn){
      var _sx,_sy,_sz;
      if(kind===1){ /* dorsal plate: rigid, root at surface */
       _sx=x+0.55;_sy=y+_waveY;
-      _sz=1.52+(z-gzInterp(DORSAL_BASE,Math.min(0.3,x)))+_waveZ;
+      _sz=1.52+(z-gzInterp(DORSAL_BASE,Math.min(0.3,x)))+_waveZ
+       +(_biteE?_biteE.finZ:0);
      }else if(kind===2){ /* head: rigid, face at surface */
-      _sx=x+0.55;_sy=y+_waveY*0.3;
-      _sz=1.47+(z-2.11)+_waveZ*0.3; /* v6.75: only crown of head out */
+      _sx=x+0.55;_sy=y+_waveY*0.3+(_biteE?_biteE.shakeY:0);
+      _sz=1.47+(z-2.11)+_waveZ*0.3 /* v6.75: only crown of head out */
+       +(_biteE?_biteE.headZ:0);
+      if(_biteE&&_biteE.pitch){
+       /* nose up as he rises under the hull, snap down
+          on the bite -- rigid rotation, no tearing */
+       var _bdx=_sx-1.0,_bdz=_sz-1.47;
+       var _bca=Math.cos(_biteE.pitch),
+           _bsa=Math.sin(_biteE.pitch);
+       _sx=1.0+_bdx*_bca-_bdz*_bsa;
+       _sz=1.47+_bdx*_bsa+_bdz*_bca;
+      }
      }else{ /* the rest: under water, not drawn */
       _sx=x+0.55;_sy=y+_waveY;
-      _sz=1.02+(z-1.02)*0.30;
+      _sz=1.02+(z-1.02)*0.30+(_biteE?_biteE.bodyZ:0);
      }
      x+=( _sx-x)*_sk;y+=(_sy-y)*_sk;z+=(_sz-z)*_sk;
     }
@@ -8240,15 +8391,75 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
     projection is covered by the lit side), and each
     polygon is wound the same way so overlaps fill
     instead of cancelling. One path, one fill. */
+ /* v6.78: white water wrapping the swimming body */
+ function drawSwimFoam(over){
+  var foamSp=gzGlowSprite(_envL.night>0.5?
+   "168,198,214":"238,248,250");
+  if(!foamSp)return;
+  var str=(gz.appearHold>0?0.38:
+    (gz._shipChaseSpeed||gz.shipBiteT!=null)?1.0:0.66)
+   *(0.55+0.45*smooth01(((gz.swimAmt||0)-0.62)/0.20));
+  if(gz.shipBiteT!=null&&gz.shipBiteT>0.6&&gz.shipBiteT<2.6)
+   str*=1.25; /* boiling harder under the hull */
+  var dayK=0.32+0.68*_envL.daylight;
+  function patch(fx,wy,wid,lat,alpha,sizeK,seed){
+   var n1=gzNoise(seed),n2=gzNoise(seed+40.7);
+   if(n1<0.16)return;
+   var jx=(n2-0.5)*0.22
+    +Math.sin(_swimT*2.6+seed)*0.045;
+   var jy=(gzNoise(seed+80.3)-0.5)*0.16;
+   var sp=P([fx+jx,wy+lat*wid+jy,1.50]);
+   var wsz=TW()*(0.30+wid*0.52)*sizeK*(0.75+n1*0.6);
+   ctx.save();
+   ctx.globalAlpha=Math.min(0.92,alpha*str*dayK);
+   ctx.translate(sp[0],sp[1]);
+   ctx.scale(1,viewMode==="top"?0.92:0.42);
+   ctx.drawImage(foamSp,-wsz,-wsz,wsz*2,wsz*2);
+   ctx.restore();
+  }
+  var N=over?16:22;
+  for(var si=0;si<=N;si++){
+   var fx=1.35-si*(4.60/N);
+   var ss3=clamp01((0.45-(fx-0.55))/3.9);
+   var wy=Math.sin(_swimT*3.0-ss3*5.4)*
+     (0.02+0.55*Math.pow(ss3,1.25))+spineYAt(fx-0.55);
+   var wid=(0.36+0.64*Math.sin(Math.PI*(0.08+0.80*si/N)))
+     *(1-Math.pow(ss3,1.6)*0.52);
+   var lats=over?[-1,-0.62,0.62,1]:[-1,-0.55,0,0.55,1];
+   for(var li=0;li<lats.length;li++){
+    var lat=lats[li];
+    var a=(over?0.40:0.70)*(1-Math.abs(lat)*0.42)
+     *(0.55+0.45*Math.sin(Math.PI*(0.10+0.80*si/N)));
+    patch(fx,wy,wid,lat,a,over?0.62:1.0,
+     si*7.31+li*13.7+Math.floor(_swimT*1.7)*3.1);
+   }
+  }
+  if(over)return;
+  /* bow wave: white water pushed ahead of the head */
+  for(var bi=0;bi<7;bi++){
+   var bk=bi/6;
+   patch(1.45+bk*0.85,spineYAt(0.7),
+    0.30+bk*0.85,bk<0.5?-1:1,0.42*(1-bk*0.6),0.9,
+    300+bi*9.4+Math.floor(_swimT*1.7)*3.1);
+  }
+  /* V wake trailing astern, widening and thinning */
+  for(var wi=0;wi<10;wi++){
+   var wk=wi/9;
+   patch(-3.30-wk*2.1,
+    Math.sin(_swimT*3.0-5.4)*0.57+spineYAt(-3.45),
+    0.22+wk*1.05,wi%2?1:-1,0.34*(1-wk),1.05,
+    500+wi*11.3+Math.floor(_swimT*1.7)*3.1);
+  }
+ }
  ctx.save();
- var _shA=(gz.swimAmt||0)>0.62?0.52:0.46*_envL.daylight*(1-_envL.cloud*0.45);
+ var _shA=0.46*_envL.daylight*(1-_envL.cloud*0.45);
  /* v6.68 (Shoma 07:34): the swimming shadow was the
     upright body's shadow. The mesh XYZ already carry
     the horizontal swim transform, so the silhouette
     stretches head-to-tail along the surface; on the
     sea it reads as the submerged body's dark shape,
     softer than on land. */
- if((gz.swimAmt||0)>0.2)_shA*=1.1; /* v6.72: the submerged body itself */
+ /* v6.78: swimming, white foam replaces the shadow */
  function _shadowPart(xyz,faceList,normals,off,ox2,oy2){
   for(var fi3=0;fi3<faceList.length;fi3++){
    if(normals[fi3*3]*0.19-normals[fi3*3+1]*0.28
@@ -8288,35 +8499,16 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
  }
  function _shadowAll(ox2,oy2){
    if((gz.swimAmt||0)>0.62){
-    /* v6.74: the rest of the body is this dark shape
-       under the sea -- one tapered silhouette along
-       the spine, swinging with the tail wave, no mesh
-       shadow (the mesh is face+fins only up here) */
-    var _pts=[];
-    for(var _si=0;_si<=14;_si++){
-     var _fx2=1.25-_si*(4.35/14);
-     var _ss3=clamp01((0.45-(_fx2-0.55))/3.9);
-     var _wy=Math.sin(_swimT*3.0-_ss3*5.4)*
-       (0.02+0.55*Math.pow(_ss3,1.25))
-       +spineYAt(_fx2-0.55);
-     /* v6.75: body-scale silhouette, broad trunk
-        tapering to the tail, on the fin centreline */
-     var _wid=0.52*Math.sin(Math.PI*(0.12+0.76*_si/14))
-       *(1-Math.pow(_ss3,1.6)*0.88)+0.015;
-     _pts.push([_fx2,_wy,_wid]);
-    }
-    for(var _sj2=0;_sj2<_pts.length;_sj2++){
-     var _a=_pts[_sj2];
-     var _sp=P([_a[0],_a[1]+_a[2],1.50]);
-     if(_sj2===0)ctx.moveTo(_sp[0]+ox2,_sp[1]+oy2);
-     else ctx.lineTo(_sp[0]+ox2,_sp[1]+oy2);
-    }
-    for(var _sj3=_pts.length-1;_sj3>=0;_sj3--){
-     var _b=_pts[_sj3];
-     var _sp2=P([_b[0],_b[1]-_b[2],1.50]);
-     ctx.lineTo(_sp2[0]+ox2,_sp2[1]+oy2);
-    }
-    ctx.closePath();
+    /* v6.78 (Shoma 08:48): no swimming shadow -- from
+       above you would almost never see the body's
+       shadow. In the film's Shinsei-maru scene the
+       dorsal fins rise out of a field of white,
+       churned, aerated water wider than the body:
+       bow wave at the front, foam boiling around
+       every plate root, a V of white water trailing
+       astern, edges breaking up into the sea. The
+       body is wrapped in white waves and spray, not
+       drawn as a dark shape. See drawSwimFoam. */
     return;
    }
   _shadowPart(GZ_BODY_XYZ,GZ_BODY_MESH.f,meta.body.normals,0,ox2,oy2);
@@ -8329,10 +8521,14 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
  }
  /* soft edge: a faint offset pass under the core pass,
     weaker under cloud and at night */
- ctx.fillStyle="rgba(0,0,0,"+(_shA*0.45).toFixed(3)+")";
- ctx.beginPath();_shadowAll(2.5,1.5);ctx.fill();
- ctx.fillStyle="rgba(0,0,0,"+_shA.toFixed(3)+")";
- ctx.beginPath();_shadowAll(0,0);ctx.fill();
+ if((gz.swimAmt||0)>0.62){
+  drawSwimFoam(false);
+ }else{
+  ctx.fillStyle="rgba(0,0,0,"+(_shA*0.45).toFixed(3)+")";
+  ctx.beginPath();_shadowAll(2.5,1.5);ctx.fill();
+  ctx.fillStyle="rgba(0,0,0,"+_shA.toFixed(3)+")";
+  ctx.beginPath();_shadowAll(0,0);ctx.fill();
+ }
  /* blue aura along the lit dorsal rows */
   /* v6.55: emission halo in the air around the plates --
      white-blue core falling off to blue, drawn under the
@@ -8393,6 +8589,8 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
   faces.forEach(function(f){
    if(f.tag==="head"&&f.d>=_mouthDepth-0.015)_drawFace(f);});
   }else faces.forEach(_drawFace);
+ /* foam lapping over the plate roots and head sides */
+ if((gz.swimAmt||0)>0.62)drawSwimFoam(true);
   /* reflected emission over the back plates/skin */
   if(finGlowPts.length){
    ctx.save();ctx.globalCompositeOperation="lighter";
@@ -8665,6 +8863,8 @@ function gzSpawnGodzilla(route){
  gz.appearHold=999;gz.appearT=0;
  gz.discovered=false;gz.reported=false;gz.heliWait0=0;
  gz.chaseMsg=false;gz.chaseT=0; /* v6.74: chase film replays next time */
+ gz.shipBiteShip=null;gz.shipBiteT=null;gz.shipBiteDone=false;
+ gz.shipBiteHit=false;gz.shipBiteDropped=false;
  /* v6.74: no helicopter left over from before */
  gzHeli.t=-1;gzHeli.wait=0;gzHeli.beam=0;gzHeli.state="gone";
  /* v6.66: the fins surface quietly far offshore --
@@ -12585,18 +12785,29 @@ function drawCity(dt){
  if(typeof gl3!=="undefined"){gl3.on=false;
   if(gl3.canvas)gl3.canvas.style.display="none";}
  camSanity(w,h);
- /* v6.65: the fins surface far offshore -- outside
-    the starting frame. While the appearance holds
-    (fins up, helicopter coming in), the camera
-    glides over to them; once he swims for the coast
-    the camera is the viewer's again. */
- if(gz.landed===false&&(gz.appearHold||0)>0&&
-    (gz.mode==="approach"||gz.mode==="walk")&&
+ /* v6.78 (Shoma 08:50): Godzilla-focus mode keeps
+    him centred through the whole appearance --
+    fins offshore, the swim, landfall, the town.
+    Free-view mode never moves the camera by itself
+    (the old appearance-only glide is gone). Zoom
+    and rotation stay the viewer's in both modes;
+    while fingers are down the follow pauses. */
+ if(camFocusMode==="godzilla"&&
     (typeof gesture==="undefined"||gesture.mode==="idle")){
-  var _fp=proj(gz.x,gz.y,0);
-  cam.ox+=(w/2-_fp[0])*0.045;
-  cam.oy+=(h*0.46-_fp[1])*0.045;
-  camSanity(w,h);
+  var _fx=null,_fy=null;
+  if(gz.mode==="approach"||gz.mode==="walk"||
+     gz.mode==="leave"||gz.mode==="dead"){
+   _fx=gz.x;_fy=gz.y;
+  }else if(gz.mode==="omen"&&gz.omenRoute){
+   _fx=gz.omenRoute.x;_fy=gz.omenRoute.y;
+  }
+  if(_fx!=null){
+   var _fp=proj(_fx,_fy,0);
+   var _fk=1-Math.exp(-Math.min(0.1,dt||0.016)*5.0);
+   cam.ox+=(w/2-_fp[0])*_fk;
+   cam.oy+=(h*0.46-_fp[1])*_fk;
+   camSanity(w,h);
+  }
  }
  /* v6.74 (Shoma 08:21): "what is this green below?
     make it all sea." Outside the map is sea too, not
