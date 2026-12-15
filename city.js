@@ -1900,11 +1900,11 @@ function drawSeaSurface(w,h){
  }
  ctx.save();
  ctx.beginPath();
- for(var x=0;x<=W;x+=2){
-  var q=proj(x,coastY(Math.min(W-1,x))-0.05,-6);
-  if(x===0)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1]);
+ for(var x=-60;x<=W+60;x+=2){
+  var q=proj(x,coastY(Math.max(0,Math.min(W-1,x)))-0.05,-6);
+  if(x===-60)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1]);
  }
- var c1=proj(W,H+6,-6),c2=proj(0,H+6,-6);
+ var c1=proj(W+60,H+90,-6),c2=proj(-60,H+90,-6);
  ctx.lineTo(c1[0],c1[1]);ctx.lineTo(c2[0],c2[1]);
  ctx.closePath();ctx.clip();
  /* depth body: shallow at the coast, deep offshore,
@@ -3460,6 +3460,22 @@ function gzLoadAudio(){
   function(){
    return get("damplow-godzilla-tsunami.json","damplow.gzTsunamiB64v3")
     .then(function(b64){gzAudio.tsunamiB64=b64;});
+  },
+  /* v6.74 (Shoma 08:21-08:22): "is there no sound of
+     Godzilla swimming?" + "sea sound too". Both real
+     material, nothing synthesised. The swim sound is
+     the film itself -- the Shinsei-maru chase wake
+     water from Godzilla-1.0, dialogue-free stretch,
+     private Drive relay only like the other clips.
+     The sea is a CC0 field recording of ocean waves
+     (derjuli, Freesound 535069), same relay home. */
+  function(){
+   return get("damplow-godzilla-swim.json","damplow.gzSwimB64")
+    .then(function(b64){gzAudio.swimB64=b64;});
+  },
+  function(){
+   return get("damplow-sea-waves.json","damplow.seaWavesB64")
+    .then(function(b64){gzAudio.seaB64=b64;});
   }];
  seq.reduce(function(chain,fn){
   return chain.then(function(){return fn().catch(function(){});});
@@ -3484,7 +3500,8 @@ function gzDecodeBufs(){
          ["gachanB64","gachanBuf"],["inhaleB64","inhaleBuf"],
          ["finB64","finBuf"],["breathB64","breathBuf"],
          ["explosionB64","explosionBuf"],["stepB64","stepBuf"],
-         ["crashB64","crashBuf"],["beamB64","beamBuf"]]
+         ["crashB64","crashBuf"],["beamB64","beamBuf"],
+         ["swimB64","swimBuf"],["seaB64","seaBuf"]]
   .filter(function(x){return gzAudio[x[0]]&&!gzAudio[x[1]];})[0];
  if(!pr)return;
  gzAudio.decoding=true;
@@ -3584,6 +3601,58 @@ function gzPlayBuf(buf,vol,rate,delay,opts){
   src.start(delay?gzAudio.ctx.currentTime+delay:0);
   return {src:src,gain:g};
  }catch(e){}
+}
+/* v6.74: looping water voices. One voice per kind,
+   gain eased toward its target every frame; when the
+   target is zero and the gain has faded out the source
+   is stopped and dropped, so no loop is left running
+   behind a closed city or a landed Godzilla. */
+function gzLoopVoice(kind,buf,target,dt){
+ var v=gzAudio[kind+"Voice"];
+ if(target>0.003&&buf&&gzAudio.ctx&&
+    gzAudio.ctx.state==="running"&&!document.hidden){
+  if(!v){
+   try{
+    var src=gzAudio.ctx.createBufferSource();
+    src.buffer=buf;src.loop=true;
+    var g=gzAudio.ctx.createGain();g.gain.value=0;
+    src.connect(g);
+    g.connect(gzAudio.eraInput||gzAudio.ctx.destination);
+    src.start();
+    v=gzAudio[kind+"Voice"]={src:src,gain:g};
+   }catch(e){return;}
+  }
+ }
+ if(!v)return;
+ var cur=v.gain.gain.value;
+ var nv=cur+(target-cur)*Math.min(1,dt*1.6);
+ v.gain.gain.value=nv;
+ if(target<=0.003&&nv<0.004){
+  try{v.src.stop();}catch(e){}
+  try{v.src.disconnect();v.gain.disconnect();}catch(e){}
+  gzAudio[kind+"Voice"]=null;
+ }
+}
+function gzSeaSwimUpdate(dt){
+ /* Sea: always there while the city is open, low
+    under the music. Swim: only while he is actually
+    swimming in, scaled by how much of him is in the
+    swim state and how near he is on screen; it dies
+    away as he rises and lands. */
+ gzLoopVoice("sea",gzAudio.seaBuf,0.15,dt);
+ var swimT=0;
+ if(gz.landed===false&&(gz.swimAmt||0)>0.15&&
+    gz.mode!=="absent"&&gz.mode!=="dead")
+  swimT=0.55*(gz.swimAmt||0)*gzScreenVol(gz.x,gz.y);
+ gzLoopVoice("swim",gzAudio.swimBuf,swimT,dt);
+}
+function gzLoopVoicesStop(){
+ ["sea","swim"].forEach(function(kind){
+  var v=gzAudio[kind+"Voice"];
+  if(v){try{v.src.stop();}catch(e){}
+   try{v.src.disconnect();v.gain.disconnect();}catch(e){}
+   gzAudio[kind+"Voice"]=null;}
+ });
 }
 function gzBgmStop(on){
  if(on===gz.bgmStopped)return;
@@ -3708,6 +3777,7 @@ function gzStopAudio(keepState){
  if(gzAudio.theme){gzAudio.theme.pause();
   if(!keepState){try{gzAudio.theme.currentTime=0;}catch(e){}}}
  gzAudio.themeFade=null;gz.themeRetry=0;
+ gzLoopVoicesStop(); /* v6.74: no water left running */
  if(!keepState){
   gz.themeOn=false;gz.themeStarted=false;gz.landed=true;
   gz.roarIn=-1;gz.roarPending=false;gz.roarT=-1;
@@ -3725,6 +3795,7 @@ function gzSuspendAudio(){
  if(gzAudio.roar&&!gzAudio.roar.paused)gzAudio.roar.pause();
  if(gzAudio.theme&&!gzAudio.theme.paused)gzAudio.theme.pause();
  gzAudio.themeFade=null;
+ gzLoopVoicesStop(); /* v6.74 */
  gzAudio.sources.slice().forEach(function(src){
   try{src.stop();}catch(e){}});
  gzAudio.sources.length=0;
@@ -4168,8 +4239,18 @@ function gzPickBeamTarget(){
 /* v6.62 (Shoma 23:57): the all-lit pause before the
    inhale was a little long -- 1.6s -> 0.9s, everything
    after it shifted with it, inhale/silence/fire kept. */
-var GZ_BEAM={fin:19.9,hold:22.5,fire:23.05,hit:24.05,end:24.27,
- tail:25.27,boom:25.63,dur:26.53};
+/* v6.74 (Shoma 08:17-08:18): "it is out of sync with
+   the film -- the film cannot be moved, so move the
+   model." Measured off the actual clip that plays
+   (godzilla-beam-scene.mp4, 0.2s frames): the glow
+   climbs the back 0-18s, head up inhaling 18.6-21.0,
+   gachan (fins slam dark) 21.2-21.4, silence, fire
+   21.95, beam across the town 22.0-24.3, tail gone
+   ~24.45, explosion flash 24.9. The model was running
+   about 1.1s late on gachan/fire/boom; its whole
+   timeline now sits on the film's. */
+var GZ_BEAM={fin:18.4,hold:21.3,fire:21.95,hit:22.75,end:23.55,
+ tail:24.45,boom:24.9,dur:25.8};
 /* v5.93 (Shoma 14:32): the head was far too large for the
    body, and the inhale was missing. All head geometry is
    authored in the old local coordinates, then scaled to
@@ -4279,8 +4360,12 @@ var GZ_FIN_ROW_X=[-2.36,-2.05,-1.80,-1.25,-0.95,-0.63,-0.53,
    0.5, 0.9, 0.5, 0.8, 0.4s -- slow at first, tightening
    unevenly, not a smooth curve. The row sounds read
    the same table. */
-var GZ_FIN_TIMES=[0,3.4,6.6,8.4,10.6,11.9,13.3,14.3,
- 14.9,15.4,15.9,16.4,17.3,17.8,18.6,19.0];
+/* v6.74: same measured intervals, scaled onto the
+   clip: in the film the last rows are lit by ~17.5s
+   and the inhale begins at 18.4s, so the row table
+   is the v6.45 table at 0.92x. */
+var GZ_FIN_TIMES=[0,3.1,6.1,7.7,9.8,10.9,12.2,13.2,
+ 13.7,14.2,14.6,15.1,15.9,16.4,17.1,17.5];
 function gzFinRowStart(x){
  var row=0;
  while(row<15&&x>=GZ_FIN_ROW_X[row])row++;
@@ -4867,9 +4952,19 @@ function gzStartBeam(){
     per-stage timing within a few seconds). Loading
     the clip can lag the first play, so the sync is
     tightest from the second beam on (cached). */
+ /* v6.74: the film is slaved to the model's phase
+    clock and the model waits at phase 0 until the
+    film is actually playing (3s cap, so a failed
+    load never freezes the act). */
+ gz.beamVideoWait=3;gz.beamVideoOn=false;
  if(window.HVVideoPlayer&&HVVideoPlayer.playClip)
   HVVideoPlayer.playClip("damplow-video-godzilla-beam.json",
-   "ゴジラ-1.0 (2023) — 放射熱線");
+   "ゴジラ-1.0 (2023) — 放射熱線",
+   {getTime:function(){
+      return gz.act==="beam"?gz.actPhase:null;},
+    onPlaying:function(){gz.beamVideoOn=true;},
+    onFail:function(){gz.beamVideoOn=true;}});
+ else gz.beamVideoOn=true;
  gz.tailHitDone=false;gz.tailSweep=0;
  gz.beamBoomed=false;gz.beamCut=false;gz.beamWakeSnd=0;
  gz.beamSounded=false;gz.snapped=false;gz.compress=0;
@@ -4963,6 +5058,14 @@ function gzActUpdate(dt){
    }
   }
   return;
+ }
+ /* v6.74: hold the charge at phase 0 until the film
+    is playing, so the first fin row and the film's
+    first frame start together */
+ if(gz.act==="beam"&&!gz.beamVideoOn&&(gz.beamVideoWait||0)>0){
+  gz.beamVideoWait-=dt;
+  if(gz.beamVideoWait<=0)gz.beamVideoOn=true;
+  else return;
  }
  gz.actPhase+=dt;
  if(gz.act==="beam"){
@@ -6237,6 +6340,7 @@ function gzDrawMouthGlow(){
  }
 }
 function gzUpdate(dt){
+ gzSeaSwimUpdate(dt); /* v6.74 sea + swim water */
  if(gz.mode==="dead"){
   if(gz.roarT>=0){gz.roarT+=dt;if(gz.roarT>3.1)gz.roarT=-1;}
   gzPhysics(dt);kaijuDeadUpdate(gz,dt);return;
@@ -6248,6 +6352,7 @@ function gzUpdate(dt){
    0.22*gzRoarEnv()*gzScreenVol(gz.x,gz.y));
  }
  gz.idleT=(gz.idleT||0)+dt; /* v6.38: life clock, never freezes */
+ if(gz.chaseMsg)gz.chaseT=(gz.chaseT||0)+dt; /* v6.74 film clock */
  gzPhysics(dt);
  gzActUpdate(dt);
  if(gzAudio.themeFade&&gzAudio.theme){
@@ -6300,15 +6405,19 @@ function gzUpdate(dt){
   if(_chase&&_chaseD>7){
    target=[_chase.x,_chase.y];
    if(!gz.chaseMsg){
-    gz.chaseMsg=true;
+    gz.chaseMsg=true;gz.chaseT=0;
     msg="船を追って、顔と背鰭を出して迫ってくる";
     updateStatus();
     /* v6.68 (Shoma 07:31): at the same time, the film
-       ship-chase scene plays in the video player. */
+       ship-chase scene plays in the video player.
+       v6.74: slaved to the chase clock, so a load lag
+       seeks the film to where the chase already is. */
     if(window.HVVideoPlayer&&HVVideoPlayer.playClip)
      HVVideoPlayer.playClip(
       "damplow-video-godzilla-ship-chase.json",
-      "ゴジラ-1.0 (2023) — 新生丸を追う場面");
+      "ゴジラ-1.0 (2023) — 新生丸を追う場面",
+      {getTime:function(){
+         return gz.chaseMsg?(gz.chaseT||0):null;}});
    }
   }
  }
@@ -6500,7 +6609,7 @@ function gzUpdate(dt){
    gzThemePrime(); /* ready before the shoreline */
    var _lt=tile(Math.floor(gz.x),Math.floor(gz.y));
    if(_lt&&_lt.t!=="sea"){
-    gz.landed=true;gz.landT=0;
+    gz.landed=true;gz.landT=0;gz.reported=true;
     msg="ゴジラが沿岸部に上陸した";updateStatus();
     /* the impact after the quiet swim: water thrown
        up, a wide ripple, the ground shakes */
@@ -6665,8 +6774,14 @@ function gzHeliUpdate(dt){
    msg="通報が入った。海上自衛隊が確認に向かう";updateStatus();
   }
  }
- var want=gzHeliPresent()&&(env.night>0.30||
-  (investigating&&gz.reported));
+ /* v6.74 (Shoma 08:20): stop the helicopter tracking
+    him from the very start. The night-duty branch let
+    it dispatch before anyone had seen him, and a
+    helicopter left over from before kept tracking.
+    Now: no helicopter until the ship's crew has
+    spotted him and reported it, whatever the hour. */
+ var want=gzHeliPresent()&&gz.reported&&(env.night>0.30||
+  investigating);
  if(gzHeli.t<0){
   /* the time lag: he is seen, then the helicopter is
      dispatched -- about six seconds later */
@@ -7492,67 +7607,50 @@ function gzDrawBody(beamFn){
  var _tremX=_trem*(0.0032*Math.sin(_it*43+0.4)+0.0019*Math.sin(_it*61)),
      _tremY=_trem*(0.0027*Math.sin(_it*51+1.9)+0.0015*Math.sin(_it*71+0.8));
  var _swimA=gz.swimAmt||0,_swimT=gz.swimT||0;
- function projectInto(x,y,z,xyz,scr,dep,vi){
-  /* tremor grows with height: feet stay planted */
-  var _hw=smooth01((z-0.70)/1.20); /* legs/feet stay planted */
-  x+=_tremX*_hw;y+=_tremY*_hw;
-  /* v6.66 (Shoma 06:35): the dorsal row did not
-     undulate -- only the tail (x<-0.35) swayed, so
-     the fins on the back travelled in a straight
-     line. The whole spine now carries one travelling
-     wave, head nearly still, growing toward the tail
-     tip, weighted by height on the trunk and fully
-     on the tail, with a quarter-cycle rise/fall so
-     the plates break the surface in turn. Applied
-     here so back skin, plates and tail move as one
-     and nothing detaches. */
-  if(_swimA>0.01){
-   /* v6.68 (Shoma 07:27, film frame): swimming is a
-      horizontal body, head to tail in one straight
-      line, dorsal row breaking the surface -- not an
-      upright body sunk into the sea. The trunk, head,
-      arms and legs pitch forward about the hips
-      (legs trailing), the tail stays on the same
-      spine line and its tip lifts to it, so the fin
-      row runs straight along the surface. Below the
-      waterline faces are still not drawn: only the
-      fins (and the back as he rises) show. */
-   var _sAng=_swimA*1.15;
-   var _sW=smooth01((x+0.85)/0.70);
-   if(_sW>0){
-    var _sCa=Math.cos(_sAng),_sSa=Math.sin(_sAng);
-    var _sDx=x,_sDz=z-1.02;
-    var _sRx=_sDx*_sCa+_sDz*_sSa;
-    var _sRz=1.02-_sDx*_sSa+_sDz*_sCa;
-    x+=( _sRx-x)*_sW;
-    z+=( _sRz-z)*_sW;
+  function projectInto(x,y,z,xyz,scr,dep,vi,kind){
+   /* tremor grows with height: feet stay planted */
+   var _hw=smooth01((z-0.70)/1.20);
+   x+=_tremX*_hw;y+=_tremY*_hw;
+   /* v6.74 (Shoma 08:18-08:19): the swimming body still
+      stretched into hanging sheets. Root cause: the old
+      swim transform pitched the trunk by a weight that
+      varied per vertex (and lifted the head by another
+      per-vertex weight), so any plate or face crossing
+      those weight bands sheared apart. His call: while
+      he swims it is a SEPARATE model -- face and dorsal
+      plates only, the rest is the dark shape under the
+      sea -- and only as he nears the coast and rises
+      does it switch back to the conventional model.
+      So no per-vertex weights at all: plates are placed
+      rigidly along a straight spine line at the surface
+      (root at the waterline, height above the back
+      preserved), the head rigidly at its front, and
+      everything else is placed under water where it is
+      not drawn. One blend factor for every vertex
+      carries the switch as he rises (swimAmt falls). */
+   if(_swimA>0.01){
+    var _sk=smooth01((_swimA-0.18)/0.50);
+    if(_sk>0){
+     var _ss2=clamp01((0.45-x)/3.9);
+     var _sph2=_swimT*3.0-_ss2*5.4;
+     /* tail swings left-right about the spine line,
+        head nearly still, growing astern (08:15) */
+     var _waveY=Math.sin(_sph2)*(0.02+0.55*Math.pow(_ss2,1.25));
+     var _waveZ=Math.sin(_sph2+1.25)*0.10*_ss2;
+     var _sx,_sy,_sz;
+     if(kind===1){ /* dorsal plate: rigid, root at surface */
+      _sx=x+0.55;_sy=y+_waveY;
+      _sz=1.46+(z-gzInterp(DORSAL_BASE,Math.min(0.3,x)))+_waveZ;
+     }else if(kind===2){ /* head: rigid, face at surface */
+      _sx=x+0.55;_sy=y+_waveY*0.3;
+      _sz=1.62+(z-2.11)+_waveZ*0.3;
+     }else{ /* the rest: under water, not drawn */
+      _sx=x+0.55;_sy=y+_waveY;
+      _sz=1.02+(z-1.02)*0.30;
+     }
+     x+=( _sx-x)*_sk;y+=(_sy-y)*_sk;z+=(_sz-z)*_sk;
+    }
    }
-   if(x<-0.35){
-    var _tLift=smooth01((-x-0.35)/2.4);
-    z+=_swimA*_tLift*0.60;
-   }
-   /* v6.70: the pitch drops the head under; he
-      holds his face at the surface as he swims
-      (film: fins and face showing), so lift the
-      head/neck region back up -- body stays under */
-   if(x>0.30)z+=_swimA*0.72*smooth01((x-0.30)/0.30);
-   var _ss=clamp01((0.45-x)/3.9);
-   var _sw2=Math.max(smooth01((z-0.85)/1.05),
-                     smooth01((-x-0.15)/0.75));
-   /* swim motion: one wave travels spine to tail
-      tip, head nearly still, growing astern; the
-      fin row rises and dips through the surface
-      in turn as the wave passes */
-   /* v6.72 (Shoma 08:15): no swimming feel, and the
-      tail leaned to one side instead of swinging
-      left-right. The static gait bend is removed
-      above; here one symmetric wave swings the tail
-      both ways about the spine line, stronger astern,
-      and the fin row rises and dips as it passes. */
-   var _sph=_swimT*3.0-_ss*5.4;
-   y+=_swimA*Math.sin(_sph)*(0.02+0.62*Math.pow(_ss,1.25))*_sw2;
-   z+=_swimA*Math.sin(_sph+1.25)*0.13*_ss*_sw2;
-  }
   var lp=gzLeanPoint(pose0.lean,x,z);
   xyz[vi*3]=lp[0];xyz[vi*3+1]=y;xyz[vi*3+2]=lp[1];
   var px=lp[0]*GZ_SIZE,pz=lp[1]*GZ_SIZE;
@@ -7840,7 +7938,7 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
      z+=(headPose.lift||0)*uw2;
     }
    }
-   projectInto(x,y,z,GZ_BODY_XYZ,GZ_BODY_SCR,GZ_BODY_DEP,vi);
+   projectInto(x,y,z,GZ_BODY_XYZ,GZ_BODY_SCR,GZ_BODY_DEP,vi,gi===6?1:0);
   }
  }
  /* --- body faces (back faces culled, fills precomputed) --- */
@@ -7928,7 +8026,7 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
      rest of the body is the dark shape under the
      sea (the shadow silhouette). Fin faces draw by
      centroid so roots under water do not sheet. */
-  var _swimOnly=(gz.swimAmt||0)>0.45;
+  var _swimOnly=(gz.swimAmt||0)>0.62;
   if(_swimOnly&&fi<GZ_BODY_MESH.fr[6][0])continue;
   if((gz.sink||0)>0.05){
    var _aboveN=0,_zSum=0;
@@ -7977,7 +8075,7 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
     GZ_HEAD_PIVOT[0]+(headPose.swayX||0)+fx2*cyw2-fy2*syw2,
     fx2*syw2+fy2*cyw2+(headPose.swayY||0),
     GZ_HEAD_PIVOT[2]+headPose.lift+dx*hsa+dz*hca,
-    GZ_HEAD_XYZ,GZ_HEAD_SCR,GZ_HEAD_DEP,off+vi2);
+     GZ_HEAD_XYZ,GZ_HEAD_SCR,GZ_HEAD_DEP,off+vi2,2);
   }
   var hm=meta[hp[0]];
   for(var fi2=0;fi2<part.f.length;fi2++){
@@ -8010,7 +8108,8 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
     jaw opens. Dark mouth-red, tagged "head" so the beam
     interleaves with it like the rest of the face. */
  (function(){
-  /* v6.42: the strip sat OUTSIDE the cheek line (y 0.205
+  if((gz.swimAmt||0)>0.62)return; /* v6.74 separate swim model */
+   /* v6.42: the strip sat OUTSIDE the cheek line (y 0.205
      at the back) and flew like a red flag in his photo.
      It now runs inside the mouth line, inset from the
      cheek surface at each x, dark mouth-red. */
@@ -8149,6 +8248,35 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
   }
  }
  function _shadowAll(ox2,oy2){
+   if((gz.swimAmt||0)>0.62){
+    /* v6.74: the rest of the body is this dark shape
+       under the sea -- one tapered silhouette along
+       the spine, swinging with the tail wave, no mesh
+       shadow (the mesh is face+fins only up here) */
+    var _pts=[];
+    for(var _si=0;_si<=14;_si++){
+     var _fx2=1.25-_si*(4.35/14);
+     var _ss3=clamp01((0.45-(_fx2-0.55))/3.9);
+     var _wy=Math.sin(_swimT*3.0-_ss3*5.4)*
+       (0.02+0.55*Math.pow(_ss3,1.25));
+     var _wid=0.20*Math.sin(Math.PI*Math.min(1,_si/13*0.92+0.06))
+       *(1-_ss3*0.55)+0.02;
+     _pts.push([_fx2,_wy,_wid]);
+    }
+    for(var _sj2=0;_sj2<_pts.length;_sj2++){
+     var _a=_pts[_sj2];
+     var _sp=P([_a[0],_a[1]+_a[2],1.44]);
+     if(_sj2===0)ctx.moveTo(_sp[0]+ox2,_sp[1]+oy2);
+     else ctx.lineTo(_sp[0]+ox2,_sp[1]+oy2);
+    }
+    for(var _sj3=_pts.length-1;_sj3>=0;_sj3--){
+     var _b=_pts[_sj3];
+     var _sp2=P([_b[0],_b[1]-_b[2],1.44]);
+     ctx.lineTo(_sp2[0]+ox2,_sp2[1]+oy2);
+    }
+    ctx.closePath();
+    return;
+   }
   _shadowPart(GZ_BODY_XYZ,GZ_BODY_MESH.f,meta.body.normals,0,ox2,oy2);
   _shadowPart(GZ_HEAD_XYZ,GZ_HEAD_MESH.skull.f,meta.skull.normals,0,ox2,oy2);
   _shadowPart(GZ_HEAD_XYZ,GZ_HEAD_MESH.jaw.f,meta.jaw.normals,
@@ -8426,6 +8554,13 @@ function gzOmenStep(i){
 }
 function gzStartOmen(route){
  gzEnsureCtx();gzLoadAudio();
+ /* v6.74: fetch both film clips during the omen so
+    the ship chase and the beam start on the model's
+    clock instead of after a relay load */
+ if(window.HVVideoPlayer&&HVVideoPlayer.preloadClip){
+  HVVideoPlayer.preloadClip("damplow-video-godzilla-ship-chase.json");
+  HVVideoPlayer.preloadClip("damplow-video-godzilla-beam.json");
+ }
  gz.omenT=0;gz.omenStep=0;gz.omenRoute=route||null;
  gzBgmStop(true); /* the town music cuts; then the steps */
  if(route){
@@ -8487,6 +8622,9 @@ function gzSpawnGodzilla(route){
  gz.tsunamiPending=true;
  gz.appearHold=999;gz.appearT=0;
  gz.discovered=false;gz.reported=false;gz.heliWait0=0;
+ gz.chaseMsg=false;gz.chaseT=0; /* v6.74: chase film replays next time */
+ /* v6.74: no helicopter left over from before */
+ gzHeli.t=-1;gzHeli.wait=0;gzHeli.beam=0;gzHeli.state="gone";
  /* v6.66: the fins surface quietly far offshore --
     the old dobaan splash + crash + shake at spawn
     was the sea exploding before he had even moved */
@@ -8519,6 +8657,8 @@ function gzTestSummon(){
 }
 function gzTestBeam(){
  gzEnsureCtx();gzLoadAudio();
+ if(window.HVVideoPlayer&&HVVideoPlayer.preloadClip)
+  HVVideoPlayer.preloadClip("damplow-video-godzilla-beam.json");
  if(gz.mode==="absent"||gz.mode==="leave"||gz.mode==="dead"){
   gzStartOmen(godzillaRoute());gz.beamQueued=true;
   msg="地鳴りが近づいてくる…町に入ったらチャージ開始";
@@ -12416,7 +12556,14 @@ function drawCity(dt){
   cam.oy+=(h*0.46-_fp[1])*0.045;
   camSanity(w,h);
  }
- ctx.fillStyle="#5d8a4a";ctx.fillRect(0,0,w,h);
+ /* v6.74 (Shoma 08:21): "what is this green below?
+    make it all sea." Outside the map is sea too, not
+    a green plain -- the backdrop is the deep-water
+    colour of the hour, and the sea surface itself
+    now runs well past the map edge. */
+ var _envBg=cityEnv();
+ ctx.fillStyle=shade(mixHex("#082c4e","#16283e",_envBg.twilight*0.5),1);
+ ctx.fillRect(0,0,w,h);
  ctx.save();
  if(gz.shake>0.01){
   /* v5.90: a low seismic sway that rolls through the

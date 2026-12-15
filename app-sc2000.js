@@ -22,6 +22,22 @@
   var vp = null, vpVideo = null, vpSeek = null, vpTime = null,
       vpLoaded = false, vpLoading = false, vpDucked = false,
       vpPlayGen = 0, vpScrubbing = false;
+  /* v6.74 (Shoma 08:17): the film and the model were out
+     of sync. Root causes: the clip only started loading
+     at the moment the scene began (relay fetch + decode
+     lag), closing the window threw the loaded clip away,
+     and nothing ever corrected drift afterwards. Now
+     clips are preloaded into a per-clip cache, playback
+     can be slaved to a clock the caller supplies (the
+     model's own phase), and drift is corrected gently
+     by playback rate, hard by seek when it is large. */
+  var vpCache = {}; /* name -> {url, promise} */
+  var vpSync = null; /* {getTime, onPlaying, onFail, timer, gen} */
+  function vpStopSync() {
+    if (vpSync && vpSync.timer) clearInterval(vpSync.timer);
+    vpSync = null;
+    if (vpVideo) { try { vpVideo.playbackRate = 1; } catch (e) {} }
+  }
   function fmtT(s) {
     s = Math.max(0, Math.floor(s || 0));
     function p(n) { return (n < 10 ? "0" : "") + n; }
@@ -47,82 +63,82 @@
   var vpClip = "damplow-video-shining-car.json";
   var vpClipTitle = "The Shining (1980) — 車のシーン";
   function vpSetClip(name, title) {
-    if (vpClip === name) return;
+    if (vpClip === name) { vpClipTitle = title || vpClipTitle; return; }
+    vpStopSync();
     vpClip = name; vpClipTitle = title || name;
-    vpLoaded = false; vpLoading = false; vpLoadPromise = null;
+    vpLoaded = !!(vpCache[name] && vpCache[name].url);
+    vpLoading = false; vpLoadPromise = null;
     if (vpVideo && vpVideo.src) {
-      var oldSrc = vpVideo.src;
       vpVideo.pause();
       vpVideo.removeAttribute("src");
       try { vpVideo.load(); } catch (e) {}
-      if (oldSrc.indexOf("blob:") === 0)
-        try { URL.revokeObjectURL(oldSrc); } catch (e) {}
     }
   }
-  function vpLoad() {
-    if (vpLoaded) return Promise.resolve();
-    if (vpLoading) return vpLoadPromise;
-    vpLoading = true;
-    /* v5.60: the boot clip already caches the same file in
-       Cache Storage, but vpLoad never read it -- and the
-       localStorage copy usually died on quota, so opening the
-       player early meant a relay fetch, then a muted start.
-       Read the cache first. */
-    if (window.caches) {
-      vpLoadPromise = caches.open("damplow-clips-v1").then(function (c) {
-        return c.match(vpClip);
-      }).then(function (r) {
-        if (!r) throw new Error("nocache");
-        return r.blob();
-      }).then(function (b) {
-        vpVideo.src = URL.createObjectURL(b);
-        vpLoaded = true; vpLoading = false;
-      }).catch(function () {
-        vpLoading = false;
-        return vpLoadUncached();
-      });
-      return vpLoadPromise;
-    }
-    return vpLoadUncached();
-  }
-  function vpLoadUncached() {
-    if (vpLoaded) return Promise.resolve();
-    if (vpLoading) return vpLoadPromise;
-    vpLoading = true;
-    var cached = null;
-    try { cached = localStorage.getItem("damplow.vpB64." + vpClip); } catch (e) {}
-    var got = cached ? Promise.resolve(cached)
-      : (typeof relayCall === "function" && relayReady()
-          ? relayCall("get", vpClip).then(function (g) {
-              var c = g.content || "", m = c.indexOf('"b64"');
-              var q1 = m >= 0 ? c.indexOf('"', c.indexOf(":", m) + 1) : -1;
-              var q2 = q1 >= 0 ? c.indexOf('"', q1 + 1) : -1;
-              var b64 = (q1 >= 0 && q2 > q1) ? c.slice(q1 + 1, q2) : null;
-              if (!b64) throw new Error("empty");
-              setTimeout(function () {
-                try { localStorage.setItem("damplow.vpB64." + vpClip, b64); } catch (e) {}
-              }, 800);
-              return b64;
-            })
-          : Promise.reject(new Error("relay")));
-    vpLoadPromise = got.then(function (b64) {
+  function vpLoadClip(name) {
+    var ent = vpCache[name] || (vpCache[name] = { url: null, promise: null });
+    if (ent.url) return Promise.resolve(ent.url);
+    if (ent.promise) return ent.promise;
+    function fromB64(b64) {
       return fetch("data:video/mp4;base64," + b64)
         .then(function (r) { return r.blob(); })
         .then(function (b) {
           if (window.caches) {
             caches.open("damplow-clips-v1").then(function (c) {
-              return c.put(vpClip,
+              return c.put(name,
                 new Response(b, { headers: { "Content-Type": "video/mp4" } }));
             }).catch(function () {});
           }
           return URL.createObjectURL(b);
         });
-    }).then(function (url) {
-      vpVideo.src = url; vpLoaded = true; vpLoading = false;
-    }).catch(function () {
+    }
+    function uncached() {
+      var cached = null;
+      try { cached = localStorage.getItem("damplow.vpB64." + name); } catch (e) {}
+      var got = cached ? Promise.resolve(cached)
+        : (typeof relayCall === "function" && relayReady()
+            ? relayCall("get", name).then(function (g) {
+                var c = g.content || "", m = c.indexOf('"b64"');
+                var q1 = m >= 0 ? c.indexOf('"', c.indexOf(":", m) + 1) : -1;
+                var q2 = q1 >= 0 ? c.indexOf('"', q1 + 1) : -1;
+                var b64 = (q1 >= 0 && q2 > q1) ? c.slice(q1 + 1, q2) : null;
+                if (!b64) throw new Error("empty");
+                setTimeout(function () {
+                  try { localStorage.setItem("damplow.vpB64." + name, b64); } catch (e) {}
+                }, 800);
+                return b64;
+              })
+            : Promise.reject(new Error("relay")));
+      return got.then(fromB64);
+    }
+    var p = (window.caches
+      ? caches.open("damplow-clips-v1").then(function (c) {
+          return c.match(name);
+        }).then(function (r) {
+          if (!r) throw new Error("nocache");
+          return r.blob();
+        }).then(function (b) { return URL.createObjectURL(b); })
+          .catch(function () { return uncached(); })
+      : uncached());
+    ent.promise = p.then(function (url) {
+      ent.url = url; ent.promise = null;
+      if (name === vpClip) vpLoaded = true;
+      return url;
+    }).catch(function (e) {
+      ent.promise = null;
+      throw e;
+    });
+    return ent.promise;
+  }
+  function vpLoad() {
+    if (vpLoaded && vpVideo.src) return Promise.resolve();
+    vpLoading = true;
+    vpLoadPromise = vpLoadClip(vpClip).then(function (url) {
+      if (!vpVideo.src || vpVideo.src !== url) vpVideo.src = url;
+      vpLoaded = true; vpLoading = false;
+    }).catch(function (e) {
       vpLoading = false;
       if (vpTime) vpTime.textContent = "ERROR";
-      throw new Error("vp load");
+      throw e;
     });
     return vpLoadPromise;
   }
@@ -149,25 +165,74 @@
     }, { once: true, capture: true });
   }
   function vpIsOpen() { return !!vp && vp.style.display !== "none"; }
+  function vpStartSync(gen) {
+    if (!vpSync || vpSync.gen !== gen || !vpSync.getTime) return;
+    if (vpSync.timer) clearInterval(vpSync.timer);
+    vpSync.timer = setInterval(function () {
+      if (!vpSync || vpSync.gen !== gen || !vpIsOpen() ||
+          !vpVideo || vpVideo.paused || vpVideo.ended) return;
+      var want = null;
+      try { want = vpSync.getTime(); } catch (e) {}
+      if (want == null || !isFinite(want)) return;
+      if (vpVideo.duration && want > vpVideo.duration - 0.05)
+        want = vpVideo.duration - 0.05;
+      var diff = want - vpVideo.currentTime;
+      if (Math.abs(diff) > 0.40) {
+        try { vpVideo.currentTime = Math.max(0, want); } catch (e) {}
+        try { vpVideo.playbackRate = 1; } catch (e) {}
+      } else {
+        var rate = 1 + diff * 0.45;
+        rate = Math.max(0.86, Math.min(1.14, rate));
+        try { vpVideo.playbackRate = rate; } catch (e) {}
+      }
+    }, 200);
+  }
   function vpPlayNow(gen) {
-    /* lowpoly fix: a load that finishes after the window was
-       closed must not start playback behind the scenes. */
     if (!vpIsOpen() || (gen != null && gen !== vpPlayGen)) return;
+    /* start on the model's clock, not at zero: if the
+       load lagged, the film jumps to where the model
+       already is instead of trailing behind it */
+    if (vpSync && vpSync.gen === gen && vpSync.getTime) {
+      var want = null;
+      try { want = vpSync.getTime(); } catch (e) {}
+      if (want != null && isFinite(want) &&
+          Math.abs(want - vpVideo.currentTime) > 0.12) {
+        try { vpVideo.currentTime = Math.max(0, want); } catch (e) {}
+      }
+    }
     vpVideo.muted = false;
     vpVideo.volume = 1;
     var pr = vpVideo.play();
-    if (pr && pr.catch) pr.catch(function () {
+    function started() {
+      vpStartSync(gen);
+      if (vpSync && vpSync.gen === gen && vpSync.onPlaying) {
+        var cb = vpSync.onPlaying; vpSync.onPlaying = null; cb();
+      }
+    }
+    if (pr && pr.then) pr.then(started).catch(function () {
       if (!vpIsOpen() || (gen != null && gen !== vpPlayGen)) return;
       vpVideo.muted = true;
       vpArmUnmute();
-      var pr2 = vpVideo.play(); if (pr2 && pr2.catch) pr2.catch(function () {});
+      var pr2 = vpVideo.play();
+      if (pr2 && pr2.then) pr2.then(started).catch(function () {
+        if (vpSync && vpSync.gen === gen && vpSync.onFail) {
+          var cb2 = vpSync.onFail; vpSync.onFail = null; cb2();
+        }
+      });
+      else started();
     });
+    else started();
   }
   function vpPlayWithSound() {
     if (window.HVApplyAudioSession) window.HVApplyAudioSession();
     var gen = ++vpPlayGen;
-    if (vpLoaded) { vpPlayNow(gen); return; }
-    vpLoad().then(function () { vpPlayNow(gen); }).catch(function () {});
+    if (vpSync) vpSync.gen = gen;
+    if (vpLoaded && vpVideo.src) { vpPlayNow(gen); return; }
+    vpLoad().then(function () { vpPlayNow(gen); }).catch(function () {
+      if (vpSync && vpSync.gen === gen && vpSync.onFail) {
+        var cb = vpSync.onFail; vpSync.onFail = null; cb();
+      }
+    });
   }
   /* v5.88: no preload -- the clip loads on open, not
      behind the world at startup. */
@@ -314,6 +379,9 @@
   function closeVideoPlayer() {
     if (!vp) return;
     vpPlayGen++; vpScrubbing = false;
+    var _syncFail = vpSync && vpSync.onFail;
+    vpStopSync();
+    if (_syncFail) _syncFail();
     /* Leftover check: no sound, no timer survives closing. */
     if (vpVideo) {
       vpVideo.pause();
@@ -321,16 +389,14 @@
     }
     vpDuck(false);
     vp.style.display = "none";
-    /* v5.86: release the clip buffer on close (Cache
-       Storage reloads it next open) and hand the world
-       back if home is showing and the city is closed */
+    /* v6.74: the loaded clip stays in the per-clip cache
+       so the next scene starts on the model's clock
+       instead of after a reload. Only the element lets
+       go of it. */
     if (vpVideo && vpVideo.src) {
-      var oldSrc = vpVideo.src;
       vpVideo.removeAttribute("src");
       try { vpVideo.load(); } catch (e) {}
-      if (oldSrc.indexOf("blob:") === 0)
-        try { URL.revokeObjectURL(oldSrc); } catch (e) {}
-      vpLoaded = false;
+      vpLoaded = !!(vpCache[vpClip] && vpCache[vpClip].url);
     }
     var home = document.getElementById("view-home");
     if (window.HVWorld && HVWorld.setActive)
@@ -339,10 +405,24 @@
   }
   window.HVVideoPlayer = {
     open: openVideoPlayer, close: closeVideoPlayer,
-    playClip: function (name, title) {
+    playClip: function (name, title, opts) {
       buildVideoPlayer();
       vpSetClip(name, title);
+      vpStopSync();
+      if (opts && (opts.getTime || opts.onPlaying || opts.onFail))
+        vpSync = { getTime: opts.getTime || null,
+                   onPlaying: opts.onPlaying || null,
+                   onFail: opts.onFail || null,
+                   timer: null, gen: -1 };
       openVideoPlayer();
+    },
+    preloadClip: function (name) {
+      /* fetch + decode ahead of the scene so playback can
+         start on the model's clock (v6.74) */
+      vpLoadClip(name).catch(function () {});
+    },
+    clipReady: function (name) {
+      return !!(vpCache[name] && vpCache[name].url);
     },
     toggle: function () {
       buildVideoPlayer();
