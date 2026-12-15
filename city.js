@@ -1,7 +1,7 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). SimCity (取手駅東口). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 (function(){
   var st=document.createElement('style');
-  st.textContent="#navCity{position:relative;display:inline-flex;align-items:center;justify-content:center;width:33px;height:30px;padding:0;flex:none;background:var(--win-face);color:var(--win-ink);border-radius:0;border:2px solid;border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);box-shadow:inset 2px 2px 0 var(--win-hi),inset -2px -2px 0 var(--win-shadow);-webkit-touch-callout:none;user-select:none}\n#navCity:active{border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);box-shadow:inset 2px 2px 0 var(--win-shadow)}\n#simCity{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:120;display:none;flex-direction:column;overflow:hidden;box-sizing:border-box;background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-close{flex:none;width:30px;height:26px;font-size:16px;line-height:1;background:var(--win-face,#c0c0c0);color:#111;border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-titlebar,#simCity #scMenuBar,#simCity .sc-status,#simCity .sc-msg{flex:none}\n#simCity .sc-main{flex:1 1 auto;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1 1 auto;position:relative;min-width:0;min-height:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}\n#simCity #scLabels{z-index:2;pointer-events:none;image-rendering:auto}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.35;min-height:30px}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n#simCity .sc-rotbtn{position:absolute;top:8px;z-index:3;display:none;width:48px;height:40px;font-family:inherit;font-size:19px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-rotbtn:active{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080)}\n#simCity #scRotL{right:62px}#simCity #scRotR{right:8px}\n#simCity.interior .sc-rotbtn{display:block}\n@media (orientation:landscape) and (max-height:540px){\n#simCity .sc-titlebar{padding:2px calc(6px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:14px;line-height:1.15}\n#simCity .sc-close{width:28px;height:22px;font-size:14px}\n#simCity #scMenuBar{display:flex;align-items:stretch}\n#simCity .sc-menubar{flex:none;height:22px}\n#simCity .sc-infostrip{flex:1 1 auto;min-width:0;height:22px;border-bottom:1px solid #808080}\n#simCity .sc-status{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;gap:2px 8px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25}\n#simCity .sc-tools{width:calc(54px + env(safe-area-inset-left,0px));padding:2px 2px 2px calc(2px + env(safe-area-inset-left,0px))}\n#simCity .sc-tool{min-height:38px;font-size:12px}\n#simCity .sc-msg{min-height:0;padding:2px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n}\n";
+  st.textContent="#navCity{position:relative;display:inline-flex;align-items:center;justify-content:center;width:33px;height:30px;padding:0;flex:none;background:var(--win-face);color:var(--win-ink);border-radius:0;border:2px solid;border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);box-shadow:inset 2px 2px 0 var(--win-hi),inset -2px -2px 0 var(--win-shadow);-webkit-touch-callout:none;user-select:none}\n#navCity:active{border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);box-shadow:inset 2px 2px 0 var(--win-shadow)}\n#simCity{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:120;display:none;flex-direction:column;overflow:hidden;box-sizing:border-box;background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-close{flex:none;width:30px;height:26px;font-size:16px;line-height:1;background:var(--win-face,#c0c0c0);color:#111;border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-titlebar,#simCity #scMenuBar,#simCity .sc-status,#simCity .sc-msg{flex:none}\n#simCity .sc-main{flex:1 1 auto;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1 1 auto;position:relative;min-width:0;min-height:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:auto}\n#simCity #scLabels{z-index:2;pointer-events:none;image-rendering:auto}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.35;min-height:30px}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n#simCity .sc-rotbtn{position:absolute;top:8px;z-index:3;display:none;width:48px;height:40px;font-family:inherit;font-size:19px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-rotbtn:active{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080)}\n#simCity #scRotL{right:62px}#simCity #scRotR{right:8px}\n#simCity.interior .sc-rotbtn{display:block}\n@media (orientation:landscape) and (max-height:540px){\n#simCity .sc-titlebar{padding:2px calc(6px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:14px;line-height:1.15}\n#simCity .sc-close{width:28px;height:22px;font-size:14px}\n#simCity #scMenuBar{display:flex;align-items:stretch}\n#simCity .sc-menubar{flex:none;height:22px}\n#simCity .sc-infostrip{flex:1 1 auto;min-width:0;height:22px;border-bottom:1px solid #808080}\n#simCity .sc-status{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;gap:2px 8px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25}\n#simCity .sc-tools{width:calc(54px + env(safe-area-inset-left,0px));padding:2px 2px 2px calc(2px + env(safe-area-inset-left,0px))}\n#simCity .sc-tool{min-height:38px;font-size:12px}\n#simCity .sc-msg{min-height:0;padding:2px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n}\n";
   document.head.appendChild(st);
   var wrap=document.createElement('div');
   wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"SimCity 取手駅東口\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">東京湾岸 - SimCity v"+(typeof APP_VERSION!=='undefined'?APP_VERSION:'')+"</span><button type=\"button\" class=\"sc-close\" id=\"scClose\" aria-label=\"閉じる\">×</button></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。ドラッグで移動、建物をタップで中へ。中ではドラッグで部屋を回転\"></canvas>\n      <canvas id=\"scLabels\" aria-hidden=\"true\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotL\" aria-label=\"部屋を左へ回転\">↺</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotR\" aria-label=\"部屋を右へ回転\">↻</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
@@ -37,6 +37,40 @@ var pendingLabels=[],viewW=0,viewH=0;
    fiscal situation report). Not the general-account
    budget, and gameplay never changes them. */
 var TORIDE_POPULATION=14000000,TORIDE_HOUSEHOLDS=7600000;
+/* v6.63 (Shoma 2026-12-16 00:05): people die in this.
+   Every building/vehicle destroyed adds dead and
+   injured; the displayed population drops by the dead
+   as it happens, and the casualty count is shown.
+   Reset when a new kaiju visit begins (the town
+   stands back up between visits). */
+var gzCasualty={dead:0,injured:0,pending:false};
+function gzAddCasualties(dead,injured){
+ if(dead<=0&&injured<=0)return;
+ gzCasualty.dead+=Math.round(dead);
+ gzCasualty.injured+=Math.round(injured);
+ if(!gzCasualty.pending){
+  gzCasualty.pending=true;
+  setTimeout(function(){gzCasualty.pending=false;
+   if(typeof updateStatus==="function")updateStatus();},60);
+ }
+}
+function gzResetCasualties(){
+ gzCasualty.dead=0;gzCasualty.injured=0;
+ if(typeof updateStatus==="function")updateStatus();
+}
+function gzBuildingCasualties(a,source,power,crush){
+ var b=a.b;if(!b)return;
+ var occ=b.special==="danchi"?60:b.special==="kirin"?90:
+  b.kind==="R"?POP[b.level||1]:
+  b.kind==="C"?JOBC[b.level||1]:JOBI[b.level||1];
+ var lethal=source==="blast"?0.55:source==="beam"?0.48:
+  crush||source==="crush"?0.42:source==="tail"?0.30:0.26;
+ lethal*=0.55+0.65*(power==null?0.8:power);
+ var vary=0.75+0.5*gzHash01((b.seed%100000)+occ*13);
+ var dead=occ*Math.min(0.85,lethal)*vary;
+ var injured=occ*(0.18+0.30*(power==null?0.8:power))*vary;
+ gzAddCasualties(dead,injured);
+}
 var TORIDE_FUNDS_YEN=1200000000000; /* Tokyo-scale figures (approx.) */
 var tiles=[],funds=TORIDE_FUNDS_YEN,year=2026,month=12,tool="enter",msg="";
 var denseVersion=0; /* v6.14: densifyHouses runs once per version */
@@ -559,6 +593,36 @@ ghidorahBtn.innerHTML='<span class="chip" style="background:#c39a26"></span>キ�
 ghidorahBtn.addEventListener("click",function(){
  summonKaiju("ghidorah");msg="空が暗くなった";updateStatus();});
 toolsEl.appendChild(ghidorahBtn);
+/* v6.63 (Shoma 2026-12-16 00:10): test button to flip
+   morning / night while checking. Three states:
+   real time -> morning -> night -> real time. */
+var dayNightBtn=document.createElement("button");
+dayNightBtn.type="button";dayNightBtn.className="sc-tool";
+var dayNightMode=0;
+function syncDayNight(){
+ dayNightBtn.innerHTML='<span class="chip" style="background:'+
+  (dayNightMode===1?"#ffd98a":dayNightMode===2?"#24304f":"#9db3c8")+
+  '"></span>'+(dayNightMode===1?"朝（テスト）":
+   dayNightMode===2?"夜（テスト）":"朝⇄夜");
+ dayNightBtn.classList.toggle("on",dayNightMode!==0);
+}
+dayNightBtn.addEventListener("click",function(){
+ dayNightMode=(dayNightMode+1)%3;
+ window.__damplowCityEnvOverride=
+  dayNightMode===1?{daylight:1,night:0,twilight:0.15,
+    cloud:0.15,rain:0,snow:0,fog:0,sunEast:0.75,
+    sunNorth:-0.25,sunUp:0.55,elevDeg:32}:
+  dayNightMode===2?{daylight:0,night:1,twilight:0,
+    cloud:0.2,rain:0,snow:0,fog:0,sunEast:0,
+    sunNorth:0,sunUp:0.03,elevDeg:-18}:null;
+ if(typeof cityEnvCur!=="undefined")cityEnvCur=null;
+ syncDayNight();
+ msg=dayNightMode===1?"朝（テスト表示）":
+  dayNightMode===2?"夜（テスト表示）":"実際の時間に戻した";
+ updateStatus();
+});
+syncDayNight();
+toolsEl.appendChild(dayNightBtn);
 function syncTools(){
  Array.prototype.forEach.call(toolsEl.querySelectorAll(".sc-tool"),function(b){
   if(b.dataset.tool)b.classList.toggle("on",b.dataset.tool===tool);});
@@ -583,8 +647,17 @@ function updateStatus(){
   '<span title="財政調整基金（市の貯金）2026年3月31日時点">資金 <b>'+
   formatYen(TORIDE_FUNDS_YEN)+"</b></span>"+
   '<span title="住民基本台帳 2026年12月1日時点">人口 <b>'+
-  TORIDE_POPULATION.toLocaleString()+"人</b></span>"+
-  "<span>世帯 <b>"+TORIDE_HOUSEHOLDS.toLocaleString()+"世帯</b></span>";
+  Math.max(0,TORIDE_POPULATION-gzCasualty.dead)
+   .toLocaleString()+"人</b>"+
+  (gzCasualty.dead?"（−"+gzCasualty.dead.toLocaleString()+"）":"")+
+  "</span>"+
+  "<span>世帯 <b>"+TORIDE_HOUSEHOLDS.toLocaleString()+"世帯</b></span>"+
+  (gzCasualty.dead+gzCasualty.injured>0
+   ?'<span style="color:#8f1414">死傷者 <b>'+
+    (gzCasualty.dead+gzCasualty.injured).toLocaleString()+
+    "人</b>（死者 "+gzCasualty.dead.toLocaleString()+
+    "・負傷者 "+gzCasualty.injured.toLocaleString()+"）</span>"
+   :"");
  msgEl.textContent=msg||"";
 }
 function applyTool(x,y){
@@ -641,6 +714,13 @@ function projMatrix(rot){
  return [tw/2*(c-s2),-tw/2*(s2+c),th/2*(s2+c),th/2*(c-s2)];
 }
 function setMapRot(nr,ax,ay){
+ if(typeof gl3!=="undefined"&&gl3.on&&gl3.camInit){
+  gl3.az-=(nr-cam.rot);
+  cam.rot=nr;
+  try{localStorage.setItem("hvSimCityRot",
+   (nr*180/Math.PI).toFixed(1));}catch(e){}
+  return;
+ }
  /* Rotate about the anchor screen point (pinch centre, or
     stage centre for the buttons): the ground under the
     anchor stays under it, the town turns around it. */
@@ -932,6 +1012,7 @@ function gzAddHit(x,y,a,dx,dy,opts){
   style==="snap"?1.65+level*0.10:
   style==="shear"?1.55+level*0.08:
   style==="launch"?1.45:1.5;
+ gzBuildingCasualties(a,source,power,!!opts.crush);
  gzHit[key]={t:-(opts.delay||0),dx:dx/pl,dy:dy/pl,
   seed:a.b.seed,crush:!!opts.crush,source:source,
   style:style,power:power,dur:dur,
@@ -2747,6 +2828,9 @@ function vehicleLaunch(v,x,y,power,big,isTrain){
  var dx=v.x-x,dy=v.y-y,d=Math.hypot(dx,dy)||0.3;
  var tx=-dy/d,ty=dx/d,tang=(rnd()-0.5)*1.5;
  var sp=(2.1+power*1.18+rnd()*1.1)*(isTrain?0.70:1);
+ if(v.state!=="air"&&v.state!=="wreck")
+  gzAddCasualties(isTrain?1+rnd()*4:(rnd()<0.3?1:0),
+   isTrain?4+rnd()*9:1+(rnd()<0.6?1:0));
  v.state="air";v.wreckAge=0;v.flip=false;
  v.vx=(dx/d+tang*tx)*sp;
  v.vy=(dy/d+tang*ty)*sp;
@@ -2799,6 +2883,7 @@ function vehicleCrush(x,y,radius,kind){
   if(car.state==="wreck")return;
   if(Math.hypot(car.x-x,car.y-y)>radius)return;
   car.state="wreck";car.wreckKind="crushed";car.wreckAge=0;
+  gzAddCasualties(rnd()<0.45?1:0,1+(rnd()<0.5?1:0));
   car.z=0;car.vx=0;car.vy=0;car.vz=0;car.flip=false;
   car.tilt=(rnd()-0.5)*0.34;car.burn=Math.max(car.burn,3+rnd()*4);
   gzSpawnDust(car.x,car.y,7,true);
@@ -2809,6 +2894,7 @@ function vehicleCrush(x,y,radius,kind){
   if(tc.x<-90||tc.state==="wreck")return;
   if(Math.hypot(tc.x-x,tc.y-y)>radius+0.42)return;
   tc.state="wreck";tc.wreckKind="crushed";tc.wreckAge=0;
+  gzAddCasualties(2+rnd()*6,6+rnd()*14);
   tc.z=0;tc.vx=0;tc.vy=0;tc.vz=0;tc.flip=false;
   tc.tilt=(rnd()-0.5)*0.46;tc.burn=Math.max(tc.burn,5+rnd()*5);
   gzSpawnDust(tc.x,tc.y,13,true);
@@ -3046,6 +3132,10 @@ function gzLoadAudio(){
     });
   },
   function(){
+   return get("damplow-godzilla-beamclip.json","damplow.gzBeamClipB64")
+    .then(function(b64){gzAudio.beamClipB64=b64;});
+  },
+  function(){
    return fetchTheme().then(function(blob){
     gzAudio.theme=makeEl(blob,true);
    });
@@ -3087,10 +3177,6 @@ function gzLoadAudio(){
    return get("damplow-godzilla-gachan.json","damplow.gzGachanB64")
     .then(function(b64){gzAudio.gachanB64=b64;});
   },
-  function(){
-   return get("damplow-godzilla-beamclip.json","damplow.gzBeamClipB64")
-    .then(function(b64){gzAudio.beamClipB64=b64;});
-  },
   /* v6.45 (Shoma 21:45-21:47): the explosion itself,
      clipped from the same video, same private Drive
      relay home. Played at the blast instant; the old
@@ -3114,9 +3200,9 @@ function gzLoadAudio(){
 }
 function gzDecodeBufs(){
  if(!gzAudio.ctx||gzAudio.ctx.state!=="running"||gzAudio.decoding)return;
- var pr=[["breathB64","breathBuf"],["finB64","finBuf"],
-         ["inhaleB64","inhaleBuf"],["gachanB64","gachanBuf"],
-         ["beamClipB64","beamClipBuf"],
+ var pr=[["beamClipB64","beamClipBuf"],
+         ["gachanB64","gachanBuf"],["inhaleB64","inhaleBuf"],
+         ["finB64","finBuf"],["breathB64","breathBuf"],
          ["explosionB64","explosionBuf"],["stepB64","stepBuf"],
          ["crashB64","crashBuf"],["beamB64","beamBuf"]]
   .filter(function(x){return gzAudio[x[0]]&&!gzAudio[x[1]];})[0];
@@ -3129,7 +3215,15 @@ function gzDecodeBufs(){
   bin=null;gzAudio[pr[0]]=null; /* free base64 before decode */
   gzAudio.ctx.decodeAudioData(buf,function(b){
    gzAudio[pr[1]]=b;gzAudio.decoding=false;gzDecodeBufs();
-  },function(){gzAudio.decoding=false;gzDecodeBufs();});
+  },function(){
+   var keyMap={beamClipBuf:"damplow.gzBeamClipB64",
+    gachanBuf:"damplow.gzGachanB64",
+    inhaleBuf:"damplow.gzInhaleB64",
+    finBuf:"damplow.gzFinB64",
+    explosionBuf:"damplow.gzExplosionB64"};
+   if(keyMap[pr[1]])try{
+    localStorage.removeItem(keyMap[pr[1]]);}catch(e){}
+   gzAudio.decoding=false;gzDecodeBufs();});
  }catch(e){gzAudio.decoding=false;}
 }
 function gzEnsureCtx(){
@@ -3166,14 +3260,23 @@ function gzSetVol(el,gain,v){
   gain.gain.value=v;el.volume=1;
  }else if(el)el.volume=v;
 }
-function gzPlayBuf(buf,vol,rate,delay){
- if(document.hidden||gzAudio.sources.length>=4)return; /* v5.84 cap */ /* v5.64: no sound off-screen */
+function gzPlayBuf(buf,vol,rate,delay,opts){
+ opts=opts||{};
+ if(document.hidden)return;
+ /* v6.63: the beam voice was being crowded out by the
+    4-source cap and smeared by the era muffle chain,
+    so it read as the wrong sound. Priority voices
+    (the beam) always play, direct to the destination
+    with their own gain -- the clipped sample as-is. */
+ if(gzAudio.sources.length>=4&&!opts.priority)return;
  if(!buf||!gzAudio.ctx||gzAudio.ctx.state!=="running")return;
  try{
   var src=gzAudio.ctx.createBufferSource();src.buffer=buf;
   src.playbackRate.value=rate||1;
   var g=gzAudio.ctx.createGain();g.gain.value=Math.min(1,vol);
-  src.connect(g);g.connect(gzAudio.eraInput||gzAudio.ctx.destination);
+  src.connect(g);
+  g.connect(opts.direct?gzAudio.ctx.destination
+   :(gzAudio.eraInput||gzAudio.ctx.destination));
   gzAudio.sources.push(src);
   src.onended=function(){var i=gzAudio.sources.indexOf(src);
    if(i>=0)gzAudio.sources.splice(i,1);};
@@ -4548,7 +4651,8 @@ function gzActUpdate(dt){
       the last of the stream reaches the target; the old
       beam sample is the fallback. */
    gz.beamVoice=gzPlayBuf(gzAudio.beamClipBuf||gzAudio.beamBuf,
-    1.0*gzScreenVol(gz.x,gz.y),gzAudio.beamClipBuf?1.0:0.96);
+    0.92*gzScreenVol(gz.x,gz.y),1.0,0,
+    {priority:true,direct:!!gzAudio.beamClipBuf});
    /* v6.07: the theme stays down through impact and the
       stillness; it returns only with the explosion. */
   }
@@ -6498,6 +6602,51 @@ function gzDrawBody(beamFn){
   q=Math.max(0,Math.min(1,q));
   return q*q*(3-2*q);
  }
+ /* v6.63 (Shoma 2026-12-16 00:01, video checked):
+    in the early rows the tail segment that is about
+    to pop trembles first -- as if the fin wants out --
+    and that stretch of tail lifts, segment by segment
+    in sequence, before the plate shoots out. The row
+    start time is interpolated smoothly along the tail
+    so the lift/tremble travels as one wave with no
+    step between neighbouring vertices; the plate
+    itself rides the same motion rigidly from its root. */
+ function finSmoothStart(x){
+  var bounds=GZ_FIN_ROW_X,times=GZ_FIN_TIMES;
+  if(x<=bounds[0])return times[0];
+  for(var i=0;i<bounds.length;i++){
+   if(x<bounds[i]){
+    var x0=i===0?bounds[0]-0.55:bounds[i-1];
+    var k=(x-x0)/Math.max(0.05,bounds[i]-x0);
+    return times[i]+(times[i+1]-times[i])*
+     Math.max(0,Math.min(1,k));
+   }
+  }
+  return times[times.length-1];
+ }
+ function finTailMotion(x){
+  if(gz.act!=="beam"||x>-0.30)return [0,0,0];
+  var start=finSmoothStart(x),dtp=start-gz.actPhase;
+  var early=start<11?1:Math.max(0.35,1-(start-11)/14);
+  var lead=0.55+0.85*early;
+  var lift=0,trem=0;
+  if(dtp>0&&dtp<lead){
+   var q=1-dtp/lead;
+   lift=smooth01(q);
+   trem=Math.pow(q,1.6);
+  }else if(dtp<=0&&dtp>-0.55){
+   var q2=1+dtp/0.55;
+   lift=0.35+0.65*q2*q2;
+   trem=q2*0.45;
+  }
+  if(lift<=0&&trem<=0)return [0,0,0];
+  var ph2=gz.actPhase*2*Math.PI;
+  var ty=trem*early*(0.016*Math.sin(ph2*19+start*7.3)+
+    0.009*Math.sin(ph2*27+start*11.1));
+  var tz=trem*early*(0.011*Math.sin(ph2*23+start*5.7)+
+    0.006*Math.sin(ph2*31+start*9.4));
+  return [lift*(0.055+0.075*early),ty,tz];
+ }
  var finStateCache={};
  function finStateForStart(start){
   var key=Math.round(start*100),st=finStateCache[key];
@@ -6520,14 +6669,25 @@ function gzDrawBody(beamFn){
    if(lit>0)lit*=0.86+0.14*Math.sin(gz.actPhase*13+start*3.4)
     +0.05*Math.sin(gz.actPhase*29+start*6.1);
    if(gz.actPhase>=GZ_BEAM.hold){
-    /* v6.23: the gachan -- every row slams back in
-       0.13s, sinks a little past rest, then settles;
-       the light cuts out almost at once. */
+    /* v6.23: the gachan -- every row slams back in.
+       v6.63 (Shoma 2026-12-16 00:03-00:04, video
+       checked): the plates go back in but the blue
+       light does NOT cut out at the gachan. It stays
+       lit through the silence, then drains away from
+       the tail toward the head in proportion to the
+       beam leaving his mouth, and is gone when the
+       beam has fully come out. */
     var s=gz.actPhase-GZ_BEAM.hold;
     if(s<0.13){var b=s/0.13;ext=1-1.14*b*b;}
     else if(s<0.50){var b2=(s-0.13)/0.37;ext=-0.14*(1-b2)*(1-b2);}
     else ext=0;
-    lit*=Math.max(0,1-s/0.06);
+    if(gz.actPhase>=GZ_BEAM.fire){
+     var emitted=Math.min(1,(gz.actPhase-GZ_BEAM.fire)/
+      Math.max(0.01,GZ_BEAM.end-GZ_BEAM.fire));
+     var rowPos=Math.min(1,start/GZ_BEAM.fin);
+     var drain=(rowPos-emitted)/0.14+0.5;
+     lit*=Math.max(0,Math.min(1,drain));
+    }
    }
   }
   st=[ext,Math.max(0,Math.min(1.05,lit)),prePopLift(start)];
@@ -6543,14 +6703,18 @@ function gzDrawBody(beamFn){
     bucket + heading, so it costs nothing per frame. */
  var _envL=cityEnv();
  var _finGlowL=0;
- if(gz.act==="beam"&&gz.actPhase<GZ_BEAM.hold)
-  _finGlowL=smooth01(gz.actPhase/GZ_BEAM.fin);
+ if(gz.act==="beam"&&gz.actPhase<GZ_BEAM.end)
+  _finGlowL=gz.actPhase<GZ_BEAM.hold
+   ?smooth01(gz.actPhase/GZ_BEAM.fin)
+   :gz.actPhase<GZ_BEAM.fire?1
+   :Math.max(0,1-(gz.actPhase-GZ_BEAM.fire)/
+     Math.max(0.01,GZ_BEAM.end-GZ_BEAM.fire));
  var _lamp=gzHeliLampModel();
  var _shadeKey=Math.round(_envL.daylight*20)+"|"+
   Math.round(_envL.twilight*10)+"|"+Math.round(_envL.cloud*5)+
   "|"+Math.round(_envL.rain*4)+"|"+
   Math.round(Math.atan2(gz.hy,gz.hx)*4)+"|"+
-  Math.round(_finGlowL*6)+"|"+
+  Math.round(_finGlowL*24)+"|"+
   (_lamp?Math.round(Math.atan2(_lamp.y,_lamp.x)*10)+","+
    Math.round(_lamp.z*4)+","+Math.round(_lamp.i*8)+","+
    Math.round(_lamp.ax*3)+","+Math.round(_lamp.ay*3)+","+
@@ -6575,10 +6739,25 @@ function gzDrawBody(beamFn){
    var li=amb*(0.55+0.45*sky)+sunI*diff*1.05;
    /* dorsal rim from the charging fins */
    var rim=_finGlowL*Math.max(0,-nx)*Math.max(0,nz)*0.55;
-   var r=part.baseRgb[i*3]*li*(1+0.18*tw)+rim*40;
-   var g=part.baseRgb[i*3+1]*li*(1+0.04*tw)+rim*95;
+   /* v6.63: his own dorsal light falls back on him --
+      strongest on the tail/back beside lit plates,
+      fading along the body, so the skin beside the
+      glowing rows reads blue-lit (not glowing itself) */
+   var _selfBlue=0;
+   if(_finGlowL>0.01){
+    var _fx=part.cx[i];
+    var _near=Math.exp(-Math.pow((_fx+1.15)/1.55,2));
+    _selfBlue=_finGlowL*_near*
+     (0.30+0.70*Math.max(0,nz))*
+     (0.55+0.45*Math.max(0,-nx));
+   }
+   var r=part.baseRgb[i*3]*li*(1+0.18*tw)+rim*40
+     +_selfBlue*16;
+   var g=part.baseRgb[i*3+1]*li*(1+0.04*tw)+rim*95
+     +_selfBlue*52;
    var b=part.baseRgb[i*3+2]*(li*(0.82+0.18*dl)+
-     (1-dl)*0.10*sky)*(1-0.20*tw)+rim*150;
+     (1-dl)*0.10*sky)*(1-0.20*tw)+rim*150
+     +_selfBlue*105;
    /* v6.60: the helicopter searchlight, per face.
       Direction from the face to the lamp, the face's
       angle to it, distance falloff and the beam cone
@@ -6841,8 +7020,12 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
     var bw3=smooth01((x+0.85)/0.85);
     if(x<-0.35){
      var tt=clamp01((-0.35-x)/3.10),st=finStateAt(x);
-     y+=(spineYAt(x)-gzInterp(REST_TAIL_Y,x))*(1-bw3*0.5);
-      z+=st[2]*0.06*(1-tt*0.30)+roarE*tt*0.12
+     var _tm=finTailMotion(gi===6&&meta.body.finRootV
+       ?meta.body.finRootV[vi*2]:x);
+     y+=(spineYAt(x)-gzInterp(REST_TAIL_Y,x))*(1-bw3*0.5)
+       +_tm[1];
+      z+=_tm[0]*(1-tt*0.18)+_tm[2]
+       +roarE*tt*0.12
        -leanE*tt*0.05+Math.abs(gz.tailSweep)*tt*0.18
        /* braced tail: pressed down and back as a prop */
        -braceE*tt*tt*0.11;
@@ -7255,8 +7438,10 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
    finGlowPts.forEach(function(g){
     var gp=P([g[0],g[1],g[2]]);
     if(g[0]<-1.4){ /* tight on tail plates only */
+     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.62,TW()*0.48,
+      "120,205,255",0.30*g[3]);
      gzSoftGlow(ctx,gp[0],gp[1],TW()*0.34,TW()*0.27,
-      "170,225,255",0.22*g[3]);
+      "190,235,255",0.30*g[3]);
      return;
     }
     var gr=TW()*(0.85+g[4]*1.05);
@@ -7495,7 +7680,7 @@ function gzSpawnGodzilla(route){
   gzEmergencyBroadcast();
 }
 function gzTestSummon(){
- gzEnsureCtx();gzLoadAudio();
+ gzEnsureCtx();gzLoadAudio();gzResetCasualties();
  if(gz.mode==="omen"){
   /* press again to hear the omen from the top */
   gzStartOmen(gz.omenRoute);
@@ -7526,7 +7711,7 @@ function gzTestBeam(){
  updateStatus();
 }
 function summonKaiju(kind){
- gzEnsureCtx();gzLoadAudio();
+ gzEnsureCtx();gzLoadAudio();gzResetCasualties();
  if(kind==="godzilla"){
   if(gz.mode==="absent")gz.nextIn=Math.min(gz.nextIn,0.1);
   return;
@@ -8963,19 +9148,38 @@ function drawCityEnv(w,h,env,order,onScr){
  if(gz.mode!=="absent"&&gz.mode!=="leave"&&gz.act==="beam"){
   var ph=gz.actPhase;
   ctx.save();ctx.globalCompositeOperation="lighter";
-  if(ph<GZ_BEAM.hold){
-   var str=smooth01(ph/GZ_BEAM.fin);
+  if(ph<GZ_BEAM.end){
+   var str=ph<GZ_BEAM.hold?smooth01(ph/GZ_BEAM.fin)
+    :ph<GZ_BEAM.fire?1
+    :Math.max(0,1-(ph-GZ_BEAM.fire)/
+      Math.max(0.01,GZ_BEAM.end-GZ_BEAM.fire));
    if(str>0.01){
-    var cp=proj(gz.x-gz.hx*1.1,gz.y-gz.hy*1.1,
-     elevAt(gz.x,gz.y)+26);
-    var rr2=TW()*(1.4+5.2*str);
     var flick=0.9+0.1*Math.sin(ph*13);
-    cityGlow(cp[0],cp[1],rr2,rr2*0.52,[
-     [0,"rgba(190,232,255,"+
-       (0.20*str*glowNight*flick).toFixed(3)+")"],
-     [0.4,"rgba(90,180,255,"+
-       (0.20*str*glowNight*flick).toFixed(3)+")"],
-     [1,"rgba(50,130,255,0)"]]);
+    /* v6.63: light thrown along the whole lit spine --
+       tail segment first, then the back -- onto the
+       ground, streets and houses around him */
+    var rowsLit2=0;
+    while(rowsLit2<16&&ph>=GZ_FIN_TIMES[rowsLit2])rowsLit2++;
+    for(var gi2=0;gi2<5;gi2++){
+     var gx3=-3.15+gi2*0.82;
+     var gStr=Math.min(1,Math.max(0,
+       (rowsLit2-gi2*2.6)/3.2));
+     if(ph>=GZ_BEAM.fire){
+      var em2=Math.min(1,(ph-GZ_BEAM.fire)/
+       Math.max(0.01,GZ_BEAM.end-GZ_BEAM.fire));
+      gStr*=Math.max(0,Math.min(1,(gi2/4-em2)/0.22+0.5));
+     }
+     if(gStr<=0.02)continue;
+     var cp=proj(gz.x+gz.hx*gx3*GZ_SIZE,
+      gz.y+gz.hy*gx3*GZ_SIZE,elevAt(gz.x,gz.y)+18);
+     var rr2=TW()*(2.1+3.4*gStr);
+     cityGlow(cp[0],cp[1],rr2,rr2*0.52,[
+      [0,"rgba(190,232,255,"+
+        (0.26*gStr*glowNight*flick).toFixed(3)+")"],
+      [0.4,"rgba(90,180,255,"+
+        (0.30*gStr*glowNight*flick).toFixed(3)+")"],
+      [1,"rgba(50,130,255,0)"]]);
+    }
    }
   }
   if(ph>=GZ_BEAM.fire&&ph<GZ_BEAM.boom){
@@ -9270,6 +9474,11 @@ var GL3_FS=[
 " base*=1.0-0.38*crack;",
 " float keloid=smoothstep(0.78,0.98,hgt);",
 " base=mix(base,base*1.28+vec3(0.03),keloid*0.6);",
+" for(int i=0;i<3;i++){",
+"  vec3 lp2=uPtPos[i]-vW;float ld2=length(lp2);",
+"  float att2=1.0/(1.0+ld2*ld2*0.10);",
+"  float nd2=max(0.0,dot(nb,lp2/max(ld2,0.001)));",
+"  base+=uPtCol[i]*att2*(0.18+0.82*nd2)*0.55;}",
 " gl_FragColor=vec4(base,1.0);return;",
 "}else if(cls<13.5){", /* emissive lamp */
 " emit=1.6;",
@@ -9299,7 +9508,7 @@ var GL3_FS=[
 " col+=uSunCol*sp*(0.35+0.65*(1.0-uNight));}",
 "for(int i=0;i<3;i++){",
 " vec3 lp=uPtPos[i]-vW;float ld=length(lp);",
-" float att=1.0/(1.0+ld*ld*0.055);",
+" float att=1.0/(1.0+ld*ld*0.014);",
 " float nd=max(0.0,dot(n,lp/max(ld,0.001)));",
 " col+=base*uPtCol[i]*att*(0.25+0.75*nd);}",
 "{vec3 lp=uSpotPos-vW;float ld=length(lp);",
@@ -9360,7 +9569,7 @@ function gl3Init(){
   cv.style.zIndex="0";
   stage.insertBefore(cv,canvas);
   canvas.style.zIndex="1";
-  var gl=cv.getContext("webgl",{alpha:false,antialias:false,
+  var gl=cv.getContext("webgl",{alpha:false,antialias:true,
    depth:true,stencil:false,powerPreference:"low-power"})||
    cv.getContext("experimental-webgl");
   if(!gl)throw new Error("no webgl");
@@ -9401,7 +9610,7 @@ function gl3LoadHouses(){
  if(window.__HV_HOUSES){gl3DecodeHouses();return;}
  gl3.housesLoading=true;
  var s=document.createElement("script");
- s.src="city-houses.js?v=662";
+ s.src="city-houses.js?v=663";
  s.onload=function(){gl3.housesLoading=false;
   gl3DecodeHouses();};
  s.onerror=function(){gl3.housesLoading=false;};
@@ -9523,21 +9732,70 @@ function gl3MatMul(a,b){
  }
  return o;
 }
-function gl3Camera(w,h){
+/* v6.63 (Shoma 2026-12-16 00:07): camera was bugged --
+   gestures moved the old 2D iso offset and the 3D
+   camera re-derived its target from it every frame,
+   so pinch anchors jumped, twist double-rotated and
+   panning died at the clamp. The 3D camera now owns
+   its state (target / distance / azimuth); gestures
+   drive it directly and the old cam fields are synced
+   from it for LOD, labels and picking. */
+function gl3BaseAz(){return viewMode==="top"?0:Math.PI/4;}
+function gl3EnsureCam(w,h){
+ if(gl3.camInit&&gl3.camView===viewMode)return;
  var ctr=gl3InverseOld(w/2,h/2);
- var tx=Math.max(-14,Math.min(W+14,ctr[0])),
-     ty=Math.max(-12,Math.min(H+16,ctr[1]));
+ gl3.tx=Math.max(-14,Math.min(W+14,ctr[0]));
+ gl3.ty=Math.max(-12,Math.min(H+16,ctr[1]));
+ gl3.az=gl3BaseAz()-cam.rot;
+ var focal=(h/2)/Math.tan(0.34);
+ var pxPerTile=viewMode==="top"?TW():46*cam.zoom;
+ gl3.dist=Math.max(6,Math.min(190,focal/
+  Math.max(2,pxPerTile)));
+ gl3.camInit=true;gl3.camView=viewMode;
+}
+function gl3SyncOldCam(w,h){
+ cam.rot=gl3BaseAz()-gl3.az;
+ while(cam.rot>Math.PI)cam.rot-=Math.PI*2;
+ while(cam.rot<=-Math.PI)cam.rot+=Math.PI*2;
+ var focal=(h/2)/Math.tan(0.34);
+ var pxPerTile=focal/Math.max(6,gl3.dist);
+ cam.zoom=viewMode==="top"?pxPerTile/56:pxPerTile/46;
+ cam.zoom=Math.max(0.10,Math.min(2.4,cam.zoom));
+ /* ox/oy such that inverseOld(centre) == target */
+ var rx=gl3.tx,ry=gl3.ty;
+ if(cam.rot){
+  var dx=rx-MAP_CX,dy=ry-MAP_CY;
+  var c=Math.cos(cam.rot),s=Math.sin(cam.rot);
+  rx=MAP_CX+dx*c-dy*s;ry=MAP_CY+dx*s+dy*c;
+ }
+ if(viewMode==="top"){
+  cam.ox=w/2-rx*TW();cam.oy=h/2-ry*TH();
+ }else{
+  cam.ox=w/2-(rx-ry)*(TW()/2);
+  cam.oy=h/2-(rx+ry)*(TH()/2);
+ }
+}
+function gl3PanBy(dxPx,dyPx){
+ var h=canvas.clientHeight||600;
+ var focal=(h/2)/Math.tan(0.34);
+ var scale=focal/Math.max(6,gl3.dist); /* px per tile */
+ var right=[Math.cos(gl3.az),-Math.sin(gl3.az)];
+ var away=[-Math.sin(gl3.az),-Math.cos(gl3.az)];
+ gl3.tx+=(-right[0]*dxPx-away[0]*dyPx)/scale;
+ gl3.ty+=(-right[1]*dxPx-away[1]*dyPx)/scale;
+ gl3.tx=Math.max(-20,Math.min(W+20,gl3.tx));
+ gl3.ty=Math.max(-18,Math.min(H+22,gl3.ty));
+}
+function gl3Camera(w,h){
+ gl3EnsureCam(w,h);
+ gl3SyncOldCam(w,h);
+ var tx=gl3.tx,ty=gl3.ty;
  var tz=elevAt(Math.max(0,Math.min(W-1,tx)),
                Math.max(0,Math.min(H-1,ty)))*ZS3;
  gl3.target=[tx,ty,tz];
- gl3.az=(viewMode==="top"?0:Math.PI/4)+cam.rot;
  gl3.el=viewMode==="top"?1.06:0.63;
  var fov=0.68;
- var focal=(h/2)/Math.tan(fov/2);
- var pxPerTile=viewMode==="top"?TW():46*cam.zoom;
- var dist=Math.max(5,Math.min(190,focal/
-   Math.max(2,pxPerTile)));
- gl3.dist=dist;
+ var dist=gl3.dist;
  var ce=Math.cos(gl3.el),se=Math.sin(gl3.el);
  var eye=[tx+Math.sin(gl3.az)*ce*dist,
           ty+Math.cos(gl3.az)*ce*dist,
@@ -9709,6 +9967,7 @@ function gl3BuildStatic(){
      0,0,13,13);
   }
  }
+ gl3CoastDetail(B);
  /* station rotary island */
  (function(){
   var bz=elevAt(28.3,28)*ZS3;
@@ -9728,6 +9987,140 @@ function gl3BuildStatic(){
  gl3.staticN=B.n;
  gl3.dirty=false;
  gl3.lastBuild=performance.now();
+}
+/* v6.63 (Shoma 2026-12-16 00:11): the Tokyo Bay coast
+   in detail -- sandy beaches where the shore is a
+   beach, concrete seawall with promenade, railing and
+   tetrapods where it is reclaimed land, working piers
+   with cranes, containers, bollards and moored boats
+   at the port, and a breakwater with beacons offshore.
+   Render-side, so saved towns get it too. */
+function gl3CoastDetail(B){
+ var sand=gl3Hex("#d9c49a"),wetSand=gl3Hex("#b39b72"),
+     foam=gl3Hex("#eef4f2"),conc=gl3Hex("#9aa0a2"),
+     concD=gl3Hex("#767c7e"),rock=gl3Hex("#6d6a63"),
+     deck=gl3Hex("#8a8d90"),dark=gl3Hex("#2e3236");
+ function beachAt(x){
+  return (x>=16&&x<=34)||(x>=56&&x<=74)||(x>=118&&x<=130);
+ }
+ for(var x=0;x<W;x++){
+  var cy=coastY(x),cy1=coastY(Math.min(W-1,x+1));
+  var topZ=elevAt(x+0.5,cy-1.5)*ZS3;
+  if(beachAt(x)){
+   /* dry sand sloping down to wet sand and foam */
+   B.quad([x,cy-1.7,topZ+0.02],[x+1,cy1-1.7,topZ+0.02],
+    [x+1,cy1-0.15,0.05],[x,cy-0.15,0.05],sand,15,0);
+   B.quad([x,cy-0.15,0.05],[x+1,cy1-0.15,0.05],
+    [x+1,cy1+0.55,-4.5*ZS3],[x,cy+0.55,-4.5*ZS3],
+    wetSand,15,0);
+   B.quad([x,cy+0.42,-3.4*ZS3],[x+1,cy1+0.42,-3.4*ZS3],
+    [x+1,cy1+0.72,-4.8*ZS3],[x,cy+0.72,-4.8*ZS3],
+    foam,15,0);
+   if(x%7===3){ /* parasol + towel dots on the sand */
+    var px=x+0.5,py=cy-1.05;
+    B.box(px,py,0.10,0.035,0.035,0.22,[1,0],[0,1],
+     dark,dark,0,0,9,9);
+    B.box(px,py,0.30,0.42,0.42,0.035,[1,0],[0,1],
+     gl3Hex(gl3Pick(["#c85a4a","#4a7ac8","#e0b84a",
+      "#5aa86a"],x)),gl3Hex("#f2ead8"),0,0,2,2);
+   }
+  }else{
+   /* seawall: promenade cap, vertical face to water */
+   B.quad([x,cy-1.15,topZ+0.03],[x+1,cy1-1.15,topZ+0.03],
+    [x+1,cy1-0.05,topZ+0.03],[x,cy-0.05,topZ+0.03],
+    conc,4,0);
+   B.quad([x,cy-0.05,topZ+0.03],[x+1,cy1-0.05,topZ+0.03],
+    [x+1,cy1+0.12,-6*ZS3],[x,cy+0.12,-6*ZS3],concD,4,0);
+   /* railing posts + top rail */
+   if(x%2===0)B.box(x+0.5,cy-0.18,topZ+0.03,0.035,0.035,
+    0.16,[1,0],[0,1],dark,dark,0,0,9,9);
+   B.box(x+0.5,(cy+cy1)/2-0.18,topZ+0.17,1.02,0.03,0.025,
+    [1,(cy1-cy)],[-(cy1-cy),1],dark,dark,0,0,9,9);
+   /* tetrapods at the waterline in stretches */
+   if(x%3!==0&&(x<52||x>80)){
+    var tx=x+0.5,ty=cy+0.38;
+    B.box(tx,ty,-5*ZS3,0.34,0.13,0.13,[1,0],[0,1],
+     rock,rock,0,0,8,8);
+    B.box(tx,ty,-5*ZS3,0.13,0.34,0.13,[1,0],[0,1],
+     rock,rock,0,0,8,8);
+    B.box(tx,ty,-5*ZS3,0.13,0.13,0.30,[1,0],[0,1],
+     rock,rock,0,0,8,8);
+   }
+   if(x%11===5){ /* bollard + lamp on the promenade */
+    B.box(x+0.5,cy-0.55,topZ+0.03,0.09,0.09,0.14,
+     [1,0],[0,1],dark,dark,0,0,9,9);
+    B.box(x+0.2,cy-0.95,topZ+0.03,0.04,0.04,0.42,
+     [1,0],[0,1],dark,dark,0,0,9,9);
+    B.box(x+0.2,cy-0.95,topZ+0.45,0.12,0.12,0.05,
+     [1,0],[0,1],gl3Hex("#ffd9a0"),gl3Hex("#ffd9a0"),
+     0,0,13,13);
+   }
+  }
+ }
+ /* working piers: deck on piles, crane, containers,
+    tire fenders, moored work boats */
+ [44,92,100,108,116,126].forEach(function(px,pi){
+  var cy=coastY(px),deckZ=0.10;
+  B.box(px+0.5,cy+1.6,deckZ-0.07,1.7,5.4,0.09,
+   [1,0],[0,1],deck,deck,0,0,4,4);
+  for(var py=cy-0.6;py<cy+4.2;py+=1.1){
+   B.box(px-0.25,py,-6*ZS3,0.13,0.13,deckZ+6*ZS3,
+    [1,0],[0,1],concD,concD,0,0,4,4);
+   B.box(px+1.25,py,-6*ZS3,0.13,0.13,deckZ+6*ZS3,
+    [1,0],[0,1],concD,concD,0,0,4,4);
+   B.box(px+1.38,py+0.4,deckZ-0.16,0.07,0.20,0.20,
+    [1,0],[0,1],dark,dark,0,0,9,9); /* tire fender */
+  }
+  /* containers stacked on the quay behind */
+  var cols=["#b8543e","#3e6ab8","#3e8a5a","#c8a23c",
+            "#7a5aa8","#b8b0a4"];
+  for(var ci=0;ci<5;ci++){
+   var cx2=px-1.6+(ci%3)*1.15,cyy=cy-2.3+
+    Math.floor(ci/3)*0.62;
+   B.box(cx2,cyy,0.06,1.05,0.52,0.30,[1,0],[0,1],
+    gl3Hex(cols[(pi+ci)%6]),gl3Hex(cols[(pi+ci+2)%6]),
+    0,0,9,1);
+   if(ci%2===0)B.box(cx2,cyy,0.36,1.05,0.52,0.30,
+    [1,0],[0,1],gl3Hex(cols[(pi+ci+3)%6]),
+    gl3Hex(cols[(pi+ci+1)%6]),0,0,9,1);
+  }
+  /* gantry crane */
+  var kx=px+0.5,ky=cy+0.4;
+  [[-0.7,-0.5],[0.7,-0.5],[-0.7,0.5],[0.7,0.5]]
+  .forEach(function(o){
+   B.box(kx+o[0],ky+o[1],deckZ,0.09,0.09,1.15,
+    [1,0],[0,1],gl3Hex("#c86432"),gl3Hex("#c86432"),
+    0,0,9,9);});
+  B.box(kx,ky,deckZ+1.15,1.7,0.14,0.14,[1,0],[0,1],
+   gl3Hex("#c86432"),gl3Hex("#c86432"),0,0,9,9);
+  B.box(kx,ky+1.15,deckZ+1.22,0.12,2.6,0.12,[1,0],[0,1],
+   gl3Hex("#c86432"),gl3Hex("#c86432"),0,0,9,9);
+  B.box(kx,ky+2.2,deckZ+0.55,0.03,0.03,0.68,[1,0],[0,1],
+   dark,dark,0,0,9,9);
+  /* moored work boat alongside */
+  var bx=px+2.3,by=cy+2.6;
+  B.box(bx,by,-4.6*ZS3,0.55,1.9,0.22,[1,0],[0,1],
+   gl3Hex("#38506a"),gl3Hex("#d8d2c4"),0,0,9,2);
+  B.box(bx,by-0.35,-4.6*ZS3+0.22,0.42,0.55,0.30,
+   [1,0],[0,1],gl3Hex("#e8e2d2"),gl3Hex("#8a4a3a"),
+   0,0,6,1);
+  B.box(bx,by+0.55,-4.6*ZS3+0.22,0.05,0.05,0.55,
+   [1,0],[0,1],dark,dark,0,0,9,9);
+ });
+ /* offshore breakwater with beacons */
+ for(var bx2=8;bx2<W-6;bx2+=2){
+  var by2=coastY(bx2)+9+Math.sin(bx2/17)*1.6;
+  if(by2>H-3)continue;
+  B.box(bx2+0.5,by2,-5.5*ZS3,2.05,0.55,0.20,
+   [1,0],[0,1],rock,rock,0,0,8,8);
+  if(bx2%26===8){
+   B.box(bx2+0.5,by2,0.02,0.09,0.09,0.55,[1,0],[0,1],
+    gl3Hex("#e8e2d2"),gl3Hex("#e8e2d2"),0,0,9,9);
+   var bc=bx2%52===8?"#ff5a4a":"#4aff8a";
+   B.box(bx2+0.5,by2,0.57,0.16,0.16,0.12,[1,0],[0,1],
+    gl3Hex(bc),gl3Hex(bc),0,0,13,13);
+  }
+ }
 }
 function gl3Building(B,x,y,a,cx,cy,bz,useModel){
  var b=a.b;
@@ -10081,6 +10474,8 @@ function gl3DynGodzilla(B){
   var f=glCapFaces[fi];
   var xyz=f.arr===0?GZ_BODY_XYZ:GZ_HEAD_XYZ;
   var c=gl3Hex(f.fill);
+  var cls=(c[2]>0.55&&c[2]>c[0]+0.28&&c[1]>c[0]+0.12)
+   ?13:12; /* lit dorsal plate: emits, not rock */
   var inds=f.inds,n=inds.length-1;
   var pts=[],mp=[];
   for(var i=0;i<n;i++){
@@ -10091,7 +10486,7 @@ function gl3DynGodzilla(B){
   pts.forEach(function(q){for(var k=0;k<3;k++){
    if(q[k]<_mn[k])_mn[k]=q[k];if(q[k]>_mx[k])_mx[k]=q[k];}});
   for(var t=1;t<n-1;t++){
-   B.tri(pts[0],pts[t],pts[t+1],c,12,
+   B.tri(pts[0],pts[t],pts[t+1],c,cls,
      [mp[0][1]*3,mp[t][1]*3,mp[t+1][1]*3],
      [[mp[0][0]*3,mp[0][2]*3],[mp[t][0]*3,mp[t][2]*3],
       [mp[t+1][0]*3,mp[t+1][2]*3]]);
@@ -10357,11 +10752,27 @@ function gl3EnvUniforms(env){
  var cols=[[0,0,0],[0,0,0],[0,0,0]];
  if(gz.mode!=="absent"&&gz.act==="beam"){
   var ph=gz.actPhase;
-  if(ph<GZ_BEAM.hold){
-   var str=smooth01(ph/GZ_BEAM.fin);
-   pts[0]=[gz.x-gz.hx*1.1,gz.y-gz.hy*1.1,
-           elevAt(gz.x,gz.y)*ZS3+3.6];
-   cols[0]=[0.35*str,0.75*str,1.5*str];
+  if(ph<GZ_BEAM.end){
+   /* v6.63: the blue light is where the fins are --
+      one source rides the tail segment currently
+      popping, one sits over the back rows, both strong
+      enough to wash the surrounding streets, houses
+      and ground blue, growing row by row */
+   var str=ph<GZ_BEAM.hold?smooth01(ph/GZ_BEAM.fin)
+    :ph<GZ_BEAM.fire?1
+    :Math.max(0,1-(ph-GZ_BEAM.fire)/
+      Math.max(0.01,GZ_BEAM.end-GZ_BEAM.fire));
+   var rowsLit=0;
+   while(rowsLit<16&&ph>=GZ_FIN_TIMES[rowsLit])rowsLit++;
+   var actX=-3.15+3.25*Math.min(1,rowsLit/15);
+   var tailStr=Math.min(1,0.25+rowsLit/7)*str;
+   pts[0]=[gz.x+gz.hx*actX*GZ_SIZE,
+           gz.y+gz.hy*actX*GZ_SIZE,
+           elevAt(gz.x,gz.y)*ZS3+1.15];
+   cols[0]=[0.55*tailStr,1.15*tailStr,2.3*tailStr];
+   pts[1]=[gz.x-gz.hx*0.55,gz.y-gz.hy*0.55,
+           elevAt(gz.x,gz.y)*ZS3+3.9];
+   cols[1]=[0.50*str,1.05*str,2.1*str];
   }
   if(ph>=GZ_BEAM.fire&&ph<GZ_BEAM.boom){
    pts[1]=[(gz.x+gz.beamTx)/2,(gz.y+gz.beamTy)/2,
@@ -10584,15 +10995,29 @@ function gzEmergencyBroadcast(){
  if(!gzBroadcast.el){
   var el=document.createElement("div");
   el.id="scBroadcast";
-  el.style.cssText="position:absolute;left:0;right:0;"+
-   "top:0;z-index:5;display:none;background:#8f1414;"+
-   "color:#fff;font-family:inherit;padding:6px 10px;"+
-   "box-sizing:border-box;border-bottom:3px solid #fff;"+
+  /* v6.63 (Shoma 2026-12-16 00:07): like the news
+     inset in a film -- top-right corner, framed,
+     with a live ticker. Voice announcement below. */
+  el.style.cssText="position:absolute;right:8px;"+
+   "top:8px;z-index:5;display:none;width:min(62vw,300px);"+
+   "background:rgba(10,10,14,0.92);color:#fff;"+
+   "font-family:inherit;box-sizing:border-box;"+
+   "border:2px solid #d8d8d8;box-shadow:0 4px 18px rgba(0,0,0,.55);"+
    "-webkit-touch-callout:none;user-select:none";
-  el.innerHTML="<div style='font-size:17px;"+
-   "letter-spacing:2px'>緊急放送</div>"+
-   "<div id='scBroadcastText' style='font-size:15px;"+
-   "line-height:1.35'></div>";
+  el.innerHTML=
+   "<div style='display:flex;align-items:center;gap:6px;"+
+   "background:#8f1414;padding:4px 8px'>"+
+   "<span style='width:9px;height:9px;border-radius:50%;"+
+   "background:#fff;display:inline-block'></span>"+
+   "<span style='font-size:16px;letter-spacing:3px'>緊急放送</span>"+
+   "<span style='margin-left:auto;font-size:11px;"+
+   "letter-spacing:1px'>LIVE 東京湾岸</span></div>"+
+   "<div id='scBroadcastText' style='font-size:14px;"+
+   "line-height:1.45;padding:7px 9px'></div>"+
+   "<div id='scBroadcastTicker' style='font-size:12px;"+
+   "background:#111;border-top:1px solid #555;"+
+   "padding:4px 9px;white-space:nowrap;overflow:hidden;"+
+   "text-overflow:ellipsis'></div>";
   el.addEventListener("pointerdown",function(){
    gzBroadcastEnd();
   });
@@ -10607,8 +11032,15 @@ function gzEmergencyBroadcast(){
  gzBroadcast.line=0;
  gzBroadcast.el.style.display="block";
  var textEl=document.getElementById("scBroadcastText");
+ var tickEl=document.getElementById("scBroadcastTicker");
  function show(){
   if(textEl)textEl.textContent=lines[gzBroadcast.line%3];
+  if(tickEl)tickEl.textContent=
+   "死傷者 "+(gzCasualty.dead+gzCasualty.injured)
+    .toLocaleString()+"人（死者 "+
+   gzCasualty.dead.toLocaleString()+"・負傷者 "+
+   gzCasualty.injured.toLocaleString()+
+   "）　沿岸部は直ちに避難　海岸・河川に近づかないでください";
   gzBroadcast.line++;
  }
  show();
@@ -10624,9 +11056,15 @@ function gzEmergencyBroadcast(){
   if(window.speechSynthesis){
    window.speechSynthesis.cancel();
    var u=new SpeechSynthesisUtterance(
-    "緊急放送。ゴジラが東京湾から上陸しています。"+
-    "沿岸部のみなさんは直ちに避難してください。");
-   u.lang="ja-JP";u.rate=0.92;u.pitch=0.9;
+    "緊急放送。緊急放送。ゴジラが東京湾から上陸しています。"+
+    "沿岸部のみなさんは直ちに避難してください。"+
+    "繰り返します。ゴジラが東京湾から上陸しています。"+
+    "海岸や河川には近づかないでください。");
+   u.lang="ja-JP";u.rate=0.90;u.pitch=0.85;u.volume=1;
+   var vs=window.speechSynthesis.getVoices()||[];
+   for(var vi=0;vi<vs.length;vi++)
+    if(vs[vi].lang&&vs[vi].lang.indexOf("ja")===0){
+     u.voice=vs[vi];break;}
    window.speechSynthesis.speak(u);
   }
  }catch(e){}
@@ -11200,7 +11638,14 @@ function drawInterior(dt){
 function resize(){
  var r=stage.getBoundingClientRect();
  if(!(r.width>0&&r.height>0))return;
- var scale=0.62; // chunky pixels, era screen
+ /* v6.63 (Shoma 2026-12-16 00:07): 0.62x backing made
+    the true-3D town a smear of huge pixels. Render at
+    device resolution (capped by total pixels so the
+    phone keeps up); the era look lives in the models
+    and colours, not in a crushed framebuffer. */
+ var scale=Math.min(2,window.devicePixelRatio||1,
+  Math.sqrt(2800000/Math.max(1,r.width*r.height)));
+ scale=Math.max(1,scale);
  canvas.width=Math.max(160,Math.round(r.width*scale));
  canvas.height=Math.max(160,Math.round(r.height*scale));
  ctx.setTransform(canvas.width/r.width,0,0,canvas.height/r.height,0,0);
@@ -11279,12 +11724,26 @@ function frameDraw(now){
 }
 function centerCam(){
  var r=stage.getBoundingClientRect();
- if(typeof gl3!=="undefined")gl3.on=false;
+ /* v6.63 (Shoma 2026-12-16 00:09): the start viewpoint
+    is from the Tokyo Bay side -- eye out over the
+    water to the south-east, looking across the shore
+    into the town, so Godzilla lands toward the city
+    in front of the viewer. */
  cam.zoom=viewMode==="top"
   ?Math.max(0.34,Math.min(0.62,r.width/760))
-  :Math.max(0.5,Math.min(0.85,r.width/560));
+  :Math.max(0.42,Math.min(0.72,r.width/640));
+ if(typeof gl3!=="undefined"){
+  gl3.tx=86;gl3.ty=57;
+  gl3.az=viewMode==="top"?0:0.38;
+  var focal=(r.height/2)/Math.tan(0.34);
+  var pxPerTile=viewMode==="top"?56*cam.zoom:46*cam.zoom;
+  gl3.dist=Math.max(10,Math.min(160,focal/
+   Math.max(2,pxPerTile)));
+  gl3.camInit=true;gl3.camView=viewMode;
+  cam.rot=(viewMode==="top"?0:Math.PI/4)-gl3.az;
+ }
  cam.ox=0;cam.oy=0;
- var c=proj(30,25,0);
+ var c=proj(86,57,0);
  cam.ox+=r.width/2-c[0];cam.oy+=r.height/2-c[1];
 }
 window.openSimCity=function(){
@@ -11301,7 +11760,7 @@ window.openSimCity=function(){
     left by an older version. */
  root.classList.add("open");document.body.style.overflow="hidden";
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="none"; /* v5.28 (Shoma): no version badge at SimCity bottom-right */
- resize();if(!cam.ox&&!cam.oy)centerCam();gzEnsureCtx();gzLoadAudio();
+ resize();centerCam();gzEnsureCtx();gzLoadAudio();
  if(gz.omenT>=0){
   gzBgmStop(true); /* reopening mid-omen: still no town music */
  }else if(gz.themeOn&&gz.mode!=="absent"&&gz.mode!=="leave"){
@@ -11410,6 +11869,21 @@ canvas.addEventListener("pointermove",function(e){
   var ps=pinchState();
   var r=canvas.getBoundingClientRect();
   var cx=ps.cx-r.left,cy=ps.cy-r.top;
+  if(typeof gl3!=="undefined"&&gl3.on&&gl3.camInit){
+   if(gesture.pinchD>=24&&ps.d>=24){
+    var ratio2=Math.max(0.78,Math.min(1.28,
+     ps.d/gesture.pinchD));
+    gl3.dist=Math.max(6,Math.min(190,gl3.dist/ratio2));
+    var dAng3=ps.ang-gesture.pinchAng;
+    while(dAng3>Math.PI)dAng3-=Math.PI*2;
+    while(dAng3<=-Math.PI)dAng3+=Math.PI*2;
+    gl3.az-=Math.max(-0.35,Math.min(0.35,dAng3));
+   }
+   gl3PanBy(ps.cx-gesture.pinchCx,ps.cy-gesture.pinchCy);
+   gesture.pinchD=ps.d;gesture.pinchCx=ps.cx;
+   gesture.pinchCy=ps.cy;gesture.pinchAng=ps.ang;
+   return;
+  }
   if(gesture.pinchD>=24&&ps.d>=24){
    var ratio=Math.max(0.78,Math.min(1.28,ps.d/gesture.pinchD));
    var nz=Math.max(0.13,Math.min(1.9,cam.zoom*ratio));
@@ -11417,7 +11891,6 @@ canvas.addEventListener("pointermove",function(e){
    cam.oy=cy-(cy-cam.oy)*nz/cam.zoom;
    cam.zoom=nz;
   }
-  /* pan with the pinch centre, in client px = map px */
   cam.ox+=ps.cx-gesture.pinchCx;
   cam.oy+=ps.cy-gesture.pinchCy;
   /* v6.11 (Shoma 18:31): two-finger twist turns the map
@@ -11441,8 +11914,13 @@ canvas.addEventListener("pointermove",function(e){
   gesture.mode="drag";
  }
  if(gesture.mode==="drag"){
-  cam.ox+=e.clientX-gesture.lastX;
-  cam.oy+=e.clientY-gesture.lastY;
+  if(typeof gl3!=="undefined"&&gl3.on&&gl3.camInit){
+   gl3PanBy(e.clientX-gesture.lastX,
+            e.clientY-gesture.lastY);
+  }else{
+   cam.ox+=e.clientX-gesture.lastX;
+   cam.oy+=e.clientY-gesture.lastY;
+  }
   gesture.lastX=e.clientX;gesture.lastY=e.clientY;
  }
 });
@@ -11489,6 +11967,11 @@ canvas.addEventListener("wheel",function(e){
  e.preventDefault();if(interior){roomRot+=(e.deltaY>0?1:-1)*0.06;return;}
  var r=canvas.getBoundingClientRect();
  var cx=e.clientX-r.left,cy=e.clientY-r.top;
+ if(typeof gl3!=="undefined"&&gl3.on&&gl3.camInit){
+  gl3.dist=Math.max(6,Math.min(190,
+   gl3.dist*(e.deltaY<0?0.89:1.12)));
+  return;
+ }
  var nz=Math.max(0.13,Math.min(1.9,cam.zoom*(e.deltaY<0?1.12:0.89)));
  cam.ox=cx-(cx-cam.ox)*nz/cam.zoom;
  cam.oy=cy-(cy-cam.oy)*nz/cam.zoom;
