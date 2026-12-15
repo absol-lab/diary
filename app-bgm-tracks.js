@@ -90,4 +90,9 @@ window.DAMPLOW_BGM_TRACKS = [
     author: "Bobby Vinton", source: "vocal separation", license: "none (not stated)",
     file: "damplow-bgm-blue-velvet-instrumental.json",
     cacheKey: "damplow.bgmB64.blue-velvet-instrumental" },
+  { id: "blue-velvet-main-title", title: "Blue Velvet", sub: "Main Title",
+    author: "Angelo Badalamenti", source: "Drive (private)",
+    license: "none (not stated)",
+    file: "damplow-bgm-blue-velvet-main-title.json",
+    cacheKey: "damplow.bgmB64.blue-velvet-main-title" },
 ];

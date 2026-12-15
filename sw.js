@@ -1,4 +1,4 @@
-// Damplow service worker v6.64.
+// Damplow service worker v6.65.
 // Root fix for slow boots: the old worker changed cache name
 // every release, precached ~15MB of payloads with cache:'reload'
 // on install, then deleted the previous cache -- so every
@@ -10,13 +10,13 @@
 // never cached, so updates are never masked.
 var CACHE = 'damplow-assets-v1';
 var SHELL = [
-  'app.css?v=664','ui.css?v=664','charm.css?v=664',
-  'app-core.js?v=664','app-diary.js?v=664','app-settings.js?v=664',
-  'app-sync.js?v=664','app-memo.js?v=664','app-update.js?v=664',
-  'app-todo.js?v=664','app-home.js?v=664','app-money.js?v=664',
-  'app-init.js?v=664','hv-world.js?v=621','app-bgm.js?v=664',
-  'app-sc2000.js?v=664','app-assets.js?v=664','app-bgm-tracks.js?v=664',
-  'app-notifications.js?v=664','city.js?v=664','app-charm.js?v=5527'
+  'app.css?v=665','ui.css?v=665','charm.css?v=665',
+  'app-core.js?v=665','app-diary.js?v=665','app-settings.js?v=665',
+  'app-sync.js?v=665','app-memo.js?v=665','app-update.js?v=665',
+  'app-todo.js?v=665','app-home.js?v=665','app-money.js?v=665',
+  'app-init.js?v=665','hv-world.js?v=621','app-bgm.js?v=665',
+  'app-sc2000.js?v=665','app-assets.js?v=665','app-bgm-tracks.js?v=665',
+  'app-notifications.js?v=665','city.js?v=665','app-charm.js?v=5527'
 ];
 var PAYLOADS = [
   'hv-props-b64.js?v=562','hv-props2-b64.js?v=589',
@@ -26,7 +26,8 @@ var PAYLOADS = [
   'hv-quaternius-b64.js?v=488','hv-human4-b64.js?v=493',
   'hv-person5-b64.js?v=513','hv-cctv-b64.js?v=511',
   'hv-door-b64.js?v=513','hv-easel-b64.js?v=513',
-  'hv-bgm-b64.js?v=494','hv-se-b64.js?v=523'
+  'hv-bgm-b64.js?v=494','hv-se-b64.js?v=523',
+  'hv-keanu-room-b64.js?v=661'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(self.skipWaiting());
@@ -82,7 +83,7 @@ self.addEventListener('fetch', function (e) {
   if (url.origin !== self.location.origin) return;
   var base = url.pathname.split('/').pop();
   var isShell = /^(app-[a-z0-9-]+\.js|app\.css|ui\.css|charm\.css|city\.js|hv-world\.js)$/.test(base);
-  var isPayload = /^hv-(person5-b64|bgm-b64|constantine-b64|constantine2-b64|quaternius-b64|props-b64|props2-b64|props3-b64|props4-b64|human4-b64|pendant-b64|se-b64|cctv-b64|trees-b64|easel-b64|door-b64)\.js$/.test(base);
+  var isPayload = /^hv-(person5-b64|bgm-b64|constantine-b64|constantine2-b64|quaternius-b64|props-b64|props2-b64|props3-b64|props4-b64|human4-b64|pendant-b64|se-b64|cctv-b64|trees-b64|easel-b64|door-b64|keanu-room-b64)\.js$/.test(base);
   if (!isShell && !isPayload) return; // HTML etc: network, untouched
   e.respondWith((async function () {
     var cache = await caches.open(CACHE);

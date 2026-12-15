@@ -1190,18 +1190,25 @@ function drawBuilding(x,y,a){
  }
 }
 
-/* v6.64 (Shoma 2026-12-16 06:04): real house texture on
-   the 2D town -- roof tiles, siding/stucco/concrete
-   walls, rain streaks -- per material and per face,
-   never a uniform grain over the whole screen (that
-   was rejected 2026-12-15). Patterns are built once
-   and reused; they are black/white relief only, so the
-   building's own colour and the time-of-day shading
-   stay in charge. */
+/* v6.65 (Shoma 2026-12-16 06:11): house texture, take
+   two. v6.64 was judged "not pasted on" -- and it was
+   not: the pattern was screen-aligned (rows stayed
+   horizontal whatever the face did), the relief alpha
+   was ~0.05-0.20 under a 0.74 global alpha, and it
+   vanished below zoom 0.42. Now the texture is drawn
+   in face-local coordinates through an affine
+   transform, so roof-tile rows run down the roof slope
+   and siding rows follow the wall; the relief is
+   roughly three times stronger; and it stays on down
+   to zoom 0.26 (roof only below 0.32, for speed).
+   Patterns are built once and reused; black/white/
+   brown relief only, so the building's own colour and
+   the time-of-day shading stay in charge. Never a
+   uniform grain over the whole screen. */
 var houseTex=null;
 function makeHouseTex(){
  function tile(draw){
-  var c=document.createElement("canvas");c.width=c.height=96;
+  var c=document.createElement("canvas");c.width=c.height=128;
   var g=c.getContext("2d"),seed=1234567;
   function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;
    return seed/0x7fffffff;}
@@ -1211,98 +1218,141 @@ function makeHouseTex(){
  function speckle(g,rnd,n,a){
   for(var i=0;i<n;i++){
    var v=rnd();
-   g.fillStyle=v<0.5?"rgba(0,0,0,"+a+")":"rgba(255,255,255,"+a+")";
-   g.fillRect(Math.floor(rnd()*96),Math.floor(rnd()*96),1,1);
+   g.fillStyle=v<0.55?"rgba(30,24,18,"+a+")"
+    :"rgba(255,252,244,"+a+")";
+   g.fillRect(Math.floor(rnd()*128),Math.floor(rnd()*128),
+    rnd()<0.2?2:1,1);
   }
  }
- function streaks(g,rnd,n){
+ function streaks(g,rnd,n,a){
   for(var i=0;i<n;i++){
-   var x=Math.floor(rnd()*96),len=18+rnd()*46,y0=rnd()*40;
+   var x=Math.floor(rnd()*128),len=26+rnd()*70,y0=rnd()*50;
    var gr=g.createLinearGradient(0,y0,0,y0+len);
-   gr.addColorStop(0,"rgba(40,36,30,0.16)");
-   gr.addColorStop(1,"rgba(40,36,30,0)");
-   g.fillStyle=gr;g.fillRect(x,y0,1.6,len);
+   gr.addColorStop(0,"rgba(46,40,32,"+a+")");
+   gr.addColorStop(1,"rgba(46,40,32,0)");
+   g.fillStyle=gr;g.fillRect(x,y0,2.4,len);
+  }
+ }
+ function blotches(g,rnd,n,a){
+  for(var i=0;i<n;i++){
+   g.fillStyle="rgba(74,62,46,"+(a*(0.5+rnd()))+")";
+   g.beginPath();g.ellipse(rnd()*128,rnd()*128,
+    4+rnd()*14,3+rnd()*8,rnd()*3,0,7);g.fill();
   }
  }
  houseTex={
   roof:tile(function(g,rnd){
-   /* curved tile rows: shadow line, lit lip, joints */
-   for(var y=0;y<96;y+=12){
-    g.fillStyle="rgba(0,0,0,0.30)";g.fillRect(0,y+9,96,2.4);
-    g.fillStyle="rgba(255,255,255,0.16)";g.fillRect(0,y+11.4,96,1.2);
-    g.fillStyle="rgba(0,0,0,0.10)";g.fillRect(0,y,96,3);
-    var off=(y/12)%2?8:0;
-    g.fillStyle="rgba(0,0,0,0.22)";
-    for(var x=off;x<96;x+=16)g.fillRect(x,y,1.4,10);
-    g.fillStyle="rgba(255,255,255,0.10)";
-    for(var x2=off+2;x2<96;x2+=16)g.fillRect(x2,y+1,2,7);
+   /* curved tile rows: per-tile tone, shadow, lit lip */
+   for(var y=0;y<128;y+=16){
+    var off=(y/16)%2?16:0;
+    for(var x=-32;x<128;x+=32){
+     var v=rnd();
+     g.fillStyle=v<0.5?"rgba(0,0,0,"+(0.05+v*0.16)+")"
+      :"rgba(255,255,255,"+(0.04+v*0.10)+")";
+     g.fillRect(x+off,y,32,16);
+    }
+    g.fillStyle="rgba(0,0,0,0.20)";g.fillRect(0,y,128,4);
+    g.fillStyle="rgba(0,0,0,0.58)";g.fillRect(0,y+12,128,3);
+    g.fillStyle="rgba(255,255,255,0.32)";
+    g.fillRect(0,y+15,128,1.4);
+    g.fillStyle="rgba(0,0,0,0.48)";
+    for(var jx=off;jx<128;jx+=32)g.fillRect(jx,y,2.6,13);
+    g.fillStyle="rgba(255,255,255,0.20)";
+    for(var hx=off+3;hx<128;hx+=32)g.fillRect(hx,y+1,3,9);
    }
-   speckle(g,rnd,260,0.05);
+   speckle(g,rnd,420,0.10);
   }),
   siding:tile(function(g,rnd){
-   for(var y=0;y<96;y+=8){
-    g.fillStyle="rgba(0,0,0,0.20)";g.fillRect(0,y+6.4,96,1.6);
-    g.fillStyle="rgba(255,255,255,0.13)";g.fillRect(0,y,96,1.4);
+   for(var y=0;y<128;y+=16){
+    g.fillStyle="rgba(255,255,255,0.30)";g.fillRect(0,y,128,2.2);
+    g.fillStyle="rgba(0,0,0,0.10)";g.fillRect(0,y+8,128,5);
+    g.fillStyle="rgba(30,26,20,0.52)";g.fillRect(0,y+13,128,3);
    }
-   speckle(g,rnd,420,0.045);streaks(g,rnd,5);
+   g.fillStyle="rgba(30,26,20,0.36)";
+   for(var x=0;x<128;x+=64)g.fillRect(x,0,2.2,128);
+   speckle(g,rnd,700,0.09);streaks(g,rnd,7,0.30);
+   blotches(g,rnd,10,0.10);
   }),
   stucco:tile(function(g,rnd){
-   speckle(g,rnd,1500,0.055);
-   for(var i=0;i<26;i++){
-    g.fillStyle="rgba(70,60,48,"+(0.03+rnd()*0.05)+")";
-    g.beginPath();g.ellipse(rnd()*96,rnd()*96,
-     3+rnd()*9,2+rnd()*5,rnd()*3,0,7);g.fill();
+   blotches(g,rnd,42,0.16);
+   speckle(g,rnd,2400,0.13);
+   g.strokeStyle="rgba(52,44,34,0.30)";g.lineWidth=1.1;
+   for(var i=0;i<5;i++){
+    var x=rnd()*128,y=rnd()*60;
+    g.beginPath();g.moveTo(x,y);
+    for(var k=0;k<4;k++){x+=(rnd()-0.5)*16;y+=10+rnd()*14;
+     g.lineTo(x,y);}
+    g.stroke();
    }
-   streaks(g,rnd,7);
+   streaks(g,rnd,10,0.34);
   }),
   concrete:tile(function(g,rnd){
-   speckle(g,rnd,900,0.05);
-   g.fillStyle="rgba(0,0,0,0.24)";
-   for(var x=0;x<96;x+=32)g.fillRect(x,0,1.6,96);
-   for(var y=0;y<96;y+=24)g.fillRect(0,y,96,1.6);
-   g.fillStyle="rgba(255,255,255,0.10)";
-   for(var x2=1.6;x2<96;x2+=32)g.fillRect(x2,0,1,96);
-   streaks(g,rnd,9);
+   blotches(g,rnd,26,0.13);
+   speckle(g,rnd,1500,0.11);
+   g.fillStyle="rgba(24,22,20,0.56)";
+   for(var x=0;x<128;x+=64)g.fillRect(x,0,3,128);
+   for(var y=0;y<128;y+=64)g.fillRect(0,y,128,3);
+   g.fillStyle="rgba(255,255,255,0.22)";
+   for(var x2=3;x2<128;x2+=64)g.fillRect(x2,0,1.6,128);
+   for(var y2=3;y2<128;y2+=64)g.fillRect(0,y2,128,1.6);
+   g.fillStyle="rgba(24,22,20,0.50)";
+   for(var px=32;px<128;px+=64)for(var py=32;py<128;py+=64){
+    g.beginPath();g.arc(px,py,3.2,0,7);g.fill();}
+   streaks(g,rnd,12,0.36);
   })
  };
 }
-function texPoly(pts,pat,scale,seed,alpha){
- if(!pat||alpha<=0.01)return;
+/* Draw a texture in face-local coordinates. pts are
+   the face corners in order (a parallelogram in this
+   projection, or a triangle for a gable end); the
+   affine transform maps the pattern onto the face, so
+   rows follow the face instead of the screen. */
+function texFace(pts,pat,repX,repY,seed,alpha){
+ if(!pat||alpha<=0.02)return;
+ var p0=pts[0],p1=pts[1],p3=pts[pts.length-1];
+ var ux=p1[0]-p0[0],uy=p1[1]-p0[1];
+ var vx=p3[0]-p0[0],vy=p3[1]-p0[1];
+ if(Math.abs(ux*vy-uy*vx)<5)return;
+ var W=128*repX,H=128*repY;
  ctx.save();
- ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
- for(var i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);
- ctx.closePath();ctx.clip();
- if(pat.setTransform&&window.DOMMatrix){
-  pat.setTransform(new DOMMatrix()
-   .translate((seed%61),(seed>>3)%53).scale(scale,scale));
+ if(pts.length===3){
+  ctx.beginPath();ctx.moveTo(p0[0],p0[1]);
+  ctx.lineTo(p1[0],p1[1]);ctx.lineTo(p3[0],p3[1]);
+  ctx.closePath();ctx.clip();
  }
+ ctx.transform(ux/W,uy/W,vx/H,vy/H,p0[0],p0[1]);
+ var ox=seed%47,oy=(seed>>3)%41;
+ ctx.translate(-ox,-oy);
  ctx.globalAlpha=alpha;ctx.fillStyle=pat;
- var mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
- pts.forEach(function(q){
-  mnx=Math.min(mnx,q[0]);mxx=Math.max(mxx,q[0]);
-  mny=Math.min(mny,q[1]);mxy=Math.max(mxy,q[1]);});
- ctx.fillRect(mnx-2,mny-2,mxx-mnx+4,mxy-mny+4);
+ ctx.fillRect(ox,oy,W,H);
  ctx.restore();
 }
 function houseTexture(x,y,a,f,h){
- if(cam.zoom<0.42||viewMode==="top")return;
+ var z=cam.zoom;
+ if(z<0.26)return;
  if(!houseTex)makeHouseTex();
- var b=a.b,s=b.seed,z=cam.zoom;
+ var b=a.b,s=b.seed;
  var dl=cityEnv().daylight;
- var alpha=0.34+0.40*dl;
- var scale=Math.max(0.16,0.62*z);
+ var alpha=0.62+0.38*dl;
+ if(z<0.42)alpha*=0.82;
+ var repX=b.special==="danchi"?2.2:1;
+ var repY=b.special==="station"||b.special==="kirin"?2:1;
  /* roof face */
- texPoly([f.A,f.B,f.C,f.D],houseTex.roof,scale,s,alpha);
+ texFace([f.A,f.B,f.C,f.D],houseTex.roof,repX,repY,s,alpha);
+ if(viewMode==="top"||z<0.32)return;
  /* visible walls */
  var wall=(b.kind==="R"&&b.level<=2&&!b.special)
-  ?houseTex.siding:(b.kind==="R"?houseTex.stucco:houseTex.concrete);
+  ?houseTex.siding
+  :(b.kind==="I"||b.level>=4||(b.kind==="C"&&(s&1)))
+  ?houseTex.concrete:houseTex.stucco;
+ var wallRepY=Math.max(0.75,Math.min(3,h/30));
  var _ax=rotAxes(b.rot||0),_vd=viewerDir();
  var sd=_ax.v[0]*_vd[0]+_ax.v[1]*_vd[1];
  var ed=_ax.u[0]*_vd[0]+_ax.u[1]*_vd[1];
- if(sd>0.03)texPoly([f.D,f.C,f.C0,f.D0],wall,scale,s>>2,alpha*0.9);
- else if(sd<-0.03)texPoly([f.A,f.B,f.B0,f.A0],wall,scale,s>>2,alpha*0.9);
- if(ed>0.03)texPoly([f.B,f.C,f.C0,f.B0],wall,scale,s>>5,alpha*0.9);
- else if(ed<-0.03)texPoly([f.A,f.D,f.D0,f.A0],wall,scale,s>>5,alpha*0.9);
+ if(sd>0.03)texFace([f.D,f.C,f.C0,f.D0],wall,repX,wallRepY,s>>2,alpha*0.95);
+ else if(sd<-0.03)texFace([f.A,f.B,f.B0,f.A0],wall,repX,wallRepY,s>>2,alpha*0.95);
+ if(ed>0.03)texFace([f.B,f.C,f.C0,f.B0],wall,1,wallRepY,s>>5,alpha*0.95);
+ else if(ed<-0.03)texFace([f.A,f.D,f.D0,f.A0],wall,1,wallRepY,s>>5,alpha*0.95);
 }
 function drawBuildingRaw(x,y,a){
  var b=a.b;if(!b)return;
@@ -1385,14 +1435,16 @@ function drawBuildingRaw(x,y,a){
   var rp1=localPt(x+0.5,y+0.5,-0.37,0,b.rot||0),
       rp2=localPt(x+0.5,y+0.5,0.37,0,b.rot||0);
   var ridge1=proj(rp1[0],rp1[1],bz+h+9*grow),ridge2=proj(rp2[0],rp2[1],bz+h+9*grow);
+  if(!houseTex)makeHouseTex();
+  var _ta=0.62+0.38*cityEnv().daylight;
   if(_south){poly([f.D,f.C,ridge2,ridge1],shade(pal[2],0.82));
-   if(houseTex)texPoly([f.D,f.C,ridge2,ridge1],houseTex.roof,
-    Math.max(0.16,0.62*z),s,0.34+0.40*cityEnv().daylight);}
+   texFace([f.D,f.C,ridge2,ridge1],houseTex.roof,1,0.55,s,_ta);}
   else{poly([f.B,f.A,ridge1,ridge2],shade(pal[2],0.82));
-   if(houseTex)texPoly([f.B,f.A,ridge1,ridge2],houseTex.roof,
-    Math.max(0.16,0.62*z),s,0.34+0.40*cityEnv().daylight);}
-  if(_east)poly([f.B,f.C,ridge2],shade(pal[2],1.05));
-  else poly([f.A,f.D,ridge1],shade(pal[2],1.05));
+   texFace([f.B,f.A,ridge1,ridge2],houseTex.roof,1,0.55,s,_ta);}
+  if(_east){poly([f.B,f.C,ridge2],shade(pal[1],0.92));
+   texFace([f.B,f.C,ridge2],houseTex.siding,1,0.5,s>>4,_ta*0.95);}
+  else{poly([f.A,f.D,ridge1],shade(pal[1],0.92));
+   texFace([f.A,f.D,ridge1],houseTex.siding,1,0.5,s>>4,_ta*0.95);}
  }
  if(detail>=1&&b.special==="danchi"&&viewMode!=="top"){
   // balconies on the south face, floor by floor
@@ -1843,12 +1895,12 @@ function drawSeaSurface(w,h){
  var top=proj(W/2,coastY(W/2),-6),bot=proj(W/2,H,-6);
  var grad=ctx.createLinearGradient(0,Math.min(top[1],bot[1]),
   0,Math.max(top[1],bot[1])+1);
- var shallow=shade(mixHex("#2e7aa8","#3a5a86",envS.twilight*0.45),1);
- var deep=shade(mixHex("#14456f","#22364e",envS.twilight*0.5),1);
+ var shallow=shade(mixHex("#1c5a84","#2c4668",envS.twilight*0.45),1);
+ var deep=shade(mixHex("#082c4e","#16283e",envS.twilight*0.5),1);
  if(envS.cloud>0.05){shallow=mixHex(shallow,"#46657c",envS.cloud*0.35);
   deep=mixHex(deep,"#33485c",envS.cloud*0.35);}
  grad.addColorStop(0,shallow);grad.addColorStop(0.45,
-  shade(mixHex("#1f6396","#2c4a6e",envS.twilight*0.45),1));
+  shade(mixHex("#124a74","#213c5c",envS.twilight*0.45),1));
  grad.addColorStop(1,deep);
  ctx.fillStyle=grad;ctx.fillRect(-w,-h,w*3,h*3);
  /* broad swell: soft bands of light and shade rolling
@@ -1891,6 +1943,8 @@ function drawSeaSurface(w,h){
     var jy=coastY(Math.max(0,Math.min(W-1,Math.floor(jx))))+fy
       +(gzHash01(fx*3.7+fy*41.3)-0.5)*step*1.7;
     if(jy>=H)continue;
+    var p0=proj(jx,jy,-5.5);
+    if(p0[0]<-40||p0[0]>w+40||p0[1]<-40||p0[1]>h+40)continue;
     var depthK=Math.min(1,fy/12);
     var wave=Math.sin(jy*1.55-tS*(1.15+0.7*rough)
       +Math.sin(jx*0.14+tS*0.4)*1.3
@@ -1898,8 +1952,6 @@ function drawSeaSurface(w,h){
     var crestK=Math.max(0,wave-0.45)/0.55;
     var hh=gzHash01(fx*91.7+fy*17.3+Math.floor(tS*0.8)*3.1);
     if(crestK<0.06||hh<0.30)continue;
-    var p0=proj(jx,jy,-5.5);
-    if(p0[0]<-40||p0[0]>w+40||p0[1]<-40||p0[1]>h+40)continue;
     var len=TW()*(0.16+0.30*hh)*(1-depthK*0.35);
     var ang=0.32+0.25*Math.sin(jx*0.09+fy);
     var dx2=Math.cos(ang)*len,dy2=Math.sin(ang)*len*0.42;
@@ -2129,7 +2181,7 @@ function drawTile(x,y){
   /* swell: broad light and shade bands travelling
      shoreward (toward -y) under the crests */
   var swell=Math.sin((y*0.85-tS*(0.55+0.5*rough)+x*0.16)*2.4);
-  var baseCol=depth<0.22?"#2e7aa8":depth<0.55?"#1f6396":"#174e7d";
+  var baseCol=depth<0.22?"#1c5a84":depth<0.55?"#124a74":"#0d3a5f";
   if(!isSeaTile)baseCol="#2e6a9e";
   if(envS.twilight>0.05)baseCol=mixHex(baseCol,"#3a5a86",envS.twilight*0.45);
   if(envS.cloud>0.05)baseCol=mixHex(baseCol,"#46657c",envS.cloud*0.35);
@@ -3090,7 +3142,7 @@ function vehicleShock(x,y,radius,power,kind){
 var GZ_HP_MAX=600;
 var gz={kind:"godzilla",name:"ゴジラ",foe:null,anger:0,hp:GZ_HP_MAX,hpMax:GZ_HP_MAX,hurtAgo:99,fall:0,deadT:0,
  x:-6,y:34.5,wi:0,phase:0,hx:1,hy:0,stepSide:-1,lastStep:0,
- mode:"absent",nextIn:10,roared:false,themeOn:false,bgmStopped:false,
+ mode:"absent",nextIn:10,roared:false,themeOn:false,bgmStopped:false,landed:true,landT:999,
  shake:0,roll:0,swayAmp:0,idleT:0,roarIn:-1,roarPending:false,themeStarted:false,
  themeRetry:0,roaredLeave:false,roarT:-1,
  omenT:-1,omenStep:0,omenRoute:null,
@@ -3452,6 +3504,12 @@ function gzRoarOnce(leave){
 }
 function gzAppearanceAudio(){
  if(gz.omenT>=0)return; /* v6.26: the omen comes first */
+ /* v6.65 (Shoma 06:15): the Suite starts when he
+    lands on the coast, not at the fins / helicopter /
+    swim-in. Until landed flips true at the shoreline
+    (gzUpdate), this is a no-op and the approach stays
+    quiet after the omen cut the town music. */
+ if(gz.landed===false)return;
  gzBgmStop(true);
  gz.themeOn=true;gz.themeStarted=false;
  gz.roared=false;gz.roarIn=-1;gz.roarPending=false;
@@ -3512,7 +3570,7 @@ function gzStopAudio(keepState){
   if(!keepState){try{gzAudio.theme.currentTime=0;}catch(e){}}}
  gzAudio.themeFade=null;gz.themeRetry=0;
  if(!keepState){
-  gz.themeOn=false;gz.themeStarted=false;
+  gz.themeOn=false;gz.themeStarted=false;gz.landed=true;
   gz.roarIn=-1;gz.roarPending=false;gz.roarT=-1;
   gz.omenT=-1;gz.omenStep=0;gz.omenRoute=null;
  }
@@ -3758,7 +3816,7 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
    gzFire.push({kind:"cap2",ox:x,oy:y,baseZ:baseZ,
     ang:ca2,rad:cr2,seed:rnd(),zoff:(rnd()-0.5)*13,
     r:0.52+rnd()*0.48,delay:cdelay,scale:blastScale,
-    life:-cdelay,max:15.5-cdelay});
+    life:-cdelay,max:11.5-cdelay});
   }
  }
  if(gzFire.length>320)gzFire.splice(0,gzFire.length-320);
@@ -4689,9 +4747,16 @@ function gzActUpdate(dt){
     return tc.state==="drive"&&tc.x>-90&&
      Math.hypot(tc.x-gz.x,tc.y-gz.y)<6.5;});
    var nextAct;
+   /* v6.65 (Shoma 06:31): the natural beam waits until
+      a while after landfall -- not on appearance, not
+      while swimming, not just ashore. He advances into
+      the town first. The test button is not gated: it
+      queues/starts through gzTestBeam directly. */
+   var beamReady=gz.beamCd<=0&&gz.landed!==false&&
+    (gz.landT==null||gz.landT>=45);
    if(foe&&fdist>=9)
-    nextAct=gz.beamCd<=0?"beam":"roar";
-   else if(!foe&&gz.beamCd<=0&&(gz.actCount||0)%9===4)
+    nextAct=beamReady?"beam":"roar";
+   else if(!foe&&beamReady&&(gz.actCount||0)%9===4)
     nextAct="beam";
    else if(trainNear&&!foe)nextAct="bite";
    else{
@@ -5597,14 +5662,16 @@ function gzDrawFire(){
    var topZ=gzCapZ(sage,p.baseZ)-10,botZ=p.baseZ+4;
    var sz=botZ+(topZ-botZ)*Math.pow(prog,0.82);
    var sway=Math.sin(sage*1.3+p.seed*9)*0.035;
-   var sx2=p.ox+Math.cos(p.ang)*p.rad*(1-prog*0.35)+sway;
-   var sy2=p.oy+Math.sin(p.ang)*p.rad*(1-prog*0.35);
+   var sx2=p.ox+Math.cos(p.ang)*p.rad*(1-prog*0.35)+sway
+     +skyWind.vx*Math.max(0,sage-2)*1.4;
+   var sy2=p.oy+Math.sin(p.ang)*p.rad*(1-prog*0.35)
+     +skyWind.vy*Math.max(0,sage-2)*1.4;
    var ss=gzFirePoint(sx2,sy2,sz);
    var srx=Math.max(2,p.r*(0.75+prog*0.55)*TW());
    var sry=srx*(viewMode==="top"?0.92:1.12);
    var sFade=Math.min(1,p.life/0.5)*
      (1-smooth01((prog-0.82)/0.18))*
-     (1-smooth01((sage-12.5)/2.5));
+     (1-smooth01((sage-9.5)/2.0));
    if(sFade<=0.01)return;
    var sBase=rgbOf(sage,[[0.7,[168,116,72]],[3,[140,104,70]],
     [7,[116,94,74]],[12,[98,84,72]]]);
@@ -5621,12 +5688,18 @@ function gzDrawFire(){
    var crad=p.rad*(0.48+0.68*grow)*(0.72+0.28*(p.scale||1));
    var curl=smooth01((cage-3)/4)*Math.pow(p.rad/2.55,2);
    var cz=gzCapZ(cage,p.baseZ)-curl*22+p.zoff*(1-grow*0.4);
-   var cs=gzFirePoint(p.ox+Math.cos(p.ang)*crad,
-                      p.oy+Math.sin(p.ang)*crad,cz);
+   /* v6.65 (Shoma 06:25): "smelly smoke stuck top-left
+      forever" -- the cap hung motionless over the
+      impact point for ~15s. It now drifts downwind
+      as it ages and thins out sooner. */
+   var drift=Math.max(0,cage-2.5);
+   var cs=gzFirePoint(p.ox+Math.cos(p.ang)*crad+
+     skyWind.vx*drift*2.6,
+     p.oy+Math.sin(p.ang)*crad+skyWind.vy*drift*2.6,cz);
    var crx=Math.max(2,p.r*(0.55+0.75*grow)*TW()*(0.85+0.15*(p.scale||1)));
    var cry=crx*(viewMode==="top"?0.80:0.50);
    var cFade=Math.min(1,p.life/1.5)*
-     Math.min(1,Math.max(0,(p.max-p.life)/4));
+     Math.min(1,Math.max(0,(p.max-p.life)/5.5));
    if(cFade<=0.01)return;
    var capStops=[[0.6,[238,116,38]],[3,[205,96,42]],
     [6,[150,92,58]],[10,[112,88,70]],[15.5,[92,78,68]]];
@@ -5997,6 +6070,25 @@ function gzUpdate(dt){
     steps. Phase is tied to speed, so foot plants, roll
     and the seismic step all slow together. */
  var speed=gz.act!=="none"?0:((gz.mode==="approach"||gz.mode==="leave")?0.52:(foe?0.52:0.40)); /* v6.41: double size, same step interval */
+ /* v6.65 appearance sequence (Shoma 06:14): fins
+    surface far offshore and hold; the helicopter
+    comes and lights them; a pause; only then does
+    he swim for the coast. Timeout so a lost
+    helicopter cannot freeze the appearance. */
+ if(gz.appearHold>0){
+  gz.appearT=(gz.appearT||0)+dt;
+  if(gz.appearHold<900)gz.appearHold-=dt;
+  if(gz.appearT>16)gz.appearHold=0;
+  if(gz.appearHold<=0){
+   gz.appearHold=0;
+   if(gz.broadcastPending){
+    gz.broadcastPending=false;
+    if(typeof gzEmergencyBroadcast==="function")
+     gzEmergencyBroadcast();
+   }
+   msg="背鰭を出して、沿岸へ泳ぎ出した";updateStatus();
+  }else speed=0;
+ }
  speed*=1-0.65*gzRoarEnv(); /* he plants himself to roar */
  if(foe&&d<=5.2)speed=0; /* in range: stand and fight */
  /* v5.97 (Shoma 14:51): during the 20s charge he kept
@@ -6072,11 +6164,27 @@ function gzUpdate(dt){
   if(speed>0&&gz.wakeT<=0){
    var _wt2=tile(Math.floor(gz.x),Math.floor(gz.y));
    if(_wt2&&(_wt2.t==="sea"||_wt2.t==="shore")){
-    gz.wakeT=0.85;
+    var _swimW=(gz.swimAmt||0)>0.2;
+    gz.wakeT=_swimW?0.42:0.85;
     gzFire.push({kind:"ripple",
      x:gz.x-gz.hx*1.1,y:gz.y-gz.hy*1.1,
      z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,life:0,max:4.2,
      seed:rnd(),strength:0.65,scale:2.3});
+    if(_swimW){
+     /* bow wave at the fin row + the two arms of the
+        V-wake trailing behind the undulating tail */
+     [-1,1].forEach(function(_sd){
+      gzFire.push({kind:"ripple",
+       x:gz.x-gz.hx*3.4-gz.hy*_sd*1.5,
+       y:gz.y-gz.hy*3.4+gz.hx*_sd*1.5,
+       z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,life:0,max:5,
+       seed:rnd(),strength:0.55,scale:2.8});
+     });
+     gzFire.push({kind:"splash",
+      x:gz.x-gz.hx*2.2,y:gz.y-gz.hy*2.2,
+      z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,life:0,max:1.6,
+      seed:rnd(),strength:0.4,scale:0.5});
+    }
     if(gzFire.length>340)gzFire.splice(0,gzFire.length-340);
    }else gz.wakeT=0.3;
   }
@@ -6105,6 +6213,20 @@ function gzUpdate(dt){
   gzRoarOnce(true); /* one last roar before he goes */
  }
  if(gz.mode!=="leave"){
+  /* v6.65 (Shoma 06:15): landfall -- the moment his
+     feet reach the shore, the Suite starts (roar
+     still lands ~7s after the music actually plays,
+     via gzThemeStart). */
+  if(gz.landed===false){
+   var _lt=tile(Math.floor(gz.x),Math.floor(gz.y));
+   if(_lt&&_lt.t!=="sea"&&_lt.t!=="water"){
+    gz.landed=true;gz.landT=0;
+    msg="ゴジラが沿岸部に上陸した";updateStatus();
+    gzAppearanceAudio();
+   }
+  }
+  if(gz.landed&&gz.landT!=null&&gz.landT>=0&&gz.landT<999)
+   gz.landT+=dt;
   if(!gz.themeOn)gzAppearanceAudio();
   else if(gzAudio.theme&&gzAudio.theme.paused&&!gzBeamSilence()){
    gz.themeRetry-=dt;
@@ -6221,19 +6343,34 @@ function gzHeliPresent(){
 }
 function gzHeliUpdate(dt){
  var env=cityEnv();
- var want=gzHeliPresent()&&env.night>0.30;
+ if(gz.broadcastPending&&gzHeliPresent()&&
+    (gz.sink||0)<0.45){
+  gz.broadcastPending=false;
+  if(typeof gzEmergencyBroadcast==="function")
+   gzEmergencyBroadcast();
+ }
+ /* v6.65 (Shoma 06:14): at the first appearance the
+    helicopter comes out to the surfacing dorsal fins
+    whatever the hour; after he lands it is the night
+    searchlight duty as before. */
+ var investigating=gzHeliPresent()&&(gz.swimAmt||0)>0.2;
+ var want=gzHeliPresent()&&(env.night>0.30||investigating);
  if(gzHeli.t<0){
   /* the time lag: he is seen, then the helicopter is
      dispatched -- about six seconds later */
   gzHeli.wait=want?gzHeli.wait+dt:(gzHeli.wait<0?gzHeli.wait+dt:0);
-  if(gzHeli.wait>6){
+  if(gzHeli.wait>(investigating?2.5:6)){
    gzHeli.t=0;gzHeli.depart=0;gzHeli.beam=0;
    gzHeli.state="fly";gzHeli.hp=100;gzHeli.spin=0;gzHeli.spinV=0;
    gzHeli.vx=gzHeli.vy=gzHeli.vz=0;gzHeli.roll=0;gzHeli.hitKey="";
    var vd=viewerDir();
-   gzHeli.x=gz.x+vd[0]*30-vd[1]*14;
-   gzHeli.y=gz.y+vd[1]*30+vd[0]*14;
-   gzHeli.alt=190;
+   gzHeli.x=gz.x+vd[0]*26-vd[1]*12;
+   gzHeli.y=gz.y+vd[1]*26+vd[0]*12;
+   gzHeli.alt=investigating?150:190;
+   if(investigating){
+    msg="海上自衛隊のヘリコプターが近づいてくる";
+    updateStatus();
+   }
   }
   return;
  }
@@ -6333,16 +6470,18 @@ function gzHeliUpdate(dt){
     edges in too close for a better look (23:40) */
  var rad=8.6+Math.sin(gzHeli.t*0.07+1.3)*1.0-
    Math.max(0,Math.sin(gzHeli.t*0.045+2.0)-0.72)*9.0;
+ if(investigating)rad=Math.min(rad,7.2);
  var tx=gz.x+ox*rad,ty=gz.y+oy*rad;
  if(gzHeli.depart>0){tx=gz.x+vd2[0]*34-vd2[1]*16;
   ty=gz.y+vd2[1]*34+vd2[0]*16;}
  var dx=tx-gzHeli.x,dy=ty-gzHeli.y,d=Math.hypot(dx,dy);
- var spd=gzHeli.depart>0?7.5:Math.min(6.5,0.55+d*0.85);
+ var spd=gzHeli.depart>0?7.5
+  :Math.min(investigating?9.5:6.5,0.55+d*0.85);
  if(d>0.01){var st=Math.min(d,spd*dt);
   gzHeli.x+=dx/d*st;gzHeli.y+=dy/d*st;
   gzHeli.ang=Math.atan2(dy,dx);}
- var tAlt=gzHeli.depart>0?230:345+
-  Math.sin(gzHeli.t*0.9)*7;
+ var tAlt=gzHeli.depart>0?230
+  :(investigating?235:345)+Math.sin(gzHeli.t*0.9)*7;
  gzHeli.alt+=(tAlt-gzHeli.alt)*Math.min(1,dt*0.8);
  /* the lamp comes on as it closes in, not from afar */
  var near=1-Math.min(1,Math.max(0,(d-3.2)/7));
@@ -6356,7 +6495,8 @@ function gzHeliUpdate(dt){
     before coming back. Aim lags like a hand on the
     lamp, with a little wander. */
  (function(){
-  var chestX=gz.x+gz.hx*0.6,chestY=gz.y+gz.hy*0.6;
+  var chestX=gz.x+gz.hx*(investigating?-1.1:0.6),
+      chestY=gz.y+gz.hy*(investigating?-1.1:0.6);
   var groundX=chestX,groundY=chestY,amt=0;
   if(d>0.01){
    var moveAmt=Math.min(0.5,spd*0.075)*(d>1.2?1:0.35);
@@ -6375,7 +6515,8 @@ function gzHeliUpdate(dt){
   }
   var desX=chestX+(groundX-chestX)*amt;
   var desY=chestY+(groundY-chestY)*amt;
-  var desZ=205+(4-205)*amt;
+  var desZ=(investigating?55:205)
+   +(4-(investigating?55:205))*amt;
   if(gzHeli.aimX==null){
    gzHeli.aimX=desX;gzHeli.aimY=desY;gzHeli.aimZ=desZ;
   }
@@ -6386,6 +6527,17 @@ function gzHeliUpdate(dt){
     Math.cos(gzHeli.t*1.13)*0.004;
   gzHeli.aimZ+=(desZ-gzHeli.aimZ)*lag;
  })();
+ /* fins confirmed by the searchlight -> broadcast */
+ if(gz.broadcastPending&&investigating&&gzHeli.beam>0.45){
+  gz.broadcastPending=false;
+  /* a held beat under the searchlight, then he
+     starts to swim for the coast (Shoma 06:14) */
+  gz.appearHold=4;
+  msg="背鰭を確認。ゴジラだ";
+  updateStatus();
+  if(typeof gzEmergencyBroadcast==="function")
+   gzEmergencyBroadcast();
+ }
  if(gzHeli.depart>7){gzHeli.t=-1;gzHeli.wait=0;gzHeli.beam=0;}
 }
 /* lamp position in Godzilla model space (x fwd, y side,
@@ -6402,6 +6554,46 @@ function gzHeliLampModel(){
   ay:(-gz.hy*adx+gz.hx*ady)/GZ_SIZE,
   az:(gzHeli.aimZ==null?205:gzHeli.aimZ)/64/GZ_SIZE};
 }
+/* v6.65 (Shoma 06:22): "the helicopter light is
+   wrong" -- a hard-edged translucent trapezoid laid
+   OVER Godzilla, washing him uniformly white, with a
+   floating disc for the lamp. Light is not a shape:
+   the cone is now a few thin strokes whose gaussian
+   shadow is the whole beam (no edge anywhere), drawn
+   BEHIND the actors; the body itself is lit per face
+   (gzLitFills) with a crushed shadow side, so the
+   contrast lives on him, not in a film over him.
+   The pool where it lands stays soft and follows
+   the aim as the helicopter moves. */
+function gzHeliLightDraw(){
+ if(gzHeli.t<0||gzHeli.beam<=0.02)return;
+ var hp=proj(gzHeli.x,gzHeli.y,
+  elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt);
+ var tw=TW(),b=gzHeli.beam;
+ var aim=proj(gzHeli.aimX==null?gz.x+gz.hx*0.6:gzHeli.aimX,
+  gzHeli.aimY==null?gz.y+gz.hy*0.6:gzHeli.aimY,
+  elevAt(gz.x,gz.y)+(gzHeli.aimZ==null?205:gzHeli.aimZ));
+ if(gzHeli.state==="spin"){
+  aim=[hp[0]+Math.cos(gzHeli.spin)*tw*4.5,
+       hp[1]+Math.abs(Math.sin(gzHeli.spin))*tw*3.2];
+ }
+ [[0.46,0.028,1.55],[0.26,0.038,1.05],[0.12,0.05,0.62]]
+ .forEach(function(L){
+  gzSoftStroke(ctx,function(){
+   ctx.beginPath();ctx.moveTo(hp[0],hp[1]+tw*0.10);
+   ctx.lineTo(aim[0],aim[1]);},
+   "255,246,222",L[1]*b,tw*L[0],tw*L[2]);
+ });
+ gzSoftGlow(ctx,aim[0],aim[1],tw*1.7,tw*1.45,
+  "255,246,220",0.10*b);
+ var gp=proj(gzHeli.aimX==null?gz.x:gzHeli.aimX,
+  gzHeli.aimY==null?gz.y:gzHeli.aimY,
+  elevAt(gz.x,gz.y)+2);
+ var poolK=1-Math.min(1,Math.max(0,
+  ((gzHeli.aimZ==null?205:gzHeli.aimZ)-4)/201))*0.55;
+ gzSoftGlow(ctx,gp[0],gp[1],tw*2.6,tw*1.15,
+  "255,240,205",0.20*b*poolK);
+}
 function gzHeliDraw(){
  if(gzHeli.t<0)return;
  var hp=proj(gzHeli.x,gzHeli.y,
@@ -6416,26 +6608,8 @@ function gzHeliDraw(){
   aim=[hp[0]+Math.cos(gzHeli.spin)*tw*4.5,
        hp[1]+Math.abs(Math.sin(gzHeli.spin))*tw*3.2];
  }
- if(gzHeli.beam>0.02){
-  var b=gzHeli.beam;
-  gzSoftStroke(ctx,function(){
-   ctx.beginPath();ctx.moveTo(hp[0],hp[1]+tw*0.10);
-   ctx.lineTo(aim[0],aim[1]);},
-   "255,244,214",0.10*b,tw*0.95,tw*1.35);
-  gzSoftStroke(ctx,function(){
-   ctx.beginPath();ctx.moveTo(hp[0],hp[1]+tw*0.10);
-   ctx.lineTo(aim[0],aim[1]);},
-   "255,250,230",0.12*b,tw*0.40,tw*0.75);
-  gzSoftGlow(ctx,aim[0],aim[1],tw*2.5,tw*2.1,
-   "255,246,220",0.15*b);
-  var gp=proj(gzHeli.aimX==null?gz.x:gzHeli.aimX,
-   gzHeli.aimY==null?gz.y:gzHeli.aimY,
-   elevAt(gz.x,gz.y)+2);
-  var poolK=1-Math.min(1,Math.max(0,
-   ((gzHeli.aimZ==null?205:gzHeli.aimZ)-4)/201))*0.55;
-  gzSoftGlow(ctx,gp[0],gp[1],tw*3.1,tw*1.35,
-   "255,240,205",0.26*b*poolK);
- }
+ /* (the light itself is gzHeliLightDraw, drawn
+    before the actors so it never washes over him) */
  /* the machine: tiny against Godzilla. Body length
     about 0.62 tile, rotor disc about 1.0 tile, where
     Godzilla stands about 5.7 tiles tall on screen. */
@@ -6520,8 +6694,8 @@ function gzHeliDraw(){
   s*0.13,0,7);ctx.fill();
  if(gzHeli.beam>0.02)
   gzSoftGlow(ctx,cxp+gx2*s*0.34,
-   cyp+gy2*s*0.34+s*0.26,tw*0.55,tw*0.55,
-   "255,250,232",0.85*gzHeli.beam);
+   cyp+gy2*s*0.34+s*0.26,tw*0.34,tw*0.34,
+   "255,250,232",0.55*gzHeli.beam);
  /* navigation lights: red/green sides, white tail,
     blinking anti-collision beacon */
  var blink=(now%1.1)<0.09?1:0.12;
@@ -6569,22 +6743,31 @@ function gzDrawBody(beamFn){
       break the surface, then the body rises as the bay
       shallows, and near shore he simply wades. */
    var rows=gz.y-coastY(Math.floor(gz.x));
-   target=0.24+1.52*smooth01((rows-1)/13);
+   /* v6.65 (Shoma 06:13): "he is not swimming at all"
+      and "the body in the sea should not be visible".
+      The old sink (up to 1.76) left an upright body
+      drawn OVER the sea, legs and all, with a
+      translucent blob on top. Now the depth is set so
+      the dorsal row breaks the surface, faces below
+      the waterline are not drawn at all (see the face
+      loops), and the tail undulates side to side. */
+   target=0.24+1.88*smooth01((rows-1)/13);
    /* v6.62 (Shoma 23:41): far out he swims with only
       the dorsal fins showing, undulating -- the back
       rolls and rises/falls in a slow wave, the spine
       sways, and the fins break the surface in turn. */
-   if(target>0.75){
-    var swimT=performance.now()/1000;
-    target+=Math.sin(swimT*1.35)*0.10;
-    gz.roll=Math.sin(swimT*1.35+0.7)*0.055;
-    gz.swayAmp=Math.max(gz.swayAmp||0,1.25);
+   gz.swimT=performance.now()/1000;
+   gz.swimAmt=smooth01((target-0.55)/0.55);
+   if(gz.swimAmt>0.02){
+    target+=Math.sin(gz.swimT*1.5)*0.07*gz.swimAmt;
+    gz.roll=Math.sin(gz.swimT*1.5+0.7)*0.085*gz.swimAmt;
+    gz.swayAmp=Math.max(gz.swayAmp||0,1.1);
    }else if(gz.roll&&Math.abs(gz.roll)<0.08){
     gz.roll*=0.92;
    }
    if(gz.emergeStart){
     var age=(performance.now()-gz.emergeStart)/1000;
-    target=Math.max(target,Math.max(0,2.22-age*0.19));
+    target=Math.max(target,Math.max(0,2.20-age*0.15));
     if(age>5.5&&!gz.emergeSplash){
      gz.emergeSplash=true;
      gzFire.push({kind:"splash",x:gz.x,y:gz.y,
@@ -6599,6 +6782,7 @@ function gzDrawBody(beamFn){
     }
    }
   }
+  if(!_st||(_st.t!=="sea"&&_st.t!=="shore"))gz.swimAmt=0;
   gz.sink=(gz.sink||0)+(target-(gz.sink||0))*0.045;
  })();
  bob-=gz.sink||0;
@@ -6768,9 +6952,16 @@ function gzDrawBody(beamFn){
   var lead=0.55+0.85*early;
   var lift=0,trem=0;
   if(dtp>0&&dtp<lead){
+   /* v6.65 (Shoma 06:24-06:25): the order is fixed --
+      the segment trembles first, itching to let the
+      plate out (uzuzu), only then lifts, and the
+      plate shoots out last. The tremble builds while
+      the lift is still held back, so the pop reads
+      as a release. */
    var q=1-dtp/lead;
-   lift=smooth01(q);
-   trem=Math.pow(q,1.6);
+   trem=smooth01(q/0.38)*(0.55+0.45*q);
+   lift=smooth01((q-0.42)/0.58);
+   lift=lift*lift*(0.35+0.65*lift);
   }else if(dtp<=0&&dtp>-0.55){
    var q2=1+dtp/0.55;
    lift=0.35+0.65*q2*q2;
@@ -6790,18 +6981,21 @@ function gzDrawBody(beamFn){
   if(st)return st;
   var ext=0,lit=0;
   if(gz.act==="beam"){
-   var dtp=start-gz.actPhase;
-   if(dtp>0&&dtp<0.55)lit=Math.max(lit,0.30*(1-dtp/0.55));
+   /* v6.65 (Shoma 06:24): no glow before the pop --
+      the early rows light one plate at a time, only
+      once that plate is actually out. (The old
+      pre-pop glow pooled at the tail tip into one
+      huge white mass.) */
    var t=gz.actPhase-start;
    if(t>0){
     /* v6.23/v6.45: a row shoots out, overshoots and
        settles, one row at a time from the tail. Measured
        pop time 0.25s early, 0.35s mid-charge, 0.30s
        late (glow area 10->90% in his video). */
-    var popT=start<7?0.25:(start<14?0.35:0.30);
+    var popT=start<7?0.17:(start<14?0.26:0.22);
     var k=Math.min(1,t/(popT+0.10)),c=2.4,u=k-1;
     ext=Math.max(0,Math.min(1.22,1+(c+1)*u*u*u+c*u*u));
-    lit=Math.max(lit,Math.min(1,t/0.12));
+    lit=Math.max(lit,Math.min(1,t/0.20));
    }
    if(lit>0)lit*=0.86+0.14*Math.sin(gz.actPhase*13+start*3.4)
     +0.05*Math.sin(gz.actPhase*29+start*6.1);
@@ -6883,7 +7077,7 @@ function gzDrawBody(beamFn){
    var _selfBlue=0;
    if(_finGlowL>0.01){
     var _fx=part.cx[i];
-    var _near=Math.exp(-Math.pow((_fx+1.15)/1.55,2));
+    var _near=Math.exp(-Math.pow((_fx+1.15)/1.05,2));
     _selfBlue=_finGlowL*_near*
      (0.30+0.70*Math.max(0,nz))*
      (0.55+0.45*Math.max(0,-nx));
@@ -6913,7 +7107,7 @@ function gzDrawBody(beamFn){
        ambient grey. Crush the ambient on faces turned
        away from the lamp, sharpen the terminator, and
        push lit faces toward white-blue. */
-    var crush=1-0.62*Math.min(1,_lamp.i)*
+    var crush=1-0.78*Math.min(1,_lamp.i)*
       (1-Math.max(0,nd));
     r*=crush;g*=crush;b*=crush*1.04;
     if(nd>0){
@@ -6922,10 +7116,10 @@ function gzDrawBody(beamFn){
          az2=_lamp.az-_lamp.z;
      var al=Math.hypot(ax2,ay2,az2)||1;
      var cosC=(-fdx*ax2-fdy*ay2-fdz*az2)/(fd*al);
-     var cone=smooth01((cosC-0.22)/0.58);
+     var cone=smooth01((cosC-0.45)/0.45);
      if(cone>0){
       var att=16/(6+fd*fd*0.42);
-      var sp=_lamp.i*cone*Math.pow(nd,1.7)*att*0.82;
+      var sp=_lamp.i*cone*Math.pow(nd,2.2)*att*1.0;
       r+=part.baseRgb[i*3]*sp*1.10+sp*26;
       g+=part.baseRgb[i*3+1]*sp*1.06+sp*24;
       b+=part.baseRgb[i*3+2]*sp*0.95+sp*20;
@@ -7167,6 +7361,16 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
        /* braced tail: pressed down and back as a prop */
        -braceE*tt*tt*0.11;
       x-=braceE*tt*tt*0.10;
+     /* v6.65: swimming -- the tail (and the dorsal
+        plates riding it) undulates side to side in a
+        travelling wave, growing toward the tip, with
+        a smaller rise/fall a quarter-cycle behind, so
+        the fin row snakes through the surface. */
+     if(gz.swimAmt>0.01){
+      var _swPh=(gz.swimT||0)*2.3-tt*4.6;
+      y+=gz.swimAmt*Math.sin(_swPh)*0.38*Math.pow(tt,1.25);
+      z+=gz.swimAmt*Math.sin(_swPh+1.25)*0.08*tt;
+     }
     }
     var fw=smooth01((z-1.70)/0.50)*bw3;
     x+=(headPose.swayX||0)*fw*0.8;
@@ -7319,6 +7523,16 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
       +Math.round(_bodyLit.rgb[fi*3+2]+(240-_bodyLit.rgb[fi*3+2])*_bk)+")";
     }
    }
+  /* v6.65: below the waterline nothing is drawn --
+     the body in the sea is not visible, only what
+     breaks the surface (dorsal row, back, then head
+     and shoulders as he rises). */
+  if((gz.sink||0)>0.05){
+   var _above=false;
+   for(var _fj2=0;_fj2<_fc.length-1;_fj2++)
+    if(GZ_BODY_XYZ[_fc[_fj2]*3+2]+bob>0.03){_above=true;break;}
+   if(!_above)continue;
+  }
   pushFace(GZ_BODY_SCR,GZ_BODY_DEP,GZ_BODY_MESH.f[fi],fill,"",null);
  }
  /* --- head vertices: jaw blend, then the rigid head pose --- */
@@ -7364,6 +7578,13 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
       culled cheek/jaw faces were part of the torn,
       see-through mouth and neck. */
    /* v6 head notes: no full outlines on individual facets */
+   if((gz.sink||0)>0.05){
+    var _hfc=part.f[fi2],_habove=false;
+    for(var _hfj=0;_hfj<_hfc.length-1;_hfj++)
+     if(GZ_HEAD_XYZ[(off+_hfc[_hfj])*3+2]+bob>0.03){
+      _habove=true;break;}
+    if(!_habove)continue;
+   }
    pushFace(GZ_HEAD_SCR,GZ_HEAD_DEP,part.f[fi2],
     gzLitFills(hm).fills[fi2],
     part.t.charAt(fi2)==="m"?"mouth":"head",null,off);
@@ -7534,15 +7755,19 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
      var gx=a.g[0]+(b.g[0]-a.g[0])*k;
      var gs=a.g[3]+(b.g[3]-a.g[3])*k;
      var gw=a.g[4]+(b.g[4]-a.g[4])*k;
-     var gr=TW()*(gx<-1.4?0.40:0.72+gw*0.95);
+     /* v6.65 (Shoma 06:23): white blowout is fine,
+        the AREA was too big -- the stacked aura
+        washed the whole body. Halve the radius and
+        the alpha so the bloom hugs the plates. */
+     var gr=TW()*(gx<-1.4?0.26:0.40+gw*0.45);
      gzSoftGlow(ctx,
       a.p[0]+(b.p[0]-a.p[0])*k,
       a.p[1]+(b.p[1]-a.p[1])*k,
-      gr,gr*0.82,"110,200,255",0.10*gs);
+      gr,gr*0.82,"110,200,255",0.055*gs);
      gzSoftGlow(ctx,
       a.p[0]+(b.p[0]-a.p[0])*k,
       a.p[1]+(b.p[1]-a.p[1])*k,
-      gr*0.48,gr*0.40,"230,248,255",0.13*gs);
+      gr*0.48,gr*0.40,"230,248,255",0.07*gs);
     }
    }
   })();
@@ -7575,17 +7800,17 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
    finGlowPts.forEach(function(g){
     var gp=P([g[0],g[1],g[2]]);
     if(g[0]<-1.4){ /* tight on tail plates only */
-     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.62,TW()*0.48,
-      "120,205,255",0.30*g[3]);
-     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.34,TW()*0.27,
-      "190,235,255",0.30*g[3]);
+     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.40,TW()*0.31,
+      "120,205,255",0.18*g[3]);
+     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.22,TW()*0.18,
+      "190,235,255",0.20*g[3]);
      return;
     }
-    var gr=TW()*(0.85+g[4]*1.05);
+    var gr=TW()*(0.48+g[4]*0.55);
     gzSoftGlow(ctx,gp[0],gp[1],gr,gr*0.82,
-     "120,205,255",0.22*g[3]);
+     "120,205,255",0.12*g[3]);
     gzSoftGlow(ctx,gp[0],gp[1],gr*0.42,gr*0.35,
-     "240,252,255",0.17*g[3]);
+     "240,252,255",0.11*g[3]);
    });
    ctx.restore();
   }
@@ -7790,7 +8015,7 @@ function gzOmenUpdate(dt){
  var route=gz.omenRoute;
  gz.omenT=-1;gz.omenStep=0;gz.omenRoute=null;
  if(route)gzSpawnGodzilla(route);
- else gzAppearanceAudio();
+ else{gz.landed=true;gzAppearanceAudio();}
 }
 function gzSpawnGodzilla(route){
  var rt=route||godzillaRoute();
@@ -7799,11 +8024,13 @@ function gzSpawnGodzilla(route){
  gz.foe=null;gz.anger=0;
  gz.roaredLeave=false;gz.roarT=-1;
  gz.act="none";gz.actT=8+rnd()*6;gz.charge=0;gz.tailSweep=0;gz.compress=0;
+ gz.landed=false;gz.landT=-1; /* v6.65: theme and the natural beam wait for landfall */
  gzLoadAudio();gzAppearanceAudio();
  /* v6.59: dobaan -- he bursts out of Tokyo Bay in a
     water explosion, then lands and walks ashore. */
  gz.emergeStart=performance.now();gz.emergeSplash=false;
- gz.sink=2.22;
+ gz.sink=2.20;gz.swimAmt=1;gz.broadcastPending=true;
+ gz.appearHold=999;gz.appearT=0;
  gzFire.push({kind:"splash",x:gz.x,y:gz.y,
   z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,
   life:0,max:3.2,seed:rnd(),strength:0.8,scale:0.6});
@@ -7813,8 +8040,11 @@ function gzSpawnGodzilla(route){
  gz.shake=Math.max(gz.shake,0.85);
  gzPlayBuf(gzAudio.crashBuf,0.95,0.46,0.05);
  msg="海面に、背鰭が見える…";updateStatus();
- if(typeof gzEmergencyBroadcast==="function")
-  gzEmergencyBroadcast();
+ /* v6.65 (Shoma 06:14): first the dorsal fins surface
+    far offshore; a JMSDF helicopter comes to look --
+    "what is that" -- and lights the fins; the
+    emergency broadcast follows the confirmation
+    (gzHeliUpdate), not the spawn. */
 }
 function gzTestSummon(){
  gzEnsureCtx();gzLoadAudio();gzResetCasualties();
@@ -7826,7 +8056,7 @@ function gzTestSummon(){
   gzStartOmen(godzillaRoute());
  }else if(gz.act==="beam"){
   /* mid-beam the music belongs to the beam timeline */
-  gzAppearanceAudio();
+  gz.landed=true;gzAppearanceAudio();
   msg="ゴジラ出現（曲を最初から）";
  }else{
   gzStartOmen(null);
@@ -9316,7 +9546,7 @@ function drawCityEnv(w,h,env,order,onScr){
     for(var gi2=0;gi2<5;gi2++){
      var gx3=-3.15+gi2*0.82;
      var gStr=Math.min(1,Math.max(0,
-       (rowsLit2-gi2*2.6)/3.2));
+       (rowsLit2-gi2*3.2)/3.2))*(0.30+0.70*str);
      if(ph>=GZ_BEAM.fire){
       var em2=Math.min(1,(ph-GZ_BEAM.fire)/
        Math.max(0.01,GZ_BEAM.end-GZ_BEAM.fire));
@@ -9325,12 +9555,12 @@ function drawCityEnv(w,h,env,order,onScr){
      if(gStr<=0.02)continue;
      var cp=proj(gz.x+gz.hx*gx3*GZ_SIZE,
       gz.y+gz.hy*gx3*GZ_SIZE,elevAt(gz.x,gz.y)+18);
-     var rr2=TW()*(2.1+3.4*gStr);
+     var rr2=TW()*(1.15+1.7*gStr);
      cityGlow(cp[0],cp[1],rr2,rr2*0.52,[
       [0,"rgba(190,232,255,"+
-        (0.26*gStr*glowNight*flick).toFixed(3)+")"],
+        (0.13*gStr*glowNight*flick).toFixed(3)+")"],
       [0.4,"rgba(90,180,255,"+
-        (0.30*gStr*glowNight*flick).toFixed(3)+")"],
+        (0.15*gStr*glowNight*flick).toFixed(3)+")"],
       [1,"rgba(50,130,255,0)"]]);
     }
    }
@@ -9762,13 +9992,9 @@ function gl3Init(){
 function gl3LoadHouses(){
  if(gl3.houses||gl3.housesLoading)return;
  if(window.__HV_HOUSES){gl3DecodeHouses();return;}
- gl3.housesLoading=true;
- var s=document.createElement("script");
- s.src="city-houses.js?v=664";
- s.onload=function(){gl3.housesLoading=false;
-  gl3DecodeHouses();};
- s.onerror=function(){gl3.housesLoading=false;};
- document.head.appendChild(s);
+ /* v6.65 cleanup: the 3D town is retired (v6.64) and
+    drawCity3D is never called, so the 489KB house
+    model payload is never fetched any more. */
 }
 function gl3DecodeHouses(){
  var H=window.__HV_HOUSES;
@@ -10762,11 +10988,13 @@ function gl3SmokeParticles(){
    var topZ=gzCapZ(sage,p.baseZ)-10,botZ=p.baseZ+4;
    var sz=(botZ+(topZ-botZ)*Math.pow(prog,0.82))*ZS3;
    var sway=Math.sin(sage*1.3+p.seed*9)*0.035;
-   var sx2=p.ox+Math.cos(p.ang)*p.rad*(1-prog*0.35)+sway;
-   var sy2=p.oy+Math.sin(p.ang)*p.rad*(1-prog*0.35);
+   var sx2=p.ox+Math.cos(p.ang)*p.rad*(1-prog*0.35)+sway
+     +skyWind.vx*Math.max(0,sage-2)*1.4;
+   var sy2=p.oy+Math.sin(p.ang)*p.rad*(1-prog*0.35)
+     +skyWind.vy*Math.max(0,sage-2)*1.4;
    var sFade=Math.min(1,p.life/0.5)*
      (1-smooth01((prog-0.82)/0.18))*
-     (1-smooth01((sage-12.5)/2.5));
+     (1-smooth01((sage-9.5)/2.0));
    if(sFade<=0.01)return;
    var sBase=gl3Ramp(sage,[[0.7,[168,116,72]],
      [3,[140,104,70]],[7,[116,94,74]],[12,[98,84,72]]]);
@@ -10791,7 +11019,7 @@ function gl3SmokeParticles(){
    var cy2=p.oy+Math.sin(p.ang)*crad;
    var cr=p.r*(0.55+0.75*grow)*(0.85+0.15*(p.scale||1));
    var cFade=Math.min(1,p.life/1.5)*
-     Math.min(1,Math.max(0,(p.max-p.life)/4));
+     Math.min(1,Math.max(0,(p.max-p.life)/5.5));
    if(cFade<=0.01)return;
    var stops=[[0.6,[238,116,38]],[3,[205,96,42]],
      [6,[150,92,58]],[10,[112,88,70]],[15.5,[92,78,68]]];
@@ -11144,7 +11372,76 @@ var gl3Capturing=false;
    and a spoken announcement where the device voice is
    available. Tap to dismiss; it also ends by itself.
    ============================================================ */
-var gzBroadcast={el:null,timer:0,until:0,line:0};
+var gzBroadcast={el:null,timer:0,until:0,line:0,
+ voicePrimed:false,voicePending:false,voiceLines:null};
+/* v6.65 (Shoma 06:15): "the emergency broadcast has
+   no voice". Root cause: iOS only lets speechSynthesis
+   speak when the call chain starts in a user gesture;
+   the broadcast fires from the helicopter update, so
+   the utterance was silently dropped (the old code
+   also cancelled immediately before speaking one long
+   utterance, which iOS can swallow whole). Fix:
+   prime the synthesiser inside real taps on the city
+   (silent utterance), speak short queued lines with
+   no cancel-then-speak, and if it still has not been
+   primed when the broadcast fires, hold the lines and
+   speak them on the next tap while the banner shows.
+   Reading aloud stays the device voice -- no
+   synthesised sound effects. */
+function gzBroadcastVoicePrime(){
+ if(gzBroadcast.voicePrimed||!window.speechSynthesis)return;
+ try{
+  window.speechSynthesis.resume();
+  var u=new SpeechSynthesisUtterance("。");
+  u.lang="ja-JP";u.volume=0;u.rate=2;
+  u.onstart=function(){gzBroadcast.voicePrimed=true;};
+  u.onend=function(){gzBroadcast.voicePrimed=true;
+   gzBroadcastVoiceFlush();};
+  u.onerror=function(){gzBroadcast.voicePrimed=false;};
+  window.speechSynthesis.speak(u);
+  /* if onstart never comes the pending flush on the
+     next tap still covers us */
+  gzBroadcast.voicePrimed=true;
+ }catch(e){}
+}
+function gzBroadcastVoiceFlush(){
+ if(!gzBroadcast.voicePending||!gzBroadcast.voiceLines)return;
+ if(!gzBroadcast.el||gzBroadcast.el.style.display==="none"){
+  gzBroadcast.voicePending=false;return;}
+ gzBroadcast.voicePending=false;
+ gzBroadcastSpeak(gzBroadcast.voiceLines);
+}
+function gzBroadcastSpeak(lines){
+ if(!window.speechSynthesis)return;
+ var ss=window.speechSynthesis;
+ function go(){
+  try{
+   ss.resume();
+   var vs=ss.getVoices()||[],voice=null;
+   for(var vi=0;vi<vs.length;vi++)
+    if(vs[vi].lang&&vs[vi].lang.indexOf("ja")===0){
+     voice=vs[vi];break;}
+   lines.forEach(function(text){
+    var u=new SpeechSynthesisUtterance(text);
+    u.lang="ja-JP";u.rate=0.92;u.pitch=0.85;u.volume=1;
+    if(voice)u.voice=voice;
+    u.onerror=function(ev){
+     if(ev&&(ev.error==="not-allowed"||
+             ev.error==="audio-busy")){
+      gzBroadcast.voicePrimed=false;
+      gzBroadcast.voicePending=true;
+      gzBroadcast.voiceLines=lines;
+     }};
+    ss.speak(u);
+   });
+  }catch(e){}
+ }
+ if(ss.speaking||ss.pending){
+  ss.cancel();
+  setTimeout(go,80); /* cancel-then-speak in the same
+                        tick is swallowed on iOS */
+ }else go();
+}
 function gzEmergencyBroadcast(){
  if(!gzBroadcast.el){
   var el=document.createElement("div");
@@ -11206,31 +11503,25 @@ function gzEmergencyBroadcast(){
   }
   show();
  },6500);
- try{
-  if(window.speechSynthesis){
-   window.speechSynthesis.cancel();
-   var u=new SpeechSynthesisUtterance(
-    "緊急放送。緊急放送。ゴジラが東京湾から上陸しています。"+
-    "沿岸部のみなさんは直ちに避難してください。"+
-    "繰り返します。ゴジラが東京湾から上陸しています。"+
-    "海岸や河川には近づかないでください。");
-   u.lang="ja-JP";u.rate=0.90;u.pitch=0.85;u.volume=1;
-   var vs=window.speechSynthesis.getVoices()||[];
-   for(var vi=0;vi<vs.length;vi++)
-    if(vs[vi].lang&&vs[vi].lang.indexOf("ja")===0){
-     u.voice=vs[vi];break;}
-   window.speechSynthesis.speak(u);
-  }
- }catch(e){}
+ var voiceLines=[
+  "緊急放送。緊急放送。",
+  "ゴジラが東京湾から上陸しています。",
+  "沿岸部のみなさんは直ちに避難してください。",
+  "繰り返します。ゴジラが東京湾から上陸しています。",
+  "海岸や河川には近づかないでください。"];
+ gzBroadcast.voiceLines=voiceLines;
+ if(gzBroadcast.voicePrimed)gzBroadcastSpeak(voiceLines);
+ else gzBroadcast.voicePending=true; /* next tap speaks */
 }
 function gzBroadcastEnd(){
+ gzBroadcast.voicePending=false;gzBroadcast.voiceLines=null;
  clearInterval(gzBroadcast.timer);
  if(gzBroadcast.el)gzBroadcast.el.style.display="none";
  try{if(window.speechSynthesis)
   window.speechSynthesis.cancel();}catch(e){}
 }
 
-var cachedOrder=null,cachedOrderKey="";
+var cachedOrder=null,cachedOrderKey="",cachedOrderRot=null;
 
 /* v6.64 (Shoma 2026-12-16 06:03): the town is 2D again
    ("街だけ2Dに戻して、ゴジラと光は今のまま" -- the
@@ -11366,12 +11657,28 @@ function camSanity(w,h){
  while(cam.rot>Math.PI)cam.rot-=Math.PI*2;
  while(cam.rot<=-Math.PI)cam.rot+=Math.PI*2;
  if(!isFinite(cam.ox)||!isFinite(cam.oy)){centerCam();return;}
- var c=proj(W/2,H/2,0);
- var mx=w*0.9,my=h*0.9;
- if(c[0]<-mx)cam.ox+=-mx-c[0];
- if(c[0]>w+mx)cam.ox-=c[0]-(w+mx);
- if(c[1]<-my)cam.oy+=-my-c[1];
- if(c[1]>h+my)cam.oy-=c[1]-(h+my);
+ /* v6.65 (Shoma 06:27 video): zooming pulled the
+    view off to a strange place and the town ended
+    up at the screen edge with green plain filling
+    the frame. The old clamp only kept the map
+    CENTRE within 0.9 screens -- far too loose.
+    Now the projected town bounds must keep
+    covering most of the screen (the 3D world's
+    target clamp, transplanted): shift back the
+    minimum amount whenever the overlap shrinks. */
+ var _corners=[proj(0,0,0),proj(W,0,0),proj(0,H,0),
+   proj(W,H,0),proj(W/2,0,0),proj(W/2,H,0),
+   proj(0,H/2,0),proj(W,H/2,0)];
+ var _mnx=1e9,_mxx=-1e9,_mny=1e9,_mxy=-1e9;
+ _corners.forEach(function(q){
+  _mnx=Math.min(_mnx,q[0]);_mxx=Math.max(_mxx,q[0]);
+  _mny=Math.min(_mny,q[1]);_mxy=Math.max(_mxy,q[1]);});
+ var _needX=Math.min(w*0.62,(_mxx-_mnx)*0.9);
+ var _needY=Math.min(h*0.62,(_mxy-_mny)*0.9);
+ if(_mxx<_needX)cam.ox+=_needX-_mxx;
+ else if(_mnx>w-_needX)cam.ox-=_mnx-(w-_needX);
+ if(_mxy<_needY)cam.oy+=_needY-_mxy;
+ else if(_mny>h-_needY)cam.oy-=_mny-(h-_needY);
 }
 function drawCity(dt){
  var w=canvas.clientWidth,h=canvas.clientHeight;
@@ -11386,6 +11693,19 @@ function drawCity(dt){
  if(typeof gl3!=="undefined"){gl3.on=false;
   if(gl3.canvas)gl3.canvas.style.display="none";}
  camSanity(w,h);
+ /* v6.65: the fins surface far offshore -- outside
+    the starting frame. While the appearance holds
+    (fins up, helicopter coming in), the camera
+    glides over to them; once he swims for the coast
+    the camera is the viewer's again. */
+ if(gz.landed===false&&(gz.appearHold||0)>0&&
+    (gz.mode==="approach"||gz.mode==="walk")&&
+    (typeof gesture==="undefined"||gesture.mode==="idle")){
+  var _fp=proj(gz.x,gz.y,0);
+  cam.ox+=(w/2-_fp[0])*0.045;
+  cam.oy+=(h*0.46-_fp[1])*0.045;
+  camSanity(w,h);
+ }
  ctx.fillStyle="#5d8a4a";ctx.fillRect(0,0,w,h);
  ctx.save();
  if(gz.shake>0.01){
@@ -11400,13 +11720,22 @@ function drawCity(dt){
  /* v6.14: depth order only changes with view/rotation;
     cache it instead of sorting 2,576 tiles every frame
     now that ~1,400 of them carry buildings */
- var orderKey=viewMode+"|"+cam.rot;
- if(!cachedOrder||cachedOrderKey!==orderKey){
+ /* v6.65 (Shoma 06:16): "still heavy". The order key
+    carried the exact rotation float, so every frame
+    of a rotate drag re-sorted all 12,880 tiles --
+    the camera itself was the load. Re-sort only when
+    the angle has moved a visible step (0.08 rad), and
+    settle to the exact angle once the finger lifts. */
+ var orderKey=viewMode+"|"+Math.round(cam.rot/0.08);
+ var _gestIdle=(typeof gesture==="undefined"||
+   gesture.mode==="idle");
+ if(!cachedOrder||cachedOrderKey!==orderKey||
+    (_gestIdle&&cachedOrderRot!==cam.rot)){
   cachedOrder=[];
   for(var y=0;y<H;y++)for(var x=0;x<W;x++)
    cachedOrder.push([depthKey(x+0.5,y+0.5),x,y]);
   cachedOrder.sort(function(a,b){return a[0]-b[0];});
-  cachedOrderKey=orderKey;
+  cachedOrderKey=orderKey;cachedOrderRot=cam.rot;
  }
  var order=cachedOrder;
  /* v5.97 (Shoma 14:51 freeze): at big zoom most of the
@@ -11419,7 +11748,12 @@ function drawCity(dt){
   var q=proj(x+0.5,y+0.5,elevAt(x+0.5,y+0.5));
   return q[0]>-cullM&&q[0]<w+cullM&&q[1]>-cullM*1.6&&q[1]<h+cullM;
  }
- order.forEach(function(o){if(onScr(o[1],o[2]))drawTile(o[1],o[2]);});
+ /* v6.65: one visibility pass for tiles AND actors --
+    onScr (proj+elevAt) ran twice over all 12,880
+    tiles every frame before. */
+ var vis=[];
+ order.forEach(function(o){
+  if(onScr(o[1],o[2])){vis.push(o);drawTile(o[1],o[2]);}});
  drawSeaSurface(w,h);
  drawCoast2D(w,h);
  /* v5.99 (Shoma 15:06): one merged depth list. Buildings,
@@ -11433,8 +11767,7 @@ function drawCity(dt){
     -- 1,400 closures a frame is garbage the phone then
     has to collect mid-destruction */
  var items=[];
- order.forEach(function(o){
-  if(!onScr(o[1],o[2]))return;
+ vis.forEach(function(o){
   var x=o[1],y=o[2],a=tile(x,y);
   if(a.b)items.push({d:o[0],type:"building",x:x,y:y,a:a});
   else if(a.tree&&a.t==="grass")
@@ -11455,6 +11788,7 @@ function drawCity(dt){
   items.push({d:depthKey(k.x,k.y),type:"kaiju",o:k});
  });
  items.sort(function(a,b){return a.d-b.d;});
+ gzHeliLightDraw(); /* beam behind the actors (v6.65) */
  items.forEach(function(it){
   if(it.type==="building")drawBuilding(it.x,it.y,it.a);
   else if(it.type==="tree"){
@@ -11499,13 +11833,37 @@ function drawCity(dt){
    if(it.o.kind==="godzilla"&&(gz.sink||0)>0.03){
     var _wl=proj(gz.x,gz.y,elevAt(gz.x,gz.y)+2);
     var _envWl=cityEnv();
-    /* translucent water over the submerged legs */
-    gzSmokeBlob(_wl[0],_wl[1]+TW()*0.10,TW()*1.45,TW()*0.52,
-     731,0.20*Math.min(1,gz.sink*3)*(gz.sink>1?0.35:1),
-     _envWl.night>0.5?"26,70,110":"52,130,180",0.4);
-    gzSmokeBlob(_wl[0]-gz.hx*TW()*1.7,_wl[1]-gz.hy*TW()*0.8,
-     TW()*1.1,TW()*0.4,733,0.26*Math.min(1,gz.sink*3),
-     _envWl.night>0.5?"26,70,110":"52,130,180",0.4);
+    /* v6.65: no translucent wash -- the submerged
+       body is simply not drawn. Foam only, where the
+       fin row and back break the surface, trailing
+       along the undulating tail while he swims. */
+    if((gz.swimAmt||0)>0.15){
+     ctx.lineCap="round";
+     var _ft=performance.now()/1000;
+     for(var _fi3=0;_fi3<7;_fi3++){
+      var _back=_fi3*0.85;
+      var _sway=Math.sin(_ft*2.3-_fi3*0.62)*0.34*
+       Math.min(1,_fi3/4)*(gz.swimAmt||0);
+      var _fx=gz.x-gz.hx*_back-gz.hy*_sway;
+      var _fy=gz.y-gz.hy*_back+gz.hx*_sway;
+      var _fp2=proj(_fx,_fy,elevAt(_fx,_fy)+2);
+      for(var _fs=0;_fs<8;_fs++){
+       if(gzNoise(_fs*3.1+_fi3*17+Math.floor(_ft*2)*7)<0.4)
+        continue;
+       var _fa=_fs/8*6.283+_ft*0.3;
+       var _fr=TW()*(0.42+0.2*gzNoise(_fs*5.7+_fi3));
+       ctx.strokeStyle="rgba(235,247,250,"+
+        (0.42*(1-_fi3/9)).toFixed(3)+")";
+       ctx.lineWidth=Math.max(1,TW()*0.04);
+       ctx.beginPath();
+       ctx.moveTo(_fp2[0]+Math.cos(_fa)*_fr,
+        _fp2[1]+Math.sin(_fa)*_fr*0.42);
+       ctx.lineTo(_fp2[0]+Math.cos(_fa+0.35)*_fr,
+        _fp2[1]+Math.sin(_fa+0.35)*_fr*0.42);
+       ctx.stroke();
+      }
+     }
+    }
     /* foam collar where the legs break the surface */
     ctx.lineCap="round";
     var _wt3=performance.now()/1000;
@@ -12114,6 +12472,13 @@ function closeSimCity(){
  if(window.HVBGM&&HVBGM.duckForGodzilla)HVBGM.duckForGodzilla(false,"city");
 }
 document.getElementById("scClose").addEventListener("click",closeSimCity);
+/* v6.65: any real tap in the city primes the broadcast
+   voice (iOS gesture rule) and flushes held lines. */
+root.addEventListener("pointerdown",function(){
+ gzBroadcastVoicePrime();gzBroadcastVoiceFlush();},true);
+root.addEventListener("touchstart",function(){
+ gzBroadcastVoicePrime();gzBroadcastVoiceFlush();},
+ {capture:true,passive:true});
 document.getElementById("scBack").addEventListener("click",function(){
  interior=null;root.classList.remove("interior");
  msg="街に戻った";updateStatus();});
@@ -12147,23 +12512,35 @@ function pinchState(){
          cx:(p[0].x+p[1].x)/2,cy:(p[0].y+p[1].y)/2,
          ang:Math.atan2(p[1].y-p[0].y,p[1].x-p[0].x)};
 }
-canvas.addEventListener("pointerdown",function(e){
- try{canvas.setPointerCapture(e.pointerId);}catch(err){}
- pointers[e.pointerId]={x:e.clientX,y:e.clientY};
+/* v6.65 (Shoma 06:15): "the camera is still wrong".
+   The v6.64 machine was verified with synthetic
+   pointer events, but on the real iPhone Safari can
+   take the gesture over (page pinch-zoom / scroll),
+   fire pointercancel mid-drag, or drop pointerup --
+   the drag then dies or the state sticks. Touch
+   Events are the path iOS cannot reinterpret when
+   preventDefault runs on non-passive listeners, so
+   touches drive the same machine directly and touch
+   pointer events are ignored (no double handling).
+   Mouse/pen keep the pointer path. Safari's own
+   gesture events are refused on the stage. */
+function camDown(id,x,y){
+ pointers[id]={x:x,y:y};
  var n=Object.keys(pointers).length;
  if(n===1){
-  gesture={mode:"maybeTap",downX:e.clientX,downY:e.clientY,
-           lastX:e.clientX,lastY:e.clientY,t:performance.now()};
+  gesture={mode:"maybeTap",downX:x,downY:y,
+           lastX:x,lastY:y,t:performance.now()};
  }else if(n===2){
   var ps=pinchState();
   gesture={mode:"pinch",pinchD:ps.d,pinchCx:ps.cx,pinchCy:ps.cy,pinchAng:ps.ang};
  }else{
   gesture={mode:"dead"};
  }
-});
-canvas.addEventListener("pointermove",function(e){
- var prev=pointers[e.pointerId];if(!prev)return;
- pointers[e.pointerId]={x:e.clientX,y:e.clientY};
+}
+function camMove(id,x,y){
+ var prev=pointers[id];if(!prev)return;
+ pointers[id]={x:x,y:y};
+ var e={clientX:x,clientY:y};
  if(interior){
   /* v6.15 (Shoma 19:15): the room itself rotates -- one
      finger drags it around, two fingers twist it. Dragging
@@ -12208,15 +12585,36 @@ canvas.addEventListener("pointermove",function(e){
    gesture.pinchCy=ps.cy;gesture.pinchAng=ps.ang;
    return;
   }
-  if(gesture.pinchD>=24&&ps.d>=24){
-   var ratio=Math.max(0.78,Math.min(1.28,ps.d/gesture.pinchD));
+  /* v6.65 (Shoma 06:27): same operability as the 3D
+     world (hv-world-src ownCameraControls, read and
+     transplanted, not imitated):
+     - incremental zoom: each move applies only the
+       spacing change since the last move, capped at
+       4% -- the old 28%-per-move cap slammed the
+       zoom and dragged the view to a strange place;
+     - zoom anchors on the finger centre as it was
+       BEFORE this move, then the centre's own
+       movement pans (capped 24px) -- anchoring on
+       the new centre AND adding the pan double-
+       counted the centre motion, which was the pull;
+     - spacing under 48px rebases instead of zooming. */
+  var pcx=gesture.pinchCx-r.left,pcy=gesture.pinchCy-r.top;
+  if(ps.d<48){
+   gesture.pinchD=ps.d;gesture.pinchCx=ps.cx;
+   gesture.pinchCy=ps.cy;gesture.pinchAng=ps.ang;
+   return;
+  }
+  if(gesture.pinchD>=24){
+   var ratio=Math.max(0.96,Math.min(1.04,
+    ps.d/gesture.pinchD));
    var nz=Math.max(0.13,Math.min(1.9,cam.zoom*ratio));
-   cam.ox=cx-(cx-cam.ox)*nz/cam.zoom;
-   cam.oy=cy-(cy-cam.oy)*nz/cam.zoom;
+   cam.ox=pcx-(pcx-cam.ox)*nz/cam.zoom;
+   cam.oy=pcy-(pcy-cam.oy)*nz/cam.zoom;
    cam.zoom=nz;
   }
-  cam.ox+=ps.cx-gesture.pinchCx;
-  cam.oy+=ps.cy-gesture.pinchCy;
+  cam.ox+=Math.max(-24,Math.min(24,ps.cx-gesture.pinchCx));
+  cam.oy+=Math.max(-24,Math.min(24,ps.cy-gesture.pinchCy));
+  camSanity(r.width,r.height);
   gesture.pinchD=ps.d;gesture.pinchCx=ps.cx;gesture.pinchCy=ps.cy;
   gesture.pinchAng=ps.ang;
   return;
@@ -12240,17 +12638,21 @@ canvas.addEventListener("pointermove",function(e){
      drag tilts the eye in 3D. Dragging right pulls the
      near side right, like grabbing the town itself. */
   var rr=canvas.getBoundingClientRect();
-  setMapRot(cam.rot-dxr*0.005,rr.width/2,rr.height/2);
+  /* 3D world feel: 700px per radian, one move capped
+     at 56px so a coalesced jump cannot fling it */
+  dxr=Math.max(-56,Math.min(56,dxr));
+  setMapRot(cam.rot-dxr/700,rr.width/2,rr.height/2);
+  camSanity(rr.width,rr.height);
   if(typeof gl3!=="undefined"&&gl3.on&&gl3.camInit){
    var el0=gl3.elUser!=null?gl3.elUser:(viewMode==="top"?1.06:0.63);
    gl3.elUser=Math.max(0.22,Math.min(1.30,el0-dyr*0.003));
   }
  }
-});
-function pointerEnd(e,cancelled){
- if(!pointers[e.pointerId])return;
+}
+function camUp(id,x,y,cancelled){
+ if(!pointers[id])return;
  var g=gesture;
- delete pointers[e.pointerId];
+ delete pointers[id];
  var rest=ptrList();
  if(rest.length===1&&(g.mode==="pinch"||g.mode==="dead")){
   /* one finger left after a pinch: rebase it where it is.
@@ -12264,9 +12666,9 @@ function pointerEnd(e,cancelled){
  if(g.mode==="drag"&&!interior&&typeof syncTools==="function")syncTools();
  if(cancelled||interior||g.mode!=="maybeTap")return;
  if(performance.now()-g.t>=600)return;
- if(Math.hypot(e.clientX-g.downX,e.clientY-g.downY)>9)return;
+ if(Math.hypot(x-g.downX,y-g.downY)>9)return;
  var r=canvas.getBoundingClientRect();
- var px=e.clientX-r.left,py=e.clientY-r.top;
+ var px=x-r.left,py=y-r.top;
  // Elevation-aware picking (v5.30): raised tiles/buildings are drawn
  // higher on screen, so pick the nearest projected tile/building centre
  // instead of the flat inverse projection.
@@ -12281,9 +12683,59 @@ function pointerEnd(e,cancelled){
  }
  if(best&&bd<(viewMode==="top"?0.85:1.6))applyTool(best[0],best[1]);
 }
-canvas.addEventListener("pointerup",function(e){pointerEnd(e,false);});
-canvas.addEventListener("pointercancel",function(e){pointerEnd(e,true);});
-canvas.addEventListener("lostpointercapture",function(e){pointerEnd(e,true);});
+/* mouse / pen only -- touch goes through Touch Events */
+canvas.addEventListener("pointerdown",function(e){
+ if(e.pointerType==="touch")return;
+ try{canvas.setPointerCapture(e.pointerId);}catch(err){}
+ camDown(e.pointerId,e.clientX,e.clientY);});
+canvas.addEventListener("pointermove",function(e){
+ if(e.pointerType==="touch")return;
+ camMove(e.pointerId,e.clientX,e.clientY);});
+canvas.addEventListener("pointerup",function(e){
+ if(e.pointerType==="touch")return;
+ camUp(e.pointerId,e.clientX,e.clientY,false);});
+canvas.addEventListener("pointercancel",function(e){
+ if(e.pointerType==="touch")return;
+ camUp(e.pointerId,e.clientX,e.clientY,true);});
+canvas.addEventListener("lostpointercapture",function(e){
+ if(e.pointerType==="touch")return;
+ camUp(e.pointerId,e.clientX,e.clientY,true);});
+/* touch: the real iPhone path. Non-passive +
+   preventDefault stops Safari scroll / pinch-zoom /
+   double-tap zoom from stealing the gesture. */
+function camTouchList(list,fn){
+ for(var i=0;i<list.length;i++){
+  var t=list[i];
+  fn("t"+t.identifier,t.clientX,t.clientY);
+ }
+}
+canvas.addEventListener("touchstart",function(e){
+ e.preventDefault();
+ camTouchList(e.changedTouches,function(id,x,y){
+  camDown(id,x,y);});
+},{passive:false});
+canvas.addEventListener("touchmove",function(e){
+ e.preventDefault();
+ camTouchList(e.changedTouches,function(id,x,y){
+  camMove(id,x,y);});
+},{passive:false});
+canvas.addEventListener("touchend",function(e){
+ e.preventDefault();
+ camTouchList(e.changedTouches,function(id,x,y){
+  camUp(id,x,y,false);});
+},{passive:false});
+canvas.addEventListener("touchcancel",function(e){
+ e.preventDefault();
+ camTouchList(e.changedTouches,function(id,x,y){
+  camUp(id,x,y,true);});
+},{passive:false});
+["gesturestart","gesturechange","gestureend"].forEach(
+ function(name){
+  stage.addEventListener(name,function(e){
+   e.preventDefault();},{passive:false});
+ });
+canvas.addEventListener("contextmenu",function(e){
+ e.preventDefault();});
 window.addEventListener("blur",resetGesture);
 document.addEventListener("visibilitychange",function(){
  if(document.hidden)resetGesture();});
