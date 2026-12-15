@@ -2827,16 +2827,18 @@ function shipSpawn(force){
  var kind=kinds[Math.floor(rnd()*kinds.length)];
  var dir=rnd()<0.5?1:-1;
  var x=dir>0?-6:W+6;
+ /* v6.71 (Shoma 08:08): more ships, spread over the
+    whole widened bay, not just along the coast. */
  var y=coastY(Math.max(0,Math.min(W-1,Math.floor(x<0?4:W-5))))
-   +4+rnd()*13;
+   +4+rnd()*42;
  if(force){x=20+rnd()*(W-40);
-  y=coastY(Math.floor(x))+6+rnd()*34;}
+  y=coastY(Math.floor(x))+6+rnd()*50;}
  ships.push({kind:kind,x:x,y:Math.min(H-3,y),dir:dir,
   speed:kind==="cargo"?0.55:kind==="ferry"?1.15:0.85,
   seed:rnd()*100,state:"sail",sink:0,burn:0,turn:0});
 }
 function updateShips(dt){
- if(ships.length<5&&rnd()<dt*0.12)shipSpawn(ships.length<3);
+ if(ships.length<11&&rnd()<dt*(ships.length<7?1.2:0.35))shipSpawn(ships.length<7);
  for(var i=ships.length-1;i>=0;i--){
   var sh=ships[i];
   if(sh.state==="sink"){
@@ -3196,7 +3198,10 @@ var gzWay=GZ_WAY;
    One broad arc, sampled densely like kaijuRoute. */
 function godzillaRoute(){
  var sx=102+rnd()*24;
- var sy=Math.min(H-3,coastY(sx)+36+rnd()*12);
+ /* v6.71 (Shoma 08:08): he swims in from the very
+    edge of the sea -- the southern rim of the map --
+    not from mid-bay. */
+ var sy=H-4+rnd()*2.5;
  var pts=[[sx,sy],
           [sx-8-rnd()*8,coastY(sx)-4],
           [72+rnd()*14,52+rnd()*8],
@@ -3423,8 +3428,16 @@ function gzLoadAudio(){
      as an earthquake and the EEW (緊急地震速報)
      goes out. Real NHK chime + announcement clip,
      same private Drive relay home as the others. */
+  /* v6.71 (Shoma 08:06): pitch shift alone still
+     sounded like the real alert to bystanders. The
+     EEW chime phrases are reversed (falling instead
+     of rising) and the tsunami siren is pulsed
+     instead of a continuous blast; both voices are
+     radio-bandpassed with echo. Real material only,
+     restructured so it cannot be mistaken. Cache
+     keys bumped to v3. */
   function(){
-   return get("damplow-godzilla-eew.json","damplow.gzEewB64v2")
+   return get("damplow-godzilla-eew.json","damplow.gzEewB64v3")
     .then(function(b64){gzAudio.eewB64=b64;});
   },
   /* v6.68 (Shoma 07:18): the broadcast voice is no
@@ -3445,7 +3458,7 @@ function gzLoadAudio(){
      されました。海岸付近の方は高台に避難して
      ください"), private Drive relay only. */
   function(){
-   return get("damplow-godzilla-tsunami.json","damplow.gzTsunamiB64v2")
+   return get("damplow-godzilla-tsunami.json","damplow.gzTsunamiB64v3")
     .then(function(b64){gzAudio.tsunamiB64=b64;});
   }];
  seq.reduce(function(chain,fn){
