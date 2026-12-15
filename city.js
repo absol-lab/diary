@@ -2735,12 +2735,12 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
   gzSpawnDebris(xx+0.5,yy+0.5,12,5.2,52);
  }
  gzSpawnDust(x,y,big?24:6,true);
- var nf=big?34:6; /* v5.97 freeze trim */
+ var nf=big?44:6; /* v5.97 freeze trim */
  for(var i=0;i<nf;i++){
   var ang=rnd()*6.28,sp=(0.4+rnd()*1.9)*power;
-  gzFire.push({kind:"flame",x:x,y:y,z:elevAt(x,y)+6+rnd()*(big?46:22),
+  gzFire.push({kind:"flame",x:x,y:y,z:elevAt(x,y)+6+rnd()*(big?72:22),
    vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,vz:(26+rnd()*52)*(big?1.55:1),
-   r:(0.30+rnd()*0.46)*(big?1.35:1),life:0,max:1.0+rnd()*1.25});
+   r:(0.30+rnd()*0.46)*(big?1.7:1),life:0,max:1.0+rnd()*1.25});
  }
  if(big){
   /* v5.94 (Shoma 14:39, verbalised from the reference):
@@ -2764,26 +2764,26 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
   gzFire.push({kind:"disc",x:x,y:y,z:baseZ,life:0,max:3.2,
    scale:blastScale});
   gzFire.push({kind:"ball",x:x,y:y,z:baseZ,seed:rnd(),
-   life:0,max:4.6,scale:blastScale});
+   life:0,max:5.2,scale:blastScale});
   /* thin stem: puffs are born at the ground one after
      another for ~10s and each climbs to the cap underside,
      so the column stays connected ground-to-cap while it
      forms, then thins out under the hanging cap */
   for(i=0;i<56;i++){
-   var sa=rnd()*6.28,sr=Math.pow(rnd(),0.6)*0.17;
+   var sa=rnd()*6.28,sr=Math.pow(rnd(),0.6)*0.22;
    var sdelay=1.45+i*0.17;
    gzFire.push({kind:"stem2",ox:x,oy:y,baseZ:baseZ,
-    ang:sa,rad:sr,seed:rnd(),r:0.26+rnd()*0.16,
+    ang:sa,rad:sr,seed:rnd(),r:0.32+rnd()*0.20,
     delay:sdelay,rise:5.2,life:-sdelay,max:5.2});
   }
   /* cap: one orange mass that rises, flattens and spreads;
      outer puffs end lower than the centre (rim curl) */
   for(i=0;i<42;i++){
-   var ca2=rnd()*6.28,cr2=Math.pow(rnd(),0.62)*2.05;
-   var cdelay=2.25+rnd()*1.2;
+   var ca2=rnd()*6.28,cr2=Math.pow(rnd(),0.62)*2.55;
+   var cdelay=2.55+rnd()*1.2;
    gzFire.push({kind:"cap2",ox:x,oy:y,baseZ:baseZ,
     ang:ca2,rad:cr2,seed:rnd(),zoff:(rnd()-0.5)*13,
-    r:0.42+rnd()*0.40,delay:cdelay,scale:blastScale,
+    r:0.52+rnd()*0.48,delay:cdelay,scale:blastScale,
     life:-cdelay,max:15.5-cdelay});
   }
  }
@@ -3866,7 +3866,7 @@ function gzDrawFlash(){
   var ca=t<0.20?1:Math.exp(-(t-0.20)*5.5);
   if(ca<0.01)continue;
   var s=gzFirePoint(p.x,p.y,p.z+14);
-  var cr=TW()*(1.1+2.6*(1-Math.exp(-t*7)))*
+  var cr=TW()*(1.4+3.4*(1-Math.exp(-t*7)))*
          (0.72+0.28*(p.scale||1));
   var seed=(p.seed==null?7:p.seed*997.3);
   gzFlashBlob(s[0],s[1],cr,cr*0.82,seed,0.55*ca);
@@ -3968,19 +3968,19 @@ function gzDrawFire(){
     orx*0.40,seed+43,0.24*oFade,"205,190,158",0.8);
   }else if(p.kind==="disc"){
    var dage=p.life;
-   var dr=(0.35+2.65*(1-Math.exp(-dage*1.9)))*TW()*(p.scale||1);
+   var dr=(0.45+3.15*(1-Math.exp(-dage*1.9)))*TW()*(p.scale||1);
    var ds=gzFirePoint(p.x,p.y,p.z+18+10*smooth01(dage/2));
    var alpha=0.72*Math.min(1,dage/0.12)*
      Math.max(0,1-Math.max(0,dage-1.8)/1.4);
    if(alpha<=0.01)return;
-   var segs=36;
+   var segs=44;
    for(var i=0;i<segs;i++){
     if(gzNoise(seed+i*9.17)<0.16+Math.min(0.4,dage*0.14))continue;
     var a=i/segs*6.283+gzNoise(seed+i)*0.09;
     var rad=dr*(0.86+0.27*gzNoise(seed+i*3.71));
     var cx=ds[0]+Math.cos(a)*rad;
     var cy=ds[1]+Math.sin(a)*rad*(viewMode==="top"?0.92:0.42);
-    var pr=TW()*(0.085+0.13*gzNoise(seed+i*5.33))*
+    var pr=TW()*(0.11+0.16*gzNoise(seed+i*5.33))*
       (1+Math.min(1,dage)*0.55);
     gzSmokeBlob(cx,cy,pr,pr*0.56,seed+i*17.3,
      alpha*(0.42+0.58*gzNoise(seed+i*7.9)),
@@ -4001,7 +4001,12 @@ function gzDrawFire(){
      "232,218,192",0.8);
    }
   }else if(p.kind==="ball"){
-   /* v6.45 (Shoma 21:47): after the white flash there
+   /* v6.46 (Shoma 21:50): the blast still read small --
+      fireball radius was ~2.6 tiles against a 5.4-tile
+      destruction radius. Ball, ground light, shockwave
+      disc, flash core and cap are now scaled so the
+      visible explosion covers the ground it destroys.
+      v6.45 (Shoma 21:47): after the white flash there
       must be a great explosion that itself glows --
       before, the ball was small, translucent and
       swallowed by the flash and the cap, so it read as
@@ -4014,9 +4019,9 @@ function gzDrawFire(){
       no radial-gradient ball. */
    var bage=p.life;
    var bScale=0.72+0.28*(p.scale||1);
-   var br=Math.max(2,(0.50+1.72*(1-Math.exp(-bage*1.35)))*TW()*bScale);
-   var bs=gzFirePoint(p.x,p.y,p.z+10+52*smooth01(bage/3.4));
-   var bFade=1-smooth01((bage-3.2)/1.4);
+   var br=Math.max(2,(0.70+2.85*(1-Math.exp(-bage*1.15)))*TW()*bScale);
+   var bs=gzFirePoint(p.x,p.y,p.z+14+78*smooth01(bage/3.8));
+   var bFade=1-smooth01((bage-3.8)/1.4);
    if(bFade<=0)return;
    var flick=0.92+0.08*Math.sin(bage*37+seed);
    var outer=rgbOf(bage,[[0,[255,224,140]],[1.4,[252,168,52]],
@@ -4031,34 +4036,34 @@ function gzDrawFire(){
    if(glowA>0.02){
     var gs=gzFirePoint(p.x,p.y,p.z+4);
     ctx.save();ctx.globalCompositeOperation="lighter";
-    gzSmokeBlob(gs[0],gs[1],br*1.85,br*0.78,seed+401,
+    gzSmokeBlob(gs[0],gs[1],br*1.60,br*0.68,seed+401,
      0.34*glowA,"255,196,96",0.9);
-    gzSmokeBlob(gs[0],gs[1],br*1.25,br*0.55,seed+503,
+    gzSmokeBlob(gs[0],gs[1],br*1.12,br*0.48,seed+503,
      0.40*glowA,"255,226,150",0.9);
     /* halo of light around the ball itself */
-    gzSmokeBlob(bs[0],bs[1],br*1.45,br*1.22,seed+601,
+    gzSmokeBlob(bs[0],bs[1],br*1.40,br*1.18,seed+601,
      0.30*glowA,"255,214,120",0.9);
     gzSmokeBlob(bs[0],bs[1],br*1.16,br*0.98,seed+701,
      0.36*glowA,"255,238,180",0.9);
     ctx.restore();
    }
    gzSmokeBlob(bs[0],bs[1],br*0.88,br*0.76,seed,0.97*bFade,outer,1.0);
-   for(var li=0;li<15;li++){
+   for(var li=0;li<22;li++){
     var la=seed+li*2.39996+bage*0.22;
-    var lr=br*(0.30+0.52*gzNoise(seed+li*7.7));
+    var lr=br*(0.34+0.56*gzNoise(seed+li*7.7));
     gzSmokeBlob(bs[0]+Math.cos(la)*lr,
      bs[1]+Math.sin(la)*lr*0.82,
-     br*(0.30+0.24*gzNoise(seed+li*3.9)),
-     br*(0.24+0.18*gzNoise(seed+li*5.1)),
+     br*(0.34+0.26*gzNoise(seed+li*3.9)),
+     br*(0.27+0.20*gzNoise(seed+li*5.1)),
      seed+900+li*31,0.85*bFade,li%3?mid:outer,0.9);
    }
    gzSmokeBlob(bs[0]-br*0.13,bs[1]-br*0.16,br*0.66,br*0.53,
     seed+101,0.98*bFade,mid,0.9);
    gzSmokeBlob(bs[0]-br*0.08,bs[1]-br*0.22,br*0.40,br*0.32,
     seed+211,1.0*bFade*flick,core,0.65);
-   if(bage<3.4)
-    gzFlameTongues(bs[0],bs[1]+br*0.34,br*0.90,br*0.46,
-     seed+307,bFade*(1-bage/3.8)*0.55,13);
+   if(bage<3.9)
+    gzFlameTongues(bs[0],bs[1]+br*0.34,br*0.95,br*0.52,
+     seed+307,bFade*(1-bage/4.2)*0.55,17);
   }else if(p.kind==="stem2"){
    var sage=p.life+p.delay;
    var prog=Math.max(0,Math.min(1,p.life/p.rise));
@@ -4087,7 +4092,7 @@ function gzDrawFire(){
    var cage=p.life+p.delay;
    var grow=smooth01((cage-0.6)/5.5);
    var crad=p.rad*(0.48+0.68*grow)*(0.72+0.28*(p.scale||1));
-   var curl=smooth01((cage-3)/4)*Math.pow(p.rad/2.05,2);
+   var curl=smooth01((cage-3)/4)*Math.pow(p.rad/2.55,2);
    var cz=gzCapZ(cage,p.baseZ)-curl*22+p.zoff*(1-grow*0.4);
    var cs=gzFirePoint(p.ox+Math.cos(p.ang)*crad,
                       p.oy+Math.sin(p.ang)*crad,cz);
