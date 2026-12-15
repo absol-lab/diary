@@ -64,7 +64,7 @@
     if (vpLoading) return vpLoadPromise;
     vpLoading = true;
     var cached = null;
-    try { cached = localStorage.getItem("damplow.videoShiningB64.v4"); } catch (e) {}
+    try { cached = localStorage.getItem("damplow.videoShiningB64.v5"); } catch (e) {}
     var got = cached ? Promise.resolve(cached)
       : (typeof relayCall === "function" && relayReady()
           ? relayCall("get", "damplow-video-shining-car.json").then(function (g) {
@@ -74,7 +74,7 @@
               var b64 = (q1 >= 0 && q2 > q1) ? c.slice(q1 + 1, q2) : null;
               if (!b64) throw new Error("empty");
               setTimeout(function () {
-                try { localStorage.setItem("damplow.videoShiningB64.v4", b64); } catch (e) {}
+                try { localStorage.setItem("damplow.videoShiningB64.v5", b64); } catch (e) {}
               }, 800);
               return b64;
             })
@@ -162,13 +162,13 @@
           '<video class="hv-vp-video" playsinline preload="auto"></video>' +
           '<div class="hv-vp-side">' +
             '<button type="button" class="hv-vp-sbtn" data-vp="open" aria-label="開く" title="開く">' +
-              '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" fill="#e8d878" stroke="#333"/></svg></button>' +
+              '<img class="hv-vp-pixicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAkUlEQVR4nGNgGOqAEYn9nwg1ZFvw////BuwKGBsosoSJkAKoxf9JwKgOhJnz4oQDuY5EARIWB5DNZWBBlhQ330+R4S9POmKIsTAgeQubAjLBfwaoL1gYGBgYXpxwYBA3d6CKyS9OwIOJgYGBiEimFIxaMGoB5QCekw9OXEAVAzUsFFD48LKIKqZjmjsKRgEVAACE/yY6ywZ92gAAAABJRU5ErkJggg==" alt=""></button>' +
             '<button type="button" class="hv-vp-sbtn" data-vp="info" aria-label="情報" title="情報">' +
-              '<svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" fill="#fff" stroke="#333"/><path d="M9 8h6M9 12h6M9 16h4" stroke="#36c" stroke-width="1.6"/></svg></button>' +
+              '<img class="hv-vp-pixicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAhUlEQVR4nO2TyxGAIAxEdx0LgVKsBEvRUuzEUugkHvGSEBw/4wzvGrIPAgAPQ6MmN2SoRRHx5ZM0JaPVnHM2w0MI1Q2YAgCIMao1zymH6gpnkIZ5B9PqC9kXqndgCsjNZ8CsClwjKtYEkdTS0ia4QvUVnfGPrPD/EXVBlc9eEan//k7nZQ7Q6SRC3lMlJgAAAABJRU5ErkJggg==" alt=""></button>' +
             '<button type="button" class="hv-vp-sbtn" data-vp="mute" aria-label="音" title="音">' +
-              '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" fill="#444"/><path d="M16 9q3 3 0 6M18.5 6.5q5 5.5 0 11" stroke="#2a2" fill="none" stroke-width="1.8"/></svg></button>' +
+              '<img class="hv-vp-pixicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAkElEQVR4nO1UQQ7AIAjDZQ/re/cKH+JftsO2ZCIKzHkwWRNOhBahQvTjhwP7FV3FNYIq8WIk1/KhllxblQAK8hijmZwLeOenkhOxEQEgAE4dh8AIzC+QuYg55HMByREtZwUyOEm1mSDCa5oilh1oTdwvObHlDVmXHB4h55N8q/pdlDLSooH3Asl2Wub/aMNxAGAqIB+uiQVhAAAAAElFTkSuQmCC" alt=""></button>' +
             '<button type="button" class="hv-vp-sbtn" data-vp="full" aria-label="全画面" title="全画面">' +
-              '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="#333" stroke-width="2.2" fill="none"/></svg></button>' +
+              '<img class="hv-vp-pixicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAO0lEQVR4nGNgoDFgRGL/J0INMiBKPROpLqIE/GfA7Sqy9dHcB3QNolEwCkbBcACjhR1WMLxqtFGAFQAAc30MB/a36VUAAAAASUVORK5CYII=" alt=""></button>' +
           '</div>' +
         '</div>' +
         '<div class="hv-vp-seekrow">' +
@@ -390,14 +390,10 @@
     video: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" fill="#222" stroke="#000"/><path d="M10 8.5v7l6-3.5z" fill="#e8e8e8"/></svg>'
   };
   function buildToolbar() {
-    var tabs = document.querySelectorAll(".hv-lower-tab");
-    tabs.forEach(function (b) {
-      var name = b.getAttribute("data-ltab");
-      b.innerHTML = ICONS[name === "info" ? "info" : "camera"];
-      b.setAttribute("aria-label", name === "info" ? "情報" : "カメラ");
-      b.title = name === "info" ? "情報" : "カメラ";
-    });
-    var panel = document.getElementById("hvPanelCamera");
+    /* v5.65: no lower tabs/panel any more. The toolbar holds
+       every world control; info is one icon in it, opening the
+       info panel on the right like the other panels. */
+    var panel = document.getElementById("hvToolbar");
     var bar = document.getElementById("hvCamBar");
     if (!panel || !bar || document.getElementById("hvSliderBox")) return;
     /* tuck the resolution + light rows behind one icon */
@@ -411,14 +407,11 @@
           /解像度|光/.test(lab.textContent)) lab.style.display = "none";
       box.appendChild(row);
     });
-    /* v5.52: panels open in the empty right-hand space, not
-       under the left toolbar. Move the slider box and the info
-       panel out of the toolbar onto the card (CSS places them
-       top-right, clear of the strip). */
+    /* panels open in the empty right-hand space, not under
+       the left toolbar (CSS places them top-right). */
     var card = document.querySelector(".hv-room-card");
     (card || panel).appendChild(box);
     var info = document.getElementById("hvPanelInfo");
-    if (card && info) card.appendChild(info);
     function mkBarBtn(icon, label, fn) {
       var b = el("button", "hv-kenney-btn win95-btn", icon);
       b.type = "button";
@@ -436,6 +429,13 @@
     mkBarBtn(ICONS.video, "Video Player", function () {
       window.HVVideoPlayer.toggle();
     });
+    if (info) {
+      var infoBtn = mkBarBtn(ICONS.info, "情報", function () {
+        var open = info.style.display === "none";
+        info.style.display = open ? "" : "none";
+        infoBtn.classList.toggle("on", open);
+      });
+    }
   }
 
   buildMenuStrip();
@@ -463,9 +463,10 @@
     var info = document.getElementById("hvPanelInfo");
     if (info && info.style.display !== "none" &&
         !info.contains(e.target) &&
-        !(e.target.closest && e.target.closest(".hv-lower-tabs")) &&
-        typeof hvLowerTab === "function") {
-      hvLowerTab("camera");
+        !(e.target.closest && e.target.closest("[aria-label='情報']"))) {
+      info.style.display = "none";
+      var ib = document.querySelector("[aria-label='情報']");
+      if (ib) ib.classList.remove("on");
     }
   }, true);
 })();

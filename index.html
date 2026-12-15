@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="5.64">
+<meta name="app-version" content="5.65">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -34,7 +34,7 @@
     radial-gradient(rgba(0,0,0,.13) 1px,transparent 1.6px) 0 0/37px 29px,
     radial-gradient(rgba(255,255,255,.10) 1px,transparent 1.6px) 19px 9px/43px 37px,
     linear-gradient(180deg,rgba(255,255,255,.10),rgba(0,0,0,.18)),
-    repeating-conic-gradient(#008a8a 0% 25%,#007474 0% 50%) 0 0/4px 4px;
+    #008080;
   -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none}
 #splash.boot.hide{opacity:0;pointer-events:none}
 .boot-window{flex:0 1 auto;width:min(88vw,368px);max-width:100%;box-sizing:border-box;padding:3px;
@@ -44,13 +44,13 @@
     linear-gradient(180deg,rgba(255,255,255,.20),rgba(255,255,255,0) 42%,rgba(0,0,0,.11)),
     radial-gradient(rgba(0,0,0,.08) 1px,transparent 1.5px) 0 0/37px 29px,
     radial-gradient(rgba(255,255,255,.12) 1px,transparent 1.5px) 13px 7px/41px 31px,
-    repeating-conic-gradient(#c6c6c6 0% 25%,#bababa 0% 50%) 0 0/4px 4px}
+    #c0c0c0}
 .boot-titlebar{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 7px;color:#fff;
   font-size:16px;line-height:1.25;text-shadow:1px 1px 0 rgba(0,0,40,.85);
   background:
     linear-gradient(180deg,rgba(255,255,255,.16),rgba(0,0,0,.22)),
     radial-gradient(rgba(255,255,255,.10) 1px,transparent 1.5px) 0 0/37px 29px,
-    repeating-conic-gradient(#00008c 0% 25%,#000074 0% 50%) 0 0/4px 4px}
+    #000080}
 .boot-appicon{position:relative;flex:0 0 auto;width:18px;height:16px;background:
   linear-gradient(180deg,#7a4a2b 0 5px,#d8c9a3 5px 13px,#315c3a 13px);
   box-shadow:inset 2px 2px 0 rgba(255,255,255,.35),inset -2px -2px 0 rgba(0,0,0,.35),1px 1px 0 #000}
@@ -60,7 +60,7 @@
 .boot-winbtns{display:flex;gap:3px}.boot-winbtns span{display:flex;align-items:center;justify-content:center;
   width:20px;height:18px;color:#111;font-size:13px;line-height:1;text-shadow:1px 1px 0 rgba(110,110,110,.55);
   border:2px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;
-  background:repeating-conic-gradient(#c6c6c6 0% 25%,#bababa 0% 50%) 0 0/4px 4px}
+  background:#c0c0c0}
 .boot-body{padding:10px 10px 11px}
 .boot-scene{position:relative;height:184px;overflow:hidden;box-sizing:border-box;
   border:2px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 2px 2px 0 #000;
@@ -68,8 +68,7 @@
     #000;
   image-rendering:pixelated}
 .boot-scene::before{content:"";position:absolute;inset:0;opacity:.55;
-  background:repeating-conic-gradient(rgba(255,255,255,.06) 0% 25%,rgba(0,0,0,.07) 0% 50%) 0 0/4px 4px}
-.boot-scene::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:none;position:absolute;inset:0;z-index:2;pointer-events:none;
   background:repeating-linear-gradient(180deg,transparent 0 3px,rgba(0,0,0,.13) 3px 4px)}
 /* v5.48: a movie scene plays where the house picture is, once the
    clip arrives; until then (or if it never does) the house stays. */
@@ -85,21 +84,20 @@
 #bootPct{position:absolute;right:0;min-width:43px;text-align:right}
 .boot-track{position:relative;height:22px;margin-top:7px;overflow:hidden;box-sizing:border-box;
   border:2px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 2px 2px 0 #000;
-  background:repeating-conic-gradient(#f7f7f2 0% 25%,#ecece6 0% 50%) 0 0/4px 4px}
+  background:#ffffff}
 #bootFill{position:relative;height:100%;width:3%;transition:width .28s steps(8,end);
   background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(0,0,0,.20)),
     repeating-linear-gradient(90deg,#000080 0 12px,#1084d0 12px 14px,#000080 14px 24px,#f7f7f2 24px 26px)}
 #bootFill::after{content:"";position:absolute;inset:0;
-  background:repeating-conic-gradient(rgba(255,255,255,.13) 0% 25%,rgba(0,0,0,.10) 0% 50%) 0 0/4px 4px}
-#bootStart{display:block;margin:12px auto 2px;padding:9px 34px;color:#111;font:inherit;font-size:19px;letter-spacing:.22em;cursor:pointer;
+  background:none;margin:12px auto 2px;padding:9px 34px;color:#111;font:inherit;font-size:19px;letter-spacing:.22em;cursor:pointer;
   border:2px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080;
-  background:repeating-conic-gradient(#c6c6c6 0% 25%,#bababa 0% 50%) 0 0/4px 4px;
+  background:#c0c0c0;
   -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 #bootStart[hidden]{display:none}
 #bootStart:active{border-color:#000 #fff #fff #000;box-shadow:inset 2px 2px 0 #808080}
 #bootReload{margin-top:9px;padding:6px 14px;color:#111;font:inherit;font-size:16px;cursor:pointer;
   border:2px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080;
-  background:repeating-conic-gradient(#c6c6c6 0% 25%,#bababa 0% 50%) 0 0/4px 4px;
+  background:#c0c0c0;
   -webkit-touch-callout:none;user-select:none}
 #bootReload:active{border-color:#000 #fff #fff #000;box-shadow:inset 2px 2px 0 #808080}
 @keyframes bootDots{0%{content:"."}33%{content:".."}66%{content:"..."}}
@@ -109,10 +107,10 @@
 @media (max-height:640px){.boot-scene{height:132px}}
 @media (prefers-reduced-motion:reduce){#splash.boot *,#splash.boot *::before,#splash.boot *::after{animation:none!important;transition:none!important}}
 </style>
-<link rel="preload" as="script" href="hv-world.js?v=564">
-<link rel="stylesheet" href="app.css?v=564">
-<link rel="stylesheet" href="charm.css?v=564">
-<link rel="stylesheet" href="ui.css?v=564">
+<link rel="preload" as="script" href="hv-world.js?v=565">
+<link rel="stylesheet" href="app.css?v=565">
+<link rel="stylesheet" href="charm.css?v=565">
+<link rel="stylesheet" href="ui.css?v=565">
 </head>
 <body data-theme="sumi" data-fontsize="standard" data-fontfamily="mincho">
 <script>try{var r=localStorage.getItem('diaryStandalone.data.v1');if(r){var s=(JSON.parse(r)||{}).settings;if(s){document.body.dataset.theme='sumi';if(s.fontSize)document.body.dataset.fontsize=s.fontSize;if(s.fontFamily)document.body.dataset.fontfamily=s.fontFamily;}}}catch(e){}</script>
@@ -120,7 +118,7 @@
   <!-- ======= STARTUP / LOADING (v5.35) ======= -->
   <div id="splash" class="wait boot" role="status" aria-label="NOW LOADING">
     <div class="boot-window">
-      <div class="boot-titlebar"><span class="boot-appicon" aria-hidden="true"></span><span class="boot-title">Damplow v5.64</span><span class="boot-winbtns" aria-hidden="true"><span>_</span><span>□</span></span></div>
+      <div class="boot-titlebar"><span class="boot-appicon" aria-hidden="true"></span><span class="boot-title">Damplow v5.65</span><span class="boot-winbtns" aria-hidden="true"><span>_</span><span>□</span></span></div>
       <div class="boot-body">
         <div class="boot-scene" aria-hidden="true"><video class="boot-video" muted loop playsinline preload="auto"></video></div>
         <div class="boot-statusrow"><span id="bootStatus">NOW LOADING<span class="boot-dots" aria-hidden="true"></span></span><span id="bootPct">3%</span></div>
@@ -153,7 +151,7 @@
        Everything (fetch, playback, object URL) is torn down
        when the boot screen opens or fails -- nothing remains. */
     var BOOT_CLIPS=[
-      { file:'damplow-video-shining-car.json', cache:'damplow.videoShiningB64.v4' }
+      { file:'damplow-video-shining-car.json', cache:'damplow.videoShiningB64.v5' }
     ];
     var bootVid=null, bootVidUrl=null, bootVidAbort=null, bootVidDead=false;
     function bootVidCleanup(){
@@ -349,40 +347,26 @@
             </span>
           </span>
         </div>
-        <div class="hv-room-controls">
-          <!-- v5.14 (Shoma): lower area is tabs. Camera controls
-               and the old Human Voyager card contents swap in
-               the same area; the world fills the freed top. -->
-          <div class="hv-lower-tabs" role="tablist">
-            <button type="button" class="hv-lower-tab on" data-ltab="camera" onclick="hvLowerTab('camera')">カメラ</button>
-            <button type="button" class="hv-lower-tab" data-ltab="info" onclick="hvLowerTab('info')">情報</button>
+        <!-- v5.65 (Shoma 2026-12-15 09:01): the old bottom panel
+             (camera/info lower tabs under the world) is gone for
+             good. Controls exist only as the left icon toolbar
+             floating over the world; the info strip is a panel
+             opened from that toolbar. No duplicate controls. -->
+        <div class="hv-room-controls" id="hvToolbar" aria-label="世界の操作">
+          <div class="hv-cam-bar" id="hvCamBar"></div>
+          <div class="hv-res-row">
+            <label for="hvRes">解像度</label>
+            <input id="hvRes" type="range" min="120" max="800" step="10" value="320" aria-label="内部解像度">
+            <span class="hv-res-val" id="hvResVal">320px</span>
           </div>
-          <div class="hv-lower-panel" id="hvPanelCamera">
-            <div class="hv-cam-bar" id="hvCamBar"></div>
-            <div class="hv-res-row">
-              <label for="hvRes">解像度</label>
-              <input id="hvRes" type="range" min="120" max="800" step="10" value="320" aria-label="内部解像度">
-              <span class="hv-res-val" id="hvResVal">320px</span>
-            </div>
-          </div>
-          <div class="hv-lower-panel hv-strip" id="hvPanelInfo" style="display:none" aria-label="今日の状態">
+        </div>
+        <div class="hv-strip" id="hvPanelInfo" style="display:none" aria-label="今日の状態">
             <span id="hvDateLine"></span>
             <span>共テまであと <span id="hvDays">–</span> 日（1月16日 本番）</span>
             <span>今日の日記 <span id="hvTodayDiary">–</span></span>
             <button type="button" class="hv-calbtn" onclick="showView('calendar')" aria-label="カレンダーを開く"><img class="pxicon" src="data:image/png;base64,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" alt="" aria-hidden="true">カレンダー</button>
             <span id="hvEnvLine" aria-label="現在の時刻と取手の気温・湿度">--:--:--　取手 気温・湿度を取得中</span>
-          </div>
         </div>
-        <script>
-        function hvLowerTab(name){
-          document.querySelectorAll('.hv-lower-tab').forEach(function(b){
-            b.classList.toggle('on', b.dataset.ltab===name); });
-          document.getElementById('hvPanelCamera').style.display =
-            name==='camera' ? '' : 'none';
-          document.getElementById('hvPanelInfo').style.display =
-            name==='info' ? '' : 'none';
-        }
-        </script>
       </section>
 
       </div>
@@ -671,35 +655,35 @@
   <input type="file" id="photofile" accept="image/*" style="display:none" onchange="onPhotoFile(this)">
 
 <!-- 機能ごとに分離 (v5.23)。読み込み順は分離前と同一。順番を変えないこと -->
-<script src="app-core.js?v=564" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-core.js')"></script>
+<script src="app-core.js?v=565" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-core.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(5);</script>
-<script src="app-assets.js?v=564" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-assets.js')"></script>
+<script src="app-assets.js?v=565" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-assets.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(7);</script>
-<script src="app-diary.js?v=564" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-diary.js')"></script>
+<script src="app-diary.js?v=565" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-diary.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(8);</script>
-<script src="app-settings.js?v=564" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-settings.js')"></script>
+<script src="app-settings.js?v=565" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-settings.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(8);</script>
-<script src="app-sync.js?v=564" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-sync.js')"></script>
+<script src="app-sync.js?v=565" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-sync.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(9);</script>
-<script src="app-memo.js?v=564" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-memo.js')"></script>
+<script src="app-memo.js?v=565" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-memo.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(9);</script>
-<script src="app-update.js?v=564" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-update.js')"></script>
+<script src="app-update.js?v=565" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-update.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(10);</script>
-<script src="app-todo.js?v=564" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-todo.js')"></script>
+<script src="app-todo.js?v=565" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-todo.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(11);</script>
-<script src="app-home.js?v=564" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-home.js')"></script>
+<script src="app-home.js?v=565" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-home.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(12);</script>
-<script src="app-money.js?v=564" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-money.js')"></script>
+<script src="app-money.js?v=565" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-money.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(12);</script>
-<script src="app-notifications.js?v=564" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-notifications.js')"></script>
+<script src="app-notifications.js?v=565" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-notifications.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(14);</script>
-<script src="app-init.js?v=564" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-init.js')"></script>
+<script src="app-init.js?v=565" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-init.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(14);</script>
 <script src="app-charm.js?v=5501"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(16);</script>
-<script src="hv-world.js?v=564"></script>
+<script src="hv-world.js?v=565"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(88);</script>
-<script src="app-bgm.js?v=564"></script>
+<script src="app-bgm.js?v=565"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(90);</script>
 
 
@@ -736,7 +720,7 @@
       var e = document.getElementById(id); if (e) e.remove();
     });
     var s = document.createElement("script");
-    s.src = "hv-world.js?v=564&r=" + tries + "_" + Date.now();
+    s.src = "hv-world.js?v=565&r=" + tries + "_" + Date.now();
     s.onload = function () {
       if (window.HVWorld) {
         msg.remove();
@@ -754,8 +738,8 @@
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){setTimeout(function(){navigator.serviceWorker.register('sw.js').catch(function(){});},0);});}</script>
 
 <!-- ======= SimCity 取手駅東口 (city.js, v5.23で分離) ======= -->
-<script src="city.js?v=564"></script>
-<script src="app-sc2000.js?v=564"></script>
+<script src="city.js?v=565"></script>
+<script src="app-sc2000.js?v=565"></script>
 <script>window.__damplowBoot&&__damplowBoot.scriptsDone();</script>
 
 

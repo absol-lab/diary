@@ -333,13 +333,13 @@
     position: fixed; left: 50%; transform: translateX(-50%);
     bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 45;
     display: flex; gap: 1px; padding: 4px;
-    background: var(--nav); border: 1px solid var(--line);
-    border: 1px solid color-mix(in srgb, var(--text) 13%, transparent); border-radius: 999px;
-    box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.10), inset 0 -8px 16px rgba(255,255,255,.03);
+    background: #c0c0c0; border: 2px solid; border-color: #dfdfdf #000 #000 #dfdfdf;
+    border-radius: 0;
+    box-shadow: inset 1px 1px 0 #fff, inset -1px -1px 0 #808080, 3px 3px 0 rgba(0,0,0,.35);
   }
   #pillnav button {
     position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px;
-    min-width: 44px; padding: 7px 4px; border-radius: 999px;
+    min-width: 44px; padding: 7px 4px; border-radius: 0;
     color: var(--muted);
     -webkit-touch-callout: none; user-select: none;
   }
@@ -778,9 +778,16 @@
   .hv-big { font-size: calc(var(--fs) * 1.15); font-weight: 700; }
   .hv-count { color: var(--accent); }
   .hv-room-card { padding: 10px; }
-  /* 部屋の下の操作エリア：カメラボタン＋内部解像度バー（部屋に被せない） */
-  .hv-room-controls { flex: none; padding-top: 8px; -webkit-touch-callout: none; user-select: none; }
-  .hv-cam-bar { display: flex; gap: 6px; }
+  /* v5.65: world controls are only the left icon toolbar
+     floating over the world. There is no bottom panel in the
+     base layer either, so a stale stylesheet can never bring
+     the old under-world panel back. */
+  .hv-room-card { position: relative; }
+  .hv-room-controls { position: absolute; z-index: 8; left: 8px; top: 46px;
+    width: 70px; max-height: calc(100% - 54px); overflow-y: auto;
+    -webkit-touch-callout: none; user-select: none; pointer-events: none; }
+  .hv-room-controls button, .hv-room-controls input { pointer-events: auto; }
+  .hv-cam-bar { display: grid; grid-template-columns: repeat(2, 1fr); gap: 2px; }
   .hv-res-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px 0; color: var(--muted); font-size: calc(var(--fs) * .8); letter-spacing: .04em; }
   .hv-res-row label { flex: none; }
   .hv-res-row input[type="range"] { flex: 1; min-width: 0; margin: 0; accent-color: var(--accent); touch-action: pan-y; }
