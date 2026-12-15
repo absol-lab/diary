@@ -12866,7 +12866,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (lightBtn) lightBtn.classList.toggle("on", lightPanelOpen);
   }
   if (bar) {
-    bar.innerHTML = "";
+    /* v6.02 (Shoma 2026-12-15 15:52, iPhone 12): the world
+       bundle loads in parallel with the essential scripts.
+       On a fresh/slow device app-bgm.js and app-sc2000.js
+       run first and append music / home-settings / Video
+       Player / info to this bar; the old bar.innerHTML=""
+       here then wiped those four buttons, leaving only the
+       8 world icons (4 rows). Remove only this world's own
+       buttons, and insert them before any foreign button so
+       the order is the same whichever side runs first. */
+    bar.querySelectorAll("[data-hv-world-btn]").forEach(function (n) {
+      try { n.remove(); } catch (e) {}
+    });
+    var barAnchor = bar.firstChild;
     bar.style.flexWrap = "nowrap";
     var btnStyle =
       "flex:1 1 0;min-width:0;height:36px;padding:2px;" +
@@ -12876,7 +12888,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       b.type = "button"; b.className = "hv-kenney-btn win95-btn"; b.style.cssText = btnStyle;
       if (icon) b.innerHTML = icon; else b.textContent = label;
       if (label) { b.setAttribute("aria-label", label); b.title = label; }
-      b.addEventListener("click", fn); bar.appendChild(b); return b;
+      b.dataset.hvWorldBtn = "1";
+      b.addEventListener("click", fn);
+      if (barAnchor && barAnchor.parentNode === bar) bar.insertBefore(b, barAnchor);
+      else bar.appendChild(b);
+      return b;
     }
     [["person", "人物"], ["doll", "ドールハウス"], ["surveil", "監視カメラ"], ["free", "自由"]].forEach(function (pair) {
       camBtns[pair[0]] = mkBtn(pair[1], function () { window.HVWorld.setCamMode(pair[0]); }, HV_ICON[pair[0]]);
