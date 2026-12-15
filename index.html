@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="5.88">
+<meta name="app-version" content="5.89">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -222,14 +222,14 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false;
     var STAGES=[
-      {css:'app.css?v=588',w:195},{css:'ui.css?v=588',w:192},
-      {js:'app-core.js?v=588',w:33},{js:'app-diary.js?v=588',w:51},
-      {js:'app-settings.js?v=588',w:72},{js:'app-sync.js?v=588',w:17},
-      {js:'app-memo.js?v=588',w:37},{js:'app-update.js?v=588',w:4},
-      {js:'app-todo.js?v=588',w:99},{js:'app-home.js?v=588',w:8},
-      {js:'app-money.js?v=588',w:19},{js:'app-init.js?v=588',w:2},
-      {js:'app-bgm.js?v=588',w:57},
-      {js:'app-sc2000.js?v=588',w:30}
+      {css:'app.css?v=589',w:195},{css:'ui.css?v=589',w:192},
+      {js:'app-core.js?v=589',w:33},{js:'app-diary.js?v=589',w:51},
+      {js:'app-settings.js?v=589',w:72},{js:'app-sync.js?v=589',w:17},
+      {js:'app-memo.js?v=589',w:37},{js:'app-update.js?v=589',w:4},
+      {js:'app-todo.js?v=589',w:99},{js:'app-home.js?v=589',w:8},
+      {js:'app-money.js?v=589',w:19},{js:'app-init.js?v=589',w:2},
+      {js:'app-bgm.js?v=589',w:57},
+      {js:'app-sc2000.js?v=589',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     function render(){ if(fill) fill.style.width=pct+'%'; if(pctEl) pctEl.textContent=pct+'%';
@@ -377,7 +377,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
            serve the broken cached bundle first on every
            device. Releases that do not touch the bundle
            keep the previous URL and its cache. */
-        sc.src='hv-world.js?v=588'+(retry?('&r='+retry+'_'+Date.now()):'');
+        sc.src='hv-world.js?v=589'+(retry?('&r='+retry+'_'+Date.now()):'');
         sc.async=true;
         sc.onload=function(){
           if(window.HVWorld) done(null);

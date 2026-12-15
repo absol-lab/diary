@@ -1,4 +1,4 @@
-// Damplow service worker v5.88.
+// Damplow service worker v5.89.
 // Root fix for slow boots: the old worker changed cache name
 // every release, precached ~15MB of payloads with cache:'reload'
 // on install, then deleted the previous cache -- so every
@@ -10,13 +10,23 @@
 // never cached, so updates are never masked.
 var CACHE = 'damplow-assets-v1';
 var SHELL = [
-  'app.css?v=588','ui.css?v=588','charm.css?v=588',
-  'app-core.js?v=588','app-diary.js?v=588','app-settings.js?v=588',
-  'app-sync.js?v=588','app-memo.js?v=588','app-update.js?v=588',
-  'app-todo.js?v=588','app-home.js?v=588','app-money.js?v=588',
-  'app-init.js?v=588','hv-world.js?v=588','app-bgm.js?v=588',
-  'app-sc2000.js?v=588','app-assets.js?v=588',
-  'app-notifications.js?v=588','city.js?v=588','app-charm.js?v=5527'
+  'app.css?v=589','ui.css?v=589','charm.css?v=589',
+  'app-core.js?v=589','app-diary.js?v=589','app-settings.js?v=589',
+  'app-sync.js?v=589','app-memo.js?v=589','app-update.js?v=589',
+  'app-todo.js?v=589','app-home.js?v=589','app-money.js?v=589',
+  'app-init.js?v=589','hv-world.js?v=589','app-bgm.js?v=589',
+  'app-sc2000.js?v=589','app-assets.js?v=589',
+  'app-notifications.js?v=589','city.js?v=589','app-charm.js?v=5527'
+];
+var PAYLOADS = [
+  'hv-props-b64.js?v=562','hv-props2-b64.js?v=589',
+  'hv-props3-b64.js?v=562','hv-props4-b64.js?v=588',
+  'hv-pendant-b64.js?v=511','hv-trees-b64.js?v=511',
+  'hv-constantine-b64.js?v=492','hv-constantine2-b64.js?v=492',
+  'hv-quaternius-b64.js?v=488','hv-human4-b64.js?v=493',
+  'hv-person5-b64.js?v=513','hv-cctv-b64.js?v=511',
+  'hv-door-b64.js?v=513','hv-easel-b64.js?v=513',
+  'hv-bgm-b64.js?v=494','hv-se-b64.js?v=523'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(self.skipWaiting());
@@ -43,16 +53,24 @@ self.addEventListener('activate', function (e) {
       await caches.delete(k);
     }
     // Prune stale shell/world versions so the cache cannot grow
-    // by ~7MB per shipment. Payload URLs are immutable and kept.
+    // by ~7MB per shipment. v5.89: payloads are pruned too --
+    // only the exact current payload URLs (query = content
+    // version) are kept, so a repaired/replaced payload's old
+    // copy does not linger forever. When a payload file's
+    // content changes, bump its ?v= in code AND here.
     try {
       var keep = {};
-      SHELL.forEach(function (u) { keep[new URL(u, self.location.href).href] = 1; });
+      SHELL.concat(PAYLOADS).forEach(function (u) {
+        keep[new URL(u, self.location.href).href] = 1;
+      });
       var mine = await cache.keys();
       for (var m = 0; m < mine.length; m++) {
         var url = new URL(mine[m].url);
         var base = url.pathname.split('/').pop();
-        if (/^(app-[a-z0-9-]+\.js|app\.css|ui\.css|charm\.css|city\.js|hv-world\.js)$/.test(base) &&
-            !keep[mine[m].url]) await cache.delete(mine[m]);
+        var managed =
+          /^(app-[a-z0-9-]+\.js|app\.css|ui\.css|charm\.css|city\.js|hv-world\.js)$/.test(base) ||
+          /^hv-[a-z0-9-]+-b64\.js$/.test(base);
+        if (managed && !keep[mine[m].url]) await cache.delete(mine[m]);
       }
     } catch (err) {}
     await self.clients.claim();
@@ -88,7 +106,7 @@ self.addEventListener('fetch', function (e) {
         var cu = new URL(url.href); cu.searchParams.delete('r');
         canonical = cu.href;
       }
-      e.waitUntil(cache.put(canonical, copy));
+      e.waitUntil(cache.put(canonical, copy).catch(function () {}));
     }
     return res;
   })());

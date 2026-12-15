@@ -1,7 +1,7 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= self update ================= */
-const APP_VERSION='5.88';
+const APP_VERSION='5.89';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v5.39: bottom-right version badge removed (Shoma 2026-12-14).
    Header version (verbadge) and SimCity title-bar version remain. */
@@ -13,8 +13,18 @@ function splashGo(){
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
 function checkForUpdate(){
   if(location.hash && location.hash.indexOf('access_token')>=0){ splashGo(); return; } /* 認証戻りの時は触らない */
+  /* v5.89: once entered, an update never reloads the app
+     (v5.86), so the periodic check only fetched the page
+     every 3 minutes to do nothing. Skip it entirely; the
+     new version is picked up on the next open. */
+  if(window.__damplowBoot && __damplowBoot.isDone()){ splashGo(); return; }
   try{
-    (window.__damplowUpdateFetch || fetch(location.pathname+'?cv='+Date.now(), { cache:'no-store', headers:{ 'Range':'bytes=0-4095' } })
+    /* v5.89: the boot-time fetch promise is consumed once.
+       Reusing it forever meant later checks never actually
+       re-fetched and always compared against the boot value. */
+    const bootFetch=window.__damplowUpdateFetch;
+    if(bootFetch) window.__damplowUpdateFetch=null;
+    (bootFetch || fetch(location.pathname+'?cv='+Date.now(), { cache:'no-store', headers:{ 'Range':'bytes=0-4095' } })
       .then(r=>r.text())
       .then(t=>{ const m=t.match(/name="app-version" content="([0-9.]+)"/); return m?m[1]:null; })
       .catch(()=>null))
