@@ -115,8 +115,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   camera.upperRadiusLimit = 40; // v5.13: 55 let pinch+inertia blow out to fog/sky whiteout
   camera.lowerBetaLimit = 0.18;
   camera.upperBetaLimit = 1.25; // v5.15: 1.38 still let sky/fog fill the frame on device (Shoma 15:22 white world); 1.25 keeps ground in frame
-  camera.minZ = 0.03;
-  camera.maxZ = 140;
+  camera.minZ = 0.08; // v5.78: 0.03/140 starved depth precision -> lining/floor z-fight flicker
+  camera.maxZ = 90;
   camera.panningSensibility = 900; // v5.14: 450 panned the target into empty corners too easily (higher = slower)
   // v5.18 (Shoma 2026-12-14 16:27): finger right = the
   // furniture moves right. Measured sign: alpha increasing
@@ -159,6 +159,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      Signs keep the settled feel: finger right = furniture
      right (alpha decreases), finger down = scene pulled down
      (beta decreases), 700px per radian as before. */
+  // v5.78 camera sensitivity (Shoma): rotation / zoom / pan
+  // multipliers, persisted. 1 = the settled feel above.
+  var camSens = { rot: 1, zoom: 1, pan: 1 };
+  try {
+    var cs0 = JSON.parse(localStorage.getItem("hvCamSens") || "null");
+    if (cs0) ["rot", "zoom", "pan"].forEach(function (k) {
+      if (cs0[k] >= 0.3 && cs0[k] <= 2.5) camSens[k] = +cs0[k];
+    });
+  } catch (e) {}
+  function setCamSens(o) {
+    o = o || {};
+    ["rot", "zoom", "pan"].forEach(function (k) {
+      if (o[k] != null)
+        camSens[k] = Math.max(0.3, Math.min(2.5, +o[k] || 1));
+    });
+    try { localStorage.setItem("hvCamSens", JSON.stringify(camSens)); }
+    catch (e) {}
+    return { rot: camSens.rot, zoom: camSens.zoom, pan: camSens.pan };
+  }
   (function ownCameraControls() {
     var pts = {}, pinching = false, pinchLock = false;
     var startDist = 0, startRadius = 0, lastCenter = null, lastOne = null;
@@ -223,9 +242,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           // a single coalesced/stale jump must not fling the view
           dx = Math.max(-56, Math.min(56, dx));
           dy = Math.max(-56, Math.min(56, dy));
-          camera.alpha -= dx / 700;
+          camera.alpha -= dx * camSens.rot / 700;
           camera.beta = Math.max(0.18, Math.min(1.25,
-            camera.beta - dy / 700));
+            camera.beta - dy * camSens.rot / 700));
           killInertia();
         }
         e.preventDefault();
@@ -246,7 +265,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // move applies only the spacing change since the last
       // move, capped at 4% -- radius can only follow fingers.
       if (d > 10 && startDist > 10) {
-        var ratio = Math.max(0.96, Math.min(1.04, startDist / d));
+        var cap = 0.04 * camSens.zoom;
+        var ratio = Math.max(1 - cap, Math.min(1 + cap,
+          Math.pow(startDist / d, camSens.zoom)));
         camera.radius = clampR(camera.radius * ratio);
       }
       var distChanged = startDist > 10 &&
@@ -273,7 +294,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           var gx = camera.target.x - fx, gz = camera.target.z - fz;
           var gl = Math.hypot(gx, gz) || 1; gx /= gl; gz /= gl;
           var rx = gz, rz = -gx;
-          var scale = 2 * camera.radius *
+          var scale = camSens.pan * 2 * camera.radius *
             Math.tan((camera.fov || 0.8) / 2) /
             Math.max(200, canvas.clientHeight || 600);
           camera.target.x += (rx * dcx - gx * dcy) * scale;
@@ -315,7 +336,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     canvas.addEventListener("wheel", function (e) {
       e.stopPropagation(); e.preventDefault();
       if (mode() !== "free" && mode() !== "doll" && mode() !== "person") return;
-      var f = Math.exp(Math.max(-0.12, Math.min(0.12, e.deltaY * 0.0012)));
+      var f = Math.exp(Math.max(-0.12, Math.min(0.12,
+        e.deltaY * 0.0012 * camSens.zoom)));
       camera.radius = clampR(camera.radius * f);
       killInertia();
     }, { capture: true, passive: false });
@@ -379,7 +401,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // strength 0 -> 320 columns (barely there), 0.35 -> ~197
     // (subtle default), 1 -> 80 (strong PS1). Rows follow the
     // canvas aspect so grid cells stay roughly square.
-    var gx = Math.max(48, Math.round(320 * Math.pow(0.16, st))); // v5.11: stronger mapping so 35% is visible, 100% is unmistakable
+    var gx = Math.max(64, Math.round(480 * Math.pow(0.25, st))); // v5.78: grid coarser than render pixels made walls/floor jump-blink
     var aspect = canvas.clientHeight > 0
       ? canvas.clientWidth / canvas.clientHeight : 1.25;
     aspect = Math.max(0.45, Math.min(2.2, aspect));
@@ -472,7 +494,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var shadows = new ShadowGenerator(1024, sun);
   shadows.usePercentageCloserFiltering = true;
   shadows.filteringQuality = ShadowGenerator.QUALITY_MEDIUM; // v4.99 lightweight: fewer PCF taps, shadow stays clear
-  shadows.bias = 0.0004; shadows.normalBias = 0.02;
+  shadows.bias = 0.0012; shadows.normalBias = 0.05; // v5.78 acne shimmer
   // v4.98 shadow root fix (Shoma: no shadows at noon, light 200%):
   // darkness 0.22 + blur 16 + strong shadowless fill (hemi + point
   // lights) washed contact shadows out entirely. Darkness 0, tighter
@@ -507,7 +529,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // covered ~44m, so a person was ~9 texels and blur ate it.
     g.usePercentageCloserFiltering = true;
     g.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
-    g.bias = 0.0004; g.normalBias = 0.02;
+    g.bias = 0.0012; g.normalBias = 0.05; // v5.78 acne shimmer
     g.darkness = 0;
     g.getShadowMap().refreshRate = 1; // v5.77 flicker fix
     shadowCasters.forEach(function (m) { g.addShadowCaster(m); });
@@ -972,6 +994,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function photoTex(b64, uScale, vScale) {
     var t = new Texture("data:image/jpeg;base64," + b64, scene);
     t.wrapU = Texture.WRAP_ADDRESSMODE; t.wrapV = Texture.WRAP_ADDRESSMODE;
+    t.anisotropicFilteringLevel = 4; // v5.78: grazing floor/wall shimmer
     t.uScale = uScale; t.vScale = vScale;
     return t;
   }
@@ -2336,7 +2359,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           // and rendered at glass alpha, which is why the frames
           // looked like faint ghosts. They still ghost with
           // their wall when it blocks the view.
-          var frameBase = mat("winFrame", 0.92, 0.85, 0.78);
+          var frameBase = mat("winFrame", 1.25, 1.08, 0.88); // v5.78: dark wood read as black at render res
           frameBase.diffuseTexture = photoTex(DARK_WOOD_TEX, 1, 1);
           frameBase.specularColor = new Color3(0.32, 0.28, 0.24);
           frameBase.specularPower = 48;
@@ -2354,18 +2377,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           }
           var cy = y + s.lo + h / 2;
           // perimeter frame (head, sill board, jambs)
-          winBar(mid, y + s.hi - 0.035, len, 0.07, 0.14);
-          winBar(mid, y + s.lo + 0.035, len, 0.07, 0.14);
-          winBar(s.a + 0.035, cy, 0.07, h, 0.14);
-          winBar(s.b - 0.035, cy, 0.07, h, 0.14);
+          winBar(mid, y + s.hi - 0.05, len, 0.1, 0.18);
+          winBar(mid, y + s.lo + 0.05, len, 0.1, 0.18);
+          winBar(s.a + 0.05, cy, 0.1, h, 0.18);
+          winBar(s.b - 0.05, cy, 0.1, h, 0.18);
           // sill ledge projecting from the wall face
           winBar(mid, y + s.lo - 0.015, len + 0.12, 0.045, 0.24);
           // mullions every ~1.2m + transom at 1.55m
           var nPane = Math.max(1, Math.round(len / 1.2));
           for (var fi = 1; fi < nPane; fi++)
-            winBar(s.a + len * fi / nPane, cy, 0.055, h - 0.1, 0.1);
+            winBar(s.a + len * fi / nPane, cy, 0.075, h - 0.1, 0.14);
           if (s.lo < 1.55 && s.hi > 1.55)
-            winBar(mid, y + 1.55, len - 0.1, 0.055, 0.1);
+            winBar(mid, y + 1.55, len - 0.1, 0.075, 0.14);
         }
       }
       if (!s.glass) { setBrickUV(mesh, axis, s.a, len, s.lo, h);
@@ -2383,7 +2406,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           linMat.diffuseTexture.uScale = 1; linMat.diffuseTexture.vScale = 1;
         }
         var inward = (side === "N" || side === "W") ? 1 : -1;
-        var off = inward * (T / 2 + 0.008);
+        var off = inward * (T / 2 + 0.02); // v5.78: 8mm lining z-fought the wall face
         var lin = axis === "x"
           ? box(group, "lining", len, h, 0.012, mid, y + s.lo + h / 2, fixed + off, linMat)
           : box(group, "lining", 0.012, h, len, fixed + off, y + s.lo + h / 2, mid, linMat);
@@ -4016,19 +4039,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var lightPanel = null, lightPanelOpen = false;
   function buildLightPanel() {
     if (lightPanel) return;
-    var win = win95Window("hvLightPanel", "光の調整", "\u2600");
-    var root = win.root;
-    root.style.cssText = "position:absolute;right:6px;top:6px;z-index:7;" +
-      "width:min(192px,53vw);display:none;";
-    win.btns.close.addEventListener("click", function () {
-      setLightPanel(false);
-    });
-    var bodyEl = win.body;
-    var menu = document.createElement("div");
-    menu.className = "win95-menubar";
-    menu.innerHTML = "<span><u>フ</u>ァイル</span><span><u>表</u>示</span>" +
-      "<span><u>ヘ</u>ルプ</span>";
-    bodyEl.appendChild(menu);
+    // v5.78 (Shoma): every home/world setting lives in ONE place --
+    // the settings panel beside the Video Player button (the
+    // slider box app-sc2000 builds). No separate light window,
+    // no duplicate light row, no settings-app light page.
+    var root = document.getElementById("hvHomeSettings");
+    if (!root) { root = document.createElement("div");
+      root.id = "hvHomeSettings"; wrap.appendChild(root); }
+    var bodyEl = root;
     function row(label) {
       var d = document.createElement("div");
       d.style.cssText = "display:flex;justify-content:space-between;" +
@@ -4054,6 +4072,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       bodyEl.appendChild(b);
       b._label = label; b.textContent = label; return b;
     }
+    var vRot = row("回転の感度");
+    var sRot = slider(30, 250, 5, function (v) {
+      setCamSens({ rot: v / 100 }); vRot.textContent = v + "%";
+    });
+    var vZoom = row("ズームの感度");
+    var sZoom = slider(30, 250, 5, function (v) {
+      setCamSens({ zoom: v / 100 }); vZoom.textContent = v + "%";
+    });
+    var vPan = row("移動の感度");
+    var sPan = slider(30, 250, 5, function (v) {
+      setCamSens({ pan: v / 100 }); vPan.textContent = v + "%";
+    });
     var vLevel = row("明るさ");
     var sLevel = slider(0, 200, 5, function (v) {
       window.HVWorld.setLightAdjust({ level: v / 100 });
@@ -4091,21 +4121,30 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       refreshLightPanel();
     });
     toggle("初期値に戻す", function () {
+      setCamSens({ rot: 1, zoom: 1, pan: 1 });
       window.HVWorld.setLightAdjust({ level: 1, temp: 0, shadow: 1 });
       window.HVWorld.setBloom(true);
       window.HVWorld.setVertexSnap({ on: true, strength: 0.35 });
       refreshLightPanel();
     });
-    root._ui = { sLevel: sLevel, vLevel: vLevel, sTemp: sTemp,
+    root._ui = { sRot: sRot, vRot: vRot, sZoom: sZoom, vZoom: vZoom,
+      sPan: sPan, vPan: vPan,
+      sLevel: sLevel, vLevel: vLevel, sTemp: sTemp,
       vTemp: vTemp, sShadow: sShadow, vShadow: vShadow,
       bBloom: bBloom, bVertex: bVertex, sVertex: sVertex,
       vVertex: vVertex, bLight: bLight, bLab: bLab };
-    wrap.appendChild(root);
     lightPanel = root;
+    refreshLightPanel(); // values correct on first open
   }
   function refreshLightPanel() {
     if (!lightPanel) return;
     var u = lightPanel._ui;
+    u.sRot.value = Math.round(camSens.rot * 100);
+    u.vRot.textContent = Math.round(camSens.rot * 100) + "%";
+    u.sZoom.value = Math.round(camSens.zoom * 100);
+    u.vZoom.textContent = Math.round(camSens.zoom * 100) + "%";
+    u.sPan.value = Math.round(camSens.pan * 100);
+    u.vPan.textContent = Math.round(camSens.pan * 100) + "%";
     u.sLevel.value = Math.round(lightLevel * 100);
     u.vLevel.textContent = Math.round(lightLevel * 100) + "%";
     u.sTemp.value = Math.round(lightTemp * 100);
@@ -4125,11 +4164,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function setLightPanel(open) {
     buildLightPanel();
     lightPanelOpen = !!open;
-    if (lightPanelOpen) {
-      lightPanel.style.left = "auto"; lightPanel.style.right = "8px";
-      lightPanel.style.top = "8px";
-    }
-    lightPanel.style.display = lightPanelOpen ? "block" : "none";
+    var box = document.getElementById("hvSliderBox");
+    if (box) box.style.display = lightPanelOpen ? "" : "none";
     if (lightPanelOpen) refreshLightPanel();
     syncButtons();
     return lightPanelOpen;
@@ -4159,12 +4195,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         return el && el.style.display !== "none" &&
           t && el.contains(t);
       }
-      if (lightPanelOpen && !inside(lightPanel) &&
-          !(t && t.closest && t.closest("#hvCamBar")))
-        setLightPanel(false);
       if (labState.active && labUI && !inside(labUI) &&
           !(t && t.closest && t.closest("#hvCamBar")) &&
-          !(lightPanelOpen && inside(lightPanel)))
+          !(lightPanelOpen && inside(document.getElementById("hvSliderBox"))))
         labUI.style.display = "none"; /* window only; flask button reopens, lab itself continues */
     }, true);
   })();
@@ -9334,7 +9367,93 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // Each carries position/velocity and a wandering anchor near
     // what attracts it; Brownian jitter + random darts + perching
     // on walls. No orbit exists to repeat.
-    var insectM = mat("physInsect", 0.08, 0.07, 0.06);
+    var insectM = mat("physInsect", 0.16, 0.11, 0.07);
+    var insectEyeM = mat("physInsectEye", 0.45, 0.12, 0.08);
+    var insectWingM = alphaMat("physInsectWing", 0.85, 0.88, 0.9, 0.38);
+    insectWingM.backFaceCulling = false;
+    // v5.78 (Shoma): insects were bare dots. One merged body
+    // (thorax + abdomen + head + six legs + antennae) cloned per
+    // insect, plus two translucent wings that actually flap --
+    // 3 draw calls per visible insect, geometry shared.
+    function insectPart(geo, x, y, z, sx, sy, sz, rx, ry, rz) {
+      var m = new Mesh("insectPart", scene);
+      m.geometry = geo;
+      m.position.set(x, y, z);
+      m.scaling.set(sx, sy, sz);
+      m.rotation.set(rx || 0, ry || 0, rz || 0);
+      return m;
+    }
+    var insectBodyGeo = (function () {
+      var sphM = MeshBuilder.CreateSphere("insectSph",
+        { diameter: 1, segments: 8 }, scene);
+      var bxM = MeshBuilder.CreateBox("insectBox",
+        { width: 1, height: 1, depth: 1 }, scene);
+      sphM.setEnabled(false); bxM.setEnabled(false);
+      var sph = sphM.geometry, bx = bxM.geometry;
+      var parts = [
+        insectPart(sph, 0, 0, 0.004, 0.034, 0.03, 0.052),      // thorax
+        insectPart(sph, 0, -0.002, -0.038, 0.03, 0.026, 0.055), // abdomen
+        insectPart(sph, 0, 0.004, 0.036, 0.024, 0.022, 0.024)   // head
+      ];
+      for (var li = 0; li < 3; li++) {
+        var lz = 0.018 - li * 0.016, sweep = (li - 1) * 0.55;
+        [-1, 1].forEach(function (sd) {
+          parts.push(insectPart(bx, sd * 0.026, -0.016, lz - 0.008,
+            0.045, 0.0035, 0.0035, 0, sweep * sd, sd * -0.65));
+          parts.push(insectPart(bx, sd * 0.042, -0.032, lz - 0.016,
+            0.0035, 0.034, 0.0035, sweep * 0.4, 0, sd * 0.25));
+        });
+      }
+      [-1, 1].forEach(function (sd) { // antennae
+        parts.push(insectPart(bx, sd * 0.008, 0.014, 0.055,
+          0.0025, 0.0025, 0.03, -0.5, sd * 0.35, 0));
+      });
+      var merged = Mesh.MergeMeshes(parts, true, true);
+      merged.material = insectM;
+      merged.setEnabled(false); // template only, clones fly
+      return merged;
+    })();
+    var insectEyeGeo = (function () {
+      var sphM = MeshBuilder.CreateSphere("insectEyeSph",
+        { diameter: 1, segments: 6 }, scene);
+      sphM.setEnabled(false);
+      var sph = sphM.geometry;
+      var merged = Mesh.MergeMeshes([
+        insectPart(sph, -0.009, 0.008, 0.044, 0.011, 0.011, 0.011),
+        insectPart(sph, 0.009, 0.008, 0.044, 0.011, 0.011, 0.011)
+      ], true, true);
+      merged.material = insectEyeM;
+      merged.setEnabled(false);
+      return merged;
+    })();
+    function makeInsect(scale) {
+      var root = new TransformNode("physInsect", scene);
+      var body = insectBodyGeo.clone("insectBody");
+      body.setEnabled(true);
+      body.parent = root; body.isPickable = false;
+      body.metadata = { noReflect: true, neverGhost: true };
+      var eyes = insectEyeGeo.clone("insectEyes");
+      eyes.setEnabled(true);
+      eyes.parent = root; eyes.isPickable = false;
+      eyes.metadata = { noReflect: true, neverGhost: true };
+      var wings = [-1, 1].map(function (sd) {
+        var pivot = new TransformNode("insectWingPivot", scene);
+        pivot.position.set(sd * 0.008, 0.014, 0.012);
+        pivot.parent = root;
+        var w = MeshBuilder.CreatePlane("insectWing",
+          { width: 0.075, height: 0.04 }, scene);
+        w.position.set(sd * 0.04, 0, -0.012);
+        w.rotation.x = -Math.PI / 2;
+        w.rotation.z = sd * 0.35;
+        w.material = insectWingM; w.isPickable = false;
+        w.metadata = { noReflect: true, neverGhost: true };
+        w.parent = pivot;
+        return pivot;
+      });
+      root.scaling.setAll(scale);
+      groups["1F"].push(body);
+      return { root: root, wings: wings };
+    }
     var INSECT_HOME = {
       kitchen: { attract: [10.6, 1.35, 13.1], spread: 0.95,
         bounds: [8.85, 11.65, 12.75, 14.75] },
@@ -9347,9 +9466,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     for (var ini = 0; ini < 18; ini++) {
       var home = ini < 7 ? "kitchen" : ini < 12 ? "bath" : "camp";
       var ha = INSECT_HOME[home].attract;
-      var ins = ball("physInsect", 0.025, ha[0], ha[1], ha[2],
-        insectM, true);
-      insects.push({ mesh: ins, home: home,
+      var built = makeInsect(home === "camp" ? 1.45
+        : home === "bath" ? 0.85 : 1.05);
+      built.root.position.copyFrom(P(ha[0], ha[1], ha[2]));
+      insects.push({ mesh: built.root, wings: built.wings,
+        flap: Math.random() * 6.28, yaw: Math.random() * 6.28,
+        home: home,
         x: ha[0] + gauss() * 0.5, y: ha[1] + gauss() * 0.3,
         z: ha[2] + gauss() * 0.5, vx: 0, vy: 0, vz: 0,
         ax: ha[0], ay: ha[1], az: ha[2],
@@ -9951,6 +10073,26 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           }
         }
         ins.mesh.position.copyFrom(P(ins.x, ins.y, ins.z));
+        // face along velocity (plan x is mirrored in world),
+        // wings flap fast in flight, fold at rest
+        var hsp = Math.hypot(ins.vx, ins.vz);
+        if (hsp > 0.05) {
+          var targetYaw = Math.atan2(-ins.vx, ins.vz);
+          var dyaw = targetYaw - ins.yaw;
+          while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+          while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+          ins.yaw += dyaw * Math.min(1, dt * 7);
+        }
+        ins.mesh.rotation.y = ins.yaw;
+        ins.mesh.rotation.x = ins.mode === "rest" ? 0
+          : Math.max(-0.45, Math.min(0.45, -ins.vy * 0.35));
+        ins.flap += dt * (ins.mode === "fly" ? 58
+          : ins.mode === "perch" ? 22 : 3);
+        var amp = ins.mode === "fly" ? 0.85
+          : ins.mode === "perch" ? 0.35 : 0.06;
+        var flapA = 0.18 + Math.sin(ins.flap) * amp;
+        ins.wings[0].rotation.z = flapA;
+        ins.wings[1].rotation.z = -flapA;
       });
       // ---- smoke: wisps with no outline, swaying in the wind.
       // Density lives in the shader's fractal noise; the flow
@@ -10929,7 +11071,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (ghost) sides[w.side] = true;
       if (w.ghost !== ghost || (w.glass && !ghost)) {
         w.ghost = ghost;
-        w.material.alpha = ghost ? FRONT_ALPHA
+        // v5.78: window frames/glass ghosted to 0.10 with their
+        // wall and vanished -- the window must still read
+        w.material.alpha = ghost
+          ? (w.frame ? 0.4 : w.glass ? Math.max(FRONT_ALPHA, glassBaseAlpha) : FRONT_ALPHA)
           : (w.glass ? glassBaseAlpha : 1);
         w.material.transparencyMode = (ghost || w.glass)
           ? StandardMaterial.MATERIAL_ALPHABLEND
@@ -12418,6 +12563,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (mode === "surveil" && camMode === "surveil") surveilIdx++;
       setCamMode(mode); return window.HVWorld.getState();
     },
+    getCamSens: function () {
+      return { rot: camSens.rot, zoom: camSens.zoom, pan: camSens.pan };
+    },
+    setCamSens: function (o) { return setCamSens(o); },
     openLightPanel: function (open) {
       return { open: setLightPanel(open !== false) };
     },
@@ -12550,7 +12699,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       window.HVWorld.setWallMode(wallMode === "auto" ? "none" : "auto");
     }, HV_ICON.wall);
     mkBtn("視点リセット", function () { window.HVWorld.resetCamera(); }, HV_ICON.reset);
-    lightBtn = mkBtn("光の調整", function () { setLightPanel(!lightPanelOpen); }, HV_ICON.light);
+    // v5.78: no light button -- home settings are consolidated
+    // in the panel beside the Video Player button
     labBtn = mkBtn("実験場", function () {
       if (labState.active) window.HVWorld.leaveLab();
       else window.HVWorld.goLab();
@@ -12603,31 +12753,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     try { saved = +localStorage.getItem("hvRes") || 280; } catch (e) {}
     resInput.value = Math.min(800, Math.max(120, saved));
     resInput.addEventListener("input", applyRes);
-  }
-
-  // light level bar (v4.93): scales every interior lamp
-  if (resRow) {
-    var lightRow = document.createElement("div");
-    lightRow.className = "hv-res-row";
-    lightRow.style.cssText = resRow.style.cssText;
-    var lightLabel = document.createElement("span");
-    lightLabel.textContent = "光";
-    lightLabel.style.cssText = "-webkit-touch-callout:none;user-select:none;";
-    var lightInput = document.createElement("input");
-    lightInput.type = "range"; lightInput.min = "0"; lightInput.max = "200";
-    lightInput.step = "5"; lightInput.value = String(Math.round(lightLevel * 100));
-    lightInput.setAttribute("aria-label", "照明の強さ");
-    lightInput.style.cssText = "flex:1;min-width:0;";
-    var lightVal = document.createElement("span");
-    lightVal.textContent = lightInput.value + "%";
-    lightInput.addEventListener("input", function () {
-      lightVal.textContent = lightInput.value + "%";
-      window.HVWorld.setLightLevel(+lightInput.value / 100);
-    });
-    lightRow.appendChild(lightLabel);
-    lightRow.appendChild(lightInput);
-    lightRow.appendChild(lightVal);
-    resRow.parentNode.insertBefore(lightRow, resRow.nextSibling);
   }
 
   var downX = 0, downY = 0, dragged = false;
