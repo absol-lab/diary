@@ -3779,7 +3779,7 @@ async function actressHashPw(pw){
 }
 function actressLockReset(mode){ actressLockMode = mode; actressLockErr = ''; actressLockPin = ''; actressLockStep = 0; actressLockTmp = ''; actressLockText = false; renderHumor(); }
 let actressLockAC = null;
-let actressLockBufs = null; let actressLockCat = '';
+let actressLockBufs = null; let actressLockCat = ''; let actressLockPendingBeep = null;
 let actressLockLoading = false;
 function actressLockACtx(){
   if(navigator.audioSession) navigator.audioSession.type = (window.HVMannerMode && window.HVMannerMode())? 'playback': 'ambient';
@@ -3808,6 +3808,7 @@ async function actressLockLoadSounds(){
       bufs[k] = await ac.decodeAudioData(arr.buffer);
     }
     actressLockBufs = bufs;
+    if(actressLockPendingBeep){ const p = actressLockPendingBeep; actressLockPendingBeep = null; actressLockBeep(p[0], p[1]); }
   }catch(e){ actressLockLoading = false; }
 }
 function actressLockPlay(buf, rate, gainV, delay){
@@ -3823,7 +3824,7 @@ function actressLockPlay(buf, rate, gainV, delay){
 function actressLockBeep(freq, dur, delay){
   try{
     actressLockLoadSounds();
-    if(!actressLockBufs) return;
+    if(!actressLockBufs){ actressLockPendingBeep = [freq, dur]; return; }
     const clicks = ['click1','click2','click3','click4'];
     actressLockPlay(actressLockBufs[clicks[Math.floor(Math.random() * 4)]], 0.96 + Math.random() * 0.08, 0.05, delay);
     actressLockPlay(actressLockBufs.beep, (freq || 1047) / 1047, 1.6, (delay || 0) + 0.012);
@@ -3871,6 +3872,7 @@ async function actressLockTryOpen(){
   }
 }
 function actressLockHTML(){
+  actressLockLoadSounds();
   const has = !!actressLockHash();
   const mode = has? actressLockMode: 'set';
   let title = 'パスワードを入力';
