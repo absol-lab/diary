@@ -309,6 +309,7 @@ function renderSettingsPanel(){
       cr('BGM：August 10 — Julie Doiron（YouTube）','https://www.youtube.com/watch?v=DWSw1fuDCv4','出典：YouTubeの無料アップロード。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
       cr('BGM：Over the Rainbow (Instrumental) — Judy Garland（audio.com）','https://audio.com/mia-lucarelli/audio/judy-garland-somewhere-over-the-rainbow-lyrics-1','出典：audio.com。ボーカル分離で歌を抜いた版。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
       cr('ゴジラの咆哮（1954）・テーマ（伊福部昭）','https://wikizilla.org/','出典：咆哮はWikizilla、テーマはWikipediaのサンプル音源。ライセンス表記は確認できなかった。音源はDriveの非公開置き場から取得する')+
+      cr('ゴジラ顔面の造形参考：Minus One Godzilla — irons3th（Sketchfab）','https://sketchfab.com/3d-models/minus-one-godzilla-f2df376d5a5a4597adbec1d323bb1d39','CC BY 4.0。頭部の比率・眉・目・鼻先・顎の形を測って、アプリ内の軽い頭メッシュへ移した')+
       cr('モーション移植元：Casual Character — Quaternius','https://poly.pizza/m/kZ3DmIoGip','CC0')+
       cr('小物：Simple Things — Andy Zarn','https://sketchfab.com/3d-models/simple-things-xyz-school-daily-challenge-72a51d9519c74369914822593f399c41','CC BY 4.0')+
       cr('監視カメラ：Weathered CCTV Security Camera — garwiglino1','https://sketchfab.com/3d-models/weathered-cctv-security-camera-rigged-256f864b503d4ff9becbb08d1f51dee7','CC BY 4.0')+
