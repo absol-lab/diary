@@ -4011,15 +4011,16 @@ function gzFirePoint(x,y,z){
  if(viewMode==="top")s[1]-=z*cam.zoom;
  return s;
 }
-/* v5.94 (Shoma 14:39): first the whole screen blows out
-   white. Drawn on the label layer, over the town and the
-   name plates, after they are drawn; the layer is cleared
-   every frame so no white can be left behind.
-   v6.29 (Shoma 20:13): fiercer. No ramp -- the first frame
-   is already full white and holds ~0.13s so the impact
-   point is simply gone, then the screen white decays
-   slower than before while an irregular white core stays
-   blown out over the impact point a beat longer. */
+/* v5.94 (Shoma 14:39): the impact core blows out white,
+   drawn on the label layer over the town and the name
+   plates; the layer is cleared every frame so no white
+   can be left behind.
+   v6.56 (Shoma 22:54): the town-wide white film is gone
+   ("昼のようではない。白身がかかってるだけこれは").
+   The flash now removes the night in cityEnv() itself,
+   so streets, roofs and walls render in their daylight
+   colours with daylight shading for an instant, then
+   the fireball light takes over as darkness returns. */
 function gzFlashBlob(cx,cy,rx,ry,seed,alpha){
  if(rx<0.6||alpha<=0.003)return;
  var n=13,pts=[];
@@ -4043,11 +4044,10 @@ function gzDrawFlash(){
   var p=gzFire[i];
   if(p.kind!=="flash"||p.life<0)continue;
   var t=p.life;
-  var a=t<0.13?1:Math.exp(-(t-0.13)*3.1);
-  if(a>=0.01){
-   lctx.fillStyle="rgba(255,255,255,"+a.toFixed(3)+")";
-   lctx.fillRect(0,0,viewW,viewH);
-  }
+  /* v6.56 (Shoma 22:54): no white film over the town.
+     The flash lifts the night itself in cityEnv(), so
+     the town is drawn in daylight colours and shading;
+     only the impact core below stays white. */
   /* the impact point itself stays white longest */
   var ca=t<0.20?1:Math.exp(-(t-0.20)*5.5);
   if(ca<0.01)continue;
@@ -6892,10 +6892,54 @@ function drawGrain(w,h){
    explosion light the surrounding town at night, the
    flash turning night briefly to day. */
 var cityEnvCur=null,cityEnvAt=0;
+/* v6.56 (Shoma 22:54): flash strength 0..1. Full for the
+   first ~0.22s after the boom, then easing out by ~0.8s
+   while the fireball glow (drawCityEnv) takes over. */
+function gzFlashDaylight(){
+ function ageStrength(t){
+  if(t<0)return 0;
+  if(t<0.22)return 1;
+  return 1-smooth01((t-0.22)/0.58);
+ }
+ var s=0;
+ if(typeof gz!=="undefined"&&gz.act==="beam"&&
+    gz.actPhase>=GZ_BEAM.boom)
+  s=Math.max(s,ageStrength(gz.actPhase-GZ_BEAM.boom));
+ if(typeof gzFire!=="undefined")
+  for(var i=0;i<gzFire.length;i++){
+   var p=gzFire[i];
+   if(p.kind==="flash"&&p.life>=0)
+    s=Math.max(s,ageStrength(p.life));
+  }
+ return s;
+}
+/* The flash as daylight, not as a white overlay: night,
+   twilight and cloud/fog grading are lifted toward a
+   clear day, so every surface is shaded by shade() and
+   the kaiju lighting in daylight colours, lit windows
+   and streetlights fade out, and shadows read as day
+   shadows. The base environment is left untouched. */
+function cityEnvFlash(base,f){
+ var env={},k;
+ for(k in base)env[k]=base[k];
+ env.flash=f;
+ env.daylight=base.daylight+(1-base.daylight)*f;
+ env.night=1-env.daylight;
+ env.twilight=base.twilight*(1-f);
+ env.cloud=base.cloud*(1-0.85*f);
+ env.fog=base.fog*(1-f);
+ env.elevDeg=base.elevDeg+(48-base.elevDeg)*f;
+ env.sunEast=base.sunEast*(1-0.55*f);
+ env.sunNorth=base.sunNorth*(1-0.55*f);
+ env.sunUp=base.sunUp+(0.92-base.sunUp)*f;
+ return env;
+}
 function cityEnv(){
+ var flash=gzFlashDaylight();
  var nowMs=Date.now();
  if(cityEnvCur&&nowMs-cityEnvAt<1000&&
-    !window.__damplowCityEnvOverride)return cityEnvCur;
+    !window.__damplowCityEnvOverride)
+  return flash>0?cityEnvFlash(cityEnvCur,flash):cityEnvCur;
  var n=torideNowParts();
  var minutes=(n.hour%24)*60+n.minute+n.second/60;
  var doy=Math.floor((Date.UTC(n.year,n.month-1,n.day)-
@@ -6946,7 +6990,7 @@ function cityEnv(){
  if(ov){for(var k in ov)env[k]=ov[k];
   if(ov.daylight!=null&&ov.night==null)env.night=1-ov.daylight;}
  cityEnvCur=env;cityEnvAt=nowMs;
- return env;
+ return flash>0?cityEnvFlash(env,flash):env;
 }
 function cityGlow(x,y,rx,ry,stops){
  ctx.save();ctx.translate(x,y);ctx.scale(1,ry/Math.max(1,rx));
@@ -7117,13 +7161,11 @@ function drawCityEnv(w,h,env,order,onScr){
    var bt=ph-GZ_BEAM.boom;
    var ep=proj(gz.beamTx,gz.beamTy,
     elevAt(gz.beamTx,gz.beamTy)+18);
-   /* flash: night town lit like day for an instant */
-   var flash=Math.max(0,1-bt/0.55);
-   if(flash>0){
-    ctx.fillStyle="rgba(235,244,255,"+
-     (0.62*flash*flash*(0.35+0.65*night)).toFixed(3)+")";
-    ctx.fillRect(0,0,w,h);
-   }
+   /* v6.56: no white film here either -- cityEnv()
+      has already lifted the night to daylight for the
+      flash, so the town itself is day-lit. As that
+      eases out, night returns and this fireball glow
+      (scaled by glowNight) takes over. */
    var fire=Math.max(0,1-bt/2.6);
    if(fire>0){
     var fr=TW()*(3.5+5.5*Math.min(1,bt/0.8));
@@ -7396,7 +7438,7 @@ function keanuSheetLoad(){
  }
  if(window.HV_KEANU_ROOM_B64){use(window.HV_KEANU_ROOM_B64);return;}
  if(typeof fetch!=="function")return;
- fetch("hv-keanu-room-b64.js?v=655").then(function(r){
+ fetch("hv-keanu-room-b64.js?v=656").then(function(r){
   if(!r.ok)throw new Error(r.status);return r.text();
  }).then(function(t){
   (0,eval)(t);
@@ -7413,7 +7455,10 @@ function drawKeanu3D(P,s,v,p){
  /* sheet columns: 0 = facing viewer, then turning */
  var dir=((Math.round(-rel/(Math.PI*2)*16)%16)+16)%16;
  var row=p.moving?1+(Math.floor(p.phase/Math.PI*4)%8):0;
- var u=s*0.92;
+ /* v6.56 (Shoma 22:54「キアヌちっさ」): he read tiny
+    against the furniture, so the figure is drawn
+    ~1.52x larger, shadow included. */
+ var u=s*0.92*1.52;
  var dh=1.86*u*(144/132),dw=dh*72/108;
  ctx.fillStyle="rgba(0,0,0,.30)";ctx.beginPath();
  ctx.ellipse(feet[0],feet[1]+2,0.30*u,0.10*u,0,0,7);ctx.fill();
@@ -7431,7 +7476,7 @@ function drawKeanu(P,s,v,p){
  var ahead=P(p.x+Math.cos(p.heading),p.y+Math.sin(p.heading),0);
  var flip=(ahead[0]-feet[0])<0?-1:1;
  var front=(Math.cos(p.heading)*v[0]+Math.sin(p.heading)*v[1])/2;
- var u=s*0.92; /* px per metre, vertical */
+ var u=s*0.92*1.52; /* px per metre, vertical (v6.56: bigger, as above) */
  var swing=p.moving?Math.sin(p.phase):0;
  var bob=p.moving?Math.abs(Math.cos(p.phase))*0.03*u
                  :Math.sin(performance.now()/900)*0.006*u;
