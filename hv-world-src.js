@@ -56,15 +56,33 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return run;
   }
   function importPayloadB64(b64, globalName) {
-    var bin = atob(b64), bytes = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    bin = null;
+    /* v5.86 (stability first): decode in slices, yielding
+       between them. Whole-file atob held the base64 text,
+       the binary string and the byte array at once --
+       several MB of spike per model, on the main thread,
+       while the world was already rendering. The global
+       is freed before decoding starts. */
     if (globalName) { try { delete window[globalName]; } catch (e) { window[globalName] = null; } }
-    var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
-    bytes = null;
-    return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb")
-      .then(function (res) { URL.revokeObjectURL(url); return res; },
-            function (err) { URL.revokeObjectURL(url); throw err; });
+    return new Promise(function (resolve, reject) {
+      var parts = [], i = 0, SLICE = 1048576;
+      (function step() {
+        try {
+          var end = Math.min(b64.length, i + SLICE);
+          var bin = atob(b64.slice(i, end));
+          var bytes = new Uint8Array(bin.length);
+          for (var k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+          parts.push(bytes); i = end;
+          if (i < b64.length) { setTimeout(step, 0); return; }
+          b64 = null;
+          var url = URL.createObjectURL(
+            new Blob(parts, { type: "model/gltf-binary" }));
+          parts = null;
+          SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb")
+            .then(function (res) { URL.revokeObjectURL(url); resolve(res); },
+                  function (err) { URL.revokeObjectURL(url); reject(err); });
+        } catch (e) { reject(e); }
+      })();
+    });
   }
 
   // Plan coordinates: site x east 0..26, z south 0..18 (2D plan 02).
@@ -123,7 +141,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   if (envChip) envChip.textContent = "--:--:--　取手 気温・湿度を取得中";
 
   var engine = new Engine(canvas, true, { antialias: false, stencil: false }); // v5.75: low-res world, MSAA was pure cost
-  engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2));
+  /* v5.86: start at CSS resolution, not devicePixelRatio.
+     applyRes() below sets the saved render width (default
+     280px) before the first frame matters; the old DPR
+     start allocated a 2x backing store + shadow/reflection
+     targets at full size during load, then shrank. */
+  engine.setHardwareScalingLevel(1);
   var scene = new Scene(engine);
   scene.clearColor = new Color4(0.09, 0.075, 0.06, 1);
   // v4.94 (Shoma approved trial): ACES tone mapping. Exposure up a
@@ -4313,6 +4336,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         gmat.diffuseTexture = gtex;
         gmat.specularColor = new Color3(0, 0, 0);
         surGroundMesh.material = gmat;
+        delete all.ground; /* v5.86: free as soon as used */
       }
       var jobs = [
         ["simple", 0.95, DIORAMA.x, DIORAMA.z, 0.3, 0],
@@ -4350,6 +4374,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       chain = chain.then(function () {
         return importOne(all.cardboard).then(function (res) {
           place(res, "prop-cardboard-2", 0.52, 2.75, 8.45, -0.25, 0.34);
+          delete all.cardboard;
         });
       });
       // Leafy Floor tiles around the outside (never inside the walls).
@@ -4391,15 +4416,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           });
           propsState.leafyTiles = roots.length;
           surroundCount += propsState.leafyTiles;
+          delete all.leafy;
         });
       });
       // v5.77 camp: real fire pit + chairs + flame photo
       chain = chain.then(function () {
-        var jobs2 = [importOne(all.firepit).then(function (res) {
+        /* v5.86: one import at a time (was 3 parallel) */
+        var jobs2 = [function () { return importOne(all.firepit).then(function (res) {
           place(res, "prop-firepit", 1.9, CAMP.cx, CAMP.cz, 0.4, 0);
-        })];
+          delete all.firepit;
+        }); }];
         [["campchair1", 0], ["campchair2", 1]].forEach(function (cj) {
-          jobs2.push(importOne(all[cj[0]]).then(function (res) {
+          jobs2.push(function () { return importOne(all[cj[0]]).then(function (res) {
+            delete all[cj[0]];
             var mine = CAMP_CHAIRS.filter(function (c) {
               return c.index % 2 === cj[1];
             });
@@ -4423,14 +4452,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
                 m.freezeWorldMatrix();
               });
             });
-          }));
+          }); });
         });
-        return Promise.all(jobs2);
+        return jobs2.reduce(function (c, j) {
+          return c.then(j);
+        }, Promise.resolve());
       }).then(function () {
         // flame: real fire photograph (CGHEVEN CC0) on three
         // crossed planes, additive, flicker-driven like before
         if (!all.flame) return;
         var ftex = new Texture("data:image/png;base64," + all.flame, scene);
+        delete all.flame; delete all.lamp; /* unused payload */
         ftex.hasAlpha = true;
         var fmat = new StandardMaterial("campFlamePhoto", scene);
         fmat.diffuseTexture = ftex;
@@ -12964,10 +12996,39 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return restored > 0;
   }
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden) savePeople();
+    if (document.hidden) { savePeople(); setWorldActive(false); }
+    else {
+      var home = document.getElementById("view-home");
+      setWorldActive(!!(home && home.classList.contains("active")) &&
+        !window.__damplowCityOpen);
+    }
   });
   window.addEventListener("pagehide", savePeople);
-  engine.runRenderLoop(function () {
+  /* v5.86 (stability first, GPT priority 1 staged): the
+     world loop used to run forever, merely skipping the
+     render when hidden / in the city / on another tab --
+     Babylon, animations and timers stayed resident and
+     ticking next to whatever replaced it. Now leaving
+     home (or opening the city, or hiding the app) saves
+     everyone's state and stops the loop outright;
+     returning resumes it exactly once. Scene/engine
+     disposal + rebuild is the next stage, deliberately
+     not bundled into the stability fix. */
+  var worldLoopOn = false, worldActiveWanted = true;
+  function setWorldActive(on) {
+    worldActiveWanted = !!on;
+    if (on && !worldLoopOn) {
+      worldLoopOn = true;
+      lastT = performance.now(); /* no dt jump on return */
+      engine.runRenderLoop(renderFrame);
+    } else if (!on && worldLoopOn) {
+      worldLoopOn = false;
+      savePeople();
+      engine.stopRenderLoop(renderFrame);
+    }
+  }
+  if (window.HVWorld) window.HVWorld.setActive = setWorldActive;
+  function renderFrame() {
     var home = document.getElementById("view-home");
     if (document.hidden) return;
     /* v5.84: SimCity is a full-screen overlay over home, so
@@ -13092,7 +13153,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     perfStats.frameMs = renderEnd - frameStart;
     perfStats.totalUpdateMs += perfStats.updateMs;
     perfStats.totalRenderMs += perfStats.renderMs;
-  });
+  }
+  setWorldActive(true);
   restorePeople(); // v5.77: continue where they were
   resetCamHome(); // v5.15: startup always opens on the house
   resize();
@@ -13101,6 +13163,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   updateWalls();
   refreshReflectionLists();
   fetchWeather();
-  setInterval(function () { updateEnvironment(); updateWalls(); }, 1000);
-  setInterval(fetchWeather, 10 * 60 * 1000);
+  setInterval(function () {
+    if (!worldLoopOn) return; /* v5.86: no work while away */
+    updateEnvironment(); updateWalls();
+  }, 1000);
+  setInterval(function () {
+    if (!document.hidden) fetchWeather();
+  }, 10 * 60 * 1000);
 })();
