@@ -4021,23 +4021,64 @@ function gzFirePoint(x,y,z){
    so streets, roofs and walls render in their daylight
    colours with daylight shading for an instant, then
    the fireball light takes over as darkness returns. */
+/* v6.57 (Shoma 23:02): blue-white light must not be
+   drawn as shapes -- no stacked circles, thick hard
+   strokes or irregular polygons with a visible edge.
+   Real light falls off smoothly and has no boundary.
+   One pre-rendered sprite per colour carries a smooth
+   exponential (gaussian-like) falloff sampled finely
+   enough that no step or rim can be seen; every glow
+   in the town -- dorsal emission, beam halo, mouth,
+   impact, flash core, fireball light and the light
+   thrown on the night town -- is that sprite scaled,
+   added with "lighter" so overlaps bloom instead of
+   stacking as separate shapes. */
+var _gzGlowSprites={};
+function gzGlowSprite(rgb){
+ if(_gzGlowSprites[rgb])return _gzGlowSprites[rgb];
+ if(typeof document==="undefined")return null;
+ var S=256,cv=document.createElement("canvas");
+ cv.width=S;cv.height=S;
+ var c=cv.getContext("2d");
+ var g=c.createRadialGradient(S/2,S/2,0,S/2,S/2,S/2);
+ for(var i=0;i<=40;i++){
+  var t=i/40;
+  var a=Math.exp(-4.6*t*t)*(1-t*t*0.55);
+  if(t>=1)a=0;
+  g.addColorStop(t,"rgba("+rgb+","+a.toFixed(4)+")");
+ }
+ c.fillStyle=g;c.fillRect(0,0,S,S);
+ _gzGlowSprites[rgb]=cv;
+ return cv;
+}
+function gzSoftGlow(c,x,y,rx,ry,rgb,alpha){
+ if(rx<0.6||ry<0.4||alpha<=0.003)return;
+ var sp=gzGlowSprite(rgb);
+ c.save();
+ c.globalCompositeOperation="lighter";
+ c.globalAlpha=Math.min(1,alpha);
+ if(sp)c.drawImage(sp,x-rx,y-ry,rx*2,ry*2);
+ c.restore();
+}
+/* A stroke of light: a thin bright core whose shadow
+   is the halo. The shadow blur is a true gaussian, so
+   the corridor of light has no edge line at all. */
+function gzSoftStroke(c,build,rgb,alpha,width,blur){
+ if(alpha<=0.003||width<=0)return;
+ c.save();
+ c.globalCompositeOperation="lighter";
+ c.lineCap="round";c.lineJoin="round";
+ c.strokeStyle="rgba("+rgb+","+Math.min(1,alpha).toFixed(3)+")";
+ c.shadowColor="rgba("+rgb+","+Math.min(1,alpha*1.6).toFixed(3)+")";
+ c.shadowBlur=Math.max(0,blur);
+ c.lineWidth=width;
+ build();c.stroke();
+ c.restore();
+}
 function gzFlashBlob(cx,cy,rx,ry,seed,alpha){
- if(rx<0.6||alpha<=0.003)return;
- var n=13,pts=[];
- for(var i=0;i<n;i++){
-  var a=i/n*Math.PI*2;
-  var w=0.72+0.52*gzNoise(seed+i*3.17);
-  pts.push([cx+Math.cos(a)*rx*w,cy+Math.sin(a)*ry*w]);
- }
- lctx.fillStyle="rgba(255,255,255,"+alpha.toFixed(3)+")";
- lctx.beginPath();
- var mx=(pts[n-1][0]+pts[0][0])/2,my=(pts[n-1][1]+pts[0][1])/2;
- lctx.moveTo(mx,my);
- for(var j=0;j<n;j++){
-  var q=pts[j],r=pts[(j+1)%n];
-  lctx.quadraticCurveTo(q[0],q[1],(q[0]+r[0])/2,(q[1]+r[1])/2);
- }
- lctx.closePath();lctx.fill();
+ /* impact core: light, not a white polygon */
+ gzSoftGlow(lctx,cx,cy,rx*1.55,ry*1.55,"255,255,255",alpha*0.85);
+ gzSoftGlow(lctx,cx,cy,rx*0.72,ry*0.72,"235,248,255",alpha*0.55);
 }
 function gzDrawFlash(){
  for(var i=0;i<gzFire.length;i++){
@@ -4221,17 +4262,15 @@ function gzDrawFire(){
    var glowA=bFade*flick*Math.exp(-bage*0.85);
    if(glowA>0.02){
     var gs=gzFirePoint(p.x,p.y,p.z+4);
-    ctx.save();ctx.globalCompositeOperation="lighter";
-    gzSmokeBlob(gs[0],gs[1],br*1.60,br*0.68,seed+401,
-     0.34*glowA,"255,196,96",0.9);
-    gzSmokeBlob(gs[0],gs[1],br*1.12,br*0.48,seed+503,
-     0.40*glowA,"255,226,150",0.9);
-    /* halo of light around the ball itself */
-    gzSmokeBlob(bs[0],bs[1],br*1.40,br*1.18,seed+601,
-     0.30*glowA,"255,214,120",0.9);
-    gzSmokeBlob(bs[0],bs[1],br*1.16,br*0.98,seed+701,
-     0.36*glowA,"255,238,180",0.9);
-    ctx.restore();
+    /* light itself: smooth falloff, no blob edge */
+    gzSoftGlow(ctx,gs[0],gs[1],br*2.35,br*1.02,
+     "255,196,96",0.34*glowA);
+    gzSoftGlow(ctx,gs[0],gs[1],br*1.55,br*0.68,
+     "255,226,150",0.34*glowA);
+    gzSoftGlow(ctx,bs[0],bs[1],br*2.05,br*1.72,
+     "255,214,120",0.30*glowA);
+    gzSoftGlow(ctx,bs[0],bs[1],br*1.45,br*1.22,
+     "255,242,196",0.32*glowA);
    }
    gzSmokeBlob(bs[0],bs[1],br*0.88,br*0.76,seed,0.97*bFade,outer,1.0);
    for(var li=0;li<22;li++){
@@ -4369,9 +4408,9 @@ function gzDrawBeam(){
  var tip=[mouth[0]+(hit[0]-mouth[0])*reach,
           mouth[1]+(hit[1]-mouth[1])*reach];
  ctx.lineCap="round";
- var layers=[[0.47,"rgba(40,110,255,",0.32,1], /* v6.54 photo: thick from whole mouth */
-             [0.25,"rgba(90,180,255,",0.55,0.75],
-             [0.135,"rgba(190,235,255,",0.9,0.45],
+ var layers=[[0.42,"rgba(40,110,255,",0.16,1], /* v6.54 photo: thick from whole mouth */
+             [0.23,"rgba(90,180,255,",0.34,0.75],
+             [0.13,"rgba(190,235,255,",0.82,0.45],
              [0.068,"rgba(255,255,255,",1,0.25]];
  var bdx=hit[0]-mouth[0],bdy=hit[1]-mouth[1],
      blen=Math.hypot(bdx,bdy)||1,
@@ -4392,6 +4431,22 @@ function gzDrawBeam(){
             mouth[1]+bdy*t+bpy*wave*amp
               -Math.abs(wave)*TW()*0.012*env,t,u,wave,arc]);
  }
+ /* v6.57: the light around the shaft is a blurred
+    halo along the same wavy path, widest and faintest
+    first -- it blooms into the air and over the town
+    with no edge, instead of a fat hard-edged stroke. */
+ [[0.30,0.10,0.85],[0.17,0.15,0.52],[0.09,0.18,0.30]]
+ .forEach(function(H){
+  gzSoftStroke(ctx,function(){
+   ctx.beginPath();
+   var started=false;
+   for(var hi=0;hi<=seg;hi++){
+    if(pts[hi][3]<=tail)continue;
+    if(!started){ctx.moveTo(pts[hi][0],pts[hi][1]);started=true;}
+    else ctx.lineTo(pts[hi][0],pts[hi][1]);
+   }
+  },"110,200,255",H[1]*fade,TW()*H[0],TW()*H[2]);
+ });
  layers.forEach(function(L){
   for(var i=1;i<=seg;i++){
    var t=pts[i][2],u=pts[i][3],arc=pts[i][5];
@@ -4428,24 +4483,28 @@ function gzDrawBeam(){
   var tl=TW()*(0.10+0.075*(0.5+0.5*Math.sin(ph*12.5+i*2.4)));
   var ex=tp[0]+bpx*side*tl-bdx/blen*tl*0.45,
       ey=tp[1]+bpy*side*tl-bdy/blen*tl*0.45-TW()*0.02;
-  ctx.strokeStyle="rgba(90,180,255,"+(0.38*fade)+")";
+  ctx.strokeStyle="rgba(90,180,255,"+(0.26*fade)+")";
+  ctx.shadowColor="rgba(110,200,255,"+(0.55*fade)+")";
+  ctx.shadowBlur=TW()*0.16;
   ctx.lineWidth=Math.max(0.8,TW()*0.034);
   ctx.beginPath();ctx.moveTo(tp[0],tp[1]);
   ctx.quadraticCurveTo(tp[0]+bpx*side*tl*0.75,
     tp[1]+bpy*side*tl*0.75-TW()*0.03,ex,ey);ctx.stroke();
-  ctx.strokeStyle="rgba(190,235,255,"+(0.5*fade)+")";
+  ctx.strokeStyle="rgba(190,235,255,"+(0.42*fade)+")";
+  ctx.shadowBlur=TW()*0.08;
   ctx.lineWidth=Math.max(0.6,TW()*0.016);
   ctx.beginPath();ctx.moveTo(tp[0],tp[1]);
   ctx.quadraticCurveTo(tp[0]+bpx*side*tl*0.55,
     tp[1]+bpy*side*tl*0.55-TW()*0.02,
     tp[0]+(ex-tp[0])*0.72,tp[1]+(ey-tp[1])*0.72);ctx.stroke();
  }
+ ctx.shadowBlur=0;
  /* v5.99 (Shoma 15:13): droplet particles removed */
  if(grow<1){
-  gzSmokeBlob(tip[0],tip[1],TW()*0.30,TW()*0.22,ph*91,
-   0.55*fade,"150,214,255",0);
-  gzSmokeBlob(tip[0],tip[1],TW()*0.16,TW()*0.12,ph*57,
-   0.95*fade,"255,255,255",0);
+  gzSoftGlow(ctx,tip[0],tip[1],TW()*0.62,TW()*0.46,
+   "150,214,255",0.55*fade);
+  gzSoftGlow(ctx,tip[0],tip[1],TW()*0.30,TW()*0.22,
+   "255,255,255",0.85*fade);
  }
  if(grow>=1){
   /* impact core: fierce at the strike, dying to a smoulder
@@ -4454,10 +4513,10 @@ function gzDrawBeam(){
     Math.max(0.10,1-(ph-GZ_BEAM.tail)/
       (GZ_BEAM.boom-GZ_BEAM.tail)*0.90);
   var isc=0.45+0.55*ig;
-  gzSmokeBlob(hit[0],hit[1],TW()*0.58*isc,TW()*0.42*isc,ph*71,
-   0.50*fade*ig,"150,210,255",0);
-  gzSmokeBlob(hit[0],hit[1],TW()*0.30*isc,TW()*0.22*isc,ph*43,
-   0.92*fade*ig,"255,255,255",0);
+  gzSoftGlow(ctx,hit[0],hit[1],TW()*1.25*isc,TW()*0.90*isc,
+   "150,210,255",0.50*fade*ig);
+  gzSoftGlow(ctx,hit[0],hit[1],TW()*0.58*isc,TW()*0.42*isc,
+   "255,255,255",0.85*fade*ig);
  }
  ctx.restore();
 }
@@ -4470,8 +4529,8 @@ function gzDrawMouthGlow(){
  var throat=gzMouthScreen(),exit=gzMouthScreen(true);
  var cx=(throat[0]+exit[0])/2,cy=(throat[1]+exit[1])/2;
  function core(rx,ry,alpha,seed){
-  gzSmokeBlob(cx,cy,rx,ry,seed,alpha*0.55,"110,195,255",0);
-  gzSmokeBlob(cx,cy,rx*0.55,ry*0.55,seed+31,alpha,"235,250,255",0);
+  gzSoftGlow(ctx,cx,cy,rx*2.6,ry*2.6,"110,195,255",alpha*0.55);
+  gzSoftGlow(ctx,cx,cy,rx*1.25,ry*1.25,"235,250,255",alpha*0.85);
  }
  if(ph>=GZ_BEAM.fin&&ph<GZ_BEAM.hold){
   var k=(ph-GZ_BEAM.fin)/(GZ_BEAM.hold-GZ_BEAM.fin);
@@ -5330,7 +5389,7 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
    gf.p[pi*2]=sp[0];gf.p[pi*2+1]=sp[1];
   });
   gf.n=4;gf.d=gd/4;gf.tag="mouth";gf.stroke=null;
-  gf.fill=gz.actPhase>=GZ_BEAM.fire-0.45?"rgba(190,230,255,.92)":"rgba(90,170,240,.88)";
+  gf.fill=gz.actPhase>=GZ_BEAM.fire-0.45?"rgba(190,230,255,.55)":"rgba(90,170,240,.50)";
   GZ_FACE_LIST[faceCount++]=gf;
  }
  var faces=GZ_FACE_LIST;faces.length=faceCount;
@@ -5415,15 +5474,33 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
      body so it spills past the silhouette, then again
      over the back (below) as reflected light. Tail
      points stay tight so the tail skin itself stays dark. */
-  finGlowPts.forEach(function(g){
-   var gp=P([g[0],g[1],g[2]]);
-   var gr=TW()*(g[0]<-1.4?0.16:0.34+g[4]*0.55);
-   var gg=ctx.createRadialGradient(gp[0],gp[1],0,gp[0],gp[1],gr);
-   gg.addColorStop(0,"rgba(215,242,255,"+(0.34*g[3]).toFixed(3)+")");
-   gg.addColorStop(0.35,"rgba(110,195,255,"+(0.22*g[3]).toFixed(3)+")");
-   gg.addColorStop(1,"rgba(50,130,255,0)");
-   ctx.fillStyle=gg;ctx.beginPath();ctx.arc(gp[0],gp[1],gr,0,7);ctx.fill();
-  });
+  /* interpolated along the spine so the emission is
+     one continuous bloom, never a row of circles */
+  (function(){
+   var scr=finGlowPts.map(function(g){
+    return {p:P([g[0],g[1],g[2]]),g:g};});
+   for(var si=0;si<scr.length;si++){
+    var a=scr[si],b=scr[Math.min(scr.length-1,si+1)];
+    var dist=Math.hypot(b.p[0]-a.p[0],b.p[1]-a.p[1]);
+    var steps=si<scr.length-1?
+     Math.max(1,Math.round(dist/Math.max(6,TW()*0.14))):1;
+    for(var sj=0;sj<steps;sj++){
+     var k=steps===1?0:sj/steps;
+     var gx=a.g[0]+(b.g[0]-a.g[0])*k;
+     var gs=a.g[3]+(b.g[3]-a.g[3])*k;
+     var gw=a.g[4]+(b.g[4]-a.g[4])*k;
+     var gr=TW()*(gx<-1.4?0.30:0.62+gw*0.95);
+     gzSoftGlow(ctx,
+      a.p[0]+(b.p[0]-a.p[0])*k,
+      a.p[1]+(b.p[1]-a.p[1])*k,
+      gr,gr*0.82,"120,205,255",0.045*gs);
+     gzSoftGlow(ctx,
+      a.p[0]+(b.p[0]-a.p[0])*k,
+      a.p[1]+(b.p[1]-a.p[1])*k,
+      gr*0.45,gr*0.37,"225,246,255",0.060*gs);
+    }
+   }
+  })();
  ctx.lineJoin="round";
  /* v5.99 (Shoma 15:10): the beam is interleaved with the
     head itself. Far-side head faces and the whole body
@@ -5452,13 +5529,9 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
    ctx.save();ctx.globalCompositeOperation="lighter";
    finGlowPts.forEach(function(g){
     if(g[0]<-1.4)return; /* tail skin stays dark */
-    var gp=P([g[0],g[1],g[2]]),gr=TW()*(0.30+g[4]*0.45);
-    var gg=ctx.createRadialGradient(gp[0],gp[1],0,gp[0],gp[1],gr);
-    gg.addColorStop(0,"rgba(150,215,255,"+(0.20*g[3]).toFixed(3)+")");
-    gg.addColorStop(0.5,"rgba(80,165,255,"+(0.10*g[3]).toFixed(3)+")");
-    gg.addColorStop(1,"rgba(50,130,255,0)");
-    ctx.fillStyle=gg;ctx.beginPath();
-    ctx.arc(gp[0],gp[1],gr,0,7);ctx.fill();
+    var gp=P([g[0],g[1],g[2]]),gr=TW()*(0.55+g[4]*0.80);
+    gzSoftGlow(ctx,gp[0],gp[1],gr,gr*0.82,
+     "130,210,255",0.13*g[3]);
    });
    ctx.restore();
   }
@@ -5471,9 +5544,11 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
       gz.actPhase<=GZ_BEAM.end))){
   var eyeSide=(sd[0]*viewer[0]+sd[1]*viewer[1])>=0?1:-1;
   var ep=P(HP([0.63,0.06*eyeSide,2.21])); /* v6.39 B eye */
-  ctx.fillStyle="#7fc8f5";ctx.beginPath();
-  ctx.ellipse(ep[0],ep[1],Math.max(0.7,TW()*0.013),
-              Math.max(0.5,TW()*0.008),-0.35*eyeSide,0,7);
+  gzSoftGlow(ctx,ep[0],ep[1],TW()*0.055,TW()*0.04,
+   "140,215,255",0.75);
+  ctx.fillStyle="#dff4ff";ctx.beginPath();
+  ctx.ellipse(ep[0],ep[1],Math.max(0.7,TW()*0.011),
+              Math.max(0.5,TW()*0.007),-0.35*eyeSide,0,7);
   ctx.fill();
  }
  ctx.restore();
@@ -6993,11 +7068,14 @@ function cityEnv(){
  return flash>0?cityEnvFlash(env,flash):env;
 }
 function cityGlow(x,y,rx,ry,stops){
- ctx.save();ctx.translate(x,y);ctx.scale(1,ry/Math.max(1,rx));
- var g=ctx.createRadialGradient(0,0,0,0,0,rx);
- stops.forEach(function(st){g.addColorStop(st[0],st[1]);});
- ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,rx,0,7);ctx.fill();
- ctx.restore();
+ /* v6.57: same soft light as the kaiju glow -- the
+    first stop gives colour and centre strength, the
+    falloff is the smooth sprite, so a pool of light
+    on the town never shows a circular rim. */
+ var m=/rgba\((\d+),(\d+),(\d+),([0-9.]+)\)/.exec(stops[0][1]);
+ if(!m)return;
+ gzSoftGlow(ctx,x,y,rx*1.45,ry*1.45,
+  m[1]+","+m[2]+","+m[3],parseFloat(m[4])*1.25);
 }
 function drawCityEnv(w,h,env,order,onScr){
  /* darkness / twilight / cloud / fog grade */
@@ -7125,11 +7203,11 @@ function drawCityEnv(w,h,env,order,onScr){
    if(str>0.01){
     var cp=proj(gz.x-gz.hx*1.1,gz.y-gz.hy*1.1,
      elevAt(gz.x,gz.y)+26);
-    var rr2=TW()*(1.6+6.5*str);
+    var rr2=TW()*(1.4+5.2*str);
     var flick=0.9+0.1*Math.sin(ph*13);
     cityGlow(cp[0],cp[1],rr2,rr2*0.52,[
      [0,"rgba(190,232,255,"+
-       (0.34*str*glowNight*flick).toFixed(3)+")"],
+       (0.20*str*glowNight*flick).toFixed(3)+")"],
      [0.4,"rgba(90,180,255,"+
        (0.20*str*glowNight*flick).toFixed(3)+")"],
      [1,"rgba(50,130,255,0)"]]);
@@ -7143,14 +7221,14 @@ function drawCityEnv(w,h,env,order,onScr){
     (GZ_BEAM.hit-GZ_BEAM.fire));
    var tip=[mouth[0]+(hit[0]-mouth[0])*Math.pow(grow,0.85),
             mouth[1]+(hit[1]-mouth[1])*Math.pow(grow,0.85)];
-   ctx.lineCap="round";
-   [[3.4,0.10],[1.7,0.16],[0.8,0.20]].forEach(function(L){
-    ctx.strokeStyle="rgba(120,200,255,"+
-     (L[1]*glowNight).toFixed(3)+")";
-    ctx.lineWidth=TW()*L[0];
-    ctx.beginPath();ctx.moveTo(mouth[0],mouth[1]);
-    ctx.lineTo(tip[0],tip[1]);ctx.stroke();
-   });
+    /* corridor of light: blurred, edgeless */
+    [[0.55,0.13,1.15],[0.28,0.16,0.70],[0.13,0.18,0.38]]
+    .forEach(function(L){
+     gzSoftStroke(ctx,function(){
+      ctx.beginPath();ctx.moveTo(mouth[0],mouth[1]);
+      ctx.lineTo(tip[0],tip[1]);
+     },"120,200,255",L[1]*glowNight,TW()*L[0],TW()*L[2]);
+    });
    var ir=TW()*2.6;
    cityGlow(tip[0],tip[1],ir,ir*0.55,[
     [0,"rgba(220,245,255,"+(0.5*glowNight).toFixed(3)+")"],
@@ -7438,7 +7516,7 @@ function keanuSheetLoad(){
  }
  if(window.HV_KEANU_ROOM_B64){use(window.HV_KEANU_ROOM_B64);return;}
  if(typeof fetch!=="function")return;
- fetch("hv-keanu-room-b64.js?v=656").then(function(r){
+ fetch("hv-keanu-room-b64.js?v=657").then(function(r){
   if(!r.ok)throw new Error(r.status);return r.text();
  }).then(function(t){
   (0,eval)(t);
