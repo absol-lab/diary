@@ -2939,6 +2939,47 @@ function gzMeshMeta(){
   jaw:build(GZ_HEAD_MESH.jaw.v,GZ_HEAD_MESH.jaw.f,GZ_HEAD_PALETTE),
   membrane:build(GZ_HEAD_MESH.membrane.v,
     GZ_HEAD_MESH.membrane.f,GZ_HEAD_PALETTE)};
+ /* v6.23 (Shoma 2026-12-15 19:41): dorsal charge steps.
+    The mesh plates are separate components; group each
+    plate (69 of them) and give the whole plate one of
+    13 row start times, tail row first, so a plate pops
+    as one piece instead of the charge gliding smoothly
+    along x and shearing plates apart. */
+ (function(){
+  var v=GZ_BODY_MESH.v,f=GZ_BODY_MESH.f,
+      vr=GZ_BODY_MESH.vr[6],fr=GZ_BODY_MESH.fr[6],
+      parent=new Int32Array(v.length/3);
+  for(var i=0;i<parent.length;i++)parent[i]=i;
+  function find(a){
+   while(parent[a]!==a){parent[a]=parent[parent[a]];a=parent[a];}
+   return a;
+  }
+  for(var fi=fr[0];fi<fr[1];fi++){
+   var fc=f[fi];
+   for(var j=1;j<fc.length-1;j++){
+    var ra=find(fc[0]),rb=find(fc[j]);
+    if(ra!==rb)parent[ra]=rb;
+   }
+  }
+  var sum={},cnt={};
+  for(var vi=vr[0];vi<vr[1];vi++){
+   var r=find(vi);
+   sum[r]=(sum[r]||0)+v[vi*3];cnt[r]=(cnt[r]||0)+1;
+  }
+  var startV=new Float32Array(v.length/3),
+      startF=new Float32Array(f.length);
+  function rowStart(cx){
+   var row=Math.round((cx+4.03)/0.379);
+   return Math.max(0,Math.min(12,row))*(14.7/12);
+  }
+  for(var vi2=vr[0];vi2<vr[1];vi2++){
+   var r2=find(vi2);
+   startV[vi2]=rowStart(sum[r2]/cnt[r2]);
+  }
+  for(var fi2=fr[0];fi2<fr[1];fi2++)startF[fi2]=startV[f[fi2][0]];
+  GZ_MESH_META.body.finStartV=startV;
+  GZ_MESH_META.body.finStartF=startF;
+ })();
  return GZ_MESH_META;
 }
 function gzInterp(table,x){
@@ -3114,7 +3155,7 @@ function gzActUpdate(dt){
     gz.beamBoomed=false;gz.beamCut=false;gz.beamVoice=null;
     gz.beamWakeSnd=0;
     gz.beamSounded=false;gz.snapped=false;gz.compress=0;
-    gz.breathSounded=false;
+    gz.breathSounded=false;gz.finRowSounded=0;
    }
   }
   return;
@@ -3128,6 +3169,15 @@ function gzActUpdate(dt){
    Math.min(1,(ph-GZ_BEAM.fin)/(GZ_BEAM.fire-GZ_BEAM.fin));
   /* sound order (Shoma 14:33): breath, fin snap-back,
      beam firing, explosion. */
+  /* v6.23: each dorsal row lands with a small clank as
+     it pops, pitch climbing toward the head, so the
+     steps are audible as well as visible. */
+  var rowsOut=Math.min(13,Math.floor(ph/(14.7/12))+1);
+  if(ph<GZ_BEAM.hold&&(gz.finRowSounded||0)<rowsOut){
+   gz.finRowSounded=rowsOut;
+   gzPlayBuf(gzAudio.crashBuf,
+    0.16*gzScreenVol(gz.x,gz.y),1.7+rowsOut*0.07);
+  }
   if(ph>=GZ_BEAM.fin&&!gz.breathSounded){
    gz.breathSounded=true;
    gzPlayBuf(gzAudio.breathBuf,0.95*gzScreenVol(gz.x,gz.y),0.92);
@@ -3139,8 +3189,9 @@ function gzActUpdate(dt){
   }
   if(ph>=GZ_BEAM.hold&&!gz.snapped){
    gz.snapped=true;
-   gz.shake=Math.min(2.0,gz.shake+0.85);
-   gzPlayBuf(gzAudio.crashBuf,0.55*gzScreenVol(gz.x,gz.y),1.5);
+   gz.shake=Math.min(2.2,gz.shake+1.05);
+   gzPlayBuf(gzAudio.crashBuf,0.75*gzScreenVol(gz.x,gz.y),1.5);
+   gzPlayBuf(gzAudio.crashBuf,0.45*gzScreenVol(gz.x,gz.y),2.3,0.02);
    gzPlayBuf(gzAudio.stepBuf,0.70*gzScreenVol(gz.x,gz.y),0.55,0.07);
    if(gzAudio.theme)gzAudio.themeFade={to:0,t:0,keep:true}; /* silence */
   }
@@ -3760,6 +3811,11 @@ function gzDrawBody(beamFn){
  var pose0=gzHeadPose();
  var bob=-0.04*Math.pow(Math.abs(Math.sin(gz.phase)),3)
         -(gz.compress||0)*0.035+pose0.lift*0.45;
+ /* v6.23: the gachan lands in the body -- a short dip
+    as every fin slams back into the back at once. */
+ if(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.hold&&
+    gz.actPhase<GZ_BEAM.hold+0.5)
+  bob-=0.04*Math.sin(Math.PI*(gz.actPhase-GZ_BEAM.hold)/0.5);
  var viewer=viewerDir(); /* v6.11: turns with the map */
  function P(p){
   /* v5.83 (Shoma 13:09-13:10): less deformed -- longer
@@ -3814,42 +3870,53 @@ function gzDrawBody(beamFn){
   [-1.24,0.76],[-1.64,0.62],[-2.04,0.54],[-2.42,0.46],
   [-2.82,0.40],[-3.22,0.38],[-3.62,0.42],[-4.10,0.55]];
  function finStartAt(x){
-  var order=12-(3+(-0.44-x)/0.40);
-  return Math.max(0,Math.min(14.7,order*(14.7/12)));
+  /* v6.23: 13 discrete rows, tail first -- the same
+     rows the plates themselves use (see gzMeshMeta). */
+  var row=Math.round((x+4.03)/0.379);
+  return Math.max(0,Math.min(12,row))*(14.7/12);
  }
  function prePopLift(start){
   if(gz.act!=="beam")return 0;
   var dtp=start-gz.actPhase;
-  if(dtp<-0.80||dtp>1.60)return 0;
-  var q=1-Math.abs(dtp-0.25)/1.35;
+  if(dtp<-0.35||dtp>0.70)return 0;
+  var q=dtp>0?1-dtp/0.70:1+dtp/0.35;
   q=Math.max(0,Math.min(1,q));
   return q*q*(3-2*q);
  }
  var finStateCache={};
- function finStateAt(x){
-  var key=Math.round(x*24),st=finStateCache[key];
+ function finStateForStart(start){
+  var key=Math.round(start*100),st=finStateCache[key];
   if(st)return st;
-  var ext=0,lit=0,start=finStartAt(x);
+  var ext=0,lit=0;
   if(gz.act==="beam"){
    var dtp=start-gz.actPhase;
-   if(dtp>0&&dtp<1.5)lit=Math.max(lit,0.42*(1-dtp/1.5));
-   var k=(gz.actPhase-start)/1.6;
-   if(k>0){
-    k=Math.min(1,k);
-    var c=1.2,u=k-1;
-    ext=Math.max(0,Math.min(1.08,1+(c+1)*u*u*u+c*u*u));
-    lit=Math.max(lit,Math.min(1,k*1.25));
+   if(dtp>0&&dtp<0.55)lit=Math.max(lit,0.30*(1-dtp/0.55));
+   var t=gz.actPhase-start;
+   if(t>0){
+    /* v6.23: a row does not glide out over 1.6s -- it
+       shoots out in about 0.2s, overshoots, and settles
+       by 0.42s, one row at a time from the tail. */
+    var k=Math.min(1,t/0.42),c=2.4,u=k-1;
+    ext=Math.max(0,Math.min(1.22,1+(c+1)*u*u*u+c*u*u));
+    lit=Math.max(lit,Math.min(1,t/0.12));
    }
-   if(lit>0)lit*=0.86+0.14*Math.sin(gz.actPhase*13+x*4.1)
-    +0.05*Math.sin(gz.actPhase*29+x*7.3);
+   if(lit>0)lit*=0.86+0.14*Math.sin(gz.actPhase*13+start*3.4)
+    +0.05*Math.sin(gz.actPhase*29+start*6.1);
    if(gz.actPhase>=GZ_BEAM.hold){
-    var back=Math.min(1,(gz.actPhase-GZ_BEAM.hold)/0.25);
-    ext*=1-back*back;lit*=1-back;
+    /* v6.23: the gachan -- every row slams back in
+       0.13s, sinks a little past rest, then settles;
+       the light cuts out almost at once. */
+    var s=gz.actPhase-GZ_BEAM.hold;
+    if(s<0.13){var b=s/0.13;ext=1-1.14*b*b;}
+    else if(s<0.50){var b2=(s-0.13)/0.37;ext=-0.14*(1-b2)*(1-b2);}
+    else ext=0;
+    lit*=Math.max(0,1-s/0.06);
    }
   }
   st=[ext,Math.max(0,Math.min(1.05,lit)),prePopLift(start)];
   finStateCache[key]=st;return st;
  }
+ function finStateAt(x){return finStateForStart(finStartAt(x));}
  var meta=gzMeshMeta();
  var lvx=viewer[0]*hd[0]+viewer[1]*hd[1],
      lvy=viewer[0]*sd[0]+viewer[1]*sd[1],
@@ -3906,10 +3973,28 @@ function gzDrawBody(beamFn){
      +0.10*Math.max(0,Math.cos(lp))*Math.sin(Math.PI*lw);
     z+=legLift*Math.pow(lw,1.5);
    }else if(gi===2||gi===4){ /* forearms */
+    /* v6.23 (Shoma 19:43): the hands were dangling.
+       Godzilla thrusts his arms forward with the elbows
+       bent in an L -- upper arm hangs, forearm reaches
+       forward. Rotate everything below the elbow up
+       about the elbow point, blended across the elbow
+       so the upper arm stays put. */
+    /* v6.23 (Shoma 19:44): as he inhales at the end of
+       the charge the hands rise a little with the arch,
+       hold through the gachan, and drop back to the
+       thrust as he hunches into the shot. */
+    var inh=Math.max(0,Math.min(1,leanE/1.45));
+    var ew=smooth01((1.40-z)/0.18);
+    if(ew>0){
+     var ea=(0.66+0.14*inh)*ew,eca=Math.cos(ea),esa=Math.sin(ea);
+     var edx=x-0.28,edz=z-1.35;
+     x=0.28+edx*eca-edz*esa;
+     z=1.35+edx*esa+edz*eca;
+    }
     var aw=Math.pow(clamp01((1.88-z)/0.88),1.15);
     x+=(armSwing-0.16*roarE-0.14*leanE)*aw;
     y+=side*0.34*roarE*aw;
-    z+=(0.42*roarE+0.06*leanE)*aw;
+    z+=(0.42*roarE+0.06*leanE+0.12*inh)*aw;
    }else{ /* tail + dorsal rows ride the live spine */
     if(x<-0.45){
      var tt=clamp01((-0.45-x)/3.55),st=finStateAt(x);
@@ -3923,8 +4008,18 @@ function gzDrawBody(beamFn){
      z+=(headPose.lift||0)*fw*0.8;
     }
     if(gi===6){ /* dorsal plates pop out of the back */
-     var st2=finStateAt(x),h=Math.max(0,z-gzInterp(DORSAL_BASE,x));
-     z+=st2[0]*(0.10+0.28*h);x-=st2[0]*0.08*h;
+     /* v6.23: anchored at the back. The old code lifted
+        the whole plate, root included, so the fins
+        floated off the back. Now the root stays planted
+        and the plate grows out of it: rest height is a
+        little sunk (0.86), a popped row stands 1.26x,
+        and the gachan slams it back past rest. */
+     var st2=finStateForStart(meta.body.finStartV[vi]),
+         baseZ=gzInterp(DORSAL_BASE,x),h=z-baseZ;
+     if(h>0){
+      z=baseZ+h*(0.86+0.40*st2[0]);
+      x-=st2[0]*0.05*h;
+     }
     }
    }
    projectInto(x,y,z,GZ_BODY_XYZ,GZ_BODY_SCR,GZ_BODY_DEP,vi);
@@ -3937,7 +4032,9 @@ function gzDrawBody(beamFn){
   if(nx*lvx+ny*lvy+nz*lvz<=0)continue;
   var fill=bm.fills[fi];
   if(fi>=GZ_BODY_MESH.fr[5][0]){
-   var fst=finStateAt(bm.cx[fi]),lit=fst[1];
+   var fst=fi>=GZ_BODY_MESH.fr[6][0]
+    ?finStateForStart(bm.finStartF[fi])
+    :finStateAt(bm.cx[fi]),lit=fst[1];
    if(fi<GZ_BODY_MESH.fr[6][0])lit*=0.38; /* tail: glow under skin */
    if(lit>0.03){
     var hh=fi>=GZ_BODY_MESH.fr[6][0]
@@ -4019,7 +4116,7 @@ function gzDrawBody(beamFn){
  [0.40,0.04,-0.52,-1.24,-2.04,-2.82,-3.62].forEach(function(fx){
   var st=finStateAt(fx);
   if(st[1]>0.03)finGlowPts.push([fx,spineYAt(fx),
-   gzInterp(DORSAL_BASE,fx)+0.34,st[1],0.34]);
+   gzInterp(DORSAL_BASE,fx)+0.28+0.20*st[0],st[1],0.34]);
  });
  faces.sort(function(a,b){return a.d-b.d;});
  /* shadow first. v6.17 (Shoma 19:15): it was just a
@@ -4071,9 +4168,9 @@ function gzDrawBody(beamFn){
  ctx.fill();
  /* blue aura along the lit dorsal rows */
  finGlowPts.forEach(function(g){
-  var gp=P([g[0],g[1],g[2]]),gr=TW()*(0.30+g[4]*0.55);
+  var gp=P([g[0],g[1],g[2]]),gr=TW()*(0.16+g[4]*0.30);
   var gg=ctx.createRadialGradient(gp[0],gp[1],0,gp[0],gp[1],gr);
-  gg.addColorStop(0,"rgba(120,200,255,"+(0.20*g[3]).toFixed(3)+")");
+  gg.addColorStop(0,"rgba(120,200,255,"+(0.13*g[3]).toFixed(3)+")");
   gg.addColorStop(1,"rgba(60,140,255,0)");
   ctx.fillStyle=gg;ctx.beginPath();ctx.arc(gp[0],gp[1],gr,0,7);ctx.fill();
  });
