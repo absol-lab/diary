@@ -889,14 +889,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       Date.UTC(tk.year, 0, 0)) / 86400000);
     var decl = -23.44 * Math.cos((360 / 365) * (dayOfYear + 10) * Math.PI / 180);
     var lat = 35.9 * Math.PI / 180, dec = decl * Math.PI / 180;
-    var hourAngle = (minutes / 60 - 12) * 15 * Math.PI / 180;
+    // v6.66 (Shoma 06:45-06:46): dawn was still dark.
+    // Solar noon in Toride (140.06E) is ~20min before
+    // JST noon (135E), plus equation of time; and
+    // daylight reached full only at elevation 14deg.
+    // Correct solar time; brightness follows the real
+    // cycle (twilight -6deg, sunrise 0, morning +6deg).
+    // updateEnvironment runs every second while open.
+    var _b = 360 / 365 * (dayOfYear - 81) * Math.PI / 180;
+    var _eot = 9.87 * Math.sin(2 * _b) - 7.53 * Math.cos(_b)
+      - 1.5 * Math.sin(_b);
+    var solarMinutes = minutes + 4 * (140.06 - 135) + _eot;
+    var hourAngle = (solarMinutes / 60 - 12) * 15 * Math.PI / 180;
     var sinElev = Math.sin(lat) * Math.sin(dec) +
       Math.cos(lat) * Math.cos(dec) * Math.cos(hourAngle);
     var elev = Math.asin(Math.max(-1, Math.min(1, sinElev)));
     var azim = Math.atan2(Math.sin(hourAngle),
       Math.cos(hourAngle) * Math.sin(lat) - Math.tan(dec) * Math.cos(lat)) + Math.PI;
-    var daylight = smoothstep(-7, 14, elev * 180 / Math.PI);
-    var twilight = clamp01(1 - Math.abs(elev * 180 / Math.PI + 1) / 9);
+    var daylight = smoothstep(-8, 6, elev * 180 / Math.PI);
+    var twilight = clamp01(1 - Math.abs(elev * 180 / Math.PI + 2) / 7);
     var effW = effectiveWeather();
     var cloud = effW.cloudCover == null ? 0.35 : clamp01(effW.cloudCover / 100);
     rainIntensity = labState.rainForce ? 0.85 : weatherRainIntensity(effW);
