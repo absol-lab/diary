@@ -9,7 +9,7 @@
 })();
 (function(){
 "use strict";
-var W=140,H=92,KEY="hvSimCityTokyoBay1",OLDKEYS=["hvSimCityToride7","hvSimCityToride6","hvSimCityToride5","hvSimCityToride4","hvSimCityToride3","hvSimCityToride2","hvSimCityToride1"];
+var W=140,H=128,KEY="hvSimCityTokyoBay1",OLDKEYS=["hvSimCityToride7","hvSimCityToride6","hvSimCityToride5","hvSimCityToride4","hvSimCityToride3","hvSimCityToride2","hvSimCityToride1"];
 var DX=22,DY=20; /* v5.31: old station-front layout shifted east/south so the
    whole satellite-photo frame fits on the same uncompressed 50m grid:
    Nishi-Toride/Hakusan/Shinmachi west, Kirin plant north-east, Joban curve,
@@ -332,11 +332,27 @@ function save(){
 }
 function parseSave(k){
  try{var s=JSON.parse(localStorage.getItem(k)||"null");
-  if(!s||!s.tiles||(s.tiles.length!==W*H&&s.tiles.length!==56*46&&s.tiles.length!==28*22))return null;
+  if(!s||!s.tiles||(s.tiles.length!==W*H&&s.tiles.length!==140*92&&s.tiles.length!==56*46&&s.tiles.length!==28*22))return null;
   return s;}catch(e){return null;}
 }
 function load(){
  var s=parseSave(KEY);
+ if(s&&s.tiles.length===140*92&&H!==92){
+  /* v6.68 (Shoma 07:30): the sea widened south
+     (92 -> 128 rows) so the ship-chase scene happens
+     far from the coast. The saved town keeps its
+     exact place; the new rows are open sea. */
+  baseMap();
+  s.tiles.forEach(function(a,i){
+   var x=i%140,y=Math.floor(i/140);
+   tiles[y*W+x]={t:a[0],zone:a[1],
+    b:a[2]?{kind:a[2][0],level:a[2][1],seed:a[2][2],
+     special:a[2][3],name:a[2][4],rot:a[2][5]||0,grow:1}:null,
+    tree:a[3]||0,fixed:!!a[4]};});
+  denseVersion=s.denseV||0;
+  funds=TORIDE_FUNDS_YEN;var _n0=torideNowParts();
+  year=_n0.year;month=_n0.month;save();return true;
+ }
  if(s){
   tiles=s.tiles.map(function(a){return {t:a[0],zone:a[1],
    b:a[2]?{kind:a[2][0],level:a[2][1],seed:a[2][2],special:a[2][3],name:a[2][4],rot:a[2][5]||0,grow:1}:null,
@@ -2814,7 +2830,7 @@ function shipSpawn(force){
  var y=coastY(Math.max(0,Math.min(W-1,Math.floor(x<0?4:W-5))))
    +4+rnd()*13;
  if(force){x=20+rnd()*(W-40);
-  y=coastY(Math.floor(x))+4+rnd()*13;}
+  y=coastY(Math.floor(x))+6+rnd()*34;}
  ships.push({kind:kind,x:x,y:Math.min(H-3,y),dir:dir,
   speed:kind==="cargo"?0.55:kind==="ferry"?1.15:0.85,
   seed:rnd()*100,state:"sail",sink:0,burn:0,turn:0});
@@ -3180,7 +3196,7 @@ var gzWay=GZ_WAY;
    One broad arc, sampled densely like kaijuRoute. */
 function godzillaRoute(){
  var sx=102+rnd()*24;
- var sy=Math.min(H-2,coastY(sx)+15+rnd()*5);
+ var sy=Math.min(H-3,coastY(sx)+36+rnd()*12);
  var pts=[[sx,sy],
           [sx-8-rnd()*8,coastY(sx)-4],
           [72+rnd()*14,52+rnd()*8],
@@ -3248,6 +3264,7 @@ var gzAudio={ctx:null,roar:null,theme:null,roarGain:null,themeGain:null,
  stepBuf:null,crashBuf:null,beamBuf:null,breathBuf:null,
  finBuf:null,inhaleBuf:null,gachanBuf:null,beamClipBuf:null,
  broadcastBuf:null,broadcastB64:null,
+ eewBuf:null,eewB64:null,
  explosionBuf:null,
  stepB64:null,crashB64:null,beamB64:null,breathB64:GZ_BREATH_B64,
  finB64:null,inhaleB64:null,gachanB64:null,beamClipB64:null,
@@ -3400,8 +3417,25 @@ function gzLoadAudio(){
      through the same WebAudio path as the other
      clips, the moment the broadcast window opens;
      speechSynthesis remains only as fallback. */
+  /* v6.68 (Shoma 07:18): humans meet Godzilla for
+     the first time, so the rumble is first detected
+     as an earthquake and the EEW (緊急地震速報)
+     goes out. Real NHK chime + announcement clip,
+     same private Drive relay home as the others. */
   function(){
-   return get("damplow-godzilla-broadcast.json","damplow.gzBroadcastB64")
+   return get("damplow-godzilla-eew.json","damplow.gzEewB64")
+    .then(function(b64){gzAudio.eewB64=b64;});
+  },
+  /* v6.68 (Shoma 07:18): the broadcast voice is no
+     longer AI speech. It is the real radio breaking
+     news from Godzilla-1.0 (54:08, Kasai Shinsuke:
+     "臨時ニュースを申し上げます…東京湾から上陸した
+     巨大生物が銀座方面に向かっています…直ちに避難を
+     開始してください。これは現実です"), private
+     Drive relay only. Cache key bumped so the old AI
+     voice cached on the phone cannot persist. */
+  function(){
+   return get("damplow-godzilla-broadcast.json","damplow.gzBroadcastB64v2")
     .then(function(b64){gzAudio.broadcastB64=b64;});
   }];
  seq.reduce(function(chain,fn){
@@ -3421,7 +3455,7 @@ function gzLoadAudio(){
 }
 function gzDecodeBufs(){
  if(!gzAudio.ctx||gzAudio.ctx.state!=="running"||gzAudio.decoding)return;
- var pr=[["broadcastB64","broadcastBuf"],
+ var pr=[["eewB64","eewBuf"],["broadcastB64","broadcastBuf"],
          ["beamClipB64","beamClipBuf"],
          ["gachanB64","gachanBuf"],["inhaleB64","inhaleBuf"],
          ["finB64","finBuf"],["breathB64","breathBuf"],
@@ -3436,7 +3470,18 @@ function gzDecodeBufs(){
   for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
   bin=null;gzAudio[pr[0]]=null; /* free base64 before decode */
   gzAudio.ctx.decodeAudioData(buf,function(b){
-   gzAudio[pr[1]]=b;gzAudio.decoding=false;gzDecodeBufs();
+   gzAudio[pr[1]]=b;gzAudio.decoding=false;
+   if(pr[1]==="eewBuf"&&typeof gzEew!=="undefined"&&
+      gzEew.pending&&gzEew.el&&
+      gzEew.el.style.display!=="none"){
+    gzEew.pending=false;
+    gzBroadcastAudioSession(true);
+    var _ew2=gzPlayBuf(b,1,1,0,{direct:true,priority:true});
+    if(_ew2&&_ew2.src)_ew2.src.onended=function(){
+     gzBroadcastAudioSession(false);};
+    else gzBroadcastAudioSession(false);
+   }
+   gzDecodeBufs();
   },function(){
    var keyMap={beamClipBuf:"damplow.gzBeamClipB64",
     gachanBuf:"damplow.gzGachanB64",
@@ -4772,6 +4817,18 @@ function gzStartBeam(){
   gz.beamVoice=null;
  }
  gz.act="beam";gz.actPhase=0;gz.actDur=GZ_BEAM.dur;
+ /* v6.68 (Shoma 07:33): the beam plays in the video
+    player too, in sync. The film clip is trimmed so
+    its firing moment lands on the app's fire phase
+    (clip trimmed from 3.0s: film fire ~26s -> app
+    23.05s, explosion ~28s -> just after app hit
+    24.05s; fin order tail-to-head matches, exact
+    per-stage timing within a few seconds). Loading
+    the clip can lag the first play, so the sync is
+    tightest from the second beam on (cached). */
+ if(window.HVVideoPlayer&&HVVideoPlayer.playClip)
+  HVVideoPlayer.playClip("damplow-video-godzilla-beam.json",
+   "ゴジラ-1.0 (2023) — 放射熱線");
  gz.tailHitDone=false;gz.tailSweep=0;
  gz.beamBoomed=false;gz.beamCut=false;gz.beamWakeSnd=0;
  gz.beamSounded=false;gz.snapped=false;gz.compress=0;
@@ -6183,6 +6240,37 @@ function gzUpdate(dt){
   gz.hp=Math.min(gz.hpMax,gz.hp+4*dt);
  var foe=(gz.mode==="walk"||gz.mode==="approach")?kaijuFoe(gz):null;
  var target=foe?[foe.x,foe.y]:gzWay[Math.min(gz.wi,gzWay.length-1)];
+ /* v6.68 (Shoma 07:29-07:30, film frame): in
+    Godzilla-1.0 he chases the Shinsei-maru with face
+    and dorsal fins out of the sea, Jaws-like. While
+    swimming in, if a ship is near he turns toward it
+    and closes in -- but pre-landfall he does not
+    attack: inside 7 tiles he breaks back to his
+    route, no ramming, no explosion. */
+ if(!foe&&gz.landed===false&&!(gz.appearHold>0)&&
+    (gz.swimAmt||0)>0.2&&typeof ships!=="undefined"){
+  var _chase=null,_chaseD=26;
+  for(var _shi=0;_shi<ships.length;_shi++){
+   var _sh=ships[_shi];
+   if(_sh.state!=="sail")continue;
+   var _sd=Math.hypot(_sh.x-gz.x,_sh.y-gz.y);
+   if(_sd<_chaseD){_chaseD=_sd;_chase=_sh;}
+  }
+  if(_chase&&_chaseD>7){
+   target=[_chase.x,_chase.y];
+   if(!gz.chaseMsg){
+    gz.chaseMsg=true;
+    msg="船を追って、顔と背鰭を出して迫ってくる";
+    updateStatus();
+    /* v6.68 (Shoma 07:31): at the same time, the film
+       ship-chase scene plays in the video player. */
+    if(window.HVVideoPlayer&&HVVideoPlayer.playClip)
+     HVVideoPlayer.playClip(
+      "damplow-video-godzilla-ship-chase.json",
+      "ゴジラ-1.0 (2023) — 新生丸を追う場面");
+   }
+  }
+ }
  var dx=target[0]-gz.x,dy=target[1]-gz.y,d=Math.hypot(dx,dy);
  if(!foe&&d<0.2){
   gz.wi++;
@@ -6905,13 +6993,13 @@ function gzDrawBody(beamFn){
       the dorsal row breaks the surface, faces below
       the waterline are not drawn at all (see the face
       loops), and the tail undulates side to side. */
-   target=0.24+1.88*smooth01((rows-1)/13);
+   target=0.18+0.74*smooth01((rows-1)/13);
    /* v6.62 (Shoma 23:41): far out he swims with only
       the dorsal fins showing, undulating -- the back
       rolls and rises/falls in a slow wave, the spine
       sways, and the fins break the surface in turn. */
    gz.swimT=performance.now()/1000;
-   gz.swimAmt=smooth01((target-0.55)/0.55);
+   gz.swimAmt=smooth01((target-0.42)/0.50);
    if(gz.swimAmt>0.02){
     target+=Math.sin(gz.swimT*1.5)*0.07*gz.swimAmt;
     gz.roll=Math.sin(gz.swimT*1.5+0.7)*0.085*gz.swimAmt;
@@ -6921,7 +7009,7 @@ function gzDrawBody(beamFn){
    }
    if(gz.emergeStart){
     var age=(performance.now()-gz.emergeStart)/1000;
-    target=Math.max(target,Math.max(0,2.20-age*0.15));
+    target=Math.max(target,Math.max(0,1.05-age*0.08));
     if(age>5.5&&!gz.emergeSplash){
      gz.emergeSplash=true;
      /* v6.66: rising is water sliding off the back,
@@ -7337,6 +7425,30 @@ function gzDrawBody(beamFn){
      here so back skin, plates and tail move as one
      and nothing detaches. */
   if(_swimA>0.01){
+   /* v6.68 (Shoma 07:27, film frame): swimming is a
+      horizontal body, head to tail in one straight
+      line, dorsal row breaking the surface -- not an
+      upright body sunk into the sea. The trunk, head,
+      arms and legs pitch forward about the hips
+      (legs trailing), the tail stays on the same
+      spine line and its tip lifts to it, so the fin
+      row runs straight along the surface. Below the
+      waterline faces are still not drawn: only the
+      fins (and the back as he rises) show. */
+   var _sAng=_swimA*1.15;
+   var _sW=smooth01((x+0.85)/0.70);
+   if(_sW>0){
+    var _sCa=Math.cos(_sAng),_sSa=Math.sin(_sAng);
+    var _sDx=x,_sDz=z-1.02;
+    var _sRx=_sDx*_sCa+_sDz*_sSa;
+    var _sRz=1.02-_sDx*_sSa+_sDz*_sCa;
+    x+=( _sRx-x)*_sW;
+    z+=( _sRz-z)*_sW;
+   }
+   if(x<-0.35){
+    var _tLift=smooth01((-x-0.35)/2.4);
+    z+=_swimA*_tLift*0.34;
+   }
    var _ss=clamp01((0.45-x)/3.9);
    var _sw2=Math.max(smooth01((z-0.85)/1.05),
                      smooth01((-x-0.15)/0.75));
@@ -7877,7 +7989,14 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
     polygon is wound the same way so overlaps fill
     instead of cancelling. One path, one fill. */
  ctx.save();
- var _shA=0.05+0.27*_envL.daylight*(1-_envL.cloud*0.65);
+ var _shA=0.30*_envL.daylight*(1-_envL.cloud*0.65);
+ /* v6.68 (Shoma 07:34): the swimming shadow was the
+    upright body's shadow. The mesh XYZ already carry
+    the horizontal swim transform, so the silhouette
+    stretches head-to-tail along the surface; on the
+    sea it reads as the submerged body's dark shape,
+    softer than on land. */
+ if((gz.swimAmt||0)>0.2)_shA*=0.75;
  function _shadowPart(xyz,faceList,normals,off,ox2,oy2){
   for(var fi3=0;fi3<faceList.length;fi3++){
    if(normals[fi3*3]*0.19-normals[fi3*3+1]*0.28
@@ -7890,8 +8009,17 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
     var qfa=(gz.fall||0)*1.35,qfc=Math.cos(qfa),qfs=Math.sin(qfa);
     var qyRaw=qy0*gzWidthK(qz0)*GZ_SIZE+qh0*gz.roll;
     var qh=Math.max(0,-qyRaw*qfs+qh0*qfc);
-    var qx=qx0*GZ_SIZE-0.20*qh; /* xyz already waist-rotated */
-    var qy=qyRaw*qfc+qh0*qfs+0.30*qh;
+    /* v6.68 (Shoma 07:26): morning town had no
+       shadows. His shadow now falls along the real
+       sun: long in the morning, short at noon, long
+       the other way in the evening, soft under cloud
+       and gone at night. */
+    var _sUp=Math.max(0.14,_envL.sunUp||0.5);
+    var _sLen=Math.min(3.0,0.72/_sUp)*qh;
+    var _sGx=-(_envL.sunEast||0)*_sLen;
+    var _sGy=(_envL.sunNorth||0)*_sLen;
+    var qx=qx0*GZ_SIZE+_sGx*hd[0]+_sGy*hd[1];
+    var qy=qyRaw*qfc+qh0*qfs+_sGx*sd[0]+_sGy*sd[1];
     sp.push([base[0]+fwdS[0]*qx+sideS[0]*qy+(ox2||0),
              base[1]+fwdS[1]*qx+sideS[1]*qy+(oy2||0)]);
    }
@@ -8201,10 +8329,20 @@ function gzStartOmen(route){
   }
  }
  msg=route&&route.bay?"東京湾が、妙に静かだ…":"地鳴りが近づいてくる…";updateStatus();
+ /* v6.68 (Shoma 07:18): first the rumble is detected
+    as an earthquake -- the EEW goes out during the
+    omen, before the fins surface and long before
+    anyone knows it is Godzilla. */
+ gz.eewPending=!!route;
 }
 function gzOmenUpdate(dt){
  if(gz.omenT<0)return;
  gz.omenT+=dt;
+ if(gz.eewPending&&gz.omenT>=1.15){
+  gz.eewPending=false;
+  if(typeof gzEarthquakeWarning==="function")
+   gzEarthquakeWarning();
+ }
  while(gz.omenStep<GZ_OMEN_STEPS.length&&
        gz.omenT>=GZ_OMEN_STEPS[gz.omenStep]){
   gzOmenStep(gz.omenStep);gz.omenStep++;
@@ -8227,7 +8365,7 @@ function gzSpawnGodzilla(route){
  /* v6.59: dobaan -- he bursts out of Tokyo Bay in a
     water explosion, then lands and walks ashore. */
  gz.emergeStart=performance.now();gz.emergeSplash=false;
- gz.sink=2.20;gz.swimAmt=1;gz.broadcastPending=true;
+ gz.sink=1.05;gz.swimAmt=1;gz.broadcastPending=true;
  gz.appearHold=999;gz.appearT=0;
  /* v6.66: the fins surface quietly far offshore --
     the old dobaan splash + crash + shake at spawn
@@ -9149,6 +9287,82 @@ function kaijuLabels(actors){
  });
 }
 function drawGodzilla(dt){
+
+ /* v6.68 (Shoma 2026-12-16 07:26): "it is morning so
+    it is bright, but no shadows is wrong, unnatural."
+    Buildings and trees now cast ground shadows along
+    the real sun (cityEnv sunEast/sunNorth/sunUp from
+    the Asia/Tokyo solar cycle): long in the morning,
+    short at noon, long the other way in the evening,
+    soft under cloud, none at night. One path, one
+    fill, over the tiles and under the actors, so
+    overlaps do not double-darken and it stays light. */
+ (function(){
+  var _envS=cityEnv();
+  if(_envS.daylight<0.04||_envS.elevDeg<-1)return;
+  var _up=Math.max(0.14,_envS.sunUp||0.5);
+  var _k=Math.min(3.0,0.72/_up);
+  var _ox=-(_envS.sunEast||0)*_k,_oy=(_envS.sunNorth||0)*_k;
+  var _alpha=0.30*_envS.daylight*(1-_envS.cloud*0.65);
+  if(_alpha<0.015)return;
+  ctx.fillStyle="rgba(10,14,24,"+_alpha.toFixed(3)+")";
+  ctx.beginPath();
+  vis.forEach(function(o){
+   var x=o[1],y=o[2],a=tile(x,y);
+   if(a.b){
+    var hit=(typeof gzHit!=="undefined")?gzHit[x+","+y]:null;
+    if(hit&&(hit.crush||hit.flat))return;
+    var b=a.b;
+    var fp={station:[0.95,1.9],danchi:[1.75,0.58],
+      kirin:[0.9,1.75],nishitoride:[1.4,0.8],
+      temple:[0.9,0.9]}[b.special]||
+      (b.special?[0.92,0.98]:[0.90,0.78]);
+    var hh=gzBuildingHeight(a)/64;
+    var sx=_ox*hh,sy=_oy*hh;
+    var bz=elevAt(x+0.5,y+0.5);
+    var loc=[[-fp[0]/2,-fp[1]/2],[fp[0]/2,-fp[1]/2],
+             [fp[0]/2,fp[1]/2],[-fp[0]/2,fp[1]/2]];
+    var grid=loc.map(function(q){
+     return localPt(x+0.5,y+0.5,q[0],q[1],b.rot||0);});
+    /* convex hull of footprint + shifted footprint:
+       the swept shadow of the box */
+    var pts=grid.concat(grid.map(function(q){
+     return [q[0]+sx,q[1]+sy];}));
+    pts.sort(function(p,q){return p[0]-q[0]||p[1]-q[1];});
+    function cross(o2,p,q){
+     return (p[0]-o2[0])*(q[1]-o2[1])-
+            (p[1]-o2[1])*(q[0]-o2[0]);}
+    var hull=[];
+    pts.forEach(function(p){
+     while(hull.length>=2&&
+      cross(hull[hull.length-2],hull[hull.length-1],p)<=0)
+      hull.pop();
+     hull.push(p);});
+    var lower=hull.length;
+    for(var hi=pts.length-2;hi>=0;hi--){
+     var p2=pts[hi];
+     while(hull.length>lower&&
+      cross(hull[hull.length-2],hull[hull.length-1],p2)<=0)
+      hull.pop();
+     hull.push(p2);}
+    hull.pop();
+    hull.forEach(function(q,qi){
+     var sp=proj(q[0],q[1],bz);
+     if(qi===0)ctx.moveTo(sp[0],sp[1]);
+     else ctx.lineTo(sp[0],sp[1]);});
+    ctx.closePath();
+   }else if(a.tree&&a.t==="grass"){
+    var tp=proj(x+0.5+_ox*0.34,y+0.5+_oy*0.34,
+     elevAt(x+0.5,y+0.5));
+    var tr=TW()*0.30;
+    ctx.moveTo(tp[0]+tr,tp[1]);
+    ctx.ellipse(tp[0],tp[1],tr,
+     tr*(viewMode==="top"?1:0.45),0,0,7);
+    ctx.closePath();
+   }
+  });
+  ctx.fill();
+ })();
  var actors=updateKaiju(dt);
  gzDrawPrints();
  actors.slice().sort(function(a,b){
@@ -11678,6 +11892,67 @@ function gzBroadcastSpeak(lines){
                         tick is swallowed on iOS */
  }else go();
 }
+
+/* v6.68 (Shoma 2026-12-16 07:18): "humans are seeing
+   Godzilla for the first time, so at first the rumble
+   should be detected as an earthquake -- that EEW
+   should come in." Before the fins surface, the
+   ground rumble is read as a quake: the EEW window
+   opens top-left with the real NHK chime and voice
+   (private Drive relay clip, same WebAudio route as
+   the broadcast voice so it actually sounds), and
+   only later does the helicopter confirm the fins
+   and the emergency broadcast follow. */
+var gzEew={el:null,timer:0};
+function gzEarthquakeWarning(){
+ if(!gzEew.el){
+  var el=document.createElement("div");
+  el.id="scEew";
+  el.style.cssText="position:absolute;left:8px;"+
+   "top:8px;z-index:6;display:none;width:min(62vw,300px);"+
+   "background:#fff;color:#111;"+
+   "font-family:inherit;box-sizing:border-box;"+
+   "border:3px solid #c80000;box-shadow:0 4px 18px rgba(0,0,0,.55);"+
+   "-webkit-touch-callout:none;user-select:none";
+  el.innerHTML=
+   "<div style='background:#c80000;color:#fff;"+
+   "padding:5px 9px;font-size:18px;letter-spacing:4px'>"+
+   "緊急地震速報</div>"+
+   "<div style='padding:7px 9px;font-size:14px;"+
+   "line-height:1.5'>強い揺れに警戒してください<br>"+
+   "<span style='font-size:12px'>震源地　東京湾　"+
+   "推定震度　6強</span></div>";
+  el.addEventListener("pointerdown",function(){
+   gzEewEnd();
+  });
+  stage.appendChild(el);
+  gzEew.el=el;
+ }
+ gzEew.el.style.display="block";
+ clearTimeout(gzEew.timer);
+ gzEew.timer=setTimeout(gzEewEnd,9000);
+ gzBroadcastAudioSession(true);
+ gzEnsureCtx();gzLoadAudio();
+ if(gzAudio.eewBuf){
+  var _ew=gzPlayBuf(gzAudio.eewBuf,1,1,0,
+   {direct:true,priority:true});
+  if(_ew&&_ew.src)_ew.src.onended=function(){
+   gzBroadcastAudioSession(false);};
+  else gzBroadcastAudioSession(false);
+ }else{
+  /* clip not loaded yet: window still opens, and the
+     chime plays as soon as the buffer decodes if the
+     window is still up */
+  gzEew.pending=true;
+  gzBroadcastAudioSession(false);
+ }
+}
+function gzEewEnd(){
+ clearTimeout(gzEew.timer);
+ gzEew.pending=false;
+ if(gzEew.el)gzEew.el.style.display="none";
+}
+
 function gzEmergencyBroadcast(){
  if(!gzBroadcast.el){
   var el=document.createElement("div");
@@ -13005,7 +13280,7 @@ canvas.addEventListener("wheel",function(e){
  cam.oy=cy-(cy-cam.oy)*nz/cam.zoom;
  cam.zoom=nz;
 },{passive:false});
-window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_gesture:function(){return {mode:gesture.mode,pointers:Object.keys(pointers).length,lamps:(drawCityEnv._lamps||[]).length,glOn:gl3.on,houses:!!gl3.houses};},_heli:gzHeli,_gl3:gl3,_emergency:gzEmergencyBroadcast,_gzFire:gzFire,_train:trainCars,_trainReset:trainReset,ships:function(){return ships;},spawnShips:function(){for(var i=0;i<4;i++)shipSpawn(true);},crashHeli:function(kind){gzHeliDamage(999,kind||"test",kind==="explode");},
+window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_gesture:function(){return {mode:gesture.mode,pointers:Object.keys(pointers).length,lamps:(drawCityEnv._lamps||[]).length,glOn:gl3.on,houses:!!gl3.houses};},_heli:gzHeli,_gl3:gl3,_emergency:gzEmergencyBroadcast,_eew:gzEarthquakeWarning,_gzFire:gzFire,_train:trainCars,_trainReset:trainReset,ships:function(){return ships;},spawnShips:function(){for(var i=0;i<4;i++)shipSpawn(true);},crashHeli:function(kind){gzHeliDamage(999,kind||"test",kind==="explode");},
  _cars:cars,_trainCars:trainCars,_scorch:gzScorch,_rubble:gzRubble,
  summonGodzilla:function(){summonKaiju("godzilla");},
  testSummonGodzilla:gzTestSummon,testBeam:gzTestBeam,

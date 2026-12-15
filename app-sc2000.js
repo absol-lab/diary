@@ -34,6 +34,31 @@
     if (window.HVBGM && HVBGM.duckForGodzilla) HVBGM.duckForGodzilla(on, "video");
   }
   var vpLoadPromise = null;
+  /* v6.68 (Shoma 07:31): "here the video player finally
+     comes alive -- while he actually chases the ship,
+     play that film scene in the video player too."
+     The player now takes a clip name: the default is
+     still The Shining car scene; the Godzilla ship
+     chase opens the same window with its own Drive
+     relay clip. Rights-ambiguous film material lives
+     only in the private Drive relay, never in the
+     public repository (the fetch path is traceable
+     from the code, so it is not fully private). */
+  var vpClip = "damplow-video-shining-car.json";
+  var vpClipTitle = "The Shining (1980) — 車のシーン";
+  function vpSetClip(name, title) {
+    if (vpClip === name) return;
+    vpClip = name; vpClipTitle = title || name;
+    vpLoaded = false; vpLoading = false; vpLoadPromise = null;
+    if (vpVideo && vpVideo.src) {
+      var oldSrc = vpVideo.src;
+      vpVideo.pause();
+      vpVideo.removeAttribute("src");
+      try { vpVideo.load(); } catch (e) {}
+      if (oldSrc.indexOf("blob:") === 0)
+        try { URL.revokeObjectURL(oldSrc); } catch (e) {}
+    }
+  }
   function vpLoad() {
     if (vpLoaded) return Promise.resolve();
     if (vpLoading) return vpLoadPromise;
@@ -45,7 +70,7 @@
        Read the cache first. */
     if (window.caches) {
       vpLoadPromise = caches.open("damplow-clips-v1").then(function (c) {
-        return c.match("damplow-video-shining-car.json");
+        return c.match(vpClip);
       }).then(function (r) {
         if (!r) throw new Error("nocache");
         return r.blob();
@@ -65,17 +90,17 @@
     if (vpLoading) return vpLoadPromise;
     vpLoading = true;
     var cached = null;
-    try { cached = localStorage.getItem("damplow.videoShiningB64.v5"); } catch (e) {}
+    try { cached = localStorage.getItem("damplow.vpB64." + vpClip); } catch (e) {}
     var got = cached ? Promise.resolve(cached)
       : (typeof relayCall === "function" && relayReady()
-          ? relayCall("get", "damplow-video-shining-car.json").then(function (g) {
+          ? relayCall("get", vpClip).then(function (g) {
               var c = g.content || "", m = c.indexOf('"b64"');
               var q1 = m >= 0 ? c.indexOf('"', c.indexOf(":", m) + 1) : -1;
               var q2 = q1 >= 0 ? c.indexOf('"', q1 + 1) : -1;
               var b64 = (q1 >= 0 && q2 > q1) ? c.slice(q1 + 1, q2) : null;
               if (!b64) throw new Error("empty");
               setTimeout(function () {
-                try { localStorage.setItem("damplow.videoShiningB64.v5", b64); } catch (e) {}
+                try { localStorage.setItem("damplow.vpB64." + vpClip, b64); } catch (e) {}
               }, 800);
               return b64;
             })
@@ -86,7 +111,7 @@
         .then(function (b) {
           if (window.caches) {
             caches.open("damplow-clips-v1").then(function (c) {
-              return c.put("damplow-video-shining-car.json",
+              return c.put(vpClip,
                 new Response(b, { headers: { "Content-Type": "video/mp4" } }));
             }).catch(function () {});
           }
@@ -254,7 +279,7 @@
       } else if (act === "open") { vpPlayWithSound(); }
       else if (act === "info") {
         note.style.display = note.style.display === "none" ? "" : "none";
-        note.textContent = "The Shining (1980) — 車のシーン";
+        note.textContent = vpClipTitle;
       }
     });
     /* drag by the title bar */
@@ -314,6 +339,11 @@
   }
   window.HVVideoPlayer = {
     open: openVideoPlayer, close: closeVideoPlayer,
+    playClip: function (name, title) {
+      buildVideoPlayer();
+      vpSetClip(name, title);
+      openVideoPlayer();
+    },
     toggle: function () {
       buildVideoPlayer();
       if (vp.style.display === "none") openVideoPlayer();
