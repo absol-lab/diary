@@ -2592,6 +2592,7 @@ function gzFootPlant(){
    (Kenney CC0 laserLarge + explosionCrunch, pitched down),
    never synthesised. */
 function gzBlastAt(x,y,radius,power,big,attacker,dmg){
+ cloudBlast(x,y,radius,power,big); /* v6.19: shockwave reaches the sky too */
  kaijuBlastHits(attacker,x,y,radius,dmg||0);
  gzScorchAdd(x,y,radius,power,big);
  gzTrampleAdd(x,y,radius,big?0.92:0.55);
@@ -2683,7 +2684,7 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
    from the shaft with a forward push; cars and train
    cars in the corridor are launched the same way, with
    the burn vehicleLaunch would add taken back off. */
-function gzBeamWake(ph){
+function gzBeamWake(ph,dt){
  if(ph<GZ_BEAM.fire||ph>GZ_BEAM.end)return;
  var grow=Math.min(1,(ph-GZ_BEAM.fire)/(GZ_BEAM.hit-GZ_BEAM.fire));
  var reach=Math.pow(grow,0.85);
@@ -2732,6 +2733,7 @@ function gzBeamWake(ph){
  cars.forEach(function(car){blowVehicle(car,1.7,1.9,false);});
  trainCars.forEach(function(tc){
   if(tc.x>-90)blowVehicle(tc,1.9,1.9,true);});
+ cloudBeamWake(sx,sy,dx,dy,reach,fx,fy,px,py,dt||0.016);
  if(hitNew){
   gz.shake=Math.min(2.2,gz.shake+0.45*gzScreenVol(gz.x,gz.y));
   if(ph-(gz.beamWakeSnd||0)>0.18){
@@ -3097,7 +3099,7 @@ function gzActUpdate(dt){
    /* v6.07: the theme stays down through impact and the
       stillness; it returns only with the explosion. */
   }
-  gzBeamWake(ph); /* v6.10: corridor buildings blow away */
+  gzBeamWake(ph,dt); /* v6.10: corridor buildings blow away */
   if(ph>=GZ_BEAM.end&&!gz.beamCut){
    /* fully expelled: cut the beam sound with the shaft */
    gz.beamCut=true;
@@ -4943,6 +4945,185 @@ function drawGodzilla(dt){
  }).forEach(drawKaijuActor);
  gzDrawFire();gzDrawDebris();kaijuLabels(actors);
 }
+
+/* v6.19 (Shoma 2026-12-15 19:21): clouds drifting in the
+   sky over the town, naturally. They live in world
+   coordinates (so panning, zooming and turning the map
+   move them with the town, and their shadows travel
+   over the ground), drift slowly on the wind, breathe
+   a little, and are soft irregular masses -- pre-rendered
+   sprites of overlapping puffs, bright on top and
+   blue-grey underneath, never a row of identical ovals.
+   The beam's corridor shoves them sideways and forward
+   as the shaft passes, stretching and tearing them;
+   an explosion sends a shockwave ring outward and each
+   cloud is blown radially (with a little swirl) when
+   the ring reaches it, lifted, torn thin, then slowly
+   gathering itself back together as its momentum dies
+   and the wind takes it again. */
+var skyClouds=null,skyCloudSprites=null,skyBlastWaves=[];
+function skyCloudInit(){
+ if(skyClouds)return;
+ var seed=61921;
+ function sr(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;}
+ /* six sprite variants, each with a matching shadow */
+ skyCloudSprites=[];
+ for(var v=0;v<6;v++){
+  var puffs=[],np=16+Math.floor(sr()*7);
+  for(var i=0;i<np;i++){
+   var u=sr()*2-1;
+   puffs.push({x:0.5+u*0.36,y:0.63-Math.cos(u*Math.PI/2)*0.31
+     +(sr()-0.5)*0.11,r:0.11+sr()*0.14*(1-Math.abs(u)*0.40),
+     top:sr()});
+  }
+  puffs.sort(function(a,b){return b.y-a.y;});
+  function render(shadow){
+   var c=document.createElement("canvas");c.width=320;c.height=160;
+   var g=c.getContext("2d");
+   puffs.forEach(function(pf){
+    var cx=pf.x*320,cy=pf.y*160,rx=pf.r*320,ry=rx*0.70;
+    g.save();g.translate(cx,cy);g.scale(1,ry/rx);
+    var gr=g.createRadialGradient(0,-rx*0.18,rx*0.05,0,0,rx);
+    if(shadow){
+     gr.addColorStop(0,"rgba(38,52,66,0.50)");
+     gr.addColorStop(0.62,"rgba(38,52,66,0.30)");
+     gr.addColorStop(1,"rgba(38,52,66,0)");
+    }else if(pf.top>0.45){
+     gr.addColorStop(0,"rgba(255,255,255,0.88)");
+     gr.addColorStop(0.58,"rgba(244,248,252,0.55)");
+     gr.addColorStop(1,"rgba(235,242,250,0)");
+    }else{
+     gr.addColorStop(0,"rgba(228,236,246,0.80)");
+     gr.addColorStop(0.60,"rgba(203,216,232,0.50)");
+     gr.addColorStop(1,"rgba(195,210,228,0)");
+    }
+    g.fillStyle=gr;g.beginPath();g.arc(0,0,rx,0,7);g.fill();
+    g.restore();
+   });
+   return c;
+  }
+  skyCloudSprites.push({cloud:render(false),shadow:render(true)});
+ }
+ skyClouds=[];
+ for(var k=0;k<16;k++){
+  var wx=0.030+sr()*0.038,wy=-0.010+sr()*0.022;
+  skyClouds.push({
+   x:-18+sr()*92,y:-14+sr()*74,
+   w:6+sr()*8,ratio:0.34+sr()*0.15,
+   zBase:240+sr()*190,z:0,vz:0,
+   alpha:0.40+sr()*0.22,
+   windX:wx,windY:wy,vx:wx,vy:wy,
+   tear:0,spin:0,phase:sr()*6.28,
+   sprite:Math.floor(sr()*6)});
+  skyClouds[k].z=skyClouds[k].zBase;
+ }
+}
+function cloudBlast(x,y,radius,power,big){
+ skyCloudInit();
+ skyBlastWaves.push({x:x,y:y,r:0,
+  maxR:radius*(big?3.1:2.4)+4,
+  speed:big?15:10,power:power||1,big:!!big,hit:{}});
+ if(skyBlastWaves.length>6)skyBlastWaves.shift();
+}
+function cloudBeamWake(sx,sy,dx,dy,reach,fx,fy,px,py,dt){
+ skyCloudInit();
+ var len=Math.hypot(dx,dy)||1;
+ skyClouds.forEach(function(c){
+  var u=((c.x-sx)*dx+(c.y-sy)*dy)/(len*len);
+  if(u<-0.04||u>reach+0.03)return;
+  var qx=sx+dx*Math.max(0,Math.min(1,u)),
+      qy=sy+dy*Math.max(0,Math.min(1,u));
+  var dist=Math.hypot(c.x-qx,c.y-qy);
+  var reachR=c.w*0.42+2.9;
+  if(dist>reachR)return;
+  var fall=Math.pow(1-dist/reachR,1.35);
+  var side=(px*(c.x-sx)+py*(c.y-sy))>=0?1:-1;
+  if(dist<0.15)side=(c.phase>3.14?1:-1);
+  /* the shaft's pressure: mostly sideways away from the
+     beam, some forward along it, and a lift */
+  var ax=(px*side*0.92+fx*0.55),ay=(py*side*0.92+fy*0.55);
+  var al=Math.hypot(ax,ay)||1,acc=8.5*fall;
+  c.vx+=ax/al*acc*dt;c.vy+=ay/al*acc*dt;
+  c.vz+=46*fall*dt;
+  c.tear=Math.min(1,c.tear+dt*fall*1.7);
+  c.spin+=(side*0.55*fall-c.spin)*Math.min(1,dt*2.2);
+ });
+}
+function updateSkyClouds(dt){
+ skyCloudInit();
+ dt=Math.min(dt||0.016,0.05);
+ /* explosion shockwaves: a ring expanding through the
+    sky; a cloud is blown when the ring reaches it */
+ for(var wi=skyBlastWaves.length-1;wi>=0;wi--){
+  var wv=skyBlastWaves[wi];
+  wv.r+=wv.speed*dt;
+  skyClouds.forEach(function(c,ci){
+   if(wv.hit[ci])return;
+   var dx=c.x-wv.x,dy=c.y-wv.y,d=Math.hypot(dx,dy);
+   if(d>wv.r+c.w*0.30)return;
+   wv.hit[ci]=1;
+   var fall=Math.max(0,1-d/wv.maxR);
+   if(fall<=0)return;
+   fall=Math.pow(fall,1.25);
+   var ux=d>0.01?dx/d:1,uy=d>0.01?dy/d:0;
+   /* radial blast plus a tangential swirl, so the cloud
+      rolls away instead of sliding like a card */
+   var sp=(wv.big?8.6:3.6)*Math.min(1.25,wv.power/2.4)*fall;
+   c.vx+=ux*sp-uy*sp*0.20;
+   c.vy+=uy*sp+ux*sp*0.20;
+   c.vz+=(wv.big?95:42)*fall;
+   c.tear=Math.min(1,c.tear+fall*1.15);
+   c.spin+=(ux*uy>=0?1:-1)*0.8*fall;
+  });
+  if(wv.r>wv.maxR+10)skyBlastWaves.splice(wi,1);
+ }
+ skyClouds.forEach(function(c){
+  /* momentum dies slowly; the wind takes it again */
+  var relax=1-Math.exp(-dt/4.6);
+  c.vx+=(c.windX-c.vx)*relax;
+  c.vy+=(c.windY-c.vy)*relax;
+  c.x+=c.vx*dt;c.y+=c.vy*dt;
+  /* lifted clouds settle back to their own altitude */
+  c.vz+=((c.zBase-c.z)*0.55-c.vz*1.15)*dt;
+  c.z+=c.vz*dt;
+  /* torn clouds gather themselves back together */
+  c.tear*=Math.exp(-dt/4.2);
+  c.spin*=Math.exp(-dt/2.6);
+  /* wrap far outside the town so the sky never empties */
+  if(c.x>84)c.x-=112;else if(c.x<-28)c.x+=112;
+  if(c.y>70)c.y-=92;else if(c.y<-22)c.y+=92;
+ });
+}
+function drawSkyClouds(w,h,dt){
+ updateSkyClouds(dt);
+ var t=performance.now()/1000;
+ var order=skyClouds.slice().sort(function(a,b){
+  return (depthKey(a.x,a.y)-a.z*0.012)
+        -(depthKey(b.x,b.y)-b.z*0.012);});
+ function place(c,shadow){
+  var off=shadow?(c.z/300):0;
+  var p=proj(c.x+1.05*off,c.y+0.68*off,shadow?0:c.z);
+  var stretch=1+c.tear*0.62;
+  var cw=c.w*TW()*stretch;
+  var ch=cw*c.ratio/Math.sqrt(stretch)
+        *(1+0.025*Math.sin(t*0.24+c.phase));
+  if(p[0]<-cw||p[0]>w+cw||p[1]<-ch*1.6||p[1]>h+ch*1.6)return;
+  var spr=skyCloudSprites[c.sprite];
+  ctx.save();
+  ctx.translate(p[0],p[1]);
+  /* a slight tilt while blown; calm clouds stay level */
+  ctx.rotate(Math.max(-0.20,Math.min(0.20,c.spin*0.16)));
+  ctx.globalAlpha=c.alpha*(1-c.tear*0.48)*(shadow?0.45:1);
+  ctx.drawImage(shadow?spr.shadow:spr.cloud,
+   -cw/2,-ch/2,cw,ch);
+  ctx.restore();
+ }
+ /* shadows first, travelling over town and Godzilla,
+    then the clouds themselves above everything but
+    the place-name labels (their own layer) */
+ order.forEach(function(c){place(c,true);});
+ order.forEach(function(c){place(c,false);});
+}
 /* v5.34: no flat fill -- deterministic dither grain over the
    whole scene, as a palette screen would leave it. */
 var grainPat=null;
@@ -5060,6 +5241,7 @@ function drawCity(dt){
   else if(it.type==="kaiju")drawKaijuActor(it.o);
  });
  gzDrawFire();gzDrawDebris();kaijuLabels(actors);
+ drawSkyClouds(w,h,dt);
  if(cam.zoom>0.32){
   drawLabel(36.5,30.2,elevAt(36.5,30.2)+6,"芸大通り");
   drawLabel(34.5,29.2,elevAt(34.5,29.2)+10,"さくら坂");
