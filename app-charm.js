@@ -3773,9 +3773,29 @@ async function actressHashPw(pw){
   return Array.from(new Uint8Array(buf)).map(b=> b.toString(16).padStart(2, '0')).join('');
 }
 function actressLockReset(mode){ actressLockMode = mode; actressLockErr = ''; actressLockPin = ''; actressLockStep = 0; actressLockTmp = ''; actressLockText = false; renderHumor(); }
+let actressLockAC = null;
+function actressLockBeep(freq, dur, delay){
+  try{
+    if(navigator.audioSession) navigator.audioSession.type = (window.HVMannerMode && window.HVMannerMode())? 'playback': 'ambient';
+    if(!actressLockAC) actressLockAC = new (window.AudioContext || window.webkitAudioContext)();
+    const ac = actressLockAC;
+    if(ac.state === 'suspended') ac.resume();
+    const t = ac.currentTime + (delay || 0);
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'square'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.08, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (dur || 0.09));
+    o.connect(g); g.connect(ac.destination);
+    o.start(t); o.stop(t + (dur || 0.09) + 0.02);
+  }catch(e){}
+}
 function actressLockKey(k){
-  if(k === 'del') actressLockPin = actressLockPin.slice(0, -1);
-  else if(actressLockPin.length < 12) actressLockPin += k;
+  const rowFreq = {'7':1209,'8':1336,'9':1477,'4':1209,'5':1336,'6':1477,'1':1209,'2':1336,'3':1477,'0':1336};
+  if(k === 'del'){ actressLockBeep(697, 0.09); actressLockPin = actressLockPin.slice(0, -1); }
+  else if(k === 'C'){ actressLockBeep(697, 0.12); actressLockPin = ''; }
+  else if(k === '='){ actressLockBeep(941, 0.09); actressLockBeep(1477, 0.14, 0.09); actressLockSubmit(); return; }
+  else { actressLockBeep(rowFreq[k] || 1209, 0.09); if(actressLockPin.length < 12) actressLockPin += k; }
   actressLockErr = '';
   renderHumor();
   if(actressLockPin.length >= 4) actressLockTryOpen();
@@ -3784,7 +3804,7 @@ async function actressLockTryOpen(){
   const has = !!actressLockHash();
   if(!has || actressLockMode !== 'open' || actressLockText) return;
   if(await actressHashPw(actressLockPin) === actressLockHash()){
-    actressUnlocked = true; actressLockPin = ''; actressLockErr = ''; renderHumor();
+    actressUnlocked = true; actressLockPin = ''; actressLockErr = ''; actressLockBeep(1319, 0.12); actressLockBeep(1760, 0.2, 0.1); renderHumor();
   }
 }
 function actressLockHTML(){
@@ -3799,18 +3819,19 @@ function actressLockHTML(){
       + '<button onclick="actressLockSubmitText()" style="width:100%;padding:13px;border-radius:999px;border:none;background:var(--accent);color:#1a1408;font-size:15px;font-weight:700;cursor:pointer">開く</button>'
       + '<button onclick="actressLockText=false;actressLockErr=\'\';renderHumor()" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">テンキーに戻る</button>';
   } else {
-    const dots = actressLockPin? '●'.repeat(actressLockPin.length): '<span style="color:var(--muted)">○○○○</span>';
-    let pad = '<div style="display:grid;grid-template-columns:repeat(3,72px);gap:12px;justify-content:center;margin:6px 0 14px">';
-    ['1','2','3','4','5','6','7','8','9','','0','del'].forEach(k=>{
-      if(k === ''){ pad += '<span></span>'; return; }
-      pad += '<button onclick="actressLockKey(\'' + k + '\')" style="height:72px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:' + (k === 'del'? '20': '26') + 'px;cursor:pointer;-webkit-touch-callout:none;user-select:none">' + (k === 'del'? '⌫': k) + '</button>';
+    const lcd = actressLockPin? '●'.repeat(actressLockPin.length): '0';
+    const keyStyle = 'height:58px;border-radius:10px;border:1px solid #2a2a2e;background:linear-gradient(180deg,#3a3a40,#26262b);color:#f2f0ea;font-size:24px;cursor:pointer;-webkit-touch-callout:none;user-select:none;box-shadow:0 3px 0 #141416';
+    const opStyle = keyStyle.replace('color:#f2f0ea', 'color:#e8b34b');
+    let pad = '<div style="background:linear-gradient(180deg,#1c1c20,#101013);border:1px solid #333338;border-radius:18px;padding:16px 14px 14px;box-shadow:0 10px 28px rgba(0,0,0,.45)">';
+    pad += '<div style="background:#b8c4a3;border-radius:8px;padding:12px 14px;text-align:right;font-family:ui-monospace,Menlo,monospace;font-size:30px;letter-spacing:4px;color:#22281c;min-height:38px;box-shadow:inset 0 2px 6px rgba(0,0,0,.35);margin-bottom:14px">' + lcd + '</div>';
+    pad += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">';
+    [['7',''],['8',''],['9',''],['del','⌫'],['4',''],['5',''],['6',''],['C','C'],['1',''],['2',''],['3',''],['=','='],['0','0']].forEach(([k,label])=>{
+      const wide = k === '0'? ';grid-column:span 4': '';
+      pad += '<button onclick="actressLockKey(\'' + k + '\')" style="' + ((k === 'del' || k === 'C' || k === '=')? opStyle: keyStyle) + wide + '">' + (label || k) + '</button>';
     });
-    pad += '</div>';
-    body = '<div style="font-size:20px;letter-spacing:6px;min-height:28px;margin-bottom:10px">' + dots + '</div>'
-      + pad
-      + (mode === 'open'
-        ? '<button onclick="actressLockSubmit()" style="width:100%;padding:13px;border-radius:999px;border:none;background:var(--accent);color:#1a1408;font-size:15px;font-weight:700;cursor:pointer">開く</button>'
-        : '<button onclick="actressLockSubmit()" style="width:100%;padding:13px;border-radius:999px;border:none;background:var(--accent);color:#1a1408;font-size:15px;font-weight:700;cursor:pointer">' + ((mode === 'set' && actressLockStep === 0) || (mode === 'change' && actressLockStep < 2)? '次へ': '設定する') + '</button>');
+    pad += '</div></div>';
+    body = pad
+      + (mode !== 'open'? '<div style="margin-top:12px;font-size:13px;color:var(--muted)">入力したら = を押してね</div>': '');
   }
   return '<div style="max-width:320px;margin:48px auto 0;text-align:center;padding:0 16px">'
     + '<div style="font-size:44px;line-height:1;margin-bottom:14px">\u{1F512}</div>'
