@@ -4360,12 +4360,20 @@ var GZ_FIN_ROW_X=[-2.36,-2.05,-1.80,-1.25,-0.95,-0.63,-0.53,
    0.5, 0.9, 0.5, 0.8, 0.4s -- slow at first, tightening
    unevenly, not a smooth curve. The row sounds read
    the same table. */
-/* v6.74: same measured intervals, scaled onto the
-   clip: in the film the last rows are lit by ~17.5s
-   and the inhale begins at 18.4s, so the row table
-   is the v6.45 table at 0.92x. */
-var GZ_FIN_TIMES=[0,3.1,6.1,7.7,9.8,10.9,12.2,13.2,
- 13.7,14.2,14.6,15.1,15.9,16.4,17.1,17.5];
+/* v6.76 (Shoma 08:40): the fin speed and spacing
+   must be exactly the film's. The v6.74 table was
+   the old video's intervals scaled 0.92x, which is
+   not this clip. Measured off the clip that plays
+   (godzilla-beam-scene.mp4) frame by frame: new
+   cyan plate area peaks at 1.3, 2.95, 4.45, 6.5,
+   7.5, 8.5, 9.75, 10.55, 11.25, 12.1, 13.0s, then
+   the close-up rows at 14.1, 15.65, 16.55, 17.35s
+   (audio onsets agree within 0.1s). Those are the
+   row times now, unscaled: a row roughly every
+   1-1.6s at first, tightening to 0.7-0.9s, last
+   row lit at 17.35s before the 18.4s inhale. */
+var GZ_FIN_TIMES=[0,1.3,2.95,4.45,6.5,7.5,8.5,9.75,
+ 10.55,11.25,12.1,13.0,14.1,15.65,16.55,17.35];
 function gzFinRowStart(x){
  var row=0;
  while(row<15&&x>=GZ_FIN_ROW_X[row])row++;
@@ -6456,7 +6464,7 @@ function gzUpdate(dt){
  if(gz.appearHold>0){
   gz.appearT=(gz.appearT||0)+dt;
   if(gz.appearHold<900)gz.appearHold-=dt;
-  if(gz.appearT>42)gz.appearHold=0;
+  if(gz.appearT>110)gz.appearHold=0;
   if(gz.appearHold<=0){
    gz.appearHold=0;
    /* v6.69 (Shoma 07:54): he starts to swim for the
@@ -6776,10 +6784,10 @@ function gzHeliUpdate(dt){
     they report it, and only a while after that does
     the helicopter fly in from far away. */
  if(investigating&&gz.broadcastPending){
-  if(!gz.discovered&&(gz.appearT||0)>=6){
+  if(!gz.discovered&&(gz.appearT||0)>=16){
    gz.discovered=true;
    msg="船の乗組員が、海面の背鰭を発見した";updateStatus();
-  }else if(gz.discovered&&!gz.reported&&(gz.appearT||0)>=10){
+  }else if(gz.discovered&&!gz.reported&&(gz.appearT||0)>=28){
    gz.reported=true;
    msg="通報が入った。海上自衛隊が確認に向かう";updateStatus();
   }
@@ -6793,18 +6801,22 @@ function gzHeliUpdate(dt){
  var want=gzHeliPresent()&&gz.reported&&(env.night>0.30||
   investigating);
  if(gzHeli.t<0){
-  /* the time lag: he is seen, then the helicopter is
-     dispatched -- about six seconds later */
+  /* the time lag (v6.76, Shoma 08:41: discovery,
+     report and the Self-Defense Force arrival were
+     all too fast): fins surface, ~16s to discovery,
+     ~28s to the report, dispatch ~16s after that,
+     then the long flight in from inland */
   gzHeli.wait=want?gzHeli.wait+dt:(gzHeli.wait<0?gzHeli.wait+dt:0);
-  if(gzHeli.wait>(investigating?7:6)){
+  if(gzHeli.wait>(investigating?16:6)){
    gzHeli.t=0;gzHeli.depart=0;gzHeli.beam=0;
    gzHeli.state="fly";gzHeli.hp=100;gzHeli.spin=0;gzHeli.spinV=0;
    gzHeli.vx=gzHeli.vy=gzHeli.vz=0;gzHeli.roll=0;gzHeli.hitKey="";
-   var vd=viewerDir();
-   /* v6.70: it flies in from far away, gradually
-      closing -- it does not pop in nearby */
-   gzHeli.x=gz.x+vd[0]*46-vd[1]*20;
-   gzHeli.y=gz.y+vd[1]*46+vd[0]*20;
+   /* v6.76 (Shoma 08:42): why was it coming from
+      over the sea? It is dispatched from land --
+      it starts well inland, crosses the coast and
+      flies out over the bay to the fins. */
+   gzHeli.x=Math.max(2,Math.min(W-2,gz.x+20));
+   gzHeli.y=Math.max(-8,coastY(gzHeli.x)-38);
    gzHeli.alt=investigating?150:190;
    if(investigating){
     msg="海上自衛隊のヘリコプターが近づいてくる";
@@ -6911,8 +6923,8 @@ function gzHeliUpdate(dt){
    Math.max(0,Math.sin(gzHeli.t*0.045+2.0)-0.72)*9.0;
  if(investigating)rad=Math.min(rad,7.2);
  var tx=gz.x+ox*rad,ty=gz.y+oy*rad;
- if(gzHeli.depart>0){tx=gz.x+vd2[0]*34-vd2[1]*16;
-  ty=gz.y+vd2[1]*34+vd2[0]*16;}
+ if(gzHeli.depart>0){tx=Math.max(2,Math.min(W-2,gz.x+20));
+  ty=Math.max(-8,coastY(tx)-38);} /* back inland */
  var dx=tx-gzHeli.x,dy=ty-gzHeli.y,d=Math.hypot(dx,dy);
  /* v6.70 (Shoma 08:03): it moved far too fast --
     slowed toward a real helicopter's pace */
@@ -6976,7 +6988,7 @@ function gzHeliUpdate(dt){
      the tsunami warning goes out as he swims and
      the emergency broadcast only after landfall
      (Shoma 07:53-07:54) */
-  gz.appearHold=4;
+  gz.appearHold=7;
   msg="背鰭を確認。ゴジラだ";
   updateStatus();
  }
@@ -7443,14 +7455,15 @@ function gzDrawBody(beamFn){
       huge white mass.) */
    var t=gz.actPhase-start;
    if(t>0){
-    /* v6.23/v6.45: a row shoots out, overshoots and
-       settles, one row at a time from the tail. Measured
-       pop time 0.25s early, 0.35s mid-charge, 0.30s
-       late (glow area 10->90% in his video). */
-    var popT=start<7?0.17:(start<14?0.26:0.22);
+    /* v6.76: pop speed measured off the clip too --
+       a plate cluster grows from first cyan to full
+       in about 0.45s early (0.85->1.3s), 0.40s mid,
+       0.35s late. The old 0.27-0.36s snap was
+       faster than the film. */
+    var popT=start<7?0.35:(start<14?0.30:0.25);
     var k=Math.min(1,t/(popT+0.10)),c=2.4,u=k-1;
     ext=Math.max(0,Math.min(1.22,1+(c+1)*u*u*u+c*u*u));
-    lit=Math.max(lit,Math.min(1,t/0.20));
+    lit=Math.max(lit,Math.min(1,t/0.35));
    }
    if(lit>0)lit*=0.86+0.14*Math.sin(gz.actPhase*13+start*3.4)
     +0.05*Math.sin(gz.actPhase*29+start*6.1);
