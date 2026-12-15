@@ -1,7 +1,7 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). SimCity (取手駅東口). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 (function(){
   var st=document.createElement('style');
-  st.textContent="#navCity{position:relative;display:inline-flex;align-items:center;justify-content:center;width:33px;height:30px;padding:0;flex:none;background:var(--win-face);color:var(--win-ink);border-radius:0;border:2px solid;border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);box-shadow:inset 2px 2px 0 var(--win-hi),inset -2px -2px 0 var(--win-shadow);-webkit-touch-callout:none;user-select:none}\n#navCity:active{border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);box-shadow:inset 2px 2px 0 var(--win-shadow)}\n#simCity{position:fixed;inset:0;z-index:120;display:none;flex-direction:column;background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-close{flex:none;width:30px;height:26px;font-size:16px;line-height:1;background:var(--win-face,#c0c0c0);color:#111;border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-main{flex:1;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1;position:relative;min-width:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}\n#simCity #scLabels{z-index:2;pointer-events:none}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.35;min-height:30px}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n";
+  st.textContent="#navCity{position:relative;display:inline-flex;align-items:center;justify-content:center;width:33px;height:30px;padding:0;flex:none;background:var(--win-face);color:var(--win-ink);border-radius:0;border:2px solid;border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);box-shadow:inset 2px 2px 0 var(--win-hi),inset -2px -2px 0 var(--win-shadow);-webkit-touch-callout:none;user-select:none}\n#navCity:active{border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);box-shadow:inset 2px 2px 0 var(--win-shadow)}\n#simCity{position:fixed;inset:0;z-index:120;display:none;flex-direction:column;background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-close{flex:none;width:30px;height:26px;font-size:16px;line-height:1;background:var(--win-face,#c0c0c0);color:#111;border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-main{flex:1;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1;position:relative;min-width:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}\n#simCity #scLabels{z-index:2;pointer-events:none;image-rendering:auto}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.35;min-height:30px}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n";
   document.head.appendChild(st);
   var wrap=document.createElement('div');
   wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"SimCity 取手駅東口\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">取手駅東口 - SimCity v"+(typeof APP_VERSION!=='undefined'?APP_VERSION:'')+"</span><button type=\"button\" class=\"sc-close\" id=\"scClose\" aria-label=\"閉じる\">×</button></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。ドラッグで移動、建物をタップで中へ\"></canvas>\n      <canvas id=\"scLabels\" aria-hidden=\"true\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
@@ -649,10 +649,19 @@ function drawLabels(){
  lctx.clearRect(0,0,viewW,viewH);
  if(!interior)drawCompass();
  if(!pendingLabels.length)return;
- lctx.font="14px DotGothic16,sans-serif";
+ /* v5.91 (Shoma 14:27): label size follows the zoom.
+    Fixed 14px meant zooming out filled the world with
+    name plates and zooming in left them tiny against the
+    town. 14px at the reference zoom 0.52 (about the
+    default framing), scaling with
+    cam.zoom, clamped so far-out labels stay just readable
+    and close-up labels do not take over the screen. */
+ var fs=Math.max(8,Math.min(34,14*cam.zoom/0.52));
+ lctx.font=fs.toFixed(1)+"px DotGothic16,sans-serif";
  lctx.textAlign="center";lctx.textBaseline="middle";
  pendingLabels.forEach(function(L){
-  var w=Math.ceil(lctx.measureText(L.text).width)+10,h=19;
+  var w=Math.ceil(lctx.measureText(L.text).width)+fs*0.7,
+      h=fs+5;
   var x=Math.round(Math.max(2,Math.min(viewW-w-2,L.x-w/2)));
   var y=Math.round(Math.max(2,Math.min(viewH-h-2,L.y-h/2)));
   lctx.fillStyle="rgba(16,20,28,.82)";
@@ -1585,47 +1594,96 @@ function gzDrawBeam(){
  var hit=proj(sx,sy,elevAt(sx,sy)+16);
  var tip=[mouth[0]+(hit[0]-mouth[0])*reach,
           mouth[1]+(hit[1]-mouth[1])*reach];
- /* a long beam, drawn as tapered segments -- thick blue
-    sheath, bright core, white centre line -- but only as
-    far as the tip has travelled, narrowing to a point at
-    the travelling front. */
+ /* v5.91 (Shoma 14:24): not a rod. The breath is
+    radioactive matter with something liquid in it -- the
+    whole column undulates in smooth travelling waves
+    (no per-frame random jitter), bulges run down it from
+    mouth to tip like a jet of fluid, flame tongues lick
+    off the sheath, and droplets stream and detach. The
+    centre stays white, the sheath blue fire. */
  ctx.lineCap="round";
- var layers=[[0.30,"rgba(40,110,255,",0.30],
-             [0.18,"rgba(90,180,255,",0.55],
-             [0.09,"rgba(190,235,255,",0.9],
-             [0.04,"rgba(255,255,255,",1]];
- var seg=22,pts=[];
+ var layers=[[0.34,"rgba(40,110,255,",0.30,1],
+             [0.18,"rgba(90,180,255,",0.55,0.75],
+             [0.09,"rgba(190,235,255,",0.9,0.45],
+             [0.04,"rgba(255,255,255,",1,0.25]];
+ var bdx=hit[0]-mouth[0],bdy=hit[1]-mouth[1],
+     blen=Math.hypot(bdx,bdy)||1,
+     bpx=-bdy/blen,bpy=bdx/blen; /* perpendicular */
+ var seg=30,pts=[];
  for(var i=0;i<=seg;i++){
-  var t=reach*i/seg;
-  var jit=(i>0&&i<seg)?(rnd()-0.5)*TW()*0.045:0;
-  pts.push([mouth[0]+(hit[0]-mouth[0])*t+jit,
-            mouth[1]+(hit[1]-mouth[1])*t+jit*0.6,t]);
+  var u=i/seg,t=reach*u;
+  /* wave envelope: still in the throat, swelling once
+     clear of the jaws, easing at the travelling front */
+  var env=Math.sin(Math.PI*Math.min(1,u*1.12));
+  var wave=Math.sin(u*16-ph*18)*0.58
+          +Math.sin(u*27-ph*26+1.7)*0.32
+          +Math.sin(u*7-ph*9+0.6)*0.28;
+  var amp=TW()*0.115*env*(0.75+0.25*Math.sin(ph*6.3));
+  pts.push([mouth[0]+bdx*t+bpx*wave*amp,
+            mouth[1]+bdy*t+bpy*wave*amp
+              -Math.abs(wave)*TW()*0.012*env,t,u,wave]);
  }
  layers.forEach(function(L){
-  ctx.strokeStyle=L[1]+(L[2]*fade)+")";
   for(var i=1;i<=seg;i++){
-   var t=pts[i][2];
+   var t=pts[i][2],u=pts[i][3];
    /* taper: full at the mouth, slimmer far away, and
       pinching to a point at the travelling tip */
    var front=grow>=1?1:Math.min(1,(reach-t)/0.16+0.18);
    /* born narrow in the throat, widening as it exits
       the jaws -- a jet, not a rod glued to the snout */
    var root=0.30+0.70*Math.min(1,t/0.05);
-   ctx.lineWidth=Math.max(0.7,TW()*L[0]*(1.15-0.55*t)*front*root);
+   /* liquid bulges racing mouth -> tip; the sheath
+      swells most, the white core least */
+   var bulge=1+L[3]*(0.34*Math.sin(u*23-ph*23)
+                    +0.15*Math.sin(u*39-ph*34+1.3));
+   var flick=0.84+0.16*Math.sin(u*29-ph*28+L[3]*2.1);
+   ctx.strokeStyle=L[1]+(L[2]*fade*flick)+")";
+   ctx.lineWidth=Math.max(0.7,
+     TW()*L[0]*(1.15-0.55*t)*front*root*Math.max(0.55,bulge));
    ctx.beginPath();ctx.moveTo(pts[i-1][0],pts[i-1][1]);
    ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke();
   }
  });
- /* sparks streaming outward along the beam, behind the tip */
- ctx.fillStyle="rgba(200,238,255,"+(0.85*fade)+")";
- for(i=0;i<26;i++){
-  var tt=(i/26+(ph-GZ_BEAM.fire)*1.9)%1;
+ /* flame tongues licking off the sheath, alternating
+    sides, bending back as they reach out */
+ for(i=0;i<14;i++){
+  var tu=0.05+i*0.066+0.018*Math.sin(ph*3.1+i*1.9);
+  if(tu>reach*0.98)continue;
+  var tp=pts[Math.min(seg,Math.round(tu/reach*seg))];
+  var side=(i%2)?1:-1;
+  var tl=TW()*(0.10+0.075*(0.5+0.5*Math.sin(ph*12.5+i*2.4)));
+  var ex=tp[0]+bpx*side*tl-bdx/blen*tl*0.45,
+      ey=tp[1]+bpy*side*tl-bdy/blen*tl*0.45-TW()*0.02;
+  ctx.strokeStyle="rgba(90,180,255,"+(0.38*fade)+")";
+  ctx.lineWidth=Math.max(0.8,TW()*0.034);
+  ctx.beginPath();ctx.moveTo(tp[0],tp[1]);
+  ctx.quadraticCurveTo(tp[0]+bpx*side*tl*0.75,
+    tp[1]+bpy*side*tl*0.75-TW()*0.03,ex,ey);ctx.stroke();
+  ctx.strokeStyle="rgba(190,235,255,"+(0.5*fade)+")";
+  ctx.lineWidth=Math.max(0.6,TW()*0.016);
+  ctx.beginPath();ctx.moveTo(tp[0],tp[1]);
+  ctx.quadraticCurveTo(tp[0]+bpx*side*tl*0.55,
+    tp[1]+bpy*side*tl*0.55-TW()*0.02,
+    tp[0]+(ex-tp[0])*0.72,tp[1]+(ey-tp[1])*0.72);ctx.stroke();
+ }
+ /* droplets of the stuff streaming outward, some
+    detaching sideways as they go */
+ var bang=Math.atan2(bdy,bdx);
+ for(i=0;i<24;i++){
+  var tt=(i/24+(ph-GZ_BEAM.fire)*1.55)%1;
   if(tt>reach)continue;
-  var px=mouth[0]+(hit[0]-mouth[0])*tt,
-      py=mouth[1]+(hit[1]-mouth[1])*tt;
+  var dside=Math.sin(i*12.9898)*1; /* stable per droplet */
+  var doff=(0.25+0.75*Math.abs(dside))*TW()*0.11
+           *Math.sin(Math.PI*Math.min(1,tt*1.15))
+           *(0.6+0.4*Math.sin(ph*9+i*2.7));
+  var px=mouth[0]+bdx*tt+bpx*Math.sign(dside)*doff,
+      py=mouth[1]+bdy*tt+bpy*Math.sign(dside)*doff;
+  ctx.save();ctx.translate(px,py);ctx.rotate(bang);
+  ctx.fillStyle="rgba(205,240,255,"+(0.8*fade)+")";
   ctx.beginPath();
-  ctx.arc(px+(rnd()-0.5)*TW()*0.16,py+(rnd()-0.5)*TW()*0.10,
-          Math.max(0.8,TW()*0.022),0,7);ctx.fill();
+  ctx.ellipse(0,0,Math.max(1.2,TW()*0.045),
+              Math.max(0.7,TW()*0.019),0,0,7);ctx.fill();
+  ctx.restore();
  }
  /* the travelling tip itself glows fiercely while it races */
  if(grow<1){
@@ -1720,11 +1778,14 @@ function gzUpdate(dt){
   return;
  }
  /* v5.90 (Shoma 14:12): no more comical trot. He walks
-    slowly, stamping his weight down -- approach 0.52,
-    town walk 0.32, advancing on a foe 0.44 tiles/s, with
-    a long 0.78-tile stride, so a foot lands only every
-    ~2.4s in town and each landing is an event. */
- var speed=gz.act!=="none"?0:((gz.mode==="approach"||gz.mode==="leave")?0.52:(foe?0.44:0.32));
+    slowly, stamping his weight down.
+    v5.91 (Shoma 14:26): still too fast -- in the film a
+    step takes about 1.5-2s, and the approach/foe speeds
+    were landing a foot every 1.5-1.8s. With the 0.78-tile
+    stride: approach/leave and foe advance 0.39 tiles/s
+    (2.0s per step), town walk 0.30 (2.6s per step). No
+    mode steps faster than the film's interval. */
+ var speed=gz.act!=="none"?0:((gz.mode==="approach"||gz.mode==="leave")?0.39:(foe?0.39:0.30));
  if(foe&&d<=3.6)speed=0; /* in range: stand and fight */
  kaijuTurn(gz,dx,dy,dt,0.85); /* turning that mass is slow */
  if(d>0.05){
@@ -1857,21 +1918,26 @@ function gzDrawBody(){
      (up and taller), the Minus One pop-out, not just a glow.
      v5.82 (Shoma 12:51): the plate shape itself is now built
      from Godzilla Minus One -- not one simple maple leaf, but
-     a cluster of dark, jagged, flame-like plates: a tall
-     serrated main plate leaning back, a second plate behind
-     it, a smaller one in front, deep notches between uneven
-     spikes, real thickness, and a paler raised inner plate
-     on each face. Every fin differs a little (seeded by its
-     place on the back), so the row reads grown, not stamped. */
+     a cluster of dark, jagged, flame-like plates.
+     v5.91 (Shoma 14:24, from the dorsal-fin prop photos):
+     the fin BRANCHES -- a gnarled trunk splits like a dead
+     tree / coral into long tapered prongs with gaps between
+     them, smaller twigs off the prongs, deep notches cut
+     almost to the base. One plate remains as the web at the
+     root; the silhouette above it is branches, not a leaf.
+     Every fin differs a little (seeded by its place on the
+     back), so the row reads grown, not stamped. */
   ext=ext||0;z=z+s*0.22*ext;s=s*(1+0.28*ext);
   var t=Math.max(0.026,s*0.075),splay=yOff*0.55;
   var seed=x*3.7+yOff*9.1;
   /* normalised Minus One plate outline: [along-body, height],
      rear base -> serrated crest -> front base */
-  var outline=[[-0.74,0],[-0.70,0.30],[-0.55,0.18],[-0.52,0.55],
-   [-0.38,0.33],[-0.33,0.82],[-0.19,0.47],[-0.10,1.10],
-   [0.01,0.60],[0.13,1.22],[0.22,0.66],[0.36,0.97],
-   [0.41,0.50],[0.57,0.70],[0.57,0.28],[0.74,0]];
+  /* notches cut deep, almost to the root, so the plate
+     itself already forks before the branches take over */
+  var outline=[[-0.74,0],[-0.68,0.34],[-0.56,0.13],[-0.50,0.62],
+   [-0.38,0.22],[-0.30,0.92],[-0.18,0.34],[-0.08,1.14],
+   [0.02,0.42],[0.14,1.24],[0.24,0.48],[0.38,0.96],
+   [0.44,0.32],[0.58,0.70],[0.60,0.18],[0.74,0]];
   function plate(scale,xOff,zOff,yBase,col,detail){
    var pts=outline.map(function(p,pi){
     var vary=p[1]>0.25?1+0.11*Math.sin(seed+pi*2.35):1;
@@ -1896,30 +1962,103 @@ function gzDrawBody(){
    for(var i=0;i<pts.length-1;i++)
     addFace([L[i],L[i+1],R[i+1],R[i]],shade(col,0.55));
   }
-  plate(0.84,-s*0.17,s*0.03,yOff,shade(color,0.70),false);
-  plate(1.00,0,0,yOff,color,false);
-  plate(0.60,s*0.24,s*0.02,yOff,shade(color,0.86),false);
-  plate(0.64,s*0.03,s*0.10,yOff,shade(color,1.38),true);
+  /* the web at the root only -- branches carry the rest */
+  plate(0.92,0,0,yOff,color,false);
+  /* gnarled trunk splitting into prongs (v5.91). Central
+     row gets the full branching; side rows fewer prongs,
+     so the face count stays below the old plate cluster. */
+  var central=(yOff===0);
+  var trunkBase=[x-s*0.04,yOff,z-s*0.06];
+  var trunkMid=[x-s*0.24,yOff+splay*0.4,z+s*0.46];
+  seg(trunkBase,trunkMid,Math.max(0.026,s*0.125),
+      Math.max(0.018,s*0.085),shade(color,0.80));
+  var forks=central
+   ?[[-0.92,0.94,0.30],[-0.60,1.24,0.52],[-0.16,1.36,0.82],
+     [0.24,1.26,0.64],[0.54,0.90,0.42]]
+   :[[-0.72,1.06,0.40],[-0.14,1.38,0.78],[0.42,0.96,0.50]];
+  forks.forEach(function(fk,fi2){
+   var vary=1+0.10*Math.sin(seed+fi2*2.9);
+   var from=[trunkBase[0]+(trunkMid[0]-trunkBase[0])*fk[2],
+             yOff+splay*fk[2]*0.4+((fi2%2)?1:-1)*t*1.5,
+             trunkBase[2]+(trunkMid[2]-trunkBase[2])*fk[2]];
+   var tip=[x+fk[0]*s-s*0.30*fk[1],
+            yOff+splay*fk[1]+((fi2%2)?1:-1)*t*2.2,
+            z+fk[1]*s*vary];
+   var mid=[(from[0]+tip[0])/2+s*0.05*Math.sin(seed+fi2*4.1),
+            (from[1]+tip[1])/2,(from[2]+tip[2])/2];
+   var fw=Math.max(0.018,s*(central?0.105:0.088));
+   seg(from,mid,fw,fw*0.62,shade(color,0.92));
+   seg(mid,tip,fw*0.62,Math.max(0.005,s*0.012),
+       shade(color,1.14));
+   /* a twig off the prong, reaching up and out */
+   if(central&&s>0.15&&fi2<4){
+    var twigTip=[mid[0]+(fi2<2?-1:1)*s*0.30,
+                 mid[1]+((fi2%2)?-1:1)*t*2.6,
+                 mid[2]+s*0.34*vary];
+    seg(mid,twigTip,Math.max(0.010,s*0.034),
+        Math.max(0.004,s*0.008),shade(color,1.28));
+   }
+  });
  }
- var BODY="#62665a",DARK="#40443c",BELLY="#b3ab90",FIN="#4b4a43";
+ var BODY="#5d574c",DARK="#3b382f",BELLY="#a89d84",FIN="#454139";
  var ph=gz.phase;
  /* tail: dragging, swaying, and tapering all the way to a
     point (v5.79, Shoma 12:23: it used to end mid-way, cut
     flat while still thick). v5.82 (Shoma 12:50): slimmer --
     it was so fat the dorsal fins were buried in it. */
- var tailPts=[[-0.45,0,0.98]];
+ var tailPts=[[-0.45,0,0.98]],tailGlow=[0];
+ /* v5.91 (Shoma 14:24): during the charge the tail itself
+    undulates, the blue light runs up it from the tip, and
+    just BEFORE each fin pops out, that spot of the tail
+    LIFTS -- the fin is pushed up from underneath, the
+    skin rising first, then the plate bursting through. */
+ var chargeEnv=0;
+ if(gz.act==="beam")
+  chargeEnv=gz.actPhase<GZ_BEAM.hold
+   ?Math.min(1,gz.actPhase/1.4)
+   :Math.max(0,1-(gz.actPhase-GZ_BEAM.hold)/0.7);
+ function finStartAt(x){
+  /* fin row x -> pop start time (tail tip first) */
+  var fi=3+(-0.44-x)/0.40,order=12-fi;
+  return order*(6.4/12);
+ }
+ function prePopLift(start){
+  if(gz.act!=="beam")return 0;
+  var dtp=start-gz.actPhase; /* >0: fin not out yet */
+  if(dtp<-0.55||dtp>1.05)return 0;
+  var q=1-Math.abs(dtp-0.16)/0.89;
+  q=Math.max(0,Math.min(1,q));
+  return q*q*(3-2*q);
+ }
  for(var i=1;i<=11;i++){
-  var tt=i/11;
-  tailPts.push([-0.45-i*0.36,
-   Math.sin(ph*0.9-i*0.62)*0.040*i+gz.tailSweep*tt*tt*1.35,
-   Math.max(0.09,0.98-i*0.095)+Math.abs(gz.tailSweep)*tt*0.18]);
+  var tt=i/11,tx=-0.45-i*0.36;
+  var lift=prePopLift(finStartAt(tx));
+  var glow=0;
+  if(gz.act==="beam"&&gz.actPhase<GZ_BEAM.hold){
+   var gdtp=finStartAt(tx)-gz.actPhase;
+   glow=Math.exp(-gdtp*gdtp/0.55)
+        *(gdtp<-0.7?Math.max(0,1-(-gdtp-0.7)/1.6):1);
+  }
+  tailGlow.push(glow);
+  tailPts.push([tx,
+   Math.sin(ph*0.9-i*0.62)*0.040*i+gz.tailSweep*tt*tt*1.35
+    +Math.sin(gz.actPhase*2.1-i*0.68)*0.030*i*chargeEnv,
+   Math.max(0.09,0.98-i*0.095)+Math.abs(gz.tailSweep)*tt*0.18
+    +lift*0.15*(1-tt*0.30)]);
  }
  function tailW(i){return 0.35*Math.pow(1-i/11,0.88)+0.006;}
- for(i=0;i<11;i++)
+ for(i=0;i<11;i++){
   /* stepped rings: each segment keeps its thickness, then
-     steps down -- the 1954 tail, not a smooth cone */
+     steps down -- the 1954 tail, not a smooth cone. The
+     charge light tints the segment it is passing through. */
+  var tg=Math.max(tailGlow[i],tailGlow[i+1]||0);
+  tg*=0.55; /* a glow under the skin, not a blue block */
+  var tcol=tg>0.04
+   ?("rgb("+Math.round(93-3*tg)+","+Math.round(87+103*tg)+","
+     +Math.round(76+179*tg)+")"):BODY;
   seg(tailPts[i],tailPts[i+1],tailW(i),
-      i===10?0.006:tailW(i)*0.90,BODY);
+      i===10?0.006:tailW(i)*0.90,tcol);
+ }
  /* legs: thigh, shin, planted foot with toes */
  [1,-1].forEach(function(side){
   var lp=ph+(side>0?0:Math.PI);
@@ -1956,12 +2095,12 @@ function gzDrawBody(){
        [ha[0]+0.17,ha[1]+co*1.6,ha[2]-0.16],0.032,0.006,BELLY);
   });
  });
- /* neck + head (v5.79 rebuild, Shoma 12:23: "not Godzilla's
-    face"). 1954 head from a side profile, not stacked boxes:
-    low long skull, rounded crown, a heavy brow shelf jutting
-    over tiny deep-set eyes, short blunt squared snout, small
-    ears behind the jaw (a 1954-only trait), and long fangs
-    hanging outside the lower jaw. */
+ /* neck + head. v5.91 (Shoma 14:27-14:28): the face is
+    Godzilla Minus One, not 1954 -- the old round white eye
+    made him look foolish. Small sharp dark eye sunk under
+    a heavy overhanging brow shelf, angular skull, short
+    blunt snout with flared nostrils, no visible ears,
+    irregular conical teeth, keloid-burnt skin. */
  seg([0.52,0,1.52],[0.86,0,1.80],0.42,0.30,BODY);
  seg([0.58,0,1.66],[0.88,0,1.88],0.34,0.26,BODY);
  /* the jaw opens slowly as he inhales, wide for the
@@ -1976,31 +2115,34 @@ function gzDrawBody(){
  }
  /* skull profile: throat -> back of head -> crown -> brow ->
     nose dip -> blunt snout -> mouth line -> jaw hinge */
- prism([[0.79,1.66,0.82],[0.77,1.88,0.88],[0.88,2.03,0.92],
-        [1.05,2.09,0.95],[1.22,2.04,0.98],[1.36,1.95,1.0],
-        [1.33,1.89,1.0],[1.46,1.87,0.96],[1.50,1.77,0.94],
-        [1.46,1.69,0.92],[1.22,1.67,0.95],[0.96,1.63,0.9],
-        [0.84,1.61,0.85]],0.19,BODY);
+ prism([[0.79,1.66,0.82],[0.76,1.90,0.88],[0.86,2.04,0.92],
+        [1.04,2.10,0.95],[1.24,2.06,0.98],[1.40,2.00,1.0],
+        [1.42,1.93,1.0],[1.34,1.90,0.98],[1.48,1.86,0.95],
+        [1.51,1.76,0.93],[1.46,1.69,0.92],[1.22,1.67,0.95],
+        [0.96,1.63,0.9],[0.84,1.61,0.85]],0.19,BODY);
  /* crown mass so the top is rounded, not a flat slab */
  box(1.00,0,2.03,0.44,0.32,0.18,BODY,{taperTop:0.72,taperFront:0.9});
  /* cheeks / jaw muscles */
  [1,-1].forEach(function(side){
   box(1.00,0.20*side,1.79,0.44,0.15,0.36,BODY,{taperFront:0.85});
-  /* brow ridge: the real 1954 suit has two smooth, pale,
-     arched pads over the eyes -- and the brow does NOT cover
-     the eye; the round eye sits clear below it */
-  seg([1.42,0.05*side,2.03],[1.12,0.24*side,2.10],0.105,0.092,"#7d8076");
-  seg([1.40,0.06*side,2.09],[1.16,0.23*side,2.15],0.058,0.048,"#9a9d92");
-  /* small pointed ear set WELL BELOW the eye, at jaw level --
-     a trait only the 1954 (and 1955) suit has */
-  seg([0.90,0.21*side,1.76],[0.78,0.37*side,1.85],0.082,0.024,DARK);
-  seg([0.88,0.25*side,1.77],[0.80,0.36*side,1.83],0.044,0.014,BELLY);
-  /* nostril bump on top of the snout */
-  seg([1.48,0.09*side,1.92],[1.57,0.10*side,1.94],0.044,0.030,"#2e322c");
+  /* heavy brow shelf overhanging the eye -- dark, thick,
+     jutting forward and out, the Minus One glare */
+  seg([1.46,0.04*side,2.00],[1.10,0.25*side,2.08],0.125,0.105,DARK);
+  seg([1.44,0.05*side,2.07],[1.14,0.24*side,2.14],0.075,0.060,"#4c473c");
+  seg([1.38,0.16*side,1.96],[1.18,0.26*side,2.00],0.070,0.055,DARK);
+  /* no ears on the Minus One head: a cheek spike swept
+     back from the jaw instead */
+  seg([0.92,0.22*side,1.80],[0.74,0.34*side,1.90],0.060,0.010,DARK);
+  seg([0.96,0.23*side,1.70],[0.80,0.33*side,1.74],0.048,0.008,DARK);
+  /* flared nostril on top of the snout, dark pit */
+  seg([1.46,0.09*side,1.93],[1.56,0.11*side,1.95],0.052,0.036,"#26231d");
  });
- /* small sagittal crest bumps along the crown (1954 cranium) */
- [0.84,0.96,1.08,1.20].forEach(function(cx,ci){
-  seg([cx,0,2.13-ci*0.012],[cx-0.05,0,2.22-ci*0.012],0.045,0.020,DARK);
+ /* small branched spikes along the crown, leaning back
+    into the dorsal row */
+ [0.82,0.95,1.08,1.21].forEach(function(cx,ci){
+  seg([cx,0,2.12-ci*0.012],[cx-0.10,0,2.27-ci*0.014],0.048,0.008,DARK);
+  seg([cx-0.03,0,2.18-ci*0.012],[cx-0.13,0.05,2.27-ci*0.014],0.028,0.005,DARK);
+  seg([cx-0.03,0,2.18-ci*0.012],[cx-0.13,-0.05,2.27-ci*0.014],0.028,0.005,DARK);
  });
  /* keloid-bumpy skin: lumps on the cheeks and neck */
  [1,-1].forEach(function(side){
@@ -2028,17 +2170,19 @@ function gzDrawBody(){
  prism([[0.89,1.67,0.9],[1.37,1.67-jawDrop,0.92],
         [1.47,1.60-jawDrop,0.88],[1.34,1.52-jawDrop,0.9],
         [1.01,1.54,0.95],[0.87,1.59,0.9]],0.16,DARK);
- /* fangs: long upper fangs hang OUTSIDE the lower jaw (the
-    1954 look), smaller teeth behind them, lower fangs up */
+ /* teeth: irregular conical rows, uneven lengths, the
+    front uppers longest -- a predator's mouth, not a
+    uniform comb */
  [1,-1].forEach(function(side){
-  /* one pair of large upper fangs; the rest uniform conical */
-  seg([1.42,0.15*side,1.70],[1.44,0.16*side,1.46],0.046,0.006,BELLY);
-  [1.38,1.27,1.16,1.05].forEach(function(tx){
-   seg([tx,0.18*side,1.70],[tx+0.01,0.19*side,1.58],0.031,0.006,BELLY);
+  [[1.45,0.20],[1.39,0.13],[1.33,0.17],[1.26,0.11],
+   [1.19,0.15],[1.12,0.10],[1.05,0.12]].forEach(function(tq){
+   seg([tq[0],0.16*side,1.70],[tq[0]+0.015,0.17*side,1.70-tq[1]],
+       0.034,0.005,BELLY);
   });
-  [1.44,1.33,1.22,1.11].forEach(function(tx){
-   seg([tx,0.15*side,1.60-jawDrop],[tx+0.01,0.16*side,1.72-jawDrop],
-       0.030,0.006,BELLY);
+  [[1.44,0.13],[1.37,0.09],[1.30,0.12],[1.23,0.08],
+   [1.16,0.10],[1.09,0.07]].forEach(function(tq){
+   seg([tq[0],0.14*side,1.60-jawDrop],
+       [tq[0]+0.01,0.15*side,1.60-jawDrop+tq[1]],0.028,0.005,BELLY);
   });
  });
  /* dorsal fins: three rows, biggest mid-back. v5.82: the
@@ -2055,17 +2199,22 @@ function gzDrawBody(){
      tail, glowing blue as each extends; when all are out
      they all snap back at once and the glow compresses
      toward his throat. fi 0 is nearest the head. */
-  var ext=0,lit=0;
+  var ext=0,lit=0,preLift=0;
   if(gz.act==="beam"){
    var order=finLine.length-1-fi; /* 0 = tail tip */
    var start=order*(6.4/Math.max(1,finLine.length-1));
+   /* v5.91: the spot lifts and starts to glow just before
+      the fin bursts out (strongest on the tail) */
+   preLift=prePopLift(start)*(fi>=3?0.13:0.05);
+   var dtp2=start-gz.actPhase;
+   if(dtp2>0&&dtp2<0.9)lit=Math.max(lit,0.38*(1-dtp2/0.9));
    var k=(gz.actPhase-start)/0.8;
    if(k>0){
     k=Math.min(1,k);
     /* pushed out from the base, heavy, slight overshoot */
     var c=1.2,u=k-1;
     ext=Math.max(0,Math.min(1.08,1+(c+1)*u*u*u+c*u*u));
-    lit=Math.min(1,k*1.6);
+    lit=Math.max(lit,Math.min(1,k*1.6));
    }
    if(gz.actPhase>=GZ_BEAM.hold){
     /* gachan: all fins slam back together in 0.25s */
@@ -2076,10 +2225,10 @@ function gzDrawBody(){
   }
   var fc=lit>0.03?("rgb("+Math.round(75-25*lit)+","+
     Math.round(74+94*lit)+","+Math.round(67+188*lit)+")"):FIN;
-  fin(f[0],f[1],f[2],0,fc,ext);
+  fin(f[0],f[1]+preLift,f[2],0,fc,ext);
   var sideOff=Math.min(0.20,f[2]*0.34);
-  fin(f[0]-0.10,f[1]-0.06,f[2]*0.72,sideOff,fc,ext);
-  fin(f[0]-0.10,f[1]-0.06,f[2]*0.72,-sideOff,fc,ext);
+  fin(f[0]-0.10,f[1]-0.06+preLift*0.8,f[2]*0.72,sideOff,fc,ext);
+  fin(f[0]-0.10,f[1]-0.06+preLift*0.8,f[2]*0.72,-sideOff,fc,ext);
  });
  faces.sort(function(a,b){return a.d-b.d;});
  /* shadow first */
@@ -2094,20 +2243,30 @@ function gzDrawBody(){
  faces.forEach(function(f){
   poly(f.pts,f.fill,"rgba(12,20,15,.55)");
  });
- /* eye + teeth on the viewer side: the eye is tiny and deep
-    under the brow shelf (1954), mostly socket shadow */
+ /* eye on the viewer side, sunk in socket shadow under
+    the brow shelf */
  var eyeSide=(sd[0]*viewer[0]+sd[1]*viewer[1])>=0?1:-1;
- var ep=P([1.20,0.21*eyeSide,1.90]);
- /* 1954 eye: perfectly round, white of the eye showing, a
-    large black pupil painted looking DOWN, brow clear of it */
- ctx.fillStyle="rgba(8,10,8,.92)";ctx.beginPath();
- ctx.ellipse(ep[0],ep[1],Math.max(2.6,TW()*0.068),Math.max(2.6,TW()*0.068),0,0,7);ctx.fill();
- ctx.fillStyle=(gz.compress>0.3||gz.charge>0.9)?"#cfeaff":"#e9e6da";ctx.beginPath();
- ctx.ellipse(ep[0],ep[1],Math.max(2,TW()*0.054),Math.max(2,TW()*0.054),0,0,7);ctx.fill();
- ctx.fillStyle="#0c0e0c";ctx.beginPath();
- ctx.arc(ep[0]+TW()*0.014,ep[1]+TW()*0.030,Math.max(1.3,TW()*0.036),0,7);ctx.fill();
- ctx.fillStyle="rgba(255,255,255,.9)";ctx.beginPath();
- ctx.arc(ep[0]+TW()*0.004,ep[1]+TW()*0.018,Math.max(0.5,TW()*0.011),0,7);ctx.fill();
+ var ep=P([1.24,0.205*eyeSide,1.91]);
+ /* v5.91 (Shoma 14:28): small, sharp, dark -- no big round
+    white eye. A narrow amber slit of an eye glaring out
+    from under the brow, lit blue only while charging. */
+ ctx.fillStyle="rgba(10,9,7,.95)";ctx.beginPath();
+ ctx.ellipse(ep[0],ep[1],Math.max(2.2,TW()*0.052),
+             Math.max(1.6,TW()*0.036),-0.35*eyeSide,0,7);ctx.fill();
+ ctx.fillStyle=(gz.compress>0.3||gz.charge>0.9)?"#bfe6ff":"#c79a45";
+ ctx.beginPath();
+ ctx.ellipse(ep[0]+TW()*0.006,ep[1]+TW()*0.004,
+             Math.max(1.4,TW()*0.032),Math.max(1.0,TW()*0.021),
+             -0.35*eyeSide,0,7);ctx.fill();
+ ctx.fillStyle="#0a0906";ctx.beginPath();
+ ctx.ellipse(ep[0]+TW()*0.010,ep[1]+TW()*0.004,
+             Math.max(0.7,TW()*0.014),Math.max(0.9,TW()*0.019),
+             -0.35*eyeSide,0,7);ctx.fill();
+ /* brow shadow line slashing down over the eye */
+ var bl1=P([1.44,0.10*eyeSide,2.02]),bl2=P([1.14,0.24*eyeSide,2.03]);
+ ctx.strokeStyle="rgba(12,11,9,.85)";
+ ctx.lineWidth=Math.max(1.6,TW()*0.030);
+ ctx.beginPath();ctx.moveTo(bl1[0],bl1[1]);ctx.lineTo(bl2[0],bl2[1]);ctx.stroke();
  /* mouth line running back from the snout to the jaw hinge */
  var ml1=P([1.48,0.19*eyeSide,1.69]),ml2=P([1.22,0.21*eyeSide,1.67]),
      ml3=P([0.94,0.22*eyeSide,1.65]);
@@ -3150,11 +3309,14 @@ function resize(){
  canvas.height=Math.max(160,Math.round(r.height*scale));
  ctx.setTransform(canvas.width/r.width,0,0,canvas.height/r.height,0,0);
  viewW=r.width;viewH=r.height;
- /* v5.86: label canvas was full CSS size while the city
-    canvas is 0.62 -- same chunky era scale for both,
-    ~60% less backing store, labels read the same */
- labelCanvas.width=Math.max(160,Math.round(r.width*scale));
- labelCanvas.height=Math.max(160,Math.round(r.height*scale));
+ /* v5.91 (Shoma 14:27): labels were crushed and unreadable.
+    v5.86 shrank this layer to the city's 0.62 chunky scale,
+    so 14px DotGothic16 was rasterised into ~9 backing
+    pixels and pixel-upscaled -- exactly the failure the
+    separate label layer exists to prevent (see drawLabel).
+    Restore 1x: the city stays chunky, names stay readable. */
+ labelCanvas.width=Math.max(160,Math.round(r.width));
+ labelCanvas.height=Math.max(160,Math.round(r.height));
  lctx.setTransform(labelCanvas.width/r.width,0,0,labelCanvas.height/r.height,0,0);
 }
 var lastDrawT=0,cityLoopOn=false;
