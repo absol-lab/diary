@@ -523,9 +523,14 @@ function drawBuilding(x,y,a){
  var p=Math.min(1,hit.t/(crush?0.85:1.5)),e=p*p*(3-2*p);
  var bz=elevAt(x+0.5,y+0.5),base=proj(x+0.5,y+0.5,bz);
  if(p<1){
+  /* v6.10: slide along the ground direction through
+     proj(), so a building blown sideways in the
+     isometric view falls sideways on the ground, not
+     along a screen axis. Top view is unchanged. */
+  var slide=proj(x+0.5+hit.dx*(crush?0.28:0.55)*e,
+                 y+0.5+hit.dy*(crush?0.28:0.55)*e,bz);
   ctx.save();
-  ctx.translate(base[0]+hit.dx*TW()*(crush?0.28:0.55)*e,
-                base[1]+hit.dy*TH()*(crush?0.28:0.55)*e);
+  ctx.translate(slide[0],slide[1]);
   ctx.rotate((hit.dx>=0?1:-1)*(crush?0.20:0.42)*e);
   ctx.scale(1+(crush?0.22:0)*e,1-(crush?0.92:0.62)*e*e);
   ctx.translate(-base[0],-base[1]);
@@ -2120,7 +2125,8 @@ function gzFootPlant(){
  gz.shake=Math.min(2.0,gz.shake+1.05*vol);
  gzSpawnDust(fx,fy,7,true);
  gzSpawnDebris(fx,fy,3,1.4,12);
- gzPrints.push({x:fx,y:fy,ang:Math.atan2(gz.hy,gz.hx),life:0});
+ gzPrints.push({x:fx,y:fy,ang:Math.atan2(gz.hy,gz.hx),life:0,
+  kind:"godzilla",side:side});
  if(gzPrints.length>60)gzPrints.shift();
  vehicleCrush(fx,fy,0.82,"godzilla");
  gzCrushAt(fx,fy,0.98);
@@ -2202,6 +2208,72 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
  if(gzFire.length>320)gzFire.splice(0,gzFire.length-320);
  gz.shake=Math.min(2.8,gz.shake+(big?2.3:1.0)*gzScreenVol(x,y));
  gzPlayBuf(gzAudio.crashBuf,1.0*gzScreenVol(x,y),big?0.62:0.78+rnd()*0.1);
+}
+/* v6.10 (Shoma 2026-12-15 18:23): while the beam is
+   being spat out, the buildings around the shaft are
+   blown away too -- but they do not explode. Only the
+   impact point explodes, after the stillness (v6.07).
+   So the wake is toppling only: no blast, no flame, no
+   scorch along the corridor. As the visible tip races
+   mouth -> target (same reach curve as gzDrawBeam),
+   every building whose centre lies within the corridor
+   the tip has already passed is thrown sideways, away
+   from the shaft with a forward push; cars and train
+   cars in the corridor are launched the same way, with
+   the burn vehicleLaunch would add taken back off. */
+function gzBeamWake(ph){
+ if(ph<GZ_BEAM.fire||ph>GZ_BEAM.end)return;
+ var grow=Math.min(1,(ph-GZ_BEAM.fire)/(GZ_BEAM.hit-GZ_BEAM.fire));
+ var reach=Math.pow(grow,0.85);
+ var sx=gz.x+gz.hx*1.0,sy=gz.y+gz.hy*1.0;
+ var dx=gz.beamTx-sx,dy=gz.beamTy-sy;
+ var len=Math.hypot(dx,dy)||1,fx=dx/len,fy=dy/len;
+ var px=-fy,py=fx; /* ground perpendicular to the shaft */
+ function nearBeam(cx,cy,radius){
+  var u=((cx-sx)*dx+(cy-sy)*dy)/(len*len);
+  if(u<0||u>reach)return null;
+  var qx=sx+dx*u,qy=sy+dy*u;
+  var dist=Math.hypot(cx-qx,cy-qy);
+  if(dist>radius)return null;
+  var side=(px*(cx-sx)+py*(cy-sy))>=0?1:-1;
+  if(dist<0.12)side=((Math.round(cx*7+cy*13)%2)?1:-1);
+  var bx=px*side*0.88+fx*0.42,by=py*side*0.88+fy*0.42;
+  var bl=Math.hypot(bx,by)||1;
+  return {qx:qx,qy:qy,dx:bx/bl,dy:by/bl};
+ }
+ var hitNew=false;
+ var x0=Math.max(0,Math.floor(Math.min(sx,gz.beamTx)-2)),
+     x1=Math.min(W-1,Math.ceil(Math.max(sx,gz.beamTx)+2)),
+     y0=Math.max(0,Math.floor(Math.min(sy,gz.beamTy)-2)),
+     y1=Math.min(H-1,Math.ceil(Math.max(sy,gz.beamTy)+2));
+ for(var yy=y0;yy<=y1;yy++)for(var xx=x0;xx<=x1;xx++){
+  var a=tile(xx,yy);if(!a||!a.b)continue;
+  var key=xx+","+yy;if(gzHit[key])continue;
+  var nb=nearBeam(xx+0.5,yy+0.5,1.4);
+  if(!nb)continue;
+  gzHit[key]={t:0,dx:nb.dx,dy:nb.dy,seed:a.b.seed};
+  hitNew=true;
+ }
+ function blowVehicle(v,radius,power,isTrain){
+  if(v.state!=="drive")return;
+  var nb=nearBeam(v.x,v.y,radius);
+  if(!nb)return;
+  vehicleLaunch(v,nb.qx-nb.dx*0.3,nb.qy-nb.dy*0.3,
+   power,false,isTrain);
+  v.burn=0; /* blown away, not exploded: no fire */
+  hitNew=true;
+ }
+ cars.forEach(function(car){blowVehicle(car,0.85,1.6,false);});
+ trainCars.forEach(function(tc){
+  if(tc.x>-90)blowVehicle(tc,1.0,1.6,true);});
+ if(hitNew){
+  gz.shake=Math.min(2.2,gz.shake+0.45*gzScreenVol(gz.x,gz.y));
+  if(ph-(gz.beamWakeSnd||0)>0.18){
+   gz.beamWakeSnd=ph;
+   gzPlayBuf(gzAudio.crashBuf,0.85*gzScreenVol(gz.x,gz.y),
+    0.88+rnd()*0.14);
+  }
+ }
 }
 function gzPickBeamTarget(){
  var best=null,bd=1e9;
@@ -2396,6 +2468,7 @@ function gzActUpdate(dt){
    if(gz.act==="beam"){
     if(!foe){var t=gzPickBeamTarget();gz.beamTx=t[0];gz.beamTy=t[1];}
     gz.beamBoomed=false;gz.beamCut=false;gz.beamVoice=null;
+    gz.beamWakeSnd=0;
     gz.beamSounded=false;gz.snapped=false;gz.compress=0;
     gz.breathSounded=false;
    }
@@ -2434,6 +2507,7 @@ function gzActUpdate(dt){
    /* v6.07: the theme stays down through impact and the
       stillness; it returns only with the explosion. */
   }
+  gzBeamWake(ph); /* v6.10: corridor buildings blow away */
   if(ph>=GZ_BEAM.end&&!gz.beamCut){
    /* fully expelled: cut the beam sound with the shaft */
    gz.beamCut=true;
@@ -3601,15 +3675,49 @@ function gzDrawBody(beamFn){
  ctx.restore();
 }
 function gzDrawPrints(){
+ /* v6.10 (Shoma 2026-12-15 18:20): the footprint
+    perspective felt off. It was drawn as a screen-space
+    ellipse merely rotated to the heading, so in the
+    isometric view it stood up off the ground (worst
+    walking toward the viewer), its width axis was
+    screen-perpendicular instead of ground-perpendicular,
+    and TW() made it a different ground size in each view.
+    Now the print is laid in the ground plane itself: the
+    canvas transform is built from the projected forward
+    and lateral ground basis vectors (the same basis the
+    bodies use), so sole and toes foreshorten and shear
+    exactly with the town, in top view and isometric
+    alike. Sizes are the feet's own ground dimensions
+    (sole length/width and toe reach, in tiles, relative
+    to the ankle point the print is recorded at), so the
+    mark matches the foot that made it. Local units are
+    hundredths of a tile so gzSmokeBlob's pixel-size
+    guard still applies. */
  gzPrints.forEach(function(p){
-  var s=proj(p.x,p.y,elevAt(p.x,p.y));
+  var e=elevAt(p.x,p.y);
+  var s=proj(p.x,p.y,e);
   var a=0.34*(1-p.life/26);
-  var q=proj(p.x+Math.cos(p.ang),p.y+Math.sin(p.ang),elevAt(p.x,p.y));
-  var ang=Math.atan2(q[1]-s[1],q[0]-s[0]);
-  ctx.save();ctx.translate(s[0],s[1]);ctx.rotate(ang);
-  gzSmokeBlob(0,0,TW()*0.20,TW()*0.125,p.x*31+p.y*57,a,"30,26,18",0);
-  [-0.10,0,0.10].forEach(function(to,ti){
-   gzSmokeBlob(TW()*0.22,to*TW(),TW()*0.065,TW()*0.042,
+  var ca=Math.cos(p.ang),sa=Math.sin(p.ang);
+  var pf=proj(p.x+ca,p.y+sa,e),pl=proj(p.x-sa,p.y+ca,e);
+  var fwd=[pf[0]-s[0],pf[1]-s[1]],
+      lat=[pl[0]-s[0],pl[1]-s[1]];
+  var dims=p.kind==="kong"
+   ?{cx:0.13,cy:0.056,rx:0.31,ry:0.15,
+     toeX:0.47,toeRx:0.085,toeRy:0.040,toeGap:0.09}
+   :p.kind==="ultraman"
+   ?{cx:0.02,cy:-0.14,rx:0.19,ry:0.082,
+     toeX:0,toeRx:0,toeRy:0,toeGap:0}
+   :{cx:0.19,cy:-0.046,rx:0.31,ry:0.175,
+     toeX:0.51,toeRx:0.088,toeRy:0.039,toeGap:0.092};
+  var cy=dims.cy*(p.side||0);
+  ctx.save();
+  ctx.transform(fwd[0]/100,fwd[1]/100,lat[0]/100,lat[1]/100,
+                s[0],s[1]);
+  gzSmokeBlob(dims.cx*100,cy*100,dims.rx*100,dims.ry*100,
+   p.x*31+p.y*57,a,"30,26,18",0);
+  if(dims.toeRx>0)[-1,0,1].forEach(function(to,ti){
+   gzSmokeBlob(dims.toeX*100,(cy+to*dims.toeGap)*100,
+    dims.toeRx*100,dims.toeRy*100,
     p.x*17+p.y*29+ti*13,a,"30,26,18",0);
   });
   ctx.restore();
@@ -3812,7 +3920,8 @@ function kaijuFootPlant(k){
  gz.shake=Math.min(2.0,gz.shake+(kong?0.9:0.55)*vol);
  gzSpawnDust(fx,fy,kong?6:4,true);
  if(kong)gzSpawnDebris(fx,fy,3,1.3,11);
- gzPrints.push({x:fx,y:fy,ang:Math.atan2(k.hy,k.hx),life:0});
+ gzPrints.push({x:fx,y:fy,ang:Math.atan2(k.hy,k.hx),life:0,
+  kind:k.kind,side:k.stepSide});
  if(gzPrints.length>60)gzPrints.shift();
  vehicleCrush(fx,fy,0.82,k.kind);
  gzCrushAt(fx,fy,kong?1.02:0.9);
@@ -4489,15 +4598,19 @@ function drawGrain(w,h){
   grainPat=ctx.createPattern(c,"repeat");
  }
  if(grainPat.setTransform&&window.DOMMatrix){
-  /* v6.08 (Shoma 18:04): the background grain must stay
-     fine and the same roughness however far in he zooms.
-     It used to scale with cam.zoom, so approaching the
-     town blew each speck up to ~6 CSS px. The grain is a
-     screen-space texture, not part of the town: fix its
-     scale at the size it had at the base zoom (0.52),
-     and wrap the pan offset by the pattern period
-     (128*gs) so panning never makes it jump. */
-  var gs=0.52/0.62,period=128*gs;
+  /* v6.08 (Shoma 18:04): approaching must not blow the
+     grain up (it reached ~6 CSS px a speck).
+     v6.10 (Shoma 18:22): but fixing it at one screen size
+     made the zoomed-out town -- Godzilla above all --
+     look too rough, because the grain stayed coarse
+     while he shrank. The roughness at maximum zoom
+     (1.9, speck ~1.68 CSS px, the v6.08 size) is now the
+     roughest it ever gets; pulling back scales the grain
+     down in proportion to the zoom, so it gets finer the
+     further out he looks and keeps the same roughness
+     relative to the town. Pan offset wraps by the
+     pattern period (128*gs) so panning never jumps. */
+  var gs=(0.52/0.62)*Math.min(1,cam.zoom/1.9),period=128*gs;
   grainPat.setTransform(new DOMMatrix()
    .translate(cam.ox%period,cam.oy%period).scale(gs,gs));
  }
