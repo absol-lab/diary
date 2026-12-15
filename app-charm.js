@@ -3787,15 +3787,28 @@ function actressLockBeep(freq, dur, delay){
     const ac = actressLockAC;
     if(ac.state === 'suspended') ac.resume();
     const t = ac.currentTime + (delay || 0);
+    /* mechanical key click: short filtered noise burst */
+    const len = Math.floor(ac.sampleRate * 0.035);
+    const buf = ac.createBuffer(1, len, ac.sampleRate);
+    const ch = buf.getChannelData(0);
+    for(let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
+    const noise = ac.createBufferSource(); noise.buffer = buf;
+    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 1.1;
+    const ng = ac.createGain(); ng.gain.value = 0.5;
+    noise.connect(bp); bp.connect(ng); ng.connect(ac.destination);
+    noise.start(t);
+    /* vintage electronic beep under the click */
     const o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'square'; o.frequency.value = freq;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.08, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + (dur || 0.09));
+    o.type = 'square'; o.frequency.value = freq * 0.72;
+    const d = dur || 0.09;
+    g.gain.setValueAtTime(0.0001, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.045, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     o.connect(g); g.connect(ac.destination);
-    o.start(t); o.stop(t + (dur || 0.09) + 0.02);
+    o.start(t + 0.004); o.stop(t + d + 0.02);
   }catch(e){}
 }
+
 function actressLockKey(k){
   const rowFreq = {'7':1209,'8':1336,'9':1477,'4':1209,'5':1336,'6':1477,'1':1209,'2':1336,'3':1477,'0':1336};
   if(k === 'del'){ actressLockBeep(697, 0.09); actressLockPin = actressLockPin.slice(0, -1); }
