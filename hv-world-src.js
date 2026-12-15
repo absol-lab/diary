@@ -162,6 +162,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   (function ownCameraControls() {
     var pts = {}, pinching = false, pinchLock = false;
     var startDist = 0, startRadius = 0, lastCenter = null, lastOne = null;
+    var lastPtrAt = 0; // v5.77 stale-pointer guard
     function mode() { return typeof camMode === "undefined" ? "free" : camMode; }
     function editing() { return typeof editMode !== "undefined" && editMode; }
     function center() {
@@ -185,10 +186,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     canvas.addEventListener("pointerdown", function (e) {
       if (mode() === "surveil" || editing()) return;
-      if (e.isPrimary && !pinchLock) {
-        pts = {}; pinching = false; startDist = 0;
+      // v5.77: iOS can swallow a pointerup (system gesture,
+      // notification, app switch). A stale point left in pts
+      // made the next touch form a phantom pinch with a huge
+      // spacing jump -- radius slammed to a clamp and the axis
+      // flew off. A primary touch after a quiet gap, or with
+      // no live pinch, always starts a clean gesture.
+      if (e.isPrimary && (!pinchLock ||
+          performance.now() - lastPtrAt > 1200)) {
+        pts = {}; pinching = false; pinchLock = false; startDist = 0;
         lastCenter = null; lastOne = null;
       }
+      lastPtrAt = performance.now();
       try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       pts[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (Object.keys(pts).length === 2 && !pinching) {
@@ -204,6 +213,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     canvas.addEventListener("pointermove", function (e) {
       if (mode() === "surveil" || editing()) return;
       if (!pts[e.pointerId]) return;
+      lastPtrAt = performance.now();
       pts[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (!pinching) {
         if (pinchLock) { e.preventDefault(); return; }
@@ -211,8 +221,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           var dx = e.clientX - lastOne.x, dy = e.clientY - lastOne.y;
           lastOne.x = e.clientX; lastOne.y = e.clientY;
           // a single coalesced/stale jump must not fling the view
-          dx = Math.max(-160, Math.min(160, dx));
-          dy = Math.max(-160, Math.min(160, dy));
+          dx = Math.max(-56, Math.min(56, dx));
+          dy = Math.max(-56, Math.min(56, dy));
           camera.alpha -= dx / 700;
           camera.beta = Math.max(0.18, Math.min(1.25,
             camera.beta - dy / 700));
@@ -227,22 +237,34 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         startDist = d; startRadius = camera.radius;
         lastCenter = center(); return;
       }
+      // v5.77: incremental zoom. The old absolute formula
+      // (startRadius*startDist/d) plus a per-event 1.25x cap
+      // still slammed: iOS fires many moves per gesture, each
+      // allowed another 25%, so a small pinch raced the radius
+      // to the 3m/40m clamp and the view jumped between a
+      // close-up and the whole site (Shoma's video). Now each
+      // move applies only the spacing change since the last
+      // move, capped at 4% -- radius can only follow fingers.
       if (d > 10 && startDist > 10) {
-        var want = clampR(startRadius * startDist / d);
-        // cap the per-move zoom step so one stale coordinate
-        // cannot slam the radius to a clamp
-        want = Math.max(camera.radius * 0.8,
-          Math.min(camera.radius * 1.25, want));
-        camera.radius = clampR(want);
+        var ratio = Math.max(0.96, Math.min(1.04, startDist / d));
+        camera.radius = clampR(camera.radius * ratio);
       }
+      var distChanged = startDist > 10 &&
+        Math.abs(d - startDist) / startDist > 0.012;
+      startDist = d; startRadius = camera.radius;
       // two-finger centre movement pans the target (free/doll
       // only; person target is the person). Fingers right =
       // target right on screen, fingers down = target back
       // toward the camera, 1:1 at target depth (v5.20 signs).
       var c = center();
-      if (c && lastCenter && (mode() === "free" || mode() === "doll")) {
-        var dcx = Math.max(-80, Math.min(80, c.x - lastCenter.x));
-        var dcy = Math.max(-80, Math.min(80, c.y - lastCenter.y));
+      // v5.77: while the fingers are spreading/closing, centre
+      // movement is mostly the pinch itself; panning then moved
+      // the orbit axis mid-zoom ("a strange axis appeared").
+      // Pan only when spacing is stable.
+      if (c && lastCenter && !distChanged &&
+          (mode() === "free" || mode() === "doll")) {
+        var dcx = Math.max(-24, Math.min(24, c.x - lastCenter.x));
+        var dcy = Math.max(-24, Math.min(24, c.y - lastCenter.y));
         if (dcx || dcy) {
           var fx = camera.target.x -
                 camera.radius * Math.sin(camera.beta) * Math.cos(camera.alpha);
@@ -264,6 +286,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       killInertia();
     }, true);
     function end(e) {
+      lastPtrAt = performance.now();
       if (!pts[e.pointerId]) return;
       delete pts[e.pointerId];
       if (Object.keys(pts).length < 2) {
@@ -278,6 +301,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     canvas.addEventListener("pointercancel", end, true);
     window.addEventListener("pointerup", end, true);
     window.addEventListener("pointercancel", end, true);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) return;
+      pts = {}; pinching = false; pinchLock = false;
+      startDist = 0; lastCenter = null; lastOne = null;
+      killInertia();
+    });
     window.addEventListener("blur", function () {
       pts = {}; pinching = false; pinchLock = false;
       startDist = 0; lastCenter = null; lastOne = null;
@@ -449,7 +478,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // lights) washed contact shadows out entirely. Darkness 0, tighter
   // blur, fixed ortho box over the site, less fill, stronger spots.
   shadows.darkness = 0;
-  shadows.getShadowMap().refreshRate = 3; // v5.75 lightweight
+  shadows.getShadowMap().refreshRate = 1; // v5.77: stale shadow maps shimmered/blinked on walls+floor
   sun.autoUpdateExtends = false;
   sun.orthoLeft = -17; sun.orthoRight = 17;
   sun.orthoTop = 17; sun.orthoBottom = -17;
@@ -480,7 +509,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     g.filteringQuality = ShadowGenerator.QUALITY_MEDIUM;
     g.bias = 0.0004; g.normalBias = 0.02;
     g.darkness = 0;
-    g.getShadowMap().refreshRate = 3; // v5.75 lightweight
+    g.getShadowMap().refreshRate = 1; // v5.77 flicker fix
     shadowCasters.forEach(function (m) { g.addShadowCaster(m); });
     shadowGens.push(g);
     return g;
@@ -551,7 +580,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // (PCSS) over twelve maps was far too heavy in verification
     // and would hitch on the phone. Softness comes from the
     // wide cone, low exponent, darkness floor and ambient fill.
-    gen.getShadowMap().refreshRate = 4; // v5.75 lightweight
+    gen.getShadowMap().refreshRate = 2; // v5.77 flicker fix
     return { room: d[0], rect: [d[1], d[2], d[3], d[4]], cx: cx, cz: cz,
       ceilY: d[5], bulbY: bulbY, scale: d[6], watts: d[8],
       radius: diag / 2 + 1.6, light: light, gen: gen, root: null };
@@ -611,7 +640,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   bonfirePoint.specular = new Color3(0, 0, 0);
   bonfirePoint.range = 19; bonfirePoint.intensity = bonfireBaseIntensity;
   bonfirePoint.shadowMinZ = 0.25; bonfirePoint.shadowMaxZ = 19;
-  makeSpotShadow(bonfirePoint, 512);
+  var bonfireGen = makeSpotShadow(bonfirePoint, 512);
+  // v5.77 (Shoma: no shadow from the fire): the generator
+  // existed, but the shared darkness floor + normalBias washed
+  // it out against sun/hemi fill. Fire shadows are the main
+  // modelling light at the camp, so they stay deep and tight.
+  bonfireGen.bias = 0.0002; bonfireGen.normalBias = 0.008;
   function applyLightAdjust() {
     function tint(base) {
       var cool = [0.7, 0.84, 1], warm = [1, 0.6, 0.36], t = lightTemp;
@@ -636,7 +670,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // even at maximum shadow strength; the slider lightens
     // from there, capped so shadows never vanish entirely.
     var dk = 0.24 + (1 - shadowStrength) * 0.42;
-    shadowGens.forEach(function (g) { g.darkness = dk; });
+    shadowGens.forEach(function (g) {
+      // fire shadow keeps its contrast (see bonfireGen)
+      g.darkness = g.getLight().name === "bonfirePoint" ? dk * 0.3 : dk;
+    });
   }
   applyLightAdjust();
   var pendantMats = []; // bulb glass + shade interior, glow when on
@@ -923,8 +960,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   MAT.glass.specularColor = new Color3(0.9, 0.95, 1);
   MAT.glass.specularPower = 96;
   MAT.glass.reflectionFresnelParameters = new FresnelParameters();
-  MAT.glass.reflectionFresnelParameters.bias = 0.08;
-  MAT.glass.reflectionFresnelParameters.power = 2;
+  MAT.glass.reflectionFresnelParameters.bias = 0.18; // v5.77: 0.32 made glass a black board
+  MAT.glass.reflectionFresnelParameters.power = 1.6;
   // Real photo textures (embedded): Poly Haven CC0 "old_wooden_floor_02" floor (v4.91), and
   // ambientCG "Bricks094" walls (ambientcg.com/a/Bricks094, CC0).
   // Source tile is ca. 1.8m x 0.9m and repeats seamlessly; embedded
@@ -2289,33 +2326,46 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           axis: axis, dir: dir, glass: !!s.glass, group: group,
           bld: opt.bld || "main" });
         if (s.glass) {
-          // Real-scale window framing: mullions every ~1.2m and a
-          // transom at 1.55m, so a wide opening still reads against
-          // the 1.86m person instead of one giant sheet of glass.
-          // Bars ghost together with their wall (same extWalls rule).
-          var frameBase = mat("winFrame", 0.23, 0.19, 0.15);
-          var nPane = Math.max(1, Math.round(len / 1.2));
-          for (var fi = 0; fi <= nPane; fi++) {
-            var fa = s.a + len * fi / nPane;
+          // v5.77 window rebuild (Shoma: pick up real material
+          // and do it properly): frame in real dark-wood photo
+          // texture (Poly Haven CC0 "dark_wood", already embedded
+          // for the piano -- no new payload), full perimeter
+          // frame + mullions + transom + a sill ledge, at real
+          // sash depth. Frame entries are glass:false so they
+          // stay OPAQUE -- before, they were registered as glass
+          // and rendered at glass alpha, which is why the frames
+          // looked like faint ghosts. They still ghost with
+          // their wall when it blocks the view.
+          var frameBase = mat("winFrame", 0.92, 0.85, 0.78);
+          frameBase.diffuseTexture = photoTex(DARK_WOOD_TEX, 1, 1);
+          frameBase.specularColor = new Color3(0.32, 0.28, 0.24);
+          frameBase.specularPower = 48;
+          function winBar(along, vert, wAlong, hVert, depth) {
             var fm = frameBase.clone("winFrameMat" + (++seq));
+            if (fm.diffuseTexture) fm.diffuseTexture = fm.diffuseTexture.clone();
             var fmesh = axis === "x"
-              ? box(group, "winBar", 0.06, h, 0.09, fa, y + s.lo + h / 2, fixed, fm)
-              : box(group, "winBar", 0.09, h, 0.06, fixed, y + s.lo + h / 2, fa, fm);
+              ? box(group, "winBar", wAlong, hVert, depth, along, vert, fixed, fm)
+              : box(group, "winBar", depth, hVert, wAlong, fixed, vert, along, fm);
             fmesh.metadata = { noReflect: true };
             addCaster(fmesh); fmesh.freezeWorldMatrix();
             extWalls.push({ mesh: fmesh, material: fm, side: side, plane: plane,
-              axis: axis, dir: dir, glass: true, group: group, bld: opt.bld || "main" });
+              axis: axis, dir: dir, glass: false, frame: true, group: group,
+              bld: opt.bld || "main" });
           }
-          if (s.lo < 1.55 && s.hi > 1.55) {
-            var tm = frameBase.clone("winFrameMat" + (++seq));
-            var tmesh = axis === "x"
-              ? box(group, "winBar", len, 0.06, 0.09, mid, y + 1.55, fixed, tm)
-              : box(group, "winBar", 0.09, 0.06, len, fixed, y + 1.55, mid, tm);
-            tmesh.metadata = { noReflect: true };
-            addCaster(tmesh); tmesh.freezeWorldMatrix();
-            extWalls.push({ mesh: tmesh, material: tm, side: side, plane: plane,
-              axis: axis, dir: dir, glass: true, group: group, bld: opt.bld || "main" });
-          }
+          var cy = y + s.lo + h / 2;
+          // perimeter frame (head, sill board, jambs)
+          winBar(mid, y + s.hi - 0.035, len, 0.07, 0.14);
+          winBar(mid, y + s.lo + 0.035, len, 0.07, 0.14);
+          winBar(s.a + 0.035, cy, 0.07, h, 0.14);
+          winBar(s.b - 0.035, cy, 0.07, h, 0.14);
+          // sill ledge projecting from the wall face
+          winBar(mid, y + s.lo - 0.015, len + 0.12, 0.045, 0.24);
+          // mullions every ~1.2m + transom at 1.55m
+          var nPane = Math.max(1, Math.round(len / 1.2));
+          for (var fi = 1; fi < nPane; fi++)
+            winBar(s.a + len * fi / nPane, cy, 0.055, h - 0.1, 0.1);
+          if (s.lo < 1.55 && s.hi > 1.55)
+            winBar(mid, y + 1.55, len - 0.1, 0.055, 0.1);
         }
       }
       if (!s.glass) { setBrickUV(mesh, axis, s.a, len, s.lo, h);
@@ -2401,14 +2451,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       { bld: r[6], mat: r[7] ? MAT[r[7]] : null, h: r[8] || (r[5] ? WALL_H : 2.55) });
   });
   // v5.08 floor-plan decisions (the decidable undecided points):
-  // atelier ceiling 3.6m with exposed beams (north window stays
+  // atelier ceiling 3.6m, no beams (north window stays
   // the main daylight), secret-room entrance is a sliding
   // bookshelf door on the living-room side. 2F use stays undecided.
-  (function atelierBeams() {
-    for (var bz = 4.2; bz <= 14.01; bz += 1.96)
-      fbox("atelierBeam", 6.0, 0.18, 0.14, 19, 3.48, bz, MAT.woodDark);
-    fbox("atelierRidge", 0.16, 0.2, 12.0, 19, 3.56, 9, MAT.woodDark);
-  })();
+  // v5.77 (Shoma): no ceiling beams over the atelier.
   var secretDoor = { node: null, open: 0, x: 5.38, z: 8.0,
     collider: boxC("secretDoor", 5.38, 8.0, 0.14, 0.49, 0, 2.12, 0) };
   colliderCache = null;
@@ -2618,89 +2664,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     ashDisc("campGravel", 5.4, 0.02, ashM, 1.7);
     ashDisc("campAshPit", 2.5, 0.035, charM, 4.2);
-    for (var si = 0; si < 14; si++) {
-      var sa = si * Math.PI * 2 / 14 + (Math.random() - 0.5) * 0.16;
-      var sr = 0.82 + (Math.random() - 0.5) * 0.14;
-      var stone = MeshBuilder.CreateSphere("campStone" + (++seq),
-        { diameter: 0.24 + Math.random() * 0.18, segments: 7 }, scene);
-      stone.scaling.set(0.9 + Math.random() * 0.55,
-        0.45 + Math.random() * 0.35, 0.75 + Math.random() * 0.45);
-      stone.rotation.set((Math.random() - 0.5) * 0.4,
-        Math.random() * Math.PI * 2, (Math.random() - 0.5) * 0.4);
-      stone.position.set(OX - (CAMP.cx + Math.cos(sa) * sr),
-        0.07 + Math.random() * 0.06,
-        CAMP.cz + Math.sin(sa) * sr - OZ);
-      stone.material = stoneM; stone.isPickable = false;
-      stone.receiveShadows = true;
-      stone.metadata = { mergeStatic: true, mergeKeep: true };
-      groups["1F"].push(stone); addCaster(stone);
-      stone.freezeWorldMatrix();
-    }
-    for (var li = 0; li < 7; li++) {
-      var la = Math.random() * Math.PI * 2;
-      var log = fbox("campLog", 0.75 + Math.random() * 0.5,
-        0.1 + Math.random() * 0.07, 0.11 + Math.random() * 0.08,
-        CAMP.cx + (Math.random() - 0.5) * 0.3,
-        0.1 + Math.random() * 0.22,
-        CAMP.cz + (Math.random() - 0.5) * 0.3,
-        Math.random() < 0.5 ? charM : logM,
-        Math.atan2(-Math.cos(la), Math.sin(la)));
-      log.unfreezeWorldMatrix();
-      log.rotation.z = (Math.random() - 0.5) * 0.45;
-      log.freezeWorldMatrix();
-    }
-    var emberM = mat("campEmber", 0.45, 0.12, 0.03);
-    emberM.emissiveColor = new Color3(1.0, 0.32, 0.05);
-    for (var ei = 0; ei < 12; ei++) {
-      var ea = ei * 2.39996, er = 0.12 + (ei % 4) * 0.1;
-      var ember = MeshBuilder.CreateSphere("campEmber" + (++seq),
-        { diameter: 0.09 + (ei % 3) * 0.025, segments: 7 }, scene);
-      ember.position.set(OX - (CAMP.cx + Math.cos(ea) * er),
-        0.1 + (ei % 3) * 0.035, CAMP.cz + Math.sin(ea) * er - OZ);
-      ember.material = emberM; ember.isPickable = false;
-      ember.metadata = { mergeStatic: true, mergeKeep: true };
-      groups["1F"].push(ember); ember.freezeWorldMatrix();
-    }
-    var flameOuterM = mat("campFlameOuter", 0.95, 0.36, 0.05);
-    flameOuterM.emissiveColor = new Color3(1.0, 0.34, 0.04);
-    flameOuterM.alpha = 0.86;
-    flameOuterM.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
-    flameOuterM.disableDepthWrite = true;
-    var flameInnerM = mat("campFlameInner", 1.0, 0.72, 0.18);
-    flameInnerM.emissiveColor = new Color3(1.0, 0.68, 0.14);
-    flameInnerM.alpha = 0.92;
-    flameInnerM.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
-    flameInnerM.disableDepthWrite = true;
-    [[0, 0, 0.62, 1.25, flameOuterM], [0.16, 0.08, 0.42, 0.92, flameOuterM],
-     [-0.15, 0.1, 0.4, 0.86, flameOuterM], [0.05, -0.16, 0.38, 0.8, flameOuterM],
-     [0, 0, 0.34, 0.82, flameInnerM]].forEach(function (fd, fi) {
-      var flame = MeshBuilder.CreateCylinder("campFlame" + (++seq),
-        { height: fd[3], diameterTop: 0.02, diameterBottom: fd[2],
-          tessellation: 9 }, scene);
-      flame.position.set(OX - (CAMP.cx + fd[0]), 0.16 + fd[3] / 2,
-        CAMP.cz + fd[1] - OZ);
-      flame.material = fd[4]; flame.isPickable = false;
-      flame.metadata = { neverGhost: true, noReflect: true };
-      groups["1F"].push(flame);
-      campFlames.push({ mesh: flame, baseY: flame.position.y,
-        baseH: fd[3], phase: fi * 1.7 });
-    });
-    // 10 wooden chairs, radial around the fire, facing the centre
-    CAMP_CHAIRS.forEach(function (c) {
-      var fx = Math.cos(c.dir), fz = Math.sin(c.dir);
-      var rx = -fz, rz = fx;
-      var ry = Math.atan2(-fx, fz);
-      fbox("campChairSeat", 0.47, 0.055, 0.45, c.x, 0.45, c.z,
-        MAT.woodMid, ry);
-      fbox("campChairBack", 0.47, 0.58, 0.055,
-        c.x - fx * 0.235, 0.74, c.z - fz * 0.235, MAT.woodDark, ry);
-      [[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]]
-        .forEach(function (o) {
-          fbox("campChairLeg", 0.045, 0.45, 0.045,
-            c.x + rx * o[0] + fx * o[1], 0.225,
-            c.z + rz * o[0] + fz * o[1], MAT.woodDark, ry);
-        });
-    });
+    // v5.77 (Shoma): primitive stones/logs/flame-cones/chairs
+    // removed. The fire pit and the ten chairs are real models
+    // (Poly Haven CC0 stone_fire_pit / painted_wooden_chair_01+02)
+    // and the flame is a real fire photograph (CGHEVEN CC0),
+    // all placed by loadProps from hv-props4-b64.js.
   })();
   // red corridor lining: red panels on both long sides + ends, with
   // gaps at the doors, black skirting. The rooms behind stay normal.
@@ -3271,7 +3239,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // v4.95 lightweight: the house has ~2x the meshes of the box
     // room, and five reflection targets re-render the scene; glass
     // reflections update every 8th frame, the mirror every 4th
-    tex.refreshRate = tex.name === "wallMirror" ? 10 : 20; // v5.75 lightweight
+    tex.refreshRate = 1; // v5.77: lagged reflections felt wrong (Shoma); targets are 96-128px with trimmed lists
+    tex.clearColor = new Color4(0.34, 0.48, 0.64, 1); // never a black board
     reflectionTextures.push(tex);
     return tex;
   }
@@ -3289,7 +3258,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // periodic refresh as they move); far rooms are invisible in it
     var centres = { wallMirror: [11, 6.68, 8.5], glassNorth: [7.5, 2, 9],
       glassSouth: [7.5, 15, 9], glassWest: [2, 8.5, 9],
-      glassEast: [22, 9, 9] };
+      glassEast: [22, 9, 9], puddle: [15, 12, 22] };
     reflectionTextures.forEach(function (tex) {
       var c = centres[tex.name];
       if (!c) { tex.renderList = base; return; }
@@ -3302,8 +3271,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   }
   // Large framed mirror on the north wall, between the two windows.
-  var mirrorTex = registerReflection(new MirrorTexture("wallMirror", 160, scene, true));
-  mirrorTex.mirrorPlane = new Plane(0, 0, -1, -(6.6 - OZ + 0.13)); // living north wall
+  var mirrorTex = registerReflection(new MirrorTexture("wallMirror", 128, scene, true));
+  // v5.77 reflection root fix: mirror plane d must satisfy
+  // n.p + d = 0 at the surface point (d = -n.p). The north and
+  // east glass planes (and this mirror) had the sign flipped,
+  // putting the reflection plane on the opposite side of the
+  // site -- the reflection was clipped away / sampled from
+  // nowhere, so windows showed no reflection at all.
+  function mirrorPlaneThrough(nx, ny, nz, px, py, pz) {
+    return new Plane(nx, ny, nz, -(nx * px + ny * py + nz * pz));
+  }
+  mirrorTex.mirrorPlane = mirrorPlaneThrough(0, 0, -1, 0, 0, 6.6 - OZ + 0.13);
   var mirrorMat = mat("mirror", 0.08, 0.1, 0.12);
   mirrorMat.reflectionTexture = mirrorTex;
   mirrorMat.specularColor = new Color3(1, 1, 1); mirrorMat.specularPower = 128;
@@ -3329,16 +3307,43 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     W: registerReflection(new MirrorTexture("glassWest", 96, scene, true)),
     E: registerReflection(new MirrorTexture("glassEast", 96, scene, true))
   };
-  glassReflection.N.mirrorPlane = new Plane(0, 0, -1, -(2 - OZ));
-  glassReflection.S.mirrorPlane = new Plane(0, 0, 1, -(15 - OZ));
-  glassReflection.W.mirrorPlane = new Plane(1, 0, 0, -(OX - 2));
-  glassReflection.E.mirrorPlane = new Plane(-1, 0, 0, -(OX - 22));
+  glassReflection.N.mirrorPlane = mirrorPlaneThrough(0, 0, -1, 0, 0, 2 - OZ);
+  glassReflection.S.mirrorPlane = mirrorPlaneThrough(0, 0, 1, 0, 0, 15 - OZ);
+  glassReflection.W.mirrorPlane = mirrorPlaneThrough(1, 0, 0, OX - 2, 0, 0);
+  glassReflection.E.mirrorPlane = mirrorPlaneThrough(-1, 0, 0, OX - 22, 0, 0);
   extWalls.forEach(function (w) {
     if (!w.glass) return;
     w.material.reflectionTexture = glassReflection[w.side];
     w.mesh.metadata = { noReflect: true };
   });
   MAT.glass.reflectionTexture = mirrorTex; // edit-mode window units
+  // v5.77 glass reflection root fix (Shoma video: black board,
+  // sudden brightening): a planar reflection only keeps the
+  // side its clip plane faces. The planes faced the interior,
+  // so from the dollhouse/outside view the reflection target
+  // was clipped to its clear colour -- black. Flip each side's
+  // plane to face the camera's side every frame (cheap: four
+  // plane writes), so glass reflects the room from inside and
+  // the yard/sky from outside.
+  var glassPlanes = {
+    N: { tex: glassReflection.N, axis: "z", at: 2 - OZ, sgn: -1 },
+    S: { tex: glassReflection.S, axis: "z", at: 15 - OZ, sgn: 1 },
+    W: { tex: glassReflection.W, axis: "x", at: OX - 2, sgn: 1 },
+    E: { tex: glassReflection.E, axis: "x", at: OX - 22, sgn: -1 }
+  };
+  function updateGlassReflectionPlanes() {
+    var cp = camera.position;
+    Object.keys(glassPlanes).forEach(function (k) {
+      var g = glassPlanes[k];
+      var coord = g.axis === "z" ? cp.z : cp.x;
+      // interior side is sgn*(coord-at) < 0; keep that side
+      var flip = g.sgn * (coord - g.at) > 0 ? -1 : 1;
+      var n = g.sgn * flip;
+      g.tex.mirrorPlane = g.axis === "z"
+        ? new Plane(0, 0, n, -n * g.at)
+        : new Plane(n, 0, 0, -n * g.at);
+    });
+  }
 
   /* ================= surroundings + floor diorama (v4.81) =================
      Shoma asked for the Sketchfab "Simple Things" diorama on the floor
@@ -4180,7 +4185,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var get = Promise.all([
       fetchPayload("hv-props-b64.js?v=562", "HV_PROPS_B64"),
       fetchPayload("hv-props2-b64.js?v=562", "HV_PROPS2_B64"),
-      fetchPayload("hv-props3-b64.js?v=562", "HV_PROPS3_B64")
+      fetchPayload("hv-props3-b64.js?v=562", "HV_PROPS3_B64"),
+      fetchPayload("hv-props4-b64.js?v=577", "HV_PROPS4_B64")
     ]).then(function (parts) {
       var all = {};
       parts.forEach(function (part) {
@@ -4326,6 +4332,64 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           propsState.leafyTiles = roots.length;
           surroundCount += propsState.leafyTiles;
         });
+      });
+      // v5.77 camp: real fire pit + chairs + flame photo
+      chain = chain.then(function () {
+        var jobs2 = [importOne(all.firepit).then(function (res) {
+          place(res, "prop-firepit", 1.9, CAMP.cx, CAMP.cz, 0.4, 0);
+        })];
+        [["campchair1", 0], ["campchair2", 1]].forEach(function (cj) {
+          jobs2.push(importOne(all[cj[0]]).then(function (res) {
+            var mine = CAMP_CHAIRS.filter(function (c) {
+              return c.index % 2 === cj[1];
+            });
+            var ryOf = function (c) {
+              return Math.atan2(-Math.cos(c.dir), Math.sin(c.dir));
+            };
+            var template = place(res, "prop-" + cj[0] + "-0", 0.55,
+              mine[0].x, mine[0].z, ryOf(mine[0]), 0);
+            var md = template.metadata;
+            mine.slice(1).forEach(function (c, i) {
+              var root = template.clone("prop-" + cj[0] + "-" + (i + 1), null);
+              var ry = ryOf(c);
+              root.rotation.y = ry;
+              var cos = Math.cos(ry), sin = Math.sin(ry);
+              root.position.set((OX - c.x) - (md.cx * cos + md.cz * sin),
+                -md.minY * md.sc,
+                (c.z - OZ) - (-md.cx * sin + md.cz * cos));
+              root.getChildMeshes().forEach(function (m) {
+                m.isPickable = false; m.receiveShadows = true;
+                groups["1F"].push(m); addCaster(m);
+                m.freezeWorldMatrix();
+              });
+            });
+          }));
+        });
+        return Promise.all(jobs2);
+      }).then(function () {
+        // flame: real fire photograph (CGHEVEN CC0) on three
+        // crossed planes, additive, flicker-driven like before
+        if (!all.flame) return;
+        var ftex = new Texture("data:image/png;base64," + all.flame, scene);
+        ftex.hasAlpha = true;
+        var fmat = new StandardMaterial("campFlamePhoto", scene);
+        fmat.diffuseTexture = ftex;
+        fmat.emissiveColor = new Color3(1, 0.85, 0.7);
+        fmat.disableLighting = true;
+        fmat.alphaMode = 1; // ALPHA_ADD
+        fmat.backFaceCulling = false;
+        fmat.disableDepthWrite = true;
+        for (var fi = 0; fi < 3; fi++) {
+          var fp = MeshBuilder.CreatePlane("campFlamePhoto" + fi,
+            { width: 1.05, height: 1.25 }, scene);
+          fp.position.set(OX - CAMP.cx, 0.72, CAMP.cz - OZ);
+          fp.rotation.y = fi * Math.PI / 3;
+          fp.material = fmat; fp.isPickable = false;
+          fp.metadata = { neverGhost: true, noReflect: true };
+          groups["1F"].push(fp);
+          campFlames.push({ mesh: fp, baseY: 0.72, baseH: 1.25,
+            phase: fi * 1.7 });
+        }
       });
       return chain;
     }).then(function () { refreshReflectionLists(); })
@@ -5796,7 +5860,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var person3Root = new TransformNode("person3", scene);
   var person3 = {
     x: CAMP_CHAIRS[0].x, z: CAMP_CHAIRS[0].z, dir: CAMP_CHAIRS[0].dir,
-    mode: "idle", modeUntil: performance.now() + 9000, goal: null, path: [],
+    mode: "idle", modeUntil: performance.now() + 1200, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.72, blend: 0,
     _camp: true, _campChair: 0, _campSit: true, _campPending: null,
     _rootY: -0.34
@@ -5912,7 +5976,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (distGoal < (p.path.length ? 0.22 : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
-          p.modeUntil = now + 9000 + Math.random() * 14000; // dig a while
+          p.modeUntil = now + 3000 + Math.random() * 6000; // v5.77 keep moving
         }
       }
     }
@@ -5961,7 +6025,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var person4Root = new TransformNode("person4", scene);
   var person4 = {
     x: CAMP_CHAIRS[3].x, z: CAMP_CHAIRS[3].z, dir: CAMP_CHAIRS[3].dir,
-    mode: "idle", modeUntil: performance.now() + 16000, goal: null, path: [],
+    mode: "idle", modeUntil: performance.now() + 3000, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.85, blend: 0,
     digBlend: 0, digUntil: 0,
     _camp: true, _campChair: 3, _campSit: true, _campPending: null,
@@ -6052,7 +6116,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (distGoal < (p.path.length ? 0.22 : 0.45)) {
         if (!advanceWaypoint(p)) {
         p.goal = null; p.mode = "idle"; p.speedGoal = 0;
-        p.modeUntil = now + 4000 + Math.pow(Math.random(), 1.3) * 11000;
+        p.modeUntil = now + 2500 + Math.pow(Math.random(), 1.3) * 5500; // v5.77
         // sometimes dig while standing (shovel transplanted from c2)
         p.digUntil = Math.random() < 0.45 ? now + 6000 + Math.random() * 9000 : 0;
         if (p.digUntil > p.modeUntil) p.modeUntil = p.digUntil + 800;
@@ -6113,7 +6177,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var person5Root = new TransformNode("person5", scene);
   var person5 = {
     x: CAMP_CHAIRS[6].x, z: CAMP_CHAIRS[6].z, dir: CAMP_CHAIRS[6].dir,
-    mode: "idle", modeUntil: performance.now() + 23000, goal: null, path: [],
+    mode: "idle", modeUntil: performance.now() + 5000, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.85, blend: 0,
     digBlend: 0, digUntil: 0, phase: 0,
     poseName: null, poseW: 0, guardW: 0,
@@ -6339,7 +6403,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           "Guitar", "Charleston", "Dancing", "Idle"]
           .filter(function (n) { return clone.clips[n]; });
         clone._cur = clone.clip; clone._prev = null;
-        clone._until = now + 6000 + ci * 7000 + Math.random() * 8000;
+        clone._until = now + 1500 + ci * 2200 + Math.random() * 2500; // v5.77 roam at once
         clone._fade = 1;
         clone._baseRotY = clone.root ? clone.root.rotation.y : 0;
         clone._rotY = clone._baseRotY; clone._rotTarget = clone._rotY;
@@ -6353,7 +6417,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       clone.dropUntil = 0;
       var walking = clone.mode === "walk" || clone.mode === "turn";
       if (!walking && now >= clone._until) {
-        if (Math.random() < 0.62) {
+        if (Math.random() < 0.86) { // v5.77 mostly walk
           setPath(clone, pickDest(clone));
           walking = true;
         } else {
@@ -6370,8 +6434,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               g.from + Math.random() * (g.to - g.from) * 0.4, g.to);
           }
           var rest = clone._cur === "Idle" || clone._cur === "FoldArms";
-          clone._until = now + (rest ? 5000 + Math.random() * 9000
-            : 10000 + Math.random() * 20000);
+          clone._until = now + (rest ? 3000 + Math.random() * 5000
+            : 6000 + Math.random() * 9000); // v5.77
           if (rest)
             clone._rotTarget = clone._baseRotY +
               (Math.random() - 0.5) * 1.5;
@@ -6415,7 +6479,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
                   g2.from + Math.random() * (g2.to - g2.from) * 0.4,
                   g2.to);
               }
-              clone._until = now + 9000 + Math.random() * 16000;
+              clone._until = now + 4000 + Math.random() * 8000; // v5.77
               clone._baseRotY = Math.atan2(-Math.cos(clone.dir),
                 Math.sin(clone.dir));
               clone._rotTarget = clone._baseRotY;
@@ -6901,7 +6965,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (distGoal < (p.path.length ? 0.22 : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
-          p.modeUntil = now + 4000 + Math.pow(Math.random(), 1.3) * 11000;
+          p.modeUntil = now + 2500 + Math.pow(Math.random(), 1.3) * 5500; // v5.77
           p.digUntil = Math.random() < 0.45 ? now + 6000 + Math.random() * 9000 : 0;
           if (p.digUntil > p.modeUntil) p.modeUntil = p.digUntil + 800;
         }
@@ -7777,7 +7841,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        life time      -- needs, odor, dust at LIFE_RATE x real time
      LIFE_RATE is the single adjustable constant for life time. */
   var LIFE_RATE = 20;
-  var PHYS_DT_MAX = 0.05;
+  var PHYS_DT_MAX = 0.1; // v5.77: at low fps the 0.05 cap ran people at quarter speed
   var ABSENCE_CAP_REAL_SEC = 12 * 3600;
   var LIFE_YEN_PER_KWH = 31;
   var LIFE_NEED_KEYS = ["hunger", "thirst", "bladder", "sleepy", "boredom"];
@@ -8299,7 +8363,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       });
       var chosen = free[Math.floor(Math.random() * free.length)] ||
         CAMP_CHAIRS[p._campChair || 0];
-      campSitAt(key, chosen.index, now, 14000 + Math.random() * 18000);
+      campSitAt(key, chosen.index, now, 7000 + Math.random() * 9000); // v5.77
       needs.boredom = Math.max(0, needs.boredom - 12);
       return;
     }
@@ -8429,12 +8493,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }
         if (key === "person4") {
           p.mode = "idle"; p.goal = null;
-          p.digUntil = now + 9000 + Math.random() * 7000;
+          p.digUntil = now + 4500 + Math.random() * 4000; // v5.77
           p.modeUntil = p.digUntil + 800; return;
         }
         // person3 digs by default while standing; stay and dig
         p.mode = "idle"; p.goal = null;
-        p.modeUntil = now + 10000 + Math.random() * 8000; return;
+        p.modeUntil = now + 4500 + Math.random() * 4000; return; // v5.77
       }
       lifeStartActivity(key, best.kind, now);
       return;
@@ -9317,6 +9381,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var puddleM = alphaMat("physPuddle", 0.4, 0.52, 0.62, 0.55);
     puddleM.specularColor = new Color3(0.9, 0.95, 1);
     puddleM.specularPower = 128;
+    // v5.77 (Shoma): puddles had NO reflection at all, only a
+    // specular highlight. One shared 128px planar reflection
+    // for every puddle (same water level), fresnel-weighted so
+    // it reads at grazing angles like real water.
+    var puddleTex = registerReflection(
+      new MirrorTexture("puddle", 128, scene, true));
+    puddleTex.mirrorPlane = new Plane(0, -1, 0, 0.012);
+    puddleM.reflectionTexture = puddleTex;
+    puddleM.reflectionFresnelParameters = new FresnelParameters();
+    puddleM.reflectionFresnelParameters.bias = 0.45;
+    puddleM.reflectionFresnelParameters.power = 1.5;
     var puddles = [[7, 16.4, 1.6], [18, 16.3, 2.0], [26, 13.8, 1.4],
       [14.6, 5, 1.2], [24.5, 17.2, 1.1], [4.5, 16.9, 0.9]
     ].map(function (pd) {
@@ -10838,7 +10913,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var sides = {};
     extWalls.forEach(function (w) {
       var coord = w.axis === "x" ? cam.z : cam.x;
-      var beyond = w.dir > 0 ? coord > w.plane : coord < w.plane;
+      // v5.77 flicker root fix: ghost state had no hysteresis,
+      // so a camera hovering near a wall plane (or a person-mode
+      // target drifting) flipped alpha/depth-write/render group
+      // back and forth -- walls and the floor under them
+      // blinked. Require crossing the plane by a margin, and
+      // crossing back by the same margin, before flipping.
+      var signed = w.dir * (coord - w.plane);
+      var beyond = signed > (w.ghost ? -0.4 : 0.4);
       var visible = floorMode === "both" || floorMode === w.group;
       var ghost = wallMode === "auto" && camMode !== "surveil" &&
         (!camInsideAny || camAbove) &&
@@ -10869,9 +10951,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (wallMode === "auto" && camMode !== "surveil" && visible) {
         if (!insideRect(rect) || camAbove) {
           var cxr = (rect[0] + rect[2]) / 2, czr = (rect[1] + rect[3]) / 2;
-          ghost = w.axis === "x"
-            ? (camPlanZ - czr) * (w.fixed - czr) > 0
-            : (camPlanX - cxr) * (w.fixed - cxr) > 0;
+          // v5.77 hysteresis (see extWalls): near the building
+          // centre line the camera-side half must not swap-flip
+          var dAxis = w.axis === "x" ? camPlanZ - czr : camPlanX - cxr;
+          var wSide = w.axis === "x" ? w.fixed - czr : w.fixed - cxr;
+          ghost = dAxis * wSide > 0 &&
+            Math.abs(dAxis) > (w.ghost ? 0.05 : 0.5);
         } else {
           // inside: ghost only if the view line crosses this run
           if (w.axis === "x") {
@@ -11585,11 +11670,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     pl1.intensity = 0.9; pl1.range = 14; pl1.parent = root;
     var pl2 = new PointLight("phLight5F", new Vector3(0, 5.5, 0.5), scene);
     pl2.intensity = 1.1; pl2.range = 16; pl2.parent = root;
+    // v5.77: every light casts. These two were the only
+    // shadowless point lights; maps stay off while the annex
+    // is hidden so the house pays nothing for them.
+    planHouse.shadowGens = [pl1, pl2].map(function (pl) {
+      pl.shadowMinZ = 0.2; pl.shadowMaxZ = pl.range;
+      var g = makeSpotShadow(pl, 256);
+      g.getShadowMap().refreshRate = 0;
+      return g;
+    });
     root.setEnabled(false);
   })();
   function togglePlanHouse() {
     planHouse.active = !planHouse.active;
     if (planHouse.root) planHouse.root.setEnabled(planHouse.active);
+    (planHouse.shadowGens || []).forEach(function (g) {
+      g.getShadowMap().refreshRate = planHouse.active ? 2 : 0;
+    });
     if (planHouse.active) {
       planHouse.savedCam = { alpha: camera.alpha, beta: camera.beta,
         radius: camera.radius, tx: camera.target.x, ty: camera.target.y,
@@ -12667,12 +12764,119 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     applyReadingIK();
     resolveCollisions();
   });
+
+  /* v5.77 (Shoma): people continue where they were. Positions,
+     facing, destination, camp seat and activity are saved to
+     localStorage every 2s and on hide/close; on load everyone
+     is put back and resumes (walking re-routes to the same
+     destination, an activity restarts its walk). Previously
+     every open reset everybody to the campfire / house spots. */
+  var PEOPLE_SAVE_KEY = "hvPeople1";
+  var peopleSaveAt = 0;
+  function peopleSaveList() {
+    var list = [
+      { key: "person3", p: person3 }, { key: "person4", p: person4 },
+      { key: "person5", p: person5 }];
+    houseConstantines.forEach(function (c) {
+      list.push({ key: c.key, p: c });
+    });
+    return list;
+  }
+  function savePeople() {
+    try {
+      var out = { v: 1, at: Date.now(), people: {} };
+      peopleSaveList().forEach(function (e) {
+        var q = e.p;
+        if (!isFinite(q.x) || !isFinite(q.z)) return;
+        out.people[e.key] = {
+          x: +q.x.toFixed(2), z: +q.z.toFixed(2),
+          dir: +(q.dir || 0).toFixed(3),
+          mode: q.mode === "fight" ? "idle" : q.mode,
+          goal: q.finalGoal ? { x: +q.finalGoal.x.toFixed(2),
+            z: +q.finalGoal.z.toFixed(2) } : null,
+          campSit: !!q._campSit,
+          campChair: q._campChair == null ? null : q._campChair,
+          act: q._act ? q._act.kind : null
+        };
+      });
+      localStorage.setItem(PEOPLE_SAVE_KEY, JSON.stringify(out));
+    } catch (err) {}
+  }
+  function restorePeople() {
+    var raw = null;
+    try {
+      raw = JSON.parse(localStorage.getItem(PEOPLE_SAVE_KEY) || "null");
+    } catch (err) {}
+    if (!raw || raw.v !== 1 || !raw.people) return false;
+    var now = performance.now(), restored = 0;
+    peopleSaveList().forEach(function (e, i) {
+      var sv = raw.people[e.key], q = e.p;
+      if (!sv || !isFinite(sv.x) || !isFinite(sv.z)) return;
+      if (sv.x < NAV.x1 + 0.4 || sv.x > NAV.x2 - 0.4 ||
+          sv.z < NAV.z1 + 0.4 || sv.z > NAV.z2 - 0.4) return;
+      var spot = clearPoint(sv.x, sv.z, false)
+        ? { x: sv.x, z: sv.z } : nearestClearPoint(sv.x, sv.z, 2.6);
+      if (!spot) return;
+      q.x = spot.x; q.z = spot.z;
+      if (isFinite(sv.dir)) q.dir = sv.dir;
+      q.speedCur = 0; q.speedGoal = 0; q.goal = null; q.path = [];
+      q._groundY = groundYAt(q.x, q.z);
+      q._campSit = false; q._campPending = null;
+      if (sv.act && LIFE_ACT[sv.act] &&
+          (e.key === "person3" || e.key === "person4" ||
+           e.key === "person5")) {
+        lifeStartActivity(e.key, sv.act, now, true);
+      } else if (sv.campSit && sv.campChair != null &&
+          CAMP_CHAIRS[sv.campChair] &&
+          Math.hypot(q.x - CAMP_CHAIRS[sv.campChair].x,
+            q.z - CAMP_CHAIRS[sv.campChair].z) < 1.2) {
+        q._campChair = sv.campChair; q._campSit = true;
+        q._rootY = e.key === "person5" ? q._rootY : -0.34;
+        q.mode = "idle";
+        q.modeUntil = now + 6000 + i * 2500 + Math.random() * 5000;
+      } else if (sv.goal && isFinite(sv.goal.x) && isFinite(sv.goal.z) &&
+          Math.hypot(sv.goal.x - q.x, sv.goal.z - q.z) > 0.8) {
+        q.cruise = q.cruise || 0.85;
+        setPath(q, { x: sv.goal.x, z: sv.goal.z }, !!sv.act);
+      } else {
+        q.mode = "idle";
+        q.modeUntil = now + 1200 + i * 1800 + Math.random() * 2500;
+        if (q._until != null) q._until = q.modeUntil;
+      }
+      restored++;
+    });
+    if (restored) {
+      person3PlanToWorld(); person4PlanToWorld(); person5PlanToWorld();
+    }
+    return restored > 0;
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) savePeople();
+  });
+  window.addEventListener("pagehide", savePeople);
   engine.runRenderLoop(function () {
     var home = document.getElementById("view-home");
     if (document.hidden) return;
     if (home && !home.classList.contains("active")) return;
     var now = performance.now();
     var frameStart = now;
+    // v5.77: timers set at script load expired during the
+    // loading screen / before START, or had not started -- on
+    // the first live frame, anyone idle with nothing to do
+    // gets a short staggered start so everybody moves at once
+    // (restored walkers/activities are left alone).
+    if (!window.__hvRoamStarted) {
+      window.__hvRoamStarted = true;
+      peopleSaveList().forEach(function (e, i) {
+        var q = e.p;
+        if (q.mode === "idle" && !q._act && !q._campSit &&
+            !q.readPhase) {
+          q.modeUntil = now + 600 + i * 1400 + Math.random() * 1200;
+          if (q._until != null) q._until = q.modeUntil;
+        }
+      });
+    }
+    if (now - peopleSaveAt > 2000) { peopleSaveAt = now; savePeople(); }
     var dt = Math.min(PHYS_DT_MAX, (now - lastT) / 1000); lastT = now;
     // v5.00: dummy/person2 removed, not updated
     updateDoors(dt, now); // v5.13 before walkers move
@@ -12743,6 +12947,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       camera.target.z += (tz - camera.target.z) * k;
     }
     updateWalls();
+    updateGlassReflectionPlanes();
     if ((frameNo % 240) === 0) {
       var listSig = scene.meshes.length + "|" + allWalkers().map(
         function (q) { return Math.round(q.x) + "," + Math.round(q.z); }
@@ -12770,6 +12975,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     perfStats.totalUpdateMs += perfStats.updateMs;
     perfStats.totalRenderMs += perfStats.renderMs;
   });
+  restorePeople(); // v5.77: continue where they were
   resetCamHome(); // v5.15: startup always opens on the house
   resize();
   applyFloor();
