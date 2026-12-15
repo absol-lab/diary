@@ -104,7 +104,6 @@ function renderSettingsMain(){
     '<div class="groupcard">'+
       srow(SICON.sound, 'サウンド', 'BGM ' + Math.round(bgmVol * 100) + '%・SE ' + (soundOn ? Math.round(soundVol * 100) + '%' : 'オフ'), "openSettingsPanel('sound')")+
       srow(SICON.sound, 'BGM', bgmZoneVal(), "openSettingsPanel('bgm')")+
-      srow(SICON.sound, '光の調整（世界画面へ移動）', 'ホームの電球ボタン', "showView('home');setTimeout(function(){if(window.HVWorld)window.HVWorld.openLightPanel(true);},80)")+
     '</div>'+
     '<div class="groupcard">'+
       srow(SICON.db, 'データ', '', "openSettingsPanel('data')")+

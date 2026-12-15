@@ -125,10 +125,10 @@ body{ padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
 .win95-btn.on{ background:repeating-conic-gradient(#c8c8c8 0% 25%, #b4b4b4 0% 50%) 0 0/3px 3px; font-weight:700; }
 .win95-wide{ width:100%; margin-top:6px; padding:6px 8px; }
 /* light window stays small enough to see the world behind it */
-#hvLightPanel .win95-btn{ min-height:27px; padding:2px 6px; }
+#hvHomeSettings .win95-btn{ min-height:27px; padding:2px 6px; }
 #hvLightPanel .win95-body>div{ margin-top:3px !important; }
 #hvLightPanel .win95-wide{ margin-top:4px; }
-#hvLightPanel input.win95-range{ height:18px; }
+#hvHomeSettings input.win95-range{ height:18px; }
 #hvLabUI .win95-btn{ min-height:30px; font-size:11px; padding:2px 1px; }
 .win95-window{
   background:var(--win-face); color:var(--win-ink);
@@ -439,7 +439,7 @@ header.top .pxicon{ width:22px; height:22px; }
 .hv-card .hv-st, .hv-card .hv-sub, .hv-calbtn{
   font-size:16px; line-height:1.35; }
 .win95-val, .hv-res-val{ font-size:16px; }
-#hvLightPanel .win95-btn{ min-height:32px; }
+#hvHomeSettings .win95-btn{ min-height:32px; }
 header.top .topcount, #verbadge{ font-size:16px; }
 /* v5.16 header margin, root fix. Measured on Shoma's
    screenshots (1179x2556, 393x852@3): safe-area edge 59pt,
@@ -1007,9 +1007,10 @@ header.top .topcount, #pillnav button,
 /* panels open on the right, clear of toolbar and strip */
 #hvLabUI{ left:auto !important; right:8px; top:8px;
   width:min(192px,58vw) !important; z-index:9; }
-#hvLightPanel{ right:8px; top:8px; z-index:9; }
+
 #hvSliderBox, #hvPanelInfo{
   position:absolute; right:8px; top:46px; z-index:9;
+  max-height:calc(100% - 54px); overflow-y:auto;
   width:min(210px,60vw); box-sizing:border-box;
   padding:6px 8px; pointer-events:auto;
   background:var(--tex-face); color:var(--win-ink);

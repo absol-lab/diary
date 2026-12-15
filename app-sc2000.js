@@ -421,13 +421,15 @@
     var box = el("div", "hv-slider-box");
     box.id = "hvSliderBox";
     box.style.display = "none";
-    var rows = panel.querySelectorAll(".hv-res-row");
-    rows.forEach(function (row) {
-      var lab = row.querySelector("label, span");
-      if (lab && !lab.classList.contains("hv-res-val") &&
-          /解像度|光/.test(lab.textContent)) lab.style.display = "none";
+    // v5.78: this box is THE home settings panel (Shoma:
+    // consolidate everything home-related beside the Video
+    // Player button): resolution row + the world-built
+    // camera/light controls (#hvHomeSettings).
+    panel.querySelectorAll(".hv-res-row").forEach(function (row) {
       box.appendChild(row);
     });
+    var homeSettings = document.getElementById("hvHomeSettings");
+    if (homeSettings) box.appendChild(homeSettings);
     /* panels open in the empty right-hand space, not under
        the left toolbar (CSS places them top-right). */
     var card = document.querySelector(".hv-room-card");
@@ -442,7 +444,7 @@
       bar.appendChild(b);
       return b;
     }
-    var sliderBtn = mkBarBtn(ICONS.sliders, "解像度と光", function () {
+    var sliderBtn = mkBarBtn(ICONS.sliders, "ホーム設定", function () {
       var open = box.style.display === "none";
       box.style.display = open ? "" : "none";
       sliderBtn.classList.toggle("on", open);
@@ -478,7 +480,7 @@
     var box = document.getElementById("hvSliderBox");
     if (box && box.style.display !== "none" &&
         !box.contains(e.target) &&
-        !(e.target.closest && e.target.closest("[aria-label='解像度と光']"))) {
+        !(e.target.closest && e.target.closest("[aria-label='ホーム設定']"))) {
       box.style.display = "none";
     }
     var info = document.getElementById("hvPanelInfo");
