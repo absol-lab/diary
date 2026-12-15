@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="5.99">
+<meta name="app-version" content="6.00">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -224,14 +224,14 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false;
     var STAGES=[
-      {css:'app.css?v=599',w:195},{css:'ui.css?v=599',w:192},
-      {js:'app-core.js?v=599',w:33},{js:'app-diary.js?v=599',w:51},
-      {js:'app-settings.js?v=599',w:72},{js:'app-sync.js?v=599',w:17},
-      {js:'app-memo.js?v=599',w:37},{js:'app-update.js?v=599',w:4},
-      {js:'app-todo.js?v=599',w:99},{js:'app-home.js?v=599',w:8},
-      {js:'app-money.js?v=599',w:19},{js:'app-init.js?v=599',w:2},
-      {js:'app-bgm.js?v=599',w:57},
-      {js:'app-sc2000.js?v=599',w:30}
+      {css:'app.css?v=600',w:195},{css:'ui.css?v=600',w:192},
+      {js:'app-core.js?v=600',w:33},{js:'app-diary.js?v=600',w:51},
+      {js:'app-settings.js?v=600',w:72},{js:'app-sync.js?v=600',w:17},
+      {js:'app-memo.js?v=600',w:37},{js:'app-update.js?v=600',w:4},
+      {js:'app-todo.js?v=600',w:99},{js:'app-home.js?v=600',w:8},
+      {js:'app-money.js?v=600',w:19},{js:'app-init.js?v=600',w:2},
+      {js:'app-bgm.js?v=600',w:57},
+      {js:'app-sc2000.js?v=600',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     function render(){ if(fill) fill.style.width=pct+'%'; if(pctEl) pctEl.textContent=pct+'%';
@@ -379,7 +379,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
            serve the broken cached bundle first on every
            device. Releases that do not touch the bundle
            keep the previous URL and its cache. */
-        sc.src='hv-world.js?v=589'+(retry?('&r='+retry+'_'+Date.now()):'');
+        sc.src='hv-world.js?v=600'+(retry?('&r='+retry+'_'+Date.now()):'');
         sc.async=true;
         sc.onload=function(){
           if(window.HVWorld) done(null);
@@ -984,78 +984,13 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
 
 
 <script>
-/* v5.40 camera root fix (Shoma 22:53: camera would not move,
-   other buttons fine). The bundle's own pinch handler keeps a
-   pointer map with no pointer capture and no window-level
-   cleanup: one missed pointerup/cancel (finger sliding off,
-   iOS system gesture) leaves stale pointers, pinching stays
-   true, and every later one-finger move is swallowed in the
-   capture phase before Babylon sees it -- camera dead until
-   reload, buttons outside the canvas unaffected.
-   Fix at the root of the input path: this layer owns one-finger
-   orbit permanently (capture phase on the wrap, before the
-   canvas handlers), so Babylon/pinch input state can never
-   kill it and there is no double rotation. Two fingers hand
-   back to the bundle pinch/pan untouched. Surveillance drag
-   is left to its own handler. Signs/speed match v5.18/v5.20:
-   finger right = furniture right (alpha decreases), vertical
-   unchanged, 700px per radian. */
-(function(){
-  var wrap=document.getElementById('hvRoomTap');
-  if(!wrap) return;
-  var pts={}, drag=null, raf=0, pending=null;
-  function surveil(){
-    try{ return !!(window.HVWorld&&HVWorld.getState().camMode==='surveil'); }
-    catch(e){ return false; }
-  }
-  function apply(){
-    raf=0;
-    if(!pending||!window.HVWorld) return;
-    try{ HVWorld.setCamera({alphaDeg:pending.a*180/Math.PI,
-      betaDeg:pending.b*180/Math.PI}); }catch(e){}
-    pending=null;
-  }
-  wrap.addEventListener('pointerdown',function(e){
-    /* v5.45 camera leftover fix (Shoma 00:38): do not require
-       the canvas itself as target -- any overlay left over the
-       world (gloss, surveillance OSD, fallback image) used to
-       swallow the drag. Only real controls are excluded; the
-       toolbar box itself is pointer-events:none in CSS. */
-    if(e.target.closest&&e.target.closest(
-      '.hv-room-controls,#hvVideoWin,button,input,a')) return;
-    if(e.isPrimary) pts={}; /* a fresh primary touch clears stale ids */
-    pts[e.pointerId]={x:e.clientX,y:e.clientY};
-    if(Object.keys(pts).length!==1){ drag=null; return; }
-    if(surveil()){ drag=null; return; }
-    var a=null,b=null;
-    try{ var st=HVWorld.getState().camera;
-      a=st.alphaDeg*Math.PI/180; b=st.betaDeg*Math.PI/180; }catch(err){}
-    if(a==null) return;
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:a,b:b,moved:false};
-  },true);
-  window.addEventListener('pointermove',function(e){
-    if(pts[e.pointerId]) pts[e.pointerId]={x:e.clientX,y:e.clientY};
-    if(!drag||e.pointerId!==drag.id) return;
-    if(Object.keys(pts).length!==1){ drag=null; return; }
-    var dx=e.clientX-drag.x, dy=e.clientY-drag.y;
-    e.stopPropagation(); e.preventDefault();
-    if(!drag.moved&&Math.hypot(dx,dy)<3) return;
-    drag.moved=true;
-    pending={a:drag.a-dx/700,
-      b:Math.max(0.18,Math.min(1.25,drag.b-dy/700))};
-    if(!raf) raf=requestAnimationFrame(apply);
-  },{capture:true,passive:false});
-  function end(e){
-    delete pts[e.pointerId];
-    if(drag&&e.pointerId===drag.id){
-      if(drag.moved){ e.stopPropagation(); }
-      drag=null;
-    }
-  }
-  window.addEventListener('pointerup',end,true);
-  window.addEventListener('pointercancel',end,true);
-  window.addEventListener('blur',function(){ pts={}; drag=null; });
-})();
+/* v6.00: the v5.40 duplicate one-finger camera layer that
+   lived here is removed. It fought the bundle's own camera
+   handler (capture-phase stopPropagation on every move) and
+   left the remaining finger of a pinch dead. Camera input
+   now has exactly one owner: ownCameraControls in
+   hv-world-src.js, attached to #hvRoomTap so overlays over
+   the canvas cannot swallow the drag. */
 </script>
 </body>
 </html>
