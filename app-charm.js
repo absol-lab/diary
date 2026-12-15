@@ -3834,7 +3834,8 @@ function actressLockResult(ok){
   try{
     actressLockLoadSounds();
     if(!actressLockBufs) return;
-    actressLockPlay(actressLockBufs[ok? 'ok': 'ng'], 1, 0.9, 0);
+    if(ok) actressLockPlay(actressLockBufs.ok, 1, 0.9, 0);
+    else { actressLockPlay(actressLockBufs.beep, 0.55, 0.95, 0); actressLockPlay(actressLockBufs.beep, 0.55, 0.95, 0.22); }
   }catch(e){}
 }
 function actressLockKey(k){
