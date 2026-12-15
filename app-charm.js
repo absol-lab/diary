@@ -3846,8 +3846,7 @@ function actressLockKey(k){
   else if(k === '='){ actressLockBeep(941, 0.09); actressLockBeep(1477, 0.14, 0.09); actressLockSubmit(); return; }
   else { actressLockBeep(rowFreq[k] || 1209, 0.09); if(actressLockPin.length < 12) actressLockPin += k; }
   actressLockErr = '';
-  renderHumor();
-  if(actressLockPin.length >= 4) actressLockTryOpen();
+  renderHumor(); /* judgement only on = */
 }
 async function actressLockTryOpen(){
   const has = !!actressLockHash();
