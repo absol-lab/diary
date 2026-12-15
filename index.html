@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="5.87">
+<meta name="app-version" content="5.88">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -222,14 +222,14 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false;
     var STAGES=[
-      {css:'app.css?v=587',w:195},{css:'ui.css?v=587',w:192},
-      {js:'app-core.js?v=587',w:33},{js:'app-diary.js?v=587',w:51},
-      {js:'app-settings.js?v=587',w:72},{js:'app-sync.js?v=587',w:17},
-      {js:'app-memo.js?v=587',w:37},{js:'app-update.js?v=587',w:4},
-      {js:'app-todo.js?v=587',w:99},{js:'app-home.js?v=587',w:8},
-      {js:'app-money.js?v=587',w:19},{js:'app-init.js?v=587',w:2},
-      {js:'app-bgm.js?v=587',w:57},
-      {js:'app-sc2000.js?v=587',w:30}
+      {css:'app.css?v=588',w:195},{css:'ui.css?v=588',w:192},
+      {js:'app-core.js?v=588',w:33},{js:'app-diary.js?v=588',w:51},
+      {js:'app-settings.js?v=588',w:72},{js:'app-sync.js?v=588',w:17},
+      {js:'app-memo.js?v=588',w:37},{js:'app-update.js?v=588',w:4},
+      {js:'app-todo.js?v=588',w:99},{js:'app-home.js?v=588',w:8},
+      {js:'app-money.js?v=588',w:19},{js:'app-init.js?v=588',w:2},
+      {js:'app-bgm.js?v=588',w:57},
+      {js:'app-sc2000.js?v=588',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     function render(){ if(fill) fill.style.width=pct+'%'; if(pctEl) pctEl.textContent=pct+'%';
@@ -372,12 +372,12 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
           if(err){ try{ sc.remove(); }catch(e){} reject(err); }
           else resolve();
         }
-        /* v5.87: bundle changed (insect merge fix), so its
+        /* v5.88: bundle changed again, so its
            URL carries this release -- a stable URL would
            serve the broken cached bundle first on every
            device. Releases that do not touch the bundle
            keep the previous URL and its cache. */
-        sc.src='hv-world.js?v=587'+(retry?('&r='+retry+'_'+Date.now()):'');
+        sc.src='hv-world.js?v=588'+(retry?('&r='+retry+'_'+Date.now()):'');
         sc.async=true;
         sc.onload=function(){
           if(window.HVWorld) done(null);
@@ -667,18 +667,6 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
     <div class="hv-col">
       <section class="hv-card hv-room-card" aria-label="部屋">
         <div class="hv-room-wrap" id="hvRoomTap" role="button" aria-label="Human Voyager に話しかける" tabindex="0">
-          <img class="hv-room" src="https://lh3.googleusercontent.com/d/1dPX5UBEBdsEIoUCR8RW5MuAUdy2e0Cc8=w1600" alt="画架と本棚のあるアトリエの部屋">
-          <span class="hv-pos" id="hvPos" aria-hidden="true">
-            <span class="hv-idle">
-              <img class="hv-part hv-p-legl" src="https://lh3.googleusercontent.com/d/1Dkh2AFhbPkVK_JHu0DESVxeaqhPDncT6=w700" alt="">
-              <img class="hv-part hv-p-legr" src="https://lh3.googleusercontent.com/d/1X-9puRj4eTBQiWbbRH283Vxz-jFsrHpH=w700" alt="">
-              <img class="hv-part hv-p-arml" src="https://lh3.googleusercontent.com/d/1LVfmUeLy_m2vh0W6grY8xUOlB_8Z50hC=w700" alt="">
-              <img class="hv-part hv-p-torso" src="https://lh3.googleusercontent.com/d/1LJ4-Rzw2OdMePsb1eig7ZhuvZXPow4TK=w700" alt="">
-              <img class="hv-part hv-p-armr" src="https://lh3.googleusercontent.com/d/1Wh-C7qAFTb7rQ-jYo_6gzSRPuHusptDp=w700" alt="">
-              <img class="hv-alt hv-side" src="https://lh3.googleusercontent.com/d/1H-R1_Q8IMsqevw6bEuZwPr-A-qz1DMvF=w800" alt="">
-              <img class="hv-alt hv-back" src="https://lh3.googleusercontent.com/d/1yb-N-xLE6C2VH5fuUl30vKmHFqWbVYZP=w800" alt="">
-            </span>
-          </span>
         </div>
         <!-- v5.65 (Shoma 2026-12-15 09:01): the old bottom panel
              (camera/info lower tabs under the world) is gone for

@@ -106,8 +106,7 @@
      old fallback: play() was called only after the async
      clip load resolved, by which time iOS no longer counted
      the opening tap as user activation and refused unmuted
-     playback. Fix: preload the clip in the background (see
-     vpPreload below) so src is ready, and call play()
+     playback. Fix: call play()
      synchronously inside the tap handler. If the clip is
      somehow not ready yet, load then play; if iOS still
      refuses unmuted, play muted and unmute on the next tap
@@ -145,11 +144,8 @@
     if (vpLoaded) { vpPlayNow(gen); return; }
     vpLoad().then(function () { vpPlayNow(gen); }).catch(function () {});
   }
-  /* Preload so the opening tap can play with sound at once. */
-  function vpPreload() {
-    buildVideoPlayer();
-    vpLoad().catch(function () {});
-  }
+  /* v5.88: no preload -- the clip loads on open, not
+     behind the world at startup. */
   function buildVideoPlayer() {
     if (vp) return vp;
     vp = el("div", "hv-vp");
@@ -166,7 +162,7 @@
       '</div>' +
       '<div class="hv-vp-body">' +
         '<div class="hv-vp-main">' +
-          '<video class="hv-vp-video" playsinline preload="auto"></video>' +
+          '<video class="hv-vp-video" playsinline preload="none"></video>' +
           '<div class="hv-vp-side">' +
             '<button type="button" class="hv-vp-sbtn" data-vp="open" aria-label="開く" title="開く">' +
               '<img class="hv-vp-pixicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAkUlEQVR4nGNgGOqAEYn9nwg1ZFvw////BuwKGBsosoSJkAKoxf9JwKgOhJnz4oQDuY5EARIWB5DNZWBBlhQ330+R4S9POmKIsTAgeQubAjLBfwaoL1gYGBgYXpxwYBA3d6CKyS9OwIOJgYGBiEimFIxaMGoB5QCekw9OXEAVAzUsFFD48LKIKqZjmjsKRgEVAACE/yY6ywZ92gAAAABJRU5ErkJggg==" alt=""></button>' +
@@ -534,9 +530,6 @@
   }
   buildWorldStrip();
   buildToolbar();
-  /* v5.60: preload now, not at idle -- waiting up to 4s meant
-     an early open had no clip and started muted. */
-  vpPreload();
   /* v5.46 (Shoma 00:59): panels that open over the screen close
      when the outside is tapped -- Video Player and the slider
      box here; the music list and sheets already did. Closing

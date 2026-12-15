@@ -52,37 +52,11 @@ function hvBuildLines(wrote, days){
   if(hvLineIdx>=hvLines.length) hvLineIdx=0;
   const el=$('hvHitokoto'); if(el) el.innerHTML=hvLines[hvLineIdx];
 }
-const HV_SPOTS=[
-  {left:'26%', bottom:'13%', height:'60%', pose:'絵を描いてる', cls:'faceback'},
-  {left:'47%', bottom:'16%', height:'58%', pose:'窓の外を見てる', cls:'faceback'},
-  {left:'70%', bottom:'14%', height:'60%', pose:'本を読んでる', cls:'faceback'},
-  {left:'82%', bottom:'20%', height:'52%', pose:'ベッドに寝転がってる', cls:'lying'},
-  {left:'60%', bottom:'10%', height:'64%', pose:'観葉植物を眺めてる', cls:''},
-  {left:'38%', bottom:'8%', height:'68%', pose:'部屋をうろうろしてる', cls:''},
-  {left:'55%', bottom:'9%', height:'66%', pose:'しゃがんで床を見てる', cls:'crouch'},
-  {left:'44%', bottom:'8%', height:'68%', pose:'手を振ってる', cls:'waving'}
-];
-let hvSpotIdx=-1, hvBehaviorTimer=null;
-function hvBehavior(){
-  const pos=$('hvPos'); if(!pos) return;
-  let i; do{ i=Math.floor(Math.random()*HV_SPOTS.length); }while(i===hvSpotIdx);
-  hvSpotIdx=i; const s=HV_SPOTS[i];
-  const cur=parseFloat(pos.style.left)||47.4;
-  pos.classList.toggle('faceleft', parseFloat(s.left)<cur);
-  pos.classList.remove('lying','faceback','crouch','waving'); pos.classList.add('walking');
-  pos.style.left=s.left; pos.style.bottom=s.bottom; pos.style.height=s.height;
-  const label=$('hvPose'); if(label) label.textContent='移動中…';
-  setTimeout(()=>{ pos.classList.remove('walking'); if(s.cls) pos.classList.add(s.cls);
-    if(label) label.textContent=s.pose; }, 2700);
-  hvBehaviorTimer=setTimeout(hvBehavior, 7000+Math.random()*7000);
-}
 function hvNextLine(){
   if(!hvLines.length) return;
   hvLineIdx=(hvLineIdx+1)%hvLines.length;
   const hk=$('hvHitokoto'); if(hk) hk.innerHTML=hvLines[hvLineIdx]; /* v5.08: element was removed from the card; tap threw */
   hvSpeak(false); /* v2.57: 切替後の新しいひとことを読み上げる（中で前の発話を cancel する） */
-  const pos=$('hvPos'); if(!pos) return;
-  pos.classList.remove('react'); void pos.offsetWidth; pos.classList.add('react');
 }
 function hvRenderPlan(){
   const box=$('hvPlan'), ul=$('hvPlanList'); if(!box || !ul) return;
@@ -141,6 +115,5 @@ function renderHome(){
   if(td) td.innerHTML=wrote ? '書いた' : 'まだ';
   hvBuildLines(wrote, days);
   hvRenderPlan();
-  if(!hvBehaviorTimer) hvBehavior();
 }
 
