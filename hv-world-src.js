@@ -9403,7 +9403,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // 3 draw calls per visible insect, geometry shared.
     function insectPart(geo, x, y, z, sx, sy, sz, rx, ry, rz) {
       var m = new Mesh("insectPart", scene);
-      m.geometry = geo;
+      /* v5.87 ROOT CAUSE (Shoma 13:33: world never appears):
+         Mesh.geometry is getter-only in Babylon 9, so
+         m.geometry = geo silently did nothing and every
+         insect part had NO positions. MergeMeshes then
+         threw "Positions are required" during bundle
+         execution -- before HVWorld existed and before the
+         render loop started -- and every retry rebuilt the
+         world and died at the same line. applyToMesh is
+         the real attachment path. */
+      geo.applyToMesh(m);
       m.position.set(x, y, z);
       m.scaling.set(sx, sy, sz);
       m.rotation.set(rx || 0, ry || 0, rz || 0);
@@ -11868,6 +11877,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
 
   window.HVWorld = {
+    /* v5.87: boot Loading waits for real rendered frames,
+       not rAF ticks or a frame-rate guess */
+    getFrameCount: function () {
+      return (typeof perfStats !== "undefined" && perfStats)
+        ? perfStats.frames : 0;
+    },
     version: "house-atelier-v495",
     engine: "babylon-9.36.0",
     rooms: Object.keys(ROOM_RECTS),
@@ -12800,7 +12815,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var byMat = {};
     scene.meshes.slice().forEach(function (m) {
       if (!m.metadata || !m.metadata.mergeStatic || !m.material) return;
-      if (m.getTotalVertices && m.getTotalVertices() === 0) return;
+      /* v5.87 (Shoma 13:33: world never appears): one mesh
+         without position data made MergeMeshes throw
+         "Positions are required" near the END of bundle
+         execution -- before HVWorld was assigned and before
+         the render loop started -- so every retry rebuilt
+         the whole world and died at the same line, leaving
+         a black Loading frame forever. getTotalVertices()
+         alone does not prove position data exists. Skip
+         anything unmergeable (it simply stays unmerged)
+         and never let a merge group kill the world. */
+      var pos = m.getVerticesData ? m.getVerticesData("position") : null;
+      if (!pos || !pos.length) {
+        if (window.console) console.warn("hv merge skip (no positions):", m.name);
+        return;
+      }
       // furniture small parts (mergeKeep) group by material + 4m zone
       // so frustum / shadow culling still works; surroundings keep
       // the old whole-site grouping and stay out of reflections
@@ -12814,8 +12843,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var list = byMat[k];
       if (list.length < 2) return;
       var keep = !!(list[0].metadata && list[0].metadata.mergeKeep);
-      var merged = Mesh.MergeMeshes(list, true, true, undefined, false, false);
+      var merged = null;
+      try {
+        /* disposeSource=false: if merging throws halfway,
+           the originals must still be alive and drawable */
+        merged = Mesh.MergeMeshes(list, false, true, undefined, false, false);
+      } catch (e) {
+        if (window.console) console.warn("hv merge group failed, kept originals:", e && e.message);
+        return;
+      }
       if (!merged) return;
+      list.forEach(function (m) { try { m.dispose(); } catch (e) {} });
       merged.isPickable = false;
       merged.receiveShadows = true;
       if (keep) {
