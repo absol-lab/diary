@@ -43,6 +43,29 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
 (function () {
   var wrap = document.getElementById("hvRoomTap");
   if (!wrap) return;
+  /* v5.84 (Safari memory crash): payload GLBs used to fetch,
+     eval and decode all in parallel (props 7.3MB of base64
+     text plus people/pendants/trees/cctv), and every base64
+     global stayed in memory forever. All payload work now
+     runs through one queue, one model at a time, and each
+     base64 global is deleted as soon as it is decoded. */
+  var payloadQueue = Promise.resolve();
+  function queuePayload(job) {
+    var run = payloadQueue.then(job, job);
+    payloadQueue = run.catch(function () {});
+    return run;
+  }
+  function importPayloadB64(b64, globalName) {
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    bin = null;
+    if (globalName) { try { delete window[globalName]; } catch (e) { window[globalName] = null; } }
+    var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
+    bytes = null;
+    return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb")
+      .then(function (res) { URL.revokeObjectURL(url); return res; },
+            function (err) { URL.revokeObjectURL(url); throw err; });
+  }
 
   // Plan coordinates: site x east 0..26, z south 0..18 (2D plan 02).
   // World: centred on the site, north = -z, plan east = world -x.
@@ -2754,16 +2777,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   })();
   function loadPayloadGLB(globalName, file, cb) {
-    var get = window[globalName] ? Promise.resolve(window[globalName])
-      : fetch(file + "?v=513").then(function (r) { return r.text(); })
-        .then(function (t) { eval(t); return window[globalName]; });
-    get.then(function (b64) {
-      var bin = atob(b64), bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([bytes],
-        { type: "model/gltf-binary" }));
-      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
-    }).then(cb).catch(function (e) {
+    function get() {
+      return window[globalName] ? Promise.resolve(window[globalName])
+        : fetch(file + "?v=513").then(function (r) { return r.text(); })
+          .then(function (t) { eval(t); return window[globalName]; });
+    }
+    queuePayload(function () {
+        return get().then(function (b64) {
+          return importPayloadB64(b64, globalName);
+        });
+      })
+      .then(cb).catch(function (e) {
       doorState.error = String(e && e.message || e);
     });
   }
@@ -4215,24 +4239,24 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             return r.text();
           }).then(function (t) { (0, eval)(t); return window[globalName]; });
     }
-    var get = Promise.all([
-      fetchPayload("hv-props-b64.js?v=562", "HV_PROPS_B64"),
-      fetchPayload("hv-props2-b64.js?v=562", "HV_PROPS2_B64"),
-      fetchPayload("hv-props3-b64.js?v=562", "HV_PROPS3_B64"),
-      fetchPayload("hv-props4-b64.js?v=577", "HV_PROPS4_B64")
-    ]).then(function (parts) {
+    var get = (function () {
       var all = {};
-      parts.forEach(function (part) {
-        Object.keys(part || {}).forEach(function (k) { all[k] = part[k]; });
-      });
-      return all;
-    });
-    function importOne(b64) {
-      var bin = atob(b64), bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
-      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
-    }
+      var files = [
+        ["hv-props-b64.js?v=562", "HV_PROPS_B64"],
+        ["hv-props2-b64.js?v=562", "HV_PROPS2_B64"],
+        ["hv-props3-b64.js?v=562", "HV_PROPS3_B64"],
+        ["hv-props4-b64.js?v=577", "HV_PROPS4_B64"]
+      ];
+      return files.reduce(function (chain, f) {
+        return chain.then(function () {
+          return fetchPayload(f[0], f[1]).then(function (part) {
+            Object.keys(part || {}).forEach(function (k) { all[k] = part[k]; });
+            try { delete window[f[1]]; } catch (e) { window[f[1]] = null; }
+          });
+        });
+      }, Promise.resolve()).then(function () { return all; });
+    })();
+    function importOne(b64) { return importPayloadB64(b64, null); }
     function place(res, name, targetW, px, pz, ry, py) {
       var root = new TransformNode(name, scene);
       var isLeafy = name.indexOf("prop-leafy") === 0;
@@ -4313,12 +4337,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ];
       // import in parallel: sequential loading left the room
       // half-empty for a long while once there were 15 props
-      var chain = Promise.all(jobs.map(function (j) {
-        return importOne(all[j[0]]).then(function (res) {
-          place(res, j[6] || ("prop-" + j[0]), j[1], j[2], j[3], j[4], j[5]);
-          if (j[0] === "simple") dioramaCount = res.meshes.length;
+      var chain = jobs.reduce(function (c, j) {
+        return c.then(function () {
+          return importOne(all[j[0]]).then(function (res) {
+            place(res, j[6] || ("prop-" + j[0]), j[1], j[2], j[3], j[4], j[5]);
+            if (j[0] === "simple") dioramaCount = res.meshes.length;
+            if (j[0] !== "cardboard") delete all[j[0]];
+          });
         });
-      }));
+      }, Promise.resolve());
       // a second cardboard box stacked on the first
       chain = chain.then(function () {
         return importOne(all.cardboard).then(function (res) {
@@ -4424,11 +4451,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             phase: fi * 1.7 });
         }
       });
-      return chain;
+      return chain.then(function () {
+        Object.keys(all).forEach(function (k) { delete all[k]; });
+      });
     }).then(function () { refreshReflectionLists(); })
       .catch(function (e) { propsState.error = String(e && e.message || e); });
   }
-  loadProps();
+  queuePayload(loadProps);
   // Pendant lamps (v5.11): real model "765027 Loft Lightstar
   // pendant lamp" by LIGHTSTAR GROUP (CC BY 4.0), lazy payload
   // hv-pendant-b64.js (UVs stripped, indices 16-bit: 299KB ->
@@ -4437,17 +4466,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // diameter 0.36m, total height 0.9m) and hung from the ceiling.
   var pendantState = { loaded: 0, error: null };
   (function loadPendants() {
-    var getB64 = window.HV_PENDANT_B64 ? Promise.resolve(window.HV_PENDANT_B64)
+    function getB64() { return window.HV_PENDANT_B64 ? Promise.resolve(window.HV_PENDANT_B64)
       : fetch("hv-pendant-b64.js?v=511").then(function (r) {
           if (!r.ok) throw new Error("pendant " + r.status);
           return r.text();
-        }).then(function (t) { (0, eval)(t); return window.HV_PENDANT_B64; });
-    getB64.then(function (b64) {
-      var bin = atob(b64), bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
-      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
-    }).then(function (res) {
+        }).then(function (t) { (0, eval)(t); return window.HV_PENDANT_B64; }); }
+    queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_PENDANT_B64"); }); }).then(function (res) {
       var template = new TransformNode("pendant-template", scene);
       res.meshes.forEach(function (m) {
         if (!m.parent) m.parent = template;
@@ -4514,17 +4538,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // Lazy payload hv-trees-b64.js, not in the initial load.
   var treeState = { loaded: 0, error: null, meshes: 0, tris: 0 };
   (function loadTrees() {
-    var getB64 = window.HV_TREES_B64 ? Promise.resolve(window.HV_TREES_B64)
+    function getB64() { return window.HV_TREES_B64 ? Promise.resolve(window.HV_TREES_B64)
       : fetch("hv-trees-b64.js?v=511").then(function (r) {
           if (!r.ok) throw new Error("trees " + r.status);
           return r.text();
-        }).then(function (t) { (0, eval)(t); return window.HV_TREES_B64; });
-    getB64.then(function (b64) {
-      var bin = atob(b64), bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
-      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
-    }).then(function (res) {
+        }).then(function (t) { (0, eval)(t); return window.HV_TREES_B64; }); }
+    queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_TREES_B64"); }); }).then(function (res) {
       var XZ = { tree_small_02: 1.0, jacaranda_tree: 0.62, pine_tree_01: 0.92 };
       var bySpecies = {};
       res.transformNodes.forEach(function (n) { bySpecies[n.name] = n; });
@@ -4963,18 +4982,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // speed, travelling toward +Z in armature space.
   var WALK_NATURAL = 1.164;
   function loadConstantine() {
-    var getB64 = window.HV_CONSTANTINE_B64 ? Promise.resolve(window.HV_CONSTANTINE_B64)
+    function getB64() { return window.HV_CONSTANTINE_B64 ? Promise.resolve(window.HV_CONSTANTINE_B64)
       : fetch("hv-constantine-b64.js?v=492").then(function (r) {
           if (!r.ok) throw new Error("constantine " + r.status);
           return r.text();
-        }).then(function (t) { (0, eval)(t); return window.HV_CONSTANTINE_B64; });
-    return getB64.then(function (b64) {
-      if (!b64) throw new Error("constantine payload");
-      var bin = atob(b64), bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
-      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
-    }).then(function (res) {
+        }).then(function (t) { (0, eval)(t); return window.HV_CONSTANTINE_B64; }); }
+    return queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_CONSTANTINE_B64"); }); }).then(function (res) {
       constNode = new TransformNode("constantine", scene);
       constNode.parent = dummyRoot;
       var scale = 1.86 / 0.981; // model height 0.981 units -> 1.86m
@@ -5784,18 +5797,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     person2Root.rotation.y = Math.atan2(-Math.cos(person2.dir), Math.sin(person2.dir));
   }
   function loadQuaternius() {
-    var getB64 = window.HV_QUATERNIUS_B64 ? Promise.resolve(window.HV_QUATERNIUS_B64)
+    function getB64() { return window.HV_QUATERNIUS_B64 ? Promise.resolve(window.HV_QUATERNIUS_B64)
       : fetch("hv-quaternius-b64.js?v=488").then(function (r) {
           if (!r.ok) throw new Error("quaternius " + r.status);
           return r.text();
-        }).then(function (t) { (0, eval)(t); return window.HV_QUATERNIUS_B64; });
-    return getB64.then(function (b64) {
-      if (!b64) throw new Error("quaternius payload");
-      var bin = atob(b64), bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
-      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
-    }).then(function (res) {
+        }).then(function (t) { (0, eval)(t); return window.HV_QUATERNIUS_B64; }); }
+    return queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_QUATERNIUS_B64"); }); }).then(function (res) {
       qNode = new TransformNode("quaternius", scene);
       qNode.parent = person2Root;
       var scale = 1.76 / 1.856; // model height 1.856m -> 1.76m
@@ -5908,18 +5915,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     person3Root.rotation.y = Math.atan2(-Math.cos(person3.dir), Math.sin(person3.dir));
   }
   function loadConstantine2() {
-    var getB64 = window.HV_CONSTANTINE2_B64 ? Promise.resolve(window.HV_CONSTANTINE2_B64)
+    function getB64() { return window.HV_CONSTANTINE2_B64 ? Promise.resolve(window.HV_CONSTANTINE2_B64)
       : fetch("hv-constantine2-b64.js?v=492").then(function (r) {
           if (!r.ok) throw new Error("constantine2 " + r.status);
           return r.text();
-        }).then(function (t) { (0, eval)(t); return window.HV_CONSTANTINE2_B64; });
-    return getB64.then(function (b64) {
-      if (!b64) throw new Error("constantine2 payload");
-      var bin = atob(b64), bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
-      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
-    }).then(function (res) {
+        }).then(function (t) { (0, eval)(t); return window.HV_CONSTANTINE2_B64; }); }
+    return queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_CONSTANTINE2_B64"); }); }).then(function (res) {
       c2Node = new TransformNode("constantine2", scene);
       c2Node.parent = person3Root;
       var scale = 1.86; // model height 1.0 units -> 1.86m
@@ -6072,18 +6073,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     person4Root.rotation.y = Math.atan2(-Math.cos(person4.dir), Math.sin(person4.dir));
   }
   function loadHuman4() {
-    var getB64 = window.HV_HUMAN4_B64 ? Promise.resolve(window.HV_HUMAN4_B64)
+    function getB64() { return window.HV_HUMAN4_B64 ? Promise.resolve(window.HV_HUMAN4_B64)
       : fetch("hv-human4-b64.js?v=493").then(function (r) {
           if (!r.ok) throw new Error("human4 " + r.status);
           return r.text();
-        }).then(function (t) { (0, eval)(t); return window.HV_HUMAN4_B64; });
-    return getB64.then(function (b64) {
-      if (!b64) throw new Error("human4 payload");
-      var bin = atob(b64), bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
-      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
-    }).then(function (res) {
+        }).then(function (t) { (0, eval)(t); return window.HV_HUMAN4_B64; }); }
+    return queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_HUMAN4_B64"); }); }).then(function (res) {
       hNode = new TransformNode("human4", scene);
       hNode.parent = person4Root;
       var scale = 1.70 / 1.658; // model height 1.658m -> 1.70m
@@ -6220,7 +6215,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     _rootY: 0
   };
   var p5Node = null, p5Ready = false, p5Error = null, p5Mesh = null;
-  var p5PayloadUrl = null, p5MaterialsByName = {};
+  var p5PayloadB64 = null, p5MaterialsByName = {};
   var houseConstantines = HOUSE_CLONES.map(function (c, i) {
     return { key: c.key, _key: c.key, clip: c.clip,
       x: c.x, z: c.z, dir: c.dir,
@@ -6312,19 +6307,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     person5._flipPage = null; person5._flipTheta = -0.34;
   }
   function loadPerson5() {
-    var getB64 = window.HV_PERSON5_B64 ? Promise.resolve(window.HV_PERSON5_B64)
+    function getB64() { return window.HV_PERSON5_B64 ? Promise.resolve(window.HV_PERSON5_B64)
       : fetch("hv-person5-b64.js?v=513").then(function (r) {
           if (!r.ok) throw new Error("person5 " + r.status);
           return r.text();
-        }).then(function (t) { (0, eval)(t); return window.HV_PERSON5_B64; });
-    return getB64.then(function (b64) {
-      if (!b64) throw new Error("person5 payload");
-      var bin = atob(b64), bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([bytes], { type: "model/gltf-binary" }));
-      p5PayloadUrl = url;
-      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
-    }).then(function (res) {
+        }).then(function (t) { (0, eval)(t); return window.HV_PERSON5_B64; }); }
+    return queuePayload(function () { return getB64().then(function (b64) { p5PayloadB64 = b64; return importPayloadB64(b64, "HV_PERSON5_B64"); }); }).then(function (res) {
       p5Node = new TransformNode("person5model", scene);
       p5Node.parent = person5Root;
       var scale = 1.86 / 6.238; // Miles joined model height 6.238 -> 1.86m
@@ -6374,9 +6362,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // times (no extra download; materials shared with person5 where
   // names match). Each has every clip; one new clip is primary.
   function loadHouseConstantines() {
-    if (!p5PayloadUrl) return;
-    houseConstantines.forEach(function (clone) {
-      SceneLoader.ImportMeshAsync("", "", p5PayloadUrl, scene, null, ".glb")
+    if (!p5PayloadB64) return;
+    /* v5.84: clones import one at a time through the payload
+       queue, then the retained base64 is freed */
+    houseConstantines.reduce(function (chain, clone) {
+      return chain.then(function () {
+        return queuePayload(function () {
+          return importPayloadB64(p5PayloadB64, null);
+        })
         .then(function (res) {
           clone.root = new TransformNode(clone.key, scene);
           clone.root.position.set(OX - clone.x, 0, clone.z - OZ);
@@ -6415,7 +6408,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }).catch(function (e) {
           clone.error = String(e && e.message || e);
         });
-    });
+      });
+    }, Promise.resolve()).then(function () { p5PayloadB64 = null; });
   }
   function updateHouseConstantines(dt, now) {
     // v5.10 (Shoma): nobody loops one clip in one spot forever.
@@ -11154,18 +11148,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // read as copies. Lazy payload hv-cctv-b64.js.
   var cctvState = { loaded: 0, error: null, mounts: [], roots: [] };
   (function loadCctvModels() {
-    var getB64 = window.HV_CCTV_B64 ? Promise.resolve(window.HV_CCTV_B64)
+    function getB64() { return window.HV_CCTV_B64 ? Promise.resolve(window.HV_CCTV_B64)
       : fetch("hv-cctv-b64.js?v=511").then(function (r) {
           if (!r.ok) throw new Error("cctv " + r.status);
           return r.text();
-        }).then(function (t) { (0, eval)(t); return window.HV_CCTV_B64; });
-    getB64.then(function (b64) {
-      var bin = atob(b64), bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([bytes],
-        { type: "model/gltf-binary" }));
-      return SceneLoader.ImportMeshAsync("", "", url, scene, null, ".glb");
-    }).then(function (res) {
+        }).then(function (t) { (0, eval)(t); return window.HV_CCTV_B64; }); }
+    queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_CCTV_B64"); }); }).then(function (res) {
       var template = new TransformNode("cctv-template", scene);
       res.meshes.forEach(function (m) { if (!m.parent) m.parent = template; });
       res.transformNodes.forEach(function (n) {
@@ -12982,6 +12970,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   engine.runRenderLoop(function () {
     var home = document.getElementById("view-home");
     if (document.hidden) return;
+    /* v5.84: SimCity is a full-screen overlay over home, so
+       home stayed "active" and Babylon kept rendering the
+       whole 3D world behind the city -- with a kaiju on top
+       that crashed Safari. Pause the world while city is open. */
+    if (window.__damplowCityOpen) { lastT = performance.now(); return; }
     if (home && !home.classList.contains("active")) return;
     var now = performance.now();
     var frameStart = now;
