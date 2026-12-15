@@ -1,10 +1,10 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). SimCity (取手駅東口). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 (function(){
   var st=document.createElement('style');
-  st.textContent="#navCity{position:relative;display:inline-flex;align-items:center;justify-content:center;width:33px;height:30px;padding:0;flex:none;background:var(--win-face);color:var(--win-ink);border-radius:0;border:2px solid;border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);box-shadow:inset 2px 2px 0 var(--win-hi),inset -2px -2px 0 var(--win-shadow);-webkit-touch-callout:none;user-select:none}\n#navCity:active{border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);box-shadow:inset 2px 2px 0 var(--win-shadow)}\n#simCity{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:120;display:none;flex-direction:column;overflow:hidden;box-sizing:border-box;background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-close{flex:none;width:30px;height:26px;font-size:16px;line-height:1;background:var(--win-face,#c0c0c0);color:#111;border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-titlebar,#simCity #scMenuBar,#simCity .sc-status,#simCity .sc-msg{flex:none}\n#simCity .sc-main{flex:1 1 auto;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1 1 auto;position:relative;min-width:0;min-height:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}\n#simCity #scLabels{z-index:2;pointer-events:none;image-rendering:auto}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.35;min-height:30px}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n@media (orientation:landscape) and (max-height:540px){\n#simCity .sc-titlebar{padding:2px calc(6px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:14px;line-height:1.15}\n#simCity .sc-close{width:28px;height:22px;font-size:14px}\n#simCity #scMenuBar{display:flex;align-items:stretch}\n#simCity .sc-menubar{flex:none;height:22px}\n#simCity .sc-infostrip{flex:1 1 auto;min-width:0;height:22px;border-bottom:1px solid #808080}\n#simCity .sc-status{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;gap:2px 8px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25}\n#simCity .sc-tools{width:calc(54px + env(safe-area-inset-left,0px));padding:2px 2px 2px calc(2px + env(safe-area-inset-left,0px))}\n#simCity .sc-tool{min-height:38px;font-size:12px}\n#simCity .sc-msg{min-height:0;padding:2px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n}\n";
+  st.textContent="#navCity{position:relative;display:inline-flex;align-items:center;justify-content:center;width:33px;height:30px;padding:0;flex:none;background:var(--win-face);color:var(--win-ink);border-radius:0;border:2px solid;border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);box-shadow:inset 2px 2px 0 var(--win-hi),inset -2px -2px 0 var(--win-shadow);-webkit-touch-callout:none;user-select:none}\n#navCity:active{border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);box-shadow:inset 2px 2px 0 var(--win-shadow)}\n#simCity{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:120;display:none;flex-direction:column;overflow:hidden;box-sizing:border-box;background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-close{flex:none;width:30px;height:26px;font-size:16px;line-height:1;background:var(--win-face,#c0c0c0);color:#111;border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-titlebar,#simCity #scMenuBar,#simCity .sc-status,#simCity .sc-msg{flex:none}\n#simCity .sc-main{flex:1 1 auto;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1 1 auto;position:relative;min-width:0;min-height:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}\n#simCity #scLabels{z-index:2;pointer-events:none;image-rendering:auto}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.35;min-height:30px}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n#simCity .sc-rotbtn{position:absolute;top:8px;z-index:3;display:none;width:48px;height:40px;font-family:inherit;font-size:19px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-rotbtn:active{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080)}\n#simCity #scRotL{right:62px}#simCity #scRotR{right:8px}\n#simCity.interior .sc-rotbtn{display:block}\n@media (orientation:landscape) and (max-height:540px){\n#simCity .sc-titlebar{padding:2px calc(6px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:14px;line-height:1.15}\n#simCity .sc-close{width:28px;height:22px;font-size:14px}\n#simCity #scMenuBar{display:flex;align-items:stretch}\n#simCity .sc-menubar{flex:none;height:22px}\n#simCity .sc-infostrip{flex:1 1 auto;min-width:0;height:22px;border-bottom:1px solid #808080}\n#simCity .sc-status{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;gap:2px 8px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25}\n#simCity .sc-tools{width:calc(54px + env(safe-area-inset-left,0px));padding:2px 2px 2px calc(2px + env(safe-area-inset-left,0px))}\n#simCity .sc-tool{min-height:38px;font-size:12px}\n#simCity .sc-msg{min-height:0;padding:2px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n}\n";
   document.head.appendChild(st);
   var wrap=document.createElement('div');
-  wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"SimCity 取手駅東口\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">取手駅東口 - SimCity v"+(typeof APP_VERSION!=='undefined'?APP_VERSION:'')+"</span><button type=\"button\" class=\"sc-close\" id=\"scClose\" aria-label=\"閉じる\">×</button></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。ドラッグで移動、建物をタップで中へ\"></canvas>\n      <canvas id=\"scLabels\" aria-hidden=\"true\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
+  wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"SimCity 取手駅東口\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">取手駅東口 - SimCity v"+(typeof APP_VERSION!=='undefined'?APP_VERSION:'')+"</span><button type=\"button\" class=\"sc-close\" id=\"scClose\" aria-label=\"閉じる\">×</button></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。ドラッグで移動、建物をタップで中へ。中ではドラッグで部屋を回転\"></canvas>\n      <canvas id=\"scLabels\" aria-hidden=\"true\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotL\" aria-label=\"部屋を左へ回転\">↺</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotR\" aria-label=\"部屋を右へ回転\">↻</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
   document.body.appendChild(wrap.firstElementChild);
 })();
 (function(){
@@ -39,7 +39,8 @@ var pendingLabels=[],viewW=0,viewH=0;
 var TORIDE_POPULATION=105545,TORIDE_HOUSEHOLDS=53459;
 var TORIDE_FUNDS_YEN=3303919000;
 var tiles=[],funds=TORIDE_FUNDS_YEN,year=2026,month=12,tool="enter",msg="";
-var cam={ox:0,oy:0,zoom:0.72,rot:0},sel=null,interior=null,raf=0,lastT=0;
+var denseVersion=0; /* v6.14: densifyHouses runs once per version */
+var cam={ox:0,oy:0,zoom:0.72,rot:0},sel=null,interior=null,roomRot=0,interiorPerson=null,raf=0,lastT=0;
 /* v6.11 (Shoma 2026-12-15 18:31): the map itself can be
    rotated -- two-finger twist, or the turn buttons in the
    tool column. cam.rot is radians clockwise (screen sense)
@@ -112,7 +113,7 @@ function formatYen(v){
  return out+"円";
 }
 function baseMap(){
- tiles=[];seed=20261214;
+ tiles=[];seed=20261214;denseVersion=0;
  for(var y=0;y<H;y++)for(var x=0;x<W;x++)
   tiles.push({t:"grass",zone:null,b:null,tree:rnd()<0.10?(rnd()<0.25?2:1):0,fixed:false});
  function set(x,y,t,fixed){var a=tile(x,y);if(a){a.t=t;a.tree=0;if(fixed)a.fixed=true;}}
@@ -235,7 +236,7 @@ function baseMap(){
 function save(){
  var _now=torideNowParts();year=_now.year;month=_now.month;
  funds=TORIDE_FUNDS_YEN;
- try{localStorage.setItem(KEY,JSON.stringify({funds:funds,year:year,month:month,
+ try{localStorage.setItem(KEY,JSON.stringify({funds:funds,year:year,month:month,denseV:denseVersion,
   tiles:tiles.map(function(a){return [a.t,a.zone,a.b?[a.b.kind,a.b.level,a.b.seed,a.b.special,a.b.name,a.b.rot||0]:null,a.tree,a.fixed?1:0];})}));}catch(e){}
 }
 function parseSave(k){
@@ -249,6 +250,7 @@ function load(){
   tiles=s.tiles.map(function(a){return {t:a[0],zone:a[1],
    b:a[2]?{kind:a[2][0],level:a[2][1],seed:a[2][2],special:a[2][3],name:a[2][4],rot:a[2][5]||0,grow:1}:null,
    tree:a[3]||0,fixed:!!a[4]};});
+  denseVersion=s.denseV||0;
   funds=TORIDE_FUNDS_YEN;var _n1=torideNowParts();year=_n1.year;month=_n1.month;return true;
  }
  var old=null;
@@ -291,14 +293,19 @@ function load(){
  return false;
 }
 /* v6.12 (Shoma 2026-12-15 18:55): more houses, so the
-   destruction has something to spread through. Empty
-   lots along the streets fill in deterministically
-   (same town every load, existing saved buildings and
-   fixed landmarks untouched, station front / rotary /
-   Kirin grounds / river park kept clear). Runs once on
-   the saved town too, then saves, so his current map
-   gains the houses instead of only a fresh map. */
+   destruction has something to spread through.
+   v6.14 (Shoma 19:10-19:11): still far too sparse. Fill
+   the town to the density of the packed block in the
+   centre of his photo -- buildings shoulder to shoulder
+   with only narrow grass gaps and the odd small green
+   pocket -- and mix in genuinely tall buildings. The
+   fill is deterministic (same town every load, existing
+   saved buildings and fixed landmarks untouched, station
+   front / rotary / Kirin grounds / river park kept
+   clear). It runs on the saved town too, then saves, so
+   his current map fills in instead of only a fresh map. */
 function densifyHouses(){
+ if(denseVersion>=614)return 0;
  function hh(x,y,n){var v=Math.sin(x*127.1+y*311.7+n*74.7)*43758.5453;
   return v-Math.floor(v);}
  var added=0;
@@ -309,36 +316,55 @@ function densifyHouses(){
   if(x>=39&&x<=48&&y<=9)continue;         /* Kirin grounds */
   if(y>=riverY(x))continue;                /* levee/river/park */
   var orthRoad=false,diagRoad=false,orthTrack=false,near2=false;
+  var adjacentBuildings=0;
   for(var dy=-2;dy<=2;dy++)for(var dx=-2;dx<=2;dx++){
    if(!dx&&!dy)continue;
    var b=tile(x+dx,y+dy);if(!b)continue;
    var ad=Math.abs(dx)+Math.abs(dy),ch=Math.max(Math.abs(dx),Math.abs(dy));
+   if(b.b&&ch===1)adjacentBuildings++;
    if(b.t==="road"||b.t==="plaza"){
     if(ad===1)orthRoad=true;
     else if(ch===1)diagRoad=true;
     else near2=true;
    }else if(b.t==="track"&&ad===1)orthTrack=true;
   }
-  var base=orthRoad?0.58:diagRoad?0.36:orthTrack?0.20:near2?0.15:0;
-  if(!base)continue;
-  var f=(x<20&&y>=17)||(x>=29&&y>=19)?1
-       :x>=28?0.78:(y>=34?0.80:0.62);
-  var prob=Math.min(0.85,base*f+(a.zone?0.22:0));
-  if(hh(x,y,1)>=prob)continue;
-  var h2=hh(x,y,2),h3=hh(x,y,3);
+  /* v6.14: not just the street frontage any more. Even
+     lots two tiles back from a road mostly fill, and
+     lots away from roads fill at the photo block's
+     density too, so the ground itself is buried under
+     the town. A coarse 4x4 cluster hash leaves a few
+     small green pockets instead of a perfect grid. */
+  var prob=orthRoad?0.94:diagRoad?0.90:orthTrack?0.84:near2?0.82:0.70;
+  if(adjacentBuildings>=4)prob=Math.max(prob,0.94);
+  else if(adjacentBuildings>=2)prob=Math.max(prob,0.88);
+  var cluster=hh(Math.floor(x/4),Math.floor(y/4),71);
+  if(cluster<0.12)prob*=0.35;
+  else if(cluster>0.82)prob=Math.min(0.97,prob+0.08);
+  if(a.zone)prob=Math.min(0.97,prob+0.04);
+  if(hh(x,y,61)>=prob)continue;
+  var h2=hh(x,y,62),h3=hh(x,y,63);
   var kind="R";
-  if(x>=36&&y<14&&h3>0.93)kind="I";
-  else if(h3<(x>=34&&x<=40&&y>=23&&y<=34?0.20:0.12))kind="C";
-  var level=h2<0.55?1:h2<0.85?2:h2<0.96?3:4;
-  if(kind==="R"&&x>=36&&y>=19&&y<=30&&h2>0.80)level=3;
+  if((x>=36&&y<14&&h3>0.90)||
+     (x>=45&&y>=12&&y<20&&h3>0.96))kind="I";
+  else if(h3<(x>=29&&x<=42&&y>=19&&y<=35?0.20:0.12))kind="C";
+  /* v6.14: tall buildings too. Level 4/5 towers are
+     commoner toward the station-east core and the danchi
+     side, rarer in the north-west fields, but they occur
+     across the town so a collapse has height to lose. */
+  var core=(x>=27&&x<=45&&y>=18&&y<=36)||
+           (x>=34&&y>=20&&y<=31);
+  var heightScore=h2+(core?0.07:0)+(orthRoad?0.03:0)-
+   ((x<18&&y<17)?0.05:0);
+  var level=heightScore<0.32?1:heightScore<0.66?2:
+   heightScore<0.88?3:heightScore<0.97?4:5;
   a.zone=kind;a.tree=0;
   a.b={kind:kind,level:level,
-   seed:Math.floor(hh(x,y,4)*1e9),grow:1,
+   seed:Math.floor(hh(x,y,64)*1e9),grow:1,
    rot:districtRot(x,y),special:null,
-   name:NAMES[kind][Math.floor(hh(x,y,5)*NAMES[kind].length)]};
+   name:NAMES[kind][Math.floor(hh(x,y,65)*NAMES[kind].length)]};
   added++;
  }
- if(added)save();
+ denseVersion=614;save();
  return added;
 }
 if(!load())baseMap();
@@ -385,7 +411,7 @@ TOOLS.forEach(function(t){
 var resetBtn=document.createElement("button");resetBtn.type="button";resetBtn.className="sc-tool";
 resetBtn.textContent="最初";
 resetBtn.addEventListener("click",function(){
- if(window.confirm("取手駅東口の街を最初の姿に戻す？")){baseMap();interior=null;
+ if(window.confirm("取手駅東口の街を最初の姿に戻す？")){baseMap();densifyHouses();interior=null;
   root.classList.remove("interior");msg="取手駅東口の街";save();updateStatus();}});
 toolsEl.appendChild(resetBtn);
 var viewBtn=document.createElement("button");viewBtn.type="button";viewBtn.className="sc-tool";
@@ -463,7 +489,7 @@ function updateStatus(){
 function applyTool(x,y){
  var a=tile(x,y);if(!a)return;
  sel={x:x,y:y};
- if(a.b){interior={x:x,y:y,b:a.b};root.classList.add("interior");
+ if(a.b){interior={x:x,y:y,b:a.b};interiorPerson=null;root.classList.add("interior");
   msg=a.b.name+"の中";updateStatus();return;}
  msg={road:"道路",plaza:"駅前広場",park:"公園",levee:"利根川の堤防",
   water:"利根川",track:"線路",slope:"坂",grass:"空き地"}[a.t]||"空き地";
@@ -535,13 +561,21 @@ function diamond(x,y,z,inset){
  var i=inset||0;
  return [proj(x+i,y+i,z),proj(x+1-i,y+i,z),proj(x+1-i,y+1-i,z),proj(x+i,y+1-i,z)];
 }
+var shadeCache={},shadeCacheN=0;
 function shade(hex,f){
+ /* v6.14: ~1,400 buildings + 2,576 tiles ask for the
+    same few shaded colours every frame */
+ var key=hex+"|"+Math.round(f*50);
+ var hit=shadeCache[key];if(hit)return hit;
  var r,g,b;
  if(hex.charAt(0)==="#"){var n=parseInt(hex.slice(1),16);
   r=(n>>16)&255;g=(n>>8)&255;b=n&255;}
  else{var m=hex.match(/\d+/g);r=+m[0];g=+m[1];b=+m[2];}
  r=Math.min(255,Math.round(r*f));g=Math.min(255,Math.round(g*f));b=Math.min(255,Math.round(b*f));
- return "rgb("+r+","+g+","+b+")";
+ var out="rgb("+r+","+g+","+b+")";
+ if(shadeCacheN>4000){shadeCache={};shadeCacheN=0;}
+ shadeCache[key]=out;shadeCacheN++;
+ return out;
 }
 function clamp01(v){return Math.max(0,Math.min(1,v));}
 function smooth01(v){v=clamp01(v);return v*v*(3-2*v);}
@@ -552,7 +586,20 @@ function smooth01(v){v=clamp01(v);return v*v*(3-2*v);}
    wooded hill south-east of the station, and the land drops south to the
    利根川 floodplain and levee. Values are visual metres on the same
    uncompressed 50m grid -- no distance compression, no omission. */
+var elevCache={};
 function elevAt(x,y){
+ /* tile-centre elevations are asked for constantly;
+    the terrain never changes, so remember them */
+ var kx=Math.round((x+projOX)*2),ky=Math.round((y+projOY)*2);
+ if(Math.abs((x+projOX)*2-kx)<0.001&&
+    Math.abs((y+projOY)*2-ky)<0.001){
+  var key=kx+","+ky,hit=elevCache[key];
+  if(hit!=null)return hit;
+  var v=elevAtCalc(x,y);elevCache[key]=v;return v;
+ }
+ return elevAtCalc(x,y);
+}
+function elevAtCalc(x,y){
  x+=projOX;y+=projOY;
  if(y>=riverY(Math.floor(x))+0.5)return y>=riverY(Math.floor(x))+2.5?10:-5;
  if(y>=riverY(Math.floor(x))-0.5)return 13;  // 利根川堤防 crown
@@ -632,7 +679,7 @@ function rotAxes(rot){var a=(rot||0)*Math.PI/180;
  return {u:[Math.cos(a),Math.sin(a)],v:[-Math.sin(a),Math.cos(a)]};}
 function localPt(cx,cy,lx,ly,rot){var ax=rotAxes(rot);
  return [cx+lx*ax.u[0]+ly*ax.v[0],cy+lx*ax.u[1]+ly*ax.v[1]];}
-function boxRot(cx,cy,w,d,rot,h,colors,baseZ){
+function boxRot(cx,cy,w,d,rot,h,colors,baseZ,simple){
  var bz=baseZ||0,ax=rotAxes(rot);
  var local=[[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]];
  var grid=local.map(function(q){return localPt(cx,cy,q[0],q[1],rot);});
@@ -642,12 +689,18 @@ function boxRot(cx,cy,w,d,rot,h,colors,baseZ){
   poly(top,colors[2],"rgba(0,0,0,.35)");
  }else{
   var normals=[[-ax.v[0],-ax.v[1]],ax.u,ax.v,[-ax.u[0],-ax.u[1]]];
-  var vd=viewerDir();
+  var vd=viewerDir(),bestI=-1,bestDot=0.03;
   for(var i=0;i<4;i++){
    var n=normals[i],dot=n[0]*vd[0]+n[1]*vd[1];
-   if(dot<=0.03)continue; /* face away from viewer */
+   if(dot>bestDot){bestDot=dot;bestI=i;}
+   if(simple||dot<=0.03)continue; /* face away from viewer */
    var j=(i+1)%4;
    poly([top[i],top[j],bot[j],bot[i]],shade(colors[1],0.68+0.42*dot));
+  }
+  if(simple&&bestI>=0){ /* far view: front face + roof only */
+   var bj=(bestI+1)%4;
+   poly([top[bestI],top[bj],bot[bj],bot[bestI]],
+    shade(colors[1],0.68+0.42*bestDot));
   }
   poly(top,colors[2]);
  }
@@ -656,51 +709,241 @@ function boxRot(cx,cy,w,d,rot,h,colors,baseZ){
 }
 /* v5.47: buildings Godzilla touched topple (visual only).
    Saved town data is untouched; rubble stands back up after
-   he leaves (see gzPhysics). */
+   he leaves (see gzPhysics).
+   v6.14 (Shoma 2026-12-15 19:11-19:12): tall buildings
+   must properly crumble, and buildings blown away by the
+   beam must break in varied ways -- snapping in two,
+   folding at a floor, shearing sideways, launching whole,
+   or pancaking floor by floor -- not all topple as one
+   rigid box. The style is chosen deterministically from
+   the building's height, the source (beam wake / blast /
+   crush / body) and the hit strength. */
+function gzBuildingHeight(a){
+ var b=a.b;if(!b)return 0;
+ var baseH={R:[0,20,32,48,66,86],C:[0,24,38,56,74,92],
+  I:[0,26,36,48,60,72]}[b.kind][b.level];
+ if(b.special==="station")baseH=36;
+ if(b.special==="danchi")baseH=88;
+ if(b.special==="temple")baseH=30;
+ if(b.special==="kirin")baseH=54;
+ return baseH*(0.9+((b.seed>>4)%20)/100)*(b.grow==null?1:b.grow);
+}
+function gzHitStyle(a,source,crush,power,x,y){
+ var level=a.b.level||1;
+ var r=gzHash01((a.b.seed%100000)+x*131+y*197+
+  (source?source.length*17:0));
+ if(crush)return level>=3?(r<0.55?"pancake":"crumble"):"crush";
+ if(source==="beam"){
+  /* the shaft's wake: near the beam buildings snap,
+     fold, shear or launch; at the corridor edge the
+     pressure wave mostly topples them */
+  if(power<0.22)return r<0.62?"topple":"shear";
+  if(level>=4)return r<0.34?"fold":r<0.62?"snap":
+   r<0.82?"shear":"launch";
+  if(level===3)return r<0.30?"snap":r<0.55?"fold":
+   r<0.75?"shear":r<0.90?"launch":"topple";
+  return r<0.45?"launch":r<0.65?"snap":
+   r<0.82?"shear":"topple";
+ }
+ if(source==="blast"){
+  if(level>=4)return r<0.30?"fold":r<0.55?"snap":
+   r<0.78?"pancake":"topple";
+  if(level===3)return r<0.34?"snap":r<0.58?"shear":
+   r<0.82?"topple":"launch";
+  return r<0.42?"launch":r<0.72?"topple":"shear";
+ }
+ /* body / tail / other kaiju contact */
+ if(level>=4)return r<0.36?"snap":r<0.62?"fold":"topple";
+ if(level===3)return r<0.34?"snap":r<0.72?"topple":"shear";
+ return r<0.72?"topple":"launch";
+}
+function gzAddHit(x,y,a,dx,dy,opts){
+ opts=opts||{};
+ var key=x+","+y,old=gzHit[key];
+ if(old){
+  if(opts.crush&&!old.crush){
+   old.crush=true;old.source=opts.source||old.source;
+   old.style=gzHitStyle(a,old.source,true,1,x,y);
+   old.dur=Math.max(old.dur||1.2,1.35+(a.b.level||1)*0.12);
+  }
+  return false;
+ }
+ var pl=Math.hypot(dx,dy)||1;
+ var source=opts.source||"body";
+ var power=opts.power==null?0.8:Math.max(0,Math.min(1,opts.power));
+ var style=gzHitStyle(a,source,!!opts.crush,power,x,y);
+ var level=a.b.level||1;
+ var dur=style==="crush"?0.85:
+  style==="pancake"||style==="crumble"?1.45+level*0.13:
+  style==="fold"?1.85+level*0.10:
+  style==="snap"?1.65+level*0.10:
+  style==="shear"?1.55+level*0.08:
+  style==="launch"?1.45:1.5;
+ gzHit[key]={t:-(opts.delay||0),dx:dx/pl,dy:dy/pl,
+  seed:a.b.seed,crush:!!opts.crush,source:source,
+  style:style,power:power,dur:dur,
+  breakAt:0.34+gzHash01((a.b.seed%100000)+x*57+y*91)*0.32};
+ return true;
+}
+function drawBuildingSegment(x,y,a,base,hPx,f0,f1,tr){
+ /* Draw only the horizontal slice f0..f1 of the building
+    (0=ground, 1=roof), under its own transform. The clip
+    rectangle is defined after the transform, so it moves
+    and rotates with the slice it selects. */
+ var halfW=TW()*((a.b.special==="danchi"||a.b.special==="station"||
+  a.b.special==="kirin")?1.12:0.88);
+ var topY=f1>=1?base[1]-hPx-TH()*0.45:base[1]-hPx*f1;
+ var botY=f0<=0?base[1]+TH()*0.45:base[1]-hPx*f0;
+ var pivotX=tr.pivotX==null?base[0]:tr.pivotX;
+ var pivotY=tr.pivotY==null?base[1]:tr.pivotY;
+ ctx.save();
+ if(tr.alpha!=null)ctx.globalAlpha=Math.max(0,Math.min(1,tr.alpha));
+ ctx.translate(pivotX+(tr.tx||0),pivotY+(tr.ty||0));
+ ctx.rotate(tr.rot||0);
+ ctx.scale(tr.sx==null?1:tr.sx,tr.sy==null?1:tr.sy);
+ ctx.translate(-pivotX,-pivotY);
+ ctx.beginPath();
+ ctx.rect(base[0]-halfW,topY,halfW*2,Math.max(1,botY-topY));
+ ctx.clip();
+ drawBuildingRaw(x,y,a);
+ ctx.restore();
+}
 function drawBuilding(x,y,a){
  var hit=(typeof gzHit!=="undefined")?gzHit[x+","+y]:null;
  if(!hit||hit.t<0){drawBuildingRaw(x,y,a);return;}
  var crush=!!hit.crush;
- var p=Math.min(1,hit.t/(crush?0.85:1.5)),e=p*p*(3-2*p);
+ var style=hit.style||(crush?"crush":"topple");
+ var dur=hit.dur||(crush?0.85:1.5);
+ var p=Math.min(1,hit.t/dur),e=p*p*(3-2*p);
  var bz=elevAt(x+0.5,y+0.5),base=proj(x+0.5,y+0.5,bz);
+ var level=a.b.level||1;
+ var hPx=viewMode==="top"?TH()*0.9:
+  Math.max(8,gzBuildingHeight(a)*cam.zoom);
+ var groundPt=proj(x+0.5+hit.dx,y+0.5+hit.dy,bz);
+ var gv=[groundPt[0]-base[0],groundPt[1]-base[1]];
+ var sign=Math.abs(gv[0])>2?(gv[0]>=0?1:-1):
+  ((hit.seed>>3)%2?1:-1);
+ var breakAt=hit.breakAt==null?0.5:hit.breakAt;
+ var breakY=base[1]-hPx*breakAt;
+ var fade=p>0.86?Math.max(0,1-(p-0.86)/0.14):1;
  if(p<1){
-  /* v6.10: slide along the ground direction through
-     proj(), so a building blown sideways in the
-     isometric view falls sideways on the ground, not
-     along a screen axis. Top view is unchanged. */
-  var slide=proj(x+0.5+hit.dx*(crush?0.28:0.55)*e,
-                 y+0.5+hit.dy*(crush?0.28:0.55)*e,bz);
-  ctx.save();
-  ctx.translate(slide[0],slide[1]);
-  ctx.rotate((hit.dx>=0?1:-1)*(crush?0.20:0.42)*e);
-  ctx.scale(1+(crush?0.22:0)*e,1-(crush?0.92:0.62)*e*e);
-  ctx.translate(-base[0],-base[1]);
-  drawBuildingRaw(x,y,a);
-  ctx.restore();
+  if(style==="pancake"||style==="crumble"){
+   /* floor by floor: lower slices fail first, the
+      slices above drop onto them, offset and twisting
+      as they land -- a tall building crumpling, not
+      shrinking as one box */
+   var slices=cam.zoom<0.30?3:(level>=4?6:4);
+   for(var si=0;si<slices;si++){
+    var f0=si/slices,f1=(si+1)/slices;
+    var q=clamp01((p-(slices-1-si)*0.045)/0.78);
+    var qe=q*q*(3-2*q);
+    var jitter=style==="crumble"?
+     (gzHash01(hit.seed%10000+si*37)-0.5):0;
+    drawBuildingSegment(x,y,a,base,hPx,f0,f1,{
+     tx:gv[0]*(0.10+0.30*f0)*qe+jitter*TW()*0.16*qe,
+     ty:gv[1]*(0.10+0.30*f0)*qe+hPx*f0*0.74*qe,
+     rot:sign*(0.03+0.11*f0)*qe+jitter*0.16*qe,
+     sx:1+0.10*qe,sy:1-0.38*qe,alpha:fade});
+   }
+  }else if(style==="fold"||style==="snap"||style==="shear"){
+   /* lower stump stays and starts to crumple */
+   drawBuildingSegment(x,y,a,base,hPx,0,breakAt,{
+    tx:gv[0]*0.12*e,ty:gv[1]*0.12*e,
+    rot:sign*0.05*e,sx:1+0.08*e,sy:1-0.30*e*e,
+    alpha:fade});
+   var q2=clamp01((p-0.10)/0.82),qe2=q2*q2*(3-2*q2);
+   if(style==="fold"){
+    /* the top folds over at the broken floor, hinging
+       down across the stump and the street */
+    drawBuildingSegment(x,y,a,base,hPx,breakAt,1,{
+     pivotX:base[0],pivotY:breakY,
+     tx:gv[0]*0.34*qe2,
+     ty:gv[1]*0.34*qe2+hPx*0.10*qe2,
+     rot:sign*1.18*qe2,alpha:fade});
+   }else if(style==="snap"){
+    /* the top breaks clean off, is thrown clear, then
+       falls tumbling */
+    drawBuildingSegment(x,y,a,base,hPx,breakAt,1,{
+     pivotX:base[0],pivotY:breakY,
+     tx:gv[0]*(0.28*qe2+0.62*qe2*qe2),
+     ty:gv[1]*(0.28*qe2+0.62*qe2*qe2)-
+      Math.sin(Math.PI*Math.min(1,q2*1.12))*hPx*0.20+
+      hPx*0.58*qe2*qe2,
+     rot:sign*0.88*qe2,alpha:fade});
+   }else{ /* shear: the top slides off sideways */
+    drawBuildingSegment(x,y,a,base,hPx,breakAt,1,{
+     pivotX:base[0],pivotY:breakY,
+     tx:gv[0]*0.88*qe2,
+     ty:gv[1]*0.88*qe2+hPx*0.40*qe2*qe2,
+     rot:sign*0.30*qe2,alpha:fade});
+   }
+  }else if(style==="launch"){
+   /* blown whole through the air, tumbling, then
+      smashing flat where it lands */
+   var dist=Math.max(0.55,1.28-level*0.09)*
+    (0.65+0.55*(hit.power==null?0.8:hit.power));
+   var land=clamp01((p-0.72)/0.28);
+   drawBuildingSegment(x,y,a,base,hPx,0,1,{
+    tx:gv[0]*dist*e,
+    ty:gv[1]*dist*e-Math.sin(Math.PI*p)*hPx*0.34,
+    rot:sign*0.78*e,sx:1+0.18*land,
+    sy:1-0.58*land*land,alpha:fade});
+  }else if(style==="crush"){
+   drawBuildingSegment(x,y,a,base,hPx,0,1,{
+    tx:gv[0]*0.28*e,ty:gv[1]*0.28*e,
+    rot:sign*0.20*e,sx:1+0.22*e,sy:1-0.92*e*e,
+    alpha:fade});
+  }else{ /* topple */
+   drawBuildingSegment(x,y,a,base,hPx,0,1,{
+    pivotX:base[0]+gv[0]*0.25,pivotY:base[1]+gv[1]*0.25,
+    tx:gv[0]*0.42*e,ty:gv[1]*0.42*e,
+    rot:sign*0.62*e,sy:1-0.55*e*e,alpha:fade});
+  }
+  /* dust bursting from the break / landing, as soft
+     smoke masses -- never the buggy grain particles */
+  if(p>0.12&&p<0.98&&cam.zoom>=0.28){
+   var dustA=0.30*Math.sin(Math.PI*p);
+   gzSmokeBlob(base[0]+gv[0]*0.30*e,
+    base[1]-hPx*breakAt*(1-e*0.55)+gv[1]*0.30*e,
+    TW()*(0.34+level*0.055)*(0.7+e),
+    TW()*(0.22+level*0.035)*(0.7+e),
+    (hit.seed%997)+13,dustA,"196,184,158",0);
+   gzSmokeBlob(base[0]+gv[0]*0.55*e,base[1]+gv[1]*0.55*e,
+    TW()*(0.42+level*0.05)*(0.6+e),
+    TW()*0.24*(0.6+e),(hit.seed%997)+29,
+    dustA*0.8,"170,158,140",0);
+  }
  }
  /* rubble mound: pulverised slabs, roof fragments and
-    broken beams heaped where the house stood */
+    broken beams heaped where the house stood, spread
+    further along the throw for snapped/launched tops */
  var s=hit.seed;
  var mound=proj(x+0.5+hit.dx*0.18*e,y+0.5+hit.dy*0.18*e,bz+2);
  gzSmokeBlob(mound[0],mound[1],TW()*(crush?0.52:0.40),
   TW()*(viewMode==="top"?0.46:0.26)*(crush?1.15:1),
   s%997,0.55+0.35*e,"96,84,70",0);
  var cols=["#7d7a72","#655c4e","#94876f","#57504a","#8a5a44","#6a6255"];
- var slabs=crush?12:5;
+ var slabs=cam.zoom<0.30?Math.min(8,4+level):
+  Math.min(18,(crush?10:5)+level*2);
+ var spread=(style==="launch"||style==="snap")?0.85:
+  (style==="fold"||style==="shear")?0.62:0.38;
  for(var i=0;i<slabs;i++){
-  var ox=((s>>(i*3))%9-4)*0.10+hit.dx*0.20*e,
-      oy=((s>>(i*3+1))%9-4)*0.10+hit.dy*0.20*e;
+  var along=gzHash01((s%100000)+i*41)*spread*e;
+  var side=(gzHash01((s%100000)+i*43)-0.5)*0.55*e;
+  var ox=((s>>(i*3))%9-4)*0.07+hit.dx*along-hit.dy*side,
+      oy=((s>>(i*3+1))%9-4)*0.07+hit.dy*along+hit.dx*side;
   boxRot(x+0.5+ox,y+0.5+oy,
    (crush?0.34:0.55)-((s>>i)%3)*0.09,crush?0.30:0.42,
    ((s>>(i*2))%110)-55,
    (crush?3:5)+((s>>(i*4))%10)*(crush?1.25:1)*e,
    [cols[i%6],cols[(i+1)%6],cols[(i+2)%6]],bz);
  }
- if(crush&&e>0.45){
+ if((crush||level>=3)&&e>0.45){
   ctx.strokeStyle="rgba(48,34,22,.9)";ctx.lineCap="round";
-  for(var j=0;j<5;j++){
-   var bx=x+0.22+((s>>(j*4))%55)/100;
-   var by=y+0.22+((s>>(j*4+2))%55)/100;
+  var beams=Math.min(8,3+level);
+  for(var j=0;j<beams;j++){
+   var bx=x+0.22+((s>>(j*4))%55)/100+hit.dx*0.25*e;
+   var by=y+0.22+((s>>(j*4+2))%55)/100+hit.dy*0.25*e;
    var p1=proj(bx,by,bz+4);
    var p2=proj(bx+(((s>>(j*3))%40)-20)/55,
                by+(((s>>(j*3+1))%40)-20)/55,
@@ -715,6 +958,12 @@ function drawBuildingRaw(x,y,a){
  var b=a.b;if(!b)return;
  var z=cam.zoom,grow=b.grow==null?1:b.grow;
  var s=b.seed;
+ /* v6.14: with ~1,400 buildings the far view needs a
+    level of detail. Windows/awnings/chimney smoke are
+    sub-pixel when zoomed out anyway; the packed roofs
+    and walls carry the density. Full detail returns
+    as soon as he zooms in to the photo's distance. */
+ var detail=z>=0.78?2:z>=0.42?1:0;
  var palettes={
   R:[["#cbb99a","#e6dcc4","#8a4a3a"],["#b8c4c8","#dce6e8","#5a6a72"],
      ["#d8c8a8","#f0e6cc","#7a3a2e"],["#c8b8a0","#e8dcc8","#4a5a6a"]],
@@ -734,9 +983,13 @@ function drawBuildingRaw(x,y,a){
     danchi long east-west slabs, shops parallel to the station street */
  var fp={station:[0.95,1.9],danchi:[1.75,0.58],kirin:[0.9,1.75],
    nishitoride:[1.4,0.8],temple:[0.9,0.9]}[b.special]||
-   (b.special?[0.92,0.98]:[0.86,0.72]);
+   /* v6.14: ordinary buildings fill more of their lot,
+      like the packed block in Shoma's photo -- narrow
+      grass seams between neighbours, not lawns */
+   (b.special?[0.92,0.98]:[0.90,0.78]);
  var f=boxRot(x+0.5,y+0.5,fp[0],fp[1],b.rot||0,h,
-   [shade(pal[0],1),shade(pal[1],1),shade(pal[2],1)],bz);
+   [shade(pal[0],1),shade(pal[1],1),shade(pal[2],1)],bz,
+   detail===0);
  var D0=f.D0,C0=f.C0,B0=f.B0;
  var rows=Math.max(1,Math.round(h/15)),
      cols=b.special==="danchi"?6:(b.special==="station"?2:3);
@@ -744,7 +997,7 @@ function drawBuildingRaw(x,y,a){
  var _sdot=_ax.v[0]*_vd[0]+_ax.v[1]*_vd[1],
      _edot=_ax.u[0]*_vd[0]+_ax.u[1]*_vd[1];
  var _south=_sdot>0,_east=_edot>0;
- if(grow>0.55&&viewMode!=="top"){
+ if(detail===2&&grow>0.55&&viewMode!=="top"){
   /* v6.11: windows on the faces the viewer can see;
      a face edge-on to the viewer gets none, instead of
      a dotted line of squashed windows along its edge */
@@ -753,7 +1006,7 @@ function drawBuildingRaw(x,y,a){
   if(_edot>0.12)windowsOn(C0,B0,h*z,rows,2,s>>5);
   else if(_edot<-0.12)windowsOn(f.A0,D0,h*z,rows,2,s>>5);
  }
- if(b.kind==="R"&&b.level<=2&&!b.special&&viewMode!=="top"){
+ if(detail>=1&&b.kind==="R"&&b.level<=2&&!b.special&&viewMode!=="top"){
   // gable roof
   var rp1=localPt(x+0.5,y+0.5,-0.37,0,b.rot||0),
       rp2=localPt(x+0.5,y+0.5,0.37,0,b.rot||0);
@@ -763,7 +1016,7 @@ function drawBuildingRaw(x,y,a){
   if(_east)poly([f.B,f.C,ridge2],shade(pal[2],1.05));
   else poly([f.A,f.D,ridge1],shade(pal[2],1.05));
  }
- if(b.special==="danchi"&&viewMode!=="top"){
+ if(detail>=1&&b.special==="danchi"&&viewMode!=="top"){
   // balconies on the south face, floor by floor
   ctx.strokeStyle="rgba(60,60,60,.55)";ctx.lineWidth=Math.max(1,1.6*z);
   var _b0=_south?D0:f.A0,_b1=_south?C0:B0;
@@ -772,7 +1025,7 @@ function drawBuildingRaw(x,y,a){
    ctx.beginPath();
    ctx.moveTo(_b0[0],_b0[1]-h*z*v);ctx.lineTo(_b1[0],_b1[1]-h*z*v);ctx.stroke();}
  }
- if(b.kind==="C"&&grow>0.7&&viewMode!=="top"){
+ if(detail===2&&b.kind==="C"&&grow>0.7&&viewMode!=="top"){
   // awning + sign board on south face
   var _sy=_south?1:-1;
   var awp=[[-0.42,0.55*_sy],[0.42,0.55*_sy],[0.42,0.38*_sy],[-0.42,0.38*_sy]].map(function(q){
@@ -782,7 +1035,7 @@ function drawBuildingRaw(x,y,a){
   poly([aw1,aw2,aw3,aw4],{izakaya:"#8a2e2e",conveni:"#2e6fd8",matsuya:"#e8b81c",
     hidakaya:"#c0392b",bamiyan:"#e88aa0",shinroku:"#4a3a2a",mosh:"#2a6a6a"}[b.special]||"#3a6a4a");
  }
- if(b.kind==="I"&&grow>0.7&&viewMode!=="top"){
+ if(detail===2&&b.kind==="I"&&grow>0.7&&viewMode!=="top"){
   var chp=localPt(x+0.5,y+0.5,0.25,-0.45,b.rot||0);
   var ch=boxRot(chp[0],chp[1],0.18,0.18,b.rot||0,h+18*grow,
     ["#7a6a5a","#9a8a76","#5a4f42"],bz);
@@ -791,7 +1044,7 @@ function drawBuildingRaw(x,y,a){
   for(var i=0;i<3;i++){ctx.beginPath();
    ctx.arc(ch.A[0]+Math.sin(t+i)*4*z,ch.A[1]-(6+i*8)*z,(3+i*2)*z,0,7);ctx.fill();}
  }
- if(grow<1&&viewMode!=="top"){
+ if(detail>=1&&grow<1&&viewMode!=="top"){
   // construction scaffold
   ctx.strokeStyle="#c8a24a";ctx.lineWidth=Math.max(1,1.5*z);
   [f.D,f.C,f.B].forEach(function(p){
@@ -944,17 +1197,23 @@ function gzHash01(n){
  var x=Math.sin(n*127.1+311.7)*43758.5453;
  return x-Math.floor(x);
 }
+var mixCache={},mixCacheN=0;
 function mixHex(a,b,t){
  t=Math.max(0,Math.min(1,t));
+ var key=a+"|"+b+"|"+Math.round(t*50);
+ var hit=mixCache[key];if(hit)return hit;
  function rgb(h){
   if(h.charAt(0)==="#"){var n=parseInt(h.slice(1),16);
    return [(n>>16)&255,(n>>8)&255,n&255];}
   var m=h.match(/\d+/g);return [+m[0],+m[1],+m[2]];
  }
  var A=rgb(a),B=rgb(b);
- return "rgb("+Math.round(A[0]+(B[0]-A[0])*t)+","+
+ var out="rgb("+Math.round(A[0]+(B[0]-A[0])*t)+","+
   Math.round(A[1]+(B[1]-A[1])*t)+","+
   Math.round(A[2]+(B[2]-A[2])*t)+")";
+ if(mixCacheN>4000){mixCache={};mixCacheN=0;}
+ mixCache[key]=out;mixCacheN++;
+ return out;
 }
 function gzScorchAt(x,y){return gzScorch[x+","+y]||null;}
 function gzScorchStrength(x,y){
@@ -1114,10 +1373,9 @@ function gzCrushAt(x,y,radius){
   var a=tile(xx,yy);if(!a||!a.b)continue;
   if(Math.hypot(xx+0.5-x,yy+0.5-y)>radius)continue;
   var key=xx+","+yy;
-  if(gzHit[key]){gzHit[key].crush=true;continue;}
-  var px=(xx+0.5-x)||0.3,py=(yy+0.5-y)||0.2,pl=Math.hypot(px,py)||1;
-  gzHit[key]={t:0,dx:px/pl,dy:py/pl,seed:a.b.seed,crush:true};
-  hitNew=true;
+  var px=(xx+0.5-x)||0.3,py=(yy+0.5-y)||0.2;
+  if(gzAddHit(xx,yy,a,px,py,{crush:true,source:"crush",power:1}))
+   hitNew=true;
  }
  if(hitNew){
   gz.shake=Math.min(2.1,gz.shake+0.8*gzScreenVol(x,y));
@@ -1163,7 +1421,7 @@ function drawTile(x,y){
   ctx.beginPath();ctx.moveTo(p1[0],p1[1]);ctx.lineTo(p2[0],p2[1]);ctx.stroke();
   return;
  }
- if(viewMode!=="top")terrainSides(x,y,e);
+ if(viewMode!=="top"&&!(cam.zoom<0.34&&a.b))terrainSides(x,y,e);
  if(a.t==="levee"){
   poly(diamond(x,y,e),
    mixHex(mixHex("#93bd72","#4a2c17",Math.min(1,burn*1.2)),
@@ -1185,7 +1443,8 @@ function drawTile(x,y){
  }
  // hill shading: higher ground reads lighter, valley floors deeper green
  var lf=0.82+Math.min(0.38,Math.max(0,e)/70);
- poly(diamond(x,y,e),shade(ground,lf),"rgba(0,0,0,.13)");
+ poly(diamond(x,y,e),shade(ground,lf),
+  cam.zoom>=0.42?"rgba(0,0,0,.13)":null);
  if(a.t==="slope"){
   // contour/step lines across the slope face direction (雁耕坂)
   ctx.strokeStyle="rgba(240,235,210,"+(0.5*(1-burn)).toFixed(3)+")";
@@ -1208,7 +1467,7 @@ function drawTile(x,y){
   poly(diamond(x,y,e+0.4,0.02),mixHex("#8f9296","#191512",burn));
   poly(diamond(x,y,e+0.8,0.10),
    mixHex(a.t==="plaza"?"#5a5e66":"#4c4f55","#0c0a09",burn*0.96));
-  if(burn<0.86){
+  if(burn<0.86&&cam.zoom>=0.38){
    var c=proj(x+0.5,y+0.5,e+1);
    ctx.strokeStyle="rgba(232,226,200,"+
     Math.max(0,0.92-burn*1.08).toFixed(3)+")";
@@ -1228,8 +1487,9 @@ function drawTile(x,y){
   var c2=proj(x+0.5,y+0.5,e+1);
   ctx.strokeStyle=mixHex("#3c3c40","#090807",burn);
   ctx.lineWidth=Math.max(1,2.4*z);
-  var linked=false;
-  for(var ty2=-1;ty2<=1;ty2++)for(var tx2=-1;tx2<=1;tx2++){
+  var linked=cam.zoom<0.38;
+  for(var ty2=-1;ty2<=1&&cam.zoom>=0.38;ty2++)
+  for(var tx2=-1;tx2<=1;tx2++){
    if(!tx2&&!ty2)continue;
    var nn=tile(x+tx2,y+ty2);
    if(nn&&nn.t==="track"){linked=true;
@@ -2226,9 +2486,8 @@ function gzSmash(){
   var key=x+","+y;if(gzHit[key])continue;
   var d=Math.hypot(x+0.5-gz.x,y+0.5-gz.y);
   if(d>1.18)continue;
-  var px=(x+0.5-gz.x)+gz.hx*0.9,py=(y+0.5-gz.y)+gz.hy*0.9,
-      pl=Math.hypot(px,py)||1;
-  gzHit[key]={t:0,dx:px/pl,dy:py/pl,seed:a.b.seed};
+  var px=(x+0.5-gz.x)+gz.hx*0.9,py=(y+0.5-gz.y)+gz.hy*0.9;
+  gzAddHit(x,y,a,px,py,{source:"body",power:0.82});
   gzSpawnDebris(x+0.5,y+0.5,10,3.4,34);
   gzSpawnDust(x+0.5,y+0.5,4,true);
   gz.shake=Math.min(1.6,gz.shake+0.9*gzScreenVol(x,y));
@@ -2350,10 +2609,10 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
   if(d>radius)continue;
   var key=xx+","+yy;
   var core=big&&d<radius*0.38;
-  if(gzHit[key]){if(core)gzHit[key].crush=true;continue;}
-  var px=(xx+0.5-x)||0.3,py=(yy+0.5-y)||0.2,pl=Math.hypot(px,py)||1;
+  var px=(xx+0.5-x)||0.3,py=(yy+0.5-y)||0.2;
   var delay=big?Math.max(0,d-1.8)*0.09:0;
-  gzHit[key]={t:-delay,dx:px/pl,dy:py/pl,seed:a.b.seed,crush:core};
+  gzAddHit(xx,yy,a,px,py,{crush:core,source:"blast",
+   delay:delay,power:core?1:Math.max(0.15,1-d/radius)});
   gzSpawnDebris(xx+0.5,yy+0.5,12,5.2,52);
  }
  gzSpawnDust(x,y,big?24:6,true);
@@ -2457,9 +2716,9 @@ function gzBeamWake(ph){
      passes, like the pressure wave arriving. */
   var nb=nearBeam(xx+0.5,yy+0.5,2.6);
   if(!nb)continue;
-  gzHit[key]={t:-Math.max(0,nb.dist-1.4)*0.10,
-   dx:nb.dx,dy:nb.dy,seed:a.b.seed};
-  hitNew=true;
+  if(gzAddHit(xx,yy,a,nb.dx,nb.dy,{source:"beam",
+   delay:Math.max(0,nb.dist-1.4)*0.10,
+   power:Math.max(0.08,1-nb.dist/2.6)}))hitNew=true;
  }
  function blowVehicle(v,radius,power,isTrain){
   if(v.state!=="drive")return;
@@ -2576,17 +2835,78 @@ var GZ_HEAD_PIVOT=[0.64,0,2.22];     /* atop the forward-leaning neck */
    17:44); a narrower skull with finer parts is the
    delicate Minus One face, not a lump. */
 var GZ_HEAD_DEPTH=1.22,GZ_HEAD_WIDTH=1.02;
-/* v6.09 (Shoma 2026-12-15 18:05): lowpoly's indexed
-   Godzilla head (damplow.indexed-head.v1), authored in
-   the same pre-gzHeadPoint units as the old box head:
-   +X forward, +Y side, +Z up, pivot [0.84,0,1.72].
-   Skull 764 vertices / 754 faces, jaw 241 / 248; the
-   jaw's rest pose is already open, so animation adds
-   only opening beyond rest around [0.878,0,1.604].
-   Vertices are flat [x,y,z,...]; each face is
-   [vertex indices..., palette index] (3 or 4 indices). */
-var GZ_HEAD_PALETTE=["#552627","#404043","#303034","#515052","#474648","#37373a","#180e12","#713739","#874646","#c8bba1","#211b19","#bba471","#1c1512","#211d1e"];
-var GZ_HEAD_MESH={skull:{v:[0.708,0.0297,1.6706,0.708,-0.00004,1.655,0.708,-0.02991,1.67086,0.708,-0.0455,1.70454,0.708,-0.05109,1.73498,0.708,-0.05297,1.772,0.708,-0.05173,1.80078,0.708,-0.04919,1.81782,0.708,-0.04479,1.83446,0.708,-0.03595,1.85371,0.708,-0.02204,1.86914,0.708,0.00008,1.876,0.708,0.02202,1.86915,0.708,0.03593,1.85374,0.708,0.04478,1.8345,0.708,0.04918,1.81785,0.708,0.05173,1.80083,0.708,0.05297,1.77213,0.708,0.0511,1.73503,0.708,0.04551,1.70458,0.752,0.14138,1.76678,0.752,0.12607,1.71359,0.752,0.14687,1.83158,0.752,0.14347,1.8817,0.752,0.1364,1.91144,0.752,0.1242,1.94051,0.752,0.09967,1.97411,0.752,0.06108,2.00104,0.752,0.00022,2.013,0.752,-0.06113,2.00102,0.752,-0.09971,1.97407,0.752,-0.12423,1.94045,0.752,-0.13642,1.91138,0.752,-0.14348,1.88163,0.752,-0.14687,1.83135,0.752,-0.14137,1.7667,0.752,-0.12604,1.71353,0.752,-0.08294,1.6547,0.752,-0.00012,1.627,0.752,0.08237,1.65424,0.833,0.19337,1.79957,0.833,0.17448,1.73466,0.833,0.20513,1.87863,0.833,0.20107,1.93979,0.833,0.19115,1.97608,0.833,0.17405,2.01155,0.833,0.13967,2.05255,0.833,0.08559,2.08541,0.833,0.00031,2.1,0.833,-0.08567,2.08538,0.833,-0.13973,2.0525,0.833,-0.1741,2.01148,0.833,-0.19118,1.976,0.833,-0.20108,1.9397,0.833,-0.20512,1.87835,0.833,-0.19335,1.79946,0.833,-0.17445,1.73458,0.833,-0.11622,1.6628,0.833,-0.00016,1.629,0.833,0.11542,1.66224,0.961,0.20764,1.82305,0.961,0.18703,1.75264,0.961,0.22745,1.90883,0.961,0.22006,1.97519,0.961,0.2082,2.01456,0.961,0.19031,2.05303,0.961,0.15189,2.09752,0.961,0.09307,2.13317,0.961,0.00034,2.149,0.961,-0.09315,2.13313,0.961,-0.15196,2.09746,0.961,-0.19036,2.05296,0.961,-0.20823,2.01447,0.961,-0.22009,1.97509,0.961,-0.22745,1.90853,0.961,-0.2076,1.82294,0.961,-0.187,1.75255,0.961,-0.12636,1.67468,0.961,-0.00018,1.638,0.961,0.12549,1.67406,1.037,0.2204,1.83488,1.037,0.18888,1.76529,1.037,0.23548,1.91965,1.037,0.21778,1.98523,1.037,0.20426,2.02413,1.037,0.19343,2.06216,1.037,0.14995,2.10613,1.037,0.09182,2.14135,1.037,0.00033,2.157,1.037,-0.09191,2.14132,1.037,-0.15001,2.10607,1.037,-0.19348,2.06209,1.037,-0.20429,2.02405,1.037,-0.21782,1.98513,1.037,-0.2355,1.91935,1.037,-0.22035,1.83477,1.037,-0.18883,1.7652,1.037,-0.12469,1.68825,1.037,-0.00017,1.652,1.037,0.12383,1.68764,1.113,0.21691,1.83631,1.113,0.18251,1.77264,1.113,0.22607,1.91386,1.113,0.18867,1.97385,1.113,0.17319,2.00945,1.113,0.18875,2.04424,1.113,0.14309,2.08446,1.113,0.08767,2.11669,1.113,0.00032,2.131,1.113,-0.08775,2.11666,1.113,-0.14316,2.08441,1.113,-0.18878,2.04417,1.113,-0.17318,2.00937,1.113,-0.18875,1.97376,1.113,-0.22611,1.91358,1.113,-0.21686,1.83621,1.113,-0.18246,1.77256,1.113,-0.11906,1.70216,1.113,-0.00017,1.669,1.113,0.11824,1.70161,1.171,0.21227,1.83637,1.171,0.18227,1.77877,1.171,0.21741,1.90654,1.171,0.17041,1.96082,1.171,0.15371,1.99302,1.171,0.18273,2.0245,1.171,0.14287,2.06089,1.171,0.08767,2.09005,1.171,0.00032,2.103,1.171,-0.08775,2.09002,1.171,-0.14293,2.06084,1.171,-0.18274,2.02444,1.171,-0.15368,1.99295,1.171,-0.1705,1.96074,1.171,-0.21744,1.90629,1.171,-0.21223,1.83628,1.171,-0.18222,1.7787,1.171,-0.11906,1.715,1.171,-0.00017,1.685,1.171,0.11824,1.7145,1.231,0.18665,1.82109,1.231,0.1637,1.77121,1.231,0.19128,1.88186,1.231,0.16446,1.92887,1.231,0.15204,1.95676,1.231,0.16252,1.98402,1.231,0.1287,2.01553,1.231,0.07894,2.04078,1.231,0.00029,2.052,1.231,-0.07901,2.04076,1.231,-0.12876,2.01549,1.231,-0.16254,1.98396,1.231,-0.15203,1.95669,1.231,-0.16452,1.9288,1.231,-0.1913,1.88164,1.231,-0.18662,1.82102,1.231,-0.16366,1.77115,1.231,-0.10721,1.71598,1.231,-0.00015,1.69,1.231,0.10647,1.71555,1.291,0.16018,1.79616,1.291,0.14513,1.75234,1.291,0.16432,1.84954,1.291,0.15703,1.89083,1.291,0.15008,1.91533,1.291,0.14447,1.93928,1.291,0.11956,1.96696,1.291,0.08029,1.98915,1.291,0.00083,1.999,1.291,-0.08035,1.98913,1.291,-0.11961,1.96693,1.291,-0.1445,1.93923,1.291,-0.15009,1.91528,1.291,-0.15705,1.89077,1.291,-0.16433,1.84935,1.291,-0.16017,1.79609,1.291,-0.1451,1.75228,1.291,-0.10298,1.70382,1.291,-0.00049,1.681,1.291,0.1024,1.70344,1.38,0.15571,1.7708,1.38,0.14153,1.72712,1.38,0.16002,1.82401,1.38,0.15684,1.86517,1.38,0.15053,1.8896,1.38,0.13964,1.91347,1.38,0.11665,1.94106,1.38,0.07833,1.96318,1.38,0.00081,1.973,1.38,-0.07839,1.96316,1.38,-0.11669,1.94103,1.38,-0.13967,1.91342,1.38,-0.15055,1.88954,1.38,-0.15685,1.86511,1.38,-0.16002,1.82382,1.38,-0.1557,1.77073,1.38,-0.14151,1.72706,1.38,-0.10047,1.67875,1.38,-0.00048,1.656,1.38,0.0999,1.67837,1.45,0.14693,1.75885,1.45,0.13357,1.71971,1.45,0.151,1.80652,1.45,0.14805,1.8434,1.45,0.14209,1.86528,1.45,0.13167,1.88612,1.45,0.11009,1.90428,1.45,0.07393,1.92734,1.45,0.00077,1.9387,1.45,-0.07398,1.92732,1.45,-0.11013,1.90426,1.45,-0.13169,1.88608,1.45,-0.1421,1.86523,1.45,-0.14806,1.84334,1.45,-0.151,1.80635,1.45,-0.14692,1.75879,1.45,-0.13354,1.71966,1.45,-0.09482,1.67638,1.45,-0.00045,1.656,1.45,0.09428,1.67604,1.505,0.12261,1.76683,1.505,0.11146,1.73417,1.505,0.126,1.80661,1.505,0.12354,1.83739,1.505,0.11856,1.85563,1.505,0.10986,1.87208,1.505,0.09186,1.87588,1.505,0.06169,1.90075,1.505,0.00064,1.91466,1.505,-0.06173,1.90072,1.505,-0.09189,1.87587,1.505,-0.10989,1.87205,1.505,-0.11858,1.85559,1.505,-0.12354,1.83734,1.505,-0.126,1.80647,1.505,-0.1226,1.76678,1.505,-0.11143,1.73413,1.505,-0.07912,1.69801,1.505,-0.00038,1.681,1.505,0.07867,1.69773,1.538,0.08174,1.77282,1.538,0.0743,1.74816,1.538,0.084,1.80287,1.538,0.08236,1.82611,1.538,0.07904,1.8399,1.538,0.07324,1.85315,1.538,0.06124,1.86597,1.538,0.04112,1.87982,1.538,0.00043,1.88645,1.538,-0.04115,1.87981,1.538,-0.06126,1.86595,1.538,-0.07326,1.85313,1.538,-0.07905,1.83987,1.538,-0.08236,1.82608,1.538,-0.084,1.80276,1.538,-0.08173,1.77278,1.538,-0.07429,1.74813,1.538,-0.05275,1.72085,1.538,-0.00025,1.708,1.538,0.05245,1.72063,1.556,0.02919,1.78451,1.556,0.02654,1.77252,1.556,0.03,1.79911,1.556,0.02941,1.81041,1.556,0.02823,1.81711,1.556,0.02616,1.82362,1.556,0.02187,1.83071,1.556,0.01469,1.83702,1.556,0.00015,1.8399,1.556,-0.0147,1.83701,1.556,-0.02188,1.8307,1.556,-0.02616,1.82361,1.556,-0.02823,1.81709,1.556,-0.02942,1.81039,1.556,-0.03,1.79906,1.556,-0.02919,1.78449,1.556,-0.02653,1.7725,1.556,-0.01884,1.75924,1.556,-0.00009,1.753,1.556,0.01873,1.75914,1.562,0.00876,1.79169,1.562,0.00796,1.78838,1.562,0.009,1.79572,1.562,0.00882,1.79884,1.562,0.00847,1.80069,1.562,0.00785,1.80247,1.562,0.00656,1.80432,1.562,0.00441,1.80611,1.562,0.00005,1.80695,1.562,-0.00441,1.80611,1.562,-0.00656,1.80432,1.562,-0.00785,1.80247,1.562,-0.00847,1.80068,1.562,-0.00882,1.79883,1.562,-0.009,1.79571,1.562,-0.00876,1.79169,1.562,-0.00796,1.78838,1.562,-0.00565,1.78472,1.562,-0.00003,1.783,1.562,0.00562,1.78469,0.863,0,1.684,0.94008,0,1.64,0.9175,0.08512,1.64,0.94008,0,1.552,0.9175,0.08512,1.552,0.863,0,1.508,0.863,0.12038,1.64,0.863,0.12038,1.552,0.8085,0.08512,1.64,0.8085,0.08512,1.552,0.78592,0,1.64,0.78592,0,1.552,0.8085,-0.08512,1.64,0.8085,-0.08512,1.552,0.863,-0.12038,1.64,0.863,-0.12038,1.552,0.9175,-0.08512,1.64,0.9175,-0.08512,1.552,0.75794,-0.15723,1.75583,0.78696,-0.15867,1.74225,0.83802,-0.19545,1.79227,0.714,-0.07088,1.73513,0.78696,-0.17334,1.80869,0.84772,-0.20022,1.76038,0.8716,-0.17851,1.73305,0.91363,-0.19262,1.78066,0.80855,-0.17885,1.75943,0.8716,-0.20261,1.82085,0.94437,-0.21138,1.8059,0.96705,-0.19983,1.78466,1.00696,-0.21557,1.82156,0.90718,-0.2023,1.80476,0.96705,-0.22154,1.84883,1.04843,-0.23064,1.81186,1.07133,-0.1924,1.77208,1.11163,-0.21443,1.82285,1.01088,-0.21772,1.8161,1.07133,-0.23897,1.87968,0.77898,-0.18149,1.8326,0.80907,-0.18573,1.80415,0.86204,-0.21194,1.86972,0.72962,-0.10702,1.79142,0.80907,-0.19107,1.89992,0.87826,-0.21968,1.89934,0.90727,-0.21138,1.84557,0.95832,-0.23088,1.91837,0.8307,-0.21167,1.88663,0.90727,-0.21677,1.95419,0.96548,-0.24385,1.89761,0.99248,-0.22404,1.84758,1.04001,-0.24017,1.90842,0.92119,-0.22565,1.88854,0.99248,-0.22905,1.95841,1.06679,-0.24389,1.93084,1.09325,-0.23713,1.88466,1.13983,-0.22215,1.92199,1.02338,-0.24088,1.93091,1.09325,-0.21406,1.96075,0.78797,-0.13675,2.01245,0.81728,-0.1664,2.00098,0.86887,-0.15773,2.05497,0.7399,-0.09625,1.93383,0.81728,-0.12061,2.04959,0.90024,-0.17999,2.06386,0.92813,-0.19177,2.03893,0.97722,-0.17988,2.0744,0.8545,-0.17189,2.03671,0.92813,-0.15788,2.08129,0.97562,-0.18186,2.08809,1.00276,-0.19409,2.05982,1.05054,-0.17555,2.08159,0.9311,-0.17744,2.06616,1.00276,-0.15742,2.09994,1.06813,-0.18497,2.08367,1.09104,-0.19595,2.03556,1.13134,-0.17507,2.05477,1.03057,-0.1845,2.08032,1.09104,-0.14574,2.09349,0.82435,-0.11227,2.07851,0.85221,-0.14377,2.06081,0.90126,-0.11625,2.1003,0.77864,-0.09464,2.0199,0.85221,-0.07695,2.09739,0.91463,-0.11179,2.12214,0.94295,-0.13402,2.10665,0.99279,-0.1102,2.13067,0.86819,-0.10857,2.09292,0.94295,-0.08286,2.13108,1.00423,-0.11088,2.14477,1.03073,-0.1446,2.1132,1.07737,-0.10411,2.12388,0.96077,-0.11196,2.12845,1.03073,-0.06308,2.15057,0.8391,-0.0855,2.11852,0.86827,-0.10216,2.09409,0.91961,-0.07737,2.12362,0.79126,-0.06705,2.04699,0.86827,-0.04529,2.11075,0.92899,-0.08222,2.13941,0.95197,-0.11605,2.12096,0.9924,-0.07947,2.14241,0.89132,-0.08057,2.1128,0.95197,-0.03853,2.14381,1.03288,-0.07996,2.16553,1.06055,-0.10838,2.12775,1.10926,-0.07016,2.12473,0.98749,-0.07774,2.14351,1.06055,-0.03163,2.14787,1.21175,-0.21094,1.87142,1.228,-0.19598,1.83774,1.2566,-0.18444,1.85234,1.1851,-0.22199,1.88219,1.228,-0.19119,1.90004,1.26975,-0.17562,1.89708,1.286,-0.16992,1.86142,1.3146,-0.1643,1.8746,1.2431,-0.17944,1.91072,1.286,-0.15889,1.90458,1.32775,-0.17189,1.8235,1.344,-0.16358,1.79488,1.3726,-0.16416,1.8116,1.3011,-0.17184,1.83208,1.344,-0.16532,1.84908,1.38575,-0.16709,1.85674,1.402,-0.16109,1.82727,1.4306,-0.15585,1.84073,1.3591,-0.16715,1.86178,1.402,-0.15594,1.86842,0.78275,-0.08471,2.00341,0.80176,-0.09956,2.01531,0.79525,-0.1144,1.99385,0.77624,-0.09956,1.98195,0.738,-0.13356,2.03763,0.85093,-0.08715,2.06869,0.87085,-0.10235,2.07848,0.86107,-0.11755,2.05856,0.84115,-0.10235,2.04878,0.805,-0.13635,2.11463,0.92875,-0.0899,2.09931,0.94776,-0.10475,2.11122,0.94125,-0.11959,2.08976,0.92224,-0.10475,2.07786,0.884,-0.13875,2.13354,1.00993,-0.05254,2.13148,1.02985,-0.06774,2.14126,1.02007,-0.08293,2.12134,1.00015,-0.06774,2.11156,0.964,-0.10174,2.17741,0.75975,-0.10349,1.94491,0.77876,-0.11833,1.95682,0.77225,-0.13318,1.93536,0.75324,-0.11833,1.92346,0.715,-0.15233,1.97914,1.126,-0.1861,1.99133,1.165,-0.1611,1.99333,1.186,-0.1611,1.97833,1.225,-0.1791,1.96533,1.198,-0.1641,1.95833,1.148,-0.1711,1.95833,1.194,-0.1641,1.98433,1.20503,-0.16186,1.97983,1.1987,-0.15894,1.97983,1.20503,-0.16186,1.97083,1.1987,-0.15894,1.97083,1.194,-0.1641,1.96633,1.18766,-0.16117,1.97983,1.18766,-0.16117,1.97083,1.18297,-0.16634,1.97983,1.18297,-0.16634,1.97083,1.1893,-0.16926,1.97983,1.1893,-0.16926,1.97083,1.20034,-0.16702,1.97983,1.20034,-0.16702,1.97083,0.861,-0.115,1.638,0.949,-0.147,1.663,0.934,-0.126,1.593,1.055,-0.143,1.674,1.007,-0.12,1.613,0.982,-0.137,1.552,0.986,-0.148,1.506,0.916,-0.149,1.528,0.873,-0.117,1.565,1.488,-0.09048,1.8828,1.50537,-0.09585,1.8803,1.49957,-0.08385,1.8803,1.50537,-0.09585,1.8753,1.49957,-0.08385,1.8753,1.488,-0.09048,1.8728,1.48219,-0.07847,1.8803,1.48219,-0.07847,1.8753,1.47063,-0.0851,1.8803,1.47063,-0.0851,1.8753,1.47643,-0.0971,1.8803,1.47643,-0.0971,1.8753,1.49381,-0.10248,1.8803,1.49381,-0.10248,1.8753,1.11037,-0.13279,1.73572,1.10157,-0.13978,1.7373,1.10963,-0.14676,1.73343,1.11843,-0.13978,1.73185,1.095,-0.13139,1.68813,1.16551,-0.13197,1.74535,1.15598,-0.13953,1.74732,1.16449,-0.14708,1.74261,1.17402,-0.13953,1.74064,1.15,-0.13115,1.70342,1.22047,-0.12133,1.74405,1.2119,-0.12817,1.74603,1.21953,-0.13501,1.74167,1.2281,-0.12817,1.73969,1.205,-0.12048,1.70453,1.2754,-0.11311,1.73245,1.26688,-0.11996,1.73442,1.2746,-0.1268,1.7303,1.28312,-0.11996,1.72833,1.26,-0.11276,1.69139,1.33027,-0.10543,1.71733,1.31977,-0.11386,1.71915,1.32974,-0.12228,1.71539,1.34023,-0.11386,1.71357,1.315,-0.10702,1.66129,1.38527,-0.10407,1.70284,1.37561,-0.11183,1.70463,1.38473,-0.11959,1.70099,1.39439,-0.11183,1.6992,1.37,-0.10512,1.65003,1.44046,-0.09913,1.69952,1.43092,-0.10686,1.70202,1.43954,-0.1146,1.69724,1.44908,-0.10686,1.69474,1.425,-0.10045,1.66099,0.84019,0.19368,1.78552,0.79182,0.15717,1.73105,0.76433,0.16063,1.75141,0.71926,0.08094,1.73461,0.79182,0.17689,1.81272,0.90827,0.19458,1.79078,0.86989,0.18024,1.73758,0.84809,0.20017,1.77362,0.81233,0.18377,1.77067,0.86989,0.20741,1.83902,1.02142,0.20681,1.79724,0.98377,0.18765,1.74723,0.96238,0.2042,1.78266,0.92729,0.1981,1.78206,0.98377,0.2209,1.84203,1.11307,0.2105,1.81583,1.06584,0.18979,1.766,1.03901,0.2217,1.80595,0.995,0.21217,1.80581,1.06584,0.23755,1.86981,0.85072,0.21175,1.89673,0.80881,0.19016,1.83463,0.785,0.18386,1.86394,0.74595,0.14191,1.83403,0.80881,0.18972,1.91044,0.95065,0.22901,1.92143,0.90507,0.2092,1.83891,0.87917,0.22365,1.90472,0.8367,0.21384,1.89349,0.90507,0.21396,1.96605,1.04679,0.23665,1.93544,0.99716,0.23396,1.88444,0.96895,0.24192,1.92796,0.9227,0.22713,1.91632,0.99716,0.2275,1.96584,1.12044,0.23213,1.89551,1.07866,0.22865,1.84439,1.05492,0.24382,1.8988,1.01599,0.24165,1.89733,1.07866,0.22219,1.95698,0.8723,0.16878,2.04405,0.83414,0.18734,1.99519,0.81245,0.15878,2.02268,0.77689,0.13662,1.97919,0.83414,0.13493,2.06026,0.95912,0.16769,2.08545,0.91546,0.18601,2.04151,0.89065,0.16459,2.07129,0.84997,0.16036,2.04787,0.91546,0.13555,2.09413,1.06678,0.18023,2.07245,1.01837,0.19842,2.05605,0.99086,0.1934,2.09205,0.94575,0.1833,2.06604,1.01837,0.16188,2.09725,1.15044,0.17146,2.0499,1.10092,0.19462,2.03633,1.07279,0.18015,2.08335,1.02664,0.18191,2.08239,1.10092,0.1426,2.09242,0.87587,0.12099,2.08721,0.83599,0.14996,2.04805,0.81333,0.11875,2.07015,0.77617,0.09882,2.01416,0.83599,0.08039,2.08992,0.98036,0.1162,2.12645,0.9359,0.15112,2.09075,0.91064,0.11926,2.12084,0.86921,0.11409,2.09059,0.9359,0.07275,2.13127,1.06645,0.11844,2.12054,1.02702,0.15365,2.10547,1.00461,0.12692,2.14025,0.96787,0.12593,2.12214,1.02702,0.08291,2.14491,0.90172,0.07491,2.11735,0.86007,0.10668,2.08863,0.8364,0.08146,2.11423,0.79759,0.06726,2.05407,0.86007,0.03544,2.10884,1.00697,0.06054,2.14864,0.96749,0.09468,2.13474,0.94506,0.07313,2.16474,0.90828,0.06312,2.12375,0.96749,0.02352,2.14919,1.08264,0.06547,2.13502,1.04132,0.10005,2.13815,1.01784,0.07217,2.16233,0.97933,0.07184,2.14416,1.04132,0.03053,2.15454,1.2566,0.18444,1.85234,1.228,0.19598,1.83774,1.21175,0.21094,1.87142,1.1851,0.22199,1.88219,1.228,0.19119,1.90004,1.3146,0.1643,1.8746,1.286,0.16992,1.86142,1.26975,0.17562,1.89708,1.2431,0.17944,1.91072,1.286,0.15889,1.90458,1.3726,0.16416,1.8116,1.344,0.16358,1.79488,1.32775,0.17189,1.8235,1.3011,0.17184,1.83208,1.344,0.16532,1.84908,1.4306,0.15585,1.84073,1.402,0.16109,1.82727,1.38575,0.16709,1.85674,1.3591,0.16715,1.86178,1.402,0.15594,1.86842,0.79525,0.1144,1.99385,0.80176,0.09956,2.01531,0.78275,0.08471,2.00341,0.77624,0.09956,1.98195,0.738,0.13356,2.03763,0.86107,0.11755,2.05856,0.87085,0.10235,2.07848,0.85093,0.08715,2.06869,0.84115,0.10235,2.04878,0.805,0.13635,2.11463,0.94125,0.11959,2.08976,0.94776,0.10475,2.11122,0.92875,0.0899,2.09931,0.92224,0.10475,2.07786,0.884,0.13875,2.13354,1.02007,0.08293,2.12134,1.02985,0.06774,2.14126,1.00993,0.05254,2.13148,1.00015,0.06774,2.11156,0.964,0.10174,2.17741,0.77225,0.13318,1.93536,0.77876,0.11833,1.95682,0.75975,0.10349,1.94491,0.75324,0.11833,1.92346,0.715,0.15233,1.97914,1.186,0.1611,1.97833,1.165,0.1611,1.99333,1.126,0.1861,1.99133,1.225,0.1791,1.96533,1.198,0.1641,1.95833,1.148,0.1711,1.95833,1.194,0.1641,1.98433,1.20503,0.16186,1.97983,1.20034,0.16702,1.97983,1.20503,0.16186,1.97083,1.20034,0.16702,1.97083,1.194,0.1641,1.96633,1.1893,0.16926,1.97983,1.1893,0.16926,1.97083,1.18297,0.16634,1.97983,1.18297,0.16634,1.97083,1.18766,0.16117,1.97983,1.18766,0.16117,1.97083,1.1987,0.15894,1.97983,1.1987,0.15894,1.97083,0.934,0.126,1.593,0.949,0.147,1.663,0.861,0.115,1.638,1.055,0.143,1.674,1.007,0.12,1.613,0.982,0.137,1.552,0.986,0.148,1.506,0.916,0.149,1.528,0.873,0.117,1.565,1.488,0.09048,1.8828,1.50537,0.09585,1.8803,1.49381,0.10248,1.8803,1.50537,0.09585,1.8753,1.49381,0.10248,1.8753,1.488,0.09048,1.8728,1.47643,0.0971,1.8803,1.47643,0.0971,1.8753,1.47063,0.0851,1.8803,1.47063,0.0851,1.8753,1.48219,0.07847,1.8803,1.48219,0.07847,1.8753,1.49957,0.08385,1.8803,1.49957,0.08385,1.8753,1.10978,0.14718,1.73365,1.10092,0.13978,1.73671,1.11022,0.13238,1.7355,1.11908,0.13978,1.73244,1.095,0.13139,1.67075,1.16442,0.14659,1.74259,1.15666,0.13953,1.74743,1.16558,0.13246,1.74537,1.17334,0.13953,1.74053,1.15,0.13115,1.70769,1.21977,0.13634,1.74191,1.21,0.12817,1.74526,1.22023,0.11999,1.74381,1.23,0.12817,1.74046,1.205,0.12048,1.68038,1.27483,0.12666,1.73065,1.26679,0.11996,1.73332,1.27517,0.11325,1.7321,1.28321,0.11996,1.72943,1.26,0.11276,1.66796,1.32962,0.12159,1.71527,1.32077,0.11386,1.71957,1.33038,0.10612,1.71745,1.33923,0.11386,1.71315,1.315,0.10702,1.67325,1.38461,0.11876,1.70089,1.37679,0.11183,1.70501,1.38539,0.10489,1.70294,1.39321,0.11183,1.69882,1.37,0.10512,1.66208,1.43959,0.11349,1.69738,1.43224,0.10686,1.70157,1.44041,0.10024,1.69938,1.44776,0.10686,1.69519,1.425,0.10045,1.66188,1.51405,-0.04661,1.73629,1.5061,-0.053,1.73725,1.51395,-0.05939,1.73571,1.5219,-0.053,1.73475,1.505,-0.05035,1.67906,1.51402,-0.0116,1.7361,1.50611,-0.018,1.73731,1.51398,-0.0244,1.7359,1.52189,-0.018,1.73469,1.505,-0.0171,1.68177,1.51397,0.0244,1.73587,1.50617,0.018,1.73763,1.51403,0.0116,1.73613,1.52183,0.018,1.73437,1.505,0.0171,1.69266,1.51395,0.05939,1.73571,1.5061,0.053,1.73727,1.51405,0.04661,1.73629,1.5219,0.053,1.73473,1.505,0.05035,1.67983],f:[[0,1,2,2],[0,2,3,2],[0,3,4,2],[0,4,5,2],[0,5,6,2],[0,6,7,2],[0,7,8,2],[0,8,9,2],[0,9,10,2],[0,10,11,2],[0,11,12,2],[0,12,13,2],[0,13,14,2],[0,14,15,2],[0,15,16,2],[0,16,17,2],[0,17,18,2],[0,18,19,2],[19,18,20,21,2],[18,17,22,20,1],[17,16,23,22,1],[16,15,24,23,1],[15,14,25,24,1],[14,13,26,25,1],[13,12,27,26,1],[12,11,28,27,1],[11,10,29,28,4],[10,9,30,29,1],[9,8,31,30,1],[8,7,32,31,5],[7,6,33,32,1],[6,5,34,33,1],[5,4,35,34,5],[4,3,36,35,2],[3,2,37,36,2],[2,1,38,37,2],[1,0,39,38,2],[0,19,21,39,2],[21,20,40,41,2],[20,22,42,40,1],[22,23,43,42,1],[23,24,44,43,5],[24,25,45,44,1],[25,26,46,45,1],[26,27,47,46,5],[27,28,48,47,4],[28,29,49,48,1],[29,30,50,49,1],[30,31,51,50,1],[31,32,52,51,1],[32,33,53,52,1],[33,34,54,53,1],[34,35,55,54,1],[35,36,56,55,2],[36,37,57,56,2],[37,38,58,57,2],[38,39,59,58,2],[39,21,41,59,2],[41,40,60,61,2],[40,42,62,60,1],[42,43,63,62,1],[43,44,64,63,1],[44,45,65,64,1],[45,46,66,65,1],[46,47,67,66,4],[47,48,68,67,1],[48,49,69,68,1],[49,50,70,69,5],[50,51,71,70,1],[51,52,72,71,1],[52,53,73,72,5],[53,54,74,73,1],[54,55,75,74,1],[55,56,76,75,2],[56,57,77,76,2],[57,58,78,77,2],[58,59,79,78,2],[59,41,61,79,2],[61,60,80,81,2],[60,62,82,80,5],[62,63,83,82,1],[63,64,84,83,2],[64,65,85,84,2],[65,66,86,85,1],[66,67,87,86,1],[67,68,88,87,1],[68,69,89,88,1],[69,70,90,89,4],[70,71,91,90,1],[71,72,92,91,2],[72,73,93,92,2],[73,74,94,93,1],[74,75,95,94,1],[75,76,96,95,2],[76,77,97,96,2],[77,78,98,97,2],[78,79,99,98,2],[79,61,81,99,2],[81,80,100,101,2],[80,82,102,100,5],[82,83,103,102,1],[83,84,104,103,2],[84,85,105,104,2],[85,86,106,105,1],[86,87,107,106,1],[87,88,108,107,5],[88,89,109,108,4],[89,90,110,109,1],[90,91,111,110,1],[91,92,112,111,2],[92,93,113,112,2],[93,94,114,113,1],[94,95,115,114,1],[95,96,116,115,2],[96,97,117,116,2],[97,98,118,117,7],[98,99,119,118,7],[99,81,101,119,2],[101,100,120,121,2],[100,102,122,120,1],[102,103,123,122,1],[103,104,124,123,2],[104,105,125,124,2],[105,106,126,125,1],[106,107,127,126,1],[107,108,128,127,4],[108,109,129,128,1],[109,110,130,129,1],[110,111,131,130,5],[111,112,132,131,2],[112,113,133,132,2],[113,114,134,133,5],[114,115,135,134,1],[115,116,136,135,2],[116,117,137,136,2],[117,118,138,137,7],[118,119,139,138,7],[119,101,121,139,2],[121,120,140,141,2],[120,122,142,140,1],[122,123,143,142,5],[123,124,144,143,2],[124,125,145,144,2],[125,126,146,145,1],[126,127,147,146,1],[127,128,148,147,1],[128,129,149,148,1],[129,130,150,149,1],[130,131,151,150,1],[131,132,152,151,2],[132,133,153,152,2],[133,134,154,153,5],[134,135,155,154,1],[135,136,156,155,2],[136,137,157,156,2],[137,138,158,157,7],[138,139,159,158,7],[139,121,141,159,2],[141,140,160,161,2],[140,142,162,160,1],[142,143,163,162,5],[143,144,164,163,2],[144,145,165,164,2],[145,146,166,165,5],[146,147,167,166,1],[147,148,168,167,1],[148,149,169,168,5],[149,150,170,169,1],[150,151,171,170,1],[151,152,172,171,2],[152,153,173,172,2],[153,154,174,173,1],[154,155,175,174,1],[155,156,176,175,2],[156,157,177,176,2],[157,158,178,177,7],[158,159,179,178,7],[159,141,161,179,2],[161,160,180,181,2],[160,162,182,180,1],[162,163,183,182,1],[163,164,184,183,1],[164,165,185,184,1],[165,166,186,185,1],[166,167,187,186,1],[167,168,188,187,1],[168,169,189,188,5],[169,170,190,189,1],[170,171,191,190,1],[171,172,192,191,5],[172,173,193,192,1],[173,174,194,193,1],[174,175,195,194,5],[175,176,196,195,2],[176,177,197,196,2],[177,178,198,197,7],[178,179,199,198,7],[179,161,181,199,2],[181,180,200,201,2],[180,182,202,200,1],[182,183,203,202,1],[183,184,204,203,5],[184,185,205,204,1],[185,186,206,205,1],[186,187,207,206,1],[187,188,208,207,1],[188,189,209,208,1],[189,190,210,209,1],[190,191,211,210,1],[191,192,212,211,1],[192,193,213,212,1],[193,194,214,213,1],[194,195,215,214,5],[195,196,216,215,2],[196,197,217,216,2],[197,198,218,217,7],[198,199,219,218,7],[199,181,201,219,2],[201,200,220,221,2],[200,202,222,220,1],[202,203,223,222,1],[203,204,224,223,5],[204,205,225,224,1],[205,206,226,225,1],[206,207,227,226,5],[207,208,228,227,1],[208,209,229,228,1],[209,210,230,229,5],[210,211,231,230,1],[211,212,232,231,1],[212,213,233,232,1],[213,214,234,233,1],[214,215,235,234,1],[215,216,236,235,2],[216,217,237,236,2],[217,218,238,237,7],[218,219,239,238,7],[219,201,221,239,2],[221,220,240,241,2],[220,222,242,240,1],[222,223,243,242,1],[223,224,244,243,1],[224,225,245,244,1],[225,226,246,245,1],[226,227,247,246,1],[227,228,248,247,1],[228,229,249,248,1],[229,230,250,249,5],[230,231,251,250,1],[231,232,252,251,1],[232,233,253,252,5],[233,234,254,253,1],[234,235,255,254,1],[235,236,256,255,2],[236,237,257,256,2],[237,238,258,257,7],[238,239,259,258,7],[239,221,241,259,2],[241,240,260,261,2],[240,242,262,260,5],[242,243,263,262,1],[243,244,264,263,1],[244,245,265,264,5],[245,246,266,265,1],[246,247,267,266,1],[247,248,268,267,1],[248,249,269,268,1],[249,250,270,269,1],[250,251,271,270,1],[251,252,272,271,1],[252,253,273,272,1],[253,254,274,273,1],[254,255,275,274,1],[255,256,276,275,2],[256,257,277,276,2],[257,258,278,277,7],[258,259,279,278,7],[259,241,261,279,2],[261,260,280,281,2],[260,262,282,280,1],[262,263,283,282,1],[263,264,284,283,1],[264,265,285,284,5],[265,266,286,285,1],[266,267,287,286,1],[267,268,288,287,5],[268,269,289,288,1],[269,270,290,289,1],[270,271,291,290,5],[271,272,292,291,1],[272,273,293,292,1],[273,274,294,293,1],[274,275,295,294,1],[275,276,296,295,2],[276,277,297,296,2],[277,278,298,297,7],[278,279,299,298,7],[279,261,281,299,2],[281,280,282,1],[281,282,283,1],[281,283,284,1],[281,284,285,1],[281,285,286,1],[281,286,287,1],[281,287,288,1],[281,288,289,1],[281,289,290,1],[281,290,291,1],[281,291,292,1],[281,292,293,1],[281,293,294,1],[281,294,295,1],[281,295,296,1],[281,296,297,1],[281,297,298,1],[281,298,299,1],[300,301,302,6],[301,303,304,302,6],[305,304,303,6],[300,302,306,6],[302,304,307,306,6],[305,307,304,6],[300,306,308,6],[306,307,309,308,6],[305,309,307,6],[300,308,310,6],[308,309,311,310,6],[305,311,309,6],[300,310,312,6],[310,311,313,312,6],[305,313,311,6],[300,312,314,6],[312,313,315,314,6],[305,315,313,6],[300,314,316,6],[314,315,317,316,6],[305,317,315,6],[300,316,301,6],[316,317,303,301,6],[305,303,317,6],[318,319,320,4],[318,321,319,5],[318,322,321,5],[318,320,322,3],[323,324,325,4],[323,326,324,5],[323,327,326,5],[323,325,327,3],[328,329,330,4],[328,331,329,5],[328,332,331,5],[328,330,332,4],[333,334,335,4],[333,336,334,5],[333,337,336,5],[333,335,337,4],[338,339,340,4],[338,341,339,5],[338,342,341,5],[338,340,342,4],[343,344,345,4],[343,346,344,5],[343,347,346,5],[343,345,347,4],[348,349,350,4],[348,351,349,5],[348,352,351,5],[348,350,352,4],[353,354,355,4],[353,356,354,5],[353,357,356,5],[353,355,357,4],[358,359,360,4],[358,361,359,5],[358,362,361,5],[358,360,362,3],[363,364,365,4],[363,366,364,5],[363,367,366,5],[363,365,367,4],[368,369,370,4],[368,371,369,5],[368,372,371,5],[368,370,372,4],[373,374,375,4],[373,376,374,5],[373,377,376,5],[373,375,377,4],[378,379,380,4],[378,381,379,5],[378,382,381,5],[378,380,382,4],[383,384,385,4],[383,386,384,5],[383,387,386,5],[383,385,387,4],[388,389,390,4],[388,391,389,5],[388,392,391,5],[388,390,392,4],[393,394,395,4],[393,396,394,5],[393,397,396,5],[393,395,397,3],[398,399,400,4],[398,401,399,5],[398,402,401,5],[398,400,402,3],[403,404,405,4],[403,406,404,5],[403,407,406,5],[403,405,407,4],[408,409,410,4],[408,411,409,5],[408,412,411,5],[408,410,412,4],[413,414,415,4],[413,416,414,5],[413,417,416,5],[413,415,417,3],[418,419,420,4],[418,421,419,5],[418,422,421,5],[418,420,422,4],[423,424,425,4],[423,426,424,5],[423,427,426,5],[423,425,427,4],[428,429,430,431,4],[431,430,432,4],[430,429,432,4],[429,428,432,4],[428,431,432,4],[433,434,435,436,4],[436,435,437,4],[435,434,437,4],[434,433,437,4],[433,436,437,4],[438,439,440,441,4],[441,440,442,4],[440,439,442,4],[439,438,442,4],[438,441,442,4],[443,444,445,446,4],[446,445,447,4],[445,444,447,4],[444,443,447,4],[443,446,447,4],[448,449,450,451,4],[451,450,452,4],[450,449,452,4],[449,448,452,4],[448,451,452,4],[453,454,455,10],[454,456,455,10],[456,457,455,10],[457,458,455,10],[458,453,455,10],[459,460,461,11],[460,462,463,461,11],[464,463,462,11],[459,461,465,11],[461,463,466,465,11],[464,466,463,11],[459,465,467,11],[465,466,468,467,11],[464,468,466,11],[459,467,469,11],[467,468,470,469,11],[464,470,468,11],[459,469,471,11],[469,470,472,471,11],[464,472,470,11],[459,471,460,11],[471,472,462,460,11],[464,462,472,11],[473,474,475,6],[474,476,475,7],[476,477,475,7],[477,478,475,6],[478,479,475,7],[479,480,475,7],[480,481,475,6],[481,473,475,6],[482,483,484,13],[483,485,486,484,13],[487,486,485,13],[482,484,488,13],[484,486,489,488,13],[487,489,486,13],[482,488,490,13],[488,489,491,490,13],[487,491,489,13],[482,490,492,13],[490,491,493,492,13],[487,493,491,13],[482,492,494,13],[492,493,495,494,13],[487,495,493,13],[482,494,483,13],[494,495,485,483,13],[487,485,495,13],[496,497,498,499,9],[499,498,500,9],[498,497,500,9],[497,496,500,9],[496,499,500,9],[501,502,503,504,9],[504,503,505,9],[503,502,505,9],[502,501,505,9],[501,504,505,9],[506,507,508,509,9],[509,508,510,9],[508,507,510,9],[507,506,510,9],[506,509,510,9],[511,512,513,514,9],[514,513,515,9],[513,512,515,9],[512,511,515,9],[511,514,515,9],[516,517,518,519,9],[519,518,520,9],[518,517,520,9],[517,516,520,9],[516,519,520,9],[521,522,523,524,9],[524,523,525,9],[523,522,525,9],[522,521,525,9],[521,524,525,9],[526,527,528,529,9],[529,528,530,9],[528,527,530,9],[527,526,530,9],[526,529,530,9],[531,532,533,4],[532,534,533,5],[534,535,533,5],[535,531,533,4],[536,537,538,4],[537,539,538,5],[539,540,538,5],[540,536,538,3],[541,542,543,4],[542,544,543,5],[544,545,543,5],[545,541,543,3],[546,547,548,4],[547,549,548,5],[549,550,548,5],[550,546,548,4],[551,552,553,4],[552,554,553,5],[554,555,553,5],[555,551,553,3],[556,557,558,4],[557,559,558,5],[559,560,558,5],[560,556,558,4],[561,562,563,4],[562,564,563,5],[564,565,563,5],[565,561,563,4],[566,567,568,4],[567,569,568,5],[569,570,568,5],[570,566,568,3],[571,572,573,4],[572,574,573,5],[574,575,573,5],[575,571,573,4],[576,577,578,4],[577,579,578,5],[579,580,578,5],[580,576,578,3],[581,582,583,4],[582,584,583,5],[584,585,583,5],[585,581,583,4],[586,587,588,4],[587,589,588,5],[589,590,588,5],[590,586,588,3],[591,592,593,4],[592,594,593,5],[594,595,593,5],[595,591,593,3],[596,597,598,4],[597,599,598,5],[599,600,598,5],[600,596,598,3],[601,602,603,4],[602,604,603,5],[604,605,603,5],[605,601,603,4],[606,607,608,4],[607,609,608,5],[609,610,608,5],[610,606,608,4],[611,612,613,4],[612,614,613,5],[614,615,613,5],[615,611,613,3],[616,617,618,4],[617,619,618,5],[619,620,618,5],[620,616,618,3],[621,622,623,4],[622,624,623,5],[624,625,623,5],[625,621,623,3],[626,627,628,4],[627,629,628,5],[629,630,628,5],[630,626,628,3],[631,632,633,4],[632,634,633,5],[634,635,633,5],[635,631,633,3],[636,637,638,4],[637,639,638,5],[639,640,638,5],[640,636,638,3],[641,642,643,644,4],[644,643,645,4],[643,642,645,4],[642,641,645,4],[641,644,645,4],[646,647,648,649,4],[649,648,650,4],[648,647,650,4],[647,646,650,4],[646,649,650,4],[651,652,653,654,4],[654,653,655,4],[653,652,655,4],[652,651,655,4],[651,654,655,4],[656,657,658,659,4],[659,658,660,4],[658,657,660,4],[657,656,660,4],[656,659,660,4],[661,662,663,664,4],[664,663,665,4],[663,662,665,4],[662,661,665,4],[661,664,665,4],[666,667,668,10],[666,669,667,10],[666,670,669,10],[666,671,670,10],[666,668,671,10],[672,673,674,11],[673,675,676,674,11],[677,676,675,11],[672,674,678,11],[674,676,679,678,11],[677,679,676,11],[672,678,680,11],[678,679,681,680,11],[677,681,679,11],[672,680,682,11],[680,681,683,682,11],[677,683,681,11],[672,682,684,11],[682,683,685,684,11],[677,685,683,11],[672,684,673,11],[684,685,675,673,11],[677,675,685,11],[686,687,688,6],[686,689,687,7],[686,690,689,7],[686,691,690,6],[686,692,691,7],[686,693,692,7],[686,694,693,6],[686,688,694,6],[695,696,697,13],[696,698,699,697,13],[700,699,698,13],[695,697,701,13],[697,699,702,701,13],[700,702,699,13],[695,701,703,13],[701,702,704,703,13],[700,704,702,13],[695,703,705,13],[703,704,706,705,13],[700,706,704,13],[695,705,707,13],[705,706,708,707,13],[700,708,706,13],[695,707,696,13],[707,708,698,696,13],[700,698,708,13],[709,710,711,712,9],[712,711,713,9],[711,710,713,9],[710,709,713,9],[709,712,713,9],[714,715,716,717,9],[717,716,718,9],[716,715,718,9],[715,714,718,9],[714,717,718,9],[719,720,721,722,9],[722,721,723,9],[721,720,723,9],[720,719,723,9],[719,722,723,9],[724,725,726,727,9],[727,726,728,9],[726,725,728,9],[725,724,728,9],[724,727,728,9],[729,730,731,732,9],[732,731,733,9],[731,730,733,9],[730,729,733,9],[729,732,733,9],[734,735,736,737,9],[737,736,738,9],[736,735,738,9],[735,734,738,9],[734,737,738,9],[739,740,741,742,9],[742,741,743,9],[741,740,743,9],[740,739,743,9],[739,742,743,9],[744,745,746,747,9],[747,746,748,9],[746,745,748,9],[745,744,748,9],[744,747,748,9],[749,750,751,752,9],[752,751,753,9],[751,750,753,9],[750,749,753,9],[749,752,753,9],[754,755,756,757,9],[757,756,758,9],[756,755,758,9],[755,754,758,9],[754,757,758,9],[759,760,761,762,9],[762,761,763,9],[761,760,763,9],[760,759,763,9],[759,762,763,9]]},jaw:{v:[0.811,0.09299,1.57292,0.811,0.05641,1.55669,0.811,0,1.551,0.811,-0.05641,1.55669,0.811,-0.09299,1.57292,0.811,-0.106,1.5994,0.811,-0.09299,1.6331,0.811,-0.05641,1.65375,0.811,0,1.661,0.811,0.05641,1.65375,0.811,0.09299,1.6331,0.811,0.106,1.5994,0.9,0.14388,1.56137,0.9,0.164,1.5292,0.9,0.08728,1.58108,0.9,0,1.588,0.9,-0.08728,1.58108,0.9,-0.14388,1.56137,0.9,-0.164,1.5292,0.9,-0.14388,1.50392,0.9,-0.08728,1.48843,0.9,0,1.483,0.9,0.08728,1.48843,0.9,0.14388,1.50392,1.004,0.15353,1.48824,1.004,0.175,1.44504,1.004,0.09313,1.51471,1.004,0,1.524,1.004,-0.09313,1.51471,1.004,-0.15353,1.48824,1.004,-0.175,1.44504,1.004,-0.15353,1.4111,1.004,-0.09313,1.3903,1.004,0,1.383,1.004,0.09313,1.3903,1.004,0.15353,1.4111,1.118,0.14125,1.43137,1.118,0.161,1.3992,1.118,0.08568,1.45108,1.118,0,1.458,1.118,-0.08568,1.45108,1.118,-0.14125,1.43137,1.118,-0.161,1.3992,1.118,-0.14125,1.37392,1.118,-0.08568,1.35843,1.118,0,1.353,1.118,0.08568,1.35843,1.118,0.14125,1.37392,1.24,0.12195,1.3941,1.24,0.139,1.3604,1.24,0.07397,1.41475,1.24,0,1.422,1.24,-0.07397,1.41475,1.24,-0.12195,1.3941,1.24,-0.139,1.3604,1.24,-0.12195,1.33392,1.24,-0.07397,1.31769,1.24,0,1.312,1.24,0.07397,1.31769,1.24,0.12195,1.33392,1.348,0.10265,1.38712,1.348,0.117,1.35464,1.348,0.06227,1.40702,1.348,0,1.414,1.348,-0.06227,1.40702,1.348,-0.10265,1.38712,1.348,-0.117,1.35464,1.348,-0.10265,1.32912,1.348,-0.06227,1.31349,1.348,0,1.308,1.348,0.06227,1.31349,1.348,0.10265,1.32912,1.418,0.06843,1.40553,1.418,0.078,1.38684,1.418,0.04151,1.41698,1.418,0,1.421,1.418,-0.04151,1.41698,1.418,-0.06843,1.40553,1.418,-0.078,1.38684,1.418,-0.06843,1.37215,1.418,-0.04151,1.36316,1.418,0,1.36,1.418,0.04151,1.36316,1.418,0.06843,1.37215,1.453,0.03334,1.41884,1.453,0.038,1.40536,1.453,0.02022,1.4271,1.453,0,1.43,1.453,-0.02022,1.4271,1.453,-0.03334,1.41884,1.453,-0.038,1.40536,1.453,-0.03334,1.39477,1.453,-0.02022,1.38828,1.453,0,1.386,1.453,0.02022,1.38828,1.453,0.03334,1.39477,1.192,0,1.46,1.3323,0,1.441,1.29947,0.04231,1.441,1.3323,0,1.403,1.29947,0.04231,1.403,1.192,0,1.384,1.21636,0.06482,1.441,1.21636,0.06482,1.403,1.12185,0.057,1.441,1.12185,0.057,1.403,1.06016,0.02251,1.441,1.06016,0.02251,1.403,1.06016,-0.02251,1.441,1.06016,-0.02251,1.403,1.12185,-0.057,1.441,1.12185,-0.057,1.403,1.21636,-0.06482,1.441,1.21636,-0.06482,1.403,1.29947,-0.04231,1.441,1.29947,-0.04231,1.403,0.91375,-0.17758,1.51518,0.94,-0.16708,1.48079,0.9862,-0.17705,1.45664,0.8707,-0.15285,1.55009,0.94,-0.16918,1.51314,1.02375,-0.18469,1.43369,1.05,-0.16816,1.40947,1.0962,-0.16761,1.40564,0.9807,-0.18046,1.46113,1.05,-0.17028,1.4439,1.13375,-0.17029,1.39138,1.16,-0.15273,1.37144,1.2062,-0.14904,1.36889,1.0907,-0.17229,1.40781,1.16,-0.15464,1.40049,1.24375,-0.15037,1.35731,1.27,-0.13282,1.3441,1.3162,-0.12743,1.3541,1.2007,-0.15403,1.37064,1.27,-0.13448,1.37375,1.02833,-0.10466,1.48326,1.03724,-0.11225,1.48705,1.02767,-0.11985,1.48553,1.01876,-0.11225,1.48174,1.016,-0.10552,1.52616,1.08739,-0.10006,1.4518,1.09599,-0.10753,1.45594,1.08661,-0.11499,1.45418,1.07801,-0.10753,1.45004,1.075,-0.10108,1.48951,1.14622,-0.09594,1.42728,1.15304,-0.10175,1.43007,1.14578,-0.10755,1.42884,1.13896,-0.10175,1.42605,1.134,-0.09564,1.47008,1.20523,-0.08917,1.40955,1.21181,-0.09481,1.41236,1.20477,-0.10045,1.41103,1.19819,-0.09481,1.40822,1.193,-0.08912,1.44983,1.26431,-0.08037,1.39717,1.27254,-0.0875,1.40096,1.26369,-0.09463,1.39904,1.25546,-0.0875,1.39525,1.252,-0.08225,1.43402,1.3232,-0.07212,1.39331,1.33215,-0.07966,1.39649,1.3228,-0.08719,1.3948,1.31385,-0.07966,1.39163,1.311,-0.07488,1.43923,1.38212,-0.05807,1.39851,1.38917,-0.06398,1.40082,1.38188,-0.06988,1.39943,1.37483,-0.06398,1.39712,1.37,-0.06014,1.44543,0.9862,0.17705,1.45664,0.94,0.16708,1.48079,0.91375,0.17758,1.51518,0.8707,0.15285,1.55009,0.94,0.16918,1.51314,1.0962,0.16761,1.40564,1.05,0.16816,1.40947,1.02375,0.18469,1.43369,0.9807,0.18046,1.46113,1.05,0.17028,1.4439,1.2062,0.14904,1.36889,1.16,0.15273,1.37144,1.13375,0.17029,1.39138,1.0907,0.17229,1.40781,1.16,0.15464,1.40049,1.3162,0.12743,1.3541,1.27,0.13282,1.3441,1.24375,0.15037,1.35731,1.2007,0.15403,1.37064,1.27,0.13448,1.37375,1.02752,0.11888,1.48564,1.03588,0.11225,1.48744,1.02848,0.10563,1.48315,1.02012,0.11225,1.48135,1.016,0.10552,1.51548,1.08661,0.1145,1.45414,1.09536,0.10753,1.45586,1.08739,0.10056,1.45184,1.07864,0.10753,1.45012,1.075,0.10108,1.48795,1.14579,0.10845,1.42887,1.15419,0.10175,1.43013,1.14621,0.09504,1.42725,1.13781,0.10175,1.42598,1.134,0.09564,1.47545,1.2048,0.10168,1.41108,1.21337,0.09481,1.41246,1.2052,0.08794,1.4095,1.19663,0.09481,1.40812,1.193,0.08912,1.45667,1.26359,0.09484,1.39917,1.27267,0.0875,1.40141,1.26441,0.08016,1.39704,1.25533,0.0875,1.3948,1.252,0.08225,1.4296,1.32275,0.08756,1.3949,1.33254,0.07966,1.39684,1.32325,0.07176,1.39321,1.31346,0.07966,1.39127,1.311,0.07488,1.43518,1.38171,0.07171,1.39977,1.39113,0.06398,1.40232,1.38229,0.05625,1.39817,1.37287,0.06398,1.39562,1.37,0.06014,1.43171,1.43404,-0.03541,1.42063,1.44097,-0.041,1.42168,1.43396,-0.04659,1.42137,1.42703,-0.041,1.42032,1.431,-0.03895,1.45176,1.434,0.0056,1.421,1.44096,0,1.42174,1.434,-0.0056,1.421,1.42704,0,1.42026,1.431,0,1.44931,1.43396,0.04659,1.42137,1.44097,0.041,1.42168,1.43404,0.03541,1.42063,1.42703,0.041,1.42032,1.431,0.03895,1.4518],f:[[0,1,2,2],[0,2,3,2],[0,3,4,2],[0,4,5,2],[0,5,6,2],[0,6,7,2],[0,7,8,2],[0,8,9,2],[0,9,10,2],[0,10,11,2],[11,10,12,13,1],[10,9,14,12,7],[9,8,15,14,7],[8,7,16,15,7],[7,6,17,16,7],[6,5,18,17,1],[5,4,19,18,2],[4,3,20,19,2],[3,2,21,20,2],[2,1,22,21,2],[1,0,23,22,2],[0,11,13,23,2],[13,12,24,25,1],[12,14,26,24,7],[14,15,27,26,7],[15,16,28,27,7],[16,17,29,28,7],[17,18,30,29,1],[18,19,31,30,2],[19,20,32,31,2],[20,21,33,32,2],[21,22,34,33,2],[22,23,35,34,2],[23,13,25,35,2],[25,24,36,37,1],[24,26,38,36,7],[26,27,39,38,7],[27,28,40,39,7],[28,29,41,40,7],[29,30,42,41,1],[30,31,43,42,2],[31,32,44,43,2],[32,33,45,44,2],[33,34,46,45,2],[34,35,47,46,2],[35,25,37,47,2],[37,36,48,49,1],[36,38,50,48,7],[38,39,51,50,7],[39,40,52,51,7],[40,41,53,52,7],[41,42,54,53,1],[42,43,55,54,2],[43,44,56,55,2],[44,45,57,56,2],[45,46,58,57,2],[46,47,59,58,2],[47,37,49,59,2],[49,48,60,61,1],[48,50,62,60,7],[50,51,63,62,7],[51,52,64,63,7],[52,53,65,64,7],[53,54,66,65,1],[54,55,67,66,2],[55,56,68,67,2],[56,57,69,68,2],[57,58,70,69,2],[58,59,71,70,2],[59,49,61,71,2],[61,60,72,73,1],[60,62,74,72,7],[62,63,75,74,7],[63,64,76,75,7],[64,65,77,76,7],[65,66,78,77,1],[66,67,79,78,2],[67,68,80,79,2],[68,69,81,80,2],[69,70,82,81,2],[70,71,83,82,2],[71,61,73,83,2],[73,72,84,85,1],[72,74,86,84,7],[74,75,87,86,7],[75,76,88,87,7],[76,77,89,88,7],[77,78,90,89,1],[78,79,91,90,2],[79,80,92,91,2],[80,81,93,92,2],[81,82,94,93,2],[82,83,95,94,2],[83,73,85,95,2],[85,84,86,1],[85,86,87,1],[85,87,88,1],[85,88,89,1],[85,89,90,1],[85,90,91,1],[85,91,92,1],[85,92,93,1],[85,93,94,1],[85,94,95,1],[96,97,98,8],[97,99,100,98,8],[101,100,99,8],[96,98,102,8],[98,100,103,102,8],[101,103,100,8],[96,102,104,8],[102,103,105,104,8],[101,105,103,8],[96,104,106,8],[104,105,107,106,8],[101,107,105,8],[96,106,108,8],[106,107,109,108,8],[101,109,107,8],[96,108,110,8],[108,109,111,110,8],[101,111,109,8],[96,110,112,8],[110,111,113,112,8],[101,113,111,8],[96,112,114,8],[112,113,115,114,8],[101,115,113,8],[96,114,97,8],[114,115,99,97,8],[101,99,115,8],[116,117,118,4],[116,119,117,5],[116,120,119,5],[116,118,120,4],[121,122,123,4],[121,124,122,5],[121,125,124,5],[121,123,125,3],[126,127,128,4],[126,129,127,5],[126,130,129,5],[126,128,130,3],[131,132,133,4],[131,134,132,5],[131,135,134,5],[131,133,135,4],[136,137,138,139,9],[139,138,140,9],[138,137,140,9],[137,136,140,9],[136,139,140,9],[141,142,143,144,9],[144,143,145,9],[143,142,145,9],[142,141,145,9],[141,144,145,9],[146,147,148,149,9],[149,148,150,9],[148,147,150,9],[147,146,150,9],[146,149,150,9],[151,152,153,154,9],[154,153,155,9],[153,152,155,9],[152,151,155,9],[151,154,155,9],[156,157,158,159,9],[159,158,160,9],[158,157,160,9],[157,156,160,9],[156,159,160,9],[161,162,163,164,9],[164,163,165,9],[163,162,165,9],[162,161,165,9],[161,164,165,9],[166,167,168,169,9],[169,168,170,9],[168,167,170,9],[167,166,170,9],[166,169,170,9],[171,172,173,4],[172,174,173,5],[174,175,173,5],[175,171,173,4],[176,177,178,4],[177,179,178,5],[179,180,178,5],[180,176,178,4],[181,182,183,4],[182,184,183,5],[184,185,183,5],[185,181,183,4],[186,187,188,4],[187,189,188,5],[189,190,188,5],[190,186,188,3],[191,192,193,194,9],[194,193,195,9],[193,192,195,9],[192,191,195,9],[191,194,195,9],[196,197,198,199,9],[199,198,200,9],[198,197,200,9],[197,196,200,9],[196,199,200,9],[201,202,203,204,9],[204,203,205,9],[203,202,205,9],[202,201,205,9],[201,204,205,9],[206,207,208,209,9],[209,208,210,9],[208,207,210,9],[207,206,210,9],[206,209,210,9],[211,212,213,214,9],[214,213,215,9],[213,212,215,9],[212,211,215,9],[211,214,215,9],[216,217,218,219,9],[219,218,220,9],[218,217,220,9],[217,216,220,9],[216,219,220,9],[221,222,223,224,9],[224,223,225,9],[223,222,225,9],[222,221,225,9],[221,224,225,9],[226,227,228,229,9],[229,228,230,9],[228,227,230,9],[227,226,230,9],[226,229,230,9],[231,232,233,234,9],[234,233,235,9],[233,232,235,9],[232,231,235,9],[231,234,235,9],[236,237,238,239,9],[239,238,240,9],[238,237,240,9],[237,236,240,9],[236,239,240,9]]}};
+/* v6.18 (Shoma 2026-12-15 19:12): lowpoly's whole
+   Godzilla mesh (damplow.indexed-godzilla.v6) replaces
+   the procedural box body and the v6.09 head. Head:
+   skull 1314v/1076f, jaw 353v/326f, membrane 83v/54f,
+   authored before gzHeadPoint with jaw weights and
+   head/mouth face tags. Body: 3794v/3688f in body-local
+   units, groups trunk / hind legs / forearms / tail /
+   dorsal plate rows (vertex and face ranges below, in
+   that order). Vertices are flat [x,y,z,...]; each face
+   is [vertex indices..., palette index]. The rest pose
+   is animated in gzDrawBody by group: walking legs and
+   arms, tail sway, dorsal charge pop/glow, breath,
+   roar, inhale arch and firing hunch. */
+var GZ_HEAD_PALETTE=["#552627","#3c3c3e","#2a292b","#515052","#474648","#37373a","#180e12","#492122","#673530","#c8bba1","#211b19","#ca9e4d","#a83f25","#1c1512","#121013"];
+var GZ_HEAD_MESH={skull:{v:[0.706,0.0295,1.5877,0.706,0,1.568,0.706,-0.0297,1.588,0.706,-0.0455,1.6305,0.706,-0.0513,1.6689,0.706,-0.053,1.7157,0.706,-0.0517,1.7722,0.706,-0.0491,1.8056,0.706,-0.0447,1.8384,0.706,-0.0358,1.8762,0.706,-0.0218,1.9065,0.706,0.0001,1.92,0.706,0.0218,1.9065,0.706,0.0358,1.8762,0.706,0.0447,1.8384,0.706,0.0491,1.8057,0.706,0.0517,1.7723,0.706,0.053,1.7158,0.706,0.0513,1.669,0.706,0.0455,1.6306,0.746,0.1626,1.6926,0.746,0.1443,1.6399,0.746,0.1682,1.7569,0.746,0.164,1.8343,0.746,0.1558,1.8802,0.746,0.1417,1.9251,0.746,0.1134,1.9769,0.746,0.0691,2.0185,0.746,0.0002,2.037,0.746,-0.0692,2.0185,0.746,-0.1135,1.9769,0.746,-0.1417,1.925,0.746,-0.1558,1.8801,0.746,-0.164,1.8341,0.746,-0.1682,1.7566,0.746,-0.1626,1.6925,0.746,-0.1443,1.6398,0.746,-0.0942,1.5815,0.746,-0.0001,1.554,0.746,0.0935,1.581,0.8314,0.2466,1.74,0.831,0.2174,1.6784,0.8314,0.2552,1.8151,0.8311,0.2475,1.9058,0.831,0.2347,1.9595,0.831,0.2134,2.0121,0.831,0.1708,2.0728,0.831,0.1041,2.1214,0.831,0.0004,2.143,0.831,-0.1042,2.1214,0.831,-0.1709,2.0727,0.831,-0.2134,2.012,0.831,-0.2347,1.9594,0.8311,-0.2475,1.9057,0.8314,-0.2552,1.8148,0.8314,-0.2466,1.7398,0.831,-0.2174,1.6783,0.831,-0.1419,1.6101,0.831,-0.0002,1.578,0.831,0.1409,1.6096,0.9222,0.2901,1.7663,0.9186,0.2477,1.7059,0.9225,0.3029,1.8418,0.9191,0.286,1.9346,0.9182,0.2693,1.9892,0.918,0.2438,2.0421,0.918,0.1951,2.1033,0.918,0.1189,2.1522,0.918,0.0004,2.174,0.918,-0.119,2.1522,0.918,-0.1952,2.1032,0.918,-0.2439,2.042,0.9182,-0.2694,1.9891,0.9191,-0.286,1.9345,0.9225,-0.3029,1.8415,0.9222,-0.2901,1.7662,0.9186,-0.2476,1.7058,0.918,-0.1621,1.6374,0.918,-0.0002,1.605,0.918,0.161,1.6368,1.0118,0.3361,1.7786,0.9972,0.2697,1.7245,1.013,0.3448,1.8525,0.9992,0.3091,1.9489,0.9956,0.2897,2.0039,0.995,0.2598,2.0562,0.995,0.2066,2.1163,0.995,0.1259,2.1644,0.995,0.0004,2.1859,0.995,-0.126,2.1644,0.995,-0.2067,2.1162,0.995,-0.2598,2.0561,0.9956,-0.2898,2.0038,0.9992,-0.3091,1.9488,1.013,-0.3449,1.8523,1.0118,-0.336,1.7786,0.9972,-0.2696,1.7244,0.995,-0.1717,1.6579,0.995,-0.0002,1.626,0.995,0.1705,1.6573,1.0909,0.3622,1.7887,1.0633,0.2777,1.7449,1.0932,0.3601,1.8571,1.067,0.309,1.9535,1.0602,0.2829,2.0065,1.0591,0.2659,2.0557,1.059,0.2039,2.1106,1.059,0.1243,2.1533,1.059,0.0004,2.1743,1.059,-0.1244,2.1532,1.059,-0.204,2.1105,1.0591,-0.266,2.0556,1.0602,-0.2829,2.0064,1.067,-0.3091,1.9534,1.0932,-0.3602,1.8568,1.0908,-0.362,1.7887,1.0632,-0.2775,1.7449,1.059,-0.1696,1.6837,1.059,-0.0002,1.654,1.059,0.1684,1.6832,1.1565,0.3403,1.8187,1.1231,0.2576,1.7874,1.1592,0.3344,1.875,1.1276,0.275,1.9612,1.1194,0.2383,2.0071,1.1181,0.2398,2.0485,1.118,0.1873,2.0879,1.118,0.1136,2.1117,1.118,0.0004,2.1349,1.118,-0.1137,2.1116,1.118,-0.1874,2.0878,1.1181,-0.2398,2.0485,1.1194,-0.2383,2.007,1.1276,-0.2751,1.9611,1.1592,-0.3345,1.8747,1.1564,-0.3403,1.8187,1.1231,-0.2575,1.7874,1.118,-0.155,1.737,1.118,-0.0002,1.712,1.118,0.1539,1.7365,1.198,0.3099,1.814,1.1685,0.2399,1.788,1.2004,0.3057,1.8616,1.172,0.24,1.9367,1.1614,0.1887,1.9773,1.1636,0.2013,2.0133,1.1637,0.1797,2.0384,1.1637,0.107,2.043,1.164,0.0004,2.0706,1.1637,-0.1071,2.043,1.1637,-0.1798,2.0384,1.1636,-0.2012,2.0132,1.1614,-0.1887,1.9772,1.172,-0.2402,1.9366,1.2005,-0.3058,1.8614,1.198,-0.3098,1.814,1.1685,-0.2397,1.788,1.164,-0.146,1.7447,1.164,-0.0002,1.723,1.164,0.145,1.7443,1.2398,0.2536,1.8037,1.2209,0.2046,1.7793,1.2413,0.2528,1.8434,1.2067,0.1882,1.906,1.1713,0.1268,1.9432,1.1954,0.1533,1.9729,1.2073,0.1593,1.9898,1.2103,0.0934,1.9888,1.218,0.0003,2.0137,1.2103,-0.0935,1.9888,1.2073,-0.1594,1.9898,1.1954,-0.1532,1.9728,1.1713,-0.1269,1.9431,1.2068,-0.1884,1.9058,1.2413,-0.2528,1.8432,1.2397,-0.2535,1.8037,1.2209,-0.2045,1.7792,1.218,-0.1274,1.7418,1.218,-0.0002,1.723,1.218,0.1265,1.7415,1.2709,0.2059,1.7776,1.2622,0.1724,1.7514,1.2715,0.2078,1.813,1.2521,0.1607,1.8642,1.2315,0.1118,1.8967,1.2181,0.1326,1.9294,1.2284,0.1343,1.9501,1.2527,0.0804,1.9561,1.2609,0.0003,1.9731,1.2527,-0.0804,1.956,1.2284,-0.1344,1.9501,1.218,-0.1325,1.9293,1.2315,-0.1118,1.8966,1.2522,-0.1609,1.8641,1.2715,-0.2078,1.8129,1.2709,-0.2059,1.7776,1.2622,-0.1723,1.7513,1.2609,-0.1094,1.7146,1.2609,-0.0001,1.697,1.2609,0.1086,1.7143,1.3012,0.1924,1.7587,1.2972,0.1725,1.7285,1.3015,0.1946,1.7908,1.2965,0.1701,1.832,1.2896,0.1433,1.858,1.2826,0.1515,1.8871,1.2796,0.1447,1.9108,1.2865,0.103,1.9309,1.2966,0.0021,1.9426,1.2865,-0.1031,1.9309,1.2796,-0.1447,1.9107,1.2826,-0.1514,1.8871,1.2896,-0.1433,1.8579,1.2965,-0.1702,1.8319,1.3015,-0.1946,1.7907,1.3012,-0.1924,1.7586,1.2972,-0.1724,1.7284,1.2966,-0.1272,1.6929,1.2966,-0.0013,1.676,1.2966,0.1266,1.6926,1.3405,0.1997,1.745,1.3393,0.1826,1.713,1.3406,0.2037,1.779,1.3394,0.1946,1.8163,1.3388,0.1824,1.8396,1.3379,0.1754,1.8667,1.3365,0.1542,1.8875,1.337,0.11,1.9157,1.3391,0.0022,1.9293,1.337,-0.1101,1.9157,1.3365,-0.1543,1.8875,1.3379,-0.1754,1.8667,1.3388,-0.1825,1.8396,1.3394,-0.1947,1.8163,1.3406,-0.2037,1.7789,1.3405,-0.1997,1.745,1.3393,-0.1826,1.713,1.3391,-0.1359,1.677,1.3391,-0.0014,1.66,1.3391,0.1353,1.6767,1.371,0.1845,1.7475,1.3706,0.1696,1.7204,1.3711,0.1886,1.776,1.3707,0.1839,1.8071,1.3705,0.1762,1.827,1.3704,0.1662,1.8511,1.3702,0.1436,1.8665,1.3701,0.1024,1.8878,1.3705,0.0021,1.899,1.3701,-0.1024,1.8878,1.3702,-0.1437,1.8665,1.3704,-0.1663,1.8511,1.3705,-0.1762,1.8269,1.3707,-0.184,1.8071,1.3711,-0.1886,1.7759,1.371,-0.1845,1.7474,1.3706,-0.1696,1.7204,1.3705,-0.1265,1.6902,1.3705,-0.0013,1.676,1.3705,0.1259,1.69,1.4033,0.1702,1.7493,1.4041,0.1568,1.7248,1.403,0.1742,1.7758,1.4028,0.171,1.8084,1.4027,0.1649,1.8273,1.4027,0.1547,1.8492,1.4026,0.133,1.8542,1.402,0.0947,1.8823,1.4031,0.0019,1.8923,1.402,-0.0948,1.8823,1.4026,-0.133,1.8542,1.4027,-0.1547,1.8492,1.4027,-0.165,1.8272,1.4028,-0.171,1.8083,1.403,-0.1742,1.7757,1.4033,-0.1702,1.7493,1.4041,-0.1568,1.7248,1.4059,-0.1171,1.698,1.4071,-0.0012,1.686,1.4059,0.1165,1.6978,1.4209,0.1476,1.7498,1.4236,0.1361,1.7299,1.4201,0.1511,1.7723,1.4197,0.1485,1.8067,1.4195,0.1433,1.8227,1.4192,0.1343,1.84,1.4174,0.1154,1.8336,1.4161,0.0822,1.8648,1.4205,0.0017,1.8745,1.4161,-0.0823,1.8648,1.4174,-0.1154,1.8336,1.4192,-0.1344,1.84,1.4195,-0.1433,1.8226,1.4197,-0.1485,1.8066,1.4201,-0.1511,1.7723,1.4209,-0.1476,1.7498,1.4236,-0.136,1.7299,1.429,-0.1016,1.7088,1.4326,-0.0011,1.701,1.4291,0.1011,1.7087,1.4345,0.1134,1.749,1.4385,0.1045,1.7344,1.4331,0.116,1.7666,1.4325,0.1141,1.8001,1.4317,0.1101,1.8123,1.43,0.1032,1.825,1.4304,0.0886,1.8175,1.432,0.0631,1.8432,1.4339,0.0013,1.8491,1.432,-0.0632,1.8432,1.4304,-0.0887,1.8175,1.43,-0.1032,1.825,1.4317,-0.1101,1.8123,1.4325,-0.1141,1.8001,1.4331,-0.116,1.7665,1.4345,-0.1134,1.749,1.4385,-0.1045,1.7344,1.4467,-0.0781,1.7198,1.4522,-0.0008,1.716,1.4468,0.0777,1.7197,1.4392,0.0655,1.753,1.4437,0.0604,1.7431,1.4377,0.067,1.7653,1.4371,0.0659,1.7949,1.4367,0.0636,1.8037,1.4365,0.0596,1.8134,1.4371,0.0512,1.8044,1.438,0.0365,1.8241,1.4385,0.0008,1.8275,1.438,-0.0365,1.8241,1.4371,-0.0512,1.8044,1.4365,-0.0596,1.8134,1.4367,-0.0636,1.8037,1.4371,-0.0659,1.7949,1.4377,-0.067,1.7652,1.4392,-0.0655,1.753,1.4437,-0.0604,1.7431,1.4529,-0.0451,1.7339,1.4589,-0.0005,1.733,1.453,0.0449,1.7338,0.8628,-0.2477,1.7193,0.8156,-0.2135,1.6802,0.7937,-0.2127,1.685,0.712,-0.0703,1.6392,0.9358,-0.2552,1.714,0.8996,-0.2279,1.679,0.8832,-0.2535,1.6903,0.8206,-0.2096,1.6564,1.0439,-0.3168,1.7615,1.0034,-0.289,1.7386,0.9908,-0.3074,1.7456,0.9276,-0.27,1.7251,1.1572,-0.284,1.8008,1.1131,-0.255,1.7766,1.1105,-0.3257,1.7775,1.0406,-0.2937,1.7364,0.8612,-0.2636,1.7571,0.8112,-0.2242,1.7094,0.788,-0.2202,1.7209,0.712,-0.0756,1.664,0.9671,-0.326,1.8017,0.912,-0.2877,1.7619,0.8894,-0.2899,1.7891,0.8046,-0.2266,1.7361,1.063,-0.3644,1.7946,1.0017,-0.3196,1.7639,0.9845,-0.3454,1.7847,0.8983,-0.2849,1.7532,1.1823,-0.3446,1.8352,1.1346,-0.3664,1.8114,1.1174,-0.3844,1.8191,1.0222,-0.3591,1.7967,1.2405,-0.2716,1.8241,1.2,-0.3206,1.8173,1.1881,-0.3457,1.8404,1.0954,-0.3804,1.804,0.8501,-0.2646,1.8351,0.8054,-0.2321,1.7777,0.7845,-0.2164,1.8004,0.712,-0.0759,1.7171,0.9222,-0.301,1.8693,0.8778,-0.2823,1.8192,0.8567,-0.2736,1.8543,0.781,-0.2079,1.7876,1.0101,-0.3418,1.8659,0.9738,-0.3339,1.8128,0.9521,-0.3218,1.8663,0.8892,-0.2896,1.8159,1.1526,-0.3174,1.9031,1.1224,-0.3707,1.8384,1.0803,-0.3482,1.8974,0.9936,-0.34,1.8484,0.8626,-0.213,2.0438,0.8175,-0.2067,1.9967,0.7962,-0.1792,2.0049,0.7166,-0.0726,1.872,0.9364,-0.2313,2.0707,0.8953,-0.247,2.0209,0.8759,-0.2169,2.063,0.8034,-0.1912,1.9931,1.0312,-0.267,2.0518,0.9842,-0.2809,2.0239,0.9619,-0.2682,2.0618,0.8789,-0.248,2.0194,0.8354,-0.1712,2.0762,0.8021,-0.1736,2.0164,0.7864,-0.1434,2.0347,0.7277,-0.0864,1.9272,0.9677,-0.1936,2.12,0.9239,-0.217,2.0869,0.9034,-0.1882,2.1212,0.8262,-0.1774,2.0707,1.0632,-0.2035,2.1094,1.0162,-0.2363,2.089,0.9941,-0.2145,2.1331,0.9113,-0.2134,2.0966,1.1295,-0.1723,2.0785,1.093,-0.2071,2.0931,1.0758,-0.1902,2.1252,1.0114,-0.2088,2.123,0.8246,-0.0983,2.1156,0.7928,-0.108,2.0661,0.7779,-0.0897,2.0797,0.7218,-0.051,1.9611,0.9327,-0.1009,2.162,0.9028,-0.1346,2.1403,0.8887,-0.1041,2.1712,0.8359,-0.1115,2.1375,1.0427,-0.0941,2.167,0.999,-0.1241,2.166,0.9785,-0.102,2.192,0.9014,-0.1067,2.1654,1.1421,-0.0894,2.084,1.0951,-0.1379,2.1242,1.073,-0.1088,2.1793,0.99,-0.1328,2.1809,1.2938,-0.2014,1.78,1.2795,-0.2098,1.7772,1.275,-0.2208,1.7928,1.2539,-0.2513,1.8043,1.3187,-0.1998,1.7711,1.3098,-0.1999,1.7635,1.3062,-0.2026,1.7749,1.2919,-0.2044,1.7762,1.3552,-0.1967,1.7617,1.3445,-0.2023,1.7473,1.3399,-0.2092,1.7624,1.3218,-0.2014,1.7596,1.39,-0.1816,1.7664,1.3806,-0.1871,1.758,1.3762,-0.1947,1.7655,1.3599,-0.1982,1.7607,1.2999,-0.1854,1.818,1.2853,-0.2002,1.8148,1.2732,-0.1955,1.8421,1.2479,-0.224,1.8585,1.3283,-0.1953,1.8108,1.3173,-0.1987,1.8037,1.3109,-0.195,1.82,1.2912,-0.1921,1.8229,1.3709,-0.1874,1.7978,1.3549,-0.1998,1.7879,1.3469,-0.2075,1.8068,1.3189,-0.2015,1.8055,1.4026,-0.1729,1.8046,1.3914,-0.1838,1.7895,1.3841,-0.1902,1.8071,1.357,-0.1988,1.8004,1.2735,-0.1362,1.8717,1.2511,-0.1345,1.8771,1.2317,-0.1168,1.904,1.1792,-0.1252,1.9313,1.3118,-0.1626,1.8524,1.3023,-0.1605,1.8471,1.2941,-0.1572,1.8661,1.2716,-0.1406,1.8728,1.3631,-0.1824,1.8222,1.3454,-0.1947,1.8187,1.3367,-0.1945,1.8376,1.3039,-0.1705,1.8416,1.3943,-0.1679,1.8327,1.3812,-0.1794,1.8211,1.375,-0.1778,1.8377,1.3519,-0.1842,1.8359,1.2672,-0.152,1.9176,1.2524,-0.158,1.9214,1.2472,-0.1582,1.942,1.2213,-0.1498,1.9565,1.3248,-0.1629,1.8851,1.3094,-0.1663,1.8852,1.3001,-0.1658,1.906,1.2666,-0.1599,1.9194,1.3623,-0.162,1.8641,1.3517,-0.1732,1.8646,1.3463,-0.1717,1.8781,1.3263,-0.1713,1.8818,1.4016,-0.1392,1.8533,1.3909,-0.1532,1.8575,1.384,-0.1516,1.8687,1.3578,-0.1612,1.8746,0.8846,-0.1606,2.1138,0.8602,-0.1713,2.094,0.8487,-0.1573,2.113,0.8055,-0.1428,2.0669,0.9374,-0.1731,2.1273,0.9209,-0.1915,2.1109,0.9131,-0.1745,2.1347,0.8838,-0.175,2.1123,1.0021,-0.1825,2.1346,0.9842,-0.1997,2.1223,0.9758,-0.1877,2.1472,0.9444,-0.1891,2.1303,1.0735,-0.1628,2.1277,1.0492,-0.19,2.1248,1.0377,-0.1712,2.1507,0.9947,-0.183,2.1443,1.1258,-0.1489,2.0882,1.1097,-0.1695,2.1006,1.1022,-0.1623,2.1267,1.0739,-0.1742,2.1346,0.9002,-0.1302,2.1398,0.8838,-0.1446,2.126,0.8761,-0.132,2.1454,0.8471,-0.1317,2.1258,0.9643,-0.1419,2.1518,0.9471,-0.1612,2.1393,0.939,-0.1491,2.1678,0.9086,-0.1512,2.1487,1.0379,-0.1411,2.1518,1.0125,-0.1635,2.1465,1.0005,-0.1456,2.1678,0.9557,-0.1509,2.1533,1.0981,-0.1178,2.1283,1.0748,-0.1477,2.1352,1.0639,-0.1279,2.163,1.0229,-0.1418,2.1631,1.1521,-0.1171,2.0573,1.1358,-0.1381,2.0768,1.1281,-0.1246,2.1041,1.0992,-0.1376,2.1275,0.8791,-0.094,2.146,0.8589,-0.111,2.1322,0.8494,-0.0976,2.1528,0.8138,-0.0946,2.1157,0.9483,-0.0923,2.1674,0.9233,-0.1141,2.1567,0.9116,-0.0938,2.173,0.8676,-0.0975,2.1493,1.0121,-0.09,2.1735,0.9865,-0.1117,2.1693,0.9745,-0.0985,2.1935,0.9293,-0.1022,2.1765,1.0728,-0.1002,2.153,1.049,-0.1227,2.1578,1.0378,-0.1103,2.1827,0.9958,-0.1181,2.1804,1.1261,-0.0822,2.1109,1.1098,-0.11,2.1221,1.1021,-0.0931,2.1549,1.0733,-0.1077,2.1644,0.8995,-0.0366,2.1658,0.8837,-0.0573,2.1577,0.8762,-0.045,2.1784,0.8482,-0.0497,2.1602,0.9635,-0.049,2.1784,0.9469,-0.07,2.173,0.9391,-0.057,2.1943,0.9098,-0.0624,2.18,1.0328,-0.0419,2.178,1.0113,-0.0678,2.1787,1.0012,-0.0453,2.1942,0.9633,-0.0562,2.1851,1.1004,-0.043,2.1459,1.0754,-0.0704,2.1593,1.0636,-0.0507,2.1844,1.0195,-0.063,2.1881,1.1571,-0.0297,2.0782,1.1369,-0.0552,2.1031,1.1274,-0.0395,2.1405,1.0918,-0.051,2.1652,0.7827,-0.1078,2.0219,0.8018,-0.1227,2.0338,0.7953,-0.1375,2.0123,0.7762,-0.1227,2.0004,0.738,-0.1567,2.0561,0.8509,-0.1158,2.0988,0.8709,-0.131,2.1086,0.8611,-0.1462,2.0887,0.8411,-0.131,2.0789,0.805,-0.165,2.1447,0.9287,-0.1272,2.1261,0.9478,-0.142,2.138,0.9413,-0.1569,2.1166,0.9222,-0.142,2.1047,0.884,-0.176,2.1604,1.0099,-0.0811,2.1557,1.0298,-0.0963,2.1655,1.0201,-0.1115,2.1456,1.0002,-0.0963,2.1358,0.964,-0.1303,2.2016,0.7598,-0.1287,1.94,0.7788,-0.1436,1.9519,0.7722,-0.1584,1.9305,0.7532,-0.1436,1.9186,0.715,-0.1776,1.9743,1.0158,-0.2944,1.9867,1.0165,-0.2918,2.016,1.0741,-0.2885,2.0298,1.0704,-0.2771,2.0064,1.0171,-0.2793,2.0464,1.0763,-0.2839,2.061,1.0153,-0.2524,2.0757,1.0721,-0.2442,2.0924,1.0146,-0.2257,2.1042,1.0696,-0.2083,2.1093,1.1179,-0.2757,2.0404,1.1097,-0.2432,2.0253,1.1222,-0.2765,2.0725,1.1147,-0.2244,2.1056,1.1096,-0.1797,2.1027,1.1739,-0.2472,2.0118,1.1626,-0.1965,2.004,1.1794,-0.2615,2.0396,1.1699,-0.2057,2.0659,1.1631,-0.1554,2.0424,1.2176,-0.215,1.9822,1.2039,-0.1751,1.9866,1.2201,-0.2175,1.9973,1.2049,-0.1605,2.018,1.2008,-0.1108,1.9955,1.241,-0.1649,1.9373,1.2283,-0.1396,1.9461,1.2528,-0.1664,1.9525,1.254,-0.1156,1.9793,1.2571,-0.0706,1.9658,1.2661,-0.1557,1.9277,1.2557,-0.1379,1.932,1.2763,-0.1561,1.9454,1.2763,-0.1114,1.9715,1.2774,-0.0682,1.9605,1.2831,-0.1212,1.9314,1.2729,-0.1171,1.9302,1.291,-0.1133,1.9442,1.2903,-0.075,1.9609,1.2893,-0.0293,1.9552,1.2936,-0.0907,1.9345,1.2872,-0.0992,1.9303,1.2977,-0.0741,1.9417,1.297,-0.0381,1.9495,1.296,-0.0355,1.9489,1.2821,-0.179,1.929,1.2771,-0.163,1.9556,1.2873,-0.133,1.9074,1.3,-0.094,1.9135,1.2974,-0.103,1.8853,1.2907,-0.155,1.8805,1.304,-0.133,1.961,1.3138,-0.1296,1.95,1.3092,-0.1202,1.95,1.3138,-0.1296,1.928,1.3092,-0.1202,1.928,1.304,-0.133,1.917,1.3031,-0.1143,1.95,1.3031,-0.1143,1.928,1.2973,-0.1133,1.95,1.2973,-0.1133,1.928,1.2933,-0.1177,1.95,1.2933,-0.1177,1.928,1.2921,-0.1261,1.95,1.2921,-0.1261,1.928,1.2942,-0.1364,1.95,1.2942,-0.1364,1.928,1.2989,-0.1457,1.95,1.2989,-0.1457,1.928,1.3049,-0.1517,1.95,1.3049,-0.1517,1.928,1.3107,-0.1527,1.95,1.3107,-0.1527,1.928,1.3148,-0.1483,1.95,1.3148,-0.1483,1.928,1.3159,-0.1399,1.95,1.3159,-0.1399,1.928,1.3135,-0.133,1.9575,1.3185,-0.1321,1.9487,1.3165,-0.1245,1.9487,1.3185,-0.1321,1.9312,1.3165,-0.1245,1.9312,1.3135,-0.133,1.9225,1.3136,-0.1193,1.9487,1.3136,-0.1193,1.9312,1.3107,-0.1177,1.9487,1.3107,-0.1177,1.9312,1.3086,-0.1202,1.9487,1.3086,-0.1202,1.9312,1.3077,-0.1261,1.9487,1.3077,-0.1261,1.9312,1.3085,-0.1339,1.9487,1.3085,-0.1339,1.9312,1.3105,-0.1415,1.9487,1.3105,-0.1415,1.9312,1.3134,-0.1467,1.9487,1.3134,-0.1467,1.9312,1.3163,-0.1483,1.9487,1.3163,-0.1483,1.9312,1.3184,-0.1458,1.9487,1.3184,-0.1458,1.9312,1.3193,-0.1399,1.9487,1.3193,-0.1399,1.9312,1.3187,-0.132,1.9555,1.3216,-0.132,1.9492,1.321,-0.1259,1.9492,1.3216,-0.132,1.9367,1.321,-0.1259,1.9367,1.3187,-0.132,1.9305,1.3196,-0.1221,1.9492,1.3196,-0.1221,1.9367,1.3178,-0.1221,1.9492,1.3178,-0.1221,1.9367,1.3164,-0.1259,1.9492,1.3164,-0.1259,1.9367,1.3158,-0.132,1.9492,1.3158,-0.132,1.9367,1.3164,-0.1381,1.9492,1.3164,-0.1381,1.9367,1.3178,-0.1419,1.9492,1.3178,-0.1419,1.9367,1.3196,-0.1419,1.9492,1.3196,-0.1419,1.9367,1.321,-0.1381,1.9492,1.321,-0.1381,1.9367,1.186,-0.2,1.99,1.287,-0.167,1.963,1.228,-0.153,2.003,1.163,-0.213,2.02,1.323,-0.142,1.948,1.266,-0.096,1.975,1.329,-0.107,1.933,1.29,-0.077,1.945,1.1261,-0.1856,1.7624,1.1721,-0.1734,1.7666,1.1721,-0.1594,1.7398,1.1261,-0.1716,1.7354,1.1721,-0.1394,1.7438,1.1261,-0.1516,1.7394,1.2281,-0.1497,1.757,1.2281,-0.1357,1.73,1.2281,-0.1157,1.734,1.2805,-0.1485,1.7233,1.2805,-0.1345,1.6963,1.2805,-0.1145,1.7003,1.3264,-0.1532,1.7022,1.3264,-0.1392,1.6752,1.3264,-0.1192,1.6792,1.3688,-0.1461,1.7087,1.3688,-0.1321,1.6817,1.3688,-0.1121,1.6857,1.4024,-0.136,1.7158,1.4024,-0.122,1.6887,1.4024,-0.102,1.6927,1.429,-0.1154,1.7264,1.429,-0.1014,1.6994,1.429,-0.0814,1.7034,1.4344,-0.069,1.8233,1.4353,-0.081,1.8164,1.4285,-0.0832,1.8372,1.4307,-0.0748,1.8392,1.4366,-0.0586,1.8164,1.438,-0.0654,1.8039,1.4387,-0.0379,1.8077,1.4383,-0.0441,1.7969,1.4385,-0.0235,1.7922,1.4386,-0.0285,1.7865,1.1413,-0.151,1.7636,1.132,-0.1583,1.7642,1.1407,-0.1655,1.7612,1.15,-0.1583,1.7606,1.13,-0.1488,1.7088,1.1923,-0.1355,1.7647,1.1824,-0.1433,1.7656,1.1917,-0.151,1.7621,1.2016,-0.1433,1.7613,1.181,-0.1347,1.7154,1.2432,-0.1149,1.7472,1.2327,-0.1232,1.7481,1.2428,-0.1316,1.7452,1.2527,-0.1232,1.7444,1.232,-0.1158,1.6852,1.2875,-0.1201,1.719,1.2783,-0.1286,1.7201,1.287,-0.1372,1.7163,1.2962,-0.1286,1.7152,1.2779,-0.1209,1.6704,1.3308,-0.1261,1.7002,1.3217,-0.1345,1.701,1.3304,-0.1429,1.6982,1.3395,-0.1345,1.6974,1.3213,-0.1265,1.6357,1.3742,-0.118,1.71,1.3656,-0.1259,1.711,1.3737,-0.1339,1.7077,1.3823,-0.1259,1.7067,1.3646,-0.1184,1.6581,1.4175,-0.1043,1.7201,1.4102,-0.1111,1.7213,1.4171,-0.118,1.718,1.4244,-0.1111,1.7167,1.408,-0.1045,1.6786,0.7932,0.2125,1.6798,0.8121,0.205,1.6697,0.8525,0.2417,1.7119,0.7222,0.0963,1.6367,0.8822,0.2643,1.7114,0.8972,0.2386,1.6916,0.932,0.2672,1.7313,0.8232,0.222,1.6746,0.9923,0.306,1.7348,1.0067,0.2673,1.7211,1.0546,0.3078,1.7579,0.9174,0.26,1.7041,1.1062,0.2919,1.7683,1.1215,0.2463,1.7804,1.1677,0.2509,1.7917,1.026,0.2781,1.7237,0.8014,0.2381,1.7531,0.8191,0.2404,1.7412,0.8573,0.267,1.7802,0.7352,0.1436,1.699,0.8764,0.2877,1.762,0.8952,0.2685,1.7384,0.9407,0.3051,1.7796,0.8038,0.2265,1.7145,0.9957,0.3576,1.8107,1.016,0.3439,1.7815,1.0753,0.3724,1.8154,0.9093,0.3001,1.778,1.086,0.3837,1.7881,1.0843,0.3309,1.775,1.1393,0.3567,1.8114,1.0088,0.3326,1.7639,1.2044,0.3326,1.8225,1.2081,0.3006,1.8113,1.2413,0.2681,1.8137,1.1408,0.3639,1.8115,0.7667,0.2041,1.812,0.7859,0.2124,1.7783,0.8267,0.25,1.851,0.712,0.0796,1.7343,0.8728,0.2836,1.9029,0.8879,0.2866,1.8466,0.917,0.2917,1.908,0.821,0.2516,1.8493,0.9653,0.3207,1.9179,0.9965,0.3426,1.8428,1.0366,0.3279,1.9163,0.8862,0.2885,1.8596,1.0664,0.3516,1.8993,1.1023,0.3699,1.8442,1.1305,0.3268,1.9033,0.9921,0.3405,1.8607,0.8067,0.1992,2.0129,0.8234,0.2254,1.9708,0.8588,0.2188,2.0311,0.7441,0.1488,1.9184,0.8852,0.2421,2.0429,0.9025,0.2607,1.9995,0.9391,0.2497,2.0445,0.8204,0.2198,1.9882,0.9712,0.2654,2.0522,0.9874,0.2825,2.0235,1.0213,0.2691,2.0479,0.9111,0.2566,2.0233,0.7888,0.1354,2.0555,0.8094,0.1646,2.0433,0.853,0.1599,2.0971,0.712,0.0516,1.9035,0.8865,0.1823,2.1235,0.9035,0.2007,2.0926,0.9396,0.1841,2.1198,0.8227,0.1694,2.0777,0.9991,0.1971,2.1528,1.0163,0.209,2.1153,1.0529,0.1843,2.1259,0.9345,0.1962,2.1271,1.1045,0.2053,2.1112,1.1198,0.2305,2.0675,1.1522,0.1865,2.0507,1.0471,0.2321,2.1066,0.7862,0.0899,2.0939,0.8046,0.1224,2.0743,0.8439,0.0992,2.1295,0.717,0.0469,1.9479,0.8764,0.0929,2.171,0.8989,0.1287,2.1414,0.9468,0.0916,2.1673,0.792,0.0896,2.0919,0.9956,0.0946,2.1957,1.0128,0.1182,2.1661,1.0494,0.0863,2.1675,0.9312,0.1036,2.175,1.0843,0.119,2.1614,1.1041,0.1331,2.1185,1.1462,0.1012,2.0729,1.01,0.1353,2.1739,1.2749,0.2211,1.7817,1.2761,0.2051,1.7693,1.29,0.2019,1.7733,1.2546,0.2392,1.7906,1.3053,0.2041,1.7754,1.3111,0.1995,1.7608,1.3255,0.2012,1.7692,1.2828,0.2103,1.7808,1.3387,0.2135,1.7703,1.3466,0.2035,1.7572,1.3634,0.1933,1.7682,1.3107,0.2031,1.7706,1.3749,0.1962,1.7685,1.3827,0.1868,1.761,1.3978,0.178,1.769,1.346,0.2062,1.7639,1.2747,0.1956,1.8367,1.285,0.2003,1.8151,1.2987,0.1872,1.8155,1.2508,0.2209,1.8533,1.3109,0.2023,1.8078,1.3199,0.2022,1.7889,1.3364,0.2018,1.797,1.2829,0.2036,1.8161,1.3483,0.2044,1.7913,1.3533,0.2013,1.7775,1.3633,0.1927,1.7874,1.3309,0.2041,1.7882,1.384,0.1888,1.8052,1.3916,0.1839,1.7882,1.4032,0.1727,1.8033,1.3558,0.1986,1.7988,1.23,0.1206,1.9103,1.2457,0.1293,1.8829,1.2565,0.1306,1.8875,1.2008,0.1166,1.9212,1.2969,0.1586,1.8509,1.3056,0.1764,1.8316,1.3163,0.1708,1.8392,1.273,0.1528,1.8588,1.337,0.1882,1.8402,1.3446,0.1937,1.8212,1.3598,0.1817,1.8272,1.3089,0.1691,1.8415,1.3745,0.1861,1.8321,1.3821,0.1818,1.8138,1.3969,0.1694,1.8254,1.346,0.1919,1.8315,1.2449,0.1661,1.9451,1.2541,0.1552,1.9129,1.2805,0.1543,1.902,1.2112,0.1596,1.9702,1.3011,0.1686,1.9018,1.3095,0.1671,1.8759,1.3218,0.1654,1.8831,1.2731,0.1592,1.9063,1.3459,0.1735,1.8846,1.3521,0.1725,1.8653,1.3643,0.1585,1.8648,1.3226,0.1719,1.8877,1.3835,0.1571,1.8665,1.3918,0.1577,1.8556,1.4042,0.1421,1.8509,1.3517,0.1683,1.8745,0.8496,0.1659,2.1126,0.8586,0.1768,2.0881,0.8776,0.1647,2.1069,0.8161,0.156,2.0766,0.9119,0.1594,2.1435,0.9228,0.1787,2.1217,0.9461,0.1596,2.1382,0.8709,0.1587,2.1176,0.9746,0.1942,2.1463,0.9863,0.2032,2.12,1.0111,0.1867,2.1306,0.9309,0.192,2.1268,1.0379,0.1821,2.1522,1.0488,0.197,2.1202,1.072,0.1699,2.1251,0.9971,0.1923,2.143,1.1017,0.1759,2.1258,1.1106,0.1819,2.0957,1.1295,0.159,2.0807,1.0683,0.1897,2.1323,0.8761,0.121,2.1491,0.8838,0.1377,2.1299,0.9003,0.1201,2.1446,0.847,0.1234,2.1294,0.9379,0.1354,2.1742,0.9488,0.1444,2.1488,0.9719,0.1284,2.1594,0.8971,0.1339,2.1529,1.002,0.1381,2.181,1.01,0.1497,2.1538,1.0272,0.1287,2.1588,0.9717,0.1425,2.1677,1.0643,0.1321,2.1639,1.0742,0.1481,2.1355,1.0953,0.1208,2.1295,1.0271,0.1438,2.1633,1.1272,0.1234,2.1151,1.1373,0.1309,2.0768,1.1585,0.1102,2.05,1.0894,0.1354,2.1422,0.8493,0.0901,2.1592,0.8591,0.0998,2.1368,0.8798,0.0839,2.1494,0.8127,0.086,2.1206,0.9123,0.0961,2.1827,0.9222,0.1079,2.1588,0.9434,0.0885,2.1675,0.8749,0.097,2.1593,0.9757,0.1028,2.1915,0.9846,0.1179,2.1669,1.0035,0.0951,2.1735,0.9423,0.1084,2.1762,1.0385,0.0944,2.1886,1.0479,0.113,2.1613,1.0679,0.0851,2.1602,1.0032,0.1057,2.1844,1.101,0.0869,2.1486,1.1117,0.1033,2.1228,1.1343,0.0793,2.0995,1.061,0.102,2.1679,0.8763,0.0653,2.174,0.8835,0.0802,2.1527,0.8986,0.0587,2.1625,0.8495,0.0705,2.1556,0.9375,0.0626,2.1919,0.9494,0.0766,2.1721,0.9747,0.056,2.1793,0.893,0.0667,2.172,1.0021,0.0393,2.201,1.0098,0.0631,2.1797,1.026,0.0328,2.18,0.9736,0.0521,2.1916,1.0652,0.0653,2.1845,1.0727,0.0829,2.1583,1.0888,0.0563,2.1523,1.0368,0.0765,2.1846,1.1271,0.0406,2.1356,1.1376,0.0539,2.1025,1.16,0.033,2.0738,1.0876,0.0506,2.1646,0.7953,0.1375,2.0123,0.8018,0.1227,2.0338,0.7827,0.1078,2.0219,0.7762,0.1227,2.0004,0.738,0.1567,2.0561,0.8611,0.1462,2.0887,0.8709,0.131,2.1086,0.8509,0.1158,2.0988,0.8411,0.131,2.0789,0.805,0.165,2.1447,0.9413,0.1569,2.1166,0.9478,0.142,2.138,0.9287,0.1272,2.1261,0.9222,0.142,2.1047,0.884,0.176,2.1604,1.0201,0.1115,2.1456,1.0298,0.0963,2.1655,1.0099,0.0811,2.1557,1.0002,0.0963,2.1358,0.964,0.1303,2.2016,0.7722,0.1584,1.9305,0.7788,0.1436,1.9519,0.7598,0.1287,1.94,0.7532,0.1436,1.9186,0.715,0.1776,1.9743,1.0704,0.2771,2.0064,1.0741,0.2885,2.0298,1.0165,0.2918,2.016,1.0158,0.2944,1.9867,1.0763,0.2839,2.061,1.0171,0.2793,2.0464,1.0721,0.2442,2.0924,1.0153,0.2524,2.0757,1.0696,0.2083,2.1093,1.0146,0.2257,2.1042,1.1097,0.2432,2.0253,1.1179,0.2757,2.0404,1.1222,0.2765,2.0725,1.1147,0.2244,2.1056,1.1096,0.1797,2.1027,1.1626,0.1965,2.004,1.1739,0.2472,2.0118,1.1794,0.2615,2.0396,1.1699,0.2057,2.0659,1.1631,0.1554,2.0424,1.2039,0.1751,1.9866,1.2176,0.215,1.9822,1.2201,0.2175,1.9973,1.2049,0.1605,2.018,1.2008,0.1108,1.9955,1.2283,0.1396,1.9461,1.241,0.1649,1.9373,1.2528,0.1664,1.9525,1.254,0.1156,1.9793,1.2571,0.0706,1.9658,1.2557,0.1379,1.932,1.2661,0.1557,1.9277,1.2763,0.1561,1.9454,1.2763,0.1114,1.9715,1.2774,0.0682,1.9605,1.2729,0.1171,1.9302,1.2831,0.1212,1.9314,1.291,0.1133,1.9442,1.2903,0.075,1.9609,1.2893,0.0293,1.9552,1.2872,0.0992,1.9303,1.2936,0.0907,1.9345,1.2977,0.0741,1.9417,1.297,0.0381,1.9495,1.296,0.0355,1.9489,1.2873,0.133,1.9074,1.2771,0.163,1.9556,1.2821,0.179,1.929,1.3,0.094,1.9135,1.2974,0.103,1.8853,1.2907,0.155,1.8805,1.304,0.133,1.961,1.3138,0.1296,1.95,1.3159,0.1399,1.95,1.3138,0.1296,1.928,1.3159,0.1399,1.928,1.304,0.133,1.917,1.3148,0.1483,1.95,1.3148,0.1483,1.928,1.3107,0.1527,1.95,1.3107,0.1527,1.928,1.3049,0.1517,1.95,1.3049,0.1517,1.928,1.2989,0.1457,1.95,1.2989,0.1457,1.928,1.2942,0.1364,1.95,1.2942,0.1364,1.928,1.2921,0.1261,1.95,1.2921,0.1261,1.928,1.2933,0.1177,1.95,1.2933,0.1177,1.928,1.2973,0.1133,1.95,1.2973,0.1133,1.928,1.3031,0.1143,1.95,1.3031,0.1143,1.928,1.3092,0.1202,1.95,1.3092,0.1202,1.928,1.3135,0.133,1.9575,1.3185,0.1321,1.9487,1.3193,0.1399,1.9487,1.3185,0.1321,1.9312,1.3193,0.1399,1.9312,1.3135,0.133,1.9225,1.3184,0.1458,1.9487,1.3184,0.1458,1.9312,1.3163,0.1483,1.9487,1.3163,0.1483,1.9312,1.3134,0.1467,1.9487,1.3134,0.1467,1.9312,1.3105,0.1415,1.9487,1.3105,0.1415,1.9312,1.3085,0.1339,1.9487,1.3085,0.1339,1.9312,1.3077,0.1261,1.9487,1.3077,0.1261,1.9312,1.3086,0.1202,1.9487,1.3086,0.1202,1.9312,1.3107,0.1177,1.9487,1.3107,0.1177,1.9312,1.3136,0.1193,1.9487,1.3136,0.1193,1.9312,1.3165,0.1245,1.9487,1.3165,0.1245,1.9312,1.3187,0.132,1.9555,1.3216,0.132,1.9492,1.321,0.1381,1.9492,1.3216,0.132,1.9367,1.321,0.1381,1.9367,1.3187,0.132,1.9305,1.3196,0.1419,1.9492,1.3196,0.1419,1.9367,1.3178,0.1419,1.9492,1.3178,0.1419,1.9367,1.3164,0.1381,1.9492,1.3164,0.1381,1.9367,1.3158,0.132,1.9492,1.3158,0.132,1.9367,1.3164,0.1259,1.9492,1.3164,0.1259,1.9367,1.3178,0.1221,1.9492,1.3178,0.1221,1.9367,1.3196,0.1221,1.9492,1.3196,0.1221,1.9367,1.321,0.1259,1.9492,1.321,0.1259,1.9367,1.163,0.213,2.02,1.228,0.153,2.003,1.287,0.167,1.963,1.186,0.2,1.99,1.266,0.096,1.975,1.323,0.142,1.948,1.29,0.077,1.945,1.329,0.107,1.933,1.1261,0.1716,1.7354,1.1721,0.1594,1.7398,1.1721,0.1734,1.7666,1.1261,0.1856,1.7624,1.1261,0.1516,1.7394,1.1721,0.1394,1.7438,1.2281,0.1357,1.73,1.2281,0.1497,1.757,1.2281,0.1157,1.734,1.2805,0.1345,1.6963,1.2805,0.1485,1.7233,1.2805,0.1145,1.7003,1.3264,0.1392,1.6752,1.3264,0.1532,1.7022,1.3264,0.1192,1.6792,1.3688,0.1321,1.6817,1.3688,0.1461,1.7087,1.3688,0.1121,1.6857,1.4024,0.122,1.6887,1.4024,0.136,1.7158,1.4024,0.102,1.6927,1.429,0.1014,1.6994,1.429,0.1154,1.7264,1.429,0.0814,1.7034,1.43,0.0748,1.8391,1.4272,0.0832,1.837,1.435,0.081,1.8163,1.4343,0.069,1.8233,1.438,0.0654,1.8039,1.4365,0.0586,1.8164,1.4385,0.0441,1.797,1.4387,0.0379,1.8077,1.4387,0.0285,1.7865,1.4385,0.0235,1.7922,1.1406,0.1656,1.7608,1.1319,0.1583,1.7649,1.1414,0.1509,1.764,1.1501,0.1583,1.7599,1.13,0.1488,1.722,1.1917,0.1516,1.7621,1.1817,0.1433,1.7656,1.1923,0.1349,1.7647,1.2023,0.1433,1.7612,1.181,0.1347,1.7135,1.2427,0.1314,1.745,1.233,0.1232,1.7486,1.2433,0.1151,1.7475,1.2524,0.1232,1.7438,1.232,0.1158,1.7009,1.2869,0.1369,1.7162,1.2786,0.1286,1.7203,1.2876,0.1204,1.7191,1.2959,0.1286,1.7149,1.2779,0.1209,1.6762,1.3303,0.1412,1.698,1.3236,0.1345,1.7013,1.3309,0.1279,1.7004,1.3376,0.1345,1.6971,1.3213,0.1265,1.6555,1.3738,0.134,1.7078,1.3655,0.1259,1.7109,1.3741,0.1179,1.7099,1.3824,0.1259,1.7068,1.3646,0.1184,1.6544,1.4171,0.1193,1.7181,1.4087,0.1111,1.7209,1.4175,0.103,1.7199,1.4259,0.1111,1.7171,1.408,0.1045,1.661,1.4095,-0.0996,1.7164,1.4029,-0.106,1.7181,1.4093,-0.1124,1.7156,1.416,-0.106,1.7139,1.3992,-0.1028,1.6712,1.4148,-0.0696,1.7163,1.4082,-0.076,1.7178,1.4147,-0.0824,1.7157,1.4214,-0.076,1.7142,1.4046,-0.0737,1.6631,1.4205,-0.0376,1.7162,1.4139,-0.044,1.7177,1.4205,-0.0504,1.7159,1.4271,-0.044,1.7143,1.4103,-0.0427,1.6615,1.426,-0.0066,1.7161,1.4195,-0.013,1.7182,1.426,-0.0194,1.7159,1.4326,-0.013,1.7138,1.4158,-0.0126,1.6744,1.4251,0.0244,1.7159,1.4185,0.018,1.7178,1.4251,0.0116,1.7161,1.4318,0.018,1.7142,1.4149,0.0175,1.6628,1.4199,0.0534,1.7158,1.4134,0.047,1.718,1.42,0.0406,1.7162,1.4265,0.047,1.714,1.4098,0.0456,1.6685,1.4142,0.0854,1.7157,1.4077,0.079,1.7182,1.4143,0.0726,1.7163,1.4208,0.079,1.7138,1.4041,0.0766,1.6742,1.4084,0.1174,1.7155,1.402,0.111,1.7181,1.4086,0.1046,1.7165,1.4151,0.111,1.7139,1.3983,0.1077,1.6716],w:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],t:"hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmmhhhhhhhhhhhhhhhhhhmmhhhhhhhhhhhhhhhhhhmmhhhhhhhhhhhhhhhhhhmmhhhhhhhhhhhhhhhhhhmmhhhhhhhhhhhhhhhhhhmmhhhhhhhhhhhhhhhhhhmmhhhhhhhhhhhhhhhhhhmmhhhhhhhhhhhhhhhhhhmmhhhhhhhhhhhhhhhhhhmmhhhhhhhhhhhhhhhhhhmmhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmhmhmhmhmhmhmhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmhmhmhmhmhmhmhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",f:[[0,1,2,2],[0,2,3,2],[0,3,4,2],[0,4,5,2],[0,5,6,2],[0,6,7,2],[0,7,8,2],[0,8,9,2],[0,9,10,2],[0,10,11,2],[0,11,12,2],[0,12,13,2],[0,13,14,2],[0,14,15,2],[0,15,16,2],[0,16,17,2],[0,17,18,2],[0,18,19,2],[19,18,20,21,2],[18,17,22,20,1],[17,16,23,22,1],[16,15,24,23,1],[15,14,25,24,1],[14,13,26,25,1],[13,12,27,26,1],[12,11,28,27,4],[11,10,29,28,4],[10,9,30,29,1],[9,8,31,30,1],[8,7,32,31,5],[7,6,33,32,1],[6,5,34,33,1],[5,4,35,34,5],[4,3,36,35,2],[3,2,37,36,2],[2,1,38,37,2],[1,0,39,38,2],[0,19,21,39,2],[21,20,40,41,2],[20,22,42,40,1],[22,23,43,42,1],[23,24,44,43,5],[24,25,45,44,1],[25,26,46,45,4],[26,27,47,46,4],[27,28,48,47,1],[28,29,49,48,1],[29,30,50,49,1],[30,31,51,50,1],[31,32,52,51,1],[32,33,53,52,1],[33,34,54,53,1],[34,35,55,54,1],[35,36,56,55,2],[36,37,57,56,2],[37,38,58,57,2],[38,39,59,58,2],[39,21,41,59,2],[41,40,60,61,2],[40,42,62,60,1],[42,43,63,62,1],[43,44,64,63,1],[44,45,65,64,1],[45,46,66,65,1],[46,47,67,66,5],[47,48,68,67,1],[48,49,69,68,1],[49,50,70,69,5],[50,51,71,70,4],[51,52,72,71,1],[52,53,73,72,5],[53,54,74,73,1],[54,55,75,74,1],[55,56,76,75,2],[56,57,77,76,2],[57,58,78,77,2],[58,59,79,78,2],[59,41,61,79,2],[61,60,80,81,2],[60,62,82,80,5],[62,63,83,82,1],[63,64,84,83,1],[64,65,85,84,1],[65,66,86,85,1],[66,67,87,86,1],[67,68,88,87,1],[68,69,89,88,4],[69,70,90,89,4],[70,71,91,90,1],[71,72,92,91,1],[72,73,93,92,5],[73,74,94,93,1],[74,75,95,94,1],[75,76,96,95,2],[76,77,97,96,2],[77,78,98,97,2],[78,79,99,98,2],[79,61,81,99,2],[81,80,100,101,2],[80,82,102,100,5],[82,83,103,102,1],[83,84,104,103,1],[84,85,105,104,5],[85,86,106,105,1],[86,87,107,106,4],[87,88,108,107,4],[88,89,109,108,1],[89,90,110,109,1],[90,91,111,110,1],[91,92,112,111,1],[92,93,113,112,1],[93,94,114,113,1],[94,95,115,114,1],[95,96,116,115,2],[96,97,117,116,2],[97,98,118,117,2],[98,99,119,118,2],[99,81,101,119,2],[101,100,120,121,2],[100,102,122,120,1],[102,103,123,122,1],[103,104,124,123,2],[104,105,125,124,2],[105,106,126,125,4],[106,107,127,126,1],[107,108,128,127,5],[108,109,129,128,1],[109,110,130,129,1],[110,111,131,130,5],[111,112,132,131,2],[112,113,133,132,2],[113,114,134,133,5],[114,115,135,134,1],[115,116,136,135,2],[116,117,137,136,2],[117,118,138,137,7],[118,119,139,138,7],[119,101,121,139,2],[121,120,140,141,2],[120,122,142,140,1],[122,123,143,142,5],[123,124,144,143,2],[124,125,145,144,2],[125,126,146,145,1],[126,127,147,146,1],[127,128,148,147,1],[128,129,149,148,1],[129,130,150,149,4],[130,131,151,150,4],[131,132,152,151,2],[132,133,153,152,2],[133,134,154,153,5],[134,135,155,154,1],[135,136,156,155,2],[136,137,157,156,2],[137,138,158,157,7],[138,139,159,158,7],[139,121,141,159,2],[141,140,160,161,2],[140,142,162,160,1],[142,143,163,162,5],[143,144,164,163,2],[144,145,165,164,2],[145,146,166,165,5],[146,147,167,166,1],[147,148,168,167,1],[148,149,169,168,5],[149,150,170,169,1],[150,151,171,170,1],[151,152,172,171,2],[152,153,173,172,2],[153,154,174,173,1],[154,155,175,174,1],[155,156,176,175,2],[156,157,177,176,2],[157,158,178,177,7],[158,159,179,178,7],[159,141,161,179,2],[161,160,180,181,2],[160,162,182,180,1],[162,163,183,182,1],[163,164,184,183,1],[164,165,185,184,1],[165,166,186,185,1],[166,167,187,186,1],[167,168,188,187,1],[168,169,189,188,5],[169,170,190,189,1],[170,171,191,190,1],[171,172,192,191,5],[172,173,193,192,1],[173,174,194,193,1],[174,175,195,194,5],[175,176,196,195,2],[176,177,197,196,2],[177,178,198,197,7],[178,179,199,198,7],[179,161,181,199,2],[181,180,200,201,2],[180,182,202,200,1],[182,183,203,202,1],[183,184,204,203,5],[184,185,205,204,1],[185,186,206,205,1],[186,187,207,206,1],[187,188,208,207,1],[188,189,209,208,1],[189,190,210,209,1],[190,191,211,210,1],[191,192,212,211,1],[192,193,213,212,1],[193,194,214,213,1],[194,195,215,214,5],[195,196,216,215,2],[196,197,217,216,2],[197,198,218,217,7],[198,199,219,218,7],[199,181,201,219,2],[201,200,220,221,2],[200,202,222,220,1],[202,203,223,222,1],[203,204,224,223,5],[204,205,225,224,1],[205,206,226,225,1],[206,207,227,226,5],[207,208,228,227,1],[208,209,229,228,1],[209,210,230,229,5],[210,211,231,230,1],[211,212,232,231,1],[212,213,233,232,1],[213,214,234,233,1],[214,215,235,234,1],[215,216,236,235,2],[216,217,237,236,2],[217,218,238,237,7],[218,219,239,238,7],[219,201,221,239,2],[221,220,240,241,2],[220,222,242,240,1],[222,223,243,242,1],[223,224,244,243,1],[224,225,245,244,1],[225,226,246,245,1],[226,227,247,246,1],[227,228,248,247,1],[228,229,249,248,1],[229,230,250,249,5],[230,231,251,250,1],[231,232,252,251,1],[232,233,253,252,5],[233,234,254,253,1],[234,235,255,254,1],[235,236,256,255,2],[236,237,257,256,2],[237,238,258,257,7],[238,239,259,258,7],[239,221,241,259,2],[241,240,260,261,2],[240,242,262,260,5],[242,243,263,262,1],[243,244,264,263,1],[244,245,265,264,5],[245,246,266,265,1],[246,247,267,266,1],[247,248,268,267,1],[248,249,269,268,1],[249,250,270,269,1],[250,251,271,270,1],[251,252,272,271,1],[252,253,273,272,1],[253,254,274,273,1],[254,255,275,274,1],[255,256,276,275,2],[256,257,277,276,2],[257,258,278,277,7],[258,259,279,278,7],[259,241,261,279,2],[261,260,280,281,2],[260,262,282,280,1],[262,263,283,282,1],[263,264,284,283,1],[264,265,285,284,5],[265,266,286,285,1],[266,267,287,286,1],[267,268,288,287,5],[268,269,289,288,1],[269,270,290,289,1],[270,271,291,290,5],[271,272,292,291,1],[272,273,293,292,1],[273,274,294,293,1],[274,275,295,294,1],[275,276,296,295,2],[276,277,297,296,2],[277,278,298,297,7],[278,279,299,298,7],[279,261,281,299,2],[281,280,300,301,2],[280,282,302,300,1],[282,283,303,302,1],[283,284,304,303,1],[284,285,305,304,1],[285,286,306,305,1],[286,287,307,306,1],[287,288,308,307,1],[288,289,309,308,1],[289,290,310,309,1],[290,291,311,310,5],[291,292,312,311,1],[292,293,313,312,1],[293,294,314,313,5],[294,295,315,314,1],[295,296,316,315,2],[296,297,317,316,2],[297,298,318,317,7],[298,299,319,318,7],[299,281,301,319,2],[301,300,320,321,2],[300,302,322,320,1],[302,303,323,322,5],[303,304,324,323,1],[304,305,325,324,1],[305,306,326,325,5],[306,307,327,326,1],[307,308,328,327,1],[308,309,329,328,1],[309,310,330,329,1],[310,311,331,330,1],[311,312,332,331,1],[312,313,333,332,1],[313,314,334,333,1],[314,315,335,334,1],[315,316,336,335,2],[316,317,337,336,2],[317,318,338,337,7],[318,319,339,338,7],[319,301,321,339,2],[326,327,328,5],[326,328,329,5],[326,329,330,5],[324,325,326,5],[324,326,330,5],[324,330,331,5],[324,331,332,5],[322,323,324,1],[322,324,332,1],[322,332,333,1],[322,333,334,1],[321,320,322,1],[321,322,334,1],[321,334,335,1],[321,335,336,1],[321,336,337,1],[321,337,338,1],[321,338,339,1],[340,341,342,4],[341,343,342,5],[344,345,346,4],[345,347,346,5],[348,349,350,4],[349,351,350,5],[352,353,354,4],[353,355,354,5],[356,357,358,4],[357,359,358,5],[360,361,362,4],[361,363,362,5],[364,365,366,4],[365,367,366,5],[368,369,370,4],[369,371,370,5],[372,373,374,4],[373,375,374,5],[376,377,378,4],[377,379,378,5],[380,381,382,4],[381,383,382,5],[384,385,386,4],[385,387,386,5],[388,389,390,4],[389,391,390,5],[392,393,394,4],[393,395,394,5],[396,397,398,4],[397,399,398,5],[400,401,402,4],[401,403,402,5],[404,405,406,4],[405,407,406,5],[408,409,410,4],[409,411,410,5],[412,413,414,4],[413,415,414,5],[416,417,418,4],[417,419,418,5],[420,421,422,4],[421,423,422,5],[424,425,426,4],[425,427,426,5],[428,429,430,4],[429,431,430,5],[432,433,434,4],[433,435,434,5],[436,437,438,4],[437,439,438,5],[440,441,442,4],[441,443,442,5],[444,445,446,4],[445,447,446,5],[448,449,450,4],[449,451,450,5],[452,453,454,4],[453,455,454,5],[456,457,458,4],[457,459,458,5],[460,461,462,4],[461,463,462,5],[464,465,466,4],[465,467,466,5],[468,469,470,4],[469,471,470,5],[472,473,474,4],[473,475,474,5],[476,477,478,4],[477,479,478,5],[480,481,482,4],[481,483,482,5],[484,485,486,4],[485,487,486,5],[488,489,490,4],[489,491,490,5],[492,493,494,4],[493,495,494,5],[496,497,498,4],[497,499,498,5],[500,501,502,4],[501,503,502,5],[504,505,506,4],[505,507,506,5],[508,509,510,4],[509,511,510,5],[512,513,514,4],[513,515,514,5],[516,517,518,4],[517,519,518,5],[520,521,522,4],[521,523,522,5],[524,525,526,4],[525,527,526,5],[528,529,530,4],[529,531,530,5],[532,533,534,4],[533,535,534,5],[536,537,538,4],[537,539,538,5],[540,541,542,4],[541,543,542,5],[544,545,546,4],[545,547,546,5],[548,549,550,4],[549,551,550,5],[552,553,554,4],[553,555,554,5],[556,557,558,4],[557,559,558,5],[560,561,562,4],[561,563,562,5],[564,565,566,4],[565,567,566,5],[568,569,570,4],[569,571,570,5],[572,573,574,4],[573,575,574,5],[576,577,578,4],[577,579,578,5],[580,581,582,583,4],[583,582,584,4],[582,581,584,4],[581,580,584,4],[580,583,584,4],[585,586,587,588,4],[588,587,589,4],[587,586,589,4],[586,585,589,4],[585,588,589,4],[590,591,592,593,4],[593,592,594,4],[592,591,594,4],[591,590,594,4],[590,593,594,4],[595,596,597,598,4],[598,597,599,4],[597,596,599,4],[596,595,599,4],[595,598,599,4],[600,601,602,603,4],[603,602,604,4],[602,601,604,4],[601,600,604,4],[600,603,604,4],[605,606,607,608,2],[606,609,610,607,5],[609,611,612,610,4],[611,613,614,612,1],[608,607,615,616,2],[607,610,617,615,5],[610,612,618,617,4],[612,614,619,618,1],[616,615,620,621,2],[615,617,622,620,5],[617,618,623,622,4],[618,619,624,623,1],[621,620,625,626,2],[620,622,627,625,5],[622,623,628,627,4],[623,624,629,628,1],[626,625,630,631,2],[625,627,632,630,5],[627,628,633,632,4],[628,629,634,633,1],[631,630,635,636,2],[630,632,637,635,5],[632,633,638,637,4],[633,634,639,638,1],[636,635,640,641,2],[635,637,642,640,5],[637,638,643,642,4],[638,639,644,643,1],[641,640,645,646,2],[640,642,647,645,5],[642,643,648,647,4],[643,644,649,648,1],[650,651,652,10],[651,653,652,10],[653,654,652,10],[654,655,652,10],[655,650,652,10],[656,657,658,11],[657,659,660,658,11],[661,660,659,11],[656,658,662,11],[658,660,663,662,11],[661,663,660,11],[656,662,664,11],[662,663,665,664,11],[661,665,663,11],[656,664,666,11],[664,665,667,666,11],[661,667,665,11],[656,666,668,11],[666,667,669,668,11],[661,669,667,11],[656,668,670,11],[668,669,671,670,11],[661,671,669,11],[656,670,672,11],[670,671,673,672,11],[661,673,671,11],[656,672,674,11],[672,673,675,674,11],[661,675,673,11],[656,674,676,11],[674,675,677,676,11],[661,677,675,11],[656,676,678,11],[676,677,679,678,11],[661,679,677,11],[656,678,680,11],[678,679,681,680,11],[661,681,679,11],[656,680,657,11],[680,681,659,657,11],[661,659,681,11],[682,683,684,12],[683,685,686,684,12],[687,686,685,12],[682,684,688,12],[684,686,689,688,12],[687,689,686,12],[682,688,690,12],[688,689,691,690,12],[687,691,689,12],[682,690,692,12],[690,691,693,692,12],[687,693,691,12],[682,692,694,12],[692,693,695,694,12],[687,695,693,12],[682,694,696,12],[694,695,697,696,12],[687,697,695,12],[682,696,698,12],[696,697,699,698,12],[687,699,697,12],[682,698,700,12],[698,699,701,700,12],[687,701,699,12],[682,700,702,12],[700,701,703,702,12],[687,703,701,12],[682,702,704,12],[702,703,705,704,12],[687,705,703,12],[682,704,706,12],[704,705,707,706,12],[687,707,705,12],[682,706,683,12],[706,707,685,683,12],[687,685,707,12],[708,709,710,13],[709,711,712,710,13],[713,712,711,13],[708,710,714,13],[710,712,715,714,13],[713,715,712,13],[708,714,716,13],[714,715,717,716,13],[713,717,715,13],[708,716,718,13],[716,717,719,718,13],[713,719,717,13],[708,718,720,13],[718,719,721,720,13],[713,721,719,13],[708,720,722,13],[720,721,723,722,13],[713,723,721,13],[708,722,724,13],[722,723,725,724,13],[713,725,723,13],[708,724,726,13],[724,725,727,726,13],[713,727,725,13],[708,726,728,13],[726,727,729,728,13],[713,729,727,13],[708,728,709,13],[728,729,711,709,13],[713,711,729,13],[730,731,732,733,1],[731,734,735,732,5],[734,736,737,735,2],[738,739,740,741,2],[741,740,742,743,0],[739,744,745,740,2],[740,745,746,742,0],[744,747,748,745,2],[745,748,749,746,0],[747,750,751,748,2],[748,751,752,749,0],[750,753,754,751,2],[751,754,755,752,0],[753,756,757,754,2],[754,757,758,755,0],[756,759,760,757,2],[757,760,761,758,0],[762,763,764,765,14],[766,767,763,762,14],[768,769,767,766,14],[770,771,769,768,14],[772,773,774,775,9],[775,774,776,9],[774,773,776,9],[773,772,776,9],[772,775,776,9],[777,778,779,780,9],[780,779,781,9],[779,778,781,9],[778,777,781,9],[777,780,781,9],[782,783,784,785,9],[785,784,786,9],[784,783,786,9],[783,782,786,9],[782,785,786,9],[787,788,789,790,9],[790,789,791,9],[789,788,791,9],[788,787,791,9],[787,790,791,9],[792,793,794,795,9],[795,794,796,9],[794,793,796,9],[793,792,796,9],[792,795,796,9],[797,798,799,800,9],[800,799,801,9],[799,798,801,9],[798,797,801,9],[797,800,801,9],[802,803,804,805,9],[805,804,806,9],[804,803,806,9],[803,802,806,9],[802,805,806,9],[807,808,809,4],[807,810,808,5],[811,812,813,4],[811,814,812,5],[815,816,817,4],[815,818,816,5],[819,820,821,4],[819,822,820,5],[823,824,825,4],[823,826,824,5],[827,828,829,4],[827,830,828,5],[831,832,833,4],[831,834,832,5],[835,836,837,4],[835,838,836,5],[839,840,841,4],[839,842,840,5],[843,844,845,4],[843,846,844,5],[847,848,849,4],[847,850,848,5],[851,852,853,4],[851,854,852,5],[855,856,857,4],[855,858,856,5],[859,860,861,4],[859,862,860,5],[863,864,865,4],[863,866,864,5],[867,868,869,4],[867,870,868,5],[871,872,873,4],[871,874,872,5],[875,876,877,4],[875,878,876,5],[879,880,881,4],[879,882,880,5],[883,884,885,4],[883,886,884,5],[887,888,889,4],[887,890,888,5],[891,892,893,4],[891,894,892,5],[895,896,897,4],[895,898,896,5],[899,900,901,4],[899,902,900,5],[903,904,905,4],[903,906,904,5],[907,908,909,4],[907,910,908,5],[911,912,913,4],[911,914,912,5],[915,916,917,4],[915,918,916,5],[919,920,921,4],[919,922,920,5],[923,924,925,4],[923,926,924,5],[927,928,929,4],[927,930,928,5],[931,932,933,4],[931,934,932,5],[935,936,937,4],[935,938,936,5],[939,940,941,4],[939,942,940,5],[943,944,945,4],[943,946,944,5],[947,948,949,4],[947,950,948,5],[951,952,953,4],[951,954,952,5],[955,956,957,4],[955,958,956,5],[959,960,961,4],[959,962,960,5],[963,964,965,4],[963,966,964,5],[967,968,969,4],[967,970,968,5],[971,972,973,4],[971,974,972,5],[975,976,977,4],[975,978,976,5],[979,980,981,4],[979,982,980,5],[983,984,985,4],[983,986,984,5],[987,988,989,4],[987,990,988,5],[991,992,993,4],[991,994,992,5],[995,996,997,4],[995,998,996,5],[999,1000,1001,4],[999,1002,1000,5],[1003,1004,1005,4],[1003,1006,1004,5],[1007,1008,1009,4],[1007,1010,1008,5],[1011,1012,1013,4],[1011,1014,1012,5],[1015,1016,1017,4],[1015,1018,1016,5],[1019,1020,1021,4],[1019,1022,1020,5],[1023,1024,1025,4],[1023,1026,1024,5],[1027,1028,1029,4],[1027,1030,1028,5],[1031,1032,1033,4],[1031,1034,1032,5],[1035,1036,1037,4],[1035,1038,1036,5],[1039,1040,1041,4],[1039,1042,1040,5],[1043,1044,1045,4],[1043,1046,1044,5],[1047,1048,1049,1050,4],[1050,1049,1051,4],[1049,1048,1051,4],[1048,1047,1051,4],[1047,1050,1051,4],[1052,1053,1054,1055,4],[1055,1054,1056,4],[1054,1053,1056,4],[1053,1052,1056,4],[1052,1055,1056,4],[1057,1058,1059,1060,4],[1060,1059,1061,4],[1059,1058,1061,4],[1058,1057,1061,4],[1057,1060,1061,4],[1062,1063,1064,1065,4],[1065,1064,1066,4],[1064,1063,1066,4],[1063,1062,1066,4],[1062,1065,1066,4],[1067,1068,1069,1070,4],[1070,1069,1071,4],[1069,1068,1071,4],[1068,1067,1071,4],[1067,1070,1071,4],[1072,1073,1074,1075,2],[1073,1076,1077,1074,5],[1076,1078,1079,1077,4],[1078,1080,1081,1079,1],[1082,1083,1073,1072,2],[1083,1084,1076,1073,5],[1084,1085,1078,1076,4],[1085,1086,1080,1078,1],[1087,1088,1083,1082,2],[1088,1089,1084,1083,5],[1089,1090,1085,1084,4],[1090,1091,1086,1085,1],[1092,1093,1088,1087,2],[1093,1094,1089,1088,5],[1094,1095,1090,1089,4],[1095,1096,1091,1090,1],[1097,1098,1093,1092,2],[1098,1099,1094,1093,5],[1099,1100,1095,1094,4],[1100,1101,1096,1095,1],[1102,1103,1098,1097,2],[1103,1104,1099,1098,5],[1104,1105,1100,1099,4],[1105,1106,1101,1100,1],[1107,1108,1103,1102,2],[1108,1109,1104,1103,5],[1109,1110,1105,1104,4],[1110,1111,1106,1105,1],[1112,1113,1108,1107,2],[1113,1114,1109,1108,5],[1114,1115,1110,1109,4],[1115,1116,1111,1110,1],[1117,1118,1119,10],[1117,1120,1118,10],[1117,1121,1120,10],[1117,1122,1121,10],[1117,1119,1122,10],[1123,1124,1125,11],[1124,1126,1127,1125,11],[1128,1127,1126,11],[1123,1125,1129,11],[1125,1127,1130,1129,11],[1128,1130,1127,11],[1123,1129,1131,11],[1129,1130,1132,1131,11],[1128,1132,1130,11],[1123,1131,1133,11],[1131,1132,1134,1133,11],[1128,1134,1132,11],[1123,1133,1135,11],[1133,1134,1136,1135,11],[1128,1136,1134,11],[1123,1135,1137,11],[1135,1136,1138,1137,11],[1128,1138,1136,11],[1123,1137,1139,11],[1137,1138,1140,1139,11],[1128,1140,1138,11],[1123,1139,1141,11],[1139,1140,1142,1141,11],[1128,1142,1140,11],[1123,1141,1143,11],[1141,1142,1144,1143,11],[1128,1144,1142,11],[1123,1143,1145,11],[1143,1144,1146,1145,11],[1128,1146,1144,11],[1123,1145,1147,11],[1145,1146,1148,1147,11],[1128,1148,1146,11],[1123,1147,1124,11],[1147,1148,1126,1124,11],[1128,1126,1148,11],[1149,1150,1151,12],[1150,1152,1153,1151,12],[1154,1153,1152,12],[1149,1151,1155,12],[1151,1153,1156,1155,12],[1154,1156,1153,12],[1149,1155,1157,12],[1155,1156,1158,1157,12],[1154,1158,1156,12],[1149,1157,1159,12],[1157,1158,1160,1159,12],[1154,1160,1158,12],[1149,1159,1161,12],[1159,1160,1162,1161,12],[1154,1162,1160,12],[1149,1161,1163,12],[1161,1162,1164,1163,12],[1154,1164,1162,12],[1149,1163,1165,12],[1163,1164,1166,1165,12],[1154,1166,1164,12],[1149,1165,1167,12],[1165,1166,1168,1167,12],[1154,1168,1166,12],[1149,1167,1169,12],[1167,1168,1170,1169,12],[1154,1170,1168,12],[1149,1169,1171,12],[1169,1170,1172,1171,12],[1154,1172,1170,12],[1149,1171,1173,12],[1171,1172,1174,1173,12],[1154,1174,1172,12],[1149,1173,1150,12],[1173,1174,1152,1150,12],[1154,1152,1174,12],[1175,1176,1177,13],[1176,1178,1179,1177,13],[1180,1179,1178,13],[1175,1177,1181,13],[1177,1179,1182,1181,13],[1180,1182,1179,13],[1175,1181,1183,13],[1181,1182,1184,1183,13],[1180,1184,1182,13],[1175,1183,1185,13],[1183,1184,1186,1185,13],[1180,1186,1184,13],[1175,1185,1187,13],[1185,1186,1188,1187,13],[1180,1188,1186,13],[1175,1187,1189,13],[1187,1188,1190,1189,13],[1180,1190,1188,13],[1175,1189,1191,13],[1189,1190,1192,1191,13],[1180,1192,1190,13],[1175,1191,1193,13],[1191,1192,1194,1193,13],[1180,1194,1192,13],[1175,1193,1195,13],[1193,1194,1196,1195,13],[1180,1196,1194,13],[1175,1195,1176,13],[1195,1196,1178,1176,13],[1180,1178,1196,13],[1197,1198,1199,1200,1],[1198,1201,1202,1199,5],[1201,1203,1204,1202,2],[1205,1206,1207,1208,2],[1209,1210,1206,1205,0],[1206,1211,1212,1207,2],[1210,1213,1211,1206,0],[1211,1214,1215,1212,2],[1213,1216,1214,1211,0],[1214,1217,1218,1215,2],[1216,1219,1217,1214,0],[1217,1220,1221,1218,2],[1219,1222,1220,1217,0],[1220,1223,1224,1221,2],[1222,1225,1223,1220,0],[1223,1226,1227,1224,2],[1225,1228,1226,1223,0],[1229,1230,1231,1232,14],[1232,1231,1233,1234,14],[1234,1233,1235,1236,14],[1236,1235,1237,1238,14],[1239,1240,1241,1242,9],[1242,1241,1243,9],[1241,1240,1243,9],[1240,1239,1243,9],[1239,1242,1243,9],[1244,1245,1246,1247,9],[1247,1246,1248,9],[1246,1245,1248,9],[1245,1244,1248,9],[1244,1247,1248,9],[1249,1250,1251,1252,9],[1252,1251,1253,9],[1251,1250,1253,9],[1250,1249,1253,9],[1249,1252,1253,9],[1254,1255,1256,1257,9],[1257,1256,1258,9],[1256,1255,1258,9],[1255,1254,1258,9],[1254,1257,1258,9],[1259,1260,1261,1262,9],[1262,1261,1263,9],[1261,1260,1263,9],[1260,1259,1263,9],[1259,1262,1263,9],[1264,1265,1266,1267,9],[1267,1266,1268,9],[1266,1265,1268,9],[1265,1264,1268,9],[1264,1267,1268,9],[1269,1270,1271,1272,9],[1272,1271,1273,9],[1271,1270,1273,9],[1270,1269,1273,9],[1269,1272,1273,9],[1274,1275,1276,1277,9],[1277,1276,1278,9],[1276,1275,1278,9],[1275,1274,1278,9],[1274,1277,1278,9],[1279,1280,1281,1282,9],[1282,1281,1283,9],[1281,1280,1283,9],[1280,1279,1283,9],[1279,1282,1283,9],[1284,1285,1286,1287,9],[1287,1286,1288,9],[1286,1285,1288,9],[1285,1284,1288,9],[1284,1287,1288,9],[1289,1290,1291,1292,9],[1292,1291,1293,9],[1291,1290,1293,9],[1290,1289,1293,9],[1289,1292,1293,9],[1294,1295,1296,1297,9],[1297,1296,1298,9],[1296,1295,1298,9],[1295,1294,1298,9],[1294,1297,1298,9],[1299,1300,1301,1302,9],[1302,1301,1303,9],[1301,1300,1303,9],[1300,1299,1303,9],[1299,1302,1303,9],[1304,1305,1306,1307,9],[1307,1306,1308,9],[1306,1305,1308,9],[1305,1304,1308,9],[1304,1307,1308,9],[1309,1310,1311,1312,9],[1312,1311,1313,9],[1311,1310,1313,9],[1310,1309,1313,9],[1309,1312,1313,9]]},jaw:{v:[0.726,0.1077,1.5162,0.726,0.065,1.479,0.726,0,1.466,0.726,-0.065,1.479,0.726,-0.1077,1.5162,0.726,-0.123,1.5769,0.726,-0.1077,1.6454,0.726,-0.065,1.6873,0.726,0,1.702,0.726,0.065,1.6873,0.726,0.1077,1.6454,0.726,0.123,1.5769,0.803,0.1936,1.5972,0.803,0.221,1.5261,0.803,0.1168,1.6407,0.803,0,1.656,0.803,-0.1168,1.6407,0.803,-0.1936,1.5972,0.803,-0.221,1.5261,0.803,-0.1936,1.4631,0.803,-0.1168,1.4245,0.803,0,1.411,0.803,0.1168,1.4245,0.803,0.1936,1.4631,0.9,0.2357,1.533,0.9,0.269,1.4689,0.9,0.1422,1.5722,0.9,0,1.586,0.9,-0.1422,1.5722,0.9,-0.2357,1.533,0.9,-0.269,1.4689,0.9,-0.2357,1.412,0.9,-0.1422,1.3772,0.9,0,1.365,0.9,0.1422,1.3772,0.9,0.2357,1.412,1.019,0.2488,1.5199,1.019,0.284,1.4512,1.019,0.1501,1.562,1.019,0,1.5768,1.019,-0.1501,1.562,1.019,-0.2488,1.5199,1.019,-0.284,1.4512,1.019,-0.2488,1.3903,1.019,-0.1501,1.3529,1.019,0,1.3398,1.019,0.1501,1.3529,1.019,0.2488,1.3903,1.116,0.233,1.5111,1.116,0.266,1.438,1.116,0.1406,1.5559,1.116,0,1.5716,1.116,-0.1406,1.5559,1.116,-0.233,1.5111,1.116,-0.266,1.438,1.116,-0.233,1.3732,1.116,-0.1406,1.3335,1.116,0,1.3196,1.116,0.1406,1.3335,1.116,0.233,1.3732,1.211,0.1954,1.501,1.211,0.223,1.4369,1.211,0.1179,1.5402,1.211,0,1.554,1.211,-0.1179,1.5402,1.211,-0.1954,1.501,1.211,-0.223,1.4369,1.211,-0.1954,1.38,1.211,-0.1179,1.3452,1.211,0,1.333,1.211,0.1179,1.3452,1.211,0.1954,1.38,1.2974,0.1647,1.5101,1.2974,0.188,1.4547,1.2974,0.0994,1.544,1.2974,0,1.5559,1.2974,-0.0994,1.544,1.2974,-0.1647,1.5101,1.2974,-0.188,1.4547,1.2974,-0.1647,1.4056,1.2974,-0.0994,1.3755,1.2974,0,1.3649,1.2974,0.0994,1.3755,1.2974,0.1647,1.4056,1.357,0.1349,1.5261,1.357,0.154,1.4777,1.357,0.0814,1.5558,1.357,0,1.5662,1.357,-0.0814,1.5558,1.357,-0.1349,1.5261,1.357,-0.154,1.4777,1.357,-0.1349,1.4347,1.357,-0.0814,1.4084,1.357,0,1.3992,1.357,0.0814,1.4084,1.357,0.1349,1.4347,1.4054,0.113,1.5475,1.4054,0.129,1.5052,1.4054,0.0682,1.5735,1.4054,0,1.5826,1.4054,-0.0682,1.5735,1.4054,-0.113,1.5475,1.4054,-0.129,1.5052,1.4054,-0.113,1.4676,1.4054,-0.0682,1.4446,1.4054,0,1.4366,1.4054,0.0682,1.4446,1.4054,0.113,1.4676,1.4368,0.0876,1.5586,1.4368,0.1,1.5267,1.4368,0.0529,1.5781,1.4368,0,1.585,1.4368,-0.0529,1.5781,1.4368,-0.0876,1.5586,1.4368,-0.1,1.5267,1.4368,-0.0876,1.4984,1.4368,-0.0529,1.4811,1.4368,0,1.475,1.4368,0.0529,1.4811,1.4368,0.0876,1.4984,1.4496,0.0534,1.5466,1.4496,0.061,1.5277,1.4496,0.0322,1.5581,1.4496,0,1.5622,1.4496,-0.0322,1.5581,1.4496,-0.0534,1.5466,1.4496,-0.061,1.5277,1.4496,-0.0534,1.511,1.4496,-0.0322,1.5008,1.4496,0,1.4972,1.4496,0.0322,1.5008,1.4496,0.0534,1.511,1.453,0.0202,1.5343,1.453,0.023,1.5276,1.453,0.0122,1.5384,1.453,0,1.5398,1.453,-0.0122,1.5384,1.453,-0.0202,1.5343,1.453,-0.023,1.5276,1.453,-0.0202,1.5217,1.453,-0.0122,1.5181,1.453,0,1.5168,1.453,0.0122,1.5181,1.453,0.0202,1.5217,1.174,0,1.5636,1.3067,0,1.572,1.2783,0.0579,1.5671,1.3067,0,1.543,1.2783,0.0579,1.5381,1.174,0,1.5056,1.1988,0.0887,1.5534,1.1988,0.0887,1.5244,1.1025,0.078,1.5368,1.1025,0.078,1.5078,1.0397,0.0308,1.5259,1.0397,0.0308,1.4969,1.0397,-0.0308,1.5259,1.0397,-0.0308,1.4969,1.1025,-0.078,1.5368,1.1025,-0.078,1.5078,1.1988,-0.0887,1.5534,1.1988,-0.0887,1.5244,1.2783,-0.0579,1.5671,1.2783,-0.0579,1.5381,0.9627,-0.2773,1.4481,0.9297,-0.2689,1.4317,0.9142,-0.2821,1.456,0.856,-0.2508,1.4711,1.0617,-0.2765,1.4341,1.0287,-0.2781,1.4166,1.0132,-0.2946,1.4423,0.955,-0.2792,1.4364,1.1607,-0.2462,1.4264,1.1277,-0.2572,1.4032,1.1122,-0.2781,1.4283,1.054,-0.2807,1.4217,1.2581,-0.2056,1.4369,1.2267,-0.215,1.4099,1.2112,-0.2343,1.4278,1.153,-0.2528,1.413,1.3422,-0.1631,1.464,1.3142,-0.1773,1.4354,1.301,-0.1974,1.448,1.2515,-0.212,1.4237,1.01,-0.2349,1.5092,1.069,-0.2283,1.5043,1.069,-0.2143,1.5322,1.01,-0.2209,1.5372,1.069,-0.1913,1.5422,1.01,-0.1979,1.5472,1.13,-0.216,1.4986,1.13,-0.202,1.5266,1.13,-0.179,1.5366,1.19,-0.1938,1.4912,1.19,-0.1798,1.5192,1.19,-0.1568,1.5292,1.2498,-0.1743,1.4924,1.2498,-0.1603,1.5204,1.2498,-0.1373,1.5304,1.2992,-0.1567,1.4968,1.2992,-0.1427,1.5248,1.2992,-0.1197,1.5348,1.3501,-0.1329,1.5095,1.3501,-0.1189,1.5375,1.3501,-0.0959,1.5475,1.3995,-0.1118,1.5291,1.3995,-0.0978,1.5571,1.3995,-0.0748,1.5671,1.4351,-0.0869,1.5404,1.4351,-0.0729,1.5684,1.4351,-0.0499,1.5784,1.0354,-0.1762,1.5318,1.0432,-0.1827,1.537,1.0346,-0.1893,1.5351,1.0268,-0.1827,1.5299,1.025,-0.1718,1.5704,1.0975,-0.1681,1.527,1.1059,-0.1752,1.5327,1.0965,-0.1824,1.5305,1.0881,-0.1752,1.5249,1.087,-0.1647,1.5653,1.1595,-0.1538,1.5198,1.167,-0.1603,1.5251,1.1585,-0.1668,1.5229,1.1509,-0.1603,1.5176,1.149,-0.1507,1.5542,1.2214,-0.1362,1.5135,1.2289,-0.1426,1.5185,1.2206,-0.149,1.5163,1.2131,-0.1426,1.5112,1.211,-0.1341,1.5482,1.2783,-0.1204,1.5175,1.2855,-0.1278,1.5229,1.2775,-0.1351,1.5204,1.2703,-0.1278,1.5151,1.2694,-0.1201,1.552,1.3308,-0.1024,1.5267,1.3384,-0.1099,1.5315,1.3304,-0.1174,1.5289,1.3228,-0.1099,1.5242,1.3221,-0.1033,1.5666,1.3835,-0.0852,1.5435,1.3896,-0.0913,1.5477,1.3831,-0.0974,1.5452,1.377,-0.0913,1.541,1.3748,-0.0858,1.5761,0.9142,0.2821,1.456,0.9297,0.2689,1.4317,0.9627,0.2773,1.4481,0.856,0.2508,1.4711,1.0132,0.2946,1.4423,1.0287,0.2781,1.4166,1.0617,0.2765,1.4341,0.955,0.2792,1.4364,1.1122,0.2781,1.4283,1.1277,0.2572,1.4032,1.1607,0.2462,1.4264,1.054,0.2807,1.4217,1.2112,0.2343,1.4278,1.2267,0.215,1.4099,1.2581,0.2056,1.4369,1.153,0.2528,1.413,1.301,0.1974,1.448,1.3142,0.1773,1.4354,1.3422,0.1631,1.464,1.2515,0.212,1.4237,1.01,0.2209,1.5372,1.069,0.2143,1.5322,1.069,0.2283,1.5043,1.01,0.2349,1.5092,1.01,0.1979,1.5472,1.069,0.1913,1.5422,1.13,0.202,1.5266,1.13,0.216,1.4986,1.13,0.179,1.5366,1.19,0.1798,1.5192,1.19,0.1938,1.4912,1.19,0.1568,1.5292,1.2498,0.1603,1.5204,1.2498,0.1743,1.4924,1.2498,0.1373,1.5304,1.2992,0.1427,1.5248,1.2992,0.1567,1.4968,1.2992,0.1197,1.5348,1.3501,0.1189,1.5375,1.3501,0.1329,1.5095,1.3501,0.0959,1.5475,1.3995,0.0978,1.5571,1.3995,0.1118,1.5291,1.3995,0.0748,1.5671,1.4351,0.0729,1.5684,1.4351,0.0869,1.5404,1.4351,0.0499,1.5784,1.0346,0.1881,1.535,1.0418,0.1827,1.5366,1.0354,0.1773,1.532,1.0282,0.1827,1.5304,1.025,0.1718,1.5669,1.0965,0.1825,1.5306,1.106,0.1752,1.5328,1.0975,0.1681,1.5269,1.088,0.1752,1.5247,1.087,0.1647,1.5633,1.1585,0.1677,1.5231,1.1682,0.1603,1.5255,1.1595,0.1529,1.5196,1.1498,0.1603,1.5172,1.149,0.1507,1.5556,1.2207,0.1504,1.5162,1.2306,0.1426,1.5187,1.2213,0.1348,1.5136,1.2114,0.1426,1.5111,1.211,0.1341,1.5592,1.2777,0.1338,1.52,1.2843,0.1278,1.5219,1.2781,0.1216,1.5179,1.2715,0.1278,1.516,1.2694,0.1201,1.5581,1.3304,0.1177,1.5289,1.3388,0.1099,1.5314,1.3308,0.1021,1.5268,1.3224,0.1099,1.5242,1.3221,0.1033,1.5707,1.3831,0.0974,1.5452,1.3896,0.0913,1.5475,1.3835,0.0852,1.5435,1.377,0.0913,1.5412,1.3748,0.0858,1.579,1.4208,-0.0474,1.5739,1.4265,-0.053,1.5768,1.4206,-0.0586,1.5745,1.4149,-0.053,1.5716,1.4122,-0.0503,1.6157,1.4207,-0.0234,1.574,1.4264,-0.029,1.5771,1.4206,-0.0346,1.5744,1.415,-0.029,1.5714,1.4122,-0.0276,1.6088,1.4207,-0.0004,1.5742,1.4265,-0.006,1.5769,1.4207,-0.0116,1.5742,1.4149,-0.006,1.5716,1.4122,-0.0057,1.6137,1.4207,0.0246,1.5743,1.4265,0.019,1.577,1.4207,0.0134,1.5741,1.4149,0.019,1.5715,1.4122,0.0181,1.6111,1.4206,0.0496,1.5745,1.4264,0.044,1.577,1.4208,0.0384,1.5739,1.4149,0.044,1.5714,1.4122,0.0418,1.6103],w:[1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],t:"hhhhhhhhhhhmmmmhhhhhhhhmmmmhhhhhhhhmmmmhhhhhhhhmmmmhhhhhhhhmmmmhhhhhhhhmmmmhhhhhhhhmmmmhhhhhhhhmmmmhhhhhhhhmmmmhhhhhhhhmmmmhhhhhhhhmmmmhhhhhhhhhhhhhhhhhmmmmmmmmmmmmmmmmmmmmmmmmmmmhhhhhhhhhhhmhmhmhmhmhmhmhmhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmhmhmhmhmhmhmhmhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",f:[[0,1,2,2],[0,2,3,2],[0,3,4,2],[0,4,5,2],[0,5,6,2],[0,6,7,2],[0,7,8,2],[0,8,9,2],[0,9,10,2],[0,10,11,2],[11,10,12,13,1],[10,9,14,12,7],[9,8,15,14,7],[8,7,16,15,7],[7,6,17,16,7],[6,5,18,17,1],[5,4,19,18,2],[4,3,20,19,2],[3,2,21,20,2],[2,1,22,21,2],[1,0,23,22,2],[0,11,13,23,2],[13,12,24,25,1],[12,14,26,24,7],[14,15,27,26,7],[15,16,28,27,7],[16,17,29,28,7],[17,18,30,29,1],[18,19,31,30,2],[19,20,32,31,2],[20,21,33,32,2],[21,22,34,33,2],[22,23,35,34,2],[23,13,25,35,2],[25,24,36,37,1],[24,26,38,36,7],[26,27,39,38,7],[27,28,40,39,7],[28,29,41,40,7],[29,30,42,41,1],[30,31,43,42,2],[31,32,44,43,2],[32,33,45,44,2],[33,34,46,45,2],[34,35,47,46,2],[35,25,37,47,2],[37,36,48,49,1],[36,38,50,48,7],[38,39,51,50,7],[39,40,52,51,7],[40,41,53,52,7],[41,42,54,53,1],[42,43,55,54,2],[43,44,56,55,2],[44,45,57,56,2],[45,46,58,57,2],[46,47,59,58,2],[47,37,49,59,2],[49,48,60,61,1],[48,50,62,60,7],[50,51,63,62,7],[51,52,64,63,7],[52,53,65,64,7],[53,54,66,65,1],[54,55,67,66,2],[55,56,68,67,2],[56,57,69,68,2],[57,58,70,69,2],[58,59,71,70,2],[59,49,61,71,2],[61,60,72,73,1],[60,62,74,72,7],[62,63,75,74,7],[63,64,76,75,7],[64,65,77,76,7],[65,66,78,77,1],[66,67,79,78,2],[67,68,80,79,2],[68,69,81,80,2],[69,70,82,81,2],[70,71,83,82,2],[71,61,73,83,2],[73,72,84,85,1],[72,74,86,84,7],[74,75,87,86,7],[75,76,88,87,7],[76,77,89,88,7],[77,78,90,89,1],[78,79,91,90,2],[79,80,92,91,2],[80,81,93,92,2],[81,82,94,93,2],[82,83,95,94,2],[83,73,85,95,2],[85,84,96,97,1],[84,86,98,96,7],[86,87,99,98,7],[87,88,100,99,7],[88,89,101,100,7],[89,90,102,101,1],[90,91,103,102,2],[91,92,104,103,2],[92,93,105,104,2],[93,94,106,105,2],[94,95,107,106,2],[95,85,97,107,2],[97,96,108,109,1],[96,98,110,108,7],[98,99,111,110,7],[99,100,112,111,7],[100,101,113,112,7],[101,102,114,113,1],[102,103,115,114,2],[103,104,116,115,2],[104,105,117,116,2],[105,106,118,117,2],[106,107,119,118,2],[107,97,109,119,2],[109,108,120,121,1],[108,110,122,120,7],[110,111,123,122,7],[111,112,124,123,7],[112,113,125,124,7],[113,114,126,125,1],[114,115,127,126,2],[115,116,128,127,2],[116,117,129,128,2],[117,118,130,129,2],[118,119,131,130,2],[119,109,121,131,2],[121,120,132,133,1],[120,122,134,132,7],[122,123,135,134,7],[123,124,136,135,7],[124,125,137,136,7],[125,126,138,137,1],[126,127,139,138,2],[127,128,140,139,2],[128,129,141,140,2],[129,130,142,141,2],[130,131,143,142,2],[131,121,133,143,2],[133,132,134,1],[133,134,135,1],[133,135,136,1],[133,136,137,1],[133,137,138,1],[133,138,139,1],[133,139,140,1],[133,140,141,1],[133,141,142,1],[133,142,143,1],[144,145,146,8],[145,147,148,146,8],[149,148,147,8],[144,146,150,8],[146,148,151,150,8],[149,151,148,8],[144,150,152,8],[150,151,153,152,8],[149,153,151,8],[144,152,154,8],[152,153,155,154,8],[149,155,153,8],[144,154,156,8],[154,155,157,156,8],[149,157,155,8],[144,156,158,8],[156,157,159,158,8],[149,159,157,8],[144,158,160,8],[158,159,161,160,8],[149,161,159,8],[144,160,162,8],[160,161,163,162,8],[149,163,161,8],[144,162,145,8],[162,163,147,145,8],[149,147,163,8],[164,165,166,4],[165,167,166,5],[168,169,170,4],[169,171,170,5],[172,173,174,4],[173,175,174,5],[176,177,178,4],[177,179,178,5],[180,181,182,4],[181,183,182,5],[184,185,186,187,2],[187,186,188,189,0],[185,190,191,186,2],[186,191,192,188,0],[190,193,194,191,2],[191,194,195,192,0],[193,196,197,194,2],[194,197,198,195,0],[196,199,200,197,2],[197,200,201,198,0],[199,202,203,200,2],[200,203,204,201,0],[202,205,206,203,2],[203,206,207,204,0],[205,208,209,206,2],[206,209,210,207,0],[211,212,213,214,9],[214,213,215,9],[213,212,215,9],[212,211,215,9],[211,214,215,9],[216,217,218,219,9],[219,218,220,9],[218,217,220,9],[217,216,220,9],[216,219,220,9],[221,222,223,224,9],[224,223,225,9],[223,222,225,9],[222,221,225,9],[221,224,225,9],[226,227,228,229,9],[229,228,230,9],[228,227,230,9],[227,226,230,9],[226,229,230,9],[231,232,233,234,9],[234,233,235,9],[233,232,235,9],[232,231,235,9],[231,234,235,9],[236,237,238,239,9],[239,238,240,9],[238,237,240,9],[237,236,240,9],[236,239,240,9],[241,242,243,244,9],[244,243,245,9],[243,242,245,9],[242,241,245,9],[241,244,245,9],[246,247,248,4],[246,249,247,5],[250,251,252,4],[250,253,251,5],[254,255,256,4],[254,257,255,5],[258,259,260,4],[258,261,259,5],[262,263,264,4],[262,265,263,5],[266,267,268,269,2],[270,271,267,266,0],[267,272,273,268,2],[271,274,272,267,0],[272,275,276,273,2],[274,277,275,272,0],[275,278,279,276,2],[277,280,278,275,0],[278,281,282,279,2],[280,283,281,278,0],[281,284,285,282,2],[283,286,284,281,0],[284,287,288,285,2],[286,289,287,284,0],[287,290,291,288,2],[289,292,290,287,0],[293,294,295,296,9],[296,295,297,9],[295,294,297,9],[294,293,297,9],[293,296,297,9],[298,299,300,301,9],[301,300,302,9],[300,299,302,9],[299,298,302,9],[298,301,302,9],[303,304,305,306,9],[306,305,307,9],[305,304,307,9],[304,303,307,9],[303,306,307,9],[308,309,310,311,9],[311,310,312,9],[310,309,312,9],[309,308,312,9],[308,311,312,9],[313,314,315,316,9],[316,315,317,9],[315,314,317,9],[314,313,317,9],[313,316,317,9],[318,319,320,321,9],[321,320,322,9],[320,319,322,9],[319,318,322,9],[318,321,322,9],[323,324,325,326,9],[326,325,327,9],[325,324,327,9],[324,323,327,9],[323,326,327,9],[328,329,330,331,9],[331,330,332,9],[330,329,332,9],[329,328,332,9],[328,331,332,9],[333,334,335,336,9],[336,335,337,9],[335,334,337,9],[334,333,337,9],[333,336,337,9],[338,339,340,341,9],[341,340,342,9],[340,339,342,9],[339,338,342,9],[338,341,342,9],[343,344,345,346,9],[346,345,347,9],[345,344,347,9],[344,343,347,9],[343,346,347,9],[348,349,350,351,9],[351,350,352,9],[350,349,352,9],[349,348,352,9],[348,351,352,9]]},membrane:{v:[1.132,-0.154,1.5789,1.0804,-0.0986,1.5752,1.0904,-0.105,1.6198,1.142,-0.164,1.6235,1.0442,-0.0431,1.5715,1.0542,-0.0459,1.6161,1.031,0,1.5687,1.041,0,1.6132,1.0442,0.0431,1.5715,1.0542,0.0459,1.6161,1.0804,0.0986,1.5752,1.0904,0.105,1.6198,1.132,0.154,1.5789,1.142,0.164,1.6235,1.0664,-0.1126,1.678,1.118,-0.176,1.683,1.0302,-0.0493,1.6729,1.017,0,1.669,1.0302,0.0493,1.6729,1.0664,0.1126,1.678,1.118,0.176,1.683,1.0955,-0.1043,1.746,1.147,-0.163,1.751,1.0592,-0.0456,1.7409,1.046,0,1.737,1.0592,0.0456,1.7409,1.0955,0.1043,1.746,1.147,0.163,1.751,1.1155,-0.0941,1.777,1.167,-0.147,1.782,1.0792,-0.0412,1.7719,1.066,0,1.768,1.0792,0.0412,1.7719,1.1155,0.0941,1.777,1.167,0.147,1.782,0.784,-0.174,1.6474,0.847,-0.2032,1.6479,0.87,-0.1783,1.6724,0.802,-0.1461,1.652,0.79,-0.1751,1.6595,0.8461,-0.2001,1.6424,0.802,-0.164,1.6499,0.8581,-0.186,1.622,0.9005,-0.2195,1.6483,0.93,-0.1946,1.6906,0.8908,-0.2163,1.6293,0.9028,-0.2022,1.6006,0.9568,-0.2285,1.6536,0.9971,-0.2056,1.7083,0.9323,-0.2224,1.6265,0.9443,-0.2062,1.5928,1.0134,-0.2284,1.662,1.0602,-0.2036,1.7325,0.98,-0.2251,1.6239,0.992,-0.2108,1.5838,1.0738,-0.2139,1.6879,1.1253,-0.1838,1.7817,1.0339,-0.2182,1.625,1.0459,-0.2096,1.5738,0.802,0.1461,1.652,0.87,0.1783,1.6724,0.847,0.2032,1.6479,0.784,0.174,1.6474,0.8461,0.2001,1.6424,0.79,0.1751,1.6595,0.8581,0.186,1.622,0.802,0.164,1.6499,0.93,0.1946,1.6906,0.9005,0.2195,1.6483,0.8908,0.2163,1.6293,0.9028,0.2022,1.6006,0.9971,0.2056,1.7083,0.9568,0.2285,1.6536,0.9323,0.2224,1.6265,0.9443,0.2062,1.5928,1.0602,0.2036,1.7325,1.0134,0.2284,1.662,0.98,0.2251,1.6239,0.992,0.2108,1.5838,1.1253,0.1838,1.7817,1.0738,0.2139,1.6879,1.0339,0.2182,1.625,1.0459,0.2096,1.5738],w:[0.541,0.5679,0.2425,0.2156,0.5947,0.2693,0.6157,0.2903,0.5947,0.2693,0.5679,0.2425,0.541,0.2156,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0.0406,0.0374,0,0.0076,0,0.0774,0.0228,0.2264,0.034,0,0.1728,0.3827,0,0,0.1934,0.4396,0,0,0.2121,0.5049,0,0,0.2047,0.5781,0.0076,0,0.0374,0.0406,0.0774,0,0.2264,0.0228,0,0.034,0.1728,0.3827,0,0,0.1934,0.4396,0,0,0.2121,0.5049,0,0,0.2047,0.5781],t:"mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",f:[[0,1,2,3,6],[1,4,5,2,6],[4,6,7,5,6],[6,8,9,7,6],[8,10,11,9,6],[10,12,13,11,6],[3,2,14,15,0],[2,5,16,14,6],[5,7,17,16,6],[7,9,18,17,6],[9,11,19,18,6],[11,13,20,19,0],[15,14,21,22,0],[14,16,23,21,6],[16,17,24,23,6],[17,18,25,24,6],[18,19,26,25,6],[19,20,27,26,0],[22,21,28,29,6],[21,23,30,28,6],[23,24,31,30,6],[24,25,32,31,6],[25,26,33,32,6],[26,27,34,33,6],[35,36,37,38,6],[39,40,36,35,6],[41,42,40,39,6],[36,43,44,37,6],[40,45,43,36,6],[42,46,45,40,6],[43,47,48,44,0],[45,49,47,43,7],[46,50,49,45,0],[47,51,52,48,0],[49,53,51,47,7],[50,54,53,49,0],[51,55,56,52,0],[53,57,55,51,7],[54,58,57,53,0],[59,60,61,62,6],[62,61,63,64,6],[64,63,65,66,6],[60,67,68,61,6],[61,68,69,63,6],[63,69,70,65,6],[67,71,72,68,0],[68,72,73,69,7],[69,73,74,70,0],[71,75,76,72,0],[72,76,77,73,7],[73,77,78,74,0],[75,79,80,76,0],[76,80,81,77,7],[77,81,82,78,0]]}};
+var GZ_BODY_PALETTE=["#424143","#2d2c2e","#464344","#39393a","#27272a","#504c49","#514d46","#5e574d","#686155"];
+var GZ_BODY_MESH={v:[-0.03,0.3523,0.66,0.0627,0.3257,0.6799,0.1494,0.2732,0.6984,0.2086,0.1761,0.7111,0.2398,0.0608,0.7178,0.236,-0.06,0.717,0.211,-0.1779,0.7117,0.1437,-0.2646,0.6972,0.0618,-0.3224,0.6797,-0.03,-0.3518,0.66,-0.1224,-0.3247,0.6402,-0.2063,-0.2686,0.6222,-0.2646,-0.1731,0.6097,-0.2962,-0.06,0.6029,-0.2989,0.0606,0.6024,-0.2682,0.1758,0.609,-0.2079,0.2711,0.6219,-0.1229,0.3263,0.6401,-0.06,0.4914,0.8,0.0685,0.4572,0.8117,0.1886,0.3836,0.8226,0.2679,0.2451,0.8298,0.3154,0.0857,0.8341,0.3141,-0.0854,0.834,0.2659,-0.2437,0.8296,0.1817,-0.373,0.822,0.0721,-0.4699,0.812,-0.06,-0.4915,0.8,-0.1918,-0.4689,0.788,-0.3075,-0.3819,0.7775,-0.3828,-0.2413,0.7706,-0.4321,-0.0849,0.7662,-0.4261,0.0836,0.7667,-0.3854,0.2433,0.7704,-0.3049,0.3778,0.7777,-0.1911,0.4666,0.7881,-0.06,0.498,0.99,0.095,0.4839,0.9781,0.2229,0.3832,0.9682,0.3272,0.2541,0.9602,0.3918,0.0906,0.9552,0.379,-0.088,0.9562,0.3212,-0.2502,0.9607,0.226,-0.3874,0.968,0.0953,-0.4851,0.978,-0.06,-0.5092,0.99,-0.2167,-0.4893,1.0021,-0.3458,-0.3871,1.012,-0.4434,-0.2516,1.0195,-0.5012,-0.0884,1.0239,-0.4937,0.0869,1.0234,-0.4489,0.2552,1.0199,-0.3433,0.3838,1.0118,-0.2114,0.4729,1.0016,-0.03,0.4654,1.19,0.1238,0.4388,1.1624,0.259,0.3577,1.1381,0.3515,0.2288,1.1215,0.4153,0.0815,1.1101,0.4073,-0.0801,1.1115,0.3497,-0.2277,1.1219,0.255,-0.3528,1.1388,0.1226,-0.4355,1.1626,-0.03,-0.4663,1.19,-0.1798,-0.4274,1.2169,-0.3167,-0.3548,1.2414,-0.4191,-0.2333,1.2598,-0.4726,-0.0811,1.2694,-0.4665,0.0799,1.2683,-0.4096,0.2276,1.2581,-0.3209,0.36,1.2422,-0.1836,0.4383,1.2176,0.01,0.4268,1.38,0.1525,0.3913,1.3492,0.2775,0.3185,1.3222,0.3664,0.2056,1.3029,0.4226,0.0727,1.2908,0.4153,-0.0714,1.2924,0.3825,-0.2149,1.2995,0.2807,-0.3223,1.3215,0.1515,-0.3884,1.3494,0.01,-0.422,1.38,-0.1314,-0.3882,1.4106,-0.2613,-0.3231,1.4387,-0.3499,-0.2076,1.4578,-0.3981,-0.0719,1.4682,-0.4102,0.074,1.4708,-0.3541,0.21,1.4587,-0.2588,0.3201,1.4381,-0.1367,0.4027,1.4117,0.05,0.4503,1.56,0.1849,0.4168,1.5178,0.3063,0.3434,1.4799,0.3906,0.2211,1.4535,0.4384,0.077,1.4386,0.4416,-0.0776,1.4376,0.3909,-0.2213,1.4535,0.2972,-0.3313,1.4827,0.1863,-0.4209,1.5174,0.05,-0.4385,1.56,-0.0855,-0.4184,1.6023,-0.1998,-0.3348,1.6381,-0.2876,-0.2191,1.6655,-0.3425,-0.0778,1.6826,-0.3386,0.077,1.6814,-0.2958,0.2245,1.6681,-0.2018,0.3374,1.6387,-0.0825,0.4092,1.6014,0.11,0.4441,1.7,0.2157,0.4193,1.6335,0.3068,0.3387,1.5761,0.3711,0.2177,1.5356,0.4111,0.0767,1.5104,0.4068,-0.0756,1.5131,0.3721,-0.2185,1.535,0.3045,-0.3349,1.5775,0.2126,-0.4071,1.6354,0.11,-0.4438,1.7,0.0047,-0.4179,1.7663,-0.0843,-0.3344,1.8223,-0.1488,-0.2158,1.863,-0.1841,-0.0749,1.8852,-0.1865,0.0755,1.8867,-0.16,0.2251,1.87,-0.0889,0.3423,1.8252,0.0081,0.4045,1.7642,0.22,0.3643,1.83,0.3011,0.3423,1.759,0.3763,0.2861,1.6933,0.4326,0.1886,1.644,0.4546,0.0636,1.6247,0.452,-0.0628,1.627,0.4302,-0.1864,1.6461,0.3723,-0.2788,1.6968,0.3022,-0.3471,1.758,0.22,-0.3667,1.83,0.1371,-0.35,1.9025,0.0605,-0.2914,1.9706,0.0027,-0.1937,2.0234,-0.0301,-0.0686,2.0535,-0.0214,0.0661,2.0455,0.0103,0.1867,2.0164,0.0642,0.2846,1.9672,0.1359,0.3549,1.9036,0.3194,0.2768,1.9409,0.3832,0.2672,1.8707,0.4369,0.2144,1.8119,0.4773,0.1396,1.7677,0.4974,0.0481,1.7457,0.4987,-0.0485,1.7443,0.4788,-0.141,1.7661,0.438,-0.2162,1.8108,0.3834,-0.2677,1.8706,0.3194,-0.2824,1.9409,0.2511,-0.2742,2.017,0.1903,-0.2287,2.0856,0.1409,-0.1567,2.1414,0.1205,-0.0539,2.1645,0.1158,0.0553,2.1698,0.1419,0.1557,2.1402,0.1881,0.2328,2.088,0.2528,0.2673,2.0151,0.4401,0.2325,2.0534,0.4955,0.2145,1.9854,0.5412,0.1714,1.9297,0.569,0.1079,1.8959,0.5893,0.0386,1.8714,0.5884,-0.0383,1.8725,0.5738,-0.1123,1.8901,0.5406,-0.1703,1.9304,0.4936,-0.2071,1.9877,0.4401,-0.2291,2.0534,0.3847,-0.2241,2.1216,0.3321,-0.1966,2.1864,0.2957,-0.1307,2.2311,0.2785,-0.0452,2.2522,0.2763,0.0459,2.255,0.2992,0.1272,2.2268,0.3338,0.1931,2.1843,0.3838,0.2277,2.1227,0.527,0.2003,2.161,0.574,0.1838,2.1063,0.6179,0.15,2.0553,0.6462,0.094,2.0224,0.6625,0.0325,2.0036,0.6651,-0.0331,2.0005,0.6468,-0.0945,2.0218,0.6174,-0.1493,2.0558,0.5752,-0.1884,2.1049,0.527,-0.2001,2.161,0.4807,-0.1944,2.2149,0.4382,-0.1673,2.2642,0.412,-0.1072,2.2945,0.395,-0.0381,2.314,0.3935,0.0385,2.3157,0.4081,0.1111,2.2989,0.4389,0.1661,2.2634,0.48,0.1975,2.2157,0.5886,0.1791,2.2323,0.6306,0.1608,2.1958,0.6675,0.1281,2.1635,0.6972,0.0839,2.1375,0.7124,0.029,2.1242,0.7111,-0.0287,2.1253,0.6977,-0.0843,2.1371,0.6671,-0.1275,2.1639,0.6312,-0.1629,2.1953,0.5886,-0.177,2.2323,0.5474,-0.1659,2.2679,0.5113,-0.1378,2.2988,0.4867,-0.0891,2.3196,0.4736,-0.0309,2.3307,0.4729,0.0311,2.3313,0.4826,0.0929,2.3231,0.5118,0.137,2.2984,0.5471,0.1674,2.2683,0.6032,0.149,2.2896,0.64,0.1395,2.2737,0.6717,0.112,2.2598,0.6959,0.073,2.2491,0.7089,0.0253,2.2433,0.7101,-0.0256,2.2428,0.6971,-0.0739,2.2486,0.6723,-0.1129,2.2595,0.6396,-0.1382,2.2738,0.6032,-0.1491,2.2896,0.566,-0.1439,2.3056,0.5337,-0.1172,2.3193,0.5096,-0.0768,2.3294,0.4965,-0.0268,2.3349,0.496,0.0269,2.335,0.5111,0.0756,2.3288,0.5334,0.1179,2.3194,0.5668,0.1409,2.3053,-0.03,0,0.66,0.6032,0,2.2896,0.0685,0.4572,0.8117,0.1886,0.3836,0.8226,0.1394,0.4347,0.8431,0.095,0.4839,0.9781,0.2229,0.3832,0.9682,0.1566,0.437,0.9472,0.1886,0.3836,0.8226,0.2679,0.2451,0.8298,0.2511,0.3304,0.8492,0.2229,0.3832,0.9682,0.3272,0.2541,0.9602,0.2717,0.3224,0.9412,0.2679,0.2451,0.8298,0.3154,0.0857,0.8341,0.3165,0.1725,0.8529,0.3272,0.2541,0.9602,0.3918,0.0906,0.9552,0.354,0.1737,0.9368,0.3141,-0.0854,0.834,0.2659,-0.2437,0.8296,0.3168,-0.1727,0.8529,0.379,-0.088,0.9562,0.3212,-0.2502,0.9607,0.3458,-0.1708,0.9374,0.2659,-0.2437,0.8296,0.1817,-0.373,0.822,0.244,-0.3222,0.8489,0.3212,-0.2502,0.9607,0.226,-0.3874,0.968,0.2697,-0.3215,0.9413,0.1817,-0.373,0.822,0.0721,-0.4699,0.812,0.1382,-0.4358,0.843,0.226,-0.3874,0.968,0.0953,-0.4851,0.978,0.1577,-0.4395,0.947,0.095,0.4839,0.9781,0.2229,0.3832,0.9682,0.1732,0.4445,1.0015,0.1238,0.4388,1.1624,0.259,0.3577,1.1381,0.1889,0.4097,1.1204,0.2229,0.3832,0.9682,0.3272,0.2541,0.9602,0.2972,0.33,0.9896,0.259,0.3577,1.1381,0.3515,0.2288,1.1215,0.3048,0.3017,1.1016,0.3918,0.0906,0.9552,0.379,-0.088,0.9562,0.41,0.0012,0.979,0.4153,0.0815,1.1101,0.4073,-0.0801,1.1115,0.4132,0.0008,1.0841,0.379,-0.088,0.9562,0.3212,-0.2502,0.9607,0.3681,-0.1718,0.9831,0.4073,-0.0801,1.1115,0.3497,-0.2277,1.1219,0.3795,-0.1587,1.0896,0.3212,-0.2502,0.9607,0.226,-0.3874,0.968,0.2954,-0.3295,0.9898,0.3497,-0.2277,1.1219,0.255,-0.3528,1.1388,0.3022,-0.2992,1.1021,0.226,-0.3874,0.968,0.0953,-0.4851,0.978,0.1752,-0.448,1.0014,0.255,-0.3528,1.1388,0.1226,-0.4355,1.1626,0.1871,-0.4067,1.1207,0.1238,0.4388,1.1624,0.259,0.3577,1.1381,0.2064,0.4106,1.179,0.1525,0.3913,1.3492,0.2775,0.3185,1.3222,0.2141,0.3676,1.3042,0.3515,0.2288,1.1215,0.4153,0.0815,1.1101,0.4074,0.1606,1.1416,0.3664,0.2056,1.3029,0.4226,0.0727,1.2908,0.3985,0.144,1.2655,0.4153,0.0815,1.1101,0.4073,-0.0801,1.1115,0.4319,0.0008,1.1371,0.4226,0.0727,1.2908,0.4153,-0.0714,1.2924,0.4238,0.0007,1.2602,0.4073,-0.0801,1.1115,0.3497,-0.2277,1.1219,0.3983,-0.1582,1.1433,0.4153,-0.0714,1.2924,0.3825,-0.2149,1.2995,0.4012,-0.1471,1.2649,0.3497,-0.2277,1.1219,0.255,-0.3528,1.1388,0.3204,-0.2979,1.1578,0.3825,-0.2149,1.2995,0.2807,-0.3223,1.3215,0.3314,-0.2762,1.2795,0.2775,0.3185,1.3222,0.3664,0.2056,1.3029,0.3433,0.2806,1.3338,0.3063,0.3434,1.4799,0.3906,0.2211,1.4535,0.3486,0.283,1.4398,0.3664,0.2056,1.3029,0.4226,0.0727,1.2908,0.4113,0.146,1.3182,0.3906,0.2211,1.4535,0.4384,0.077,1.4386,0.4169,0.1496,1.4197,0.4226,0.0727,1.2908,0.4153,-0.0714,1.2924,0.4388,0.0005,1.3117,0.4384,0.077,1.4386,0.4416,-0.0776,1.4376,0.4425,-0.0001,1.4121,0.4153,-0.0714,1.2924,0.3825,-0.2149,1.2995,0.4153,-0.1494,1.3173,0.4416,-0.0776,1.4376,0.3909,-0.2213,1.4535,0.419,-0.1506,1.4191,0.2807,-0.3223,1.3215,0.1515,-0.3884,1.3494,0.2283,-0.3735,1.3608,0.2972,-0.3313,1.4827,0.1863,-0.4209,1.5174,0.2404,-0.3781,1.4719,0.1849,0.4168,1.5178,0.3063,0.3434,1.4799,0.2553,0.3954,1.5133,0.2157,0.4193,1.6335,0.3068,0.3387,1.5761,0.2612,0.3848,1.586,0.3063,0.3434,1.4799,0.3906,0.2211,1.4535,0.3594,0.2949,1.476,0.3068,0.3387,1.5761,0.3711,0.2177,1.5356,0.3447,0.2833,1.5391,0.3906,0.2211,1.4535,0.4384,0.077,1.4386,0.4217,0.1538,1.4539,0.3711,0.2177,1.5356,0.4111,0.0767,1.5104,0.4003,0.1499,1.5078,0.4384,0.077,1.4386,0.4416,-0.0776,1.4376,0.4475,-0.0002,1.4447,0.4111,0.0767,1.5104,0.4068,-0.0756,1.5131,0.4199,0.0004,1.4969,0.3909,-0.2213,1.4535,0.2972,-0.3313,1.4827,0.3553,-0.2893,1.4773,0.3721,-0.2185,1.535,0.3045,-0.3349,1.5775,0.3434,-0.281,1.5397,0.2972,-0.3313,1.4827,0.1863,-0.4209,1.5174,0.2535,-0.3949,1.5138,0.3045,-0.3349,1.5775,0.2126,-0.4071,1.6354,0.2583,-0.3775,1.5876,0.2157,0.4193,1.6335,0.3068,0.3387,1.5761,0.2799,0.3831,1.6207,0.3011,0.3423,1.759,0.3763,0.2861,1.6933,0.328,0.3307,1.7043,0.3068,0.3387,1.5761,0.3711,0.2177,1.5356,0.3591,0.2829,1.5678,0.3763,0.2861,1.6933,0.4326,0.1886,1.644,0.3971,0.2486,1.6472,0.3711,0.2177,1.5356,0.4111,0.0767,1.5104,0.416,0.1525,1.5296,0.4326,0.1886,1.644,0.4546,0.0636,1.6247,0.4395,0.1321,1.6124,0.4068,-0.0756,1.5131,0.3721,-0.2185,1.535,0.4144,-0.1522,1.5308,0.452,-0.0628,1.627,0.4302,-0.1864,1.6461,0.4371,-0.1309,1.6144,0.3721,-0.2185,1.535,0.3045,-0.3349,1.5775,0.3625,-0.2864,1.5653,0.4302,-0.1864,1.6461,0.3723,-0.2788,1.6968,0.3943,-0.2444,1.6496,0.3045,-0.3349,1.5775,0.2126,-0.4071,1.6354,0.2798,-0.3821,1.6206,0.3723,-0.2788,1.6968,0.3022,-0.3471,1.758,0.3263,-0.3283,1.7056,0.3011,0.3423,1.759,0.3763,0.2861,1.6933,0.3582,0.3223,1.7379,0.3832,0.2672,1.8707,0.4369,0.2144,1.8119,0.4003,0.2586,1.8201,0.3763,0.2861,1.6933,0.4326,0.1886,1.644,0.4234,0.2404,1.6789,0.4369,0.2144,1.8119,0.4773,0.1396,1.7677,0.4516,0.1913,1.7664,0.4546,0.0636,1.6247,0.452,-0.0628,1.627,0.4765,0.0003,1.6305,0.4974,0.0481,1.7457,0.4987,-0.0485,1.7443,0.4951,-0.0001,1.7208,0.452,-0.0628,1.627,0.4302,-0.1864,1.6461,0.462,-0.1269,1.6438,0.4987,-0.0485,1.7443,0.4788,-0.141,1.7661,0.4849,-0.1021,1.7314,0.4302,-0.1864,1.6461,0.3723,-0.2788,1.6968,0.4209,-0.2366,1.6811,0.4788,-0.141,1.7661,0.438,-0.2162,1.8108,0.4521,-0.1918,1.7657,0.3723,-0.2788,1.6968,0.3022,-0.3471,1.758,0.3556,-0.3174,1.7404,0.438,-0.2162,1.8108,0.3834,-0.2677,1.8706,0.4005,-0.2594,1.8198,0.3832,0.2672,1.8707,0.4369,0.2144,1.8119,0.4342,0.2479,1.8537,0.4955,0.2145,1.9854,0.5412,0.1714,1.9297,0.5034,0.2051,1.9344,0.4773,0.1396,1.7677,0.4974,0.0481,1.7457,0.5158,0.0979,1.7628,0.569,0.1079,1.8959,0.5893,0.0386,1.8714,0.5677,0.0788,1.8581,0.4974,0.0481,1.7457,0.4987,-0.0485,1.7443,0.522,-0.0001,1.756,0.5893,0.0386,1.8714,0.5884,-0.0383,1.8725,0.5778,0.0001,1.8461,0.4987,-0.0485,1.7443,0.4788,-0.141,1.7661,0.516,-0.0982,1.7626,0.5884,-0.0383,1.8725,0.5738,-0.1123,1.8901,0.5696,-0.0807,1.8558,0.4788,-0.141,1.7661,0.438,-0.2162,1.8108,0.4821,-0.1818,1.8004,0.5738,-0.1123,1.8901,0.5406,-0.1703,1.9304,0.544,-0.1515,1.8862,0.5412,0.1714,1.9297,0.569,0.1079,1.8959,0.579,0.1484,1.9205,0.6179,0.15,2.0553,0.6462,0.094,2.0224,0.6237,0.1282,2.0124,0.569,0.1079,1.8959,0.5893,0.0386,1.8714,0.602,0.0765,1.8929,0.6462,0.094,2.0224,0.6625,0.0325,2.0036,0.6471,0.0665,1.9849,0.5893,0.0386,1.8714,0.5884,-0.0383,1.8725,0.6126,0,1.8802,0.6625,0.0325,2.0036,0.6651,-0.0331,2.0005,0.6569,-0.0003,1.9736,0.5884,-0.0383,1.8725,0.5738,-0.1123,1.8901,0.6028,-0.0777,1.8919,0.6651,-0.0331,2.0005,0.6468,-0.0945,2.0218,0.6488,-0.0673,1.983,0.5406,-0.1703,1.9304,0.4936,-0.2071,1.9877,0.5361,-0.196,1.9722,0.6174,-0.1493,2.0558,0.5752,-0.1884,2.1049,0.5861,-0.1771,2.0564,0.574,0.1838,2.1063,0.6179,0.15,2.0553,0.6127,0.1805,2.0891,0.6306,0.1608,2.1958,0.6675,0.1281,2.1635,0.6427,0.1542,2.1606,0.6179,0.15,2.0553,0.6462,0.094,2.0224,0.655,0.1343,2.0424,0.6675,0.1281,2.1635,0.6972,0.0839,2.1375,0.678,0.1129,2.1277,0.6462,0.094,2.0224,0.6625,0.0325,2.0036,0.6739,0.0669,2.0211,0.6972,0.0839,2.1375,0.7124,0.029,2.1242,0.7014,0.0597,2.106,0.6625,0.0325,2.0036,0.6651,-0.0331,2.0005,0.6854,-0.0003,2.0085,0.7124,0.029,2.1242,0.7111,-0.0287,2.1253,0.7092,0.0001,2.0987,0.6468,-0.0945,2.0218,0.6174,-0.1493,2.0558,0.6521,-0.131,2.0454,0.6977,-0.0843,2.1371,0.6671,-0.1275,2.1639,0.678,-0.1128,2.1277,0.6174,-0.1493,2.0558,0.5752,-0.1884,2.1049,0.6106,-0.1768,2.0913,0.6671,-0.1275,2.1639,0.6312,-0.1629,2.1953,0.6428,-0.1552,2.1605,0.6306,0.1608,2.1958,0.6675,0.1281,2.1635,0.6573,0.1583,2.1895,0.64,0.1395,2.2737,0.6717,0.112,2.2598,0.6571,0.1355,2.2508,0.6675,0.1281,2.1635,0.6972,0.0839,2.1375,0.6915,0.1135,2.1619,0.6717,0.112,2.2598,0.6959,0.073,2.2491,0.6876,0.0998,2.2346,0.6972,0.0839,2.1375,0.7124,0.029,2.1242,0.7225,0.0635,2.1379,0.6959,0.073,2.2491,0.7089,0.0253,2.2433,0.7079,0.0531,2.2237,0.7111,-0.0287,2.1253,0.6977,-0.0843,2.1371,0.7221,-0.0635,2.1382,0.7101,-0.0256,2.2428,0.6971,-0.0739,2.2486,0.7088,-0.0536,2.2233,0.6977,-0.0843,2.1371,0.6671,-0.1275,2.1639,0.6944,-0.1164,2.16,0.6971,-0.0739,2.2486,0.6723,-0.1129,2.2595,0.6883,-0.1005,2.2343,0.6671,-0.1275,2.1639,0.6312,-0.1629,2.1953,0.6599,-0.1645,2.1877,0.6723,-0.1129,2.2595,0.6396,-0.1382,2.2738,0.6573,-0.1355,2.2507,-0.1169,-0.1353,1.0538,-0.2216,-0.1526,1.0115,-0.3154,-0.2034,0.9943,-0.3724,-0.2795,1.0102,-0.4013,-0.3623,1.044,-0.3668,-0.4349,1.1036,-0.3012,-0.4892,1.1681,-0.2033,-0.5057,1.2267,-0.0986,-0.4868,1.268,-0.0029,-0.4379,1.2873,0.052,-0.3605,1.2696,0.075,-0.2788,1.2335,0.0507,-0.2029,1.177,-0.0201,-0.1524,1.1122,-0.0572,-0.1128,0.9487,-0.1879,-0.1447,0.8814,-0.3002,-0.2204,0.8405,-0.3777,-0.3284,0.8318,-0.3913,-0.4505,0.8664,-0.3595,-0.5643,0.9253,-0.2671,-0.6405,1.0074,-0.1421,-0.6627,1.0902,-0.0126,-0.6339,1.1578,0.1044,-0.5632,1.2033,0.1747,-0.4509,1.2062,0.1991,-0.3279,1.1777,0.1508,-0.2215,1.1115,0.0666,-0.1402,1.0325,0.0355,-0.1212,0.8139,-0.0984,-0.1504,0.7377,-0.2091,-0.2348,0.6817,-0.2746,-0.357,0.657,-0.2715,-0.4907,0.6743,-0.2264,-0.6136,0.7154,-0.1238,-0.6946,0.7859,0.005,-0.7196,0.8653,0.136,-0.694,0.9402,0.2445,-0.6114,0.9951,0.3161,-0.4933,1.024,0.3106,-0.3595,1.0052,0.2595,-0.2416,0.9611,0.1674,-0.1485,0.8955,0.1191,-0.1655,0.6519,0.0007,-0.1915,0.5975,-0.0963,-0.2641,0.5526,-0.1382,-0.3752,0.5325,-0.1498,-0.4935,0.5261,-0.0948,-0.6016,0.5503,0.0019,-0.6754,0.5939,0.1209,-0.7009,0.6481,0.2364,-0.6686,0.7012,0.3365,-0.602,0.7475,0.3872,-0.4928,0.7717,0.3809,-0.3745,0.7698,0.3316,-0.2669,0.7482,0.2391,-0.1887,0.7065,0.1801,-0.2108,0.4977,0.0745,-0.2292,0.4981,-0.0111,-0.2879,0.4968,-0.0542,-0.375,0.4941,-0.0532,-0.4688,0.4906,-0.0068,-0.553,0.4871,0.0759,-0.612,0.4841,0.1799,-0.6323,0.4823,0.2833,-0.6108,0.482,0.366,-0.5525,0.4834,0.421,-0.4704,0.4858,0.4127,-0.3753,0.4894,0.3701,-0.2887,0.493,0.2826,-0.2347,0.4958,0.1183,-0.2479,0.3517,0.0513,-0.2681,0.4011,-0.0016,-0.3164,0.4396,-0.0301,-0.3847,0.4596,-0.0348,-0.4603,0.462,-0.002,-0.5265,0.4366,0.049,-0.5759,0.398,0.1157,-0.5932,0.3483,0.1819,-0.574,0.2995,0.2361,-0.528,0.2601,0.2686,-0.4604,0.237,0.27,-0.3834,0.2372,0.2405,-0.3135,0.2601,0.1859,-0.266,0.3013,-0.0091,-0.2591,0.237,-0.073,-0.2743,0.2669,-0.1259,-0.3177,0.2902,-0.1537,-0.3827,0.3005,-0.1563,-0.4537,0.2984,-0.13,-0.5187,0.2828,-0.0787,-0.5627,0.2562,-0.0148,-0.5726,0.2251,0.0476,-0.5582,0.196,0.1015,-0.518,0.172,0.129,-0.4531,0.1618,0.1317,-0.3825,0.1638,0.1047,-0.3184,0.1797,0.0521,-0.279,0.2068,0.0025,-0.2231,0.125,-0.0636,-0.2386,0.1151,-0.1165,-0.2914,0.1047,-0.144,-0.3687,0.0963,-0.1449,-0.4537,0.0911,-0.1094,-0.5254,0.0916,-0.0596,-0.5801,0.0952,0.0055,-0.6027,0.1027,0.0697,-0.5787,0.113,0.1214,-0.5275,0.1231,0.1489,-0.4524,0.1313,0.1525,-0.3684,0.1368,0.1218,-0.2922,0.1372,0.068,-0.2408,0.1329,-0.16,-0.32,1.14,0.004,-0.411,0.114,-0.3913,-0.4505,0.8664,-0.3595,-0.5643,0.9253,-0.3736,-0.5235,0.8528,-0.2715,-0.4907,0.6743,-0.2264,-0.6136,0.7154,-0.2772,-0.5479,0.7248,-0.3595,-0.5643,0.9253,-0.2671,-0.6405,1.0074,-0.3039,-0.6258,0.9256,-0.2264,-0.6136,0.7154,-0.1238,-0.6946,0.7859,-0.2038,-0.6516,0.7846,-0.2671,-0.6405,1.0074,-0.1421,-0.6627,1.0902,-0.1869,-0.6802,1.0121,-0.1238,-0.6946,0.7859,0.005,-0.7196,0.8653,-0.0863,-0.706,0.863,-0.0126,-0.6339,1.1578,0.1044,-0.5632,1.2033,0.0809,-0.6228,1.1551,0.136,-0.694,0.9402,0.2445,-0.6114,0.9951,0.1706,-0.6498,1.0072,0.1044,-0.5632,1.2033,0.1747,-0.4509,1.2062,0.186,-0.5258,1.1885,0.2445,-0.6114,0.9951,0.3161,-0.4933,1.024,0.2633,-0.548,1.0467,0.1747,-0.4509,1.2062,0.1991,-0.3279,1.1777,0.2257,-0.3956,1.173,0.3161,-0.4933,1.024,0.3106,-0.3595,1.0052,0.2996,-0.4202,1.0485,0.1508,-0.2215,1.1115,0.0666,-0.1402,1.0325,0.1413,-0.1667,1.0534,0.2595,-0.2416,0.9611,0.1674,-0.1485,0.8955,0.2017,-0.1865,0.9542,-0.2715,-0.4907,0.6743,-0.2264,-0.6136,0.7154,-0.2545,-0.564,0.6553,-0.1498,-0.4935,0.5261,-0.0948,-0.6016,0.5503,-0.1505,-0.5516,0.5608,-0.2264,-0.6136,0.7154,-0.1238,-0.6946,0.7859,-0.1721,-0.6736,0.7124,-0.0948,-0.6016,0.5503,0.0019,-0.6754,0.5939,-0.0732,-0.6474,0.5995,0.005,-0.7196,0.8653,0.136,-0.694,0.9402,0.0934,-0.727,0.8686,0.1209,-0.7009,0.6481,0.2364,-0.6686,0.7012,0.1623,-0.6968,0.714,0.136,-0.694,0.9402,0.2445,-0.6114,0.9951,0.2179,-0.6646,0.9341,0.2364,-0.6686,0.7012,0.3365,-0.602,0.7475,0.2754,-0.6446,0.7679,0.2445,-0.6114,0.9951,0.3161,-0.4933,1.024,0.3171,-0.5627,0.9808,0.3365,-0.602,0.7475,0.3872,-0.4928,0.7717,0.3552,-0.5516,0.8051,0.3106,-0.3595,1.0052,0.2595,-0.2416,0.9611,0.3177,-0.2941,0.9562,0.3809,-0.3745,0.7698,0.3316,-0.2669,0.7482,0.3515,-0.314,0.7999,0.2595,-0.2416,0.9611,0.1674,-0.1485,0.8955,0.2363,-0.1874,0.8998,0.3316,-0.2669,0.7482,0.2391,-0.1887,0.7065,0.2786,-0.216,0.7633,-0.1498,-0.4935,0.5261,-0.0948,-0.6016,0.5503,-0.1294,-0.5515,0.5244,-0.0532,-0.4688,0.4906,-0.0068,-0.553,0.4871,-0.053,-0.5204,0.4952,0.0019,-0.6754,0.5939,0.1209,-0.7009,0.6481,0.0655,-0.7056,0.5958,0.0759,-0.612,0.4841,0.1799,-0.6323,0.4823,0.1148,-0.6415,0.5055,0.1209,-0.7009,0.6481,0.2364,-0.6686,0.7012,0.1932,-0.6978,0.6434,0.1799,-0.6323,0.4823,0.2833,-0.6108,0.482,0.2248,-0.6404,0.5146,0.2364,-0.6686,0.7012,0.3365,-0.602,0.7475,0.3089,-0.6451,0.6875,0.2833,-0.6108,0.482,0.366,-0.5525,0.4834,0.3238,-0.597,0.5242,0.3872,-0.4928,0.7717,0.3809,-0.3745,0.7698,0.4206,-0.432,0.7309,0.421,-0.4704,0.4858,0.4127,-0.3753,0.4894,0.4197,-0.4247,0.5368,0.3809,-0.3745,0.7698,0.3316,-0.2669,0.7482,0.3818,-0.3137,0.7192,0.4127,-0.3753,0.4894,0.3701,-0.2887,0.493,0.3932,-0.3267,0.5377,0.3316,-0.2669,0.7482,0.2391,-0.1887,0.7065,0.3079,-0.2151,0.6926,0.3701,-0.2887,0.493,0.2826,-0.2347,0.4958,0.325,-0.2496,0.5347,-0.0068,-0.553,0.4871,0.0759,-0.612,0.4841,0.0122,-0.6022,0.4796,-0.002,-0.5265,0.4366,0.049,-0.5759,0.398,0.0199,-0.563,0.4301,0.0759,-0.612,0.4841,0.1799,-0.6323,0.4823,0.1131,-0.6462,0.4662,0.049,-0.5759,0.398,0.1157,-0.5932,0.3483,0.088,-0.5992,0.3919,0.1799,-0.6323,0.4823,0.2833,-0.6108,0.482,0.2247,-0.6453,0.453,0.1157,-0.5932,0.3483,0.1819,-0.574,0.2995,0.1645,-0.5982,0.3495,0.366,-0.5525,0.4834,0.421,-0.4704,0.4858,0.3927,-0.5191,0.4383,0.2361,-0.528,0.2601,0.2686,-0.4604,0.237,0.2833,-0.5005,0.2856,0.421,-0.4704,0.4858,0.4127,-0.3753,0.4894,0.4152,-0.4227,0.439,0.2686,-0.4604,0.237,0.27,-0.3834,0.2372,0.3021,-0.4221,0.2764,0.4127,-0.3753,0.4894,0.3701,-0.2887,0.493,0.395,-0.3224,0.4432,0.27,-0.3834,0.2372,0.2405,-0.3135,0.2601,0.2854,-0.3422,0.2869,-0.0348,-0.4603,0.462,-0.002,-0.5265,0.4366,-0.059,-0.5026,0.4346,-0.1563,-0.4537,0.2984,-0.13,-0.5187,0.2828,-0.1291,-0.4909,0.3211,-0.002,-0.5265,0.4366,0.049,-0.5759,0.398,-0.0108,-0.5671,0.4001,-0.13,-0.5187,0.2828,-0.0787,-0.5627,0.2562,-0.0879,-0.549,0.2969,0.049,-0.5759,0.398,0.1157,-0.5932,0.3483,0.0554,-0.6063,0.3537,-0.0787,-0.5627,0.2562,-0.0148,-0.5726,0.2251,-0.0271,-0.5788,0.2636,0.1819,-0.574,0.2995,0.2361,-0.528,0.2601,0.1985,-0.5655,0.256,0.0476,-0.5582,0.196,0.1015,-0.518,0.172,0.1016,-0.5467,0.1969,0.2361,-0.528,0.2601,0.2686,-0.4604,0.237,0.246,-0.5015,0.2246,0.1015,-0.518,0.172,0.129,-0.4531,0.1618,0.1447,-0.4905,0.1764,0.2686,-0.4604,0.237,0.27,-0.3834,0.2372,0.2624,-0.4212,0.2147,0.129,-0.4531,0.1618,0.1317,-0.3825,0.1638,0.1608,-0.4185,0.1707,0.2405,-0.3135,0.2601,0.1859,-0.266,0.3013,0.2073,-0.2689,0.2566,0.1047,-0.3184,0.1797,0.0521,-0.279,0.2068,0.1057,-0.2907,0.2051,-0.1627,-0.3091,0.0994,-0.1668,-0.325,0.0572,-0.1746,-0.3773,0.0336,-0.1825,-0.4398,0.0317,-0.1875,-0.4909,0.0583,-0.1875,-0.5083,0.1007,-0.183,-0.4896,0.1421,-0.1754,-0.4387,0.1663,-0.1675,-0.3763,0.1681,-0.1626,-0.3262,0.1411,-0.0681,-0.2284,0.0947,-0.0712,-0.2594,0.0427,-0.0777,-0.3585,0.0103,-0.0847,-0.4807,0.0116,-0.0892,-0.5757,0.0447,-0.0899,-0.6117,0.0953,-0.0867,-0.5783,0.1466,-0.0802,-0.4809,0.1788,-0.0733,-0.3594,0.1783,-0.0685,-0.2608,0.1464,0.0926,-0.2081,0.0928,0.0895,-0.2562,0.0418,0.086,-0.3581,0.0087,0.0832,-0.4886,0.0079,0.0821,-0.5971,0.0398,0.0836,-0.6298,0.0932,0.0864,-0.5963,0.1462,0.0899,-0.4867,0.1757,0.0929,-0.3565,0.1792,0.0937,-0.2544,0.1445,0.2478,-0.2381,0.0819,0.2442,-0.2747,0.0374,0.2418,-0.3698,0.0112,0.2413,-0.4844,0.0109,0.243,-0.5764,0.0384,0.2462,-0.6153,0.0821,0.2498,-0.5785,0.1263,0.2523,-0.4852,0.154,0.2526,-0.3709,0.1515,0.2511,-0.2746,0.1265,0.3148,-0.2689,0.0756,0.3125,-0.301,0.0373,0.3132,-0.3766,0.0129,0.3169,-0.4723,0.0113,0.3223,-0.5466,0.0365,0.3271,-0.5771,0.0744,0.3295,-0.5463,0.1125,0.3289,-0.4721,0.1381,0.325,-0.3771,0.1368,0.3197,-0.3008,0.1137,-0.175,-0.408,0.1,0.321,-0.424,0.075,0.244,-0.2093,0.07,0.2421,-0.2389,0.0171,0.2421,-0.3009,0.0174,0.244,-0.3312,0.07,0.2459,-0.3004,0.1218,0.2459,-0.2396,0.1217,0.355,-0.2188,0.066,0.3522,-0.2436,0.0195,0.3523,-0.2954,0.0212,0.355,-0.3209,0.066,0.3578,-0.2957,0.1112,0.3578,-0.2438,0.1122,0.441,-0.2374,0.058,0.4377,-0.2534,0.0224,0.4377,-0.2867,0.0223,0.441,-0.3035,0.058,0.4443,-0.2868,0.0939,0.4443,-0.2532,0.0939,0.244,-0.27,0.07,0.441,-0.27,0.058,0.425,-0.2409,0.062,0.4234,-0.27,0.0311,0.425,-0.2994,0.062,0.4266,-0.27,0.0931,0.502,-0.2474,0.058,0.4946,-0.27,0.0327,0.502,-0.2925,0.058,0.5093,-0.27,0.083,0.528,-0.2659,0.032,0.5238,-0.27,0.0278,0.528,-0.274,0.032,0.5322,-0.27,0.0362,0.425,-0.27,0.062,0.528,-0.27,0.032,0.2484,-0.3124,0.0698,0.2443,-0.3436,0.0181,0.2399,-0.4049,0.0174,0.2397,-0.4345,0.0702,0.2437,-0.4038,0.121,0.248,-0.3439,0.1213,0.3579,-0.3294,0.0658,0.3539,-0.3559,0.0199,0.351,-0.4076,0.0209,0.3521,-0.4346,0.0662,0.3561,-0.4077,0.1115,0.359,-0.3563,0.1112,0.4602,-0.3535,0.0579,0.4569,-0.3691,0.0217,0.4557,-0.4024,0.0228,0.4577,-0.4195,0.0581,0.4611,-0.4027,0.0939,0.4624,-0.3692,0.0941,0.244,-0.374,0.07,0.459,-0.386,0.058,0.4447,-0.3576,0.0619,0.4411,-0.386,0.0305,0.4412,-0.415,0.0621,0.4449,-0.386,0.0928,0.5104,-0.367,0.0576,0.501,-0.39,0.0334,0.5076,-0.4132,0.0585,0.5171,-0.39,0.0828,0.5352,-0.388,0.0319,0.5308,-0.392,0.0278,0.5348,-0.396,0.0322,0.5393,-0.392,0.0363,0.443,-0.386,0.062,0.535,-0.392,0.032,0.2526,-0.4184,0.0697,0.2465,-0.4476,0.0175,0.2377,-0.5085,0.0177,0.2352,-0.539,0.0703,0.2415,-0.5079,0.1216,0.2503,-0.4474,0.1225,0.3608,-0.442,0.0657,0.3553,-0.4683,0.0203,0.3496,-0.5198,0.0205,0.3494,-0.5445,0.0663,0.3547,-0.5204,0.113,0.3603,-0.4688,0.1106,0.4615,-0.4696,0.0578,0.4575,-0.4855,0.0224,0.4551,-0.5181,0.0234,0.4565,-0.5343,0.0582,0.4605,-0.5185,0.0936,0.463,-0.4853,0.0938,0.244,-0.478,0.07,0.459,-0.502,0.058,0.4472,-0.4726,0.0617,0.4407,-0.502,0.0308,0.4389,-0.5304,0.0623,0.4453,-0.502,0.0934,0.5009,-0.4877,0.0569,0.489,-0.51,0.0338,0.495,-0.5327,0.0591,0.507,-0.51,0.0824,0.5243,-0.5101,0.0317,0.5197,-0.514,0.0277,0.5237,-0.5179,0.0323,0.5282,-0.514,0.0362,0.443,-0.502,0.062,0.524,-0.514,0.032,0.2566,-0.5235,0.0695,0.2486,-0.552,0.0175,0.2355,-0.6125,0.0172,0.2309,-0.6427,0.0705,0.2395,-0.6112,0.1212,0.2524,-0.5518,0.1224,0.3643,-0.5551,0.0654,0.3568,-0.5807,0.0204,0.3474,-0.6321,0.0196,0.3455,-0.658,0.0666,0.3531,-0.6321,0.1131,0.3624,-0.5807,0.111,0.4454,-0.5859,0.0576,0.44,-0.6019,0.023,0.4355,-0.6343,0.0229,0.4365,-0.6508,0.0584,0.442,-0.6342,0.0933,0.4467,-0.6013,0.0938,0.244,-0.582,0.07,0.441,-0.618,0.058,0.4327,-0.5894,0.0613,0.4222,-0.618,0.0307,0.4175,-0.6457,0.0627,0.4278,-0.618,0.0931,0.4738,-0.6077,0.0559,0.4586,-0.63,0.0336,0.464,-0.6529,0.0601,0.479,-0.63,0.0814,0.4955,-0.632,0.0315,0.4907,-0.636,0.0277,0.4945,-0.6399,0.0324,0.4993,-0.636,0.0363,0.425,-0.618,0.062,0.495,-0.636,0.032,0.1723,-0.1502,1.6412,0.1021,-0.1751,1.5487,0.0065,-0.243,1.5119,-0.0739,-0.3278,1.5533,-0.1172,-0.3992,1.6435,-0.0955,-0.4251,1.7602,-0.0208,-0.3945,1.848,0.0724,-0.3275,1.8818,0.1542,-0.2442,1.847,0.192,-0.1765,1.7546,0.2415,-0.2619,1.601,0.1685,-0.2856,1.5125,0.0781,-0.3494,1.4752,0.0099,-0.4314,1.5175,-0.0125,-0.4956,1.6093,0.0186,-0.52,1.719,0.0919,-0.4952,1.8058,0.1816,-0.4323,1.8437,0.2503,-0.3506,1.8028,0.2746,-0.2849,1.7114,0.2564,-0.3354,1.5549,0.1746,-0.3632,1.5049,0.107,-0.4317,1.4946,0.0791,-0.5161,1.5284,0.0988,-0.5865,1.5927,0.1628,-0.6151,1.6661,0.246,-0.5865,1.7167,0.3142,-0.5168,1.7268,0.3425,-0.4313,1.6926,0.3217,-0.361,1.6274,0.2981,-0.405,1.4473,0.225,-0.4246,1.4255,0.1764,-0.4835,1.4212,0.1756,-0.5551,1.4369,0.2142,-0.612,1.4634,0.282,-0.633,1.4923,0.3539,-0.6138,1.5138,0.4002,-0.5554,1.5173,0.4077,-0.4839,1.5041,0.3685,-0.4246,1.4768,0.3038,-0.444,1.3484,0.2522,-0.459,1.3213,0.22,-0.5041,1.3052,0.2202,-0.5596,1.3066,0.2502,-0.6059,1.3236,0.3021,-0.6235,1.3516,0.3531,-0.604,1.3783,0.3876,-0.5604,1.3956,0.3882,-0.5036,1.3947,0.354,-0.4607,1.3755,0.3956,-0.4355,1.2587,0.3638,-0.4543,1.2124,0.3483,-0.498,1.1807,0.3547,-0.5522,1.1749,0.3817,-0.596,1.1984,0.418,-0.6118,1.2415,0.4501,-0.5957,1.2875,0.4664,-0.5523,1.3201,0.4596,-0.4977,1.3255,0.4323,-0.4543,1.3014,0.492,-0.4194,1.202,0.4741,-0.4326,1.1657,0.4705,-0.4681,1.1388,0.4824,-0.5118,1.1316,0.5049,-0.5483,1.1456,0.5302,-0.5614,1.1779,0.5469,-0.5459,1.2137,0.5514,-0.5118,1.2411,0.5393,-0.4685,1.2477,0.5169,-0.4333,1.2332,0.5538,-0.4004,1.1591,0.5408,-0.4125,1.1337,0.5403,-0.4441,1.1136,0.5517,-0.4816,1.1065,0.5702,-0.5132,1.1127,0.5896,-0.5233,1.1333,0.6024,-0.5122,1.158,0.6032,-0.4816,1.1778,0.5931,-0.4437,1.187,0.5737,-0.4141,1.1784,0.04,-0.286,1.7,0.572,-0.463,1.146,0.0099,-0.4314,1.5175,-0.0125,-0.4956,1.6093,0.004,-0.4839,1.5573,0.0791,-0.5161,1.5284,0.0988,-0.5865,1.5927,0.0703,-0.5388,1.559,-0.0125,-0.4956,1.6093,0.0186,-0.52,1.719,0.0154,-0.5339,1.6594,0.0988,-0.5865,1.5927,0.1628,-0.6151,1.6661,0.1065,-0.5888,1.6355,0.0919,-0.4952,1.8058,0.1816,-0.4323,1.8437,0.1635,-0.4841,1.818,0.246,-0.5865,1.7167,0.3142,-0.5168,1.7268,0.2573,-0.5391,1.7428,0.0791,-0.5161,1.5284,0.0988,-0.5865,1.5927,0.0924,-0.5659,1.5376,0.1756,-0.5551,1.4369,0.2142,-0.612,1.4634,0.1735,-0.5806,1.4674,0.1628,-0.6151,1.6661,0.246,-0.5865,1.7167,0.2248,-0.6199,1.6676,0.282,-0.633,1.4923,0.3539,-0.6138,1.5138,0.2994,-0.6237,1.5365,0.246,-0.5865,1.7167,0.3142,-0.5168,1.7268,0.3042,-0.5644,1.6954,0.3539,-0.6138,1.5138,0.4002,-0.5554,1.5173,0.3636,-0.5816,1.5527,0.2142,-0.612,1.4634,0.282,-0.633,1.4923,0.2471,-0.6364,1.4541,0.2502,-0.6059,1.3236,0.3021,-0.6235,1.3516,0.2699,-0.6203,1.3609,0.282,-0.633,1.4923,0.3539,-0.6138,1.5138,0.3226,-0.6322,1.4828,0.3021,-0.6235,1.3516,0.3531,-0.604,1.3783,0.3272,-0.6197,1.3891,0.2202,-0.5596,1.3066,0.2502,-0.6059,1.3236,0.2506,-0.5877,1.2874,0.3547,-0.5522,1.1749,0.3817,-0.596,1.1984,0.3432,-0.5781,1.2055,0.2502,-0.6059,1.3236,0.3021,-0.6235,1.3516,0.2938,-0.6269,1.3143,0.3817,-0.596,1.1984,0.418,-0.6118,1.2415,0.3783,-0.6101,1.2384,0.3531,-0.604,1.3783,0.3876,-0.5604,1.3956,0.3964,-0.5903,1.3818,0.4501,-0.5957,1.2875,0.4664,-0.5523,1.3201,0.4467,-0.5779,1.32,0.3547,-0.5522,1.1749,0.3817,-0.596,1.1984,0.3841,-0.5746,1.1685,0.4824,-0.5118,1.1316,0.5049,-0.5483,1.1456,0.4711,-0.54,1.1432,0.418,-0.6118,1.2415,0.4501,-0.5957,1.2875,0.4559,-0.6068,1.2547,0.5302,-0.5614,1.1779,0.5469,-0.5459,1.2137,0.5228,-0.5663,1.2079,0.4501,-0.5957,1.2875,0.4664,-0.5523,1.3201,0.479,-0.5719,1.2968,0.5469,-0.5459,1.2137,0.5514,-0.5118,1.2411,0.5367,-0.539,1.2428,0.561,-0.3723,1.153,0.5523,-0.3933,1.1214,0.5557,-0.4281,1.1337,0.5663,-0.4277,1.1719,0.5696,-0.3934,1.1842,0.6238,-0.3769,1.1362,0.6133,-0.3951,1.114,0.6202,-0.4239,1.1208,0.6353,-0.424,1.1474,0.6375,-0.395,1.157,0.6685,-0.3726,1.0935,0.6561,-0.3852,1.0774,0.6644,-0.4062,1.0801,0.6819,-0.4064,1.098,0.6843,-0.3852,1.1062,0.561,-0.403,1.153,0.671,-0.391,1.091,0.6667,-0.3739,1.0968,0.6497,-0.392,1.0832,0.6713,-0.4099,1.0853,0.6883,-0.392,1.0988,0.6805,-0.3681,1.0691,0.6673,-0.382,1.0652,0.6795,-0.3958,1.0589,0.693,-0.382,1.0627,0.6647,-0.3691,1.041,0.6606,-0.373,1.0422,0.6633,-0.3769,1.039,0.6673,-0.373,1.0378,0.669,-0.392,1.091,0.664,-0.373,1.04,0.561,-0.4176,1.13,0.5545,-0.4394,1.0981,0.557,-0.474,1.1105,0.565,-0.4743,1.1498,0.5675,-0.4394,1.1617,0.6471,-0.4235,1.1129,0.6382,-0.4411,1.0903,0.6441,-0.4699,1.0975,0.6569,-0.4696,1.1249,0.6589,-0.441,1.1347,0.6914,-0.4182,1.0705,0.6791,-0.4312,1.0543,0.6873,-0.4524,1.057,0.7047,-0.4521,1.0748,0.7069,-0.4314,1.0827,0.561,-0.449,1.13,0.694,-0.437,1.068,0.6897,-0.42,1.0737,0.6726,-0.438,1.0601,0.6943,-0.4561,1.0623,0.711,-0.438,1.0758,0.7035,-0.4143,1.0461,0.6901,-0.428,1.0423,0.7025,-0.4418,1.0359,0.716,-0.428,1.0397,0.6877,-0.4152,1.018,0.6837,-0.419,1.0192,0.6864,-0.4228,1.016,0.6904,-0.419,1.0148,0.692,-0.438,1.068,0.687,-0.419,1.017,0.561,-0.4634,1.153,0.5525,-0.4856,1.1224,0.5557,-0.5201,1.1338,0.5664,-0.5202,1.1724,0.5698,-0.4852,1.1847,0.6239,-0.4695,1.1362,0.6135,-0.4872,1.1143,0.6203,-0.5157,1.1209,0.6352,-0.516,1.1474,0.6374,-0.4871,1.1567,0.6685,-0.4645,1.0935,0.6564,-0.4773,1.0776,0.6645,-0.4978,1.0803,0.6815,-0.4978,1.0977,0.684,-0.4773,1.1059,0.561,-0.495,1.153,0.671,-0.483,1.091,0.6667,-0.466,1.0967,0.6495,-0.484,1.0831,0.6713,-0.5021,1.0853,0.6883,-0.484,1.0989,0.6805,-0.4601,1.0691,0.6672,-0.474,1.0653,0.6795,-0.4879,1.0589,0.6928,-0.474,1.0627,0.6647,-0.4611,1.041,0.6607,-0.465,1.0422,0.6633,-0.4689,1.039,0.6673,-0.465,1.0378,0.669,-0.484,1.091,0.664,-0.465,1.04,0.486,-0.4048,1.1999,0.4835,-0.4197,1.1708,0.5062,-0.443,1.168,0.5235,-0.4429,1.1961,0.511,-0.4196,1.2153,0.5325,-0.3613,1.1707,0.5298,-0.3757,1.1478,0.5465,-0.3981,1.1478,0.5598,-0.3986,1.1699,0.551,-0.3759,1.1837,0.581,-0.3557,1.1437,0.5775,-0.3621,1.1324,0.5831,-0.3725,1.1345,0.5899,-0.3727,1.1469,0.5885,-0.3622,1.1523,0.502,-0.426,1.19,0.584,-0.365,1.142,-0.2025,0.5021,1.225,-0.2978,0.485,1.1674,-0.3672,0.4351,1.1036,-0.4009,0.3622,1.0442,-0.3759,0.2788,1.008,-0.3166,0.2025,0.9932,-0.2225,0.1503,1.0098,-0.1159,0.1308,1.0517,-0.0185,0.1505,1.1119,0.0529,0.2017,1.1774,0.0725,0.2792,1.2325,0.0546,0.361,1.2712,-0.0045,0.4367,1.2858,-0.0969,0.4914,1.2715,-0.1414,0.6584,1.0891,-0.2618,0.6326,1.0078,-0.3601,0.5647,0.9251,-0.3995,0.4522,0.862,-0.3784,0.3283,0.8314,-0.2984,0.2219,0.8421,-0.1891,0.1413,0.8795,-0.0584,0.1206,0.9507,0.0656,0.1418,1.0325,0.1486,0.223,1.1107,0.1886,0.3301,1.1722,0.1752,0.4511,1.2065,0.0988,0.5585,1.1983,-0.0126,0.634,1.1578,0.0046,0.7259,0.8658,-0.1211,0.6896,0.7869,-0.226,0.6133,0.7156,-0.2826,0.4932,0.668,-0.2681,0.3585,0.661,-0.2092,0.2347,0.6816,-0.0971,0.1533,0.7388,0.0354,0.1229,0.8141,0.164,0.155,0.8942,0.2625,0.2394,0.9626,0.3135,0.3589,1.0068,0.3055,0.4909,1.0174,0.2471,0.6136,0.997,0.1345,0.6907,0.939,0.1209,0.6971,0.6481,0.0032,0.6725,0.5946,-0.0888,0.5969,0.5531,-0.1396,0.4912,0.5308,-0.1466,0.3733,0.5286,-0.0972,0.2634,0.5521,0.0012,0.1924,0.5977,0.1191,0.1685,0.6519,0.2357,0.1956,0.7049,0.3358,0.2636,0.7501,0.3787,0.375,0.7688,0.3854,0.4924,0.7708,0.3355,0.6012,0.747,0.2401,0.6762,0.7028,0.1799,0.6391,0.482,0.0756,0.6125,0.4841,-0.0055,0.5521,0.4871,-0.0562,0.4694,0.4906,-0.061,0.3736,0.4942,-0.0097,0.2889,0.4968,0.0751,0.2303,0.4981,0.1801,0.2087,0.4978,0.2839,0.2323,0.4959,0.3666,0.2912,0.4929,0.4112,0.3756,0.4894,0.4152,0.4692,0.4859,0.3677,0.5537,0.4833,0.2871,0.6178,0.4818,0.1158,0.5897,0.3483,0.0477,0.5789,0.399,-0.0031,0.5274,0.4374,-0.0328,0.4598,0.4605,-0.0342,0.3837,0.4627,-0.0029,0.3153,0.4405,0.0513,0.2681,0.4011,0.1183,0.248,0.3517,0.184,0.2703,0.3026,0.24,0.314,0.2605,0.2696,0.3835,0.2375,0.2673,0.4601,0.238,0.2386,0.5302,0.2582,0.182,0.5742,0.2995,-0.0149,0.5788,0.2249,-0.0785,0.5622,0.2561,-0.1266,0.5158,0.2813,-0.1559,0.4536,0.2983,-0.1549,0.3824,0.3011,-0.1257,0.3178,0.2901,-0.0714,0.2782,0.266,-0.0092,0.2632,0.2369,0.0548,0.2731,0.2057,0.1052,0.318,0.1795,0.1319,0.3825,0.1637,0.1268,0.4526,0.1629,0.101,0.5175,0.1723,0.0486,0.5607,0.1953,0.0055,0.6016,0.1028,-0.0606,0.5829,0.0949,-0.1099,0.5259,0.0916,-0.1437,0.4534,0.0913,-0.1414,0.3695,0.0966,-0.1146,0.2933,0.1048,-0.0635,0.2389,0.1151,0.0025,0.2228,0.125,0.0674,0.2422,0.1328,0.1174,0.2966,0.1363,0.1487,0.3695,0.1363,0.1508,0.4529,0.1316,0.1215,0.5276,0.1231,0.0704,0.5804,0.1129,-0.16,0.32,1.14,0.004,0.411,0.114,-0.1414,0.6584,1.0891,-0.2618,0.6326,1.0078,-0.1847,0.6767,1.012,0.0046,0.7259,0.8658,-0.1211,0.6896,0.7869,-0.0848,0.7055,0.8636,-0.2618,0.6326,1.0078,-0.3601,0.5647,0.9251,-0.3097,0.6307,0.923,-0.1211,0.6896,0.7869,-0.226,0.6133,0.7156,-0.2021,0.6488,0.7851,-0.3601,0.5647,0.9251,-0.3995,0.4522,0.862,-0.3809,0.5257,0.849,-0.226,0.6133,0.7156,-0.2826,0.4932,0.668,-0.2823,0.549,0.7219,0.0656,0.1418,1.0325,0.1486,0.223,1.1107,0.1365,0.1721,1.0518,0.164,0.155,0.8942,0.2625,0.2394,0.9626,0.2012,0.1886,0.9543,0.1486,0.223,1.1107,0.1886,0.3301,1.1722,0.21,0.2707,1.126,0.2625,0.2394,0.9626,0.3135,0.3589,1.0068,0.2752,0.2922,1.0144,0.1886,0.3301,1.1722,0.1752,0.4511,1.2065,0.2241,0.3963,1.1723,0.3135,0.3589,1.0068,0.3055,0.4909,1.0174,0.2956,0.4192,1.046,0.0988,0.5585,1.1983,-0.0126,0.634,1.1578,0.083,0.6267,1.157,0.2471,0.6136,0.997,0.1345,0.6907,0.939,0.1706,0.6489,1.007,-0.0126,0.634,1.1578,-0.1414,0.6584,1.0891,-0.0503,0.6738,1.0919,0.1345,0.6907,0.939,0.0046,0.7259,0.8658,0.0462,0.7061,0.9417,0.0046,0.7259,0.8658,-0.1211,0.6896,0.7869,-0.0447,0.7295,0.7902,0.1209,0.6971,0.6481,0.0032,0.6725,0.5946,0.0399,0.6969,0.6549,-0.1211,0.6896,0.7869,-0.226,0.6133,0.7156,-0.1698,0.6704,0.7133,0.0032,0.6725,0.5946,-0.0888,0.5969,0.5531,-0.0698,0.6438,0.601,0.164,0.155,0.8942,0.2625,0.2394,0.9626,0.2437,0.1805,0.9034,0.2357,0.1956,0.7049,0.3358,0.2636,0.7501,0.279,0.2179,0.7634,0.2625,0.2394,0.9626,0.3135,0.3589,1.0068,0.3159,0.2947,0.9554,0.3358,0.2636,0.7501,0.3787,0.375,0.7688,0.3528,0.3126,0.8005,0.3055,0.4909,1.0174,0.2471,0.6136,0.997,0.3124,0.562,0.9781,0.3854,0.4924,0.7708,0.3355,0.6012,0.747,0.3533,0.5511,0.8041,0.2471,0.6136,0.997,0.1345,0.6907,0.939,0.2173,0.663,0.9336,0.3355,0.6012,0.747,0.2401,0.6762,0.7028,0.2766,0.6473,0.7684,0.1345,0.6907,0.939,0.0046,0.7259,0.8658,0.0928,0.7278,0.8684,0.2401,0.6762,0.7028,0.1209,0.6971,0.6481,0.1637,0.6986,0.7147,0.1209,0.6971,0.6481,0.0032,0.6725,0.5946,0.0659,0.7042,0.596,0.1799,0.6391,0.482,0.0756,0.6125,0.4841,0.1148,0.644,0.5054,-0.0888,0.5969,0.5531,-0.1396,0.4912,0.5308,-0.1237,0.549,0.5274,-0.0055,0.5521,0.4871,-0.0562,0.4694,0.4906,-0.0524,0.5197,0.4958,0.2357,0.1956,0.7049,0.3358,0.2636,0.7501,0.3089,0.2157,0.693,0.2839,0.2323,0.4959,0.3666,0.2912,0.4929,0.3242,0.25,0.5347,0.3787,0.375,0.7688,0.3854,0.4924,0.7708,0.4186,0.4319,0.7302,0.4112,0.3756,0.4894,0.4152,0.4692,0.4859,0.4164,0.4243,0.5367,0.3854,0.4924,0.7708,0.3355,0.6012,0.747,0.3935,0.5535,0.7196,0.4152,0.4692,0.4859,0.3677,0.5537,0.4833,0.3939,0.5208,0.5321,0.3355,0.6012,0.747,0.2401,0.6762,0.7028,0.3096,0.6477,0.6878,0.3677,0.5537,0.4833,0.2871,0.6178,0.4818,0.3263,0.601,0.5241,0.0756,0.6125,0.4841,-0.0055,0.5521,0.4871,0.0128,0.6019,0.4797,0.0477,0.5789,0.399,-0.0031,0.5274,0.4374,0.0191,0.5645,0.4308,-0.0055,0.5521,0.4871,-0.0562,0.4694,0.4906,-0.048,0.5169,0.4877,-0.0031,0.5274,0.4374,-0.0328,0.4598,0.4605,-0.0276,0.5,0.4577,0.3666,0.2912,0.4929,0.4112,0.3756,0.4894,0.3864,0.3266,0.4451,0.24,0.314,0.2605,0.2696,0.3835,0.2375,0.2847,0.3427,0.2872,0.4112,0.3756,0.4894,0.4152,0.4692,0.4859,0.41,0.4223,0.4398,0.2696,0.3835,0.2375,0.2673,0.4601,0.238,0.3008,0.4219,0.2769,0.4152,0.4692,0.4859,0.3677,0.5537,0.4833,0.3839,0.516,0.4404,0.2673,0.4601,0.238,0.2386,0.5302,0.2582,0.2835,0.5014,0.2852,0.2871,0.6178,0.4818,0.1799,0.6391,0.482,0.2268,0.6523,0.4526,0.182,0.5742,0.2995,0.1158,0.5897,0.3483,0.1649,0.598,0.3495,0.1158,0.5897,0.3483,0.0477,0.5789,0.399,0.0551,0.6057,0.3539,-0.0149,0.5788,0.2249,-0.0785,0.5622,0.2561,-0.0272,0.5812,0.2636,0.0477,0.5789,0.399,-0.0031,0.5274,0.4374,-0.0134,0.571,0.4017,-0.0785,0.5622,0.2561,-0.1266,0.5158,0.2813,-0.0865,0.5479,0.2964,-0.0031,0.5274,0.4374,-0.0328,0.4598,0.4605,-0.0564,0.5016,0.4331,-0.1266,0.5158,0.2813,-0.1559,0.4536,0.2983,-0.1274,0.4897,0.3203,0.184,0.2703,0.3026,0.24,0.314,0.2605,0.2004,0.2786,0.2608,0.0548,0.2731,0.2057,0.1052,0.318,0.1795,0.1069,0.2884,0.2047,0.24,0.314,0.2605,0.2696,0.3835,0.2375,0.2543,0.3373,0.2228,0.1052,0.318,0.1795,0.1319,0.3825,0.1637,0.148,0.3464,0.1805,0.2696,0.3835,0.2375,0.2673,0.4601,0.238,0.2667,0.421,0.2122,0.1319,0.3825,0.1637,0.1268,0.4526,0.1629,0.1599,0.4182,0.1712,0.2386,0.5302,0.2582,0.182,0.5742,0.2995,0.2018,0.5696,0.2538,0.101,0.5175,0.1723,0.0486,0.5607,0.1953,0.1021,0.5478,0.1966,0.182,0.5742,0.2995,0.1158,0.5897,0.3483,0.1312,0.6022,0.3016,0.0486,0.5607,0.1953,-0.0149,0.5788,0.2249,0.0405,0.5801,0.2278,-0.1875,0.5084,0.1007,-0.1874,0.4903,0.0586,-0.1825,0.4398,0.0317,-0.1746,0.3764,0.0316,-0.167,0.3264,0.058,-0.1621,0.3048,0.0993,-0.1625,0.3253,0.1415,-0.1674,0.376,0.1688,-0.1754,0.4393,0.1677,-0.1831,0.4905,0.1425,-0.0903,0.6192,0.0953,-0.0895,0.5797,0.0434,-0.0847,0.4811,0.0111,-0.0778,0.3599,0.0123,-0.0714,0.2633,0.0439,-0.0681,0.228,0.0947,-0.0689,0.2655,0.1449,-0.0732,0.3584,0.1795,-0.0802,0.479,0.1762,-0.0865,0.5748,0.1455,0.0835,0.6326,0.0932,0.0823,0.5928,0.0411,0.0832,0.4881,0.0085,0.086,0.3582,0.0089,0.0896,0.2508,0.0401,0.0925,0.2131,0.0928,0.0938,0.2495,0.146,0.0927,0.3591,0.1759,0.09,0.4895,0.1793,0.0864,0.5917,0.1448,0.2462,0.6142,0.0821,0.243,0.576,0.0385,0.2414,0.4831,0.0126,0.2418,0.3704,0.012,0.2442,0.274,0.0373,0.2478,0.2394,0.0819,0.251,0.2798,0.125,0.2527,0.3703,0.1521,0.2522,0.4835,0.1519,0.2497,0.5749,0.1252,0.327,0.5743,0.0744,0.3223,0.5464,0.0365,0.317,0.4716,0.0122,0.3133,0.3773,0.0138,0.3124,0.2997,0.0369,0.3148,0.2698,0.0756,0.3197,0.3002,0.1139,0.325,0.377,0.137,0.3289,0.472,0.1379,0.3298,0.5512,0.114,-0.175,0.408,0.1,0.321,0.424,0.075,0.244,0.33,0.07,0.2421,0.3008,0.0175,0.2421,0.2398,0.0185,0.244,0.2085,0.07,0.2458,0.2402,0.1207,0.2459,0.3012,0.1231,0.355,0.3211,0.066,0.3522,0.296,0.0202,0.3522,0.2436,0.0195,0.355,0.2185,0.066,0.3579,0.2434,0.1129,0.3577,0.2954,0.1107,0.441,0.3028,0.058,0.4378,0.2862,0.0232,0.4376,0.2531,0.0219,0.441,0.2376,0.058,0.4442,0.2538,0.0927,0.4442,0.2862,0.0928,0.244,0.27,0.07,0.441,0.27,0.058,0.425,0.2983,0.062,0.4234,0.27,0.0309,0.425,0.2414,0.062,0.4266,0.27,0.0931,0.502,0.2934,0.058,0.4947,0.27,0.033,0.502,0.2467,0.058,0.5091,0.27,0.0825,0.528,0.274,0.032,0.5238,0.27,0.0278,0.528,0.2659,0.032,0.5322,0.27,0.0362,0.425,0.27,0.062,0.528,0.27,0.032,0.2396,0.435,0.0702,0.2399,0.4047,0.0177,0.2443,0.3443,0.0192,0.2483,0.3139,0.0698,0.248,0.3443,0.1207,0.2437,0.4049,0.1229,0.3522,0.4331,0.0662,0.351,0.4082,0.0198,0.3539,0.3558,0.0197,0.3578,0.3313,0.0658,0.3591,0.3556,0.1125,0.3561,0.4081,0.1122,0.4577,0.419,0.0581,0.4556,0.4024,0.0227,0.4569,0.3698,0.0231,0.4603,0.3531,0.0579,0.4624,0.3695,0.0935,0.4611,0.4026,0.0938,0.244,0.374,0.07,0.459,0.386,0.058,0.4413,0.4143,0.0621,0.4411,0.386,0.0307,0.4447,0.3574,0.0619,0.4449,0.386,0.0935,0.5076,0.4132,0.0585,0.5011,0.39,0.0338,0.5103,0.3671,0.0576,0.5171,0.39,0.0829,0.5349,0.396,0.0321,0.5307,0.392,0.0277,0.5352,0.388,0.0318,0.5393,0.392,0.0363,0.443,0.386,0.062,0.535,0.392,0.032,0.2352,0.5392,0.0703,0.2379,0.5079,0.0188,0.2465,0.4472,0.0168,0.2526,0.4182,0.0697,0.2502,0.4478,0.1218,0.2416,0.5077,0.1213,0.3493,0.545,0.0663,0.3496,0.5196,0.0207,0.3553,0.4677,0.0192,0.3608,0.442,0.0657,0.3604,0.4681,0.1119,0.3547,0.5204,0.1131,0.4565,0.535,0.0582,0.4551,0.5181,0.0235,0.4576,0.4858,0.0231,0.4615,0.4693,0.0578,0.463,0.4854,0.0936,0.4605,0.5186,0.0939,0.244,0.478,0.07,0.459,0.502,0.058,0.4388,0.5313,0.0623,0.4407,0.502,0.0306,0.4472,0.4731,0.0617,0.4452,0.502,0.0928,0.4951,0.5326,0.0591,0.4888,0.51,0.0333,0.5009,0.4876,0.0569,0.5071,0.51,0.0824,0.5237,0.5179,0.0323,0.5198,0.514,0.0278,0.5243,0.5101,0.0317,0.5282,0.514,0.0362,0.443,0.502,0.062,0.524,0.514,0.032,0.231,0.6422,0.0705,0.2359,0.6112,0.0194,0.2485,0.5525,0.0184,0.2566,0.5235,0.0695,0.2524,0.5521,0.1219,0.2395,0.6114,0.1214,0.3457,0.657,0.0666,0.3477,0.6311,0.0212,0.3568,0.5809,0.0208,0.3643,0.5547,0.0654,0.3623,0.581,0.1106,0.3532,0.6313,0.1116,0.4365,0.6502,0.0584,0.4356,0.634,0.0236,0.44,0.6019,0.023,0.4455,0.5859,0.0576,0.4466,0.6015,0.0935,0.442,0.6343,0.0935,0.244,0.582,0.07,0.441,0.618,0.058,0.4175,0.6457,0.0627,0.4223,0.618,0.0318,0.4324,0.5907,0.0613,0.4278,0.618,0.0927,0.4641,0.6527,0.0601,0.4586,0.63,0.0337,0.474,0.6071,0.0559,0.4794,0.63,0.0824,0.4945,0.64,0.0325,0.4908,0.636,0.0278,0.4955,0.632,0.0315,0.4993,0.636,0.0363,0.425,0.618,0.062,0.495,0.636,0.032,-0.0943,0.4238,1.7597,-0.1125,0.3959,1.6452,-0.0776,0.3291,1.5485,0.0078,0.2447,1.5192,0.1034,0.1728,1.5455,0.1746,0.1479,1.6402,0.1919,0.1766,1.7546,0.1572,0.243,1.8509,0.0737,0.3292,1.8893,-0.0215,0.3957,1.8498,0.0142,0.5251,1.7213,-0.0153,0.4976,1.6083,0.0084,0.4319,1.5157,0.0783,0.3496,1.476,0.1691,0.2839,1.5101,0.2426,0.2607,1.6004,0.2746,0.2849,1.7114,0.2502,0.3506,1.8027,0.1797,0.4308,1.8371,0.0904,0.4994,1.8117,0.1627,0.6153,1.6661,0.0979,0.5874,1.5926,0.0774,0.5167,1.5273,0.1037,0.4304,1.4908,0.1737,0.3603,1.5022,0.2566,0.3347,1.5547,0.3204,0.3623,1.6272,0.3412,0.4318,1.6918,0.3154,0.5173,1.7282,0.2458,0.586,1.7162,0.2818,0.6359,1.4929,0.2149,0.6112,1.4635,0.1743,0.5555,1.4365,0.1806,0.4849,1.423,0.2259,0.426,1.4261,0.298,0.4062,1.4475,0.3652,0.4286,1.4765,0.4059,0.4844,1.5035,0.4034,0.5564,1.5187,0.3551,0.6156,1.5146,0.3022,0.6201,1.3516,0.2516,0.6038,1.3243,0.2195,0.5598,1.3062,0.221,0.5045,1.3057,0.2527,0.4598,1.3216,0.3038,0.4429,1.3484,0.354,0.4607,1.3755,0.3877,0.5038,1.3944,0.3842,0.5593,1.3938,0.3547,0.6062,1.3792,0.4182,0.6136,1.2414,0.3813,0.597,1.1977,0.3556,0.5517,1.1762,0.3472,0.4975,1.1794,0.3632,0.4532,1.2119,0.396,0.4379,1.2585,0.4328,0.4528,1.3025,0.4589,0.498,1.3246,0.4672,0.5527,1.3211,0.4505,0.5962,1.2878,0.5303,0.5617,1.1779,0.505,0.5475,1.1462,0.483,0.5113,1.1329,0.4708,0.4683,1.1392,0.4746,0.4333,1.166,0.4919,0.419,1.202,0.5171,0.4317,1.2344,0.5403,0.4677,1.2497,0.5513,0.5118,1.241,0.5476,0.547,1.2141,0.5899,0.5244,1.1331,0.5702,0.5134,1.1126,0.5517,0.4815,1.1066,0.5408,0.4443,1.1141,0.5415,0.4136,1.134,0.5538,0.4004,1.1591,0.5737,0.4138,1.1786,0.5926,0.4442,1.1861,0.6029,0.4815,1.1776,0.6025,0.5123,1.158,0.04,0.286,1.7,0.572,0.463,1.146,0.0142,0.5251,1.7213,-0.0153,0.4976,1.6083,0.0144,0.5344,1.6597,0.1627,0.6153,1.6661,0.0979,0.5874,1.5926,0.1055,0.5899,1.6356,-0.0153,0.4976,1.6083,0.0084,0.4319,1.5157,-0.0016,0.4872,1.5539,0.0979,0.5874,1.5926,0.0774,0.5167,1.5273,0.0689,0.5396,1.5582,0.0904,0.4994,1.8117,0.0142,0.5251,1.7213,0.0747,0.5357,1.7605,0.2458,0.586,1.7162,0.1627,0.6153,1.6661,0.1777,0.5895,1.7064,0.1627,0.6153,1.6661,0.0979,0.5874,1.5926,0.1418,0.6207,1.606,0.2818,0.6359,1.4929,0.2149,0.6112,1.4635,0.2265,0.6239,1.5039,0.3154,0.5173,1.7282,0.2458,0.586,1.7162,0.3051,0.5646,1.696,0.4034,0.5564,1.5187,0.3551,0.6156,1.5146,0.3656,0.5827,1.5536,0.2458,0.586,1.7162,0.1627,0.6153,1.6661,0.2246,0.6181,1.6665,0.3551,0.6156,1.5146,0.2818,0.6359,1.4929,0.2998,0.6257,1.537,0.2149,0.6112,1.4635,0.1743,0.5555,1.4365,0.1885,0.5921,1.4232,0.2516,0.6038,1.3243,0.2195,0.5598,1.3062,0.2251,0.5846,1.3365,0.4034,0.5564,1.5187,0.3551,0.6156,1.5146,0.3853,0.5912,1.4991,0.3842,0.5593,1.3938,0.3547,0.6062,1.3792,0.3745,0.5858,1.41,0.3022,0.6201,1.3516,0.2516,0.6038,1.3243,0.2942,0.6261,1.3142,0.4182,0.6136,1.2414,0.3813,0.597,1.1977,0.3784,0.6108,1.2381,0.2516,0.6038,1.3243,0.2195,0.5598,1.3062,0.2504,0.5875,1.2871,0.3813,0.597,1.1977,0.3556,0.5517,1.1762,0.3435,0.5782,1.2057,0.3547,0.6062,1.3792,0.3022,0.6201,1.3516,0.3498,0.623,1.3507,0.4505,0.5962,1.2878,0.4182,0.6136,1.2414,0.4181,0.6106,1.2822,0.4182,0.6136,1.2414,0.3813,0.597,1.1977,0.4193,0.6116,1.204,0.5303,0.5617,1.1779,0.505,0.5475,1.1462,0.498,0.5673,1.1699,0.4672,0.5527,1.3211,0.4505,0.5962,1.2878,0.4814,0.5743,1.2992,0.5513,0.5118,1.241,0.5476,0.547,1.2141,0.5371,0.5395,1.2431,0.4505,0.5962,1.2878,0.4182,0.6136,1.2414,0.4558,0.607,1.2547,0.5476,0.547,1.2141,0.5303,0.5617,1.1779,0.5232,0.5671,1.208,0.561,0.4338,1.153,0.5522,0.4128,1.1213,0.5557,0.378,1.1338,0.5664,0.3775,1.1726,0.5694,0.4124,1.1834,0.6281,0.4288,1.1338,0.6144,0.4111,1.1129,0.6167,0.3819,1.1226,0.6318,0.382,1.1493,0.6391,0.4112,1.1566,0.6736,0.41,1.0885,0.658,0.3967,1.0761,0.6602,0.3757,1.0841,0.6776,0.3759,1.1019,0.6859,0.3968,1.1046,0.561,0.403,1.153,0.671,0.391,1.091,0.6713,0.4098,1.0853,0.6493,0.392,1.083,0.6667,0.374,1.0967,0.6882,0.392,1.0988,0.6795,0.3961,1.0588,0.6673,0.382,1.0653,0.6805,0.3678,1.0692,0.6929,0.382,1.0627,0.6633,0.3769,1.039,0.6606,0.373,1.0423,0.6647,0.3692,1.041,0.6674,0.373,1.0378,0.669,0.392,1.091,0.664,0.373,1.04,0.561,0.4806,1.13,0.5547,0.4584,1.099,0.557,0.4238,1.1103,0.565,0.424,1.1495,0.5676,0.4587,1.1622,0.6509,0.4749,1.1111,0.6391,0.457,1.0892,0.6411,0.4284,1.0991,0.654,0.4278,1.1267,0.66,0.457,1.1341,0.6965,0.4553,1.0656,0.6811,0.4427,1.0532,0.6832,0.4217,1.0611,0.7006,0.4219,1.0788,0.7088,0.4428,1.0816,0.561,0.449,1.13,0.694,0.437,1.068,0.6943,0.456,1.0623,0.6724,0.438,1.06,0.6897,0.4204,1.0736,0.7118,0.438,1.0761,0.7025,0.4418,1.0359,0.6899,0.428,1.0423,0.7035,0.414,1.0462,0.7159,0.428,1.0397,0.6864,0.4228,1.016,0.6837,0.419,1.0192,0.6877,0.4152,1.018,0.6904,0.419,1.0147,0.692,0.438,1.068,0.687,0.419,1.017,0.561,0.5261,1.153,0.5524,0.5045,1.1221,0.5556,0.4695,1.1334,0.5663,0.4703,1.172,0.5695,0.5044,1.1837,0.6282,0.5211,1.1338,0.6147,0.5029,1.1134,0.6168,0.4741,1.1227,0.6319,0.4738,1.1495,0.6388,0.503,1.1562,0.6736,0.502,1.0885,0.6578,0.4888,1.0759,0.6602,0.4677,1.0841,0.6777,0.4676,1.102,0.6859,0.4888,1.1046,0.561,0.495,1.153,0.671,0.483,1.091,0.6713,0.5019,1.0853,0.6499,0.484,1.0832,0.6666,0.4657,1.0968,0.6885,0.484,1.0989,0.6795,0.4883,1.0587,0.6672,0.474,1.0653,0.6805,0.4597,1.0693,0.6929,0.474,1.0627,0.6633,0.4688,1.039,0.6607,0.465,1.0422,0.6647,0.4611,1.041,0.6673,0.465,1.0378,0.669,0.484,1.091,0.664,0.465,1.04,0.5175,0.4465,1.1804,0.4928,0.4325,1.164,0.48,0.4087,1.1838,0.4979,0.4091,1.2119,0.5208,0.4324,1.2095,0.5554,0.4027,1.1573,0.5367,0.3884,1.1435,0.5281,0.3653,1.158,0.5415,0.3659,1.1802,0.5577,0.3881,1.1797,0.587,0.3743,1.1403,0.5795,0.3679,1.1315,0.5783,0.3576,1.1373,0.5849,0.3575,1.1494,0.5904,0.3679,1.1513,0.502,0.426,1.19,0.584,0.365,1.142,-0.1295,0.4344,0.9649,-0.1756,0.3779,1.1524,-0.2005,0.2103,1.2794,-0.2063,0,1.3402,-0.1817,-0.2106,1.2848,-0.1405,-0.3651,1.1548,-0.0905,-0.433,0.9751,-0.0463,-0.3672,0.7928,-0.0186,-0.2123,0.6576,-0.0142,0,0.6014,-0.0355,0.2187,0.6431,-0.0787,0.375,0.7802,-0.3785,0.3969,0.8985,-0.4343,0.3383,1.0649,-0.4716,0.1925,1.1916,-0.4784,-0.012,1.2404,-0.4514,-0.213,1.193,-0.402,-0.3583,1.0741,-0.3417,-0.4168,0.9115,-0.2871,-0.3557,0.7481,-0.248,-0.2174,0.6172,-0.2415,-0.012,0.5692,-0.2679,0.1905,0.6149,-0.318,0.334,0.736,-0.6165,0.3454,0.7916,-0.681,0.2924,0.9298,-0.732,0.1628,1.0369,-0.7473,-0.026,1.0654,-0.7352,-0.2143,1.0347,-0.6869,-0.3441,0.9269,-0.6234,-0.3936,0.7884,-0.5586,-0.3466,0.6493,-0.5106,-0.2104,0.5488,-0.4916,-0.026,0.5122,-0.5063,0.1598,0.5486,-0.5521,0.2969,0.6511,-0.8572,0.3175,0.6757,-0.9193,0.2745,0.7941,-0.971,0.1508,0.8697,-1.006,-0.006,0.902,-1.0044,-0.1651,0.8573,-0.9755,-0.2844,0.7661,-0.9221,-0.3234,0.6446,-0.8609,-0.2843,0.527,-0.8066,-0.1675,0.444,-0.7736,-0.006,0.4171,-0.7763,0.1522,0.4638,-0.8054,0.2696,0.555,-1.1011,0.3132,0.5555,-1.1487,0.2816,0.6586,-1.1965,0.1758,0.7234,-1.2335,0.04,0.7458,-1.246,-0.0971,0.7057,-1.2342,-0.1986,0.6231,-1.1998,-0.2382,0.5162,-1.1513,-0.2062,0.4111,-1.1015,-0.1018,0.3403,-1.0651,0.04,0.3228,-1.0543,0.1767,0.3669,-1.0657,0.2791,0.4487,-1.3745,0.3492,0.4578,-1.4044,0.3108,0.5471,-1.4399,0.2277,0.6142,-1.4717,0.106,0.6249,-1.493,-0.0113,0.5956,-1.4998,-0.1047,0.5278,-1.4857,-0.1381,0.4321,-1.4555,-0.0982,0.3432,-1.4203,-0.0132,0.2794,-1.3876,0.106,0.2619,-1.3667,0.2237,0.2939,-1.3608,0.3148,0.363,-1.6713,0.3791,0.4089,-1.6844,0.3578,0.4883,-1.7089,0.2798,0.5428,-1.7356,0.177,0.5598,-1.7587,0.0734,0.5389,-1.7713,-0.0031,0.4793,-1.7685,-0.0243,0.3992,-1.7544,0.0021,0.3225,-1.7311,0.0744,0.2655,-1.7045,0.177,0.2489,-1.6814,0.2803,0.2695,-1.6708,0.3497,0.3319,-1.9869,0.43,0.3867,-1.9962,0.4023,0.4533,-2.0136,0.3382,0.501,-2.0353,0.252,0.5201,-2.0561,0.1636,0.5023,-2.0697,0.099,0.4516,-2.0727,0.0757,0.3833,-2.0643,0.0993,0.3156,-2.0467,0.164,0.2666,-2.0248,0.252,0.2521,-2.0045,0.3384,0.2704,-1.9909,0.4024,0.3195,-2.2911,0.4752,0.3795,-2.2955,0.4556,0.4377,-2.3095,0.3998,0.4798,-2.3287,0.325,0.494,-2.348,0.2511,0.4789,-2.3632,0.1941,0.4387,-2.369,0.1743,0.3805,-2.3639,0.1965,0.3231,-2.3509,0.2489,0.2786,-2.3313,0.325,0.2645,-2.3119,0.3991,0.2808,-2.298,0.4511,0.3235,-2.6059,0.5353,0.39,-2.6076,0.5184,0.4378,-2.6172,0.4748,0.4763,-2.6343,0.41,0.4866,-2.6524,0.3457,0.4777,-2.6669,0.3007,0.4418,-2.674,0.285,0.394,-2.6731,0.2991,0.3451,-2.6627,0.3453,0.3079,-2.6459,0.41,0.2941,-2.6274,0.475,0.3054,-2.6135,0.5177,0.3429,-2.906,0.5987,0.4129,-2.9037,0.5847,0.4547,-2.9091,0.5429,0.4845,-2.9196,0.489,0.4964,-2.9327,0.4349,0.4879,-2.9456,0.3929,0.4604,-2.9541,0.3786,0.4191,-2.956,0.3943,0.3776,-2.9509,0.4349,0.3472,-2.9407,0.489,0.3334,-2.9273,0.542,0.3457,-2.915,0.581,0.3735,-3.2115,0.6298,0.4648,-3.2039,0.6182,0.4987,-3.2012,0.5838,0.523,-3.203,0.539,0.5332,-3.2098,0.4951,0.524,-3.2188,0.4616,0.5017,-3.2282,0.4513,0.4691,-3.2357,0.4616,0.436,-3.2391,0.4936,0.4103,-3.2368,0.539,0.4015,-3.2305,0.584,0.4086,-3.2212,0.617,0.432,-3.4659,0.6134,0.5545,-3.4544,0.6034,0.579,-3.4445,0.5774,0.5963,-3.4384,0.542,0.6024,-3.4384,0.5061,0.5943,-3.4445,0.4816,0.5744,-3.4542,0.4723,0.5495,-3.4655,0.4815,0.5253,-3.4754,0.5069,0.5081,-3.4817,0.542,0.5013,-3.4811,0.577,0.5107,-3.4756,0.603,0.5294,-3.6934,0.5423,0.6718,-3.6812,0.537,0.6895,-3.6688,0.5177,0.6986,-3.6594,0.494,0.6995,-3.6548,0.4695,0.6919,-3.6578,0.4521,0.6754,-3.6667,0.4462,0.6563,-3.6788,0.4521,0.6391,-3.6917,0.4693,0.6281,-3.701,0.494,0.6276,-3.7047,0.518,0.6368,-3.7018,0.5353,0.6528,-3.8543,0.4278,0.781,-3.845,0.4243,0.7916,-3.8343,0.4146,0.7972,-3.8254,0.401,0.7953,-3.8201,0.3876,0.7879,-3.8203,0.3779,0.776,-3.8256,0.374,0.763,-3.835,0.3777,0.7524,-3.8457,0.3875,0.747,-3.8552,0.401,0.7479,-3.8604,0.4147,0.7558,-3.8596,0.424,0.7681,-3.9743,0.2924,0.8474,-3.9701,0.2913,0.8538,-3.9642,0.2873,0.857,-3.9586,0.282,0.8566,-3.9549,0.2768,0.8524,-3.9534,0.2727,0.8459,-3.9554,0.2712,0.8385,-3.9598,0.2726,0.8321,-3.9658,0.2767,0.829,-3.9714,0.282,0.8294,-3.9752,0.2873,0.8336,-3.9764,0.2912,0.8401,-4.0313,0.1958,0.8616,-4.0305,0.1956,0.8635,-4.0292,0.1949,0.8647,-4.0279,0.194,0.8648,-4.0269,0.1931,0.864,-4.0264,0.1924,0.8624,-4.0267,0.1921,0.8603,-4.0276,0.1925,0.8585,-4.0288,0.1931,0.8574,-4.0301,0.194,0.8571,-4.031,0.1949,0.8581,-4.0315,0.1955,0.8597,-0.11,0,0.97,-4.029,0.194,0.861,-0.6165,0.3454,0.7916,-0.681,0.2924,0.9298,-0.6892,0.3279,0.8426,-0.8572,0.3175,0.6757,-0.9193,0.2745,0.7941,-0.8485,0.3037,0.7567,-0.732,0.1628,1.0369,-0.7473,-0.026,1.0654,-0.7853,0.0724,1.0329,-0.971,0.1508,0.8697,-1.006,-0.006,0.902,-0.9485,0.073,0.9168,-0.7473,-0.026,1.0654,-0.7352,-0.2143,1.0347,-0.7906,-0.1183,1.0325,-1.006,-0.006,0.902,-1.0044,-0.1651,0.8573,-0.9628,-0.0925,0.9114,-0.6869,-0.3441,0.9269,-0.6234,-0.3936,0.7884,-0.7056,-0.3684,0.8341,-0.9755,-0.2844,0.7661,-0.9221,-0.3234,0.6446,-0.9004,-0.3185,0.7314,-0.6234,-0.3936,0.7884,-0.5586,-0.3466,0.6493,-0.6407,-0.3674,0.6948,-0.9221,-0.3234,0.6446,-0.8609,-0.2843,0.527,-0.8413,-0.3187,0.6071,-0.5521,0.2969,0.6511,-0.6165,0.3454,0.7916,-0.6233,0.3314,0.7011,-0.8054,0.2696,0.555,-0.8572,0.3175,0.6757,-0.7896,0.302,0.6323,-0.9193,0.2745,0.7941,-0.971,0.1508,0.8697,-0.9846,0.2233,0.8148,-1.1487,0.2816,0.6586,-1.1965,0.1758,0.7234,-1.1353,0.2291,0.7169,-0.971,0.1508,0.8697,-1.006,-0.006,0.902,-1.0306,0.0822,0.872,-1.1965,0.1758,0.7234,-1.2335,0.04,0.7458,-1.1786,0.1032,0.7633,-1.0044,-0.1651,0.8573,-0.9755,-0.2844,0.7661,-1.0359,-0.221,0.7934,-1.246,-0.0971,0.7057,-1.2342,-0.1986,0.6231,-1.1998,-0.1637,0.691,-0.9755,-0.2844,0.7661,-0.9221,-0.3234,0.6446,-0.9966,-0.3031,0.6846,-1.2342,-0.1986,0.6231,-1.1998,-0.2382,0.5162,-1.1731,-0.2365,0.5928,-0.8054,0.2696,0.555,-0.8572,0.3175,0.6757,-0.87,0.3085,0.5944,-1.0657,0.2791,0.4487,-1.1011,0.3132,0.5555,-1.0405,0.2996,0.5204,-1.1011,0.3132,0.5555,-1.1487,0.2816,0.6586,-1.1678,0.3115,0.5919,-1.3745,0.3492,0.4578,-1.4044,0.3108,0.5471,-1.3449,0.3283,0.5209,-1.1487,0.2816,0.6586,-1.1965,0.1758,0.7234,-1.2145,0.2432,0.679,-1.4044,0.3108,0.5471,-1.4399,0.2277,0.6142,-1.3807,0.2656,0.6015,-1.2335,0.04,0.7458,-1.246,-0.0971,0.7057,-1.2852,-0.0204,0.7189,-1.4717,0.106,0.6249,-1.493,-0.0113,0.5956,-1.4433,0.0335,0.633,-1.246,-0.0971,0.7057,-1.2342,-0.1986,0.6231,-1.2862,-0.1405,0.6525,-1.493,-0.0113,0.5956,-1.4998,-0.1047,0.5278,-1.4551,-0.076,0.5809,-1.1998,-0.2382,0.5162,-1.1513,-0.2062,0.4111,-1.2261,-0.2147,0.4483,-1.4857,-0.1381,0.4321,-1.4555,-0.0982,0.3432,-1.4219,-0.1393,0.3993,-1.3745,0.3492,0.4578,-1.4044,0.3108,0.5471,-1.4354,0.3471,0.4961,-1.6713,0.3791,0.4089,-1.6844,0.3578,0.4883,-1.6291,0.3658,0.4585,-1.4399,0.2277,0.6142,-1.4717,0.106,0.6249,-1.5013,0.1817,0.6214,-1.7089,0.2798,0.5428,-1.7356,0.177,0.5598,-1.6781,0.2195,0.5664,-1.4717,0.106,0.6249,-1.493,-0.0113,0.5956,-1.5291,0.0567,0.6103,-1.7356,0.177,0.5598,-1.7587,0.0734,0.5389,-1.7039,0.1109,0.5631,-1.4998,-0.1047,0.5278,-1.4857,-0.1381,0.4321,-1.5423,-0.1159,0.4752,-1.7713,-0.0031,0.4793,-1.7685,-0.0243,0.3992,-1.7248,-0.0354,0.4466,-1.4857,-0.1381,0.4321,-1.4555,-0.0982,0.3432,-1.5209,-0.1095,0.3809,-1.7685,-0.0243,0.3992,-1.7544,0.0021,0.3225,-1.7137,-0.0327,0.3644,-1.3608,0.3148,0.363,-1.3745,0.3492,0.4578,-1.4146,0.3508,0.4015,-1.6708,0.3497,0.3319,-1.6713,0.3791,0.4089,-1.6195,0.3628,0.3764,-1.6844,0.3578,0.4883,-1.7089,0.2798,0.5428,-1.7461,0.3375,0.5171,-1.9962,0.4023,0.4533,-2.0136,0.3382,0.501,-1.953,0.3648,0.486,-1.7089,0.2798,0.5428,-1.7356,0.177,0.5598,-1.7724,0.2442,0.5581,-2.0136,0.3382,0.501,-2.0353,0.252,0.5201,-1.9741,0.2853,0.5211,-1.7587,0.0734,0.5389,-1.7713,-0.0031,0.4793,-1.8174,0.042,0.5106,-2.0561,0.1636,0.5023,-2.0697,0.099,0.4516,-2.0142,0.1122,0.4846,-1.7713,-0.0031,0.4793,-1.7685,-0.0243,0.3992,-1.8233,-0.009,0.4379,-2.0697,0.099,0.4516,-2.0727,0.0757,0.3833,-2.022,0.0668,0.4218,-1.6708,0.3497,0.3319,-1.6713,0.3791,0.4089,-1.7215,0.3829,0.3656,-1.9909,0.4024,0.3195,-1.9869,0.43,0.3867,-1.935,0.4113,0.3553,-1.9869,0.43,0.3867,-1.9962,0.4023,0.4533,-2.0387,0.4371,0.4208,-2.2911,0.4752,0.3795,-2.2955,0.4556,0.4377,-2.2421,0.4609,0.4113,-1.9962,0.4023,0.4533,-2.0136,0.3382,0.501,-2.0518,0.3913,0.483,-2.2955,0.4556,0.4377,-2.3095,0.3998,0.4798,-2.2522,0.4212,0.4642,-2.0353,0.252,0.5201,-2.0561,0.1636,0.5023,-2.0954,0.2179,0.5163,-2.3287,0.325,0.494,-2.348,0.2511,0.4789,-2.29,0.2734,0.4943,-2.0561,0.1636,0.5023,-2.0697,0.099,0.4516,-2.1137,0.1389,0.4797,-2.348,0.2511,0.4789,-2.3632,0.1941,0.4387,-2.3076,0.2043,0.4642,-2.0727,0.0757,0.3833,-2.0643,0.0993,0.3156,-2.1208,0.0933,0.3476,-2.369,0.1743,0.3805,-2.3639,0.1965,0.3231,-2.3178,0.1653,0.3506,-2.2911,0.4752,0.3795,-2.2955,0.4556,0.4377,-2.3431,0.4848,0.4113,-2.6059,0.5353,0.39,-2.6076,0.5184,0.4378,-2.5535,0.5203,0.4137,-2.3095,0.3998,0.4798,-2.3287,0.325,0.494,-2.3689,0.3794,0.4963,-2.6172,0.4748,0.4763,-2.6343,0.41,0.4866,-2.5742,0.4304,0.4861,-2.3287,0.325,0.494,-2.348,0.2511,0.4789,-2.3898,0.2995,0.4957,-2.6343,0.41,0.4866,-2.6524,0.3457,0.4777,-2.5928,0.3616,0.4866,-2.3632,0.1941,0.4387,-2.369,0.1743,0.3805,-2.4203,0.1888,0.4138,-2.6669,0.3007,0.4418,-2.674,0.285,0.394,-2.6207,0.271,0.4173,-2.369,0.1743,0.3805,-2.3639,0.1965,0.3231,-2.4212,0.1903,0.3522,-2.674,0.285,0.394,-2.6731,0.2991,0.3451,-2.6234,0.2705,0.3659,-2.298,0.4511,0.3235,-2.2911,0.4752,0.3795,-2.344,0.4856,0.3515,-2.6135,0.5177,0.3429,-2.6059,0.5353,0.39,-2.5562,0.5197,0.3632,-2.6076,0.5184,0.4378,-2.6172,0.4748,0.4763,-2.6587,0.5163,0.4654,-2.9037,0.5847,0.4547,-2.9091,0.5429,0.4845,-2.8565,0.5557,0.4698,-2.6172,0.4748,0.4763,-2.6343,0.41,0.4866,-2.6717,0.459,0.4949,-2.9091,0.5429,0.4845,-2.9196,0.489,0.4964,-2.8656,0.505,0.4926,-2.6524,0.3457,0.4777,-2.6669,0.3007,0.4418,-2.7075,0.3315,0.4674,-2.9327,0.4349,0.4879,-2.9456,0.3929,0.4604,-2.8932,0.3957,0.4741,-2.6669,0.3007,0.4418,-2.674,0.285,0.394,-2.7197,0.2966,0.4242,-2.9456,0.3929,0.4604,-2.9541,0.3786,0.4191,-2.9042,0.3665,0.437,-2.6135,0.5177,0.3429,-2.6059,0.5353,0.39,-2.6578,0.5459,0.3689,-2.915,0.581,0.3735,-2.906,0.5987,0.4129,-2.8595,0.5831,0.3879,-2.906,0.5987,0.4129,-2.9037,0.5847,0.4547,-2.9526,0.6109,0.4442,-3.2115,0.6298,0.4648,-3.2039,0.6182,0.4987,-3.1565,0.6224,0.4744,-2.9037,0.5847,0.4547,-2.9091,0.5429,0.4845,-2.9526,0.5807,0.4841,-3.2039,0.6182,0.4987,-3.2012,0.5838,0.523,-3.1523,0.5979,0.5062,-2.9196,0.489,0.4964,-2.9327,0.4349,0.4879,-2.9714,0.467,0.5098,-3.203,0.539,0.5332,-3.2098,0.4951,0.524,-3.1592,0.5065,0.5262,-2.9327,0.4349,0.4879,-2.9456,0.3929,0.4604,-2.9853,0.4136,0.489,-3.2098,0.4951,0.524,-3.2188,0.4616,0.5017,-3.1685,0.4645,0.5088,-2.9541,0.3786,0.4191,-2.956,0.3943,0.3776,-3.0036,0.3861,0.4053,-3.2282,0.4513,0.4691,-3.2357,0.4616,0.436,-3.1866,0.441,0.4429,-3.2115,0.6298,0.4648,-3.2039,0.6182,0.4987,-3.2488,0.6336,0.4983,-3.4659,0.6134,0.5545,-3.4544,0.6034,0.579,-3.4178,0.6149,0.5534,-3.2012,0.5838,0.523,-3.203,0.539,0.5332,-3.2375,0.5661,0.5534,-3.4445,0.5774,0.5963,-3.4384,0.542,0.6024,-3.4004,0.5613,0.591,-3.203,0.539,0.5332,-3.2098,0.4951,0.524,-3.2417,0.5144,0.5504,-3.4384,0.542,0.6024,-3.4384,0.5061,0.5943,-3.3986,0.5216,0.5903,-3.2188,0.4616,0.5017,-3.2282,0.4513,0.4691,-3.2607,0.4511,0.4999,-3.4445,0.4816,0.5744,-3.4542,0.4723,0.5495,-3.4116,0.4696,0.5499,-3.2282,0.4513,0.4691,-3.2357,0.4616,0.436,-3.2709,0.4478,0.4643,-3.4542,0.4723,0.5495,-3.4655,0.4815,0.5253,-3.4222,0.4696,0.5225,-3.2212,0.617,0.432,-3.2115,0.6298,0.4648,-3.2593,0.6324,0.4618,-3.4756,0.603,0.5294,-3.4659,0.6134,0.5545,-3.4285,0.6146,0.5256,-3.4544,0.6034,0.579,-3.4445,0.5774,0.5963,-3.4848,0.5915,0.6148,-3.6812,0.537,0.6895,-3.6688,0.5177,0.6986,-3.6368,0.5409,0.6788,-3.4445,0.5774,0.5963,-3.4384,0.542,0.6024,-3.474,0.5547,0.627,-3.6688,0.5177,0.6986,-3.6594,0.494,0.6995,-3.6255,0.5161,0.6859,-3.4384,0.5061,0.5943,-3.4445,0.4816,0.5744,-3.4725,0.4791,0.6068,-3.6548,0.4695,0.6919,-3.6578,0.4521,0.6754,-3.6189,0.4632,0.669,-3.4445,0.4816,0.5744,-3.4542,0.4723,0.5495,-3.4824,0.4629,0.5803,-3.6578,0.4521,0.6754,-3.6667,0.4462,0.6563,-3.6258,0.45,0.6489,-3.4756,0.603,0.5294,-3.4659,0.6134,0.5545,-3.5109,0.6058,0.5611,-3.7018,0.5353,0.6528,-3.6934,0.5423,0.6718,-3.6608,0.5542,0.6418,-3.6934,0.5423,0.6718,-3.6812,0.537,0.6895,-3.7166,0.53,0.7023,-3.8543,0.4278,0.781,-3.845,0.4243,0.7916,-3.8234,0.4485,0.7702,-3.6812,0.537,0.6895,-3.6688,0.5177,0.6986,-3.7018,0.5159,0.7173,-3.845,0.4243,0.7916,-3.8343,0.4146,0.7972,-3.8119,0.4402,0.7805,-3.6594,0.494,0.6995,-3.6548,0.4695,0.6919,-3.6775,0.4638,0.7208,-3.8254,0.401,0.7953,-3.8201,0.3876,0.7879,-3.7928,0.4078,0.7786,-3.6548,0.4695,0.6919,-3.6578,0.4521,0.6754,-3.6777,0.4407,0.704,-3.8201,0.3876,0.7879,-3.8203,0.3779,0.776,-3.7905,0.393,0.7671,-3.8543,0.4278,0.781,-3.845,0.4243,0.7916,-3.8742,0.4122,0.8024,-3.9743,0.2924,0.8474,-3.9701,0.2913,0.8538,-3.9533,0.3173,0.8418,-3.8343,0.4146,0.7972,-3.8254,0.401,0.7953,-3.8473,0.3903,0.8186,-3.9642,0.2873,0.857,-3.9586,0.282,0.8566,-3.9382,0.3061,0.8503,-3.8254,0.401,0.7953,-3.8201,0.3876,0.7879,-3.8397,0.3732,0.8085,-3.9586,0.282,0.8566,-3.9549,0.2768,0.8524,-3.9319,0.2976,0.847,-3.8203,0.3779,0.776,-3.8256,0.374,0.763,-3.8361,0.3475,0.7805,-3.9534,0.2727,0.8459,-3.9554,0.2712,0.8385,-3.93,0.2862,0.8298,-3.8596,0.424,0.7681,-3.8543,0.4278,0.781,-3.8842,0.4131,0.787,-3.9764,0.2912,0.8401,-3.9743,0.2924,0.8474,-3.9581,0.3173,0.8325,0.393,0.0021,2.1048,0.3712,0.0011,2.1376,0.3725,-0.0024,2.1509,0.3229,-0.0004,2.2031,0.3419,0.0025,2.2078,0.3767,-0.0002,2.1923,0.3597,-0.0024,2.237,0.4142,0.0008,2.2002,0.4454,0.0022,2.1461,0.4662,-0.0014,2.1043,0.4062,0.014,2.1404,0.4026,-0.0128,2.1442,0.2339,0.0034,1.994,0.2022,-0.002,2.044,0.1996,-0.0029,2.0644,0.1345,0.0027,2.1334,0.1525,0.0022,2.1545,0.2056,-0.0033,2.134,0.1938,-0.0014,2.1768,0.2563,0.0037,2.1543,0.3163,0.0004,2.0571,0.3442,-0.0038,1.9933,0.2539,0.0213,2.0484,0.2483,-0.0196,2.0542,0.0627,0.0009,1.8891,0.0212,-0.0061,1.9372,0.0129,0.0007,1.9702,-0.053,0.0059,2.0272,0.0088,-0.0022,2.003,-0.1027,-0.0053,2.1243,0.0092,0.0036,2.0363,-0.0878,0.0044,2.1986,0.0344,-0.0048,2.0871,-0.0051,-0.0032,2.1982,0.0642,0.0056,2.1159,0.1216,0.0018,2.1202,0.1323,-0.006,2.0571,0.1821,-0.0002,2.092,0.1941,0.0061,1.9913,0.2347,-0.0014,1.9443,0.2548,-0.0057,1.8879,0.099,0.0345,1.9772,0.09,-0.0317,1.9866,0.0744,-0.1506,1.8149,0.0483,-0.172,1.8597,0.0426,-0.1766,1.8779,-0.0106,-0.1925,1.9323,-0.0022,-0.2085,1.9668,0.0484,-0.2015,1.9385,0.0419,-0.2104,1.9737,0.089,-0.2054,1.9666,0.1493,-0.1749,1.8714,0.175,-0.1549,1.8142,0.0929,-0.1513,1.8636,0.0879,-0.1898,1.8688,0.0744,0.1498,1.8158,0.0573,0.1671,1.8547,0.0513,0.1759,1.8705,0.0023,0.1887,1.9152,0.0072,0.2055,1.9658,0.0602,0.1876,1.906,0.0415,0.2136,1.9741,0.0934,0.1984,1.9449,0.1396,0.1691,1.8649,0.1695,0.155,1.8152,0.0942,0.1849,1.8581,0.0898,0.1548,1.8626,-0.1323,-0.0069,1.7608,-0.1833,-0.005,1.8325,-0.1989,0.0082,1.8815,-0.3005,0.0029,1.9614,-0.1984,-0.0089,1.9305,-0.3631,-0.0006,2.0784,-0.2095,0.0091,1.996,-0.3473,-0.0017,2.2209,-0.1644,-0.0086,2.0361,-0.241,0.004,2.2689,-0.1172,0.0076,2.0729,-0.0406,-0.0059,2.1154,-0.0234,-0.0061,2.0208,0.0585,0.0075,2.0358,0.0777,0.0042,1.913,0.1258,-0.0086,1.843,0.1614,-0.0019,1.759,-0.0713,0.0515,1.892,-0.0848,-0.0473,1.906,-0.1069,-0.1781,1.688,-0.1412,-0.1969,1.7329,-0.1516,-0.1998,1.7635,-0.2131,-0.2181,1.8132,-0.1527,-0.2196,1.7942,-0.2575,-0.2548,1.8952,-0.1559,-0.2227,1.8299,-0.2485,-0.2822,1.9795,-0.1299,-0.2461,1.8634,-0.1761,-0.2888,1.9948,-0.1033,-0.2451,1.891,-0.0506,-0.2574,1.9045,-0.0427,-0.2406,1.8499,0.0085,-0.2384,1.866,0.0204,-0.2064,1.7833,0.0535,-0.1988,1.7394,0.0759,-0.1784,1.6868,-0.0711,-0.1737,1.7701,-0.0795,-0.2388,1.7789,-0.0965,0.1729,1.6893,-0.131,0.2051,1.7561,-0.1335,0.2129,1.7832,-0.2329,0.2409,1.8777,-0.2062,0.2653,1.9327,-0.1197,0.2379,1.8428,-0.1672,0.2832,1.9802,-0.0515,0.2453,1.8897,0.0114,0.2089,1.7735,0.0651,0.1802,1.6884,-0.0641,0.2314,1.7619,-0.0716,0.1797,1.7697,-0.3408,-0.012,1.6406,-0.413,0.005,1.739,-0.4209,0.0107,1.8062,-0.5886,-0.0078,1.9362,-0.4227,-0.0087,1.8734,-0.6428,0.01,2.048,-0.465,0.0061,1.9952,-0.601,-0.0116,2.2221,-0.3979,-0.0031,2.0304,-0.4949,0.0124,2.3648,-0.2994,-0.0001,2.0304,-0.243,-0.0124,2.1773,-0.1717,0.0033,1.9808,-0.0828,0.0115,2.0111,-0.0466,-0.0063,1.8494,0.0176,-0.0099,1.7534,0.0562,0.0088,1.6382,-0.2551,0.0706,1.8206,-0.2735,-0.0648,1.8398,-0.3816,-0.0007,1.8597,-0.3552,-0.0501,1.8719,-0.3772,-0.0502,1.8308,-0.5187,-0.0719,1.9332,-0.5058,-0.1007,1.9427,-0.5196,-0.1008,1.917,-0.6582,-0.1085,2.0079,-0.6571,-0.1114,2.0092,-0.6587,-0.1114,2.0063,-0.3713,-0.0336,1.8542,-0.658,-0.1104,2.0078,-0.3468,0.0662,1.9619,-0.3486,0.0172,1.9922,-0.3761,0.0172,1.9542,-0.4721,0.1101,2.0529,-0.4695,0.0816,2.0691,-0.4866,0.0817,2.0455,-0.5948,0.1123,2.142,-0.5941,0.1095,2.1436,-0.5961,0.1095,2.1409,-0.3571,0.0336,1.9694,-0.595,0.1104,2.1422,-0.1866,-0.0038,1.9298,-0.1713,-0.0485,1.8967,-0.2165,-0.0485,1.9089,-0.1655,-0.0729,2.008,-0.1545,-0.1002,1.9932,-0.1826,-0.1003,2.0007,-0.1434,-0.1085,2.0898,-0.142,-0.1114,2.0888,-0.1452,-0.1113,2.0896,-0.1914,-0.0336,1.9118,-0.1435,-0.1104,2.0894,-0.2741,-0.2063,1.5743,-0.3076,-0.2177,1.6216,-0.3151,-0.2238,1.6538,-0.3901,-0.2525,1.7111,-0.3151,-0.2472,1.6861,-0.4229,-0.2708,1.7732,-0.3309,-0.2564,1.7388,-0.4089,-0.312,1.8647,-0.2994,-0.2714,1.7568,-0.3511,-0.3231,1.9203,-0.2596,-0.2696,1.7677,-0.2229,-0.2975,1.8215,-0.1986,-0.2633,1.7423,-0.1499,-0.2597,1.7511,-0.1339,-0.2382,1.6745,-0.1034,-0.2261,1.6285,-0.0814,-0.1976,1.5732,-0.2336,-0.1984,1.6607,-0.2426,-0.2668,1.6699,-0.2909,0.2013,1.5705,-0.3544,0.2287,1.6321,-0.3441,0.233,1.6741,-0.4684,0.2703,1.7797,-0.3572,0.2586,1.7162,-0.4935,0.3068,1.85,-0.3897,0.2752,1.7955,-0.4418,0.3161,1.8945,-0.355,0.3112,1.8533,-0.3842,0.3497,1.9761,-0.2694,0.2836,1.8205,-0.2623,0.3343,1.9329,-0.1783,0.2747,1.7552,-0.1541,0.2942,1.8367,-0.1238,0.2406,1.7012,-0.0662,0.2299,1.6411,-0.0584,0.2037,1.569,-0.2468,0.2848,1.6831,-0.2584,0.2045,1.6952,-0.5379,-0.0039,1.5283,-0.6385,0.0139,1.639,-0.6263,0.0003,1.7146,-0.8439,-0.014,1.8932,-0.6412,0.0032,1.7902,-0.884,0.0131,2.0026,-0.7036,-0.0066,1.9414,-0.8028,-0.0114,2.1235,-0.6334,0.0096,2.0118,-0.7054,0.0089,2.3023,-0.4862,-0.0119,1.96,-0.468,-0.0059,2.1773,-0.3319,0.0134,1.8757,-0.2721,0.0024,1.9788,-0.2213,-0.014,1.7632,-0.132,0.0012,1.6552,-0.1101,0.0137,1.5256,-0.4496,0.0794,1.7308,-0.4703,-0.0729,1.7524,-0.5919,-0.0006,1.7748,-0.5622,-0.0564,1.7886,-0.5869,-0.0564,1.7424,-0.7461,-0.0809,1.8574,-0.7317,-0.1133,1.8681,-0.7471,-0.1134,1.8393,-0.9031,-0.1221,1.9415,-0.9018,-0.1253,1.943,-0.9036,-0.1253,1.9397,-0.5803,-0.0378,1.7686,-0.9028,-0.1242,1.9414,-0.5527,0.0746,1.8897,-0.5549,0.0196,1.9234,-0.5856,0.0194,1.8812,-0.6937,0.1239,1.9921,-0.6907,0.0918,2.0104,-0.7101,0.0918,1.9837,-0.8318,0.1263,2.0924,-0.831,0.1231,2.0942,-0.8332,0.1231,2.0912,-0.5644,0.0378,1.8982,-0.832,0.1242,2.0926,-0.3725,-0.0044,1.8536,-0.3555,-0.0544,1.8166,-0.4062,-0.0546,1.8301,-0.3488,-0.0823,1.9415,-0.3363,-0.1128,1.9249,-0.368,-0.1129,1.9334,-0.3239,-0.1221,2.0336,-0.3223,-0.1253,2.0325,-0.3259,-0.1253,2.0335,-0.378,-0.0378,1.8334,-0.3241,-0.1242,2.0332,-0.48,-0.2288,1.4616,-0.5314,-0.24,1.5228,-0.5294,-0.2588,1.5646,-0.6456,-0.3035,1.6567,-0.5349,-0.2788,1.6064,-0.671,-0.3107,1.7171,-0.5688,-0.3089,1.6892,-0.6341,-0.3574,1.8017,-0.5284,-0.3162,1.7182,-0.579,-0.3803,1.9027,-0.4533,-0.3161,1.6986,-0.4369,-0.3598,1.8132,-0.3705,-0.292,1.6615,-0.3293,-0.3084,1.7012,-0.3019,-0.279,1.5915,-0.2566,-0.2523,1.5317,-0.239,-0.2157,1.4601,-0.43,-0.2215,1.5736,-0.4416,-0.3101,1.5855,-0.4568,0.2313,1.4637,-0.5159,0.2452,1.5169,-0.5094,0.2511,1.5532,-0.6069,0.2911,1.6407,-0.523,0.2777,1.5895,-0.643,0.3198,1.7278,-0.5378,0.2847,1.6415,-0.6012,0.3376,1.7578,-0.5131,0.3218,1.7132,-0.5321,0.338,1.7842,-0.4502,0.3095,1.702,-0.4259,0.3396,1.7574,-0.3677,0.2856,1.6233,-0.3438,0.3083,1.7077,-0.3209,0.2663,1.5765,-0.2651,0.254,1.5247,-0.2581,0.2226,1.4625,-0.4225,0.2988,1.5609,-0.4326,0.2295,1.5713,-0.7051,0.0097,1.3717,-0.8307,0.0098,1.4885,-0.8096,-0.0123,1.5683,-1.0387,-0.0067,1.7697,-0.8374,0.014,1.6481,-1.0947,0.0031,1.9241,-0.888,-0.0148,1.786,-0.9939,0.0008,1.9915,-0.8262,0.0146,1.9188,-0.8692,-0.0045,2.1099,-0.6691,-0.0134,1.865,-0.6438,0.008,2.0484,-0.4929,0.0114,1.7177,-0.448,-0.0109,1.8936,-0.3946,-0.0086,1.6196,-0.2789,0.0131,1.5056,-0.2681,0.0052,1.3688,-0.6235,0.0838,1.5854,-0.6454,-0.077,1.6082,-0.7739,-0.0006,1.6319,-0.7425,-0.0594,1.6463,-0.7686,-0.0596,1.5975,-0.9365,-0.0857,1.719,-0.9212,-0.1198,1.7306,-0.9376,-0.1197,1.7,-1.1022,-0.1288,1.8078,-1.101,-0.1322,1.8094,-1.1028,-0.1322,1.8059,-0.7616,-0.0399,1.6253,-1.102,-0.1311,1.8077,-0.7325,0.0784,1.7532,-0.7346,0.0205,1.789,-0.767,0.0206,1.7443,-0.8812,0.1307,1.8613,-0.8782,0.0969,1.8805,-0.8984,0.0971,1.8526,-1.027,0.1334,1.9671,-1.0262,0.13,1.969,-1.0285,0.13,1.9658,-0.7447,0.0399,1.7621,-1.0272,0.1311,1.9673,-0.5422,-0.0048,1.7149,-0.5243,-0.0574,1.676,-0.5777,-0.0576,1.6902,-0.5172,-0.0867,1.8079,-0.5041,-0.119,1.7904,-0.5372,-0.119,1.7993,-0.4909,-0.1289,1.905,-0.4892,-0.1322,1.9039,-0.493,-0.1322,1.9049,-0.548,-0.0399,1.6937,-0.4911,-0.1311,1.9046,-0.6685,-0.2198,1.3034,-0.7439,-0.2414,1.3765,-0.7317,-0.2733,1.4265,-0.8793,-0.3217,1.5518,-0.7472,-0.2799,1.4764,-0.9091,-0.3403,1.6354,-0.7858,-0.3298,1.5706,-0.8477,-0.3683,1.6882,-0.7447,-0.338,1.6393,-0.7792,-0.4001,1.785,-0.6429,-0.3419,1.6003,-0.6346,-0.3805,1.7338,-0.5348,-0.295,1.5227,-0.5061,-0.3436,1.6195,-0.47,-0.288,1.4586,-0.4016,-0.2479,1.3872,-0.3924,-0.2157,1.3016,-0.6161,-0.2198,1.4372,-0.6299,-0.3257,1.4515,-0.6432,0.2296,1.3057,-0.7082,0.2412,1.3703,-0.7121,0.2594,1.4144,-0.8103,0.3039,1.5028,-0.7237,0.2826,1.4585,-0.8736,0.3367,1.6332,-0.7262,0.2968,1.5047,-0.8416,0.3781,1.7013,-0.6966,0.3272,1.5903,-0.7346,0.3606,1.6968,-0.6452,0.341,1.6129,-0.5817,0.3499,1.6286,-0.5478,0.2964,1.5172,-0.4967,0.3251,1.5947,-0.476,0.2811,1.4428,-0.4127,0.2546,1.3797,-0.3934,0.2152,1.3041,-0.5998,0.3137,1.4239,-0.6121,0.2294,1.4365,-0.7479,0.0131,1.194,-0.8608,-0.0036,1.2985,-0.8541,-0.0122,1.3699,-1.031,0.0067,1.5319,-0.8782,0.0104,1.4413,-1.1142,-0.0094,1.7233,-0.8947,-0.008,1.5303,-1.0416,0.0115,1.7961,-0.8464,0.0051,1.6766,-0.8882,-0.0128,1.8168,-0.7386,-0.0018,1.6782,-0.6674,0.0133,1.7488,-0.5783,-0.0017,1.5169,-0.5176,-0.0128,1.6741,-0.4796,0.005,1.4158,-0.3714,0.0115,1.3138,-0.3533,-0.008,1.1914,-0.6787,0.075,1.3852,-0.6983,-0.0688,1.4056,-0.8132,-0.0005,1.4268,-0.785,-0.0534,1.4399,-0.8084,-0.0531,1.3964,-0.9588,-0.0764,1.5048,-0.9452,-0.107,1.5149,-0.9597,-0.1071,1.4877,-1.107,-0.1153,1.5842,-1.1059,-0.1183,1.5856,-1.1075,-0.1183,1.5825,-0.8022,-0.0357,1.4209,-1.1068,-0.1173,1.5841,-0.7761,0.0706,1.5353,-0.778,0.0182,1.5675,-0.8073,0.0182,1.5272,-0.9092,0.1173,1.632,-0.9066,0.0868,1.6491,-0.9248,0.0867,1.6241,-1.0397,0.1193,1.7268,-1.039,0.1163,1.7284,-1.0411,0.1163,1.7255,-0.7871,0.0357,1.5433,-1.0399,0.1173,1.7269,-0.6059,-0.004,1.5012,-0.5896,-0.0516,1.466,-0.6374,-0.0514,1.479,-0.5836,-0.0778,1.5842,-0.5719,-0.1065,1.5686,-0.6017,-0.1066,1.5766,-0.5601,-0.1153,1.6712,-0.5585,-0.1183,1.6701,-0.5619,-0.1183,1.6711,-0.6111,-0.0357,1.4821,-0.5602,-0.1173,1.6708,-0.6887,-0.2189,1.1285,-0.7445,-0.2428,1.1787,-0.7383,-0.2626,1.213,-0.8304,-0.286,1.2957,-0.7512,-0.2628,1.2473,-0.8645,-0.3197,1.3779,-0.7652,-0.2927,1.2965,-0.825,-0.3239,1.4062,-0.7418,-0.3076,1.3641,-0.7598,-0.342,1.4312,-0.6824,-0.3115,1.3536,-0.6594,-0.3218,1.4059,-0.6045,-0.2791,1.2792,-0.582,-0.3165,1.3589,-0.5603,-0.2645,1.235,-0.5076,-0.24,1.1861,-0.501,-0.2261,1.1273,-0.6563,-0.223,1.2203,-0.6658,-0.2957,1.2301,-0.7318,0.2221,1.1244,-0.7848,0.2398,1.1899,-0.7989,0.2677,1.2346,-0.8878,0.2987,1.3086,-0.8024,0.2755,1.2793,-0.9554,0.3328,1.4351,-0.804,0.3053,1.3273,-0.9403,0.3845,1.549,-0.7682,0.3124,1.3856,-0.8305,0.3822,1.5586,-0.73,0.3437,1.427,-0.6511,0.3392,1.4377,-0.6394,0.3015,1.3575,-0.5673,0.3246,1.3913,-0.5502,0.2825,1.2633,-0.4985,0.247,1.1995,-0.4676,0.2164,1.1228,-0.6814,0.3147,1.2442,-0.6938,0.2294,1.2569,-0.8289,0.0045,1.0529,-0.908,-0.0104,1.139,-0.9192,-0.0018,1.1978,-1.0405,0.0109,1.3055,-0.9296,-0.001,1.2566,-1.1283,-0.0106,1.4818,-0.9289,0.0037,1.3153,-1.0954,0.0097,1.5974,-0.8861,-0.0063,1.4172,-0.9478,-0.0081,1.5902,-0.8279,0.0083,1.4621,-0.7305,0.0059,1.4708,-0.7031,-0.0099,1.346,-0.6216,-0.0034,1.4257,-0.5988,0.0107,1.2356,-0.5214,0.0006,1.1516,-0.4899,-0.0109,1.0508,-0.7666,0.0617,1.2104,-0.7827,-0.0567,1.2272,-0.8773,-0.0005,1.2446,-0.8542,-0.0438,1.2553,-0.8734,-0.0438,1.2195,-0.9972,-0.0631,1.3089,-0.9859,-0.0882,1.3173,-0.998,-0.0881,1.2949,-1.1193,-0.0949,1.3743,-1.1183,-0.0974,1.3754,-1.1197,-0.0974,1.3729,-0.8683,-0.0294,1.2398,-1.1191,-0.0966,1.3742,-0.8467,0.0582,1.334,-0.8484,0.0152,1.3603,-0.8724,0.0151,1.3274,-0.9565,0.0963,1.4137,-0.9542,0.0715,1.4277,-0.9691,0.0715,1.4072,-1.0638,0.0983,1.4917,-1.0633,0.0958,1.493,-1.065,0.0958,1.4907,-0.8559,0.0294,1.3406,-1.064,0.0966,1.4918,-0.7067,-0.0036,1.3058,-0.6933,-0.0424,1.277,-0.7326,-0.0423,1.2877,-0.6882,-0.0641,1.3742,-0.6784,-0.0878,1.3613,-0.7032,-0.0878,1.368,-0.6689,-0.095,1.4459,-0.6676,-0.0974,1.445,-0.6704,-0.0974,1.4458,-0.7109,-0.0294,1.2902,-0.669,-0.0966,1.4456,-0.7992,-0.2208,0.9832,-0.8471,-0.2475,1.0308,-0.85,-0.2582,1.0634,-0.9223,-0.2735,1.1285,-0.8586,-0.2651,1.0959,-0.9689,-0.3205,1.2246,-0.8603,-0.2798,1.1299,-0.9454,-0.3271,1.2747,-0.8385,-0.3041,1.1929,-0.8665,-0.3376,1.2715,-0.8007,-0.3063,1.2096,-0.7539,-0.3083,1.2212,-0.7289,-0.2869,1.1391,-0.6913,-0.308,1.1962,-0.676,-0.2576,1.0843,-0.6293,-0.2428,1.0378,-0.6152,-0.2306,0.9821,-0.7672,-0.2234,1.0703,-0.7763,-0.2923,1.0796,-0.7947,0.2211,0.9849,-0.8251,0.2502,1.0545,-0.8373,0.2673,1.0827,-0.9209,0.2903,1.1589,-0.916,0.3199,1.2531,-0.8219,0.2881,1.1495,-0.8492,0.3325,1.2597,-0.7647,0.3107,1.2211,-0.6773,0.2541,1.0726,-0.6257,0.2292,0.9839,-0.7597,0.2835,1.0605,-0.7675,0.2296,1.0686,-1.0568,-0.003,0.8568,-1.1222,-0.0122,0.9302,-1.1301,-0.0025,0.9803,-1.231,0.0131,1.0725,-1.1377,0.001,1.0304,-1.3012,0.0022,1.2227,-1.1356,0.0073,1.0804,-1.2698,0.0245,1.3204,-1.0966,0.0034,1.1678,-1.1443,0.0089,1.3141,-1.0455,0.0175,1.2057,-0.9626,0.016,1.2134,-0.942,-0.0029,1.1062,-0.8708,0.0059,1.1751,-0.8562,0.0099,1.0125,-0.7921,-0.0021,0.9409,-0.7681,-0.0164,0.855,-0.9998,0.0524,0.991,-1.0131,-0.0479,1.0054,-1.0655,-0.195,0.8037,-1.1031,-0.2227,0.8629,-1.1062,-0.2325,0.887,-1.1833,-0.2552,0.9688,-1.1619,-0.2649,0.9939,-1.0991,-0.2626,0.9695,-1.1131,-0.2786,1.0203,-1.0389,-0.2631,0.9936,-0.9678,-0.2255,0.8784,-0.9348,-0.2032,0.8028,-1.0418,-0.197,0.8681,-1.0485,-0.2479,0.875,-1.0723,0.1836,0.8037,-1.0981,0.2059,0.8629,-1.1092,0.221,0.887,-1.1768,0.2411,0.9498,-1.1741,0.2642,1.0302,-1.0962,0.2387,0.9481,-1.1132,0.273,1.0302,-1.0481,0.2601,1.0089,-0.971,0.2097,0.8784,-0.9298,0.1887,0.8028,-1.0424,0.2355,0.8681,-1.049,0.1895,0.875,-1.3164,0.0352,0.7027,-1.3668,0.0352,0.7722,-1.3808,0.0507,0.8197,-1.473,0.0546,0.8966,-1.3808,0.04,0.8671,-1.5366,0.0511,1.0234,-1.3835,0.0584,0.9225,-1.5175,0.0635,1.1539,-1.3411,0.0439,0.9742,-1.4046,0.0633,1.1776,-1.2983,0.0635,1.017,-1.2158,0.0532,1.0379,-1.2069,0.0436,0.9533,-1.1268,0.0576,0.9783,-1.1135,0.0532,0.8502,-1.0649,0.0366,0.7824,-1.0335,0.0339,0.701,-1.2558,0.0953,0.8298,-1.2684,0.0003,0.8434,-1.592,0.097,0.5824,-1.6357,0.1077,0.648,-1.6453,0.119,0.6928,-1.7443,0.1131,0.7708,-1.6433,0.1049,0.7376,-1.7884,0.1225,0.8603,-1.6605,0.1235,0.8086,-1.7654,0.1202,0.9891,-1.616,0.1121,0.8347,-1.6795,0.1358,1.0611,-1.5625,0.1226,0.8535,-1.5052,0.1143,0.9221,-1.4791,0.1149,0.8169,-1.4094,0.1257,0.8282,-1.3921,0.1119,0.7216,-1.3523,0.1007,0.6576,-1.3241,0.1074,0.5808,-1.5311,0.1582,0.7024,-1.543,0.0686,0.7152,-1.6022,-0.0434,0.5462,-1.6252,-0.0617,0.5992,-1.6351,-0.0636,0.6207,-1.6955,-0.0862,0.6768,-1.6931,-0.1172,0.7487,-1.6235,-0.0871,0.6753,-1.6387,-0.1093,0.7486,-1.5805,-0.1072,0.7296,-1.5116,-0.0683,0.613,-1.4748,-0.0384,0.5454,-1.5754,-0.0386,0.6038,-1.5813,-0.0841,0.6099,-1.604,0.2513,0.5462,-1.6333,0.2754,0.5992,-1.6329,0.2793,0.6207,-1.7145,0.3041,0.7009,-1.6876,0.3201,0.7318,-1.6226,0.3011,0.6711,-1.6607,0.3339,0.7778,-1.5648,0.3046,0.7001,-1.5188,0.2792,0.613,-1.4779,0.2547,0.5454,-1.5789,0.2957,0.6038,-1.5848,0.2546,0.6099,-1.8738,0.1701,0.5162,-1.9208,0.185,0.5778,-1.9195,0.1859,0.6199,-2.0295,0.1789,0.7087,-1.9219,0.1807,0.6619,-2.055,0.1965,0.7714,-1.951,0.1884,0.7435,-2.0181,0.1858,0.8652,-1.9087,0.19,0.7692,-1.9562,0.2061,0.9647,-1.838,0.185,0.7554,-1.8118,0.1869,0.8647,-1.7573,0.1913,0.7214,-1.7099,0.1935,0.7534,-1.6878,0.1765,0.6469,-1.6465,0.1759,0.5868,-1.6293,0.1833,0.5147,-1.818,0.226,0.6289,-1.8292,0.1419,0.6409,-2.1746,0.2514,0.4803,-2.2285,0.2613,0.5378,-2.2187,0.2541,0.577,-2.3307,0.2542,0.6733,-2.2275,0.2617,0.6163,-2.3498,0.2696,0.7333,-2.2569,0.2567,0.6933,-2.3022,0.262,0.7845,-2.2208,0.2705,0.7383,-2.2481,0.2735,0.8708,-2.1426,0.2556,0.7081,-2.1322,0.2672,0.8193,-2.0619,0.2673,0.6561,-2.0335,0.2624,0.7215,-2.0101,0.2503,0.6022,-1.9619,0.2573,0.5462,-1.9554,0.2575,0.4789,-2.1274,0.2977,0.5854,-2.1378,0.2192,0.5966,-2.1941,0.1439,0.4559,-2.2197,0.1316,0.5023,-2.2194,0.1215,0.5212,-2.2909,0.0926,0.5915,-2.2673,0.0871,0.6186,-2.2104,0.1087,0.5654,-2.2437,0.0701,0.6589,-2.1597,0.0935,0.5908,-2.1194,0.1262,0.5144,-2.0835,0.1473,0.4552,-2.1721,0.1465,0.5064,-2.1772,0.1066,0.5118,-2.1915,0.3626,0.4559,-2.2219,0.3749,0.5023,-2.2228,0.3794,0.5212,-2.2863,0.4088,0.5888,-2.266,0.4146,0.6024,-2.2174,0.4032,0.5852,-2.2317,0.4196,0.6298,-2.1681,0.4142,0.6003,-2.1158,0.3816,0.5144,-2.0894,0.3555,0.4552,-2.1732,0.3971,0.5064,-2.1784,0.3611,0.5118,-2.4594,0.3296,0.46,-2.5159,0.3303,0.5133,-2.5058,0.3225,0.5497,-2.6054,0.3316,0.6408,-2.5178,0.3373,0.5861,-2.6317,0.3372,0.7167,-2.5364,0.3268,0.6456,-2.5854,0.3402,0.7457,-2.5073,0.3431,0.7107,-2.5233,0.3375,0.7905,-2.4385,0.3303,0.6897,-2.421,0.3442,0.7647,-2.3596,0.3364,0.6179,-2.3359,0.3306,0.701,-2.3161,0.3272,0.5731,-2.2636,0.3338,0.5211,-2.2605,0.3253,0.4587,-2.42,0.3674,0.5575,-2.4297,0.2946,0.5679,-2.7591,0.4154,0.4584,-2.81,0.4095,0.5074,-2.8068,0.408,0.5408,-2.8858,0.4209,0.6153,-2.8167,0.4196,0.5743,-2.9236,0.4169,0.7071,-2.822,0.4139,0.6146,-2.8899,0.4293,0.7436,-2.7973,0.4224,0.6832,-2.816,0.4178,0.7502,-2.7487,0.4206,0.6868,-2.7118,0.4284,0.7157,-2.676,0.4156,0.6111,-2.6437,0.4147,0.6829,-2.6301,0.4174,0.5624,-2.5812,0.4172,0.5146,-2.5736,0.4051,0.4572,-2.7239,0.449,0.548,-2.7327,0.382,0.5576,-2.7926,0.3347,0.442,-2.8184,0.3167,0.4815,-2.8192,0.309,0.4976,-2.8734,0.2925,0.5552,-2.856,0.2892,0.5668,-2.8146,0.29,0.5521,-2.8268,0.2766,0.5902,-2.7726,0.29,0.565,-2.7281,0.3149,0.4919,-2.7055,0.3291,0.4414,-2.777,0.3331,0.485,-2.7814,0.2991,0.4895,-2.7988,0.4866,0.442,-2.8167,0.5002,0.4815,-2.8242,0.5105,0.4976,-2.8682,0.5249,0.5391,-2.8669,0.5392,0.5909,-2.816,0.523,0.5412,-2.8247,0.5441,0.589,-2.7841,0.5383,0.5803,-2.7309,0.5032,0.4919,-2.7048,0.4885,0.4414,-2.7793,0.5206,0.485,-2.7837,0.4899,0.4895,-3.049,0.4907,0.4713,-3.0886,0.4852,0.5159,-3.0935,0.4912,0.5463,-3.1546,0.5006,0.602,-3.098,0.4931,0.5767,-3.1973,0.494,0.6933,-3.0967,0.4971,0.6071,-3.1785,0.5075,0.7531,-3.073,0.4946,0.6598,-3.1022,0.4981,0.7494,-3.0421,0.5033,0.6831,-2.9916,0.5023,0.6876,-2.9794,0.4909,0.623,-2.9359,0.4963,0.6643,-2.9271,0.4987,0.5658,-2.8883,0.4913,0.5224,-2.8736,0.4827,0.4702,-3.0143,0.5244,0.5528,-3.0224,0.4636,0.5615,-3.3331,0.5361,0.512,-3.3621,0.5377,0.5793,-3.3741,0.5466,0.6066,-3.4464,0.55,0.6774,-3.4414,0.5468,0.7635,-3.3582,0.5448,0.6826,-3.3693,0.5557,0.7599,-3.3019,0.5512,0.7477,-3.2152,0.5376,0.5969,-3.1742,0.5388,0.5111,-3.2982,0.5708,0.5852,-3.3055,0.5162,0.593,-3.5625,0.5371,0.5868,-3.586,0.5442,0.6461,-3.5945,0.5502,0.6702,-3.6655,0.5482,0.7373,-3.656,0.5487,0.8156,-3.579,0.5504,0.725,-3.6018,0.5572,0.826,-3.5265,0.5485,0.785,-3.4599,0.5423,0.6616,-3.4177,0.5452,0.586,-3.5298,0.57,0.6513,-3.5362,0.5219,0.6582,-3.7748,0.4907,0.6903,-3.7979,0.499,0.7412,-3.8002,0.4994,0.7619,-3.8713,0.4972,0.8314,-3.8516,0.5017,0.8789,-3.7875,0.5031,0.8065,-3.8181,0.505,0.9106,-3.7355,0.4975,0.8459,-3.6893,0.4974,0.7545,-3.6509,0.4972,0.6896,-3.7474,0.5181,0.7457,-3.7529,0.4767,0.7516,-3.9214,0.4008,0.7883,-3.945,0.4059,0.8303,-3.9431,0.4027,0.8474,-4.007,0.404,0.9135,-3.9828,0.4094,0.9307,-3.9344,0.4082,0.8903,-3.9617,0.4075,0.9706,-3.8864,0.4048,0.9084,-3.8527,0.4061,0.8413,-3.823,0.4018,0.7876,-3.901,0.4209,0.8339,-3.9055,0.3867,0.8388,-4.0307,0.2837,0.8501,-4.0512,0.2846,0.8826,-4.0494,0.2818,0.8957,-4.0973,0.286,0.9476,-4.0781,0.2893,0.9524,-4.0441,0.286,0.9362,-4.06,0.2859,0.9818,-4.0066,0.2871,0.9441,-3.9778,0.286,0.891,-3.9581,0.2805,0.8497,-4.0165,0.2973,0.8854,-4.02,0.271,0.8891,-0.2787,-0.0039,1.8469,-0.3182,-0.0055,1.8992,-0.3271,-0.0058,1.9349,-0.4142,-0.0256,1.9995,-0.3288,-0.0242,1.9706,-0.4515,-0.0306,2.0658,-0.3501,-0.0237,2.0305,-0.4388,-0.0566,2.1655,-0.3157,-0.0353,2.0498,-0.3795,-0.0565,2.2308,-0.2702,-0.0314,2.0591,-0.2347,-0.0508,2.1231,-0.2015,-0.029,2.0318,-0.1495,-0.0239,2.0425,-0.1279,-0.0176,1.9578,-0.092,-0.0137,1.9068,-0.0659,0.006,1.8456,-0.2377,0.0239,1.9425,-0.248,-0.0497,1.9527,-0.0955,-0.0034,1.9997,-0.1332,-0.0025,2.0444,-0.1347,-0.0085,2.0749,-0.2197,-0.0278,2.1395,-0.1389,-0.019,2.1054,-0.2418,-0.025,2.1849,-0.1648,-0.0265,2.1647,-0.2205,-0.0477,2.2529,-0.1356,-0.0294,2.1834,-0.1814,-0.0489,2.3251,-0.0834,-0.0308,2.1733,-0.0708,-0.0469,2.2527,-0.0228,-0.0208,2.1486,0.0097,-0.0243,2.1719,0.0319,-0.0197,2.0945,0.0653,-0.0105,2.0509,0.082,0.0064,1.9986,-0.0616,0.0191,2.0815,-0.0704,-0.0438,2.0902,-0.0616,0.1201,1.9852,-0.1046,0.1389,2.0514,-0.1035,0.1381,2.0783,-0.2128,0.1587,2.1832,-0.1758,0.1714,2.2075,-0.0956,0.1587,2.1472,-0.1481,0.1785,2.2713,-0.0217,0.1584,2.1738,0.0397,0.1424,2.0686,0.0928,0.1207,1.9842,-0.0355,0.1635,2.0571,-0.0432,0.1111,2.0648,0.0797,0.0015,2.0999,0.0403,-0.0038,2.1637,0.0402,-0.0134,2.1896,-0.0638,-0.0344,2.2878,-0.0316,-0.0336,2.3208,0.049,-0.0193,2.2519,-0.0031,-0.0478,2.3785,0.118,-0.0326,2.284,0.178,-0.0077,2.1804,0.2309,0.005,2.099,0.106,0.0177,2.1693,0.0985,-0.0358,2.1767,0.2623,0.0038,2.1748,0.2254,-0.0042,2.2283,0.227,-0.0139,2.25,0.1389,-0.0282,2.3364,0.1708,-0.0241,2.3476,0.2318,-0.02,2.3114,0.1936,-0.0404,2.3998,0.2929,-0.0247,2.3271,0.3439,-0.0057,2.2422,0.3843,0.0013,2.174,0.282,0.0146,2.2329,0.2758,-0.0301,2.2391,0.2828,0.0757,2.1649,0.2493,0.0821,2.2119,0.2483,0.0832,2.231,0.1784,0.1034,2.3016,0.2006,0.1077,2.3124,0.2505,0.0987,2.295,0.2312,0.109,2.3443,0.301,0.1065,2.3086,0.3561,0.0871,2.2242,0.3865,0.0688,2.1642,0.2987,0.1034,2.216,0.2932,0.0662,2.2215,0.399,0.0045,2.231,0.3678,-0.0054,2.2744,0.368,-0.0123,2.2921,0.3007,-0.0203,2.3598,0.3239,-0.0185,2.3669,0.3703,-0.0198,2.3493,0.3484,-0.0306,2.4018,0.4186,-0.0188,2.3601,0.4661,-0.0055,2.2858,0.4954,-0.001,2.2303,0.4139,0.0119,2.2782,0.4088,-0.0245,2.2833,0.4889,0.0034,2.2475,0.4651,-0.0061,2.282,0.4628,-0.0093,2.2959,0.4152,-0.0136,2.3439,0.4274,-0.0162,2.3578,0.4645,-0.0176,2.3439,0.4546,-0.0215,2.3739,0.4991,-0.0152,2.3575,0.5434,-0.006,2.291,0.5649,-0.0015,2.247,0.5007,0.0093,2.2849,0.4967,-0.0195,2.2889,0.4953,0.0504,2.2446,0.4777,0.0544,2.2749,0.4723,0.0596,2.2872,0.4365,0.0692,2.3216,0.4383,0.0727,2.3514,0.4753,0.0659,2.3264,0.4702,0.075,2.3523,0.5002,0.0748,2.3497,0.545,0.0567,2.2828,0.5646,0.0486,2.2441,0.5072,0.0702,2.2776,0.5036,0.0461,2.2811,0.5207,0.0016,2.2527,0.5052,-0.0053,2.2779,0.5015,-0.0057,2.2881,0.4707,-0.0085,2.3182,0.4741,-0.014,2.3387,0.5035,-0.0129,2.3219,0.4991,-0.0139,2.3419,0.5253,-0.0121,2.3384,0.5616,-0.0057,2.2845,0.5774,-0.0007,2.2524,0.5301,0.0068,2.2801,0.5272,-0.0143,2.283],
+ vr:[[0,608],[608,1114],[1114,1390],[1390,1902],[1902,2178],[2178,2792],[2792,3794]],
+ fr:[[0,376],[376,790],[790,1036],[1036,1452],[1452,1698],[1698,2050],[2050,3688]],
+ f:[[18,19,1,0,0],[19,20,2,1,0],[20,21,3,2,1],[21,22,4,3,1],[22,23,5,4,0],[23,24,6,5,2],[24,25,7,6,1],[25,26,8,7,2],[26,27,9,8,1],[27,28,10,9,0],[28,29,11,10,3],[29,30,12,11,0],[30,31,13,12,1],[31,32,14,13,0],[32,33,15,14,3],[33,34,16,15,3],[34,35,17,16,1],[35,18,0,17,3],[36,37,19,18,0],[37,38,20,19,2],[38,39,21,20,1],[39,40,22,21,1],[40,41,23,22,1],[41,42,24,23,3],[42,43,25,24,1],[43,44,26,25,3],[44,45,27,26,0],[45,46,28,27,2],[46,47,29,28,1],[47,48,30,29,3],[48,49,31,30,1],[49,50,32,31,3],[50,51,33,32,1],[51,52,34,33,1],[52,53,35,34,1],[53,36,18,35,1],[54,55,37,36,2],[55,56,38,37,3],[56,57,39,38,1],[57,58,40,39,3],[58,59,41,40,3],[59,60,42,41,1],[60,61,43,42,3],[61,62,44,43,3],[62,63,45,44,3],[63,64,46,45,1],[64,65,47,46,0],[65,66,48,47,3],[66,67,49,48,1],[67,68,50,49,1],[68,69,51,50,1],[69,70,52,51,2],[70,71,53,52,1],[71,54,36,53,3],[72,73,55,54,3],[73,74,56,55,3],[74,75,57,56,0],[75,76,58,57,3],[76,77,59,58,0],[77,78,60,59,2],[78,79,61,60,2],[79,80,62,61,1],[80,81,63,62,2],[81,82,64,63,3],[82,83,65,64,2],[83,84,66,65,0],[84,85,67,66,0],[85,86,68,67,3],[86,87,69,68,3],[87,88,70,69,3],[88,89,71,70,0],[89,72,54,71,3],[90,91,73,72,1],[91,92,74,73,3],[92,93,75,74,0],[93,94,76,75,3],[94,95,77,76,1],[95,96,78,77,3],[96,97,79,78,1],[97,98,80,79,2],[98,99,81,80,0],[99,100,82,81,3],[100,101,83,82,3],[101,102,84,83,1],[102,103,85,84,3],[103,104,86,85,2],[104,105,87,86,1],[105,106,88,87,2],[106,107,89,88,2],[107,90,72,89,3],[108,109,91,90,1],[109,110,92,91,3],[110,111,93,92,1],[111,112,94,93,3],[112,113,95,94,1],[113,114,96,95,0],[114,115,97,96,1],[115,116,98,97,2],[116,117,99,98,3],[117,118,100,99,2],[118,119,101,100,0],[119,120,102,101,3],[120,121,103,102,3],[121,122,104,103,3],[122,123,105,104,3],[123,124,106,105,3],[124,125,107,106,1],[125,108,90,107,0],[126,127,109,108,0],[127,128,110,109,1],[128,129,111,110,0],[129,130,112,111,3],[130,131,113,112,3],[131,132,114,113,1],[132,133,115,114,3],[133,134,116,115,1],[134,135,117,116,3],[135,136,118,117,2],[136,137,119,118,2],[137,138,120,119,0],[138,139,121,120,3],[139,140,122,121,2],[140,141,123,122,2],[141,142,124,123,3],[142,143,125,124,3],[143,126,108,125,2],[144,145,127,126,3],[145,146,128,127,1],[146,147,129,128,2],[147,148,130,129,1],[148,149,131,130,1],[149,150,132,131,3],[150,151,133,132,1],[151,152,134,133,1],[152,153,135,134,2],[153,154,136,135,0],[154,155,137,136,3],[155,156,138,137,0],[156,157,139,138,3],[157,158,140,139,0],[158,159,141,140,3],[159,160,142,141,3],[160,161,143,142,3],[161,144,126,143,2],[162,163,145,144,0],[163,164,146,145,0],[164,165,147,146,1],[165,166,148,147,1],[166,167,149,148,1],[167,168,150,149,3],[168,169,151,150,0],[169,170,152,151,0],[170,171,153,152,3],[171,172,154,153,1],[172,173,155,154,0],[173,174,156,155,2],[174,175,157,156,0],[175,176,158,157,1],[176,177,159,158,3],[177,178,160,159,3],[178,179,161,160,0],[179,162,144,161,2],[180,181,163,162,1],[181,182,164,163,3],[182,183,165,164,1],[183,184,166,165,0],[184,185,167,166,3],[185,186,168,167,0],[186,187,169,168,2],[187,188,170,169,1],[188,189,171,170,3],[189,190,172,171,2],[190,191,173,172,3],[191,192,174,173,1],[192,193,175,174,0],[193,194,176,175,0],[194,195,177,176,0],[195,196,178,177,1],[196,197,179,178,2],[197,180,162,179,1],[198,199,181,180,0],[199,200,182,181,1],[200,201,183,182,3],[201,202,184,183,1],[202,203,185,184,2],[203,204,186,185,2],[204,205,187,186,0],[205,206,188,187,0],[206,207,189,188,3],[207,208,190,189,0],[208,209,191,190,2],[209,210,192,191,0],[210,211,193,192,0],[211,212,194,193,1],[212,213,195,194,1],[213,214,196,195,0],[214,215,197,196,1],[215,198,180,197,1],[216,217,199,198,3],[217,218,200,199,1],[218,219,201,200,1],[219,220,202,201,2],[220,221,203,202,3],[221,222,204,203,2],[222,223,205,204,3],[223,224,206,205,1],[224,225,207,206,3],[225,226,208,207,3],[226,227,209,208,3],[227,228,210,209,2],[228,229,211,210,0],[229,230,212,211,2],[230,231,213,212,0],[231,232,214,213,1],[232,233,215,214,0],[233,216,198,215,1],[234,0,1,4],[234,1,2,4],[234,2,3,4],[234,3,4,4],[234,4,5,4],[234,5,6,4],[234,6,7,4],[234,7,8,4],[234,8,9,4],[234,9,10,4],[234,10,11,4],[234,11,12,4],[234,12,13,4],[234,13,14,4],[234,14,15,4],[234,15,16,4],[234,16,17,4],[234,17,0,4],[217,216,235,4],[218,217,235,4],[219,218,235,4],[220,219,235,4],[221,220,235,4],[222,221,235,4],[223,222,235,4],[224,223,235,4],[225,224,235,4],[226,225,235,4],[227,226,235,4],[228,227,235,4],[229,228,235,4],[230,229,235,4],[231,230,235,4],[232,231,235,4],[233,232,235,4],[216,233,235,4],[239,241,238,236,3],[241,240,237,238,5],[245,247,244,242,2],[247,246,243,244,6],[251,253,250,248,3],[253,252,249,250,1],[257,259,256,254,2],[259,258,255,256,2],[263,265,262,260,3],[265,264,261,262,2],[269,271,268,266,2],[271,270,267,268,6],[275,277,274,272,2],[277,276,273,274,6],[281,283,280,278,3],[283,282,279,280,5],[287,289,286,284,3],[289,288,285,286,5],[293,295,292,290,0],[295,294,291,292,1],[299,301,298,296,5],[301,300,297,298,5],[305,307,304,302,0],[307,306,303,304,5],[311,313,310,308,0],[313,312,309,310,6],[317,319,316,314,3],[319,318,315,316,5],[323,325,322,320,0],[325,324,321,322,1],[329,331,328,326,5],[331,330,327,328,6],[335,337,334,332,5],[337,336,333,334,6],[341,343,340,338,5],[343,342,339,340,5],[347,349,346,344,2],[349,348,345,346,2],[353,355,352,350,3],[355,354,351,352,5],[359,361,358,356,2],[361,360,357,358,1],[365,367,364,362,3],[367,366,363,364,2],[371,373,370,368,0],[373,372,369,370,2],[377,379,376,374,3],[379,378,375,376,1],[383,385,382,380,3],[385,384,381,382,6],[389,391,388,386,5],[391,390,387,388,5],[395,397,394,392,3],[397,396,393,394,1],[401,403,400,398,3],[403,402,399,400,1],[407,409,406,404,0],[409,408,405,406,1],[413,415,412,410,3],[415,414,411,412,5],[419,421,418,416,0],[421,420,417,418,6],[425,427,424,422,0],[427,426,423,424,2],[431,433,430,428,3],[433,432,429,430,2],[437,439,436,434,0],[439,438,435,436,5],[443,445,442,440,0],[445,444,441,442,5],[449,451,448,446,0],[451,450,447,448,2],[455,457,454,452,3],[457,456,453,454,6],[461,463,460,458,5],[463,462,459,460,6],[467,469,466,464,2],[469,468,465,466,6],[473,475,472,470,5],[475,474,471,472,2],[479,481,478,476,2],[481,480,477,478,6],[485,487,484,482,5],[487,486,483,484,5],[491,493,490,488,3],[493,492,489,490,1],[497,499,496,494,0],[499,498,495,496,5],[503,505,502,500,5],[505,504,501,502,1],[509,511,508,506,2],[511,510,507,508,5],[515,517,514,512,3],[517,516,513,514,5],[521,523,520,518,3],[523,522,519,520,2],[527,529,526,524,2],[529,528,525,526,5],[533,535,532,530,3],[535,534,531,532,1],[539,541,538,536,0],[541,540,537,538,6],[545,547,544,542,0],[547,546,543,544,2],[551,553,550,548,5],[553,552,549,550,2],[557,559,556,554,0],[559,558,555,556,2],[563,565,562,560,0],[565,564,561,562,5],[569,571,568,566,5],[571,570,567,568,1],[575,577,574,572,0],[577,576,573,574,2],[581,583,580,578,0],[583,582,579,580,1],[587,589,586,584,2],[589,588,585,586,2],[593,595,592,590,5],[595,594,591,592,1],[599,601,598,596,5],[601,600,597,598,6],[605,607,604,602,5],[607,606,603,604,6],[622,623,609,608,2],[623,624,610,609,0],[624,625,611,610,0],[625,626,612,611,0],[626,627,613,612,0],[627,628,614,613,3],[628,629,615,614,2],[629,630,616,615,3],[630,631,617,616,2],[631,632,618,617,1],[632,633,619,618,3],[633,634,620,619,0],[634,635,621,620,1],[635,622,608,621,0],[636,637,623,622,0],[637,638,624,623,3],[638,639,625,624,3],[639,640,626,625,1],[640,641,627,626,0],[641,642,628,627,2],[642,643,629,628,1],[643,644,630,629,0],[644,645,631,630,2],[645,646,632,631,0],[646,647,633,632,2],[647,648,634,633,0],[648,649,635,634,1],[649,636,622,635,3],[650,651,637,636,0],[651,652,638,637,2],[652,653,639,638,3],[653,654,640,639,2],[654,655,641,640,0],[655,656,642,641,1],[656,657,643,642,3],[657,658,644,643,3],[658,659,645,644,1],[659,660,646,645,1],[660,661,647,646,3],[661,662,648,647,1],[662,663,649,648,0],[663,650,636,649,0],[664,665,651,650,1],[665,666,652,651,0],[666,667,653,652,0],[667,668,654,653,2],[668,669,655,654,0],[669,670,656,655,0],[670,671,657,656,1],[671,672,658,657,2],[672,673,659,658,0],[673,674,660,659,2],[674,675,661,660,0],[675,676,662,661,2],[676,677,663,662,0],[677,664,650,663,3],[678,679,665,664,1],[679,680,666,665,1],[680,681,667,666,1],[681,682,668,667,1],[682,683,669,668,1],[683,684,670,669,0],[684,685,671,670,0],[685,686,672,671,0],[686,687,673,672,1],[687,688,674,673,0],[688,689,675,674,0],[689,690,676,675,0],[690,691,677,676,0],[691,678,664,677,1],[692,693,679,678,1],[693,694,680,679,1],[694,695,681,680,2],[695,696,682,681,3],[696,697,683,682,2],[697,698,684,683,3],[698,699,685,684,1],[699,700,686,685,1],[700,701,687,686,1],[701,702,688,687,0],[702,703,689,688,0],[703,704,690,689,2],[704,705,691,690,0],[705,692,678,691,3],[706,707,693,692,0],[707,708,694,693,3],[708,709,695,694,0],[709,710,696,695,1],[710,711,697,696,3],[711,712,698,697,0],[712,713,699,698,3],[713,714,700,699,1],[714,715,701,700,0],[715,716,702,701,0],[716,717,703,702,3],[717,718,704,703,1],[718,719,705,704,3],[719,706,692,705,1],[720,608,609,4],[720,609,610,4],[720,610,611,4],[720,611,612,4],[720,612,613,4],[720,613,614,4],[720,614,615,4],[720,615,616,4],[720,616,617,4],[720,617,618,4],[720,618,619,4],[720,619,620,4],[720,620,621,4],[720,621,608,4],[707,706,721,4],[708,707,721,4],[709,708,721,4],[710,709,721,4],[711,710,721,4],[712,711,721,4],[713,712,721,4],[714,713,721,4],[715,714,721,4],[716,715,721,4],[717,716,721,4],[718,717,721,4],[719,718,721,4],[706,719,721,4],[725,727,724,722,0],[727,726,723,724,5],[731,733,730,728,0],[733,732,729,730,1],[737,739,736,734,2],[739,738,735,736,6],[743,745,742,740,5],[745,744,741,742,1],[749,751,748,746,2],[751,750,747,748,2],[755,757,754,752,3],[757,756,753,754,2],[761,763,760,758,3],[763,762,759,760,1],[767,769,766,764,2],[769,768,765,766,5],[773,775,772,770,2],[775,774,771,772,5],[779,781,778,776,0],[781,780,777,778,1],[785,787,784,782,0],[787,786,783,784,6],[791,793,790,788,5],[793,792,789,790,2],[797,799,796,794,3],[799,798,795,796,2],[803,805,802,800,2],[805,804,801,802,2],[809,811,808,806,2],[811,810,807,808,6],[815,817,814,812,2],[817,816,813,814,2],[821,823,820,818,0],[823,822,819,820,6],[827,829,826,824,3],[829,828,825,826,2],[833,835,832,830,5],[835,834,831,832,6],[839,841,838,836,3],[841,840,837,838,6],[845,847,844,842,3],[847,846,843,844,5],[851,853,850,848,0],[853,852,849,850,2],[857,859,856,854,3],[859,858,855,856,5],[863,865,862,860,0],[865,864,861,862,6],[869,871,868,866,5],[871,870,867,868,1],[875,877,874,872,3],[877,876,873,874,6],[881,883,880,878,3],[883,882,879,880,1],[887,889,886,884,5],[889,888,885,886,6],[893,895,892,890,2],[895,894,891,892,5],[899,901,898,896,0],[901,900,897,898,1],[905,907,904,902,3],[907,906,903,904,5],[911,913,910,908,3],[913,912,909,910,6],[917,919,916,914,0],[919,918,915,916,1],[923,925,922,920,2],[925,924,921,922,1],[936,937,927,926,1],[937,938,928,927,3],[938,939,929,928,1],[939,940,930,929,0],[940,941,931,930,1],[941,942,932,931,2],[942,943,933,932,0],[943,944,934,933,3],[944,945,935,934,2],[945,936,926,935,1],[946,947,937,936,0],[947,948,938,937,2],[948,949,939,938,3],[949,950,940,939,1],[950,951,941,940,1],[951,952,942,941,1],[952,953,943,942,0],[953,954,944,943,1],[954,955,945,944,3],[955,946,936,945,1],[956,957,947,946,2],[957,958,948,947,2],[958,959,949,948,3],[959,960,950,949,2],[960,961,951,950,2],[961,962,952,951,1],[962,963,953,952,1],[963,964,954,953,0],[964,965,955,954,1],[965,956,946,955,1],[966,967,957,956,0],[967,968,958,957,3],[968,969,959,958,1],[969,970,960,959,1],[970,971,961,960,3],[971,972,962,961,0],[972,973,963,962,0],[973,974,964,963,2],[974,975,965,964,1],[975,966,956,965,0],[976,926,927,4],[976,927,928,4],[976,928,929,4],[976,929,930,4],[976,930,931,4],[976,931,932,4],[976,932,933,4],[976,933,934,4],[976,934,935,4],[976,935,926,4],[967,966,977,4],[968,967,977,4],[969,968,977,4],[970,969,977,4],[971,970,977,4],[972,971,977,4],[973,972,977,4],[974,973,977,4],[975,974,977,4],[966,975,977,4],[984,985,979,978,0],[985,986,980,979,0],[986,987,981,980,1],[987,988,982,981,0],[988,989,983,982,1],[989,984,978,983,1],[990,991,985,984,1],[991,992,986,985,3],[992,993,987,986,0],[993,994,988,987,3],[994,995,989,988,0],[995,990,984,989,0],[996,978,979,4],[996,979,980,4],[996,980,981,4],[996,981,982,4],[996,982,983,4],[996,983,978,4],[991,990,997,4],[992,991,997,4],[993,992,997,4],[994,993,997,4],[995,994,997,4],[990,995,997,4],[1002,1003,999,998,6],[1003,1004,1000,999,6],[1004,1005,1001,1000,6],[1005,1002,998,1001,7],[1006,1007,1003,1002,6],[1007,1008,1004,1003,7],[1008,1009,1005,1004,6],[1009,1006,1002,1005,6],[1010,998,999,6],[1010,999,1000,6],[1010,1000,1001,6],[1010,1001,998,6],[1007,1006,1011,6],[1008,1007,1011,6],[1009,1008,1011,6],[1006,1009,1011,6],[1018,1019,1013,1012,1],[1019,1020,1014,1013,3],[1020,1021,1015,1014,0],[1021,1022,1016,1015,3],[1022,1023,1017,1016,3],[1023,1018,1012,1017,3],[1024,1025,1019,1018,1],[1025,1026,1020,1019,3],[1026,1027,1021,1020,1],[1027,1028,1022,1021,0],[1028,1029,1023,1022,0],[1029,1024,1018,1023,0],[1030,1012,1013,4],[1030,1013,1014,4],[1030,1014,1015,4],[1030,1015,1016,4],[1030,1016,1017,4],[1030,1017,1012,4],[1025,1024,1031,4],[1026,1025,1031,4],[1027,1026,1031,4],[1028,1027,1031,4],[1029,1028,1031,4],[1024,1029,1031,4],[1036,1037,1033,1032,6],[1037,1038,1034,1033,8],[1038,1039,1035,1034,6],[1039,1036,1032,1035,6],[1040,1041,1037,1036,8],[1041,1042,1038,1037,7],[1042,1043,1039,1038,6],[1043,1040,1036,1039,8],[1044,1032,1033,6],[1044,1033,1034,6],[1044,1034,1035,6],[1044,1035,1032,6],[1041,1040,1045,6],[1042,1041,1045,6],[1043,1042,1045,6],[1040,1043,1045,6],[1052,1053,1047,1046,0],[1053,1054,1048,1047,3],[1054,1055,1049,1048,3],[1055,1056,1050,1049,2],[1056,1057,1051,1050,1],[1057,1052,1046,1051,1],[1058,1059,1053,1052,3],[1059,1060,1054,1053,0],[1060,1061,1055,1054,0],[1061,1062,1056,1055,2],[1062,1063,1057,1056,1],[1063,1058,1052,1057,1],[1064,1046,1047,4],[1064,1047,1048,4],[1064,1048,1049,4],[1064,1049,1050,4],[1064,1050,1051,4],[1064,1051,1046,4],[1059,1058,1065,4],[1060,1059,1065,4],[1061,1060,1065,4],[1062,1061,1065,4],[1063,1062,1065,4],[1058,1063,1065,4],[1070,1071,1067,1066,6],[1071,1072,1068,1067,7],[1072,1073,1069,1068,6],[1073,1070,1066,1069,8],[1074,1075,1071,1070,7],[1075,1076,1072,1071,8],[1076,1077,1073,1072,8],[1077,1074,1070,1073,6],[1078,1066,1067,6],[1078,1067,1068,6],[1078,1068,1069,6],[1078,1069,1066,6],[1075,1074,1079,6],[1076,1075,1079,6],[1077,1076,1079,6],[1074,1077,1079,6],[1086,1087,1081,1080,2],[1087,1088,1082,1081,1],[1088,1089,1083,1082,1],[1089,1090,1084,1083,1],[1090,1091,1085,1084,1],[1091,1086,1080,1085,0],[1092,1093,1087,1086,1],[1093,1094,1088,1087,2],[1094,1095,1089,1088,1],[1095,1096,1090,1089,3],[1096,1097,1091,1090,0],[1097,1092,1086,1091,0],[1098,1080,1081,4],[1098,1081,1082,4],[1098,1082,1083,4],[1098,1083,1084,4],[1098,1084,1085,4],[1098,1085,1080,4],[1093,1092,1099,4],[1094,1093,1099,4],[1095,1094,1099,4],[1096,1095,1099,4],[1097,1096,1099,4],[1092,1097,1099,4],[1104,1105,1101,1100,7],[1105,1106,1102,1101,7],[1106,1107,1103,1102,7],[1107,1104,1100,1103,6],[1108,1109,1105,1104,6],[1109,1110,1106,1105,8],[1110,1111,1107,1106,6],[1111,1108,1104,1107,6],[1112,1100,1101,6],[1112,1101,1102,6],[1112,1102,1103,6],[1112,1103,1100,6],[1109,1108,1113,6],[1110,1109,1113,6],[1111,1110,1113,6],[1108,1111,1113,6],[1124,1125,1115,1114,1],[1125,1126,1116,1115,0],[1126,1127,1117,1116,2],[1127,1128,1118,1117,1],[1128,1129,1119,1118,3],[1129,1130,1120,1119,3],[1130,1131,1121,1120,0],[1131,1132,1122,1121,0],[1132,1133,1123,1122,0],[1133,1124,1114,1123,1],[1134,1135,1125,1124,1],[1135,1136,1126,1125,1],[1136,1137,1127,1126,1],[1137,1138,1128,1127,1],[1138,1139,1129,1128,1],[1139,1140,1130,1129,1],[1140,1141,1131,1130,3],[1141,1142,1132,1131,3],[1142,1143,1133,1132,0],[1143,1134,1124,1133,1],[1144,1145,1135,1134,3],[1145,1146,1136,1135,1],[1146,1147,1137,1136,2],[1147,1148,1138,1137,3],[1148,1149,1139,1138,1],[1149,1150,1140,1139,0],[1150,1151,1141,1140,3],[1151,1152,1142,1141,3],[1152,1153,1143,1142,2],[1153,1144,1134,1143,0],[1154,1155,1145,1144,2],[1155,1156,1146,1145,0],[1156,1157,1147,1146,2],[1157,1158,1148,1147,0],[1158,1159,1149,1148,1],[1159,1160,1150,1149,1],[1160,1161,1151,1150,3],[1161,1162,1152,1151,2],[1162,1163,1153,1152,3],[1163,1154,1144,1153,3],[1164,1165,1155,1154,3],[1165,1166,1156,1155,0],[1166,1167,1157,1156,1],[1167,1168,1158,1157,3],[1168,1169,1159,1158,2],[1169,1170,1160,1159,3],[1170,1171,1161,1160,3],[1171,1172,1162,1161,1],[1172,1173,1163,1162,1],[1173,1164,1154,1163,0],[1174,1175,1165,1164,3],[1175,1176,1166,1165,0],[1176,1177,1167,1166,0],[1177,1178,1168,1167,2],[1178,1179,1169,1168,2],[1179,1180,1170,1169,1],[1180,1181,1171,1170,1],[1181,1182,1172,1171,2],[1182,1183,1173,1172,3],[1183,1174,1164,1173,1],[1184,1185,1175,1174,0],[1185,1186,1176,1175,0],[1186,1187,1177,1176,1],[1187,1188,1178,1177,0],[1188,1189,1179,1178,2],[1189,1190,1180,1179,1],[1190,1191,1181,1180,1],[1191,1192,1182,1181,0],[1192,1193,1183,1182,0],[1193,1184,1174,1183,0],[1194,1114,1115,4],[1194,1115,1116,4],[1194,1116,1117,4],[1194,1117,1118,4],[1194,1118,1119,4],[1194,1119,1120,4],[1194,1120,1121,4],[1194,1121,1122,4],[1194,1122,1123,4],[1194,1123,1114,4],[1185,1184,1195,4],[1186,1185,1195,4],[1187,1186,1195,4],[1188,1187,1195,4],[1189,1188,1195,4],[1190,1189,1195,4],[1191,1190,1195,4],[1192,1191,1195,4],[1193,1192,1195,4],[1184,1193,1195,4],[1199,1201,1198,1196,2],[1201,1200,1197,1198,1],[1205,1207,1204,1202,3],[1207,1206,1203,1204,1],[1211,1213,1210,1208,3],[1213,1212,1209,1210,6],[1217,1219,1216,1214,2],[1219,1218,1215,1216,5],[1223,1225,1222,1220,0],[1225,1224,1221,1222,1],[1229,1231,1228,1226,2],[1231,1230,1227,1228,2],[1235,1237,1234,1232,0],[1237,1236,1233,1234,1],[1241,1243,1240,1238,2],[1243,1242,1239,1240,1],[1247,1249,1246,1244,5],[1249,1248,1245,1246,2],[1253,1255,1252,1250,3],[1255,1254,1251,1252,2],[1259,1261,1258,1256,0],[1261,1260,1257,1258,5],[1265,1267,1264,1262,5],[1267,1266,1263,1264,5],[1271,1273,1270,1268,2],[1273,1272,1269,1270,1],[1277,1279,1276,1274,0],[1279,1278,1275,1276,1],[1285,1286,1281,1280,1],[1286,1287,1282,1281,2],[1287,1288,1283,1282,0],[1288,1289,1284,1283,3],[1289,1285,1280,1284,3],[1290,1291,1286,1285,2],[1291,1292,1287,1286,1],[1292,1293,1288,1287,1],[1293,1294,1289,1288,2],[1294,1290,1285,1289,0],[1295,1280,1281,4],[1295,1281,1282,4],[1295,1282,1283,4],[1295,1283,1284,4],[1295,1284,1280,4],[1291,1290,1296,4],[1292,1291,1296,4],[1293,1292,1296,4],[1294,1293,1296,4],[1290,1294,1296,4],[1301,1302,1298,1297,7],[1302,1303,1299,1298,7],[1303,1304,1300,1299,6],[1304,1301,1297,1300,7],[1305,1306,1302,1301,6],[1306,1307,1303,1302,7],[1307,1308,1304,1303,6],[1308,1305,1301,1304,8],[1309,1297,1298,6],[1309,1298,1299,6],[1309,1299,1300,6],[1309,1300,1297,6],[1306,1305,1310,6],[1307,1306,1310,6],[1308,1307,1310,6],[1305,1308,1310,6],[1316,1317,1312,1311,1],[1317,1318,1313,1312,1],[1318,1319,1314,1313,1],[1319,1320,1315,1314,1],[1320,1316,1311,1315,1],[1321,1322,1317,1316,1],[1322,1323,1318,1317,3],[1323,1324,1319,1318,2],[1324,1325,1320,1319,1],[1325,1321,1316,1320,1],[1326,1311,1312,4],[1326,1312,1313,4],[1326,1313,1314,4],[1326,1314,1315,4],[1326,1315,1311,4],[1322,1321,1327,4],[1323,1322,1327,4],[1324,1323,1327,4],[1325,1324,1327,4],[1321,1325,1327,4],[1332,1333,1329,1328,6],[1333,1334,1330,1329,6],[1334,1335,1331,1330,6],[1335,1332,1328,1331,7],[1336,1337,1333,1332,7],[1337,1338,1334,1333,8],[1338,1339,1335,1334,6],[1339,1336,1332,1335,6],[1340,1328,1329,6],[1340,1329,1330,6],[1340,1330,1331,6],[1340,1331,1328,6],[1337,1336,1341,6],[1338,1337,1341,6],[1339,1338,1341,6],[1336,1339,1341,6],[1347,1348,1343,1342,2],[1348,1349,1344,1343,3],[1349,1350,1345,1344,3],[1350,1351,1346,1345,1],[1351,1347,1342,1346,0],[1352,1353,1348,1347,1],[1353,1354,1349,1348,1],[1354,1355,1350,1349,3],[1355,1356,1351,1350,0],[1356,1352,1347,1351,3],[1357,1342,1343,4],[1357,1343,1344,4],[1357,1344,1345,4],[1357,1345,1346,4],[1357,1346,1342,4],[1353,1352,1358,4],[1354,1353,1358,4],[1355,1354,1358,4],[1356,1355,1358,4],[1352,1356,1358,4],[1363,1364,1360,1359,8],[1364,1365,1361,1360,6],[1365,1366,1362,1361,6],[1366,1363,1359,1362,6],[1367,1368,1364,1363,6],[1368,1369,1365,1364,6],[1369,1370,1366,1365,6],[1370,1367,1363,1366,8],[1371,1359,1360,6],[1371,1360,1361,6],[1371,1361,1362,6],[1371,1362,1359,6],[1368,1367,1372,6],[1369,1368,1372,6],[1370,1369,1372,6],[1367,1370,1372,6],[1378,1379,1374,1373,2],[1379,1380,1375,1374,1],[1380,1381,1376,1375,1],[1381,1382,1377,1376,0],[1382,1378,1373,1377,0],[1383,1384,1379,1378,2],[1384,1385,1380,1379,3],[1385,1386,1381,1380,1],[1386,1387,1382,1381,1],[1387,1383,1378,1382,3],[1388,1373,1374,4],[1388,1374,1375,4],[1388,1375,1376,4],[1388,1376,1377,4],[1388,1377,1373,4],[1384,1383,1389,4],[1385,1384,1389,4],[1386,1385,1389,4],[1387,1386,1389,4],[1383,1387,1389,4],[1404,1405,1391,1390,2],[1405,1406,1392,1391,3],[1406,1407,1393,1392,1],[1407,1408,1394,1393,0],[1408,1409,1395,1394,1],[1409,1410,1396,1395,2],[1410,1411,1397,1396,1],[1411,1412,1398,1397,2],[1412,1413,1399,1398,3],[1413,1414,1400,1399,3],[1414,1415,1401,1400,2],[1415,1416,1402,1401,1],[1416,1417,1403,1402,0],[1417,1404,1390,1403,0],[1418,1419,1405,1404,2],[1419,1420,1406,1405,3],[1420,1421,1407,1406,0],[1421,1422,1408,1407,2],[1422,1423,1409,1408,3],[1423,1424,1410,1409,3],[1424,1425,1411,1410,0],[1425,1426,1412,1411,3],[1426,1427,1413,1412,0],[1427,1428,1414,1413,2],[1428,1429,1415,1414,1],[1429,1430,1416,1415,0],[1430,1431,1417,1416,1],[1431,1418,1404,1417,1],[1432,1433,1419,1418,1],[1433,1434,1420,1419,3],[1434,1435,1421,1420,3],[1435,1436,1422,1421,0],[1436,1437,1423,1422,3],[1437,1438,1424,1423,2],[1438,1439,1425,1424,3],[1439,1440,1426,1425,3],[1440,1441,1427,1426,1],[1441,1442,1428,1427,3],[1442,1443,1429,1428,0],[1443,1444,1430,1429,3],[1444,1445,1431,1430,0],[1445,1432,1418,1431,1],[1446,1447,1433,1432,0],[1447,1448,1434,1433,3],[1448,1449,1435,1434,0],[1449,1450,1436,1435,3],[1450,1451,1437,1436,0],[1451,1452,1438,1437,0],[1452,1453,1439,1438,3],[1453,1454,1440,1439,0],[1454,1455,1441,1440,3],[1455,1456,1442,1441,3],[1456,1457,1443,1442,1],[1457,1458,1444,1443,0],[1458,1459,1445,1444,3],[1459,1446,1432,1445,3],[1460,1461,1447,1446,3],[1461,1462,1448,1447,3],[1462,1463,1449,1448,0],[1463,1464,1450,1449,0],[1464,1465,1451,1450,1],[1465,1466,1452,1451,2],[1466,1467,1453,1452,1],[1467,1468,1454,1453,0],[1468,1469,1455,1454,0],[1469,1470,1456,1455,3],[1470,1471,1457,1456,0],[1471,1472,1458,1457,0],[1472,1473,1459,1458,3],[1473,1460,1446,1459,1],[1474,1475,1461,1460,1],[1475,1476,1462,1461,0],[1476,1477,1463,1462,2],[1477,1478,1464,1463,0],[1478,1479,1465,1464,1],[1479,1480,1466,1465,1],[1480,1481,1467,1466,3],[1481,1482,1468,1467,0],[1482,1483,1469,1468,3],[1483,1484,1470,1469,2],[1484,1485,1471,1470,0],[1485,1486,1472,1471,0],[1486,1487,1473,1472,0],[1487,1474,1460,1473,2],[1488,1489,1475,1474,3],[1489,1490,1476,1475,1],[1490,1491,1477,1476,1],[1491,1492,1478,1477,2],[1492,1493,1479,1478,1],[1493,1494,1480,1479,1],[1494,1495,1481,1480,1],[1495,1496,1482,1481,0],[1496,1497,1483,1482,0],[1497,1498,1484,1483,3],[1498,1499,1485,1484,1],[1499,1500,1486,1485,1],[1500,1501,1487,1486,2],[1501,1488,1474,1487,3],[1502,1390,1391,4],[1502,1391,1392,4],[1502,1392,1393,4],[1502,1393,1394,4],[1502,1394,1395,4],[1502,1395,1396,4],[1502,1396,1397,4],[1502,1397,1398,4],[1502,1398,1399,4],[1502,1399,1400,4],[1502,1400,1401,4],[1502,1401,1402,4],[1502,1402,1403,4],[1502,1403,1390,4],[1489,1488,1503,4],[1490,1489,1503,4],[1491,1490,1503,4],[1492,1491,1503,4],[1493,1492,1503,4],[1494,1493,1503,4],[1495,1494,1503,4],[1496,1495,1503,4],[1497,1496,1503,4],[1498,1497,1503,4],[1499,1498,1503,4],[1500,1499,1503,4],[1501,1500,1503,4],[1488,1501,1503,4],[1507,1509,1506,1504,2],[1509,1508,1505,1506,5],[1513,1515,1512,1510,2],[1515,1514,1511,1512,6],[1519,1521,1518,1516,2],[1521,1520,1517,1518,6],[1525,1527,1524,1522,3],[1527,1526,1523,1524,2],[1531,1533,1530,1528,0],[1533,1532,1529,1530,6],[1537,1539,1536,1534,3],[1539,1538,1535,1536,5],[1543,1545,1542,1540,5],[1545,1544,1541,1542,5],[1549,1551,1548,1546,5],[1551,1550,1547,1548,2],[1555,1557,1554,1552,5],[1557,1556,1553,1554,6],[1561,1563,1560,1558,5],[1563,1562,1559,1560,1],[1567,1569,1566,1564,2],[1569,1568,1565,1566,5],[1573,1575,1572,1570,0],[1575,1574,1571,1572,5],[1579,1581,1578,1576,5],[1581,1580,1577,1578,6],[1585,1587,1584,1582,2],[1587,1586,1583,1584,2],[1591,1593,1590,1588,3],[1593,1592,1589,1590,5],[1597,1599,1596,1594,3],[1599,1598,1595,1596,2],[1603,1605,1602,1600,0],[1605,1604,1601,1602,5],[1609,1611,1608,1606,5],[1611,1610,1607,1608,6],[1615,1617,1614,1612,2],[1617,1616,1613,1614,5],[1621,1623,1620,1618,2],[1623,1622,1619,1620,1],[1627,1629,1626,1624,3],[1629,1628,1625,1626,6],[1633,1635,1632,1630,5],[1635,1634,1631,1632,6],[1639,1641,1638,1636,3],[1641,1640,1637,1638,1],[1645,1647,1644,1642,3],[1647,1646,1643,1644,2],[1651,1653,1650,1648,3],[1653,1652,1649,1650,1],[1657,1659,1656,1654,3],[1659,1658,1655,1656,6],[1663,1665,1662,1660,5],[1665,1664,1661,1662,5],[1669,1671,1668,1666,0],[1671,1670,1667,1668,5],[1675,1677,1674,1672,5],[1677,1676,1673,1674,6],[1681,1683,1680,1678,3],[1683,1682,1679,1680,5],[1687,1689,1686,1684,0],[1689,1688,1685,1686,1],[1693,1695,1692,1690,3],[1695,1694,1691,1692,6],[1699,1701,1698,1696,2],[1701,1700,1697,1698,1],[1705,1707,1704,1702,0],[1707,1706,1703,1704,6],[1711,1713,1710,1708,0],[1713,1712,1709,1710,1],[1724,1725,1715,1714,3],[1725,1726,1716,1715,0],[1726,1727,1717,1716,1],[1727,1728,1718,1717,0],[1728,1729,1719,1718,3],[1729,1730,1720,1719,1],[1730,1731,1721,1720,3],[1731,1732,1722,1721,3],[1732,1733,1723,1722,0],[1733,1724,1714,1723,1],[1734,1735,1725,1724,2],[1735,1736,1726,1725,1],[1736,1737,1727,1726,2],[1737,1738,1728,1727,1],[1738,1739,1729,1728,3],[1739,1740,1730,1729,0],[1740,1741,1731,1730,3],[1741,1742,1732,1731,3],[1742,1743,1733,1732,1],[1743,1734,1724,1733,3],[1744,1745,1735,1734,0],[1745,1746,1736,1735,1],[1746,1747,1737,1736,1],[1747,1748,1738,1737,3],[1748,1749,1739,1738,1],[1749,1750,1740,1739,3],[1750,1751,1741,1740,2],[1751,1752,1742,1741,2],[1752,1753,1743,1742,1],[1753,1744,1734,1743,0],[1754,1755,1745,1744,0],[1755,1756,1746,1745,1],[1756,1757,1747,1746,3],[1757,1758,1748,1747,3],[1758,1759,1749,1748,0],[1759,1760,1750,1749,3],[1760,1761,1751,1750,1],[1761,1762,1752,1751,1],[1762,1763,1753,1752,1],[1763,1754,1744,1753,2],[1764,1714,1715,4],[1764,1715,1716,4],[1764,1716,1717,4],[1764,1717,1718,4],[1764,1718,1719,4],[1764,1719,1720,4],[1764,1720,1721,4],[1764,1721,1722,4],[1764,1722,1723,4],[1764,1723,1714,4],[1755,1754,1765,4],[1756,1755,1765,4],[1757,1756,1765,4],[1758,1757,1765,4],[1759,1758,1765,4],[1760,1759,1765,4],[1761,1760,1765,4],[1762,1761,1765,4],[1763,1762,1765,4],[1754,1763,1765,4],[1772,1773,1767,1766,3],[1773,1774,1768,1767,0],[1774,1775,1769,1768,3],[1775,1776,1770,1769,1],[1776,1777,1771,1770,3],[1777,1772,1766,1771,1],[1778,1779,1773,1772,0],[1779,1780,1774,1773,3],[1780,1781,1775,1774,3],[1781,1782,1776,1775,0],[1782,1783,1777,1776,1],[1783,1778,1772,1777,0],[1784,1766,1767,4],[1784,1767,1768,4],[1784,1768,1769,4],[1784,1769,1770,4],[1784,1770,1771,4],[1784,1771,1766,4],[1779,1778,1785,4],[1780,1779,1785,4],[1781,1780,1785,4],[1782,1781,1785,4],[1783,1782,1785,4],[1778,1783,1785,4],[1790,1791,1787,1786,7],[1791,1792,1788,1787,6],[1792,1793,1789,1788,6],[1793,1790,1786,1789,7],[1794,1795,1791,1790,7],[1795,1796,1792,1791,6],[1796,1797,1793,1792,7],[1797,1794,1790,1793,6],[1798,1786,1787,6],[1798,1787,1788,6],[1798,1788,1789,6],[1798,1789,1786,6],[1795,1794,1799,6],[1796,1795,1799,6],[1797,1796,1799,6],[1794,1797,1799,6],[1806,1807,1801,1800,1],[1807,1808,1802,1801,0],[1808,1809,1803,1802,0],[1809,1810,1804,1803,1],[1810,1811,1805,1804,0],[1811,1806,1800,1805,1],[1812,1813,1807,1806,0],[1813,1814,1808,1807,3],[1814,1815,1809,1808,0],[1815,1816,1810,1809,0],[1816,1817,1811,1810,0],[1817,1812,1806,1811,2],[1818,1800,1801,4],[1818,1801,1802,4],[1818,1802,1803,4],[1818,1803,1804,4],[1818,1804,1805,4],[1818,1805,1800,4],[1813,1812,1819,4],[1814,1813,1819,4],[1815,1814,1819,4],[1816,1815,1819,4],[1817,1816,1819,4],[1812,1817,1819,4],[1824,1825,1821,1820,7],[1825,1826,1822,1821,6],[1826,1827,1823,1822,6],[1827,1824,1820,1823,6],[1828,1829,1825,1824,6],[1829,1830,1826,1825,6],[1830,1831,1827,1826,7],[1831,1828,1824,1827,8],[1832,1820,1821,6],[1832,1821,1822,6],[1832,1822,1823,6],[1832,1823,1820,6],[1829,1828,1833,6],[1830,1829,1833,6],[1831,1830,1833,6],[1828,1831,1833,6],[1840,1841,1835,1834,0],[1841,1842,1836,1835,2],[1842,1843,1837,1836,3],[1843,1844,1838,1837,3],[1844,1845,1839,1838,3],[1845,1840,1834,1839,1],[1846,1847,1841,1840,0],[1847,1848,1842,1841,1],[1848,1849,1843,1842,3],[1849,1850,1844,1843,0],[1850,1851,1845,1844,2],[1851,1846,1840,1845,2],[1852,1834,1835,4],[1852,1835,1836,4],[1852,1836,1837,4],[1852,1837,1838,4],[1852,1838,1839,4],[1852,1839,1834,4],[1847,1846,1853,4],[1848,1847,1853,4],[1849,1848,1853,4],[1850,1849,1853,4],[1851,1850,1853,4],[1846,1851,1853,4],[1858,1859,1855,1854,7],[1859,1860,1856,1855,6],[1860,1861,1857,1856,7],[1861,1858,1854,1857,6],[1862,1863,1859,1858,6],[1863,1864,1860,1859,6],[1864,1865,1861,1860,8],[1865,1862,1858,1861,8],[1866,1854,1855,6],[1866,1855,1856,6],[1866,1856,1857,6],[1866,1857,1854,6],[1863,1862,1867,6],[1864,1863,1867,6],[1865,1864,1867,6],[1862,1865,1867,6],[1874,1875,1869,1868,0],[1875,1876,1870,1869,1],[1876,1877,1871,1870,0],[1877,1878,1872,1871,1],[1878,1879,1873,1872,2],[1879,1874,1868,1873,1],[1880,1881,1875,1874,3],[1881,1882,1876,1875,0],[1882,1883,1877,1876,1],[1883,1884,1878,1877,3],[1884,1885,1879,1878,3],[1885,1880,1874,1879,1],[1886,1868,1869,4],[1886,1869,1870,4],[1886,1870,1871,4],[1886,1871,1872,4],[1886,1872,1873,4],[1886,1873,1868,4],[1881,1880,1887,4],[1882,1881,1887,4],[1883,1882,1887,4],[1884,1883,1887,4],[1885,1884,1887,4],[1880,1885,1887,4],[1892,1893,1889,1888,8],[1893,1894,1890,1889,7],[1894,1895,1891,1890,6],[1895,1892,1888,1891,6],[1896,1897,1893,1892,6],[1897,1898,1894,1893,8],[1898,1899,1895,1894,6],[1899,1896,1892,1895,8],[1900,1888,1889,6],[1900,1889,1890,6],[1900,1890,1891,6],[1900,1891,1888,6],[1897,1896,1901,6],[1898,1897,1901,6],[1899,1898,1901,6],[1896,1899,1901,6],[1912,1913,1903,1902,3],[1913,1914,1904,1903,0],[1914,1915,1905,1904,0],[1915,1916,1906,1905,2],[1916,1917,1907,1906,2],[1917,1918,1908,1907,0],[1918,1919,1909,1908,2],[1919,1920,1910,1909,0],[1920,1921,1911,1910,1],[1921,1912,1902,1911,3],[1922,1923,1913,1912,2],[1923,1924,1914,1913,0],[1924,1925,1915,1914,0],[1925,1926,1916,1915,3],[1926,1927,1917,1916,3],[1927,1928,1918,1917,0],[1928,1929,1919,1918,3],[1929,1930,1920,1919,0],[1930,1931,1921,1920,1],[1931,1922,1912,1921,0],[1932,1933,1923,1922,0],[1933,1934,1924,1923,3],[1934,1935,1925,1924,3],[1935,1936,1926,1925,1],[1936,1937,1927,1926,1],[1937,1938,1928,1927,0],[1938,1939,1929,1928,1],[1939,1940,1930,1929,3],[1940,1941,1931,1930,0],[1941,1932,1922,1931,3],[1942,1943,1933,1932,2],[1943,1944,1934,1933,0],[1944,1945,1935,1934,1],[1945,1946,1936,1935,0],[1946,1947,1937,1936,2],[1947,1948,1938,1937,0],[1948,1949,1939,1938,0],[1949,1950,1940,1939,1],[1950,1951,1941,1940,3],[1951,1942,1932,1941,0],[1952,1953,1943,1942,1],[1953,1954,1944,1943,3],[1954,1955,1945,1944,0],[1955,1956,1946,1945,1],[1956,1957,1947,1946,3],[1957,1958,1948,1947,1],[1958,1959,1949,1948,0],[1959,1960,1950,1949,3],[1960,1961,1951,1950,0],[1961,1952,1942,1951,1],[1962,1963,1953,1952,2],[1963,1964,1954,1953,3],[1964,1965,1955,1954,3],[1965,1966,1956,1955,1],[1966,1967,1957,1956,1],[1967,1968,1958,1957,3],[1968,1969,1959,1958,0],[1969,1970,1960,1959,1],[1970,1971,1961,1960,3],[1971,1962,1952,1961,0],[1972,1973,1963,1962,3],[1973,1974,1964,1963,3],[1974,1975,1965,1964,1],[1975,1976,1966,1965,1],[1976,1977,1967,1966,2],[1977,1978,1968,1967,1],[1978,1979,1969,1968,3],[1979,1980,1970,1969,0],[1980,1981,1971,1970,2],[1981,1972,1962,1971,0],[1982,1902,1903,4],[1982,1903,1904,4],[1982,1904,1905,4],[1982,1905,1906,4],[1982,1906,1907,4],[1982,1907,1908,4],[1982,1908,1909,4],[1982,1909,1910,4],[1982,1910,1911,4],[1982,1911,1902,4],[1973,1972,1983,4],[1974,1973,1983,4],[1975,1974,1983,4],[1976,1975,1983,4],[1977,1976,1983,4],[1978,1977,1983,4],[1979,1978,1983,4],[1980,1979,1983,4],[1981,1980,1983,4],[1972,1981,1983,4],[1987,1989,1986,1984,5],[1989,1988,1985,1986,6],[1993,1995,1992,1990,3],[1995,1994,1991,1992,1],[1999,2001,1998,1996,5],[2001,2000,1997,1998,5],[2005,2007,2004,2002,2],[2007,2006,2003,2004,1],[2011,2013,2010,2008,5],[2013,2012,2009,2010,1],[2017,2019,2016,2014,5],[2019,2018,2015,2016,6],[2023,2025,2022,2020,2],[2025,2024,2021,2022,5],[2029,2031,2028,2026,2],[2031,2030,2027,2028,1],[2035,2037,2034,2032,2],[2037,2036,2033,2034,2],[2041,2043,2040,2038,2],[2043,2042,2039,2040,6],[2047,2049,2046,2044,3],[2049,2048,2045,2046,2],[2053,2055,2052,2050,2],[2055,2054,2051,2052,1],[2059,2061,2058,2056,2],[2061,2060,2057,2058,1],[2065,2067,2064,2062,5],[2067,2066,2063,2064,1],[2073,2074,2069,2068,1],[2074,2075,2070,2069,2],[2075,2076,2071,2070,1],[2076,2077,2072,2071,1],[2077,2073,2068,2072,1],[2078,2079,2074,2073,0],[2079,2080,2075,2074,3],[2080,2081,2076,2075,1],[2081,2082,2077,2076,2],[2082,2078,2073,2077,3],[2083,2068,2069,4],[2083,2069,2070,4],[2083,2070,2071,4],[2083,2071,2072,4],[2083,2072,2068,4],[2079,2078,2084,4],[2080,2079,2084,4],[2081,2080,2084,4],[2082,2081,2084,4],[2078,2082,2084,4],[2089,2090,2086,2085,8],[2090,2091,2087,2086,7],[2091,2092,2088,2087,6],[2092,2089,2085,2088,7],[2093,2094,2090,2089,6],[2094,2095,2091,2090,7],[2095,2096,2092,2091,6],[2096,2093,2089,2092,6],[2097,2085,2086,6],[2097,2086,2087,6],[2097,2087,2088,6],[2097,2088,2085,6],[2094,2093,2098,6],[2095,2094,2098,6],[2096,2095,2098,6],[2093,2096,2098,6],[2104,2105,2100,2099,2],[2105,2106,2101,2100,1],[2106,2107,2102,2101,1],[2107,2108,2103,2102,1],[2108,2104,2099,2103,3],[2109,2110,2105,2104,3],[2110,2111,2106,2105,0],[2111,2112,2107,2106,0],[2112,2113,2108,2107,0],[2113,2109,2104,2108,0],[2114,2099,2100,4],[2114,2100,2101,4],[2114,2101,2102,4],[2114,2102,2103,4],[2114,2103,2099,4],[2110,2109,2115,4],[2111,2110,2115,4],[2112,2111,2115,4],[2113,2112,2115,4],[2109,2113,2115,4],[2120,2121,2117,2116,8],[2121,2122,2118,2117,6],[2122,2123,2119,2118,6],[2123,2120,2116,2119,6],[2124,2125,2121,2120,6],[2125,2126,2122,2121,6],[2126,2127,2123,2122,8],[2127,2124,2120,2123,6],[2128,2116,2117,6],[2128,2117,2118,6],[2128,2118,2119,6],[2128,2119,2116,6],[2125,2124,2129,6],[2126,2125,2129,6],[2127,2126,2129,6],[2124,2127,2129,6],[2135,2136,2131,2130,1],[2136,2137,2132,2131,1],[2137,2138,2133,2132,0],[2138,2139,2134,2133,1],[2139,2135,2130,2134,2],[2140,2141,2136,2135,1],[2141,2142,2137,2136,1],[2142,2143,2138,2137,3],[2143,2144,2139,2138,3],[2144,2140,2135,2139,0],[2145,2130,2131,4],[2145,2131,2132,4],[2145,2132,2133,4],[2145,2133,2134,4],[2145,2134,2130,4],[2141,2140,2146,4],[2142,2141,2146,4],[2143,2142,2146,4],[2144,2143,2146,4],[2140,2144,2146,4],[2151,2152,2148,2147,7],[2152,2153,2149,2148,7],[2153,2154,2150,2149,6],[2154,2151,2147,2150,6],[2155,2156,2152,2151,6],[2156,2157,2153,2152,6],[2157,2158,2154,2153,8],[2158,2155,2151,2154,8],[2159,2147,2148,6],[2159,2148,2149,6],[2159,2149,2150,6],[2159,2150,2147,6],[2156,2155,2160,6],[2157,2156,2160,6],[2158,2157,2160,6],[2155,2158,2160,6],[2166,2167,2162,2161,1],[2167,2168,2163,2162,0],[2168,2169,2164,2163,3],[2169,2170,2165,2164,3],[2170,2166,2161,2165,1],[2171,2172,2167,2166,1],[2172,2173,2168,2167,1],[2173,2174,2169,2168,0],[2174,2175,2170,2169,1],[2175,2171,2166,2170,1],[2176,2161,2162,4],[2176,2162,2163,4],[2176,2163,2164,4],[2176,2164,2165,4],[2176,2165,2161,4],[2172,2171,2177,4],[2173,2172,2177,4],[2174,2173,2177,4],[2175,2174,2177,4],[2171,2175,2177,4],[2190,2191,2179,2178,1],[2191,2192,2180,2179,0],[2192,2193,2181,2180,3],[2193,2194,2182,2181,3],[2194,2195,2183,2182,0],[2195,2196,2184,2183,1],[2196,2197,2185,2184,0],[2197,2198,2186,2185,1],[2198,2199,2187,2186,2],[2199,2200,2188,2187,0],[2200,2201,2189,2188,3],[2201,2190,2178,2189,1],[2202,2203,2191,2190,2],[2203,2204,2192,2191,3],[2204,2205,2193,2192,3],[2205,2206,2194,2193,3],[2206,2207,2195,2194,3],[2207,2208,2196,2195,1],[2208,2209,2197,2196,2],[2209,2210,2198,2197,0],[2210,2211,2199,2198,2],[2211,2212,2200,2199,0],[2212,2213,2201,2200,1],[2213,2202,2190,2201,3],[2214,2215,2203,2202,2],[2215,2216,2204,2203,1],[2216,2217,2205,2204,0],[2217,2218,2206,2205,3],[2218,2219,2207,2206,1],[2219,2220,2208,2207,0],[2220,2221,2209,2208,3],[2221,2222,2210,2209,3],[2222,2223,2211,2210,0],[2223,2224,2212,2211,0],[2224,2225,2213,2212,3],[2225,2214,2202,2213,0],[2226,2227,2215,2214,3],[2227,2228,2216,2215,0],[2228,2229,2217,2216,3],[2229,2230,2218,2217,0],[2230,2231,2219,2218,3],[2231,2232,2220,2219,2],[2232,2233,2221,2220,2],[2233,2234,2222,2221,1],[2234,2235,2223,2222,3],[2235,2236,2224,2223,3],[2236,2237,2225,2224,0],[2237,2226,2214,2225,0],[2238,2239,2227,2226,1],[2239,2240,2228,2227,2],[2240,2241,2229,2228,0],[2241,2242,2230,2229,3],[2242,2243,2231,2230,0],[2243,2244,2232,2231,0],[2244,2245,2233,2232,0],[2245,2246,2234,2233,0],[2246,2247,2235,2234,1],[2247,2248,2236,2235,2],[2248,2249,2237,2236,0],[2249,2238,2226,2237,1],[2250,2251,2239,2238,0],[2251,2252,2240,2239,0],[2252,2253,2241,2240,2],[2253,2254,2242,2241,0],[2254,2255,2243,2242,0],[2255,2256,2244,2243,3],[2256,2257,2245,2244,3],[2257,2258,2246,2245,3],[2258,2259,2247,2246,1],[2259,2260,2248,2247,1],[2260,2261,2249,2248,2],[2261,2250,2238,2249,0],[2262,2263,2251,2250,2],[2263,2264,2252,2251,0],[2264,2265,2253,2252,0],[2265,2266,2254,2253,2],[2266,2267,2255,2254,0],[2267,2268,2256,2255,3],[2268,2269,2257,2256,2],[2269,2270,2258,2257,1],[2270,2271,2259,2258,3],[2271,2272,2260,2259,1],[2272,2273,2261,2260,1],[2273,2262,2250,2261,0],[2274,2275,2263,2262,0],[2275,2276,2264,2263,3],[2276,2277,2265,2264,2],[2277,2278,2266,2265,0],[2278,2279,2267,2266,1],[2279,2280,2268,2267,3],[2280,2281,2269,2268,1],[2281,2282,2270,2269,3],[2282,2283,2271,2270,2],[2283,2284,2272,2271,3],[2284,2285,2273,2272,0],[2285,2274,2262,2273,2],[2286,2287,2275,2274,3],[2287,2288,2276,2275,3],[2288,2289,2277,2276,2],[2289,2290,2278,2277,3],[2290,2291,2279,2278,0],[2291,2292,2280,2279,1],[2292,2293,2281,2280,0],[2293,2294,2282,2281,1],[2294,2295,2283,2282,3],[2295,2296,2284,2283,0],[2296,2297,2285,2284,1],[2297,2286,2274,2285,0],[2298,2299,2287,2286,0],[2299,2300,2288,2287,0],[2300,2301,2289,2288,1],[2301,2302,2290,2289,2],[2302,2303,2291,2290,1],[2303,2304,2292,2291,1],[2304,2305,2293,2292,0],[2305,2306,2294,2293,1],[2306,2307,2295,2294,0],[2307,2308,2296,2295,1],[2308,2309,2297,2296,0],[2309,2298,2286,2297,0],[2310,2311,2299,2298,2],[2311,2312,2300,2299,0],[2312,2313,2301,2300,2],[2313,2314,2302,2301,1],[2314,2315,2303,2302,3],[2315,2316,2304,2303,1],[2316,2317,2305,2304,1],[2317,2318,2306,2305,3],[2318,2319,2307,2306,1],[2319,2320,2308,2307,0],[2320,2321,2309,2308,1],[2321,2310,2298,2309,1],[2322,2323,2311,2310,0],[2323,2324,2312,2311,1],[2324,2325,2313,2312,1],[2325,2326,2314,2313,1],[2326,2327,2315,2314,0],[2327,2328,2316,2315,3],[2328,2329,2317,2316,3],[2329,2330,2318,2317,2],[2330,2331,2319,2318,0],[2331,2332,2320,2319,3],[2332,2333,2321,2320,3],[2333,2322,2310,2321,0],[2334,2335,2323,2322,2],[2335,2336,2324,2323,0],[2336,2337,2325,2324,3],[2337,2338,2326,2325,2],[2338,2339,2327,2326,1],[2339,2340,2328,2327,0],[2340,2341,2329,2328,0],[2341,2342,2330,2329,2],[2342,2343,2331,2330,3],[2343,2344,2332,2331,2],[2344,2345,2333,2332,0],[2345,2334,2322,2333,0],[2346,2347,2335,2334,1],[2347,2348,2336,2335,2],[2348,2349,2337,2336,1],[2349,2350,2338,2337,3],[2350,2351,2339,2338,3],[2351,2352,2340,2339,0],[2352,2353,2341,2340,3],[2353,2354,2342,2341,1],[2354,2355,2343,2342,0],[2355,2356,2344,2343,0],[2356,2357,2345,2344,2],[2357,2346,2334,2345,1],[2358,2359,2347,2346,0],[2359,2360,2348,2347,1],[2360,2361,2349,2348,2],[2361,2362,2350,2349,0],[2362,2363,2351,2350,0],[2363,2364,2352,2351,2],[2364,2365,2353,2352,0],[2365,2366,2354,2353,3],[2366,2367,2355,2354,2],[2367,2368,2356,2355,2],[2368,2369,2357,2356,3],[2369,2358,2346,2357,3],[2370,2371,2359,2358,2],[2371,2372,2360,2359,1],[2372,2373,2361,2360,0],[2373,2374,2362,2361,3],[2374,2375,2363,2362,1],[2375,2376,2364,2363,3],[2376,2377,2365,2364,3],[2377,2378,2366,2365,1],[2378,2379,2367,2366,2],[2379,2380,2368,2367,2],[2380,2381,2369,2368,3],[2381,2370,2358,2369,0],[2382,2178,2179,4],[2382,2179,2180,4],[2382,2180,2181,4],[2382,2181,2182,4],[2382,2182,2183,4],[2382,2183,2184,4],[2382,2184,2185,4],[2382,2185,2186,4],[2382,2186,2187,4],[2382,2187,2188,4],[2382,2188,2189,4],[2382,2189,2178,4],[2371,2370,2383,4],[2372,2371,2383,4],[2373,2372,2383,4],[2374,2373,2383,4],[2375,2374,2383,4],[2376,2375,2383,4],[2377,2376,2383,4],[2378,2377,2383,4],[2379,2378,2383,4],[2380,2379,2383,4],[2381,2380,2383,4],[2370,2381,2383,4],[2387,2389,2386,2384,0],[2389,2388,2385,2386,2],[2393,2395,2392,2390,2],[2395,2394,2391,2392,5],[2399,2401,2398,2396,5],[2401,2400,2397,2398,6],[2405,2407,2404,2402,5],[2407,2406,2403,2404,5],[2411,2413,2410,2408,2],[2413,2412,2409,2410,1],[2417,2419,2416,2414,2],[2419,2418,2415,2416,5],[2423,2425,2422,2420,2],[2425,2424,2421,2422,5],[2429,2431,2428,2426,3],[2431,2430,2427,2428,1],[2435,2437,2434,2432,3],[2437,2436,2433,2434,2],[2441,2443,2440,2438,5],[2443,2442,2439,2440,5],[2447,2449,2446,2444,0],[2449,2448,2445,2446,2],[2453,2455,2452,2450,3],[2455,2454,2451,2452,6],[2459,2461,2458,2456,2],[2461,2460,2457,2458,6],[2465,2467,2464,2462,2],[2467,2466,2463,2464,1],[2471,2473,2470,2468,5],[2473,2472,2469,2470,2],[2477,2479,2476,2474,5],[2479,2478,2475,2476,6],[2483,2485,2482,2480,2],[2485,2484,2481,2482,6],[2489,2491,2488,2486,3],[2491,2490,2487,2488,5],[2495,2497,2494,2492,5],[2497,2496,2493,2494,1],[2501,2503,2500,2498,3],[2503,2502,2499,2500,5],[2507,2509,2506,2504,2],[2509,2508,2505,2506,6],[2513,2515,2512,2510,3],[2515,2514,2511,2512,5],[2519,2521,2518,2516,0],[2521,2520,2517,2518,5],[2525,2527,2524,2522,2],[2527,2526,2523,2524,2],[2531,2533,2530,2528,2],[2533,2532,2529,2530,5],[2537,2539,2536,2534,0],[2539,2538,2535,2536,6],[2543,2545,2542,2540,2],[2545,2544,2541,2542,2],[2549,2551,2548,2546,0],[2551,2550,2547,2548,2],[2555,2557,2554,2552,2],[2557,2556,2553,2554,5],[2561,2563,2560,2558,2],[2563,2562,2559,2560,6],[2567,2569,2566,2564,0],[2569,2568,2565,2566,2],[2573,2575,2572,2570,0],[2575,2574,2571,2572,1],[2579,2581,2578,2576,3],[2581,2580,2577,2578,6],[2585,2587,2584,2582,5],[2587,2586,2583,2584,6],[2591,2593,2590,2588,5],[2593,2592,2589,2590,1],[2597,2599,2596,2594,5],[2599,2598,2595,2596,1],[2603,2605,2602,2600,5],[2605,2604,2601,2602,5],[2609,2611,2608,2606,3],[2611,2610,2607,2608,1],[2615,2617,2614,2612,0],[2617,2616,2613,2614,5],[2621,2623,2620,2618,5],[2623,2622,2619,2620,6],[2627,2629,2626,2624,5],[2629,2628,2625,2626,2],[2633,2635,2632,2630,2],[2635,2634,2631,2632,1],[2639,2641,2638,2636,5],[2641,2640,2637,2638,6],[2645,2647,2644,2642,2],[2647,2646,2643,2644,2],[2651,2653,2650,2648,2],[2653,2652,2649,2650,6],[2657,2659,2656,2654,3],[2659,2658,2655,2656,6],[2663,2665,2662,2660,0],[2665,2664,2661,2662,1],[2669,2671,2668,2666,0],[2671,2670,2667,2668,2],[2675,2677,2674,2672,5],[2677,2676,2673,2674,5],[2681,2683,2680,2678,3],[2683,2682,2679,2680,2],[2687,2689,2686,2684,2],[2689,2688,2685,2686,1],[2693,2695,2692,2690,5],[2695,2694,2691,2692,6],[2699,2701,2698,2696,3],[2701,2700,2697,2698,6],[2705,2707,2704,2702,2],[2707,2706,2703,2704,5],[2711,2713,2710,2708,5],[2713,2712,2709,2710,2],[2717,2719,2716,2714,0],[2719,2718,2715,2716,6],[2723,2725,2722,2720,0],[2725,2724,2721,2722,5],[2729,2731,2728,2726,5],[2731,2730,2727,2728,5],[2735,2737,2734,2732,0],[2737,2736,2733,2734,6],[2741,2743,2740,2738,3],[2743,2742,2739,2740,6],[2747,2749,2746,2744,0],[2749,2748,2745,2746,1],[2753,2755,2752,2750,5],[2755,2754,2751,2752,1],[2759,2761,2758,2756,3],[2761,2760,2757,2758,6],[2765,2767,2764,2762,3],[2767,2766,2763,2764,5],[2771,2773,2770,2768,0],[2773,2772,2769,2770,1],[2777,2779,2776,2774,3],[2779,2778,2775,2776,2],[2783,2785,2782,2780,0],[2785,2784,2781,2782,1],[2789,2791,2788,2786,2],[2791,2790,2787,2788,5],[2792,2793,2802,5],[2792,2803,2793,6],[2793,2794,2802,0],[2793,2803,2794,4],[2794,2795,2802,4],[2794,2803,2795,2],[2795,2796,2802,6],[2795,2803,2796,4],[2796,2797,2802,1],[2796,2803,2797,3],[2797,2798,2802,5],[2797,2803,2798,2],[2798,2799,2802,1],[2798,2803,2799,3],[2799,2800,2802,1],[2799,2803,2800,3],[2800,2801,2802,1],[2800,2803,2801,3],[2801,2792,2802,5],[2801,2803,2792,2],[2804,2805,2814,0],[2804,2815,2805,4],[2805,2806,2814,6],[2805,2815,2806,3],[2806,2807,2814,4],[2806,2815,2807,2],[2807,2808,2814,6],[2807,2815,2808,2],[2808,2809,2814,1],[2808,2815,2809,1],[2809,2810,2814,4],[2809,2815,2810,1],[2810,2811,2814,6],[2810,2815,2811,6],[2811,2812,2814,4],[2811,2815,2812,1],[2812,2813,2814,6],[2812,2815,2813,2],[2813,2804,2814,5],[2813,2815,2804,2],[2816,2817,2833,0],[2816,2834,2817,1],[2817,2818,2833,4],[2817,2834,2818,6],[2818,2819,2833,1],[2818,2834,2819,4],[2833,2820,2819,5],[2820,2834,2819,6],[2820,2821,2833,6],[2820,2834,2821,6],[2833,2822,2821,5],[2822,2834,2821,3],[2822,2823,2833,6],[2822,2834,2823,1],[2823,2824,2833,4],[2823,2834,2824,3],[2824,2825,2833,0],[2824,2834,2825,6],[2825,2826,2833,4],[2825,2834,2826,2],[2826,2827,2833,1],[2826,2834,2827,6],[2827,2828,2833,4],[2827,2834,2828,6],[2828,2829,2833,0],[2828,2834,2829,2],[2829,2830,2833,5],[2829,2834,2830,4],[2830,2831,2833,5],[2830,2834,2831,2],[2831,2832,2833,4],[2831,2834,2832,1],[2832,2816,2833,6],[2832,2834,2816,3],[2835,2836,2845,5],[2835,2846,2836,6],[2836,2837,2845,5],[2836,2846,2837,2],[2837,2838,2845,6],[2837,2846,2838,1],[2838,2839,2845,6],[2838,2846,2839,1],[2839,2840,2845,5],[2839,2846,2840,1],[2840,2841,2845,4],[2840,2846,2841,4],[2841,2842,2845,1],[2841,2846,2842,2],[2842,2843,2845,1],[2842,2846,2843,6],[2843,2844,2845,6],[2843,2846,2844,2],[2844,2835,2845,6],[2844,2846,2835,2],[2847,2848,2857,0],[2847,2858,2848,1],[2848,2849,2857,4],[2848,2858,2849,6],[2849,2850,2857,5],[2849,2858,2850,6],[2850,2851,2857,4],[2850,2858,2851,6],[2851,2852,2857,0],[2851,2858,2852,1],[2852,2853,2857,5],[2852,2858,2853,4],[2853,2854,2857,1],[2853,2858,2854,1],[2854,2855,2857,0],[2854,2858,2855,4],[2855,2856,2857,6],[2855,2858,2856,4],[2856,2847,2857,6],[2856,2858,2847,1],[2859,2860,2876,4],[2859,2877,2860,3],[2860,2861,2876,1],[2860,2877,2861,6],[2861,2862,2876,0],[2861,2877,2862,4],[2876,2863,2862,6],[2863,2877,2862,6],[2863,2864,2876,0],[2863,2877,2864,6],[2864,2865,2876,1],[2864,2877,2865,4],[2865,2866,2876,0],[2865,2877,2866,2],[2866,2867,2876,5],[2866,2877,2867,2],[2867,2868,2876,1],[2867,2877,2868,4],[2868,2869,2876,6],[2868,2877,2869,4],[2869,2870,2876,1],[2869,2877,2870,1],[2870,2871,2876,6],[2870,2877,2871,1],[2871,2872,2876,1],[2871,2877,2872,4],[2872,2873,2876,4],[2872,2877,2873,4],[2873,2874,2876,0],[2873,2877,2874,6],[2874,2875,2876,4],[2874,2877,2875,2],[2875,2859,2876,6],[2875,2877,2859,3],[2878,2879,2895,5],[2878,2896,2879,1],[2879,2880,2895,6],[2879,2896,2880,3],[2880,2881,2895,0],[2880,2896,2881,2],[2895,2882,2881,1],[2882,2896,2881,1],[2882,2883,2895,5],[2882,2896,2883,3],[2883,2884,2895,6],[2883,2896,2884,3],[2884,2885,2895,0],[2884,2896,2885,4],[2885,2886,2895,4],[2885,2896,2886,6],[2886,2887,2895,0],[2886,2896,2887,2],[2887,2888,2895,5],[2887,2896,2888,4],[2888,2889,2895,4],[2888,2896,2889,6],[2889,2890,2895,6],[2889,2896,2890,6],[2890,2891,2895,6],[2890,2896,2891,4],[2891,2892,2895,0],[2891,2896,2892,1],[2892,2893,2895,0],[2892,2896,2893,1],[2893,2894,2895,0],[2893,2896,2894,1],[2894,2878,2895,0],[2894,2896,2878,3],[2897,2898,2907,6],[2897,2908,2898,4],[2898,2899,2907,0],[2898,2908,2899,2],[2899,2900,2907,6],[2899,2908,2900,1],[2900,2901,2907,0],[2900,2908,2901,4],[2901,2902,2907,6],[2901,2908,2902,1],[2902,2903,2907,6],[2902,2908,2903,1],[2903,2904,2907,6],[2903,2908,2904,2],[2904,2905,2907,1],[2904,2908,2905,4],[2905,2906,2907,6],[2905,2908,2906,2],[2906,2897,2907,5],[2906,2908,2897,1],[2909,2910,2926,6],[2909,2927,2910,4],[2910,2911,2926,5],[2910,2927,2911,1],[2911,2912,2926,1],[2911,2927,2912,1],[2926,2913,2912,4],[2913,2927,2912,1],[2913,2914,2926,4],[2913,2927,2914,1],[2914,2915,2926,5],[2914,2927,2915,6],[2915,2916,2926,4],[2915,2927,2916,1],[2916,2917,2926,0],[2916,2927,2917,6],[2917,2918,2926,1],[2917,2927,2918,3],[2918,2919,2926,1],[2918,2927,2919,4],[2919,2920,2926,6],[2919,2927,2920,1],[2920,2921,2926,1],[2920,2927,2921,4],[2921,2922,2926,5],[2921,2927,2922,1],[2922,2923,2926,6],[2922,2927,2923,3],[2923,2924,2926,5],[2923,2927,2924,1],[2924,2925,2926,5],[2924,2927,2925,1],[2925,2909,2926,5],[2925,2927,2909,2],[2931,2932,2929,2928,0],[2932,2933,2930,2929,4],[2933,2931,2928,2930,0],[2934,2935,2932,2931,6],[2935,2936,2933,2932,4],[2936,2934,2931,2933,6],[2937,2928,2929,4],[2937,2929,2930,4],[2937,2930,2928,4],[2935,2934,2938,4],[2936,2935,2938,4],[2934,2936,2938,4],[2942,2943,2940,2939,1],[2943,2944,2941,2940,6],[2944,2942,2939,2941,1],[2945,2946,2943,2942,4],[2946,2947,2944,2943,6],[2947,2945,2942,2944,5],[2948,2939,2940,4],[2948,2940,2941,4],[2948,2941,2939,4],[2946,2945,2949,4],[2947,2946,2949,4],[2945,2947,2949,4],[2953,2954,2951,2950,1],[2954,2955,2952,2951,2],[2955,2953,2950,2952,6],[2956,2957,2954,2953,0],[2957,2958,2955,2954,4],[2958,2956,2953,2955,1],[2959,2950,2951,4],[2959,2951,2952,4],[2959,2952,2950,4],[2957,2956,2960,4],[2958,2957,2960,4],[2956,2958,2960,4],[2961,2962,2978,6],[2961,2979,2962,2],[2962,2963,2978,4],[2962,2979,2963,2],[2963,2964,2978,1],[2963,2979,2964,1],[2978,2965,2964,4],[2965,2979,2964,6],[2965,2966,2978,1],[2965,2979,2966,6],[2966,2967,2978,6],[2966,2979,2967,3],[2967,2968,2978,6],[2967,2979,2968,2],[2968,2969,2978,5],[2968,2979,2969,2],[2969,2970,2978,5],[2969,2979,2970,2],[2970,2971,2978,5],[2970,2979,2971,6],[2971,2972,2978,4],[2971,2979,2972,2],[2972,2973,2978,6],[2972,2979,2973,3],[2973,2974,2978,6],[2973,2979,2974,1],[2974,2975,2978,1],[2974,2979,2975,4],[2975,2976,2978,0],[2975,2979,2976,3],[2976,2977,2978,1],[2976,2979,2977,1],[2977,2961,2978,0],[2977,2979,2961,1],[2980,2981,2997,5],[2980,2998,2981,2],[2981,2982,2997,6],[2981,2998,2982,4],[2982,2983,2997,0],[2982,2998,2983,2],[2997,2984,2983,5],[2984,2998,2983,3],[2984,2985,2997,4],[2984,2998,2985,3],[2985,2986,2997,0],[2985,2998,2986,2],[2986,2987,2997,1],[2986,2998,2987,3],[2987,2988,2997,4],[2987,2998,2988,2],[2988,2989,2997,0],[2988,2998,2989,4],[2989,2990,2997,1],[2989,2998,2990,1],[2990,2991,2997,5],[2990,2998,2991,4],[2991,2992,2997,4],[2991,2998,2992,1],[2997,2993,2992,1],[2993,2998,2992,4],[2993,2994,2997,4],[2993,2998,2994,4],[2994,2995,2997,6],[2994,2998,2995,4],[2995,2996,2997,0],[2995,2998,2996,6],[2996,2980,2997,5],[2996,2998,2980,4],[2999,3000,3016,6],[2999,3017,3000,3],[3000,3001,3016,1],[3000,3017,3001,3],[3001,3002,3016,0],[3001,3017,3002,6],[3016,3003,3002,1],[3003,3017,3002,2],[3003,3004,3016,0],[3003,3017,3004,2],[3004,3005,3016,4],[3004,3017,3005,6],[3005,3006,3016,6],[3005,3017,3006,1],[3006,3007,3016,0],[3006,3017,3007,3],[3007,3008,3016,0],[3007,3017,3008,1],[3008,3009,3016,6],[3008,3017,3009,3],[3009,3010,3016,1],[3009,3017,3010,2],[3010,3011,3016,5],[3010,3017,3011,6],[3016,3012,3011,5],[3012,3017,3011,6],[3012,3013,3016,4],[3012,3017,3013,2],[3013,3014,3016,4],[3013,3017,3014,6],[3014,3015,3016,5],[3014,3017,3015,3],[3015,2999,3016,1],[3015,3017,2999,1],[3021,3022,3019,3018,5],[3022,3023,3020,3019,2],[3023,3021,3018,3020,0],[3024,3025,3022,3021,4],[3025,3026,3023,3022,2],[3026,3024,3021,3023,4],[3027,3018,3019,4],[3027,3019,3020,4],[3027,3020,3018,4],[3025,3024,3028,4],[3026,3025,3028,4],[3024,3026,3028,4],[3032,3033,3030,3029,1],[3033,3034,3031,3030,0],[3034,3032,3029,3031,1],[3035,3036,3033,3032,4],[3036,3037,3034,3033,6],[3037,3035,3032,3034,0],[3038,3029,3030,4],[3038,3030,3031,4],[3038,3031,3029,4],[3036,3035,3039,4],[3037,3036,3039,4],[3035,3037,3039,4],[3043,3044,3041,3040,6],[3044,3045,3042,3041,6],[3045,3043,3040,3042,5],[3046,3047,3044,3043,2],[3047,3048,3045,3044,0],[3048,3046,3043,3045,1],[3049,3040,3041,4],[3049,3041,3042,4],[3049,3042,3040,4],[3047,3046,3050,4],[3048,3047,3050,4],[3046,3048,3050,4],[3051,3052,3068,6],[3051,3069,3052,2],[3052,3053,3068,0],[3052,3069,3053,4],[3053,3054,3068,5],[3053,3069,3054,3],[3068,3055,3054,1],[3055,3069,3054,6],[3055,3056,3068,5],[3055,3069,3056,1],[3056,3057,3068,4],[3056,3069,3057,3],[3057,3058,3068,5],[3057,3069,3058,6],[3058,3059,3068,1],[3058,3069,3059,1],[3059,3060,3068,6],[3059,3069,3060,1],[3060,3061,3068,4],[3060,3069,3061,2],[3061,3062,3068,1],[3061,3069,3062,6],[3062,3063,3068,1],[3062,3069,3063,4],[3063,3064,3068,4],[3063,3069,3064,4],[3064,3065,3068,6],[3064,3069,3065,6],[3065,3066,3068,6],[3065,3069,3066,2],[3066,3067,3068,6],[3066,3069,3067,2],[3067,3051,3068,0],[3067,3069,3051,3],[3070,3071,3087,6],[3070,3088,3071,1],[3071,3072,3087,0],[3071,3088,3072,2],[3072,3073,3087,5],[3072,3088,3073,2],[3087,3074,3073,6],[3074,3088,3073,2],[3074,3075,3087,1],[3074,3088,3075,2],[3087,3076,3075,1],[3076,3088,3075,2],[3076,3077,3087,5],[3076,3088,3077,4],[3077,3078,3087,6],[3077,3088,3078,3],[3078,3079,3087,1],[3078,3088,3079,4],[3079,3080,3087,1],[3079,3088,3080,2],[3080,3081,3087,1],[3080,3088,3081,1],[3081,3082,3087,4],[3081,3088,3082,2],[3087,3083,3082,1],[3083,3088,3082,2],[3083,3084,3087,6],[3083,3088,3084,6],[3084,3085,3087,0],[3084,3088,3085,3],[3085,3086,3087,1],[3085,3088,3086,6],[3086,3070,3087,6],[3086,3088,3070,2],[3089,3090,3106,5],[3089,3107,3090,3],[3090,3091,3106,5],[3090,3107,3091,2],[3091,3092,3106,4],[3091,3107,3092,3],[3106,3093,3092,4],[3093,3107,3092,2],[3093,3094,3106,0],[3093,3107,3094,2],[3094,3095,3106,6],[3094,3107,3095,6],[3095,3096,3106,5],[3095,3107,3096,1],[3096,3097,3106,6],[3096,3107,3097,4],[3097,3098,3106,5],[3097,3107,3098,4],[3098,3099,3106,0],[3098,3107,3099,1],[3099,3100,3106,6],[3099,3107,3100,2],[3100,3101,3106,5],[3100,3107,3101,2],[3106,3102,3101,6],[3102,3107,3101,4],[3102,3103,3106,1],[3102,3107,3103,2],[3103,3104,3106,6],[3103,3107,3104,1],[3104,3105,3106,5],[3104,3107,3105,6],[3105,3089,3106,1],[3105,3107,3089,3],[3111,3112,3109,3108,2],[3112,3113,3110,3109,4],[3113,3111,3108,3110,0],[3114,3115,3112,3111,0],[3115,3116,3113,3112,5],[3116,3114,3111,3113,1],[3117,3108,3109,4],[3117,3109,3110,4],[3117,3110,3108,4],[3115,3114,3118,4],[3116,3115,3118,4],[3114,3116,3118,4],[3122,3123,3120,3119,2],[3123,3124,3121,3120,1],[3124,3122,3119,3121,4],[3125,3126,3123,3122,4],[3126,3127,3124,3123,5],[3127,3125,3122,3124,1],[3128,3119,3120,4],[3128,3120,3121,4],[3128,3121,3119,4],[3126,3125,3129,4],[3127,3126,3129,4],[3125,3127,3129,4],[3133,3134,3131,3130,6],[3134,3135,3132,3131,1],[3135,3133,3130,3132,5],[3136,3137,3134,3133,2],[3137,3138,3135,3134,5],[3138,3136,3133,3135,0],[3139,3130,3131,4],[3139,3131,3132,4],[3139,3132,3130,4],[3137,3136,3140,4],[3138,3137,3140,4],[3136,3138,3140,4],[3141,3142,3158,4],[3141,3159,3142,1],[3142,3143,3158,6],[3142,3159,3143,4],[3143,3144,3158,5],[3143,3159,3144,2],[3158,3145,3144,6],[3145,3159,3144,4],[3145,3146,3158,6],[3145,3159,3146,4],[3146,3147,3158,0],[3146,3159,3147,2],[3147,3148,3158,4],[3147,3159,3148,2],[3148,3149,3158,5],[3148,3159,3149,3],[3149,3150,3158,0],[3149,3159,3150,6],[3150,3151,3158,1],[3150,3159,3151,4],[3151,3152,3158,0],[3151,3159,3152,2],[3152,3153,3158,5],[3152,3159,3153,1],[3158,3154,3153,6],[3154,3159,3153,3],[3154,3155,3158,5],[3154,3159,3155,4],[3155,3156,3158,4],[3155,3159,3156,1],[3156,3157,3158,1],[3156,3159,3157,6],[3157,3141,3158,5],[3157,3159,3141,6],[3160,3161,3177,1],[3160,3178,3161,2],[3161,3162,3177,6],[3161,3178,3162,2],[3162,3163,3177,0],[3162,3178,3163,4],[3177,3164,3163,0],[3164,3178,3163,1],[3164,3165,3177,5],[3164,3178,3165,3],[3177,3166,3165,6],[3166,3178,3165,6],[3166,3167,3177,5],[3166,3178,3167,3],[3167,3168,3177,4],[3167,3178,3168,1],[3168,3169,3177,6],[3168,3178,3169,1],[3169,3170,3177,4],[3169,3178,3170,4],[3170,3171,3177,0],[3170,3178,3171,6],[3171,3172,3177,5],[3171,3178,3172,4],[3172,3173,3177,4],[3173,3178,3172,6],[3173,3174,3177,6],[3173,3178,3174,6],[3174,3175,3177,0],[3174,3178,3175,2],[3175,3176,3177,0],[3175,3178,3176,6],[3176,3160,3177,0],[3176,3178,3160,3],[3179,3180,3196,5],[3179,3197,3180,6],[3180,3181,3196,6],[3180,3197,3181,4],[3181,3182,3196,6],[3181,3197,3182,6],[3196,3183,3182,5],[3183,3197,3182,6],[3183,3184,3196,6],[3183,3197,3184,2],[3196,3185,3184,0],[3185,3197,3184,4],[3185,3186,3196,4],[3185,3197,3186,2],[3186,3187,3196,6],[3186,3197,3187,1],[3187,3188,3196,6],[3187,3197,3188,3],[3188,3189,3196,5],[3188,3197,3189,3],[3189,3190,3196,5],[3189,3197,3190,3],[3190,3191,3196,0],[3190,3197,3191,4],[3196,3192,3191,5],[3192,3197,3191,4],[3192,3193,3196,1],[3192,3197,3193,4],[3193,3194,3196,0],[3193,3197,3194,4],[3194,3195,3196,6],[3194,3197,3195,3],[3195,3179,3196,6],[3195,3197,3179,6],[3201,3202,3199,3198,2],[3202,3203,3200,3199,1],[3203,3201,3198,3200,5],[3204,3205,3202,3201,2],[3205,3206,3203,3202,2],[3206,3204,3201,3203,6],[3207,3198,3199,4],[3207,3199,3200,4],[3207,3200,3198,4],[3205,3204,3208,4],[3206,3205,3208,4],[3204,3206,3208,4],[3212,3213,3210,3209,1],[3213,3214,3211,3210,1],[3214,3212,3209,3211,5],[3215,3216,3213,3212,2],[3216,3217,3214,3213,5],[3217,3215,3212,3214,5],[3218,3209,3210,4],[3218,3210,3211,4],[3218,3211,3209,4],[3216,3215,3219,4],[3217,3216,3219,4],[3215,3217,3219,4],[3223,3224,3221,3220,5],[3224,3225,3222,3221,2],[3225,3223,3220,3222,6],[3226,3227,3224,3223,0],[3227,3228,3225,3224,1],[3228,3226,3223,3225,1],[3229,3220,3221,4],[3229,3221,3222,4],[3229,3222,3220,4],[3227,3226,3230,4],[3228,3227,3230,4],[3226,3228,3230,4],[3231,3232,3248,1],[3231,3249,3232,6],[3232,3233,3248,6],[3232,3249,3233,4],[3233,3234,3248,5],[3233,3249,3234,1],[3248,3235,3234,6],[3235,3249,3234,1],[3235,3236,3248,5],[3235,3249,3236,4],[3248,3237,3236,0],[3237,3249,3236,6],[3237,3238,3248,6],[3237,3249,3238,4],[3238,3239,3248,0],[3238,3249,3239,3],[3239,3240,3248,1],[3239,3249,3240,1],[3240,3241,3248,0],[3240,3249,3241,6],[3241,3242,3248,5],[3241,3249,3242,4],[3242,3243,3248,6],[3242,3249,3243,1],[3248,3244,3243,6],[3244,3249,3243,4],[3244,3245,3248,6],[3244,3249,3245,4],[3245,3246,3248,1],[3245,3249,3246,2],[3246,3247,3248,0],[3246,3249,3247,2],[3247,3231,3248,0],[3247,3249,3231,6],[3250,3251,3267,4],[3250,3268,3251,2],[3251,3252,3267,4],[3251,3268,3252,2],[3252,3253,3267,5],[3252,3268,3253,3],[3267,3254,3253,1],[3254,3268,3253,3],[3254,3255,3267,6],[3254,3268,3255,6],[3267,3256,3255,4],[3256,3268,3255,6],[3256,3257,3267,6],[3256,3268,3257,1],[3257,3258,3267,4],[3257,3268,3258,3],[3258,3259,3267,0],[3258,3268,3259,6],[3259,3260,3267,1],[3259,3268,3260,1],[3260,3261,3267,4],[3260,3268,3261,4],[3261,3262,3267,1],[3261,3268,3262,6],[3262,3263,3267,1],[3262,3268,3263,1],[3263,3264,3267,5],[3263,3268,3264,3],[3264,3265,3267,6],[3264,3268,3265,4],[3265,3266,3267,5],[3265,3268,3266,2],[3266,3250,3267,0],[3266,3268,3250,2],[3269,3270,3286,5],[3269,3287,3270,6],[3270,3271,3286,5],[3270,3287,3271,3],[3271,3272,3286,1],[3271,3287,3272,1],[3286,3273,3272,0],[3273,3287,3272,4],[3273,3274,3286,1],[3273,3287,3274,4],[3286,3275,3274,1],[3275,3287,3274,2],[3275,3276,3286,0],[3275,3287,3276,4],[3276,3277,3286,0],[3276,3287,3277,1],[3277,3278,3286,4],[3277,3287,3278,4],[3278,3279,3286,4],[3278,3287,3279,3],[3279,3280,3286,4],[3279,3287,3280,2],[3280,3281,3286,5],[3280,3287,3281,6],[3281,3282,3286,0],[3281,3287,3282,2],[3282,3283,3286,1],[3282,3287,3283,3],[3283,3284,3286,5],[3283,3287,3284,1],[3284,3285,3286,4],[3284,3287,3285,4],[3285,3269,3286,4],[3285,3287,3269,1],[3291,3292,3289,3288,2],[3292,3293,3290,3289,6],[3293,3291,3288,3290,2],[3294,3295,3292,3291,5],[3295,3296,3293,3292,0],[3296,3294,3291,3293,6],[3297,3288,3289,4],[3297,3289,3290,4],[3297,3290,3288,4],[3295,3294,3298,4],[3296,3295,3298,4],[3294,3296,3298,4],[3302,3303,3300,3299,5],[3303,3304,3301,3300,1],[3304,3302,3299,3301,5],[3305,3306,3303,3302,6],[3306,3307,3304,3303,6],[3307,3305,3302,3304,1],[3308,3299,3300,4],[3308,3300,3301,4],[3308,3301,3299,4],[3306,3305,3309,4],[3307,3306,3309,4],[3305,3307,3309,4],[3313,3314,3311,3310,0],[3314,3315,3312,3311,5],[3315,3313,3310,3312,2],[3316,3317,3314,3313,6],[3317,3318,3315,3314,1],[3318,3316,3313,3315,4],[3319,3310,3311,4],[3319,3311,3312,4],[3319,3312,3310,4],[3317,3316,3320,4],[3318,3317,3320,4],[3316,3318,3320,4],[3321,3322,3338,4],[3321,3339,3322,2],[3322,3323,3338,5],[3322,3339,3323,3],[3323,3324,3338,6],[3323,3339,3324,3],[3338,3325,3324,1],[3325,3339,3324,4],[3325,3326,3338,0],[3325,3339,3326,4],[3338,3327,3326,4],[3327,3339,3326,1],[3327,3328,3338,0],[3327,3339,3328,2],[3328,3329,3338,1],[3328,3339,3329,1],[3329,3330,3338,1],[3329,3339,3330,1],[3330,3331,3338,0],[3330,3339,3331,6],[3331,3332,3338,4],[3331,3339,3332,2],[3332,3333,3338,1],[3332,3339,3333,4],[3333,3334,3338,4],[3334,3339,3333,6],[3334,3335,3338,6],[3334,3339,3335,2],[3335,3336,3338,4],[3335,3339,3336,1],[3336,3337,3338,1],[3336,3339,3337,4],[3337,3321,3338,0],[3337,3339,3321,6],[3340,3341,3350,0],[3340,3351,3341,6],[3341,3342,3350,0],[3341,3351,3342,6],[3342,3343,3350,6],[3342,3351,3343,4],[3343,3344,3350,5],[3343,3351,3344,2],[3344,3345,3350,0],[3344,3351,3345,4],[3345,3346,3350,1],[3345,3351,3346,6],[3346,3347,3350,5],[3346,3351,3347,4],[3347,3348,3350,0],[3347,3351,3348,1],[3348,3349,3350,1],[3348,3351,3349,1],[3349,3340,3350,0],[3349,3351,3340,6],[3352,3353,3369,6],[3352,3370,3353,1],[3353,3354,3369,4],[3353,3370,3354,6],[3354,3355,3369,4],[3354,3370,3355,3],[3369,3356,3355,4],[3356,3370,3355,6],[3356,3357,3369,6],[3356,3370,3357,3],[3369,3358,3357,1],[3358,3370,3357,1],[3358,3359,3369,4],[3358,3370,3359,2],[3359,3360,3369,4],[3359,3370,3360,2],[3360,3361,3369,5],[3360,3370,3361,3],[3361,3362,3369,6],[3361,3370,3362,6],[3362,3363,3369,6],[3362,3370,3363,6],[3363,3364,3369,4],[3363,3370,3364,1],[3364,3365,3369,5],[3364,3370,3365,3],[3365,3366,3369,0],[3365,3370,3366,6],[3366,3367,3369,0],[3366,3370,3367,3],[3367,3368,3369,5],[3367,3370,3368,3],[3368,3352,3369,6],[3368,3370,3352,3],[3371,3372,3381,5],[3371,3382,3372,4],[3372,3373,3381,6],[3372,3382,3373,1],[3373,3374,3381,6],[3373,3382,3374,1],[3374,3375,3381,1],[3374,3382,3375,4],[3375,3376,3381,0],[3375,3382,3376,2],[3376,3377,3381,5],[3376,3382,3377,6],[3377,3378,3381,6],[3377,3382,3378,3],[3378,3379,3381,0],[3378,3382,3379,1],[3379,3380,3381,5],[3379,3382,3380,4],[3380,3371,3381,4],[3380,3382,3371,6],[3383,3384,3393,6],[3383,3394,3384,4],[3384,3385,3393,1],[3384,3394,3385,1],[3385,3386,3393,4],[3385,3394,3386,1],[3386,3387,3393,0],[3386,3394,3387,4],[3387,3388,3393,5],[3387,3394,3388,6],[3388,3389,3393,1],[3388,3394,3389,4],[3389,3390,3393,1],[3389,3394,3390,2],[3390,3391,3393,4],[3390,3394,3391,2],[3391,3392,3393,4],[3391,3394,3392,4],[3392,3383,3393,1],[3392,3394,3383,2],[3395,3396,3412,4],[3395,3413,3396,1],[3396,3397,3412,4],[3396,3413,3397,6],[3397,3398,3412,5],[3397,3413,3398,2],[3412,3399,3398,4],[3399,3413,3398,6],[3399,3400,3412,6],[3399,3413,3400,6],[3400,3401,3412,0],[3400,3413,3401,3],[3401,3402,3412,4],[3401,3413,3402,3],[3402,3403,3412,6],[3402,3413,3403,4],[3403,3404,3412,6],[3403,3413,3404,1],[3404,3405,3412,0],[3404,3413,3405,4],[3405,3406,3412,0],[3405,3413,3406,1],[3406,3407,3412,6],[3406,3413,3407,4],[3407,3408,3412,0],[3407,3413,3408,4],[3408,3409,3412,5],[3408,3413,3409,4],[3409,3410,3412,0],[3409,3413,3410,1],[3410,3411,3412,1],[3410,3413,3411,6],[3411,3395,3412,0],[3411,3413,3395,3],[3414,3415,3431,0],[3414,3432,3415,1],[3415,3416,3431,5],[3415,3432,3416,2],[3416,3417,3431,6],[3416,3432,3417,3],[3431,3418,3417,5],[3418,3432,3417,1],[3418,3419,3431,4],[3418,3432,3419,3],[3419,3420,3431,4],[3419,3432,3420,2],[3420,3421,3431,1],[3420,3432,3421,6],[3421,3422,3431,1],[3421,3432,3422,6],[3422,3423,3431,0],[3422,3432,3423,4],[3423,3424,3431,0],[3423,3432,3424,3],[3424,3425,3431,1],[3424,3432,3425,4],[3425,3426,3431,4],[3425,3432,3426,4],[3426,3427,3431,0],[3426,3432,3427,2],[3427,3428,3431,0],[3427,3432,3428,2],[3428,3429,3431,0],[3428,3432,3429,3],[3429,3430,3431,0],[3429,3432,3430,4],[3430,3414,3431,4],[3430,3432,3414,2],[3433,3434,3443,4],[3433,3444,3434,3],[3434,3435,3443,6],[3434,3444,3435,3],[3435,3436,3443,1],[3435,3444,3436,1],[3436,3437,3443,5],[3436,3444,3437,4],[3437,3438,3443,4],[3437,3444,3438,6],[3438,3439,3443,4],[3438,3444,3439,2],[3439,3440,3443,5],[3439,3444,3440,2],[3440,3441,3443,4],[3440,3444,3441,1],[3441,3442,3443,5],[3441,3444,3442,2],[3442,3433,3443,4],[3442,3444,3433,1],[3445,3446,3455,0],[3445,3456,3446,2],[3446,3447,3455,1],[3446,3456,3447,2],[3447,3448,3455,4],[3447,3456,3448,3],[3448,3449,3455,0],[3448,3456,3449,6],[3449,3450,3455,5],[3449,3456,3450,4],[3450,3451,3455,0],[3450,3456,3451,6],[3451,3452,3455,6],[3451,3456,3452,4],[3452,3453,3455,4],[3452,3456,3453,3],[3453,3454,3455,0],[3453,3456,3454,3],[3454,3445,3455,5],[3454,3456,3445,6],[3457,3458,3474,5],[3457,3475,3458,2],[3458,3459,3474,4],[3458,3475,3459,1],[3459,3460,3474,4],[3459,3475,3460,2],[3474,3461,3460,5],[3461,3475,3460,3],[3461,3462,3474,1],[3461,3475,3462,1],[3462,3463,3474,4],[3462,3475,3463,3],[3463,3464,3474,4],[3463,3475,3464,4],[3464,3465,3474,6],[3464,3475,3465,2],[3465,3466,3474,0],[3465,3475,3466,6],[3466,3467,3474,1],[3466,3475,3467,4],[3467,3468,3474,5],[3467,3475,3468,3],[3468,3469,3474,0],[3468,3475,3469,2],[3469,3470,3474,5],[3469,3475,3470,1],[3470,3471,3474,4],[3470,3475,3471,1],[3471,3472,3474,6],[3471,3475,3472,6],[3472,3473,3474,4],[3472,3475,3473,2],[3473,3457,3474,5],[3473,3475,3457,2],[3476,3477,3493,1],[3476,3494,3477,1],[3477,3478,3493,5],[3477,3494,3478,6],[3478,3479,3493,5],[3478,3494,3479,4],[3493,3480,3479,5],[3480,3494,3479,2],[3480,3481,3493,0],[3480,3494,3481,2],[3481,3482,3493,4],[3481,3494,3482,3],[3482,3483,3493,4],[3482,3494,3483,6],[3483,3484,3493,6],[3483,3494,3484,3],[3484,3485,3493,5],[3484,3494,3485,4],[3485,3486,3493,0],[3485,3494,3486,1],[3486,3487,3493,0],[3486,3494,3487,6],[3487,3488,3493,1],[3487,3494,3488,1],[3493,3489,3488,4],[3489,3494,3488,3],[3489,3490,3493,1],[3489,3494,3490,2],[3490,3491,3493,6],[3490,3494,3491,2],[3491,3492,3493,6],[3491,3494,3492,6],[3492,3476,3493,6],[3492,3494,3476,3],[3495,3496,3505,0],[3495,3506,3496,6],[3496,3497,3505,4],[3496,3506,3497,6],[3497,3498,3505,5],[3497,3506,3498,4],[3498,3499,3505,5],[3498,3506,3499,4],[3499,3500,3505,6],[3499,3506,3500,2],[3500,3501,3505,6],[3500,3506,3501,4],[3501,3502,3505,0],[3501,3506,3502,4],[3502,3503,3505,4],[3502,3506,3503,3],[3503,3504,3505,0],[3503,3506,3504,2],[3504,3495,3505,1],[3504,3506,3495,3],[3507,3508,3517,6],[3507,3518,3508,2],[3508,3509,3517,1],[3508,3518,3509,4],[3509,3510,3517,1],[3509,3518,3510,4],[3510,3511,3517,1],[3510,3518,3511,2],[3511,3512,3517,5],[3511,3518,3512,2],[3512,3513,3517,1],[3512,3518,3513,3],[3513,3514,3517,6],[3513,3518,3514,1],[3514,3515,3517,0],[3514,3518,3515,6],[3515,3516,3517,4],[3515,3518,3516,4],[3516,3507,3517,6],[3516,3518,3507,6],[3519,3520,3536,4],[3519,3537,3520,1],[3520,3521,3536,0],[3520,3537,3521,6],[3521,3522,3536,4],[3521,3537,3522,6],[3536,3523,3522,6],[3523,3537,3522,2],[3523,3524,3536,5],[3523,3537,3524,6],[3524,3525,3536,1],[3525,3537,3524,4],[3525,3526,3536,5],[3525,3537,3526,6],[3526,3527,3536,5],[3526,3537,3527,4],[3527,3528,3536,6],[3527,3537,3528,4],[3528,3529,3536,0],[3528,3537,3529,4],[3529,3530,3536,6],[3529,3537,3530,1],[3530,3531,3536,4],[3530,3537,3531,3],[3536,3532,3531,6],[3532,3537,3531,1],[3532,3533,3536,6],[3532,3537,3533,1],[3533,3534,3536,1],[3533,3537,3534,6],[3534,3535,3536,5],[3534,3537,3535,6],[3535,3519,3536,0],[3535,3537,3519,2],[3538,3539,3555,4],[3538,3556,3539,2],[3539,3540,3555,1],[3539,3556,3540,4],[3540,3541,3555,5],[3540,3556,3541,4],[3555,3542,3541,1],[3542,3556,3541,6],[3542,3543,3555,6],[3542,3556,3543,4],[3555,3544,3543,0],[3544,3556,3543,4],[3544,3545,3555,1],[3544,3556,3545,1],[3545,3546,3555,0],[3545,3556,3546,2],[3546,3547,3555,5],[3546,3556,3547,6],[3547,3548,3555,4],[3547,3556,3548,4],[3548,3549,3555,6],[3548,3556,3549,2],[3549,3550,3555,6],[3549,3556,3550,1],[3555,3551,3550,4],[3551,3556,3550,3],[3551,3552,3555,4],[3551,3556,3552,1],[3552,3553,3555,6],[3552,3556,3553,1],[3553,3554,3555,0],[3553,3556,3554,6],[3554,3538,3555,6],[3554,3556,3538,1],[3557,3558,3567,6],[3557,3568,3558,6],[3558,3559,3567,0],[3558,3568,3559,1],[3559,3560,3567,5],[3559,3568,3560,6],[3560,3561,3567,0],[3560,3568,3561,4],[3561,3562,3567,0],[3561,3568,3562,4],[3562,3563,3567,4],[3562,3568,3563,4],[3563,3564,3567,6],[3563,3568,3564,2],[3564,3565,3567,5],[3564,3568,3565,2],[3565,3566,3567,1],[3565,3568,3566,4],[3566,3557,3567,0],[3566,3568,3557,3],[3569,3570,3579,4],[3569,3580,3570,2],[3570,3571,3579,5],[3570,3580,3571,2],[3571,3572,3579,0],[3571,3580,3572,6],[3572,3573,3579,6],[3572,3580,3573,3],[3573,3574,3579,6],[3573,3580,3574,1],[3574,3575,3579,1],[3574,3580,3575,1],[3575,3576,3579,5],[3575,3580,3576,4],[3576,3577,3579,6],[3576,3580,3577,2],[3577,3578,3579,0],[3577,3580,3578,1],[3578,3569,3579,4],[3578,3580,3569,6],[3581,3582,3598,0],[3581,3599,3582,1],[3582,3583,3598,6],[3582,3599,3583,4],[3583,3584,3598,0],[3583,3599,3584,2],[3598,3585,3584,0],[3585,3599,3584,6],[3585,3586,3598,5],[3585,3599,3586,1],[3598,3587,3586,4],[3587,3599,3586,2],[3587,3588,3598,5],[3587,3599,3588,1],[3588,3589,3598,0],[3588,3599,3589,3],[3589,3590,3598,4],[3589,3599,3590,3],[3590,3591,3598,1],[3590,3599,3591,4],[3591,3592,3598,0],[3591,3599,3592,1],[3592,3593,3598,1],[3592,3599,3593,6],[3593,3594,3598,5],[3593,3599,3594,6],[3594,3595,3598,5],[3594,3599,3595,2],[3595,3596,3598,1],[3595,3599,3596,6],[3596,3597,3598,5],[3596,3599,3597,6],[3597,3581,3598,0],[3597,3599,3581,6],[3600,3601,3610,6],[3600,3611,3601,6],[3601,3602,3610,5],[3601,3611,3602,2],[3602,3603,3610,1],[3602,3611,3603,1],[3603,3604,3610,6],[3603,3611,3604,4],[3604,3605,3610,0],[3604,3611,3605,4],[3605,3606,3610,5],[3605,3611,3606,1],[3606,3607,3610,6],[3606,3611,3607,4],[3607,3608,3610,6],[3607,3611,3608,4],[3608,3609,3610,0],[3608,3611,3609,3],[3609,3600,3610,4],[3609,3611,3600,3],[3612,3613,3622,1],[3612,3623,3613,3],[3613,3614,3622,0],[3613,3623,3614,6],[3614,3615,3622,5],[3614,3623,3615,6],[3615,3616,3622,5],[3615,3623,3616,1],[3616,3617,3622,5],[3616,3623,3617,2],[3617,3618,3622,4],[3617,3623,3618,3],[3618,3619,3622,5],[3618,3623,3619,6],[3619,3620,3622,1],[3619,3623,3620,4],[3620,3621,3622,4],[3620,3623,3621,6],[3621,3612,3622,1],[3621,3623,3612,3],[3624,3625,3634,1],[3624,3635,3625,2],[3625,3626,3634,0],[3625,3635,3626,2],[3626,3627,3634,1],[3626,3635,3627,6],[3627,3628,3634,4],[3627,3635,3628,1],[3628,3629,3634,5],[3628,3635,3629,6],[3629,3630,3634,6],[3629,3635,3630,6],[3630,3631,3634,1],[3630,3635,3631,1],[3631,3632,3634,6],[3631,3635,3632,2],[3632,3633,3634,4],[3632,3635,3633,4],[3633,3624,3634,1],[3633,3635,3624,3],[3636,3637,3646,5],[3636,3647,3637,1],[3637,3638,3646,4],[3637,3647,3638,4],[3638,3639,3646,1],[3638,3647,3639,6],[3639,3640,3646,0],[3639,3647,3640,4],[3640,3641,3646,1],[3640,3647,3641,6],[3641,3642,3646,6],[3641,3647,3642,1],[3642,3643,3646,1],[3642,3647,3643,3],[3643,3644,3646,0],[3643,3647,3644,2],[3644,3645,3646,0],[3644,3647,3645,4],[3645,3636,3646,6],[3645,3647,3636,6],[3648,3649,3658,0],[3648,3659,3649,1],[3649,3650,3658,6],[3649,3659,3650,3],[3650,3651,3658,0],[3650,3659,3651,2],[3651,3652,3658,6],[3651,3659,3652,4],[3652,3653,3658,6],[3652,3659,3653,3],[3653,3654,3658,0],[3653,3659,3654,1],[3654,3655,3658,4],[3654,3659,3655,6],[3655,3656,3658,0],[3655,3659,3656,2],[3656,3657,3658,5],[3656,3659,3657,6],[3657,3648,3658,0],[3657,3659,3648,6],[3660,3661,3677,6],[3660,3678,3661,1],[3661,3662,3677,5],[3661,3678,3662,4],[3662,3663,3677,4],[3662,3678,3663,2],[3677,3664,3663,0],[3664,3678,3663,2],[3664,3665,3677,4],[3664,3678,3665,1],[3665,3666,3677,1],[3665,3678,3666,6],[3666,3667,3677,0],[3666,3678,3667,6],[3667,3668,3677,0],[3667,3678,3668,6],[3668,3669,3677,5],[3668,3678,3669,4],[3669,3670,3677,6],[3669,3678,3670,4],[3670,3671,3677,1],[3670,3678,3671,1],[3671,3672,3677,0],[3671,3678,3672,1],[3672,3673,3677,0],[3672,3678,3673,3],[3673,3674,3677,6],[3673,3678,3674,3],[3674,3675,3677,1],[3674,3678,3675,2],[3675,3676,3677,1],[3675,3678,3676,1],[3676,3660,3677,1],[3676,3678,3660,1],[3679,3680,3696,0],[3679,3697,3680,4],[3680,3681,3696,0],[3680,3697,3681,2],[3681,3682,3696,1],[3681,3697,3682,3],[3696,3683,3682,1],[3683,3697,3682,4],[3683,3684,3696,4],[3683,3697,3684,4],[3684,3685,3696,0],[3684,3697,3685,3],[3685,3686,3696,4],[3685,3697,3686,2],[3686,3687,3696,5],[3686,3697,3687,2],[3687,3688,3696,0],[3687,3697,3688,4],[3688,3689,3696,0],[3688,3697,3689,4],[3689,3690,3696,6],[3689,3697,3690,2],[3690,3691,3696,1],[3690,3697,3691,4],[3691,3692,3696,4],[3691,3697,3692,3],[3692,3693,3696,1],[3692,3697,3693,6],[3693,3694,3696,1],[3693,3697,3694,2],[3694,3695,3696,6],[3694,3697,3695,3],[3695,3679,3696,5],[3695,3697,3679,6],[3698,3699,3708,1],[3698,3709,3699,4],[3699,3700,3708,0],[3699,3709,3700,4],[3700,3701,3708,4],[3700,3709,3701,6],[3701,3702,3708,1],[3701,3709,3702,2],[3702,3703,3708,4],[3702,3709,3703,4],[3703,3704,3708,4],[3703,3709,3704,2],[3704,3705,3708,5],[3704,3709,3705,4],[3705,3706,3708,6],[3705,3709,3706,4],[3706,3707,3708,6],[3706,3709,3707,2],[3707,3698,3708,0],[3707,3709,3698,2],[3710,3711,3720,1],[3710,3721,3711,4],[3711,3712,3720,4],[3711,3721,3712,4],[3712,3713,3720,4],[3712,3721,3713,6],[3713,3714,3720,6],[3713,3721,3714,3],[3714,3715,3720,4],[3714,3721,3715,2],[3715,3716,3720,6],[3715,3721,3716,6],[3716,3717,3720,5],[3716,3721,3717,4],[3717,3718,3720,1],[3717,3721,3718,1],[3718,3719,3720,0],[3718,3721,3719,6],[3719,3710,3720,6],[3719,3721,3710,6],[3722,3723,3732,0],[3722,3733,3723,2],[3723,3724,3732,4],[3723,3733,3724,6],[3724,3725,3732,4],[3724,3733,3725,3],[3725,3726,3732,0],[3725,3733,3726,6],[3726,3727,3732,6],[3726,3733,3727,3],[3727,3728,3732,1],[3727,3733,3728,2],[3728,3729,3732,4],[3728,3733,3729,3],[3729,3730,3732,5],[3729,3733,3730,1],[3730,3731,3732,0],[3730,3733,3731,6],[3731,3722,3732,5],[3731,3733,3722,3],[3734,3735,3744,5],[3734,3745,3735,2],[3735,3736,3744,4],[3735,3745,3736,2],[3736,3737,3744,5],[3736,3745,3737,4],[3737,3738,3744,6],[3737,3745,3738,1],[3738,3739,3744,5],[3738,3745,3739,2],[3739,3740,3744,0],[3739,3745,3740,1],[3740,3741,3744,1],[3740,3745,3741,4],[3741,3742,3744,4],[3741,3745,3742,4],[3742,3743,3744,5],[3742,3745,3743,6],[3743,3734,3744,1],[3743,3745,3734,1],[3746,3747,3756,1],[3746,3757,3747,2],[3747,3748,3756,0],[3747,3757,3748,3],[3748,3749,3756,0],[3748,3757,3749,6],[3749,3750,3756,0],[3749,3757,3750,3],[3750,3751,3756,6],[3750,3757,3751,2],[3751,3752,3756,0],[3751,3757,3752,4],[3752,3753,3756,6],[3752,3757,3753,6],[3753,3754,3756,1],[3753,3757,3754,3],[3754,3755,3756,1],[3754,3757,3755,3],[3755,3746,3756,4],[3755,3757,3746,2],[3758,3759,3768,4],[3758,3769,3759,6],[3759,3760,3768,6],[3759,3769,3760,3],[3760,3761,3768,1],[3760,3769,3761,2],[3761,3762,3768,0],[3761,3769,3762,1],[3762,3763,3768,4],[3762,3769,3763,3],[3763,3764,3768,0],[3763,3769,3764,6],[3764,3765,3768,4],[3764,3769,3765,4],[3765,3766,3768,4],[3765,3769,3766,3],[3766,3767,3768,4],[3766,3769,3767,1],[3767,3758,3768,5],[3767,3769,3758,2],[3770,3771,3780,4],[3770,3781,3771,4],[3771,3772,3780,6],[3771,3781,3772,1],[3772,3773,3780,4],[3772,3781,3773,4],[3773,3774,3780,0],[3773,3781,3774,2],[3774,3775,3780,5],[3774,3781,3775,4],[3775,3776,3780,5],[3775,3781,3776,1],[3776,3777,3780,1],[3776,3781,3777,3],[3777,3778,3780,4],[3777,3781,3778,3],[3778,3779,3780,1],[3778,3781,3779,4],[3779,3770,3780,5],[3779,3781,3770,2],[3782,3783,3792,5],[3782,3793,3783,6],[3783,3784,3792,1],[3783,3793,3784,3],[3784,3785,3792,5],[3784,3793,3785,4],[3785,3786,3792,4],[3785,3793,3786,3],[3786,3787,3792,4],[3786,3793,3787,4],[3787,3788,3792,6],[3787,3793,3788,6],[3788,3789,3792,1],[3788,3793,3789,6],[3789,3790,3792,1],[3789,3793,3790,3],[3790,3791,3792,6],[3790,3793,3791,4],[3791,3782,3792,0],[3791,3793,3782,6]]};
+var GZ_MESH_META=null,GZ_FACE_POOL=[],GZ_FACE_LIST=[];
+var GZ_BODY_XYZ=new Float32Array(3794*3),
+ GZ_BODY_SCR=new Float32Array(3794*2),
+ GZ_BODY_DEP=new Float32Array(3794),
+ GZ_HEAD_XYZ=new Float32Array(1750*3),
+ GZ_HEAD_SCR=new Float32Array(1750*2),
+ GZ_HEAD_DEP=new Float32Array(1750);
+function gzMeshMeta(){
+ if(GZ_MESH_META)return GZ_MESH_META;
+ function build(v,f,palette){
+  var normals=new Float32Array(f.length*3),
+      fills=new Array(f.length),rgb=new Float32Array(f.length*3),
+      cx=new Float32Array(f.length),cz=new Float32Array(f.length);
+  for(var i=0;i<f.length;i++){
+   var fc=f[i],n=fc.length-1,a=fc[0]*3,b=fc[1]*3,c=fc[2]*3;
+   var ux=v[b]-v[a],uy=v[b+1]-v[a+1],uz=v[b+2]-v[a+2],
+       wx=v[c]-v[a],wy=v[c+1]-v[a+1],wz=v[c+2]-v[a+2];
+   var nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;
+   var nl=Math.hypot(nx,ny,nz)||1;nx/=nl;ny/=nl;nz/=nl;
+   normals[i*3]=nx;normals[i*3+1]=ny;normals[i*3+2]=nz;
+   var li=Math.min(1.25,0.72+0.62*Math.max(0,
+     nx*0.45+ny*-0.35+nz*0.82));
+   var col=palette[fc[n]],num2=parseInt(col.slice(1),16);
+   var r=Math.min(255,Math.round(((num2>>16)&255)*li)),
+       g=Math.min(255,Math.round(((num2>>8)&255)*li)),
+       bl=Math.min(255,Math.round((num2&255)*li));
+   rgb[i*3]=r;rgb[i*3+1]=g;rgb[i*3+2]=bl;
+   fills[i]="rgb("+r+","+g+","+bl+")";
+   var sx=0,sz=0;
+   for(var j=0;j<n;j++){sx+=v[fc[j]*3];sz+=v[fc[j]*3+2];}
+   cx[i]=sx/n;cz[i]=sz/n;
+  }
+  return {normals:normals,fills:fills,rgb:rgb,cx:cx,cz:cz};
+ }
+ GZ_MESH_META={
+  body:build(GZ_BODY_MESH.v,GZ_BODY_MESH.f,GZ_BODY_PALETTE),
+  skull:build(GZ_HEAD_MESH.skull.v,GZ_HEAD_MESH.skull.f,GZ_HEAD_PALETTE),
+  jaw:build(GZ_HEAD_MESH.jaw.v,GZ_HEAD_MESH.jaw.f,GZ_HEAD_PALETTE),
+  membrane:build(GZ_HEAD_MESH.membrane.v,
+    GZ_HEAD_MESH.membrane.f,GZ_HEAD_PALETTE)};
+ return GZ_MESH_META;
+}
+function gzInterp(table,x){
+ if(x>=table[0][0])return table[0][1];
+ for(var i=1;i<table.length;i++){
+  if(x>=table[i][0]){
+   var a=table[i-1],b=table[i];
+   return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0]);
+  }
+ }
+ return table[table.length-1][1];
+}
 /* v6.11 (Shoma 18:32): roar motion envelope. Rises as the
    sound starts, holds trembling, then settles -- about
    3.1s, matched to the roar sample's arc. */
@@ -2612,7 +2932,7 @@ function gzRoarEnv(){
    origin, so the shaft root can never detach. */
 function gzLeanShift(lean,z){
  var q=Math.max(0,Math.min(1,(z-0.75)/1.65));
- return 0.20*(lean||0)*Math.pow(q,1.35);
+ return 0.26*(lean||0)*Math.pow(q,1.35); /* v6.17: deeper arch/hunch */
 }
 function gzHeadPose(){
  var angle=0,lift=0,breath=0,lean=0;
@@ -2639,19 +2959,20 @@ function gzHeadPose(){
   }else if(ph<GZ_BEAM.hold){
    /* inhale: head up AND the upper body arches back */
    var k2=smooth01((ph-GZ_BEAM.fin)/(GZ_BEAM.hold-GZ_BEAM.fin));
-   angle=-0.035+0.435*k2;
-   lift=-0.012+0.122*k2;
+   /* v6.17 (Shoma 19:18): face further up, arch deeper */
+   angle=-0.035+0.655*k2;
+   lift=-0.012+0.182*k2;
    breath=k2;
-   lean=k2;
+   lean=1.45*k2;
   }else if(ph<GZ_BEAM.fire){
    /* gachan + silence: the arch is HELD (deepening a
       little as he compresses), chest still full -- the
       release is saved for the firing instant */
    var k3=smooth01((ph-GZ_BEAM.hold)/(GZ_BEAM.fire-GZ_BEAM.hold));
-   angle=0.40-0.06*k3;
-   lift=0.11-0.01*k3;
+   angle=0.62-0.06*k3;
+   lift=0.17-0.01*k3;
    breath=1-0.25*k3;
-   lean=1+0.08*k3;
+   lean=1.45+0.10*k3;
   }else if(ph<=GZ_BEAM.end){
    /* firing: in 0.22s he snaps from the arch into a
       forward hunch, head dropping toward the target as
@@ -2659,16 +2980,19 @@ function gzHeadPose(){
       into the hunch while the shaft travels */
    var u=Math.min(1,(ph-GZ_BEAM.fire)/0.22);
    var snap=1-Math.pow(1-u,3); /* ease-out: sudden */
-   lean=1.08-1.96*snap
+   /* v6.17 (Shoma 19:18): hunch deeper still, but the
+      face itself stays pointing forward at the target
+      (angle settles level instead of dropping -0.24) */
+   lean=1.55-2.90*snap
     -0.10*smooth01(Math.min(1,
       (ph-GZ_BEAM.fire)/(GZ_BEAM.hit-GZ_BEAM.fire)));
-   angle=0.34-0.58*snap;
-   lift=0.10-0.17*snap;
+   angle=0.56-0.51*snap;
+   lift=0.16-0.18*snap;
    breath=0.75*(1-0.75*snap);
   }else{
    var k4=smooth01((ph-GZ_BEAM.end)/(GZ_BEAM.dur-GZ_BEAM.end));
-   angle=-0.24*(1-k4);lift=-0.07*(1-k4);
-   lean=-0.98*(1-k4);
+   angle=0.05*(1-k4);lift=-0.02*(1-k4);
+   lean=-1.45*(1-k4);
    breath=0.1875*(1-k4);
   }
  }
@@ -2678,7 +3002,7 @@ function gzHeadPose(){
       with a tremor running through the neck */
    angle+=0.55*roar;
    lift+=0.10*roar;
-   lean=Math.max(lean,0.65*roar);
+   lean=Math.max(lean,0.55*roar);
    breath=Math.max(breath,roar);
    swayX+=roar*0.012*Math.sin(gz.roarT*52);
    swayY+=roar*0.010*Math.sin(gz.roarT*47+1.3);
@@ -2816,7 +3140,7 @@ function gzActUpdate(dt){
     var key=xx+","+yy;if(gzHit[key])continue;
     if(Math.hypot(xx+0.5-bx,yy+0.5-by)>1.35)continue;
     var px=(-gz.hy),py=(gz.hx);
-    gzHit[key]={t:0,dx:px,dy:py,seed:a.b.seed};
+    gzAddHit(xx,yy,a,px,py,{source:"tail",power:0.86});
     gzSpawnDebris(xx+0.5,yy+0.5,10,4.4,40);
     gzSpawnDust(xx+0.5,yy+0.5,4,true);
     gz.shake=Math.min(1.8,gz.shake+0.85*gzScreenVol(xx,yy));
@@ -3390,532 +3714,280 @@ function gzDrawBody(beamFn){
   var wx=hd[0]*lx+sd[0]*p[1],wy=hd[1]*lx+sd[1]*p[1];
   return wx*viewer[0]+wy*viewer[1]+p[2]*0.12;
  }
- var faces=kaijuFacePool;faces.length=0; /* v5.86: reused */
- var faceTag="",faceStroke=null;
- function addFace(pts,color){
-  var a=pts[0],b=pts[1],c=pts[2];
-  var ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],
-      vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
-  var nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
-  var nl=Math.hypot(nx,ny,nz)||1;nx/=nl;ny/=nl;nz/=nl;
-  /* light from upper-left-front; limited palette shading */
-  var li=0.72+0.62*Math.max(0,nx*0.45+ny*-0.35+nz*0.82);
-  var dsum=0;pts.forEach(function(p){dsum+=depth(p);});
-  faces.push({pts:pts.map(P),d:dsum/pts.length,tag:faceTag,
-   stroke:faceStroke,fill:shade(color,Math.min(1.25,li))});
- }
- function box(cx,cy,cz,lx,ly,lz,color,opt){
-  opt=opt||{};
-  var tt=opt.taperTop==null?1:opt.taperTop,
-      tf=opt.taperFront==null?1:opt.taperFront,
-      sx=opt.shiftTopX||0;
-  var x0=cx-lx/2,x1=cx+lx/2,y0=cy-ly/2,y1=cy+ly/2,
-      z0=cz-lz/2,z1=cz+lz/2;
-  var c000=[x0,y0,z0],c100=[x1,cy+(y0-cy)*tf,z0+lz*(1-tf)/2],
-      c110=[x1,cy+(y1-cy)*tf,z0+lz*(1-tf)/2],c010=[x0,y1,z0],
-      c001=[x0+sx,cy+(y0-cy)*tt,z1],c101=[x1+sx,cy+(y0-cy)*tt*tf,
-        z1-lz*(1-tf)/2],c111=[x1+sx,cy+(y1-cy)*tt*tf,z1-lz*(1-tf)/2],
-      c011=[x0+sx,cy+(y1-cy)*tt,z1];
-  addFace([c000,c100,c110,c010],color);
-  addFace([c001,c011,c111,c101],color);
-  addFace([c000,c001,c101,c100],color);
-  addFace([c010,c110,c111,c011],color);
-  addFace([c000,c010,c011,c001],color);
-  addFace([c100,c101,c111,c110],color);
- }
- function seg(p1,p2,w1,w2,color){
-  var ax=p2[0]-p1[0],ay=p2[1]-p1[1],az=p2[2]-p1[2];
-  var al=Math.hypot(ax,ay,az)||1;ax/=al;ay/=al;az/=al;
-  var ref=Math.abs(ay)<0.8?[0,1,0]:[1,0,0];
-  var ux=ay*ref[2]-az*ref[1],uy=az*ref[0]-ax*ref[2],
-      uz=ax*ref[1]-ay*ref[0];
-  var ul=Math.hypot(ux,uy,uz)||1;ux/=ul;uy/=ul;uz/=ul;
-  var vx=ay*uz-az*uy,vy=az*ux-ax*uz,vz=ax*uy-ay*ux;
-  function ring(p,w){
-   return [[p[0]+(ux+vx)*w,p[1]+(uy+vy)*w,p[2]+(uz+vz)*w],
-           [p[0]+(ux-vx)*w,p[1]+(uy-vy)*w,p[2]+(uz-vz)*w],
-           [p[0]-(ux+vx)*w,p[1]-(uy+vy)*w,p[2]-(uz+vz)*w],
-           [p[0]-(ux-vx)*w,p[1]-(uy-vy)*w,p[2]-(uz-vz)*w]];
-  }
-  var r1=ring(p1,w1),r2=ring(p2,w2);
-  for(var i=0;i<4;i++){var j=(i+1)%4;
-   addFace([r1[i],r1[j],r2[j],r2[i]],color);}
-  addFace(r2,color);
- }
- function prism(profile,halfW,color){
-  /* v5.79: extrude an x-z side profile across the body axis.
-     profile points are [x,z] or [x,z,widthScale]; this gives
-     the head a real 1954 silhouette instead of stacked boxes. */
-  var L=profile.map(function(q){return [q[0],-halfW*(q[2]==null?1:q[2]),q[1]];});
-  var R=profile.map(function(q){return [q[0], halfW*(q[2]==null?1:q[2]),q[1]];});
-  addFace(L.slice().reverse(),color);
-  addFace(R,color);
-  for(var i=0;i<profile.length;i++){
-   var j=(i+1)%profile.length;
-   addFace([L[i],L[j],R[j],R[i]],color);
-  }
- }
  /* head-space wrapper: every mesh vertex is scaled and
     pitched as one rigid head, so the inhale motion cannot
     tear the face apart. */
  var headPose=pose0;
  function HP(p){return gzHeadPoint(p,headPose);}
- function hbox(cx,cy,cz,lx,ly,lz,color,opt){
-  opt=opt||{};
-  var tt=opt.taperTop==null?1:opt.taperTop,
-      tf=opt.taperFront==null?1:opt.taperFront,
-      sx=opt.shiftTopX||0;
-  var x0=cx-lx/2,x1=cx+lx/2,y0=cy-ly/2,y1=cy+ly/2,
-      z0=cz-lz/2,z1=cz+lz/2;
-  var c000=HP([x0,y0,z0]),
-      c100=HP([x1,cy+(y0-cy)*tf,z0+lz*(1-tf)/2]),
-      c110=HP([x1,cy+(y1-cy)*tf,z0+lz*(1-tf)/2]),
-      c010=HP([x0,y1,z0]),
-      c001=HP([x0+sx,cy+(y0-cy)*tt,z1]),
-      c101=HP([x1+sx,cy+(y0-cy)*tt*tf,z1-lz*(1-tf)/2]),
-      c111=HP([x1+sx,cy+(y1-cy)*tt*tf,z1-lz*(1-tf)/2]),
-      c011=HP([x0+sx,cy+(y1-cy)*tt,z1]);
-  addFace([c000,c100,c110,c010],color);
-  addFace([c001,c011,c111,c101],color);
-  addFace([c000,c001,c101,c100],color);
-  addFace([c010,c110,c111,c011],color);
-  addFace([c000,c010,c011,c001],color);
-  addFace([c100,c101,c111,c110],color);
- }
- function fin(x,z,s,yOff,color,ext,central,spineY){
-  /* v5.64: ext 0..1 pushes the whole plate out of his back
-     (up and taller), the Minus One pop-out, not just a glow.
-     v5.82 (Shoma 12:51): the plate shape itself is now built
-     from Godzilla Minus One -- not one simple maple leaf, but
-     a cluster of dark, jagged, flame-like plates.
-     v5.91 (Shoma 14:24, from the dorsal-fin prop photos):
-     the fin BRANCHES -- a gnarled trunk splits like a dead
-     tree / coral into long tapered prongs with gaps between
-     them, smaller twigs off the prongs, deep notches cut
-     almost to the base. One plate remains as the web at the
-     root; the silhouette above it is branches, not a leaf.
-     Every fin differs a little (seeded by its place on the
-     back), so the row reads grown, not stamped. */
-  ext=ext||0;z=z+s*0.22*ext;s=s*(1+0.28*ext);
-  /* v5.92 (Shoma 14:29): yOff is measured from the spine
-     centreline at this x, which sways with the tail; splay
-     and the shape seed use only the offset FROM that
-     centreline, so the fin neither tilts nor morphs as
-     the tail swings underneath it. */
-  spineY=spineY||0;
-  var t=Math.max(0.026,s*0.075),splay=(yOff-spineY)*0.55;
-  var seed=x*3.7+(yOff-spineY)*9.1;
-  /* normalised Minus One plate outline: [along-body, height],
-     rear base -> serrated crest -> front base */
-  /* notches cut deep, almost to the root, so the plate
-     itself already forks before the branches take over */
-  var outline=[[-0.74,0],[-0.68,0.34],[-0.56,0.13],[-0.50,0.62],
-   [-0.38,0.22],[-0.30,0.92],[-0.18,0.34],[-0.08,1.14],
-   [0.02,0.42],[0.14,1.24],[0.24,0.48],[0.38,0.96],
-   [0.44,0.32],[0.58,0.70],[0.60,0.18],[0.74,0]];
-  function plate(scale,xOff,zOff,yBase,col,detail){
-   var pts=outline.map(function(p,pi){
-    var vary=p[1]>0.25?1+0.11*Math.sin(seed+pi*2.35):1;
-    var px=x+xOff+p[0]*s*scale;
-    var pz=z+zOff+p[1]*s*scale*vary;
-    var h=Math.max(0,(pz-z)/s);
-    return [px-s*0.30*h,yBase+splay*h,pz];
-   });
-   if(detail){
-    /* raised inner plate on each outer face */
-    [-1,1].forEach(function(side){
-     addFace(pts.map(function(p){
-      return [p[0],p[1]+side*(t+0.016),p[2]];}),col);
-    });
-    return;
-   }
-   var L=pts.map(function(p){return [p[0],p[1]-t,p[2]];});
-   var R=pts.map(function(p){return [p[0],p[1]+t,p[2]];});
-   addFace(L.slice().reverse(),col);
-   addFace(R,col);
-   /* thickness: the rim between the two faces, darker */
-   for(var i=0;i<pts.length-1;i++)
-    addFace([L[i],L[i+1],R[i+1],R[i]],shade(col,0.55));
-  }
-  /* the web at the root only -- branches carry the rest */
-  plate(0.92,0,0,yOff,color,false);
-  /* gnarled trunk splitting into prongs (v5.91). Central
-     row gets the full branching; side rows fewer prongs,
-     so the face count stays below the old plate cluster. */
-  central=!!central;
-  var trunkBase=[x-s*0.04,yOff,z-s*0.06];
-  var trunkMid=[x-s*0.24,yOff+splay*0.4,z+s*0.46];
-  seg(trunkBase,trunkMid,Math.max(0.026,s*0.125),
-      Math.max(0.018,s*0.085),shade(color,0.80));
-  var forks=central
-   ?[[-0.92,0.94,0.30],[-0.60,1.24,0.52],[-0.16,1.36,0.82],
-     [0.24,1.26,0.64],[0.54,0.90,0.42]]
-   :[[-0.72,1.06,0.40],[-0.14,1.38,0.78],[0.42,0.96,0.50]];
-  forks.forEach(function(fk,fi2){
-   var vary=1+0.10*Math.sin(seed+fi2*2.9);
-   var from=[trunkBase[0]+(trunkMid[0]-trunkBase[0])*fk[2],
-             yOff+splay*fk[2]*0.4+((fi2%2)?1:-1)*t*1.5,
-             trunkBase[2]+(trunkMid[2]-trunkBase[2])*fk[2]];
-   var tip=[x+fk[0]*s-s*0.30*fk[1],
-            yOff+splay*fk[1]+((fi2%2)?1:-1)*t*2.2,
-            z+fk[1]*s*vary];
-   var mid=[(from[0]+tip[0])/2+s*0.05*Math.sin(seed+fi2*4.1),
-            (from[1]+tip[1])/2,(from[2]+tip[2])/2];
-   var fw=Math.max(0.018,s*(central?0.105:0.088));
-   seg(from,mid,fw,fw*0.62,shade(color,0.92));
-   seg(mid,tip,fw*0.62,Math.max(0.005,s*0.012),
-       shade(color,1.14));
-   /* a twig off the prong, reaching up and out */
-   if(central&&s>0.15&&fi2<4){
-    var twigTip=[mid[0]+(fi2<2?-1:1)*s*0.30,
-                 mid[1]+((fi2%2)?-1:1)*t*2.6,
-                 mid[2]+s*0.34*vary];
-    seg(mid,twigTip,Math.max(0.010,s*0.034),
-        Math.max(0.004,s*0.008),shade(color,1.28));
-   }
-  });
- }
- /* v5.93 (Shoma 14:33): skin like rock / solidified lava,
-    keloid-burnt; body thick and heavy, neck extended up,
-    head one third of its former size (v6.06). v6.04 (Shoma 17:39-17:40): it read brown --
-    grey-leaning black now, belly plates a lighter grey. */
- var BODY="#3c3c3e",DARK="#242426",BELLY="#63635f",FIN="#2f2f31";
- var ph=gz.phase;
- /* tail: dragging, swaying, and tapering all the way to a
-    point (v5.79, Shoma 12:23: it used to end mid-way, cut
-    flat while still thick). v5.82 (Shoma 12:50): slimmer --
-    it was so fat the dorsal fins were buried in it. */
- var tailPts=[[-0.45,0,0.98]],tailGlow=[0];
- /* v5.91 (Shoma 14:24): during the charge the tail itself
-    undulates, the blue light runs up it from the tip, and
-    just BEFORE each fin pops out, that spot of the tail
-    LIFTS -- the fin is pushed up from underneath, the
-    skin rising first, then the plate bursting through. */
+ /* v6.18: the whole lowpoly mesh, animated by group.
+    The body rest pose already carries the curved tail;
+    dynamic offsets replace that rest centreline with the
+    live spine, so walking sway, tail sweep, charge lift
+    and roar lash move tail and dorsal rows together.
+    Dorsal plates pop out and glow from the tail tip in
+    the existing charge timing; legs plant and lift with
+    the gait; arms swing, spread for the roar and trail /
+    thrust with the inhale arch and firing hunch. */
+ var ph=gz.phase,roarE=headPose.roar||0,
+     leanE=headPose.lean||0,breath=headPose.breath||0;
  var chargeEnv=0;
  if(gz.act==="beam")
   chargeEnv=gz.actPhase<GZ_BEAM.hold
    ?Math.min(1,gz.actPhase/2.2)
    :Math.max(0,1-(gz.actPhase-GZ_BEAM.hold)/0.28);
- /* v5.92 (Shoma 14:29): the dorsal row was fixed on the
-    body centreline while the tail sways sideways under
-    it, so the fins drifted onto the edge of the tail.
-    One spine function now drives BOTH the tail segments
-    and every fin, so the row can never leave the
-    centreline of the tail/body at its x. */
  function spineYAt(x){
   if(x>=-0.45)return 0;
   var fi2=Math.min(11,(-0.45-x)/0.36),tt2=fi2/11;
   return Math.sin(ph*0.9-fi2*0.62)*0.040*fi2
    +gz.tailSweep*tt2*tt2*1.35
    +Math.sin(gz.actPhase*1.15-fi2*0.68)*0.034*fi2*chargeEnv
-   /* v6.11: the tail lashes while he roars */
-   +gzRoarEnv()*Math.sin(gz.roarT*3.4-fi2*0.55)*0.05*fi2;
+   +roarE*Math.sin(gz.roarT*3.4-fi2*0.55)*0.05*fi2;
  }
+ var REST_TAIL_Y=[[-0.45,0],[-1,0.05],[-1.4,0.18],
+  [-1.8,0.25],[-2.2,0.35],[-2.6,0.41],[-3,0.515],
+  [-3.4,0.525],[-4.1,0.40]];
+ var DORSAL_BASE=[[0.58,1.95],[0.40,2.02],[0.24,1.90],
+  [0.04,1.72],[-0.24,1.48],[-0.52,1.18],[-0.84,0.92],
+  [-1.24,0.76],[-1.64,0.62],[-2.04,0.54],[-2.42,0.46],
+  [-2.82,0.40],[-3.22,0.38],[-3.62,0.42],[-4.10,0.55]];
  function finStartAt(x){
-  /* fin row x -> pop start time (tail tip first) */
-  var fi=3+(-0.44-x)/0.40,order=12-fi;
-  return order*(14.7/12); /* v5.98: stretched fin rise */
+  var order=12-(3+(-0.44-x)/0.40);
+  return Math.max(0,Math.min(14.7,order*(14.7/12)));
  }
  function prePopLift(start){
   if(gz.act!=="beam")return 0;
-  var dtp=start-gz.actPhase; /* >0: fin not out yet */
+  var dtp=start-gz.actPhase;
   if(dtp<-0.80||dtp>1.60)return 0;
   var q=1-Math.abs(dtp-0.25)/1.35;
   q=Math.max(0,Math.min(1,q));
   return q*q*(3-2*q);
  }
- for(var i=1;i<=11;i++){
-  var tt=i/11,tx=-0.45-i*0.36;
-  var lift=prePopLift(finStartAt(tx));
-  var glow=0;
-  if(gz.act==="beam"&&gz.actPhase<GZ_BEAM.hold){
-   var gdtp=finStartAt(tx)-gz.actPhase;
-   glow=Math.exp(-gdtp*gdtp/1.8)
-        *(gdtp<-1.2?Math.max(0,1-(-gdtp-1.2)/2.6):1);
-  }
-  tailGlow.push(glow);
-  tailPts.push([tx,spineYAt(tx),
-   Math.max(0.09,0.98-i*0.095)+Math.abs(gz.tailSweep)*tt*0.18
-    +lift*0.15*(1-tt*0.30)+gzRoarEnv()*tt*0.12
-     -(headPose.lean||0)*tt*0.05]); /* counterbalance */
- }
- function tailW(i){return 0.35*Math.pow(1-i/11,0.88)+0.006;}
- for(i=0;i<11;i++){
-  /* stepped rings: each segment keeps its thickness, then
-     steps down -- the 1954 tail, not a smooth cone. The
-     charge light tints the segment it is passing through. */
-  var tg=Math.max(tailGlow[i],tailGlow[i+1]||0);
-  tg*=0.55; /* a glow under the skin, not a blue block */
-  var tcol=tg>0.04
-   ?("rgb("+Math.round(60+25*tg)+","+Math.round(60+105*tg)+","
-     +Math.round(62+178*tg)+")"):BODY;
-  seg(tailPts[i],tailPts[i+1],tailW(i),
-      i===10?0.006:tailW(i)*0.90,tcol);
- }
- /* legs: thigh, shin, planted foot with toes */
- [1,-1].forEach(function(side){
-  var lp=ph+(side>0?0:Math.PI);
-  var fx=0.40*Math.sin(lp),
-      lift=0.13*Math.max(0,Math.cos(lp));
-  /* v5.97 (Shoma 14:51): proportions -- legs were short
-     stubs under a huge box torso. Longer columnar legs,
-     hip higher, thigh/shin thick like the Minus One suit. */
-  var hip=[-0.14,0.28*side,1.04],
-      knee=[(hip[0]+fx)/2+0.20,0.34*side,0.58+lift*0.45],
-      ankle=[fx-0.04,0.32*side,0.17+lift];
-  seg(hip,knee,0.46,0.32,BODY);
-  seg(knee,ankle,0.31,0.21,DARK);
-  box(fx+0.09,0.32*side,0.075+lift,0.56,0.38,0.18,DARK,
-   {taperFront:0.8});
-  [-0.10,0,0.10].forEach(function(to){
-   box(fx+0.38,0.32*side+to,0.05+lift,0.16,0.085,0.09,BELLY,
-    {taperFront:0.45});
-  });
- });
- /* pelvis + chest, upright and heavy */
- /* v5.97: torso narrower and less boxy -- thick and heavy
-    (Minus One) but not a crate wider than the hips/legs */
- box(-0.14,0,1.10,0.98,0.96,0.92,BODY,{taperTop:0.82,shiftTopX:0.08});
- box(0.26+headPose.breath*0.025,0,1.34+headPose.breath*0.035,
-     0.88,1.00*(1+headPose.breath*0.055),
-     1.02*(1+headPose.breath*0.045),BODY,
-     {taperTop:0.74,shiftTopX:0.14});
- /* segmented belly plates down the front (1954 suit) */
- [0.84,1.08,1.32,1.54].forEach(function(bz,bi){
-  box(0.54-bi*0.015+headPose.breath*0.035,0,
-      bz+headPose.breath*0.02,0.30,0.54-bi*0.03,0.19,BELLY,
-      {taperTop:0.92});
- });
- /* short arms with claws */
- var roarE=headPose.roar||0;
- [1,-1].forEach(function(side){
-  var sw=Math.sin(ph+(side>0?Math.PI:0))*0.07*(1-roarE);
-  /* v6.11: roaring, the short arms spread wide and rise,
-     claws splayed -- the whole upper body opens up */
-  /* v6.13: arms trail back in the arch and thrust
-     forward/down in the firing hunch */
-  var leanE=headPose.lean||0;
-  var sh=[0.48,0.40*side,1.52],
-      el=[0.56+sw-0.10*roarE-0.08*leanE,(0.48+0.22*roarE)*side,1.22+0.18*roarE+0.03*leanE],
-      ha=[0.74+sw-0.16*roarE-0.14*leanE,(0.45+0.34*roarE)*side,1.04+0.42*roarE+0.06*leanE];
-  seg(sh,el,0.13,0.10,BODY);
-  seg(el,ha,0.095,0.07,DARK);
-  [-0.06,0,0.06].forEach(function(co){
-   seg([ha[0],ha[1]+co*(1+roarE),ha[2]-0.03],
-       [ha[0]+0.17-0.05*leanE,ha[1]+co*1.6*(1+roarE*1.4),ha[2]-0.16+0.10*roarE],
-       0.032,0.006,BELLY);
-  });
- });
- /* keloid rock-skin lumps over torso, pelvis, legs and
-    tail (the head already carries its own) */
- [1,-1].forEach(function(side){
-  [[0.44,1.64],[0.20,1.46],[0.00,1.26],[0.36,1.06],
-   [-0.26,1.20],[-0.44,0.94],[-0.02,0.74],[0.12,0.50]
-  ].forEach(function(q,qi){
-   seg([q[0],0.50*side,q[1]],[q[0]-0.04,0.59*side,q[1]+0.04],
-       0.075,0.045,(qi%2)?DARK:shade(BODY,1.18));
-  });
- });
- [2,4,6,8].forEach(function(ti,qi){
-  var tp=tailPts[ti],tw2=tailW(ti),sd2=(qi%2)?1:-1;
-  seg([tp[0],tp[1]+tw2*0.7*sd2,tp[2]+tw2*0.35],
-      [tp[0]-0.05,tp[1]+(tw2+0.05)*sd2,tp[2]+tw2*0.45],
-      0.055,0.032,(qi%2)?DARK:shade(BODY,1.15));
- });
- /* neck + head. v5.91 (Shoma 14:27-14:28): the face is
-    Godzilla Minus One, not 1954 -- the old round white eye
-    made him look foolish. Small sharp dark eye sunk under
-    a heavy overhanging brow shelf, angular skull, short
-    blunt snout with flared nostrils, no visible ears,
-    irregular conical teeth, keloid-burnt skin. */
- /* v6.06 (Shoma 17:43): from where the old head sat, the
-    neck extended upward and the small head rode on top.
-    v6.07 (Shoma 17:55-17:56): the top reach is removed,
-    the head is twice the v6.06 size seated in its place,
-    the neck is a little slimmer (widths ~10% down), and
-    it leans forward ~20 degrees instead of rising dead
-    vertical like a neck brace / cast. Each reach follows
-    a growing share of the inhale lift and the walking
-    sway, so the neck stretches and shakes with the head
-    instead of tearing from it. */
- var nswX=headPose.swayX||0,nswY=headPose.swayY||0;
- seg([0.32,0,1.42+headPose.breath*0.03],
-     [0.50+nswX*0.45,nswY*0.45,1.90+headPose.lift*0.35],
-     0.40,0.24,BODY);
- seg([0.50+nswX*0.45,nswY*0.45,1.90+headPose.lift*0.35],
-     [0.62+nswX,nswY,2.20+headPose.lift],0.24,0.145,BODY);
- /* throat plates climbing the front of the leaning neck,
-    continuing the belly row up toward the jaw */
- [[0.74,1.74,0.28],[0.78,1.98,0.22]]
- .forEach(function(q,qi){
-  var qf=0.35+qi*0.35;
-  box(q[0]+headPose.breath*0.02+nswX*qf,nswY*qf,
-      q[1]+headPose.lift*(0.3+qi*0.35),
-      0.15,0.32-qi*0.05,q[2],BELLY,{taperTop:0.9});
- });
- /* keloid lumps along the sides of the neck */
- [1,-1].forEach(function(side){
-  [[0.46,1.82,0.27],[0.56,2.06,0.20]]
-  .forEach(function(q,qi){
-   var qf=0.4+qi*0.35;
-   seg([q[0]+nswX*qf,q[2]*side+nswY*qf,
-        q[1]+headPose.lift*(0.35+qi*0.35)],
-       [q[0]-0.03+nswX*qf,(q[2]+0.05)*side+nswY*qf,
-        q[1]+0.04+headPose.lift*(0.35+qi*0.35)],
-       0.050,0.030,(qi%2)?DARK:shade(BODY,1.18));
-  });
- });
- /* overlapping scale rows down both sides of the neck,
-    shrinking toward the head */
- [1,-1].forEach(function(side){
-  for(var ni=0;ni<5;ni++){
-   var nz=1.84+ni*0.080,nx=0.48+ni*0.030,
-       nw=0.25-ni*0.022,nf=0.3+ni*0.16;
-   seg([nx+nswX*nf,nw*side+nswY*nf,
-        nz+headPose.lift*(0.3+ni*0.16)],
-       [nx-0.07+nswX*nf,(nw+0.035)*side+nswY*nf,
-        nz+0.035+headPose.lift*(0.3+ni*0.16)],
-       0.036-ni*0.003,0.015,(ni%2)?DARK:shade(BODY,1.16));
-  }
- });
- /* the jaw opens as he throws his head up and inhales,
-    wider still for compression and the shot, then closes
-    again in recovery (shared with the beam origin) */
- var jawDrop=gzJawDrop();
- /* v6.09: lowpoly indexed head mesh replaces the stacked
-    boxes. Both parts pass through HP(), so head pose,
-    walking sway, inhale arch and firing hunch move the whole
-    skull as one rigid piece; the jaw additionally rotates
-    about its own pivot by the opening beyond its baked
-    open rest pose (gzJawDrop rest 0.22 -> max 0.54).
-    Back faces are culled against the viewer direction in
-    body-local axes (outward winding), roughly halving the
-    ~1000 faces before the shared depth sort. Head faces
-    keep tag "head", so the beam still interleaves: far
-    side first, shaft, then near jaw/teeth over the root. */
- faceTag="head";faceStroke="rgba(10,10,12,.07)";
- var _lvx=viewer[0]*hd[0]+viewer[1]*hd[1],
-     _lvy=viewer[0]*sd[0]+viewer[1]*sd[1],
-     _lvz=viewMode==="top"?1.4:0.8;
- function _headPart(part,jawAngle){
-  var mv=part.v,pts=new Array(mv.length/3);
-  var ca=Math.cos(jawAngle),sa=Math.sin(jawAngle);
-  for(var vi=0;vi<pts.length;vi++){
-   var vx=mv[vi*3],vy=mv[vi*3+1],vz=mv[vi*3+2];
-   if(jawAngle){
-    var jx=vx-0.878,jz=vz-1.604;
-    vx=0.878+jx*ca+jz*sa;vz=1.604-jx*sa+jz*ca;
-   }
-   pts[vi]=HP([vx,vy,vz]);
-  }
-  for(var fi2=0;fi2<part.f.length;fi2++){
-   var fc2=part.f[fi2],n=fc2.length-1;
-   var a=pts[fc2[0]],b=pts[fc2[1]],c=pts[fc2[2]];
-   var ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],
-       wx=c[0]-a[0],wy=c[1]-a[1],wz=c[2]-a[2];
-   var nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;
-   if(nx*_lvx+ny*_lvy+nz*_lvz<=0)continue;
-   var polyPts=[];
-   for(var pi=0;pi<n;pi++)polyPts.push(pts[fc2[pi]]);
-   addFace(polyPts,GZ_HEAD_PALETTE[fc2[n]]);
-  }
- }
- _headPart(GZ_HEAD_MESH.skull,0);
- _headPart(GZ_HEAD_MESH.jaw,Math.max(0,jawDrop-0.22)*1.5);
- faceStroke=null;
- /* mouth-cavity glow while charging / firing: a small
-    core inside the mesh mouth, drawn before the shaft
-    (tag "mouth" is not interleaved over it). */
- if(gz.act==="beam"&&((gz.actPhase>=GZ_BEAM.fin&&
-      gz.actPhase<GZ_BEAM.hold)||
-     (gz.actPhase>=GZ_BEAM.fire-0.45&&
-      gz.actPhase<=GZ_BEAM.end))){
-  faceTag="mouth";
-  hbox(1.08,0,1.56,0.26,0.10,0.09,
-       gz.actPhase>=GZ_BEAM.fire-0.45?"#eaf7ff":"#7fc4ff");
-  faceTag="head";
- }
- faceTag="";
- /* dorsal fins: three rows, biggest mid-back. v5.82: the
-    tail row sits higher and larger now that the tail itself
-    is slimmer, so every plate stands clear of the tail
-    instead of being buried in it (Shoma 12:50). */
- /* v5.96: the front of the row starts behind the head,
-    on the neck/back centreline, so no fin grows through
-    the relocated skull. */
- /* v6.07: the front rows climb the back of the leaning
-    neck (top reach removed), shrinking toward the head */
- var finLine=[[0.40,2.14,0.12],[0.24,1.98,0.20],[0.04,1.82,0.30],
-   [-0.24,1.60,0.46],
-   [-0.52,1.30,0.62],[-0.84,1.02,0.54],[-1.24,0.86,0.46],
-   [-1.64,0.70,0.38],[-2.04,0.62,0.34],[-2.42,0.52,0.28],
-   [-2.82,0.40,0.20],[-3.22,0.32,0.15],[-3.62,0.24,0.11],
-   [-4.00,0.16,0.08]];
- var finGlowPts=[];
- finLine.forEach(function(f,fi){
-  /* v5.64 (Shoma 08:50): fins pop OUT one by one from the
-     tail, glowing blue as each extends; when all are out
-     they all snap back at once and the glow compresses
-     toward his throat. fi 0 is nearest the head. */
-  var ext=0,lit=0,preLift=0;
+ var finStateCache={};
+ function finStateAt(x){
+  var key=Math.round(x*24),st=finStateCache[key];
+  if(st)return st;
+  var ext=0,lit=0,start=finStartAt(x);
   if(gz.act==="beam"){
-   var order=finLine.length-1-fi; /* 0 = tail tip */
-   var start=order*(14.7/Math.max(1,finLine.length-1)); /* v5.98 */
-   /* v5.91: the spot lifts and starts to glow just before
-      the fin bursts out (strongest on the tail) */
-   preLift=prePopLift(start)*(fi>=3?0.13:0.05);
-   var dtp2=start-gz.actPhase;
-   if(dtp2>0&&dtp2<1.5)lit=Math.max(lit,0.42*(1-dtp2/1.5));
+   var dtp=start-gz.actPhase;
+   if(dtp>0&&dtp<1.5)lit=Math.max(lit,0.42*(1-dtp/1.5));
    var k=(gz.actPhase-start)/1.6;
    if(k>0){
     k=Math.min(1,k);
-    /* pushed out from the base, heavy, slight overshoot */
     var c=1.2,u=k-1;
     ext=Math.max(0,Math.min(1.08,1+(c+1)*u*u*u+c*u*u));
     lit=Math.max(lit,Math.min(1,k*1.25));
    }
-   /* flame-like flicker, each row out of phase */
-   if(lit>0)lit*=0.86+0.14*Math.sin(gz.actPhase*13+fi*1.7)
-                  +0.05*Math.sin(gz.actPhase*29+fi*3.1);
+   if(lit>0)lit*=0.86+0.14*Math.sin(gz.actPhase*13+x*4.1)
+    +0.05*Math.sin(gz.actPhase*29+x*7.3);
    if(gz.actPhase>=GZ_BEAM.hold){
-    /* gachan: all fins slam back together in 0.25s and
-       the light disappears completely */
     var back=Math.min(1,(gz.actPhase-GZ_BEAM.hold)/0.25);
-    ext*=1-back*back;
-    lit*=1-back;
+    ext*=1-back*back;lit*=1-back;
    }
   }
-  lit=Math.max(0,Math.min(1.05,lit));
-  var fc=lit>0.03?("rgb("+Math.round(47+8*lit)+","+
-    Math.round(47+121*lit)+","+Math.round(49+206*lit)+")"):FIN;
-  /* v5.93: rows overlap irregularly -- deterministic jitter
-     in position and size per row, never a neat comb. Every
-     row still rides the spine centreline at its own x
-     (v5.92), side rows offset from that line. */
-  var jx=((fi*37)%5-2)*0.018,jz=((fi*53)%5-2)*0.016,
-      js=0.92+((fi*29)%5)*0.045;
-  /* front rows ride the neck's walking sway */
-  var fsw=fi===0?0.8:(fi===1?0.55:(fi===2?0.3:0));
-  var fx=f[0]+jx+(headPose.swayX||0)*fsw,
-      fz=f[1]+preLift+jz+(headPose.swayZ||0)*fsw;
-  var spC=spineYAt(fx)+(headPose.swayY||0)*fsw,
-      spS=spineYAt(fx-0.10-jx*0.6)+(headPose.swayY||0)*fsw;
-  fin(fx,fz,f[2]*js,spC,fc,ext,true,spC);
-  var sideOff=Math.min(0.20,f[2]*0.34)*(0.9+((fi*17)%3)*0.1);
-  fin(fx-0.10-jx*0.6,fz-0.06-preLift*0.2,f[2]*0.72*(1.08-js*0.12),
-      spS+sideOff,fc,ext,false,spS);
-  fin(fx-0.10+jx*0.4,fz-0.075-preLift*0.2,f[2]*0.68*(0.96+js*0.08),
-      spS-sideOff,fc,ext,false,spS);
-  if(lit>0.03)finGlowPts.push([fx,spC,fz+f[2]*0.55,lit,f[2]]);
+  st=[ext,Math.max(0,Math.min(1.05,lit)),prePopLift(start)];
+  finStateCache[key]=st;return st;
+ }
+ var meta=gzMeshMeta();
+ var lvx=viewer[0]*hd[0]+viewer[1]*hd[1],
+     lvy=viewer[0]*sd[0]+viewer[1]*sd[1],
+     lvz=viewMode==="top"?1.4:0.8;
+ var faceCount=0;
+ function pushFace(scr,dep,inds,fill,tag,stroke,off){
+  var f=GZ_FACE_POOL[faceCount];
+  if(!f){f={p:new Float32Array(8),n:0,d:0,fill:"",tag:"",stroke:null};
+   GZ_FACE_POOL[faceCount]=f;}
+  var n=inds.length-1,dsum=0;
+  for(var i=0;i<n;i++){
+   var vi=inds[i]+(off||0);
+   f.p[i*2]=scr[vi*2];f.p[i*2+1]=scr[vi*2+1];dsum+=dep[vi];
+  }
+  f.n=n;f.d=dsum/n;f.fill=fill;f.tag=tag;f.stroke=stroke;
+  GZ_FACE_LIST[faceCount++]=f;
+ }
+ function projectInto(x,y,z,xyz,scr,dep,vi){
+  xyz[vi*3]=x;xyz[vi*3+1]=y;xyz[vi*3+2]=z;
+  var px=x*1.10-gzLeanShift(pose0.lean,z),pz=z*0.96;
+  var yy=y*0.92+pz*gz.roll;
+  scr[vi*2]=base[0]+fwdS[0]*px+sideS[0]*yy+upS[0]*(pz+bob);
+  scr[vi*2+1]=base[1]+fwdS[1]*px+sideS[1]*yy+upS[1]*(pz+bob);
+  var lx=x-gzLeanShift(pose0.lean,z)/1.10;
+  dep[vi]=(hd[0]*lx+sd[0]*y)*viewer[0]
+   +(hd[1]*lx+sd[1]*y)*viewer[1]+z*0.12;
+ }
+ /* --- body vertices, deformed by group --- */
+ var bv=GZ_BODY_MESH.v;
+ for(var gi=0;gi<7;gi++){
+  var side=(gi===1||gi===2)?-1:1;
+  var lp=ph+(side>0?0:Math.PI);
+  var legSwing=0.40*Math.sin(lp),
+      legLift=0.13*Math.max(0,Math.cos(lp));
+  var armSwing=Math.sin(ph+(side>0?Math.PI:0))*0.07*(1-roarE);
+  for(var vi=GZ_BODY_MESH.vr[gi][0];vi<GZ_BODY_MESH.vr[gi][1];vi++){
+   var x=bv[vi*3],y=bv[vi*3+1],z=bv[vi*3+2];
+   if(gi===0){ /* trunk: breath + neck following the head */
+    var bw=smooth01((z-0.85)/0.75)*smooth01((x+0.25)/0.55);
+    x+=breath*0.025*bw;y*=1+breath*0.045*bw;z+=breath*0.020*bw;
+    var nw=smooth01((z-1.62)/0.62);
+    x+=(headPose.swayX||0)*nw;y+=(headPose.swayY||0)*nw;
+    z+=(headPose.lift||0)*nw;
+   }else if(gi===1||gi===3){ /* hind legs */
+    var lw=Math.pow(clamp01((1.18-z)/1.08),1.25);
+    x+=legSwing*lw
+     +0.10*Math.max(0,Math.cos(lp))*Math.sin(Math.PI*lw);
+    z+=legLift*Math.pow(lw,1.5);
+   }else if(gi===2||gi===4){ /* forearms */
+    var aw=Math.pow(clamp01((1.88-z)/0.88),1.15);
+    x+=(armSwing-0.16*roarE-0.14*leanE)*aw;
+    y+=side*0.34*roarE*aw;
+    z+=(0.42*roarE+0.06*leanE)*aw;
+   }else{ /* tail + dorsal rows ride the live spine */
+    if(x<-0.45){
+     var tt=clamp01((-0.45-x)/3.55),st=finStateAt(x);
+     y+=spineYAt(x)-gzInterp(REST_TAIL_Y,x);
+     z+=st[2]*0.15*(1-tt*0.30)+roarE*tt*0.12
+      -leanE*tt*0.05+Math.abs(gz.tailSweep)*tt*0.18;
+    }else{
+     var fw=smooth01((z-1.55)/0.65);
+     x+=(headPose.swayX||0)*fw*0.8;
+     y+=(headPose.swayY||0)*fw*0.8;
+     z+=(headPose.lift||0)*fw*0.8;
+    }
+    if(gi===6){ /* dorsal plates pop out of the back */
+     var st2=finStateAt(x),h=Math.max(0,z-gzInterp(DORSAL_BASE,x));
+     z+=st2[0]*(0.10+0.28*h);x-=st2[0]*0.08*h;
+    }
+   }
+   projectInto(x,y,z,GZ_BODY_XYZ,GZ_BODY_SCR,GZ_BODY_DEP,vi);
+  }
+ }
+ /* --- body faces (back faces culled, fills precomputed) --- */
+ var bm=meta.body;
+ for(var fi=0;fi<GZ_BODY_MESH.f.length;fi++){
+  var nx=bm.normals[fi*3],ny=bm.normals[fi*3+1],nz=bm.normals[fi*3+2];
+  if(nx*lvx+ny*lvy+nz*lvz<=0)continue;
+  var fill=bm.fills[fi];
+  if(fi>=GZ_BODY_MESH.fr[5][0]){
+   var fst=finStateAt(bm.cx[fi]),lit=fst[1];
+   if(fi<GZ_BODY_MESH.fr[6][0])lit*=0.38; /* tail: glow under skin */
+   if(lit>0.03){
+    var hh=fi>=GZ_BODY_MESH.fr[6][0]
+     ?clamp01((bm.cz[fi]-gzInterp(DORSAL_BASE,bm.cx[fi]))/0.55):0.35;
+    var k2=Math.min(1,lit*(0.35+0.65*hh));
+    fill="rgb("+Math.round(bm.rgb[fi*3]+(70-bm.rgb[fi*3])*k2)+","
+     +Math.round(bm.rgb[fi*3+1]+(175-bm.rgb[fi*3+1])*k2)+","
+     +Math.round(bm.rgb[fi*3+2]+(255-bm.rgb[fi*3+2])*k2)+")";
+   }
+  }
+  pushFace(GZ_BODY_SCR,GZ_BODY_DEP,GZ_BODY_MESH.f[fi],fill,"",null);
+ }
+ /* --- head vertices: jaw blend, then the rigid head pose --- */
+ var jawDrop=gzJawDrop();
+ var jawAngle=Math.asin(Math.max(0,Math.min(0.99,
+  (jawDrop-0.22)/0.73)));
+ var jca=Math.cos(jawAngle),jsa=Math.sin(jawAngle);
+ var hca=Math.cos(headPose.angle),hsa=Math.sin(headPose.angle);
+ var headParts=[["skull",0],["jaw",1314],["membrane",1667]];
+ headParts.forEach(function(hp){
+  var part=GZ_HEAD_MESH[hp[0]],off=hp[1],hv=part.v;
+  for(var vi2=0;vi2<hv.length/3;vi2++){
+   var x=hv[vi2*3],y=hv[vi2*3+1],z=hv[vi2*3+2],w=part.w[vi2];
+   if(w&&jawAngle){
+    var jx=x-0.878,jz=z-1.604;
+    var rx=0.878+jx*jca+jz*jsa,rz=1.604-jx*jsa+jz*jca;
+    x+=(rx-x)*w;z+=(rz-z)*w;
+   }
+   var dx=(x-GZ_HEAD_SRC_PIVOT[0])*GZ_HEAD_SCALE*GZ_HEAD_DEPTH;
+   var dz=(z-GZ_HEAD_SRC_PIVOT[2])*GZ_HEAD_SCALE;
+   projectInto(
+    GZ_HEAD_PIVOT[0]+(headPose.swayX||0)+dx*hca-dz*hsa,
+    y*GZ_HEAD_SCALE*GZ_HEAD_WIDTH+(headPose.swayY||0),
+    GZ_HEAD_PIVOT[2]+headPose.lift+dx*hsa+dz*hca,
+    GZ_HEAD_XYZ,GZ_HEAD_SCR,GZ_HEAD_DEP,off+vi2);
+  }
+  var hm=meta[hp[0]];
+  for(var fi2=0;fi2<part.f.length;fi2++){
+   var nx2=hm.normals[fi2*3],ny2=hm.normals[fi2*3+1],
+       nz2=hm.normals[fi2*3+2];
+   if(nx2*lvx+ny2*lvy+nz2*lvz<=0)continue;
+   /* v6 head notes: no full outlines on individual facets */
+   pushFace(GZ_HEAD_SCR,GZ_HEAD_DEP,part.f[fi2],hm.fills[fi2],
+    part.t.charAt(fi2)==="m"?"mouth":"head",null,off);
+  }
+ });
+ /* mouth-cavity glow while charging / firing, inside the
+    mesh mouth and before the shaft (tag "mouth"). */
+ if(gz.act==="beam"&&((gz.actPhase>=GZ_BEAM.fin&&
+      gz.actPhase<GZ_BEAM.hold)||
+     (gz.actPhase>=GZ_BEAM.fire-0.45&&
+      gz.actPhase<=GZ_BEAM.end))){
+  var glowLocal=[[1.30,-0.075,1.62],[1.42,0,1.66],
+   [1.30,0.075,1.62],[1.34,0,1.52]];
+  var gf=GZ_FACE_POOL[faceCount];
+  if(!gf){gf={p:new Float32Array(8),n:0,d:0,fill:"",tag:"",stroke:null};
+   GZ_FACE_POOL[faceCount]=gf;}
+  var gd=0;
+  glowLocal.forEach(function(p,pi){
+   var q=HP(p),sp=P(q);gd+=depth(q);
+   gf.p[pi*2]=sp[0];gf.p[pi*2+1]=sp[1];
+  });
+  gf.n=4;gf.d=gd/4;gf.tag="mouth";gf.stroke=null;
+  gf.fill=gz.actPhase>=GZ_BEAM.fire-0.45?"#eaf7ff":"#7fc4ff";
+  GZ_FACE_LIST[faceCount++]=gf;
+ }
+ var faces=GZ_FACE_LIST;faces.length=faceCount;
+ var finGlowPts=[];
+ [0.40,0.04,-0.52,-1.24,-2.04,-2.82,-3.62].forEach(function(fx){
+  var st=finStateAt(fx);
+  if(st[1]>0.03)finGlowPts.push([fx,spineYAt(fx),
+   gzInterp(DORSAL_BASE,fx)+0.34,st[1],0.34]);
  });
  faces.sort(function(a,b){return a.d-b.d;});
- /* shadow first */
+ /* shadow first. v6.17 (Shoma 19:15): it was just a
+    round ellipse. Now the mesh itself (tail, legs,
+    torso, arms, neck, head, dorsal plates) is
+    projected onto the ground plane along the light
+    direction and filled as one silhouette, so the
+    shadow has his actual shape -- spiky back, long
+    tail, planted feet -- and follows the walk, the
+    inhale arch, the firing hunch, the roar and the
+    map rotation. Feet (z~0) stay under the feet;
+    higher parts fall further to the side. Faces
+    turned away from the light are skipped (their
+    projection is covered by the lit side), and each
+    polygon is wound the same way so overlaps fill
+    instead of cancelling. One path, one fill. */
  ctx.save();
  ctx.fillStyle="rgba(0,0,0,.30)";
  ctx.beginPath();
- var shA=Math.atan2(fwdS[1],fwdS[0]);
- ctx.ellipse(base[0]-fwdS[0]*0.9,base[1]-fwdS[1]*0.9+TW()*0.06,
-  TW()*1.75,TW()*0.32,shA,0,7);
+ function _shadowPart(xyz,faceList,normals,off){
+  for(var fi3=0;fi3<faceList.length;fi3++){
+   if(normals[fi3*3]*0.19-normals[fi3*3+1]*0.28
+      +normals[fi3*3+2]*0.94<=-0.25)continue;
+   var inds=faceList[fi3],n3=inds.length-1,sp=[],area=0;
+   for(var si=0;si<n3;si++){
+    var vi3=inds[si]+off;
+    var qx0=xyz[vi3*3],qy0=xyz[vi3*3+1],qz0=xyz[vi3*3+2];
+    var qh=qz0*0.96+bob;
+    var qx=qx0*1.10-gzLeanShift(pose0.lean,qz0)-0.20*qh;
+    var qy=qy0*0.92+qh*gz.roll+0.30*qh;
+    sp.push([base[0]+fwdS[0]*qx+sideS[0]*qy,
+             base[1]+fwdS[1]*qx+sideS[1]*qy]);
+   }
+   for(var sj=0;sj<sp.length;sj++){
+    var sa=sp[sj],sb=sp[(sj+1)%sp.length];
+    area+=(sb[0]-sa[0])*(sb[1]+sa[1]);
+   }
+   if(area>0)sp.reverse();
+   ctx.moveTo(sp[0][0],sp[0][1]);
+   for(var sk=1;sk<sp.length;sk++)ctx.lineTo(sp[sk][0],sp[sk][1]);
+   ctx.closePath();
+  }
+ }
+ _shadowPart(GZ_BODY_XYZ,GZ_BODY_MESH.f,meta.body.normals,0);
+ _shadowPart(GZ_HEAD_XYZ,GZ_HEAD_MESH.skull.f,meta.skull.normals,0);
+ _shadowPart(GZ_HEAD_XYZ,GZ_HEAD_MESH.jaw.f,meta.jaw.normals,1314);
+ _shadowPart(GZ_HEAD_XYZ,GZ_HEAD_MESH.membrane.f,
+  meta.membrane.normals,1667);
  ctx.fill();
  /* blue aura along the lit dorsal rows */
  finGlowPts.forEach(function(g){
@@ -3932,11 +4004,15 @@ function gzDrawBody(beamFn){
     teeth over its root -- so it spouts from inside the
     mouth aperture, neither from behind the body nor
     pasted on top of the face. */
- var _mouthLocal=gzHeadPoint([1.27,0,1.53-
-  Math.max(0,gzJawDrop()-0.22)*0.12],headPose);
+ var _mouthLocal=gzHeadPoint([1.38,0,
+  1.67-0.31*gzJawDrop()],headPose);
  var _mouthDepth=depth(_mouthLocal);
- function _drawFace(f){poly(f.pts,f.fill,
-   f.stroke===null?"rgba(12,20,15,.55)":f.stroke);}
+ function _drawFace(f){
+  ctx.beginPath();ctx.moveTo(f.p[0],f.p[1]);
+  for(var i=1;i<f.n;i++)ctx.lineTo(f.p[i*2],f.p[i*2+1]);
+  ctx.closePath();ctx.fillStyle=f.fill;ctx.fill();
+  if(f.stroke){ctx.strokeStyle=f.stroke;ctx.lineWidth=1;ctx.stroke();}
+ }
  if(beamFn){
   faces.forEach(function(f){
    if(f.tag!=="head"||f.d<_mouthDepth-0.015)_drawFace(f);});
@@ -3944,15 +4020,15 @@ function gzDrawBody(beamFn){
   faces.forEach(function(f){
    if(f.tag==="head"&&f.d>=_mouthDepth-0.015)_drawFace(f);});
  }else faces.forEach(_drawFace);
- /* v6.09: the mesh carries its own socket/iris; only the
+ /* v6.18: the v6 mesh carries modelled eyes; only the
     charging glow is overlaid, on the viewer-side iris
-    (authored [1.194,+-0.16,1.975]). */
+    (authored [1.304,+-0.133,1.939]). */
  if(gz.act==="beam"&&((gz.charge>0.9&&
       gz.actPhase<GZ_BEAM.hold)||
      (gz.actPhase>=GZ_BEAM.fire-0.45&&
       gz.actPhase<=GZ_BEAM.end))){
   var eyeSide=(sd[0]*viewer[0]+sd[1]*viewer[1])>=0?1:-1;
-  var ep=P(HP([1.194,0.16*eyeSide,1.975]));
+  var ep=P(HP([1.304,0.133*eyeSide,1.939]));
   ctx.fillStyle="#bfe6ff";ctx.beginPath();
   ctx.ellipse(ep[0],ep[1],Math.max(0.7,TW()*0.013),
               Math.max(0.5,TW()*0.009),-0.35*eyeSide,0,7);
@@ -4079,9 +4155,8 @@ function kaijuSmash(k,radius){
   var a=tile(x,y);if(!a||!a.b)continue;
   var key=x+","+y;if(gzHit[key])continue;
   if(Math.hypot(x+0.5-k.x,y+0.5-k.y)>radius)continue;
-  var px=(x+0.5-k.x)+k.hx*0.9,py=(y+0.5-k.y)+k.hy*0.9,
-      pl=Math.hypot(px,py)||1;
-  gzHit[key]={t:0,dx:px/pl,dy:py/pl,seed:a.b.seed};
+  var px=(x+0.5-k.x)+k.hx*0.9,py=(y+0.5-k.y)+k.hy*0.9;
+  gzAddHit(x,y,a,px,py,{source:"body",power:0.82});
   gzSpawnDebris(x+0.5,y+0.5,10,3.4,34);
   gzSpawnDust(x+0.5,y+0.5,4,true);
   gz.shake=Math.min(1.8,gz.shake+0.8*gzScreenVol(x,y));
@@ -4902,6 +4977,7 @@ function drawGrain(w,h){
  }
  ctx.save();ctx.fillStyle=grainPat;ctx.fillRect(0,0,w,h);ctx.restore();
 }
+var cachedOrder=null,cachedOrderKey="";
 function drawCity(dt){
  var w=canvas.clientWidth,h=canvas.clientHeight;
  ctx.fillStyle="#5d8a4a";ctx.fillRect(0,0,w,h);
@@ -4915,10 +4991,18 @@ function drawCity(dt){
                 Math.sin(tNow*59+1.7)*sh*0.55);
  }
  // (v5.30: no flat slab -- terrain relief carries the ground)
- var order=[];
- for(var y=0;y<H;y++)for(var x=0;x<W;x++)
-  order.push([depthKey(x+0.5,y+0.5),x,y]);
- order.sort(function(a,b){return a[0]-b[0];});
+ /* v6.14: depth order only changes with view/rotation;
+    cache it instead of sorting 2,576 tiles every frame
+    now that ~1,400 of them carry buildings */
+ var orderKey=viewMode+"|"+cam.rot;
+ if(!cachedOrder||cachedOrderKey!==orderKey){
+  cachedOrder=[];
+  for(var y=0;y<H;y++)for(var x=0;x<W;x++)
+   cachedOrder.push([depthKey(x+0.5,y+0.5),x,y]);
+  cachedOrder.sort(function(a,b){return a[0]-b[0];});
+  cachedOrderKey=orderKey;
+ }
+ var order=cachedOrder;
  /* v5.97 (Shoma 14:51 freeze): at big zoom most of the
     56x46 town is off-screen; drawing every tile/building
     each frame (plus beam + blast) stalled the phone.
@@ -4937,34 +5021,44 @@ function drawCity(dt){
  var actors=updateKaiju(dt);
  updateCars(dt);updateTrain(dt);
  gzDrawPrints();
+ /* v6.14: plain data records, not a closure per building
+    -- 1,400 closures a frame is garbage the phone then
+    has to collect mid-destruction */
  var items=[];
  order.forEach(function(o){
   if(!onScr(o[1],o[2]))return;
   var x=o[1],y=o[2],a=tile(x,y);
-  if(a.b)items.push({d:depthKey(x+0.5,y+0.5),f:function(){
-   drawBuilding(x,y,a);}});
-  else if(a.tree&&a.t==="grass")items.push({d:depthKey(x+0.5,y+0.5),
-   f:function(){
-    var burn=gzScorchStrength(x,y);
-    if(burn>0.36||gzRubbleStrength(x,y)>0.45)
-     drawCharredTree(x,y,0.85,Math.max(burn,0.7));
-    else drawTree(x,y,a.tree,0.85);
-   }});
+  if(a.b)items.push({d:o[0],type:"building",x:x,y:y,a:a});
+  else if(a.tree&&a.t==="grass")
+   items.push({d:o[0],type:"tree",x:x,y:y,a:a});
  });
- items.push({d:depthKey(28.3,28.0),f:function(){
-  drawStationFront();drawStationScorch();}});
+ items.push({d:depthKey(28.3,28.0),type:"station"});
  cars.forEach(function(car){
-  items.push({d:depthKey(car.x,car.y),f:function(){drawCar(car);}});
+  items.push({d:depthKey(car.x,car.y),type:"car",o:car});
  });
  trainCars.forEach(function(tc){
   if(tc.x>-90)items.push({d:depthKey(tc.x,tc.y),
-   f:function(){drawTrainCar(tc);}});
+   type:"train",o:tc});
  });
  actors.forEach(function(k){
-  items.push({d:depthKey(k.x,k.y),f:function(){drawKaijuActor(k);}});
+  items.push({d:depthKey(k.x,k.y),type:"kaiju",o:k});
  });
  items.sort(function(a,b){return a.d-b.d;});
- items.forEach(function(it){it.f();});
+ items.forEach(function(it){
+  if(it.type==="building")drawBuilding(it.x,it.y,it.a);
+  else if(it.type==="tree"){
+   var burn=gzScorchStrength(it.x,it.y);
+   if(burn>0.36||gzRubbleStrength(it.x,it.y)>0.45)
+    drawCharredTree(it.x,it.y,0.85,Math.max(burn,0.7));
+   else drawTree(it.x,it.y,it.a.tree,0.85);
+  }
+  else if(it.type==="station"){
+   drawStationFront();drawStationScorch();
+  }
+  else if(it.type==="car")drawCar(it.o);
+  else if(it.type==="train")drawTrainCar(it.o);
+  else if(it.type==="kaiju")drawKaijuActor(it.o);
+ });
  gzDrawFire();gzDrawDebris();kaijuLabels(actors);
  if(cam.zoom>0.32){
   drawLabel(36.5,30.2,elevAt(36.5,30.2)+6,"芸大通り");
@@ -4989,38 +5083,232 @@ function drawCity(dt){
  drawGrain(w,h);
 }
 /* ---------- interior (dollhouse) ---------- */
+/* v6.15 (Shoma 2026-12-15 19:15): a simple interior with
+   Keanu walking around it while the house is open. His
+   update lives inside drawInterior, which only runs while
+   the interior is on screen (and the city loop itself
+   stops when the city closes), so he costs nothing the
+   rest of the time. The room rotates (drag / twist /
+   buttons): rotation turns the room plane itself, so the
+   back walls, furniture faces and depth order all follow
+   the viewing angle instead of the picture just spinning. */
 function roomProjFactory(w,h){
  var s=Math.min(w,h)/8.0,ox=w/2,oy=h*0.24;
- return function(x,y,z){return [ox+(x-y)*s,oy+(x+y)*s*0.5-(z||0)*s*0.92];};
+ var co=Math.cos(roomRot),si=Math.sin(roomRot);
+ return function(x,y,z){
+  var dx=x-3,dy=y-3,rx=dx*co-dy*si,ry=dx*si+dy*co;
+  return [ox+(rx-ry)*s,oy+(rx+ry)*s*0.5-(z||0)*s*0.92];};
 }
-function drawInterior(){
+function roomViewerDir(){
+ /* direction toward the viewer, in room axes (unnormalised) */
+ var co=Math.cos(roomRot),si=Math.sin(roomRot);
+ return [co+si,co-si];
+}
+/* furniture footprints Keanu steers around, per building kind */
+var ROOM_OBSTACLES={
+ R:[[0.3,0.4,1.5,2.6],[3.9,0.3,1.8,0.8],[2.2,2.6,1.7,1.1],
+    [2.0,2.9,0.45,0.45],[4.1,2.9,0.45,0.45],[0.3,4.2,2.2,0.9],
+    [5.1,3.4,0.35,1.7],[0.25,3.0,0.5,1.1],[4.4,3.9,1.0,1.0]],
+ C:[[0.3,0.15,5.2,0.35],[0.4,0.75,4.6,0.9],
+    [0.8,1.95,0.5,0.5],[1.85,1.95,0.5,0.5],[2.9,1.95,0.5,0.5],
+    [3.95,1.95,0.5,0.5],[0.5,3.6,1.5,1.0],[3.4,3.8,1.5,1.0]],
+ I:[[0.4,0.5,3.3,2.15],[3.9,0.6,1.7,1.2],[1.2,3.8,3.8,0.8]]};
+function roomPointFree(kind,x,y,r){
+ if(x<0.45||x>5.55||y<0.45||y>5.55)return false;
+ var obs=ROOM_OBSTACLES[kind]||[];
+ for(var i=0;i<obs.length;i++){var o=obs[i];
+  if(x>o[0]-r&&x<o[0]+o[2]+r&&y>o[1]-r&&y<o[1]+o[3]+r)return false;}
+ return true;
+}
+function updateInteriorPerson(kind,dt){
+ var p=interiorPerson;
+ if(!p)p=interiorPerson={x:3.1,y:5.25,tx:3.1,ty:5.25,
+  heading:-Math.PI/2,phase:0,pause:0.6,stuck:0,lx:3.1,ly:5.25,
+  moving:false};
+ dt=Math.min(dt||0.016,0.05);
+ if(p.pause>0){p.pause-=dt;p.moving=false;return p;}
+ var dx=p.tx-p.x,dy=p.ty-p.y,dist=Math.hypot(dx,dy);
+ if(dist<0.12){
+  p.pause=0.8+Math.random()*2.2;p.moving=false;
+  for(var tries=0;tries<24;tries++){
+   var nx=0.6+Math.random()*4.8,ny=0.6+Math.random()*4.8;
+   if(roomPointFree(kind,nx,ny,0.34)){p.tx=nx;p.ty=ny;break;}}
+  return p;
+ }
+ var vx=dx/dist,vy=dy/dist;
+ var obs=ROOM_OBSTACLES[kind]||[],R=0.34;
+ for(var i=0;i<obs.length;i++){var o=obs[i];
+  var cx=Math.max(o[0],Math.min(o[0]+o[2],p.x));
+  var cy=Math.max(o[1],Math.min(o[1]+o[3],p.y));
+  var ax=p.x-cx,ay=p.y-cy,ad=Math.hypot(ax,ay);
+  if(ad<R){
+   if(ad<0.001){ax=0;ay=1;ad=1;}
+   var push=(R-ad)/R*1.6;vx+=ax/ad*push;vy+=ay/ad*push;}}
+ var vl=Math.hypot(vx,vy)||1;vx/=vl;vy/=vl;
+ var dh=Math.atan2(vy,vx)-p.heading;
+ while(dh>Math.PI)dh-=Math.PI*2;
+ while(dh<=-Math.PI)dh+=Math.PI*2;
+ p.heading+=Math.max(-2.6*dt,Math.min(2.6*dt,dh));
+ var speed=0.62*(Math.abs(dh)>1.2?0.35:1);
+ var nx2=p.x+Math.cos(p.heading)*speed*dt;
+ var ny2=p.y+Math.sin(p.heading)*speed*dt;
+ /* slide along furniture instead of entering it */
+ if(roomPointFree(kind,nx2,p.y,0.26))p.x=nx2;
+ if(roomPointFree(kind,p.x,ny2,0.26))p.y=ny2;
+ p.moving=true;p.phase+=dt*speed*7.5;
+ p.stuck+=dt;
+ if(p.stuck>1.6){
+  if(Math.hypot(p.x-p.lx,p.y-p.ly)<0.05){p.tx=p.x;p.ty=p.y;p.pause=0.1;}
+  p.lx=p.x;p.ly=p.y;p.stuck=0;
+ }
+ return p;
+}
+function drawKeanu(P,s,v,p){
+ /* Constantine: black long coat, white shirt, loosened
+    black tie, short black hair, light stubble. Drawn in
+    screen space at his projected feet; shirt/tie/face
+    only show when he faces the viewer. */
+ var feet=P(p.x,p.y,0);
+ var ahead=P(p.x+Math.cos(p.heading),p.y+Math.sin(p.heading),0);
+ var flip=(ahead[0]-feet[0])<0?-1:1;
+ var front=(Math.cos(p.heading)*v[0]+Math.sin(p.heading)*v[1])/2;
+ var u=s*0.92; /* px per metre, vertical */
+ var swing=p.moving?Math.sin(p.phase):0;
+ var bob=p.moving?Math.abs(Math.cos(p.phase))*0.03*u
+                 :Math.sin(performance.now()/900)*0.006*u;
+ var hipY=feet[1]-0.92*u-bob,shY=feet[1]-1.52*u-bob;
+ var headY=feet[1]-1.70*u-bob;
+ function X(off){return feet[0]+off*u*flip;}
+ ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();
+ ctx.ellipse(feet[0],feet[1]+2,0.30*u,0.10*u,0,0,7);ctx.fill();
+ var leg,arm;
+ for(leg=-1;leg<=1;leg+=2){
+  var sw=swing*leg*0.30;
+  var footX=X(0.10*leg+sw);
+  var footY=feet[1]-(p.moving?Math.max(0,swing*leg)*0.07*u:0);
+  ctx.strokeStyle="#23232a";ctx.lineWidth=Math.max(3,0.13*u);
+  ctx.lineCap="round";ctx.beginPath();
+  ctx.moveTo(X(0.09*leg),hipY);
+  ctx.lineTo(X(0.09*leg+sw*0.4),feet[1]-0.48*u-bob*0.5);
+  ctx.lineTo(footX,footY-2);ctx.stroke();
+  ctx.fillStyle="#141416";ctx.beginPath();
+  ctx.ellipse(footX+0.05*u*flip,footY-1,0.11*u,0.045*u,0,0,7);
+  ctx.fill();
+ }
+ /* long coat, tails swinging behind him */
+ var coatSwing=p.moving?-swing*0.05:0;
+ ctx.fillStyle="#1d1d22";ctx.beginPath();
+ ctx.moveTo(X(-0.24),shY);ctx.lineTo(X(0.24),shY);
+ ctx.lineTo(X(0.30+coatSwing),feet[1]-0.42*u-bob);
+ ctx.lineTo(X(0.10),feet[1]-0.50*u-bob);
+ ctx.lineTo(X(-0.10),feet[1]-0.50*u-bob);
+ ctx.lineTo(X(-0.30+coatSwing),feet[1]-0.42*u-bob);
+ ctx.closePath();ctx.fill();
+ ctx.strokeStyle="rgba(0,0,0,.5)";ctx.lineWidth=1;ctx.stroke();
+ if(front>-0.25){
+  ctx.globalAlpha=Math.min(1,(front+0.25)/0.75);
+  ctx.fillStyle="#e8e4da";ctx.beginPath();
+  ctx.moveTo(X(-0.13),shY+0.02*u);ctx.lineTo(X(0.13),shY+0.02*u);
+  ctx.lineTo(X(0.05),hipY+0.06*u);ctx.lineTo(X(-0.05),hipY+0.06*u);
+  ctx.closePath();ctx.fill();
+  ctx.fillStyle="#15151a";ctx.beginPath(); /* loosened tie */
+  ctx.moveTo(X(-0.035),shY+0.10*u);ctx.lineTo(X(0.035),shY+0.10*u);
+  ctx.lineTo(X(0.055+swing*0.02),hipY-0.02*u);
+  ctx.lineTo(X(-0.01),hipY+0.03*u);
+  ctx.closePath();ctx.fill();
+  ctx.globalAlpha=1;
+ }
+ for(arm=-1;arm<=1;arm+=2){
+  var asw=-swing*arm*0.26;
+  var handX=X(0.30*arm+asw),handY=feet[1]-0.86*u-bob;
+  ctx.strokeStyle="#1d1d22";ctx.lineWidth=Math.max(3,0.11*u);
+  ctx.lineCap="round";ctx.beginPath();
+  ctx.moveTo(X(0.23*arm),shY+0.05*u);
+  ctx.lineTo(X(0.29*arm+asw*0.4),feet[1]-1.16*u-bob);
+  ctx.lineTo(handX,handY);ctx.stroke();
+  ctx.fillStyle="#e0b896";ctx.beginPath();
+  ctx.arc(handX,handY,0.055*u,0,7);ctx.fill();
+ }
+ /* head: hair cap over the face, stubble on the jaw */
+ ctx.fillStyle="#17171c";ctx.beginPath();
+ ctx.ellipse(feet[0],headY-0.03*u,0.12*u,0.13*u,0,0,7);ctx.fill();
+ ctx.fillStyle="#e0b896";ctx.beginPath();
+ ctx.ellipse(feet[0],headY+0.035*u,0.105*u,0.115*u,0,0,7);ctx.fill();
+ if(front>-0.4){
+  ctx.fillStyle="rgba(70,58,48,.45)";ctx.beginPath();
+  ctx.ellipse(feet[0],headY+0.085*u,0.09*u,0.06*u,0,0,Math.PI);
+  ctx.fill();
+ }
+ if(front>0.15){
+  ctx.fillStyle="#26221e";
+  ctx.beginPath();
+  ctx.arc(X(-0.045),headY+0.01*u,Math.max(1,0.014*u),0,7);ctx.fill();
+  ctx.beginPath();
+  ctx.arc(X(0.045),headY+0.01*u,Math.max(1,0.014*u),0,7);ctx.fill();
+ }
+}
+function drawInterior(dt){
  var w=canvas.clientWidth,h=canvas.clientHeight;
  ctx.fillStyle="#2c3440";ctx.fillRect(0,0,w,h);
- var b=interior.b,P=roomProjFactory(w,h);
+ var b=interior.b,P=roomProjFactory(w,h),v=roomViewerDir();
+ var s=Math.min(w,h)/8.0;
+ var person=updateInteriorPerson(b.kind,dt);
  function poly2(pts,fill){ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
   for(var i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);
   ctx.closePath();ctx.fillStyle=fill;ctx.fill();
-  ctx.strokeStyle="rgba(0,0,0,.25)";ctx.stroke();}
+  ctx.strokeStyle="rgba(0,0,0,.25)";ctx.lineWidth=1;ctx.stroke();}
+ /* furniture and Keanu are depth-sorted together, so he
+    passes behind the table and in front of the bed, and
+    rotating the room reorders them correctly */
+ var items=[];
+ function item(cx,cy,fn){
+  items.push({d:(cx-3)*v[0]+(cy-3)*v[1],fn:fn});}
  function box(x,y,ww,d,hh,c1,c2,c3){
-  var A=P(x,y,hh),B=P(x+ww,y,hh),C=P(x+ww,y+d,hh),D=P(x,y+d,hh);
-  var C0=P(x+ww,y+d,0),D0=P(x,y+d,0),B0=P(x+ww,y,0);
-  poly2([D,C,C0,D0],c1);poly2([B,C,C0,B0],c2);poly2([A,B,C,D],c3);}
- // floor + back walls (cutaway: south/east open)
+  item(x+ww/2,y+d/2,function(){
+   var A=P(x,y,hh),B=P(x+ww,y,hh),C=P(x+ww,y+d,hh),D=P(x,y+d,hh);
+   var A0=P(x,y,0),B0=P(x+ww,y,0),C0=P(x+ww,y+d,0),D0=P(x,y+d,0);
+   if(v[1]>0.001)poly2([D,C,C0,D0],c1);            /* south face */
+   if(v[1]<-0.001)poly2([A,B,B0,A0],shade(c1,0.82)); /* north face */
+   if(v[0]>0.001)poly2([B,C,C0,B0],c2);            /* east face */
+   if(v[0]<-0.001)poly2([A,D,D0,A0],shade(c2,0.82)); /* west face */
+   poly2([A,B,C,D],c3);});}
+ // floor, with plank lines that turn with the room
  poly2([P(0,0,0),P(6,0,0),P(6,6,0),P(0,6,0)],
    b.kind==="I"?"#8a8d90":b.kind==="C"?"#9a7a54":"#b08c5e");
- poly2([P(0,0,0),P(6,0,0),P(6,0,3.1),P(0,0,3.1)],"#e6dcc8"); // north wall
- poly2([P(0,0,0),P(0,6,0),P(0,6,3.1),P(0,0,3.1)],"#d8cbb2"); // west wall
- // window on north wall + poster
- poly2([P(3.7,0,1.1),P(5.4,0,1.1),P(5.4,0,2.5),P(3.7,0,2.5)],"#a8cfe0");
- poly2([P(0.7,0,1.3),P(1.9,0,1.3),P(1.9,0,2.4),P(0.7,0,2.4)],
-   b.kind==="C"?"#c0392b":"#3a6a8a");
- // pendant lamp
+ ctx.strokeStyle="rgba(0,0,0,.14)";ctx.lineWidth=1;
+ for(var g=1;g<6;g++){
+  var ga=P(g,0,0),gb=P(g,6,0),gc=P(0,g,0),gd=P(6,g,0);
+  ctx.beginPath();ctx.moveTo(ga[0],ga[1]);ctx.lineTo(gb[0],gb[1]);
+  ctx.moveTo(gc[0],gc[1]);ctx.lineTo(gd[0],gd[1]);ctx.stroke();}
+ // back walls only (cutaway): whichever two sides face away
+ var walls=[
+  {n:[0,-1],a:[0,0],b:[6,0],c:"#e6dcc8",side:"N"},
+  {n:[0,1],a:[0,6],b:[6,6],c:"#e2d4bc",side:"S"},
+  {n:[-1,0],a:[0,0],b:[0,6],c:"#d8cbb2",side:"W"},
+  {n:[1,0],a:[6,0],b:[6,6],c:"#cfc0a2",side:"E"}];
+ walls.forEach(function(wall){
+  if(wall.n[0]*v[0]+wall.n[1]*v[1]>=-0.001)return;
+  poly2([P(wall.a[0],wall.a[1],0),P(wall.b[0],wall.b[1],0),
+         P(wall.b[0],wall.b[1],3.1),P(wall.a[0],wall.a[1],3.1)],wall.c);
+  if(wall.side==="N"){
+   poly2([P(3.7,0,1.1),P(5.4,0,1.1),P(5.4,0,2.5),P(3.7,0,2.5)],"#a8cfe0");
+   poly2([P(0.7,0,1.3),P(1.9,0,1.3),P(1.9,0,2.4),P(0.7,0,2.4)],
+     b.kind==="C"?"#c0392b":"#3a6a8a");
+  }else if(wall.side==="S"){
+   poly2([P(2.6,6,0),P(3.5,6,0),P(3.5,6,2.2),P(2.6,6,2.2)],"#7a5a38");
+   var knob=P(3.35,6,1.05);
+   ctx.fillStyle="#c8a23c";ctx.beginPath();
+   ctx.arc(knob[0],knob[1],3,0,7);ctx.fill();
+  }else if(wall.side==="E"){
+   poly2([P(6,2.2,1.2),P(6,3.8,1.2),P(6,3.8,2.4),P(6,2.2,2.4)],"#a8cfe0");
+  }else{
+   poly2([P(0,2.0,1.3),P(0,3.2,1.3),P(0,3.2,2.4),P(0,2.0,2.4)],"#3a6a8a");
+  }
+ });
+ // pendant lamp glow under everything standing
  var lp=P(3,3,3.0),lb=P(3,3,2.35);
- ctx.strokeStyle="#333";ctx.lineWidth=2;
- ctx.beginPath();ctx.moveTo(lp[0],lp[1]);ctx.lineTo(lb[0],lb[1]);ctx.stroke();
- ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(lb[0],lb[1]+6,10,0,7);ctx.fill();
- ctx.fillStyle="rgba(255,217,138,.20)";ctx.beginPath();ctx.arc(lb[0],lb[1]+10,52,0,7);ctx.fill();
- var t=performance.now()/1000;
+ ctx.fillStyle="rgba(255,217,138,.20)";ctx.beginPath();
+ ctx.arc(lb[0],lb[1]+10,52,0,7);ctx.fill();
  if(b.kind==="R"){
   box(0.3,0.4,1.5,2.6,0.55,"#7a8aa0","#93a5ba","#e8e2d2");       // bed
   box(0.3,0.4,1.5,0.7,0.72,"#c8d4e2","#dbe6f0","#f4f6f8");       // pillow
@@ -5034,12 +5322,13 @@ function drawInterior(){
   for(var i=0;i<4;i++)box(0.32,3.08+i*0.24,0.36,0.18,1.45,
     ["#a83a2e","#2e5a8a","#3a7a4a","#c8a23c"][i],"#888","#aaa");
   // easel by the window (Toride / Geidai flavour)
-  var e1=P(4.6,4.9,0),e2=P(5.3,4.2,0),e3=P(4.95,4.55,1.7);
-  ctx.strokeStyle="#7a5a38";ctx.lineWidth=4;
-  ctx.beginPath();ctx.moveTo(e1[0],e1[1]);ctx.lineTo(e3[0],e3[1]);
-  ctx.lineTo(e2[0],e2[1]);ctx.stroke();
-  poly2([P(4.45,4.75,0.65),P(5.35,3.95,0.65),P(5.35,3.95,1.65),P(4.45,4.75,1.65)],"#e8e2d2");
-  poly2([P(4.62,4.62,0.85),P(5.18,4.12,0.85),P(5.18,4.12,1.45),P(4.62,4.62,1.45)],"#7a9a6a");
+  item(4.9,4.35,function(){
+   var e1=P(4.6,4.9,0),e2=P(5.3,4.2,0),e3=P(4.95,4.55,1.7);
+   ctx.strokeStyle="#7a5a38";ctx.lineWidth=4;
+   ctx.beginPath();ctx.moveTo(e1[0],e1[1]);ctx.lineTo(e3[0],e3[1]);
+   ctx.lineTo(e2[0],e2[1]);ctx.stroke();
+   poly2([P(4.45,4.75,0.65),P(5.35,3.95,0.65),P(5.35,3.95,1.65),P(4.45,4.75,1.65)],"#e8e2d2");
+   poly2([P(4.62,4.62,0.85),P(5.18,4.12,0.85),P(5.18,4.12,1.45),P(4.62,4.62,1.45)],"#7a9a6a");});
  }else if(b.kind==="C"){
   box(0.3,0.15,5.2,0.35,2.1,"#5a4030","#6d4e38","#7d5a44");      // back shelf
   for(var j=0;j<12;j++)box(0.55+j*0.42,0.22,0.16,0.16,1.35+((j*37)%3)*0.14,
@@ -5051,11 +5340,13 @@ function drawInterior(){
   box(3.4,3.8,1.5,1.0,0.72,"#7a5a38","#8f6c44","#a87f52");
   // red lanterns
   [1.4,3.0,4.6].forEach(function(lx){
-   var q=P(lx,2.6,2.45);
-   ctx.fillStyle="#c0392b";ctx.beginPath();
-   ctx.ellipse(q[0],q[1],13,17,0,0,7);ctx.fill();
-   ctx.fillStyle="#f2ead8";ctx.font="13px DotGothic16,sans-serif";
-   ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("酒",q[0],q[1]);});
+   item(lx,2.6,function(){
+    var q=P(lx,2.6,2.45);
+    ctx.fillStyle="#c0392b";ctx.beginPath();
+    ctx.ellipse(q[0],q[1],13,17,0,0,7);ctx.fill();
+    ctx.fillStyle="#f2ead8";ctx.font="13px DotGothic16,sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText("酒",q[0],q[1]);});});
  }else{
   for(var k=0;k<5;k++)box(0.4+(k%3)*1.15,0.5+Math.floor(k/3)*1.15,1.0,1.0,
     0.85+(k%2)*0.35,"#a87f52","#bc9668","#cfa878");               // crates
@@ -5064,13 +5355,13 @@ function drawInterior(){
   box(2.0,3.95,0.6,0.5,1.05,"#c8a23c","#dcba54","#ecd27a");
   box(3.6,3.95,0.6,0.5,1.05,"#a87f52","#bc9668","#cfa878");
  }
- // resident / keeper, gently bobbing
- var pp=P(3.1+Math.sin(t*0.6)*0.5,4.6,0),bob=Math.abs(Math.sin(t*3))*3;
- ctx.fillStyle="#2c2c30";ctx.fillRect(pp[0]-5,pp[1]-34-bob,10,20);   // coat
- ctx.fillStyle="#e0b896";ctx.beginPath();ctx.arc(pp[0],pp[1]-42-bob,8,0,7);ctx.fill();
- ctx.fillStyle="#222";ctx.beginPath();ctx.arc(pp[0],pp[1]-46-bob,8,Math.PI,0);ctx.fill();
- ctx.fillStyle="#333";ctx.fillRect(pp[0]-5,pp[1]-14-bob,4,14);
- ctx.fillRect(pp[0]+1,pp[1]-14-bob,4,14);
+ item(person.x,person.y,function(){drawKeanu(P,s,v,person);});
+ items.sort(function(a,b2){return a.d-b2.d;});
+ items.forEach(function(it){it.fn();});
+ // pendant lamp itself hangs above everyone's head
+ ctx.strokeStyle="#333";ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(lp[0],lp[1]);ctx.lineTo(lb[0],lb[1]);ctx.stroke();
+ ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(lb[0],lb[1]+6,10,0,7);ctx.fill();
  // name plate
  ctx.font="17px DotGothic16,sans-serif";ctx.textAlign="left";ctx.textBaseline="top";
  var title=b.name+"（"+({R:"住宅",C:"商業",I:"工業"}[b.kind])+" Lv"+b.level+"）";
@@ -5157,7 +5448,7 @@ function frameDraw(now){
  if(_sec!==frameDraw._sec){frameDraw._sec=_sec;
   if(!interior)updateStatus();}
  pendingLabels=[];
- if(interior){drawInterior();drawLabels();}else{drawCity(dt);drawLabels();}
+ if(interior){drawInterior(dt);drawLabels();}else{drawCity(dt);drawLabels();}
 }
 function centerCam(){
  var r=stage.getBoundingClientRect();
@@ -5216,6 +5507,8 @@ document.getElementById("scClose").addEventListener("click",closeSimCity);
 document.getElementById("scBack").addEventListener("click",function(){
  interior=null;root.classList.remove("interior");
  msg="街に戻った";updateStatus();});
+document.getElementById("scRotL").addEventListener("click",function(){roomRot-=Math.PI/12;});
+document.getElementById("scRotR").addEventListener("click",function(){roomRot+=Math.PI/12;});
 window.addEventListener("resize",queueResize);
 /* v5.81 (Shoma 12:42): pinch zoom and drag pan rebuilt as one
    explicit gesture state machine. The old handler kept stale
@@ -5254,7 +5547,34 @@ canvas.addEventListener("pointerdown",function(e){
 canvas.addEventListener("pointermove",function(e){
  var prev=pointers[e.pointerId];if(!prev)return;
  pointers[e.pointerId]={x:e.clientX,y:e.clientY};
- if(interior)return;
+ if(interior){
+  /* v6.15 (Shoma 19:15): the room itself rotates -- one
+     finger drags it around, two fingers twist it. Dragging
+     right pulls the front of the room right (roomRot+ is
+     clockwise seen from above, hence the minus). */
+  if(gesture.mode==="pinch"){
+   if(Object.keys(pointers).length!==2)return;
+   var ps2=pinchState();
+   if(gesture.pinchD>=24&&ps2.d>=24&&gesture.pinchAng!=null){
+    var dAng2=ps2.ang-gesture.pinchAng;
+    while(dAng2>Math.PI)dAng2-=Math.PI*2;
+    while(dAng2<=-Math.PI)dAng2+=Math.PI*2;
+    roomRot+=Math.max(-0.35,Math.min(0.35,dAng2));
+   }
+   gesture.pinchD=ps2.d;gesture.pinchCx=ps2.cx;gesture.pinchCy=ps2.cy;
+   gesture.pinchAng=ps2.ang;
+   return;
+  }
+  if(gesture.mode==="maybeTap"||gesture.mode==="rebase"){
+   if(Math.hypot(e.clientX-gesture.downX,e.clientY-gesture.downY)<=9)return;
+   gesture.mode="drag";
+  }
+  if(gesture.mode==="drag"){
+   roomRot-=(e.clientX-gesture.lastX)*0.008;
+   gesture.lastX=e.clientX;gesture.lastY=e.clientY;
+  }
+  return;
+ }
  if(gesture.mode==="pinch"){
   if(Object.keys(pointers).length!==2)return;
   var ps=pinchState();
@@ -5336,7 +5656,7 @@ window.addEventListener("blur",resetGesture);
 document.addEventListener("visibilitychange",function(){
  if(document.hidden)resetGesture();});
 canvas.addEventListener("wheel",function(e){
- e.preventDefault();if(interior)return;
+ e.preventDefault();if(interior){roomRot+=(e.deltaY>0?1:-1)*0.06;return;}
  var r=canvas.getBoundingClientRect();
  var cx=e.clientX-r.left,cy=e.clientY-r.top;
  var nz=Math.max(0.22,Math.min(1.9,cam.zoom*(e.deltaY<0?1.12:0.89)));
@@ -5356,7 +5676,7 @@ window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,
   year:n.year,month:n.month,day:n.day,date:torideDateLabel(),
   pop:TORIDE_POPULATION,households:TORIDE_HOUSEHOLDS,
   buildingPop:c.buildingPop,jobs:c.jobs,buildings:c.buildings,tool:tool,
-  interior:interior?interior.b.name:null,godzilla:{x:+gz.x.toFixed(2),y:+gz.y.toFixed(2),mode:gz.mode,nextIn:Math.round(gz.nextIn)}};},
+  interior:interior?interior.b.name:null,roomRot:+roomRot.toFixed(3),interiorPerson:interiorPerson?{x:+interiorPerson.x.toFixed(2),y:+interiorPerson.y.toFixed(2),moving:interiorPerson.moving}:null,godzilla:{x:+gz.x.toFixed(2),y:+gz.y.toFixed(2),mode:gz.mode,nextIn:Math.round(gz.nextIn)}};},
  applyAt:function(x,y,t){if(t)tool=t;applyTool(x,y);return window.HVSimCity.getState();},
  tick:function(){tickMonth();return window.HVSimCity.getState();}};
 syncTools();updateStatus();

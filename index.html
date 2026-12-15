@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="6.13">
+<meta name="app-version" content="6.18">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -174,7 +174,16 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
 #splash.home .boot-btnrow button:active{transform:none;
   border-color:#000 #fff #fff #000;
   box-shadow:inset 2px 2px 0 #808080,2px 2px 0 rgba(0,0,0,.35)}
-#splash.loading .boot-window{width:min(88vw,330px)}
+#splash.loading .boot-window{width:min(88vw,330px);min-height:150px}
+/* v6.16 (Shoma 2026-12-15 19:13 video): between the title screen
+   and Loading, the dialog collapsed to an empty grey bar for
+   ~0.75s. The class swap and the heavy load (essential CSS/JS
+   plus the 5.1MB world bundle) started in the same click task,
+   so Safari never painted the finished dialog before the main
+   thread saturated; the window layer showed at a collapsed
+   height with no contents. Fixes: the loading window keeps the
+   dialog's full height (min-height above), and startLoading
+   below waits for the dialog to paint before kicking the load. */
 #splash.loading .boot-scene,#splash.loading .boot-home-title{display:none}
 #splash.loading .boot-statusrow{justify-content:flex-start;margin-top:4px;font-size:15px}
 #splash.loading #bootStatus{letter-spacing:0}
@@ -225,14 +234,14 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false;
     var STAGES=[
-      {css:'app.css?v=613',w:195},{css:'ui.css?v=613',w:192},
-      {js:'app-core.js?v=613',w:33},{js:'app-diary.js?v=613',w:51},
-      {js:'app-settings.js?v=613',w:72},{js:'app-sync.js?v=613',w:17},
-      {js:'app-memo.js?v=613',w:37},{js:'app-update.js?v=613',w:4},
-      {js:'app-todo.js?v=613',w:99},{js:'app-home.js?v=613',w:8},
-      {js:'app-money.js?v=613',w:19},{js:'app-init.js?v=613',w:2},
-      {js:'app-bgm.js?v=613',w:57},
-      {js:'app-sc2000.js?v=613',w:30}
+      {css:'app.css?v=618',w:195},{css:'ui.css?v=618',w:192},
+      {js:'app-core.js?v=618',w:33},{js:'app-diary.js?v=618',w:51},
+      {js:'app-settings.js?v=618',w:72},{js:'app-sync.js?v=618',w:17},
+      {js:'app-memo.js?v=618',w:37},{js:'app-update.js?v=618',w:4},
+      {js:'app-todo.js?v=618',w:99},{js:'app-home.js?v=618',w:8},
+      {js:'app-money.js?v=618',w:19},{js:'app-init.js?v=618',w:2},
+      {js:'app-bgm.js?v=618',w:57},
+      {js:'app-sc2000.js?v=618',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     function render(){ if(fill) fill.style.width=pct+'%'; if(pctEl) pctEl.textContent=pct+'%';
@@ -547,13 +556,28 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       closeSettingsOverlay();
       initAudioGesture();
       showLoading();
-      startUpdateFetch();
-      startWorldLoad();
       var gen=++generation;
+      /* v6.16: let the Loading dialog actually paint first
+         (double rAF, with a timer fallback), then start the
+         heavy load. Starting everything in the click task is
+         what left the collapsed grey bar on screen. Cancel
+         during the wait bumps generation, so kick() no-ops. */
+      var kicked=false;
+      function kick(){
+        if(kicked) return; kicked=true;
+        if(gen!==generation||!loading||entered) return;
+        startUpdateFetch();
+        startWorldLoad();
+        watchdog(0);
+        ensureEssential().catch(function(){ if(loading) fail(); });
+        maybe();
+      }
+      requestAnimationFrame(function(){ requestAnimationFrame(kick); });
+      setTimeout(kick,120);
       /* v5.82: no 45s hard fail (that was an ERROR 90% path).
          A watchdog nudges whatever is missing and only the
          retry-exhausted paths may show ERROR. */
-      (function watchdog(n){
+      function watchdog(n){
         setTimeout(function(){
           if(gen!==generation||!loading||entered) return;
           if(!scripts) ensureEssential().catch(function(){ if(loading) fail(); });
@@ -562,9 +586,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
           maybe();
           if(n<12) watchdog(n+1);
         },8000);
-      })(0);
-      ensureEssential().catch(function(){ if(loading) fail(); });
-      maybe();
+      }
     }
     if(startBtn) startBtn.addEventListener('click',function(){ startLoading('home'); });
     if(settingsBtn) settingsBtn.addEventListener('click',function(){ openSettings(); });
