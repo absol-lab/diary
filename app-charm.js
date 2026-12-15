@@ -3779,7 +3779,7 @@ async function actressHashPw(pw){
 }
 function actressLockReset(mode){ actressLockMode = mode; actressLockErr = ''; actressLockPin = ''; actressLockStep = 0; actressLockTmp = ''; actressLockText = false; renderHumor(); }
 let actressLockAC = null;
-let actressLockBufs = null;
+let actressLockBufs = null; let actressLockCat = '';
 let actressLockLoading = false;
 function actressLockACtx(){
   if(navigator.audioSession) navigator.audioSession.type = (window.HVMannerMode && window.HVMannerMode())? 'playback': 'ambient';
@@ -3792,15 +3792,16 @@ async function actressLockLoadSounds(){
   actressLockLoading = true;
   try{
     let data = null;
-    try{ data = JSON.parse(localStorage.getItem('zukan.locksnd.v5') || 'null'); }catch(e){}
+    try{ data = JSON.parse(localStorage.getItem('zukan.locksnd.v6') || 'null'); }catch(e){}
     if(!data){
       const j = await relayCall('get', 'damplow-lock-sounds.json');
       data = JSON.parse(j.content);
-      try{ localStorage.setItem('zukan.locksnd.v5', JSON.stringify(data)); }catch(e){}
+      try{ localStorage.setItem('zukan.locksnd.v6', JSON.stringify(data)); }catch(e){}
     }
     const ac = actressLockACtx();
     const bufs = {};
-    for(const k of Object.keys(data)){
+    if(data.cat) actressLockCat = 'data:image/gif;base64,' + data.cat;
+    for(const k of Object.keys(data)){ if(k === 'cat') continue;
       const bin = atob(data[k]);
       const arr = new Uint8Array(bin.length);
       for(let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
@@ -3830,12 +3831,24 @@ function actressLockBeep(freq, dur, delay){
 }
 
 
+function actressLockShowCat(){
+  try{
+    if(!actressLockCat) return;
+    const old = document.getElementById('actlock-cat'); if(old) old.remove();
+    const img = document.createElement('img');
+    img.id = 'actlock-cat'; img.src = actressLockCat;
+    img.style.cssText = 'position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);width:190px;border-radius:14px;z-index:9999;pointer-events:none;box-shadow:0 18px 50px rgba(0,0,0,.55)';
+    document.body.appendChild(img);
+    setTimeout(()=>{ try{ img.remove(); }catch(e){} }, 1500);
+  }catch(e){}
+}
+
 function actressLockResult(ok){
   try{
     actressLockLoadSounds();
     if(!actressLockBufs) return;
     if(ok) actressLockPlay(actressLockBufs.ok, 1, 0.9, 0);
-    else actressLockPlay(actressLockBufs.ng, 1, 1.2, 0);
+    else { actressLockPlay(actressLockBufs.ng, 1, 1.2, 0); actressLockShowCat(); }
   }catch(e){}
 }
 function actressLockKey(k){
