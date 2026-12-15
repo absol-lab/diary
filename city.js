@@ -3265,6 +3265,7 @@ var gzAudio={ctx:null,roar:null,theme:null,roarGain:null,themeGain:null,
  finBuf:null,inhaleBuf:null,gachanBuf:null,beamClipBuf:null,
  broadcastBuf:null,broadcastB64:null,
  eewBuf:null,eewB64:null,
+ tsunamiBuf:null,tsunamiB64:null,
  explosionBuf:null,
  stepB64:null,crashB64:null,beamB64:null,breathB64:GZ_BREATH_B64,
  finB64:null,inhaleB64:null,gachanB64:null,beamClipB64:null,
@@ -3435,8 +3436,17 @@ function gzLoadAudio(){
      Drive relay only. Cache key bumped so the old AI
      voice cached on the phone cannot persist. */
   function(){
-   return get("damplow-godzilla-broadcast.json","damplow.gzBroadcastB64v2")
+   return get("damplow-godzilla-broadcast.json","damplow.gzBroadcastB64v3")
     .then(function(b64){gzAudio.broadcastB64=b64;});
+  },
+  /* v6.69 (Shoma 07:54): while he swims in, the sea
+     heaves, so a tsunami warning goes out -- the real
+     J-ALERT siren and announcement ("津波警報が発表
+     されました。海岸付近の方は高台に避難して
+     ください"), private Drive relay only. */
+  function(){
+   return get("damplow-godzilla-tsunami.json","damplow.gzTsunamiB64")
+    .then(function(b64){gzAudio.tsunamiB64=b64;});
   }];
  seq.reduce(function(chain,fn){
   return chain.then(function(){return fn().catch(function(){});});
@@ -3455,7 +3465,8 @@ function gzLoadAudio(){
 }
 function gzDecodeBufs(){
  if(!gzAudio.ctx||gzAudio.ctx.state!=="running"||gzAudio.decoding)return;
- var pr=[["eewB64","eewBuf"],["broadcastB64","broadcastBuf"],
+ var pr=[["eewB64","eewBuf"],["tsunamiB64","tsunamiBuf"],
+         ["broadcastB64","broadcastBuf"],
          ["beamClipB64","beamClipBuf"],
          ["gachanB64","gachanBuf"],["inhaleB64","inhaleBuf"],
          ["finB64","finBuf"],["breathB64","breathBuf"],
@@ -3471,6 +3482,16 @@ function gzDecodeBufs(){
   bin=null;gzAudio[pr[0]]=null; /* free base64 before decode */
   gzAudio.ctx.decodeAudioData(buf,function(b){
    gzAudio[pr[1]]=b;gzAudio.decoding=false;
+   if(pr[1]==="tsunamiBuf"&&typeof gzTsunami!=="undefined"&&
+      gzTsunami.pending&&gzTsunami.el&&
+      gzTsunami.el.style.display!=="none"){
+    gzTsunami.pending=false;
+    gzBroadcastAudioSession(true);
+    var _ts2=gzPlayBuf(b,1,1,0,{direct:true,priority:true});
+    if(_ts2&&_ts2.src)_ts2.src.onended=function(){
+     gzBroadcastAudioSession(false);};
+    else gzBroadcastAudioSession(false);
+   }
    if(pr[1]==="eewBuf"&&typeof gzEew!=="undefined"&&
       gzEew.pending&&gzEew.el&&
       gzEew.el.style.display!=="none"){
@@ -6307,10 +6328,14 @@ function gzUpdate(dt){
   if(gz.appearT>16)gz.appearHold=0;
   if(gz.appearHold<=0){
    gz.appearHold=0;
-   if(gz.broadcastPending){
-    gz.broadcastPending=false;
-    if(typeof gzEmergencyBroadcast==="function")
-     gzEmergencyBroadcast();
+   /* v6.69 (Shoma 07:54): he starts to swim for the
+      coast and the sea heaves -- the tsunami warning
+      goes out as he swims. The emergency broadcast
+      waits until he has landed (07:53). */
+   if(gz.tsunamiPending){
+    gz.tsunamiPending=false;
+    if(typeof gzTsunamiWarning==="function")
+     gzTsunamiWarning();
    }
    msg="背鰭を出して、沿岸へ泳ぎ出した";updateStatus();
   }else speed=0;
@@ -6461,6 +6486,15 @@ function gzUpdate(dt){
      seed:rnd(),strength:1.0,scale:3.4});
     gz.shake=Math.min(2.8,(gz.shake||0)+1.1);
     gzAppearanceAudio();
+    /* v6.69 (Shoma 07:53): the emergency broadcast
+       (radio breaking news, "東京湾から上陸した
+       巨大生物が…") goes out only once he has
+       landed, together with the music. */
+    if(gz.broadcastPending){
+     gz.broadcastPending=false;
+     if(typeof gzEmergencyBroadcast==="function")
+      gzEmergencyBroadcast();
+    }
    }
   }
   if(gz.landed&&gz.landT!=null&&gz.landT>=0&&gz.landT<999)
@@ -6585,12 +6619,8 @@ function gzHeliPresent(){
 }
 function gzHeliUpdate(dt){
  var env=cityEnv();
- if(gz.broadcastPending&&gzHeliPresent()&&
-    (gz.sink||0)<0.45){
-  gz.broadcastPending=false;
-  if(typeof gzEmergencyBroadcast==="function")
-   gzEmergencyBroadcast();
- }
+ /* v6.69 (Shoma 07:53): no emergency broadcast while
+    he is still swimming -- it waits for landfall. */
  /* v6.65 (Shoma 06:14): at the first appearance the
     helicopter comes out to the surfacing dorsal fins
     whatever the hour; after he lands it is the night
@@ -6769,16 +6799,16 @@ function gzHeliUpdate(dt){
     Math.cos(gzHeli.t*1.13)*0.004;
   gzHeli.aimZ+=(desZ-gzHeli.aimZ)*lag;
  })();
- /* fins confirmed by the searchlight -> broadcast */
+ /* fins confirmed by the searchlight */
  if(gz.broadcastPending&&investigating&&gzHeli.beam>0.45){
-  gz.broadcastPending=false;
   /* a held beat under the searchlight, then he
-     starts to swim for the coast (Shoma 06:14) */
+     starts to swim for the coast (Shoma 06:14);
+     the tsunami warning goes out as he swims and
+     the emergency broadcast only after landfall
+     (Shoma 07:53-07:54) */
   gz.appearHold=4;
   msg="背鰭を確認。ゴジラだ";
   updateStatus();
-  if(typeof gzEmergencyBroadcast==="function")
-   gzEmergencyBroadcast();
  }
  if(gzHeli.depart>7){gzHeli.t=-1;gzHeli.wait=0;gzHeli.beam=0;}
 }
@@ -8366,6 +8396,7 @@ function gzSpawnGodzilla(route){
     water explosion, then lands and walks ashore. */
  gz.emergeStart=performance.now();gz.emergeSplash=false;
  gz.sink=1.05;gz.swimAmt=1;gz.broadcastPending=true;
+ gz.tsunamiPending=true;
  gz.appearHold=999;gz.appearT=0;
  /* v6.66: the fins surface quietly far offshore --
     the old dobaan splash + crash + shake at spawn
@@ -11953,6 +11984,66 @@ function gzEewEnd(){
  if(gzEew.el)gzEew.el.style.display="none";
 }
 
+/* v6.69 (Shoma 2026-12-16 07:54): "while Godzilla
+   swims in, the waves must be heaving, so a tsunami
+   warning should go out too." As he starts to swim
+   for the coast, the tsunami warning window opens
+   and the real J-ALERT siren + announcement plays
+   at the same moment, through the same WebAudio
+   route as the EEW and the broadcast voice. The
+   flow is EEW -> fins -> helicopter -> swim
+   (tsunami warning) -> landfall (music + emergency
+   broadcast). */
+var gzTsunami={el:null,timer:0,pending:false};
+function gzTsunamiWarning(){
+ if(!gzTsunami.el){
+  var el=document.createElement("div");
+  el.id="scTsunami";
+  el.style.cssText="position:absolute;left:8px;"+
+   "top:8px;z-index:6;display:none;width:min(62vw,300px);"+
+   "background:#fff;color:#111;"+
+   "font-family:inherit;box-sizing:border-box;"+
+   "border:3px solid #c80000;box-shadow:0 4px 18px rgba(0,0,0,.55);"+
+   "-webkit-touch-callout:none;user-select:none";
+  el.innerHTML=
+   "<div style='background:#c80000;color:#fff;"+
+   "padding:5px 9px;font-size:18px;letter-spacing:4px'>"+
+   "津波警報</div>"+
+   "<div style='padding:7px 9px;font-size:14px;"+
+   "line-height:1.5'>津波警報が発表されました<br>"+
+   "<span style='font-size:12px'>東京湾沿岸　"+
+   "海岸付近の方は高台に避難してください</span></div>";
+  el.addEventListener("pointerdown",function(){
+   gzTsunamiEnd();
+  });
+  stage.appendChild(el);
+  gzTsunami.el=el;
+ }
+ gzTsunami.el.style.display="block";
+ clearTimeout(gzTsunami.timer);
+ gzTsunami.timer=setTimeout(gzTsunamiEnd,32000);
+ gzBroadcastAudioSession(true);
+ gzEnsureCtx();gzLoadAudio();
+ if(gzAudio.tsunamiBuf){
+  var _ts=gzPlayBuf(gzAudio.tsunamiBuf,1,1,0,
+   {direct:true,priority:true});
+  if(_ts&&_ts.src)_ts.src.onended=function(){
+   gzBroadcastAudioSession(false);};
+  else gzBroadcastAudioSession(false);
+ }else{
+  /* clip not loaded yet: window still opens, and the
+     siren plays as soon as the buffer decodes if the
+     window is still up */
+  gzTsunami.pending=true;
+  gzBroadcastAudioSession(false);
+ }
+}
+function gzTsunamiEnd(){
+ clearTimeout(gzTsunami.timer);
+ gzTsunami.pending=false;
+ if(gzTsunami.el)gzTsunami.el.style.display="none";
+}
+
 function gzEmergencyBroadcast(){
  if(!gzBroadcast.el){
   var el=document.createElement("div");
@@ -13280,7 +13371,7 @@ canvas.addEventListener("wheel",function(e){
  cam.oy=cy-(cy-cam.oy)*nz/cam.zoom;
  cam.zoom=nz;
 },{passive:false});
-window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_gesture:function(){return {mode:gesture.mode,pointers:Object.keys(pointers).length,lamps:(drawCityEnv._lamps||[]).length,glOn:gl3.on,houses:!!gl3.houses};},_heli:gzHeli,_gl3:gl3,_emergency:gzEmergencyBroadcast,_eew:gzEarthquakeWarning,_gzFire:gzFire,_train:trainCars,_trainReset:trainReset,ships:function(){return ships;},spawnShips:function(){for(var i=0;i<4;i++)shipSpawn(true);},crashHeli:function(kind){gzHeliDamage(999,kind||"test",kind==="explode");},
+window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_gesture:function(){return {mode:gesture.mode,pointers:Object.keys(pointers).length,lamps:(drawCityEnv._lamps||[]).length,glOn:gl3.on,houses:!!gl3.houses};},_heli:gzHeli,_gl3:gl3,_emergency:gzEmergencyBroadcast,_eew:gzEarthquakeWarning,_tsunami:gzTsunamiWarning,_gzFire:gzFire,_train:trainCars,_trainReset:trainReset,ships:function(){return ships;},spawnShips:function(){for(var i=0;i<4;i++)shipSpawn(true);},crashHeli:function(kind){gzHeliDamage(999,kind||"test",kind==="explode");},
  _cars:cars,_trainCars:trainCars,_scorch:gzScorch,_rubble:gzRubble,
  summonGodzilla:function(){summonKaiju("godzilla");},
  testSummonGodzilla:gzTestSummon,testBeam:gzTestBeam,
