@@ -43,6 +43,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
 (function () {
   var wrap = document.getElementById("hvRoomTap");
   if (!wrap) return;
+  /* v5.88: single-boot guard -- a second execution of the
+     bundle (retry after a slow first load) must not build a
+     second engine/scene/loop on top of the live world. */
+  if (window.HVWorld) return;
   /* v5.84 (Safari memory crash): payload GLBs used to fetch,
      eval and decode all in parallel (props 7.3MB of base64
      text plus people/pendants/trees/cctv), and every base64
@@ -1667,6 +1671,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function personExceptions(key, p) {
     var ex = {};
+    /* v5.88 ROOT CAUSE (Shoma 13:49: people at insane speed,
+       through walls): each house clone carries a collider
+       that follows it, and the clone was colliding with its
+       OWN collider -- pushed out of its own centre every
+       sub-step, forever. Exclude self; others still hit it. */
+    ex["houseConstantine:" + key] = true;
     if (p._act && p._act.kind === "sleep" && p._act.phase !== "go")
       ex["bed:" + key] = true;
     if (p._act && p._act.kind === "toilet" && p._act.phase !== "go")
@@ -1686,11 +1696,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       { key: "person5", p: person5, root: person5Root,
         bones: (typeof p5Bones !== "undefined" && p5Bones) || {} }
     ];
+    /* v5.88: clones join the solver too -- wall/floor
+       correction and person separation apply to them,
+       not only to the main three. */
+    if (typeof houseConstantines !== "undefined" && houseConstantines)
+      houseConstantines.forEach(function (c) {
+        if (c.ready && c.root)
+          defs.push({ key: c.key, p: c, root: c.root,
+            bones: {}, clone: true });
+      });
     return defs.map(function (d) {
       var entry = { key: d.key, p: d.p, root: d.root, dx: 0, dz: 0, dy: 0,
+        isClone: !!d.clone,
         exceptions: personExceptions(d.key, d.p), segments: [] };
       entry.body = bodySegment(d.key, d.p);
       entry.segments.push(entry.body);
+      if (d.clone) /* synthetic foot: floor correction target */
+        entry.segments.push({ name: "footClone", ax: d.p.x, az: d.p.z,
+          bx: d.p.x, bz: d.p.z, y0: (d.p._groundY || 0) + 0.035,
+          y1: (d.p._groundY || 0) + 0.09, r: 0.09 });
       (LIMB_DEFS[d.key] || []).forEach(function (ld) {
         var a = d.bones[ld[1]], b = d.bones[ld[2]];
         if (!a || !b) return;
@@ -1974,6 +1998,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         e.root.position.x -= e.dx;
         e.root.position.z += e.dz;
         e.root.position.y += e.dy;
+        if (e.isClone && e.dy) e.p._groundY = (e.p._groundY || 0) + e.dy;
         var fwd = e.dx * Math.cos(e.p.dir) + e.dz * Math.sin(e.p.dir);
         if (e.p.mode === "walk" && fwd < -0.018) e.p.speedCur *= 0.62;
       }
@@ -4268,7 +4293,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ["hv-props-b64.js?v=562", "HV_PROPS_B64"],
         ["hv-props2-b64.js?v=562", "HV_PROPS2_B64"],
         ["hv-props3-b64.js?v=562", "HV_PROPS3_B64"],
-        ["hv-props4-b64.js?v=577", "HV_PROPS4_B64"]
+        ["hv-props4-b64.js?v=588", "HV_PROPS4_B64"]
       ];
       return files.reduce(function (chain, f) {
         return chain.then(function () {
@@ -6593,6 +6618,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         clone._collider.x = clone.x;
         clone._collider.z = clone.z;
       }
+      /* v5.88: ground height tracked every frame, not only
+         while walking -- idle clones sank through the floor */
+      clone._groundY = (clone._groundY || 0) +
+        (groundYAt(clone.x, clone.z) - (clone._groundY || 0)) *
+        Math.min(1, dt * 6);
       if (clone.root) {
         clone.root.position.set(OX - clone.x,
           clone._groundY || 0, clone.z - OZ);
@@ -7868,7 +7898,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var lyingLift = (f.p._air || f.p._down > 0 || f.p._getup > 0)
         ? Math.sin(Math.max(0, Math.min(1.38, pitch))) * 0.19 : 0;
       f.p._visualY = bobY + jump + lyingLift;
-      f.root.position.y = bobY + airY + jump + lyingLift;
+      /* v5.88: fight Y includes ground height (outdoor apron
+         is below 0 -- fighters sank through the floor) */
+      f.p._groundY = groundYAt(f.p.x, f.p.z);
+      f.root.position.y = f.p._groundY + bobY + airY + jump + lyingLift;
       // node only: root.rotation.x is ignored once rotation.y is
       // driven every frame (verified by screenshot)
       if (f.node()) f.node().rotation.x = pitch;
@@ -9397,87 +9430,31 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var insectEyeM = mat("physInsectEye", 0.45, 0.12, 0.08);
     var insectWingM = alphaMat("physInsectWing", 0.85, 0.88, 0.9, 0.38);
     insectWingM.backFaceCulling = false;
-    // v5.78 (Shoma): insects were bare dots. One merged body
-    // (thorax + abdomen + head + six legs + antennae) cloned per
-    // insect, plus two translucent wings that actually flap --
-    // 3 draw calls per visible insect, geometry shared.
-    function insectPart(geo, x, y, z, sx, sy, sz, rx, ry, rz) {
-      var m = new Mesh("insectPart", scene);
-      /* v5.87 ROOT CAUSE (Shoma 13:33: world never appears):
-         Mesh.geometry is getter-only in Babylon 9, so
-         m.geometry = geo silently did nothing and every
-         insect part had NO positions. MergeMeshes then
-         threw "Positions are required" during bundle
-         execution -- before HVWorld existed and before the
-         render loop started -- and every retry rebuilt the
-         world and died at the same line. applyToMesh is
-         the real attachment path. */
-      geo.applyToMesh(m);
-      m.position.set(x, y, z);
-      m.scaling.set(sx, sy, sz);
-      m.rotation.set(rx || 0, ry || 0, rz || 0);
-      return m;
-    }
-    var insectBodyGeo = (function () {
-      var sphM = MeshBuilder.CreateSphere("insectSph",
-        { diameter: 1, segments: 8 }, scene);
-      var bxM = MeshBuilder.CreateBox("insectBox",
-        { width: 1, height: 1, depth: 1 }, scene);
-      sphM.setEnabled(false); bxM.setEnabled(false);
-      var sph = sphM.geometry, bx = bxM.geometry;
-      var parts = [
-        insectPart(sph, 0, 0, 0.004, 0.034, 0.03, 0.052),      // thorax
-        insectPart(sph, 0, -0.002, -0.038, 0.03, 0.026, 0.055), // abdomen
-        insectPart(sph, 0, 0.004, 0.036, 0.024, 0.022, 0.024)   // head
-      ];
-      for (var li = 0; li < 3; li++) {
-        var lz = 0.018 - li * 0.016, sweep = (li - 1) * 0.55;
-        [-1, 1].forEach(function (sd) {
-          parts.push(insectPart(bx, sd * 0.026, -0.016, lz - 0.008,
-            0.045, 0.0035, 0.0035, 0, sweep * sd, sd * -0.65));
-          parts.push(insectPart(bx, sd * 0.042, -0.032, lz - 0.016,
-            0.0035, 0.034, 0.0035, sweep * 0.4, 0, sd * 0.25));
-        });
-      }
-      [-1, 1].forEach(function (sd) { // antennae
-        parts.push(insectPart(bx, sd * 0.008, 0.014, 0.055,
-          0.0025, 0.0025, 0.03, -0.5, sd * 0.35, 0));
-      });
-      var merged = Mesh.MergeMeshes(parts, true, true);
-      merged.material = insectM;
-      merged.setEnabled(false); // template only, clones fly
-      return merged;
-    })();
-    var insectEyeGeo = (function () {
-      var sphM = MeshBuilder.CreateSphere("insectEyeSph",
-        { diameter: 1, segments: 6 }, scene);
-      sphM.setEnabled(false);
-      var sph = sphM.geometry;
-      var merged = Mesh.MergeMeshes([
-        insectPart(sph, -0.009, 0.008, 0.044, 0.011, 0.011, 0.011),
-        insectPart(sph, 0.009, 0.008, 0.044, 0.011, 0.011, 0.011)
-      ], true, true);
-      merged.material = insectEyeM;
-      merged.setEnabled(false);
-      return merged;
-    })();
+    // v5.88 (Shoma 13:48): over-built. A black dot with
+    // flapping wings is enough. Generation is isolated:
+    // a failed insect never takes the world down with it
+    // (the v5.87 merge crash did exactly that).
+    insectM.diffuseColor = new Color3(0.05, 0.04, 0.03);
+    var insectDotGeo = null;
+    try {
+      insectDotGeo = MeshBuilder.CreateSphere("insectDot",
+        { diameter: 0.038, segments: 6 }, scene);
+      insectDotGeo.material = insectM;
+      insectDotGeo.setEnabled(false); // template only
+    } catch (e) { insectDotGeo = null; }
     function makeInsect(scale) {
       var root = new TransformNode("physInsect", scene);
-      var body = insectBodyGeo.clone("insectBody");
+      var body = insectDotGeo.clone("insectBody");
       body.setEnabled(true);
       body.parent = root; body.isPickable = false;
       body.metadata = { noReflect: true, neverGhost: true };
-      var eyes = insectEyeGeo.clone("insectEyes");
-      eyes.setEnabled(true);
-      eyes.parent = root; eyes.isPickable = false;
-      eyes.metadata = { noReflect: true, neverGhost: true };
       var wings = [-1, 1].map(function (sd) {
         var pivot = new TransformNode("insectWingPivot", scene);
-        pivot.position.set(sd * 0.008, 0.014, 0.012);
+        pivot.position.set(sd * 0.006, 0.012, 0.004);
         pivot.parent = root;
         var w = MeshBuilder.CreatePlane("insectWing",
-          { width: 0.075, height: 0.04 }, scene);
-        w.position.set(sd * 0.04, 0, -0.012);
+          { width: 0.055, height: 0.03 }, scene);
+        w.position.set(sd * 0.03, 0, -0.008);
         w.rotation.x = -Math.PI / 2;
         w.rotation.z = sd * 0.35;
         w.material = insectWingM; w.isPickable = false;
@@ -9501,8 +9478,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     for (var ini = 0; ini < 18; ini++) {
       var home = ini < 7 ? "kitchen" : ini < 12 ? "bath" : "camp";
       var ha = INSECT_HOME[home].attract;
-      var built = makeInsect(home === "camp" ? 1.45
-        : home === "bath" ? 0.85 : 1.05);
+      var built = null;
+      try {
+        built = makeInsect(home === "camp" ? 1.45
+          : home === "bath" ? 0.85 : 1.05);
+      } catch (e) { built = null; } /* isolated: skip this one */
+      if (!built) continue;
       built.root.position.copyFrom(P(ha[0], ha[1], ha[2]));
       insects.push({ mesh: built.root, wings: built.wings,
         flap: Math.random() * 6.28, yaw: Math.random() * 6.28,
