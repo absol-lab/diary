@@ -408,10 +408,37 @@ TOOLS.forEach(function(t){
   msg="";updateStatus();});
  toolsEl.appendChild(b);
 });
+/* v6.32 (Shoma 2026-12-15 20:24): "最初から" did not go back
+   to the start. baseMap() rebuilt the tiles, but the whole
+   destruction layer lived outside the tiles and survived:
+   collapsed buildings (gzHit), scorch, rubble, footprints,
+   fire, car/train wrecks, the kaiju themselves and the
+   Suite kept playing over the "reset" town. Reset now
+   clears that layer too, sends every kaiju away, stops
+   the Suite and hands the music back to the town. */
+function resetDestruction(){
+ gzHit={};gzScorch={};gzRubble={};
+ gzDebris.length=0;gzDust.length=0;gzFire.length=0;gzPrints.length=0;
+ cars.length=0;trainReset();
+ [gz,kg,kong,ultra].forEach(function(k){
+  k.mode="absent";k.foe=null;k.anger=0;k.fall=0;k.deadT=0;
+  k.act="none";k.actPhase=0;k.hp=k.hpMax;k.hurtAgo=99;
+ });
+ gz.charge=0;gz.compress=0;gz.snapped=false;gz.shake=0;
+ gz.omenT=-1;gz.omenStep=0;gz.omenRoute=null;
+ gz.nextIn=150+rnd()*180;
+ gzStopAudio(false);gzBgmStop(false);
+ if(typeof skyBlastWaves!=="undefined")skyBlastWaves.length=0;
+ if(typeof skyClouds!=="undefined"&&skyClouds)
+  skyClouds.forEach(function(c){
+   c.tear=0;c.spin=0;c.vz=0;c.z=c.zBase;
+   c.vx=skyWind.vx;c.vy=skyWind.vy;});
+}
 var resetBtn=document.createElement("button");resetBtn.type="button";resetBtn.className="sc-tool";
 resetBtn.textContent="最初";
 resetBtn.addEventListener("click",function(){
- if(window.confirm("取手駅東口の街を最初の姿に戻す？")){baseMap();densifyHouses();interior=null;
+ if(window.confirm("取手駅東口の街を最初の姿に戻す？")){baseMap();densifyHouses();
+  resetDestruction();interior=null;
   root.classList.remove("interior");msg="取手駅東口の街";save();updateStatus();}});
 toolsEl.appendChild(resetBtn);
 var viewBtn=document.createElement("button");viewBtn.type="button";viewBtn.className="sc-tool";
@@ -3045,7 +3072,16 @@ function gzRoarEnv(){
    origin, so the shaft root can never detach. */
 function gzLeanShift(lean,z){
  var q=Math.max(0,Math.min(1,(z-0.75)/1.65));
- return 0.26*(lean||0)*Math.pow(q,1.35); /* v6.17: deeper arch/hunch */
+ /* v6.31 (Shoma 2026-12-15 20:24): arch back about
+    twice as far as before, and hunch further forward
+    on the shot. Asymmetric on purpose -- the lean
+    values themselves stay, so the arms, tail and
+    inhale normalisation that read lean directly keep
+    their tuned amounts; only the body shear grows.
+    Arch coefficient 0.26 -> 0.52 (double), hunch
+    0.26 -> 0.39 (half again). The roar's arch rides
+    the same coefficient and deepens with it. */
+ return (lean>=0?0.52:0.39)*(lean||0)*Math.pow(q,1.35);
 }
 function gzHeadPose(){
  var angle=0,lift=0,breath=0,lean=0,yaw=0,slam=0;
@@ -3078,9 +3114,11 @@ function gzHeadPose(){
   }else if(ph<GZ_BEAM.hold){
    /* inhale: head up AND the upper body arches back */
    var k2=smooth01((ph-GZ_BEAM.fin)/(GZ_BEAM.hold-GZ_BEAM.fin));
-   /* v6.17 (Shoma 19:18): face further up, arch deeper */
-   angle=-0.035+0.655*k2;
-   lift=-0.012+0.182*k2;
+   /* v6.17 (Shoma 19:18): face further up, arch deeper.
+      v6.31 (20:24): with the arch doubled the face
+      lifts further up with it (0.62 -> 0.78). */
+   angle=-0.035+0.815*k2;
+   lift=-0.012+0.212*k2;
    breath=k2;
    lean=1.45*k2;
   }else if(ph<GZ_BEAM.fire){
@@ -3088,8 +3126,8 @@ function gzHeadPose(){
       little as he compresses), chest still full -- the
       release is saved for the firing instant */
    var k3=smooth01((ph-GZ_BEAM.hold)/(GZ_BEAM.fire-GZ_BEAM.hold));
-   angle=0.62-0.06*k3;
-   lift=0.17-0.01*k3;
+   angle=0.78-0.06*k3;
+   lift=0.20-0.01*k3;
    breath=1-0.25*k3;
    lean=1.45+0.10*k3;
   }else if(ph<=GZ_BEAM.end){
@@ -3105,8 +3143,8 @@ function gzHeadPose(){
    lean=1.55-2.90*snap
     -0.10*smooth01(Math.min(1,
       (ph-GZ_BEAM.fire)/(GZ_BEAM.hit-GZ_BEAM.fire)));
-   angle=0.56-0.51*snap;
-   lift=0.16-0.18*snap;
+   angle=0.72-0.67*snap; /* settles at 0.05: face forward */
+   lift=0.19-0.21*snap;
    breath=0.75*(1-0.75*snap);
    /* v6.24 (Shoma 19:46): at the firing instant he
       throws both arms DOWN with everything he has --
