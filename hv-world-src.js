@@ -446,7 +446,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         vertexSnapStrength = +vs0.strength;
     }
   } catch (e) {}
+  var vertexSnapGridCache = { key: "", x: 0, y: 0 };
   function vertexSnapGrid() {
+    /* v5.89: bindForSubMesh runs per submesh per frame; the
+       grid only depends on strength + canvas size, so cache
+       it instead of allocating an object + Math.pow each time */
+    var key = vertexSnapStrength + "|" + canvas.clientWidth +
+      "x" + canvas.clientHeight;
+    if (key === vertexSnapGridCache.key) return vertexSnapGridCache;
     var st = Math.max(0, Math.min(1, vertexSnapStrength));
     // strength 0 -> 320 columns (barely there), 0.35 -> ~197
     // (subtle default), 1 -> 80 (strong PS1). Rows follow the
@@ -456,7 +463,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ? canvas.clientWidth / canvas.clientHeight : 1.25;
     aspect = Math.max(0.45, Math.min(2.2, aspect));
     var gy = Math.max(48, Math.round(gx / aspect));
-    return { x: gx, y: gy };
+    vertexSnapGridCache.key = key;
+    vertexSnapGridCache.x = gx; vertexSnapGridCache.y = gy;
+    return vertexSnapGridCache;
   }
   class HvVertexSnapPlugin extends MaterialPluginBase {
     constructor(material) {
@@ -718,6 +727,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // it out against sun/hemi fill. Fire shadows are the main
   // modelling light at the camp, so they stay deep and tight.
   bonfireGen.bias = 0.0002; bonfireGen.normalBias = 0.008;
+  /* v5.89: cube shadow map (6 faces) every 2nd frame; the
+     fire flicker is slow enough that this is invisible */
+  bonfireGen.getShadowMap().refreshRate = 2;
   function applyLightAdjust() {
     function tint(base) {
       var cool = [0.7, 0.84, 1], warm = [1, 0.6, 0.36], t = lightTemp;
@@ -907,6 +919,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         Math.min(1.15, Math.max(0.35, lightLevel));
       bonfirePoint.intensity = bonfireBaseIntensity;
       scene.shadowsEnabled = true; // contact shadows day and night
+      /* v5.89: at night the sun has no intensity, so its
+         1024px shadow map need not re-render every frame */
+      var sunRate = daylight > 0.02 ? 1 : 0;
+      var sunMap = shadows.getShadowMap();
+      if (sunMap.refreshRate !== sunRate) sunMap.refreshRate = sunRate;
     } else {
       hemi.intensity = 1.45; hemi.diffuse = new Color3(1, 1, 1);
       hemi.groundColor = new Color3(0.55, 0.5, 0.45);
@@ -1643,11 +1660,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ["calfR", "mixamorig:RightLeg", "mixamorig:RightFoot", 0.09],
       ["footR", "mixamorig:RightFoot", "mixamorig:RightToeBase", 0.075]]
   };
-  function bonePlan(node) {
+  /* v5.89: collision entries / segments / exceptions are
+     pooled and refilled in place. resolveCollisions runs
+     every frame and used to allocate six entry objects,
+     dozens of segment objects and exception maps per frame;
+     the pooled objects never escape the synchronous solve. */
+  var _boneA = { x: 0, y: 0, z: 0 }, _boneB = { x: 0, y: 0, z: 0 };
+  var _emptyArr = [];
+  function bonePlan(node, out) {
     var w = node.getAbsolutePosition();
-    return { x: OX - w.x, y: w.y, z: w.z + OZ };
+    out.x = OX - w.x; out.y = w.y; out.z = w.z + OZ;
+    return out;
   }
-  function bodySegment(key, p) {
+  function bodySegment(key, p, out) {
     var fx = Math.cos(p.dir), fz = Math.sin(p.dir);
     var lx = -fz, lz = fx;
     var cx = p.x + (p._lungeX || 0), cz = p.z + (p._lungeZ || 0);
@@ -1656,21 +1681,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var lying = (p._act && p._act.kind === "sleep" &&
         p._act.phase !== "go" && (p._posePitch || 0) > 0.55) ||
       p._down > 0 || (p.mode === "fight" && (p._pitch || 0) > 0.85);
+    var seg = out || {};
+    seg.name = "body";
     if (lying) {
-      return { name: "body", ax: cx + fx * 0.12, az: cz + fz * 0.12,
-        bx: cx - fx * 1.58, bz: cz - fz * 1.58,
-        y0: rootY + 0.08, y1: rootY + 0.62, r: 0.29 };
+      seg.ax = cx + fx * 0.12; seg.az = cz + fz * 0.12;
+      seg.bx = cx - fx * 1.58; seg.bz = cz - fz * 1.58;
+      seg.y0 = rootY + 0.08; seg.y1 = rootY + 0.62; seg.r = 0.29;
+      return seg;
     }
     var sitting = (p._act && p._act.kind === "toilet" &&
         p._act.phase !== "go") || p.readPhase === "read" ||
       p.readPhase === "campRead" || p._campSit;
-    return { name: "body", ax: cx - lx * 0.16, az: cz - lz * 0.16,
-      bx: cx + lx * 0.16, bz: cz + lz * 0.16,
-      y0: rootY + (sitting ? 0.05 : 0.14),
-      y1: rootY + (sitting ? 1.38 : 1.70), r: sitting ? 0.20 : 0.175 };
+    seg.ax = cx - lx * 0.16; seg.az = cz - lz * 0.16;
+    seg.bx = cx + lx * 0.16; seg.bz = cz + lz * 0.16;
+    seg.y0 = rootY + (sitting ? 0.05 : 0.14);
+    seg.y1 = rootY + (sitting ? 1.38 : 1.70);
+    seg.r = sitting ? 0.20 : 0.175;
+    return seg;
   }
-  function personExceptions(key, p) {
-    var ex = {};
+  function personExceptions(key, p, out) {
+    var ex = out || {};
+    if (out) Object.keys(ex).forEach(function (k) { delete ex[k]; });
     /* v5.88 ROOT CAUSE (Shoma 13:49: people at insane speed,
        through walls): each house clone carries a collider
        that follows it, and the clone was colliding with its
@@ -1687,38 +1718,74 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ex["campChair:" + p._campChair] = true;
     return ex;
   }
+  var _entryPool = [], _entriesOut = [];
+  var _defsPool = [], _emptyBones = {};
+  function pooledEntry(i) {
+    var e = _entryPool[i];
+    if (!e) {
+      e = { key: null, p: null, root: null, dx: 0, dz: 0, dy: 0,
+        isClone: false, exceptions: {}, segments: [],
+        segPool: [], body: null, nearColliders: [] };
+      _entryPool[i] = e;
+    }
+    return e;
+  }
+  function nextSegment(entry, name, ax, az, bx, bz, y0, y1, r) {
+    var idx = entry.segments.length;
+    var seg = entry.segPool[idx];
+    if (!seg) { seg = {}; entry.segPool[idx] = seg; }
+    seg.name = name; seg.ax = ax; seg.az = az;
+    seg.bx = bx; seg.bz = bz; seg.y0 = y0; seg.y1 = y1; seg.r = r;
+    entry.segments.push(seg);
+    return seg;
+  }
   function personEntries() {
-    var defs = [
-      { key: "person3", p: person3, root: person3Root,
-        bones: (typeof c2Bones !== "undefined" && c2Bones) || {} },
-      { key: "person4", p: person4, root: person4Root,
-        bones: (typeof hBones !== "undefined" && hBones) || {} },
-      { key: "person5", p: person5, root: person5Root,
-        bones: (typeof p5Bones !== "undefined" && p5Bones) || {} }
-    ];
+    var defs = _defsPool;
+    var n = 0;
+    function addDef(key, p, root, bones, clone) {
+      var d = defs[n] || (defs[n] = {});
+      d.key = key; d.p = p; d.root = root;
+      d.bones = bones; d.clone = !!clone;
+      n++;
+    }
+    addDef("person3", person3, person3Root,
+      (typeof c2Bones !== "undefined" && c2Bones) || _emptyBones, false);
+    addDef("person4", person4, person4Root,
+      (typeof hBones !== "undefined" && hBones) || _emptyBones, false);
+    addDef("person5", person5, person5Root,
+      (typeof p5Bones !== "undefined" && p5Bones) || _emptyBones, false);
     /* v5.88: clones join the solver too -- wall/floor
        correction and person separation apply to them,
        not only to the main three. */
     if (typeof houseConstantines !== "undefined" && houseConstantines)
       houseConstantines.forEach(function (c) {
         if (c.ready && c.root)
-          defs.push({ key: c.key, p: c, root: c.root,
-            bones: {}, clone: true });
+          addDef(c.key, c, c.root, _emptyBones, true);
       });
-    return defs.map(function (d) {
-      var entry = { key: d.key, p: d.p, root: d.root, dx: 0, dz: 0, dy: 0,
-        isClone: !!d.clone,
-        exceptions: personExceptions(d.key, d.p), segments: [] };
-      entry.body = bodySegment(d.key, d.p);
-      entry.segments.push(entry.body);
+    /* a held cushion is part of the holder's silhouette: it
+       must not be carried through a wall or furniture either */
+    var cit = (typeof cushionItem === "function") ? cushionItem() : null;
+    var holderKey = cit && cit.held
+      ? (cit.thrownBy === "constantine2" ? "person3"
+        : cit.thrownBy === "human4" ? "person4" : "person5") : null;
+    _entriesOut.length = 0;
+    for (var di = 0; di < n; di++) {
+      var d = defs[di];
+      var entry = pooledEntry(di);
+      entry.key = d.key; entry.p = d.p; entry.root = d.root;
+      entry.dx = 0; entry.dz = 0; entry.dy = 0;
+      entry.isClone = d.clone;
+      personExceptions(d.key, d.p, entry.exceptions);
+      entry.segments.length = 0;
+      entry.body = nextSegment(entry, "body", 0, 0, 0, 0, 0, 0, 0);
+      bodySegment(d.key, d.p, entry.body);
       if (d.clone) /* synthetic foot: floor correction target */
-        entry.segments.push({ name: "footClone", ax: d.p.x, az: d.p.z,
-          bx: d.p.x, bz: d.p.z, y0: (d.p._groundY || 0) + 0.035,
-          y1: (d.p._groundY || 0) + 0.09, r: 0.09 });
-      (LIMB_DEFS[d.key] || []).forEach(function (ld) {
+        nextSegment(entry, "footClone", d.p.x, d.p.z, d.p.x, d.p.z,
+          (d.p._groundY || 0) + 0.035, (d.p._groundY || 0) + 0.09, 0.09);
+      (LIMB_DEFS[d.key] || _emptyArr).forEach(function (ld) {
         var a = d.bones[ld[1]], b = d.bones[ld[2]];
         if (!a || !b) return;
-        var pa = bonePlan(a), pb = bonePlan(b);
+        var pa = bonePlan(a, _boneA), pb = bonePlan(b, _boneB);
         if (Math.hypot((pa.x + pb.x) / 2 - d.p.x,
               (pa.z + pb.z) / 2 - d.p.z) > 1.25) return;
         var len = Math.hypot(pb.x - pa.x, pb.y - pa.y, pb.z - pa.z);
@@ -1727,48 +1794,47 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           var t0 = i / parts, t1 = (i + 1) / parts;
           var yA = pa.y + (pb.y - pa.y) * t0;
           var yB = pa.y + (pb.y - pa.y) * t1;
-          entry.segments.push({ name: ld[0],
-            ax: pa.x + (pb.x - pa.x) * t0, az: pa.z + (pb.z - pa.z) * t0,
-            bx: pa.x + (pb.x - pa.x) * t1, bz: pa.z + (pb.z - pa.z) * t1,
-            y0: Math.min(yA, yB), y1: Math.max(yA, yB), r: ld[3] });
+          nextSegment(entry, ld[0],
+            pa.x + (pb.x - pa.x) * t0, pa.z + (pb.z - pa.z) * t0,
+            pa.x + (pb.x - pa.x) * t1, pa.z + (pb.z - pa.z) * t1,
+            Math.min(yA, yB), Math.max(yA, yB), ld[3]);
         }
       });
-      // a held cushion is part of the holder's silhouette: it must
-      // not be carried through a wall or furniture either
-      if (typeof cushionItem === "function") {
-        var cit = cushionItem();
-        var holderKey = cit && cit.held
-          ? (cit.thrownBy === "constantine2" ? "person3"
-            : cit.thrownBy === "human4" ? "person4" : "person5") : null;
-        if (cit && holderKey === d.key) {
-          entry.segments.push({ name: "heldCushion", ax: cit.x, az: cit.z,
-            bx: cit.x, bz: cit.z, y0: cit.y - cit.halfH,
-            y1: cit.y + cit.halfH, r: 0.23 });
-        }
-      }
-      return entry;
-    });
+      if (cit && holderKey === d.key)
+        nextSegment(entry, "heldCushion", cit.x, cit.z, cit.x, cit.z,
+          cit.y - cit.halfH, cit.y + cit.halfH, 0.23);
+      _entriesOut.push(entry);
+    }
+    return _entriesOut;
   }
   function isFightPair(a, b) {
     return typeof fight !== "undefined" && fight && fight.a && fight.b &&
       ((fight.a.p === a.p && fight.b.p === b.p) ||
        (fight.a.p === b.p && fight.b.p === a.p));
   }
+  /* v5.89: scratch result, read immediately by callers */
+  var _pairWorst = { pen: 0, segment: null, move: "both", nx: 0, nz: 0 };
+  var _segPen = { pen: 0, nx: 0, nz: 0 };
   function pairPenetration(a, b, includeFightLimbs) {
-    var worst = { pen: 0, segment: null, move: "both", nx: 0, nz: 0 };
+    var worst = _pairWorst;
+    worst.pen = 0; worst.segment = null; worst.move = "both";
+    worst.nx = 0; worst.nz = 0;
     function segPen(ea, sa, eb, sb) {
       segSegClosest(sa.ax + ea.dx, sa.az + ea.dz, sa.bx + ea.dx, sa.bz + ea.dz,
         sb.ax + eb.dx, sb.az + eb.dz, sb.bx + eb.dx, sb.bz + eb.dz, _segTmp);
       var yGap = Math.max(sb.y0 - sa.y1, sa.y0 - sb.y1, 0);
       var dist3 = Math.hypot(_segTmp.d, yGap);
-      return { pen: sa.r + sb.r - dist3,
-        nx: _segTmp.d > 1e-6 ? (_segTmp.ax - _segTmp.bx) / _segTmp.d : 0,
-        nz: _segTmp.d > 1e-6 ? (_segTmp.az - _segTmp.bz) / _segTmp.d : 0 };
+      _segPen.pen = sa.r + sb.r - dist3;
+      _segPen.nx = _segTmp.d > 1e-6 ? (_segTmp.ax - _segTmp.bx) / _segTmp.d : 0;
+      _segPen.nz = _segTmp.d > 1e-6 ? (_segTmp.az - _segTmp.bz) / _segTmp.d : 0;
+      return _segPen;
     }
-    var body = segPen(a, a.body, b, b.body);
-    if (body.pen > worst.pen)
-      worst = { pen: body.pen, segment: "body-body", move: "both",
-        nx: body.nx, nz: body.nz };
+    function consider(res, segment, move) {
+      if (res.pen <= worst.pen) return;
+      worst.pen = res.pen; worst.segment = segment;
+      worst.move = move; worst.nx = res.nx; worst.nz = res.nz;
+    }
+    consider(segPen(a, a.body, b, b.body), "body-body", "both");
     var fightPair = isFightPair(a, b);
     function striking(name) {
       return name.indexOf("forearm") === 0 || name.indexOf("foot") === 0;
@@ -1779,18 +1845,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // contact by spot distance); head / upper arm / thigh / calf
       // must still never embed in the opponent
       if (fightPair && !includeFightLimbs && striking(sa.name)) continue;
-      var ra = segPen(a, sa, b, b.body);
-      if (ra.pen > worst.pen)
-        worst = { pen: ra.pen, segment: sa.name + "-body", move: "a",
-          nx: ra.nx, nz: ra.nz };
+      consider(segPen(a, sa, b, b.body), sa.name + "-body", "a");
     }
     for (var j = 1; j < b.segments.length; j++) {
       var sb = b.segments[j];
       if (fightPair && !includeFightLimbs && striking(sb.name)) continue;
-      var rb = segPen(b, sb, a, a.body);
-      if (rb.pen > worst.pen)
-        worst = { pen: rb.pen, segment: "body-" + sb.name, move: "b",
-          nx: rb.nx, nz: rb.nz };
+      /* segPen(b, sb, a, a.body) measures from b toward a;
+         the push direction for b is that same normal */
+      consider(segPen(b, sb, a, a.body), "body-" + sb.name, "b");
     }
     return worst;
   }
@@ -1829,12 +1891,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function boxBoxPen(a, b, out) {
     out.pen = 0; out.nx = 0; out.nz = 0;
     if (a.y1 <= b.y0 || b.y1 <= a.y0) return out;
-    var axes = [[a.cos, a.sin], [-a.sin, a.cos],
-                [b.cos, b.sin], [-b.sin, b.cos]];
     var dx = a.x - b.x, dz = a.z - b.z;
-    var minOverlap = 1e9, best = null;
+    var minOverlap = 1e9, bestX = 0, bestZ = 0;
     for (var i = 0; i < 4; i++) {
-      var ax = axes[i][0], az = axes[i][1];
+      /* v5.89: axes inline, no per-call array allocation */
+      var ax = i === 0 ? a.cos : i === 1 ? -a.sin
+        : i === 2 ? b.cos : -b.sin;
+      var az = i === 0 ? a.sin : i === 1 ? a.cos
+        : i === 2 ? b.sin : b.cos;
       var ra = a.hx * Math.abs(ax * a.cos + az * a.sin) +
                a.hz * Math.abs(-ax * a.sin + az * a.cos);
       var rb = b.hx * Math.abs(ax * b.cos + az * b.sin) +
@@ -1844,10 +1908,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (overlap <= 0) return out;
       if (overlap < minOverlap) {
         minOverlap = overlap;
-        best = [ax * (dist >= 0 ? 1 : -1), az * (dist >= 0 ? 1 : -1)];
+        bestX = ax * (dist >= 0 ? 1 : -1);
+        bestZ = az * (dist >= 0 ? 1 : -1);
       }
     }
-    out.pen = minOverlap; out.nx = best[0]; out.nz = best[1];
+    out.pen = minOverlap; out.nx = bestX; out.nz = bestZ;
     return out;
   }
   function moveDynFurn(f, dx, dz) {
@@ -1886,8 +1951,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var entries = personEntries();
     var colliders = allColliders();
     entries.forEach(function (e) {
-      e.nearColliders = colliders.filter(function (c) {
-        return Math.hypot(e.p.x - c.x, e.p.z - c.z) < c.boundR + 1.45;
+      e.nearColliders.length = 0; /* v5.89: pooled array */
+      colliders.forEach(function (c) {
+        if (Math.hypot(e.p.x - c.x, e.p.z - c.z) < c.boundR + 1.45)
+          e.nearColliders.push(c);
       });
     });
     for (var iter = 0; iter < 14; iter++) {
@@ -3330,11 +3397,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
 
   /* ================= mirror + glass reflections ================= */
   var reflectionTextures = [];
-  function registerReflection(tex) {
-    // v4.95 lightweight: the house has ~2x the meshes of the box
-    // room, and five reflection targets re-render the scene; glass
-    // reflections update every 8th frame, the mirror every 4th
-    tex.refreshRate = 1; // v5.77: lagged reflections felt wrong (Shoma); targets are 96-128px with trimmed lists
+  function registerReflection(tex, rate) {
+    /* v5.89: wall mirror stays every frame (v5.77: lagged
+       reflections felt wrong, Shoma); glass / puddle / edit
+       mirror targets are small and peripheral, so they
+       update every 2nd frame */
+    tex.refreshRate = rate || 1;
     tex.clearColor = new Color4(0.34, 0.48, 0.64, 1); // never a black board
     reflectionTextures.push(tex);
     return tex;
@@ -3397,10 +3465,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   groups["1F"].push(wallMirror);
   // One planar reflection per exterior wall orientation for its glass.
   var glassReflection = {
-    N: registerReflection(new MirrorTexture("glassNorth", 96, scene, true)),
-    S: registerReflection(new MirrorTexture("glassSouth", 96, scene, true)),
-    W: registerReflection(new MirrorTexture("glassWest", 96, scene, true)),
-    E: registerReflection(new MirrorTexture("glassEast", 96, scene, true))
+    N: registerReflection(new MirrorTexture("glassNorth", 96, scene, true), 2),
+    S: registerReflection(new MirrorTexture("glassSouth", 96, scene, true), 2),
+    W: registerReflection(new MirrorTexture("glassWest", 96, scene, true), 2),
+    E: registerReflection(new MirrorTexture("glassEast", 96, scene, true), 2)
   };
   glassReflection.N.mirrorPlane = mirrorPlaneThrough(0, 0, -1, 0, 0, 2 - OZ);
   glassReflection.S.mirrorPlane = mirrorPlaneThrough(0, 0, 1, 0, 0, 15 - OZ);
@@ -4025,6 +4093,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     rainMesh.setEnabled(false);
   }
   var rainGust = 0;
+  /* v5.89: scratch objects reused for every drop, instead of
+     up to 800 Matrix/Vector3 allocations per frame */
+  var rainScale = new Vector3(1, 1, 1), rainPos = new Vector3(),
+    rainQuat = new Quaternion(), rainMat = new Matrix(),
+    rainAxis = new Vector3(0, 0, 1);
   function updateRain(dt) {
     var inten = labState.rainForce ? 0.85
       : weatherRainIntensity(effectiveWeather());
@@ -4042,7 +4115,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var active = Math.floor(800 * inten);
     rainMesh.thinInstanceCount = active;
     var slant = Math.atan2(rainGust, 8);
-    var q = Quaternion.RotationAxis(new Vector3(0, 0, 1), slant);
+    Quaternion.RotationAxisToRef(rainAxis, slant, rainQuat);
     for (var i = 0; i < active; i++) {
       var d = rainDrops[i];
       d.y -= d.v * dt * (0.7 + inten * 0.5);
@@ -4057,10 +4130,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         d.x = -2 + Math.random() * 42;
         d.z = -2 + Math.random() * 38;
       }
-      var mat4 = Matrix.Compose(
-        new Vector3(1, d.len, 1), q,
-        new Vector3(OX - d.x, d.y, d.z - OZ));
-      rainMesh.thinInstanceSetMatrixAt(i, mat4, false);
+      rainScale.set(1, d.len, 1);
+      rainPos.set(OX - d.x, d.y, d.z - OZ);
+      Matrix.ComposeToRef(rainScale, rainQuat, rainPos, rainMat);
+      rainMesh.thinInstanceSetMatrixAt(i, rainMat, false);
     }
     rainMesh.thinInstanceBufferUpdated("matrix");
   }
@@ -4280,6 +4353,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // when a person bumps them, and STAY where pushed (no spring home).
   var dynFurn = [];
   function loadProps() {
+    /* v5.89: one payload file at a time -- fetch, import the
+       models it contains, free every base64 string, then move
+       to the next file. Before, all four files (7.5MB of
+       base64) were collected into one object first and held
+       while importing. A failed file or model is recorded
+       and skipped; the rest still load. */
     function fetchPayload(file, globalName) {
       return window[globalName] ? Promise.resolve(window[globalName])
         : fetch(file).then(function (r) {
@@ -4287,23 +4366,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             return r.text();
           }).then(function (t) { (0, eval)(t); return window[globalName]; });
     }
-    var get = (function () {
-      var all = {};
-      var files = [
-        ["hv-props-b64.js?v=562", "HV_PROPS_B64"],
-        ["hv-props2-b64.js?v=562", "HV_PROPS2_B64"],
-        ["hv-props3-b64.js?v=562", "HV_PROPS3_B64"],
-        ["hv-props4-b64.js?v=588", "HV_PROPS4_B64"]
-      ];
-      return files.reduce(function (chain, f) {
-        return chain.then(function () {
-          return fetchPayload(f[0], f[1]).then(function (part) {
-            Object.keys(part || {}).forEach(function (k) { all[k] = part[k]; });
-            try { delete window[f[1]]; } catch (e) { window[f[1]] = null; }
-          });
-        });
-      }, Promise.resolve()).then(function () { return all; });
-    })();
     function importOne(b64) { return importPayloadB64(b64, null); }
     function place(res, name, targetW, px, pz, ry, py) {
       var root = new TransformNode(name, scene);
@@ -4348,171 +4410,212 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (!isLeafy) root.getChildMeshes().forEach(function (m) { m.freezeWorldMatrix(); });
       return root;
     }
-    return get.then(function (all) {
-      if (!all) throw new Error("props payload");
-      // v5.62: mottled ground (Leafy Grass / Forest Ground 01 /
-      // Forest Leaves 02, Poly Haven CC0 1K diffuse only, blended
-      // offline into one tile so the apron is not flat green)
-      if (all.ground && surGroundMesh) {
-        var gtex = new Texture("data:image/jpeg;base64," + all.ground, scene);
-        gtex.uScale = 16; gtex.vScale = 12;
-        gtex.updateSamplingMode(Texture.NEAREST_NEAREST_MIPLINEAR);
-        var gmat = new StandardMaterial("surGroundTex", scene);
-        gmat.diffuseTexture = gtex;
-        gmat.specularColor = new Color3(0, 0, 0);
-        surGroundMesh.material = gmat;
-        delete all.ground; /* v5.86: free as soon as used */
-      }
-      var jobs = [
-        ["simple", 0.95, DIORAMA.x, DIORAMA.z, 0.3, 0],
-        ["suitcase", 1.45, 5.62, 13.9, Math.PI / 2 + 0.12, 0],
-        ["cigarette", 0.062, 9.7, 8.35, -0.5, 0.76],
-        ["lighter", 0.055, 9.95, 8.5, 0.9, 0.76],
-        // v4.91 Poly Haven furniture (CC0), native real-metre size,
-        // placed into the plan-02 rooms (v4.95)
-        ["table", 2.26, 10.0, 8.6, 0, 0],
-        ["lounge", 1.01, 11.8, 7.4, 2.6, 0],
-        // v5.62 environment art: Poly Haven CC0 replacements,
-        // decimated, diffuse-only, Nearest sampling (hv-props3)
-        ["greenchair", 0.72, 6.4, 7.35, -2.6, 0, "prop-armchair"],
-        ["sofa", 1.81, 6.9, 10.85, Math.PI, 0],
-        ["lowtable", 1.35, 6.9, 9.7, 0.04, 0],
-        ["tv", 0.62, 6.9, 8.85, 0, 0],
-        ["bookshelf", 1.25, 10.9, 11.05, Math.PI, 0],
-        ["daybed", 1.9, 20.85, 14.35, Math.PI, 0],
-        ["lpg", 0.41, 12.6, 12.0, 0.4, 0],
-        ["cardboard", 0.52, 2.75, 8.45, 0.3, 0],
-        ["ladder", 0.96, 21.6, 11.3, Math.PI / 2, 0]
-      ];
-      // import in parallel: sequential loading left the room
-      // half-empty for a long while once there were 15 props
-      var chain = jobs.reduce(function (c, j) {
-        return c.then(function () {
-          return importOne(all[j[0]]).then(function (res) {
-            place(res, j[6] || ("prop-" + j[0]), j[1], j[2], j[3], j[4], j[5]);
-            if (j[0] === "simple") dioramaCount = res.meshes.length;
-            if (j[0] !== "cardboard") delete all[j[0]];
+    function placeJob(j) {
+      return function (b64) {
+        return importOne(b64).then(function (res) {
+          place(res, j[6] || ("prop-" + j[0]),
+            j[1], j[2], j[3], j[4], j[5]);
+          if (j[0] === "simple") dioramaCount = res.meshes.length;
+        });
+      };
+    }
+    var jobs = [
+      { key: "ground", run: function (b64) {
+          if (!surGroundMesh) return null;
+          // v5.62: mottled ground (Leafy Grass / Forest Ground
+          // 01 / Forest Leaves 02, Poly Haven CC0 1K diffuse
+          // only, blended offline into one tile)
+          var gtex = new Texture("data:image/jpeg;base64," + b64, scene);
+          gtex.uScale = 16; gtex.vScale = 12;
+          gtex.updateSamplingMode(Texture.NEAREST_NEAREST_MIPLINEAR);
+          var gmat = new StandardMaterial("surGroundTex", scene);
+          gmat.diffuseTexture = gtex;
+          gmat.specularColor = new Color3(0, 0, 0);
+          surGroundMesh.material = gmat;
+          return null;
+        } },
+      { key: "simple", run: placeJob(
+          ["simple", 0.95, DIORAMA.x, DIORAMA.z, 0.3, 0]) },
+      { key: "suitcase", run: placeJob(
+          ["suitcase", 1.45, 5.62, 13.9, Math.PI / 2 + 0.12, 0]) },
+      { key: "cigarette", run: placeJob(
+          ["cigarette", 0.062, 9.7, 8.35, -0.5, 0.76]) },
+      { key: "lighter", run: placeJob(
+          ["lighter", 0.055, 9.95, 8.5, 0.9, 0.76]) },
+      // v4.91 Poly Haven furniture (CC0), native real-metre size,
+      // placed into the plan-02 rooms (v4.95)
+      { key: "table", run: placeJob(["table", 2.26, 10.0, 8.6, 0, 0]) },
+      { key: "lounge", run: placeJob(
+          ["lounge", 1.01, 11.8, 7.4, 2.6, 0]) },
+      // v5.62 environment art: Poly Haven CC0 replacements,
+      // decimated, diffuse-only, Nearest sampling (hv-props3)
+      { key: "greenchair", run: placeJob(
+          ["greenchair", 0.72, 6.4, 7.35, -2.6, 0, "prop-armchair"]) },
+      { key: "sofa", run: placeJob(["sofa", 1.81, 6.9, 10.85, Math.PI, 0]) },
+      { key: "lowtable", run: placeJob(
+          ["lowtable", 1.35, 6.9, 9.7, 0.04, 0]) },
+      { key: "tv", run: placeJob(["tv", 0.62, 6.9, 8.85, 0, 0]) },
+      { key: "bookshelf", run: placeJob(
+          ["bookshelf", 1.25, 10.9, 11.05, Math.PI, 0]) },
+      { key: "daybed", run: placeJob(
+          ["daybed", 1.9, 20.85, 14.35, Math.PI, 0]) },
+      { key: "lpg", run: placeJob(["lpg", 0.41, 12.6, 12.0, 0.4, 0]) },
+      { key: "cardboard", run: function (b64) {
+          /* two boxes from the same payload, imported one at
+             a time before the base64 is freed */
+          return importOne(b64).then(function (res) {
+            place(res, "prop-cardboard", 0.52, 2.75, 8.45, 0.3, 0);
+            return importOne(b64);
+          }).then(function (res) {
+            place(res, "prop-cardboard-2", 0.52, 2.75, 8.45, -0.25, 0.34);
           });
-        });
-      }, Promise.resolve());
-      // a second cardboard box stacked on the first
-      chain = chain.then(function () {
-        return importOne(all.cardboard).then(function (res) {
-          place(res, "prop-cardboard-2", 0.52, 2.75, 8.45, -0.25, 0.34);
-          delete all.cardboard;
-        });
-      });
-      // Leafy Floor tiles around the outside (never inside the walls).
-      // v4.92 root fix: the old code cloned individual meshes after
-      // place() had re-parented them under a scaled root, so every
-      // tile after the first inherited a wrong transform and the
-      // model effectively never showed. Now the placed template root
-      // is cloned whole (geometry shared) and each clone is centred
-      // with the same formula place() uses.
-      chain = chain.then(function () {
-        return importOne(all.leafy).then(function (res) {
-          var spots = [
-            [4.5, -0.6, 0], [10, -0.6, 0], [19, -0.6, 0],
-            [4.5, 17.6, Math.PI], [10, 17.6, Math.PI], [19, 17.6, Math.PI],
-            [-0.6, 5, Math.PI / 2], [-0.6, 11, Math.PI / 2],
-            [35.4, 5, -Math.PI / 2], [35.4, 11, -Math.PI / 2]
-          ];
-          var template = place(res, "prop-leafy-0", 5.0,
-            spots[0][0], spots[0][1], spots[0][2], -0.03);
-          var md = template.metadata;
-          var roots = [template];
-          for (var idx = 1; idx < spots.length; idx++) {
-            var sp = spots[idx];
-            var root = template.clone("prop-leafy-" + idx, null);
-            root.rotation.y = sp[2];
-            var cos = Math.cos(sp[2]), sin = Math.sin(sp[2]);
-            root.position.set((OX - sp[0]) - (md.cx * cos + md.cz * sin),
-              -0.03 - md.minY * md.sc,
-              (sp[1] - OZ) - (-md.cx * sin + md.cz * cos));
-            root.getChildMeshes().forEach(function (m) {
-              m.isPickable = false; m.receiveShadows = true;
-              m.metadata = { neverGhost: true, noReflect: true };
-              groups["1F"].push(m);
-            });
-            roots.push(root);
-          }
-          roots.forEach(function (r) {
-            r.getChildMeshes().forEach(function (m) { m.freezeWorldMatrix(); });
-          });
-          propsState.leafyTiles = roots.length;
-          surroundCount += propsState.leafyTiles;
-          delete all.leafy;
-        });
-      });
-      // v5.77 camp: real fire pit + chairs + flame photo
-      chain = chain.then(function () {
-        /* v5.86: one import at a time (was 3 parallel) */
-        var jobs2 = [function () { return importOne(all.firepit).then(function (res) {
-          place(res, "prop-firepit", 1.9, CAMP.cx, CAMP.cz, 0.4, 0);
-          delete all.firepit;
-        }); }];
-        [["campchair1", 0], ["campchair2", 1]].forEach(function (cj) {
-          jobs2.push(function () { return importOne(all[cj[0]]).then(function (res) {
-            delete all[cj[0]];
-            var mine = CAMP_CHAIRS.filter(function (c) {
-              return c.index % 2 === cj[1];
-            });
-            var ryOf = function (c) {
-              return Math.atan2(-Math.cos(c.dir), Math.sin(c.dir));
-            };
-            var template = place(res, "prop-" + cj[0] + "-0", 0.55,
-              mine[0].x, mine[0].z, ryOf(mine[0]), 0);
+        } },
+      { key: "ladder", run: placeJob(
+          ["ladder", 0.96, 21.6, 11.3, Math.PI / 2, 0]) },
+      { key: "leafy", run: function (b64) {
+          // Leafy Floor tiles around the outside (never inside
+          // the walls). The placed template root is cloned whole
+          // (geometry shared), each clone centred with the same
+          // formula place() uses (v4.92 root fix).
+          return importOne(b64).then(function (res) {
+            var spots = [
+              [4.5, -0.6, 0], [10, -0.6, 0], [19, -0.6, 0],
+              [4.5, 17.6, Math.PI], [10, 17.6, Math.PI], [19, 17.6, Math.PI],
+              [-0.6, 5, Math.PI / 2], [-0.6, 11, Math.PI / 2],
+              [35.4, 5, -Math.PI / 2], [35.4, 11, -Math.PI / 2]
+            ];
+            var template = place(res, "prop-leafy-0", 5.0,
+              spots[0][0], spots[0][1], spots[0][2], -0.03);
             var md = template.metadata;
-            mine.slice(1).forEach(function (c, i) {
-              var root = template.clone("prop-" + cj[0] + "-" + (i + 1), null);
-              var ry = ryOf(c);
-              root.rotation.y = ry;
-              var cos = Math.cos(ry), sin = Math.sin(ry);
-              root.position.set((OX - c.x) - (md.cx * cos + md.cz * sin),
-                -md.minY * md.sc,
-                (c.z - OZ) - (-md.cx * sin + md.cz * cos));
+            var roots = [template];
+            for (var idx = 1; idx < spots.length; idx++) {
+              var sp = spots[idx];
+              var root = template.clone("prop-leafy-" + idx, null);
+              root.rotation.y = sp[2];
+              var cos = Math.cos(sp[2]), sin = Math.sin(sp[2]);
+              root.position.set((OX - sp[0]) - (md.cx * cos + md.cz * sin),
+                -0.03 - md.minY * md.sc,
+                (sp[1] - OZ) - (-md.cx * sin + md.cz * cos));
               root.getChildMeshes().forEach(function (m) {
                 m.isPickable = false; m.receiveShadows = true;
-                groups["1F"].push(m); addCaster(m);
+                m.metadata = { neverGhost: true, noReflect: true };
+                groups["1F"].push(m);
+              });
+              roots.push(root);
+            }
+            roots.forEach(function (r) {
+              r.getChildMeshes().forEach(function (m) {
                 m.freezeWorldMatrix();
               });
             });
-          }); });
+            propsState.leafyTiles = roots.length;
+            surroundCount += propsState.leafyTiles;
+          });
+        } },
+      // v5.77 camp: real fire pit + chairs + flame photo
+      { key: "firepit", run: function (b64) {
+          return importOne(b64).then(function (res) {
+            place(res, "prop-firepit", 1.9, CAMP.cx, CAMP.cz, 0.4, 0);
+          });
+        } },
+      { key: "campchair1", run: campChairJob(0) },
+      { key: "campchair2", run: campChairJob(1) },
+      { key: "flame", run: function (b64) {
+          // flame: real fire photograph (CGHEVEN CC0) on three
+          // crossed planes, additive, flicker-driven
+          var ftex = new Texture("data:image/png;base64," + b64, scene);
+          ftex.hasAlpha = true;
+          var fmat = new StandardMaterial("campFlamePhoto", scene);
+          fmat.diffuseTexture = ftex;
+          fmat.emissiveColor = new Color3(1, 0.85, 0.7);
+          fmat.disableLighting = true;
+          fmat.alphaMode = 1; // ALPHA_ADD
+          fmat.backFaceCulling = false;
+          fmat.disableDepthWrite = true;
+          for (var fi = 0; fi < 3; fi++) {
+            var fp = MeshBuilder.CreatePlane("campFlamePhoto" + fi,
+              { width: 1.05, height: 1.25 }, scene);
+            fp.position.set(OX - CAMP.cx, 0.72, CAMP.cz - OZ);
+            fp.rotation.y = fi * Math.PI / 3;
+            fp.material = fmat; fp.isPickable = false;
+            fp.metadata = { neverGhost: true, noReflect: true };
+            groups["1F"].push(fp);
+            campFlames.push({ mesh: fp, baseY: 0.72, baseH: 1.25,
+              phase: fi * 1.7 });
+          }
+          return null;
+        } }
+    ];
+    function campChairJob(parity) {
+      return function (b64) {
+        return importOne(b64).then(function (res) {
+          var mine = CAMP_CHAIRS.filter(function (c) {
+            return c.index % 2 === parity;
+          });
+          var ryOf = function (c) {
+            return Math.atan2(-Math.cos(c.dir), Math.sin(c.dir));
+          };
+          var name = parity === 0 ? "campchair1" : "campchair2";
+          var template = place(res, "prop-" + name + "-0", 0.55,
+            mine[0].x, mine[0].z, ryOf(mine[0]), 0);
+          var md = template.metadata;
+          mine.slice(1).forEach(function (c, i) {
+            var root = template.clone("prop-" + name + "-" + (i + 1), null);
+            var ry = ryOf(c);
+            root.rotation.y = ry;
+            var cos = Math.cos(ry), sin = Math.sin(ry);
+            root.position.set((OX - c.x) - (md.cx * cos + md.cz * sin),
+              -md.minY * md.sc,
+              (c.z - OZ) - (-md.cx * sin + md.cz * cos));
+            root.getChildMeshes().forEach(function (m) {
+              m.isPickable = false; m.receiveShadows = true;
+              groups["1F"].push(m); addCaster(m);
+              m.freezeWorldMatrix();
+            });
+          });
         });
-        return jobs2.reduce(function (c, j) {
-          return c.then(j);
-        }, Promise.resolve());
-      }).then(function () {
-        // flame: real fire photograph (CGHEVEN CC0) on three
-        // crossed planes, additive, flicker-driven like before
-        if (!all.flame) return;
-        var ftex = new Texture("data:image/png;base64," + all.flame, scene);
-        delete all.flame; delete all.lamp; /* unused payload */
-        ftex.hasAlpha = true;
-        var fmat = new StandardMaterial("campFlamePhoto", scene);
-        fmat.diffuseTexture = ftex;
-        fmat.emissiveColor = new Color3(1, 0.85, 0.7);
-        fmat.disableLighting = true;
-        fmat.alphaMode = 1; // ALPHA_ADD
-        fmat.backFaceCulling = false;
-        fmat.disableDepthWrite = true;
-        for (var fi = 0; fi < 3; fi++) {
-          var fp = MeshBuilder.CreatePlane("campFlamePhoto" + fi,
-            { width: 1.05, height: 1.25 }, scene);
-          fp.position.set(OX - CAMP.cx, 0.72, CAMP.cz - OZ);
-          fp.rotation.y = fi * Math.PI / 3;
-          fp.material = fmat; fp.isPickable = false;
-          fp.metadata = { neverGhost: true, noReflect: true };
-          groups["1F"].push(fp);
-          campFlames.push({ mesh: fp, baseY: 0.72, baseH: 1.25,
-            phase: fi * 1.7 });
-        }
+      };
+    }
+    /* payload query = content version: bump only when that
+       file's content changes (props2 lost the unused lamp in
+       v5.89, props4 was repaired in v5.88) */
+    var files = [
+      ["hv-props-b64.js?v=562", "HV_PROPS_B64"],
+      ["hv-props2-b64.js?v=589", "HV_PROPS2_B64"],
+      ["hv-props3-b64.js?v=562", "HV_PROPS3_B64"],
+      ["hv-props4-b64.js?v=588", "HV_PROPS4_B64"]
+    ];
+    function noteError(e) {
+      if (!propsState.error)
+        propsState.error = String(e && e.message || e);
+    }
+    var chain = Promise.resolve();
+    files.forEach(function (f) {
+      chain = chain.then(function () {
+        return fetchPayload(f[0], f[1]).then(function (part) {
+          try { delete window[f[1]]; }
+          catch (e) { window[f[1]] = null; }
+          if (!part) throw new Error("props payload " + f[0]);
+          var inner = Promise.resolve();
+          jobs.forEach(function (job) {
+            if (!(job.key in part)) return;
+            inner = inner.then(function () {
+              var b64 = part[job.key];
+              delete part[job.key]; /* freed after this job */
+              return Promise.resolve()
+                .then(function () { return job.run(b64); })
+                .then(function () { b64 = null; },
+                      function (e) { b64 = null; noteError(e); });
+            });
+          });
+          return inner.then(function () {
+            Object.keys(part).forEach(function (k) { delete part[k]; });
+            part = null;
+          });
+        }).catch(noteError);
       });
-      return chain.then(function () {
-        Object.keys(all).forEach(function (k) { delete all[k]; });
-      });
-    }).then(function () { refreshReflectionLists(); })
-      .catch(function (e) { propsState.error = String(e && e.message || e); });
+    });
+    return chain.then(function () { refreshReflectionLists(); });
   }
   queuePayload(loadProps);
   // Pendant lamps (v5.11): real model "765027 Loft Lightstar
@@ -8628,9 +8731,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     return w;
   }
-  var lifeLastTick = Date.now(), lifeSaveAt = 0;
+  var lifeLastTick = Date.now(), lifeSaveAt = 0, lifeLastRunMs = 0;
   function lifeTick() {
     var nowMs = Date.now();
+    /* v5.89: while the app is hidden or another screen owns
+       the foreground (city / other tab), life still advances
+       but at a 10s cadence with the elapsed time accumulated
+       into one analytic step, instead of full work + a save
+       every second behind whatever replaced the world. */
+    var lifeAway = document.hidden || !worldLoopOn;
+    if (lifeAway && nowMs - lifeLastRunMs < 10000) return;
+    lifeLastRunMs = nowMs;
     var dtReal = Math.min(ABSENCE_CAP_REAL_SEC,
       Math.max(0, (nowMs - lifeLastTick) / 1000));
     var dtLife = dtReal * LIFE_RATE; // life clock, needs/odor/dust only
@@ -8698,7 +8809,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var kwh = lifeState.loadW / 1000 * dtReal / 3600;
     lifeState.kwh += kwh; lifeState.kwhMonth += kwh;
     if (typeof PHYS !== "undefined" && PHYS) PHYS.tick(dtReal, dtLife, occupied);
-    if (nowMs - lifeSaveAt > 10000) { lifeSaveAt = nowMs; lifeSave(); }
+    if (nowMs - lifeSaveAt > (lifeAway ? 60000 : 10000)) {
+      lifeSaveAt = nowMs; lifeSave();
+    }
   }
   setInterval(lifeTick, 1000);
   document.addEventListener("visibilitychange", function () {
@@ -8842,9 +8955,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       S.wind = clamp(windBase + windGust, 0.03, 1.65);
       S.windDir = windDir;
     }
+    var _windVec = [0, 0]; /* v5.89: reused, read immediately */
     function windVec(scale) {
-      return [Math.cos(windDir) * S.wind * scale,
-        Math.sin(windDir) * S.wind * scale];
+      _windVec[0] = Math.cos(windDir) * S.wind * scale;
+      _windVec[1] = Math.sin(windDir) * S.wind * scale;
+      return _windVec;
     }
     // unique procedural alpha textures: every patch of mold, rust,
     // peel, web, dew and frost is drawn once, differently, and
@@ -9434,27 +9549,31 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // flapping wings is enough. Generation is isolated:
     // a failed insect never takes the world down with it
     // (the v5.87 merge crash did exactly that).
+    // v5.89 (Shoma 14:11-14:12): they are house flies, at
+    // actual size -- body about 7mm long, wingspan about
+    // 13mm. The old dot was 3.8cm across (5.5cm at camp).
     insectM.diffuseColor = new Color3(0.05, 0.04, 0.03);
     var insectDotGeo = null;
     try {
       insectDotGeo = MeshBuilder.CreateSphere("insectDot",
-        { diameter: 0.038, segments: 6 }, scene);
+        { diameter: 0.0045, segments: 6 }, scene);
       insectDotGeo.material = insectM;
       insectDotGeo.setEnabled(false); // template only
     } catch (e) { insectDotGeo = null; }
     function makeInsect(scale) {
       var root = new TransformNode("physInsect", scene);
       var body = insectDotGeo.clone("insectBody");
+      body.scaling.set(1, 0.9, 1.6); /* ~7mm long, ~4.5mm wide */
       body.setEnabled(true);
       body.parent = root; body.isPickable = false;
       body.metadata = { noReflect: true, neverGhost: true };
       var wings = [-1, 1].map(function (sd) {
         var pivot = new TransformNode("insectWingPivot", scene);
-        pivot.position.set(sd * 0.006, 0.012, 0.004);
+        pivot.position.set(sd * 0.001, 0.002, 0.001);
         pivot.parent = root;
         var w = MeshBuilder.CreatePlane("insectWing",
-          { width: 0.055, height: 0.03 }, scene);
-        w.position.set(sd * 0.03, 0, -0.008);
+          { width: 0.006, height: 0.0025 }, scene);
+        w.position.set(sd * 0.0035, 0, -0.001);
         w.rotation.x = -Math.PI / 2;
         w.rotation.z = sd * 0.35;
         w.material = insectWingM; w.isPickable = false;
@@ -9480,8 +9599,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var ha = INSECT_HOME[home].attract;
       var built = null;
       try {
-        built = makeInsect(home === "camp" ? 1.45
-          : home === "bath" ? 0.85 : 1.05);
+        built = makeInsect(0.9 + Math.random() * 0.2);
       } catch (e) { built = null; } /* isolated: skip this one */
       if (!built) continue;
       built.root.position.copyFrom(P(ha[0], ha[1], ha[2]));
@@ -9524,7 +9642,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // for every puddle (same water level), fresnel-weighted so
     // it reads at grazing angles like real water.
     var puddleTex = registerReflection(
-      new MirrorTexture("puddle", 128, scene, true));
+      new MirrorTexture("puddle", 128, scene, true), 2);
     puddleTex.mirrorPlane = new Plane(0, -1, 0, 0.012);
     puddleM.reflectionTexture = puddleTex;
     puddleM.reflectionFresnelParameters = new FresnelParameters();
@@ -9969,6 +10087,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       lf.avz = gauss() * 1.6;
       lf.rest = 0;
     }
+    var _peoplePos = [[0, 0], [0, 0], [0, 0]];
     function frame(dt, now) {
       if (dt <= 0) dt = 0.016;
       if (dt > 0.05) dt = 0.05;
@@ -9980,8 +10099,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // + people avoidance + wind + perching. Trajectory is a
       // stochastic process; it cannot close into a loop.
       var pop = S.insectPop || { kitchen: 2, bath: 1, camp: 3 };
-      var peoplePos = Object.keys(LIFE_BEDS).map(function (k) {
-        var p = lifePersonObj(k); return [p.x, p.z];
+      /* v5.89: reused array, filled in place each frame */
+      var peoplePos = _peoplePos;
+      Object.keys(LIFE_BEDS).forEach(function (k, i) {
+        var p = lifePersonObj(k);
+        if (!peoplePos[i]) peoplePos[i] = [0, 0];
+        peoplePos[i][0] = p.x; peoplePos[i][1] = p.z;
       });
       insects.forEach(function (ins, i) {
         var n = Math.round(pop[ins.home]);
@@ -10088,7 +10211,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             ins.vx = ins.vy = ins.vz = 0;
           }
         }
-        ins.mesh.position.copyFrom(P(ins.x, ins.y, ins.z));
+        ins.mesh.position.set(OX - ins.x, ins.y, ins.z - OZ);
         // face along velocity (plan x is mirrored in world),
         // wings flap fast in flight, fold at rest
         var hsp = Math.hypot(ins.vx, ins.vz);
@@ -10131,7 +10254,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         sm.flow += dt * (0.25 + S.wind * 0.5);
         var fade = Math.sin(Math.PI * clamp(u, 0, 1));
         var sc = sm.size * (0.4 + fade * 0.9);
-        sm.mesh.position.copyFrom(P(sm.x, sm.y, sm.z));
+        sm.mesh.position.set(OX - sm.x, sm.y, sm.z - OZ);
         // elongated along its travel, leaning with the wind;
         // thin alpha -- many wisps overlap into one smoke
         setAtmo(sm.mesh, sc * 0.92, sc * (1.15 + u * 0.5),
@@ -10175,7 +10298,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }
         if (mi.x > 39 || mi.x < -6 || mi.z > 22 || mi.z < -5)
           mistSpawn(mi, false);
-        mi.mesh.position.copyFrom(P(mi.x, mi.y, mi.z));
+        mi.mesh.position.set(OX - mi.x, mi.y, mi.z - OZ);
         // born faint, thickens a little, then dissolves away
         // while growing -- no outline at any point
         var fade = Math.sin(Math.PI * Math.min(1, mu));
@@ -10198,7 +10321,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         hz.x += wv[0] * dt * 0.5; hz.z += wv[1] * dt * 0.5;
         hz.flow += dt * 1.5;
         var hu = hz.age / hz.life;
-        hz.mesh.position.copyFrom(P(hz.x, hz.y, hz.z));
+        hz.mesh.position.set(OX - hz.x, hz.y, hz.z - OZ);
         setAtmo(hz.mesh, 0.75 + hu * 0.7, 1.15 + hu * 0.9,
           gauss() * 0.01, Math.sin(Math.PI * hu) * 0.055 * S.fuel,
           hz.flow * 0.3, -hz.flow, 0.12);
@@ -10215,7 +10338,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         em.vy *= Math.exp(-dt * 0.35);
         em.x += em.vx * dt; em.y += em.vy * dt; em.z += em.vz * dt;
         if (em.y < 0.45) { em.y = 0.45; em.age = em.life; }
-        em.mesh.position.copyFrom(P(em.x, em.y, em.z));
+        em.mesh.position.set(OX - em.x, em.y, em.z - OZ);
         em.mesh.setEnabled(S.fuel > 0.15 &&
           Math.random() > dt * 2.2); // guttering, not steady
       });
@@ -10233,7 +10356,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ash.avz = ou(ash.avz, 0, 0.9, 2.6, dt);
         ash.rx += ash.avx * dt; ash.ry += ash.avy * dt;
         ash.rz += ash.avz * dt;
-        ash.mesh.position.copyFrom(P(ash.x, Math.max(0.03, ash.y), ash.z));
+        ash.mesh.position.set(OX - ash.x, Math.max(0.03, ash.y), ash.z - OZ);
         ash.mesh.rotation.set(ash.rx, ash.ry, ash.rz);
         ash.mesh.setEnabled(S.fuel > 0.12);
       });
@@ -10250,7 +10373,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           mo.y = 1.2 + Math.random() * 1.6;
           mo.z = 7 + Math.random() * 4;
         }
-        mo.mesh.position.copyFrom(P(mo.x, mo.y, mo.z));
+        mo.mesh.position.set(OX - mo.x, mo.y, mo.z - OZ);
       });
       // ---- leaves: terminal-velocity fall, flutter, wind, rest
       leaves.forEach(function (lf) {
@@ -10276,7 +10399,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             lf.rx = -Math.PI / 2 + gauss() * 0.25;
           }
         }
-        lf.mesh.position.copyFrom(P(lf.x, lf.y, lf.z));
+        lf.mesh.position.set(OX - lf.x, lf.y, lf.z - OZ);
         lf.mesh.rotation.set(lf.rx, lf.ry, lf.rz);
       });
       // ---- steam: same elusive material, whiter and thinner
@@ -10295,7 +10418,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         st.flow += dt * 0.4;
         var u2 = st.age / st.life;
         var sc2 = st.size * (0.45 + u2 * 0.9);
-        st.mesh.position.copyFrom(P(st.x, st.y, st.z));
+        st.mesh.position.set(OX - st.x, st.y, st.z - OZ);
         setAtmo(st.mesh, sc2 * 0.9, sc2 * 1.25, st.rot,
           Math.sin(Math.PI * clamp(u2, 0, 1)) * strength * 0.27,
           st.flow * 0.4, -st.flow * 0.7, 0);
@@ -10517,7 +10640,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     } else if (type === "mirror") {
       ebox(root, 1.25, 2.0, 0.07, 0, 1.25, 0, EMAT.frame);
       var mTex = registerReflection(new MirrorTexture(
-        "editMirror" + (++seq), 256, scene, true));
+        "editMirror" + (++seq), 256, scene, true), 2);
       var mMat = mat("editMirrorMat" + seq, 0.08, 0.1, 0.12);
       mMat.reflectionTexture = mTex;
       mMat.specularColor = new Color3(1, 1, 1); mMat.specularPower = 128;
@@ -11343,6 +11466,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // blink, scanlines, a rolling tracking bar, tape noise,
   // vignette, and a static burst when the camera switches.
   var surveilUI = null, surveilIR = null, surveilGlitch = 0;
+  var surveilTimer = null; /* v5.89: runs only in surveil mode */
   var surveilTrackY = 0.2, surveilTrackV = 0.05;
   function surveilIsIR() {
     return (envState.daylight == null ? 1 : envState.daylight) < 0.25;
@@ -11392,12 +11516,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     surveilUI = { root: root, tint: tint, noise: noise, track: track,
       burst: burst, camEl: camEl, clockEl: clockEl, recEl: recEl,
       modeEl: modeEl };
-    setInterval(updateSurveilUI, 200);
     return surveilUI;
   }
   function updateSurveilUI() {
-    var ui = buildSurveilUI();
     var on = camMode === "surveil";
+    if (!on && !surveilUI) return; /* never built, nothing to hide */
+    var ui = buildSurveilUI();
+    if (on && !surveilTimer)
+      surveilTimer = setInterval(updateSurveilUI, 200);
+    if (!on && surveilTimer) {
+      clearInterval(surveilTimer); surveilTimer = null;
+    }
     ui.root.style.display = on ? "block" : "none";
     if (!on) {
       if (surveilIR !== null) { canvas.style.filter = ""; surveilIR = null; }
@@ -13040,6 +13169,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       worldLoopOn = true;
       lastT = performance.now(); /* no dt jump on return */
       engine.runRenderLoop(renderFrame);
+      /* v5.89: weather was not fetched while away */
+      var wAge = weather.fetchedAt
+        ? Date.now() - Date.parse(weather.fetchedAt) : Infinity;
+      if (wAge > 10 * 60 * 1000) fetchWeather();
     } else if (!on && worldLoopOn) {
       worldLoopOn = false;
       savePeople();
@@ -13187,6 +13320,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     updateEnvironment(); updateWalls();
   }, 1000);
   setInterval(function () {
-    if (!document.hidden) fetchWeather();
+    /* v5.89: no weather fetch while another screen owns the
+       foreground; setWorldActive refreshes on return */
+    if (!document.hidden && worldLoopOn) fetchWeather();
   }, 10 * 60 * 1000);
 })();
