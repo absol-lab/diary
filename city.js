@@ -3020,7 +3020,7 @@ function gzLeanShift(lean,z){
  return 0.26*(lean||0)*Math.pow(q,1.35); /* v6.17: deeper arch/hunch */
 }
 function gzHeadPose(){
- var angle=0,lift=0,breath=0,lean=0,yaw=0;
+ var angle=0,lift=0,breath=0,lean=0,yaw=0,slam=0;
  /* v6.07 (Shoma 17:56): the neck must shake as he walks --
     a neck that does not move with the footsteps is
     impossible. The sway lags the gait (phase advances pi
@@ -3080,11 +3080,23 @@ function gzHeadPose(){
    angle=0.56-0.51*snap;
    lift=0.16-0.18*snap;
    breath=0.75*(1-0.75*snap);
+   /* v6.24 (Shoma 19:46): at the firing instant he
+      throws both arms DOWN with everything he has --
+      the hands that rose during the inhale slam down
+      past the thrust in about a quarter second, a
+      little past the bottom (overshoot), then settle
+      low while the beam spouts. */
+   var st3=ph-GZ_BEAM.fire;
+   slam=st3<0.26
+    ?1.12*(1-Math.pow(1-st3/0.26,3))
+    :1+0.12*Math.exp(-(st3-0.26)*6)
+      *Math.cos((st3-0.26)*18);
   }else{
    var k4=smooth01((ph-GZ_BEAM.end)/(GZ_BEAM.dur-GZ_BEAM.end));
    angle=0.05*(1-k4);lift=-0.02*(1-k4);
    lean=-1.45*(1-k4);
    breath=0.1875*(1-k4);
+   slam=1-k4; /* arms come back up to the thrust */
   }
  }
  var roar=gzRoarEnv();
@@ -3099,7 +3111,8 @@ function gzHeadPose(){
    swayY+=roar*0.010*Math.sin(gz.roarT*47+1.3);
   }
  return {angle:angle,lift:lift,breath:Math.max(0,breath),
-   lean:lean,yaw:yaw,swayX:swayX,swayY:swayY,swayZ:swayZ,roar:roar};
+   lean:lean,yaw:yaw,slam:slam,swayX:swayX,swayY:swayY,
+   swayZ:swayZ,roar:roar};
 }
 function gzHeadPoint(p,pose){
  pose=pose||gzHeadPose();
@@ -3848,7 +3861,8 @@ function gzDrawBody(beamFn){
     the gait; arms swing, spread for the roar and trail /
     thrust with the inhale arch and firing hunch. */
  var ph=gz.phase,roarE=headPose.roar||0,
-     leanE=headPose.lean||0,breath=headPose.breath||0;
+     leanE=headPose.lean||0,breath=headPose.breath||0,
+     slamE=headPose.slam||0;
  var chargeEnv=0;
  if(gz.act==="beam")
   chargeEnv=gz.actPhase<GZ_BEAM.hold
@@ -3980,21 +3994,28 @@ function gzDrawBody(beamFn){
        about the elbow point, blended across the elbow
        so the upper arm stays put. */
     /* v6.23 (Shoma 19:44): as he inhales at the end of
-       the charge the hands rise a little with the arch,
-       hold through the gachan, and drop back to the
-       thrust as he hunches into the shot. */
+       the charge the hands rise a little with the arch
+       and hold through the gachan. v6.24 (19:46): at
+       the firing instant the arms are thrown DOWN hard
+       -- the elbow unbends past the thrust so the
+       forearms whip down and a little back, the whole
+       arm drops, and the hands end low beside the
+       belly while the beam spouts, then recover to
+       the thrust. slamE carries the overshoot. */
     var inh=Math.max(0,Math.min(1,leanE/1.45));
     var ew=smooth01((1.40-z)/0.18);
     if(ew>0){
-     var ea=(0.66+0.14*inh)*ew,eca=Math.cos(ea),esa=Math.sin(ea);
+     var ea=(0.66+0.14*inh-1.05*slamE)*ew,
+         eca=Math.cos(ea),esa=Math.sin(ea);
      var edx=x-0.28,edz=z-1.35;
      x=0.28+edx*eca-edz*esa;
      z=1.35+edx*esa+edz*eca;
     }
     var aw=Math.pow(clamp01((1.88-z)/0.88),1.15);
-    x+=(armSwing-0.16*roarE-0.14*leanE)*aw;
-    y+=side*0.34*roarE*aw;
-    z+=(0.42*roarE+0.06*leanE+0.12*inh)*aw;
+    x+=(armSwing*(1-Math.min(1,slamE))
+     -0.16*roarE-0.14*leanE-0.10*slamE)*aw;
+    y+=side*(0.34*roarE+0.08*slamE)*aw;
+    z+=(0.42*roarE+0.06*leanE+0.12*inh-0.12*slamE)*aw;
    }else{ /* tail + dorsal rows ride the live spine */
     if(x<-0.45){
      var tt=clamp01((-0.45-x)/3.55),st=finStateAt(x);
