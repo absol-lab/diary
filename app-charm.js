@@ -3792,11 +3792,11 @@ async function actressLockLoadSounds(){
   actressLockLoading = true;
   try{
     let data = null;
-    try{ data = JSON.parse(localStorage.getItem('zukan.locksnd.v2') || 'null'); }catch(e){}
+    try{ data = JSON.parse(localStorage.getItem('zukan.locksnd.v3') || 'null'); }catch(e){}
     if(!data){
       const j = await relayCall('get', 'damplow-lock-sounds.json');
       data = JSON.parse(j.content);
-      try{ localStorage.setItem('zukan.locksnd.v2', JSON.stringify(data)); }catch(e){}
+      try{ localStorage.setItem('zukan.locksnd.v3', JSON.stringify(data)); }catch(e){}
     }
     const ac = actressLockACtx();
     const bufs = {};
@@ -3825,7 +3825,7 @@ function actressLockBeep(freq, dur, delay){
     if(!actressLockBufs) return;
     const clicks = ['click1','click2','click3','click4'];
     actressLockPlay(actressLockBufs[clicks[Math.floor(Math.random() * 4)]], 0.96 + Math.random() * 0.08, 0.05, delay);
-    actressLockPlay(actressLockBufs.beep, (freq || 1047) / 1047, 1.7, (delay || 0) + 0.012);
+    actressLockPlay(actressLockBufs.beep, (freq || 1047) / 1047, 3.6, (delay || 0) + 0.012);
   }catch(e){}
 }
 
