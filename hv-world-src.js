@@ -12032,9 +12032,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (editStatus) {
       var r = editSel ? findEdit(editSel) : null;
       editStatus.textContent = r
-        ? "選択中：" + EDIT_LABEL[r.type] + "（ドラッグで移動／回転・削除ボタン）・保存済み " + editItems.length + "点"
+        ? "選択中：" + EDIT_LABEL[r.type] + "・保存済み " + editItems.length + "点"
         : editTool === "select"
-          ? "置いたものをタップして選択、ドラッグで移動。保存済み " + editItems.length + "点"
+          ? "保存済み " + editItems.length + "点"
           : EDIT_LABEL[editTool] + "：床をタップした場所に置く（" +
             (floorMode === "2F" ? "2F" : "1F") + "）・保存済み " + editItems.length + "点";
     }
