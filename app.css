@@ -88,7 +88,7 @@
   body[data-theme^="wood-"] .tdrow::after { background: var(--muted); }
   body[data-theme^="wood-"] .tdlistrow { border-bottom-color: var(--muted); }
 
-  :where(body:not(.study-mode)) button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; padding: 0; }
+  :where(body) button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; padding: 0; }
   /* UIの文字は常にゴシック体（本文とカードのタイトル／プレビューだけ選択フォント） */
   #syncbar, .searchbar input, .searchcount, .empty, .taglabel, .tagchip, .tagnote, .tagclear,
   .card .when, .card .tagline, .card .photomark,
@@ -99,8 +99,8 @@
     font-family: var(--uifont);
   }
   .tagnote { color: var(--muted); font-size: calc(var(--fs) * .85); margin: 0 4px; }
-  :where(body:not(.study-mode)) input, :where(body:not(.study-mode)) textarea, :where(body:not(.study-mode)) select { font: inherit; color: inherit; }
-  :where(body:not(.study-mode)) a { color: var(--accent); }
+  :where(body) input, :where(body) textarea, :where(body) select { font: inherit; color: inherit; }
+  :where(body) a { color: var(--accent); }
 
   /* ---------- top bar ---------- */
   .uifont { font-family: var(--uifont); }
@@ -263,7 +263,7 @@
   .fmtcolor { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--line); flex: 0 0 auto; }
   #syncbar .err { color: var(--danger); }
 
-  :where(body:not(.study-mode)) main { max-width: 720px; margin: 0 auto; padding: 0 14px; }
+  :where(body) main { max-width: 720px; margin: 0 auto; padding: 0 14px; }
   .view { display: none; min-height: calc(100dvh + 2px); }
   .view.active { display: block; animation: viewin .18s ease-out; }
   @keyframes viewin { from { opacity: 0; } }
@@ -353,7 +353,7 @@
   .spacer46 { width: 46px; flex: none; }
   .spacer42 { width: 42px; flex: none; }
   /* press feedback: subtle brighten while pressed, so taps are visible */
-  :where(body:not(.study-mode)) button:active, .calcell:active { filter: brightness(1.32); }
+  :where(body) button:active, .calcell:active { filter: brightness(1.32); }
 
   /* ---------- todo ---------- */
   .tdfolders { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; }
@@ -925,16 +925,6 @@
   /* 共通ヘッダー (v2.73): 図鑑 Arcanum の型を移植（本人の指示「丸々同じフォーマット」） */
   :root{ --hdrh: calc(env(safe-area-inset-top, 0px) + 47px); }
   body{ padding-top: var(--hdrh); }
-  body.study-mode{padding-top:0;}
-  body.study-mode header.top{display:none;}
-  body.study-mode #verbadge{display:none;}
-  /* Philabo 丸々移植 (v2.82): 本体は philabo/ 配下、勉強タブ初回表示で遅延読み込み。
-     Philabo 自身の固定ピル (z-20) は生活ピル (z45) の上に逃がし、
-     章ページャの高さは生活ピルの分だけ詰める。 */
-  #view-study{padding-bottom:96px; line-height:1.5;}
-  #view-study div.fixed.inset-x-0.z-20{bottom:calc(env(safe-area-inset-bottom, 0px) + 88px) !important;}
-  #view-study [data-chapter-pager]{height:calc(100dvh - env(safe-area-inset-top, 0px) - 56px - 78px) !important;}
-  #studyLoading{padding:calc(env(safe-area-inset-top, 0px) + 90px) 24px 24px;text-align:center;color:var(--muted);font-family:var(--uifont);font-size:14px;}
   header.top{position:fixed; top:0; left:0; right:0; z-index:35; background:var(--bg); border-bottom:1px solid var(--line);}
   .toprow{display:flex; align-items:center; gap:3px; padding:calc(env(safe-area-inset-top, 0px) + 10px) 10px 4px; max-width:720px; margin:0 auto;}
   h1.appname{font-family:var(--uifont); font-size:19px; font-weight:700; letter-spacing:.12em; margin:0; white-space:nowrap; flex:none;}

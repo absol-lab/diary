@@ -3146,9 +3146,10 @@ function gzDrawBody(beamFn){
   });
  }
  /* v5.93 (Shoma 14:33): skin like rock / solidified lava,
-    keloid-burnt, brown-grey; body thick and heavy, neck
-    short, head small. */
- var BODY="#66584a",DARK="#40382f",BELLY="#a79a80",FIN="#4b4238";
+    keloid-burnt; body thick and heavy, neck short, head
+    small. v6.04 (Shoma 17:39-17:40): it read brown --
+    grey-leaning black now, belly plates a lighter grey. */
+ var BODY="#3c3c3e",DARK="#242426",BELLY="#63635f",FIN="#2f2f31";
  var ph=gz.phase;
  /* tail: dragging, swaying, and tapering all the way to a
     point (v5.79, Shoma 12:23: it used to end mid-way, cut
@@ -3213,8 +3214,8 @@ function gzDrawBody(beamFn){
   var tg=Math.max(tailGlow[i],tailGlow[i+1]||0);
   tg*=0.55; /* a glow under the skin, not a blue block */
   var tcol=tg>0.04
-   ?("rgb("+Math.round(102-12*tg)+","+Math.round(88+102*tg)+","
-     +Math.round(74+181*tg)+")"):BODY;
+   ?("rgb("+Math.round(60+25*tg)+","+Math.round(60+105*tg)+","
+     +Math.round(62+178*tg)+")"):BODY;
   seg(tailPts[i],tailPts[i+1],tailW(i),
       i===10?0.006:tailW(i)*0.90,tcol);
  }
@@ -3314,7 +3315,7 @@ function gzDrawBody(beamFn){
   /* heavy brow shelf overhanging the eye -- dark, thick,
      jutting forward and out, the Minus One glare */
   hseg([1.46,0.04*side,2.00],[1.10,0.25*side,2.08],0.125,0.105,DARK);
-  hseg([1.44,0.05*side,2.07],[1.14,0.24*side,2.14],0.075,0.060,"#4c473c");
+  hseg([1.44,0.05*side,2.07],[1.14,0.24*side,2.14],0.075,0.060,"#333335");
   hseg([1.38,0.16*side,1.96],[1.18,0.26*side,2.00],0.070,0.055,DARK);
   /* no ears on the Minus One head: a cheek spike swept
      back from the jaw instead */
@@ -3332,7 +3333,7 @@ function gzDrawBody(beamFn){
   hseg([1.18,0.22*side,2.02],[0.90,0.25*side,1.94],0.062,0.048,DARK);
   hseg([1.50,0.15*side,1.84],[1.28,0.22*side,1.74],0.058,0.046,shade(BODY,0.86));
   /* flared nostril on top of the snout, dark pit */
-  hseg([1.46,0.09*side,1.93],[1.56,0.11*side,1.95],0.052,0.036,"#26231d");
+  hseg([1.46,0.09*side,1.93],[1.56,0.11*side,1.95],0.052,0.036,"#1c1c1e");
  });
  /* small branched spikes along the crown, leaning back
     into the dorsal row */
@@ -3359,7 +3360,7 @@ function gzDrawBody(beamFn){
  var mouthCol="#5a1610"; /* v5.97: red mouth interior (reference busts) */
  if(gz.act==="beam"){
   if(gz.actPhase>=GZ_BEAM.fire-0.45)mouthCol="#cfeaff";
-  else if(gz.actPhase>=GZ_BEAM.hold)mouthCol="#201812"; /* light gone */
+  else if(gz.actPhase>=GZ_BEAM.hold)mouthCol="#171717"; /* light gone */
   else if(gz.actPhase>=GZ_BEAM.fin)mouthCol="#7fc4ff";
   else if(gz.charge>0.55)mouthCol="#3a6a9a";
  }
@@ -3437,8 +3438,8 @@ function gzDrawBody(beamFn){
    }
   }
   lit=Math.max(0,Math.min(1.05,lit));
-  var fc=lit>0.03?("rgb("+Math.round(75-25*lit)+","+
-    Math.round(66+102*lit)+","+Math.round(56+199*lit)+")"):FIN;
+  var fc=lit>0.03?("rgb("+Math.round(47+8*lit)+","+
+    Math.round(47+121*lit)+","+Math.round(49+206*lit)+")"):FIN;
   /* v5.93: rows overlap irregularly -- deterministic jitter
      in position and size per row, never a neat comb. Every
      row still rides the spine centreline at its own x

@@ -277,35 +277,6 @@ let prevView='list';
 document.addEventListener('touchstart', function(){}, { passive:true }); /* enables :active on iOS */
 const scrollSave={}, scrollWanted={};
 let flashEntryId=null, flashMemoId=null;
-/* Philabo 丸々移植 (v2.82): 勉強タブを初めて開いた時に philabo/ 配下の
-   style.css / portraits-data.js / main.js を遅延読み込みして生活ページ内で直接起動する。
-   Philabo 本体のコードは無改変。相対パスの fetch (checks.json 等) はここで philabo/ 配下へ寄せる。
-   進捗・中継設定の localStorage キー (philosophy.data / philosophy.relay) は本体のまま。 */
-let philaboBooted=false;
-function philaboBoot(){
-  if(philaboBooted) return;
-  philaboBooted=true;
-  /* 生活の中継設定をそのまま渡す (v2.81)。渡さないと進捗0・中継未設定の別状態になる。 */
-  try{ const r=relayCfg(); if(r) localStorage.setItem('philosophy.relay', JSON.stringify({url:r.url, secret:r.secret})); }catch(e){}
-  const origFetch=window.fetch.bind(window);
-  window.fetch=function(input, init){
-    if(typeof input==='string' && /^(checks|en-gloss|exam-checks|figures|hooks|index-terms|zukan)\.json/.test(input))
-      input='philabo/'+input;
-    else if(typeof input==='string' && /^exams\//.test(input))
-      input='philabo/'+input;
-    return origFetch(input, init);
-  };
-  const link=document.createElement('link');
-  link.rel='stylesheet'; link.href='philabo/style.css?v=440.66';
-  document.head.appendChild(link);
-  const load=(src)=>new Promise((res,rej)=>{ const s=document.createElement('script'); s.src=src; s.onload=res; s.onerror=rej; document.body.appendChild(s); });
-  load('philabo/portraits-data.js?v=440.66')
-    .then(()=>load('philabo/main.js?v=440.66'))
-    .then(()=>{ const l=$('studyLoading'); if(l) l.remove(); })
-    .catch(()=>{ const l=$('studyLoading'); if(l) l.textContent='Philabo の読み込みに失敗した。通信を確認して開き直して。'; philaboBooted=false; });
-}
-
-
 /* ===== v5.74: every window drags by its blue title bar =====
    Shoma 2026-12-15: expanding a window pushed its close button
    off-screen and it could not be closed; drag the blue part to
@@ -435,10 +406,10 @@ function __damplowLoadCss(href){
 function __damplowLazy(name){
   if(__damplowLazyState[name]) return __damplowLazyState[name];
   let p;
-  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=603');
-  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=603').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
-  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=603'),__damplowLoadScript('app-charm.js?v=5527')]);
-  else if(name==='city') p=__damplowLoadScript('city.js?v=603').then(()=>{
+  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=604');
+  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=604').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
+  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=604'),__damplowLoadScript('app-charm.js?v=5527')]);
+  else if(name==='city') p=__damplowLoadScript('city.js?v=604').then(()=>{
     if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
       window.__damplowCityRealOpen=HVSimCity.open;
     const real=window.__damplowCityRealOpen;
@@ -510,10 +481,10 @@ function showView(v){
   if(v!=='settings' && typeof settingsPanel!=='undefined') settingsPanel=null;
   if(v!=='entry' && v!=='memoedit' && v!=='memofolders' && v!=='memolist') prevView = (v==='search') ? prevView : v;
   currentView=v;
-  ['home','list','calendar','todo','memo','search','entry','memoedit','memofolders','memolist','settings','charm','money','study','assets'].forEach(x=>{ $('view-'+x).classList.toggle('active', x===v); });
+  ['home','list','calendar','todo','memo','search','entry','memoedit','memofolders','memolist','settings','charm','money','assets'].forEach(x=>{ $('view-'+x).classList.toggle('active', x===v); });
   const _pn=$('pillnav');
   if(_pn){
-    _pn.style.display = (['home','list','calendar','todo','memo','charm','money','study','settings','assets'].includes(v)) ? 'flex' : 'none';
+    _pn.style.display = (['home','list','calendar','todo','memo','charm','money','settings','assets'].includes(v)) ? 'flex' : 'none';
     _pn.querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.nav===v));
   }
   $('fab').style.display = (v==='list'||v==='calendar') ? 'flex' : 'none';
@@ -536,7 +507,6 @@ function showView(v){
   if(v==='money') renderMoney();
   if(v==='assets'){ if(typeof azRender==='function') azRender(); else __damplowLazy('assets').then(()=>{ if(currentView==='assets' && typeof azRender==='function') azRender(); }).catch(()=>{}); }
   { const g=$('navGear'); if(g) g.classList.toggle('on', v==='settings'); const dn=$('navData'); if(dn) dn.classList.toggle('on', v==='assets'); }
-  document.body.classList.toggle('study-mode', v==='study');
   document.body.classList.toggle('home-mode', v==='home');
   /* v5.13 (Shoma): BGM/SE only while watching the world */
   window.__hvWorldVisible = (v==='home');
@@ -547,7 +517,6 @@ function showView(v){
   if (window.HVBGM && window.HVBGM.setWorldVisible) window.HVBGM.setWorldVisible(v==='home');
   if (window.HVSE && window.HVSE.setWorldVisible) window.HVSE.setWorldVisible(v==='home');
   if(v!=='entry') document.body.classList.remove('entryedit-mode');
-  if(v==='study') philaboBoot();
   if(v==='memolist') renderMemoList();
   if(v==='search'){ renderSearch(); setTimeout(()=>{ try{$('searchinput').focus();}catch(e){} }, 60); }
   if(scrollWanted[v]){ scrollWanted[v]=false; const y=scrollSave[v]||0; window.scrollTo(0,y); requestAnimationFrame(()=>window.scrollTo(0,y)); setTimeout(()=>window.scrollTo(0,y), 80); }

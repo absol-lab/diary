@@ -359,7 +359,7 @@ body button, body input, body textarea, body select{
 }
 /* settings + modals + every remaining surface (v5.13 audit:
    views home/list/calendar/search/entry/todo/memo/memolist/
-   memoedit/memofolders/study/money/charm/settings/assets;
+   memoedit/memofolders/money/charm/settings/assets;
    sheet/tdsheet/tdmodal/tddrawer/modelsheet/toasts/notices) */
 body[data-theme]{ --ink:#000; --border:#808080; }
 .groupcard, .srow, .panelnav, #sheet, #tdmodal .mcard,
@@ -567,17 +567,11 @@ body{ padding-bottom:calc(48px + env(safe-area-inset-bottom, 0px)); }
    encyclopedia...). Root was --uifont being the smooth
    system stack plus body inheriting the mincho setting.
    --uifont is dot now; this covers form controls (which do
-   not inherit by default) and the Philabo study tab, whose
-   own stylesheet set Zen Maru Gothic. Surveillance OSD
+   not inherit by default). Surveillance OSD
    keeps Courier on purpose (analog CCTV), and the font
    picker previews keep each font's own face. */
 button, input, select, textarea, optgroup { font-family: var(--uifont); }
-#view-study { --font-sans: var(--uifont); --font-serif: var(--uifont);
-  --font-mono: var(--uifont); --default-font-family: var(--uifont);
-  --default-mono-font-family: var(--uifont); font-family: var(--uifont); }
-#view-study button, #view-study input, #view-study select,
-#view-study textarea { font-family: var(--uifont); }
-#view-study * { font-family: var(--uifont) !important; }
+
 
 /* v5.28 (Shoma 2026-12-14 20:52): faint teal margins at the
    left/right of the home world screen are not needed, and
