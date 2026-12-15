@@ -1471,8 +1471,12 @@ function gzPickBeamTarget(){
    (snap-back) and firing was a little too long: 2.4s ->
    1.2s. The 20s charge is kept by stretching the fin
    rise by the same 1.2s (rows spread over 14.4s, all lit
-   at 16.2s, inhale still 2.6s to the snap at 18.8s). */
-var GZ_BEAM={fin:16.2,hold:18.8,fire:20.0,blast:20.32,end:22.3,dur:23.2};
+   at 16.2s, inhale still 2.6s to the snap at 18.8s).
+   v5.98 (Shoma 14:54): another 0.3s tighter -- silence
+   1.2s -> 0.9s, fin rise stretched by 0.3s (rows over
+   14.7s, all lit 16.5s, inhale 2.6s to snap at 19.1s,
+   fire still at 20.0s). */
+var GZ_BEAM={fin:16.5,hold:19.1,fire:20.0,blast:20.32,end:22.3,dur:23.2};
 /* v5.93 (Shoma 14:32): the head was far too large for the
    body, and the inhale was missing. All head geometry is
    authored in the old local coordinates, then scaled to
@@ -2398,7 +2402,7 @@ function gzDrawBody(){
  function finStartAt(x){
   /* fin row x -> pop start time (tail tip first) */
   var fi=3+(-0.44-x)/0.40,order=12-fi;
-  return order*(14.4/12); /* v5.95: stretched fin rise */
+  return order*(14.7/12); /* v5.98: stretched fin rise */
  }
  function prePopLift(start){
   if(gz.act!=="beam")return 0;
@@ -2624,7 +2628,7 @@ function gzDrawBody(){
   var ext=0,lit=0,preLift=0;
   if(gz.act==="beam"){
    var order=finLine.length-1-fi; /* 0 = tail tip */
-   var start=order*(14.4/Math.max(1,finLine.length-1)); /* v5.95 */
+   var start=order*(14.7/Math.max(1,finLine.length-1)); /* v5.98 */
    /* v5.91: the spot lifts and starts to glow just before
       the fin bursts out (strongest on the tail) */
    preLift=prePopLift(start)*(fi>=3?0.13:0.05);
