@@ -4588,9 +4588,17 @@ function drawGrain(w,h){
   grainPat=ctx.createPattern(c,"repeat");
  }
  if(grainPat.setTransform&&window.DOMMatrix){
-  var gs=Math.max(0.35,Math.min(3.2,cam.zoom/0.62));
+  /* v6.08 (Shoma 18:04): the background grain must stay
+     fine and the same roughness however far in he zooms.
+     It used to scale with cam.zoom, so approaching the
+     town blew each speck up to ~6 CSS px. The grain is a
+     screen-space texture, not part of the town: fix its
+     scale at the size it had at the base zoom (0.52),
+     and wrap the pan offset by the pattern period
+     (128*gs) so panning never makes it jump. */
+  var gs=0.52/0.62,period=128*gs;
   grainPat.setTransform(new DOMMatrix()
-   .translate(cam.ox%128,cam.oy%128).scale(gs,gs));
+   .translate(cam.ox%period,cam.oy%period).scale(gs,gs));
  }
  ctx.save();ctx.fillStyle=grainPat;ctx.fillRect(0,0,w,h);ctx.restore();
 }
