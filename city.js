@@ -3200,7 +3200,7 @@ function gzMeshMeta(){
         tt=Math.max(0,Math.min(1,
          (v[pv2*3+2]-rootZ[pk])/ph2));
     dirV[pv2*3]=dx;dirV[pv2*3+1]=dy;dirV[pv2*3+2]=dz;
-    wgtV[pv2]=Math.pow(tt,1.35);
+    wgtV[pv2]=1; /* rigid plate: every vertex translates alike */
     amtV[pv2]=ph2;
     rootV[pv2*2]=rc[0]/rn;rootV[pv2*2+1]=rc[2]/rn;
    }
@@ -4872,7 +4872,7 @@ function gzDrawBody(beamFn){
     if(x<-0.35){
      var tt=clamp01((-0.35-x)/3.10),st=finStateAt(x);
      y+=(spineYAt(x)-gzInterp(REST_TAIL_Y,x))*(1-bw3*0.5);
-     z+=st[2]*0.15*(1-tt*0.30)+roarE*tt*0.12
+     z+=st[2]*0.06*(1-tt*0.30)+roarE*tt*0.12
       -leanE*tt*0.05+Math.abs(gz.tailSweep)*tt*0.18;
     }
     var fw=smooth01((z-1.70)/0.50)*bw3;
@@ -4911,9 +4911,23 @@ function gzDrawBody(beamFn){
       var ndx=fdx*tc2+fdz*ts2;
       fdz=-fdx*ts2+fdz*tc2;fdx=ndx;
      }
-     var push=(st2[0]*0.30-0.06)*meta.body.finAmtV[vi]
+     /* v6.50 (Shoma 22:00): still not right. Measured
+        against his film frames: the plate does not
+        stretch -- the whole plate is pushed out of the
+        back rigidly, root emerging from the skin, shape
+        unchanged, travelling roughly half of its
+        own height (rest sits sunk into the back,
+        popped stands clear). The v6.47 stretch (tip
+        +0.24 of plate height, mid-plate barely moving)
+        read as blue shards shearing off the back. Weight
+        is now 1 for every vertex of the plate -- a pure
+        parallel translation of the separated part, no
+        per-vertex deformation at all -- and the sideways fan is
+        halved so side plates rise with the back instead
+        of separating from it. */
+     var push=(st2[0]*0.55-0.30)*meta.body.finAmtV[vi]
       *meta.body.finWgtV[vi];
-     x+=fdx*push;y+=fdy*push;z+=fdz*push;
+     x+=fdx*push;y+=fdy*0.5*push;z+=fdz*push;
     }
    }
    /* v6.42: shoulders and the plates behind the head ride
@@ -4979,7 +4993,7 @@ function gzDrawBody(beamFn){
        centreline, so the small tail plates reach the
        same blue at their tips as the back plates. */
     var hh=bm.finHgtF[fi];
-    var k2=Math.min(1,lit*(0.06+0.46*Math.pow(hh,1.5)));
+    var k2=Math.min(1,lit*(0.16+0.52*Math.pow(hh,1.3)));
     fill="rgb("+Math.round(bm.rgb[fi*3]+(80-bm.rgb[fi*3])*k2)+","
      +Math.round(bm.rgb[fi*3+1]+(175-bm.rgb[fi*3+1])*k2)+","
      +Math.round(bm.rgb[fi*3+2]+(245-bm.rgb[fi*3+2])*k2)+")";
