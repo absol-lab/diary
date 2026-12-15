@@ -6363,6 +6363,20 @@ function updateSkyClouds(dt){
 }
 function drawSkyClouds(w,h,dt){
  updateSkyClouds(dt);
+ /* v6.44 (Shoma 2026-12-15 21:42): zooming in close to
+    Godzilla, the clouds hide him. Fade clouds AND their
+    shadows out smoothly as the zoom closes in -- full at
+    the pulled-back view (zoom <= 0.75), gone by 1.35 --
+    so he stays readable up close while the sky keeps its
+    clouds and travelling shadows from afar. The clouds
+    themselves keep drifting and being blown by beam and
+    blast underneath; only their visibility fades. */
+ var cloudFade=1;
+ if(cam.zoom>0.75){
+  var ct=Math.min(1,(cam.zoom-0.75)/0.60);
+  cloudFade=1-ct*ct*(3-2*ct);
+ }
+ if(cloudFade<=0.01)return;
  var t=performance.now()/1000;
  var order=skyClouds.slice().sort(function(a,b){
   return (depthKey(a.x,a.y)-a.z*0.012)
@@ -6381,7 +6395,8 @@ function drawSkyClouds(w,h,dt){
   /* a slight tilt while blown; calm clouds stay level */
   ctx.rotate(Math.max(-0.20,Math.min(0.20,c.spin*0.16)));
   ctx.globalAlpha=c.alpha*(1-c.tear*0.48)*(shadow?0.45:1)
-   *(skyWind.cover==null?1:0.55+skyWind.cover/100*0.70);
+   *(skyWind.cover==null?1:0.55+skyWind.cover/100*0.70)
+   *cloudFade;
   ctx.drawImage(shadow?spr.shadow:spr.cloud,
    -cw/2,-ch/2,cw,ch);
   ctx.restore();
