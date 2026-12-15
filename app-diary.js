@@ -713,6 +713,8 @@ window.HVSetMannerMode = function (on) {
 };
 window.HVApplyAudioSession();
 window.HVEraContext = function () {
+  /* v5.80: reuse the context created/resumed in the START tap */
+  if (window.__damplowBootAudioCtx) return window.__damplowBootAudioCtx;
   var AC = window.AudioContext || window.webkitAudioContext;
   try { return new AC({ sampleRate: 22050 }); }
   catch (e) { return new AC(); }

@@ -407,3 +407,135 @@ function philaboBoot(){
   window.addEventListener('resize', clampAll);
   window.HVClampWindows = clampAll;
 })();
+
+/* v5.80 (Shoma 2026-12-15 12:27): the boot screen was carrying
+   modules the first screen never shows. Assets (~142KB), charm
+   (~398KB + CSS), city (~104KB) and notifications/changelog
+   (~138KB) now load on first use, then warm one-by-one at idle
+   after START. showView lives here (moved out of app-assets.js)
+   so navigation works before those modules arrive. */
+const __damplowLazyState={};
+function __damplowLoadScript(src){
+  return new Promise((resolve,reject)=>{
+    const s=document.createElement('script');
+    s.src=src; s.async=true;
+    s.onload=()=>resolve(); s.onerror=()=>reject(new Error(src));
+    document.head.appendChild(s);
+  });
+}
+function __damplowLoadCss(href){
+  if(document.querySelector('link[data-damplow-lazy-css="'+href+'"]')) return Promise.resolve();
+  return new Promise((resolve,reject)=>{
+    const l=document.createElement('link');
+    l.rel='stylesheet'; l.href=href; l.dataset.damplowLazyCss=href;
+    l.onload=()=>resolve(); l.onerror=()=>reject(new Error(href));
+    document.head.appendChild(l);
+  });
+}
+function __damplowLazy(name){
+  if(__damplowLazyState[name]) return __damplowLazyState[name];
+  let p;
+  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=580');
+  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=580').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
+  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=580'),__damplowLoadScript('app-charm.js?v=5527')]);
+  else if(name==='city') p=__damplowLoadScript('city.js?v=580').then(()=>{
+    if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
+      window.__damplowCityRealOpen=HVSimCity.open;
+    const real=window.__damplowCityRealOpen;
+    if(real){
+      window.openSimCity=window.__damplowCityWrappedOpen||real;
+      if(window.HVSimCity) HVSimCity.open=window.openSimCity;
+    }
+    const q=window.__damplowCityQueue||[]; window.__damplowCityQueue=[];
+    q.forEach(fn=>{ try{ fn(); }catch(e){} });
+    try{
+      const funds=window.HVSimCity&&HVSimCity.getState?HVSimCity.getState().funds:0;
+      const d=new Date(), months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      document.querySelectorAll('.sc-info-right').forEach(el=>{ el.textContent=months[d.getMonth()]+' '+d.getFullYear()+' (Toride) ¥'+(funds*10000).toLocaleString('en-US'); });
+    }catch(e){}
+  });
+  else p=Promise.reject(new Error(name));
+  __damplowLazyState[name]=p.catch(e=>{ delete __damplowLazyState[name]; throw e; });
+  return __damplowLazyState[name];
+}
+window.__damplowLazy=__damplowLazy;
+/* Placeholders replaced by the real modules when they arrive.
+   The bell badge stays hidden until notifications warm at idle;
+   tapping the bell loads it immediately. */
+window.openNotices=function(){ return __damplowLazy('notifications').then(()=>openNotices()); };
+window.updateNavBellBadge=function(){};
+/* City placeholder: app-sc2000 wraps this function, so remember
+   that wrapper and restore it after city.js overwrites
+   window.openSimCity with the real opener. Kaiju summons made
+   while city.js is still arriving are queued, not dropped. */
+window.__damplowCityQueue=[];
+window.openSimCity=function(){
+  if(window.__damplowCityRealOpen){ window.__damplowCityRealOpen(); return; }
+  if(window.openSimCity&&window.openSimCity._sc2000) window.__damplowCityWrappedOpen=window.openSimCity;
+  __damplowLazy('city').then(()=>{
+    if(!window.__damplowCityRealOpen && window.HVSimCity && HVSimCity.open) window.__damplowCityRealOpen=HVSimCity.open;
+    if(window.__damplowCityRealOpen) window.__damplowCityRealOpen();
+  }).catch(()=>{});
+};
+/* Capture the real opener as soon as city.js defines it. The
+   script assigns window.openSimCity directly; the loader above
+   runs after it and records HVSimCity.open, so no polling. */
+window.HVSimCity={
+  __damplowStub:true,
+  open:function(){ window.openSimCity(); },
+  close:function(){},
+  getState:function(){ return {funds:0}; },
+  summonKaiju:function(kind){ window.__damplowCityQueue.push(()=>{ if(window.HVSimCity&&HVSimCity.summonKaiju) HVSimCity.summonKaiju(kind); }); __damplowLazy('city').catch(()=>{}); },
+  summonGodzilla:function(){ window.HVSimCity.summonKaiju('godzilla'); }
+};
+function __damplowWarmLazy(){
+  const names=['notifications','city','assets','charm'];
+  const next=()=>{
+    const name=names.shift(); if(!name) return;
+    __damplowLazy(name).catch(()=>{}).then(()=>{
+      if(window.requestIdleCallback) requestIdleCallback(next,{timeout:8000});
+      else setTimeout(next,2500);
+    });
+  };
+  if(window.requestIdleCallback) requestIdleCallback(next,{timeout:8000});
+  else setTimeout(next,2500);
+}
+window.__damplowWarmLazy=__damplowWarmLazy;
+
+function showView(v){
+  if((currentView==='list' || currentView==='memolist') && v!==currentView){ scrollSave[currentView] = window.scrollY || 0; scrollWanted[currentView] = true; }
+  if(currentView==='entry' && v!=='entry' && editing){ saveEdit(); }
+  if(v!=='settings' && typeof settingsPanel!=='undefined') settingsPanel=null;
+  if(v!=='entry' && v!=='memoedit' && v!=='memofolders' && v!=='memolist') prevView = (v==='search') ? prevView : v;
+  currentView=v;
+  ['home','list','calendar','todo','memo','search','entry','memoedit','memofolders','memolist','settings','charm','money','study','assets'].forEach(x=>{ $('view-'+x).classList.toggle('active', x===v); });
+  const _pn=$('pillnav');
+  if(_pn){
+    _pn.style.display = (['home','list','calendar','todo','memo','charm','money','study','settings','assets'].includes(v)) ? 'flex' : 'none';
+    _pn.querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.nav===v));
+  }
+  $('fab').style.display = (v==='list'||v==='calendar') ? 'flex' : 'none';
+  if(v==='list') renderList();
+  if(v==='calendar') renderCalendar();
+  if(v==='settings') renderSettings();
+  if(v==='todo') renderTodo();
+  if(v==='memo') renderMemoRoot();
+  if(v==='home') renderHome();
+  if(v==='charm'){ if(typeof renderHumor==='function') renderHumor(); else __damplowLazy('charm').then(()=>{ if(currentView==='charm' && typeof renderHumor==='function') renderHumor(); }).catch(()=>{}); }
+  if(v==='money') renderMoney();
+  if(v==='assets'){ if(typeof azRender==='function') azRender(); else __damplowLazy('assets').then(()=>{ if(currentView==='assets' && typeof azRender==='function') azRender(); }).catch(()=>{}); }
+  { const g=$('navGear'); if(g) g.classList.toggle('on', v==='settings'); const dn=$('navData'); if(dn) dn.classList.toggle('on', v==='assets'); }
+  document.body.classList.toggle('study-mode', v==='study');
+  document.body.classList.toggle('home-mode', v==='home');
+  /* v5.13 (Shoma): BGM/SE only while watching the world */
+  window.__hvWorldVisible = (v==='home');
+  if (window.HVBGM && window.HVBGM.setWorldVisible) window.HVBGM.setWorldVisible(v==='home');
+  if (window.HVSE && window.HVSE.setWorldVisible) window.HVSE.setWorldVisible(v==='home');
+  if(v!=='entry') document.body.classList.remove('entryedit-mode');
+  if(v==='study') philaboBoot();
+  if(v==='memolist') renderMemoList();
+  if(v==='search'){ renderSearch(); setTimeout(()=>{ try{$('searchinput').focus();}catch(e){} }, 60); }
+  if(scrollWanted[v]){ scrollWanted[v]=false; const y=scrollSave[v]||0; window.scrollTo(0,y); requestAnimationFrame(()=>window.scrollTo(0,y)); setTimeout(()=>window.scrollTo(0,y), 80); }
+  else window.scrollTo(0,0);
+}
+

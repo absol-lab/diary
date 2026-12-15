@@ -72,11 +72,25 @@ function scheduleSync(){
 }
 function redirectUri(){ return location.origin + location.pathname; }
 
-function connectDrive(){
+let __gsiPromise=null;
+function loadGSI(){
+  if(window.google && google.accounts && google.accounts.oauth2) return Promise.resolve(true);
+  if(__gsiPromise) return __gsiPromise;
+  __gsiPromise=new Promise(resolve=>{
+    const sc=document.createElement('script');
+    sc.src='https://accounts.google.com/gsi/client'; sc.async=true;
+    sc.onload=()=>resolve(!!(window.google&&google.accounts&&google.accounts.oauth2));
+    sc.onerror=()=>{ __gsiPromise=null; resolve(false); };
+    document.head.appendChild(sc);
+  });
+  return __gsiPromise;
+}
+
+async function connectDrive(){
   const cid=getClientId();
   if(!cid){ sheetInfo('Drive接続', '先に OAuth クライアントID を入力してください。'); return; }
   storeSet(LS_CID, cid);
-  if(!(window.google && google.accounts && google.accounts.oauth2)){
+  if(!(await loadGSI())){
     sheetInfo('Drive接続', 'Googleのライブラリを読み込めませんでした。通信環境を確認して、もう一度お試しください。'); return;
   }
   try{
@@ -150,9 +164,9 @@ function checkAuthRedirect(){
   }
   return handled;
 }
-function trySilentRefresh(){
+async function trySilentRefresh(){
   const cid=getClientId(); if(!cid) return;
-  if(!(window.google && google.accounts && google.accounts.oauth2)) return;
+  if(!(await loadGSI())) return;
   try{
     const tc=google.accounts.oauth2.initTokenClient({
       client_id: cid,
