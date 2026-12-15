@@ -1478,7 +1478,26 @@ var GZ_BEAM={fin:16.2,hold:18.8,fire:20.0,blast:20.32,end:22.3,dur:23.2};
    breath, holds it through the snap-back, then lowers
    his head to compress and fire from inside the mouth. */
 var GZ_HEAD_SCALE=0.72;
-var GZ_HEAD_PIVOT=[0.84,0,1.72];
+/* v5.96 (Shoma 14:47): the head grew out of the front/side
+   of the chest -- its pivot sat forward of the chest top
+   (x 0.84) and below it (z 1.72 vs chest top ~1.81), so
+   the skull emerged horizontally instead of sitting on
+   the body. The pivot now sits back over the chest top
+   and above it (x 0.50, z 1.88): skull back x~0.44,
+   snout x~0.98, crown z~2.15, centred on y=0. The beam
+   origin passes through this same transform, so the
+   mouth, glow and shaft move with the head. */
+var GZ_HEAD_SRC_PIVOT=[0.84,0,1.72]; /* authored coords */
+var GZ_HEAD_PIVOT=[0.50,0,1.88];     /* seated on the body */
+/* v5.96 (Shoma 14:48): the face read flattened/crushed.
+   Height stays at the small Minus One scale, but the
+   head is stretched front-to-back (depth x1.22) and
+   widened side-to-side (x1.28) inside the same rigid
+   transform, so brow, cheek, jaw and snout gain real
+   volume instead of reading as a flat profile slab.
+   Skull length ~0.54 -> ~0.66, half-width ~0.137 ->
+   ~0.175; crown height is unchanged. */
+var GZ_HEAD_DEPTH=1.22,GZ_HEAD_WIDTH=1.28;
 function gzHeadPose(){
  var angle=0,lift=0,breath=0;
  if(gz.act==="beam"){
@@ -1510,11 +1529,11 @@ function gzHeadPose(){
 }
 function gzHeadPoint(p,pose){
  pose=pose||gzHeadPose();
- var dx=(p[0]-GZ_HEAD_PIVOT[0])*GZ_HEAD_SCALE;
- var dz=(p[2]-GZ_HEAD_PIVOT[2])*GZ_HEAD_SCALE;
+ var dx=(p[0]-GZ_HEAD_SRC_PIVOT[0])*GZ_HEAD_SCALE*GZ_HEAD_DEPTH;
+ var dz=(p[2]-GZ_HEAD_SRC_PIVOT[2])*GZ_HEAD_SCALE;
  var ca=Math.cos(pose.angle),sa=Math.sin(pose.angle);
  return [GZ_HEAD_PIVOT[0]+dx*ca-dz*sa,
-         p[1]*GZ_HEAD_SCALE,
+         p[1]*GZ_HEAD_SCALE*GZ_HEAD_WIDTH,
          GZ_HEAD_PIVOT[2]+pose.lift+dx*sa+dz*ca];
 }
 function gzJawDrop(){
@@ -2466,12 +2485,14 @@ function gzDrawBody(){
     a heavy overhanging brow shelf, angular skull, short
     blunt snout with flared nostrils, no visible ears,
     irregular conical teeth, keloid-burnt skin. */
- /* v5.93: the neck stays thick at the chest but tapers
-    to the smaller head; its top follows the inhale lift. */
- seg([0.50,0,1.50+headPose.breath*0.03],
-     [0.82,0,1.72+headPose.lift],0.43,0.25,BODY);
- seg([0.56,0,1.64+headPose.breath*0.04],
-     [0.84,0,1.79+headPose.lift],0.35,0.21,BODY);
+ /* v5.96 (Shoma 14:47): short, thick, near-vertical neck
+    rising from the top of the chest to the head seated
+    above it -- not a diagonal strut out of the chest
+    front. Its top follows the inhale lift. */
+ seg([0.34,0,1.46+headPose.breath*0.03],
+     [0.50,0,1.88+headPose.lift],0.48,0.27,BODY);
+ seg([0.40,0,1.62+headPose.breath*0.04],
+     [0.52,0,1.95+headPose.lift],0.38,0.22,BODY);
  /* the jaw opens as he throws his head up and inhales,
     wider still for compression and the shot, then closes
     again in recovery (shared with the beam origin) */
@@ -2497,6 +2518,13 @@ function gzDrawBody(){
      back from the jaw instead */
   hseg([0.92,0.22*side,1.80],[0.74,0.34*side,1.90],0.060,0.010,DARK);
   hseg([0.96,0.23*side,1.70],[0.80,0.33*side,1.74],0.048,0.008,DARK);
+  /* v5.96: cheekbone ridge, temple plane and snout side
+     wall as separate masses at different depths, so the
+     face catches light in layers (brow / cheek / jaw)
+     instead of one flat side. */
+  hseg([1.34,0.24*side,1.86],[0.98,0.27*side,1.76],0.070,0.055,shade(BODY,1.16));
+  hseg([1.18,0.22*side,2.02],[0.90,0.25*side,1.94],0.062,0.048,DARK);
+  hseg([1.50,0.15*side,1.84],[1.28,0.22*side,1.74],0.058,0.046,shade(BODY,0.86));
   /* flared nostril on top of the snout, dark pit */
   hseg([1.46,0.09*side,1.93],[1.56,0.11*side,1.95],0.052,0.036,"#26231d");
  });
@@ -2555,8 +2583,11 @@ function gzDrawBody(){
     tail row sits higher and larger now that the tail itself
     is slimmer, so every plate stands clear of the tail
     instead of being buried in it (Shoma 12:50). */
- var finLine=[[0.62,1.70,0.18],[0.28,1.76,0.34],[-0.08,1.56,0.52],
-   [-0.44,1.30,0.62],[-0.84,1.02,0.54],[-1.24,0.86,0.46],
+ /* v5.96: the front of the row starts behind the head,
+    on the neck/back centreline, so no fin grows through
+    the relocated skull. */
+ var finLine=[[0.30,1.86,0.15],[0.02,1.80,0.32],[-0.28,1.56,0.50],
+   [-0.52,1.30,0.62],[-0.84,1.02,0.54],[-1.24,0.86,0.46],
    [-1.64,0.70,0.38],[-2.04,0.62,0.34],[-2.42,0.52,0.28],
    [-2.82,0.40,0.20],[-3.22,0.32,0.15],[-3.62,0.24,0.11],
    [-4.00,0.16,0.08]];
