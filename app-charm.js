@@ -3813,7 +3813,7 @@ function actressLockPlay(buf, rate, gainV, delay){
   if(!buf) return;
   const ac = actressLockACtx();
   const s = ac.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate || 1;
-  const g = ac.createGain(); g.gain.value = gainV || 1;
+  const g = ac.createGain(); g.gain.value = (gainV || 1) * ((typeof soundOn !== 'undefined' && !soundOn)? 0: (typeof soundVol !== 'undefined'? soundVol: 1));
   s.connect(g); g.connect(ac.destination);
   s.start(ac.currentTime + (delay || 0));
 }
@@ -3824,8 +3824,8 @@ function actressLockBeep(freq, dur, delay){
     actressLockLoadSounds();
     if(!actressLockBufs) return;
     const clicks = ['click1','click2','click3','click4'];
-    actressLockPlay(actressLockBufs[clicks[Math.floor(Math.random() * 4)]], 0.96 + Math.random() * 0.08, 0.32, delay);
-    actressLockPlay(actressLockBufs.beep, (freq || 1047) / 1047, 0.85, (delay || 0) + 0.012);
+    actressLockPlay(actressLockBufs[clicks[Math.floor(Math.random() * 4)]], 0.96 + Math.random() * 0.08, 0.14, delay);
+    actressLockPlay(actressLockBufs.beep, (freq || 1047) / 1047, 1.7, (delay || 0) + 0.012);
   }catch(e){}
 }
 
@@ -3869,7 +3869,8 @@ function actressLockHTML(){
   } else {
     const lcd = actressLockPin? '●'.repeat(actressLockPin.length): '0.';
     let pad = '<style>'
-      + '.fxcase{max-width:272px;margin:0 auto;background:linear-gradient(160deg,#d6d0ba,#b8b198 55%,#a39c82);border-radius:16px;padding:9px 9px 13px;box-shadow:0 14px 34px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.65),inset 0 -3px 6px rgba(60,55,35,.45);position:relative}'
+      + '.fxwrap{perspective:900px;padding:6px 0 18px}'
+      + '.fxcase{max-width:272px;margin:0 auto;transform:rotateX(7deg);transform-origin:50% 100%;background:linear-gradient(160deg,#d6d0ba,#b8b198 55%,#a39c82);border-radius:16px;padding:9px 9px 13px;box-shadow:0 3px 0 #8f8870,0 7px 0 #7c7660,0 11px 0 #6a6450,0 26px 38px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.7),inset 0 -3px 6px rgba(60,55,35,.45);position:relative}'
       + '.fxcase:before{content:"";position:absolute;inset:0;border-radius:16px;pointer-events:none;opacity:.5;background:radial-gradient(120px 60px at 18% 8%,rgba(90,80,50,.20),transparent 70%),radial-gradient(90px 50px at 85% 92%,rgba(70,60,35,.25),transparent 70%),repeating-linear-gradient(0deg,rgba(0,0,0,.025) 0 1px,transparent 1px 3px)}'
       + '.fxhead{background:linear-gradient(180deg,#22262a,#101315);border-radius:10px;padding:11px 11px 8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -2px 5px rgba(0,0,0,.7)}'
       + '.fxlcd{position:relative;background:linear-gradient(180deg,#0b1719,#04090b 70%);border:2px solid #2c3438;border-radius:6px;padding:10px 12px;text-align:right;font-family:ui-monospace,Menlo,monospace;font-size:25px;letter-spacing:5px;color:#3fe6cc;text-shadow:0 0 9px rgba(63,230,204,.85),0 0 2px rgba(63,230,204,.9);min-height:32px;overflow:hidden}'
@@ -3878,13 +3879,13 @@ function actressLockHTML(){
       + '.fxplate{background:linear-gradient(180deg,#26292d,#17191c);border-radius:10px;padding:11px 9px 11px;margin-top:8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 -2px 6px rgba(0,0,0,.75)}'
       + '.fxfnlab{color:#e6e2d4;font-size:10px;text-align:center;margin-bottom:2px;letter-spacing:.4px}'
       + '.fxkey{border:none;cursor:pointer;-webkit-touch-callout:none;user-select:none;transition:transform .03s}'
-      + '.fxkey:active{transform:translateY(2px)}'
+      + '.fxkey:active{transform:translateY(3px)}'
       + '.fxfn{height:22px;border-radius:6px;background:linear-gradient(180deg,#55666d,#33424a 60%,#26333a);box-shadow:0 2px 0 #10151a,inset 0 1px 0 rgba(255,255,255,.28)}'
-      + '.fxnum{height:42px;border-radius:11px;background:linear-gradient(180deg,#faf6e8,#e7e1cb 65%,#d5cdb0);color:#1c1c1c;font-size:20px;box-shadow:0 3px 0 #7e7860,inset 0 1px 0 #fff,inset 0 -2px 3px rgba(120,110,80,.35)}'
-      + '.fxred{height:42px;border-radius:11px;background:linear-gradient(180deg,#f04438,#c81e1e 65%,#a31414);color:#fff;font-size:18px;box-shadow:0 3px 0 #5f0d0d,inset 0 1px 0 rgba(255,255,255,.45),inset 0 -2px 3px rgba(0,0,0,.3)}'
-      + '.fxop{height:42px;border-radius:11px;background:linear-gradient(180deg,#55666d,#33424a 65%,#26333a);color:#eef2f2;font-size:19px;box-shadow:0 3px 0 #10151a,inset 0 1px 0 rgba(255,255,255,.28),inset 0 -2px 3px rgba(0,0,0,.4)}'
+      + '.fxnum{height:42px;border-radius:11px;background:linear-gradient(180deg,#faf6e8,#e7e1cb 65%,#d5cdb0);color:#1c1c1c;font-size:20px;box-shadow:0 5px 0 #8a8468,0 7px 4px rgba(0,0,0,.45),inset 0 1px 0 #fff,inset 0 -3px 4px rgba(120,110,80,.4)}'
+      + '.fxred{height:42px;border-radius:11px;background:linear-gradient(180deg,#f04438,#c81e1e 65%,#a31414);color:#fff;font-size:18px;box-shadow:0 5px 0 #6e1212,0 7px 4px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.45),inset 0 -3px 4px rgba(0,0,0,.35)}'
+      + '.fxop{height:42px;border-radius:11px;background:linear-gradient(180deg,#55666d,#33424a 65%,#26333a);color:#eef2f2;font-size:19px;box-shadow:0 5px 0 #141c22,0 7px 4px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.28),inset 0 -3px 4px rgba(0,0,0,.45)}'
       + '</style>';
-    pad += '<div class="fxcase"><div class="fxhead">';
+    pad += '<div class="fxwrap"><div class="fxcase"><div class="fxhead">';
     pad += '<div class="fxlcd">' + lcd + '</div>';
     pad += '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:7px"><span style="width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#d8ffb0,#7ac74f 60%,#4a7d2e);box-shadow:0 0 8px rgba(140,220,90,.9);display:inline-block"></span><span style="color:#d8d8d8;font-size:12px;letter-spacing:1px">CASIO <i>fx-10</i> <span style="font-size:8px;letter-spacing:1.5px;color:#9aa0a4">SCIENTIFIC CALCULATOR</span></span></div>';
     pad += '</div><div class="fxplate">';
@@ -3903,7 +3904,7 @@ function actressLockHTML(){
         ? 'actressLockBeep(1047,0.07)' : 'actressLockKey(\'' + k + '\')';
       pad += '<button onclick="' + act + '" class="fxkey ' + cls + '">' + label + '</button>';
     });
-    pad += '</div></div></div>';
+    pad += '</div></div></div></div>';
     body = pad
       + (mode !== 'open'? '<div style="margin-top:12px;font-size:13px;color:var(--muted)">入力したら = を押してね</div>': '');
   }
