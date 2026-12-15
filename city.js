@@ -3235,6 +3235,92 @@ function gzTremorEnv(){
  if(ph<=GZ_BEAM.tail)return 0.18;
  return 0.18*(1-smooth01((ph-GZ_BEAM.tail)/(GZ_BEAM.dur-GZ_BEAM.tail)));
 }
+
+/* v6.43 (Shoma 2026-12-15 21:33): every attack from
+   Godzilla -1.0 / -0.0, not just the beam and the tail.
+   Bite (head down, jaws snap, cars and train cars are
+   thrown), claw (one arm rakes across), body ram (a
+   lunging step with the whole mass), stomp (one foot
+   raised and slammed), roar (the shock of it), tail
+   sweep and the trampling walk he already had. The
+   beam stays the trump card: it burns him too, so it
+   keeps a long cooldown and the close attacks carry
+   the fight. One envelope function drives head pose,
+   jaw, arms, legs and bob so motion and destruction
+   land on the same instant. */
+function gzAtkEnv(){
+ var e={bite:0,biteOpen:0,claw:0,clawRaise:0,clawSide:gz.atkSide||1,
+  ram:0,stomp:0,stompLift:0,stompSide:gz.atkSide||1,bob:0};
+ var ph=gz.actPhase||0;
+ if(gz.act==="bite"){
+  /* wind up head high and jaws wide, strike down,
+     snap shut on the target, shake, recover */
+  if(ph<0.55){var k=smooth01(ph/0.55);e.bite=-0.45*k;e.biteOpen=k;}
+  else if(ph<0.82){var k2=smooth01((ph-0.55)/0.27);
+   e.bite=-0.45+1.45*k2;e.biteOpen=1-k2;}
+  else if(ph<1.30){e.bite=1+0.06*Math.sin((ph-0.82)*26);
+   e.biteOpen=0.12;}
+  else{var k3=smooth01((ph-1.30)/0.40);e.bite=1-k3;e.biteOpen=0.3*k3;}
+ }else if(gz.act==="claw"){
+  if(ph<0.50){var k=smooth01(ph/0.50);e.clawRaise=k;e.claw=-0.35*k;}
+  else if(ph<0.85){var k2=smooth01((ph-0.50)/0.35);
+   e.clawRaise=1-k2;e.claw=-0.35+1.35*k2;}
+  else{var k3=smooth01((ph-0.85)/0.55);e.claw=1-k3;}
+ }else if(gz.act==="ram"){
+  if(ph<0.45){var k=smooth01(ph/0.45);e.ram=-0.4*k;}
+  else if(ph<0.90){var k2=smooth01((ph-0.45)/0.45);e.ram=-0.4+1.4*k2;}
+  else{var k3=smooth01((ph-0.90)/0.60);e.ram=1-k3;}
+  e.bob=-0.05*Math.max(0,e.ram);
+ }else if(gz.act==="stomp"){
+  if(ph<0.60){var k=smooth01(ph/0.60);e.stompLift=k;e.stomp=-0.3*k;}
+  else if(ph<0.85){var k2=smooth01((ph-0.60)/0.25);
+   e.stompLift=1-k2;e.stomp=-0.3+1.3*k2;}
+  else{var k3=smooth01((ph-0.85)/0.75);e.stomp=1-k3;}
+  e.bob=-0.06*Math.max(0,e.stomp);
+ }
+ return e;
+}
+/* destruction at an attack point: buildings through the
+   same hit system as body/tail contact, vehicles thrown
+   or crushed, one crash from the real samples */
+function gzAtkHit(x,y,radius,dx,dy,opts){
+ opts=opts||{};
+ var cx=Math.round(x),cy=Math.round(y),R=Math.ceil(radius),hit=false;
+ for(var yy=cy-R;yy<=cy+R;yy++)for(var xx=cx-R;xx<=cx+R;xx++){
+  var a=tile(xx,yy);if(!a||!a.b)continue;
+  if(Math.hypot(xx+0.5-x,yy+0.5-y)>radius)continue;
+  if(opts.weakOnly&&(a.b.level||1)>2)continue;
+  if(gzAddHit(xx,yy,a,dx,dy,{source:opts.source||"body",
+     power:opts.power==null?0.85:opts.power,
+     crush:!!opts.crush}))hit=true;
+ }
+ if(opts.crush)gzCrushAt(x,y,radius*0.8);
+ if(opts.throwVeh){
+  /* origin behind the target so vehicles fly forward,
+     the way a bitten train car is flung */
+  var ox=x-dx*1.6,oy=y-dy*1.6;
+  cars.forEach(function(car){
+   if(car.state!=="wreck"&&car.blastCd<=0&&
+      Math.hypot(car.x-x,car.y-y)<radius+0.6)
+    vehicleLaunch(car,ox,oy,2.6,false,false);});
+  trainCars.forEach(function(tc){
+   if(tc.x>-90&&tc.state!=="wreck"&&tc.blastCd<=0&&
+      Math.hypot(tc.x-x,tc.y-y)<radius+0.8){
+    vehicleLaunch(tc,ox,oy,2.4,false,true);trainSpeed*=0.3;}});
+ }else if(opts.shockVeh){
+  vehicleShock(x,y,radius+1.2,opts.shockVeh,"godzilla");
+ }
+ if(hit||opts.alwaysSnd){
+  gz.shake=Math.min(2.1,gz.shake+(opts.shake||0.8)*gzScreenVol(x,y));
+  gzPlayBuf(gzAudio.crashBuf,(opts.vol||0.95)*gzScreenVol(x,y),
+   (opts.rate||0.9)+rnd()*0.14);
+ }
+ return hit;
+}
+function gzAtkFront(dist,side){
+ return [gz.x+gz.hx*dist+(-gz.hy)*(side||0),
+         gz.y+gz.hy*dist+(gz.hx)*(side||0)];
+}
 function gzHeadPose(){
  var angle=0,lift=0,breath=0,lean=0,yaw=0,slam=0;
  /* v6.07 (Shoma 17:56): the neck must shake as he walks --
@@ -3322,6 +3408,24 @@ function gzHeadPose(){
    slam=1-k4; /* arms come back up to the thrust */
   }
  }
+ /* v6.43: close-attack postures. The head/neck/chest
+    one-piece transform rides angle/lift/lean/yaw, so
+    lunging the head down for a bite cannot tear the
+    neck or chest open. */
+ var atk=gzAtkEnv();
+ if(atk.bite){angle-=0.62*Math.max(0,atk.bite)
+   +0.18*Math.min(0,atk.bite);
+  lift-=0.17*Math.max(0,atk.bite)-0.05*Math.min(0,atk.bite);
+  lean-=0.55*Math.max(0,atk.bite)+0.15*Math.min(0,atk.bite);}
+ if(atk.ram){lean-=0.70*Math.max(0,atk.ram)
+   +0.20*Math.min(0,atk.ram);
+  angle-=0.22*Math.max(0,atk.ram);lift-=0.05*Math.max(0,atk.ram);}
+ if(atk.claw||atk.clawRaise){lean-=0.28*Math.max(0,atk.claw);
+  yaw+=(atk.clawSide||1)*0.20*Math.max(0,atk.claw)
+   -(atk.clawSide||1)*0.10*atk.clawRaise;
+  angle-=0.14*Math.max(0,atk.claw);}
+ if(atk.stomp){lean-=0.20*Math.max(0,atk.stomp);
+  angle-=0.16*Math.max(0,atk.stomp);}
  var it=gz.idleT||0,alive=1-(gz.fall||0);
  var idleBreath=(0.5+0.5*Math.sin(it*0.85+Math.sin(it*0.13)*1.7))*alive;
  if(alive>0){
@@ -3376,6 +3480,10 @@ function gzJawDrop(){
     roar widest ~33. Mouth interior, fangs and tongue
     show in all three. */
  var roarJaw=0.26+0.36*gzRoarEnv(); /* roar: widest of all */
+ if(gz.act==="bite"){
+  var be=gzAtkEnv();
+  return Math.max(roarJaw,0.20+0.62*be.biteOpen);
+ }
  if(gz.act!=="beam")return roarJaw;
  var ph=gz.actPhase;
  var beamJaw;
@@ -3428,20 +3536,46 @@ function gzActUpdate(dt){
  if(gz.act==="none"){
   gz.actT-=dt;
   var fdist=foe?Math.hypot(foe.x-gz.x,foe.y-gz.y):1e9;
+  gz.beamCd=Math.max(0,(gz.beamCd||0)-dt);
   if(gz.actT<=0&&gz.x>4&&gz.x<W-4&&gz.y>4&&gz.y<H-4&&
      (!foe||fdist<16)){
-   /* v6.42 (Shoma 21:30): the tail sweep had vanished.
-      Cause: acts strictly alternated beam/tail, but a
-      beam cycle is ~23s plus a 14-24s rest, so a tail
-      sweep came once a minute at best -- and the test
-      beam button kept restarting the beam half. Now
-      beam, tail, tail, and a shorter rest after firing. */
-   var nextAct=foe?(fdist<6.8?"tail":"beam")
-             :((gz.actCount=(gz.actCount||0)+1)%3===1?"beam":"tail");
+   /* v6.43 (Shoma 21:33): all of his attacks. Close
+      work -- bite, claw, tail, ram, stomp, roar --
+      carries the fight; the beam is the trump card
+      on a long cooldown because it burns him too.
+      Against a foe in reach he bites, claws, rams and
+      stomps; at range the beam answers if it is ready,
+      otherwise he closes in roaring. */
+   var pool=["bite","claw","tail","ram","stomp","claw",
+             "bite","roar","tail","ram"];
+   var nextAct;
+   if(foe&&fdist>=9)
+    nextAct=gz.beamCd<=0?"beam":"roar";
+   else if(!foe&&gz.beamCd<=0&&(gz.actCount||0)%9===4)
+    nextAct="beam";
+   else{
+    nextAct=pool[(gz.actCount=(gz.actCount||0)+1)%pool.length];
+    if(foe&&nextAct==="roar"&&fdist<7)nextAct="bite";
+   }
    if(nextAct==="beam")gzStartBeam();
    else{
-    gz.act="tail";gz.actPhase=0;gz.tailHitDone=false;
-    gz.actDur=1.5;
+    gz.act=nextAct;gz.actPhase=0;gz.atkHitDone=false;
+    gz.tailHitDone=false;
+    gz.atkSide=(gz.atkSide||1)*-1;
+    gz.actDur={tail:1.5,bite:1.7,claw:1.4,ram:1.5,
+               stomp:1.6,roar:3.1}[nextAct]||1.5;
+    msg={bite:"ゴジラの噛みつき",claw:"ゴジラの爪",
+         tail:"ゴジラの尻尾なぎ払い",ram:"ゴジラの体当たり",
+         stomp:"ゴジラの踏み潰し",roar:"ゴジラの咆哮"}[nextAct];
+    updateStatus();
+    if(nextAct==="roar"){
+     gz.roarT=0;
+     if(gzAudio.roar){
+      try{gzAudio.roar.currentTime=0;}catch(e){}
+      gzSetVol(gzAudio.roar,gzAudio.roarGain,1.0);
+      var rp=gzAudio.roar.play();if(rp&&rp.catch)rp.catch(function(){});
+     }
+    }
    }
   }
   return;
@@ -3569,14 +3703,78 @@ function gzActUpdate(dt){
     gzPlayBuf(gzAudio.crashBuf,0.95*gzScreenVol(xx,yy),0.9+rnd()*0.14);
    }
   }
+ }else if(gz.act==="bite"){
+  if(gz.actPhase>=0.82&&!gz.atkHitDone){
+   gz.atkHitDone=true;
+   var bp=gzAtkFront(3.6,0);
+   gzAtkHit(bp[0],bp[1],2.3,gz.hx,gz.hy,
+    {source:"bite",power:0.92,crush:true,throwVeh:true,
+     shake:1.0,rate:0.78});
+   gzPlayBuf(gzAudio.stepBuf,0.7*gzScreenVol(bp[0],bp[1]),0.62);
+   kaijuMeleeHit(gz,7.2,18);
+  }
+ }else if(gz.act==="claw"){
+  if(gz.actPhase>=0.72&&!gz.atkHitDone){
+   gz.atkHitDone=true;
+   var cp=gzAtkFront(3.0,(gz.atkSide||1)*1.7);
+   var cdx=gz.hx*0.5+(-gz.hy)*(-(gz.atkSide||1)),
+       cdy=gz.hy*0.5+(gz.hx)*(-(gz.atkSide||1));
+   gzAtkHit(cp[0],cp[1],2.5,cdx,cdy,
+    {source:"claw",power:0.88,throwVeh:true,shake:0.85,rate:1.15});
+   if(gzAudio.finBuf)
+    gzPlayBuf(gzAudio.finBuf,0.8*gzScreenVol(cp[0],cp[1]),1.35);
+   kaijuMeleeHit(gz,6.8,13);
+  }
+ }else if(gz.act==="ram"){
+  /* the lunge itself: the whole mass steps into it */
+  if(gz.actPhase>0.45&&gz.actPhase<0.90){
+   var foe2=kaijuFoe(gz);
+   var fd2=foe2?Math.hypot(foe2.x-gz.x,foe2.y-gz.y):99;
+   if(fd2>4.6){gz.x+=gz.hx*dt*3.4;gz.y+=gz.hy*dt*3.4;
+    gz.phase+=dt*2.2;}
+  }
+  if(gz.actPhase>=0.82&&!gz.atkHitDone){
+   gz.atkHitDone=true;
+   var rp2=gzAtkFront(3.1,0);
+   gzAtkHit(rp2[0],rp2[1],3.0,gz.hx,gz.hy,
+    {source:"ram",power:1,crush:true,throwVeh:true,
+     shake:1.25,rate:0.66,vol:1.0});
+   gzPlayBuf(gzAudio.stepBuf,1.0*gzScreenVol(rp2[0],rp2[1]),0.58);
+   kaijuMeleeHit(gz,7.0,16);
+  }
+ }else if(gz.act==="stomp"){
+  if(gz.actPhase>=0.85&&!gz.atkHitDone){
+   gz.atkHitDone=true;
+   var sp=gzAtkFront(1.5,(gz.atkSide||1)*1.35);
+   vehicleCrush(sp[0],sp[1],2.0,"godzilla");
+   gzAtkHit(sp[0],sp[1],2.4,gz.hx,gz.hy,
+    {source:"stomp",power:1,crush:true,shake:1.35,
+     rate:0.60,vol:1.0,alwaysSnd:true});
+   gzPlayBuf(gzAudio.stepBuf,1.0*gzScreenVol(sp[0],sp[1]),0.55);
+   gzPrints.push({x:sp[0],y:sp[1],
+    ang:Math.atan2(gz.hy,gz.hx),life:0,kind:"godzilla",
+    side:gz.atkSide||1});
+   kaijuMeleeHit(gz,5.6,10);
+  }
+ }else if(gz.act==="roar"){
+  if(gz.actPhase>=0.65&&!gz.atkHitDone){
+   gz.atkHitDone=true;
+   /* the shock of it: glass and weak buildings near
+      him give way, cars are thrown and panic */
+   gzAtkHit(gz.x,gz.y,6.2,gz.hx,gz.hy,
+    {source:"roar",power:0.55,weakOnly:true,
+     shockVeh:1.7,shake:0.9,rate:0.7,alwaysSnd:true});
+   kaijuMeleeHit(gz,7.5,4);
+  }
  }
  if(gz.actPhase>=gz.actDur){
   var wasBeam=gz.act==="beam";
   gz.act="none";gz.actPhase=0;gz.charge=0;gz.tailSweep=0;
   gz.compress=0;gz.snapped=false;gz.breathSounded=false;
   /* the shot burns him too: no rapid fire */
-  gz.actT=wasBeam?(kaijuFoe(gz)?6+rnd()*4:8+rnd()*6)
-                 :(kaijuFoe(gz)?2.5+rnd()*2:6+rnd()*5);
+  if(wasBeam)gz.beamCd=26+rnd()*14; /* trump card, not a hose */
+  gz.actT=wasBeam?(kaijuFoe(gz)?3+rnd()*2:5+rnd()*3)
+                 :(kaijuFoe(gz)?1.6+rnd()*1.6:3.5+rnd()*3);
  }
 }
 /* v5.94: colour along the cooling timeline. Stops are
@@ -4182,7 +4380,9 @@ function gzDrawBody(beamFn){
      sideS=[ps[0]-base[0],ps[1]-base[1]],
      upS=[0,-TW()*0.98];
  var pose0=gzHeadPose();
- var bob=-0.04*Math.pow(Math.abs(Math.sin(gz.phase)),3)*gz.swayAmp
+ var atkE=gzAtkEnv(); /* once per draw, not per vertex */
+ var bob=(atkE.bob||0)
+        -0.04*Math.pow(Math.abs(Math.sin(gz.phase)),3)*gz.swayAmp
         -(gz.compress||0)*0.035+pose0.lift*0.45
         +(0.004*(pose0.idleBreath||0)-0.002)*(1-(gz.fall||0));
  /* v6.23: the gachan lands in the body -- a short dip
@@ -4200,8 +4400,16 @@ function gzDrawBody(beamFn){
     (0.57), so the drawn front ratio was 0.57 of the
     model's own. Width is corrected back, strongest
     through chest/shoulders/arms (x1.55) and easing to
-    x1.12 at the feet so he still stands in the town. */
- function gzWidthK(z){return 1.12+0.43*smooth01((z-0.90)/1.10);}
+    x1.12 at the feet so he still stands in the town.
+    v6.43 (Shoma 21:34): a little too wide now. Eased
+    back to x1.42 at the chest/shoulders and x1.10 at
+    the feet -- still un-squashed, no longer spread. */
+ /* v6.43 (Shoma 21:38): on the phone v6.42's width was
+    right, so the amount stays (feet 1.12, upper 1.55).
+    The ramp now finishes below the chest, so chest and
+    belly plates widen uniformly instead of shearing
+    diagonally (21:36 "chest is bad too"). */
+ function gzWidthK(z){return 1.12+0.43*smooth01((z-0.45)/0.80);}
  function P(p){
   var px=(p[0]-gzLeanShift(pose0.lean,p[2]))*GZ_SIZE,
       pz=p[2]*GZ_SIZE;
@@ -4402,9 +4610,9 @@ function gzDrawBody(beamFn){
        tore the chest away from neck and arms -- white
        triangular holes. A chest-out arch needs a third
        of that on this body. */
-    x+=chestEnv*cw*(0.070*fw+0.010-0.018*bw2);
-    z+=chestEnv*cw*(0.030*fw+0.008);
-    y*=1+chestEnv*cw*(0.020+0.030*fw);
+    x+=chestEnv*cw*(0.035*fw+0.005-0.009*bw2);
+    z+=chestEnv*cw*(0.015*fw+0.004);
+    y*=1+chestEnv*cw*(0.008+0.010*fw);
     var ib=(headPose.idleBreath||0)*(1-chestEnv);
     x+=ib*cw*0.018*fw;z+=ib*cw*0.007*fw;
     y*=1+ib*cw*0.008;
@@ -4417,7 +4625,17 @@ function gzDrawBody(beamFn){
        no wedge can open in arch, hunch, roar or side aim.
        The old part-way neck pitch (0.62) is what left the
        head floating off the shoulders in his photo. */
-    var uw=smooth01((z-1.30)/0.55);
+    /* v6.43 (Shoma 21:34): the neck read thin. Thicken
+       the trunk's neck band front-to-back and across,
+       fading out at the chest and at the head junction
+       so neither seam moves. */
+    var neckw=smooth01((z-1.62)/0.28)
+     *(1-smooth01((z-2.18)/0.22));
+    if(neckw>0){
+     x+=neckw*(0.055*fw-0.045*bw2);
+     y*=1+0.14*neckw;
+    }
+    var uw=smooth01((z-1.48)/0.42);
     if(uw>0){
      var upa=headPose.angle*uw,
          uca=Math.cos(upa),usa=Math.sin(upa);
@@ -4437,6 +4655,15 @@ function gzDrawBody(beamFn){
     x+=legSwing*lw
      +0.10*Math.max(0,Math.cos(lp))*Math.sin(Math.PI*lw);
     z+=legLift*Math.pow(lw,1.5);
+    /* v6.43: stomp raises one foot high then slams it;
+       the ram drives both legs in a lunging stride.
+       Smooth hip weights, so the hip cannot tear. */
+    var _ae=atkE;
+    if(_ae.stompLift&&side===_ae.stompSide){
+     z+=0.62*_ae.stompLift*Math.pow(lw,1.3);
+     x+=0.34*_ae.stompLift*lw;
+    }
+    if(_ae.ram)x+=0.30*Math.max(0,_ae.ram)*lw*(side>0?1:-0.55);
    }else if(gi===2||gi===4){ /* forearms */
     /* v6.23 (Shoma 19:43): the hands were dangling.
        Godzilla thrusts his arms forward with the elbows
@@ -4472,8 +4699,8 @@ function gzDrawBody(beamFn){
     x+=(armSwing*gz.swayAmp*(1-Math.min(1,slamE))
      +0.014*Math.sin((gz.idleT||0)*0.85-0.9+side*0.6)*(1-(gz.fall||0))
      -0.16*roarE-0.14*leanE-0.10*slamE)*aw;
-    y+=side*(0.18*roarE+0.08*slamE)*aw; /* v6.42: roar arm was a stick */
-    z+=(0.22*roarE+0.06*leanE+0.12*inh-0.12*slamE
+    y+=side*(0.10*roarE+0.08*slamE)*aw; /* v6.43: calmer raise */
+    z+=(0.13*roarE+0.06*leanE+0.12*inh-0.12*slamE
      +0.014*Math.sin((gz.idleT||0)*0.85-1.3+side*0.6)*(1-(gz.fall||0)))*aw;
     /* v6.33: chest-out opens the shoulder girdle --
        the shoulders roll back, out and a little down
@@ -4482,8 +4709,23 @@ function gzDrawBody(beamFn){
     var chestEnv2=Math.max(breath,inh);
     var shw=smooth01((z-1.65)/0.25); /* v6.39 B shoulders */
     x-=0.070*chestEnv2*shw;
-    y+=side*0.050*chestEnv2*shw;
+    y+=side*0.015*chestEnv2*shw;
     z-=0.025*chestEnv2*shw;
+    /* v6.43: the claw rake -- one arm rises, then sweeps
+       down and across the body. Weighted by the same
+       forearm falloff, shoulder rides the one-piece
+       upper transform below, so nothing tears. */
+    var _ce=atkE;
+    if(side===_ce.clawSide&&(_ce.claw||_ce.clawRaise)){
+     var cw2=aw;
+     z+=(0.52*_ce.clawRaise-0.34*Math.max(0,_ce.claw))*cw2;
+     x+=(0.30*_ce.clawRaise+0.38*Math.max(0,_ce.claw))*cw2;
+     y+=side*(0.20*_ce.clawRaise-0.62*Math.max(0,_ce.claw))*cw2;
+    }
+    if(_ce.bite){ /* arms brace as the head lunges down */
+     x+=0.10*Math.max(0,_ce.bite)*aw;
+     z-=0.08*Math.max(0,_ce.bite)*aw;
+    }
    }else{ /* tail + dorsal rows ride the live spine */
     /* v6.41: blend spine and neck-follow across the
        shoulder instead of switching at x -0.35, which
@@ -4514,7 +4756,7 @@ function gzDrawBody(beamFn){
          surfZ=gzInterp(DORSAL_BASE,x)-Math.abs(y)*0.35,
          h=z-surfZ;
      if(h>0){
-      var hh2=h*(0.96+0.18*st2[0]), /* v6.42: calmer pop */
+      var hh2=h*(0.97+0.10*st2[0]), /* v6.43: calmer still */
           tilt=gzInterp(TAIL_FIN_TILT,x);
       z=surfZ+hh2*Math.cos(tilt);
       x+=hh2*Math.sin(tilt);
@@ -4577,10 +4819,13 @@ function gzDrawBody(beamFn){
    var fst=finStateForStart(bm.finStartF[fi]),lit=fst[1];
    if(lit>0.03){
     var hh=clamp01((bm.cz[fi]-gzInterp(DORSAL_BASE,bm.cx[fi]))/0.55);
-    var k2=Math.min(1,lit*(0.22+0.58*hh));
-    fill="rgb("+Math.round(bm.rgb[fi*3]+(95-bm.rgb[fi*3])*k2)+","
-     +Math.round(bm.rgb[fi*3+1]+(190-bm.rgb[fi*3+1])*k2)+","
-     +Math.round(bm.rgb[fi*3+2]+(255-bm.rgb[fi*3+2])*k2)+")";
+    /* v6.43 (Shoma 21:34): plates read as huge blue
+       shards. The glow now tints the plate instead of
+       replacing it -- dark at the root, blue at the tip. */
+    var k2=Math.min(1,lit*(0.08+0.36*hh));
+    fill="rgb("+Math.round(bm.rgb[fi*3]+(70-bm.rgb[fi*3])*k2)+","
+     +Math.round(bm.rgb[fi*3+1]+(150-bm.rgb[fi*3+1])*k2)+","
+     +Math.round(bm.rgb[fi*3+2]+(230-bm.rgb[fi*3+2])*k2)+")";
    }
   }
   pushFace(GZ_BODY_SCR,GZ_BODY_DEP,GZ_BODY_MESH.f[fi],fill,"",null);
@@ -4653,7 +4898,7 @@ function gzDrawBody(beamFn){
     [[mi,0],[mi+1,0],[mi+1,1],[mi,1]].forEach(function(c){
      var lx=mx[c[0]],ly=my[c[0]]*side,lz=mz[c[0]];
      if(c[1]){ /* lower edge: jaw hinge rotation, inset */
-      ly*=0.92;lz-=0.035;
+      ly*=0.78;lz-=0.05;
       var jx=lx-0.40,jz=lz-2.12;
       lx=0.40+jx*jca+jz*jsa;lz=2.12-jx*jsa+jz*jca;
      }
@@ -4666,8 +4911,8 @@ function gzDrawBody(beamFn){
     var md=0;
     quad.forEach(function(c,ci){
      mf.p[ci*2]=c[0][0];mf.p[ci*2+1]=c[0][1];md+=c[1];});
-    mf.n=4;mf.d=md/4-0.060;mf.tag="head";mf.stroke=null;
-    mf.fill=side>0?"#2e1419":"#281116";
+    mf.n=4;mf.d=md/4-0.10;mf.tag="head";mf.stroke=null;
+    mf.fill=side>0?"#1e0d12":"#190a0f";
     GZ_FACE_LIST[faceCount++]=mf;
    }
   });
@@ -4678,8 +4923,11 @@ function gzDrawBody(beamFn){
       gz.actPhase<GZ_BEAM.hold)||
      (gz.actPhase>=GZ_BEAM.fire-0.45&&
       gz.actPhase<=GZ_BEAM.end))){
-  var glowLocal=[[0.58,-0.04,2.08],[0.68,0,2.10],
-   [0.58,0.04,2.08],[0.60,0,2.03]]; /* v6.39 B mouth */
+  /* v6.43 (Shoma 21:34): the glow quad stuck out of
+     the mouth as a blue triangle on his nose. Smaller,
+     further back and lower, inside the mouth cavity. */
+  var glowLocal=[[0.50,-0.025,2.04],[0.59,0,2.05],
+   [0.50,0.025,2.04],[0.52,0,2.00]];
   var gf=GZ_FACE_POOL[faceCount];
   if(!gf){gf={p:new Float32Array(8),n:0,d:0,fill:"",tag:"",stroke:null};
    GZ_FACE_POOL[faceCount]=gf;}
@@ -4689,7 +4937,7 @@ function gzDrawBody(beamFn){
    gf.p[pi*2]=sp[0];gf.p[pi*2+1]=sp[1];
   });
   gf.n=4;gf.d=gd/4;gf.tag="mouth";gf.stroke=null;
-  gf.fill=gz.actPhase>=GZ_BEAM.fire-0.45?"#eaf7ff":"#7fc4ff";
+  gf.fill=gz.actPhase>=GZ_BEAM.fire-0.45?"rgba(190,230,255,.92)":"rgba(90,170,240,.88)";
   GZ_FACE_LIST[faceCount++]=gf;
  }
  var faces=GZ_FACE_LIST;faces.length=faceCount;
@@ -4756,9 +5004,9 @@ function gzDrawBody(beamFn){
  ctx.fill();
  /* blue aura along the lit dorsal rows */
  finGlowPts.forEach(function(g){
-  var gp=P([g[0],g[1],g[2]]),gr=TW()*(0.14+g[4]*0.38);
+  var gp=P([g[0],g[1],g[2]]),gr=TW()*(0.10+g[4]*0.26);
   var gg=ctx.createRadialGradient(gp[0],gp[1],0,gp[0],gp[1],gr);
-  gg.addColorStop(0,"rgba(120,200,255,"+(0.09*g[3]).toFixed(3)+")");
+  gg.addColorStop(0,"rgba(120,200,255,"+(0.05*g[3]).toFixed(3)+")");
   gg.addColorStop(1,"rgba(60,140,255,0)");
   ctx.fillStyle=gg;ctx.beginPath();ctx.arc(gp[0],gp[1],gr,0,7);ctx.fill();
  });
@@ -4794,9 +5042,9 @@ function gzDrawBody(beamFn){
       gz.actPhase<=GZ_BEAM.end))){
   var eyeSide=(sd[0]*viewer[0]+sd[1]*viewer[1])>=0?1:-1;
   var ep=P(HP([0.63,0.06*eyeSide,2.21])); /* v6.39 B eye */
-  ctx.fillStyle="#bfe6ff";ctx.beginPath();
-  ctx.ellipse(ep[0],ep[1],Math.max(0.9,TW()*0.024),
-              Math.max(0.6,TW()*0.016),-0.35*eyeSide,0,7);
+  ctx.fillStyle="#7fc8f5";ctx.beginPath();
+  ctx.ellipse(ep[0],ep[1],Math.max(0.7,TW()*0.013),
+              Math.max(0.5,TW()*0.008),-0.35*eyeSide,0,7);
   ctx.fill();
  }
  ctx.restore();
