@@ -1670,7 +1670,7 @@ function pathLen(pts){var a=0;for(var i=0;i<pts.length-1;i++)
    the air and land as smoking wrecks. Visual only. */
 function kaijuThreats(){
  var out=[];
- if(typeof gz!=="undefined"&&gz.mode!=="absent"&&gz.mode!=="leave")
+ if(typeof gz!=="undefined"&&(gz.mode==="walk"||gz.mode==="approach"))
   out.push(gz);
  if(typeof KAIJU!=="undefined")KAIJU.forEach(function(k){
   if(k.mode==="walk"||k.mode==="approach")out.push(k);
@@ -2133,6 +2133,7 @@ var gz={kind:"godzilla",name:"ゴジラ",foe:null,anger:0,hp:100,hpMax:100,
  mode:"absent",nextIn:10,roared:false,themeOn:false,bgmStopped:false,
  shake:0,roll:0,swayAmp:0,roarIn:-1,roarPending:false,themeStarted:false,
  themeRetry:0,roaredLeave:false,roarT:-1,
+ omenT:-1,omenStep:0,omenRoute:null,
  actT:9,act:"none",actPhase:0,actDur:0,beamTx:0,beamTy:0,charge:0,tailSweep:0,
  compress:0,snapped:false,hidden:false};
 var GZ_WAY=[[20.5,33.5],[24.5,31.5],[28.5,28.5],[31.5,26.5],
@@ -2403,6 +2404,7 @@ function gzRoarOnce(leave){
  var pr=gzAudio.roar.play();if(pr&&pr.catch)pr.catch(function(){});
 }
 function gzAppearanceAudio(){
+ if(gz.omenT>=0)return; /* v6.26: the omen comes first */
  gzBgmStop(true);
  gz.themeOn=true;gz.themeStarted=false;
  gz.roared=false;gz.roarIn=-1;gz.roarPending=false;
@@ -2420,6 +2422,7 @@ function gzBeamSilence(){
 }
 function gzThemeStart(instant){
  if(document.hidden)return;
+ if(gz.omenT>=0)return; /* v6.26: no Suite during the omen */
  if(gzBeamSilence())return;
  if(!gz.themeOn||!gzAudio.theme)return;
  gzEnsureCtx();
@@ -2464,6 +2467,7 @@ function gzStopAudio(keepState){
  if(!keepState){
   gz.themeOn=false;gz.themeStarted=false;
   gz.roarIn=-1;gz.roarPending=false;gz.roarT=-1;
+  gz.omenT=-1;gz.omenStep=0;gz.omenRoute=null;
  }
  gzBgmStop(false);
 }
@@ -3413,7 +3417,7 @@ function gzFlameTongues(cx,cy,rx,ry,seed,alpha,count){
  }
 }
 function gzDrawFire(){
- var order={disc:0,stem2:1,stem:1,flame:2,ball:3,cap2:4,cap:4,ring:0};
+ var order={omen:0,disc:0,stem2:1,stem:1,flame:2,ball:3,cap2:4,cap:4,ring:0};
  var smokeBlue=(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.fire&&
    gz.actPhase<=GZ_BEAM.end)?0.45:0;
  function rgbOf(age,stops){
@@ -3434,7 +3438,19 @@ function gzDrawFire(){
   if(p.life<0||p.kind==="flash")return;
   var seed=(p.seed==null?((p.x||p.ox||0)*12.3+(p.y||p.oy||0)*7.7)
                         :p.seed*997.3);
-  if(p.kind==="disc"){
+  if(p.kind==="omen"){
+   /* v6.26: dust shaken loose at the town edge by a
+      footstep that is still outside the town */
+   var oAge=p.life/p.max;
+   var oFade=Math.min(1,p.life/0.18)*(1-smooth01((oAge-0.55)/0.45));
+   if(oFade<=0.01)return;
+   var os=gzFirePoint(p.x,p.y,p.z+4+oAge*16*(p.strength||0.5));
+   var orx=TW()*(0.34+0.62*(p.strength||0.5))*(0.72+oAge*0.75);
+   gzSmokeBlob(os[0],os[1],orx,orx*(viewMode==="top"?0.82:0.52),
+    seed,0.30*oFade,"176,158,128",0.8);
+   gzSmokeBlob(os[0]-orx*0.18,os[1]-orx*0.16,orx*0.62,
+    orx*0.40,seed+43,0.24*oFade,"205,190,158",0.8);
+  }else if(p.kind==="disc"){
    var dage=p.life;
    var dr=(0.35+2.65*(1-Math.exp(-dage*1.9)))*TW()*(p.scale||1);
    var ds=gzFirePoint(p.x,p.y,p.z+18+10*smooth01(dage/2));
@@ -3751,9 +3767,14 @@ function gzUpdate(dt){
  }
  if(gz.mode==="absent"){
   gz.nextIn-=dt;
-  if(gz.nextIn<=0)gzSpawnGodzilla();
+  if(gz.nextIn<=0)gzStartOmen(kaijuRoute(true));
   return;
  }
+ if(gz.mode==="omen"){
+  gzOmenUpdate(dt);
+  return;
+ }
+ gzOmenUpdate(dt); /* test-button omen over a present Godzilla */
  gz.anger=Math.max(0,(gz.anger||0)-dt);
  if(gz.anger<=0)gz.foe=null;
  var foe=(gz.mode==="walk"||gz.mode==="approach")?kaijuFoe(gz):null;
@@ -3822,6 +3843,7 @@ function gzUpdate(dt){
   if(gz.x>1&&gz.x<W-1&&gz.y>1&&gz.y<H-1)gz.mode="walk";
  }else if(gz.mode==="walk"&&(gz.x<-3||gz.x>W+3||gz.y<-3||gz.y>H+3)){
   gzTheme(false);gz.roarIn=-1;gz.roarPending=false;gz.mode="leave";
+  gz.omenT=-1;gz.omenStep=0;gz.omenRoute=null;
   gz.act="none";gz.charge=0;gz.compress=0;gz.beamQueued=false;
   gzRoarOnce(true); /* one last roar before he goes */
  }
@@ -4356,35 +4378,114 @@ function kaijuInTown(k){
    and the test button share it, so the button appearance
    is the real one: Suite II starts at once (inside the
    tap, which iOS requires) and the roar lands about
-   7 seconds into the music. */
-function gzSpawnGodzilla(){
- var rt=kaijuRoute(true);
+   7 seconds into the music.
+   v6.26 (Shoma 2026-12-15 20:02): before that music there
+   is an omen. The ordinary BGM cuts out, then four
+   footsteps land outside the town, each one nearer --
+   the real step sample pitched lower the farther away
+   it is, a delayed ground-rumble under it, the screen
+   trembling harder each time, dust shaken loose at the
+   edge he is coming from, and cars near that edge
+   starting to flee. A held breath after the last step,
+   and only then does he appear and the Suite start. */
+var GZ_OMEN_STEPS=[0.15,1.75,3.35,4.95];
+var GZ_OMEN_DUR=6.1;
+function gzOmenPoint(){
+ var rt=gz.omenRoute;
+ if(!rt)return [gz.x,gz.y];
+ return [Math.max(0.5,Math.min(W-0.5,rt.x+rt.hx*6)),
+         Math.max(0.5,Math.min(H-0.5,rt.y+rt.hy*6))];
+}
+function gzOmenStep(i){
+ var strength=[0.16,0.32,0.55,0.90][i]||0.9;
+ var pt=gzOmenPoint();
+ /* distant steps are lower and softer; the last one is
+    nearly a real foot plant */
+ gzPlayBuf(gzAudio.stepBuf,strength,0.52+i*0.06);
+ gzPlayBuf(gzAudio.crashBuf,strength*0.45,0.44+i*0.04,0.18);
+ gz.shake=Math.max(gz.shake,[0.10,0.20,0.36,0.62][i]||0.62);
+ gzFire.push({kind:"omen",x:pt[0],y:pt[1],
+  z:elevAt(pt[0],pt[1]),vx:0,vy:0,vz:0,
+  life:0,max:2.6,seed:rnd(),strength:strength});
+ if(gzFire.length>90)gzFire.splice(0,gzFire.length-90);
+ var radius=4+i*2.5;
+ cars.forEach(function(car){
+  if(car.state!=="drive")return;
+  if(Math.hypot(car.x-pt[0],car.y-pt[1])>radius)return;
+  car.panic=Math.max(car.panic,1.2+i*0.8);
+  car.fleeX=pt[0];car.fleeY=pt[1];
+ });
+}
+function gzStartOmen(route){
+ gzEnsureCtx();gzLoadAudio();
+ gz.omenT=0;gz.omenStep=0;gz.omenRoute=route||null;
+ gzBgmStop(true); /* the town music cuts; then the steps */
+ if(route){
+  gz.mode="omen";
+  gz.x=route.x-route.hx*4;gz.y=route.y-route.hy*4;
+  gz.hx=route.hx;gz.hy=route.hy;
+  gz.foe=null;gz.anger=0;gz.act="none";gz.charge=0;
+  gz.compress=0;gz.roarT=-1;
+ }else{
+  /* Already here (test button): the Suite is withheld
+     until the omen has run, then restarted from the top
+     with its +7s roar, exactly like an appearance. */
+  gz.themeOn=false;gz.themeStarted=false;
+  gz.roared=false;gz.roarIn=-1;gz.roarPending=false;
+  gzAudio.themeFade=null;
+  if(gzAudio.theme){
+   gzAudio.theme.pause();
+   try{gzAudio.theme.currentTime=0;}catch(e){}
+  }
+ }
+ msg="地鳴りが近づいてくる…";updateStatus();
+}
+function gzOmenUpdate(dt){
+ if(gz.omenT<0)return;
+ gz.omenT+=dt;
+ while(gz.omenStep<GZ_OMEN_STEPS.length&&
+       gz.omenT>=GZ_OMEN_STEPS[gz.omenStep]){
+  gzOmenStep(gz.omenStep);gz.omenStep++;
+ }
+ if(gz.omenT<GZ_OMEN_DUR)return;
+ var route=gz.omenRoute;
+ gz.omenT=-1;gz.omenStep=0;gz.omenRoute=null;
+ if(route)gzSpawnGodzilla(route);
+ else gzAppearanceAudio();
+}
+function gzSpawnGodzilla(route){
+ var rt=route||kaijuRoute(true);
  gz.mode="approach";gz.x=rt.x;gz.y=rt.y;gz.wi=0;gzWay=rt.way;
  gz.hx=rt.hx;gz.hy=rt.hy;gz.hp=100;gz.hpMax=100;gz.stagger=0;
  gz.foe=null;gz.anger=0;
  gz.roaredLeave=false;gz.roarT=-1;
  gz.act="none";gz.actT=8+rnd()*6;gz.charge=0;gz.tailSweep=0;gz.compress=0;
  gzLoadAudio();gzAppearanceAudio();
+ msg="ゴジラ出現";updateStatus();
 }
 function gzTestSummon(){
  gzEnsureCtx();gzLoadAudio();
- if(gz.mode==="absent"||gz.mode==="leave"){
-  gzSpawnGodzilla();
-  msg="ゴジラ出現（曲つき）";
- }else{
-  /* Already here: restart the appearance music and the
-     +7s roar from the top, for checking them. */
+ if(gz.mode==="omen"){
+  /* press again to hear the omen from the top */
+  gzStartOmen(gz.omenRoute);
+ }else if(gz.mode==="absent"||gz.mode==="leave"){
+  gz.beamQueued=false;
+  gzStartOmen(kaijuRoute(true));
+ }else if(gz.act==="beam"){
+  /* mid-beam the music belongs to the beam timeline */
   gzAppearanceAudio();
   msg="ゴジラ出現（曲を最初から）";
+ }else{
+  gzStartOmen(null);
  }
  updateStatus();
 }
 function gzTestBeam(){
  gzEnsureCtx();gzLoadAudio();
  if(gz.mode==="absent"||gz.mode==="leave"){
-  gzSpawnGodzilla();gz.beamQueued=true;
-  msg="ゴジラ出現。町に入ったらチャージ開始";
- }else if(gz.mode==="approach"){
+  gzStartOmen(kaijuRoute(true));gz.beamQueued=true;
+  msg="地鳴りが近づいてくる…町に入ったらチャージ開始";
+ }else if(gz.mode==="omen"||gz.mode==="approach"){
   gz.beamQueued=true;
   msg="町に入ったらチャージ開始";
  }else{
@@ -4490,7 +4591,7 @@ function kaijuRetreat(k){
  k.foe=null;k.anger=0;
  if(k===gz){
   gz.mode="leave";gz.act="none";gz.charge=0;gz.compress=0;
-  gz.beamQueued=false;
+  gz.beamQueued=false;gz.omenT=-1;gz.omenStep=0;gz.omenRoute=null;
   /* v6.22: even leaving, he goes on a broad curve */
   gzWay=[];gz.wi=0;
   var ra0=Math.atan2(gz.hy,gz.hx),rturn=(rnd()<0.5?-1:1)*(0.35+rnd()*0.3);
@@ -5184,7 +5285,7 @@ function updateKaiju(dt){
  gzUpdate(dt);
  KAIJU.forEach(function(k){kaijuUpdate(k,dt);});
  var actors=[];
- if(gz.mode!=="absent")actors.push(gz);
+ if(gz.mode!=="absent"&&gz.mode!=="omen")actors.push(gz);
  KAIJU.forEach(function(k){if(k.mode!=="absent")actors.push(k);});
  return actors;
 }
@@ -6001,7 +6102,9 @@ window.openSimCity=function(){
  root.classList.add("open");document.body.style.overflow="hidden";
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="none"; /* v5.28 (Shoma): no version badge at SimCity bottom-right */
  resize();if(!cam.ox&&!cam.oy)centerCam();gzEnsureCtx();gzLoadAudio();
- if(gz.themeOn&&gz.mode!=="absent"&&gz.mode!=="leave"){
+ if(gz.omenT>=0){
+  gzBgmStop(true); /* reopening mid-omen: still no town music */
+ }else if(gz.themeOn&&gz.mode!=="absent"&&gz.mode!=="leave"){
   gzBgmStop(true);gzThemeStart();
  }
  msg=msg||"";
@@ -6204,7 +6307,7 @@ window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,
   year:n.year,month:n.month,day:n.day,date:torideDateLabel(),
   pop:TORIDE_POPULATION,households:TORIDE_HOUSEHOLDS,
   buildingPop:c.buildingPop,jobs:c.jobs,buildings:c.buildings,tool:tool,
-  interior:interior?interior.b.name:null,roomRot:+roomRot.toFixed(3),interiorPerson:interiorPerson?{x:+interiorPerson.x.toFixed(2),y:+interiorPerson.y.toFixed(2),moving:interiorPerson.moving}:null,godzilla:{x:+gz.x.toFixed(2),y:+gz.y.toFixed(2),mode:gz.mode,nextIn:Math.round(gz.nextIn)}};},
+  interior:interior?interior.b.name:null,roomRot:+roomRot.toFixed(3),interiorPerson:interiorPerson?{x:+interiorPerson.x.toFixed(2),y:+interiorPerson.y.toFixed(2),moving:interiorPerson.moving}:null,godzilla:{x:+gz.x.toFixed(2),y:+gz.y.toFixed(2),mode:gz.mode,nextIn:Math.round(gz.nextIn),omenT:gz.omenT<0?-1:+gz.omenT.toFixed(2)}};},
  applyAt:function(x,y,t){if(t)tool=t;applyTool(x,y);return window.HVSimCity.getState();},
  tick:function(){tickMonth();return window.HVSimCity.getState();}};
 syncTools();updateStatus();
