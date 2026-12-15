@@ -605,16 +605,30 @@ function diamond(x,y,z,inset){
 var shadeCache={},shadeCacheN=0;
 function shade(hex,f){
  /* v6.14: ~1,400 buildings + 2,576 tiles ask for the
-    same few shaded colours every frame */
- var key=hex+"|"+Math.round(f*50);
+    same few shaded colours every frame.
+    v6.55 (Shoma 22:38, lighting/shading for real): the
+    facing factor is graded by the live environment --
+    overcast flattens contrast, twilight warms, night
+    cools and deepens, rain darkens wet surfaces. The
+    cache key carries the environment bucket. */
+ var env=(typeof cityEnv==="function")?cityEnv():null;
+ var dl=env?env.daylight:1,tw=env?env.twilight:0,
+     cl=env?env.cloud:0,rn=env?env.rain:0;
+ var key=hex+"|"+Math.round(f*50)+"|"+Math.round(dl*20)+
+  "|"+Math.round(tw*10)+"|"+Math.round(cl*5)+"|"+(rn>0.1?1:0);
  var hit=shadeCache[key];if(hit)return hit;
  var r,g,b;
  if(hex.charAt(0)==="#"){var n=parseInt(hex.slice(1),16);
   r=(n>>16)&255;g=(n>>8)&255;b=n&255;}
  else{var m=hex.match(/\d+/g);r=+m[0];g=+m[1];b=+m[2];}
- r=Math.min(255,Math.round(r*f));g=Math.min(255,Math.round(g*f));b=Math.min(255,Math.round(b*f));
- var out="rgb("+r+","+g+","+b+")";
- if(shadeCacheN>4000){shadeCache={};shadeCacheN=0;}
+ var ff=1+(f-1)*(1-cl*0.55)*(0.45+0.55*dl);
+ var amb=0.34+0.66*dl;
+ r*=ff*amb*(1+0.16*tw)*(1-0.10*rn);
+ g*=ff*amb*(1+0.03*tw)*(1-0.08*rn);
+ b*=ff*(0.42+0.58*dl)*(1-0.22*tw)*(1-0.04*rn);
+ var out="rgb("+Math.min(255,Math.round(r))+","+
+  Math.min(255,Math.round(g))+","+Math.min(255,Math.round(b))+")";
+ if(shadeCacheN>6000){shadeCache={};shadeCacheN=0;}
  shadeCache[key]=out;shadeCacheN++;
  return out;
 }
@@ -682,9 +696,18 @@ function boxIso(x,y,w,d,h,colors,inset,baseZ){
   [[A,B,B0,A0],[0,-1],colors[0]],[[A,D,D0,A0],[-1,0],colors[1]]]
  .forEach(function(sd){
   var dot=sd[1][0]*vd[0]+sd[1][1]*vd[1];
-  if(dot>0.02)poly(sd[0],shade(sd[2],0.82+0.26*dot));
+  if(dot>0.02){
+   poly(sd[0],shade(sd[2],0.82+0.26*dot));
+   /* ground-contact occlusion at the foot of the wall */
+   var q=sd[0];
+   poly([[q[0][0]+(q[3][0]-q[0][0])*0.78,
+          q[0][1]+(q[3][1]-q[0][1])*0.78],
+         [q[1][0]+(q[2][0]-q[1][0])*0.78,
+          q[1][1]+(q[2][1]-q[1][1])*0.78],q[2],q[3]],
+        "rgba(8,10,16,0.20)");
+  }
  });
- poly([A,B,C,D],colors[2]);         // roof
+ poly([A,B,C,D],shade(colors[2],1.04)); // roof catches sky
  return {A:A,B:B,C:C,D:D};
 }
 function windowsOn(faceP,faceQ,h,rows,cols,litSeed){
@@ -694,8 +717,19 @@ function windowsOn(faceP,faceQ,h,rows,cols,litSeed){
   var px=faceP[0]+(faceQ[0]-faceP[0])*u;
   var py=faceP[1]+(faceQ[1]-faceP[1])*u-h*v;
   var lit=((litSeed>>(r*cols+c))&3)===0;
-  ctx.fillStyle=lit?"#ffd98a":"#2c3e50";
   var s=Math.max(2,3.2*cam.zoom);
+  var _night=cityEnv().night;
+  if(lit&&_night>0.04){
+   /* light leaking out of the window, halo then core */
+   var hs=s*(1.9+0.9*_night);
+   var hg=ctx.createRadialGradient(px,py,0,px,py,hs);
+   hg.addColorStop(0,"rgba(255,214,140,"+
+    (0.42*_night).toFixed(3)+")");
+   hg.addColorStop(1,"rgba(255,190,100,0)");
+   ctx.fillStyle=hg;ctx.beginPath();
+   ctx.arc(px,py,hs,0,7);ctx.fill();
+   ctx.fillStyle="#ffe9b0";
+  }else ctx.fillStyle=lit?"#ffd98a":"#2c3e50";
   ctx.fillRect(px-s/2,py-s/2,s,s*1.25);
  }
 }
@@ -737,13 +771,18 @@ function boxRot(cx,cy,w,d,rot,h,colors,baseZ,simple){
    if(simple||dot<=0.03)continue; /* face away from viewer */
    var j=(i+1)%4;
    poly([top[i],top[j],bot[j],bot[i]],shade(colors[1],0.68+0.42*dot));
+   poly([[top[i][0]+(bot[i][0]-top[i][0])*0.80,
+          top[i][1]+(bot[i][1]-top[i][1])*0.80],
+         [top[j][0]+(bot[j][0]-top[j][0])*0.80,
+          top[j][1]+(bot[j][1]-top[j][1])*0.80],
+         bot[j],bot[i]],"rgba(8,10,16,0.20)");
   }
   if(simple&&bestI>=0){ /* far view: front face + roof only */
    var bj=(bestI+1)%4;
    poly([top[bestI],top[bj],bot[bj],bot[bestI]],
     shade(colors[1],0.68+0.42*bestDot));
   }
-  poly(top,colors[2]);
+  poly(top,shade(colors[2],1.05));
  }
  return {A:top[0],B:top[1],C:top[2],D:top[3],
          A0:bot[0],B0:bot[1],C0:bot[2],D0:bot[3],grid:grid};
@@ -1046,6 +1085,29 @@ function drawBuildingRaw(x,y,a){
   else if(_sdot<-0.12)windowsOn(f.A0,B0,h*z,rows,cols,s);
   if(_edot>0.12)windowsOn(C0,B0,h*z,rows,2,s>>5);
   else if(_edot<-0.12)windowsOn(f.A0,D0,h*z,rows,2,s>>5);
+ }
+ if(detail<2&&viewMode!=="top"&&cityEnv().night>0.04&&grow>0.55){
+  /* far night view: a few lit windows with spill so the
+     town reads inhabited from pulled back */
+  var _nn=cityEnv().night;
+  var _fp=_south?[D0,C0]:[f.A0,B0];
+  for(var _wi=0;_wi<3;_wi++){
+   if(((s>>(_wi*5+2))&3)===3)continue;
+   var _u=0.22+0.28*_wi+((s>>_wi)%10)/90;
+   var _v=0.30+0.24*((s>>(_wi*3+1))%3);
+   var _px=_fp[0][0]+(_fp[1][0]-_fp[0][0])*_u;
+   var _py=_fp[0][1]+(_fp[1][1]-_fp[0][1])*_u-h*z*_v;
+   var _hs=Math.max(3,TW()*0.16);
+   var _hg=ctx.createRadialGradient(_px,_py,0,_px,_py,_hs);
+   _hg.addColorStop(0,"rgba(255,214,140,"+
+    (0.5*_nn).toFixed(3)+")");
+   _hg.addColorStop(1,"rgba(255,190,100,0)");
+   ctx.fillStyle=_hg;ctx.beginPath();
+   ctx.arc(_px,_py,_hs,0,7);ctx.fill();
+   ctx.fillStyle="#ffe9b0";
+   var _ws=Math.max(1.4,2.4*z);
+   ctx.fillRect(_px-_ws/2,_py-_ws/2,_ws,_ws*1.25);
+  }
  }
  if(detail>=1&&b.kind==="R"&&b.level<=2&&!b.special&&viewMode!=="top"){
   // gable roof
@@ -1455,7 +1517,7 @@ function drawTile(x,y){
  var checker=(x+y)%2===0;
  var sc=gzScorchAt(x,y),burn=sc?sc.s:0;
  if(a.t==="water"){
-  poly(diamond(x,y,e),"#2e6a9e");
+  poly(diamond(x,y,e),shade("#2e6a9e",1.0));
   ctx.strokeStyle="rgba(190,225,245,.55)";ctx.lineWidth=1.4*z;
   var t=performance.now()/1400,off=((x*7+y*13+t)%1);
   var p1=proj(x+0.15+off*0.3,y+0.45,e),p2=proj(x+0.55+off*0.3,y+0.45,e);
@@ -1505,9 +1567,11 @@ function drawTile(x,y){
   ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(a.zone,p[0],p[1]);
  }
  if(a.t==="road"||a.t==="plaza"){
-  poly(diamond(x,y,e+0.4,0.02),mixHex("#8f9296","#191512",burn));
+  poly(diamond(x,y,e+0.4,0.02),
+   shade(mixHex("#8f9296","#191512",burn),1.0));
   poly(diamond(x,y,e+0.8,0.10),
-   mixHex(a.t==="plaza"?"#5a5e66":"#4c4f55","#0c0a09",burn*0.96));
+   shade(mixHex(a.t==="plaza"?"#5a5e66":"#4c4f55",
+    "#0c0a09",burn*0.96),1.0));
   if(burn<0.86&&cam.zoom>=0.38){
    var c=proj(x+0.5,y+0.5,e+1);
    ctx.strokeStyle="rgba(232,226,200,"+
@@ -2818,7 +2882,8 @@ function gzBeamWake(ph,dt){
     so the corridor starts under the actual mouth, not
     a fixed step in front of the chest. */
  var _mp=gzHeadPoint([0.62,0,2.10-0.05*gzJawDrop()]);
- var _mf=(_mp[0]-gzLeanShift(gzHeadPose().lean,_mp[2]))*GZ_SIZE;
+ var _lp=gzLeanPoint(gzHeadPose().lean,_mp[0],_mp[2]);
+ var _mf=_lp[0]*GZ_SIZE;
  var sx=gz.x+gz.hx*_mf-gz.hy*_mp[1]*GZ_SIZE,
      sy=gz.y+gz.hy*_mf+gz.hx*_mp[1]*GZ_SIZE;
  var dx=gz.beamTx-sx,dy=gz.beamTy-sy;
@@ -3065,15 +3130,20 @@ var GZ_BODY_XYZ=new Float32Array(7214*3),
  GZ_HEAD_XYZ=new Float32Array(4600*3),
  GZ_HEAD_SCR=new Float32Array(4600*2),
  GZ_HEAD_DEP=new Float32Array(4600);
-/* v6.51 (Shoma 2026-12-15 22:12): the first rows popped
-   about five plates at once. The old x boundaries were
-   uneven -- 10,4,2,4,4,4,8,4,0,12,10,0,6,6,4,2 plates
-   per row, with two empty rows. Plates are now sorted
-   tail-tip to head by centre x and dealt evenly into
-   the 16 rows (80 plates, 5 per row, no empty row) in
-   gzMeshMeta below, which also rewrites these boundaries
-   to the midpoints between row groups so the glow aura
-   and tail lift read the same rows. */
+/* v6.55 (Shoma 2026-12-15 22:29): the early fins still
+   came out about two at a time. Measured from the mesh:
+   the 80 dorsal plates are 40 matched pairs at the same
+   spine position (two components per visible fin), so
+   the v6.51 even deal of 5 plates per row popped two
+   whole fins plus half of a third in the first row.
+   Rows now deal in whole pairs, one visible fin at a
+   time through the slow opening rows and more per row
+   as the measured row times tighten: pairs per row
+   1,1,1,1,1,1,2,2,2,3,3,4,4,4,5,5 (40 pairs).
+   Row start times and sounds are unchanged; the row
+   boundaries below are rewritten to the midpoints
+   between row groups so the glow aura and tail lift
+   read the same rows. */
 var GZ_FIN_ROW_X=[-2.36,-2.05,-1.80,-1.25,-0.95,-0.63,-0.53,
  -0.45,-0.39,-0.31,-0.15,-0.11,-0.07,0.04,0.11];
 /* v6.45 (Shoma 21:44-21:49): row start times measured
@@ -3094,6 +3164,7 @@ function gzMeshMeta(){
  function build(v,f,palette){
   var normals=new Float32Array(f.length*3),
       fills=new Array(f.length),rgb=new Float32Array(f.length*3),
+      baseRgb=new Float32Array(f.length*3),
       cx=new Float32Array(f.length),cz=new Float32Array(f.length);
   for(var i=0;i<f.length;i++){
    var fc=f[i],n=fc.length-1,a=fc[0]*3,b=fc[1]*3,c=fc[2]*3;
@@ -3111,12 +3182,15 @@ function gzMeshMeta(){
        g=Math.min(255,Math.round(((num2>>8)&255)*li)),
        bl=Math.min(255,Math.round((num2&255)*li));
    rgb[i*3]=r;rgb[i*3+1]=g;rgb[i*3+2]=bl;
+   baseRgb[i*3]=(num2>>16)&255;
+   baseRgb[i*3+1]=(num2>>8)&255;
+   baseRgb[i*3+2]=num2&255;
    fills[i]="rgb("+r+","+g+","+bl+")";
    var sx=0,sz=0;
    for(var j=0;j<n;j++){sx+=v[fc[j]*3];sz+=v[fc[j]*3+2];}
    cx[i]=sx/n;cz[i]=sz/n;
   }
-  return {normals:normals,fills:fills,rgb:rgb,cx:cx,cz:cz};
+  return {normals:normals,fills:fills,rgb:rgb,baseRgb:baseRgb,cx:cx,cz:cz};
  }
  GZ_MESH_META={
   body:build(GZ_BODY_MESH.v,GZ_BODY_MESH.f,GZ_BODY_PALETTE),
@@ -3209,26 +3283,28 @@ function gzMeshMeta(){
     rootV[pv2*2]=rc[0]/rn;rootV[pv2*2+1]=rc[2]/rn;
    }
   }
-  /* v6.51: deal the real plates (roots that own faces;
-     the mesh also carries unused singleton vertices)
-     evenly into the 16 rows by centre-x rank, tail
-     first, so every row pops the same number of plates
-     and no row is empty. Row times and sounds unchanged. */
+  /* v6.55: deal whole matched pairs (see above), one
+     visible fin per row at first, more later. Counts
+     are plates, so every count is even and a pair can
+     never split across rows. */
   var faceRoot={};
   for(var fi5=fr[0];fi5<fr[1];fi5++)faceRoot[find(f[fi5][0])]=1;
   var plateKeys=Object.keys(plates).filter(function(k){
    return faceRoot[k];});
   plateKeys.sort(function(a,b){
    return (sum[a]/cnt[a])-(sum[b]/cnt[b]);});
-  var startByRoot={},rowBounds=[];
-  for(var rk=0;rk<plateKeys.length;rk++){
-   var stage=Math.min(15,
-    Math.floor(rk*16/plateKeys.length));
-   startByRoot[plateKeys[rk]]=GZ_FIN_TIMES[stage];
-   if(rk>0&&stage!==Math.min(15,
-     Math.floor((rk-1)*16/plateKeys.length)))
+  var rowCounts=[2,2,2,2,2,2,4,4,4,6,6,8,8,8,10,10];
+  var startByRoot={},rowBounds=[],rk=0;
+  for(var stage=0;stage<16;stage++){
+   for(var rn=0;rn<rowCounts[stage]&&rk<plateKeys.length;rn++){
+    startByRoot[plateKeys[rk]]=GZ_FIN_TIMES[stage];rk++;
+   }
+   if(stage<15&&rk>0&&rk<plateKeys.length)
     rowBounds.push(((sum[plateKeys[rk-1]]/cnt[plateKeys[rk-1]])
      +(sum[plateKeys[rk]]/cnt[plateKeys[rk]]))/2);
+  }
+  while(rk<plateKeys.length){
+   startByRoot[plateKeys[rk]]=GZ_FIN_TIMES[15];rk++;
   }
   if(rowBounds.length===15)GZ_FIN_ROW_X=rowBounds;
   for(var vi2=vr[0];vi2<vr[1];vi2++){
@@ -3286,83 +3362,43 @@ function gzRoarEnv(){
  if(gz.act==="beam")e*=0.3; /* the shot owns the head */
  return e;
 }
-/* v6.13 (Shoma 2026-12-15 19:07): the final inhale is
-   not just the face lifting -- his whole upper body
-   arches BACK as he draws the breath in, holds that
-   arch through the gachan and the silence, and at the
-   instant of firing snaps from the arch into a forward
-   hunch as the beam spouts from his mouth. lean is
-   +1 arched back / -1 hunched forward; the shift grows
-   with height (feet and pelvis stay planted, chest
-   moves less than the head), so the torso bends instead
-   of the whole body sliding. The same shift drives the
-   body projection, the depth sort and the mouth/beam
-   origin, so the shaft root can never detach. */
-function gzLeanShift(lean,z){
- /* v6.31 (Shoma 2026-12-15 20:24): arch back about
-    twice as far as before, and hunch further forward
-    on the shot. Asymmetric on purpose -- the lean
-    values themselves stay, so the arms, tail and
-    inhale normalisation that read lean directly keep
-    their tuned amounts; only the body shear grows.
-    Arch coefficient 0.26 -> 0.52 (double), hunch
-    0.26 -> 0.39 (half again). The roar's arch rides
-    the same coefficient and deepens with it.
-    v6.33 (Shoma 20:35): that height-proportional
-    shear kept growing all the way through the neck,
-    so arching stretched the neck diagonally and it
-    read as suddenly thicker. The arch is a chest
-    thrust, not the whole upper body falling back:
-    the bend now happens through the abdomen and
-    chest (z 1.02 -> 1.82) and then PLATEAUS, so
-    neck and head travel back as one piece with no
-    shear inside the neck itself. The chest itself
-    is pushed forward and up against this shift in
-    gzDrawBody, which is what makes it read as
-    chest-out. The firing hunch keeps its old curve. */
- if(lean>=0){
-  var qa=Math.max(0,Math.min(1,(z-1.15)/0.80)); /* v6.39 B chest */
-  return 0.375*lean*qa*qa*(3-2*qa);
- }
- /* v6.51 (Shoma 2026-12-15 22:13-22:14): firing, the
-    face stretched. The hunch shear kept growing with
-    height right through the neck and face (the arch
-    plateaus, the hunch did not), so the top of the
-    face was dragged forward of the chin. He wants the
-    body considerably hunched forward with the face
-    pointing forward -- so the bend now happens through
-    the abdomen and chest and PLATEAUS at the neck
-    (z 1.85), head and neck travelling forward as one
-    rigid piece, and the coefficient is deeper so the
-    whole upper body really pitches into the shot. */
- var q=Math.max(0,Math.min(1,(z-0.80)/1.05));
- return 0.44*(lean||0)*q*q*(3-2*q);
+/* v6.55 (Shoma 2026-12-15 22:29-22:30): the firing
+   hunch stretched the torso forward instead of bending
+   him. The old lean was a height-proportional horizontal
+   shear plus a separate drop, so the chest and head
+   travelled forward at nearly arch height and the trunk
+   read as elongated; the face angle also stayed put
+   while the body moved under it. Lean is now a true
+   rotation of the whole upper body about the waist
+   (pivot x 0, z 1.16, measured at the pelvis top):
+   charge, inhale arch and firing crouch all pitch on
+   that one axis, torso length is preserved, and the
+   head drops because the rigid upper body has pitched,
+   not because it was sheared down. The rotation fades
+   in across the waist band (z 1.02 -> 1.30) so legs
+   and pelvis stay planted and nothing tears; above the
+   band every point -- trunk, arms, back plates, neck,
+   head, mouth and beam root -- takes the same rigid
+   rotation. lean +1 arches back, -1 pitches forward;
+   the angle is 0.30 rad per lean unit, so the firing
+   crouch (lean -1.60) pitches about 27 degrees and the
+   inhale arch (lean +1.45) about 25 degrees back. The
+   head pose counter-pitches at the neck (see
+   gzHeadPose) so the face orientation changes with the
+   posture: thrown up in the inhale, and at firing only
+   a slight upward tilt -- not looking up. */
+var GZ_WAIST=[0,1.16];
+function gzLeanAngle(lean){
+ return Math.max(-0.52,Math.min(0.52,-0.30*(lean||0)));
 }
-/* v6.52 (Shoma 2026-12-15 22:15-22:16): the firing
-   head sat too high -- "it should be lower, because
-   he is crouching." The hunch was a horizontal shear
-   only, so the head travelled forward at arch height.
-   A crouch also DROPS: the drop grows through the
-   abdomen and chest on the same curve as the forward
-   shift and plateaus at the neck, so head, neck and
-   shoulders sink as one piece (the face itself is
-   rigid, nothing stretches, nothing tears) while the
-   face stays pointing forward. At full firing lean
-   (-1.45) the head sits about 0.25 lower.
-   v6.53 (Shoma 22:18, looking at the v6.52 preview):
-   "the head position, lower still." The crouch goes
-   deeper -- firing lean -1.60 and an extra drop that
-   only grows once the lean is deep, so the slight
-   charge hunch keeps its height while the firing
-   head sinks about 0.39 in all. The drop still
-   plateaus at the neck, so the face stays rigid and
-   pointing forward, nothing stretches or tears. */
-function gzLeanDrop(lean,z){
- if(!lean||lean>=0)return 0;
- var q=Math.max(0,Math.min(1,(z-0.80)/1.05));
- var deep=Math.max(0,-lean-0.5);
- return (0.20*(-lean)+0.13*Math.pow(deep,1.5)) /* v6.54 photo: head below shoulders */
-  *q*q*(3-2*q);
+function gzLeanPoint(lean,x,z){
+ if(!lean)return [x,z];
+ var w=smooth01((z-1.02)/0.28);
+ if(w<=0)return [x,z];
+ var a=gzLeanAngle(lean)*w,ca=Math.cos(a),sa=Math.sin(a),
+     dx=x-GZ_WAIST[0],dz=z-GZ_WAIST[1];
+ return [GZ_WAIST[0]+dx*ca+dz*sa,
+         GZ_WAIST[1]-dx*sa+dz*ca];
 }
 /* v6.38 (Shoma 2026-12-15 21:03-21:04): a complete
    freeze has no realism. Standing still he breathes,
@@ -3517,7 +3553,10 @@ function gzHeadPose(){
       a little more as the fins finish. Still slight
       next to the firing crouch (-0.48 against -1.45). */
    var kEarly=smooth01(ph/2.2),kLate=smooth01(ph/GZ_BEAM.fin);
-   angle=-0.05*kEarly-0.03*kLate;
+   /* v6.55: neck counter-pitch against the waist
+      rotation, so the face stays near level while the
+      torso pitches slightly forward in the charge. */
+   angle=0.06*kEarly+0.03*kLate;
    lift=-0.02*kEarly-0.015*kLate;
    lean=-0.30*kEarly-0.18*kLate;
   }else if(ph<GZ_BEAM.hold){
@@ -3526,19 +3565,19 @@ function gzHeadPose(){
    /* v6.17 (Shoma 19:18): face further up, arch deeper.
       v6.31 (20:24): with the arch doubled the face
       lifts further up with it (0.62 -> 0.78). */
-   angle=-0.08+0.86*k2;
-   lift=-0.035+0.235*k2;
+   angle=0.09+0.25*k2; /* v6.55: chest out, arch back, face UP (Shoma 22:40) */
+   lift=-0.035+0.295*k2;
    breath=k2;
-   lean=-0.48+1.93*k2; /* from the charge hunch into the arch */
+   lean=-0.48+2.20*k2; /* charge hunch -> deep arch */
   }else if(ph<GZ_BEAM.fire){
    /* gachan + silence: the arch is HELD (deepening a
       little as he compresses), chest still full -- the
       release is saved for the firing instant */
    var k3=smooth01((ph-GZ_BEAM.hold)/(GZ_BEAM.fire-GZ_BEAM.hold));
-   angle=0.78-0.06*k3;
-   lift=0.20-0.01*k3;
+   angle=0.34-0.04*k3; /* v6.55: arch held, face still up */
+   lift=0.26-0.01*k3;
    breath=1-0.25*k3;
-   lean=1.45+0.10*k3;
+   lean=1.72+0.10*k3;
   }else if(ph<=GZ_BEAM.tail){
    /* firing: in 0.22s he snaps from the arch into a
       forward hunch, head dropping toward the target as
@@ -3549,11 +3588,15 @@ function gzHeadPose(){
    /* v6.17 (Shoma 19:18): hunch deeper still, but the
       face itself stays pointing forward at the target
       (angle settles level instead of dropping -0.24) */
-   lean=1.55-3.05*snap /* v6.54: torso as v6.53, head drop deeper */
+   lean=1.82-3.32*snap /* v6.55: waist pitches from arch to crouch */
     -0.10*smooth01(Math.min(1,
       (ph-GZ_BEAM.fire)/(GZ_BEAM.hit-GZ_BEAM.fire)));
-   angle=0.72-0.84*snap; /* v6.54 settles -0.12: neck bent, face forward */
-   lift=0.19-0.35*snap; /* v6.54 head below shoulders */
+   /* v6.55 (Shoma 22:30): the neck bends against the
+      waist pitch so the face ends only very slightly
+      tilted up -- a slight upward tilt, not looking
+      up -- while the torso is fully hunched. */
+   angle=0.30+0.22*snap;
+   lift=0.25-0.41*snap; /* v6.54 head below shoulders */
    breath=0.75*(1-0.75*snap);
    /* v6.24 (Shoma 19:46): at the firing instant he
       throws both arms DOWN with everything he has --
@@ -3568,7 +3611,7 @@ function gzHeadPose(){
       *Math.cos((st3-0.26)*18);
   }else{
    var k4=smooth01((ph-GZ_BEAM.tail)/(GZ_BEAM.dur-GZ_BEAM.tail));
-   angle=-0.12*(1-k4);lift=-0.16*(1-k4);
+   angle=0.52*(1-k4);lift=-0.16*(1-k4); /* v6.55 */
    lean=-1.60*(1-k4);
    breath=0.1875*(1-k4);
    slam=1-k4; /* arms come back up to the thrust */
@@ -4287,16 +4330,19 @@ function gzMouthScreen(exit){
  var ps=proj(gz.x-gz.hy,gz.y+gz.hx,elevAt(gz.x,gz.y));
  var pose=gzHeadPose(),jawDrop=gzJawDrop();
  var jawExtra=Math.max(0,jawDrop-0.22);
- var local=exit?[0.72,0,2.08-jawExtra*0.08]
-               :[0.62,0,2.10-jawExtra*0.05]; /* v6.39 B mouth */
+ /* v6.55: root centred in the OPEN aperture (jaw drop
+    lowers it), so the shaft fills the whole mouth
+    instead of riding on the upper jaw */
+ var local=exit?[0.72,0,2.02-jawExtra*0.20]
+               :[0.60,0,2.04-jawExtra*0.16];
  var p=gzHeadPoint(local,pose);
  var bob=-0.04*Math.pow(Math.abs(Math.sin(gz.phase)),3)
         -(gz.compress||0)*0.035+pose.lift*0.45;
  /* v6.13: no backward recoil any more -- at firing he
     thrusts FORWARD into the hunch, and the mouth (and
     the beam root) travel with that same lean shift */
- var px=(p[0]-gzLeanShift(pose.lean,p[2]))*GZ_SIZE;
- var pz=(p[2]-gzLeanDrop(pose.lean,p[2]))*GZ_SIZE;
+ var lp=gzLeanPoint(pose.lean,p[0],p[2]);
+ var px=lp[0]*GZ_SIZE,pz=lp[1]*GZ_SIZE;
  var yy=p[1]*GZ_SIZE+pz*(gz.roll||0);
  return [base[0]+(pf[0]-base[0])*px+(ps[0]-base[0])*yy,
          base[1]+(pf[1]-base[1])*px+(ps[1]-base[1])*yy
@@ -4323,7 +4369,7 @@ function gzDrawBeam(){
  var tip=[mouth[0]+(hit[0]-mouth[0])*reach,
           mouth[1]+(hit[1]-mouth[1])*reach];
  ctx.lineCap="round";
- var layers=[[0.42,"rgba(40,110,255,",0.30,1], /* v6.54 photo: thick from whole mouth */
+ var layers=[[0.47,"rgba(40,110,255,",0.32,1], /* v6.54 photo: thick from whole mouth */
              [0.25,"rgba(90,180,255,",0.55,0.75],
              [0.135,"rgba(190,235,255,",0.9,0.45],
              [0.068,"rgba(255,255,255,",1,0.25]];
@@ -4358,7 +4404,7 @@ function gzDrawBeam(){
    var front=grow>=1?1:Math.min(1,(reach-t)/0.16+0.18);
    /* born hair-thin inside the mouth, swelling to full
       width only clear of the head */
-   var root=0.58+0.42*smooth01((arc-TW()*0.03)/(TW()*0.55)); /* v6.54 thick at mouth */
+   var root=0.80+0.20*smooth01((arc-TW()*0.03)/(TW()*0.55)); /* v6.54 thick at mouth */
    /* the travelling tail end tapers like the head did */
    if(tail>0)root*=0.25+0.75*smooth01((u-tail)/0.10);
    var bulge=1+L[3]*(0.34*Math.sin(u*23-ph*23)
@@ -4611,8 +4657,8 @@ function gzDrawBody(beamFn){
     diagonally (21:36 "chest is bad too"). */
  function gzWidthK(z){return 1.12+0.43*smooth01((z-0.45)/0.80);}
  function P(p){
-  var px=(p[0]-gzLeanShift(pose0.lean,p[2]))*GZ_SIZE,
-      pz=(p[2]-gzLeanDrop(pose0.lean,p[2]))*GZ_SIZE;
+  var lp=gzLeanPoint(pose0.lean,p[0],p[2]);
+  var px=lp[0]*GZ_SIZE,pz=lp[1]*GZ_SIZE;
   var yy0=p[1]*gzWidthK(p[2])*GZ_SIZE+pz*gz.roll;
   /* v6.27: death topple -- rotate side/up so the whole
      mass lies on its side, underside flattened at 0 */
@@ -4623,9 +4669,9 @@ function gzDrawBody(beamFn){
           base[1]+fwdS[1]*px+sideS[1]*yy+upS[1]*(zz+bob*GZ_SIZE*(1-(gz.fall||0)))];
  }
  function depth(p){
-  var lx=p[0]-gzLeanShift(pose0.lean,p[2]);
-  var wx=hd[0]*lx+sd[0]*p[1],wy=hd[1]*lx+sd[1]*p[1];
-  return wx*viewer[0]+wy*viewer[1]+p[2]*0.12;
+  var lp=gzLeanPoint(pose0.lean,p[0],p[2]);
+  var wx=hd[0]*lp[0]+sd[0]*p[1],wy=hd[1]*lp[0]+sd[1]*p[1];
+  return wx*viewer[0]+wy*viewer[1]+lp[1]*0.12;
  }
  /* head-space wrapper: every mesh vertex is scaled and
     pitched as one rigid head, so the inhale motion cannot
@@ -4644,11 +4690,25 @@ function gzDrawBody(beamFn){
  var ph=gz.phase,roarE=headPose.roar||0,
      leanE=headPose.lean||0,breath=headPose.breath||0,
      slamE=headPose.slam||0;
- var chargeEnv=0;
- if(gz.act==="beam")
+ var chargeEnv=0,braceE=0;
+ if(gz.act==="beam"){
   chargeEnv=gz.actPhase<GZ_BEAM.hold
    ?Math.min(1,gz.actPhase/2.2)
    :Math.max(0,1-(gz.actPhase-GZ_BEAM.hold)/0.28);
+  /* v6.55 (Shoma 22:35): charging is a braced stance --
+     slight waist pitch, feet staggered and planted wide,
+     tail pressed back/down as a prop, arms cocked.
+     The brace settles in over the first seconds, eases
+     as he arches to inhale, and returns for the shot. */
+  var _bp=gz.actPhase;
+  braceE=_bp<GZ_BEAM.fin
+   ?smooth01(_bp/2.2)*(0.72+0.28*smooth01(_bp/GZ_BEAM.fin))
+   :_bp<GZ_BEAM.hold?1-0.62*smooth01((_bp-GZ_BEAM.fin)/
+      (GZ_BEAM.hold-GZ_BEAM.fin))
+   :_bp<GZ_BEAM.fire?0.38
+   :_bp<=GZ_BEAM.tail?1
+   :Math.max(0,1-(_bp-GZ_BEAM.tail)/(GZ_BEAM.dur-GZ_BEAM.tail));
+ }
  function spineYAt(x){
   if(x>=-0.35)return 0;
   var fi2=Math.min(11,(-0.35-x)/0.29),tt2=fi2/11;
@@ -4744,6 +4804,55 @@ function gzDrawBody(beamFn){
  }
  function finStateAt(x){return finStateForStart(finStartAt(x));}
  var meta=gzMeshMeta();
+ /* v6.55 (Shoma 22:38): real lighting on the mesh.
+    Face colours are re-lit from the unlit palette by
+    the live sun (same env as the town), overcast
+    flattening, twilight warmth, blue night ambient and
+    a dorsal rim while charging. Cached per environment
+    bucket + heading, so it costs nothing per frame. */
+ var _envL=cityEnv();
+ var _finGlowL=0;
+ if(gz.act==="beam"&&gz.actPhase<GZ_BEAM.hold)
+  _finGlowL=smooth01(gz.actPhase/GZ_BEAM.fin);
+ var _shadeKey=Math.round(_envL.daylight*20)+"|"+
+  Math.round(_envL.twilight*10)+"|"+Math.round(_envL.cloud*5)+
+  "|"+Math.round(_envL.rain*4)+"|"+
+  Math.round(Math.atan2(gz.hy,gz.hx)*4)+"|"+
+  Math.round(_finGlowL*6);
+ function gzLitFills(part){
+  if(part._litKey===_shadeKey)return part._lit;
+  var n=part.fills.length,fills=new Array(n),
+      rgb=new Float32Array(n*3);
+  var dl=_envL.daylight,tw=_envL.twilight,cl=_envL.cloud;
+  var sunI=dl*(1-cl*0.62)*(0.55+0.45*Math.min(1,_envL.sunUp*2.2));
+  var amb=0.30+0.52*dl+0.10*cl*dl;
+  /* sun direction in model space (x fwd, y side, z up) */
+  var lx=hd[0]*_envL.sunEast+hd[1]*(-_envL.sunNorth);
+  var ly=sd[0]*_envL.sunEast+sd[1]*(-_envL.sunNorth);
+  var lz=_envL.sunUp;
+  var ll=Math.hypot(lx,ly,lz)||1;lx/=ll;ly/=ll;lz/=ll;
+  for(var i=0;i<n;i++){
+   var nx=part.normals[i*3],ny=part.normals[i*3+1],
+       nz=part.normals[i*3+2];
+   var diff=Math.max(0,nx*lx+ny*ly+nz*lz);
+   var sky=0.5+0.5*nz; /* hemisphere ambient */
+   var li=amb*(0.55+0.45*sky)+sunI*diff*1.05;
+   /* dorsal rim from the charging fins */
+   var rim=_finGlowL*Math.max(0,-nx)*Math.max(0,nz)*0.55;
+   var r=part.baseRgb[i*3]*li*(1+0.18*tw)+rim*40;
+   var g=part.baseRgb[i*3+1]*li*(1+0.04*tw)+rim*95;
+   var b=part.baseRgb[i*3+2]*(li*(0.82+0.18*dl)+
+     (1-dl)*0.10*sky)*(1-0.20*tw)+rim*150;
+   r=Math.min(255,Math.round(r));
+   g=Math.min(255,Math.round(g));
+   b=Math.min(255,Math.round(b));
+   rgb[i*3]=r;rgb[i*3+1]=g;rgb[i*3+2]=b;
+   fills[i]="rgb("+r+","+g+","+b+")";
+  }
+  part._lit={fills:fills,rgb:rgb};part._litKey=_shadeKey;
+  return part._lit;
+ }
+ var _bodyLit=gzLitFills(meta.body);
  var lvx=viewer[0]*hd[0]+viewer[1]*hd[1],
      lvy=viewer[0]*sd[0]+viewer[1]*sd[1],
      lvz=viewMode==="top"?1.4:0.8;
@@ -4767,15 +4876,14 @@ function gzDrawBody(beamFn){
   /* tremor grows with height: feet stay planted */
   var _hw=smooth01((z-0.70)/1.20); /* legs/feet stay planted */
   x+=_tremX*_hw;y+=_tremY*_hw;
-  var zd=z-gzLeanDrop(pose0.lean,z);
-  xyz[vi*3]=x;xyz[vi*3+1]=y;xyz[vi*3+2]=zd;
-  var px=(x-gzLeanShift(pose0.lean,z))*GZ_SIZE,pz=zd*GZ_SIZE;
+  var lp=gzLeanPoint(pose0.lean,x,z);
+  xyz[vi*3]=lp[0];xyz[vi*3+1]=y;xyz[vi*3+2]=lp[1];
+  var px=lp[0]*GZ_SIZE,pz=lp[1]*GZ_SIZE;
   var yy=y*gzWidthK(z)*GZ_SIZE+pz*gz.roll;
   scr[vi*2]=base[0]+fwdS[0]*px+sideS[0]*yy+upS[0]*(pz+bob*GZ_SIZE);
   scr[vi*2+1]=base[1]+fwdS[1]*px+sideS[1]*yy+upS[1]*(pz+bob*GZ_SIZE);
-  var lx=x-gzLeanShift(pose0.lean,z);
-  dep[vi]=(hd[0]*lx+sd[0]*y*gzWidthK(z))*viewer[0]
-   +(hd[1]*lx+sd[1]*y*gzWidthK(z))*viewer[1]+z*0.12;
+  dep[vi]=(hd[0]*lp[0]+sd[0]*y*gzWidthK(z))*viewer[0]
+   +(hd[1]*lp[0]+sd[1]*y*gzWidthK(z))*viewer[1]+lp[1]*0.12;
  }
  /* --- body vertices, deformed by group --- */
  var bv=GZ_BODY_MESH.v;
@@ -4813,9 +4921,10 @@ function gzDrawBody(beamFn){
        tore the chest away from neck and arms -- white
        triangular holes. A chest-out arch needs a third
        of that on this body. */
-    x+=chestEnv*cw*(0.035*fw+0.005-0.009*bw2);
-    z+=chestEnv*cw*(0.015*fw+0.004);
-    y*=1+chestEnv*cw*(0.008+0.010*fw);
+    var _chestK=0.7+0.7*breath; /* inhale: chest really out */
+    x+=chestEnv*cw*(0.035*fw+0.005-0.009*bw2)*_chestK;
+    z+=chestEnv*cw*(0.015*fw+0.004)*_chestK;
+    y*=1+chestEnv*cw*(0.008+0.010*fw)*_chestK;
     var ib=(headPose.idleBreath||0)*(1-chestEnv);
     x+=ib*cw*0.018*fw;z+=ib*cw*0.007*fw;
     y*=1+ib*cw*0.008;
@@ -4855,9 +4964,15 @@ function gzDrawBody(beamFn){
     }
    }else if(gi===1||gi===3){ /* hind legs */
     var lw=Math.pow(clamp01((1.25-z)/1.15),1.25); /* v6.39 B hip */
-    x+=legSwing*lw
-     +0.10*Math.max(0,Math.cos(lp))*Math.sin(Math.PI*lw);
-    z+=legLift*Math.pow(lw,1.5);
+     x+=legSwing*lw*(1-braceE)
+      +0.10*Math.max(0,Math.cos(lp))*Math.sin(Math.PI*lw)
+        *(1-braceE)
+      /* braced: front foot forward, rear foot back,
+         knees bent a little, stance widened */
+      +braceE*lw*(side>0?0.17:-0.21)
+      -braceE*0.07*Math.sin(Math.PI*lw);
+     y+=side*braceE*0.075*lw;
+     z+=legLift*Math.pow(lw,1.5)*(1-braceE);
     /* v6.43: stomp raises one foot high then slams it;
        the ram drives both legs in a lunging stride.
        Smooth hip weights, so the hip cannot tear. */
@@ -4902,18 +5017,19 @@ function gzDrawBody(beamFn){
     var ew=smooth01((x-0.05)/0.35)
      *(1-smooth01((z-1.75)/0.20));
     if(ew>0){
-     var ea=(0.20+0.12*inh-0.88*slamE)*ew,
+     var ea=(0.20+0.12*inh+0.20*braceE-0.88*slamE)*ew,
          eca=Math.cos(ea),esa=Math.sin(ea);
      var edx=x-0.20,edz=z-1.52;
      x=0.20+edx*eca-edz*esa;
      z=1.52+edx*esa+edz*eca;
     }
     var aw=Math.pow(clamp01((1.95-z)/0.75),1.15);
-    x+=(armSwing*gz.swayAmp*(1-Math.min(1,slamE))
+     x+=(0.11*braceE
+      +armSwing*gz.swayAmp*(1-Math.min(1,slamE))*(1-braceE)
      +0.014*Math.sin((gz.idleT||0)*0.85-0.9+side*0.6)*(1-(gz.fall||0))
      -0.16*roarE-0.14*leanE-0.10*slamE)*aw;
-    y+=side*(0.10*roarE+0.08*slamE)*aw; /* v6.43: calmer raise */
-    z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE
+y+=side*(0.10*roarE+0.08*slamE+0.07*braceE)*aw;
+z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
      +0.014*Math.sin((gz.idleT||0)*0.85-1.3+side*0.6)*(1-(gz.fall||0)))*aw;
     /* v6.33: chest-out opens the shoulder girdle --
        the shoulders roll back, out and a little down
@@ -4947,8 +5063,11 @@ function gzDrawBody(beamFn){
     if(x<-0.35){
      var tt=clamp01((-0.35-x)/3.10),st=finStateAt(x);
      y+=(spineYAt(x)-gzInterp(REST_TAIL_Y,x))*(1-bw3*0.5);
-     z+=st[2]*0.06*(1-tt*0.30)+roarE*tt*0.12
-      -leanE*tt*0.05+Math.abs(gz.tailSweep)*tt*0.18;
+      z+=st[2]*0.06*(1-tt*0.30)+roarE*tt*0.12
+       -leanE*tt*0.05+Math.abs(gz.tailSweep)*tt*0.18
+       /* braced tail: pressed down and back as a prop */
+       -braceE*tt*tt*0.11;
+      x-=braceE*tt*tt*0.10;
     }
     var fw=smooth01((z-1.70)/0.50)*bw3;
     x+=(headPose.swayX||0)*fw*0.8;
@@ -5008,8 +5127,20 @@ function gzDrawBody(beamFn){
    /* v6.42: shoulders and the plates behind the head ride
       the same one-piece upper transform as trunk/head, so
       the shoulder and back junctions cannot tear either. */
-   if(gi===2||gi===4||(gi===6&&x>-0.40)){
-    var uw2=smooth01((z-1.30)/0.55)*(gi===6?0.45:1);
+    if(gi===2||gi===4||gi===6){
+     /* v6.55 (Shoma 22:31): the topmost fin stuck out
+        sideways like a blade. Cause: this head-follow
+        transform switched on per-vertex at x>-0.40, so
+        a plate crossing that line had some vertices
+        pitched with the head and the rest not -- the
+        plate sheared. Dorsal plates now take ONE weight
+        per plate, from the plate root, blended smoothly
+        along the spine: the whole plate moves as one. */
+     /* dorsal plates ride the WAIST rotation only
+        (projectInto): adding the head pitch on top
+        tipped the topmost plate ~38deg back in the
+        inhale, reading as a horizontal blade */
+     var uw2=gi===6?0:smooth01((z-1.30)/0.55);
     if(uw2>0){
      var upa2=headPose.angle*uw2,
          uca2=Math.cos(upa2),usa2=Math.sin(upa2);
@@ -5051,29 +5182,44 @@ function gzDrawBody(beamFn){
    if(_sy<_mny)_mny=_sy;if(_sy>_mxy)_mxy=_sy;
   }
   if(_mxx-_mnx<0.45&&_mxy-_mny<0.45)continue; /* v6.41: less detail dropped */
-  var fill=bm.fills[fi];
+  var fill=_bodyLit.fills[fi];
   /* v6.41 (Shoma 21:22): only the dorsal plates glow.
      The tail skin itself was lit at 0.38 through the
      whole charge -- "it is not the fins, the tail
      itself is glowing" was the wrongness. Tail and back
      skin never take the blue now. */
-  if(fi>=GZ_BODY_MESH.fr[6][0]){
-   var fst=finStateForStart(bm.finStartF[fi]),lit=fst[1];
-   if(lit>0.03){
-    /* v6.43 (Shoma 21:34): plates read as huge blue
-       shards. The glow tints the plate instead of
-       replacing it -- dark at the root, blue at the tip.
-       v6.49: the gradient is the height within the
-       plate itself (finHgtF), not above the back
-       centreline, so the small tail plates reach the
-       same blue at their tips as the back plates. */
-    var hh=bm.finHgtF[fi];
-    var k2=Math.min(1,lit*(0.16+0.52*Math.pow(hh,1.3)));
-    fill="rgb("+Math.round(bm.rgb[fi*3]+(80-bm.rgb[fi*3])*k2)+","
-     +Math.round(bm.rgb[fi*3+1]+(175-bm.rgb[fi*3+1])*k2)+","
-     +Math.round(bm.rgb[fi*3+2]+(245-bm.rgb[fi*3+2])*k2)+")";
+   if(fi>=GZ_BODY_MESH.fr[6][0]){
+    var fst=finStateForStart(bm.finStartF[fi]),lit=fst[1];
+    if(lit>0.03){
+     /* v6.55 (Shoma 22:31): not just blue paint -- the
+        plate EMITS. Root stays dark blue, the body of
+        the plate is saturated blue, and the upper part
+        runs to a near-white hot core. Gradient is the
+        height within the plate (finHgtF), so tail
+        plates reach the same core as back plates. */
+     var hh=bm.finHgtF[fi];
+     var k2=Math.min(1,lit*(0.30+0.85*Math.pow(hh,1.15)));
+     var hot=Math.pow(hh,2.1);
+     var tr=45+(238-45)*hot,tg=140+(250-140)*hot,
+         tb=255;
+     fill="rgb("+Math.round(_bodyLit.rgb[fi*3]+(tr-_bodyLit.rgb[fi*3])*k2)+","
+      +Math.round(_bodyLit.rgb[fi*3+1]+(tg-_bodyLit.rgb[fi*3+1])*k2)+","
+      +Math.round(_bodyLit.rgb[fi*3+2]+(tb-_bodyLit.rgb[fi*3+2])*k2)+")";
+    }
+   }else if(bm.cx[fi]>-0.75&&bm.cx[fi]<0.35){
+    /* light spilling onto the BACK skin beside lit rows
+       (never the tail skin: cx cut keeps it on the back) */
+    var _bl=finStateAt(bm.cx[fi])[1];
+    if(_bl>0.03){
+     var _bh=smooth01((bm.cz[fi]
+       -(gzInterp(DORSAL_BASE,bm.cx[fi])-0.42))/0.42);
+     var _bk=_bl*0.34*_bh;
+     if(_bk>0.01)fill="rgb("
+      +Math.round(_bodyLit.rgb[fi*3]+(70-_bodyLit.rgb[fi*3])*_bk)+","
+      +Math.round(_bodyLit.rgb[fi*3+1]+(155-_bodyLit.rgb[fi*3+1])*_bk)+","
+      +Math.round(_bodyLit.rgb[fi*3+2]+(240-_bodyLit.rgb[fi*3+2])*_bk)+")";
+    }
    }
-  }
   pushFace(GZ_BODY_SCR,GZ_BODY_DEP,GZ_BODY_MESH.f[fi],fill,"",null);
  }
  /* --- head vertices: jaw blend, then the rigid head pose --- */
@@ -5119,7 +5265,8 @@ function gzDrawBody(beamFn){
       culled cheek/jaw faces were part of the torn,
       see-through mouth and neck. */
    /* v6 head notes: no full outlines on individual facets */
-   pushFace(GZ_HEAD_SCR,GZ_HEAD_DEP,part.f[fi2],hm.fills[fi2],
+   pushFace(GZ_HEAD_SCR,GZ_HEAD_DEP,part.f[fi2],
+    gzLitFills(hm).fills[fi2],
     part.t.charAt(fi2)==="m"?"mouth":"head",null,off);
   }
  });
@@ -5172,8 +5319,8 @@ function gzDrawBody(beamFn){
   /* v6.43 (Shoma 21:34): the glow quad stuck out of
      the mouth as a blue triangle on his nose. Smaller,
      further back and lower, inside the mouth cavity. */
-  var glowLocal=[[0.50,-0.025,2.04],[0.59,0,2.05],
-   [0.50,0.025,2.04],[0.52,0,2.00]];
+   var glowLocal=[[0.50,-0.03,1.99],[0.60,0,2.00],
+    [0.50,0.03,1.99],[0.52,0,1.93]];
   var gf=GZ_FACE_POOL[faceCount];
   if(!gf){gf={p:new Float32Array(8),n:0,d:0,fill:"",tag:"",stroke:null};
    GZ_FACE_POOL[faceCount]=gf;}
@@ -5218,9 +5365,8 @@ function gzDrawBody(beamFn){
     polygon is wound the same way so overlaps fill
     instead of cancelling. One path, one fill. */
  ctx.save();
- ctx.fillStyle="rgba(0,0,0,.30)";
- ctx.beginPath();
- function _shadowPart(xyz,faceList,normals,off){
+ var _shA=0.05+0.27*_envL.daylight*(1-_envL.cloud*0.65);
+ function _shadowPart(xyz,faceList,normals,off,ox2,oy2){
   for(var fi3=0;fi3<faceList.length;fi3++){
    if(normals[fi3*3]*0.19-normals[fi3*3+1]*0.28
       +normals[fi3*3+2]*0.94<=-0.25)continue;
@@ -5232,10 +5378,10 @@ function gzDrawBody(beamFn){
     var qfa=(gz.fall||0)*1.35,qfc=Math.cos(qfa),qfs=Math.sin(qfa);
     var qyRaw=qy0*gzWidthK(qz0)*GZ_SIZE+qh0*gz.roll;
     var qh=Math.max(0,-qyRaw*qfs+qh0*qfc);
-    var qx=(qx0-gzLeanShift(pose0.lean,qz0))*GZ_SIZE-0.20*qh;
+    var qx=qx0*GZ_SIZE-0.20*qh; /* xyz already waist-rotated */
     var qy=qyRaw*qfc+qh0*qfs+0.30*qh;
-    sp.push([base[0]+fwdS[0]*qx+sideS[0]*qy,
-             base[1]+fwdS[1]*qx+sideS[1]*qy]);
+    sp.push([base[0]+fwdS[0]*qx+sideS[0]*qy+(ox2||0),
+             base[1]+fwdS[1]*qx+sideS[1]*qy+(oy2||0)]);
    }
    for(var sj=0;sj<sp.length;sj++){
     var sa=sp[sj],sb=sp[(sj+1)%sp.length];
@@ -5248,22 +5394,36 @@ function gzDrawBody(beamFn){
    ctx.closePath();
   }
  }
- _shadowPart(GZ_BODY_XYZ,GZ_BODY_MESH.f,meta.body.normals,0);
- _shadowPart(GZ_HEAD_XYZ,GZ_HEAD_MESH.skull.f,meta.skull.normals,0);
- _shadowPart(GZ_HEAD_XYZ,GZ_HEAD_MESH.jaw.f,meta.jaw.normals,
-  GZ_HEAD_MESH.skull.v.length/3);
- _shadowPart(GZ_HEAD_XYZ,GZ_HEAD_MESH.membrane.f,
-  meta.membrane.normals,
-  GZ_HEAD_MESH.skull.v.length/3+GZ_HEAD_MESH.jaw.v.length/3);
- ctx.fill();
+ function _shadowAll(ox2,oy2){
+  _shadowPart(GZ_BODY_XYZ,GZ_BODY_MESH.f,meta.body.normals,0,ox2,oy2);
+  _shadowPart(GZ_HEAD_XYZ,GZ_HEAD_MESH.skull.f,meta.skull.normals,0,ox2,oy2);
+  _shadowPart(GZ_HEAD_XYZ,GZ_HEAD_MESH.jaw.f,meta.jaw.normals,
+   GZ_HEAD_MESH.skull.v.length/3,ox2,oy2);
+  _shadowPart(GZ_HEAD_XYZ,GZ_HEAD_MESH.membrane.f,
+   meta.membrane.normals,
+   GZ_HEAD_MESH.skull.v.length/3+GZ_HEAD_MESH.jaw.v.length/3,ox2,oy2);
+ }
+ /* soft edge: a faint offset pass under the core pass,
+    weaker under cloud and at night */
+ ctx.fillStyle="rgba(0,0,0,"+(_shA*0.45).toFixed(3)+")";
+ ctx.beginPath();_shadowAll(2.5,1.5);ctx.fill();
+ ctx.fillStyle="rgba(0,0,0,"+_shA.toFixed(3)+")";
+ ctx.beginPath();_shadowAll(0,0);ctx.fill();
  /* blue aura along the lit dorsal rows */
- finGlowPts.forEach(function(g){
-  var gp=P([g[0],g[1],g[2]]),gr=TW()*(0.10+g[4]*0.26);
-  var gg=ctx.createRadialGradient(gp[0],gp[1],0,gp[0],gp[1],gr);
-  gg.addColorStop(0,"rgba(120,200,255,"+(0.05*g[3]).toFixed(3)+")");
-  gg.addColorStop(1,"rgba(60,140,255,0)");
-  ctx.fillStyle=gg;ctx.beginPath();ctx.arc(gp[0],gp[1],gr,0,7);ctx.fill();
- });
+  /* v6.55: emission halo in the air around the plates --
+     white-blue core falling off to blue, drawn under the
+     body so it spills past the silhouette, then again
+     over the back (below) as reflected light. Tail
+     points stay tight so the tail skin itself stays dark. */
+  finGlowPts.forEach(function(g){
+   var gp=P([g[0],g[1],g[2]]);
+   var gr=TW()*(g[0]<-1.4?0.16:0.34+g[4]*0.55);
+   var gg=ctx.createRadialGradient(gp[0],gp[1],0,gp[0],gp[1],gr);
+   gg.addColorStop(0,"rgba(215,242,255,"+(0.34*g[3]).toFixed(3)+")");
+   gg.addColorStop(0.35,"rgba(110,195,255,"+(0.22*g[3]).toFixed(3)+")");
+   gg.addColorStop(1,"rgba(50,130,255,0)");
+   ctx.fillStyle=gg;ctx.beginPath();ctx.arc(gp[0],gp[1],gr,0,7);ctx.fill();
+  });
  ctx.lineJoin="round";
  /* v5.99 (Shoma 15:10): the beam is interleaved with the
     head itself. Far-side head faces and the whole body
@@ -5272,7 +5432,7 @@ function gzDrawBody(beamFn){
     mouth aperture, neither from behind the body nor
     pasted on top of the face. */
  var _mouthLocal=gzHeadPoint([0.64,0,
-  2.13-0.10*gzJawDrop()],headPose);
+  2.04-0.14*gzJawDrop()],headPose);
  var _mouthDepth=depth(_mouthLocal);
  function _drawFace(f){
   ctx.beginPath();ctx.moveTo(f.p[0],f.p[1]);
@@ -5286,7 +5446,22 @@ function gzDrawBody(beamFn){
   beamFn();
   faces.forEach(function(f){
    if(f.tag==="head"&&f.d>=_mouthDepth-0.015)_drawFace(f);});
- }else faces.forEach(_drawFace);
+  }else faces.forEach(_drawFace);
+  /* reflected emission over the back plates/skin */
+  if(finGlowPts.length){
+   ctx.save();ctx.globalCompositeOperation="lighter";
+   finGlowPts.forEach(function(g){
+    if(g[0]<-1.4)return; /* tail skin stays dark */
+    var gp=P([g[0],g[1],g[2]]),gr=TW()*(0.30+g[4]*0.45);
+    var gg=ctx.createRadialGradient(gp[0],gp[1],0,gp[0],gp[1],gr);
+    gg.addColorStop(0,"rgba(150,215,255,"+(0.20*g[3]).toFixed(3)+")");
+    gg.addColorStop(0.5,"rgba(80,165,255,"+(0.10*g[3]).toFixed(3)+")");
+    gg.addColorStop(1,"rgba(50,130,255,0)");
+    ctx.fillStyle=gg;ctx.beginPath();
+    ctx.arc(gp[0],gp[1],gr,0,7);ctx.fill();
+   });
+   ctx.restore();
+  }
  /* v6.18: the v6 mesh carries modelled eyes; only the
     charging glow is overlaid, on the viewer-side iris
     (authored [1.33,+-0.15,1.875]). */
@@ -6424,7 +6599,7 @@ var skyWind={vx:0.045,vy:-0.004,speed:null,dir:null,gust:null,
  cover:null,at:0,fetching:false};
 try{var _sw=JSON.parse(localStorage.getItem("hvCityWind1")||"null");
  if(_sw&&_sw.vx!=null)skyWind=_sw;}catch(e){}
-function skyWindApply(speedMs,dirDeg,gustMs,cover){
+function skyWindApply(speedMs,dirDeg,gustMs,cover,code,isDay,precip){
  var th=dirDeg*Math.PI/180;
  /* tiles are ~50m; clouds aloft run faster than the 10m
     wind, but keep it stately: 3m/s -> 0.06, 8 -> 0.14,
@@ -6433,6 +6608,9 @@ function skyWindApply(speedMs,dirDeg,gustMs,cover){
  skyWind.vx=-Math.sin(th)*sp;skyWind.vy=Math.cos(th)*sp;
  skyWind.speed=speedMs;skyWind.dir=dirDeg;
  skyWind.gust=gustMs;skyWind.cover=cover;
+ if(code!=null)skyWind.code=code;
+ if(isDay!=null)skyWind.isDay=isDay;
+ if(precip!=null)skyWind.precip=precip;
  skyWind.at=Date.now();
  try{localStorage.setItem("hvCityWind1",JSON.stringify(skyWind));}catch(e){}
 }
@@ -6441,7 +6619,8 @@ function skyWindFetch(lat,lon){
  skyWind.fetching=true;
  var url="https://api.open-meteo.com/v1/forecast?latitude="+lat+
   "&longitude="+lon+"&current=wind_speed_10m,wind_direction_10m,"+
-  "wind_gusts_10m,cloud_cover&wind_speed_unit=ms&timezone=Asia%2FTokyo";
+  "wind_gusts_10m,cloud_cover,weather_code,is_day,precipitation"+
+   "&wind_speed_unit=ms&timezone=Asia%2FTokyo";
  fetch(url).then(function(r){if(!r.ok)throw new Error(r.status);
   return r.json();}).then(function(d){
   var cu=d&&d.current;
@@ -6449,7 +6628,10 @@ function skyWindFetch(lat,lon){
    throw new Error("wind payload");
   skyWindApply(+cu.wind_speed_10m,+cu.wind_direction_10m,
    cu.wind_gusts_10m==null?null:+cu.wind_gusts_10m,
-   cu.cloud_cover==null?null:+cu.cloud_cover);
+   cu.cloud_cover==null?null:+cu.cloud_cover,
+   cu.weather_code==null?null:+cu.weather_code,
+   cu.is_day==null?null:!!cu.is_day,
+   cu.precipitation==null?null:+cu.precipitation);
  }).catch(function(){}).then(function(){skyWind.fetching=false;});
 }
 function refreshSkyWind(){
@@ -6648,7 +6830,9 @@ function drawSkyClouds(w,h,dt){
   ctx.translate(p[0],p[1]);
   /* a slight tilt while blown; calm clouds stay level */
   ctx.rotate(Math.max(-0.20,Math.min(0.20,c.spin*0.16)));
-  ctx.globalAlpha=c.alpha*(1-c.tear*0.48)*(shadow?0.45:1)
+  var _env=cityEnv();
+  ctx.globalAlpha=c.alpha*(1-c.tear*0.48)
+   *(shadow?0.45*_env.daylight:0.30+0.70*_env.daylight)
    *(skyWind.cover==null?1:0.55+skyWind.cover/100*0.70)
    *cloudFade;
   ctx.drawImage(shadow?spr.shadow:spr.cloud,
@@ -6694,6 +6878,297 @@ function drawGrain(w,h){
    .translate(cam.ox%period,cam.oy%period).scale(gs,gs));
  }
  ctx.save();ctx.fillStyle=grainPat;ctx.fillRect(0,0,w,h);ctx.restore();
+}
+
+/* v6.55 (Shoma 22:32): the town follows the same clock
+   and weather as the 3D world -- same Asia/Tokyo solar
+   calculation (Toride lat 35.9, daylight smoothstep
+   -7..14deg, twilight band), same Open-Meteo weather
+   (city fetch above + the 3D world's hvWeather1 cache,
+   whichever is fresher). Night is readable dark blue,
+   never crushed black; window spill, streetlights, car
+   and train lights and the station glow are drawn over
+   the darkness. Dorsal emission, the beam and the
+   explosion light the surrounding town at night, the
+   flash turning night briefly to day. */
+var cityEnvCur=null,cityEnvAt=0;
+function cityEnv(){
+ var nowMs=Date.now();
+ if(cityEnvCur&&nowMs-cityEnvAt<1000&&
+    !window.__damplowCityEnvOverride)return cityEnvCur;
+ var n=torideNowParts();
+ var minutes=(n.hour%24)*60+n.minute+n.second/60;
+ var doy=Math.floor((Date.UTC(n.year,n.month-1,n.day)-
+  Date.UTC(n.year,0,0))/86400000);
+ var decl=-23.44*Math.cos((360/365)*(doy+10)*Math.PI/180);
+ var lat=35.9*Math.PI/180,dec=decl*Math.PI/180;
+ var ha=(minutes/60-12)*15*Math.PI/180;
+ var sinE=Math.sin(lat)*Math.sin(dec)+
+  Math.cos(lat)*Math.cos(dec)*Math.cos(ha);
+ var elevDeg=Math.asin(Math.max(-1,Math.min(1,sinE)))*180/Math.PI;
+ function sstep(a,b,v){var t=Math.max(0,Math.min(1,(v-a)/(b-a)));
+  return t*t*(3-2*t);}
+ var daylight=sstep(-7,14,elevDeg);
+ var twilight=Math.max(0,Math.min(1,1-Math.abs(elevDeg+1)/9));
+ var code=skyWind.code,cover=skyWind.cover;
+ try{
+  var hw=JSON.parse(localStorage.getItem("hvWeather1")||"null");
+  if(hw&&hw.weatherCode!=null){
+   var hwAt=hw.fetchedAt?Date.parse(hw.fetchedAt):0;
+   if(code==null||hwAt>(skyWind.at||0)){
+    code=hw.weatherCode;
+    if(hw.cloudCover!=null)cover=hw.cloudCover;
+   }
+  }
+ }catch(e){}
+ var cloud=cover==null?0.35:Math.max(0,Math.min(1,cover/100));
+ var rain=0,snow=0,fog=0;
+ if(code!=null){
+  if(code>=51&&code<=55)rain=0.35;
+  else if(code===56||code===57)rain=0.45;
+  else if(code===61||code===66||code===80)rain=0.6;
+  else if(code===63||code===81)rain=0.8;
+  else if(code===65||code===67||code===82||code>=95)rain=1;
+  if((code>=71&&code<=77)||code===85||code===86)snow=0.8;
+  if(code===45||code===48)fog=1;
+ }
+ if(rain>0)cloud=Math.max(cloud,0.75);
+ var azim=Math.atan2(Math.sin(ha),
+  Math.cos(ha)*Math.sin(lat)-Math.tan(dec)*Math.cos(lat))+Math.PI;
+ var elevRad=elevDeg*Math.PI/180;
+ var env={daylight:daylight,twilight:twilight,
+  night:1-daylight,cloud:cloud,rain:rain,snow:snow,fog:fog,
+  code:code,elevDeg:elevDeg,
+  sunEast:Math.sin(azim)*Math.cos(elevRad),
+  sunNorth:Math.cos(azim)*Math.cos(elevRad),
+  sunUp:Math.max(0.03,Math.sin(elevRad))};
+ var ov=window.__damplowCityEnvOverride;
+ if(ov){for(var k in ov)env[k]=ov[k];
+  if(ov.daylight!=null&&ov.night==null)env.night=1-ov.daylight;}
+ cityEnvCur=env;cityEnvAt=nowMs;
+ return env;
+}
+function cityGlow(x,y,rx,ry,stops){
+ ctx.save();ctx.translate(x,y);ctx.scale(1,ry/Math.max(1,rx));
+ var g=ctx.createRadialGradient(0,0,0,0,0,rx);
+ stops.forEach(function(st){g.addColorStop(st[0],st[1]);});
+ ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,rx,0,7);ctx.fill();
+ ctx.restore();
+}
+function drawCityEnv(w,h,env,order,onScr){
+ /* darkness / twilight / cloud / fog grade */
+ if(env.night>0.02){
+  ctx.fillStyle="rgba(10,16,42,"+(0.36*env.night).toFixed(3)+")";
+  ctx.fillRect(0,0,w,h);
+ }
+ if(env.twilight>0.02&&env.daylight<0.85){
+  ctx.fillStyle="rgba(255,138,62,"+
+   (0.15*env.twilight*(1-env.cloud*0.6)).toFixed(3)+")";
+  ctx.fillRect(0,0,w,h);
+ }
+ if(env.cloud>0.05&&env.daylight>0.05){
+  ctx.fillStyle="rgba(96,106,118,"+
+   (0.20*env.cloud*env.daylight).toFixed(3)+")";
+  ctx.fillRect(0,0,w,h);
+ }
+ if(env.rain>0){
+  ctx.fillStyle="rgba(40,52,72,"+(0.16*env.rain).toFixed(3)+")";
+  ctx.fillRect(0,0,w,h);
+ }
+ if(env.fog>0){
+  ctx.fillStyle="rgba(196,204,210,"+
+   (0.30*env.fog*(0.4+0.6*env.daylight)).toFixed(3)+")";
+  ctx.fillRect(0,0,w,h);
+ }
+ /* soft vignette: edges fall off, centre holds */
+ var vg=ctx.createRadialGradient(w/2,h/2,Math.min(w,h)*0.42,
+  w/2,h/2,Math.max(w,h)*0.78);
+ vg.addColorStop(0,"rgba(4,6,14,0)");
+ vg.addColorStop(1,"rgba(4,6,14,"+
+  (0.10+0.16*env.night).toFixed(3)+")");
+ ctx.fillStyle=vg;ctx.fillRect(0,0,w,h);
+ var night=env.night;
+ if(night>0.04){
+  ctx.save();ctx.globalCompositeOperation="lighter";
+  /* streetlights: deterministic lamps along roads,
+     warm pool on the ground + bright head */
+  var lampBudget=260;
+  for(var oi=0;oi<order.length&&lampBudget>0;oi++){
+   var ox=order[oi][1],oy=order[oi][2];
+   if((ox*7+oy*13)%9!==0)continue;
+   var ta=tile(ox,oy);
+   if(!ta||ta.t!=="road"||!onScr(ox,oy))continue;
+   lampBudget--;
+   var lp=proj(ox+0.5,oy+0.5,elevAt(ox+0.5,oy+0.5));
+   var lr=Math.max(7,TW()*0.55);
+   cityGlow(lp[0],lp[1],lr*(1+env.rain*0.5),
+    lr*(0.42-env.rain*0.14),[
+    [0,"rgba(255,196,110,"+
+     (0.30*night*(1+env.rain*0.5)).toFixed(3)+")"],
+    [0.45,"rgba(255,170,80,"+(0.13*night).toFixed(3)+")"],
+    [1,"rgba(255,150,60,0)"]]);
+   ctx.fillStyle="rgba(255,226,170,"+(0.95*night).toFixed(3)+")";
+   ctx.beginPath();
+   ctx.arc(lp[0],lp[1]-Math.max(3,TW()*0.16),
+    Math.max(1.1,TW()*0.035),0,7);ctx.fill();
+  }
+  /* station + rotary: brighter cool/warm cluster */
+  [[28.3,26.2,1.5,"255,214,150"],[27.2,27.4,1.1,"210,230,255"],
+   [29.4,27.6,1.1,"255,214,150"],[28.3,28.6,1.3,"255,226,180"],
+   [26.6,25.6,0.9,"255,200,130"],[30.0,25.8,0.9,"210,230,255"]]
+  .forEach(function(sp){
+   var pp=proj(sp[0],sp[1],elevAt(sp[0],sp[1])+6);
+   var rr=TW()*sp[2];
+   cityGlow(pp[0],pp[1],rr,rr*0.45,[
+    [0,"rgba("+sp[3]+","+(0.34*night).toFixed(3)+")"],
+    [1,"rgba("+sp[3]+",0)"]]);
+  });
+  /* car headlights / taillights */
+  cars.forEach(function(car){
+   if(car.state!=="drive")return;
+   var hx=Math.cos(car.ang),hy=Math.sin(car.ang);
+   var fp=proj(car.x+hx*0.35,car.y+hy*0.35,
+    elevAt(car.x,car.y)+4);
+   var ap=proj(car.x+hx*1.7,car.y+hy*1.7,
+    elevAt(car.x,car.y)+1);
+   var dx=ap[0]-fp[0],dy=ap[1]-fp[1],
+       dl=Math.hypot(dx,dy)||1,px=-dy/dl,py=dx/dl;
+   var spread=Math.max(3,TW()*0.16);
+   ctx.fillStyle="rgba(255,232,180,"+(0.20*night).toFixed(3)+")";
+   ctx.beginPath();ctx.moveTo(fp[0],fp[1]);
+   ctx.lineTo(ap[0]+px*spread,ap[1]+py*spread);
+   ctx.lineTo(ap[0]-px*spread,ap[1]-py*spread);
+   ctx.closePath();ctx.fill();
+   ctx.fillStyle="rgba(255,244,210,"+(0.95*night).toFixed(3)+")";
+   ctx.beginPath();ctx.arc(fp[0],fp[1],
+    Math.max(1.2,TW()*0.04),0,7);ctx.fill();
+   var bp=proj(car.x-hx*0.28,car.y-hy*0.28,
+    elevAt(car.x,car.y)+5);
+   ctx.fillStyle="rgba(255,52,40,"+(0.9*night).toFixed(3)+")";
+   ctx.beginPath();ctx.arc(bp[0],bp[1],
+    Math.max(1.1,TW()*0.035),0,7);ctx.fill();
+  });
+  /* train: lit windows + headlight */
+  trainCars.forEach(function(tc){
+   if(tc.x<-90||tc.state!=="drive")return;
+   var hx=Math.cos(tc.ang),hy=Math.sin(tc.ang);
+   var a=proj(tc.x-hx*0.7,tc.y-hy*0.7,elevAt(tc.x,tc.y)+12);
+   var b=proj(tc.x+hx*0.7,tc.y+hy*0.7,elevAt(tc.x,tc.y)+12);
+   ctx.strokeStyle="rgba(255,222,160,"+(0.85*night).toFixed(3)+")";
+   ctx.lineWidth=Math.max(1.4,TW()*0.07);ctx.lineCap="round";
+   ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);
+   ctx.stroke();
+   if(tc.index===0){
+    var hp=proj(tc.x+hx*0.85,tc.y+hy*0.85,
+     elevAt(tc.x,tc.y)+8);
+    var hr=TW()*0.85;
+    cityGlow(hp[0],hp[1],hr,hr*0.5,[
+     [0,"rgba(255,240,205,"+(0.5*night).toFixed(3)+")"],
+     [1,"rgba(255,220,160,0)"]]);
+   }
+  });
+  ctx.restore();
+ }
+ /* kaiju light on the town: dorsal emission grows with
+    the charge, the beam lights its corridor, and the
+    explosion flash turns night briefly to day */
+ var glowNight=0.25+0.75*night;
+ if(gz.mode!=="absent"&&gz.mode!=="leave"&&gz.act==="beam"){
+  var ph=gz.actPhase;
+  ctx.save();ctx.globalCompositeOperation="lighter";
+  if(ph<GZ_BEAM.hold){
+   var str=smooth01(ph/GZ_BEAM.fin);
+   if(str>0.01){
+    var cp=proj(gz.x-gz.hx*1.1,gz.y-gz.hy*1.1,
+     elevAt(gz.x,gz.y)+26);
+    var rr2=TW()*(1.6+6.5*str);
+    var flick=0.9+0.1*Math.sin(ph*13);
+    cityGlow(cp[0],cp[1],rr2,rr2*0.52,[
+     [0,"rgba(190,232,255,"+
+       (0.34*str*glowNight*flick).toFixed(3)+")"],
+     [0.4,"rgba(90,180,255,"+
+       (0.20*str*glowNight*flick).toFixed(3)+")"],
+     [1,"rgba(50,130,255,0)"]]);
+   }
+  }
+  if(ph>=GZ_BEAM.fire&&ph<GZ_BEAM.boom){
+   var mouth=gzMouthScreen();
+   var hit=proj(gz.beamTx,gz.beamTy,
+    elevAt(gz.beamTx,gz.beamTy)+16);
+   var grow=Math.min(1,(ph-GZ_BEAM.fire)/
+    (GZ_BEAM.hit-GZ_BEAM.fire));
+   var tip=[mouth[0]+(hit[0]-mouth[0])*Math.pow(grow,0.85),
+            mouth[1]+(hit[1]-mouth[1])*Math.pow(grow,0.85)];
+   ctx.lineCap="round";
+   [[3.4,0.10],[1.7,0.16],[0.8,0.20]].forEach(function(L){
+    ctx.strokeStyle="rgba(120,200,255,"+
+     (L[1]*glowNight).toFixed(3)+")";
+    ctx.lineWidth=TW()*L[0];
+    ctx.beginPath();ctx.moveTo(mouth[0],mouth[1]);
+    ctx.lineTo(tip[0],tip[1]);ctx.stroke();
+   });
+   var ir=TW()*2.6;
+   cityGlow(tip[0],tip[1],ir,ir*0.55,[
+    [0,"rgba(220,245,255,"+(0.5*glowNight).toFixed(3)+")"],
+    [1,"rgba(90,180,255,0)"]]);
+   gzDrawBeam(); /* shaft itself back over the darkness */
+  }
+  if(ph>=GZ_BEAM.boom){
+   var bt=ph-GZ_BEAM.boom;
+   var ep=proj(gz.beamTx,gz.beamTy,
+    elevAt(gz.beamTx,gz.beamTy)+18);
+   /* flash: night town lit like day for an instant */
+   var flash=Math.max(0,1-bt/0.55);
+   if(flash>0){
+    ctx.fillStyle="rgba(235,244,255,"+
+     (0.62*flash*flash*(0.35+0.65*night)).toFixed(3)+")";
+    ctx.fillRect(0,0,w,h);
+   }
+   var fire=Math.max(0,1-bt/2.6);
+   if(fire>0){
+    var fr=TW()*(3.5+5.5*Math.min(1,bt/0.8));
+    cityGlow(ep[0],ep[1],fr,fr*0.55,[
+     [0,"rgba(255,236,200,"+
+       (0.55*fire*glowNight).toFixed(3)+")"],
+     [0.4,"rgba(255,170,80,"+
+       (0.32*fire*glowNight).toFixed(3)+")"],
+     [1,"rgba(255,120,40,0)"]]);
+   }
+  }
+  ctx.restore();
+ }
+ /* precipitation over everything */
+ if(env.rain>0.02||env.snow>0.02){
+  var tNow=performance.now()/1000;
+  ctx.save();
+  if(env.rain>0.02){
+   var nDrops=Math.round(150*env.rain);
+   ctx.strokeStyle="rgba(190,215,240,"+
+    (0.38*(0.35+0.65*env.daylight)+0.18*night).toFixed(3)+")";
+   ctx.lineWidth=1;ctx.beginPath();
+   var slant=skyWind.vx*90;
+   for(var di=0;di<nDrops;di++){
+    var seedD=(di*2654435761)%10000/10000;
+    var rx=((seedD*w+tNow*(30+slant))%w+w)%w;
+    var ry=((seedD*7919+tNow*(620+seedD*260))%h+h)%h;
+    ctx.moveTo(rx,ry);
+    ctx.lineTo(rx+slant*0.03,ry+11+seedD*7);
+   }
+   ctx.stroke();
+  }
+  if(env.snow>0.02){
+   ctx.fillStyle="rgba(245,248,255,0.85)";
+   for(var si2=0;si2<130;si2++){
+    var seedS=(si2*40503)%10000/10000;
+    var sx2=((seedS*w+Math.sin(tNow*0.7+si2)*14+
+     tNow*12)%w+w)%w;
+    var sy2=((seedS*6131+tNow*(46+seedS*40))%h+h)%h;
+    ctx.beginPath();
+    ctx.arc(sx2,sy2,1.1+seedS*1.7,0,7);ctx.fill();
+   }
+  }
+  ctx.restore();
+ }
 }
 var cachedOrder=null,cachedOrderKey="";
 function drawCity(dt){
@@ -6778,6 +7253,8 @@ function drawCity(dt){
   else if(it.type==="kaiju")drawKaijuActor(it.o);
  });
  gzDrawFire();gzDrawDebris();kaijuLabels(actors);
+ var env=cityEnv();
+ drawCityEnv(w,h,env,order,onScr);
  drawSkyClouds(w,h,dt);
  if(cam.zoom>0.32){
   drawLabel(36.5,30.2,elevAt(36.5,30.2)+6,"芸大通り");
@@ -6812,11 +7289,31 @@ function drawCity(dt){
    back walls, furniture faces and depth order all follow
    the viewing angle instead of the picture just spinning. */
 function roomProjFactory(w,h){
- var s=Math.min(w,h)/8.0,ox=w/2,oy=h*0.24;
+ /* v6.55 (Shoma 22:33): the room was crushed into the
+    top half with dark blank below -- scale came from
+    width alone and the origin sat at h*0.24. Now the
+    projected room bounds (floor + wall tops, at the
+    current rotation) are fitted into the stage between
+    the buttons and the name plate, centred, one scale
+    for room, furniture and Keanu alike. */
  var co=Math.cos(roomRot),si=Math.sin(roomRot);
- return function(x,y,z){
+ function unit(x,y,z){
   var dx=x-3,dy=y-3,rx=dx*co-dy*si,ry=dx*si+dy*co;
-  return [ox+(rx-ry)*s,oy+(rx+ry)*s*0.5-(z||0)*s*0.92];};
+  return [(rx-ry),(rx+ry)*0.5-(z||0)*0.92];}
+ var mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
+ [[0,0,0],[6,0,0],[6,6,0],[0,6,0],
+  [0,0,3.1],[6,0,3.1],[6,6,3.1],[0,6,3.1]].forEach(function(q){
+  var u=unit(q[0],q[1],q[2]);
+  mnx=Math.min(mnx,u[0]);mxx=Math.max(mxx,u[0]);
+  mny=Math.min(mny,u[1]);mxy=Math.max(mxy,u[1]);});
+ var availW=Math.max(120,w-6),availH=Math.max(160,h-122);
+ var s=Math.min(availW/(mxx-mnx),availH/(mxy-mny));
+ var ox=w/2-(mnx+mxx)/2*s;
+ var oy=58+availH/2-(mny+mxy)/2*s;
+ var P=function(x,y,z){
+  var u=unit(x,y,z);return [ox+u[0]*s,oy+u[1]*s];};
+ P.s=s;
+ return P;
 }
 function roomViewerDir(){
  /* direction toward the viewer, in room axes (unnormalised) */
@@ -6825,9 +7322,9 @@ function roomViewerDir(){
 }
 /* furniture footprints Keanu steers around, per building kind */
 var ROOM_OBSTACLES={
- R:[[0.3,0.4,1.5,2.6],[3.9,0.3,1.8,0.8],[2.2,2.6,1.7,1.1],
-    [2.0,2.9,0.45,0.45],[4.1,2.9,0.45,0.45],[0.3,4.2,2.2,0.9],
-    [5.1,3.4,0.35,1.7],[0.25,3.0,0.5,1.1],[4.4,3.9,1.0,1.0]],
+ R:[[0.3,0.3,1.4,2.1],[3.9,0.3,1.8,0.65],[2.3,2.7,1.4,0.9],
+    [2.05,2.95,0.45,0.45],[3.85,2.95,0.45,0.45],[0.3,4.35,2.0,0.85],
+    [5.35,3.55,0.2,1.45],[0.25,3.0,0.4,1.0],[4.4,3.9,1.0,1.0]],
  C:[[0.3,0.15,5.2,0.35],[0.4,0.75,4.6,0.9],
     [0.8,1.95,0.5,0.5],[1.85,1.95,0.5,0.5],[2.9,1.95,0.5,0.5],
     [3.95,1.95,0.5,0.5],[0.5,3.6,1.5,1.0],[3.4,3.8,1.5,1.0]],
@@ -6882,7 +7379,50 @@ function updateInteriorPerson(kind,dt){
  }
  return p;
 }
+/* v6.55 (Shoma 22:33): the 3D Constantine himself in
+   the room. Frames are rendered from the actual
+   person5 model (Walking + Idle clips, 16 directions)
+   into hv-keanu-room-b64.js, lazy-loaded on first
+   interior open; depth-sorted with the furniture like
+   everything else. The flat drawing below is only the
+   fallback while the sheet loads / if it fails. */
+var keanuSheet=null,keanuSheetState=0;
+function keanuSheetLoad(){
+ if(keanuSheetState)return;keanuSheetState=1;
+ function use(b64){
+  var img=new Image();
+  img.onload=function(){keanuSheet=img;};
+  img.src="data:image/png;base64,"+b64;
+ }
+ if(window.HV_KEANU_ROOM_B64){use(window.HV_KEANU_ROOM_B64);return;}
+ if(typeof fetch!=="function")return;
+ fetch("hv-keanu-room-b64.js?v=655").then(function(r){
+  if(!r.ok)throw new Error(r.status);return r.text();
+ }).then(function(t){
+  (0,eval)(t);
+  if(window.HV_KEANU_ROOM_B64)use(window.HV_KEANU_ROOM_B64);
+ }).catch(function(){});
+}
+function drawKeanu3D(P,s,v,p){
+ if(!keanuSheet){keanuSheetLoad();return false;}
+ var feet=P(p.x,p.y,0);
+ var viewAng=Math.atan2(v[1],v[0]);
+ var rel=p.heading-viewAng;
+ while(rel>Math.PI)rel-=Math.PI*2;
+ while(rel<=-Math.PI)rel+=Math.PI*2;
+ /* sheet columns: 0 = facing viewer, then turning */
+ var dir=((Math.round(-rel/(Math.PI*2)*16)%16)+16)%16;
+ var row=p.moving?1+(Math.floor(p.phase/Math.PI*4)%8):0;
+ var u=s*0.92;
+ var dh=1.86*u*(144/132),dw=dh*72/108;
+ ctx.fillStyle="rgba(0,0,0,.30)";ctx.beginPath();
+ ctx.ellipse(feet[0],feet[1]+2,0.30*u,0.10*u,0,0,7);ctx.fill();
+ ctx.drawImage(keanuSheet,dir*72,row*108,72,108,
+  feet[0]-dw/2,feet[1]-dh*(138/144),dw,dh);
+ return true;
+}
 function drawKeanu(P,s,v,p){
+ if(drawKeanu3D(P,s,v,p))return;
  /* Constantine: black long coat, white shirt, loosened
     black tie, short black hair, light stubble. Drawn in
     screen space at his projected feet; shirt/tie/face
@@ -6968,9 +7508,11 @@ function drawKeanu(P,s,v,p){
 }
 function drawInterior(dt){
  var w=canvas.clientWidth,h=canvas.clientHeight;
- ctx.fillStyle="#2c3440";ctx.fillRect(0,0,w,h);
+ var _bg=ctx.createLinearGradient(0,0,0,h);
+ _bg.addColorStop(0,"#39424f");_bg.addColorStop(1,"#20262f");
+ ctx.fillStyle=_bg;ctx.fillRect(0,0,w,h);
  var b=interior.b,P=roomProjFactory(w,h),v=roomViewerDir();
- var s=Math.min(w,h)/8.0;
+ var s=P.s;
  var person=updateInteriorPerson(b.kind,dt);
  function poly2(pts,fill){ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
   for(var i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);
@@ -6991,6 +7533,17 @@ function drawInterior(dt){
    if(v[0]>0.001)poly2([B,C,C0,B0],c2);            /* east face */
    if(v[0]<-0.001)poly2([A,D,D0,A0],shade(c2,0.82)); /* west face */
    poly2([A,B,C,D],c3);});}
+ // dollhouse base: the room sits on a wooden plinth
+ // with a soft shadow, so portrait screens are not
+ // half empty darkness around a small room
+ var _base=[P(-0.55,-0.55,0),P(6.55,-0.55,0),
+            P(6.55,6.55,0),P(-0.55,6.55,0)];
+ ctx.fillStyle="rgba(0,0,0,.18)";ctx.beginPath();
+ ctx.ellipse(w/2,_base[2][1]+14,w*0.44,16,0,0,7);ctx.fill();
+ poly2(_base.map(function(q){return [q[0],q[1]+14];}),"#4a3826");
+ poly2([_base[3],_base[2],
+        [_base[2][0],_base[2][1]+14],[_base[3][0],_base[3][1]+14]],"#5d4630");
+ poly2(_base,"#6d543a");
  // floor, with plank lines that turn with the room
  poly2([P(0,0,0),P(6,0,0),P(6,6,0),P(0,6,0)],
    b.kind==="I"?"#8a8d90":b.kind==="C"?"#9a7a54":"#b08c5e");
@@ -7025,19 +7578,30 @@ function drawInterior(dt){
   }
  });
  // pendant lamp glow under everything standing
- var lp=P(3,3,3.0),lb=P(3,3,2.35);
- ctx.fillStyle="rgba(255,217,138,.20)";ctx.beginPath();
- ctx.arc(lb[0],lb[1]+10,52,0,7);ctx.fill();
+ var lp=P(4.2,4.2,3.1),lb=P(4.2,4.2,2.35);
+ var _lampG=ctx.createRadialGradient(lb[0],lb[1]+s*0.18,2,
+  lb[0],lb[1]+s*0.18,s*1.7);
+ _lampG.addColorStop(0,"rgba(255,222,150,.34)");
+ _lampG.addColorStop(1,"rgba(255,222,150,0)");
+ ctx.fillStyle=_lampG;ctx.beginPath();
+ ctx.arc(lb[0],lb[1]+s*0.18,s*1.7,0,7);ctx.fill();
  if(b.kind==="R"){
-  box(0.3,0.4,1.5,2.6,0.55,"#7a8aa0","#93a5ba","#e8e2d2");       // bed
-  box(0.3,0.4,1.5,0.7,0.72,"#c8d4e2","#dbe6f0","#f4f6f8");       // pillow
-  box(3.9,0.3,1.8,0.8,0.95,"#8a9296","#a8b0b4","#c8ced2");       // kitchen
-  box(2.2,2.6,1.7,1.1,0.72,"#7a5a38","#8f6c44","#a87f52");       // table
-  box(2.0,2.9,0.45,0.45,0.48,"#6a4c2e","#7d5a38","#8f6c44");     // chair
-  box(4.1,2.9,0.45,0.45,0.48,"#6a4c2e","#7d5a38","#8f6c44");
-  box(0.3,4.2,2.2,0.9,0.75,"#5a6a72","#6d7f88","#80929b");       // sofa
-  box(5.1,3.4,0.35,1.7,1.25,"#2c2c30","#3a3a40","#222226");      // TV
-  box(0.25,3.0,0.5,1.1,1.8,"#6a4c2e","#7d5a38","#8f6c44");       // shelf
+  poly2([P(1.9,2.5,0.01),P(4.6,2.5,0.01),P(4.6,4.6,0.01),P(1.9,4.6,0.01)],"#7a4a42"); // rug
+  box(0.3,0.3,1.4,2.1,0.55,"#7a8aa0","#93a5ba","#e8e2d2");       // bed
+  box(0.34,1.15,1.32,1.2,0.60,"#44557a","#54688f","#5d74a0");     // blanket
+  box(0.45,0.4,1.1,0.55,0.68,"#c8d4e2","#dbe6f0","#f4f6f8");     // pillow
+  box(3.9,0.3,1.8,0.65,0.9,"#8a9296","#a8b0b4","#c8ced2");       // kitchen
+  box(4.15,0.42,0.7,0.4,0.92,"#5a6066","#6a7076","#3c4248");      // sink
+  box(2.3,2.7,1.4,0.9,0.72,"#7a5a38","#8f6c44","#a87f52");       // table
+  box(2.05,2.95,0.45,0.45,0.46,"#6a4c2e","#7d5a38","#8f6c44");   // chair
+  box(3.85,2.95,0.45,0.45,0.46,"#6a4c2e","#7d5a38","#8f6c44");
+  box(0.3,4.35,2.0,0.85,0.45,"#5a6a72","#6d7f88","#80929b");     // sofa seat
+  box(0.3,4.95,2.0,0.25,0.85,"#4c5a62","#5d6f78","#6d7f88");     // sofa back
+  box(0.3,4.35,0.25,0.85,0.68,"#4c5a62","#5d6f78","#6d7f88");    // arms
+  box(2.05,4.35,0.25,0.85,0.68,"#4c5a62","#5d6f78","#6d7f88");
+  box(5.35,3.55,0.16,1.45,1.05,"#2c2c30","#3a3a40","#222226");   // TV
+  box(5.30,3.65,0.05,1.25,0.92,"#9fc4d8","#b8d8e8","#8ab4c8");   // screen
+  box(0.25,3.0,0.4,1.0,1.8,"#6a4c2e","#7d5a38","#8f6c44");       // shelf
   for(var i=0;i<4;i++)box(0.32,3.08+i*0.24,0.36,0.18,1.45,
     ["#a83a2e","#2e5a8a","#3a7a4a","#c8a23c"][i],"#888","#aaa");
   // easel by the window (Toride / Geidai flavour)
@@ -7080,7 +7644,8 @@ function drawInterior(dt){
  // pendant lamp itself hangs above everyone's head
  ctx.strokeStyle="#333";ctx.lineWidth=2;
  ctx.beginPath();ctx.moveTo(lp[0],lp[1]);ctx.lineTo(lb[0],lb[1]);ctx.stroke();
- ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(lb[0],lb[1]+6,10,0,7);ctx.fill();
+ ctx.fillStyle="#ffd98a";ctx.beginPath();
+ ctx.arc(lb[0],lb[1]+s*0.1,Math.max(5,s*0.17),0,7);ctx.fill();
  // name plate
  ctx.font="17px DotGothic16,sans-serif";ctx.textAlign="left";ctx.textBaseline="top";
  var title=b.name+"（"+({R:"住宅",C:"商業",I:"工業"}[b.kind])+" Lv"+b.level+"）";
@@ -7390,6 +7955,16 @@ window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,
  summonGodzilla:function(){summonKaiju("godzilla");},
  testSummonGodzilla:gzTestSummon,testBeam:gzTestBeam,
  summonKaiju:summonKaiju,
+ setEnvOverride:function(o){
+  window.__damplowCityEnvOverride=o;cityEnvCur=null;
+  return cityEnv();},
+ getEnv:function(){return cityEnv();},
+ openInteriorAt:function(x,y){
+  var a=tile(x,y);if(!a||!a.b)return null;
+  interior={x:x,y:y,b:a.b};interiorPerson=null;
+  root.classList.add("interior");
+  return a.b.name;},
+ setRoomRot:function(r){roomRot=r;return roomRot;},
  summonGhidorah:function(){summonKaiju("ghidorah");},
  summonKong:function(){summonKaiju("kong");},
  summonUltraman:function(){summonKaiju("ultraman");},
