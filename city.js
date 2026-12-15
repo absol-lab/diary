@@ -2839,23 +2839,38 @@ function gzPickBeamTarget(){
  if(rnd()<0.32)aim=(rnd()-0.5)*0.42;          /* near front */
  else aim=(rnd()<0.5?-1:1)*(0.48+rnd()*0.55); /* off to a side */
  gz.beamAim=aim;
- var best=null,bd=1e9;
- for(var y=0;y<H;y++)for(var x=0;x<W;x++){
-  var a=tile(x,y);if(!a||!a.b||gzHit[x+","+y])continue;
-  var dx=x+0.5-gz.x,dy=y+0.5-gz.y,d=Math.hypot(dx,dy);
-  if(d<6.5||d>17)continue; /* v5.64: far target, long beam */
-  var dot=(dx*gz.hx+dy*gz.hy)/(d||1);
-  var cross=(gz.hx*dy-gz.hy*dx)/(d||1);
-  var rel=Math.atan2(cross,dot); /* signed angle off his facing */
-  if(Math.abs(rel)>1.22)continue; /* never behind him */
-  var score=Math.abs(d-12.5)*0.55
-           +Math.abs(rel-aim)*9+rnd()*1.1;
-  if(score<bd){bd=score;best=[x+0.5,y+0.5];}
+ /* v6.34 (Shoma 2026-12-15 20:39): the reach was too
+    short. The impact point now sits about twice as far
+    away -- preferred 24 tiles, allowed 15-32 -- so the
+    shaft crosses a long stretch of town before it
+    strikes. If no standing building lies that far in
+    the aim direction (he is near the far edge, or that
+    side is already rubble), fall back in steps to the
+    longest shot the town still offers instead of
+    dropping back to a short one. Charge, silence and
+    impact timing are untouched. */
+ var tiers=[[15,32,24],[10,32,20],[6.5,32,16]];
+ for(var ti=0;ti<tiers.length;ti++){
+  var best=null,bd=1e9;
+  for(var y=0;y<H;y++)for(var x=0;x<W;x++){
+   var a=tile(x,y);if(!a||!a.b||gzHit[x+","+y])continue;
+   var dx=x+0.5-gz.x,dy=y+0.5-gz.y,d=Math.hypot(dx,dy);
+   if(d<tiers[ti][0]||d>tiers[ti][1])continue;
+   var dot=(dx*gz.hx+dy*gz.hy)/(d||1);
+   var cross=(gz.hx*dy-gz.hy*dx)/(d||1);
+   var rel=Math.atan2(cross,dot); /* signed angle off his facing */
+   if(Math.abs(rel)>1.22)continue; /* never behind him */
+   var score=Math.abs(d-tiers[ti][2])*0.8
+            +Math.abs(rel-aim)*9+rnd()*1.1;
+   if(score<bd){bd=score;best=[x+0.5,y+0.5];}
+  }
+  if(best)return best;
  }
- if(best)return best;
  var ca=Math.cos(aim),sa=Math.sin(aim);
- return [gz.x+(gz.hx*ca-gz.hy*sa)*13,
-         gz.y+(gz.hx*sa+gz.hy*ca)*13];
+ /* no building left in range: still strike far, but
+    keep the impact inside the town */
+ return [Math.max(2,Math.min(W-2,gz.x+(gz.hx*ca-gz.hy*sa)*24)),
+         Math.max(2,Math.min(H-2,gz.y+(gz.hx*sa+gz.hy*ca)*24))];
 }
 /* v5.93 (Shoma 14:33): the whole verbalised Minus One
    sequence at film pacing. Charge is about 20 seconds:
