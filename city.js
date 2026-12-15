@@ -2128,21 +2128,41 @@ var gzWay=GZ_WAY;
 /* v5.79 (Shoma 12:25): he may come from any direction. Pick a
    random edge to enter from, cross the town near its centre
    with a wandering line, and leave by the opposite side. */
-function kaijuRoute(){
+function kaijuRoute(curved){
  var side=Math.floor(rnd()*4),along=0.22+rnd()*0.56,
-     out=0.22+rnd()*0.56,bend=(rnd()-0.5)*15;
+     out=0.22+rnd()*0.56;
+ /* v6.22 (Shoma 2026-12-15 19:38): Godzilla does not
+    advance in a straight line. His route is one broad,
+    slow curve across the town -- not a wiggle: the
+    sideways offset is a single wide arc (plus a much
+    smaller second harmonic so the arc is not a perfect
+    bow), sampled densely so he follows the curve itself
+    instead of straight chords between sparse points.
+    The bend is guaranteed large enough to read: the old
+    (rnd()-0.5)*15 could land near zero, and with only
+    six waypoints even a real bend walked as straight
+    segments, which is why he looked straight-line. */
+ var bend=curved?(6.5+rnd()*4.5)*(rnd()<0.5?-1:1)
+                :(rnd()-0.5)*15;
+ var bend2=curved?(rnd()-0.5)*3.2:0;
  var ex,ey,lx,ly;
  if(side===0){ex=-7;ey=along*H;lx=W+7;ly=out*H;}
  else if(side===1){ex=W+7;ey=along*H;lx=-7;ly=out*H;}
  else if(side===2){ex=along*W;ey=-7;lx=out*W;ly=H+7;}
  else{ex=along*W;ey=H+7;lx=out*W;ly=-7;}
  var dx=lx-ex,dy=ly-ey,d=Math.hypot(dx,dy)||1,px=-dy/d,py=dx/d;
- var way=[];
- for(var i=1;i<=6;i++){
-  var t=i/6,off=Math.sin(t*Math.PI)*bend;
+ var n=curved?28:6,way=[];
+ for(var i=1;i<=n;i++){
+  var t=i/n;
+  var off=Math.sin(t*Math.PI)*bend
+         +Math.sin(t*Math.PI*2)*bend2;
   way.push([ex+dx*t+px*off,ey+dy*t+py*off]);
  }
- return {x:ex,y:ey,way:way,hx:dx/d,hy:dy/d};
+ /* start facing along the curve's tangent, not the chord */
+ var tx=dx+px*(Math.PI*bend+2*Math.PI*bend2),
+     ty=dy+py*(Math.PI*bend+2*Math.PI*bend2);
+ var td=Math.hypot(tx,ty)||1;
+ return {x:ex,y:ey,way:way,hx:tx/td,hy:ty/td};
 }
 var gzHit={},gzScorch={},gzRubble={},gzDebris=[],gzDust=[],gzPrints=[],gzFire=[];
 /* v5.93: inhale sound. Real sample, not synthesised:
@@ -2688,7 +2708,13 @@ function gzBeamWake(ph,dt){
  if(ph<GZ_BEAM.fire||ph>GZ_BEAM.end)return;
  var grow=Math.min(1,(ph-GZ_BEAM.fire)/(GZ_BEAM.hit-GZ_BEAM.fire));
  var reach=Math.pow(grow,0.85);
- var sx=gz.x+gz.hx*1.0,sy=gz.y+gz.hy*1.0;
+ /* v6.22: the shaft may leave at an angle to the body,
+    so the corridor starts under the actual mouth, not
+    a fixed step in front of the chest. */
+ var _mp=gzHeadPoint([1.38,0,1.67-0.31*gzJawDrop()]);
+ var _mf=_mp[0]*1.10-gzLeanShift(gzHeadPose().lean,_mp[2]);
+ var sx=gz.x+gz.hx*_mf-gz.hy*_mp[1]*0.92,
+     sy=gz.y+gz.hy*_mf+gz.hx*_mp[1]*0.92;
  var dx=gz.beamTx-sx,dy=gz.beamTy-sy;
  var len=Math.hypot(dx,dy)||1,fx=dx/len,fy=dy/len;
  var px=-fy,py=fx; /* ground perpendicular to the shaft */
@@ -2744,21 +2770,37 @@ function gzBeamWake(ph,dt){
  }
 }
 function gzPickBeamTarget(){
+ /* v6.22 (Shoma 2026-12-15 19:38): the beam does not
+    have to go straight ahead -- he may aim off to one
+    side. Each shot picks an aim offset first: about a
+    third of shots stay near the front, the rest aim
+    27-59 degrees to either side. The BODY keeps facing
+    his route (see gzUpdate); the head yaws to the
+    target (gzHeadPose yaw), so the shaft still leaves
+    from inside the mouth and never crosses behind his
+    torso -- the v5.97 "ura kara deteru" failure was the
+    head staying front while the shaft went sideways. */
+ var aim;
+ if(rnd()<0.32)aim=(rnd()-0.5)*0.42;          /* near front */
+ else aim=(rnd()<0.5?-1:1)*(0.48+rnd()*0.55); /* off to a side */
+ gz.beamAim=aim;
  var best=null,bd=1e9;
  for(var y=0;y<H;y++)for(var x=0;x<W;x++){
   var a=tile(x,y);if(!a||!a.b||gzHit[x+","+y])continue;
   var dx=x+0.5-gz.x,dy=y+0.5-gz.y,d=Math.hypot(dx,dy);
   if(d<6.5||d>17)continue; /* v5.64: far target, long beam */
   var dot=(dx*gz.hx+dy*gz.hy)/(d||1);
-  /* v5.97 (Shoma 14:51): dot>0.35 let him fire up to ~69deg
-     off his facing; the shaft then passed BEHIND his torso
-     and came out under his belly ("ura kara deteru").
-     Only targets roughly straight ahead now. */
-  if(dot<0.82)continue;
-  var score=Math.abs(d-12.5)-dot*6;
+  var cross=(gz.hx*dy-gz.hy*dx)/(d||1);
+  var rel=Math.atan2(cross,dot); /* signed angle off his facing */
+  if(Math.abs(rel)>1.22)continue; /* never behind him */
+  var score=Math.abs(d-12.5)*0.55
+           +Math.abs(rel-aim)*9+rnd()*1.1;
   if(score<bd){bd=score;best=[x+0.5,y+0.5];}
  }
- return best||[gz.x+gz.hx*13,gz.y+gz.hy*13];
+ if(best)return best;
+ var ca=Math.cos(aim),sa=Math.sin(aim);
+ return [gz.x+(gz.hx*ca-gz.hy*sa)*13,
+         gz.y+(gz.hx*sa+gz.hy*ca)*13];
 }
 /* v5.93 (Shoma 14:33): the whole verbalised Minus One
    sequence at film pacing. Charge is about 20 seconds:
@@ -2937,7 +2979,7 @@ function gzLeanShift(lean,z){
  return 0.26*(lean||0)*Math.pow(q,1.35); /* v6.17: deeper arch/hunch */
 }
 function gzHeadPose(){
- var angle=0,lift=0,breath=0,lean=0;
+ var angle=0,lift=0,breath=0,lean=0,yaw=0;
  /* v6.07 (Shoma 17:56): the neck must shake as he walks --
     a neck that does not move with the footsteps is
     impossible. The sway lags the gait (phase advances pi
@@ -2955,6 +2997,12 @@ function gzHeadPose(){
  lift+=swayZ;
  if(gz.act==="beam"){
   var ph=gz.actPhase;
+  /* v6.22: the head turns toward the aim during the
+     first seconds of the charge and holds it through
+     the shot, easing back as he recovers. */
+  yaw=(gz.beamAim||0)*(ph<=GZ_BEAM.end
+   ?smooth01(ph/3.5)
+   :1-smooth01((ph-GZ_BEAM.end)/(GZ_BEAM.dur-GZ_BEAM.end)));
   if(ph<GZ_BEAM.fin){
    var k=smooth01(ph/GZ_BEAM.fin);
    angle=-0.035*k;lift=-0.012*k;
@@ -3010,15 +3058,18 @@ function gzHeadPose(){
    swayY+=roar*0.010*Math.sin(gz.roarT*47+1.3);
   }
  return {angle:angle,lift:lift,breath:Math.max(0,breath),
-   lean:lean,swayX:swayX,swayY:swayY,swayZ:swayZ,roar:roar};
+   lean:lean,yaw:yaw,swayX:swayX,swayY:swayY,swayZ:swayZ,roar:roar};
 }
 function gzHeadPoint(p,pose){
  pose=pose||gzHeadPose();
  var dx=(p[0]-GZ_HEAD_SRC_PIVOT[0])*GZ_HEAD_SCALE*GZ_HEAD_DEPTH;
  var dz=(p[2]-GZ_HEAD_SRC_PIVOT[2])*GZ_HEAD_SCALE;
  var ca=Math.cos(pose.angle),sa=Math.sin(pose.angle);
- return [GZ_HEAD_PIVOT[0]+(pose.swayX||0)+dx*ca-dz*sa,
-         p[1]*GZ_HEAD_SCALE*GZ_HEAD_WIDTH+(pose.swayY||0),
+ var fx=dx*ca-dz*sa,fy=p[1]*GZ_HEAD_SCALE*GZ_HEAD_WIDTH;
+ /* v6.22: yaw the whole head about the neck pivot */
+ var yw=pose.yaw||0,cyw=Math.cos(yw),syw=Math.sin(yw);
+ return [GZ_HEAD_PIVOT[0]+(pose.swayX||0)+fx*cyw-fy*syw,
+         fx*syw+fy*cyw+(pose.swayY||0),
          GZ_HEAD_PIVOT[2]+pose.lift+dx*sa+dz*ca];
 }
 /* v6.06 (Shoma 17:45, Godzilla 2023 head model): the
@@ -3042,9 +3093,12 @@ function gzActUpdate(dt){
  if(gz.mode!=="walk"){gz.charge=0;return;}
  var foe=kaijuFoe(gz);
  if(foe){
-  /* v5.81: angry -- face the foe and keep the beam on him */
+  /* v5.81: angry -- face the foe and keep the beam on him.
+     v6.22: a foe shot is aimed with the whole body, so
+     any sideways aim eases back to the front. */
   kaijuTurn(gz,foe.x-gz.x,foe.y-gz.y,dt,0.9);
   gz.beamTx=foe.x;gz.beamTy=foe.y;
+  gz.beamAim=(gz.beamAim||0)*Math.max(0,1-dt*1.6);
  }
  if(gz.act==="none"){
   gz.actT-=dt;
@@ -3598,7 +3652,7 @@ function gzUpdate(dt){
  if(gz.mode==="absent"){
   gz.nextIn-=dt;
   if(gz.nextIn<=0){
-   var rt=kaijuRoute();
+   var rt=kaijuRoute(true);
    gz.mode="approach";gz.x=rt.x;gz.y=rt.y;gz.wi=0;gzWay=rt.way;
    gz.hx=rt.hx;gz.hy=rt.hy;gz.hp=100;gz.hpMax=100;gz.stagger=0;
    gz.foe=null;gz.anger=0;
@@ -3645,8 +3699,15 @@ function gzUpdate(dt){
     shaft emerged from behind/under him. While the beam
     act runs he turns ONLY toward the target, slowly,
     so mouth, body axis and shaft stay one line. */
- if(gz.act==="beam")
-  kaijuTurn(gz,gz.beamTx-gz.x,gz.beamTy-gz.y,dt,0.30);
+ if(gz.act==="beam"){
+  /* v6.22: turn only until the target sits at the chosen
+     aim offset from his facing -- the head covers the
+     rest, so a side shot stays a side shot instead of
+     the body slowly squaring up to it over 20s. */
+  var _ba=gz.beamAim||0,_bc=Math.cos(-_ba),_bs=Math.sin(-_ba);
+  var _tx=gz.beamTx-gz.x,_ty=gz.beamTy-gz.y;
+  kaijuTurn(gz,_tx*_bc-_ty*_bs,_tx*_bs+_ty*_bc,dt,0.30);
+ }
  else
   kaijuTurn(gz,dx,dy,dt,0.57); /* turning that mass is slow */
  if(d>0.05){
@@ -3832,6 +3893,13 @@ function gzDrawBody(beamFn){
     var nw=smooth01((z-1.62)/0.62);
     x+=(headPose.swayX||0)*nw;y+=(headPose.swayY||0)*nw;
     z+=(headPose.lift||0)*nw;
+    /* v6.22: the neck twists part-way with a side aim,
+       so the yawed head does not tear off the trunk */
+    if(headPose.yaw){
+     var nyw=headPose.yaw*nw*0.55,ncy=Math.cos(nyw),nsy=Math.sin(nyw);
+     var ndx=x-GZ_HEAD_PIVOT[0];
+     x=GZ_HEAD_PIVOT[0]+ndx*ncy-y*nsy;y=ndx*nsy+y*ncy;
+    }
    }else if(gi===1||gi===3){ /* hind legs */
     var lw=Math.pow(clamp01((1.18-z)/1.08),1.25);
     x+=legSwing*lw
@@ -3900,9 +3968,12 @@ function gzDrawBody(beamFn){
    }
    var dx=(x-GZ_HEAD_SRC_PIVOT[0])*GZ_HEAD_SCALE*GZ_HEAD_DEPTH;
    var dz=(z-GZ_HEAD_SRC_PIVOT[2])*GZ_HEAD_SCALE;
+   var fx2=dx*hca-dz*hsa,fy2=y*GZ_HEAD_SCALE*GZ_HEAD_WIDTH;
+   /* v6.22: same yaw as gzHeadPoint, about the neck pivot */
+   var yw2=headPose.yaw||0,cyw2=Math.cos(yw2),syw2=Math.sin(yw2);
    projectInto(
-    GZ_HEAD_PIVOT[0]+(headPose.swayX||0)+dx*hca-dz*hsa,
-    y*GZ_HEAD_SCALE*GZ_HEAD_WIDTH+(headPose.swayY||0),
+    GZ_HEAD_PIVOT[0]+(headPose.swayX||0)+fx2*cyw2-fy2*syw2,
+    fx2*syw2+fy2*cyw2+(headPose.swayY||0),
     GZ_HEAD_PIVOT[2]+headPose.lift+dx*hsa+dz*hca,
     GZ_HEAD_XYZ,GZ_HEAD_SCR,GZ_HEAD_DEP,off+vi2);
   }
@@ -3910,6 +3981,13 @@ function gzDrawBody(beamFn){
   for(var fi2=0;fi2<part.f.length;fi2++){
    var nx2=hm.normals[fi2*3],ny2=hm.normals[fi2*3+1],
        nz2=hm.normals[fi2*3+2];
+   /* v6.22: cull with the yawed normal, or a side-turned
+      head loses the faces that actually face the viewer */
+   var yw3=headPose.yaw||0;
+   if(yw3){
+    var cy3=Math.cos(yw3),sy3=Math.sin(yw3);
+    var tx3=nx2*cy3-ny2*sy3;ny2=nx2*sy3+ny2*cy3;nx2=tx3;
+   }
    if(nx2*lvx+ny2*lvy+nz2*lvz<=0)continue;
    /* v6 head notes: no full outlines on individual facets */
    pushFace(GZ_HEAD_SCR,GZ_HEAD_DEP,part.f[fi2],hm.fills[fi2],
@@ -4225,7 +4303,15 @@ function kaijuRetreat(k){
  k.foe=null;k.anger=0;
  if(k===gz){
   gz.mode="leave";gz.act="none";gz.charge=0;gz.compress=0;
-  gzWay=[[gz.x+gz.hx*34,gz.y+gz.hy*34]];gz.wi=0;
+  /* v6.22: even leaving, he goes on a broad curve */
+  gzWay=[];gz.wi=0;
+  var ra0=Math.atan2(gz.hy,gz.hx),rturn=(rnd()<0.5?-1:1)*(0.35+rnd()*0.3);
+  var rx=gz.x,ry=gz.y;
+  for(var ri=1;ri<=10;ri++){
+   var ra=ra0+rturn*(ri/10);
+   rx+=Math.cos(ra)*3.6;ry+=Math.sin(ra)*3.6;
+   gzWay.push([rx,ry]);
+  }
   gzTheme(false);gz.roarIn=-1;gz.roarPending=false;gzRoarOnce(true);
   return;
  }
