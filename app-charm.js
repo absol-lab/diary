@@ -3792,15 +3792,15 @@ async function actressLockLoadSounds(){
   actressLockLoading = true;
   try{
     let data = null;
-    try{ data = JSON.parse(localStorage.getItem('zukan.locksnd.v8') || 'null'); }catch(e){}
+    try{ data = JSON.parse(localStorage.getItem('zukan.locksnd.v9') || 'null'); }catch(e){}
     if(!data){
       const j = await relayCall('get', 'damplow-lock-sounds.json');
       data = JSON.parse(j.content);
-      try{ localStorage.setItem('zukan.locksnd.v8', JSON.stringify(data)); }catch(e){}
+      try{ localStorage.setItem('zukan.locksnd.v9', JSON.stringify(data)); }catch(e){}
     }
     const ac = actressLockACtx();
     const bufs = {};
-    if(data.cat) actressLockCat = 'data:image/gif;base64,' + data.cat;
+    if(data.cat) actressLockCat = 'data:video/mp4;base64,' + data.cat;
     for(const k of Object.keys(data)){ if(k === 'cat') continue;
       const bin = atob(data[k]);
       const arr = new Uint8Array(bin.length);
@@ -3835,11 +3835,13 @@ function actressLockShowCat(){
   try{
     if(!actressLockCat) return;
     const old = document.getElementById('actlock-cat'); if(old) old.remove();
-    const img = document.createElement('img');
-    img.id = 'actlock-cat'; img.src = actressLockCat;
-    img.style.cssText = 'position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);width:190px;border-radius:14px;z-index:9999;pointer-events:none;box-shadow:0 18px 50px rgba(0,0,0,.55)';
+    const img = document.createElement('video');
+    img.id = 'actlock-cat'; img.src = actressLockCat; img.playsInline = true;
+    img.volume = (typeof soundOn !== 'undefined' && !soundOn)? 0: Math.min(1, (typeof soundVol !== 'undefined'? soundVol: 1));
+    img.style.cssText = 'position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);width:200px;border-radius:14px;z-index:9999;pointer-events:none;box-shadow:0 18px 50px rgba(0,0,0,.55)';
     document.body.appendChild(img);
-    setTimeout(()=>{ try{ img.remove(); }catch(e){} }, 1500);
+    const p = img.play(); if(p && p.catch) p.catch(()=>{});
+    setTimeout(()=>{ try{ img.remove(); }catch(e){} }, 1600);
   }catch(e){}
 }
 
@@ -3848,7 +3850,7 @@ function actressLockResult(ok){
     actressLockLoadSounds();
     if(!actressLockBufs) return;
     if(ok) actressLockPlay(actressLockBufs.ok, 1, 0.9, 0);
-    else { actressLockPlay(actressLockBufs.ng, 1, 1.2, 0); actressLockShowCat(); }
+    else actressLockShowCat();
   }catch(e){}
 }
 function actressLockKey(k){
