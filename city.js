@@ -1020,9 +1020,22 @@ function gzLoadAudio(){
   });
  }
  function toUrl(b64){
-  return fetch("data:audio/mpeg;base64,"+b64)
-   .then(function(r){return r.blob();})
-   .then(function(b){return URL.createObjectURL(b);});
+  /* v5.86: chunked decode; the data:-URL fetch held the
+     base64 string, the URL copy and the blob at once */
+  return new Promise(function(resolve,reject){
+   var parts=[],i=0,SLICE=1048576;
+   (function step(){
+    try{
+     var end=Math.min(b64.length,i+SLICE);
+     var bin=atob(b64.slice(i,end));
+     var bytes=new Uint8Array(bin.length);
+     for(var k=0;k<bin.length;k++)bytes[k]=bin.charCodeAt(k);
+     parts.push(bytes);i=end;
+     if(i<b64.length){setTimeout(step,0);return;}
+     resolve(URL.createObjectURL(new Blob(parts,{type:"audio/mpeg"})));
+    }catch(e){reject(e);}
+   })();
+  });
  }
  /* v5.84: fetch/decode one sound at a time and free each
     base64 as soon as it is used -- five parallel relay
@@ -1709,6 +1722,7 @@ function gzUpdate(dt){
  }
 }
 /* ---------- 3D body: shaded boxes in map space ---------- */
+var kaijuFacePool=[]; /* v5.86: one reused face list */
 function gzDrawBody(){
  var base=proj(gz.x,gz.y,elevAt(gz.x,gz.y));
  var hd=[gz.hx,gz.hy],sd=[-gz.hy,gz.hx];
@@ -1732,7 +1746,7 @@ function gzDrawBody(){
   var wx=hd[0]*p[0]+sd[0]*p[1],wy=hd[1]*p[0]+sd[1]*p[1];
   return wx*viewer[0]+wy*viewer[1]+p[2]*0.12;
  }
- var faces=[];
+ var faces=kaijuFacePool;faces.length=0; /* v5.86: reused */
  function addFace(pts,color){
   var a=pts[0],b=pts[1],c=pts[2];
   var ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],
@@ -2436,7 +2450,7 @@ function kaijuDraw(k){
   var wx=hd[0]*p[0]+sd[0]*p[1],wy=hd[1]*p[0]+sd[1]*p[1];
   return wx*viewer[0]+wy*viewer[1]+p[2]*0.12;
  }
- var faces=[];
+ var faces=kaijuFacePool;faces.length=0; /* v5.86: reused */
  function addFace(pts,color){
   var a=pts[0],b=pts[1],c=pts[2];
   var ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],
@@ -3028,17 +3042,25 @@ function resize(){
  canvas.height=Math.max(160,Math.round(r.height*scale));
  ctx.setTransform(canvas.width/r.width,0,0,canvas.height/r.height,0,0);
  viewW=r.width;viewH=r.height;
- labelCanvas.width=Math.max(160,Math.round(r.width));
- labelCanvas.height=Math.max(160,Math.round(r.height));
+ /* v5.86: label canvas was full CSS size while the city
+    canvas is 0.62 -- same chunky era scale for both,
+    ~60% less backing store, labels read the same */
+ labelCanvas.width=Math.max(160,Math.round(r.width*scale));
+ labelCanvas.height=Math.max(160,Math.round(r.height*scale));
  lctx.setTransform(labelCanvas.width/r.width,0,0,labelCanvas.height/r.height,0,0);
 }
-var lastDrawT=0;
+var lastDrawT=0,cityLoopOn=false;
+function scheduleFrame(){
+ if(cityLoopOn)return; /* v5.86: never two loops */
+ cityLoopOn=true;raf=requestAnimationFrame(frame);
+}
 function frame(now){
+ cityLoopOn=false;
  if(!root.classList.contains("open"))return;
  /* v5.84: 30fps cap -- the whole town + kaiju at 60fps on
     top of the 3D world crashed Safari; chunky era screen
     reads the same at 30 */
- if(now-lastDrawT<33){raf=requestAnimationFrame(frame);return;}
+ if(now-lastDrawT<33){scheduleFrame();return;}
  lastDrawT=now;
  var dt=Math.min(0.05,(now-lastT)/1000||0.016);lastT=now;
  tiles.forEach(function(a){if(a.b&&a.b.grow<1)a.b.grow=Math.min(1,a.b.grow+dt*0.55);});
@@ -3048,7 +3070,7 @@ function frame(now){
  }
  pendingLabels=[];
  if(interior){drawInterior();drawLabels();}else{drawCity(dt);drawLabels();}
- raf=requestAnimationFrame(frame);
+ scheduleFrame();
 }
 function centerCam(){
  var r=stage.getBoundingClientRect();
@@ -3061,19 +3083,43 @@ function centerCam(){
 }
 window.openSimCity=function(){
  window.__damplowCityOpen=true; /* v5.84: pause 3D world behind city */
+ /* v5.86: fully stop the world render loop while the
+    city is up (state saved inside the world) */
+ if(window.HVWorld&&HVWorld.setActive)HVWorld.setActive(false);
+ /* v5.86 exclusive (Shoma 13:29): one heavy thing at a
+    time. While the city is up the world loop is stopped
+    AND the BGM is held silent (its own duck source, so
+    Godzilla's duck cannot release it early); closing
+    the city hands both back. */
+ if(window.HVBGM&&HVBGM.duckForGodzilla)HVBGM.duckForGodzilla(true,"city");
  root.classList.add("open");document.body.style.overflow="hidden";
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="none"; /* v5.28 (Shoma): no version badge at SimCity bottom-right */
  resize();if(!cam.ox&&!cam.oy)centerCam();gzEnsureCtx();gzLoadAudio();
  msg=msg||"";
  syncTools();updateStatus();lastT=performance.now();
- cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);
+ cancelAnimationFrame(raf);cityLoopOn=false;scheduleFrame();
 };
 function closeSimCity(){
  window.__damplowCityOpen=false;
  if(typeof resetGesture==="function")resetGesture();
  root.classList.remove("open");document.body.style.overflow="";
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="";
- cancelAnimationFrame(raf);gzStopAudio();save();
+ cancelAnimationFrame(raf);cityLoopOn=false;gzStopAudio();save();
+ /* v5.86 (stability first): leaving the city releases
+    its heavy leftovers instead of holding them next to
+    the 3D world -- particles/debris/dust/fire/prints
+    cleared, buffer sounds stopped, both canvas backing
+    stores shrunk (resize() on open restores them), and
+    the world loop resumes only if home is showing. */
+ gzDebris.length=0;gzDust.length=0;gzFire.length=0;gzPrints.length=0;
+ gzAudio.sources.slice().forEach(function(src){try{src.stop();}catch(e){}});
+ gzAudio.sources.length=0;
+ canvas.width=canvas.height=1;
+ labelCanvas.width=labelCanvas.height=1;
+ var home=document.getElementById("view-home");
+ if(window.HVWorld&&HVWorld.setActive)
+  HVWorld.setActive(!!(home&&home.classList.contains("active")));
+ if(window.HVBGM&&HVBGM.duckForGodzilla)HVBGM.duckForGodzilla(false,"city");
 }
 document.getElementById("scClose").addEventListener("click",closeSimCity);
 document.getElementById("scBack").addEventListener("click",function(){

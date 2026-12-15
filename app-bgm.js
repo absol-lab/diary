@@ -487,6 +487,7 @@
       p.gain.gain.value = p.level;
       p.gain.connect(bgmEraInput);
       var node = bgmCtx.createMediaElementSource(p.audio);
+      p.srcNode = node; /* v5.86: kept so dispose can disconnect */
       node.connect(p.gain);
       p.audio.volume = 1;
       p.routed = true;
@@ -560,9 +561,38 @@
         if (k >= 1 && target === 0 && p.audio && !p.audio.paused) p.audio.pause();
       });
       if (k >= 1 && fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+      if (k >= 1) prunePlayers(Object.keys(targets));
     }
     step();
     if (ms > 0) fadeTimer = setInterval(step, 50);
+  }
+
+  /* v5.86 (stability first): players used to accumulate
+     forever -- every track ever picked kept its Audio
+     element, blob URL and decoded buffer resident next
+     to the 3D world. Keep only the home/away selections
+     and whatever is fading; dispose the rest properly
+     (pause, disconnect, revoke blob URL, drop src). A
+     disposed track reloads from Cache Storage on pick. */
+  function disposePlayer(id) {
+    var p = players[id];
+    if (!p) return;
+    delete players[id];
+    try { if (p.gain) p.gain.disconnect(); } catch (e) {}
+    try { if (p.srcNode) p.srcNode.disconnect(); } catch (e) {}
+    if (p.audio) {
+      try { p.audio.pause(); } catch (e) {}
+      try { p.audio.removeAttribute("src"); p.audio.load(); } catch (e) {}
+    }
+    if (p.url) { try { URL.revokeObjectURL(p.url); } catch (e) {} }
+  }
+  function prunePlayers(keep) {
+    var keepSet = {};
+    (keep || []).forEach(function (id) { if (id) keepSet[id] = 1; });
+    keepSet[homeId] = 1; keepSet[awayId] = 1;
+    Object.keys(players).forEach(function (id) {
+      if (!keepSet[id] && !players[id].promise) disposePlayer(id);
+    });
   }
 
   /* ---------- track loading ---------- */
@@ -605,7 +635,9 @@
         }).then(function (t) { (0, eval)(t); })
     ).then(function () {
       if (!window.HV_BGM_B64) throw new Error("bgm payload");
-      return b64ToUrl(window.HV_BGM_B64);
+      var b64 = window.HV_BGM_B64;
+      try { delete window.HV_BGM_B64; } catch (e) { window.HV_BGM_B64 = null; }
+      return b64ToUrl(b64);
     });
   }
   /* v5.60 (Shoma 2026-12-15 07:57: no sound for the first
@@ -657,21 +689,26 @@
   }
   function loadRelayTrackUncached(track, attempt) {
     attempt = attempt || 0;
-    var cached = null;
-    try { cached = localStorage.getItem(track.cacheKey); } catch (e) {}
-    if (cached) {
+    /* v5.86: multi-MB base64 in localStorage meant a huge
+       string read + decode spike on every cache miss path
+       and quota pressure for everything else. Cache
+       Storage (binary) is the cache now; the old
+       localStorage copy is only a last-resort fallback
+       when the relay itself is unavailable, and is
+       deleted after use. */
+    if (typeof relayCall !== "function" || !relayReady()) {
+      var cached = null;
+      try { cached = localStorage.getItem(track.cacheKey); } catch (e) {}
+      if (!cached)
+        return Promise.reject(new Error("中継が未設定で曲を取りに行けない"));
       return b64ToBlob(cached).then(function (blob) {
         checkBlob(track, blob);
         cachePutTrack(track, blob);
-        return URL.createObjectURL(blob);
-      }).catch(function () {
         try { localStorage.removeItem(track.cacheKey); } catch (e) {}
-        return loadRelayTrackUncached(track, attempt);
+        return URL.createObjectURL(blob);
       });
     }
-    if (typeof relayCall !== "function" || !relayReady()) {
-      return Promise.reject(new Error("中継が未設定で曲を取りに行けない"));
-    }
+    try { localStorage.removeItem(track.cacheKey); } catch (e) {}
     return relayCall("get", track.file).then(function (got) {
       var c = got.content || "", m = c.indexOf('"b64"');
       var q1 = m >= 0 ? c.indexOf('"', c.indexOf(":", m) + 1) : -1;
@@ -679,15 +716,8 @@
       var b64 = (q1 >= 0 && q2 > q1) ? c.slice(q1 + 1, q2) : null;
       if (!b64) { try { b64 = JSON.parse(c).b64; } catch (e) {} }
       if (!b64) throw new Error("曲データが空");
-      /* v5.76: never try to stash a multi-MB track in
-         localStorage -- for Echoes (15MB) the write always
-         fails on quota and the attempt itself janks. Cache
-         Storage below is the only cache for big tracks. */
-      if (b64.length < 4000000) {
-        setTimeout(function () {
-          try { localStorage.setItem(track.cacheKey, b64); } catch (e) {}
-        }, 1500);
-      }
+      /* v5.86: no localStorage stash at any size (see
+         above); Cache Storage below is the only cache. */
       return b64ToBlob(b64).then(function (blob) {
         checkBlob(track, blob);
         cachePutTrack(track, blob);
@@ -708,7 +738,13 @@
     var track = trackOf(id);
     p.promise = (track.file ? loadRelayTrack(track) : loadDanube()).then(function (url) {
       var a = new Audio(url);
-      a.loop = true; a.preload = "auto"; a.volume = 0;
+      a.loop = true; a.volume = 0;
+      /* v5.86: long tracks (Echoes 23min) stream through
+         the media element; preload="auto" invited iOS to
+         buffer/decode far ahead. Metadata only for big
+         files -- playback itself is unchanged. */
+      a.preload = (track.bytes && track.bytes > 8000000)
+        ? "metadata" : "auto";
       p.audio = a; p.promise = null; p.url = url;
       /* v5.76: a decode error mid-play used to leave the
          track "on" but broken forever. Rebuild the player
@@ -718,7 +754,7 @@
         var now = Date.now();
         if (p.recoveredAt && now - p.recoveredAt < 30000) return;
         var pos = a.currentTime || 0;
-        delete players[id];
+        disposePlayer(id);
         ensurePlayer(id).then(function (np) {
           np.recoveredAt = now;
           try { np.audio.currentTime = pos; } catch (e) {}
@@ -936,15 +972,18 @@
   window.addEventListener("pagehide", suspendBgm);
   window.addEventListener("pageshow", resumeBgm);
   on = true; /* autoplay + loop on open (Shoma 2026-12-13) */
-  startBgm();
-  /* Warm the other zone's track in the background so crossing
-     home <-> away right after opening is not silent either. */
-  (window.requestIdleCallback || function (f) { setTimeout(f, 6000); })(
-    function () {
-      var warm = trackOf(zone === "home" ? awayId : homeId);
-      if (warm.bytes && warm.bytes > 8000000) return; /* v5.76: no 15MB background pull */
-      ensurePlayer(warm.id).catch(function () {});
-    }, { timeout: 10000 });
+  /* v5.86 (stability first): essential scripts execute
+     behind the title screen, so this used to fetch +
+     decode the home track before START was even pressed,
+     competing with the world load. Wait for entry:
+     boot's maybe() calls HVBGM.startGesture() then. */
+  if (!window.__damplowBoot || __damplowBoot.isDone()) startBgm();
+  /* v5.86 (stability first): the other zone's track is no
+     longer warmed in the background. It was a multi-MB
+     fetch + decode + resident player nobody asked for,
+     landing right when the world was still loading.
+     Crossing zones loads it then (Cache Storage makes
+     repeats fast). */
   function gestureStart(e) {
       /* v5.71: any real tap unlocks audio and resumes the
          context inside the gesture, even if BGM is ducked or

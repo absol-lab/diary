@@ -20,7 +20,15 @@
   showView('home');
   /* v5.80: non-home renders wait for idle; showView renders
      each view on demand anyway. */
-  const idleRender=()=>{ try{ renderTodo(); renderList(); renderCalendar(); }catch(e){} };
+  const idleRender=()=>{
+    /* v5.86: behind the title screen this rendered the
+       full diary/todo/calendar DOM for nothing; wait
+       until entered (showView renders on demand anyway) */
+    if(window.__damplowBoot && !__damplowBoot.isDone()){
+      setTimeout(idleRender,5000); return;
+    }
+    try{ renderTodo(); renderList(); renderCalendar(); }catch(e){}
+  };
   if(window.requestIdleCallback) requestIdleCallback(idleRender,{timeout:4000});
   else setTimeout(idleRender,1200); /* 初手はホーム（生活ハブの玄関, v2.56 翔万の決定 2026-12-09）。Todo起動の旧指定（2026-11-26）はホームに置き換え */
   if(relayReady()){
@@ -39,5 +47,7 @@
     /* 写真表示用にトークンを静かに戻す（同期はしない） */
     setTimeout(trySilentRefresh, 3500);
   }
-  checkForUpdate();
+  /* v5.86: boot already runs the update check in parallel
+     from START; a second one here only raced it */
+  if(!window.__damplowBoot) checkForUpdate();
 })();

@@ -435,10 +435,10 @@ function __damplowLoadCss(href){
 function __damplowLazy(name){
   if(__damplowLazyState[name]) return __damplowLazyState[name];
   let p;
-  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=585');
-  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=585').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
-  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=585'),__damplowLoadScript('app-charm.js?v=5527')]);
-  else if(name==='city') p=__damplowLoadScript('city.js?v=585').then(()=>{
+  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=586');
+  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=586').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
+  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=586'),__damplowLoadScript('app-charm.js?v=5527')]);
+  else if(name==='city') p=__damplowLoadScript('city.js?v=586').then(()=>{
     if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
       window.__damplowCityRealOpen=HVSimCity.open;
     const real=window.__damplowCityRealOpen;
@@ -492,22 +492,15 @@ window.HVSimCity={
   summonGodzilla:function(){ window.HVSimCity.summonKaiju('godzilla'); }
 };
 function __damplowWarmLazy(){
-  /* v5.84 (Safari memory crash): do not parse ~780KB of lazy
-     modules while the 3D world and its payloads are still
-     arriving. Wait until the world exists, then warm one by
-     one at idle with long gaps. Tapping a feature still loads
-     it immediately through __damplowLazy. */
-  const names=['notifications','city','assets','charm'];
-  const next=()=>{
-    const name=names.shift(); if(!name) return;
-    __damplowLazy(name).catch(()=>{}).then(()=>setTimeout(next,6000));
-  };
-  const begin=()=>{
-    if(!window.HVWorld){ setTimeout(begin,5000); return; }
-    if(window.requestIdleCallback) requestIdleCallback(next,{timeout:15000});
-    else setTimeout(next,6000);
-  };
-  setTimeout(begin,20000);
+  /* v5.86 (Shoma 13:27: crashing / thrown back to start,
+     unusable -- stability first, big changes staged):
+     auto-warming parsed ~780KB of lazy modules (city,
+     charm, assets, notifications) in the background on
+     top of the running 3D world + BGM, a memory spike
+     with no user action behind it. Disabled: every
+     module still loads immediately when its feature is
+     tapped (__damplowLazy). Revisit only after the app
+     is proven stable on device. */
 }
 window.__damplowWarmLazy=__damplowWarmLazy;
 
@@ -543,6 +536,10 @@ function showView(v){
   document.body.classList.toggle('home-mode', v==='home');
   /* v5.13 (Shoma): BGM/SE only while watching the world */
   window.__hvWorldVisible = (v==='home');
+  /* v5.86: leaving home fully stops the world render loop
+     (state saved inside), returning resumes it once. */
+  if (window.HVWorld && window.HVWorld.setActive)
+    window.HVWorld.setActive(v==='home' && !window.__damplowCityOpen);
   if (window.HVBGM && window.HVBGM.setWorldVisible) window.HVBGM.setWorldVisible(v==='home');
   if (window.HVSE && window.HVSE.setWorldVisible) window.HVSE.setWorldVisible(v==='home');
   if(v!=='entry') document.body.classList.remove('entryedit-mode');

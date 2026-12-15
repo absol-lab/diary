@@ -285,6 +285,9 @@
   function openVideoPlayer() {
     buildVideoPlayer();
     vp.style.display = "";
+    /* v5.86 exclusive (Shoma 13:29): video up = world
+       stopped. BGM is already ducked by vpDuck. */
+    if (window.HVWorld && HVWorld.setActive) HVWorld.setActive(false);
     vpPlayWithSound();
   }
   function closeVideoPlayer() {
@@ -297,6 +300,21 @@
     }
     vpDuck(false);
     vp.style.display = "none";
+    /* v5.86: release the clip buffer on close (Cache
+       Storage reloads it next open) and hand the world
+       back if home is showing and the city is closed */
+    if (vpVideo && vpVideo.src) {
+      var oldSrc = vpVideo.src;
+      vpVideo.removeAttribute("src");
+      try { vpVideo.load(); } catch (e) {}
+      if (oldSrc.indexOf("blob:") === 0)
+        try { URL.revokeObjectURL(oldSrc); } catch (e) {}
+      vpLoaded = false;
+    }
+    var home = document.getElementById("view-home");
+    if (window.HVWorld && HVWorld.setActive)
+      HVWorld.setActive(!!(home && home.classList.contains("active")) &&
+        !window.__damplowCityOpen);
   }
   window.HVVideoPlayer = {
     open: openVideoPlayer, close: closeVideoPlayer,

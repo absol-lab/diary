@@ -741,24 +741,42 @@ window.HVSE = (function () {
         .then(function (t) {
           (0, eval)(t);
           var sets = window.HV_SE_B64 || {};
+          try { delete window.HV_SE_B64; } catch (e) { window.HV_SE_B64 = null; }
+          /* v5.86 (stability first): decode one SE at a time
+             and free each base64 as it is used. Parallel
+             decode of the whole set + the retained global
+             spiked memory on the first tap. */
           var jobs = [];
           Object.keys(sets).forEach(function (kind) {
             buffers[kind] = [];
             sets[kind].forEach(function (b64, i) {
-              var bin = atob(b64), arr = new Uint8Array(bin.length);
-              for (var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
-              jobs.push(ctx.decodeAudioData(arr.buffer).then(function (buf) {
-                buffers[kind][i] = buf;
-              }).catch(function () {}));
+              jobs.push([kind, i, b64]);
             });
           });
-          return Promise.all(jobs);
+          sets = null;
+          return jobs.reduce(function (chain, job) {
+            return chain.then(function () {
+              var b64 = job[2]; job[2] = null;
+              var bin = atob(b64), arr = new Uint8Array(bin.length);
+              b64 = null;
+              for (var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+              bin = null;
+              return ctx.decodeAudioData(arr.buffer).then(function (buf) {
+                buffers[job[0]][job[1]] = buf;
+              }).catch(function () {});
+            });
+          }, Promise.resolve());
         }).then(function () { loaded = true; loading = false; })
         .catch(function () { loading = false; });
     }
     return ctx;
   }
-  document.addEventListener('pointerdown', function () { ensure(); }, true);
+  document.addEventListener('pointerdown', function () {
+    /* v5.86: not on the title/START tap -- SE fetch+decode
+       must not compete with the world load */
+    if (window.__damplowBoot && !__damplowBoot.isDone()) return;
+    ensure();
+  }, true);
   return {
     play: function (kind, gain, minGapMs, cutoffHz) {
       if (window.__hvWorldVisible === false) return false;

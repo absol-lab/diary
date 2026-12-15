@@ -1,7 +1,7 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= self update ================= */
-const APP_VERSION='5.85';
+const APP_VERSION='5.86';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v5.39: bottom-right version badge removed (Shoma 2026-12-14).
    Header version (verbadge) and SimCity title-bar version remain. */
@@ -25,6 +25,14 @@ function checkForUpdate(){
           splashGo(); return;
         }
         if(editing){ splashGo(); return; } /* 編集中は再読み込みしない（次の定期確認で拾う） */
+        /* v5.86 (Shoma 13:27: repeatedly dropped back to the
+           start screen): once entered, NEVER auto-reload for
+           an update. Shipments land many times a day; the
+           3-minute / foreground check found a newer version
+           mid-use and location.replace threw him back to the
+           title screen. The new version is picked up on the
+           next open instead. */
+        if(window.__damplowBoot && __damplowBoot.isDone()){ splashGo(); return; }
         /* v2.55: 旧来の「同じ版は1回だけ」ガードは、再読み込みがキャッシュの旧版を掴むと
            アプデが飲み込まれて二度と入らなかった。目標版と試行回数を記録し、
            キャッシュを避けるURLで最大3回まで取り直す（Musilabo v3.231 と同じ仕組み）。 */
