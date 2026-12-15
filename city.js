@@ -3986,10 +3986,27 @@ function gzDrawBody(beamFn){
  var REST_TAIL_Y=[[-0.45,0],[-1,0.05],[-1.4,0.18],
   [-1.8,0.25],[-2.2,0.35],[-2.6,0.41],[-3,0.515],
   [-3.4,0.525],[-4.1,0.40]];
+ /* v6.30 (Shoma 2026-12-15 20:21): the tail-end values
+    used to sit far below the actual plate roots (0.55
+    against a root at 0.85 at the tip), so scaling the
+    plate height about that low anchor lifted the root
+    itself clear of the thin tail when a row popped --
+    the tip fins floated. The tail values now track the
+    tail's top surface / plate roots, so roots stay
+    planted and only the part above the surface grows. */
  var DORSAL_BASE=[[0.58,1.95],[0.40,2.02],[0.24,1.90],
   [0.04,1.72],[-0.24,1.48],[-0.52,1.18],[-0.84,0.92],
   [-1.24,0.76],[-1.64,0.62],[-2.04,0.54],[-2.42,0.46],
-  [-2.82,0.40],[-3.22,0.38],[-3.62,0.42],[-4.10,0.55]];
+  [-2.82,0.47],[-3.22,0.50],[-3.62,0.60],[-4.10,0.86]];
+ /* v6.30 (Shoma 20:22): toward the tip the tail axis
+    climbs at roughly 28 degrees, so the swept-back
+    plates stand at a visibly wrong angle to it. Lean
+    them headward, toward perpendicular to the tail --
+    near-perpendicular, not dead perpendicular, and
+    not overdone: 25 degrees at the very tip, fading
+    out where the tail levels off. */
+ var TAIL_FIN_TILT=[[-1.8,0],[-2.4,0.03],[-2.9,0.10],
+  [-3.4,0.24],[-3.8,0.36],[-4.1,0.44]];
  function finStartAt(x){
   /* v6.23: 13 discrete rows, tail first -- the same
      rows the plates themselves use (see gzMeshMeta). */
@@ -4145,8 +4162,10 @@ function gzDrawBody(beamFn){
      var st2=finStateForStart(meta.body.finStartV[vi]),
          baseZ=gzInterp(DORSAL_BASE,x),h=z-baseZ;
      if(h>0){
-      z=baseZ+h*(0.86+0.40*st2[0]);
-      x-=st2[0]*0.05*h;
+      var hh2=h*(0.86+0.40*st2[0]),
+          tilt=gzInterp(TAIL_FIN_TILT,x);
+      z=baseZ+hh2*Math.cos(tilt);
+      x+=hh2*Math.sin(tilt)-st2[0]*0.05*h;
      }
     }
    }
@@ -4244,7 +4263,8 @@ function gzDrawBody(beamFn){
  [0.40,0.04,-0.52,-1.24,-2.04,-2.82,-3.62].forEach(function(fx){
   var st=finStateAt(fx);
   if(st[1]>0.03)finGlowPts.push([fx,spineYAt(fx),
-   gzInterp(DORSAL_BASE,fx)+0.28+0.20*st[0],st[1],0.34]);
+   gzInterp(DORSAL_BASE,fx)+(fx<-2.4?0.12+0.08*st[0]
+    :0.28+0.20*st[0]),st[1],0.34]);
  });
  faces.sort(function(a,b){return a.d-b.d;});
  /* shadow first. v6.17 (Shoma 19:15): it was just a
