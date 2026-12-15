@@ -73,7 +73,7 @@
    (settings -> BGM); leaving home crossfades instead of stopping.
    v5.36 (Shoma 2026-12-14): music switch button in the camera bar.
    Tapping it lists the tracks; tapping a track crossfades to it
-   (transition, ~2.5s). The chosen track is remembered on-device.
+   (transition, ~0.8s since v5.68). The chosen track is remembered on-device.
    Autoplay + loop on open (Shoma 2026-12-13). If autoplay is blocked,
    the first tap anywhere starts it. Sound only while viewing the world. */
 (function () {
@@ -217,7 +217,7 @@
   var players = {}; /* id -> {audio, gain, routed, level, promise} */
   var bgmCtx = null, bgmEraInput = null;
   var fadeTimer = null, fadeGen = 0;
-  var FADE_MS = 2500;
+  var FADE_MS = 800; /* v5.68 (Shoma 2026-12-15 10:28): crossfade 2.5s -> 0.8s */
 
   /* v5.46 jackets (Shoma 00:52): degraded 72px, 36px source,
      32 colours + speckle, stored in Drive image folder, shown
@@ -283,7 +283,7 @@
     "bottom:calc(env(safe-area-inset-bottom,0px) + 150px);z-index:9998;width:min(320px,calc(100vw - 24px));" +
     "max-height:calc(100dvh - 190px);overflow-y:auto;-webkit-overflow-scrolling:touch;" +
     "display:none;color:#000;font-family:var(--win-font,'DotGothic16',sans-serif);" +
-    "background:repeating-conic-gradient(#c6c6c6 0% 25%,#bcbcbc 0% 50%) 0 0/4px 4px;" +
+    "background:#c0c0c0;" +
     "border:1px solid;border-color:#dfdfdf #000 #000 #dfdfdf;" +
     "box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #808080,4px 4px 0 rgba(0,0,0,.35);" +
     "padding:2px;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;";
@@ -349,7 +349,7 @@
         'text-align:left;padding:7px 8px;margin:0 0 3px;font-family:inherit;font-size:15px;line-height:1.35;cursor:pointer;' +
         (cur
           ? 'background:#000080;color:#fff;border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;'
-          : 'background:repeating-conic-gradient(#c6c6c6 0% 25%,#bcbcbc 0% 50%) 0 0/4px 4px;color:#000;' +
+          : 'background:#c0c0c0;color:#000;' +
             'border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;') +
         '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">' +
         '<span style="flex:0 0 18px;text-align:center">' + mark + '</span>' +
@@ -365,7 +365,7 @@
     });
     html += '<button type="button" data-track="__stop" style="display:flex;align-items:center;gap:8px;width:100%;' +
       'text-align:left;padding:7px 8px;font-family:inherit;font-size:15px;line-height:1.35;cursor:pointer;' +
-      'background:repeating-conic-gradient(#c6c6c6 0% 25%,#bcbcbc 0% 50%) 0 0/4px 4px;color:#000;' +
+      'background:#c0c0c0;color:#000;' +
       'border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;' +
       '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">' +
       '<span style="flex:0 0 18px;text-align:center">■</span><span style="flex:1">止める</span></button>';
