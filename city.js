@@ -1024,42 +1024,52 @@ function gzLoadAudio(){
    .then(function(r){return r.blob();})
    .then(function(b){return URL.createObjectURL(b);});
  }
- Promise.all([get("damplow-godzilla-roar.json","damplow.gzRoarB64"),
-              get("damplow-godzilla-theme.json","damplow.gzThemeB64"),
-              get("damplow-godzilla-step.json","damplow.gzStepB64")
-               .catch(function(){return null;}),
-              get("damplow-godzilla-crash.json","damplow.gzCrashB64")
-               .catch(function(){return null;}),
-              get("damplow-godzilla-beam.json","damplow.gzBeamB64")
-               .catch(function(){return null;})])
- .then(function(bs){
-  gzAudio.stepB64=bs[2];gzAudio.crashB64=bs[3];gzAudio.beamB64=bs[4];
-  return Promise.all([toUrl(bs[0]),toUrl(bs[1])]);
- }).then(function(urls){
-  gzAudio.roar=new Audio(urls[0]);gzAudio.roar.preload="auto";
-  gzAudio.theme=new Audio(urls[1]);gzAudio.theme.preload="auto";
-  gzAudio.theme.loop=true;
-  gzAudio.loaded=true;gzAudio.loading=false;
+ /* v5.84: fetch/decode one sound at a time and free each
+    base64 as soon as it is used -- five parallel relay
+    downloads + data-URL copies + parallel decodes spiked
+    memory exactly when Godzilla appeared */
+ var seq=[["damplow-godzilla-roar.json","damplow.gzRoarB64","roar"],
+          ["damplow-godzilla-theme.json","damplow.gzThemeB64","theme"],
+          ["damplow-godzilla-step.json","damplow.gzStepB64","stepB64"],
+          ["damplow-godzilla-crash.json","damplow.gzCrashB64","crashB64"],
+          ["damplow-godzilla-beam.json","damplow.gzBeamB64","beamB64"]];
+ seq.reduce(function(chain,item){
+  return chain.then(function(){
+   return get(item[0],item[1]).then(function(b64){
+    if(item[2]==="roar"||item[2]==="theme"){
+     return toUrl(b64).then(function(url){
+      var el=new Audio(url);el.preload="metadata";
+      if(item[2]==="theme")el.loop=true;
+      gzAudio[item[2]]=el;
+     });
+    }
+    gzAudio[item[2]]=b64;
+   }).catch(function(){});
+  });
+ },Promise.resolve()).then(function(){
+  gzAudio.loaded=!!(gzAudio.roar&&gzAudio.theme);
+  gzAudio.loading=false;
   gzDecodeBufs();
-  /* v5.56: if he appeared before the audio arrived, the one
-     roar (and then the theme) starts now instead of never. */
-  if(document.hidden){/* v5.64: never start sound off-screen */}
+  if(document.hidden){}
   else if(gz.mode!=="absent"&&!gz.roared)gzRoarOnce();
   else if(gz.themeOn)gzThemeStart();
  }).catch(function(){gzAudio.loading=false;});
 }
 function gzDecodeBufs(){
- if(!gzAudio.ctx||gzAudio.ctx.state!=="running")return;
- [["stepB64","stepBuf"],["crashB64","crashBuf"],["beamB64","beamBuf"]].forEach(function(pr){
-  if(!gzAudio[pr[0]]||gzAudio[pr[1]])return;
-  try{
-   var bin=atob(gzAudio[pr[0]]),buf=new ArrayBuffer(bin.length),
-       u8=new Uint8Array(buf);
-   for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
-   gzAudio.ctx.decodeAudioData(buf,function(b){gzAudio[pr[1]]=b;},
-    function(){});
-  }catch(e){}
- });
+ if(!gzAudio.ctx||gzAudio.ctx.state!=="running"||gzAudio.decoding)return;
+ var pr=[["stepB64","stepBuf"],["crashB64","crashBuf"],["beamB64","beamBuf"]]
+  .filter(function(x){return gzAudio[x[0]]&&!gzAudio[x[1]];})[0];
+ if(!pr)return;
+ gzAudio.decoding=true;
+ try{
+  var bin=atob(gzAudio[pr[0]]),buf=new ArrayBuffer(bin.length),
+      u8=new Uint8Array(buf);
+  for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+  bin=null;gzAudio[pr[0]]=null; /* free base64 before decode */
+  gzAudio.ctx.decodeAudioData(buf,function(b){
+   gzAudio[pr[1]]=b;gzAudio.decoding=false;gzDecodeBufs();
+  },function(){gzAudio.decoding=false;gzDecodeBufs();});
+ }catch(e){gzAudio.decoding=false;}
 }
 function gzEnsureCtx(){
  /* Called from openSimCity (a tap) so iOS lets it run. */
@@ -1096,7 +1106,7 @@ function gzSetVol(el,gain,v){
  }else if(el)el.volume=v;
 }
 function gzPlayBuf(buf,vol,rate){
- if(document.hidden)return; /* v5.64: no sound off-screen */
+ if(document.hidden||gzAudio.sources.length>=4)return; /* v5.84 cap */ /* v5.64: no sound off-screen */
  if(!buf||!gzAudio.ctx||gzAudio.ctx.state!=="running")return;
  try{
   var src=gzAudio.ctx.createBufferSource();src.buffer=buf;
@@ -1207,7 +1217,7 @@ function gzSpawnDebris(x,y,n,spread,up){
    vz:up*(0.4+rnd()*0.9),rot:rnd()*6.28,vr:(rnd()-0.5)*9,
    s:0.10+rnd()*0.20,c:cols[Math.floor(rnd()*cols.length)],life:0});
  }
- if(gzDebris.length>260)gzDebris.splice(0,gzDebris.length-260);
+ if(gzDebris.length>120)gzDebris.splice(0,gzDebris.length-120);
 }
 function gzSpawnDust(x,y,n,big){
  for(var i=0;i<n;i++){
@@ -1216,7 +1226,7 @@ function gzSpawnDust(x,y,n,big){
    vz:6+rnd()*9,r:(big?0.35:0.2)+rnd()*0.3,life:0,
    max:1.6+rnd()*1.4});
  }
- if(gzDust.length>160)gzDust.splice(0,gzDust.length-160);
+ if(gzDust.length>80)gzDust.splice(0,gzDust.length-80);
 }
 function gzSmash(){
  if(gz.x<-1||gz.x>W+1||gz.y<-1||gz.y>H+1)return;
@@ -1230,8 +1240,8 @@ function gzSmash(){
   var px=(x+0.5-gz.x)+gz.hx*0.9,py=(y+0.5-gz.y)+gz.hy*0.9,
       pl=Math.hypot(px,py)||1;
   gzHit[key]={t:0,dx:px/pl,dy:py/pl,seed:a.b.seed};
-  gzSpawnDebris(x+0.5,y+0.5,24,3.4,34);
-  gzSpawnDust(x+0.5,y+0.5,9,true);
+  gzSpawnDebris(x+0.5,y+0.5,10,3.4,34);
+  gzSpawnDust(x+0.5,y+0.5,4,true);
   gz.shake=Math.min(1.6,gz.shake+0.9*gzScreenVol(x,y));
   gzPlayBuf(gzAudio.crashBuf,0.95*gzScreenVol(x,y),0.92+rnd()*0.16);
  }
@@ -1282,7 +1292,7 @@ function gzFootPlant(){
  var vol=gzScreenVol(gz.x,gz.y);
  gzPlayBuf(gzAudio.stepBuf,0.95*vol,0.94+rnd()*0.1);
  gz.shake=Math.min(1.4,gz.shake+0.55*vol);
- gzSpawnDust(fx,fy,4,false);
+ gzSpawnDust(fx,fy,2,false);
  gzPrints.push({x:fx,y:fy,ang:Math.atan2(gz.hy,gz.hx),life:0});
  if(gzPrints.length>60)gzPrints.shift();
 }
@@ -1305,10 +1315,10 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
   if(d>radius)continue;
   var px=(xx+0.5-x)||0.3,py=(yy+0.5-y)||0.2,pl=Math.hypot(px,py)||1;
   gzHit[key]={t:0,dx:px/pl,dy:py/pl,seed:a.b.seed};
-  gzSpawnDebris(xx+0.5,yy+0.5,26,5.2,52);
+  gzSpawnDebris(xx+0.5,yy+0.5,12,5.2,52);
  }
- gzSpawnDust(x,y,big?58:10,true);
- var nf=big?118:14;
+ gzSpawnDust(x,y,big?24:6,true);
+ var nf=big?48:10;
  for(var i=0;i<nf;i++){
   var ang=rnd()*6.28,sp=(0.4+rnd()*1.9)*power;
   gzFire.push({kind:"flame",x:x,y:y,z:elevAt(x,y)+6+rnd()*(big?46:22),
@@ -1336,12 +1346,12 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
    r:0.5,life:0,max:1.5});
   gzFire.push({kind:"ring",x:x,y:y,z:elevAt(x,y)+5,vx:0,vy:0,vz:0,
    r:0.35,life:-0.28,max:1.8});
-  for(i=0;i<52;i++)
+  for(i=0;i<30;i++)
    gzFire.push({kind:"stem",x:x+(rnd()-0.5)*0.42,y:y+(rnd()-0.5)*0.42,
     z:elevAt(x,y)+6+rnd()*8,vx:(rnd()-0.5)*0.08,vy:(rnd()-0.5)*0.08,
     vz:17+rnd()*6,r:0.34+rnd()*0.18,
-    life:-0.20-i*0.075,max:8.6+rnd()*2.4});
-  for(i=0;i<44;i++){
+    life:-0.20-i*0.13,max:8.6+rnd()*2.4});
+  for(i=0;i<26;i++){
    var ca=rnd()*6.28,cr=Math.pow(rnd(),0.65)*1.05;
    gzFire.push({kind:"cap",x:x+Math.cos(ca)*cr,y:y+Math.sin(ca)*cr,
     z:elevAt(x,y)+96+rnd()*16,vx:Math.cos(ca)*(0.08+rnd()*0.10),
@@ -1349,7 +1359,7 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
     r:0.52+rnd()*0.34,life:-2.3-rnd()*1.5,max:7.6+rnd()*1.8});
   }
  }
- if(gzFire.length>780)gzFire.splice(0,gzFire.length-780);
+ if(gzFire.length>320)gzFire.splice(0,gzFire.length-320);
  gz.shake=Math.min(2.8,gz.shake+(big?2.3:1.0)*gzScreenVol(x,y));
  gzPlayBuf(gzAudio.crashBuf,1.0*gzScreenVol(x,y),big?0.62:0.78+rnd()*0.1);
 }
@@ -1443,8 +1453,8 @@ function gzActUpdate(dt){
     if(Math.hypot(xx+0.5-bx,yy+0.5-by)>1.35)continue;
     var px=(-gz.hy),py=(gz.hx);
     gzHit[key]={t:0,dx:px,dy:py,seed:a.b.seed};
-    gzSpawnDebris(xx+0.5,yy+0.5,24,4.4,40);
-    gzSpawnDust(xx+0.5,yy+0.5,9,true);
+    gzSpawnDebris(xx+0.5,yy+0.5,10,4.4,40);
+    gzSpawnDust(xx+0.5,yy+0.5,4,true);
     gz.shake=Math.min(1.8,gz.shake+0.85*gzScreenVol(xx,yy));
     gzPlayBuf(gzAudio.crashBuf,0.95*gzScreenVol(xx,yy),0.9+rnd()*0.14);
    }
@@ -1460,7 +1470,7 @@ function gzDrawFire(){
  /* painter order: shockwave on the ground, stem, flames,
     fireball, then the cap over everything (v5.82) */
  var order={ring:0,stem:1,flame:2,ball:3,cap:4};
- gzFire.slice().sort(function(a,b){
+ gzFire.sort(function(a,b){
   return (order[a.kind]||2)-(order[b.kind]||2)||a.z-b.z;
  }).forEach(function(p){
   if(p.life<0)return;
@@ -2122,8 +2132,8 @@ function kaijuSmash(k,radius){
   var px=(x+0.5-k.x)+k.hx*0.9,py=(y+0.5-k.y)+k.hy*0.9,
       pl=Math.hypot(px,py)||1;
   gzHit[key]={t:0,dx:px/pl,dy:py/pl,seed:a.b.seed};
-  gzSpawnDebris(x+0.5,y+0.5,24,3.4,34);
-  gzSpawnDust(x+0.5,y+0.5,9,true);
+  gzSpawnDebris(x+0.5,y+0.5,10,3.4,34);
+  gzSpawnDust(x+0.5,y+0.5,4,true);
   gz.shake=Math.min(1.8,gz.shake+0.8*gzScreenVol(x,y));
   gzPlayBuf(gzAudio.crashBuf,0.9*gzScreenVol(x,y),0.9+rnd()*0.16);
  }
@@ -3022,8 +3032,14 @@ function resize(){
  labelCanvas.height=Math.max(160,Math.round(r.height));
  lctx.setTransform(labelCanvas.width/r.width,0,0,labelCanvas.height/r.height,0,0);
 }
+var lastDrawT=0;
 function frame(now){
  if(!root.classList.contains("open"))return;
+ /* v5.84: 30fps cap -- the whole town + kaiju at 60fps on
+    top of the 3D world crashed Safari; chunky era screen
+    reads the same at 30 */
+ if(now-lastDrawT<33){raf=requestAnimationFrame(frame);return;}
+ lastDrawT=now;
  var dt=Math.min(0.05,(now-lastT)/1000||0.016);lastT=now;
  tiles.forEach(function(a){if(a.b&&a.b.grow<1)a.b.grow=Math.min(1,a.b.grow+dt*0.55);});
  if(speed>0&&!interior){
@@ -3044,6 +3060,7 @@ function centerCam(){
  cam.ox+=r.width/2-c[0];cam.oy+=r.height/2-c[1];
 }
 window.openSimCity=function(){
+ window.__damplowCityOpen=true; /* v5.84: pause 3D world behind city */
  root.classList.add("open");document.body.style.overflow="hidden";
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="none"; /* v5.28 (Shoma): no version badge at SimCity bottom-right */
  resize();if(!cam.ox&&!cam.oy)centerCam();gzEnsureCtx();gzLoadAudio();
@@ -3052,6 +3069,7 @@ window.openSimCity=function(){
  cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);
 };
 function closeSimCity(){
+ window.__damplowCityOpen=false;
  if(typeof resetGesture==="function")resetGesture();
  root.classList.remove("open");document.body.style.overflow="";
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="";

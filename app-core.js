@@ -435,10 +435,10 @@ function __damplowLoadCss(href){
 function __damplowLazy(name){
   if(__damplowLazyState[name]) return __damplowLazyState[name];
   let p;
-  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=583');
-  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=583').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
-  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=583'),__damplowLoadScript('app-charm.js?v=5527')]);
-  else if(name==='city') p=__damplowLoadScript('city.js?v=583').then(()=>{
+  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=584');
+  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=584').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
+  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=584'),__damplowLoadScript('app-charm.js?v=5527')]);
+  else if(name==='city') p=__damplowLoadScript('city.js?v=584').then(()=>{
     if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
       window.__damplowCityRealOpen=HVSimCity.open;
     const real=window.__damplowCityRealOpen;
@@ -492,16 +492,22 @@ window.HVSimCity={
   summonGodzilla:function(){ window.HVSimCity.summonKaiju('godzilla'); }
 };
 function __damplowWarmLazy(){
+  /* v5.84 (Safari memory crash): do not parse ~780KB of lazy
+     modules while the 3D world and its payloads are still
+     arriving. Wait until the world exists, then warm one by
+     one at idle with long gaps. Tapping a feature still loads
+     it immediately through __damplowLazy. */
   const names=['notifications','city','assets','charm'];
   const next=()=>{
     const name=names.shift(); if(!name) return;
-    __damplowLazy(name).catch(()=>{}).then(()=>{
-      if(window.requestIdleCallback) requestIdleCallback(next,{timeout:8000});
-      else setTimeout(next,2500);
-    });
+    __damplowLazy(name).catch(()=>{}).then(()=>setTimeout(next,6000));
   };
-  if(window.requestIdleCallback) requestIdleCallback(next,{timeout:8000});
-  else setTimeout(next,2500);
+  const begin=()=>{
+    if(!window.HVWorld){ setTimeout(begin,5000); return; }
+    if(window.requestIdleCallback) requestIdleCallback(next,{timeout:15000});
+    else setTimeout(next,6000);
+  };
+  setTimeout(begin,20000);
 }
 window.__damplowWarmLazy=__damplowWarmLazy;
 

@@ -1,4 +1,4 @@
-// Damplow service worker v5.83.
+// Damplow service worker v5.84.
 // Root fix for slow boots: the old worker changed cache name
 // every release, precached ~15MB of payloads with cache:'reload'
 // on install, then deleted the previous cache -- so every
@@ -10,13 +10,13 @@
 // never cached, so updates are never masked.
 var CACHE = 'damplow-assets-v1';
 var SHELL = [
-  'app.css?v=583','ui.css?v=583','charm.css?v=583',
-  'app-core.js?v=583','app-diary.js?v=583','app-settings.js?v=583',
-  'app-sync.js?v=583','app-memo.js?v=583','app-update.js?v=583',
-  'app-todo.js?v=583','app-home.js?v=583','app-money.js?v=583',
-  'app-init.js?v=583','hv-world.js','app-bgm.js?v=583',
-  'app-sc2000.js?v=583','app-assets.js?v=583',
-  'app-notifications.js?v=583','city.js?v=583','app-charm.js?v=5527'
+  'app.css?v=584','ui.css?v=584','charm.css?v=584',
+  'app-core.js?v=584','app-diary.js?v=584','app-settings.js?v=584',
+  'app-sync.js?v=584','app-memo.js?v=584','app-update.js?v=584',
+  'app-todo.js?v=584','app-home.js?v=584','app-money.js?v=584',
+  'app-init.js?v=584','hv-world.js','app-bgm.js?v=584',
+  'app-sc2000.js?v=584','app-assets.js?v=584',
+  'app-notifications.js?v=584','city.js?v=584','app-charm.js?v=5527'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(self.skipWaiting());
@@ -68,19 +68,23 @@ self.addEventListener('fetch', function (e) {
   if (!isShell && !isPayload) return; // HTML etc: network, untouched
   e.respondWith((async function () {
     var cache = await caches.open(CACHE);
-    var hit = await cache.match(e.request);
-    if (hit && isPayload) return hit; // immutable payload: cache-first
-    if (hit) {
-      // stale-while-revalidate: instant boot, heal in background
-      e.waitUntil(fetch(e.request, { cache: 'no-cache' }).then(function (res) {
-        if (res.ok) return cache.put(e.request, res);
-      }).catch(function () {}));
-      return hit;
+    // v5.84 (Safari memory crash): cache-first with NO
+    // background revalidation. Stale-while-revalidate fetched
+    // a second full copy of the 5.1MB world bundle (and every
+    // shell file) while the first copy was executing.
+    // Versioned URLs make cache-first safe; a cache-busting
+    // retry (?r=) goes to network and repairs the canonical
+    // entry so a poisoned copy heals.
+    var bust = url.searchParams.has('r');
+    if (!bust) {
+      var hit = await cache.match(e.request);
+      if (hit) return hit;
     }
     var res = await fetch(e.request);
     if (res.ok) {
       var copy = res.clone();
-      e.waitUntil(cache.put(e.request, copy));
+      var canonical = bust ? new URL(url.pathname, self.location.href).href : e.request;
+      e.waitUntil(cache.put(canonical, copy));
     }
     return res;
   })());
