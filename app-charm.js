@@ -3780,37 +3780,59 @@ async function actressHashPw(pw){
 }
 function actressLockReset(mode){ actressLockMode = mode; actressLockErr = ''; actressLockPin = ''; actressLockStep = 0; actressLockTmp = ''; actressLockText = false; renderHumor(); }
 let actressLockAC = null;
+let actressLockBufs = null;
+let actressLockLoading = false;
+function actressLockACtx(){
+  if(navigator.audioSession) navigator.audioSession.type = (window.HVMannerMode && window.HVMannerMode())? 'playback': 'ambient';
+  if(!actressLockAC) actressLockAC = new (window.AudioContext || window.webkitAudioContext)();
+  if(actressLockAC.state === 'suspended') actressLockAC.resume();
+  return actressLockAC;
+}
+async function actressLockLoadSounds(){
+  if(actressLockBufs || actressLockLoading) return;
+  actressLockLoading = true;
+  try{
+    let data = null;
+    try{ data = JSON.parse(localStorage.getItem('zukan.locksnd.v1') || 'null'); }catch(e){}
+    if(!data){
+      const j = await relayCall('get', 'damplow-lock-sounds.json');
+      data = JSON.parse(j.content);
+      try{ localStorage.setItem('zukan.locksnd.v1', JSON.stringify(data)); }catch(e){}
+    }
+    const ac = actressLockACtx();
+    const bufs = {};
+    for(const k of Object.keys(data)){
+      const bin = atob(data[k]);
+      const arr = new Uint8Array(bin.length);
+      for(let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      bufs[k] = await ac.decodeAudioData(arr.buffer);
+    }
+    actressLockBufs = bufs;
+  }catch(e){ actressLockLoading = false; }
+}
+function actressLockPlay(buf, rate, gainV, delay){
+  if(!buf) return;
+  const ac = actressLockACtx();
+  const s = ac.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate || 1;
+  const g = ac.createGain(); g.gain.value = gainV || 1;
+  s.connect(g); g.connect(ac.destination);
+  s.start(ac.currentTime + (delay || 0));
+}
+/* real sampled key click + sampled electronic beep, pitch-shifted
+   along a scale per key (old musical calculator style) */
 function actressLockBeep(freq, dur, delay){
   try{
-    if(navigator.audioSession) navigator.audioSession.type = (window.HVMannerMode && window.HVMannerMode())? 'playback': 'ambient';
-    if(!actressLockAC) actressLockAC = new (window.AudioContext || window.webkitAudioContext)();
-    const ac = actressLockAC;
-    if(ac.state === 'suspended') ac.resume();
-    const t = ac.currentTime + (delay || 0);
-    /* mechanical key click: short filtered noise burst */
-    const len = Math.floor(ac.sampleRate * 0.035);
-    const buf = ac.createBuffer(1, len, ac.sampleRate);
-    const ch = buf.getChannelData(0);
-    for(let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.2);
-    const noise = ac.createBufferSource(); noise.buffer = buf;
-    const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 1.1;
-    const ng = ac.createGain(); ng.gain.value = 0.5;
-    noise.connect(bp); bp.connect(ng); ng.connect(ac.destination);
-    noise.start(t);
-    /* vintage electronic beep under the click */
-    const o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'square'; o.frequency.value = freq * 0.72;
-    const d = dur || 0.09;
-    g.gain.setValueAtTime(0.0001, t + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.045, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g); g.connect(ac.destination);
-    o.start(t + 0.004); o.stop(t + d + 0.02);
+    actressLockLoadSounds();
+    if(!actressLockBufs) return;
+    const clicks = ['click1','click2','click3','click4'];
+    actressLockPlay(actressLockBufs[clicks[Math.floor(Math.random() * 4)]], 0.96 + Math.random() * 0.08, 0.9, delay);
+    actressLockPlay(actressLockBufs.beep, (freq || 1047) / 1047, 0.55, (delay || 0) + 0.012);
   }catch(e){}
 }
 
 function actressLockKey(k){
-  const rowFreq = {'7':1209,'8':1336,'9':1477,'4':1209,'5':1336,'6':1477,'1':1209,'2':1336,'3':1477,'0':1336};
+  const scale = {'1':0,'2':2,'3':4,'4':5,'5':7,'6':9,'7':11,'8':12,'9':14,'0':16};
+  const rowFreq = {}; Object.keys(scale).forEach(k=> rowFreq[k] = 784 * Math.pow(2, scale[k] / 12));
   if(k === 'del'){ actressLockBeep(697, 0.09); actressLockPin = actressLockPin.slice(0, -1); }
   else if(k === 'C'){ actressLockBeep(697, 0.12); actressLockPin = ''; }
   else if(k === '='){ actressLockBeep(941, 0.09); actressLockBeep(1477, 0.14, 0.09); actressLockSubmit(); return; }
@@ -3923,7 +3945,7 @@ function actressBackHTML(){
 }
 function renderHumor(){
   const v = $('viewHumor'); if(!v) return;
-  if(charmTab === 'actress' && !actressUnlocked){ v.innerHTML = actressBackHTML() + actressLockHTML(); return; }
+  if(charmTab === 'actress' && !actressUnlocked){ actressLockLoadSounds(); v.innerHTML = actressBackHTML() + actressLockHTML(); return; }
   if(!guideData && !guideError) guideEnsure();
   let html = '<div style="display:flex;justify-content:flex-end;margin-bottom:2px"><button onclick="setCharmTab(\'actress\')" aria-label="Secret" style="width:38px;height:38px;border:none;outline:none;box-shadow:none;background:transparent;color:' + (charmTab === 'actress'? 'var(--accent)': 'var(--muted)') + ';display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent"><span aria-hidden="true" style="font-size:19px;line-height:1">\u{1F512}</span></button></div>';
   const secs = CHARM_SECTIONS.filter(s=>{ try{ return s.hasData(); }catch(e){ return false; } });
