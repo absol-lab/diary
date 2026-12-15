@@ -2848,8 +2848,14 @@ function gzPickBeamTarget(){
     side is already rubble), fall back in steps to the
     longest shot the town still offers instead of
     dropping back to a short one. Charge, silence and
-    impact timing are untouched. */
- var tiers=[[15,32,24],[10,32,20],[6.5,32,16]];
+    impact timing are untouched.
+    v6.35 (Shoma 2026-12-15 20:46): another 1.5x --
+    preferred 36 tiles, allowed up to 48. The town is
+    56x46, so a full 36 is only on offer when he stands
+    toward one side aiming across; the stepped fallback
+    keeps the longest shot the town still offers, and
+    the no-building fallback is clamped inside town. */
+ var tiers=[[22,48,36],[14,48,32],[8,48,24],[5,48,16]];
  for(var ti=0;ti<tiers.length;ti++){
   var best=null,bd=1e9;
   for(var y=0;y<H;y++)for(var x=0;x<W;x++){
@@ -2869,8 +2875,8 @@ function gzPickBeamTarget(){
  var ca=Math.cos(aim),sa=Math.sin(aim);
  /* no building left in range: still strike far, but
     keep the impact inside the town */
- return [Math.max(2,Math.min(W-2,gz.x+(gz.hx*ca-gz.hy*sa)*24)),
-         Math.max(2,Math.min(H-2,gz.y+(gz.hx*sa+gz.hy*ca)*24))];
+ return [Math.max(2,Math.min(W-2,gz.x+(gz.hx*ca-gz.hy*sa)*36)),
+         Math.max(2,Math.min(H-2,gz.y+(gz.hx*sa+gz.hy*ca)*36))];
 }
 /* v5.93 (Shoma 14:33): the whole verbalised Minus One
    sequence at film pacing. Charge is about 20 seconds:
