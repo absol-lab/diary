@@ -3835,7 +3835,7 @@ function actressLockResult(ok){
     actressLockLoadSounds();
     if(!actressLockBufs) return;
     if(ok) actressLockPlay(actressLockBufs.ok, 1, 0.9, 0);
-    else { actressLockPlay(actressLockBufs.beep, 0.55, 0.95, 0); actressLockPlay(actressLockBufs.beep, 0.55, 0.95, 0.22); }
+    else { actressLockPlay(actressLockBufs.beep, 0.5, 1.6, 0); actressLockPlay(actressLockBufs.beep, 0.5, 1.6, 0.3); }
   }catch(e){}
 }
 function actressLockKey(k){
@@ -3843,7 +3843,7 @@ function actressLockKey(k){
   const rowFreq = {}; Object.keys(scale).forEach(k=> rowFreq[k] = 784 * Math.pow(2, scale[k] / 12));
   if(k === 'del'){ actressLockBeep(697, 0.09); actressLockPin = actressLockPin.slice(0, -1); }
   else if(k === 'C'){ actressLockBeep(697, 0.12); actressLockPin = ''; }
-  else if(k === '='){ actressLockBeep(941, 0.09); actressLockBeep(1477, 0.14, 0.09); actressLockSubmit(); return; }
+  else if(k === '='){ actressLockBeep(1047, 0.09); actressLockSubmit(); return; }
   else { actressLockBeep(rowFreq[k] || 1209, 0.09); if(actressLockPin.length < 12) actressLockPin += k; }
   actressLockErr = '';
   renderHumor(); /* judgement only on = */
@@ -3928,7 +3928,7 @@ async function actressLockSubmit(){
   const pin = actressLockPin;
   if(mode === 'open'){
     if(!pin){ actressLockErr = 'パスワードを入れてね'; renderHumor(); return; }
-    if(await actressHashPw(pin) === actressLockHash()){ actressUnlocked = true; actressLockPin = ''; actressLockErr = ''; renderHumor(); }
+    if(await actressHashPw(pin) === actressLockHash()){ actressUnlocked = true; actressLockPin = ''; actressLockErr = ''; actressLockResult(true); renderHumor(); }
     else { actressLockErr = 'パスワードが違うよ'; actressLockPin = ''; actressLockResult(false); renderHumor(); }
     return;
   }
