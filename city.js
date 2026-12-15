@@ -662,7 +662,7 @@ function drawCompass(){
 function drawLabels(){
  lctx.clearRect(0,0,viewW,viewH);
  if(!interior)drawCompass();
- if(!pendingLabels.length)return;
+ if(!pendingLabels.length){gzDrawFlash();return;}
  /* v5.92 (Shoma 14:30): the reverse of v5.91. Labels are
     NOT stuck to the world at world size: the more you
     zoom in, the SMALLER the text gets on screen (and so
@@ -683,6 +683,7 @@ function drawLabels(){
   lctx.fillStyle="#f2ead8";
   lctx.fillText(L.text,x+w/2,y+h/2+0.5);
  });
+ gzDrawFlash(); /* v5.94: blast flash over town + labels */
 }
 function terrainSides(x,y,e){
  // Exposed south/east faces where this tile stands above its neighbour:
@@ -1317,9 +1318,15 @@ function gzPhysics(dt){
      fraction of a second at 60fps, so no great cloud formed.
      Now the stem keeps rising for seconds and the cap spreads
      slowly over the town. */
-  if(p.kind==="cap"){p.vz*=Math.exp(-0.32*dt);p.r+=dt*0.07;}
+  /* v5.94: flash/disc/ball/stem2/cap2 geometry is derived
+     from age in the draw step (one timeline: flash ->
+     fireball+disc -> orange mass -> thin stem -> flat
+     curling cap), so the physics step only ages them and
+     nothing drifts off the impact point. */
+  if(p.kind==="flash"||p.kind==="disc"||p.kind==="ball"||
+     p.kind==="stem2"||p.kind==="cap2"){}
+  else if(p.kind==="cap"){p.vz*=Math.exp(-0.32*dt);p.r+=dt*0.07;}
   else if(p.kind==="stem"){p.vz*=Math.exp(-0.28*dt);p.r+=dt*0.05;}
-  else if(p.kind==="ball"){p.vz*=Math.exp(-0.75*dt);p.r+=dt*1.6;}
   else if(p.kind==="ring"){p.r+=dt*3.2;}
   else{p.vz-=55*dt;if(p.z<elevAt(p.x,p.y)+2)p.z=elevAt(p.x,p.y)+2;}
   if(p.life>p.max)gzFire.splice(i,1);}
@@ -1378,7 +1385,7 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
   gzSpawnDebris(xx+0.5,yy+0.5,12,5.2,52);
  }
  gzSpawnDust(x,y,big?24:6,true);
- var nf=big?48:10;
+ var nf=big?34:10;
  for(var i=0;i<nf;i++){
   var ang=rnd()*6.28,sp=(0.4+rnd()*1.9)*power;
   gzFire.push({kind:"flame",x:x,y:y,z:elevAt(x,y)+6+rnd()*(big?46:22),
@@ -1386,37 +1393,45 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
    r:(0.30+rnd()*0.46)*(big?1.35:1),life:0,max:1.0+rnd()*1.25});
  }
  if(big){
-  /* v5.79/v5.82 (Shoma 12:24, 12:51): where the beam lands,
-     a huge explosion first, then the mushroom cloud stands
-     up SLOWLY after it, like the film. The stem is fed from
-     the ground over several seconds (staggered births, all
-     starting low -- not a pre-stacked column), rises the
-     whole time, and only then does the great cap spread and
-     hang over the town. */
-  /* v5.83 (Shoma 13:06): the mushroom cloud is NOT a
-     screen-wide spread. It rises from the impact point:
-     a narrow stem column climbs straight up from where the
-     beam landed, and only at the top does the cap open --
-     stem and cap clearly readable, like the film. */
-  gzFire.push({kind:"ball",x:x,y:y,z:elevAt(x,y)+22,vx:0,vy:0,vz:16,
-   r:0.70,life:0,max:1.15});
-  gzFire.push({kind:"ball",x:x,y:y,z:elevAt(x,y)+12,vx:0,vy:0,vz:10,
-   r:0.50,life:-0.16,max:1.30});
-  gzFire.push({kind:"ring",x:x,y:y,z:elevAt(x,y)+3,vx:0,vy:0,vz:0,
-   r:0.5,life:0,max:1.5});
-  gzFire.push({kind:"ring",x:x,y:y,z:elevAt(x,y)+5,vx:0,vy:0,vz:0,
-   r:0.35,life:-0.28,max:1.8});
-  for(i=0;i<30;i++)
-   gzFire.push({kind:"stem",x:x+(rnd()-0.5)*0.42,y:y+(rnd()-0.5)*0.42,
-    z:elevAt(x,y)+6+rnd()*8,vx:(rnd()-0.5)*0.08,vy:(rnd()-0.5)*0.08,
-    vz:17+rnd()*6,r:0.34+rnd()*0.18,
-    life:-0.20-i*0.13,max:8.6+rnd()*2.4});
-  for(i=0;i<26;i++){
-   var ca=rnd()*6.28,cr=Math.pow(rnd(),0.65)*1.05;
-   gzFire.push({kind:"cap",x:x+Math.cos(ca)*cr,y:y+Math.sin(ca)*cr,
-    z:elevAt(x,y)+96+rnd()*16,vx:Math.cos(ca)*(0.08+rnd()*0.10),
-    vy:Math.sin(ca)*(0.08+rnd()*0.10),vz:2.5+rnd()*2.5,
-    r:0.52+rnd()*0.34,life:-2.3-rnd()*1.5,max:7.6+rnd()*1.8});
+  /* v5.94 (Shoma 14:39, verbalised from the reference):
+     the explosion is an instant, the mushroom is slow.
+     (1) the whole screen blows out white; (2) a white
+     fireball swells at the centre with a thin disc of
+     cloud around it; (3) the ball cools white -> yellow
+     -> orange, centre bright, rim dark, while the disc
+     is pushed out into a shockwave ring; (4) the cooled
+     ball becomes an orange mass of cloud; (5) a thin
+     stem of smoke and dust connects it to the ground
+     and keeps rising; (6) the cap spreads flat and wide,
+     its rim curling under, colour running orange ->
+     brown, and it hangs there long after the blast.
+     Everything rises from the impact point -- never a
+     screen-wide spread (v5.83). */
+  var baseZ=elevAt(x,y);
+  gzFire.push({kind:"flash",x:x,y:y,z:baseZ,life:0,max:0.70});
+  gzFire.push({kind:"disc",x:x,y:y,z:baseZ,life:0,max:3.2});
+  gzFire.push({kind:"ball",x:x,y:y,z:baseZ,seed:rnd(),
+   life:0,max:3.4});
+  /* thin stem: puffs are born at the ground one after
+     another for ~10s and each climbs to the cap underside,
+     so the column stays connected ground-to-cap while it
+     forms, then thins out under the hanging cap */
+  for(i=0;i<56;i++){
+   var sa=rnd()*6.28,sr=Math.pow(rnd(),0.6)*0.17;
+   var sdelay=0.75+i*0.17;
+   gzFire.push({kind:"stem2",ox:x,oy:y,baseZ:baseZ,
+    ang:sa,rad:sr,seed:rnd(),r:0.26+rnd()*0.16,
+    delay:sdelay,rise:5.2,life:-sdelay,max:5.2});
+  }
+  /* cap: one orange mass that rises, flattens and spreads;
+     outer puffs end lower than the centre (rim curl) */
+  for(i=0;i<42;i++){
+   var ca2=rnd()*6.28,cr2=Math.pow(rnd(),0.62)*2.05;
+   var cdelay=0.55+rnd()*0.9;
+   gzFire.push({kind:"cap2",ox:x,oy:y,baseZ:baseZ,
+    ang:ca2,rad:cr2,seed:rnd(),zoff:(rnd()-0.5)*13,
+    r:0.42+rnd()*0.40,delay:cdelay,
+    life:-cdelay,max:15.5-cdelay});
   }
  }
  if(gzFire.length>320)gzFire.splice(0,gzFire.length-320);
@@ -1611,12 +1626,53 @@ function gzActUpdate(dt){
                  :(kaijuFoe(gz)?2.5+rnd()*2:9+rnd()*8);
  }
 }
+/* v5.94: colour along the cooling timeline. Stops are
+   [seconds, [r,g,b]]; the blast runs white -> yellow ->
+   orange -> brown and never jumps. */
+function gzBlastCol(age,stops,alpha){
+ var a=stops[0],b=stops[stops.length-1];
+ for(var i=0;i<stops.length-1;i++){
+  if(age>=stops[i][0]&&age<=stops[i+1][0]){a=stops[i];b=stops[i+1];break;}
+ }
+ var k=b[0]>a[0]?Math.max(0,Math.min(1,(age-a[0])/(b[0]-a[0]))):0;
+ return "rgba("+Math.round(a[1][0]+(b[1][0]-a[1][0])*k)+","+
+  Math.round(a[1][1]+(b[1][1]-a[1][1])*k)+","+
+  Math.round(a[1][2]+(b[1][2]-a[1][2])*k)+","+
+  Math.max(0,Math.min(1,alpha)).toFixed(3)+")";
+}
+/* v5.94: cap centre height over the blast timeline --
+   born inside the fireball, then rises slowly and hangs */
+function gzCapZ(age,baseZ){
+ return baseZ+38+150*smooth01((age-1.0)/7.5);
+}
+function gzFirePoint(x,y,z){
+ var s=proj(x,y,z);
+ /* top view ignores z in proj(); lift the column on
+    screen so the rise still reads from above */
+ if(viewMode==="top")s[1]-=z*cam.zoom;
+ return s;
+}
+/* v5.94 (Shoma 14:39): first the whole screen blows out
+   white. Drawn on the label layer, over the town and the
+   name plates, after they are drawn; the layer is cleared
+   every frame so no white can be left behind. */
+function gzDrawFlash(){
+ for(var i=0;i<gzFire.length;i++){
+  var p=gzFire[i];
+  if(p.kind!=="flash"||p.life<0)continue;
+  var a=p.life<0.06?(p.life/0.06)*0.97
+                   :0.97*Math.exp(-(p.life-0.06)*5.2);
+  if(a<0.01)continue;
+  lctx.fillStyle="rgba(255,255,255,"+a.toFixed(3)+")";
+  lctx.fillRect(0,0,viewW,viewH);
+ }
+}
 function gzDrawFire(){
- /* painter order: shockwave on the ground, stem, flames,
-    fireball, then the cap over everything (v5.82) */
- var order={ring:0,stem:1,flame:2,ball:3,cap:4};
- /* v5.93: while the beam fires, its blue sheath lights
-    the smoke of the mushroom column from inside */
+ /* painter order: disc/ring, stem, flames, fireball,
+    then the cap over everything. Flash is separate. */
+ var order={disc:0,stem2:1,stem:1,flame:2,ball:3,cap2:4,cap:4,ring:0};
+ /* while the beam fires, its blue sheath lights the
+    smoke of the mushroom column from inside (v5.93) */
  var smokeBlue=(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.fire&&
    gz.actPhase<=GZ_BEAM.end)?0.45:0;
  function smokeCol(r,g,b,a){
@@ -1627,50 +1683,125 @@ function gzDrawFire(){
  gzFire.sort(function(a,b){
   return (order[a.kind]||2)-(order[b.kind]||2)||a.z-b.z;
  }).forEach(function(p){
-  if(p.life<0)return;
-  var s=proj(p.x,p.y,p.z);
-  /* smoke stays solid while it stands, fading only at the
-     end of its life -- not from the moment it is born */
-  var fade=(p.kind==="cap"||p.kind==="stem")
-   ?Math.min(1,p.life/0.9)*Math.min(1,Math.max(0,(p.max-p.life)/2.6))
-   :1-p.life/p.max;
-  if(p.kind==="flame"){
+  if(p.life<0||p.kind==="flash")return;
+  if(p.kind==="disc"){
+   /* thin disc of cloud around the fireball, pushed out
+      by the shockwave into a ring */
+   var dage=p.life;
+   var dr=(0.35+2.65*(1-Math.exp(-dage*1.9)))*TW();
+   var ds=gzFirePoint(p.x,p.y,p.z+18+10*smooth01(dage/2));
+   var dry=dr*(viewMode==="top"?0.92:0.42);
+   var dAlpha=Math.max(0,1-dage/1.6);
+   if(dAlpha>0){
+    ctx.fillStyle="rgba(246,238,222,"+(0.34*dAlpha).toFixed(3)+")";
+    ctx.beginPath();ctx.ellipse(ds[0],ds[1],dr,dry,0,0,7);ctx.fill();
+   }
+   var rAlpha=0.78*Math.min(1,dage/0.12)*
+     Math.max(0,1-Math.max(0,dage-1.8)/1.4);
+   ctx.strokeStyle="rgba(240,230,208,"+rAlpha.toFixed(3)+")";
+   ctx.lineWidth=Math.max(1.5,TW()*(0.035+0.15*Math.exp(-dage*2.4)));
+   ctx.beginPath();ctx.ellipse(ds[0],ds[1],dr,dry,0,0,7);ctx.stroke();
+  }else if(p.kind==="ball"){
+   /* white fireball swelling, cooling white -> yellow ->
+      orange; centre bright, rim dark */
+   var bage=p.life;
+   var br=Math.max(2,(0.42+1.18*(1-Math.exp(-bage*1.55)))*TW());
+   var bs=gzFirePoint(p.x,p.y,p.z+16+46*smooth01(bage/2.8));
+   var bFade=1-smooth01((bage-2.3)/1.1);
+   if(bFade<=0)return;
+   var bg=ctx.createRadialGradient(bs[0],bs[1],0,bs[0],bs[1],br);
+   bg.addColorStop(0,gzBlastCol(bage,
+    [[0,[255,255,255]],[0.7,[255,248,205]],[1.7,[255,218,110]],
+     [2.8,[248,156,60]],[3.4,[226,112,44]]],0.99*bFade));
+   bg.addColorStop(0.42,gzBlastCol(bage,
+    [[0,[255,252,232]],[0.9,[255,228,132]],[2.1,[250,164,58]],
+     [3.4,[206,96,38]]],0.95*bFade));
+   bg.addColorStop(0.80,gzBlastCol(bage,
+    [[0,[255,238,180]],[1.1,[250,182,76]],[2.4,[222,112,42]],
+     [3.4,[146,70,36]]],0.88*bFade));
+   bg.addColorStop(1,"rgba(96,44,26,0)");
+   ctx.fillStyle=bg;
+   ctx.beginPath();ctx.arc(bs[0],bs[1],br,0,7);ctx.fill();
+   /* lobes so it is a boiling ball, not a perfect disc */
+   for(var li=0;li<9;li++){
+    var la=p.seed*6.28+li*2.39996+bage*0.22;
+    var lr=br*(0.30+0.42*((li*37)%10)/10);
+    var lx=bs[0]+Math.cos(la)*lr,ly=bs[1]+Math.sin(la)*lr*0.86;
+    ctx.fillStyle=gzBlastCol(bage,
+     [[0,[255,252,230]],[0.8,[255,220,120]],[2,[246,150,52]],
+      [3.4,[196,86,36]]],0.30*bFade);
+    ctx.beginPath();
+    ctx.arc(lx,ly,br*(0.20+0.10*((li*53)%7)/7),0,7);ctx.fill();
+   }
+  }else if(p.kind==="stem2"){
+   /* thin column of smoke and dust, ground to cap */
+   var sage=p.life+p.delay;
+   var prog=Math.max(0,Math.min(1,p.life/p.rise));
+   var topZ=gzCapZ(sage,p.baseZ)-10,botZ=p.baseZ+4;
+   var sz=botZ+(topZ-botZ)*Math.pow(prog,0.82);
+   var sway=Math.sin(sage*1.3+p.seed*9)*0.035;
+   var sx2=p.ox+Math.cos(p.ang)*p.rad*(1-prog*0.35)+sway;
+   var sy2=p.oy+Math.sin(p.ang)*p.rad*(1-prog*0.35);
+   var ss=gzFirePoint(sx2,sy2,sz);
+   var srx=Math.max(2,p.r*(0.75+prog*0.55)*TW());
+   var sry=srx*(viewMode==="top"?0.92:1.12);
+   var sFade=Math.min(1,p.life/0.5)*
+     (1-smooth01((prog-0.82)/0.18))*
+     (1-smooth01((sage-12.5)/2.5));
+   if(sFade<=0.01)return;
+   ctx.fillStyle=gzBlastCol(sage,
+    [[0.7,[168,116,72]],[3,[140,104,70]],[7,[116,94,74]],
+     [12,[98,84,72]]],0.80*sFade);
+   ctx.beginPath();ctx.ellipse(ss[0],ss[1],srx,sry,0,0,7);ctx.fill();
+   ctx.fillStyle=gzBlastCol(sage,
+    [[0.7,[205,160,104]],[3,[176,140,100]],[7,[150,126,102]],
+     [12,[128,112,96]]],0.42*sFade);
+   ctx.beginPath();
+   ctx.ellipse(ss[0]-srx*0.20,ss[1]-sry*0.20,srx*0.66,sry*0.70,0,0,7);
+   ctx.fill();
+  }else if(p.kind==="cap2"){
+   /* cooled orange mass -> flat wide cap, rim curling
+      under, colour running to brown, hanging long */
+   var cage=p.life+p.delay;
+   var grow=smooth01((cage-0.6)/5.5);
+   var crad=p.rad*(0.28+0.88*grow);
+   var curl=smooth01((cage-3)/4)*Math.pow(p.rad/2.05,2);
+   var cz=gzCapZ(cage,p.baseZ)-curl*22+p.zoff*(1-grow*0.4);
+   var cs=gzFirePoint(p.ox+Math.cos(p.ang)*crad,
+                      p.oy+Math.sin(p.ang)*crad,cz);
+   var crx=Math.max(2,p.r*(0.55+0.75*grow)*TW());
+   var cry=crx*(viewMode==="top"?0.80:0.50);
+   var cFade=Math.min(1,p.life/0.8)*
+     Math.min(1,Math.max(0,(p.max-p.life)/4));
+   if(cFade<=0.01)return;
+   var capStops=[[0.6,[238,116,38]],[3,[205,96,42]],
+    [6,[150,92,58]],[10,[112,88,70]],[15.5,[92,78,68]]];
+   /* dark curled underside */
+   ctx.fillStyle=gzBlastCol(cage,
+    capStops.map(function(s){
+     return [s[0],[s[1][0]*0.52,s[1][1]*0.52,s[1][2]*0.52]];}),
+    0.72*cFade);
+   ctx.beginPath();
+   ctx.ellipse(cs[0],cs[1]+cry*(0.30+curl*0.55),crx,cry,0,0,7);
+   ctx.fill();
+   ctx.fillStyle=gzBlastCol(cage,capStops,0.78*cFade);
+   ctx.beginPath();ctx.ellipse(cs[0],cs[1],crx,cry,0,0,7);ctx.fill();
+   ctx.fillStyle=gzBlastCol(cage,
+    capStops.map(function(s){
+     return [s[0],[s[1][0]+(255-s[1][0])*0.20,
+                   s[1][1]+(255-s[1][1])*0.20,
+                   s[1][2]+(255-s[1][2])*0.20]];}),
+    0.45*cFade);
+   ctx.beginPath();
+   ctx.ellipse(cs[0]-crx*0.16,cs[1]-cry*0.38,crx*0.58,cry*0.52,0,0,7);
+   ctx.fill();
+  }else if(p.kind==="flame"){
+   var s=proj(p.x,p.y,p.z);
+   var fade=1-p.life/p.max;
    var cols=["255,224,140","255,160,54","236,88,32","164,46,26"];
    var ci=Math.min(3,Math.floor(p.life/p.max*4));
    ctx.fillStyle="rgba("+cols[ci]+","+(0.88*fade).toFixed(3)+")";
    ctx.beginPath();ctx.arc(s[0],s[1],Math.max(1.5,p.r*TW()),0,7);ctx.fill();
-  }else if(p.kind==="ball"){
-   var br=Math.max(2,p.r*TW());
-   var bg=ctx.createRadialGradient(s[0],s[1],0,s[0],s[1],br);
-   bg.addColorStop(0,"rgba(255,246,214,"+(0.98*fade).toFixed(3)+")");
-   bg.addColorStop(0.35,"rgba(255,186,82,"+(0.92*fade).toFixed(3)+")");
-   bg.addColorStop(0.72,"rgba(238,102,36,"+(0.78*fade).toFixed(3)+")");
-   bg.addColorStop(1,"rgba(150,44,24,0)");
-   ctx.fillStyle=bg;
-   ctx.beginPath();ctx.arc(s[0],s[1],br,0,7);ctx.fill();
-  }else if(p.kind==="ring"){
-   ctx.strokeStyle="rgba(238,228,204,"+(0.72*fade).toFixed(3)+")";
-   ctx.lineWidth=Math.max(2,TW()*0.085*fade);
-   ctx.beginPath();
-   ctx.ellipse(s[0],s[1],p.r*TW(),p.r*TW()*(viewMode==="top"?1:0.5),0,0,7);
-   ctx.stroke();
-  }else if(p.kind==="cap"){
-   /* the great cap: wide, dark underneath, lit on top */
-   var crx=Math.max(2,p.r*TW()),cry=crx*(viewMode==="top"?0.92:0.60);
-   ctx.fillStyle=smokeCol(74,68,64,0.66*fade);
-   ctx.beginPath();ctx.ellipse(s[0],s[1]+cry*0.20,crx,cry,0,0,7);ctx.fill();
-   ctx.fillStyle=smokeCol(128,118,108,0.62*fade);
-   ctx.beginPath();ctx.ellipse(s[0],s[1]-cry*0.14,crx*0.92,cry*0.88,0,0,7);ctx.fill();
-   ctx.fillStyle=smokeCol(168,156,140,0.42*fade);
-   ctx.beginPath();
-   ctx.ellipse(s[0]-crx*0.16,s[1]-cry*0.38,crx*0.58,cry*0.52,0,0,7);ctx.fill();
-  }else{ /* stem */
-   var srx=Math.max(2,p.r*TW()),sry=srx*(viewMode==="top"?0.92:1.12);
-   ctx.fillStyle=smokeCol(92,84,76,0.60*fade);
-   ctx.beginPath();ctx.ellipse(s[0],s[1],srx,sry,0,0,7);ctx.fill();
-   ctx.fillStyle=smokeCol(146,134,118,0.44*fade);
-   ctx.beginPath();
-   ctx.ellipse(s[0]-srx*0.20,s[1]-sry*0.20,srx*0.66,sry*0.70,0,0,7);ctx.fill();
   }
  });
 }
@@ -3634,12 +3765,13 @@ window.openSimCity=function(){
  /* v5.86: fully stop the world render loop while the
     city is up (state saved inside the world) */
  if(window.HVWorld&&HVWorld.setActive)HVWorld.setActive(false);
- /* v5.86 exclusive (Shoma 13:29): one heavy thing at a
-    time. While the city is up the world loop is stopped
-    AND the BGM is held silent (its own duck source, so
-    Godzilla's duck cannot release it early); closing
-    the city hands both back. */
- if(window.HVBGM&&HVBGM.duckForGodzilla)HVBGM.duckForGodzilla(true,"city");
+ /* v5.94 (Shoma 14:41): opening the city must NOT stop
+    the music. The 3D world render loop above still stops
+    (one heavy thing at a time), but the BGM keeps playing
+    over the city. Godzilla's own duck (roar -> silence ->
+    theme) is a separate source and still applies. The
+    close handler still releases any stale "city" duck
+    left by an older version. */
  root.classList.add("open");document.body.style.overflow="hidden";
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="none"; /* v5.28 (Shoma): no version badge at SimCity bottom-right */
  resize();if(!cam.ox&&!cam.oy)centerCam();gzEnsureCtx();gzLoadAudio();

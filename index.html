@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="5.93">
+<meta name="app-version" content="5.94">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -178,7 +178,9 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
 #splash.loading .boot-statusrow{justify-content:flex-start;margin-top:4px;font-size:15px}
 #splash.loading #bootStatus{letter-spacing:0}
 #splash.loading .boot-track{height:20px;background:#f7f7f2}
-#splash.loading #bootFill{background:repeating-linear-gradient(90deg,#000080 0 11px,#f7f7f2 11px 14px)}
+/* v5.94 (Shoma 14:40): one continuous blue bar, no gaps
+   between blocks -- like the reference photo */
+#splash.loading #bootFill{background:#000080}
 #splash.loading .boot-btnrow{flex-direction:row;justify-content:flex-end;margin-top:12px}
 #bootCancel{padding:5px 22px;font-size:15px;letter-spacing:.04em}
 </style>
@@ -203,7 +205,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
      real load and swaps the window to an old-Windows Loading
-     dialog (Please wait..., segmented blue bar, Cancel).
+     dialog (Please wait..., continuous blue bar, Cancel).
      Heavy modules the first screen never shows (assets, charm,
      city, notifications) are lazy (app-core.js); essential
      scripts/CSS are prefetched at idle behind the title screen
@@ -222,14 +224,14 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false;
     var STAGES=[
-      {css:'app.css?v=593',w:195},{css:'ui.css?v=593',w:192},
-      {js:'app-core.js?v=593',w:33},{js:'app-diary.js?v=593',w:51},
-      {js:'app-settings.js?v=593',w:72},{js:'app-sync.js?v=593',w:17},
-      {js:'app-memo.js?v=593',w:37},{js:'app-update.js?v=593',w:4},
-      {js:'app-todo.js?v=593',w:99},{js:'app-home.js?v=593',w:8},
-      {js:'app-money.js?v=593',w:19},{js:'app-init.js?v=593',w:2},
-      {js:'app-bgm.js?v=593',w:57},
-      {js:'app-sc2000.js?v=593',w:30}
+      {css:'app.css?v=594',w:195},{css:'ui.css?v=594',w:192},
+      {js:'app-core.js?v=594',w:33},{js:'app-diary.js?v=594',w:51},
+      {js:'app-settings.js?v=594',w:72},{js:'app-sync.js?v=594',w:17},
+      {js:'app-memo.js?v=594',w:37},{js:'app-update.js?v=594',w:4},
+      {js:'app-todo.js?v=594',w:99},{js:'app-home.js?v=594',w:8},
+      {js:'app-money.js?v=594',w:19},{js:'app-init.js?v=594',w:2},
+      {js:'app-bgm.js?v=594',w:57},
+      {js:'app-sc2000.js?v=594',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     function render(){ if(fill) fill.style.width=pct+'%'; if(pctEl) pctEl.textContent=pct+'%';
