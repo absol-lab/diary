@@ -1385,7 +1385,7 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
   gzSpawnDebris(xx+0.5,yy+0.5,12,5.2,52);
  }
  gzSpawnDust(x,y,big?24:6,true);
- var nf=big?34:10;
+ var nf=big?34:6; /* v5.97 freeze trim */
  for(var i=0;i<nf;i++){
   var ang=rnd()*6.28,sp=(0.4+rnd()*1.9)*power;
   gzFire.push({kind:"flame",x:x,y:y,z:elevAt(x,y)+6+rnd()*(big?46:22),
@@ -1445,8 +1445,12 @@ function gzPickBeamTarget(){
   var dx=x+0.5-gz.x,dy=y+0.5-gz.y,d=Math.hypot(dx,dy);
   if(d<6.5||d>17)continue; /* v5.64: far target, long beam */
   var dot=(dx*gz.hx+dy*gz.hy)/(d||1);
-  if(dot<0.35)continue;
-  var score=Math.abs(d-12.5)-dot*3;
+  /* v5.97 (Shoma 14:51): dot>0.35 let him fire up to ~69deg
+     off his facing; the shaft then passed BEHIND his torso
+     and came out under his belly ("ura kara deteru").
+     Only targets roughly straight ahead now. */
+  if(dot<0.82)continue;
+  var score=Math.abs(d-12.5)-dot*6;
   if(score<bd){bd=score;best=[x+0.5,y+0.5];}
  }
  return best||[gz.x+gz.hx*13,gz.y+gz.hy*13];
@@ -1611,7 +1615,7 @@ function gzActUpdate(dt){
    gzBlastAt(gz.beamTx,gz.beamTy,3.4,3.0,true,gz,20);
    gz.shake=Math.min(2.4,gz.shake+0.85);
   }
-  if(ph>GZ_BEAM.blast&&ph<GZ_BEAM.end&&rnd()<dt*14){
+  if(ph>GZ_BEAM.blast&&ph<GZ_BEAM.end&&rnd()<dt*5){ /* v5.97: was dt*14 -- blast+audio churn froze the phone */
    /* beam keeps chewing the impact point, sweeping a little */
    var sx=gz.beamTx+Math.sin(ph*2.6)*0.8,
        sy=gz.beamTy+Math.cos(ph*2.1)*0.8;
@@ -1892,7 +1896,7 @@ function gzDrawBeam(){
  var bdx=hit[0]-mouth[0],bdy=hit[1]-mouth[1],
      blen=Math.hypot(bdx,bdy)||1,
      bpx=-bdy/blen,bpy=bdx/blen; /* perpendicular */
- var seg=30,pts=[];
+ var seg=22,pts=[]; /* v5.97 freeze trim */
  for(var i=0;i<=seg;i++){
   var u=i/seg,t=reach*u;
   /* wave envelope: still in the throat, swelling once
@@ -1929,8 +1933,8 @@ function gzDrawBeam(){
  });
  /* flame tongues licking off the sheath, alternating
     sides, bending back as they reach out */
- for(i=0;i<14;i++){
-  var tu=0.05+i*0.066+0.018*Math.sin(ph*3.1+i*1.9);
+ for(i=0;i<10;i++){
+  var tu=0.05+i*0.092+0.018*Math.sin(ph*3.1+i*1.9);
   if(tu>reach*0.98)continue;
   var tp=pts[Math.min(seg,Math.round(tu/reach*seg))];
   var side=(i%2)?1:-1;
@@ -1952,8 +1956,8 @@ function gzDrawBeam(){
  /* droplets of the stuff streaming outward, some
     detaching sideways as they go */
  var bang=Math.atan2(bdy,bdx);
- for(i=0;i<24;i++){
-  var tt=(i/24+(ph-GZ_BEAM.fire)*1.55)%1;
+ for(i=0;i<16;i++){
+  var tt=(i/16+(ph-GZ_BEAM.fire)*1.55)%1;
   if(tt>reach)continue;
   var dside=Math.sin(i*12.9898)*1; /* stable per droplet */
   var doff=(0.25+0.75*Math.abs(dside))*TW()*0.11
@@ -2086,7 +2090,16 @@ function gzUpdate(dt){
     and the seismic step all slow together. */
  var speed=gz.act!=="none"?0:((gz.mode==="approach"||gz.mode==="leave")?0.26:(foe?0.26:0.20));
  if(foe&&d<=3.6)speed=0; /* in range: stand and fight */
- kaijuTurn(gz,dx,dy,dt,0.57); /* turning that mass is slow */
+ /* v5.97 (Shoma 14:51): during the 20s charge he kept
+    turning toward his next waypoint, so by firing time
+    his body no longer faced the beam target and the
+    shaft emerged from behind/under him. While the beam
+    act runs he turns ONLY toward the target, slowly,
+    so mouth, body axis and shaft stay one line. */
+ if(gz.act==="beam")
+  kaijuTurn(gz,gz.beamTx-gz.x,gz.beamTy-gz.y,dt,0.30);
+ else
+  kaijuTurn(gz,dx,dy,dt,0.57); /* turning that mass is slow */
  if(d>0.05){
   var step=Math.min(speed*dt,d);
   gz.x+=dx/d*step;gz.y+=dy/d*step;
@@ -2427,37 +2440,42 @@ function gzDrawBody(){
   var lp=ph+(side>0?0:Math.PI);
   var fx=0.40*Math.sin(lp),
       lift=0.13*Math.max(0,Math.cos(lp));
-  var hip=[-0.16,0.30*side,0.94],
-      knee=[(hip[0]+fx)/2+0.24,0.37*side,0.54+lift*0.45],
-      ankle=[fx-0.06,0.35*side,0.16+lift];
-  seg(hip,knee,0.50,0.33,BODY);
-  seg(knee,ankle,0.32,0.20,DARK);
-  box(fx+0.09,0.35*side,0.075+lift,0.56,0.40,0.18,DARK,
+  /* v5.97 (Shoma 14:51): proportions -- legs were short
+     stubs under a huge box torso. Longer columnar legs,
+     hip higher, thigh/shin thick like the Minus One suit. */
+  var hip=[-0.14,0.28*side,1.04],
+      knee=[(hip[0]+fx)/2+0.20,0.34*side,0.58+lift*0.45],
+      ankle=[fx-0.04,0.32*side,0.17+lift];
+  seg(hip,knee,0.46,0.32,BODY);
+  seg(knee,ankle,0.31,0.21,DARK);
+  box(fx+0.09,0.32*side,0.075+lift,0.56,0.38,0.18,DARK,
    {taperFront:0.8});
   [-0.10,0,0.10].forEach(function(to){
-   box(fx+0.38,0.35*side+to,0.05+lift,0.16,0.085,0.09,BELLY,
+   box(fx+0.38,0.32*side+to,0.05+lift,0.16,0.085,0.09,BELLY,
     {taperFront:0.45});
   });
  });
  /* pelvis + chest, upright and heavy */
- box(-0.16,0,1.02,1.04,1.08,0.94,BODY,{taperTop:0.84,shiftTopX:0.08});
- box(0.28+headPose.breath*0.025,0,1.28+headPose.breath*0.035,
-     0.96,1.14*(1+headPose.breath*0.055),
-     1.06*(1+headPose.breath*0.045),BODY,
-     {taperTop:0.76,shiftTopX:0.14});
+ /* v5.97: torso narrower and less boxy -- thick and heavy
+    (Minus One) but not a crate wider than the hips/legs */
+ box(-0.14,0,1.10,0.98,0.96,0.92,BODY,{taperTop:0.82,shiftTopX:0.08});
+ box(0.26+headPose.breath*0.025,0,1.34+headPose.breath*0.035,
+     0.88,1.00*(1+headPose.breath*0.055),
+     1.02*(1+headPose.breath*0.045),BODY,
+     {taperTop:0.74,shiftTopX:0.14});
  /* segmented belly plates down the front (1954 suit) */
- [0.78,1.02,1.26,1.50].forEach(function(bz,bi){
-  box(0.60-bi*0.015+headPose.breath*0.035,0,
-      bz+headPose.breath*0.02,0.36,0.62-bi*0.03,0.20,BELLY,
+ [0.84,1.08,1.32,1.54].forEach(function(bz,bi){
+  box(0.54-bi*0.015+headPose.breath*0.035,0,
+      bz+headPose.breath*0.02,0.30,0.54-bi*0.03,0.19,BELLY,
       {taperTop:0.92});
  });
  /* short arms with claws */
  [1,-1].forEach(function(side){
   var sw=Math.sin(ph+(side>0?Math.PI:0))*0.07;
-  var sh=[0.52,0.43*side,1.48],el=[0.60+sw,0.52*side,1.14],
-      ha=[0.80+sw,0.49*side,0.94];
-  seg(sh,el,0.15,0.12,BODY);
-  seg(el,ha,0.11,0.08,DARK);
+  var sh=[0.48,0.40*side,1.52],el=[0.56+sw,0.48*side,1.22],
+      ha=[0.74+sw,0.45*side,1.04];
+  seg(sh,el,0.13,0.10,BODY);
+  seg(el,ha,0.095,0.07,DARK);
   [-0.06,0,0.06].forEach(function(co){
    seg([ha[0],ha[1]+co,ha[2]-0.03],
        [ha[0]+0.17,ha[1]+co*1.6,ha[2]-0.16],0.032,0.006,BELLY);
@@ -2516,8 +2534,12 @@ function gzDrawBody(){
   hseg([1.38,0.16*side,1.96],[1.18,0.26*side,2.00],0.070,0.055,DARK);
   /* no ears on the Minus One head: a cheek spike swept
      back from the jaw instead */
-  hseg([0.92,0.22*side,1.80],[0.74,0.34*side,1.90],0.060,0.010,DARK);
-  hseg([0.96,0.23*side,1.70],[0.80,0.33*side,1.74],0.048,0.008,DARK);
+  /* v5.97 (Shoma 14:49): a little lion, a little snake --
+     mane-like cheek spikes swept back and out, flat broad
+     skull, sharp eye sunk under the brow */
+  hseg([0.92,0.22*side,1.82],[0.68,0.38*side,1.96],0.066,0.010,DARK);
+  hseg([0.94,0.23*side,1.72],[0.72,0.38*side,1.76],0.054,0.008,DARK);
+  hseg([0.98,0.21*side,1.92],[0.76,0.34*side,2.06],0.050,0.008,DARK);
   /* v5.96: cheekbone ridge, temple plane and snout side
      wall as separate masses at different depths, so the
      face catches light in layers (brow / cheek / jaw)
@@ -2550,7 +2572,7 @@ function gzDrawBody(){
  /* mouth interior, then the dropped lower jaw as a profile.
     v5.90: the cavity itself lights up as the energy
     gathers -- the beam is born in there, not on the snout */
- var mouthCol="#2a2018";
+ var mouthCol="#5a1610"; /* v5.97: red mouth interior (reference busts) */
  if(gz.act==="beam"){
   if(gz.actPhase>=GZ_BEAM.fire-0.45)mouthCol="#cfeaff";
   else if(gz.actPhase>=GZ_BEAM.hold)mouthCol="#201812"; /* light gone */
@@ -2558,6 +2580,8 @@ function gzDrawBody(){
   else if(gz.charge>0.55)mouthCol="#3a6a9a";
  }
  hbox(1.30,0,1.66-jawDrop*0.45,0.52,0.30,0.10,mouthCol);
+ /* tongue on the lower jaw, dark red */
+ hbox(1.28,0,1.60-jawDrop*0.92,0.40,0.20,0.07,"#7e241c");
  if(gz.act==="beam"&&((gz.actPhase>=GZ_BEAM.fin&&gz.actPhase<GZ_BEAM.hold)||
     gz.actPhase>=GZ_BEAM.fire-0.45))
   hbox(1.16,0,1.62-jawDrop*0.4,0.34,0.20,0.16,"#eaf7ff");
@@ -3621,8 +3645,19 @@ function drawCity(dt){
  var order=[];
  for(var y=0;y<H;y++)for(var x=0;x<W;x++)order.push([x+y,x,y]);
  order.sort(function(a,b){return a[0]-b[0];});
- order.forEach(function(o){drawTile(o[1],o[2]);});
+ /* v5.97 (Shoma 14:51 freeze): at big zoom most of the
+    56x46 town is off-screen; drawing every tile/building
+    each frame (plus beam + blast) stalled the phone.
+    Cull by projected centre with a generous margin so
+    tall buildings/trees never pop at the edges. */
+ var cullM=TW()*3.2;
+ function onScr(x,y){
+  var q=proj(x+0.5,y+0.5,elevAt(x+0.5,y+0.5));
+  return q[0]>-cullM&&q[0]<w+cullM&&q[1]>-cullM*1.6&&q[1]<h+cullM;
+ }
+ order.forEach(function(o){if(onScr(o[1],o[2]))drawTile(o[1],o[2]);});
  order.forEach(function(o){
+  if(!onScr(o[1],o[2]))return;
   var a=tile(o[1],o[2]);
   if(a.b)drawBuilding(o[1],o[2],a);
   else if(a.tree&&a.t==="grass")drawTree(o[1],o[2],a.tree,0.85);
@@ -3772,10 +3807,21 @@ function scheduleFrame(){
 function frame(now){
  cityLoopOn=false;
  if(!root.classList.contains("open"))return;
+ /* v5.97 (Shoma 14:51 freeze): schedule the NEXT frame
+    before drawing, and guard the draw -- previously any
+    throw (or a long blast frame) meant scheduleFrame()
+    was never reached and the city froze for good. */
+ scheduleFrame();
+ try{ frameDraw(now); }catch(e){
+  if(!frame._errLogged){frame._errLogged=true;
+   if(window.console)console.warn("city frame",e);}
+ }
+}
+function frameDraw(now){
  /* v5.84: 30fps cap -- the whole town + kaiju at 60fps on
     top of the 3D world crashed Safari; chunky era screen
     reads the same at 30 */
- if(now-lastDrawT<33){scheduleFrame();return;}
+ if(now-lastDrawT<33){return;} /* next frame already scheduled by frame() */
  lastDrawT=now;
  var dt=Math.min(0.05,(now-lastT)/1000||0.016);lastT=now;
  tiles.forEach(function(a){if(a.b&&a.b.grow<1)a.b.grow=Math.min(1,a.b.grow+dt*0.55);});
@@ -3785,7 +3831,6 @@ function frame(now){
  }
  pendingLabels=[];
  if(interior){drawInterior();drawLabels();}else{drawCity(dt);drawLabels();}
- scheduleFrame();
 }
 function centerCam(){
  var r=stage.getBoundingClientRect();
