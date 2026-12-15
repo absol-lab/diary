@@ -3065,11 +3065,15 @@ var GZ_BODY_XYZ=new Float32Array(7214*3),
  GZ_HEAD_XYZ=new Float32Array(4600*3),
  GZ_HEAD_SCR=new Float32Array(4600*2),
  GZ_HEAD_DEP=new Float32Array(4600);
-/* v6.39: 13 fin rows by measured plate distribution --
-   the reference crowds most plates on the back, so even
-   x spacing would leave the last rows empty and pop
-   half the back in one step. Boundaries are the plate
-   centre quantiles, tail row first. */
+/* v6.51 (Shoma 2026-12-15 22:12): the first rows popped
+   about five plates at once. The old x boundaries were
+   uneven -- 10,4,2,4,4,4,8,4,0,12,10,0,6,6,4,2 plates
+   per row, with two empty rows. Plates are now sorted
+   tail-tip to head by centre x and dealt evenly into
+   the 16 rows (80 plates, 5 per row, no empty row) in
+   gzMeshMeta below, which also rewrites these boundaries
+   to the midpoints between row groups so the glow aura
+   and tail lift read the same rows. */
 var GZ_FIN_ROW_X=[-2.36,-2.05,-1.80,-1.25,-0.95,-0.63,-0.53,
  -0.45,-0.39,-0.31,-0.15,-0.11,-0.07,0.04,0.11];
 /* v6.45 (Shoma 21:44-21:49): row start times measured
@@ -3205,9 +3209,32 @@ function gzMeshMeta(){
     rootV[pv2*2]=rc[0]/rn;rootV[pv2*2+1]=rc[2]/rn;
    }
   }
+  /* v6.51: deal the real plates (roots that own faces;
+     the mesh also carries unused singleton vertices)
+     evenly into the 16 rows by centre-x rank, tail
+     first, so every row pops the same number of plates
+     and no row is empty. Row times and sounds unchanged. */
+  var faceRoot={};
+  for(var fi5=fr[0];fi5<fr[1];fi5++)faceRoot[find(f[fi5][0])]=1;
+  var plateKeys=Object.keys(plates).filter(function(k){
+   return faceRoot[k];});
+  plateKeys.sort(function(a,b){
+   return (sum[a]/cnt[a])-(sum[b]/cnt[b]);});
+  var startByRoot={},rowBounds=[];
+  for(var rk=0;rk<plateKeys.length;rk++){
+   var stage=Math.min(15,
+    Math.floor(rk*16/plateKeys.length));
+   startByRoot[plateKeys[rk]]=GZ_FIN_TIMES[stage];
+   if(rk>0&&stage!==Math.min(15,
+     Math.floor((rk-1)*16/plateKeys.length)))
+    rowBounds.push(((sum[plateKeys[rk-1]]/cnt[plateKeys[rk-1]])
+     +(sum[plateKeys[rk]]/cnt[plateKeys[rk]]))/2);
+  }
+  if(rowBounds.length===15)GZ_FIN_ROW_X=rowBounds;
   for(var vi2=vr[0];vi2<vr[1];vi2++){
    var r2=find(vi2);
-   startV[vi2]=rowStart(sum[r2]/cnt[r2]);
+   startV[vi2]=startByRoot[r2]!==undefined
+    ?startByRoot[r2]:rowStart(sum[r2]/cnt[r2]);
    baseV[vi2]=rootZ[r2];
   }
   for(var fi2=fr[0];fi2<fr[1];fi2++)startF[fi2]=startV[f[fi2][0]];
@@ -3297,8 +3324,19 @@ function gzLeanShift(lean,z){
   var qa=Math.max(0,Math.min(1,(z-1.15)/0.80)); /* v6.39 B chest */
   return 0.375*lean*qa*qa*(3-2*qa);
  }
- var q=Math.max(0,Math.min(1,(z-0.85)/1.70));
- return 0.39*(lean||0)*Math.pow(q,1.35);
+ /* v6.51 (Shoma 2026-12-15 22:13-22:14): firing, the
+    face stretched. The hunch shear kept growing with
+    height right through the neck and face (the arch
+    plateaus, the hunch did not), so the top of the
+    face was dragged forward of the chin. He wants the
+    body considerably hunched forward with the face
+    pointing forward -- so the bend now happens through
+    the abdomen and chest and PLATEAUS at the neck
+    (z 1.85), head and neck travelling forward as one
+    rigid piece, and the coefficient is deeper so the
+    whole upper body really pitches into the shot. */
+ var q=Math.max(0,Math.min(1,(z-0.80)/1.05));
+ return 0.44*(lean||0)*q*q*(3-2*q);
 }
 /* v6.38 (Shoma 2026-12-15 21:03-21:04): a complete
    freeze has no realism. Standing still he breathes,
