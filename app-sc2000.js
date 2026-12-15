@@ -20,7 +20,8 @@
 
   /* ---------- Video Player window ---------- */
   var vp = null, vpVideo = null, vpSeek = null, vpTime = null,
-      vpLoaded = false, vpLoading = false, vpDucked = false;
+      vpLoaded = false, vpLoading = false, vpDucked = false,
+      vpPlayGen = 0, vpScrubbing = false;
   function fmtT(s) {
     s = Math.max(0, Math.floor(s || 0));
     function p(n) { return (n < 10 ? "0" : "") + n; }
@@ -123,11 +124,16 @@
       }
     }, { once: true, capture: true });
   }
-  function vpPlayNow() {
+  function vpIsOpen() { return !!vp && vp.style.display !== "none"; }
+  function vpPlayNow(gen) {
+    /* lowpoly fix: a load that finishes after the window was
+       closed must not start playback behind the scenes. */
+    if (!vpIsOpen() || (gen != null && gen !== vpPlayGen)) return;
     vpVideo.muted = false;
     vpVideo.volume = 1;
     var pr = vpVideo.play();
     if (pr && pr.catch) pr.catch(function () {
+      if (!vpIsOpen() || (gen != null && gen !== vpPlayGen)) return;
       vpVideo.muted = true;
       vpArmUnmute();
       var pr2 = vpVideo.play(); if (pr2 && pr2.catch) pr2.catch(function () {});
@@ -135,8 +141,9 @@
   }
   function vpPlayWithSound() {
     if (window.HVApplyAudioSession) window.HVApplyAudioSession();
-    if (vpLoaded) { vpPlayNow(); return; }
-    vpLoad().then(vpPlayNow).catch(function () {});
+    var gen = ++vpPlayGen;
+    if (vpLoaded) { vpPlayNow(gen); return; }
+    vpLoad().then(function () { vpPlayNow(gen); }).catch(function () {});
   }
   /* Preload so the opening tap can play with sound at once. */
   function vpPreload() {
@@ -195,7 +202,7 @@
     function syncTime() {
       var d = vpVideo.duration || 0, t = vpVideo.currentTime || 0;
       vpTime.textContent = fmtT(t) + " / " + fmtT(d);
-      if (d > 0 && document.activeElement !== vpSeek)
+      if (d > 0 && !vpScrubbing)
         vpSeek.value = String(Math.round(t / d * 1000));
     }
     vpVideo.addEventListener("timeupdate", syncTime);
@@ -209,10 +216,23 @@
     });
     vpVideo.addEventListener("pause", function () { vpDuck(false); });
     vpVideo.addEventListener("ended", function () { vpDuck(false); syncTime(); });
+    vpSeek.addEventListener("pointerdown", function () { vpScrubbing = true; });
     vpSeek.addEventListener("input", function () {
+      vpScrubbing = true;
       var d = vpVideo.duration || 0;
       if (d > 0) vpVideo.currentTime = d * (+vpSeek.value) / 1000;
     });
+    /* lowpoly fix: focus left on the range after seeking made
+       syncTime skip the thumb forever. End scrubbing and blur
+       so the thumb follows playback again. */
+    function vpSeekDone() {
+      vpScrubbing = false;
+      if (document.activeElement === vpSeek) vpSeek.blur();
+      syncTime();
+    }
+    vpSeek.addEventListener("change", vpSeekDone);
+    vpSeek.addEventListener("pointerup", vpSeekDone);
+    vpSeek.addEventListener("pointercancel", vpSeekDone);
     vp.addEventListener("click", function (e) {
       var b = e.target.closest ? e.target.closest("[data-vp]") : null;
       if (!b) return;
@@ -269,6 +289,7 @@
   }
   function closeVideoPlayer() {
     if (!vp) return;
+    vpPlayGen++; vpScrubbing = false;
     /* Leftover check: no sound, no timer survives closing. */
     if (vpVideo) {
       vpVideo.pause();

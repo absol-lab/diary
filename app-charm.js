@@ -3877,7 +3877,7 @@ function renderHumor(){
   const v = $('viewHumor'); if(!v) return;
   if(charmTab === 'actress' && !actressUnlocked){ v.innerHTML = actressLockHTML(); return; }
   if(!guideData && !guideError) guideEnsure();
-  let html = '<div style="display:flex;justify-content:flex-end;margin-bottom:2px"><button onclick="setCharmTab(\'actress\')" aria-label="Secret" style="width:38px;height:38px;border-radius:50%;border:1.5px solid ' + (charmTab === 'actress'? 'var(--accent)': 'var(--line)') + ';background:transparent;color:' + (charmTab === 'actress'? 'var(--accent)': 'var(--muted)') + ';display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0"><span aria-hidden="true" style="font-size:19px;line-height:1">\u{1F512}</span></button></div>';
+  let html = '<div style="display:flex;justify-content:flex-end;margin-bottom:2px"><button onclick="setCharmTab(\'actress\')" aria-label="Secret" style="width:38px;height:38px;border:none;outline:none;box-shadow:none;background:transparent;color:' + (charmTab === 'actress'? 'var(--accent)': 'var(--muted)') + ';display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent"><span aria-hidden="true" style="font-size:19px;line-height:1">\u{1F512}</span></button></div>';
   const secs = CHARM_SECTIONS.filter(s=>{ try{ return s.hasData(); }catch(e){ return false; } });
   if(!secs.length){
     html += '<div class="empty" style="margin-top:26px">まだ集まっていません。<br>書籍の中身を吸収するたびに、ここに増えていきます。</div>';
