@@ -1016,9 +1016,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function fetchWeather() {
     if (weatherFetchBusy || typeof fetch !== "function") return Promise.resolve(weather);
     weatherFetchBusy = true;
-    var url = "https://api.open-meteo.com/v1/forecast?latitude=35.895&longitude=140.064" +
-      "&current=temperature_2m,relative_humidity_2m,cloud_cover,weather_code,is_day" +
-      "&timezone=Asia%2FTokyo";
+    /* v6.21 (Shoma 2026-12-15 19:36): weather where he is --
+       the city side caches his current position; Toride
+       until known. Wind joins the payload so the 3D air
+       (smoke, mist, rain slant) rides the real wind. */
+    var place = null;
+    try { place = JSON.parse(localStorage.getItem("hvWindPlace1") || "null"); } catch (e) {}
+    var lat = place && place.lat != null ? place.lat : 35.895;
+    var lon = place && place.lon != null ? place.lon : 140.064;
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat +
+      "&longitude=" + lon +
+      "&current=temperature_2m,relative_humidity_2m,cloud_cover,weather_code,is_day," +
+      "wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
+      "&wind_speed_unit=ms&timezone=Asia%2FTokyo";
     return fetch(url).then(function (res) {
       if (!res.ok) throw new Error("weather " + res.status);
       return res.json();
@@ -1032,6 +1042,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         cloudCover: c.cloud_cover == null ? null : +c.cloud_cover,
         weatherCode: c.weather_code == null ? null : +c.weather_code,
         isDay: c.is_day == null ? null : !!c.is_day,
+        windSpeed: c.wind_speed_10m == null ? null : +c.wind_speed_10m,
+        windDir: c.wind_direction_10m == null ? null : +c.wind_direction_10m,
+        windGust: c.wind_gusts_10m == null ? null : +c.wind_gusts_10m,
         observedAt: c.time || null, fetchedAt: new Date().toISOString(),
         place: "取手", source: "Open-Meteo" };
       try { localStorage.setItem("hvWeather1", JSON.stringify(weather)); } catch (e) {}
@@ -4147,12 +4160,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       Math.min(1, dt * 0.7);
     var active = Math.floor(800 * inten);
     rainMesh.thinInstanceCount = active;
-    var slant = Math.atan2(rainGust, 8);
+    /* v6.21: rain rides the same real wind as the smoke
+       (plan x east, z south); the old scalar gust remains
+       as a small wandering extra on x */
+    var rw2 = effectiveWeather(), rainWx = rainGust * 0.35, rainWz = 0;
+    if (rw2 && rw2.windSpeed != null && rw2.windDir != null) {
+      var th2 = rw2.windDir * Math.PI / 180;
+      var rsp = Math.min(4.2, rw2.windSpeed * 0.55);
+      rainWx += -Math.sin(th2) * rsp;
+      rainWz += Math.cos(th2) * rsp;
+    }
+    var slant = Math.atan2(rainWx, 8);
     Quaternion.RotationAxisToRef(rainAxis, slant, rainQuat);
     for (var i = 0; i < active; i++) {
       var d = rainDrops[i];
       d.y -= d.v * dt * (0.7 + inten * 0.5);
-      d.x += rainGust * dt * 0.55;
+      d.x += rainWx * dt * 0.55;
+      d.z += rainWz * dt * 0.55;
       // v5.12: rain hits the (invisible) roof and respawns --
       // it never falls inside a room
       var roofY = (d.x > 2 && d.x < 13 && d.z > 2 && d.z < 15) ? 3.05
@@ -8986,13 +9010,35 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var windBase = 0.32, windGust = 0,
       windDir = Math.random() * Math.PI * 2;
     function updateWind(dt) {
-      windBase = clamp(ou(windBase, isRaining() ? 0.55 : 0.3,
+      /* v6.21: the real wind where Shoma is sets the base
+         strength and the direction the air actually moves;
+         the OU wander and gust impulses stay as the living
+         texture on top. Plan axes: x east, z south; a wind
+         FROM th degrees blows toward (-sin th, +cos th),
+         and windVec reads (cos dir, sin dir), so
+         dir = th + 90 degrees. */
+      var rw = effectiveWeather();
+      var realMean = null, realDir = null, gustiness = 1;
+      if (rw && rw.windSpeed != null && rw.windDir != null) {
+        realMean = clamp(0.07 + rw.windSpeed * 0.055, 0.05, 1.0);
+        realDir = (rw.windDir + 90) * Math.PI / 180;
+        if (rw.windGust != null && rw.windSpeed > 0.5)
+          gustiness = clamp(rw.windGust / rw.windSpeed, 0.6, 2.6);
+      }
+      windBase = clamp(ou(windBase,
+        realMean != null ? realMean : (isRaining() ? 0.55 : 0.3),
         70, 0.055, dt), 0.04, 1.05);
-      if (Math.random() < dt * 0.045) // a gust arrives, unannounced
-        windGust += 0.2 + Math.random() * 0.6;
+      if (Math.random() < dt * 0.045 * gustiness)
+        windGust += (0.2 + Math.random() * 0.6) * gustiness;
       windGust *= Math.exp(-dt / 2.6);
       windDir += gauss() * 0.17 * Math.sqrt(dt) +
         (Math.random() < dt * 0.02 ? gauss() * 0.8 : 0);
+      if (realDir != null) {
+        var dd = realDir - windDir;
+        while (dd > Math.PI) dd -= Math.PI * 2;
+        while (dd < -Math.PI) dd += Math.PI * 2;
+        windDir += dd * Math.min(1, dt * 0.05); // slow settle onto the real direction
+      }
       S.wind = clamp(windBase + windGust, 0.03, 1.65);
       S.windDir = windDir;
     }
