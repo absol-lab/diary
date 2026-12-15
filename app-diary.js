@@ -719,48 +719,7 @@ window.HVEraContext = function () {
   try { return new AC({ sampleRate: 22050 }); }
   catch (e) { return new AC(); }
 };
-/* v5.18 startup sound (Shoma): 4.9s startup sound stored only in Drive, fetched via relay; public code has no audio,
-   through the same era chain (slight clip, narrow band). Session is
-   ambient so other apps' music (Apple Music etc.) keeps playing;
-   if autoplay is blocked it plays once on the first tap instead. */
-window.HVStartupSound = (function () {
-  var done = false, ctx = null;
-  function play() {
-    if (done || !soundOn) return;
-    done = true;
-    window.HVApplyAudioSession();
-    /* sound itself lives only in Drive (damplow-startup.json),
-       fetched through the relay with the device-held secret;
-       public code carries no audio. Cached on-device after the
-       first fetch so later startups play immediately. */
-    var cached = null;
-    try { cached = localStorage.getItem('damplow.startupB64'); } catch (e) {}
-    if (cached) { decode(cached); return; }
-    if (typeof relayCall !== 'function' || !relayReady()) { done = false; return; }
-    relayCall('get', 'damplow-startup.json').then(function (got) {
-      var b64 = JSON.parse(got.content).b64;
-      try { localStorage.setItem('damplow.startupB64', b64); } catch (e) {}
-      decode(b64);
-    }).catch(function () { done = false; });
-  }
-  function decode(B64) {
-    try { ctx = window.HVEraContext(); } catch (e) { return; }
-    var bin = atob(B64), arr = new Uint8Array(bin.length);
-    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    ctx.decodeAudioData(arr.buffer).then(function (buf) {
-      var src = ctx.createBufferSource(); src.buffer = buf;
-      var g = ctx.createGain(); var gv = Math.min(1, soundVol) * 0.55; g.gain.value = gv;
-      var era = window.HVEraAudio(ctx);
-      src.connect(g); g.connect(era.input); era.output.connect(ctx.destination);
-      var start = function () { try { var t0 = ctx.currentTime; g.gain.setValueAtTime(gv, t0); g.gain.setValueAtTime(gv, t0 + Math.max(0, buf.duration - 1.6)); g.gain.linearRampToValueAtTime(0.0001, t0 + buf.duration); src.start(); } catch (e) {} };
-      if (ctx.state === 'running') start();
-      else ctx.resume().then(start).catch(function () { done = false; });
-    }).catch(function () {});
-  }
-  document.addEventListener('pointerdown', function () { play(); }, { once: true, capture: true });
-  return { play: play, played: function () { return done; } };
-})();
-setTimeout(function () { window.HVStartupSound.play(); }, 350);
+/* v5.82 (Shoma 12:54): Windows startup sound removed. */
 window.HVSE = (function () {
   var ctx = null, master = null, buffers = {}, loading = false,
       loaded = false, counts = {}, lastAt = {}, vol = soundVol,

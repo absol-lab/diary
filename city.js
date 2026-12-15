@@ -1248,11 +1248,17 @@ function gzPhysics(dt){
   p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vz*=0.94;p.r+=dt*0.34;
   if(p.life>p.max)gzDust.splice(i,1);}
  for(i=gzFire.length-1;i>=0;i--){p=gzFire[i];p.life+=dt;
+  if(p.life<0)continue; /* delayed smoke has not been born yet */
   p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
-  if(p.kind==="cap"){p.vz*=0.965;p.r+=dt*1.15;}
-  else if(p.kind==="stem"){p.vz*=0.98;p.r+=dt*0.35;}
-  else if(p.kind==="ball"){p.vz*=0.94;p.r+=dt*2.6;}
-  else if(p.kind==="ring"){p.r+=dt*4.6;}
+  /* v5.82: damping is per-second, not per-frame. The old
+     per-frame factors killed the mushroom stem's rise in a
+     fraction of a second at 60fps, so no great cloud formed.
+     Now the stem keeps rising for seconds and the cap spreads
+     slowly over the town. */
+  if(p.kind==="cap"){p.vz*=Math.exp(-0.32*dt);p.r+=dt*0.72;}
+  else if(p.kind==="stem"){p.vz*=Math.exp(-0.16*dt);p.r+=dt*0.52;}
+  else if(p.kind==="ball"){p.vz*=Math.exp(-0.75*dt);p.r+=dt*4.4;}
+  else if(p.kind==="ring"){p.r+=dt*7.2;}
   else{p.vz-=55*dt;if(p.z<elevAt(p.x,p.y)+2)p.z=elevAt(p.x,p.y)+2;}
   if(p.life>p.max)gzFire.splice(i,1);}
  for(i=gzPrints.length-1;i>=0;i--){gzPrints[i].life+=dt;
@@ -1301,37 +1307,45 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
   gzHit[key]={t:0,dx:px/pl,dy:py/pl,seed:a.b.seed};
   gzSpawnDebris(xx+0.5,yy+0.5,26,5.2,52);
  }
- gzSpawnDust(x,y,big?30:10,true);
- var nf=big?72:14;
+ gzSpawnDust(x,y,big?58:10,true);
+ var nf=big?118:14;
  for(var i=0;i<nf;i++){
-  var ang=rnd()*6.28,sp=(0.4+rnd()*1.6)*power;
-  gzFire.push({kind:"flame",x:x,y:y,z:elevAt(x,y)+6+rnd()*(big?34:22),
-   vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,vz:(26+rnd()*46)*(big?1.35:1),
-   r:(0.30+rnd()*0.42)*(big?1.7:1),life:0,max:0.9+rnd()*1.1});
+  var ang=rnd()*6.28,sp=(0.4+rnd()*1.9)*power;
+  gzFire.push({kind:"flame",x:x,y:y,z:elevAt(x,y)+6+rnd()*(big?46:22),
+   vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,vz:(26+rnd()*52)*(big?1.55:1),
+   r:(0.30+rnd()*0.46)*(big?2.05:1),life:0,max:1.0+rnd()*1.25});
  }
  if(big){
-  /* v5.79 (Shoma 12:24): where the beam lands, a great
-     explosion and a mushroom cloud, like the film. One
-     fireball, a ground shockwave ring, then the stem rises
-     and the cap spreads and hangs over the town. */
-  gzFire.push({kind:"ball",x:x,y:y,z:elevAt(x,y)+26,vx:0,vy:0,vz:16,
-   r:0.7,life:0,max:1.15});
+  /* v5.79/v5.82 (Shoma 12:24, 12:51): where the beam lands,
+     a huge explosion first, then the mushroom cloud stands
+     up SLOWLY after it, like the film. The stem is fed from
+     the ground over several seconds (staggered births, all
+     starting low -- not a pre-stacked column), rises the
+     whole time, and only then does the great cap spread and
+     hang over the town. */
+  gzFire.push({kind:"ball",x:x,y:y,z:elevAt(x,y)+30,vx:0,vy:0,vz:22,
+   r:1.05,life:0,max:1.25});
+  gzFire.push({kind:"ball",x:x,y:y,z:elevAt(x,y)+16,vx:0,vy:0,vz:13,
+   r:0.75,life:-0.16,max:1.45});
   gzFire.push({kind:"ring",x:x,y:y,z:elevAt(x,y)+3,vx:0,vy:0,vz:0,
-   r:0.5,life:0,max:1.5});
-  for(i=0;i<26;i++)
-   gzFire.push({kind:"stem",x:x+(rnd()-0.5)*0.7,y:y+(rnd()-0.5)*0.7,
-    z:elevAt(x,y)+8+i*7,vx:(rnd()-0.5)*0.3,vy:(rnd()-0.5)*0.3,
-    vz:40+rnd()*18,r:0.5+rnd()*0.38,life:-i*0.06,max:5.2+rnd()*1.6});
-  for(i=0;i<30;i++){
-   var ca=rnd()*6.28,cr=rnd()*0.9;
+   r:0.6,life:0,max:1.7});
+  gzFire.push({kind:"ring",x:x,y:y,z:elevAt(x,y)+6,vx:0,vy:0,vz:0,
+   r:0.4,life:-0.28,max:2.0});
+  for(i=0;i<46;i++)
+   gzFire.push({kind:"stem",x:x+(rnd()-0.5)*1.15,y:y+(rnd()-0.5)*1.15,
+    z:elevAt(x,y)+10+rnd()*16,vx:(rnd()-0.5)*0.34,vy:(rnd()-0.5)*0.34,
+    vz:30+rnd()*15,r:0.72+rnd()*0.55,
+    life:-0.25-i*0.085,max:8.6+rnd()*2.4});
+  for(i=0;i<48;i++){
+   var ca=rnd()*6.28,cr=Math.pow(rnd(),0.65)*1.9;
    gzFire.push({kind:"cap",x:x+Math.cos(ca)*cr,y:y+Math.sin(ca)*cr,
-    z:elevAt(x,y)+150+rnd()*42,vx:Math.cos(ca)*(0.7+rnd()*0.8),
-    vy:Math.sin(ca)*(0.7+rnd()*0.8),vz:7+rnd()*7,
-    r:0.85+rnd()*0.85,life:-0.45-rnd()*0.4,max:6.0+rnd()*2.2});
+    z:elevAt(x,y)+118+rnd()*38,vx:Math.cos(ca)*(0.85+rnd()*1.05),
+    vy:Math.sin(ca)*(0.85+rnd()*1.05),vz:5.5+rnd()*6,
+    r:1.15+rnd()*0.95,life:-1.15-rnd()*1.7,max:9.2+rnd()*2.6});
   }
  }
- if(gzFire.length>420)gzFire.splice(0,gzFire.length-420);
- gz.shake=Math.min(2.4,gz.shake+(big?1.9:1.0)*gzScreenVol(x,y));
+ if(gzFire.length>780)gzFire.splice(0,gzFire.length-780);
+ gz.shake=Math.min(2.8,gz.shake+(big?2.3:1.0)*gzScreenVol(x,y));
  gzPlayBuf(gzAudio.crashBuf,1.0*gzScreenVol(x,y),big?0.62:0.78+rnd()*0.1);
 }
 function gzPickBeamTarget(){
@@ -1366,7 +1380,7 @@ function gzActUpdate(dt){
    gz.actDur=gz.act==="beam"?8.4:1.5;
    if(gz.act==="beam"){
     if(!foe){var t=gzPickBeamTarget();gz.beamTx=t[0];gz.beamTy=t[1];}
-    gz.beamBlasted=false;gz.snapped=false;gz.compress=0;
+    gz.beamBlasted=false;gz.beamSounded=false;gz.snapped=false;gz.compress=0;
    }
   }
   return;
@@ -1378,7 +1392,11 @@ function gzActUpdate(dt){
      glowing as they extend; 4.4-4.9 hold, all out;
      4.9-5.1 every fin snaps back at once (gachan);
      5.1-5.6 the energy compresses, throat glowing;
-     5.6-7.8 long beam; recover to 8.4s. */
+     5.6 the beam leaves his mouth and its tip races out
+     (about 0.32s to full reach -- fast, but seen to grow,
+     v5.82 Shoma 12:50); the great blast happens when the
+     tip ARRIVES, then 5.92-7.8 the long beam chews the
+     impact point; recover to 8.4s. */
   var ph=gz.actPhase;
   gz.charge=Math.min(1,ph/4.4);
   gz.compress=ph<4.9?0:Math.min(1,(ph-4.9)/0.7);
@@ -1387,13 +1405,17 @@ function gzActUpdate(dt){
    gz.shake=Math.min(2.0,gz.shake+0.85);
    gzPlayBuf(gzAudio.crashBuf,0.55*gzScreenVol(gz.x,gz.y),1.5);
   }
-  if(ph>=5.6&&!gz.beamBlasted){
-   gz.beamBlasted=true;
+  if(ph>=5.6&&!gz.beamSounded){
+   gz.beamSounded=true;
    gzPlayBuf(gzAudio.beamBuf,1.0*gzScreenVol(gz.x,gz.y),0.96);
-   gzBlastAt(gz.beamTx,gz.beamTy,2.6,2.2,true,gz,20);
-   gz.shake=Math.min(2.0,gz.shake+0.7);
   }
-  if(ph>5.6&&ph<7.8&&rnd()<dt*14){
+  if(ph>=5.92&&!gz.beamBlasted){
+   /* the tip has reached the target: now it explodes */
+   gz.beamBlasted=true;
+   gzBlastAt(gz.beamTx,gz.beamTy,3.4,3.0,true,gz,20);
+   gz.shake=Math.min(2.4,gz.shake+0.85);
+  }
+  if(ph>5.92&&ph<7.8&&rnd()<dt*14){
    /* beam keeps chewing the impact point, sweeping a little */
    var sx=gz.beamTx+Math.sin(ph*2.6)*0.8,
        sy=gz.beamTy+Math.cos(ph*2.1)*0.8;
@@ -1430,27 +1452,57 @@ function gzActUpdate(dt){
  }
 }
 function gzDrawFire(){
- gzFire.forEach(function(p){
+ /* painter order: shockwave on the ground, stem, flames,
+    fireball, then the cap over everything (v5.82) */
+ var order={ring:0,stem:1,flame:2,ball:3,cap:4};
+ gzFire.slice().sort(function(a,b){
+  return (order[a.kind]||2)-(order[b.kind]||2)||a.z-b.z;
+ }).forEach(function(p){
   if(p.life<0)return;
-  var s=proj(p.x,p.y,p.z),fade=1-p.life/p.max;
+  var s=proj(p.x,p.y,p.z);
+  /* smoke stays solid while it stands, fading only at the
+     end of its life -- not from the moment it is born */
+  var fade=(p.kind==="cap"||p.kind==="stem")
+   ?Math.min(1,p.life/0.9)*Math.min(1,Math.max(0,(p.max-p.life)/2.6))
+   :1-p.life/p.max;
   if(p.kind==="flame"){
-   var cols=["255,214,120","255,150,50","232,84,32","160,44,26"];
+   var cols=["255,224,140","255,160,54","236,88,32","164,46,26"];
    var ci=Math.min(3,Math.floor(p.life/p.max*4));
-   ctx.fillStyle="rgba("+cols[ci]+","+(0.85*fade).toFixed(3)+")";
-  }else if(p.kind==="cap"){
-   ctx.fillStyle="rgba(96,90,86,"+(0.55*fade).toFixed(3)+")";
+   ctx.fillStyle="rgba("+cols[ci]+","+(0.88*fade).toFixed(3)+")";
+   ctx.beginPath();ctx.arc(s[0],s[1],Math.max(1.5,p.r*TW()),0,7);ctx.fill();
   }else if(p.kind==="ball"){
-   ctx.fillStyle="rgba(255,170,70,"+(0.75*fade).toFixed(3)+")";
+   var br=Math.max(2,p.r*TW());
+   var bg=ctx.createRadialGradient(s[0],s[1],0,s[0],s[1],br);
+   bg.addColorStop(0,"rgba(255,246,214,"+(0.98*fade).toFixed(3)+")");
+   bg.addColorStop(0.35,"rgba(255,186,82,"+(0.92*fade).toFixed(3)+")");
+   bg.addColorStop(0.72,"rgba(238,102,36,"+(0.78*fade).toFixed(3)+")");
+   bg.addColorStop(1,"rgba(150,44,24,0)");
+   ctx.fillStyle=bg;
+   ctx.beginPath();ctx.arc(s[0],s[1],br,0,7);ctx.fill();
   }else if(p.kind==="ring"){
-   ctx.strokeStyle="rgba(230,220,200,"+(0.65*fade).toFixed(3)+")";
-   ctx.lineWidth=Math.max(1.5,TW()*0.05*fade);
+   ctx.strokeStyle="rgba(238,228,204,"+(0.72*fade).toFixed(3)+")";
+   ctx.lineWidth=Math.max(2,TW()*0.085*fade);
    ctx.beginPath();
    ctx.ellipse(s[0],s[1],p.r*TW(),p.r*TW()*(viewMode==="top"?1:0.5),0,0,7);
-   ctx.stroke();return;
-  }else{
-   ctx.fillStyle="rgba(120,112,102,"+(0.5*fade).toFixed(3)+")";
+   ctx.stroke();
+  }else if(p.kind==="cap"){
+   /* the great cap: wide, dark underneath, lit on top */
+   var crx=Math.max(2,p.r*TW()),cry=crx*(viewMode==="top"?0.92:0.60);
+   ctx.fillStyle="rgba(74,68,64,"+(0.66*fade).toFixed(3)+")";
+   ctx.beginPath();ctx.ellipse(s[0],s[1]+cry*0.20,crx,cry,0,0,7);ctx.fill();
+   ctx.fillStyle="rgba(128,118,108,"+(0.62*fade).toFixed(3)+")";
+   ctx.beginPath();ctx.ellipse(s[0],s[1]-cry*0.14,crx*0.92,cry*0.88,0,0,7);ctx.fill();
+   ctx.fillStyle="rgba(168,156,140,"+(0.42*fade).toFixed(3)+")";
+   ctx.beginPath();
+   ctx.ellipse(s[0]-crx*0.16,s[1]-cry*0.38,crx*0.58,cry*0.52,0,0,7);ctx.fill();
+  }else{ /* stem */
+   var srx=Math.max(2,p.r*TW()),sry=srx*(viewMode==="top"?0.92:1.12);
+   ctx.fillStyle="rgba(92,84,76,"+(0.60*fade).toFixed(3)+")";
+   ctx.beginPath();ctx.ellipse(s[0],s[1],srx,sry,0,0,7);ctx.fill();
+   ctx.fillStyle="rgba(146,134,118,"+(0.44*fade).toFixed(3)+")";
+   ctx.beginPath();
+   ctx.ellipse(s[0]-srx*0.20,s[1]-sry*0.20,srx*0.66,sry*0.70,0,0,7);ctx.fill();
   }
-  ctx.beginPath();ctx.arc(s[0],s[1],Math.max(1.5,p.r*TW()),0,7);ctx.fill();
  });
 }
 function gzMouthScreen(){
@@ -1478,22 +1530,33 @@ function gzDrawBeam(){
   ctx.restore();return;
  }
  if(ph<5.6||ph>7.8){ctx.restore();return;}
- var fade=Math.min(1,(ph-5.6)/0.10,(7.8-ph)/0.35);
- var sx=gz.beamTx+Math.sin(ph*2.6)*0.8,
-     sy=gz.beamTy+Math.cos(ph*2.1)*0.8;
+ var fade=Math.min(1,(ph-5.6)/0.06,(7.8-ph)/0.35);
+ /* v5.82 (Shoma 12:50): the beam is not a rod that pops into
+    existence. Its tip leaves his mouth and races outward,
+    reaching the target in about 0.32s -- quick enough not
+    to look slow, slow enough to SEE it extend. Until the
+    tip arrives there is no impact flash and no blast. */
+ var grow=Math.min(1,(ph-5.6)/0.32);
+ var reach=Math.pow(grow,0.85);
+ var sweep=grow>=1?1:0;
+ var sx=gz.beamTx+Math.sin(ph*2.6)*0.8*sweep,
+     sy=gz.beamTy+Math.cos(ph*2.1)*0.8*sweep;
  var hit=proj(sx,sy,elevAt(sx,sy)+16);
- /* v5.64: a long beam, drawn as tapered segments --
-    thick blue sheath, bright core, white centre line.
-    It reaches far across town to the impact point. */
+ var tip=[mouth[0]+(hit[0]-mouth[0])*reach,
+          mouth[1]+(hit[1]-mouth[1])*reach];
+ /* a long beam, drawn as tapered segments -- thick blue
+    sheath, bright core, white centre line -- but only as
+    far as the tip has travelled, narrowing to a point at
+    the travelling front. */
  ctx.lineCap="round";
  var layers=[[0.30,"rgba(40,110,255,",0.30],
              [0.18,"rgba(90,180,255,",0.55],
              [0.09,"rgba(190,235,255,",0.9],
              [0.04,"rgba(255,255,255,",1]];
- var seg=16,pts=[];
+ var seg=22,pts=[];
  for(var i=0;i<=seg;i++){
-  var t=i/seg;
-  var jit=(i>0&&i<seg)?(rnd()-0.5)*TW()*0.05:0;
+  var t=reach*i/seg;
+  var jit=(i>0&&i<seg)?(rnd()-0.5)*TW()*0.045:0;
   pts.push([mouth[0]+(hit[0]-mouth[0])*t+jit,
             mouth[1]+(hit[1]-mouth[1])*t+jit*0.6,t]);
  }
@@ -1501,28 +1564,44 @@ function gzDrawBeam(){
   ctx.strokeStyle=L[1]+(L[2]*fade)+")";
   for(var i=1;i<=seg;i++){
    var t=pts[i][2];
-   /* taper: full at the mouth, slimmer far away */
-   ctx.lineWidth=Math.max(1,TW()*L[0]*(1.15-0.55*t));
+   /* taper: full at the mouth, slimmer far away, and
+      pinching to a point at the travelling tip */
+   var front=grow>=1?1:Math.min(1,(reach-t)/0.16+0.18);
+   ctx.lineWidth=Math.max(0.7,TW()*L[0]*(1.15-0.55*t)*front);
    ctx.beginPath();ctx.moveTo(pts[i-1][0],pts[i-1][1]);
    ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke();
   }
  });
- /* sparks streaming along the beam */
+ /* sparks streaming outward along the beam, behind the tip */
  ctx.fillStyle="rgba(200,238,255,"+(0.85*fade)+")";
  for(i=0;i<26;i++){
-  var tt=rnd(),px=mouth[0]+(hit[0]-mouth[0])*tt,
+  var tt=(i/26+(ph-5.6)*1.9)%1;
+  if(tt>reach)continue;
+  var px=mouth[0]+(hit[0]-mouth[0])*tt,
       py=mouth[1]+(hit[1]-mouth[1])*tt;
   ctx.beginPath();
   ctx.arc(px+(rnd()-0.5)*TW()*0.16,py+(rnd()-0.5)*TW()*0.10,
           Math.max(0.8,TW()*0.022),0,7);ctx.fill();
  }
- /* impact flash */
- var fr=TW()*(0.55+0.25*Math.sin(ph*31));
- var grd=ctx.createRadialGradient(hit[0],hit[1],0,hit[0],hit[1],fr);
- grd.addColorStop(0,"rgba(255,255,255,"+(0.95*fade)+")");
- grd.addColorStop(0.35,"rgba(150,210,255,"+(0.7*fade)+")");
- grd.addColorStop(1,"rgba(60,120,255,0)");
- ctx.fillStyle=grd;ctx.beginPath();ctx.arc(hit[0],hit[1],fr,0,7);ctx.fill();
+ /* the travelling tip itself glows fiercely while it races */
+ if(grow<1){
+  var tr=TW()*(0.30+0.14*Math.sin(ph*47));
+  var tg=ctx.createRadialGradient(tip[0],tip[1],0,tip[0],tip[1],tr);
+  tg.addColorStop(0,"rgba(255,255,255,"+(0.98*fade)+")");
+  tg.addColorStop(0.35,"rgba(150,214,255,"+(0.78*fade)+")");
+  tg.addColorStop(1,"rgba(60,120,255,0)");
+  ctx.fillStyle=tg;ctx.beginPath();ctx.arc(tip[0],tip[1],tr,0,7);ctx.fill();
+ }
+ /* impact flash, only once the tip has arrived */
+ var grd;
+ if(grow>=1){
+  var fr=TW()*(0.62+0.28*Math.sin(ph*31));
+  grd=ctx.createRadialGradient(hit[0],hit[1],0,hit[0],hit[1],fr);
+  grd.addColorStop(0,"rgba(255,255,255,"+(0.95*fade)+")");
+  grd.addColorStop(0.35,"rgba(150,210,255,"+(0.7*fade)+")");
+  grd.addColorStop(1,"rgba(60,120,255,0)");
+  ctx.fillStyle=grd;ctx.beginPath();ctx.arc(hit[0],hit[1],fr,0,7);ctx.fill();
+ }
  /* small mouth glow only -- the beam is the show */
  grd=ctx.createRadialGradient(mouth[0],mouth[1],0,mouth[0],mouth[1],TW()*0.20);
  grd.addColorStop(0,"rgba(230,248,255,"+(0.85*fade)+")");
@@ -1694,26 +1773,59 @@ function gzDrawBody(){
  }
  function fin(x,z,s,yOff,color,ext){
   /* v5.64: ext 0..1 pushes the whole plate out of his back
-     (up and taller), the Minus One pop-out, not just a glow. */
+     (up and taller), the Minus One pop-out, not just a glow.
+     v5.82 (Shoma 12:51): the plate shape itself is now built
+     from Godzilla Minus One -- not one simple maple leaf, but
+     a cluster of dark, jagged, flame-like plates: a tall
+     serrated main plate leaning back, a second plate behind
+     it, a smaller one in front, deep notches between uneven
+     spikes, real thickness, and a paler raised inner plate
+     on each face. Every fin differs a little (seeded by its
+     place on the back), so the row reads grown, not stamped. */
   ext=ext||0;z=z+s*0.42*ext;s=s*(1+0.62*ext);
-  /* 1954 dorsal fin: irregular maple-leaf plate leaning back,
-     not a neat triangle; side rows splay outward. */
-  var t=0.04,splay=yOff*0.55;
-  var shape=[[x-s*0.62,z],[x-s*0.52,z+s*0.38],[x-s*0.34,z+s*0.30],
-             [x-s*0.30,z+s*0.72],[x-s*0.12,z+s*0.52],[x+s*0.02,z+s*1.02],
-             [x+s*0.16,z+s*0.55],[x+s*0.34,z+s*0.78],[x+s*0.42,z+s*0.34],
-             [x+s*0.62,z]];
-  [-t,t].forEach(function(yy){
-   addFace(shape.map(function(p){
-    var h=(p[1]-z)/s;
-    return [p[0]-s*0.16*h,yOff+yy+splay*h,p[1]];}),color);
-  });
+  var t=Math.max(0.026,s*0.075),splay=yOff*0.55;
+  var seed=x*3.7+yOff*9.1;
+  /* normalised Minus One plate outline: [along-body, height],
+     rear base -> serrated crest -> front base */
+  var outline=[[-0.74,0],[-0.70,0.30],[-0.55,0.18],[-0.52,0.55],
+   [-0.38,0.33],[-0.33,0.82],[-0.19,0.47],[-0.10,1.10],
+   [0.01,0.60],[0.13,1.22],[0.22,0.66],[0.36,0.97],
+   [0.41,0.50],[0.57,0.70],[0.57,0.28],[0.74,0]];
+  function plate(scale,xOff,zOff,yBase,col,detail){
+   var pts=outline.map(function(p,pi){
+    var vary=p[1]>0.25?1+0.11*Math.sin(seed+pi*2.35):1;
+    var px=x+xOff+p[0]*s*scale;
+    var pz=z+zOff+p[1]*s*scale*vary;
+    var h=Math.max(0,(pz-z)/s);
+    return [px-s*0.30*h,yBase+splay*h,pz];
+   });
+   if(detail){
+    /* raised inner plate on each outer face */
+    [-1,1].forEach(function(side){
+     addFace(pts.map(function(p){
+      return [p[0],p[1]+side*(t+0.016),p[2]];}),col);
+    });
+    return;
+   }
+   var L=pts.map(function(p){return [p[0],p[1]-t,p[2]];});
+   var R=pts.map(function(p){return [p[0],p[1]+t,p[2]];});
+   addFace(L.slice().reverse(),col);
+   addFace(R,col);
+   /* thickness: the rim between the two faces, darker */
+   for(var i=0;i<pts.length-1;i++)
+    addFace([L[i],L[i+1],R[i+1],R[i]],shade(col,0.55));
+  }
+  plate(0.84,-s*0.17,s*0.03,yOff,shade(color,0.70),false);
+  plate(1.00,0,0,yOff,color,false);
+  plate(0.60,s*0.24,s*0.02,yOff,shade(color,0.86),false);
+  plate(0.64,s*0.03,s*0.10,yOff,shade(color,1.38),true);
  }
- var BODY="#62665a",DARK="#40443c",BELLY="#b3ab90",FIN="#e2dcc4";
+ var BODY="#62665a",DARK="#40443c",BELLY="#b3ab90",FIN="#4b4a43";
  var ph=gz.phase;
- /* tail: thick at the hips, dragging, swaying, and tapering
-    all the way to a point (v5.79, Shoma 12:23: it used to end
-    mid-way, cut flat while still thick). */
+ /* tail: dragging, swaying, and tapering all the way to a
+    point (v5.79, Shoma 12:23: it used to end mid-way, cut
+    flat while still thick). v5.82 (Shoma 12:50): slimmer --
+    it was so fat the dorsal fins were buried in it. */
  var tailPts=[[-0.45,0,0.98]];
  for(var i=1;i<=11;i++){
   var tt=i/11;
@@ -1721,12 +1833,12 @@ function gzDrawBody(){
    Math.sin(ph*0.9-i*0.62)*0.040*i+gz.tailSweep*tt*tt*1.35,
    Math.max(0.09,0.98-i*0.095)+Math.abs(gz.tailSweep)*tt*0.18]);
  }
- function tailW(i){return 0.54*Math.pow(1-i/11,0.95)+0.008;}
+ function tailW(i){return 0.35*Math.pow(1-i/11,0.88)+0.006;}
  for(i=0;i<11;i++)
   /* stepped rings: each segment keeps its thickness, then
      steps down -- the 1954 tail, not a smooth cone */
   seg(tailPts[i],tailPts[i+1],tailW(i),
-      i===10?0.008:tailW(i)*0.93,BODY);
+      i===10?0.006:tailW(i)*0.90,BODY);
  /* legs: thigh, shin, planted foot with toes */
  [1,-1].forEach(function(side){
   var lp=ph+(side>0?0:Math.PI);
@@ -1830,12 +1942,15 @@ function gzDrawBody(){
        0.030,0.006,BELLY);
   });
  });
- /* dorsal fins: three rows, biggest mid-back (1954) */
- var finLine=[[0.62,1.80,0.40],[0.28,1.84,0.56],[-0.08,1.60,0.62],
-   [-0.44,1.34,0.56],[-0.84,1.14,0.47],[-1.24,0.96,0.39],
-   [-1.64,0.78,0.31],[-2.04,0.60,0.23],[-2.42,0.44,0.16],
-   [-2.82,0.34,0.12],[-3.22,0.27,0.09],[-3.62,0.21,0.07],
-   [-4.00,0.16,0.05]];
+ /* dorsal fins: three rows, biggest mid-back. v5.82: the
+    tail row sits higher and larger now that the tail itself
+    is slimmer, so every plate stands clear of the tail
+    instead of being buried in it (Shoma 12:50). */
+ var finLine=[[0.62,1.78,0.46],[0.28,1.82,0.64],[-0.08,1.58,0.72],
+   [-0.44,1.30,0.64],[-0.84,1.02,0.54],[-1.24,0.86,0.46],
+   [-1.64,0.70,0.38],[-2.04,0.62,0.34],[-2.42,0.52,0.28],
+   [-2.82,0.40,0.20],[-3.22,0.32,0.15],[-3.62,0.24,0.11],
+   [-4.00,0.16,0.08]];
  finLine.forEach(function(f,fi){
   /* v5.64 (Shoma 08:50): fins pop OUT one by one from the
      tail, glowing blue as each extends; when all are out
@@ -1860,11 +1975,12 @@ function gzDrawBody(){
     lit*=1-back*0.85;
    }
   }
-  var fc=lit>0.03?("rgb("+Math.round(226-176*lit)+","+
-    Math.round(220-52*lit)+","+Math.round(196+59*lit)+")"):FIN;
+  var fc=lit>0.03?("rgb("+Math.round(75-25*lit)+","+
+    Math.round(74+94*lit)+","+Math.round(67+188*lit)+")"):FIN;
   fin(f[0],f[1],f[2],0,fc,ext);
-  fin(f[0]-0.12,f[1]-0.08,f[2]*0.66,0.20,fc,ext);
-  fin(f[0]-0.12,f[1]-0.08,f[2]*0.66,-0.20,fc,ext);
+  var sideOff=Math.min(0.20,f[2]*0.34);
+  fin(f[0]-0.10,f[1]-0.06,f[2]*0.72,sideOff,fc,ext);
+  fin(f[0]-0.10,f[1]-0.06,f[2]*0.72,-sideOff,fc,ext);
  });
  faces.sort(function(a,b){return a.d-b.d;});
  /* shadow first */

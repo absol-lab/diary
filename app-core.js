@@ -435,10 +435,10 @@ function __damplowLoadCss(href){
 function __damplowLazy(name){
   if(__damplowLazyState[name]) return __damplowLazyState[name];
   let p;
-  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=581');
-  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=581').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
-  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=581'),__damplowLoadScript('app-charm.js?v=5527')]);
-  else if(name==='city') p=__damplowLoadScript('city.js?v=581').then(()=>{
+  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=582');
+  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=582').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
+  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=582'),__damplowLoadScript('app-charm.js?v=5527')]);
+  else if(name==='city') p=__damplowLoadScript('city.js?v=582').then(()=>{
     if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
       window.__damplowCityRealOpen=HVSimCity.open;
     const real=window.__damplowCityRealOpen;
@@ -523,7 +523,12 @@ function showView(v){
   if(v==='settings') renderSettings();
   if(v==='todo') renderTodo();
   if(v==='memo') renderMemoRoot();
-  if(v==='home') renderHome();
+  if(v==='home'){ renderHome();
+    /* v5.82: settings can be entered before the world exists;
+       showing home starts it if it is still missing. */
+    if(!window.HVWorld&&window.__damplowBoot&&__damplowBoot.ensureWorld)
+      __damplowBoot.ensureWorld();
+  }
   if(v==='charm'){ if(typeof renderHumor==='function') renderHumor(); else __damplowLazy('charm').then(()=>{ if(currentView==='charm' && typeof renderHumor==='function') renderHumor(); }).catch(()=>{}); }
   if(v==='money') renderMoney();
   if(v==='assets'){ if(typeof azRender==='function') azRender(); else __damplowLazy('assets').then(()=>{ if(currentView==='assets' && typeof azRender==='function') azRender(); }).catch(()=>{}); }
