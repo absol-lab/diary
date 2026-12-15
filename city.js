@@ -4794,13 +4794,23 @@ function gzDrawBody(beamFn){
     var inh=Math.max(0,Math.min(1,leanE/1.45));
     /* v6.39: the reference arms hang at his sides, so
        the forearm is bent up about the elbow into the
-       L thrust as the rest pose (+0.38), the inhale
-       raises the hands further and the firing slam
-       throws them down past the thrust. */
+       L thrust as the rest pose. v6.48 (Shoma 21:55):
+       the upper arm was right but the forearm pointed
+       up -- the +0.38 bend lifted the hand level with
+       the elbow pivot and the extra inhale lift stacked
+       on top, so the forearm read as raised, not thrust
+       forward. The model's own forearm already runs
+       forward and a little down (elbow z1.52, hand
+       z1.34), so a +0.20 bend leaves the hand just
+       below elbow height: upper arm hanging, forearm
+       reaching forward, the L he asked for. The inhale
+       still raises the hands a little (+0.12), and the
+       firing slam ends at the same thrown-down angle
+       as before. */
     var ew=smooth01((x-0.05)/0.35)
      *(1-smooth01((z-1.75)/0.20));
     if(ew>0){
-     var ea=(0.38+0.20*inh-1.05*slamE)*ew,
+     var ea=(0.20+0.12*inh-0.88*slamE)*ew,
          eca=Math.cos(ea),esa=Math.sin(ea);
      var edx=x-0.20,edz=z-1.52;
      x=0.20+edx*eca-edz*esa;
@@ -4811,7 +4821,7 @@ function gzDrawBody(beamFn){
      +0.014*Math.sin((gz.idleT||0)*0.85-0.9+side*0.6)*(1-(gz.fall||0))
      -0.16*roarE-0.14*leanE-0.10*slamE)*aw;
     y+=side*(0.10*roarE+0.08*slamE)*aw; /* v6.43: calmer raise */
-    z+=(0.13*roarE+0.06*leanE+0.12*inh-0.12*slamE
+    z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE
      +0.014*Math.sin((gz.idleT||0)*0.85-1.3+side*0.6)*(1-(gz.fall||0)))*aw;
     /* v6.33: chest-out opens the shoulder girdle --
        the shoulders roll back, out and a little down
