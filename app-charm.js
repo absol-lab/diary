@@ -1222,7 +1222,13 @@ const CHARM_SECTIONS = [
   { key:'mindset', label:'マインドセット', hasData: ()=> true, render: renderCharmMindset }
   ,{ key:'actress', label:'Secret', hasData: ()=> true, render: renderCharmActress }
 ];
-function setCharmTab(k){ charmTab = k; renderHumor(); window.scrollTo(0, 0); }
+let charmPrevTab = 'status';
+function setCharmTab(k){
+  if(k === 'actress' && charmTab !== 'actress') charmPrevTab = charmTab;
+  if(k !== 'actress' && charmTab === 'actress') actressUnlocked = false; /* leaving Secret relocks it */
+  charmTab = k; renderHumor(); window.scrollTo(0, 0);
+}
+function actressBack(){ actressUnlocked = false; actressLockPin = ''; setCharmTab(charmPrevTab || 'status'); }
 /* v5.82.53: speakers in first-appearance order, for the speaker
    card grid at the head of the ユーモア tab (the card-format rule:
    the group presentation is cards, the quotes stay the hero below). */
@@ -3820,16 +3826,21 @@ function actressLockHTML(){
       + '<button onclick="actressLockText=false;actressLockErr=\'\';renderHumor()" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">テンキーに戻る</button>';
   } else {
     const lcd = actressLockPin? '●'.repeat(actressLockPin.length): '0';
-    const keyStyle = 'height:58px;border-radius:10px;border:1px solid #2a2a2e;background:linear-gradient(180deg,#3a3a40,#26262b);color:#f2f0ea;font-size:24px;cursor:pointer;-webkit-touch-callout:none;user-select:none;box-shadow:0 3px 0 #141416';
-    const opStyle = keyStyle.replace('color:#f2f0ea', 'color:#e8b34b');
-    let pad = '<div style="background:linear-gradient(180deg,#1c1c20,#101013);border:1px solid #333338;border-radius:18px;padding:16px 14px 14px;box-shadow:0 10px 28px rgba(0,0,0,.45)">';
-    pad += '<div style="background:#b8c4a3;border-radius:8px;padding:12px 14px;text-align:right;font-family:ui-monospace,Menlo,monospace;font-size:30px;letter-spacing:4px;color:#22281c;min-height:38px;box-shadow:inset 0 2px 6px rgba(0,0,0,.35);margin-bottom:14px">' + lcd + '</div>';
-    pad += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">';
-    [['7',''],['8',''],['9',''],['del','⌫'],['4',''],['5',''],['6',''],['C','C'],['1',''],['2',''],['3',''],['=','='],['0','0']].forEach(([k,label])=>{
+    const bev = 'border:2px solid;border-color:#ffffff #404040 #404040 #ffffff;box-shadow:inset -1px -1px 0 #808080,inset 1px 1px 0 #dfdfdf';
+    const keyStyle = 'height:46px;border-radius:0;background:#c0c0c0;font-size:17px;cursor:pointer;-webkit-touch-callout:none;user-select:none;' + bev;
+    let pad = '<div style="background:#c0c0c0;border:2px solid;border-color:#dfdfdf #404040 #404040 #dfdfdf;box-shadow:inset -1px -1px 0 #808080,inset 1px 1px 0 #ffffff;padding:3px;text-align:left">';
+    pad += '<div style="background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-size:13px;font-weight:700;padding:4px 6px;display:flex;align-items:center;justify-content:space-between"><span>電卓</span><span style="display:flex;gap:2px">'
+      + ['_','□','×'].map(s=> '<span style="background:#c0c0c0;color:#000;font-size:11px;line-height:1;padding:3px 6px;' + bev + '">' + s + '</span>').join('')
+      + '</span></div>';
+    pad += '<div style="padding:10px 8px 8px">';
+    pad += '<div style="background:#fff;border:2px solid;border-color:#808080 #ffffff #ffffff #808080;box-shadow:inset 1px 1px 0 #404040;padding:8px 10px;text-align:right;font-family:ui-monospace,Menlo,monospace;font-size:26px;letter-spacing:4px;color:#000;min-height:34px;margin-bottom:10px">' + lcd + '</div>';
+    pad += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">';
+    [['7','#0000cc'],['8','#0000cc'],['9','#0000cc'],['del','#cc0000'],['4','#0000cc'],['5','#0000cc'],['6','#0000cc'],['C','#cc0000'],['1','#0000cc'],['2','#0000cc'],['3','#0000cc'],['=','#cc0000'],['0','#0000cc']].forEach(([k,color])=>{
       const wide = k === '0'? ';grid-column:span 4': '';
-      pad += '<button onclick="actressLockKey(\'' + k + '\')" style="' + ((k === 'del' || k === 'C' || k === '=')? opStyle: keyStyle) + wide + '">' + (label || k) + '</button>';
+      const label = k === 'del'? 'Back': k;
+      pad += '<button onclick="actressLockKey(\'' + k + '\')" style="' + keyStyle + ';color:' + color + wide + '">' + label + '</button>';
     });
-    pad += '</div></div>';
+    pad += '</div></div></div>';
     body = pad
       + (mode !== 'open'? '<div style="margin-top:12px;font-size:13px;color:var(--muted)">入力したら = を押してね</div>': '');
   }
@@ -3873,9 +3884,13 @@ async function actressLockSubmit(){
   renderHumor();
 }
 
+
+function actressBackHTML(){
+  return '<div style="display:flex;margin-bottom:8px"><button onclick="actressBack()" style="padding:7px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:14px;cursor:pointer;-webkit-touch-callout:none;user-select:none">‹ 戻る</button></div>';
+}
 function renderHumor(){
   const v = $('viewHumor'); if(!v) return;
-  if(charmTab === 'actress' && !actressUnlocked){ v.innerHTML = actressLockHTML(); return; }
+  if(charmTab === 'actress' && !actressUnlocked){ v.innerHTML = actressBackHTML() + actressLockHTML(); return; }
   if(!guideData && !guideError) guideEnsure();
   let html = '<div style="display:flex;justify-content:flex-end;margin-bottom:2px"><button onclick="setCharmTab(\'actress\')" aria-label="Secret" style="width:38px;height:38px;border:none;outline:none;box-shadow:none;background:transparent;color:' + (charmTab === 'actress'? 'var(--accent)': 'var(--muted)') + ';display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent"><span aria-hidden="true" style="font-size:19px;line-height:1">\u{1F512}</span></button></div>';
   const secs = CHARM_SECTIONS.filter(s=>{ try{ return s.hasData(); }catch(e){ return false; } });
@@ -3897,7 +3912,8 @@ function renderHumor(){
      the segment drags and the swipe-back arming by name — so the
      row scrolls sideways with the same right-edge fade (.more,
      wired by wireDTabs) as the artist page's tab bar. */
-  html += '<div class="dtabs">' + secs.filter(s=> s.key !== 'actress').map(s=> '<button class="'+(charmTab===s.key? 'on': '')+'" onclick="setCharmTab(\''+s.key+'\')">'+s.label+'</button>').join('') + '</div>';
+  if(charmTab === 'actress') html = actressBackHTML();
+  else html += '<div class="dtabs">' + secs.filter(s=> s.key !== 'actress').map(s=> '<button class="'+(charmTab===s.key? 'on': '')+'" onclick="setCharmTab(\''+s.key+'\')">'+s.label+'</button>').join('') + '</div>';
   const sec = secs.find(s=>s.key===charmTab);
   const out = sec.render();
   html += out.html;
