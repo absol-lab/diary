@@ -3825,20 +3825,31 @@ function actressLockHTML(){
       + '<button onclick="actressLockSubmitText()" style="width:100%;padding:13px;border-radius:999px;border:none;background:var(--accent);color:#1a1408;font-size:15px;font-weight:700;cursor:pointer">開く</button>'
       + '<button onclick="actressLockText=false;actressLockErr=\'\';renderHumor()" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">テンキーに戻る</button>';
   } else {
-    const lcd = actressLockPin? '●'.repeat(actressLockPin.length): '0';
-    const bev = 'border:2px solid;border-color:#ffffff #404040 #404040 #ffffff;box-shadow:inset -1px -1px 0 #808080,inset 1px 1px 0 #dfdfdf';
-    const keyStyle = 'height:46px;border-radius:0;background:#c0c0c0;font-size:17px;cursor:pointer;-webkit-touch-callout:none;user-select:none;' + bev;
-    let pad = '<div style="background:#c0c0c0;border:2px solid;border-color:#dfdfdf #404040 #404040 #dfdfdf;box-shadow:inset -1px -1px 0 #808080,inset 1px 1px 0 #ffffff;padding:3px;text-align:left">';
-    pad += '<div style="background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-size:13px;font-weight:700;padding:4px 6px;display:flex;align-items:center;justify-content:space-between"><span>電卓</span><span style="display:flex;gap:2px">'
-      + ['_','□','×'].map(s=> '<span style="background:#c0c0c0;color:#000;font-size:11px;line-height:1;padding:3px 6px;' + bev + '">' + s + '</span>').join('')
-      + '</span></div>';
-    pad += '<div style="padding:10px 8px 8px">';
-    pad += '<div style="background:#fff;border:2px solid;border-color:#808080 #ffffff #ffffff #808080;box-shadow:inset 1px 1px 0 #404040;padding:8px 10px;text-align:right;font-family:ui-monospace,Menlo,monospace;font-size:26px;letter-spacing:4px;color:#000;min-height:34px;margin-bottom:10px">' + lcd + '</div>';
-    pad += '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">';
-    [['7','#0000cc'],['8','#0000cc'],['9','#0000cc'],['del','#cc0000'],['4','#0000cc'],['5','#0000cc'],['6','#0000cc'],['C','#cc0000'],['1','#0000cc'],['2','#0000cc'],['3','#0000cc'],['=','#cc0000'],['0','#0000cc']].forEach(([k,color])=>{
-      const wide = k === '0'? ';grid-column:span 4': '';
-      const label = k === 'del'? 'Back': k;
-      pad += '<button onclick="actressLockKey(\'' + k + '\')" style="' + keyStyle + ';color:' + color + wide + '">' + label + '</button>';
+    const lcd = actressLockPin? '●'.repeat(actressLockPin.length): '0.';
+    const fnKey = 'height:26px;border-radius:6px;border:none;background:linear-gradient(180deg,#4a5a60,#2e3a3f);color:#cfd8da;font-size:11px;cursor:pointer;-webkit-touch-callout:none;user-select:none;box-shadow:0 2px 0 #14181a';
+    const numKey = 'height:52px;border-radius:12px;border:none;background:linear-gradient(180deg,#f4f1e4,#ddd8c4);color:#1c1c1c;font-size:22px;cursor:pointer;-webkit-touch-callout:none;user-select:none;box-shadow:0 3px 0 #8a8672';
+    const redKey = numKey.replace('linear-gradient(180deg,#f4f1e4,#ddd8c4)', 'linear-gradient(180deg,#e33,#b81f1f)').replace('color:#1c1c1c', 'color:#fff').replace('#8a8672', '#6e1212');
+    const opKey = numKey.replace('linear-gradient(180deg,#f4f1e4,#ddd8c4)', 'linear-gradient(180deg,#4a5a60,#2e3a3f)').replace('color:#1c1c1c', 'color:#e8ecec').replace('#8a8672', '#14181a');
+    let pad = '<div style="background:linear-gradient(180deg,#cfc9b4,#b3ac93);border-radius:14px;padding:10px 10px 14px;box-shadow:0 12px 30px rgba(0,0,0,.5)">';
+    pad += '<div style="background:#15181a;border-radius:10px;padding:12px 12px 10px">';
+    pad += '<div style="background:linear-gradient(180deg,#0a1416,#05090b);border:2px solid #2c3438;border-radius:6px;padding:12px 14px;text-align:right;font-family:ui-monospace,Menlo,monospace;font-size:28px;letter-spacing:5px;color:#37e0c8;text-shadow:0 0 8px rgba(55,224,200,.8);min-height:36px">' + lcd + '</div>';
+    pad += '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px"><span style="width:12px;height:12px;border-radius:50%;background:#9be15d;box-shadow:0 0 8px #9be15d;display:inline-block"></span><span style="color:#d8d8d8;font-size:13px;letter-spacing:1px">CASIO <i>fx-10</i></span></div>';
+    pad += '</div>';
+    pad += '<div style="background:#1d1f22;border-radius:10px;padding:12px 10px 12px;margin-top:8px">';
+    pad += '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-bottom:7px">';
+    ['log','ln','eˣ','aⁿ','ˣ√y','°\'"','sin','cos','tan','√'].forEach(k=>{
+      pad += '<button onclick="actressLockBeep(880,0.07)" style="' + fnKey + '">' + k + '</button>';
+    });
+    pad += '</div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px">';
+    [['7',numKey],['8',numKey],['9',numKey],['del',redKey],['C',redKey],
+     ['4',numKey],['5',numKey],['6',numKey],['×',opKey],['÷',opKey],
+     ['1',numKey],['2',numKey],['3',numKey],['+',opKey],['−',opKey],
+     ['0',numKey],['.',numKey],['π',numKey],['',null],['=',opKey]].forEach(([k,st])=>{
+      if(!st){ pad += '<span></span>'; return; }
+      const label = k === 'del'? 'C': (k === 'C'? 'AC': k);
+      const act = (k === '×' || k === '÷' || k === '+' || k === '−' || k === '.' || k === 'π')
+        ? 'actressLockBeep(1047,0.07)' : 'actressLockKey(\'' + k + '\')';
+      pad += '<button onclick="' + act + '" style="' + st + '">' + label + '</button>';
     });
     pad += '</div></div></div>';
     body = pad
