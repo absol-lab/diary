@@ -25,8 +25,21 @@ var root=document.getElementById("simCity"),canvas=document.getElementById("scCa
 var ctx=canvas.getContext("2d");
 var labelCanvas=document.getElementById("scLabels"),lctx=labelCanvas.getContext("2d");
 var pendingLabels=[],viewW=0,viewH=0;
-var tiles=[],funds=2000,year=2026,month=4,tool="enter",speed=1,msg="";
-var cam={ox:0,oy:0,zoom:0.72},sel=null,interior=null,raf=0,lastT=0,tickAcc=0;
+/* v5.99 (Shoma 2026-12-15 15:09): no self-advancing game
+   calendar. The date/time is realtime (Asia/Tokyo), and
+   funds/population are researched real Toride figures:
+   population 105,545 and 53,459 households are the
+   resident-register count at 2026-12-01 (Toride City
+   official "latest population" page, updated 2026-12-04);
+   funds are the fiscal adjustment fund (the city's
+   savings) at FY2025 year-end 2026-03-31,
+   3,303,919 thousand yen = 33億391万9,000円 (Toride City
+   fiscal situation report). Not the general-account
+   budget, and gameplay never changes them. */
+var TORIDE_POPULATION=105545,TORIDE_HOUSEHOLDS=53459;
+var TORIDE_FUNDS_YEN=3303919000;
+var tiles=[],funds=TORIDE_FUNDS_YEN,year=2026,month=12,tool="enter",msg="";
+var cam={ox:0,oy:0,zoom:0.72},sel=null,interior=null,raf=0,lastT=0;
 var cars=[],trainY=-8,trainWait=2,demand={R:40,C:20,I:10};
 var seed=20261214;
 function rnd(){seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;}
@@ -60,6 +73,35 @@ function districtRot(x,y){
 function riverY(x){return 38+Math.min(4,Math.floor(x/12));} /* levee row; water below */
 var JOBAN=[[56,11],[50,14],[44,17],[38,20],[33,21],[29.5,21.5],[27.5,23],[26.5,26],[25.5,29],[23.5,34],[20.5,40],[17.5,45]];
 var JOSO=[[0,15],[3,17],[8,19],[14,21],[19,22.5],[24,24]];
+function torideNowParts(){
+ try{
+  var parts=new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",
+   year:"numeric",month:"numeric",day:"numeric",
+   hour:"2-digit",minute:"2-digit",second:"2-digit",
+   hourCycle:"h23"}).formatToParts(new Date());
+  var o={};parts.forEach(function(q){o[q.type]=+q.value;});
+  return o;
+ }catch(e){
+  var d=new Date();
+  return {year:d.getFullYear(),month:d.getMonth()+1,day:d.getDate(),
+   hour:d.getHours(),minute:d.getMinutes(),second:d.getSeconds()};
+ }
+}
+function torideDateLabel(){
+ var n=torideNowParts();
+ function z(v){return (v<10?"0":"")+v;}
+ return n.year+"年"+n.month+"月"+n.day+"日 "+
+  z(n.hour)+":"+z(n.minute)+":"+z(n.second);
+}
+function formatYen(v){
+ var oku=Math.floor(v/100000000),rest=v-oku*100000000;
+ var man=Math.floor(rest/10000),yen=rest-man*10000;
+ var out="";
+ if(oku)out+=oku+"億";
+ if(man)out+=man.toLocaleString()+"万";
+ if(yen||!out)out+=yen.toLocaleString();
+ return out+"円";
+}
 function baseMap(){
  tiles=[];seed=20261214;
  for(var y=0;y<H;y++)for(var x=0;x<W;x++)
@@ -179,9 +221,11 @@ function baseMap(){
   if(a&&a.t==="grass"&&!a.b&&!a.fixed)build(p[0],p[1],p[2],p[3]);});
  [[12,7],[16,8],[20,12],[24,9]].forEach(function(p){
   set(p[0]+DX,p[1]+DY,"park");tile(p[0]+DX,p[1]+DY).tree=1;});
- funds=2000;year=2026;month=4;
+ funds=TORIDE_FUNDS_YEN;var _now=torideNowParts();year=_now.year;month=_now.month;
 }
 function save(){
+ var _now=torideNowParts();year=_now.year;month=_now.month;
+ funds=TORIDE_FUNDS_YEN;
  try{localStorage.setItem(KEY,JSON.stringify({funds:funds,year:year,month:month,
   tiles:tiles.map(function(a){return [a.t,a.zone,a.b?[a.b.kind,a.b.level,a.b.seed,a.b.special,a.b.name,a.b.rot||0]:null,a.tree,a.fixed?1:0];})}));}catch(e){}
 }
@@ -196,7 +240,7 @@ function load(){
   tiles=s.tiles.map(function(a){return {t:a[0],zone:a[1],
    b:a[2]?{kind:a[2][0],level:a[2][1],seed:a[2][2],special:a[2][3],name:a[2][4],rot:a[2][5]||0,grow:1}:null,
    tree:a[3]||0,fixed:!!a[4]};});
-  funds=s.funds;year=s.year;month=s.month;return true;
+  funds=TORIDE_FUNDS_YEN;var _n1=torideNowParts();year=_n1.year;month=_n1.month;return true;
  }
  var old=null;
  for(var oi=0;oi<OLDKEYS.length&&!old;oi++)old=parseSave(OLDKEYS[oi]);
@@ -233,7 +277,7 @@ function load(){
      rot:a[2][5]==null?districtRot(bx,by):a[2][5],grow:1};
     best.tree=0;}
   });
-  funds=old.funds;year=old.year;month=old.month;save();return true;
+  funds=TORIDE_FUNDS_YEN;var _n2=torideNowParts();year=_n2.year;month=_n2.month;save();return true;
  }
  return false;
 }
@@ -249,7 +293,7 @@ function counts(){
   if(a.b&&a.b.special==="danchi"){buildings++;pop+=60;}
   if(a.b&&a.b.special==="kirin"){buildings++;jobs+=90;}
  });
- return {pop:pop,jobs:jobs,buildings:buildings,roads:roads,zoned:zoned};
+ return {pop:TORIDE_POPULATION,buildingPop:pop,jobs:jobs,buildings:buildings,roads:roads,zoned:zoned};
 }
 function nearRoad(x,y){
  var d=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
@@ -258,19 +302,10 @@ function nearRoad(x,y){
  return false;
 }
 function tickMonth(){
- month++;if(month>12){month=1;year++;}
- var c=counts();
- demand.R=Math.max(-100,Math.min(100,Math.round((c.jobs*2.2-c.pop)*0.15)+35));
- demand.C=Math.max(-100,Math.min(100,Math.round(c.pop*0.08-c.jobs*0.10)+10));
- demand.I=Math.max(-100,Math.min(100,Math.round(c.pop*0.05-c.jobs*0.07)+15));
- var tax=Math.round(c.pop*0.030+c.jobs*0.025);
- var upkeep=Math.round(c.roads*0.15+c.buildings*0.3);
- funds+=tax-upkeep;
- /* v5.40 (Shoma 2026-12-14 23:38): buildings no longer grow on
-    their own -- no auto-spawn on zoned land, no level up/down.
-    The month still passes and tax/upkeep still settle. */
- if(funds<0)msg="資金が尽きた";
- updateStatus();save();
+ /* v5.99: realtime now. Nothing advances by itself and
+    no tax/upkeep moves the real city figures. Kept as a
+    no-op so old debug calls cannot resurrect the calendar. */
+ updateStatus();
 }
 /* ---------- tools / UI ---------- */
 /* v5.41 (Shoma 2026-12-14 23:39): building tools removed. This
@@ -286,9 +321,6 @@ TOOLS.forEach(function(t){
   msg="";updateStatus();});
  toolsEl.appendChild(b);
 });
-var speedBtn=document.createElement("button");speedBtn.type="button";speedBtn.className="sc-tool";
-speedBtn.addEventListener("click",function(){speed=(speed+1)%3;syncTools();});
-toolsEl.appendChild(speedBtn);
 var resetBtn=document.createElement("button");resetBtn.type="button";resetBtn.className="sc-tool";
 resetBtn.textContent="最初";
 resetBtn.addEventListener("click",function(){
@@ -319,7 +351,6 @@ toolsEl.appendChild(ghidorahBtn);
 function syncTools(){
  Array.prototype.forEach.call(toolsEl.querySelectorAll(".sc-tool"),function(b){
   if(b.dataset.tool)b.classList.toggle("on",b.dataset.tool===tool);});
- speedBtn.textContent="速度\n"+["止","▶","▶▶"][speed];
  viewBtn.textContent=viewMode==="top"?"立体へ":"上から";
  labelsBtn.innerHTML='<span class="chip" style="background:#f2ead8"></span>地名<br>'+
   (labelsOn?"表示":"非表示");
@@ -331,13 +362,14 @@ function rciBar(v,color){
  return '<i style="height:'+h+'px;background:'+color+'"></i>';
 }
 function updateStatus(){
- var c=counts();
- statusEl.innerHTML="<span><b>"+year+"年"+month+"月</b></span>"+
-  "<span>資金 <b>"+funds.toLocaleString()+"万円</b></span>"+
-  "<span>人口 <b>"+c.pop.toLocaleString()+"人</b></span>"+
-  "<span>仕事 <b>"+c.jobs.toLocaleString()+"</b></span>"+
-  '<span class="sc-rci" title="需要 R/C/I">'+rciBar(demand.R,"#3fae4a")+
-  rciBar(demand.C,"#3a6fd8")+rciBar(demand.I,"#e8c33c")+"</span>";
+ var n=torideNowParts();year=n.year;month=n.month;
+ funds=TORIDE_FUNDS_YEN;
+ statusEl.innerHTML="<span><b>"+torideDateLabel()+"</b></span>"+
+  '<span title="財政調整基金（市の貯金）2026年3月31日時点">資金 <b>'+
+  formatYen(TORIDE_FUNDS_YEN)+"</b></span>"+
+  '<span title="住民基本台帳 2026年12月1日時点">人口 <b>'+
+  TORIDE_POPULATION.toLocaleString()+"人</b></span>"+
+  "<span>世帯 <b>"+TORIDE_HOUSEHOLDS.toLocaleString()+"世帯</b></span>";
  msgEl.textContent=msg||"";
 }
 function applyTool(x,y){
@@ -487,26 +519,50 @@ function boxRot(cx,cy,w,d,rot,h,colors,baseZ){
 function drawBuilding(x,y,a){
  var hit=(typeof gzHit!=="undefined")?gzHit[x+","+y]:null;
  if(!hit){drawBuildingRaw(x,y,a);return;}
- var p=Math.min(1,hit.t/1.5),e=p*p*(3-2*p);
+ var crush=!!hit.crush;
+ var p=Math.min(1,hit.t/(crush?0.85:1.5)),e=p*p*(3-2*p);
  var bz=elevAt(x+0.5,y+0.5),base=proj(x+0.5,y+0.5,bz);
  if(p<1){
   ctx.save();
-  ctx.translate(base[0]+hit.dx*TW()*0.55*e,base[1]+hit.dy*TH()*0.55*e);
-  ctx.rotate((hit.dx>=0?1:-1)*0.42*e);
-  ctx.scale(1,1-0.62*e*e);
+  ctx.translate(base[0]+hit.dx*TW()*(crush?0.28:0.55)*e,
+                base[1]+hit.dy*TH()*(crush?0.28:0.55)*e);
+  ctx.rotate((hit.dx>=0?1:-1)*(crush?0.20:0.42)*e);
+  ctx.scale(1+(crush?0.22:0)*e,1-(crush?0.92:0.62)*e*e);
   ctx.translate(-base[0],-base[1]);
   drawBuildingRaw(x,y,a);
   ctx.restore();
  }
- /* rubble pile: broken slabs at odd angles */
+ /* rubble mound: pulverised slabs, roof fragments and
+    broken beams heaped where the house stood */
  var s=hit.seed;
- var cols=["#7d7a72","#655c4e","#94876f","#57504a"];
- for(var i=0;i<5;i++){
-  var ox=((s>>(i*3))%7-3)*0.11+hit.dx*0.22*e,
-      oy=((s>>(i*3+1))%7-3)*0.11+hit.dy*0.22*e;
-  boxRot(x+0.5+ox,y+0.5+oy,0.55-((s>>i)%3)*0.12,0.42,
-   ((s>>(i*2))%70)-35,5+((s>>(i*4))%9),
-   [cols[i%4],cols[(i+1)%4],cols[(i+2)%4]],bz);
+ var mound=proj(x+0.5+hit.dx*0.18*e,y+0.5+hit.dy*0.18*e,bz+2);
+ gzSmokeBlob(mound[0],mound[1],TW()*(crush?0.52:0.40),
+  TW()*(viewMode==="top"?0.46:0.26)*(crush?1.15:1),
+  s%997,0.55+0.35*e,"96,84,70",0);
+ var cols=["#7d7a72","#655c4e","#94876f","#57504a","#8a5a44","#6a6255"];
+ var slabs=crush?12:5;
+ for(var i=0;i<slabs;i++){
+  var ox=((s>>(i*3))%9-4)*0.10+hit.dx*0.20*e,
+      oy=((s>>(i*3+1))%9-4)*0.10+hit.dy*0.20*e;
+  boxRot(x+0.5+ox,y+0.5+oy,
+   (crush?0.34:0.55)-((s>>i)%3)*0.09,crush?0.30:0.42,
+   ((s>>(i*2))%110)-55,
+   (crush?3:5)+((s>>(i*4))%10)*(crush?1.25:1)*e,
+   [cols[i%6],cols[(i+1)%6],cols[(i+2)%6]],bz);
+ }
+ if(crush&&e>0.45){
+  ctx.strokeStyle="rgba(48,34,22,.9)";ctx.lineCap="round";
+  for(var j=0;j<5;j++){
+   var bx=x+0.22+((s>>(j*4))%55)/100;
+   var by=y+0.22+((s>>(j*4+2))%55)/100;
+   var p1=proj(bx,by,bz+4);
+   var p2=proj(bx+(((s>>(j*3))%40)-20)/55,
+               by+(((s>>(j*3+1))%40)-20)/55,
+               bz+12+((s>>(j*5))%16));
+   ctx.lineWidth=Math.max(1.1,TW()*0.04);
+   ctx.beginPath();ctx.moveTo(p1[0],p1[1]);ctx.lineTo(p2[0],p2[1]);
+   ctx.stroke();
+  }
  }
 }
 function drawBuildingRaw(x,y,a){
@@ -706,9 +762,220 @@ function terrainSides(x,y,e){
    steep2?"#7d6e54":"#54763e");
  }
 }
+/* v5.99 (Shoma 2026-12-15 15:01): an explosion leaves a
+   burnt wasteland, not clean grass under the rubble.
+   Scorch is visual only, like gzHit: saved town data is
+   never touched. It stays while a kaiju is present, then
+   fades as the town stands back up. */
+function gzHash01(n){
+ var x=Math.sin(n*127.1+311.7)*43758.5453;
+ return x-Math.floor(x);
+}
+function mixHex(a,b,t){
+ t=Math.max(0,Math.min(1,t));
+ function rgb(h){
+  if(h.charAt(0)==="#"){var n=parseInt(h.slice(1),16);
+   return [(n>>16)&255,(n>>8)&255,n&255];}
+  var m=h.match(/\d+/g);return [+m[0],+m[1],+m[2]];
+ }
+ var A=rgb(a),B=rgb(b);
+ return "rgb("+Math.round(A[0]+(B[0]-A[0])*t)+","+
+  Math.round(A[1]+(B[1]-A[1])*t)+","+
+  Math.round(A[2]+(B[2]-A[2])*t)+")";
+}
+function gzScorchAt(x,y){return gzScorch[x+","+y]||null;}
+function gzScorchStrength(x,y){
+ var sc=gzScorchAt(x,y);return sc?sc.s:0;
+}
+function gzScorchAdd(x,y,radius,power,big){
+ var R=radius+(big?0.62:0.42);
+ var x0=Math.max(0,Math.floor(x-R-1)),x1=Math.min(W-1,Math.ceil(x+R+1));
+ var y0=Math.max(0,Math.floor(y-R-1)),y1=Math.min(H-1,Math.ceil(y+R+1));
+ for(var yy=y0;yy<=y1;yy++)for(var xx=x0;xx<=x1;xx++){
+  var a=tile(xx,yy);if(!a||a.t==="water")continue;
+  var d=Math.hypot(xx+0.5-x,yy+0.5-y);
+  if(d>R+0.35)continue;
+  var fall=Math.pow(Math.max(0,1-d/(R+0.35)),0.58);
+  var s=Math.min(1,fall*(big?1.18:1.02)*
+   Math.min(1.15,0.72+power*0.22));
+  if(s<0.035)continue;
+  var key=xx+","+yy,old=gzScorch[key];
+  if(old){old.s=Math.max(old.s,s);old.age=0;}
+  else gzScorch[key]={s:s,age:0,seed:xx*73856093^yy*19349663};
+ }
+ var keys=Object.keys(gzScorch);
+ if(keys.length>950){
+  keys.sort(function(a,b){return gzScorch[a].s-gzScorch[b].s;});
+  for(var i=0;i<keys.length-850;i++)delete gzScorch[keys[i]];
+ }
+}
+function drawCharredTree(x,y,scale,strength){
+ var p=proj(x+0.5,y+0.5,elevAt(x+0.5,y+0.5));
+ var s=(scale||1)*cam.zoom;
+ var seed=x*31+y*57;
+ ctx.save();
+ ctx.strokeStyle="rgba(24,18,14,"+(0.72+0.28*strength)+")";
+ ctx.lineCap="round";
+ if(viewMode==="top"){
+  ctx.lineWidth=Math.max(1.2,2.4*s);
+  for(var i=0;i<7;i++){
+   var ang=gzHash01(seed+i)*6.283;
+   var len=(7+gzHash01(seed+i+20)*8)*s;
+   ctx.beginPath();ctx.moveTo(p[0],p[1]);
+   ctx.lineTo(p[0]+Math.cos(ang)*len,p[1]+Math.sin(ang)*len);
+   ctx.stroke();
+  }
+  ctx.fillStyle="#17120f";ctx.beginPath();
+  ctx.arc(p[0],p[1],3.2*s,0,7);ctx.fill();
+ }else{
+  ctx.lineWidth=Math.max(1.4,3*s);
+  ctx.beginPath();ctx.moveTo(p[0],p[1]);
+  ctx.lineTo(p[0]+(gzHash01(seed)-0.5)*4*s,p[1]-17*s);ctx.stroke();
+  ctx.lineWidth=Math.max(1,1.7*s);
+  for(var j=0;j<6;j++){
+   var side=j%2?1:-1;
+   var by=p[1]-(9+j*2.2)*s;
+   ctx.beginPath();ctx.moveTo(p[0],by);
+   ctx.lineTo(p[0]+side*(6+gzHash01(seed+j+40)*7)*s,
+              by-(4+gzHash01(seed+j+60)*6)*s);
+   ctx.stroke();
+  }
+ }
+ ctx.restore();
+}
+function drawScorchDetail(x,y,e,sc){
+ if(!sc||sc.s<0.04)return;
+ var s=sc.s,seed=sc.seed;
+ var now=performance.now()/1000;
+ /* ash and cinder patches: broken grain, never a clean disc */
+ for(var i=0;i<5;i++){
+  var u=0.08+gzHash01(seed+i*3)*0.84;
+  var v=0.08+gzHash01(seed+i*3+1)*0.84;
+  var p=proj(x+u,y+v,e+1.25);
+  var r=Math.max(1.6,TW()*(0.07+gzHash01(seed+i*3+2)*0.11));
+  var dark=gzHash01(seed+i+90)<0.68;
+  ctx.fillStyle=dark?
+   "rgba(8,6,5,"+(0.20+0.58*s).toFixed(3)+")":
+   "rgba(154,138,116,"+(0.10+0.30*s).toFixed(3)+")";
+  ctx.beginPath();
+  for(var k=0;k<6;k++){
+   var ang=k/6*6.283+gzHash01(seed+i*7+k)*0.7;
+   var rr=r*(0.55+gzHash01(seed+i*11+k)*0.75);
+   var px=p[0]+Math.cos(ang)*rr;
+   var py=p[1]+Math.sin(ang)*rr*(viewMode==="top"?1:0.55);
+   if(k===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+  }
+  ctx.closePath();ctx.fill();
+ }
+ /* cracks through the burnt surface */
+ ctx.strokeStyle="rgba(5,4,3,"+(0.25+0.55*s).toFixed(3)+")";
+ ctx.lineWidth=Math.max(0.7,TW()*0.018);
+ for(var c=0;c<3;c++){
+  var cx=0.18+gzHash01(seed+c+130)*0.64;
+  var cy=0.18+gzHash01(seed+c+140)*0.64;
+  ctx.beginPath();
+  for(var q=0;q<4;q++){
+   var pp=proj(x+cx+(gzHash01(seed+c*9+q)-0.5)*0.34,
+               y+cy+(gzHash01(seed+c*9+q+30)-0.5)*0.34,e+1.35);
+   if(q===0)ctx.moveTo(pp[0],pp[1]);else ctx.lineTo(pp[0],pp[1]);
+  }
+  ctx.stroke();
+ }
+}
+function drawStationScorch(){
+ /* soot over the rotary/bus/taxi detail itself, so the
+    station front does not stay pristine inside the blast */
+ Object.keys(gzScorch).forEach(function(key){
+  var xy=key.split(","),x=+xy[0],y=+xy[1];
+  if(x<23||x>35||y<19||y>33)return;
+  var a=tile(x,y);if(!a||a.b)return;
+  if(a.t!=="road"&&a.t!=="plaza"&&a.t!=="track"&&a.t!=="park")return;
+  var sc=gzScorch[key],e=elevAt(x+0.5,y+0.5);
+  poly(diamond(x,y,e+2.2,0.03),
+   "rgba(10,8,6,"+(0.34*sc.s).toFixed(3)+")");
+  drawScorchDetail(x,y,e+1.2,sc);
+ });
+}
+function depthKey(x,y){return viewMode==="top"?y:x+y;}
+/* v5.99 (Shoma 2026-12-15 15:15): where he has walked is
+   far worse than a toppled house. Homes are pulverised,
+   trampled flat, and left as rubble mounds along his
+   path. Visual only; saved town data is never touched. */
+function gzRubbleStrength(x,y){
+ var r=gzRubble[x+","+y];return r?r.s:0;
+}
+function gzTrampleAdd(x,y,radius,strength){
+ var x0=Math.max(0,Math.floor(x-radius-1)),x1=Math.min(W-1,Math.ceil(x+radius+1));
+ var y0=Math.max(0,Math.floor(y-radius-1)),y1=Math.min(H-1,Math.ceil(y+radius+1));
+ for(var yy=y0;yy<=y1;yy++)for(var xx=x0;xx<=x1;xx++){
+  var a=tile(xx,yy);if(!a||a.t==="water")continue;
+  var d=Math.hypot(xx+0.5-x,yy+0.5-y);
+  if(d>radius+0.35)continue;
+  var s=Math.min(1,strength*Math.pow(Math.max(0,1-d/(radius+0.35)),0.5));
+  if(s<0.05)continue;
+  var key=xx+","+yy,old=gzRubble[key];
+  if(old){old.s=Math.max(old.s,s);old.age=0;}
+  else gzRubble[key]={s:s,age:0,seed:xx*2654435761^yy*40503};
+  /* trampled ground is also darkened like burnt earth */
+  var sc=gzScorch[key];
+  if(sc){sc.s=Math.max(sc.s,s*0.72);sc.age=0;}
+  else gzScorch[key]={s:s*0.72,age:0,seed:xx*73856093^yy*19349663};
+ }
+ var keys=Object.keys(gzRubble);
+ if(keys.length>950){
+  keys.sort(function(a,b){return gzRubble[a].s-gzRubble[b].s;});
+  for(var i=0;i<keys.length-850;i++)delete gzRubble[keys[i]];
+ }
+}
+function gzCrushAt(x,y,radius){
+ gzTrampleAdd(x,y,radius+0.25,1);
+ var hitNew=false;
+ var cx=Math.round(x),cy=Math.round(y);
+ for(var yy=cy-2;yy<=cy+2;yy++)for(var xx=cx-2;xx<=cx+2;xx++){
+  var a=tile(xx,yy);if(!a||!a.b)continue;
+  if(Math.hypot(xx+0.5-x,yy+0.5-y)>radius)continue;
+  var key=xx+","+yy;
+  if(gzHit[key]){gzHit[key].crush=true;continue;}
+  var px=(xx+0.5-x)||0.3,py=(yy+0.5-y)||0.2,pl=Math.hypot(px,py)||1;
+  gzHit[key]={t:0,dx:px/pl,dy:py/pl,seed:a.b.seed,crush:true};
+  hitNew=true;
+ }
+ if(hitNew){
+  gz.shake=Math.min(2.1,gz.shake+0.8*gzScreenVol(x,y));
+  gzPlayBuf(gzAudio.crashBuf,0.95*gzScreenVol(x,y),0.82+rnd()*0.14);
+ }
+}
+function drawRubbleGround(x,y,e){
+ var r=gzRubble[x+","+y];
+ if(!r||r.s<0.08)return;
+ var seed=r.seed;
+ var cols=["#7d7a72","#655c4e","#94876f","#57504a","#8a6a52"];
+ var n=Math.round(3+r.s*6);
+ for(var i=0;i<n;i++){
+  var u=0.12+gzHash01(seed+i*3)*0.76;
+  var v=0.12+gzHash01(seed+i*3+1)*0.76;
+  boxRot(x+u,y+v,0.16+gzHash01(seed+i*5)*0.30,
+   0.13+gzHash01(seed+i*7)*0.22,
+   gzHash01(seed+i*11)*180-90,
+   2.5+gzHash01(seed+i*13)*7*r.s,
+   [cols[i%5],cols[(i+1)%5],cols[(i+2)%5]],e+0.8);
+ }
+ /* broken beams sticking out of the mound */
+ ctx.strokeStyle="rgba(52,38,26,"+(0.55+0.4*r.s).toFixed(3)+")";
+ ctx.lineCap="round";
+ for(var j=0;j<3;j++){
+  var bx=x+0.25+gzHash01(seed+j+50)*0.5;
+  var by=y+0.25+gzHash01(seed+j+60)*0.5;
+  var p1=proj(bx,by,e+3),p2=proj(bx+(gzHash01(seed+j+70)-0.5)*0.55,
+   by+(gzHash01(seed+j+80)-0.5)*0.55,e+10+gzHash01(seed+j+90)*14*r.s);
+  ctx.lineWidth=Math.max(1,TW()*0.035);
+  ctx.beginPath();ctx.moveTo(p1[0],p1[1]);ctx.lineTo(p2[0],p2[1]);ctx.stroke();
+ }
+}
 function drawTile(x,y){
  var a=tile(x,y),z=cam.zoom,e=elevAt(x+0.5,y+0.5);
  var checker=(x+y)%2===0;
+ var sc=gzScorchAt(x,y),burn=sc?sc.s:0;
  if(a.t==="water"){
   poly(diamond(x,y,e),"#2e6a9e");
   ctx.strokeStyle="rgba(190,225,245,.55)";ctx.lineWidth=1.4*z;
@@ -719,50 +986,69 @@ function drawTile(x,y){
  }
  if(viewMode!=="top")terrainSides(x,y,e);
  if(a.t==="levee"){
-  poly(diamond(x,y,e),"#93bd72","rgba(0,0,0,.13)");
-  ctx.strokeStyle="#cbb98f";ctx.lineWidth=5*z;
+  poly(diamond(x,y,e),
+   mixHex(mixHex("#93bd72","#4a2c17",Math.min(1,burn*1.2)),
+          "#100d0b",Math.max(0,burn-0.35)/0.65*0.92),
+   "rgba(0,0,0,.13)");
+  ctx.strokeStyle=mixHex("#cbb98f","#171310",burn);
+  ctx.lineWidth=5*z;
   var q1=proj(x,y+0.5,e+0.4),q2=proj(x+1,y+0.5,e+0.4);
   ctx.beginPath();ctx.moveTo(q1[0],q1[1]);ctx.lineTo(q2[0],q2[1]);ctx.stroke();
+  drawScorchDetail(x,y,e,sc);
   return;
  }
  var ground=checker?"#6f9a52":"#67904c";
  if(a.t==="park")ground=checker?"#7fae5e":"#76a356";
  if(a.t==="slope")ground=checker?"#84a862":"#7a9c58";
+ if(burn>0){
+  ground=mixHex(mixHex(ground,"#4a2c17",Math.min(1,burn*1.18)),
+                "#0f0c0a",Math.max(0,burn-0.32)/0.68*0.94);
+ }
  // hill shading: higher ground reads lighter, valley floors deeper green
  var lf=0.82+Math.min(0.38,Math.max(0,e)/70);
  poly(diamond(x,y,e),shade(ground,lf),"rgba(0,0,0,.13)");
  if(a.t==="slope"){
   // contour/step lines across the slope face direction (雁耕坂)
-  ctx.strokeStyle="rgba(240,235,210,.5)";ctx.lineWidth=Math.max(1,1.6*z);
+  ctx.strokeStyle="rgba(240,235,210,"+(0.5*(1-burn)).toFixed(3)+")";
+  ctx.lineWidth=Math.max(1,1.6*z);
   for(var si=1;si<4;si++){
    var s1=proj(x+0.08,y+si/4,e+0.3),s2=proj(x+0.92,y+si/4,e+0.3);
    ctx.beginPath();ctx.moveTo(s1[0],s1[1]);ctx.lineTo(s2[0],s2[1]);ctx.stroke();}
  }
- if(a.zone&&!a.b){
-  var zc={R:"rgba(63,174,74,.55)",C:"rgba(58,111,216,.55)",I:"rgba(232,195,60,.60)"}[a.zone];
-  poly(diamond(x,y,e+0.6,0.06),zc,"rgba(255,255,255,.65)");
+ if(a.zone&&!a.b&&burn<0.62){
+  var zc={R:"rgba(63,174,74,",C:"rgba(58,111,216,",I:"rgba(232,195,60,"}[a.zone];
+  var za={R:0.55,C:0.55,I:0.60}[a.zone]*(1-burn*1.25);
+  poly(diamond(x,y,e+0.6,0.06),zc+Math.max(0,za).toFixed(3)+")",
+   "rgba(255,255,255,"+(0.65*(1-burn)).toFixed(3)+")");
   var p=proj(x+0.5,y+0.5,e);
-  ctx.fillStyle="#fff";ctx.font="bold "+Math.max(10,15*z)+"px sans-serif";
+  ctx.fillStyle="rgba(255,255,255,"+(1-burn*1.2).toFixed(3)+")";
+  ctx.font="bold "+Math.max(10,15*z)+"px sans-serif";
   ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(a.zone,p[0],p[1]);
  }
  if(a.t==="road"||a.t==="plaza"){
-  poly(diamond(x,y,e+0.4,0.02),"#8f9296");
-  poly(diamond(x,y,e+0.8,0.10),a.t==="plaza"?"#5a5e66":"#4c4f55");
-  var c=proj(x+0.5,y+0.5,e+1);
-  ctx.strokeStyle="#e8e2c8";ctx.lineWidth=Math.max(1,2*z);
-  ctx.setLineDash([5*z,5*z]);
-  [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){
-   var n=tile(x+d[0],y+d[1]);
-   if(n&&(n.t==="road"||n.t==="plaza")){
-    var ne=elevAt(x+d[0]+0.5,y+d[1]+0.5);
-    var q=proj(x+0.5+d[0]*0.5,y+0.5+d[1]*0.5,(e+ne)/2+1);
-    ctx.beginPath();ctx.moveTo(c[0],c[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();}});
-  ctx.setLineDash([]);
+  poly(diamond(x,y,e+0.4,0.02),mixHex("#8f9296","#191512",burn));
+  poly(diamond(x,y,e+0.8,0.10),
+   mixHex(a.t==="plaza"?"#5a5e66":"#4c4f55","#0c0a09",burn*0.96));
+  if(burn<0.86){
+   var c=proj(x+0.5,y+0.5,e+1);
+   ctx.strokeStyle="rgba(232,226,200,"+
+    Math.max(0,0.92-burn*1.08).toFixed(3)+")";
+   ctx.lineWidth=Math.max(1,2*z);
+   ctx.setLineDash([5*z,5*z]);
+   [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(d){
+    var n=tile(x+d[0],y+d[1]);
+    if(n&&(n.t==="road"||n.t==="plaza")){
+     var ne=elevAt(x+d[0]+0.5,y+d[1]+0.5);
+     var q=proj(x+0.5+d[0]*0.5,y+0.5+d[1]*0.5,(e+ne)/2+1);
+     ctx.beginPath();ctx.moveTo(c[0],c[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();}});
+   ctx.setLineDash([]);
+  }
  }
  if(a.t==="track"){
-  poly(diamond(x,y,e+0.4,0.02),"#7d7668");
+  poly(diamond(x,y,e+0.4,0.02),mixHex("#7d7668","#14100d",burn));
   var c2=proj(x+0.5,y+0.5,e+1);
-  ctx.strokeStyle="#3c3c40";ctx.lineWidth=Math.max(1,2.4*z);
+  ctx.strokeStyle=mixHex("#3c3c40","#090807",burn);
+  ctx.lineWidth=Math.max(1,2.4*z);
   var linked=false;
   for(var ty2=-1;ty2<=1;ty2++)for(var tx2=-1;tx2<=1;tx2++){
    if(!tx2&&!ty2)continue;
@@ -770,14 +1056,20 @@ function drawTile(x,y){
    if(nn&&nn.t==="track"){linked=true;
     var qq=proj(x+0.5+tx2*0.5,y+0.5+ty2*0.5,e+1);
     ctx.beginPath();ctx.moveTo(c2[0],c2[1]);ctx.lineTo(qq[0],qq[1]);ctx.stroke();}}
-  if(!linked){ctx.beginPath();ctx.arc(c2[0],c2[1],2*z,0,7);ctx.fillStyle="#3c3c40";ctx.fill();}
+  if(!linked){ctx.beginPath();ctx.arc(c2[0],c2[1],2*z,0,7);
+   ctx.fillStyle=mixHex("#3c3c40","#090807",burn);ctx.fill();}
  }
  if(a.t==="park"){
-  ctx.strokeStyle="#cbb98f";ctx.lineWidth=4*z;
+  ctx.strokeStyle=mixHex("#cbb98f","#171310",burn);ctx.lineWidth=4*z;
   var r1=proj(x+0.1,y+0.5,e+0.3),r2=proj(x+0.9,y+0.5,e+0.3);
   ctx.beginPath();ctx.moveTo(r1[0],r1[1]);ctx.lineTo(r2[0],r2[1]);ctx.stroke();
-  if(!a.b)drawTree(x,y,a.tree||1,0.9);
+  if(!a.b){
+   if(burn>0.36||gzRubbleStrength(x,y)>0.45)drawCharredTree(x,y,0.9,Math.max(burn,0.7));
+   else drawTree(x,y,a.tree||1,0.9);
+  }
  }
+ drawScorchDetail(x,y,e,sc);
+ drawRubbleGround(x,y,e);
  if(sel&&sel.x===x&&sel.y===y)
   poly(diamond(x,y,e+1.2,0.02),null,"#ffe95a");
 }
@@ -906,45 +1198,6 @@ function drawStationFrontInner(){
  // シュプリンゲン stands by bus bay 1: redraw above the rotary surface
  drawDolphin(3,6);
 }
-function drawCars(dt){
- // spawn/keep simple road agents
- if(cars.length<14&&rnd()<0.05){
-  var roads=[];
-  tiles.forEach(function(a,i){if(a.t==="road")roads.push(i);});
-  if(roads.length){var ri=roads[Math.floor(rnd()*roads.length)];
-   cars.push({x:ri%W+0.5,y:Math.floor(ri/W)+0.5,tx:ri%W+0.5,ty:Math.floor(ri/W)+0.5,
-    dx:0,dy:0,
-    color:["#c0392b","#2e6fd8","#e8e8e8","#333","#e8a33c"][Math.floor(rnd()*5)],
-    speed:1.4+rnd()});}
- }
- cars=cars.filter(function(car){
-  var dx=car.tx-car.x,dy=car.ty-car.y,d=Math.hypot(dx,dy);
-  if(d<0.05){
-   // Run through: keep the heading, prefer straight, never U-turn
-   // (the old code picked a random neighbour each tile, so cars
-   //  jittered back and forth -- Shoma 2026-12-14 20:47).
-   var cx=Math.floor(car.x),cy=Math.floor(car.y),opts=[];
-   [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(dd){
-    if(car.dx||car.dy){if(dd[0]===-car.dx&&dd[1]===-car.dy)return;}
-    var n=tile(cx+dd[0],cy+dd[1]);
-    if(n&&(n.t==="road"||n.t==="plaza"))opts.push(dd);});
-   if(!opts.length)return false; // dead end: leave, never reverse visibly
-   var straight=null;
-   opts.forEach(function(dd){if(dd[0]===car.dx&&dd[1]===car.dy)straight=dd;});
-   var pick=(straight&&rnd()<0.78)?straight:
-     opts[Math.floor(rnd()*opts.length)];
-   car.dx=pick[0];car.dy=pick[1];
-   car.tx=cx+pick[0]+0.5;car.ty=cy+pick[1]+0.5;
-  }else{car.x+=dx/d*car.speed*dt;car.y+=dy/d*car.speed*dt;}
-  var horiz=car.dx!==0||Math.abs(car.tx-car.x)>Math.abs(car.ty-car.y);
-  boxIso(car.x-(horiz?0.22:0.13),car.y-(horiz?0.13:0.22),
-   horiz?0.44:0.26,horiz?0.26:0.44,9,
-   [shade(car.color,0.75),shade(car.color,1),shade(car.color,1.15)],0.02,
-   elevAt(car.x,car.y)+0.8);
-  return true;
- });
-}
-var trainS=-6;
 function pathPoint(pts,s){
  var acc=0;
  for(var i=0;i<pts.length-1;i++){
@@ -958,24 +1211,442 @@ function pathPoint(pts,s){
 }
 function pathLen(pts){var a=0;for(var i=0;i<pts.length-1;i++)
  a+=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]);return a;}
-function drawTrain(dt){
- trainWait-=dt;
- if(trainWait<=0){trainS+=dt*7;
-  if(trainS>pathLen(JOBAN)+6){trainS=-6;trainWait=6+rnd()*8;}}
- if(trainS<-5)return;
- for(var i=0;i<3;i++){
-  var pt=pathPoint(JOBAN,trainS-i*3.1);if(!pt)continue;
-  var p=proj(pt[0],pt[1],11),q=proj(pt[0]+Math.cos(pt[2]),pt[1]+Math.sin(pt[2]),11);
-  var ang=Math.atan2(q[1]-p[1],q[0]-p[0]);
-  var len=TW()*1.35,wid=(viewMode==="top"?0.42:0.30)*TW();
-  ctx.save();ctx.translate(p[0],p[1]);ctx.rotate(ang);
-  ctx.fillStyle="#d7dee2";ctx.fillRect(-len/2,-wid/2,len,wid);
-  ctx.fillStyle="#1a7a8c";ctx.fillRect(-len/2,wid*0.08,len,wid*0.22);
-  ctx.fillStyle="#24384a";ctx.fillRect(-len/2,-wid*0.34,len,wid*0.26);
-  ctx.strokeStyle="rgba(0,0,0,.4)";ctx.lineWidth=1;
-  ctx.strokeRect(-len/2,-wid/2,len,wid);
-  ctx.restore();
+/* v5.99 (Shoma 2026-12-15 15:01/15:06): cars and the train
+   are not calm traffic around a kaiju. They flee, brake,
+   reverse, get crushed flat, or are blown tumbling through
+   the air and land as smoking wrecks. Visual only. */
+function kaijuThreats(){
+ var out=[];
+ if(typeof gz!=="undefined"&&gz.mode!=="absent"&&gz.mode!=="leave")
+  out.push(gz);
+ if(typeof KAIJU!=="undefined")KAIJU.forEach(function(k){
+  if(k.mode==="walk"||k.mode==="approach")out.push(k);
+ });
+ return out;
+}
+function nearestThreat(x,y,maxD){
+ var best=null,bd=maxD||1e9;
+ kaijuThreats().forEach(function(k){
+  var d=Math.hypot(k.x-x,k.y-y);
+  if(d<bd){bd=d;best=k;}
+ });
+ return best?{k:best,d:bd}:null;
+}
+function vehicleSmoke(x,y,z,scale,burn,seed){
+ var now=performance.now()/1000;
+ for(var i=0;i<5;i++){
+  var ph=(now*0.34+seed+i/5)%1;
+  var p=proj(x+Math.sin(seed*9+i)*0.08+ph*0.22,
+             y+Math.cos(seed*7+i)*0.06,z+8+ph*30*scale);
+  if(viewMode==="top")p[1]-=ph*18*scale*cam.zoom;
+  var r=TW()*scale*(0.055+ph*0.13);
+  gzSmokeBlob(p[0],p[1],r,r*(viewMode==="top"?0.9:0.72),
+   seed*100+i*17,0.34*(1-ph),"38,34,30",0);
  }
+ if(burn>0){
+  var bp=proj(x,y,z+5);
+  if(viewMode==="top")bp[1]-=5*cam.zoom;
+  gzFlameTongues(bp[0],bp[1],TW()*0.16*scale,TW()*0.30*scale,
+   seed*77,Math.min(1,burn/2),7);
+ }
+}
+function carSpawn(){
+ var moving=cars.filter(function(c){return c.state==="drive";}).length;
+ if(moving>=14||cars.length>=24)return;
+ for(var attempt=0;attempt<28;attempt++){
+  var roads=[];
+  tiles.forEach(function(a,i){if(a.t==="road")roads.push(i);});
+  if(!roads.length)return;
+  var ri=roads[Math.floor(rnd()*roads.length)];
+  var x=ri%W+0.5,y=Math.floor(ri/W)+0.5;
+  if(nearestThreat(x,y,7.5))continue;
+  if(gzScorchStrength(Math.floor(x),Math.floor(y))>0.45)continue;
+  var blocked=false;
+  cars.forEach(function(c){
+   if(Math.hypot(c.x-x,c.y-y)<0.85)blocked=true;
+  });
+  if(blocked)continue;
+  var dirs=[[1,0],[-1,0],[0,1],[0,-1]].filter(function(d){
+   var n=tile(Math.floor(x)+d[0],Math.floor(y)+d[1]);
+   return n&&(n.t==="road"||n.t==="plaza");
+  });
+  var dir=dirs.length?dirs[Math.floor(rnd()*dirs.length)]:[0,0];
+  cars.push({x:x,y:y,tx:x+dir[0],ty:y+dir[1],dx:dir[0],dy:dir[1],
+   color:["#c0392b","#2e6fd8","#e8e8e8","#333","#e8a33c"]
+    [Math.floor(rnd()*5)],
+   speed:1.45+rnd()*0.95,state:"drive",z:0,vx:0,vy:0,vz:0,
+   ang:Math.atan2(dir[1],dir[0]),rot:0,vr:0,tilt:0,flip:false,
+   panic:0,fleeX:x,fleeY:y,burn:0,wreckAge:0,wreckKind:"",
+   blastCd:0,turnCd:0,seed:rnd()*100});
+  return;
+ }
+}
+function carChoose(car){
+ var cx=Math.floor(car.x),cy=Math.floor(car.y),opts=[];
+ var threat=nearestThreat(car.x,car.y,8);
+ [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(dd){
+  var reverse=(car.dx||car.dy)&&dd[0]===-car.dx&&dd[1]===-car.dy;
+  if(reverse&&car.panic<=0)return;
+  var nx=cx+dd[0],ny=cy+dd[1],n=tile(nx,ny);
+  if(!n||(n.t!=="road"&&n.t!=="plaza"))return;
+  var score=rnd()*0.22;
+  if(dd[0]===car.dx&&dd[1]===car.dy)score+=car.panic>0?0.08:0.55;
+  if(reverse)score-=0.18;
+  score-=gzScorchStrength(nx,ny)*(car.panic>0?3.2:1.5);
+  cars.forEach(function(o){
+   if(o!==car&&o.state==="wreck"&&
+      Math.floor(o.x)===nx&&Math.floor(o.y)===ny)score-=4;
+  });
+  if(threat){
+   var nd=Math.hypot(nx+0.5-threat.k.x,ny+0.5-threat.k.y);
+   score+=nd*(car.panic>0?1.35:0.28);
+   if(nd<2.2)score-=5;
+  }
+  opts.push({dd:dd,score:score});
+ });
+ if(!opts.length)return false;
+ opts.sort(function(a,b){return b.score-a.score;});
+ var pick=opts[0].dd;
+ car.dx=pick[0];car.dy=pick[1];
+ car.tx=cx+pick[0]+0.5;car.ty=cy+pick[1]+0.5;
+ car.ang=Math.atan2(car.dy,car.dx);
+ return true;
+}
+function vehicleLand(v,isTrain){
+ v.state="wreck";v.wreckKind="blown";v.wreckAge=0;
+ v.z=0;v.vx=0;v.vy=0;v.vz=0;
+ v.flip=rnd()<(isTrain?0.35:0.48);
+ v.tilt=(rnd()-0.5)*(isTrain?0.42:0.55);
+ v.burn=Math.max(v.burn,4+rnd()*6);
+ gzSpawnDust(v.x,v.y,isTrain?13:7,true);
+ gzSpawnDebris(v.x,v.y,isTrain?12:6,isTrain?4.2:3.2,isTrain?38:30);
+ if(typeof gz!=="undefined")
+  gz.shake=Math.min(2.0,gz.shake+(isTrain?0.65:0.38)*
+   gzScreenVol(v.x,v.y));
+ gzPlayBuf(gzAudio.crashBuf,(isTrain?1.0:0.82)*gzScreenVol(v.x,v.y),
+  (isTrain?0.62:0.82)+rnd()*0.14);
+}
+function updateVehicleAir(v,dt,isTrain){
+ v.x+=v.vx*dt;v.y+=v.vy*dt;v.z+=v.vz*dt;
+ v.vz-=78*dt;v.rot+=v.vr*dt;
+ v.vx*=Math.exp(-0.16*dt);v.vy*=Math.exp(-0.16*dt);
+ if(Math.hypot(v.vx,v.vy)>0.2)v.ang=Math.atan2(v.vy,v.vx);
+ if(v.z<=0&&v.vz<0)vehicleLand(v,isTrain);
+}
+function updateCars(dt){
+ if(rnd()<dt*1.7)carSpawn();
+ var threats=kaijuThreats();
+ for(var i=cars.length-1;i>=0;i--){
+  var car=cars[i];
+  car.blastCd=Math.max(0,car.blastCd-dt);
+  car.turnCd=Math.max(0,car.turnCd-dt);
+  car.burn=Math.max(0,car.burn-dt);
+  if(car.state==="air"){
+   updateVehicleAir(car,dt,false);
+   if(car.x<-4||car.x>W+4||car.y<-4||car.y>H+4)cars.splice(i,1);
+   continue;
+  }
+  if(car.state==="wreck"){
+   car.wreckAge+=dt;
+   var clearAfter=threats.length?78:22+(car.seed%19);
+   if(car.wreckAge>clearAfter)cars.splice(i,1);
+   continue;
+  }
+  var threat=nearestThreat(car.x,car.y,7.2);
+  if(threat){
+   car.panic=Math.max(car.panic,threat.d<3.4?3.4:2.2);
+   car.fleeX=threat.k.x;car.fleeY=threat.k.y;
+   var grounded=threat.k.kind!=="ghidorah"&&
+    (threat.k.zOff||0)<=0.12;
+   if(grounded&&threat.d<0.78){
+    vehicleCrush(threat.k.x,threat.k.y,0.92,threat.k.kind);
+    continue;
+   }
+   var toTx=car.tx-car.x,toTy=car.ty-car.y;
+   var tl=Math.hypot(toTx,toTy)||1;
+   var toward=((threat.k.x-car.x)*toTx+
+               (threat.k.y-car.y)*toTy)/(tl*(threat.d||1));
+   if(threat.d<3.5&&toward>0.22&&car.turnCd<=0&&
+      (car.dx||car.dy)){
+    car.dx*=-1;car.dy*=-1;
+    car.tx=Math.floor(car.x+car.dx*0.72)+0.5;
+    car.ty=Math.floor(car.y+car.dy*0.72)+0.5;
+    car.ang=Math.atan2(car.dy,car.dx);
+    car.turnCd=2.4;car.panic=3.6;
+   }
+  }
+  car.panic=Math.max(0,car.panic-dt);
+  var dx=car.tx-car.x,dy=car.ty-car.y,d=Math.hypot(dx,dy);
+  if(d<0.06){
+   car.x=car.tx;car.y=car.ty;
+   if(!carChoose(car)){cars.splice(i,1);continue;}
+  }else{
+   var mult=car.panic>0?2.25:1;
+   if(threat&&threat.d<3)mult=2.65;
+   var step=Math.min(d,car.speed*mult*dt);
+   car.x+=dx/d*step;car.y+=dy/d*step;
+   car.ang=Math.atan2(dy,dx);
+  }
+ }
+}
+function drawCar(car){
+ var baseZ=elevAt(car.x,car.y)+0.8+(car.z||0);
+ var centre=proj(car.x,car.y,baseZ+5);
+ if(viewMode==="top")centre[1]-=(car.z||0)*cam.zoom;
+ ctx.save();
+ if(car.state==="air"){
+  ctx.translate(centre[0],centre[1]);ctx.rotate(car.rot);
+  ctx.scale(1,0.38+0.62*Math.abs(Math.cos(car.rot*1.65)));
+  ctx.translate(-centre[0],-centre[1]);
+ }else if(car.state==="wreck"){
+  ctx.translate(centre[0],centre[1]);ctx.rotate(car.tilt);
+  if(car.flip)ctx.scale(1,-0.72);
+  ctx.translate(-centre[0],-centre[1]);
+ }
+ var wreck=car.state==="wreck";
+ var body=wreck?mixHex(car.color,"#17120f",0.78):car.color;
+ var rot=car.ang*180/Math.PI;
+ var h=wreck&&car.wreckKind==="crushed"?3.1:8.5;
+ boxRot(car.x,car.y,0.47,0.27,rot,h,
+  [shade(body,0.72),shade(body,0.92),shade(body,1.14)],baseZ);
+ var hx=Math.cos(car.ang),hy=Math.sin(car.ang);
+ var cabin=wreck?"#100d0b":"#24384a";
+ boxRot(car.x-hx*0.035,car.y-hy*0.035,0.24,0.225,rot,
+  wreck&&car.wreckKind==="crushed"?4.0:13,
+  [shade(cabin,0.8),cabin,shade(body,1.05)],baseZ);
+ if(car.panic>0&&car.state==="drive"){
+  var bp=proj(car.x-hx*0.25,car.y-hy*0.25,baseZ+6);
+  ctx.fillStyle="rgba(255,42,30,.95)";
+  ctx.fillRect(bp[0]-2,bp[1]-2,4,4);
+ }
+ ctx.restore();
+ if(wreck&&(car.burn>0||car.wreckAge<38))
+  vehicleSmoke(car.x,car.y,elevAt(car.x,car.y)+2,0.85,
+   car.burn,car.seed);
+}
+function drawCars(dt){
+ updateCars(dt||0.016);
+ cars.slice().sort(function(a,b){
+  return depthKey(a.x,a.y)-depthKey(b.x,b.y);
+ }).forEach(drawCar);
+}
+/* ---------- train: same physics, heavier ---------- */
+var trainCars=[],trainS=-6,trainWait=2,trainSpeed=0;
+function trainReset(){
+ trainCars.length=0;
+ for(var i=0;i<3;i++){
+  trainCars.push({x:-99,y:-99,ang:0,state:"drive",z:0,
+   vx:0,vy:0,vz:0,rot:0,vr:0,tilt:0,flip:false,burn:0,
+   wreckAge:0,wreckKind:"",blastCd:0,seed:rnd()*100,index:i});
+ }
+ trainS=-6;trainSpeed=5.2;
+}
+function updateTrain(dt){
+ if(!trainCars.length){
+  trainWait-=dt;
+  if(trainWait<=0)trainReset();
+  return;
+ }
+ var lead=trainCars[0];
+ var leadPt=pathPoint(JOBAN,trainS);
+ var desired=6.2;
+ if(leadPt&&lead.state==="drive"){
+  var threat=nearestThreat(leadPt[0],leadPt[1],7.5);
+  if(threat){
+   var hx=Math.cos(leadPt[2]),hy=Math.sin(leadPt[2]);
+   var ahead=(threat.k.x-leadPt[0])*hx+(threat.k.y-leadPt[1])*hy;
+   if(ahead>0&&threat.d<5.2)desired=threat.d<2.7?-2.1:0.7;
+   else if(threat.d<7.5)desired=9.4;
+  }
+ }
+ trainCars.forEach(function(tc){
+  if(tc.state!=="drive"&&tc.x>-90){
+   var aheadPt=pathPoint(JOBAN,trainS+1.4);
+   if(aheadPt&&Math.hypot(tc.x-aheadPt[0],tc.y-aheadPt[1])<2.4)
+    desired=Math.min(desired,0);
+  }
+ });
+ var accel=desired<trainSpeed?6.5:3.2;
+ trainSpeed+=Math.max(-accel*dt,Math.min(accel*dt,desired-trainSpeed));
+ trainS+=trainSpeed*dt;
+ var threats=kaijuThreats();
+ for(var i=trainCars.length-1;i>=0;i--){
+  var tc=trainCars[i];
+  tc.blastCd=Math.max(0,tc.blastCd-dt);
+  tc.burn=Math.max(0,tc.burn-dt);
+  if(tc.state==="air"){updateVehicleAir(tc,dt,true);continue;}
+  if(tc.state==="wreck"){
+   tc.wreckAge+=dt;
+   if(tc.wreckAge>(threats.length?85:30+(tc.seed%20)))
+    trainCars.splice(i,1);
+   continue;
+  }
+  var pt=pathPoint(JOBAN,trainS-tc.index*3.05);
+  if(!pt){tc.x=-99;tc.y=-99;continue;}
+  tc.x=pt[0];tc.y=pt[1];tc.ang=pt[2];
+  var threat2=nearestThreat(tc.x,tc.y,1.05);
+  if(threat2&&threat2.k.kind!=="ghidorah"&&
+     (threat2.k.zOff||0)<=0.12){
+   vehicleCrush(threat2.k.x,threat2.k.y,1.18,threat2.k.kind);
+   continue;
+  }
+  for(var j=0;j<trainCars.length;j++){
+   var o=trainCars[j];
+   if(o!==tc&&o.state==="wreck"&&o.x>-90&&
+      Math.hypot(o.x-tc.x,o.y-tc.y)<1.25&&Math.abs(trainSpeed)>2.4){
+    tc.state="wreck";tc.wreckKind="derailed";tc.wreckAge=0;
+    tc.tilt=(rnd()-0.5)*0.5;tc.burn=5+rnd()*5;
+    gzSpawnDust(tc.x,tc.y,12,true);
+    gzSpawnDebris(tc.x,tc.y,10,4,36);
+    gzPlayBuf(gzAudio.crashBuf,gzScreenVol(tc.x,tc.y),0.64);
+    trainSpeed=0;
+    break;
+   }
+  }
+ }
+ if(trainS>pathLen(JOBAN)+9||trainS<-11){
+  trainCars.length=0;trainWait=7+rnd()*8;trainS=-6;trainSpeed=0;
+ }
+}
+function drawTrainCar(tc){
+ if(tc.x<-90)return;
+ var baseZ=elevAt(tc.x,tc.y)+1+(tc.z||0);
+ var centre=proj(tc.x,tc.y,baseZ+8);
+ if(viewMode==="top")centre[1]-=(tc.z||0)*cam.zoom;
+ ctx.save();
+ if(tc.state==="air"){
+  ctx.translate(centre[0],centre[1]);ctx.rotate(tc.rot);
+  ctx.scale(1,0.42+0.58*Math.abs(Math.cos(tc.rot*1.5)));
+  ctx.translate(-centre[0],-centre[1]);
+ }else if(tc.state==="wreck"){
+  ctx.translate(centre[0],centre[1]);ctx.rotate(tc.tilt);
+  if(tc.flip)ctx.scale(1,-0.74);
+  ctx.translate(-centre[0],-centre[1]);
+ }
+ var wreck=tc.state==="wreck";
+ var body=wreck?"#2b2521":"#d7dee2";
+ var rot=tc.ang*180/Math.PI;
+ var h=wreck&&tc.wreckKind==="crushed"?6:16;
+ boxRot(tc.x,tc.y,1.58,0.42,rot,h,
+  [shade(body,0.78),shade(body,0.94),shade(body,1.08)],baseZ);
+ var hx=Math.cos(tc.ang),hy=Math.sin(tc.ang);
+ var px=-hy,py=hx;
+ function line(off,dz,color,w){
+  var a=proj(tc.x-hx*0.72+px*off,tc.y-hy*0.72+py*off,baseZ+dz);
+  var b=proj(tc.x+hx*0.72+px*off,tc.y+hy*0.72+py*off,baseZ+dz);
+  ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,w*cam.zoom);
+  ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+ }
+ line(0.215,h*0.72,wreck?"#120f0d":"#24384a",3.2);
+ line(0.215,h*0.38,wreck?"#1c1713":"#1a7a8c",3.6);
+ if(viewMode==="top"){
+  line(0,h+0.4,wreck?"#17120f":"#8fa4ae",2.2);
+ }
+ ctx.restore();
+ if(wreck&&(tc.burn>0||tc.wreckAge<45))
+  vehicleSmoke(tc.x,tc.y,elevAt(tc.x,tc.y)+3,1.45,tc.burn,tc.seed);
+}
+function drawTrain(dt){
+ updateTrain(dt||0.016);
+ trainCars.slice().sort(function(a,b){
+  return depthKey(a.x,a.y)-depthKey(b.x,b.y);
+ }).forEach(drawTrainCar);
+}
+function vehiclePanic(x,y,radius){
+ cars.forEach(function(car){
+  if(car.state!=="drive")return;
+  if(Math.hypot(car.x-x,car.y-y)<radius){
+   car.panic=Math.max(car.panic,3.2);
+   car.fleeX=x;car.fleeY=y;
+  }
+ });
+}
+function vehicleLaunch(v,x,y,power,big,isTrain){
+ var dx=v.x-x,dy=v.y-y,d=Math.hypot(dx,dy)||0.3;
+ var tx=-dy/d,ty=dx/d,tang=(rnd()-0.5)*1.5;
+ var sp=(2.1+power*1.18+rnd()*1.1)*(isTrain?0.70:1);
+ v.state="air";v.wreckAge=0;v.flip=false;
+ v.vx=(dx/d+tang*tx)*sp;
+ v.vy=(dy/d+tang*ty)*sp;
+ v.vz=(34+power*9+rnd()*17)*(isTrain?0.76:1);
+ v.z=Math.max(v.z||0,1.5);
+ v.rot=rnd()*6.28;v.vr=(rnd()-0.5)*(isTrain?5.5:9);
+ v.ang=Math.atan2(v.vy,v.vx);
+ v.burn=Math.max(v.burn,big?6+rnd()*6:3.5+rnd()*4);
+ v.blastCd=1.45;
+ gzSpawnDust(v.x,v.y,isTrain?9:5,true);
+ gzSpawnDebris(v.x,v.y,isTrain?8:4,3.6,34);
+}
+function vehicleBlast(x,y,radius,power,big){
+ cars.forEach(function(car){
+  var d=Math.hypot(car.x-x,car.y-y);
+  if(d<radius+0.48){
+   if(car.blastCd>0&&!big)return;
+   if(car.state==="wreck"&&!big)return;
+   vehicleLaunch(car,x,y,power,big,false);
+  }else if(d<radius+3.4&&car.state==="drive"){
+   car.panic=Math.max(car.panic,3.6);car.fleeX=x;car.fleeY=y;
+  }
+ });
+ trainCars.forEach(function(tc){
+  if(tc.x<-90)return;
+  var d=Math.hypot(tc.x-x,tc.y-y);
+  if(d<radius+0.72){
+   if(tc.blastCd>0&&!big)return;
+   if(tc.state==="wreck"&&!big)return;
+   vehicleLaunch(tc,x,y,power,big,true);
+   trainSpeed*=0.35;
+  }
+ });
+}
+function vehicleCrush(x,y,radius,kind){
+ var hit=false;
+ cars.forEach(function(car){
+  if(car.state==="wreck")return;
+  if(Math.hypot(car.x-x,car.y-y)>radius)return;
+  car.state="wreck";car.wreckKind="crushed";car.wreckAge=0;
+  car.z=0;car.vx=0;car.vy=0;car.vz=0;car.flip=false;
+  car.tilt=(rnd()-0.5)*0.34;car.burn=Math.max(car.burn,3+rnd()*4);
+  gzSpawnDust(car.x,car.y,7,true);
+  gzSpawnDebris(car.x,car.y,6,3,28);
+  hit=true;
+ });
+ trainCars.forEach(function(tc){
+  if(tc.x<-90||tc.state==="wreck")return;
+  if(Math.hypot(tc.x-x,tc.y-y)>radius+0.42)return;
+  tc.state="wreck";tc.wreckKind="crushed";tc.wreckAge=0;
+  tc.z=0;tc.vx=0;tc.vy=0;tc.vz=0;tc.flip=false;
+  tc.tilt=(rnd()-0.5)*0.46;tc.burn=Math.max(tc.burn,5+rnd()*5);
+  gzSpawnDust(tc.x,tc.y,13,true);
+  gzSpawnDebris(tc.x,tc.y,11,4,38);
+  trainSpeed=0;hit=true;
+ });
+ if(hit){
+  if(typeof gz!=="undefined")
+   gz.shake=Math.min(2.1,gz.shake+0.55*gzScreenVol(x,y));
+  gzPlayBuf(gzAudio.crashBuf,0.95*gzScreenVol(x,y),
+   0.72+rnd()*0.16);
+ }
+ vehiclePanic(x,y,radius+3.0);
+}
+function vehicleShock(x,y,radius,power,kind){
+ cars.forEach(function(car){
+  var d=Math.hypot(car.x-x,car.y-y);
+  if(d<radius*0.66&&car.state!=="wreck"&&car.blastCd<=0)
+   vehicleLaunch(car,x,y,power,false,false);
+  else if(d<radius+2.6&&car.state==="drive"){
+   car.panic=Math.max(car.panic,3.4);car.fleeX=x;car.fleeY=y;
+  }
+ });
+ trainCars.forEach(function(tc){
+  if(tc.x<-90)return;
+  var d=Math.hypot(tc.x-x,tc.y-y);
+  if(d<radius*0.58&&tc.state!=="wreck"&&tc.blastCd<=0){
+   vehicleLaunch(tc,x,y,power,false,true);trainSpeed*=0.3;
+  }else if(d<radius+1.8&&tc.state==="drive"){
+   trainSpeed*=0.45;
+  }
+ });
 }
 /* v5.47 (Shoma 2026-12-15 01:03): Godzilla rebuilt in 3D.
    The v5.41 flat sprite that slid across town is abolished.
@@ -994,7 +1665,8 @@ function drawTrain(dt){
 var gz={kind:"godzilla",name:"ゴジラ",foe:null,anger:0,hp:100,hpMax:100,
  x:-6,y:34.5,wi:0,phase:0,hx:1,hy:0,stepSide:-1,lastStep:0,
  mode:"absent",nextIn:10,roared:false,themeOn:false,bgmStopped:false,
- shake:0,roll:0,themeIn:-1,themeRetry:0,roaredLeave:false,
+ shake:0,roll:0,roarIn:-1,roarPending:false,themeStarted:false,
+ themeRetry:0,roaredLeave:false,
  actT:9,act:"none",actPhase:0,actDur:0,beamTx:0,beamTy:0,charge:0,tailSweep:0,
  compress:0,snapped:false,hidden:false};
 var GZ_WAY=[[20.5,33.5],[24.5,31.5],[28.5,28.5],[31.5,26.5],
@@ -1020,7 +1692,7 @@ function kaijuRoute(){
  }
  return {x:ex,y:ey,way:way,hx:dx/d,hy:dy/d};
 }
-var gzHit={},gzDebris=[],gzDust=[],gzPrints=[],gzFire=[];
+var gzHit={},gzScorch={},gzRubble={},gzDebris=[],gzDust=[],gzPrints=[],gzFire=[];
 /* v5.93: inhale sound. Real sample, not synthesised:
    "100 CC0 SFX #2" by rubberduck (CC0 1.0,
    opengameart.org/content/100-cc0-sfx-2), air whoosh
@@ -1035,10 +1707,15 @@ var gzAudio={ctx:null,roar:null,theme:null,roarGain:null,themeGain:null,
 function gzLoadAudio(){
  if(gzAudio.loaded||gzAudio.loading)return;
  gzAudio.loading=true;
- function get(name,key){
-  var cached=null;
-  try{cached=localStorage.getItem(key);}catch(e){}
-  if(cached)return Promise.resolve(cached);
+ /* v5.99 (Shoma 15:03): Godzilla-1.0 Godzilla Suite I
+    (arranged by Naoki Sato; original Godzilla theme by
+    Akira Ifukube). Free route, rights-ambiguous: the
+    audio lives only in the non-public Drive relay file,
+    never in the public repository. The old theme cached
+    in localStorage is deleted so it cannot persist, and
+    the 1.7MB Suite is cached as binary in Cache Storage. */
+ try{localStorage.removeItem("damplow.gzThemeB64");}catch(e){}
+ function relayB64(name){
   if(typeof relayCall!=="function"||!relayReady())
    return Promise.reject(new Error("relay"));
   return relayCall("get",name).then(function(got){
@@ -1046,14 +1723,21 @@ function gzLoadAudio(){
    var q1=m>=0?c.indexOf('"',c.indexOf(":",m)+1):-1;
    var q2=q1>=0?c.indexOf('"',q1+1):-1;
    var b64=(q1>=0&&q2>q1)?c.slice(q1+1,q2):null;
+   if(!b64){try{b64=JSON.parse(c).b64;}catch(e){}}
    if(!b64)throw new Error("empty");
+   return b64;
+  });
+ }
+ function get(name,key){
+  var cached=null;
+  try{cached=localStorage.getItem(key);}catch(e){}
+  if(cached)return Promise.resolve(cached);
+  return relayB64(name).then(function(b64){
    setTimeout(function(){try{localStorage.setItem(key,b64);}catch(e){}},800);
    return b64;
   });
  }
- function toUrl(b64){
-  /* v5.86: chunked decode; the data:-URL fetch held the
-     base64 string, the URL copy and the blob at once */
+ function b64ToBlob(b64){
   return new Promise(function(resolve,reject){
    var parts=[],i=0,SLICE=1048576;
    (function step(){
@@ -1064,40 +1748,74 @@ function gzLoadAudio(){
      for(var k=0;k<bin.length;k++)bytes[k]=bin.charCodeAt(k);
      parts.push(bytes);i=end;
      if(i<b64.length){setTimeout(step,0);return;}
-     resolve(URL.createObjectURL(new Blob(parts,{type:"audio/mpeg"})));
+     resolve(new Blob(parts,{type:"audio/mpeg"}));
     }catch(e){reject(e);}
    })();
   });
  }
- /* v5.84: fetch/decode one sound at a time and free each
-    base64 as soon as it is used -- five parallel relay
-    downloads + data-URL copies + parallel decodes spiked
-    memory exactly when Godzilla appeared */
- var seq=[["damplow-godzilla-roar.json","damplow.gzRoarB64","roar"],
-          ["damplow-godzilla-theme.json","damplow.gzThemeB64","theme"],
-          ["damplow-godzilla-step.json","damplow.gzStepB64","stepB64"],
-          ["damplow-godzilla-crash.json","damplow.gzCrashB64","crashB64"],
-          ["damplow-godzilla-beam.json","damplow.gzBeamB64","beamB64"]];
- seq.reduce(function(chain,item){
-  return chain.then(function(){
-   return get(item[0],item[1]).then(function(b64){
-    if(item[2]==="roar"||item[2]==="theme"){
-     return toUrl(b64).then(function(url){
-      var el=new Audio(url);el.preload="metadata";
-      if(item[2]==="theme")el.loop=true;
-      gzAudio[item[2]]=el;
-     });
-    }
-    gzAudio[item[2]]=b64;
-   }).catch(function(){});
-  });
+ var THEME_CACHE="damplow-godzilla-v599";
+ var THEME_URL="https://damplow.local/godzilla-suite-i-v599.mp3";
+ function fetchTheme(){
+  function fromRelay(){
+   return relayB64("damplow-godzilla-theme.json")
+    .then(b64ToBlob).then(function(blob){
+     if(window.caches){
+      caches.open(THEME_CACHE).then(function(c){
+       return c.put(THEME_URL,new Response(blob,
+        {headers:{"Content-Type":"audio/mpeg"}}));
+      }).catch(function(){});
+     }
+     return blob;
+    });
+  }
+  if(!window.caches)return fromRelay();
+  return caches.open(THEME_CACHE).then(function(c){
+   return c.match(THEME_URL);
+  }).then(function(hit){
+   return hit?hit.blob():fromRelay();
+  }).catch(fromRelay);
+ }
+ function makeEl(blobOrUrl,loop){
+  var url=typeof blobOrUrl==="string"?blobOrUrl:
+   URL.createObjectURL(blobOrUrl);
+  var el=new Audio(url);el.preload="metadata";el.loop=!!loop;
+  return el;
+ }
+ var seq=[
+  function(){
+   return get("damplow-godzilla-roar.json","damplow.gzRoarB64")
+    .then(b64ToBlob).then(function(blob){
+     gzAudio.roar=makeEl(blob,false);
+    });
+  },
+  function(){
+   return fetchTheme().then(function(blob){
+    gzAudio.theme=makeEl(blob,true);
+   });
+  },
+  function(){
+   return get("damplow-godzilla-step.json","damplow.gzStepB64")
+    .then(function(b64){gzAudio.stepB64=b64;});
+  },
+  function(){
+   return get("damplow-godzilla-crash.json","damplow.gzCrashB64")
+    .then(function(b64){gzAudio.crashB64=b64;});
+  },
+  function(){
+   return get("damplow-godzilla-beam.json","damplow.gzBeamB64")
+    .then(function(b64){gzAudio.beamB64=b64;});
+  }];
+ seq.reduce(function(chain,fn){
+  return chain.then(function(){return fn().catch(function(){});});
  },Promise.resolve()).then(function(){
   gzAudio.loaded=!!(gzAudio.roar&&gzAudio.theme);
   gzAudio.loading=false;
   gzDecodeBufs();
-  if(document.hidden){}
-  else if(gz.mode!=="absent"&&!gz.roared)gzRoarOnce();
-  else if(gz.themeOn)gzThemeStart();
+  if(document.hidden)return;
+  if(gz.roarPending&&gz.mode!=="absent"&&gz.mode!=="leave")
+   gzRoarOnce();
+  else if(gz.themeOn&&gz.mode!=="absent"&&gz.mode!=="leave")
+   gzThemeStart(!gz.roared&&gz.roarIn<0);
  }).catch(function(){gzAudio.loading=false;});
 }
 function gzDecodeBufs(){
@@ -1171,22 +1889,31 @@ function gzBgmStop(on){
  if(window.HVBGM&&HVBGM.duckForGodzilla)HVBGM.duckForGodzilla(on);
 }
 function gzRoarOnce(leave){
- /* Shoma 01:02/01:14/07:45/07:51: roar when he appears, and
-    once more before he leaves. The first cuts the BGM hard,
-    then silence, then his theme. No repeated roaring. */
+ /* v5.99 (Shoma 15:05): no roar before the music. The
+    Suite starts the moment he appears and the roar lands
+    about 7 seconds into it, over the music. The leave
+    roar remains. */
  if(leave?gz.roaredLeave:gz.roared)return;
  gzBgmStop(true);
- if(document.hidden){/* mark done so it never fires late off-screen;
-    theme countdown still runs on return via gzUpdate */
-  if(leave)gz.roaredLeave=true;else{gz.roared=true;gz.themeIn=6.4;}
-  return;}
- if(!gzAudio.roar){gzLoadAudio();return;}
- if(leave)gz.roaredLeave=true;else gz.roared=true;
+ if(document.hidden)return; /* countdown pauses off-screen */
+ if(!gzAudio.roar){
+  if(!leave)gz.roarPending=true;
+  gzLoadAudio();return;
+ }
+ if(leave)gz.roaredLeave=true;
+ else{gz.roared=true;gz.roarIn=-1;gz.roarPending=false;}
  gzEnsureCtx();
  try{gzAudio.roar.currentTime=0;}catch(e){}
  gzSetVol(gzAudio.roar,gzAudio.roarGain,1.0);
  var pr=gzAudio.roar.play();if(pr&&pr.catch)pr.catch(function(){});
- if(!leave)gz.themeIn=6.4; /* roar 5.6s: silence, then theme */
+}
+function gzAppearanceAudio(){
+ gzBgmStop(true);
+ gz.themeOn=true;gz.themeStarted=false;
+ gz.roared=false;gz.roarIn=-1;gz.roarPending=false;
+ if(!gzAudio.theme){gzLoadAudio();return;}
+ try{gzAudio.theme.pause();gzAudio.theme.currentTime=0;}catch(e){}
+ gzThemeStart(true);
 }
 function gzBeamSilence(){
  /* v5.93: after the snap-back the light is gone and the
@@ -1194,18 +1921,28 @@ function gzBeamSilence(){
  return gz.act==="beam"&&gz.actPhase>=GZ_BEAM.hold&&
         gz.actPhase<GZ_BEAM.fire;
 }
-function gzThemeStart(){
- if(document.hidden)return; /* v5.64 */
- if(gzBeamSilence())return; /* never break the silence */
+function gzThemeStart(instant){
+ if(document.hidden)return;
+ if(gzBeamSilence())return;
  if(!gz.themeOn||!gzAudio.theme)return;
  gzEnsureCtx();
  gzAudio.theme.loop=true;
  if(gzAudio.theme.paused){
-  gzSetVol(gzAudio.theme,gzAudio.themeGain,0);
+  gzSetVol(gzAudio.theme,gzAudio.themeGain,instant?0.55:0);
   var pr=gzAudio.theme.play();
-  if(pr&&pr.catch)pr.catch(function(){gz.themeRetry=1;});
+  if(pr&&pr.then)pr.then(function(){
+   gz.themeStarted=true;
+   if(!gz.roared&&gz.roarIn<0&&gz.mode!=="leave")gz.roarIn=7;
+  }).catch(function(){gz.themeRetry=1;});
+  else{
+   gz.themeStarted=true;
+   if(!gz.roared&&gz.roarIn<0&&gz.mode!=="leave")gz.roarIn=7;
+  }
+ }else{
+  gz.themeStarted=true;
+  if(!gz.roared&&gz.roarIn<0&&gz.mode!=="leave")gz.roarIn=7;
  }
- gzAudio.themeFade={to:gzBeamSilence()?0:0.55,t:0,keep:true};
+ gzAudio.themeFade={to:0.55,t:0,keep:true};
 }
 function gzTheme(on){
  if(on===gz.themeOn&&on&&gzAudio.theme&&!gzAudio.theme.paused)return;
@@ -1218,12 +1955,19 @@ function gzTheme(on){
   gzAudio.themeFade={to:0,t:0};
  }
 }
-function gzStopAudio(){
- /* Leftover check: leaving/closing leaves no sound behind,
-    and the BGM comes back. */
- if(gzAudio.roar){gzAudio.roar.pause();try{gzAudio.roar.currentTime=0;}catch(e){}}
- if(gzAudio.theme){gzAudio.theme.pause();try{gzAudio.theme.currentTime=0;}catch(e){}}
- gzAudio.themeFade=null;gz.themeOn=false;gz.themeIn=-1;gz.themeRetry=0;
+function gzStopAudio(keepState){
+ /* Closing the city pauses the Suite and the roar
+    countdown where they are; reopening resumes them.
+    A full stop (he has left) resets everything. */
+ if(gzAudio.roar){gzAudio.roar.pause();
+  if(!keepState){try{gzAudio.roar.currentTime=0;}catch(e){}}}
+ if(gzAudio.theme){gzAudio.theme.pause();
+  if(!keepState){try{gzAudio.theme.currentTime=0;}catch(e){}}}
+ gzAudio.themeFade=null;gz.themeRetry=0;
+ if(!keepState){
+  gz.themeOn=false;gz.themeStarted=false;
+  gz.roarIn=-1;gz.roarPending=false;
+ }
  gzBgmStop(false);
 }
 /* v5.64 (Shoma 08:51): leaving the app must silence Godzilla
@@ -1245,8 +1989,8 @@ function gzResumeAudio(){
  gz.hidden=false;
  if(gz.mode==="absent"||gz.mode==="leave")return;
  if(gz.themeOn&&gzAudio.theme)gzThemeStart();
- /* if the roar was cut by leaving, themeIn continues in
-    gzUpdate and the theme follows; no second roar. */
+ /* music and the +7s roar countdown resume where they
+    paused; no roar fires off-screen. */
 }
 document.addEventListener("visibilitychange",function(){
  if(document.hidden)gzSuspendAudio();else gzResumeAudio();
@@ -1262,28 +2006,17 @@ function gzScreenVol(x,y){
  return Math.max(0.12,1-d/420);
 }
 function gzSpawnDebris(x,y,n,spread,up){
- var cols=["#8a8d90","#6a6255","#a89880","#5a4f42","#c8b8a0","#7a3a2e"];
- for(var i=0;i<n;i++){
-  gzDebris.push({x:x+(rnd()-0.5)*0.7,y:y+(rnd()-0.5)*0.7,
-   z:elevAt(x,y)+8+rnd()*30,
-   vx:(rnd()-0.5)*spread+gz.hx*1.6,vy:(rnd()-0.5)*spread+gz.hy*1.6,
-   vz:up*(0.4+rnd()*0.9),rot:rnd()*6.28,vr:(rnd()-0.5)*9,
-   s:0.10+rnd()*0.20,c:cols[Math.floor(rnd()*cols.length)],life:0});
- }
- if(gzDebris.length>120)gzDebris.splice(0,gzDebris.length-120);
+ /* v5.99 (Shoma 2026-12-15 15:13): the particle-like
+    grains looked buggy in his photo, so debris/dust
+    particles are removed for now. Smoke, flame tongues,
+    scorch and wrecks carry the destruction instead. */
 }
-function gzSpawnDust(x,y,n,big){
- for(var i=0;i<n;i++){
-  gzDust.push({x:x+(rnd()-0.5)*0.9,y:y+(rnd()-0.5)*0.9,
-   z:elevAt(x,y)+4+rnd()*10,vx:(rnd()-0.5)*0.7,vy:(rnd()-0.5)*0.7,
-   vz:6+rnd()*9,r:(big?0.35:0.2)+rnd()*0.3,life:0,
-   max:1.6+rnd()*1.4});
- }
- if(gzDust.length>80)gzDust.splice(0,gzDust.length-80);
-}
+function gzSpawnDust(x,y,n,big){}
 function gzSmash(){
  if(gz.x<-1||gz.x>W+1||gz.y<-1||gz.y>H+1)return;
  kaijuBodyBump(gz,1.9);
+ vehicleCrush(gz.x,gz.y,1.25,"godzilla");
+ gzCrushAt(gz.x,gz.y,1.35);
  var cx=Math.round(gz.x),cy=Math.round(gz.y);
  for(var y=cy-2;y<=cy+2;y++)for(var x=cx-2;x<=cx+2;x++){
   var a=tile(x,y);if(!a||!a.b)continue;
@@ -1335,10 +2068,31 @@ function gzPhysics(dt){
  Object.keys(gzHit).forEach(function(key){
   var hit=gzHit[key];hit.t+=dt;
   /* After he leaves, the town stands back up (regrow). */
-  if(gz.mode==="absent"&&hit.t>2.2){
+  if(gz.mode==="absent"&&hit.t>2.2&&
+     !(typeof KAIJU!=="undefined"&&KAIJU.some(function(k){
+       return k.mode==="walk"||k.mode==="approach";}))){
    var xy=key.split(","),a=tile(+xy[0],+xy[1]);
    if(a&&a.b)a.b.grow=Math.min(a.b.grow,0.15);
    delete gzHit[key];
+  }
+ });
+ /* v5.99: burnt ground stays while any kaiju is here;
+    after they are gone it fades as the town recovers. */
+ var _anyKaiju=(gz.mode==="walk"||gz.mode==="approach")||
+  (typeof KAIJU!=="undefined"&&KAIJU.some(function(k){
+   return k.mode==="walk"||k.mode==="approach";}));
+ Object.keys(gzScorch).forEach(function(key){
+  var sc=gzScorch[key];sc.age+=dt;
+  if(!_anyKaiju&&sc.age>6){
+   sc.s-=dt/28;
+   if(sc.s<=0.02)delete gzScorch[key];
+  }
+ });
+ Object.keys(gzRubble).forEach(function(key){
+  var rb=gzRubble[key];rb.age+=dt;
+  if(!_anyKaiju&&rb.age>6){
+   rb.s-=dt/34;
+   if(rb.s<=0.02)delete gzRubble[key];
   }
  });
  /* v5.90: seismic linger -- the ground keeps trembling
@@ -1362,6 +2116,8 @@ function gzFootPlant(){
  gzSpawnDebris(fx,fy,3,1.4,12);
  gzPrints.push({x:fx,y:fy,ang:Math.atan2(gz.hy,gz.hx),life:0});
  if(gzPrints.length>60)gzPrints.shift();
+ vehicleCrush(fx,fy,0.82,"godzilla");
+ gzCrushAt(fx,fy,0.98);
 }
 
 /* v5.58 (Shoma 07:51-07:52): atomic breath the Godzilla
@@ -1374,6 +2130,9 @@ function gzFootPlant(){
    never synthesised. */
 function gzBlastAt(x,y,radius,power,big,attacker,dmg){
  kaijuBlastHits(attacker,x,y,radius,dmg||0);
+ gzScorchAdd(x,y,radius,power,big);
+ gzTrampleAdd(x,y,radius,big?0.92:0.55);
+ vehicleBlast(x,y,radius,power,big);
  var cx=Math.round(x),cy=Math.round(y);
  for(var yy=cy-3;yy<=cy+3;yy++)for(var xx=cx-3;xx<=cx+3;xx++){
   var a=tile(xx,yy);if(!a||!a.b)continue;
@@ -1635,6 +2394,8 @@ function gzActUpdate(dt){
    /* tail arc behind him flattens what it passes through */
    var bx=gz.x-gz.hx*2.3+(-gz.hy)*gz.tailSweep*0.8,
        by=gz.y-gz.hy*2.3+(gz.hx)*gz.tailSweep*0.8;
+   vehicleShock(bx,by,2.2,2.0,"godzilla");
+   gzCrushAt(bx,by,1.5);
    var cx=Math.round(bx),cy=Math.round(by);
    for(var yy=cy-2;yy<=cy+2;yy++)for(var xx=cx-2;xx<=cx+2;xx++){
     var a=tile(xx,yy);if(!a||!a.b)continue;
@@ -1699,74 +2460,150 @@ function gzDrawFlash(){
   lctx.fillRect(0,0,viewW,viewH);
  }
 }
+/* v5.99 (Shoma 2026-12-15 15:07): explosion and mushroom
+   cloud rebuilt from grain, smoke and dust. No filled or
+   stroked ellipse, no disc, no radial-gradient ball: every
+   puff is an irregular seeded blob with ash/cinder grain,
+   flame is tongues, the shockwave is a broken ring of
+   dust clumps. */
+function gzNoise(seed){
+ var n=Math.sin(seed*127.1+311.7)*43758.5453;
+ return n-Math.floor(n);
+}
+function gzSmokePath(cx,cy,rx,ry,seed){
+ var n=13,pts=[];
+ for(var i=0;i<n;i++){
+  var a=i/n*Math.PI*2;
+  var w=0.68+0.58*gzNoise(seed+i*3.17);
+  var squash=1+0.16*Math.sin(a*2+seed);
+  pts.push([cx+Math.cos(a)*rx*w,
+            cy+Math.sin(a)*ry*w*squash]);
+ }
+ ctx.beginPath();
+ var mx=(pts[n-1][0]+pts[0][0])/2,my=(pts[n-1][1]+pts[0][1])/2;
+ ctx.moveTo(mx,my);
+ for(var j=0;j<n;j++){
+  var q=pts[j],r=pts[(j+1)%n];
+  ctx.quadraticCurveTo(q[0],q[1],(q[0]+r[0])/2,(q[1]+r[1])/2);
+ }
+ ctx.closePath();
+}
+function gzSmokeBlob(cx,cy,rx,ry,seed,alpha,rgb,grain){
+ if(rx<0.6||alpha<=0.003)return;
+ grain=grain==null?0.7:grain;
+ ctx.fillStyle="rgba("+rgb+","+alpha.toFixed(3)+")";
+ gzSmokePath(cx,cy,rx,ry,seed);ctx.fill();
+ ctx.fillStyle="rgba("+rgb+","+(alpha*0.55).toFixed(3)+")";
+ gzSmokePath(cx-rx*0.22,cy-ry*0.18,rx*0.68,ry*0.66,seed+41.3);
+ ctx.fill();
+ /* v5.99 (Shoma 15:13): grain particles removed for now */
+}
+function gzFlameTongues(cx,cy,rx,ry,seed,alpha,count){
+ if(alpha<=0.01)return;
+ count=count||9;
+ for(var i=0;i<count;i++){
+  var a=(i/count)*6.283+gzNoise(seed+i*2.9)*0.45;
+  var bx=cx+Math.cos(a)*rx*0.55,by=cy+Math.sin(a)*ry*0.45;
+  var len=ry*(0.75+0.85*gzNoise(seed+i*6.13));
+  var tx=bx+Math.cos(a)*rx*0.55,ty=by-len;
+  var px=-Math.sin(a),py=Math.cos(a)*0.35;
+  var w=rx*(0.16+0.13*gzNoise(seed+i*4.71));
+  var cols=["255,214,112","255,146,38","226,74,24"];
+  ctx.fillStyle="rgba("+cols[i%3]+","+(alpha*0.88).toFixed(3)+")";
+  ctx.beginPath();
+  ctx.moveTo(bx+px*w,by+py*w);
+  ctx.quadraticCurveTo(bx+px*w*0.25,by-len*0.58,tx,ty);
+  ctx.quadraticCurveTo(bx-px*w*0.25,by-len*0.52,bx-px*w,by-py*w);
+  ctx.quadraticCurveTo(bx,by+ry*0.18,bx+px*w,by+py*w);
+  ctx.fill();
+ }
+}
 function gzDrawFire(){
- /* painter order: disc/ring, stem, flames, fireball,
-    then the cap over everything. Flash is separate. */
  var order={disc:0,stem2:1,stem:1,flame:2,ball:3,cap2:4,cap:4,ring:0};
- /* while the beam fires, its blue sheath lights the
-    smoke of the mushroom column from inside (v5.93) */
  var smokeBlue=(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.fire&&
    gz.actPhase<=GZ_BEAM.end)?0.45:0;
- function smokeCol(r,g,b,a){
-  return "rgba("+Math.round(r+(90-r)*smokeBlue)+","+
-   Math.round(g+(170-g)*smokeBlue)+","+
-   Math.round(b+(255-b)*smokeBlue)+","+a.toFixed(3)+")";
+ function rgbOf(age,stops){
+  var a=stops[0],b=stops[stops.length-1];
+  for(var i=0;i<stops.length-1;i++){
+   if(age>=stops[i][0]&&age<=stops[i+1][0]){a=stops[i];b=stops[i+1];break;}
+  }
+  var k=b[0]>a[0]?Math.max(0,Math.min(1,(age-a[0])/(b[0]-a[0]))):0;
+  var r=a[1][0]+(b[1][0]-a[1][0])*k;
+  var g=a[1][1]+(b[1][1]-a[1][1])*k;
+  var bl=a[1][2]+(b[1][2]-a[1][2])*k;
+  r+=(90-r)*smokeBlue;g+=(170-g)*smokeBlue;bl+=(255-bl)*smokeBlue;
+  return Math.round(r)+","+Math.round(g)+","+Math.round(bl);
  }
- gzFire.sort(function(a,b){
-  return (order[a.kind]||2)-(order[b.kind]||2)||a.z-b.z;
+ gzFire.slice().sort(function(a,b){
+  return (order[a.kind]||2)-(order[b.kind]||2)||(a.z||0)-(b.z||0);
  }).forEach(function(p){
   if(p.life<0||p.kind==="flash")return;
+  var seed=(p.seed==null?((p.x||p.ox||0)*12.3+(p.y||p.oy||0)*7.7)
+                        :p.seed*997.3);
   if(p.kind==="disc"){
-   /* thin disc of cloud around the fireball, pushed out
-      by the shockwave into a ring */
    var dage=p.life;
    var dr=(0.35+2.65*(1-Math.exp(-dage*1.9)))*TW();
    var ds=gzFirePoint(p.x,p.y,p.z+18+10*smooth01(dage/2));
-   var dry=dr*(viewMode==="top"?0.92:0.42);
-   var dAlpha=Math.max(0,1-dage/1.6);
-   if(dAlpha>0){
-    ctx.fillStyle="rgba(246,238,222,"+(0.34*dAlpha).toFixed(3)+")";
-    ctx.beginPath();ctx.ellipse(ds[0],ds[1],dr,dry,0,0,7);ctx.fill();
-   }
-   var rAlpha=0.78*Math.min(1,dage/0.12)*
+   var alpha=0.72*Math.min(1,dage/0.12)*
      Math.max(0,1-Math.max(0,dage-1.8)/1.4);
-   ctx.strokeStyle="rgba(240,230,208,"+rAlpha.toFixed(3)+")";
-   ctx.lineWidth=Math.max(1.5,TW()*(0.035+0.15*Math.exp(-dage*2.4)));
-   ctx.beginPath();ctx.ellipse(ds[0],ds[1],dr,dry,0,0,7);ctx.stroke();
+   if(alpha<=0.01)return;
+   var segs=36;
+   for(var i=0;i<segs;i++){
+    if(gzNoise(seed+i*9.17)<0.16+Math.min(0.4,dage*0.14))continue;
+    var a=i/segs*6.283+gzNoise(seed+i)*0.09;
+    var rad=dr*(0.86+0.27*gzNoise(seed+i*3.71));
+    var cx=ds[0]+Math.cos(a)*rad;
+    var cy=ds[1]+Math.sin(a)*rad*(viewMode==="top"?0.92:0.42);
+    var pr=TW()*(0.085+0.13*gzNoise(seed+i*5.33))*
+      (1+Math.min(1,dage)*0.55);
+    gzSmokeBlob(cx,cy,pr,pr*0.56,seed+i*17.3,
+     alpha*(0.42+0.58*gzNoise(seed+i*7.9)),
+     i%4?"205,188,156":"242,232,208",0.9);
+    if(i%3===0){
+     ctx.fillStyle="rgba(74,56,38,"+(alpha*0.72)+")";
+     ctx.fillRect(cx-pr*0.42,cy+pr*0.24,pr*0.52,
+      Math.max(1,pr*0.15));
+    }
+   }
+   /* inner torn dust, not a filled disc */
+   for(var j=0;j<18;j++){
+    var aa=gzNoise(seed+j*6.7)*6.283;
+    var dd=Math.sqrt(gzNoise(seed+j*4.3))*dr*0.78;
+    gzSmokeBlob(ds[0]+Math.cos(aa)*dd,
+     ds[1]+Math.sin(aa)*dd*(viewMode==="top"?0.92:0.42),
+     TW()*0.13,TW()*0.075,seed+500+j*23,alpha*0.30,
+     "232,218,192",0.8);
+   }
   }else if(p.kind==="ball"){
-   /* white fireball swelling, cooling white -> yellow ->
-      orange; centre bright, rim dark */
    var bage=p.life;
    var br=Math.max(2,(0.42+1.18*(1-Math.exp(-bage*1.55)))*TW());
    var bs=gzFirePoint(p.x,p.y,p.z+16+46*smooth01(bage/2.8));
    var bFade=1-smooth01((bage-2.3)/1.1);
    if(bFade<=0)return;
-   var bg=ctx.createRadialGradient(bs[0],bs[1],0,bs[0],bs[1],br);
-   bg.addColorStop(0,gzBlastCol(bage,
-    [[0,[255,255,255]],[0.7,[255,248,205]],[1.7,[255,218,110]],
-     [2.8,[248,156,60]],[3.4,[226,112,44]]],0.99*bFade));
-   bg.addColorStop(0.42,gzBlastCol(bage,
-    [[0,[255,252,232]],[0.9,[255,228,132]],[2.1,[250,164,58]],
-     [3.4,[206,96,38]]],0.95*bFade));
-   bg.addColorStop(0.80,gzBlastCol(bage,
-    [[0,[255,238,180]],[1.1,[250,182,76]],[2.4,[222,112,42]],
-     [3.4,[146,70,36]]],0.88*bFade));
-   bg.addColorStop(1,"rgba(96,44,26,0)");
-   ctx.fillStyle=bg;
-   ctx.beginPath();ctx.arc(bs[0],bs[1],br,0,7);ctx.fill();
-   /* lobes so it is a boiling ball, not a perfect disc */
+   var outer=rgbOf(bage,[[0,[255,238,180]],[1.1,[250,182,76]],
+    [2.4,[222,112,42]],[3.4,[146,70,36]]]);
+   var mid=rgbOf(bage,[[0,[255,252,232]],[0.9,[255,228,132]],
+    [2.1,[250,164,58]],[3.4,[206,96,38]]]);
+   var core=rgbOf(bage,[[0,[255,255,255]],[0.7,[255,248,205]],
+    [1.7,[255,218,110]],[2.8,[248,156,60]],[3.4,[226,112,44]]]);
+   gzSmokeBlob(bs[0],bs[1],br,br*0.84,seed,0.78*bFade,outer,1.0);
    for(var li=0;li<9;li++){
-    var la=p.seed*6.28+li*2.39996+bage*0.22;
-    var lr=br*(0.30+0.42*((li*37)%10)/10);
-    var lx=bs[0]+Math.cos(la)*lr,ly=bs[1]+Math.sin(la)*lr*0.86;
-    ctx.fillStyle=gzBlastCol(bage,
-     [[0,[255,252,230]],[0.8,[255,220,120]],[2,[246,150,52]],
-      [3.4,[196,86,36]]],0.30*bFade);
-    ctx.beginPath();
-    ctx.arc(lx,ly,br*(0.20+0.10*((li*53)%7)/7),0,7);ctx.fill();
+    var la=seed+li*2.39996+bage*0.22;
+    var lr=br*(0.34+0.48*gzNoise(seed+li*7.7));
+    gzSmokeBlob(bs[0]+Math.cos(la)*lr,
+     bs[1]+Math.sin(la)*lr*0.82,
+     br*(0.30+0.18*gzNoise(seed+li*3.9)),
+     br*(0.24+0.14*gzNoise(seed+li*5.1)),
+     seed+900+li*31,0.52*bFade,mid,0.9);
    }
+   gzSmokeBlob(bs[0]-br*0.13,bs[1]-br*0.16,br*0.62,br*0.50,
+    seed+101,0.88*bFade,mid,0.9);
+   gzSmokeBlob(bs[0]-br*0.08,bs[1]-br*0.22,br*0.36,br*0.29,
+    seed+211,0.97*bFade,core,0.65);
+   if(bage<2.3)
+    gzFlameTongues(bs[0],bs[1]+br*0.18,br*0.92,br*0.74,
+     seed+307,bFade*(1-bage/2.6),13);
   }else if(p.kind==="stem2"){
-   /* thin column of smoke and dust, ground to cap */
    var sage=p.life+p.delay;
    var prog=Math.max(0,Math.min(1,p.life/p.rise));
    var topZ=gzCapZ(sage,p.baseZ)-10,botZ=p.baseZ+4;
@@ -1781,19 +2618,16 @@ function gzDrawFire(){
      (1-smooth01((prog-0.82)/0.18))*
      (1-smooth01((sage-12.5)/2.5));
    if(sFade<=0.01)return;
-   ctx.fillStyle=gzBlastCol(sage,
-    [[0.7,[168,116,72]],[3,[140,104,70]],[7,[116,94,74]],
-     [12,[98,84,72]]],0.80*sFade);
-   ctx.beginPath();ctx.ellipse(ss[0],ss[1],srx,sry,0,0,7);ctx.fill();
-   ctx.fillStyle=gzBlastCol(sage,
-    [[0.7,[205,160,104]],[3,[176,140,100]],[7,[150,126,102]],
-     [12,[128,112,96]]],0.42*sFade);
-   ctx.beginPath();
-   ctx.ellipse(ss[0]-srx*0.20,ss[1]-sry*0.20,srx*0.66,sry*0.70,0,0,7);
-   ctx.fill();
+   var sBase=rgbOf(sage,[[0.7,[168,116,72]],[3,[140,104,70]],
+    [7,[116,94,74]],[12,[98,84,72]]]);
+   var sLight=rgbOf(sage,[[0.7,[205,160,104]],[3,[176,140,100]],
+    [7,[150,126,102]],[12,[128,112,96]]]);
+   gzSmokeBlob(ss[0],ss[1]+sry*0.20,srx*0.92,sry*0.78,
+    seed+19,0.58*sFade,"62,50,40",0.9);
+   gzSmokeBlob(ss[0],ss[1],srx,sry,seed,0.72*sFade,sBase,1.0);
+   gzSmokeBlob(ss[0]-srx*0.22,ss[1]-sry*0.24,srx*0.58,sry*0.56,
+    seed+73,0.50*sFade,sLight,0.75);
   }else if(p.kind==="cap2"){
-   /* cooled orange mass -> flat wide cap, rim curling
-      under, colour running to brown, hanging long */
    var cage=p.life+p.delay;
    var grow=smooth01((cage-0.6)/5.5);
    var crad=p.rad*(0.28+0.88*grow);
@@ -1808,32 +2642,28 @@ function gzDrawFire(){
    if(cFade<=0.01)return;
    var capStops=[[0.6,[238,116,38]],[3,[205,96,42]],
     [6,[150,92,58]],[10,[112,88,70]],[15.5,[92,78,68]]];
-   /* dark curled underside */
-   ctx.fillStyle=gzBlastCol(cage,
-    capStops.map(function(s){
-     return [s[0],[s[1][0]*0.52,s[1][1]*0.52,s[1][2]*0.52]];}),
-    0.72*cFade);
-   ctx.beginPath();
-   ctx.ellipse(cs[0],cs[1]+cry*(0.30+curl*0.55),crx,cry,0,0,7);
-   ctx.fill();
-   ctx.fillStyle=gzBlastCol(cage,capStops,0.78*cFade);
-   ctx.beginPath();ctx.ellipse(cs[0],cs[1],crx,cry,0,0,7);ctx.fill();
-   ctx.fillStyle=gzBlastCol(cage,
-    capStops.map(function(s){
-     return [s[0],[s[1][0]+(255-s[1][0])*0.20,
-                   s[1][1]+(255-s[1][1])*0.20,
-                   s[1][2]+(255-s[1][2])*0.20]];}),
-    0.45*cFade);
-   ctx.beginPath();
-   ctx.ellipse(cs[0]-crx*0.16,cs[1]-cry*0.38,crx*0.58,cry*0.52,0,0,7);
-   ctx.fill();
+   var cBase=rgbOf(cage,capStops);
+   var cDark=rgbOf(cage,capStops.map(function(s){
+    return [s[0],[s[1][0]*0.52,s[1][1]*0.52,s[1][2]*0.52]];}));
+   var cLight=rgbOf(cage,capStops.map(function(s){
+    return [s[0],[s[1][0]+(255-s[1][0])*0.20,
+                  s[1][1]+(255-s[1][1])*0.20,
+                  s[1][2]+(255-s[1][2])*0.20]];}));
+   gzSmokeBlob(cs[0],cs[1]+cry*(0.30+curl*0.55),crx,cry,
+    seed+19,0.66*cFade,cDark,0.95);
+   gzSmokeBlob(cs[0],cs[1],crx,cry,seed,0.74*cFade,cBase,1.0);
+   gzSmokeBlob(cs[0]-crx*0.18,cs[1]-cry*0.34,crx*0.58,cry*0.54,
+    seed+73,0.48*cFade,cLight,0.75);
+   if(cage<6)
+    gzFlameTongues(cs[0],cs[1]+cry*0.34,crx*0.52,cry*0.72,
+     seed+131,cFade*Math.max(0,1-cage/6)*0.42,5);
   }else if(p.kind==="flame"){
    var s=proj(p.x,p.y,p.z);
    var fade=1-p.life/p.max;
-   var cols=["255,224,140","255,160,54","236,88,32","164,46,26"];
-   var ci=Math.min(3,Math.floor(p.life/p.max*4));
-   ctx.fillStyle="rgba("+cols[ci]+","+(0.88*fade).toFixed(3)+")";
-   ctx.beginPath();ctx.arc(s[0],s[1],Math.max(1.5,p.r*TW()),0,7);ctx.fill();
+   gzFlameTongues(s[0],s[1],TW()*p.r*1.2,TW()*p.r*2.0,
+    seed,fade,7);
+   gzSmokeBlob(s[0],s[1]-TW()*p.r*0.72,TW()*p.r*0.68,
+    TW()*p.r*0.52,seed+43,0.30*fade,"72,58,46",0.8);
   }
  });
 }
@@ -1868,15 +2698,10 @@ function gzMouthScreen(exit){
 }
 function gzDrawBeam(){
  if(gz.act!=="beam")return;
- var ph=gz.actPhase,mouth=gzMouthScreen();
+ var ph=gz.actPhase,mouth=gzMouthScreen(),exit=gzMouthScreen(true);
  if(ph<GZ_BEAM.fire||ph>GZ_BEAM.end)return;
  ctx.save();
  var fade=Math.min(1,(ph-GZ_BEAM.fire)/0.06,(GZ_BEAM.end-ph)/0.35);
- /* v5.82 (Shoma 12:50): the beam is not a rod that pops into
-    existence. Its tip leaves his mouth and races outward,
-    reaching the target in about 0.32s -- quick enough not
-    to look slow, slow enough to SEE it extend. Until the
-    tip arrives there is no impact flash and no blast. */
  var grow=Math.min(1,(ph-GZ_BEAM.fire)/0.32);
  var reach=Math.pow(grow,0.85);
  var sweep=grow>=1?1:0;
@@ -1885,61 +2710,50 @@ function gzDrawBeam(){
  var hit=proj(sx,sy,elevAt(sx,sy)+16);
  var tip=[mouth[0]+(hit[0]-mouth[0])*reach,
           mouth[1]+(hit[1]-mouth[1])*reach];
- /* v5.91 (Shoma 14:24): not a rod. The breath is
-    radioactive matter with something liquid in it -- the
-    whole column undulates in smooth travelling waves
-    (no per-frame random jitter), bulges run down it from
-    mouth to tip like a jet of fluid, flame tongues lick
-    off the sheath, and droplets stream and detach. The
-    centre stays white, the sheath blue fire. */
  ctx.lineCap="round";
- var layers=[[0.34,"rgba(40,110,255,",0.30,1],
-             [0.18,"rgba(90,180,255,",0.55,0.75],
-             [0.09,"rgba(190,235,255,",0.9,0.45],
-             [0.04,"rgba(255,255,255,",1,0.25]];
+ var layers=[[0.27,"rgba(40,110,255,",0.30,1],
+             [0.155,"rgba(90,180,255,",0.55,0.75],
+             [0.082,"rgba(190,235,255,",0.9,0.45],
+             [0.038,"rgba(255,255,255,",1,0.25]];
  var bdx=hit[0]-mouth[0],bdy=hit[1]-mouth[1],
      blen=Math.hypot(bdx,bdy)||1,
-     bpx=-bdy/blen,bpy=bdx/blen; /* perpendicular */
- var seg=22,pts=[]; /* v5.97 freeze trim */
+     bpx=-bdy/blen,bpy=bdx/blen;
+ var exitDist=Math.hypot(exit[0]-mouth[0],exit[1]-mouth[1]);
+ var seg=26,pts=[];
  for(var i=0;i<=seg;i++){
-  var u=i/seg,t=reach*u;
-  /* wave envelope: still in the throat, swelling once
-     clear of the jaws, easing at the travelling front */
-  var env=Math.sin(Math.PI*Math.min(1,u*1.12));
+  var u=i/seg,t=reach*u,arc=t*blen;
+  /* still inside the throat/jaws: no wave, narrow root.
+     It widens only after clearing the mouth opening. */
+  var clear=smooth01((arc-exitDist)/(TW()*0.55));
+  var env=clear*Math.sin(Math.PI*Math.min(1,u*1.12));
   var wave=Math.sin(u*16-ph*18)*0.58
           +Math.sin(u*27-ph*26+1.7)*0.32
           +Math.sin(u*7-ph*9+0.6)*0.28;
-  var amp=TW()*0.115*env*(0.75+0.25*Math.sin(ph*6.3));
+  var amp=TW()*0.105*env*(0.75+0.25*Math.sin(ph*6.3));
   pts.push([mouth[0]+bdx*t+bpx*wave*amp,
             mouth[1]+bdy*t+bpy*wave*amp
-              -Math.abs(wave)*TW()*0.012*env,t,u,wave]);
+              -Math.abs(wave)*TW()*0.012*env,t,u,wave,arc]);
  }
  layers.forEach(function(L){
   for(var i=1;i<=seg;i++){
-   var t=pts[i][2],u=pts[i][3];
-   /* taper: full at the mouth, slimmer far away, and
-      pinching to a point at the travelling tip */
+   var t=pts[i][2],u=pts[i][3],arc=pts[i][5];
    var front=grow>=1?1:Math.min(1,(reach-t)/0.16+0.18);
-   /* born narrow in the throat, widening as it exits
-      the jaws -- a jet, not a rod glued to the snout */
-   var root=0.30+0.70*Math.min(1,t/0.05);
-   /* liquid bulges racing mouth -> tip; the sheath
-      swells most, the white core least */
+   var root=0.20+0.80*smooth01((arc-TW()*0.06)/(TW()*0.66));
    var bulge=1+L[3]*(0.34*Math.sin(u*23-ph*23)
-                    +0.15*Math.sin(u*39-ph*34+1.3));
+                    +0.15*Math.sin(u*39-ph*34+1.3))*
+     smooth01((arc-exitDist)/(TW()*0.5));
    var flick=0.84+0.16*Math.sin(u*29-ph*28+L[3]*2.1);
    ctx.strokeStyle=L[1]+(L[2]*fade*flick)+")";
    ctx.lineWidth=Math.max(0.7,
-     TW()*L[0]*(1.15-0.55*t)*front*root*Math.max(0.55,bulge));
+     TW()*L[0]*(1.08-0.50*t)*front*root*Math.max(0.55,bulge));
    ctx.beginPath();ctx.moveTo(pts[i-1][0],pts[i-1][1]);
    ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke();
   }
  });
- /* flame tongues licking off the sheath, alternating
-    sides, bending back as they reach out */
+ /* flame tongues only once clear of the jaws */
  for(i=0;i<10;i++){
   var tu=0.05+i*0.092+0.018*Math.sin(ph*3.1+i*1.9);
-  if(tu>reach*0.98)continue;
+  if(tu>reach*0.98||tu*blen<exitDist+TW()*0.22)continue;
   var tp=pts[Math.min(seg,Math.round(tu/reach*seg))];
   var side=(i%2)?1:-1;
   var tl=TW()*(0.10+0.075*(0.5+0.5*Math.sin(ph*12.5+i*2.4)));
@@ -1957,83 +2771,43 @@ function gzDrawBeam(){
     tp[1]+bpy*side*tl*0.55-TW()*0.02,
     tp[0]+(ex-tp[0])*0.72,tp[1]+(ey-tp[1])*0.72);ctx.stroke();
  }
- /* droplets of the stuff streaming outward, some
-    detaching sideways as they go */
- var bang=Math.atan2(bdy,bdx);
- for(i=0;i<16;i++){
-  var tt=(i/16+(ph-GZ_BEAM.fire)*1.55)%1;
-  if(tt>reach)continue;
-  var dside=Math.sin(i*12.9898)*1; /* stable per droplet */
-  var doff=(0.25+0.75*Math.abs(dside))*TW()*0.11
-           *Math.sin(Math.PI*Math.min(1,tt*1.15))
-           *(0.6+0.4*Math.sin(ph*9+i*2.7));
-  var px=mouth[0]+bdx*tt+bpx*Math.sign(dside)*doff,
-      py=mouth[1]+bdy*tt+bpy*Math.sign(dside)*doff;
-  ctx.save();ctx.translate(px,py);ctx.rotate(bang);
-  ctx.fillStyle="rgba(205,240,255,"+(0.8*fade)+")";
-  ctx.beginPath();
-  ctx.ellipse(0,0,Math.max(1.2,TW()*0.045),
-              Math.max(0.7,TW()*0.019),0,0,7);ctx.fill();
-  ctx.restore();
- }
- /* the travelling tip itself glows fiercely while it races */
+ /* v5.99 (Shoma 15:13): droplet particles removed */
  if(grow<1){
-  var tr=TW()*(0.30+0.14*Math.sin(ph*47));
-  var tg=ctx.createRadialGradient(tip[0],tip[1],0,tip[0],tip[1],tr);
-  tg.addColorStop(0,"rgba(255,255,255,"+(0.98*fade)+")");
-  tg.addColorStop(0.35,"rgba(150,214,255,"+(0.78*fade)+")");
-  tg.addColorStop(1,"rgba(60,120,255,0)");
-  ctx.fillStyle=tg;ctx.beginPath();ctx.arc(tip[0],tip[1],tr,0,7);ctx.fill();
+  gzSmokeBlob(tip[0],tip[1],TW()*0.30,TW()*0.22,ph*91,
+   0.55*fade,"150,214,255",0);
+  gzSmokeBlob(tip[0],tip[1],TW()*0.16,TW()*0.12,ph*57,
+   0.95*fade,"255,255,255",0);
  }
- /* impact flash, only once the tip has arrived */
- var grd;
  if(grow>=1){
-  var fr=TW()*(0.62+0.28*Math.sin(ph*31));
-  grd=ctx.createRadialGradient(hit[0],hit[1],0,hit[0],hit[1],fr);
-  grd.addColorStop(0,"rgba(255,255,255,"+(0.95*fade)+")");
-  grd.addColorStop(0.35,"rgba(150,210,255,"+(0.7*fade)+")");
-  grd.addColorStop(1,"rgba(60,120,255,0)");
-  ctx.fillStyle=grd;ctx.beginPath();ctx.arc(hit[0],hit[1],fr,0,7);ctx.fill();
+  gzSmokeBlob(hit[0],hit[1],TW()*0.58,TW()*0.42,ph*71,
+   0.50*fade,"150,210,255",0);
+  gzSmokeBlob(hit[0],hit[1],TW()*0.30,TW()*0.22,ph*43,
+   0.92*fade,"255,255,255",0);
  }
  ctx.restore();
 }
-/* v5.90: drawn AFTER the body, so the glow sits in the
-   open mouth between the fangs -- compression light
-   gathering in the throat, then the fierce core at the
-   mouth opening while he fires. The shaft itself is
-   drawn BEFORE the body, so the head occludes its root
-   and it truly comes out of his mouth. */
+/* Mouth glow drawn between far-side and near-side head
+   faces (see gzDrawBody beamFn), as an irregular core
+   inside the aperture -- never a circle pasted on top. */
 function gzDrawMouthGlow(){
  if(gz.act!=="beam")return;
  var ph=gz.actPhase;
- ctx.save();
+ var throat=gzMouthScreen(),exit=gzMouthScreen(true);
+ var cx=(throat[0]+exit[0])/2,cy=(throat[1]+exit[1])/2;
+ function core(rx,ry,alpha,seed){
+  gzSmokeBlob(cx,cy,rx,ry,seed,alpha*0.55,"110,195,255",0);
+  gzSmokeBlob(cx,cy,rx*0.55,ry*0.55,seed+31,alpha,"235,250,255",0);
+ }
  if(ph>=GZ_BEAM.fin&&ph<GZ_BEAM.hold){
   var k=(ph-GZ_BEAM.fin)/(GZ_BEAM.hold-GZ_BEAM.fin);
-  var m=gzMouthScreen(true),r=TW()*(0.05+0.07*k);
-  var g0=ctx.createRadialGradient(m[0],m[1],0,m[0],m[1],r);
-  g0.addColorStop(0,"rgba(220,244,255,"+(0.35+0.40*k)+")");
-  g0.addColorStop(0.4,"rgba(120,200,255,"+(0.42*k)+")");
-  g0.addColorStop(1,"rgba(60,140,255,0)");
-  ctx.fillStyle=g0;ctx.beginPath();ctx.arc(m[0],m[1],r,0,7);ctx.fill();
+  core(TW()*(0.07+0.09*k),TW()*(0.05+0.06*k),0.35+0.55*k,ph*67);
  }else if(ph>=GZ_BEAM.fire-0.45&&ph<GZ_BEAM.fire){
-  /* darkness through the silence; only in the last moment
-     does a faint light gather deep in the throat */
   var k2=(ph-(GZ_BEAM.fire-0.45))/0.45;
-  var m3=gzMouthScreen(true),r3=TW()*(0.03+0.05*k2);
-  var g2=ctx.createRadialGradient(m3[0],m3[1],0,m3[0],m3[1],r3);
-  g2.addColorStop(0,"rgba(210,240,255,"+(0.55*k2)+")");
-  g2.addColorStop(1,"rgba(60,140,255,0)");
-  ctx.fillStyle=g2;ctx.beginPath();ctx.arc(m3[0],m3[1],r3,0,7);ctx.fill();
+  core(TW()*0.08,TW()*0.055,0.65*k2,ph*67);
  }else if(ph>=GZ_BEAM.fire&&ph<=GZ_BEAM.end){
   var fade=Math.min(1,(ph-GZ_BEAM.fire)/0.06,(GZ_BEAM.end-ph)/0.35);
-  var m2=gzMouthScreen(true);
-  var g1=ctx.createRadialGradient(m2[0],m2[1],0,m2[0],m2[1],TW()*0.13);
-  g1.addColorStop(0,"rgba(230,248,255,"+(0.85*fade)+")");
-  g1.addColorStop(1,"rgba(60,140,255,0)");
-  ctx.fillStyle=g1;ctx.beginPath();
-  ctx.arc(m2[0],m2[1],TW()*0.13,0,7);ctx.fill();
+  core(TW()*0.15,TW()*0.10,0.95*fade,ph*67);
  }
- ctx.restore();
 }
 function gzUpdate(dt){
  gzPhysics(dt);
@@ -2058,9 +2832,9 @@ function gzUpdate(dt){
    gz.mode="approach";gz.x=rt.x;gz.y=rt.y;gz.wi=0;gzWay=rt.way;
    gz.hx=rt.hx;gz.hy=rt.hy;gz.hp=100;gz.hpMax=100;gz.stagger=0;
    gz.foe=null;gz.anger=0;
-   gz.roared=false;gz.roaredLeave=false;gz.themeOn=false;gz.themeIn=-1;
+   gz.roaredLeave=false;
    gz.act="none";gz.actT=8+rnd()*6;gz.charge=0;gz.tailSweep=0;gz.compress=0;
-   gzLoadAudio();gzRoarOnce();
+   gzLoadAudio();gzAppearanceAudio();
   }
   return;
  }
@@ -2117,29 +2891,30 @@ function gzUpdate(dt){
     Math.floor((prevPhase-Math.PI/2)/Math.PI))
   gzFootPlant();
  gzSmash();
- if(!gz.roared)gzRoarOnce();
  if(gz.mode==="approach"){
   if(gz.x>1&&gz.x<W-1&&gz.y>1&&gz.y<H-1)gz.mode="walk";
  }else if(gz.mode==="walk"&&(gz.x<-3||gz.x>W+3||gz.y<-3||gz.y>H+3)){
-  gzTheme(false);gz.themeIn=-1;gz.mode="leave";
+  gzTheme(false);gz.roarIn=-1;gz.roarPending=false;gz.mode="leave";
   gz.act="none";gz.charge=0;gz.compress=0;
   gzRoarOnce(true); /* one last roar before he goes */
  }
- if(gz.themeIn>0){gz.themeIn-=dt;
-  if(gz.themeIn<=0){gz.themeIn=-1;gzTheme(true);}}
- else if(gz.roared&&gz.mode!=="leave"){
-  /* Theme must actually sound until he leaves: retry a
-     rejected play(), and resume after close/reopen. */
-  if(!gz.themeOn)gzTheme(true);
-  else if(gzAudio.theme&&gzAudio.theme.paused){
+ if(gz.mode!=="leave"){
+  if(!gz.themeOn)gzAppearanceAudio();
+  else if(gzAudio.theme&&gzAudio.theme.paused&&!gzBeamSilence()){
    gz.themeRetry-=dt;
    if(gz.themeRetry<=0){gz.themeRetry=1;gzThemeStart();}
+  }
+  /* roar about 7s after the music actually started */
+  if(!gz.roared&&gz.roarIn>0&&gzAudio.theme&&
+     !gzAudio.theme.paused&&!document.hidden){
+   gz.roarIn-=dt;
+   if(gz.roarIn<=0)gzRoarOnce();
   }
  }
 }
 /* ---------- 3D body: shaded boxes in map space ---------- */
 var kaijuFacePool=[]; /* v5.86: one reused face list */
-function gzDrawBody(){
+function gzDrawBody(beamFn){
  var base=proj(gz.x,gz.y,elevAt(gz.x,gz.y));
  var hd=[gz.hx,gz.hy],sd=[-gz.hy,gz.hx];
  var pf=proj(gz.x+hd[0],gz.y+hd[1],elevAt(gz.x,gz.y)),
@@ -2167,6 +2942,7 @@ function gzDrawBody(){
   return wx*viewer[0]+wy*viewer[1]+p[2]*0.12;
  }
  var faces=kaijuFacePool;faces.length=0; /* v5.86: reused */
+ var faceTag="";
  function addFace(pts,color){
   var a=pts[0],b=pts[1],c=pts[2];
   var ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],
@@ -2176,7 +2952,7 @@ function gzDrawBody(){
   /* light from upper-left-front; limited palette shading */
   var li=0.72+0.62*Math.max(0,nx*0.45+ny*-0.35+nz*0.82);
   var dsum=0;pts.forEach(function(p){dsum+=depth(p);});
-  faces.push({pts:pts.map(P),d:dsum/pts.length,
+  faces.push({pts:pts.map(P),d:dsum/pts.length,tag:faceTag,
    fill:shade(color,Math.min(1.25,li))});
  }
  function box(cx,cy,cz,lx,ly,lz,color,opt){
@@ -2519,6 +3295,7 @@ function gzDrawBody(){
     wider still for compression and the shot, then closes
     again in recovery (shared with the beam origin) */
  var jawDrop=gzJawDrop();
+ faceTag="head";
  /* skull profile: throat -> back of head -> crown -> brow ->
     nose dip -> blunt snout -> mouth line -> jaw hinge */
  hprism([[0.79,1.66,0.82],[0.76,1.90,0.88],[0.86,2.04,0.92],
@@ -2583,12 +3360,14 @@ function gzDrawBody(){
   else if(gz.actPhase>=GZ_BEAM.fin)mouthCol="#7fc4ff";
   else if(gz.charge>0.55)mouthCol="#3a6a9a";
  }
+ faceTag="mouth";
  hbox(1.30,0,1.66-jawDrop*0.45,0.52,0.30,0.10,mouthCol);
  /* tongue on the lower jaw, dark red */
  hbox(1.28,0,1.60-jawDrop*0.92,0.40,0.20,0.07,"#7e241c");
  if(gz.act==="beam"&&((gz.actPhase>=GZ_BEAM.fin&&gz.actPhase<GZ_BEAM.hold)||
     gz.actPhase>=GZ_BEAM.fire-0.45))
   hbox(1.16,0,1.62-jawDrop*0.4,0.34,0.20,0.16,"#eaf7ff");
+ faceTag="head";
  hprism([[0.89,1.67,0.9],[1.37,1.67-jawDrop,0.92],
         [1.47,1.60-jawDrop,0.88],[1.34,1.52-jawDrop,0.9],
         [1.01,1.54,0.95],[0.87,1.59,0.9]],0.16,DARK);
@@ -2607,6 +3386,7 @@ function gzDrawBody(){
        [tq[0]+0.01,0.15*side,1.60-jawDrop+tq[1]],0.028,0.005,BELLY);
   });
  });
+ faceTag="";
  /* dorsal fins: three rows, biggest mid-back. v5.82: the
     tail row sits higher and larger now that the tail itself
     is slimmer, so every plate stands clear of the tail
@@ -2690,9 +3470,22 @@ function gzDrawBody(){
   ctx.fillStyle=gg;ctx.beginPath();ctx.arc(gp[0],gp[1],gr,0,7);ctx.fill();
  });
  ctx.lineJoin="round";
- faces.forEach(function(f){
-  poly(f.pts,f.fill,"rgba(12,20,15,.55)");
- });
+ /* v5.99 (Shoma 15:10): the beam is interleaved with the
+    head itself. Far-side head faces and the whole body
+    draw first, then the shaft, then near-side skull/jaw/
+    teeth over its root -- so it spouts from inside the
+    mouth aperture, neither from behind the body nor
+    pasted on top of the face. */
+ var _mouthLocal=gzHeadPoint([1.38,0,1.58-gzJawDrop()*0.35],headPose);
+ var _mouthDepth=depth(_mouthLocal);
+ function _drawFace(f){poly(f.pts,f.fill,"rgba(12,20,15,.55)");}
+ if(beamFn){
+  faces.forEach(function(f){
+   if(f.tag!=="head"||f.d<_mouthDepth-0.015)_drawFace(f);});
+  beamFn();
+  faces.forEach(function(f){
+   if(f.tag==="head"&&f.d>=_mouthDepth-0.015)_drawFace(f);});
+ }else faces.forEach(_drawFace);
  /* eye on the viewer side, sunk in socket shadow under
     the brow shelf */
  var eyeSide=(sd[0]*viewer[0]+sd[1]*viewer[1])>=0?1:-1;
@@ -2733,14 +3526,13 @@ function gzDrawPrints(){
  gzPrints.forEach(function(p){
   var s=proj(p.x,p.y,elevAt(p.x,p.y));
   var a=0.34*(1-p.life/26);
-  ctx.save();ctx.translate(s[0],s[1]);
   var q=proj(p.x+Math.cos(p.ang),p.y+Math.sin(p.ang),elevAt(p.x,p.y));
-  ctx.rotate(Math.atan2(q[1]-s[1],q[0]-s[0]));
-  ctx.fillStyle="rgba(30,26,18,"+a.toFixed(3)+")";
-  ctx.beginPath();ctx.ellipse(0,0,TW()*0.20,TW()*0.13,0,0,7);ctx.fill();
-  [-0.10,0,0.10].forEach(function(to){
-   ctx.beginPath();
-   ctx.ellipse(TW()*0.22,to*TW(),TW()*0.07,TW()*0.045,0,0,7);ctx.fill();
+  var ang=Math.atan2(q[1]-s[1],q[0]-s[0]);
+  ctx.save();ctx.translate(s[0],s[1]);ctx.rotate(ang);
+  gzSmokeBlob(0,0,TW()*0.20,TW()*0.125,p.x*31+p.y*57,a,"30,26,18",0);
+  [-0.10,0,0.10].forEach(function(to,ti){
+   gzSmokeBlob(TW()*0.22,to*TW(),TW()*0.065,TW()*0.042,
+    p.x*17+p.y*29+ti*13,a,"30,26,18",0);
   });
   ctx.restore();
  });
@@ -2760,26 +3552,8 @@ function gzDrawDebris(){
  gzDust.forEach(function(p){
   var s=proj(p.x,p.y,p.z);
   var a=0.16*(1-p.life/p.max);
-  /* v5.93: dust near him is lit blue by the charging fins;
-     dust near the impact is lit by the beam sheath */
-  var blue=0;
-  if(gz.act==="beam"){
-   if(gz.actPhase<GZ_BEAM.hold)
-    blue=Math.min(1,gz.actPhase/GZ_BEAM.fin)*
-     Math.max(0,1-Math.hypot(p.x-gz.x,p.y-gz.y)/7);
-   else if(gz.actPhase>=GZ_BEAM.fire&&gz.actPhase<=GZ_BEAM.end)
-    blue=0.6*Math.max(0,1-Math.hypot(p.x-gz.beamTx,p.y-gz.beamTy)/8);
-  }
-  ctx.fillStyle="rgba("+Math.round(196-76*blue)+","+
-   Math.round(184+6*blue)+","+Math.round(158+97*blue)+","+
-   (a*(1+0.5*blue)).toFixed(3)+")";
-  ctx.beginPath();ctx.arc(s[0],s[1],p.r*TW(),0,7);ctx.fill();
-  ctx.fillStyle="rgba("+Math.round(160-80*blue)+","+
-   Math.round(148+2*blue)+","+Math.round(124+111*blue)+","+
-   (a*0.7).toFixed(3)+")";
-  ctx.beginPath();
-  ctx.arc(s[0]+p.r*TW()*0.4,s[1]+p.r*TW()*0.25,p.r*TW()*0.62,0,7);
-  ctx.fill();
+  gzSmokeBlob(s[0],s[1],p.r*TW(),p.r*TW()*0.72,
+   p.x*41+p.y*23,a,"196,184,158",0);
  });
 }
 /* v5.79 (Shoma 12:25-12:26): King Ghidorah, King Kong and
@@ -2825,6 +3599,9 @@ function summonKaiju(kind){
 function kaijuSmash(k,radius){
  if(k.x<-1||k.x>W+1||k.y<-1||k.y>H+1)return;
  kaijuBodyBump(k,radius+0.8);
+ if(k.kind==="ghidorah")vehicleShock(k.x,k.y,2.7,1.7,k.kind);
+ else{vehicleCrush(k.x,k.y,radius+0.25,k.kind);
+  gzCrushAt(k.x,k.y,radius+0.2);}
  var cx=Math.round(k.x),cy=Math.round(k.y);
  for(var y=cy-2;y<=cy+2;y++)for(var x=cx-2;x<=cx+2;x++){
   var a=tile(x,y);if(!a||!a.b)continue;
@@ -2900,7 +3677,7 @@ function kaijuRetreat(k){
  if(k===gz){
   gz.mode="leave";gz.act="none";gz.charge=0;gz.compress=0;
   gzWay=[[gz.x+gz.hx*34,gz.y+gz.hy*34]];gz.wi=0;
-  gzTheme(false);gz.themeIn=-1;gzRoarOnce(true);
+  gzTheme(false);gz.roarIn=-1;gz.roarPending=false;gzRoarOnce(true);
   return;
  }
  k.mode="leave";k.act="none";
@@ -2943,6 +3720,7 @@ function kaijuFootPlant(k){
   gz.shake=Math.min(1.8,gz.shake+0.35*vol);
   gzSpawnDust(k.x,k.y,5,true);
   gzPlayBuf(gzAudio.stepBuf,0.5*vol,0.60+rnd()*0.06);
+  vehicleShock(k.x,k.y,2.6,1.6,k.kind);
   return;
  }
  if((k.zOff||0)>0.12)return; /* still flying: no landing */
@@ -2958,6 +3736,8 @@ function kaijuFootPlant(k){
  if(kong)gzSpawnDebris(fx,fy,3,1.3,11);
  gzPrints.push({x:fx,y:fy,ang:Math.atan2(k.hy,k.hx),life:0});
  if(gzPrints.length>60)gzPrints.shift();
+ vehicleCrush(fx,fy,0.82,k.kind);
+ gzCrushAt(fx,fy,kong?1.02:0.9);
 }
 function kaijuMove(k,tx,ty,speed,dt){
  var dx=tx-k.x,dy=ty-k.y,d=Math.hypot(dx,dy);
@@ -3073,6 +3853,7 @@ function ultraUpdate(k,dt){
   kaijuMove(k,tx,ty,1.9,dt);
   if(kaijuInTown(k)&&k.zOff<=0.05){k.mode="walk";k.zOff=0;
    gzSpawnDust(k.x,k.y,14,true);gz.shake=Math.min(2.0,gz.shake+1.1);
+   vehicleShock(k.x,k.y,2.8,2.2,k.kind);
    gzPlayBuf(gzAudio.stepBuf,0.95*gzScreenVol(k.x,k.y),0.74);
    gzPlayBuf(gzAudio.crashBuf,0.35*gzScreenVol(k.x,k.y),0.55,0.16);}
   return;
@@ -3575,41 +4356,44 @@ function kaijuDrawBeam(k){
  }
  ctx.restore();
 }
-function drawGodzilla(dt){
+function updateKaiju(dt){
  gzUpdate(dt);
  KAIJU.forEach(function(k){kaijuUpdate(k,dt);});
- gzDrawPrints();
  var actors=[];
  if(gz.mode!=="absent")actors.push(gz);
  KAIJU.forEach(function(k){if(k.mode!=="absent")actors.push(k);});
- actors.sort(function(a,b){return (a.x+a.y)-(b.x+b.y);});
- /* v5.90: beam shaft first, so Godzilla's own head
-    occludes its root and it emerges from inside his
-    mouth; the mouth glow goes on after the body */
- gzDrawBeam();
- actors.forEach(function(k){
-  if(k===gz)gzDrawBody();else kaijuDraw(k);
- });
- gzDrawMouthGlow();
- KAIJU.forEach(function(k){kaijuDrawBeam(k);});
- gzDrawFire();
- gzDrawDebris();
- if(cam.zoom>0.32){
-  actors.forEach(function(k){
-   if(k.mode==="approach")return;
-   drawLabel(k.x,k.y,elevAt(k.x,k.y)+165,
-    (k===gz?"ゴジラ":k.name)+(kaijuFoe(k)?"！":""));
-   /* hp bar while damaged (Ultraman or kaiju-vs-kaiju, v5.81) */
-   if(k.hp!=null&&k.hpMax&&k.hp<k.hpMax){
-    var bp=proj(k.x,k.y,elevAt(k.x,k.y)+190);
-    var bw=TW()*0.95,bh=Math.max(3,TW()*0.07);
-    ctx.fillStyle="rgba(0,0,0,.65)";
-    ctx.fillRect(bp[0]-bw/2-1,bp[1]-1,bw+2,bh+2);
-    ctx.fillStyle=k.hp>k.hpMax*0.45?"#7ac74a":"#e0483a";
-    ctx.fillRect(bp[0]-bw/2,bp[1],bw*Math.max(0,k.hp)/k.hpMax,bh);
-   }
-  });
+ return actors;
+}
+function drawKaijuActor(k){
+ if(k===gz){
+  gzDrawBody(function(){gzDrawBeam();gzDrawMouthGlow();});
+ }else{
+  kaijuDrawBeam(k);kaijuDraw(k);
  }
+}
+function kaijuLabels(actors){
+ if(cam.zoom<=0.32)return;
+ actors.forEach(function(k){
+  if(k.mode==="approach")return;
+  drawLabel(k.x,k.y,elevAt(k.x,k.y)+165,
+   (k===gz?"ゴジラ":k.name)+(kaijuFoe(k)?"！":""));
+  if(k.hp!=null&&k.hpMax&&k.hp<k.hpMax){
+   var bp=proj(k.x,k.y,elevAt(k.x,k.y)+190);
+   var bw=TW()*0.95,bh=Math.max(3,TW()*0.07);
+   ctx.fillStyle="rgba(0,0,0,.65)";
+   ctx.fillRect(bp[0]-bw/2-1,bp[1]-1,bw+2,bh+2);
+   ctx.fillStyle=k.hp>k.hpMax*0.45?"#7ac74a":"#e0483a";
+   ctx.fillRect(bp[0]-bw/2,bp[1],bw*Math.max(0,k.hp)/k.hpMax,bh);
+  }
+ });
+}
+function drawGodzilla(dt){
+ var actors=updateKaiju(dt);
+ gzDrawPrints();
+ actors.slice().sort(function(a,b){
+  return depthKey(a.x,a.y)-depthKey(b.x,b.y);
+ }).forEach(drawKaijuActor);
+ gzDrawFire();gzDrawDebris();kaijuLabels(actors);
 }
 /* v5.34: no flat fill -- deterministic dither grain over the
    whole scene, as a palette screen would leave it. */
@@ -3660,14 +4444,42 @@ function drawCity(dt){
   return q[0]>-cullM&&q[0]<w+cullM&&q[1]>-cullM*1.6&&q[1]<h+cullM;
  }
  order.forEach(function(o){if(onScr(o[1],o[2]))drawTile(o[1],o[2]);});
+ /* v5.99 (Shoma 15:06): one merged depth list. Buildings,
+    trees, station detail, cars, train cars and kaiju all
+    draw back-to-front, so a foreground building occludes
+    Godzilla and he occludes what is behind him. */
+ var actors=updateKaiju(dt);
+ updateCars(dt);updateTrain(dt);
+ gzDrawPrints();
+ var items=[];
  order.forEach(function(o){
   if(!onScr(o[1],o[2]))return;
-  var a=tile(o[1],o[2]);
-  if(a.b)drawBuilding(o[1],o[2],a);
-  else if(a.tree&&a.t==="grass")drawTree(o[1],o[2],a.tree,0.85);
+  var x=o[1],y=o[2],a=tile(x,y);
+  if(a.b)items.push({d:depthKey(x+0.5,y+0.5),f:function(){
+   drawBuilding(x,y,a);}});
+  else if(a.tree&&a.t==="grass")items.push({d:depthKey(x+0.5,y+0.5),
+   f:function(){
+    var burn=gzScorchStrength(x,y);
+    if(burn>0.36||gzRubbleStrength(x,y)>0.45)
+     drawCharredTree(x,y,0.85,Math.max(burn,0.7));
+    else drawTree(x,y,a.tree,0.85);
+   }});
  });
- drawStationFront();
- drawCars(dt);drawTrain(dt);drawGodzilla(dt);
+ items.push({d:depthKey(28.3,28.0),f:function(){
+  drawStationFront();drawStationScorch();}});
+ cars.forEach(function(car){
+  items.push({d:depthKey(car.x,car.y),f:function(){drawCar(car);}});
+ });
+ trainCars.forEach(function(tc){
+  if(tc.x>-90)items.push({d:depthKey(tc.x,tc.y),
+   f:function(){drawTrainCar(tc);}});
+ });
+ actors.forEach(function(k){
+  items.push({d:depthKey(k.x,k.y),f:function(){drawKaijuActor(k);}});
+ });
+ items.sort(function(a,b){return a.d-b.d;});
+ items.forEach(function(it){it.f();});
+ gzDrawFire();gzDrawDebris();kaijuLabels(actors);
  if(cam.zoom>0.32){
   drawLabel(36.5,30.2,elevAt(36.5,30.2)+6,"芸大通り");
   drawLabel(34.5,29.2,elevAt(34.5,29.2)+10,"さくら坂");
@@ -3829,10 +4641,9 @@ function frameDraw(now){
  lastDrawT=now;
  var dt=Math.min(0.05,(now-lastT)/1000||0.016);lastT=now;
  tiles.forEach(function(a){if(a.b&&a.b.grow<1)a.b.grow=Math.min(1,a.b.grow+dt*0.55);});
- if(speed>0&&!interior){
-  tickAcc+=dt*(speed===2?2.6:1);
-  if(tickAcc>1.25){tickAcc=0;tickMonth();}
- }
+ var _sec=Math.floor(now/1000);
+ if(_sec!==frameDraw._sec){frameDraw._sec=_sec;
+  if(!interior)updateStatus();}
  pendingLabels=[];
  if(interior){drawInterior();drawLabels();}else{drawCity(dt);drawLabels();}
 }
@@ -3860,6 +4671,9 @@ window.openSimCity=function(){
  root.classList.add("open");document.body.style.overflow="hidden";
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="none"; /* v5.28 (Shoma): no version badge at SimCity bottom-right */
  resize();if(!cam.ox&&!cam.oy)centerCam();gzEnsureCtx();gzLoadAudio();
+ if(gz.themeOn&&gz.mode!=="absent"&&gz.mode!=="leave"){
+  gzBgmStop(true);gzThemeStart();
+ }
  msg=msg||"";
  syncTools();updateStatus();lastT=performance.now();
  cancelAnimationFrame(raf);cityLoopOn=false;scheduleFrame();
@@ -3869,7 +4683,7 @@ function closeSimCity(){
  if(typeof resetGesture==="function")resetGesture();
  root.classList.remove("open");document.body.style.overflow="";
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="";
- cancelAnimationFrame(raf);cityLoopOn=false;gzStopAudio();save();
+ cancelAnimationFrame(raf);cityLoopOn=false;gzStopAudio(true);save();
  /* v5.86 (stability first): leaving the city releases
     its heavy leftovers instead of holding them next to
     the 3D world -- particles/debris/dust/fire/prints
@@ -4007,13 +4821,17 @@ canvas.addEventListener("wheel",function(e){
  cam.zoom=nz;
 },{passive:false});
 window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,
+ _cars:cars,_trainCars:trainCars,_scorch:gzScorch,_rubble:gzRubble,
  summonGodzilla:function(){summonKaiju("godzilla");},
  summonKaiju:summonKaiju,
  summonGhidorah:function(){summonKaiju("ghidorah");},
  summonKong:function(){summonKaiju("kong");},
  summonUltraman:function(){summonKaiju("ultraman");},
- getState:function(){var c=counts();return {funds:funds,year:year,month:month,
-  pop:c.pop,jobs:c.jobs,buildings:c.buildings,demand:demand,tool:tool,
+ getState:function(){var c=counts();var n=torideNowParts();
+  return {funds:TORIDE_FUNDS_YEN,fundsLabel:formatYen(TORIDE_FUNDS_YEN),
+  year:n.year,month:n.month,day:n.day,date:torideDateLabel(),
+  pop:TORIDE_POPULATION,households:TORIDE_HOUSEHOLDS,
+  buildingPop:c.buildingPop,jobs:c.jobs,buildings:c.buildings,tool:tool,
   interior:interior?interior.b.name:null,godzilla:{x:+gz.x.toFixed(2),y:+gz.y.toFixed(2),mode:gz.mode,nextIn:Math.round(gz.nextIn)}};},
  applyAt:function(x,y,t){if(t)tool=t;applyTool(x,y);return window.HVSimCity.getState();},
  tick:function(){tickMonth();return window.HVSimCity.getState();}};
