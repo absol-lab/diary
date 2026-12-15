@@ -1454,16 +1454,21 @@ function gzPickBeamTarget(){
 /* v5.93 (Shoma 14:33): the whole verbalised Minus One
    sequence at film pacing. Charge is about 20 seconds:
    blue light undulates from the tail tip and the dorsal
-   rows rise one at a time over 15s, flickering like flame
-   and lighting the smoke and dust blue; at 15s every fin
-   is lit, he throws his head up, opens his jaw wide and
-   inhales to 17.6s; all fins snap back at once, the light
+   rows rise one at a time, flickering like flame and
+   lighting the smoke and dust blue; when every fin is
+   lit he throws his head up, opens his jaw wide and
+   inhales; all fins snap back at once, the light
    disappears, and there is silence while he compresses;
    at 20s the beam fires from inside his mouth, blasts on
    arrival at 20.32s, chews to 22.3s and recovers by
    23.2s. One timeline drives act update, fins, jaw, head
-   pose, beam and sound order, so they cannot drift apart. */
-var GZ_BEAM={fin:15.0,hold:17.6,fire:20.0,blast:20.32,end:22.3,dur:23.2};
+   pose, beam and sound order, so they cannot drift apart.
+   v5.95 (Shoma 14:45): the silence between the gachan
+   (snap-back) and firing was a little too long: 2.4s ->
+   1.2s. The 20s charge is kept by stretching the fin
+   rise by the same 1.2s (rows spread over 14.4s, all lit
+   at 16.2s, inhale still 2.6s to the snap at 18.8s). */
+var GZ_BEAM={fin:16.2,hold:18.8,fire:20.0,blast:20.32,end:22.3,dur:23.2};
 /* v5.93 (Shoma 14:32): the head was far too large for the
    body, and the inhale was missing. All head geometry is
    authored in the old local coordinates, then scaled to
@@ -2361,7 +2366,7 @@ function gzDrawBody(){
  function finStartAt(x){
   /* fin row x -> pop start time (tail tip first) */
   var fi=3+(-0.44-x)/0.40,order=12-fi;
-  return order*(13.2/12);
+  return order*(14.4/12); /* v5.95: stretched fin rise */
  }
  function prePopLift(start){
   if(gz.act!=="beam")return 0;
@@ -2564,7 +2569,7 @@ function gzDrawBody(){
   var ext=0,lit=0,preLift=0;
   if(gz.act==="beam"){
    var order=finLine.length-1-fi; /* 0 = tail tip */
-   var start=order*(13.2/Math.max(1,finLine.length-1));
+   var start=order*(14.4/Math.max(1,finLine.length-1)); /* v5.95 */
    /* v5.91: the spot lifts and starts to glow just before
       the fin bursts out (strongest on the tail) */
    preLift=prePopLift(start)*(fi>=3?0.13:0.05);
