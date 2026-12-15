@@ -4,12 +4,12 @@
   st.textContent="#navCity{position:relative;display:inline-flex;align-items:center;justify-content:center;width:33px;height:30px;padding:0;flex:none;background:var(--win-face);color:var(--win-ink);border-radius:0;border:2px solid;border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);box-shadow:inset 2px 2px 0 var(--win-hi),inset -2px -2px 0 var(--win-shadow);-webkit-touch-callout:none;user-select:none}\n#navCity:active{border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);box-shadow:inset 2px 2px 0 var(--win-shadow)}\n#simCity{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:120;display:none;flex-direction:column;overflow:hidden;box-sizing:border-box;background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-close{flex:none;width:30px;height:26px;font-size:16px;line-height:1;background:var(--win-face,#c0c0c0);color:#111;border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-titlebar,#simCity #scMenuBar,#simCity .sc-status,#simCity .sc-msg{flex:none}\n#simCity .sc-main{flex:1 1 auto;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1 1 auto;position:relative;min-width:0;min-height:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated}\n#simCity #scLabels{z-index:2;pointer-events:none;image-rendering:auto}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.35;min-height:30px}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n#simCity .sc-rotbtn{position:absolute;top:8px;z-index:3;display:none;width:48px;height:40px;font-family:inherit;font-size:19px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-rotbtn:active{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080)}\n#simCity #scRotL{right:62px}#simCity #scRotR{right:8px}\n#simCity.interior .sc-rotbtn{display:block}\n@media (orientation:landscape) and (max-height:540px){\n#simCity .sc-titlebar{padding:2px calc(6px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:14px;line-height:1.15}\n#simCity .sc-close{width:28px;height:22px;font-size:14px}\n#simCity #scMenuBar{display:flex;align-items:stretch}\n#simCity .sc-menubar{flex:none;height:22px}\n#simCity .sc-infostrip{flex:1 1 auto;min-width:0;height:22px;border-bottom:1px solid #808080}\n#simCity .sc-status{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;gap:2px 8px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25}\n#simCity .sc-tools{width:calc(54px + env(safe-area-inset-left,0px));padding:2px 2px 2px calc(2px + env(safe-area-inset-left,0px))}\n#simCity .sc-tool{min-height:38px;font-size:12px}\n#simCity .sc-msg{min-height:0;padding:2px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n}\n";
   document.head.appendChild(st);
   var wrap=document.createElement('div');
-  wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"SimCity 取手駅東口\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">取手駅東口 - SimCity v"+(typeof APP_VERSION!=='undefined'?APP_VERSION:'')+"</span><button type=\"button\" class=\"sc-close\" id=\"scClose\" aria-label=\"閉じる\">×</button></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。ドラッグで移動、建物をタップで中へ。中ではドラッグで部屋を回転\"></canvas>\n      <canvas id=\"scLabels\" aria-hidden=\"true\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotL\" aria-label=\"部屋を左へ回転\">↺</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotR\" aria-label=\"部屋を右へ回転\">↻</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
+  wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"SimCity 取手駅東口\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">東京湾岸 - SimCity v"+(typeof APP_VERSION!=='undefined'?APP_VERSION:'')+"</span><button type=\"button\" class=\"sc-close\" id=\"scClose\" aria-label=\"閉じる\">×</button></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。ドラッグで移動、建物をタップで中へ。中ではドラッグで部屋を回転\"></canvas>\n      <canvas id=\"scLabels\" aria-hidden=\"true\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotL\" aria-label=\"部屋を左へ回転\">↺</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotR\" aria-label=\"部屋を右へ回転\">↻</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
   document.body.appendChild(wrap.firstElementChild);
 })();
 (function(){
 "use strict";
-var W=56,H=46,KEY="hvSimCityToride7",OLDKEYS=["hvSimCityToride6","hvSimCityToride5","hvSimCityToride4","hvSimCityToride3","hvSimCityToride2","hvSimCityToride1"];
+var W=140,H=92,KEY="hvSimCityTokyoBay1",OLDKEYS=["hvSimCityToride7","hvSimCityToride6","hvSimCityToride5","hvSimCityToride4","hvSimCityToride3","hvSimCityToride2","hvSimCityToride1"];
 var DX=22,DY=20; /* v5.31: old station-front layout shifted east/south so the
    whole satellite-photo frame fits on the same uncompressed 50m grid:
    Nishi-Toride/Hakusan/Shinmachi west, Kirin plant north-east, Joban curve,
@@ -36,8 +36,8 @@ var pendingLabels=[],viewW=0,viewH=0;
    3,303,919 thousand yen = 33億391万9,000円 (Toride City
    fiscal situation report). Not the general-account
    budget, and gameplay never changes them. */
-var TORIDE_POPULATION=105545,TORIDE_HOUSEHOLDS=53459;
-var TORIDE_FUNDS_YEN=3303919000;
+var TORIDE_POPULATION=14000000,TORIDE_HOUSEHOLDS=7600000;
+var TORIDE_FUNDS_YEN=1200000000000; /* Tokyo-scale figures (approx.) */
 var tiles=[],funds=TORIDE_FUNDS_YEN,year=2026,month=12,tool="enter",msg="";
 var denseVersion=0; /* v6.14: densifyHouses runs once per version */
 var cam={ox:0,oy:0,zoom:0.72,rot:0},sel=null,interior=null,roomRot=0,interiorPerson=null,raf=0,lastT=0;
@@ -58,7 +58,7 @@ function inB(x,y){return x>=0&&y>=0&&x<W&&y<H;}
 function tile(x,y){return inB(x,y)?tiles[idx(x,y)]:null;}
 var POP=[0,8,24,60,120,220],JOBC=[0,6,18,45,90,160],JOBI=[0,10,28,60,110,180];
 var COST={R:100,C:100,I:100,road:10,park:50,bull:5};
-var NAMES={R:["一戸建て","アパート","井野団地風の住棟","マンション","住宅"],
+var NAMES={R:["一戸建て","アパート","湾岸マンション風の住棟","マンション","住宅"],
  C:["居酒屋","食堂","商店","カフェ","コンビニ","銀行"],I:["倉庫","工場","作業場","配送所"]};
 function mkBuilding(kind,level,special,name,rot){
  return {kind:kind,level:level||1,seed:Math.floor(rnd()*1e9),grow:1,rot:rot||0,
@@ -74,14 +74,30 @@ function mkBuilding(kind,level,special,name,rot){
    along the R6/Joban diagonal, Kirin sheds NNW-SSE, Ino danchi slabs
    east-west, Daishuku grid tilted, station-east town near east-west. */
 function districtRot(x,y){
- if(x>=39&&y<11)return -12;          // キリン工場 NNW-SSE sheds
+ if(x>=56||y>=46)return (Math.floor(x/6)+Math.floor(y/6))%3===0?-8:4;
+ if(x>=39&&y<11)return -12;          // 港の倉庫 NNW-SSE sheds
  if(x<20)return -28;                 // 白山・新町: diagonal streets
  if(y>=31&&x>=27)return -18;         // 台宿 grid tilt
  if(x>=36&&y>=20&&y<31)return 4;     // 井野団地・東側 grid
  return 10;                          // 駅東の街
 }
 function riverY(x){return 38+Math.min(4,Math.floor(x/12));} /* levee row; water below */
-var JOBAN=[[56,11],[50,14],[44,17],[38,20],[33,21],[29.5,21.5],[27.5,23],[26.5,26],[25.5,29],[23.5,34],[20.5,40],[17.5,45]];
+/* v6.59 (Shoma 23:10-23:12): the town is five times the
+   area (140x92 = 12,880 tiles, exactly 5x the old 56x46)
+   and it is no longer Toride -- it is the Tokyo Bay
+   waterfront. The old street frame stays in the
+   north-west as the dense core (renamed to bay-side
+   districts); new districts fill the east and south,
+   and Tokyo Bay itself takes the southern shore,
+   reaching further north on the east side. coastY is
+   the first sea row for a column. */
+function coastY(x){
+ var c=83-Math.max(0,x-68)*0.30+Math.sin(x/9.5)*1.8
+      +Math.sin(x/23)*1.2;
+ return Math.max(58,Math.min(88,Math.round(c)));
+}
+function isSea(x,y){return y>=coastY(x);}
+var JOBAN=[[126,-4],[104,1],[84,5],[68,8],[56,11],[50,14],[44,17],[38,20],[33,21],[29.5,21.5],[27.5,23],[26.5,26],[25.5,29],[23.5,34],[20.5,40],[17.5,45]];
 var JOSO=[[0,15],[3,17],[8,19],[14,21],[19,22.5],[24,24]];
 function torideNowParts(){
  try{
@@ -104,10 +120,13 @@ function torideDateLabel(){
   z(n.hour)+":"+z(n.minute)+":"+z(n.second);
 }
 function formatYen(v){
- var oku=Math.floor(v/100000000),rest=v-oku*100000000;
+ var cho=Math.floor(v/1000000000000);
+ var oku=Math.floor((v-cho*1000000000000)/100000000);
+ var rest=v-cho*1000000000000-oku*100000000;
  var man=Math.floor(rest/10000),yen=rest-man*10000;
  var out="";
- if(oku)out+=oku+"億";
+ if(cho)out+=cho+"兆";
+ if(oku)out+=oku.toLocaleString()+"億";
  if(man)out+=man.toLocaleString()+"万";
  if(yen||!out)out+=yen.toLocaleString();
  return out+"円";
@@ -138,14 +157,14 @@ function baseMap(){
     利根川は南西から東へ流れ、南岸に取手緑地運動公園。台宿は南、
     越後屋は井野団地の南西。立体では北=右上、平面では北=上。 */
  // 利根川: enters from the south-west, flows east; levee + green park south bank
- for(x=0;x<W;x++){var ry=riverY(x);set(x,ry,"levee",true);
+ for(x=0;x<64;x++){var ry=riverY(x);set(x,ry,"levee",true);
   set(x,ry+1,"water",true);set(x,ry+2,"water",true);
-  for(y=ry+3;y<H;y++)set(x,y,"park",true);}
+  for(y=ry+3;y<46;y++)set(x,y,"park",true);}
  // 常磐線: big curve from the north-east, through Toride, south-west to the bridge
  line(JOBAN,function(x,y){set(x,y,"track",true);});
  // 関東鉄道常総線: Nishi-Toride down to Toride station
  line(JOSO,function(x,y){set(x,y,"track",true);});
- build(3,17,"C",2,"nishitoride","西取手駅",-35);
+ build(3,17,"C",2,"nishitoride","西湾岸駅",-35);
  set(2,17,"plaza",true);set(4,17,"plaza",true);set(3,18,"plaza",true);
  // 国道6号: diagonal from south-west to north-east, west of the Kirin plant
  line([[0,35],[7,28],[13,21],[20,14],[28,8],[36,3],[42,0]],
@@ -153,16 +172,16 @@ function baseMap(){
  // キリンビール取手工場: large plant grounds north-east, long sheds N-S
  for(y=1;y<9;y++)for(x=40;x<48;x++)set(x,y,"plaza",true);
  [[41,2],[42,2],[44,2],[45,2],[41,4],[42,4],[44,4],[45,4],[41,6],[44,6],[46,3],[46,5]]
-  .forEach(function(p){build(p[0],p[1],"I",4,"kirin","キリンビール取手工場",-12);});
+  .forEach(function(p){build(p[0],p[1],"I",4,"kirin","湾岸倉庫群",-12);});
  road(39,5);for(y=5;y<20;y++)road(39,y);for(x=32;x<40;x++)road(x,9);
  // station: long axis SSW-NNE along the Joban curve (rot=22). West exit
  // (Atre) on the north-west side, east exit at the southern end, south-east
  // side -- diagonal opposite, as in reality. Rotary south-east of the east
  // exit, elongated parallel to the station; shops along its east street.
- build(26,23,"C",3,"station","取手駅 西口",22);
- build(27,24,"C",3,"station","取手駅東口駅舎",22);
- build(26,26,"C",3,"station","取手駅東口駅舎",22);
- build(25,28,"C",3,"station","取手駅 東口",22);
+ build(26,23,"C",3,"station","湾岸駅 西口",22);
+ build(27,24,"C",3,"station","湾岸駅東口駅舎",22);
+ build(26,26,"C",3,"station","湾岸駅東口駅舎",22);
+ build(25,28,"C",3,"station","湾岸駅 東口",22);
  [[27,27],[28,27],[27,28],[28,28],[28,29],[29,28]].forEach(function(p){
   set(p[0],p[1],"plaza",true);});
  set(28,28,"park",true); /* planted island */
@@ -189,24 +208,24 @@ function baseMap(){
  // 長禅寺 on its hill + 大師公園
  [[26,32],[27,32],[26,33],[27,33]].forEach(function(p){
   set(p[0],p[1],"park",true);tile(p[0],p[1]).tree=2;});
- build(27,32,"C",2,"temple","長禅寺",15);
- build(32,30,"C",3,"bank","常陽銀行 取手支店",22);
+ build(27,32,"C",2,"temple","港の寺",15);
+ build(32,30,"C",3,"bank","湾岸銀行",22);
  // 駅前ロータリー東側の店並び: row parallel to the station (rot=22),
  // stepping south-west as it goes south, like the real street
- build(31,26,"C",2,"conveni","ローソン 取手駅東口バスターミナル",22);
- build(31,27,"C",2,"matsuya","松屋・松のや 取手店",22);
- build(31,28,"C",2,"hidakaya","日高屋 取手東口店",22);
- build(30,29,"C",2,"bamiyan","バーミヤン 取手駅東口店",22);
+ build(31,26,"C",2,"conveni","ローソン 湾岸駅東口",22);
+ build(31,27,"C",2,"matsuya","松屋・松のや 湾岸店",22);
+ build(31,28,"C",2,"hidakaya","日高屋 湾岸東口店",22);
+ build(30,29,"C",2,"bamiyan","バーミヤン 湾岸駅東口店",22);
  build(30,30,"C",2,"izakaya","居酒屋 さつま本店",22);
  build(29,31,"C",1,"mosh","MOSH＆TACOS",22);
  build(33,28,"C",1,"shinroku","新六",10);
  build(33,30,"C",2,null,"食堂",10);
  build(33,32,"C",1,null,"商店",-10);
  // 井野団地: 5-storey UR slabs east of the station (home mark in the photo)
- for(x=21;x<25;x++){build(x+DX,1+DY,"R",5,"danchi","井野団地 "+(x-20)+"号棟",6);
-   build(x+DX,3+DY,"R",5,"danchi","井野団地 "+(x-16)+"号棟",6);}
+ for(x=21;x<25;x++){build(x+DX,1+DY,"R",5,"danchi","湾岸マンション "+(x-20)+"号棟",6);
+   build(x+DX,3+DY,"R",5,"danchi","湾岸マンション "+(x-16)+"号棟",6);}
  // 越後屋 south-west of the danchi, 台宿 district to the south
- build(39,29,"C",2,"echigoya","越後屋",-10);
+ build(39,29,"C",2,"echigoya","月島もんじゃ",-10);
  for(x=30;x<48;x++)road(x,30);
  for(y=26;y<38;y++){road(34,y);road(42,y);}
  for(x=28;x<50;x++)road(x,35);
@@ -231,6 +250,43 @@ function baseMap(){
   if(a&&a.t==="grass"&&!a.b&&!a.fixed)build(p[0],p[1],p[2],p[3]);});
  [[12,7],[16,8],[20,12],[24,9]].forEach(function(p){
   set(p[0]+DX,p[1]+DY,"park");tile(p[0]+DX,p[1]+DY).tree=1;});
+ /* ---- v6.59 expansion: bay-side districts + Tokyo Bay ---- */
+ // street grids east and south (roads only take grass,
+ // so the old core, tracks and river stay untouched)
+ for(x=60;x<W-4;x+=6)for(y=4;y<coastY(x)-2;y++)road(x,y);
+ for(y=8;y<74;y+=6)for(x=54;x<W-2;x++){if(y<coastY(x)-2)road(x,y);}
+ for(x=6;x<58;x+=6)for(y=46;y<coastY(x)-2;y++)road(x,y);
+ for(y=52;y<80;y+=6)for(x=2;x<74;x++){if(y<coastY(x)-2)road(x,y);}
+ // waterfront avenues sweeping toward the bay
+ line([[54,30],[76,40],[98,50],[122,58]],function(x,y){road(x,y);});
+ line([[28,44],[48,56],[72,66],[96,72]],function(x,y){road(x,y);});
+ line([[56,12],[84,20],[112,30],[136,42]],function(x,y){road(x,y);});
+ // canal from the river mouth down to the bay
+ line([[60,42],[68,52],[78,62],[88,72]],function(x,y){
+   set(x,y,"water",true);});
+ // parks and green pockets in the new districts
+ for(var pi=0;pi<46;pi++){
+   var px=56+Math.floor(rnd()*(W-60)),py=4+Math.floor(rnd()*66);
+   if(py<coastY(px)-3){var pa=tile(px,py);
+     if(pa&&pa.t==="grass"&&!pa.b){pa.t="park";pa.tree=rnd()<0.3?2:1;}}
+   var qx=2+Math.floor(rnd()*66),qy=48+Math.floor(rnd()*30);
+   if(qy<coastY(qx)-3){var qa=tile(qx,qy);
+     if(qa&&qa.t==="grass"&&!qa.b){qa.t="park";qa.tree=rnd()<0.3?2:1;}}
+ }
+ // the bay itself, then the shore row above it
+ for(x=0;x<W;x++){
+   var cy=coastY(x);
+   for(y=cy;y<H;y++)set(x,y,"sea",true);
+   var sh=tile(x,cy-1);
+   if(sh&&sh.t==="grass"&&!sh.b){sh.t="shore";sh.fixed=true;sh.tree=0;}
+ }
+ // port: piers reaching into the bay, warehouses behind
+ [92,100,108,116].forEach(function(px){
+   var cy2=coastY(px);
+   for(y=cy2-2;y<Math.min(H,cy2+5);y++)set(px,y,"plaza",true);
+   build(px-2,cy2-4,"I",3,null,"港の倉庫",0);
+   build(px+2,cy2-4,"I",2,null,"港の倉庫",0);
+ });
  funds=TORIDE_FUNDS_YEN;var _now=torideNowParts();year=_now.year;month=_now.month;
 }
 function save(){
@@ -241,7 +297,7 @@ function save(){
 }
 function parseSave(k){
  try{var s=JSON.parse(localStorage.getItem(k)||"null");
-  if(!s||!s.tiles||(s.tiles.length!==W*H&&s.tiles.length!==28*22))return null;
+  if(!s||!s.tiles||(s.tiles.length!==W*H&&s.tiles.length!==56*46&&s.tiles.length!==28*22))return null;
   return s;}catch(e){return null;}
 }
 function load(){
@@ -260,12 +316,14 @@ function load(){
      plan-projected map; fixed landmarks/roads/river take their real places. */
   baseMap();
   var displaced=[];
-  var oldW=old.tiles.length===28*22?28:W;
+  var oldW=old.tiles.length===28*22?28:56;
   old.tiles.forEach(function(a,i){
    /* v5.31: the map grew west/north; grown buildings keep their place
-      relative to the station, shifted by (DX,DY) onto the wider frame. */
+      relative to the station, shifted by (DX,DY) onto the wider frame.
+      v6.59: the 56x46 town keeps its exact place in the north-west
+      of the 140x92 bay map; the new districts grow around it. */
    var ox=i%oldW,oy=Math.floor(i/oldW);
-   var t=oldW===W?tiles[i]:tile(ox+DX,oy+DY);if(!t)return;
+   var t=oldW===28?tile(ox+DX,oy+DY):tile(ox,oy);if(!t)return;
    if(t.fixed||t.t!=="grass"||t.b){
     // v5.30: a grown building may sit where the detailed station front
     // now is; keep it by moving it to the nearest empty lot, not deleting.
@@ -305,7 +363,7 @@ function load(){
    clear). It runs on the saved town too, then saves, so
    his current map fills in instead of only a fresh map. */
 function densifyHouses(){
- if(denseVersion>=614)return 0;
+ if(denseVersion>=659)return 0;
  function hh(x,y,n){var v=Math.sin(x*127.1+y*311.7+n*74.7)*43758.5453;
   return v-Math.floor(v);}
  var added=0;
@@ -314,7 +372,8 @@ function densifyHouses(){
   if(!a||a.t!=="grass"||a.b||a.fixed)continue;
   if(x>=23&&x<=33&&y>=20&&y<=32)continue; /* station front */
   if(x>=39&&x<=48&&y<=9)continue;         /* Kirin grounds */
-  if(y>=riverY(x))continue;                /* levee/river/park */
+  if(x<64&&y<46&&y>=riverY(x))continue;    /* levee/river/park */
+  if(y>=coastY(x)-1)continue;              /* shore and sea */
   var orthRoad=false,diagRoad=false,orthTrack=false,near2=false;
   var adjacentBuildings=0;
   for(var dy=-2;dy<=2;dy++)for(var dx=-2;dx<=2;dx++){
@@ -345,7 +404,8 @@ function densifyHouses(){
   var h2=hh(x,y,62),h3=hh(x,y,63);
   var kind="R";
   if((x>=36&&y<14&&h3>0.90)||
-     (x>=45&&y>=12&&y<20&&h3>0.96))kind="I";
+     (x>=45&&y>=12&&y<20&&h3>0.96)||
+     (y>coastY(x)-9&&h3>0.80))kind="I"; /* waterfront warehouses */
   else if(h3<(x>=29&&x<=42&&y>=19&&y<=35?0.20:0.12))kind="C";
   /* v6.14: tall buildings too. Level 4/5 towers are
      commoner toward the station-east core and the danchi
@@ -364,7 +424,7 @@ function densifyHouses(){
    name:NAMES[kind][Math.floor(hh(x,y,65)*NAMES[kind].length)]};
   added++;
  }
- denseVersion=614;save();
+ denseVersion=659;save();
  return added;
 }
 if(!load())baseMap();
@@ -437,9 +497,9 @@ function resetDestruction(){
 var resetBtn=document.createElement("button");resetBtn.type="button";resetBtn.className="sc-tool";
 resetBtn.textContent="最初";
 resetBtn.addEventListener("click",function(){
- if(window.confirm("取手駅東口の街を最初の姿に戻す？")){baseMap();densifyHouses();
+ if(window.confirm("東京湾岸の街を最初の姿に戻す？")){baseMap();densifyHouses();
   resetDestruction();interior=null;
-  root.classList.remove("interior");msg="取手駅東口の街";save();updateStatus();}});
+  root.classList.remove("interior");msg="東京湾岸の街";save();updateStatus();}});
 toolsEl.appendChild(resetBtn);
 var viewBtn=document.createElement("button");viewBtn.type="button";viewBtn.className="sc-tool";
 viewBtn.addEventListener("click",function(){
@@ -532,8 +592,8 @@ function applyTool(x,y){
  sel={x:x,y:y};
  if(a.b){interior={x:x,y:y,b:a.b};interiorPerson=null;root.classList.add("interior");
   msg=a.b.name+"の中";updateStatus();return;}
- msg={road:"道路",plaza:"駅前広場",park:"公園",levee:"利根川の堤防",
-  water:"利根川",track:"線路",slope:"坂",grass:"空き地"}[a.t]||"空き地";
+ msg={road:"道路",plaza:"駅前広場",park:"公園",levee:"隅田川の堤防",
+  water:"運河",sea:"東京湾",shore:"海岸",track:"線路",slope:"坂",grass:"空き地"}[a.t]||"空き地";
  if(a.zone)msg="区画（建っていない）";
  updateStatus();
 }
@@ -622,10 +682,10 @@ function shade(hex,f){
   r=(n>>16)&255;g=(n>>8)&255;b=n&255;}
  else{var m=hex.match(/\d+/g);r=+m[0];g=+m[1];b=+m[2];}
  var ff=1+(f-1)*(1-cl*0.55)*(0.45+0.55*dl);
- var amb=0.34+0.66*dl;
+ var amb=0.54+0.46*dl; /* v6.58: night readable, not crushed */
  r*=ff*amb*(1+0.16*tw)*(1-0.10*rn);
  g*=ff*amb*(1+0.03*tw)*(1-0.08*rn);
- b*=ff*(0.42+0.58*dl)*(1-0.22*tw)*(1-0.04*rn);
+ b*=ff*(0.60+0.40*dl)*(1-0.22*tw)*(1-0.04*rn);
  var out="rgb("+Math.min(255,Math.round(r))+","+
   Math.min(255,Math.round(g))+","+Math.min(255,Math.round(b))+")";
  if(shadeCacheN>6000){shadeCache={};shadeCacheN=0;}
@@ -656,8 +716,11 @@ function elevAt(x,y){
 }
 function elevAtCalc(x,y){
  x+=projOX;y+=projOY;
+ if(y>=coastY(Math.floor(x)))return -6;      /* Tokyo Bay surface */
+ if(y>=coastY(Math.floor(x))-1)return 2;     /* shore */
+ if(x>=56||y>=46)return 13+5*Math.sin(x/17)+4*Math.cos(y/13);
  if(y>=riverY(Math.floor(x))+0.5)return y>=riverY(Math.floor(x))+2.5?10:-5;
- if(y>=riverY(Math.floor(x))-0.5)return 13;  // 利根川堤防 crown
+ if(y>=riverY(Math.floor(x))-0.5)return 13;  // 堤防 crown
  if(x>=39&&x<49&&y<10)return 30;       // キリン工場の台地 (north-east)
  if(x<14&&y>18&&y<36)return 20;        // 白山・新町の丘 (west)
  x-=DX;y-=DY;                          // station-front hills keep their shape
@@ -1068,7 +1131,7 @@ function drawBuildingRaw(x,y,a){
       grass seams between neighbours, not lawns */
    (b.special?[0.92,0.98]:[0.90,0.78]);
  var f=boxRot(x+0.5,y+0.5,fp[0],fp[1],b.rot||0,h,
-   [shade(pal[0],1),shade(pal[1],1),shade(pal[2],1)],bz,
+   [shade(pal[0],0.94+((s>>3)%13)/100),shade(pal[1],0.96+((s>>7)%11)/100),shade(pal[2],0.92+((s>>11)%15)/100)],bz,
    detail===0);
  var D0=f.D0,C0=f.C0,B0=f.B0;
  var rows=Math.max(1,Math.round(h/15)),
@@ -1156,10 +1219,10 @@ function drawBuildingRaw(x,y,a){
   ctx.beginPath();ctx.moveTo(cp[0]-16*z,cp[1]);ctx.lineTo(cp[0]+16*z,cp[1]);ctx.stroke();
  }
  if(b.special&&cam.zoom>0.38){
-  var label={station:"取手駅東口",danchi:"井野団地",izakaya:"さつま本店",
-   conveni:"ローソン",bank:"常陽銀行",temple:"長禅寺",matsuya:"松屋・松のや",
+  var label={station:"湾岸駅東口",danchi:"湾岸マンション",izakaya:"さつま本店",
+   conveni:"ローソン",bank:"湾岸銀行",temple:"港の寺",matsuya:"松屋・松のや",
    hidakaya:"日高屋",bamiyan:"バーミヤン",shinroku:"新六",mosh:"MOSH＆TACOS",
-   kirin:"キリンビール取手工場",nishitoride:"西取手駅",echigoya:"越後屋"}[b.special];
+   kirin:"湾岸倉庫群",nishitoride:"西湾岸駅",echigoya:"月島もんじゃ"}[b.special];
   if(b.special==="station")label=b.name;
   var show=(b.special!=="station"&&b.special!=="danchi"&&b.special!=="kirin")||
    (b.special==="station"&&/(東口|西口)$/.test(b.name))||
@@ -1516,6 +1579,44 @@ function drawTile(x,y){
  var a=tile(x,y),z=cam.zoom,e=elevAt(x+0.5,y+0.5);
  var checker=(x+y)%2===0;
  var sc=gzScorchAt(x,y),burn=sc?sc.s:0;
+ if(a.t==="sea"||a.t==="shore"){
+  var envS=cityEnv(),tS=performance.now()/1000;
+  if(a.t==="shore"){
+   poly(diamond(x,y,e),shade("#c9b183",1.0),"rgba(0,0,0,.10)");
+   /* foam breathing on the waterline */
+   var foam=0.35+0.30*Math.sin(tS*1.4+x*0.7+y*0.4);
+   var f1=proj(x,y+0.86,e+0.3),f2=proj(x+1,y+0.86,e+0.3);
+   ctx.strokeStyle="rgba(240,248,250,"+Math.max(0.08,foam).toFixed(3)+")";
+   ctx.lineWidth=Math.max(1,2.2*z);
+   ctx.beginPath();ctx.moveTo(f1[0],f1[1]);ctx.lineTo(f2[0],f2[1]);ctx.stroke();
+   return;
+  }
+  /* Tokyo Bay: depth-darkened blue, moving wave crests,
+     sun/moon glitter, weather through shade() */
+  var depth=Math.min(1,(y-coastY(x))/10);
+  poly(diamond(x,y,e),
+   shade(depth<0.25?"#2e7aa8":depth<0.6?"#1f6396":"#174e7d",1.0));
+  if(z>=0.20){
+   ctx.lineWidth=Math.max(0.8,1.3*z);
+   for(var wi=0;wi<2;wi++){
+    var ph=((x*0.37+y*0.61+wi*0.5+tS*0.14)%1);
+    var wy=y+0.22+wi*0.42+Math.sin(tS*1.1+x*0.8+wi*2)*0.03;
+    var w1=proj(x+0.08+ph*0.25,wy,e+0.2),
+        w2=proj(x+0.48+ph*0.25,wy,e+0.2);
+    ctx.strokeStyle="rgba(205,235,248,"+
+      (0.20+0.30*envS.daylight+0.18*envS.night).toFixed(3)+")";
+    ctx.beginPath();ctx.moveTo(w1[0],w1[1]);ctx.lineTo(w2[0],w2[1]);ctx.stroke();
+   }
+   var gl=((x*73856093)^(y*19349663))>>>0;
+   if((gl%7)===0&&Math.sin(tS*2.2+gl%17)>0.55){
+    var gp=proj(x+0.3+(gl%40)/100,y+0.35+(gl%30)/100,e+0.3);
+    ctx.fillStyle="rgba(255,250,225,"+
+      (0.25+0.45*Math.max(envS.daylight,envS.night)).toFixed(3)+")";
+    ctx.fillRect(gp[0]-2*z,gp[1]-1*z,4*z,2*z);
+   }
+  }
+  return;
+ }
  if(a.t==="water"){
   poly(diamond(x,y,e),shade("#2e6a9e",1.0));
   ctx.strokeStyle="rgba(190,225,245,.55)";ctx.lineWidth=1.4*z;
@@ -1548,6 +1649,21 @@ function drawTile(x,y){
  var lf=0.82+Math.min(0.38,Math.max(0,e)/70);
  poly(diamond(x,y,e),shade(ground,lf),
   cam.zoom>=0.42?"rgba(0,0,0,.13)":null);
+ /* v6.58: texture belongs to the material/place, not a
+    uniform screen grain -- a few seeded patches per tile */
+ if(cam.zoom>=0.42&&burn<0.5){
+  var _h=((x*73856093)^(y*19349663))>>>0;
+  for(var _pi=0;_pi<3;_pi++){
+   var _px=x+0.18+((_h>>(_pi*5))%64)/100,
+       _py=y+0.18+((_h>>(_pi*5+3))%64)/100;
+   var _pp=proj(_px,_py,e+0.25);
+   ctx.fillStyle=(a.t==="road"||a.t==="plaza")
+    ?((_h>>_pi)&1?"rgba(255,255,255,0.05)":"rgba(0,0,0,0.08)")
+    :((_h>>_pi)&1?"rgba(255,255,220,0.06)":"rgba(20,60,20,0.08)");
+   ctx.beginPath();ctx.ellipse(_pp[0],_pp[1],
+    TW()*(0.10+((_h>>(_pi*4))%10)/90),TW()*0.055,0,0,7);ctx.fill();
+  }
+ }
  if(a.t==="slope"){
   // contour/step lines across the slope face direction (雁耕坂)
   ctx.strokeStyle="rgba(240,235,210,"+(0.5*(1-burn)).toFixed(3)+")";
@@ -1612,8 +1728,7 @@ function drawTile(x,y){
    else drawTree(x,y,a.tree||1,0.9);
   }
  }
- drawScorchDetail(x,y,e,sc);
- drawRubbleGround(x,y,e);
+ if(z>=0.30){drawScorchDetail(x,y,e,sc);drawRubbleGround(x,y,e);}
  if(sel&&sel.x===x&&sel.y===y)
   poly(diamond(x,y,e+1.2,0.02),null,"#ffe95a");
 }
@@ -1797,10 +1912,10 @@ function vehicleSmoke(x,y,z,scale,burn,seed){
 function carSpawn(){
  var moving=cars.filter(function(c){return c.state==="drive";}).length;
  if(moving>=14||cars.length>=24)return;
+ var roads=[];
+ tiles.forEach(function(a,i){if(a.t==="road")roads.push(i);});
+ if(!roads.length)return;
  for(var attempt=0;attempt<28;attempt++){
-  var roads=[];
-  tiles.forEach(function(a,i){if(a.t==="road")roads.push(i);});
-  if(!roads.length)return;
   var ri=roads[Math.floor(rnd()*roads.length)];
   var x=ri%W+0.5,y=Math.floor(ri/W)+0.5;
   if(nearestThreat(x,y,7.5))continue;
@@ -2243,6 +2358,32 @@ var gzWay=GZ_WAY;
 /* v5.79 (Shoma 12:25): he may come from any direction. Pick a
    random edge to enter from, cross the town near its centre
    with a wandering line, and leave by the opposite side. */
+/* v6.59 (Shoma 23:11): Godzilla comes from Tokyo Bay.
+   He rises out in the bay, lands on the shore, crosses
+   the waterfront town and leaves to the north-west.
+   One broad arc, sampled densely like kaijuRoute. */
+function godzillaRoute(){
+ var sx=96+rnd()*26;
+ var sy=coastY(sx)+9+rnd()*5;
+ var pts=[[sx,sy],
+          [sx-8-rnd()*8,coastY(sx)-4],
+          [72+rnd()*14,52+rnd()*8],
+          [46+rnd()*10,36+rnd()*6],
+          [29,26],
+          [16+rnd()*6,15+rnd()*5],
+          [-8,6+rnd()*8]];
+ var way=[];
+ for(var i=0;i<pts.length-1;i++){
+  var a=pts[i],b=pts[i+1];
+  var n=Math.max(4,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/2.2));
+  for(var j=1;j<=n;j++){
+   var t=j/n;
+   way.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);
+  }
+ }
+ var dx=way[0][0]-sx,dy=way[0][1]-sy,d=Math.hypot(dx,dy)||1;
+ return {x:sx,y:sy,way:way,hx:dx/d,hy:dy/d,bay:true};
+}
 function kaijuRoute(curved){
  var side=Math.floor(rnd()*4),along=0.22+rnd()*0.56,
      out=0.22+rnd()*0.56;
@@ -2756,7 +2897,11 @@ function gzFootPlant(){
  gzPlayBuf(gzAudio.stepBuf,1.0*vol,0.70+rnd()*0.06);
  gzPlayBuf(gzAudio.crashBuf,0.38*vol,0.52+rnd()*0.05,0.16);
  gz.shake=Math.min(2.0,gz.shake+1.05*vol);
- gzSpawnDust(fx,fy,7,true);
+ var _ft=tile(Math.floor(fx),Math.floor(fy));
+ if(_ft&&(_ft.t==="sea"||_ft.t==="shore")){
+  gzFire.push({kind:"splash",x:fx,y:fy,z:elevAt(fx,fy),
+   vx:0,vy:0,vz:0,life:0,max:1.7,seed:rnd(),strength:0.55});
+ }else gzSpawnDust(fx,fy,7,true);
  gzSpawnDebris(fx,fy,3,1.4,12);
  gzPrints.push({x:fx,y:fy,ang:Math.atan2(gz.hy,gz.hx),life:0,
   kind:"godzilla",side:side});
@@ -3165,7 +3310,8 @@ function gzMeshMeta(){
   var normals=new Float32Array(f.length*3),
       fills=new Array(f.length),rgb=new Float32Array(f.length*3),
       baseRgb=new Float32Array(f.length*3),
-      cx=new Float32Array(f.length),cz=new Float32Array(f.length);
+      cx=new Float32Array(f.length),cy=new Float32Array(f.length),
+      cz=new Float32Array(f.length);
   for(var i=0;i<f.length;i++){
    var fc=f[i],n=fc.length-1,a=fc[0]*3,b=fc[1]*3,c=fc[2]*3;
    var ux=v[b]-v[a],uy=v[b+1]-v[a+1],uz=v[b+2]-v[a+2],
@@ -3186,11 +3332,13 @@ function gzMeshMeta(){
    baseRgb[i*3+1]=(num2>>8)&255;
    baseRgb[i*3+2]=num2&255;
    fills[i]="rgb("+r+","+g+","+bl+")";
-   var sx=0,sz=0;
-   for(var j=0;j<n;j++){sx+=v[fc[j]*3];sz+=v[fc[j]*3+2];}
-   cx[i]=sx/n;cz[i]=sz/n;
+   var sx=0,sy=0,sz=0;
+   for(var j=0;j<n;j++){sx+=v[fc[j]*3];sy+=v[fc[j]*3+1];
+    sz+=v[fc[j]*3+2];}
+   cx[i]=sx/n;cy[i]=sy/n;cz[i]=sz/n;
   }
-  return {normals:normals,fills:fills,rgb:rgb,baseRgb:baseRgb,cx:cx,cz:cz};
+  return {normals:normals,fills:fills,rgb:rgb,baseRgb:baseRgb,
+    cx:cx,cy:cy,cz:cz};
  }
  GZ_MESH_META={
   body:build(GZ_BODY_MESH.v,GZ_BODY_MESH.f,GZ_BODY_PALETTE),
@@ -4181,7 +4329,50 @@ function gzDrawFire(){
   if(p.life<0||p.kind==="flash")return;
   var seed=(p.seed==null?((p.x||p.ox||0)*12.3+(p.y||p.oy||0)*7.7)
                         :p.seed*997.3);
-  if(p.kind==="omen"){
+  if(p.kind==="swell"||p.kind==="splash"){
+   var sAge=p.life/p.max;
+   var sFade=Math.min(1,p.life/0.25)*(1-smooth01((sAge-0.6)/0.4));
+   if(sFade<=0.01)return;
+   var sp2=gzFirePoint(p.x,p.y,p.z+2);
+   var big=p.kind==="splash";
+   var sr=TW()*(big?(2.0+5.2*sAge)*(0.45+0.55*(p.strength||1)):(0.8+2.2*sAge)*(0.5+(p.strength||0.5)));
+   /* foam ring spreading on the surface */
+   /* broken foam arcs, never a clean geometric ring */
+   ctx.lineWidth=Math.max(1.2,TW()*0.055);
+   for(var fi=0;fi<26;fi++){
+    if(gzNoise(seed+fi*4.9)<0.30)continue;
+    var fa=fi/26*6.283+gzNoise(seed+fi)*0.2;
+    var fr=sr*(0.82+0.36*gzNoise(seed+fi*2.7));
+    ctx.strokeStyle="rgba(238,248,252,"+
+      ((0.30+0.35*gzNoise(seed+fi*6.1))*sFade).toFixed(3)+")";
+    ctx.beginPath();
+    ctx.ellipse(sp2[0],sp2[1],fr,fr*(viewMode==="top"?0.92:0.42),
+      0,fa,fa+0.16+0.14*gzNoise(seed+fi*8.3));
+    ctx.stroke();
+   }
+   /* rising water: soft white-blue masses, taller for splash */
+   var drops=big?64:16;
+   for(var di=0;di<drops;di++){
+    var da=gzNoise(seed+di*7.3)*6.283;
+    var dd=Math.sqrt(gzNoise(seed+di*3.1))*sr*(big?0.85:0.6);
+    var rise=(big?300:52)*(0.35+gzNoise(seed+di*5.7))*
+      Math.sin(Math.min(1,sAge*1.15)*Math.PI)*cam.zoom;
+    gzSmokeBlob(sp2[0]+Math.cos(da)*dd,
+     sp2[1]+Math.sin(da)*dd*(viewMode==="top"?0.92:0.42)-rise,
+     TW()*(big?0.52:0.22),TW()*(big?0.58:0.20),
+     seed+di*13.7,(big?0.50:0.34)*sFade,
+     di%3?"225,242,250":"170,215,240",0.55);
+   }
+   if(big){
+    /* central column of the water explosion */
+    for(var ci=0;ci<10;ci++){
+     var ch=(ci/10)*330*Math.sin(Math.min(1,sAge*1.2)*Math.PI)*cam.zoom;
+     gzSmokeBlob(sp2[0]+(gzNoise(seed+ci*9)-0.5)*TW()*0.7,
+      sp2[1]-ch,TW()*(0.95-ci*0.07),TW()*0.66,
+      seed+900+ci*21,0.52*sFade,"235,247,252",0.5);
+    }
+   }
+  }else if(p.kind==="omen"){
    /* v6.26: dust shaken loose at the town edge by a
       footstep that is still outside the town */
    var oAge=p.life/p.max;
@@ -4573,7 +4764,7 @@ function gzUpdate(dt){
  }
  if(gz.mode==="absent"){
   gz.nextIn-=dt;
-  if(gz.nextIn<=0)gzStartOmen(kaijuRoute(true));
+  if(gz.nextIn<=0)gzStartOmen(godzillaRoute());
   return;
  }
  if(gz.mode==="omen"){
@@ -4673,6 +4864,198 @@ function gzUpdate(dt){
    if(gz.roarIn<=0)gzRoarOnce();
   }
  }
+}
+
+/* v6.60 (Shoma 2026-12-15 23:14): at night Godzilla is
+   pitch black and unreadable, so a helicopter is
+   dispatched a little after he appears, flies in and
+   holds a searchlight on him. The helicopter and its
+   light are sized in proportion to Godzilla -- the
+   machine itself is tiny next to him (body about a
+   tenth of his height, rotor disc about a sixth).
+   The light is real per-face lighting on the 3D mesh
+   (see gzLitFills): each face is lit by its angle to
+   the lamp, its distance and whether it sits inside
+   the beam cone, so the form reads solid, not as a
+   flat wash of light laid over the picture. The
+   visible beam is the same boundary-less soft light
+   as the dorsal glow. */
+var gzHeli={wait:0,t:-1,x:0,y:0,alt:0,ang:0,beam:0,depart:0};
+function gzHeliPresent(){
+ return gz.mode!=="absent"&&gz.mode!=="omen"&&
+  gz.mode!=="dead"&&!(gz.fall>0.5);
+}
+function gzHeliUpdate(dt){
+ var env=cityEnv();
+ var want=gzHeliPresent()&&env.night>0.30;
+ if(gzHeli.t<0){
+  /* the time lag: he is seen, then the helicopter is
+     dispatched -- about six seconds later */
+  gzHeli.wait=want?gzHeli.wait+dt:0;
+  if(gzHeli.wait>6){
+   gzHeli.t=0;gzHeli.depart=0;gzHeli.beam=0;
+   var vd=viewerDir();
+   gzHeli.x=gz.x+vd[0]*30-vd[1]*14;
+   gzHeli.y=gz.y+vd[1]*30+vd[0]*14;
+   gzHeli.alt=190;
+  }
+  return;
+ }
+ gzHeli.t+=dt;
+ if(!want)gzHeli.depart+=dt;else gzHeli.depart=0;
+ var vd2=viewerDir();
+ /* hold station on the viewer's side, swinging slowly
+    from one flank to the other so the light rakes
+    across him and the form keeps turning in it */
+ var swing=Math.sin(gzHeli.t*0.11)*0.85;
+ var ca=Math.cos(swing),sa=Math.sin(swing);
+ var ox=vd2[0]*ca-vd2[1]*sa,oy=vd2[1]*ca+vd2[0]*sa;
+ var rad=8.6+Math.sin(gzHeli.t*0.07+1.3)*1.0;
+ var tx=gz.x+ox*rad,ty=gz.y+oy*rad;
+ if(gzHeli.depart>0){tx=gz.x+vd2[0]*34-vd2[1]*16;
+  ty=gz.y+vd2[1]*34+vd2[0]*16;}
+ var dx=tx-gzHeli.x,dy=ty-gzHeli.y,d=Math.hypot(dx,dy);
+ var spd=gzHeli.depart>0?7.5:Math.min(6.5,0.55+d*0.85);
+ if(d>0.01){var st=Math.min(d,spd*dt);
+  gzHeli.x+=dx/d*st;gzHeli.y+=dy/d*st;
+  gzHeli.ang=Math.atan2(dy,dx);}
+ var tAlt=gzHeli.depart>0?230:345+
+  Math.sin(gzHeli.t*0.9)*7;
+ gzHeli.alt+=(tAlt-gzHeli.alt)*Math.min(1,dt*0.8);
+ /* the lamp comes on as it closes in, not from afar */
+ var near=1-Math.min(1,Math.max(0,(d-3.2)/7));
+ gzHeli.beam+=(((gzHeli.depart>0)?0:near*near)-
+  gzHeli.beam)*Math.min(1,dt*1.6);
+ if(gzHeli.depart>7){gzHeli.t=-1;gzHeli.wait=0;gzHeli.beam=0;}
+}
+/* lamp position in Godzilla model space (x fwd, y side,
+   z up), or null when the beam is off */
+function gzHeliLampModel(){
+ if(gzHeli.t<0||gzHeli.beam<0.02)return null;
+ var dx=gzHeli.x-gz.x,dy=gzHeli.y-gz.y;
+ return {x:(gz.hx*dx+gz.hy*dy)/GZ_SIZE,
+  y:(-gz.hy*dx+gz.hx*dy)/GZ_SIZE,
+  z:gzHeli.alt/64/GZ_SIZE*1.02,i:gzHeli.beam};
+}
+function gzHeliDraw(){
+ if(gzHeli.t<0)return;
+ var hp=proj(gzHeli.x,gzHeli.y,
+  elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt);
+ var tw=TW(),now=performance.now()/1000;
+ /* aim at his chest; the pool of light on him and the
+    ground is soft, with no edge anywhere */
+ var aim=proj(gz.x+gz.hx*0.6,gz.y+gz.hy*0.6,
+  elevAt(gz.x,gz.y)+205);
+ if(gzHeli.beam>0.02){
+  var b=gzHeli.beam;
+  gzSoftStroke(ctx,function(){
+   ctx.beginPath();ctx.moveTo(hp[0],hp[1]+tw*0.10);
+   ctx.lineTo(aim[0],aim[1]);},
+   "255,244,214",0.10*b,tw*0.95,tw*1.35);
+  gzSoftStroke(ctx,function(){
+   ctx.beginPath();ctx.moveTo(hp[0],hp[1]+tw*0.10);
+   ctx.lineTo(aim[0],aim[1]);},
+   "255,250,230",0.12*b,tw*0.40,tw*0.75);
+  gzSoftGlow(ctx,aim[0],aim[1],tw*2.5,tw*2.1,
+   "255,246,220",0.15*b);
+  var gp=proj(gz.x,gz.y,elevAt(gz.x,gz.y)+2);
+  gzSoftGlow(ctx,gp[0],gp[1],tw*3.1,tw*1.35,
+   "255,240,205",0.20*b);
+ }
+ /* the machine: tiny against Godzilla. Body length
+    about 0.62 tile, rotor disc about 1.0 tile, where
+    Godzilla stands about 5.7 tiles tall on screen. */
+ var s=tw*0.74;
+ var bob=Math.sin(now*2.1)*tw*0.03;
+ var cxp=hp[0],cyp=hp[1]+bob;
+ var vd=viewerDir();
+ var fx=vd[0],fy=vd[1];
+ /* nose toward Godzilla, in screen terms */
+ var gx2=aim[0]-cxp,gy2=aim[1]-cyp;
+ var gl=Math.hypot(gx2,gy2)||1;gx2/=gl;gy2/=gl;
+ var px=-gy2,py=gx2;
+ ctx.save();
+ /* rotor disc: a blurred ellipse, strobing faintly */
+ ctx.globalAlpha=0.30+0.10*Math.sin(now*47);
+ ctx.strokeStyle="rgba(190,205,220,0.85)";
+ ctx.lineWidth=Math.max(1,tw*0.035);
+ ctx.beginPath();
+ ctx.ellipse(cxp,cyp-s*0.34,s*0.82,s*0.20,
+  Math.atan2(gy2,gx2),0,7);
+ ctx.stroke();
+ ctx.globalAlpha=1;
+ /* tail boom + fin */
+ ctx.strokeStyle="#20262e";ctx.lineCap="round";
+ ctx.lineWidth=Math.max(1.2,s*0.13);
+ ctx.beginPath();
+ ctx.moveTo(cxp-gx2*s*0.30,cyp-gy2*s*0.30-s*0.05);
+ ctx.lineTo(cxp-gx2*s*1.05,cyp-gy2*s*1.05-s*0.22);
+ ctx.stroke();
+ ctx.lineWidth=Math.max(1,s*0.09);
+ ctx.beginPath();
+ ctx.moveTo(cxp-gx2*s*1.05,cyp-gy2*s*1.05-s*0.34);
+ ctx.lineTo(cxp-gx2*s*1.05,cyp-gy2*s*1.05+s*0.02);
+ ctx.stroke();
+ /* tail rotor blur */
+ ctx.globalAlpha=0.35;
+ ctx.strokeStyle="rgba(190,205,220,0.8)";
+ ctx.lineWidth=Math.max(1,tw*0.03);
+ ctx.beginPath();
+ ctx.ellipse(cxp-gx2*s*1.05+px*s*0.05,
+  cyp-gy2*s*1.05-s*0.16,s*0.05,s*0.20,0,0,7);
+ ctx.stroke();
+ ctx.globalAlpha=1;
+ /* body: dark hull with a lit belly edge from its
+    own lamp, glass nose toward Godzilla */
+ ctx.fillStyle="#323d48";
+ ctx.beginPath();
+ ctx.ellipse(cxp,cyp,s*0.52,s*0.30,
+  Math.atan2(gy2,gx2),0,7);
+ ctx.fill();
+ ctx.fillStyle="rgba(150,190,220,0.85)";
+ ctx.beginPath();
+ ctx.ellipse(cxp+gx2*s*0.34,cyp+gy2*s*0.34-s*0.05,
+  s*0.20,s*0.17,Math.atan2(gy2,gx2),0,7);
+ ctx.fill();
+ ctx.strokeStyle="rgba(255,240,205,0.55)";
+ ctx.lineWidth=Math.max(1,s*0.06);
+ ctx.beginPath();
+ ctx.ellipse(cxp,cyp+s*0.06,s*0.48,s*0.26,
+  Math.atan2(gy2,gx2),0.15*Math.PI,0.85*Math.PI);
+ ctx.stroke();
+ /* skids */
+ ctx.strokeStyle="#161c22";
+ ctx.lineWidth=Math.max(1,s*0.07);
+ [-1,1].forEach(function(sd2){
+  ctx.beginPath();
+  ctx.moveTo(cxp-gx2*s*0.42+px*sd2*s*0.20,
+   cyp-gy2*s*0.42+py*sd2*s*0.20+s*0.42);
+  ctx.lineTo(cxp+gx2*s*0.46+px*sd2*s*0.20,
+   cyp+gy2*s*0.46+py*sd2*s*0.20+s*0.42);
+  ctx.stroke();
+ });
+ /* searchlight housing + the lamp itself */
+ ctx.fillStyle="#11161c";
+ ctx.beginPath();
+ ctx.arc(cxp+gx2*s*0.30,cyp+gy2*s*0.30+s*0.24,
+  s*0.13,0,7);ctx.fill();
+ if(gzHeli.beam>0.02)
+  gzSoftGlow(ctx,cxp+gx2*s*0.34,
+   cyp+gy2*s*0.34+s*0.26,tw*0.55,tw*0.55,
+   "255,250,232",0.85*gzHeli.beam);
+ /* navigation lights: red/green sides, white tail,
+    blinking anti-collision beacon */
+ var blink=(now%1.1)<0.09?1:0.12;
+ ctx.fillStyle="rgba(255,60,50,"+(0.95*blink)+")";
+ ctx.beginPath();ctx.arc(cxp,cyp-s*0.30,
+  Math.max(1.1,tw*0.035),0,7);ctx.fill();
+ ctx.fillStyle="rgba(255,70,60,0.9)";
+ ctx.beginPath();ctx.arc(cxp+px*s*0.30,cyp+py*s*0.30,
+  Math.max(1,tw*0.03),0,7);ctx.fill();
+ ctx.fillStyle="rgba(80,255,140,0.9)";
+ ctx.beginPath();ctx.arc(cxp-px*s*0.30,cyp-py*s*0.30,
+  Math.max(1,tw*0.03),0,7);ctx.fill();
+ ctx.restore();
 }
 /* ---------- 3D body: shaded boxes in map space ---------- */
 var kaijuFacePool=[]; /* v5.86: one reused face list */
@@ -4873,11 +5256,14 @@ function gzDrawBody(beamFn){
  var _finGlowL=0;
  if(gz.act==="beam"&&gz.actPhase<GZ_BEAM.hold)
   _finGlowL=smooth01(gz.actPhase/GZ_BEAM.fin);
+ var _lamp=gzHeliLampModel();
  var _shadeKey=Math.round(_envL.daylight*20)+"|"+
   Math.round(_envL.twilight*10)+"|"+Math.round(_envL.cloud*5)+
   "|"+Math.round(_envL.rain*4)+"|"+
   Math.round(Math.atan2(gz.hy,gz.hx)*4)+"|"+
-  Math.round(_finGlowL*6);
+  Math.round(_finGlowL*6)+"|"+
+  (_lamp?Math.round(Math.atan2(_lamp.y,_lamp.x)*10)+","+
+   Math.round(_lamp.z*4)+","+Math.round(_lamp.i*8):"-");
  function gzLitFills(part){
   if(part._litKey===_shadeKey)return part._lit;
   var n=part.fills.length,fills=new Array(n),
@@ -4902,6 +5288,33 @@ function gzDrawBody(beamFn){
    var g=part.baseRgb[i*3+1]*li*(1+0.04*tw)+rim*95;
    var b=part.baseRgb[i*3+2]*(li*(0.82+0.18*dl)+
      (1-dl)*0.10*sky)*(1-0.20*tw)+rim*150;
+   /* v6.60: the helicopter searchlight, per face.
+      Direction from the face to the lamp, the face's
+      angle to it, distance falloff and the beam cone
+      (aimed at his chest) together decide how much
+      light the face takes -- faces turned toward the
+      lamp light up, faces turned away stay dark, so
+      he reads as a solid body in the beam. */
+   if(_lamp){
+    var fdx=_lamp.x-part.cx[i],fdy=_lamp.y-part.cy[i],
+        fdz=_lamp.z-part.cz[i];
+    var fd=Math.hypot(fdx,fdy,fdz)||1;
+    var nd=(nx*fdx+ny*fdy+nz*fdz)/fd;
+    if(nd>0){
+     /* cone: angle between lamp->face and lamp->chest */
+     var ax2=0.1-_lamp.x,ay2=0-_lamp.y,az2=1.80-_lamp.z;
+     var al=Math.hypot(ax2,ay2,az2)||1;
+     var cosC=(-fdx*ax2-fdy*ay2-fdz*az2)/(fd*al);
+     var cone=smooth01((cosC-0.22)/0.58);
+     if(cone>0){
+      var att=16/(6+fd*fd*0.42);
+      var sp=_lamp.i*cone*Math.pow(nd,1.25)*att*1.45;
+      r+=part.baseRgb[i*3]*sp*1.06+sp*11;
+      g+=part.baseRgb[i*3+1]*sp*1.02+sp*10;
+      b+=part.baseRgb[i*3+2]*sp*0.92+sp*8;
+     }
+    }
+   }
    r=Math.min(255,Math.round(r));
    g=Math.min(255,Math.round(g));
    b=Math.min(255,Math.round(b));
@@ -5257,9 +5670,9 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
         height within the plate (finHgtF), so tail
         plates reach the same core as back plates. */
      var hh=bm.finHgtF[fi];
-     var k2=Math.min(1,lit*(0.30+0.85*Math.pow(hh,1.15)));
-     var hot=Math.pow(hh,2.1);
-     var tr=45+(238-45)*hot,tg=140+(250-140)*hot,
+     var k2=Math.min(1,lit*(0.62+0.72*Math.pow(hh,1.05)));
+     var hot=Math.pow(hh,1.35);
+     var tr=35+(245-35)*hot,tg=150+(252-150)*hot,
          tb=255;
      fill="rgb("+Math.round(_bodyLit.rgb[fi*3]+(tr-_bodyLit.rgb[fi*3])*k2)+","
       +Math.round(_bodyLit.rgb[fi*3+1]+(tg-_bodyLit.rgb[fi*3+1])*k2)+","
@@ -5489,15 +5902,15 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
      var gx=a.g[0]+(b.g[0]-a.g[0])*k;
      var gs=a.g[3]+(b.g[3]-a.g[3])*k;
      var gw=a.g[4]+(b.g[4]-a.g[4])*k;
-     var gr=TW()*(gx<-1.4?0.30:0.62+gw*0.95);
+     var gr=TW()*(gx<-1.4?0.40:0.72+gw*0.95);
      gzSoftGlow(ctx,
       a.p[0]+(b.p[0]-a.p[0])*k,
       a.p[1]+(b.p[1]-a.p[1])*k,
-      gr,gr*0.82,"120,205,255",0.045*gs);
+      gr,gr*0.82,"110,200,255",0.10*gs);
      gzSoftGlow(ctx,
       a.p[0]+(b.p[0]-a.p[0])*k,
       a.p[1]+(b.p[1]-a.p[1])*k,
-      gr*0.45,gr*0.37,"225,246,255",0.060*gs);
+      gr*0.48,gr*0.40,"230,248,255",0.13*gs);
     }
    }
   })();
@@ -5528,10 +5941,17 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
   if(finGlowPts.length){
    ctx.save();ctx.globalCompositeOperation="lighter";
    finGlowPts.forEach(function(g){
-    if(g[0]<-1.4)return; /* tail skin stays dark */
-    var gp=P([g[0],g[1],g[2]]),gr=TW()*(0.55+g[4]*0.80);
+    var gp=P([g[0],g[1],g[2]]);
+    if(g[0]<-1.4){ /* tight on tail plates only */
+     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.34,TW()*0.27,
+      "170,225,255",0.22*g[3]);
+     return;
+    }
+    var gr=TW()*(0.85+g[4]*1.05);
     gzSoftGlow(ctx,gp[0],gp[1],gr,gr*0.82,
-     "130,210,255",0.13*g[3]);
+     "120,205,255",0.22*g[3]);
+    gzSoftGlow(ctx,gp[0],gp[1],gr*0.42,gr*0.35,
+     "240,252,255",0.17*g[3]);
    });
    ctx.restore();
   }
@@ -5668,6 +6088,22 @@ function gzOmenPoint(){
 function gzOmenStep(i){
  var strength=[0.16,0.32,0.55,0.90][i]||0.9;
  var pt=gzOmenPoint();
+ if(gz.omenRoute&&gz.omenRoute.bay){
+  /* v6.59 (Shoma 23:11): no footstep omen from the sea.
+     Instead a premonition: the bay surface swells and
+     foams where he is about to rise, birds of spray
+     bursting up, the swell growing each beat. */
+  var sp=[gz.omenRoute.x,gz.omenRoute.y];
+  gzFire.push({kind:"swell",x:sp[0],y:sp[1],
+   z:elevAt(sp[0],sp[1]),vx:0,vy:0,vz:0,
+   life:0,max:3.4,seed:rnd(),strength:strength});
+  gz.shake=Math.max(gz.shake,[0.03,0.07,0.13,0.22][i]||0.22);
+  if(i>=2)gzPlayBuf(gzAudio.crashBuf,0.16*strength,0.40,0.22);
+  msg=i<2?"東京湾の海面が、静かに盛り上がってくる…"
+         :"海が泡立っている。何かが上がってくる";
+  updateStatus();
+  return;
+ }
  /* distant steps are lower and softer; the last one is
     nearly a real foot plant */
  gzPlayBuf(gzAudio.stepBuf,strength,0.52+i*0.06);
@@ -5707,7 +6143,7 @@ function gzStartOmen(route){
    try{gzAudio.theme.currentTime=0;}catch(e){}
   }
  }
- msg="地鳴りが近づいてくる…";updateStatus();
+ msg=route&&route.bay?"東京湾が、妙に静かだ…":"地鳴りが近づいてくる…";updateStatus();
 }
 function gzOmenUpdate(dt){
  if(gz.omenT<0)return;
@@ -5723,14 +6159,21 @@ function gzOmenUpdate(dt){
  else gzAppearanceAudio();
 }
 function gzSpawnGodzilla(route){
- var rt=route||kaijuRoute(true);
+ var rt=route||godzillaRoute();
  gz.mode="approach";gz.x=rt.x;gz.y=rt.y;gz.wi=0;gzWay=rt.way;
  gz.hx=rt.hx;gz.hy=rt.hy;gz.hp=GZ_HP_MAX;gz.hpMax=GZ_HP_MAX;gz.hurtAgo=99;gz.fall=0;gz.deadT=0;gz.stagger=0;
  gz.foe=null;gz.anger=0;
  gz.roaredLeave=false;gz.roarT=-1;
  gz.act="none";gz.actT=8+rnd()*6;gz.charge=0;gz.tailSweep=0;gz.compress=0;
  gzLoadAudio();gzAppearanceAudio();
- msg="ゴジラ出現";updateStatus();
+ /* v6.59: dobaan -- he bursts out of Tokyo Bay in a
+    water explosion, then lands and walks ashore. */
+ gzFire.push({kind:"splash",x:gz.x,y:gz.y,
+  z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,
+  life:0,max:3.6,seed:rnd(),strength:1});
+ gz.shake=Math.max(gz.shake,0.85);
+ gzPlayBuf(gzAudio.crashBuf,0.95,0.46,0.05);
+ msg="ゴジラ出現。東京湾から上陸する";updateStatus();
 }
 function gzTestSummon(){
  gzEnsureCtx();gzLoadAudio();
@@ -5739,7 +6182,7 @@ function gzTestSummon(){
   gzStartOmen(gz.omenRoute);
  }else if(gz.mode==="absent"||gz.mode==="leave"||gz.mode==="dead"){
   gz.beamQueued=false;
-  gzStartOmen(kaijuRoute(true));
+  gzStartOmen(godzillaRoute());
  }else if(gz.act==="beam"){
   /* mid-beam the music belongs to the beam timeline */
   gzAppearanceAudio();
@@ -5752,7 +6195,7 @@ function gzTestSummon(){
 function gzTestBeam(){
  gzEnsureCtx();gzLoadAudio();
  if(gz.mode==="absent"||gz.mode==="leave"||gz.mode==="dead"){
-  gzStartOmen(kaijuRoute(true));gz.beamQueued=true;
+  gzStartOmen(godzillaRoute());gz.beamQueued=true;
   msg="地鳴りが近づいてくる…町に入ったらチャージ開始";
  }else if(gz.mode==="omen"||gz.mode==="approach"){
   gz.beamQueued=true;
@@ -6605,7 +7048,7 @@ function kaijuDrawBeam(k){
  ctx.restore();
 }
 function updateKaiju(dt){
- gzUpdate(dt);
+ gzUpdate(dt);gzHeliUpdate(dt);
  KAIJU.forEach(function(k){kaijuUpdate(k,dt);});
  var actors=[];
  if(gz.mode!=="absent"&&gz.mode!=="omen")actors.push(gz);
@@ -6928,10 +7371,10 @@ function drawGrain(w,h){
   var c=document.createElement("canvas");c.width=c.height=128;
   var g=c.getContext("2d"),seed=534;
   function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;}
-  for(var i=0;i<2600;i++){
+  for(var i=0;i<650;i++){
    var v=rnd();
-   g.fillStyle=v<0.5?"rgba(0,0,0,0.10)":"rgba(255,255,255,0.10)";
-   g.fillRect(Math.floor(rnd()*128),Math.floor(rnd()*128),2,2);
+   g.fillStyle=v<0.5?"rgba(0,0,0,0.022)":"rgba(255,255,255,0.022)";
+   g.fillRect(Math.floor(rnd()*128),Math.floor(rnd()*128),1,1);
   }
   grainPat=ctx.createPattern(c,"repeat");
  }
@@ -6952,7 +7395,7 @@ function drawGrain(w,h){
   grainPat.setTransform(new DOMMatrix()
    .translate(cam.ox%period,cam.oy%period).scale(gs,gs));
  }
- ctx.save();ctx.fillStyle=grainPat;ctx.fillRect(0,0,w,h);ctx.restore();
+ ctx.save();ctx.globalAlpha=0.55-0.30*cityEnv().night;ctx.fillStyle=grainPat;ctx.fillRect(0,0,w,h);ctx.restore();
 }
 
 /* v6.55 (Shoma 22:32): the town follows the same clock
@@ -7080,7 +7523,7 @@ function cityGlow(x,y,rx,ry,stops){
 function drawCityEnv(w,h,env,order,onScr){
  /* darkness / twilight / cloud / fog grade */
  if(env.night>0.02){
-  ctx.fillStyle="rgba(10,16,42,"+(0.36*env.night).toFixed(3)+")";
+  ctx.fillStyle="rgba(10,16,42,"+(0.17*env.night).toFixed(3)+")";
   ctx.fillRect(0,0,w,h);
  }
  if(env.twilight>0.02&&env.daylight<0.85){
@@ -7107,7 +7550,7 @@ function drawCityEnv(w,h,env,order,onScr){
   w/2,h/2,Math.max(w,h)*0.78);
  vg.addColorStop(0,"rgba(4,6,14,0)");
  vg.addColorStop(1,"rgba(4,6,14,"+
-  (0.10+0.16*env.night).toFixed(3)+")");
+  (0.05+0.07*env.night).toFixed(3)+")");
  ctx.fillStyle=vg;ctx.fillRect(0,0,w,h);
  var night=env.night;
  if(night>0.04){
@@ -7370,30 +7813,53 @@ function drawCity(dt){
   }
   else if(it.type==="car")drawCar(it.o);
   else if(it.type==="train")drawTrainCar(it.o);
-  else if(it.type==="kaiju")drawKaijuActor(it.o);
+  else if(it.type==="kaiju"){
+   if(it.o.kind==="godzilla"){
+    var _gt=tile(Math.floor(it.o.x),Math.floor(it.o.y));
+    if(_gt&&(_gt.t==="sea"||_gt.t==="shore")){
+     var _wp=proj(it.o.x,it.o.y,elevAt(it.o.x,it.o.y)+2);
+     var _wt=performance.now()/1000;
+     for(var _wi2=0;_wi2<3;_wi2++){
+      var _wr=TW()*(0.9+_wi2*0.55+0.12*Math.sin(_wt*2.4+_wi2*2));
+      ctx.strokeStyle="rgba(238,248,252,"+(0.42-_wi2*0.11).toFixed(3)+")";
+      ctx.lineWidth=Math.max(1.2,TW()*0.045);
+      ctx.beginPath();
+      ctx.ellipse(_wp[0],_wp[1],_wr,_wr*(viewMode==="top"?0.92:0.42),0,0,7);
+      ctx.stroke();
+     }
+    }
+   }
+   drawKaijuActor(it.o);
+  }
  });
  gzDrawFire();gzDrawDebris();kaijuLabels(actors);
  var env=cityEnv();
- drawCityEnv(w,h,env,order,onScr);
+ drawCityEnv(w,h,env,order,onScr);gzHeliDraw();
  drawSkyClouds(w,h,dt);
  if(cam.zoom>0.32){
-  drawLabel(36.5,30.2,elevAt(36.5,30.2)+6,"芸大通り");
+  drawLabel(36.5,30.2,elevAt(36.5,30.2)+6,"海岸通り");
   drawLabel(34.5,29.2,elevAt(34.5,29.2)+10,"さくら坂");
-  drawLabel(32.5,32.5,elevAt(32.5,32.5)+6,"大師通り");
+  drawLabel(32.5,32.5,elevAt(32.5,32.5)+6,"港町通り");
   drawLabel(30.5,22.6,elevAt(30.5,22.6)+16,"雁耕坂");
-  drawLabel(17.5+DX,5.2+DY,elevAt(17.5+DX,5.2+DY)+12,"台宿坂上");
-  drawLabel(22.5+DX,2.2+DY,elevAt(22.5+DX,2.2+DY)+34,"井野団地");
-  drawLabel(27.5,32.6,elevAt(27.5,32.6)+42,"長禅寺の丘");
+  drawLabel(17.5+DX,5.2+DY,elevAt(17.5+DX,5.2+DY)+12,"湾岸坂上");
+  drawLabel(22.5+DX,2.2+DY,elevAt(22.5+DX,2.2+DY)+34,"湾岸マンション");
+  drawLabel(27.5,32.6,elevAt(27.5,32.6)+42,"港の丘");
   drawLabel(28.3,26.0,elevAt(28.3,26.0)+8,"東口ロータリー");
-  drawLabel(43.5,4.5,60,"キリンビール取手工場");
-  drawLabel(3.5,16.2,40,"西取手");
-  drawLabel(7.5,24.5,36,"白山");
-  drawLabel(8.5,31.5,36,"新町");
-  drawLabel(36.5,34.5,30,"台宿");
-  drawLabel(39.5,28.2,36,"越後屋");
-  drawLabel(41,44.5,24,"取手緑地運動公園");
-  drawLabel(20,39.5,24,"利根川");
-  drawLabel(40,17.5,40,"常磐線");
+  drawLabel(43.5,4.5,60,"湾岸倉庫群");
+  drawLabel(3.5,16.2,40,"西湾岸");
+  drawLabel(7.5,24.5,36,"芝浦");
+  drawLabel(8.5,31.5,36,"品川");
+  drawLabel(36.5,34.5,30,"豊洲");
+  drawLabel(39.5,28.2,36,"月島");
+  drawLabel(41,44.5,24,"湾岸緑地公園");
+  drawLabel(20,39.5,24,"隅田川");
+  drawLabel(40,17.5,40,"湾岸線");
+  drawLabel(84,34,34,"有明");
+  drawLabel(112,44,34,"お台場");
+  drawLabel(64,60,30,"晴海");
+  drawLabel(104,66,30,"東京港");
+  drawLabel(100,84,10,"東京湾");
+  drawLabel(52,86,10,"東京湾");
  }
  ctx.restore();
  drawGrain(w,h);
@@ -7516,7 +7982,7 @@ function keanuSheetLoad(){
  }
  if(window.HV_KEANU_ROOM_B64){use(window.HV_KEANU_ROOM_B64);return;}
  if(typeof fetch!=="function")return;
- fetch("hv-keanu-room-b64.js?v=657").then(function(r){
+ fetch("hv-keanu-room-b64.js?v=659").then(function(r){
   if(!r.ok)throw new Error(r.status);return r.text();
  }).then(function(t){
   (0,eval)(t);
@@ -7991,7 +8457,7 @@ canvas.addEventListener("pointermove",function(e){
   var cx=ps.cx-r.left,cy=ps.cy-r.top;
   if(gesture.pinchD>=24&&ps.d>=24){
    var ratio=Math.max(0.78,Math.min(1.28,ps.d/gesture.pinchD));
-   var nz=Math.max(0.22,Math.min(1.9,cam.zoom*ratio));
+   var nz=Math.max(0.13,Math.min(1.9,cam.zoom*ratio));
    cam.ox=cx-(cx-cam.ox)*nz/cam.zoom;
    cam.oy=cy-(cy-cam.oy)*nz/cam.zoom;
    cam.zoom=nz;
@@ -8068,12 +8534,12 @@ canvas.addEventListener("wheel",function(e){
  e.preventDefault();if(interior){roomRot+=(e.deltaY>0?1:-1)*0.06;return;}
  var r=canvas.getBoundingClientRect();
  var cx=e.clientX-r.left,cy=e.clientY-r.top;
- var nz=Math.max(0.22,Math.min(1.9,cam.zoom*(e.deltaY<0?1.12:0.89)));
+ var nz=Math.max(0.13,Math.min(1.9,cam.zoom*(e.deltaY<0?1.12:0.89)));
  cam.ox=cx-(cx-cam.ox)*nz/cam.zoom;
  cam.oy=cy-(cy-cam.oy)*nz/cam.zoom;
  cam.zoom=nz;
 },{passive:false});
-window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,
+window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_heli:gzHeli,
  _cars:cars,_trainCars:trainCars,_scorch:gzScorch,_rubble:gzRubble,
  summonGodzilla:function(){summonKaiju("godzilla");},
  testSummonGodzilla:gzTestSummon,testBeam:gzTestBeam,
