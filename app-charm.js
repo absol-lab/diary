@@ -3792,11 +3792,11 @@ async function actressLockLoadSounds(){
   actressLockLoading = true;
   try{
     let data = null;
-    try{ data = JSON.parse(localStorage.getItem('zukan.locksnd.v1') || 'null'); }catch(e){}
+    try{ data = JSON.parse(localStorage.getItem('zukan.locksnd.v2') || 'null'); }catch(e){}
     if(!data){
       const j = await relayCall('get', 'damplow-lock-sounds.json');
       data = JSON.parse(j.content);
-      try{ localStorage.setItem('zukan.locksnd.v1', JSON.stringify(data)); }catch(e){}
+      try{ localStorage.setItem('zukan.locksnd.v2', JSON.stringify(data)); }catch(e){}
     }
     const ac = actressLockACtx();
     const bufs = {};
@@ -3829,6 +3829,14 @@ function actressLockBeep(freq, dur, delay){
   }catch(e){}
 }
 
+
+function actressLockResult(ok){
+  try{
+    actressLockLoadSounds();
+    if(!actressLockBufs) return;
+    actressLockPlay(actressLockBufs[ok? 'ok': 'ng'], 1, 0.9, 0);
+  }catch(e){}
+}
 function actressLockKey(k){
   const scale = {'1':0,'2':2,'3':4,'4':5,'5':7,'6':9,'7':11,'8':12,'9':14,'0':16};
   const rowFreq = {}; Object.keys(scale).forEach(k=> rowFreq[k] = 784 * Math.pow(2, scale[k] / 12));
@@ -3844,7 +3852,7 @@ async function actressLockTryOpen(){
   const has = !!actressLockHash();
   if(!has || actressLockMode !== 'open' || actressLockText) return;
   if(await actressHashPw(actressLockPin) === actressLockHash()){
-    actressUnlocked = true; actressLockPin = ''; actressLockErr = ''; actressLockBeep(1319, 0.12); actressLockBeep(1760, 0.2, 0.1); renderHumor();
+    actressUnlocked = true; actressLockPin = ''; actressLockErr = ''; actressLockResult(true); renderHumor();
   }
 }
 function actressLockHTML(){
@@ -3920,11 +3928,11 @@ async function actressLockSubmit(){
   if(mode === 'open'){
     if(!pin){ actressLockErr = 'パスワードを入れてね'; renderHumor(); return; }
     if(await actressHashPw(pin) === actressLockHash()){ actressUnlocked = true; actressLockPin = ''; actressLockErr = ''; renderHumor(); }
-    else { actressLockErr = 'パスワードが違うよ'; actressLockPin = ''; renderHumor(); }
+    else { actressLockErr = 'パスワードが違うよ'; actressLockPin = ''; actressLockResult(false); renderHumor(); }
     return;
   }
   if(mode === 'change' && actressLockStep === 0){
-    if(await actressHashPw(pin) !== actressLockHash()){ actressLockErr = '今のパスワードが違うよ'; actressLockPin = ''; renderHumor(); return; }
+    if(await actressHashPw(pin) !== actressLockHash()){ actressLockErr = '今のパスワードが違うよ'; actressLockPin = ''; actressLockResult(false); renderHumor(); return; }
     actressLockStep = 1; actressLockPin = ''; actressLockErr = ''; renderHumor(); return;
   }
   const firstStep = (mode === 'set' && actressLockStep === 0) || (mode === 'change' && actressLockStep === 1);
@@ -3934,7 +3942,7 @@ async function actressLockSubmit(){
   }
   if(pin !== actressLockTmp){ actressLockErr = '2回の入力が合ってないよ'; actressLockPin = ''; renderHumor(); return; }
   try{ localStorage.setItem('zukan.actresslock.v1', await actressHashPw(pin)); }catch(e){}
-  actressUnlocked = true; actressLockMode = 'open'; actressLockPin = ''; actressLockStep = 0; actressLockTmp = ''; actressLockErr = '';
+  actressUnlocked = true; actressLockMode = 'open'; actressLockPin = ''; actressLockStep = 0; actressLockTmp = ''; actressLockErr = ''; actressLockResult(true);
   renderHumor();
 }
 
