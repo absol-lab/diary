@@ -76,8 +76,7 @@ var tiles=[],funds=TORIDE_FUNDS_YEN,year=2026,month=12,tool="enter",msg="";
 var denseVersion=0; /* v6.14: densifyHouses runs once per version */
 var cam={ox:0,oy:0,zoom:0.72,rot:0},sel=null,interior=null,roomRot=0,interiorPerson=null,raf=0,lastT=0;
 /* v6.11 (Shoma 2026-12-15 18:31): the map itself can be
-   rotated -- two-finger twist, or the turn buttons in the
-   tool column. cam.rot is radians clockwise (screen sense)
+   rotated by gesture. cam.rot is radians clockwise (screen sense)
    applied to the ground plane before projection, so the
    town AND Godzilla are genuinely seen from another angle:
    depth order, building faces, terrain sides and kaiju
@@ -567,16 +566,6 @@ labelsBtn.addEventListener("click",function(){
  try{localStorage.setItem("hvSimCityLabels",labelsOn?"1":"0");}catch(e){}
  syncTools();msg=labelsOn?"地名を表示":"地名を非表示";updateStatus();});
 toolsEl.appendChild(labelsBtn);
-var rotLBtn=document.createElement("button");rotLBtn.type="button";
-rotLBtn.className="sc-tool";
-rotLBtn.innerHTML='<span class="chip" style="background:#f2ead8"></span>↺ 回転';
-rotLBtn.addEventListener("click",function(){turnMap(-Math.PI/12);});
-toolsEl.appendChild(rotLBtn);
-var rotRBtn=document.createElement("button");rotRBtn.type="button";
-rotRBtn.className="sc-tool";
-rotRBtn.innerHTML='<span class="chip" style="background:#f2ead8"></span>↻ 回転';
-rotRBtn.addEventListener("click",function(){turnMap(Math.PI/12);});
-toolsEl.appendChild(rotRBtn);
 var northBtn=document.createElement("button");northBtn.type="button";
 northBtn.className="sc-tool";
 northBtn.addEventListener("click",function(){
@@ -584,12 +573,6 @@ northBtn.addEventListener("click",function(){
  setMapRot(0,r.width/2,r.height/2);syncTools();
  msg=viewMode==="top"?"北が上":"北は右上";updateStatus();});
 toolsEl.appendChild(northBtn);
-function turnMap(d){
- var r=stage.getBoundingClientRect();
- setMapRot(cam.rot+d,r.width/2,r.height/2);syncTools();
- var deg=Math.round(cam.rot*180/Math.PI);
- msg="マップ回転 "+(deg>0?"+":"")+deg+"°";updateStatus();
-}
 /* v6.25 (Shoma 2026-12-15 19:51): test buttons. Summon
    Godzilla on demand (with his music) and start the beam
    from the charge stage on demand, so the whole sequence
@@ -7792,7 +7775,7 @@ function gzDrawBody(beamFn){
       not drawn. One blend factor for every vertex
       carries the switch as he rises (swimAmt falls). */
    if(_swimA>0.01){
-    var _sk=_swimA>0.62?1:smooth01((_swimA-0.18)/0.50); /* v6.75: one body */
+    var _sk=_swimA>0.35?1:smooth01((_swimA-0.10)/0.25); /* v6.79: separate swim model through the rise, no black body sheet */
     if(_sk>0){
      var _ss2=clamp01((0.45-x)/3.9);
      var _sph2=_swimT*3.0-_ss2*5.4;
@@ -8200,7 +8183,7 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
      rest of the body is the dark shape under the
      sea (the shadow silhouette). Fin faces draw by
      centroid so roots under water do not sheet. */
-  var _swimOnly=(gz.swimAmt||0)>0.62;
+  var _swimOnly=(gz.swimAmt||0)>0.35; /* v6.79 */
   if(_swimOnly&&fi<GZ_BODY_MESH.fr[6][0])continue;
   if((gz.sink||0)>0.05){
    var _aboveN=0,_zSum=0;
@@ -8210,6 +8193,11 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
    }
    if(_swimOnly){
     if(_zSum/(_fc.length-1)<=-0.16)continue; /* v6.75: full plates */
+   }else if((gz.swimAmt||0)>0.18){
+    /* v6.79: during the rise a face drawn for one
+       vertex above water hung as a black sheet below
+       the fins; require its centre above water too */
+    if(_zSum/(_fc.length-1)<=0.03)continue;
    }else if(!_aboveN)continue;
   }
   pushFace(GZ_BODY_SCR,GZ_BODY_DEP,GZ_BODY_MESH.f[fi],fill,"",null);
@@ -8265,7 +8253,7 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
     /* v6.72: swimming, the head alone shows with
        the plates; require most of the face above
        the surface so no sheet hangs from the jaw */
-    if((gz.swimAmt||0)>0.45
+    if((gz.swimAmt||0)>0.18
        ?_haboveN<Math.ceil((_hfc.length-1)/2)
        :!_haboveN)continue;
    }
@@ -8282,7 +8270,7 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
     jaw opens. Dark mouth-red, tagged "head" so the beam
     interleaves with it like the rest of the face. */
  (function(){
-  if((gz.swimAmt||0)>0.62)return; /* v6.74 separate swim model */
+  if((gz.swimAmt||0)>0.35)return; /* v6.79 separate swim model */
    /* v6.42: the strip sat OUTSIDE the cheek line (y 0.205
      at the back) and flew like a red flag in his photo.
      It now runs inside the mouth line, inset from the
@@ -8361,7 +8349,7 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
    var _gx=fx,_gy=spineYAt(fx),
        _gz2=gzInterp(DORSAL_BASE,fx)+
         (fx<-1.4?0.03+0.02*st[0]:0.05+0.03*st[0]);
-   if(_swimA>0.62){
+   if(_swimA>0.35){
     var _gss=clamp01((0.45-fx)/3.9);
     var _gph=_swimT*3.0-_gss*5.4;
     _gx=fx+0.55;
@@ -8398,7 +8386,7 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
   if(!foamSp)return;
   var str=(gz.appearHold>0?0.38:
     (gz._shipChaseSpeed||gz.shipBiteT!=null)?1.0:0.66)
-   *(0.55+0.45*smooth01(((gz.swimAmt||0)-0.62)/0.20));
+   *(0.55+0.45*smooth01(((gz.swimAmt||0)-0.18)/0.35));
   if(gz.shipBiteT!=null&&gz.shipBiteT>0.6&&gz.shipBiteT<2.6)
    str*=1.25; /* boiling harder under the hull */
   var dayK=0.32+0.68*_envL.daylight;
@@ -8452,7 +8440,7 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
   }
  }
  ctx.save();
- var _shA=0.46*_envL.daylight*(1-_envL.cloud*0.45);
+ var _shA=0.46*_envL.daylight*(1-_envL.cloud*0.45)*(1-smooth01(((gz.swimAmt||0)-0.05)/0.30)); /* v6.79: no detached black shadow while swimming */
  /* v6.68 (Shoma 07:34): the swimming shadow was the
     upright body's shadow. The mesh XYZ already carry
     the horizontal swim transform, so the silhouette
@@ -8498,8 +8486,8 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
   }
  }
  function _shadowAll(ox2,oy2){
-   if((gz.swimAmt||0)>0.62){
-    /* v6.78 (Shoma 08:48): no swimming shadow -- from
+   if((gz.swimAmt||0)>0.35){
+    /* v6.79 (Shoma 08:53 video): no swimming shadow -- from
        above you would almost never see the body's
        shadow. In the film's Shinsei-maru scene the
        dorsal fins rise out of a field of white,
@@ -8521,7 +8509,7 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
  }
  /* soft edge: a faint offset pass under the core pass,
     weaker under cloud and at night */
- if((gz.swimAmt||0)>0.62){
+ if((gz.swimAmt||0)>0.35){
   drawSwimFoam(false);
  }else{
   ctx.fillStyle="rgba(0,0,0,"+(_shA*0.45).toFixed(3)+")";
@@ -8590,7 +8578,7 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
    if(f.tag==="head"&&f.d>=_mouthDepth-0.015)_drawFace(f);});
   }else faces.forEach(_drawFace);
  /* foam lapping over the plate roots and head sides */
- if((gz.swimAmt||0)>0.62)drawSwimFoam(true);
+ if((gz.swimAmt||0)>0.35)drawSwimFoam(true);
   /* reflected emission over the back plates/skin */
   if(finGlowPts.length){
    ctx.save();ctx.globalCompositeOperation="lighter";
@@ -13741,7 +13729,7 @@ function camMove(id,x,y){
   if(!dxr&&!dyr)return;
   /* one finger rotates the town around the screen centre.
      Sideways drag turns it (angle saved by setMapRot, same
-     store the rotate buttons and north-up use); vertical
+     store north-up uses); vertical
      drag tilts the eye in 3D. Dragging right pulls the
      near side right, like grabbing the town itself. */
   var rr=canvas.getBoundingClientRect();
