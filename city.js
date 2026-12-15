@@ -3071,7 +3071,6 @@ function gzRoarEnv(){
    body projection, the depth sort and the mouth/beam
    origin, so the shaft root can never detach. */
 function gzLeanShift(lean,z){
- var q=Math.max(0,Math.min(1,(z-0.75)/1.65));
  /* v6.31 (Shoma 2026-12-15 20:24): arch back about
     twice as far as before, and hunch further forward
     on the shot. Asymmetric on purpose -- the lean
@@ -3080,8 +3079,25 @@ function gzLeanShift(lean,z){
     their tuned amounts; only the body shear grows.
     Arch coefficient 0.26 -> 0.52 (double), hunch
     0.26 -> 0.39 (half again). The roar's arch rides
-    the same coefficient and deepens with it. */
- return (lean>=0?0.52:0.39)*(lean||0)*Math.pow(q,1.35);
+    the same coefficient and deepens with it.
+    v6.33 (Shoma 20:35): that height-proportional
+    shear kept growing all the way through the neck,
+    so arching stretched the neck diagonally and it
+    read as suddenly thicker. The arch is a chest
+    thrust, not the whole upper body falling back:
+    the bend now happens through the abdomen and
+    chest (z 1.02 -> 1.82) and then PLATEAUS, so
+    neck and head travel back as one piece with no
+    shear inside the neck itself. The chest itself
+    is pushed forward and up against this shift in
+    gzDrawBody, which is what makes it read as
+    chest-out. The firing hunch keeps its old curve. */
+ if(lean>=0){
+  var qa=Math.max(0,Math.min(1,(z-1.02)/0.80));
+  return 0.375*lean*qa*qa*(3-2*qa);
+ }
+ var q=Math.max(0,Math.min(1,(z-0.75)/1.65));
+ return 0.39*(lean||0)*Math.pow(q,1.35);
 }
 function gzHeadPose(){
  var angle=0,lift=0,breath=0,lean=0,yaw=0,slam=0;
@@ -4131,9 +4147,34 @@ function gzDrawBody(beamFn){
   for(var vi=GZ_BODY_MESH.vr[gi][0];vi<GZ_BODY_MESH.vr[gi][1];vi++){
    var x=bv[vi*3],y=bv[vi*3+1],z=bv[vi*3+2];
    if(gi===0){ /* trunk: breath + neck following the head */
-    var bw=smooth01((z-0.85)/0.75)*smooth01((x+0.25)/0.55);
-    x+=breath*0.025*bw;y*=1+breath*0.045*bw;z+=breath*0.020*bw;
-    var nw=smooth01((z-1.62)/0.62);
+    /* v6.33 (Shoma 2026-12-15 20:35): the arch is
+       chest-out. The old breath swell was a uniform
+       4.5% widening that ran right up into the neck
+       (one cause of the neck looking thicker), and
+       the chest itself barely moved. Now the ribcage
+       opens where the ribs are: the front of the
+       chest thrusts forward and lifts against the
+       backward lean shift, the sides expand, the
+       back settles a little the other way, and the
+       whole effect dies out below the neck (gone by
+       z 2.12) so the neck keeps its own thickness.
+       chestEnv follows the arch itself, so the chest
+       stays out through the gachan silence and only
+       collapses as he snaps into the firing hunch;
+       the roar rides it too via breath. */
+    var chestEnv=Math.max(breath,
+     Math.min(1,Math.max(0,leanE)/1.45));
+    var cw=smooth01((z-1.08)/0.42)
+     *(1-smooth01((z-1.78)/0.34));
+    var fw=smooth01((x+0.02)/0.38);
+    var bw2=smooth01((-x-0.02)/0.35);
+    x+=chestEnv*cw*(0.220*fw+0.030-0.050*bw2);
+    z+=chestEnv*cw*(0.090*fw+0.020);
+    y*=1+chestEnv*cw*(0.035+0.055*fw);
+    /* the lift is shared with the upper chest instead
+       of starting at the neck, so the neck is carried
+       up rather than stretched up */
+    var nw=smooth01((z-1.35)/0.87);
     x+=(headPose.swayX||0)*nw;y+=(headPose.swayY||0)*nw;
     z+=(headPose.lift||0)*nw;
     /* v6.22: the neck twists part-way with a side aim,
@@ -4178,6 +4219,15 @@ function gzDrawBody(beamFn){
      -0.16*roarE-0.14*leanE-0.10*slamE)*aw;
     y+=side*(0.34*roarE+0.08*slamE)*aw;
     z+=(0.42*roarE+0.06*leanE+0.12*inh-0.12*slamE)*aw;
+    /* v6.33: chest-out opens the shoulder girdle --
+       the shoulders roll back, out and a little down
+       while the chest thrusts forward between them,
+       instead of the arms just trailing with the lean */
+    var chestEnv2=Math.max(breath,inh);
+    var shw=smooth01((z-1.48)/0.30);
+    x-=0.070*chestEnv2*shw;
+    y+=side*0.050*chestEnv2*shw;
+    z-=0.025*chestEnv2*shw;
    }else{ /* tail + dorsal rows ride the live spine */
     if(x<-0.45){
      var tt=clamp01((-0.45-x)/3.55),st=finStateAt(x);
