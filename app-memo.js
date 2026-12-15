@@ -157,7 +157,7 @@ function renderMemoList(){
   const srow=$('memolistsearchrow'); if(srow) srow.style.display = memoScope.kind==='search' ? '' : 'none';
   const sbar=$('memolistbar'); if(sbar) sbar.style.display = memoScope.kind==='search' ? 'none' : '';
   if(!items.length){
-    el.innerHTML='<div class="memoempty">'+(memoScope.kind==='search' ? (memoSearchQ.trim() ? '見つかりませんでした' : '上の欄に入力すると、すべてのメモから探します') : memoScope.kind==='trash' ? '削除したメモはありません' : 'このフォルダにはメモがありません')+'</div>';
+    el.innerHTML='<div class="memoempty">'+(memoScope.kind==='search' ? (memoSearchQ.trim() ? '見つかりませんでした' : '') : memoScope.kind==='trash' ? '削除したメモはありません' : 'このフォルダにはメモがありません')+'</div>';
     return;
   }
   const isTrash=memoScope.kind==='trash';
@@ -234,11 +234,11 @@ function renderMemoSyncNote(){
   const el=$('memosyncbar'); if(!el) return;
   let html;
   if(syncStatus==='syncing') html='同期中…';
-  else if(syncStatus==='error') html='<span class="err">同期エラー</span> ・ <span class="sbhint">タップで再試行</span>';
-  else if(!relayReady()) html='中継未設定（端末内に保存中） ・ <span class="sbhint">設定でシークレットを貼ってください</span>';
-  else if(memoDirty) html='未保存の変更があります ・ <span class="sbhint">タップで保存</span>';
+  else if(syncStatus==='error') html='<span class="err">同期エラー</span>';
+  else if(!relayReady()) html='中継未設定（端末内に保存中）';
+  else if(memoDirty) html='未保存の変更があります';
   else if(lastSyncAt) html='同期済み（'+pad2(new Date(lastSyncAt).getHours())+':'+pad2(new Date(lastSyncAt).getMinutes())+'）';
-  else html='接続済み ・ <span class="sbhint">タップで保存</span>';
+  else html='接続済み';
   el.innerHTML=html;
 }
 function memoSyncBarTap(){

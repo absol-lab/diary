@@ -174,7 +174,6 @@ function bgmPanelHTML(){
   if(!window.HVBGM) return '<div class="setbox"><div class="note">音楽の読み込みが終わってから開いてほしい。</div></div>';
   bgmSearchQuery='';
   return '<div class="setbox">'+
-    '<div class="note">ホーム以外（日記・メモ・Todo・魅力・設定など）で流れる曲を選べる。ホーム（世界画面）の曲は、ホーム画面の音楽ボタンで変える。</div>'+
     '<input type="search" placeholder="曲名・アーティストで検索" autocomplete="off" oninput="bgmSearchInput(this)" '+
     'style="width:100%;box-sizing:border-box;margin-top:10px;padding:8px;font-family:inherit;font-size:15px;background:#fff;color:#000;border:1px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px 0 #000;outline:none">'+
     '<div id="bgmListWrap">'+bgmListHTML()+'</div>'+
@@ -210,7 +209,6 @@ function renderSettingsPanel(){
       '<div class="setlabel" style="margin-top:18px">マナーモードでも音を出す</div><div class="segrow">' +
       '<button class="seg' + (window.HVMannerMode && HVMannerMode() ? ' on' : '') + '" onclick="setMannerMode(true)">オン</button>' +
       '<button class="seg' + (window.HVMannerMode && HVMannerMode() ? '' : ' on') + '" onclick="setMannerMode(false)">オフ</button></div>' +
-      '<div class="note">オンにすると、iPhoneのサイレントスイッチが入っていても音が出る（その代わり他のアプリの音楽は止まる）。オフはサイレントスイッチを尊重して、他のアプリの音楽も止めない。</div>' +
        '<div class="setlabel" style="margin-top:18px">BGM音量 <span id="bgmvolval">' + bpct + '%</span></div>' +
       '<input type="range" min="0" max="100" step="5" value="' + bpct + '" oninput="setBgmVol(this.value)" style="width:100%; accent-color:var(--accent)">' +
       '<div class="setlabel" style="margin-top:18px">音質（くぐもり） <span id="eraqualval">' + Math.round(window.HVEraQuality ? window.HVEraQuality() : 50) + '</span></div>' +
@@ -218,7 +216,7 @@ function renderSettingsPanel(){
       '<div style="display:flex;justify-content:space-between;color:var(--muted);font-size:12px"><span>くっきり</span><span>くぐもる</span></div>' +
       '<div class="setlabel" style="margin-top:18px">SE音量 <span id="sndvolval">' + pct + '%</span></div>' +
       '<input type="range" min="0" max="100" step="5" value="' + pct + '" oninput="setSoundVol(this.value, false)" onchange="setSoundVol(this.value, true)" style="width:100%; accent-color:var(--accent)"' + (soundOn ? '' : ' disabled') + '>' +
-      '<div class="note">BGMは部屋で流れる曲、SEはタップ音・完了音などの効果音全体の音量です（端末の音量とは別）。SEスライダーを離すと、完了音でその音量を試聴できます。</div></div>');
+      '</div>');
   }
   else if(settingsPanel==='light'){
     const la = getLightAdj();
@@ -241,7 +239,6 @@ function renderSettingsPanel(){
       '<button class="seg' + (la.vertexSnap ? '' : ' on') + '" onclick="setVertexSnapAdj(false)">オフ</button></div>' +
       '<div class="setlabel" style="margin-top:18px">揺らぎの強さ <span id="vertexsnapval">' + Math.round(la.vertexSnapStrength * 100) + '%</span></div>' +
       '<input type="range" min="0" max="100" step="5" value="' + Math.round(la.vertexSnapStrength * 100) + '" oninput="setVertexSnapStrengthAdj(this.value)" style="width:100%; accent-color:var(--accent)"' + (la.vertexSnap ? '' : ' disabled') + '>' +
-      '<div class="note">部屋の照明にその場で反映され、端末に保存されます。影は一番薄くしても消えません。ブルームは一番明るいところだけが少しにじむ効果で、重く感じる時はオフにできます。頂点の揺らぎは、人物と建物の頂点を粗い格子に丸めて、動くたびに少しカクッとずれるPS1風の見え方です。初期値は控えめな35%です。</div>' +
       '<div class="setrow" style="margin-top:12px"><button class="btn" onclick="resetLightAdj()">初期値に戻す</button></div>' +
       '</div>');
   }
@@ -250,20 +247,17 @@ function renderSettingsPanel(){
       '<div class="setbox">'+
       '<div class="setrow"><button class="btn primary" onclick="syncNow(\'manual\')">今すぐ同期</button></div>'+
       '<div class="syncstat" id="syncstat"></div>'+
-      '<div class="note">中継が未設定でも、端末内では全機能が使えます。</div>'+
       '</div>'+
       '<div class="setbox" style="margin-top:12px">'+
       '<div class="setlabel">中継（Apps Script）</div>'+
       '<input class="textin" id="relayurl" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="中継の URL（https://script.google.com/macros/s/…）" value="'+escA(relayCfg() ? relayCfg().url : RELAY_URL_DEFAULT)+'">'+
       '<input class="textin" id="relaysecret" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="シークレット" value="'+(relayCfg() ? escA(relayCfg().secret) : '')+'" style="margin-top:8px">'+
       '<div class="setrow"><button class="btn primary" onclick="relaySaveAndTest()">保存して接続テスト</button>'+(relayCfg() ? '<button class="btn" onclick="relayClear()">中継を解除</button>' : '')+'</div>'+
-      '<div class="syncstat" id="relaystat">'+(relayCfg() ? '設定済みです。接続テストで中継の応答を確認できます。' : '未設定です。')+'</div>'+
-      '<div class="note">URL は最初から入っているので、貼るのはシークレットだけでOKです。シークレットはこの端末内にだけ保存されます。</div>'+
+      '<div class="syncstat" id="relaystat">'+(relayCfg() ? '設定済み' : '未設定')+'</div>'+
       '</div>'+
       '<div class="setbox" style="margin-top:12px">'+
       '<div class="setlabel">写真用の Google 接続</div>'+
       '<div class="setrow"><button class="btn" onclick="connectDrive()">写真用に接続</button><button class="btn" onclick="disconnectDrive()">写真用を切断</button></div>'+
-      '<div class="note">写真の表示とアップロードに使います。写真を使わない場合は接続不要です。</div>'+
       '</div>');
     renderSyncStatus();
   }

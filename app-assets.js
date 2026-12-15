@@ -90,8 +90,8 @@ function azRender(){
     +'<div class="az-tags"><span class="az-tag'+(x.lic==='CC0'?' cc0':'')+'">'+esc(x.lic)+'</span>'
     +'<span class="az-tag">'+esc(x.free)+'</span><span class="az-tag">'+esc(x.fmt)+'</span>'
     +'<span class="az-tag">'+esc(x.auto)+'</span></div></a></div>').join('')
-    :(azKind==='★'?'<div class="az-empty" style="grid-column:1/-1">お気に入りはまだない。<br>カード右上の星を押すと、ここに集まる。</div>'
-      :'<div class="az-empty" style="grid-column:1/-1">当てはまるサイトがない。<br>絞り込みを外してみて。</div>');
+    :(azKind==='★'?'<div class="az-empty" style="grid-column:1/-1">お気に入りはまだない。</div>'
+      :'<div class="az-empty" style="grid-column:1/-1">当てはまるサイトがない。</div>');
 }
 
 function showView(v){

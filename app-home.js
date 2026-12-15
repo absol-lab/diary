@@ -138,7 +138,7 @@ function renderHome(){
   const el=$('hvDays'); if(el) el.textContent=(days>=0 ? days : 0);
   const wrote=visibleEntries().some(e=>e.date===todayStr());
   const td=$('hvTodayDiary');
-  if(td) td.innerHTML=wrote ? '書いた' : 'まだ　<span class="hv-sub">寝る前に3行でいい</span>';
+  if(td) td.innerHTML=wrote ? '書いた' : 'まだ';
   hvBuildLines(wrote, days);
   hvRenderPlan();
   if(!hvBehaviorTimer) hvBehavior();

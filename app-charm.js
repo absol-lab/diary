@@ -608,11 +608,11 @@ function bizFigsHTML(figs){
     if(f.type === 'table'){
       const head = (f.head || []).map(c=>'<th>' + esc(c) + '</th>').join('');
       const rows = (f.rows || []).map(r=>'<tr>' + r.map(c=>'<td>' + esc(c) + '</td>').join('') + '</tr>').join('');
-      return '<div class="bizfig">' + (f.title? '<div class="figcap"><b>' + esc(f.title) + '</b></div>': '') + '<div class="figtablewrap zoomable" onclick="openFigZoom(this)"><table class="figtable">' + (head? '<tr>' + head + '</tr>': '') + rows + '</table></div><div class="figzoomhint">表はタップで拡大できます</div>' + (f.note? '<div class="figcap">' + esc(f.note) + '</div>': '') + '</div>';
+      return '<div class="bizfig">' + (f.title? '<div class="figcap"><b>' + esc(f.title) + '</b></div>': '') + '<div class="figtablewrap zoomable" onclick="openFigZoom(this)"><table class="figtable">' + (head? '<tr>' + head + '</tr>': '') + rows + '</table></div>' + (f.note? '<div class="figcap">' + esc(f.note) + '</div>': '') + '</div>';
     }
     if(f.type === 'svg'){
       const inner = bizFigSVG(f); if(!inner) return '';
-      return '<div class="bizfig">' + (f.title? '<div class="figcap"><b>' + esc(f.title) + '</b></div>': '') + '<div class="figsvg zoomable" onclick="openFigZoom(this)">' + inner + '</div><div class="figzoomhint">図はタップで拡大できます</div>' + (f.note? '<div class="figcap">' + esc(f.note) + '</div>': '') + '</div>';
+      return '<div class="bizfig">' + (f.title? '<div class="figcap"><b>' + esc(f.title) + '</b></div>': '') + '<div class="figsvg zoomable" onclick="openFigZoom(this)">' + inner + '</div>' + (f.note? '<div class="figcap">' + esc(f.note) + '</div>': '') + '</div>';
     }
     if(f.type === 'annotated'){
       const r = bizFigResolve(f.artist, f.work); if(!r) return '';
@@ -626,7 +626,7 @@ function bizFigsHTML(figs){
         + '<div class="figannhole hidden"></div>' + marks + '</div>'
         + '<div class="figanncard"><div class="figannchead"><span class="figanncount"></span><span class="figannnav"><button class="figannbtn" onclick="annStep(event,this,-1)">前へ</button><button class="figannbtn" onclick="annStep(event,this,1)">次へ</button></span></div>'
         + '<div class="figanncall"></div><div class="figanntext">' + esc(f.intro || '') + '</div></div></div>'
-        + '<div class="figzoomhint">絵はタップで拡大できます</div>'
+       
         + (f.note? '<div class="figcap">' + esc(f.note) + '</div>': '') + '</div>';
     }
     return '';
@@ -2129,7 +2129,6 @@ function renderCharmActress(){
     + '</div>';
   if(actressTab === 'new'){
     html += '<div class="actrefreshwrap"><button class="actrefresh" onclick="actressRefreshPool()">リストを更新する</button>'
-      + '<div class="small" style="margin-top:8px">押すと、チェックしなかった人は消えて、新しい候補に入れ替わります。チェックした人は like に残ります。</div>'
       + (actressPoolMsg? '<div class="actpoolmsg">' + esc(actressPoolMsg) + '</div>': '') + '</div>';
   }
   return { html, wiring: [], actWiring, actNames, actMembers };
@@ -3588,7 +3587,7 @@ function stAddRow(kind){
   return '<div class="staddrow"><input id="' + (kind === 'daily'? 'stInDaily': 'stInSub') + '" class="stinput" type="text" placeholder="' + (kind === 'daily'? 'デイリークエストを追加': 'サブミッションを追加') + '"><button class="staddbtn" onclick="stAdd(\'' + kind + '\')">追加</button></div>';
 }
 function renderCharmStatus(){
-  let h = '<p class="bodytext bizp">人生をビデオゲームとして設計し直す——Dan Koe 第VII章「人生をビデオゲームに変えよ」の枠組みで、いまの自分の配置を並べた画面。目指す先（ビジョン）、避ける先（アンチビジョン）、1年のメインミッション、進行中のサブミッション、毎日のデイリークエスト。文面は全部、この画面で書き換えられる。いま入っている文面は下書きだ。</p>';
+  let h = '';
   h += '<h3 class="subhead">ビジョン／アンチビジョン</h3>';
   h += stTextCard('vision', 'ビジョン', stTextVal('zukan.stVision', '21世紀で最も重要な画家になる'));
   h += stTextCard('anti', 'アンチビジョン', stTextVal('zukan.stAnti', '貯金も努力もせず、なんとなく大丈夫だろとダラダラして、気づかぬうちに理想から遠のいていく'));

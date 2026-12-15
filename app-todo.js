@@ -709,7 +709,7 @@ function lfFolderScreen() {
     + '<input id="lfnf" class="tdfinput" placeholder="＋ 新しいフォルダ">'
     + '<div class="tdfcard"><button class="tdfopt" onclick="lfPickFolder(null)"><span class="lb">なし（最上位）</span>' + (!lf.folderId ? '<span class="chk">✓</span>' : '') + '</button>'
     + TodoDB.folders.map(function (f) { return '<button class="tdfopt" onclick="lfPickFolder(' + f.id + ')"><span class="lb">' + esc(f.name) + '</span>' + (lf.folderId === f.id ? '<span class="chk">✓</span>' : '') + '</button>'; }).join('')
-    + '</div><p class="tdfnote">「＋ 新しいフォルダ」に名前を入れて Enter でも作れます。フォルダ「なし」のリストは、最上位（フォルダの外）に置かれます。</p></div>');
+    + '</div></div>');
   const inp = $('lfnf');
   inp.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { const nm = inp.value.trim(); if (!nm) return; const f = { id: Date.now(), name: nm, sort: 'custom' }; TodoDB.folders.push(f); touchTodo(); lf.folderId = f.id; renderListForm(); }
@@ -721,7 +721,7 @@ function lfSortScreen() {
   const opt = function (key, sub) { return '<button class="tdfopt" onclick="lfPickSort(\'' + key + '\')"><span class="lb">' + SORT_LABEL[key] + (sub ? '<span class="tdfsub">' + sub + '</span>' : '') + '</span>' + (lf.sort === key ? '<span class="chk">✓</span>' : '') + '</button>'; };
   tdOpen(tdHead('並び順の選択', false, 'renderListForm()') + '<div class="tdfbody"><div class="tdfcard">'
     + opt('custom', '手動で並び替え') + opt('dueDesc', '') + opt('dueAsc', '') + opt('color', '') + opt('priceDesc', '') + opt('priceAsc', '') + opt('priceKnown', '') + opt('createdDesc', '') + opt('createdAsc', '')
-    + '</div><p class="tdfnote">この設定は、その他の並び替えからいつでも変更できます</p></div>');
+    + '</div></div>');
 }
 function lfPickSort(key) { lf.sort = key; renderListForm(); }
 function saveListForm() {
@@ -819,7 +819,7 @@ function openBulkRegister() {
   TDOK = saveBulkRegister;
   tdOpen(tdHead('Todoをまとめて登録', true) + '<div class="tdfbody">'
     + '<textarea id="brtext" class="tdfinput" placeholder="1行に1つずつ入力"></textarea>'
-    + '<p class="tdfnote">改行ごとに1件のToDoとして「' + esc(c.obj.name) + '」へ登録します。</p></div>');
+    + '</div>');
   setTimeout(function () { $('brtext').focus(); }, 80);
 }
 function saveBulkRegister() {
@@ -1091,7 +1091,7 @@ function selTodos() { return TodoDB.todos.filter(function (t) { return todoSel.h
 function bulkDue() {
   if (!todoSel.size) return;
   TDOK = function () { const v = $('bddate').value || null; selTodos().forEach(function (t) { t.due = v; }); touchTodo(); tdClose(); renderTodo(); };
-  tdOpen(tdHead('期限を設定', true) + '<div class="tdfbody"><p class="tdfnote" style="margin:0 0 12px">選択中の ' + todoSel.size + '件すべてに同じ期限を設定します。</p>'
+  tdOpen(tdHead('期限を設定', true) + '<div class="tdfbody">'
     + '<input id="bddate" type="date" class="tdfinput">'
     + '<button class="sheetbtn" style="margin-top:16px" onclick="bulkDueClear()">期限をクリア</button></div>');
 }
@@ -1099,7 +1099,7 @@ function bulkDueClear() { selTodos().forEach(function (t) { t.due = null; }); to
 function bulkColor() {
   if (!todoSel.size) return;
   TDOK = null;
-  tdOpen(tdHead('色を設定', false) + '<div class="tdfbody"><p class="tdfnote" style="margin:0 0 12px">選択中の ' + todoSel.size + '件すべてに色をつけます。</p><div class="tdcolors">'
+  tdOpen(tdHead('色を設定', false) + '<div class="tdfbody"><div class="tdcolors">'
     + '<button class="tdcolor" style="background:var(--card2)" onclick="bulkColorPick(null)">✕</button>'
     + TODO_COLORS.map(function (col) { return '<button class="tdcolor" style="background:' + col + '" onclick="bulkColorPick(\'' + col + '\')"></button>'; }).join('')
     + '</div></div>');
@@ -1302,7 +1302,7 @@ function renderAdminRoot() {
       + '<button class="nm" onclick="adminRename(\'list\',' + l.id + ')">' + esc(l.name) + '</button>'
       + '<span class="tdhandle">☰</span></div>';
   }).join('');
-  tdModalOpen(tmHead('リストの並び替え・編集') + '<p class="tmnote">項目をタップすると名前を編集できます</p><div class="tmcard" data-dragkind="folders">' + rows + '</div>'
+  tdModalOpen(tmHead('リストの並び替え・編集') + '<div class="tmcard" data-dragkind="folders">' + rows + '</div>'
     + (tlRows ? '<p class="tmnote" style="margin-top:14px">最上位のリスト</p><div class="tmcard" data-dragkind="toplists">' + tlRows + '</div>' : ''));
 }
 let adminListFolder = null;
@@ -1314,7 +1314,7 @@ function renderAdminLists() {
       + '<button class="nm" onclick="adminRename(\'list\',' + l.id + ')">' + esc(l.name) + '</button>'
       + '<span class="tdhandle">☰</span></div>';
   }).join('');
-  tdModalOpen(tmHead(f.name + ' のリスト', 'renderAdminRoot()') + '<p class="tmnote">項目をタップすると名前を編集できます</p><div class="tmcard" data-dragkind="lists">' + (rows || '<div class="tmrow">リストがありません</div>') + '</div>');
+  tdModalOpen(tmHead(f.name + ' のリスト', 'renderAdminRoot()') + '<div class="tmcard" data-dragkind="lists">' + (rows || '<div class="tmrow">リストがありません</div>') + '</div>');
 }
 let admRn = null;
 function adminRename(kind, id) {

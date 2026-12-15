@@ -146,7 +146,7 @@ function mnSetPossTab(k){ mnPossTab=k; renderMoney(); }
 function mnRenderPossibility(bal){
   const box=$('mnPossibility');
   if(!box) return;
-  if(bal===null){ box.innerHTML='<p class="mn-poss-note">財布の金額を入れると、買えるもの・できることが並ぶ。</p>'; return; }
+  if(bal===null){ box.innerHTML=''; return; }
   const wish=mnWishItems();
   const canBuy=wish.filter(x=>x.price<=bal);
   const almost=wish.filter(x=>x.price>bal);
@@ -166,7 +166,7 @@ function mnRenderPossibility(bal){
     if(canDo.length){
       h+='<section class="hv-card mn-list-card">';
       h+=canDo.map((b,i)=>'<div class="mn-do-row'+(i===canDo.length-1?' top':'')+'"><span>'+esc(b.label)+'</span><span class="mn-do-price">'+mnYen(b.price)+'〜</span></div>').join('');
-      h+='</section><p class="mn-empty">金額は取手発の目安</p>';
+      h+='</section>';
     }
   }
   box.innerHTML=h;

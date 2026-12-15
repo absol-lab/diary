@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="5.68">
+<meta name="app-version" content="5.69">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -110,10 +110,10 @@
 @media (max-height:640px){.boot-scene{height:132px}}
 @media (prefers-reduced-motion:reduce){#splash.boot *,#splash.boot *::before,#splash.boot *::after{animation:none!important;transition:none!important}}
 </style>
-<link rel="preload" as="script" href="hv-world.js?v=568">
-<link rel="stylesheet" href="app.css?v=568">
-<link rel="stylesheet" href="charm.css?v=568">
-<link rel="stylesheet" href="ui.css?v=568">
+<link rel="preload" as="script" href="hv-world.js?v=569">
+<link rel="stylesheet" href="app.css?v=569">
+<link rel="stylesheet" href="charm.css?v=569">
+<link rel="stylesheet" href="ui.css?v=569">
 </head>
 <body data-theme="sumi" data-fontsize="standard" data-fontfamily="mincho">
 <script>try{var r=localStorage.getItem('diaryStandalone.data.v1');if(r){var s=(JSON.parse(r)||{}).settings;if(s){document.body.dataset.theme='sumi';if(s.fontSize)document.body.dataset.fontsize=s.fontSize;if(s.fontFamily)document.body.dataset.fontfamily=s.fontFamily;}}}catch(e){}</script>
@@ -121,7 +121,7 @@
   <!-- ======= STARTUP / LOADING (v5.35) ======= -->
   <div id="splash" class="wait boot" role="status" aria-label="NOW LOADING">
     <div class="boot-window">
-      <div class="boot-titlebar"><span class="boot-appicon" aria-hidden="true"></span><span class="boot-title">Damplow v5.68</span><span class="boot-winbtns" aria-hidden="true"><span>_</span><span>□</span></span></div>
+      <div class="boot-titlebar"><span class="boot-appicon" aria-hidden="true"></span><span class="boot-title">Damplow v5.69</span><span class="boot-winbtns" aria-hidden="true"><span>_</span><span>□</span></span></div>
       <div class="boot-body">
         <div class="boot-scene" aria-hidden="true"><video class="boot-video" muted loop playsinline preload="auto"></video></div>
         <div class="boot-statusrow"><span id="bootStatus">NOW LOADING<span class="boot-dots" aria-hidden="true"></span></span><span id="bootPct">3%</span></div>
@@ -570,8 +570,7 @@
           <div id="mnFixedList"></div>
           <div class="mn-sum-row mn-sum-net"><span>合計</span><b id="mnFixedTotal"></b></div>
           <button type="button" class="mn-add" id="mnFixedBtn" onclick="mnRecordFixed()">今月分をまとめて記録する</button>
-          <p class="mn-balance-sub">金額はタップで直せる。電気・ガス・水道は秀太と折半した君の分（2026年10月分の実績）。</p>
-        </section>
+                  </section>
       </div>
     </main>
   </section>
@@ -602,7 +601,6 @@
   <section id="view-assets" class="view">
     <main class="az-wrap">
       <div class="az-head"><span class="az-title">素材図鑑</span><span class="az-count" id="azCount"></span></div>
-      <div class="az-note">無料素材サイトの一覧。「全部／3D／UI／音」を押すとそのジャンル一覧が出て、絞り込める。カード右上の星でお気に入り登録でき、「★」タブがお気に入りリスト。ライセンス未検証・研究用途のものは導入時に条件を確認する。</div>
       <input class="az-search" id="azSearch" type="search" placeholder="サイト名・用途で探す" autocomplete="off" oninput="azRender()">
       <div class="az-chips" id="azChips"></div>
       <div class="az-row2" id="azSizeRow" role="group" aria-label="カードの大きさ"></div>
@@ -660,35 +658,35 @@
   <input type="file" id="photofile" accept="image/*" style="display:none" onchange="onPhotoFile(this)">
 
 <!-- 機能ごとに分離 (v5.23)。読み込み順は分離前と同一。順番を変えないこと -->
-<script src="app-core.js?v=568" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-core.js')"></script>
+<script src="app-core.js?v=569" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-core.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(5);</script>
-<script src="app-assets.js?v=568" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-assets.js')"></script>
+<script src="app-assets.js?v=569" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-assets.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(7);</script>
-<script src="app-diary.js?v=568" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-diary.js')"></script>
+<script src="app-diary.js?v=569" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-diary.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(8);</script>
-<script src="app-settings.js?v=568" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-settings.js')"></script>
+<script src="app-settings.js?v=569" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-settings.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(8);</script>
-<script src="app-sync.js?v=568" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-sync.js')"></script>
+<script src="app-sync.js?v=569" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-sync.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(9);</script>
-<script src="app-memo.js?v=568" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-memo.js')"></script>
+<script src="app-memo.js?v=569" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-memo.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(9);</script>
-<script src="app-update.js?v=568" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-update.js')"></script>
+<script src="app-update.js?v=569" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-update.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(10);</script>
-<script src="app-todo.js?v=568" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-todo.js')"></script>
+<script src="app-todo.js?v=569" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-todo.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(11);</script>
-<script src="app-home.js?v=568" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-home.js')"></script>
+<script src="app-home.js?v=569" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-home.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(12);</script>
-<script src="app-money.js?v=568" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-money.js')"></script>
+<script src="app-money.js?v=569" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-money.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(12);</script>
-<script src="app-notifications.js?v=568" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-notifications.js')"></script>
+<script src="app-notifications.js?v=569" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-notifications.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(14);</script>
-<script src="app-init.js?v=568" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-init.js')"></script>
+<script src="app-init.js?v=569" onerror="window.__damplowBoot&&__damplowBoot.scriptError('app-init.js')"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(14);</script>
-<script src="app-charm.js?v=5510"></script>
+<script src="app-charm.js?v=5511"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(16);</script>
-<script src="hv-world.js?v=568"></script>
+<script src="hv-world.js?v=569"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(88);</script>
-<script src="app-bgm.js?v=568"></script>
+<script src="app-bgm.js?v=569"></script>
 <script>window.__damplowBoot&&__damplowBoot.set(90);</script>
 
 
@@ -725,7 +723,7 @@
       var e = document.getElementById(id); if (e) e.remove();
     });
     var s = document.createElement("script");
-    s.src = "hv-world.js?v=568&r=" + tries + "_" + Date.now();
+    s.src = "hv-world.js?v=569&r=" + tries + "_" + Date.now();
     s.onload = function () {
       if (window.HVWorld) {
         msg.remove();
@@ -743,8 +741,8 @@
 <script>if('serviceWorker' in navigator){window.addEventListener('load',function(){setTimeout(function(){navigator.serviceWorker.register('sw.js').catch(function(){});},0);});}</script>
 
 <!-- ======= SimCity 取手駅東口 (city.js, v5.23で分離) ======= -->
-<script src="city.js?v=568"></script>
-<script src="app-sc2000.js?v=568"></script>
+<script src="city.js?v=569"></script>
+<script src="app-sc2000.js?v=569"></script>
 <script>window.__damplowBoot&&__damplowBoot.scriptsDone();</script>
 
 

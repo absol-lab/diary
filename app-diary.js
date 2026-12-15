@@ -33,7 +33,7 @@ function renderList(){
   if(key===renderList._key && $('listwrap').innerHTML) return; /* unchanged: skip the heavy rebuild so tab switches stay smooth */
   renderList._key=key;
   const es=visibleEntries().filter(e=>+e.date.slice(0,4)===selectedYear).sort(cmpDesc);
-  if(!es.length){ $('listwrap').innerHTML='<div class="empty">'+selectedYear+'年の日記はまだありません。<br>右下の鉛筆から書けます。</div>'; return; }
+  if(!es.length){ $('listwrap').innerHTML='<div class="empty">'+selectedYear+'年の日記はまだありません。</div>'; return; }
   let html=''; let curMonth='';
   for(const e of es){
     const mk=e.date.slice(0,7);
@@ -241,11 +241,10 @@ function renderSearch(){
   if(!q){
     const tags=allTags();
     $('searchcount').textContent='';
-    $('searchresults').innerHTML = '<div class="empty">タイトルと本文から探します。</div>'+
       '<div class="taglabel">タグ</div>'+
       (tags.length
         ? '<div class="tagcloud">'+tags.map(tc=>tagChipHTML(tc[0], tc[1])).join('')+'</div>'
-        : '<div class="tagnote">まだタグはありません。本文に #制作 のように書くと、ここに自動で集まります。</div>');
+        : '<div class="tagnote">まだタグはありません。</div>');
     return;
   }
   const es=visibleEntries().filter(e=>(e.text||'').includes(q)).sort(cmpDesc);
@@ -735,7 +734,6 @@ function renderEntryPhotos(){
   html+='<div class="addphotorow"><button class="addphoto" onclick="document.getElementById(\'photofile\').click()">＋ 写真を追加</button>'
     +(editing?'<button id="entrydonebtn" onclick="toggleEdit()" aria-label="完了">✓</button>':'')+'</div>';
   if(!isDriveConnected()){
-    html+='<div class="note">写真は通常の同期で Drive に保存されます（写真用の接続は不要です）。</div>';
   }
   $('entryphotos').innerHTML=html;
   driveIds.forEach((fid)=>{ loadDrivePhoto(fid); });
