@@ -3824,8 +3824,8 @@ function actressLockBeep(freq, dur, delay){
     actressLockLoadSounds();
     if(!actressLockBufs) return;
     const clicks = ['click1','click2','click3','click4'];
-    actressLockPlay(actressLockBufs[clicks[Math.floor(Math.random() * 4)]], 0.96 + Math.random() * 0.08, 0.9, delay);
-    actressLockPlay(actressLockBufs.beep, (freq || 1047) / 1047, 0.55, (delay || 0) + 0.012);
+    actressLockPlay(actressLockBufs[clicks[Math.floor(Math.random() * 4)]], 0.96 + Math.random() * 0.08, 0.32, delay);
+    actressLockPlay(actressLockBufs.beep, (freq || 1047) / 1047, 0.85, (delay || 0) + 0.012);
   }catch(e){}
 }
 
