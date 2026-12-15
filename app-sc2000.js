@@ -319,6 +319,45 @@
       " (Toride) ¥" + (funds * 10000).toLocaleString("en-US");
     els.forEach(function (s) { s.textContent = text; });
   }
+  /* v5.79 (Shoma 12:26): Disasters opens a choice --
+     Godzilla / King Ghidorah / King Kong / Ultraman */
+  var disasterMenu = null;
+  function closeDisasterMenu() {
+    if (disasterMenu) { disasterMenu.remove(); disasterMenu = null; }
+  }
+  function showDisasterMenu(btn) {
+    if (disasterMenu) { closeDisasterMenu(); return; }
+    var menu = el("div", "sc-disaster-menu");
+    [["godzilla", "ゴジラ"], ["ghidorah", "キングギドラ"],
+     ["kong", "キングコング"], ["ultraman", "ウルトラマン"]]
+    .forEach(function (it) {
+      var b = el("button", "sc-disaster-item", it[1]);
+      b.type = "button";
+      b.addEventListener("click", function () {
+        closeDisasterMenu();
+        if (window.HVSimCity && HVSimCity.summonKaiju) {
+          HVSimCity.summonKaiju(it[0]);
+          msg(it[0] === "ultraman" ? "空から何か降りてくる"
+                                   : "遠くで何か聞こえる");
+        }
+      });
+      menu.appendChild(b);
+    });
+    document.body.appendChild(menu);
+    disasterMenu = menu;
+    if (btn && btn.getBoundingClientRect) {
+      var r = btn.getBoundingClientRect();
+      menu.style.left = Math.max(4, Math.min(r.left,
+        window.innerWidth - 190)) + "px";
+      menu.style.top = (r.bottom + 2) + "px";
+    }
+  }
+  document.addEventListener("pointerdown", function (e) {
+    if (disasterMenu && !disasterMenu.contains(e.target) &&
+        !(e.target.classList &&
+          e.target.classList.contains("sc-menu-item")))
+      closeDisasterMenu();
+  });
   function menuItems(world) {
     return [
       ["File", function () {
@@ -337,12 +376,9 @@
         if (window.HVSimCity) HVSimCity.close();
         if (typeof showView === "function") showView("settings");
       }],
-      ["Disasters", function () {
+      ["Disasters", function (e) {
         if (world && window.openSimCity) openSimCity();
-        if (window.HVSimCity && HVSimCity.summonGodzilla) {
-          HVSimCity.summonGodzilla();
-          msg("遠くで何か聞こえる");
-        }
+        showDisasterMenu(e && e.currentTarget);
       }],
       ["Windows", function () { window.HVVideoPlayer.toggle(); }],
       ["Newspaper", function () {
