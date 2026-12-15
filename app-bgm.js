@@ -406,6 +406,15 @@
         var era = window.HVEraAudio(bgmCtx);
         era.output.connect(bgmCtx.destination);
         bgmEraInput = era.input;
+        /* v5.70: the moment the context starts running, pull any
+           already-playing element into the era chain. */
+        bgmCtx.onstatechange = function () {
+          if (bgmCtx.state !== "running") return;
+          Object.keys(players).forEach(function (id) {
+            var q = players[id];
+            if (q.audio && !q.audio.paused && routePlayer(q)) applyLevel(q);
+          });
+        };
       } catch (e) { bgmCtx = null; bgmEraInput = null; return null; }
     }
     if (bgmCtx.state !== "running") {
@@ -436,6 +445,40 @@
       p.routed = true;
       return true;
     } catch (e) { return false; }
+  }
+  /* v5.70 (Shoma 2026-12-15 10:32: Echoes sounded good, then
+     after reopening the app the highs turned harsh -- not just
+     Echoes). Root cause: on reopen the context is created
+     suspended (no gesture yet), routePlayer() refuses a
+     suspended context, and the element starts playing RAW.
+     The only re-route attempt was a single resumeCtx().then(),
+     but resumeCtx() races a 350ms timeout: on iOS resume often
+     takes longer, so that one attempt fired while still
+     suspended, failed, and nothing ever retried -- the track
+     stayed unfiltered (no lowpass) for the whole session.
+     Picking a track by tap sounded right because the context
+     was already running then. Fix: keep retrying until every
+     playing element is routed (plus the onstatechange hook in
+     ensureCtx), so raw playback can only be a brief interim. */
+  var routeTimer = null;
+  function ensureRouted(p) {
+    if (p && p.audio && !p.audio.paused && routePlayer(p)) { applyLevel(p); return; }
+    if (routeTimer) return;
+    var tries = 0;
+    routeTimer = setInterval(function () {
+      tries++;
+      ensureCtx();
+      var pending = false;
+      Object.keys(players).forEach(function (id) {
+        var q = players[id];
+        if (q.audio && !q.audio.paused && !q.routed) {
+          if (routePlayer(q)) applyLevel(q); else pending = true;
+        }
+      });
+      if (!pending || tries > 240) { /* ~60s cap; next tap re-arms */
+        clearInterval(routeTimer); routeTimer = null;
+      }
+    }, 250);
   }
   function applyLevel(p) {
     if (!p || !p.audio) return; /* still loading: nothing to set yet */
@@ -613,6 +656,7 @@
         var targets = {}; targets[id] = vol();
         return p.audio.play().then(function () {
           on = true;
+          ensureRouted(p); /* v5.70: never leave it playing raw */
           fadeTo(targets, fadeMs);
           sync();
           return state();
@@ -645,6 +689,7 @@
     if (forZone !== zone) { sync(); return Promise.resolve(state()); }
     if (ducked()) { on = true; sync(); return Promise.resolve(state()); }
     if (on && players[id] && players[id].audio && !players[id].audio.paused) {
+      ensureRouted(players[id]);
       setList(false); sync();
       return Promise.resolve(state());
     }
@@ -680,6 +725,7 @@
       /* already playing is not enough if routed into a suspended
          context (silent): resume and route on every tap (v5.18). */
       on = true; ensureCtx();
+      ensureRouted(p);
       resumeCtx().then(function () {
         if (routePlayer(p)) applyLevel(p);
         if (p.level === 0) fadeTo((function () { var t = {}; t[currentId()] = vol(); return t; })(), 600);
@@ -807,9 +853,11 @@
         routePlayer(p);
         var pr = p.audio.play();
         if (pr && pr.then) pr.then(function () {
+          ensureRouted(p); /* v5.70 */
           var t = {}; t[currentId()] = vol();
           fadeTo(t, 600); sync();
         }).catch(function () { startBgm(true); });
+        ensureRouted(p);
         resumeCtx().then(function () {
           if (routePlayer(p)) applyLevel(p);
         });
