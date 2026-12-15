@@ -3348,11 +3348,21 @@ function gzLeanShift(lean,z){
    shoulders sink as one piece (the face itself is
    rigid, nothing stretches, nothing tears) while the
    face stays pointing forward. At full firing lean
-   (-1.45) the head sits about 0.25 lower. */
+   (-1.45) the head sits about 0.25 lower.
+   v6.53 (Shoma 22:18, looking at the v6.52 preview):
+   "the head position, lower still." The crouch goes
+   deeper -- firing lean -1.60 and an extra drop that
+   only grows once the lean is deep, so the slight
+   charge hunch keeps its height while the firing
+   head sinks about 0.39 in all. The drop still
+   plateaus at the neck, so the face stays rigid and
+   pointing forward, nothing stretches or tears. */
 function gzLeanDrop(lean,z){
  if(!lean||lean>=0)return 0;
  var q=Math.max(0,Math.min(1,(z-0.80)/1.05));
- return 0.17*(-lean)*q*q*(3-2*q);
+ var deep=Math.max(0,-lean-0.5);
+ return (0.17*(-lean)+0.10*Math.pow(deep,1.5))
+  *q*q*(3-2*q);
 }
 /* v6.38 (Shoma 2026-12-15 21:03-21:04): a complete
    freeze has no realism. Standing still he breathes,
@@ -3497,19 +3507,29 @@ function gzHeadPose(){
       slightly forward, coiling; the inhale then throws
       him back chest-out, and firing snaps him forward
       again. Hunch -> arch -> hunch, so the sequence
-      reads as gathering, drawing in, and spouting. */
-   var k=smooth01(ph/GZ_BEAM.fin);
-   angle=-0.07*k;lift=-0.03*k;lean=-0.38*k;
+      reads as gathering, drawing in, and spouting.
+      v6.53 (Shoma 22:17): that hunch ramped over the
+      whole ~19s charge, so for most of it he still
+      stood upright and the lean only arrived at the
+      very end. He wants a slight forward lean DURING
+      the charge -- so most of it now settles in over
+      the first couple of seconds and holds, deepening
+      a little more as the fins finish. Still slight
+      next to the firing crouch (-0.48 against -1.45). */
+   var kEarly=smooth01(ph/2.2),kLate=smooth01(ph/GZ_BEAM.fin);
+   angle=-0.05*kEarly-0.03*kLate;
+   lift=-0.02*kEarly-0.015*kLate;
+   lean=-0.30*kEarly-0.18*kLate;
   }else if(ph<GZ_BEAM.hold){
    /* inhale: head up AND the upper body arches back */
    var k2=smooth01((ph-GZ_BEAM.fin)/(GZ_BEAM.hold-GZ_BEAM.fin));
    /* v6.17 (Shoma 19:18): face further up, arch deeper.
       v6.31 (20:24): with the arch doubled the face
       lifts further up with it (0.62 -> 0.78). */
-   angle=-0.07+0.85*k2;
-   lift=-0.03+0.23*k2;
+   angle=-0.08+0.86*k2;
+   lift=-0.035+0.235*k2;
    breath=k2;
-   lean=-0.38+1.83*k2; /* from the charge hunch into the arch */
+   lean=-0.48+1.93*k2; /* from the charge hunch into the arch */
   }else if(ph<GZ_BEAM.fire){
    /* gachan + silence: the arch is HELD (deepening a
       little as he compresses), chest still full -- the
@@ -3529,11 +3549,11 @@ function gzHeadPose(){
    /* v6.17 (Shoma 19:18): hunch deeper still, but the
       face itself stays pointing forward at the target
       (angle settles level instead of dropping -0.24) */
-   lean=1.55-2.90*snap
+   lean=1.55-3.05*snap
     -0.10*smooth01(Math.min(1,
       (ph-GZ_BEAM.fire)/(GZ_BEAM.hit-GZ_BEAM.fire)));
    angle=0.72-0.67*snap; /* settles at 0.05: face forward */
-   lift=0.19-0.21*snap;
+   lift=0.19-0.24*snap;
    breath=0.75*(1-0.75*snap);
    /* v6.24 (Shoma 19:46): at the firing instant he
       throws both arms DOWN with everything he has --
@@ -3548,8 +3568,8 @@ function gzHeadPose(){
       *Math.cos((st3-0.26)*18);
   }else{
    var k4=smooth01((ph-GZ_BEAM.tail)/(GZ_BEAM.dur-GZ_BEAM.tail));
-   angle=0.05*(1-k4);lift=-0.02*(1-k4);
-   lean=-1.45*(1-k4);
+   angle=0.05*(1-k4);lift=-0.05*(1-k4);
+   lean=-1.60*(1-k4);
    breath=0.1875*(1-k4);
    slam=1-k4; /* arms come back up to the thrust */
   }
