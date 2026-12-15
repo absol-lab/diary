@@ -229,6 +229,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return { rot: camSens.rot, zoom: camSens.zoom, pan: camSens.pan };
   }
   (function ownCameraControls() {
+    /* v6.00 (Shoma 2026-12-15 15:18: camera will not move,
+       again): this is now the ONLY camera gesture handler.
+       The v5.40 duplicate one-finger layer in index.html
+       fought it (capture-phase stopPropagation on every
+       move, absolute alpha from drag start, no sensitivity),
+       and after a pinch both layers left the remaining
+       finger dead until every finger lifted. One owner,
+       attached to the wrap so overlays over the canvas
+       cannot swallow the drag, and every stale state
+       heals itself on the next touch (below). */
     var pts = {}, pinching = false, pinchLock = false;
     var startDist = 0, startRadius = 0, lastCenter = null, lastOne = null;
     var lastPtrAt = 0; // v5.77 stale-pointer guard
@@ -253,21 +263,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       camera.inertialRadiusOffset = 0;
       camera.inertialPanningX = 0; camera.inertialPanningY = 0;
     }
-    canvas.addEventListener("pointerdown", function (e) {
+    function resetGesture() {
+      pts = {}; pinching = false; pinchLock = false; startDist = 0;
+      lastCenter = null; lastOne = null;
+    }
+    wrap.addEventListener("pointerdown", function (e) {
       if (mode() === "surveil" || editing()) return;
-      // v5.77: iOS can swallow a pointerup (system gesture,
-      // notification, app switch). A stale point left in pts
-      // made the next touch form a phantom pinch with a huge
-      // spacing jump -- radius slammed to a clamp and the axis
-      // flew off. A primary touch after a quiet gap, or with
-      // no live pinch, always starts a clean gesture.
-      if (e.isPrimary && (!pinchLock ||
-          performance.now() - lastPtrAt > 1200)) {
-        pts = {}; pinching = false; pinchLock = false; startDist = 0;
-        lastCenter = null; lastOne = null;
-      }
+      if (e.target.closest && e.target.closest(
+          "button,input,a,.hv-room-controls,#hvVideoWin")) return;
+      // v6.00: a primary pointerdown while points are still
+      // tracked can only mean the old gesture's pointerup was
+      // swallowed (iOS system gesture / notification / app
+      // switch) -- a real second finger is never primary.
+      // The v5.77 guard only healed after a 1.2s quiet gap,
+      // so retrying quickly (exactly what a person does when
+      // the camera is dead) kept the phantom pinch alive
+      // forever. Heal unconditionally.
+      if (e.isPrimary && Object.keys(pts).length) resetGesture();
       lastPtrAt = performance.now();
-      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
       pts[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (Object.keys(pts).length === 2 && !pinching) {
         pinching = true; pinchLock = true;
@@ -279,9 +293,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       e.preventDefault();
     }, true);
-    canvas.addEventListener("pointermove", function (e) {
+    wrap.addEventListener("pointermove", function (e) {
       if (mode() === "surveil" || editing()) return;
       if (!pts[e.pointerId]) return;
+      // a move with no button held is a lost pointerup
+      // surfacing late; end the gesture instead of dragging
+      // from a stale point
+      if (e.buttons === 0) { end(e); return; }
       lastPtrAt = performance.now();
       pts[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (!pinching) {
@@ -320,19 +338,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           Math.pow(startDist / d, camSens.zoom)));
         camera.radius = clampR(camera.radius * ratio);
       }
-      var distChanged = startDist > 10 &&
-        Math.abs(d - startDist) / startDist > 0.012;
       startDist = d; startRadius = camera.radius;
       // two-finger centre movement pans the target (free/doll
       // only; person target is the person). Fingers right =
       // target right on screen, fingers down = target back
       // toward the camera, 1:1 at target depth (v5.20 signs).
       var c = center();
-      // v5.77: while the fingers are spreading/closing, centre
-      // movement is mostly the pinch itself; panning then moved
-      // the orbit axis mid-zoom ("a strange axis appeared").
-      // Pan only when spacing is stable.
-      if (c && lastCenter && !distChanged &&
+      // v6.00: pan follows the finger centre even while the
+      // spacing changes. The v5.77 stable-spacing gate meant
+      // a natural two-finger drag (spacing always wobbles by
+      // more than the 1.2% gate) almost never panned at all --
+      // "camera will not move". A symmetric pinch barely
+      // moves the centre, so centre movement is pan intent.
+      if (c && lastCenter &&
           (mode() === "free" || mode() === "doll")) {
         var dcx = Math.max(-24, Math.min(24, c.x - lastCenter.x));
         var dcy = Math.max(-24, Math.min(24, c.y - lastCenter.y));
@@ -360,30 +378,45 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       lastPtrAt = performance.now();
       if (!pts[e.pointerId]) return;
       delete pts[e.pointerId];
-      if (Object.keys(pts).length < 2) {
+      var rest = Object.keys(pts);
+      if (rest.length < 2) {
         pinching = false; startDist = 0; lastCenter = null;
       }
-      if (Object.keys(pts).length === 0) {
+      if (rest.length === 1) {
+        // v6.00: lifting one finger of a pinch hands rotation
+        // to the finger that stayed down, rebased on its
+        // current position so there is no jump. Before, that
+        // finger was locked out until every finger lifted --
+        // the camera simply would not move.
+        pinchLock = false;
+        lastOne = { id: +rest[0], x: pts[rest[0]].x, y: pts[rest[0]].y };
+      } else if (rest.length === 0) {
         pinchLock = false; lastOne = null;
       }
       killInertia();
     }
-    canvas.addEventListener("pointerup", end, true);
-    canvas.addEventListener("pointercancel", end, true);
+    wrap.addEventListener("pointerup", end, true);
+    wrap.addEventListener("pointercancel", end, true);
+    wrap.addEventListener("lostpointercapture", end, true);
     window.addEventListener("pointerup", end, true);
     window.addEventListener("pointercancel", end, true);
+    // iOS sometimes drops pointerup but still delivers the
+    // touch end; when no touch remains, no gesture remains
+    function touchEnd(e) {
+      if (e.touches && e.touches.length === 0) {
+        resetGesture(); killInertia();
+      }
+    }
+    window.addEventListener("touchend", touchEnd, true);
+    window.addEventListener("touchcancel", touchEnd, true);
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden) return;
-      pts = {}; pinching = false; pinchLock = false;
-      startDist = 0; lastCenter = null; lastOne = null;
-      killInertia();
+      resetGesture(); killInertia();
     });
     window.addEventListener("blur", function () {
-      pts = {}; pinching = false; pinchLock = false;
-      startDist = 0; lastCenter = null; lastOne = null;
-      killInertia();
+      resetGesture(); killInertia();
     });
-    canvas.addEventListener("wheel", function (e) {
+    wrap.addEventListener("wheel", function (e) {
       e.stopPropagation(); e.preventDefault();
       if (mode() !== "free" && mode() !== "doll" && mode() !== "person") return;
       var f = Math.exp(Math.max(-0.12, Math.min(0.12,
@@ -8168,30 +8201,35 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (r === "camp") return; // dirt lot: no dust plane
       var rc = ROOM_RECTS[r];
       var m = new StandardMaterial("dust-" + r, scene);
-      m.diffuseColor = new Color3(0.55, 0.5, 0.42);
-      // v5.10: dust settles unevenly -- unique blotch alpha per
-      // room, heavier near walls/corners, never a uniform sheet
+      m.diffuseColor = new Color3(0.62, 0.58, 0.5);
+      // v6.00 (Shoma 2026-12-15 15:18: what is this floor?):
+      // the v5.10 blotches were ellipses up to ~0.55m across
+      // at up to 0.37 material alpha with emissive lift, and
+      // dust saturated at 100 in busy rooms -- the wood floor
+      // read as brown camouflage spots, not planks. Dust is
+      // now fine speckle only, a few cm at most, faint, with
+      // no emissive, so the planks always read first.
       var dtex = new DynamicTexture("dustTex-" + r,
         { width: 256, height: 256 }, scene, false);
       var dctx = dtex.getContext();
       dctx.clearRect(0, 0, 256, 256);
-      for (var di = 0; di < 900; di++) {
-        var edge = Math.pow(Math.random(), 2.2);
+      for (var di = 0; di < 1600; di++) {
+        var edge = Math.pow(Math.random(), 1.6);
         var dx = Math.random() < 0.5 ? edge * 128
           : 256 - edge * 128;
         var dy = Math.random() * 256;
         if (Math.random() < 0.45) { var tmp = dx; dx = dy; dy = tmp; }
         dctx.fillStyle = "#ffffff";
-        dctx.globalAlpha = 0.05 + Math.random() * 0.3;
+        dctx.globalAlpha = 0.04 + Math.random() * 0.1;
         dctx.beginPath();
-        dctx.ellipse(dx, dy, 2 + Math.random() * 16,
-          1 + Math.random() * 7, Math.random() * 3, 0, Math.PI * 2);
+        dctx.ellipse(dx, dy, 0.6 + Math.random() * 1.8,
+          0.5 + Math.random() * 1.2, Math.random() * 3, 0, Math.PI * 2);
         dctx.fill();
       }
       dctx.globalAlpha = 1; dtex.update(); dtex.hasAlpha = true;
       m.diffuseTexture = dtex;
       m.useAlphaFromDiffuseTexture = true;
-      m.emissiveColor = new Color3(0.16, 0.14, 0.11);
+      m.emissiveColor = new Color3(0, 0, 0);
       m.specularColor = new Color3(0, 0, 0);
       m.alpha = 0.05;
       m.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
@@ -8775,13 +8813,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       rm.traffic += occ * dtReal;
       if (occ > 0) {
         rm.odor = Math.min(100, rm.odor + 0.0014 * occ * dtLife);
-        rm.dust = Math.min(100, rm.dust + 0.00225 * occ * dtLife);
+        // v6.00: was 0.00225 -- busy rooms hit dust 100 in
+        // ~35 real minutes and stayed there
+        rm.dust = Math.min(100, rm.dust + 0.00045 * occ * dtLife);
       }
       // ventilation + settling decay (faster when empty), life clock
       rm.odor *= Math.exp(-dtLife / ((occ > 0 ? 900 : 420) * LIFE_RATE));
-      rm.dust = Math.max(0, rm.dust - 0.0002 * dtLife);
+      rm.dust = Math.max(0, rm.dust -
+        (occ > 0 ? 0.0001 : 0.00015) * dtLife);
       if (lifeDustPlanes[r])
-        lifeDustPlanes[r].alpha = 0.03 + rm.dust / 100 * 0.34;
+        lifeDustPlanes[r].alpha = 0.02 + rm.dust / 100 * 0.1;
     });
     // house clones count as occupants for their room's lamp
     var lampOccupied = {};
@@ -8866,7 +8907,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         rm.odor * Math.exp(-sec / 18000) + sec * 0.0004));
       rm.dust = Math.max(0, Math.min(100, rm.dust + sec * 0.0012));
       if (lifeDustPlanes[r])
-        lifeDustPlanes[r].alpha = 0.03 + rm.dust / 100 * 0.34;
+        lifeDustPlanes[r].alpha = 0.02 + rm.dust / 100 * 0.1;
     });
     if (typeof PHYS !== "undefined" && PHYS) PHYS.catchUp(sec / LIFE_RATE);
     var kwh = lifeLoadWatts() / 1000 * (sec / LIFE_RATE) / 3600;
@@ -12901,8 +12942,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
 
   var downX = 0, downY = 0, dragged = false;
-  canvas.addEventListener("pointerdown", function (e) { downX = e.clientX; downY = e.clientY; dragged = false; });
-  canvas.addEventListener("pointermove", function (e) {
+  wrap.addEventListener("pointerdown", function (e) { downX = e.clientX; downY = e.clientY; dragged = false; });
+  wrap.addEventListener("pointermove", function (e) {
     if (Math.abs(e.clientX - downX) + Math.abs(e.clientY - downY) > 8) dragged = true;
   });
   wrap.addEventListener("click", function (e) {
