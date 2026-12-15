@@ -2572,15 +2572,15 @@ function gzSpawnDebris(x,y,n,spread,up){
 function gzSpawnDust(x,y,n,big){}
 function gzSmash(){
  if(gz.x<-1||gz.x>W+1||gz.y<-1||gz.y>H+1)return;
- kaijuBodyBump(gz,1.9);
- vehicleCrush(gz.x,gz.y,1.25,"godzilla");
- gzCrushAt(gz.x,gz.y,1.35);
+ kaijuBodyBump(gz,3.2);
+ vehicleCrush(gz.x,gz.y,2.2,"godzilla");
+ gzCrushAt(gz.x,gz.y,2.3);
  var cx=Math.round(gz.x),cy=Math.round(gz.y);
- for(var y=cy-2;y<=cy+2;y++)for(var x=cx-2;x<=cx+2;x++){
+ for(var y=cy-3;y<=cy+3;y++)for(var x=cx-3;x<=cx+3;x++){
   var a=tile(x,y);if(!a||!a.b)continue;
   var key=x+","+y;if(gzHit[key])continue;
   var d=Math.hypot(x+0.5-gz.x,y+0.5-gz.y);
-  if(d>1.18)continue;
+  if(d>2.1)continue;
   var px=(x+0.5-gz.x)+gz.hx*0.9,py=(y+0.5-gz.y)+gz.hy*0.9;
   gzAddHit(x,y,a,px,py,{source:"body",power:0.82});
   gzSpawnDebris(x+0.5,y+0.5,10,3.4,34);
@@ -2659,8 +2659,8 @@ function gzPhysics(dt){
 function gzFootPlant(){
  gz.stepSide*=-1;
  var side=gz.stepSide;
- var fx=gz.x+gz.hx*0.35+(-gz.hy)*0.34*side,
-     fy=gz.y+gz.hy*0.35+(gz.hx)*0.34*side;
+ var fx=gz.x+gz.hx*0.70+(-gz.hy)*0.68*side,
+     fy=gz.y+gz.hy*0.70+(gz.hx)*0.68*side;
  var vol=gzScreenVol(gz.x,gz.y);
  /* v5.90 (Shoma 14:12): each step lands like a huge
     earthquake -- the real step sample pitched far down,
@@ -2674,8 +2674,8 @@ function gzFootPlant(){
  gzPrints.push({x:fx,y:fy,ang:Math.atan2(gz.hy,gz.hx),life:0,
   kind:"godzilla",side:side});
  if(gzPrints.length>60)gzPrints.shift();
- vehicleCrush(fx,fy,0.82,"godzilla");
- gzCrushAt(fx,fy,0.98);
+ vehicleCrush(fx,fy,1.5,"godzilla");
+ gzCrushAt(fx,fy,1.7);
 }
 
 /* v5.58 (Shoma 07:51-07:52): atomic breath the Godzilla
@@ -2781,16 +2781,16 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
    cars in the corridor are launched the same way, with
    the burn vehicleLaunch would add taken back off. */
 function gzBeamWake(ph,dt){
- if(ph<GZ_BEAM.fire||ph>GZ_BEAM.end)return;
+ if(ph<GZ_BEAM.fire||ph>GZ_BEAM.tail)return;
  var grow=Math.min(1,(ph-GZ_BEAM.fire)/(GZ_BEAM.hit-GZ_BEAM.fire));
  var reach=Math.pow(grow,0.85);
  /* v6.22: the shaft may leave at an angle to the body,
     so the corridor starts under the actual mouth, not
     a fixed step in front of the chest. */
- var _mp=gzHeadPoint([1.34,0,1.66-0.31*gzJawDrop()]);
- var _mf=_mp[0]*1.10-gzLeanShift(gzHeadPose().lean,_mp[2]);
- var sx=gz.x+gz.hx*_mf-gz.hy*_mp[1]*0.92,
-     sy=gz.y+gz.hy*_mf+gz.hx*_mp[1]*0.92;
+ var _mp=gzHeadPoint([0.62,0,2.10-0.05*gzJawDrop()]);
+ var _mf=(_mp[0]-gzLeanShift(gzHeadPose().lean,_mp[2]))*GZ_SIZE;
+ var sx=gz.x+gz.hx*_mf-gz.hy*_mp[1]*GZ_SIZE,
+     sy=gz.y+gz.hy*_mf+gz.hx*_mp[1]*GZ_SIZE;
  var dx=gz.beamTx-sx,dy=gz.beamTy-sy;
  var len=Math.hypot(dx,dy)||1,fx=dx/len,fy=dy/len;
  var px=-fy,py=fx; /* ground perpendicular to the shaft */
@@ -2933,7 +2933,16 @@ function gzPickBeamTarget(){
    still down, beam sound cut) -> explosion at 21.58,
    0.58s after impact and 0.36s after the beam is gone.
    Recovery to 22.48 while the mushroom rises. */
-var GZ_BEAM={fin:16.5,hold:19.1,fire:20.0,hit:21.0,end:21.22,boom:21.58,dur:22.48};
+/* v6.41 (Shoma 21:24): the beam is a stream of matter,
+   so it has a head AND a tail. Emission runs fire->end
+   (the last of it leaves the mouth at end), the head
+   reaches the target at hit, and the tail then travels
+   the same path at the same speed, arriving at tail.
+   The shaft never vanishes mid-flight: it shortens from
+   the mouth end as the tail advances, and only after
+   the tail arrives does the stillness run to the boom. */
+var GZ_BEAM={fin:16.5,hold:19.1,fire:20.0,hit:21.0,end:21.22,
+ tail:22.22,boom:22.58,dur:23.48};
 /* v5.93 (Shoma 14:32): the head was far too large for the
    body, and the inhale was missing. All head geometry is
    authored in the old local coordinates, then scaled to
@@ -2952,6 +2961,18 @@ var GZ_BEAM={fin:16.5,hold:19.1,fire:20.0,hit:21.0,end:21.22,boom:21.58,dur:22.4
    the neck is removed and the head is twice the v6.06
    size (0.24 -> 0.48), seated where that top reach was. */
 var GZ_HEAD_SCALE=1; /* v6.38: head verts are body-local */
+/* v6.41 (Shoma 2026-12-15 21:19): twice the size, and
+   no inherited squash. The projection still carried the
+   old suit-body deformation (length x1.10, width x0.92,
+   height x0.96), which flattened the reference model
+   side-to-side -- his "front view looks flat" was real:
+   width/height was 0.96 of the model's own ratio and
+   length was stretched. Now one uniform GZ_SIZE=2 in
+   every axis, so the model keeps its own proportions
+   at double size. Stride, footprints, crush radii,
+   label height and the beam corridor mouth point are
+   scaled to match below. */
+var GZ_SIZE=2;
 /* v5.96 (Shoma 14:47): the head grew out of the front/side
    of the chest -- its pivot sat forward of the chest top
    (x 0.84) and below it (z 1.72 vs chest top ~1.81), so
@@ -3034,7 +3055,9 @@ function gzMeshMeta(){
    var nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;
    var nl=Math.hypot(nx,ny,nz)||1;nx/=nl;ny/=nl;nz/=nl;
    normals[i*3]=nx;normals[i*3+1]=ny;normals[i*3+2]=nz;
-   var li=Math.min(1.25,0.72+0.62*Math.max(0,
+   /* v6.41: wider light range -- the narrow range made
+      the whole body one flat dark mass (sparse read) */
+   var li=Math.min(1.45,0.58+0.92*Math.max(0,
      nx*0.45+ny*-0.35+nz*0.82));
    var col=palette[fc[n]],num2=parseInt(col.slice(1),16);
    var r=Math.min(255,Math.round(((num2>>16)&255)*li)),
@@ -3189,8 +3212,8 @@ function gzTremorEnv(){
  if(ph<GZ_BEAM.hold)
   return 0.45+0.55*smooth01((ph-GZ_BEAM.fin)/(GZ_BEAM.hold-GZ_BEAM.fin));
  if(ph<GZ_BEAM.fire)return Math.max(0,1-(ph-GZ_BEAM.hold)/0.12)*0.5;
- if(ph<=GZ_BEAM.end)return 0.18;
- return 0.18*(1-smooth01((ph-GZ_BEAM.end)/(GZ_BEAM.dur-GZ_BEAM.end)));
+ if(ph<=GZ_BEAM.tail)return 0.18;
+ return 0.18*(1-smooth01((ph-GZ_BEAM.tail)/(GZ_BEAM.dur-GZ_BEAM.tail)));
 }
 function gzHeadPose(){
  var angle=0,lift=0,breath=0,lean=0,yaw=0,slam=0;
@@ -3214,9 +3237,9 @@ function gzHeadPose(){
   /* v6.22: the head turns toward the aim during the
      first seconds of the charge and holds it through
      the shot, easing back as he recovers. */
-  yaw=(gz.beamAim||0)*(ph<=GZ_BEAM.end
+  yaw=(gz.beamAim||0)*(ph<=GZ_BEAM.tail
    ?smooth01(ph/3.5)
-   :1-smooth01((ph-GZ_BEAM.end)/(GZ_BEAM.dur-GZ_BEAM.end)));
+   :1-smooth01((ph-GZ_BEAM.tail)/(GZ_BEAM.dur-GZ_BEAM.tail)));
   if(ph<GZ_BEAM.fin){
    /* v6.40 (Shoma 21:13): during the charge he hunches
       slightly forward, coiling; the inhale then throws
@@ -3244,7 +3267,7 @@ function gzHeadPose(){
    lift=0.20-0.01*k3;
    breath=1-0.25*k3;
    lean=1.45+0.10*k3;
-  }else if(ph<=GZ_BEAM.end){
+  }else if(ph<=GZ_BEAM.tail){
    /* firing: in 0.22s he snaps from the arch into a
       forward hunch, head dropping toward the target as
       the beam leaves his mouth, then keeps pushing
@@ -3272,7 +3295,7 @@ function gzHeadPose(){
     :1+0.12*Math.exp(-(st3-0.26)*6)
       *Math.cos((st3-0.26)*18);
   }else{
-   var k4=smooth01((ph-GZ_BEAM.end)/(GZ_BEAM.dur-GZ_BEAM.end));
+   var k4=smooth01((ph-GZ_BEAM.tail)/(GZ_BEAM.dur-GZ_BEAM.tail));
    angle=0.05*(1-k4);lift=-0.02*(1-k4);
    lean=-1.45*(1-k4);
    breath=0.1875*(1-k4);
@@ -3341,8 +3364,8 @@ function gzJawDrop(){
   beamJaw=0.26+0.26*smooth01((ph-GZ_BEAM.fin)/(GZ_BEAM.hold-GZ_BEAM.fin));
  else if(ph<GZ_BEAM.fire)
   beamJaw=0.52+0.04*smooth01((ph-GZ_BEAM.hold)/(GZ_BEAM.fire-GZ_BEAM.hold));
- else if(ph<=GZ_BEAM.end)beamJaw=0.56;
- else beamJaw=0.26+0.30*(1-smooth01((ph-GZ_BEAM.end)/(GZ_BEAM.dur-GZ_BEAM.end)));
+ else if(ph<=GZ_BEAM.tail)beamJaw=0.56;
+ else beamJaw=0.26+0.30*(1-smooth01((ph-GZ_BEAM.tail)/(GZ_BEAM.dur-GZ_BEAM.tail)));
  return Math.max(beamJaw,roarJaw);
 }
 /* v6.25: one beam-start path for the automatic act and
@@ -3457,7 +3480,7 @@ function gzActUpdate(dt){
       stillness; it returns only with the explosion. */
   }
   gzBeamWake(ph,dt); /* v6.10: corridor buildings blow away */
-  if(ph>=GZ_BEAM.end&&!gz.beamCut){
+  if(ph>=GZ_BEAM.tail&&!gz.beamCut){
    /* fully expelled: cut the beam sound with the shaft */
    gz.beamCut=true;
    if(gz.beamVoice&&gzAudio.ctx){
@@ -3652,7 +3675,7 @@ function gzFlameTongues(cx,cy,rx,ry,seed,alpha,count){
 function gzDrawFire(){
  var order={omen:0,disc:0,stem2:1,stem:1,flame:2,ball:3,cap2:4,cap:4,ring:0};
  var smokeBlue=(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.fire&&
-   gz.actPhase<=GZ_BEAM.end)?0.45:0;
+   gz.actPhase<=GZ_BEAM.tail)?0.45:0;
  function rgbOf(age,stops){
   var a=stops[0],b=stops[stops.length-1];
   for(var i=0;i<stops.length-1;i++){
@@ -3834,12 +3857,12 @@ function gzMouthScreen(exit){
  /* v6.13: no backward recoil any more -- at firing he
     thrusts FORWARD into the hunch, and the mouth (and
     the beam root) travel with that same lean shift */
- var px=p[0]*1.10-gzLeanShift(pose.lean,p[2]);
- var pz=p[2]*0.96;
- var yy=p[1]*0.92+pz*(gz.roll||0);
+ var px=(p[0]-gzLeanShift(pose.lean,p[2]))*GZ_SIZE;
+ var pz=p[2]*GZ_SIZE;
+ var yy=p[1]*GZ_SIZE+pz*(gz.roll||0);
  return [base[0]+(pf[0]-base[0])*px+(ps[0]-base[0])*yy,
          base[1]+(pf[1]-base[1])*px+(ps[1]-base[1])*yy
-           -TW()*0.98*(pz+bob)];
+           -TW()*0.98*(pz+bob*GZ_SIZE)];
 }
 function gzDrawBeam(){
  if(gz.act!=="beam")return;
@@ -3850,10 +3873,11 @@ function gzDrawBeam(){
     of the shaft races from his mouth to the target (he
     has finished spitting it out), then only the impact
     point smoulders through the stillness to the boom. */
- var tail=ph<=GZ_BEAM.hit?0:
-   smooth01((ph-GZ_BEAM.hit)/(GZ_BEAM.end-GZ_BEAM.hit));
+ var tail=ph<=GZ_BEAM.end?0:
+   Math.pow(Math.min(1,(ph-GZ_BEAM.end)/
+    (GZ_BEAM.tail-GZ_BEAM.end)),0.85);
  var fade=Math.min(1,(ph-GZ_BEAM.fire)/0.06)*
-   (1-0.45*tail);
+   (1-0.25*Math.max(0,tail-0.75)/0.25);
  var grow=Math.min(1,(ph-GZ_BEAM.fire)/(GZ_BEAM.hit-GZ_BEAM.fire));
  var reach=Math.pow(grow,0.85);
  var sx=gz.beamTx,sy=gz.beamTy;
@@ -3897,6 +3921,8 @@ function gzDrawBeam(){
    /* born hair-thin inside the mouth, swelling to full
       width only clear of the head */
    var root=0.10+0.90*smooth01((arc-TW()*0.03)/(TW()*0.95));
+   /* the travelling tail end tapers like the head did */
+   if(tail>0)root*=0.25+0.75*smooth01((u-tail)/0.10);
    var bulge=1+L[3]*(0.34*Math.sin(u*23-ph*23)
                     +0.15*Math.sin(u*39-ph*34+1.3))*
      smooth01((arc-exitDist)/(TW()*0.5));
@@ -3940,9 +3966,9 @@ function gzDrawBeam(){
  if(grow>=1){
   /* impact core: fierce at the strike, dying to a smoulder
      through the stillness, gone when the boom takes over */
-  var ig=ph<=GZ_BEAM.end?1:
-    Math.max(0.10,1-(ph-GZ_BEAM.end)/
-      (GZ_BEAM.boom-GZ_BEAM.end)*0.90);
+  var ig=ph<=GZ_BEAM.tail?1:
+    Math.max(0.10,1-(ph-GZ_BEAM.tail)/
+      (GZ_BEAM.boom-GZ_BEAM.tail)*0.90);
   var isc=0.45+0.55*ig;
   gzSmokeBlob(hit[0],hit[1],TW()*0.58*isc,TW()*0.42*isc,ph*71,
    0.50*fade*ig,"150,210,255",0);
@@ -3971,8 +3997,7 @@ function gzDrawMouthGlow(){
   core(TW()*0.027,TW()*0.018,0.65*k2,ph*67);
  }else if(ph>=GZ_BEAM.fire&&ph<=GZ_BEAM.end){
   var fade=Math.min(1,(ph-GZ_BEAM.fire)/0.06)*
-   (ph<=GZ_BEAM.hit?1:
-    Math.max(0,(GZ_BEAM.end-ph)/(GZ_BEAM.end-GZ_BEAM.hit)));
+   Math.max(0,Math.min(1,(GZ_BEAM.end-ph)/0.22));
   core(TW()*0.05,TW()*0.033,0.95*fade,ph*67);
  }
 }
@@ -4045,9 +4070,9 @@ function gzUpdate(dt){
     scales with it so he does not pivot faster than he
     steps. Phase is tied to speed, so foot plants, roll
     and the seismic step all slow together. */
- var speed=gz.act!=="none"?0:((gz.mode==="approach"||gz.mode==="leave")?0.26:(foe?0.26:0.20));
+ var speed=gz.act!=="none"?0:((gz.mode==="approach"||gz.mode==="leave")?0.52:(foe?0.52:0.40)); /* v6.41: double size, same step interval */
  speed*=1-0.65*gzRoarEnv(); /* he plants himself to roar */
- if(foe&&d<=3.6)speed=0; /* in range: stand and fight */
+ if(foe&&d<=5.2)speed=0; /* in range: stand and fight */
  /* v5.97 (Shoma 14:51): during the 20s charge he kept
     turning toward his next waypoint, so by firing time
     his body no longer faced the beam target and the
@@ -4070,7 +4095,7 @@ function gzUpdate(dt){
   gz.x+=dx/d*step;gz.y+=dy/d*step;
  }
  var prevPhase=gz.phase;
- gz.phase+=dt*speed/0.78*Math.PI;
+ gz.phase+=dt*speed/1.56*Math.PI; /* v6.41: stride doubled with size */
  /* v6.07: neck sway follows walking, easing out at rest */
  gz.swayAmp=(gz.swayAmp||0)+
   ((speed>0?1:0)-(gz.swayAmp||0))*Math.min(1,dt*1.8);
@@ -4130,20 +4155,21 @@ function gzDrawBody(beamFn){
   /* v5.83 (Shoma 13:09-13:10): less deformed -- longer
      body axis, slimmer width, slightly lower stance, closer
      to the real suit proportions */
-  var px=p[0]*1.10-gzLeanShift(pose0.lean,p[2]), pz=p[2]*0.96;
+  var px=(p[0]-gzLeanShift(pose0.lean,p[2]))*GZ_SIZE,
+      pz=p[2]*GZ_SIZE;
   /* v6.13: lean shear -- arch back on the inhale, snap
      into the forward hunch at firing (see gzHeadPose) */
-  var yy0=p[1]*0.92+pz*gz.roll;
+  var yy0=p[1]*GZ_SIZE+pz*gz.roll;
   /* v6.27: death topple -- rotate side/up so the whole
      mass lies on its side, underside flattened at 0 */
   var fa=(gz.fall||0)*1.35,fc=Math.cos(fa),fs=Math.sin(fa);
   var yy=yy0*fc+pz*fs;
   var zz=Math.max(0.02,-yy0*fs+pz*fc);
-  return [base[0]+fwdS[0]*px+sideS[0]*yy+upS[0]*(zz+bob*(1-(gz.fall||0))),
-          base[1]+fwdS[1]*px+sideS[1]*yy+upS[1]*(zz+bob*(1-(gz.fall||0)))];
+  return [base[0]+fwdS[0]*px+sideS[0]*yy+upS[0]*(zz+bob*GZ_SIZE*(1-(gz.fall||0))),
+          base[1]+fwdS[1]*px+sideS[1]*yy+upS[1]*(zz+bob*GZ_SIZE*(1-(gz.fall||0)))];
  }
  function depth(p){
-  var lx=p[0]-gzLeanShift(pose0.lean,p[2])/1.10;
+  var lx=p[0]-gzLeanShift(pose0.lean,p[2]);
   var wx=hd[0]*lx+sd[0]*p[1],wy=hd[1]*lx+sd[1]*p[1];
   return wx*viewer[0]+wy*viewer[1]+p[2]*0.12;
  }
@@ -4196,9 +4222,15 @@ function gzDrawBody(beamFn){
     (per-plate roots for the pop itself are in
     gzMeshMeta's finBaseV; this table only sets the
     glow gradient and aura height). */
- var DORSAL_BASE=[[0.25,1.85],[0.0,1.55],[-0.3,1.25],
-  [-0.6,0.95],[-0.9,0.62],[-1.2,0.42],[-1.6,0.30],
-  [-2.0,0.24],[-2.5,0.20],[-3.0,0.18],[-3.35,0.20]];
+ /* v6.41: measured body-top centreline of the reference
+    model. The old table sat far below the actual back
+    (0.95 against a top of 1.31 at x -0.6), so the glow
+    gradient and aura centred under the plates and the
+    blue light floated beside the body. */
+ var DORSAL_BASE=[[0.3,2.11],[0.1,2.04],[-0.1,1.94],
+  [-0.3,1.75],[-0.5,1.31],[-0.7,1.13],[-0.9,0.70],
+  [-1.1,0.55],[-1.3,0.44],[-1.5,0.42],[-1.9,0.37],
+  [-2.3,0.41],[-2.7,0.32],[-3.1,0.29],[-3.5,0.26]];
  /* v6.30 (Shoma 20:22): toward the tip the tail axis
     climbs at roughly 28 degrees, so the swept-back
     plates stand at a visibly wrong angle to it. Lean
@@ -4280,11 +4312,11 @@ function gzDrawBody(beamFn){
   var _hw=smooth01((z-0.70)/1.20); /* legs/feet stay planted */
   x+=_tremX*_hw;y+=_tremY*_hw;
   xyz[vi*3]=x;xyz[vi*3+1]=y;xyz[vi*3+2]=z;
-  var px=x*1.10-gzLeanShift(pose0.lean,z),pz=z*0.96;
-  var yy=y*0.92+pz*gz.roll;
-  scr[vi*2]=base[0]+fwdS[0]*px+sideS[0]*yy+upS[0]*(pz+bob);
-  scr[vi*2+1]=base[1]+fwdS[1]*px+sideS[1]*yy+upS[1]*(pz+bob);
-  var lx=x-gzLeanShift(pose0.lean,z)/1.10;
+  var px=(x-gzLeanShift(pose0.lean,z))*GZ_SIZE,pz=z*GZ_SIZE;
+  var yy=y*GZ_SIZE+pz*gz.roll;
+  scr[vi*2]=base[0]+fwdS[0]*px+sideS[0]*yy+upS[0]*(pz+bob*GZ_SIZE);
+  scr[vi*2+1]=base[1]+fwdS[1]*px+sideS[1]*yy+upS[1]*(pz+bob*GZ_SIZE);
+  var lx=x-gzLeanShift(pose0.lean,z);
   dep[vi]=(hd[0]*lx+sd[0]*y)*viewer[0]
    +(hd[1]*lx+sd[1]*y)*viewer[1]+z*0.12;
  }
@@ -4332,6 +4364,19 @@ function gzDrawBody(beamFn){
     var nw=smooth01((z-1.55)/0.45); /* v6.39 B neck */
     x+=(headPose.swayX||0)*nw;y+=(headPose.swayY||0)*nw;
     z+=(headPose.lift||0)*nw;
+    /* v6.41 (Shoma 21:20): the neck tore. The head pitches
+       rigidly about the neck pivot (arch, roar, firing
+       snap) but the trunk neck only swayed, so a wedge
+       gap opened between head and shoulders. The neck
+       now pitches part-way with the head, growing toward
+       the head, so the surface never breaks. */
+    if(headPose.angle){
+     var npa=headPose.angle*nw*0.62,
+         nca=Math.cos(npa),nsa=Math.sin(npa);
+     var ndx2=x-GZ_HEAD_PIVOT[0],ndz2=z-GZ_HEAD_PIVOT[2];
+     x=GZ_HEAD_PIVOT[0]+ndx2*nca-ndz2*nsa;
+     z=GZ_HEAD_PIVOT[2]+ndx2*nsa+ndz2*nca;
+    }
     /* v6.22: the neck twists part-way with a side aim,
        so the yawed head does not tear off the trunk */
     if(headPose.yaw){
@@ -4392,31 +4437,39 @@ function gzDrawBody(beamFn){
     y+=side*0.050*chestEnv2*shw;
     z-=0.025*chestEnv2*shw;
    }else{ /* tail + dorsal rows ride the live spine */
+    /* v6.41: blend spine and neck-follow across the
+       shoulder instead of switching at x -0.35, which
+       sheared neighbouring plates apart mid-charge. */
+    var bw3=smooth01((x+0.85)/0.85);
     if(x<-0.35){
      var tt=clamp01((-0.35-x)/3.10),st=finStateAt(x);
-     y+=spineYAt(x)-gzInterp(REST_TAIL_Y,x);
+     y+=(spineYAt(x)-gzInterp(REST_TAIL_Y,x))*(1-bw3*0.5);
      z+=st[2]*0.15*(1-tt*0.30)+roarE*tt*0.12
       -leanE*tt*0.05+Math.abs(gz.tailSweep)*tt*0.18;
-    }else{
-     var fw=smooth01((z-1.70)/0.50); /* v6.39 B back plates follow neck */
-     x+=(headPose.swayX||0)*fw*0.8;
-     y+=(headPose.swayY||0)*fw*0.8;
-     z+=(headPose.lift||0)*fw*0.8;
     }
+    var fw=smooth01((z-1.70)/0.50)*bw3;
+    x+=(headPose.swayX||0)*fw*0.8;
+    y+=(headPose.swayY||0)*fw*0.8;
+    z+=(headPose.lift||0)*fw*0.8;
     if(gi===6){ /* dorsal plates pop out of the back */
-     /* v6.23: anchored at the back. The old code lifted
-        the whole plate, root included, so the fins
-        floated off the back. Now the root stays planted
-        and the plate grows out of it: rest height is a
-        little sunk (0.86), a popped row stands 1.26x,
-        and the gachan slams it back past rest. */
+     /* v6.41 (Shoma 21:19): the pop looked wrong. Plate
+        roots are buried deep below the back (root z 0.68
+        against a back top of 1.31 at x -0.6), and the
+        old code scaled the whole plate about that buried
+        root, so a popped plate shot up by ~0.6 and its
+        buried part emerged -- plates leapt out of the
+        back with gaps between rows. Now only the part
+        above the measured back surface grows, gently
+        (0.94 sunk -> 1.24 popped), the buried root never
+        moves, and there is no backward slide. */
      var st2=finStateForStart(meta.body.finStartV[vi]),
-         baseZ=meta.body.finBaseV[vi],h=z-baseZ;
+         surfZ=gzInterp(DORSAL_BASE,x)-Math.abs(y)*0.35,
+         h=z-surfZ;
      if(h>0){
-      var hh2=h*(0.86+0.40*st2[0]),
+      var hh2=h*(0.94+0.30*st2[0]),
           tilt=gzInterp(TAIL_FIN_TILT,x);
-      z=baseZ+hh2*Math.cos(tilt);
-      x+=hh2*Math.sin(tilt)-st2[0]*0.05*h;
+      z=surfZ+hh2*Math.cos(tilt);
+      x+=hh2*Math.sin(tilt);
      }
     }
    }
@@ -4427,7 +4480,10 @@ function gzDrawBody(beamFn){
  var bm=meta.body;
  for(var fi=0;fi<GZ_BODY_MESH.f.length;fi++){
   var nx=bm.normals[fi*3],ny=bm.normals[fi*3+1],nz=bm.normals[fi*3+2];
-  if(nx*lvx+ny*lvy+nz*lvz<=0)continue;
+  /* v6.41: dorsal plates are thin shells; culling their
+     back faces made whole plates vanish from some angles
+     (part of the sparse look). Plates draw double-sided. */
+  if(fi<GZ_BODY_MESH.fr[6][0]&&nx*lvx+ny*lvy+nz*lvz<=0)continue;
   /* v6.36: the new body carries 9260 triangular faces
      (the old body was 3688 quads). Faces that project
      under a pixel at the current zoom are skipped --
@@ -4439,16 +4495,17 @@ function gzDrawBody(beamFn){
    if(_sx<_mnx)_mnx=_sx;if(_sx>_mxx)_mxx=_sx;
    if(_sy<_mny)_mny=_sy;if(_sy>_mxy)_mxy=_sy;
   }
-  if(_mxx-_mnx<0.7&&_mxy-_mny<0.7)continue;
+  if(_mxx-_mnx<0.45&&_mxy-_mny<0.45)continue; /* v6.41: less detail dropped */
   var fill=bm.fills[fi];
-  if(fi>=GZ_BODY_MESH.fr[5][0]){
-   var fst=fi>=GZ_BODY_MESH.fr[6][0]
-    ?finStateForStart(bm.finStartF[fi])
-    :finStateAt(bm.cx[fi]),lit=fst[1];
-   if(fi<GZ_BODY_MESH.fr[6][0])lit*=0.38; /* tail: glow under skin */
+  /* v6.41 (Shoma 21:22): only the dorsal plates glow.
+     The tail skin itself was lit at 0.38 through the
+     whole charge -- "it is not the fins, the tail
+     itself is glowing" was the wrongness. Tail and back
+     skin never take the blue now. */
+  if(fi>=GZ_BODY_MESH.fr[6][0]){
+   var fst=finStateForStart(bm.finStartF[fi]),lit=fst[1];
    if(lit>0.03){
-    var hh=fi>=GZ_BODY_MESH.fr[6][0]
-     ?clamp01((bm.cz[fi]-gzInterp(DORSAL_BASE,bm.cx[fi]))/0.55):0.35;
+    var hh=clamp01((bm.cz[fi]-gzInterp(DORSAL_BASE,bm.cx[fi]))/0.55);
     var k2=Math.min(1,lit*(0.35+0.65*hh));
     fill="rgb("+Math.round(bm.rgb[fi*3]+(70-bm.rgb[fi*3])*k2)+","
      +Math.round(bm.rgb[fi*3+1]+(175-bm.rgb[fi*3+1])*k2)+","
@@ -4511,6 +4568,42 @@ function gzDrawBody(beamFn){
     part.t.charAt(fi2)==="m"?"mouth":"head",null,off);
   }
  });
+ /* v6.41 (Shoma 21:20): the mouth tore open at the
+    sides -- jaw rotation left a see-through slit between
+    upper and lower cheek. A reptile mouth membrane now
+    joins the two: a strip along each mouth line whose
+    lower edge rides the jaw hinge, stretching as the
+    jaw opens. Dark mouth-red, tagged "head" so the beam
+    interleaves with it like the rest of the face. */
+ (function(){
+  var mx=[0.40,0.45,0.50,0.55,0.60],
+      my=[0.205,0.180,0.145,0.120,0.100],
+      mz=[2.015,2.028,2.038,2.046,2.054];
+  [-1,1].forEach(function(side){
+   for(var mi=0;mi<mx.length-1;mi++){
+    var quad=[];
+    [[mi,0],[mi+1,0],[mi+1,1],[mi,1]].forEach(function(c){
+     var lx=mx[c[0]],ly=my[c[0]]*side,lz=mz[c[0]];
+     if(c[1]){ /* lower edge: jaw hinge rotation, inset */
+      ly*=0.92;lz-=0.035;
+      var jx=lx-0.40,jz=lz-2.12;
+      lx=0.40+jx*jca+jz*jsa;lz=2.12-jx*jsa+jz*jca;
+     }
+     var q=HP([lx,ly,lz]);
+     quad.push([P(q),depth(q)]);
+    });
+    var mf=GZ_FACE_POOL[faceCount];
+    if(!mf){mf={p:new Float32Array(8),n:0,d:0,fill:"",
+      tag:"",stroke:null};GZ_FACE_POOL[faceCount]=mf;}
+    var md=0;
+    quad.forEach(function(c,ci){
+     mf.p[ci*2]=c[0][0];mf.p[ci*2+1]=c[0][1];md+=c[1];});
+    mf.n=4;mf.d=md/4-0.035;mf.tag="head";mf.stroke=null;
+    mf.fill=side>0?"#3d1c21":"#33171c";
+    GZ_FACE_LIST[faceCount++]=mf;
+   }
+  });
+ })();
  /* mouth-cavity glow while charging / firing, inside the
     mesh mouth and before the shaft (tag "mouth"). */
  if(gz.act==="beam"&&((gz.actPhase>=GZ_BEAM.fin&&
@@ -4533,11 +4626,11 @@ function gzDrawBody(beamFn){
  }
  var faces=GZ_FACE_LIST;faces.length=faceCount;
  var finGlowPts=[];
- [0.15,-0.25,-0.70,-1.20,-1.80,-2.40,-3.00].forEach(function(fx){
+ [0.15,-0.25,-0.70,-1.20].forEach(function(fx){ /* v6.41: no aura over the tail */
   var st=finStateAt(fx);
   if(st[1]>0.03)finGlowPts.push([fx,spineYAt(fx),
-   gzInterp(DORSAL_BASE,fx)+(fx<-2.0?0.10+0.07*st[0]
-    :0.28+0.20*st[0]),st[1],0.34]);
+   gzInterp(DORSAL_BASE,fx)+(fx<-2.0?0.06+0.04*st[0]
+    :0.16+0.10*st[0]),st[1],0.22]);
  });
  faces.sort(function(a,b){return a.d-b.d;});
  /* shadow first. v6.17 (Shoma 19:15): it was just a
@@ -4565,11 +4658,11 @@ function gzDrawBody(beamFn){
    for(var si=0;si<n3;si++){
     var vi3=inds[si]+off;
     var qx0=xyz[vi3*3],qy0=xyz[vi3*3+1],qz0=xyz[vi3*3+2];
-    var qh0=qz0*0.96+bob;
+    var qh0=qz0*GZ_SIZE+bob*GZ_SIZE;
     var qfa=(gz.fall||0)*1.35,qfc=Math.cos(qfa),qfs=Math.sin(qfa);
-    var qyRaw=qy0*0.92+qh0*gz.roll;
+    var qyRaw=qy0*GZ_SIZE+qh0*gz.roll;
     var qh=Math.max(0,-qyRaw*qfs+qh0*qfc);
-    var qx=qx0*1.10-gzLeanShift(pose0.lean,qz0)-0.20*qh;
+    var qx=(qx0-gzLeanShift(pose0.lean,qz0))*GZ_SIZE-0.20*qh;
     var qy=qyRaw*qfc+qh0*qfs+0.30*qh;
     sp.push([base[0]+fwdS[0]*qx+sideS[0]*qy,
              base[1]+fwdS[1]*qx+sideS[1]*qy]);
@@ -4595,9 +4688,9 @@ function gzDrawBody(beamFn){
  ctx.fill();
  /* blue aura along the lit dorsal rows */
  finGlowPts.forEach(function(g){
-  var gp=P([g[0],g[1],g[2]]),gr=TW()*(0.16+g[4]*0.30);
+  var gp=P([g[0],g[1],g[2]]),gr=TW()*(0.14+g[4]*0.38);
   var gg=ctx.createRadialGradient(gp[0],gp[1],0,gp[0],gp[1],gr);
-  gg.addColorStop(0,"rgba(120,200,255,"+(0.13*g[3]).toFixed(3)+")");
+  gg.addColorStop(0,"rgba(120,200,255,"+(0.09*g[3]).toFixed(3)+")");
   gg.addColorStop(1,"rgba(60,140,255,0)");
   ctx.fillStyle=gg;ctx.beginPath();ctx.arc(gp[0],gp[1],gr,0,7);ctx.fill();
  });
@@ -4634,8 +4727,8 @@ function gzDrawBody(beamFn){
   var eyeSide=(sd[0]*viewer[0]+sd[1]*viewer[1])>=0?1:-1;
   var ep=P(HP([0.63,0.06*eyeSide,2.21])); /* v6.39 B eye */
   ctx.fillStyle="#bfe6ff";ctx.beginPath();
-  ctx.ellipse(ep[0],ep[1],Math.max(0.7,TW()*0.013),
-              Math.max(0.5,TW()*0.009),-0.35*eyeSide,0,7);
+  ctx.ellipse(ep[0],ep[1],Math.max(0.9,TW()*0.024),
+              Math.max(0.6,TW()*0.016),-0.35*eyeSide,0,7);
   ctx.fill();
  }
  ctx.restore();
@@ -4673,8 +4766,8 @@ function gzDrawPrints(){
    :p.kind==="ultraman"
    ?{cx:0.02,cy:-0.14,rx:0.19,ry:0.082,
      toeX:0,toeRx:0,toeRy:0,toeGap:0}
-   :{cx:0.19,cy:-0.046,rx:0.31,ry:0.175,
-     toeX:0.51,toeRx:0.088,toeRy:0.039,toeGap:0.092};
+   :{cx:0.38,cy:-0.092,rx:0.62,ry:0.35,
+     toeX:1.02,toeRx:0.176,toeRy:0.078,toeGap:0.184}; /* v6.41: foot doubled */
   var cy=dims.cy*(p.side||0);
   ctx.save();
   ctx.transform(fwd[0]/100,fwd[1]/100,lat[0]/100,lat[1]/100,
@@ -5713,11 +5806,11 @@ function kaijuLabels(actors){
  if(cam.zoom<=0.32)return;
  actors.forEach(function(k){
   if(k.mode==="approach"||k.mode==="dead")return;
-  drawLabel(k.x,k.y,elevAt(k.x,k.y)+(k===gz?192:165),
+  drawLabel(k.x,k.y,elevAt(k.x,k.y)+(k===gz?368:165),
    (k===gz?"ゴジラ":k.name)+(kaijuFoe(k)?"！":""));
   if(k.hp!=null&&k.hpMax&&k.hp<k.hpMax){
-   var bp=proj(k.x,k.y,elevAt(k.x,k.y)+(k===gz?217:190));
-   var bw=TW()*0.95,bh=Math.max(3,TW()*0.07);
+   var bp=proj(k.x,k.y,elevAt(k.x,k.y)+(k===gz?393:190));
+   var bw=TW()*(k===gz?1.9:0.95),bh=Math.max(3,TW()*0.07);
    ctx.fillStyle="rgba(0,0,0,.65)";
    ctx.fillRect(bp[0]-bw/2-1,bp[1]-1,bw+2,bh+2);
    ctx.fillStyle=k.hp>k.hpMax*0.45?"#7ac74a":"#e0483a";
