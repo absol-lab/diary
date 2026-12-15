@@ -4962,6 +4962,64 @@ function drawGodzilla(dt){
    gathering itself back together as its momentum dies
    and the wind takes it again. */
 var skyClouds=null,skyCloudSprites=null,skyBlastWaves=[];
+/* v6.21 (Shoma 2026-12-15 19:35): the clouds ride the real
+   wind where Shoma is. Open-Meteo current wind (direction
+   it blows FROM, speed, gusts) and cloud cover, fetched for
+   his current position (geolocation, cached; Toride until
+   granted/known), refreshed every 10 minutes while the city
+   is open. Map axes: x east, y south, so a wind from
+   direction th blows toward (-sin th, +cos th). */
+var skyWind={vx:0.045,vy:-0.004,speed:null,dir:null,gust:null,
+ cover:null,at:0,fetching:false};
+try{var _sw=JSON.parse(localStorage.getItem("hvCityWind1")||"null");
+ if(_sw&&_sw.vx!=null)skyWind=_sw;}catch(e){}
+function skyWindApply(speedMs,dirDeg,gustMs,cover){
+ var th=dirDeg*Math.PI/180;
+ /* tiles are ~50m; clouds aloft run faster than the 10m
+    wind, but keep it stately: 3m/s -> 0.06, 8 -> 0.14,
+    15 -> 0.25 tiles/s */
+ var sp=Math.min(0.30,0.012+speedMs*0.016);
+ skyWind.vx=-Math.sin(th)*sp;skyWind.vy=Math.cos(th)*sp;
+ skyWind.speed=speedMs;skyWind.dir=dirDeg;
+ skyWind.gust=gustMs;skyWind.cover=cover;
+ skyWind.at=Date.now();
+ try{localStorage.setItem("hvCityWind1",JSON.stringify(skyWind));}catch(e){}
+}
+function skyWindFetch(lat,lon){
+ if(skyWind.fetching||typeof fetch!=="function")return;
+ skyWind.fetching=true;
+ var url="https://api.open-meteo.com/v1/forecast?latitude="+lat+
+  "&longitude="+lon+"&current=wind_speed_10m,wind_direction_10m,"+
+  "wind_gusts_10m,cloud_cover&wind_speed_unit=ms&timezone=Asia%2FTokyo";
+ fetch(url).then(function(r){if(!r.ok)throw new Error(r.status);
+  return r.json();}).then(function(d){
+  var cu=d&&d.current;
+  if(!cu||cu.wind_speed_10m==null||cu.wind_direction_10m==null)
+   throw new Error("wind payload");
+  skyWindApply(+cu.wind_speed_10m,+cu.wind_direction_10m,
+   cu.wind_gusts_10m==null?null:+cu.wind_gusts_10m,
+   cu.cloud_cover==null?null:+cu.cloud_cover);
+ }).catch(function(){}).then(function(){skyWind.fetching=false;});
+}
+function refreshSkyWind(){
+ if(Date.now()-skyWind.at<10*60*1000)return;
+ var place=null;
+ try{place=JSON.parse(localStorage.getItem("hvWindPlace1")||"null");}catch(e){}
+ if(place&&place.lat!=null){skyWindFetch(place.lat,place.lon);return;}
+ /* no known place yet: ask once for his current position
+    (he asked for the wind where he is); Toride meanwhile */
+ skyWindFetch(35.895,140.064);
+ if(navigator.geolocation&&!refreshSkyWind.asked){
+  refreshSkyWind.asked=true;
+  navigator.geolocation.getCurrentPosition(function(pos){
+   var la=+pos.coords.latitude.toFixed(3),
+       lo=+pos.coords.longitude.toFixed(3);
+   try{localStorage.setItem("hvWindPlace1",
+    JSON.stringify({lat:la,lon:lo,at:Date.now()}));}catch(e){}
+   skyWind.at=0;skyWindFetch(la,lo);
+  },function(){},{timeout:8000,maximumAge:30*60*1000});
+ }
+}
 function skyCloudInit(){
  if(skyClouds)return;
  var seed=61921;
@@ -5006,13 +5064,15 @@ function skyCloudInit(){
  }
  skyClouds=[];
  for(var k=0;k<16;k++){
-  var wx=0.030+sr()*0.038,wy=-0.010+sr()*0.022;
   skyClouds.push({
    x:-18+sr()*92,y:-14+sr()*74,
    w:6+sr()*8,ratio:0.34+sr()*0.15,
    zBase:240+sr()*190,z:0,vz:0,
    alpha:0.40+sr()*0.22,
-   windX:wx,windY:wy,vx:wx,vy:wy,
+   /* higher clouds ride faster; each keeps a slight
+      personal angle off the real wind */
+   wFactor:0.72+sr()*0.62,wSpread:(sr()-0.5)*0.21,
+   vx:skyWind.vx,vy:skyWind.vy,
    tear:0,spin:0,phase:sr()*6.28,
    sprite:Math.floor(sr()*6)});
   skyClouds[k].z=skyClouds[k].zBase;
@@ -5050,7 +5110,7 @@ function cloudBeamWake(sx,sy,dx,dy,reach,fx,fy,px,py,dt){
  });
 }
 function updateSkyClouds(dt){
- skyCloudInit();
+ skyCloudInit();refreshSkyWind();
  dt=Math.min(dt||0.016,0.05);
  /* explosion shockwaves: a ring expanding through the
     sky; a cloud is blown when the ring reaches it */
@@ -5077,11 +5137,21 @@ function updateSkyClouds(dt){
   });
   if(wv.r>wv.maxR+10)skyBlastWaves.splice(wi,1);
  }
+ /* gusts: the real gust factor breathes through the
+    whole sky, each cloud on its own phase */
+ var gustAmp=skyWind.gust!=null&&skyWind.speed>0.5
+  ?Math.max(0,Math.min(0.85,skyWind.gust/skyWind.speed-1)):0.18;
+ var nowS=performance.now()/1000;
  skyClouds.forEach(function(c){
-  /* momentum dies slowly; the wind takes it again */
+  /* momentum dies slowly; the real wind takes it again */
   var relax=1-Math.exp(-dt/4.6);
-  c.vx+=(c.windX-c.vx)*relax;
-  c.vy+=(c.windY-c.vy)*relax;
+  var breathe=1+gustAmp*0.55*Math.sin(nowS*0.11+c.phase*2.7)
+   *Math.sin(nowS*0.043+c.phase);
+  var cs=Math.cos(c.wSpread),sn=Math.sin(c.wSpread);
+  var tx=(skyWind.vx*cs-skyWind.vy*sn)*c.wFactor*breathe;
+  var ty=(skyWind.vx*sn+skyWind.vy*cs)*c.wFactor*breathe;
+  c.vx+=(tx-c.vx)*relax;
+  c.vy+=(ty-c.vy)*relax;
   c.x+=c.vx*dt;c.y+=c.vy*dt;
   /* lifted clouds settle back to their own altitude */
   c.vz+=((c.zBase-c.z)*0.55-c.vz*1.15)*dt;
@@ -5113,7 +5183,8 @@ function drawSkyClouds(w,h,dt){
   ctx.translate(p[0],p[1]);
   /* a slight tilt while blown; calm clouds stay level */
   ctx.rotate(Math.max(-0.20,Math.min(0.20,c.spin*0.16)));
-  ctx.globalAlpha=c.alpha*(1-c.tear*0.48)*(shadow?0.45:1);
+  ctx.globalAlpha=c.alpha*(1-c.tear*0.48)*(shadow?0.45:1)
+   *(skyWind.cover==null?1:0.55+skyWind.cover/100*0.70);
   ctx.drawImage(shadow?spr.shadow:spr.cloud,
    -cw/2,-ch/2,cw,ch);
   ctx.restore();
