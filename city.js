@@ -3437,7 +3437,7 @@ function gzLoadAudio(){
      restructured so it cannot be mistaken. Cache
      keys bumped to v3. */
   function(){
-   return get("damplow-godzilla-eew.json","damplow.gzEewB64v3")
+   return get("damplow-godzilla-eew.json","damplow.gzEewB64v4")
     .then(function(b64){gzAudio.eewB64=b64;});
   },
   /* v6.68 (Shoma 07:18): the broadcast voice is no
@@ -7077,7 +7077,7 @@ function gzDrawBody(beamFn){
    gz.swimAmt=smooth01((target-0.42)/1.00);
    if(gz.swimAmt>0.02){
     target+=Math.sin(gz.swimT*1.5)*0.07*gz.swimAmt;
-    gz.roll=Math.sin(gz.swimT*1.5+0.7)*0.085*gz.swimAmt;
+    gz.roll=Math.sin(gz.swimT*1.5+0.7)*0.030*gz.swimAmt; /* v6.72: was leaning to one side */
     /* v6.70 (Shoma 08:05): he was WALKING in the
        sea. No gait while swimming -- legs still,
        the spine wave carries him */
@@ -7191,7 +7191,7 @@ function gzDrawBody(beamFn){
      Amplitude now tapers over the last quarter, so
      the tip follows the tail instead of lashing. */
   var taper=fi2<=8?1:1-(fi2-8)/3*0.5;
-   return (Math.sin(ph*0.9-fi2*0.62)*0.040*fi2*gz.swayAmp
+   return (Math.sin(ph*0.9-fi2*0.62)*0.040*fi2*gz.swayAmp*(1-(gz.swimAmt||0)) /* v6.72: gait phase freezes while swimming, so this was a constant one-sided bend */
    +Math.sin((gz.idleT||0)*0.45-fi2*0.55)*0.008*fi2*(1-(gz.fall||0))
    +Math.sin(gz.actPhase*1.15-fi2*0.68)*0.034*fi2*chargeEnv
    +roarE*Math.sin(gz.roarT*3.4-fi2*0.55)*0.05*fi2)*taper
@@ -7539,9 +7539,15 @@ function gzDrawBody(beamFn){
       tip, head nearly still, growing astern; the
       fin row rises and dips through the surface
       in turn as the wave passes */
-   var _sph=_swimT*2.6-_ss*5.4;
-   y+=_swimA*Math.sin(_sph)*(0.02+0.48*Math.pow(_ss,1.25))*_sw2;
-   z+=_swimA*Math.sin(_sph+1.25)*0.10*_ss*_sw2;
+   /* v6.72 (Shoma 08:15): no swimming feel, and the
+      tail leaned to one side instead of swinging
+      left-right. The static gait bend is removed
+      above; here one symmetric wave swings the tail
+      both ways about the spine line, stronger astern,
+      and the fin row rises and dips as it passes. */
+   var _sph=_swimT*3.0-_ss*5.4;
+   y+=_swimA*Math.sin(_sph)*(0.02+0.62*Math.pow(_ss,1.25))*_sw2;
+   z+=_swimA*Math.sin(_sph+1.25)*0.13*_ss*_sw2;
   }
   var lp=gzLeanPoint(pose0.lean,x,z);
   xyz[vi*3]=lp[0];xyz[vi*3+1]=y;xyz[vi*3+2]=lp[1];
@@ -7909,15 +7915,26 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
       +Math.round(_bodyLit.rgb[fi*3+2]+(240-_bodyLit.rgb[fi*3+2])*_bk)+")";
     }
    }
-  /* v6.65: below the waterline nothing is drawn --
-     the body in the sea is not visible, only what
-     breaks the surface (dorsal row, back, then head
-     and shoulders as he rises). */
+  /* v6.72 (Shoma 08:11-08:12): swimming, the body
+     stretched into hanging sheets -- a face was drawn
+     whole if ANY vertex broke the surface, so trunk
+     faces hung far below the waterline. He said the
+     model may be taken apart while swimming: only
+     the dorsal plates and the head are drawn, the
+     rest of the body is the dark shape under the
+     sea (the shadow silhouette). Fin faces draw by
+     centroid so roots under water do not sheet. */
+  var _swimOnly=(gz.swimAmt||0)>0.45;
+  if(_swimOnly&&fi<GZ_BODY_MESH.fr[6][0])continue;
   if((gz.sink||0)>0.05){
-   var _above=false;
-   for(var _fj2=0;_fj2<_fc.length-1;_fj2++)
-    if(GZ_BODY_XYZ[_fc[_fj2]*3+2]+bob>0.03){_above=true;break;}
-   if(!_above)continue;
+   var _aboveN=0,_zSum=0;
+   for(var _fj2=0;_fj2<_fc.length-1;_fj2++){
+    var _vz=GZ_BODY_XYZ[_fc[_fj2]*3+2]+bob;
+    _zSum+=_vz;if(_vz>0.03)_aboveN++;
+   }
+   if(_swimOnly){
+    if(_zSum/(_fc.length-1)<=-0.06)continue;
+   }else if(!_aboveN)continue;
   }
   pushFace(GZ_BODY_SCR,GZ_BODY_DEP,GZ_BODY_MESH.f[fi],fill,"",null);
  }
@@ -7965,11 +7982,16 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
       see-through mouth and neck. */
    /* v6 head notes: no full outlines on individual facets */
    if((gz.sink||0)>0.05){
-    var _hfc=part.f[fi2],_habove=false;
+    var _hfc=part.f[fi2],_haboveN=0;
     for(var _hfj=0;_hfj<_hfc.length-1;_hfj++)
-     if(GZ_HEAD_XYZ[(off+_hfc[_hfj])*3+2]+bob>0.03){
-      _habove=true;break;}
-    if(!_habove)continue;
+     if(GZ_HEAD_XYZ[(off+_hfc[_hfj])*3+2]+bob>0.03)
+      _haboveN++;
+    /* v6.72: swimming, the head alone shows with
+       the plates; require most of the face above
+       the surface so no sheet hangs from the jaw */
+    if((gz.swimAmt||0)>0.45
+       ?_haboveN<Math.ceil((_hfc.length-1)/2)
+       :!_haboveN)continue;
    }
    pushFace(GZ_HEAD_SCR,GZ_HEAD_DEP,part.f[fi2],
     gzLitFills(hm).fills[fi2],
@@ -8084,7 +8106,7 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
     stretches head-to-tail along the surface; on the
     sea it reads as the submerged body's dark shape,
     softer than on land. */
- if((gz.swimAmt||0)>0.2)_shA*=0.75;
+ if((gz.swimAmt||0)>0.2)_shA*=1.1; /* v6.72: the submerged body itself */
  function _shadowPart(xyz,faceList,normals,off,ox2,oy2){
   for(var fi3=0;fi3<faceList.length;fi3++){
    if(normals[fi3*3]*0.19-normals[fi3*3+1]*0.28
