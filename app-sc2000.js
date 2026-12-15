@@ -20,9 +20,10 @@
 
   /* ---------- Video Player window ---------- */
   var vp = null, vpVideo = null, vpSeek = null, vpTime = null,
-      vpLoaded = false, vpLoading = false, vpDucked = false;
+      vpLoaded = false, vpLoading = false, vpDucked = false,
+      vpPlayRequest = 0, vpWantsPlay = false, vpUserMuted = false, vpScrubbing = false;
   function fmtT(s) {
-    s = Math.max(0, Math.floor(s || 0));
+    s = Number.isFinite(s) ? Math.max(0, Math.floor(s)) : 0;
     function p(n) { return (n < 10 ? "0" : "") + n; }
     return p(Math.floor(s / 3600)) + ":" + p(Math.floor(s / 60) % 60) +
            ":" + p(s % 60);
@@ -111,32 +112,56 @@
      somehow not ready yet, load then play; if iOS still
      refuses unmuted, play muted and unmute on the next tap
      anywhere -- silently, with no note shown. */
-  var vpUnmuteArmed = false;
-  function vpArmUnmute() {
-    if (vpUnmuteArmed) return;
-    vpUnmuteArmed = true;
-    document.addEventListener("pointerdown", function () {
-      vpUnmuteArmed = false;
-      if (vpVideo && vp && vp.style.display !== "none") {
-        vpVideo.muted = false; vpVideo.volume = 1;
-        var pr = vpVideo.play(); if (pr && pr.catch) pr.catch(function () {});
-      }
-    }, { once: true, capture: true });
+  var vpUnmuteHandler = null;
+  function vpDisarmUnmute() {
+    if (!vpUnmuteHandler) return;
+    document.removeEventListener("pointerdown", vpUnmuteHandler, true);
+    vpUnmuteHandler = null;
   }
-  function vpPlayNow() {
-    vpVideo.muted = false;
+  function vpMayPlay(request) {
+    return vpWantsPlay && request === vpPlayRequest && vp && vp.style.display !== "none";
+  }
+  function vpCancelPlayback() {
+    vpWantsPlay = false;
+    ++vpPlayRequest;
+    vpDisarmUnmute();
+    vpVideo.pause();
+    vpDuck(false);
+  }
+  function vpArmUnmute(request) {
+    vpDisarmUnmute();
+    vpUnmuteHandler = function (e) {
+      var control = e.target.closest && e.target.closest("[data-vp]");
+      if (control && /^(pause|stop|close|mute)$/.test(control.dataset.vp)) return;
+      if (!vp.contains(e.target)) return;
+      vpDisarmUnmute();
+      if (!vpMayPlay(request) || vpUserMuted) return;
+      vpVideo.muted = false;
+      var pr = vpVideo.play();
+      if (pr && pr.catch) pr.catch(function () {});
+    };
+    document.addEventListener("pointerdown", vpUnmuteHandler, true);
+  }
+  function vpPlayNow(request) {
+    if (!vpMayPlay(request)) return;
+    vpVideo.muted = vpUserMuted;
     vpVideo.volume = 1;
     var pr = vpVideo.play();
     if (pr && pr.catch) pr.catch(function () {
+      if (!vpMayPlay(request) || vpVideo.error || vpUserMuted) return;
       vpVideo.muted = true;
-      vpArmUnmute();
-      var pr2 = vpVideo.play(); if (pr2 && pr2.catch) pr2.catch(function () {});
+      vpArmUnmute(request);
+      var pr2 = vpVideo.play();
+      if (pr2 && pr2.catch) pr2.catch(function () {});
     });
   }
   function vpPlayWithSound() {
+    vpWantsPlay = true;
+    var request = ++vpPlayRequest;
+    vpDisarmUnmute();
     if (window.HVApplyAudioSession) window.HVApplyAudioSession();
-    if (vpLoaded) { vpPlayNow(); return; }
-    vpLoad().then(vpPlayNow).catch(function () {});
+    if (vpLoaded) { vpPlayNow(request); return; }
+    vpLoad().then(function () { vpPlayNow(request); }).catch(function () {});
   }
   /* Preload so the opening tap can play with sound at once. */
   function vpPreload() {
@@ -193,26 +218,33 @@
     vpTime = vp.querySelector(".hv-vp-time");
     var note = vp.querySelector(".hv-vp-note");
     function syncTime() {
-      var d = vpVideo.duration || 0, t = vpVideo.currentTime || 0;
+      var d = vpVideo.duration, t = vpVideo.currentTime || 0;
+      var seekable = Number.isFinite(d) && d > 0;
       vpTime.textContent = fmtT(t) + " / " + fmtT(d);
-      if (d > 0 && document.activeElement !== vpSeek)
-        vpSeek.value = String(Math.round(t / d * 1000));
+      vpSeek.disabled = !seekable;
+      if (!vpScrubbing)
+        vpSeek.value = seekable ? String(Math.round(Math.min(d, Math.max(0, t)) / d * 1000)) : "0";
     }
+    function endScrub() { if (vpScrubbing) { vpScrubbing = false; syncTime(); } }
+    vpSeek.addEventListener("pointerdown", function () { vpScrubbing = !vpSeek.disabled; });
+    window.addEventListener("pointerup", endScrub);
+    window.addEventListener("pointercancel", endScrub);
+    vpSeek.addEventListener("change", endScrub);
     vpVideo.addEventListener("timeupdate", syncTime);
     vpVideo.addEventListener("loadedmetadata", syncTime);
-    vpVideo.addEventListener("play", function () { vpDuck(true); });
-    vpVideo.addEventListener("click", function () {
-      if (vpVideo.muted) {
-        vpVideo.muted = false; vpVideo.volume = 1;
-        var pr = vpVideo.play(); if (pr && pr.catch) pr.catch(function () {});
-      }
+    vpVideo.addEventListener("durationchange", syncTime);
+    vpVideo.addEventListener("play", function () {
+      if (vpMayPlay(vpPlayRequest) && !vpVideo.paused) vpDuck(true);
     });
     vpVideo.addEventListener("pause", function () { vpDuck(false); });
-    vpVideo.addEventListener("ended", function () { vpDuck(false); syncTime(); });
+    vpVideo.addEventListener("ended", function () { vpCancelPlayback(); syncTime(); });
     vpSeek.addEventListener("input", function () {
-      var d = vpVideo.duration || 0;
-      if (d > 0) vpVideo.currentTime = d * (+vpSeek.value) / 1000;
+      var d = vpVideo.duration;
+      if (!Number.isFinite(d) || d <= 0) return;
+      vpVideo.currentTime = d * (+vpSeek.value) / 1000;
+      syncTime();
     });
+    syncTime();
     vp.addEventListener("click", function (e) {
       var b = e.target.closest ? e.target.closest("[data-vp]") : null;
       if (!b) return;
@@ -223,15 +255,17 @@
         body.style.display = body.style.display === "none" ? "" : "none";
       } else if (act === "max") vp.classList.toggle("hv-vp-wide");
       else if (act === "play") { vpPlayWithSound(); }
-      else if (act === "pause") vpVideo.pause();
-      else if (act === "stop") { vpVideo.pause(); try { vpVideo.currentTime = 0; } catch (err) {} syncTime(); }
+      else if (act === "pause") vpCancelPlayback();
+      else if (act === "stop") { vpCancelPlayback(); vpScrubbing = false; try { vpVideo.currentTime = 0; } catch (err) {} syncTime(); }
       else if (act === "back") vpVideo.currentTime = Math.max(0, vpVideo.currentTime - 10);
       else if (act === "fwd") vpVideo.currentTime = Math.min(vpVideo.duration || 0, vpVideo.currentTime + 10);
       else if (act === "prev") vpVideo.currentTime = 0;
       else if (act === "next") vpVideo.currentTime = Math.max(0, (vpVideo.duration || 0) - 0.1);
       else if (act === "mute") {
-        vpVideo.muted = !vpVideo.muted;
-        b.classList.toggle("on", vpVideo.muted);
+        vpUserMuted = !vpVideo.muted;
+        vpVideo.muted = vpUserMuted;
+        vpDisarmUnmute();
+        b.classList.toggle("on", vpUserMuted);
       } else if (act === "full") {
         if (vpVideo.requestFullscreen) vpVideo.requestFullscreen().catch(function () {});
         else if (vpVideo.webkitEnterFullscreen) vpVideo.webkitEnterFullscreen();
@@ -271,7 +305,8 @@
     if (!vp) return;
     /* Leftover check: no sound, no timer survives closing. */
     if (vpVideo) {
-      vpVideo.pause();
+      vpCancelPlayback();
+      vpScrubbing = false;
       try { vpVideo.currentTime = 0; } catch (e) {}
     }
     vpDuck(false);
