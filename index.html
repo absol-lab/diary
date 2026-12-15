@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="6.04">
+<meta name="app-version" content="6.05">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -225,14 +225,14 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false;
     var STAGES=[
-      {css:'app.css?v=604',w:195},{css:'ui.css?v=604',w:192},
-      {js:'app-core.js?v=604',w:33},{js:'app-diary.js?v=604',w:51},
-      {js:'app-settings.js?v=604',w:72},{js:'app-sync.js?v=604',w:17},
-      {js:'app-memo.js?v=604',w:37},{js:'app-update.js?v=604',w:4},
-      {js:'app-todo.js?v=604',w:99},{js:'app-home.js?v=604',w:8},
-      {js:'app-money.js?v=604',w:19},{js:'app-init.js?v=604',w:2},
-      {js:'app-bgm.js?v=604',w:57},
-      {js:'app-sc2000.js?v=604',w:30}
+      {css:'app.css?v=605',w:195},{css:'ui.css?v=605',w:192},
+      {js:'app-core.js?v=605',w:33},{js:'app-diary.js?v=605',w:51},
+      {js:'app-settings.js?v=605',w:72},{js:'app-sync.js?v=605',w:17},
+      {js:'app-memo.js?v=605',w:37},{js:'app-update.js?v=605',w:4},
+      {js:'app-todo.js?v=605',w:99},{js:'app-home.js?v=605',w:8},
+      {js:'app-money.js?v=605',w:19},{js:'app-init.js?v=605',w:2},
+      {js:'app-bgm.js?v=605',w:57},
+      {js:'app-sc2000.js?v=605',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     function render(){ if(fill) fill.style.width=pct+'%'; if(pctEl) pctEl.textContent=pct+'%';

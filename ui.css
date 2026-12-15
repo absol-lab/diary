@@ -1182,3 +1182,24 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
   padding:9px 10px; background:transparent; color:#111; border:0;
   -webkit-touch-callout:none; user-select:none; }
 .sc-disaster-item:active{ background:#000080; color:#fff; }
+
+/* v6.05 landscape (Shoma 2026-12-15 17:41): rotated, the
+   portrait bands ate the short height and the content was
+   squeezed with dead space below. In landscape the header
+   and taskbar slim down, side safe areas are honoured, and
+   the freed height goes to the content/world. */
+@media (orientation:landscape) and (max-height:540px){
+  :root{ --hdrh: calc(env(safe-area-inset-top, 0px) + 34px); }
+  .toprow{ padding: calc(env(safe-area-inset-top, 0px) + 2px)
+    calc(8px + env(safe-area-inset-right, 0px)) 2px
+    calc(8px + env(safe-area-inset-left, 0px)); }
+  body{ padding-bottom:40px; }
+  #pillnav{ padding:2px calc(2px + env(safe-area-inset-right, 0px))
+    6px calc(2px + env(safe-area-inset-left, 0px)); }
+  #pillnav button{ min-height:32px; padding:1px 0; }
+  #pillnav button .pxicon{ width:24px; height:24px; }
+  .hv-col{ height:calc(100dvh - var(--hdrh) - 40px);
+    padding-left:env(safe-area-inset-left, 0px);
+    padding-right:env(safe-area-inset-right, 0px); }
+  .sheet{ max-height:calc(100dvh - 16px); overflow-y:auto; }
+}
