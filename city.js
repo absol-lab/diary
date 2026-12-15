@@ -3424,7 +3424,7 @@ function gzLoadAudio(){
      goes out. Real NHK chime + announcement clip,
      same private Drive relay home as the others. */
   function(){
-   return get("damplow-godzilla-eew.json","damplow.gzEewB64")
+   return get("damplow-godzilla-eew.json","damplow.gzEewB64v2")
     .then(function(b64){gzAudio.eewB64=b64;});
   },
   /* v6.68 (Shoma 07:18): the broadcast voice is no
@@ -3436,7 +3436,7 @@ function gzLoadAudio(){
      Drive relay only. Cache key bumped so the old AI
      voice cached on the phone cannot persist. */
   function(){
-   return get("damplow-godzilla-broadcast.json","damplow.gzBroadcastB64v3")
+   return get("damplow-godzilla-broadcast.json","damplow.gzBroadcastB64v4")
     .then(function(b64){gzAudio.broadcastB64=b64;});
   },
   /* v6.69 (Shoma 07:54): while he swims in, the sea
@@ -3445,7 +3445,7 @@ function gzLoadAudio(){
      されました。海岸付近の方は高台に避難して
      ください"), private Drive relay only. */
   function(){
-   return get("damplow-godzilla-tsunami.json","damplow.gzTsunamiB64")
+   return get("damplow-godzilla-tsunami.json","damplow.gzTsunamiB64v2")
     .then(function(b64){gzAudio.tsunamiB64=b64;});
   }];
  seq.reduce(function(chain,fn){
@@ -3844,14 +3844,11 @@ function gzFootPlant(){
  var fx=gz.x+gz.hx*0.70+(-gz.hy)*0.68*side,
      fy=gz.y+gz.hy*0.70+(gz.hx)*0.68*side;
  var vol=gzScreenVol(gz.x,gz.y);
- /* v5.90 (Shoma 14:12): each step lands like a huge
-    earthquake -- the real step sample pitched far down,
-    then a delayed low rumble of the ground answering,
-    a hard shake, dust bursting out and chunks kicked up */
- gzPlayBuf(gzAudio.stepBuf,1.0*vol,0.70+rnd()*0.06);
- gzPlayBuf(gzAudio.crashBuf,0.38*vol,0.52+rnd()*0.05,0.16);
- gz.shake=Math.min(2.0,gz.shake+1.05*vol);
  var _ft=tile(Math.floor(fx),Math.floor(fy));
+ /* v6.70 (Shoma 08:04): ground rumble while he is
+    still swimming is wrong -- the rumble starts
+    after landfall, when he walks. The sea check
+    below returns before any sound or shake. */
  /* v6.66 (Shoma 06:35): "the sea is exploding while
     he swims". One cause was here: the walk cycle
     kept planting feet in the sea, each plant a
@@ -3863,6 +3860,12 @@ function gzFootPlant(){
    vx:0,vy:0,vz:0,life:0,max:3.4,seed:rnd(),strength:0.5,scale:1.6});
   return;
  }
+ /* v5.90: each landed step is a small earthquake --
+    step sample pitched down, delayed ground rumble,
+    hard shake */
+ gzPlayBuf(gzAudio.stepBuf,1.0*vol,0.70+rnd()*0.06);
+ gzPlayBuf(gzAudio.crashBuf,0.38*vol,0.52+rnd()*0.05,0.16);
+ gz.shake=Math.min(2.0,gz.shake+1.05*vol);
  if(_ft&&(_ft.t==="sea"||_ft.t==="shore")){
   gzFire.push({kind:"splash",x:fx,y:fy,z:elevAt(fx,fy),
    vx:0,vy:0,vz:0,life:0,max:1.9,seed:rnd(),strength:0.55,scale:0.42});
@@ -6325,7 +6328,7 @@ function gzUpdate(dt){
  if(gz.appearHold>0){
   gz.appearT=(gz.appearT||0)+dt;
   if(gz.appearHold<900)gz.appearHold-=dt;
-  if(gz.appearT>16)gz.appearHold=0;
+  if(gz.appearT>42)gz.appearHold=0;
   if(gz.appearHold<=0){
    gz.appearHold=0;
    /* v6.69 (Shoma 07:54): he starts to swim for the
@@ -6443,17 +6446,23 @@ function gzUpdate(dt){
   }
  }
  var prevPhase=gz.phase;
- gz.phase+=dt*speed/1.56*Math.PI; /* v6.41: stride doubled with size */
- /* v6.07: neck sway follows walking, easing out at rest */
+ /* v6.70: in the sea before landfall there is no
+    walking -- gait phase, sway and footplants all
+    stop; the swim undulation (projectInto) moves
+    him instead */
+ var _swimming=gz.landed===false&&(gz.swimAmt||0)>0.15;
+ if(!_swimming)gz.phase+=dt*speed/1.56*Math.PI;
  gz.swayAmp=(gz.swayAmp||0)+
-  ((speed>0?1:0)-(gz.swayAmp||0))*Math.min(1,dt*1.8);
+  (((speed>0&&!_swimming)?1:0)-(gz.swayAmp||0))
+  *Math.min(1,dt*1.8);
  gz.stagger=Math.max(0,(gz.stagger||0)-dt);
  /* the whole mass rolls onto the planted leg */
  gz.roll=Math.sin(gz.phase)*0.075*gz.swayAmp
   +(1-gz.swayAmp)*(0.013*Math.sin((gz.idleT||0)*0.23+0.7)
    +0.007*Math.sin((gz.idleT||0)*0.11+2.4))*(1-(gz.fall||0))
   +Math.sin((gz.stagger||0)*22)*0.05*(gz.stagger||0);
- if(Math.floor((gz.phase-Math.PI/2)/Math.PI)!==
+ if(!_swimming&&
+    Math.floor((gz.phase-Math.PI/2)/Math.PI)!==
     Math.floor((prevPhase-Math.PI/2)/Math.PI))
   gzFootPlant();
  gzSmash();
@@ -6626,18 +6635,34 @@ function gzHeliUpdate(dt){
     whatever the hour; after he lands it is the night
     searchlight duty as before. */
  var investigating=gzHeliPresent()&&(gz.swimAmt||0)>0.2;
- var want=gzHeliPresent()&&(env.night>0.30||investigating);
+ /* v6.70 (Shoma 08:04): the helicopter came far too
+    soon. First a ship's crew spots the fins, then
+    they report it, and only a while after that does
+    the helicopter fly in from far away. */
+ if(investigating&&gz.broadcastPending){
+  if(!gz.discovered&&(gz.appearT||0)>=6){
+   gz.discovered=true;
+   msg="船の乗組員が、海面の背鰭を発見した";updateStatus();
+  }else if(gz.discovered&&!gz.reported&&(gz.appearT||0)>=10){
+   gz.reported=true;
+   msg="通報が入った。海上自衛隊が確認に向かう";updateStatus();
+  }
+ }
+ var want=gzHeliPresent()&&(env.night>0.30||
+  (investigating&&gz.reported));
  if(gzHeli.t<0){
   /* the time lag: he is seen, then the helicopter is
      dispatched -- about six seconds later */
   gzHeli.wait=want?gzHeli.wait+dt:(gzHeli.wait<0?gzHeli.wait+dt:0);
-  if(gzHeli.wait>(investigating?2.5:6)){
+  if(gzHeli.wait>(investigating?7:6)){
    gzHeli.t=0;gzHeli.depart=0;gzHeli.beam=0;
    gzHeli.state="fly";gzHeli.hp=100;gzHeli.spin=0;gzHeli.spinV=0;
    gzHeli.vx=gzHeli.vy=gzHeli.vz=0;gzHeli.roll=0;gzHeli.hitKey="";
    var vd=viewerDir();
-   gzHeli.x=gz.x+vd[0]*26-vd[1]*12;
-   gzHeli.y=gz.y+vd[1]*26+vd[0]*12;
+   /* v6.70: it flies in from far away, gradually
+      closing -- it does not pop in nearby */
+   gzHeli.x=gz.x+vd[0]*46-vd[1]*20;
+   gzHeli.y=gz.y+vd[1]*46+vd[0]*20;
    gzHeli.alt=investigating?150:190;
    if(investigating){
     msg="海上自衛隊のヘリコプターが近づいてくる";
@@ -6747,8 +6772,10 @@ function gzHeliUpdate(dt){
  if(gzHeli.depart>0){tx=gz.x+vd2[0]*34-vd2[1]*16;
   ty=gz.y+vd2[1]*34+vd2[0]*16;}
  var dx=tx-gzHeli.x,dy=ty-gzHeli.y,d=Math.hypot(dx,dy);
- var spd=gzHeli.depart>0?7.5
-  :Math.min(investigating?9.5:6.5,0.55+d*0.85);
+ /* v6.70 (Shoma 08:03): it moved far too fast --
+    slowed toward a real helicopter's pace */
+ var spd=gzHeli.depart>0?4.2
+  :Math.min(investigating?3.4:2.8,0.45+d*0.30);
  if(d>0.01){var st=Math.min(d,spd*dt);
   gzHeli.x+=dx/d*st;gzHeli.y+=dy/d*st;
   gzHeli.ang=Math.atan2(dy,dx);}
@@ -6756,7 +6783,8 @@ function gzHeliUpdate(dt){
   :(investigating?235:345)+Math.sin(gzHeli.t*0.9)*7;
  gzHeli.alt+=(tAlt-gzHeli.alt)*Math.min(1,dt*0.8);
  /* the lamp comes on as it closes in, not from afar */
- var near=1-Math.min(1,Math.max(0,(d-3.2)/7));
+ var _hd=Math.hypot(gzHeli.x-gz.x,gzHeli.y-gz.y);
+ var near=1-Math.min(1,Math.max(0,(_hd-9)/10));
  gzHeli.beam+=(((gzHeli.depart>0)?0:near*near)-
   gzHeli.beam)*Math.min(1,dt*1.6);
  /* v6.62 (Shoma 23:51): the searchlight does not stay
@@ -7023,23 +7051,30 @@ function gzDrawBody(beamFn){
       the dorsal row breaks the surface, faces below
       the waterline are not drawn at all (see the face
       loops), and the tail undulates side to side. */
-   target=0.18+0.74*smooth01((rows-1)/13);
+   /* v6.70 (Shoma 08:02): the whole body was out
+      of the sea -- unsightly. Sink far enough that
+      the back skin stays under; only the dorsal
+      plates and the face break the surface. */
+   target=0.18+1.36*smooth01((rows-1)/13);
    /* v6.62 (Shoma 23:41): far out he swims with only
       the dorsal fins showing, undulating -- the back
       rolls and rises/falls in a slow wave, the spine
       sways, and the fins break the surface in turn. */
    gz.swimT=performance.now()/1000;
-   gz.swimAmt=smooth01((target-0.42)/0.50);
+   gz.swimAmt=smooth01((target-0.42)/1.00);
    if(gz.swimAmt>0.02){
     target+=Math.sin(gz.swimT*1.5)*0.07*gz.swimAmt;
     gz.roll=Math.sin(gz.swimT*1.5+0.7)*0.085*gz.swimAmt;
-    gz.swayAmp=Math.max(gz.swayAmp||0,1.1);
+    /* v6.70 (Shoma 08:05): he was WALKING in the
+       sea. No gait while swimming -- legs still,
+       the spine wave carries him */
+    gz.swayAmp=(gz.swayAmp||0)*(1-gz.swimAmt*0.10);
    }else if(gz.roll&&Math.abs(gz.roll)<0.08){
     gz.roll*=0.92;
    }
    if(gz.emergeStart){
     var age=(performance.now()-gz.emergeStart)/1000;
-    target=Math.max(target,Math.max(0,1.05-age*0.08));
+    target=Math.max(target,Math.max(0,1.54-age*0.10));
     if(age>5.5&&!gz.emergeSplash){
      gz.emergeSplash=true;
      /* v6.66: rising is water sliding off the back,
@@ -7477,14 +7512,23 @@ function gzDrawBody(beamFn){
    }
    if(x<-0.35){
     var _tLift=smooth01((-x-0.35)/2.4);
-    z+=_swimA*_tLift*0.34;
+    z+=_swimA*_tLift*0.60;
    }
+   /* v6.70: the pitch drops the head under; he
+      holds his face at the surface as he swims
+      (film: fins and face showing), so lift the
+      head/neck region back up -- body stays under */
+   if(x>0.30)z+=_swimA*0.72*smooth01((x-0.30)/0.30);
    var _ss=clamp01((0.45-x)/3.9);
    var _sw2=Math.max(smooth01((z-0.85)/1.05),
                      smooth01((-x-0.15)/0.75));
+   /* swim motion: one wave travels spine to tail
+      tip, head nearly still, growing astern; the
+      fin row rises and dips through the surface
+      in turn as the wave passes */
    var _sph=_swimT*2.6-_ss*5.4;
-   y+=_swimA*Math.sin(_sph)*(0.04+0.36*Math.pow(_ss,1.25))*_sw2;
-   z+=_swimA*Math.sin(_sph+1.25)*0.07*_ss*_sw2;
+   y+=_swimA*Math.sin(_sph)*(0.02+0.48*Math.pow(_ss,1.25))*_sw2;
+   z+=_swimA*Math.sin(_sph+1.25)*0.10*_ss*_sw2;
   }
   var lp=gzLeanPoint(pose0.lean,x,z);
   xyz[vi*3]=lp[0];xyz[vi*3+1]=y;xyz[vi*3+2]=lp[1];
@@ -7500,9 +7544,10 @@ function gzDrawBody(beamFn){
  for(var gi=0;gi<7;gi++){
   var side=(gi===1||gi===2)?-1:1;
   var lp=ph+(side>0?0:Math.PI);
-  var legSwing=0.40*Math.sin(lp)*gz.swayAmp,
-      legLift=0.13*Math.max(0,Math.cos(lp))*gz.swayAmp;
-  var armSwing=Math.sin(ph+(side>0?Math.PI:0))*0.07*(1-roarE);
+  var _gaitK=1-(gz.swimAmt||0); /* no walking in the sea */
+  var legSwing=0.40*Math.sin(lp)*gz.swayAmp*_gaitK,
+      legLift=0.13*Math.max(0,Math.cos(lp))*gz.swayAmp*_gaitK;
+  var armSwing=Math.sin(ph+(side>0?Math.PI:0))*0.07*(1-roarE)*_gaitK;
   for(var vi=GZ_BODY_MESH.vr[gi][0];vi<GZ_BODY_MESH.vr[gi][1];vi++){
    var x=bv[vi*3],y=bv[vi*3+1],z=bv[vi*3+2];
    if(gi===0){ /* trunk: breath + neck following the head */
@@ -8312,9 +8357,13 @@ function gzOmenStep(i){
   gzFire.push({kind:"swell",x:sp[0],y:sp[1],
    z:elevAt(sp[0],sp[1]),vx:0,vy:0,vz:0,
    life:0,max:3.4,seed:rnd(),strength:strength});
-  gz.shake=Math.max(gz.shake,[0.03,0.07,0.13,0.22][i]||0.22);
-  if(i>=2)gzPlayBuf(gzAudio.crashBuf,0.16*strength,0.40,0.22);
-  msg=i<2?"東京湾の海面が、静かに盛り上がってくる…"
+  /* v6.70 (Shoma 08:03): the EEW rang with no
+     earthquake happening. First the ground rumbles
+     and the screen shakes -- that is what gets
+     detected -- and only then the EEW goes out. */
+  gz.shake=Math.max(gz.shake,[0.14,0.30,0.52,0.80][i]||0.80);
+  gzPlayBuf(gzAudio.crashBuf,0.30*strength+0.08,0.40,0.22);
+  msg=i<2?"地鳴りがする。地面が揺れている…"
          :"海が泡立っている。何かが上がってくる";
   updateStatus();
   return;
@@ -8368,7 +8417,7 @@ function gzStartOmen(route){
 function gzOmenUpdate(dt){
  if(gz.omenT<0)return;
  gz.omenT+=dt;
- if(gz.eewPending&&gz.omenT>=1.15){
+ if(gz.eewPending&&gz.omenT>=2.15){
   gz.eewPending=false;
   if(typeof gzEarthquakeWarning==="function")
    gzEarthquakeWarning();
@@ -8395,9 +8444,10 @@ function gzSpawnGodzilla(route){
  /* v6.59: dobaan -- he bursts out of Tokyo Bay in a
     water explosion, then lands and walks ashore. */
  gz.emergeStart=performance.now();gz.emergeSplash=false;
- gz.sink=1.05;gz.swimAmt=1;gz.broadcastPending=true;
+ gz.sink=1.54;gz.swimAmt=1;gz.broadcastPending=true;
  gz.tsunamiPending=true;
  gz.appearHold=999;gz.appearT=0;
+ gz.discovered=false;gz.reported=false;gz.heliWait0=0;
  /* v6.66: the fins surface quietly far offshore --
     the old dobaan splash + crash + shake at spawn
     was the sea exploding before he had even moved */
