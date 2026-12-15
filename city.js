@@ -92,9 +92,9 @@ function riverY(x){return 38+Math.min(4,Math.floor(x/12));} /* levee row; water 
    reaching further north on the east side. coastY is
    the first sea row for a column. */
 function coastY(x){
- var c=83-Math.max(0,x-68)*0.30+Math.sin(x/9.5)*1.8
+ var c=75-Math.max(0,x-68)*0.30+Math.sin(x/9.5)*1.8
       +Math.sin(x/23)*1.2;
- return Math.max(58,Math.min(88,Math.round(c)));
+ return Math.max(50,Math.min(81,Math.round(c)));
 }
 function isSea(x,y){return y>=coastY(x);}
 var JOBAN=[[126,-4],[104,1],[84,5],[68,8],[56,11],[50,14],[44,17],[38,20],[33,21],[29.5,21.5],[27.5,23],[26.5,26],[25.5,29],[23.5,34],[20.5,40],[17.5,45]];
@@ -682,10 +682,10 @@ function shade(hex,f){
   r=(n>>16)&255;g=(n>>8)&255;b=n&255;}
  else{var m=hex.match(/\d+/g);r=+m[0];g=+m[1];b=+m[2];}
  var ff=1+(f-1)*(1-cl*0.55)*(0.45+0.55*dl);
- var amb=0.54+0.46*dl; /* v6.58: night readable, not crushed */
+ var amb=0.21+0.79*dl; /* v6.61: night is night (23:30) */
  r*=ff*amb*(1+0.16*tw)*(1-0.10*rn);
  g*=ff*amb*(1+0.03*tw)*(1-0.08*rn);
- b*=ff*(0.60+0.40*dl)*(1-0.22*tw)*(1-0.04*rn);
+ b*=ff*(0.34+0.66*dl)*(1-0.22*tw)*(1-0.04*rn);
  var out="rgb("+Math.min(255,Math.round(r))+","+
   Math.min(255,Math.round(g))+","+Math.min(255,Math.round(b))+")";
  if(shadeCacheN>6000){shadeCache={};shadeCacheN=0;}
@@ -1575,54 +1575,400 @@ function drawRubbleGround(x,y,e){
   ctx.beginPath();ctx.moveTo(p1[0],p1[1]);ctx.lineTo(p2[0],p2[1]);ctx.stroke();
  }
 }
+
+/* v6.61 (Shoma 23:34): the sea is not tiles. It was
+   drawn per tile and read as a grid of shapes, so the
+   bay is now one continuous surface: a depth gradient
+   clipped to the coast line, broad swell bands that
+   travel shoreward and breathe in and out (the push
+   and pull of the water), broken crest flecks placed
+   by a continuous field -- never on tile boundaries --
+   glitter, whitecaps and rain rings. The foam line at
+   the coast advances and retreats with the swell. */
+function drawSeaSurface(w,h){
+ var envS=cityEnv(),tS=performance.now()/1000;
+ var windS=(typeof skyWind!=="undefined"&&skyWind.speed!=null)
+  ?Math.min(1,skyWind.speed/11):0.32;
+ var rough=0.35+0.65*Math.max(windS,envS.rain*0.9);
+ function foamRGB(a){
+  var r=232+23*envS.twilight-58*envS.night,
+      g=244+4*envS.twilight-34*envS.night,
+      b=248-58*envS.twilight-6*envS.night;
+  return "rgba("+Math.round(r)+","+Math.round(g)+","+
+   Math.round(b)+","+Math.max(0,Math.min(1,a)).toFixed(3)+")";
+ }
+ ctx.save();
+ ctx.beginPath();
+ for(var x=0;x<=W;x+=2){
+  var q=proj(x,coastY(Math.min(W-1,x))-0.05,-6);
+  if(x===0)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1]);
+ }
+ var c1=proj(W,H+6,-6),c2=proj(0,H+6,-6);
+ ctx.lineTo(c1[0],c1[1]);ctx.lineTo(c2[0],c2[1]);
+ ctx.closePath();ctx.clip();
+ /* depth body: shallow at the coast, deep offshore,
+    coloured by the hour */
+ var top=proj(W/2,coastY(W/2),-6),bot=proj(W/2,H,-6);
+ var grad=ctx.createLinearGradient(0,Math.min(top[1],bot[1]),
+  0,Math.max(top[1],bot[1])+1);
+ var shallow=shade(mixHex("#2e7aa8","#3a5a86",envS.twilight*0.45),1);
+ var deep=shade(mixHex("#14456f","#22364e",envS.twilight*0.5),1);
+ if(envS.cloud>0.05){shallow=mixHex(shallow,"#46657c",envS.cloud*0.35);
+  deep=mixHex(deep,"#33485c",envS.cloud*0.35);}
+ grad.addColorStop(0,shallow);grad.addColorStop(0.45,
+  shade(mixHex("#1f6396","#2c4a6e",envS.twilight*0.45),1));
+ grad.addColorStop(1,deep);
+ ctx.fillStyle=grad;ctx.fillRect(-w,-h,w*3,h*3);
+ /* broad swell: soft bands of light and shade rolling
+    shoreward, spacing and phase breathing slowly --
+    the sea's own yuragi, push and pull */
+ var breathe=0.5+0.5*Math.sin(tS*0.45);
+ for(var band=0;band<9;band++){
+  var ph=((band/9)+tS*(0.028+0.02*rough))%1;
+  var off=1+ph*26;
+  var alpha=0.10*Math.sin(Math.PI*ph)*(0.6+0.4*breathe);
+  if(alpha<0.008)continue;
+  ctx.lineCap="round";
+  for(var pass=0;pass<3;pass++){
+   ctx.strokeStyle=pass===1
+    ?"rgba(190,228,246,"+(alpha*(0.5+0.5*envS.daylight)).toFixed(3)+")"
+    :"rgba(6,34,60,"+(alpha*0.8).toFixed(3)+")";
+   ctx.lineWidth=TW()*(pass===1?0.55:1.15)*(0.8+0.5*ph);
+   ctx.beginPath();
+   for(var bx=0;bx<=W;bx+=3){
+    var by=coastY(Math.min(W-1,bx))+off
+      +Math.sin(bx*0.11+tS*0.5+band*1.7)*0.9
+      +Math.sin(bx*0.031-tS*0.23)*1.6;
+    var bp=proj(bx,by,-5.6);
+    if(bx===0)ctx.moveTo(bp[0],bp[1]);else ctx.lineTo(bp[0],bp[1]);
+   }
+   ctx.stroke();
+  }
+ }
+ /* crest flecks from a continuous field: positions are
+    jittered world points, brightness follows the wave
+    phase passing under them, so crests appear, break
+    and dissolve instead of repeating per tile */
+ var z=cam.zoom;
+ if(z>=0.16){
+  var step=z>0.5?1.15:2.3;
+  ctx.lineCap="round";
+  for(var fy=0;fy<30;fy+=step){
+   for(var fx=0;fx<W;fx+=step){
+    var jx=fx+(gzHash01(fx*12.9+fy*78.2)-0.5)*step*1.7;
+    var jy=coastY(Math.max(0,Math.min(W-1,Math.floor(jx))))+fy
+      +(gzHash01(fx*3.7+fy*41.3)-0.5)*step*1.7;
+    if(jy>=H)continue;
+    var depthK=Math.min(1,fy/12);
+    var wave=Math.sin(jy*1.55-tS*(1.15+0.7*rough)
+      +Math.sin(jx*0.14+tS*0.4)*1.3
+      +gzHash01(fx*7.1+fy*13.7)*2.2);
+    var crestK=Math.max(0,wave-0.45)/0.55;
+    var hh=gzHash01(fx*91.7+fy*17.3+Math.floor(tS*0.8)*3.1);
+    if(crestK<0.06||hh<0.30)continue;
+    var p0=proj(jx,jy,-5.5);
+    if(p0[0]<-40||p0[0]>w+40||p0[1]<-40||p0[1]>h+40)continue;
+    var len=TW()*(0.16+0.30*hh)*(1-depthK*0.35);
+    var ang=0.32+0.25*Math.sin(jx*0.09+fy);
+    var dx2=Math.cos(ang)*len,dy2=Math.sin(ang)*len*0.42;
+    var steep=1-depthK*0.62;
+    ctx.strokeStyle=foamRGB((0.10+0.34*crestK)*steep
+      *(0.55+0.45*rough)*(1-envS.cloud*0.3)*(0.4+0.6*hh));
+    ctx.lineWidth=Math.max(0.7,TW()*0.030*(0.7+0.7*crestK));
+    ctx.beginPath();
+    ctx.moveTo(p0[0]-dx2,p0[1]-dy2);
+    ctx.quadraticCurveTo(p0[0],p0[1]-TW()*0.02*crestK,
+     p0[0]+dx2,p0[1]+dy2);
+    ctx.stroke();
+    /* dark trough fleck just behind the crest */
+    if(hh>0.62){
+     ctx.strokeStyle="rgba(6,34,60,"+(0.13*crestK).toFixed(3)+")";
+     ctx.beginPath();
+     ctx.moveTo(p0[0]-dx2*0.8,p0[1]+TW()*0.07);
+     ctx.lineTo(p0[0]+dx2*0.8,p0[1]+TW()*0.07+dy2*0.5);
+     ctx.stroke();
+    }
+   }
+  }
+ }
+ /* glitter and whitecaps, same continuous field */
+ var glit=Math.max(envS.daylight*(1-envS.cloud*0.8),
+   envS.night*0.55)*(1-envS.fog*0.85);
+ if(z>=0.24&&(glit>0.06||rough>0.55)){
+  ctx.lineCap="round";
+  for(var gi=0;gi<260;gi++){
+   var gx=gzHash01(gi*17.31+Math.floor(tS*1.7)*7.7)*W;
+   var gy=coastY(Math.max(0,Math.min(W-1,Math.floor(gx))))
+     +Math.pow(gzHash01(gi*29.7+Math.floor(tS*1.7)*3.3),1.4)*26;
+   if(gy>=H)continue;
+   var gp=proj(gx,gy,-5.5);
+   if(gp[0]<-20||gp[0]>w+20||gp[1]<-20||gp[1]>h+20)continue;
+   var warm=envS.twilight>0.25;
+   if(rough>0.55&&gi%3===0)
+    ctx.strokeStyle=foamRGB(0.30*rough);
+   else
+    ctx.strokeStyle=warm
+     ?"rgba(255,196,140,"+(0.42*glit).toFixed(3)+")"
+     :"rgba(255,250,225,"+(0.40*glit).toFixed(3)+")";
+   ctx.lineWidth=Math.max(0.7,TW()*0.022);
+   ctx.beginPath();ctx.moveTo(gp[0]-TW()*0.05,gp[1]);
+   ctx.lineTo(gp[0]+TW()*0.055,gp[1]-TW()*0.01);ctx.stroke();
+  }
+ }
+ /* rain rings scattered on the surface */
+ if(envS.rain>0.03&&z>=0.24){
+  ctx.lineCap="round";
+  for(var ri=0;ri<90;ri++){
+   var rx=gzHash01(ri*23.9+Math.floor(tS*2.2)*11.1)*W;
+   var ry=coastY(Math.max(0,Math.min(W-1,Math.floor(rx))))
+     +gzHash01(ri*37.3+Math.floor(tS*2.2)*5.9)*24;
+   if(ry>=H)continue;
+   var rp=proj(rx,ry,-5.5);
+   if(rp[0]<-20||rp[0]>w+20||rp[1]<-20||rp[1]>h+20)continue;
+   var ph2=(tS*0.9+gzHash01(ri*7.7))%1;
+   var rr=TW()*(0.03+0.15*ph2);
+   ctx.strokeStyle=foamRGB(envS.rain*0.42*(1-ph2));
+   ctx.lineWidth=Math.max(0.6,TW()*0.016);
+   ctx.beginPath();
+   ctx.ellipse(rp[0],rp[1],rr,rr*(viewMode==="top"?0.9:0.42),
+    0,gzHash01(ri*3.1)*3,gzHash01(ri*3.1)*3+3.6);
+   ctx.stroke();
+  }
+ }
+ /* the foam line at the coast: pushed up the shore,
+    then pulled back, on the swell's own period */
+ var push=0.5+0.5*Math.sin(tS*0.62+Math.sin(tS*0.21)*1.4);
+ ctx.lineCap="round";
+ for(var fx2=0;fx2<W;fx2+=0.8){
+  var local=push+0.22*Math.sin(fx2*0.16-tS*0.9);
+  var fy2=coastY(Math.min(W-1,Math.floor(fx2)))-0.12-local*0.55
+    +(gzHash01(Math.floor(fx2*2)*13.7)-0.5)*0.22;
+  var fp=proj(fx2,fy2,-4.6);
+  if(fp[0]<-30||fp[0]>w+30||fp[1]<-30||fp[1]>h+30)continue;
+  var fh=gzHash01(Math.floor(fx2*2)*29.3+Math.floor(tS*1.3)*7.1);
+  if(fh<0.25)continue;
+  ctx.strokeStyle=foamRGB(0.20+0.38*local*fh);
+  ctx.lineWidth=Math.max(0.8,TW()*0.035*(0.6+local));
+  ctx.beginPath();ctx.moveTo(fp[0]-TW()*0.16,fp[1]+TW()*0.03);
+  ctx.quadraticCurveTo(fp[0],fp[1]-TW()*0.03,
+   fp[0]+TW()*0.17,fp[1]+TW()*0.02);ctx.stroke();
+ }
+ ctx.restore();
+}
 function drawTile(x,y){
  var a=tile(x,y),z=cam.zoom,e=elevAt(x+0.5,y+0.5);
  var checker=(x+y)%2===0;
  var sc=gzScorchAt(x,y),burn=sc?sc.s:0;
- if(a.t==="sea"||a.t==="shore"){
+ if(a.t==="sea")return; /* continuous surface pass */
+ if(a.t==="shore"||a.t==="water"){
+  /* v6.61 (Shoma 23:26): water as water -- swell and
+     trough travelling shoreward, broken crests, foam
+     lace washing up the sand and draining back, rain
+     rings, sun/moon glitter. No straight ruled lines,
+     no clean ellipses, no uniform grain over it all:
+     every mark belongs to the surface it sits on and
+     breaks up the way foam and light on water do.
+     Time of day and weather come through cityEnv():
+     twilight warms the foam, night cools and dims it,
+     cloud flattens the glitter, rain roughens the
+     surface and rings it, wind raises whitecaps. */
   var envS=cityEnv(),tS=performance.now()/1000;
+  var windS=(typeof skyWind!=="undefined"&&skyWind.speed!=null)
+   ?Math.min(1,skyWind.speed/11):0.32;
+  var rough=0.35+0.65*Math.max(windS,envS.rain*0.9);
+  function foamRGB(a){
+   var r=232+23*envS.twilight-58*envS.night,
+       g=244+4*envS.twilight-34*envS.night,
+       b=248-58*envS.twilight-6*envS.night;
+   return "rgba("+Math.round(r)+","+Math.round(g)+","+
+    Math.round(b)+","+Math.max(0,Math.min(1,a)).toFixed(3)+")";
+  }
+  function clipTile(){
+   var d=diamond(x,y,e);
+   ctx.beginPath();ctx.moveTo(d[0][0],d[0][1]);
+   for(var ci=1;ci<4;ci++)ctx.lineTo(d[ci][0],d[ci][1]);
+   ctx.closePath();ctx.clip();
+  }
+  /* one broken, sagging crest segment across part of
+     the tile; gaps and alpha come from the seed */
+  function crest(yy,seed,alpha,width,dark){
+   ctx.lineCap="round";
+   var segs=5;
+   for(var si=0;si<segs;si++){
+    var h1=gzHash01(seed+si*7.13);
+    if(h1<0.38)continue;
+    var u0=si/segs+0.03*h1,u1=(si+1)/segs-0.04*gzHash01(seed+si*3.7);
+    var sag=(gzHash01(seed+si*5.3)-0.5)*0.075;
+    var q0=proj(x+u0,yy+sag,e+0.25),
+        q1=proj(x+(u0+u1)/2,yy-sag*1.4,e+0.25),
+        q2=proj(x+u1,yy+sag*0.6,e+0.25);
+    ctx.strokeStyle=dark
+     ?"rgba(8,34,58,"+(alpha*(0.5+0.5*h1)).toFixed(3)+")"
+     :foamRGB(alpha*(0.45+0.55*h1));
+    ctx.lineWidth=Math.max(0.7,width*z*(0.7+0.6*h1));
+    ctx.beginPath();ctx.moveTo(q0[0],q0[1]);
+    ctx.quadraticCurveTo(q1[0],q1[1],q2[0],q2[1]);ctx.stroke();
+   }
+  }
+  function rainRings(n,seed){
+   if(envS.rain<=0.03||z<0.30)return;
+   ctx.lineCap="round";
+   for(var ri=0;ri<n;ri++){
+    var ph2=(tS*(0.55+0.35*gzHash01(seed+ri*9.1))+
+      gzHash01(seed+ri*4.3))%1;
+    var cx2=x+0.14+0.72*gzHash01(seed+ri*6.7),
+        cy2=y+0.16+0.68*gzHash01(seed+ri*8.9);
+    var cp=proj(cx2,cy2,e+0.3);
+    var rr=TW()*(0.035+0.16*ph2);
+    var al=envS.rain*0.5*(1-ph2)*(0.45+0.55*envS.daylight);
+    for(var ai=0;ai<7;ai++){
+     if(gzHash01(seed+ri*31+ai*3.3)<0.35)continue;
+     var a0=ai/7*6.283+gzHash01(seed+ai)*0.3;
+     ctx.strokeStyle=foamRGB(al);
+     ctx.lineWidth=Math.max(0.7,1.15*z);
+     ctx.beginPath();
+     ctx.ellipse(cp[0],cp[1],rr*(0.9+0.25*gzHash01(seed+ai*7)),
+      rr*(viewMode==="top"?0.9:0.42),0,a0,a0+0.55);ctx.stroke();
+    }
+   }
+  }
   if(a.t==="shore"){
    poly(diamond(x,y,e),shade("#c9b183",1.0),"rgba(0,0,0,.10)");
-   /* foam breathing on the waterline */
-   var foam=0.35+0.30*Math.sin(tS*1.4+x*0.7+y*0.4);
-   var f1=proj(x,y+0.86,e+0.3),f2=proj(x+1,y+0.86,e+0.3);
-   ctx.strokeStyle="rgba(240,248,250,"+Math.max(0.08,foam).toFixed(3)+")";
-   ctx.lineWidth=Math.max(1,2.2*z);
-   ctx.beginPath();ctx.moveTo(f1[0],f1[1]);ctx.lineTo(f2[0],f2[1]);ctx.stroke();
+   ctx.save();clipTile();
+   /* damp sand patches and a wet band at the waterline */
+   for(var spi=0;spi<4;spi++){
+    var sp3=proj(x+0.16+0.68*gzHash01(x*91+y*57+spi*13),
+      y+0.18+0.62*gzHash01(x*47+y*83+spi*17),e+0.2);
+    ctx.fillStyle=spi%2?"rgba(122,96,58,0.10)":"rgba(255,244,214,0.10)";
+    ctx.beginPath();
+    ctx.ellipse(sp3[0],sp3[1],TW()*(0.16+0.14*gzHash01(spi+x)),
+     TW()*0.07,0.4,0,7);ctx.fill();
+   }
+   var wet=diamond(x,y+0.55,e+0.15);
+   ctx.fillStyle="rgba(96,78,52,"+(0.16+0.10*envS.rain).toFixed(3)+")";
+   ctx.beginPath();ctx.moveTo(wet[3][0],wet[3][1]);
+   ctx.lineTo(wet[2][0],wet[2][1]);ctx.lineTo(wet[1][0],wet[1][1]);
+   ctx.lineTo(wet[0][0],wet[0][1]);ctx.closePath();ctx.fill();
+   /* the wash: a sheet of water runs up the sand,
+      pauses, and drains back, leaving foam lace.
+      Phase is shared along the coast with a slow
+      along-shore drift, so neighbouring tiles wash
+      together instead of flickering independently. */
+   var washPh=(tS*0.16+x*0.045)%1;
+   var wash=washPh<0.42?smooth01(washPh/0.42)
+     :1-smooth01((washPh-0.42)/0.58);
+   var front=0.99-wash*(0.34+0.22*rough);
+   var filmA=0.16+0.22*wash;
+   ctx.fillStyle="rgba(70,150,190,"+filmA.toFixed(3)+")";
+   ctx.beginPath();
+   for(var fi2=0;fi2<=8;fi2++){
+    var fu=fi2/8;
+    var fy2=front+Math.sin(fu*9.4+x*1.7+tS*1.3)*0.028
+      +(gzHash01(x*131+fi2*7)-0.5)*0.03;
+    var fp2=proj(x+fu,y+fy2,e+0.3);
+    if(fi2===0)ctx.moveTo(fp2[0],fp2[1]);else ctx.lineTo(fp2[0],fp2[1]);
+   }
+   var fb1=proj(x+1.05,y+1.08,e+0.3),fb2=proj(x-0.05,y+1.08,e+0.3);
+   ctx.lineTo(fb1[0],fb1[1]);ctx.lineTo(fb2[0],fb2[1]);
+   ctx.closePath();ctx.fill();
+   crest(y+front,x*17.3+Math.floor(tS*0.16+x*0.045)*101,
+    0.55+0.35*wash,2.6,false);
+   crest(y+front+0.13,x*23.9+7,0.30+0.25*wash,1.8,false);
+   crest(y+0.97,x*29.1+13,0.42,2.2,false);
+   /* foam lace left behind as the wash drains */
+   if(washPh>0.42&&z>=0.30){
+    for(var li=0;li<7;li++){
+     var lh=gzHash01(x*211+li*19+Math.floor(tS*0.16+x*0.045)*57);
+     if(lh<0.35)continue;
+     var lp2=proj(x+0.08+0.84*lh,
+       y+front+0.05+0.30*gzHash01(x*71+li*23),e+0.3);
+     ctx.fillStyle=foamRGB(0.30*(1-wash));
+     ctx.beginPath();
+     ctx.ellipse(lp2[0],lp2[1],TW()*(0.05+0.08*lh),TW()*0.028,
+      lh*2,0,7);ctx.fill();
+    }
+   }
+   rainRings(3,x*37+y*11);
+   ctx.restore();
    return;
   }
-  /* Tokyo Bay: depth-darkened blue, moving wave crests,
-     sun/moon glitter, weather through shade() */
-  var depth=Math.min(1,(y-coastY(x))/10);
-  poly(diamond(x,y,e),
-   shade(depth<0.25?"#2e7aa8":depth<0.6?"#1f6396":"#174e7d",1.0));
-  if(z>=0.20){
-   ctx.lineWidth=Math.max(0.8,1.3*z);
-   for(var wi=0;wi<2;wi++){
-    var ph=((x*0.37+y*0.61+wi*0.5+tS*0.14)%1);
-    var wy=y+0.22+wi*0.42+Math.sin(tS*1.1+x*0.8+wi*2)*0.03;
-    var w1=proj(x+0.08+ph*0.25,wy,e+0.2),
-        w2=proj(x+0.48+ph*0.25,wy,e+0.2);
-    ctx.strokeStyle="rgba(205,235,248,"+
-      (0.20+0.30*envS.daylight+0.18*envS.night).toFixed(3)+")";
-    ctx.beginPath();ctx.moveTo(w1[0],w1[1]);ctx.lineTo(w2[0],w2[1]);ctx.stroke();
-   }
-   var gl=((x*73856093)^(y*19349663))>>>0;
-   if((gl%7)===0&&Math.sin(tS*2.2+gl%17)>0.55){
-    var gp=proj(x+0.3+(gl%40)/100,y+0.35+(gl%30)/100,e+0.3);
-    ctx.fillStyle="rgba(255,250,225,"+
-      (0.25+0.45*Math.max(envS.daylight,envS.night)).toFixed(3)+")";
-    ctx.fillRect(gp[0]-2*z,gp[1]-1*z,4*z,2*z);
+  var isSeaTile=a.t==="sea";
+  var depth=isSeaTile?Math.min(1,(y-coastY(x))/10):0.45;
+  /* swell: broad light and shade bands travelling
+     shoreward (toward -y) under the crests */
+  var swell=Math.sin((y*0.85-tS*(0.55+0.5*rough)+x*0.16)*2.4);
+  var baseCol=depth<0.22?"#2e7aa8":depth<0.55?"#1f6396":"#174e7d";
+  if(!isSeaTile)baseCol="#2e6a9e";
+  if(envS.twilight>0.05)baseCol=mixHex(baseCol,"#3a5a86",envS.twilight*0.45);
+  if(envS.cloud>0.05)baseCol=mixHex(baseCol,"#46657c",envS.cloud*0.35);
+  poly(diamond(x,y,e),shade(baseCol,0.94+0.10*swell));
+  if(z<0.16)return;
+  ctx.save();clipTile();
+  /* moving patches of deeper / lighter water */
+  for(var pi2=0;pi2<3;pi2++){
+   var drift=((tS*0.018*(1+pi2*0.4)+gzHash01(x*13+y*29+pi2*7))%1.4)-0.2;
+   var pp2=proj(x+drift,y+0.2+0.3*pi2,e+0.15);
+   ctx.fillStyle=pi2%2
+    ?"rgba(190,228,246,"+(0.05+0.05*envS.daylight).toFixed(3)+")"
+    :"rgba(6,38,66,0.07)";
+   ctx.beginPath();
+   ctx.ellipse(pp2[0],pp2[1],TW()*0.42,TW()*0.16,0.25,0,7);ctx.fill();
+  }
+  /* crests travelling shoreward; near the coast they
+     steepen and break into foam, offshore they are
+     longer, lower and farther apart */
+  var rows=isSeaTile?3:2;
+  for(var wi=0;wi<rows;wi++){
+   var cyc=(tS*(0.10+0.10*rough)-y*0.16+x*0.018+wi/rows)%1;
+   if(cyc<0)cyc+=1;
+   var wy=y+1.06-cyc*1.18;
+   var steep=isSeaTile?(1-depth*0.75):0.5;
+   var cAlpha=(0.10+0.30*Math.sin(Math.PI*cyc))*steep
+     *(0.55+0.45*rough)*(1-envS.cloud*0.35);
+   crest(wy+0.055,x*41+wi*131+Math.floor(y*0.16-tS*0.1)*7,
+    cAlpha*0.55,2.0,true);
+   crest(wy,x*43+wi*137+Math.floor(y*0.16-tS*0.1)*7,
+    cAlpha,1.7+1.1*steep,false);
+   if(isSeaTile&&depth<0.30&&cyc>0.55)
+    crest(wy-0.09,x*53+wi*149,0.34*(cyc-0.55)*steep,2.4,false);
+  }
+  /* whitecaps when the wind or rain roughens it */
+  if(z>=0.34&&rough>0.55){
+   var caps=Math.round((rough-0.5)*7);
+   for(var ci2=0;ci2<caps;ci2++){
+    var ch2=gzHash01(x*307+y*101+ci2*29+Math.floor(tS*1.4)*13);
+    if(ch2<0.4)continue;
+    var cp3=proj(x+0.1+0.8*gzHash01(x*17+ci2*41),
+      y+0.12+0.76*gzHash01(y*19+ci2*43),e+0.3);
+    ctx.strokeStyle=foamRGB(0.34*rough*ch2);
+    ctx.lineWidth=Math.max(0.8,1.5*z);
+    ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(cp3[0]-TW()*0.07,cp3[1]);
+    ctx.quadraticCurveTo(cp3[0],cp3[1]-TW()*0.035,
+     cp3[0]+TW()*0.08,cp3[1]+TW()*0.012);ctx.stroke();
    }
   }
-  return;
- }
- if(a.t==="water"){
-  poly(diamond(x,y,e),shade("#2e6a9e",1.0));
-  ctx.strokeStyle="rgba(190,225,245,.55)";ctx.lineWidth=1.4*z;
-  var t=performance.now()/1400,off=((x*7+y*13+t)%1);
-  var p1=proj(x+0.15+off*0.3,y+0.45,e),p2=proj(x+0.55+off*0.3,y+0.45,e);
-  ctx.beginPath();ctx.moveTo(p1[0],p1[1]);ctx.lineTo(p2[0],p2[1]);ctx.stroke();
+  /* glitter: short broken strokes, sun by day, moon
+     by night, killed by cloud and fog */
+  var glit=Math.max(envS.daylight*(1-envS.cloud*0.8),
+    envS.night*0.55)*(1-envS.fog*0.85);
+  if(z>=0.28&&glit>0.06){
+   for(var gi=0;gi<3;gi++){
+    var gh=gzHash01(x*733+y*389+gi*97+Math.floor(tS*2.6)*31);
+    if(gh<0.55)continue;
+    var gp2=proj(x+0.12+0.76*gzHash01(x*59+gi*61),
+      y+0.14+0.72*gzHash01(y*67+gi*71),e+0.3);
+    var warm=envS.twilight>0.25;
+    ctx.strokeStyle=warm
+     ?"rgba(255,196,140,"+(0.5*glit*gh).toFixed(3)+")"
+     :"rgba(255,250,225,"+(0.45*glit*gh).toFixed(3)+")";
+    ctx.lineWidth=Math.max(0.8,1.5*z);ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(gp2[0]-TW()*0.055, gp2[1]);
+    ctx.lineTo(gp2[0]+TW()*0.06,gp2[1]-TW()*0.012);ctx.stroke();
+   }
+  }
+  rainRings(isSeaTile?5:4,x*43+y*17);
+  ctx.restore();
   return;
  }
  if(viewMode!=="top"&&!(cam.zoom<0.34&&a.b))terrainSides(x,y,e);
@@ -2133,6 +2479,7 @@ function updateTrain(dt){
   var tc=trainCars[i];
   tc.blastCd=Math.max(0,tc.blastCd-dt);
   tc.burn=Math.max(0,tc.burn-dt);
+  if(tc.state==="held")continue;
   if(tc.state==="air"){updateVehicleAir(tc,dt,true);continue;}
   if(tc.state==="wreck"){
    tc.wreckAge+=dt;
@@ -2165,6 +2512,164 @@ function updateTrain(dt){
  }
  if(trainS>pathLen(JOBAN)+9||trainS<-11){
   trainCars.length=0;trainWait=7+rnd()*8;trainS=-6;trainSpeed=0;
+ }
+}
+
+/* v6.61 (Shoma 23:33): ships on the bay -- a container
+   ship, a ferry, fishing boats and a tug crossing the
+   water with bow wave and wake, rolling and pitching
+   on the swell. They sheer away from Godzilla; caught
+   by the beam or a blast they burn and sink. */
+var ships=[];
+function shipSpawn(force){
+ var kinds=["cargo","ferry","fishing","fishing","tug","cargo"];
+ var kind=kinds[Math.floor(rnd()*kinds.length)];
+ var dir=rnd()<0.5?1:-1;
+ var x=dir>0?-6:W+6;
+ var y=coastY(Math.max(0,Math.min(W-1,Math.floor(x<0?4:W-5))))
+   +4+rnd()*13;
+ if(force){x=20+rnd()*(W-40);
+  y=coastY(Math.floor(x))+4+rnd()*13;}
+ ships.push({kind:kind,x:x,y:Math.min(H-3,y),dir:dir,
+  speed:kind==="cargo"?0.55:kind==="ferry"?1.15:0.85,
+  seed:rnd()*100,state:"sail",sink:0,burn:0,turn:0});
+}
+function updateShips(dt){
+ if(ships.length<5&&rnd()<dt*0.12)shipSpawn(ships.length<3);
+ for(var i=ships.length-1;i>=0;i--){
+  var sh=ships[i];
+  if(sh.state==="sink"){
+   sh.sink+=dt*0.05;sh.burn=Math.max(0,sh.burn-dt);
+   if(sh.sink>1.4)ships.splice(i,1);
+   continue;
+  }
+  var vx=sh.dir*sh.speed,vy=Math.sin(performance.now()/9000+sh.seed)*0.08;
+  if(typeof gz!=="undefined"&&gz.mode!=="absent"&&gz.mode!=="omen"){
+   var gd=Math.hypot(gz.x-sh.x,gz.y-sh.y);
+   if(gd<11){vx+=(sh.x-gz.x)/Math.max(1,gd)*1.1;
+    vy+=(sh.y-gz.y)/Math.max(1,gd)*0.7;}
+  }
+  sh.x+=vx*dt;sh.y+=vy*dt;
+  var cy=coastY(Math.max(0,Math.min(W-1,Math.floor(sh.x))));
+  if(sh.y<cy+2.2)sh.y=cy+2.2;
+  if(sh.y>H-2)sh.y=H-2;
+  sh.ang=Math.atan2(vy,vx);
+  if(sh.x<-12||sh.x>W+12)ships.splice(i,1);
+ }
+}
+function shipHit(x,y,radius,power){
+ ships.forEach(function(sh){
+  if(sh.state!=="sail")return;
+  if(Math.hypot(sh.x-x,sh.y-y)<radius+1.6){
+   sh.state="sink";sh.burn=6+rnd()*6;
+   gzFire.push({kind:"splash",x:sh.x,y:sh.y,z:-4,
+    vx:0,vy:0,vz:0,life:0,max:2.6,seed:rnd(),
+    strength:0.8,scale:0.8});
+   gzFire.push({kind:"ripple",x:sh.x,y:sh.y,z:-4,
+    vx:0,vy:0,vz:0,life:0,max:6,seed:rnd(),
+    strength:0.9,scale:3.4});
+   msg="船が沈んでいく";updateStatus();
+  }
+ });
+}
+function drawShip(sh){
+ var tS=performance.now()/1000;
+ var envS=cityEnv();
+ var roll=Math.sin(tS*0.62+sh.seed)*0.05
+   +(sh.state==="sink"?sh.sink*0.55:0);
+ var bobZ=Math.sin(tS*0.8+sh.seed*2)*1.6-sh.sink*26;
+ var pitch=Math.sin(tS*0.5+sh.seed)*0.03;
+ var L=sh.kind==="cargo"?7.6:sh.kind==="ferry"?5.0:
+       sh.kind==="tug"?2.7:3.3;
+ var Wd=L*0.24;
+ var rot=(sh.ang||0)*180/Math.PI;
+ var baseZ=-2.5+bobZ;
+ /* wake: broken foam V and churned water astern */
+ if(sh.state==="sail"){
+  ctx.lineCap="round";
+  var hx=Math.cos(sh.ang||0),hy=Math.sin(sh.ang||0);
+  for(var wi=0;wi<26;wi++){
+   var back=wi/26*L*2.6;
+   var spread=0.25+back*0.30;
+   for(var sd=-1;sd<=1;sd+=2){
+    if(gzNoise(sh.seed+wi*7.1+sd*3)<0.35)continue;
+    var wx=sh.x-hx*(L/2+back)-hy*sd*spread
+      +(gzNoise(sh.seed+wi*3.3)-0.5)*0.3;
+    var wy=sh.y-hy*(L/2+back)+hx*sd*spread
+      +(gzNoise(sh.seed+wi*5.9)-0.5)*0.3;
+    var wp=proj(wx,wy,-5.4);
+    var fade=(1-wi/26)*0.5;
+    ctx.strokeStyle="rgba(232,246,250,"+
+     (fade*(0.35+0.65*envS.daylight)).toFixed(3)+")";
+    ctx.lineWidth=Math.max(0.7,TW()*0.028);
+    ctx.beginPath();ctx.moveTo(wp[0]-TW()*0.07,wp[1]);
+    ctx.lineTo(wp[0]+TW()*0.08,wp[1]-TW()*0.01);ctx.stroke();
+   }
+  }
+  /* bow wave */
+  var bp=proj(sh.x+hx*L/2,sh.y+hy*L/2,-5.4);
+  ctx.strokeStyle="rgba(235,247,250,"+
+   (0.55*(0.35+0.65*envS.daylight)).toFixed(3)+")";
+  ctx.lineWidth=Math.max(0.8,TW()*0.035);
+  ctx.beginPath();
+  ctx.moveTo(bp[0]-TW()*0.22,bp[1]+TW()*0.05);
+  ctx.quadraticCurveTo(bp[0],bp[1]-TW()*0.05,
+   bp[0]+TW()*0.22,bp[1]+TW()*0.05);ctx.stroke();
+ }
+ var centre=proj(sh.x,sh.y,baseZ+6);
+ ctx.save();
+ ctx.translate(centre[0],centre[1]);
+ ctx.rotate(roll);ctx.scale(1,1-pitch);
+ ctx.translate(-centre[0],-centre[1]);
+ var hull=sh.kind==="cargo"?"#37424e":sh.kind==="ferry"?"#e8ecee":
+          sh.kind==="tug"?"#7a3a2c":"#2c5a6e";
+ if(sh.state==="sink")hull="#241d18";
+ boxRot(sh.x,sh.y,L,Wd,rot,L*2.6,
+  [shade(hull,0.8),shade(hull,0.95),shade(hull,1.08)],baseZ);
+ /* bow taper */
+ var hx2=Math.cos(sh.ang||0),hy2=Math.sin(sh.ang||0);
+ boxRot(sh.x+hx2*L*0.52,sh.y+hy2*L*0.52,L*0.22,Wd*0.55,rot,
+  L*2.2,[shade(hull,0.8),shade(hull,0.95),shade(hull,1.05)],baseZ+1);
+ if(sh.kind==="cargo"){
+  var cols=["#8c4a34","#3a6a8c","#5a7a4a","#9a7a3a","#6e4a6e"];
+  for(var ci=0;ci<4;ci++){
+   var off=-L*0.30+ci*L*0.17;
+   boxRot(sh.x+hx2*off,sh.y+hy2*off,L*0.15,Wd*0.82,rot,
+    L*2.6+7+((ci*7+Math.floor(sh.seed))%3)*4,
+    [shade(cols[(ci+Math.floor(sh.seed))%5],0.85),
+     shade(cols[(ci+Math.floor(sh.seed))%5],1),
+     shade(cols[(ci+Math.floor(sh.seed))%5],1.1)],baseZ);
+  }
+  boxRot(sh.x-hx2*L*0.40,sh.y-hy2*L*0.40,L*0.16,Wd*0.8,rot,
+   L*2.6+20,["#cfd6da","#e6ebee","#f2f5f7"],baseZ);
+ }else if(sh.kind==="ferry"){
+  boxRot(sh.x-hx2*L*0.05,sh.y-hy2*L*0.05,L*0.72,Wd*0.84,rot,
+   L*2.6+10,["#d5dbde","#eef1f3","#ffffff"],baseZ);
+  boxRot(sh.x+hx2*L*0.28,sh.y+hy2*L*0.28,L*0.18,Wd*0.7,rot,
+   L*2.6+17,["#c9d2d8","#e2e8ec","#f4f7f9"],baseZ);
+ }else{
+  boxRot(sh.x-hx2*L*0.12,sh.y-hy2*L*0.12,L*0.34,Wd*0.72,rot,
+   L*2.6+8,["#d8d2c4","#efe9da","#faf5e8"],baseZ);
+  /* mast */
+  var m1=proj(sh.x+hx2*L*0.22,sh.y+hy2*L*0.22,baseZ+L*2.6);
+  var m2=proj(sh.x+hx2*L*0.22,sh.y+hy2*L*0.22,baseZ+L*2.6+22);
+  ctx.strokeStyle=shade("#4a3a28",1);ctx.lineWidth=Math.max(1,TW()*0.03);
+  ctx.beginPath();ctx.moveTo(m1[0],m1[1]);ctx.lineTo(m2[0],m2[1]);ctx.stroke();
+ }
+ ctx.restore();
+ if(sh.burn>0)
+  vehicleSmoke(sh.x,sh.y,baseZ+L*2.6+8,1.8,sh.burn,sh.seed);
+ /* navigation lights at night */
+ if(envS.night>0.25&&sh.state==="sail"){
+  var lp=proj(sh.x,sh.y,baseZ+L*2.6+14);
+  gzSoftGlow(ctx,lp[0],lp[1],TW()*0.30,TW()*0.24,
+   "255,220,160",0.5*envS.night);
+  var rp2=proj(sh.x-hy2*Wd*0.5,sh.y+hx2*Wd*0.5,baseZ+L*2.6);
+  var gp2=proj(sh.x+hy2*Wd*0.5,sh.y-hx2*Wd*0.5,baseZ+L*2.6);
+  ctx.fillStyle="rgba(255,70,60,"+(0.85*envS.night).toFixed(3)+")";
+  ctx.beginPath();ctx.arc(rp2[0],rp2[1],Math.max(1.2,TW()*0.035),0,7);ctx.fill();
+  ctx.fillStyle="rgba(70,255,140,"+(0.85*envS.night).toFixed(3)+")";
+  ctx.beginPath();ctx.arc(gp2[0],gp2[1],Math.max(1.2,TW()*0.035),0,7);ctx.fill();
  }
 }
 function drawTrainCar(tc){
@@ -2271,6 +2776,9 @@ function vehicleBlast(x,y,radius,power,big){
   }
  });
 }
+function vehicleBlastShips(x,y,radius){
+ if(typeof shipHit==="function")shipHit(x,y,radius,1);
+}
 function vehicleCrush(x,y,radius,kind){
  var hit=false;
  cars.forEach(function(car){
@@ -2363,8 +2871,8 @@ var gzWay=GZ_WAY;
    the waterfront town and leaves to the north-west.
    One broad arc, sampled densely like kaijuRoute. */
 function godzillaRoute(){
- var sx=96+rnd()*26;
- var sy=coastY(sx)+9+rnd()*5;
+ var sx=102+rnd()*24;
+ var sy=Math.min(H-2,coastY(sx)+15+rnd()*5);
  var pts=[[sx,sy],
           [sx-8-rnd()*8,coastY(sx)-4],
           [72+rnd()*14,52+rnd()*8],
@@ -2900,7 +3408,9 @@ function gzFootPlant(){
  var _ft=tile(Math.floor(fx),Math.floor(fy));
  if(_ft&&(_ft.t==="sea"||_ft.t==="shore")){
   gzFire.push({kind:"splash",x:fx,y:fy,z:elevAt(fx,fy),
-   vx:0,vy:0,vz:0,life:0,max:1.7,seed:rnd(),strength:0.55});
+   vx:0,vy:0,vz:0,life:0,max:1.9,seed:rnd(),strength:0.55,scale:0.42});
+  gzFire.push({kind:"ripple",x:fx,y:fy,z:elevAt(fx,fy),
+   vx:0,vy:0,vz:0,life:0,max:3.6,seed:rnd(),strength:0.8,scale:1.7});
  }else gzSpawnDust(fx,fy,7,true);
  gzSpawnDebris(fx,fy,3,1.4,12);
  gzPrints.push({x:fx,y:fy,ang:Math.atan2(gz.hy,gz.hx),life:0,
@@ -2924,6 +3434,7 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
  gzScorchAdd(x,y,radius,power,big);
  gzTrampleAdd(x,y,radius,big?0.92:0.55);
  vehicleBlast(x,y,radius,power,big);
+ vehicleBlastShips(x,y,radius);
  /* v6.12 (Shoma 18:55): the damage was only where it
     hit. The loop used to stop at +-3 tiles whatever
     the radius said; now it covers the whole radius,
@@ -3905,11 +4416,17 @@ function gzActUpdate(dt){
       otherwise he closes in roaring. */
    var pool=["bite","claw","tail","ram","stomp","claw",
              "bite","roar","tail","ram"];
+   /* v6.61 (Shoma 23:32): a train in reach gets bitten,
+      torn off the line and thrown */
+   var trainNear=trainCars.some(function(tc){
+    return tc.state==="drive"&&tc.x>-90&&
+     Math.hypot(tc.x-gz.x,tc.y-gz.y)<6.5;});
    var nextAct;
    if(foe&&fdist>=9)
     nextAct=gz.beamCd<=0?"beam":"roar";
    else if(!foe&&gz.beamCd<=0&&(gz.actCount||0)%9===4)
     nextAct="beam";
+   else if(trainNear&&!foe)nextAct="bite";
    else{
     nextAct=pool[(gz.actCount=(gz.actCount||0)+1)%pool.length];
     if(foe&&nextAct==="roar"&&fdist<7)nextAct="bite";
@@ -3919,8 +4436,9 @@ function gzActUpdate(dt){
     gz.act=nextAct;gz.actPhase=0;gz.atkHitDone=false;
     gz.tailHitDone=false;
     gz.atkSide=(gz.atkSide||1)*-1;
-    gz.actDur={tail:1.5,bite:1.7,claw:1.4,ram:1.5,
+    gz.actDur={tail:1.5,bite:trainNear?2.6:1.7,claw:1.4,ram:1.5,
                stomp:1.6,roar:3.1}[nextAct]||1.5;
+    gz.biteCar=null;gz.biteThrown=false;
     msg={bite:"ゴジラの噛みつき",claw:"ゴジラの爪",
          tail:"ゴジラの尻尾なぎ払い",ram:"ゴジラの体当たり",
          stomp:"ゴジラの踏み潰し",roar:"ゴジラの咆哮"}[nextAct];
@@ -4060,6 +4578,49 @@ function gzActUpdate(dt){
    }
   }
  }else if(gz.act==="bite"){
+  /* v6.61: grab a train car in his teeth, shake it
+     loose from the line and fling it away */
+  if(gz.actPhase>=0.82&&!gz.atkHitDone&&!gz.biteCar){
+   var bp0=gzAtkFront(3.6,0);
+   var best=null,bd=4.2;
+   trainCars.forEach(function(tc){
+    if(tc.state!=="drive"||tc.x<-90)return;
+    var d=Math.hypot(tc.x-bp0[0],tc.y-bp0[1]);
+    if(d<bd){bd=d;best=tc;}
+   });
+   if(best){
+    gz.biteCar=best;best.state="held";best.heldT=0;
+    trainSpeed=0;
+    gzSpawnDebris(best.x,best.y,14,4.4,42);
+    gzSpawnDust(best.x,best.y,10,true);
+    gzPlayBuf(gzAudio.crashBuf,0.95*gzScreenVol(best.x,best.y),0.7);
+    gz.shake=Math.min(2.0,gz.shake+0.7);
+    msg="電車に噛み付いた";updateStatus();
+   }
+  }
+  if(gz.biteCar){
+   var bc=gz.biteCar;
+   var bp1=gzAtkFront(3.4,0);
+   var lift=smooth01((gz.actPhase-0.82)/0.7);
+   bc.x=bp1[0]+Math.sin(gz.actPhase*22)*0.22*lift;
+   bc.y=bp1[1]+Math.cos(gz.actPhase*19)*0.22*lift;
+   bc.z=4+52*lift;
+   bc.ang=Math.atan2(gz.hy,gz.hx)+Math.sin(gz.actPhase*16)*0.35*lift;
+   if(gz.actPhase>=2.05&&!gz.biteThrown){
+    gz.biteThrown=true;
+    bc.state="air";bc.wreckAge=0;
+    var side=(gz.atkSide||1);
+    bc.vx=gz.hx*5.5+(-gz.hy)*side*4.2;
+    bc.vy=gz.hy*5.5+(gz.hx)*side*4.2;
+    bc.vz=52;bc.vr=(rnd()-0.5)*7;bc.rot=0;
+    bc.burn=Math.max(bc.burn,5+rnd()*5);bc.blastCd=1.6;
+    gzSpawnDebris(bc.x,bc.y,12,4,40);
+    gzPlayBuf(gzAudio.crashBuf,0.9*gzScreenVol(bc.x,bc.y),0.62);
+    gz.shake=Math.min(2.1,gz.shake+0.8);
+    msg="電車をちぎってぶっ飛ばした";updateStatus();
+    gz.biteCar=null;
+   }
+  }
   if(gz.actPhase>=0.82&&!gz.atkHitDone){
    gz.atkHitDone=true;
    var bp=gzAtkFront(3.6,0);
@@ -4308,7 +4869,7 @@ function gzFlameTongues(cx,cy,rx,ry,seed,alpha,count){
  }
 }
 function gzDrawFire(){
- var order={omen:0,disc:0,stem2:1,stem:1,flame:2,ball:3,cap2:4,cap:4,ring:0};
+ var order={ripple:-1,omen:0,disc:0,stem2:1,stem:1,flame:2,ball:3,cap2:4,cap:4,ring:0,heliBoom:5};
  var smokeBlue=(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.fire&&
    gz.actPhase<=GZ_BEAM.tail)?0.45:0;
  function rgbOf(age,stops){
@@ -4329,41 +4890,129 @@ function gzDrawFire(){
   if(p.life<0||p.kind==="flash")return;
   var seed=(p.seed==null?((p.x||p.ox||0)*12.3+(p.y||p.oy||0)*7.7)
                         :p.seed*997.3);
-  if(p.kind==="swell"||p.kind==="splash"){
+  if(p.kind==="swell"||p.kind==="splash"||p.kind==="ripple"){
+   /* v6.61 (Shoma 23:26): ripples and spray. A ripple
+      is several broken foam fronts expanding at
+      different rates and thinning as they go -- never
+      one clean ellipse. Spray is droplets on ballistic
+      arcs (streaked along their velocity) over soft
+      mist masses, falling back into foam. Colour
+      follows the hour: white-blue by day, warm at
+      twilight, dim blue at night. */
    var sAge=p.life/p.max;
+   var envW=cityEnv();
+   var foamW=function(a){
+    var r=235+20*envW.twilight-72*envW.night,
+        g=246+2*envW.twilight-42*envW.night,
+        b=250-62*envW.twilight-14*envW.night;
+    return "rgba("+Math.round(r)+","+Math.round(g)+","+
+     Math.round(b)+","+Math.max(0,Math.min(1,a)).toFixed(3)+")";
+   };
+   var sp2=gzFirePoint(p.x,p.y,p.z+2);
+   var squash=viewMode==="top"?0.92:0.42;
+   function rippleFront(rad,alpha,width,sd){
+    /* v6.61 (Shoma 23:34): a ripple is the surface
+       moving, not a shape placed on it -- foam flecks
+       scattered through a ragged band, density and
+       brightness falling off across the band, the front
+       itself uneven in every direction. */
+    ctx.lineCap="round";
+    var flecks=Math.max(26,Math.round(rad/TW()*46));
+    for(var fi=0;fi<flecks;fi++){
+     var fh=gzNoise(sd+fi*4.9);
+     if(fh<0.22)continue;
+     var fa=gzNoise(sd+fi*1.37)*6.283;
+     var band=(gzNoise(sd+fi*2.71)-0.5)*0.46;
+     var fr=rad*(1+band)*(0.90+0.20*gzNoise(sd+Math.floor(fa*4.5)*7.3));
+     var fall=1-Math.abs(band)*1.7;
+     if(fall<=0.05)continue;
+     var cx3=sp2[0]+Math.cos(fa)*fr;
+     var cy3=sp2[1]+Math.sin(fa)*fr*squash;
+     var tang=fa+Math.PI/2+(gzNoise(sd+fi*6.1)-0.5)*0.7;
+     var fl=TW()*(0.05+0.13*gzNoise(sd+fi*3.3))*Math.min(1.6,rad/TW()*0.5+0.5);
+     ctx.strokeStyle=foamW(alpha*fall*(0.25+0.75*fh));
+     ctx.lineWidth=Math.max(0.7,width*(0.5+0.8*gzNoise(sd+fi*8.7))*fall);
+     ctx.beginPath();
+     ctx.moveTo(cx3-Math.cos(tang)*fl,cy3-Math.sin(tang)*fl*squash);
+     ctx.quadraticCurveTo(cx3,cy3-TW()*0.012,
+      cx3+Math.cos(tang)*fl,cy3+Math.sin(tang)*fl*squash);
+     ctx.stroke();
+    }
+    /* churned water inside the front */
+    for(var ci2=0;ci2<flecks*0.5;ci2++){
+     var ch2=gzNoise(sd+900+ci2*5.3);
+     if(ch2<0.45)continue;
+     var ca2=gzNoise(sd+900+ci2*1.91)*6.283;
+     var cr2=rad*Math.sqrt(gzNoise(sd+900+ci2*2.47))*0.92;
+     var px3=sp2[0]+Math.cos(ca2)*cr2;
+     var py3=sp2[1]+Math.sin(ca2)*cr2*squash;
+     ctx.strokeStyle=foamW(alpha*0.34*ch2);
+     ctx.lineWidth=Math.max(0.6,width*0.6);
+     ctx.beginPath();ctx.moveTo(px3-TW()*0.05,py3);
+     ctx.lineTo(px3+TW()*0.06,py3-TW()*0.008);ctx.stroke();
+    }
+   }
+   if(p.kind==="ripple"){
+    var rFade=Math.min(1,p.life/0.3)*(1-smooth01((sAge-0.45)/0.55));
+    if(rFade<=0.01)return;
+    var rBase=TW()*(p.scale||1.6)*(p.strength||0.7);
+    for(var rf=0;rf<3;rf++){
+     var lag=rf*0.16;
+     var rp=Math.max(0,(sAge-lag)/(1-lag));
+     if(rp<=0)continue;
+     var rr2=rBase*(0.25+1.55*(1-Math.exp(-rp*2.6)));
+     rippleFront(rr2,(0.55-rf*0.15)*rFade*(1-rp*0.55),
+      Math.max(1,TW()*0.05)*(1-rf*0.22),seed+rf*331);
+    }
+    return;
+   }
    var sFade=Math.min(1,p.life/0.25)*(1-smooth01((sAge-0.6)/0.4));
    if(sFade<=0.01)return;
-   var sp2=gzFirePoint(p.x,p.y,p.z+2);
    var big=p.kind==="splash";
-   var sr=TW()*(big?(2.0+5.2*sAge)*(0.45+0.55*(p.strength||1)):(0.8+2.2*sAge)*(0.5+(p.strength||0.5)));
-   /* foam ring spreading on the surface */
-   /* broken foam arcs, never a clean geometric ring */
-   ctx.lineWidth=Math.max(1.2,TW()*0.055);
-   for(var fi=0;fi<26;fi++){
-    if(gzNoise(seed+fi*4.9)<0.30)continue;
-    var fa=fi/26*6.283+gzNoise(seed+fi)*0.2;
-    var fr=sr*(0.82+0.36*gzNoise(seed+fi*2.7));
-    ctx.strokeStyle="rgba(238,248,252,"+
-      ((0.30+0.35*gzNoise(seed+fi*6.1))*sFade).toFixed(3)+")";
-    ctx.beginPath();
-    ctx.ellipse(sp2[0],sp2[1],fr,fr*(viewMode==="top"?0.92:0.42),
-      0,fa,fa+0.16+0.14*gzNoise(seed+fi*8.3));
-    ctx.stroke();
-   }
-   /* rising water: soft white-blue masses, taller for splash */
-   var drops=big?64:16;
+   var pScale=p.scale==null?1:p.scale;
+   var sr=TW()*pScale*(big?(2.0+5.2*sAge)*(0.45+0.55*(p.strength||1)):(0.8+2.2*sAge)*(0.5+(p.strength||0.5)));
+   /* foam fronts spreading on the surface */
+   rippleFront(sr,0.62*sFade,Math.max(1.1,TW()*0.055),seed);
+   rippleFront(sr*0.68,0.42*sFade,Math.max(1,TW()*0.045),seed+517);
+   if(big)rippleFront(sr*1.28,0.30*sFade,
+    Math.max(1,TW()*0.04),seed+1031);
+   /* mist masses of rising water */
+   var drops=Math.round((big?54:16)*Math.max(0.35,pScale));
    for(var di=0;di<drops;di++){
     var da=gzNoise(seed+di*7.3)*6.283;
     var dd=Math.sqrt(gzNoise(seed+di*3.1))*sr*(big?0.85:0.6);
-    var rise=(big?300:52)*(0.35+gzNoise(seed+di*5.7))*
+    var rise=(big?300:52)*pScale*(0.35+gzNoise(seed+di*5.7))*
       Math.sin(Math.min(1,sAge*1.15)*Math.PI)*cam.zoom;
     gzSmokeBlob(sp2[0]+Math.cos(da)*dd,
-     sp2[1]+Math.sin(da)*dd*(viewMode==="top"?0.92:0.42)-rise,
-     TW()*(big?0.52:0.22),TW()*(big?0.58:0.20),
-     seed+di*13.7,(big?0.50:0.34)*sFade,
+     sp2[1]+Math.sin(da)*dd*squash-rise,
+     TW()*(big?0.52:0.22)*Math.max(0.5,pScale),
+     TW()*(big?0.58:0.20)*Math.max(0.5,pScale),
+     seed+di*13.7,(big?0.34:0.28)*sFade,
      di%3?"225,242,250":"170,215,240",0.55);
    }
-   if(big){
+   /* droplets on ballistic arcs, streaked along
+      their fall; they land back into the foam */
+   if(big&&cam.zoom>=0.24){
+    var nd=Math.round(90*Math.max(0.35,pScale));
+    ctx.lineCap="round";
+    for(var ni=0;ni<nd;ni++){
+     var na=gzNoise(seed+ni*11.3)*6.283;
+     var nsp=(0.25+0.75*gzNoise(seed+ni*5.9));
+     var nAge=Math.min(1,sAge*(1.15+0.5*gzNoise(seed+ni*7.7)));
+     var nx=sp2[0]+Math.cos(na)*sr*0.92*nsp*nAge;
+     var ny=sp2[1]+Math.sin(na)*sr*0.92*nsp*nAge*squash
+       -(big?340:60)*pScale*nsp*4*nAge*(1-nAge)*cam.zoom;
+     var vy2=(big?340:60)*pScale*nsp*4*(1-2*nAge)*cam.zoom;
+     var vx2=Math.cos(na)*sr*0.92*nsp;
+     var vl=Math.hypot(vx2,vy2)||1;
+     var streak=TW()*(0.05+0.10*nsp);
+     ctx.strokeStyle=foamW(0.55*sFade*(1-nAge*0.5));
+     ctx.lineWidth=Math.max(0.8,TW()*0.028);
+     ctx.beginPath();ctx.moveTo(nx,ny);
+     ctx.lineTo(nx-vx2/vl*streak,ny+vy2/vl*streak);ctx.stroke();
+    }
+   }
+   if(big&&pScale>0.8){
     /* central column of the water explosion */
     for(var ci=0;ci<10;ci++){
      var ch=(ci/10)*330*Math.sin(Math.min(1,sAge*1.2)*Math.PI)*cam.zoom;
@@ -4371,6 +5020,42 @@ function gzDrawFire(){
       sp2[1]-ch,TW()*(0.95-ci*0.07),TW()*0.66,
       seed+900+ci*21,0.52*sFade,"235,247,252",0.5);
     }
+   }
+  }else if(p.kind==="heliBoom"){
+   var hAge=p.life/p.max;
+   var hFade=Math.min(1,p.life/0.08)*(1-smooth01((hAge-0.35)/0.65));
+   if(hFade<=0.01)return;
+   var hp3=gzFirePoint(p.x,p.y,p.z);
+   var hr=TW()*(0.55+2.5*(1-Math.exp(-p.life*3.2)))*(p.strength||0.8);
+   gzSoftGlow(ctx,hp3[0],hp3[1],hr*1.7,hr*1.45,
+    "255,176,84",0.55*hFade);
+   for(var hi=0;hi<16;hi++){
+    var ha=gzNoise(seed+hi*7.9)*6.283;
+    var hd=Math.sqrt(gzNoise(seed+hi*3.7))*hr;
+    var hUp=p.life*(46+70*gzNoise(seed+hi*5.3))*cam.zoom
+      -p.life*p.life*30*cam.zoom;
+    gzSmokeBlob(hp3[0]+Math.cos(ha)*hd,
+     hp3[1]+Math.sin(ha)*hd*0.55-hUp,
+     TW()*(0.30+0.34*gzNoise(seed+hi*9.1)),
+     TW()*(0.24+0.26*gzNoise(seed+hi*11.3)),
+     seed+hi*23.7,0.62*hFade,
+     hi%3?"255,190,96":(hi%3===1?"238,110,40":"92,82,76"),0.5);
+   }
+   /* burning wreckage streaks falling out of it */
+   ctx.lineCap="round";
+   for(var wi2=0;wi2<14;wi2++){
+    var wa=gzNoise(seed+wi2*13.1)*6.283;
+    var wd=(0.3+0.9*gzNoise(seed+wi2*6.3))*hr*p.life*1.6;
+    var wx=hp3[0]+Math.cos(wa)*wd;
+    var wy2=hp3[1]+Math.sin(wa)*wd*0.55
+      +p.life*p.life*64*cam.zoom*(0.5+gzNoise(seed+wi2*4.9));
+    ctx.strokeStyle="rgba(255,"+
+      Math.round(150+80*gzNoise(seed+wi2))+",60,"+
+      (0.75*hFade).toFixed(3)+")";
+    ctx.lineWidth=Math.max(1,TW()*0.035);
+    ctx.beginPath();ctx.moveTo(wx,wy2);
+    ctx.lineTo(wx-Math.cos(wa)*TW()*0.22,
+     wy2-TW()*0.30);ctx.stroke();
    }
   }else if(p.kind==="omen"){
    /* v6.26: dust shaken loose at the town edge by a
@@ -4567,7 +5252,7 @@ function gzMouthScreen(exit){
                :[0.60,0,2.04-jawExtra*0.16];
  var p=gzHeadPoint(local,pose);
  var bob=-0.04*Math.pow(Math.abs(Math.sin(gz.phase)),3)
-        -(gz.compress||0)*0.035+pose.lift*0.45;
+        -(gz.compress||0)*0.035+pose.lift*0.45-(gz.sink||0);
  /* v6.13: no backward recoil any more -- at firing he
     thrusts FORWARD into the hunch, and the mouth (and
     the beam root) travel with that same lean shift */
@@ -4724,8 +5409,89 @@ function gzDrawMouthGlow(){
   gzSoftGlow(ctx,cx,cy,rx*1.25,ry*1.25,"235,250,255",alpha*0.85);
  }
  if(ph>=GZ_BEAM.fin&&ph<GZ_BEAM.hold){
+  /* v6.61 (Shoma 23:29): during the inhale the inside
+     of the mouth itself glows, and because it glows
+     the air being drawn in becomes visible -- motes
+     and wisps of atmosphere spiral in from around
+     the head, accelerating and brightening as the
+     mouth light catches them, and vanish into the
+     throat. Soft light only, no drawn shapes: the
+     core is the same boundary-less glow as the fins,
+     the air is short streaks along its own velocity
+     with a gaussian halo. */
   var k=(ph-GZ_BEAM.fin)/(GZ_BEAM.hold-GZ_BEAM.fin);
-  core(TW()*(0.024+0.030*k),TW()*(0.017+0.020*k),0.35+0.55*k,ph*67);
+  var inhale=Math.sin(Math.min(1,k)*Math.PI*0.5);
+  var flick=0.92+0.08*Math.sin(ph*23)+0.05*Math.sin(ph*41+1.7);
+  /* throat core, growing as the breath deepens */
+  core(TW()*(0.030+0.052*inhale)*flick,
+   TW()*(0.021+0.038*inhale)*flick,0.45+0.55*inhale,ph*67);
+  /* light spilling out of the open mouth onto the
+     air and the jaw -- a wide, faint halo */
+  gzSoftGlow(ctx,cx,cy,TW()*(0.55+0.85*inhale),
+   TW()*(0.42+0.62*inhale),"120,205,255",0.20*inhale*flick);
+  gzSoftGlow(ctx,exit[0],exit[1],TW()*(0.30+0.42*inhale),
+   TW()*(0.23+0.32*inhale),"210,242,255",0.30*inhale*flick);
+  /* the atmosphere being sucked in */
+  var motes=64;
+  ctx.save();ctx.globalCompositeOperation="lighter";
+  ctx.lineCap="round";
+  for(var mi=0;mi<motes;mi++){
+   var sd=mi*17.31;
+   var cyc=(ph*(0.55+0.45*gzNoise(sd+3.1))+gzNoise(sd+7.7))%1;
+   /* ease-in: slow far away, fast at the mouth */
+   var pull=Math.pow(cyc,1.65);
+   var ang0=gzNoise(sd+1.3)*6.283;
+   /* bias the inflow to the front and above the head,
+      where the open mouth actually draws from */
+   var frontBias=0.55+0.45*Math.cos(ang0-(-0.7));
+   var rad=TW()*(3.6*frontBias)*(1-pull)+TW()*0.06;
+   var ang=ang0+pull*(1.1+1.3*gzNoise(sd+5.9))
+     *(gzNoise(sd+9.4)<0.5?1:-1)*0.55;
+   var mx=exit[0]+Math.cos(ang)*rad;
+   var my=exit[1]+Math.sin(ang)*rad*0.78
+     -TW()*0.55*(1-pull)*gzNoise(sd+11.2);
+   /* velocity direction: inward + tangential swirl */
+   var vx=-Math.cos(ang)-Math.sin(ang)*0.45;
+   var vy=-Math.sin(ang)*0.78+Math.cos(ang)*0.35;
+   var vl=Math.hypot(vx,vy)||1;
+   var streak=TW()*(0.05+0.34*pull*pull);
+   var lit=0.10+0.85*pull*pull;
+   var a=(0.34*inhale)*lit*Math.sin(Math.PI*Math.min(1,cyc*1.15));
+   if(a<=0.004)continue;
+   ctx.strokeStyle="rgba(150,220,255,"+(a*0.55).toFixed(3)+")";
+   ctx.shadowColor="rgba(130,210,255,"+(a*0.9).toFixed(3)+")";
+   ctx.shadowBlur=TW()*0.10;
+   ctx.lineWidth=Math.max(0.8,TW()*(0.016+0.030*pull));
+   ctx.beginPath();
+   ctx.moveTo(mx-vx/vl*streak,my-vy/vl*streak);
+   ctx.quadraticCurveTo(mx-vx/vl*streak*0.4+(-vy/vl)*streak*0.16,
+    my-vy/vl*streak*0.4+(vx/vl)*streak*0.16,mx,my);
+   ctx.stroke();
+   if(pull>0.72){
+    ctx.strokeStyle="rgba(240,252,255,"+(a*0.8).toFixed(3)+")";
+    ctx.shadowBlur=TW()*0.05;
+    ctx.lineWidth=Math.max(0.6,TW()*0.014);
+    ctx.beginPath();
+    ctx.moveTo(mx-vx/vl*streak*0.55,my-vy/vl*streak*0.55);
+    ctx.lineTo(mx,my);ctx.stroke();
+   }
+  }
+  ctx.restore();
+  /* larger wisps of air/dust curling in, lit from
+     inside the mouth as they near it */
+  for(var wi=0;wi<10;wi++){
+   var wsd=wi*29.7+400;
+   var wcyc=(ph*0.42+gzNoise(wsd+2.2))%1;
+   var wpull=Math.pow(wcyc,1.5);
+   var wang=gzNoise(wsd+4.4)*6.283+wpull*1.4;
+   var wrad=TW()*2.7*(1-wpull)+TW()*0.10;
+   var wx=exit[0]+Math.cos(wang)*wrad;
+   var wy=exit[1]+Math.sin(wang)*wrad*0.75-TW()*0.3*(1-wpull);
+   gzSmokeBlob(wx,wy,TW()*(0.34-0.20*wpull),
+    TW()*(0.22-0.12*wpull),wsd+ph*3,
+    0.16*inhale*(0.35+0.65*wpull)*Math.sin(Math.PI*wcyc),
+    wpull>0.6?"190,232,255":"140,190,225",0.4);
+  }
  }else if(ph>=GZ_BEAM.fire-0.45&&ph<GZ_BEAM.fire){
   var k2=(ph-(GZ_BEAM.fire-0.45))/0.45;
   core(TW()*0.027,TW()*0.018,0.65*k2,ph*67);
@@ -4827,6 +5593,21 @@ function gzUpdate(dt){
  if(d>0.05){
   var step=Math.min(speed*dt,d);
   gz.x+=dx/d*step;gz.y+=dy/d*step;
+  /* v6.61: wading wake -- the body pushing through
+     the bay leaves expanding broken ripples behind
+     it, and spray where the legs churn */
+  gz.wakeT=(gz.wakeT||0)-dt;
+  if(speed>0&&gz.wakeT<=0){
+   var _wt2=tile(Math.floor(gz.x),Math.floor(gz.y));
+   if(_wt2&&(_wt2.t==="sea"||_wt2.t==="shore")){
+    gz.wakeT=0.85;
+    gzFire.push({kind:"ripple",
+     x:gz.x-gz.hx*1.1,y:gz.y-gz.hy*1.1,
+     z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,life:0,max:4.2,
+     seed:rnd(),strength:0.65,scale:2.3});
+    if(gzFire.length>340)gzFire.splice(0,gzFire.length-340);
+   }else gz.wakeT=0.3;
+  }
  }
  var prevPhase=gz.phase;
  gz.phase+=dt*speed/1.56*Math.PI; /* v6.41: stride doubled with size */
@@ -4880,7 +5661,88 @@ function gzUpdate(dt){
    flat wash of light laid over the picture. The
    visible beam is the same boundary-less soft light
    as the dorsal glow. */
-var gzHeli={wait:0,t:-1,x:0,y:0,alt:0,ang:0,beam:0,depart:0};
+var gzHeli={wait:0,t:-1,x:0,y:0,alt:0,ang:0,beam:0,depart:0,
+ state:"off",hp:100,spin:0,spinV:0,vx:0,vy:0,vz:0,roll:0,
+ smokeT:0,hitKey:"",replaceIn:0,cause:""};
+/* v6.61 (Shoma 23:27): the helicopter can be lost.
+   A direct beam hit or a blast core blows it apart
+   in the air; roar shock, tail sweep, claw/bite/ram
+   reach and blast edges damage it until it loses
+   control, spins down trailing smoke and fire, and
+   explodes where it lands -- splash and ripples if
+   that is Tokyo Bay, a fireball and scorch on land.
+   Rarely, after a long station in bad weather, it
+   simply fails. A replacement is dispatched after
+   a longer lag. Sounds are the real crash/explosion
+   samples already in the app, never synthesised. */
+function gzHeliBoom(x,y,alt,big){
+ gzFire.push({kind:"heliBoom",x:x,y:y,
+  z:elevAt(x,y)+alt,vx:0,vy:0,vz:0,life:0,
+  max:big?3.4:2.6,seed:rnd(),strength:big?1:0.75});
+ for(var i=0;i<(big?26:16);i++){
+  var ang=rnd()*6.283,sp=0.4+rnd()*1.7;
+  gzFire.push({kind:"flame",x:x,y:y,z:elevAt(x,y)+alt,
+   vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,
+   vz:(10+rnd()*38)*(big?1.3:1),
+   r:0.22+rnd()*0.34,life:0,max:0.9+rnd()*1.1});
+ }
+ gz.shake=Math.min(2.2,gz.shake+0.7*gzScreenVol(x,y));
+ if(gzAudio.explosionBuf&&big)
+  gzPlayBuf(gzAudio.explosionBuf,0.9*gzScreenVol(x,y),1.15);
+ else gzPlayBuf(gzAudio.crashBuf,1.0*gzScreenVol(x,y),0.72+rnd()*0.12);
+}
+function gzHeliLose(cause,explodeNow){
+ if(gzHeli.t<0||gzHeli.state==="spin"||gzHeli.state==="gone")return;
+ gzHeli.cause=cause||"";
+ if(explodeNow){
+  gzHeliBoom(gzHeli.x,gzHeli.y,gzHeli.alt,true);
+  msg="ヘリコプターが爆発した";updateStatus();
+  gzHeli.t=-1;gzHeli.state="gone";gzHeli.beam=0;
+  gzHeli.wait=-14; /* replacement takes longer */
+  return;
+ }
+ gzHeli.state="spin";gzHeli.spin=0;
+ gzHeli.spinV=(rnd()<0.5?-1:1)*(5.5+rnd()*2.5);
+ var away=Math.atan2(gzHeli.y-gz.y,gzHeli.x-gz.x);
+ gzHeli.vx=Math.cos(away)*(1.2+rnd()*1.4);
+ gzHeli.vy=Math.sin(away)*(1.2+rnd()*1.4);
+ gzHeli.vz=-6-rnd()*8;
+ gzHeli.beam=0;
+ msg="ヘリコプターが制御不能になった";updateStatus();
+ gzPlayBuf(gzAudio.crashBuf,0.65*gzScreenVol(gzHeli.x,gzHeli.y),1.35);
+}
+function gzHeliDamage(amount,cause,explodeNow){
+ if(gzHeli.t<0||gzHeli.state!=="fly")return;
+ gzHeli.hp-=amount;
+ if(gzHeli.hp<=0)gzHeliLose(cause,!!explodeNow);
+ else if(amount>=18){
+  gzHeli.spinV=(rnd()<0.5?-1:1)*1.6;
+  gzFire.push({kind:"flame",x:gzHeli.x,y:gzHeli.y,
+   z:elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt,vx:0,vy:0,vz:14,
+   r:0.3,life:0,max:1.2});
+ }
+}
+function gzHeliCrashLand(){
+ var x=gzHeli.x,y=gzHeli.y;
+ var t=tile(Math.floor(x),Math.floor(y));
+ var inSea=t&&(t.t==="sea"||t.t==="shore"||t.t==="water");
+ gzHeliBoom(x,y,4,true);
+ if(inSea){
+  gzFire.push({kind:"splash",x:x,y:y,z:elevAt(x,y),
+   vx:0,vy:0,vz:0,life:0,max:2.6,seed:rnd(),strength:0.8,scale:0.62});
+  gzFire.push({kind:"ripple",x:x,y:y,z:elevAt(x,y),
+   vx:0,vy:0,vz:0,life:0,max:5.5,seed:rnd(),strength:0.9,scale:2.6});
+  msg="ヘリコプターが東京湾に墜落して爆発した";
+ }else{
+  gzScorchAdd(x,y,1.5,0.8,false);
+  gzAtkHit(x,y,1.15,gzHeli.vx,gzHeli.vy,
+   {source:"blast",power:0.8,crush:true,shake:0.9,rate:0.7});
+  msg="ヘリコプターが墜落して爆発した";
+ }
+ updateStatus();
+ gzHeli.t=-1;gzHeli.state="gone";gzHeli.beam=0;
+ gzHeli.wait=-14;
+}
 function gzHeliPresent(){
  return gz.mode!=="absent"&&gz.mode!=="omen"&&
   gz.mode!=="dead"&&!(gz.fall>0.5);
@@ -4891,9 +5753,11 @@ function gzHeliUpdate(dt){
  if(gzHeli.t<0){
   /* the time lag: he is seen, then the helicopter is
      dispatched -- about six seconds later */
-  gzHeli.wait=want?gzHeli.wait+dt:0;
+  gzHeli.wait=want?gzHeli.wait+dt:(gzHeli.wait<0?gzHeli.wait+dt:0);
   if(gzHeli.wait>6){
    gzHeli.t=0;gzHeli.depart=0;gzHeli.beam=0;
+   gzHeli.state="fly";gzHeli.hp=100;gzHeli.spin=0;gzHeli.spinV=0;
+   gzHeli.vx=gzHeli.vy=gzHeli.vz=0;gzHeli.roll=0;gzHeli.hitKey="";
    var vd=viewerDir();
    gzHeli.x=gz.x+vd[0]*30-vd[1]*14;
    gzHeli.y=gz.y+vd[1]*30+vd[0]*14;
@@ -4902,7 +5766,73 @@ function gzHeliUpdate(dt){
   return;
  }
  gzHeli.t+=dt;
+ if(gzHeli.state==="spin"){
+  /* out of control: yaw spins up, the machine wallows
+     and sinks faster and faster, trailing smoke and
+     flame, lamp swinging wild and dying */
+  gzHeli.spin+=gzHeli.spinV*dt;
+  gzHeli.spinV+=Math.sign(gzHeli.spinV)*dt*1.7;
+  gzHeli.roll=Math.sin(gzHeli.spin*0.9)*0.85;
+  gzHeli.vz-=88*dt;
+  gzHeli.x+=gzHeli.vx*dt;gzHeli.y+=gzHeli.vy*dt;
+  gzHeli.alt+=gzHeli.vz*dt;
+  gzHeli.ang+=gzHeli.spinV*dt;
+  gzHeli.beam=Math.max(0,gzHeli.beam-dt*1.4);
+  gzHeli.smokeT-=dt;
+  if(gzHeli.smokeT<=0){
+   gzHeli.smokeT=0.07;
+   gzFire.push({kind:"flame",x:gzHeli.x,y:gzHeli.y,
+    z:elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt,
+    vx:-gzHeli.vx*0.25,vy:-gzHeli.vy*0.25,vz:16+rnd()*18,
+    r:0.26+rnd()*0.22,life:0,max:1.1+rnd()*0.7});
+   if(gzFire.length>340)gzFire.splice(0,gzFire.length-340);
+  }
+  if(gzHeli.alt<=6){gzHeli.alt=6;gzHeliCrashLand();}
+  return;
+ }
  if(!want)gzHeli.depart+=dt;else gzHeli.depart=0;
+ /* hazards: beam corridor, blast cores/edges, roar,
+    tail and close attacks, rare failure in weather */
+ (function(){
+  var hx=gzHeli.x-gz.x,hy=gzHeli.y-gz.y;
+  var dist=Math.hypot(hx,hy);
+  if(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.fire&&
+     gz.actPhase<=GZ_BEAM.tail){
+   var ba=Math.atan2(gz.beamTy-gz.y,gz.beamTx-gz.x);
+   var u=hx*Math.cos(ba)+hy*Math.sin(ba);
+   var perp=Math.abs(-hx*Math.sin(ba)+hy*Math.cos(ba));
+   if(u>0&&perp<2.1)gzHeliDamage(260*dt,"beam",true);
+   else if(u>0&&perp<4.2)gzHeliDamage(55*dt,"beam-edge",false);
+  }
+  for(var fi=0;fi<gzFire.length;fi++){
+   var fp=gzFire[fi];
+   if((fp.kind==="ball"||fp.kind==="flash")&&
+      fp.life>=0&&fp.life<dt*1.5){
+    var bd=Math.hypot(gzHeli.x-fp.x,gzHeli.y-fp.y);
+    if(bd<4.5)gzHeliDamage(160,"blast",true);
+    else if(bd<9)gzHeliDamage(62,"blast-edge",false);
+   }
+  }
+  var key=gz.act+":"+Math.floor(gz.actPhase*2);
+  if(key!==gzHeli.hitKey){
+   gzHeli.hitKey=key;
+   if(gz.act==="roar"&&gz.actPhase>=0.65&&gz.actPhase<1.2&&dist<13)
+    gzHeliDamage(58*(1-dist/16),"roar",false);
+   else if(gz.act==="tail"&&gz.actPhase>0.45&&gz.actPhase<1.1){
+    var bx=gz.x-gz.hx*4.6,by=gz.y-gz.hy*4.6;
+    if(Math.hypot(gzHeli.x-bx,gzHeli.y-by)<6.5)
+     gzHeliDamage(72,"tail",false);
+   }
+   else if((gz.act==="claw"||gz.act==="bite"||gz.act==="ram")&&
+      gz.actPhase>0.7&&gz.actPhase<1.2&&dist<6.2)
+    gzHeliDamage(66,gz.act,false);
+  }
+  if(gzHeli.t>50&&gzHeli.depart===0){
+   var failP=0.0016+env.rain*0.004+env.cloud*0.0012;
+   if(rnd()<failP*dt)gzHeliDamage(999,"failure",false);
+  }
+ })();
+ if(gzHeli.state!=="fly")return;
  var vd2=viewerDir();
  /* hold station on the viewer's side, swinging slowly
     from one flank to the other so the light rakes
@@ -4931,7 +5861,7 @@ function gzHeliUpdate(dt){
 /* lamp position in Godzilla model space (x fwd, y side,
    z up), or null when the beam is off */
 function gzHeliLampModel(){
- if(gzHeli.t<0||gzHeli.beam<0.02)return null;
+ if(gzHeli.t<0||gzHeli.state!=="fly"||gzHeli.beam<0.02)return null;
  var dx=gzHeli.x-gz.x,dy=gzHeli.y-gz.y;
  return {x:(gz.hx*dx+gz.hy*dy)/GZ_SIZE,
   y:(-gz.hy*dx+gz.hx*dy)/GZ_SIZE,
@@ -4946,6 +5876,10 @@ function gzHeliDraw(){
     ground is soft, with no edge anywhere */
  var aim=proj(gz.x+gz.hx*0.6,gz.y+gz.hy*0.6,
   elevAt(gz.x,gz.y)+205);
+ if(gzHeli.state==="spin"){
+  aim=[hp[0]+Math.cos(gzHeli.spin)*tw*4.5,
+       hp[1]+Math.abs(Math.sin(gzHeli.spin))*tw*3.2];
+ }
  if(gzHeli.beam>0.02){
   var b=gzHeli.beam;
   gzSoftStroke(ctx,function(){
@@ -4973,10 +5907,15 @@ function gzHeliDraw(){
  /* nose toward Godzilla, in screen terms */
  var gx2=aim[0]-cxp,gy2=aim[1]-cyp;
  var gl=Math.hypot(gx2,gy2)||1;gx2/=gl;gy2/=gl;
+ if(gzHeli.state==="spin"){
+  gx2=Math.cos(gzHeli.spin);gy2=Math.sin(gzHeli.spin)*0.55;
+  var gl2=Math.hypot(gx2,gy2)||1;gx2/=gl2;gy2/=gl2;
+  cyp+=Math.sin(gzHeli.spin*1.7)*tw*0.10;
+ }
  var px=-gy2,py=gx2;
  ctx.save();
  /* rotor disc: a blurred ellipse, strobing faintly */
- ctx.globalAlpha=0.30+0.10*Math.sin(now*47);
+ ctx.globalAlpha=(gzHeli.state==="spin"?0.16:0.30)+0.10*Math.sin(now*(gzHeli.state==="spin"?23:47));
  ctx.strokeStyle="rgba(190,205,220,0.85)";
  ctx.lineWidth=Math.max(1,tw*0.035);
  ctx.beginPath();
@@ -5073,6 +6012,44 @@ function gzDrawBody(beamFn){
         -0.04*Math.pow(Math.abs(Math.sin(gz.phase)),3)*gz.swayAmp
         -(gz.compress||0)*0.035+pose0.lift*0.45
         +(0.004*(pose0.idleBreath||0)-0.002)*(1-(gz.fall||0));
+ /* v6.61 (Shoma 23:31): he was walking ON the sea.
+    In the bay his feet and shins are under water:
+    the whole body sinks by depth (a little at the
+    shore, up toward the knees offshore), easing in
+    and out as he crosses the waterline. The foam
+    collar and water wash over his legs are drawn
+    after him in the actor pass. */
+ (function(){
+  var _st=tile(Math.floor(gz.x),Math.floor(gz.y));
+  var target=0;
+  if(_st&&_st.t==="shore")target=0.12;
+  else if(_st&&_st.t==="sea"){
+   /* v6.61 (Shoma 23:31-23:32): he comes from far out:
+      first only the dorsal fins and the top of the head
+      break the surface, then the body rises as the bay
+      shallows, and near shore he simply wades. */
+   var rows=gz.y-coastY(Math.floor(gz.x));
+   target=0.24+1.52*smooth01((rows-1)/13);
+   if(gz.emergeStart){
+    var age=(performance.now()-gz.emergeStart)/1000;
+    target=Math.max(target,Math.max(0,2.22-age*0.19));
+    if(age>5.5&&!gz.emergeSplash){
+     gz.emergeSplash=true;
+     gzFire.push({kind:"splash",x:gz.x,y:gz.y,
+      z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,
+      life:0,max:3.2,seed:rnd(),strength:0.9,scale:0.85});
+     gzFire.push({kind:"ripple",x:gz.x,y:gz.y,
+      z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,
+      life:0,max:6,seed:rnd(),strength:0.9,scale:4.2});
+     gz.shake=Math.max(gz.shake,0.6);
+     gzPlayBuf(gzAudio.crashBuf,0.85,0.5,0.05);
+     msg="ゴジラが東京湾から上がってくる";updateStatus();
+    }
+   }
+  }
+  gz.sink=(gz.sink||0)+(target-(gz.sink||0))*0.045;
+ })();
+ bob-=gz.sink||0;
  /* v6.23: the gachan lands in the body -- a short dip
     as every fin slams back into the back at once. */
  if(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.hold&&
@@ -5270,7 +6247,7 @@ function gzDrawBody(beamFn){
       rgb=new Float32Array(n*3);
   var dl=_envL.daylight,tw=_envL.twilight,cl=_envL.cloud;
   var sunI=dl*(1-cl*0.62)*(0.55+0.45*Math.min(1,_envL.sunUp*2.2));
-  var amb=0.30+0.52*dl+0.10*cl*dl;
+  var amb=0.20+0.62*dl+0.10*cl*dl;
   /* sun direction in model space (x fwd, y side, z up) */
   var lx=hd[0]*_envL.sunEast+hd[1]*(-_envL.sunNorth);
   var ly=sd[0]*_envL.sunEast+sd[1]*(-_envL.sunNorth);
@@ -5802,7 +6779,9 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
    gf.p[pi*2]=sp[0];gf.p[pi*2+1]=sp[1];
   });
   gf.n=4;gf.d=gd/4;gf.tag="mouth";gf.stroke=null;
-  gf.fill=gz.actPhase>=GZ_BEAM.fire-0.45?"rgba(190,230,255,.55)":"rgba(90,170,240,.50)";
+  gf.fill=gz.actPhase>=GZ_BEAM.fire-0.45?"rgba(190,230,255,.55)"
+   :"rgba(140,220,255,"+(0.45+0.45*Math.min(1,
+     (gz.actPhase-GZ_BEAM.fin)/(GZ_BEAM.hold-GZ_BEAM.fin))).toFixed(3)+")";
   GZ_FACE_LIST[faceCount++]=gf;
  }
  var faces=GZ_FACE_LIST;faces.length=faceCount;
@@ -6168,12 +7147,17 @@ function gzSpawnGodzilla(route){
  gzLoadAudio();gzAppearanceAudio();
  /* v6.59: dobaan -- he bursts out of Tokyo Bay in a
     water explosion, then lands and walks ashore. */
+ gz.emergeStart=performance.now();gz.emergeSplash=false;
+ gz.sink=2.22;
  gzFire.push({kind:"splash",x:gz.x,y:gz.y,
   z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,
-  life:0,max:3.6,seed:rnd(),strength:1});
+  life:0,max:3.2,seed:rnd(),strength:0.8,scale:0.6});
+ gzFire.push({kind:"ripple",x:gz.x,y:gz.y,
+  z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,
+  life:0,max:6.5,seed:rnd(),strength:1,scale:4.6});
  gz.shake=Math.max(gz.shake,0.85);
  gzPlayBuf(gzAudio.crashBuf,0.95,0.46,0.05);
- msg="ゴジラ出現。東京湾から上陸する";updateStatus();
+ msg="海面に、背鰭が見える…";updateStatus();
 }
 function gzTestSummon(){
  gzEnsureCtx();gzLoadAudio();
@@ -7523,7 +8507,7 @@ function cityGlow(x,y,rx,ry,stops){
 function drawCityEnv(w,h,env,order,onScr){
  /* darkness / twilight / cloud / fog grade */
  if(env.night>0.02){
-  ctx.fillStyle="rgba(10,16,42,"+(0.17*env.night).toFixed(3)+")";
+  ctx.fillStyle="rgba(6,9,28,"+(0.45*env.night).toFixed(3)+")";
   ctx.fillRect(0,0,w,h);
  }
  if(env.twilight>0.02&&env.daylight<0.85){
@@ -7550,7 +8534,7 @@ function drawCityEnv(w,h,env,order,onScr){
   w/2,h/2,Math.max(w,h)*0.78);
  vg.addColorStop(0,"rgba(4,6,14,0)");
  vg.addColorStop(1,"rgba(4,6,14,"+
-  (0.05+0.07*env.night).toFixed(3)+")");
+  (0.08+0.14*env.night).toFixed(3)+")");
  ctx.fillStyle=vg;ctx.fillRect(0,0,w,h);
  var night=env.night;
  if(night>0.04){
@@ -7770,12 +8754,13 @@ function drawCity(dt){
   return q[0]>-cullM&&q[0]<w+cullM&&q[1]>-cullM*1.6&&q[1]<h+cullM;
  }
  order.forEach(function(o){if(onScr(o[1],o[2]))drawTile(o[1],o[2]);});
+ drawSeaSurface(w,h);
  /* v5.99 (Shoma 15:06): one merged depth list. Buildings,
     trees, station detail, cars, train cars and kaiju all
     draw back-to-front, so a foreground building occludes
     Godzilla and he occludes what is behind him. */
  var actors=updateKaiju(dt);
- updateCars(dt);updateTrain(dt);
+ updateCars(dt);updateTrain(dt);updateShips(dt);
  gzDrawPrints();
  /* v6.14: plain data records, not a closure per building
     -- 1,400 closures a frame is garbage the phone then
@@ -7796,6 +8781,9 @@ function drawCity(dt){
   if(tc.x>-90)items.push({d:depthKey(tc.x,tc.y),
    type:"train",o:tc});
  });
+ ships.forEach(function(sh){
+  items.push({d:depthKey(sh.x,sh.y),type:"ship",o:sh});
+ });
  actors.forEach(function(k){
   items.push({d:depthKey(k.x,k.y),type:"kaiju",o:k});
  });
@@ -7813,6 +8801,7 @@ function drawCity(dt){
   }
   else if(it.type==="car")drawCar(it.o);
   else if(it.type==="train")drawTrainCar(it.o);
+  else if(it.type==="ship")drawShip(it.o);
   else if(it.type==="kaiju"){
    if(it.o.kind==="godzilla"){
     var _gt=tile(Math.floor(it.o.x),Math.floor(it.o.y));
@@ -7820,16 +8809,54 @@ function drawCity(dt){
      var _wp=proj(it.o.x,it.o.y,elevAt(it.o.x,it.o.y)+2);
      var _wt=performance.now()/1000;
      for(var _wi2=0;_wi2<3;_wi2++){
-      var _wr=TW()*(0.9+_wi2*0.55+0.12*Math.sin(_wt*2.4+_wi2*2));
-      ctx.strokeStyle="rgba(238,248,252,"+(0.42-_wi2*0.11).toFixed(3)+")";
-      ctx.lineWidth=Math.max(1.2,TW()*0.045);
-      ctx.beginPath();
-      ctx.ellipse(_wp[0],_wp[1],_wr,_wr*(viewMode==="top"?0.92:0.42),0,0,7);
-      ctx.stroke();
+      var _wr=TW()*(0.95+_wi2*0.62+0.14*Math.sin(_wt*2.4+_wi2*2));
+      ctx.lineCap="round";
+      for(var _ws=0;_ws<22;_ws++){
+       if(gzNoise(_ws*7.7+_wi2*101)<0.36)continue;
+       var _wa=_ws/22*6.283+_wt*0.12*(_wi2%2?1:-1);
+       var _wr2=_wr*(0.88+0.26*gzNoise(_ws*3.3+_wi2*57));
+       ctx.strokeStyle="rgba(232,246,250,"+
+        ((0.40-_wi2*0.11)*(0.5+0.5*gzNoise(_ws*5.1))).toFixed(3)+")";
+       ctx.lineWidth=Math.max(1,TW()*0.045);
+       ctx.beginPath();
+       ctx.moveTo(_wp[0]+Math.cos(_wa)*_wr2,
+        _wp[1]+Math.sin(_wa)*_wr2*(viewMode==="top"?0.92:0.42));
+       ctx.lineTo(_wp[0]+Math.cos(_wa+0.16)*_wr2,
+        _wp[1]+Math.sin(_wa+0.16)*_wr2*(viewMode==="top"?0.92:0.42));
+       ctx.stroke();
+      }
      }
     }
    }
    drawKaijuActor(it.o);
+   if(it.o.kind==="godzilla"&&(gz.sink||0)>0.03){
+    var _wl=proj(gz.x,gz.y,elevAt(gz.x,gz.y)+2);
+    var _envWl=cityEnv();
+    /* translucent water over the submerged legs */
+    gzSmokeBlob(_wl[0],_wl[1]+TW()*0.10,TW()*1.45,TW()*0.52,
+     731,0.20*Math.min(1,gz.sink*3)*(gz.sink>1?0.35:1),
+     _envWl.night>0.5?"26,70,110":"52,130,180",0.4);
+    gzSmokeBlob(_wl[0]-gz.hx*TW()*1.7,_wl[1]-gz.hy*TW()*0.8,
+     TW()*1.1,TW()*0.4,733,0.26*Math.min(1,gz.sink*3),
+     _envWl.night>0.5?"26,70,110":"52,130,180",0.4);
+    /* foam collar where the legs break the surface */
+    ctx.lineCap="round";
+    var _wt3=performance.now()/1000;
+    for(var _ci3=0;_ci3<26;_ci3++){
+     if(gzNoise(_ci3*6.1+Math.floor(_wt3*2)*17)<0.34)continue;
+     var _ca=_ci3/26*6.283+_wt3*0.25;
+     var _cr=TW()*(1.05+0.30*gzNoise(_ci3*3.7));
+     ctx.strokeStyle="rgba(235,247,250,"+
+      (0.5*Math.min(1,gz.sink*3)*(0.5+0.5*gzNoise(_ci3*5.3))).toFixed(3)+")";
+     ctx.lineWidth=Math.max(1,TW()*0.05);
+     ctx.beginPath();
+     ctx.moveTo(_wl[0]+Math.cos(_ca)*_cr,
+      _wl[1]+Math.sin(_ca)*_cr*(viewMode==="top"?0.92:0.42));
+     ctx.lineTo(_wl[0]+Math.cos(_ca+0.15)*_cr,
+      _wl[1]+Math.sin(_ca+0.15)*_cr*(viewMode==="top"?0.92:0.42));
+     ctx.stroke();
+    }
+   }
   }
  });
  gzDrawFire();gzDrawDebris();kaijuLabels(actors);
@@ -7982,7 +9009,7 @@ function keanuSheetLoad(){
  }
  if(window.HV_KEANU_ROOM_B64){use(window.HV_KEANU_ROOM_B64);return;}
  if(typeof fetch!=="function")return;
- fetch("hv-keanu-room-b64.js?v=660").then(function(r){
+ fetch("hv-keanu-room-b64.js?v=661").then(function(r){
   if(!r.ok)throw new Error(r.status);return r.text();
  }).then(function(t){
   (0,eval)(t);
@@ -8539,7 +9566,7 @@ canvas.addEventListener("wheel",function(e){
  cam.oy=cy-(cy-cam.oy)*nz/cam.zoom;
  cam.zoom=nz;
 },{passive:false});
-window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_heli:gzHeli,
+window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_heli:gzHeli,_gzFire:gzFire,_train:trainCars,_trainReset:trainReset,ships:function(){return ships;},spawnShips:function(){for(var i=0;i<4;i++)shipSpawn(true);},crashHeli:function(kind){gzHeliDamage(999,kind||"test",kind==="explode");},
  _cars:cars,_trainCars:trainCars,_scorch:gzScorch,_rubble:gzRubble,
  summonGodzilla:function(){summonKaiju("godzilla");},
  testSummonGodzilla:gzTestSummon,testBeam:gzTestBeam,

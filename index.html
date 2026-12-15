@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="6.60">
+<meta name="app-version" content="6.61">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -36,6 +36,7 @@
     #008080;
   -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none}
 #splash.boot.hide{opacity:0;pointer-events:none}
+#splash.boot.hide .boot-scene,#splash.boot.hide .boot-home-title{display:none!important}
 .boot-window{flex:0 1 auto;width:min(88vw,368px);max-width:100%;box-sizing:border-box;padding:3px;
   border:2px solid;border-color:#dfdfdf #000 #000 #dfdfdf;
   box-shadow:inset 2px 2px 0 #fff,inset -2px -2px 0 #808080,6px 6px 0 rgba(0,0,0,.38);
@@ -211,7 +212,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=660"></script>
+  <script src="app-bgm-tracks.js?v=661"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -235,14 +236,14 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false;
     var STAGES=[
-      {css:'app.css?v=660',w:195},{css:'ui.css?v=660',w:192},
-      {js:'app-core.js?v=660',w:33},{js:'app-diary.js?v=660',w:51},
-      {js:'app-settings.js?v=660',w:72},{js:'app-sync.js?v=660',w:17},
-      {js:'app-memo.js?v=660',w:37},{js:'app-update.js?v=660',w:4},
-      {js:'app-todo.js?v=660',w:99},{js:'app-home.js?v=660',w:8},
-      {js:'app-money.js?v=660',w:19},{js:'app-init.js?v=660',w:2},
-      {js:'app-bgm.js?v=660',w:57},
-      {js:'app-sc2000.js?v=660',w:30}
+      {css:'app.css?v=661',w:195},{css:'ui.css?v=661',w:192},
+      {js:'app-core.js?v=661',w:33},{js:'app-diary.js?v=661',w:51},
+      {js:'app-settings.js?v=661',w:72},{js:'app-sync.js?v=661',w:17},
+      {js:'app-memo.js?v=661',w:37},{js:'app-update.js?v=661',w:4},
+      {js:'app-todo.js?v=661',w:99},{js:'app-home.js?v=661',w:8},
+      {js:'app-money.js?v=661',w:19},{js:'app-init.js?v=661',w:2},
+      {js:'app-bgm.js?v=661',w:57},
+      {js:'app-sc2000.js?v=661',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     function render(){ if(fill) fill.style.width=pct+'%'; if(pctEl) pctEl.textContent=pct+'%';
@@ -508,7 +509,14 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
     }
     function hideSplash(){
       entered=true; loading=false;
-      if(sp){ sp.classList.remove('wait','home','loading'); sp.classList.add('hide');
+      /* v6.61 (Shoma 23:30 video): removing 'loading' here
+         dropped the splash back to its base styles for the
+         whole fade -- scene picture, Damplow title and all
+         -- so the start screen flashed for an instant as
+         loading finished. Keep the Loading state through
+         the fade and go straight to the main screen. */
+      if(sp){ sp.classList.remove('wait','home'); sp.classList.add('hide');
+        if(cancelBtn) cancelBtn.hidden=true;
         sp.setAttribute('aria-hidden','true');
         setTimeout(function(){ try{ sp.remove(); }catch(e){} },560); }
       if(window.HVWorld&&HVWorld.setActive) HVWorld.setActive(true);
