@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="6.19">
+<meta name="app-version" content="6.20">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -234,14 +234,14 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false;
     var STAGES=[
-      {css:'app.css?v=619',w:195},{css:'ui.css?v=619',w:192},
-      {js:'app-core.js?v=619',w:33},{js:'app-diary.js?v=619',w:51},
-      {js:'app-settings.js?v=619',w:72},{js:'app-sync.js?v=619',w:17},
-      {js:'app-memo.js?v=619',w:37},{js:'app-update.js?v=619',w:4},
-      {js:'app-todo.js?v=619',w:99},{js:'app-home.js?v=619',w:8},
-      {js:'app-money.js?v=619',w:19},{js:'app-init.js?v=619',w:2},
-      {js:'app-bgm.js?v=619',w:57},
-      {js:'app-sc2000.js?v=619',w:30}
+      {css:'app.css?v=620',w:195},{css:'ui.css?v=620',w:192},
+      {js:'app-core.js?v=620',w:33},{js:'app-diary.js?v=620',w:51},
+      {js:'app-settings.js?v=620',w:72},{js:'app-sync.js?v=620',w:17},
+      {js:'app-memo.js?v=620',w:37},{js:'app-update.js?v=620',w:4},
+      {js:'app-todo.js?v=620',w:99},{js:'app-home.js?v=620',w:8},
+      {js:'app-money.js?v=620',w:19},{js:'app-init.js?v=620',w:2},
+      {js:'app-bgm.js?v=620',w:57},
+      {js:'app-sc2000.js?v=620',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     function render(){ if(fill) fill.style.width=pct+'%'; if(pctEl) pctEl.textContent=pct+'%';
@@ -502,6 +502,35 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
         }
         var pr=window.__damplowBootAudioCtx.resume();
         if(pr&&pr.catch) pr.catch(function(){});
+        /* v6.20 (Shoma 19:31: pressed START but music did not
+           start): START is tapped BEFORE app-bgm.js exists, so
+           its tap listeners never see the gesture, and by the
+           time loading finishes iOS user activation has
+           expired -- play() on a brand-new media element is
+           refused (NotAllowedError) until the next tap. Unlock
+           the actual element BGM will use, here inside the
+           click: play a moment of silence on it now, hand it
+           to app-bgm (ensurePlayer) for the first track.
+           A silent buffer through the context likewise makes
+           the resume real instead of nominal. */
+        try{
+          var ctx=window.__damplowBootAudioCtx;
+          var buf=ctx.createBuffer(1,1,22050);
+          var src=ctx.createBufferSource(); src.buffer=buf;
+          var g=ctx.createGain(); g.gain.value=0;
+          src.connect(g); g.connect(ctx.destination); src.start(0);
+        }catch(e){}
+        if(!window.__damplowBootAudioEl){
+          var el=new Audio('data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==')
+          ;
+          el.volume=0; el.loop=true;
+          window.__damplowBootAudioEl=el;
+        }
+        var bel=window.__damplowBootAudioEl;
+        if(bel&&bel.paused){
+          var pp=bel.play();
+          if(pp&&pp.catch) pp.catch(function(){});
+        }
       }catch(e){}
     }
     /* v5.83 (Shoma 13:04): home-screen settings opens IN

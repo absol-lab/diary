@@ -227,7 +227,10 @@
   var bgmCtx = null, bgmEraInput = null;
   /* v5.71: true once a real tap (START / track pick / any
      pointerdown) has unlocked audio in this session. */
-  var audioUnlocked = false;
+  /* v6.20: START was tapped before this file existed; the boot
+     script unlocked a media element inside that click and
+     stashed it. That counts as the unlocking tap. */
+  var audioUnlocked = !!window.__damplowBootAudioEl;
   var fadeTimer = null, fadeGen = 0;
   var FADE_MS = 800; /* v5.68 (Shoma 2026-12-15 10:28): crossfade 2.5s -> 0.8s */
 
@@ -752,7 +755,20 @@
     p = players[id] = { audio: null, gain: null, routed: false, level: 0, promise: null };
     var track = trackOf(id);
     p.promise = (track.file ? loadRelayTrack(track) : loadDanube()).then(function (url) {
-      var a = new Audio(url);
+      /* v6.20 (Shoma 19:31: START pressed, music never
+         started): the first track reuses the element the
+         boot script played (silence) inside the START click.
+         iOS refuses play() on a never-played element once
+         user activation has expired during loading; an
+         element already played in the gesture may change
+         src and play again. Pause before capture so routing
+         still happens while paused, never raw (v5.71). */
+      var a = window.__damplowBootAudioEl || new Audio();
+      if (window.__damplowBootAudioEl) {
+        window.__damplowBootAudioEl = null;
+        try { a.pause(); } catch (e) {}
+      }
+      a.src = url;
       a.loop = true; a.volume = 0;
       /* Long tracks stream through the media element;
          preload="auto" invited iOS to buffer/decode far
