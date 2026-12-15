@@ -216,6 +216,9 @@
   var loadPromise = null, lastFailAt = 0, lastFailId = null;
   var players = {}; /* id -> {audio, gain, routed, level, promise} */
   var bgmCtx = null, bgmEraInput = null;
+  /* v5.71: true once a real tap (START / track pick / any
+     pointerdown) has unlocked audio in this session. */
+  var audioUnlocked = false;
   var fadeTimer = null, fadeGen = 0;
   var FADE_MS = 800; /* v5.68 (Shoma 2026-12-15 10:28): crossfade 2.5s -> 0.8s */
 
@@ -412,7 +415,9 @@
           if (bgmCtx.state !== "running") return;
           Object.keys(players).forEach(function (id) {
             var q = players[id];
-            if (q.audio && !q.audio.paused && routePlayer(q)) applyLevel(q);
+            if (!q.audio) return;
+            if (q.routed) applyLevel(q);
+            else reroutePlayer(q);
           });
         };
       } catch (e) { bgmCtx = null; bgmEraInput = null; return null; }
@@ -431,39 +436,69 @@
     ]);
   }
   function routePlayer(p) {
-    /* v5.15 era chain, applied only into a running context: routing
-       into a suspended iOS context plays silently (v5.18 lesson).
-       Until routed, the plain element volume is the audible path. */
-    if (!p || p.routed || !bgmCtx || bgmCtx.state !== "running") return false;
+    /* v5.71 (Shoma 2026-12-15 10:43: the muffle is not off,
+       but the highs still pierce -- v5.70 retry did not fix
+       it). Root rethink: the era lowpass itself is strong
+       (fc 3.6kHz, Q 0.3: about -10dB at 3.6kHz, -17dB at
+       7kHz, -21dB at 10kHz), so filtered sound cannot
+       pierce. What pierces is a RAW copy of the element
+       leaking alongside the filtered one. That happens when
+       createMediaElementSource captures an element that is
+       ALREADY playing (the reopen path: element starts raw
+       because routePlayer refused a suspended context, then
+       v5.70 routed it mid-play) -- on iOS the element's own
+       direct output is not reliably muted in that case, and
+       routePlayer had just set audio.volume = 1, so the raw
+       leak is at full volume over the filtered path. Picking
+       a track by tap sounded right because the context was
+       already running and capture happened before play().
+       Fix, at the path level: capture ALWAYS happens while
+       the element is paused, before any play(), and routing
+       no longer refuses a suspended context (a suspended
+       context is silent, never raw; it starts sounding,
+       filtered only, when a tap resumes it). An element
+       caught playing raw is paused, captured, then resumed
+       from the same position. No raw interim, ever. */
+    if (!p || !p.audio || p.routed) return !!(p && p.routed);
+    if (p.routeFailed || !bgmCtx || !bgmEraInput) return false;
+    if (!p.audio.paused) return false; /* never capture mid-play */
     try {
       p.gain = bgmCtx.createGain();
       p.gain.gain.value = p.level;
+      p.gain.connect(bgmEraInput);
       var node = bgmCtx.createMediaElementSource(p.audio);
       node.connect(p.gain);
-      p.gain.connect(bgmEraInput);
       p.audio.volume = 1;
       p.routed = true;
       return true;
-    } catch (e) { return false; }
+    } catch (e) {
+      /* One source per element, ever: a throw here means this
+         element can never be filtered. Mark it so retries do
+         not throw forever; playback falls back to raw rather
+         than silence. */
+      p.routeFailed = true;
+      if (p.gain) { try { p.gain.disconnect(); } catch (e2) {} p.gain = null; }
+      return false;
+    }
   }
-  /* v5.70 (Shoma 2026-12-15 10:32: Echoes sounded good, then
-     after reopening the app the highs turned harsh -- not just
-     Echoes). Root cause: on reopen the context is created
-     suspended (no gesture yet), routePlayer() refuses a
-     suspended context, and the element starts playing RAW.
-     The only re-route attempt was a single resumeCtx().then(),
-     but resumeCtx() races a 350ms timeout: on iOS resume often
-     takes longer, so that one attempt fired while still
-     suspended, failed, and nothing ever retried -- the track
-     stayed unfiltered (no lowpass) for the whole session.
-     Picking a track by tap sounded right because the context
-     was already running then. Fix: keep retrying until every
-     playing element is routed (plus the onstatechange hook in
-     ensureCtx), so raw playback can only be a brief interim. */
+  function reroutePlayer(p) {
+    /* Capture an element that is playing raw: pause first
+       (position is kept), capture, resume if it was audible. */
+    if (!p || !p.audio || p.routed || p.routeFailed) return !!(p && p.routed);
+    var wasPlaying = !p.audio.paused;
+    if (wasPlaying) p.audio.pause();
+    var ok = routePlayer(p);
+    applyLevel(p);
+    if (wasPlaying && p.level > 0.001 && canPlay()) {
+      var pr = p.audio.play();
+      if (pr && pr.catch) pr.catch(function () {});
+    }
+    return ok;
+  }
   var routeTimer = null;
   function ensureRouted(p) {
-    if (p && p.audio && !p.audio.paused && routePlayer(p)) { applyLevel(p); return; }
-    if (routeTimer) return;
+    if (p && p.audio && reroutePlayer(p)) return;
+    if (!bgmCtx || routeTimer) return;
     var tries = 0;
     routeTimer = setInterval(function () {
       tries++;
@@ -471,8 +506,8 @@
       var pending = false;
       Object.keys(players).forEach(function (id) {
         var q = players[id];
-        if (q.audio && !q.audio.paused && !q.routed) {
-          if (routePlayer(q)) applyLevel(q); else pending = true;
+        if (q.audio && !q.routed && !q.routeFailed) {
+          if (!reroutePlayer(q)) pending = true;
         }
       });
       if (!pending || tries > 240) { /* ~60s cap; next tap re-arms */
@@ -649,18 +684,27 @@
     loadPromise = ensurePlayer(id).then(function (p) {
       if (!canPlay()) { loadingId = null; sync(); return state(); }
       ensureCtx();
-      return resumeCtx().then(function () {
-        loadingId = null;
-        if (!canPlay()) { sync(); return state(); }
-        routePlayer(p);
-        var targets = {}; targets[id] = vol();
-        return p.audio.play().then(function () {
-          on = true;
-          ensureRouted(p); /* v5.70: never leave it playing raw */
-          fadeTo(targets, fadeMs);
-          sync();
-          return state();
-        });
+      loadingId = null;
+      /* v5.71: capture while paused, BEFORE play() -- always.
+         If no tap has unlocked audio yet and the context is
+         still suspended, do not play at all: playing into a
+         suspended context would advance the track silently,
+         and playing raw is the piercing-highs leak. The
+         element stays paused at its position; START / the
+         first tap plays it, filtered only. */
+      if (!p.audio.paused && !p.routed) reroutePlayer(p);
+      else routePlayer(p);
+      if (!audioUnlocked && bgmCtx && bgmCtx.state !== "running") {
+        sync();
+        return state();
+      }
+      var targets = {}; targets[id] = vol();
+      return p.audio.play().then(function () {
+        on = true;
+        ensureRouted(p);
+        fadeTo(targets, fadeMs);
+        sync();
+        return state();
       });
     }).catch(function (e) {
       loadingId = null;
@@ -678,6 +722,7 @@
     return loadPromise;
   }
   function selectTrack(id, forZone) {
+    audioUnlocked = true; /* a tap picked this track */
     id = migrateId(id);
     if (!validId(id)) return Promise.resolve(state());
     forZone = (forZone === "away" || forZone === "home") ? forZone : zone;
@@ -722,12 +767,13 @@
     if (!canPlay()) return Promise.resolve(state());
     var p = players[currentId()];
     if (p && p.audio && !p.audio.paused) {
-      /* already playing is not enough if routed into a suspended
-         context (silent): resume and route on every tap (v5.18). */
+      /* already playing is not enough: if it is playing raw
+         (unrouted), pause-capture-resume it (v5.71); if routed
+         into a suspended context, resume the context. */
       on = true; ensureCtx();
-      ensureRouted(p);
+      if (!p.routed) reroutePlayer(p);
       resumeCtx().then(function () {
-        if (routePlayer(p)) applyLevel(p);
+        if (p.routed) applyLevel(p);
         if (p.level === 0) fadeTo((function () { var t = {}; t[currentId()] = vol(); return t; })(), 600);
       });
       sync();
@@ -745,6 +791,7 @@
     });
   }
   function toggle() {
+    audioUnlocked = true;
     var p = players[currentId()];
     if (ducked()) {
       if (on) return stopBgm();
@@ -769,7 +816,8 @@
       loop: p && p.audio ? p.audio.loop : null,
       level: p ? +p.level.toFixed(3) : null,
       ctxState: bgmCtx ? bgmCtx.state : null,
-      routed: p ? p.routed : null, listOpen: listOpen, ducked: ducked() };
+      routed: p ? p.routed : null, routeFailed: p ? !!p.routeFailed : null,
+      audioUnlocked: audioUnlocked, listOpen: listOpen, ducked: ducked() };
   }
   sync();
   window.HVBGM = { toggle: toggle, getState: state, btn: btn,
@@ -841,9 +889,14 @@
       ensurePlayer(zone === "home" ? awayId : homeId).catch(function () {});
     }, { timeout: 10000 });
   function gestureStart(e) {
+      /* v5.71: any real tap unlocks audio and resumes the
+         context inside the gesture, even if BGM is ducked or
+         stopped right now -- later starts then never need a
+         raw interim. */
+      audioUnlocked = true;
+      ensureCtx(); /* synchronous, inside the gesture */
       if (!on || !canPlay()) return;
       if (e && e.target && panel.contains(e.target)) return;
-      ensureCtx(); /* synchronous, inside the gesture */
       /* v5.60: if the element already exists, play() it right
          here inside the gesture -- going through the async
          load/resume chain first can lose iOS user activation,
@@ -853,13 +906,13 @@
         routePlayer(p);
         var pr = p.audio.play();
         if (pr && pr.then) pr.then(function () {
-          ensureRouted(p); /* v5.70 */
+          ensureRouted(p);
           var t = {}; t[currentId()] = vol();
           fadeTo(t, 600); sync();
         }).catch(function () { startBgm(true); });
         ensureRouted(p);
         resumeCtx().then(function () {
-          if (routePlayer(p)) applyLevel(p);
+          if (p.routed) applyLevel(p);
         });
         return;
       }
