@@ -3361,7 +3361,7 @@ function gzLeanDrop(lean,z){
  if(!lean||lean>=0)return 0;
  var q=Math.max(0,Math.min(1,(z-0.80)/1.05));
  var deep=Math.max(0,-lean-0.5);
- return (0.17*(-lean)+0.10*Math.pow(deep,1.5))
+ return (0.20*(-lean)+0.13*Math.pow(deep,1.5)) /* v6.54 photo: head below shoulders */
   *q*q*(3-2*q);
 }
 /* v6.38 (Shoma 2026-12-15 21:03-21:04): a complete
@@ -3549,11 +3549,11 @@ function gzHeadPose(){
    /* v6.17 (Shoma 19:18): hunch deeper still, but the
       face itself stays pointing forward at the target
       (angle settles level instead of dropping -0.24) */
-   lean=1.55-3.05*snap
+   lean=1.55-3.05*snap /* v6.54: torso as v6.53, head drop deeper */
     -0.10*smooth01(Math.min(1,
       (ph-GZ_BEAM.fire)/(GZ_BEAM.hit-GZ_BEAM.fire)));
-   angle=0.72-0.67*snap; /* settles at 0.05: face forward */
-   lift=0.19-0.24*snap;
+   angle=0.72-0.84*snap; /* v6.54 settles -0.12: neck bent, face forward */
+   lift=0.19-0.35*snap; /* v6.54 head below shoulders */
    breath=0.75*(1-0.75*snap);
    /* v6.24 (Shoma 19:46): at the firing instant he
       throws both arms DOWN with everything he has --
@@ -3568,7 +3568,7 @@ function gzHeadPose(){
       *Math.cos((st3-0.26)*18);
   }else{
    var k4=smooth01((ph-GZ_BEAM.tail)/(GZ_BEAM.dur-GZ_BEAM.tail));
-   angle=0.05*(1-k4);lift=-0.05*(1-k4);
+   angle=-0.12*(1-k4);lift=-0.16*(1-k4);
    lean=-1.60*(1-k4);
    breath=0.1875*(1-k4);
    slam=1-k4; /* arms come back up to the thrust */
@@ -3657,9 +3657,9 @@ function gzJawDrop(){
  else if(ph<GZ_BEAM.hold)
   beamJaw=0.26+0.26*smooth01((ph-GZ_BEAM.fin)/(GZ_BEAM.hold-GZ_BEAM.fin));
  else if(ph<GZ_BEAM.fire)
-  beamJaw=0.52+0.04*smooth01((ph-GZ_BEAM.hold)/(GZ_BEAM.fire-GZ_BEAM.hold));
- else if(ph<=GZ_BEAM.tail)beamJaw=0.56;
- else beamJaw=0.26+0.30*(1-smooth01((ph-GZ_BEAM.tail)/(GZ_BEAM.dur-GZ_BEAM.tail)));
+  beamJaw=0.52+0.26*smooth01((ph-GZ_BEAM.hold)/(GZ_BEAM.fire-GZ_BEAM.hold)); /* v6.54 photo: jaw wide */
+ else if(ph<=GZ_BEAM.tail)beamJaw=0.78;
+ else beamJaw=0.26+0.52*(1-smooth01((ph-GZ_BEAM.tail)/(GZ_BEAM.dur-GZ_BEAM.tail)));
  return Math.max(beamJaw,roarJaw);
 }
 /* v6.25: one beam-start path for the automatic act and
@@ -4323,10 +4323,10 @@ function gzDrawBeam(){
  var tip=[mouth[0]+(hit[0]-mouth[0])*reach,
           mouth[1]+(hit[1]-mouth[1])*reach];
  ctx.lineCap="round";
- var layers=[[0.27,"rgba(40,110,255,",0.30,1],
-             [0.155,"rgba(90,180,255,",0.55,0.75],
-             [0.082,"rgba(190,235,255,",0.9,0.45],
-             [0.038,"rgba(255,255,255,",1,0.25]];
+ var layers=[[0.42,"rgba(40,110,255,",0.30,1], /* v6.54 photo: thick from whole mouth */
+             [0.25,"rgba(90,180,255,",0.55,0.75],
+             [0.135,"rgba(190,235,255,",0.9,0.45],
+             [0.068,"rgba(255,255,255,",1,0.25]];
  var bdx=hit[0]-mouth[0],bdy=hit[1]-mouth[1],
      blen=Math.hypot(bdx,bdy)||1,
      bpx=-bdy/blen,bpy=bdx/blen;
@@ -4358,7 +4358,7 @@ function gzDrawBeam(){
    var front=grow>=1?1:Math.min(1,(reach-t)/0.16+0.18);
    /* born hair-thin inside the mouth, swelling to full
       width only clear of the head */
-   var root=0.10+0.90*smooth01((arc-TW()*0.03)/(TW()*0.95));
+   var root=0.58+0.42*smooth01((arc-TW()*0.03)/(TW()*0.55)); /* v6.54 thick at mouth */
    /* the travelling tail end tapers like the head did */
    if(tail>0)root*=0.25+0.75*smooth01((u-tail)/0.10);
    var bulge=1+L[3]*(0.34*Math.sin(u*23-ph*23)
@@ -4436,7 +4436,7 @@ function gzDrawMouthGlow(){
  }else if(ph>=GZ_BEAM.fire&&ph<=GZ_BEAM.end){
   var fade=Math.min(1,(ph-GZ_BEAM.fire)/0.06)*
    Math.max(0,Math.min(1,(GZ_BEAM.end-ph)/0.22));
-  core(TW()*0.05,TW()*0.033,0.95*fade,ph*67);
+  core(TW()*0.085,TW()*0.058,0.95*fade,ph*67); /* v6.54 mouth-filling core */
  }
 }
 function gzUpdate(dt){
