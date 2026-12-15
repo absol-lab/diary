@@ -1127,10 +1127,17 @@ function drawBuilding(x,y,a){
     broken beams heaped where the house stood, spread
     further along the throw for snapped/launched tops */
  var s=hit.seed;
- var tpush=gzTailPushAt(x,y); /* v6.66: the tail shoves
-    the mound aside -- a gap opens around the tail */
- var mound=proj(x+0.5+hit.dx*0.18*e+(tpush?tpush[0]:0),
-  y+0.5+hit.dy*0.18*e+(tpush?tpush[1]:0),bz+2);
+ /* v6.67 (Shoma 07:04-07:05): the v6.66 draw-time
+    displacement made rubble and houses follow the
+    tail, undulating unnaturally. Rubble is state,
+    not a draw offset: what the tail pushes is
+    flattened in the update sweep and stays where
+    it fell. Nothing here moves with the tail.
+    Tiles the body/tail flattened (hit.flat) keep
+    no mound at all -- flat scorched ground. */
+ if(hit.flat)return;
+ var mound=proj(x+0.5+hit.dx*0.18*e,
+  y+0.5+hit.dy*0.18*e,bz+2);
  gzSmokeBlob(mound[0],mound[1],TW()*(crush?0.52:0.40),
   TW()*(viewMode==="top"?0.46:0.26)*(crush?1.15:1),
   s%997,0.55+0.35*e,"96,84,70",0);
@@ -1142,10 +1149,8 @@ function drawBuilding(x,y,a){
  for(var i=0;i<slabs;i++){
   var along=gzHash01((s%100000)+i*41)*spread*e;
   var side=(gzHash01((s%100000)+i*43)-0.5)*0.55*e;
-  var ox=((s>>(i*3))%9-4)*0.07+hit.dx*along-hit.dy*side
-   +(tpush?tpush[0]*(0.8+0.4*gzHash01(s+i*23)):0),
-      oy=((s>>(i*3+1))%9-4)*0.07+hit.dy*along+hit.dx*side
-   +(tpush?tpush[1]*(0.8+0.4*gzHash01(s+i*29)):0);
+  var ox=((s>>(i*3))%9-4)*0.07+hit.dx*along-hit.dy*side,
+      oy=((s>>(i*3+1))%9-4)*0.07+hit.dy*along+hit.dx*side;
   boxRot(x+0.5+ox,y+0.5+oy,
    (crush?0.34:0.55)-((s>>i)%3)*0.09,crush?0.30:0.42,
    ((s>>(i*2))%110)-55,
@@ -1156,8 +1161,8 @@ function drawBuilding(x,y,a){
   ctx.strokeStyle="rgba(48,34,22,.9)";ctx.lineCap="round";
   var beams=Math.min(8,3+level);
   for(var j=0;j<beams;j++){
-   var bx=x+0.22+((s>>(j*4))%55)/100+hit.dx*0.25*e+(tpush?tpush[0]:0);
-   var by=y+0.22+((s>>(j*4+2))%55)/100+hit.dy*0.25*e+(tpush?tpush[1]:0);
+   var bx=x+0.22+((s>>(j*4))%55)/100+hit.dx*0.25*e;
+   var by=y+0.22+((s>>(j*4+2))%55)/100+hit.dy*0.25*e;
    var p1=proj(bx,by,bz+4);
    var p2=proj(bx+(((s>>(j*3))%40)-20)/55,
                by+(((s>>(j*3+1))%40)-20)/55,
@@ -1811,50 +1816,24 @@ function gzCrushAt(x,y,radius){
   gzPlayBuf(gzAudio.crashBuf,0.95*gzScreenVol(x,y),0.82+rnd()*0.14);
  }
 }
-/* v6.66 (Shoma 06:37-06:38): the tail was buried in
-   rubble and hard to see. Not a draw-order trick --
-   the tail pushes the rubble aside as it drags
-   through, opening a gap around itself: mounds,
-   slabs and beams near the tail corridor are
-   displaced away from the tail axis and heap up at
-   its edges, and the update sweep shoves corridor
-   rubble sideways into the neighbouring tiles and
-   launches what is left of houses out of the way.
-   Nothing heaps over the tail. */
-function gzTailPushAt(x,y){
- if(typeof gz==="undefined"||gz.mode==="absent"||
-    gz.mode==="omen"||gz.mode==="dead")return null;
- var px=x+0.5,py=y+0.5;
- var prevx=gz.x,prevy=gz.y,best=null,bestD=4.2;
- for(var td=1.4;td<=7.2;td+=1.45){
-  var swayT=Math.sin((gz.phase||0)-td*0.85)*0.55*
-   Math.min(1,gz.swayAmp||0)
-   +Math.sin((gz.swimT||0)*2.6-clamp01((0.45+td/2)/3.9)*5.4)*
-    (0.04+0.36*Math.pow(clamp01((0.45+td/2)/3.9),1.25))*2*
-    (gz.swimAmt||0)
-   +(gz.tailSweep||0)*0.35*Math.min(1,td/4);
-  var tx=gz.x-gz.hx*td-gz.hy*swayT;
-  var ty=gz.y-gz.hy*td+gz.hx*swayT;
-  var vx=tx-prevx,vy=ty-prevy;
-  var vv=vx*vx+vy*vy||1;
-  var u=Math.max(0,Math.min(1,((px-prevx)*vx+(py-prevy)*vy)/vv));
-  var qx=prevx+vx*u,qy=prevy+vy*u;
-  var dx=px-qx,dy=py-qy,d2=dx*dx+dy*dy;
-  if(d2<bestD){bestD=d2;best=[dx,dy,vx,vy];}
-  prevx=tx;prevy=ty;
- }
- if(!best||bestD>=4.2)return null; /* beyond ~2.05 tiles */
- var d=Math.sqrt(bestD);
- var ax,ay;
- if(d>0.08){ax=best[0]/d;ay=best[1]/d;}
- else{var vl=Math.hypot(best[2],best[3])||1;
-  ax=-best[3]/vl;ay=best[2]/vl;}
- var push=(2.05-d)*0.92;
- return [ax*push,ay*push];
+/* v6.67 (Shoma 07:04-07:05): where he walks and
+   around the tail, no rubble remains -- everything
+   is shoved aside and flattened. This is state:
+   the tile's rubble is deleted, its collapsed house
+   keeps no mound (hit.flat), and the ground stays
+   flat scorched earth after he passes. */
+function gzFlattenTile(x,y){
+ var key=x+","+y;
+ if(gzRubble[key])delete gzRubble[key];
+ var sc=gzScorch[key];
+ if(sc){sc.s=Math.max(sc.s,0.85);sc.age=0;}
+ else gzScorch[key]={s:0.85,age:0,
+  seed:x*73856093^y*19349663};
+ var hit=gzHit[key];
+ if(hit)hit.flat=true;
 }
 function drawRubbleGround(x,y,e){
  var r=gzRubble[x+","+y];
- var push=gzTailPushAt(x,y); /* shoved aside by the tail */
  if(!r||r.s<0.08)return;
  var seed=r.seed;
  var cols=["#7d7a72","#655c4e","#94876f","#57504a","#8a6a52"];
@@ -1862,8 +1841,7 @@ function drawRubbleGround(x,y,e){
  for(var i=0;i<n;i++){
   var u=0.12+gzHash01(seed+i*3)*0.76;
   var v=0.12+gzHash01(seed+i*3+1)*0.76;
-  boxRot(x+u+(push?push[0]*(0.75+0.45*gzHash01(seed+i*17)):0),
-   y+v+(push?push[1]*(0.75+0.45*gzHash01(seed+i*19)):0),
+  boxRot(x+u,y+v,
    0.16+gzHash01(seed+i*5)*0.30,
    0.13+gzHash01(seed+i*7)*0.22,
    gzHash01(seed+i*11)*180-90,
@@ -1874,8 +1852,8 @@ function drawRubbleGround(x,y,e){
  ctx.strokeStyle="rgba(52,38,26,"+(0.55+0.4*r.s).toFixed(3)+")";
  ctx.lineCap="round";
  for(var j=0;j<3;j++){
-  var bx=x+0.25+gzHash01(seed+j+50)*0.5+(push?push[0]:0);
-  var by=y+0.25+gzHash01(seed+j+60)*0.5+(push?push[1]:0);
+  var bx=x+0.25+gzHash01(seed+j+50)*0.5;
+  var by=y+0.25+gzHash01(seed+j+60)*0.5;
   var p1=proj(bx,by,e+3),p2=proj(bx+(gzHash01(seed+j+70)-0.5)*0.55,
    by+(gzHash01(seed+j+80)-0.5)*0.55,e+10+gzHash01(seed+j+90)*14*r.s);
   ctx.lineWidth=Math.max(1,TW()*0.035);
@@ -3269,6 +3247,7 @@ var GZ_BREATH_B64="SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYyLjEyLjEwMgAAAAAAAAAAAAAA/
 var gzAudio={ctx:null,roar:null,theme:null,roarGain:null,themeGain:null,
  stepBuf:null,crashBuf:null,beamBuf:null,breathBuf:null,
  finBuf:null,inhaleBuf:null,gachanBuf:null,beamClipBuf:null,
+ broadcastBuf:null,broadcastB64:null,
  explosionBuf:null,
  stepB64:null,crashB64:null,beamB64:null,breathB64:GZ_BREATH_B64,
  finB64:null,inhaleB64:null,gachanB64:null,beamClipB64:null,
@@ -3414,6 +3393,16 @@ function gzLoadAudio(){
   function(){
    return get("damplow-godzilla-explosion.json","damplow.gzExplosionB64")
     .then(function(b64){gzAudio.explosionB64=b64;});
+  },
+  /* v6.67 (Shoma 07:04): the emergency broadcast voice
+     still never sounded through speechSynthesis on
+     his iPhone. A pre-rendered voice file now plays
+     through the same WebAudio path as the other
+     clips, the moment the broadcast window opens;
+     speechSynthesis remains only as fallback. */
+  function(){
+   return get("damplow-godzilla-broadcast.json","damplow.gzBroadcastB64")
+    .then(function(b64){gzAudio.broadcastB64=b64;});
   }];
  seq.reduce(function(chain,fn){
   return chain.then(function(){return fn().catch(function(){});});
@@ -3432,7 +3421,8 @@ function gzLoadAudio(){
 }
 function gzDecodeBufs(){
  if(!gzAudio.ctx||gzAudio.ctx.state!=="running"||gzAudio.decoding)return;
- var pr=[["beamClipB64","beamClipBuf"],
+ var pr=[["broadcastB64","broadcastBuf"],
+         ["beamClipB64","beamClipBuf"],
          ["gachanB64","gachanBuf"],["inhaleB64","inhaleBuf"],
          ["finB64","finBuf"],["breathB64","breathBuf"],
          ["explosionB64","explosionBuf"],["stepB64","stepBuf"],
@@ -3694,6 +3684,13 @@ function gzSmash(){
  kaijuBodyBump(gz,3.2);
  vehicleCrush(gz.x,gz.y,2.2,"godzilla");
  gzCrushAt(gz.x,gz.y,2.3);
+ /* v6.67 (Shoma 07:04): where he walks no rubble
+    remains -- the path behind him is flattened
+    scorched ground, not mounds. */
+ for(var _fy2=Math.floor(gz.y)-2;_fy2<=Math.floor(gz.y)+2;_fy2++)
+  for(var _fx2=Math.floor(gz.x)-2;_fx2<=Math.floor(gz.x)+2;_fx2++)
+   if(Math.hypot(_fx2+0.5-gz.x,_fy2+0.5-gz.y)<=2.3)
+    gzFlattenTile(_fx2,_fy2);
  var cx=Math.round(gz.x),cy=Math.round(gz.y);
  for(var y=cy-3;y<=cy+3;y++)for(var x=cx-3;x<=cx+3;x++){
   var a=tile(x,y);if(!a||!a.b)continue;
@@ -4882,20 +4879,33 @@ function gzActUpdate(dt){
      it pops, pitch climbing toward the head, so the
      steps are audible as well as visible. */
   var rowsOut=0;
-  while(rowsOut<16&&ph>=GZ_FIN_TIMES[rowsOut])rowsOut++;
+  /* v6.67 (Shoma 07:04): pop and sound were out of
+     sync. The clip's transient is at its head, but
+     audio output latency puts it behind the visual
+     pop, so the row sound is triggered a touch
+     early to land on the pop instant. */
+  while(rowsOut<16&&ph+0.09>=GZ_FIN_TIMES[rowsOut])rowsOut++;
   if(ph<GZ_BEAM.hold&&(gz.finRowSounded||0)<rowsOut){
    gz.finRowSounded=rowsOut;
    /* v6.40: each row lands with the scrape clipped
       from Shoma's video, louder and a touch higher as
       the rows climb toward the head; the old quiet
       clank stays only as fallback. */
+   /* v6.67 (Shoma 07:04): the pop sound had gone
+      light. Causes: playback rate pitched up to
+      1.13, low early volume, and the era chain's
+      highpass (90-160Hz) cutting the low thump.
+      Now: rate below 1 (dull, heavy, raw), full
+      volume, and direct output bypassing the era
+      chain -- the clipped sample as-is. */
    if(gzAudio.finBuf)
     gzPlayBuf(gzAudio.finBuf,
-     (0.55+0.45*rowsOut/16)*gzScreenVol(gz.x,gz.y),
-     0.94+rowsOut*0.012);
+     (0.85+0.15*rowsOut/16)*gzScreenVol(gz.x,gz.y),
+     0.80+rowsOut*0.008,0,{direct:true,priority:true});
    else
     gzPlayBuf(gzAudio.crashBuf,
-     0.28*gzScreenVol(gz.x,gz.y),1.7+rowsOut*0.07);
+     0.4*gzScreenVol(gz.x,gz.y),0.9+rowsOut*0.03,0,
+     {direct:true});
   }
   if(ph>=GZ_BEAM.fin&&!gz.breathSounded){
    gz.breathSounded=true;
@@ -5054,7 +5064,8 @@ function gzActUpdate(dt){
    gzAtkHit(cp[0],cp[1],2.5,cdx,cdy,
     {source:"claw",power:0.88,throwVeh:true,shake:0.85,rate:1.15});
    if(gzAudio.finBuf)
-    gzPlayBuf(gzAudio.finBuf,0.8*gzScreenVol(cp[0],cp[1]),1.35);
+    gzPlayBuf(gzAudio.finBuf,0.95*gzScreenVol(cp[0],cp[1]),0.88,0,
+     {direct:true,priority:true});
    kaijuMeleeHit(gz,6.8,13);
   }
  }else if(gz.act==="ram"){
@@ -6266,7 +6277,7 @@ function gzUpdate(dt){
      var sdx=-gz.hy*swing-gz.hx*0.35;
      var sdy=gz.hx*swing-gz.hy*0.35;
      if(thit&&thit.t>0.55&&!thit.tailCleared){
-      thit.tailCleared=true;
+      thit.tailCleared=true;thit.flat=true;
       thit.t=0;thit.style="launch";thit.dur=1.45;
       thit.dx=sdx;thit.dy=sdy;thit.power=1;
       thit.source="tail";
@@ -6276,20 +6287,23 @@ function gzUpdate(dt){
       if(gzAddHit(Math.floor(txx),Math.floor(tyy),ta,
           sdx,sdy,{source:"tail",power:1,crush:false})){
        var nh=gzHit[tk];
-       if(nh){nh.style="launch";nh.dur=1.45;}
+       if(nh){nh.style="launch";nh.dur=1.45;nh.flat=true;}
        gzSpawnDebris(txx,tyy,14,2.4,1.0);
        if(typeof gl3!=="undefined")gl3.dirty=true;
       }
      }
     }
+    /* v6.67: the corridor is flattened outright --
+       rubble deleted, ground scorched flat, across
+       the tail's width. Nothing heaps at the edges
+       and nothing follows the tail. */
+    for(var _lat=-1;_lat<=1;_lat++){
+     var _fx=Math.floor(txx-gz.hy*_lat*1.15),
+         _fy=Math.floor(tyy+gz.hx*_lat*1.15);
+     if(gzRubble[_fx+","+_fy]||gzHit[_fx+","+_fy])
+      gzFlattenTile(_fx,_fy);
+    }
     if(rub&&rub.s>0.12){
-     /* shoved sideways out of the corridor, heaping
-        at the tail's edges (v6.66) */
-     var _swing2=Math.cos(gz.phase-td*0.85)>=0?1:-1;
-     gzTrampleAdd(txx-gz.hy*_swing2*1.7,
-                  tyy+gz.hx*_swing2*1.7,0.9,rub.s*0.8);
-     rub.s*=0.10;
-     if(rub.s<0.05)delete gzRubble[tk];
      gzSpawnDebris(txx,tyy,7,1.6,0.55);
      if(typeof gl3!=="undefined")gl3.dirty=true;
     }
@@ -7005,11 +7019,17 @@ function gzDrawBody(beamFn){
  function spineYAt(x){
   if(x>=-0.35)return 0;
   var fi2=Math.min(11,(-0.35-x)/0.29),tt2=fi2/11;
-   return Math.sin(ph*0.9-fi2*0.62)*0.040*fi2*gz.swayAmp
+  /* v6.67 (Shoma 07:04): the tail tip looked wrong --
+     sway amplitude grew linearly to the tip, so the
+     last stretch whipped and flattened like a paddle.
+     Amplitude now tapers over the last quarter, so
+     the tip follows the tail instead of lashing. */
+  var taper=fi2<=8?1:1-(fi2-8)/3*0.5;
+   return (Math.sin(ph*0.9-fi2*0.62)*0.040*fi2*gz.swayAmp
    +Math.sin((gz.idleT||0)*0.45-fi2*0.55)*0.008*fi2*(1-(gz.fall||0))
-   +gz.tailSweep*tt2*tt2*1.35
    +Math.sin(gz.actPhase*1.15-fi2*0.68)*0.034*fi2*chargeEnv
-   +roarE*Math.sin(gz.roarT*3.4-fi2*0.55)*0.05*fi2;
+   +roarE*Math.sin(gz.roarT*3.4-fi2*0.55)*0.05*fi2)*taper
+   +gz.tailSweep*tt2*tt2*1.35;
  }
  /* v6.36: rest centreline of the new body's tail
     (measured from the GLB), so the live spine replaces
@@ -7045,8 +7065,8 @@ function gzDrawBody(beamFn){
     near-perpendicular, not dead perpendicular, and
     not overdone: 25 degrees at the very tip, fading
     out where the tail levels off. */
- var TAIL_FIN_TILT=[[-1.9,0],[-2.4,0.05],[-2.8,0.14],
-  [-3.1,0.26],[-3.35,0.38],[-3.51,0.44]]; /* max 25deg at tip */
+ var TAIL_FIN_TILT=[[-1.9,0],[-2.4,0.03],[-2.8,0.08],
+  [-3.1,0.14],[-3.35,0.20],[-3.51,0.24]]; /* v6.67: gentler at the tip */
  function finStartAt(x){
   /* v6.23: 13 discrete rows, tail first -- the same
      rows the plates themselves use (see gzMeshMeta). */
@@ -7110,7 +7130,10 @@ function gzDrawBody(beamFn){
     0.009*Math.sin(ph2*27+start*11.1));
   var tz=trem*early*(0.011*Math.sin(ph2*23+start*5.7)+
     0.006*Math.sin(ph2*31+start*9.4));
-  return [lift*(0.055+0.075*early),ty,tz];
+  /* v6.67: lift tapers at the very tip so it does
+     not curl up away from the tail */
+  var tipTaper=x<-2.9?Math.max(0.35,1-(-2.9-x)*0.9):1;
+  return [lift*(0.055+0.075*early)*tipTaper,ty*tipTaper,tz*tipTaper];
  }
  var finStateCache={};
  function finStateForStart(start){
@@ -7655,9 +7678,18 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
         plates; emission is back up on the plate,
         while the aura around them stays tight. */
      var hh=bm.finHgtF[fi];
-     var k2=Math.min(1,lit*(0.88+0.50*Math.pow(hh,0.9)));
-     var hot=Math.pow(hh,1.05);
-     var tr=18+(252-18)*hot,tg=132+(254-132)*hot,
+     /* v6.67 (Shoma 06:54-06:55): the core was pale
+        and did not read as glowing. Checking the
+        film frame, the real core is BLUE, not white
+        -- so the centre of each plate (mid-height
+        band) is a bright, saturated blue core strong
+        enough to read as lit, deepening toward root
+        and tip, with the blue bleed around it.
+        Range stays on the plates; the body does not
+        blow out. */
+     var core=Math.exp(-Math.pow((hh-0.55)/0.36,2));
+     var k2=Math.min(1,lit*(0.94+0.45*core));
+     var tr=16+(150-16)*core,tg=120+(228-120)*core,
          tb=255;
      fill="rgb("+Math.round(_bodyLit.rgb[fi*3]+(tr-_bodyLit.rgb[fi*3])*k2)+","
       +Math.round(_bodyLit.rgb[fi*3+1]+(tg-_bodyLit.rgb[fi*3+1])*k2)+","
@@ -7963,18 +7995,20 @@ z+=(0.13*roarE+0.02*leanE+0.04*inh-0.12*slamE-0.05*braceE
      gzSoftGlow(ctx,gp[0],gp[1],TW()*0.36,TW()*0.29,
       "70,175,255",0.42*g[3]);
      gzSoftGlow(ctx,gp[0],gp[1],TW()*0.20,TW()*0.16,
-      "190,235,255",0.55*g[3]);
-     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.10,TW()*0.085,
-      "255,255,255",0.75*g[3]);
+      "150,220,255",0.50*g[3]);
+     /* v6.67: bright blue core, tight and strong */
+     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.11,TW()*0.09,
+      "170,232,255",0.95*g[3]);
      return;
     }
     var gr=TW()*(0.42+g[4]*0.45);
     gzSoftGlow(ctx,gp[0],gp[1],gr,gr*0.82,
      "70,175,255",0.34*g[3]);
     gzSoftGlow(ctx,gp[0],gp[1],gr*0.52,gr*0.43,
-     "190,235,255",0.48*g[3]);
-    gzSoftGlow(ctx,gp[0],gp[1],gr*0.27,gr*0.23,
-     "255,255,255",0.70*g[3]);
+     "150,220,255",0.44*g[3]);
+    /* v6.67: bright blue core, tight and strong */
+    gzSoftGlow(ctx,gp[0],gp[1],gr*0.28,gr*0.24,
+     "170,232,255",0.95*g[3]);
    });
    ctx.restore();
   }
@@ -11712,11 +11746,25 @@ function gzEmergencyBroadcast(){
   "繰り返します。ゴジラが東京湾から上陸しています。",
   "海岸や河川には近づかないでください。"];
  gzBroadcast.voiceLines=voiceLines;
- /* always attempt: after any earlier tap iOS often
-    allows it; if it refuses, onerror holds the lines
-    and the next tap speaks them inside the gesture */
- gzBroadcast.voicePending=!gzBroadcast.voicePrimed;
- gzBroadcastSpeak(voiceLines);
+ /* v6.67: play the pre-rendered voice file through
+    WebAudio the moment the window opens -- this is
+    the route that actually sounds on his iPhone.
+    Only if the file has not loaded yet fall back to
+    speechSynthesis (attempt always; if iOS refuses,
+    onerror holds the lines for the next tap). */
+ gzBroadcastAudioSession(true);
+ gzEnsureCtx();gzLoadAudio();
+ if(gzAudio.broadcastBuf){
+  gzBroadcast.voicePending=false;
+  var _bv=gzPlayBuf(gzAudio.broadcastBuf,1,1,0,
+   {direct:true,priority:true});
+  if(_bv&&_bv.src)_bv.src.onended=function(){
+   gzBroadcastAudioSession(false);};
+  else gzBroadcastAudioSession(false);
+ }else{
+  gzBroadcast.voicePending=!gzBroadcast.voicePrimed;
+  gzBroadcastSpeak(voiceLines);
+ }
 }
 function gzBroadcastEnd(){
  gzBroadcast.voicePending=false;gzBroadcast.voiceLines=null;
