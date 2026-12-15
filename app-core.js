@@ -305,3 +305,105 @@ function philaboBoot(){
     .catch(()=>{ const l=$('studyLoading'); if(l) l.textContent='Philabo の読み込みに失敗した。通信を確認して開き直して。'; philaboBooted=false; });
 }
 
+
+/* ===== v5.74: every window drags by its blue title bar =====
+   Shoma 2026-12-15: expanding a window pushed its close button
+   off-screen and it could not be closed; drag the blue part to
+   move it, for every window of this kind. One delegated handler
+   covers all of them (world win95 windows, Video Player, music
+   list, and the title-bar-less slider / info panels by their
+   empty area) instead of each window keeping its own drag code
+   with its own clamp. The clamp is the point: the whole title
+   bar, close button included, always stays inside the screen,
+   including right after maximize widens the window. Capture
+   phase + stopPropagation keeps the older per-window drag
+   handlers (hv-world-src, app-sc2000) from also running. */
+(function () {
+  var BAR_SEL = '.win95-titlebar, .hv-vp-titlebar';
+  var drag = null;
+  var st = document.createElement('style');
+  st.textContent =
+    '.win95-titlebar,.hv-vp-titlebar,#hvBgmPanel>div:first-child{' +
+    'touch-action:none;cursor:grab}' +
+    '#hvSliderBox,#hvPanelInfo{cursor:grab}';
+  document.head.appendChild(st);
+  function barOf(e) {
+    var t = e.target;
+    if (!t || !t.closest) return null;
+    if (t.closest('button,input,select,textarea,a,label')) return null;
+    var bar = t.closest(BAR_SEL);
+    if (bar) return { bar: bar, win: bar.parentElement };
+    var bgm = document.getElementById('hvBgmPanel');
+    if (bgm && bgm.firstElementChild && bgm.firstElementChild.contains(t))
+      return { bar: bgm.firstElementChild, win: bgm };
+    var panel = t.closest('#hvSliderBox, #hvPanelInfo');
+    if (panel) return { bar: panel, win: panel };
+    return null;
+  }
+  /* Place win so its title bar (close button included) is fully
+     on screen. x/y are viewport coords of the window's top-left. */
+  function place(win, x, y) {
+    var r = win.getBoundingClientRect();
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var barH = 28;
+    var barEl = win.querySelector('.win95-titlebar, .hv-vp-titlebar') ||
+      (win.id === 'hvBgmPanel' ? win.firstElementChild : null);
+    if (barEl) barH = Math.max(20, barEl.getBoundingClientRect().height);
+    if (r.width <= vw) x = Math.max(0, Math.min(vw - r.width, x));
+    else x = Math.max(-(r.width - 64), Math.min(vw - r.width, x));
+    y = Math.max(0, Math.min(Math.max(0, vh - barH), y));
+    var op = win.offsetParent;
+    var ox = 0, oy = 0;
+    if (op && getComputedStyle(win).position !== 'fixed') {
+      var or = op.getBoundingClientRect();
+      ox = or.left + op.clientLeft; oy = or.top + op.clientTop;
+    }
+    win.style.setProperty('left', (x - ox) + 'px', 'important');
+    win.style.setProperty('top', (y - oy) + 'px', 'important');
+    win.style.setProperty('right', 'auto', 'important');
+    win.style.setProperty('bottom', 'auto', 'important');
+    win.style.setProperty('transform', 'none', 'important');
+  }
+  function clampWin(win) {
+    if (!win || win.style.display === 'none') return;
+    var r = win.getBoundingClientRect();
+    if (!r.width) return;
+    place(win, r.left, r.top);
+  }
+  function clampAll() {
+    document.querySelectorAll(
+      '.win95-window, .hv-vp, #hvBgmPanel, #hvSliderBox, #hvPanelInfo')
+      .forEach(clampWin);
+  }
+  document.addEventListener('pointerdown', function (e) {
+    if (e.button != null && e.button !== 0) return;
+    var hit = barOf(e);
+    if (!hit) return;
+    e.preventDefault(); e.stopPropagation();
+    var r = hit.win.getBoundingClientRect();
+    drag = { id: e.pointerId, win: hit.win,
+             dx: e.clientX - r.left, dy: e.clientY - r.top };
+    place(hit.win, r.left, r.top);
+  }, true);
+  document.addEventListener('pointermove', function (e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.preventDefault();
+    place(drag.win, e.clientX - drag.dx, e.clientY - drag.dy);
+  }, true);
+  function end(e) {
+    if (drag && e.pointerId === drag.id) drag = null;
+  }
+  document.addEventListener('pointerup', end, true);
+  document.addEventListener('pointercancel', end, true);
+  /* Maximize widens the window rightwards; pull it back on screen
+     immediately after, so the close button never leaves. Same on
+     resize / rotation. */
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (t && t.closest && t.closest(
+        '.win95-titlebar button, .hv-vp-titlebar button'))
+      setTimeout(clampAll, 0);
+  }, true);
+  window.addEventListener('resize', clampAll);
+  window.HVClampWindows = clampAll;
+})();

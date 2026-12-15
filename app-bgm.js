@@ -160,9 +160,11 @@
     { id: "long-may-you-burn-instrumental", title: "Long May You Burn", sub: "Instrumental", author: "Papa M",
       source: "vocal separation", license: "none (not stated)",
       file: "damplow-bgm-long-may-you-burn-instrumental.json", cacheKey: "damplow.bgmB64.long-may-you-burn-instrumental" },
-    /* v5.61: 23:35, ~15MB -- first fetch takes a while. */
+    /* v5.61: 23:35, ~15MB -- first fetch takes a while.
+       v5.76: bytes = exact MP3 size, used to reject a
+       truncated cache/relay copy instead of playing it. */
     { id: "echoes-instrumental", title: "Echoes", sub: "Instrumental", author: "Pink Floyd",
-      source: "vocal separation", license: "none (not stated)",
+      source: "vocal separation", license: "none (not stated)", bytes: 11320050,
       file: "damplow-bgm-echoes-instrumental.json", cacheKey: "damplow.bgmB64.echoes-instrumental" },
   ];
   /* v5.40: home / non-home zones (Shoma 22:56-23:04). Home choice
@@ -408,7 +410,15 @@
         bgmCtx = window.HVEraContext();
         var era = window.HVEraAudio(bgmCtx);
         era.output.connect(bgmCtx.destination);
-        bgmEraInput = era.input;
+        /* v5.73: BGM equaliser in front of the era chain, so
+           tone shaping and the muffle coexist (EQ first, era
+           band-limit last). Players connect to the EQ input;
+           everything downstream is unchanged. */
+        var eq = window.HVEQAudio ? window.HVEQAudio(bgmCtx) : null;
+        var fx = window.HVFXAudio ? window.HVFXAudio(bgmCtx) : null;
+        if (fx) fx.output.connect(era.input);
+        if (eq) { eq.output.connect(fx ? fx.input : era.input); bgmEraInput = eq.input; }
+        else bgmEraInput = fx ? fx.input : era.input;
         /* v5.70: the moment the context starts running, pull any
            already-playing element into the era chain. */
         bgmCtx.onstatechange = function () {
@@ -547,39 +557,34 @@
 
   /* ---------- track loading ---------- */
   function b64ToBlob(b64) {
-    if (window.fetch) {
-      return fetch("data:audio/mpeg;base64," + b64)
-        .then(function (r) { return r.blob(); });
-    }
-    return b64ToUrlChunked(b64).then(function (url) {
-      return fetch(url).then(function (r) { return r.blob(); });
+    /* v5.76 (Shoma 2026-12-15 11:16: Echoes sound is buggy).
+       The file itself is intact (Drive MD5 matches the local
+       original, full decode clean) -- Echoes is simply the
+       only track big enough to break the old path: 15MB of
+       base64 was concatenated into a data: URL and fetched,
+       so several 11-15MB copies existed at once on top of the
+       3D world, and a truncated copy was played as-is.
+       Decode in 1M-char slices (multiple of 4), yielding
+       between slices, no data: URL, no whole-file binary
+       string. */
+    return new Promise(function (resolve, reject) {
+      var parts = [], i = 0, SLICE = 1048576;
+      (function step() {
+        try {
+          var end = Math.min(b64.length, i + SLICE);
+          var bin = atob(b64.slice(i, end));
+          var bytes = new Uint8Array(bin.length);
+          for (var k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+          parts.push(bytes);
+          i = end;
+          if (i < b64.length) { setTimeout(step, 0); return; }
+          resolve(new Blob(parts, { type: "audio/mpeg" }));
+        } catch (e) { reject(e); }
+      })();
     });
   }
   function b64ToUrl(b64) {
-    /* Async decode: a track is 1.7-3.7MB of base64; atob + a
-       per-byte loop blocked the main thread (map/settings froze).
-       fetch() on a data: URL decodes off the critical path;
-       chunked fallback yields between slices. */
-    if (window.fetch) {
-      return fetch("data:audio/mpeg;base64," + b64)
-        .then(function (r) { return r.blob(); })
-        .then(function (b) { return URL.createObjectURL(b); })
-        .catch(function () { return b64ToUrlChunked(b64); });
-    }
-    return b64ToUrlChunked(b64);
-  }
-  function b64ToUrlChunked(b64) {
-    return new Promise(function (resolve, reject) {
-      var bin;
-      try { bin = atob(b64); } catch (e) { reject(e); return; }
-      var bytes = new Uint8Array(bin.length), i = 0;
-      (function slice() {
-        var end = Math.min(bin.length, i + 262144);
-        for (; i < end; i++) bytes[i] = bin.charCodeAt(i);
-        if (i < bin.length) { setTimeout(slice, 0); return; }
-        resolve(URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" })));
-      })();
-    });
+    return b64ToBlob(b64).then(function (b) { return URL.createObjectURL(b); });
   }
   function loadDanube() {
     return (window.HV_BGM_B64
@@ -610,10 +615,22 @@
   function cacheGetTrack(track) {
     if (!window.caches) return Promise.resolve(null);
     return caches.open(BGM_CACHE).then(function (c) {
-      return c.match(track.file);
-    }).then(function (r) {
-      return r ? r.blob() : null;
+      return c.match(track.file).then(function (r) {
+        return r ? r.blob() : null;
+      }).then(function (blob) {
+        /* v5.76: a short cached copy (quota eviction / partial
+           write) must never be played; drop it and refetch. */
+        if (blob && track.bytes && blob.size !== track.bytes) {
+          return c.delete(track.file).then(function () { return null; });
+        }
+        return blob;
+      });
     }).catch(function () { return null; });
+  }
+  function checkBlob(track, blob) {
+    if (track.bytes && blob.size !== track.bytes)
+      throw new Error("曲データが途中で切れている");
+    return blob;
   }
   function cachePutTrack(track, blob) {
     if (!window.caches || !blob) return;
@@ -628,36 +645,49 @@
       return loadRelayTrackUncached(track);
     });
   }
-  function loadRelayTrackUncached(track) {
+  function loadRelayTrackUncached(track, attempt) {
+    attempt = attempt || 0;
     var cached = null;
     try { cached = localStorage.getItem(track.cacheKey); } catch (e) {}
     if (cached) {
       return b64ToBlob(cached).then(function (blob) {
+        checkBlob(track, blob);
         cachePutTrack(track, blob);
         return URL.createObjectURL(blob);
+      }).catch(function () {
+        try { localStorage.removeItem(track.cacheKey); } catch (e) {}
+        return loadRelayTrackUncached(track, attempt);
       });
     }
     if (typeof relayCall !== "function" || !relayReady()) {
       return Promise.reject(new Error("中継が未設定で曲を取りに行けない"));
     }
     return relayCall("get", track.file).then(function (got) {
-      /* Extract b64 without JSON.parse over megabytes. */
       var c = got.content || "", m = c.indexOf('"b64"');
       var q1 = m >= 0 ? c.indexOf('"', c.indexOf(":", m) + 1) : -1;
       var q2 = q1 >= 0 ? c.indexOf('"', q1 + 1) : -1;
       var b64 = (q1 >= 0 && q2 > q1) ? c.slice(q1 + 1, q2) : null;
       if (!b64) { try { b64 = JSON.parse(c).b64; } catch (e) {} }
       if (!b64) throw new Error("曲データが空");
-      /* Cache write deferred off the switch path: writing ~3MB to
-         localStorage synchronously froze the screen, and quota
-         refusals are fine (refetch next time). */
-      setTimeout(function () {
-        try { localStorage.setItem(track.cacheKey, b64); } catch (e) {}
-      }, 1500);
+      /* v5.76: never try to stash a multi-MB track in
+         localStorage -- for Echoes (15MB) the write always
+         fails on quota and the attempt itself janks. Cache
+         Storage below is the only cache for big tracks. */
+      if (b64.length < 4000000) {
+        setTimeout(function () {
+          try { localStorage.setItem(track.cacheKey, b64); } catch (e) {}
+        }, 1500);
+      }
       return b64ToBlob(b64).then(function (blob) {
+        checkBlob(track, blob);
         cachePutTrack(track, blob);
         return URL.createObjectURL(blob);
       });
+    }).catch(function (e) {
+      /* v5.76: one retry -- a 15MB relay response is the one
+         most likely to arrive truncated. */
+      if (attempt < 1) return loadRelayTrackUncached(track, attempt + 1);
+      throw e;
     });
   }
   function ensurePlayer(id) {
@@ -669,7 +699,22 @@
     p.promise = (track.file ? loadRelayTrack(track) : loadDanube()).then(function (url) {
       var a = new Audio(url);
       a.loop = true; a.preload = "auto"; a.volume = 0;
-      p.audio = a; p.promise = null;
+      p.audio = a; p.promise = null; p.url = url;
+      /* v5.76: a decode error mid-play used to leave the
+         track "on" but broken forever. Rebuild the player
+         once (fresh element, same position) instead. */
+      a.addEventListener("error", function () {
+        if (players[id] !== p || currentId() !== id || !on) return;
+        var now = Date.now();
+        if (p.recoveredAt && now - p.recoveredAt < 30000) return;
+        var pos = a.currentTime || 0;
+        delete players[id];
+        ensurePlayer(id).then(function (np) {
+          np.recoveredAt = now;
+          try { np.audio.currentTime = pos; } catch (e) {}
+          if (canPlay()) startTrack(id, 400).catch(function () {});
+        }).catch(function () {});
+      });
       return p;
     }).catch(function (e) { p.promise = null; throw e; });
     return p.promise;
@@ -886,7 +931,9 @@
      home <-> away right after opening is not silent either. */
   (window.requestIdleCallback || function (f) { setTimeout(f, 6000); })(
     function () {
-      ensurePlayer(zone === "home" ? awayId : homeId).catch(function () {});
+      var warm = trackOf(zone === "home" ? awayId : homeId);
+      if (warm.bytes && warm.bytes > 8000000) return; /* v5.76: no 15MB background pull */
+      ensurePlayer(warm.id).catch(function () {});
     }, { timeout: 10000 });
   function gestureStart(e) {
       /* v5.71: any real tap unlocks audio and resumes the

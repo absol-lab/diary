@@ -458,6 +458,241 @@ window.HVEraAudio = function (ctx) {
   eraChains.push({ ctx: ctx, lp: lp, hp: hp, shaper: shaper });
   return { input: input, output: out };
 };
+/* v5.73 (Shoma 2026-12-15 10:49): BGM equaliser. Five bands,
+   -12..+12dB, saved on-device ('damplow.eq.v1'), flat by
+   default so nothing changes until he moves a slider. It sits
+   BEFORE the era chain in the BGM path, so the muffle still
+   has the last word and the two coexist: EQ shapes the tone,
+   era band-limits it. Band centres are chosen inside what
+   survives the era lowpass (3.6kHz at the default quality),
+   so every slider is actually audible; the top band is a
+   highshelf at 3kHz, lifting/cutting the presence edge just
+   under the cutoff rather than air that never arrives. */
+var EQ_BANDS = [
+  { type: 'lowshelf',  freq: 100,  q: 0.7, label: '低音' },
+  { type: 'peaking',   freq: 350,  q: 0.9, label: '中低音' },
+  { type: 'peaking',   freq: 1000, q: 0.9, label: '中音' },
+  { type: 'peaking',   freq: 2200, q: 0.9, label: '中高音' },
+  { type: 'highshelf', freq: 3000, q: 0.7, label: '高音' }
+];
+var eqGains = [0, 0, 0, 0, 0], eqChains = [];
+try {
+  var eqSaved = JSON.parse(localStorage.getItem('damplow.eq.v1') || 'null');
+  if (Array.isArray(eqSaved))
+    for (var ei = 0; ei < 5; ei++)
+      if (isFinite(eqSaved[ei]))
+        eqGains[ei] = Math.min(12, Math.max(-12, +eqSaved[ei]));
+} catch (e) {}
+window.HVEQBands = function () { return EQ_BANDS; };
+window.HVEQGains = function () { return eqGains.slice(); };
+function eqSave() {
+  try { localStorage.setItem('damplow.eq.v1', JSON.stringify(eqGains)); } catch (e) {}
+}
+function eqApply() {
+  eqChains = eqChains.filter(function (c) { return c.ctx.state !== 'closed'; });
+  eqChains.forEach(function (c) {
+    var t = c.ctx.currentTime;
+    c.filters.forEach(function (f, i) {
+      f.gain.setTargetAtTime(eqGains[i], t, 0.03);
+    });
+  });
+  eqGains.forEach(function (g, i) {
+    var el = document.getElementById('eqval' + i);
+    if (el) el.textContent = (g > 0 ? '+' : '') + Math.round(g) + 'dB';
+    var sl = document.getElementById('eqslider' + i);
+    if (sl && +sl.value !== g) sl.value = g;
+  });
+}
+window.HVSetEQBand = function (i, db) {
+  if (i < 0 || i > 4) return;
+  eqGains[i] = Math.min(12, Math.max(-12, +db || 0));
+  eqSave(); eqApply();
+  return eqGains[i];
+};
+window.HVResetEQ = function () {
+  eqGains = [0, 0, 0, 0, 0];
+  eqSave(); eqApply();
+};
+window.HVEQAudio = function (ctx) {
+  var input = ctx.createGain(); input.gain.value = 1.0;
+  var filters = EQ_BANDS.map(function (b, i) {
+    var f = ctx.createBiquadFilter();
+    f.type = b.type; f.frequency.value = b.freq; f.Q.value = b.q;
+    f.gain.value = eqGains[i];
+    return f;
+  });
+  var node = input;
+  filters.forEach(function (f) { node.connect(f); node = f; });
+  var out = ctx.createGain(); out.gain.value = 1.0;
+  node.connect(out);
+  eqChains.push({ ctx: ctx, filters: filters });
+  return { input: input, output: out };
+};
+/* v5.73 (Shoma 2026-12-15 10:50): BGM effects, ten variations,
+   one at a time, saved on-device ('damplow.fx.v1'), off by
+   default. Sits between the equaliser and the era chain, so
+   EQ -> effect -> muffle. Every effect is built from plain
+   WebAudio nodes (no ScriptProcessor/AudioWorklet, which are
+   unreliable on iOS); the electronic/bitcrush feel comes from
+   a quantising waveshaper curve, ring modulation from an
+   oscillator driving a gain. Switching rebuilds only the
+   effect block: oscillators are stopped and nodes
+   disconnected, so nothing from the previous effect leaks. */
+var FX_PRESETS = [
+  { id: 'off',        label: 'オフ' },
+  { id: 'echo',       label: 'エコー' },
+  { id: 'reverb',     label: 'リバーブ' },
+  { id: 'chorus',     label: 'コーラス' },
+  { id: 'flanger',    label: 'フランジャー' },
+  { id: 'phaser',     label: 'フェイザー' },
+  { id: 'tremolo',    label: 'トレモロ' },
+  { id: 'ringmod',    label: '電子音' },
+  { id: 'bitcrush',   label: 'ビットクラッシュ' },
+  { id: 'distortion', label: 'ディストーション' },
+  { id: 'telephone',  label: '電話' },
+  { id: 'wah',        label: 'ワウ' }
+];
+var fxPreset = 'off', fxChains = [];
+try {
+  var fxSaved = localStorage.getItem('damplow.fx.v1');
+  if (FX_PRESETS.some(function (p) { return p.id === fxSaved; })) fxPreset = fxSaved;
+} catch (e) {}
+window.HVFXPresets = function () { return FX_PRESETS; };
+window.HVFXPreset = function () { return fxPreset; };
+function fxImpulse(ctx, seconds, decay) {
+  var rate = ctx.sampleRate, len = Math.floor(rate * seconds);
+  var buf = ctx.createBuffer(2, len, rate);
+  for (var ch = 0; ch < 2; ch++) {
+    var d = buf.getChannelData(ch);
+    for (var i = 0; i < len; i++)
+      d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+  }
+  return buf;
+}
+function fxBuild(chain) {
+  var ctx = chain.ctx, input = chain.input, output = chain.output;
+  /* tear down the previous effect completely */
+  try { input.disconnect(); } catch (e) {}
+  chain.oscs.forEach(function (o) { try { o.stop(); } catch (e) {} });
+  chain.nodes.forEach(function (n) { try { n.disconnect(); } catch (e) {} });
+  chain.oscs = []; chain.nodes = [];
+  function reg(n) { chain.nodes.push(n); return n; }
+  function gain(v) { var g = reg(ctx.createGain()); g.gain.value = v; return g; }
+  function lfo(freq, depth, param) {
+    var o = ctx.createOscillator(); o.frequency.value = freq;
+    var g = gain(depth); o.connect(g); g.connect(param); o.start();
+    chain.oscs.push(o); return o;
+  }
+  function dryWet(wetNode, wetLevel) {
+    var dry = gain(1); input.connect(dry); dry.connect(output);
+    var wet = gain(wetLevel); wetNode.connect(wet); wet.connect(output);
+  }
+  var id = fxPreset;
+  if (id === 'off') {
+    input.connect(output);
+  } else if (id === 'echo') {
+    var dly = reg(ctx.createDelay(2)); dly.delayTime.value = 0.32;
+    var fb = gain(0.42), damp = reg(ctx.createBiquadFilter());
+    damp.type = 'lowpass'; damp.frequency.value = 2400;
+    input.connect(dly); dly.connect(damp); damp.connect(fb); fb.connect(dly);
+    dryWet(dly, 0.45);
+  } else if (id === 'reverb') {
+    var conv = reg(ctx.createConvolver());
+    conv.buffer = fxImpulse(ctx, 2.8, 2.6);
+    input.connect(conv);
+    dryWet(conv, 0.55);
+  } else if (id === 'chorus' || id === 'flanger') {
+    var base = id === 'chorus' ? 0.022 : 0.004;
+    var depth = id === 'chorus' ? 0.006 : 0.0028;
+    var rate = id === 'chorus' ? 0.35 : 0.18;
+    var cd = reg(ctx.createDelay(0.1)); cd.delayTime.value = base;
+    lfo(rate, depth, cd.delayTime);
+    input.connect(cd);
+    if (id === 'flanger') { var cfb = gain(0.55); cd.connect(cfb); cfb.connect(cd); }
+    dryWet(cd, id === 'chorus' ? 0.6 : 0.75);
+  } else if (id === 'phaser') {
+    var node = input, stages = [];
+    for (var s = 0; s < 4; s++) {
+      var ap = reg(ctx.createBiquadFilter());
+      ap.type = 'allpass'; ap.frequency.value = 700; ap.Q.value = 0.8;
+      node.connect(ap); node = ap; stages.push(ap);
+    }
+    stages.forEach(function (ap) { lfo(0.25, 450, ap.frequency); });
+    dryWet(node, 0.8);
+  } else if (id === 'tremolo') {
+    var tg = gain(0.72);
+    lfo(5.5, 0.28, tg.gain);
+    input.connect(tg); tg.connect(output);
+  } else if (id === 'ringmod') {
+    /* electronic: carrier oscillator multiplies the signal */
+    var rg = gain(0);
+    var carrier = ctx.createOscillator();
+    carrier.type = 'sine'; carrier.frequency.value = 90;
+    var cg = gain(0.9);
+    carrier.connect(cg); cg.connect(rg.gain); carrier.start();
+    chain.oscs.push(carrier);
+    input.connect(rg);
+    dryWet(rg, 0.85);
+    /* dryWet added full dry; pull it back for this one */
+    chain.nodes[chain.nodes.length - 2].gain.value = 0.35;
+  } else if (id === 'bitcrush') {
+    var sh = reg(ctx.createWaveShaper());
+    var n = 1024, curve = new Float32Array(n), steps = 14;
+    for (var i = 0; i < n; i++) {
+      var x = i / (n - 1) * 2 - 1;
+      curve[i] = Math.round(Math.tanh(1.6 * x) * steps) / steps;
+    }
+    sh.curve = curve; sh.oversample = 'none';
+    var post = reg(ctx.createBiquadFilter());
+    post.type = 'lowpass'; post.frequency.value = 5200;
+    input.connect(sh); sh.connect(post); post.connect(output);
+  } else if (id === 'distortion') {
+    var ds = reg(ctx.createWaveShaper());
+    var m = 1024, dcurve = new Float32Array(m);
+    for (var j = 0; j < m; j++) {
+      var y = j / (m - 1) * 2 - 1;
+      dcurve[j] = Math.tanh(6 * y) / Math.tanh(6) * 0.8;
+    }
+    ds.curve = dcurve; ds.oversample = '2x';
+    var dpost = reg(ctx.createBiquadFilter());
+    dpost.type = 'lowpass'; dpost.frequency.value = 4200;
+    input.connect(ds); ds.connect(dpost); dpost.connect(output);
+  } else if (id === 'telephone') {
+    var hp = reg(ctx.createBiquadFilter());
+    hp.type = 'highpass'; hp.frequency.value = 450; hp.Q.value = 0.7;
+    var lp = reg(ctx.createBiquadFilter());
+    lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = 2.2;
+    var tg2 = gain(1.5);
+    input.connect(hp); hp.connect(lp); lp.connect(tg2); tg2.connect(output);
+  } else if (id === 'wah') {
+    var bp = reg(ctx.createBiquadFilter());
+    bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 3.5;
+    lfo(0.4, 550, bp.frequency);
+    var wg = gain(1.6);
+    input.connect(bp); bp.connect(wg);
+    dryWet(wg, 0.9);
+    chain.nodes[chain.nodes.length - 2].gain.value = 0.3;
+  }
+}
+window.HVSetFXPreset = function (id) {
+  if (!FX_PRESETS.some(function (p) { return p.id === id; })) return fxPreset;
+  fxPreset = id;
+  try { localStorage.setItem('damplow.fx.v1', id); } catch (e) {}
+  fxChains = fxChains.filter(function (c) { return c.ctx.state !== 'closed'; });
+  fxChains.forEach(fxBuild);
+  document.querySelectorAll('[data-fxpreset]').forEach(function (el) {
+    el.classList.toggle('on', el.getAttribute('data-fxpreset') === id);
+  });
+  return fxPreset;
+};
+window.HVFXAudio = function (ctx) {
+  var input = ctx.createGain(); input.gain.value = 1.0;
+  var output = ctx.createGain(); output.gain.value = 1.0;
+  var chain = { ctx: ctx, input: input, output: output, nodes: [], oscs: [] };
+  fxChains.push(chain);
+  fxBuild(chain);
+  return { input: input, output: output };
+};
 /* v5.45 manner mode (Shoma 00:38): ON = playback session
    (sound even with the silent switch on), OFF = ambient
    (silent switch respected, other apps' music keeps playing).
