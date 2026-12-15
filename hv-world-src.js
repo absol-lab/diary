@@ -12039,71 +12039,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             (floorMode === "2F" ? "2F" : "1F") + "）・保存済み " + editItems.length + "点";
     }
   };
-  if (false) { // v4.94: building edit button/panel not created
-    editBtn = mkBtn("建物編集", function () { setEditMode(!editMode); }, HV_ICON.edit);
-    editPanel = document.createElement("div");
-    editPanel.id = "hvEditPanel";
-    // fixed overlay so opening the panel never shrinks the 3D view
-    editPanel.style.cssText = "display:none;position:fixed;left:6px;right:6px;bottom:58px;z-index:80;" +
-      "max-height:46vh;overflow:auto;padding:8px;border-radius:14px;" +
-      "border:1px solid var(--border,#8884);background:var(--card);box-shadow:0 10px 34px rgba(0,0,0,.45);";
-    // Back button INSIDE the panel: the panel overlays the bar that holds
-    // the 建物編集 toggle, so without this there is no way out of edit mode.
-    var headRow = document.createElement("div");
-    headRow.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:7px;";
-    var backBtn = document.createElement("button");
-    backBtn.type = "button";
-    backBtn.className = "hv-kenney-btn on";
-    backBtn.textContent = "‹ 戻る";
-    backBtn.setAttribute("aria-label", "建物編集を終わって戻る");
-    backBtn.style.cssText = btnStyle +
-      "flex:0 1 auto;padding:9px 18px;font-size:calc(var(--fs)*.95);font-weight:700;" +
-      "background:var(--accent);color:#241a10;border-color:transparent;";
-    backBtn.addEventListener("click", function () { setEditMode(false); });
-    headRow.appendChild(backBtn);
-    var headTitle = document.createElement("div");
-    headTitle.textContent = "建物編集";
-    headTitle.style.cssText = "font-size:calc(var(--fs)*.95);font-weight:700;color:var(--text);" +
-      "-webkit-touch-callout:none;user-select:none;";
-    headRow.appendChild(headTitle);
-    editPanel.appendChild(headRow);
-    var tools = [["select", "選択・移動"], ["wall", "壁"], ["window", "窓"],
-      ["mirror", "鏡"], ["stairs", "階段"],
-      ["table", "テーブル"], ["chair", "椅子"], ["bed", "ベッド"], ["shelf", "本棚"], ["sofa", "ソファ"]];
-    var row1 = document.createElement("div");
-    row1.style.cssText = "display:flex;flex-wrap:wrap;gap:5px;";
-    tools.forEach(function (pair) {
-      var b = document.createElement("button");
-      b.type = "button"; b.className = "hv-kenney-btn"; b.textContent = pair[1];
-      b.style.cssText = btnStyle + "flex:0 1 auto;padding:7px 11px;";
-      b.addEventListener("click", function () { editTool = pair[0]; syncEditPanel(); });
-      editToolBtns[pair[0]] = b; row1.appendChild(b);
-    });
-    editPanel.appendChild(row1);
-    var row2 = document.createElement("div");
-    row2.style.cssText = "display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;";
-    [["回転", rotateSelected], ["削除", deleteSelected], ["元に戻す", undoEdit],
-     ["全部消す", function () {
-        if (window.confirm("置いた壁・家具などを全部消して、元の箱部屋に戻す？")) clearAllEdits();
-      }]].forEach(function (pair) {
-      var b = document.createElement("button");
-      b.type = "button"; b.className = "hv-kenney-btn"; b.textContent = pair[0];
-      b.style.cssText = btnStyle + "flex:1 1 21%;";
-      b.addEventListener("click", pair[1]); row2.appendChild(b);
-    });
-    editPanel.appendChild(row2);
-    editStatus = document.createElement("div");
-    editStatus.style.cssText = "margin-top:7px;font-size:calc(var(--fs)*.78);color:var(--muted,#aa9);" +
-      "-webkit-touch-callout:none;user-select:none;line-height:1.5;";
-    editPanel.appendChild(editStatus);
-    var note = document.createElement("div");
-    note.style.cssText = editStatus.style.cssText;
-    note.textContent = "自動保存（この端末）。" +
-      "箱部屋の壁はそのまま、その上に足していく形。";
-    editPanel.appendChild(note);
-    bar.parentNode.insertBefore(editPanel, bar.nextSibling);
-    syncEditPanel();
-  }
+  /* v5.65: dead building-edit panel code removed (was if(false)).
+     Edit state/API stay; no panel or button is created. */
   }
   // resolution bar (restored): internal render width in px
   var resRow = document.querySelector(".hv-res-row");
