@@ -1665,7 +1665,7 @@ function vehicleShock(x,y,radius,power,kind){
 var gz={kind:"godzilla",name:"ゴジラ",foe:null,anger:0,hp:100,hpMax:100,
  x:-6,y:34.5,wi:0,phase:0,hx:1,hy:0,stepSide:-1,lastStep:0,
  mode:"absent",nextIn:10,roared:false,themeOn:false,bgmStopped:false,
- shake:0,roll:0,roarIn:-1,roarPending:false,themeStarted:false,
+ shake:0,roll:0,swayAmp:0,roarIn:-1,roarPending:false,themeStarted:false,
  themeRetry:0,roaredLeave:false,
  actT:9,act:"none",actPhase:0,actDur:0,beamTx:0,beamTy:0,charge:0,tailSweep:0,
  compress:0,snapped:false,hidden:false};
@@ -1884,6 +1884,7 @@ function gzPlayBuf(buf,vol,rate,delay){
   src.onended=function(){var i=gzAudio.sources.indexOf(src);
    if(i>=0)gzAudio.sources.splice(i,1);};
   src.start(delay?gzAudio.ctx.currentTime+delay:0);
+  return {src:src,gain:g};
  }catch(e){}
 }
 function gzBgmStop(on){
@@ -1920,9 +1921,11 @@ function gzAppearanceAudio(){
 }
 function gzBeamSilence(){
  /* v5.93: after the snap-back the light is gone and the
-    theme drops away -- silence, then the beam. */
+    theme drops away -- silence, then the beam.
+    v6.07: the silence now runs through impact and the
+    stillness, ending only at the explosion. */
  return gz.act==="beam"&&gz.actPhase>=GZ_BEAM.hold&&
-        gz.actPhase<GZ_BEAM.fire;
+        gz.actPhase<GZ_BEAM.boom;
 }
 function gzThemeStart(instant){
  if(document.hidden)return;
@@ -2240,10 +2243,18 @@ function gzPickBeamTarget(){
    fire still at 20.0s).
    v6.05 (Shoma 17:42-17:43): the beam reached its
    target too fast -- it should take a full second from
-   firing to impact. Travel time fire->blast 0.32s ->
-   1.0s, end/dur shifted by the same 0.68s so the
-   chewing time after impact is unchanged. */
-var GZ_BEAM={fin:16.5,hold:19.1,fire:20.0,blast:21.0,end:22.98,dur:23.88};
+   firing to impact. Travel time fire->hit 0.32s -> 1.0s.
+   v6.07 (Shoma 17:54): in the film the beam strikes,
+   there is a brief stillness, and only then does it
+   explode -- and by then he has finished spitting the
+   beam out. It no longer chews the impact point while
+   exploding. Fire 20.0 -> hit 21.0 -> the shaft's tail
+   leaves his mouth and the beam is fully expelled by
+   21.22 -> stillness (impact point only smoulders, theme
+   still down, beam sound cut) -> explosion at 21.58,
+   0.58s after impact and 0.36s after the beam is gone.
+   Recovery to 22.48 while the mushroom rises. */
+var GZ_BEAM={fin:16.5,hold:19.1,fire:20.0,hit:21.0,end:21.22,boom:21.58,dur:22.48};
 /* v5.93 (Shoma 14:32): the head was far too large for the
    body, and the inhale was missing. All head geometry is
    authored in the old local coordinates, then scaled to
@@ -2253,12 +2264,15 @@ var GZ_BEAM={fin:16.5,hold:19.1,fire:20.0,blast:21.0,end:22.98,dur:23.88};
    breath, holds it through the snap-back, then lowers
    his head to compress and fire from inside the mouth. */
 /* v6.06 (Shoma 2026-12-15 17:43): the head was still far
-   too big. It is now exactly one third of its v6.05 size
+   too big. It became one third of its v6.05 size
    (0.72 -> 0.24 in every dimension: skull, jaw, teeth,
    spikes and segment widths all pass through this scale),
    carried at the top of a neck extended upward from where
-   the old head sat. */
-var GZ_HEAD_SCALE=0.24;
+   the old head sat.
+   v6.07 (Shoma 17:55): that overshot -- the top reach of
+   the neck is removed and the head is twice the v6.06
+   size (0.24 -> 0.48), seated where that top reach was. */
+var GZ_HEAD_SCALE=0.48;
 /* v5.96 (Shoma 14:47): the head grew out of the front/side
    of the chest -- its pivot sat forward of the chest top
    (x 0.84) and below it (z 1.72 vs chest top ~1.81), so
@@ -2269,7 +2283,7 @@ var GZ_HEAD_SCALE=0.24;
    origin passes through this same transform, so the
    mouth, glow and shaft move with the head. */
 var GZ_HEAD_SRC_PIVOT=[0.84,0,1.72]; /* authored coords */
-var GZ_HEAD_PIVOT=[0.58,0,2.42];     /* atop the long neck */
+var GZ_HEAD_PIVOT=[0.64,0,2.22];     /* atop the forward-leaning neck */
 /* v5.96 (Shoma 14:48): the face read flattened/crushed.
    Height stays at the small Minus One scale, but the
    head is stretched front-to-back (depth x1.22) and
@@ -2285,6 +2299,21 @@ var GZ_HEAD_PIVOT=[0.58,0,2.42];     /* atop the long neck */
 var GZ_HEAD_DEPTH=1.22,GZ_HEAD_WIDTH=1.02;
 function gzHeadPose(){
  var angle=0,lift=0,breath=0;
+ /* v6.07 (Shoma 17:56): the neck must shake as he walks --
+    a neck that does not move with the footsteps is
+    impossible. The sway lags the gait (phase advances pi
+    per foot plant): side-to-side once per cycle behind
+    the body roll, a forward nod and lift twice per cycle
+    (once per plant). swayAmp eases in while walking and
+    out when he stops, so the head never freezes offset
+    during the charge. The same sway drives the neck
+    reaches below, growing toward the head. */
+ var amp=gz.swayAmp||0;
+ var swayX=amp*0.040*Math.sin(gz.phase*2-1.4);
+ var swayY=amp*0.035*Math.sin(gz.phase-1.1);
+ var swayZ=amp*0.020*Math.sin(gz.phase*2-0.8);
+ angle+=amp*0.035*Math.sin(gz.phase*2-1.2);
+ lift+=swayZ;
  if(gz.act==="beam"){
   var ph=gz.actPhase;
   if(ph<GZ_BEAM.fin){
@@ -2310,15 +2339,16 @@ function gzHeadPose(){
    angle=0.025*(1-k4);lift=0.015*(1-k4);
   }
  }
- return {angle:angle,lift:lift,breath:Math.max(0,breath)};
+ return {angle:angle,lift:lift,breath:Math.max(0,breath),
+  swayX:swayX,swayY:swayY,swayZ:swayZ};
 }
 function gzHeadPoint(p,pose){
  pose=pose||gzHeadPose();
  var dx=(p[0]-GZ_HEAD_SRC_PIVOT[0])*GZ_HEAD_SCALE*GZ_HEAD_DEPTH;
  var dz=(p[2]-GZ_HEAD_SRC_PIVOT[2])*GZ_HEAD_SCALE;
  var ca=Math.cos(pose.angle),sa=Math.sin(pose.angle);
- return [GZ_HEAD_PIVOT[0]+dx*ca-dz*sa,
-         p[1]*GZ_HEAD_SCALE*GZ_HEAD_WIDTH,
+ return [GZ_HEAD_PIVOT[0]+(pose.swayX||0)+dx*ca-dz*sa,
+         p[1]*GZ_HEAD_SCALE*GZ_HEAD_WIDTH+(pose.swayY||0),
          GZ_HEAD_PIVOT[2]+pose.lift+dx*sa+dz*ca];
 }
 /* v6.06 (Shoma 17:45, Godzilla 2023 head model): the
@@ -2354,7 +2384,8 @@ function gzActUpdate(dt){
    gz.actDur=gz.act==="beam"?GZ_BEAM.dur:1.5;
    if(gz.act==="beam"){
     if(!foe){var t=gzPickBeamTarget();gz.beamTx=t[0];gz.beamTy=t[1];}
-    gz.beamBlasted=false;gz.beamSounded=false;gz.snapped=false;gz.compress=0;
+    gz.beamBoomed=false;gz.beamCut=false;gz.beamVoice=null;
+    gz.beamSounded=false;gz.snapped=false;gz.compress=0;
     gz.breathSounded=false;
    }
   }
@@ -2387,23 +2418,34 @@ function gzActUpdate(dt){
   }
   if(ph>=GZ_BEAM.fire&&!gz.beamSounded){
    gz.beamSounded=true;
-   gzPlayBuf(gzAudio.beamBuf,1.0*gzScreenVol(gz.x,gz.y),0.96);
+   gz.beamVoice=gzPlayBuf(gzAudio.beamBuf,
+    1.0*gzScreenVol(gz.x,gz.y),0.96);
+   /* v6.07: the theme stays down through impact and the
+      stillness; it returns only with the explosion. */
+  }
+  if(ph>=GZ_BEAM.end&&!gz.beamCut){
+   /* fully expelled: cut the beam sound with the shaft */
+   gz.beamCut=true;
+   if(gz.beamVoice&&gzAudio.ctx){
+    try{
+     var vg=gz.beamVoice.gain.gain,vt=gzAudio.ctx.currentTime;
+     vg.cancelScheduledValues(vt);
+     vg.setValueAtTime(vg.value,vt);
+     vg.linearRampToValueAtTime(0,vt+0.08);
+     gz.beamVoice.src.stop(vt+0.10);
+    }catch(e){}
+    gz.beamVoice=null;
+   }
+  }
+  if(ph>=GZ_BEAM.boom&&!gz.beamBoomed){
+   /* v6.07: the delayed explosion, after the stillness */
+   gz.beamBoomed=true;
+   gzBlastAt(gz.beamTx,gz.beamTy,3.4,3.0,true,gz,20);
+   gz.shake=Math.min(2.4,gz.shake+0.85);
    if(gz.themeOn){
     if(gzAudio.theme&&gzAudio.theme.paused)gzThemeStart();
     else if(gzAudio.theme)gzAudio.themeFade={to:0.55,t:0};
    }
-  }
-  if(ph>=GZ_BEAM.blast&&!gz.beamBlasted){
-   /* the tip has reached the target: now it explodes */
-   gz.beamBlasted=true;
-   gzBlastAt(gz.beamTx,gz.beamTy,3.4,3.0,true,gz,20);
-   gz.shake=Math.min(2.4,gz.shake+0.85);
-  }
-  if(ph>GZ_BEAM.blast&&ph<GZ_BEAM.end&&rnd()<dt*5){ /* v5.97: was dt*14 -- blast+audio churn froze the phone */
-   /* beam keeps chewing the impact point, sweeping a little */
-   var sx=gz.beamTx+Math.sin(ph*2.6)*0.8,
-       sy=gz.beamTy+Math.cos(ph*2.1)*0.8;
-   gzBlastAt(sx,sy,1.15,0.8,false,gz,0);
   }
  }else if(gz.act==="tail"){
   var k=gz.actPhase/gz.actDur;
@@ -2720,14 +2762,19 @@ function gzMouthScreen(exit){
 function gzDrawBeam(){
  if(gz.act!=="beam")return;
  var ph=gz.actPhase,mouth=gzMouthScreen(),exit=gzMouthScreen(true);
- if(ph<GZ_BEAM.fire||ph>GZ_BEAM.end)return;
+ if(ph<GZ_BEAM.fire||ph>=GZ_BEAM.boom)return;
  ctx.save();
- var fade=Math.min(1,(ph-GZ_BEAM.fire)/0.06,(GZ_BEAM.end-ph)/0.35);
- var grow=Math.min(1,(ph-GZ_BEAM.fire)/(GZ_BEAM.blast-GZ_BEAM.fire));
+ /* v6.07: full strength to impact; after impact the tail
+    of the shaft races from his mouth to the target (he
+    has finished spitting it out), then only the impact
+    point smoulders through the stillness to the boom. */
+ var tail=ph<=GZ_BEAM.hit?0:
+   smooth01((ph-GZ_BEAM.hit)/(GZ_BEAM.end-GZ_BEAM.hit));
+ var fade=Math.min(1,(ph-GZ_BEAM.fire)/0.06)*
+   (1-0.45*tail);
+ var grow=Math.min(1,(ph-GZ_BEAM.fire)/(GZ_BEAM.hit-GZ_BEAM.fire));
  var reach=Math.pow(grow,0.85);
- var sweep=grow>=1?1:0;
- var sx=gz.beamTx+Math.sin(ph*2.6)*0.8*sweep,
-     sy=gz.beamTy+Math.cos(ph*2.1)*0.8*sweep;
+ var sx=gz.beamTx,sy=gz.beamTy;
  var hit=proj(sx,sy,elevAt(sx,sy)+16);
  var tip=[mouth[0]+(hit[0]-mouth[0])*reach,
           mouth[1]+(hit[1]-mouth[1])*reach];
@@ -2758,9 +2805,15 @@ function gzDrawBeam(){
  layers.forEach(function(L){
   for(var i=1;i<=seg;i++){
    var t=pts[i][2],u=pts[i][3],arc=pts[i][5];
+   if(u<=tail)continue; /* already expelled past here */
+   var px0=pts[i-1][0],py0=pts[i-1][1];
+   if(pts[i-1][3]<tail){ /* interpolate the tail point */
+    var tk=(tail-pts[i-1][3])/(u-pts[i-1][3]);
+    px0+=(pts[i][0]-px0)*tk;py0+=(pts[i][1]-py0)*tk;
+   }
    var front=grow>=1?1:Math.min(1,(reach-t)/0.16+0.18);
-   /* v6.06: born hair-thin inside the one-third-size mouth,
-      swelling to full width only clear of the head */
+   /* born hair-thin inside the mouth, swelling to full
+      width only clear of the head */
    var root=0.10+0.90*smooth01((arc-TW()*0.03)/(TW()*0.95));
    var bulge=1+L[3]*(0.34*Math.sin(u*23-ph*23)
                     +0.15*Math.sin(u*39-ph*34+1.3))*
@@ -2769,14 +2822,15 @@ function gzDrawBeam(){
    ctx.strokeStyle=L[1]+(L[2]*fade*flick)+")";
    ctx.lineWidth=Math.max(0.7,
      TW()*L[0]*(1.08-0.50*t)*front*root*Math.max(0.55,bulge));
-   ctx.beginPath();ctx.moveTo(pts[i-1][0],pts[i-1][1]);
+   ctx.beginPath();ctx.moveTo(px0,py0);
    ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke();
   }
  });
  /* flame tongues only once clear of the jaws */
  for(i=0;i<10;i++){
   var tu=0.05+i*0.092+0.018*Math.sin(ph*3.1+i*1.9);
-  if(tu>reach*0.98||tu*blen<exitDist+TW()*0.22)continue;
+  if(tu>reach*0.98||tu<=tail+0.02||
+     tu*blen<exitDist+TW()*0.22)continue;
   var tp=pts[Math.min(seg,Math.round(tu/reach*seg))];
   var side=(i%2)?1:-1;
   var tl=TW()*(0.10+0.075*(0.5+0.5*Math.sin(ph*12.5+i*2.4)));
@@ -2802,10 +2856,16 @@ function gzDrawBeam(){
    0.95*fade,"255,255,255",0);
  }
  if(grow>=1){
-  gzSmokeBlob(hit[0],hit[1],TW()*0.58,TW()*0.42,ph*71,
-   0.50*fade,"150,210,255",0);
-  gzSmokeBlob(hit[0],hit[1],TW()*0.30,TW()*0.22,ph*43,
-   0.92*fade,"255,255,255",0);
+  /* impact core: fierce at the strike, dying to a smoulder
+     through the stillness, gone when the boom takes over */
+  var ig=ph<=GZ_BEAM.end?1:
+    Math.max(0.10,1-(ph-GZ_BEAM.end)/
+      (GZ_BEAM.boom-GZ_BEAM.end)*0.90);
+  var isc=0.45+0.55*ig;
+  gzSmokeBlob(hit[0],hit[1],TW()*0.58*isc,TW()*0.42*isc,ph*71,
+   0.50*fade*ig,"150,210,255",0);
+  gzSmokeBlob(hit[0],hit[1],TW()*0.30*isc,TW()*0.22*isc,ph*43,
+   0.92*fade*ig,"255,255,255",0);
  }
  ctx.restore();
 }
@@ -2828,7 +2888,9 @@ function gzDrawMouthGlow(){
   var k2=(ph-(GZ_BEAM.fire-0.45))/0.45;
   core(TW()*0.027,TW()*0.018,0.65*k2,ph*67);
  }else if(ph>=GZ_BEAM.fire&&ph<=GZ_BEAM.end){
-  var fade=Math.min(1,(ph-GZ_BEAM.fire)/0.06,(GZ_BEAM.end-ph)/0.35);
+  var fade=Math.min(1,(ph-GZ_BEAM.fire)/0.06)*
+   (ph<=GZ_BEAM.hit?1:
+    Math.max(0,(GZ_BEAM.end-ph)/(GZ_BEAM.end-GZ_BEAM.hit)));
   core(TW()*0.05,TW()*0.033,0.95*fade,ph*67);
  }
 }
@@ -2907,6 +2969,9 @@ function gzUpdate(dt){
  }
  var prevPhase=gz.phase;
  gz.phase+=dt*speed/0.78*Math.PI;
+ /* v6.07: neck sway follows walking, easing out at rest */
+ gz.swayAmp=(gz.swayAmp||0)+
+  ((speed>0?1:0)-(gz.swayAmp||0))*Math.min(1,dt*1.8);
  gz.stagger=Math.max(0,(gz.stagger||0)-dt);
  /* the whole mass rolls onto the planted leg */
  gz.roll=Math.sin(gz.phase)*0.075+Math.sin((gz.stagger||0)*22)*0.05*(gz.stagger||0);
@@ -3308,42 +3373,53 @@ function gzDrawBody(beamFn){
     blunt snout with flared nostrils, no visible ears,
     irregular conical teeth, keloid-burnt skin. */
  /* v6.06 (Shoma 17:43): from where the old head sat, the
-    neck now extends UPWARD in three tapering reaches and
-    the one-third-size head rides on top of it. The base
-    keeps the old thick root in the chest; each reach
-    follows a growing share of the inhale lift so the neck
-    stretches with the head instead of tearing from it. */
+    neck extended upward and the small head rode on top.
+    v6.07 (Shoma 17:55-17:56): the top reach is removed,
+    the head is twice the v6.06 size seated in its place,
+    the neck is a little slimmer (widths ~10% down), and
+    it leans forward ~20 degrees instead of rising dead
+    vertical like a neck brace / cast. Each reach follows
+    a growing share of the inhale lift and the walking
+    sway, so the neck stretches and shakes with the head
+    instead of tearing from it. */
+ var nswX=headPose.swayX||0,nswY=headPose.swayY||0;
  seg([0.32,0,1.42+headPose.breath*0.03],
-     [0.46,0,1.92+headPose.lift*0.35],0.44,0.27,BODY);
- seg([0.46,0,1.92+headPose.lift*0.35],
-     [0.54,0,2.24+headPose.lift*0.75],0.27,0.17,BODY);
- seg([0.54,0,2.24+headPose.lift*0.75],
-     [0.58,0,2.44+headPose.lift],0.17,0.105,BODY);
- /* throat plates climbing the front of the long neck,
-    continuing the belly row up to the small jaw */
- [[0.72,1.78,0.30],[0.70,2.02,0.25],[0.68,2.24,0.20]]
+     [0.50+nswX*0.45,nswY*0.45,1.90+headPose.lift*0.35],
+     0.40,0.24,BODY);
+ seg([0.50+nswX*0.45,nswY*0.45,1.90+headPose.lift*0.35],
+     [0.62+nswX,nswY,2.20+headPose.lift],0.24,0.145,BODY);
+ /* throat plates climbing the front of the leaning neck,
+    continuing the belly row up toward the jaw */
+ [[0.74,1.74,0.28],[0.78,1.98,0.22]]
  .forEach(function(q,qi){
-  box(q[0]+headPose.breath*0.02,0,q[1]+headPose.lift*(0.3+qi*0.3),
-      0.16,0.34-qi*0.05,q[2],BELLY,{taperTop:0.9});
+  var qf=0.35+qi*0.35;
+  box(q[0]+headPose.breath*0.02+nswX*qf,nswY*qf,
+      q[1]+headPose.lift*(0.3+qi*0.35),
+      0.15,0.32-qi*0.05,q[2],BELLY,{taperTop:0.9});
  });
- /* keloid lumps along the sides of the extended neck */
+ /* keloid lumps along the sides of the neck */
  [1,-1].forEach(function(side){
-  [[0.42,1.86,0.30],[0.50,2.12,0.22],[0.55,2.34,0.15]]
+  [[0.46,1.82,0.27],[0.56,2.06,0.20]]
   .forEach(function(q,qi){
-   seg([q[0],q[2]*side,q[1]+headPose.lift*(0.3+qi*0.3)],
-       [q[0]-0.03,(q[2]+0.05)*side,q[1]+0.04+headPose.lift*(0.3+qi*0.3)],
-       0.055,0.032,(qi%2)?DARK:shade(BODY,1.18));
+   var qf=0.4+qi*0.35;
+   seg([q[0]+nswX*qf,q[2]*side+nswY*qf,
+        q[1]+headPose.lift*(0.35+qi*0.35)],
+       [q[0]-0.03+nswX*qf,(q[2]+0.05)*side+nswY*qf,
+        q[1]+0.04+headPose.lift*(0.35+qi*0.35)],
+       0.050,0.030,(qi%2)?DARK:shade(BODY,1.18));
   });
  });
- /* v6.06: overlapping scale rows down both sides of the
-    extended neck, shrinking toward the head */
+ /* overlapping scale rows down both sides of the neck,
+    shrinking toward the head */
  [1,-1].forEach(function(side){
-  for(var ni=0;ni<7;ni++){
-   var nz=1.86+ni*0.085,nx=0.44+ni*0.020,
-       nw=0.27-ni*0.020;
-   seg([nx,nw*side,nz+headPose.lift*(0.25+ni*0.11)],
-       [nx-0.07,(nw+0.035)*side,nz+0.035+headPose.lift*(0.25+ni*0.11)],
-       0.038-ni*0.003,0.016,(ni%2)?DARK:shade(BODY,1.16));
+  for(var ni=0;ni<5;ni++){
+   var nz=1.84+ni*0.080,nx=0.48+ni*0.030,
+       nw=0.25-ni*0.022,nf=0.3+ni*0.16;
+   seg([nx+nswX*nf,nw*side+nswY*nf,
+        nz+headPose.lift*(0.3+ni*0.16)],
+       [nx-0.07+nswX*nf,(nw+0.035)*side+nswY*nf,
+        nz+0.035+headPose.lift*(0.3+ni*0.16)],
+       0.036-ni*0.003,0.015,(ni%2)?DARK:shade(BODY,1.16));
   }
  });
  /* the jaw opens as he throws his head up and inhales,
@@ -3351,106 +3427,128 @@ function gzDrawBody(beamFn){
     again in recovery (shared with the beam origin) */
  var jawDrop=gzJawDrop();
  faceTag="head";
- /* skull profile: throat -> back of head -> crown -> brow ->
-    nose dip -> blunt snout -> mouth line -> jaw hinge */
- hprism([[0.79,1.66,0.82],[0.76,1.90,0.88],[0.86,2.04,0.92],
-        [1.04,2.10,0.95],[1.24,2.06,0.98],[1.40,2.00,1.0],
-        [1.42,1.93,1.0],[1.34,1.90,0.98],[1.50,1.85,0.92],
-        [1.52,1.75,0.90],[1.47,1.68,0.90],[1.22,1.67,0.95],
-        [0.96,1.63,0.9],[0.84,1.61,0.85]],0.16,BODY);
+ /* v6.07 (Shoma 17:56, Godzilla 2023 head-model photo):
+    the face rebuilt finer toward the reference. Short
+    rounded muzzle, brow shelf overhanging a small eye set
+    far back (dog-like depth between eye and nose tip),
+    concave dip between brow and nose bridge, cheek hollow
+    under the cheekbone, mouth corner running far back
+    under the eye, deep lower jaw, and many small scales
+    and spines overlapping from crown and cheek into the
+    neck -- thin parts, not a few big lumps. */
+ /* skull profile: throat -> occiput -> crown -> forehead
+    -> brow -> socket dip -> nose dip -> rounded muzzle ->
+    mouth line -> cheek hollow -> jaw hinge */
+ hprism([[0.80,1.64,0.80],[0.75,1.86,0.86],[0.82,2.02,0.90],
+        [0.98,2.11,0.94],[1.16,2.10,0.97],[1.32,2.04,1.0],
+        [1.42,1.98,1.0],[1.38,1.92,0.97],[1.44,1.90,0.92],
+        [1.54,1.87,0.88],[1.58,1.80,0.86],[1.57,1.72,0.84],
+        [1.50,1.67,0.86],[1.24,1.66,0.92],[1.00,1.62,0.90],
+        [0.86,1.60,0.84]],0.15,BODY);
  /* crown mass so the top is rounded, not a flat slab */
- hbox(1.00,0,2.03,0.44,0.26,0.14,BODY,{taperTop:0.72,taperFront:0.9});
- /* cheeks / jaw muscles */
+ hbox(1.02,0,2.04,0.40,0.24,0.12,BODY,{taperTop:0.70,taperFront:0.88});
+ /* cheeks / jaw muscles, kept slim */
  [1,-1].forEach(function(side){
-  hbox(1.00,0.17*side,1.79,0.44,0.10,0.30,BODY,{taperFront:0.85});
-  /* heavy brow shelf overhanging the eye -- dark, thick,
-     jutting forward and out, the Minus One glare */
-  hseg([1.36,0.04*side,2.00],[1.02,0.22*side,2.08],0.070,0.055,DARK);
-  hseg([1.34,0.05*side,2.07],[1.06,0.21*side,2.14],0.042,0.034,"#333335");
-  hseg([1.28,0.14*side,1.96],[1.10,0.22*side,2.00],0.040,0.030,DARK);
-  /* no ears on the Minus One head: a cheek spike swept
-     back from the jaw instead */
-  /* v5.97 (Shoma 14:49): a little lion, a little snake --
-     mane-like cheek spikes swept back and out, flat broad
-     skull, sharp eye sunk under the brow */
-  hseg([0.92,0.19*side,1.82],[0.68,0.33*side,1.96],0.036,0.006,DARK);
-  hseg([0.94,0.20*side,1.72],[0.72,0.33*side,1.76],0.030,0.005,DARK);
-  hseg([0.98,0.18*side,1.92],[0.76,0.30*side,2.06],0.028,0.005,DARK);
-  /* v5.96: cheekbone ridge, temple plane and snout side
-     wall as separate masses at different depths, so the
-     face catches light in layers (brow / cheek / jaw)
-     instead of one flat side. */
-  hseg([1.34,0.20*side,1.86],[0.98,0.23*side,1.76],0.040,0.030,shade(BODY,1.16));
-  hseg([1.10,0.19*side,2.02],[0.88,0.21*side,1.94],0.036,0.026,DARK);
-  hseg([1.56,0.12*side,1.83],[1.30,0.19*side,1.74],0.034,0.024,shade(BODY,0.86));
-  /* flared nostril on top of the snout, dark pit */
-  hseg([1.48,0.07*side,1.92],[1.55,0.09*side,1.94],0.034,0.028,"#1c1c1e");
+  hbox(0.98,0.16*side,1.78,0.40,0.09,0.28,BODY,{taperFront:0.82});
+  /* brow shelf: two thin layered ridges overhanging the
+     eye, jutting forward and out -- the Minus One glare */
+  hseg([1.40,0.03*side,2.00],[1.04,0.20*side,2.07],0.046,0.036,DARK);
+  hseg([1.38,0.04*side,2.06],[1.08,0.19*side,2.12],0.028,0.022,"#333335");
+  hseg([1.32,0.13*side,1.96],[1.12,0.20*side,2.00],0.026,0.020,DARK);
+  /* eye socket hollow sunk under the brow, and the cheek
+     hollow under the cheekbone: dark inset planes so the
+     face has real concavities, not only bumps */
+  hseg([1.26,0.17*side,1.95],[1.00,0.19*side,1.89],0.042,0.034,"#1b1b1d");
+  hseg([1.24,0.18*side,1.78],[0.98,0.19*side,1.71],0.030,0.024,shade(BODY,0.62));
+  /* cheekbone ridge and temple plane catching light
+     between the two hollows */
+  hseg([1.36,0.18*side,1.86],[1.00,0.21*side,1.77],0.030,0.022,shade(BODY,1.18));
+  hseg([1.12,0.18*side,2.01],[0.90,0.20*side,1.93],0.026,0.019,DARK);
+  /* muzzle side wall sloping down to the mouth corner */
+  hseg([1.57,0.11*side,1.82],[1.32,0.17*side,1.70],0.026,0.019,shade(BODY,0.88));
+  /* nostril: dark pit on top of the muzzle near the tip,
+     with a thin raised rim behind it */
+  hseg([1.50,0.06*side,1.90],[1.57,0.08*side,1.91],0.026,0.021,"#141415");
+  hseg([1.46,0.05*side,1.93],[1.52,0.07*side,1.94],0.016,0.012,shade(BODY,1.15));
+  /* mane-like cheek spikes swept back and out, thin and
+     long (a little lion, a little snake) */
+  hseg([0.92,0.18*side,1.84],[0.66,0.32*side,1.98],0.026,0.004,DARK);
+  hseg([0.94,0.19*side,1.73],[0.70,0.32*side,1.77],0.022,0.004,DARK);
+  hseg([0.98,0.17*side,1.93],[0.74,0.29*side,2.07],0.020,0.004,DARK);
+  hseg([0.90,0.18*side,1.64],[0.70,0.29*side,1.64],0.018,0.004,DARK);
  });
- /* small branched spikes along the crown, leaning back
-    into the dorsal row */
- [0.82,0.95,1.08,1.21].forEach(function(cx,ci){
-  hseg([cx,0,2.12-ci*0.012],[cx-0.10,0,2.27-ci*0.014],0.026,0.005,DARK);
-  hseg([cx-0.03,0,2.18-ci*0.012],[cx-0.13,0.04,2.27-ci*0.014],0.015,0.003,DARK);
-  hseg([cx-0.03,0,2.18-ci*0.012],[cx-0.13,-0.04,2.27-ci*0.014],0.015,0.003,DARK);
- });
- /* keloid-bumpy skin: lumps on the cheeks and neck */
+ /* crown covered in small overlapping scales, swept back,
+    plus branched spikes leaning into the dorsal row */
  [1,-1].forEach(function(side){
-  [[1.06,1.88],[0.94,1.74],[1.18,1.76],[0.84,1.88]].forEach(function(q){
-   hseg([q[0],0.20*side,q[1]],[q[0]-0.03,0.24*side,q[1]+0.03],
-       0.024,0.014,side>0?DARK:BODY);
-  });
- });
- /* v6.06 (reference model): fine scales and spines
-    overlapping from cheek down the jaw into the neck --
-    many small swept-back points, not a few big lumps */
- [1,-1].forEach(function(side){
-  for(var si=0;si<6;si++){
-   var sx2=1.08-si*0.11,sz2=1.80-si*0.045;
-   hseg([sx2,0.19*side,sz2],[sx2-0.13,0.25*side,sz2+0.03],
-        0.020,0.004,(si%2)?DARK:shade(BODY,1.15));
-   hseg([sx2-0.05,0.17*side,sz2-0.10],[sx2-0.16,0.22*side,sz2-0.06],
-        0.016,0.003,(si%2)?shade(BODY,1.1):DARK);
+  for(var ci=0;ci<7;ci++){
+   var cx2=0.84+ci*0.085,cz2=2.12-ci*0.014;
+   hseg([cx2,0.10*side,cz2],[cx2-0.09,0.13*side,cz2+0.03],
+        0.018,0.005,(ci%2)?DARK:shade(BODY,1.14));
+   hseg([cx2+0.04,0.04*side,cz2+0.015],
+        [cx2-0.05,0.06*side,cz2+0.045],
+        0.015,0.004,(ci%2)?shade(BODY,1.1):DARK);
   }
  });
- /* bridge between the brows + nose ridge down the snout */
- hseg([1.44,0,1.97],[1.24,0,2.09],0.052,0.044,DARK);
- hseg([1.28,0,1.95],[1.56,0,1.89],0.038,0.030,DARK);
- /* blunt squared snout, wider than tall */
- hbox(1.42,0,1.78,0.26,0.23,0.17,BODY,{taperFront:0.62});
+ [0.84,0.97,1.10,1.23].forEach(function(cx,ci){
+  hseg([cx,0,2.12-ci*0.012],[cx-0.10,0,2.26-ci*0.014],0.020,0.004,DARK);
+  hseg([cx-0.03,0,2.17-ci*0.012],[cx-0.12,0.035,2.26-ci*0.014],0.011,0.003,DARK);
+  hseg([cx-0.03,0,2.17-ci*0.012],[cx-0.12,-0.035,2.26-ci*0.014],0.011,0.003,DARK);
+ });
+ /* fine scales overlapping from cheek down the jaw into
+    the neck: many small swept-back points in two rows */
+ [1,-1].forEach(function(side){
+  for(var si=0;si<8;si++){
+   var sx2=1.14-si*0.085,sz2=1.82-si*0.038;
+   hseg([sx2,0.18*side,sz2],[sx2-0.11,0.23*side,sz2+0.025],
+        0.015,0.003,(si%2)?DARK:shade(BODY,1.15));
+   hseg([sx2-0.04,0.16*side,sz2-0.09],
+        [sx2-0.14,0.21*side,sz2-0.055],
+        0.012,0.003,(si%2)?shade(BODY,1.1):DARK);
+  }
+ });
+ /* nose ridge: a thin crest from between the brows down
+    the short muzzle to the nostrils */
+ hseg([1.46,0,1.96],[1.26,0,2.07],0.036,0.030,DARK);
+ hseg([1.30,0,1.94],[1.57,0,1.88],0.026,0.020,DARK);
+ /* short rounded muzzle, wider than tall */
+ hbox(1.45,0,1.77,0.24,0.21,0.16,BODY,{taperFront:0.60});
  /* mouth interior, then the dropped lower jaw as a profile.
-    v5.90: the cavity itself lights up as the energy
-    gathers -- the beam is born in there, not on the snout */
- var mouthCol="#7a1a12"; /* v5.97: red mouth interior (reference busts) */
+    The cavity itself lights up as the energy gathers --
+    the beam is born in there, not on the snout */
+ var mouthCol="#7a1a12"; /* red mouth interior (reference) */
  if(gz.act==="beam"){
-  if(gz.actPhase>=GZ_BEAM.fire-0.45)mouthCol="#cfeaff";
+  if(gz.actPhase>=GZ_BEAM.fire-0.45&&
+     gz.actPhase<=GZ_BEAM.end)mouthCol="#cfeaff";
   else if(gz.actPhase>=GZ_BEAM.hold)mouthCol="#171717"; /* light gone */
   else if(gz.actPhase>=GZ_BEAM.fin)mouthCol="#7fc4ff";
   else if(gz.charge>0.55)mouthCol="#3a6a9a";
  }
  faceTag="mouth";
- hbox(1.28,0,1.66-jawDrop*0.45,0.50,0.26,0.11,mouthCol);
+ hbox(1.28,0,1.66-jawDrop*0.45,0.50,0.24,0.11,mouthCol);
  /* tongue on the lower jaw, dark red */
- hbox(1.28,0,1.60-jawDrop*0.92,0.40,0.15,0.05,"#7e241c");
+ hbox(1.28,0,1.60-jawDrop*0.92,0.40,0.14,0.05,"#7e241c");
  if(gz.act==="beam"&&((gz.actPhase>=GZ_BEAM.fin&&gz.actPhase<GZ_BEAM.hold)||
-    gz.actPhase>=GZ_BEAM.fire-0.45))
-  hbox(1.16,0,1.62-jawDrop*0.4,0.34,0.15,0.10,"#eaf7ff");
+    (gz.actPhase>=GZ_BEAM.fire-0.45&&gz.actPhase<=GZ_BEAM.end)))
+  hbox(1.16,0,1.62-jawDrop*0.4,0.34,0.14,0.10,"#eaf7ff");
  faceTag="head";
- hprism([[0.89,1.67,0.9],[1.37,1.67-jawDrop,0.92],
-        [1.47,1.60-jawDrop,0.88],[1.34,1.52-jawDrop,0.9],
-        [1.01,1.54,0.95],[0.87,1.59,0.9]],0.13,DARK);
- /* teeth: irregular conical rows, uneven lengths, the
-    front uppers longest -- a predator's mouth, not a
-    uniform comb */
+ /* deep lower jaw with a chin, hinge fixed at the back */
+ hprism([[0.88,1.66,0.9],[1.34,1.66-jawDrop,0.92],
+        [1.50,1.59-jawDrop,0.88],[1.44,1.51-jawDrop,0.9],
+        [1.12,1.49-jawDrop*0.85,0.95],[0.88,1.56,0.9]],0.12,DARK);
+ /* teeth: many thin irregular conical fangs, uneven
+    lengths, the front uppers longest */
  [1,-1].forEach(function(side){
-  [[1.45,0.20],[1.39,0.13],[1.33,0.17],[1.26,0.11],
-   [1.19,0.15],[1.12,0.10],[1.05,0.12]].forEach(function(tq){
-   hseg([tq[0],0.13*side,1.70],[tq[0]+0.015,0.14*side,1.70-tq[1]*0.85],
-       0.018,0.003,BELLY);
+  [[1.50,0.19],[1.44,0.12],[1.38,0.16],[1.32,0.10],
+   [1.26,0.14],[1.20,0.09],[1.14,0.12],[1.08,0.08],
+   [1.02,0.10]].forEach(function(tq){
+   hseg([tq[0],0.12*side,1.69],[tq[0]+0.012,0.13*side,1.69-tq[1]*0.85],
+       0.013,0.002,BELLY);
   });
-  [[1.44,0.13],[1.37,0.09],[1.30,0.12],[1.23,0.08],
-   [1.16,0.10],[1.09,0.07]].forEach(function(tq){
-   hseg([tq[0],0.11*side,1.60-jawDrop],
-       [tq[0]+0.01,0.12*side,1.60-jawDrop+tq[1]*0.85],0.015,0.003,BELLY);
+  [[1.48,0.12],[1.42,0.08],[1.36,0.11],[1.30,0.07],
+   [1.24,0.10],[1.18,0.06],[1.12,0.08],[1.06,0.06]
+  ].forEach(function(tq){
+   hseg([tq[0],0.10*side,1.60-jawDrop],
+       [tq[0]+0.008,0.11*side,1.60-jawDrop+tq[1]*0.85],0.011,0.002,BELLY);
   });
  });
  faceTag="";
@@ -3461,9 +3559,9 @@ function gzDrawBody(beamFn){
  /* v5.96: the front of the row starts behind the head,
     on the neck/back centreline, so no fin grows through
     the relocated skull. */
- /* v6.06: the front rows climb the back of the extended
-    neck, shrinking toward the small head */
- var finLine=[[0.34,2.30,0.10],[0.18,2.08,0.18],[0.02,1.86,0.30],
+ /* v6.07: the front rows climb the back of the leaning
+    neck (top reach removed), shrinking toward the head */
+ var finLine=[[0.40,2.14,0.12],[0.24,1.98,0.20],[0.04,1.82,0.30],
    [-0.24,1.60,0.46],
    [-0.52,1.30,0.62],[-0.84,1.02,0.54],[-1.24,0.86,0.46],
    [-1.64,0.70,0.38],[-2.04,0.62,0.34],[-2.42,0.52,0.28],
@@ -3512,8 +3610,12 @@ function gzDrawBody(beamFn){
      (v5.92), side rows offset from that line. */
   var jx=((fi*37)%5-2)*0.018,jz=((fi*53)%5-2)*0.016,
       js=0.92+((fi*29)%5)*0.045;
-  var fx=f[0]+jx,fz=f[1]+preLift+jz;
-  var spC=spineYAt(fx),spS=spineYAt(fx-0.10-jx*0.6);
+  /* front rows ride the neck's walking sway */
+  var fsw=fi===0?0.8:(fi===1?0.55:(fi===2?0.3:0));
+  var fx=f[0]+jx+(headPose.swayX||0)*fsw,
+      fz=f[1]+preLift+jz+(headPose.swayZ||0)*fsw;
+  var spC=spineYAt(fx)+(headPose.swayY||0)*fsw,
+      spS=spineYAt(fx-0.10-jx*0.6)+(headPose.swayY||0)*fsw;
   fin(fx,fz,f[2]*js,spC,fc,ext,true,spC);
   var sideOff=Math.min(0.20,f[2]*0.34)*(0.9+((fi*17)%3)*0.1);
   fin(fx-0.10-jx*0.6,fz-0.06-preLift*0.2,f[2]*0.72*(1.08-js*0.12),
@@ -3562,31 +3664,36 @@ function gzDrawBody(beamFn){
  var ep=P(HP([1.10,0.17*eyeSide,1.91]));
  /* v5.91 (Shoma 14:28): small, sharp, dark -- no big round
     white eye. A narrow amber slit of an eye glaring out
-    from under the brow, lit blue only while charging. */
+    from under the brow, lit blue only while charging.
+    v6.07: a real socket hollow around it -- a larger dark
+    pit, the eye itself still small inside it. */
+ ctx.fillStyle="rgba(8,8,8,.88)";ctx.beginPath();
+ ctx.ellipse(ep[0],ep[1],Math.max(1.2,TW()*0.030),
+             Math.max(0.9,TW()*0.020),-0.35*eyeSide,0,7);ctx.fill();
  ctx.fillStyle="rgba(10,9,7,.95)";ctx.beginPath();
- ctx.ellipse(ep[0],ep[1],Math.max(0.9,TW()*0.016),
-             Math.max(0.7,TW()*0.012),-0.35*eyeSide,0,7);ctx.fill();
+ ctx.ellipse(ep[0],ep[1],Math.max(0.9,TW()*0.019),
+             Math.max(0.7,TW()*0.013),-0.35*eyeSide,0,7);ctx.fill();
  ctx.fillStyle=(gz.act==="beam"&&((gz.charge>0.9&&gz.actPhase<GZ_BEAM.hold)||
    (gz.actPhase>=GZ_BEAM.fire-0.45&&gz.actPhase<=GZ_BEAM.end)))
   ?"#bfe6ff":"#c79a45";
  ctx.beginPath();
  ctx.ellipse(ep[0]+TW()*0.002,ep[1]+TW()*0.0015,
-             Math.max(0.4,TW()*0.007),Math.max(0.3,TW()*0.0045),
+             Math.max(0.4,TW()*0.008),Math.max(0.3,TW()*0.005),
              -0.35*eyeSide,0,7);ctx.fill();
  ctx.fillStyle="#0a0906";ctx.beginPath();
  ctx.ellipse(ep[0]+TW()*0.0035,ep[1]+TW()*0.0015,
              Math.max(0.3,TW()*0.004),Math.max(0.35,TW()*0.005),
              -0.35*eyeSide,0,7);ctx.fill();
  /* brow shadow line slashing down over the eye */
- var bl1=P(HP([1.34,0.09*eyeSide,2.02])),
-     bl2=P(HP([1.06,0.20*eyeSide,2.03]));
+ var bl1=P(HP([1.40,0.08*eyeSide,2.01])),
+     bl2=P(HP([1.05,0.20*eyeSide,2.05]));
  ctx.strokeStyle="rgba(12,11,9,.85)";
  ctx.lineWidth=Math.max(0.6,TW()*0.008);
  ctx.beginPath();ctx.moveTo(bl1[0],bl1[1]);ctx.lineTo(bl2[0],bl2[1]);ctx.stroke();
  /* mouth line running back from the snout to the jaw hinge */
- var ml1=P(HP([1.53,0.15*eyeSide,1.68])),
-     ml2=P(HP([1.22,0.18*eyeSide,1.67])),
-     ml3=P(HP([0.94,0.19*eyeSide,1.65]));
+ var ml1=P(HP([1.56,0.14*eyeSide,1.69])),
+     ml2=P(HP([1.24,0.17*eyeSide,1.67])),
+     ml3=P(HP([0.92,0.18*eyeSide,1.64]));
  ctx.strokeStyle="rgba(10,12,10,.75)";ctx.lineWidth=Math.max(0.4,TW()*0.0045);
  ctx.beginPath();ctx.moveTo(ml1[0],ml1[1]);ctx.lineTo(ml2[0],ml2[1]);
  ctx.lineTo(ml3[0],ml3[1]);ctx.stroke();
