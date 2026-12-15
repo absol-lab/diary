@@ -290,7 +290,59 @@ function load(){
  }
  return false;
 }
+/* v6.12 (Shoma 2026-12-15 18:55): more houses, so the
+   destruction has something to spread through. Empty
+   lots along the streets fill in deterministically
+   (same town every load, existing saved buildings and
+   fixed landmarks untouched, station front / rotary /
+   Kirin grounds / river park kept clear). Runs once on
+   the saved town too, then saves, so his current map
+   gains the houses instead of only a fresh map. */
+function densifyHouses(){
+ function hh(x,y,n){var v=Math.sin(x*127.1+y*311.7+n*74.7)*43758.5453;
+  return v-Math.floor(v);}
+ var added=0;
+ for(var y=0;y<H;y++)for(var x=0;x<W;x++){
+  var a=tile(x,y);
+  if(!a||a.t!=="grass"||a.b||a.fixed)continue;
+  if(x>=23&&x<=33&&y>=20&&y<=32)continue; /* station front */
+  if(x>=39&&x<=48&&y<=9)continue;         /* Kirin grounds */
+  if(y>=riverY(x))continue;                /* levee/river/park */
+  var orthRoad=false,diagRoad=false,orthTrack=false,near2=false;
+  for(var dy=-2;dy<=2;dy++)for(var dx=-2;dx<=2;dx++){
+   if(!dx&&!dy)continue;
+   var b=tile(x+dx,y+dy);if(!b)continue;
+   var ad=Math.abs(dx)+Math.abs(dy),ch=Math.max(Math.abs(dx),Math.abs(dy));
+   if(b.t==="road"||b.t==="plaza"){
+    if(ad===1)orthRoad=true;
+    else if(ch===1)diagRoad=true;
+    else near2=true;
+   }else if(b.t==="track"&&ad===1)orthTrack=true;
+  }
+  var base=orthRoad?0.58:diagRoad?0.36:orthTrack?0.20:near2?0.15:0;
+  if(!base)continue;
+  var f=(x<20&&y>=17)||(x>=29&&y>=19)?1
+       :x>=28?0.78:(y>=34?0.80:0.62);
+  var prob=Math.min(0.85,base*f+(a.zone?0.22:0));
+  if(hh(x,y,1)>=prob)continue;
+  var h2=hh(x,y,2),h3=hh(x,y,3);
+  var kind="R";
+  if(x>=36&&y<14&&h3>0.93)kind="I";
+  else if(h3<(x>=34&&x<=40&&y>=23&&y<=34?0.20:0.12))kind="C";
+  var level=h2<0.55?1:h2<0.85?2:h2<0.96?3:4;
+  if(kind==="R"&&x>=36&&y>=19&&y<=30&&h2>0.80)level=3;
+  a.zone=kind;a.tree=0;
+  a.b={kind:kind,level:level,
+   seed:Math.floor(hh(x,y,4)*1e9),grow:1,
+   rot:districtRot(x,y),special:null,
+   name:NAMES[kind][Math.floor(hh(x,y,5)*NAMES[kind].length)]};
+  added++;
+ }
+ if(added)save();
+ return added;
+}
 if(!load())baseMap();
+densifyHouses();
 function counts(){
  var pop=0,jobs=0,buildings=0,roads=0,zoned=0;
  tiles.forEach(function(a){
@@ -607,7 +659,7 @@ function boxRot(cx,cy,w,d,rot,h,colors,baseZ){
    he leaves (see gzPhysics). */
 function drawBuilding(x,y,a){
  var hit=(typeof gzHit!=="undefined")?gzHit[x+","+y]:null;
- if(!hit){drawBuildingRaw(x,y,a);return;}
+ if(!hit||hit.t<0){drawBuildingRaw(x,y,a);return;}
  var crush=!!hit.crush;
  var p=Math.min(1,hit.t/(crush?0.85:1.5)),e=p*p*(3-2*p);
  var bz=elevAt(x+0.5,y+0.5),base=proj(x+0.5,y+0.5,bz);
@@ -909,14 +961,14 @@ function gzScorchStrength(x,y){
  var sc=gzScorchAt(x,y);return sc?sc.s:0;
 }
 function gzScorchAdd(x,y,radius,power,big){
- var R=radius+(big?0.62:0.42);
+ var R=radius+(big?1.15:0.42);
  var x0=Math.max(0,Math.floor(x-R-1)),x1=Math.min(W-1,Math.ceil(x+R+1));
  var y0=Math.max(0,Math.floor(y-R-1)),y1=Math.min(H-1,Math.ceil(y+R+1));
  for(var yy=y0;yy<=y1;yy++)for(var xx=x0;xx<=x1;xx++){
   var a=tile(xx,yy);if(!a||a.t==="water")continue;
   var d=Math.hypot(xx+0.5-x,yy+0.5-y);
   if(d>R+0.35)continue;
-  var fall=Math.pow(Math.max(0,1-d/(R+0.35)),0.58);
+  var fall=Math.pow(Math.max(0,1-d/(R+0.35)),big?0.46:0.58);
   var s=Math.min(1,fall*(big?1.18:1.02)*
    Math.min(1.15,0.72+power*0.22));
   if(s<0.035)continue;
@@ -925,9 +977,9 @@ function gzScorchAdd(x,y,radius,power,big){
   else gzScorch[key]={s:s,age:0,seed:xx*73856093^yy*19349663};
  }
  var keys=Object.keys(gzScorch);
- if(keys.length>950){
+ if(keys.length>1450){
   keys.sort(function(a,b){return gzScorch[a].s-gzScorch[b].s;});
-  for(var i=0;i<keys.length-850;i++)delete gzScorch[keys[i]];
+  for(var i=0;i<keys.length-1300;i++)delete gzScorch[keys[i]];
  }
 }
 function drawCharredTree(x,y,scale,strength){
@@ -1038,7 +1090,7 @@ function gzTrampleAdd(x,y,radius,strength){
   var a=tile(xx,yy);if(!a||a.t==="water")continue;
   var d=Math.hypot(xx+0.5-x,yy+0.5-y);
   if(d>radius+0.35)continue;
-  var s=Math.min(1,strength*Math.pow(Math.max(0,1-d/(radius+0.35)),0.5));
+  var s=Math.min(1,strength*Math.pow(Math.max(0,1-d/(radius+0.35)),radius>4?0.42:0.5));
   if(s<0.05)continue;
   var key=xx+","+yy,old=gzRubble[key];
   if(old){old.s=Math.max(old.s,s);old.age=0;}
@@ -1049,9 +1101,9 @@ function gzTrampleAdd(x,y,radius,strength){
   else gzScorch[key]={s:s*0.72,age:0,seed:xx*73856093^yy*19349663};
  }
  var keys=Object.keys(gzRubble);
- if(keys.length>950){
+ if(keys.length>1450){
   keys.sort(function(a,b){return gzRubble[a].s-gzRubble[b].s;});
-  for(var i=0;i<keys.length-850;i++)delete gzRubble[keys[i]];
+  for(var i=0;i<keys.length-1300;i++)delete gzRubble[keys[i]];
  }
 }
 function gzCrushAt(x,y,radius){
@@ -1709,23 +1761,32 @@ function vehicleLaunch(v,x,y,power,big,isTrain){
  gzSpawnDebris(v.x,v.y,isTrain?8:4,3.6,34);
 }
 function vehicleBlast(x,y,radius,power,big){
+ /* v6.12: the blast throws vehicles well past the old
+    edge, weaker the farther out they are; the outer
+    ring is blown away and scorched, not incinerated. */
  cars.forEach(function(car){
   var d=Math.hypot(car.x-x,car.y-y);
-  if(d<radius+0.48){
+  var reach=radius+(big?2.4:0.48);
+  if(d<reach){
    if(car.blastCd>0&&!big)return;
    if(car.state==="wreck"&&!big)return;
-   vehicleLaunch(car,x,y,power,big,false);
-  }else if(d<radius+3.4&&car.state==="drive"){
+   var pw=power*Math.max(0.38,1.18-d/(radius+2.6)*0.72);
+   vehicleLaunch(car,x,y,pw,big&&d<radius,false);
+   if(big&&d>=radius)car.burn=Math.min(car.burn,2.5);
+  }else if(d<radius+4.6&&car.state==="drive"){
    car.panic=Math.max(car.panic,3.6);car.fleeX=x;car.fleeY=y;
   }
  });
  trainCars.forEach(function(tc){
   if(tc.x<-90)return;
   var d=Math.hypot(tc.x-x,tc.y-y);
-  if(d<radius+0.72){
+  var reach=radius+(big?1.7:0.72);
+  if(d<reach){
    if(tc.blastCd>0&&!big)return;
    if(tc.state==="wreck"&&!big)return;
-   vehicleLaunch(tc,x,y,power,big,true);
+   var pw=power*Math.max(0.42,1.15-d/(radius+2.2)*0.68);
+   vehicleLaunch(tc,x,y,pw,big&&d<radius,true);
+   if(big&&d>=radius)tc.burn=Math.min(tc.burn,3);
    trainSpeed*=0.35;
   }
  });
@@ -2276,14 +2337,23 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
  gzScorchAdd(x,y,radius,power,big);
  gzTrampleAdd(x,y,radius,big?0.92:0.55);
  vehicleBlast(x,y,radius,power,big);
- var cx=Math.round(x),cy=Math.round(y);
- for(var yy=cy-3;yy<=cy+3;yy++)for(var xx=cx-3;xx<=cx+3;xx++){
+ /* v6.12 (Shoma 18:55): the damage was only where it
+    hit. The loop used to stop at +-3 tiles whatever
+    the radius said; now it covers the whole radius,
+    the core is pulverised (crush), and the outer ring
+    topples a beat later as the shockwave reaches it. */
+ var cx=Math.round(x),cy=Math.round(y),BR=Math.ceil(radius);
+ for(var yy=Math.max(0,cy-BR);yy<=Math.min(H-1,cy+BR);yy++)
+ for(var xx=Math.max(0,cx-BR);xx<=Math.min(W-1,cx+BR);xx++){
   var a=tile(xx,yy);if(!a||!a.b)continue;
-  var key=xx+","+yy;if(gzHit[key])continue;
   var d=Math.hypot(xx+0.5-x,yy+0.5-y);
   if(d>radius)continue;
+  var key=xx+","+yy;
+  var core=big&&d<radius*0.38;
+  if(gzHit[key]){if(core)gzHit[key].crush=true;continue;}
   var px=(xx+0.5-x)||0.3,py=(yy+0.5-y)||0.2,pl=Math.hypot(px,py)||1;
-  gzHit[key]={t:0,dx:px/pl,dy:py/pl,seed:a.b.seed};
+  var delay=big?Math.max(0,d-1.8)*0.09:0;
+  gzHit[key]={t:-delay,dx:px/pl,dy:py/pl,seed:a.b.seed,crush:core};
   gzSpawnDebris(xx+0.5,yy+0.5,12,5.2,52);
  }
  gzSpawnDust(x,y,big?24:6,true);
@@ -2310,10 +2380,12 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
      Everything rises from the impact point -- never a
      screen-wide spread (v5.83). */
   var baseZ=elevAt(x,y);
+  var blastScale=Math.max(1,radius/3.4); /* v6.12 visual reach */
   gzFire.push({kind:"flash",x:x,y:y,z:baseZ,life:0,max:0.70});
-  gzFire.push({kind:"disc",x:x,y:y,z:baseZ,life:0,max:3.2});
+  gzFire.push({kind:"disc",x:x,y:y,z:baseZ,life:0,max:3.2,
+   scale:blastScale});
   gzFire.push({kind:"ball",x:x,y:y,z:baseZ,seed:rnd(),
-   life:0,max:3.4});
+   life:0,max:3.4,scale:blastScale});
   /* thin stem: puffs are born at the ground one after
      another for ~10s and each climbs to the cap underside,
      so the column stays connected ground-to-cap while it
@@ -2332,7 +2404,7 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
    var cdelay=0.55+rnd()*0.9;
    gzFire.push({kind:"cap2",ox:x,oy:y,baseZ:baseZ,
     ang:ca2,rad:cr2,seed:rnd(),zoff:(rnd()-0.5)*13,
-    r:0.42+rnd()*0.40,delay:cdelay,
+    r:0.42+rnd()*0.40,delay:cdelay,scale:blastScale,
     life:-cdelay,max:15.5-cdelay});
   }
  }
@@ -2370,19 +2442,23 @@ function gzBeamWake(ph){
   if(dist<0.12)side=((Math.round(cx*7+cy*13)%2)?1:-1);
   var bx=px*side*0.88+fx*0.42,by=py*side*0.88+fy*0.42;
   var bl=Math.hypot(bx,by)||1;
-  return {qx:qx,qy:qy,dx:bx/bl,dy:by/bl};
+  return {qx:qx,qy:qy,dx:bx/bl,dy:by/bl,dist:dist};
  }
  var hitNew=false;
- var x0=Math.max(0,Math.floor(Math.min(sx,gz.beamTx)-2)),
-     x1=Math.min(W-1,Math.ceil(Math.max(sx,gz.beamTx)+2)),
-     y0=Math.max(0,Math.floor(Math.min(sy,gz.beamTy)-2)),
-     y1=Math.min(H-1,Math.ceil(Math.max(sy,gz.beamTy)+2));
+ var x0=Math.max(0,Math.floor(Math.min(sx,gz.beamTx)-4)),
+     x1=Math.min(W-1,Math.ceil(Math.max(sx,gz.beamTx)+4)),
+     y0=Math.max(0,Math.floor(Math.min(sy,gz.beamTy)-4)),
+     y1=Math.min(H-1,Math.ceil(Math.max(sy,gz.beamTy)+4));
  for(var yy=y0;yy<=y1;yy++)for(var xx=x0;xx<=x1;xx++){
   var a=tile(xx,yy);if(!a||!a.b)continue;
   var key=xx+","+yy;if(gzHit[key])continue;
-  var nb=nearBeam(xx+0.5,yy+0.5,1.4);
+  /* v6.12 (Shoma 18:55): corridor 1.4 -> 2.6 tiles;
+     the outer part topples a beat after the shaft
+     passes, like the pressure wave arriving. */
+  var nb=nearBeam(xx+0.5,yy+0.5,2.6);
   if(!nb)continue;
-  gzHit[key]={t:0,dx:nb.dx,dy:nb.dy,seed:a.b.seed};
+  gzHit[key]={t:-Math.max(0,nb.dist-1.4)*0.10,
+   dx:nb.dx,dy:nb.dy,seed:a.b.seed};
   hitNew=true;
  }
  function blowVehicle(v,radius,power,isTrain){
@@ -2390,13 +2466,13 @@ function gzBeamWake(ph){
   var nb=nearBeam(v.x,v.y,radius);
   if(!nb)return;
   vehicleLaunch(v,nb.qx-nb.dx*0.3,nb.qy-nb.dy*0.3,
-   power,false,isTrain);
+   Math.max(0.65,power*(1.18-nb.dist*0.34)),false,isTrain);
   v.burn=0; /* blown away, not exploded: no fire */
   hitNew=true;
  }
- cars.forEach(function(car){blowVehicle(car,0.85,1.6,false);});
+ cars.forEach(function(car){blowVehicle(car,1.7,1.9,false);});
  trainCars.forEach(function(tc){
-  if(tc.x>-90)blowVehicle(tc,1.0,1.6,true);});
+  if(tc.x>-90)blowVehicle(tc,1.9,1.9,true);});
  if(hitNew){
   gz.shake=Math.min(2.2,gz.shake+0.45*gzScreenVol(gz.x,gz.y));
   if(ph-(gz.beamWakeSnd||0)>0.18){
@@ -2680,7 +2756,7 @@ function gzActUpdate(dt){
   if(ph>=GZ_BEAM.boom&&!gz.beamBoomed){
    /* v6.07: the delayed explosion, after the stillness */
    gz.beamBoomed=true;
-   gzBlastAt(gz.beamTx,gz.beamTy,3.4,3.0,true,gz,20);
+   gzBlastAt(gz.beamTx,gz.beamTy,5.4,3.2,true,gz,20); /* v6.12 wider */
    gz.shake=Math.min(2.4,gz.shake+0.85);
    if(gz.themeOn){
     if(gzAudio.theme&&gzAudio.theme.paused)gzThemeStart();
@@ -2845,7 +2921,7 @@ function gzDrawFire(){
                         :p.seed*997.3);
   if(p.kind==="disc"){
    var dage=p.life;
-   var dr=(0.35+2.65*(1-Math.exp(-dage*1.9)))*TW();
+   var dr=(0.35+2.65*(1-Math.exp(-dage*1.9)))*TW()*(p.scale||1);
    var ds=gzFirePoint(p.x,p.y,p.z+18+10*smooth01(dage/2));
    var alpha=0.72*Math.min(1,dage/0.12)*
      Math.max(0,1-Math.max(0,dage-1.8)/1.4);
@@ -2879,7 +2955,7 @@ function gzDrawFire(){
    }
   }else if(p.kind==="ball"){
    var bage=p.life;
-   var br=Math.max(2,(0.42+1.18*(1-Math.exp(-bage*1.55)))*TW());
+   var br=Math.max(2,(0.42+1.18*(1-Math.exp(-bage*1.55)))*TW()*(0.72+0.28*(p.scale||1)));
    var bs=gzFirePoint(p.x,p.y,p.z+16+46*smooth01(bage/2.8));
    var bFade=1-smooth01((bage-2.3)/1.1);
    if(bFade<=0)return;
@@ -2933,12 +3009,12 @@ function gzDrawFire(){
   }else if(p.kind==="cap2"){
    var cage=p.life+p.delay;
    var grow=smooth01((cage-0.6)/5.5);
-   var crad=p.rad*(0.28+0.88*grow);
+   var crad=p.rad*(0.28+0.88*grow)*(0.72+0.28*(p.scale||1));
    var curl=smooth01((cage-3)/4)*Math.pow(p.rad/2.05,2);
    var cz=gzCapZ(cage,p.baseZ)-curl*22+p.zoff*(1-grow*0.4);
    var cs=gzFirePoint(p.ox+Math.cos(p.ang)*crad,
                       p.oy+Math.sin(p.ang)*crad,cz);
-   var crx=Math.max(2,p.r*(0.55+0.75*grow)*TW());
+   var crx=Math.max(2,p.r*(0.55+0.75*grow)*TW()*(0.85+0.15*(p.scale||1)));
    var cry=crx*(viewMode==="top"?0.80:0.50);
    var cFade=Math.min(1,p.life/0.8)*
      Math.min(1,Math.max(0,(p.max-p.life)/4));
