@@ -1118,7 +1118,7 @@ function gzSetVol(el,gain,v){
   gain.gain.value=v;el.volume=1;
  }else if(el)el.volume=v;
 }
-function gzPlayBuf(buf,vol,rate){
+function gzPlayBuf(buf,vol,rate,delay){
  if(document.hidden||gzAudio.sources.length>=4)return; /* v5.84 cap */ /* v5.64: no sound off-screen */
  if(!buf||!gzAudio.ctx||gzAudio.ctx.state!=="running")return;
  try{
@@ -1129,7 +1129,7 @@ function gzPlayBuf(buf,vol,rate){
   gzAudio.sources.push(src);
   src.onended=function(){var i=gzAudio.sources.indexOf(src);
    if(i>=0)gzAudio.sources.splice(i,1);};
-  src.start();
+  src.start(delay?gzAudio.ctx.currentTime+delay:0);
  }catch(e){}
 }
 function gzBgmStop(on){
@@ -1295,7 +1295,9 @@ function gzPhysics(dt){
    delete gzHit[key];
   }
  });
- gz.shake=Math.max(0,gz.shake-dt*2.6);
+ /* v5.90: seismic linger -- the ground keeps trembling
+    after the foot lands, decaying slowly, not cut off */
+ gz.shake*=Math.exp(-1.35*dt);if(gz.shake<0.01)gz.shake=0;
 }
 function gzFootPlant(){
  gz.stepSide*=-1;
@@ -1303,9 +1305,15 @@ function gzFootPlant(){
  var fx=gz.x+gz.hx*0.35+(-gz.hy)*0.34*side,
      fy=gz.y+gz.hy*0.35+(gz.hx)*0.34*side;
  var vol=gzScreenVol(gz.x,gz.y);
- gzPlayBuf(gzAudio.stepBuf,0.95*vol,0.94+rnd()*0.1);
- gz.shake=Math.min(1.4,gz.shake+0.55*vol);
- gzSpawnDust(fx,fy,2,false);
+ /* v5.90 (Shoma 14:12): each step lands like a huge
+    earthquake -- the real step sample pitched far down,
+    then a delayed low rumble of the ground answering,
+    a hard shake, dust bursting out and chunks kicked up */
+ gzPlayBuf(gzAudio.stepBuf,1.0*vol,0.70+rnd()*0.06);
+ gzPlayBuf(gzAudio.crashBuf,0.38*vol,0.52+rnd()*0.05,0.16);
+ gz.shake=Math.min(2.0,gz.shake+1.05*vol);
+ gzSpawnDust(fx,fy,7,true);
+ gzSpawnDebris(fx,fy,3,1.4,12);
  gzPrints.push({x:fx,y:fy,ang:Math.atan2(gz.hy,gz.hx),life:0});
  if(gzPrints.length>60)gzPrints.shift();
 }
@@ -1389,12 +1397,23 @@ function gzPickBeamTarget(){
  }
  return best||[gz.x+gz.hx*13,gz.y+gz.hy*13];
 }
+/* v5.90 (Shoma 14:14): the Minus One firing sequence at
+   film pacing -- the charge was far too fast. Fins are
+   pushed out one row at a time from the tail tip over
+   7.2s, glowing; he holds and inhales to 8.4s; every fin
+   snaps back at once (implosion, gachan); the energy
+   compresses in his throat to 9.6s; only then does the
+   beam leave his mouth, blast on arrival at 9.92s, chew
+   to 11.9s and recover by 12.8s. One timeline, used by
+   the act update, the fin animation, the jaw and the
+   beam drawing, so they can never drift apart. */
+var GZ_BEAM={fin:7.2,hold:8.4,fire:9.6,blast:9.92,end:11.9,dur:12.8};
 function gzActUpdate(dt){
  if(gz.mode!=="walk"){gz.charge=0;return;}
  var foe=kaijuFoe(gz);
  if(foe){
   /* v5.81: angry -- face the foe and keep the beam on him */
-  kaijuTurn(gz,foe.x-gz.x,foe.y-gz.y,dt,1.35);
+  kaijuTurn(gz,foe.x-gz.x,foe.y-gz.y,dt,0.9);
   gz.beamTx=foe.x;gz.beamTy=foe.y;
  }
  if(gz.act==="none"){
@@ -1405,7 +1424,7 @@ function gzActUpdate(dt){
    gz.act=foe?(fdist<3.4?"tail":"beam")
              :((gz.actCount=(gz.actCount||0)+1)%2?"beam":"tail");
    gz.actPhase=0;gz.tailHitDone=false;
-   gz.actDur=gz.act==="beam"?8.4:1.5;
+   gz.actDur=gz.act==="beam"?GZ_BEAM.dur:1.5;
    if(gz.act==="beam"){
     if(!foe){var t=gzPickBeamTarget();gz.beamTx=t[0];gz.beamTy=t[1];}
     gz.beamBlasted=false;gz.beamSounded=false;gz.snapped=false;gz.compress=0;
@@ -1415,35 +1434,27 @@ function gzActUpdate(dt){
  }
  gz.actPhase+=dt;
  if(gz.act==="beam"){
-  /* v5.64 (Shoma 08:50) Minus One sequence, slowed right
-     down: 0-4.4s fins pop OUT one by one from the tail,
-     glowing as they extend; 4.4-4.9 hold, all out;
-     4.9-5.1 every fin snaps back at once (gachan);
-     5.1-5.6 the energy compresses, throat glowing;
-     5.6 the beam leaves his mouth and its tip races out
-     (about 0.32s to full reach -- fast, but seen to grow,
-     v5.82 Shoma 12:50); the great blast happens when the
-     tip ARRIVES, then 5.92-7.8 the long beam chews the
-     impact point; recover to 8.4s. */
   var ph=gz.actPhase;
-  gz.charge=Math.min(1,ph/4.4);
-  gz.compress=ph<4.9?0:Math.min(1,(ph-4.9)/0.7);
-  if(ph>=4.9&&!gz.snapped){
+  gz.charge=Math.min(1,ph/GZ_BEAM.fin);
+  /* inhale + compression: from all-fins-out to firing */
+  gz.compress=ph<GZ_BEAM.fin?0:
+   Math.min(1,(ph-GZ_BEAM.fin)/(GZ_BEAM.fire-GZ_BEAM.fin));
+  if(ph>=GZ_BEAM.hold&&!gz.snapped){
    gz.snapped=true;
    gz.shake=Math.min(2.0,gz.shake+0.85);
    gzPlayBuf(gzAudio.crashBuf,0.55*gzScreenVol(gz.x,gz.y),1.5);
   }
-  if(ph>=5.6&&!gz.beamSounded){
+  if(ph>=GZ_BEAM.fire&&!gz.beamSounded){
    gz.beamSounded=true;
    gzPlayBuf(gzAudio.beamBuf,1.0*gzScreenVol(gz.x,gz.y),0.96);
   }
-  if(ph>=5.92&&!gz.beamBlasted){
+  if(ph>=GZ_BEAM.blast&&!gz.beamBlasted){
    /* the tip has reached the target: now it explodes */
    gz.beamBlasted=true;
    gzBlastAt(gz.beamTx,gz.beamTy,3.4,3.0,true,gz,20);
    gz.shake=Math.min(2.4,gz.shake+0.85);
   }
-  if(ph>5.92&&ph<7.8&&rnd()<dt*14){
+  if(ph>GZ_BEAM.blast&&ph<GZ_BEAM.end&&rnd()<dt*14){
    /* beam keeps chewing the impact point, sweeping a little */
    var sx=gz.beamTx+Math.sin(ph*2.6)*0.8,
        sy=gz.beamTy+Math.cos(ph*2.1)*0.8;
@@ -1474,9 +1485,12 @@ function gzActUpdate(dt){
   }
  }
  if(gz.actPhase>=gz.actDur){
+  var wasBeam=gz.act==="beam";
   gz.act="none";gz.actPhase=0;gz.charge=0;gz.tailSweep=0;
   gz.compress=0;gz.snapped=false;
-  gz.actT=kaijuFoe(gz)?2.5+rnd()*2:9+rnd()*8;
+  /* the shot burns him too: no rapid fire */
+  gz.actT=wasBeam?(kaijuFoe(gz)?6+rnd()*4:14+rnd()*10)
+                 :(kaijuFoe(gz)?2.5+rnd()*2:9+rnd()*8);
  }
 }
 function gzDrawFire(){
@@ -1533,17 +1547,21 @@ function gzDrawFire(){
   }
  });
 }
-function gzMouthScreen(){
- /* v5.83 (Shoma 13:08 photo: beam came from his eyes):
-    the origin is the MOUTH -- snout front x=1.58, mouth
-    height z=1.58 (upper mouth line 1.70, jaw dropped for
-    the beam), projected exactly like the body P() including
-    roll, not the old eye-height z=1.74. */
+function gzMouthScreen(exit){
+ /* v5.83: the origin is the MOUTH, projected exactly like
+    the body P() including roll. v5.90 (Shoma 14:14): it
+    sat ON the snout and looked pasted on. The origin is
+    now INSIDE the mouth cavity (x=1.28, behind the fangs
+    at x=1.42), so the shaft is born in the throat and
+    emerges between the jaws; exit=true gives the mouth
+    opening itself, for the small fierce core glow. */
  var base=proj(gz.x,gz.y,elevAt(gz.x,gz.y));
  var pf=proj(gz.x+gz.hx,gz.y+gz.hy,elevAt(gz.x,gz.y));
  var ps=proj(gz.x-gz.hy,gz.y+gz.hx,elevAt(gz.x,gz.y));
- var bob=Math.abs(Math.sin(gz.phase))*0.045-(gz.compress||0)*0.07;
- var mx=1.63,mz=1.56,my=mz*(gz.roll||0);
+ var bob=-0.04*Math.pow(Math.abs(Math.sin(gz.phase)),3)-(gz.compress||0)*0.07;
+ var recoil=(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.fire)
+  ?0.10*Math.exp(-(gz.actPhase-GZ_BEAM.fire)*2.2):0;
+ var mx=(exit?1.48:1.28)-recoil*0.8,mz=exit?1.58:1.60,my=mz*(gz.roll||0);
  return [base[0]+(pf[0]-base[0])*mx+(ps[0]-base[0])*my,
          base[1]+(pf[1]-base[1])*mx+(ps[1]-base[1])*my
            -TW()*0.98*(mz+bob)];
@@ -1551,26 +1569,15 @@ function gzMouthScreen(){
 function gzDrawBeam(){
  if(gz.act!=="beam")return;
  var ph=gz.actPhase,mouth=gzMouthScreen();
+ if(ph<GZ_BEAM.fire||ph>GZ_BEAM.end)return;
  ctx.save();
- if(ph>=4.9&&ph<5.6){
-  /* compression: a small, fierce glow gathers in his
-     throat -- not an explosion at his mouth */
-  var k=(ph-4.9)/0.7,r=TW()*(0.10+0.16*k);
-  var g0=ctx.createRadialGradient(mouth[0],mouth[1],0,mouth[0],mouth[1],r);
-  g0.addColorStop(0,"rgba(255,255,255,"+(0.55+0.45*k)+")");
-  g0.addColorStop(0.4,"rgba(140,210,255,"+(0.5*k)+")");
-  g0.addColorStop(1,"rgba(60,140,255,0)");
-  ctx.fillStyle=g0;ctx.beginPath();ctx.arc(mouth[0],mouth[1],r,0,7);ctx.fill();
-  ctx.restore();return;
- }
- if(ph<5.6||ph>7.8){ctx.restore();return;}
- var fade=Math.min(1,(ph-5.6)/0.06,(7.8-ph)/0.35);
+ var fade=Math.min(1,(ph-GZ_BEAM.fire)/0.06,(GZ_BEAM.end-ph)/0.35);
  /* v5.82 (Shoma 12:50): the beam is not a rod that pops into
     existence. Its tip leaves his mouth and races outward,
     reaching the target in about 0.32s -- quick enough not
     to look slow, slow enough to SEE it extend. Until the
     tip arrives there is no impact flash and no blast. */
- var grow=Math.min(1,(ph-5.6)/0.32);
+ var grow=Math.min(1,(ph-GZ_BEAM.fire)/0.32);
  var reach=Math.pow(grow,0.85);
  var sweep=grow>=1?1:0;
  var sx=gz.beamTx+Math.sin(ph*2.6)*0.8*sweep,
@@ -1601,7 +1608,10 @@ function gzDrawBeam(){
    /* taper: full at the mouth, slimmer far away, and
       pinching to a point at the travelling tip */
    var front=grow>=1?1:Math.min(1,(reach-t)/0.16+0.18);
-   ctx.lineWidth=Math.max(0.7,TW()*L[0]*(1.15-0.55*t)*front);
+   /* born narrow in the throat, widening as it exits
+      the jaws -- a jet, not a rod glued to the snout */
+   var root=0.30+0.70*Math.min(1,t/0.05);
+   ctx.lineWidth=Math.max(0.7,TW()*L[0]*(1.15-0.55*t)*front*root);
    ctx.beginPath();ctx.moveTo(pts[i-1][0],pts[i-1][1]);
    ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke();
   }
@@ -1609,7 +1619,7 @@ function gzDrawBeam(){
  /* sparks streaming outward along the beam, behind the tip */
  ctx.fillStyle="rgba(200,238,255,"+(0.85*fade)+")";
  for(i=0;i<26;i++){
-  var tt=(i/26+(ph-5.6)*1.9)%1;
+  var tt=(i/26+(ph-GZ_BEAM.fire)*1.9)%1;
   if(tt>reach)continue;
   var px=mouth[0]+(hit[0]-mouth[0])*tt,
       py=mouth[1]+(hit[1]-mouth[1])*tt;
@@ -1636,12 +1646,35 @@ function gzDrawBeam(){
   grd.addColorStop(1,"rgba(60,120,255,0)");
   ctx.fillStyle=grd;ctx.beginPath();ctx.arc(hit[0],hit[1],fr,0,7);ctx.fill();
  }
- /* small mouth glow only -- the beam is the show */
- grd=ctx.createRadialGradient(mouth[0],mouth[1],0,mouth[0],mouth[1],TW()*0.20);
- grd.addColorStop(0,"rgba(230,248,255,"+(0.85*fade)+")");
- grd.addColorStop(1,"rgba(60,140,255,0)");
- ctx.fillStyle=grd;ctx.beginPath();
- ctx.arc(mouth[0],mouth[1],TW()*0.20,0,7);ctx.fill();
+ ctx.restore();
+}
+/* v5.90: drawn AFTER the body, so the glow sits in the
+   open mouth between the fangs -- compression light
+   gathering in the throat, then the fierce core at the
+   mouth opening while he fires. The shaft itself is
+   drawn BEFORE the body, so the head occludes its root
+   and it truly comes out of his mouth. */
+function gzDrawMouthGlow(){
+ if(gz.act!=="beam")return;
+ var ph=gz.actPhase;
+ ctx.save();
+ if(ph>=GZ_BEAM.hold&&ph<GZ_BEAM.fire){
+  var k=(ph-GZ_BEAM.hold)/(GZ_BEAM.fire-GZ_BEAM.hold);
+  var m=gzMouthScreen(true),r=TW()*(0.08+0.13*k);
+  var g0=ctx.createRadialGradient(m[0],m[1],0,m[0],m[1],r);
+  g0.addColorStop(0,"rgba(255,255,255,"+(0.55+0.45*k)+")");
+  g0.addColorStop(0.4,"rgba(140,210,255,"+(0.5*k)+")");
+  g0.addColorStop(1,"rgba(60,140,255,0)");
+  ctx.fillStyle=g0;ctx.beginPath();ctx.arc(m[0],m[1],r,0,7);ctx.fill();
+ }else if(ph>=GZ_BEAM.fire&&ph<=GZ_BEAM.end){
+  var fade=Math.min(1,(ph-GZ_BEAM.fire)/0.06,(GZ_BEAM.end-ph)/0.35);
+  var m2=gzMouthScreen(true);
+  var g1=ctx.createRadialGradient(m2[0],m2[1],0,m2[0],m2[1],TW()*0.16);
+  g1.addColorStop(0,"rgba(230,248,255,"+(0.85*fade)+")");
+  g1.addColorStop(1,"rgba(60,140,255,0)");
+  ctx.fillStyle=g1;ctx.beginPath();
+  ctx.arc(m2[0],m2[1],TW()*0.16,0,7);ctx.fill();
+ }
  ctx.restore();
 }
 function gzUpdate(dt){
@@ -1686,17 +1719,23 @@ function gzUpdate(dt){
   }
   return;
  }
- var speed=gz.act!=="none"?0:(gz.mode==="approach"?1.35:(foe?0.95:0.62));
+ /* v5.90 (Shoma 14:12): no more comical trot. He walks
+    slowly, stamping his weight down -- approach 0.52,
+    town walk 0.32, advancing on a foe 0.44 tiles/s, with
+    a long 0.78-tile stride, so a foot lands only every
+    ~2.4s in town and each landing is an event. */
+ var speed=gz.act!=="none"?0:((gz.mode==="approach"||gz.mode==="leave")?0.52:(foe?0.44:0.32));
  if(foe&&d<=3.6)speed=0; /* in range: stand and fight */
- kaijuTurn(gz,dx,dy,dt,1.35);
+ kaijuTurn(gz,dx,dy,dt,0.85); /* turning that mass is slow */
  if(d>0.05){
   var step=Math.min(speed*dt,d);
   gz.x+=dx/d*step;gz.y+=dy/d*step;
  }
  var prevPhase=gz.phase;
- gz.phase+=dt*speed/0.55*Math.PI;
+ gz.phase+=dt*speed/0.78*Math.PI;
  gz.stagger=Math.max(0,(gz.stagger||0)-dt);
- gz.roll=Math.sin(gz.phase)*0.045+Math.sin((gz.stagger||0)*22)*0.05*(gz.stagger||0);
+ /* the whole mass rolls onto the planted leg */
+ gz.roll=Math.sin(gz.phase)*0.075+Math.sin((gz.stagger||0)*22)*0.05*(gz.stagger||0);
  if(Math.floor((gz.phase-Math.PI/2)/Math.PI)!==
     Math.floor((prevPhase-Math.PI/2)/Math.PI))
   gzFootPlant();
@@ -1731,13 +1770,16 @@ function gzDrawBody(){
  var fwdS=[pf[0]-base[0],pf[1]-base[1]],
      sideS=[ps[0]-base[0],ps[1]-base[1]],
      upS=[0,-TW()*0.98];
- var bob=Math.abs(Math.sin(gz.phase))*0.045-(gz.compress||0)*0.07;
+ var bob=-0.04*Math.pow(Math.abs(Math.sin(gz.phase)),3)-(gz.compress||0)*0.07;
  var viewer=viewMode==="top"?[0.35,0.94]:[0.707,0.707];
  function P(p){
   /* v5.83 (Shoma 13:09-13:10): less deformed -- longer
      body axis, slimmer width, slightly lower stance, closer
      to the real suit proportions */
   var px=p[0]*1.10, pz=p[2]*0.96;
+  /* firing recoil: the head and chest are thrown back */
+  if(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.fire)
+   px-=0.10*Math.exp(-(gz.actPhase-GZ_BEAM.fire)*2.2)*Math.max(0,pz-0.8);
   var yy=p[1]*0.92+pz*gz.roll;
   return [base[0]+fwdS[0]*px+sideS[0]*yy+upS[0]*(pz+bob),
           base[1]+fwdS[1]*px+sideS[1]*yy+upS[1]*(pz+bob)];
@@ -1881,8 +1923,8 @@ function gzDrawBody(){
  /* legs: thigh, shin, planted foot with toes */
  [1,-1].forEach(function(side){
   var lp=ph+(side>0?0:Math.PI);
-  var fx=0.44*Math.sin(lp),
-      lift=0.17*Math.max(0,Math.cos(lp));
+  var fx=0.40*Math.sin(lp),
+      lift=0.13*Math.max(0,Math.cos(lp));
   var hip=[-0.16,0.30*side,0.94],
       knee=[(hip[0]+fx)/2+0.24,0.37*side,0.54+lift*0.45],
       ankle=[fx-0.06,0.35*side,0.16+lift];
@@ -1922,7 +1964,16 @@ function gzDrawBody(){
     hanging outside the lower jaw. */
  seg([0.52,0,1.52],[0.86,0,1.80],0.42,0.30,BODY);
  seg([0.58,0,1.66],[0.88,0,1.88],0.34,0.26,BODY);
- var jawDrop=(gz.act==="beam"&&gz.actPhase>4.9)?0.34:0.13;
+ /* the jaw opens slowly as he inhales, wide for the
+    shot, and closes again in recovery */
+ var jawDrop=0.13;
+ if(gz.act==="beam"){
+  var jp=gz.actPhase;
+  if(jp>GZ_BEAM.fin&&jp<=GZ_BEAM.end)
+   jawDrop=0.13+0.25*Math.min(1,(jp-GZ_BEAM.fin)/(GZ_BEAM.fire-GZ_BEAM.fin));
+  else if(jp>GZ_BEAM.end)
+   jawDrop=0.13+0.25*Math.max(0,1-(jp-GZ_BEAM.end)/(GZ_BEAM.dur-GZ_BEAM.end));
+ }
  /* skull profile: throat -> back of head -> crown -> brow ->
     nose dip -> blunt snout -> mouth line -> jaw hinge */
  prism([[0.79,1.66,0.82],[0.77,1.88,0.88],[0.88,2.03,0.92],
@@ -1963,8 +2014,17 @@ function gzDrawBody(){
  seg([1.36,0,1.96],[1.59,0,1.89],0.068,0.052,DARK);
  /* blunt squared snout, wider than tall */
  box(1.40,0,1.79,0.27,0.33,0.23,BODY,{taperFront:0.88});
- /* mouth interior, then the dropped lower jaw as a profile */
- box(1.30,0,1.66-jawDrop*0.45,0.52,0.30,0.10,"#2a2018");
+ /* mouth interior, then the dropped lower jaw as a profile.
+    v5.90: the cavity itself lights up as the energy
+    gathers -- the beam is born in there, not on the snout */
+ var mouthCol="#2a2018";
+ if(gz.act==="beam"){
+  if(gz.actPhase>=GZ_BEAM.hold)mouthCol="#cfeaff";
+  else if(gz.charge>0.55)mouthCol="#3a6a9a";
+ }
+ box(1.30,0,1.66-jawDrop*0.45,0.52,0.30,0.10,mouthCol);
+ if(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.fin)
+  box(1.16,0,1.62-jawDrop*0.4,0.34,0.20,0.16,"#eaf7ff");
  prism([[0.89,1.67,0.9],[1.37,1.67-jawDrop,0.92],
         [1.47,1.60-jawDrop,0.88],[1.34,1.52-jawDrop,0.9],
         [1.01,1.54,0.95],[0.87,1.59,0.9]],0.16,DARK);
@@ -1998,18 +2058,18 @@ function gzDrawBody(){
   var ext=0,lit=0;
   if(gz.act==="beam"){
    var order=finLine.length-1-fi; /* 0 = tail tip */
-   var start=order*(3.68/Math.max(1,finLine.length-1));
-   var k=(gz.actPhase-start)/0.42;
+   var start=order*(6.4/Math.max(1,finLine.length-1));
+   var k=(gz.actPhase-start)/0.8;
    if(k>0){
     k=Math.min(1,k);
-    /* back-out overshoot: it springs out, then settles */
-    var c=1.9,u=k-1;
+    /* pushed out from the base, heavy, slight overshoot */
+    var c=1.2,u=k-1;
     ext=Math.max(0,Math.min(1.08,1+(c+1)*u*u*u+c*u*u));
     lit=Math.min(1,k*1.6);
    }
-   if(gz.actPhase>=4.9){
-    /* gachan: all fins slam back together in 0.18s */
-    var back=Math.min(1,(gz.actPhase-4.9)/0.18);
+   if(gz.actPhase>=GZ_BEAM.hold){
+    /* gachan: all fins slam back together in 0.25s */
+    var back=Math.min(1,(gz.actPhase-GZ_BEAM.hold)/0.25);
     ext*=1-back*back;
     lit*=1-back*0.85;
    }
@@ -2104,7 +2164,7 @@ function gzDrawDebris(){
    they retreat, then flies away. Destruction stays visual
    only; saved town data is never touched. */
 function kaijuActor(kind,name){
- return {kind:kind,name:name,x:-8,y:20,hx:1,hy:0,phase:0,roll:0,
+ return {kind:kind,name:name,x:-8,y:20,hx:1,hy:0,phase:0,roll:0,stepSide:-1,
   mode:"absent",wi:0,way:[],hp:100,hpMax:100,foe:null,anger:0,
   stagger:0,act:"none",
   actPhase:0,actT:6,hitDone:false,zOff:0,beamT:[],timer:0,
@@ -2242,15 +2302,50 @@ function kaijuTarget(){
          Math.hypot(b.x-ultra.x,b.y-ultra.y);});
  return cands[0];
 }
+/* v5.90 (Shoma 14:12): the other giants get the same
+   weight -- long strides, slow steps, and every landing
+   shakes the ground with dust, a footprint and the real
+   step sample pitched down. Ghidorah flies low, so his
+   wingbeat lands as a downdraft thump instead. */
+function kaijuStride(k){
+ return k.kind==="ghidorah"?0.92:k.kind==="kong"?0.74:0.68;
+}
+function kaijuFootPlant(k){
+ var vol=gzScreenVol(k.x,k.y);
+ if(k.kind==="ghidorah"){
+  gz.shake=Math.min(1.8,gz.shake+0.35*vol);
+  gzSpawnDust(k.x,k.y,5,true);
+  gzPlayBuf(gzAudio.stepBuf,0.5*vol,0.60+rnd()*0.06);
+  return;
+ }
+ if((k.zOff||0)>0.12)return; /* still flying: no landing */
+ k.stepSide=(k.stepSide||-1)*-1;
+ var fx=k.x+k.hx*0.35+(-k.hy)*0.34*k.stepSide,
+     fy=k.y+k.hy*0.35+(k.hx)*0.34*k.stepSide;
+ var kong=k.kind==="kong";
+ gzPlayBuf(gzAudio.stepBuf,(kong?1.0:0.85)*vol,
+  (kong?0.66:0.82)+rnd()*0.06);
+ if(kong)gzPlayBuf(gzAudio.crashBuf,0.32*vol,0.52+rnd()*0.05,0.15);
+ gz.shake=Math.min(2.0,gz.shake+(kong?0.9:0.55)*vol);
+ gzSpawnDust(fx,fy,kong?6:4,true);
+ if(kong)gzSpawnDebris(fx,fy,3,1.3,11);
+ gzPrints.push({x:fx,y:fy,ang:Math.atan2(k.hy,k.hx),life:0});
+ if(gzPrints.length>60)gzPrints.shift();
+}
 function kaijuMove(k,tx,ty,speed,dt){
  var dx=tx-k.x,dy=ty-k.y,d=Math.hypot(dx,dy);
  if(d<0.05)return d;
  /* v5.81: heading turns at a limited rate (visible direction
-    change when angered) while the body moves to the target. */
- kaijuTurn(k,dx,dy,dt,k.kind==="ultraman"?2.8:1.6);
+    change when angered) while the body moves to the target.
+    v5.90: turning that mass is slow. */
+ kaijuTurn(k,dx,dy,dt,k.kind==="ultraman"?2.2:0.95);
  var step=Math.min(speed*dt,d);
  k.x+=dx/d*step;k.y+=dy/d*step;
- k.phase+=dt*speed/0.55*Math.PI;
+ var prevPhase=k.phase;
+ k.phase+=dt*speed/kaijuStride(k)*Math.PI;
+ if(Math.floor((k.phase-Math.PI/2)/Math.PI)!==
+    Math.floor((prevPhase-Math.PI/2)/Math.PI))
+  kaijuFootPlant(k);
  return d;
 }
 function kaijuUpdate(k,dt){
@@ -2258,7 +2353,8 @@ function kaijuUpdate(k,dt){
  k.anger=Math.max(0,(k.anger||0)-dt);
  if(k.anger<=0)k.foe=null;
  k.stagger=Math.max(0,k.stagger-dt);
- k.roll=Math.sin(k.phase)*0.04+Math.sin(k.stagger*22)*0.06*k.stagger;
+ k.roll=Math.sin(k.phase)*(k.kind==="kong"?0.075:k.kind==="ghidorah"?0.05:0.03)
+  +Math.sin(k.stagger*22)*0.06*k.stagger;
  k.timer+=dt;
  if(k.kind==="ultraman"){ultraUpdate(k,dt);return;}
  /* Ghidorah / Kong: cross the town, destroying as they go */
@@ -2296,10 +2392,10 @@ function kaijuUpdate(k,dt){
   var range=k.kind==="ghidorah"?7:1.9;
   if(fdist>range){
    kaijuMove(k,foe.x,foe.y,
-    k.mode==="approach"?(k.kind==="ghidorah"?1.9:1.35)
-                       :(k.kind==="ghidorah"?1.5:1.15),dt);
+    k.mode==="approach"?(k.kind==="ghidorah"?0.85:0.55)
+                       :(k.kind==="ghidorah"?0.68:0.50),dt);
   }else{
-   kaijuTurn(k,fdx,fdy,dt,1.6);
+   kaijuTurn(k,fdx,fdy,dt,0.95);
    if(k.actT<=0){
     k.act=k.kind==="ghidorah"?"beam":"beat";
     k.actPhase=0;k.hitDone=false;
@@ -2315,7 +2411,8 @@ function kaijuUpdate(k,dt){
  var target=k.way[Math.min(k.wi,k.way.length-1)];
  if(!target){k.mode="absent";return;}
  var d=kaijuMove(k,target[0],target[1],
-   k.mode==="approach"?(k.kind==="ghidorah"?1.9:1.35):0.62,dt);
+   k.mode==="walk"?(k.kind==="ghidorah"?0.42:0.32)
+                  :(k.kind==="ghidorah"?0.85:0.52),dt);
  if(d<0.25){
   k.wi++;
   if(k.wi>=k.way.length){k.mode="absent";return;}
@@ -2346,14 +2443,16 @@ function ultraUpdate(k,dt){
   k.zOff=Math.max(0,k.zOff-dt*0.9);
   var tx=foe?foe.x:k.way[Math.min(k.wi,k.way.length-1)][0];
   var ty=foe?foe.y:k.way[Math.min(k.wi,k.way.length-1)][1];
-  kaijuMove(k,tx,ty,2.6,dt);
+  kaijuMove(k,tx,ty,1.9,dt);
   if(kaijuInTown(k)&&k.zOff<=0.05){k.mode="walk";k.zOff=0;
-   gzSpawnDust(k.x,k.y,10,true);gz.shake=Math.min(1.8,gz.shake+0.6);}
+   gzSpawnDust(k.x,k.y,14,true);gz.shake=Math.min(2.0,gz.shake+1.1);
+   gzPlayBuf(gzAudio.stepBuf,0.95*gzScreenVol(k.x,k.y),0.74);
+   gzPlayBuf(gzAudio.crashBuf,0.35*gzScreenVol(k.x,k.y),0.55,0.16);}
   return;
  }
  if(k.mode==="leave"){
   k.zOff+=dt*1.5;
-  kaijuMove(k,k.way[0][0],k.way[0][1],2.8,dt);
+  kaijuMove(k,k.way[0][0],k.way[0][1],2.2,dt);
   if(k.zOff>3.2||k.x<-4||k.x>W+4||k.y<-4||k.y>H+4)k.mode="absent";
   return;
  }
@@ -2367,7 +2466,7 @@ function ultraUpdate(k,dt){
   /* no kaiju: patrol the town, harming nothing */
   var target=k.way[Math.min(k.wi,k.way.length-1)];
   if(!target){k.mode="leave";k.way=[[k.x+k.hx*34,k.y+k.hy*34]];return;}
-  var d=kaijuMove(k,target[0],target[1],0.85,dt);
+  var d=kaijuMove(k,target[0],target[1],0.55,dt);
   if(d<0.3){k.wi++;if(k.wi>=k.way.length){
    k.mode="leave";k.way=[[k.x+k.hx*34,k.y+k.hy*34]];k.wi=0;}}
   return;
@@ -2407,7 +2506,7 @@ function ultraUpdate(k,dt){
   return;
  }
  if(dist>1.85){
-  kaijuMove(k,foe.x,foe.y,dist>5?1.9:1.15,dt);
+  kaijuMove(k,foe.x,foe.y,dist>5?1.25:0.80,dt);
  }else{
   var moves=["punch","chop","kick","punch"];
   k.act=moves[Math.floor(rnd()*moves.length)];
@@ -2433,7 +2532,8 @@ function kaijuDraw(k){
      sideS=[ps[0]-base[0],ps[1]-base[1]],
      upS=[0,-TW()*0.98];
  var bob=k.kind==="ghidorah"?Math.sin(k.phase*1.7)*0.07
-        :Math.abs(Math.sin(k.phase))*0.04;
+        :k.kind==="kong"?-0.04*Math.pow(Math.abs(Math.sin(k.phase)),3)
+        :Math.abs(Math.sin(k.phase))*0.025;
  var viewer=viewMode==="top"?[0.35,0.94]:[0.707,0.707];
  function P(p){
   /* v5.83 (Shoma 13:10): less deformed, closer to the real
@@ -2610,7 +2710,7 @@ function kaijuDraw(k){
   /* legs: bent, heavy */
   [1,-1].forEach(function(side){
    var lp=ph+(side>0?0:Math.PI);
-   var fx=0.34*Math.sin(lp),lift=0.12*Math.max(0,Math.cos(lp));
+   var fx=0.37*Math.sin(lp),lift=0.10*Math.max(0,Math.cos(lp));
    var hip=[-0.30,0.34*side,1.02],
        knee=[(hip[0]+fx)/2+0.30,0.46*side,0.56+lift*0.4],
        ankle=[fx-0.10,0.44*side,0.16+lift];
@@ -2633,12 +2733,12 @@ function kaijuDraw(k){
   /* long arms, knuckle-walking; beating his chest in act */
   [1,-1].forEach(function(side){
    var lp=ph+(side>0?Math.PI:0);
-   var fx=0.42*Math.sin(lp),lift=0.16*Math.max(0,Math.cos(lp));
+   var fx=0.37*Math.sin(lp),lift=0.12*Math.max(0,Math.cos(lp));
    var sh=[0.48,0.58*side,1.92],
        el=[0.62+fx*0.5,0.88*side,1.02+lift*0.5],
        fist=[0.86+fx,0.92*side,0.20+lift];
    if(k.act==="beat"){
-    var beat=Math.abs(Math.sin(k.actPhase*11))*0.5;
+    var beat=Math.abs(Math.sin(k.actPhase*7))*0.5;
     el=[0.72,0.78*side,1.45];
     fist=[0.78-beat*0.25,0.34*side,1.72-beat*0.1];
    }
@@ -2673,7 +2773,7 @@ function kaijuDraw(k){
   /* legs */
   [1,-1].forEach(function(side){
    var lp=ph+(side>0?0:Math.PI);
-   var fx=0.40*Math.sin(lp),lift=0.16*Math.max(0,Math.cos(lp));
+   var fx=0.34*Math.sin(lp),lift=0.13*Math.max(0,Math.cos(lp));
    var hip=[-0.02,0.20*side,1.52],
        knee=[(hip[0]+fx)/2+0.10,0.24*side,0.80+lift*0.4],
        ankle=[fx-0.04,0.24*side,0.14+lift];
@@ -2856,10 +2956,14 @@ function drawGodzilla(dt){
  if(gz.mode!=="absent")actors.push(gz);
  KAIJU.forEach(function(k){if(k.mode!=="absent")actors.push(k);});
  actors.sort(function(a,b){return (a.x+a.y)-(b.x+b.y);});
+ /* v5.90: beam shaft first, so Godzilla's own head
+    occludes its root and it emerges from inside his
+    mouth; the mouth glow goes on after the body */
+ gzDrawBeam();
  actors.forEach(function(k){
   if(k===gz)gzDrawBody();else kaijuDraw(k);
  });
- gzDrawBeam();
+ gzDrawMouthGlow();
  KAIJU.forEach(function(k){kaijuDrawBeam(k);});
  gzDrawFire();
  gzDrawDebris();
@@ -2907,8 +3011,12 @@ function drawCity(dt){
  ctx.fillStyle="#5d8a4a";ctx.fillRect(0,0,w,h);
  ctx.save();
  if(gz.shake>0.01){
-  var sh=gz.shake*Math.min(9,TW()*0.14);
-  ctx.translate((Math.random()-0.5)*2*sh,(Math.random()-0.5)*1.4*sh);
+  /* v5.90: a low seismic sway that rolls through the
+     town, not frame-to-frame jitter */
+  var sh=gz.shake*Math.min(11,TW()*0.16);
+  var tNow=performance.now()/1000;
+  ctx.translate(Math.sin(tNow*43)*sh+Math.sin(tNow*17.3)*sh*0.6,
+                Math.sin(tNow*59+1.7)*sh*0.55);
  }
  // (v5.30: no flat slab -- terrain relief carries the ground)
  var order=[];
