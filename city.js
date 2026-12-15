@@ -967,7 +967,8 @@ function drawTrain(dt){
    leaves. Roar stops the BGM outright; his theme takes over.
    Footsteps/crashes are real samples (Kenney CC0 impacts +
    gravel steps, pitched down heavy), never synthesised. */
-var gz={x:-6,y:34.5,wi:0,phase:0,hx:1,hy:0,stepSide:-1,lastStep:0,
+var gz={kind:"godzilla",name:"ゴジラ",foe:null,anger:0,hp:100,hpMax:100,
+ x:-6,y:34.5,wi:0,phase:0,hx:1,hy:0,stepSide:-1,lastStep:0,
  mode:"absent",nextIn:10,roared:false,themeOn:false,bgmStopped:false,
  shake:0,roll:0,themeIn:-1,themeRetry:0,roaredLeave:false,
  actT:9,act:"none",actPhase:0,actDur:0,beamTx:0,beamTy:0,charge:0,tailSweep:0,
@@ -1219,6 +1220,7 @@ function gzSpawnDust(x,y,n,big){
 }
 function gzSmash(){
  if(gz.x<-1||gz.x>W+1||gz.y<-1||gz.y>H+1)return;
+ kaijuBodyBump(gz,1.9);
  var cx=Math.round(gz.x),cy=Math.round(gz.y);
  for(var y=cy-2;y<=cy+2;y++)for(var x=cx-2;x<=cx+2;x++){
   var a=tile(x,y);if(!a||!a.b)continue;
@@ -1287,7 +1289,8 @@ function gzFootPlant(){
    saved town is never touched. Beam sound is a real sample
    (Kenney CC0 laserLarge + explosionCrunch, pitched down),
    never synthesised. */
-function gzBlastAt(x,y,radius,power,big){
+function gzBlastAt(x,y,radius,power,big,attacker,dmg){
+ kaijuBlastHits(attacker,x,y,radius,dmg||0);
  var cx=Math.round(x),cy=Math.round(y);
  for(var yy=cy-3;yy<=cy+3;yy++)for(var xx=cx-3;xx<=cx+3;xx++){
   var a=tile(xx,yy);if(!a||!a.b)continue;
@@ -1346,14 +1349,23 @@ function gzPickBeamTarget(){
 }
 function gzActUpdate(dt){
  if(gz.mode!=="walk"){gz.charge=0;return;}
+ var foe=kaijuFoe(gz);
+ if(foe){
+  /* v5.81: angry -- face the foe and keep the beam on him */
+  kaijuTurn(gz,foe.x-gz.x,foe.y-gz.y,dt,1.35);
+  gz.beamTx=foe.x;gz.beamTy=foe.y;
+ }
  if(gz.act==="none"){
   gz.actT-=dt;
-  if(gz.actT<=0&&gz.x>4&&gz.x<W-4&&gz.y>4&&gz.y<H-4){
-   gz.act=(gz.actCount=(gz.actCount||0)+1)%2?"beam":"tail";
-   gz.actPhase=0;
+  var fdist=foe?Math.hypot(foe.x-gz.x,foe.y-gz.y):1e9;
+  if(gz.actT<=0&&gz.x>4&&gz.x<W-4&&gz.y>4&&gz.y<H-4&&
+     (!foe||fdist<16)){
+   gz.act=foe?(fdist<3.4?"tail":"beam")
+             :((gz.actCount=(gz.actCount||0)+1)%2?"beam":"tail");
+   gz.actPhase=0;gz.tailHitDone=false;
    gz.actDur=gz.act==="beam"?8.4:1.5;
    if(gz.act==="beam"){
-    var t=gzPickBeamTarget();gz.beamTx=t[0];gz.beamTy=t[1];
+    if(!foe){var t=gzPickBeamTarget();gz.beamTx=t[0];gz.beamTy=t[1];}
     gz.beamBlasted=false;gz.snapped=false;gz.compress=0;
    }
   }
@@ -1378,18 +1390,21 @@ function gzActUpdate(dt){
   if(ph>=5.6&&!gz.beamBlasted){
    gz.beamBlasted=true;
    gzPlayBuf(gzAudio.beamBuf,1.0*gzScreenVol(gz.x,gz.y),0.96);
-   gzBlastAt(gz.beamTx,gz.beamTy,2.6,2.2,true);
+   gzBlastAt(gz.beamTx,gz.beamTy,2.6,2.2,true,gz,20);
    gz.shake=Math.min(2.0,gz.shake+0.7);
   }
   if(ph>5.6&&ph<7.8&&rnd()<dt*14){
    /* beam keeps chewing the impact point, sweeping a little */
    var sx=gz.beamTx+Math.sin(ph*2.6)*0.8,
        sy=gz.beamTy+Math.cos(ph*2.1)*0.8;
-   gzBlastAt(sx,sy,1.15,0.8);
+   gzBlastAt(sx,sy,1.15,0.8,false,gz,0);
   }
  }else if(gz.act==="tail"){
   var k=gz.actPhase/gz.actDur;
   gz.tailSweep=Math.sin(Math.min(1,k)*Math.PI)*1.9;
+  if(k>0.32&&k<0.72&&!gz.tailHitDone){
+   gz.tailHitDone=true;kaijuMeleeHit(gz,3.4,14);
+  }
   if(k>0.32&&k<0.72){
    /* tail arc behind him flattens what it passes through */
    var bx=gz.x-gz.hx*2.3+(-gz.hy)*gz.tailSweep*0.8,
@@ -1411,7 +1426,7 @@ function gzActUpdate(dt){
  if(gz.actPhase>=gz.actDur){
   gz.act="none";gz.actPhase=0;gz.charge=0;gz.tailSweep=0;
   gz.compress=0;gz.snapped=false;
-  gz.actT=9+rnd()*8;
+  gz.actT=kaijuFoe(gz)?2.5+rnd()*2:9+rnd()*8;
  }
 }
 function gzDrawFire(){
@@ -1536,28 +1551,35 @@ function gzUpdate(dt){
   if(gz.nextIn<=0){
    var rt=kaijuRoute();
    gz.mode="approach";gz.x=rt.x;gz.y=rt.y;gz.wi=0;gzWay=rt.way;
-   gz.hx=rt.hx;gz.hy=rt.hy;gz.hp=100;gz.stagger=0;
+   gz.hx=rt.hx;gz.hy=rt.hy;gz.hp=100;gz.hpMax=100;gz.stagger=0;
+   gz.foe=null;gz.anger=0;
    gz.roared=false;gz.roaredLeave=false;gz.themeOn=false;gz.themeIn=-1;
    gz.act="none";gz.actT=8+rnd()*6;gz.charge=0;gz.tailSweep=0;gz.compress=0;
    gzLoadAudio();gzRoarOnce();
   }
   return;
  }
- var target=gzWay[Math.min(gz.wi,gzWay.length-1)];
+ gz.anger=Math.max(0,(gz.anger||0)-dt);
+ if(gz.anger<=0)gz.foe=null;
+ var foe=(gz.mode==="walk"||gz.mode==="approach")?kaijuFoe(gz):null;
+ var target=foe?[foe.x,foe.y]:gzWay[Math.min(gz.wi,gzWay.length-1)];
  var dx=target[0]-gz.x,dy=target[1]-gz.y,d=Math.hypot(dx,dy);
- if(d<0.2){
+ if(!foe&&d<0.2){
   gz.wi++;
   if(gz.wi>=gzWay.length){
-   gz.mode="absent";gz.nextIn=150+rnd()*180;
+   gz.mode="absent";gz.nextIn=150+rnd()*180;gz.foe=null;
    gzStopAudio();
    return;
   }
   return;
  }
- var speed=gz.act!=="none"?0:(gz.mode==="approach"?1.35:0.62);
- gz.hx=dx/d;gz.hy=dy/d;
- gz.x+=gz.hx*Math.min(speed*dt,d);
- gz.y+=gz.hy*Math.min(speed*dt,d);
+ var speed=gz.act!=="none"?0:(gz.mode==="approach"?1.35:(foe?0.95:0.62));
+ if(foe&&d<=3.6)speed=0; /* in range: stand and fight */
+ kaijuTurn(gz,dx,dy,dt,1.35);
+ if(d>0.05){
+  var step=Math.min(speed*dt,d);
+  gz.x+=dx/d*step;gz.y+=dy/d*step;
+ }
  var prevPhase=gz.phase;
  gz.phase+=dt*speed/0.55*Math.PI;
  gz.stagger=Math.max(0,(gz.stagger||0)-dt);
@@ -1928,7 +1950,8 @@ function gzDrawDebris(){
    only; saved town data is never touched. */
 function kaijuActor(kind,name){
  return {kind:kind,name:name,x:-8,y:20,hx:1,hy:0,phase:0,roll:0,
-  mode:"absent",wi:0,way:[],hp:100,stagger:0,act:"none",
+  mode:"absent",wi:0,way:[],hp:100,hpMax:100,foe:null,anger:0,
+  stagger:0,act:"none",
   actPhase:0,actT:6,hitDone:false,zOff:0,beamT:[],timer:0,
   victory:0,seed:rnd()*10};
 }
@@ -1949,7 +1972,8 @@ function summonKaiju(kind){
  if(k.mode!=="absent")return;
  var rt=kaijuRoute();
  k.x=rt.x;k.y=rt.y;k.way=rt.way;k.wi=0;k.hx=rt.hx;k.hy=rt.hy;
- k.mode="approach";k.hp=kind==="ghidorah"?130:110;
+ k.mode="approach";k.hp=kind==="ghidorah"?130:110;k.hpMax=k.hp;
+ k.foe=null;k.anger=0;
  k.act="none";k.actPhase=0;k.actT=5+rnd()*4;k.stagger=0;
  k.victory=0;k.timer=0;
  k.zOff=kind==="ghidorah"?0.55:kind==="ultraman"?2.4:0;
@@ -1958,6 +1982,7 @@ function summonKaiju(kind){
 }
 function kaijuSmash(k,radius){
  if(k.x<-1||k.x>W+1||k.y<-1||k.y>H+1)return;
+ kaijuBodyBump(k,radius+0.8);
  var cx=Math.round(k.x),cy=Math.round(k.y);
  for(var y=cy-2;y<=cy+2;y++)for(var x=cx-2;x<=cx+2;x++){
   var a=tile(x,y);if(!a||!a.b)continue;
@@ -1972,7 +1997,64 @@ function kaijuSmash(k,radius){
   gzPlayBuf(gzAudio.crashBuf,0.9*gzScreenVol(x,y),0.9+rnd()*0.16);
  }
 }
+/* v5.81 (Shoma 12:43): every kaiju destroys the town, but when
+   an attack LANDS on another one, the victim gets angry, turns
+   around and fights back. Beams, tail, chest-beat, specium ray
+   and body contact all register; anger lasts 30s and refreshes
+   on every hit, and clears when the foe retreats or vanishes. */
+function kaijuAll(){return [gz,kg,kong,ultra];}
+function kaijuAlive(k){
+ return !!k&&(k.mode==="walk"||k.mode==="approach")&&(k.hp==null||k.hp>0);
+}
+function kaijuFoe(k){
+ if(k.foe&&!kaijuAlive(k.foe))k.foe=null;
+ return k.foe||null;
+}
+function kaijuAnger(victim,attacker){
+ if(!victim||!attacker||victim===attacker)return;
+ if(!kaijuAlive(victim)||!kaijuAlive(attacker))return;
+ var fresh=victim.foe!==attacker;
+ victim.foe=attacker;victim.anger=30;
+ if(victim.actT!=null)victim.actT=Math.min(victim.actT,0.6);
+ if(fresh){msg=(victim.name||"怪獣")+"が怒った";updateStatus();}
+}
+function kaijuBlastHits(attacker,x,y,radius,dmg){
+ if(!attacker)return;
+ kaijuAll().forEach(function(k){
+  if(k===attacker||!kaijuAlive(k))return;
+  if(Math.hypot(k.x-x,k.y-y)>radius+1.15)return;
+  if(dmg>0)kaijuDamage(k,dmg,attacker);else kaijuAnger(k,attacker);
+ });
+}
+function kaijuMeleeHit(attacker,radius,dmg){
+ kaijuAll().forEach(function(k){
+  if(k===attacker||!kaijuAlive(k))return;
+  if(Math.hypot(k.x-attacker.x,k.y-attacker.y)>radius)return;
+  kaijuDamage(k,dmg,attacker);
+  k.x+=(k.x-attacker.x)*0.12;k.y+=(k.y-attacker.y)*0.12;
+ });
+}
+function kaijuBodyBump(attacker,radius){
+ kaijuAll().forEach(function(k){
+  if(k===attacker||!kaijuAlive(k))return;
+  if(Math.hypot(k.x-attacker.x,k.y-attacker.y)>radius)return;
+  var now=performance.now();
+  if(k.lastBump&&now-k.lastBump<4000)return;
+  k.lastBump=now;kaijuAnger(k,attacker);
+ });
+}
+function kaijuTurn(k,dx,dy,dt,rate){
+ if(!dx&&!dy)return;
+ var want=Math.atan2(dy,dx),cur=Math.atan2(k.hy,k.hx);
+ var diff=want-cur;
+ while(diff>Math.PI)diff-=Math.PI*2;
+ while(diff<-Math.PI)diff+=Math.PI*2;
+ var max=(rate||1.5)*dt;
+ cur+=Math.max(-max,Math.min(max,diff));
+ k.hx=Math.cos(cur);k.hy=Math.sin(cur);
+}
 function kaijuRetreat(k){
+ k.foe=null;k.anger=0;
  if(k===gz){
   gz.mode="leave";gz.act="none";gz.charge=0;gz.compress=0;
   gzWay=[[gz.x+gz.hx*34,gz.y+gz.hy*34]];gz.wi=0;
@@ -1982,9 +2064,10 @@ function kaijuRetreat(k){
  k.mode="leave";k.act="none";
  k.way=[[k.x+k.hx*34,k.y+k.hy*34]];k.wi=0;
 }
-function kaijuDamage(k,amt){
+function kaijuDamage(k,amt,attacker){
  if(!k||k.mode==="absent"||k.mode==="leave")return;
  k.hp=(k.hp==null?100:k.hp)-amt;
+ if(attacker&&k.hp>0)kaijuAnger(k,attacker);
  k.stagger=Math.min(1,(k.stagger||0)+0.55);
  gzSpawnDust(k.x+k.hx,k.y+k.hy,7,true);
  gz.shake=Math.min(2.0,gz.shake+0.55);
@@ -1992,6 +2075,7 @@ function kaijuDamage(k,amt){
  if(k.hp<=0)kaijuRetreat(k);
 }
 function kaijuTarget(){
+ if(ultra.foe&&kaijuAlive(ultra.foe))return ultra.foe;
  var cands=[];
  if(gz.mode==="walk"||gz.mode==="approach")cands.push(gz);
  [kg,kong].forEach(function(k){
@@ -2006,14 +2090,18 @@ function kaijuTarget(){
 function kaijuMove(k,tx,ty,speed,dt){
  var dx=tx-k.x,dy=ty-k.y,d=Math.hypot(dx,dy);
  if(d<0.05)return d;
- k.hx=dx/d;k.hy=dy/d;
+ /* v5.81: heading turns at a limited rate (visible direction
+    change when angered) while the body moves to the target. */
+ kaijuTurn(k,dx,dy,dt,k.kind==="ultraman"?2.8:1.6);
  var step=Math.min(speed*dt,d);
- k.x+=k.hx*step;k.y+=k.hy*step;
+ k.x+=dx/d*step;k.y+=dy/d*step;
  k.phase+=dt*speed/0.55*Math.PI;
  return d;
 }
 function kaijuUpdate(k,dt){
  if(k.mode==="absent")return;
+ k.anger=Math.max(0,(k.anger||0)-dt);
+ if(k.anger<=0)k.foe=null;
  k.stagger=Math.max(0,k.stagger-dt);
  k.roll=Math.sin(k.phase)*0.04+Math.sin(k.stagger*22)*0.06*k.stagger;
  k.timer+=dt;
@@ -2024,20 +2112,48 @@ function kaijuUpdate(k,dt){
   if(k.kind==="ghidorah"&&k.act==="beam"){
    if(!k.hitDone&&k.actPhase>0.25){
     k.hitDone=true;
-    k.beamT.forEach(function(t){gzBlastAt(t[0],t[1],1.35,1.1);});
+    k.beamT.forEach(function(t){gzBlastAt(t[0],t[1],1.35,1.1,false,k,13);});
     gzPlayBuf(gzAudio.beamBuf,0.9*gzScreenVol(k.x,k.y),1.35);
    }else if(k.actPhase>0.4&&k.actPhase<2.2&&rnd()<dt*7){
     var t=k.beamT[Math.floor(rnd()*k.beamT.length)];
-    if(t)gzBlastAt(t[0]+(rnd()-0.5),t[1]+(rnd()-0.5),0.95,0.7);
+    if(t)gzBlastAt(t[0]+(rnd()-0.5),t[1]+(rnd()-0.5),0.95,0.7,false,k,0);
    }
   }
   if(k.kind==="kong"&&k.act==="beat"&&!k.hitDone&&k.actPhase>0.7){
-   k.hitDone=true;kaijuSmash(k,1.65);
+   k.hitDone=true;kaijuSmash(k,1.65);kaijuMeleeHit(k,2.7,15);
    gz.shake=Math.min(2.0,gz.shake+0.8);
    gzPlayBuf(gzAudio.crashBuf,0.95,0.72);
   }
   if(k.actPhase>=(k.kind==="ghidorah"?2.4:1.5)){
-   k.act="none";k.actPhase=0;k.actT=6+rnd()*5;
+   k.act="none";k.actPhase=0;
+   k.actT=kaijuFoe(k)?2.2+rnd()*2:6+rnd()*5;
+  }
+  return;
+ }
+ var foe=(k.mode==="walk"||k.mode==="approach")?kaijuFoe(k):null;
+ if(foe){
+  /* v5.81: angry -- turn on the attacker and fight. Ghidorah
+     beams him from range; Kong closes in and beats him. */
+  var fdx=foe.x-k.x,fdy=foe.y-k.y,fdist=Math.hypot(fdx,fdy);
+  if(k.mode==="approach"&&kaijuInTown(k))k.mode="walk";
+  if(k.mode==="walk")kaijuSmash(k,k.kind==="ghidorah"?1.25:1.15);
+  k.actT-=dt;
+  var range=k.kind==="ghidorah"?7:1.9;
+  if(fdist>range){
+   kaijuMove(k,foe.x,foe.y,
+    k.mode==="approach"?(k.kind==="ghidorah"?1.9:1.35)
+                       :(k.kind==="ghidorah"?1.5:1.15),dt);
+  }else{
+   kaijuTurn(k,fdx,fdy,dt,1.6);
+   if(k.actT<=0){
+    k.act=k.kind==="ghidorah"?"beam":"beat";
+    k.actPhase=0;k.hitDone=false;
+    if(k.kind==="ghidorah"){
+     k.beamT=[[foe.x,foe.y],
+              [foe.x+(rnd()-0.5)*1.6,foe.y+(rnd()-0.5)*1.6],
+              [foe.x+(rnd()-0.5)*1.6,foe.y+(rnd()-0.5)*1.6]];
+    }
+   }
   }
   return;
  }
@@ -2109,15 +2225,15 @@ function ultraUpdate(k,dt){
    if(k.actPhase>0.55&&k.actPhase<2.2){
     if(rnd()<dt*16)gzSpawnDust(foe.x,foe.y,2,false);
     if(!k.hitDone&&k.actPhase>1.0){
-     k.hitDone=true;kaijuDamage(foe,26);
-     gzBlastAt(foe.x,foe.y,1.15,0.9);
+     k.hitDone=true;kaijuDamage(foe,26,k);
+     gzBlastAt(foe.x,foe.y,1.15,0.9,false,k,0);
     }
    }
    if(k.actPhase>=2.5){k.act="none";k.actT=7+rnd()*5;}
   }else{ /* punch / chop / kick */
    if(!k.hitDone&&k.actPhase>0.42){
     k.hitDone=true;
-    kaijuDamage(foe,k.act==="kick"?15:11);
+    kaijuDamage(foe,k.act==="kick"?15:11,k);
     if(dist<2.4){ /* knock the kaiju back a step */
      foe.x+=k.hx*0.35;foe.y+=k.hy*0.35;
     }
@@ -2590,15 +2706,15 @@ function drawGodzilla(dt){
   actors.forEach(function(k){
    if(k.mode==="approach")return;
    drawLabel(k.x,k.y,elevAt(k.x,k.y)+165,
-    k===gz?"ゴジラ":k.name);
-   /* hp bar while Ultraman is fighting them */
-   if(k!==ultra&&ultra.mode!=="absent"&&k.hp!=null&&k.hp<100){
+    (k===gz?"ゴジラ":k.name)+(kaijuFoe(k)?"！":""));
+   /* hp bar while damaged (Ultraman or kaiju-vs-kaiju, v5.81) */
+   if(k.hp!=null&&k.hpMax&&k.hp<k.hpMax){
     var bp=proj(k.x,k.y,elevAt(k.x,k.y)+190);
     var bw=TW()*0.95,bh=Math.max(3,TW()*0.07);
     ctx.fillStyle="rgba(0,0,0,.65)";
     ctx.fillRect(bp[0]-bw/2-1,bp[1]-1,bw+2,bh+2);
-    ctx.fillStyle=k.hp>45?"#7ac74a":"#e0483a";
-    ctx.fillRect(bp[0]-bw/2,bp[1],bw*Math.max(0,k.hp)/100,bh);
+    ctx.fillStyle=k.hp>k.hpMax*0.45?"#7ac74a":"#e0483a";
+    ctx.fillRect(bp[0]-bw/2,bp[1],bw*Math.max(0,k.hp)/k.hpMax,bh);
    }
   });
  }
@@ -2799,6 +2915,7 @@ window.openSimCity=function(){
  cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);
 };
 function closeSimCity(){
+ if(typeof resetGesture==="function")resetGesture();
  root.classList.remove("open");document.body.style.overflow="";
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="";
  cancelAnimationFrame(raf);gzStopAudio();save();
@@ -2809,63 +2926,111 @@ document.getElementById("scBack").addEventListener("click",function(){
  msg="街に戻った";updateStatus();});
 window.addEventListener("resize",function(){
  if(root.classList.contains("open"))resize();});
-var pointers={},downInfo=null,pinchD=0;
+/* v5.81 (Shoma 12:42): pinch zoom and drag pan rebuilt as one
+   explicit gesture state machine. The old handler kept stale
+   pointers when iOS swallowed pointerup/cancel (phantom pinch,
+   dead drag), never rebased the remaining finger after a pinch
+   (jump / no pan), zoomed by raw distance ratio (a short finger
+   spacing slammed the zoom), and never panned with the pinch
+   centre. Now: pinch zooms by a clamped ratio around the centre
+   and pans with it; lifting one pinch finger rebases the other
+   with no jump and no tap; tap fires only for a genuine short
+   single-finger press; all state clears on cancel / blur /
+   hidden / close. */
+var pointers={},gesture={mode:"idle"};
+function ptrList(){return Object.keys(pointers).map(function(id){return pointers[id];});}
+function resetGesture(){pointers={};gesture={mode:"idle"};}
+function pinchState(){
+ var p=ptrList();
+ return {d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),
+         cx:(p[0].x+p[1].x)/2,cy:(p[0].y+p[1].y)/2};
+}
 canvas.addEventListener("pointerdown",function(e){
- canvas.setPointerCapture(e.pointerId);
+ try{canvas.setPointerCapture(e.pointerId);}catch(err){}
  pointers[e.pointerId]={x:e.clientX,y:e.clientY};
- if(Object.keys(pointers).length===2){
-  var p=Object.values(pointers);
-  pinchD=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);downInfo=null;
- }else downInfo={x:e.clientX,y:e.clientY,t:performance.now(),moved:false};
+ var n=Object.keys(pointers).length;
+ if(n===1){
+  gesture={mode:"maybeTap",downX:e.clientX,downY:e.clientY,
+           lastX:e.clientX,lastY:e.clientY,t:performance.now()};
+ }else if(n===2){
+  var ps=pinchState();
+  gesture={mode:"pinch",pinchD:ps.d,pinchCx:ps.cx,pinchCy:ps.cy};
+ }else{
+  gesture={mode:"dead"};
+ }
 });
 canvas.addEventListener("pointermove",function(e){
  var prev=pointers[e.pointerId];if(!prev)return;
- var dx=e.clientX-prev.x,dy=e.clientY-prev.y;
  pointers[e.pointerId]={x:e.clientX,y:e.clientY};
  if(interior)return;
- if(Object.keys(pointers).length===2){
-  var p=Object.values(pointers);
-  var d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
-  if(pinchD>0){
-   var r=canvas.getBoundingClientRect();
-   var cx=(p[0].x+p[1].x)/2-r.left,cy=(p[0].y+p[1].y)/2-r.top;
-   var nz=Math.max(0.22,Math.min(1.9,cam.zoom*d/pinchD));
+ if(gesture.mode==="pinch"){
+  if(Object.keys(pointers).length!==2)return;
+  var ps=pinchState();
+  var r=canvas.getBoundingClientRect();
+  var cx=ps.cx-r.left,cy=ps.cy-r.top;
+  if(gesture.pinchD>=24&&ps.d>=24){
+   var ratio=Math.max(0.78,Math.min(1.28,ps.d/gesture.pinchD));
+   var nz=Math.max(0.22,Math.min(1.9,cam.zoom*ratio));
    cam.ox=cx-(cx-cam.ox)*nz/cam.zoom;
    cam.oy=cy-(cy-cam.oy)*nz/cam.zoom;
    cam.zoom=nz;
   }
-  pinchD=d;return;
+  /* pan with the pinch centre, in client px = map px */
+  cam.ox+=ps.cx-gesture.pinchCx;
+  cam.oy+=ps.cy-gesture.pinchCy;
+  gesture.pinchD=ps.d;gesture.pinchCx=ps.cx;gesture.pinchCy=ps.cy;
+  return;
  }
- if(downInfo&&Math.hypot(e.clientX-downInfo.x,e.clientY-downInfo.y)>9)
-  downInfo.moved=true;
- if(downInfo&&downInfo.moved){cam.ox+=dx;cam.oy+=dy;}
+ if(gesture.mode==="maybeTap"||gesture.mode==="rebase"){
+  if(Math.hypot(e.clientX-gesture.downX,e.clientY-gesture.downY)<=9)
+   return; /* lastX stays at the down point: no lost first 9px */
+  gesture.mode="drag";
+ }
+ if(gesture.mode==="drag"){
+  cam.ox+=e.clientX-gesture.lastX;
+  cam.oy+=e.clientY-gesture.lastY;
+  gesture.lastX=e.clientX;gesture.lastY=e.clientY;
+ }
 });
-function pointerUp(e){
- var wasDown=downInfo;
+function pointerEnd(e,cancelled){
+ if(!pointers[e.pointerId])return;
+ var g=gesture;
  delete pointers[e.pointerId];
- if(interior){downInfo=null;return;}
- if(wasDown&&!wasDown.moved&&performance.now()-wasDown.t<600){
-  var r=canvas.getBoundingClientRect();
-  var px=e.clientX-r.left,py=e.clientY-r.top;
-  // Elevation-aware picking (v5.30): raised tiles/buildings are drawn
-  // higher on screen, so pick the nearest projected tile/building centre
-  // instead of the flat inverse projection.
-  var best=null,bd=1e9;
-  for(var yy=0;yy<H;yy++)for(var xx=0;xx<W;xx++){
-   var a=tile(xx,yy),e0=elevAt(xx+0.5,yy+0.5);
-   var c=proj(xx+0.5,yy+0.5,e0);
-   var d=Math.hypot((px-c[0])/(TW()/2),(py-c[1])/(TH()/2));
-   if(a.b){var bc=proj(xx+0.5,yy+0.5,e0+22);
-    d=Math.min(d,Math.hypot((px-bc[0])/(TW()/2),(py-bc[1])/(TH()/2)));}
-   if(d<bd){bd=d;best=[xx,yy];}
-  }
-  if(best&&bd<(viewMode==="top"?0.85:1.6))applyTool(best[0],best[1]);
+ var rest=ptrList();
+ if(rest.length===1&&(g.mode==="pinch"||g.mode==="dead")){
+  /* one finger left after a pinch: rebase it where it is.
+     No jump, and it can never become a tap. */
+  gesture={mode:"rebase",downX:rest[0].x,downY:rest[0].y,
+           lastX:rest[0].x,lastY:rest[0].y,t:performance.now()};
+  return;
  }
- downInfo=null;
+ if(rest.length>0){gesture={mode:"dead"};return;}
+ gesture={mode:"idle"};
+ if(cancelled||interior||g.mode!=="maybeTap")return;
+ if(performance.now()-g.t>=600)return;
+ if(Math.hypot(e.clientX-g.downX,e.clientY-g.downY)>9)return;
+ var r=canvas.getBoundingClientRect();
+ var px=e.clientX-r.left,py=e.clientY-r.top;
+ // Elevation-aware picking (v5.30): raised tiles/buildings are drawn
+ // higher on screen, so pick the nearest projected tile/building centre
+ // instead of the flat inverse projection.
+ var best=null,bd=1e9;
+ for(var yy=0;yy<H;yy++)for(var xx=0;xx<W;xx++){
+  var a=tile(xx,yy),e0=elevAt(xx+0.5,yy+0.5);
+  var c=proj(xx+0.5,yy+0.5,e0);
+  var d=Math.hypot((px-c[0])/(TW()/2),(py-c[1])/(TH()/2));
+  if(a.b){var bc=proj(xx+0.5,yy+0.5,e0+22);
+   d=Math.min(d,Math.hypot((px-bc[0])/(TW()/2),(py-bc[1])/(TH()/2)));}
+  if(d<bd){bd=d;best=[xx,yy];}
+ }
+ if(best&&bd<(viewMode==="top"?0.85:1.6))applyTool(best[0],best[1]);
 }
-canvas.addEventListener("pointerup",pointerUp);
-canvas.addEventListener("pointercancel",function(e){
- delete pointers[e.pointerId];downInfo=null;});
+canvas.addEventListener("pointerup",function(e){pointerEnd(e,false);});
+canvas.addEventListener("pointercancel",function(e){pointerEnd(e,true);});
+canvas.addEventListener("lostpointercapture",function(e){pointerEnd(e,true);});
+window.addEventListener("blur",resetGesture);
+document.addEventListener("visibilitychange",function(){
+ if(document.hidden)resetGesture();});
 canvas.addEventListener("wheel",function(e){
  e.preventDefault();if(interior)return;
  var r=canvas.getBoundingClientRect();

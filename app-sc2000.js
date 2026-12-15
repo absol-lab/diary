@@ -498,6 +498,22 @@
   }
 
   buildMenuStrip();
+  /* v5.81 (Shoma 12:42): Disasters button missing. city.js is
+     lazy since v5.80, so #simCity does not exist when this file
+     first runs and buildMenuStrip returned forever. Build the
+     strip whenever #simCity appears, and expose the hook for
+     app-core to call right after city.js lands. Idempotent:
+     buildMenuStrip no-ops once #scMenuBar exists. */
+  window.__damplowBuildScMenu = buildMenuStrip;
+  if (window.MutationObserver && !document.getElementById("scMenuBar")) {
+    var scObs = new MutationObserver(function () {
+      if (document.getElementById("simCity")) {
+        buildMenuStrip();
+        if (document.getElementById("scMenuBar")) scObs.disconnect();
+      }
+    });
+    scObs.observe(document.body, { childList: true });
+  }
   buildWorldStrip();
   buildToolbar();
   /* v5.60: preload now, not at idle -- waiting up to 4s meant

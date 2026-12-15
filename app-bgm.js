@@ -422,7 +422,17 @@
         /* v5.70: the moment the context starts running, pull any
            already-playing element into the era chain. */
         bgmCtx.onstatechange = function () {
-          if (bgmCtx.state !== "running") return;
+          /* v5.81 (Shoma 12:42): sound sometimes vanished until
+             the next tap. iOS moves the context to suspended /
+             interrupted on route/session changes; nothing used
+             to bring it back. React at once while visible. */
+          if (bgmCtx.state !== "running") {
+            if (on && canPlay()) {
+              setTimeout(function () { healAudio(); }, 120);
+              setTimeout(function () { healAudio(); }, 700);
+            }
+            return;
+          }
           Object.keys(players).forEach(function (id) {
             var q = players[id];
             if (!q.audio) return;
@@ -965,6 +975,38 @@
       }
       startBgm(true);
   }
+  /* v5.81: watchdog. Once a second, while BGM is meant to be
+     sounding (on, visible, not stopped, not ducked), repair
+     the two silent states a tap used to fix by hand: a context
+     iOS suspended/interrupted, and a current element paused
+     behind our back. Intentional stop / duck / hidden / track
+     switching are never fought. */
+  var healing = false;
+  function healAudio() {
+    if (healing || !on || !canPlay() || loadingId || fadeTimer) return;
+    var p = players[currentId()];
+    var ctxBad = bgmCtx && bgmCtx.state !== "running";
+    var elBad = p && p.audio && p.audio.paused;
+    if (!ctxBad && !elBad) return;
+    healing = true;
+    try {
+      ensureCtx(); /* reapplies audio-session type + resume() */
+      if (elBad) {
+        routePlayer(p); /* capture while paused, never raw */
+        var pr = p.audio.play();
+        if (pr && pr.then) pr.then(function () {
+          ensureRouted(p);
+          if (p.level === 0) {
+            var t = {}; t[currentId()] = vol(); fadeTo(t, 500);
+          } else applyLevel(p);
+          sync();
+        }).catch(function () {});
+        ensureRouted(p);
+      } else if (p && p.routed) applyLevel(p);
+    } catch (e) {}
+    setTimeout(function () { healing = false; }, 900);
+  }
+  setInterval(healAudio, 1000);
   ["pointerdown", "touchend", "keydown"].forEach(function (ev) {
     document.addEventListener(ev, gestureStart, true);
   });
