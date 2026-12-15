@@ -1707,14 +1707,17 @@ var gzAudio={ctx:null,roar:null,theme:null,roarGain:null,themeGain:null,
 function gzLoadAudio(){
  if(gzAudio.loaded||gzAudio.loading)return;
  gzAudio.loading=true;
- /* v5.99 (Shoma 15:03): Godzilla-1.0 Godzilla Suite I
+ /* v6.01 (Shoma 15:29): Godzilla-1.0 Godzilla Suite II
     (arranged by Naoki Sato; original Godzilla theme by
     Akira Ifukube). Free route, rights-ambiguous: the
     audio lives only in the non-public Drive relay file,
     never in the public repository. The old theme cached
     in localStorage is deleted so it cannot persist, and
-    the 1.7MB Suite is cached as binary in Cache Storage. */
+    the 2.3MB Suite is cached as binary in Cache Storage.
+    The Suite I cache (v599) is deleted so it cannot
+    persist or take space. */
  try{localStorage.removeItem("damplow.gzThemeB64");}catch(e){}
+ if(window.caches)caches.delete("damplow-godzilla-v599").catch(function(){});
  function relayB64(name){
   if(typeof relayCall!=="function"||!relayReady())
    return Promise.reject(new Error("relay"));
@@ -1753,8 +1756,8 @@ function gzLoadAudio(){
    })();
   });
  }
- var THEME_CACHE="damplow-godzilla-v599";
- var THEME_URL="https://damplow.local/godzilla-suite-i-v599.mp3";
+ var THEME_CACHE="damplow-godzilla-v601";
+ var THEME_URL="https://damplow.local/godzilla-suite-ii-v601.mp3";
  function fetchTheme(){
   function fromRelay(){
    return relayB64("damplow-godzilla-theme.json")
