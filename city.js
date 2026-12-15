@@ -452,6 +452,20 @@ function turnMap(d){
  var deg=Math.round(cam.rot*180/Math.PI);
  msg="マップ回転 "+(deg>0?"+":"")+deg+"°";updateStatus();
 }
+/* v6.25 (Shoma 2026-12-15 19:51): test buttons. Summon
+   Godzilla on demand (with his music) and start the beam
+   from the charge stage on demand, so the whole sequence
+   can be checked without waiting for the random visit. */
+var godzillaBtn=document.createElement("button");godzillaBtn.type="button";
+godzillaBtn.className="sc-tool";
+godzillaBtn.innerHTML='<span class="chip" style="background:#3c3c3e"></span>ゴジラ<br>出現';
+godzillaBtn.addEventListener("click",function(){gzTestSummon();});
+toolsEl.appendChild(godzillaBtn);
+var beamBtn=document.createElement("button");beamBtn.type="button";
+beamBtn.className="sc-tool";
+beamBtn.innerHTML='<span class="chip" style="background:#7fc4ff"></span>ビーム<br>撃つ';
+beamBtn.addEventListener("click",function(){gzTestBeam();});
+toolsEl.appendChild(beamBtn);
 var ghidorahBtn=document.createElement("button");ghidorahBtn.type="button";
 ghidorahBtn.className="sc-tool";
 ghidorahBtn.innerHTML='<span class="chip" style="background:#c39a26"></span>キング<br>ギドラ';
@@ -3143,6 +3157,31 @@ function gzJawDrop(){
  else beamJaw=0.22+0.32*(1-smooth01((ph-GZ_BEAM.end)/(GZ_BEAM.dur-GZ_BEAM.end)));
  return Math.max(beamJaw,roarJaw);
 }
+/* v6.25: one beam-start path for the automatic act and
+   the test button, so pressing the button runs exactly
+   the same charge -> inhale -> gachan -> silence -> fire
+   sequence from phase 0, never a shortcut to the shaft. */
+function gzStartBeam(){
+ var foe=kaijuFoe(gz);
+ if(foe){gz.beamTx=foe.x;gz.beamTy=foe.y;gz.beamAim=0;}
+ else{var t=gzPickBeamTarget();gz.beamTx=t[0];gz.beamTy=t[1];}
+ if(gz.beamVoice){
+  try{gz.beamVoice.src.stop();}catch(e){}
+  gz.beamVoice=null;
+ }
+ gz.act="beam";gz.actPhase=0;gz.actDur=GZ_BEAM.dur;
+ gz.tailHitDone=false;gz.tailSweep=0;
+ gz.beamBoomed=false;gz.beamCut=false;gz.beamWakeSnd=0;
+ gz.beamSounded=false;gz.snapped=false;gz.compress=0;
+ gz.charge=0;gz.breathSounded=false;gz.finRowSounded=0;
+ gz.beamQueued=false;
+ /* Restarting out of the post-gachan silence brings the
+    Suite back for the new charge. */
+ if(gz.themeOn&&gzAudio.theme){
+  if(gzAudio.theme.paused)gzThemeStart(true);
+  else gzAudio.themeFade={to:0.55,t:0,keep:true};
+ }
+}
 function gzActUpdate(dt){
  if(gz.mode!=="walk"){gz.charge=0;return;}
  var foe=kaijuFoe(gz);
@@ -3154,21 +3193,18 @@ function gzActUpdate(dt){
   gz.beamTx=foe.x;gz.beamTy=foe.y;
   gz.beamAim=(gz.beamAim||0)*Math.max(0,1-dt*1.6);
  }
+ if(gz.beamQueued)gzStartBeam();
  if(gz.act==="none"){
   gz.actT-=dt;
   var fdist=foe?Math.hypot(foe.x-gz.x,foe.y-gz.y):1e9;
   if(gz.actT<=0&&gz.x>4&&gz.x<W-4&&gz.y>4&&gz.y<H-4&&
      (!foe||fdist<16)){
-   gz.act=foe?(fdist<3.4?"tail":"beam")
+   var nextAct=foe?(fdist<3.4?"tail":"beam")
              :((gz.actCount=(gz.actCount||0)+1)%2?"beam":"tail");
-   gz.actPhase=0;gz.tailHitDone=false;
-   gz.actDur=gz.act==="beam"?GZ_BEAM.dur:1.5;
-   if(gz.act==="beam"){
-    if(!foe){var t=gzPickBeamTarget();gz.beamTx=t[0];gz.beamTy=t[1];}
-    gz.beamBoomed=false;gz.beamCut=false;gz.beamVoice=null;
-    gz.beamWakeSnd=0;
-    gz.beamSounded=false;gz.snapped=false;gz.compress=0;
-    gz.breathSounded=false;gz.finRowSounded=0;
+   if(nextAct==="beam")gzStartBeam();
+   else{
+    gz.act="tail";gz.actPhase=0;gz.tailHitDone=false;
+    gz.actDur=1.5;
    }
   }
   return;
@@ -3715,15 +3751,7 @@ function gzUpdate(dt){
  }
  if(gz.mode==="absent"){
   gz.nextIn-=dt;
-  if(gz.nextIn<=0){
-   var rt=kaijuRoute(true);
-   gz.mode="approach";gz.x=rt.x;gz.y=rt.y;gz.wi=0;gzWay=rt.way;
-   gz.hx=rt.hx;gz.hy=rt.hy;gz.hp=100;gz.hpMax=100;gz.stagger=0;
-   gz.foe=null;gz.anger=0;
-   gz.roaredLeave=false;gz.roarT=-1;
-   gz.act="none";gz.actT=8+rnd()*6;gz.charge=0;gz.tailSweep=0;gz.compress=0;
-   gzLoadAudio();gzAppearanceAudio();
-  }
+  if(gz.nextIn<=0)gzSpawnGodzilla();
   return;
  }
  gz.anger=Math.max(0,(gz.anger||0)-dt);
@@ -3794,7 +3822,7 @@ function gzUpdate(dt){
   if(gz.x>1&&gz.x<W-1&&gz.y>1&&gz.y<H-1)gz.mode="walk";
  }else if(gz.mode==="walk"&&(gz.x<-3||gz.x>W+3||gz.y<-3||gz.y>H+3)){
   gzTheme(false);gz.roarIn=-1;gz.roarPending=false;gz.mode="leave";
-  gz.act="none";gz.charge=0;gz.compress=0;
+  gz.act="none";gz.charge=0;gz.compress=0;gz.beamQueued=false;
   gzRoarOnce(true); /* one last roar before he goes */
  }
  if(gz.mode!=="leave"){
@@ -4324,6 +4352,47 @@ var KAIJU=[kg,kong,ultra];
 function kaijuInTown(k){
  return k.mode!=="absent"&&k.x>0&&k.x<W&&k.y>0&&k.y<H;
 }
+/* v6.25: appearance as one function. The random visit
+   and the test button share it, so the button appearance
+   is the real one: Suite II starts at once (inside the
+   tap, which iOS requires) and the roar lands about
+   7 seconds into the music. */
+function gzSpawnGodzilla(){
+ var rt=kaijuRoute(true);
+ gz.mode="approach";gz.x=rt.x;gz.y=rt.y;gz.wi=0;gzWay=rt.way;
+ gz.hx=rt.hx;gz.hy=rt.hy;gz.hp=100;gz.hpMax=100;gz.stagger=0;
+ gz.foe=null;gz.anger=0;
+ gz.roaredLeave=false;gz.roarT=-1;
+ gz.act="none";gz.actT=8+rnd()*6;gz.charge=0;gz.tailSweep=0;gz.compress=0;
+ gzLoadAudio();gzAppearanceAudio();
+}
+function gzTestSummon(){
+ gzEnsureCtx();gzLoadAudio();
+ if(gz.mode==="absent"||gz.mode==="leave"){
+  gzSpawnGodzilla();
+  msg="ゴジラ出現（曲つき）";
+ }else{
+  /* Already here: restart the appearance music and the
+     +7s roar from the top, for checking them. */
+  gzAppearanceAudio();
+  msg="ゴジラ出現（曲を最初から）";
+ }
+ updateStatus();
+}
+function gzTestBeam(){
+ gzEnsureCtx();gzLoadAudio();
+ if(gz.mode==="absent"||gz.mode==="leave"){
+  gzSpawnGodzilla();gz.beamQueued=true;
+  msg="ゴジラ出現。町に入ったらチャージ開始";
+ }else if(gz.mode==="approach"){
+  gz.beamQueued=true;
+  msg="町に入ったらチャージ開始";
+ }else{
+  gzStartBeam();
+  msg="チャージ開始";
+ }
+ updateStatus();
+}
 function summonKaiju(kind){
  gzEnsureCtx();gzLoadAudio();
  if(kind==="godzilla"){
@@ -4421,6 +4490,7 @@ function kaijuRetreat(k){
  k.foe=null;k.anger=0;
  if(k===gz){
   gz.mode="leave";gz.act="none";gz.charge=0;gz.compress=0;
+  gz.beamQueued=false;
   /* v6.22: even leaving, he goes on a broad curve */
   gzWay=[];gz.wi=0;
   var ra0=Math.atan2(gz.hy,gz.hx),rturn=(rnd()<0.5?-1:1)*(0.35+rnd()*0.3);
@@ -6124,6 +6194,7 @@ canvas.addEventListener("wheel",function(e){
 window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,
  _cars:cars,_trainCars:trainCars,_scorch:gzScorch,_rubble:gzRubble,
  summonGodzilla:function(){summonKaiju("godzilla");},
+ testSummonGodzilla:gzTestSummon,testBeam:gzTestBeam,
  summonKaiju:summonKaiju,
  summonGhidorah:function(){summonKaiju("ghidorah");},
  summonKong:function(){summonKaiju("kong");},
