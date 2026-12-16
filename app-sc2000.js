@@ -29,7 +29,10 @@
      the info strip and cannot be dragged or closed
      while the city is up; leaving the city stops it. */
   var vpMode = "manual"; /* idle | event | manual */
-  var vpLive = null; /* live-camera iframe (idle only) */
+  var vpLive = null; /* live iframe container (idle only) */
+  var vpYtPlayer = null, vpYtApiPromise = null;
+  var vpIdleBad = {}; /* sources proven dead this session */
+  var vpIdleWatchTimer = null;
   var vpIdleKind = null; /* hls | yt | clip */
   /* v6.92 (Shoma 10:16): the film was not moving -- a
      still frame for the whole charge. Causes stacked:
@@ -49,30 +52,72 @@
   var vpIdleIndex = 0;
   /* v6.93 (Shoma 10:26: the top-right picture was
      unrelated and strange; "a news caster actually
-     speaking, or a town live camera"): idle is now
-     real live material only -- Japanese news caster,
-     NHK World caster, Tokyo Bay live camera -- with
-     the Godzilla film scenes as the fallback if every
-     live source fails. No unrelated film scenes.
+     speaking, or a town live camera"): idle is real
+     live material -- news caster, NHK World caster,
+     Tokyo Bay live camera -- with the Godzilla film
+     scenes as fallback. No unrelated film scenes.
      Live streams are referenced, never copied into
      the public repository. Idle stays muted and never
-     ducks the BGM or holds the audio session. Sources
-     rotate; a stalled/failed source hands to the next
-     instead of leaving a black window. (Stream URLs
-     found 2026-12-16; on-device playback is Shoma's
-     judgement -- the fallback chain covers failure.) */
+     ducks the BGM or holds the audio session.
+     v7.03 (Shoma 11:10 screenshot, "why put in a video
+     that cannot be used / it says cannot play"): the
+     v6.93 URLs were taken from search results without
+     ever checking playback. The NEWS24 HLS address
+     does not resolve, and the Tokyo Bay YouTube ID
+     was an already-ended live stream, so the window
+     sat on YouTube's "cannot play" error for the
+     whole 50s rotation -- the iframe had no error
+     detection at all. Now: sources verified live on
+     2026-12-16 (ANN 24h news, running since 2019;
+     NHK master playlist answering; the current Tokyo
+     Bay camera, embedded on third-party pages), the
+     YouTube player stays hidden until it is actually
+     playing, and any source that errors or never
+     starts is marked dead for the session and skipped
+     at once instead of showing an error screen. */
   var VP_IDLE_SOURCES = [
-    { kind: "hls", title: "日テレNEWS24 ライブ",
-      url: "https://www.news24.jp/livestream/index.m3u8" },
+    { kind: "yt", title: "テレ朝NEWS24 ライブ",
+      videoId: "coYw-eVU0Ks" },
     { kind: "hls", title: "NHK WORLD-JAPAN ライブ",
       url: "https://media-tyo.hls.nhkworld.jp/hls/w/live/master.m3u8" },
     { kind: "yt", title: "東京湾ライブカメラ",
-      url: "https://www.youtube.com/embed/UytRC8e_Ulk?autoplay=1&mute=1&playsinline=1&controls=0&rel=0&modestbranding=1" },
+      videoId: "beGhDI8tJ0Y" },
     { kind: "clip", name: "damplow-video-godzilla-ship-chase.json",
       title: "ゴジラ-1.0 — 船を追う場面" },
     { kind: "clip", name: "damplow-video-godzilla-beam.json",
       title: "ゴジラ-1.0 — 放射熱線の場面" }
   ];
+  function vpIdleResolve(idx) {
+    var n = VP_IDLE_SOURCES.length;
+    idx = ((idx % n) + n) % n;
+    for (var i = 0; i < n; i++) {
+      var j = (idx + i) % n;
+      if (!vpIdleBad[j]) return j;
+    }
+    vpIdleBad = {}; /* everything failed once: retry all */
+    return idx;
+  }
+  function vpIdleFail(gen, idx) {
+    vpIdleBad[idx] = true;
+    if (vpCity && vpMode === "idle" && gen === vpPlayGen)
+      vpIdleNext();
+  }
+  function vpLoadYtApi() {
+    if (window.YT && YT.Player) return Promise.resolve();
+    if (vpYtApiPromise) return vpYtApiPromise;
+    vpYtApiPromise = new Promise(function (resolve, reject) {
+      var prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = function () {
+        if (prev) { try { prev(); } catch (e) {} }
+        resolve();
+      };
+      var s = document.createElement("script");
+      s.src = "https://www.youtube.com/iframe_api";
+      s.onerror = function () { vpYtApiPromise = null; reject(new Error("yt api")); };
+      document.head.appendChild(s);
+    });
+    return vpYtApiPromise;
+  }
   /* v6.74 (Shoma 08:17): the film and the model were out
      of sync. Root causes: the clip only started loading
      at the moment the scene began (relay fetch + decode
@@ -106,9 +151,17 @@
     if (window.HVBGM && HVBGM.duckForGodzilla) HVBGM.duckForGodzilla(on, "video");
   }
   function vpStopLive() {
+    if (vpIdleWatchTimer) {
+      clearTimeout(vpIdleWatchTimer); vpIdleWatchTimer = null;
+    }
+    if (vpYtPlayer) {
+      try { vpYtPlayer.destroy(); } catch (e) {}
+      vpYtPlayer = null;
+    }
     if (vpLive) {
       vpLive.style.display = "none";
-      if (vpLive.src) vpLive.removeAttribute("src");
+      vpLive.style.visibility = "";
+      vpLive.innerHTML = "";
     }
     if (vpVideo) vpVideo.style.display = "";
     vpIdleKind = null;
@@ -308,7 +361,8 @@
     vpWatchT = -1; vpWatchAt = Date.now(); vpWatchStage = 0;
     vpWatchTimer = setInterval(function () {
       if (!vpCity || !vpVideo || !vpVideo.src ||
-          vpMode === "manual" || vpVideo.ended) return;
+          vpMode === "manual" || vpVideo.ended ||
+          (vpMode === "idle" && vpIdleKind === "yt")) return;
       var t = vpVideo.currentTime || 0, nowMs = Date.now();
       if (Math.abs(t - vpWatchT) > 0.05) {
         vpWatchT = t; vpWatchAt = nowMs; vpWatchStage = 0;
@@ -421,10 +475,8 @@
       '<div class="hv-vp-body">' +
         '<div class="hv-vp-main">' +
           '<video class="hv-vp-video" playsinline preload="auto"></video>' +
-          '<iframe class="hv-vp-live" style="display:none" ' +
-            'allow="autoplay; encrypted-media" ' +
-            'referrerpolicy="strict-origin-when-cross-origin" ' +
-            'title="ライブ映像"></iframe>' +
+          '<div class="hv-vp-live" style="display:none" ' +
+            'title="ライブ映像"></div>' +
           '<div class="hv-vp-side">' +
             '<button type="button" class="hv-vp-sbtn" data-vp="open" aria-label="開く" title="開く">' +
               '<img class="hv-vp-pixicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAkUlEQVR4nGNgGOqAEYn9nwg1ZFvw////BuwKGBsosoSJkAKoxf9JwKgOhJnz4oQDuY5EARIWB5DNZWBBlhQ330+R4S9POmKIsTAgeQubAjLBfwaoL1gYGBgYXpxwYBA3d6CKyS9OwIOJgYGBiEimFIxaMGoB5QCekw9OXEAVAzUsFFD48LKIKqZjmjsKRgEVAACE/yY6ywZ92gAAAABJRU5ErkJggg==" alt=""></button>' +
@@ -482,7 +534,13 @@
     vpVideo.addEventListener("pause", function () { vpDuck(false); });
     vpVideo.addEventListener("error", function () {
       vpDuck(false);
-      if (vpCity && vpMode === "idle") vpIdleNext();
+      if (!vpCity || vpMode !== "idle") return;
+      var src = VP_IDLE_SOURCES[vpIdleIndex];
+      if (src && src.kind === "hls") {
+        if (vpVideo.src.indexOf(src.url) < 0) return;
+        vpIdleBad[vpIdleIndex] = true;
+      }
+      vpIdleNext();
     }, true);
     vpVideo.addEventListener("ended", function () {
       vpDuck(false); syncTime();
@@ -615,8 +673,9 @@
     vpStopSync();
     vpDuck(false); /* idle never ducks / holds session */
     if (vpIdleTimer) { clearTimeout(vpIdleTimer); vpIdleTimer = null; }
-    var src = VP_IDLE_SOURCES[vpIdleIndex %
-      VP_IDLE_SOURCES.length];
+    vpIdleIndex = vpIdleResolve(vpIdleIndex);
+    var idx = vpIdleIndex;
+    var src = VP_IDLE_SOURCES[idx];
     vpIdleKind = src.kind;
     vpClipTitle = src.title;
     var _t = vp.querySelector(".hv-vp-title");
@@ -635,11 +694,49 @@
     if (src.kind === "yt") {
       vpVideo.pause(); vpDuck(false);
       vpVideo.style.display = "none";
+      vpStopLive(); vpIdleKind = "yt";
       if (vpLive) {
         vpLive.style.display = "";
-        if (vpLive.src !== src.url) vpLive.src = src.url;
+        /* hidden until actually playing: an ended or
+           embed-blocked stream must never show its
+           "cannot play" screen (v7.03) */
+        vpLive.style.visibility = "hidden";
       }
       vpAnchorCity();
+      var playing = false;
+      vpIdleWatchTimer = setTimeout(function () {
+        vpIdleWatchTimer = null;
+        if (!playing) vpIdleFail(gen, idx);
+      }, 12000);
+      vpLoadYtApi().then(function () {
+        if (!vpCity || vpMode !== "idle" || gen !== vpPlayGen ||
+            !vpLive) return;
+        var host = document.createElement("div");
+        vpLive.appendChild(host);
+        vpYtPlayer = new YT.Player(host, {
+          videoId: src.videoId,
+          playerVars: { autoplay: 1, mute: 1, playsinline: 1,
+            controls: 0, rel: 0, modestbranding: 1 },
+          events: {
+            onReady: function (e) {
+              try { e.target.mute(); e.target.playVideo(); }
+              catch (err) {}
+            },
+            onStateChange: function (e) {
+              if (e.data === 1) { /* PLAYING */
+                playing = true;
+                if (vpIdleWatchTimer) {
+                  clearTimeout(vpIdleWatchTimer);
+                  vpIdleWatchTimer = null;
+                }
+                if (gen === vpPlayGen && vpLive)
+                  vpLive.style.visibility = "";
+              }
+            },
+            onError: function () { vpIdleFail(gen, idx); }
+          }
+        });
+      }).catch(function () { vpIdleFail(gen, idx); });
       return;
     }
     vpStopLive(); vpIdleKind = src.kind;
@@ -658,7 +755,7 @@
         if (vpCity && vpMode === "idle" && gen === vpPlayGen &&
             vpIdleKind === "hls" &&
             (vpVideo.paused || vpVideo.readyState < 2))
-          vpIdleNext();
+          vpIdleFail(gen, idx);
       }, 9000);
       return;
     }
