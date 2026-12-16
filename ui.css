@@ -1208,10 +1208,12 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
    top-left of the screen, like a small news window.
    Side buttons / seek / transport hide at this size;
    title bar (drag + close) and the film stay. */
-/* v6.81 (Shoma 09:16-09:17): a little bigger, and
-   anchored inside the map by app-sc2000.js */
-.hv-vp{ left:8px; right:auto;
-  top:calc(env(safe-area-inset-top,0px) + 8px);
+/* v6.84 (Shoma 09:43 screenshot): embedded top
+   right over the info strip; app-sc2000.js anchors
+   it to the strip in the city, this is the corner
+   it keeps elsewhere. */
+.hv-vp{ left:auto; right:6px;
+  top:calc(env(safe-area-inset-top,0px) + 104px);
   transform:none; width:min(39vw,150px); padding:2px; }
 .hv-vp.hv-vp-wide{ width:min(54vw,206px); }
 .hv-vp-titlebar{ height:14px; padding:0 2px; }

@@ -403,19 +403,24 @@
   function openVideoPlayer() {
     buildVideoPlayer();
     vp.style.display = "";
-    /* v6.81 (Shoma 09:16 screenshots): the player sat
-       over the title bar at the screen's top-left. He
-       dragged it to where he wants it -- inside the
-       map, top-left, right of the tool column. Anchor
-       to the map stage every open; outside the city
-       (home world) it keeps the CSS corner. */
-    var stage = document.getElementById("scStage");
+    /* v6.84 (Shoma 09:43 screenshot): embed the
+       player at the top right, over the info strip,
+       at the size he dragged it to there -- top edge
+       on the TOKYO BAY strip, right edge 6px in,
+       width min(39vw,150px) from ui.css so its height
+       fills the info/status rows above the map.
+       Re-anchored every open; outside the city (home
+       world) it keeps the CSS corner. */
     var city = document.getElementById("simCity");
-    if (stage && city && city.classList.contains("open")) {
-      var r = stage.getBoundingClientRect();
-      if (r.width > 80 && r.height > 80) {
-        vp.style.left = Math.round(r.left + 8) + "px";
-        vp.style.top = Math.round(r.top + 8) + "px";
+    var info = city ? city.querySelector(".sc-infostrip") : null;
+    if (info && city.classList.contains("open")) {
+      var r = info.getBoundingClientRect();
+      if (r.width > 80) {
+        var vw2 = vp.offsetWidth ||
+          Math.min(innerWidth * 0.39, 150);
+        vp.style.left =
+          Math.round(r.right - vw2 - 6) + "px";
+        vp.style.top = Math.round(r.top) + "px";
         vp.style.right = "auto";
         vp.style.transform = "none";
       }

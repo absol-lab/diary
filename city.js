@@ -1077,7 +1077,9 @@ function gzDisasterAt(x,y,radius,cause){
    lat:(rnd()-0.5)*0.5,
    coat:PED_COATS[Math.floor(rnd()*PED_COATS.length)],
    speed:0.55+rnd()*0.4,phase:rnd()*6.28,umb:false,
-   seed:rnd()*100,flee:true,evac:14});
+   seed:rnd()*100,flee:true,evac:14,panic:1,panicAge:0,
+   notice:0,air:0,z:0,vx:0,vy:0,vz:0,rot:0,vr:0,dead:0,
+   crushed:0,downT:0,burn:0,fleeX:x,fleeY:y});
  }
  if(peds.length>240)peds.splice(0,peds.length-240);
 }
@@ -1094,6 +1096,7 @@ var gzCylImg=null,gzCylReady=false;
  }catch(e){}
 })();
 function gzCylinderBlast(x,y){
+ pedBlast(x+0.5,y+0.5,2.4,1.5,false); /* v6.84: people blown away too */
  gzFire.push({kind:"cyl",x:x+0.5,y:y+0.5,
   z:elevAt(x+0.5,y+0.5),life:0,max:2.13,seed:rnd()});
  gzSpawnDebris(x+0.5,y+0.5,10,4.2,44);
@@ -1106,8 +1109,132 @@ function gzCylinderBlast(x,y){
   var nx=x+dd[0],ny=y+dd[1],na=tile(nx,ny);
   if(na&&na.b&&rnd()<0.55)gzIgnite(nx,ny,1.3,0.2+rnd()*0.8);
  });
- if(rnd()<0.30)msg="ガスボンベが爆発した";
- if(rnd()<0.30)updateStatus();
+ /* v6.84 (Shoma 09:43): no gas-cylinder message */
+}
+
+/* v6.84 (Shoma 09:40): ambulances and fire trucks
+   drive on roads. They used to spawn at a random
+   offset and drive axis-aligned through buildings,
+   sea and Godzilla, then draw after every actor so
+   they floated over him. Now: BFS over road/plaza
+   tiles from a roadside stop near the fire, spawn
+   on a road 18-34 tiles of road away, follow the
+   path tile by tile, stop or reroute when a kaiju
+   blocks the road, and draw in the depth list. */
+function gzRoadPass(x,y){
+ var a=tile(x,y);
+ if(!a||a.b||(a.t!=="road"&&a.t!=="plaza"))return false;
+ if(gzScorchStrength(x,y)>0.92)return false;
+ var cx=x+0.5,cy=y+0.5;
+ if(gz.mode!=="absent"&&gz.mode!=="omen"&&
+    Math.hypot(cx-gz.x,cy-gz.y)<2.35)return false;
+ for(var i=0;i<KAIJU.length;i++){
+  var k=KAIJU[i];
+  if(k.mode!=="absent"&&Math.hypot(cx-k.x,cy-k.y)<2.35)
+   return false;
+ }
+ return true;
+}
+function gzNearestRoad(x,y,maxR){
+ var best=null,bd=1e9;
+ var x0=Math.floor(x),y0=Math.floor(y);
+ for(var yy=y0-maxR;yy<=y0+maxR;yy++)
+ for(var xx=x0-maxR;xx<=x0+maxR;xx++){
+  if(!gzRoadPass(xx,yy))continue;
+  var d=Math.hypot(xx+0.5-x,yy+0.5-y);
+  if(d<bd){bd=d;best=[xx,yy];}
+ }
+ return best;
+}
+function gzRoadBFS(sx,sy){
+ var dist=new Int32Array(W*H),par=new Int32Array(W*H);
+ dist.fill(-1);par.fill(-1);
+ if(!gzRoadPass(sx,sy))return null;
+ var q=[sy*W+sx];dist[sy*W+sx]=0;
+ for(var qi=0;qi<q.length;qi++){
+  var cur=q[qi],cx=cur%W,cy=(cur/W)|0;
+  var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+  for(var di=0;di<4;di++){
+   var nx=cx+dirs[di][0],ny=cy+dirs[di][1];
+   if(nx<0||ny<0||nx>=W||ny>=H)continue;
+   var ni=ny*W+nx;
+   if(dist[ni]>=0||!gzRoadPass(nx,ny))continue;
+   dist[ni]=dist[cur]+1;par[ni]=cur;q.push(ni);
+  }
+ }
+ return {dist:dist,par:par};
+}
+function gzResponderRoute(fire,fromX,fromY){
+ var stop=gzNearestRoad(fire.x+0.5,fire.y+0.5,6);
+ if(!stop)return null;
+ var bfs=gzRoadBFS(stop[0],stop[1]);
+ if(!bfs)return null;
+ var start=null;
+ if(fromX!=null){
+  start=gzNearestRoad(fromX,fromY,3);
+  if(!start||bfs.dist[start[1]*W+start[0]]<0)return null;
+ }else{
+  var cand=[];
+  for(var y=0;y<H;y++)for(var x=0;x<W;x++){
+   var d=bfs.dist[y*W+x];
+   if(d>=18&&d<=34)cand.push([x,y]);
+  }
+  if(!cand.length)return null;
+  start=cand[Math.floor(rnd()*cand.length)];
+ }
+ var path=[],cur=start[1]*W+start[0],guard=0;
+ while(cur>=0&&guard++<600){
+  path.push([cur%W+0.5,((cur/W)|0)+0.5]);
+  if(cur===stop[1]*W+stop[0])break;
+  cur=bfs.par[cur];
+ }
+ if(path.length<2)return null;
+ return {path:path,stop:stop};
+}
+function gzResponderLeave(r){
+ var start=gzNearestRoad(r.x,r.y,3);
+ if(!start)return false;
+ var bfs=gzRoadBFS(start[0],start[1]);
+ if(!bfs)return false;
+ var cand=[];
+ for(var y=0;y<H;y++)for(var x=0;x<W;x++){
+  var d=bfs.dist[y*W+x];
+  if(d>=24&&d<=40)cand.push([x,y]);
+ }
+ if(!cand.length)return false;
+ var end=cand[Math.floor(rnd()*cand.length)];
+ var path=[],cur=end[1]*W+end[0],guard=0;
+ while(cur>=0&&guard++<600){
+  path.unshift([cur%W+0.5,((cur/W)|0)+0.5]);
+  if(cur===start[1]*W+start[0])break;
+  cur=bfs.par[cur];
+ }
+ if(path.length<2)return false;
+ r.path=path;r.pi=1;r.leave=true;r.arrived=false;r.spray=0;
+ return true;
+}
+function drawResponder(r){
+ var baseZ=elevAt(r.x,r.y)+0.8;
+ var rot=(r.ang||0)*180/Math.PI;
+ var hx=Math.cos(r.ang||0),hy=Math.sin(r.ang||0);
+ var body=r.kind==="firetruck"?"#c0271c":"#f2f2ee";
+ boxRot(r.x,r.y,0.68,0.34,rot,11,
+  [shade(body,0.72),shade(body,0.92),shade(body,1.12)],baseZ);
+ boxRot(r.x+hx*0.17,r.y+hy*0.17,0.24,0.30,rot,15,
+  ["#24384a","#2c465c",shade(body,1.05)],baseZ);
+ if(r.kind==="ambulance")
+  boxRot(r.x-hx*0.10,r.y-hy*0.10,0.34,0.13,rot,12.5,
+   ["#a01c14","#c0271c","#d8382c"],baseZ);
+ else
+  boxRot(r.x-hx*0.14,r.y-hy*0.14,0.36,0.26,rot,13.5,
+   ["#8f8a7c","#b8b2a2","#e8e2d4"],baseZ);
+ var now=performance.now()/1000;
+ var flash=Math.sin(now*11+r.seed)>0;
+ var lp=proj(r.x+hx*0.17,r.y+hy*0.17,baseZ+17);
+ gzSoftGlow(ctx,lp[0]-3,lp[1],TW()*0.20,TW()*0.14,
+  flash?"255,50,40":"120,20,16",flash?0.85:0.22);
+ gzSoftGlow(ctx,lp[0]+3,lp[1],TW()*0.20,TW()*0.14,
+  flash?"80,140,255":"255,50,40",flash?0.22:0.85);
 }
 function gzDisasterUpdate(dt){
  var env=cityEnv();
@@ -1143,32 +1270,99 @@ function gzDisasterUpdate(dt){
   if(gzBlackouts[bi].t>gzBlackouts[bi].max)
    gzBlackouts.splice(bi,1);
  }
- /* fire trucks and ambulances race to the fires */
+ /* fire trucks and ambulances race to the fires,
+    on roads only (v6.84) */
  var fireKeys=Object.keys(gzFires);
  if(fireKeys.length>=2&&gzResponders.length<4&&rnd()<dt*0.25){
   var fk=gzFires[fireKeys[Math.floor(rnd()*fireKeys.length)]];
-  gzResponders.push({
+  var route=gzResponderRoute(fk,null,null);
+  if(route)gzResponders.push({
    kind:gzResponders.length%2?"ambulance":"firetruck",
-   x:Math.max(2,Math.min(W-3,fk.x+(rnd()<0.5?-26:26))),
-   y:Math.max(2,Math.min(H-3,fk.y+(rnd()<0.5?-18:18))),
-   tx:fk.x+0.5,ty:fk.y+0.5,t:0,seed:rnd()*100,spray:0});
+   x:route.path[0][0],y:route.path[0][1],
+   tx:fk.x+0.5,ty:fk.y+0.5,path:route.path,pi:1,
+   t:0,seed:rnd()*100,spray:0,ang:0,arrived:false,
+   leave:false,blocked:0,reroute:0});
  }
  for(var ri=gzResponders.length-1;ri>=0;ri--){
-  var r=gzResponders[ri];r.t+=dt;
-  var dx=r.tx-r.x,dy=r.ty-r.y,d=Math.hypot(dx,dy);
-  if(d>2.2){
-   var sp=3.4*dt;
-   if(Math.abs(dx)>Math.abs(dy))r.x+=Math.sign(dx)*Math.min(sp,Math.abs(dx));
-   else r.y+=Math.sign(dy)*Math.min(sp,Math.abs(dy));
-   r.ang=Math.atan2(dy,dx);
-  }else{
-   r.spray+=dt;
-   if(r.kind==="firetruck"){
-    var fk2=Math.floor(r.tx)+","+Math.floor(r.ty);
-    if(gzFires[fk2])gzFires[fk2].strength-=dt*0.14;
+  var r=gzResponders[ri];r.t+=dt;r.reroute-=dt;
+  if(!r.leave&&!r.arrived&&r.reroute<=0){
+   r.reroute=4+rnd()*3;
+   var fkNow=gzFires[Math.floor(r.tx)+","+Math.floor(r.ty)];
+   if(!fkNow){
+    var keys2=Object.keys(gzFires);
+    if(keys2.length){
+     var nf=gzFires[keys2[Math.floor(rnd()*keys2.length)]];
+     var nr=gzResponderRoute(nf,r.x,r.y);
+     if(nr){r.tx=nf.x+0.5;r.ty=nf.y+0.5;
+      r.path=nr.path;r.pi=1;r.spray=0;}
+    }else if(!gzResponderLeave(r)){
+     gzResponders.splice(ri,1);continue;
+    }
    }
   }
-  if(r.t>75)gzResponders.splice(ri,1);
+  if(r.arrived){
+   r.spray+=dt;
+   if(r.kind==="firetruck"){
+    var bestF=null,bestD=4.5;
+    Object.keys(gzFires).forEach(function(k2){
+     var f2=gzFires[k2];
+     var d2=Math.hypot(f2.x+0.5-r.x,f2.y+0.5-r.y);
+     if(d2<bestD){bestD=d2;bestF=f2;}
+    });
+    if(bestF){bestF.strength-=dt*0.16;
+     r.tx=bestF.x+0.5;r.ty=bestF.y+0.5;}
+    else if(!Object.keys(gzFires).length&&
+            !gzResponderLeave(r)){
+     gzResponders.splice(ri,1);continue;
+    }
+   }
+  }else if(r.path&&r.pi<r.path.length){
+   var pt=r.path[r.pi];
+   var pdx=pt[0]-r.x,pdy=pt[1]-r.y,pd=Math.hypot(pdx,pdy);
+   var blocked=false;
+   if(gz.mode!=="absent"&&gz.mode!=="omen"&&
+      Math.hypot(pt[0]-gz.x,pt[1]-gz.y)<2.7)blocked=true;
+   for(var ki=0;ki<KAIJU.length&&!blocked;ki++){
+    var kk=KAIJU[ki];
+    if(kk.mode!=="absent"&&
+       Math.hypot(pt[0]-kk.x,pt[1]-kk.y)<2.7)blocked=true;
+   }
+   if(blocked){
+    r.blocked+=dt;r.spray=0;
+    if(r.blocked>2.5&&!r.leave){
+     r.blocked=0;
+     var fkB=gzFires[Math.floor(r.tx)+","+Math.floor(r.ty)];
+     if(fkB){
+      var rb=gzResponderRoute(fkB,r.x,r.y);
+      if(rb){r.path=rb.path;r.pi=1;}
+     }
+    }
+   }else{
+    r.blocked=0;
+    var want=Math.atan2(pdy,pdx);
+    var da=want-(r.ang||0);
+    while(da>Math.PI)da-=Math.PI*2;
+    while(da<-Math.PI)da+=Math.PI*2;
+    r.ang=(r.ang||0)+da*Math.min(1,dt*7);
+    var sp=3.1;
+    if(r.pi+1<r.path.length){
+     var np=r.path[r.pi+1];
+     var turn=Math.abs(np[0]-pt[0])>0.1!==Math.abs(pdx)>0.1;
+     if(turn&&pd<0.5)sp=1.35;
+    }
+    var step=Math.min(pd,sp*dt);
+    if(pd>0.001){r.x+=pdx/pd*step;r.y+=pdy/pd*step;}
+    if(pd-step<0.06)r.pi++;
+    if(r.pi>=r.path.length){
+     if(r.leave){gzResponders.splice(ri,1);continue;}
+     r.arrived=true;r.spray=0;
+     r.ang=Math.atan2(r.ty-r.y,r.tx-r.x);
+    }
+   }
+  }else if(!gzResponderLeave(r)){
+   gzResponders.splice(ri,1);continue;
+  }
+  if(r.t>110)gzResponders.splice(ri,1);
  }
 }
 function gzDrawDisasters(){
@@ -1191,8 +1385,8 @@ function gzDrawDisasters(){
   var inten=Math.min(1.6,f.strength)*grow;
   gzSoftGlow(ctx,base[0],base[1]-hPx*0.5,tw*0.85*inten,
    tw*0.55*inten,"255,140,40",0.30*inten);
-  gzFlameTongues(base[0],base[1]+tw*0.10,tw*0.52*inten,
-   hPx*1.15,f.seed*13.7,0.95*inten,9);
+  gzFlameTongues(base[0],base[1]+tw*0.10,tw*0.60*inten,
+   hPx*0.95,f.seed*13.7,0.95*inten,7);
   for(var si=0;si<5;si++){
    var st=si/4;
    gzSmokeBlob(base[0]+Math.sin(now*0.7+f.seed+st*5)*tw*0.16
@@ -1229,36 +1423,20 @@ function gzDrawDisasters(){
    }
   }
  });
- /* responders with flashing lights; fire truck sprays */
+ /* v6.84: responder vehicles draw in the depth
+    list (drawResponder); only the water arc is
+    drawn here, over the fire it is hitting. */
  gzResponders.forEach(function(r){
+  if(r.kind!=="firetruck"||!r.arrived||r.spray<=0)return;
   var base=proj(r.x,r.y,elevAt(r.x,r.y));
-  var w=tw*0.62,h=tw*0.30;
-  ctx.save();
-  ctx.fillStyle="rgba(15,18,24,0.35)";
-  ctx.beginPath();ctx.ellipse(base[0],base[1],w*0.55,w*0.16,0,0,6.283);ctx.fill();
-  ctx.fillStyle=r.kind==="firetruck"?"#c0271c":"#f2f2ee";
-  ctx.fillRect(base[0]-w/2,base[1]-h,w,h*0.72);
-  ctx.fillStyle=r.kind==="firetruck"?"#e8e2d4":"#c0271c";
-  ctx.fillRect(base[0]-w/2,base[1]-h*0.62,w,h*0.20);
-  ctx.fillStyle="#20242c";
-  ctx.fillRect(base[0]-w*0.38,base[1]-h*0.30,w*0.20,h*0.30);
-  ctx.fillRect(base[0]+w*0.18,base[1]-h*0.30,w*0.20,h*0.30);
-  var flash=Math.sin(now*11+r.seed)>0;
-  gzSoftGlow(ctx,base[0]-w*0.18,base[1]-h*1.08,tw*0.30,tw*0.20,
-   flash?"255,50,40":"120,20,16",flash?0.85:0.25);
-  gzSoftGlow(ctx,base[0]+w*0.18,base[1]-h*1.08,tw*0.30,tw*0.20,
-   flash?"80,140,255":"255,50,40",flash?0.25:0.85);
-  ctx.restore();
-  if(r.kind==="firetruck"&&r.spray>0){
-   var tp=proj(r.tx,r.ty,elevAt(r.tx,r.ty));
-   for(var wi2=0;wi2<12;wi2++){
-    var wp2=((now*2.1+wi2/12)%1);
-    var wx=base[0]+(tp[0]-base[0])*wp2;
-    var wy=base[1]-h+(tp[1]-base[1]+h)*wp2
-      -Math.sin(wp2*Math.PI)*tw*0.85;
-    gzSoftGlow(ctx,wx,wy,tw*0.11,tw*0.085,
-     "205,235,255",0.60*(1-wp2*0.5));
-   }
+  var tp=proj(r.tx,r.ty,elevAt(r.tx,r.ty));
+  for(var wi2=0;wi2<12;wi2++){
+   var wp2=((now*2.1+wi2/12)%1);
+   var wx=base[0]+(tp[0]-base[0])*wp2;
+   var wy=base[1]-TW()*0.22+(tp[1]-base[1]+TW()*0.22)*wp2
+     -Math.sin(wp2*Math.PI)*TW()*0.85;
+   gzSoftGlow(ctx,wx,wy,TW()*0.11,TW()*0.085,
+    "205,235,255",0.60*(1-wp2*0.5));
   }
  });
 }
@@ -3099,15 +3277,110 @@ function pedWalkList(){
  });
  return pedWalkCache;
 }
+/* v6.84 (Shoma 2026-12-16 09:38/09:40): as he nears
+   the coast, the people on the shore see him with
+   their own eyes, notice one by one, freeze, then
+   panic and run inland; the panic spreads person to
+   person. And people are blown away and trampled --
+   by the blast, the beam corridor, the tail, the
+   feet and the body -- thrown tumbling through the
+   air, landing, some getting up and running, some
+   not. */
+function pedGzOffshore(){
+ if(typeof gz==="undefined"||!gz||gz.mode==="absent"||
+    gz.mode==="omen"||gz.mode==="dead")return 999;
+ return gz.y-coastY(Math.max(0,Math.min(W-1,Math.floor(gz.x))));
+}
+function pedCoastAlertFor(x,y){
+ if(typeof gz==="undefined"||!gz||gz.landed!==false)return null;
+ var off=pedGzOffshore();
+ if(off>=17)return null;
+ var coastDist=coastY(Math.max(0,Math.min(W-1,Math.floor(x))))-y;
+ if(coastDist>8.5)return null;
+ var d=Math.hypot(x-gz.x,y-gz.y);
+ var sight=13+(17-off)*1.15;
+ if(d>sight)return null;
+ return {off:off,d:d,coastDist:coastDist};
+}
+function pedNotice(p,srcX,srcY,delay){
+ if(p.dead||p.air||p.panic||p.notice>0)return;
+ p.notice=delay==null?(0.45+rnd()*1.1):delay;
+ p.noticeX=srcX;p.noticeY=srcY;
+}
+function pedPanicStart(p,srcX,srcY){
+ if(p.dead||p.air)return;
+ var first=!p.panic;
+ p.panic=1;p.panicAge=0;p.notice=0;p.umb=false;
+ p.fleeX=srcX;p.fleeY=srcY;p.flee=true;
+ if(first)pedChoose(p);
+ if(first&&typeof gz!=="undefined"&&gz&&gz.landed===false&&
+    !gz.coastPanicMsg&&pedGzOffshore()<17){
+  gz.coastPanicMsg=true;
+  msg="沿岸の人々が巨大生物に気づき、逃げ始めた";
+  updateStatus();
+ }
+}
+function pedLaunch(p,x,y,power,big){
+ if(p.dead||p.air)return;
+ var dx=p.x-x,dy=p.y-y,d=Math.hypot(dx,dy)||0.3;
+ var tx=-dy/d,ty=dx/d,tang=(rnd()-0.5)*1.15;
+ var sp=2.0+power*1.55+rnd()*1.15;
+ p.air=1;p.z=0.05;p.downT=0;
+ p.vx=(dx/d+tang*tx)*sp;
+ p.vy=(dy/d+tang*ty)*sp;
+ p.vz=2.3+power*1.15+rnd()*1.25;
+ p.rot=rnd()*6.28;p.vr=(rnd()-0.5)*13;
+ p.fatal=rnd()<Math.min(0.86,0.30+0.24*power+(big?0.14:0));
+ p.burn=Math.max(p.burn||0,big?5+rnd()*5:0);
+ p.notice=0;p.panic=1;p.umb=false;
+ p.dx=p.vx;p.dy=p.vy;
+}
+function pedBlast(x,y,radius,power,big){
+ peds.forEach(function(p){
+  if(p.dead||p.air)return;
+  var d=Math.hypot(p.x-x,p.y-y);
+  var reach=radius+(big?2.2:0.4);
+  if(d<reach){
+   var pw=power*Math.max(0.35,1.15-d/(radius+2.6)*0.72);
+   pedLaunch(p,x,y,pw,big&&d<radius);
+  }else if(d<radius+5){
+   pedNotice(p,x,y,rnd()*0.35);
+  }
+ });
+}
+function pedShock(x,y,radius,power){
+ peds.forEach(function(p){
+  if(p.dead||p.air)return;
+  var d=Math.hypot(p.x-x,p.y-y);
+  if(d<radius*0.72)pedLaunch(p,x,y,power,false);
+  else if(d<radius+2.4)pedNotice(p,x,y,rnd()*0.4);
+ });
+}
+function pedCrush(x,y,radius){
+ var hit=false;
+ peds.forEach(function(p){
+  if(p.dead||p.air)return;
+  if(Math.hypot(p.x-x,p.y-y)>radius)return;
+  p.dead=1;p.crushed=1;p.downT=0;p.z=0;
+  p.rot=1.35+rnd()*0.45;p.notice=0;p.umb=false;
+  gzAddCasualties(1,0);
+  hit=true;
+ });
+ return hit;
+}
 function pedSpawn(ctr,rad,ring){
  var list=pedWalkList();
  if(!list.length)return;
- for(var attempt=0;attempt<36;attempt++){
+ var coastal=pedGzOffshore()<20&&typeof gz!=="undefined"&&
+  gz&&gz.landed===false;
+ for(var attempt=0;attempt<(coastal?110:36);attempt++){
   var ri=list[Math.floor(rnd()*list.length)];
   var x=ri%W+0.5,y=Math.floor(ri/W)+0.5;
   var d=Math.hypot(x-ctr[0],y-ctr[1]);
   if(ring?(d<rad*0.72||d>rad*1.08):d>rad)continue;
-  if(nearestThreat(x,y,5))continue;
+  if(coastal&&attempt<78&&rnd()<0.62&&
+     coastY(Math.floor(x))-y>7.5)continue;
+  if(nearestThreat(x,y,coastal?1.6:5))continue;
   if(gzScorchStrength(Math.floor(x),Math.floor(y))>0.4)continue;
   var dirs=[[1,0],[-1,0],[0,1],[0,-1]].filter(function(dd){
    var n=tile(Math.floor(x)+dd[0],Math.floor(y)+dd[1]);
@@ -3117,30 +3390,45 @@ function pedSpawn(ctr,rad,ring){
   if(!dirs.length)continue;
   var dir=dirs[Math.floor(rnd()*dirs.length)];
   var lat=(rnd()-0.5)*0.56;
-  peds.push({x:x-dir[1]*lat,y:y+dir[0]*lat,
+  var np={x:x-dir[1]*lat,y:y+dir[0]*lat,
    tx:Math.floor(x)+dir[0]+0.5-dir[1]*lat,
    ty:Math.floor(y)+dir[1]+0.5+dir[0]*lat,
    dx:dir[0],dy:dir[1],lat:lat,
    coat:PED_COATS[Math.floor(rnd()*PED_COATS.length)],
    speed:0.34+rnd()*0.34,phase:rnd()*6.28,
-   umb:rnd()<0.72,seed:rnd()*100});
+   umb:rnd()<0.72,seed:rnd()*100,
+   panic:0,panicAge:0,notice:0,air:0,z:0,vx:0,vy:0,vz:0,
+   rot:0,vr:0,dead:0,crushed:0,downT:0,burn:0};
+  peds.push(np);
+  var alert=pedCoastAlertFor(np.x,np.y);
+  if(alert)pedNotice(np,gz.x,gz.y,0.15+rnd()*0.9);
   return;
  }
 }
 function pedChoose(p){
  var cx=Math.floor(p.x),cy=Math.floor(p.y),opts=[];
- var threat=nearestThreat(p.x,p.y,7);
+ var threat=nearestThreat(p.x,p.y,p.panic?34:7);
+ if(!threat&&p.panic&&p.fleeX!=null)
+  threat={k:{x:p.fleeX,y:p.fleeY},d:Math.hypot(p.x-p.fleeX,p.y-p.fleeY)};
  [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(dd){
   var nx=cx+dd[0],ny=cy+dd[1],n=tile(nx,ny);
   if(!n||(n.t!=="road"&&n.t!=="plaza"&&n.t!=="park"&&
           n.t!=="shore"))return;
-  var score=rnd()*0.5;
-  if(dd[0]===p.dx&&dd[1]===p.dy)score+=0.7;
-  if(dd[0]===-p.dx&&dd[1]===-p.dy)score-=0.35;
+  var score=rnd()*(p.panic?0.20:0.5);
+  if(dd[0]===p.dx&&dd[1]===p.dy)score+=p.panic?0.18:0.7;
+  if(dd[0]===-p.dx&&dd[1]===-p.dy)score-=p.panic?0.55:0.35;
   score-=gzScorchStrength(nx,ny)*4;
+  if(p.panic){
+   /* inland, away from the shore, never back to the sea */
+   var inland=coastY(Math.max(0,Math.min(W-1,nx)))-(ny+0.5);
+   score+=Math.min(inland,14)*0.55;
+   if(n.t==="shore")score-=3.2;
+   if(dd[1]>0&&inland<10)score-=2.6;
+  }
   if(threat){
    var nd=Math.hypot(nx+0.5-threat.k.x,ny+0.5-threat.k.y);
-   score+=nd*1.6;
+   score+=nd*(p.panic?2.15:1.6);
+   if(nd<2.0)score-=5;
   }
   opts.push({dd:dd,score:score});
  });
@@ -3157,50 +3445,135 @@ function updatePeds(dt,w,h){
  var env=cityEnv();pedRain=env.rain;
  var target=cam.zoom>=0.5?120:cam.zoom>=0.28?95:70;
  target=Math.round(target*(1-0.45*env.night));
+ if(pedGzOffshore()<20&&typeof gz!=="undefined"&&gz&&
+    gz.landed===false)target+=30;
  var ctr=gl3InverseOld(w/2,h/2);
  var rad=Math.max(7,Math.min(40,10.5/Math.max(0.12,cam.zoom)));
  var fill=0;
  while(peds.length<target&&fill<8){pedSpawn(ctr,rad,false);fill++;}
  for(var i=peds.length-1;i>=0;i--){
   var p=peds[i];
-  if(Math.hypot(p.x-ctr[0],p.y-ctr[1])>rad*1.75){
+  if(p.burn>0)p.burn=Math.max(0,p.burn-dt);
+  if(Math.hypot(p.x-ctr[0],p.y-ctr[1])>rad*1.9){
    peds.splice(i,1);pedSpawn(ctr,rad,true);continue;
   }
-  if(gzScorchStrength(Math.floor(p.x),Math.floor(p.y))>0.55){
-   peds.splice(i,1);continue;
+  if(p.air){
+   p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;
+   p.vz-=9.8*dt;p.rot+=p.vr*dt;
+   p.vx*=Math.exp(-0.22*dt);p.vy*=Math.exp(-0.22*dt);
+   if(Math.hypot(p.vx,p.vy)>0.2){p.dx=p.vx;p.dy=p.vy;}
+   if(p.z<=0&&p.vz<0){
+    p.z=0;p.air=0;p.downT=0;
+    p.rot=1.25+rnd()*0.7;
+    if(p.fatal){p.dead=1;gzAddCasualties(1,0);}
+    else gzAddCasualties(0,1);
+   }
+   continue;
   }
-  var threat=nearestThreat(p.x,p.y,6.5);
+  if(p.dead){
+   p.downT+=dt;
+   if(p.downT>55){peds.splice(i,1);pedSpawn(ctr,rad,true);}
+   continue;
+  }
+  if(p.downT>0||p.rot>1){
+   /* knocked down, not dead: lie, then get up and run */
+   p.downT+=dt;
+   if(p.downT>2.4+(p.seed%30)/10){
+    p.downT=0;p.rot=0;
+    var th0=nearestThreat(p.x,p.y,34);
+    pedPanicStart(p,th0?th0.k.x:p.fleeX,th0?th0.k.y:p.fleeY);
+   }else continue;
+  }
+  if(gzScorchStrength(Math.floor(p.x),Math.floor(p.y))>0.55){
+   pedLaunch(p,Math.floor(p.x)+0.5,Math.floor(p.y)+0.5,1.15,true);
+   continue;
+  }
+  if(p.panic)p.panicAge+=dt;
+  if(p.notice>0){
+   p.notice-=dt;
+   if(p.noticeX!=null){
+    p.dx=p.noticeX-p.x;p.dy=p.noticeY-p.y;
+   }
+   if(p.notice<=0)pedPanicStart(p,p.noticeX,p.noticeY);
+   continue;
+  }
+  if(!p.panic){
+   var alert=pedCoastAlertFor(p.x,p.y);
+   if(alert){
+    /* the nearest shore people see him first; the
+       rest notice as he closes in, each in their turn */
+    var noticeOff=16.5-(p.seed%55)/10;
+    if(alert.off<noticeOff||alert.d<10)
+     pedNotice(p,gz.x,gz.y,0.35+rnd()*1.25);
+   }
+   if(!p.panic&&p.notice<=0){
+    /* panic is contagious: runners streaming past */
+    for(var j=0;j<peds.length;j++){
+     var o=peds[j];
+     if(o!==p&&o.panic&&!o.dead&&!o.air&&
+        Math.hypot(o.x-p.x,o.y-p.y)<2.4){
+      pedNotice(p,o.fleeX,o.fleeY,0.12+rnd()*0.45);
+      break;
+     }
+    }
+   }
+   if(p.notice>0)continue;
+  }
+  var threat=nearestThreat(p.x,p.y,p.panic?34:6.5);
+  if(threat&&!p.panic&&threat.d<6.5){
+   pedNotice(p,threat.k.x,threat.k.y,0.10+rnd()*0.35);
+   continue;
+  }
   var dx=p.tx-p.x,dy=p.ty-p.y,d=Math.hypot(dx,dy);
   if(d<0.04){
    if(!pedChoose(p)){peds.splice(i,1);pedSpawn(ctr,rad,true);
     continue;}
    dx=p.tx-p.x;dy=p.ty-p.y;d=Math.hypot(dx,dy)||1;
   }
-  var sp=p.speed*(threat?2.7:1);
+  var sp=p.speed*(p.panic?3.15:(threat?2.7:1));
   var step=Math.min(d,sp*dt);
   p.x+=dx/d*step;p.y+=dy/d*step;
-  p.phase+=dt*(threat?17:9)*p.speed*1.6;
-  p.flee=!!threat;
+  p.dx=dx;p.dy=dy;
+  p.phase+=dt*(p.panic?19:(threat?17:9))*p.speed*1.6;
+  p.flee=!!p.panic||!!threat;
  }
- if(peds.length>target+24)peds.length=target+24;
+ if(peds.length>target+40)peds.length=target+40;
 }
 function drawPed(p){
  var base=proj(p.x,p.y,elevAt(p.x,p.y)+0.6);
  var z=cam.zoom;
- /* v6.82 (Shoma 09:26): people were far too big.
-    The house is the scale reference -- it cannot
-    change -- so a person is now about a quarter of
-    a two-storey house height, not half of it. */
  var hh=Math.max(2.0,7.5*z);
- /* v6.83 (Shoma 09:37): can the people be the 3D
-    Keanu at the same size? Yes -- the room already
-    carries him as baked 3D frames (16 directions,
-    walking rows, rendered from the actual model).
-    Every pedestrian is now that Keanu, drawn at
-    exactly the height the flat figure had, facing
-    his walking direction relative to the viewer.
-    The flat figure remains only while the sheet
-    (148KB, lazy) is still arriving. */
+ var airY=(p.z||0)*TW()*0.92;
+ var bodyBase=[base[0],base[1]-airY];
+ var lying=p.dead||p.downT>0||p.rot>1;
+ function alertMark(){
+  if(!(p.notice>0||(p.panic&&p.panicAge<1.15))||p.dead||p.air)
+   return;
+  ctx.save();
+  ctx.font="bold "+Math.max(9,hh*0.85)+"px sans-serif";
+  ctx.textAlign="center";
+  ctx.lineWidth=Math.max(2,hh*0.16);
+  ctx.strokeStyle="rgba(255,255,255,0.92)";
+  ctx.strokeText("!",bodyBase[0],bodyBase[1]-hh*1.22);
+  ctx.fillStyle="#d92318";
+  ctx.fillText("!",bodyBase[0],bodyBase[1]-hh*1.22);
+  ctx.restore();
+ }
+ function burnFlame(){
+  if(!(p.burn>0))return;
+  gzFlameTongues(bodyBase[0],bodyBase[1]-hh*0.18,
+   hh*0.36,hh*0.95,p.seed*7.3,0.92,5);
+ }
+ function stain(){
+  if(!p.dead)return;
+  ctx.save();
+  ctx.fillStyle=p.crushed?"rgba(96,10,10,0.55)":"rgba(96,10,10,0.38)";
+  ctx.beginPath();
+  ctx.ellipse(base[0],base[1]+hh*0.03,hh*(p.crushed?0.62:0.42),
+   hh*0.15,p.rot||0,0,6.283);
+  ctx.fill();
+  ctx.restore();
+ }
  if(typeof keanuSheetLoad==="function"&&!keanuSheet)
   keanuSheetLoad();
  if(typeof keanuSheet!=="undefined"&&keanuSheet){
@@ -3209,63 +3582,86 @@ function drawPed(p){
   while(_rel>Math.PI)_rel-=Math.PI*2;
   while(_rel<=-Math.PI)_rel+=Math.PI*2;
   var _dir=((Math.round(-_rel/(Math.PI*2)*16)%16)+16)%16;
-  var _row=1+(Math.floor(p.phase*1.27)%8);
+  var _row=(p.notice>0||lying)?1:(1+(Math.floor(p.phase*1.27)%8));
   var _dh=hh*1.09,_dw=_dh*72/108;
   ctx.save();
-  ctx.fillStyle="rgba(20,24,30,0.30)";
+  ctx.fillStyle="rgba(20,24,30,"+(0.30/(1+(p.z||0)*0.8)).toFixed(3)+")";
   ctx.beginPath();
-  ctx.ellipse(base[0],base[1],hh*0.30,hh*0.11,0,0,6.283);
+  ctx.ellipse(base[0],base[1],hh*0.30/(1+(p.z||0)*0.35),
+   hh*0.11/(1+(p.z||0)*0.35),0,0,6.283);
   ctx.fill();
+  stain();
+  if(p.air||lying){
+   ctx.translate(bodyBase[0],bodyBase[1]-hh*0.48);
+   ctx.rotate(p.air?p.rot:(p.rot||1.45));
+   if(lying)ctx.scale(1,p.crushed?0.34:0.58);
+   ctx.translate(-bodyBase[0],-(bodyBase[1]-hh*0.48));
+  }
   ctx.drawImage(keanuSheet,_dir*72,_row*108,72,108,
-   base[0]-_dw/2,base[1]-_dh*(100/108),_dw,_dh);
-  if(pedRain>0.1&&p.umb){
+   bodyBase[0]-_dw/2,bodyBase[1]-_dh*(100/108),_dw,_dh);
+  ctx.restore();
+  if(pedRain>0.1&&p.umb&&!p.panic&&!p.air&&!lying){
+   ctx.save();
    ctx.fillStyle="rgba(38,44,58,0.92)";
    ctx.beginPath();
-   ctx.arc(base[0],base[1]-hh*1.02,hh*0.52,Math.PI,0);
+   ctx.arc(bodyBase[0],bodyBase[1]-hh*1.02,hh*0.52,Math.PI,0);
    ctx.closePath();ctx.fill();
+   ctx.restore();
   }
-  ctx.restore();
+  burnFlame();
+  alertMark();
   return;
  }
- var sw=Math.sin(p.phase)*hh*0.16;
- var bob=Math.abs(Math.cos(p.phase))*hh*0.045;
+ var sw=p.notice>0||lying?0:Math.sin(p.phase)*hh*0.16;
+ var bob=p.notice>0||lying?0:Math.abs(Math.cos(p.phase))*hh*0.045;
  ctx.save();
  ctx.fillStyle="rgba(20,24,30,0.30)";
  ctx.beginPath();
  ctx.ellipse(base[0],base[1],hh*0.30,hh*0.11,0,0,6.283);
  ctx.fill();
+ stain();
+ if(p.air||lying){
+  ctx.translate(bodyBase[0],bodyBase[1]-hh*0.48);
+  ctx.rotate(p.air?p.rot:(p.rot||1.45));
+  if(lying)ctx.scale(1,p.crushed?0.34:0.58);
+  ctx.translate(-bodyBase[0],-(bodyBase[1]-hh*0.48));
+ }
  ctx.strokeStyle="#23262c";
  ctx.lineWidth=Math.max(1,hh*0.13);
  ctx.lineCap="round";
  ctx.beginPath();
- ctx.moveTo(base[0],base[1]-hh*0.46+bob);
- ctx.lineTo(base[0]+sw,base[1]);
- ctx.moveTo(base[0],base[1]-hh*0.46+bob);
- ctx.lineTo(base[0]-sw,base[1]);
+ ctx.moveTo(bodyBase[0],bodyBase[1]-hh*0.46+bob);
+ ctx.lineTo(bodyBase[0]+sw,bodyBase[1]);
+ ctx.moveTo(bodyBase[0],bodyBase[1]-hh*0.46+bob);
+ ctx.lineTo(bodyBase[0]-sw,bodyBase[1]);
  ctx.stroke();
  ctx.fillStyle=p.coat;
  var bw=hh*0.34;
- ctx.fillRect(base[0]-bw/2,base[1]-hh*0.86+bob,bw,hh*0.44);
+ ctx.fillRect(bodyBase[0]-bw/2,bodyBase[1]-hh*0.86+bob,bw,hh*0.44);
  ctx.strokeStyle=p.coat;
  ctx.lineWidth=Math.max(1,hh*0.11);
  ctx.beginPath();
- ctx.moveTo(base[0]-bw/2,base[1]-hh*0.80+bob);
- ctx.lineTo(base[0]-bw/2-sw*0.7,base[1]-hh*0.48+bob);
- ctx.moveTo(base[0]+bw/2,base[1]-hh*0.80+bob);
- ctx.lineTo(base[0]+bw/2+sw*0.7,base[1]-hh*0.48+bob);
+ ctx.moveTo(bodyBase[0]-bw/2,bodyBase[1]-hh*0.80+bob);
+ ctx.lineTo(bodyBase[0]-bw/2-sw*0.7,bodyBase[1]-hh*0.48+bob);
+ ctx.moveTo(bodyBase[0]+bw/2,bodyBase[1]-hh*0.80+bob);
+ ctx.lineTo(bodyBase[0]+bw/2+sw*0.7,bodyBase[1]-hh*0.48+bob);
  ctx.stroke();
  ctx.fillStyle="#d9b48f";
  ctx.beginPath();
- ctx.arc(base[0],base[1]-hh*0.95+bob,
+ ctx.arc(bodyBase[0],bodyBase[1]-hh*0.95+bob,
   Math.max(1.1,hh*0.14),0,6.283);
  ctx.fill();
- if(pedRain>0.1&&p.umb){
+ ctx.restore();
+ if(pedRain>0.1&&p.umb&&!p.panic&&!p.air&&!lying){
+  ctx.save();
   ctx.fillStyle="rgba(38,44,58,0.92)";
   ctx.beginPath();
-  ctx.arc(base[0],base[1]-hh*1.02+bob,hh*0.52,Math.PI,0);
+  ctx.arc(bodyBase[0],bodyBase[1]-hh*1.02+bob,hh*0.52,Math.PI,0);
   ctx.closePath();ctx.fill();
+  ctx.restore();
  }
- ctx.restore();
+ burnFlame();
+ alertMark();
 }
 
 /* ---------- train: same physics, heavier ---------- */
@@ -3631,6 +4027,7 @@ function vehicleLaunch(v,x,y,power,big,isTrain){
  gzSpawnDebris(v.x,v.y,isTrain?8:4,3.6,34);
 }
 function vehicleBlast(x,y,radius,power,big){
+ pedBlast(x,y,radius,power,big); /* v6.84 */
  /* v6.12: the blast throws vehicles well past the old
     edge, weaker the farther out they are; the outer
     ring is blown away and scorched, not incinerated. */
@@ -3665,6 +4062,7 @@ function vehicleBlastShips(x,y,radius){
  if(typeof shipHit==="function")shipHit(x,y,radius,1);
 }
 function vehicleCrush(x,y,radius,kind){
+ pedCrush(x,y,radius*0.82); /* v6.84: trampled, not just cars */
  var hit=false;
  cars.forEach(function(car){
   if(car.state==="wreck")return;
@@ -3697,6 +4095,7 @@ function vehicleCrush(x,y,radius,kind){
  vehiclePanic(x,y,radius+3.0);
 }
 function vehicleShock(x,y,radius,power,kind){
+ pedShock(x,y,radius,power); /* v6.84 */
  cars.forEach(function(car){
   var d=Math.hypot(car.x-x,car.y-y);
   if(d<radius*0.66&&car.state!=="wreck"&&car.blastCd<=0)
@@ -3781,6 +4180,43 @@ function godzillaRoute(){
  }
  var dx=way[0][0]-sx,dy=way[0][1]-sy,d=Math.hypot(dx,dy)||1;
  return {x:sx,y:sy,way:way,hx:dx/d,hy:dy/d,bay:true};
+}
+
+/* v6.84 (Shoma 09:38-09:39): the ship chase is a
+   mid-sea event only, and after attacking a ship he
+   keeps going on that trajectory instead of swinging
+   back to the original route. The route is rebuilt
+   from where he is and the way he is facing. */
+function gzOffshore(x,y){
+ return y-coastY(Math.max(0,Math.min(W-1,Math.floor(x))));
+}
+function gzRebuildRouteFromTrajectory(){
+ var hx=gz.hx,hy=gz.hy,hd=Math.hypot(hx,hy)||1;
+ hx/=hd;hy/=hd;
+ var ahead=[gz.x+hx*12,gz.y+hy*12];
+ var lx=Math.max(18,Math.min(112,ahead[0]+hx*10));
+ var pts=[ahead,[lx,coastY(Math.floor(lx))-4]];
+ var inland=[[72+rnd()*14,52+rnd()*8],
+  [46+rnd()*10,36+rnd()*6],[29,26],
+  [16+rnd()*6,15+rnd()*5],[-8,6+rnd()*8]];
+ inland.forEach(function(q){
+  var prev=pts[pts.length-1];
+  if(q[0]<prev[0]-3&&q[1]<prev[1]-2)pts.push(q);
+ });
+ if(pts[pts.length-1][0]>-4)pts.push([-8,8+rnd()*6]);
+ var way=[],from=[gz.x,gz.y];
+ pts.forEach(function(q){
+  var n=Math.max(4,Math.ceil(
+   Math.hypot(q[0]-from[0],q[1]-from[1])/2.2));
+  for(var j=1;j<=n;j++){
+   var t=j/n;
+   way.push([from[0]+(q[0]-from[0])*t,
+             from[1]+(q[1]-from[1])*t]);
+  }
+  from=q;
+ });
+ gzWay=way;gz.wi=0;gz._shipRouteRebuilt=true;
+ return way[0];
 }
 function kaijuRoute(curved){
  var side=Math.floor(rnd()*4),along=0.22+rnd()*0.56,
@@ -4528,6 +4964,7 @@ function gzFootPlant(){
   kind:"godzilla",side:side});
  if(gzPrints.length>60)gzPrints.shift();
  vehicleCrush(fx,fy,1.5,"godzilla");
+ pedShock(fx,fy,2.7,0.55); /* v6.84: shock of the footfall throws those beside it */
  gzCrushAt(fx,fy,1.7);
 }
 
@@ -4691,11 +5128,20 @@ function gzBeamWake(ph,dt){
  cars.forEach(function(car){blowVehicle(car,1.7,1.9,false);});
  trainCars.forEach(function(tc){
   if(tc.x>-90)blowVehicle(tc,1.9,1.9,true);});
+ /* v6.84: people in the beam corridor are blown away burning */
+ peds.forEach(function(p){
+  if(p.dead||p.air)return;
+  var nb2=nearBeam(p.x,p.y,2.0);
+  if(!nb2)return;
+  pedLaunch(p,nb2.qx-nb2.dx*0.3,nb2.qy-nb2.dy*0.3,
+   Math.max(0.8,1.9*(1.18-nb2.dist*0.34)),true);
+  p.burn=6+rnd()*7;hitNew=true;
+ });
  cloudBeamWake(sx,sy,dx,dy,reach,fx,fy,px,py,dt||0.016);
  /* v6.82 (Shoma 09:31): where the beam passed, fire
     spreads and the whole corridor burns -- ignite
     along the shaft tip, with incidents and evacuees */
- if(hitNew)gzDisasterAt(fx,fy,2.9,"beam");
+ if(hitNew)gzDisasterAt(sx+dx*reach,sy+dy*reach,2.9,"beam");
  if(hitNew){
   gz.shake=Math.min(2.2,gz.shake+0.45*gzScreenVol(gz.x,gz.y));
   if(ph-(gz.beamWakeSnd||0)>0.18){
@@ -5289,8 +5735,10 @@ function gzAtkHit(x,y,radius,dx,dy,opts){
      power:opts.power==null?0.85:opts.power,
      crush:!!opts.crush}))hit=true;
  }
- if(opts.crush)gzCrushAt(x,y,radius*0.8);
+ if(opts.crush){gzCrushAt(x,y,radius*0.8);
+  pedCrush(x,y,radius*0.72);}
  if(opts.throwVeh){
+  pedBlast(x,y,radius,1.15,false); /* v6.84 */
   /* origin behind the target so vehicles fly forward,
      the way a bitten train car is flung */
   var ox=x-dx*1.6,oy=y-dy*1.6;
@@ -6192,9 +6640,16 @@ function gzSmokeBlob(cx,cy,rx,ry,seed,alpha,rgb,grain,light){
  }
  ctx.restore();
 }
-/* Flame: additive teardrop density sprites, white core
-   to red edge, tongues leaning and flickering with
-   time -- a mass of fire, not flat leaf shapes. */
+/* v6.84 (Shoma 09:40 screenshot): "the fire, this
+   is not it" -- white needles leaning diagonally.
+   Cause: a narrow teardrop sprite (width 0.16 at
+   the top) stretched to nearly twice its height,
+   rotated per tongue, all additive over daylight.
+   Rebuilt as a billowing mass: lobed density with
+   a broad base and a broken, rounded top, lobes
+   as wide as they are tall, height capped against
+   width whatever the caller asks, body drawn in
+   normal alpha with only a weak additive glow. */
 var _flameSprite=null;
 function gzFlameSpriteMake(){
  if(_flameSprite)return _flameSprite;
@@ -6203,24 +6658,35 @@ function gzFlameSpriteMake(){
  cv.width=S;cv.height=S;
  var c=cv.getContext("2d");
  var img=c.createImageData(S,S),px=img.data;
+ /* overlapping lobes: [u centre, v centre, radius] */
+ var lobes=[[0,0.86,0.78],[-0.42,0.72,0.52],
+  [0.44,0.70,0.54],[-0.20,0.46,0.46],[0.24,0.42,0.44],
+  [0,0.24,0.34],[-0.34,0.30,0.30],[0.38,0.28,0.30]];
  for(var y=0;y<S;y++)for(var x=0;x<S;x++){
   var u=x/S*2-1,v=y/S; /* v: 0 top .. 1 bottom */
-  var width=0.16+0.62*Math.pow(v,0.8);
-  var sway=0.30*Math.sin(v*5.2+1.2)*(1-v);
-  var du=Math.abs(u-sway)/width;
-  var n=_smokeFbm(u*2.6+3,v*3.4,91.7);
-  var d=Math.max(0,1-du*du)*(0.45+0.75*n)*
-        Math.pow(Math.sin(Math.PI*Math.min(1,v*1.06)),0.6);
-  d=Math.min(1,d*1.5);
+  var d=0;
+  for(var li=0;li<lobes.length;li++){
+   var L=lobes[li];
+   var du=(u-L[0])/L[2],dv=(v-L[1])/(L[2]*0.92);
+   var q=1-du*du-dv*dv;
+   if(q>0)d=Math.max(d,Math.pow(q,0.62));
+  }
+  var n=_smokeFbm(u*2.8+3,v*3.2,91.7);
+  d*=0.55+0.65*n;
+  /* erode the edge so the silhouette breaks up */
+  d=Math.max(0,d-(1-d)*0.30*(1-n));
+  d=Math.min(1,d*1.35);
   if(d<=0.004)continue;
-  /* colour by density and height: white -> yellow ->
-     orange -> deep red at the licking edge */
-  var heat=Math.min(1,d*0.85+v*0.35);
-  var r=255,g,b;
-  if(heat>0.82){g=246;b=214;}
-  else if(heat>0.62){g=205;b=92;}
-  else if(heat>0.42){g=138;b=34;}
-  else{g=74;b=18;}
+  /* heat lives at the base centre, never white-hot
+     at the tips: deep red edge -> orange -> yellow */
+  var heat=Math.min(1,d*0.72+v*0.34-
+   Math.abs(u)*0.22);
+  var r,g,b;
+  if(heat>0.86){r=255;g=232;b=150;}
+  else if(heat>0.66){r=255;g=190;b=70;}
+  else if(heat>0.46){r=248;g=118;b=26;}
+  else if(heat>0.26){r=214;g=62;b=14;}
+  else{r=150;g=30;b=10;}
   var o=(y*S+x)*4;
   px[o]=r;px[o+1]=g;px[o+2]=b;
   px[o+3]=Math.min(255,d*255);
@@ -6233,31 +6699,39 @@ function gzFlameTongues(cx,cy,rx,ry,seed,alpha,count){
  if(alpha<=0.01)return;
  var sp=gzFlameSpriteMake();
  if(!sp)return;
- count=count||9;
+ count=count||7;
  var tNow=(typeof performance!=="undefined"?
    performance.now()/1000:0);
- ctx.save();
- ctx.globalCompositeOperation="lighter";
- for(var i=0;i<count;i++){
-  var a=(i/count)*6.283+gzNoise(seed+i*2.9)*0.45;
-  var bx=cx+Math.cos(a)*rx*0.5,
-      by=cy+Math.sin(a)*ry*0.42;
-  var flick=0.82+0.30*Math.sin(tNow*11+seed+i*2.39)+
-            0.14*Math.sin(tNow*23+i*5.1);
-  var len=ry*(0.85+0.85*gzNoise(seed+i*6.13))*flick;
-  var w=rx*(0.30+0.24*gzNoise(seed+i*4.71));
+ /* aspect cap: fire is a mass, not a needle,
+    whatever height the caller requested */
+ var ryEff=Math.min(ry,rx*1.45);
+ var lean=(typeof skyWind!=="undefined"?
+   (skyWind.vx||0)*0.05:0);
+ for(var pass=0;pass<2;pass++){
   ctx.save();
-  ctx.globalAlpha=Math.min(1,alpha*0.85);
-  ctx.translate(bx,by);
-  ctx.rotate(Math.cos(a)*0.38+
-    0.10*Math.sin(tNow*7+i*1.7));
-  ctx.drawImage(sp,-w,-len,w*2,len*1.12);
+  ctx.globalCompositeOperation=pass?"lighter":"source-over";
+  for(var i=0;i<count;i++){
+   var fx=count===1?0:(i/(count-1))*2-1;
+   var n1=gzNoise(seed+i*6.13),n2=gzNoise(seed+i*4.71);
+   var bx=cx+fx*rx*0.62+(n1-0.5)*rx*0.22;
+   var by=cy+ryEff*0.30-Math.abs(fx)*ryEff*0.10;
+   var flick=0.94+0.07*Math.sin(tNow*9+seed+i*2.39)+
+             0.04*Math.sin(tNow*17+i*5.1);
+   var hgt=ryEff*(0.78+0.34*n1)*flick*
+           (1-Math.abs(fx)*0.22);
+   var wid=rx*(0.78+0.36*n2);
+   ctx.save();
+   ctx.globalAlpha=Math.min(1,alpha*(pass?0.26:0.88));
+   ctx.translate(bx,by);
+   ctx.rotate(lean+0.03*Math.sin(tNow*5+i*1.7));
+   ctx.drawImage(sp,-wid,-hgt,wid*2,hgt*1.06);
+   ctx.restore();
+  }
   ctx.restore();
  }
- /* white-hot heart where the tongues root */
- gzSoftGlow(ctx,cx,cy+ry*0.10,rx*0.62,ry*0.42,
-  "255,226,150",alpha*0.55);
- ctx.restore();
+ /* orange heart at the base, not a white spike */
+ gzSoftGlow(ctx,cx,cy+ryEff*0.16,rx*0.72,ryEff*0.34,
+  "255,150,50",alpha*0.34);
 }
 
 function gzDrawFire(){
@@ -7204,6 +7678,8 @@ function gzUpdate(dt){
    if(_bs.state==="bitten"){_bs.state="sink";_bs.sink=0.05;}
    gz.shipBiteShip=null;gz.shipBiteT=null;
    gz.shipBiteDone=true;
+   if(gz.landed===false)
+    target=gzRebuildRouteFromTrajectory();
   }else{
    gz.shipBiteT+=dt;
    var _be=gzShipBiteEnv();
@@ -7243,16 +7719,27 @@ function gzUpdate(dt){
     _bs.biteLift=0;_bs.biteShake=0;
     gz.shipBiteShip=null;gz.shipBiteT=null;
     gz.shipBiteDone=true;
+    target=gzRebuildRouteFromTrajectory();
     msg="船が沈んでいく";updateStatus();
    }
   }
+ }else if(gz.chaseMsg&&gz.landed===false&&
+    gzOffshore(gz.x,gz.y)<18){
+  /* the chase began mid-sea but has run in toward
+     the coast: break it off here and keep going on
+     this trajectory, no swing back to the old route */
+  gz.chaseMsg=false;gz.shipBiteDone=true;
+  if(window.HVVideoPlayer&&HVVideoPlayer.close)
+   HVVideoPlayer.close();
+  target=gzRebuildRouteFromTrajectory();
  }else if(!foe&&gz.landed===false&&!(gz.appearHold>0)&&
-    !gz.shipBiteDone&&
+    !gz.shipBiteDone&&gzOffshore(gz.x,gz.y)>=20&&
     (gz.swimAmt||0)>0.2&&typeof ships!=="undefined"){
   var _chase=null,_chaseD=26;
   for(var _shi=0;_shi<ships.length;_shi++){
    var _sh=ships[_shi];
    if(_sh.state!=="sail")continue;
+   if(gzOffshore(_sh.x,_sh.y)<18)continue;
    var _sd=Math.hypot(_sh.x-gz.x,_sh.y-gz.y);
    if(_sd<_chaseD){_chaseD=_sd;_chase=_sh;}
   }
@@ -7414,6 +7901,7 @@ function gzUpdate(dt){
      if(gzRubble[_fx+","+_fy]||gzHit[_fx+","+_fy])
       gzFlattenTile(_fx,_fy);
     }
+    pedCrush(txx,tyy,0.95); /* v6.84: under the dragging tail */
     if(rub&&rub.s>0.12){
      gzSpawnDebris(txx,tyy,7,1.6,0.55);
      if(typeof gl3!=="undefined")gl3.dirty=true;
@@ -8148,7 +8636,7 @@ function gzDrawBody(beamFn){
  (function(){
   var _st=tile(Math.floor(gz.x),Math.floor(gz.y));
   var target=0;
-  if(_st&&_st.t==="shore")target=0.12;
+  if(_st&&_st.t==="shore")target=0.04; /* v6.84: 0.12 culled the low tail */
   else if(_st&&_st.t==="sea"){
    /* v6.61 (Shoma 23:31-23:32): he comes from far out:
       first only the dorsal fins and the top of the head
@@ -8175,6 +8663,7 @@ function gzDrawBody(beamFn){
       then the back and shoulders come up over the
       whole approach; upright only in the shallows. */
    target=0.18+1.36*smooth01((rows-1.0)/8.0);
+   if(gz.landed)target=Math.min(target,0.22); /* wading ashore: tail stays visible */
    /* v6.62 (Shoma 23:41): far out he swims with only
       the dorsal fins showing, undulating -- the back
       rolls and rises/falls in a slow wave, the spine
@@ -8215,6 +8704,7 @@ function gzDrawBody(beamFn){
     }
    }
   }
+  if(gz.landed)gz.swimAmt=0;
   if(!_st||(_st.t!=="sea"&&_st.t!=="shore"))gz.swimAmt=0;
   if(!_st||_st.t!=="sea"){
    var _nowS2=performance.now()/1000;
@@ -8222,7 +8712,7 @@ function gzDrawBody(beamFn){
     _nowS2-(gz._sinkAt||_nowS2)));
    gz._sinkAt=_nowS2;
    gz.sink=(gz.sink||0)+(target-(gz.sink||0))*
-    (1-Math.exp(-_dtS2/1.6));
+    (1-Math.exp(-_dtS2/0.55)); /* v6.84: residual sink ate the tail on the pier */
   }
  })();
  bob-=gz.sink||0;
@@ -8293,7 +8783,7 @@ function gzDrawBody(beamFn){
    :Math.max(0,1-(gz.actPhase-GZ_BEAM.hold)/0.28);
   /* v6.55 (Shoma 22:35): charging is a braced stance --
      slight waist pitch, feet staggered and planted wide,
-     tail pressed back/down as a prop, arms cocked.
+     tail pressed back/down as a prop, elbows drawn back.
      The brace settles in over the first seconds, eases
      as he arches to inhale, and returns for the shot. */
   var _bp=gz.actPhase;
@@ -8846,7 +9336,11 @@ function gzDrawBody(beamFn){
     var ew=smooth01((x-0.05)/0.35)
      *(1-smooth01((z-1.75)/0.20));
     if(ew>0){
-     var ea=(0.20+0.12*inh+0.34*braceE-0.88*slamE)*ew,
+     /* v6.84 (Shoma 09:41, 09:45): brace cocked the
+        forearms up/out -- the "gal" hand angle. The
+        elbow bend stays at the L; the brace draws
+        the elbows back at the shoulder instead. */
+     var ea=(0.20+0.10*inh-0.05*braceE-0.88*slamE)*ew,
          eca=Math.cos(ea),esa=Math.sin(ea);
      var edx=x-0.20,edz=z-1.52;
      x=0.20+edx*eca-edz*esa;
@@ -8866,8 +9360,13 @@ function gzDrawBody(beamFn){
        the brace, throws back for the roar and down
        for the firing slam. Length never changes. */
     var aw=1; /* claw/bite weights below are rigid too */
-    var _shAng=gzLeanAngle(leanE)*0.78
-      +0.20*braceE-0.30*roarE-0.38*slamE
+    /* v6.84: the trunk pitches forward for the brace
+       but the arms counter-rotated and stayed put,
+       which read as the gal pose. Under the brace
+       the arms follow the trunk and the elbows pull
+       back (-0.30), forearm still reaching forward. */
+    var _shAng=gzLeanAngle(leanE)*(0.78-0.55*braceE)
+      -0.30*braceE-0.30*roarE-0.38*slamE
       +armSwing*gz.swayAmp*(1-Math.min(1,slamE))*(1-braceE)
       +0.03*Math.sin((gz.idleT||0)*0.85-0.9+side*0.6)
         *(1-(gz.fall||0));
@@ -8880,7 +9379,7 @@ function gzDrawBody(beamFn){
     /* spread is a rotation about the shoulder too,
        in the side/up plane -- hands swing out and up
        without the arm stretching sideways */
-    var _spAng=side*(0.22*roarE+0.18*slamE+0.14*braceE);
+    var _spAng=side*(0.22*roarE+0.18*slamE+0.02*braceE);
     if(_spAng){
      var _spC=Math.cos(_spAng),_spS=Math.sin(_spAng);
      var _spY0=side*0.38;
@@ -9141,7 +9640,12 @@ function gzDrawBody(beamFn){
      centroid so roots under water do not sheet. */
   var _swimOnly=(gz.swimAmt||0)>0.35; /* v6.79 */
   if(_swimOnly&&fi<GZ_BODY_MESH.fr[6][0])continue;
-  if((gz.sink||0)>0.05){
+  /* v6.84 (Shoma 09:39 screenshot): no tail after
+     landing. Waterline culling ran on residual sink
+     alone, and the low tail faces were the first to
+     vanish on the pier and in town. Cull only while
+     actually swimming/rising. */
+  if((gz.swimAmt||0)>0.18){
    var _aboveN=0,_zSum=0;
    for(var _fj2=0;_fj2<_fc.length-1;_fj2++){
     var _vz=GZ_BODY_XYZ[_fc[_fj2]*3+2]+bob;
@@ -9149,12 +9653,12 @@ function gzDrawBody(beamFn){
    }
    if(_swimOnly){
     if(_zSum/(_fc.length-1)<=-0.30)continue; /* v6.83: rear plate roots sit in the foam */
-   }else if((gz.swimAmt||0)>0.18){
+   }else{
     /* v6.79: during the rise a face drawn for one
        vertex above water hung as a black sheet below
        the fins; require its centre above water too */
     if(_zSum/(_fc.length-1)<=0.03)continue;
-   }else if(!_aboveN)continue;
+   }
   }
   pushFace(GZ_BODY_SCR,GZ_BODY_DEP,GZ_BODY_MESH.f[fi],fill,"",null);
  }
@@ -9201,7 +9705,7 @@ function gzDrawBody(beamFn){
       culled cheek/jaw faces were part of the torn,
       see-through mouth and neck. */
    /* v6 head notes: no full outlines on individual facets */
-   if((gz.sink||0)>0.05){
+   if((gz.swimAmt||0)>0.18){
     var _hfc=part.f[fi2],_haboveN=0;
     for(var _hfj=0;_hfj<_hfc.length-1;_hfj++)
      if(GZ_HEAD_XYZ[(off+_hfc[_hfj])*3+2]+bob>0.03)
@@ -9815,6 +10319,7 @@ function gzSpawnGodzilla(route){
  gz.chaseMsg=false;gz.chaseT=0;gz.chaseWall0=null; /* v6.74: chase film replays next time */
  gz.shipBiteShip=null;gz.shipBiteT=null;gz.shipBiteDone=false;
  gz.shipBiteHit=false;gz.shipBiteDropped=false;
+ gz.coastPanicMsg=false;gz._shipRouteRebuilt=false;
  /* v6.74: no helicopter left over from before */
  gzHeli.t=-1;gzHeli.wait=0;gzHeli.beam=0;gzHeli.state="gone";
  /* v6.66: the fins surface quietly far offshore --
@@ -13846,6 +14351,9 @@ function drawCity(dt){
  cars.forEach(function(car){
   items.push({d:depthKey(car.x,car.y),type:"car",o:car});
  });
+ gzResponders.forEach(function(r){
+  items.push({d:depthKey(r.x,r.y),type:"responder",o:r});
+ });
  peds.forEach(function(p){
   items.push({d:depthKey(p.x,p.y),type:"ped",o:p});
  });
@@ -13873,6 +14381,7 @@ function drawCity(dt){
    drawStationFront();drawStationScorch();
   }
   else if(it.type==="car")drawCar(it.o);
+  else if(it.type==="responder")drawResponder(it.o);
   else if(it.type==="ped")drawPed(it.o);
   else if(it.type==="train")drawTrainCar(it.o);
   else if(it.type==="ship")drawShip(it.o);
