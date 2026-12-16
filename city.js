@@ -1266,10 +1266,15 @@ function drawResponder(r){
 var gzJSDF=[],gzShells=[];
 var gzSociety={t:-1,stage:0,lineT:0,newsFlip:false};
 function gzSocietyNews(title,camera){
+ /* v7.12 (Shoma 13:30): once he has appeared every
+    channel is emergency news -- the live camera
+    (source 2) never comes back until he is gone.
+    The camera argument is kept for the call sites
+    but no longer selects the leisurely camera. */
  gzSociety.newsFlip=!gzSociety.newsFlip;
  if(window.HVVideoPlayer&&HVVideoPlayer.newsFlash)
   HVVideoPlayer.newsFlash(title,
-   camera?2:(gzSociety.newsFlip?0:1));
+   gzSociety.newsFlip?0:1);
 }
 function gzSocietySay(lines){
  msg=lines[Math.floor(rnd()*lines.length)];updateStatus();
@@ -1540,11 +1545,28 @@ function gzSocietyUpdate(dt){
   if(gzSociety.lineT<=0&&gz.act!=="beam"){
    gzSociety.lineT=26+rnd()*14;
    gzSocietySay(GZ_SOCIETY_LINES);
-   gzSocietyNews("東京湾岸・現在",rnd()<0.4);
+   gzSocietyNews("臨時ニュース");
   }
  }
 }
 function gzDisasterUpdate(dt){
+ /* v7.12: the top-right TV goes all emergency news
+    from the moment he appears (approach) until he
+    is gone (absent/omen); dead/leave still news.
+    The beam film is also preloaded once he is
+    ashore, so its start is not delayed by a fetch
+    when the charge begins (13:32: film delay is
+    what throws the sync off). */
+ if(window.HVVideoPlayer&&HVVideoPlayer.setEmergency)
+  HVVideoPlayer.setEmergency(gz.mode==="approach"||
+   gz.mode==="walk"||gz.mode==="dead"||gz.mode==="leave");
+ if(gz.landed&&gz.mode==="walk"&&!gz._beamPreloaded){
+  gz._beamPreloaded=true;
+  if(window.HVVideoPlayer&&HVVideoPlayer.preloadClip)
+   HVVideoPlayer.preloadClip(
+    "damplow-video-godzilla-beam.json");
+ }
+ if(gz.mode==="absent")gz._beamPreloaded=false;
  gzJSDFUpdate(dt);gzSocietyUpdate(dt);
  var env=cityEnv();
  Object.keys(gzFires).forEach(function(key){
@@ -6736,7 +6758,11 @@ function gzStartBeam(){
     clock and the model waits at phase 0 until the
     film is actually playing (3s cap, so a failed
     load never freezes the act). */
- gz.beamVideoWait=3;gz.beamVideoOn=false;gz.beamWall0=null;
+ /* v7.12: wait longer for the film before starting
+    without it -- a late film arriving behind a
+    running model is exactly the drift Shoma named.
+    onFail still releases at once. */
+ gz.beamVideoWait=8;gz.beamVideoOn=false;gz.beamWall0=null;
  if(window.HVVideoPlayer&&HVVideoPlayer.playClip)
   HVVideoPlayer.playClip("damplow-video-godzilla-beam.json",
    "ゴジラ-1.0 (2023) — 放射熱線",
@@ -6748,6 +6774,8 @@ function gzStartBeam(){
  gz.tailHitDone=false;gz.tailSweep=0;
  gz.beamBoomed=false;gz.beamCut=false;gz.beamWakeSnd=0;
  gz.beamSounded=false;gz.snapped=false;gz.compress=0;
+ gz._beamFilmAudible=false;gz._beamThemeDucked=false;
+ gz._beamStallSince=null;
  gz.charge=0;gz.breathSounded=false;gz.finRowSounded=0;
  gz.beamQueued=false;
  /* Restarting out of the post-gachan silence brings the
@@ -6823,10 +6851,10 @@ function gzActUpdate(dt){
     gz.actDur={tail:1.5,bite:trainNear?2.6:1.7,claw:1.4,ram:1.5,
                stomp:1.6,roar:3.1}[nextAct]||1.5;
     gz.biteCar=null;gz.biteThrown=false;
-    msg={bite:"ゴジラの噛みつき",claw:"ゴジラの爪",
-         tail:"ゴジラの尻尾なぎ払い",ram:"ゴジラの体当たり",
-         stomp:"ゴジラの踏み潰し",roar:"ゴジラの咆哮"}[nextAct];
-    updateStatus();
+    /* v7.12 (Shoma 13:29): no technique commentary --
+       he is not a Pokemon. The act speaks for itself;
+       the status line keeps whatever society/event
+       line was already there. */
     if(nextAct==="roar"){
      gz.roarT=0;
      if(gzAudio.roar){
@@ -6859,10 +6887,54 @@ function gzActUpdate(dt){
     on the film's timeline however heavy the frame. */
  if(gz.act==="beam"){
   var _nowW=performance.now();
-  if(gz.beamWall0==null)
-   gz.beamWall0=_nowW-gz.actPhase*1000;
-  gz.actPhase=Math.max(gz.actPhase,
-   (_nowW-gz.beamWall0)/1000);
+  /* v7.12 (Shoma 13:31-13:32: fins and sound still
+     off the film; if the film is delayed it drifts):
+     the film is the master clock now. The old wall
+     clock started when play() resolved -- before
+     the seek to 0 had landed, with the sync loop
+     only rate-correcting drift under 2.2s -- so
+     model, film and the two soundtracks (film audio
+     + app clips of the same transients) drifted
+     apart and stayed apart. Phase now IS the film's
+     currentTime while it plays. If the film stalls
+     or lags behind, the model WAITS with it (phase
+     held, wall clock re-aligned every frame) instead
+     of running ahead; only a stall over 5s or a
+     failed film hands the act back to the wall
+     clock, and the sync loop then seeks the film
+     back onto the phase. */
+  var _vt=(window.HVVideoPlayer&&HVVideoPlayer.eventTime)
+   ?HVVideoPlayer.eventTime(
+     "damplow-video-godzilla-beam.json"):null;
+  gz._beamFilmAudible=!!(_vt&&!_vt.muted&&!_vt.paused);
+  if(_vt&&gz.beamVideoOn&&!_vt.ended){
+   if(!_vt.paused&&!_vt.seeking){
+    gz._beamStallSince=null;
+    if(_vt.t>gz.actPhase)gz.actPhase=_vt.t;
+    gz.beamWall0=_nowW-gz.actPhase*1000;
+    if(gz._beamFilmAudible&&!gz._beamThemeDucked){
+     gz._beamThemeDucked=true;
+     if(gzAudio.theme)
+      gzAudio.themeFade={to:0,t:0,keep:true};
+    }
+   }else if(_vt.t>0.05&&gz.actPhase<GZ_BEAM.fire&&
+      (gz._beamStallSince==null||
+       _nowW-gz._beamStallSince<5000)){
+    if(gz._beamStallSince==null)
+     gz._beamStallSince=_nowW;
+    gz.beamWall0=_nowW-gz.actPhase*1000; /* hold */
+   }else{
+    if(gz.beamWall0==null)
+     gz.beamWall0=_nowW-gz.actPhase*1000;
+    gz.actPhase=Math.max(gz.actPhase,
+     (_nowW-gz.beamWall0)/1000);
+   }
+  }else{
+   if(gz.beamWall0==null)
+    gz.beamWall0=_nowW-gz.actPhase*1000;
+   gz.actPhase=Math.max(gz.actPhase,
+    (_nowW-gz.beamWall0)/1000);
+  }
  }else gz.actPhase+=dt;
  if(gz.act==="beam"){
   var ph=gz.actPhase;
@@ -6895,7 +6967,8 @@ function gzActUpdate(dt){
       Now: rate below 1 (dull, heavy, raw), full
       volume, and direct output bypassing the era
       chain -- the clipped sample as-is. */
-   if(gzAudio.finBuf)
+   if(gz._beamFilmAudible){/* film carries the pop */}
+   else if(gzAudio.finBuf)
     gzPlayBuf(gzAudio.finBuf,
      (0.85+0.15*rowsOut/16)*gzScreenVol(gz.x,gz.y),
      0.80+rowsOut*0.008,0,{direct:true,priority:true});
@@ -6909,7 +6982,8 @@ function gzActUpdate(dt){
    /* v6.40: the deep throat/chest inhale from the
       video, 2.6s, exactly the inhale span; the CC0
       breath stays as fallback. */
-   if(gzAudio.inhaleBuf)
+   if(gz._beamFilmAudible){/* film carries the inhale */}
+   else if(gzAudio.inhaleBuf)
     gzPlayBuf(gzAudio.inhaleBuf,1.0*gzScreenVol(gz.x,gz.y),1.0);
    else
     gzPlayBuf(gzAudio.breathBuf,0.95*gzScreenVol(gz.x,gz.y),0.92);
@@ -6926,7 +7000,7 @@ function gzActUpdate(dt){
       low impact as every fin slams back at once. The
       layered crash/step stay underneath as weight, and
       as the whole sound if the clip cannot be fetched. */
-   if(gzAudio.gachanBuf)
+   if(gzAudio.gachanBuf&&!gz._beamFilmAudible)
     gzPlayBuf(gzAudio.gachanBuf,1.0*gzScreenVol(gz.x,gz.y),1.0);
    gzPlayBuf(gzAudio.crashBuf,0.75*gzScreenVol(gz.x,gz.y),1.5);
    gzPlayBuf(gzAudio.crashBuf,0.45*gzScreenVol(gz.x,gz.y),2.3,0.02);
@@ -6941,7 +7015,8 @@ function gzActUpdate(dt){
       trimmed to the fire->tail span so it runs until
       the last of the stream reaches the target; the old
       beam sample is the fallback. */
-   gz.beamVoice=gzPlayBuf(gzAudio.beamClipBuf||gzAudio.beamBuf,
+   gz.beamVoice=gz._beamFilmAudible?null
+    :gzPlayBuf(gzAudio.beamClipBuf||gzAudio.beamBuf,
     0.92*gzScreenVol(gz.x,gz.y),1.0,0,
     {priority:true,direct:!!gzAudio.beamClipBuf});
    /* v6.07: the theme stays down through impact and the
@@ -8631,13 +8706,23 @@ function gzUpdate(dt){
     act runs he turns ONLY toward the target, slowly,
     so mouth, body axis and shaft stay one line. */
  if(gz.act==="beam"){
-  /* v6.22: turn only until the target sits at the chosen
-     aim offset from his facing -- the head covers the
-     rest, so a side shot stays a side shot instead of
-     the body slowly squaring up to it over 20s. */
-  var _ba=gz.beamAim||0,_bc=Math.cos(-_ba),_bs=Math.sin(-_ba);
+  /* v7.12 (Shoma 13:31): not just the neck -- the
+     whole body turns to face the shot. The v6.22
+     side-shot kept the body on its route and yawed
+     only the head up to ~59 degrees, which read as
+     firing sideways out of his own shoulder. Now
+     the mass itself rotates to the target through
+     the early charge (0.16 rad/s: the widest aim
+     squares up in ~6s, long before the inhale),
+     and beamAim is the RESIDUAL angle, so the head
+     only covers what the body has not turned yet
+     and ends facing straight down the shaft. */
   var _tx=gz.beamTx-gz.x,_ty=gz.beamTy-gz.y;
-  kaijuTurn(gz,_tx*_bc-_ty*_bs,_tx*_bs+_ty*_bc,dt,0.30);
+  kaijuTurn(gz,_tx,_ty,dt,0.16);
+  var _diff=Math.atan2(_ty,_tx)-Math.atan2(gz.hy,gz.hx);
+  while(_diff>Math.PI)_diff-=Math.PI*2;
+  while(_diff<-Math.PI)_diff+=Math.PI*2;
+  gz.beamAim=_diff;
  }
  else
   kaijuTurn(gz,dx,dy,dt,0.57); /* turning that mass is slow */
@@ -10652,11 +10737,16 @@ function gzDrawBody(beamFn){
         falls from hh 0.45 and is near zero by hh 0.85;
         colour is green-leaning light blue, bright only
         in the low core, deep teal-blue at the edges. */
-     var core=Math.exp(-Math.pow((hh-0.22)/0.17,2));
-     var k2=Math.min(1,lit*(0.16+0.95*core))*
+     /* v7.12 (Shoma 13:31): the core glows more.
+        Brighter, hotter centre and a slightly wider
+        core band, still rooted at hh~0.22 with the
+        tip falloff untouched -- emission, not paint,
+        and no bloom above the tips. */
+     var core=Math.exp(-Math.pow((hh-0.22)/0.20,2));
+     var k2=Math.min(1,lit*(0.16+1.30*core))*
       (1-smooth01((hh-0.45)/0.40)*0.94);
-     var tr=0+(125-0)*core,tg=150+(225-150)*core,
-         tb=205+(250-205)*core;
+     var tr=0+(175-0)*core,tg=150+(244-150)*core,
+         tb=205+(255-205)*core;
      fill="rgb("+Math.round(_bodyLit.rgb[fi*3]+(tr-_bodyLit.rgb[fi*3])*k2)+","
       +Math.round(_bodyLit.rgb[fi*3+1]+(tg-_bodyLit.rgb[fi*3+1])*k2)+","
       +Math.round(_bodyLit.rgb[fi*3+2]+(tb-_bodyLit.rgb[fi*3+2])*k2)+")";
@@ -11122,11 +11212,11 @@ function gzDrawBody(beamFn){
      gzSoftGlow(ctx,
       a.p[0]+(b.p[0]-a.p[0])*k,
       a.p[1]+(b.p[1]-a.p[1])*k,
-      gr,gr*0.82,"70,205,240",0.075*gs);
+      gr,gr*0.82,"70,205,240",0.11*gs);
      gzSoftGlow(ctx,
       a.p[0]+(b.p[0]-a.p[0])*k,
       a.p[1]+(b.p[1]-a.p[1])*k,
-      gr*0.40,gr*0.34,"165,238,252",0.10*gs);
+      gr*0.46,gr*0.38,"185,244,255",0.17*gs);
     }
    }
   })();
@@ -11172,21 +11262,21 @@ function gzDrawBody(beamFn){
        and centres at the root line, so nothing blooms
        above the tips; tail/back skin stays dark. */
     if(g[0]<-1.4){ /* tight on tail plate roots only */
-     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.20,TW()*0.15,
-      "40,190,230",0.40*g[3]);
-     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.11,TW()*0.085,
-      "110,225,248",0.52*g[3]);
-     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.055,TW()*0.042,
-      "175,240,252",0.95*g[3]);
+     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.23,TW()*0.17,
+      "40,190,230",0.52*g[3]);
+     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.14,TW()*0.105,
+      "125,235,252",0.68*g[3]);
+     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.075,TW()*0.058,
+      "205,250,255",1.0*g[3]);
      return;
     }
     var gr=TW()*(0.26+g[4]*0.32);
     gzSoftGlow(ctx,gp[0],gp[1],gr,gr*0.78,
-     "40,190,230",0.34*g[3]);
-    gzSoftGlow(ctx,gp[0],gp[1],gr*0.52,gr*0.40,
-     "110,225,248",0.46*g[3]);
-    gzSoftGlow(ctx,gp[0],gp[1],gr*0.26,gr*0.20,
-     "175,240,252",0.95*g[3]);
+     "40,190,230",0.44*g[3]);
+    gzSoftGlow(ctx,gp[0],gp[1],gr*0.62,gr*0.48,
+     "125,235,252",0.64*g[3]);
+    gzSoftGlow(ctx,gp[0],gp[1],gr*0.36,gr*0.28,
+     "205,250,255",1.0*g[3]);
    });
    ctx.restore();
   }
@@ -12909,7 +12999,115 @@ function cityGlow(x,y,rx,ry,stops){
  gzSoftGlow(ctx,x,y,rx*1.45,ry*1.45,
   m[1]+","+m[2]+","+m[3],parseFloat(m[4])*1.25);
 }
-function drawCityEnv(w,h,env,order,onScr){
+/* v7.12 (Shoma 13:29 screenshot: a car overlapping
+   Godzilla; depth order, never again): the night
+   world lights -- streetlight pools, station cluster,
+   car head/tail lights, train windows -- were painted
+   in drawCityEnv AFTER the whole depth list, additive,
+   so a car BEHIND Godzilla put its headlight cone and
+   lamps on his body, and every streetlight orb shone
+   through him. They are per-entity depth items now,
+   drawn back-to-front with buildings/cars/kaiju: behind
+   him means occluded by him. boost compensates the
+   night grade film that now falls over them. */
+var NIGHT_STATION_LIGHTS=[[28.3,26.2,1.5,"255,214,150"],
+ [27.2,27.4,1.1,"210,230,255"],[29.4,27.6,1.1,"255,214,150"],
+ [28.3,28.6,1.3,"255,226,180"],[26.6,25.6,0.9,"255,200,130"],
+ [30.0,25.8,0.9,"210,230,255"]];
+function nightLampTiles(order){
+ if(drawCityEnv._lampSrc!==tiles){
+  drawCityEnv._lampSrc=tiles;drawCityEnv._lamps=[];
+  for(var li=0;li<order.length;li++){
+   var lx=order[li][1],ly=order[li][2];
+   if((lx*7+ly*13)%9!==0)continue;
+   var lt=tile(lx,ly);
+   if(lt&&lt.t==="road")drawCityEnv._lamps.push([lx,ly]);
+  }
+ }
+ return drawCityEnv._lamps;
+}
+function drawNightLamp(ox,oy,env,boost){
+ var night=env.night;
+ ctx.save();ctx.globalCompositeOperation="lighter";
+ var lp=proj(ox+0.5,oy+0.5,elevAt(ox+0.5,oy+0.5));
+ var lr=Math.max(7,TW()*0.55);
+ cityGlow(lp[0],lp[1],lr*(1+env.rain*0.5),
+  lr*(0.42-env.rain*0.14),[
+  [0,"rgba(255,196,110,"+Math.min(1,
+   0.30*night*(1+env.rain*0.5)*boost).toFixed(3)+")"],
+  [0.45,"rgba(255,170,80,"+(0.13*night).toFixed(3)+")"],
+  [1,"rgba(255,150,60,0)"]]);
+ ctx.fillStyle="rgba(255,226,170,"+
+  Math.min(1,0.95*night*boost).toFixed(3)+")";
+ ctx.beginPath();
+ ctx.arc(lp[0],lp[1]-Math.max(3,TW()*0.16),
+  Math.max(1.1,TW()*0.035),0,7);ctx.fill();
+ ctx.restore();
+}
+function drawNightStation(sp,env,boost){
+ ctx.save();ctx.globalCompositeOperation="lighter";
+ var pp=proj(sp[0],sp[1],elevAt(sp[0],sp[1])+6);
+ var rr=TW()*sp[2];
+ cityGlow(pp[0],pp[1],rr,rr*0.45,[
+  [0,"rgba("+sp[3]+","+Math.min(1,
+   0.34*env.night*boost).toFixed(3)+")"],
+  [1,"rgba("+sp[3]+",0)"]]);
+ ctx.restore();
+}
+function drawCarNightLights(car,env,boost){
+ if(car.state!=="drive")return;
+ var night=env.night;
+ ctx.save();ctx.globalCompositeOperation="lighter";
+ var hx=Math.cos(car.ang),hy=Math.sin(car.ang);
+ var fp=proj(car.x+hx*0.35,car.y+hy*0.35,
+  elevAt(car.x,car.y)+4);
+ var ap=proj(car.x+hx*1.7,car.y+hy*1.7,
+  elevAt(car.x,car.y)+1);
+ var dx=ap[0]-fp[0],dy=ap[1]-fp[1],
+     dl=Math.hypot(dx,dy)||1,px=-dy/dl,py=dx/dl;
+ var spread=Math.max(3,TW()*0.16);
+ ctx.fillStyle="rgba(255,232,180,"+
+  Math.min(1,0.20*night*boost).toFixed(3)+")";
+ ctx.beginPath();ctx.moveTo(fp[0],fp[1]);
+ ctx.lineTo(ap[0]+px*spread,ap[1]+py*spread);
+ ctx.lineTo(ap[0]-px*spread,ap[1]-py*spread);
+ ctx.closePath();ctx.fill();
+ ctx.fillStyle="rgba(255,244,210,"+
+  Math.min(1,0.95*night*boost).toFixed(3)+")";
+ ctx.beginPath();ctx.arc(fp[0],fp[1],
+  Math.max(1.2,TW()*0.04),0,7);ctx.fill();
+ var bp=proj(car.x-hx*0.28,car.y-hy*0.28,
+  elevAt(car.x,car.y)+5);
+ ctx.fillStyle="rgba(255,52,40,"+
+  Math.min(1,0.9*night*boost).toFixed(3)+")";
+ ctx.beginPath();ctx.arc(bp[0],bp[1],
+  Math.max(1.1,TW()*0.035),0,7);ctx.fill();
+ ctx.restore();
+}
+function drawTrainNightLights(tc,env,boost){
+ if(tc.x<-90||tc.state!=="drive")return;
+ var night=env.night;
+ ctx.save();ctx.globalCompositeOperation="lighter";
+ var hx=Math.cos(tc.ang),hy=Math.sin(tc.ang);
+ var a=proj(tc.x-hx*0.7,tc.y-hy*0.7,elevAt(tc.x,tc.y)+12);
+ var b=proj(tc.x+hx*0.7,tc.y+hy*0.7,elevAt(tc.x,tc.y)+12);
+ ctx.strokeStyle="rgba(255,222,160,"+
+  Math.min(1,0.85*night*boost).toFixed(3)+")";
+ ctx.lineWidth=Math.max(1.4,TW()*0.07);ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);
+ ctx.stroke();
+ if(tc.index===0){
+  var hp=proj(tc.x+hx*0.85,tc.y+hy*0.85,
+   elevAt(tc.x,tc.y)+8);
+  var hr=TW()*0.85;
+  cityGlow(hp[0],hp[1],hr,hr*0.5,[
+   [0,"rgba(255,240,205,"+Math.min(1,
+    0.5*night*boost).toFixed(3)+")"],
+   [1,"rgba(255,220,160,0)"]]);
+ }
+ ctx.restore();
+}
+function drawCityEnv(w,h,env,order,onScr,lightsMode){
  /* darkness / twilight / cloud / fog grade. In the 3D
     town the shader carries night/twilight/fog, so the
     flat grade films would only double-darken it. */
@@ -12952,95 +13150,28 @@ function drawCityEnv(w,h,env,order,onScr){
  }
  ctx.fillStyle=drawCityEnv._vg;ctx.fillRect(0,0,w,h);
  var night=env.night;
- if(night>0.04){
-  ctx.save();ctx.globalCompositeOperation="lighter";
-  /* streetlights: deterministic lamps along roads,
-     warm pool on the ground + bright head */
-  /* v6.64: lamp tiles precomputed once per map instead
-     of scanning all 12,880 tiles every night frame */
-  if(drawCityEnv._lampSrc!==tiles){
-   drawCityEnv._lampSrc=tiles;drawCityEnv._lamps=[];
-   for(var li=0;li<order.length;li++){
-    var lx=order[li][1],ly=order[li][2];
-    if((lx*7+ly*13)%9!==0)continue;
-    var lt=tile(lx,ly);
-    if(lt&&lt.t==="road")drawCityEnv._lamps.push([lx,ly]);
-   }
-  }
+ /* v7.12: world lights are depth items in the 2D
+    town (lightsMode "depth": already drawn, in
+    order, before this grade). In the dormant GL
+    town they stay an overlay but only where they
+    are in front of every kaiju ("front"). */
+ if(night>0.04&&lightsMode!=="depth"){
+  var _front=function(x,y){
+   return lightsMode!=="front"||gzOverlayInFront(x,y);};
   var lampBudget=260;
-  for(var oi=0;oi<drawCityEnv._lamps.length&&lampBudget>0;oi++){
-   var ox=drawCityEnv._lamps[oi][0],oy=drawCityEnv._lamps[oi][1];
-   if(!onScr(ox,oy))continue;
+  var _lamps=nightLampTiles(order);
+  for(var oi=0;oi<_lamps.length&&lampBudget>0;oi++){
+   var ox=_lamps[oi][0],oy=_lamps[oi][1];
+   if(!onScr(ox,oy)||!_front(ox+0.5,oy+0.5))continue;
    lampBudget--;
-   var lp=proj(ox+0.5,oy+0.5,elevAt(ox+0.5,oy+0.5));
-   var lr=Math.max(7,TW()*0.55);
-   cityGlow(lp[0],lp[1],lr*(1+env.rain*0.5),
-    lr*(0.42-env.rain*0.14),[
-    [0,"rgba(255,196,110,"+
-     (0.30*night*(1+env.rain*0.5)).toFixed(3)+")"],
-    [0.45,"rgba(255,170,80,"+(0.13*night).toFixed(3)+")"],
-    [1,"rgba(255,150,60,0)"]]);
-   ctx.fillStyle="rgba(255,226,170,"+(0.95*night).toFixed(3)+")";
-   ctx.beginPath();
-   ctx.arc(lp[0],lp[1]-Math.max(3,TW()*0.16),
-    Math.max(1.1,TW()*0.035),0,7);ctx.fill();
+   drawNightLamp(ox,oy,env,1);
   }
-  /* station + rotary: brighter cool/warm cluster */
-  [[28.3,26.2,1.5,"255,214,150"],[27.2,27.4,1.1,"210,230,255"],
-   [29.4,27.6,1.1,"255,214,150"],[28.3,28.6,1.3,"255,226,180"],
-   [26.6,25.6,0.9,"255,200,130"],[30.0,25.8,0.9,"210,230,255"]]
-  .forEach(function(sp){
-   var pp=proj(sp[0],sp[1],elevAt(sp[0],sp[1])+6);
-   var rr=TW()*sp[2];
-   cityGlow(pp[0],pp[1],rr,rr*0.45,[
-    [0,"rgba("+sp[3]+","+(0.34*night).toFixed(3)+")"],
-    [1,"rgba("+sp[3]+",0)"]]);
-  });
-  /* car headlights / taillights */
+  NIGHT_STATION_LIGHTS.forEach(function(sp){
+   if(_front(sp[0],sp[1]))drawNightStation(sp,env,1);});
   cars.forEach(function(car){
-   if(car.state!=="drive")return;
-   var hx=Math.cos(car.ang),hy=Math.sin(car.ang);
-   var fp=proj(car.x+hx*0.35,car.y+hy*0.35,
-    elevAt(car.x,car.y)+4);
-   var ap=proj(car.x+hx*1.7,car.y+hy*1.7,
-    elevAt(car.x,car.y)+1);
-   var dx=ap[0]-fp[0],dy=ap[1]-fp[1],
-       dl=Math.hypot(dx,dy)||1,px=-dy/dl,py=dx/dl;
-   var spread=Math.max(3,TW()*0.16);
-   ctx.fillStyle="rgba(255,232,180,"+(0.20*night).toFixed(3)+")";
-   ctx.beginPath();ctx.moveTo(fp[0],fp[1]);
-   ctx.lineTo(ap[0]+px*spread,ap[1]+py*spread);
-   ctx.lineTo(ap[0]-px*spread,ap[1]-py*spread);
-   ctx.closePath();ctx.fill();
-   ctx.fillStyle="rgba(255,244,210,"+(0.95*night).toFixed(3)+")";
-   ctx.beginPath();ctx.arc(fp[0],fp[1],
-    Math.max(1.2,TW()*0.04),0,7);ctx.fill();
-   var bp=proj(car.x-hx*0.28,car.y-hy*0.28,
-    elevAt(car.x,car.y)+5);
-   ctx.fillStyle="rgba(255,52,40,"+(0.9*night).toFixed(3)+")";
-   ctx.beginPath();ctx.arc(bp[0],bp[1],
-    Math.max(1.1,TW()*0.035),0,7);ctx.fill();
-  });
-  /* train: lit windows + headlight */
+   if(_front(car.x,car.y))drawCarNightLights(car,env,1);});
   trainCars.forEach(function(tc){
-   if(tc.x<-90||tc.state!=="drive")return;
-   var hx=Math.cos(tc.ang),hy=Math.sin(tc.ang);
-   var a=proj(tc.x-hx*0.7,tc.y-hy*0.7,elevAt(tc.x,tc.y)+12);
-   var b=proj(tc.x+hx*0.7,tc.y+hy*0.7,elevAt(tc.x,tc.y)+12);
-   ctx.strokeStyle="rgba(255,222,160,"+(0.85*night).toFixed(3)+")";
-   ctx.lineWidth=Math.max(1.4,TW()*0.07);ctx.lineCap="round";
-   ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);
-   ctx.stroke();
-   if(tc.index===0){
-    var hp=proj(tc.x+hx*0.85,tc.y+hy*0.85,
-     elevAt(tc.x,tc.y)+8);
-    var hr=TW()*0.85;
-    cityGlow(hp[0],hp[1],hr,hr*0.5,[
-     [0,"rgba(255,240,205,"+(0.5*night).toFixed(3)+")"],
-     [1,"rgba(255,220,160,0)"]]);
-   }
-  });
-  ctx.restore();
+   if(_front(tc.x,tc.y))drawTrainNightLights(tc,env,1);});
  }
  /* kaiju light on the town: dorsal emission grows with
     the charge, the beam lights its corridor, and the
@@ -14856,8 +14987,8 @@ function drawCity3D(dt){
   var q=proj(x+0.5,y+0.5,elevAt(x+0.5,y+0.5));
   return q[0]>-cullM&&q[0]<w+cullM&&
          q[1]>-cullM*1.6&&q[1]<h+cullM;
- });
- gzHeliDraw();
+ },"front");
+ if(gzOverlayInFront(gzHeli.x,gzHeli.y))gzHeliDraw();
  drawSkyClouds(w,h,dt);
  if(cam.zoom>0.32){
   drawLabel(36.5,30.2,elevAt(36.5,30.2)+6,"海岸通り");
@@ -15649,6 +15780,35 @@ function drawCity(dt){
  gzDust.forEach(function(p){
   items.push({d:depthKey(p.x,p.y)+0.012,type:"dust",o:p});
  });
+ /* v7.12: night world lights + the helicopter body
+    join the depth list (see drawNightLamp). The
+    heli spotlight stays behind the actors; the
+    machine itself is occluded when behind him. */
+ var _envIt=cityEnv();
+ if(_envIt.night>0.04){
+  var _boost=1/Math.max(0.2,1-0.45*_envIt.night);
+  var _lampBudget=260,_lamps2=nightLampTiles(order);
+  for(var _li2=0;_li2<_lamps2.length&&_lampBudget>0;_li2++){
+   var _ox=_lamps2[_li2][0],_oy=_lamps2[_li2][1];
+   if(!onScr(_ox,_oy))continue;
+   _lampBudget--;
+   items.push({d:depthKey(_ox+0.5,_oy+0.5)+0.01,
+    type:"lamp",x:_ox,y:_oy,env:_envIt,boost:_boost});
+  }
+  NIGHT_STATION_LIGHTS.forEach(function(sp){
+   items.push({d:depthKey(sp[0],sp[1])+0.01,
+    type:"stationLight",o:sp,env:_envIt,boost:_boost});});
+  cars.forEach(function(car){
+   if(car.state==="drive")items.push(
+    {d:depthKey(car.x,car.y)+0.02,type:"carLight",
+     o:car,env:_envIt,boost:_boost});});
+  trainCars.forEach(function(tc){
+   if(tc.x>-90&&tc.state==="drive")items.push(
+    {d:depthKey(tc.x,tc.y)+0.02,type:"trainLight",
+     o:tc,env:_envIt,boost:_boost});});
+ }
+ if(gzHeli.t>=0)items.push({d:depthKey(gzHeli.x,gzHeli.y)+0.04,
+  type:"heli"});
  items.sort(function(a,b){return a.d-b.d;});
  gzHeliLightDraw(); /* beam behind the actors (v6.65) */
  items.forEach(function(it){
@@ -15677,6 +15837,15 @@ function drawCity(dt){
   else if(it.type==="fireP")gzDrawFireParticle(it.o);
   else if(it.type==="debris")gzDrawDebrisPiece(it.o);
   else if(it.type==="dust")gzDrawDustPuff(it.o);
+  else if(it.type==="lamp")
+   drawNightLamp(it.x,it.y,it.env,it.boost);
+  else if(it.type==="stationLight")
+   drawNightStation(it.o,it.env,it.boost);
+  else if(it.type==="carLight")
+   drawCarNightLights(it.o,it.env,it.boost);
+  else if(it.type==="trainLight")
+   drawTrainNightLights(it.o,it.env,it.boost);
+  else if(it.type==="heli")gzHeliDraw();
   else if(it.type==="kaiju"){
    if(it.o.kind==="godzilla"){
     var _gt=tile(Math.floor(it.o.x),Math.floor(it.o.y));
@@ -15759,7 +15928,7 @@ function drawCity(dt){
  });
  kaijuLabels(actors); /* labels are UI text, not world objects */
  var env=cityEnv();
- drawCityEnv(w,h,env,order,onScr);gzHeliDraw();
+ drawCityEnv(w,h,env,order,onScr,"depth");
  drawSkyClouds(w,h,dt);
  if(cam.zoom>0.32){
   drawLabel(36.5,30.2,elevAt(36.5,30.2)+6,"海岸通り");

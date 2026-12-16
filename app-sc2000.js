@@ -75,10 +75,21 @@
      playing, and any source that errors or never
      starts is marked dead for the session and skipped
      at once instead of showing an error screen. */
+  /* v7.12 (Shoma 13:30): once Godzilla has appeared,
+     every channel is emergency news. vpEmergency
+     restricts idle rotation to the news casters
+     (news:true); the leisurely Tokyo Bay camera
+     never shows until he is gone, and the window
+     title stays on the emergency headline. The film
+     scenes remain only as last-resort fallback if
+     both news streams are dead, under the same
+     emergency title. */
+  var vpEmergency = false;
+  var vpEmergencyTitle = "臨時ニュース";
   var VP_IDLE_SOURCES = [
-    { kind: "yt", title: "テレ朝NEWS24 ライブ",
+    { kind: "yt", title: "テレ朝NEWS24 ライブ", news: true,
       videoId: "coYw-eVU0Ks" },
-    { kind: "hls", title: "NHK WORLD-JAPAN ライブ",
+    { kind: "hls", title: "NHK WORLD-JAPAN ライブ", news: true,
       url: "https://media-tyo.hls.nhkworld.jp/hls/w/live/master.m3u8" },
     { kind: "yt", title: "東京湾ライブカメラ",
       videoId: "beGhDI8tJ0Y" },
@@ -90,9 +101,23 @@
   function vpIdleResolve(idx) {
     var n = VP_IDLE_SOURCES.length;
     idx = ((idx % n) + n) % n;
+    if (vpEmergency) {
+      /* news casters first, film fallback last,
+         live camera never */
+      var order = [idx, 0, 1, 3, 4];
+      for (var a = 0; a < order.length; a++) {
+        var j = order[a];
+        if (j === 2 || vpIdleBad[j]) continue;
+        if (!VP_IDLE_SOURCES[j].news &&
+            (!vpIdleBad[0] || !vpIdleBad[1])) continue;
+        return j;
+      }
+      vpIdleBad = {}; /* everything failed once: retry */
+      return VP_IDLE_SOURCES[idx].news ? idx : 0;
+    }
     for (var i = 0; i < n; i++) {
-      var j = (idx + i) % n;
-      if (!vpIdleBad[j]) return j;
+      var k = (idx + i) % n;
+      if (!vpIdleBad[k]) return k;
     }
     vpIdleBad = {}; /* everything failed once: retry all */
     return idx;
@@ -319,13 +344,18 @@
          film froze midway. The model clock is wall
          time now, so drift stays small: correct by
          rate, seek only on a real jump. */
-      if ((Math.abs(diff) > 2.20 ||
+      /* v7.12: the model now waits on the film, so a
+         large diff means the film resumed behind a
+         held phase -- seek it back onto the phase
+         promptly instead of rate-crawling for seconds
+         (the visible drift Shoma named). */
+      if ((Math.abs(diff) > 0.60 ||
            (vpSync.stallN >= 10 && Math.abs(diff) > 0.50)) &&
-          nowMs - vpSync.lastSeek > 4000) {
+          nowMs - vpSync.lastSeek > 2500) {
         vpSync.lastSeek = nowMs; vpSync.stallN = 0;
         try { vpVideo.currentTime = Math.max(0, want); } catch (e) {}
         try { vpVideo.playbackRate = 1; } catch (e) {}
-      } else if (Math.abs(diff) > 0.22) {
+      } else if (Math.abs(diff) > 0.10) {
         var rate = Math.round((1 + diff * 0.45) / 0.05) * 0.05;
         rate = Math.max(0.80, Math.min(1.25, rate));
         if (Math.abs(vpVideo.playbackRate - rate) > 0.03) {
@@ -407,13 +437,28 @@
     if (!vpIsOpen() || (gen != null && gen !== vpPlayGen)) return;
     /* start on the model's clock, not at zero: if the
        load lagged, the film jumps to where the model
-       already is instead of trailing behind it */
+       already is instead of trailing behind it.
+       v7.12: the seek must LAND before play() -- the
+       old code played immediately, so the film ran
+       from its stale position (previous scene's end)
+       while the model clock started at onPlaying,
+       and the two never agreed again. */
     if (vpSync && vpSync.gen === gen && vpSync.getTime) {
       var want = null;
       try { want = vpSync.getTime(); } catch (e) {}
       if (want != null && isFinite(want) &&
           Math.abs(want - vpVideo.currentTime) > 0.12) {
-        try { vpVideo.currentTime = Math.max(0, want); } catch (e) {}
+        var seeked = false;
+        var go = function () {
+          if (seeked) return; seeked = true;
+          vpVideo.removeEventListener("seeked", go);
+          if (vpCity || vpIsOpen()) vpPlayNow(gen);
+        };
+        vpVideo.addEventListener("seeked", go);
+        setTimeout(go, 900); /* never wedge on a seek */
+        try { vpVideo.currentTime = Math.max(0, want); }
+        catch (e) { go(); }
+        return;
       }
     }
     vpVideo.muted = (vpMode === "idle");
@@ -663,7 +708,10 @@
     if (city) city.style.removeProperty("--vpw");
   }
   function vpIdleNext() {
-    vpIdleIndex = (vpIdleIndex + 1) % VP_IDLE_SOURCES.length;
+    if (vpEmergency)
+      vpIdleIndex = vpIdleIndex === 0 ? 1 : 0;
+    else
+      vpIdleIndex = (vpIdleIndex + 1) % VP_IDLE_SOURCES.length;
     vpPlayIdle();
   }
   function vpPlayIdle() {
@@ -677,9 +725,10 @@
     var idx = vpIdleIndex;
     var src = VP_IDLE_SOURCES[idx];
     vpIdleKind = src.kind;
-    vpClipTitle = src.title;
+    vpClipTitle = vpEmergency ? vpEmergencyTitle : src.title;
     var _t = vp.querySelector(".hv-vp-title");
-    if (_t) _t.textContent = "Video Player";
+    if (_t) _t.textContent =
+      vpEmergency ? vpEmergencyTitle : "Video Player";
     vp.classList.add("hv-vp-city");
     vp.style.display = "";
     vpAnchorCity();
@@ -902,6 +951,7 @@
     newsFlash: function (title, srcIndex) {
       if (!vpCity || vpMode === "event") return false;
       buildVideoPlayer();
+      if (title) vpEmergencyTitle = title;
       vpIdleIndex = ((srcIndex == null ? 0 : srcIndex) %
         VP_IDLE_SOURCES.length + VP_IDLE_SOURCES.length) %
         VP_IDLE_SOURCES.length;
@@ -910,6 +960,40 @@
       if (t && title) t.textContent = title;
       vpClipTitle = title || vpClipTitle;
       return true;
+    },
+    /* v7.12: all channels emergency news while he is
+       here. Switching on cuts away from the live
+       camera / film fallback at once; switching off
+       restores the normal rotation title. */
+    setEmergency: function (on) {
+      on = !!on;
+      if (on === vpEmergency) return;
+      vpEmergency = on;
+      if (!vpCity || vpMode === "event" || !vp) return;
+      if (on) {
+        vpEmergencyTitle = "臨時ニュース";
+        if (!VP_IDLE_SOURCES[vpIdleIndex] ||
+            !VP_IDLE_SOURCES[vpIdleIndex].news) {
+          vpIdleIndex = 0;
+          vpPlayIdle();
+          return;
+        }
+        var t = vp.querySelector(".hv-vp-title");
+        if (t) t.textContent = vpEmergencyTitle;
+        vpClipTitle = vpEmergencyTitle;
+      } else {
+        var t2 = vp.querySelector(".hv-vp-title");
+        if (t2) t2.textContent = "Video Player";
+      }
+    },
+    /* v7.12: the film's own clock, for the model to
+       slave its phase to (beam sync). */
+    eventTime: function (name) {
+      if (vpMode !== "event" || vpClip !== name ||
+          !vpVideo || !vpVideo.src) return null;
+      return { t: vpVideo.currentTime || 0,
+        muted: !!vpVideo.muted, paused: !!vpVideo.paused,
+        seeking: !!vpVideo.seeking, ended: !!vpVideo.ended };
     },
     startCity: vpStartCity,
     stopCity: vpStopCity,
