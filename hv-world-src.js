@@ -8057,6 +8057,127 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   }
 
+  /* Relay-model loader shared by the Puppet and ASBR Diego
+     (v7.25 fix, Shoma 2026-12-16 "puppet is not there"): the old
+     per-person loaders gave up permanently -- relay-not-ready
+     after ~2 minutes, fetch failure after 3 retries -- so one
+     slow or unlucky boot left the person absent for the whole
+     session with no visible reason. This loader never gives up
+     while the app runs: it waits for the relay indefinitely,
+     retries failures with backoff, caches the fetched file in
+     Cache Storage so later boots need no relay at all, and
+     records state/attempts/error/source in a diag object that
+     getPuppet/getDiegoAsbr expose. The network fetch starts
+     immediately (not behind the payload queue, which held the
+     Puppet back ~1 minute in headless); only the GLB import
+     goes through queuePayload like every other model. Cache
+     key carries a version: bump it when a model file changes,
+     and the expected byte size guards against partial writes. */
+  var RELAY_ASSET_CACHE = "damplow-relay-assets-v1";
+  function relayAssetCacheGet(key) {
+    if (!window.caches) return Promise.resolve(null);
+    return caches.open(RELAY_ASSET_CACHE).then(function (c) {
+      return c.match(key).then(function (r) {
+        return r ? r.text() : null;
+      });
+    }).catch(function () { return null; });
+  }
+  function relayAssetCachePut(key, content) {
+    if (!window.caches || !content) return;
+    caches.open(RELAY_ASSET_CACHE).then(function (c) {
+      return c.put(key, new Response(content,
+        { headers: { "Content-Type": "application/json" } }));
+    }).catch(function () {});
+  }
+  function relayAssetCacheDel(key) {
+    if (!window.caches) return;
+    caches.open(RELAY_ASSET_CACHE).then(function (c) {
+      return c.delete(key);
+    }).catch(function () {});
+  }
+  function relayModelB64(content, expectBytes, name) {
+    if (!content) throw new Error(name + " data empty");
+    if (expectBytes && content.length !== expectBytes)
+      throw new Error(name + " size mismatch " + content.length +
+        " != " + expectBytes);
+    var b64 = null;
+    try { b64 = JSON.parse(content).b64; } catch (e) {}
+    if (!b64) throw new Error(name + " data empty");
+    return b64;
+  }
+  /* state: {ready, loading, diag:{state,attempts,error,source,
+     lastTry}} mutated in place; onRes(importResult) builds the
+     person and must set state.ready. Retries are unbounded. */
+  function loadRelayModel(state, name, expectBytes, cacheVer, onRes) {
+    if (state.ready || state.loading) return;
+    var diag = state.diag;
+    var key = name + "?v=" + cacheVer;
+    state.loading = true;
+    diag.lastTry = Date.now();
+    function fail(e) {
+      state.loading = false;
+      diag.attempts++;
+      diag.state = "retry-wait";
+      diag.error = String(e && e.message || e);
+      if (window.console && console.warn)
+        console.warn("[relay-model] " + name + " attempt " +
+          diag.attempts + " failed: " + diag.error);
+      var wait = Math.min(60000, 5000 * Math.pow(2,
+        Math.min(4, diag.attempts - 1)));
+      setTimeout(function () {
+        loadRelayModel(state, name, expectBytes, cacheVer, onRes);
+      }, wait);
+    }
+    function importFrom(content, source) {
+      var b64;
+      try {
+        b64 = relayModelB64(content, expectBytes, name);
+      } catch (e) {
+        if (source === "cache") relayAssetCacheDel(key);
+        fail(e);
+        return;
+      }
+      diag.state = "importing";
+      diag.source = source;
+      queuePayload(function () {
+        return importPayloadB64(b64, null);
+      }).then(function (res) {
+        state.loading = false;
+        diag.state = "ready";
+        diag.error = null;
+        onRes(res);
+      }).catch(function (e) {
+        if (source === "cache") relayAssetCacheDel(key);
+        fail(e);
+      });
+    }
+    diag.state = "cache-check";
+    relayAssetCacheGet(key).then(function (cached) {
+      if (cached) { importFrom(cached, "cache"); return; }
+      if (typeof window.relayCall !== "function" ||
+          typeof window.relayReady !== "function" ||
+          !window.relayReady()) {
+        // relay secret may be entered minutes after boot (or
+        // sync may finish late): keep waiting, never absent
+        state.loading = false;
+        diag.state = "waiting-relay";
+        diag.error = "relay not ready";
+        setTimeout(function () {
+          loadRelayModel(state, name, expectBytes, cacheVer, onRes);
+        }, 3000);
+        return;
+      }
+      diag.state = "fetching";
+      window.relayCall("get", name).then(function (got) {
+        var content = (got && got.content) || "";
+        // validate before caching so a bad copy never sticks
+        relayModelB64(content, expectBytes, name);
+        relayAssetCachePut(key, content);
+        importFrom(content, "relay");
+      }).catch(fail);
+    }).catch(fail);
+  }
+
   /* Seventh person (v7.19): FNAF Puppet / Marionette (Sketchfab
      model "Puppet" by RockoFoxy, CC-BY-4.0; credit text lives in
      the relay file and puppet-profile.json). Shoma approved the
@@ -8087,7 +8208,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var ppClips = {}, ppBones = {}, ppHand = null;
   var PP_WALK_NATURAL = 0.8;
   var PUPPET_SCALE = 1.94 / 6.80;
-  var ppRelayWaits = 0, ppFetchTries = 0, ppLoading = false;
+  var ppState = { ready: false, loading: false,
+    diag: { state: "idle", attempts: 0, error: null,
+      source: null, lastTry: 0 } };
   person7Root.setEnabled(false); // no invisible person/camera target
   function person7PlanToWorld() {
     person7Root.position.set(OX - person7.x,
@@ -8099,30 +8222,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (ppNode) ppNode.rotation.x = person7._pitch || 0;
   }
   function loadPuppet() {
-    if (ppReady || ppLoading) return;
-    if (typeof window.relayCall !== "function" ||
-        typeof window.relayReady !== "function" || !window.relayReady()) {
-      // relay secret may be entered after boot: retry for a while,
-      // then stay absent without breaking anyone else
-      if (ppRelayWaits < 40) {
-        ppRelayWaits++;
-        setTimeout(loadPuppet, 3000);
-      } else if (!ppError) ppError = "relay not ready";
-      return;
-    }
-    ppLoading = true;
-    queuePayload(function () {
-      return window.relayCall("get", "damplow-fnaf-puppet.json")
-        .then(function (got) {
-          var c = got.content || "";
-          var b64 = null;
-          try { b64 = JSON.parse(c).b64; } catch (e) {}
-          if (!b64) throw new Error("puppet data empty");
-          return importPayloadB64(b64, null);
-        });
-    }).then(function (res) {
+    loadRelayModel(ppState, "damplow-fnaf-puppet.json", 2183244, 1,
+      function (res) {
       ppNode = new TransformNode("puppetModel", scene);
       ppNode.parent = person7Root;
+      // 126 chain bones as vertex uniforms can exceed the
+      // iPhone GPU limit and silently drop the mesh (the ASBR
+      // Diego fix); store bone matrices in a texture instead
+      (res.skeletons || []).forEach(function (sk) {
+        sk.useTextureToStoreBoneMatrices = true;
+      });
       res.meshes.forEach(function (m) {
         if (!m.parent || m.name === "__root__") m.parent = ppNode;
         m.isPickable = false; m.receiveShadows = true;
@@ -8151,18 +8260,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         g.setWeightForAllAnimatables(g.name === "Idle" ? 1 : 0);
       });
       ppReady = true;
-      ppLoading = false;
+      ppState.ready = true;
+      ppError = null;
       person7Root.setEnabled(true);
       person7.modeUntil = Math.max(person7.modeUntil,
         performance.now() + 2500);
       refreshReflectionLists();
-    }).catch(function (e) {
-      ppLoading = false;
-      ppError = String(e && e.message || e);
-      if (ppFetchTries < 3) {
-        ppFetchTries++;
-        setTimeout(loadPuppet, 5000);
-      }
     });
   }
   loadPuppet();
@@ -8303,7 +8406,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var daClips = {}, daBones = {}, daHand = null;
   var DA_WALK_NATURAL = 1.35; // bas_walk_front stride ~0.98m / 1.4s loop
   var DA_SCALE = 1.86 / 1.899;
-  var daRelayWaits = 0, daFetchTries = 0, daLoading = false;
+  var daState = { ready: false, loading: false,
+    diag: { state: "idle", attempts: 0, error: null,
+      source: null, lastTry: 0 } };
   person8Root.setEnabled(false); // no invisible person/camera target
   function person8PlanToWorld() {
     person8Root.position.set(OX - person8.x,
@@ -8314,26 +8419,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (daNode) daNode.rotation.x = person8._pitch || 0;
   }
   function loadDiegoAsbr() {
-    if (daReady || daLoading) return;
-    if (typeof window.relayCall !== "function" ||
-        typeof window.relayReady !== "function" || !window.relayReady()) {
-      if (daRelayWaits < 40) {
-        daRelayWaits++;
-        setTimeout(loadDiegoAsbr, 3000);
-      } else if (!daError) daError = "relay not ready";
-      return;
-    }
-    daLoading = true;
-    queuePayload(function () {
-      return window.relayCall("get", "damplow-diego-asbr.json")
-        .then(function (got) {
-          var c = got.content || "";
-          var b64 = null;
-          try { b64 = JSON.parse(c).b64; } catch (e) {}
-          if (!b64) throw new Error("diego asbr data empty");
-          return importPayloadB64(b64, null);
-        });
-    }).then(function (res) {
+    loadRelayModel(daState, "damplow-diego-asbr.json", 4073639, 1,
+      function (res) {
       daNode = new TransformNode("diegoAsbrModel", scene);
       daNode.parent = person8Root;
       // 176 bones as vertex uniforms can exceed the iPhone GPU
@@ -8361,18 +8448,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         g.setWeightForAllAnimatables(g.name === "bas_nut" ? 1 : 0);
       });
       daReady = true;
-      daLoading = false;
+      daState.ready = true;
+      daError = null;
       person8Root.setEnabled(true);
       person8.modeUntil = Math.max(person8.modeUntil,
         performance.now() + 2000);
       refreshReflectionLists();
-    }).catch(function (e) {
-      daLoading = false;
-      daError = String(e && e.message || e);
-      if (daFetchTries < 3) {
-        daFetchTries++;
-        setTimeout(loadDiegoAsbr, 5000);
-      }
     });
   }
   loadDiegoAsbr();
@@ -13985,7 +14066,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     getPuppet: function () {
       return { x: +person7.x.toFixed(2), z: +person7.z.toFixed(2),
         room: roomAt(person7.x, person7.z), mode: person7.mode,
-        ready: ppReady, error: ppError,
+        ready: ppReady, error: ppState.diag.error || ppError,
+        diag: { state: ppState.diag.state,
+          attempts: ppState.diag.attempts,
+          source: ppState.diag.source,
+          lastTryAgoSec: ppState.diag.lastTry ?
+            Math.round((Date.now() - ppState.diag.lastTry) / 1000) : null },
         clips: Object.keys(ppClips),
         emote: person7._emote ? person7._emote.clip : null,
         floatY: +(person7._floatY || 0).toFixed(3),
@@ -14015,7 +14101,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     getDiegoAsbr: function () {
       return { x: +person8.x.toFixed(2), z: +person8.z.toFixed(2),
         room: roomAt(person8.x, person8.z), mode: person8.mode,
-        ready: daReady, error: daError,
+        ready: daReady, error: daState.diag.error || daError,
+        diag: { state: daState.diag.state,
+          attempts: daState.diag.attempts,
+          source: daState.diag.source,
+          lastTryAgoSec: daState.diag.lastTry ?
+            Math.round((Date.now() - daState.diag.lastTry) / 1000) : null },
         clips: Object.keys(daClips),
         emote: person8._emote ? person8._emote.clip : null,
         hunt: person8._hunt ? person8._hunt.f.key : null,
