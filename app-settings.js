@@ -458,7 +458,10 @@ function renderSettingsPanel(){
     renderSyncStatus();
   }
   else if(settingsPanel==='credits'){
-    const cr=(t,u,note)=>'<div style="padding:10px 2px;border-bottom:1px solid var(--line);line-height:1.6"><a href="'+u+'" target="_blank" rel="noopener" style="color:var(--text);font-weight:700">'+t+'</a><div style="color:var(--muted);font-size:13px">'+note+'</div></div>';
+    /* v7.35 (Shoma 2026-12-17 00:03): credits show the name only.
+       Source / license notes are not displayed, and a trailing
+       full-width source tag like （audio.com） is stripped too. */
+    const cr=(t,u)=>'<div style="padding:10px 2px;border-bottom:1px solid var(--line);line-height:1.6"><a href="'+u+'" target="_blank" rel="noopener" style="color:var(--text);font-weight:700">'+t.replace(/（(?:audio\.com|archive\.org|YouTube|Sketchfab|Poly Haven)）\s*$/,'')+'</a></div>';
     p.innerHTML = panelShell('クレジット',
       '<div class="setbox">'+
       cr('BGM：Danube Incident — Le 4 Mains（audio.com）','https://audio.com/le-4-mains/audio/danube-incident-1','出典：audio.com。ライセンス表記はページで確認できなかった（API上は license: none、ダウンロード可）')+
