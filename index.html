@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.16">
+<meta name="app-version" content="7.17">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -120,6 +120,14 @@
     if(!t||!t.closest) return null;
     if(t.closest('.fxkey')) return null;
     if(t.closest('input[type="range"],.zoomable')) return null;
+    /* v7.17 (Shoma 2026-12-16 16:21): camera/screen surfaces
+       never sound. The 3D room wrap (#hvRoomTap) is
+       role=button, so pressing empty space in the world
+       classified as a tap and clicked. Canvas presses are
+       camera operation, not a button press; real buttons
+       overlaid on the canvas still sound via the branch
+       below because they are not canvas elements. */
+    if(t.closest('canvas')) return null;
     var b=t.closest('button,input[type="button"],input[type="submit"],input[type="reset"],input[type="checkbox"],input[type="radio"],select,a[href]');
     if(b) return (!b.disabled&&b.getAttribute('aria-disabled')!=='true')
       ? {kind:'press',el:b} : null;
@@ -438,7 +446,7 @@ try{
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=716"></script>
+  <script src="app-bgm-tracks.js?v=717"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -495,14 +503,14 @@ try{
       },2000); /* v7.05: music 2s after entry, not 10s of silence */
     }
     var STAGES=[
-      {css:'app.css?v=716',w:195},{css:'ui.css?v=716',w:192},
-      {js:'app-core.js?v=716',w:33},{js:'app-diary.js?v=716',w:51},
-      {js:'app-settings.js?v=716',w:72},{js:'app-sync.js?v=716',w:17},
-      {js:'app-memo.js?v=716',w:37},{js:'app-update.js?v=716',w:4},
-      {js:'app-todo.js?v=716',w:99},{js:'app-home.js?v=716',w:8},
-      {js:'app-money.js?v=716',w:19},{js:'app-init.js?v=716',w:2},
-      {js:'app-bgm.js?v=716',w:57},
-      {js:'app-sc2000.js?v=716',w:30}
+      {css:'app.css?v=717',w:195},{css:'ui.css?v=717',w:192},
+      {js:'app-core.js?v=717',w:33},{js:'app-diary.js?v=717',w:51},
+      {js:'app-settings.js?v=717',w:72},{js:'app-sync.js?v=717',w:17},
+      {js:'app-memo.js?v=717',w:37},{js:'app-update.js?v=717',w:4},
+      {js:'app-todo.js?v=717',w:99},{js:'app-home.js?v=717',w:8},
+      {js:'app-money.js?v=717',w:19},{js:'app-init.js?v=717',w:2},
+      {js:'app-bgm.js?v=717',w:57},
+      {js:'app-sc2000.js?v=717',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     /* v7.01 (Shoma 2026-12-16 11:02: settings from the
@@ -1072,7 +1080,7 @@ try{
            serve the broken cached bundle first on every
            device. Releases that do not touch the bundle
            keep the previous URL and its cache. */
-        sc.src='hv-world.js?v=716'+(retry?('&r='+retry+'_'+Date.now()):'');
+        sc.src='hv-world.js?v=717'+(retry?('&r='+retry+'_'+Date.now()):'');
         sc.async=true;
         sc.onload=function(){
           if(window.HVWorld) done(null);
