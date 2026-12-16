@@ -578,16 +578,20 @@ toolsEl.appendChild(northBtn);
    from the charge stage on demand, so the whole sequence
    can be checked without waiting for the random visit. */
 /* v6.78 (Shoma 08:50): Godzilla-focus / free-view
-   camera switch. Focus keeps Godzilla centred as he
-   swims, lands and walks (zoom and rotation still
-   work); free leaves the camera entirely to the
-   viewer. The choice is saved. */
-var camFocusMode="godzilla";
+   camera switch.
+   v6.90 (Shoma 10:06): focus engages by itself only
+   for the first appearance in the sea; once he has
+   landed it returns to free view on its own. The
+   left button stays (10:07) as the manual switch --
+   a manual choice is never auto-released. */
+var camFocusMode="free";
+var camFocusAuto=false;
 try{camFocusMode=localStorage.getItem("hvSimCityCamFocus")
-  ==="free"?"free":"godzilla";}catch(e){}
+  ==="godzilla"?"godzilla":"free";}catch(e){}
 var camFocusBtn=document.createElement("button");
 camFocusBtn.type="button";camFocusBtn.className="sc-tool";
 camFocusBtn.addEventListener("click",function(){
+ camFocusAuto=false; /* manual choice: never auto-released */
  camFocusMode=camFocusMode==="godzilla"?"free":"godzilla";
  try{localStorage.setItem("hvSimCityCamFocus",camFocusMode);}
  catch(e){}
@@ -598,18 +602,15 @@ camFocusBtn.addEventListener("click",function(){
 toolsEl.appendChild(camFocusBtn);
 /* v6.83 (Shoma 09:35): he is about to appear on his
    own anyway -- the Godzilla appearance test button
-   is gone. The beam / Ghidorah buttons stay. */
+   is gone. The beam button stays.
+   v6.90 (Shoma 10:05): King Ghidorah is in the
+   Disasters menu, so his left-column button is gone
+   too. */
 var beamBtn=document.createElement("button");beamBtn.type="button";
 beamBtn.className="sc-tool";
 beamBtn.innerHTML='<span class="chip" style="background:#7fc4ff"></span>ビーム<br>撃つ';
 beamBtn.addEventListener("click",function(){gzTestBeam();});
 toolsEl.appendChild(beamBtn);
-var ghidorahBtn=document.createElement("button");ghidorahBtn.type="button";
-ghidorahBtn.className="sc-tool";
-ghidorahBtn.innerHTML='<span class="chip" style="background:#c39a26"></span>キング<br>ギドラ';
-ghidorahBtn.addEventListener("click",function(){
- summonKaiju("ghidorah");msg="空が暗くなった";updateStatus();});
-toolsEl.appendChild(ghidorahBtn);
 /* v6.66 (Shoma 06:46): morning/night test button
    removed -- time of day is real time only. Clear any
    leftover override so a fixed display can never stick.
@@ -1365,18 +1366,25 @@ function gzDisasterUpdate(dt){
   if(r.t>110)gzResponders.splice(ri,1);
  }
 }
-function gzDrawDisasters(){
- var tw=TW(),now=performance.now()/1000;
+/* v6.90 (Shoma 10:04): "depth-order mistakes, never
+   again -- standing rule." Fires drew over Godzilla
+   because disasters/fire/debris were painted after
+   the whole depth list. They are per-item drawers
+   now and join the same depth list as buildings and
+   kaiju, so anything behind him is occluded by him
+   and anything in front occludes him. */
+function gzDrawBlackout(b){
+ var tw=TW();
  /* blackout: a darkened district, lights out */
- gzBlackouts.forEach(function(b){
   var bp=proj(b.x,b.y,elevAt(b.x,b.y));
   var fade=Math.min(1,b.t/2)*(1-Math.max(0,(b.t-b.max+8)/8));
   gzSoftGlow(ctx,bp[0],bp[1],b.r*tw,b.r*tw*0.5,
    "8,10,22",0.42*fade);
- });
+}
+function gzDrawBuildingFire(f){
+ var tw=TW(),now=performance.now()/1000;
  /* building fires: flames, glow, smoke column */
- Object.keys(gzFires).forEach(function(key){
-  var f=gzFires[key];if(f.t<0)return;
+ if(f.t<0)return;
   var grow=Math.min(1,f.t/2.5);
   var a=tile(f.x,f.y);
   var lvl=a&&a.b?(a.b.level||1):1;
@@ -1385,8 +1393,9 @@ function gzDrawDisasters(){
   var inten=Math.min(1.6,f.strength)*grow;
   gzSoftGlow(ctx,base[0],base[1]-hPx*0.5,tw*0.85*inten,
    tw*0.55*inten,"255,140,40",0.30*inten);
-  gzFlameTongues(base[0],base[1]+tw*0.10,tw*0.60*inten,
-   hPx*0.95,f.seed*13.7,0.95*inten,7);
+  gzFlameTongues(base[0],base[1]+tw*0.10,tw*0.42*inten,
+   Math.max(hPx*1.35,tw*0.85*inten),f.seed*13.7,
+   0.95*inten,9);
   for(var si=0;si<5;si++){
    var st=si/4;
    gzSmokeBlob(base[0]+Math.sin(now*0.7+f.seed+st*5)*tw*0.16
@@ -1396,9 +1405,10 @@ function gzDrawDisasters(){
     f.seed*29.1+si*17.3+now*2,0.42*inten*(1-st*0.55),
     "52,48,46",0.9,0);
   }
- });
+}
+function gzDrawIncident(inc){
+ var tw=TW(),now=performance.now()/1000;
  /* burst water main / gas leak jets */
- gzIncidents.forEach(function(inc){
   var base=proj(inc.x+0.5,inc.y+0.5,elevAt(inc.x+0.5,inc.y+0.5));
   var fade=Math.min(1,inc.t/1.5)*
    (1-Math.max(0,(inc.t-inc.max+4)/4));
@@ -1422,12 +1432,13 @@ function gzDrawDisasters(){
      0.30*fade*(1-gp),"215,228,220",0.7,0);
    }
   }
- });
+}
+function gzDrawResponderSpray(r){
+ var now=performance.now()/1000;
  /* v6.84: responder vehicles draw in the depth
-    list (drawResponder); only the water arc is
-    drawn here, over the fire it is hitting. */
- gzResponders.forEach(function(r){
-  if(r.kind!=="firetruck"||!r.arrived||r.spray<=0)return;
+    list (drawResponder); the water arc joins the
+    list at its target (v6.90). */
+ if(r.kind!=="firetruck"||!r.arrived||r.spray<=0)return;
   var base=proj(r.x,r.y,elevAt(r.x,r.y));
   var tp=proj(r.tx,r.ty,elevAt(r.tx,r.ty));
   for(var wi2=0;wi2<12;wi2++){
@@ -1438,7 +1449,32 @@ function gzDrawDisasters(){
    gzSoftGlow(ctx,wx,wy,TW()*0.11,TW()*0.085,
     "205,235,255",0.60*(1-wp2*0.5));
   }
- });
+}
+/* v6.90: overlay painters (the dormant GL path) may
+   only draw what is in front of every kaiju; behind
+   him is occluded, always. */
+function gzOverlayInFront(x,y){
+ if(x==null||y==null)return true;
+ var d=depthKey(x,y);
+ var list=[gz];
+ if(typeof KAIJU!=="undefined")list=list.concat(KAIJU);
+ for(var i=0;i<list.length;i++){
+  var k=list[i];
+  if(k&&k.mode&&k.mode!=="absent"&&k.mode!=="omen"&&
+     d<depthKey(k.x,k.y)-0.05)return false;
+ }
+ return true;
+}
+function gzDrawDisasters(filter){
+ gzBlackouts.forEach(function(b){
+  if(!filter||filter("blackout",b))gzDrawBlackout(b);});
+ Object.keys(gzFires).forEach(function(key){
+  var f=gzFires[key];
+  if(!filter||filter("fire",f))gzDrawBuildingFire(f);});
+ gzIncidents.forEach(function(inc){
+  if(!filter||filter("incident",inc))gzDrawIncident(inc);});
+ gzResponders.forEach(function(r){
+  if(!filter||filter("spray",r))gzDrawResponderSpray(r);});
 }
 /* ParticleFX Studio "Mushroom Cloud" (the first one,
    Shoma 09:31), enlarged. Free licence, no credit
@@ -4917,9 +4953,12 @@ function gzPhysics(dt){
    if(rb.s<=0.02)delete gzRubble[key];
   }
  });
- /* v5.90: seismic linger -- the ground keeps trembling
-    after the foot lands, decaying slowly, not cut off */
- gz.shake*=Math.exp(-1.35*dt);if(gz.shake<0.01)gz.shake=0;
+ /* v5.90: seismic linger after the foot lands.
+    v6.90 (Shoma 10:08): shaking is fine, but strong
+    shaking all the time is sickening -- decay about
+    twice as fast so tremor is an event with quiet
+    between, not the resting state. */
+ gz.shake*=Math.exp(-2.6*dt);if(gz.shake<0.01)gz.shake=0;
 }
 function gzFootPlant(){
  gz.stepSide*=-1;
@@ -4952,7 +4991,7 @@ function gzFootPlant(){
     hard shake */
  gzPlayBuf(gzAudio.stepBuf,1.0*vol,0.70+rnd()*0.06);
  gzPlayBuf(gzAudio.crashBuf,0.38*vol,0.52+rnd()*0.05,0.16);
- gz.shake=Math.min(2.0,gz.shake+1.05*vol);
+ gz.shake=Math.min(1.5,gz.shake+0.55*vol); /* v6.90: footfall tremor, halved */
  if(_ft&&(_ft.t==="sea"||_ft.t==="shore")){
   gzFire.push({kind:"splash",x:fx,y:fy,z:elevAt(fx,fy),
    vx:0,vy:0,vz:0,life:0,max:1.9,seed:rnd(),strength:0.55,scale:0.42});
@@ -6659,15 +6698,17 @@ function gzFlameSpriteMake(){
  var c=cv.getContext("2d");
  var img=c.createImageData(S,S),px=img.data;
  /* overlapping lobes: [u centre, v centre, radius] */
- var lobes=[[0,0.86,0.78],[-0.42,0.72,0.52],
-  [0.44,0.70,0.54],[-0.20,0.46,0.46],[0.24,0.42,0.44],
-  [0,0.24,0.34],[-0.34,0.30,0.30],[0.38,0.28,0.30]];
+ /* v6.90: lobes narrowed and stretched upward --
+    the broad round lobes made every flame a disc */
+ var lobes=[[0,0.88,0.52],[-0.28,0.74,0.36],
+  [0.30,0.72,0.37],[-0.14,0.48,0.32],[0.16,0.44,0.30],
+  [0,0.24,0.24],[-0.22,0.30,0.21],[0.24,0.28,0.21]];
  for(var y=0;y<S;y++)for(var x=0;x<S;x++){
   var u=x/S*2-1,v=y/S; /* v: 0 top .. 1 bottom */
   var d=0;
   for(var li=0;li<lobes.length;li++){
    var L=lobes[li];
-   var du=(u-L[0])/L[2],dv=(v-L[1])/(L[2]*0.92);
+   var du=(u-L[0])/L[2],dv=(v-L[1])/(L[2]*1.30);
    var q=1-du*du-dv*dv;
    if(q>0)d=Math.max(d,Math.pow(q,0.62));
   }
@@ -6682,7 +6723,7 @@ function gzFlameSpriteMake(){
   var heat=Math.min(1,d*0.72+v*0.34-
    Math.abs(u)*0.22);
   var r,g,b;
-  if(heat>0.86){r=255;g=232;b=150;}
+  if(heat>0.86){r=255;g=214;b=110;}
   else if(heat>0.66){r=255;g=190;b=70;}
   else if(heat>0.46){r=248;g=118;b=26;}
   else if(heat>0.26){r=214;g=62;b=14;}
@@ -6702,9 +6743,12 @@ function gzFlameTongues(cx,cy,rx,ry,seed,alpha,count){
  count=count||7;
  var tNow=(typeof performance!=="undefined"?
    performance.now()/1000:0);
- /* aspect cap: fire is a mass, not a needle,
-    whatever height the caller requested */
- var ryEff=Math.min(ry,rx*1.45);
+ /* v6.90 (Shoma 10:04 screenshot): the aspect cap
+    plus seven broad sprites turned building fire
+    into a flat pancake ~6x wider than tall. The
+    requested height is honoured now and tongues
+    are narrow; fire rises. */
+ var ryEff=Math.max(ry,rx*1.20);
  var lean=(typeof skyWind!=="undefined"?
    (skyWind.vx||0)*0.05:0);
  for(var pass=0;pass<2;pass++){
@@ -6713,15 +6757,15 @@ function gzFlameTongues(cx,cy,rx,ry,seed,alpha,count){
   for(var i=0;i<count;i++){
    var fx=count===1?0:(i/(count-1))*2-1;
    var n1=gzNoise(seed+i*6.13),n2=gzNoise(seed+i*4.71);
-   var bx=cx+fx*rx*0.62+(n1-0.5)*rx*0.22;
+   var bx=cx+fx*rx*0.85+(n1-0.5)*rx*0.18;
    var by=cy+ryEff*0.30-Math.abs(fx)*ryEff*0.10;
    var flick=0.94+0.07*Math.sin(tNow*9+seed+i*2.39)+
              0.04*Math.sin(tNow*17+i*5.1);
-   var hgt=ryEff*(0.78+0.34*n1)*flick*
-           (1-Math.abs(fx)*0.22);
-   var wid=rx*(0.78+0.36*n2);
+   var hgt=ryEff*(0.85+0.45*n1)*flick*
+           (1-Math.abs(fx)*0.30);
+   var wid=rx*(0.34+0.16*n2);
    ctx.save();
-   ctx.globalAlpha=Math.min(1,alpha*(pass?0.26:0.88));
+   ctx.globalAlpha=Math.min(1,alpha*(pass?0.14:0.92));
    ctx.translate(bx,by);
    ctx.rotate(lean+0.03*Math.sin(tNow*5+i*1.7));
    ctx.drawImage(sp,-wid,-hgt,wid*2,hgt*1.06);
@@ -6730,12 +6774,11 @@ function gzFlameTongues(cx,cy,rx,ry,seed,alpha,count){
   ctx.restore();
  }
  /* orange heart at the base, not a white spike */
- gzSoftGlow(ctx,cx,cy+ryEff*0.16,rx*0.72,ryEff*0.34,
-  "255,150,50",alpha*0.34);
+ gzSoftGlow(ctx,cx,cy+ryEff*0.16,rx*0.55,ryEff*0.30,
+  "255,150,50",alpha*0.26);
 }
 
-function gzDrawFire(){
- var order={ripple:-1,omen:0,disc:0,stem2:1,stem:1,flame:2,ball:3,cap2:4,cap:4,ring:0,heliBoom:5,pfx:6};
+function gzDrawFireParticle(p){
  var smokeBlue=(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.fire&&
    gz.actPhase<=GZ_BEAM.tail)?0.45:0;
  function rgbOf(age,stops){
@@ -6750,9 +6793,6 @@ function gzDrawFire(){
   r+=(90-r)*smokeBlue;g+=(170-g)*smokeBlue;bl+=(255-bl)*smokeBlue;
   return Math.round(r)+","+Math.round(g)+","+Math.round(bl);
  }
- gzFire.slice().sort(function(a,b){
-  return (order[a.kind]||2)-(order[b.kind]||2)||(a.z||0)-(b.z||0);
- }).forEach(function(p){
   if(p.life<0||p.kind==="flash")return;
   if(p.kind==="pfx"){gzDrawPfxMushroom(p);return;}
   if(p.kind==="cyl"){
@@ -7244,6 +7284,14 @@ function gzDrawFire(){
    gzSmokeBlob(s[0],s[1]-TW()*p.r*0.72,TW()*p.r*0.68,
     TW()*p.r*0.52,seed+43,0.30*fade,"72,58,46",0.8);
   }
+}
+function gzDrawFire(filter){
+ var order={ripple:-1,omen:0,disc:0,stem2:1,stem:1,flame:2,ball:3,cap2:4,cap:4,ring:0,heliBoom:5,pfx:6};
+ gzFire.slice().sort(function(a,b){
+  return (order[a.kind]||2)-(order[b.kind]||2)||(a.z||0)-(b.z||0);
+ }).forEach(function(p){
+  if(filter&&!filter(p))return;
+  gzDrawFireParticle(p);
  });
 }
 function gzMouthScreen(exit){
@@ -8696,7 +8744,12 @@ function gzDrawBody(beamFn){
    if(gz.landModelAmt<1)
     target=1.54+0.84*gz.landModelAmt;
    else
-    target=0.18+2.20*smooth01((rows-3.0)/6.6);
+    /* v6.90 (Shoma 10:03): the rise was still a little
+       too slow. The shallowing curve now lifts him
+       sooner (walking depth by ~5.2 rows out instead
+       of ~4.6) while still meeting the deep switch
+       depth exactly at 9.6 rows. */
+    target=0.18+2.20*smooth01((rows-3.8)/5.8);
    if(gz.landed)target=Math.min(target,0.22); /* wading ashore: tail stays visible */
    /* v6.62 (Shoma 23:41): far out he swims with only
       the dorsal fins showing, undulating -- the back
@@ -8716,7 +8769,7 @@ function gzDrawBody(beamFn){
       v6.87: rising tracks the shallowing depth
       closely too (tau 0.65), or inertia would keep
       him swimming until the shoreline again. */
-   var _tau=(target<(gz.sink||0))?0.65
+   var _tau=(target<(gz.sink||0))?0.38 /* v6.90: rise tracks the shallows sooner */
     :(gz.landModelAmt<1?0.35:0.9);
    gz.sink=(gz.sink||0)+(target-(gz.sink||0))*
     (1-Math.exp(-_dtS/_tau));
@@ -8762,6 +8815,36 @@ function gzDrawBody(beamFn){
  if(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.hold&&
     gz.actPhase<GZ_BEAM.hold+0.5)
   bob-=0.075*Math.sin(Math.PI*(gz.actPhase-GZ_BEAM.hold)/0.5); /* v6.82: gachan lands in the body, readable */
+ /* v6.90 (Shoma 10:03-10:04): he popped out of the
+    sea already upright -- "suddenly an upright torso
+    pon out of the water", not emerging from it. The
+    land model now pitches forward while still deep
+    (back hump and plates break the surface first,
+    head low and forward, tail low and untouched by
+    the lean weight) and unfolds upright as the sink
+    shallows, so standing up is a motion through the
+    surface, not an elevator ride. */
+ var _emergeK=0;
+ if(!gz.landed&&(gz.landModelAmt||0)>0.02&&
+    (gz.sink||0)>0.22&&gz.act!=="beam")
+  _emergeK=(gz.landModelAmt||0)*
+   smooth01(((gz.sink||0)-0.25)/1.55);
+ gz._emergeK=_emergeK;
+ if(_emergeK>0.01){
+  pose0.lean=(pose0.lean||0)-1.12*_emergeK;
+  pose0.angle=(pose0.angle||0)+0.20*_emergeK;
+  var _nowEm=performance.now();
+  if(_emergeK>0.12&&(gz.sink||0)<2.25&&
+     _nowEm-(gz._emergeRippleAt||0)>650){
+   gz._emergeRippleAt=_nowEm;
+   gzFire.push({kind:"ripple",x:gz.x,y:gz.y,
+    z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,life:0,max:5,
+    seed:rnd(),strength:0.55,scale:2.6});
+   gzFire.push({kind:"splash",x:gz.x,y:gz.y,
+    z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,life:0,max:2.2,
+    seed:rnd(),strength:0.35,scale:0.8});
+  }
+ }
  gzBobLast=bob;
  var viewer=viewerDir(); /* v6.11: turns with the map */
  /* v6.42 (Shoma 21:29): the front view was squashed,
@@ -9222,8 +9305,17 @@ function gzDrawBody(beamFn){
          plates still show, the tail itself does not.
          Plates stand taller (0.72 -> 0.90 of their
          height) so the row that does show has mass. */
+      /* v6.90 (Shoma 10:02): the tail was STILL riding
+         on the sea. The v6.88 sink only reached full
+         depth at x=-1.70, so the plates from the waist
+         to mid-tail (x -0.55..-1.1) still broke the
+         surface. The drop now starts right astern of
+         the waist and is essentially complete by
+         x=-1.0: waist plates may show, everything
+         astern of them is under water, swinging there
+         to propel him. */
       _sz=1.56+(z-gzInterp(DORSAL_BASE,Math.min(0.3,x)))*0.90+_waveZ
-       -0.85*smooth01((-x-0.55)/1.15)
+       -1.05*smooth01((-x-0.45)/0.55)
        +(_biteE?_biteE.finZ:0);
      }else if(kind===2){ /* head: rigid, face at surface */
       /* v6.83: sit the head back against the first
@@ -9268,7 +9360,7 @@ function gzDrawBody(beamFn){
          waist to propel him under water. */
       _sx=x+0.55;_sy=y+_waveY;
       _sz=1.68-Math.max(0,gzInterp(DORSAL_BASE,Math.min(0.3,x))-z)*0.58
-       -0.85*smooth01((-x-0.55)/1.15)
+       -1.05*smooth01((-x-0.45)/0.55) /* v6.90: tail skin under with its plates */
        +(_biteE?_biteE.bodyZ:0);
      }else{ /* limbs: under water, not drawn */
       _sx=x+0.55;_sy=y+_waveY;
@@ -9751,12 +9843,38 @@ function gzDrawBody(beamFn){
     /* v6.89: skin cull relaxed -0.05 -> -0.14 so the trunk
        flanks (compressed drop, above) actually draw; faces
        are small triangles, so no sheet hangs below the back */
-    if(_zSum/(_fc.length-1)<=(fi>=GZ_BODY_MESH.fr[6][0]?-0.30:-0.14))continue;
+    /* v6.90: astern of the waist (rest x < -0.60) that
+       relaxed cull let whole tail faces draw with their
+       centres still under water -- the tail read as
+       riding ON the sea. Tail faces must centre above
+       the waterline itself; with the deeper drop above
+       none of them do while he swims. */
+    if(_zSum/(_fc.length-1)<=(bm.cx[fi]<-0.60?0.03
+      :(fi>=GZ_BODY_MESH.fr[6][0]?-0.30:-0.14)))continue;
    }else{
     /* v6.79: during the rise a face drawn for one
        vertex above water hung as a black sheet below
-       the fins; require its centre above water too */
-    if(_zSum/(_fc.length-1)<=0.03)continue;
+       the fins; require its centre above water too.
+       v6.90: that binary cull is also why the torso
+       popped out whole. Trunk/head-side faces now
+       show through the last half-unit of water as a
+       dark submerged mass, blending to full colour
+       as they break the surface. The tail (rest
+       x < -0.60) keeps the strict cull: it propels
+       him under water and must not read on the sea. */
+    var _zc=_zSum/(_fc.length-1);
+    if(_zc<=(bm.cx[fi]<-0.60?0.03:-0.52))continue;
+    if(_zc<0.10){
+     var _dk=smooth01((0.10-_zc)/0.62)*0.82;
+     var _dm=fill.match(/\d+/g);
+     if(_dm&&_dm.length>=3){
+      var _dl=0.35+0.65*_envL.daylight;
+      fill="rgb("
+       +Math.round(+_dm[0]+(12*_dl-_dm[0])*_dk)+","
+       +Math.round(+_dm[1]+(52*_dl-_dm[1])*_dk)+","
+       +Math.round(+_dm[2]+(82*_dl-_dm[2])*_dk)+")";
+     }
+    }
    }
   }
   pushFace(GZ_BODY_SCR,GZ_BODY_DEP,GZ_BODY_MESH.f[fi],fill,"",null);
@@ -9804,20 +9922,40 @@ function gzDrawBody(beamFn){
       culled cheek/jaw faces were part of the torn,
       see-through mouth and neck. */
    /* v6 head notes: no full outlines on individual facets */
+   var _hfill=gzLitFills(hm).fills[fi2];
    if((gz.swimAmt||0)>0.18){
-    var _hfc=part.f[fi2],_haboveN=0;
-    for(var _hfj=0;_hfj<_hfc.length-1;_hfj++)
-     if(GZ_HEAD_XYZ[(off+_hfc[_hfj])*3+2]+bob>0.03)
-      _haboveN++;
+    var _hfc=part.f[fi2],_haboveN=0,_hzSum=0;
+    for(var _hfj=0;_hfj<_hfc.length-1;_hfj++){
+     var _hvz=GZ_HEAD_XYZ[(off+_hfc[_hfj])*3+2]+bob;
+     _hzSum+=_hvz;if(_hvz>0.03)_haboveN++;
+    }
     /* v6.72: swimming, the head alone shows with
        the plates; require most of the face above
-       the surface so no sheet hangs from the jaw */
-    if((gz.swimAmt||0)>0.18
-       ?_haboveN<Math.ceil((_hfc.length-1)/2)
-       :!_haboveN)continue;
+       the surface so no sheet hangs from the jaw.
+       v6.90: once the land model is taking over
+       (the rise), the head instead surfaces through
+       the water like the trunk -- dark below the
+       line, full colour above it, no pop. */
+    if(_swimModelA>0.35){
+     if(_haboveN<Math.ceil((_hfc.length-1)/2))continue;
+    }else{
+     var _hzc=_hzSum/(_hfc.length-1);
+     if(_hzc<=-0.42)continue;
+     if(_hzc<0.10){
+      var _hdk=smooth01((0.10-_hzc)/0.52)*0.82;
+      var _hdm=_hfill.match(/\d+/g);
+      if(_hdm&&_hdm.length>=3){
+       var _hdl=0.35+0.65*_envL.daylight;
+       _hfill="rgb("
+        +Math.round(+_hdm[0]+(12*_hdl-_hdm[0])*_hdk)+","
+        +Math.round(+_hdm[1]+(52*_hdl-_hdm[1])*_hdk)+","
+        +Math.round(+_hdm[2]+(82*_hdl-_hdm[2])*_hdk)+")";
+      }
+     }
+    }
    }
    pushFace(GZ_HEAD_SCR,GZ_HEAD_DEP,part.f[fi2],
-    gzLitFills(hm).fills[fi2],
+    _hfill,
     part.t.charAt(fi2)==="m"?"mouth":"head",null,off);
   }
  });
@@ -9915,7 +10053,7 @@ function gzDrawBody(beamFn){
     var _gsy=spineYAt(fx)+Math.sin(_gph)*
      (0.02+0.55*Math.pow(_gss,1.25));
     var _gsz=1.56+(_gz2-gzInterp(DORSAL_BASE,Math.min(0.3,fx)))*0.90
-     -0.85*smooth01((-fx-0.55)/1.15) /* v6.88: tail glow under water with the tail */
+     -1.05*smooth01((-fx-0.45)/0.55) /* v6.90: tail glow under water with the tail */
      +Math.sin(_gph+1.25)*0.10*_gss;
     _gx+=(_gsx-_gx)*_swimModelA;
     _gy+=(_gsy-_gy)*_swimModelA;
@@ -9949,7 +10087,8 @@ function gzDrawBody(beamFn){
   if(!foamSp)return;
   var str=(gz.appearHold>0?0.38:
     (gz._shipChaseSpeed||gz.shipBiteT!=null)?1.0:0.66)
-   *(0.55+0.45*smooth01(((gz.swimAmt||0)-0.18)/0.35));
+   *(0.55+0.45*smooth01(((gz.swimAmt||0)-0.18)/0.35))
+   *(1+0.9*(gz._emergeK||0)); /* v6.90: water boiling off the emerging torso */
   if(gz.shipBiteT!=null&&gz.shipBiteT>0.6&&gz.shipBiteT<2.6)
    str*=1.25; /* boiling harder under the hull */
   var dayK=0.32+0.68*_envL.daylight;
@@ -10078,7 +10217,7 @@ function gzDrawBody(beamFn){
  }
  /* soft edge: a faint offset pass under the core pass,
     weaker under cloud and at night */
- if((gz.swimAmt||0)>0.35){
+ if((gz.swimAmt||0)>0.35||(gz._emergeK||0)>0.04){
   drawSwimFoam(false);
  }else{
   ctx.fillStyle="rgba(0,0,0,"+(_shA*0.55).toFixed(3)+")";
@@ -10146,8 +10285,10 @@ function gzDrawBody(beamFn){
   faces.forEach(function(f){
    if(f.tag==="head"&&f.d>=_mouthDepth-0.015)_drawFace(f);});
   }else faces.forEach(_drawFace);
- /* foam lapping over the plate roots and head sides */
- if((gz.swimAmt||0)>0.35)drawSwimFoam(true);
+ /* foam lapping over the plate roots and head sides,
+    and over the waterline of the emerging torso */
+ if((gz.swimAmt||0)>0.35||(gz._emergeK||0)>0.04)
+  drawSwimFoam(true);
   /* reflected emission over the back plates/skin */
   if(finGlowPts.length){
    ctx.save();ctx.globalCompositeOperation="lighter";
@@ -10246,8 +10387,7 @@ function gzDrawPrints(){
   ctx.restore();
  });
 }
-function gzDrawDebris(){
- gzDebris.forEach(function(p){
+function gzDrawDebrisPiece(p){
   var s=proj(p.x,p.y,p.z),sz=Math.max(1.5,p.s*TW());
   ctx.save();ctx.translate(s[0],s[1]);ctx.rotate(p.rot);
   ctx.fillStyle=p.c;
@@ -10257,13 +10397,18 @@ function gzDrawDebris(){
   ctx.strokeStyle="rgba(0,0,0,.4)";ctx.lineWidth=1;
   ctx.strokeRect(-sz/2,-sz/2,sz,sz*0.78);
   ctx.restore();
- });
- gzDust.forEach(function(p){
+}
+function gzDrawDustPuff(p){
   var s=proj(p.x,p.y,p.z);
   var a=0.16*(1-p.life/p.max);
   gzSmokeBlob(s[0],s[1],p.r*TW(),p.r*TW()*0.72,
    p.x*41+p.y*23,a,"196,184,158",0);
- });
+}
+function gzDrawDebris(filter){
+ gzDebris.forEach(function(p){
+  if(!filter||filter(p))gzDrawDebrisPiece(p);});
+ gzDust.forEach(function(p){
+  if(!filter||filter(p))gzDrawDustPuff(p);});
 }
 /* v5.79 (Shoma 12:25-12:26): King Ghidorah, King Kong and
    Ultraman join Godzilla. Chosen from the Disasters menu;
@@ -10361,6 +10506,12 @@ function gzStartOmen(route){
  gz.omenT=0;gz.omenStep=0;gz.omenRoute=route||null;
  gzBgmStop(true); /* the town music cuts; then the steps */
  if(route){
+  /* v6.90: the one automatic focus -- the first
+     appearance in the sea. Released at landfall. */
+  camFocusMode="godzilla";camFocusAuto=true;
+  try{localStorage.setItem("hvSimCityCamFocus","godzilla");}
+  catch(e){}
+  if(typeof syncTools==="function")syncTools();
   gz.mode="omen";
   gz.x=route.x-route.hx*4;gz.y=route.y-route.hy*4;
   gz.hx=route.hx;gz.hy=route.hy;
@@ -13765,13 +13916,13 @@ function drawCity3D(dt){
  /* ---- 2D overlay ---- */
  ctx.clearRect(0,0,w,h);
  ctx.save();
- if(gz.shake>0.01){
-  var sh=gz.shake*Math.min(11,TW()*0.16);
-  var tNow=performance.now()/1000;
-  ctx.translate(Math.sin(tNow*43)*sh+
-    Math.sin(tNow*17.3)*sh*0.6,
-    Math.sin(tNow*59+1.7)*sh*0.55);
- }
+ {var tNow=performance.now()/1000;
+  var sh=gz.shake*Math.min(5.5,TW()*0.08);
+  ctx.translate(
+   Math.sin(tNow*31)*0.35+Math.sin(tNow*47+1.3)*0.22
+    +Math.sin(tNow*27)*sh+Math.sin(tNow*11.3)*sh*0.6,
+   Math.sin(tNow*39+0.7)*0.28+Math.sin(tNow*53)*0.16
+    +Math.sin(tNow*37+1.7)*sh*0.55);}
  gzDrawPrints();
  actors.forEach(function(k){
   if(k.kind==="godzilla"){
@@ -13805,7 +13956,16 @@ function drawCity3D(dt){
    drawKaijuActor(k);
   }
  });
- gzDrawFire();gzDrawDisasters();gzDrawDebris();kaijuLabels(actors);
+ gzDrawFire(function(p){
+  return gzOverlayInFront(p.x!=null?p.x:p.ox,
+   p.y!=null?p.y:p.oy);});
+ gzDrawDisasters(function(kind,o){
+  return gzOverlayInFront(
+   kind==="spray"?o.tx:(o.x!=null?o.x+0.5:null),
+   kind==="spray"?o.ty:(o.y!=null?o.y+0.5:null));});
+ gzDrawDebris(function(p){
+  return gzOverlayInFront(p.x,p.y);});
+ kaijuLabels(actors);
  if(!cachedOrder){
   cachedOrder=[];
   for(var oy=0;oy<H;oy++)for(var ox=0;ox<W;ox++)
@@ -14347,13 +14507,22 @@ function drawCity(dt){
  if(typeof gl3!=="undefined"){gl3.on=false;
   if(gl3.canvas)gl3.canvas.style.display="none";}
  camSanity(w,h);
- /* v6.78 (Shoma 08:50): Godzilla-focus mode keeps
-    him centred through the whole appearance --
-    fins offshore, the swim, landfall, the town.
-    Free-view mode never moves the camera by itself
-    (the old appearance-only glide is gone). Zoom
-    and rotation stay the viewer's in both modes;
-    while fingers are down the follow pauses. */
+ /* v6.78: Godzilla-focus mode. v6.90 (Shoma 10:06):
+    the automatic focus covers only the first
+    appearance in the sea (omen + swim + rise); at
+    landfall it hands the camera back to free view
+    by itself. The left button remains for manual
+    focus, which is never auto-released. Zoom and
+    rotation stay the viewer's; while fingers are
+    down the follow pauses. */
+ if(camFocusAuto&&(gz.landed||gz.mode==="walk"||
+    gz.mode==="leave"||gz.mode==="dead"||
+    gz.mode==="absent")){
+  camFocusAuto=false;camFocusMode="free";
+  try{localStorage.setItem("hvSimCityCamFocus","free");}
+  catch(e){}
+  if(typeof syncTools==="function")syncTools();
+ }
  if(camFocusMode==="godzilla"&&
     (typeof gesture==="undefined"||gesture.mode==="idle")){
   var _fx=null,_fy=null;
@@ -14380,14 +14549,18 @@ function drawCity(dt){
  ctx.fillStyle=shade(mixHex("#082c4e","#16283e",_envBg.twilight*0.5),1);
  ctx.fillRect(0,0,w,h);
  ctx.save();
- if(gz.shake>0.01){
-  /* v5.90: a low seismic sway that rolls through the
-     town, not frame-to-frame jitter */
-  var sh=gz.shake*Math.min(11,TW()*0.16);
-  var tNow=performance.now()/1000;
-  ctx.translate(Math.sin(tNow*43)*sh+Math.sin(tNow*17.3)*sh*0.6,
-                Math.sin(tNow*59+1.7)*sh*0.55);
- }
+ {var tNow=performance.now()/1000;
+  /* v6.90 (Shoma 10:08): always a small, fine tremor
+     underneath -- the air itself trembling -- while
+     the big sway is only for events (footfalls,
+     blasts) and settles between them instead of
+     shaking hard without pause. */
+  var sh=gz.shake*Math.min(5.5,TW()*0.08);
+  ctx.translate(
+   Math.sin(tNow*31)*0.35+Math.sin(tNow*47+1.3)*0.22
+    +Math.sin(tNow*27)*sh+Math.sin(tNow*11.3)*sh*0.6,
+   Math.sin(tNow*39+0.7)*0.28+Math.sin(tNow*53)*0.16
+    +Math.sin(tNow*37+1.7)*sh*0.55);}
  // (v5.30: no flat slab -- terrain relief carries the ground)
  /* v6.14: depth order only changes with view/rotation;
     cache it instead of sorting 2,576 tiles every frame
@@ -14471,6 +14644,42 @@ function drawCity(dt){
  actors.forEach(function(k){
   items.push({d:depthKey(k.x,k.y),type:"kaiju",o:k});
  });
+ /* v6.90 (Shoma 10:04, standing rule): disasters,
+    fire particles and debris/dust are depth items
+    like everything else -- never painted over the
+    whole scene afterwards. Behind Godzilla means
+    occluded by Godzilla. */
+ gzBlackouts.forEach(function(b){
+  items.push({d:depthKey(b.x,b.y)-0.02,type:"blackout",o:b});
+ });
+ Object.keys(gzFires).forEach(function(key){
+  var f=gzFires[key];
+  if(f.t>=0)items.push({d:depthKey(f.x+0.5,f.y+0.5)+0.01,
+   type:"buildingFire",o:f});
+ });
+ gzIncidents.forEach(function(inc){
+  items.push({d:depthKey(inc.x+0.5,inc.y+0.5)+0.01,
+   type:"incident",o:inc});
+ });
+ gzResponders.forEach(function(r){
+  if(r.kind==="firetruck"&&r.arrived&&r.spray>0)
+   items.push({d:depthKey(r.tx,r.ty)+0.02,type:"spray",o:r});
+ });
+ gzFire.forEach(function(p){
+  if(p.life<0||p.kind==="flash")return;
+  var _fo={ripple:-0.03,splash:-0.03,omen:-0.02,disc:-0.02,
+   ring:-0.02,stem2:0.01,stem:0.01,flame:0.02,cyl:0.02,
+   ball:0.03,cap2:0.04,cap:0.04,heliBoom:0.05,pfx:0.06};
+  items.push({d:depthKey(p.x!=null?p.x:(p.ox||0),
+    p.y!=null?p.y:(p.oy||0))+(_fo[p.kind]||0.02),
+   type:"fireP",o:p});
+ });
+ gzDebris.forEach(function(p){
+  items.push({d:depthKey(p.x,p.y)+0.015,type:"debris",o:p});
+ });
+ gzDust.forEach(function(p){
+  items.push({d:depthKey(p.x,p.y)+0.012,type:"dust",o:p});
+ });
  items.sort(function(a,b){return a.d-b.d;});
  gzHeliLightDraw(); /* beam behind the actors (v6.65) */
  items.forEach(function(it){
@@ -14489,6 +14698,13 @@ function drawCity(dt){
   else if(it.type==="ped")drawPed(it.o);
   else if(it.type==="train")drawTrainCar(it.o);
   else if(it.type==="ship")drawShip(it.o);
+  else if(it.type==="blackout")gzDrawBlackout(it.o);
+  else if(it.type==="buildingFire")gzDrawBuildingFire(it.o);
+  else if(it.type==="incident")gzDrawIncident(it.o);
+  else if(it.type==="spray")gzDrawResponderSpray(it.o);
+  else if(it.type==="fireP")gzDrawFireParticle(it.o);
+  else if(it.type==="debris")gzDrawDebrisPiece(it.o);
+  else if(it.type==="dust")gzDrawDustPuff(it.o);
   else if(it.type==="kaiju"){
    if(it.o.kind==="godzilla"){
     var _gt=tile(Math.floor(it.o.x),Math.floor(it.o.y));
@@ -14500,9 +14716,11 @@ function drawCity(dt){
      var _washSp=gzGlowSprite(cityEnv().night>0.5?
       "150,186,208":"204,232,242");
      if(_washSp)for(var _wi2=0;_wi2<3;_wi2++){
-      var _wsz=TW()*(1.15+_wi2*0.75+0.14*Math.sin(_wt*2.4+_wi2*2));
+      var _wsz=TW()*(1.15+_wi2*0.75+0.14*Math.sin(_wt*2.4+_wi2*2))
+       *(1+0.35*(gz._emergeK||0));
       ctx.save();
-      ctx.globalAlpha=0.13-_wi2*0.035;
+      ctx.globalAlpha=(0.13-_wi2*0.035)
+       *(1+1.1*(gz._emergeK||0)); /* v6.90: displaced water around the rise */
       ctx.translate(_wp[0],_wp[1]);
       ctx.scale(1,viewMode==="top"?0.92:0.42);
       ctx.drawImage(_washSp,-_wsz,-_wsz,_wsz*2,_wsz*2);
@@ -14547,14 +14765,16 @@ function drawCity(dt){
     var _wt3=performance.now()/1000;
     var _collarSp=gzGlowSprite(_envWl.night>0.5?
      "150,186,208":"204,232,242");
-    if(_collarSp&&(gz.sink||0)<1.25)
-     for(var _ci3=0;_ci3<14;_ci3++){
-     if(gzNoise(_ci3*6.1+Math.floor(_wt3*2)*17)<0.30)continue;
-     var _ca=_ci3/14*6.283+_wt3*0.22;
-     var _cr=TW()*(1.02+0.30*gzNoise(_ci3*3.7));
-     var _csz=TW()*0.52;
+    if(_collarSp&&(gz.sink||0)<2.20)
+     for(var _ci3=0;_ci3<22;_ci3++){
+     if(gzNoise(_ci3*6.1+Math.floor(_wt3*2)*17)<0.22)continue;
+     var _ca=_ci3/22*6.283+_wt3*0.22;
+     var _cr=TW()*(1.02+0.30*gzNoise(_ci3*3.7))
+      *(1+0.30*(gz._emergeK||0));
+     var _csz=TW()*0.52*(1+0.45*(gz._emergeK||0));
      ctx.save();
-     ctx.globalAlpha=0.10*Math.min(1,gz.sink*3)*
+     ctx.globalAlpha=(0.10+0.16*(gz._emergeK||0))*
+      Math.min(1,gz.sink*3)*
       (0.5+0.5*gzNoise(_ci3*5.3));
      ctx.translate(_wl[0]+Math.cos(_ca)*_cr,
       _wl[1]+Math.sin(_ca)*_cr*(viewMode==="top"?0.92:0.42));
@@ -14565,7 +14785,7 @@ function drawCity(dt){
    }
   }
  });
- gzDrawFire();gzDrawDisasters();gzDrawDebris();kaijuLabels(actors);
+ kaijuLabels(actors); /* labels are UI text, not world objects */
  var env=cityEnv();
  drawCityEnv(w,h,env,order,onScr);gzHeliDraw();
  drawSkyClouds(w,h,dt);
