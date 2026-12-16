@@ -1,5 +1,16 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
+/* v6.97 (Shoma 2026-12-16 10:45): long-press copy eliminated
+   on every screen. CSS in index.html kills the iOS callout and
+   selection; this also stops the context menu / selection /
+   image drag on every surface. */
+(function(){
+  /* v6.99: no editable exception -- long-press selection is
+     off on every surface, inputs and memo editor included. */
+  ['contextmenu','selectstart','dragstart'].forEach(function(ev){
+    document.addEventListener(ev,function(e){ e.preventDefault(); },true);
+  });
+})();
 /* ================= utilities ================= */
 const $ = (id) => document.getElementById(id);
 const DOW = ['日','月','火','水','木','金','土'];
@@ -406,10 +417,10 @@ function __damplowLoadCss(href){
 function __damplowLazy(name){
   if(__damplowLazyState[name]) return __damplowLazyState[name];
   let p;
-  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=694');
-  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=694').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
-  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=694'),__damplowLoadScript('app-charm.js?v=5528')]);
-  else if(name==='city') p=__damplowLoadScript('city.js?v=694').then(()=>{
+  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=699');
+  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=699').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
+  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=699'),__damplowLoadScript('app-charm.js?v=5528')]);
+  else if(name==='city') p=__damplowLoadScript('city.js?v=699').then(()=>{
     if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
       window.__damplowCityRealOpen=HVSimCity.open;
     const real=window.__damplowCityRealOpen;
@@ -487,14 +498,22 @@ let actressLockPin = '';
 let actressLockStep = 0; /* set/change: 0=first entry, 1=confirm; change step0=current */
 let actressLockTmp = '';
 let actressLockText = false; /* fallback text entry for non-numeric passwords */
-function actressLockHash(){ try{ return localStorage.getItem('zukan.actresslock.v1') || ''; }catch(e){ return ''; } }
+/* v6.99 (Shoma 2026-12-16 10:53-10:54): the password is fixed.
+   It used to live only in localStorage, so a device without it
+   (friend's phone, re-added shortcut) fell into password-SET
+   mode and anyone could set a new one and open the personal
+   sections. The hash is now constant in code: there is no set
+   or reset path at all, on any device. */
+const ACTRESS_LOCK_HASH_FIXED = '5d82e10c7223d2f0e70c99ecc4116d0adaed8e7a0d9f23cb4e9d95f6259c6c6a';
+function actressLockHash(){ return ACTRESS_LOCK_HASH_FIXED; }
 async function actressHashPw(pw){
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('damplow-lock:' + pw));
   return Array.from(new Uint8Array(buf)).map(b=> b.toString(16).padStart(2, '0')).join('');
 }
 function actressLockReset(mode){ actressLockMode = mode; actressLockErr = ''; actressLockPin = ''; actressLockStep = 0; actressLockTmp = ''; actressLockText = false; actressLockRender(); }
 let actressLockAC = null;
-let actressLockBufs = null; let actressLockCat = ''; let actressLockPendingBeep = null;
+let actressLockBufs = null; let actressLockCat = '';
+let actressLockPendingBeeps = []; let actressLockPendingCat = 0;
 let actressLockLoading = false;
 function actressLockACtx(){
   if(window.HVApplyAudioSession) window.HVApplyAudioSession();
@@ -503,29 +522,68 @@ function actressLockACtx(){
   if(actressLockAC.state === 'suspended') actressLockAC.resume();
   return actressLockAC;
 }
+function actressLockFlushBeeps(){
+  if(!actressLockBufs || !actressLockBufs.beep || !actressLockPendingBeeps.length) return;
+  const q = actressLockPendingBeeps; actressLockPendingBeeps = [];
+  const now = Date.now();
+  q.filter(b=> now - b[2] < 4000).forEach((b,i)=> actressLockBeep(b[0], b[1], i * 0.07));
+}
+async function actressLockDecodeSounds(data){
+  const ac = actressLockACtx();
+  if(!actressLockBufs) actressLockBufs = {};
+  /* v6.99: beep/clicks first and publish each buffer as soon as
+     it decodes. The cat video shares this JSON and used to be
+     converted first, so the first key presses were silent while
+     everything loaded. */
+  const order = ['beep','click1','click2','click3','click4','ok'];
+  const keys = order.filter(k=> data[k]).concat(Object.keys(data).filter(k=> k !== 'cat' && order.indexOf(k) < 0));
+  for(const k of keys){
+    if(actressLockBufs[k]) continue;
+    try{
+      const bin = atob(data[k]);
+      const arr = new Uint8Array(bin.length);
+      for(let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      actressLockBufs[k] = await ac.decodeAudioData(arr.buffer);
+      if(k === 'beep') actressLockFlushBeeps();
+    }catch(e){}
+  }
+}
+function actressLockSetCat(b64){
+  if(!b64 || actressLockCat) return;
+  try{
+    const cb = atob(b64); const ca = new Uint8Array(cb.length);
+    for(let i = 0; i < cb.length; i++) ca[i] = cb.charCodeAt(i);
+    actressLockCat = URL.createObjectURL(new Blob([ca], {type:'video/mp4'}));
+    if(actressLockPendingCat && Date.now() - actressLockPendingCat < 6000){
+      actressLockPendingCat = 0; actressLockShowCat();
+    }
+  }catch(e){}
+}
 async function actressLockLoadSounds(){
-  if(actressLockBufs || actressLockLoading) return;
+  if(actressLockLoading) return;
+  if(actressLockBufs && actressLockBufs.beep && actressLockCat) return;
   actressLockLoading = true;
   try{
     let data = null;
     try{ data = JSON.parse(localStorage.getItem('zukan.locksnd.v10') || 'null'); }catch(e){}
-    if(!data){
+    if(data) await actressLockDecodeSounds(data);
+    if(data && data.cat) actressLockSetCat(data.cat);
+    if(!data || !data.cat){
       const j = await relayCall('get', 'damplow-lock-sounds.json');
-      data = JSON.parse(j.content);
-      try{ localStorage.setItem('zukan.locksnd.v10', JSON.stringify(data)); }catch(e){}
+      const fresh = JSON.parse(j.content);
+      /* cache sounds even if the whole payload (cat video
+         included) exceeds the localStorage quota */
+      try{ localStorage.setItem('zukan.locksnd.v10', JSON.stringify(fresh)); }
+      catch(e){
+        try{
+          const slim = Object.assign({}, fresh); delete slim.cat;
+          localStorage.setItem('zukan.locksnd.v10', JSON.stringify(slim));
+        }catch(e2){}
+      }
+      await actressLockDecodeSounds(fresh);
+      actressLockSetCat(fresh.cat);
     }
-    const ac = actressLockACtx();
-    const bufs = {};
-    if(data.cat){ const cb = atob(data.cat); const ca = new Uint8Array(cb.length); for(let i = 0; i < cb.length; i++) ca[i] = cb.charCodeAt(i); actressLockCat = URL.createObjectURL(new Blob([ca], {type:'video/mp4'})); }
-    for(const k of Object.keys(data)){ if(k === 'cat') continue;
-      const bin = atob(data[k]);
-      const arr = new Uint8Array(bin.length);
-      for(let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-      bufs[k] = await ac.decodeAudioData(arr.buffer);
-    }
-    actressLockBufs = bufs;
-    if(actressLockPendingBeep){ const p = actressLockPendingBeep; actressLockPendingBeep = null; actressLockBeep(p[0], p[1]); }
-  }catch(e){ actressLockLoading = false; }
+  }catch(e){} finally{ actressLockLoading = false; }
 }
 function actressLockPlay(buf, rate, gainV, delay){
   if(!buf) return;
@@ -539,10 +597,15 @@ function actressLockPlay(buf, rate, gainV, delay){
    along a scale per key (old musical calculator style) */
 function actressLockBeep(freq, dur, delay){
   try{
+    actressLockACtx(); /* unlock/resume inside the tap gesture, so the first press is not silent */
     actressLockLoadSounds();
-    if(!actressLockBufs){ actressLockPendingBeep = [freq, dur]; return; }
+    if(!actressLockBufs || !actressLockBufs.beep){
+      if(actressLockPendingBeeps.length < 12) actressLockPendingBeeps.push([freq, dur, Date.now()]);
+      return;
+    }
     const clicks = ['click1','click2','click3','click4'];
-    actressLockPlay(actressLockBufs[clicks[Math.floor(Math.random() * 4)]], 0.96 + Math.random() * 0.08, 0.05, delay);
+    const clickBuf = actressLockBufs[clicks[Math.floor(Math.random() * 4)]];
+    if(clickBuf) actressLockPlay(clickBuf, 0.96 + Math.random() * 0.08, 0.05, delay);
     actressLockPlay(actressLockBufs.beep, (freq || 1047) / 1047, 1.6, (delay || 0) + 0.012);
   }catch(e){}
 }
@@ -550,14 +613,15 @@ function actressLockBeep(freq, dur, delay){
 
 function actressLockShowCat(){
   try{
-    if(!actressLockCat) return;
+    if(!actressLockCat){ actressLockPendingCat = Date.now(); actressLockLoadSounds(); return; }
     const old = document.getElementById('actlock-cat'); if(old) old.remove();
     const img = document.createElement('video');
     img.id = 'actlock-cat'; img.src = actressLockCat; img.playsInline = true;
     img.volume = (typeof soundOn !== 'undefined' && !soundOn)? 0: Math.min(1, (typeof soundVol !== 'undefined'? soundVol: 1));
-    img.style.cssText = 'position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);width:200px;border-radius:14px;z-index:9999;pointer-events:none;box-shadow:0 18px 50px rgba(0,0,0,.55)';
+    img.style.cssText = 'position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);width:200px;border-radius:14px;z-index:10011;pointer-events:none;box-shadow:0 18px 50px rgba(0,0,0,.55)';
     document.body.appendChild(img);
-    const p = img.play(); if(p && p.catch) p.catch(()=>{});
+    const p = img.play();
+    if(p && p.catch) p.catch(()=>{ try{ img.muted = true; const p2 = img.play(); if(p2 && p2.catch) p2.catch(()=>{}); }catch(e){} });
     setTimeout(()=>{ try{ img.remove(); }catch(e){} }, 1600);
   }catch(e){}
 }
@@ -565,9 +629,8 @@ function actressLockShowCat(){
 function actressLockResult(ok){
   try{
     actressLockLoadSounds();
-    if(!actressLockBufs) return;
-    if(ok) actressLockPlay(actressLockBufs.ok, 1, 0.9, 0);
-    else actressLockShowCat();
+    if(ok){ if(actressLockBufs && actressLockBufs.ok) actressLockPlay(actressLockBufs.ok, 1, 0.9, 0); }
+    else actressLockShowCat(); /* v6.99: cat no longer waits for sound buffers */
   }catch(e){}
 }
 function actressLockKey(k){
@@ -638,29 +701,28 @@ function actressLockHTML(){
       pad += '<button onclick="' + act + '" class="fxkey ' + cls + '">' + label + '</button>';
     });
     pad += '</div></div></div></div>';
-    body = pad
-      + (mode !== 'open'? '<div style="margin-top:12px;font-size:13px;color:var(--muted)">入力したら = を押してね</div>': '');
+    body = pad; /* v6.99: no text below the calculator */
   }
+  /* v6.99: no title above and no message below the calculator;
+     a wrong entry is answered by the cat. Password is fixed,
+     so there is no change-password button either. */
   return '<div style="max-width:320px;margin:14px auto 0;text-align:center;padding:0 16px">'
-    + '<div style="font-size:15px;margin-bottom:12px">' + title + '</div>'
     + body
-    + (actressLockErr? '<div style="color:#e06c5c;font-size:13px;margin-top:12px">' + actressLockErr + '</div>': '')
-    + (has && mode === 'open' && !actressLockText? '<div><button onclick="actressLockReset(\'change\')" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">パスワードを変更</button>'
-      + '<button onclick="actressLockText=true;actressLockErr=\'\';actressLockRender()" style="margin-top:16px;margin-left:18px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">文字で入力</button></div>': '')
+    + (has && mode === 'open' && !actressLockText? '<div><button onclick="actressLockText=true;actressLockErr=\'\';actressLockRender()" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">文字で入力</button></div>': '')
     + (mode === 'change'? '<div><button onclick="actressLockReset(\'open\')" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">戻る</button></div>': '')
     + '</div>';
 }
 async function actressLockSubmitText(){
   const pw = ($('actlock-pw') || {}).value || '';
   if(await actressHashPw(pw) === actressLockHash()){ actressUnlocked = true; actressLockErr = ''; actressLockText = false; actressLockRender(); }
-  else { actressLockErr = 'パスワードが違うよ'; actressLockRender(); }
+  else { actressLockErr = 'パスワードが違うよ'; actressLockResult(false); actressLockRender(); }
 }
 async function actressLockSubmit(){
   const has = !!actressLockHash();
   const mode = has? actressLockMode: 'set';
   const pin = actressLockPin;
   if(mode === 'open'){
-    if(!pin){ actressLockErr = 'パスワードを入れてね'; actressLockRender(); return; }
+    if(!pin){ actressLockErr = 'パスワードを入れてね'; actressLockResult(false); actressLockRender(); return; }
     if(await actressHashPw(pin) === actressLockHash()){ actressUnlocked = true; actressLockPin = ''; actressLockErr = ''; actressLockResult(true); actressLockRender(); }
     else { actressLockErr = 'パスワードが違うよ'; actressLockPin = ''; actressLockResult(false); actressLockRender(); }
     return;
@@ -671,10 +733,10 @@ async function actressLockSubmit(){
   }
   const firstStep = (mode === 'set' && actressLockStep === 0) || (mode === 'change' && actressLockStep === 1);
   if(firstStep){
-    if(pin.length < 4){ actressLockErr = '4桁以上にしてね'; actressLockRender(); return; }
+    if(pin.length < 4){ actressLockErr = '4桁以上にしてね'; actressLockResult(false); actressLockRender(); return; }
     actressLockTmp = pin; actressLockStep += 1; actressLockPin = ''; actressLockErr = ''; actressLockRender(); return;
   }
-  if(pin !== actressLockTmp){ actressLockErr = '2回の入力が合ってないよ'; actressLockPin = ''; actressLockRender(); return; }
+  if(pin !== actressLockTmp){ actressLockErr = '2回の入力が合ってないよ'; actressLockPin = ''; actressLockResult(false); actressLockRender(); return; }
   try{ localStorage.setItem('zukan.actresslock.v1', await actressHashPw(pin)); }catch(e){}
   actressUnlocked = true; actressLockMode = 'open'; actressLockPin = ''; actressLockStep = 0; actressLockTmp = ''; actressLockErr = ''; actressLockResult(true);
   actressLockRender();
@@ -692,11 +754,44 @@ async function actressLockSubmit(){
    the session, same as the actress tab always behaved. */
 const DAMPLOW_LOCK_VIEWS = { list:1, calendar:1, search:1, entry:1, todo:1, memo:1, memolist:1, memoedit:1, memofolders:1, charm:1, money:1 };
 let damplowLockPending = null;
+/* v6.95 (Shoma 2026-12-16 10:42-10:43): personal sections are
+   present only on an owner device whose relay secret has been
+   verified (legacy owner configs count as verified). Pre-sync
+   and guest-link devices do not get diary/todo/memo/charm/
+   money at all; the calculator/Secret gate is never shown
+   there. Guest relay access is restricted in app-sync.js. */
+function damplowRelayCfg(){
+  try{ const r=JSON.parse(localStorage.getItem('diaryStandalone.relay')||'null');
+    return (r && r.secret) ? r : null; }catch(e){ return null; }
+}
+function damplowGuestMode(){ const c=damplowRelayCfg(); return !!(c && c.guest); }
+function damplowPersonalVisible(){
+  const c=damplowRelayCfg();
+  return !!(c && !c.guest && c.verified!==false);
+}
+function damplowApplyPersonalVisibility(){
+  const visible=damplowPersonalVisible();
+  document.body.classList.toggle('personal-hidden', !visible);
+  document.body.classList.toggle('damplow-guest', damplowGuestMode());
+  if(!visible){
+    actressUnlocked=false;
+    damplowLockClose();
+    const fab=document.getElementById('fab'); if(fab) fab.style.display='none';
+    const tc=document.getElementById('topcount'); if(tc) tc.textContent='';
+    if(DAMPLOW_LOCK_VIEWS[currentView]) showView('home');
+  }
+  return visible;
+}
 function actressLockRender(){
   if(actressUnlocked && damplowLockPending){
     const v = damplowLockPending; damplowLockPending = null;
     const g = document.getElementById('damplow-lock-gate'); if(g) g.remove();
-    showView(v); return;
+    document.body.classList.remove('lock-gate-open');
+    if(v.indexOf('__settings-')===0){
+      showView('settings');
+      if(typeof openSettingsPanel==='function') openSettingsPanel(v.slice('__settings-'.length));
+    }else showView(v);
+    return;
   }
   if(damplowLockPending){ renderDamplowLockGate(); return; }
   if(typeof renderHumor === 'function') renderHumor();
@@ -706,9 +801,10 @@ function renderDamplowLockGate(){
   if(!g){
     g = document.createElement('div');
     g.id = 'damplow-lock-gate';
-    g.style.cssText = 'position:fixed;inset:0;z-index:9990;overflow-y:auto;background:var(--tex-teal,#008080);padding:calc(18px + env(safe-area-inset-top,0px)) 0 calc(24px + env(safe-area-inset-bottom,0px));box-sizing:border-box';
+    g.style.cssText = 'position:fixed;inset:0;z-index:10010;overflow-y:auto;background:var(--tex-teal,#008080);padding:calc(18px + env(safe-area-inset-top,0px)) 0 calc(104px + env(safe-area-inset-bottom,0px));box-sizing:border-box';
     document.body.appendChild(g);
   }
+  document.body.classList.add('lock-gate-open'); /* v6.97: pill tabs visible under the password screen */
   g.innerHTML = '<div style="max-width:320px;margin:0 auto;padding:0 16px"><button onclick="damplowLockClose()" style="padding:7px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;font-size:14px;cursor:pointer;-webkit-touch-callout:none;user-select:none">戻る</button></div>'
     + actressLockHTML();
 }
@@ -718,13 +814,20 @@ function damplowLockGate(v){
   actressLockReset('open'); /* renders the gate via actressLockRender */
 }
 function damplowLockClose(){
+  document.body.classList.remove('lock-gate-open');
   damplowLockPending = null;
   actressLockPin = ''; actressLockErr = ''; actressLockMode = 'open'; actressLockText = false; actressLockStep = 0; actressLockTmp = '';
   const g = document.getElementById('damplow-lock-gate'); if(g) g.remove();
 }
 
 function showView(v){
+  if(DAMPLOW_LOCK_VIEWS[v] && !damplowPersonalVisible()){
+    damplowApplyPersonalVisibility();
+    if(!DAMPLOW_LOCK_VIEWS[currentView]) return;
+    v='home';
+  }
   if(DAMPLOW_LOCK_VIEWS[v] && !actressUnlocked){ damplowLockGate(v); return; }
+  if(!DAMPLOW_LOCK_VIEWS[v] && damplowLockPending) damplowLockClose(); /* v6.97: pill tab tapped under password screen */
   if((currentView==='list' || currentView==='memolist') && v!==currentView){ scrollSave[currentView] = window.scrollY || 0; scrollWanted[currentView] = true; }
   if(currentView==='entry' && v!=='entry' && editing){ saveEdit(); }
   if(v!=='settings' && typeof settingsPanel!=='undefined') settingsPanel=null;
@@ -736,7 +839,7 @@ function showView(v){
     _pn.style.display = (['home','list','calendar','todo','memo','charm','money','settings','assets'].includes(v)) ? 'flex' : 'none';
     _pn.querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.nav===v));
   }
-  $('fab').style.display = (v==='list'||v==='calendar') ? 'flex' : 'none';
+  $('fab').style.display = (damplowPersonalVisible() && (v==='list'||v==='calendar')) ? 'flex' : 'none';
   if(v==='list') renderList();
   if(v==='calendar') renderCalendar();
   if(v==='settings') renderSettings();

@@ -14,11 +14,12 @@
     setTimeout(splashGo, 350); /* v5.80: update check runs in parallel from START; never trap the Loading dialog */
   }
   applyAppearance();
-  loadTodo();
+  damplowApplyPersonalVisibility();
+  if(damplowPersonalVisible()) loadTodo();
   const authResult=checkAuthRedirect();
   renderSyncStatus(); updateNavBellBadge();
   showView('home');
-  if(relayReady()){
+  if(canSync()){
     /* v2.21: a configured relay needs no token — sync on open. */
     setTimeout(()=>syncNow('startup'), 2500);
     /* 写真表示用にトークンを静かに戻す（同期はしない） */

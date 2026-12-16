@@ -21,7 +21,7 @@ function getValidToken(){
   return null;
 }
 function isDriveConnected(){ return !!getValidToken(); }
-function canSync(){ return relayReady(); }
+function canSync(){ return damplowPersonalVisible(); } /* v6.95: guest/pre-sync never sync personal data */
 function renderSyncDot(){
   const hd=$('syncdot');
   if(hd){
@@ -29,7 +29,7 @@ function renderSyncDot(){
     else { hd.classList.remove('pulsing'); hd.style.background=(syncStatus==='synced' && !todoDirty) ? '#46a758' : '#e5484d'; }
   }
   const tc=$('topcount');
-  if(tc){ try{ tc.textContent='日記'+visibleEntries().length+'件'; }catch(e){} }
+  if(tc){ try{ tc.textContent=damplowPersonalVisible() ? '日記'+visibleEntries().length+'件' : ''; }catch(e){ tc.textContent=''; } }
   const el=$('tdsyncdot'); if(!el) return;
   /* v2.54: shared dot states — green only when synced with no
      unsaved Todo changes; red held otherwise; while syncing the
@@ -56,8 +56,10 @@ function renderSyncStatus(){
   if(syncStatus==='synced') label='同期済み'+(lastSyncAt ? '（'+pad2(new Date(lastSyncAt).getHours())+':'+pad2(new Date(lastSyncAt).getMinutes())+'）' : '');
   else if(syncStatus==='syncing') label='同期中…';
   else if(syncStatus==='error'){ label='同期エラー'+(syncMsg ? '：'+syncMsg : ''); cls='err'; }
+  else if(damplowGuestMode()) label='友人用（素材取得だけ）';
+  else if(relayReady() && !damplowPersonalVisible()) label='接続確認待ち';
   else if(relayReady()) label='中継で接続済み（未同期）';
-  else label='中継未設定（端末内に保存中）';
+  else label='中継未設定';
   if (todoDirty) label += '・未保存の変更あり';
   const bar=$('syncbar'); if(bar) bar.innerHTML='<span class="'+cls+'">'+esc(label)+'</span>';
   const st=$('syncstat'); if(st) st.innerHTML='<span class="'+cls+'">'+esc(label)+'</span>';
@@ -66,7 +68,7 @@ function renderSyncStatus(){
   if (typeof renderMemoSyncNote === 'function') renderMemoSyncNote();
 }
 function scheduleSync(){
-  if(!relayReady()) return;
+  if(!canSync()) return;
   if(syncTimer) clearTimeout(syncTimer);
   syncTimer=setTimeout(()=>{ syncNow('auto'); }, 1500);
 }
@@ -200,10 +202,18 @@ const LS_RELAY='diaryStandalone.relay';
    embedded: this file is public, and whoever holds the secret can
    read and write the app's Drive files. */
 const RELAY_URL_DEFAULT='https://script.google.com/macros/s/AKfycbziV1Wpv7AWSUJJgaKyRzFeBR81Td4CjryGGuq4avt1xAo-e2mbeyS2vBpCuqx4_KI/exec';
-function relayCfg(){ try{ const r=JSON.parse(storeGet(LS_RELAY)||'null'); return (r && r.secret) ? { url: r.url || RELAY_URL_DEFAULT, secret: r.secret } : null; }catch(e){ return null; } }
+function relayCfg(){ try{ const r=JSON.parse(storeGet(LS_RELAY)||'null'); return (r && r.secret) ? { url: r.url || RELAY_URL_DEFAULT, secret: r.secret, guest: !!r.guest, verified: r.verified } : null; }catch(e){ return null; } }
 function relayReady(){ return !!relayCfg(); }
 async function relayCall(op, name, content){
   const c=relayCfg(); if(!c) throw new Error('中継が未設定です');
+  /* v6.95: a guest (or not-yet-verified) device may only read
+     damplow-*.json material files. Personal files and every
+     write require the verified owner state. */
+  if(!damplowPersonalVisible()){
+    const asset=/^damplow-[a-z0-9._-]+\.json$/i.test(name||'');
+    if(!(op==='ping' || ((op==='get' || op==='stat') && asset)))
+      throw new Error('この端末では素材取得だけが使えます');
+  }
   const res=await fetch(c.url, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ secret:c.secret, op:op, name:name, content:content }) });
   if(!res.ok) throw new Error('中継 HTTP '+res.status);
   const j=JSON.parse(await res.text());
@@ -233,30 +243,74 @@ async function relayDriveFetch(path){
   throw new Error('中継：未対応のリクエストです');
 }
 async function driveUploadPatch(fileId, bodyStr, tok){
-  if(relayReady()){ await relayCall('put', fileId, bodyStr); return { ok:true, status:200 }; }
+  if(canSync()){ await relayCall('put', fileId, bodyStr); return { ok:true, status:200 }; }
   throw new Error('中継が未設定です');
 }
 async function driveUploadCreate(name, bodyStr, tok){
-  if(relayReady()){ await relayCall('put', name, bodyStr); return { ok:true, status:200, json: async()=>({ id:name }) }; }
+  if(canSync()){ await relayCall('put', name, bodyStr); return { ok:true, status:200, json: async()=>({ id:name }) }; }
   throw new Error('中継が未設定です');
 }
 function relaySaveAndTest(){
   const u=$('relayurl'), s=$('relaysecret'), st=$('relaystat');
-  const url=(u ? u.value : '').trim() || RELAY_URL_DEFAULT, secret=(s ? s.value : '').trim();
+  const before=relayCfg();
+  const url=(u ? u.value : '').trim() || RELAY_URL_DEFAULT;
+  const secret=(s ? s.value : '').trim() || (before && !before.guest ? before.secret : '');
   if(!secret){ if(st) st.textContent='シークレットを入力してください（URLは入力済みです）'; return; }
-  storeSet(LS_RELAY, JSON.stringify({ url:url, secret:secret }));
+  const unchanged=!!(before && !before.guest && before.url===url && before.secret===secret);
+  storeSet(LS_RELAY, JSON.stringify({ url:url, secret:secret, verified:unchanged ? before.verified : false }));
+  damplowApplyPersonalVisibility();
   if(st) st.textContent='接続テスト中…';
   relayCall('ping').then(()=>{
-    if(st) st.textContent='接続OK — この端末では Google ログインなしで同期します。';
+    const now=relayCfg();
+    if(now && now.url===url && now.secret===secret && !now.guest)
+      storeSet(LS_RELAY, JSON.stringify({ url:url, secret:secret, verified:true }));
+    damplowApplyPersonalVisibility();
+    if(typeof TodoDB!=='undefined' && !TodoDB && typeof loadTodo==='function') loadTodo();
+    if(currentView==='settings' && typeof renderSettings==='function') renderSettings();
+    const st2=$('relaystat');
+    if(st2) st2.textContent='接続OK — この端末では Google ログインなしで同期します。';
     renderSyncStatus();
     syncNow('relay');
-  }).catch(e=>{ if(st) st.textContent='接続に失敗しました：'+((e && e.message) || e); });
+  }).catch(e=>{
+    damplowApplyPersonalVisibility();
+    const st2=$('relaystat');
+    if(st2) st2.textContent='接続に失敗しました：'+((e && e.message) || e);
+    renderSyncStatus();
+  });
 }
 function relayClear(){
+  const before=relayCfg();
+  if(before && before.guest && window.__damplowGuestHashKey){
+    try{ localStorage.setItem('diaryStandalone.guestCleared', window.__damplowGuestHashKey); }catch(e){}
+  }
   storeDel(LS_RELAY);
-  const u=$('relayurl'), s=$('relaysecret'), st=$('relaystat');
-  if(u) u.value=''; if(s) s.value=''; if(st) st.textContent='未設定です。';
+  damplowApplyPersonalVisibility();
+  if(currentView==='settings' && typeof renderSettings==='function') renderSettings();
+  const st=$('relaystat'); if(st) st.textContent='未設定です。';
   renderSyncStatus();
+}
+/* v6.95 friend share: the link carries the relay secret in the
+   URL fragment and installs guest mode on the friend's device.
+   App behaviour there is material-only (see relayCall guard);
+   the link itself still has to be treated as a key. */
+function damplowGuestShareLink(){
+  const c=relayCfg();
+  if(!c || c.guest || !damplowPersonalVisible()) return '';
+  const payload=JSON.stringify({ url:c.url, secret:c.secret });
+  const b64=btoa(unescape(encodeURIComponent(payload)))
+    .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  return location.origin + location.pathname + '#damplow-guest=' + b64;
+}
+async function damplowCopyGuestShareLink(){
+  const st=$('sharelinkstat');
+  const link=damplowGuestShareLink();
+  if(!link){ if(st) st.textContent='同期を設定してから作れます。'; return; }
+  try{
+    await navigator.clipboard.writeText(link);
+    if(st) st.textContent='コピーしました。友人は開いたページをそのままホーム画面に追加してください。';
+  }catch(e){
+    if(st) st.textContent='コピーできませんでした。もう一度押してください。';
+  }
 }
 
 async function driveFetch(path, opts){
@@ -331,7 +385,7 @@ async function createDiary(data){
 async function syncNow(reason){
   if(reason==='manual') audioCtx();
   if(syncRunning) return;
-  if(!relayReady()){ setSyncStatus('disconnected', ''); return; }
+  if(!canSync()){ setSyncStatus('disconnected', ''); return; }
   syncRunning=true; setSyncStatus('syncing');
   try{
     await migrateInlinePhotos();

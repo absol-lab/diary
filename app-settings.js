@@ -25,7 +25,7 @@ function setMannerMode(on){ if(window.HVSetMannerMode) HVSetMannerMode(on); rend
 function sizeName(){ return ({small:'小',standard:'標準',large:'大',xlarge:'特大'})[DB.settings.fontSize]||'標準'; }
 function famName(){ return fontFamById(DB.settings.fontFamily).name; }
 function lhName(){ return lineHeightById(DB.settings.lineHeight).name; }
-function driveVal(){ return syncStatus==='synced' ? '同期済み' : (syncStatus==='syncing' ? '同期中…' : (syncStatus==='error' ? '同期エラー' : '未接続')); }
+function driveVal(){ if(damplowGuestMode()) return '友人用'; if(!relayCfg()) return '未設定'; if(!damplowPersonalVisible()) return '接続確認待ち'; return syncStatus==='synced' ? '同期済み' : (syncStatus==='syncing' ? '同期中…' : (syncStatus==='error' ? '同期エラー' : '未接続')); }
 function srow(icon, label, val, onclick, danger){
   return '<button class="srow'+(danger?' danger':'')+'" onclick="'+onclick+'"><span class="ic">'+icon+'</span><span class="lb">'+esc(label)+'</span>'+(val?'<span class="val">'+esc(val)+'</span>':'')+'<span class="chev">›</span></button>';
 }
@@ -105,9 +105,10 @@ function renderSettingsMain(){
       srow(SICON.sound, 'サウンド', 'BGM ' + Math.round(bgmVol * 100) + '%・SE ' + (soundOn ? Math.round(soundVol * 100) + '%' : 'オフ'), "openSettingsPanel('sound')")+
       srow(SICON.sound, 'BGM', bgmZoneVal(), "openSettingsPanel('bgm')")+
     '</div>'+
+    (damplowPersonalVisible() ?
     '<div class="groupcard">'+
       srow(SICON.db, 'データ', '', "openSettingsPanel('data')")+
-    '</div>'+
+    '</div>' : '')+
     '<div class="groupcard">'+
       srow(SICON.sound, 'クレジット', '', "openSettingsPanel('credits')")+
     '</div>';
@@ -184,7 +185,21 @@ function bgmPanelHTML(){
     '<div id="bgmListWrap" style="max-height:calc(100dvh - 262px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));min-height:min(160px,40dvh);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box">'+bgmListHTML()+'</div>'+
     '</div>';
 }
-function openSettingsPanel(name){ settingsPanel=name; renderSettingsPanel(); window.scrollTo(0,0); }
+function openSettingsPanel(name){
+  /* v6.95: data export/delete and owner sync controls sit
+     behind the same lock as the personal sections, so a
+     logged-in device handed to a friend cannot bypass it
+     through Settings. Pre-sync secret entry and guest clear
+     stay reachable. */
+  if(name==='data'){
+    if(!damplowPersonalVisible()) return;
+    if(!actressUnlocked){ damplowLockGate('__settings-data'); return; }
+  }
+  if(name==='drive' && damplowPersonalVisible() && !actressUnlocked){
+    damplowLockGate('__settings-drive'); return;
+  }
+  settingsPanel=name; renderSettingsPanel(); window.scrollTo(0,0);
+}
 function closeSettingsPanel(){ settingsPanel=null; renderSettings(); window.scrollTo(0,0); }
 function panelShell(title, inner){
   return '<div class="panelnav"><button class="back" onclick="closeSettingsPanel()">‹ 戻る</button><div class="pttl">'+esc(title)+'</div><div class="spacer44"></div></div>'+inner;
@@ -264,22 +279,40 @@ function renderSettingsPanel(){
       '</div>');
   }
   else if(settingsPanel==='drive'){
+    if(damplowGuestMode()){
+      p.innerHTML = panelShell('同期と写真',
+        '<div class="setbox">'+
+        '<div class="setlabel">友人用接続</div>'+
+        '<div class="syncstat">音楽・映像などの素材取得だけに使う形です。日記・Todo・メモ・人間的魅力・家計簿はこの端末に表示されません。</div>'+
+        '<div class="setrow"><button class="btn" onclick="relayClear()">友人用接続を解除</button></div>'+
+        '<div class="syncstat" id="relaystat"></div>'+
+        '</div>');
+      renderSyncStatus();
+      return;
+    }
     p.innerHTML = panelShell('同期と写真',
+      (damplowPersonalVisible() ?
       '<div class="setbox">'+
       '<div class="setrow"><button class="btn primary" onclick="syncNow(\'manual\')">今すぐ同期</button></div>'+
       '<div class="syncstat" id="syncstat"></div>'+
-      '</div>'+
+      '</div>' : '')+
       '<div class="setbox" style="margin-top:12px">'+
       '<div class="setlabel">中継（Apps Script）</div>'+
       '<input class="textin" id="relayurl" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="中継の URL（https://script.google.com/macros/s/…）" value="'+escA(relayCfg() ? relayCfg().url : RELAY_URL_DEFAULT)+'">'+
-      '<input class="textin" id="relaysecret" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="シークレット" value="'+(relayCfg() ? escA(relayCfg().secret) : '')+'" style="margin-top:8px">'+
+      '<input class="textin" id="relaysecret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+(relayCfg() ? '設定済み（変更する時だけ入力）' : 'シークレット')+'" value="" style="margin-top:8px">'+
       '<div class="setrow"><button class="btn primary" onclick="relaySaveAndTest()">保存して接続テスト</button>'+(relayCfg() ? '<button class="btn" onclick="relayClear()">中継を解除</button>' : '')+'</div>'+
-      '<div class="syncstat" id="relaystat">'+(relayCfg() ? '設定済み' : '未設定')+'</div>'+
+      '<div class="syncstat" id="relaystat">'+(relayCfg() ? (damplowPersonalVisible() ? '設定済み' : '接続確認待ち') : '未設定')+'</div>'+
+      '</div>'+
+      (damplowPersonalVisible() ?
+      '<div class="setbox" style="margin-top:12px">'+
+      '<div class="setlabel">友人用共有</div>'+
+      '<div class="setrow"><button class="btn primary" onclick="damplowCopyGuestShareLink()">友人用の共有リンクをコピー</button></div>'+
+      '<div class="syncstat" id="sharelinkstat">リンクで入った端末では日記・Todo・メモ・人間的魅力・家計簿は表示されず、音楽・映像などの素材取得だけに使う形になります。リンク自体は鍵なので、友人以外には見せないでください。</div>'+
       '</div>'+
       '<div class="setbox" style="margin-top:12px">'+
       '<div class="setlabel">写真用の Google 接続</div>'+
       '<div class="setrow"><button class="btn" onclick="connectDrive()">写真用に接続</button><button class="btn" onclick="disconnectDrive()">写真用を切断</button></div>'+
-      '</div>');
+      '</div>' : ''));
     renderSyncStatus();
   }
   else if(settingsPanel==='credits'){
@@ -322,6 +355,7 @@ function renderSettingsPanel(){
       '</div>');
   }
   else if(settingsPanel==='data'){
+    if(!damplowPersonalVisible() || !actressUnlocked){ settingsPanel=null; renderSettings(); return; }
     p.innerHTML = panelShell('データ',
       '<div class="setbox">'+
       '<div class="setrow"><button class="btn" onclick="document.getElementById(\'importfile\').click()">データを取り込む（JSON）</button><button class="btn" onclick="exportAllText()">全件テキスト出力</button></div>'+

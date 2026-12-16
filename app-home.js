@@ -41,6 +41,14 @@ function hvDueTodos(){
 let hvLineIdx=0, hvLines=[];
 function hvBuildLines(wrote, days){
   const lines=[];
+  if(!damplowPersonalVisible()){
+    lines.push('部屋はいつも通りだよ。何かあったら声をかけて。');
+    lines.push('キャンバスの絵、少し乾いたみたい。続きは明日の朝の光で見よう。');
+    hvLines=lines;
+    if(hvLineIdx>=hvLines.length) hvLineIdx=0;
+    const el0=$('hvHitokoto'); if(el0) el0.innerHTML=hvLines[hvLineIdx];
+    return;
+  }
   lines.push('今日は<span class="hv-key">「調査書の郵送」</span>があるよ。出したら共テの受験票も取っておこうね。忘れずにね。');
   lines.push(wrote ? '今日の日記、もう書いてあるね。あとは明日の自分に任せよう。' : '今日の日記はまだ白いまま。寝る前に3行でいいよ。');
   lines.push('共テまであと'+days+'日。焦らなくていい。今日やることは、もう決まってる。');
@@ -60,6 +68,7 @@ function hvNextLine(){
 }
 function hvRenderPlan(){
   const box=$('hvPlan'), ul=$('hvPlanList'); if(!box || !ul) return;
+  if(!damplowPersonalVisible()){ box.style.display='none'; ul.innerHTML=''; return; }
   const us=hvDueTodos().slice(0,5);
   if(!us.length){ box.style.display='none'; return; }
   ul.innerHTML=us.map(x=>'<li><span class="hv-when">'+esc(hvDueLabel(x.due))+'</span>'+esc(x.title)+'</li>').join('');
@@ -108,6 +117,13 @@ function hvSpeak(fromBtn){
 }
 function renderHome(){
   hvTick();
+  if(!damplowPersonalVisible()){
+    const d0=$('hvDays'); if(d0) d0.textContent='';
+    const t0=$('hvTodayDiary'); if(t0) t0.textContent='';
+    hvBuildLines(false, 0);
+    hvRenderPlan();
+    return;
+  }
   const days=hvExamDays();
   const el=$('hvDays'); if(el) el.textContent=(days>=0 ? days : 0);
   const wrote=visibleEntries().some(e=>e.date===todayStr());
