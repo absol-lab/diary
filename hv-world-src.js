@@ -471,6 +471,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // so building, furniture and people all wobble together.
   // Shadow-depth and bloom passes are untouched.
   var vertexSnapOn = true, vertexSnapStrength = 0.35;
+  /* v6.80 (Shoma 09:02): "as smooth as possible" -- the
+     PS1 vertex wobble is switched off once; the toggle
+     in home settings brings it back any time. */
+  try {
+    if (!localStorage.getItem("hvVertexSnapSmooth680")) {
+      localStorage.setItem("hvVertexSnapSmooth680", "1");
+      localStorage.setItem("hvVertexSnap",
+        JSON.stringify({ on: false, strength: 0.35 }));
+    }
+  } catch (e) {}
   try {
     var vs0 = JSON.parse(localStorage.getItem("hvVertexSnap") || "null");
     if (vs0) {
@@ -834,7 +844,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return "";
   }
   var glassBaseAlpha = 0.35;
+  /* v6.80 (Shoma 09:05): time-of-day switch restored --
+     real / morning / night, shared with the city. */
   var envOverrideMinutes = null;
+  try {
+    var _tm0 = localStorage.getItem("damplow.timeMode");
+    if (_tm0 === "morning") envOverrideMinutes = 480;
+    else if (_tm0 === "night") envOverrideMinutes = 1320;
+  } catch (e) {}
   var weather = { status: "loading", temperature: null, humidity: null,
     cloudCover: null, weatherCode: null, observedAt: null, fetchedAt: null };
   try {
@@ -4325,6 +4342,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       window.HVWorld.setVertexSnap({ on: vertexSnapOn, strength: v / 100 });
       vVertex.textContent = v + "%";
     });
+    var bTime = toggle("時間帯", function () {
+      var cur = null;
+      try { cur = localStorage.getItem("damplow.timeMode"); } catch (e) {}
+      var next = cur === "morning" ? "night"
+        : cur === "night" ? "real" : "morning";
+      try { localStorage.setItem("damplow.timeMode", next); } catch (e) {}
+      envOverrideMinutes = next === "morning" ? 480
+        : next === "night" ? 1320 : null;
+      updateEnvironment(); updateWalls();
+      refreshLightPanel();
+    });
     var bLight = toggle("ライティング", function () {
       window.HVWorld.setLighting(!lightOn); refreshLightPanel();
     });
@@ -4344,7 +4372,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       sPan: sPan, vPan: vPan,
       sLevel: sLevel, vLevel: vLevel, sTemp: sTemp,
       vTemp: vTemp, sShadow: sShadow, vShadow: vShadow,
-      bBloom: bBloom, bVertex: bVertex, sVertex: sVertex,
+      bBloom: bBloom, bVertex: bVertex, sVertex: sVertex, bTime: bTime,
       vVertex: vVertex, bLight: bLight, bLab: bLab };
     lightPanel = root;
     refreshLightPanel(); // values correct on first open
@@ -4372,6 +4400,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     u.sVertex.disabled = !vertexSnapOn;
     u.vVertex.textContent = Math.round(vertexSnapStrength * 100) + "%";
     u.bLight.textContent = "ライティング：" + (lightOn ? "オン" : "オフ");
+    if (u.bTime) {
+      var _tm1 = null;
+      try { _tm1 = localStorage.getItem("damplow.timeMode"); } catch (e) {}
+      u.bTime.textContent = "時間帯：" +
+        (_tm1 === "morning" ? "朝" : _tm1 === "night" ? "夜" : "実際の時刻");
+    }
     u.bLab.textContent = labState.active ? "実験場から家へ戻る" : "実験場へ行く";
   }
   function setLightPanel(open) {
@@ -12998,12 +13032,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var resRow = document.querySelector(".hv-res-row");
   var resInput = document.getElementById("hvRes");
   var resVal = document.getElementById("hvResVal");
+  /* v6.80 (Shoma 09:02): as smooth as possible. The
+     slider value is the quality cap; if frames run long
+     the internal width steps down (to 170px) until the
+     frame rate recovers, and steps back up when there
+     is headroom. Motion smoothness wins over sharpness
+     only while it has to -- the saved slider value is
+     never overwritten by the adaptation. */
+  var adaptW = null, adaptEma = 1 / 60, adaptFrames = 0;
   function applyRes() {
     if (!resInput) return;
     var v = +resInput.value;
-    if (resVal) resVal.textContent = v + "px";
+    var eff = adaptW == null ? v : Math.min(v, adaptW);
+    if (resVal) resVal.textContent = eff + "px";
     var w = wrap.getBoundingClientRect().width || 360;
-    engine.setHardwareScalingLevel(Math.max(0.4, w / v));
+    engine.setHardwareScalingLevel(Math.max(0.4, w / eff));
     try { localStorage.setItem("hvRes", String(v)); } catch (e) {}
   }
   if (resRow && resInput) {
@@ -13011,7 +13054,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var saved = 280;
     try { saved = +localStorage.getItem("hvRes") || 280; } catch (e) {}
     resInput.value = Math.min(800, Math.max(120, saved));
-    resInput.addEventListener("input", applyRes);
+    resInput.addEventListener("input", function () {
+      adaptW = null; applyRes();
+    });
   }
 
   var downX = 0, downY = 0, dragged = false;
@@ -13321,8 +13366,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }
       });
     }
-    if (now - peopleSaveAt > 2000) { peopleSaveAt = now; savePeople(); }
-    var dt = Math.min(PHYS_DT_MAX, (now - lastT) / 1000); lastT = now;
+    if (now - peopleSaveAt > 5000) { peopleSaveAt = now; savePeople(); }
+    var rawDt = (now - lastT) / 1000;
+    var dt = Math.min(PHYS_DT_MAX, rawDt); lastT = now;
+    /* v6.80 adaptive resolution (see applyRes) */
+    if (rawDt > 0 && rawDt < 0.25) {
+      adaptEma += (rawDt - adaptEma) * 0.04;
+      if (++adaptFrames >= 50 && resInput) {
+        adaptFrames = 0;
+        var cap = +resInput.value;
+        var cur = adaptW == null ? cap : Math.min(cap, adaptW);
+        if (adaptEma > 0.0195 && cur > 170) {
+          adaptW = Math.max(170, cur - 25); applyRes();
+        } else if (adaptEma < 0.0152 && cur < cap) {
+          adaptW = Math.min(cap, cur + 25);
+          if (adaptW >= cap) adaptW = null;
+          applyRes();
+        }
+      }
+    }
     // v5.00: dummy/person2 removed, not updated
     updateDoors(dt, now); // v5.13 before walkers move
     updatePerson3(dt, now);
