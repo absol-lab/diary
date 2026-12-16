@@ -550,7 +550,7 @@ var resetBtn=document.createElement("button");resetBtn.type="button";resetBtn.cl
 resetBtn.textContent="最初";
 resetBtn.addEventListener("click",function(){
  if(window.confirm("東京湾岸の街を最初の姿に戻す？")){baseMap();densifyHouses();
-  resetDestruction();interior=null;
+  resetDestruction();interior=null;city3dKeyBump++;
   root.classList.remove("interior");msg="東京湾岸の街";save();updateStatus();}});
 toolsEl.appendChild(resetBtn);
 var labelsBtn=document.createElement("button");labelsBtn.type="button";
@@ -567,6 +567,70 @@ northBtn.addEventListener("click",function(){
  setMapRot(0,r.width/2,r.height/2);syncTools();
  msg=viewMode==="top"?"北が上":"北は右上";updateStatus();});
 toolsEl.appendChild(northBtn);
+/* v7.40 (Shoma 2026-12-17 07:16): Dampcity stage 1 -- the
+   static town in real 3D (Babylon, thin instances, photo
+   facades, sun + shadow, real sea plane, low-resolution
+   pixelated finish like Damphouse), in parallel with the
+   2D painter town. The button switches; 2D is not removed.
+   Godzilla / cars / people / street view are stage 2/3, so
+   while a kaiju event is running the 2D town draws it and
+   3D resumes afterwards. Any load failure falls back to 2D. */
+var city3dOn=true;
+try{city3dOn=localStorage.getItem("hvDampcity3D")!=="0";}catch(e){}
+var city3dLoading=false,city3dKeyBump=0,city3dGzMsg=false;
+var city3dBtn=document.createElement("button");city3dBtn.type="button";
+city3dBtn.className="sc-tool";
+city3dBtn.addEventListener("click",function(){
+ city3dOn=!city3dOn;
+ try{localStorage.setItem("hvDampcity3D",city3dOn?"1":"0");}catch(e){}
+ if(!city3dOn&&window.DampCity3D)DampCity3D.hide();
+ if(city3dOn&&window.DampCity3D&&DampCity3D.resetFailed)DampCity3D.resetFailed();
+ syncTools();
+ msg=city3dOn?"3Dの街（段階1：静的な街）":"2Dの街";
+ updateStatus();});
+toolsEl.appendChild(city3dBtn);
+function city3dEnsureScript(){
+ if(window.DampCity3D||city3dLoading)return;
+ city3dLoading=true;
+ var sc=document.createElement("script");
+ sc.src="city3d.js?v=740";
+ sc.onload=function(){city3dLoading=false;};
+ sc.onerror=function(){city3dLoading=false;city3dOn=false;
+  try{localStorage.setItem("hvDampcity3D","0");}catch(e){}
+  syncTools();msg="3Dの街を読み込めなかったので2Dの街のまま";
+  updateStatus();};
+ document.head.appendChild(sc);
+}
+function city3dFrame(dt){
+ if(typeof gz!=="undefined"&&gz.mode!=="absent"&&gz.mode!=="omen"){
+  if(window.DampCity3D)DampCity3D.hide();
+  if(!city3dGzMsg){city3dGzMsg=true;
+   msg="ゴジラはまだ2D側（3D化は段階2）。終わったら3Dの街に戻る";
+   updateStatus();}
+  return false;
+ }
+ city3dGzMsg=false;
+ city3dEnsureScript();
+ if(!window.DampCity3D)return false;
+ /* the world truth keeps moving under the static 3D town */
+ try{updateKaiju(dt);updateCars(dt);updateTrain(dt);
+  updateShips(dt);updatePeds(dt,canvas.clientWidth,canvas.clientHeight);
+ }catch(e){}
+ var key=denseVersion+"|"+city3dKeyBump+"|"+
+  (typeof gzHit!=="undefined"?Object.keys(gzHit).length:0);
+ try{
+  return DampCity3D.render(dt,{stage:stage,tiles:tiles,W:W,H:H,
+   env:cityEnv(),hit:(typeof gzHit!=="undefined"?gzHit:null),key:key});
+ }catch(e){
+  if(window.console)console.warn("city3d",e);
+  city3dOn=false;
+  try{localStorage.setItem("hvDampcity3D","0");}catch(e2){}
+  if(window.DampCity3D)DampCity3D.hide();
+  syncTools();msg="3Dの街で問題が出たので2Dの街に戻した";
+  updateStatus();
+  return false;
+ }
+}
 /* v6.25 (Shoma 2026-12-15 19:51): test buttons. Summon
    Godzilla on demand (with his music) and start the beam
    from the charge stage on demand, so the whole sequence
@@ -1216,6 +1280,12 @@ function syncTools(){
  labelsBtn.innerHTML='<span class="chip" style="background:#f2ead8"></span>地名<br>'+
   (labelsOn?"表示":"非表示");
  labelsBtn.classList.toggle("on",labelsOn);
+ if(typeof city3dBtn!=="undefined"){
+  city3dBtn.innerHTML='<span class="chip" style="background:#7a9a5a"></span>'+
+   (city3dOn?"3Dの街":"2Dの街");
+  city3dBtn.classList.toggle("on",city3dOn);
+  city3dBtn.setAttribute("aria-pressed",city3dOn?"true":"false");
+ }
  labelsBtn.setAttribute("aria-pressed",labelsOn?"true":"false");
  var _rd=Math.round((cam.rot||0)*180/Math.PI);
  northBtn.innerHTML='<span class="chip" style="background:#e05545"></span>北を上'+
@@ -20865,8 +20935,19 @@ function frameDraw(now){
  if(_sec!==frameDraw._sec){frameDraw._sec=_sec;
   if(!interior)updateStatus();}
  pendingLabels=[];
- if(interior){drawInterior(dt);}else{drawCity(dt);}
- ps1Post();drawLabels();
+ var _c3=false;
+ if(!interior&&!streetMode&&typeof city3dOn!=="undefined"&&city3dOn)
+  _c3=city3dFrame(dt);
+ if(_c3){
+  if(frameDraw._c3!==true){frameDraw._c3=true;
+   drawLabels._sig=null;
+   lctx.clearRect(0,0,viewW,viewH);}
+ }else{
+  frameDraw._c3=false;
+  if(window.DampCity3D)DampCity3D.hide();
+  if(interior){drawInterior(dt);}else{drawCity(dt);}
+  ps1Post();drawLabels();
+ }
 }
 function centerCam(){
  var r=stage.getBoundingClientRect();
@@ -20952,6 +21033,9 @@ function closeSimCity(){
  if(typeof gzTalk!=="undefined")gzTalk.q.length=0;
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="";
  cancelAnimationFrame(raf);cityLoopOn=false;gzStopAudio(true);save();
+ /* v7.40: release the 3D town's GL context on close so it
+    never sits next to Damphouse (iOS context limit) */
+ if(window.DampCity3D)DampCity3D.dispose();
  /* v6.93 leftover check: no alert hold/duck survives
     leaving the city; theme hold survives only while
     his theme is meant to resume on return. */
