@@ -110,9 +110,6 @@ function renderSettingsMain(){
       srow(SICON.db, 'データ', '', "openSettingsPanel('data')")+
     '</div>' : '')+
     '<div class="groupcard">'+
-      srow(SICON.info, 'フィードバック', '', "openSettingsPanel('feedback')")+
-    '</div>'+
-    '<div class="groupcard">'+
       srow(SICON.sound, 'クレジット', '', "openSettingsPanel('credits')")+
     '</div>';
 }
@@ -188,8 +185,11 @@ function bgmPanelHTML(){
     '<div id="bgmListWrap" style="max-height:calc(100dvh - 262px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));min-height:min(160px,40dvh);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box">'+bgmListHTML()+'</div>'+
     '</div>';
 }
-/* v7.07 (Shoma 2026-12-16 11:48): feedback box in Settings so
-   friends can send opinions. Entries append to
+/* v7.07 (Shoma 2026-12-16 11:48): feedback box so friends
+   can send opinions. v7.14 (14:22): moved out of Settings
+   to the bell panel, as the tab right of 更新予定; the
+   form itself (poster tabs, outbox, received list) is
+   unchanged and still lives here. Entries append to
    damplow-feedback.json through the relay (get -> append ->
    put, de-duped by id). Unsent entries stay in a local outbox
    and retry on panel open / after the relay is verified, so
@@ -456,10 +456,6 @@ function renderSettingsPanel(){
       '<div class="setrow"><button class="btn" onclick="connectDrive()">写真用に接続</button><button class="btn" onclick="disconnectDrive()">写真用を切断</button></div>'+
       '</div>' : ''));
     renderSyncStatus();
-  }
-  else if(settingsPanel==='feedback'){
-    p.innerHTML = panelShell('フィードバック', feedbackPanelHTML());
-    feedbackPanelInit();
   }
   else if(settingsPanel==='credits'){
     const cr=(t,u,note)=>'<div style="padding:10px 2px;border-bottom:1px solid var(--line);line-height:1.6"><a href="'+u+'" target="_blank" rel="noopener" style="color:var(--text);font-weight:700">'+t+'</a><div style="color:var(--muted);font-size:13px">'+note+'</div></div>';

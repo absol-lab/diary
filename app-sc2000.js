@@ -1157,11 +1157,9 @@
       window.openSimCity = wrapped;
       if (window.HVSimCity) HVSimCity.open = wrapped;
     }
-    var scClose = document.getElementById("scClose");
-    if (scClose && !scClose._vpStop) {
-      scClose._vpStop = true;
-      scClose.addEventListener("click", vpStopCity);
-    }
+    /* v7.14: the top-right x is gone; leaving via the pill
+       tabs closes the city, and the observer below stops the
+       permanent player on that path too. */
     /* the very first city open goes through the lazy
        loader's saved opener, bypassing the wrapper
        above -- watch the open class itself so the

@@ -417,10 +417,10 @@ function __damplowLoadCss(href){
 function __damplowLazy(name){
   if(__damplowLazyState[name]) return __damplowLazyState[name];
   let p;
-  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=713');
-  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=713').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
-  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=713'),__damplowLoadScript('app-charm.js?v=5528')]);
-  else if(name==='city') p=__damplowLoadScript('city.js?v=713').then(()=>{
+  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=714');
+  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=714').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
+  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=714'),__damplowLoadScript('app-charm.js?v=5528')]);
+  else if(name==='city') p=__damplowLoadScript('city.js?v=714').then(()=>{
     if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
       window.__damplowCityRealOpen=HVSimCity.open;
     const real=window.__damplowCityRealOpen;
@@ -838,6 +838,10 @@ function damplowLockClose(){
 }
 
 function showView(v){
+  /* v7.14 (Shoma 14:17): pill tabs show on the city screen;
+     tapping one leaves the city (no top-right x any more).
+     Locked tabs close it too, then the password gate opens. */
+  if(window.__damplowCityOpen && window.HVSimCity && HVSimCity.close) HVSimCity.close();
   if(DAMPLOW_LOCK_VIEWS[v] && !damplowPersonalVisible()){
     damplowApplyPersonalVisibility();
     if(!DAMPLOW_LOCK_VIEWS[currentView]) return;

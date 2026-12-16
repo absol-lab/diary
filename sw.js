@@ -1,4 +1,4 @@
-// Damplow service worker v7.13.
+// Damplow service worker v7.14.
 // Root fix for slow boots: the old worker changed cache name
 // every release, precached ~15MB of payloads with cache:'reload'
 // on install, then deleted the previous cache -- so every
@@ -10,13 +10,13 @@
 // never cached, so updates are never masked.
 var CACHE = 'damplow-assets-v1';
 var SHELL = [
-  'app.css?v=713','ui.css?v=713','charm.css?v=713',
-  'app-core.js?v=713','app-diary.js?v=713','app-settings.js?v=713',
-  'app-sync.js?v=713','app-memo.js?v=713','app-update.js?v=713',
-  'app-todo.js?v=713','app-home.js?v=713','app-money.js?v=713',
-  'app-init.js?v=713','hv-world.js?v=621','app-bgm.js?v=713',
-  'app-sc2000.js?v=713','app-assets.js?v=713','app-bgm-tracks.js?v=713',
-  'app-notifications.js?v=713','city.js?v=713','app-charm.js?v=5528'
+  'app.css?v=714','ui.css?v=714','charm.css?v=714',
+  'app-core.js?v=714','app-diary.js?v=714','app-settings.js?v=714',
+  'app-sync.js?v=714','app-memo.js?v=714','app-update.js?v=714',
+  'app-todo.js?v=714','app-home.js?v=714','app-money.js?v=714',
+  'app-init.js?v=714','hv-world.js?v=622','app-bgm.js?v=714',
+  'app-sc2000.js?v=714','app-assets.js?v=714','app-bgm-tracks.js?v=714',
+  'app-notifications.js?v=714','city.js?v=714','app-charm.js?v=5528'
 ];
 var PAYLOADS = [
   'hv-props-b64.js?v=562','hv-props2-b64.js?v=589',
@@ -40,6 +40,15 @@ self.addEventListener('activate', function (e) {
     // of deleting them, then drop the old caches.
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
+      /* v7.14 (Shoma 14:02): delete caches that are no
+         longer needed. Only the current asset cache and
+         the live clip/BGM caches survive; everything
+         else (old per-release caches included) goes. */
+      if (k !== CACHE && k !== 'damplow-clips-v1' &&
+          k !== 'damplow-bgm-v1' &&
+          k.indexOf('hv-assets-') !== 0) {
+        await caches.delete(k); continue;
+      }
       if (k === CACHE || k.indexOf('hv-assets-') !== 0) continue;
       try {
         var old = await caches.open(k);

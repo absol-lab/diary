@@ -1,10 +1,10 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). SimCity (取手駅東口). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 (function(){
   var st=document.createElement('style');
-  st.textContent="#simCity{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:120;display:none;flex-direction:column;overflow:hidden;box-sizing:border-box;background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-close{flex:none;width:30px;height:26px;font-size:16px;line-height:1;background:var(--win-face,#c0c0c0);color:#111;border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:flex-start;align-content:flex-start;height:80px;box-sizing:border-box;overflow:hidden;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-titlebar,#simCity #scMenuBar,#simCity .sc-status,#simCity .sc-msg{flex:none}\n#simCity .sc-main{flex:1 1 auto;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1 1 auto;position:relative;min-width:0;min-height:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:auto}\n#simCity #scLabels{z-index:2;pointer-events:none;image-rendering:auto}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.35;height:calc(74px + env(safe-area-inset-bottom,0px));box-sizing:border-box;overflow:hidden}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n#simCity .sc-rotbtn{position:absolute;top:8px;z-index:3;display:none;width:48px;height:40px;font-family:inherit;font-size:19px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-rotbtn:active{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080)}\n#simCity #scRotL{right:62px}#simCity #scRotR{right:8px}\n#simCity.interior .sc-rotbtn{display:block}\n@media (orientation:landscape) and (max-height:540px){\n#simCity .sc-titlebar{padding:2px calc(6px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:14px;line-height:1.15}\n#simCity .sc-close{width:28px;height:22px;font-size:14px}\n#simCity #scMenuBar{display:flex;align-items:stretch}\n#simCity .sc-menubar{flex:none;height:22px}\n#simCity .sc-infostrip{flex:1 1 auto;min-width:0;height:22px;border-bottom:1px solid #808080}\n#simCity .sc-status{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;height:auto;gap:2px 8px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25}\n#simCity .sc-tools{width:calc(54px + env(safe-area-inset-left,0px));padding:2px 2px 2px calc(2px + env(safe-area-inset-left,0px))}\n#simCity .sc-tool{min-height:38px;font-size:12px}\n#simCity .sc-msg{height:32px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n}\n";
+  st.textContent="#simCity{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:120;display:none;flex-direction:column;overflow:hidden;box-sizing:border-box;padding-bottom:calc(48px + env(safe-area-inset-bottom,0px));background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:flex-start;align-content:flex-start;height:80px;box-sizing:border-box;overflow:hidden;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-titlebar,#simCity #scMenuBar,#simCity .sc-status,#simCity .sc-msg{flex:none}\n#simCity .sc-main{flex:1 1 auto;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1 1 auto;position:relative;min-width:0;min-height:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:auto}\n#simCity #scLabels{z-index:2;pointer-events:none;image-rendering:auto}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px;font-size:15px;line-height:1.35;height:74px;box-sizing:border-box;overflow:hidden}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n#simCity .sc-rotbtn{position:absolute;top:8px;z-index:3;display:none;width:48px;height:40px;font-family:inherit;font-size:19px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-rotbtn:active{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080)}\n#simCity #scRotL{right:62px}#simCity #scRotR{right:8px}\n#simCity.interior .sc-rotbtn{display:block}\n@media (orientation:landscape) and (max-height:540px){\n#simCity{padding-bottom:calc(42px + env(safe-area-inset-bottom,0px))}\n#simCity .sc-titlebar{padding:2px calc(6px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:14px;line-height:1.15}\n#simCity #scMenuBar{display:flex;align-items:stretch}\n#simCity .sc-menubar{flex:none;height:22px}\n#simCity .sc-infostrip{flex:1 1 auto;min-width:0;height:22px;border-bottom:1px solid #808080}\n#simCity .sc-status{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;height:auto;gap:2px 8px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25}\n#simCity .sc-tools{width:calc(54px + env(safe-area-inset-left,0px));padding:2px 2px 2px calc(2px + env(safe-area-inset-left,0px))}\n#simCity .sc-tool{min-height:38px;font-size:12px}\n#simCity .sc-msg{height:32px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n}\n";
   document.head.appendChild(st);
   var wrap=document.createElement('div');
-  wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"SimCity 取手駅東口\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">東京湾岸 - SimCity v"+(typeof APP_VERSION!=='undefined'?APP_VERSION:'')+"</span><button type=\"button\" class=\"sc-close\" id=\"scClose\" aria-label=\"閉じる\">×</button></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。指1本のドラッグで回転、指2本で拡大と移動、建物をタップで中へ。中ではドラッグで部屋を回転\"></canvas>\n      <canvas id=\"scLabels\" aria-hidden=\"true\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotL\" aria-label=\"部屋を左へ回転\">↺</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotR\" aria-label=\"部屋を右へ回転\">↻</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
+  wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"SimCity 取手駅東口\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">東京湾岸 - SimCity v"+(typeof APP_VERSION!=='undefined'?APP_VERSION:'')+"</span></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。指1本のドラッグで回転、指2本で拡大と移動、建物をタップで中へ。中ではドラッグで部屋を回転\"></canvas>\n      <canvas id=\"scLabels\" aria-hidden=\"true\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotL\" aria-label=\"部屋を左へ回転\">↺</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotR\" aria-label=\"部屋を右へ回転\">↻</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
   document.body.appendChild(wrap.firstElementChild);
 })();
 (function(){
@@ -599,6 +599,7 @@ try{camFocusMode=localStorage.getItem("hvSimCityCamFocus")
 var camFocusBtn=document.createElement("button");
 camFocusBtn.type="button";camFocusBtn.className="sc-tool";
 camFocusBtn.addEventListener("click",function(){
+ if(typeof gzCamLocked==="function"&&gzCamLocked())return;
  camFocusAuto=false; /* manual choice: never auto-released */
  camFocusMode=camFocusMode==="godzilla"?"free":"godzilla";
  camFocusResetApproach(); /* creep in from here, never jump */
@@ -614,22 +615,73 @@ toolsEl.appendChild(camFocusBtn);
    the city returns to the ordinary town view, so
    no leftover viewpoint greets the next open. */
 var streetMode=false;
+var streetArm=false;
 var streetCam={az:null,azOff:0,pitchOff:0,
- dist:11.5,distT:11.5,cz:null};
+ dist:13.5,distT:13.5,cz:null,manual:false,
+ walkX:0,walkY:0,keys:{}};
 var streetBasis=null,streetActorBasis=null;
 var streetProjectFn=null,streetViewer=null;
 var streetProjOn=false,streetTWOn=false;
 var streetBtn=document.createElement("button");
 streetBtn.type="button";streetBtn.className="sc-tool";
-streetBtn.addEventListener("click",function(){
- streetMode=!streetMode;
- if(streetMode){streetCam.az=null;streetCam.azOff=0;
-  streetCam.pitchOff=0;streetCam.cz=null;
-  streetCam.px=null;streetCam.py=null;}
+/* v7.14 (Shoma 14:06): the low-angle button is its own
+   button, apart from the left tool column, and pressing
+   it arms placement: tap the map and the viewpoint
+   starts standing where you tapped. Pressing it again
+   while armed enters at the automatic viewpoint;
+   pressing it in street mode returns to the town. */
+streetBtn.style.cssText="position:absolute;right:10px;"+
+ "bottom:10px;z-index:4;width:68px;min-height:56px;"+
+ "font-size:15px";
+function streetEnter(px,py){
+ streetMode=true;streetArm=false;streetCam.heli=false;
+ streetCam.az=null;streetCam.azOff=0;
+ streetCam.pitchOff=0;streetCam.cz=null;
+ streetCam.walkX=0;streetCam.walkY=0;
+ if(px!=null){
+  streetCam.px=px;streetCam.py=py;
+  streetCam.manual=true;
+ }else{
+  streetCam.px=null;streetCam.py=null;
+  streetCam.manual=false;
+ }
  syncTools();
- msg=streetMode?"煽り視点（街の人の目線）":"通常視点";
+ msg="煽り視点（街の人の目線）。左下で歩ける";
+ updateStatus();
+}
+streetBtn.addEventListener("click",function(){
+ if(typeof gzCamLocked==="function"&&gzCamLocked())return;
+ if(streetMode){
+  streetMode=false;streetArm=false;streetCam.heli=false;
+  streetCam.walkX=0;streetCam.walkY=0;
+  syncTools();msg="通常視点";updateStatus();return;
+ }
+ if(streetArm){streetEnter(null,null);return;}
+ streetArm=true;syncTools();
+ msg="煽り視点：立つ場所をマップで押して";
  updateStatus();});
-toolsEl.appendChild(streetBtn);
+stage.appendChild(streetBtn);
+/* v7.14 (Shoma 14:11): a viewpoint from inside the
+   helicopter, too. Its own button above the street
+   button; the eye rides the JMSDF helicopter when it
+   is flying, and circles him at helicopter height
+   otherwise, cockpit frame and all. */
+var heliBtn=document.createElement("button");
+heliBtn.type="button";heliBtn.className="sc-tool";
+heliBtn.style.cssText="position:absolute;right:10px;"+
+ "bottom:76px;z-index:4;width:68px;min-height:56px;"+
+ "font-size:15px";
+heliBtn.addEventListener("click",function(){
+ if(typeof gzCamLocked==="function"&&gzCamLocked())return;
+ if(streetMode&&streetCam.heli){
+  streetMode=false;streetCam.heli=false;
+  syncTools();msg="通常視点";updateStatus();return;
+ }
+ streetMode=true;streetArm=false;streetCam.heli=true;
+ streetCam.az=null;streetCam.azOff=0;streetCam.pitchOff=0;
+ streetCam.cz=null;streetCam.walkX=0;streetCam.walkY=0;
+ syncTools();msg="ヘリの中からの視点";updateStatus();});
+stage.appendChild(heliBtn);
 /* v6.83 (Shoma 09:35): he is about to appear on his
    own anyway -- the Godzilla appearance test button
    is gone. The beam button stays.
@@ -689,8 +741,13 @@ function syncTools(){
  camFocusBtn.setAttribute("aria-pressed",
   camFocusMode==="godzilla"?"true":"false");
  streetBtn.innerHTML='<span class="chip" '+
-  'style="background:#b3543f"></span>煽り<br>視点';
- streetBtn.classList.toggle("on",streetMode);
+  'style="background:#b3543f"></span>'+
+  (streetArm?"場所を<br>押して":"煽り<br>視点");
+ streetBtn.classList.toggle("on",
+  (streetMode&&!streetCam.heli)||streetArm);
+ heliBtn.innerHTML='<span class="chip" '+
+  'style="background:#5a6e4a"></span>ヘリ<br>視点';
+ heliBtn.classList.toggle("on",streetMode&&streetCam.heli);
  streetBtn.setAttribute("aria-pressed",
   streetMode?"true":"false");
 }
@@ -726,7 +783,11 @@ function updateStatus(){
  if(updateStatus._h!==_html){updateStatus._h=_html;
   statusEl.innerHTML=_html;}
  if(updateStatus._m!==(msg||"")){updateStatus._m=msg||"";
-  msgEl.textContent=msg||"";}
+  msgEl.textContent=msg||"";
+  /* v7.14: a line that did not come from the ambient
+     conversation is a scripted beat -- talk waits */
+  if(typeof gzTalk!=="undefined"&&msg!==gzTalk.cur)
+   gzTalk.scriptAt=performance.now()/1000;}
 }
 function applyTool(x,y){
  var a=tile(x,y);if(!a)return;
@@ -1385,7 +1446,9 @@ function gzJSDFFire(u){
 }
 function gzJSDFUpdate(dt){
  var active=gz.landed&&gz.mode!=="absent"&&
-  gz.mode!=="omen"&&gz.mode!=="dead"&&gz.mode!=="leave";
+  gz.mode!=="omen"&&gz.mode!=="dead"&&gz.mode!=="leave"&&
+  !(typeof gzWada!=="undefined"&&gzWada.active&&
+    gzWada.phase!=="plan");
  if(!active){
   if(gzJSDF.length)gzJSDF.length=0;
   if(gzShells.length)gzShells.length=0;
@@ -1523,7 +1586,8 @@ var GZ_SOCIETY_LINES=[
  "市民のスマートフォンに、避難を促す通知が一斉に届いた"];
 function gzSocietyUpdate(dt){
  var active=gz.landed&&gz.mode!=="absent"&&
-  gz.mode!=="omen"&&gz.mode!=="dead"&&gz.mode!=="leave";
+  gz.mode!=="omen"&&gz.mode!=="dead"&&gz.mode!=="leave"&&
+  !(typeof gzWada!=="undefined"&&gzWada.active);
  if(!active){gzSociety.t=-1;gzSociety.stage=0;return;}
  if(gzSociety.t<0){gzSociety.t=0;gzSociety.stage=0;
   gzSociety.lineT=0;}
@@ -1598,6 +1662,9 @@ function gzDisasterUpdate(dt){
  }
  if(gz.mode==="absent")gz._beamPreloaded=false;
  gzJSDFUpdate(dt);gzSocietyUpdate(dt);
+ if(typeof gzTalkUpdate==="function")gzTalkUpdate(dt);
+ if(typeof gzFishUpdate==="function")gzFishUpdate(dt);
+ if(typeof gzWadaUpdate==="function")gzWadaUpdate(dt);
  var env=cityEnv();
  Object.keys(gzFires).forEach(function(key){
   var f=gzFires[key];f.t+=dt;
@@ -4265,10 +4332,13 @@ function shipSpawn(force){
   y=coastY(Math.floor(x))+6+rnd()*50;}
  ships.push({kind:kind,x:x,y:Math.min(H-3,y),dir:dir,
   speed:kind==="cargo"?0.55:kind==="ferry"?1.15:0.85,
-  seed:rnd()*100,state:"sail",sink:0,burn:0,turn:0});
+  seed:rnd()*100,state:"sail",sink:0,burn:0,turn:0,age:0});
 }
 function updateShips(dt){
- if(ships.length<11&&rnd()<dt*(ships.length<7?1.2:0.35))shipSpawn(ships.length<7);
+ var _sailN=0;
+ for(var _sn=0;_sn<ships.length;_sn++)
+  if(ships[_sn].state==="sail")_sailN++;
+ if(_sailN<11&&rnd()<dt*(_sailN<7?1.2:0.35))shipSpawn(_sailN<7);
  for(var i=ships.length-1;i>=0;i--){
   var sh=ships[i];
   if(sh.state==="sink"){
@@ -4278,6 +4348,28 @@ function updateShips(dt){
   }
   /* v6.78: held in Godzilla's jaws -- no sailing */
   if(sh.state==="bitten")continue;
+  /* v7.14: a real ship that was sailing the bay,
+     wrecked during the long omen. It drifts, lists
+     and smoulders where it was attacked; it is not
+     a prop placed for the omen, and it stays in
+     the same ships[] the traffic sails in. */
+  if(sh.state==="wreck"){
+   sh.wreckT=(sh.wreckT||0)+dt;
+   sh.burn=Math.max(0,(sh.burn||0)-dt*0.5);
+   sh.vx=(sh.vx||0)*Math.exp(-dt*0.05);
+   sh.vy=(sh.vy||0)*Math.exp(-dt*0.05)+dt*0.004;
+   sh.x+=sh.vx*dt;sh.y+=sh.vy*dt;
+   var _wcy=coastY(Math.max(0,Math.min(W-1,Math.floor(sh.x))));
+   if(sh.y<_wcy+2.4)sh.y=_wcy+2.4;
+   if(sh.y>H-2.5)sh.y=H-2.5;
+   if(sh.x<3)sh.x=3;if(sh.x>W-3)sh.x=W-3;
+   sh.ang=(sh.ang||0)+dt*0.004;
+   if(sh.wreckT>1800){sh.state="sink";sh.sink=0.05;}
+   continue;
+  }
+  /* ships already at sea when the city opened have
+     been sailing; only fresh spawns start at zero */
+  sh.age=(sh.age==null?90:sh.age)+dt;
   var vx=sh.dir*sh.speed,vy=Math.sin(performance.now()/9000+sh.seed)*0.08;
   if(typeof gz!=="undefined"&&gz.mode!=="absent"&&gz.mode!=="omen"){
    var gd=Math.hypot(gz.x-sh.x,gz.y-sh.y);
@@ -4346,6 +4438,49 @@ function drawShip(sh){
  var Wd=L*0.24;
  var rot=(sh.ang||0)*180/Math.PI;
  var baseZ=-2.5+bobZ;
+ if(sh.state==="wreck"){
+  /* broken in two, listing, oil spreading, smoke:
+     the same hull that was sailing, ruined */
+  var _wl=roll+(sh.list||0.4);
+  var _c=proj(sh.x,sh.y,baseZ+4);
+  var _oil=gzGlowSprite("18,22,30");
+  if(_oil){
+   ctx.save();ctx.globalAlpha=0.42;
+   ctx.translate(_c[0],_c[1]);ctx.scale(1,0.42);
+   ctx.drawImage(_oil,-TW()*1.5,-TW()*1.5,TW()*3,TW()*3);
+   ctx.restore();
+  }
+  ctx.save();
+  ctx.translate(_c[0],_c[1]);ctx.rotate(_wl);
+  ctx.translate(-_c[0],-_c[1]);
+  var _hx=Math.cos(sh.ang||0),_hy=Math.sin(sh.ang||0);
+  var _hull="#232a31";
+  boxRot(sh.x-_hx*L*0.26,sh.y-_hy*L*0.26,L*0.52,Wd,rot,
+   L*2.2,[shade(_hull,0.8),shade(_hull,0.95),
+   shade(_hull,1.05)],baseZ-3);
+  boxRot(sh.x+_hx*L*0.30,sh.y+_hy*L*0.30,L*0.44,Wd*0.92,
+   rot+14,L*1.7,[shade(_hull,0.7),shade(_hull,0.88),
+   shade(_hull,1.0)],baseZ-6);
+  if(sh.kind==="cargo"){
+   var _cols=["#6e3a2a","#2e526e","#465e3a","#77602e"];
+   for(var _ci=0;_ci<3;_ci++){
+    var _off=-L*0.38+_ci*L*0.17;
+    boxRot(sh.x+_hx*_off,sh.y+_hy*_off,L*0.15,Wd*0.8,
+     rot+(_ci===1?24:0),L*2.2+5+_ci*3,
+     [shade(_cols[_ci%4],0.8),shade(_cols[_ci%4],0.95),
+      shade(_cols[_ci%4],1.05)],baseZ-2);
+   }
+   boxRot(sh.x-_hx*L*0.42,sh.y-_hy*L*0.42,L*0.16,Wd*0.78,
+    rot+9,L*2.2+16,["#9aa2a8","#b4bcc0","#c8ced2"],baseZ-2);
+  }else{
+   boxRot(sh.x-_hx*L*0.08,sh.y-_hy*L*0.08,L*0.6,Wd*0.8,
+    rot+11,L*2.2+7,["#a8aeb2","#c2c8cc","#d4dadd"],baseZ-2);
+  }
+  ctx.restore();
+  if(sh.burn>0)
+   vehicleSmoke(sh.x,sh.y,baseZ+L*2.6+6,2.2,sh.burn,sh.seed);
+  return;
+ }
  /* wake: churned foam astern -- soft patches that
     spread and thin along the V, never dash strokes
     (v6.66, same water as the ripples) */
@@ -6808,14 +6943,17 @@ function gzStartBeam(){
  gz._beamStallSince=null;
  gz.charge=0;gz.breathSounded=false;gz.finRowSounded=0;
  gz.beamQueued=false;
- /* Restarting out of the post-gachan silence brings the
-    Suite back for the new charge. */
- if(gz.themeOn&&gzAudio.theme){
-  if(gzAudio.theme.paused)gzThemeStart(true);
-  else gzAudio.themeFade={to:0.55,t:0,keep:true};
- }
+ /* v7.14 (Shoma 14:08): pressing the beam button made
+    the music dip / seem to stop. No fade is started
+    here any more; a playing Suite is left exactly as
+    it is through the charge. */
+ if(gz.themeOn&&gzAudio.theme&&gzAudio.theme.paused)
+  gzThemeStart(true);
 }
 function gzActUpdate(dt){
+ if(typeof gzWada!=="undefined"&&gzWada.active&&
+    gzWada.phase!=="plan"&&gzWada.phase!=="final"){
+  gz.charge=0;gz.compress=0;return;}
  if(gz.mode!=="walk"){gz.charge=0;return;}
  var foe=gz.landed===false?null:kaijuFoe(gz);
  if(foe){
@@ -6933,7 +7071,9 @@ function gzActUpdate(dt){
      failed film hands the act back to the wall
      clock, and the sync loop then seeks the film
      back onto the phase. */
-  var _vt=(window.HVVideoPlayer&&HVVideoPlayer.eventTime)
+  var _vt=(window.HVVideoPlayer&&HVVideoPlayer.eventTime&&
+   !(typeof gzWada!=="undefined"&&gzWada.active&&
+     gzWada.phase==="final"))
    ?HVVideoPlayer.eventTime(
      "damplow-video-godzilla-beam.json"):null;
   gz._beamFilmAudible=!!(_vt&&!_vt.muted&&!_vt.paused);
@@ -6944,8 +7084,11 @@ function gzActUpdate(dt){
     gz.beamWall0=_nowW-gz.actPhase*1000;
     if(gz._beamFilmAudible&&!gz._beamThemeDucked){
      gz._beamThemeDucked=true;
+     /* v7.14: the film taking the music to zero at
+        once was the dip he heard. Ease only part-way
+        down, slowly, so the Suite never seems to stop */
      if(gzAudio.theme)
-      gzAudio.themeFade={to:0,t:0,keep:true};
+      gzAudio.themeFade={to:0.30,t:0,keep:true,rate:0.35};
     }
    }else if(_vt.t>0.05&&gz.actPhase<GZ_BEAM.fire&&
       (gz._beamStallSince==null||
@@ -8178,9 +8321,12 @@ function gzMouthScreen(exit){
  var yy=p[1]*GZ_SIZE+pz*(gz.roll||0);
  var _up=(streetProjOn&&streetActorBasis)
   ?streetActorBasis.upS:[0,-TW()*0.98];
- return [base[0]+(pf[0]-base[0])*px+(ps[0]-base[0])*yy
+ var _fwd=[pf[0]-base[0],pf[1]-base[1]];
+ var _side=[ps[0]-base[0],ps[1]-base[1]];
+ gzStreetSlim(_fwd,_side,_up);
+ return [base[0]+_fwd[0]*px+_side[0]*yy
            +_up[0]*(pz+bob*GZ_SIZE),
-         base[1]+(pf[1]-base[1])*px+(ps[1]-base[1])*yy
+         base[1]+_fwd[1]*px+_side[1]*yy
            +_up[1]*(pz+bob*GZ_SIZE)];
 }
 function gzDrawBeam(){
@@ -8536,7 +8682,8 @@ function gzUpdate(dt){
   var cur=gzAudio.theme._gzRouted&&gzAudio.themeGain?
    gzAudio.themeGain.gain.value:gzAudio.theme.volume;
   if(gzBeamSilence()&&f.to>0){f.to=0;f.keep=true;}
-  var nv=cur+(f.to-cur)*Math.min(1,dt*(f.to<0.05?3.2:1.4));
+  var nv=cur+(f.to-cur)*Math.min(1,
+   dt*(f.rate||(f.to<0.05?3.2:1.4)));
   gzSetVol(gzAudio.theme,gzAudio.themeGain,nv);
   if(Math.abs(nv-f.to)<0.02){
    if(f.to===0&&!f.keep){gzAudio.theme.pause();
@@ -8546,7 +8693,7 @@ function gzUpdate(dt){
  }
  if(gz.mode==="absent"){
   gz.nextIn-=dt;
-  if(gz.nextIn<=0)gzStartOmen(godzillaRoute());
+  if(gz.nextIn<=0)gzStartLongOmen(godzillaRoute());
   return;
  }
  if(gz.mode==="omen"){
@@ -8558,9 +8705,11 @@ function gzUpdate(dt){
  if(gz.anger<=0)gz.foe=null;
  gz.hurtAgo=(gz.hurtAgo==null?99:gz.hurtAgo)+dt;
  if(gz.hurtAgo>10&&gz.hp<gz.hpMax&&
-    (gz.mode==="walk"||gz.mode==="approach"))
+    (gz.mode==="walk"||gz.mode==="approach")&&
+    !(typeof gzWada!=="undefined"&&gzWada.active))
   gz.hp=Math.min(gz.hpMax,gz.hp+4*dt);
  var foe=(gz.mode==="walk"||gz.mode==="approach")?kaijuFoe(gz):null;
+ if(typeof gzWada!=="undefined"&&gzWada.active)foe=null;
  var target=foe?[foe.x,foe.y]:gzWay[Math.min(gz.wi,gzWay.length-1)];
  /* v6.68 (Shoma 07:29-07:30, film frame): in
     Godzilla-1.0 he chases the Shinsei-maru with face
@@ -8679,8 +8828,12 @@ function gzUpdate(dt){
    }
   }
  }
+ if(typeof gzWada!=="undefined"&&gzWada.active&&
+    gzWada.phase!=="plan")
+  target=gzWadaTarget();
  var dx=target[0]-gz.x,dy=target[1]-gz.y,d=Math.hypot(dx,dy);
- if(!foe&&d<0.2&&gz.shipBiteT==null){
+ if(!foe&&d<0.2&&gz.shipBiteT==null&&
+    !(typeof gzWada!=="undefined"&&gzWada.active)){
   gz.wi++;
   if(gz.wi>=gzWay.length){
    gz.mode="absent";gz.nextIn=150+rnd()*180;gz.foe=null;
@@ -8731,6 +8884,10 @@ function gzUpdate(dt){
  if(gz.landed===false&&(gz.swimAmt||0)>0.2)
   speed=Math.max(speed,0.85); /* v6.82: swimming advance must read */
  if(gz._shipChaseSpeed)speed=Math.max(speed,gz._shipChaseSpeed);
+ if(typeof gzWada!=="undefined"&&gzWada.active){
+  if(gzWada.phase==="lure")speed=0.62;
+  else if(gzWada.phase!=="plan")speed=0;
+ }
  if(foe&&d<=5.2)speed=0; /* in range: stand and fight */
  /* v5.97 (Shoma 14:51): during the 20s charge he kept
     turning toward his next waypoint, so by firing time
@@ -8866,7 +9023,8 @@ function gzUpdate(dt){
  gzSmash();
  if(gz.mode==="approach"){
   if(gz.x>1&&gz.x<W-1&&gz.y>1&&gz.y<H-1)gz.mode="walk";
- }else if(gz.mode==="walk"&&(gz.x<-3||gz.x>W+3||gz.y<-3||gz.y>H+3)){
+ }else if(gz.mode==="walk"&&(gz.x<-3||gz.x>W+3||gz.y<-3||gz.y>H+3)&&
+    !(typeof gzWada!=="undefined"&&gzWada.active)){
   gzTheme(false);gz.roarIn=-1;gz.roarPending=false;gz.mode="leave";
   gz.omenT=-1;gz.omenStep=0;gz.omenRoute=null;
   gz.act="none";gz.charge=0;gz.compress=0;gz.beamQueued=false;
@@ -8877,7 +9035,8 @@ function gzUpdate(dt){
      feet reach the shore, the Suite starts (roar
      still lands ~7s after the music actually plays,
      via gzThemeStart). */
-  if(gz.landed===false){
+  if(gz.landed===false&&
+     !(typeof gzWada!=="undefined"&&gzWada.active)){
    gzThemePrime(); /* ready before the shoreline */
    /* v6.75 (Shoma 08:32-08:33): the music starts as
       he rises; the emergency broadcast still waits
@@ -8894,7 +9053,12 @@ function gzUpdate(dt){
    var _lt=tile(Math.floor(gz.x),Math.floor(gz.y));
    if(_lt&&_lt.t!=="sea"){
     gz.landed=true;gz.landT=0;gz.reported=true;
-    msg="巨大生物が沿岸部に上陸した";updateStatus();
+    /* v7.14 (Shoma 14:01): no omniscient narrator log.
+       What reaches the screen is what people and the
+       news would actually say. */
+    msg="速報「巨大生物が沿岸部に上陸しました。直ちに避難してください」";
+    updateStatus();
+    if(typeof gzTalkPanic==="function")gzTalkPanic("land");
     /* the impact after the quiet swim: water thrown
        up, a wide ripple, the ground shakes */
     gzFire.push({kind:"splash",x:gz.x,y:gz.y,
@@ -9617,6 +9781,24 @@ function gzHeliDraw(){
 }
 /* ---------- 3D body: shaded boxes in map space ---------- */
 var kaijuFacePool=[]; /* v5.86: one reused face list */
+function gzStreetSlim(fwdS,sideS,upS){
+ /* v7.14 (Shoma 14:06 screenshot: "why is he fat?"):
+    in the low-angle view the horizontal basis came
+    from a full tile at his centre while the vertical
+    basis is foreshortened by looking up, and the eye
+    sits front-quarter, so width read at full scale
+    against a compressed height. Slim the side axis
+    and ease the forward axis so his proportions are
+    the town view's proportions, seen from the street. */
+ if(!(streetProjOn&&streetActorBasis))return;
+ var unit=Math.hypot(upS[0],upS[1])/0.98;
+ function scale(v,k){
+  var l=Math.hypot(v[0],v[1])||1;
+  var target=Math.min(l,unit)*k;
+  v[0]*=target/l;v[1]*=target/l;
+ }
+ scale(sideS,0.76);scale(fwdS,0.92);
+}
 function gzDrawBody(beamFn){
  var base=proj(gz.x,gz.y,elevAt(gz.x,gz.y));
  var hd=[gz.hx,gz.hy],sd=[-gz.hy,gz.hx];
@@ -9626,6 +9808,7 @@ function gzDrawBody(beamFn){
      sideS=[ps[0]-base[0],ps[1]-base[1]],
      upS=(streetProjOn&&streetActorBasis)
       ?streetActorBasis.upS:[0,-TW()*0.98];
+ gzStreetSlim(fwdS,sideS,upS);
  var pose0=gzHeadPose();
  var atkE=gzAtkEnv(); /* once per draw, not per vertex */
  var bob=(atkE.bob||0)
@@ -9748,7 +9931,11 @@ function gzDrawBody(beamFn){
      gzFire.push({kind:"ripple",x:gz.x,y:gz.y,
       z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,
       life:0,max:6,seed:rnd(),strength:0.6,scale:3.6});
-     msg="巨大生物が東京湾から上がってくる";updateStatus();
+     /* v7.14 (Shoma 14:01): the old line here --
+        a narrator announcing him rising from the
+        bay -- is gone. Nobody narrates reality;
+        the people watching say what they see. */
+     if(typeof gzTalkPanic==="function")gzTalkPanic("rise");
     }
    }
   }
@@ -9764,6 +9951,7 @@ function gzDrawBody(beamFn){
   }
  })();
  bob-=gz.sink||0;
+ bob-=(gz.filmSink||0); /* v7.14 Wadatsumi deep sink */
  /* v6.23: the gachan lands in the body -- a short dip
     as every fin slams back into the back at once. */
  if(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.hold&&
@@ -9800,6 +9988,7 @@ function gzDrawBody(beamFn){
   }
  }
  gzBobLast=bob;
+ gzStreetSlim(fwdS,sideS,upS);
  var viewer=viewerDir(); /* v6.11: turns with the map */
  /* v6.42 (Shoma 21:29): the front view was squashed,
     especially the upper body -- not his imagination.
@@ -11466,8 +11655,9 @@ function gzOmenStep(i){
      detected -- and only then the EEW goes out. */
   gz.shake=Math.max(gz.shake,[0.14,0.30,0.52,0.80][i]||0.80);
   gzPlayBuf(gzAudio.crashBuf,0.30*strength+0.08,0.40,0.22);
-  msg=i<2?"地鳴りがする。地面が揺れている…"
-         :"海が泡立っている。何かが上がってくる";
+  /* v7.14: what people would say, not a narrator */
+  msg=i<2?"市民「地面が揺れてる。地鳴りがする」"
+         :"見張り「海が泡立ってる。何だ、あれ」";
   updateStatus();
   return;
  }
@@ -11488,6 +11678,1015 @@ function gzOmenStep(i){
   car.fleeX=pt[0];car.fleeY=pt[1];
  });
 }
+/* ============================================================
+   v7.14 (Shoma 2026-12-16 13:55-14:08): the long omen, the
+   people's conversations, and the Wadatsumi operation.
+   - Omens first: deep-sea fish surfacing, and a ship that
+     was really sailing the bay found wrecked. Godzilla
+     surfaces about fifteen minutes after the omens begin
+     (fifteen seconds in the current test span, above).
+   - The wreck is never a prop spawned for the omen: an
+     existing sailing ship is attacked, preferably out of
+     sight, and discovered later.
+   - Discovery of the fish / the wreck pulls the camera
+     there, faster than the fearful Godzilla creep; the
+     creep itself locks screen operation until it arrives.
+   - Conversations follow the camera: pulled back over
+     the sea you hear sea people, close in town you hear
+     citizens. Every exchange is generated from fragments
+     and checked against a used-history, so the same
+     conversation never happens twice.
+   - After the rampage the Wadatsumi operation runs as in
+     the film: lure to sea, cables, freon sink to deep
+     water, pressure, balloons, rapid ascent, decompression,
+     the fleet helping, the weakened surface charge, the
+     Shinden into the mouth, collapse, parachute, and the
+     flesh on the seabed beginning to regenerate.
+   ============================================================ */
+/* TEST SPAN (Shoma 2026-12-16 14:18): the fifteen-minute
+   omen is compressed to fifteen seconds for now, fins
+   surfacing included. Every omen beat below is written in
+   the original seconds and read through GZ_OMEN_SCALE, so
+   restoring the real span is just GZ_OMEN_LONG=900 (the
+   final rumble keeps its own 6.1s either way). */
+var GZ_OMEN_LONG=15;
+var GZ_OMEN_FINAL_AT=GZ_OMEN_LONG-6.1; /* rumble + EEW, then fins */
+var GZ_OMEN_SCALE=GZ_OMEN_FINAL_AT/893.9;
+var gzFish=[];
+var gzOmen={beat:0,wreck:null,wreckFound:false,
+ fishFound:false,attackAt:75,checkT:0,attackedAt:-1};
+var gzEventFocus={x:0,y:0,t:0,dur:0,vx:0,vy:0};
+var gzTalk={q:[],next:7,scriptAt:-99,cur:"",checkT:0,
+ used:null,panicKind:""};
+var gzWada={active:false,phase:"",t:0,beat:0,vessels:[],
+ shinden:null,para:null,flesh:null,point:null,
+ hpFrom:0,hpTo:0,impactDone:false};
+function gzClamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function gzPick(arr){return arr[Math.floor(rnd()*arr.length)];}
+function gzNews(title){
+ if(typeof gzSocietyNews==="function")gzSocietyNews(title);
+}
+function gzSayNow(text){
+ gzTalk.cur=text;msg=text;updateStatus();
+}
+/* ---- discovery focus: faster than the Godzilla creep ---- */
+function gzFocusEvent(x,y,dur){
+ if(streetMode)return;
+ gzEventFocus.x=x;gzEventFocus.y=y;
+ gzEventFocus.t=0;gzEventFocus.dur=dur||8;
+ gzEventFocus.vx=0;gzEventFocus.vy=0;
+}
+function gzCamLocked(){
+ /* while the camera creeps fearfully toward him on an
+    appearance, screen operation is impossible -- a stray
+    drag must not silently release the focus unnoticed */
+ return camFocusAuto&&!camFocusArrived&&
+  ((gz.mode==="omen"&&!gz.omenLong)||
+   ((gz.mode==="approach"||gz.mode==="walk")&&!gz.landed));
+}
+/* ---- deep-sea fish ---- */
+function gzFishSpawn(n,nearShore){
+ for(var i=0;i<n&&gzFish.length<96;i++){
+  var x=26+rnd()*96;
+  var cy=coastY(Math.max(0,Math.min(W-1,Math.floor(x))));
+  var y=cy+(nearShore?2.5+rnd()*7:6+rnd()*34);
+  gzFish.push({x:x,y:Math.min(H-3,y),
+   vx:(rnd()-0.5)*0.05,vy:-(0.02+rnd()*0.05),
+   seed:rnd()*100,age:0,dead:rnd()<0.45,
+   size:0.75+rnd()*0.7,ang:rnd()*6.283});
+ }
+}
+function gzFishUpdate(dt){
+ if(!gzFish.length)return;
+ var fade=(gz.landed&&gz.mode!=="omen")||
+  gz.mode==="absent";
+ for(var i=gzFish.length-1;i>=0;i--){
+  var f=gzFish[i];f.age+=dt;
+  f.x+=f.vx*dt+Math.sin(f.age*0.4+f.seed)*0.008;
+  f.y+=f.vy*dt;
+  var cy=coastY(Math.max(0,Math.min(W-1,Math.floor(f.x))));
+  if(f.y<cy+1.6)f.y=cy+1.6;
+  if(fade&&f.age>20&&rnd()<dt*0.05){gzFish.splice(i,1);continue;}
+  if(f.age>2400)gzFish.splice(i,1);
+ }
+}
+function gzDrawFish(f){
+ var p=proj(f.x,f.y,-4.6);
+ var s=Math.max(2.2,TW()*0.15*f.size);
+ var bob=Math.sin(performance.now()/700+f.seed)*s*0.10;
+ ctx.save();
+ ctx.translate(p[0],p[1]+bob);
+ ctx.rotate(Math.sin(f.seed)*0.5);
+ /* pale belly up, swim bladder pushed out of the mouth:
+    the film's omen, readable even pulled back */
+ ctx.fillStyle=f.dead?"rgba(206,210,198,0.92)"
+  :"rgba(168,186,196,0.92)";
+ ctx.beginPath();ctx.ellipse(0,0,s,s*0.34,0,0,6.283);ctx.fill();
+ ctx.fillStyle="rgba(90,104,112,0.85)";
+ ctx.beginPath();
+ ctx.moveTo(-s*0.9,0);ctx.lineTo(-s*1.45,-s*0.34);
+ ctx.lineTo(-s*1.45,s*0.34);ctx.closePath();ctx.fill();
+ ctx.fillStyle="rgba(244,240,228,0.95)";
+ ctx.beginPath();ctx.arc(s*0.92,-s*0.10,s*0.30,0,6.283);ctx.fill();
+ ctx.fillStyle="rgba(30,34,38,0.9)";
+ ctx.beginPath();ctx.arc(s*0.55,-s*0.08,Math.max(0.8,s*0.09),0,6.283);ctx.fill();
+ ctx.restore();
+}
+/* ---- conversations: generated, never the same twice ---- */
+function gzTalkUsedLoad(){
+ if(gzTalk.used)return gzTalk.used;
+ gzTalk.used={list:[],set:{}};
+ try{
+  var raw=localStorage.getItem("damplow.talkUsed.v1");
+  if(raw){var a=JSON.parse(raw);
+   if(a&&a.length){gzTalk.used.list=a.slice(-600);
+    gzTalk.used.list.forEach(function(h){
+     gzTalk.used.set[h]=1;});}}
+ }catch(e){}
+ return gzTalk.used;
+}
+function gzTalkHash(str){
+ var h=2166136261;
+ for(var i=0;i<str.length;i++){
+  h^=str.charCodeAt(i);
+  h=(h*16777619)>>>0;
+ }
+ return h.toString(36);
+}
+function gzTalkRemember(key){
+ var u=gzTalkUsedLoad();
+ if(u.set[key])return false;
+ u.set[key]=1;u.list.push(key);
+ if(u.list.length>600){
+  var old=u.list.splice(0,u.list.length-600);
+  old.forEach(function(h){delete u.set[h];});
+ }
+ try{localStorage.setItem("damplow.talkUsed.v1",
+  JSON.stringify(u.list));}catch(e){}
+ return true;
+}
+function gzCamCentre(){
+ /* coarse inverse projection, a few times a second */
+ var w=canvas.clientWidth||360,h=canvas.clientHeight||640;
+ var best=[64,40],bd=1e18;
+ for(var y=0;y<H;y+=4)for(var x=0;x<W;x+=4){
+  var p=proj(x,y,0);
+  var d=(p[0]-w/2)*(p[0]-w/2)+(p[1]-h*0.46)*(p[1]-h*0.46);
+  if(d<bd){bd=d;best=[x,y];}
+ }
+ return best;
+}
+function gzTalkContext(){
+ if(streetMode)return "town";
+ var c=gzCamCentre();
+ var cy=coastY(Math.max(0,Math.min(W-1,Math.floor(c[0]))));
+ var sea=c[1]>cy+2,coast=c[1]>cy-7;
+ if(cam.zoom<0.75&&(sea||coast))return "sea";
+ if(cam.zoom>=0.75&&coast)return "sea";
+ return "town";
+}
+function gzTalkPhase(){
+ if(gzWada.active)return "wada-"+gzWada.phase;
+ if(gz.mode==="omen"&&gz.omenLong){
+  if(gz.omenT>GZ_OMEN_FINAL_AT*0.67)return "lateOmen";
+  if(gzOmen.wreckFound)return "wreck";
+  if(gzOmen.fishFound)return "fish";
+  return "calm";
+ }
+ if(gz.mode==="omen")return "rumble";
+ if((gz.mode==="approach"||gz.mode==="walk")&&!gz.landed){
+  if((gz.appearT||0)<14)return "fins";
+  if(gz.risen)return "rise";
+  return "object";
+ }
+ if(gz.mode==="walk"&&gz.landed)
+  return (gz.landT!=null&&gz.landT<25)?"panic":"rampage";
+ if(gz.mode==="dead"||gz.mode==="leave")return "after";
+ return "calm";
+}
+var GZ_TALK={
+ seaSpeakers:["漁師","船員","港の作業員","海保職員","釣り人",
+  "市場の人","船長","機関士","見張り","漁協の人"],
+ townSpeakers:["市民","店員","学生","老人","母親","駅員",
+  "通勤客","郵便配達員","警官","小学生"],
+ openers:["ねえ、","おい、","ちょっと、","あのさ、","なあ、",
+  "……","ほら、","見て、","聞いた？ ","おいおい、"],
+ closers:["","……","。","よ。","ね。","だよ。","って。","かも。"],
+ calmSea:["今日の湾は静かだ","潮の流れがいつもと違う気がする",
+  "船の出入りが多い日だ","水の色が少し濁ってる",
+  "鳥がやけに騒いでる","波の音が遠くまで響く",
+  "沖の船がゆっくり進んでる","風向きが変わってきた",
+  "港のクレーンが止まってる","魚の群れが浅いところにいる"],
+ calmTown:["駅前が混んでる","今日は風が強い","店のシャッターが半分閉まってる",
+  "電車が少し遅れてるみたい","海の方から潮の匂いがする",
+  "空の色が変だ","子供たちが海岸の方を見てる",
+  "パトカーが何台も通った","スマホの通知が止まらない",
+  "いつもより人が少ない気がする"],
+ fish:["深海魚が浮いてる。こんな浅いところに",
+  "魚の浮き袋が口から出てる。急に上がってきたんだ",
+  "死んだ魚が列になって流れてる","湾の真ん中で魚が浮上してる",
+  "こんな魚、図鑑でしか見たことない","海の底で何かあったのか",
+  "魚が逃げてきたみたいに浮いてる","数え切れないくらい浮いてる",
+  "水面が魚で白くなってる","漁に出るなって連絡が来た"],
+ wreck:["大破した船が見つかったらしい","船体が真ん中で折れてるって",
+  "あの船、昨日まで普通に航行してたのに","救助の船が向かってる",
+  "乗組員の安否がまだ分からない","油が広がってる。近づくなって",
+  "何にぶつかったらあんな壊れ方するんだ","無線が途絶えたままらしい",
+  "海保が海域を封鎖してる","漂流物が岸に流れ着いてる"],
+ lateOmen:["海が静かすぎる。鳥の声もしない",
+  "魚の浮上が止まった。逆に怖い","水中で低い音がするって本当か",
+  "沿岸に警戒が出てる","船は全部港に戻された",
+  "波の立ち方がおかしい","何かが近づいてる感じがする",
+  "観測装置が変な反応を拾ってるらしい","海岸に人が集まってる",
+  "今日は海に出るなって言われた"],
+ rumble:["地面が揺れてる","地鳴りがする","地震か？",
+  "窓が震えてる","海の方が騒がしい","速報が来た"],
+ fins:["なんだあれ？","海面に黒いものが並んでる",
+  "あれ、岩礁じゃないよね","白い波がまっすぐ伸びてる",
+  "あの突起、動いてないか","船より高いものが出てる",
+  "何かが泳いでる……いや、大きすぎる","双眼鏡を貸して"],
+ object:["巨大な物体が沿岸へ向かってるらしい",
+  "生体反応が出たってニュースで言ってる",
+  "ヘリが上空を旋回してる","沿岸から離れろって放送が入った",
+  "あの白い航跡、止まらない","信じられない大きさだ"],
+ rise:["立ち上がった……","あんな大きな生き物がいるなんて",
+  "海から上がってくる","逃げろ、こっちへ来る",
+  "建物より高い","足音で地面が揺れてる"],
+ panic:["逃げろ！","こっちへ来るな！","子供を連れて高台へ",
+  "車が動かない","あれがゴジラだって","建物が倒れてる",
+  "スマホが圏外だ","避難所はどこだ","振り返るな、走れ",
+  "地面が割れてる"],
+ rampage:["自衛隊の攻撃が効いてない","避難指示が広がってる",
+  "あの背鰭が光った","電車が止まったまま",
+  "火事が広がってる","ニュースは特番のまま",
+  "内陸へ向かう列が続いてる","あの咆哮で窓が割れた",
+  "沿岸部は封鎖されてる","誰か止める方法はないのか"],
+ after:["静かになった","海の方へ消えていった",
+  "被害の確認が始まってる","避難所に毛布が届いた",
+  "あれは本当にいたんだ","街の復旧には時間がかかる",
+  "海面に何も見えない","夢みたいな一日だった"],
+ wada:["海神作戦が始まるらしい","民間船が集まってる",
+  "フロンで沈める計画だって","気球の準備が進んでる",
+  "震電が上空を旋回してる","駆逐艦が配置についた",
+  "漁船団が沖へ向かってる","ワイヤーが張られてる",
+  "深海へ沈んでいく","泡が海面を覆ってる",
+  "引き上げが始まった","皮膚が剥がれてるらしい",
+  "弱ってる。今しかない","背鰭がまた光り始めた",
+  "震電が突っ込んだ","爆発した……頭が崩れてる",
+  "パラシュートが見えた","沈んでいく。終わったのか",
+  "海底で何かが動いてるらしい","作戦は成功したって"],
+ replies:["本当か","見たのか","信じられない","落ち着け",
+  "写真を撮れ","無線で確認しろ","距離を取ろう",
+  "ニュースでもやってる","誰か知ってるか","気のせいじゃない",
+  "前にもこんなことあったか","とにかく離れよう",
+  "家族に連絡しろ","記録しておけ","様子を見よう",
+  "専門家が来るらしい","子供には見せるな","手が震えてる"]
+};
+function gzTalkPool(phase,ctxKind){
+ if(phase.indexOf("wada-")===0)return GZ_TALK.wada;
+ if(phase==="calm")
+  return ctxKind==="sea"?GZ_TALK.calmSea:GZ_TALK.calmTown;
+ return GZ_TALK[phase]||GZ_TALK.calmTown;
+}
+function gzTalkGenerate(phase,ctxKind){
+ var speakers=ctxKind==="sea"?GZ_TALK.seaSpeakers
+  :GZ_TALK.townSpeakers;
+ var pool=gzTalkPool(phase,ctxKind);
+ var env=cityEnv();
+ var extra=[];
+ if(gzFish.length>3)
+  extra.push("浮いてる魚、もう"+gzFish.length+"匹は数えた");
+ if(gzOmen.wreckFound&&gzOmen.wreck)
+  extra.push((gzOmen.wreck.kind==="ferry"?"フェリー":"貨物船")+
+   "が大破したまま漂ってる");
+ if(env.rain>0.3)extra.push("雨で視界が悪い");
+ if(env.night>0.5)extra.push("暗くてよく見えない");
+ if(env.cloud>0.6)extra.push("雲が低く垂れてる");
+ for(var attempt=0;attempt<48;attempt++){
+  var a=gzPick(speakers),b=gzPick(speakers);
+  if(b===a)b=gzPick(speakers);
+  var obs=(extra.length&&rnd()<0.4)?gzPick(extra):gzPick(pool);
+  var lines=[];
+  lines.push(a+"「"+gzPick(GZ_TALK.openers)+obs+
+   gzPick(GZ_TALK.closers)+"」");
+  lines.push(b+"「"+gzPick(GZ_TALK.replies)+
+   (rnd()<0.55?"。"+gzPick(pool):"")+
+   gzPick(GZ_TALK.closers)+"」");
+  if(rnd()<0.45)
+   lines.push(a+"「"+gzPick(pool)+gzPick(GZ_TALK.closers)+"」");
+  var key=gzTalkHash(lines.join("|"));
+  if(gzTalkRemember(key))return lines;
+ }
+ return null; /* every try collided: stay silent rather
+                 than repeat a conversation */
+}
+function gzTalkQueue(lines,urgent){
+ if(!lines)return;
+ var now=performance.now()/1000;
+ lines.forEach(function(text,i){
+  gzTalk.q.push({text:text,at:now+(urgent?0.4:0)+i*2.9,
+   urgent:!!urgent});
+ });
+ if(gzTalk.q.length>9)gzTalk.q.splice(0,gzTalk.q.length-9);
+}
+function gzTalkPanic(kind){
+ if(gzTalk.panicKind===kind)return;
+ gzTalk.panicKind=kind;
+ var phase=kind==="land"?"panic":kind==="rise"?"rise":"fins";
+ gzTalkQueue(gzTalkGenerate(phase,gzTalkContext()),true);
+}
+function gzTalkUpdate(dt){
+ var now=performance.now()/1000;
+ /* crew/JMSDF dialogue owns the line while it runs */
+ var crewTalking=gz.landed===false&&(gz.swimAmt||0)>0.2&&
+  (gz.appearT||0)>=14&&(gz.appearT||0)<=66;
+ if(gzTalk.q.length){
+  var head=gzTalk.q[0];
+  var scriptWait=crewTalking||
+   (now-gzTalk.scriptAt<(head.urgent?1.2:4.5));
+  if(now>=head.at&&!scriptWait){
+   gzTalk.q.shift();
+   gzSayNow(head.text);
+  }
+  return;
+ }
+ gzTalk.next-=dt;
+ if(gzTalk.next>0||crewTalking)return;
+ if(now-gzTalk.scriptAt<5){gzTalk.next=2;return;}
+ var phase=gzTalkPhase(),ctxKind=gzTalkContext();
+ gzTalkQueue(gzTalkGenerate(phase,ctxKind),
+  phase==="panic"||phase==="rise"||phase==="fins");
+ gzTalk.next=(phase==="calm"?16+rnd()*14:
+  phase==="panic"||phase==="rampage"?9+rnd()*7:
+  11+rnd()*9);
+}
+/* ---- the long omen ---- */
+function gzOmenBeat(text,newsTitle){
+ if(text)gzSayNow(text);
+ if(newsTitle)gzNews(newsTitle);
+}
+function gzStartLongOmen(route){
+ gzEnsureCtx();gzLoadAudio();
+ if(window.HVVideoPlayer&&HVVideoPlayer.preloadClip){
+  HVVideoPlayer.preloadClip("damplow-video-godzilla-ship-chase.json");
+  HVVideoPlayer.preloadClip("damplow-video-godzilla-beam.json");
+ }
+ gz.omenT=0;gz.omenStep=0;gz.omenRoute=route||godzillaRoute();
+ gz.omenLong=true;gz.mode="omen";
+ gz.x=gz.omenRoute.x-gz.omenRoute.hx*6;
+ gz.y=gz.omenRoute.y-gz.omenRoute.hy*6;
+ gz.hx=gz.omenRoute.hx;gz.hy=gz.omenRoute.hy;
+ gz.foe=null;gz.anger=0;gz.act="none";gz.charge=0;
+ gz.compress=0;gz.roarT=-1;gz.filmSink=0;gz.filmAlpha=1;
+ gzOmen.beat=0;gzOmen.wreck=null;gzOmen.wreckFound=false;
+ gzOmen.fishFound=false;gzOmen.checkT=0;gzOmen.attackedAt=-1;
+ gzTalk.panicKind="";
+ /* town music keeps playing through the omens; it cuts
+    only at the final rumble */
+}
+function gzOmenAttackShip(){
+ /* a ship that really sailed out, attacked preferably
+    where nobody is looking. No ship is spawned for this. */
+ var w=canvas.clientWidth||360,h=canvas.clientHeight||640;
+ var best=null,bs=-1;
+ for(var i=0;i<ships.length;i++){
+  var sh=ships[i];
+  if(sh.state!=="sail")continue;
+  if((sh.age||0)<45*GZ_OMEN_SCALE)continue;
+  if(gzOffshore(sh.x,sh.y)<12)continue;
+  if(sh.x<6||sh.x>W-6)continue;
+  var kindScore=sh.kind==="cargo"?3:sh.kind==="ferry"?2:
+   (gz.omenT/GZ_OMEN_SCALE>420?1:0);
+  if(!kindScore)continue;
+  var p=proj(sh.x,sh.y,0);
+  var off=Math.max(0,-p[0],p[0]-w,-p[1],p[1]-h);
+  var centreD=Math.hypot(p[0]-w/2,p[1]-h/2);
+  var score=kindScore*1000+off*2+centreD+rnd()*80;
+  if(score>bs){bs=score;best=sh;}
+ }
+ if(!best)return false;
+ best.state="wreck";best.wreckT=0;best.burn=26+rnd()*14;
+ best.list=(rnd()<0.5?-1:1)*(0.30+rnd()*0.22);
+ best.vx=(best.vx||0)*0.12;best.vy=(best.vy||0)*0.12;
+ gzOmen.wreck=best;gzOmen.attackedAt=gz.omenT/GZ_OMEN_SCALE;
+ /* water thrown up where it happened -- if he happens
+    to be watching that ship, he sees it; if not, the
+    wreck is simply there when it is found */
+ gzFire.push({kind:"splash",x:best.x,y:best.y,z:-4,
+  vx:0,vy:0,vz:0,life:0,max:2.8,seed:rnd(),
+  strength:0.95,scale:1.1});
+ gzFire.push({kind:"ripple",x:best.x,y:best.y,z:-4,
+  vx:0,vy:0,vz:0,life:0,max:6,seed:rnd(),
+  strength:0.9,scale:3.4});
+ return true;
+}
+function gzOmenDiscoverWreck(){
+ var sh=gzOmen.wreck;
+ if(!sh||gzOmen.wreckFound)return;
+ gzOmen.wreckFound=true;
+ var name=sh.kind==="ferry"?"フェリー":"大型貨物船";
+ gzOmenBeat("速報「東京湾で"+name+"が大破しているのが発見されました。救助に向かっています」",
+  "速報・船舶大破");
+ gzFocusEvent(sh.x,sh.y,9);
+ gzTalkQueue(gzTalkGenerate("wreck","sea"),true);
+}
+function gzOmenLongUpdate(dt){
+ var t=gz.omenT/GZ_OMEN_SCALE; /* beats in original seconds */
+ var targetFish=Math.min(88,6+Math.floor(t/11));
+ if(gzFish.length<targetFish&&
+    rnd()<dt*0.8/Math.max(GZ_OMEN_SCALE,0.5))
+  gzFishSpawn(1+Math.floor(rnd()*3),t>420);
+ gzOmen.checkT-=dt;
+ if(gzOmen.checkT<=0){
+  gzOmen.checkT=Math.max(0.05,GZ_OMEN_SCALE);
+  if(!gzOmen.wreck&&t>=gzOmen.attackAt)
+   gzOmenAttackShip();
+  if(gzOmen.wreck&&!gzOmen.wreckFound){
+   var sh=gzOmen.wreck,found=false;
+   for(var i=0;i<ships.length;i++){
+    var o=ships[i];
+    if(o!==sh&&o.state==="sail"&&
+       Math.hypot(o.x-sh.x,o.y-sh.y)<13)found=true;
+   }
+   if(found||t-gzOmen.attackedAt>150||
+      gzOffshore(sh.x,sh.y)<10)
+    gzOmenDiscoverWreck();
+  }
+ }
+ var beats=[
+  [4,function(){
+   gzFishSpawn(7,false);
+   gzOmen.fishFound=true;
+   var f=gzFish[0];
+   gzOmenBeat("漁師「深海魚が浮いてる。こんなところに、なんで」",
+    "深海魚、浮上");
+   if(f)gzFocusEvent(f.x,f.y,8);
+  }],
+  [30,function(){
+   gzFishSpawn(8,false);
+   gzOmenBeat("速報「東京湾で深海魚の浮上が相次いでいます。原因は分かっていません」",
+    "深海魚、相次ぐ");
+  }],
+  [150,function(){
+   gzOmenBeat("漁協「今日は漁を中止してください。湾の様子がおかしい」",
+    "漁、中止");
+  }],
+  [240,function(){
+   if(gzOmen.wreck&&!gzOmen.wreckFound)
+    gzOmenBeat("海保「大型船と連絡が取れていません。捜索しています」",
+     "船舶、連絡途絶");
+   else
+    gzOmenBeat("速報「浮上した深海魚は増え続けています」",
+     "深海魚、増加");
+  }],
+  [360,function(){
+   gzOmenBeat("海保「東京湾の一部海域を封鎖します。船舶は近づかないでください」",
+    "海域、封鎖");
+  }],
+  [480,function(){
+   gzFishSpawn(16,true);
+   gzOmenBeat("速報「海岸近くでも深海魚が大量に浮いています」",
+    "海岸に深海魚");
+  }],
+  [600,function(){
+   gzOmenBeat("観測所「湾内で規則的な低周波を観測しています。正体は不明です」",
+    "低周波、観測");
+  }],
+  [720,function(){
+   gzOmenBeat("速報「沿岸部に警戒が出されました。海岸には近づかないでください」",
+    "沿岸、警戒");
+  }],
+  [810,function(){
+   gzOmenBeat("漁師「海が静かすぎる。鳥の声もしない」",
+    "湾、静まり返る");
+  }],
+  [870,function(){
+   gzOmenBeat("見張り「沖の水面が、盛り上がって見える……」",
+    "沖に異変");
+  }]
+ ];
+ while(gzOmen.beat<beats.length&&t>=beats[gzOmen.beat][0]){
+  beats[gzOmen.beat][1]();gzOmen.beat++;
+ }
+ if(gz.omenT>=GZ_OMEN_FINAL_AT){
+  var route=gz.omenRoute;
+  gz.omenLong=false;
+  gzStartOmen(route); /* rumble, EEW, fearful focus, fins */
+ }
+}
+/* ---- Wadatsumi operation ---- */
+function gzWadaTarget(){
+ if(gzWada.phase==="lure"&&gzWada.point)
+  return [gzWada.point[0],gzWada.point[1]];
+ return [gz.x,gz.y];
+}
+function gzWadaBeat(text,newsTitle){
+ if(text)gzSayNow(text);
+ if(newsTitle)gzNews(newsTitle);
+}
+function gzWadaSpawnVessels(){
+ var pt=gzWada.point;
+ for(var i=0;i<3;i++){
+  gzWada.vessels.push({kind:"destroyer",
+   x:pt[0]-34-i*7,y:H-4-i*3,ang:-Math.PI/2,
+   slot:i,seed:rnd()*100,leave:false});
+ }
+ for(var j=0;j<7;j++){
+  gzWada.vessels.push({kind:"fishing",
+   x:18+j*13,y:coastY(18+j*13)-2,ang:Math.PI/2,
+   slot:j,seed:rnd()*100,leave:false});
+ }
+}
+function gzWadaStart(){
+ var px=gzClamp(gz.x,36,104);
+ gzWada.active=true;gzWada.phase="plan";gzWada.t=0;
+ gzWada.beat=0;gzWada.vessels=[];gzWada.shinden=null;
+ gzWada.para=null;gzWada.impactDone=false;
+ gzWada.point=[px,coastY(Math.floor(px))+20];
+ gzWadaSpawnVessels();
+ gzWadaBeat("速報「民間主導の作戦、海神作戦が始まります」",
+  "海神作戦");
+}
+function gzWadaPhase(phase){
+ gzWada.phase=phase;gzWada.t=0;gzWada.beat=0;
+ gzWada.hpFrom=gz.hp;
+}
+function gzWadaCancel(){
+ gzWada.active=false;gzWada.phase="";
+ gzWada.vessels=[];gzWada.shinden=null;gzWada.para=null;
+ gz.filmSink=0;gz.filmAlpha=1;
+ if(gz.act==="beam"&&gzWada.impactDone)gz.act="none";
+}
+function gzWadaMouth(){
+ try{
+  var mp=gzHeadPoint([0.72,0,2.02],gzHeadPose());
+  var lp=gzLeanPoint(gzHeadPose().lean,mp[0],mp[2]);
+  return [gz.x+gz.hx*lp[0]*GZ_SIZE,
+          gz.y+gz.hy*lp[0]*GZ_SIZE,
+          elevAt(gz.x,gz.y)+lp[1]*GZ_SIZE];
+ }catch(e){
+  return [gz.x+gz.hx*3.2,gz.y+gz.hy*3.2,
+          elevAt(gz.x,gz.y)+210];
+ }
+}
+function gzWadaUpdate(dt){
+ /* flesh keeps pulsing after the operation ends */
+ if(gzWada.flesh){
+  gzWada.flesh.t+=dt;
+  if(gzWada.flesh.t>240)gzWada.flesh=null;
+ }
+ if(!gzWada.active){
+  if(gz.mode==="walk"&&gz.landed&&
+     gz.landT!=null&&gz.landT>=240&&gz.landT<900&&
+     gz.hp>0&&gz.act!=="beam"&&!kaijuFoe(gz))
+   gzWadaStart();
+  return;
+ }
+ if(gz.mode==="dead"||gz.mode==="leave"||kaijuFoe(gz)){
+  gzWadaCancel();return;
+ }
+ gzWada.t+=dt;
+ var t=gzWada.t,ph=gzWada.phase;
+ function beat(at,fn){
+  if(gzWada.beat<at&&t>=at){gzWada.beat=at;fn();}
+ }
+ /* vessels sail to their stations, never pop in */
+ gzWada.vessels.forEach(function(v){
+  var tx,ty;
+  if(v.leave){tx=v.x+(v.kind==="destroyer"?-30:0);
+   ty=v.kind==="destroyer"?H+6:coastY(Math.floor(
+    gzClamp(v.x,0,W-1)))-4;}
+  else if(ph==="plan"||ph==="lure"){
+   tx=gzWada.point[0]+Math.cos(v.slot*2.1)*
+    (v.kind==="destroyer"?15:19);
+   ty=gzWada.point[1]+Math.sin(v.slot*2.1)*
+    (v.kind==="destroyer"?10:13);
+  }else{
+   var a=v.slot*(v.kind==="destroyer"?2.1:0.9)+
+    performance.now()/24000;
+   var r=v.kind==="destroyer"?8.5:12;
+   tx=gz.x+Math.cos(a)*r;ty=gz.y+Math.sin(a)*r*0.72;
+  }
+  var dx=tx-v.x,dy=ty-v.y,d=Math.hypot(dx,dy);
+  if(d>0.05){
+   var sp=v.kind==="destroyer"?1.15:0.85;
+   var step=Math.min(d,sp*dt);
+   v.x+=dx/d*step;v.y+=dy/d*step;
+   v.ang=Math.atan2(dy,dx);
+  }
+ });
+ if(ph==="plan"){
+  beat(12,function(){gzWadaBeat(
+   "作戦本部「フロンタンクと気球の準備が整いました」",
+   "フロン、気球、準備");});
+  beat(24,function(){gzWadaBeat(
+   "速報「駆逐艦と漁船団が、作戦海域へ向かっています」",
+   "艦船、展開");});
+  beat(36,function(){
+   gzJSDF.length=0;gzShells.length=0;
+   gzWadaBeat("作戦本部「自衛隊は後方へ。震電、発進してください」",
+    "震電、発進");});
+  if(t>=45){
+   gzWadaPhase("lure");
+   gzWada.shinden={x:gz.x-26,y:gz.y-20,z:260,
+    ang:0,seed:rnd()*100};
+   gzWadaBeat("震電「こちら震電。奴を海へ誘導する」",
+    "誘導、開始");
+  }
+ }else if(ph==="lure"){
+  var sd=gzWada.shinden;
+  if(sd){
+   var ca=performance.now()/1600;
+   var tx2=gz.x+Math.cos(ca)*6.5,ty2=gz.y+Math.sin(ca)*6.5;
+   var ddx=tx2-sd.x,ddy=ty2-sd.y,dd=Math.hypot(ddx,ddy)||1;
+   var step2=Math.min(dd,7.5*dt);
+   sd.x+=ddx/dd*step2;sd.y+=ddy/dd*step2;
+   sd.z=250+Math.sin(performance.now()/500)*22;
+   sd.ang=Math.atan2(ddy,ddx);
+  }
+  if(gz.landed&&tile(Math.floor(gz.x),Math.floor(gz.y))&&
+     tile(Math.floor(gz.x),Math.floor(gz.y)).t==="sea"){
+   gz.landed=false;
+   gzWadaBeat("速報「巨大生物は海へ戻りました。作戦は次の段階へ」",
+    "海へ誘導");
+  }
+  var pd=Math.hypot(gz.x-gzWada.point[0],
+   gz.y-gzWada.point[1]);
+  if(pd<3.2){
+   gzWadaPhase("wrap");
+   gzWadaBeat("作戦本部「作戦ポイント到達。ワイヤーを巻き付けろ」",
+    "ワイヤー、開始");
+  }
+ }else if(ph==="wrap"){
+  beat(9,function(){gzWadaBeat(
+   "駆逐艦「ワイヤー、巻き付け完了」","ワイヤー、完了");});
+  beat(17,function(){gzWadaBeat(
+   "作戦本部「フロンタンク、接続。気球は待機」",
+   "フロン、接続");});
+  if(t>=25){
+   gzWadaPhase("sink");
+   gzWada.hpTo=Math.max(170,gz.hp*0.45);
+   gzWadaBeat("作戦本部「フロン放出。深海へ沈めろ」",
+    "フロン放出");
+  }
+ }else if(ph==="sink"){
+  var k=Math.min(1,t/32);
+  gz.filmSink=2.65*k*k;
+  gz.filmAlpha=1-0.78*k;
+  gz.hp=gzWada.hpFrom+(gzWada.hpTo-gzWada.hpFrom)*k;
+  if(rnd()<dt*7)
+   gzFire.push({kind:"ripple",x:gz.x+(rnd()-0.5)*5,
+    y:gz.y+(rnd()-0.5)*5,z:-4,vx:0,vy:0,vz:0,life:0,
+    max:4,seed:rnd(),strength:0.5,scale:2.2});
+  beat(14,function(){gzWadaBeat(
+   "観測員「水深が増しています。圧力で体が軋んでいます」",
+   "深海へ沈降");});
+  beat(27,function(){gzWadaBeat(
+   "観測員「まだ生きています。心音は、止まっていません」",
+   "生体反応、継続");});
+  if(t>=35){
+   gzWadaPhase("deep");
+   gzWadaBeat("作戦本部「深海到達。気球を膨らませろ」",
+    "深海到達");
+  }
+ }else if(ph==="deep"){
+  gz.filmSink=2.65;gz.filmAlpha=0.22;
+  beat(10,function(){gzWadaBeat(
+   "観測員「ソナーに反応。深海で、まだ動いています」",
+   "深海の反応");});
+  if(t>=24){
+   gzWadaPhase("ascent");
+   gzWada.hpTo=72;
+   gzWadaBeat("作戦本部「気球、膨張。急速に引き上げろ」",
+    "急速浮上");
+  }
+ }else if(ph==="ascent"){
+  var k2=Math.min(1,t/38);
+  gz.filmSink=2.65*(1-k2)+0.85*k2;
+  gz.filmAlpha=0.22+0.78*k2;
+  gz.hp=gzWada.hpFrom+(gzWada.hpTo-gzWada.hpFrom)*k2;
+  if(rnd()<dt*5)
+   gzSpawnDebris(gz.x+(rnd()-0.5)*4,gz.y+(rnd()-0.5)*4,
+    3,1.2,0.4);
+  beat(13,function(){gzWadaBeat(
+   "観測員「減圧で皮膚が剥がれています。弱っています」",
+   "減圧、損傷");});
+  beat(25,function(){gzWadaBeat(
+   "漁船団「気球が破れた。俺たちが引く、ロープを渡せ」",
+   "漁船団、加勢");});
+  if(t>=40){
+   gzWadaPhase("surface");
+   gz.landed=true;gz.filmSink=0;gz.filmAlpha=1;
+   gz.hp=56;
+   gzWadaBeat("速報「巨大生物が浮上しました。かなり弱っています」",
+    "浮上");
+   gzTalkQueue(gzTalkGenerate("wada-surface",
+    gzTalkContext()),true);
+  }
+ }else if(ph==="surface"){
+  gz.roll=Math.sin(performance.now()/900)*0.05;
+  beat(8,function(){gzWadaBeat(
+   "観測員「背鰭が、また光り始めました」","背鰭、発光");});
+  if(t>=15){
+   gzWadaPhase("final");
+   /* scripted charge, no beam film: the film would show
+      the shot firing, and the Shinden must interrupt it
+      inside the mouth */
+   if(window.HVVideoPlayer&&HVVideoPlayer.closeClip)
+    HVVideoPlayer.closeClip("damplow-video-godzilla-beam.json");
+   var dv=gzWada.vessels[0];
+   gz.beamTx=dv?dv.x:gz.x+gz.hx*20;
+   gz.beamTy=dv?dv.y:gz.y+gz.hy*20;
+   gz.beamAim=0;gz.act="beam";gz.actPhase=0;
+   gz.actDur=GZ_BEAM.dur;gz.beamVideoOn=true;
+   gz.beamVideoWait=0;gz.beamWall0=performance.now();
+   gz.beamSounded=false;gz.snapped=false;
+   gz.breathSounded=false;gz.finRowSounded=0;
+   gz.charge=0;gz.compress=0;gz.beamQueued=false;
+   gz._beamFilmAudible=false;
+   gzWadaBeat("作戦本部「放射熱線の充電だ。震電、最後の仕事だ」",
+    "最終局面");
+  }
+ }else if(ph==="final"){
+  var sd2=gzWada.shinden,mouth=gzWadaMouth();
+  if(sd2){
+   if(gz.actPhase<17.5){
+    var ca2=performance.now()/1300;
+    var tx3=gz.x+Math.cos(ca2)*8,ty3=gz.y+Math.sin(ca2)*8;
+    var dx3=tx3-sd2.x,dy3=ty3-sd2.y,d3=Math.hypot(dx3,dy3)||1;
+    var st3=Math.min(d3,8*dt);
+    sd2.x+=dx3/d3*st3;sd2.y+=dy3/d3*st3;
+    sd2.z=290+Math.sin(performance.now()/420)*18;
+    sd2.ang=Math.atan2(dy3,dx3);
+   }else{
+    var kk=gzClamp((gz.actPhase-17.5)/4.05,0,1);
+    sd2.x+=(mouth[0]-sd2.x)*Math.min(1,dt*(1.2+kk*5));
+    sd2.y+=(mouth[1]-sd2.y)*Math.min(1,dt*(1.2+kk*5));
+    sd2.z+=(mouth[2]-sd2.z)*Math.min(1,dt*(1.2+kk*5));
+    sd2.ang=Math.atan2(mouth[1]-sd2.y,mouth[0]-sd2.x);
+   }
+  }
+  if(gz.actPhase>=21.55&&!gzWada.impactDone){
+   gzWada.impactDone=true;
+   gz.act="none";gz.charge=0;gz.compress=0;gz.hp=0;
+   gz.shake=Math.min(2.8,gz.shake+1.2);
+   gzFire.push({kind:"ball",x:mouth[0],y:mouth[1],
+    z:mouth[2],vx:0,vy:0,vz:0,life:0,max:2.6,
+    seed:rnd(),strength:1});
+   gzFire.push({kind:"flash",x:mouth[0],y:mouth[1],
+    z:mouth[2],vx:0,vy:0,vz:0,life:0,max:0.8,
+    seed:rnd(),strength:0.8});
+   for(var fi=0;fi<22;fi++)
+    gzFire.push({kind:"flame",x:mouth[0],y:mouth[1],
+     z:mouth[2],vx:(rnd()-0.5)*3,vy:(rnd()-0.5)*3,
+     vz:20+rnd()*45,life:0,max:1+rnd(),seed:rnd()});
+   if(gzAudio.explosionBuf)
+    gzPlayBuf(gzAudio.explosionBuf,0.95,0.9);
+   else if(gzAudio.crashBuf)
+    gzPlayBuf(gzAudio.crashBuf,1.0,0.6);
+   gzWada.shinden=null;
+   gzWada.para={x:mouth[0]+1.5,y:mouth[1]-1,
+    z:mouth[2]+70,t:0};
+   gzWadaPhase("collapse");
+   gzWadaBeat("速報「震電が口の中へ突入、爆発しました」",
+    "震電、突入");
+  }
+ }else if(ph==="collapse"){
+  var k3=Math.min(1,t/26);
+  gz.filmSink=2.9*k3*k3;
+  gz.filmAlpha=1-0.96*k3;
+  gz.roll=0.35*k3;
+  if(gzWada.para){
+   gzWada.para.t+=dt;
+   gzWada.para.z=Math.max(2,gzWada.para.z-dt*13);
+   gzWada.para.x+=dt*0.22;
+   gzWada.para.y+=dt*0.10;
+  }
+  beat(7,function(){gzWadaBeat(
+   "観測員「頭部が崩れています。体が沈んでいきます」",
+   "崩壊");});
+  beat(14,function(){
+   gzWadaBeat("速報「パラシュートが確認されました。操縦士は脱出した模様です」",
+    "パラシュート確認");
+   gzWada.flesh={x:gz.x+2.5,y:gz.y+3.5,t:0};
+  });
+  beat(22,function(){
+   gzTheme(false);gzBgmStop(false);
+   gzWadaBeat("速報「海神作戦は成功しました。巨大生物は海へ沈みました」",
+    "作戦成功");
+   gzWada.vessels.forEach(function(v){v.leave=true;});
+  });
+  if(t>=30){
+   gzWadaPhase("aftermath");
+  }
+ }else if(ph==="aftermath"){
+  beat(12,function(){gzWadaBeat(
+   "観測員「海底の肉片に、微かな脈動があります」",
+   "海底の反応");});
+  beat(26,function(){gzWadaBeat(
+   "速報「沿岸部の警戒は続いています。海岸には近づかないでください」",
+   "警戒、継続");});
+  if(t>=42){
+   gzWada.active=false;gzWada.phase="";
+   gzWada.vessels=[];gzWada.para=null;
+   gz.mode="absent";gz.nextIn=240+rnd()*240;
+   gz.landed=true;gz.landT=999;gz.act="none";
+   gz.charge=0;gz.compress=0;gz.roll=0;
+   gz.filmSink=0;gz.filmAlpha=1;gz.foe=null;
+   gzJSDF.length=0;gzShells.length=0;
+   gzSociety.t=-1;gzSociety.stage=0;
+   gzStopAudio();
+   gzTalk.panicKind="";
+  }
+ }
+}
+/* ---- operation drawing (depth-list items) ---- */
+function gzDrawWadaVessel(v){
+ var isD=v.kind==="destroyer";
+ var L=isD?3.4:1.15,Wd=L*0.20;
+ var rot=(v.ang||0)*180/Math.PI;
+ var bobZ=Math.sin(performance.now()/800+v.seed)*1.2;
+ var baseZ=-2.5+bobZ;
+ var hull=isD?"#4a545e":"#e4e0d4";
+ boxRot(v.x,v.y,L,Wd,rot,L*2.0,
+  [shade(hull,0.78),shade(hull,0.94),shade(hull,1.06)],baseZ);
+ var hx=Math.cos(v.ang||0),hy=Math.sin(v.ang||0);
+ if(isD){
+  boxRot(v.x-hx*L*0.05,v.y-hy*L*0.05,L*0.34,Wd*0.8,rot,
+   L*2.0+16,["#5a646e","#6c767f","#7e8891"],baseZ);
+  boxRot(v.x+hx*L*0.34,v.y+hy*L*0.34,L*0.16,Wd*0.7,rot,
+   L*2.0+7,["#3e464f","#4c565f","#5c666f"],baseZ);
+  var m1=proj(v.x-hx*L*0.18,v.y-hy*L*0.18,baseZ+L*2.0+16);
+  var m2=proj(v.x-hx*L*0.18,v.y-hy*L*0.18,baseZ+L*2.0+44);
+  ctx.strokeStyle="#39424b";ctx.lineWidth=Math.max(1,TW()*0.03);
+  ctx.beginPath();ctx.moveTo(m1[0],m1[1]);
+  ctx.lineTo(m2[0],m2[1]);ctx.stroke();
+ }else{
+  boxRot(v.x-hx*L*0.12,v.y-hy*L*0.12,L*0.36,Wd*0.78,rot,
+   L*2.0+9,["#c9c2ae","#e8e2d0","#f6f0de"],baseZ);
+  var m3=proj(v.x+hx*L*0.2,v.y+hy*L*0.2,baseZ+L*2.0);
+  var m4=proj(v.x+hx*L*0.2,v.y+hy*L*0.2,baseZ+L*2.0+24);
+  ctx.strokeStyle="#5a4630";ctx.lineWidth=Math.max(1,TW()*0.025);
+  ctx.beginPath();ctx.moveTo(m3[0],m3[1]);
+  ctx.lineTo(m4[0],m4[1]);ctx.stroke();
+ }
+ /* cables to him once wrapping has begun */
+ if(gzWada.active&&(gzWada.phase==="wrap"||
+    gzWada.phase==="sink"||gzWada.phase==="deep"||
+    gzWada.phase==="ascent")){
+  var a=proj(v.x,v.y,baseZ+12);
+  var b=proj(gz.x,gz.y,elevAt(gz.x,gz.y)+
+   (gzWada.phase==="ascent"?70:34));
+  ctx.strokeStyle="rgba(30,32,36,0.75)";
+  ctx.lineWidth=Math.max(1,TW()*0.022);
+  ctx.beginPath();ctx.moveTo(a[0],a[1]);
+  ctx.quadraticCurveTo((a[0]+b[0])/2,
+   Math.max(a[1],b[1])+TW()*0.12,b[0],b[1]);ctx.stroke();
+ }
+}
+function gzDrawBalloon(b){
+ var p=proj(b.x,b.y,b.z);
+ var s=Math.max(3,TW()*0.34*b.inflate);
+ var torn=b.torn;
+ ctx.save();
+ ctx.globalAlpha=torn?0.55:0.92;
+ ctx.fillStyle=torn?"#8a4a3a":"#c8552e";
+ ctx.beginPath();
+ ctx.ellipse(p[0],p[1],s,s*(torn?0.45:0.82),
+  torn?0.6:0,0,6.283);ctx.fill();
+ ctx.fillStyle="rgba(255,220,190,0.35)";
+ ctx.beginPath();
+ ctx.ellipse(p[0]-s*0.3,p[1]-s*0.3,s*0.42,s*0.3,-0.5,0,6.283);
+ ctx.fill();
+ var anchor=proj(gz.x,gz.y,elevAt(gz.x,gz.y)+60);
+ ctx.strokeStyle="rgba(40,36,30,0.8)";
+ ctx.lineWidth=Math.max(1,TW()*0.02);
+ ctx.beginPath();ctx.moveTo(p[0],p[1]+s*0.8);
+ ctx.lineTo(anchor[0],anchor[1]);ctx.stroke();
+ ctx.restore();
+}
+function gzWadaBalloons(){
+ if(!gzWada.active)return [];
+ if(gzWada.phase!=="deep"&&gzWada.phase!=="ascent"&&
+    gzWada.phase!=="surface")return [];
+ var inflate=gzWada.phase==="deep"
+  ?Math.min(1,gzWada.t/18)
+  :gzWada.phase==="ascent"?1:0.7;
+ var out=[];
+ for(var i=0;i<8;i++){
+  var a=i/8*6.283+0.4;
+  var torn=gzWada.phase==="ascent"&&gzWada.t>25&&i%3===0;
+  out.push({x:gz.x+Math.cos(a)*3.4,
+   y:gz.y+Math.sin(a)*3.4,
+   z:elevAt(gz.x,gz.y)+120+Math.sin(a*3)*14-
+    (torn?46:0),
+   inflate:inflate*(torn?0.55:1),torn:torn});
+ }
+ return out;
+}
+function gzDrawShinden(sd){
+ var p=proj(sd.x,sd.y,sd.z);
+ var s=Math.max(4,TW()*0.30);
+ ctx.save();ctx.translate(p[0],p[1]);
+ ctx.rotate(Math.sin(performance.now()/300)*0.12);
+ ctx.fillStyle="#3d4a3a";
+ ctx.beginPath();
+ ctx.moveTo(s*1.5,0);ctx.lineTo(-s*0.4,-s*0.28);
+ ctx.lineTo(-s*1.1,-s*1.25);ctx.lineTo(-s*1.35,-s*0.2);
+ ctx.lineTo(-s*1.35,s*0.2);ctx.lineTo(-s*1.1,s*1.25);
+ ctx.lineTo(-s*0.4,s*0.28);ctx.closePath();ctx.fill();
+ ctx.fillStyle="#2c362c";
+ ctx.beginPath();ctx.ellipse(s*0.35,0,s*0.55,s*0.22,0,0,6.283);
+ ctx.fill();
+ ctx.strokeStyle="rgba(220,228,220,0.8)";
+ ctx.lineWidth=Math.max(1,s*0.08);
+ ctx.beginPath();ctx.moveTo(-s*1.5,0);ctx.lineTo(-s*2.3,0);
+ ctx.stroke();
+ ctx.restore();
+}
+function gzDrawPara(pa){
+ var p=proj(pa.x,pa.y,pa.z);
+ var s=Math.max(4,TW()*0.30);
+ ctx.save();ctx.translate(p[0],p[1]);
+ ctx.fillStyle="#e8e2d2";
+ ctx.beginPath();ctx.arc(0,0,s,Math.PI,0);ctx.closePath();
+ ctx.fill();
+ ctx.strokeStyle="rgba(60,56,48,0.85)";
+ ctx.lineWidth=Math.max(1,s*0.06);
+ ctx.beginPath();
+ ctx.moveTo(-s,0);ctx.lineTo(0,s*1.15);
+ ctx.moveTo(s,0);ctx.lineTo(0,s*1.15);
+ ctx.moveTo(0,0);ctx.lineTo(0,s*1.15);ctx.stroke();
+ ctx.fillStyle="#2e3440";
+ ctx.beginPath();ctx.arc(0,s*1.32,s*0.20,0,6.283);ctx.fill();
+ ctx.fillRect(-s*0.13,s*1.45,s*0.26,s*0.55);
+ ctx.restore();
+}
+function gzDrawFlesh(fl){
+ var p=proj(fl.x,fl.y,-4.4);
+ var pulse=0.85+0.30*Math.sin(fl.t*2.1)+
+  Math.min(0.8,fl.t*0.006);
+ var s=Math.max(3,TW()*0.42*pulse);
+ ctx.save();ctx.translate(p[0],p[1]);ctx.scale(1,0.42);
+ ctx.fillStyle="rgba(96,34,30,0.92)";
+ ctx.beginPath();ctx.ellipse(0,0,s,s*0.72,0.4,0,6.283);ctx.fill();
+ ctx.fillStyle="rgba(140,52,44,0.9)";
+ ctx.beginPath();ctx.ellipse(-s*0.3,-s*0.2,s*0.55,s*0.4,-0.3,0,6.283);
+ ctx.fill();
+ ctx.fillStyle="rgba(178,84,66,0.85)";
+ ctx.beginPath();ctx.ellipse(s*0.25,s*0.1,s*0.34,s*0.26,0.2,0,6.283);
+ ctx.fill();
+ ctx.restore();
+}
+/* ---- cache / log cleanup (v7.14, Shoma 14:02) ----
+   Delete what is no longer needed: old-version material
+   caches, unknown clip caches, diagnostic/log keys and
+   pre-Tokyo-Bay town saves. Current material caches,
+   settings, sync, diary/todo/memo data, feedback outbox
+   and other apps' keys on this origin are never touched:
+   deleting those would make the app heavier, not lighter. */
+function gzCacheCleanup(){
+ try{
+  var keep={
+   "damplow.gzBroadcastB64v4":1,"damplow.gzEewB64v4":1,
+   "damplow.gzTsunamiB64v3":1,"damplow.gzSwimB64v2":1};
+  var keepClips={
+   "damplow-video-blue-velvet-opening.json":1,
+   "damplow-video-forrest-gump-running.json":1,
+   "damplow-video-godzilla-beam.json":1,
+   "damplow-video-godzilla-ship-chase.json":1,
+   "damplow-video-shining-car.json":1};
+  var dead=[];
+  for(var i=0;i<localStorage.length;i++){
+   var k=localStorage.key(i);if(!k)continue;
+   if(/^damplow\.gz[A-Za-z]+B64v[0-9]+$/.test(k)&&!keep[k])
+    dead.push(k);
+   else if(k.indexOf("damplow.vpB64.")===0&&
+    !keepClips[k.slice(14)])dead.push(k);
+   else if(/^hvSimCityToride[0-9]+$/.test(k))dead.push(k);
+   else if(/^(damplow|hvSimCity)[A-Za-z0-9_.]*(\.log|Diag|diag)$/
+    .test(k))dead.push(k);
+  }
+  dead.forEach(function(k){
+   try{localStorage.removeItem(k);}catch(e){}});
+ }catch(e){}
+ if(window.caches&&caches.keys){
+  caches.keys().then(function(keys){
+   keys.forEach(function(k){
+    if(k!=="damplow-assets-v1"&&
+       k!=="damplow-clips-v1"&&k!=="damplow-bgm-v1")
+     caches.delete(k);
+   });
+  }).catch(function(){});
+ }
+ /* in-memory leftovers are capped, not allowed to grow */
+ if(gzFire.length>340)gzFire.splice(0,gzFire.length-340);
+ if(gzDust.length>220)gzDust.splice(0,gzDust.length-220);
+ if(gzDebris.length>260)gzDebris.splice(0,gzDebris.length-260);
+ if(gzShells.length>60)gzShells.splice(0,gzShells.length-60);
+ if(gzTalk.q.length>9)gzTalk.q.splice(0,gzTalk.q.length-9);
+}
+
 function gzStartOmen(route){
  gzEnsureCtx();gzLoadAudio();
  /* v6.74: fetch both film clips during the omen so
@@ -11498,6 +12697,7 @@ function gzStartOmen(route){
   HVVideoPlayer.preloadClip("damplow-video-godzilla-beam.json");
  }
  gz.omenT=0;gz.omenStep=0;gz.omenRoute=route||null;
+ gz.omenLong=false;
  gzBgmStop(true); /* the town music cuts; then the steps */
  if(route){
   /* v6.92 (Shoma 10:17): at the appearance the focus
@@ -11542,6 +12742,7 @@ function gzStartOmen(route){
 function gzOmenUpdate(dt){
  if(gz.omenT<0)return;
  gz.omenT+=dt;
+ if(gz.omenLong){gzOmenLongUpdate(dt);return;}
  if(gz.eewPending&&gz.omenT>=2.15){
   gz.eewPending=false;
   if(typeof gzEarthquakeWarning==="function")
@@ -11587,7 +12788,8 @@ function gzSpawnGodzilla(route){
  gzFire.push({kind:"ripple",x:gz.x,y:gz.y,
   z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,
   life:0,max:6.5,seed:rnd(),strength:0.55,scale:3.4});
- msg="海面に、黒い突起の列が見える…";updateStatus();
+ msg="見張り「海面に、黒い突起が並んでる……」";updateStatus();
+ gzTalkPanic("fins");
  /* v6.65 (Shoma 06:14): first the dorsal fins surface
     far offshore; a JMSDF helicopter comes to look --
     "what is that" -- and lights the fins; the
@@ -11597,7 +12799,8 @@ function gzSpawnGodzilla(route){
 function gzTestSummon(){
  gzEnsureCtx();gzLoadAudio();gzResetCasualties();
  if(gz.mode==="omen"){
-  /* press again to hear the omen from the top */
+  /* press again during the long omen to skip to the
+     rumble; the natural cycle never skips */
   gzStartOmen(gz.omenRoute);
  }else if(gz.mode==="absent"||gz.mode==="leave"||gz.mode==="dead"){
   gz.beamQueued=false;
@@ -11630,7 +12833,10 @@ function gzTestBeam(){
 function summonKaiju(kind){
  gzEnsureCtx();gzLoadAudio();gzResetCasualties();
  if(kind==="godzilla"){
-  if(gz.mode==="absent")gz.nextIn=Math.min(gz.nextIn,0.1);
+  /* explicit summon: straight to the rumble, no omen
+     wait; natural appearances keep the omen */
+  if(gz.mode==="absent"||(gz.mode==="omen"&&gz.omenLong))
+   gzStartOmen(godzillaRoute());
   return;
  }
  var k=kind==="ghidorah"?kg:kind==="kong"?kong:ultra;
@@ -12016,9 +13222,12 @@ function kaijuLocal(k,p){
  var yy=p[1]+p[2]*(k.roll||0);
  var _up2=(streetProjOn&&streetActorBasis)
   ?streetActorBasis.upS:[0,-TW()*0.98];
- return [base[0]+(pf[0]-base[0])*p[0]+(ps[0]-base[0])*yy
+ var _fwd2=[pf[0]-base[0],pf[1]-base[1]];
+ var _side2=[ps[0]-base[0],ps[1]-base[1]];
+ gzStreetSlim(_fwd2,_side2,_up2);
+ return [base[0]+_fwd2[0]*p[0]+_side2[0]*yy
           +_up2[0]*(p[2]+(k.zOff||0)),
-         base[1]+(pf[1]-base[1])*p[0]+(ps[1]-base[1])*yy
+         base[1]+_fwd2[1]*p[0]+_side2[1]*yy
           +_up2[1]*(p[2]+(k.zOff||0))];
 }
 function kaijuDraw(k){
@@ -12483,6 +13692,8 @@ function updateKaiju(dt){
 function drawKaijuActor(k){
  if(k.mode==="dead"&&(k.deadT||0)>8)
   ctx.globalAlpha=Math.max(0,1-((k.deadT||0)-8)/2);
+ if(k===gz&&(gz.filmAlpha!=null)&&gz.filmAlpha<1)
+  ctx.globalAlpha*=Math.max(0,gz.filmAlpha);
  if(k===gz){
   gzDrawBody(function(){gzDrawBeam();gzDrawMouthGlow();});
  }else{
@@ -15605,7 +16816,7 @@ function drawStreet(dt,w,h){
  var dAz=desiredAz-streetCam.az;
  while(dAz>Math.PI)dAz-=Math.PI*2;
  while(dAz<=-Math.PI)dAz+=Math.PI*2;
- streetCam.az+=dAz*(1-Math.exp(-dt*0.22));
+ streetCam.az+=dAz*(1-Math.exp(-dt*0.08));
  streetCam.dist+=(streetCam.distT-streetCam.dist)*
   (1-Math.exp(-dt*3));
  /* pick a viewpoint with a clear street corridor:
@@ -15653,7 +16864,15 @@ function drawStreet(dt,w,h){
    if(_score<_bestScore){_bestScore=_score;
     _bestAz=_azCands[_ai];_bestDist=_dCands[_di];}
   }
-  streetCam.azAdd=_bestAz;streetCam.distUse=_bestDist;
+  streetCam.azAddT=_bestAz;streetCam.distUseT=_bestDist;
+  if(streetCam.azAdd==null){
+   streetCam.azAdd=_bestAz;streetCam.distUse=_bestDist;
+  }
+ }
+ if(streetCam.azAddT!=null){
+  var _sk=1-Math.exp(-dt*0.5);
+  streetCam.azAdd+=(streetCam.azAddT-streetCam.azAdd)*_sk;
+  streetCam.distUse+=(streetCam.distUseT-streetCam.distUse)*_sk;
  }
  var az=streetCam.az+streetCam.azOff+(streetCam.azAdd||0);
  var effDist=streetCam.distUse||streetCam.dist;
@@ -15688,11 +16907,62 @@ function drawStreet(dt,w,h){
   if(_best){cx=_best[0];cy=_best[1];}
  }
  if(streetCam.px==null){streetCam.px=cx;streetCam.py=cy;}
- var _pk=1-Math.exp(-dt*1.6);
- streetCam.px+=(cx-streetCam.px)*_pk;
- streetCam.py+=(cy-streetCam.py)*_pk;
+ /* v7.14 (Shoma 14:05-14:06): walkable, and no longer
+    moving at an impossible speed. The old eye lerped
+    at 1.6/s toward an automatic viewpoint that itself
+    jumped with the corridor search, so it could cross
+    several tiles a second. Now the eye is a person:
+    automatic repositioning and joystick walking both
+    cap at walking pace, and once he has placed or
+    walked the eye himself it stays where he stands. */
+ var _mvx=streetCam.walkX,_mvy=streetCam.walkY;
+ if(streetCam.keys.w)_mvy-=1;
+ if(streetCam.keys.s)_mvy+=1;
+ if(streetCam.keys.a)_mvx-=1;
+ if(streetCam.keys.d)_mvx+=1;
+ var _ml=streetCam.heli?0:Math.hypot(_mvx,_mvy);
+ if(_ml>0.08){
+  streetCam.manual=true;
+  var _gdx=tx-streetCam.px,_gdy=ty-streetCam.py;
+  var _gl=Math.hypot(_gdx,_gdy)||1;
+  _gdx/=_gl;_gdy/=_gl;
+  var _wx=(_gdx*(-_mvy)+(-_gdy)*_mvx)/Math.max(1,_ml);
+  var _wy=(_gdy*(-_mvy)+_gdx*_mvx)/Math.max(1,_ml);
+  var _sp=0.85*Math.min(1,_ml); /* tiles per second */
+  var _nx=streetCam.px+_wx*_sp*dt;
+  var _ny=streetCam.py+_wy*_sp*dt;
+  function _openAt(qx,qy){
+   var qt=tile(Math.floor(qx),Math.floor(qy));
+   return qt&&!qt.b&&qt.t!=="sea";
+  }
+  if(_openAt(_nx,streetCam.py))streetCam.px=_nx;
+  if(_openAt(streetCam.px,_ny))streetCam.py=_ny;
+  streetCam.px=Math.max(0.5,Math.min(W-0.5,streetCam.px));
+  streetCam.py=Math.max(0.5,Math.min(H-0.5,streetCam.py));
+ }else if(!streetCam.manual){
+  var _dx2=cx-streetCam.px,_dy2=cy-streetCam.py;
+  var _d2=Math.hypot(_dx2,_dy2);
+  var _maxStep=0.55*dt; /* a person repositioning */
+  if(_d2>0.001){
+   var _st2=Math.min(_d2,_maxStep);
+   streetCam.px+=_dx2/_d2*_st2;
+   streetCam.py+=_dy2/_d2*_st2;
+  }
+ }
  cx=streetCam.px;cy=streetCam.py;
  var cz=elevAt(cx,cy)+7;
+ if(streetCam.heli){
+  if(gzHeli.t>=0&&gzHeli.state!=="crash"){
+   cx=gzHeli.x;cy=gzHeli.y;cz=gzHeli.z;
+  }else{
+   var _ha=performance.now()/26000+(streetCam.azOff||0);
+   var _hr=Math.max(15,streetCam.dist+3);
+   cx=tx+Math.cos(_ha)*_hr;cy=ty+Math.sin(_ha)*_hr;
+   cz=elevAt(tx,ty)+300+
+    Math.sin(performance.now()/1700)*10;
+  }
+  tz=elevAt(gz.x,gz.y)+105;
+ }
  if(streetCam.cz==null)streetCam.cz=cz;
  streetCam.cz+=(cz-streetCam.cz)*(1-Math.exp(-dt*2));
  cz=streetCam.cz;
@@ -15811,6 +17081,7 @@ function drawStreet(dt,w,h){
   var q=[P(g.x,g.y,e),P(g.x+1,g.y,e),
          P(g.x+1,g.y+1,e),P(g.x,g.y+1,e)];
   var col=tileCols[a.t]||"#5a6b46";
+  col=shade(col,0.92+gzHash01(g.x*7.3+g.y*13.7)*0.16);
   var sc=gzScorchStrength(g.x,g.y);
   if(sc>0.05)col=mixHex(col,"#17120e",Math.min(1,sc));
   ctx.fillStyle=shade(col,
@@ -15836,7 +17107,7 @@ function drawStreet(dt,w,h){
  });
  /* ---- shared box / building painters ---- */
  var winBudget={n:1600};
- function streetBox(bx,by,hw,hd,ang,z0,z1,color,roof){
+ function streetBox(bx,by,hw,hd,ang,z0,z1,color,roof,tex,seed){
   var ca=Math.cos(ang),sa=Math.sin(ang);
   var local=[[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]];
   var bot=[],top=[];
@@ -15859,12 +17130,28 @@ function drawStreet(dt,w,h){
    ctx.lineTo(top[j][0],top[j][1]);
    ctx.lineTo(top[fi][0],top[fi][1]);
    ctx.closePath();ctx.fill();
+   /* v7.14 (Shoma 14:05 screenshot): street buildings
+      had no texture at all -- flat boxes. The same
+      face-local house texture as the town view now
+      rides every visible wall. */
+   if(tex){
+    if(!houseTex)makeHouseTex();
+    texFace([bot[fi],bot[j],top[j],top[fi]],
+     houseTex[tex],1,
+     Math.max(0.7,Math.min(3,(z1-z0)/30)),
+     (seed||0)+fi*17,0.88);
+   }
   }
   if(cz>z1){
    ctx.fillStyle=shade(roof||color,0.72);
    ctx.beginPath();ctx.moveTo(top[0][0],top[0][1]);
    for(var ti=1;ti<4;ti++)ctx.lineTo(top[ti][0],top[ti][1]);
    ctx.closePath();ctx.fill();
+   if(tex){
+    if(!houseTex)makeHouseTex();
+    texFace([top[0],top[1],top[2],top[3]],
+     houseTex.roof,1,1,seed||0,0.85);
+   }
   }
   return {bot:bot,top:top};
  }
@@ -15890,8 +17177,10 @@ function drawStreet(dt,w,h){
   var sc2=gzScorchStrength(x,y);
   if(sc2>0.1)col=mixHex(col,"#1c1611",Math.min(0.85,sc2));
   var bx=x+0.5,by=y+0.5,inset=0.44;
+  var _tex=(b.kind==="R"&&b.level<=2&&!b.special)
+   ?"siding":(b.kind==="I"||b.level>=4)?"concrete":"stucco";
   var box=streetBox(bx,by,inset,inset,0,e,e+hgt,col,
-   "#4c4a48");
+   "#4c4a48",_tex,b.seed);
   /* windows on the faces the eye can see */
   var dd=distT(bx,by);
   if(dd>17||hgt<15||winBudget.n<=0)return;
@@ -16134,6 +17423,22 @@ function drawStreet(dt,w,h){
   items.push({d:distT(sh2.x,sh2.y),type:"shell",o:sh2});});
  if(gzHeli.t>=0)
   items.push({d:distT(gzHeli.x,gzHeli.y),type:"heli"});
+ gzFish.forEach(function(f2){
+  var fd=distT(f2.x,f2.y);
+  if(fd<70)items.push({d:fd,type:"fish",o:f2});});
+ gzWada.vessels.forEach(function(v2){
+  items.push({d:distT(v2.x,v2.y),type:"wadaVessel",o:v2});});
+ gzWadaBalloons().forEach(function(b3){
+  items.push({d:distT(b3.x,b3.y),type:"balloon",o:b3});});
+ if(gzWada.shinden)items.push({
+  d:distT(gzWada.shinden.x,gzWada.shinden.y),
+  type:"shinden",o:gzWada.shinden});
+ if(gzWada.para)items.push({
+  d:distT(gzWada.para.x,gzWada.para.y),
+  type:"para",o:gzWada.para});
+ if(gzWada.flesh)items.push({
+  d:distT(gzWada.flesh.x,gzWada.flesh.y),
+  type:"flesh",o:gzWada.flesh});
  items.sort(function(a,b){return b.d-a.d;});
  /* heli spotlight behind the actors, as in the town */
  streetProjOn=true;streetTWOn=true;
@@ -16191,8 +17496,14 @@ function drawStreet(dt,w,h){
    var L=sh3.kind==="cargo"?2.1:sh3.kind==="ferry"?1.4:0.95;
    var bobZ=Math.sin(tNow*0.8+sh3.seed*2)*1.6
     -(sh3.sink||0)*26+(sh3.biteLift||0)*13;
-   streetBox(sh3.x,sh3.y,L/2,L*0.12,sh3.ang||0,
-    -2.5+bobZ,7+bobZ,"#3a4149","#59626c");
+   var _wreck=sh3.state==="wreck";
+   streetBox(sh3.x,sh3.y,L/2,L*0.12,
+    (sh3.ang||0)+(_wreck?0.24:0),
+    -2.5+bobZ-(_wreck?3:0),7+bobZ-(_wreck?4:0),
+    _wreck?"#22282e":"#3a4149",_wreck?"#31383f":"#59626c");
+   if(_wreck)streetBox(sh3.x+hx3*L*0.34,sh3.y+hy3*L*0.34,
+    L*0.22,L*0.10,(sh3.ang||0)+0.5,-5+bobZ,2+bobZ,
+    "#1d2227","#2b3238");
    var hx3=Math.cos(sh3.ang||0),hy3=Math.sin(sh3.ang||0);
    streetBox(sh3.x-hx3*L*0.22,sh3.y-hy3*L*0.22,
     L*0.16,L*0.09,sh3.ang||0,7+bobZ,17+bobZ,
@@ -16213,6 +17524,12 @@ function drawStreet(dt,w,h){
   else if(it.type==="debris")gzDrawDebrisPiece(it.o);
   else if(it.type==="dust")gzDrawDustPuff(it.o);
   else if(it.type==="shell")gzDrawShell(it.o);
+  else if(it.type==="fish")gzDrawFish(it.o);
+  else if(it.type==="wadaVessel")gzDrawWadaVessel(it.o);
+  else if(it.type==="balloon")gzDrawBalloon(it.o);
+  else if(it.type==="shinden")gzDrawShinden(it.o);
+  else if(it.type==="para")gzDrawPara(it.o);
+  else if(it.type==="flesh")gzDrawFlesh(it.o);
   else if(it.type==="heli")gzHeliDraw();
   ctx.globalAlpha=1;
  });
@@ -16288,6 +17605,63 @@ function drawStreet(dt,w,h){
   (0.10+0.16*env.night).toFixed(3)+")");
  ctx.fillStyle=vg2;ctx.fillRect(0,0,w,h);
  drawGrain(w,h);
+ if(streetCam.heli){
+  /* cockpit: pillars, dashboard, instruments, rotor
+     shadow sweeping the top of the glass */
+  ctx.save();
+  ctx.fillStyle="rgba(16,20,24,0.96)";
+  ctx.beginPath();
+  ctx.moveTo(0,0);ctx.lineTo(w*0.16,0);
+  ctx.lineTo(w*0.055,h*0.72);ctx.lineTo(0,h*0.72);
+  ctx.closePath();ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(w,0);ctx.lineTo(w*0.84,0);
+  ctx.lineTo(w*0.945,h*0.72);ctx.lineTo(w,h*0.72);
+  ctx.closePath();ctx.fill();
+  ctx.fillRect(0,0,w,h*0.045);
+  ctx.beginPath();
+  ctx.moveTo(0,h);ctx.lineTo(0,h*0.74);
+  ctx.quadraticCurveTo(w*0.5,h*0.64,w,h*0.74);
+  ctx.lineTo(w,h);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#0c0f12";
+  ctx.fillRect(w*0.30,h*0.80,w*0.40,h*0.16);
+  for(var _gi=0;_gi<6;_gi++){
+   var _gx=w*(0.345+_gi*0.062),_gy=h*0.855;
+   ctx.strokeStyle="rgba(160,220,190,0.85)";
+   ctx.lineWidth=1.4;
+   ctx.beginPath();ctx.arc(_gx,_gy,w*0.024,0,6.283);
+   ctx.stroke();
+   var _na=performance.now()/900+_gi*1.7;
+   ctx.beginPath();ctx.moveTo(_gx,_gy);
+   ctx.lineTo(_gx+Math.cos(_na)*w*0.019,
+    _gy+Math.sin(_na)*w*0.019);ctx.stroke();
+  }
+  ctx.fillStyle="rgba(255,90,70,0.9)";
+  ctx.beginPath();ctx.arc(w*0.5,h*0.925,3.2,0,6.283);
+  ctx.fill();
+  ctx.strokeStyle="rgba(10,12,14,0.55)";
+  ctx.lineWidth=h*0.018;
+  var _ra=performance.now()/28;
+  ctx.beginPath();
+  ctx.moveTo(w/2+Math.cos(_ra)*w*0.62,h*0.02);
+  ctx.lineTo(w/2-Math.cos(_ra)*w*0.62,h*0.02);
+  ctx.stroke();
+  ctx.restore();
+  return;
+ }
+ /* walk stick, bottom-left */
+ var _jx=62,_jy=h-62;
+ ctx.save();
+ ctx.globalAlpha=0.55;
+ ctx.fillStyle="#20242c";
+ ctx.beginPath();ctx.arc(_jx,_jy,40,0,6.283);ctx.fill();
+ ctx.strokeStyle="rgba(240,244,248,0.7)";ctx.lineWidth=2;
+ ctx.beginPath();ctx.arc(_jx,_jy,40,0,6.283);ctx.stroke();
+ ctx.fillStyle="#e8ecf0";
+ ctx.beginPath();
+ ctx.arc(_jx+streetCam.walkX*24,_jy+streetCam.walkY*24,
+  17,0,6.283);ctx.fill();
+ ctx.restore();
 }
 function drawCity(dt){
  var w=canvas.clientWidth,h=canvas.clientHeight;
@@ -16311,7 +17685,7 @@ function drawCity(dt){
     focus, which is never auto-released. Zoom and
     rotation stay the viewer's; while fingers are
     down the follow pauses. */
- if(camFocusAuto&&(gz.landed||gz.mode==="walk"||
+ if(camFocusAuto&&(gz.landed||
     gz.mode==="leave"||gz.mode==="dead"||
     gz.mode==="absent")){
   /* appearance over: released to free view */
@@ -16324,7 +17698,8 @@ function drawCity(dt){
  /* forced during the appearance: even if the button
     was tapped to free view mid-swim, focus returns
     until landfall releases it */
- if((gz.mode==="omen"||gz.mode==="approach")&&!gz.landed&&
+ if(((gz.mode==="omen"&&!gz.omenLong)||
+     gz.mode==="approach")&&!gz.landed&&
     camFocusMode!=="godzilla"){
   camFocusMode="godzilla";camFocusAuto=true;
   camFocusResetApproach();
@@ -16392,6 +17767,38 @@ function drawCity(dt){
     }
     camSanity(w,h);
    }
+ }
+ /* v7.14: discovery focus -- fish / wreck. Faster
+    than the fearful Godzilla creep, temporary, and a
+    finger on the screen cancels it (unlike the creep,
+    which locks operation until it arrives). */
+ if(gzEventFocus.dur>0&&!gzCamLocked()){
+  if(typeof gesture!=="undefined"&&gesture.mode!=="idle"){
+   gzEventFocus.dur=0;
+  }else{
+   gzEventFocus.t+=dt;
+   var _efdt=Math.min(0.05,dt||0.016);
+   var _efp=proj(gzEventFocus.x,gzEventFocus.y,0);
+   var _edx=w/2-_efp[0],_edy=h*0.46-_efp[1];
+   var _edist=Math.hypot(_edx,_edy);
+   var _emaxV=Math.min(w,h)*0.55;
+   var _ewant=Math.min(_emaxV,_edist*2.4);
+   var _ewx=_edist>0.5?_edx/_edist*_ewant:0;
+   var _ewy=_edist>0.5?_edy/_edist*_ewant:0;
+   var _ek=1-Math.exp(-_efdt*5);
+   gzEventFocus.vx+=(_ewx-gzEventFocus.vx)*_ek;
+   gzEventFocus.vy+=(_ewy-gzEventFocus.vy)*_ek;
+   cam.ox+=gzEventFocus.vx*_efdt;
+   cam.oy+=gzEventFocus.vy*_efdt;
+   if(cam.zoom<0.80){
+    var _enz=Math.min(0.80,cam.zoom*(1+0.35*_efdt));
+    cam.ox=w/2-(w/2-cam.ox)*_enz/cam.zoom;
+    cam.oy=h*0.46-(h*0.46-cam.oy)*_enz/cam.zoom;
+    cam.zoom=_enz;
+   }
+   camSanity(w,h);
+   if(gzEventFocus.t>=gzEventFocus.dur)gzEventFocus.dur=0;
+  }
  }
  /* v6.74 (Shoma 08:21): "what is this green below?
     make it all sea." Outside the map is sea too, not
@@ -16584,6 +17991,21 @@ function drawCity(dt){
  }
  if(gzHeli.t>=0)items.push({d:depthKey(gzHeli.x,gzHeli.y)+0.04,
   type:"heli"});
+ gzFish.forEach(function(f){
+  items.push({d:depthKey(f.x,f.y)-0.01,type:"fish",o:f});});
+ gzWada.vessels.forEach(function(v){
+  items.push({d:depthKey(v.x,v.y),type:"wadaVessel",o:v});});
+ gzWadaBalloons().forEach(function(b){
+  items.push({d:depthKey(b.x,b.y)+0.02,type:"balloon",o:b});});
+ if(gzWada.shinden)items.push({
+  d:depthKey(gzWada.shinden.x,gzWada.shinden.y)+0.05,
+  type:"shinden",o:gzWada.shinden});
+ if(gzWada.para)items.push({
+  d:depthKey(gzWada.para.x,gzWada.para.y)+0.05,
+  type:"para",o:gzWada.para});
+ if(gzWada.flesh)items.push({
+  d:depthKey(gzWada.flesh.x,gzWada.flesh.y)-0.01,
+  type:"flesh",o:gzWada.flesh});
  items.sort(function(a,b){return a.d-b.d;});
  gzHeliLightDraw(); /* beam behind the actors (v6.65) */
  items.forEach(function(it){
@@ -16604,6 +18026,12 @@ function drawCity(dt){
   else if(it.type==="ped")drawPed(it.o);
   else if(it.type==="train")drawTrainCar(it.o);
   else if(it.type==="ship")drawShip(it.o);
+  else if(it.type==="fish")gzDrawFish(it.o);
+  else if(it.type==="wadaVessel")gzDrawWadaVessel(it.o);
+  else if(it.type==="balloon")gzDrawBalloon(it.o);
+  else if(it.type==="shinden")gzDrawShinden(it.o);
+  else if(it.type==="para")gzDrawPara(it.o);
+  else if(it.type==="flesh")gzDrawFlesh(it.o);
   else if(it.type==="blackout")gzDrawBlackout(it.o);
   else if(it.type==="buildingFire")gzDrawBuildingFire(it.o);
   else if(it.type==="scorchFire")gzDrawScorchFire(it.o);
@@ -17241,8 +18669,20 @@ function centerCam(){
  var c=proj(86,57,0);
  cam.ox+=r.width/2-c[0];cam.oy+=r.height/2-c[1];
 }
+var pillPrevNav=null; /* v7.14 (Shoma 14:17): pill tabs live
+   at the bottom of the city too; the city tab reads as
+   current while open, and closing hands the mark back to
+   the tab he came from. Leaving is the pill tabs now --
+   the top-right x is gone. */
 window.openSimCity=function(){
  window.__damplowCityOpen=true; /* v5.84: pause 3D world behind city */
+ document.body.classList.add("city-open");
+ var _pn=document.getElementById("pillnav");
+ if(_pn){var _cur=_pn.querySelector("button.on");
+  if(_cur&&_cur.dataset.nav!=="city")pillPrevNav=_cur.dataset.nav;
+  _pn.querySelectorAll("button").forEach(function(b){
+   b.classList.toggle("on",b.dataset.nav==="city");});}
+ if(typeof gzCacheCleanup==="function")gzCacheCleanup();
  /* v5.86: fully stop the world render loop while the
     city is up (state saved inside the world) */
  if(window.HVWorld&&HVWorld.setActive)HVWorld.setActive(false);
@@ -17270,10 +18710,20 @@ window.openSimCity=function(){
 };
 function closeSimCity(){
  window.__damplowCityOpen=false;
+ document.body.classList.remove("city-open");
+ var _pn=document.getElementById("pillnav");
+ if(_pn&&pillPrevNav){var _pv=pillPrevNav;pillPrevNav=null;
+  _pn.querySelectorAll("button").forEach(function(b){
+   b.classList.toggle("on",b.dataset.nav===_pv);});}
  if(typeof resetGesture==="function")resetGesture();
  root.classList.remove("open");document.body.style.overflow="";
- streetMode=false;streetProjOn=false;streetTWOn=false;
+ streetMode=false;streetArm=false;
+ streetProjOn=false;streetTWOn=false;
  streetActorBasis=null;
+ streetCam.walkX=0;streetCam.walkY=0;streetCam.keys={};
+ streetCam.heli=false;
+ if(typeof gzEventFocus!=="undefined")gzEventFocus.dur=0;
+ if(typeof gzTalk!=="undefined")gzTalk.q.length=0;
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="";
  cancelAnimationFrame(raf);cityLoopOn=false;gzStopAudio(true);save();
  /* v6.93 leftover check: no alert hold/duck survives
@@ -17300,7 +18750,8 @@ function closeSimCity(){
   HVWorld.setActive(!!(home&&home.classList.contains("active")));
  if(window.HVBGM&&HVBGM.duckForGodzilla)HVBGM.duckForGodzilla(false,"city");
 }
-document.getElementById("scClose").addEventListener("click",closeSimCity);
+/* v7.14: no top-right x; the bottom pill tabs leave the city
+   (showView closes it), Options/Newspaper still close it too. */
 /* v6.65: any real tap in the city primes the broadcast
    voice (iOS gesture rule) and flushes held lines. */
 document.addEventListener("pointerdown",function(){
@@ -17356,6 +18807,21 @@ function pinchState(){
    Mouse/pen keep the pointer path. Safari's own
    gesture events are refused on the stage. */
 function camDown(id,x,y){
+ if(typeof gzCamLocked==="function"&&gzCamLocked()){
+  gesture={mode:"dead"};return;
+ }
+ if(streetMode){
+  var _r=canvas.getBoundingClientRect();
+  var _lx=x-_r.left,_ly=y-_r.top;
+  if(_lx<130&&_ly>_r.height-130){
+   pointers[id]={x:x,y:y};
+   gesture={mode:"walk",ox:_r.left+62,
+    oy:_r.top+_r.height-62};
+   streetCam.walkX=gzClamp((_lx-62)/40,-1,1);
+   streetCam.walkY=gzClamp((_ly-(_r.height-62))/40,-1,1);
+   return;
+  }
+ }
  pointers[id]={x:x,y:y};
  var n=Object.keys(pointers).length;
  if(n===1){
@@ -17371,6 +18837,12 @@ function camDown(id,x,y){
 function camMove(id,x,y){
  var prev=pointers[id];if(!prev)return;
  pointers[id]={x:x,y:y};
+ if(gesture.mode==="walk"){
+  streetCam.walkX=gzClamp((x-gesture.ox)/40,-1,1);
+  streetCam.walkY=gzClamp((y-gesture.oy)/40,-1,1);
+  return;
+ }
+ if(typeof gzCamLocked==="function"&&gzCamLocked())return;
  var e={clientX:x,clientY:y};
  if(interior){
   /* v6.15 (Shoma 19:15): the room itself rotates -- one
@@ -17516,6 +18988,11 @@ function camMove(id,x,y){
 function camUp(id,x,y,cancelled){
  if(!pointers[id])return;
  var g=gesture;
+ if(g.mode==="walk"){
+  delete pointers[id];
+  streetCam.walkX=0;streetCam.walkY=0;
+  gesture={mode:"idle"};return;
+ }
  delete pointers[id];
  var rest=ptrList();
  if(rest.length===1&&(g.mode==="pinch"||g.mode==="dead")){
@@ -17545,7 +19022,32 @@ function camUp(id,x,y,cancelled){
    d=Math.min(d,Math.hypot((px-bc[0])/(TW()/2),(py-bc[1])/(TH()/2)));}
   if(d<bd){bd=d;best=[xx,yy];}
  }
- if(best&&bd<(viewMode==="top"?0.85:1.6))applyTool(best[0],best[1]);
+ if(best&&bd<(viewMode==="top"?0.85:1.6)){
+  if(streetArm){
+   /* stand where he tapped */
+   var _bt2=tile(best[0],best[1]);
+   if(_bt2&&_bt2.t!=="sea"){
+    /* stand on the tapped spot; if it is inside a
+       building, step to the nearest open ground */
+    var _sx2=best[0],_sy2=best[1];
+    if(_bt2.b){
+     var _bd3=1e9;
+     for(var _oy=-3;_oy<=3;_oy++)
+     for(var _ox=-3;_ox<=3;_ox++){
+      var _ot=tile(best[0]+_ox,best[1]+_oy);
+      if(_ot&&!_ot.b&&_ot.t!=="sea"&&
+         _ox*_ox+_oy*_oy<_bd3){
+       _bd3=_ox*_ox+_oy*_oy;
+       _sx2=best[0]+_ox;_sy2=best[1]+_oy;}
+     }
+    }
+    streetEnter(_sx2+0.5,_sy2+0.5);
+   }
+   else{msg="そこは海。陸地を押して";updateStatus();}
+   return;
+  }
+  applyTool(best[0],best[1]);
+ }
 }
 /* mouse / pen only -- touch goes through Touch Events */
 canvas.addEventListener("pointerdown",function(e){
@@ -17601,10 +19103,25 @@ canvas.addEventListener("touchcancel",function(e){
 canvas.addEventListener("contextmenu",function(e){
  e.preventDefault();});
 window.addEventListener("blur",resetGesture);
+window.addEventListener("keydown",function(e){
+ if(!streetMode)return;
+ var k=(e.key||"").toLowerCase();
+ if(k==="arrowup")k="w";if(k==="arrowdown")k="s";
+ if(k==="arrowleft")k="a";if(k==="arrowright")k="d";
+ if("wasd".indexOf(k)>=0)streetCam.keys[k]=true;
+});
+window.addEventListener("keyup",function(e){
+ var k=(e.key||"").toLowerCase();
+ if(k==="arrowup")k="w";if(k==="arrowdown")k="s";
+ if(k==="arrowleft")k="a";if(k==="arrowright")k="d";
+ if("wasd".indexOf(k)>=0)streetCam.keys[k]=false;
+});
 document.addEventListener("visibilitychange",function(){
  if(document.hidden)resetGesture();});
 canvas.addEventListener("wheel",function(e){
- e.preventDefault();if(interior){roomRot+=(e.deltaY>0?1:-1)*0.06;return;}
+ e.preventDefault();
+ if(typeof gzCamLocked==="function"&&gzCamLocked())return;
+ if(interior){roomRot+=(e.deltaY>0?1:-1)*0.06;return;}
  if(streetMode){streetCam.distT=Math.max(7.5,Math.min(24,
   streetCam.distT*(e.deltaY<0?0.92:1.09)));return;}
  var r=canvas.getBoundingClientRect();

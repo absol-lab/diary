@@ -985,8 +985,8 @@
   /* 通知パネル (v4.43): 図鑑の通知画面の型を移植（タブ/版カード/NEW/確認した）。
      CSSは図鑑 unified/index.html の .seg/.uprow/.newtag/.belldot/.seenbtn 系そのまま。
      生活の .seg は別用途のためタブだけ .ntseg に改名。中身は生活のものだけ。 */
-  .ntseg{display:inline-flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; text-align:left;}
-  .ntseg button{background:var(--bg2); border:1px solid var(--line); color:var(--text); padding:8px 16px; font-size:13px; letter-spacing:.06em; border-radius:999px; font-family:var(--uifont); min-height:48px; display:inline-flex; align-items:center; justify-content:center; -webkit-touch-callout:none; user-select:none;}
+  .ntseg{display:flex; gap:6px; flex-wrap:nowrap; margin-bottom:12px; text-align:left;}
+  .ntseg button{flex:1 1 auto; min-width:0; white-space:nowrap; background:var(--bg2); border:1px solid var(--line); color:var(--text); padding:8px 6px; font-size:13px; letter-spacing:.03em; border-radius:999px; font-family:var(--uifont); min-height:48px; display:inline-flex; align-items:center; justify-content:center; -webkit-touch-callout:none; user-select:none;}
   .ntseg button.on{background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:600;}
   .uprow{background:var(--card); border:1px solid var(--line); border-radius:14px; padding:13px 14px 12px; margin:0 0 10px; text-align:left;}
   #roadmaplist .uprow{padding:10px 12px 9px; margin:0 0 8px;}
