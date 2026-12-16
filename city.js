@@ -988,8 +988,204 @@ anomalyBtn.addEventListener("click",function(){
 var beamBtn=document.createElement("button");beamBtn.type="button";
 beamBtn.className="sc-tool";
 beamBtn.innerHTML='<span class="chip" style="background:#7fc4ff"></span>ビーム<br>撃つ';
-beamBtn.addEventListener("click",function(){gzTestBeam();});
 toolsEl.appendChild(beamBtn);
+/* v7.29 (Shoma 2026-12-16 21:34): pressing the beam
+   button opens the beam-type choice first -- normal /
+   a bit longer / long + two-stage. The choice is
+   remembered. Pressing again mid-charge or mid-beam
+   never resets the charge: it switches the shot to
+   the long two-stage beam instead. */
+var beamTypePanel=document.createElement("div");
+beamTypePanel.style.cssText="position:absolute;left:6px;"+
+ "top:50%;transform:translateY(-50%);z-index:6;"+
+ "width:min(252px,72vw);display:none;"+
+ "background:var(--win-face,#c0c0c0);color:#111;"+
+ "border:2px solid;border-color:var(--win-light,#fff) "+
+ "var(--win-dark,#000) var(--win-dark,#000) "+
+ "var(--win-light,#fff);"+
+ "box-shadow:inset 2px 2px 0 var(--win-hi,#fff),"+
+ "inset -2px -2px 0 var(--win-shadow,#808080),"+
+ "4px 4px 0 rgba(0,0,0,0.35);padding:8px";
+stage.appendChild(beamTypePanel);
+function gzBeamTypeLabel(t){
+ return t==="double"?"長い＋2段階ビーム"
+  :t==="long"?"ちょっと長いビーム":"普通のビーム";
+}
+var beamTypeAnim=0;
+function gzBeamTypeStopAnim(){
+ if(beamTypeAnim)cancelAnimationFrame(beamTypeAnim);
+ beamTypeAnim=0;
+}
+function gzBeamTypeHide(){
+ beamTypePanel.style.display="none";
+ gzBeamTypeStopAnim();
+}
+/* v7.29 (Shoma 21:34): each choice is a little video
+   preview card, like the emergency-news window -- a
+   light canvas loop (never three real videos) showing
+   shaft length/thickness and, for two-stage, the fins
+   relighting tail-first before the shaft swells. */
+function gzBeamPreviewDraw(cv,type,t){
+ var c=cv.getContext("2d"),W2=cv.width,H2=cv.height;
+ var g=c.createLinearGradient(0,0,0,H2);
+ g.addColorStop(0,"#0a1428");g.addColorStop(0.75,"#12233d");
+ g.addColorStop(1,"#1c1408");
+ c.fillStyle=g;c.fillRect(0,0,W2,H2);
+ /* skyline + fire glow */
+ c.fillStyle="rgba(255,120,40,0.20)";
+ c.beginPath();c.ellipse(W2*0.78,H2*0.92,W2*0.30,H2*0.30,
+  0,0,6.283);c.fill();
+ c.fillStyle="#05080f";
+ for(var i=0;i<9;i++){
+  var bw=W2*0.07,bh=H2*(0.18+0.16*Math.abs(Math.sin(i*2.7)));
+  c.fillRect(W2*0.52+i*bw,H2-bh,bw*0.8,bh);
+ }
+ c.fillStyle="rgba(255,190,90,0.85)";
+ for(var j=0;j<14;j++)
+  c.fillRect(W2*(0.54+0.44*((j*37)%10)/10),
+   H2*(0.62+0.30*((j*53)%10)/10),2,2);
+ /* Godzilla silhouette: tail, body, head, dorsal row */
+ var bx=W2*0.30,by=H2*0.88;
+ c.fillStyle="#02040a";
+ c.beginPath();
+ c.moveTo(W2*0.015,H2*0.95);
+ c.quadraticCurveTo(W2*0.13,H2*0.80,W2*0.22,H2*0.52);
+ c.quadraticCurveTo(W2*0.27,H2*0.34,W2*0.345,H2*0.27);
+ c.lineTo(W2*0.435,H2*0.315); /* snout */
+ c.lineTo(W2*0.42,H2*0.40);  /* jaw */
+ c.quadraticCurveTo(W2*0.40,H2*0.62,W2*0.385,by);
+ c.lineTo(W2*0.315,by);c.lineTo(W2*0.295,H2*0.68);
+ c.lineTo(W2*0.235,by);c.lineTo(W2*0.16,by);
+ c.quadraticCurveTo(W2*0.10,H2*0.90,W2*0.015,H2*0.95);
+ c.closePath();c.fill();
+ /* dorsal fins: lit amount by type and loop time */
+ var cyc=(t%3.2)/3.2;
+ var litN=type==="double"
+  ?Math.min(1,cyc*1.6):1;
+ var power=type==="double"
+  ?(cyc<0.62?1-0.45*(cyc/0.62)
+    :0.55+1.20*Math.min(1,(cyc-0.62)/0.08))
+  :(type==="long"?1-0.55*cyc:1);
+ for(var f=0;f<7;f++){
+  var fx=W2*(0.075+f*0.042);
+  var fy=H2*(0.845-f*0.088);
+  var on=f/6<=litN;
+  c.fillStyle=on?"#bffcfa":"#0a1626";
+  c.beginPath();
+  c.moveTo(fx,fy);c.lineTo(fx+W2*0.014,fy-H2*0.14);
+  c.lineTo(fx+W2*0.036,fy-H2*0.015);c.closePath();c.fill();
+  if(on){
+   var rg=c.createRadialGradient(fx+W2*0.017,fy-H2*0.06,
+    0,fx+W2*0.017,fy-H2*0.06,W2*0.055);
+   rg.addColorStop(0,"rgba(190,255,248,0.85)");
+   rg.addColorStop(0.45,"rgba(40,215,225,0.45)");
+   rg.addColorStop(1,"rgba(0,150,200,0)");
+   c.fillStyle=rg;
+   c.beginPath();c.arc(fx+W2*0.017,fy-H2*0.06,
+    W2*0.055,0,6.283);c.fill();
+  }
+ }
+ /* beam shaft from the mouth */
+ var mx=W2*0.435,my=H2*0.345;
+ var reach=type==="normal"?0.86:0.97;
+ var tx=mx+(W2*0.98-mx)*reach,ty=H2*0.80;
+ var flick=0.85+0.15*Math.sin(t*31);
+ function shaft(w,col,a){
+  c.strokeStyle=col;c.globalAlpha=a;c.lineCap="round";
+  c.lineWidth=w;var segs=16;
+  c.beginPath();c.moveTo(mx,my);
+  for(var q=1;q<=segs;q++){
+   var u=q/segs;
+   c.lineTo(mx+(tx-mx)*u,
+    my+(ty-my)*u+Math.sin(u*14-t*22)*H2*0.012*u);
+  }
+  c.stroke();c.globalAlpha=1;
+ }
+ shaft(H2*0.20*power*flick,"rgba(0,150,200,1)",0.35);
+ shaft(H2*0.12*power*flick,"rgba(30,205,220,1)",0.60);
+ shaft(H2*0.055*power,"rgba(255,255,255,1)",0.95);
+ /* impact glow */
+ var ig=c.createRadialGradient(tx,ty,0,tx,ty,W2*0.16*power);
+ ig.addColorStop(0,"rgba(255,255,255,0.95)");
+ ig.addColorStop(0.35,"rgba(120,235,235,0.55)");
+ ig.addColorStop(1,"rgba(0,150,200,0)");
+ c.fillStyle=ig;c.beginPath();
+ c.arc(tx,ty,W2*0.16*power,0,6.283);c.fill();
+ /* news-window frame line */
+ c.strokeStyle="rgba(255,255,255,0.35)";c.lineWidth=1;
+ c.strokeRect(0.5,0.5,W2-1,H2-1);
+}
+function gzBeamTypeRender(){
+ var cur=(typeof gzBeamType==="function")
+  ?gzBeamType():"normal";
+ var opts=[
+  ["normal","普通のビーム","今のまま・短く高威力"],
+  ["long","ちょっと長いビーム","少し長く吐き続ける"],
+  ["double","長い＋2段階ビーム",
+   "放射中に再チャージ→威力拡大"]];
+ beamTypePanel.innerHTML=
+  '<div style="background:var(--win-navy,#000080);'+
+  'color:#fff;font-weight:700;padding:3px 6px;'+
+  'margin:-4px -4px 8px">熱放射の種類</div>'+
+  opts.map(function(o){
+   var on=o[0]===cur;
+   return '<button type="button" data-beamtype="'+o[0]+'" '+
+    'class="sc-tool'+(on?" on":"")+'" '+
+    'style="display:block;width:100%;'+
+    'text-align:left;padding:5px;margin:0 0 6px;'+
+    'font-size:15px;line-height:1.3">'+
+    '<canvas data-beamprev="'+o[0]+'" width="440" '+
+    'height="150" style="display:block;width:100%;'+
+    'height:auto;border:2px solid;border-color:'+
+    'var(--win-dark,#000) var(--win-light,#fff) '+
+    'var(--win-light,#fff) var(--win-dark,#000);'+
+    'margin-bottom:4px"></canvas>'+
+    (on?"● ":"○ ")+o[1]+
+    '<br><span style="font-size:12px">'+o[2]+
+    '</span></button>';
+  }).join("")+
+  '<button type="button" data-beamtype="cancel" '+
+  'class="sc-tool" style="display:block;width:100%;'+
+  'min-height:44px;font-size:14px">キャンセル</button>';
+ Array.prototype.forEach.call(
+  beamTypePanel.querySelectorAll("[data-beamtype]"),
+  function(b){
+   b.addEventListener("click",function(){
+    var t=b.dataset.beamtype;
+    gzBeamTypeHide();
+    if(t==="cancel")return;
+    try{localStorage.setItem("damplow.beamType",t);}
+    catch(e){}
+    gzTestBeam();
+   });
+  });
+ gzBeamTypeStopAnim();
+ var cvs=beamTypePanel.querySelectorAll("[data-beamprev]");
+ var t0=performance.now();
+ (function loop(now){
+  if(beamTypePanel.style.display==="none"){
+   beamTypeAnim=0;return;
+  }
+  var t=(now-t0)/1000;
+  Array.prototype.forEach.call(cvs,function(cv){
+   gzBeamPreviewDraw(cv,cv.dataset.beamprev,t);
+  });
+  beamTypeAnim=requestAnimationFrame(loop);
+ })(t0);
+}
+beamBtn.addEventListener("click",function(){
+ if(typeof gz!=="undefined"&&gz.act==="beam"){
+  /* second press: switch to two-stage, never reset */
+  gzBeamTypeHide();
+  gzBeamArmStage2();
+  return;
+ }
+ if(beamTypePanel.style.display!=="none"){
+  gzBeamTypeHide();return;
+ }
+ gzBeamTypeRender();
+ beamTypePanel.style.display="block";
+});
 /* v6.66 (Shoma 06:46): morning/night test button
    removed -- time of day is real time only. Clear any
    leftover override so a fixed display can never stick.
@@ -6389,7 +6585,8 @@ function gzBeamWake(ph,dt){
   /* v6.12 (Shoma 18:55): corridor 1.4 -> 2.6 tiles;
      the outer part topples a beat after the shaft
      passes, like the pressure wave arriving. */
-  var nb=nearBeam(xx+0.5,yy+0.5,2.6);
+  var nb=nearBeam(xx+0.5,yy+0.5,
+   2.6*(0.75+0.35*(gz.beamPowerK||1)));
   if(!nb)continue;
   if(gzAddHit(xx,yy,a,nb.dx,nb.dy,{source:"beam",
    delay:Math.max(0,nb.dist-1.4)*0.10,
@@ -6546,6 +6743,55 @@ function gzPickBeamTarget(){
    timeline now sits on the film's. */
 var GZ_BEAM={fin:18.4,hold:21.3,fire:21.95,hit:22.75,end:23.55,
  tail:24.45,boom:24.9,dur:25.8};
+/* v7.29 (Shoma 2026-12-16 21:33-21:34): beam types.
+   normal = the current short shot; long = emission
+   stretched a bit; double = long emission while the
+   dorsal fins recharge tail-first, then a gachan and
+   the shaft thickens/brightens (the -0.0 two-stage
+   shot). Stretching shifts end/tail/boom/dur together
+   so every existing timeline reader (jaw, wake, draw,
+   lights, silence) stays in agreement; the extension
+   is always taken back off when the act ends. */
+/* v7.29 (Shoma 21:38): the long beam should keep
+   firing for about 5s in total, not 9.6s. Emission
+   spans (end-fire): normal 1.6s, long 3.0s
+   (longExt 1.4), long+two-stage 5.0s (doubleExt
+   3.4) with the 2.8s recharge and gachan inside
+   that span, leaving ~2.2s of amplified shaft. */
+var GZ_BEAM2={charge:2.8,longExt:1.4,doubleExt:3.4};
+function gzBeamType(){
+ var t=null;
+ try{t=localStorage.getItem("damplow.beamType");}
+ catch(e){}
+ return (t==="long"||t==="double")?t:"normal";
+}
+function gzBeamSetExt(ext){
+ var d=ext-(gz.beamExt||0);
+ if(!d)return;
+ GZ_BEAM.end+=d;GZ_BEAM.tail+=d;
+ GZ_BEAM.boom+=d;GZ_BEAM.dur+=d;
+ gz.beamExt=ext;
+ if(gz.act==="beam")gz.actDur=GZ_BEAM.dur;
+}
+function gzBeamArmStage2(){
+ if(gz.act!=="beam")return false;
+ if(gz.beamStage2Armed){
+  msg=gz.beam2Fired?"2段階熱放射中"
+   :"2段階熱放射へ移行中（再チャージ）";
+  updateStatus();return true;
+ }
+ gz.beamStage2Armed=true;
+ gz.beamTypeCur="double";
+ try{localStorage.setItem("damplow.beamType","double");}
+ catch(e){}
+ gzBeamSetExt(GZ_BEAM2.doubleExt);
+ if(gz.actPhase>=GZ_BEAM.fire&&gz.beam2T0==null){
+  gz.beam2T0=gz.actPhase;gz.finRowSounded2=0;
+ }
+ msg="2段階熱放射へ移行——背鰭、再チャージ開始";
+ updateStatus();
+ return true;
+}
 /* v5.93 (Shoma 14:32): the head was far too large for the
    body, and the inhale was missing. All head geometry is
    authored in the old local coordinates, then scaled to
@@ -7112,6 +7358,11 @@ function gzHeadPose(){
   angle=_ka[2]+(_kb[2]-_ka[2])*_kk;
   lift=_ka[3]+(_kb[3]-_ka[3])*_kk;
   breath=_ka[4]+(_kb[4]-_ka[4])*_kk;
+  /* v7.29: long/double emission outlasts the key
+     table; hold the firing crouch until the tail */
+  if((gz.beamExt||0)>0&&ph>=22.17&&ph<=GZ_BEAM.tail){
+   lean=-1.50;angle=0.51;lift=-0.12;breath=0.15;
+  }
   if(ph>=GZ_BEAM.fire&&ph<=GZ_BEAM.tail){
    /* arms thrown DOWN at the firing instant (v6.24) */
    var st3=ph-GZ_BEAM.fire;
@@ -7265,6 +7516,10 @@ function gzJawDrop(){
    the same charge -> inhale -> gachan -> silence -> fire
    sequence from phase 0, never a shortcut to the shaft. */
 function gzStartBeam(){
+ /* v7.29: re-pressing mid-charge/mid-beam used to
+    restart the whole act at phase 0 (Shoma 21:33).
+    It now switches the shot to two-stage instead. */
+ if(gz.act==="beam"){gzBeamArmStage2();return;}
  var foe=kaijuFoe(gz);
  if((gz.heliStage||0)>=3&&typeof gzHeli!=="undefined"&&
     gzHeli.t>=0&&gzHeli.state==="fly"){
@@ -7276,6 +7531,16 @@ function gzStartBeam(){
   try{gz.beamVoice.src.stop();}catch(e){}
   gz.beamVoice=null;
  }
+ gzBeamSetExt(0);
+ gz.beamTypeCur=gzBeamType();
+ gz.beamStage2Armed=gz.beamTypeCur==="double";
+ gz.beam2T0=null;gz.beam2Fired=false;
+ gz.finRowSounded2=0;
+ gz.beamPowerK=gz.beamTypeCur==="long"?0.92:1;
+ if(gz.beamTypeCur==="long")
+  gzBeamSetExt(GZ_BEAM2.longExt);
+ else if(gz.beamTypeCur==="double")
+  gzBeamSetExt(GZ_BEAM2.doubleExt);
  gz.act="beam";gz.actPhase=0;gz.actDur=GZ_BEAM.dur;
  /* v6.68 (Shoma 07:33): the beam plays in the video
     player too, in sync. The film clip is trimmed so
@@ -7542,6 +7807,62 @@ function gzActUpdate(dt){
   /* inhale + compression: from all-fins-out to firing */
   gz.compress=ph<GZ_BEAM.fin?0:
    Math.min(1,(ph-GZ_BEAM.fin)/(GZ_BEAM.fire-GZ_BEAM.fin));
+  /* v7.29: two-stage recharge runs while the first
+     shaft is still coming out; rows relight tail-first
+     over GZ_BEAM2.charge seconds, then the gachan
+     thickens the beam (beamPowerK -> 1.75). */
+  if(gz.beamStage2Armed&&gz.beam2T0==null&&
+     ph>=GZ_BEAM.fire){
+   gz.beam2T0=GZ_BEAM.fire;gz.finRowSounded2=0;
+  }
+  if(gz.beam2T0!=null&&!gz.beam2Fired){
+   var _rt2=ph-gz.beam2T0,_rows2=0;
+   while(_rows2<16&&_rt2+0.09>=
+    GZ_FIN_TIMES[_rows2]/17.35*GZ_BEAM2.charge)_rows2++;
+   if((gz.finRowSounded2||0)<_rows2){
+    gz.finRowSounded2=_rows2;
+    if(gzAudio.finBuf)
+     gzPlayBuf(gzAudio.finBuf,
+      (0.85+0.15*_rows2/16)*gzScreenVol(gz.x,gz.y),
+      0.80+_rows2*0.008,0,{direct:true,priority:true});
+   }
+   if(_rt2>=GZ_BEAM2.charge){
+    gz.beam2Fired=true;
+    gz.shake=Math.min(2.4,gz.shake+1.1);
+    if(gzAudio.gachanBuf)
+     gzPlayBuf(gzAudio.gachanBuf,
+      1.0*gzScreenVol(gz.x,gz.y),0.92,0,
+      {direct:true,priority:true});
+    gzPlayBuf(gzAudio.crashBuf,
+     0.8*gzScreenVol(gz.x,gz.y),1.35);
+    /* the amplified shaft gets its own voice */
+    if(gz.beamVoice){try{gz.beamVoice.src.stop();}
+     catch(e){}gz.beamVoice=null;}
+    gz.beamVoice=gzPlayBuf(
+     gzAudio.beamClipBuf||gzAudio.beamBuf,
+     1.0*gzScreenVol(gz.x,gz.y),0.90,0,
+     {priority:true,direct:!!gzAudio.beamClipBuf});
+    gz.beamCut=false;
+    msg="ガシャン——2段階熱放射、威力拡大";
+    updateStatus();
+   }
+  }
+  /* v7.29 (Shoma 21:35): a long shaft weakens as it
+     goes -- thinner and dimmer -- so the two-stage
+     recharge visibly fights the decay, and the gachan
+     jump to 1.75 reads as a surge, not a step. */
+  var _powT=1;
+  if(gz.beam2Fired)_powT=1.75;
+  else if(gz.beamTypeCur==="long"&&ph>GZ_BEAM.fire){
+   var _dp=Math.min(1,(ph-GZ_BEAM.fire)/
+    Math.max(0.01,GZ_BEAM.end-GZ_BEAM.fire));
+   _powT=1-0.55*_dp;
+  }else if(gz.beamStage2Armed&&gz.beam2T0!=null){
+   var _dp2=Math.min(1,(ph-gz.beam2T0)/GZ_BEAM2.charge);
+   _powT=1-0.45*_dp2;
+  }
+  gz.beamPowerK=(gz.beamPowerK||1)+
+   (_powT-(gz.beamPowerK||1))*Math.min(1,dt*3.2);
   /* sound order (Shoma 14:33): breath, fin snap-back,
      beam firing, explosion. */
   /* v6.23: each dorsal row lands with a small clank as
@@ -7640,7 +7961,12 @@ function gzActUpdate(dt){
   if(ph>=GZ_BEAM.boom&&!gz.beamBoomed){
    /* v6.07: the delayed explosion, after the stillness */
    gz.beamBoomed=true;
-   gzBlastAt(gz.beamTx,gz.beamTy,5.4,3.2,true,gz,20); /* v6.12 wider */
+   if(gz.beam2Fired)
+    gzBlastAt(gz.beamTx,gz.beamTy,7.4,4.8,true,gz,34);
+   else if(gz.beamTypeCur==="long")
+    gzBlastAt(gz.beamTx,gz.beamTy,5.8,3.4,true,gz,22);
+   else
+    gzBlastAt(gz.beamTx,gz.beamTy,5.4,3.2,true,gz,20);
    gz.shake=Math.min(2.4,gz.shake+0.85);
    if(gz.themeOn){
     if(gzAudio.theme&&gzAudio.theme.paused)gzThemeStart();
@@ -7784,6 +8110,8 @@ function gzActUpdate(dt){
  }
  if(gz.actPhase>=gz.actDur){
   var wasBeam=gz.act==="beam";
+  if(wasBeam){gzBeamSetExt(0);gz.beamStage2Armed=false;
+   gz.beam2T0=null;gz.beam2Fired=false;gz.beamPowerK=1;}
   gz.act="none";gz.actPhase=0;gz.charge=0;gz.tailSweep=0;
   gz.compress=0;gz.snapped=false;gz.breathSounded=false;
   /* the shot burns him too: no rapid fire */
@@ -8868,7 +9196,8 @@ function gzDrawBeam(){
   var front=grow>=1?1:Math.min(1,(reach-t)/0.16+0.18);
   var root=0.80+0.20*smooth01((arc-TW()*0.03)/(TW()*0.55));
   if(tail>0)root*=0.25+0.75*smooth01((u-tail)/0.10);
-  var rad=TW()*0.21*(1.10-0.48*t)*bulge*front*root;
+  var rad=TW()*0.21*(gz.beamPowerK||1)*
+   (1.10-0.48*t)*bulge*front*root;
   var eL=1+0.26*Math.sin(u*61-ph*70+2.0)
           +0.12*Math.sin(u*97-ph*110);
   var eR=1+0.26*Math.sin(u*57-ph*66+4.1)
@@ -8886,7 +9215,8 @@ function gzDrawBeam(){
     if(!started){ctx.moveTo(pts[hi][0],pts[hi][1]);started=true;}
     else ctx.lineTo(pts[hi][0],pts[hi][1]);
    }
-  },"110,200,255",H[1]*fade,TW()*H[0],TW()*H[2]);
+  },"70,205,225",H[1]*fade*(0.8+0.35*(gz.beamPowerK||1)),
+   TW()*H[0]*(gz.beamPowerK||1),TW()*H[2]);
  });
  function ribbon(scale,rgb,alpha,coreK){
   var up=[],dn=[];
@@ -8912,9 +9242,9 @@ function gzDrawBeam(){
     (dn[rk2][0]+dn[rk2-1][0])/2,(dn[rk2][1]+dn[rk2-1][1])/2);
   ctx.closePath();ctx.fill();
  }
- ribbon(1.00,"40,110,255",0.34,0);
- ribbon(0.74,"90,180,255",0.52,0);
- ribbon(0.46,"190,235,255",0.80,1);
+ ribbon(1.00,"0,150,200",0.36,0);
+ ribbon(0.74,"30,205,220",0.54,0);
+ ribbon(0.46,"170,245,240",0.82,1);
  ribbon(0.22,"255,255,255",0.96,1);
  /* glow pooling where the stream bulges, and small
     attached lobes at the surface -- liquid, not spray */
@@ -11278,6 +11608,35 @@ function gzDrawBody(beamFn){
     }
    }
   }
+  /* v7.29: two-stage recharge -- rows pop and light
+     again tail-first while the shaft is still out,
+     slam at the second gachan, then drain with the
+     amplified emission */
+  if(gz.beam2T0!=null&&gz.act==="beam"){
+   var _rt=gz.actPhase-gz.beam2T0;
+   var _rowT=start/17.35*GZ_BEAM2.charge;
+   if(_rt>_rowT&&!gz.beam2Fired){
+    var _t2=_rt-_rowT;
+    var _k2=Math.min(1,_t2/0.40),_c2=2.4,_u2=_k2-1;
+    ext=Math.max(0,Math.min(1.22,
+     1+(_c2+1)*_u2*_u2*_u2+_c2*_u2*_u2));
+    lit=Math.max(lit,Math.min(1,_t2/0.32));
+    lit*=0.90+0.10*Math.sin(gz.actPhase*15+start*3.1);
+   }else if(gz.beam2Fired){
+    var _s2=_rt-GZ_BEAM2.charge;
+    if(_s2<0.10){var _b2=_s2/0.10;ext=1-1.34*_b2*_b2;}
+    else if(_s2<0.50){var _b3=(_s2-0.10)/0.40;
+     ext=-0.34*(1-_b3)*(1-_b3);}
+    else ext=0;
+    var _em2=Math.min(1,Math.max(0,
+     (gz.actPhase-(gz.beam2T0+GZ_BEAM2.charge))/
+     Math.max(0.01,GZ_BEAM.end-
+      (gz.beam2T0+GZ_BEAM2.charge))));
+    var _rp2=Math.min(1,start/GZ_BEAM.fin);
+    lit=Math.max(lit,Math.max(0,Math.min(1,
+     (_rp2-_em2)/0.14+0.5)));
+   }
+  }
   st=[ext,Math.max(0,Math.min(1.05,lit)),prePopLift(start)];
   finStateCache[key]=st;return st;
  }
@@ -13516,6 +13875,8 @@ function gzWadaUpdate(dt){
    gz.beamSounded=false;gz.snapped=false;
    gz.breathSounded=false;gz.finRowSounded=0;
    gz.charge=0;gz.compress=0;gz.beamQueued=false;
+  gzBeamSetExt(0);gz.beamStage2Armed=false;
+  gz.beam2T0=null;gz.beam2Fired=false;gz.beamPowerK=1;
    gz._beamFilmAudible=false;
    gzWadaBeat("作戦本部「放射熱線の充電だ。震電、最後の仕事だ」",
     "最終局面");
@@ -13939,9 +14300,12 @@ function gzTestBeam(){
  }else if(gz.mode==="omen"||gz.mode==="approach"){
   gz.beamQueued=true;
   msg="町に入ったらチャージ開始";
+ }else if(gz.act==="beam"){
+  gzBeamArmStage2();
  }else{
   gzStartBeam();
-  msg="チャージ開始";
+  msg="チャージ開始（"+
+   gzBeamTypeLabel(gzBeamType())+"）";
  }
  updateStatus();
 }
