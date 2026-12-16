@@ -17773,16 +17773,30 @@ function drawStreet(dt,w,h){
   if(gzHeli.t>=0&&gzHeli.state==="fly"){
    cx=gzHeli.x;cy=gzHeli.y;
    cz=elevAt(cx,cy)+gzHeli.alt;
-   streetCam.heliErrorT=0;
+   streetCam.heliErrorT=0;streetCam.heliGoneAt=0;
   }else{
+   /* v7.21 (Shoma 18:03): forced exit was too fast.
+      ERROR blinks while it falls, the eye rides the
+      wreck down spinning, and the camera only leaves
+      two seconds AFTER it has hit the ground and
+      exploded (state "gone"). A mid-air explosion
+      likewise holds on the fireball for two seconds.
+      The 25s cap is only a stuck-state guard. */
    if(!streetCam.heliErrorT)
     streetCam.heliErrorT=performance.now();
    cx=gzHeli.x;cy=gzHeli.y;
    cz=elevAt(cx,cy)+Math.max(6,gzHeli.alt||6);
-   if(performance.now()-streetCam.heliErrorT>2000){
+   if(gzHeli.state==="spin"&&streetCam.yaw!=null)
+    streetCam.yaw+=(gzHeli.spinV||0)*dt*0.55;
+   var _gone=gzHeli.state==="gone"||gzHeli.t<0;
+   if(_gone&&!streetCam.heliGoneAt)
+    streetCam.heliGoneAt=performance.now();
+   var _nowMs2=performance.now();
+   if((_gone&&_nowMs2-streetCam.heliGoneAt>2000)||
+      _nowMs2-streetCam.heliErrorT>25000){
     streetMode=false;streetCam.heli=false;
-    streetCam.heliErrorT=0;streetCam.walkX=0;
-    streetCam.walkY=0;syncTools();
+    streetCam.heliErrorT=0;streetCam.heliGoneAt=0;
+    streetCam.walkX=0;streetCam.walkY=0;syncTools();
     msg="ヘリ墜落。俯瞰に戻った";updateStatus();
     return;
    }
