@@ -1936,14 +1936,33 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               (pa.z + pb.z) / 2 - d.p.z) > 1.25) return;
         var len = Math.hypot(pb.x - pa.x, pb.y - pa.y, pb.z - pa.z);
         var parts = Math.max(1, Math.min(3, Math.ceil(len / 0.24)));
+        var segAx = pa.x, segAz = pa.z, segBx = pb.x, segBz = pb.z;
+        var segR = ld[3];
+        /* Single-person door passage (Shoma 2026-12-16: even one
+           person cannot get through). A walking person's hands
+           swing to about +-0.38m; with the 0.07m forearm capsule
+           that is wider than the 0.85m opening, so the full-bone
+           solver kept shoving the root back off the jambs. A real
+           person tucks his arms in at a doorway: the collision
+           proxy does the same (body capsule unchanged). */
+        if (/arm/i.test(ld[0]) &&
+            typeof nearAnyDoor === "function" &&
+            typeof DOOR_POINTS !== "undefined" && DOOR_POINTS &&
+            nearAnyDoor(d.p.x, d.p.z, 0.95)) {
+          segAx = d.p.x + (segAx - d.p.x) * 0.62;
+          segAz = d.p.z + (segAz - d.p.z) * 0.62;
+          segBx = d.p.x + (segBx - d.p.x) * 0.62;
+          segBz = d.p.z + (segBz - d.p.z) * 0.62;
+          segR *= 0.55;
+        }
         for (var i = 0; i < parts; i++) {
           var t0 = i / parts, t1 = (i + 1) / parts;
           var yA = pa.y + (pb.y - pa.y) * t0;
           var yB = pa.y + (pb.y - pa.y) * t1;
           nextSegment(entry, ld[0],
-            pa.x + (pb.x - pa.x) * t0, pa.z + (pb.z - pa.z) * t0,
-            pa.x + (pb.x - pa.x) * t1, pa.z + (pb.z - pa.z) * t1,
-            Math.min(yA, yB), Math.max(yA, yB), ld[3]);
+            segAx + (segBx - segAx) * t0, segAz + (segBz - segAz) * t0,
+            segAx + (segBx - segAx) * t1, segAz + (segBz - segAz) * t1,
+            Math.min(yA, yB), Math.max(yA, yB), segR);
         }
       });
       if (cit && holderKey === d.key)
@@ -2118,11 +2137,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
                 e.p._safeX != null && s.y1 > c.y0 && s.y0 < c.y1) {
               var thinX = c.hx < c.hz;
               var safeCoord = thinX ? e.p._safeX - c.x : e.p._safeZ - c.z;
-              var curCoord = thinX
-                ? (s.ax + s.bx) / 2 + e.dx - c.x
-                : (s.az + s.bz) / 2 + e.dz - c.z;
+              var midX = (s.ax + s.bx) / 2 + e.dx;
+              var midZ = (s.az + s.bz) / 2 + e.dz;
+              var curCoord = thinX ? midX - c.x : midZ - c.z;
               var half = thinX ? c.hx : c.hz;
-              if (Math.abs(safeCoord) > half &&
+              /* Only a segment opposite the wall's own span can
+                 have tunnelled through it. At a door jamb the box
+                 ENDS: a segment past the plane but beside the box
+                 end is inside the opening, and ejecting it back
+                 to the approach side is what sealed doorways even
+                 for a single walker (Shoma 2026-12-16). Corner
+                 contact there uses the normal push-out below. */
+              var withinSpan = thinX
+                ? Math.abs(midZ - c.z) <= c.hz - 0.02
+                : Math.abs(midX - c.x) <= c.hx - 0.02;
+              if (withinSpan && Math.abs(safeCoord) > half &&
                   (safeCoord > 0) !== (curCoord > 0)) {
                 var sign = safeCoord > 0 ? 1 : -1;
                 info = { pen: Math.abs(sign * (half + s.r) - curCoord),
@@ -2237,6 +2266,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           if (info.pen > penHere) penHere = info.pen;
         });
       });
+      e._ownPen = penHere;
       var nowMs = performance.now();
       if (penHere > 0.04 && nowMs > (p._escapeCd || 0)) {
         var spot = nearestClearPoint(p.x, p.z, 2.6);
@@ -2246,6 +2276,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           e.root.position.x -= spot.x - p.x;
           e.root.position.z += spot.z - p.z;
           p.x = spot.x; p.z = spot.z;
+          p._safeX = spot.x; p._safeZ = spot.z; e._ownPen = 0;
           p.speedCur = Math.min(p.speedCur || 0, 0.2);
           if (p.mode === "walk" && p.finalGoal &&
               typeof setPath === "function")
@@ -2255,7 +2286,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
     });
     entries.forEach(function (e) {
-      if (after.pen <= 0.02) {
+      if (e._ownPen != null && e._ownPen <= 0.02) {
         e.p._safeX = e.p.x; e.p._safeZ = e.p.z;
       }
     });
@@ -3027,16 +3058,64 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       doorStates.push({ a: d.a, b: d.b, x: d.x, z: d.z,
         nx: d.nx, nz: d.nz, openSide: openSide, open: 0,
         target: 0, hinge: null, swingSign: 1, ext: false,
-        collider: boxC("doorLeaf", d.x, d.z, 0.41, 0.025, 0, 2.0,
+        collider: boxC("doorLeaf", d.x, d.z, 0.375, 0.025, 0, 2.0,
           d.nz === 1 ? 0 : Math.PI / 2) });
     });
     [[6.93, 15, "entrance"], [19.0, 15, "atelier"]].forEach(function (d) {
       doorStates.push({ a: d[2], b: "outside", x: d[0], z: d[1],
         nx: 0, nz: 1, openSide: -1, open: 0, target: 0,
         hinge: null, swingSign: 1, ext: true,
-        collider: boxC("doorLeaf", d[0], d[1], 0.41, 0.025, 0, 2.0, 0) });
+        collider: boxC("doorLeaf", d[0], d[1], 0.375, 0.025, 0, 2.0, 0) });
     });
   })();
+  /* Door traffic (Shoma 2026-12-16: nobody can get out, Diego
+     and the others jam in the doorway). Root cause: a doorway
+     is 0.85m wide and the body radius against walls is 0.34m,
+     so a walker's centre can only pass within +-0.085m of the
+     door centre -- but movePerson hard-projects walkers to
+     0.62m apart. Two people meeting head-on in a doorway can
+     therefore NEVER pass each other (max lateral offset 0.17m
+     << 0.62m): they push each other back forever, and everyone
+     behind them queues into the jam. With the Puppet, the
+     second Diego and both Diegos hunting people across rooms,
+     head-on meetings at doors became constant. Fix: a doorway
+     is single-occupancy -- the walker closest to crossing goes
+     through, everyone else heading for the same door waits
+     clear of it; someone idling IN a doorway steps aside when
+     another person wants through; separation squeezes near
+     doors; avoidance steering stops shoving people into the
+     jambs while they are threading the opening. */
+  var DOOR_POINTS = doorStates.map(function (d) {
+    return { x: d.x, z: d.z, nx: d.nx, nz: d.nz };
+  }).concat([{ x: 5.2, z: 8.0, nx: 1, nz: 0 }]); // secret door
+  function nearAnyDoor(x, z, r) {
+    for (var i = 0; i < DOOR_POINTS.length; i++) {
+      var d = DOOR_POINTS[i];
+      if (Math.hypot(x - d.x, z - d.z) < r) return d;
+    }
+    return null;
+  }
+  function segPointDist(px, pz, a, b) {
+    var vx = b.x - a.x, vz = b.z - a.z;
+    var len2 = vx * vx + vz * vz || 1e-9;
+    var t = Math.max(0, Math.min(1,
+      ((px - a.x) * vx + (pz - a.z) * vz) / len2));
+    return Math.hypot(px - (a.x + vx * t), pz - (a.z + vz * t));
+  }
+  // Is this walker actually heading through door d (not merely
+  // walking past it on the same side)?
+  function doorIntending(p, d) {
+    if ((p.mode !== "walk" && p.mode !== "turn") || !p.goal)
+      return false;
+    var fg = p.finalGoal || p.goal;
+    var sideP = (p.x - d.x) * d.nx + (p.z - d.z) * d.nz;
+    var sideG = (fg.x - d.x) * d.nx + (fg.z - d.z) * d.nz;
+    if (Math.abs(sideP) > 0.06 && Math.abs(sideG) > 0.06 &&
+        (sideP > 0) === (sideG > 0)) return false;
+    var leg = Math.min(segPointDist(d.x, d.z, p, p.goal),
+      segPointDist(d.x, d.z, p, fg));
+    return leg < 0.8;
+  }
   function loadPayloadGLB(globalName, file, cb) {
     function get() {
       return window[globalName] ? Promise.resolve(window[globalName])
@@ -3246,8 +3325,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (d.hingePlan) {
         var kp = doorKnobPlan(d);
         d.knob = kp;
-        d.collider.x = d.hingePlan.x + kp.dir.x * 0.41;
-        d.collider.z = d.hingePlan.z + kp.dir.z * 0.41;
+        d.collider.x = d.hingePlan.x + kp.dir.x * 0.375;
+        d.collider.z = d.hingePlan.z + kp.dir.z * 0.375;
         d.collider.rot = Math.atan2(kp.dir.z, kp.dir.x);
         d.collider.cos = Math.cos(d.collider.rot);
         d.collider.sin = Math.sin(d.collider.rot);
@@ -3264,18 +3343,85 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
          door playing OpenDoor over and over and barely moved.
          Hold on mode instead: a walker with a goal waits until
          the door is open enough, then walks through. */
-      if (near && nearDist < 1.05 && d.open < 0.72 &&
-          near.mode === "walk" && near.goal) {
-        var toDoor = Math.atan2(d.z - near.z, d.x - near.x);
-        var facing = Math.cos(toDoor - near.dir);
-        if (facing > 0.25) {
-          if (!near._doorHold)
-            near._doorClipUntil = now + 2800;
-          near._doorHold = true;
-          near._doorNear = d;
-          near.dir = toDoor;
-        }
-      }
+      // Hold EVERY walker heading for this door while it is
+      // still opening, not only the nearest: the old code held
+      // one person and let the rest shove past him into the
+      // closed leaf, which is how the doorway filled up.
+      if (d.open < 0.85) walkers.forEach(function (p) {
+        if (p.mode !== "walk" || !p.goal) return;
+        if (Math.hypot(p.x - d.x, p.z - d.z) >= 1.05) return;
+        var toDoor = Math.atan2(d.z - p.z, d.x - p.x);
+        if (Math.cos(toDoor - p.dir) <= 0.25) return;
+        if (!p._doorHold) p._doorClipUntil = now + 2800;
+        p._doorHold = true;
+        p._doorNear = d;
+        p.dir = toDoor;
+      });
+    });
+    // Single-occupancy doorways (see DOOR_POINTS note): the
+    // intending walker closest to the door crosses; everyone
+    // else heading for the same door waits where they are
+    // instead of meeting him head-on inside the opening.
+    var doorPlans = DOOR_POINTS.map(function (d) {
+      var intending = [];
+      walkers.forEach(function (p, idx) {
+        var dist = Math.hypot(p.x - d.x, p.z - d.z);
+        if (dist < 1.7 && doorIntending(p, d))
+          intending.push({ p: p, dist: dist, idx: idx });
+      });
+      intending.sort(function (a, b) {
+        return a.dist - b.dist || a.idx - b.idx;
+      });
+      return { d: d, intending: intending,
+        crosser: intending.length ? intending[0].p : null };
+    });
+    // a walker already crossing one door is never held by
+    // another door's reservation (two nearby doors could
+    // otherwise hold each other's crossers forever)
+    var crossers = doorPlans.map(function (pl) { return pl.crosser; });
+    doorPlans.forEach(function (pl) {
+      var d = pl.d, intending = pl.intending, crosser = pl.crosser;
+      if (!intending.length) return;
+      intending.slice(1).forEach(function (e) {
+        // already inside the opening: let him finish crossing
+        if (e.dist < 0.5) return;
+        if (crossers.indexOf(e.p) >= 0) return;
+        e.p._doorHold = true;
+        e.p._doorNear = d;
+        e.p.dir = Math.atan2(d.z - e.p.z, d.x - e.p.x);
+      });
+      // Someone idling / posing IN the doorway steps aside
+      // when another person wants through (a fight, an
+      // activity, sitting or reading is left alone; new
+      // fights are kept away from doors in boutSpotsClear).
+      walkers.forEach(function (p) {
+        if (p === crosser || p.mode !== "idle") return;
+        if (p._act || p._campSit || p.readPhase || p._down > 0 ||
+            p._air || p._getup > 0) return;
+        if (Math.hypot(p.x - d.x, p.z - d.z) >= 0.78) return;
+        if (now < (p._doorYieldUntil || 0)) return;
+        var side = ((p.x - d.x) * d.nx + (p.z - d.z) * d.nz) >= 0
+          ? 1 : -1;
+        var tx = -d.nz, tz = d.nx; // along the wall
+        var best = null, bestScore = -1;
+        [side, -side].forEach(function (sn) {
+          [1, -1].forEach(function (tn) {
+            var cand = { x: d.x + d.nx * sn * 1.1 + tx * tn * 0.95,
+                         z: d.z + d.nz * sn * 1.1 + tz * tn * 0.95 };
+            if (!clearPoint(cand.x, cand.z, false)) return;
+            if (!losClear(p, cand)) return;
+            var score = Math.hypot(cand.x - d.x, cand.z - d.z) -
+              Math.hypot(cand.x - p.x, cand.z - p.z) * 0.3;
+            if (score > bestScore) { bestScore = score; best = cand; }
+          });
+        });
+        if (!best) return;
+        p._doorYieldUntil = now + 9000;
+        p._emote = null;
+        p._hunt = null;
+        if (p._until != null) p._until = now + 9000;
+        setPath(p, best);
+      });
     });
     walkers.forEach(function (p) {
       p._doorW = Math.max(0, Math.min(1,
@@ -5722,16 +5868,51 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     return smooth;
   }
+  function insertDoorPortals(from, pts) {
+    if (typeof DOOR_POINTS === "undefined" || !DOOR_POINTS)
+      return pts;
+    var out = [], anchor = { x: from.x, z: from.z };
+    pts.forEach(function (pt) {
+      var inserts = [];
+      DOOR_POINTS.forEach(function (d) {
+        var aSide = (anchor.x - d.x) * d.nx + (anchor.z - d.z) * d.nz;
+        var bSide = (pt.x - d.x) * d.nx + (pt.z - d.z) * d.nz;
+        if (!aSide || !bSide || (aSide > 0) === (bSide > 0)) return;
+        var t = aSide / (aSide - bSide);
+        var cx = anchor.x + (pt.x - anchor.x) * t;
+        var cz = anchor.z + (pt.z - anchor.z) * t;
+        var lat = Math.abs((cx - d.x) * -d.nz + (cz - d.z) * d.nx);
+        if (lat > 0.62) return; // crosses the wall line, not the door
+        inserts.push({ t: t, d: d, aSide: aSide, bSide: bSide });
+      });
+      inserts.sort(function (a, b) { return a.t - b.t; });
+      inserts.forEach(function (ins) {
+        var d = ins.d, sgn = ins.bSide > 0 ? 1 : -1;
+        if (Math.abs(ins.aSide) > 0.55)
+          out.push({ x: d.x - d.nx * sgn * 0.8,
+                     z: d.z - d.nz * sgn * 0.8, portal: 'approach' });
+        out.push({ x: d.x, z: d.z, portal: 'centre' });
+        if (Math.abs(ins.bSide) > 0.55)
+          out.push({ x: d.x + d.nx * sgn * 0.8,
+                     z: d.z + d.nz * sgn * 0.8, portal: 'exit' });
+      });
+      out.push(pt);
+      anchor = pt;
+    });
+    return out;
+  }
   function setPath(p, goal, raw) {
     // raw goals are activity anchors (bed side, sink, WC front,
     // chair front) that sit close to furniture by design
     if (!raw) goal = sanitizeGoal(goal);
     var prevFinal = p.finalGoal;
     p.finalGoal = goal;
-    if (!prevFinal || Math.hypot(prevFinal.x - goal.x,
-        prevFinal.z - goal.z) > 0.5) p._stuckCount = 0;
+    var goalChanged = !prevFinal || Math.hypot(prevFinal.x - goal.x,
+      prevFinal.z - goal.z) > 0.5;
+    if (goalChanged) p._stuckCount = 0;
     var pts = gridPath(p, goal);
     if (!pts || !pts.length) pts = [{ x: goal.x, z: goal.z }];
+    pts = insertDoorPortals(p, pts);
     p.path = pts.filter(function (pt, i) {
       return i === pts.length - 1 ||
         Math.hypot(pt.x - p.x, pt.z - p.z) > 0.24;
@@ -5739,7 +5920,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     p.goal = p.path.shift() || goal;
     var want = Math.atan2(p.goal.z - p.z, p.goal.x - p.x);
     p.mode = Math.abs(angDiff(want, p.dir)) > 0.85 ? "turn" : "walk";
-    p.stuckAt = performance.now(); p.stuckX = p.x; p.stuckZ = p.z;
+    if (goalChanged || !p.stuckAt) {
+      p.stuckAt = performance.now(); p.stuckX = p.x; p.stuckZ = p.z;
+    }
   }
   /* One movement integrator for everybody who walks (v5.72).
      The old per-person blocks moved the root first and only let
@@ -5773,10 +5956,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       p.z += Math.sin(p.dir) * p.speedCur * sdt;
       collideWalls(p);
       resolveBodyColliders(p);
+      var pAtDoor = !!nearAnyDoor(p.x, p.z, 1.0);
       allWalkers().forEach(function (q) {
         if (q === p) return;
         var dx = p.x - q.x, dz = p.z - q.z;
-        var d = Math.hypot(dx, dz), minD = 0.62;
+        var d = Math.hypot(dx, dz);
+        // squeeze past each other at doorways instead of the
+        // full 0.62m projection (see DOOR_POINTS note)
+        var minD = (pAtDoor || nearAnyDoor(q.x, q.z, 1.0))
+          ? 0.4 : 0.62;
         if (d > 0.001 && d < minD) {
           p.x = q.x + dx / d * minD;
           p.z = q.z + dz / d * minD;
@@ -5965,8 +6153,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // ahead so nobody shoves straight into an obstacle at full pace.
   function steerAvoid(p, want, dt) {
     p._avoidSlow = 1;
+    var atDoor = !!nearAnyDoor(p.x, p.z, 1.15);
+    if (atDoor) return; // portal line owns the doorway (see setPath)
     var obs = obstacles(p);
     for (var i = 0; i < obs.length; i++) {
+      // people obstacles (r = BODY_R*2) do not steer a walker
+      // who is threading a doorway; door traffic rules and the
+      // squeezed separation handle the meeting instead
+      if (atDoor && obs[i].r > 0.69 && obs[i].r < 0.71) continue;
       var ox = p.x - obs[i].x, oz = p.z - obs[i].z;
       var od = Math.hypot(ox, oz), orr = obs[i].r + 0.55;
       if (od > 0.01 && od < orr &&
@@ -5981,7 +6175,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           p._avoidSlow = Math.min(p._avoidSlow, 0.55);
       }
     }
-    for (var wi = 0; wi < WALL_SEGS.length; wi++) {
+    for (var wi = 0; wi < WALL_SEGS.length && !atDoor; wi++) {
       var seg = WALL_SEGS[wi];
       if (p.x < Math.min(seg[0], seg[2]) - 0.9 ||
           p.x > Math.max(seg[0], seg[2]) + 0.9 ||
@@ -6208,7 +6402,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) * (p._doorHold ? 0 : 1); // v5.13 door hold
-      if (distGoal < (p.path.length ? 0.22 : 0.45)) {
+      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.22) : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
           p.modeUntil = now + 2500 + Math.pow(Math.random(), 1.4) * 9000;
@@ -6356,7 +6550,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) * (p._doorHold ? 0 : 1); // v5.13 door hold
-      if (distGoal < (p.path.length ? 0.22 : 0.45)) {
+      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.22) : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
           p.modeUntil = now + 3000 + Math.random() * 6000; // v5.77 keep moving
@@ -6491,7 +6685,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) * (p._doorHold ? 0 : 1); // v5.13 door hold
-      if (distGoal < (p.path.length ? 0.22 : 0.45)) {
+      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.22) : 0.45)) {
         if (!advanceWaypoint(p)) {
         p.goal = null; p.mode = "idle"; p.speedGoal = 0;
         p.modeUntil = now + 2500 + Math.pow(Math.random(), 1.3) * 5500; // v5.77
@@ -6832,7 +7026,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             : clone.cruise;
           clone.speedGoal *= (clone._avoidSlow == null
             ? 1 : clone._avoidSlow) * (clone._doorHold ? 0 : 1);
-          if (distGoal < (clone.path.length ? 0.22 : 0.45)) {
+          if (distGoal < (clone.path.length ? (clone.goal.portal === 'centre' ? 0.09 : 0.22) : 0.45)) {
             if (!advanceWaypoint(clone)) {
               clone.goal = null; clone.mode = "idle";
               clone.speedGoal = 0;
@@ -7335,7 +7529,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) * (p._doorHold ? 0 : 1); // v5.13 door hold
-      if (distGoal < (p.path.length ? 0.22 : 0.45)) {
+      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.22) : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
           p.modeUntil = now + 2500 + Math.pow(Math.random(), 1.3) * 5500; // v5.77
@@ -7714,7 +7908,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) *
         (p._doorHold ? 0 : 1);
-      if (distGoal < (p.path.length ? 0.22 : 0.45)) {
+      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.22) : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
           p.modeUntil = now + 2500 + Math.pow(Math.random(), 1.3) * 5500;
@@ -8025,7 +8219,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) *
         (p._doorHold ? 0 : 1);
-      if (distGoal < (p.path.length ? 0.22 : 0.45)) {
+      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.22) : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
           p.modeUntil = now + 2500 + Math.pow(Math.random(), 1.3) * 5500;
@@ -8242,8 +8436,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return true;
     }
     if (now >= p._hunt.repathAt &&
-        (p.mode !== "walk" || !p.goal ||
-         Math.hypot(p.goal.x - t.p.x, p.goal.z - t.p.z) > 1.6)) {
+        (p.mode !== "walk" || !p.goal || !p.finalGoal ||
+         Math.hypot(p.finalGoal.x - t.p.x,
+           p.finalGoal.z - t.p.z) > 1.6)) {
       p._hunt.repathAt = now + 1300;
       tripFn({ x: t.p.x, z: t.p.z });
       p.cruise = Math.max(p.cruise, 1.15);
@@ -8307,7 +8502,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) *
         (p._doorHold ? 0 : 1);
-      if (distGoal < (p.path.length ? 0.22 : 0.45)) {
+      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.22) : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
           p.modeUntil = now + (hunting ? 400
@@ -8505,6 +8700,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return !blocked;
   }
   function boutSpotsClear(midX, midZ, axis) {
+    // a brawl in a doorway seals the room (Shoma 2026-12-16)
+    if (nearAnyDoor(midX, midZ, 1.15)) return false;
     var ax = Math.cos(axis), az = Math.sin(axis);
     var sa = { x: midX + ax * 0.49, z: midZ + az * 0.49 };
     var sb = { x: midX - ax * 0.49, z: midZ - az * 0.49 };
