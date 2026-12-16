@@ -2134,9 +2134,14 @@ function gzSocietyUpdate(dt){
  if(t>56){
   gzSociety.lineT-=dt;
   if(gzSociety.lineT<=0&&gz.act!=="beam"){
+   if(typeof gzTalk!=="undefined"&&gzTalk.shownAt&&
+      performance.now()/1000<gzTalk.shownAt+
+       (gzTalk.shownDur||0)*0.8){gzSociety.lineT=4;}
+   else{
    gzSociety.lineT=26+rnd()*14;
    gzSocietySay(GZ_SOCIETY_LINES);
    gzSocietyNews("臨時ニュース");
+   }
   }
  }
 }
@@ -4508,6 +4513,13 @@ function pedSpawn(ctr,rad,ring){
    panic:0,panicAge:0,notice:0,air:0,z:0,vx:0,vy:0,vz:0,
    rot:0,vr:0,dead:0,crushed:0,downT:0,burn:0};
   peds.push(np);
+  if(typeof gz!=="undefined"&&gz&&gz.mode==="walk"&&
+     gz.landed){
+   var rd2=Math.hypot(np.x-gz.x,np.y-gz.y);
+   if(rd2<23){np.alertLevel=2;np.umb=false;
+    pedNotice(np,gz.x,gz.y,0.2+rnd()*0.8);}
+   else if(rd2<40){np.alertLevel=1;np.umb=false;}
+  }
   var alert=pedCoastAlertFor(np.x,np.y);
   if(alert)pedNotice(np,gz.x,gz.y,0.15+rnd()*0.9);
   return;
@@ -4526,7 +4538,7 @@ function pedChoose(p){
   if(dd[0]===p.dx&&dd[1]===p.dy)score+=p.panic?0.18:0.7;
   if(dd[0]===-p.dx&&dd[1]===-p.dy)score-=p.panic?0.55:0.35;
   score-=gzScorchStrength(nx,ny)*4;
-  if(p.panic){
+  if(p.panic||p.alertLevel){
    /* inland, away from the shore, never back to the sea */
    var inland=coastY(Math.max(0,Math.min(W-1,nx)))-(ny+0.5);
    score+=Math.min(inland,14)*0.55;
@@ -4605,6 +4617,28 @@ function updatePeds(dt,w,h){
    if(p.notice<=0)pedPanicStart(p,p.noticeX,p.noticeY);
    continue;
   }
+  /* v7.31 (Shoma 22:46): once he is ashore and
+     rampaging, nobody strolls on calmly. Reaction
+     follows distance: close = panic flight, mid =
+     hurry inland, far = alert, umbrellas down,
+     moving inland. When he is gone it winds down. */
+  var rampage=(typeof gz!=="undefined"&&gz&&
+   gz.mode==="walk"&&gz.landed);
+  if(rampage&&!p.panic){
+   var rd=Math.hypot(p.x-gz.x,p.y-gz.y);
+   if(rd<11){pedNotice(p,gz.x,gz.y,0.05+rnd()*0.3);}
+   else if(rd<23){p.alertLevel=2;p.umb=false;
+    if(p.notice<=0&&rnd()<dt*0.25)
+     pedNotice(p,gz.x,gz.y,0.6+rnd()*1.4);}
+   else if(rd<40){p.alertLevel=1;p.umb=false;}
+   else p.alertLevel=0;
+  }else if(!rampage&&p.alertLevel){
+   if(typeof gz==="undefined"||!gz||gz.mode==="absent"||
+      gz.mode==="dead"||gz.mode==="leave"){
+    if(rnd()<dt*0.08){p.alertLevel=0;p.panic=0;}
+   }
+  }
+  if(p.notice>0)continue;
   if(!p.panic){
    var alert=pedCoastAlertFor(p.x,p.y);
    if(alert){
@@ -4638,12 +4672,14 @@ function updatePeds(dt,w,h){
     continue;}
    dx=p.tx-p.x;dy=p.ty-p.y;d=Math.hypot(dx,dy)||1;
   }
-  var sp=p.speed*(p.panic?3.15:(threat?2.7:1));
+  var sp=p.speed*(p.panic?3.15:(threat?2.7:
+   p.alertLevel===2?2.0:p.alertLevel===1?1.35:1));
   var step=Math.min(d,sp*dt);
   p.x+=dx/d*step;p.y+=dy/d*step;
   p.dx=dx;p.dy=dy;
-  p.phase+=dt*(p.panic?19:(threat?17:9))*p.speed*1.6;
-  p.flee=!!p.panic||!!threat;
+  p.phase+=dt*(p.panic?19:(threat?17:
+   p.alertLevel?13:9))*p.speed*1.6;
+  p.flee=!!p.panic||!!threat||!!p.alertLevel;
  }
  if(peds.length>target+40)peds.length=target+40;
 }
@@ -13157,8 +13193,20 @@ function gzPick(arr){return arr[Math.floor(rnd()*arr.length)];}
 function gzNews(title){
  if(typeof gzSocietyNews==="function")gzSocietyNews(title);
 }
-function gzSayNow(text){
+function gzTalkReadTime(text,urgent){
+ /* v7.32 (Shoma 22:45): lines switched every 2.9s no
+    matter the length -- a 32-char line got 11 chars/s
+    while he is also watching the scene. Display time
+    now follows the length: about 5 chars/s plus a
+    base beat, shorter only for urgent shouts. */
+ var len=(text||"").length;
+ return urgent?Math.max(2.6,1.3+len*0.13)
+              :Math.max(3.6,1.9+len*0.17);
+}
+function gzSayNow(text,urgent){
  gzTalk.cur=text;msg=text;updateStatus();
+ gzTalk.shownAt=performance.now()/1000;
+ gzTalk.shownDur=gzTalkReadTime(text,urgent);
 }
 /* ---- discovery focus: faster than the Godzilla creep ---- */
 function gzFocusEvent(x,y,dur){
@@ -13396,6 +13444,24 @@ var GZ_TALK={
   "震電が突っ込んだ","爆発した……頭が崩れてる",
   "パラシュートが見えた","沈んでいく。終わったのか",
   "海底で何かが動いてるらしい","作戦は成功したって"],
+ childCalm:["ねえ、あの雲、変な形してる","海のにおいがする",
+  "あの船、すごく大きいね","鳥がいっぱい飛んでる",
+  "今日は風がつよいね","おなかすいた","あれ、パトカーだ"],
+ childScared:["お母さん、窓がバリバリいったよ",
+  "大きな声がして、耳が痛い","ねえ、あれ何？ 大きすぎるよ",
+  "怖い。帰りたい","地面がゆれてる。立ってられない",
+  "お母さん、手、つないで","あの音、なに？ うるさいよ",
+  "建物が倒れてる。逃げよう","足が震えて動けない",
+  "ねえ、早く行こうよ"],
+ childReplies:["ほんと？","見た！","怖いよ","ねえ、どうするの",
+  "お母さんは？","早く逃げよう","あれ、生きてるの？",
+  "耳、ふさいでいい？"],
+ elderOpeners:["なあ、","おい、","……","ほれ、","やれやれ、"],
+ elderReplies:["本当かい","見たのかい","信じられんのう",
+  "落ち着くんだ","家族に連絡せんと","手が震えるわい",
+  "こんなことは初めてじゃ","とにかく離れよう"],
+ motherPanic:["子供を連れて高台へ","手をつないで、離れないで",
+  "走って、振り返らないで","大丈夫、すぐそこだから"],
  replies:["本当か","見たのか","信じられない","落ち着け",
   "写真を撮れ","無線で確認しろ","距離を取ろう",
   "ニュースでもやってる","誰か知ってるか","気のせいじゃない",
@@ -13408,6 +13474,29 @@ function gzTalkPool(phase,ctxKind){
  if(phase==="calm")
   return ctxKind==="sea"?GZ_TALK.calmSea:GZ_TALK.calmTown;
  return GZ_TALK[phase]||GZ_TALK.calmTown;
+}
+var GZ_HARD_WORDS=["咆哮","避難指示","観測装置","封鎖","内陸",
+ "特番","浮上","生体反応","航跡","沿岸部","復旧","配置",
+ "駆逐艦","海神作戦","フロン","震電"];
+function gzTalkLineFor(speaker,phase,ctxKind,pool,extra,isReply){
+ var scared=(phase==="panic"||phase==="rampage"||
+  phase==="rise"||phase==="fins"||phase==="rumble"||
+  phase==="object"||phase.indexOf("wada-")===0);
+ if(speaker==="小学生"){
+  if(isReply)return speaker+"「"+gzPick(GZ_TALK.childReplies)+"」";
+  var cp=scared?GZ_TALK.childScared:GZ_TALK.childCalm;
+  return speaker+"「"+gzPick(cp)+"」";
+ }
+ if(speaker==="母親"&&scared&&rnd()<0.6)
+  return speaker+"「"+gzPick(GZ_TALK.motherPanic)+"」";
+ var obs=(extra.length&&rnd()<0.4)?gzPick(extra):gzPick(pool);
+ if(isReply){
+  var rp=speaker==="老人"?GZ_TALK.elderReplies:GZ_TALK.replies;
+  return speaker+"「"+gzPick(rp)+
+   (rnd()<0.55?"。"+obs:"")+gzPick(GZ_TALK.closers)+"」";
+ }
+ var op=speaker==="老人"?GZ_TALK.elderOpeners:GZ_TALK.openers;
+ return speaker+"「"+gzPick(op)+obs+gzPick(GZ_TALK.closers)+"」";
 }
 function gzTalkGenerate(phase,ctxKind){
  var speakers=ctxKind==="sea"?GZ_TALK.seaSpeakers
@@ -13428,13 +13517,10 @@ function gzTalkGenerate(phase,ctxKind){
   if(b===a)b=gzPick(speakers);
   var obs=(extra.length&&rnd()<0.4)?gzPick(extra):gzPick(pool);
   var lines=[];
-  lines.push(a+"「"+gzPick(GZ_TALK.openers)+obs+
-   gzPick(GZ_TALK.closers)+"」");
-  lines.push(b+"「"+gzPick(GZ_TALK.replies)+
-   (rnd()<0.55?"。"+gzPick(pool):"")+
-   gzPick(GZ_TALK.closers)+"」");
+  lines.push(gzTalkLineFor(a,phase,ctxKind,pool,extra,false));
+  lines.push(gzTalkLineFor(b,phase,ctxKind,pool,[],true));
   if(rnd()<0.45)
-   lines.push(a+"「"+gzPick(pool)+gzPick(GZ_TALK.closers)+"」");
+   lines.push(gzTalkLineFor(a,phase,ctxKind,pool,[],false));
   var key=gzTalkHash(lines.join("|"));
   if(gzTalkRemember(key))return lines;
  }
@@ -13444,13 +13530,24 @@ function gzTalkGenerate(phase,ctxKind){
 function gzTalkQueue(lines,urgent){
  if(!lines)return;
  var now=performance.now()/1000;
- lines.forEach(function(text,i){
-  gzTalk.q.push({text:text,at:now+(urgent?0.4:0)+i*2.9,
-   urgent:!!urgent});
+ /* each line waits for the previous line's reading
+    time, not a fixed 2.9s metronome */
+ var at=Math.max(now+(urgent?0.4:0),
+  gzTalk.q.length?gzTalk.q[gzTalk.q.length-1].at+
+   gzTalkReadTime(gzTalk.q[gzTalk.q.length-1].text,
+    gzTalk.q[gzTalk.q.length-1].urgent):0,
+  (gzTalk.shownAt||0)+(gzTalk.shownDur||0));
+ lines.forEach(function(text){
+  gzTalk.q.push({text:text,at:at,urgent:!!urgent,
+   phase:gzTalkPhase()});
+  at+=gzTalkReadTime(text,urgent);
  });
  if(gzTalk.q.length>9)gzTalk.q.splice(0,gzTalk.q.length-9);
 }
 function gzTalkPanic(kind){
+ /* v7.31 (Shoma 22:46): nobody keeps chatting calmly
+    once he is ashore -- drop queued calm lines */
+ gzTalk.q=gzTalk.q.filter(function(it){return it.urgent;});
  if(gzTalk.panicKind===kind)return;
  gzTalk.panicKind=kind;
  var phase=kind==="land"?"panic":kind==="rise"?"rise":"fins";
@@ -13467,7 +13564,7 @@ function gzTalkUpdate(dt){
    (now-gzTalk.scriptAt<(head.urgent?1.2:4.5));
   if(now>=head.at&&!scriptWait){
    gzTalk.q.shift();
-   gzSayNow(head.text);
+   gzSayNow(head.text,head.urgent);
   }
   return;
  }
@@ -13477,9 +13574,9 @@ function gzTalkUpdate(dt){
  var phase=gzTalkPhase(),ctxKind=gzTalkContext();
  gzTalkQueue(gzTalkGenerate(phase,ctxKind),
   phase==="panic"||phase==="rise"||phase==="fins");
- gzTalk.next=(phase==="calm"?16+rnd()*14:
-  phase==="panic"||phase==="rampage"?9+rnd()*7:
-  11+rnd()*9);
+ gzTalk.next=(phase==="calm"?20+rnd()*16:
+  phase==="panic"||phase==="rampage"?14+rnd()*10:
+  15+rnd()*11);
 }
 /* ---- the long omen ---- */
 function gzOmenBeat(text,newsTitle){
