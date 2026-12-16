@@ -276,3 +276,41 @@ function todoBoughtDone(id){
   closeSheet(); renderTodo();
 }
 
+/* renderMoney は家計簿モジュール側に置く (v7.33, BUG-025)。
+   以前は遅延読み込みの app-notifications.js 側にあり、通知ベルを
+   開く前に家計簿へ行くと renderMoney 未定義で画面が空白になった。
+   app-money.js は起動時の必須モジュールなので、ここなら必ずある。 */
+function renderMoney(){
+  if(!$('mnList')) return;
+  mnRenderCats();
+  const bal=mnBalance();
+  const wallet='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 016.5 5h12v3"/><rect x="4" y="7.5" width="16.5" height="11.5" rx="2.5"/><circle cx="16.5" cy="13.2" r="1.1" fill="currentColor" stroke="none"/></svg>';
+  if(bal===null){
+    $('mnBalance').innerHTML=wallet+'<span style="font-size:19px;color:var(--muted)">タップして記録</span>';
+  } else {
+    $('mnBalance').innerHTML=wallet+'<span>'+(bal<0?'−':'')+mnYen(bal)+'</span><small>≈ $'+Math.round(Math.abs(bal)/159).toLocaleString('en-US')+'</small>';
+  }
+  mnRenderPossibility(bal);
+  mnRenderFixed();
+  mnApplyTab();
+  const now=new Date();
+  const mk=now.getFullYear()+'-'+pad2(now.getMonth()+1);
+  const alive=(DB.money||[]).filter(m=>!m.deleted);
+  const month=alive.filter(m=>m.date.indexOf(mk)===0);
+  const sumOut=month.filter(m=>m.kind==='out').reduce((a,m)=>a+m.amount,0);
+  const sumIn=month.filter(m=>m.kind==='in').reduce((a,m)=>a+m.amount,0);
+  const net=sumIn-sumOut;
+  $('mnSumTitle').textContent=now.getFullYear()+'年'+(now.getMonth()+1)+'月';
+  $('mnSumOut').textContent=mnYen(sumOut);
+  $('mnSumIn').textContent=mnYen(sumIn);
+  $('mnSumNet').innerHTML=(net<0?'−':'')+mnYen(net)+'<small>≈ $'+Math.round(Math.abs(net)/159).toLocaleString('en-US')+'</small>';
+  $('mnListTitle').textContent='今月の記録';
+  const rows=month.slice().sort((a,b)=> a.date!==b.date ? (a.date<b.date?1:-1) : b.createdAt-a.createdAt);
+  $('mnList').innerHTML= rows.length ? rows.map(m=>{
+    const d=m.date.slice(5).replace('-','/');
+    return '<button type="button" class="mn-row" onclick="mnRowTap(\''+m.id+'\')">'
+      +'<span class="mn-date">'+d+'</span><span class="mn-catname">'+esc(m.cat)+'</span>'
+      +'<span class="mn-memo">'+esc(m.memo)+'</span>'
+      +'<span class="mn-amt'+(m.kind==='in'?' in':'')+'">'+(m.kind==='in'?'+':'−')+mnYen(m.amount)+'</span></button>';
+  }).join('') : '<p class="mn-empty">まだ記録がない。上の欄から最初の一件をどうぞ。</p>';
+}

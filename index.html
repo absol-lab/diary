@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.32">
+<meta name="app-version" content="7.34">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -452,7 +452,7 @@ try{
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=732"></script>
+  <script src="app-bgm-tracks.js?v=734"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -509,14 +509,14 @@ try{
       },2000); /* v7.05: music 2s after entry, not 10s of silence */
     }
     var STAGES=[
-      {css:'app.css?v=732',w:195},{css:'ui.css?v=732',w:192},
-      {js:'app-core.js?v=732',w:33},{js:'app-diary.js?v=732',w:51},
-      {js:'app-settings.js?v=732',w:72},{js:'app-sync.js?v=732',w:17},
-      {js:'app-memo.js?v=732',w:37},{js:'app-update.js?v=732',w:4},
-      {js:'app-todo.js?v=732',w:99},{js:'app-home.js?v=732',w:8},
-      {js:'app-money.js?v=732',w:19},{js:'app-init.js?v=732',w:2},
-      {js:'app-bgm.js?v=732',w:57},
-      {js:'app-sc2000.js?v=732',w:30}
+      {css:'app.css?v=734',w:195},{css:'ui.css?v=734',w:192},
+      {js:'app-core.js?v=734',w:33},{js:'app-diary.js?v=734',w:51},
+      {js:'app-settings.js?v=734',w:72},{js:'app-sync.js?v=734',w:17},
+      {js:'app-memo.js?v=734',w:37},{js:'app-update.js?v=734',w:4},
+      {js:'app-todo.js?v=734',w:99},{js:'app-home.js?v=734',w:8},
+      {js:'app-money.js?v=734',w:19},{js:'app-init.js?v=734',w:2},
+      {js:'app-bgm.js?v=734',w:57},
+      {js:'app-sc2000.js?v=734',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     /* v7.01 (Shoma 2026-12-16 11:02: settings from the
@@ -1086,7 +1086,7 @@ try{
            serve the broken cached bundle first on every
            device. Releases that do not touch the bundle
            keep the previous URL and its cache. */
-        sc.src='hv-world.js?v=732'+(retry?('&r='+retry+'_'+Date.now()):'');
+        sc.src='hv-world.js?v=734'+(retry?('&r='+retry+'_'+Date.now()):'');
         sc.async=true;
         sc.onload=function(){
           if(window.HVWorld) done(null);
@@ -1185,6 +1185,7 @@ try{
     }
     function fail(){
       essentialError=true; loading=false;
+      stopLoadingAudio(); holdBootMusic();
       if(status) status.textContent='ERROR';
       if(cancelBtn) cancelBtn.hidden=true;
       if(reload) reload.hidden=false;
@@ -1245,6 +1246,13 @@ try{
       setTimeout(function(){
         if(done||entered||essentialError||!loading) return;
         done=true;
+        /* v7.34 (Shoma 2026-12-16 23:58): the loading sound
+           cuts the instant loading ends and the BGM starts
+           at that same moment, from the head of the track. */
+        stopLoadingAudio();
+        window.__damplowBootMusicHeld=false;
+        if(bootMusic){ bootMusic.wanted=true; bootMusic.held=false;
+          if(bootMusic.ready){ try{ bootMusic.audio.currentTime=0; }catch(e){} } }
         try{ if(window.HVBGM&&HVBGM.startGesture) HVBGM.startGesture(); }catch(e){}
         hideSplash();
       },120);
@@ -1264,6 +1272,127 @@ try{
        muffle chain app-bgm uses (built here, adopted there;
        EQ/FX are spliced in front when app-bgm loads), never raw. */
     var bootMusic=null;
+    /* v7.34 (Shoma 2026-12-16 23:58): play the attached
+       MyInstants sound on the Loading screen after START.
+       Rights-ambiguous material: the audio itself lives
+       only in the private Drive relay
+       (damplow-loading-audio.json, {b64,mime}), never in
+       the public repository; the fetch path is traceable
+       from this code, so it is not completely private.
+       It is prepared behind the title screen and cached
+       on the device, loops while Loading is up, cuts the
+       instant loading ends (entry / Cancel / ERROR), and
+       the BGM -- held silent through Loading -- starts
+       at that same moment. */
+    var bootLoadingAudio=null;
+    var BOOT_LOADING_AUDIO_FILE='damplow-loading-audio.json';
+    var BOOT_LOADING_AUDIO_CACHE='damplow-loading-audio-v1';
+    var BOOT_LOADING_AUDIO_BYTES=303744;
+    function stopLoadingAudio(){
+      var la=bootLoadingAudio; if(!la) return;
+      la.wanted=false;
+      try{ la.audio.pause(); }catch(e){}
+      try{ la.audio.currentTime=0; }catch(e){}
+    }
+    function playLoadingAudio(){
+      var la=bootLoadingAudio; if(!la) return false;
+      la.wanted=true;
+      try{
+        la.audio.loop=true;
+        la.audio.volume=la.ready?0.8:0;
+        var pp=la.audio.play();
+        if(pp&&pp.catch) pp.catch(function(){});
+        return true;
+      }catch(e){ return false; }
+    }
+    function bootLoadingAudioBlob(attempt){
+      attempt=attempt||0;
+      function fromCache(){
+        if(!window.caches) return Promise.resolve(null);
+        return caches.open(BOOT_LOADING_AUDIO_CACHE).then(function(c){
+          return c.match(BOOT_LOADING_AUDIO_FILE).then(function(r){
+            return r?r.blob():null;
+          });
+        }).then(function(blob){
+          if(blob&&blob.size===BOOT_LOADING_AUDIO_BYTES) return blob;
+          return null;
+        }).catch(function(){ return null; });
+      }
+      return fromCache().then(function(blob){
+        if(blob) return blob;
+        var cfg=bootRelayCfg();
+        if(!cfg) throw new Error('relay not configured');
+        var ctrl=null,timer=null;
+        try{ ctrl=new AbortController();
+          timer=setTimeout(function(){ try{ctrl.abort();}catch(e){} },25000);
+        }catch(e){}
+        return fetch(cfg.url,{method:'POST',
+          headers:{'Content-Type':'text/plain;charset=utf-8'},
+          body:JSON.stringify({secret:cfg.secret,op:'get',
+            name:BOOT_LOADING_AUDIO_FILE}),
+          signal:ctrl?ctrl.signal:undefined
+        }).then(function(res){
+          if(timer)clearTimeout(timer);
+          if(!res.ok) throw new Error('relay HTTP '+res.status);
+          return res.text();
+        }).then(function(text){
+          var j=JSON.parse(text);
+          if(!j||!j.ok) throw new Error('relay error');
+          var c=j.content||'',m=c.indexOf('"b64"');
+          var q1=m>=0?c.indexOf('"',c.indexOf(':',m)+1):-1;
+          var q2=q1>=0?c.indexOf('"',q1+1):-1;
+          var b64=(q1>=0&&q2>q1)?c.slice(q1+1,q2):null;
+          if(!b64){ try{ b64=JSON.parse(c).b64; }catch(e){} }
+          if(!b64) throw new Error('loading audio empty');
+          return bootB64ToBlob(b64,'audio/mpeg');
+        }).then(function(b){
+          if(b.size!==BOOT_LOADING_AUDIO_BYTES)
+            throw new Error('loading audio truncated');
+          if(window.caches){
+            caches.open(BOOT_LOADING_AUDIO_CACHE).then(function(c){
+              return c.put(BOOT_LOADING_AUDIO_FILE,new Response(b,
+                {headers:{'Content-Type':'audio/mpeg'}}));
+            }).catch(function(){});
+          }
+          return b;
+        });
+      }).catch(function(e){
+        if(attempt<1) return bootLoadingAudioBlob(attempt+1);
+        throw e;
+      });
+    }
+    function prepareLoadingAudio(){
+      var audio=new Audio(
+        'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==');
+      audio.loop=true; audio.volume=0; audio.preload='auto';
+      bootLoadingAudio={audio:audio,url:null,ready:false,
+        wanted:false,failed:false,promise:null};
+      window.__damplowBootLoadingAudio=bootLoadingAudio;
+      document.addEventListener('visibilitychange',function(){
+        var la=bootLoadingAudio; if(!la) return;
+        if(document.hidden){ try{ la.audio.pause(); }catch(e){} }
+        else if(la.wanted&&loading) playLoadingAudio();
+      });
+      window.addEventListener('pagehide',function(){
+        var la=bootLoadingAudio; if(!la) return;
+        try{ la.audio.pause(); }catch(e){}
+      });
+      bootLoadingAudio.promise=bootLoadingAudioBlob().then(function(blob){
+        var la=bootLoadingAudio; if(!la) return false;
+        la.url=URL.createObjectURL(blob);
+        try{ la.audio.pause(); }catch(e){}
+        la.audio.src=la.url;
+        la.audio.loop=true;
+        la.audio.preload='auto';
+        try{ la.audio.load(); }catch(e){}
+        la.ready=true;
+        if(la.wanted&&loading) playLoadingAudio();
+        return true;
+      }).catch(function(){
+        if(bootLoadingAudio) bootLoadingAudio.failed=true;
+        return false;
+      });
+    }
     function bootMusicVol(){
       try{
         var v=parseFloat(localStorage.getItem('diaryStandalone.bgmVol.v1'));
@@ -1506,6 +1635,7 @@ try{
       window.__damplowBootMusicHeld=true;
       if(!bm) return;
       bm.wanted=false; bm.held=true;
+      if(bm.gain) bm.gain.gain.value=0;
       try{ bm.audio.pause(); }catch(e){}
     }
     function prepareBootMusic(){
@@ -1589,26 +1719,19 @@ try{
            track in and plays it the moment it lands. If BGM
            already loaded (settings first) and the user stopped
            it there, respect that instead of forcing sound. */
+        /* v7.34: START sounds the loading audio, not the
+           BGM. The BGM element is only unlocked muted in
+           this tap (gain 0, position rewound at entry), so
+           it can start the instant loading ends. */
+        playLoadingAudio();
         if(bootMusic&&!bootMusic.invalid){
-          var bmState=null;
-          try{ bmState=window.HVBGM&&HVBGM.getState?HVBGM.getState():null; }
-          catch(e){}
-          if(bmState&&(!bmState.on||bmState.stopped.home||bmState.ducked)){
-            if(window.HVBGM&&HVBGM.startGesture) HVBGM.startGesture();
-            return;
-          }
           ensureBootMusicGraph();
-          if(bootMusic.ready){ playBootMusic(); return; }
-          if(!bootMusic.adopted){
-            try{
-              if(bootMusic.gain) bootMusic.gain.gain.value=0;
-              else bootMusic.audio.volume=0;
-              var bp=bootMusic.audio.play();
-              if(bp&&bp.catch) bp.catch(function(){});
-            }catch(e){}
-            return;
-          }
-          if(window.HVBGM&&HVBGM.startGesture) HVBGM.startGesture();
+          try{
+            if(bootMusic.gain) bootMusic.gain.gain.value=0;
+            else bootMusic.audio.volume=0;
+            var bp=bootMusic.audio.play();
+            if(bp&&bp.catch) bp.catch(function(){});
+          }catch(e){}
           return;
         }
         if(!window.__damplowBootAudioEl){
@@ -1676,8 +1799,8 @@ try{
       pendingView='home';
       essentialError=false;
       closeSettingsOverlay();
-      window.__damplowBootMusicHeld=false;
-      if(bootMusic){ bootMusic.wanted=true; bootMusic.held=false; }
+      window.__damplowBootMusicHeld=true;
+      if(bootMusic){ bootMusic.wanted=true; bootMusic.held=true; }
       initAudioGesture();
       showLoading();
       var gen=++generation;
@@ -1726,6 +1849,7 @@ try{
     if(cancelBtn) cancelBtn.addEventListener('click',function(){
       if(entered||!loading) return;
       generation++;
+      stopLoadingAudio();
       holdBootMusic();
       worldWanted=false; worldWaived=false;
       if(worldWaitTimer){ clearTimeout(worldWaitTimer); worldWaitTimer=null; }
@@ -1799,6 +1923,7 @@ try{
     /* v6.28: prepare the home track immediately behind the
        title screen so START can play it in the same tap. */
     prepareBootMusic();
+    prepareLoadingAudio();
     showHome(); render();
     /* v5.82: resume after an ERROR reload instead of showing
        the title screen again. */

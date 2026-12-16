@@ -133,3 +133,16 @@ function renderHome(){
   hvRenderPlan();
 }
 
+/* hvInit はホーム側に置く (v7.33, BUG-025 と同型の取り残し)。
+   以前は遅延読み込みの app-notifications.js 末尾にあり、通知ベルを
+   開くまで部屋タップと20秒ごとの hvTick が登録されなかった。 */
+(function hvInit(){
+  const room=$('hvRoomTap');
+  if(room){
+    room.addEventListener('click', hvNextLine);
+    room.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); hvNextLine(); } });
+    const pos=$('hvPos');
+    if(pos) pos.addEventListener('animationend', ()=>{ pos.classList.remove('react'); });
+  }
+  setInterval(()=>{ if(currentView==='home') hvTick(); }, 20000);
+})();
