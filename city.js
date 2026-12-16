@@ -1246,7 +1246,306 @@ function drawResponder(r){
  gzSoftGlow(ctx,lp[0]+3,lp[1],TW()*0.20,TW()*0.14,
   flash?"80,140,255":"255,50,40",flash?0.22:0.85);
 }
+
+/* v6.94 (Shoma 10:36-10:37): after landfall society
+   moves -- emergency broadcast, evacuation orders,
+   traffic regulation, the government speaking, the
+   news carrying it, citizens reacting, and the
+   Self-Defense Forces deploying and firing. Their
+   shells and missiles hit and spark off his hide;
+   he does not flinch, lose HP or even turn -- not
+   a scratch ("ビクともしない"). The video player
+   is part of it: each society beat cuts the
+   top-right picture to the news caster / live
+   camera with the beat as its title (muted idle,
+   never interrupting a beam / ship-chase event
+   clip). Units drive in on roads like the
+   responders, keep their distance, redeploy when
+   he comes close, and can be crushed if he steps
+   on them. Depth-list items, always (10:04 rule). */
+var gzJSDF=[],gzShells=[];
+var gzSociety={t:-1,stage:0,lineT:0,newsFlip:false};
+function gzSocietyNews(title,camera){
+ gzSociety.newsFlip=!gzSociety.newsFlip;
+ if(window.HVVideoPlayer&&HVVideoPlayer.newsFlash)
+  HVVideoPlayer.newsFlash(title,
+   camera?2:(gzSociety.newsFlip?0:1));
+}
+function gzSocietySay(lines){
+ msg=lines[Math.floor(rnd()*lines.length)];updateStatus();
+}
+function gzJSDFStop(){
+ /* a road tile 9-15 tiles from him, spread by angle */
+ var cand=[];
+ for(var y=2;y<H-2;y++)for(var x=2;x<W-2;x++){
+  if(!gzRoadPass(x,y))continue;
+  var dx=x+0.5-gz.x,dy=y+0.5-gz.y;
+  var d=Math.hypot(dx,dy);
+  if(d<9||d>15.5)continue;
+  cand.push([x,y,d,Math.atan2(dy,dx)]);
+ }
+ if(!cand.length)return null;
+ cand.sort(function(a,b){return a[3]-b[3];});
+ var used=gzJSDF.map(function(u){
+  return Math.atan2(u.y-gz.y,u.x-gz.x);});
+ var best=null,bs=-1;
+ for(var i=0;i<cand.length;i++){
+  var sep=9;
+  for(var j=0;j<used.length;j++){
+   var da=Math.abs(cand[i][3]-used[j]);
+   da=Math.min(da,6.283-da);if(da<sep)sep=da;
+  }
+  var s=sep*3-Math.abs(cand[i][2]-12)*0.12+rnd()*0.4;
+  if(s>bs){bs=s;best=cand[i];}
+ }
+ return best;
+}
+function gzJSDFDeploy(kind){
+ var stop=gzJSDFStop();if(!stop)return false;
+ var bfs=gzRoadBFS(stop[0],stop[1]);if(!bfs)return false;
+ var cand=[];
+ for(var y=0;y<H;y++)for(var x=0;x<W;x++){
+  var d=bfs.dist[y*W+x];
+  if(d>=14&&d<=26)cand.push([x,y]);
+ }
+ if(!cand.length)return false;
+ var start=cand[Math.floor(rnd()*cand.length)];
+ var path=[],cur=start[1]*W+start[0],guard=0;
+ while(cur>=0&&guard++<600){
+  path.push([cur%W+0.5,((cur/W)|0)+0.5]);
+  if(cur===stop[1]*W+stop[0])break;
+  cur=bfs.par[cur];
+ }
+ if(path.length<2)return false;
+ gzJSDF.push({kind:kind,x:path[0][0],y:path[0][1],
+  path:path,pi:1,ang:0,cool:1+rnd()*3,seed:rnd()*100,
+  arrived:false,flash:0,redeploy:0});
+ return true;
+}
+function gzJSDFRedeploy(u){
+ var stop=gzJSDFStop();if(!stop)return false;
+ var start=gzNearestRoad(u.x,u.y,3);if(!start)return false;
+ var bfs=gzRoadBFS(stop[0],stop[1]);if(!bfs)return false;
+ if(bfs.dist[start[1]*W+start[0]]<0)return false;
+ var path=[],cur=start[1]*W+start[0],guard=0;
+ while(cur>=0&&guard++<600){
+  path.push([cur%W+0.5,((cur/W)|0)+0.5]);
+  if(cur===stop[1]*W+stop[0])break;
+  cur=bfs.par[cur];
+ }
+ if(path.length<2)return false;
+ u.path=path;u.pi=1;u.arrived=false;u.redeploy=6;
+ return true;
+}
+function gzJSDFFire(u){
+ var d=Math.hypot(gz.x-u.x,gz.y-u.y);
+ var missile=u.kind==="missile";
+ var tx=gz.x+(rnd()-0.5)*1.6,ty=gz.y+(rnd()-0.5)*1.6;
+ gzShells.push({x:u.x,y:u.y,z:elevAt(u.x,u.y)+14,
+  sx:u.x,sy:u.y,sz:elevAt(u.x,u.y)+14,
+  tx:tx,ty:ty,tz:elevAt(gz.x,gz.y)+45+rnd()*65,
+  t:0,dur:missile?1.15:Math.max(0.4,d*0.055),
+  missile:missile,seed:rnd()*100});
+ u.flash=0.14;
+}
+function gzJSDFUpdate(dt){
+ var active=gz.landed&&gz.mode!=="absent"&&
+  gz.mode!=="omen"&&gz.mode!=="dead"&&gz.mode!=="leave";
+ if(!active){
+  if(gzJSDF.length)gzJSDF.length=0;
+  if(gzShells.length)gzShells.length=0;
+  return;
+ }
+ for(var si=gzShells.length-1;si>=0;si--){
+  var sh=gzShells[si];sh.t+=dt;
+  var k=Math.min(1,sh.t/sh.dur);
+  sh.x=sh.sx+(sh.tx-sh.sx)*k;
+  sh.y=sh.sy+(sh.ty-sh.sy)*k;
+  sh.z=sh.sz+(sh.tz-sh.sz)*k+
+   (sh.missile?Math.sin(k*Math.PI)*46:Math.sin(k*Math.PI)*7);
+  if(sh.missile&&rnd()<0.75)
+   gzFire.push({kind:"flame",x:sh.x,y:sh.y,z:sh.z,
+    vx:0,vy:0,vz:2,life:0,max:0.55,seed:rnd()});
+  if(k>=1){
+   /* hit -- sparks and a puff of dust off the hide.
+      No damage, no flinch, no anger: not a scratch. */
+   for(var fi=0;fi<5;fi++)
+    gzFire.push({kind:"flame",x:sh.tx,y:sh.ty,z:sh.tz,
+     vx:(rnd()-0.5)*2.4,vy:(rnd()-0.5)*2.4,vz:6+rnd()*10,
+     life:0,max:0.4+rnd()*0.35,seed:rnd()});
+   gzDust.push({x:sh.tx,y:sh.ty,z:sh.tz,
+    vx:(rnd()-0.5)*0.7,vy:(rnd()-0.5)*0.7,vz:3,
+    r:0.32,life:0,max:1.5+rnd()});
+   gzShells.splice(si,1);
+  }
+ }
+ for(var ui=gzJSDF.length-1;ui>=0;ui--){
+  var u=gzJSDF[ui];
+  u.flash=Math.max(0,u.flash-dt);
+  u.redeploy-=dt;
+  var dist=Math.hypot(gz.x-u.x,gz.y-u.y);
+  if(dist<1.8){
+   gzFire.push({kind:"flame",x:u.x,y:u.y,
+    z:elevAt(u.x,u.y)+10,vx:0,vy:0,vz:14,
+    life:0,max:1.6,seed:rnd()});
+   gzJSDF.splice(ui,1);
+   gzSocietySay(["自衛隊の車両が踏み潰された",
+    "展開していた自衛隊車両が、足の下で潰れた",
+    "自衛隊車両、連絡途絶。ゴジラの進路上だった"]);
+   continue;
+  }
+  if(dist<6&&u.redeploy<=0)gzJSDFRedeploy(u);
+  if(!u.arrived&&u.path&&u.pi<u.path.length){
+   var pt=u.path[u.pi];
+   var pdx=pt[0]-u.x,pdy=pt[1]-u.y,pd=Math.hypot(pdx,pdy);
+   if(pd>0.001){
+    var want=Math.atan2(pdy,pdx),da=want-u.ang;
+    while(da>Math.PI)da-=Math.PI*2;
+    while(da<-Math.PI)da+=Math.PI*2;
+    u.ang+=da*Math.min(1,dt*5);
+    var step=Math.min(pd,2.7*dt);
+    u.x+=pdx/pd*step;u.y+=pdy/pd*step;
+   }
+   if(pd<0.09)u.pi++;
+   if(u.pi>=u.path.length)u.arrived=true;
+  }else{
+   u.arrived=true;
+   var want2=Math.atan2(gz.y-u.y,gz.x-u.x),da2=want2-u.ang;
+   while(da2>Math.PI)da2-=Math.PI*2;
+   while(da2<-Math.PI)da2+=Math.PI*2;
+   u.ang+=da2*Math.min(1,dt*2.2);
+   u.cool-=dt;
+   if(u.cool<=0&&dist>=5.5&&dist<=19&&gz.act!=="beam"){
+    gzJSDFFire(u);
+    if(u.kind==="missile"&&rnd()<0.5)
+     setTimeout(function(uu){return function(){
+      if(gzJSDF.indexOf(uu)>=0)gzJSDFFire(uu);};}(u),260);
+    u.cool=u.kind==="missile"?6+rnd()*5:2.6+rnd()*2.6;
+   }
+  }
+ }
+}
+function gzDrawJSDF(u){
+ var baseZ=elevAt(u.x,u.y)+0.8;
+ var rot=u.ang*180/Math.PI;
+ var hx=Math.cos(u.ang),hy=Math.sin(u.ang);
+ var olive=["#3d4630","#55613f","#6d7a52"];
+ if(u.kind==="missile"){
+  boxRot(u.x,u.y,0.78,0.36,rot,11,olive,baseZ);
+  boxRot(u.x+hx*0.22,u.y+hy*0.22,0.26,0.32,rot,14,
+   ["#2c3626","#3d4a34","#55613f"],baseZ);
+  /* launch tubes, raised toward him */
+  for(var ti=-1;ti<=1;ti++){
+   var bx=u.x-hx*0.16-hy*ti*0.11,by=u.y-hy*0.16+hx*ti*0.11;
+   var p0=proj(bx,by,baseZ+13);
+   var p1=proj(bx+hx*0.42,by+hy*0.42,baseZ+27);
+   ctx.strokeStyle="#39422e";ctx.lineWidth=Math.max(2,TW()*0.07);
+   ctx.lineCap="round";ctx.beginPath();
+   ctx.moveTo(p0[0],p0[1]);ctx.lineTo(p1[0],p1[1]);ctx.stroke();
+  }
+ }else{
+  boxRot(u.x,u.y,0.82,0.42,rot,10,olive,baseZ);
+  boxRot(u.x-hx*0.04,u.y-hy*0.04,0.44,0.34,rot,15,olive,baseZ);
+  var m0=proj(u.x+hx*0.14,u.y+hy*0.14,baseZ+14);
+  var m1=proj(u.x+hx*0.72,u.y+hy*0.72,baseZ+17);
+  ctx.strokeStyle="#333d29";ctx.lineWidth=Math.max(2,TW()*0.06);
+  ctx.lineCap="round";ctx.beginPath();
+  ctx.moveTo(m0[0],m0[1]);ctx.lineTo(m1[0],m1[1]);ctx.stroke();
+ }
+ if(u.flash>0){
+  var fp=proj(u.x+hx*0.78,u.y+hy*0.78,baseZ+17);
+  gzSoftGlow(ctx,fp[0],fp[1],TW()*0.34,TW()*0.24,
+   "255,196,90",0.9*u.flash/0.14);
+ }
+}
+function gzDrawShell(sh){
+ var p=proj(sh.x,sh.y,sh.z);
+ var back=0.05;
+ var q=proj(sh.sx+(sh.tx-sh.sx)*Math.max(0,sh.t/sh.dur-back),
+  sh.sy+(sh.ty-sh.sy)*Math.max(0,sh.t/sh.dur-back),
+  sh.sz+(sh.tz-sh.sz)*Math.max(0,sh.t/sh.dur-back)+
+  (sh.missile?Math.sin(Math.max(0,sh.t/sh.dur-back)*Math.PI)*46:0));
+ ctx.strokeStyle=sh.missile?"rgba(255,214,150,0.95)"
+  :"rgba(255,232,170,0.9)";
+ ctx.lineWidth=sh.missile?2.4:1.7;ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(q[0],q[1]);ctx.lineTo(p[0],p[1]);
+ ctx.stroke();
+ gzSoftGlow(ctx,p[0],p[1],TW()*0.13,TW()*0.10,
+  "255,214,130",0.85);
+}
+var GZ_SOCIETY_LINES=[
+ "避難指示が拡大された。沿岸部から内陸へ、住民が移動している",
+ "交通規制が敷かれた。主要道路は避難車両と自衛隊車両のみ通行できる",
+ "政府が会見を開いた。「国民の安全を最優先に、総力を挙げて対応する」",
+ "ニュースは特番体制に入った。キャスターが避難を呼びかけ続けている",
+ "市民は高台や内陸へ逃げている。駅前は人で溢れている",
+ "自衛隊の攻撃が続いている。命中しているが、効いている様子はない",
+ "官房長官「自衛隊に防衛出動が命じられた。冷静な避難をお願いしたい」",
+ "沿岸のライブカメラ映像が、ニュースで繰り返し流されている",
+ "避難所が開設された。毛布と水が運び込まれている",
+ "電車は運転を見合わせている。踏切の向こうで、人が走っている",
+ "消防と救急が、倒壊した建物へ向かっている",
+ "市民のスマートフォンに、避難を促す通知が一斉に届いた"];
+function gzSocietyUpdate(dt){
+ var active=gz.landed&&gz.mode!=="absent"&&
+  gz.mode!=="omen"&&gz.mode!=="dead"&&gz.mode!=="leave";
+ if(!active){gzSociety.t=-1;gzSociety.stage=0;return;}
+ if(gzSociety.t<0){gzSociety.t=0;gzSociety.stage=0;
+  gzSociety.lineT=0;}
+ gzSociety.t+=dt;
+ var t=gzSociety.t,st=gzSociety.stage;
+ function beat(at,fn){if(st<at&&t>=at){gzSociety.stage=at;fn();}}
+ beat(1,function(){
+  gzSocietyNews("緊急放送");});
+ beat(7,function(){
+  gzSocietySay(["避難指示が出された。沿岸部の住民は直ちに避難を",
+   "沿岸部に避難指示。住民が内陸へ動き始めた",
+   "自治体が避難指示を出した。海岸には近づかないでください"]);
+  gzSocietyNews("速報・避難指示");});
+ beat(13,function(){
+  gzSocietySay(["交通規制が始まった。主要道路は封鎖されている",
+   "警察が沿岸部への道路を封鎖した。避難車両のみ通行できる",
+   "交通規制が敷かれた。ゴジラの進路周辺は立入禁止になった"]);
+  gzSocietyNews("交通規制",true);});
+ beat(19,function(){
+  gzSocietySay(["政府が発表した。「自衛隊に防衛出動を命じた」",
+   "官房長官が会見した。「巨大生物への対応に総力を挙げる」",
+   "政府は対策本部を設置した。自衛隊の展開が始まる"]);
+  gzSocietyNews("政府発表");});
+ beat(25,function(){
+  var n=0;
+  for(var i=0;i<6;i++)if(gzJSDFDeploy("tank"))n++;
+  for(var j=0;j<2;j++)if(gzJSDFDeploy("missile"))n++;
+  gzSocietySay(["自衛隊の戦車とミサイル車両が、街路に展開を始めた",
+   "自衛隊が展開した。戦車がゴジラの進路を囲むように配置につく",
+   "自衛隊車両が次々に到着している。砲口がゴジラを向いた"]);
+  gzSocietyNews("自衛隊、展開",true);});
+ beat(34,function(){
+  gzSocietySay(["自衛隊が攻撃を開始した。砲撃とミサイルがゴジラに命中している",
+   "自衛隊、一斉射撃。弾がゴジラの体に当たって火花を散らしている",
+   "攻撃開始。ミサイルが尾を引いてゴジラへ飛んでいく"]);
+  gzSocietyNews("速報・攻撃開始");});
+ beat(44,function(){
+  gzSocietySay(["命中している。だが、ゴジラはビクともしない",
+   "砲撃は当たっている。しかし、効いている様子がまったくない",
+   "自衛隊の攻撃は、ゴジラの皮膚に火花を散らすだけだった"]);
+  gzSocietyNews("攻撃、効かず");});
+ beat(56,function(){
+  gzSocietySay(["ニュースが伝えている。「攻撃は続いていますが、生物は止まりません」",
+   "キャスターが繰り返している。「沿岸部の方は、直ちに避難してください」",
+   "市民の反応は広がっている。内陸へ向かう人の列が続いている"]);
+  gzSocietyNews("特番");});
+ if(t>56){
+  gzSociety.lineT-=dt;
+  if(gzSociety.lineT<=0&&gz.act!=="beam"){
+   gzSociety.lineT=26+rnd()*14;
+   gzSocietySay(GZ_SOCIETY_LINES);
+   gzSocietyNews("東京湾岸・現在",rnd()<0.4);
+  }
+ }
+}
 function gzDisasterUpdate(dt){
+ gzJSDFUpdate(dt);gzSocietyUpdate(dt);
  var env=cityEnv();
  Object.keys(gzFires).forEach(function(key){
   var f=gzFires[key];f.t+=dt;
@@ -8437,8 +8736,8 @@ function gzHeliUpdate(dt){
     soon. First a ship's crew spots the fins, then
     they report it, and only a while after that does
     the helicopter fly in from far away. */
- if(investigating&&gz.broadcastPending){
-  if(!gz.discovered&&(gz.appearT||0)>=16)gz.discovered=true;
+ if(investigating){
+  if(gz.broadcastPending&&!gz.discovered&&(gz.appearT||0)>=16)gz.discovered=true;
   if(gz.discovered&&!gz.reported&&(gz.appearT||0)>=28)
    gz.reported=true;
   /* v6.80 (Shoma 09:06): the crew and the JMSDF panic,
@@ -8452,13 +8751,20 @@ function gzHeliUpdate(dt){
      appearance, so the combination is effectively
      never the same twice. */
   if(!gz._dlgPick){
-   /* v6.85 (Shoma 09:51): nobody would call them
-      dorsal fins at first -- just a row of dark
-      protrusions breaking the surface, rocks or
-      wreckage for all anyone knows; the thought
-      that it might be alive comes much later, and
-      "dorsal fins" only once the helicopter is
-      looking down at the whole row. */
+   /* v6.94 (Shoma 10:36): the recognition arc must
+      not be skipped -- first a giant OBJECT (a row of
+      dark protrusions, reef / wreckage / structure),
+      then a life sign is detected (rhythmic sonar /
+      thermal pulse), and only after the helicopter
+      sees the fin row and the face from above is it
+      settled that the object is a living creature.
+      Countless patterns: 14 beats x 10 wordings,
+      one picked at random per beat per appearance,
+      so the combination is effectively never the
+      same twice -- but the outline never moves:
+      object -> life sign -> creature. No "dorsal
+      fins", no face, no living thing before its
+      stage. */
    var _beats=[
    [16,["船員「……船長、あれ何ですか。海面に、黒い突起が並んでます」",
         "船員「船長、左舷前方。海面に何か出てます。岩礁ですか、あれ」",
@@ -8466,68 +8772,140 @@ function gzHeliUpdate(dt){
         "船員「船長、レーダーに何も。でも目で見えてます。突起が並んでます」",
         "船員「なんだあれ……海面が盛り上がって、黒い塊が」",
         "船員「船長、あれ島じゃありませんよね。海図にないはずです」",
-        "船員「……双眼鏡をくれ。あれは……何だ、岩か？」"]],
+        "船員「……双眼鏡をくれ。あれは……何だ、岩か？」",
+        "船員「船長、海面に物体です。黒い突起が、列になって浮かんでます」",
+        "船員「……あれ、構造物ですか。海の真ん中に、こんなもの」",
+        "船員「左舷前方、海面に正体不明の物体。……でかいです」"]],
    [19,["船員「でかい。あの突起、一つ一つがうちの船より高いです」",
         "船員「岩にしては、きれいに列になってますね」",
         "船員「漂流物じゃありません。あんな大きなもの、湾にないはず」",
         "船員「沈んだ船の残骸か？ ……いや、形が違う」",
         "船員「列がずっと後ろまで続いてます。どこまで伸びてるんだ」",
         "船員「波の立ち方がおかしいです。あの周りだけ白く泡立って」",
-        "船員「……待ってください。あれ、さっきより近づいてませんか」"]],
+        "船員「……待ってください。あれ、さっきより近づいてませんか」",
+        "船員「物体の全長、測れません。後ろが波に隠れて、まだ続いてます」",
+        "船員「建造物にしては、水面から出てる部分が不規則です」",
+        "船員「あんな物体、湾に入ってきたら誰か気づくはずです」"]],
    [22,["船長「落ち着け。距離を取れ。……待て、あれ動いてるのか？」",
         "船長「舵を切れ、離れるんだ。……列全体が、こっちへ来てる」",
         "船長「全員、衝撃に備えろ。……岩が動くわけないだろう」",
         "船長「機関、全速。……だめだ、あの白い波の方が速い」",
         "船長「落ち着けと言ってる。……あの波の立ち方は何だ」",
-        "船長「距離を取れ。近づくな。……白い波が、こっちへ伸びてる」"]],
+        "船長「距離を取れ。近づくな。……白い波が、こっちへ伸びてる」",
+        "船長「物体が移動してる。……潮の流れじゃない、まっすぐ来てる」",
+        "船長「進路を変えろ。あの物体の正面に入るな」",
+        "船長「……航跡が伸びてる。物体が、自分で進んでるように見える」",
+        "船長「全員、落水に備えろ。波が来る」"]],
    [25,["船員「無線、無線！ 海保か自衛隊か、どっちに連絡するんです」",
         "船員「通報を！ ……何て言えばいいんです、あれを」",
         "船員「海保に連絡を。……信じてもらえるんですか、こんな話」",
         "船員「無線が繋がりません。……いや、繋がった。誰か出てくれ」",
         "船員「船長、通報を許可してください。今すぐです」",
-        "船員「自衛隊か、海保か。とにかく誰か来てくれ」"]],
-   [28,["通報「こちら東京湾内の船舶。海面に正体不明の突起の列を確認。移動している。確認を要請する」",
-        "通報「緊急、緊急。東京湾内、巨大な黒い突起が列になって海面を移動中。救援と確認を要請する」",
+        "船員「自衛隊か、海保か。とにかく誰か来てくれ」",
+        "船員「物体って言えばいいんですか。巨大な物体が近づいてるって」",
+        "船員「位置を送ります。……あれの進行方向も、沿岸です」",
+        "船員「船長、無線の向こう、笑ってます。信じてない」",
+        "船員「写真を撮れ。証拠がないと、誰も信じない」"]],
+   [28,["通報「こちら東京湾内の船舶。海面に正体不明の巨大な物体を確認。移動している。確認を要請する」",
+        "通報「緊急、緊急。東京湾内、巨大な物体が海面を移動中。救援と確認を要請する」",
         "通報「こちら湾内の船舶。海面から突起が並んで出て、沿岸へ向かっている。岩礁ではない」",
-        "通報「メーデー、メーデー。正体不明の巨大なものに追われている。東京湾内、至急応答されたし」",
+        "通報「メーデー、メーデー。正体不明の巨大な物体に追われている。東京湾内、至急応答されたし」",
         "通報「こちら東京湾内の船舶。船より高い突起の列を確認。白い波を立てて移動中」",
-        "通報「緊急通報。東京湾に正体不明の巨大な列が出現、北上中。繰り返す、北上中」"]],
-   [32,["海上自衛隊「了解。……突起の列が移動している、と言ったか。もう一度言ってくれ」",
+        "通報「緊急通報。東京湾に正体不明の巨大な物体が出現、北上中。繰り返す、北上中」",
+        "通報「こちら東京湾内の船舶。巨大な物体が沿岸へ接近中。付近の船舶に警告を」",
+        "通報「緊急。海面に巨大な物体、全長不明。航跡を引いて沿岸へ向かっている」",
+        "通報「こちら湾内の船舶。物体は止まらない。確認機の派遣を要請する」",
+        "通報「メーデー。巨大な物体が接近、衝突の危険。東京湾内、応答されたし」"]],
+   [32,["海上自衛隊「了解。……巨大な物体が移動している、と言ったか。もう一度言ってくれ」",
         "海上自衛隊「こちら海上自衛隊。……聞き間違いではないな。岩礁ではないんだな」",
         "海上自衛隊「了解した。……念のため確認する。漂流物ではないんだな」",
         "海上自衛隊「……もう一度、ゆっくり言ってくれ。何を確認した」",
         "海上自衛隊「受信した。……こちらでもレーダーに何か出ている。続けろ」",
-        "海上自衛隊「了解。落ち着いて現在位置と進行方向を言え」"]],
-   [36,["船員「間違いありません。突起が列になって、船より高く……動いてる、こっちへ来てる！」",
+        "海上自衛隊「了解。落ち着いて現在位置と進行方向を言え」",
+        "海上自衛隊「物体の大きさは。……船より高い、と言ったか」",
+        "海上自衛隊「こちらでも沿岸の観測装置を確認している。通報を続けろ」",
+        "海上自衛隊「……建造物の可能性は。海図にないものが、湾の中に」",
+        "海上自衛隊「了解。付近の船舶には退避を指示した」"]],
+   [36,["船員「間違いありません。物体が列になって、船より高く……動いてる、こっちへ来てる！」",
         "船員「本当です！ 白い波がまっすぐ伸びて、こっちへ来てます」",
-        "船員「……船長、あれの先頭。顔みたいなものが、海面から出てます」",
-        "船員「間違いない。列全体がうねってます。……生きてるみたいに」",
+        "船員「物体の先頭が波を切ってます。航跡がずっと後ろまで」",
+        "船員「間違いない。列全体がうねってます。……波のせいじゃありません」",
         "船員「速い。船の全速より速い。沿岸へ向かってます」",
-        "船員「……まさか。あれ、生き物なんですか」"]],
-   [40,["海上自衛隊「確認のヘリを出す。船舶は直ちに離脱せよ。繰り返す、近づくな」",
+        "船員「物体は進路を変えません。まっすぐ沿岸へ行きます」",
+        "船員「白い泡が物体の周りで沸いてます。海面が盛り上がって」",
+        "船員「距離が縮んでます。物体の方が、ずっと速い」",
+        "船員「……あのうねり方、波に揺られてるんじゃありません」",
+        "船員「物体の周りだけ、海が荒れてます。近づけません」"]],
+   [39,["船員「船長、魚群探知機が……物体の下に、規則的な反応が出てます」",
+        "船員「水中聴音に、一定の間隔の音が入ってます。……脈みたいに」",
+        "海上自衛隊「沿岸の観測装置にも反応がある。物体から、規則的な低周波が出ている」",
+        "船員「ソナーの反応が、物体と一緒に移動してます。一定のリズムで」",
+        "海上自衛隊「熱源を確認した。物体の内部に、周囲より高い温度の反応がある」",
+        "船員「……音が強くなってます。物体が近づくほど、間隔は一定のまま」",
+        "海上自衛隊「水中音響の記録を解析中だ。……機械の音ではない」",
+        "船員「船長、あの反応、エンジンじゃありません。規則的すぎます」",
+        "海上自衛隊「反応は物体の中心部から出ている。繰り返す、中心部からだ」",
+        "船員「……聞こえますか。この低い音、一定の間隔で、ずっと」"]],
+   [42,["海上自衛隊「解析結果が出た。……生体反応だ。あの物体から、生体反応が出ている」",
+        "海上自衛隊「……信じがたいが、反応は生体のものと一致する。生体反応を確認した」",
+        "船員「生体反応……？ じゃあ、あの物体は……生きてるんですか」",
+        "海上自衛隊「繰り返す。巨大な物体から生体反応を確認。生物の可能性がある」",
+        "船長「……物体じゃ、ないのか。あれは、生き物なのか」",
+        "海上自衛隊「脈動と熱源、どちらも生体の反応だ。……こんな大きさで」",
+        "船員「船長、聞きましたか。生体反応ですって。あんな大きな」",
+        "海上自衛隊「確認を急ぐ。生体反応は強まっている。物体は沿岸へ向かっている」",
+        "船員「……じゃあ、あの突起は。あの列は、体の一部なんですか」",
+        "海上自衛隊「断定はしない。だが、生体反応であることは間違いない」"]],
+   [45,["海上自衛隊「確認のヘリを出す。船舶は直ちに離脱せよ。繰り返す、近づくな」",
         "海上自衛隊「ヘリを発進させる。付近の船舶は湾口へ退避せよ」",
         "海上自衛隊「確認機を向かわせる。それまで距離を保て、決して近づくな」",
         "海上自衛隊「了解、ヘリを出す。沿岸の部隊にも連絡した。離脱せよ」",
         "海上自衛隊「こちらで対応する。船舶は直ちにその海域を離れろ」",
-        "海上自衛隊「発進準備に入った。……本当に動いているのか、確認する」"]],
-   [44,["ヘリ「こちら確認機、離陸した。……突起の列って、本当なのか」",
-        "ヘリ「確認機、発進。……巨大なものって、本気で言ってるのか」",
+        "海上自衛隊「発進準備に入った。……生体反応の正体を、目で確認する」",
+        "海上自衛隊「沿岸部隊に展開を指示した。ヘリは上空から確認する」",
+        "海上自衛隊「確認機が向かう。船舶は物体の進路上から退避せよ」",
+        "海上自衛隊「政府にも報告した。……前例のない事態だ」",
+        "海上自衛隊「ヘリを出す。生体反応の中心を、上から確かめる」"]],
+   [49,["ヘリ「こちら確認機、離陸した。……生体反応って、本当なのか」",
+        "ヘリ「確認機、発進。……巨大な物体に生体反応、本気で言ってるのか」",
         "ヘリ「こちら確認機。湾上空へ向かう。……何が見えるんだ」",
         "ヘリ「離陸した。サーチライト用意。……岩礁じゃないのか」",
         "ヘリ「確認機、了解。……冗談みたいな話だが、行く」",
-        "ヘリ「こちら確認機。沿岸を越えた。海面を捜索する」"]],
-   [52,["船員「見えますか、そっちから。白い波がまっすぐ沿岸へ向かってます」",
+        "ヘリ「こちら確認機。沿岸を越えた。海面を捜索する」",
+        "ヘリ「生体反応の位置は受信した。……あの大きさで、生きてるって」",
+        "ヘリ「確認機、湾上空。白い航跡を探している」",
+        "ヘリ「……見えてきた。海面に、白い波の列が伸びてる」",
+        "ヘリ「こちら確認機。物体の進路の先に、沿岸部がある」"]],
+   [53,["船員「見えますか、そっちから。白い波がまっすぐ沿岸へ向かってます」",
         "船員「そちらの下です！ 白く泡立った水の真ん中に、黒い列が」",
-        "船員「波の跡を辿ってください。先頭に、顔みたいなものがあります」",
+        "船員「波の跡を辿ってください。先頭が波を切ってます」",
         "船員「見えますか。あの白い航跡です。まっすぐ沿岸へ」",
         "船員「こちらからは突起の列が見えます。そちらはどうです」",
-        "船員「速いですよ。見失わないでください」"]],
-   [60,["ヘリ「視認した。……なんだあれは。あの突起、背鰭だ。背鰭が列になってる」",
+        "船員「速いですよ。見失わないでください」",
+        "船員「生体反応の音、まだ続いてます。一定の間隔で」",
+        "船員「物体の列、そちらの真下です。ライトを当ててください」",
+        "船員「沿岸まで、もう距離がありません。急いでください」",
+        "船員「白い波の先頭です。あそこを照らしてください」"]],
+   [57,["ヘリ「視認した。……なんだあれは。あの突起、背鰭だ。背鰭が列になってる」",
         "ヘリ「……見えた。あれは背鰭だ。でかい。こんなものが湾の中に」",
-        "ヘリ「視認。背鰭の列と、顔。……生き物だ、間違いない」",
+        "ヘリ「視認。背鰭の列と、顔。……海面から顔が出てる」",
         "ヘリ「こちら確認機。……本当だった。背鰭が海面を切って進んでる」",
         "ヘリ「見えた。白い波の中に背鰭。……信じられん大きさだ」",
-        "ヘリ「視認した。繰り返す、巨大な背鰭の列を視認した。沿岸へ向かっている」"]]];
+        "ヘリ「視認した。繰り返す、巨大な背鰭の列を視認した。沿岸へ向かっている」",
+        "ヘリ「……顔だ。先頭に、巨大な顔がある。目が、こっちを見た」",
+        "ヘリ「背鰭の列がうねってる。体が海の中で動いてる」",
+        "ヘリ「ライトに照らされた。……あれは、体の背中だ」",
+        "ヘリ「視認。背鰭と顔を確認。生体反応の正体は、これだ」"]],
+   [61,["海上自衛隊「確認した。生体反応と一致する。……あれは物体ではない。巨大な生物だ」",
+        "ヘリ「間違いない。あれは生物だ。巨大な生物が、沿岸へ向かっている」",
+        "海上自衛隊「繰り返す。巨大な生物を確認した。沿岸部に警戒を」",
+        "船員「……生き物だったんだ。あんな大きな生き物が、湾の中に」",
+        "海上自衛隊「生物と判明した。政府に報告する。沿岸の避難準備を」",
+        "ヘリ「こちら確認機。巨大な生物が泳いでいる。繰り返す、生物だ」",
+        "船長「……物体じゃなかった。生きてる。あれは、生きてるんだ」",
+        "海上自衛隊「生体反応の正体は巨大な生物。沿岸部隊、展開を急げ」",
+        "ヘリ「信じられん。だが、目の前にいる。巨大な生物が、まっすぐ来る」",
+        "海上自衛隊「確認完了。あれは巨大な生物である。沿岸部は直ちに備えよ」"]]];
    gz._dlgPick=_beats.map(function(b){
     return [b[0],b[1][Math.floor(rnd()*b[1].length)]];
    });
@@ -8741,7 +9119,7 @@ function gzHeliUpdate(dt){
      the emergency broadcast only after landfall
      (Shoma 07:53-07:54) */
   gz.appearHold=7;
-  msg="正体不明の巨大生物、東京湾に出現";
+  msg="正体不明の巨大な物体、東京湾に出現";
   updateStatus();
  }
  if(gzHeli.depart>7){gzHeli.t=-1;gzHeli.wait=0;gzHeli.beam=0;}
@@ -10881,6 +11259,7 @@ function gzSpawnGodzilla(route){
  gz.shipBiteShip=null;gz.shipBiteT=null;gz.shipBiteDone=false;
  gz.shipBiteHit=false;gz.shipBiteDropped=false;
  gz.coastPanicMsg=false;gz._shipRouteRebuilt=false;
+ gzJSDF.length=0;gzShells.length=0;gzSociety.t=-1;gzSociety.stage=0;
  /* v6.74: no helicopter left over from before */
  gzHeli.t=-1;gzHeli.wait=0;gzHeli.beam=0;gzHeli.state="gone";
  /* v6.66: the fins surface quietly far offshore --
@@ -10889,7 +11268,7 @@ function gzSpawnGodzilla(route){
  gzFire.push({kind:"ripple",x:gz.x,y:gz.y,
   z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,
   life:0,max:6.5,seed:rnd(),strength:0.55,scale:3.4});
- msg="海面に、背鰭が見える…";updateStatus();
+ msg="海面に、黒い突起の列が見える…";updateStatus();
  /* v6.65 (Shoma 06:14): first the dorsal fins surface
     far offshore; a JMSDF helicopter comes to look --
     "what is that" -- and lights the fins; the
@@ -15004,6 +15383,12 @@ function drawCity(dt){
  gzResponders.forEach(function(r){
   items.push({d:depthKey(r.x,r.y),type:"responder",o:r});
  });
+ gzJSDF.forEach(function(u){
+  items.push({d:depthKey(u.x,u.y),type:"jsdf",o:u});
+ });
+ gzShells.forEach(function(sh){
+  items.push({d:depthKey(sh.x,sh.y)+0.03,type:"shell",o:sh});
+ });
  peds.forEach(function(p){
   items.push({d:depthKey(p.x,p.y),type:"ped",o:p});
  });
@@ -15084,6 +15469,8 @@ function drawCity(dt){
   }
   else if(it.type==="car")drawCar(it.o);
   else if(it.type==="responder")drawResponder(it.o);
+  else if(it.type==="jsdf")gzDrawJSDF(it.o);
+  else if(it.type==="shell")gzDrawShell(it.o);
   else if(it.type==="ped")drawPed(it.o);
   else if(it.type==="train")drawTrainCar(it.o);
   else if(it.type==="ship")drawShip(it.o);

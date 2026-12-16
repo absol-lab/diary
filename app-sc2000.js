@@ -619,6 +619,8 @@
       VP_IDLE_SOURCES.length];
     vpIdleKind = src.kind;
     vpClipTitle = src.title;
+    var _t = vp.querySelector(".hv-vp-title");
+    if (_t) _t.textContent = "Video Player";
     vp.classList.add("hv-vp-city");
     vp.style.display = "";
     vpAnchorCity();
@@ -789,6 +791,28 @@
       vpStopSync(); vpDuck(false);
       if (vpCity) vpPlayIdle();
       else closeVideoPlayer();
+    },
+    /* v6.94 (Shoma 10:37): post-landfall society
+       uses the player too -- each beat (emergency
+       broadcast, evacuation, traffic regulation,
+       government announcement, JSDF deployment and
+       attack, the news carrying it, citizens
+       reacting) cuts the picture to the news caster
+       or the live camera with the beat as the window
+       title. Muted idle only: it never interrupts a
+       beam / ship-chase event clip and never ducks
+       the BGM or holds the audio session. */
+    newsFlash: function (title, srcIndex) {
+      if (!vpCity || vpMode === "event") return false;
+      buildVideoPlayer();
+      vpIdleIndex = ((srcIndex == null ? 0 : srcIndex) %
+        VP_IDLE_SOURCES.length + VP_IDLE_SOURCES.length) %
+        VP_IDLE_SOURCES.length;
+      vpPlayIdle();
+      var t = vp.querySelector(".hv-vp-title");
+      if (t && title) t.textContent = title;
+      vpClipTitle = title || vpClipTitle;
+      return true;
     },
     startCity: vpStartCity,
     stopCity: vpStopCity,
