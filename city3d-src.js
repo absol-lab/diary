@@ -284,7 +284,14 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
         var hit = host.hit && host.hit[x + "," + y];
         var hgt = dim.h * (0.85 + hash(x, y, 11) * 0.3);
         if (hit) hgt *= 0.22; /* destroyed in the truth layer */
-        var rot = (b.rot || 0) * Math.PI / 180;
+        /* Lot alignment (Shoma 2026-12-17 08:38: houses tilted
+           against their lot look wrong). b.rot is the district
+           street tilt (-28..22 deg) from the 2D town, but the
+           lots and roads baked into the ground are axis-aligned
+           tiles, so carrying the tilt into 3D left every house
+           skewed inside its own lot. Snap buildings (and roofs,
+           which reuse this rot) to the lot grid. */
+        var rot = 0;
         Matrix.ComposeToRef(
           new Vector3(dim.w, hgt, dim.d),
           Quaternion.FromEulerAngles(0, -rot, 0),

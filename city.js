@@ -593,7 +593,7 @@ function city3dEnsureScript(){
  if(window.DampCity3D||city3dLoading)return;
  city3dLoading=true;
  var sc=document.createElement("script");
- sc.src="city3d.js?v=740";
+ sc.src="city3d.js?v=741";
  sc.onload=function(){city3dLoading=false;};
  sc.onerror=function(){city3dLoading=false;city3dOn=false;
   try{localStorage.setItem("hvDampcity3D","0");}catch(e){}
