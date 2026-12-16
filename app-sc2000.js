@@ -29,6 +29,8 @@
      the info strip and cannot be dragged or closed
      while the city is up; leaving the city stops it. */
   var vpMode = "manual"; /* idle | event | manual */
+  var vpLive = null; /* live-camera iframe (idle only) */
+  var vpIdleKind = null; /* hls | yt | clip */
   /* v6.92 (Shoma 10:16): the film was not moving -- a
      still frame for the whole charge. Causes stacked:
      pixelated scaling took the element off Safari's
@@ -44,13 +46,32 @@
       vpWatchStage = 0;
   var vpCity = false;
   var vpIdleTimer = null, vpIdleLast = null, vpIdleFails = 0;
-  var VP_IDLE_CLIPS = [
-    { name: "damplow-video-shining-car.json",
-      title: "The Shining (1980) — 車のシーン" },
-    { name: "damplow-video-blue-velvet-opening.json",
-      title: "Blue Velvet (1986) — オープニング" },
-    { name: "damplow-video-forrest-gump-running.json",
-      title: "Forrest Gump (1994) — 走るシーン" }
+  var vpIdleIndex = 0;
+  /* v6.93 (Shoma 10:26: the top-right picture was
+     unrelated and strange; "a news caster actually
+     speaking, or a town live camera"): idle is now
+     real live material only -- Japanese news caster,
+     NHK World caster, Tokyo Bay live camera -- with
+     the Godzilla film scenes as the fallback if every
+     live source fails. No unrelated film scenes.
+     Live streams are referenced, never copied into
+     the public repository. Idle stays muted and never
+     ducks the BGM or holds the audio session. Sources
+     rotate; a stalled/failed source hands to the next
+     instead of leaving a black window. (Stream URLs
+     found 2026-12-16; on-device playback is Shoma's
+     judgement -- the fallback chain covers failure.) */
+  var VP_IDLE_SOURCES = [
+    { kind: "hls", title: "日テレNEWS24 ライブ",
+      url: "https://www.news24.jp/livestream/index.m3u8" },
+    { kind: "hls", title: "NHK WORLD-JAPAN ライブ",
+      url: "https://media-tyo.hls.nhkworld.jp/hls/w/live/master.m3u8" },
+    { kind: "yt", title: "東京湾ライブカメラ",
+      url: "https://www.youtube.com/embed/UytRC8e_Ulk?autoplay=1&mute=1&playsinline=1&controls=0&rel=0&modestbranding=1" },
+    { kind: "clip", name: "damplow-video-godzilla-ship-chase.json",
+      title: "ゴジラ-1.0 — 船を追う場面" },
+    { kind: "clip", name: "damplow-video-godzilla-beam.json",
+      title: "ゴジラ-1.0 — 放射熱線の場面" }
   ];
   /* v6.74 (Shoma 08:17): the film and the model were out
      of sync. Root causes: the clip only started loading
@@ -75,9 +96,22 @@
            ":" + p(s % 60);
   }
   function vpDuck(on) {
+    /* v6.93: event-video sound also holds the playback
+       session under its own name, so an alert ending
+       cannot mute it and it cannot mute the alert. */
+    if (window.HVHoldAudioSession)
+      HVHoldAudioSession("video", !!on);
     if (on === vpDucked) return;
     vpDucked = on;
     if (window.HVBGM && HVBGM.duckForGodzilla) HVBGM.duckForGodzilla(on, "video");
+  }
+  function vpStopLive() {
+    if (vpLive) {
+      vpLive.style.display = "none";
+      if (vpLive.src) vpLive.removeAttribute("src");
+    }
+    if (vpVideo) vpVideo.style.display = "";
+    vpIdleKind = null;
   }
   var vpLoadPromise = null;
   /* v6.68 (Shoma 07:31): "here the video player finally
@@ -90,8 +124,8 @@
      only in the private Drive relay, never in the
      public repository (the fetch path is traceable
      from the code, so it is not fully private). */
-  var vpClip = "damplow-video-shining-car.json";
-  var vpClipTitle = "The Shining (1980) — 車のシーン";
+  var vpClip = "damplow-video-godzilla-ship-chase.json";
+  var vpClipTitle = "ゴジラ-1.0 — 船を追う場面";
   function vpSetClip(name, title) {
     if (vpClip === name) { vpClipTitle = title || vpClipTitle; return; }
     vpStopSync();
@@ -290,6 +324,11 @@
             (vpVideo.duration || t + 1) - 0.05, t + 0.04);
         } catch (e) {}
         vpPlayAttemptAt = 0; vpTryPlay(vpPlayGen);
+      } else if (still > 5000 && vpMode === "idle" &&
+                 vpIdleKind === "hls") {
+        /* a dead live stream hands to the next source */
+        vpWatchStage = 2; vpWatchAt = nowMs;
+        vpIdleNext();
       } else if (still > 5000 && vpWatchStage === 1) {
         /* reload the same blob at the same time: a wedged
            decode does not recover by asking again */
@@ -382,6 +421,10 @@
       '<div class="hv-vp-body">' +
         '<div class="hv-vp-main">' +
           '<video class="hv-vp-video" playsinline preload="auto"></video>' +
+          '<iframe class="hv-vp-live" style="display:none" ' +
+            'allow="autoplay; encrypted-media" ' +
+            'referrerpolicy="strict-origin-when-cross-origin" ' +
+            'title="ライブ映像"></iframe>' +
           '<div class="hv-vp-side">' +
             '<button type="button" class="hv-vp-sbtn" data-vp="open" aria-label="開く" title="開く">' +
               '<img class="hv-vp-pixicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAkUlEQVR4nGNgGOqAEYn9nwg1ZFvw////BuwKGBsosoSJkAKoxf9JwKgOhJnz4oQDuY5EARIWB5DNZWBBlhQ330+R4S9POmKIsTAgeQubAjLBfwaoL1gYGBgYXpxwYBA3d6CKyS9OwIOJgYGBiEimFIxaMGoB5QCekw9OXEAVAzUsFFD48LKIKqZjmjsKRgEVAACE/yY6ywZ92gAAAABJRU5ErkJggg==" alt=""></button>' +
@@ -411,6 +454,7 @@
     vp.style.display = "none";
     document.body.appendChild(vp);
     vpVideo = vp.querySelector(".hv-vp-video");
+    vpLive = vp.querySelector(".hv-vp-live");
     vpSeek = vp.querySelector(".hv-vp-seek");
     vpTime = vp.querySelector(".hv-vp-time");
     var note = vp.querySelector(".hv-vp-note");
@@ -436,11 +480,16 @@
       }
     });
     vpVideo.addEventListener("pause", function () { vpDuck(false); });
+    vpVideo.addEventListener("error", function () {
+      vpDuck(false);
+      if (vpCity && vpMode === "idle") vpIdleNext();
+    }, true);
     vpVideo.addEventListener("ended", function () {
       vpDuck(false); syncTime();
       /* v6.91: a finished scene hands over to the next
          random one; a finished event clip does too. */
-      if (vpCity && vpMode !== "manual") vpPlayIdle();
+      if (vpCity && vpMode === "idle") vpIdleNext();
+      else if (vpCity && vpMode !== "manual") vpPlayIdle();
     });
     vpSeek.addEventListener("pointerdown", function () { vpScrubbing = true; });
     vpSeek.addEventListener("input", function () {
@@ -482,6 +531,7 @@
       else if (act === "mute") {
         vpVideo.muted = !vpVideo.muted;
         b.classList.toggle("on", vpVideo.muted);
+        vpDuck(!vpVideo.muted && !vpVideo.paused);
       } else if (act === "full") {
         if (vpVideo.requestFullscreen) vpVideo.requestFullscreen().catch(function () {});
         else if (vpVideo.webkitEnterFullscreen) vpVideo.webkitEnterFullscreen();
@@ -519,31 +569,101 @@
     if (!info || !city.classList.contains("open")) return false;
     var r = info.getBoundingClientRect();
     if (r.width <= 80) return false;
-    var vw2 = vp.offsetWidth ||
-      Math.min(innerWidth * 0.39, 150);
+    /* v6.93 (Shoma 10:26: "the video player sticks out
+       of its frame a bit"): width was fixed and height
+       never measured, so the bottom border hung below
+       the info/status rows into the map. Measure the
+       rows, derive the widest player whose total
+       height fits inside them (2px inset), and keep
+       the reserved --vpw in step with the real width. */
+    var status = city.querySelector(".sc-status");
+    var sr = status ? status.getBoundingClientRect() : null;
+    var availH = (sr && sr.bottom > r.top)
+      ? sr.bottom - r.top - 4 : 104;
+    var chromeH = 22, insetW = 8;
+    if (vp.offsetHeight && vpVideo && vpVideo.offsetHeight) {
+      chromeH = vp.offsetHeight - vpVideo.offsetHeight;
+      insetW = vp.offsetWidth - vpVideo.offsetWidth;
+    }
+    var maxWbyH = Math.max(84,
+      (availH - chromeH) * 16 / 9 + insetW);
+    var vw2 = Math.floor(Math.min(
+      innerWidth * 0.39, 150, maxWbyH));
+    vp.style.width = vw2 + "px";
+    city.style.setProperty("--vpw", vw2 + "px");
     vp.style.left = Math.round(r.right - vw2 - 6) + "px";
-    vp.style.top = Math.round(r.top) + "px";
+    vp.style.top = Math.round(r.top + 2) + "px";
     vp.style.right = "auto";
     vp.style.transform = "none";
     return true;
+  }
+  function vpClearCitySize() {
+    if (vp) { vp.style.width = ""; vp.style.left = "";
+      vp.style.top = ""; vp.style.right = "";
+      vp.style.transform = ""; }
+    var city = document.getElementById("simCity");
+    if (city) city.style.removeProperty("--vpw");
+  }
+  function vpIdleNext() {
+    vpIdleIndex = (vpIdleIndex + 1) % VP_IDLE_SOURCES.length;
+    vpPlayIdle();
   }
   function vpPlayIdle() {
     if (!vpCity) return;
     buildVideoPlayer();
     vpMode = "idle";
     vpStopSync();
+    vpDuck(false); /* idle never ducks / holds session */
     if (vpIdleTimer) { clearTimeout(vpIdleTimer); vpIdleTimer = null; }
-    var pool = VP_IDLE_CLIPS.filter(function (c) {
-      return c.name !== vpIdleLast;
-    });
-    var pick = pool[Math.floor(Math.random() * pool.length)] ||
-      VP_IDLE_CLIPS[0];
-    vpIdleLast = pick.name;
-    vpSetClip(pick.name, pick.title);
+    var src = VP_IDLE_SOURCES[vpIdleIndex %
+      VP_IDLE_SOURCES.length];
+    vpIdleKind = src.kind;
+    vpClipTitle = src.title;
     vp.classList.add("hv-vp-city");
     vp.style.display = "";
     vpAnchorCity();
     var gen = ++vpPlayGen;
+    /* rotate live sources so caster and live camera
+       both appear; clips rotate on ended */
+    if (src.kind !== "clip")
+      vpIdleTimer = setTimeout(function () {
+        if (vpCity && vpMode === "idle" && gen === vpPlayGen)
+          vpIdleNext();
+      }, 50000);
+    if (src.kind === "yt") {
+      vpVideo.pause(); vpDuck(false);
+      vpVideo.style.display = "none";
+      if (vpLive) {
+        vpLive.style.display = "";
+        if (vpLive.src !== src.url) vpLive.src = src.url;
+      }
+      vpAnchorCity();
+      return;
+    }
+    vpStopLive(); vpIdleKind = src.kind;
+    if (src.kind === "hls") {
+      vpClip = "live:" + src.url; vpLoaded = true;
+      vpLoading = false;
+      vpVideo.muted = true;
+      if (vpVideo.src !== src.url) {
+        vpVideo.src = src.url;
+        try { vpVideo.load(); } catch (e) {}
+      }
+      vpPlayAttemptAt = 0;
+      vpTryPlay(gen);
+      /* if the stream never starts, hand over */
+      setTimeout(function () {
+        if (vpCity && vpMode === "idle" && gen === vpPlayGen &&
+            vpIdleKind === "hls" &&
+            (vpVideo.paused || vpVideo.readyState < 2))
+          vpIdleNext();
+      }, 9000);
+      return;
+    }
+    /* fallback: Godzilla film scene, muted */
+    vpIdleLast = src.name;
+    vpSetClip(src.name, src.title);
+    vpAnchorCity();
     var play = function () {
       if (!vpCity || vpMode !== "idle" || gen !== vpPlayGen) return;
       vpIdleFails = 0;
@@ -551,13 +671,10 @@
     };
     if (vpLoaded && vpVideo.src) play();
     else vpLoad().then(play).catch(function () {
-      /* a scene that cannot be fetched must not leave a
-         black permanent window: try the next one, but
-         back off if every clip is failing */
       if (!vpCity || vpMode !== "idle" || gen !== vpPlayGen) return;
       vpIdleFails++;
-      vpIdleTimer = setTimeout(vpPlayIdle,
-        vpIdleFails >= VP_IDLE_CLIPS.length ? 30000 : 1200);
+      vpIdleTimer = setTimeout(vpIdleNext,
+        vpIdleFails >= VP_IDLE_SOURCES.length ? 30000 : 1200);
     });
   }
   function vpStartCity() {
@@ -583,10 +700,12 @@
     if (vpSync && vpSync.timer) clearInterval(vpSync.timer);
     if (vpVideo) vpVideo.pause();
     vpDuck(false);
+    vpStopLive();
     if (vp) {
       vp.style.display = "none";
       vp.classList.remove("hv-vp-city");
     }
+    vpClearCitySize();
     /* mode/sync survive a city exit so an event clip
        resumes on its clock if he comes straight back;
        closeClip/end still returns it to idle. */
@@ -602,10 +721,7 @@
        the info/status rows above the map. v6.91: in
        the city it is permanent there; outside the
        city (home world) it keeps the CSS corner. */
-    if (!vpAnchorCity()) {
-      vp.style.left = ""; vp.style.top = "";
-      vp.style.right = ""; vp.style.transform = "";
-    }
+    if (!vpAnchorCity()) vpClearCitySize();
     /* v5.86 exclusive (Shoma 13:29): video up = world
        stopped. BGM is already ducked by vpDuck. */
     if (window.HVWorld && HVWorld.setActive) HVWorld.setActive(false);
@@ -626,6 +742,7 @@
       try { vpVideo.currentTime = 0; } catch (e) {}
     }
     vpDuck(false);
+    vpStopLive();
     vp.style.display = "none";
     /* v6.74: the loaded clip stays in the per-clip cache
        so the next scene starts on the model's clock
@@ -645,6 +762,7 @@
     open: openVideoPlayer, close: closeVideoPlayer,
     playClip: function (name, title, opts) {
       buildVideoPlayer();
+      vpStopLive();
       vpMode = "event";
       if (vpIdleTimer) { clearTimeout(vpIdleTimer); vpIdleTimer = null; }
       vpSetClip(name, title);
@@ -668,7 +786,7 @@
        Only if that clip is the one showing. */
     closeClip: function (name) {
       if (!vp || vpClip !== name || vpMode !== "event") return;
-      vpStopSync();
+      vpStopSync(); vpDuck(false);
       if (vpCity) vpPlayIdle();
       else closeVideoPlayer();
     },

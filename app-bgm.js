@@ -378,6 +378,14 @@
              interrupted on route/session changes; nothing used
              to bring it back. React at once while visible. */
           if (bgmCtx.state !== "running") {
+            /* v6.93: the context is shared with the theme,
+               roar and alerts -- bring it back even while
+               the BGM itself is ducked under them. */
+            if (!document.hidden) {
+              try { var _rp = bgmCtx.resume();
+                if (_rp && _rp.catch) _rp.catch(function () {}); }
+              catch (e) {}
+            }
             if (on && canPlay()) {
               setTimeout(function () { healAudio(); }, 120);
               setTimeout(function () { healAudio(); }, 700);
@@ -1048,11 +1056,22 @@
      switching are never fought. */
   var healing = false;
   function healAudio() {
+    /* v6.93 (Shoma 10:24/10:28: app-wide sound gone,
+       sounds coming and going): the watchdog only
+       repaired a suspended context or a paused element.
+       A track left PLAYING at level 0 (duck fade that
+       never came back, session flipped under it) stayed
+       silent forever. Repair that too, and reapply the
+       session (holds included) every pass. Intentional
+       stop / duck / hidden / Loading Cancel are still
+       never fought: canPlay() gates all of it. */
+    if (window.HVApplyAudioSession) window.HVApplyAudioSession();
     if (healing || !on || !canPlay() || loadingId || fadeTimer) return;
     var p = players[currentId()];
     var ctxBad = bgmCtx && bgmCtx.state !== "running";
     var elBad = p && p.audio && p.audio.paused;
-    if (!ctxBad && !elBad) return;
+    var lvlBad = p && p.audio && !p.audio.paused && p.level < 0.02;
+    if (!ctxBad && !elBad && !lvlBad) return;
     healing = true;
     try {
       ensureCtx(); /* reapplies audio-session type + resume() */
@@ -1067,6 +1086,8 @@
           sync();
         }).catch(function () {});
         ensureRouted(p);
+      } else if (lvlBad) {
+        var t2 = {}; t2[currentId()] = vol(); fadeTo(t2, 500);
       } else if (p && p.routed) applyLevel(p);
     } catch (e) {}
     setTimeout(function () { healing = false; }, 900);

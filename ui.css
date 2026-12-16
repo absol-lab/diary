@@ -1265,3 +1265,12 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
 .hv-vp.hv-vp-city [data-vp="max"],
 .hv-vp.hv-vp-city [data-vp="close"]{ display:none; }
 .hv-vp.hv-vp-city .hv-vp-titlebar{ cursor:default; }
+
+/* v6.93: live caster / live-camera idle (iframe) sits
+   exactly where the video sits; player height is
+   fitted to the info/status rows by vpAnchorCity. */
+.hv-vp-live{ flex:1; min-width:0; aspect-ratio:16/9;
+  background:#000; border:2px solid;
+  border-color:#808080 #ffffff #ffffff #808080;
+  box-shadow:inset 1px 1px 0 #000000; }
+.hv-vp.hv-vp-city{ box-sizing:border-box; }

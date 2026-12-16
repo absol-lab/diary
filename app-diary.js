@@ -681,13 +681,42 @@ window.HVFXAudio = function (ctx) {
    (silent switch respected, other apps' music keeps playing).
    Saved on-device; applied at every audio start. */
 window.HVMannerMode = function () {
-  try { return localStorage.getItem('damplow.mannerMode.v1') === '1'; }
-  catch (e) { return false; }
+  /* v6.93 (Shoma 10:24: "the whole app has no sound"):
+     after the home-screen shortcut was deleted and
+     re-added for the new icon, on-device settings were
+     gone, this key was absent, and the session fell
+     back to ambient -- muted by the silent switch, so
+     BGM, theme, roar and alerts all vanished together.
+     Absent now means ON (sound even with the silent
+     switch on); an explicit saved '0' is still honoured. */
+  try { return localStorage.getItem('damplow.mannerMode.v1') !== '0'; }
+  catch (e) { return true; }
+};
+/* v6.93 (Shoma 10:28: tsunami warning and the Godzilla
+   theme overlapped and BOTH vanished; "even when they
+   overlap, neither must disappear"): the audio session
+   is held by NAME. EEW, tsunami, broadcast, theme/roar
+   and event video each hold their own name; the session
+   stays 'playback' while ANY hold is active, so the
+   first sound to end can no longer flip the session
+   back to ambient (silent-switch mute) under the other,
+   and a tap reapplying the session cannot either. */
+window.__damplowAudioHolds = window.__damplowAudioHolds || {};
+window.HVHoldAudioSession = function (name, on) {
+  if (!name) return;
+  if (on) window.__damplowAudioHolds[name] = true;
+  else delete window.__damplowAudioHolds[name];
+  window.HVApplyAudioSession();
 };
 window.HVApplyAudioSession = function () {
   try {
-    if (navigator.audioSession)
-      navigator.audioSession.type = window.HVMannerMode() ? 'playback' : 'ambient';
+    if (navigator.audioSession) {
+      var held = false;
+      for (var k in window.__damplowAudioHolds)
+        if (window.__damplowAudioHolds[k]) { held = true; break; }
+      navigator.audioSession.type =
+        (held || window.HVMannerMode()) ? 'playback' : 'ambient';
+    }
   } catch (e) {}
 };
 window.HVSetMannerMode = function (on) {

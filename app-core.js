@@ -406,10 +406,10 @@ function __damplowLoadCss(href){
 function __damplowLazy(name){
   if(__damplowLazyState[name]) return __damplowLazyState[name];
   let p;
-  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=692');
-  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=692').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
-  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=692'),__damplowLoadScript('app-charm.js?v=5528')]);
-  else if(name==='city') p=__damplowLoadScript('city.js?v=692').then(()=>{
+  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=693');
+  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=693').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
+  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=693'),__damplowLoadScript('app-charm.js?v=5528')]);
+  else if(name==='city') p=__damplowLoadScript('city.js?v=693').then(()=>{
     if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
       window.__damplowCityRealOpen=HVSimCity.open;
     const real=window.__damplowCityRealOpen;
@@ -497,7 +497,8 @@ let actressLockAC = null;
 let actressLockBufs = null; let actressLockCat = ''; let actressLockPendingBeep = null;
 let actressLockLoading = false;
 function actressLockACtx(){
-  if(navigator.audioSession) navigator.audioSession.type = (window.HVMannerMode && window.HVMannerMode())? 'playback': 'ambient';
+  if(window.HVApplyAudioSession) window.HVApplyAudioSession();
+  else if(navigator.audioSession) navigator.audioSession.type = 'playback';
   if(!actressLockAC) actressLockAC = new (window.AudioContext || window.webkitAudioContext)();
   if(actressLockAC.state === 'suspended') actressLockAC.resume();
   return actressLockAC;
