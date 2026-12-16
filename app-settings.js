@@ -194,8 +194,10 @@ function bgmPanelHTML(){
    put, de-duped by id). Unsent entries stay in a local outbox
    and retry on panel open / after the relay is verified, so
    a pre-sync or offline device never loses what was written.
-   The received list only renders after the lock is opened,
-   so a friend writing feedback cannot read other entries. */
+   v7.08 (Shoma 2026-12-16 12:00): the received list now
+   accumulates below the form and anyone can read it
+   (no lock needed; guest devices may already get
+   damplow-*.json through the relay). */
 const FEEDBACK_FILE='damplow-feedback.json';
 const FEEDBACK_OUTBOX='diaryStandalone.feedbackOutbox';
 let feedbackSending=false;
@@ -214,8 +216,7 @@ function feedbackPanelHTML(){
     '<div class="setrow" style="margin-top:12px"><button class="btn primary" id="feedbacksend" onclick="feedbackSend()">送る</button></div>'+
     '<div class="syncstat" id="feedbackstat">'+(pending?('未送信が'+pending+'件あるよ。送れるようになったら自動で送るね。'):'')+'</div>'+
     '</div>'+
-    (actressUnlocked ?
-    '<div class="setbox" style="margin-top:12px"><div class="setlabel">届いた意見</div><div id="feedbacklist" class="syncstat">読み込み中…</div></div>' : '');
+    '<div class="setbox" style="margin-top:12px"><div class="setlabel">届いた意見</div><div id="feedbacklist" class="syncstat">読み込み中…</div></div>';
 }
 async function feedbackFlush(){
   if(feedbackSending) return false;
@@ -262,31 +263,39 @@ async function feedbackSend(){
   if(st) st.textContent=ok ? '送れたよ。ありがとう。'
     : (relayCfg() ? '今は送れなかった。端末に保存したので、後で自動で送るね。'
                   : '同期の設定がまだなので、端末に保存したよ。設定後に自動で送るね。');
-  if(ok && actressUnlocked) feedbackLoadList();
+  feedbackLoadList();
 }
 function feedbackPanelInit(){
   if(feedbackOutbox().length){
     feedbackFlush().then(ok=>{
       const st=$('feedbackstat');
       if(st && ok && !feedbackOutbox().length) st.textContent='未送信分を送れたよ。';
+      feedbackLoadList();
     });
   }
-  if(actressUnlocked) feedbackLoadList();
+  feedbackLoadList();
 }
 async function feedbackLoadList(){
   const el=$('feedbacklist'); if(!el) return;
   try{
-    const st=await relayCall('stat', FEEDBACK_FILE);
-    if(!st.exists){ el.textContent='まだ届いてないよ。'; return; }
-    const got=await relayCall('get', FEEDBACK_FILE);
-    const parsed=JSON.parse(got.content||'[]');
-    const items=(Array.isArray(parsed)?parsed:(parsed.items||[])).slice().sort((a,b)=>(b.at||0)-(a.at||0));
-    if(!items.length){ el.textContent='まだ届いてないよ。'; return; }
+    let items=[];
+    if(relayCfg()){
+      const st=await relayCall('stat', FEEDBACK_FILE);
+      if(st.exists){
+        const got=await relayCall('get', FEEDBACK_FILE);
+        const parsed=JSON.parse(got.content||'[]');
+        items=Array.isArray(parsed)?parsed:(parsed.items||[]);
+      }
+    }
+    const ids=new Set(items.map(x=>x&&x.id));
+    feedbackOutbox().forEach(x=>{ if(!ids.has(x.id)) items.push(Object.assign({},x,{pending:true})); });
+    items=items.slice().sort((a,b)=>(b.at||0)-(a.at||0));
+    if(!items.length){ el.textContent=relayCfg()?'まだ届いてないよ。':'同期の設定をすると、届いた意見がここに溜まっていくよ。'; return; }
     el.innerHTML=items.map(x=>{
       const d=new Date(x.at||0);
       const when=isNaN(d)?'':(d.getFullYear()+'/'+pad2(d.getMonth()+1)+'/'+pad2(d.getDate())+' '+pad2(d.getHours())+':'+pad2(d.getMinutes()));
       return '<div style="padding:10px 2px;border-bottom:1px solid var(--line);color:var(--text)">'+
-        '<div style="color:var(--muted);font-size:13px">'+esc(when)+(x.name?'・'+esc(x.name):'')+(x.version?'・v'+esc(x.version):'')+'</div>'+
+        '<div style="color:var(--muted);font-size:13px">'+esc(when)+(x.name?'・'+esc(x.name):'')+(x.version?'・v'+esc(x.version):'')+(x.pending?'・未送信':'')+'</div>'+
         '<div style="white-space:pre-wrap;line-height:1.6">'+esc(x.text||'')+'</div></div>';
     }).join('');
   }catch(e){ el.textContent='読み込めなかった。'; }
