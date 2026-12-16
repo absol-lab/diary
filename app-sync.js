@@ -211,7 +211,9 @@ async function relayCall(op, name, content){
      write require the verified owner state. */
   if(!damplowPersonalVisible()){
     const asset=/^damplow-[a-z0-9._-]+\.json$/i.test(name||'');
-    if(!(op==='ping' || ((op==='get' || op==='stat') && asset)))
+    /* v7.07: the one write a guest/pre-sync device may make is
+       appending feedback (damplow-feedback.json). */
+    if(!(op==='ping' || ((op==='get' || op==='stat') && asset) || (op==='put' && name==='damplow-feedback.json')))
       throw new Error('この端末では素材取得だけが使えます');
   }
   /* v7.06 (Shoma 2026-12-16 11:26-11:27: the friend DID enter
@@ -293,6 +295,7 @@ function relaySaveAndTest(){
        Retry every sound now that the relay is verified. */
     try{ if(window.HVBGM && HVBGM.retryAfterRelay) HVBGM.retryAfterRelay(); }catch(e){}
     try{ if(window.gzRetryAudioAfterRelay) gzRetryAudioAfterRelay(); }catch(e){}
+    try{ if(window.feedbackFlush) feedbackFlush(); }catch(e){}
     syncNow('relay');
   }).catch(e=>{
     damplowApplyPersonalVisibility();

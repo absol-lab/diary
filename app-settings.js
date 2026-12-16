@@ -110,6 +110,9 @@ function renderSettingsMain(){
       srow(SICON.db, 'データ', '', "openSettingsPanel('data')")+
     '</div>' : '')+
     '<div class="groupcard">'+
+      srow(SICON.info, 'フィードバック', '', "openSettingsPanel('feedback')")+
+    '</div>'+
+    '<div class="groupcard">'+
       srow(SICON.sound, 'クレジット', '', "openSettingsPanel('credits')")+
     '</div>';
 }
@@ -184,6 +187,109 @@ function bgmPanelHTML(){
     'style="width:100%;box-sizing:border-box;margin-top:10px;padding:8px;font-family:inherit;font-size:16px;background:#fff;color:#000;border:1px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 1px 1px 0 #000;outline:none">'+
     '<div id="bgmListWrap" style="max-height:calc(100dvh - 262px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));min-height:min(160px,40dvh);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box">'+bgmListHTML()+'</div>'+
     '</div>';
+}
+/* v7.07 (Shoma 2026-12-16 11:48): feedback box in Settings so
+   friends can send opinions. Entries append to
+   damplow-feedback.json through the relay (get -> append ->
+   put, de-duped by id). Unsent entries stay in a local outbox
+   and retry on panel open / after the relay is verified, so
+   a pre-sync or offline device never loses what was written.
+   The received list only renders after the lock is opened,
+   so a friend writing feedback cannot read other entries. */
+const FEEDBACK_FILE='damplow-feedback.json';
+const FEEDBACK_OUTBOX='diaryStandalone.feedbackOutbox';
+let feedbackSending=false;
+function feedbackOutbox(){
+  try{ const a=JSON.parse(localStorage.getItem(FEEDBACK_OUTBOX)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; }
+}
+function feedbackSaveOutbox(a){
+  try{ localStorage.setItem(FEEDBACK_OUTBOX, JSON.stringify(a)); }catch(e){}
+}
+function feedbackPanelHTML(){
+  const pending=feedbackOutbox().length;
+  return '<div class="setbox">'+
+    '<div class="setlabel">意見・気づいたこと</div>'+
+    '<textarea class="textin" id="feedbacktext" rows="6" maxlength="2000" placeholder="自由に書いてね" style="width:100%;box-sizing:border-box;resize:vertical;font-size:16px;line-height:1.5"></textarea>'+
+    '<input class="textin" id="feedbackname" type="text" maxlength="40" autocomplete="off" placeholder="名前（任意）" style="margin-top:8px;width:100%;box-sizing:border-box;font-size:16px">'+
+    '<div class="setrow" style="margin-top:12px"><button class="btn primary" id="feedbacksend" onclick="feedbackSend()">送る</button></div>'+
+    '<div class="syncstat" id="feedbackstat">'+(pending?('未送信が'+pending+'件あるよ。送れるようになったら自動で送るね。'):'')+'</div>'+
+    '</div>'+
+    (actressUnlocked ?
+    '<div class="setbox" style="margin-top:12px"><div class="setlabel">届いた意見</div><div id="feedbacklist" class="syncstat">読み込み中…</div></div>' : '');
+}
+async function feedbackFlush(){
+  if(feedbackSending) return false;
+  const box=feedbackOutbox();
+  if(!box.length) return true;
+  if(!relayCfg()) return false;
+  feedbackSending=true;
+  try{
+    let items=[];
+    const st=await relayCall('stat', FEEDBACK_FILE);
+    if(st.exists){
+      const got=await relayCall('get', FEEDBACK_FILE);
+      const parsed=JSON.parse(got.content||'[]');
+      items=Array.isArray(parsed)?parsed:(parsed.items||[]);
+      if(!Array.isArray(items)) throw new Error('feedback file shape');
+    }
+    const ids=new Set(items.map(x=>x&&x.id));
+    box.forEach(x=>{ if(!ids.has(x.id)) items.push(x); });
+    items.sort((a,b)=>(a.at||0)-(b.at||0));
+    await relayCall('put', FEEDBACK_FILE, JSON.stringify(items));
+    feedbackSaveOutbox([]);
+    return true;
+  }catch(e){ return false; }
+  finally{ feedbackSending=false; }
+}
+async function feedbackSend(){
+  const ta=$('feedbacktext'), nm=$('feedbackname'), st=$('feedbackstat'), btn=$('feedbacksend');
+  const text=(ta?ta.value:'').trim();
+  if(!text){ if(st) st.textContent='何か書いてから送ってね。'; return; }
+  const item={
+    id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),
+    at:Date.now(),
+    name:(nm?nm.value.trim():'').slice(0,40),
+    text:text.slice(0,2000),
+    version:(typeof APP_VERSION!=='undefined'?APP_VERSION:''),
+    ua:navigator.userAgent.slice(0,160)
+  };
+  const box=feedbackOutbox(); box.push(item); feedbackSaveOutbox(box);
+  if(ta) ta.value='';
+  if(btn) btn.disabled=true;
+  if(st) st.textContent='送信中…';
+  const ok=await feedbackFlush();
+  if(btn) btn.disabled=false;
+  if(st) st.textContent=ok ? '送れたよ。ありがとう。'
+    : (relayCfg() ? '今は送れなかった。端末に保存したので、後で自動で送るね。'
+                  : '同期の設定がまだなので、端末に保存したよ。設定後に自動で送るね。');
+  if(ok && actressUnlocked) feedbackLoadList();
+}
+function feedbackPanelInit(){
+  if(feedbackOutbox().length){
+    feedbackFlush().then(ok=>{
+      const st=$('feedbackstat');
+      if(st && ok && !feedbackOutbox().length) st.textContent='未送信分を送れたよ。';
+    });
+  }
+  if(actressUnlocked) feedbackLoadList();
+}
+async function feedbackLoadList(){
+  const el=$('feedbacklist'); if(!el) return;
+  try{
+    const st=await relayCall('stat', FEEDBACK_FILE);
+    if(!st.exists){ el.textContent='まだ届いてないよ。'; return; }
+    const got=await relayCall('get', FEEDBACK_FILE);
+    const parsed=JSON.parse(got.content||'[]');
+    const items=(Array.isArray(parsed)?parsed:(parsed.items||[])).slice().sort((a,b)=>(b.at||0)-(a.at||0));
+    if(!items.length){ el.textContent='まだ届いてないよ。'; return; }
+    el.innerHTML=items.map(x=>{
+      const d=new Date(x.at||0);
+      const when=isNaN(d)?'':(d.getFullYear()+'/'+pad2(d.getMonth()+1)+'/'+pad2(d.getDate())+' '+pad2(d.getHours())+':'+pad2(d.getMinutes()));
+      return '<div style="padding:10px 2px;border-bottom:1px solid var(--line);color:var(--text)">'+
+        '<div style="color:var(--muted);font-size:13px">'+esc(when)+(x.name?'・'+esc(x.name):'')+(x.version?'・v'+esc(x.version):'')+'</div>'+
+        '<div style="white-space:pre-wrap;line-height:1.6">'+esc(x.text||'')+'</div></div>';
+    }).join('');
+  }catch(e){ el.textContent='読み込めなかった。'; }
 }
 function openSettingsPanel(name){
   /* v6.95: data export/delete and owner sync controls sit
@@ -314,6 +420,10 @@ function renderSettingsPanel(){
       '<div class="setrow"><button class="btn" onclick="connectDrive()">写真用に接続</button><button class="btn" onclick="disconnectDrive()">写真用を切断</button></div>'+
       '</div>' : ''));
     renderSyncStatus();
+  }
+  else if(settingsPanel==='feedback'){
+    p.innerHTML = panelShell('フィードバック', feedbackPanelHTML());
+    feedbackPanelInit();
   }
   else if(settingsPanel==='credits'){
     const cr=(t,u,note)=>'<div style="padding:10px 2px;border-bottom:1px solid var(--line);line-height:1.6"><a href="'+u+'" target="_blank" rel="noopener" style="color:var(--text);font-weight:700">'+t+'</a><div style="color:var(--muted);font-size:13px">'+note+'</div></div>';
