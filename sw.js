@@ -1,4 +1,4 @@
-// Damplow service worker v7.23.
+// Damplow service worker v7.24.
 // Root fix for slow boots: the old worker changed cache name
 // every release, precached ~15MB of payloads with cache:'reload'
 // on install, then deleted the previous cache -- so every
@@ -10,13 +10,13 @@
 // never cached, so updates are never masked.
 var CACHE = 'damplow-assets-v1';
 var SHELL = [
-  'app.css?v=723','ui.css?v=723','charm.css?v=723',
-  'app-core.js?v=723','app-diary.js?v=723','app-settings.js?v=723',
-  'app-sync.js?v=723','app-memo.js?v=723','app-update.js?v=723',
-  'app-todo.js?v=723','app-home.js?v=723','app-money.js?v=723',
-  'app-init.js?v=723','hv-world.js?v=723','app-bgm.js?v=723',
-  'app-sc2000.js?v=723','app-assets.js?v=723','app-bgm-tracks.js?v=723',
-  'app-notifications.js?v=723','city.js?v=723','app-charm.js?v=5528'
+  'app.css?v=724','ui.css?v=724','charm.css?v=724',
+  'app-core.js?v=724','app-diary.js?v=724','app-settings.js?v=724',
+  'app-sync.js?v=724','app-memo.js?v=724','app-update.js?v=724',
+  'app-todo.js?v=724','app-home.js?v=724','app-money.js?v=724',
+  'app-init.js?v=724','hv-world.js?v=724','app-bgm.js?v=724',
+  'app-sc2000.js?v=724','app-assets.js?v=724','app-bgm-tracks.js?v=724',
+  'app-notifications.js?v=724','city.js?v=724','app-charm.js?v=5528'
 ];
 var PAYLOADS = [
   'hv-props-b64.js?v=562','hv-props2-b64.js?v=589',
@@ -27,7 +27,7 @@ var PAYLOADS = [
   'hv-person5-b64.js?v=513','hv-cctv-b64.js?v=511',
   'hv-door-b64.js?v=513','hv-easel-b64.js?v=513',
   'hv-bgm-b64.js?v=494','hv-se-b64.js?v=523',
-  'hv-keanu-room-b64.js?v=661','hv-diego-b64.js?v=723'
+  'hv-keanu-room-b64.js?v=661','hv-diego-b64.js?v=722'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(self.skipWaiting());

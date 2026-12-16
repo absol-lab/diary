@@ -70,10 +70,12 @@
    removed by source separation; damplow-bgm-over-the-rainbow-
    instrumental.json in Drive, same Drive-only rule).
    Home and non-home screens now have separate track choices
-   (settings -> BGM); leaving home crossfades instead of stopping.
+   (settings -> BGM); leaving home cuts to the away track.
    v5.36 (Shoma 2026-12-14): music switch button in the camera bar.
-   Tapping it lists the tracks; tapping a track crossfades to it
-   (transition, ~0.8s since v5.68). The chosen track is remembered on-device.
+   Tapping it lists the tracks; tapping a track switches to it
+   instantly -- no crossfade transition (v7.24, Shoma 2026-12-16;
+   the ~0.8s crossfade from v5.68 is gone). The chosen track is
+   remembered on-device.
    Autoplay + loop on open (Shoma 2026-12-13). If autoplay is blocked,
    the first tap anywhere starts it. Sound only while viewing the world. */
 (function () {
@@ -153,7 +155,12 @@
   var audioUnlocked = !!window.__damplowBootAudioEl ||
     !!(window.__damplowBootMusic && window.__damplowBootMusic.wanted);
   var fadeTimer = null, fadeGen = 0;
-  var FADE_MS = 800; /* v5.68 (Shoma 2026-12-15 10:28): crossfade 2.5s -> 0.8s */
+  /* v7.24 (Shoma 2026-12-16): track changes cut instantly.
+     There is deliberately no crossfade duration constant for
+     track switching any more; selectTrack passes 0. fadeTo
+     itself stays for ducking / stop / restore, which are not
+     track changes. Regression check:
+     workspace/damplow-bgm-instant-switch/check-bgm-instant-switch.js */
 
   /* v5.46 jackets (Shoma 00:52): degraded 72px, 36px source,
      32 colours + speckle, stored in Drive image folder, shown
@@ -771,7 +778,7 @@
        of starting a second multi-MB load. A different track
        may steal the element only while boot music is not
        wanted (settings before START); while it is playing,
-       a switch crossfades on a fresh element as before. */
+       a switch loads on a fresh element, then cuts instantly. */
     var bm = window.__damplowBootMusic;
     function adoptReady() {
       ensureCtx();
@@ -821,10 +828,20 @@
     if (!canPlay()) return Promise.resolve(state());
     if (loadingId === id && loadPromise) return loadPromise;
     loadingId = id; sync();
-    loadPromise = ensurePlayer(id).then(function (p) {
-      if (!canPlay()) { loadingId = null; sync(); return state(); }
+    var promise = ensurePlayer(id).then(function (p) {
+      if (loadingId === id) loadingId = null;
+      /* v7.24 leftover guard: while this track was loading the
+         user may have picked another track (or crossed zones).
+         A stale load must never start sounding over the track
+         that replaced it -- that is how two sources overlapped. */
+      if (!canPlay() || id !== currentId()) {
+        if (p.audio && !p.audio.paused && id !== currentId()) {
+          p.level = 0; applyLevel(p);
+          try { p.audio.pause(); } catch (e) {}
+        }
+        sync(); return state();
+      }
       ensureCtx();
-      loadingId = null;
       /* v5.71: capture while paused, BEFORE play() -- always.
          If no tap has unlocked audio yet and the context is
          still suspended, do not play at all: playing into a
@@ -840,26 +857,37 @@
       }
       var targets = {}; targets[id] = vol();
       return p.audio.play().then(function () {
+        /* Same stale guard after play() resolves: a switch made
+           during the play() call wins, this source stops. */
+        if (id !== currentId() || !canPlay()) {
+          p.level = 0; applyLevel(p);
+          try { p.audio.pause(); } catch (e) {}
+          sync(); return state();
+        }
         on = true;
         ensureRouted(p);
+        /* fadeMs 0 (track change): fadeTo clears any leftover
+           fade timer, sets this track to full level and pauses
+           every other player in the same step -- no overlap. */
         fadeTo(targets, fadeMs);
         sync();
         return state();
       });
     }).catch(function (e) {
-      loadingId = null;
+      if (loadingId === id) loadingId = null;
       /* v5.60: iOS refusing play() without a tap is not a load
          failure. Recording it as one armed the 20s cooldown
          and made the first taps do nothing. */
-      if (!e || e.name !== "NotAllowedError") {
+      if (id === currentId() && (!e || e.name !== "NotAllowedError")) {
         lastFailAt = Date.now(); lastFailId = id;
       }
       sync();
       throw e;
     });
-    loadPromise.then(function () { loadPromise = null; },
-                     function () { loadPromise = null; });
-    return loadPromise;
+    loadPromise = promise;
+    promise.then(function () { if (loadPromise === promise) loadPromise = null; },
+                 function () { if (loadPromise === promise) loadPromise = null; });
+    return promise;
   }
   function selectTrack(id, forZone) {
     audioUnlocked = true; /* a tap picked this track */
@@ -875,16 +903,27 @@
     if (ducked()) { on = true; sync(); return Promise.resolve(state()); }
     if (on && players[id] && players[id].audio && !players[id].audio.paused) {
       ensureRouted(players[id]);
+      /* v7.24: already sounding, but a leftover fade (duck
+         restore etc.) may still be ramping it or another
+         source. Cut straight to full level, others paused. */
+      var now = {}; now[id] = vol(); fadeTo(now, 0);
       setList(false); sync();
       return Promise.resolve(state());
     }
     on = true;
     ensureCtx();
     sync();
-    return startTrack(id, FADE_MS).then(function (st) {
+    /* v7.24 (Shoma 2026-12-16): no transition on track change.
+       0ms -- the old track stops and the chosen one sounds at
+       full level in the same step (once loaded; a cached track
+       is effectively immediate). */
+    return startTrack(id, 0).then(function (st) {
       noteEl.textContent = "";
       return st;
     }).catch(function (e) {
+      /* A newer pick already replaced this one: do not revert
+         over it. */
+      if ((forZone === "home" ? homeId : awayId) !== id) return state();
       /* Revert to the track that was playing: leaving the failed
          id current made every later tap retry the whole load. */
       if (forZone === "home") homeId = prevId; else awayId = prevId;
@@ -1018,7 +1057,7 @@
   }
   function resumeBgm() { if (on) startBgm(); }
   function setWorldVisible(vis) {
-    /* v5.40: leaving home switches to the away track (crossfade),
+    /* v5.40: leaving home switches to the away track,
        coming back switches to the home track. A stopped zone
        stays silent until its track is picked again. */
     var next = vis ? "home" : "away";
@@ -1031,7 +1070,7 @@
       fadeTo({}, 0); sync(); return;
     }
     /* v5.45 (Shoma 00:43): home <-> away cuts instantly, no
-       crossfade. Track-list changes keep their crossfade. */
+       crossfade. Track-list changes also cut instantly (v7.24). */
     if (stopped[zone]) { on = false; fadeTo({}, 0); sync(); return; }
     on = true;
     if (currentId() !== prevId) fadeTo({}, 0);
