@@ -197,10 +197,29 @@ function bgmPanelHTML(){
    v7.08 (Shoma 2026-12-16 12:00): the received list now
    accumulates below the form and anyone can read it
    (no lock needed; guest devices may already get
-   damplow-*.json through the relay). */
+   damplow-*.json through the relay).
+   v7.09 (Shoma 2026-12-16 12:07): the only posters are
+   Shoma and his friend, so the name field became two
+   tappable tabs (しょまん / たくみ). The choice is
+   remembered per device; nothing is pre-selected on a
+   fresh device so entries are never misattributed. */
 const FEEDBACK_FILE='damplow-feedback.json';
 const FEEDBACK_OUTBOX='diaryStandalone.feedbackOutbox';
+const FEEDBACK_POSTER='diaryStandalone.feedbackPoster';
+const FEEDBACK_POSTERS=['しょまん','たくみ'];
 let feedbackSending=false;
+function feedbackPoster(){
+  try{ const v=localStorage.getItem(FEEDBACK_POSTER)||''; return FEEDBACK_POSTERS.indexOf(v)>=0?v:''; }catch(e){ return ''; }
+}
+function feedbackSetPoster(name){
+  if(FEEDBACK_POSTERS.indexOf(name)<0) return;
+  try{ localStorage.setItem(FEEDBACK_POSTER,name); }catch(e){}
+  document.querySelectorAll('.feedbackposter').forEach(b=>{
+    b.classList.toggle('on', b.getAttribute('data-poster')===name);
+  });
+  const st=$('feedbackstat');
+  if(st && st.textContent==='投稿主を選んでね。') st.textContent='';
+}
 function feedbackOutbox(){
   try{ const a=JSON.parse(localStorage.getItem(FEEDBACK_OUTBOX)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; }
 }
@@ -209,10 +228,12 @@ function feedbackSaveOutbox(a){
 }
 function feedbackPanelHTML(){
   const pending=feedbackOutbox().length;
+  const poster=feedbackPoster();
   return '<div class="setbox">'+
+    '<div class="setlabel">投稿主</div>'+
+    '<div class="segrow" style="margin-bottom:12px">'+FEEDBACK_POSTERS.map(n=>'<button type="button" class="seg feedbackposter'+(poster===n?' on':'')+'" data-poster="'+n+'" onclick="feedbackSetPoster(\''+n+'\')">'+n+'</button>').join('')+'</div>'+
     '<div class="setlabel">意見・気づいたこと</div>'+
     '<textarea class="textin" id="feedbacktext" rows="6" maxlength="2000" placeholder="自由に書いてね" style="width:100%;box-sizing:border-box;resize:vertical;font-size:16px;line-height:1.5"></textarea>'+
-    '<input class="textin" id="feedbackname" type="text" maxlength="40" autocomplete="off" placeholder="名前（任意）" style="margin-top:8px;width:100%;box-sizing:border-box;font-size:16px">'+
     '<div class="setrow" style="margin-top:12px"><button class="btn primary" id="feedbacksend" onclick="feedbackSend()">送る</button></div>'+
     '<div class="syncstat" id="feedbackstat">'+(pending?('未送信が'+pending+'件あるよ。送れるようになったら自動で送るね。'):'')+'</div>'+
     '</div>'+
@@ -243,13 +264,15 @@ async function feedbackFlush(){
   finally{ feedbackSending=false; }
 }
 async function feedbackSend(){
-  const ta=$('feedbacktext'), nm=$('feedbackname'), st=$('feedbackstat'), btn=$('feedbacksend');
+  const ta=$('feedbacktext'), st=$('feedbackstat'), btn=$('feedbacksend');
+  const poster=feedbackPoster();
+  if(!poster){ if(st) st.textContent='投稿主を選んでね。'; return; }
   const text=(ta?ta.value:'').trim();
   if(!text){ if(st) st.textContent='何か書いてから送ってね。'; return; }
   const item={
     id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),
     at:Date.now(),
-    name:(nm?nm.value.trim():'').slice(0,40),
+    name:poster,
     text:text.slice(0,2000),
     version:(typeof APP_VERSION!=='undefined'?APP_VERSION:''),
     ua:navigator.userAgent.slice(0,160)
