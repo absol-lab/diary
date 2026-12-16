@@ -1208,10 +1208,12 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
    top-left of the screen, like a small news window.
    Side buttons / seek / transport hide at this size;
    title bar (drag + close) and the film stay. */
+/* v6.81 (Shoma 09:16-09:17): a little bigger, and
+   anchored inside the map by app-sc2000.js */
 .hv-vp{ left:8px; right:auto;
   top:calc(env(safe-area-inset-top,0px) + 8px);
-  transform:none; width:min(30vw,112px); padding:2px; }
-.hv-vp.hv-vp-wide{ width:min(44vw,168px); }
+  transform:none; width:min(39vw,150px); padding:2px; }
+.hv-vp.hv-vp-wide{ width:min(54vw,206px); }
 .hv-vp-titlebar{ height:14px; padding:0 2px; }
 .hv-vp-title{ font-size:10px; }
 .hv-vp-x{ width:13px; height:11px; font-size:9px; line-height:11px; }

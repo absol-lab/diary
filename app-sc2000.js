@@ -198,14 +198,19 @@
       vpSync.lastT = vpVideo.currentTime;
       var diff = want - vpVideo.currentTime;
       var nowMs = Date.now();
-      if ((Math.abs(diff) > 0.90 || vpSync.stallN >= 6) &&
-          nowMs - vpSync.lastSeek > 1500) {
+      /* v6.81: hard seeks stall iOS decode and the
+         film froze midway. The model clock is wall
+         time now, so drift stays small: correct by
+         rate, seek only on a real jump. */
+      if ((Math.abs(diff) > 1.60 ||
+           (vpSync.stallN >= 8 && Math.abs(diff) > 0.35)) &&
+          nowMs - vpSync.lastSeek > 3000) {
         vpSync.lastSeek = nowMs; vpSync.stallN = 0;
         try { vpVideo.currentTime = Math.max(0, want); } catch (e) {}
         try { vpVideo.playbackRate = 1; } catch (e) {}
       } else {
-        var rate = 1 + diff * 0.35;
-        rate = Math.max(0.88, Math.min(1.12, rate));
+        var rate = 1 + diff * 0.45;
+        rate = Math.max(0.80, Math.min(1.25, rate));
         try { vpVideo.playbackRate = rate; } catch (e) {}
       }
     }, 200);
@@ -343,6 +348,10 @@
     vpSeek.addEventListener("pointerup", vpSeekDone);
     vpSeek.addEventListener("pointercancel", vpSeekDone);
     vp.addEventListener("click", function (e) {
+      if (e.target.classList &&
+          e.target.classList.contains("hv-vp-x")) {
+        closeVideoPlayer(); return;
+      }
       var b = e.target.closest ? e.target.closest("[data-vp]") : null;
       if (!b) return;
       var act = b.getAttribute("data-vp");
@@ -394,6 +403,26 @@
   function openVideoPlayer() {
     buildVideoPlayer();
     vp.style.display = "";
+    /* v6.81 (Shoma 09:16 screenshots): the player sat
+       over the title bar at the screen's top-left. He
+       dragged it to where he wants it -- inside the
+       map, top-left, right of the tool column. Anchor
+       to the map stage every open; outside the city
+       (home world) it keeps the CSS corner. */
+    var stage = document.getElementById("scStage");
+    var city = document.getElementById("simCity");
+    if (stage && city && city.classList.contains("open")) {
+      var r = stage.getBoundingClientRect();
+      if (r.width > 80 && r.height > 80) {
+        vp.style.left = Math.round(r.left + 8) + "px";
+        vp.style.top = Math.round(r.top + 8) + "px";
+        vp.style.right = "auto";
+        vp.style.transform = "none";
+      }
+    } else {
+      vp.style.left = ""; vp.style.top = "";
+      vp.style.right = ""; vp.style.transform = "";
+    }
     /* v5.86 exclusive (Shoma 13:29): video up = world
        stopped. BGM is already ducked by vpDuck. */
     if (window.HVWorld && HVWorld.setActive) HVWorld.setActive(false);
@@ -667,12 +696,12 @@
      when the outside is tapped -- Video Player and the slider
      box here; the music list and sheets already did. Closing
      leaves no sound/timer/touch-eating layer behind. */
+  /* v6.81 (Shoma 09:18): the film must NOT vanish when
+     the outside is tapped -- he is working the camera
+     (focus/free-view, rotation) while it plays. It
+     closes only from its x button. The slider box and
+     info panel keep their outside-tap close. */
   document.addEventListener("pointerdown", function (e) {
-    if (vp && vp.style.display !== "none" &&
-        !vp.contains(e.target) &&
-        !(e.target.closest && e.target.closest("[aria-label='Video Player']"))) {
-      closeVideoPlayer();
-    }
     var box = document.getElementById("hvSliderBox");
     if (box && box.style.display !== "none" &&
         !box.contains(e.target) &&
