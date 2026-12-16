@@ -3221,8 +3221,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       // hold the approaching walker until the door is open
       // enough; he faces the door and plays the open motion
+      /* v7.16 fix (Shoma: someone keeps doing the door motion /
+         Diego cannot get through): the hold used to require
+         speedGoal > 0.01, but holding sets speedGoal to 0 in
+         the person's own update later the same frame -- so the
+         next frame the hold released, speedGoal came back, the
+         hold re-engaged... toggling every frame, refreshing
+         _doorClipUntil each time, so the walker stood at the
+         door playing OpenDoor over and over and barely moved.
+         Hold on mode instead: a walker with a goal waits until
+         the door is open enough, then walks through. */
       if (near && nearDist < 1.05 && d.open < 0.72 &&
-          near.mode !== "fight" && near.speedGoal > 0.01) {
+          near.mode === "walk" && near.goal) {
         var toDoor = Math.atan2(d.z - near.z, d.x - near.x);
         var facing = Math.cos(toDoor - near.dir);
         if (facing > 0.25) {
@@ -7387,9 +7397,32 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       dNode.parent = person6Root;
       standNode = new TransformNode("worldModel", scene);
       standNode.parent = standRoot;
+      /* v7.16 fix (Shoma device video): Babylon's glTF loader
+         parents EVERYTHING in the file under a "__root__" mesh,
+         so the old "if (!m.parent)" reparenting never ran for
+         The World's meshes/armature -- the whole file stayed
+         under dNode via __root__, standRoot was empty, and
+         hiding/summoning it did nothing: The World was visibly
+         fused to Diego at all times. Force-reparent The World
+         under a wrapper carrying __root__'s own transform (the
+         loader's axis conversion), so standRoot really owns it. */
+      var gltfRoot = res.meshes.filter(function (m) {
+        return m.name === "__root__"; })[0] || null;
+      var standWrap = new TransformNode("worldWrap", scene);
+      standWrap.parent = standNode;
+      if (gltfRoot) {
+        standWrap.position.copyFrom(gltfRoot.position);
+        if (gltfRoot.rotationQuaternion)
+          standWrap.rotationQuaternion =
+            gltfRoot.rotationQuaternion.clone();
+        else standWrap.rotation.copyFrom(gltfRoot.rotation);
+        standWrap.scaling.copyFrom(gltfRoot.scaling);
+      }
       res.meshes.forEach(function (m) {
-        var isStand = /^world/.test(m.name);
-        if (!m.parent) m.parent = isStand ? standNode : dNode;
+        var isStand = /^world/.test(m.name) ||
+          (m.skeleton && /^world/i.test(m.skeleton.name || ""));
+        if (isStand) m.parent = standWrap;
+        else if (!m.parent) m.parent = dNode;
         m.isPickable = false; m.receiveShadows = true;
         // v7.14 standing rule: every character, stand included,
         // takes the room lighting through litPersonMesh
@@ -7397,8 +7430,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
       });
       res.transformNodes.forEach(function (n) {
-        if (!n.parent)
-          n.parent = n.name === "worldArmature" ? standNode : dNode;
+        if (n.name === "worldArmature") n.parent = standWrap;
+        else if (!n.parent) n.parent = dNode;
         if (!/^(world|diego)Armature$/.test(n.name)) dBones[n.name] = n;
         if (n.name === "Right wrist_434") dHand = n;
       });
