@@ -637,9 +637,8 @@ streetBtn.type="button";streetBtn.className="sc-tool";
    pressing it in street mode returns to the town. */
 /* v7.15 (Shoma 14:30): the independent button sits on
    the LEFT, stacked above the walk stick. */
-streetBtn.style.cssText="position:absolute;left:10px;"+
- "bottom:142px;z-index:4;width:68px;min-height:56px;"+
- "font-size:15px";
+/* v7.16 (Shoma 15:18): street/heli buttons live in the
+   left tool column with the rest, not floating. */
 function streetEnter(px,py){
  if(typeof anomalyPanel!=="undefined")
   anomalyPanel.style.display="none";
@@ -672,7 +671,7 @@ streetBtn.addEventListener("click",function(){
  streetArm=true;syncTools();
  msg="煽り視点：立つ場所をマップで押して";
  updateStatus();});
-stage.appendChild(streetBtn);
+toolsEl.appendChild(streetBtn);
 /* v7.14 (Shoma 14:11): a viewpoint from inside the
    helicopter, too. Its own button above the street
    button; the eye rides the JMSDF helicopter when it
@@ -680,9 +679,7 @@ stage.appendChild(streetBtn);
    otherwise, cockpit frame and all. */
 var heliBtn=document.createElement("button");
 heliBtn.type="button";heliBtn.className="sc-tool";
-heliBtn.style.cssText="position:absolute;left:10px;"+
- "bottom:208px;z-index:4;width:68px;min-height:56px;"+
- "font-size:15px";
+
 heliBtn.addEventListener("click",function(){
  if(typeof gzCamLocked==="function"&&gzCamLocked())return;
  if(streetMode&&streetCam.heli){
@@ -700,7 +697,7 @@ heliBtn.addEventListener("click",function(){
    gzHeli.state==="fly")
   ?"飛んでるヘリを押して":"いま飛んでるヘリがいない";
  updateStatus();});
-stage.appendChild(heliBtn);
+toolsEl.appendChild(heliBtn);
 /* v7.15 (Shoma 14:48): anomaly button. It just sits
    there normally; when something abnormal happens
    (ship attacked, deep-sea fish surfacing, and
@@ -711,14 +708,16 @@ stage.appendChild(heliBtn);
 var gzAnomalies=[];
 var anomalyBtn=document.createElement("button");
 anomalyBtn.type="button";anomalyBtn.className="sc-tool";
-anomalyBtn.style.cssText="position:absolute;left:10px;"+
- "bottom:274px;z-index:4;width:68px;min-height:56px;"+
- "font-size:26px;font-weight:700";
+/* v7.16 (Shoma 15:18): the ! button sits at the right
+   end of the compass mark -- the map's bottom-right. */
+anomalyBtn.style.cssText="position:absolute;right:6px;"+
+ "bottom:6px;z-index:4;width:36px;min-height:36px;"+
+ "padding:0;font-size:18px;font-weight:700";
 anomalyBtn.innerHTML="！";
 stage.appendChild(anomalyBtn);
 var anomalyPanel=document.createElement("div");
-anomalyPanel.style.cssText="position:absolute;left:86px;"+
- "bottom:142px;z-index:5;width:min(238px,63vw);"+
+anomalyPanel.style.cssText="position:absolute;right:10px;"+
+ "bottom:48px;z-index:5;width:min(238px,63vw);"+
  "max-height:52vh;overflow:auto;display:none;"+
  "background:rgba(18,20,26,0.94);color:#f0f2f4;"+
  "border:2px solid #8a8f98;border-radius:6px;"+
