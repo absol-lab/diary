@@ -48,6 +48,22 @@
   var vpWatchTimer = null, vpWatchT = -1, vpWatchAt = 0,
       vpWatchStage = 0;
   var vpCity = false;
+  /* (Shoma 2026-12-16 21:24): the film kept looping
+     in the background after leaving the app. The v7.15
+     pause-on-hide existed, but every restart path
+     (watchdog, sync loop, canplay, ended->next scene,
+     idle rotation timers, YouTube onReady) ignored the
+     hidden state, so the watchdog simply pressed play
+     again within 700ms. One central gate now: nothing
+     in this player may start playback while the app is
+     hidden, and hiding pauses every source (video
+     element and YouTube iframe alike). */
+  var vpAppHidden = false;
+  var vpResumeOnShow = false;
+  var vpOtherVideosPaused = []; /* e.g. muted boot movie */
+  function vpCanPlay() {
+    return !vpAppHidden && !document.hidden;
+  }
   var vpIdleTimer = null, vpIdleLast = null, vpIdleFails = 0;
   var vpIdleIndex = 0;
   /* v6.93 (Shoma 10:26: the top-right picture was
@@ -123,6 +139,7 @@
     return idx;
   }
   function vpIdleFail(gen, idx) {
+    if (!vpCanPlay()) return; /* never rotate off-screen */
     vpIdleBad[idx] = true;
     if (vpCity && vpMode === "idle" && gen === vpPlayGen)
       vpIdleNext();
@@ -304,7 +321,7 @@
     vpUnmuteArmed = true;
     document.addEventListener("pointerdown", function () {
       vpUnmuteArmed = false;
-      if (vpMode !== "idle" && vpVideo && vp &&
+      if (vpCanPlay() && vpMode !== "idle" && vpVideo && vp &&
           vp.style.display !== "none") {
         vpVideo.muted = false; vpVideo.volume = 1;
         var pr = vpVideo.play(); if (pr && pr.catch) pr.catch(function () {});
@@ -317,8 +334,8 @@
     if (vpSync.timer) clearInterval(vpSync.timer);
     vpSync.lastSeek = 0; vpSync.lastT = -1; vpSync.stallN = 0;
     vpSync.timer = setInterval(function () {
-      if (!vpSync || vpSync.gen !== gen || !vpIsOpen() ||
-          !vpVideo || vpVideo.ended) return;
+      if (!vpCanPlay() || !vpSync || vpSync.gen !== gen ||
+          !vpIsOpen() || !vpVideo || vpVideo.ended) return;
       var want = null;
       try { want = vpSync.getTime(); } catch (e) {}
       if (want == null || !isFinite(want)) return;
@@ -367,7 +384,8 @@
     }, 200);
   }
   function vpTryPlay(gen) {
-    if (!vpVideo || !vpVideo.src || vpPlayPending) return;
+    if (!vpCanPlay() || !vpVideo || !vpVideo.src ||
+        vpPlayPending) return;
     var nowMs = Date.now();
     if (nowMs - vpPlayAttemptAt < 1500) return;
     vpPlayAttemptAt = nowMs; vpPlayPending = true;
@@ -390,7 +408,7 @@
     if (vpWatchTimer) return;
     vpWatchT = -1; vpWatchAt = Date.now(); vpWatchStage = 0;
     vpWatchTimer = setInterval(function () {
-      if (!vpCity || !vpVideo || !vpVideo.src ||
+      if (!vpCanPlay() || !vpCity || !vpVideo || !vpVideo.src ||
           vpMode === "manual" || vpVideo.ended ||
           (vpMode === "idle" && vpIdleKind === "yt")) return;
       var t = vpVideo.currentTime || 0, nowMs = Date.now();
@@ -434,6 +452,7 @@
     if (vpWatchTimer) { clearInterval(vpWatchTimer); vpWatchTimer = null; }
   }
   function vpPlayNow(gen) {
+    if (!vpCanPlay()) { vpResumeOnShow = true; return; }
     if (!vpIsOpen() || (gen != null && gen !== vpPlayGen)) return;
     /* start on the model's clock, not at zero: if the
        load lagged, the film jumps to where the model
@@ -564,14 +583,15 @@
     vpVideo.addEventListener("timeupdate", syncTime);
     vpVideo.addEventListener("loadedmetadata", syncTime);
     vpVideo.addEventListener("canplay", function () {
-      if (vpCity && vpMode !== "manual" && vpVideo.paused &&
+      if (vpCanPlay() && vpCity && vpMode !== "manual" &&
+          vpVideo.paused &&
           !vpVideo.ended) vpTryPlay(vpPlayGen);
     });
     vpVideo.addEventListener("play", function () {
       vpDuck(!vpVideo.muted);
     });
     vpVideo.addEventListener("click", function () {
-      if (vpMode !== "idle" && vpVideo.muted) {
+      if (vpCanPlay() && vpMode !== "idle" && vpVideo.muted) {
         vpVideo.muted = false; vpVideo.volume = 1;
         var pr = vpVideo.play(); if (pr && pr.catch) pr.catch(function () {});
       }
@@ -579,7 +599,7 @@
     vpVideo.addEventListener("pause", function () { vpDuck(false); });
     vpVideo.addEventListener("error", function () {
       vpDuck(false);
-      if (!vpCity || vpMode !== "idle") return;
+      if (!vpCanPlay() || !vpCity || vpMode !== "idle") return;
       var src = VP_IDLE_SOURCES[vpIdleIndex];
       if (src && src.kind === "hls") {
         if (vpVideo.src.indexOf(src.url) < 0) return;
@@ -590,7 +610,10 @@
     vpVideo.addEventListener("ended", function () {
       vpDuck(false); syncTime();
       /* v6.91: a finished scene hands over to the next
-         random one; a finished event clip does too. */
+         random one; a finished event clip does too.
+         Never off-screen: that hand-over was the
+         background loop. On return, idle restarts. */
+      if (!vpCanPlay()) { vpResumeOnShow = true; return; }
       if (vpCity && vpMode === "idle") vpIdleNext();
       else if (vpCity && vpMode !== "manual") vpPlayIdle();
     });
@@ -708,6 +731,7 @@
     if (city) city.style.removeProperty("--vpw");
   }
   function vpIdleNext() {
+    if (!vpCanPlay()) { vpResumeOnShow = true; return; }
     if (vpEmergency)
       vpIdleIndex = vpIdleIndex === 0 ? 1 : 0;
     else
@@ -716,6 +740,7 @@
   }
   function vpPlayIdle() {
     if (!vpCity) return;
+    if (!vpCanPlay()) { vpResumeOnShow = true; return; }
     buildVideoPlayer();
     vpMode = "idle";
     vpStopSync();
@@ -768,10 +793,19 @@
             controls: 0, rel: 0, modestbranding: 1 },
           events: {
             onReady: function (e) {
-              try { e.target.mute(); e.target.playVideo(); }
-              catch (err) {}
+              try {
+                e.target.mute();
+                if (vpCanPlay()) e.target.playVideo();
+                else vpResumeOnShow = true;
+              } catch (err) {}
             },
             onStateChange: function (e) {
+              if (e.data === 1 && !vpCanPlay()) {
+                /* started off-screen: stop it at once */
+                vpResumeOnShow = true;
+                try { e.target.pauseVideo(); } catch (err) {}
+                return;
+              }
               if (e.data === 1) { /* PLAYING */
                 playing = true;
                 if (vpIdleWatchTimer) {
@@ -842,6 +876,7 @@
   function vpStopCity() {
     if (!vpCity) return;
     vpCity = false;
+    vpResumeOnShow = false;
     vpWatchStop();
     if (vpIdleTimer) { clearTimeout(vpIdleTimer); vpIdleTimer = null; }
     vpPlayGen++;
@@ -878,6 +913,7 @@
   function closeVideoPlayer() {
     if (vpCity) return; /* permanent while the city is up */
     if (!vp) return;
+    vpResumeOnShow = false;
     vpMode = "manual";
     vpWatchStop();
     vpPlayGen++; vpScrubbing = false;
@@ -1243,25 +1279,71 @@
      player is still up. Event clips slave the model
      to the video clock, so pausing holds the scene
      instead of desyncing it. */
-  var vpResumeOnShow = false;
-  function vpAppHidden() {
+  function vpAppHide() {
+    vpAppHidden = true;
+    /* rotation / fail timers must not fire off-screen;
+       idle restarts fresh on return instead */
+    if (vpIdleTimer) { clearTimeout(vpIdleTimer); vpIdleTimer = null; }
+    if (vpIdleWatchTimer) {
+      clearTimeout(vpIdleWatchTimer); vpIdleWatchTimer = null;
+    }
     if (vpVideo && !vpVideo.paused && !vpVideo.ended) {
       vpResumeOnShow = true;
       try { vpVideo.pause(); } catch (e) {}
     }
+    if (vpYtPlayer) {
+      /* the YouTube iframe was never paused on hide */
+      vpResumeOnShow = true;
+      try { vpYtPlayer.pauseVideo(); } catch (e) {}
+    }
+    vpDuck(false);
+    /* same-type sweep: any other <video> in the app
+       (the muted looping boot/loading movie) also
+       stops off-screen and resumes on return */
+    vpOtherVideosPaused = [];
+    document.querySelectorAll("video").forEach(function (v) {
+      if (v !== vpVideo && !v.paused && !v.ended) {
+        vpOtherVideosPaused.push(v);
+        try { v.pause(); } catch (e) {}
+      }
+    });
   }
-  document.addEventListener("visibilitychange", function () {
-    if (document.hidden) { vpAppHidden(); return; }
-    if (vpResumeOnShow) {
-      vpResumeOnShow = false;
-      if (vpVideo && vp && vp.style.display !== "none" &&
-          vpVideo.src) {
-        var pr = vpVideo.play();
+  function vpAppShow() {
+    if (document.hidden) return; /* pageshow can precede visible */
+    vpAppHidden = false;
+    vpOtherVideosPaused.forEach(function (v) {
+      if (v.isConnected && !v.ended) {
+        var pr = v.play();
         if (pr && pr.catch) pr.catch(function () {});
       }
+    });
+    vpOtherVideosPaused = [];
+    if (!vpResumeOnShow) return;
+    vpResumeOnShow = false;
+    if (!vp || vp.style.display === "none") return;
+    if (vpCity && vpMode === "idle") {
+      /* live/idle material is stale after a leave:
+         restart the rotation instead of resuming it */
+      vpPlayIdle();
+      return;
     }
+    /* event/manual clip resumes where it paused; the
+       model clock held still with it (city rAF stops
+       off-screen and dt is capped), so sync survives */
+    if (vpVideo && vpVideo.src && !vpVideo.ended) {
+      var pr = vpVideo.play();
+      if (pr && pr.catch) pr.catch(function () {});
+    }
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) vpAppHide(); else vpAppShow();
   });
-  window.addEventListener("pagehide", vpAppHidden);
+  window.addEventListener("pagehide", vpAppHide);
+  window.addEventListener("pageshow", vpAppShow);
+  /* iOS PWA / bfcache lifecycle: freeze means the page
+     is being put away, resume means it is back */
+  document.addEventListener("freeze", vpAppHide);
+  document.addEventListener("resume", vpAppShow);
   buildMenuStrip();
   /* v5.81 (Shoma 12:42): Disasters button missing. city.js is
      lazy since v5.80, so #simCity does not exist when this file
