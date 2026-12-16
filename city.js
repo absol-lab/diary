@@ -4144,7 +4144,7 @@ var gz={kind:"godzilla",name:"ゴジラ",foe:null,anger:0,hp:GZ_HP_MAX,hpMax:GZ_
  themeRetry:0,roaredLeave:false,roarT:-1,
  omenT:-1,omenStep:0,omenRoute:null,
  actT:9,act:"none",actPhase:0,actDur:0,beamTx:0,beamTy:0,charge:0,tailSweep:0,
- compress:0,snapped:false,hidden:false};
+ compress:0,snapped:false,hidden:false,landModelAmt:1,swimModelAmt:0};
 var GZ_WAY=[[20.5,33.5],[24.5,31.5],[28.5,28.5],[31.5,26.5],
  [36.5,25.5],[41.5,24.5],[44.5,21.5],[47.5,17.5],[52.5,13.5],
  [58.5,10.5],[64,8]];
@@ -8662,14 +8662,29 @@ function gzDrawBody(beamFn){
       of the sea -- unsightly. Sink far enough that
       the back skin stays under; only the dorsal
       plates and the face break the surface. */
-   /* v6.81 (Shoma 09:12 screenshot): start rising
-      already out here, well off the coast, and rise
-      SLOWLY -- the mass of a giant creature coming
-      up out of the bay, not a man standing up in a
-      bath. Full swim until ~8 rows out (~400m),
-      then the back and shoulders come up over the
-      whole approach; upright only in the shallows. */
-   target=0.18+1.36*smooth01((rows-0.5)/5.0); /* v6.85 (Shoma 09:52): surfacing still too slow -- the rise now completes over ~5 rows instead of 8 */
+   /* v6.86 (Shoma 09:52): switching models after the
+      body has broken the surface exposes the parts
+      the swim model never had. So the switch happens
+      UNDER WATER, before the rise: from ~7.6 rows out
+      he settles deeper (sink 1.54 -> 2.38) while the
+      separate face-and-fins swim model morphs into
+      the conventional land model. At sink 2.38 the
+      land model's back (z 2.11), chest, arms and
+      tail are all below the waterline -- only the
+      dorsal plates and the crown of the head break
+      the surface, much as the swim model showed --
+      and only once the switch is complete does the
+      sink come back up (2.38 -> 0.18 over the last
+      ~5 rows), so the whole land model surfaces as
+      one finished body. The rear plates submerge
+      during the switch because the upright tail sits
+      low; they come back up with the tail itself. */
+   gz.landModelAmt=gz.landed?1:smooth01((7.6-rows)/2.0);
+   gz.swimModelAmt=1-gz.landModelAmt;
+   if(gz.landModelAmt<1)
+    target=1.54+0.84*gz.landModelAmt;
+   else
+    target=0.18+2.20*smooth01((rows-0.5)/5.1);
    if(gz.landed)target=Math.min(target,0.22); /* wading ashore: tail stays visible */
    /* v6.62 (Shoma 23:41): far out he swims with only
       the dorsal fins showing, undulating -- the back
@@ -8683,7 +8698,11 @@ function gzDrawBody(beamFn){
    var _dtS=Math.min(0.1,Math.max(0.001,
     _nowS-(gz._sinkAt||_nowS)));
    gz._sinkAt=_nowS;
-   var _tau=(target<(gz.sink||0))?1.1:0.9; /* v6.85: rise inertia halved, body surfaces sooner */
+   /* v6.86: track the deepening closely during the
+      underwater switch, or sink lag would let the
+      morphing back break the surface mid-switch */
+   var _tau=(target<(gz.sink||0))?1.1
+    :(gz.landModelAmt<1?0.35:0.9);
    gz.sink=(gz.sink||0)+(target-(gz.sink||0))*
     (1-Math.exp(-_dtS/_tau));
    gz.swimAmt=smooth01(((gz.sink||0)-0.42)/1.00);
@@ -9126,6 +9145,9 @@ function gzDrawBody(beamFn){
  var _tremX=_trem*(0.0032*Math.sin(_it*43+0.4)+0.0019*Math.sin(_it*61)),
      _tremY=_trem*(0.0027*Math.sin(_it*51+1.9)+0.0015*Math.sin(_it*71+0.8));
  var _swimA=gz.swimAmt||0,_swimT=gz.swimT||0;
+ var _swimModelA=gz.swimModelAmt==null
+  ?(_swimA>0.35?1:smooth01((_swimA-0.10)/0.25))
+  :gz.swimModelAmt; /* v6.86: model switch, underwater */
  var _biteE=gz.shipBiteT!=null?gzShipBiteEnv():null;
   function projectInto(x,y,z,xyz,scr,dep,vi,kind){
    /* tremor grows with height: feet stay planted */
@@ -9147,9 +9169,13 @@ function gzDrawBody(beamFn){
       preserved), the head rigidly at its front, and
       everything else is placed under water where it is
       not drawn. One blend factor for every vertex
-      carries the switch as he rises (swimAmt falls). */
-   if(_swimA>0.01){
-    var _sk=_swimA>0.35?1:smooth01((_swimA-0.10)/0.25); /* v6.79: separate swim model through the rise, no black body sheet */
+      carries the switch as he rises (swimAmt falls).
+      v6.86: the blend is now gz.swimModelAmt, driven
+      by the underwater switch above -- it reaches 0
+      (pure land model) while the body is still below
+      the surface, before the rise begins. */
+   if(_swimModelA>0.01){
+    var _sk=_swimModelA;
     if(_sk>0){
      var _ss2=clamp01((0.45-x)/3.9);
      var _sph2=_swimT*3.0-_ss2*5.4;
@@ -9650,7 +9676,7 @@ function gzDrawBody(beamFn){
      rest of the body is the dark shape under the
      sea (the shadow silhouette). Fin faces draw by
      centroid so roots under water do not sheet. */
-  var _swimOnly=(gz.swimAmt||0)>0.35; /* v6.79 */
+  var _swimOnly=_swimModelA>0.35; /* v6.86: land-model faces draw (waterline-culled) once switched */
   if(_swimOnly&&fi<GZ_BODY_MESH.fr[6][0])continue;
   /* v6.84 (Shoma 09:39 screenshot): no tail after
      landing. Waterline culling ran on residual sink
@@ -9742,7 +9768,7 @@ function gzDrawBody(beamFn){
     jaw opens. Dark mouth-red, tagged "head" so the beam
     interleaves with it like the rest of the face. */
  (function(){
-  if((gz.swimAmt||0)>0.35)return; /* v6.79 separate swim model */
+  if(_swimModelA>0.35||(gz.sink||0)>1.95)return; /* v6.86: separate swim model, or mouth still under water */
    /* v6.42: the strip sat OUTSIDE the cheek line (y 0.205
      at the back) and flew like a red flag in his photo.
      It now runs inside the mouth line, inset from the
@@ -9821,14 +9847,17 @@ function gzDrawBody(beamFn){
    var _gx=fx,_gy=spineYAt(fx),
        _gz2=gzInterp(DORSAL_BASE,fx)+
         (fx<-1.4?0.03+0.02*st[0]:0.05+0.03*st[0]);
-   if(_swimA>0.35){
+   if(_swimModelA>0.01){
     var _gss=clamp01((0.45-fx)/3.9);
     var _gph=_swimT*3.0-_gss*5.4;
-    _gx=fx+0.55;
-    _gy=spineYAt(fx)+Math.sin(_gph)*
+    var _gsx=fx+0.55;
+    var _gsy=spineYAt(fx)+Math.sin(_gph)*
      (0.02+0.55*Math.pow(_gss,1.25));
-    _gz2=1.52+(_gz2-gzInterp(DORSAL_BASE,Math.min(0.3,fx)))
+    var _gsz=1.52+(_gz2-gzInterp(DORSAL_BASE,Math.min(0.3,fx)))
      +Math.sin(_gph+1.25)*0.10*_gss;
+    _gx+=(_gsx-_gx)*_swimModelA;
+    _gy+=(_gsy-_gy)*_swimModelA;
+    _gz2+=(_gsz-_gz2)*_swimModelA;
    }
    finGlowPts.push([_gx,_gy,_gz2,st[1],fx<-1.4?0.02:0.22]);
   }
@@ -9868,7 +9897,7 @@ function gzDrawBody(beamFn){
    var jx=(n2-0.5)*0.22
     +Math.sin(_swimT*2.6+seed)*0.045;
    var jy=(gzNoise(seed+80.3)-0.5)*0.16;
-   var sp=P([fx+jx,wy+lat*wid+jy,1.50]);
+   var sp=P([fx+jx,wy+lat*wid+jy,gz.sink||1.50]); /* v6.86: foam stays on the surface through the deep switch */
    var wsz=TW()*(0.30+wid*0.52)*sizeK*(0.75+n1*0.6);
    ctx.save();
    ctx.globalAlpha=Math.min(0.92,alpha*str*dayK);
@@ -10324,7 +10353,8 @@ function gzSpawnGodzilla(route){
  /* v6.59: dobaan -- he bursts out of Tokyo Bay in a
     water explosion, then lands and walks ashore. */
  gz.emergeStart=performance.now();gz.emergeSplash=false;
- gz.sink=1.54;gz.swimAmt=1;gz.broadcastPending=true;gz.risen=false;
+ gz.sink=1.54;gz.swimAmt=1;gz.landModelAmt=0;gz.swimModelAmt=1;
+ gz.broadcastPending=true;gz.risen=false;
  gz.tsunamiPending=true;
  gz.appearHold=999;gz.appearT=0;
  gz.discovered=false;gz.reported=false;gz.heliWait0=0;gz._dlgI=0;gz._dlgPick=null;
