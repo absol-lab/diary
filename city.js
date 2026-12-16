@@ -3274,18 +3274,28 @@ function drawSeaSurface(w,h){
  }
  ctx.save();
  ctx.beginPath();
- for(var x=-60;x<=W+60;x+=2){
+ /* (Shoma 2026-12-16 21:15): the clip must run far past
+    every screen edge at any rotation -- at +41deg
+    the old side edge crossed the screen as a hard
+    horizontal seam in the sea. */
+ for(var x=-420;x<=W+420;x+=2){
   var q=proj(x,coastY(Math.max(0,Math.min(W-1,x)))-0.05,-6);
-  if(x===-60)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1]);
+  if(x===-420)ctx.moveTo(q[0],q[1]);else ctx.lineTo(q[0],q[1]);
  }
- var c1=proj(W+60,H+90,-6),c2=proj(-60,H+90,-6);
+ var c1=proj(W+420,H+420,-6),c2=proj(-420,H+420,-6);
  ctx.lineTo(c1[0],c1[1]);ctx.lineTo(c2[0],c2[1]);
  ctx.closePath();ctx.clip();
  /* depth body: shallow at the coast, deep offshore,
-    coloured by the hour */
+    coloured by the hour. The gradient runs along
+    the depth direction itself (coast point to
+    offshore point), never screen-vertical: rotated
+    +41deg the offshore direction is near-horizontal
+    on screen, so a vertical gradient collapsed into
+    a ~15px band with solid shallow above and solid
+    deep below -- the seam Shoma saw. */
  var top=proj(W/2,coastY(W/2),-6),bot=proj(W/2,H,-6);
- var grad=ctx.createLinearGradient(0,Math.min(top[1],bot[1]),
-  0,Math.max(top[1],bot[1])+1);
+ var grad=ctx.createLinearGradient(top[0],top[1],
+  bot[0],bot[1]);
  var shallow=shade(mixHex("#1c5a84","#2c4668",envS.twilight*0.45),1);
  var deep=shade(mixHex("#082c4e","#16283e",envS.twilight*0.5),1);
  if(envS.cloud>0.05){shallow=mixHex(shallow,"#46657c",envS.cloud*0.35);
@@ -9520,9 +9530,13 @@ function gzUpdate(dt){
       him much earlier, so rising (back and shoulders
       out, on his way to walking the shallows) now
       begins around 7 rows offshore, not at the
-      shoreline. */
+      shoreline.
+      candidate (Shoma 2026-12-16 21:18): rising
+      moved 5.6 rows further out, so the music starts
+      at 12.8 rows (~640m), just before the back and
+      shoulders surface at ~12.6 rows (~630m). */
    if(!gz.risen&&gz.mode!=="absent"&&gz.mode!=="dead"&&
-      gz.y-coastY(Math.floor(gz.x))<=7.2){
+      gz.y-coastY(Math.floor(gz.x))<=12.8){
     gz.risen=true;gzAppearanceAudio();
    }
    var _lt=tile(Math.floor(gz.x),Math.floor(gz.y));
@@ -10864,7 +10878,14 @@ function gzDrawBody(beamFn){
       shoreline. The rear plates submerge during
       the switch because the upright tail sits low;
       they come back up with the tail itself. */
-   gz.landModelAmt=gz.landed?1:smooth01((12.4-rows)/2.8);
+   /* candidate (Shoma 2026-12-16 21:18): the whole
+      rising sequence moves 5.6 rows (~280m) further out.
+      Model switch starts ~18.0 rows (~900m), completes
+      under water ~15.2 rows (~760m), back and shoulders
+      surface ~12.6 rows (~630m), walking depth (sink
+      0.34) ~11.2 rows (~560m) offshore. The intervals
+      between stages are unchanged. */
+   gz.landModelAmt=gz.landed?1:smooth01((18.0-rows)/2.8);
    gz.swimModelAmt=1-gz.landModelAmt;
    if(gz.landModelAmt<1)
     target=1.54+0.84*gz.landModelAmt;
@@ -10881,7 +10902,7 @@ function gzDrawBody(beamFn){
        submerged, drawn dark through the water) reached
        ~5.6 rows out instead of ~3.8, and the shallowing
        curve meets the deep switch depth at 9.6 rows. */
-    target=0.34+2.04*smooth01((rows-5.6)/4.0);
+    target=0.34+2.04*smooth01((rows-11.2)/4.0);
    if(gz.landed)target=Math.min(target,0.34);
    /* v6.62 (Shoma 23:41): far out he swims with only
       the dorsal fins showing, undulating -- the back
