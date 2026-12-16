@@ -89,6 +89,31 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   }
 
+  /* v7.14 (Shoma 2026-12-16 14:19): every character takes
+     the room lighting -- the newest Keanu was self-lit
+     (emissive white over his photo texture) and stayed
+     bright in a dark room. Standing rule for every person
+     added from now on: run each imported mesh through
+     litPersonMesh, so no emissive / unlit / lighting-off
+     material survives the import. Photo textures keep
+     their nearest sampling when asked. */
+  function litPersonMesh(m, nearest) {
+    if (!m || !m.material) return;
+    var mat = m.material;
+    mat.maxSimultaneousLights = 9;
+    if (mat.emissiveColor) mat.emissiveColor.set(0, 0, 0);
+    if ("emissiveTexture" in mat) mat.emissiveTexture = null;
+    if ("emissiveIntensity" in mat) mat.emissiveIntensity = 0;
+    if ("unlit" in mat) mat.unlit = false;
+    if ("disableLighting" in mat) mat.disableLighting = false;
+    if (nearest) {
+      if (mat.albedoTexture)
+        mat.albedoTexture.updateSamplingMode(1); // nearest
+      if (mat.diffuseTexture)
+        mat.diffuseTexture.updateSamplingMode(1);
+    }
+  }
+
   // Plan coordinates: site x east 0..26, z south 0..18 (2D plan 02).
   // World: centred on the site, north = -z, plan east = world -x.
   var OX = 13, OZ = 9, WALL_H = 3.0, FLOOR2_Y = 3.0;
@@ -5255,7 +5280,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var scale = 1.86 / 0.981; // model height 0.981 units -> 1.86m
       res.meshes.forEach(function (m) {
         if (!m.parent) m.parent = constNode;
-        m.isPickable = false;
+        m.isPickable = false; litPersonMesh(m);
         if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
       });
       res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = constNode; });
@@ -6070,7 +6095,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var scale = 1.76 / 1.856; // model height 1.856m -> 1.76m
       res.meshes.forEach(function (m) {
         if (!m.parent) m.parent = qNode;
-        m.isPickable = false;
+        m.isPickable = false; litPersonMesh(m);
         if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
       });
       res.transformNodes.forEach(function (n) { if (!n.parent) n.parent = qNode; });
@@ -6188,7 +6213,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var scale = 1.86; // model height 1.0 units -> 1.86m
       res.meshes.forEach(function (m) {
         if (!m.parent) m.parent = c2Node;
-        m.isPickable = false;
+        m.isPickable = false; litPersonMesh(m);
         if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
       });
       res.transformNodes.forEach(function (n) {
@@ -6347,6 +6372,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       res.meshes.forEach(function (m) {
         if (!m.parent) m.parent = hNode;
         m.isPickable = false; m.receiveShadows = true;
+        litPersonMesh(m);
         if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
       });
       res.transformNodes.forEach(function (n) {
@@ -6582,17 +6608,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         if (!m.parent) m.parent = p5Node;
         m.isPickable = false; m.receiveShadows = true;
         if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
-        if (m.material) {
-          m.material.maxSimultaneousLights = 9;
-          // Miles photo textures: unlit emissive + nearest, as made
-          if (m.material.emissiveColor) m.material.emissiveColor.set(1, 1, 1);
-          if (m.material.emissiveTexture) {
-            m.material.emissiveTexture.updateSamplingMode(1); // nearest
-          } else if (m.material.albedoTexture) {
-            m.material.emissiveTexture = m.material.albedoTexture;
-            m.material.emissiveTexture.updateSamplingMode(1);
-          }
-        }
+        // Miles photo textures keep nearest sampling, but
+        // the material is lit like everyone else (v7.14)
+        litPersonMesh(m, true);
       });
       res.transformNodes.forEach(function (n) {
         if (!n.parent) n.parent = p5Node;
@@ -6647,8 +6665,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               addCaster(m);
             if (m.material && p5MaterialsByName[m.material.name])
               m.material = p5MaterialsByName[m.material.name];
-            else if (m.material)
-              m.material.maxSimultaneousLights = 9;
+            else litPersonMesh(m, true);
           });
           res.transformNodes.forEach(function (n) {
             if (!n.parent) n.parent = clone.node;
