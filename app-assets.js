@@ -13,6 +13,7 @@ const AZ_SITES=[
  {n:'itch.io 素材',u:'https://itch.io/game-assets/free',c:'総合・家具',lic:'個別',free:'無料枠',fmt:'各種',auto:'手動 △',g:'A',d:'ゲーム素材最大級。CC0フィルタで絞れる'},
  {n:'OpenGameArt',u:'https://opengameart.org',c:'音・BGM',lic:'個別CC',free:'無料',fmt:'音 / 画像 / 3D',auto:'自動取得 ○',g:'A',d:'BGM・効果音・2D素材。BGM導入済み。ライセンス絞り込み有'},
  {n:'Freesound',u:'https://freesound.org',c:'音・BGM',lic:'個別CC',free:'無料',fmt:'WAV / MP3',auto:'要ログイン',g:'A',d:'効果音の宝庫。足音・環境音。CC0フィルタを使う'},
+ {n:'MyInstants',u:'https://www.myinstants.com/',c:'音・BGM',lic:'個別・要確認',free:'無料',fmt:'MP3',auto:'手動 △',g:'B',d:'ミーム系の短い効果音ボタン集。起動音の取得元。権利は個別に要確認'},
  {n:'3DTextures.me',u:'https://3dtextures.me',c:'テクスチャ',lic:'CC0',free:'無料',fmt:'PBR一式',auto:'自動取得 ○',g:'A',d:'壁・床・石・木のPBR。継ぎ目なし'},
  {n:'cgbookcase',u:'https://www.cgbookcase.com',c:'テクスチャ',lic:'CC0',free:'無料',fmt:'PBR一式',auto:'手動 △',g:'B',d:'建築寄りテクスチャ。床・壁・タイル'},
  {n:'TextureCan',u:'https://www.texturecan.com',c:'テクスチャ',lic:'CC0',free:'無料',fmt:'PBR一式',auto:'手動 △',g:'B',d:'PBRテクスチャ。解像度別に落とせる'},
