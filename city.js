@@ -7964,12 +7964,16 @@ function gzUpdate(dt){
      via gzThemeStart). */
   if(gz.landed===false){
    gzThemePrime(); /* ready before the shoreline */
-   /* v6.75 (Shoma 08:32-08:33): he rises and walks
-      from ~100m offshore (2 rows on the 50m grid) and
-      the music starts then; the emergency broadcast
-      still waits for landfall below. */
+   /* v6.75 (Shoma 08:32-08:33): the music starts as
+      he rises; the emergency broadcast still waits
+      for landfall below.
+      v6.87 (Shoma 09:55-09:56): the shallows lift
+      him much earlier, so rising (back and shoulders
+      out, on his way to walking the shallows) now
+      begins around 7 rows offshore, not at the
+      shoreline. */
    if(!gz.risen&&gz.mode!=="absent"&&gz.mode!=="dead"&&
-      gz.y-coastY(Math.floor(gz.x))<=3.6){
+      gz.y-coastY(Math.floor(gz.x))<=7.2){
     gz.risen=true;gzAppearanceAudio();
    }
    var _lt=tile(Math.floor(gz.x),Math.floor(gz.y));
@@ -8665,26 +8669,34 @@ function gzDrawBody(beamFn){
    /* v6.86 (Shoma 09:52): switching models after the
       body has broken the surface exposes the parts
       the swim model never had. So the switch happens
-      UNDER WATER, before the rise: from ~7.6 rows out
-      he settles deeper (sink 1.54 -> 2.38) while the
-      separate face-and-fins swim model morphs into
-      the conventional land model. At sink 2.38 the
-      land model's back (z 2.11), chest, arms and
-      tail are all below the waterline -- only the
-      dorsal plates and the crown of the head break
-      the surface, much as the swim model showed --
-      and only once the switch is complete does the
-      sink come back up (2.38 -> 0.18 over the last
-      ~5 rows), so the whole land model surfaces as
-      one finished body. The rear plates submerge
-      during the switch because the upright tail sits
-      low; they come back up with the tail itself. */
-   gz.landModelAmt=gz.landed?1:smooth01((7.6-rows)/2.0);
+      UNDER WATER, before the rise.
+      v6.87 (Shoma 09:55-09:56): the bay shallows as
+      he nears the coast, so waiting until the
+      shoreline to stand and walk read wrong. The
+      whole sequence moves seaward: from ~12.4 rows
+      out he settles deeper (sink 1.54 -> 2.38) while
+      the separate face-and-fins swim model morphs
+      into the conventional land model, completing
+      the switch under water at ~9.6 rows. At sink
+      2.38 the land model's back (z 2.11), chest,
+      arms and tail are all below the waterline --
+      only the dorsal plates and the crown of the
+      head break the surface, much as the swim model
+      showed. From there the shallowing bay itself
+      lifts him: sink follows the depth back up
+      (2.38 -> 0.18 between ~9.6 and ~3 rows), the
+      back and shoulders surface around 7 rows out,
+      and by roughly 4-5 rows out he is upright and
+      walking through the shallows, well before the
+      shoreline. The rear plates submerge during
+      the switch because the upright tail sits low;
+      they come back up with the tail itself. */
+   gz.landModelAmt=gz.landed?1:smooth01((12.4-rows)/2.8);
    gz.swimModelAmt=1-gz.landModelAmt;
    if(gz.landModelAmt<1)
     target=1.54+0.84*gz.landModelAmt;
    else
-    target=0.18+2.20*smooth01((rows-0.5)/5.1);
+    target=0.18+2.20*smooth01((rows-3.0)/6.6);
    if(gz.landed)target=Math.min(target,0.22); /* wading ashore: tail stays visible */
    /* v6.62 (Shoma 23:41): far out he swims with only
       the dorsal fins showing, undulating -- the back
@@ -8700,8 +8712,11 @@ function gzDrawBody(beamFn){
    gz._sinkAt=_nowS;
    /* v6.86: track the deepening closely during the
       underwater switch, or sink lag would let the
-      morphing back break the surface mid-switch */
-   var _tau=(target<(gz.sink||0))?1.1
+      morphing back break the surface mid-switch.
+      v6.87: rising tracks the shallowing depth
+      closely too (tau 0.65), or inertia would keep
+      him swimming until the shoreline again. */
+   var _tau=(target<(gz.sink||0))?0.65
     :(gz.landModelAmt<1?0.35:0.9);
    gz.sink=(gz.sink||0)+(target-(gz.sink||0))*
     (1-Math.exp(-_dtS/_tau));
