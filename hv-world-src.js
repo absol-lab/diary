@@ -6180,7 +6180,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     person2PlanToWorld();
     if (p.mode === "fight") return; // fight controller sets anim weights
     var wantBlend = p.speedCur > 0.04 ? 1 : 0;
-    p.blend += Math.max(-dt / 0.45, Math.min(dt / 0.45, wantBlend - p.blend));
+    p.blend += Math.max(-dt / 0.25, Math.min(dt / 0.25, wantBlend - p.blend));
     if (qReady && qWalk) {
       if (!qWalk.isPlaying) qWalk.play(true);
       qWalk.speedRatio = Math.max(0.05, p.speedCur / Q_WALK_NATURAL);
@@ -7435,23 +7435,182 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (g) { g.stop(); g.start(true, 0.92 + Math.random() * 0.16, g.from, g.to); }
       p.mode = "idle"; p.goal = null; p.speedGoal = 0;
       p.modeUntil = p._emote.until + 1200;
-      // posing with the stand out is the whole point of Diego
-      if (clip === "Taunt" || clip === "Angry" || Math.random() < 0.4)
-        summonStand(now, p._emote.until + 800);
+      // The World is NOT out from the start (Shoma 2026-12-16):
+      // it appears only for a fight, emerging from behind Diego
+      // with his call. Posing alone never summons it.
       return;
     }
     p._emote = null;
     startTrip6(pickDest(p));
   }
+  var standCall = null, standCallUntil = 0, standCallTex = null;
+  var standCallBubbleTried = false;
+  function drawStandCallFallback() {
+    // Drawn fallback with the same line, used until (or unless)
+    // the manga bubble arrives from the private relay.
+    var ctx = standCallTex.getContext();
+    ctx.clearRect(0, 0, 648, 561);
+    ctx.fillStyle = "rgba(255,255,255,0.97)";
+    ctx.strokeStyle = "#111"; ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.ellipse(324, 270, 300, 245, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#111"; ctx.textAlign = "center";
+    ctx.font = "bold 96px sans-serif";
+    ctx.fillText("\u300eTHE", 324, 190);
+    ctx.fillText("WORLD\u300f", 324, 300);
+    ctx.font = "bold 72px sans-serif";
+    ctx.fillText("\u30aa\u30ec\u3060\u3051\u306e", 324, 405);
+    ctx.fillText("\u6642\u9593\u3060\u305c", 324, 490);
+    standCallTex.update();
+  }
+  function applyStandCallBubble(b64) {
+    var img = new Image();
+    img.onload = function () {
+      if (!standCallTex) return;
+      var ctx = standCallTex.getContext();
+      ctx.clearRect(0, 0, 648, 561);
+      ctx.drawImage(img, 0, 0, 648, 561);
+      standCallTex.update();
+    };
+    img.src = "data:image/png;base64," + b64;
+  }
+  function loadStandCallBubble() {
+    /* The speech bubble itself is cropped from the SBR manga
+       (vol. 23, "\u300eTHE WORLD\u300f \u30aa\u30ec\u3060\u3051\u306e\u6642\u9593\u3060\u305c"): rights-ambiguous, so
+       it lives only in the non-public Drive relay file
+       damplow-diego-stand-call.json, never in this public
+       repository (standing rule). The fetch route is traceable
+       from this code, so it is not fully private. Devices
+       without the relay keep the drawn fallback above. */
+    var cached = null;
+    try { cached = localStorage.getItem("damplow.diegoStandCallB64"); }
+    catch (e) {}
+    if (cached) { applyStandCallBubble(cached); return; }
+    if (standCallBubbleTried) return;
+    if (typeof window.relayCall !== "function" ||
+        typeof window.relayReady !== "function" || !window.relayReady())
+      return; // relay not up yet: retry on first summon
+    standCallBubbleTried = true;
+    window.relayCall("get", "damplow-diego-stand-call.json")
+      .then(function (got) {
+        var b64 = null;
+        try { b64 = JSON.parse(got.content || "").b64; } catch (e) {}
+        if (!b64) return;
+        try {
+          localStorage.setItem("damplow.diegoStandCallB64", b64);
+        } catch (e) {}
+        applyStandCallBubble(b64);
+      }).catch(function () {});
+  }
+  /* Diego's voice line (Shoma 2026-12-16 15:32): the real
+     game voice (Takehito Koyasu, ASBR Alternate World Diego
+     reveal trailer, vocals separated from the BGM), never
+     synthesised. Rights-ambiguous, so it lives only in the
+     non-public Drive relay file damplow-diego-stand-voice.json,
+     never in this public repository (standing rule). The
+     fetch route is traceable from this code, so it is not
+     fully private. Devices without the relay stay silent. */
+  var standVoiceBuf = null, standVoiceTried = false,
+      standVoiceLoading = false;
+  function loadStandVoice() {
+    if (standVoiceBuf || standVoiceLoading) return;
+    var cached = null;
+    try { cached = localStorage.getItem("damplow.diegoStandVoiceB64"); }
+    catch (e) {}
+    if (cached) { decodeStandVoice(cached); return; }
+    if (standVoiceTried) return;
+    if (typeof window.relayCall !== "function" ||
+        typeof window.relayReady !== "function" || !window.relayReady())
+      return; // relay not up yet: retry on first summon
+    standVoiceTried = true; standVoiceLoading = true;
+    window.relayCall("get", "damplow-diego-stand-voice.json")
+      .then(function (got) {
+        standVoiceLoading = false;
+        var b64 = null;
+        try { b64 = JSON.parse(got.content || "").b64; } catch (e) {}
+        if (!b64) return;
+        try {
+          localStorage.setItem("damplow.diegoStandVoiceB64", b64);
+        } catch (e) {}
+        decodeStandVoice(b64);
+      }).catch(function () { standVoiceLoading = false; });
+  }
+  function decodeStandVoice(b64) {
+    if (standVoiceBuf || typeof window.HVEraContext !== "function")
+      return;
+    try {
+      var ctx = window.HVEraContext();
+      var bin = atob(b64), buf = new ArrayBuffer(bin.length),
+          u8 = new Uint8Array(buf);
+      for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      ctx.decodeAudioData(buf, function (b) { standVoiceBuf = b; },
+        function () {
+          try {
+            localStorage.removeItem("damplow.diegoStandVoiceB64");
+          } catch (e) {}
+        });
+    } catch (e) {}
+  }
+  function playStandVoice() {
+    loadStandVoice();
+    if (!standVoiceBuf || typeof window.HVEraContext !== "function")
+      return;
+    try {
+      var ctx = window.HVEraContext();
+      if (ctx.state !== "running") ctx.resume();
+      var src = ctx.createBufferSource();
+      src.buffer = standVoiceBuf;
+      var gain = ctx.createGain(); gain.gain.value = 0.9;
+      src.connect(gain); gain.connect(ctx.destination);
+      src.start();
+    } catch (e) {}
+  }
+  function showStandCall(now) {
+    // Diego's call as The World emerges from behind him: the
+    // actual SBR manga speech bubble over his head.
+    if (!standCall) {
+      standCallTex = new DynamicTexture("standCallTex",
+        { width: 648, height: 561 }, scene, false);
+      standCallTex.hasAlpha = true;
+      drawStandCallFallback();
+      var mat = new StandardMaterial("standCallMat", scene);
+      mat.diffuseTexture = standCallTex;
+      mat.emissiveTexture = standCallTex;
+      mat.diffuseColor = new Color3(1, 1, 1);
+      mat.emissiveColor = new Color3(1, 1, 1);
+      mat.disableLighting = true; mat.backFaceCulling = false;
+      mat.useAlphaFromDiffuseTexture = true;
+      // Quarter size (Shoma 2026-12-16: bubble far too big,
+      // make it one quarter): 1.5x1.3m -> 0.375x0.325m.
+      standCall = MeshBuilder.CreatePlane("standCall",
+        { width: 0.375, height: 0.325 }, scene);
+      standCall.material = mat;
+      standCall.billboardMode = 7;
+      standCall.isPickable = false;
+    }
+    loadStandCallBubble();
+    playStandVoice();
+    standCall.setEnabled(true);
+    standCallUntil = now + 3900; // matches the 3.8s voice line
+  }
+  loadStandCallBubble(); // prefetch into cache before first fight
+  loadStandVoice(); // same for the voice line
   function summonStand(now, until) {
     if (!dReady) return;
     if (stand.state === "hidden" || stand.state === "vanish") {
       stand.state = "appear"; stand.t = 0;
+      showStandCall(now);
       // materialise already beside him, never slide in from afar
-      stand.x = person6.x - Math.cos(person6.dir) * 0.55 -
-        Math.sin(person6.dir) * 0.45;
-      stand.z = person6.z - Math.sin(person6.dir) * 0.55 +
-        Math.cos(person6.dir) * 0.45;
+      // v7.15 fix (Shoma screenshot): 0.55 back / 0.45 side put The
+      // World almost exactly behind Diego on screen, so the two
+      // merged into one broken figure. Stand him a full metre to
+      // Diego's left and only slightly behind, so both bodies read
+      // separately from the isometric camera.
+      // emerge from directly behind Diego's back, then slide out
+      // to his left (target in updateStand) as it materialises
+      stand.x = person6.x - Math.cos(person6.dir) * 0.35;
+      stand.z = person6.z - Math.sin(person6.dir) * 0.35;
       stand.dir = person6.dir;
       standRoot.setEnabled(true);
     }
@@ -7500,12 +7659,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       p.mode === "idle") ? 1 : 0;
     p._emoteW += Math.max(-dt / 0.5, Math.min(dt / 0.5, wantEmote - p._emoteW));
     if (dReady) {
-      var rest = (1 - p.blend) * (1 - p._emoteW);
+      // door-opening motion like person5: without it Diego stood
+      // stiff at doors and looked stuck (Shoma 2026-12-16)
+      var doorW = (p._doorHold || (p._doorClipUntil &&
+        now < p._doorClipUntil)) && dClips.OpenDoor ? 0.92 : 0;
+      var rest = (1 - p.blend) * (1 - p._emoteW) * (1 - doorW);
+      if (dClips.OpenDoor) {
+        if (!dClips.OpenDoor.isPlaying) dClips.OpenDoor.play(true);
+        dClips.OpenDoor.setWeightForAllAnimatables(doorW);
+      }
       if (dClips.Walking) {
         if (!dClips.Walking.isPlaying) dClips.Walking.play(true);
         dClips.Walking.speedRatio =
           Math.max(0.05, p.speedCur / D_WALK_NATURAL);
-        dClips.Walking.setWeightForAllAnimatables(p.blend);
+        dClips.Walking.setWeightForAllAnimatables(p.blend * (1 - doorW));
       }
       if (dClips.Idle) {
         if (!dClips.Idle.isPlaying) dClips.Idle.play(true);
@@ -7533,14 +7700,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var inFight = typeof fight !== "undefined" && fight.phase !== "none" &&
       fight.a && fight.b && (fight.a.key === "diego" || fight.b.key === "diego");
     if (inFight && stand.state === "hidden") summonStand(now, now + 30000);
+    if (standCall) {
+      if (now < standCallUntil) {
+        // centre lowered with the quarter-size bubble so its
+        // bottom stays just above Diego's head
+        standCall.position.set(OX - p.x, 2.23 + (p._groundY || 0),
+          p.z - OZ);
+        var ck = Math.min(1, (standCallUntil - now) / 350);
+        standCall.scaling.set(0.7 + 0.3 * ck, 0.7 + 0.3 * ck, 1);
+      } else standCall.setEnabled(false);
+    }
     if (stand.state === "hidden") return;
     stand.t += dt;
-    if (stand.state === "appear" && stand.t > 0.45) {
+    if (stand.state === "appear" && stand.t > 0.8) {
       stand.state = "accompany"; stand.t = 0;
     }
-    if (stand.state === "accompany" && !inFight && now > stand.until) {
+    if (stand.state === "accompany" && !inFight) {
       stand.state = "vanish"; stand.t = 0;
     }
+    // The World is a ghost: no wall/body collision at all (Shoma
+    // 2026-12-16). It never blocks Diego at a door; it simply
+    // passes through walls beside him.
     if (stand.state === "vanish" && stand.t > 0.35) {
       stand.state = "hidden";
       standRoot.setEnabled(false);
@@ -7558,21 +7738,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       tz = opp.z - Math.sin(od) * 0.62;
       wantDir = od;
     } else {
-      tx = p.x - Math.cos(p.dir) * 0.55 - Math.sin(p.dir) * 0.45;
-      tz = p.z - Math.sin(p.dir) * 0.55 + Math.cos(p.dir) * 0.45;
+      tx = p.x - Math.cos(p.dir) * 0.25 - Math.sin(p.dir) * 1.0;
+      tz = p.z - Math.sin(p.dir) * 0.25 + Math.cos(p.dir) * 1.0;
       wantDir = opp ? Math.atan2(opp.z - stand.z, opp.x - stand.x) : p.dir;
     }
-    var rate = diegoAttacking ? 9 : 3.2;
+    var rate = diegoAttacking ? 9 : 5;
     var k = Math.min(1, dt * rate);
     stand.x += (tx - stand.x) * k;
     stand.z += (tz - stand.z) * k;
+    // hard floor on separation: turning lag must never slide The
+    // World back into Diego's body (the merged-figure screenshot)
+    if (!diegoAttacking &&
+        Math.hypot(stand.x - p.x, stand.z - p.z) < 0.8) {
+      stand.x = tx; stand.z = tz;
+    }
     stand.dir += angDiff(wantDir, stand.dir) * Math.min(1, dt * 6);
     var appearK = stand.state === "appear"
-      ? Math.min(1, stand.t / 0.45)
+      ? Math.min(1, stand.t / 0.8)
       : stand.state === "vanish" ? Math.max(0, 1 - stand.t / 0.35) : 1;
     var ease = appearK * appearK * (3 - 2 * appearK);
     var bob = Math.sin(now * 0.0016) * 0.045;
-    stand.y = (p._groundY || 0) + 0.2 + bob - (1 - ease) * 0.25;
+    stand.y = (p._groundY || 0) + 0.28 + bob - (1 - ease) * 0.25;
     standRoot.position.set(OX - stand.x, stand.y, stand.z - OZ);
     standRoot.rotation.y =
       Math.atan2(-Math.cos(stand.dir), Math.sin(stand.dir));
