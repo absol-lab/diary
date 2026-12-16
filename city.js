@@ -609,6 +609,27 @@ camFocusBtn.addEventListener("click",function(){
   ?"ゴジラ焦点モード":"自由視点モード";
  updateStatus();});
 toolsEl.appendChild(camFocusBtn);
+/* v7.13 (Shoma 2026-12-16 13:34): street-level
+   low-angle mode toggle. Session only -- closing
+   the city returns to the ordinary town view, so
+   no leftover viewpoint greets the next open. */
+var streetMode=false;
+var streetCam={az:null,azOff:0,pitchOff:0,
+ dist:11.5,distT:11.5,cz:null};
+var streetBasis=null,streetActorBasis=null;
+var streetProjectFn=null,streetViewer=null;
+var streetProjOn=false,streetTWOn=false;
+var streetBtn=document.createElement("button");
+streetBtn.type="button";streetBtn.className="sc-tool";
+streetBtn.addEventListener("click",function(){
+ streetMode=!streetMode;
+ if(streetMode){streetCam.az=null;streetCam.azOff=0;
+  streetCam.pitchOff=0;streetCam.cz=null;
+  streetCam.px=null;streetCam.py=null;}
+ syncTools();
+ msg=streetMode?"煽り視点（街の人の目線）":"通常視点";
+ updateStatus();});
+toolsEl.appendChild(streetBtn);
 /* v6.83 (Shoma 09:35): he is about to appear on his
    own anyway -- the Godzilla appearance test button
    is gone. The beam button stays.
@@ -667,6 +688,11 @@ function syncTools(){
  timeModeBtn.classList.toggle("on",_tm2!=="real");
  camFocusBtn.setAttribute("aria-pressed",
   camFocusMode==="godzilla"?"true":"false");
+ streetBtn.innerHTML='<span class="chip" '+
+  'style="background:#b3543f"></span>煽り<br>視点';
+ streetBtn.classList.toggle("on",streetMode);
+ streetBtn.setAttribute("aria-pressed",
+  streetMode?"true":"false");
 }
 function rciBar(v,color){
  var h=4+Math.max(0,v)/100*13;
@@ -713,10 +739,13 @@ function applyTool(x,y){
  updateStatus();
 }
 /* ---------- isometric drawing ---------- */
-function TW(){return viewMode==="top"?56*cam.zoom:64*cam.zoom;}
+function TW(){if(streetTWOn&&streetBasis)return streetBasis.tw;
+ return viewMode==="top"?56*cam.zoom:64*cam.zoom;}
 function TH(){return viewMode==="top"?56*cam.zoom:32*cam.zoom;}
 var MAP_CX=W/2,MAP_CY=H/2;
 function proj(x,y,z){
+ if(streetProjOn&&streetProjectFn)
+  return streetProjectFn(x,y,z||0);
  if(typeof gl3!=="undefined"&&gl3.on&&gl3.mat){
   var gx=x+projOX,gy=y+projOY;
   if(projRot){var gdx=gx-projPivotX,gdy=gy-projPivotY,
@@ -740,6 +769,7 @@ function proj(x,y,z){
    at the back come to the front (and vice versa). projRot
    (the station-front detail frame) composes the same way. */
 function viewerDir(){
+ if(streetProjOn&&streetViewer)return streetViewer;
  if(typeof gl3!=="undefined"&&gl3.on)
   return [Math.sin(gl3.az),Math.cos(gl3.az)];
  var v=viewMode==="top"?[0.35,0.94]:[0.707,0.707];
@@ -8146,9 +8176,12 @@ function gzMouthScreen(exit){
  var lp=gzLeanPoint(pose.lean,p[0],p[2]);
  var px=lp[0]*GZ_SIZE,pz=lp[1]*GZ_SIZE;
  var yy=p[1]*GZ_SIZE+pz*(gz.roll||0);
- return [base[0]+(pf[0]-base[0])*px+(ps[0]-base[0])*yy,
+ var _up=(streetProjOn&&streetActorBasis)
+  ?streetActorBasis.upS:[0,-TW()*0.98];
+ return [base[0]+(pf[0]-base[0])*px+(ps[0]-base[0])*yy
+           +_up[0]*(pz+bob*GZ_SIZE),
          base[1]+(pf[1]-base[1])*px+(ps[1]-base[1])*yy
-           -TW()*0.98*(pz+bob*GZ_SIZE)];
+           +_up[1]*(pz+bob*GZ_SIZE)];
 }
 function gzDrawBeam(){
  if(gz.act!=="beam")return;
@@ -9591,7 +9624,8 @@ function gzDrawBody(beamFn){
      ps=proj(gz.x+sd[0],gz.y+sd[1],elevAt(gz.x,gz.y));
  var fwdS=[pf[0]-base[0],pf[1]-base[1]],
      sideS=[ps[0]-base[0],ps[1]-base[1]],
-     upS=[0,-TW()*0.98];
+     upS=(streetProjOn&&streetActorBasis)
+      ?streetActorBasis.upS:[0,-TW()*0.98];
  var pose0=gzHeadPose();
  var atkE=gzAtkEnv(); /* once per draw, not per vertex */
  var bob=(atkE.bob||0)
@@ -11980,9 +12014,12 @@ function kaijuLocal(k,p){
  var sd=[-k.hy,k.hx];
  var ps=proj(k.x+sd[0],k.y+sd[1],elevAt(k.x,k.y));
  var yy=p[1]+p[2]*(k.roll||0);
- return [base[0]+(pf[0]-base[0])*p[0]+(ps[0]-base[0])*yy,
+ var _up2=(streetProjOn&&streetActorBasis)
+  ?streetActorBasis.upS:[0,-TW()*0.98];
+ return [base[0]+(pf[0]-base[0])*p[0]+(ps[0]-base[0])*yy
+          +_up2[0]*(p[2]+(k.zOff||0)),
          base[1]+(pf[1]-base[1])*p[0]+(ps[1]-base[1])*yy
-          -TW()*0.98*(p[2]+(k.zOff||0))];
+          +_up2[1]*(p[2]+(k.zOff||0))];
 }
 function kaijuDraw(k){
  var base=proj(k.x,k.y,elevAt(k.x,k.y));
@@ -11991,7 +12028,8 @@ function kaijuDraw(k){
      ps=proj(k.x+sd[0],k.y+sd[1],elevAt(k.x,k.y));
  var fwdS=[pf[0]-base[0],pf[1]-base[1]],
      sideS=[ps[0]-base[0],ps[1]-base[1]],
-     upS=[0,-TW()*0.98];
+     upS=(streetProjOn&&streetActorBasis)
+      ?streetActorBasis.upS:[0,-TW()*0.98];
  /* v6.38: no complete freeze for the others either --
     breath/hover/stance life on the actor clock, which
     keeps running while an act holds the gait phase */
@@ -15515,6 +15553,742 @@ function camSanity(w,h){
  if(_mxy<_needY)cam.oy+=_needY-_mxy;
  else if(_mny>h-_needY)cam.oy-=_mny-(h-_needY);
 }
+/* v7.13 (Shoma 2026-12-16 13:34): street-level
+   low-angle mode -- "a mode where Godzilla is seen
+   in a low-angle composition, from the viewpoint of
+   the people in the town". The simulation is the
+   same one; only the eye changes. The camera stands
+   at human height in the street, a dozen tiles from
+   him, looking UP: foreground buildings and the
+   heads of the townspeople frame the bottom of the
+   picture and he towers over the rooftops. One
+   finger drags the viewpoint around him and tilts
+   the gaze, two fingers pinch the distance -- the
+   same hands as the town camera. Everything draws
+   back-to-front by real distance from the eye, so
+   a building in front of him hides his legs and a
+   car behind him never paints over his body (the
+   13:29 depth rule holds in this view too). His
+   own body, beam, fins and glow are the ordinary
+   painter path with a perspective basis swapped in
+   (streetActorBasis), so every pose and timing is
+   the same Godzilla, seen from the street. */
+function drawStreet(dt,w,h){
+ var env=cityEnv();
+ var actors=updateKaiju(dt);
+ updateCars(dt);updateTrain(dt);updateShips(dt);
+ /* pedestrians spawn around the iso camera centre;
+    centre it on him for the update so the street
+    around the viewpoint is alive, then put it back */
+ var _ox=cam.ox,_oy=cam.oy;
+ var _cc=proj(gz.x,gz.y,0);
+ cam.ox+=w/2-_cc[0];cam.oy+=h/2-_cc[1];
+ updatePeds(dt,w,h);
+ cam.ox=_ox;cam.oy=_oy;
+ var active=gz.mode!=="absent"&&gz.mode!=="omen";
+ var tx,ty,tz;
+ if(active){tx=gz.x+gz.hx*0.7;ty=gz.y+gz.hy*0.7;
+  tz=elevAt(gz.x,gz.y)+(gz.mode==="dead"?70:
+   (gz.sink||0)>1.2?42:140);}
+ else if(gz.omenRoute){tx=gz.omenRoute.x;
+  ty=gz.omenRoute.y;tz=elevAt(tx,ty)+40;}
+ else{tx=64;ty=coastY(64);tz=30;}
+ /* the eye drifts slowly to his front-right quarter
+    so his face stays in the composition as he walks;
+    the viewer's own drag (azOff) rides on top */
+ var desiredAz=active?Math.atan2(gz.hy,gz.hx)+0.65
+  :-Math.PI/2;
+ var inSea=active&&gz.y>coastY(Math.max(0,
+  Math.min(W-1,Math.floor(gz.x))))+1;
+ if(inSea)desiredAz=-Math.PI/2;
+ if(streetCam.az==null)streetCam.az=desiredAz;
+ var dAz=desiredAz-streetCam.az;
+ while(dAz>Math.PI)dAz-=Math.PI*2;
+ while(dAz<=-Math.PI)dAz+=Math.PI*2;
+ streetCam.az+=dAz*(1-Math.exp(-dt*0.22));
+ streetCam.dist+=(streetCam.distT-streetCam.dist)*
+  (1-Math.exp(-dt*3));
+ /* pick a viewpoint with a clear street corridor:
+    try small turns / distances around the desired
+    spot and keep the one with no building against
+    the eye and the least building in the way of
+    his waist. Re-picked a few times a second; the
+    eye glides, it never jumps. */
+ streetCam.searchT=(streetCam.searchT||0)-dt;
+ if(streetCam.searchT<=0||streetCam.azAdd==null){
+  streetCam.searchT=0.7;
+  var _bestScore=1e18,_bestAz=0,_bestDist=streetCam.dist;
+  var _azCands=[0,0.16,-0.16,0.32,-0.32,0.5,-0.5,
+   0.72,-0.72,0.95,-0.95];
+  var _dCands=[streetCam.dist,streetCam.dist+2.5,
+   Math.max(8,streetCam.dist-2)];
+  for(var _ai=0;_ai<_azCands.length;_ai++)
+  for(var _di=0;_di<_dCands.length;_di++){
+   var _a2=streetCam.az+streetCam.azOff+_azCands[_ai];
+   var _px=tx+Math.cos(_a2)*_dCands[_di];
+   var _py=ty+Math.sin(_a2)*_dCands[_di];
+   var _score=Math.abs(_azCands[_ai])*26+_di*4;
+   var _ct2=tile(Math.floor(_px),Math.floor(_py));
+   if(_ct2&&_ct2.b)_score+=60;
+   if(_ct2&&_ct2.t==="sea")_score+=45;
+   for(var _sy2=-2;_sy2<=2;_sy2++)
+   for(var _sx2=-2;_sx2<=2;_sx2++){
+    var _t3=tile(Math.floor(_px)+_sx2,
+     Math.floor(_py)+_sy2);
+    if(_t3&&_t3.b){
+     var _dd2=Math.hypot(_sx2,_sy2);
+     if(_dd2<2.6)_score+=(2.6-_dd2)*
+      (8+gzBuildingHeight(_t3)*0.22);
+    }
+   }
+   for(var _tt=0.12;_tt<0.9;_tt+=0.09){
+    var _qx=_px+(tx-_px)*_tt,_qy=_py+(ty-_py)*_tt;
+    var _t4=tile(Math.floor(_qx),Math.floor(_qy));
+    if(_t4&&_t4.b){
+     var _top=elevAt(_qx,_qy)+gzBuildingHeight(_t4);
+     var _line=16+(70-16)*_tt;
+     if(_top>_line)_score+=(_top-_line)*0.55;
+    }
+   }
+   if(_score<_bestScore){_bestScore=_score;
+    _bestAz=_azCands[_ai];_bestDist=_dCands[_di];}
+  }
+  streetCam.azAdd=_bestAz;streetCam.distUse=_bestDist;
+ }
+ var az=streetCam.az+streetCam.azOff+(streetCam.azAdd||0);
+ var effDist=streetCam.distUse||streetCam.dist;
+ if(inSea)effDist=Math.max(effDist,
+  gz.y-coastY(Math.max(0,Math.min(W-1,
+   Math.floor(gz.x))))+4.5);
+ var cx=tx+Math.cos(az)*effDist;
+ var cy=ty+Math.sin(az)*effDist;
+ /* while he is still out in the bay the eye stays
+    on land with the townspeople, watching the fins
+    come in over the water */
+ var _ct=tile(Math.floor(cx),Math.floor(cy));
+ if(_ct&&_ct.t==="sea")
+  cy=Math.min(cy,coastY(Math.max(0,Math.min(W-1,
+   Math.floor(cx))))-1.6);
+ cx=Math.max(-6,Math.min(W+6,cx));
+ cy=Math.max(-6,Math.min(H+10,cy));
+ /* the eye stands in the street, not inside a
+    building: snap to the nearest open tile (road,
+    plaza, park, shore) and glide there, so the
+    viewpoint never starts with a wall in its face */
+ var _bt=tile(Math.floor(cx),Math.floor(cy));
+ if(_bt&&_bt.b){
+  var _best=null,_bd=1e9;
+  for(var _sy=-3;_sy<=3;_sy++)for(var _sx=-3;_sx<=3;_sx++){
+   var _t2=tile(Math.floor(cx)+_sx,Math.floor(cy)+_sy);
+   if(!_t2||_t2.b||_t2.t==="sea")continue;
+   var _dd=_sx*_sx+_sy*_sy;
+   if(_dd<_bd){_bd=_dd;
+    _best=[Math.floor(cx)+_sx+0.5,Math.floor(cy)+_sy+0.5];}
+  }
+  if(_best){cx=_best[0];cy=_best[1];}
+ }
+ if(streetCam.px==null){streetCam.px=cx;streetCam.py=cy;}
+ var _pk=1-Math.exp(-dt*1.6);
+ streetCam.px+=(cx-streetCam.px)*_pk;
+ streetCam.py+=(cy-streetCam.py)*_pk;
+ cx=streetCam.px;cy=streetCam.py;
+ var cz=elevAt(cx,cy)+7;
+ if(streetCam.cz==null)streetCam.cz=cz;
+ streetCam.cz+=(cz-streetCam.cz)*(1-Math.exp(-dt*2));
+ cz=streetCam.cz;
+ tz+=streetCam.pitchOff*140;
+ /* world units: one tile = 64, heights as drawn */
+ var C=[cx*64,cy*64,cz],T=[tx*64,ty*64,tz];
+ var f=[T[0]-C[0],T[1]-C[1],T[2]-C[2]];
+ var fl=Math.hypot(f[0],f[1],f[2])||1;
+ f=[f[0]/fl,f[1]/fl,f[2]/fl];
+ var r=[-f[1],f[0],0];
+ var rl=Math.hypot(r[0],r[1])||1;r=[r[0]/rl,r[1]/rl,0];
+ var u=[f[1]*r[2]-f[2]*r[1],f[2]*r[0]-f[0]*r[2],
+        f[0]*r[1]-f[1]*r[0]];
+ var focal=h*0.98;
+ var tNow=performance.now()/1000;
+ var swayX=Math.sin(tNow*0.9)*2.2
+  +Math.sin(tNow*13.7)*(gz.shake||0)*7;
+ var swayY=Math.sin(tNow*1.13+1.7)*1.8
+  +Math.sin(tNow*17.3)*(gz.shake||0)*5.5;
+ function P(x,y,z){
+  var d=[x*64-C[0],y*64-C[1],(z||0)-C[2]];
+  var zc=d[0]*f[0]+d[1]*f[1]+d[2]*f[2];
+  var zcc=Math.max(28,zc);
+  return [w/2+swayX+focal*(d[0]*r[0]+d[1]*r[1])/zcc,
+   h*0.52+swayY-focal*(d[0]*u[0]+d[1]*u[1]+d[2]*u[2])/zcc,
+   zc];
+ }
+ function onScrP(p,m){
+  return p[2]>24&&p[0]>-m&&p[0]<w+m&&p[1]>-m&&p[1]<h+m;
+ }
+ function distT(x,y){return Math.hypot(x-cx,y-cy);}
+ streetProjectFn=P;
+ var _vd=[cx-tx,cy-ty],_vl=Math.hypot(_vd[0],_vd[1])||1;
+ streetViewer=[_vd[0]/_vl,_vd[1]/_vl];
+ function actorBasis(ax,ay,hx,hy){
+  var e=elevAt(ax,ay),base=P(ax,ay,e);
+  var pf=P(ax+hx,ay+hy,e),ps=P(ax-hy,ay+hx,e);
+  var pu=P(ax,ay,e+62.7);
+  return {base:base,
+   fwdS:[pf[0]-base[0],pf[1]-base[1]],
+   sideS:[ps[0]-base[0],ps[1]-base[1]],
+   upS:[pu[0]-base[0],pu[1]-base[1]],
+   viewer:streetViewer,
+   tw:Math.max(4,Math.hypot(pu[0]-base[0],
+    pu[1]-base[1])/0.98)};
+ }
+ var gzBasis=actorBasis(gz.x,gz.y,gz.hx,gz.hy);
+ streetBasis=gzBasis;
+ var sunXY=[env.sunEast,-env.sunNorth];
+ /* ---- sky ---- */
+ var skyTop=mixHex("#050914","#5f9fd0",env.daylight);
+ skyTop=mixHex(skyTop,"#7d8b9c",env.cloud*0.5*env.daylight);
+ var skyHor=mixHex("#182642","#d7e4ea",env.daylight);
+ skyHor=mixHex(skyHor,"#ff9a4d",
+  env.twilight*0.55*(1-env.cloud*0.6));
+ var sg=ctx.createLinearGradient(0,0,0,h*0.85);
+ sg.addColorStop(0,skyTop);sg.addColorStop(1,skyHor);
+ ctx.fillStyle=sg;ctx.fillRect(0,0,w,h);
+ if(env.night>0.55&&env.cloud<0.7){
+  ctx.fillStyle="rgba(230,238,255,"+
+   (0.75*env.night*(1-env.cloud)).toFixed(3)+")";
+  for(var si=0;si<90;si++){
+   var sx2=gzHash01(si*3.7)*w,sy2=gzHash01(si*7.9)*h*0.55;
+   ctx.fillRect(sx2,sy2,gzHash01(si*1.3)>0.85?2:1,1);
+  }
+ }
+ if(env.daylight>0.08){
+  var sunP=P(cx+env.sunEast*300,cy-env.sunNorth*300,
+   cz+env.sunUp*64*300);
+  if(sunP[2]>0)gzSoftGlow(ctx,sunP[0],sunP[1],
+   h*0.42,h*0.42,env.twilight>0.4?"255,150,80":
+   "255,240,210",0.35*env.daylight*(1-env.cloud*0.7));
+ }
+ if(env.cloud>0.08&&env.daylight>0.05){
+  ctx.fillStyle="rgba(240,244,248,"+
+   (0.07+0.20*env.cloud).toFixed(3)+")";
+  for(var ci2=0;ci2<7;ci2++){
+   var cxx=((gzHash01(ci2*9.1)*1.3+tNow*0.004*
+    (env.windX||0.4))%1.3-0.15)*w;
+   var cyy=h*(0.05+gzHash01(ci2*4.3)*0.30);
+   var crx=w*(0.16+gzHash01(ci2*6.7)*0.20);
+   ctx.beginPath();
+   ctx.ellipse(cxx,cyy,crx,crx*0.13,0,0,6.283);ctx.fill();
+   ctx.beginPath();
+   ctx.ellipse(cxx+crx*0.4,cyy+crx*0.08,crx*0.6,
+    crx*0.15,0,0,6.283);ctx.fill();
+  }
+ }
+ /* ground / sea below the horizon */
+ var horP=P(cx+f[0]*400,cy+f[1]*400,cz);
+ var seaAhead=ty>coastY(Math.max(0,Math.min(W-1,
+  Math.floor(tx))))-2;
+ ctx.fillStyle=shade(seaAhead?"#14507e":"#3d4a38",0.8);
+ ctx.fillRect(0,Math.max(0,horP[1]),w,h);
+ /* ---- ground tiles ---- */
+ var tileCols={road:"#3a3f45",track:"#4a4038",
+  grass:"#4d6b3a",park:"#55763f",plaza:"#8b8d90",
+  shore:"#b7a67e",sea:"#14507e",water:"#1c5a84",
+  levee:"#6d7a52",slope:"#77705f"};
+ var ground=[];
+ var gx0=Math.max(0,Math.floor(cx-27)),
+     gx1=Math.min(W-1,Math.ceil(cx+27));
+ var gy0=Math.max(0,Math.floor(cy-27)),
+     gy1=Math.min(H-1,Math.ceil(cy+27));
+ for(var yy=gy0;yy<=gy1;yy++)for(var xx=gx0;xx<=gx1;xx++){
+  var dd=distT(xx+0.5,yy+0.5);
+  if(dd>27)continue;
+  var pc=P(xx+0.5,yy+0.5,elevAt(xx+0.5,yy+0.5));
+  if(!onScrP(pc,w*0.4))continue;
+  ground.push({d:dd,x:xx,y:yy});
+ }
+ ground.sort(function(a,b){return b.d-a.d;});
+ ground.forEach(function(g){
+  var a=tile(g.x,g.y);if(!a)return;
+  var e=elevAt(g.x+0.5,g.y+0.5);
+  var q=[P(g.x,g.y,e),P(g.x+1,g.y,e),
+         P(g.x+1,g.y+1,e),P(g.x,g.y+1,e)];
+  var col=tileCols[a.t]||"#5a6b46";
+  var sc=gzScorchStrength(g.x,g.y);
+  if(sc>0.05)col=mixHex(col,"#17120e",Math.min(1,sc));
+  ctx.fillStyle=shade(col,
+   0.88+gzHash01(g.x*31.7+g.y*17.3)*0.14);
+  ctx.beginPath();ctx.moveTo(q[0][0],q[0][1]);
+  ctx.lineTo(q[1][0],q[1][1]);ctx.lineTo(q[2][0],q[2][1]);
+  ctx.lineTo(q[3][0],q[3][1]);ctx.closePath();ctx.fill();
+  if(a.t==="road"&&g.d<20){
+   var iq=[P(g.x+0.14,g.y+0.14,e),P(g.x+0.86,g.y+0.14,e),
+           P(g.x+0.86,g.y+0.86,e),P(g.x+0.14,g.y+0.86,e)];
+   ctx.fillStyle=shade("#454b52",0.95);
+   ctx.beginPath();ctx.moveTo(iq[0][0],iq[0][1]);
+   ctx.lineTo(iq[1][0],iq[1][1]);ctx.lineTo(iq[2][0],iq[2][1]);
+   ctx.lineTo(iq[3][0],iq[3][1]);ctx.closePath();ctx.fill();
+   if(env.night>0.3&&gzHash01(g.x*13.1+g.y*7.7)>0.55){
+    var lp3=P(g.x+0.5,g.y+0.5,e+19);
+    if(onScrP(lp3,60))
+     gzSoftGlow(ctx,lp3[0],lp3[1],
+      Math.max(8,120/(g.d+2)),Math.max(6,84/(g.d+2)),
+      "255,205,140",0.5*env.night);
+   }
+  }
+ });
+ /* ---- shared box / building painters ---- */
+ var winBudget={n:1600};
+ function streetBox(bx,by,hw,hd,ang,z0,z1,color,roof){
+  var ca=Math.cos(ang),sa=Math.sin(ang);
+  var local=[[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]];
+  var bot=[],top=[];
+  for(var i=0;i<4;i++){
+   var wx=bx+local[i][0]*ca-local[i][1]*sa;
+   var wy=by+local[i][0]*sa+local[i][1]*ca;
+   bot.push(P(wx,wy,z0));top.push(P(wx,wy,z1));
+  }
+  var normals=[[0,-1],[1,0],[0,1],[-1,0]];
+  for(var fi=0;fi<4;fi++){
+   var n0=normals[fi];
+   var nx=n0[0]*ca-n0[1]*sa,ny=n0[0]*sa+n0[1]*ca;
+   if(nx*(cx-bx)+ny*(cy-by)<=0.02)continue;
+   var j=(fi+1)%4;
+   var sun=Math.max(0,nx*sunXY[0]+ny*sunXY[1]);
+   ctx.fillStyle=shade(color,0.58+0.52*sun);
+   ctx.beginPath();
+   ctx.moveTo(bot[fi][0],bot[fi][1]);
+   ctx.lineTo(bot[j][0],bot[j][1]);
+   ctx.lineTo(top[j][0],top[j][1]);
+   ctx.lineTo(top[fi][0],top[fi][1]);
+   ctx.closePath();ctx.fill();
+  }
+  if(cz>z1){
+   ctx.fillStyle=shade(roof||color,0.72);
+   ctx.beginPath();ctx.moveTo(top[0][0],top[0][1]);
+   for(var ti=1;ti<4;ti++)ctx.lineTo(top[ti][0],top[ti][1]);
+   ctx.closePath();ctx.fill();
+  }
+  return {bot:bot,top:top};
+ }
+ function streetBuilding(x,y,a){
+  var b=a.b,e=elevAt(x+0.5,y+0.5);
+  var hgt=gzBuildingHeight(a);
+  var hit=(typeof gzHit!=="undefined")?gzHit[x+","+y]:null;
+  if(hit&&hit.t>=0){
+   var hp=Math.min(1,hit.t/(hit.dur||1));
+   hgt*=1-0.84*hp;
+   if(hgt<4){
+    streetBox(x+0.5,y+0.5,0.48,0.48,0,e,e+3,
+     "#2c2620","#241e18");return;
+   }
+  }
+  var col=b.kind==="R"?"#9a8874":b.kind==="C"?"#7e8b99":
+   "#8a7a68";
+  col=mixHex(col,["#b8a58c","#6f7d8c","#a08b74",
+   "#7d7468"][(b.seed>>>3)%4],0.35);
+  if(b.special==="station")col="#a89a80";
+  if(b.special==="danchi")col="#b0a696";
+  if(b.special==="temple")col="#6d4a38";
+  var sc2=gzScorchStrength(x,y);
+  if(sc2>0.1)col=mixHex(col,"#1c1611",Math.min(0.85,sc2));
+  var bx=x+0.5,by=y+0.5,inset=0.44;
+  var box=streetBox(bx,by,inset,inset,0,e,e+hgt,col,
+   "#4c4a48");
+  /* windows on the faces the eye can see */
+  var dd=distT(bx,by);
+  if(dd>17||hgt<15||winBudget.n<=0)return;
+  var rows=Math.max(1,Math.min(12,Math.floor(hgt/10)));
+  var cols=6;
+  var corners=[[bx-inset,by-inset],[bx+inset,by-inset],
+   [bx+inset,by+inset],[bx-inset,by+inset]];
+  var normals=[[0,-1],[1,0],[0,1],[-1,0]];
+  for(var fi=0;fi<4;fi++){
+   var n=normals[fi];
+   if(n[0]*(cx-bx)+n[1]*(cy-by)<=0.02)continue;
+   var j=(fi+1)%4;
+   for(var ri=0;ri<rows;ri++)for(var ci=0;ci<cols;ci++){
+    if(winBudget.n--<=0)return;
+    var lit=gzHash01((b.seed%10000)+fi*131+ri*17+ci*7);
+    if(env.night>0.35){
+     if(lit>0.48)continue;
+     ctx.fillStyle="rgba(255,196,110,"+
+      (0.35+0.55*env.night).toFixed(3)+")";
+    }else{
+     if(lit>0.85)continue;
+     ctx.fillStyle="rgba(28,42,56,0.40)";
+    }
+    var u0=(ci+0.30)/cols,u1=(ci+0.70)/cols;
+    var v0=(ri+0.36)/(rows+0.4),v1=(ri+0.76)/(rows+0.4);
+    function wp(uu,vv){
+     var wx=corners[fi][0]+(corners[j][0]-corners[fi][0])*uu;
+     var wy=corners[fi][1]+(corners[j][1]-corners[fi][1])*uu;
+     return P(wx,wy,e+hgt*vv);
+    }
+    var wq=[wp(u0,v0),wp(u1,v0),wp(u1,v1),wp(u0,v1)];
+    ctx.beginPath();ctx.moveTo(wq[0][0],wq[0][1]);
+    ctx.lineTo(wq[1][0],wq[1][1]);ctx.lineTo(wq[2][0],wq[2][1]);
+    ctx.lineTo(wq[3][0],wq[3][1]);ctx.closePath();ctx.fill();
+   }
+  }
+ }
+ function streetTree(x,y,a){
+  var e=elevAt(x+0.5,y+0.5);
+  var base=P(x+0.5,y+0.5,e),top=P(x+0.5,y+0.5,e+20);
+  if(!onScrP(base,w*0.3))return;
+  var hh=Math.max(3,base[1]-top[1]);
+  ctx.strokeStyle=shade("#3d2f22",0.8);
+  ctx.lineWidth=Math.max(1,hh*0.05);
+  ctx.beginPath();ctx.moveTo(base[0],base[1]);
+  ctx.lineTo(top[0],top[1]+hh*0.35);ctx.stroke();
+  ctx.fillStyle=shade("#2f4d2a",0.85);
+  [[0,0,0.27],[-0.16,0.14,0.20],[0.16,0.12,0.21]]
+   .forEach(function(o){
+    ctx.beginPath();
+    ctx.ellipse(top[0]+o[0]*hh,top[1]+o[1]*hh,
+     hh*o[2],hh*o[2]*0.82,0,0,6.283);ctx.fill();
+   });
+ }
+ function streetPed(p){
+  var e=elevAt(p.x,p.y)+(p.z||0)*55;
+  var base=P(p.x,p.y,e);
+  if(!onScrP(base,w*0.25))return;
+  var top=P(p.x,p.y,e+7.5);
+  var hh=base[1]-top[1];
+  if(hh<2)return;
+  var lying=p.dead||p.downT>0||p.rot>1;
+  ctx.fillStyle="rgba(16,18,24,0.35)";
+  ctx.beginPath();
+  ctx.ellipse(base[0],base[1],hh*0.30,hh*0.08,0,0,6.283);
+  ctx.fill();
+  if(lying){
+   ctx.fillStyle=shade(p.coat,0.8);
+   ctx.beginPath();
+   ctx.ellipse(base[0],base[1]-hh*0.08,hh*0.5,hh*0.13,
+    0,0,6.283);ctx.fill();
+   return;
+  }
+  var swing=Math.sin(p.phase)*hh*0.16;
+  ctx.strokeStyle=shade("#26262c",0.9);
+  ctx.lineWidth=Math.max(1,hh*0.09);ctx.lineCap="round";
+  ctx.beginPath();
+  ctx.moveTo(base[0],base[1]-hh*0.42);
+  ctx.lineTo(base[0]+swing,base[1]);
+  ctx.moveTo(base[0],base[1]-hh*0.42);
+  ctx.lineTo(base[0]-swing,base[1]);
+  ctx.stroke();
+  ctx.fillStyle=shade(p.coat,0.95);
+  ctx.beginPath();
+  ctx.moveTo(base[0]-hh*0.20,base[1]-hh*0.38);
+  ctx.lineTo(base[0]+hh*0.20,base[1]-hh*0.38);
+  ctx.lineTo(base[0]+hh*0.15,base[1]-hh*0.80);
+  ctx.lineTo(base[0]-hh*0.15,base[1]-hh*0.80);
+  ctx.closePath();ctx.fill();
+  if(p.panic||p.notice>0){
+   ctx.strokeStyle=shade(p.coat,0.95);
+   ctx.lineWidth=Math.max(1,hh*0.07);
+   ctx.beginPath();
+   ctx.moveTo(base[0]-hh*0.14,base[1]-hh*0.74);
+   ctx.lineTo(base[0]-hh*0.34,base[1]-hh*0.98);
+   ctx.moveTo(base[0]+hh*0.14,base[1]-hh*0.74);
+   ctx.lineTo(base[0]+hh*0.34,base[1]-hh*0.98);
+   ctx.stroke();
+  }
+  ctx.fillStyle=shade("#c9a184",0.95);
+  ctx.beginPath();
+  ctx.arc(base[0],base[1]-hh*0.90,hh*0.11,0,6.283);
+  ctx.fill();
+  if(pedRain>0.1&&p.umb&&!p.panic){
+   ctx.fillStyle="rgba(38,44,58,0.92)";
+   ctx.beginPath();
+   ctx.arc(base[0],base[1]-hh*1.0,hh*0.42,Math.PI,0);
+   ctx.closePath();ctx.fill();
+  }
+  if(p.burn>0)gzFlameTongues(base[0],base[1]-hh*0.15,
+   hh*0.4,hh*0.95,p.seed*7.3,0.92,5);
+ }
+ function streetCar(car){
+  var e=elevAt(car.x,car.y)+0.8+(car.z||0)*40;
+  var wreck=car.state==="wreck";
+  var body=wreck?mixHex(car.color,"#17120f",0.78):car.color;
+  streetBox(car.x,car.y,0.47,0.27,car.ang,e,
+   e+(wreck?4:8.5),body,body);
+  var hx=Math.cos(car.ang),hy=Math.sin(car.ang);
+  if(!wreck)streetBox(car.x-hx*0.035,car.y-hy*0.035,
+   0.24,0.225,car.ang,e+8.5,e+13,"#24384a","#24384a");
+  if(env.night>0.3&&car.state==="drive"){
+   [-0.16,0.16].forEach(function(off){
+    var lp=P(car.x+hx*0.48-hy*off,car.y+hy*0.48+hx*off,e+5);
+    gzSoftGlow(ctx,lp[0],lp[1],10,7,"255,226,160",0.8);
+    var tp2=P(car.x-hx*0.48-hy*off,car.y-hy*0.48+hx*off,e+5);
+    gzSoftGlow(ctx,tp2[0],tp2[1],7,5,"255,60,45",
+     car.panic>0?0.95:0.55);
+   });
+  }
+ }
+ function streetVehicle(x,y,ang,kind,flashSeed){
+  var e=elevAt(x,y)+0.8;
+  var hx=Math.cos(ang),hy=Math.sin(ang);
+  if(kind==="tank"){
+   streetBox(x,y,0.82,0.42,ang,e,e+10,"#55613f","#6d7a52");
+   streetBox(x-hx*0.04,y-hy*0.04,0.44,0.34,ang,e+10,
+    e+15,"#55613f","#6d7a52");
+   var m0=P(x+hx*0.14,y+hy*0.14,e+14);
+   var m1=P(x+hx*0.95,y+hy*0.95,e+19);
+   ctx.strokeStyle="#333d29";
+   ctx.lineWidth=Math.max(2,streetBasis.tw*0.06);
+   ctx.lineCap="round";ctx.beginPath();
+   ctx.moveTo(m0[0],m0[1]);ctx.lineTo(m1[0],m1[1]);
+   ctx.stroke();
+  }else if(kind==="missile"){
+   streetBox(x,y,0.78,0.36,ang,e,e+11,"#55613f","#6d7a52");
+   for(var ti=-1;ti<=1;ti++){
+    var bx=x-hx*0.16-hy*ti*0.11,by=y-hy*0.16+hx*ti*0.11;
+    var p0=P(bx,by,e+13),p1=P(bx+hx*0.42,by+hy*0.42,e+27);
+    ctx.strokeStyle="#39422e";
+    ctx.lineWidth=Math.max(2,streetBasis.tw*0.07);
+    ctx.lineCap="round";ctx.beginPath();
+    ctx.moveTo(p0[0],p0[1]);ctx.lineTo(p1[0],p1[1]);
+    ctx.stroke();
+   }
+  }else{
+   var body=kind==="firetruck"?"#c0271c":"#f2f2ee";
+   streetBox(x,y,0.68,0.34,ang,e,e+11,body,body);
+   streetBox(x+hx*0.17,y+hy*0.17,0.24,0.30,ang,e+11,
+    e+15,"#2c465c","#2c465c");
+   var flash=Math.sin(tNow*11+(flashSeed||0))>0;
+   var lp=P(x+hx*0.17,y+hy*0.17,e+17);
+   gzSoftGlow(ctx,lp[0]-4,lp[1],14,9,
+    flash?"255,50,40":"120,20,16",flash?0.9:0.25);
+   gzSoftGlow(ctx,lp[0]+4,lp[1],14,9,
+    flash?"80,140,255":"255,50,40",flash?0.25:0.9);
+  }
+ }
+ /* ---- collect everything, far to near ---- */
+ var items=[];
+ var bx0=Math.max(0,Math.floor(cx-37)),
+     bx1=Math.min(W-1,Math.ceil(cx+37));
+ var by0=Math.max(0,Math.floor(cy-37)),
+     by1=Math.min(H-1,Math.ceil(cy+37));
+ for(var by=by0;by<=by1;by++)for(var bx=bx0;bx<=bx1;bx++){
+  var ba=tile(bx,by);if(!ba)continue;
+  var bd=distT(bx+0.5,by+0.5);
+  if(bd>37)continue;
+  if(ba.b){
+   var _bp=P(bx+0.5,by+0.5,elevAt(bx+0.5,by+0.5)+34);
+   if(onScrP(_bp,w*0.55))
+    items.push({d:bd,type:"building",x:bx,y:by,a:ba});
+  }
+  else if(ba.tree&&ba.t==="grass")
+   items.push({d:bd,type:"tree",x:bx,y:by,a:ba});
+ }
+ cars.forEach(function(car){
+  var d=distT(car.x,car.y);
+  if(d<42)items.push({d:d,type:"car",o:car});});
+ peds.forEach(function(p){
+  var d=distT(p.x,p.y);
+  if(d<42)items.push({d:d,type:"ped",o:p});});
+ gzJSDF.forEach(function(u2){
+  items.push({d:distT(u2.x,u2.y),type:"jsdf",o:u2});});
+ gzResponders.forEach(function(r2){
+  items.push({d:distT(r2.x,r2.y),type:"responder",o:r2});
+  if(r2.kind==="firetruck"&&r2.arrived&&r2.spray>0)
+   items.push({d:distT(r2.tx,r2.ty),type:"spray",o:r2});
+ });
+ trainCars.forEach(function(tc){
+  if(tc.x>-90)items.push({d:distT(tc.x,tc.y),
+   type:"train",o:tc});});
+ ships.forEach(function(sh){
+  var d=distT(sh.x,sh.y);
+  if(d<70)items.push({d:d,type:"ship",o:sh});});
+ actors.forEach(function(k){
+  items.push({d:distT(k.x,k.y),type:"kaiju",o:k});});
+ Object.keys(gzFires).forEach(function(key){
+  var fr=gzFires[key];
+  if(fr.t>=0)items.push({d:distT(fr.x+0.5,fr.y+0.5),
+   type:"buildingFire",o:fr});});
+ var _scN=0;
+ Object.keys(gzScorch).forEach(function(key){
+  if(_scN>=60)return;
+  var sc=gzScorch[key];
+  if(!sc||sc.s<0.55||sc.age>48||gzFires[key])return;
+  if(gzHash01(sc.seed+777)>0.16)return;
+  var xy=key.split(","),sx3=+xy[0],sy3=+xy[1];
+  if(distT(sx3+0.5,sy3+0.5)>40)return;
+  _scN++;
+  items.push({d:distT(sx3+0.5,sy3+0.5),type:"scorchFire",
+   o:{x:sx3,y:sy3,sc:sc}});
+ });
+ gzIncidents.forEach(function(inc){
+  items.push({d:distT(inc.x+0.5,inc.y+0.5),
+   type:"incident",o:inc});});
+ gzBlackouts.forEach(function(b2){
+  items.push({d:distT(b2.x,b2.y),type:"blackout",o:b2});});
+ gzFire.forEach(function(p2){
+  if(p2.life<0||p2.kind==="flash")return;
+  var px2=p2.x!=null?p2.x:(p2.ox||0);
+  var py2=p2.y!=null?p2.y:(p2.oy||0);
+  items.push({d:distT(px2,py2),type:"fireP",o:p2});});
+ gzDebris.forEach(function(p3){
+  items.push({d:distT(p3.x,p3.y),type:"debris",o:p3});});
+ gzDust.forEach(function(p4){
+  items.push({d:distT(p4.x,p4.y),type:"dust",o:p4});});
+ gzShells.forEach(function(sh2){
+  items.push({d:distT(sh2.x,sh2.y),type:"shell",o:sh2});});
+ if(gzHeli.t>=0)
+  items.push({d:distT(gzHeli.x,gzHeli.y),type:"heli"});
+ items.sort(function(a,b){return b.d-a.d;});
+ /* heli spotlight behind the actors, as in the town */
+ streetProjOn=true;streetTWOn=true;
+ if(gzHeli.t>=0&&env.night>0.15){
+  var hp0=P(gzHeli.x,gzHeli.y,
+   elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt);
+  var aim0=P(gz.x+gz.hx*0.6,gz.y+gz.hy*0.6,
+   elevAt(gz.x,gz.y)+150);
+  var lg=ctx.createLinearGradient(hp0[0],hp0[1],
+   aim0[0],aim0[1]);
+  lg.addColorStop(0,"rgba(255,244,200,0.20)");
+  lg.addColorStop(1,"rgba(255,244,200,0)");
+  ctx.fillStyle=lg;
+  var lw=Math.max(30,Math.hypot(aim0[0]-hp0[0],
+   aim0[1]-hp0[1])*0.16);
+  var ldx=aim0[0]-hp0[0],ldy=aim0[1]-hp0[1];
+  var ll=Math.hypot(ldx,ldy)||1;
+  ctx.beginPath();
+  ctx.moveTo(hp0[0],hp0[1]);
+  ctx.lineTo(aim0[0]-ldy/ll*lw,aim0[1]+ldx/ll*lw);
+  ctx.lineTo(aim0[0]+ldy/ll*lw,aim0[1]-ldx/ll*lw);
+  ctx.closePath();ctx.fill();
+ }
+ items.forEach(function(it){
+  /* whatever is right against the eye fades out --
+     a wall half a tile away would fill the whole
+     frame and hide him; the street canyon frames
+     him from a few tiles out instead */
+  if(it.type!=="kaiju"&&it.d<2.1){
+   var _na=clamp01((it.d-0.85)/1.1);
+   if(_na<=0.02)return;
+   ctx.globalAlpha=_na;
+  }
+  if(it.type==="building")streetBuilding(it.x,it.y,it.a);
+  else if(it.type==="tree")streetTree(it.x,it.y,it.a);
+  else if(it.type==="car")streetCar(it.o);
+  else if(it.type==="ped")streetPed(it.o);
+  else if(it.type==="jsdf")
+   streetVehicle(it.o.x,it.o.y,it.o.ang,it.o.kind,0);
+  else if(it.type==="responder")
+   streetVehicle(it.o.x,it.o.y,it.o.ang||0,it.o.kind,
+    it.o.seed);
+  else if(it.type==="spray")gzDrawResponderSpray(it.o);
+  else if(it.type==="train"){
+   var tc2=it.o,e2=elevAt(tc2.x,tc2.y)+0.8;
+   streetBox(tc2.x,tc2.y,0.79,0.21,tc2.ang||0,e2,e2+16,
+    tc2.state==="wreck"?"#2b2521":"#d7dee2","#8fa4ae");
+   if(env.night>0.3){
+    var wp2=P(tc2.x,tc2.y,e2+9);
+    gzSoftGlow(ctx,wp2[0],wp2[1],26,10,"255,220,160",0.5);
+   }
+  }
+  else if(it.type==="ship"){
+   var sh3=it.o;
+   var L=sh3.kind==="cargo"?2.1:sh3.kind==="ferry"?1.4:0.95;
+   var bobZ=Math.sin(tNow*0.8+sh3.seed*2)*1.6
+    -(sh3.sink||0)*26+(sh3.biteLift||0)*13;
+   streetBox(sh3.x,sh3.y,L/2,L*0.12,sh3.ang||0,
+    -2.5+bobZ,7+bobZ,"#3a4149","#59626c");
+   var hx3=Math.cos(sh3.ang||0),hy3=Math.sin(sh3.ang||0);
+   streetBox(sh3.x-hx3*L*0.22,sh3.y-hy3*L*0.22,
+    L*0.16,L*0.09,sh3.ang||0,7+bobZ,17+bobZ,
+    "#c8ccd0","#9aa0a6");
+  }
+  else if(it.type==="kaiju"){
+   streetActorBasis=actorBasis(it.o.x,it.o.y,
+    it.o.hx,it.o.hy);
+   streetBasis=streetActorBasis;
+   drawKaijuActor(it.o);
+   streetBasis=gzBasis;streetActorBasis=null;
+  }
+  else if(it.type==="buildingFire")gzDrawBuildingFire(it.o);
+  else if(it.type==="scorchFire")gzDrawScorchFire(it.o);
+  else if(it.type==="incident")gzDrawIncident(it.o);
+  else if(it.type==="blackout")gzDrawBlackout(it.o);
+  else if(it.type==="fireP")gzDrawFireParticle(it.o);
+  else if(it.type==="debris")gzDrawDebrisPiece(it.o);
+  else if(it.type==="dust")gzDrawDustPuff(it.o);
+  else if(it.type==="shell")gzDrawShell(it.o);
+  else if(it.type==="heli")gzHeliDraw();
+  ctx.globalAlpha=1;
+ });
+ streetProjOn=false;streetTWOn=false;
+ /* dorsal emission washing the street, as the town
+    grade does from above */
+ if(active&&gz.act==="beam"&&gz.actPhase<GZ_BEAM.end){
+  var bp3=P(gz.x,gz.y,elevAt(gz.x,gz.y)+170);
+  gzSoftGlow(ctx,bp3[0],bp3[1],w*0.55,w*0.42,
+   "90,180,255",0.16*(0.3+0.7*env.night));
+ }
+ /* the townspeople themselves, in front of the eye:
+    heads and shoulders along the bottom edge, one
+    phone held up at him */
+ var fg=[[0.06,1.15],[0.24,0.9],[0.52,0.72],[0.78,0.95],
+         [0.95,1.25]];
+ fg.forEach(function(o,idx){
+  var hs=h*0.050*o[1];
+  var hx4=w*o[0]+Math.sin(tNow*0.7+idx*2.1)*3
+   +Math.sin(tNow*15+idx)*(gz.shake||0)*4;
+  var hy4=h+hs*0.72+Math.sin(tNow*1.3+idx*1.7)*2;
+  ctx.fillStyle="rgba(10,11,16,"+
+   (0.82+0.18*env.night).toFixed(3)+")";
+  ctx.beginPath();
+  ctx.ellipse(hx4,hy4,hs*1.5,hs*1.05,0,Math.PI,0);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(hx4,hy4-hs*0.95,hs*0.46,0,6.283);
+  ctx.fill();
+  if(idx===2&&active){
+   var phx=hx4+hs*1.15,phy=hy4-hs*2.15;
+   ctx.strokeStyle="rgba(10,11,16,0.92)";
+   ctx.lineWidth=Math.max(3,hs*0.20);ctx.lineCap="round";
+   ctx.beginPath();
+   ctx.moveTo(hx4+hs*0.8,hy4-hs*0.5);
+   ctx.lineTo(phx,phy+hs*0.35);ctx.stroke();
+   ctx.fillStyle="#101216";
+   ctx.fillRect(phx-hs*0.30,phy-hs*0.55,hs*0.60,hs*1.05);
+   ctx.fillStyle=env.night>0.4?"#bcd6e8":"#dfe9ee";
+   ctx.fillRect(phx-hs*0.24,phy-hs*0.47,hs*0.48,hs*0.89);
+  }
+ });
+ /* weather grade + vignette, same films as the town */
+ if(env.night>0.02){
+  ctx.fillStyle="rgba(6,9,28,"+(0.30*env.night).toFixed(3)+")";
+  ctx.fillRect(0,0,w,h);
+ }
+ if(env.twilight>0.02&&env.daylight<0.85){
+  ctx.fillStyle="rgba(255,138,62,"+
+   (0.12*env.twilight*(1-env.cloud*0.6)).toFixed(3)+")";
+  ctx.fillRect(0,0,w,h);
+ }
+ if(env.fog>0){
+  ctx.fillStyle="rgba(196,204,210,"+
+   (0.26*env.fog*(0.4+0.6*env.daylight)).toFixed(3)+")";
+  ctx.fillRect(0,0,w,h);
+ }
+ if(env.rain>0){
+  ctx.strokeStyle="rgba(190,205,220,"+
+   (0.35*env.rain).toFixed(3)+")";
+  ctx.lineWidth=1;ctx.beginPath();
+  for(var ri2=0;ri2<70;ri2++){
+   var rx2=(gzHash01(ri2*3.1)*w+tNow*140)%w;
+   var ry2=(gzHash01(ri2*5.7)*h+tNow*520)%h;
+   ctx.moveTo(rx2,ry2);ctx.lineTo(rx2-3,ry2+13);
+  }
+  ctx.stroke();
+ }
+ var vg2=ctx.createRadialGradient(w/2,h/2,
+  Math.min(w,h)*0.40,w/2,h/2,Math.max(w,h)*0.78);
+ vg2.addColorStop(0,"rgba(4,6,14,0)");
+ vg2.addColorStop(1,"rgba(4,6,14,"+
+  (0.10+0.16*env.night).toFixed(3)+")");
+ ctx.fillStyle=vg2;ctx.fillRect(0,0,w,h);
+ drawGrain(w,h);
+}
 function drawCity(dt){
  var w=canvas.clientWidth,h=canvas.clientHeight;
  /* v6.64 (Shoma 2026-12-16 06:03): town back to 2D.
@@ -15528,6 +16302,7 @@ function drawCity(dt){
  if(typeof gl3!=="undefined"){gl3.on=false;
   if(gl3.canvas)gl3.canvas.style.display="none";}
  camSanity(w,h);
+ if(streetMode){drawStreet(dt,w,h);return;}
  /* v6.78: Godzilla-focus mode. v6.90 (Shoma 10:06):
     the automatic focus covers only the first
     appearance in the sea (omen + swim + rise); at
@@ -16497,6 +17272,8 @@ function closeSimCity(){
  window.__damplowCityOpen=false;
  if(typeof resetGesture==="function")resetGesture();
  root.classList.remove("open");document.body.style.overflow="";
+ streetMode=false;streetProjOn=false;streetTWOn=false;
+ streetActorBasis=null;
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="";
  cancelAnimationFrame(raf);cityLoopOn=false;gzStopAudio(true);save();
  /* v6.93 leftover check: no alert hold/duck survives
@@ -16623,6 +17400,39 @@ function camMove(id,x,y){
   }
   return;
  }
+ if(streetMode){
+  /* one finger looks around him / tilts the gaze,
+     two fingers pinch the distance from the street */
+  if(gesture.mode==="pinch"){
+   if(Object.keys(pointers).length!==2)return;
+   var sps=pinchState();
+   if(gesture.pinchD>=24&&sps.d>=24){
+    var sratio=Math.max(0.96,Math.min(1.04,
+     sps.d/gesture.pinchD));
+    streetCam.distT=Math.max(7.5,Math.min(24,
+     streetCam.distT/sratio));
+   }
+   gesture.pinchD=sps.d;gesture.pinchCx=sps.cx;
+   gesture.pinchCy=sps.cy;gesture.pinchAng=sps.ang;
+   return;
+  }
+  if(gesture.mode==="maybeTap"||gesture.mode==="rebase"){
+   if(Math.hypot(e.clientX-gesture.downX,
+     e.clientY-gesture.downY)<=9)return;
+   gesture.mode="drag";
+   gesture.lastX=e.clientX;gesture.lastY=e.clientY;
+   return;
+  }
+  if(gesture.mode==="drag"){
+   var sdx=e.clientX-gesture.lastX;
+   var sdy=e.clientY-gesture.lastY;
+   gesture.lastX=e.clientX;gesture.lastY=e.clientY;
+   streetCam.azOff+=sdx*0.005;
+   streetCam.pitchOff=Math.max(-0.7,Math.min(0.9,
+    streetCam.pitchOff+sdy*0.0035));
+  }
+  return;
+ }
  if(gesture.mode==="pinch"){
   if(Object.keys(pointers).length!==2)return;
   var ps=pinchState();
@@ -16718,7 +17528,7 @@ function camUp(id,x,y,cancelled){
  if(rest.length>0){gesture={mode:"dead"};return;}
  gesture={mode:"idle"};
  if(g.mode==="drag"&&!interior&&typeof syncTools==="function")syncTools();
- if(cancelled||interior||g.mode!=="maybeTap")return;
+ if(cancelled||interior||streetMode||g.mode!=="maybeTap")return;
  if(performance.now()-g.t>=600)return;
  if(Math.hypot(x-g.downX,y-g.downY)>9)return;
  var r=canvas.getBoundingClientRect();
@@ -16795,6 +17605,8 @@ document.addEventListener("visibilitychange",function(){
  if(document.hidden)resetGesture();});
 canvas.addEventListener("wheel",function(e){
  e.preventDefault();if(interior){roomRot+=(e.deltaY>0?1:-1)*0.06;return;}
+ if(streetMode){streetCam.distT=Math.max(7.5,Math.min(24,
+  streetCam.distT*(e.deltaY<0?0.92:1.09)));return;}
  var r=canvas.getBoundingClientRect();
  var cx=e.clientX-r.left,cy=e.clientY-r.top;
  if(typeof gl3!=="undefined"&&gl3.on&&gl3.camInit){
@@ -16807,7 +17619,7 @@ canvas.addEventListener("wheel",function(e){
  cam.oy=cy-(cy-cam.oy)*nz/cam.zoom;
  cam.zoom=nz;
 },{passive:false});
-window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_gesture:function(){return {mode:gesture.mode,pointers:Object.keys(pointers).length,lamps:(drawCityEnv._lamps||[]).length,glOn:gl3.on,houses:!!gl3.houses};},_heli:gzHeli,_gl3:gl3,_emergency:gzEmergencyBroadcast,_eew:gzEarthquakeWarning,_tsunami:gzTsunamiWarning,_gzFire:gzFire,_train:trainCars,_trainReset:trainReset,ships:function(){return ships;},spawnShips:function(){for(var i=0;i<4;i++)shipSpawn(true);},crashHeli:function(kind){gzHeliDamage(999,kind||"test",kind==="explode");},
+window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_streetCam:streetCam,_gesture:function(){return {mode:gesture.mode,pointers:Object.keys(pointers).length,lamps:(drawCityEnv._lamps||[]).length,glOn:gl3.on,houses:!!gl3.houses};},_heli:gzHeli,_gl3:gl3,_emergency:gzEmergencyBroadcast,_eew:gzEarthquakeWarning,_tsunami:gzTsunamiWarning,_gzFire:gzFire,_train:trainCars,_trainReset:trainReset,ships:function(){return ships;},spawnShips:function(){for(var i=0;i<4;i++)shipSpawn(true);},crashHeli:function(kind){gzHeliDamage(999,kind||"test",kind==="explode");},
  _cars:cars,_peds:peds,_trainCars:trainCars,_scorch:gzScorch,_rubble:gzRubble,
  summonGodzilla:function(){summonKaiju("godzilla");},
  testSummonGodzilla:gzTestSummon,testBeam:gzTestBeam,
