@@ -9215,8 +9215,15 @@ function gzDrawBody(beamFn){
          the shoulders against 0.13 astern). Compress
          the height in the swim model and lift astern
          more, so the whole row reads as one row. */
-      _sz=1.52+(z-gzInterp(DORSAL_BASE,Math.min(0.3,x)))*0.72+_waveZ
-       +0.44*smooth01((-x-0.7)/1.8)
+      /* v6.88 (Shoma 09:57): the tail was riding ON
+         the sea. It propels him by swinging UNDER
+         water, so plates astern of the waist sink
+         progressively below the surface -- waist
+         plates still show, the tail itself does not.
+         Plates stand taller (0.72 -> 0.90 of their
+         height) so the row that does show has mass. */
+      _sz=1.56+(z-gzInterp(DORSAL_BASE,Math.min(0.3,x)))*0.90+_waveZ
+       -0.85*smooth01((-x-0.55)/1.15)
        +(_biteE?_biteE.finZ:0);
      }else if(kind===2){ /* head: rigid, face at surface */
       /* v6.83: sit the head back against the first
@@ -9234,7 +9241,23 @@ function gzDrawBody(beamFn){
        _sx=1.0+_bdx*_bca-_bdz*_bsa;
        _sz=1.47+_bdx*_bsa+_bdz*_bca;
       }
-     }else{ /* the rest: under water, not drawn */
+     }else if(kind===3){ /* trunk + tail skin: the back itself */
+      /* v6.88 (Shoma 09:57-09:58): plates alone read
+         sparse and weightless -- gaps of sea between
+         them, no body. The back now rides awash as
+         one dark mass filling between the plates:
+         the dorsal surface sits just at the waterline
+         down to the waist, everything below it drops
+         away under water, and astern of the waist the
+         whole tail sinks with its plates. The map is
+         a smooth function of (x,z), so faces cannot
+         tear; the waterline cull keeps only the part
+         at the surface. */
+      _sx=x+0.55;_sy=y+_waveY;
+      _sz=1.58-Math.max(0,gzInterp(DORSAL_BASE,Math.min(0.3,x))-z)
+       -0.85*smooth01((-x-0.55)/1.15)
+       +(_biteE?_biteE.bodyZ:0);
+     }else{ /* limbs: under water, not drawn */
       _sx=x+0.55;_sy=y+_waveY;
       _sz=1.02+(z-1.02)*0.30+(_biteE?_biteE.bodyZ:0);
      }
@@ -9603,7 +9626,7 @@ function gzDrawBody(beamFn){
      z+=(headPose.lift||0)*uw2;
     }
    }
-   projectInto(x,y,z,GZ_BODY_XYZ,GZ_BODY_SCR,GZ_BODY_DEP,vi,gi===6?1:0);
+   projectInto(x,y,z,GZ_BODY_XYZ,GZ_BODY_SCR,GZ_BODY_DEP,vi,gi===6?1:(gi===0||gi===5)?3:0); /* v6.88: back mass while swimming */
   }
  }
  /* --- body faces (back faces culled, fills precomputed) --- */
@@ -9692,7 +9715,11 @@ function gzDrawBody(beamFn){
      sea (the shadow silhouette). Fin faces draw by
      centroid so roots under water do not sheet. */
   var _swimOnly=_swimModelA>0.35; /* v6.86: land-model faces draw (waterline-culled) once switched */
-  if(_swimOnly&&fi<GZ_BODY_MESH.fr[6][0])continue;
+  /* v6.88: trunk and tail skin draw too (the awash
+     back between the plates); limbs stay hidden */
+  if(_swimOnly&&fi<GZ_BODY_MESH.fr[6][0]
+   &&!(fi<GZ_BODY_MESH.fr[0][1]
+    ||(fi>=GZ_BODY_MESH.fr[5][0]&&fi<GZ_BODY_MESH.fr[5][1])))continue;
   /* v6.84 (Shoma 09:39 screenshot): no tail after
      landing. Waterline culling ran on residual sink
      alone, and the low tail faces were the first to
@@ -9705,7 +9732,10 @@ function gzDrawBody(beamFn){
     _zSum+=_vz;if(_vz>0.03)_aboveN++;
    }
    if(_swimOnly){
-    if(_zSum/(_fc.length-1)<=-0.30)continue; /* v6.83: rear plate roots sit in the foam */
+    /* v6.88: plate roots sit in the foam (-0.30),
+       but skin faces must centre at the surface or
+       they hang as sheets below the back */
+    if(_zSum/(_fc.length-1)<=(fi>=GZ_BODY_MESH.fr[6][0]?-0.30:-0.05))continue;
    }else{
     /* v6.79: during the rise a face drawn for one
        vertex above water hung as a black sheet below
@@ -9868,7 +9898,8 @@ function gzDrawBody(beamFn){
     var _gsx=fx+0.55;
     var _gsy=spineYAt(fx)+Math.sin(_gph)*
      (0.02+0.55*Math.pow(_gss,1.25));
-    var _gsz=1.52+(_gz2-gzInterp(DORSAL_BASE,Math.min(0.3,fx)))
+    var _gsz=1.56+(_gz2-gzInterp(DORSAL_BASE,Math.min(0.3,fx)))*0.90
+     -0.85*smooth01((-fx-0.55)/1.15) /* v6.88: tail glow under water with the tail */
      +Math.sin(_gph+1.25)*0.10*_gss;
     _gx+=(_gsx-_gx)*_swimModelA;
     _gy+=(_gsy-_gy)*_swimModelA;
