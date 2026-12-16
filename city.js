@@ -590,9 +590,27 @@ var camFocusAuto=false;
 var camFocusVel={x:0,y:0};
 var camFocusZoomVel=0;
 var camFocusArrived=false,camFocusArrivedAt=0;
+/* v7.19 (Shoma 17:13): he was in frame yet the focus
+   could not be released. The old "arrived" test needed
+   him within 6% of screen centre, but the creep's
+   desired speed is proportional to distance
+   (dist*0.22), so against a swimming target it settles
+   at an equilibrium lag of target-speed/0.22 -- about
+   34-90px at ordinary zooms, always outside the ~23px
+   threshold. Arrived never fired, the input lock
+   (gzCamLocked) never lifted, and only landfall
+   released the camera. Now: properly in frame (the
+   central part of the screen, while he is actually
+   visible) starts the 0.8s release timer, the creep
+   keeps a minimum closing speed so it can truly
+   centre on a moving target, and a hard cap on the
+   visible auto-focus guarantees the lock can never
+   outlast the swim. */
+var camFocusInFrameAt=0,camFocusVisibleSince=0;
 function camFocusResetApproach(){
  camFocusVel.x=0;camFocusVel.y=0;
  camFocusZoomVel=0;camFocusArrived=false;
+ camFocusInFrameAt=0;camFocusVisibleSince=0;
 }
 try{camFocusMode=localStorage.getItem("hvSimCityCamFocus")
   ==="godzilla"?"godzilla":"free";}catch(e){}
@@ -12937,6 +12955,8 @@ function gzStartOmen(route){
      him through the swim and rise; at landfall it is
      released back to free view (10:06/10:17). */
   camFocusMode="godzilla";camFocusAuto=true;
+  gz.focusDone=false; /* v7.19: a new appearance may
+     force the focus once; this one then never again */
   try{localStorage.setItem("hvSimCityCamFocus","godzilla");}
   catch(e){}
   if(typeof syncTools==="function")syncTools();
@@ -17973,10 +17993,21 @@ function drawCity(dt){
  }
  /* v7.15 (Shoma 14:50): once he is properly in
     frame, hand the camera straight back to free
-    view -- no holding the focus until landfall. */
- if(camFocusAuto&&camFocusArrived&&
+    view -- no holding the focus until landfall.
+    v7.19: the timer starts when he is properly in
+    frame while visible (camFocusInFrameAt, set in
+    the follow below), not when he reaches dead
+    centre; and the visible auto-focus is capped so
+    the input lock can never stick for a whole swim.
+    focusDone then keeps this appearance from ever
+    re-forcing the focus; it is reset only when he
+    is absent or a new appearance starts. */
+ if(camFocusAuto&&
     (gz.mode==="approach"||gz.mode==="walk")&&
-    performance.now()-camFocusArrivedAt>800){
+    ((camFocusInFrameAt&&
+      performance.now()-camFocusInFrameAt>800)||
+     (camFocusVisibleSince&&
+      performance.now()-camFocusVisibleSince>18000))){
   camFocusAuto=false;camFocusMode="free";
   gz.focusDone=true;
   camFocusResetApproach();
@@ -17984,7 +18015,7 @@ function drawCity(dt){
   catch(e){}
   if(typeof syncTools==="function")syncTools();
  }
- if(gz.mode==="absent"||gz.mode==="omen")
+ if(gz.mode==="absent")
   gz.focusDone=false;
  /* forced during the appearance: even if the button
     was tapped to free view mid-swim, focus returns
@@ -18027,6 +18058,22 @@ function drawCity(dt){
      camFocusArrived=true;
      camFocusArrivedAt=performance.now();
     }
+    /* v7.19: properly in frame = comfortably inside
+       the central part of the screen while he is
+       actually visible in the sea. That, not dead
+       centre, starts the 0.8s hand-back timer; if he
+       leaves that region again the timer restarts. */
+    if(camFocusAuto&&
+       (gz.mode==="approach"||gz.mode==="walk")){
+     if(!camFocusVisibleSince)
+      camFocusVisibleSince=performance.now();
+     if(cam.zoom>=0.45&&
+        _fp[0]>w*0.16&&_fp[0]<w*0.84&&
+        _fp[1]>h*0.14&&_fp[1]<h*0.80){
+      if(!camFocusInFrameAt)
+       camFocusInFrameAt=performance.now();
+     }else camFocusInFrameAt=0;
+    }
     if(camFocusArrived){
      var _fk=1-Math.exp(-_fdt*2.2);
      cam.ox+=_dx*_fk;cam.oy+=_dy*_fk;
@@ -18036,7 +18083,12 @@ function drawCity(dt){
      var _acc=Math.min(w,h)*0.10;
      /* desired velocity: toward him, easing with
         distance so arrival is a hesitation, not a stop */
-     var _want=Math.min(_maxV,_dist*0.22);
+     /* v7.19: a floor under the closing speed, still
+        under the cautious cap, so the creep can centre
+        on a swimming target instead of settling at a
+        permanent lag outside the arrived threshold. */
+     var _want=Math.min(_maxV,
+      _dist*0.22+Math.min(w,h)*0.05);
      var _wx=_dist>0.5?_dx/_dist*_want:0;
      var _wy=_dist>0.5?_dy/_dist*_want:0;
      var _dvx=_wx-camFocusVel.x,_dvy=_wy-camFocusVel.y;
