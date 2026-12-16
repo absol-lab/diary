@@ -406,10 +406,10 @@ function __damplowLoadCss(href){
 function __damplowLazy(name){
   if(__damplowLazyState[name]) return __damplowLazyState[name];
   let p;
-  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=690');
-  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=690').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
-  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=690'),__damplowLoadScript('app-charm.js?v=5528')]);
-  else if(name==='city') p=__damplowLoadScript('city.js?v=690').then(()=>{
+  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=691');
+  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=691').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
+  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=691'),__damplowLoadScript('app-charm.js?v=5528')]);
+  else if(name==='city') p=__damplowLoadScript('city.js?v=691').then(()=>{
     if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
       window.__damplowCityRealOpen=HVSimCity.open;
     const real=window.__damplowCityRealOpen;
@@ -425,7 +425,7 @@ function __damplowLazy(name){
     try{
       const funds=window.HVSimCity&&HVSimCity.getState?HVSimCity.getState().funds:0;
       const d=new Date(), months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      document.querySelectorAll('.sc-info-right').forEach(el=>{ el.textContent=months[d.getMonth()]+' '+d.getFullYear()+' (Toride) ¥'+(funds*10000).toLocaleString('en-US'); });
+      document.querySelectorAll('.sc-info-right').forEach(el=>{ el.textContent=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+(funds?'　資金 '+(funds>=1e12?Math.floor(funds/1e12)+'兆'+(Math.round((funds%1e12)/1e8)?Math.round((funds%1e12)/1e8).toLocaleString('ja-JP')+'億':'')+'円':funds.toLocaleString('ja-JP')+'円'):''); });
     }catch(e){}
   });
   else p=Promise.reject(new Error(name));

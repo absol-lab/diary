@@ -1237,3 +1237,27 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
   height:auto}
 @media (orientation:landscape) and (max-height:500px){
   #view-home .hv-col{bottom:calc(42px + env(safe-area-inset-bottom, 0px))}}
+
+/* ===== v6.91 (Shoma 10:10-10:12): Video Player permanent
+   at the city top right. The info/status rows reserve
+   its width and pack their text to the left, so nothing
+   runs under it. In the city it cannot be dragged or
+   closed (no x/min/max); event clips take over from the
+   random idle scenes and hand back when they end. ===== */
+#simCity{ --vpw:min(39vw,150px); }
+#simCity.open .sc-infostrip{
+  padding-right:calc(var(--vpw) + 12px);
+  justify-content:flex-start; gap:5px; }
+#simCity.open .sc-info-place{ flex:none; letter-spacing:.12em; }
+#simCity.open .sc-info-cloud{ width:20px; }
+#simCity.open .sc-info-right{
+  margin-left:0; min-width:0; overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap; }
+#simCity.open .sc-status{
+  padding-right:calc(var(--vpw) + 12px);
+  font-size:14px; gap:2px 8px; align-content:flex-start; }
+.hv-vp.hv-vp-city .hv-vp-x,
+.hv-vp.hv-vp-city [data-vp="min"],
+.hv-vp.hv-vp-city [data-vp="max"],
+.hv-vp.hv-vp-city [data-vp="close"]{ display:none; }
+.hv-vp.hv-vp-city .hv-vp-titlebar{ cursor:default; }

@@ -5,8 +5,6 @@
    behind an icon. No fakes: every menu item and button works. */
 (function () {
   "use strict";
-  var MONTHS = ["Jan","Feb","Mar","Apr","May","Jun",
-                "Jul","Aug","Sep","Oct","Nov","Dec"];
   function el(tag, cls, html) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -22,6 +20,25 @@
   var vp = null, vpVideo = null, vpSeek = null, vpTime = null,
       vpLoaded = false, vpLoading = false, vpDucked = false,
       vpPlayGen = 0, vpScrubbing = false;
+  /* v6.91 (Shoma 10:10): the player is permanent at the
+     top right of the city. With no event running it
+     plays random film scenes (muted, so the BGM is not
+     ducked forever); an event clip (beam / ship chase)
+     takes over with sound and sync, and when the event
+     ends the random scenes resume. It is anchored to
+     the info strip and cannot be dragged or closed
+     while the city is up; leaving the city stops it. */
+  var vpMode = "manual"; /* idle | event | manual */
+  var vpCity = false;
+  var vpIdleTimer = null, vpIdleLast = null, vpIdleFails = 0;
+  var VP_IDLE_CLIPS = [
+    { name: "damplow-video-shining-car.json",
+      title: "The Shining (1980) — 車のシーン" },
+    { name: "damplow-video-blue-velvet-opening.json",
+      title: "Blue Velvet (1986) — オープニング" },
+    { name: "damplow-video-forrest-gump-running.json",
+      title: "Forrest Gump (1994) — 走るシーン" }
+  ];
   /* v6.74 (Shoma 08:17): the film and the model were out
      of sync. Root causes: the clip only started loading
      at the moment the scene began (relay fetch + decode
@@ -132,7 +149,11 @@
   function vpLoad() {
     if (vpLoaded && vpVideo.src) return Promise.resolve();
     vpLoading = true;
-    vpLoadPromise = vpLoadClip(vpClip).then(function (url) {
+    var name = vpClip;
+    vpLoadPromise = vpLoadClip(name).then(function (url) {
+      /* an event clip may have taken over while this
+         one was loading: never overwrite its src */
+      if (name !== vpClip) return;
       if (!vpVideo.src || vpVideo.src !== url) vpVideo.src = url;
       vpLoaded = true; vpLoading = false;
     }).catch(function (e) {
@@ -158,7 +179,8 @@
     vpUnmuteArmed = true;
     document.addEventListener("pointerdown", function () {
       vpUnmuteArmed = false;
-      if (vpVideo && vp && vp.style.display !== "none") {
+      if (vpMode !== "idle" && vpVideo && vp &&
+          vp.style.display !== "none") {
         vpVideo.muted = false; vpVideo.volume = 1;
         var pr = vpVideo.play(); if (pr && pr.catch) pr.catch(function () {});
       }
@@ -228,7 +250,7 @@
         try { vpVideo.currentTime = Math.max(0, want); } catch (e) {}
       }
     }
-    vpVideo.muted = false;
+    vpVideo.muted = (vpMode === "idle");
     vpVideo.volume = 1;
     var pr = vpVideo.play();
     function started() {
@@ -240,7 +262,7 @@
     if (pr && pr.then) pr.then(started).catch(function () {
       if (!vpIsOpen() || (gen != null && gen !== vpPlayGen)) return;
       vpVideo.muted = true;
-      vpArmUnmute();
+      if (vpMode !== "idle") vpArmUnmute();
       var pr2 = vpVideo.play();
       if (pr2 && pr2.then) pr2.then(started).catch(function () {
         if (vpSync && vpSync.gen === gen && vpSync.onFail) {
@@ -321,15 +343,22 @@
     }
     vpVideo.addEventListener("timeupdate", syncTime);
     vpVideo.addEventListener("loadedmetadata", syncTime);
-    vpVideo.addEventListener("play", function () { vpDuck(true); });
+    vpVideo.addEventListener("play", function () {
+      vpDuck(!vpVideo.muted);
+    });
     vpVideo.addEventListener("click", function () {
-      if (vpVideo.muted) {
+      if (vpMode !== "idle" && vpVideo.muted) {
         vpVideo.muted = false; vpVideo.volume = 1;
         var pr = vpVideo.play(); if (pr && pr.catch) pr.catch(function () {});
       }
     });
     vpVideo.addEventListener("pause", function () { vpDuck(false); });
-    vpVideo.addEventListener("ended", function () { vpDuck(false); syncTime(); });
+    vpVideo.addEventListener("ended", function () {
+      vpDuck(false); syncTime();
+      /* v6.91: a finished scene hands over to the next
+         random one; a finished event clip does too. */
+      if (vpCity && vpMode !== "manual") vpPlayIdle();
+    });
     vpSeek.addEventListener("pointerdown", function () { vpScrubbing = true; });
     vpSeek.addEventListener("input", function () {
       vpScrubbing = true;
@@ -383,6 +412,7 @@
     var bar = vp.querySelector(".hv-vp-titlebar");
     var drag = null;
     bar.addEventListener("pointerdown", function (e) {
+      if (vpCity) return; /* permanent anchor in the city */
       if (e.target.closest && e.target.closest("button")) return;
       var r = vp.getBoundingClientRect();
       drag = { id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
@@ -400,31 +430,94 @@
     bar.addEventListener("pointercancel", endDrag);
     return vp;
   }
+  function vpAnchorCity() {
+    var city = document.getElementById("simCity");
+    var info = city ? city.querySelector(".sc-infostrip") : null;
+    if (!info || !city.classList.contains("open")) return false;
+    var r = info.getBoundingClientRect();
+    if (r.width <= 80) return false;
+    var vw2 = vp.offsetWidth ||
+      Math.min(innerWidth * 0.39, 150);
+    vp.style.left = Math.round(r.right - vw2 - 6) + "px";
+    vp.style.top = Math.round(r.top) + "px";
+    vp.style.right = "auto";
+    vp.style.transform = "none";
+    return true;
+  }
+  function vpPlayIdle() {
+    if (!vpCity) return;
+    buildVideoPlayer();
+    vpMode = "idle";
+    vpStopSync();
+    if (vpIdleTimer) { clearTimeout(vpIdleTimer); vpIdleTimer = null; }
+    var pool = VP_IDLE_CLIPS.filter(function (c) {
+      return c.name !== vpIdleLast;
+    });
+    var pick = pool[Math.floor(Math.random() * pool.length)] ||
+      VP_IDLE_CLIPS[0];
+    vpIdleLast = pick.name;
+    vpSetClip(pick.name, pick.title);
+    vp.classList.add("hv-vp-city");
+    vp.style.display = "";
+    vpAnchorCity();
+    var gen = ++vpPlayGen;
+    var play = function () {
+      if (!vpCity || vpMode !== "idle" || gen !== vpPlayGen) return;
+      vpIdleFails = 0;
+      vpPlayNow(gen);
+    };
+    if (vpLoaded && vpVideo.src) play();
+    else vpLoad().then(play).catch(function () {
+      /* a scene that cannot be fetched must not leave a
+         black permanent window: try the next one, but
+         back off if every clip is failing */
+      if (!vpCity || vpMode !== "idle" || gen !== vpPlayGen) return;
+      vpIdleFails++;
+      vpIdleTimer = setTimeout(vpPlayIdle,
+        vpIdleFails >= VP_IDLE_CLIPS.length ? 30000 : 1200);
+    });
+  }
+  function vpStartCity() {
+    buildVideoPlayer();
+    if (vpCity) { vpAnchorCity(); return; }
+    vpCity = true;
+    vp.classList.add("hv-vp-city");
+    vp.classList.remove("hv-vp-wide");
+    var body = vp.querySelector(".hv-vp-body");
+    if (body) body.style.display = "";
+    vp.style.display = "";
+    vpAnchorCity();
+    if (vpMode === "event") vpPlayWithSound();
+    else vpPlayIdle();
+  }
+  function vpStopCity() {
+    if (!vpCity) return;
+    vpCity = false;
+    if (vpIdleTimer) { clearTimeout(vpIdleTimer); vpIdleTimer = null; }
+    vpPlayGen++;
+    if (vpSync && vpSync.timer) clearInterval(vpSync.timer);
+    if (vpVideo) vpVideo.pause();
+    vpDuck(false);
+    if (vp) {
+      vp.style.display = "none";
+      vp.classList.remove("hv-vp-city");
+    }
+    /* mode/sync survive a city exit so an event clip
+       resumes on its clock if he comes straight back;
+       closeClip/end still returns it to idle. */
+  }
   function openVideoPlayer() {
     buildVideoPlayer();
     vp.style.display = "";
     /* v6.84 (Shoma 09:43 screenshot): embed the
        player at the top right, over the info strip,
        at the size he dragged it to there -- top edge
-       on the TOKYO BAY strip, right edge 6px in,
-       width min(39vw,150px) from ui.css so its height
-       fills the info/status rows above the map.
-       Re-anchored every open; outside the city (home
-       world) it keeps the CSS corner. */
-    var city = document.getElementById("simCity");
-    var info = city ? city.querySelector(".sc-infostrip") : null;
-    if (info && city.classList.contains("open")) {
-      var r = info.getBoundingClientRect();
-      if (r.width > 80) {
-        var vw2 = vp.offsetWidth ||
-          Math.min(innerWidth * 0.39, 150);
-        vp.style.left =
-          Math.round(r.right - vw2 - 6) + "px";
-        vp.style.top = Math.round(r.top) + "px";
-        vp.style.right = "auto";
-        vp.style.transform = "none";
-      }
-    } else {
+       on the info strip, right edge 6px in, width
+       min(39vw,150px) from ui.css so its height fills
+       the info/status rows above the map. v6.91: in
+       the city it is permanent there; outside the
+       city (home world) it keeps the CSS corner. */
+    if (!vpAnchorCity()) {
       vp.style.left = ""; vp.style.top = "";
       vp.style.right = ""; vp.style.transform = "";
     }
@@ -434,7 +527,9 @@
     vpPlayWithSound();
   }
   function closeVideoPlayer() {
+    if (vpCity) return; /* permanent while the city is up */
     if (!vp) return;
+    vpMode = "manual";
     vpPlayGen++; vpScrubbing = false;
     var _syncFail = vpSync && vpSync.onFail;
     vpStopSync();
@@ -464,6 +559,8 @@
     open: openVideoPlayer, close: closeVideoPlayer,
     playClip: function (name, title, opts) {
       buildVideoPlayer();
+      vpMode = "event";
+      if (vpIdleTimer) { clearTimeout(vpIdleTimer); vpIdleTimer = null; }
       vpSetClip(name, title);
       vpStopSync();
       if (opts && (opts.getTime || opts.onPlaying || opts.onFail))
@@ -479,18 +576,25 @@
       vpLoadClip(name).catch(function () {});
     },
     /* v6.82 (Shoma 09:30): when the beam ends, the
-       film goes away with it. Close only if that
-       clip is the one showing -- a clip he opened
-       himself stays. */
+       film goes away with it. v6.91: the player itself
+       is permanent in the city, so the event clip
+       hands back to a random scene instead of closing.
+       Only if that clip is the one showing. */
     closeClip: function (name) {
-      if (vp && vpClip === name && vp.style.display !== "none")
-        closeVideoPlayer();
+      if (!vp || vpClip !== name || vpMode !== "event") return;
+      vpStopSync();
+      if (vpCity) vpPlayIdle();
+      else closeVideoPlayer();
     },
+    startCity: vpStartCity,
+    stopCity: vpStopCity,
     clipReady: function (name) {
       return !!(vpCache[name] && vpCache[name].url);
     },
     toggle: function () {
       buildVideoPlayer();
+      if (vpCity) { vpAnchorCity(); return; }
+      vpMode = "manual";
       if (vp.style.display === "none") openVideoPlayer();
       else closeVideoPlayer();
     },
@@ -498,14 +602,28 @@
   };
 
   /* ---------- map menu strip + info strip ---------- */
+  function vpFundsJa(v) {
+    v = Math.round(v || 0);
+    if (v >= 1000000000000) {
+      var cho = Math.floor(v / 1000000000000);
+      var oku = Math.round((v - cho * 1000000000000) / 100000000);
+      return cho + "兆" + (oku ? oku.toLocaleString("ja-JP") + "億" : "") + "円";
+    }
+    if (v >= 100000000)
+      return Math.round(v / 100000000).toLocaleString("ja-JP") + "億円";
+    return v.toLocaleString("ja-JP") + "円";
+  }
   function updateInfoStrip() {
     var els = document.querySelectorAll(".sc-info-right");
     if (!els.length) return;
     var d = new Date();
     var funds = 0;
     try { funds = window.HVSimCity.getState().funds; } catch (e) {}
-    var text = MONTHS[d.getMonth()] + " " + d.getFullYear() +
-      " (Tokyo Bay) ¥" + funds.toLocaleString("en-US");
+    /* v6.91 (Shoma 10:11): Japanese, like the rest.
+       This is now the only date/funds display -- the
+       duplicate on the status row below is gone. */
+    var text = d.getFullYear() + "年" + (d.getMonth() + 1) + "月" +
+      (funds ? "　資金 " + vpFundsJa(funds) : "");
     els.forEach(function (s) { s.textContent = text; });
   }
   /* v5.79 (Shoma 12:26): Disasters opens a choice --
@@ -562,6 +680,7 @@
         updateInfoStrip();
       }],
       ["Options", function () {
+        vpStopCity();
         if (window.HVSimCity) HVSimCity.close();
         if (typeof showView === "function") showView("settings");
       }],
@@ -571,6 +690,7 @@
       }],
       ["Windows", function () { window.HVVideoPlayer.toggle(); }],
       ["Newspaper", function () {
+        vpStopCity();
         if (window.HVSimCity) HVSimCity.close();
         if (typeof openNotices === "function") openNotices();
       }]
@@ -587,7 +707,7 @@
     });
     var info = el("div", "sc-infostrip");
     info.innerHTML =
-      '<span class="sc-info-place">TOKYO BAY</span>' +
+      '<span class="sc-info-place">東京湾</span>' +
       '<span class="sc-info-cloud" aria-hidden="true">' +
         '<svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 01-.6-7.95A5.5 5.5 0 0117.3 8.6 4.2 4.2 0 0117 18z" fill="#e8f2f8" stroke="#5a7a8a"/></svg>' +
       '</span>' +
@@ -621,11 +741,31 @@
     updateInfoStrip();
     var origOpen = window.openSimCity;
     if (origOpen && !origOpen._sc2000) {
-      var wrapped = function () { origOpen(); updateInfoStrip(); };
+      var wrapped = function () {
+        origOpen(); updateInfoStrip(); vpStartCity();
+      };
       wrapped._sc2000 = true;
       window.openSimCity = wrapped;
       if (window.HVSimCity) HVSimCity.open = wrapped;
     }
+    var scClose = document.getElementById("scClose");
+    if (scClose && !scClose._vpStop) {
+      scClose._vpStop = true;
+      scClose.addEventListener("click", vpStopCity);
+    }
+    /* the very first city open goes through the lazy
+       loader's saved opener, bypassing the wrapper
+       above -- watch the open class itself so the
+       permanent player starts/stops on every path */
+    if (window.MutationObserver && !root._vpObs) {
+      root._vpObs = true;
+      new MutationObserver(function () {
+        if (root.classList.contains("open")) vpStartCity();
+        else vpStopCity();
+      }).observe(root, { attributes: true,
+                         attributeFilter: ["class"] });
+    }
+    if (root.classList.contains("open")) vpStartCity();
   }
 
   /* ---------- world toolbar: icons only, sliders tucked away ---------- */
@@ -686,6 +826,9 @@
     }
   }
 
+  window.addEventListener("resize", function () {
+    if (vpCity && vp) vpAnchorCity();
+  });
   buildMenuStrip();
   /* v5.81 (Shoma 12:42): Disasters button missing. city.js is
      lazy since v5.80, so #simCity does not exist when this file

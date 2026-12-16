@@ -14,10 +14,12 @@ var DX=22,DY=20; /* v5.31: old station-front layout shifted east/south so the
    whole satellite-photo frame fits on the same uncompressed 50m grid:
    Nishi-Toride/Hakusan/Shinmachi west, Kirin plant north-east, Joban curve,
    Ino danchi east, Daishuku south, Tone river + green park along the south. */
-var viewMode="top"; /* v5.31 (Shoma 21:01): top-down plan map by default */
-try{var _vm=localStorage.getItem("hvSimCityView");if(_vm==="iso"||_vm==="top")viewMode=_vm;}catch(e){}
-var labelsOn=true; /* v5.93 (Shoma 14:35): place-name on/off */
-try{labelsOn=localStorage.getItem("hvSimCityLabels")!=="0";}catch(e){}
+var viewMode="iso"; /* v6.91 (Shoma 10:11): the left
+   "上から" button is gone; the city stays in the
+   isometric view (a saved top-down choice must not
+   trap it there with no way back) */
+var labelsOn=false; /* v6.91 (Shoma 10:12): place names
+   start hidden by default; the left button shows them */
 var projOX=0,projOY=0,projRot=0,projPivotX=0,projPivotY=0; /* v5.32: station-front detail frame rotation */
 var root=document.getElementById("simCity"),canvas=document.getElementById("scCanvas"),
     stage=document.getElementById("scStage"),statusEl=document.getElementById("scStatus"),
@@ -551,14 +553,6 @@ resetBtn.addEventListener("click",function(){
   resetDestruction();interior=null;
   root.classList.remove("interior");msg="東京湾岸の街";save();updateStatus();}});
 toolsEl.appendChild(resetBtn);
-var viewBtn=document.createElement("button");viewBtn.type="button";viewBtn.className="sc-tool";
-viewBtn.addEventListener("click",function(){
- viewMode=viewMode==="top"?"iso":"top";
- try{localStorage.setItem("hvSimCityView",viewMode);}catch(e){}
- centerCam();syncTools();
- msg=viewMode==="top"?"上からの平面マップ（北が上）":"立体表示（北は右上）";
- updateStatus();});
-toolsEl.appendChild(viewBtn);
 var labelsBtn=document.createElement("button");labelsBtn.type="button";
 labelsBtn.className="sc-tool";labelsBtn.setAttribute("aria-pressed","true");
 labelsBtn.addEventListener("click",function(){
@@ -638,7 +632,6 @@ toolsEl.appendChild(timeModeBtn);
 function syncTools(){
  Array.prototype.forEach.call(toolsEl.querySelectorAll(".sc-tool"),function(b){
   if(b.dataset.tool)b.classList.toggle("on",b.dataset.tool===tool);});
- viewBtn.textContent=viewMode==="top"?"立体へ":"上から";
  labelsBtn.innerHTML='<span class="chip" style="background:#f2ead8"></span>地名<br>'+
   (labelsOn?"表示":"非表示");
  labelsBtn.classList.toggle("on",labelsOn);
@@ -673,9 +666,10 @@ function updateStatus(){
     background showed for a frame. The status and
     message bars are fixed-height now (CSS above),
     and the DOM is only touched when text changes. */
- var _html="<span><b>"+torideDateLabel()+"</b></span>"+
-  '<span title="財政調整基金（市の貯金）2026年3月31日時点">資金 <b>'+
-  formatYen(TORIDE_FUNDS_YEN)+"</b></span>"+
+ /* v6.91 (Shoma 10:11): date/funds already sit in the
+    strip above (now Japanese, packed left of the
+    permanent player), so the duplicate here is gone */
+ var _html=
   '<span title="住民基本台帳 2026年12月1日時点">人口 <b>'+
   Math.max(0,TORIDE_POPULATION-gzCasualty.dead)
    .toLocaleString()+"人</b>"+
@@ -7777,8 +7771,9 @@ function gzUpdate(dt){
      the coast: break it off here and keep going on
      this trajectory, no swing back to the old route */
   gz.chaseMsg=false;gz.shipBiteDone=true;
-  if(window.HVVideoPlayer&&HVVideoPlayer.close)
-   HVVideoPlayer.close();
+  if(window.HVVideoPlayer&&HVVideoPlayer.closeClip)
+   HVVideoPlayer.closeClip(
+    "damplow-video-godzilla-ship-chase.json");
   target=gzRebuildRouteFromTrajectory();
  }else if(!foe&&gz.landed===false&&!(gz.appearHold>0)&&
     !gz.shipBiteDone&&gzOffshore(gz.x,gz.y)>=20&&
