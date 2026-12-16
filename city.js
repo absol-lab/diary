@@ -19804,12 +19804,18 @@ function drawCity(dt){
      camFocusArrivedAt=performance.now();
     }
     if(camFocusArrived&&!camFocusAuto){
-     var _fk=1-Math.exp(-_fdt*2.2);
+     /* Shoma 2026-12-17 00:06: Godzilla focus at
+        twice the speed -- arrived tracking included. */
+     var _fk=1-Math.exp(-_fdt*4.4);
      cam.ox+=_dx*_fk;cam.oy+=_dy*_fk;
      camFocusVel.x=0;camFocusVel.y=0;
     }else{
-     var _maxV=Math.min(w,h)*0.16; /* px/s: a slow creep */
-     var _acc=Math.min(w,h)*0.10;
+     /* Shoma 2026-12-17 00:06: twice the focus speed.
+        Pan cap and acceleration both doubled (was
+        0.16 / 0.10 of the short side per second); the
+        centre-arrival release above is unchanged. */
+     var _maxV=Math.min(w,h)*0.32; /* px/s */
+     var _acc=Math.min(w,h)*0.20;
      var _wx,_wy;
      if(camFocusAuto){
       /* Feedforward creep: estimate his own screen
@@ -19834,7 +19840,7 @@ function drawCity(dt){
        var _rvCap=Math.min(w,h)*0.35;
        if(_rvl>_rvCap&&_rvl>0){
         _rvx*=_rvCap/_rvl;_rvy*=_rvCap/_rvl;}
-       var _va=1-Math.exp(-_fdt*6);
+       var _va=1-Math.exp(-_fdt*12);
        camFocusTgtVel.x+=(_rvx-camFocusTgtVel.x)*_va;
        camFocusTgtVel.y+=(_rvy-camFocusTgtVel.y)*_va;
       }else{
@@ -19843,12 +19849,12 @@ function drawCity(dt){
       camFocusPrevFx=_fx;camFocusPrevFy=_fy;
       camFocusPrevMode=gz.mode;
       var _zoomRate=cam.zoom<0.85
-       ?Math.min(0.05,camFocusZoomVel+0.02*_fdt):0;
-      _wx=-camFocusTgtVel.x+_dx*(1.2+_zoomRate);
-      _wy=-camFocusTgtVel.y+_dy*(1.2+_zoomRate);
+       ?Math.min(0.10,camFocusZoomVel+0.04*_fdt):0;
+      _wx=-camFocusTgtVel.x+_dx*(2.4+_zoomRate);
+      _wy=-camFocusTgtVel.y+_dy*(2.4+_zoomRate);
       var _cap=Math.max(_maxV,
        Math.hypot(camFocusTgtVel.x,camFocusTgtVel.y)
-       +Math.min(w,h)*0.06);
+       +Math.min(w,h)*0.12);
       var _wl=Math.hypot(_wx,_wy);
       if(_wl>_cap&&_wl>0){_wx*=_cap/_wl;_wy*=_cap/_wl;}
      }else{
@@ -19856,7 +19862,7 @@ function drawCity(dt){
          easing with distance so arrival is a
          hesitation, not a stop */
       var _want=Math.min(_maxV,
-       _dist*0.22+Math.min(w,h)*0.05);
+       _dist*0.44+Math.min(w,h)*0.10);
       _wx=_dist>0.5?_dx/_dist*_want:0;
       _wy=_dist>0.5?_dy/_dist*_want:0;
      }
@@ -19869,8 +19875,8 @@ function drawCity(dt){
      cam.oy+=camFocusVel.y*_fdt;
      /* gentle zoom-in while creeping closer */
      if(cam.zoom<0.85){
-      camFocusZoomVel=Math.min(0.05,
-       camFocusZoomVel+0.02*_fdt);
+      camFocusZoomVel=Math.min(0.10,
+       camFocusZoomVel+0.04*_fdt);
       var _nz=Math.min(0.85,
        cam.zoom*(1+camFocusZoomVel*_fdt));
       /* anchor on screen centre, same maths as pinch */
