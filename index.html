@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="6.99">
+<meta name="app-version" content="7.00">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -252,6 +252,15 @@ body.lock-gate-open #pillnav{display:flex!important;z-index:10020!important}
 .boot-home-title span:nth-child(6){color:#0a6cff;transform:rotate(3deg) translateY(-3px)}
 .boot-home-title span:nth-child(7){color:#af52de;transform:rotate(-5deg) translateY(1px)}
 #splash.home .boot-statusrow,#splash.home .boot-track{display:none}
+/* v7.00 (Shoma 2026-12-16 10:58): version label at the top
+   of the start screen. Text is filled from the app-version
+   meta by the boot script, so it can never drift from the
+   shipped version. Start screen only: hidden in Loading
+   and once the splash is gone. */
+.boot-version{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:0;right:0;z-index:3;
+  text-align:center;pointer-events:none;color:#fff;font-size:15px;letter-spacing:.14em;
+  text-shadow:1px 1px 0 rgba(0,0,0,.55)}
+#splash.loading .boot-version,#splash.boot.hide .boot-version{display:none!important}
 .boot-btnrow{display:flex;gap:10px;justify-content:center;margin-top:12px}
 .boot-btnrow button{padding:9px 26px;color:#111;font:inherit;font-size:17px;letter-spacing:.18em;cursor:pointer;
   border:2px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080;
@@ -369,6 +378,7 @@ try{
 
   <!-- ======= STARTUP / LOADING (v5.35) ======= -->
   <div id="splash" class="wait boot home" role="status" aria-label="Damplow">
+    <div class="boot-version" id="bootVersion">v7.00</div>
     <div class="boot-window">
       <div class="boot-titlebar"><span class="boot-appicon" aria-hidden="true"></span><span class="boot-title" id="bootTitle">Damplow</span><span class="boot-winbtns" aria-hidden="true"><span>_</span><span>□</span></span></div>
       <div class="boot-body">
@@ -380,7 +390,7 @@ try{
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=699"></script>
+  <script src="app-bgm-tracks.js?v=700"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -399,19 +409,22 @@ try{
       track=document.getElementById('bootTrack'), title=document.getElementById('bootTitle'),
       reload=document.getElementById('bootReload'), cancelBtn=document.getElementById('bootCancel'),
       startBtn=document.getElementById('bootStart'), settingsBtn=document.getElementById('bootSettings');
+    var versionEl=document.getElementById('bootVersion');
+    try{ var vm=document.querySelector('meta[name="app-version"]');
+      if(versionEl&&vm&&vm.content) versionEl.textContent='v'+vm.content; }catch(e){}
     var pct=0, scripts=false, update=false, world=false, done=false,
       essentialError=false, loading=false, generation=0, stageIndex=0, pendingView='home',
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false, worldWaived=false, worldWaitTimer=null;
     var STAGES=[
-      {css:'app.css?v=699',w:195},{css:'ui.css?v=699',w:192},
-      {js:'app-core.js?v=699',w:33},{js:'app-diary.js?v=699',w:51},
-      {js:'app-settings.js?v=699',w:72},{js:'app-sync.js?v=699',w:17},
-      {js:'app-memo.js?v=699',w:37},{js:'app-update.js?v=699',w:4},
-      {js:'app-todo.js?v=699',w:99},{js:'app-home.js?v=699',w:8},
-      {js:'app-money.js?v=699',w:19},{js:'app-init.js?v=699',w:2},
-      {js:'app-bgm.js?v=699',w:57},
-      {js:'app-sc2000.js?v=699',w:30}
+      {css:'app.css?v=700',w:195},{css:'ui.css?v=700',w:192},
+      {js:'app-core.js?v=700',w:33},{js:'app-diary.js?v=700',w:51},
+      {js:'app-settings.js?v=700',w:72},{js:'app-sync.js?v=700',w:17},
+      {js:'app-memo.js?v=700',w:37},{js:'app-update.js?v=700',w:4},
+      {js:'app-todo.js?v=700',w:99},{js:'app-home.js?v=700',w:8},
+      {js:'app-money.js?v=700',w:19},{js:'app-init.js?v=700',w:2},
+      {js:'app-bgm.js?v=700',w:57},
+      {js:'app-sc2000.js?v=700',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     /* v6.82 (Shoma 09:26): loading started at 98%.
