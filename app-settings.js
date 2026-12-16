@@ -152,7 +152,7 @@ function bgmListHTML(){
     if(!byAuthor[t.author]){ byAuthor[t.author]=[]; groups.push(t.author); }
     byAuthor[t.author].push(t);
   });
-  let h='<div class="setlabel" style="margin-top:14px">ホーム以外</div>';
+  let h='<div class="setlabel" style="margin-top:14px">Damphouse以外</div>';
   if(!groups.length) h+='<div class="note">見つからなかった。</div>';
   groups.forEach(a=>{
     h+='<div style="margin:10px 0 4px;padding:3px 8px;font-size:13px;font-weight:bold;color:#fff;background:linear-gradient(90deg,#000080,#1084d0)">'+esc(a)+'</div>';

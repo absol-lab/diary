@@ -1252,7 +1252,7 @@
       bar.appendChild(b);
       return b;
     }
-    var sliderBtn = mkBarBtn(ICONS.sliders, "ホーム設定", function () {
+    var sliderBtn = mkBarBtn(ICONS.sliders, "Damphouse設定", function () {
       var open = box.style.display === "none";
       box.style.display = open ? "" : "none";
       sliderBtn.classList.toggle("on", open);
@@ -1376,7 +1376,7 @@
     var box = document.getElementById("hvSliderBox");
     if (box && box.style.display !== "none" &&
         !box.contains(e.target) &&
-        !(e.target.closest && e.target.closest("[aria-label='ホーム設定']"))) {
+        !(e.target.closest && e.target.closest("[aria-label='Damphouse設定']"))) {
       box.style.display = "none";
     }
     var info = document.getElementById("hvPanelInfo");

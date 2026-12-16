@@ -759,6 +759,9 @@ header.top .appsub, .win95-title,
    arrived). The toolbar box itself must never eat touches:
    only its buttons/inputs take pointer events, everything
    else falls through to the world. Same for overlays. ===== */
+.hv-world-title{ position:absolute; z-index:7; top:8px; right:8px;
+  padding:2px 8px; color:#fff; pointer-events:none;
+  -webkit-touch-callout:none; user-select:none; }
 .hv-room-controls{ pointer-events:none; }
 .hv-room-controls button, .hv-room-controls input,
 .hv-room-controls a{ pointer-events:auto; }
