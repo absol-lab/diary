@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.05">
+<meta name="app-version" content="7.06">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -72,9 +72,6 @@
     lastAt=now;
     var c=ensureCtx(); if(!c) return;
     applySession();
-    if(c.state!=='running'){
-      var p=c.resume(); if(p&&p.catch) p.catch(function(){});
-    }
     function go(){
       if(!buf) return;
       try{
@@ -84,7 +81,21 @@
         src.start(0);
       }catch(e){}
     }
-    if(buf){ go(); return; }
+    /* v7.06: if the context is interrupted (LINE call /
+       screen share on the friend's phone), scheduling the
+       click into it loses the sound. Resume first, then
+       play; one pending click at a time. */
+    if(buf){
+      if(c.state==='running'){ go(); return; }
+      if(play._pending) return;
+      play._pending=true;
+      var rp=null;
+      try{ rp=c.resume(); }catch(e){}
+      var done=function(){ play._pending=false; if(c.state==='running') go(); };
+      if(rp&&rp.then) rp.then(done).catch(function(){ play._pending=false; });
+      else setTimeout(done,120);
+      return;
+    }
     if(decoding) return;
     decoding=true;
     try{
@@ -423,7 +434,7 @@ try{
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=705"></script>
+  <script src="app-bgm-tracks.js?v=706"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -480,14 +491,14 @@ try{
       },2000); /* v7.05: music 2s after entry, not 10s of silence */
     }
     var STAGES=[
-      {css:'app.css?v=705',w:195},{css:'ui.css?v=705',w:192},
-      {js:'app-core.js?v=705',w:33},{js:'app-diary.js?v=705',w:51},
-      {js:'app-settings.js?v=705',w:72},{js:'app-sync.js?v=705',w:17},
-      {js:'app-memo.js?v=705',w:37},{js:'app-update.js?v=705',w:4},
-      {js:'app-todo.js?v=705',w:99},{js:'app-home.js?v=705',w:8},
-      {js:'app-money.js?v=705',w:19},{js:'app-init.js?v=705',w:2},
-      {js:'app-bgm.js?v=705',w:57},
-      {js:'app-sc2000.js?v=705',w:30}
+      {css:'app.css?v=706',w:195},{css:'ui.css?v=706',w:192},
+      {js:'app-core.js?v=706',w:33},{js:'app-diary.js?v=706',w:51},
+      {js:'app-settings.js?v=706',w:72},{js:'app-sync.js?v=706',w:17},
+      {js:'app-memo.js?v=706',w:37},{js:'app-update.js?v=706',w:4},
+      {js:'app-todo.js?v=706',w:99},{js:'app-home.js?v=706',w:8},
+      {js:'app-money.js?v=706',w:19},{js:'app-init.js?v=706',w:2},
+      {js:'app-bgm.js?v=706',w:57},
+      {js:'app-sc2000.js?v=706',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     /* v7.01 (Shoma 2026-12-16 11:02: settings from the
@@ -1342,10 +1353,19 @@ try{
         }
         try{ if(track.cacheKey) localStorage.removeItem(track.cacheKey); }
         catch(e){}
+        /* v7.06: bound the relay fetch -- a hung request used
+           to leave the friend's phone silent forever with no
+           retry and no fallback. */
+        var ctrl=null,timer=null;
+        try{ ctrl=new AbortController();
+          timer=setTimeout(function(){ try{ctrl.abort();}catch(e){} },25000);
+        }catch(e){}
         return fetch(cfg.url,{method:'POST',
           headers:{'Content-Type':'text/plain;charset=utf-8'},
-          body:JSON.stringify({secret:cfg.secret,op:'get',name:track.file})
+          body:JSON.stringify({secret:cfg.secret,op:'get',name:track.file}),
+          signal:ctrl?ctrl.signal:undefined
         }).then(function(res){
+          if(timer)clearTimeout(timer);
           if(!res.ok) throw new Error('relay HTTP '+res.status);
           return res.text();
         }).then(function(text){
@@ -1374,7 +1394,10 @@ try{
            device that cannot fetch the selected track falls
            back to the one track already embedded in the app
            instead of silence. A guest-link device still gets
-           the real selected track through the relay. */
+           the real selected track through the relay.
+           v7.06: mark the fallback so entering the secret
+           afterwards swaps the real track in. */
+        if(bootMusic) bootMusic.fallback=true;
         return bootEmbeddedBlob();
       });
     }

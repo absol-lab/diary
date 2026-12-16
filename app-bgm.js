@@ -666,6 +666,11 @@
          Fall back to the embedded track instead of silence;
          the saved selection is untouched, so a guest/owner
          device still plays the real selected track. */
+      /* v7.06: remember this player is the embedded fallback,
+         not the selected track, so a later relay verification
+         (friend entered the secret after boot) can swap the
+         real track in instead of leaving the fallback. */
+      track._fallbackUsed = true;
       return loadDanube();
     });
   }
@@ -741,6 +746,7 @@
       a.preload = (track.bytes && track.bytes > 8000000)
         ? "metadata" : "auto";
       p.audio = a; p.promise = null; p.url = url;
+      p.fallback = !!track._fallbackUsed; track._fallbackUsed = false;
       attachPlayerError(p, id, a);
       return p;
     }
@@ -774,7 +780,7 @@
       p.audio = bm.audio; p.gain = bm.gain; p.srcNode = bm.srcNode;
       p.routed = !!bm.gain;
       p.level = bm.gain ? bm.gain.gain.value : bm.audio.volume;
-      p.url = bm.url; p.promise = null;
+      p.url = bm.url; p.promise = null; p.fallback = !!bm.fallback;
       attachPlayerError(p, id, bm.audio);
       return p;
     }
@@ -972,6 +978,29 @@
       }
     },
     setWorldVisible: function (v) { setWorldVisible(v); },
+    /* v7.06 (Shoma 11:26-11:27): secret entered and sync
+       confirmed on the friend's phone, still no sound.
+       Boot had already failed / fallen back before the
+       secret existed and nothing retried. Clear the fail
+       cooldown, drop a fallback/silent player, and start
+       the real selected track now. Respect an intentional
+       stop and an active duck (theme/roar/alert). */
+    retryAfterRelay: function () {
+      lastFailAt = 0; lastFailId = null;
+      audioUnlocked = true;
+      ensureCtx();
+      if (!on || stopped[zone] || ducked()) return;
+      var p = players[currentId()];
+      if (p && p.audio && !p.audio.paused && !p.fallback && p.level > 0.02) return;
+      if (p && (p.fallback || !p.audio)) disposePlayer(currentId());
+      if (window.__damplowBootMusic && window.__damplowBootMusic.fallback)
+        window.__damplowBootMusic.invalid = true;
+      /* Secret entered on the title-screen settings: do not
+         start music behind the title. The invalidated
+         fallback makes START load the real track instead. */
+      if (window.__damplowBoot && !__damplowBoot.isDone()) return;
+      startBgm(true);
+    },
     setVolume: function (v) {
       var g = Math.min(1, Math.max(0, +v || 0));
       var p = players[currentId()];

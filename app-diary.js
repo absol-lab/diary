@@ -722,6 +722,29 @@ window.HVApplyAudioSession = function () {
 window.HVSetMannerMode = function (on) {
   try { localStorage.setItem('damplow.mannerMode.v1', on ? '1' : '0'); } catch (e) {}
   window.HVApplyAudioSession();
+/* v7.06 (Shoma 11:26-11:27: every sound audible on the
+   friend's phone): a LINE call / screen share interrupts
+   the page audio session, and nothing woke it when the
+   interruption ended -- the context stayed interrupted
+   and every sound (click, BGM, town) stayed silent.
+   On the session coming back, reapply the type, resume
+   the shared context, and let BGM heal itself. */
+try{
+  if(navigator.audioSession && navigator.audioSession.addEventListener){
+    navigator.audioSession.addEventListener('statechange', function(){
+      window.HVApplyAudioSession();
+      if(navigator.audioSession.state==='interrupted') return;
+      try{
+        var ctx=window.__damplowBootAudioCtx;
+        if(ctx && ctx.state!=='running' && ctx.state!=='closed'){
+          var pr=ctx.resume(); if(pr&&pr.catch) pr.catch(function(){});
+        }
+      }catch(e){}
+      try{ if(window.HVBGM && HVBGM.startGesture) HVBGM.startGesture(); }catch(e){}
+      try{ if(window.gzRetryAudioAfterRelay) gzRetryAudioAfterRelay(); }catch(e){}
+    });
+  }
+}catch(e){}
 };
 window.HVApplyAudioSession();
 window.HVEraContext = function () {

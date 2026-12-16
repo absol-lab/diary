@@ -4723,7 +4723,7 @@ var gzAudio={ctx:null,roar:null,theme:null,roarGain:null,themeGain:null,
  stepB64:null,crashB64:null,beamB64:null,breathB64:GZ_BREATH_B64,
  finB64:null,inhaleB64:null,gachanB64:null,beamClipB64:null,
  explosionB64:null,
- loading:false,loaded:false,sources:[]};
+ loading:false,loaded:false,sources:[],fallbackKeys:{},lastLoadAt:0};
 /* v7.05 (Shoma 2026-12-16 11:21: no app sound on the
    friend's phone): the Godzilla clips live behind the relay
    secret, which a normal-link friend device does not have,
@@ -4747,18 +4747,43 @@ function gzFallbackSe(){
   var sets=window.HV_SE_B64||{};
   try{delete window.HV_SE_B64;}catch(e){window.HV_SE_B64=null;}
   function pick(kind){var a=sets[kind];return a&&a[0]?a[0]:null;}
-  if(!gzAudio.stepB64)gzAudio.stepB64=pick("stepWet")||pick("stepGravel");
-  if(!gzAudio.crashB64)gzAudio.crashB64=pick("hitHeavy")||pick("hit");
-  if(!gzAudio.explosionB64)gzAudio.explosionB64=pick("hitHeavy");
-  if(!gzAudio.finB64)gzAudio.finB64=pick("creak");
-  if(!gzAudio.gachanB64)gzAudio.gachanB64=pick("hit");
-  if(!gzAudio.seaB64)gzAudio.seaB64=pick("rain");
-  if(!gzAudio.swimB64)gzAudio.swimB64=pick("rain");
+  /* v7.06: mark fallback-filled buffers. Entering the
+     secret afterwards must replace them with the real
+     clips, not leave the substitute in place forever. */
+  function fill(key,kind,alt){
+   var bufKey=key.replace(/B64$/,"Buf");
+   if(gzAudio[key]||gzAudio[bufKey])return;
+   var v=pick(kind)||(alt?pick(alt):null);
+   if(v){gzAudio[key]=v;gzAudio.fallbackKeys[key]=true;}
+  }
+  fill("stepB64","stepWet","stepGravel");
+  fill("crashB64","hitHeavy","hit");
+  fill("explosionB64","hitHeavy");
+  fill("finB64","creak");
+  fill("gachanB64","hit");
+  fill("seaB64","rain");
+  fill("swimB64","rain");
   gzDecodeBufs();
- }).catch(function(){});
+ }).catch(function(){_gzFallbackSeTried=false;});
 }
-function gzLoadAudio(){
+function gzSetRealB64(key,bufKey,b64){
+ gzAudio[key]=b64;
+ if(gzAudio.fallbackKeys[key]){
+  delete gzAudio.fallbackKeys[key];
+  gzAudio[bufKey]=null; /* decode the real clip over the substitute */
+  if(key==="seaB64"||key==="swimB64")gzLoopVoicesStop();
+ }
+ gzDecodeBufs();
+}
+function gzRealB64(key,bufKey){
+ return !!((gzAudio[key]||gzAudio[bufKey])&&!gzAudio.fallbackKeys[key]);
+}
+function gzLoadAudio(force){
  if(gzAudio.loaded||gzAudio.loading)return;
+ /* v7.06: a missing clip is retried (throttled), never
+    treated as permanently loaded/silent. */
+ if(!force&&gzAudio.lastLoadAt&&Date.now()-gzAudio.lastLoadAt<20000)return;
+ gzAudio.lastLoadAt=Date.now();
  gzAudio.loading=true;
  /* v6.01 (Shoma 15:29): Godzilla-1.0 Godzilla Suite II
     (arranged by Naoki Sato; original Godzilla theme by
@@ -4846,7 +4871,7 @@ function gzLoadAudio(){
   },
   function(){
    return get("damplow-godzilla-beamclip.json","damplow.gzBeamClipB64")
-    .then(function(b64){gzAudio.beamClipB64=b64;});
+    .then(function(b64){gzSetRealB64("beamClipB64","beamClipBuf",b64);});
   },
   function(){
    return fetchTheme().then(function(blob){
@@ -4855,15 +4880,15 @@ function gzLoadAudio(){
   },
   function(){
    return get("damplow-godzilla-step.json","damplow.gzStepB64")
-    .then(function(b64){gzAudio.stepB64=b64;});
+    .then(function(b64){gzSetRealB64("stepB64","stepBuf",b64);});
   },
   function(){
    return get("damplow-godzilla-crash.json","damplow.gzCrashB64")
-    .then(function(b64){gzAudio.crashB64=b64;});
+    .then(function(b64){gzSetRealB64("crashB64","crashBuf",b64);});
   },
   function(){
    return get("damplow-godzilla-beam.json","damplow.gzBeamB64")
-    .then(function(b64){gzAudio.beamB64=b64;});
+    .then(function(b64){gzSetRealB64("beamB64","beamBuf",b64);});
   },
   /* v6.40 (Shoma 21:08-21:12): the dorsal rows popping
      had no zakuzaku/garigari scrape and the inhale was
@@ -4877,18 +4902,18 @@ function gzLoadAudio(){
      clank and CC0 breath remain as fallback. */
   function(){
    return get("damplow-godzilla-finstage.json","damplow.gzFinB64")
-    .then(function(b64){gzAudio.finB64=b64;});
+    .then(function(b64){gzSetRealB64("finB64","finBuf",b64);});
   },
   function(){
    return get("damplow-godzilla-inhale.json","damplow.gzInhaleB64")
-    .then(function(b64){gzAudio.inhaleB64=b64;});
+    .then(function(b64){gzSetRealB64("inhaleB64","inhaleBuf",b64);});
   },
   /* v6.42 (Shoma 21:27-21:29): the gachan and the beam
      itself, clipped from the same video, same private
      Drive relay home as the fin scrape and inhale. */
   function(){
    return get("damplow-godzilla-gachan.json","damplow.gzGachanB64")
-    .then(function(b64){gzAudio.gachanB64=b64;});
+    .then(function(b64){gzSetRealB64("gachanB64","gachanBuf",b64);});
   },
   /* v6.45 (Shoma 21:45-21:47): the explosion itself,
      clipped from the same video, same private Drive
@@ -4896,7 +4921,7 @@ function gzLoadAudio(){
      crash sample remains as fallback. */
   function(){
    return get("damplow-godzilla-explosion.json","damplow.gzExplosionB64")
-    .then(function(b64){gzAudio.explosionB64=b64;});
+    .then(function(b64){gzSetRealB64("explosionB64","explosionBuf",b64);});
   },
   /* v6.67 (Shoma 07:04): the emergency broadcast voice
      still never sounded through speechSynthesis on
@@ -4919,7 +4944,7 @@ function gzLoadAudio(){
      keys bumped to v3. */
   function(){
    return get("damplow-godzilla-eew.json","damplow.gzEewB64v4")
-    .then(function(b64){gzAudio.eewB64=b64;});
+    .then(function(b64){gzSetRealB64("eewB64","eewBuf",b64);});
   },
   /* v6.68 (Shoma 07:18): the broadcast voice is no
      longer AI speech. It is the real radio breaking
@@ -4931,7 +4956,7 @@ function gzLoadAudio(){
      voice cached on the phone cannot persist. */
   function(){
    return get("damplow-godzilla-broadcast.json","damplow.gzBroadcastB64v4")
-    .then(function(b64){gzAudio.broadcastB64=b64;});
+    .then(function(b64){gzSetRealB64("broadcastB64","broadcastBuf",b64);});
   },
   /* v6.69 (Shoma 07:54): while he swims in, the sea
      heaves, so a tsunami warning goes out -- the real
@@ -4940,7 +4965,7 @@ function gzLoadAudio(){
      ください"), private Drive relay only. */
   function(){
    return get("damplow-godzilla-tsunami.json","damplow.gzTsunamiB64v3")
-    .then(function(b64){gzAudio.tsunamiB64=b64;});
+    .then(function(b64){gzSetRealB64("tsunamiB64","tsunamiBuf",b64);});
   },
   /* v6.74 (Shoma 08:21-08:22): "is there no sound of
      Godzilla swimming?" + "sea sound too". Both real
@@ -4952,16 +4977,41 @@ function gzLoadAudio(){
      (derjuli, Freesound 535069), same relay home. */
   function(){
    return get("damplow-godzilla-swim.json","damplow.gzSwimB64v2")
-    .then(function(b64){gzAudio.swimB64=b64;});
+    .then(function(b64){gzSetRealB64("swimB64","swimBuf",b64);});
   },
   function(){
    return get("damplow-sea-waves.json","damplow.seaWavesB64")
-    .then(function(b64){gzAudio.seaB64=b64;});
+    .then(function(b64){gzSetRealB64("seaB64","seaBuf",b64);});
   }];
- seq.reduce(function(chain,fn){
-  return chain.then(function(){return fn().catch(function(){});});
- },Promise.resolve()).then(function(){
-  gzAudio.loaded=!!(gzAudio.roar&&gzAudio.theme);
+ /* v7.06 (Shoma 11:26-11:27: secret entered, sync
+    confirmed, still no sound; make every sound audible).
+    The old load was 15 relay fetches STRICTLY in sequence
+    on a cache-less device, with no timeout: one slow/hung
+    clip blocked every later sound, and once roar+theme
+    landed the rest were marked loaded and never retried.
+    Now: only missing clips, 3 at a time, each retried
+    once, relay calls time out (app-sync.js), and loaded
+    means EVERY clip is really here. */
+ var seqDone=[
+  function(){return !!gzAudio.roar;},
+  function(){return gzRealB64("beamClipB64","beamClipBuf");},
+  function(){return !!gzAudio.theme;},
+  function(){return gzRealB64("stepB64","stepBuf");},
+  function(){return gzRealB64("crashB64","crashBuf");},
+  function(){return gzRealB64("beamB64","beamBuf");},
+  function(){return gzRealB64("finB64","finBuf");},
+  function(){return gzRealB64("inhaleB64","inhaleBuf");},
+  function(){return gzRealB64("gachanB64","gachanBuf");},
+  function(){return gzRealB64("explosionB64","explosionBuf");},
+  function(){return gzRealB64("eewB64","eewBuf");},
+  function(){return gzRealB64("broadcastB64","broadcastBuf");},
+  function(){return gzRealB64("tsunamiB64","tsunamiBuf");},
+  function(){return gzRealB64("swimB64","swimBuf");},
+  function(){return gzRealB64("seaB64","seaBuf");}];
+ var jobs=[];
+ seq.forEach(function(fn,i){ if(!seqDone[i]())jobs.push(fn); });
+ function finishLoad(){
+  gzAudio.loaded=seqDone.every(function(d){return d();});
   gzAudio.loading=false;
   gzFallbackSe();
   gzDecodeBufs();
@@ -4980,8 +5030,38 @@ function gzLoadAudio(){
    gzThemeStart(!gz.roared&&gz.roarIn<0);
   else if(gz.mode==="approach"||gz.mode==="omen"||
           gz.landed===false)gzThemePrime();
- }).catch(function(){gzAudio.loading=false;});
+ }
+ if(!jobs.length){ finishLoad(); return; }
+ var jobIdx=0,active=0,finished=0;
+ function pump(){
+  while(active<3&&jobIdx<jobs.length){
+   (function(fn){
+    active++;
+    var attempt=0;
+    (function tryOnce(){
+     fn().then(done).catch(function(){
+      if(attempt<1){ attempt++; setTimeout(tryOnce,1000); }
+      else done();
+     });
+    })();
+    function done(){
+     active--; finished++; gzDecodeBufs();
+     if(finished>=jobs.length)finishLoad(); else pump();
+    }
+   })(jobs[jobIdx++]);
+  }
+ }
+ pump();
 }
+/* v7.06: called when the relay secret is verified after
+   boot (app-sync.js). Fetch every missing real clip now
+   and wake the shared context, whatever state the town
+   was left in. */
+window.gzRetryAudioAfterRelay=function(){
+ try{ gzEnsureCtx(); }catch(e){}
+ gzLoadAudio(true);
+ if(gz.themeOn&&gzAudio.theme)gzThemeStart();
+};
 function gzDecodeBufs(){
  if(!gzAudio.ctx||gzAudio.ctx.state!=="running"||gzAudio.decoding)return;
  var pr=[["eewB64","eewBuf"],["tsunamiB64","tsunamiBuf"],
@@ -5026,7 +5106,15 @@ function gzDecodeBufs(){
     gachanBuf:"damplow.gzGachanB64",
     inhaleBuf:"damplow.gzInhaleB64",
     finBuf:"damplow.gzFinB64",
-    explosionBuf:"damplow.gzExplosionB64"};
+    explosionBuf:"damplow.gzExplosionB64",
+    eewBuf:"damplow.gzEewB64v4",
+    tsunamiBuf:"damplow.gzTsunamiB64v3",
+    broadcastBuf:"damplow.gzBroadcastB64v4",
+    stepBuf:"damplow.gzStepB64",
+    crashBuf:"damplow.gzCrashB64",
+    beamBuf:"damplow.gzBeamB64",
+    swimBuf:"damplow.gzSwimB64v2",
+    seaBuf:"damplow.seaWavesB64"};
    if(keyMap[pr[1]])try{
     localStorage.removeItem(keyMap[pr[1]]);}catch(e){}
    gzAudio.decoding=false;gzDecodeBufs();});
@@ -5093,10 +5181,17 @@ function gzPlayBuf(buf,vol,rate,delay,opts){
   return x&&!x._gzDone;});
  if(gzAudio.sources.length>=8&&!opts.priority)return;
  if(!buf||!gzAudio.ctx||gzAudio.ctx.state!=="running"){
-  /* context not running: try to wake it for next time */
+  /* context not running: try to wake it for next time.
+     v7.06: a priority voice (alert/beam) is retried once
+     after the resume instead of being silently dropped
+     when a call/screen-share interrupted the context. */
   if(gzAudio.ctx&&gzAudio.ctx.state!=="closed"){
    try{var _rp2=gzAudio.ctx.resume();
     if(_rp2&&_rp2.catch)_rp2.catch(function(){});}catch(e){}
+  }
+  if(buf&&opts.priority&&!opts._retried){
+   opts._retried=true;
+   setTimeout(function(){ gzPlayBuf(buf,vol,rate,0,opts); },350);
   }
   return;
  }

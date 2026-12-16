@@ -214,7 +214,23 @@ async function relayCall(op, name, content){
     if(!(op==='ping' || ((op==='get' || op==='stat') && asset)))
       throw new Error('この端末では素材取得だけが使えます');
   }
-  const res=await fetch(c.url, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ secret:c.secret, op:op, name:name, content:content }) });
+  /* v7.06 (Shoma 2026-12-16 11:26-11:27: the friend DID enter
+     the secret and sync was confirmed, yet no app sound;
+     make every sound audible). Sync being OK only proves a
+     small diary file round-trips. The sound material is
+     many multi-MB relay fetches on a device with no cache,
+     and this fetch had NO timeout: one hung Apps Script
+     request stalled the whole sequential sound load
+     forever (loading flag stuck, no retry ever). Bound
+     every relay call so a hang becomes a retryable error. */
+  let ctrl=null, timer=null;
+  try{ ctrl=new AbortController();
+    timer=setTimeout(()=>{ try{ctrl.abort();}catch(e){} }, 30000);
+  }catch(e){}
+  let res;
+  try{
+    res=await fetch(c.url, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ secret:c.secret, op:op, name:name, content:content }), signal: ctrl ? ctrl.signal : undefined });
+  } finally { if(timer) clearTimeout(timer); }
   if(!res.ok) throw new Error('中継 HTTP '+res.status);
   const j=JSON.parse(await res.text());
   if(!j || !j.ok) throw new Error('中継エラー：'+((j && j.error) || 'unknown'));
@@ -270,6 +286,13 @@ function relaySaveAndTest(){
     const st2=$('relaystat');
     if(st2) st2.textContent='接続OK — この端末では Google ログインなしで同期します。';
     renderSyncStatus();
+    /* v7.06: the secret may have been entered AFTER boot had
+       already tried (and failed / fallen back) to load the
+       music and town sounds. Nothing used to retry them, so
+       a synced friend device stayed silent until restart.
+       Retry every sound now that the relay is verified. */
+    try{ if(window.HVBGM && HVBGM.retryAfterRelay) HVBGM.retryAfterRelay(); }catch(e){}
+    try{ if(window.gzRetryAudioAfterRelay) gzRetryAudioAfterRelay(); }catch(e){}
     syncNow('relay');
   }).catch(e=>{
     damplowApplyPersonalVisibility();
