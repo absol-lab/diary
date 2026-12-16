@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.01">
+<meta name="app-version" content="7.02">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -408,7 +408,7 @@ try{
 
   <!-- ======= STARTUP / LOADING (v5.35) ======= -->
   <div id="splash" class="wait boot home" role="status" aria-label="Damplow">
-    <div class="boot-version" id="bootVersion">v7.01</div>
+    <div class="boot-version" id="bootVersion">v7.02</div>
     <div class="boot-window">
       <div class="boot-titlebar"><span class="boot-appicon" aria-hidden="true"></span><span class="boot-title" id="bootTitle">Damplow</span><span class="boot-winbtns" aria-hidden="true"><span>_</span><span>□</span></span></div>
       <div class="boot-body">
@@ -420,7 +420,7 @@ try{
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=701"></script>
+  <script src="app-bgm-tracks.js?v=702"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -446,15 +446,43 @@ try{
       essentialError=false, loading=false, generation=0, stageIndex=0, pendingView='home',
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false, worldWaived=false, worldWaitTimer=null;
+    /* v7.02 (Shoma 2026-12-16 11:05-11:06: friend says it is
+       brutally heavy; make it as light for others as for me.
+       Is it the data?). Yes -- it is the data, and the cache
+       gap. Shoma's phone has everything cached; a first visit
+       has nothing, yet boot fetched in parallel: essentials
+       (~0.6MB gzip), the 5.1MB world bundle (1.45MB gzip),
+       its ~16MB of base64 model payloads (8.4MB gzip), the
+       BGM track, and the loading clip PLUS prefetch of the
+       other four clips. First visit now: essentials first,
+       enter as soon as they land (no world wait), world and
+       payloads keep loading behind the home screen, and the
+       clip/BGM fetches wait until after entry + idle. Cached
+       devices keep the exact old behaviour. */
+    var firstVisit=false, firstVisitWarm=[];
+    try{ firstVisit=localStorage.getItem('damplow.bootSeen.v1')!=='1'
+      && !localStorage.getItem('diaryStandalone.relay')
+      && !localStorage.getItem('damplow.bgmTrack'); }catch(e){}
+    function scheduleFirstVisitWarm(){
+      if(!firstVisit) return;
+      try{ localStorage.setItem('damplow.bootSeen.v1','1'); }catch(e){}
+      setTimeout(function(){
+        var jobs=firstVisitWarm; firstVisitWarm=[];
+        jobs.forEach(function(fn){ try{ fn(); }catch(e){} });
+        /* cache only the chosen clip for next time; the other
+           four are never prefetched on a first visit */
+        if(bootClip) bootClipLoad(bootClip).catch(function(){});
+      },10000);
+    }
     var STAGES=[
-      {css:'app.css?v=701',w:195},{css:'ui.css?v=701',w:192},
-      {js:'app-core.js?v=701',w:33},{js:'app-diary.js?v=701',w:51},
-      {js:'app-settings.js?v=701',w:72},{js:'app-sync.js?v=701',w:17},
-      {js:'app-memo.js?v=701',w:37},{js:'app-update.js?v=701',w:4},
-      {js:'app-todo.js?v=701',w:99},{js:'app-home.js?v=701',w:8},
-      {js:'app-money.js?v=701',w:19},{js:'app-init.js?v=701',w:2},
-      {js:'app-bgm.js?v=701',w:57},
-      {js:'app-sc2000.js?v=701',w:30}
+      {css:'app.css?v=702',w:195},{css:'ui.css?v=702',w:192},
+      {js:'app-core.js?v=702',w:33},{js:'app-diary.js?v=702',w:51},
+      {js:'app-settings.js?v=702',w:72},{js:'app-sync.js?v=702',w:17},
+      {js:'app-memo.js?v=702',w:37},{js:'app-update.js?v=702',w:4},
+      {js:'app-todo.js?v=702',w:99},{js:'app-home.js?v=702',w:8},
+      {js:'app-money.js?v=702',w:19},{js:'app-init.js?v=702',w:2},
+      {js:'app-bgm.js?v=702',w:57},
+      {js:'app-sc2000.js?v=702',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     /* v7.01 (Shoma 2026-12-16 11:02: settings from the
@@ -646,7 +674,7 @@ try{
       else v.classList.add('on');
     }
     function bootClipPrefetchRest(){
-      if(bootPrefetching) return;
+      if(firstVisit||bootPrefetching) return; /* v7.02: no 4-clip prefetch on first visit */
       bootPrefetching=true;
       var rest=BOOT_CLIPS.filter(function(c){ return c!==bootClip; });
       (function next(i){
@@ -659,6 +687,7 @@ try{
       })(0);
     }
     function bootClipLoad(name){
+      if(firstVisit&&!entered) return Promise.reject(new Error('first-visit-deferred'));
       if(bootClipPromise&&bootClipLoading===name) return bootClipPromise;
       bootClipLoading=name;
       bootClipPromise=(function(){
@@ -1041,6 +1070,7 @@ try{
         setTimeout(function(){ try{ sp.remove(); }catch(e){} },560); }
       if(window.HVWorld&&HVWorld.setActive) HVWorld.setActive(true);
       if(window.__damplowWarmLazy) __damplowWarmLazy();
+      scheduleFirstVisitWarm();
     }
     function maybe(){
       /* v5.87: entry requires essentials + update check +
@@ -1065,7 +1095,7 @@ try{
       if(scripts&&update&&!world&&!worldWaived&&loading&&!worldWaitTimer){
         worldWaitTimer=setTimeout(function(){
           worldWaitTimer=null; worldWaived=true; maybe();
-        },6000);
+        },firstVisit?0:6000); /* v7.02: first visit enters on essentials alone */
       }
       if(done||entered||!scripts||!update||!(world||worldWaived)||essentialError||!loading) return;
       if(pctShown<100){ set(100); /* count up to 100 first */
@@ -1334,7 +1364,12 @@ try{
         ensureGraph:ensureBootMusicGraph,promise:null
       };
       window.__damplowBootMusic=bootMusic;
-      bootMusic.promise=bootLoadTrackBlob(track).then(function(blob){
+      var bootTrackLoad=firstVisit
+        ? new Promise(function(resolve){
+            firstVisitWarm.push(function(){ resolve(bootLoadTrackBlob(track)); });
+          })
+        : bootLoadTrackBlob(track);
+      bootMusic.promise=bootTrackLoad.then(function(blob){
         var bm=bootMusic;
         if(!bm||bm.invalid||bm.adopted) return false;
         bm.url=URL.createObjectURL(blob);
@@ -1496,9 +1531,18 @@ try{
         if(kicked) return; kicked=true;
         if(gen!==generation||!loading||entered) return;
         startUpdateFetch();
-        startWorldLoad();
         watchdog(0);
-        ensureEssential().catch(function(){ if(loading) fail(); });
+        if(firstVisit){
+          /* v7.02: essentials alone first (they are the light
+             part); the world bundle starts only after they
+             land, so nothing competes with entry */
+          ensureEssential().then(function(){
+            if(loading||entered) startWorldLoad();
+          }).catch(function(){ if(loading) fail(); });
+        }else{
+          startWorldLoad();
+          ensureEssential().catch(function(){ if(loading) fail(); });
+        }
         maybe();
       }
       requestAnimationFrame(function(){ requestAnimationFrame(kick); });
@@ -1510,7 +1554,7 @@ try{
         setTimeout(function(){
           if(gen!==generation||!loading||entered) return;
           if(!scripts) ensureEssential().catch(function(){ if(loading) fail(); });
-          if(!window.HVWorld&&!worldStarted) startWorldLoad();
+          if(!window.HVWorld&&!worldStarted&&(!firstVisit||scripts)) startWorldLoad();
           if(scripts&&(world||worldWaived)&&!update){ update=true; }
           maybe();
           if(n<12) watchdog(n+1);
