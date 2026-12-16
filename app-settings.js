@@ -202,14 +202,18 @@ function bgmPanelHTML(){
    Shoma and his friend, so the name field became two
    tappable tabs (しょまん / たくみ). The choice is
    remembered per device; nothing is pre-selected on a
-   fresh device so entries are never misattributed. */
+   fresh device so entries are never misattributed.
+   v7.10 (Shoma 2026-12-16 12:08): friend tab renamed
+   たくみ -> とびた; a stored たくみ choice migrates. */
 const FEEDBACK_FILE='damplow-feedback.json';
 const FEEDBACK_OUTBOX='diaryStandalone.feedbackOutbox';
 const FEEDBACK_POSTER='diaryStandalone.feedbackPoster';
-const FEEDBACK_POSTERS=['しょまん','たくみ'];
+const FEEDBACK_POSTERS=['しょまん','とびた'];
 let feedbackSending=false;
 function feedbackPoster(){
-  try{ const v=localStorage.getItem(FEEDBACK_POSTER)||''; return FEEDBACK_POSTERS.indexOf(v)>=0?v:''; }catch(e){ return ''; }
+  try{ let v=localStorage.getItem(FEEDBACK_POSTER)||'';
+    if(v==='たくみ'){ v='とびた'; try{ localStorage.setItem(FEEDBACK_POSTER,v); }catch(e){} }
+    return FEEDBACK_POSTERS.indexOf(v)>=0?v:''; }catch(e){ return ''; }
 }
 function feedbackSetPoster(name){
   if(FEEDBACK_POSTERS.indexOf(name)<0) return;
