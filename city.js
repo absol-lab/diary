@@ -716,6 +716,158 @@ heliBtn.addEventListener("click",function(){
   ?"飛んでるヘリを押して":"いま飛んでるヘリがいない";
  updateStatus();});
 toolsEl.appendChild(heliBtn);
+/* v7.21 (Shoma 17:58-18:00): from the helicopter's own
+   seat the searchlight aims where he is looking, the
+   machine can be flown with the stick / WASD, and two
+   weapons fire straight ahead -- a machine gun while
+   held, and a missile on a cooldown -- so he can
+   attack Godzilla himself. Buttons only exist in
+   heli view; leaving the view clears every held state
+   (no leftover firing). */
+var heliWeapon={mgHeld:false,mgCd:0,mslCd:0,side:1,
+ manual:false,levX:0,levY:0,levAlt:0};
+function heliViewOn(){
+ return !!(streetMode&&streetCam.heli&&
+  typeof gzHeli!=="undefined"&&gzHeli.t>=0&&
+  gzHeli.state==="fly");
+}
+function syncHeliWeapons(){
+ var on=!!(streetMode&&streetCam.heli);
+ [heliMgBtn,heliMslBtn,heliModeBtn].forEach(
+  function(b){b.style.display=on?"block":"none";});
+ var lev=on&&heliWeapon.manual;
+ heliLevL.style.display=lev?"block":"none";
+ heliLevR.style.display=lev?"block":"none";
+ heliModeBtn.innerHTML=heliWeapon.manual
+  ?"自動操縦へ":"手動操縦へ";
+ heliModeBtn.style.background=heliWeapon.manual
+  ?"rgba(120,34,26,0.9)":"rgba(18,22,28,0.82)";
+ if(!on){
+  heliWeapon.mgHeld=false;heliWeapon.manual=false;
+  heliWeapon.levX=0;heliWeapon.levY=0;
+  heliWeapon.levAlt=0;heliLevReset();
+ }
+}
+function heliHoldBtn(label,css,onDown,onUp){
+ var b=document.createElement("button");
+ b.type="button";b.innerHTML=label;
+ b.style.cssText="position:absolute;z-index:6;"+
+  "background:rgba(18,22,28,0.82);color:#f2f4f6;"+
+  "border:2px solid rgba(200,210,220,0.75);"+
+  "border-radius:8px;font-weight:700;"+
+  "touch-action:none;user-select:none;"+
+  "-webkit-user-select:none;-webkit-touch-callout:none;"+
+  "display:none;"+css;
+ b.addEventListener("pointerdown",function(e){
+  e.preventDefault();e.stopPropagation();
+  try{b.setPointerCapture(e.pointerId);}catch(err){}
+  b.style.background="rgba(120,34,26,0.9)";onDown();});
+ function release(e){
+  if(e){e.preventDefault();e.stopPropagation();}
+  b.style.background="rgba(18,22,28,0.82)";onUp();}
+ b.addEventListener("pointerup",release);
+ b.addEventListener("pointercancel",release);
+ b.addEventListener("contextmenu",function(e){
+  e.preventDefault();});
+ stage.appendChild(b);return b;
+}
+var heliMgBtn=heliHoldBtn("機関銃",
+ "right:10px;bottom:282px;width:70px;height:56px;"+
+ "font-size:15px",
+ function(){heliWeapon.mgHeld=true;},
+ function(){heliWeapon.mgHeld=false;});
+var heliMslBtn=heliHoldBtn("ミサイル",
+ "right:10px;bottom:218px;width:70px;height:56px;"+
+ "font-size:14px",
+ function(){if(typeof gzHeliFireMissile==="function")
+  gzHeliFireMissile();},
+ function(){});
+/* v7.21 (Shoma 18:01): auto pilot as before, or flip
+   to manual and two levers appear -- left lever moves
+   fore/aft/left/right, right lever climbs and sinks. */
+var heliModeBtn=document.createElement("button");
+heliModeBtn.type="button";heliModeBtn.innerHTML="手動操縦へ";
+heliModeBtn.style.cssText="position:absolute;left:10px;"+
+ "top:10px;z-index:6;width:92px;height:42px;"+
+ "background:rgba(18,22,28,0.82);color:#f2f4f6;"+
+ "border:2px solid rgba(200,210,220,0.75);"+
+ "border-radius:8px;font-weight:700;font-size:14px;"+
+ "touch-action:none;user-select:none;"+
+ "-webkit-user-select:none;-webkit-touch-callout:none;"+
+ "display:none";
+heliModeBtn.addEventListener("click",function(e){
+ e.preventDefault();e.stopPropagation();
+ heliWeapon.manual=!heliWeapon.manual;
+ if(!heliWeapon.manual){
+  heliWeapon.levX=0;heliWeapon.levY=0;
+  heliWeapon.levAlt=0;heliLevReset();
+ }
+ syncHeliWeapons();
+ msg=heliWeapon.manual
+  ?"手動操縦。左レバーで移動、右レバーで上昇・下降"
+  :"自動操縦に戻った";
+ updateStatus();});
+stage.appendChild(heliModeBtn);
+function heliLever(css,vertical){
+ var base=document.createElement("div");
+ base.style.cssText="position:absolute;z-index:6;"+
+  "background:rgba(18,22,28,0.55);"+
+  "border:2px solid rgba(220,228,236,0.65);"+
+  "touch-action:none;user-select:none;"+
+  "-webkit-user-select:none;-webkit-touch-callout:none;"+
+  "display:none;"+css;
+ var knob=document.createElement("div");
+ knob.style.cssText="position:absolute;left:50%;top:50%;"+
+  "width:44px;height:44px;margin:-22px 0 0 -22px;"+
+  "border-radius:50%;background:rgba(232,236,240,0.92);"+
+  "border:2px solid rgba(20,24,30,0.8);"+
+  "pointer-events:none";
+ base.appendChild(knob);stage.appendChild(base);
+ var drag=null;
+ function setFromEvent(e){
+  var r=base.getBoundingClientRect();
+  var cx=r.left+r.width/2,cy=r.top+r.height/2;
+  var rx=vertical?0:(r.width/2-24);
+  var ry=r.height/2-24;
+  var dx=rx?Math.max(-1,Math.min(1,(e.clientX-cx)/rx)):0;
+  var dy=Math.max(-1,Math.min(1,(e.clientY-cy)/ry));
+  if(vertical){heliWeapon.levAlt=-dy;}
+  else{heliWeapon.levX=dx;heliWeapon.levY=dy;}
+  knob.style.transform="translate("+(dx*rx)+"px,"+
+   (dy*ry)+"px)";
+ }
+ function end(e){
+  if(drag==null)return;drag=null;
+  if(e){e.preventDefault();e.stopPropagation();}
+  if(vertical)heliWeapon.levAlt=0;
+  else{heliWeapon.levX=0;heliWeapon.levY=0;}
+  knob.style.transform="";
+ }
+ base.addEventListener("pointerdown",function(e){
+  e.preventDefault();e.stopPropagation();
+  drag=e.pointerId;
+  try{base.setPointerCapture(e.pointerId);}catch(err){}
+  setFromEvent(e);});
+ base.addEventListener("pointermove",function(e){
+  if(drag!==e.pointerId)return;
+  e.preventDefault();e.stopPropagation();
+  setFromEvent(e);});
+ base.addEventListener("pointerup",end);
+ base.addEventListener("pointercancel",end);
+ base.addEventListener("contextmenu",function(e){
+  e.preventDefault();});
+ base._knob=knob;return base;
+}
+var heliLevL=heliLever(
+ "left:14px;bottom:52px;width:124px;height:124px;"+
+ "border-radius:50%",false);
+var heliLevR=heliLever(
+ "right:14px;bottom:52px;width:62px;height:158px;"+
+ "border-radius:31px",true);
+function heliLevReset(){
+ if(heliLevL._knob)heliLevL._knob.style.transform="";
+ if(heliLevR._knob)heliLevR._knob.style.transform="";
+}
 /* v7.15 (Shoma 14:48): anomaly button. It just sits
    there normally; when something abnormal happens
    (ship attacked, deep-sea fish surfacing, and
@@ -888,6 +1040,8 @@ function syncTools(){
   (streetMode&&streetCam.heli)||heliArm);
  streetBtn.setAttribute("aria-pressed",
   streetMode?"true":"false");
+ if(typeof syncHeliWeapons==="function")
+  syncHeliWeapons();
 }
 function rciBar(v,color){
  var h=4+Math.max(0,v)/100*13;
@@ -6930,8 +7084,19 @@ function gzHeadPose(){
  var it=gz.idleT||0,alive=1-(gz.fall||0);
  var idleBreath=(0.5+0.5*Math.sin(it*0.85+Math.sin(it*0.13)*1.7))*alive;
  if(alive>0){
-  var lookAmp=gz.act==="beam"?0.25:1;
+  var lookAmp=gz.act==="beam"?0.25
+   :((gz.heliStage||0)===1?0:1);
   yaw+=(0.034*Math.sin(it*0.21)+0.024*Math.sin(it*0.083+2.1))*lookAmp*alive;
+  if((gz.heliStage||0)===1&&
+     typeof gzHeli!=="undefined"&&gzHeli.t>=0){
+   /* the glare: head turned onto the machine and
+      held there while the body comes round */
+   var _gdx=gzHeli.x-gz.x,_gdy=gzHeli.y-gz.y;
+   var _rel=Math.atan2(
+    gz.hx*_gdy-gz.hy*_gdx,gz.hx*_gdx+gz.hy*_gdy);
+   var _gk=Math.min(1,(gz.heliNoticeT||0)/0.8);
+   yaw+=Math.max(-0.5,Math.min(0.5,_rel))*_gk*alive;
+  }
   angle+=0.012*Math.sin(it*0.37+1.0)*alive;
   swayX+=0.005*Math.sin(it*0.43+2.0)*alive;
   swayY+=0.007*Math.sin(it*0.29+0.5)*alive;
@@ -7041,7 +7206,11 @@ function gzJawDrop(){
    sequence from phase 0, never a shortcut to the shaft. */
 function gzStartBeam(){
  var foe=kaijuFoe(gz);
- if(foe){gz.beamTx=foe.x;gz.beamTy=foe.y;gz.beamAim=0;}
+ if((gz.heliStage||0)>=3&&typeof gzHeli!=="undefined"&&
+    gzHeli.t>=0&&gzHeli.state==="fly"){
+  gz.beamTx=gzHeli.x;gz.beamTy=gzHeli.y;gz.beamAim=0;
+ }
+ else if(foe){gz.beamTx=foe.x;gz.beamTy=foe.y;gz.beamAim=0;}
  else{var t=gzPickBeamTarget();gz.beamTx=t[0];gz.beamTy=t[1];}
  if(gz.beamVoice){
   try{gz.beamVoice.src.stop();}catch(e){}
@@ -7102,6 +7271,54 @@ function gzActUpdate(dt){
   gz.beamTx=foe.x;gz.beamTy=foe.y;
   gz.beamAim=(gz.beamAim||0)*Math.max(0,1-dt*1.6);
  }
+ /* v7.21: recognition, then counterattack. He turns
+    and glares (stage 1), roars at the machine
+    (stage 2), and only then answers with tail, claw,
+    bite, roar or the beam aimed at it (stage 3).
+    The beam target tracks it through the charge and
+    freezes at firing, so moving during the charge
+    is how you live. */
+ var heliFoe=(gz.heliStage||0)>=1&&
+  typeof gzHeli!=="undefined"&&gzHeli.t>=0&&
+  gzHeli.state==="fly"&&gz.landed!==false;
+ if(heliFoe){
+  kaijuTurn(gz,gzHeli.x-gz.x,gzHeli.y-gz.y,dt,
+   gz.heliStage===1?0.55:0.9);
+  if(gz.heliStage>=3){
+   gz.heliAggro=(gz.heliAggro||0)-dt;
+   if(gz.heliAggro<=0)gz.heliStage=0;
+   if(gz.act!=="beam"||
+      gz.actPhase<GZ_BEAM.fire){
+    gz.beamTx=gzHeli.x;gz.beamTy=gzHeli.y;
+    gz.beamAim=(gz.beamAim||0)*Math.max(0,1-dt*1.6);
+   }
+  }
+  if(gz.heliStage===1){
+   gz.heliNoticeT=(gz.heliNoticeT||0)+dt;
+   if(gz.act==="none")
+    gz.actT=Math.max(gz.actT||0,0.25);
+   if(gz.heliNoticeT>1.7&&gz.act==="none"){
+    gz.heliStage=2;
+    gz.act="roar";gz.actPhase=0;gz.actDur=3.1;
+    gz.atkHitDone=false;gz.roarT=0;
+    if(gzAudio.roar){
+     try{gzAudio.roar.currentTime=0;}catch(e){}
+     gzSetVol(gzAudio.roar,gzAudio.roarGain,1.0);
+     var _rp=gzAudio.roar.play();
+     if(_rp&&_rp.catch)_rp.catch(function(){});
+    }
+    msg="ゴジラがヘリコプターに向かって咆哮した";
+    updateStatus();
+   }
+  }else if(gz.heliStage===2&&gz.act!=="roar"){
+   gz.heliStage=3;gz.heliAggro=30;
+   gz.actT=Math.min(gz.actT||0,0.6);
+  }
+ }else if((gz.heliStage||0)>0&&
+    (typeof gzHeli==="undefined"||gzHeli.t<0||
+     gzHeli.state!=="fly")){
+  gz.heliStage=0;gz.heliAggro=0;
+ }
  if(gz.beamQueued)gzStartBeam();
  /* v6.66 (Shoma 06:35): no attacks until he has
     landed -- fins, swimming and wading the shallows
@@ -7116,8 +7333,9 @@ function gzActUpdate(dt){
   gz.actT-=dt;
   var fdist=foe?Math.hypot(foe.x-gz.x,foe.y-gz.y):1e9;
   gz.beamCd=Math.max(0,(gz.beamCd||0)-dt);
+  if(heliFoe&&gz.heliStage>=3)gz.actT-=dt*1.6;
   if(gz.actT<=0&&gz.x>4&&gz.x<W-4&&gz.y>4&&gz.y<H-4&&
-     (!foe||fdist<16)){
+     (!foe||fdist<16||heliFoe)){
    /* v6.43 (Shoma 21:33): all of his attacks. Close
       work -- bite, claw, tail, ram, stomp, roar --
       carries the fight; the beam is the trump card
@@ -7140,7 +7358,18 @@ function gzActUpdate(dt){
       queues/starts through gzTestBeam directly. */
    var beamReady=gz.beamCd<=0&&gz.landed!==false&&
     (gz.landT==null||gz.landT>=45);
-   if(foe&&fdist>=9)
+   if(heliFoe&&gz.heliStage>=3){
+    var _hd2=Math.hypot(gzHeli.x-gz.x,gzHeli.y-gz.y);
+    var _rear2=-((gzHeli.x-gz.x)*gz.hx+
+     (gzHeli.y-gz.y)*gz.hy)/Math.max(1,_hd2);
+    if(_hd2<6.5)
+     nextAct=_rear2>0.1?"tail"
+      :((gz.actCount=(gz.actCount||0)+1)%2?"claw":"bite");
+    else if(_hd2<13&&(gz.beamCd||0)>0)
+     nextAct="roar";
+    else nextAct=(gz.beamCd||0)<=0?"beam":"roar";
+   }
+   else if(foe&&fdist>=9)
     nextAct=beamReady?"beam":"roar";
    else if(!foe&&beamReady&&(gz.actCount||0)%9===4)
     nextAct="beam";
@@ -9007,6 +9236,11 @@ function gzUpdate(dt){
  if(typeof gzWada!=="undefined"&&gzWada.active&&
     gzWada.phase!=="plan")
   target=gzWadaTarget();
+ else if(!foe&&(gz.heliStage||0)>=3&&
+    gz.landed!==false&&gz.mode==="walk"&&
+    typeof gzHeli!=="undefined"&&gzHeli.t>=0&&
+    gzHeli.state==="fly")
+  target=[gzHeli.x,gzHeli.y];
  var dx=target[0]-gz.x,dy=target[1]-gz.y,d=Math.hypot(dx,dy);
  if(!foe&&d<0.2&&gz.shipBiteT==null&&
     !(typeof gzWada!=="undefined"&&gzWada.active)){
@@ -9033,6 +9267,8 @@ function gzUpdate(dt){
     steps. Phase is tied to speed, so foot plants, roll
     and the seismic step all slow together. */
  var speed=gz.act!=="none"?0:((gz.mode==="approach"||gz.mode==="leave")?0.52:(foe?0.52:0.40)); /* v6.41: double size, same step interval */
+ if((gz.heliStage||0)===1)speed=0; /* planted, glaring */
+ else if((gz.heliStage||0)>=3&&d<5.5)speed=0;
  /* v6.65 appearance sequence (Shoma 06:14): fins
     surface far offshore and hold; the helicopter
     comes and lights them; a pause; only then does
@@ -9296,8 +9532,10 @@ var gzHeli={wait:0,t:-1,x:0,y:0,alt:0,ang:0,beam:0,depart:0,
    control, spins down trailing smoke and fire, and
    explodes where it lands -- splash and ripples if
    that is Tokyo Bay, a fireball and scorch on land.
-   Rarely, after a long station in bad weather, it
-   simply fails. A replacement is dispatched after
+   v7.21 (Shoma 18:00): nothing else brings it down.
+   The old rare random failure is gone -- it falls
+   only when something physically hits it.
+   A replacement is dispatched after
    a longer lag. Sounds are the real crash/explosion
    samples already in the app, never synthesised. */
 function gzHeliBoom(x,y,alt,big){
@@ -9344,6 +9582,26 @@ function gzHeliDamage(amount,cause,explodeNow){
     swatted, does not fail, and no blast reaches it */
  if(typeof gz!=="undefined"&&gz.landed===false)return;
  gzHeli.hp-=amount;
+ /* v7.21 (Shoma 18:00): a hit must read as a hit --
+    fire, smoke, a shake through the airframe and the
+    cause named, never a silent fall out of the sky */
+ if(amount>=6){
+  gzFire.push({kind:"flame",x:gzHeli.x,y:gzHeli.y,
+   z:elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt,vx:0,vy:0,
+   vz:16,r:0.34,life:0,max:1.3});
+  gz.shake=Math.min(2.4,(gz.shake||0)+
+   Math.min(0.9,amount*0.012)*gzScreenVol(gzHeli.x,gzHeli.y));
+  var _nowMs=performance.now();
+  if(!gzHeli.hitMsgAt||_nowMs-gzHeli.hitMsgAt>2600){
+   gzHeli.hitMsgAt=_nowMs;
+   msg="ヘリが被弾した（"+({beam:"放射熱線",
+    "beam-edge":"放射熱線の余波",blast:"爆発",
+    "blast-edge":"爆風",roar:"咆哮の衝撃",
+    tail:"尻尾",claw:"爪",bite:"噛みつき",
+    ram:"体当たり"}[cause]||cause)+"）";
+   updateStatus();
+  }
+ }
  if(gzHeli.hp<=0)gzHeliLose(cause,!!explodeNow);
  else if(amount>=18){
   gzHeli.spinV=(rnd()<0.5?-1:1)*1.6;
@@ -9655,15 +9913,20 @@ function gzHeliUpdate(dt){
      often, but by chance. The risk grows the closer
      and the longer it lingers inside tail reach on
      his rear quarter. */
-  if(gz.mode==="walk"||gz.mode==="approach"){
+  if(gz.mode==="walk"&&gz.landed!==false&&
+     gz.act==="none"){
    var rear=-(hx*gz.hx+hy*gz.hy)/Math.max(1,dist);
    if(dist<7.6&&rear>-0.25){
-    var swatP=0.006+0.028*Math.max(0,(7.6-dist)/7.6);
+    /* v7.21: no invisible random swat. Lingering in
+       tail reach makes him actually swing the tail;
+       the hit itself is judged in the act hazard
+       below, so the machine is struck by a tail the
+       viewer saw move, or not at all. */
+    var swatP=0.05+0.30*Math.max(0,(7.6-dist)/7.6);
     if(rnd()<swatP*dt){
-     gz.tailSweep=1.9;
-     gzHeliDamage(999,"tail-swat",false);
-     msg="近づきすぎたヘリコプターが尻尾で叩き落とされた";
-     updateStatus();
+     gz.act="tail";gz.actPhase=0;gz.actDur=1.5;
+     gz.atkHitDone=false;gz.tailHitDone=false;
+     gz.actT=Math.max(gz.actT||0,2.5);
     }
    }
   }
@@ -9681,10 +9944,10 @@ function gzHeliUpdate(dt){
       gz.actPhase>0.7&&gz.actPhase<1.2&&dist<6.2)
     gzHeliDamage(66,gz.act,false);
   }
-  if(gzHeli.t>50&&gzHeli.depart===0){
-   var failP=0.0016+env.rain*0.004+env.cloud*0.0012;
-   if(rnd()<failP*dt)gzHeliDamage(999,"failure",false);
-  }
+  /* v7.21 (Shoma 18:00): the random in-flight failure
+     that dropped it with no warning and no hit is
+     removed. Beam, blast, roar, tail and close
+     attacks above are the only ways down. */
  })();
  if(gzHeli.state!=="fly")return;
  var vd2=viewerDir();
@@ -9707,16 +9970,53 @@ function gzHeliUpdate(dt){
     slowed toward a real helicopter's pace */
  var spd=gzHeli.depart>0?4.2
   :Math.min(investigating?3.4:2.8,0.45+d*0.30);
- if(d>0.01){var st=Math.min(d,spd*dt);
-  gzHeli.x+=dx/d*st;gzHeli.y+=dy/d*st;
-  gzHeli.ang=Math.atan2(dy,dx);}
- var tAlt=gzHeli.depart>0?230
-  :(investigating?235:345)+Math.sin(gzHeli.t*0.9)*7;
- gzHeli.alt+=(tAlt-gzHeli.alt)*Math.min(1,dt*0.8);
+ /* v7.21 (Shoma 18:00-18:01): auto pilot holds
+    station as before; flip to manual and the left
+    lever moves it relative to where he is looking
+    (WASD too), the right lever climbs and sinks. */
+ var _hv=heliViewOn()&&heliWeapon.manual;
+ var _fwd=0,_str=0;
+ if(_hv){
+  _fwd=-heliWeapon.levY+(streetCam.keys.w?1:0)
+   -(streetCam.keys.s?1:0);
+  _str=heliWeapon.levX+(streetCam.keys.d?1:0)
+   -(streetCam.keys.a?1:0);
+  var _mag=Math.hypot(_fwd,_str);
+  if(_mag>1){_fwd/=_mag;_str/=_mag;}
+ }
+ if(_hv){
+  var _yaw=streetCam.yaw!=null?streetCam.yaw
+   :Math.atan2(gz.y-gzHeli.y,gz.x-gzHeli.x);
+  var _tvx=(Math.cos(_yaw)*_fwd-Math.sin(_yaw)*_str)*3.6;
+  var _tvy=(Math.sin(_yaw)*_fwd+Math.cos(_yaw)*_str)*3.6;
+  var _acc=Math.min(1,dt*2.2);
+  gzHeli.pvx=(gzHeli.pvx||0)+(_tvx-(gzHeli.pvx||0))*_acc;
+  gzHeli.pvy=(gzHeli.pvy||0)+(_tvy-(gzHeli.pvy||0))*_acc;
+  gzHeli.x=Math.max(1,Math.min(W-1,
+   gzHeli.x+gzHeli.pvx*dt));
+  gzHeli.y=Math.max(-14,Math.min(H-1,
+   gzHeli.y+gzHeli.pvy*dt));
+  gzHeli.ang=_yaw;
+  if(heliWeapon.levAlt)
+   gzHeli.alt=Math.max(50,Math.min(540,
+    gzHeli.alt+heliWeapon.levAlt*110*dt));
+  d=0; /* the lamp rake below keys off auto movement */
+ }else{
+  gzHeli.pvx=0;gzHeli.pvy=0;
+  if(d>0.01){var st=Math.min(d,spd*dt);
+   gzHeli.x+=dx/d*st;gzHeli.y+=dy/d*st;
+   gzHeli.ang=Math.atan2(dy,dx);}
+  var tAlt=gzHeli.depart>0?230
+   :(investigating?235:345)+Math.sin(gzHeli.t*0.9)*7;
+  gzHeli.alt+=(tAlt-gzHeli.alt)*Math.min(1,dt*0.8);
+ }
  /* the lamp comes on as it closes in, not from afar */
  var _hd=Math.hypot(gzHeli.x-gz.x,gzHeli.y-gz.y);
  var near=1-Math.min(1,Math.max(0,(_hd-9)/10));
- gzHeli.beam+=(((gzHeli.depart>0)?0:near*near)-
+ /* v7.21 (Shoma 17:58): riding in it, the lamp is on
+    and it lights where he is looking (aim below) */
+ gzHeli.beam+=(((heliViewOn())?1
+   :(gzHeli.depart>0)?0:near*near)-
   gzHeli.beam)*Math.min(1,dt*1.6);
  /* v6.62 (Shoma 23:51): the searchlight does not stay
     glued to Godzilla. The operator tracks him most of
@@ -9748,10 +10048,34 @@ function gzHeliUpdate(dt){
   var desY=chestY+(groundY-chestY)*amt;
   var desZ=(investigating?55:205)
    +(4-(investigating?55:205))*amt;
+  if(heliViewOn()){
+   /* v7.21 (Shoma 17:58): the searchlight follows the
+      eyes. Aim where the look ray (yaw/pitch) meets
+      the ground; looking level or up, it reaches out
+      ahead instead. desZ keeps the house convention:
+      height above Godzilla's ground. */
+   var _lyaw=streetCam.yaw!=null?streetCam.yaw
+    :Math.atan2(gz.y-gzHeli.y,gz.x-gzHeli.x);
+   var _lp=streetCam.pitch||0;
+   var _eyeZ=elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt;
+   var _tan=Math.tan(_lp);
+   var _reach=26;
+   if(_tan<-0.02){
+    _reach=Math.min(34,Math.max(2.5,
+     (_eyeZ-elevAt(gzHeli.x,gzHeli.y))/
+     (-_tan*64)));
+   }
+   desX=gzHeli.x+Math.cos(_lyaw)*_reach;
+   desY=gzHeli.y+Math.sin(_lyaw)*_reach;
+   var _aimAbsZ=_tan<-0.02
+    ?elevAt(desX,desY)+4
+    :_eyeZ+_tan*64*_reach;
+   desZ=_aimAbsZ-elevAt(gz.x,gz.y);
+  }
   if(gzHeli.aimX==null){
    gzHeli.aimX=desX;gzHeli.aimY=desY;gzHeli.aimZ=desZ;
   }
-  var lag=Math.min(1,dt*1.7);
+  var lag=Math.min(1,dt*(heliViewOn()?7:1.7));
   gzHeli.aimX+=(desX-gzHeli.aimX)*lag+
     Math.sin(gzHeli.t*1.31)*0.004;
   gzHeli.aimY+=(desY-gzHeli.aimY)*lag+
@@ -9765,7 +10089,9 @@ function gzHeliUpdate(dt){
     appearHold=7 EVERY FRAME and the countdown in
     gzUpdate could never finish -- he sat still
     until the 110s cap. Confirm once, then swim. */
- if(gz.broadcastPending&&investigating&&gzHeli.beam>0.45){
+ if(gz.broadcastPending&&investigating&&gzHeli.beam>0.45&&
+    Math.hypot((gzHeli.aimX==null?gz.x:gzHeli.aimX)-gz.x,
+     (gzHeli.aimY==null?gz.y:gzHeli.aimY)-gz.y)<7){
   gz.broadcastPending=false;
   /* a held beat under the searchlight, then he
      starts to swim for the coast (Shoma 06:14);
@@ -9834,7 +10160,8 @@ function gzHeliLightDraw(){
   "255,246,220",0.16*b);
  var gp=proj(gzHeli.aimX==null?gz.x:gzHeli.aimX,
   gzHeli.aimY==null?gz.y:gzHeli.aimY,
-  elevAt(gz.x,gz.y)+2);
+  elevAt(gzHeli.aimX==null?gz.x:gzHeli.aimX,
+   gzHeli.aimY==null?gz.y:gzHeli.aimY)+2);
  var poolK=1-Math.min(1,Math.max(0,
   ((gzHeli.aimZ==null?205:gzHeli.aimZ)-4)/201))*0.55;
  gzSoftGlow(ctx,gp[0],gp[1],tw*3.0,tw*1.35,
@@ -9955,6 +10282,213 @@ function gzHeliDraw(){
  ctx.beginPath();ctx.arc(cxp-px*s*0.30,cyp-py*s*0.30,
   Math.max(1,tw*0.03),0,7);ctx.fill();
  ctx.restore();
+}
+
+/* v7.21 (Shoma 17:59-18:00): the helicopter's own
+   weapons, fired straight ahead from its seat --
+   machine gun while the button is held, a missile
+   every few seconds. Tracers and the missile fly the
+   look ray (yaw/pitch) and hit what they physically
+   reach: Godzilla's hide sparks and takes real (if
+   small) damage, the ground takes the rest, a missile
+   bursts where it lands. He does not sit still for
+   it: being hit turns him on the helicopter
+   (heliAggro, counterattack in gzActUpdate).
+   Gun sound is a real CC0 sample (rubberduck
+   shot_01, 100 CC0 SFX), never synthesised. */
+var gzHeliShots=[];
+var GZ_HELI_SHOT_B64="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";
+var gzHeliShotBuf=null,gzHeliShotDecoding=false;
+function gzHeliShotSound(){
+ if(gzHeliShotBuf){
+  gzPlayBuf(gzHeliShotBuf,0.20,1.12+rnd()*0.14);return;
+ }
+ if(gzHeliShotDecoding||!gzAudio.ctx)return;
+ gzHeliShotDecoding=true;
+ try{
+  var bin=atob(GZ_HELI_SHOT_B64);
+  var bytes=new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++)
+   bytes[i]=bin.charCodeAt(i);
+  gzAudio.ctx.decodeAudioData(bytes.buffer,
+   function(b){gzHeliShotBuf=b;
+    gzHeliShotDecoding=false;},
+   function(){gzHeliShotDecoding=false;});
+ }catch(e){gzHeliShotDecoding=false;}
+}
+function gzHeliLookDir(spread){
+ var yaw=streetCam.yaw!=null?streetCam.yaw
+  :Math.atan2(gz.y-gzHeli.y,gz.x-gzHeli.x);
+ var pitch=streetCam.pitch||0;
+ if(spread){
+  yaw+=(rnd()-0.5)*2*spread;
+  pitch+=(rnd()-0.5)*2*spread;
+ }
+ return {yaw:yaw,pitch:pitch,
+  x:Math.cos(yaw)*Math.cos(pitch),
+  y:Math.sin(yaw)*Math.cos(pitch),
+  z:Math.sin(pitch)*64};
+}
+function gzHeliFire(kind){
+ if(!heliViewOn())return false;
+ var missile=kind==="missile";
+ heliWeapon.side*=-1;
+ var dir=gzHeliLookDir(missile?0.004:0.011);
+ var side=heliWeapon.side*(missile?0.38:0.20);
+ var ox=gzHeli.x+Math.cos(dir.yaw)*0.75
+  -Math.sin(dir.yaw)*side;
+ var oy=gzHeli.y+Math.sin(dir.yaw)*0.75
+  +Math.cos(dir.yaw)*side;
+ var oz=elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt-7;
+ var spd=missile?27:56;
+ gzHeliShots.push({kind:kind,x:ox,y:oy,z:oz,
+  vx:dir.x*spd,vy:dir.y*spd,vz:dir.z*spd,
+  t:0,life:missile?2.6:1.15,seed:rnd()*100});
+ if(gzHeliShots.length>90)
+  gzHeliShots.splice(0,gzHeliShots.length-90);
+ /* muzzle flash at the pod */
+ gzFire.push({kind:"flame",x:ox,y:oy,z:oz,vx:0,vy:0,
+  vz:4,r:missile?0.42:0.26,life:0,max:0.16});
+ if(missile){
+  gzPlayBuf(gzAudio.crashBuf,0.38,1.7+rnd()*0.15);
+  gz.shake=Math.min(2.2,(gz.shake||0)+0.28);
+ }else gzHeliShotSound();
+ return true;
+}
+function gzHeliFireMissile(){
+ if(heliWeapon.mslCd>0||!heliViewOn())return;
+ if(gzHeliFire("missile"))heliWeapon.mslCd=3.2;
+}
+/* v7.21 (Shoma 18:02): he recognises the machine
+   before he answers it. Stage 1: he stops, turns and
+   glares at it. Stage 2: a roar straight at it.
+   Stage 3: counterattack (gzActUpdate). Only then
+   does anything come back at the helicopter. */
+function gzHeliProvoked(){
+ if(gz.landed===false||gz.mode!=="walk")return;
+ if((gz.heliStage||0)>=3){gz.heliAggro=30;return;}
+ if((gz.heliStage||0)>=1)return;
+ gz.heliStage=1;gz.heliNoticeT=0;gz.heliAggro=30;
+ msg="ゴジラがこちらに気づいた";updateStatus();
+}
+function gzHeliShotHitKaiju(sh){
+ var list=(typeof kaijuAll==="function")?kaijuAll():[gz];
+ for(var i=0;i<list.length;i++){
+  var k=list[i];
+  if(!k||k.mode==="absent"||k.mode==="omen"||
+     k.mode==="dead"||k.mode==="leave")continue;
+  var rad=k===gz?1.6:1.15;
+  if(Math.hypot(sh.x-k.x,sh.y-k.y)>rad)continue;
+  var base=elevAt(k.x,k.y);
+  var top=base+(k===gz
+   ?((gz.swimAmt||0)>0.2?95:335):200);
+  if(sh.z<base-4||sh.z>top)continue;
+  return k;
+ }
+ return null;
+}
+function gzHeliShotImpact(sh,k){
+ var missile=sh.kind==="missile";
+ if(k){
+  /* sparks off the hide, real damage, and he turns
+     on the machine that is shooting him */
+  for(var i=0;i<(missile?14:4);i++)
+   gzFire.push({kind:"flame",x:sh.x,y:sh.y,z:sh.z,
+    vx:(rnd()-0.5)*2.6,vy:(rnd()-0.5)*2.6,
+    vz:5+rnd()*11,r:0.24+rnd()*0.2,life:0,
+    max:0.35+rnd()*0.4});
+  gzDust.push({x:sh.x,y:sh.y,z:sh.z,
+   vx:(rnd()-0.5)*0.6,vy:(rnd()-0.5)*0.6,vz:3,
+   r:missile?0.55:0.3,life:0,max:1.2+rnd()});
+  if(missile){
+   gzFire.push({kind:"heliBoom",x:sh.x,y:sh.y,z:sh.z,
+    vx:0,vy:0,vz:0,life:0,max:2.2,seed:rnd(),
+    strength:0.55});
+   gzPlayBuf(gzAudio.crashBuf,
+    0.85*gzScreenVol(sh.x,sh.y),0.95+rnd()*0.12);
+   gz.shake=Math.min(2.4,(gz.shake||0)+0.5);
+   if(typeof kaijuDamage==="function")
+    kaijuDamage(k,14,null);
+  }else{
+   k.hp=Math.max(0,(k.hp==null?600:k.hp)-0.4);
+   if(k===gz)k.hurtAgo=0;
+   if(k.hp<=0&&typeof kaijuDie==="function")
+    kaijuDie(k);
+  }
+  if(k===gz)gzHeliProvoked();
+  return;
+ }
+ if(missile){
+  /* burst where it lands: small blast, scorch, and
+     splash damage if he is standing in it */
+  gzBlastAt(sh.x,sh.y,1.7,1.15,false,null,0);
+  if(gz.mode==="walk"||gz.mode==="approach"){
+   var d=Math.hypot(gz.x-sh.x,gz.y-sh.y);
+   if(d<3.4&&typeof kaijuDamage==="function"){
+    kaijuDamage(gz,Math.max(3,13*(1-d/3.4)),null);
+    gzHeliProvoked();
+   }
+  }
+ }else{
+  gzDust.push({x:sh.x,y:sh.y,z:sh.z,
+   vx:(rnd()-0.5)*0.5,vy:(rnd()-0.5)*0.5,vz:4,
+   r:0.26,life:0,max:0.9+rnd()*0.6});
+  gzFire.push({kind:"flame",x:sh.x,y:sh.y,z:sh.z,
+   vx:0,vy:0,vz:7,r:0.2,life:0,max:0.3});
+ }
+}
+function gzHeliWeaponsUpdate(dt){
+ heliWeapon.mgCd=Math.max(0,heliWeapon.mgCd-dt);
+ heliWeapon.mslCd=Math.max(0,heliWeapon.mslCd-dt);
+ if(heliWeapon.mgHeld&&heliViewOn()&&
+    heliWeapon.mgCd<=0){
+  if(gzHeliFire("mg"))heliWeapon.mgCd=0.11;
+ }
+ if(typeof syncHeliWeapons==="function"&&
+    ((streetMode&&streetCam.heli)!==
+     (heliMgBtn.style.display!=="none")))
+  syncHeliWeapons();
+ for(var i=gzHeliShots.length-1;i>=0;i--){
+  var sh=gzHeliShots[i];sh.t+=dt;
+  if(sh.kind==="missile"){
+   sh.vz-=26*dt; /* a real arc, not a rail */
+   if(rnd()<0.85)
+    gzFire.push({kind:"flame",x:sh.x,y:sh.y,z:sh.z,
+     vx:0,vy:0,vz:2,r:0.3,life:0,max:0.55,
+     seed:rnd()});
+  }
+  var steps=Math.max(1,Math.ceil(
+   Math.hypot(sh.vx,sh.vy)*dt/0.32));
+  var hit=null,ground=false;
+  for(var st=0;st<steps;st++){
+   sh.x+=sh.vx*dt/steps;sh.y+=sh.vy*dt/steps;
+   sh.z+=sh.vz*dt/steps;
+   hit=gzHeliShotHitKaiju(sh);
+   if(hit)break;
+   if(sh.z<=elevAt(sh.x,sh.y)+2){ground=true;break;}
+  }
+  if(hit||ground){
+   gzHeliShotImpact(sh,hit);
+   gzHeliShots.splice(i,1);continue;
+  }
+  if(sh.t>=sh.life||sh.x<-6||sh.x>W+6||
+     sh.y<-20||sh.y>H+6)
+   gzHeliShots.splice(i,1);
+ }
+}
+function gzDrawHeliShot(sh){
+ var p=proj(sh.x,sh.y,sh.z);
+ var back=sh.kind==="missile"?0.055:0.038;
+ var q=proj(sh.x-sh.vx*back,sh.y-sh.vy*back,
+  sh.z-sh.vz*back);
+ ctx.strokeStyle=sh.kind==="missile"
+  ?"rgba(255,214,150,0.95)":"rgba(255,238,180,0.95)";
+ ctx.lineWidth=sh.kind==="missile"?2.6:1.9;
+ ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(q[0],q[1]);
+ ctx.lineTo(p[0],p[1]);ctx.stroke();
+ gzSoftGlow(ctx,p[0],p[1],TW()*0.15,TW()*0.11,
+  "255,220,140",0.9);
 }
 /* ---------- 3D body: shaded boxes in map space ---------- */
 var kaijuFacePool=[]; /* v5.86: one reused face list */
@@ -13933,7 +14467,7 @@ function kaijuDrawBeam(k){
  ctx.restore();
 }
 function updateKaiju(dt){
- gzUpdate(dt);gzHeliUpdate(dt);
+ gzUpdate(dt);gzHeliUpdate(dt);gzHeliWeaponsUpdate(dt);
  KAIJU.forEach(function(k){kaijuUpdate(k,dt);});
  var actors=[];
  if(gz.mode!=="absent"&&gz.mode!=="omen")actors.push(gz);
@@ -17723,6 +18257,8 @@ function drawStreet(dt,w,h){
   items.push({d:distT(p4.x,p4.y),type:"dust",o:p4});});
  gzShells.forEach(function(sh2){
   items.push({d:distT(sh2.x,sh2.y),type:"shell",o:sh2});});
+ gzHeliShots.forEach(function(sh3){
+  items.push({d:distT(sh3.x,sh3.y),type:"heliShot",o:sh3});});
  if(gzHeli.t>=0)
   items.push({d:distT(gzHeli.x,gzHeli.y),type:"heli"});
  gzFish.forEach(function(f2){
@@ -17744,11 +18280,15 @@ function drawStreet(dt,w,h){
  items.sort(function(a,b){return b.d-a.d;});
  /* heli spotlight behind the actors, as in the town */
  streetProjOn=true;streetTWOn=true;
- if(gzHeli.t>=0&&env.night>0.15){
+ if(gzHeli.t>=0&&env.night>0.15&&gzHeli.beam>0.02){
   var hp0=P(gzHeli.x,gzHeli.y,
    elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt);
-  var aim0=P(gz.x+gz.hx*0.6,gz.y+gz.hy*0.6,
-   elevAt(gz.x,gz.y)+150);
+  /* v7.21: the cone aims where the lamp aims -- in
+     heli view that is where he is looking */
+  var aim0=P(gzHeli.aimX==null?gz.x+gz.hx*0.6:gzHeli.aimX,
+   gzHeli.aimY==null?gz.y+gz.hy*0.6:gzHeli.aimY,
+   elevAt(gz.x,gz.y)+
+   (gzHeli.aimZ==null?150:gzHeli.aimZ));
   var lg=ctx.createLinearGradient(hp0[0],hp0[1],
    aim0[0],aim0[1]);
   lg.addColorStop(0,"rgba(255,244,200,0.20)");
@@ -17763,6 +18303,13 @@ function drawStreet(dt,w,h){
   ctx.lineTo(aim0[0]-ldy/ll*lw,aim0[1]+ldx/ll*lw);
   ctx.lineTo(aim0[0]+ldy/ll*lw,aim0[1]-ldx/ll*lw);
   ctx.closePath();ctx.fill();
+  /* the pool where it lands, soft and edgeless; from
+     the seat this is the light he steers with his
+     eyes, so it must read on the ground and on him */
+  if(aim0[2]>24)
+   gzSoftGlow(ctx,aim0[0],aim0[1],
+    Math.max(26,lw*1.5),Math.max(18,lw*1.05),
+    "255,246,220",0.30*gzHeli.beam);
  }
  items.forEach(function(it){
   /* whatever is right against the eye fades out --
@@ -17826,6 +18373,7 @@ function drawStreet(dt,w,h){
   else if(it.type==="debris")gzDrawDebrisPiece(it.o);
   else if(it.type==="dust")gzDrawDustPuff(it.o);
   else if(it.type==="shell")gzDrawShell(it.o);
+  else if(it.type==="heliShot")gzDrawHeliShot(it.o);
   else if(it.type==="fish")gzDrawFish(it.o);
   else if(it.type==="wadaVessel")gzDrawWadaVessel(it.o);
   else if(it.type==="balloon")gzDrawBalloon(it.o);
@@ -17942,6 +18490,30 @@ function drawStreet(dt,w,h){
   ctx.fillStyle="rgba(255,90,70,0.9)";
   ctx.beginPath();ctx.arc(w*0.5,h*0.972,3.2,0,6.283);
   ctx.fill();
+  /* v7.21: gunsight where the weapons and the lamp
+     point, airframe state, missile readiness */
+  ctx.strokeStyle="rgba(255,240,200,0.85)";
+  ctx.lineWidth=1.6;
+  ctx.beginPath();
+  ctx.arc(w/2,h*0.52,13,0,6.283);
+  ctx.moveTo(w/2-22,h*0.52);ctx.lineTo(w/2-7,h*0.52);
+  ctx.moveTo(w/2+7,h*0.52);ctx.lineTo(w/2+22,h*0.52);
+  ctx.moveTo(w/2,h*0.52-22);ctx.lineTo(w/2,h*0.52-7);
+  ctx.moveTo(w/2,h*0.52+7);ctx.lineTo(w/2,h*0.52+22);
+  ctx.stroke();
+  var _hpK=Math.max(0,Math.min(1,(gzHeli.hp||0)/100));
+  ctx.fillStyle="rgba(0,0,0,0.55)";
+  ctx.fillRect(w*0.36,h*0.845,w*0.28,7);
+  ctx.fillStyle=_hpK>0.45?"#7ac74a":"#e0483a";
+  ctx.fillRect(w*0.36,h*0.845,w*0.28*_hpK,7);
+  ctx.fillStyle="rgba(240,244,248,0.9)";
+  ctx.font="bold 11px sans-serif";
+  ctx.textAlign="center";
+  ctx.fillText("機体",w*0.33,h*0.845+7);
+  ctx.fillText(heliWeapon.mslCd>0
+   ?"ミサイル "+heliWeapon.mslCd.toFixed(1)
+   :"ミサイル READY",w/2,h*0.845+22);
+  ctx.textAlign="left";
   /* v7.15 (Shoma 14:42): shot down -- ERROR blinks
      for two seconds, then overhead (drawStreet). */
   if(streetCam.heliErrorT&&
@@ -18259,6 +18831,10 @@ function drawCity(dt){
  gzShells.forEach(function(sh){
   items.push({d:depthKey(sh.x,sh.y)+0.03,type:"shell",o:sh});
  });
+ gzHeliShots.forEach(function(sh){
+  items.push({d:depthKey(sh.x,sh.y)+0.035,
+   type:"heliShot",o:sh});
+ });
  peds.forEach(function(p){
   items.push({d:depthKey(p.x,p.y),type:"ped",o:p});
  });
@@ -18385,6 +18961,7 @@ function drawCity(dt){
   else if(it.type==="responder")drawResponder(it.o);
   else if(it.type==="jsdf")gzDrawJSDF(it.o);
   else if(it.type==="shell")gzDrawShell(it.o);
+  else if(it.type==="heliShot")gzDrawHeliShot(it.o);
   else if(it.type==="ped")drawPed(it.o);
   else if(it.type==="train")drawTrainCar(it.o);
   else if(it.type==="ship")drawShip(it.o);
@@ -19175,7 +19752,7 @@ function camDown(id,x,y){
  if(typeof gzCamLocked==="function"&&gzCamLocked()){
   gesture={mode:"dead"};return;
  }
- if(streetMode){
+ if(streetMode&&!streetCam.heli){
   var _r=canvas.getBoundingClientRect();
   var _lx=x-_r.left,_ly=y-_r.top;
   if(_lx<130&&_ly>_r.height-130){
