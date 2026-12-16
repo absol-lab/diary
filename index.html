@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.00">
+<meta name="app-version" content="7.01">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -19,6 +19,9 @@
    ~0.15s sound, then silence; the leading silence is cut
    (trim 1.022-1.222s, tail faded) so it speaks at once.
    Slightly quiet: gain 0.4 x the SE volume setting.
+   v7.01 (Shoma 2026-12-16 11:04): no click for screen
+   operation -- camera drags, pinches, swipes, sliders.
+   Only button-press actions sound, and quieter (0.2).
    Inline in <head> so START / settings on the title
    screen sound too, before app-core.js exists. The
    calculator keys (.fxkey) keep their own beep only. */
@@ -35,7 +38,7 @@
       var s=parseFloat(localStorage.getItem('diaryStandalone.soundVol.v1'));
       if(isFinite(s)&&s>=0&&s<=1) v=s;
     }catch(e){}
-    return 0.4*v;
+    return 0.2*v;
   }
   function applySession(){
     if(window.HVApplyAudioSession){ window.HVApplyAudioSession(); return; }
@@ -90,25 +93,52 @@
       if(pr&&pr.catch) pr.catch(function(){ decoding=false; });
     }catch(e){ decoding=false; }
   }
-  function isButtonLike(t){
-    if(!t||!t.closest) return false;
-    if(t.closest('.fxkey')) return false;
-    var b=t.closest('button,[role="button"],input[type="button"],input[type="submit"],input[type="reset"],input[type="checkbox"],input[type="radio"],select,a[href],[onclick]');
-    if(b) return !b.disabled && b.getAttribute('aria-disabled')!=='true';
-    var el=t;
-    for(var i=0;i<5&&el&&el!==document.body;i++,el=el.parentElement){
-      if(el.disabled) return false;
-      try{ if(window.getComputedStyle(el).cursor==='pointer') return true; }catch(e){}
-    }
-    return false;
+  /* v7.01: classify the press. 'press' = a real button-like
+     control, sounds at once. 'tap' = a tap-action surface
+     ([onclick] / role=button rows, cards, the 3D room) --
+     sounds only if the pointer comes back up near where it
+     went down, so camera drags, pinches, scrolls and swipes
+     that merely start on such a surface stay silent. The
+     old cursor:pointer fallback is gone: it caught drag
+     surfaces wholesale. Sliders and zoomable figures are
+     screen operation, never a button press. */
+  function pressKind(t){
+    if(!t||!t.closest) return null;
+    if(t.closest('.fxkey')) return null;
+    if(t.closest('input[type="range"],.zoomable')) return null;
+    var b=t.closest('button,input[type="button"],input[type="submit"],input[type="reset"],input[type="checkbox"],input[type="radio"],select,a[href]');
+    if(b) return (!b.disabled&&b.getAttribute('aria-disabled')!=='true')
+      ? {kind:'press',el:b} : null;
+    var a=t.closest('[role="button"],[onclick]');
+    if(a) return (!a.disabled&&a.getAttribute('aria-disabled')!=='true')
+      ? {kind:'tap',el:a} : null;
+    return null;
   }
+  var pendingTap=null;
   document.addEventListener('pointerdown',function(e){
     if(e.button!==undefined&&e.button!==0) return;
-    if(isButtonLike(e.target)) play();
+    if(pendingTap){ pendingTap=null; return; } /* second finger: pinch/camera */
+    var p=pressKind(e.target);
+    if(!p) return;
+    if(p.kind==='press'){ play(); return; }
+    pendingTap={id:e.pointerId,x:e.clientX,y:e.clientY,
+      t:Date.now(),el:p.el};
+  },true);
+  document.addEventListener('pointerup',function(e){
+    var p=pendingTap; pendingTap=null;
+    if(!p||e.pointerId!==p.id) return;
+    if(Date.now()-p.t>600) return;
+    var dx=e.clientX-p.x,dy=e.clientY-p.y;
+    if(dx*dx+dy*dy>144) return; /* moved: drag/camera/scroll */
+    if(p.el.contains&&!p.el.contains(e.target)) return;
+    play();
+  },true);
+  document.addEventListener('pointercancel',function(){
+    pendingTap=null;
   },true);
   document.addEventListener('keydown',function(e){
     if(e.repeat) return;
-    if((e.key==='Enter'||e.key===' ')&&isButtonLike(e.target)) play();
+    if((e.key==='Enter'||e.key===' ')&&pressKind(e.target)) play();
   },true);
   window.HVButtonSound=play;
 })();
@@ -378,7 +408,7 @@ try{
 
   <!-- ======= STARTUP / LOADING (v5.35) ======= -->
   <div id="splash" class="wait boot home" role="status" aria-label="Damplow">
-    <div class="boot-version" id="bootVersion">v7.00</div>
+    <div class="boot-version" id="bootVersion">v7.01</div>
     <div class="boot-window">
       <div class="boot-titlebar"><span class="boot-appicon" aria-hidden="true"></span><span class="boot-title" id="bootTitle">Damplow</span><span class="boot-winbtns" aria-hidden="true"><span>_</span><span>□</span></span></div>
       <div class="boot-body">
@@ -390,7 +420,7 @@ try{
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=700"></script>
+  <script src="app-bgm-tracks.js?v=701"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -417,16 +447,52 @@ try{
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false, worldWaived=false, worldWaitTimer=null;
     var STAGES=[
-      {css:'app.css?v=700',w:195},{css:'ui.css?v=700',w:192},
-      {js:'app-core.js?v=700',w:33},{js:'app-diary.js?v=700',w:51},
-      {js:'app-settings.js?v=700',w:72},{js:'app-sync.js?v=700',w:17},
-      {js:'app-memo.js?v=700',w:37},{js:'app-update.js?v=700',w:4},
-      {js:'app-todo.js?v=700',w:99},{js:'app-home.js?v=700',w:8},
-      {js:'app-money.js?v=700',w:19},{js:'app-init.js?v=700',w:2},
-      {js:'app-bgm.js?v=700',w:57},
-      {js:'app-sc2000.js?v=700',w:30}
+      {css:'app.css?v=701',w:195},{css:'ui.css?v=701',w:192},
+      {js:'app-core.js?v=701',w:33},{js:'app-diary.js?v=701',w:51},
+      {js:'app-settings.js?v=701',w:72},{js:'app-sync.js?v=701',w:17},
+      {js:'app-memo.js?v=701',w:37},{js:'app-update.js?v=701',w:4},
+      {js:'app-todo.js?v=701',w:99},{js:'app-home.js?v=701',w:8},
+      {js:'app-money.js?v=701',w:19},{js:'app-init.js?v=701',w:2},
+      {js:'app-bgm.js?v=701',w:57},
+      {js:'app-sc2000.js?v=701',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
+    /* v7.01 (Shoma 2026-12-16 11:02: settings from the
+       start screen took too long to appear). Root cause:
+       the settings view stayed blank until ALL 14 essential
+       stages had downloaded AND executed one by one --
+       memo/todo/home/money/init/bgm/city included -- while
+       the loading-clip prefetch competed for bandwidth.
+       Settings itself only needs the first six stages
+       (css x2, core, diary, settings, sync; every panel
+       handler lives there, BGM/light panels already guard
+       on their modules). Fixes: (1) download-warm the
+       stages in parallel (settings path first, behind the
+       title screen; execution stays sequential and in
+       order, loadStage waits for its warm download so a
+       stage is never fetched twice), (2) render settings
+       as soon as the sync stage lands and let the rest
+       finish behind it, (3) pause the clip prefetch while
+       settings is opening/open. */
+    var warmMap={};
+    function warmOne(url){
+      if(warmMap[url]) return warmMap[url];
+      var ctrl=null,timer=null;
+      try{ ctrl=new AbortController();
+        timer=setTimeout(function(){ try{ctrl.abort();}catch(e){} },20000);
+      }catch(e){}
+      warmMap[url]=fetch(url,ctrl?{signal:ctrl.signal}:undefined)
+        .then(function(r){ return r.arrayBuffer(); })
+        .then(function(){ if(timer)clearTimeout(timer); return true; })
+        .catch(function(){ if(timer)clearTimeout(timer); return false; });
+      return warmMap[url];
+    }
+    function warmStages(from,to){
+      var ps=[];
+      for(var i=from;i<Math.min(to,STAGES.length);i++)
+        ps.push(warmOne(STAGES[i].css||STAGES[i].js));
+      return Promise.all(ps);
+    }
     /* v6.82 (Shoma 09:26): loading started at 98%.
        Everything is cached, so the real milestones
        (60 world, 88 arrived, 98 stable frames) all
@@ -585,7 +651,8 @@ try{
       var rest=BOOT_CLIPS.filter(function(c){ return c!==bootClip; });
       (function next(i){
         if(i>=rest.length){ bootPrefetching=false; return; }
-        if(loading){ setTimeout(function(){ next(i); },4000); return; }
+        if(loading||settingsPending||document.body.classList.contains('boot-settings-open')){
+          setTimeout(function(){ next(i); },4000); return; }
         bootClipLoad(rest[i]).catch(function(){}).then(function(){
           setTimeout(function(){ next(i+1); },600);
         });
@@ -727,6 +794,13 @@ try{
       return applied;
     }
     function loadStage(stage,parallel,retry){
+      var url=stage.css||stage.js;
+      if(!retry&&warmMap[url])
+        return warmMap[url].then(function(){
+          return loadStageInner(stage,parallel,retry); });
+      return loadStageInner(stage,parallel,retry);
+    }
+    function loadStageInner(stage,parallel,retry){
       return new Promise(function(resolve,reject){
         var settled=false;
         var timer=setTimeout(function(){
@@ -905,10 +979,17 @@ try{
     function ensureEssential(){
       if(scripts) return Promise.resolve(true);
       if(essentialPromise) return essentialPromise;
+      warmStages(0,STAGES.length); /* parallel download; execution below stays in order */
       essentialPromise=(function loop(){
         if(stageIndex>=STAGES.length){
           scripts=true; set(85);
-          if(settingsPending){ settingsPending=false; openSettingsOverlay(); }
+          if(settingsPending){ settingsPending=false;
+            /* settings already rendered early (below); refresh
+               it now that BGM etc. exist -- but never wipe a
+               panel the user may be typing in (drive secret) */
+            var panel=null; try{ panel=settingsPanel; }catch(e){}
+            if(document.body.classList.contains('boot-settings-open')&&
+               (!panel||panel==='bgm')) openSettingsOverlay(); }
           maybe();
           return Promise.resolve(true);
         }
@@ -916,6 +997,11 @@ try{
         return loadStageRetry(stage,false,6).then(function(){
           doneWeight+=stage.w; stageIndex++;
           set(Math.min(85,Math.round(doneWeight/TOTAL*85)));
+          /* v7.01: settings needs only the first six stages;
+             show it now, the rest keeps loading behind it */
+          if(settingsPending&&stageIndex>=6&&
+             typeof renderSettings==='function')
+            openSettingsOverlay();
           /* v6.89: stages used to run back to back with only
              setTimeout(0) between them, so the main thread
              never idled long enough for the loading movie to
@@ -1479,14 +1565,13 @@ try{
        5.1MB world built itself behind the title screen and
        START had nothing left to load. */
     function prefetch(){
+      /* v7.01: fetch-warm (settings path first) instead of
+         link prefetch, which Safari may ignore -- a tap on
+         settings then executes from cache. Download only,
+         nothing executes behind the title screen. */
       try{
-        STAGES.forEach(function(stage){
-          var l=document.createElement('link');
-          l.rel='prefetch';
-          l.as=stage.css?'style':'script';
-          l.href=stage.css||stage.js;
-          document.head.appendChild(l);
-        });
+        warmStages(0,6).then(function(){
+          return warmStages(6,STAGES.length); }).catch(function(){});
       }catch(e){}
       if('serviceWorker' in navigator)
         navigator.serviceWorker.register('sw.js').catch(function(){});
