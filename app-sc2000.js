@@ -473,6 +473,14 @@
          start on the model's clock (v6.74) */
       vpLoadClip(name).catch(function () {});
     },
+    /* v6.82 (Shoma 09:30): when the beam ends, the
+       film goes away with it. Close only if that
+       clip is the one showing -- a clip he opened
+       himself stays. */
+    closeClip: function (name) {
+      if (vp && vpClip === name && vp.style.display !== "none")
+        closeVideoPlayer();
+    },
     clipReady: function (name) {
       return !!(vpCache[name] && vpCache[name].url);
     },

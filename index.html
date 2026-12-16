@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="6.81">
+<meta name="app-version" content="6.82">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -217,7 +217,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=681"></script>
+  <script src="app-bgm-tracks.js?v=682"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -241,21 +241,42 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false;
     var STAGES=[
-      {css:'app.css?v=681',w:195},{css:'ui.css?v=681',w:192},
-      {js:'app-core.js?v=681',w:33},{js:'app-diary.js?v=681',w:51},
-      {js:'app-settings.js?v=681',w:72},{js:'app-sync.js?v=681',w:17},
-      {js:'app-memo.js?v=681',w:37},{js:'app-update.js?v=681',w:4},
-      {js:'app-todo.js?v=681',w:99},{js:'app-home.js?v=681',w:8},
-      {js:'app-money.js?v=681',w:19},{js:'app-init.js?v=681',w:2},
-      {js:'app-bgm.js?v=681',w:57},
-      {js:'app-sc2000.js?v=681',w:30}
+      {css:'app.css?v=682',w:195},{css:'ui.css?v=682',w:192},
+      {js:'app-core.js?v=682',w:33},{js:'app-diary.js?v=682',w:51},
+      {js:'app-settings.js?v=682',w:72},{js:'app-sync.js?v=682',w:17},
+      {js:'app-memo.js?v=682',w:37},{js:'app-update.js?v=682',w:4},
+      {js:'app-todo.js?v=682',w:99},{js:'app-home.js?v=682',w:8},
+      {js:'app-money.js?v=682',w:19},{js:'app-init.js?v=682',w:2},
+      {js:'app-bgm.js?v=682',w:57},
+      {js:'app-sc2000.js?v=682',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
-    function render(){ if(fill) fill.style.width=pct+'%'; if(pctEl) pctEl.textContent=pct+'%';
-      if(track) track.setAttribute('aria-valuenow',String(pct)); }
+    /* v6.82 (Shoma 09:26): loading started at 98%.
+       Everything is cached, so the real milestones
+       (60 world, 88 arrived, 98 stable frames) all
+       landed before the first paint. The DISPLAYED
+       number now starts at 0 and climbs to the real
+       progress at a capped rate -- fast loading still
+       counts up through the numbers, never jumps. */
+    var pctShown=0,pctTimer=null;
+    function render(){ if(fill) fill.style.width=pctShown+'%';
+      if(pctEl) pctEl.textContent=pctShown+'%';
+      if(track) track.setAttribute('aria-valuenow',String(pctShown)); }
+    function pctChase(){
+      if(pctTimer) return;
+      pctTimer=setInterval(function(){
+        if(pctShown<pct){
+          pctShown=Math.min(pct,pctShown+
+            Math.max(1,Math.min(3,Math.ceil((pct-pctShown)/10))));
+          render();
+        }
+        if(pctShown>=pct){ clearInterval(pctTimer); pctTimer=null;
+          if(pctShown>=100) maybe(); }
+      },40);
+    }
     function set(p){ if(done) return;
       if(typeof p==='number') pct=Math.max(pct,Math.min(100,Math.round(p)));
-      render(); }
+      render(); pctChase(); }
     function showHome(){
       loading=false;
       bootVideoStop(); bootClipPick();
@@ -305,8 +326,10 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       bootClipUrl=null;bootClipPromise=null;
       return bootClip;
     }
+    var bootClipLoading=null;
     function bootClipLoad(name){
-      if(bootClipPromise&&bootClip===name) return bootClipPromise;
+      if(bootClipPromise&&bootClipLoading===name) return bootClipPromise;
+      bootClipLoading=name;
       bootClipPromise=(function(){
         function fromB64(b64){
           return bootB64ToBlob(b64,'video/mp4').then(function(b){
@@ -354,7 +377,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
               .catch(function(){ return uncached(); })
           : uncached());
         return p.then(function(url){
-          if(bootClip===name) bootClipUrl=url;
+          bootClipUrl=url;
           return url;
         });
       })();
@@ -365,13 +388,34 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
     function bootVideoPlay(){
       var v=bootVideoEl(); if(!v) return;
       if(!bootClip) bootClipPick();
-      var name=bootClip;
-      bootClipLoad(name).then(function(url){
-        if(!loading||bootClip!==name) return;
-        if(v.src!==url) v.src=url;
-        v.classList.add('on');
-        var pp=v.play(); if(pp&&pp.catch) pp.catch(function(){});
-      }).catch(function(){});
+      /* v6.82 (Shoma 09:26): the loading movie was not
+         showing -- a black frame. The clip fetch only
+         started 1.6s after the title screen and a
+         failed/slow chosen clip left black with no
+         fallback. Now: fetch starts at once (below),
+         a failed clip falls through to the next one,
+         and playback is forced muted/inline with a
+         retry on canplay (iOS). */
+      var order=[bootClip].concat(BOOT_CLIPS.filter(function(c){
+        return c!==bootClip; }));
+      (function tryClip(i){
+        if(i>=order.length||!loading) return;
+        var name=order[i];
+        bootClipLoad(name).then(function(url){
+          if(!loading) return;
+          bootClip=name;
+          v.muted=true; v.setAttribute('muted','');
+          v.playsInline=true; v.setAttribute('playsinline','');
+          if(v.src!==url) v.src=url;
+          v.classList.add('on');
+          var pp=v.play(); if(pp&&pp.catch) pp.catch(function(){
+            v.addEventListener('canplay',function h(){
+              v.removeEventListener('canplay',h);
+              var p2=v.play(); if(p2&&p2.catch) p2.catch(function(){});
+            });
+          });
+        }).catch(function(){ tryClip(i+1); });
+      })(0);
     }
     function bootVideoStop(){
       var v=bootVideoEl(); if(!v) return;
@@ -380,7 +424,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
     }
     /* fetch the chosen clip behind the title screen */
     bootClipPick();
-    setTimeout(function(){ bootClipLoad(bootClip).catch(function(){}); },1600);
+    bootClipLoad(bootClip).catch(function(){}); /* v6.82: at once, not after 1.6s */
     /* ---- update check starts with START, in parallel; the
        dialog waits for it only up to a short cap (app-init). ---- */
     function startUpdateFetch(){
@@ -637,7 +681,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
          frames). Loading happens ON the Loading screen;
          there is no Loading text inside the world frame. */
       if(done||entered||!scripts||!update||!world||essentialError||!loading) return;
-      set(100);
+      if(pctShown<100){ set(100); return; } /* count up to 100 first */
       setTimeout(function(){
         if(done||entered||essentialError||!loading) return;
         done=true;
