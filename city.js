@@ -1,7 +1,7 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). SimCity (取手駅東口). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 (function(){
   var st=document.createElement('style');
-  st.textContent="#navCity{position:relative;display:inline-flex;align-items:center;justify-content:center;width:33px;height:30px;padding:0;flex:none;background:var(--win-face);color:var(--win-ink);border-radius:0;border:2px solid;border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);box-shadow:inset 2px 2px 0 var(--win-hi),inset -2px -2px 0 var(--win-shadow);-webkit-touch-callout:none;user-select:none}\n#navCity:active{border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark);box-shadow:inset 2px 2px 0 var(--win-shadow)}\n#simCity{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:120;display:none;flex-direction:column;overflow:hidden;box-sizing:border-box;background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-close{flex:none;width:30px;height:26px;font-size:16px;line-height:1;background:var(--win-face,#c0c0c0);color:#111;border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-titlebar,#simCity #scMenuBar,#simCity .sc-status,#simCity .sc-msg{flex:none}\n#simCity .sc-main{flex:1 1 auto;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1 1 auto;position:relative;min-width:0;min-height:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:auto}\n#simCity #scLabels{z-index:2;pointer-events:none;image-rendering:auto}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.35;min-height:30px}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n#simCity .sc-rotbtn{position:absolute;top:8px;z-index:3;display:none;width:48px;height:40px;font-family:inherit;font-size:19px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-rotbtn:active{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080)}\n#simCity #scRotL{right:62px}#simCity #scRotR{right:8px}\n#simCity.interior .sc-rotbtn{display:block}\n@media (orientation:landscape) and (max-height:540px){\n#simCity .sc-titlebar{padding:2px calc(6px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:14px;line-height:1.15}\n#simCity .sc-close{width:28px;height:22px;font-size:14px}\n#simCity #scMenuBar{display:flex;align-items:stretch}\n#simCity .sc-menubar{flex:none;height:22px}\n#simCity .sc-infostrip{flex:1 1 auto;min-width:0;height:22px;border-bottom:1px solid #808080}\n#simCity .sc-status{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;gap:2px 8px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25}\n#simCity .sc-tools{width:calc(54px + env(safe-area-inset-left,0px));padding:2px 2px 2px calc(2px + env(safe-area-inset-left,0px))}\n#simCity .sc-tool{min-height:38px;font-size:12px}\n#simCity .sc-msg{min-height:0;padding:2px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n}\n";
+  st.textContent="#simCity{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:120;display:none;flex-direction:column;overflow:hidden;box-sizing:border-box;background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-close{flex:none;width:30px;height:26px;font-size:16px;line-height:1;background:var(--win-face,#c0c0c0);color:#111;border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-titlebar,#simCity #scMenuBar,#simCity .sc-status,#simCity .sc-msg{flex:none}\n#simCity .sc-main{flex:1 1 auto;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1 1 auto;position:relative;min-width:0;min-height:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:auto}\n#simCity #scLabels{z-index:2;pointer-events:none;image-rendering:auto}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px));font-size:15px;line-height:1.35;min-height:30px}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n#simCity .sc-rotbtn{position:absolute;top:8px;z-index:3;display:none;width:48px;height:40px;font-family:inherit;font-size:19px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-rotbtn:active{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080)}\n#simCity #scRotL{right:62px}#simCity #scRotR{right:8px}\n#simCity.interior .sc-rotbtn{display:block}\n@media (orientation:landscape) and (max-height:540px){\n#simCity .sc-titlebar{padding:2px calc(6px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:14px;line-height:1.15}\n#simCity .sc-close{width:28px;height:22px;font-size:14px}\n#simCity #scMenuBar{display:flex;align-items:stretch}\n#simCity .sc-menubar{flex:none;height:22px}\n#simCity .sc-infostrip{flex:1 1 auto;min-width:0;height:22px;border-bottom:1px solid #808080}\n#simCity .sc-status{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;gap:2px 8px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25}\n#simCity .sc-tools{width:calc(54px + env(safe-area-inset-left,0px));padding:2px 2px 2px calc(2px + env(safe-area-inset-left,0px))}\n#simCity .sc-tool{min-height:38px;font-size:12px}\n#simCity .sc-msg{min-height:0;padding:2px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n}\n";
   document.head.appendChild(st);
   var wrap=document.createElement('div');
   wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"SimCity 取手駅東口\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">東京湾岸 - SimCity v"+(typeof APP_VERSION!=='undefined'?APP_VERSION:'')+"</span><button type=\"button\" class=\"sc-close\" id=\"scClose\" aria-label=\"閉じる\">×</button></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。指1本のドラッグで回転、指2本で拡大と移動、建物をタップで中へ。中ではドラッグで部屋を回転\"></canvas>\n      <canvas id=\"scLabels\" aria-hidden=\"true\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotL\" aria-label=\"部屋を左へ回転\">↺</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotR\" aria-label=\"部屋を右へ回転\">↻</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
@@ -614,8 +614,28 @@ ghidorahBtn.addEventListener("click",function(){
 toolsEl.appendChild(ghidorahBtn);
 /* v6.66 (Shoma 06:46): morning/night test button
    removed -- time of day is real time only. Clear any
-   leftover override so a fixed display can never stick. */
+   leftover override so a fixed display can never stick.
+   v6.80 (Shoma 09:05): he asked for the switch back --
+   real time / morning / night, shared with the 3D
+   world (localStorage damplow.timeMode). */
 window.__damplowCityEnvOverride=null;
+var timeModeBtn=document.createElement("button");
+timeModeBtn.type="button";timeModeBtn.className="sc-tool";
+function damplowTimeMode(){
+ try{return localStorage.getItem("damplow.timeMode")||"real";}
+ catch(e){return "real";}
+}
+timeModeBtn.addEventListener("click",function(){
+ var cur=damplowTimeMode();
+ var next=cur==="real"?"morning":cur==="morning"?"night":"real";
+ try{localStorage.setItem("damplow.timeMode",next);}catch(e){}
+ if(window.HVWorld&&HVWorld.setTimeOverride)
+  HVWorld.setTimeOverride(next==="morning"?480
+   :next==="night"?1320:null);
+ syncTools();
+ msg=next==="morning"?"朝の時間帯":next==="night"?"夜の時間帯"
+  :"実際の時刻";updateStatus();});
+toolsEl.appendChild(timeModeBtn);
 function syncTools(){
  Array.prototype.forEach.call(toolsEl.querySelectorAll(".sc-tool"),function(b){
   if(b.dataset.tool)b.classList.toggle("on",b.dataset.tool===tool);});
@@ -632,6 +652,12 @@ function syncTools(){
   'style="background:#3c3c3e"></span>'+
   (camFocusMode==="godzilla"?"ゴジラ<br>焦点":"自由<br>視点");
  camFocusBtn.classList.toggle("on",camFocusMode==="godzilla");
+ var _tm2=damplowTimeMode();
+ timeModeBtn.innerHTML='<span class="chip" style="background:'+
+  (_tm2==="morning"?"#f2c14e":_tm2==="night"?"#2c3e70":"#9db8c8")+
+  '"></span>時間帯<br>'+
+  (_tm2==="morning"?"朝":_tm2==="night"?"夜":"実時刻");
+ timeModeBtn.classList.toggle("on",_tm2!=="real");
  camFocusBtn.setAttribute("aria-pressed",
   camFocusMode==="godzilla"?"true":"false");
 }
@@ -2862,11 +2888,32 @@ function updateShips(dt){
    if(gd<11){vx+=(sh.x-gz.x)/Math.max(1,gd)*1.1;
     vy+=(sh.y-gz.y)/Math.max(1,gd)*0.7;}
   }
-  sh.x+=vx*dt;sh.y+=vy*dt;
+  /* v6.80 (Shoma 09:08 video): the ship flipped end to
+     end several times a second. Root cause: heading was
+     atan2 of the instantaneous velocity, and the flee
+     push away from Godzilla cancels the cruise speed --
+     vx crosses zero back and forth around the balance
+     point, vy is near zero, so the heading snapped
+     180 degrees at every crossing. A ship has inertia:
+     velocity eases toward the desired velocity, and
+     the bow turns at a ship's rate toward it. */
+  if(sh.vx==null){sh.vx=vx;sh.vy=vy;}
+  var _blend=1-Math.exp(-dt*0.45);
+  sh.vx+=(vx-sh.vx)*_blend;
+  sh.vy+=(vy-sh.vy)*_blend;
+  sh.x+=sh.vx*dt;sh.y+=sh.vy*dt;
   var cy=coastY(Math.max(0,Math.min(W-1,Math.floor(sh.x))));
   if(sh.y<cy+2.2)sh.y=cy+2.2;
   if(sh.y>H-2)sh.y=H-2;
-  sh.ang=Math.atan2(vy,vx);
+  if(Math.hypot(sh.vx,sh.vy)>0.12){
+   var _want=Math.atan2(sh.vy,sh.vx);
+   if(sh.ang==null)sh.ang=_want;
+   var _da=_want-sh.ang;
+   while(_da>Math.PI)_da-=Math.PI*2;
+   while(_da<-Math.PI)_da+=Math.PI*2;
+   var _maxTurn=0.45*dt;
+   sh.ang+=Math.max(-_maxTurn,Math.min(_maxTurn,_da));
+  }
   if(sh.x<-12||sh.x>W+12)ships.splice(i,1);
  }
 }
@@ -2896,9 +2943,10 @@ function drawShip(sh){
  var pitch=Math.sin(tS*0.5+sh.seed)*0.03
    +(sh.biteLift||0)*0.10;
  /* v6.78 (Shoma 08:49): ships were too big next to
-    Godzilla and the houses -- about half the length */
- var L=sh.kind==="cargo"?4.2:sh.kind==="ferry"?2.8:
-       sh.kind==="tug"?1.6:1.9;
+    Godzilla and the houses -- about half the length.
+    v6.80 (Shoma 08:59): half again. */
+ var L=sh.kind==="cargo"?2.1:sh.kind==="ferry"?1.4:
+       sh.kind==="tug"?0.8:0.95;
  var Wd=L*0.24;
  var rot=(sh.ang||0)*180/Math.PI;
  var baseZ=-2.5+bobZ;
@@ -2920,7 +2968,7 @@ function drawShip(sh){
       +(gzNoise(sh.seed+wi*5.9)-0.5)*0.35;
      var wp=proj(wx,wy,-5.4);
      var fade=(1-wi/20)*0.34;
-     var wsz=TW()*(0.20+back*0.055);
+     var wsz=TW()*(0.11+back*0.045);
      ctx.save();
      ctx.globalAlpha=fade*(0.35+0.65*envS.daylight);
      ctx.translate(wp[0],wp[1]);
@@ -2934,7 +2982,7 @@ function drawShip(sh){
     var bt=bi/5-0.5;
     var bxp=proj(sh.x+hx*(L/2+0.15)-hy*bt*Wd*1.5,
                  sh.y+hy*(L/2+0.15)+hx*bt*Wd*1.5,-5.4);
-    var bsz=TW()*0.30;
+    var bsz=TW()*0.17;
     ctx.save();
     ctx.globalAlpha=0.30*(0.35+0.65*envS.daylight);
     ctx.translate(bxp[0],bxp[1]);
@@ -2943,7 +2991,7 @@ function drawShip(sh){
     ctx.restore();
    }
    var asp=proj(sh.x-hx*L/2,sh.y-hy*L/2,-5.4);
-   var asz=TW()*0.55;
+   var asz=TW()*0.30;
    ctx.save();
    ctx.globalAlpha=0.26*(0.35+0.65*envS.daylight);
    ctx.translate(asp[0],asp[1]);
@@ -6750,7 +6798,7 @@ function gzUpdate(dt){
    var _lt=tile(Math.floor(gz.x),Math.floor(gz.y));
    if(_lt&&_lt.t!=="sea"){
     gz.landed=true;gz.landT=0;gz.reported=true;
-    msg="ゴジラが沿岸部に上陸した";updateStatus();
+    msg="巨大生物が沿岸部に上陸した";updateStatus();
     /* the impact after the quiet swim: water thrown
        up, a wide ripple, the ground shakes */
     gzFire.push({kind:"splash",x:gz.x,y:gz.y,
@@ -6906,13 +6954,31 @@ function gzHeliUpdate(dt){
     they report it, and only a while after that does
     the helicopter fly in from far away. */
  if(investigating&&gz.broadcastPending){
-  if(!gz.discovered&&(gz.appearT||0)>=16){
-   gz.discovered=true;
-   msg="船の乗組員が、海面の背鰭を発見した";updateStatus();
-  }else if(gz.discovered&&!gz.reported&&(gz.appearT||0)>=28){
+  if(!gz.discovered&&(gz.appearT||0)>=16)gz.discovered=true;
+  if(gz.discovered&&!gz.reported&&(gz.appearT||0)>=28)
    gz.reported=true;
-   msg="通報が入った。海上自衛隊が確認に向かう";updateStatus();
+  /* v6.80 (Shoma 09:06): the crew and the JMSDF panic,
+     in their own words -- discovery, disbelief, the
+     report, the scramble, confirmation. Nobody knows
+     a name for it yet; it is an unidentified giant
+     creature until long after landfall. */
+  var _dlg=[
+   [16,"船員「……船長、あれ何ですか。海面に、背鰭が……」"],
+   [19,"船員「でかい。でかすぎる。クジラじゃありません、あれは」"],
+   [22,"船長「落ち着け。距離を取れ。……待て、こっちに来てるのか？」"],
+   [25,"船員「無線、無線！ 海保か自衛隊か、どっちに連絡するんです」"],
+   [28,"通報「こちら東京湾内の船舶。正体不明の巨大な背鰭を確認。繰り返す、正体不明の巨大生物が東京湾に出現」"],
+   [32,"海上自衛隊「了解。……今、巨大生物と言ったか。もう一度言ってくれ」"],
+   [36,"船員「間違いありません。背鰭が列になって、船より高く……動いてる、こっちへ来てる！」"],
+   [40,"海上自衛隊「確認のヘリを出す。船舶は直ちに離脱せよ。繰り返す、近づくな」"],
+   [44,"ヘリ「こちら確認機、離陸した。……本当に背鰭なのか」"],
+   [52,"船員「見えますか、そっちから。白い波が体を包んで、まっすぐ沿岸へ向かってます」"],
+   [60,"ヘリ「視認した。……なんだあれは。背鰭だ、間違いない。信じられんが、背鰭だ」"]];
+  var _di=gz._dlgI||0;
+  while(_di<_dlg.length&&(gz.appearT||0)>=_dlg[_di][0]){
+   msg=_dlg[_di][1];updateStatus();_di++;
   }
+  gz._dlgI=_di;
  }
  /* v6.74 (Shoma 08:20): stop the helicopter tracking
     him from the very start. The night-duty branch let
@@ -6940,10 +7006,8 @@ function gzHeliUpdate(dt){
    gzHeli.x=Math.max(2,Math.min(W-2,gz.x+20));
    gzHeli.y=Math.max(-8,coastY(gzHeli.x)-38);
    gzHeli.alt=investigating?150:190;
-   if(investigating){
-    msg="海上自衛隊のヘリコプターが近づいてくる";
-    updateStatus();
-   }
+   /* v6.80: the dialogue line at 44s carries the
+      dispatch; no separate status text over it */
   }
   return;
  }
@@ -7111,7 +7175,7 @@ function gzHeliUpdate(dt){
      the emergency broadcast only after landfall
      (Shoma 07:53-07:54) */
   gz.appearHold=7;
-  msg="背鰭を確認。ゴジラだ";
+  msg="正体不明の巨大生物、東京湾に出現";
   updateStatus();
  }
  if(gzHeli.depart>7){gzHeli.t=-1;gzHeli.wait=0;gzHeli.beam=0;}
@@ -7153,22 +7217,30 @@ function gzHeliLightDraw(){
   aim=[hp[0]+Math.cos(gzHeli.spin)*tw*4.5,
        hp[1]+Math.abs(Math.sin(gzHeli.spin))*tw*3.2];
  }
- [[0.46,0.028,1.55],[0.26,0.038,1.05],[0.12,0.05,0.62]]
- .forEach(function(L){
-  gzSoftStroke(ctx,function(){
-   ctx.beginPath();ctx.moveTo(hp[0],hp[1]+tw*0.10);
-   ctx.lineTo(aim[0],aim[1]);},
-   "255,246,222",L[1]*b,tw*L[0],tw*L[2]);
- });
- gzSoftGlow(ctx,aim[0],aim[1],tw*1.7,tw*1.45,
-  "255,246,220",0.10*b);
+ /* v6.80 (Shoma 09:07 screenshot): the beam read as a
+    thin line -- the stroke core accumulated along the
+    centre while its gaussian halo was too faint to see.
+    No stroke at all now: a cone of overlapping soft
+    glows widening from the lamp to the aim point, so
+    the light has no edge and no centre line. */
+ var _bx=hp[0],_by=hp[1]+tw*0.10;
+ var _bd=Math.hypot(aim[0]-_bx,aim[1]-_by);
+ var _steps=Math.max(6,Math.min(26,Math.round(_bd/(tw*0.55))));
+ for(var _bi=0;_bi<=_steps;_bi++){
+  var _bt=_bi/_steps;
+  var _br=tw*(0.22+1.55*Math.pow(_bt,1.25));
+  gzSoftGlow(ctx,_bx+(aim[0]-_bx)*_bt,_by+(aim[1]-_by)*_bt,
+   _br,_br*0.82,"255,246,222",(0.028+0.075*_bt)*b);
+ }
+ gzSoftGlow(ctx,aim[0],aim[1],tw*1.9,tw*1.6,
+  "255,246,220",0.16*b);
  var gp=proj(gzHeli.aimX==null?gz.x:gzHeli.aimX,
   gzHeli.aimY==null?gz.y:gzHeli.aimY,
   elevAt(gz.x,gz.y)+2);
  var poolK=1-Math.min(1,Math.max(0,
   ((gzHeli.aimZ==null?205:gzHeli.aimZ)-4)/201))*0.55;
- gzSoftGlow(ctx,gp[0],gp[1],tw*2.6,tw*1.15,
-  "255,240,205",0.20*b*poolK);
+ gzSoftGlow(ctx,gp[0],gp[1],tw*3.0,tw*1.35,
+  "255,240,205",0.26*b*poolK);
 }
 function gzHeliDraw(){
  if(gzHeli.t<0)return;
@@ -7358,7 +7430,7 @@ function gzDrawBody(beamFn){
      gzFire.push({kind:"ripple",x:gz.x,y:gz.y,
       z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,
       life:0,max:6,seed:rnd(),strength:0.6,scale:3.6});
-     msg="ゴジラが東京湾から上がってくる";updateStatus();
+     msg="巨大生物が東京湾から上がってくる";updateStatus();
     }
    }
   }
@@ -8849,7 +8921,7 @@ function gzSpawnGodzilla(route){
  gz.sink=1.54;gz.swimAmt=1;gz.broadcastPending=true;gz.risen=false;
  gz.tsunamiPending=true;
  gz.appearHold=999;gz.appearT=0;
- gz.discovered=false;gz.reported=false;gz.heliWait0=0;
+ gz.discovered=false;gz.reported=false;gz.heliWait0=0;gz._dlgI=0;
  gz.chaseMsg=false;gz.chaseT=0; /* v6.74: chase film replays next time */
  gz.shipBiteShip=null;gz.shipBiteT=null;gz.shipBiteDone=false;
  gz.shipBiteHit=false;gz.shipBiteDropped=false;
@@ -10226,11 +10298,20 @@ function cityEnvFlash(base,f){
 function cityEnv(){
  var flash=gzFlashDaylight();
  var nowMs=Date.now();
+ var _tmKey=null;
+ try{_tmKey=localStorage.getItem("damplow.timeMode");}catch(e){}
  if(cityEnvCur&&nowMs-cityEnvAt<1000&&
+    cityEnvCur._tmKey===_tmKey&&
     !window.__damplowCityEnvOverride)
   return flash>0?cityEnvFlash(cityEnvCur,flash):cityEnvCur;
  var n=torideNowParts();
- var minutes=(n.hour%24)*60+n.minute+n.second/60;
+ /* v6.80 (Shoma 09:05): time-of-day switch restored --
+    real time / morning / night, shared with the 3D world
+    through localStorage damplow.timeMode. */
+ var _tm=null;
+ try{_tm=localStorage.getItem("damplow.timeMode");}catch(e){}
+ var minutes=_tm==="morning"?480:_tm==="night"?1320
+  :(n.hour%24)*60+n.minute+n.second/60;
  var doy=Math.floor((Date.UTC(n.year,n.month-1,n.day)-
   Date.UTC(n.year,0,0))/86400000);
  var decl=-23.44*Math.cos((360/365)*(doy+10)*Math.PI/180);
@@ -10291,7 +10372,7 @@ function cityEnv(){
  var ov=window.__damplowCityEnvOverride;
  if(ov){for(var k in ov)env[k]=ov[k];
   if(ov.daylight!=null&&ov.night==null)env.night=1-ov.daylight;}
- cityEnvCur=env;cityEnvAt=nowMs;
+ env._tmKey=_tmKey;cityEnvCur=env;cityEnvAt=nowMs;
  return flash>0?cityEnvFlash(env,flash):env;
 }
 function cityGlow(x,y,rx,ry,stops){

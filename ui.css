@@ -1218,3 +1218,18 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
 .hv-vp-tbtn{ width:13px; height:11px; font-size:9px; }
 .hv-vp-body{ padding:2px; }
 .hv-vp-side,.hv-vp-seekrow,.hv-vp-btns,.hv-vp-note{ display:none; }
+
+/* v6.80 (Shoma 08:58 screenshot): the teal band between the
+   world frame and the pill tabs (~94pt on his iPhone) was
+   empty desktop background. .hv-col height was
+   100dvh - header - 54px - safe-bottom, but 100dvh on the
+   home-screen app already excludes the safe areas, so the
+   header and the home-indicator area were subtracted twice
+   and the world frame ended ~94pt above the pill tabs.
+   Pin the column between the header and the pill bar
+   instead of computing its height from dvh. */
+#view-home .hv-col{position:fixed;left:0;right:0;
+  top:var(--hdrh);bottom:calc(48px + env(safe-area-inset-bottom, 0px));
+  height:auto}
+@media (orientation:landscape) and (max-height:500px){
+  #view-home .hv-col{bottom:calc(42px + env(safe-area-inset-bottom, 0px))}}
