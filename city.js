@@ -9230,7 +9230,7 @@ function gzDrawBody(beamFn){
          plates and ride the same wave, so head and row
          read as one animal, not two floating pieces */
       _sx=x+0.26;_sy=y+_waveY+(_biteE?_biteE.shakeY:0);
-      _sz=1.44+(z-2.11)+_waveZ*0.3 /* v6.75: only crown of head out */
+      _sz=1.50+(z-2.11)+_waveZ*0.3 /* v6.89: head rides with the raised trunk, not below it */
        +(_biteE?_biteE.headZ:0);
       if(_biteE&&_biteE.pitch){
        /* nose up as he rises under the hull, snap down
@@ -9253,8 +9253,21 @@ function gzDrawBody(beamFn){
          a smooth function of (x,z), so faces cannot
          tear; the waterline cull keeps only the part
          at the surface. */
+      /* v6.89 (Shoma 10:01-10:02): still sparse -- "probably
+         just head and dorsal fins; add the trunk or it stays
+         hollow". The v6.88 back was only the strip of skin
+         within ~0.09 of the dorsal line (top at 1.58 against
+         a 1.54 waterline, 1:1 drop, centroid cull at -0.05),
+         so the flanks were all culled and the row floated on
+         a ribbon. The trunk now rides higher (top 1.68) and
+         the drop below the dorsal line is compressed (0.58),
+         so skin ~0.48 below the back still breaks the
+         surface: shoulders, ribcage and waist show as one
+         awash trunk mass between head and waist, plates
+         rooted in it, tail still sinking astern of the
+         waist to propel him under water. */
       _sx=x+0.55;_sy=y+_waveY;
-      _sz=1.58-Math.max(0,gzInterp(DORSAL_BASE,Math.min(0.3,x))-z)
+      _sz=1.68-Math.max(0,gzInterp(DORSAL_BASE,Math.min(0.3,x))-z)*0.58
        -0.85*smooth01((-x-0.55)/1.15)
        +(_biteE?_biteE.bodyZ:0);
      }else{ /* limbs: under water, not drawn */
@@ -9735,7 +9748,10 @@ function gzDrawBody(beamFn){
     /* v6.88: plate roots sit in the foam (-0.30),
        but skin faces must centre at the surface or
        they hang as sheets below the back */
-    if(_zSum/(_fc.length-1)<=(fi>=GZ_BODY_MESH.fr[6][0]?-0.30:-0.05))continue;
+    /* v6.89: skin cull relaxed -0.05 -> -0.14 so the trunk
+       flanks (compressed drop, above) actually draw; faces
+       are small triangles, so no sheet hangs below the back */
+    if(_zSum/(_fc.length-1)<=(fi>=GZ_BODY_MESH.fr[6][0]?-0.30:-0.14))continue;
    }else{
     /* v6.79: during the rise a face drawn for one
        vertex above water hung as a black sheet below

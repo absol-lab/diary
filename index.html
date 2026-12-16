@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="6.88">
+<meta name="app-version" content="6.89">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -73,7 +73,7 @@
 /* v5.48: a movie scene plays where the house picture is, once the
    clip arrives; until then (or if it never does) the house stays. */
 .boot-video{position:absolute;inset:0;z-index:1;width:100%;height:100%;
-  object-fit:cover;image-rendering:pixelated;opacity:0;filter:brightness(1.22) saturate(1.10); /* v6.85: clips fade in from near-black; the frame read as a dark blue slab */
+  object-fit:cover;opacity:0; /* v6.89 (Shoma 10:01): loading movie was choppy. The v6.85 brightness/saturate filter forced a GPU filter pass on every video frame and took the element off Safari's hardware video compositing path; pixelated scaling did the same. Playback now starts mid-scene (v6.85), so the brightness lift is no longer needed -- no filter, plain hardware-composited video. */
   transition:opacity .45s steps(5,end);pointer-events:none;background:#000}
 .boot-video.on{opacity:1}
 .boot-statusrow{position:relative;display:flex;align-items:baseline;justify-content:center;margin-top:11px;font-size:16px;line-height:1.35;
@@ -217,7 +217,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=688"></script>
+  <script src="app-bgm-tracks.js?v=689"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -241,14 +241,14 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false;
     var STAGES=[
-      {css:'app.css?v=688',w:195},{css:'ui.css?v=688',w:192},
-      {js:'app-core.js?v=688',w:33},{js:'app-diary.js?v=688',w:51},
-      {js:'app-settings.js?v=688',w:72},{js:'app-sync.js?v=688',w:17},
-      {js:'app-memo.js?v=688',w:37},{js:'app-update.js?v=688',w:4},
-      {js:'app-todo.js?v=688',w:99},{js:'app-home.js?v=688',w:8},
-      {js:'app-money.js?v=688',w:19},{js:'app-init.js?v=688',w:2},
-      {js:'app-bgm.js?v=688',w:57},
-      {js:'app-sc2000.js?v=688',w:30}
+      {css:'app.css?v=689',w:195},{css:'ui.css?v=689',w:192},
+      {js:'app-core.js?v=689',w:33},{js:'app-diary.js?v=689',w:51},
+      {js:'app-settings.js?v=689',w:72},{js:'app-sync.js?v=689',w:17},
+      {js:'app-memo.js?v=689',w:37},{js:'app-update.js?v=689',w:4},
+      {js:'app-todo.js?v=689',w:99},{js:'app-home.js?v=689',w:8},
+      {js:'app-money.js?v=689',w:19},{js:'app-init.js?v=689',w:2},
+      {js:'app-bgm.js?v=689',w:57},
+      {js:'app-sc2000.js?v=689',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     /* v6.82 (Shoma 09:26): loading started at 98%.
@@ -738,7 +738,19 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
         return loadStageRetry(stage,false,6).then(function(){
           doneWeight+=stage.w; stageIndex++;
           set(Math.min(55,Math.round(doneWeight/TOTAL*55)));
-          return new Promise(function(r){ setTimeout(r,0); }).then(loop);
+          /* v6.89: stages used to run back to back with only
+             setTimeout(0) between them, so the main thread
+             never idled long enough for the loading movie to
+             present frames smoothly. While Loading is up,
+             wait for a presented frame between stages. */
+          return new Promise(function(r){
+            if(!loading){ setTimeout(r,0); return; }
+            var yielded=false;
+            function go(){ if(!yielded){ yielded=true; r(); } }
+            requestAnimationFrame(function(){
+              requestAnimationFrame(go); });
+            setTimeout(go,60);
+          }).then(loop);
         });
       })();
       essentialPromise.catch(function(){ essentialPromise=null; });
@@ -771,6 +783,14 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
          the world actually rendering (watchWorld stable
          frames). Loading happens ON the Loading screen;
          there is no Loading text inside the world frame. */
+      /* v6.89: once watchWorld has proven the world renders,
+         stop its loop until entry (hideSplash reactivates).
+         It was rendering the full 3D scene behind the Loading
+         dialog the whole time, competing with the movie for
+         GPU/main thread. setActive(false) is a no-op once
+         stopped, so calling it on every milestone is cheap. */
+      if(loading&&world&&!entered&&window.HVWorld&&HVWorld.setActive)
+        HVWorld.setActive(false);
       if(done||entered||!scripts||!update||!world||essentialError||!loading) return;
       if(pctShown<100){ set(100); /* count up to 100 first */
         /* v6.85: but never sit at 99% -- if the count-up
@@ -837,7 +857,10 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
     }
     function bootB64ToBlob(b64,mime){
       return new Promise(function(resolve,reject){
-        var parts=[],i=0,SLICE=1048576;
+        /* v6.89: smaller decode slices while Loading is up,
+           so a late-arriving clip/track does not stall the
+           movie in 1MB atob chunks */
+        var parts=[],i=0,SLICE=loading?262144:1048576;
         (function step(){
           try{
             var end=Math.min(b64.length,i+SLICE);
