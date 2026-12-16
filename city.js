@@ -5332,13 +5332,18 @@ function gzThemePrime(){
   gzSetVol(el,gzAudio.themeGain,0);
   var pr=el.play();
   var stop=function(){
+   /* v7.11: priming is async. If the Suite has already
+      started for real (rising/landfall) by the time this
+      resolves, pausing + rewinding here is exactly the
+      momentary rollback Shoma heard. Leave it playing. */
+   if(gz.themeOn)return;
    try{el.pause();el.currentTime=0;}catch(e){}
    el.volume=keepVol;};
   if(pr&&pr.then)pr.then(stop).catch(function(){});
   else stop();
  }catch(e){}
 }
-function gzAppearanceAudio(){
+function gzAppearanceAudio(force){
  if(gz.omenT>=0)return; /* v6.26: the omen comes first */
  /* v6.65 (Shoma 06:15): the Suite starts when he
     lands on the coast, not at the fins / helicopter /
@@ -5346,6 +5351,20 @@ function gzAppearanceAudio(){
     (gzUpdate), this is a no-op and the approach stays
     quiet after the omen cut the town music. */
  if(gz.landed===false&&!gz.risen)return; /* v6.75: music from rising */
+ /* v7.11 (Shoma 13:04: the landfall music momentarily
+    rolls back and replays, or skips): the Suite now
+    starts at RISING (v6.75), and this was called AGAIN
+    at landfall, unconditionally pausing and rewinding
+    currentTime to 0 -- the rollback. Once it is on for
+    this appearance, later calls only make sure it is
+    sounding; they never rewind it. Only an explicit
+    force (the test button's "from the top") restarts. */
+ if(gz.themeOn&&!force){
+  gzBgmStop(true);
+  if(!gzAudio.theme)gzLoadAudio();
+  else if(gzAudio.theme.paused&&!gzBeamSilence())gzThemeStart();
+  return;
+ }
  gzBgmStop(true);
  gz.themeOn=true;gz.themeStarted=false;
  gz.roared=false;gz.roarIn=-1;gz.roarPending=false;
@@ -5378,11 +5397,41 @@ function gzThemeStart(instant){
   if(!gz.roared&&gz.roarIn<0&&gz.mode!=="leave")gz.roarIn=7;
  };
  if(gzAudio.theme.paused){
-  gzSetVol(gzAudio.theme,gzAudio.themeGain,instant?0.55:0);
-  var pr=gzAudio.theme.play();
-  if(pr&&pr.then)pr.then(_started)
-   .catch(function(){gz.themeRetry=0.8;});
-  else _started();
+  /* v7.11: a routed element whose context is suspended/
+     interrupted keeps advancing inaudibly, so when sound
+     returns the music has skipped ahead. Hold it paused
+     (position preserved) until the context runs; the
+     retry loop / watchdog calls back in. Also never
+     stack play() calls while one is still pending --
+     interrupting a pending play is another restart. */
+  if(gzAudio.theme._gzRouted&&gzAudio.ctx&&
+     gzAudio.ctx.state!=="running"){
+   gz.themeRetry=0.3;
+  }else if(!gzAudio.theme._gzPlayPending){
+   gzSetVol(gzAudio.theme,gzAudio.themeGain,instant?0.55:0);
+   var _gen=(gzAudio.theme._gzPlayGen||0)+1;
+   gzAudio.theme._gzPlayGen=_gen;
+   gzAudio.theme._gzPlayPending=true;
+   var pr=gzAudio.theme.play();
+   if(pr&&pr.then)pr.then(function(){
+     if(gzAudio.theme._gzPlayGen===_gen)
+      gzAudio.theme._gzPlayPending=false;
+     _started();
+    }).catch(function(){
+     if(gzAudio.theme._gzPlayGen===_gen){
+      gzAudio.theme._gzPlayPending=false;
+      gz.themeRetry=0.8;
+     }
+    });
+   else{gzAudio.theme._gzPlayPending=false;_started();}
+  }
+ }else if(gzAudio.theme._gzRouted&&gzAudio.ctx&&
+     gzAudio.ctx.state!=="running"){
+  /* v7.11: playing into a stopped context = silent
+     advance = skip. Pause in place; resume same spot. */
+  try{gzAudio.theme.pause();}catch(e){}
+  gz.themeRetry=0.3;
+  return;
  }else{
   /* v6.93: "playing" is not "audible" -- a theme left
      running at gain 0 / volume 0 after an overlap was
@@ -5419,7 +5468,11 @@ function gzAudioWatchdog(dt){
  if(_here&&gz.themeOn&&gzAudio.theme&&!gzBeamSilence()&&
     gz.omenT<0){
   if(gzAudio.theme.paused)gzThemeStart();
-  else{
+  else if(gzAudio.theme._gzRouted&&gzAudio.ctx&&
+     gzAudio.ctx.state!=="running"){
+   try{gzAudio.theme.pause();}catch(e){}
+   gz.themeRetry=0.3;
+  }else{
    var _cur2=gzAudio.theme._gzRouted&&gzAudio.themeGain?
     gzAudio.themeGain.gain.value:gzAudio.theme.volume;
    if(_cur2<0.05&&!(gzAudio.themeFade&&
@@ -11427,7 +11480,7 @@ function gzTestSummon(){
   gzStartOmen(godzillaRoute());
  }else if(gz.act==="beam"){
   /* mid-beam the music belongs to the beam timeline */
-  gz.landed=true;gzAppearanceAudio();
+  gz.landed=true;gzAppearanceAudio(true);
   msg="ゴジラ出現（曲を最初から）";
  }else{
   gzStartOmen(null);
