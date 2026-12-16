@@ -1,7 +1,7 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). SimCity (取手駅東口). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 (function(){
   var st=document.createElement('style');
-  st.textContent="#simCity{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:120;display:none;flex-direction:column;overflow:hidden;box-sizing:border-box;padding-bottom:calc(48px + env(safe-area-inset-bottom,0px));background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:flex-start;align-content:flex-start;height:80px;box-sizing:border-box;overflow:hidden;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-titlebar,#simCity #scMenuBar,#simCity .sc-status,#simCity .sc-msg{flex:none}\n#simCity .sc-main{flex:1 1 auto;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1 1 auto;position:relative;min-width:0;min-height:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:auto}\n#simCity #scLabels{z-index:2;pointer-events:none;image-rendering:auto}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px;font-size:15px;line-height:1.35;height:74px;box-sizing:border-box;overflow:hidden}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n#simCity .sc-rotbtn{position:absolute;top:8px;z-index:3;display:none;width:48px;height:40px;font-family:inherit;font-size:19px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-rotbtn:active{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080)}\n#simCity #scRotL{right:62px}#simCity #scRotR{right:8px}\n#simCity.interior .sc-rotbtn{display:block}\n@media (orientation:landscape) and (max-height:540px){\n#simCity{padding-bottom:calc(42px + env(safe-area-inset-bottom,0px))}\n#simCity .sc-titlebar{padding:2px calc(6px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:14px;line-height:1.15}\n#simCity #scMenuBar{display:flex;align-items:stretch}\n#simCity .sc-menubar{flex:none;height:22px}\n#simCity .sc-infostrip{flex:1 1 auto;min-width:0;height:22px;border-bottom:1px solid #808080}\n#simCity .sc-status{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;height:auto;gap:2px 8px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25}\n#simCity .sc-tools{width:calc(54px + env(safe-area-inset-left,0px));padding:2px 2px 2px calc(2px + env(safe-area-inset-left,0px))}\n#simCity .sc-tool{min-height:38px;font-size:12px}\n#simCity .sc-msg{height:32px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n}\n";
+  st.textContent="#simCity{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:120;display:none;flex-direction:column;overflow:hidden;box-sizing:border-box;padding-bottom:calc(48px + env(safe-area-inset-bottom,0px));background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:flex-start;align-content:flex-start;height:80px;box-sizing:border-box;overflow:hidden;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-titlebar,#simCity #scMenuBar,#simCity .sc-status,#simCity .sc-msg{flex:none}\n#simCity .sc-main{flex:1 1 auto;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:58px;display:flex;flex-direction:column;gap:2px;padding:3px 2px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;min-height:44px;padding:2px 1px;font-family:inherit;font-size:13px;line-height:1.15;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:9px;margin:0 5px 2px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1 1 auto;position:relative;min-width:0;min-height:0;background:#5d8a4a}\n#simCity canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:auto}\n#simCity #scCanvas{image-rendering:pixelated}\n#simCity #scLabels{z-index:2;pointer-events:none;image-rendering:auto}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px;font-size:15px;line-height:1.35;height:74px;box-sizing:border-box;overflow:hidden}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n#simCity .sc-rotbtn{position:absolute;top:8px;z-index:3;display:none;width:48px;height:40px;font-family:inherit;font-size:19px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-rotbtn:active{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080)}\n#simCity #scRotL{right:62px}#simCity #scRotR{right:8px}\n#simCity.interior .sc-rotbtn{display:block}\n@media (orientation:landscape) and (max-height:540px){\n#simCity{padding-bottom:calc(42px + env(safe-area-inset-bottom,0px))}\n#simCity .sc-titlebar{padding:2px calc(6px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:14px;line-height:1.15}\n#simCity #scMenuBar{display:flex;align-items:stretch}\n#simCity .sc-menubar{flex:none;height:22px}\n#simCity .sc-infostrip{flex:1 1 auto;min-width:0;height:22px;border-bottom:1px solid #808080}\n#simCity .sc-status{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;height:auto;gap:2px 8px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25}\n#simCity .sc-tools{width:calc(54px + env(safe-area-inset-left,0px));padding:2px 2px 2px calc(2px + env(safe-area-inset-left,0px))}\n#simCity .sc-tool{min-height:38px;font-size:12px}\n#simCity .sc-msg{height:32px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n}\n";
   document.head.appendChild(st);
   var wrap=document.createElement('div');
   wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"Dampcity 東京湾岸\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">東京湾岸 - Dampcity v"+(typeof APP_VERSION!=='undefined'?APP_VERSION:'')+"</span></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。指1本のドラッグで回転、指2本で拡大と移動、建物をタップで中へ。中ではドラッグで部屋を回転\"></canvas>\n      <canvas id=\"scLabels\" aria-hidden=\"true\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotL\" aria-label=\"部屋を左へ回転\">↺</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotR\" aria-label=\"部屋を右へ回転\">↻</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
@@ -1301,16 +1301,34 @@ function TW(){if(streetTWOn&&streetBasis)return streetBasis.tw;
  return viewMode==="top"?56*cam.zoom:64*cam.zoom;}
 function TH(){return viewMode==="top"?56*cam.zoom:32*cam.zoom;}
 var MAP_CX=W/2,MAP_CY=H/2;
+/* PS1 pipeline (Shoma 2026-12-17 00:06: Dampcity had
+   no PS1 feel at all). Root cause measured in the real
+   app: v6.63 raised the backing store to device
+   resolution (664x1150 for a 332x575 stage, 2x) with
+   image-rendering:auto, so every polygon edge, texture
+   and glow was anti-aliased smooth -- the opposite of
+   the era. The town now renders into a small fixed
+   framebuffer (see resize), upscales nearest-neighbour,
+   snaps projected vertices to that framebuffer grid
+   (the wobble when the camera moves), samples textures
+   nearest at half resolution, shades in 15-bit colour
+   and finishes with ordered dither (ps1Post). Labels
+   keep their own sharp layer so names stay readable. */
+var ps1Scale=0.55;
+function ps1Snap(p){
+ var st=1/Math.max(0.2,ps1Scale);
+ return [Math.round(p[0]/st)*st,Math.round(p[1]/st)*st];
+}
 function proj(x,y,z){
  if(streetProjOn&&streetProjectFn)
-  return streetProjectFn(x,y,z||0);
+  return ps1Snap(streetProjectFn(x,y,z||0));
  if(typeof gl3!=="undefined"&&gl3.on&&gl3.mat){
   var gx=x+projOX,gy=y+projOY;
   if(projRot){var gdx=gx-projPivotX,gdy=gy-projPivotY,
     gco=Math.cos(projRot),gsi=Math.sin(projRot);
    gx=projPivotX+gdx*gco-gdy*gsi;
    gy=projPivotY+gdx*gsi+gdy*gco;}
-  return gl3Project(gx,gy,z||0);
+  return ps1Snap(gl3Project(gx,gy,z||0));
  }
  x+=projOX;y+=projOY;
  if(projRot){var dx=x-projPivotX,dy=y-projPivotY,
@@ -1319,8 +1337,8 @@ function proj(x,y,z){
  if(cam.rot){var mx=x-MAP_CX,my=y-MAP_CY,
    mc=Math.cos(cam.rot),ms=Math.sin(cam.rot);
   x=MAP_CX+mx*mc-my*ms;y=MAP_CY+mx*ms+my*mc;}
- if(viewMode==="top")return [cam.ox+x*TW(),cam.oy+y*TH()];
- return [cam.ox+(x-y)*TW()/2,cam.oy+(x+y)*TH()/2-(z||0)*cam.zoom];
+ if(viewMode==="top")return ps1Snap([cam.ox+x*TW(),cam.oy+y*TH()]);
+ return ps1Snap([cam.ox+(x-y)*TW()/2,cam.oy+(x+y)*TH()/2-(z||0)*cam.zoom]);
 }
 /* Which way the viewer stands, in world axes. Rotating the
    map turns the viewer around the town, so faces that were
@@ -1406,8 +1424,9 @@ function shade(hex,f){
  r*=ff*amb*(1+0.16*tw)*(1-0.10*rn);
  g*=ff*amb*(1+0.03*tw)*(1-0.08*rn);
  b*=ff*(0.34+0.66*dl)*(1-0.22*tw)*(1-0.04*rn);
- var out="rgb("+Math.min(255,Math.round(r))+","+
-  Math.min(255,Math.round(g))+","+Math.min(255,Math.round(b))+")";
+ function q15(v){v=Math.max(0,Math.min(255,v));
+  return Math.round(Math.round(v/255*31)/31*255);}
+ var out="rgb("+q15(r)+","+q15(g)+","+q15(b)+")";
  if(shadeCacheN>6000){shadeCache={};shadeCacheN=0;}
  shadeCache[key]=out;shadeCacheN++;
  return out;
@@ -2343,7 +2362,7 @@ function gzDrawWallFire(cx,baseY,w,h,seed,alpha){
  var img=gzWallFireImg,now=performance.now()/1000;
  ctx.save();
  ctx.globalCompositeOperation="lighter";
- ctx.imageSmoothingEnabled=true;
+ ctx.imageSmoothingEnabled=false;
  if(img.naturalWidth===img.naturalHeight&&
     img.naturalWidth>=256){
   /* real 8x8 sheet: 64 frames at 30fps, per-fire phase */
@@ -2539,7 +2558,7 @@ function gzDrawPfxMushroom(p){
         age<11?4:age<15?5:6;
  ctx.save();
  ctx.globalCompositeOperation="source-over";
- ctx.imageSmoothingEnabled=true;
+ ctx.imageSmoothingEnabled=false;
  ctx.globalAlpha=0.98*fade;
  /* measured strip: stem foot at y=127/160, cap
     centre x=80/160. Anchor foot to impact, shear so
@@ -2783,8 +2802,9 @@ function drawBuilding(x,y,a){
 var houseTex=null;
 function makeHouseTex(){
  function tile(draw){
-  var c=document.createElement("canvas");c.width=c.height=128;
+  var c=document.createElement("canvas");c.width=c.height=64;
   var g=c.getContext("2d"),seed=1234567;
+  g.scale(0.5,0.5); /* PS1: 64px texture, drawn in 128 coords */
   function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;
    return seed/0x7fffffff;}
   draw(g,rnd);
@@ -2888,7 +2908,7 @@ function texFace(pts,pat,repX,repY,seed,alpha){
  var ux=p1[0]-p0[0],uy=p1[1]-p0[1];
  var vx=p3[0]-p0[0],vy=p3[1]-p0[1];
  if(Math.abs(ux*vy-uy*vx)<5)return;
- var W=128*repX,H=128*repY;
+ var W=64*repX,H=64*repY;
  ctx.save();
  if(pts.length===3){
   ctx.beginPath();ctx.moveTo(p0[0],p0[1]);
@@ -9735,6 +9755,22 @@ function gzUpdate(dt){
  if(gz.landed===false&&(gz.swimAmt||0)>0.2)
   speed=Math.max(speed,0.85); /* v6.82: swimming advance must read */
  if(gz._shipChaseSpeed)speed=Math.max(speed,gz._shipChaseSpeed);
+ /* v7.37 (Shoma 2026-12-17 00:08): face out to torso
+    up was too fast -- slower reads as a giant. The
+    advance itself eases down through the underwater
+    switch (0.85 -> 0.34 tiles/s) and stays slow while
+    the back, shoulders and torso come out, only
+    gathering back to walking pace as the sink reaches
+    walking depth. Combined with the heavier sink
+    inertia below, the rise takes roughly three times
+    as long. */
+ if(gz.landed===false&&(gz.landModelAmt||0)>0.02&&
+    (gz.sink||0)>0.36&&!(typeof gzWada!=="undefined"&&gzWada.active)){
+  var _riseCap=(gz.landModelAmt<1)
+   ?0.85-0.51*smooth01(gz.landModelAmt)
+   :0.34+0.18*smooth01((1.20-(gz.sink||0))/0.86);
+  speed=Math.min(speed,_riseCap);
+ }
  if(typeof gzWada!=="undefined"&&gzWada.active){
   if(gzWada.phase==="lure")speed=0.62;
   else if(gzWada.phase!=="plan")speed=0;
@@ -11288,7 +11324,13 @@ function gzDrawBody(beamFn){
       v6.87: rising tracks the shallowing depth
       closely too (tau 0.65), or inertia would keep
       him swimming until the shoreline again. */
-   var _tau=(target<(gz.sink||0))?0.38 /* v6.90: rise tracks the shallows sooner */
+   /* v7.37 (Shoma 2026-12-17 00:08): rising inertia
+      is heavy now (tau 0.38 -> 1.2s) so the torso
+      comes up through the surface slowly instead of
+      tracking the depth curve tightly. The slowed
+      advance above gives it the time to settle by
+      walking depth. */
+   var _tau=(target<(gz.sink||0))?1.2
     :(gz.landModelAmt<1?0.35:0.9);
    gz.sink=(gz.sink||0)+(target-(gz.sink||0))*
     (1-Math.exp(-_dtS/_tau));
@@ -20707,17 +20749,21 @@ function drawInterior(dt){
 function resize(){
  var r=stage.getBoundingClientRect();
  if(!(r.width>0&&r.height>0))return;
- /* v6.63 (Shoma 2026-12-16 00:07): 0.62x backing made
-    the true-3D town a smear of huge pixels. Render at
-    device resolution (capped by total pixels so the
-    phone keeps up); the era look lives in the models
-    and colours, not in a crushed framebuffer. */
- var scale=Math.min(2,window.devicePixelRatio||1,
-  Math.sqrt(2800000/Math.max(1,r.width*r.height)));
- scale=Math.max(1,scale);
- canvas.width=Math.max(160,Math.round(r.width*scale));
- canvas.height=Math.max(160,Math.round(r.height*scale));
+ /* PS1 framebuffer (Shoma 2026-12-17 00:06): the
+    v6.63 device-resolution backing (2x, smoothed)
+    erased the era look entirely. Render small --
+    about 0.55x CSS, capped near a 320x448 frame --
+    and let image-rendering:pixelated upscale it
+    nearest-neighbour, so edges step and textures
+    chunk like the hardware did. Coordinates stay in
+    CSS pixels via the transform. */
+ var scale=Math.min(0.55,320/r.width,448/r.height);
+ scale=Math.max(0.25,scale);
+ ps1Scale=scale;
+ canvas.width=Math.max(120,Math.round(r.width*scale));
+ canvas.height=Math.max(120,Math.round(r.height*scale));
  ctx.setTransform(canvas.width/r.width,0,0,canvas.height/r.height,0,0);
+ ctx.imageSmoothingEnabled=false;
  viewW=r.width;viewH=r.height;
  /* v5.91 (Shoma 14:27): labels were crushed and unreadable.
     v5.93 (Shoma 14:34): reverse-zoom makes the text smaller
@@ -20775,6 +20821,31 @@ window.addEventListener("orientationchange",function(){
  queueResize();setTimeout(queueResize,60);setTimeout(queueResize,300);});
 if(window.visualViewport)
  window.visualViewport.addEventListener("resize",queueResize);
+/* PS1 finish: ordered (Bayer) dither into 15-bit
+   colour, the way the hardware's gradients banded and
+   speckled instead of blending smooth. Runs on the
+   small framebuffer only; the label layer is separate
+   and stays sharp. */
+var PS1_BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+function ps1Post(){
+ var w=canvas.width,h=canvas.height;
+ if(!w||!h||w>512||h>640)return;
+ var img;
+ try{img=ctx.getImageData(0,0,w,h);}catch(e){return;}
+ var d=img.data,step=255/31;
+ for(var y=0;y<h;y++){
+  var brow=(y&3)*4,base=y*w*4;
+  for(var x=0;x<w;x++){
+   var i=base+x*4;
+   var t=(PS1_BAYER[brow+(x&3)]/16-0.5)*step;
+   d[i]=Math.round((d[i]+t)/step)*step;
+   d[i+1]=Math.round((d[i+1]+t)/step)*step;
+   d[i+2]=Math.round((d[i+2]+t)/step)*step;
+  }
+ }
+ ctx.save();ctx.setTransform(1,0,0,1,0,0);
+ ctx.putImageData(img,0,0);ctx.restore();
+}
 function frameDraw(now){
  if(Math.abs(stage.clientWidth-viewW)>1||
     Math.abs(stage.clientHeight-viewH)>1)resize();
@@ -20794,7 +20865,8 @@ function frameDraw(now){
  if(_sec!==frameDraw._sec){frameDraw._sec=_sec;
   if(!interior)updateStatus();}
  pendingLabels=[];
- if(interior){drawInterior(dt);drawLabels();}else{drawCity(dt);drawLabels();}
+ if(interior){drawInterior(dt);}else{drawCity(dt);}
+ ps1Post();drawLabels();
 }
 function centerCam(){
  var r=stage.getBoundingClientRect();
