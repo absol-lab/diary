@@ -589,7 +589,7 @@ var camFocusAuto=false;
    disengages, the city closes, or fingers take over. */
 var camFocusVel={x:0,y:0};
 var camFocusZoomVel=0;
-var camFocusArrived=false;
+var camFocusArrived=false,camFocusArrivedAt=0;
 function camFocusResetApproach(){
  camFocusVel.x=0;camFocusVel.y=0;
  camFocusZoomVel=0;camFocusArrived=false;
@@ -618,7 +618,12 @@ var streetMode=false;
 var streetArm=false;
 var streetCam={az:null,azOff:0,pitchOff:0,
  dist:13.5,distT:13.5,cz:null,manual:false,
- walkX:0,walkY:0,keys:{}};
+ walkX:0,walkY:0,keys:{},
+ /* v7.15 (Shoma 14:39): Minecraft first person -- one
+    person's eyes, look all around on your own axis
+    (yaw/pitch), walk forward/back/left/right. */
+ yaw:null,pitch:0.16,fov:1,heliErrorT:0};
+var heliArm=false;
 var streetBasis=null,streetActorBasis=null;
 var streetProjectFn=null,streetViewer=null;
 var streetProjOn=false,streetTWOn=false;
@@ -630,13 +635,20 @@ streetBtn.type="button";streetBtn.className="sc-tool";
    starts standing where you tapped. Pressing it again
    while armed enters at the automatic viewpoint;
    pressing it in street mode returns to the town. */
-streetBtn.style.cssText="position:absolute;right:10px;"+
- "bottom:10px;z-index:4;width:68px;min-height:56px;"+
+/* v7.15 (Shoma 14:30): the independent button sits on
+   the LEFT, stacked above the walk stick. */
+streetBtn.style.cssText="position:absolute;left:10px;"+
+ "bottom:142px;z-index:4;width:68px;min-height:56px;"+
  "font-size:15px";
 function streetEnter(px,py){
+ if(typeof anomalyPanel!=="undefined")
+  anomalyPanel.style.display="none";
  streetMode=true;streetArm=false;streetCam.heli=false;
+ heliArm=false;
  streetCam.az=null;streetCam.azOff=0;
  streetCam.pitchOff=0;streetCam.cz=null;
+ streetCam.yaw=null;streetCam.pitch=0.16;
+ streetCam.fov=1;streetCam.heliErrorT=0;
  streetCam.walkX=0;streetCam.walkY=0;
  if(px!=null){
   streetCam.px=px;streetCam.py=py;
@@ -646,7 +658,7 @@ function streetEnter(px,py){
   streetCam.manual=false;
  }
  syncTools();
- msg="煽り視点（街の人の目線）。左下で歩ける";
+ msg="一人称視点。左下で歩く、ドラッグで見渡す";
  updateStatus();
 }
 streetBtn.addEventListener("click",function(){
@@ -668,20 +680,127 @@ stage.appendChild(streetBtn);
    otherwise, cockpit frame and all. */
 var heliBtn=document.createElement("button");
 heliBtn.type="button";heliBtn.className="sc-tool";
-heliBtn.style.cssText="position:absolute;right:10px;"+
- "bottom:76px;z-index:4;width:68px;min-height:56px;"+
+heliBtn.style.cssText="position:absolute;left:10px;"+
+ "bottom:208px;z-index:4;width:68px;min-height:56px;"+
  "font-size:15px";
 heliBtn.addEventListener("click",function(){
  if(typeof gzCamLocked==="function"&&gzCamLocked())return;
  if(streetMode&&streetCam.heli){
   streetMode=false;streetCam.heli=false;
+  streetCam.heliErrorT=0;
   syncTools();msg="通常視点";updateStatus();return;
  }
- streetMode=true;streetArm=false;streetCam.heli=true;
- streetCam.az=null;streetCam.azOff=0;streetCam.pitchOff=0;
- streetCam.cz=null;streetCam.walkX=0;streetCam.walkY=0;
- syncTools();msg="ヘリの中からの視点";updateStatus();});
+ /* v7.15 (Shoma 14:42-14:43): ride a helicopter that
+    is really flying -- press this, then tap the
+    flying helicopter itself to choose it. */
+ if(heliArm){heliArm=false;syncTools();
+  msg="通常視点";updateStatus();return;}
+ heliArm=true;streetArm=false;syncTools();
+ msg=(typeof gzHeli!=="undefined"&&gzHeli.t>=0&&
+   gzHeli.state==="fly")
+  ?"飛んでるヘリを押して":"いま飛んでるヘリがいない";
+ updateStatus();});
 stage.appendChild(heliBtn);
+/* v7.15 (Shoma 14:48): anomaly button. It just sits
+   there normally; when something abnormal happens
+   (ship attacked, deep-sea fish surfacing, and
+   whatever events come later) it blinks red.
+   Pressing it lists what happened, when and where;
+   pressing an entry focuses the map on that place.
+   New events register through gzAnomaly(text,x,y). */
+var gzAnomalies=[];
+var anomalyBtn=document.createElement("button");
+anomalyBtn.type="button";anomalyBtn.className="sc-tool";
+anomalyBtn.style.cssText="position:absolute;left:10px;"+
+ "bottom:274px;z-index:4;width:68px;min-height:56px;"+
+ "font-size:26px;font-weight:700";
+anomalyBtn.innerHTML="！";
+stage.appendChild(anomalyBtn);
+var anomalyPanel=document.createElement("div");
+anomalyPanel.style.cssText="position:absolute;left:86px;"+
+ "bottom:142px;z-index:5;width:min(238px,63vw);"+
+ "max-height:52vh;overflow:auto;display:none;"+
+ "background:rgba(18,20,26,0.94);color:#f0f2f4;"+
+ "border:2px solid #8a8f98;border-radius:6px;"+
+ "padding:8px;font-size:13px;line-height:1.5";
+stage.appendChild(anomalyPanel);
+function gzPlaceName(x,y){
+ var pts=[[7.5,24.5,"芝浦"],[8.5,31.5,"品川"],
+  [36.5,34.5,"豊洲"],[39.5,28.2,"月島"],[84,34,"有明"],
+  [112,44,"お台場"],[64,60,"晴海"],[104,66,"東京港"],
+  [20,39.5,"隅田川"],[43.5,4.5,"湾岸倉庫群"]];
+ var best="東京湾",bd=1e9;
+ pts.forEach(function(p){
+  var d=Math.hypot(x-p[0],y-p[1]);
+  if(d<bd){bd=d;best=p[2];}
+ });
+ var cy=coastY(Math.max(0,Math.min(W-1,Math.floor(x))));
+ return y>cy+7?"東京湾沖（"+best+"沖）"
+  :y>cy+1?best+"沖":best+"付近";
+}
+function gzAnomaly(text,x,y){
+ if(x==null){x=gz.x;y=gz.y;}
+ var d=new Date();
+ var hh=("0"+d.getHours()).slice(-2),
+     mm=("0"+d.getMinutes()).slice(-2);
+ gzAnomalies.unshift({text:text,x:x,y:y,
+  time:hh+":"+mm,place:gzPlaceName(x,y),ack:false});
+ if(gzAnomalies.length>30)gzAnomalies.length=30;
+}
+function gzAnomalyBlink(){
+ var un=gzAnomalies.some(function(a){return !a.ack;});
+ var on=un&&Math.floor(performance.now()/420)%2===0;
+ anomalyBtn.style.background=on?"#c81e1e":"";
+ anomalyBtn.style.color=on?"#ffffff":"";
+}
+var gzAnomalyTimer=setInterval(gzAnomalyBlink,210);
+function gzAnomalyRender(){
+ if(!gzAnomalies.length){
+  anomalyPanel.innerHTML=
+   '<div style="padding:4px 2px">異常は発生していない</div>';
+  return;
+ }
+ anomalyPanel.innerHTML=
+  '<div style="font-weight:700;padding:2px 2px 6px">'+
+  '異常発生</div>'+gzAnomalies.map(function(a,i){
+   return '<button type="button" data-anomaly="'+i+'" '+
+    'style="display:block;width:100%;text-align:left;'+
+    'background:rgba(255,255,255,0.07);color:inherit;'+
+    'border:1px solid rgba(255,255,255,0.22);'+
+    'border-radius:4px;padding:7px 8px;margin:0 0 6px;'+
+    'font:inherit;cursor:pointer">'+
+    '<span style="color:#ffb3ab;font-weight:700">'+
+    a.time+'</span>　'+a.place+'<br>'+a.text+'</button>';
+  }).join("");
+ Array.prototype.forEach.call(
+  anomalyPanel.querySelectorAll("[data-anomaly]"),
+  function(b){
+   b.addEventListener("click",function(){
+    var a=gzAnomalies[+b.dataset.anomaly];
+    if(!a)return;
+    anomalyPanel.style.display="none";
+    streetMode=false;streetArm=false;heliArm=false;
+    streetCam.heli=false;streetCam.heliErrorT=0;
+    camFocusMode="free";camFocusAuto=false;
+    cam.zoom=Math.max(cam.zoom,0.55);
+    var p=proj(a.x,a.y,0);
+    cam.ox+=canvas.clientWidth/2-p[0];
+    cam.oy+=canvas.clientHeight/2-p[1];
+    if(typeof camSanity==="function")
+     camSanity(canvas.clientWidth,canvas.clientHeight);
+    syncTools();msg=a.place+"にフォーカスした";
+    updateStatus();
+   });
+  });
+}
+anomalyBtn.addEventListener("click",function(){
+ var open=anomalyPanel.style.display!=="none";
+ if(open){anomalyPanel.style.display="none";return;}
+ gzAnomalies.forEach(function(a){a.ack=true;});
+ gzAnomalyBlink();
+ gzAnomalyRender();
+ anomalyPanel.style.display="block";
+});
 /* v6.83 (Shoma 09:35): he is about to appear on his
    own anyway -- the Godzilla appearance test button
    is gone. The beam button stays.
@@ -746,8 +865,10 @@ function syncTools(){
  streetBtn.classList.toggle("on",
   (streetMode&&!streetCam.heli)||streetArm);
  heliBtn.innerHTML='<span class="chip" '+
-  'style="background:#5a6e4a"></span>ヘリ<br>視点';
- heliBtn.classList.toggle("on",streetMode&&streetCam.heli);
+  'style="background:#5a6e4a"></span>'+
+  (heliArm?"ヘリを<br>押して":"ヘリ<br>視点");
+ heliBtn.classList.toggle("on",
+  (streetMode&&streetCam.heli)||heliArm);
  streetBtn.setAttribute("aria-pressed",
   streetMode?"true":"false");
 }
@@ -6880,7 +7001,7 @@ function gzJawDrop(){
     roar widest ~33. Mouth interior, fangs and tongue
     show in all three. */
  if(gz.shipBiteT!=null)return gzShipBiteEnv().jaw;
- var roarJaw=0.26+0.36*gzRoarEnv(); /* roar: widest of all */
+ var roarJaw=0.26+0.52*gzRoarEnv(); /* roar: as wide as firing */
  if(gz.act==="bite"){
   var be=gzAtkEnv();
   return Math.max(roarJaw,0.20+0.62*be.biteOpen);
@@ -8308,11 +8429,17 @@ function gzMouthScreen(exit){
  /* v6.55: root centred in the OPEN aperture (jaw drop
     lowers it), so the shaft fills the whole mouth
     instead of riding on the upper jaw */
- var local=exit?[0.72,0,2.02-jawExtra*0.20]
-               :[0.60,0,2.04-jawExtra*0.16];
+ var local=exit?[0.72,0,2.02-jawExtra*0.12]
+               :[0.60,0,2.04-jawExtra*0.10];
  var p=gzHeadPoint(local,pose);
- var bob=-0.04*Math.pow(Math.abs(Math.sin(gz.phase)),3)
-        -(gz.compress||0)*0.035+pose.lift*0.45-(gz.sink||0);
+ /* v7.15 (Shoma 14:38): in the street view the beam
+    did not look born from the mouth. The mouth bob
+    was its own formula, missing the gachan dip,
+    sink and sway the body uses, so the root floated
+    off the aperture. Use the body's exact bob. */
+ var bob=(typeof gzBobLast==="number")?gzBobLast
+  :-0.04*Math.pow(Math.abs(Math.sin(gz.phase)),3)
+   -(gz.compress||0)*0.035+pose.lift*0.45-(gz.sink||0);
  /* v6.13: no backward recoil any more -- at firing he
     thrusts FORWARD into the hunch, and the mouth (and
     the beam root) travel with that same lean shift */
@@ -8347,6 +8474,29 @@ function gzDrawBeam(){
  var reach=Math.pow(grow,0.85);
  var sx=gz.beamTx,sy=gz.beamTy;
  var hit=proj(sx,sy,elevAt(sx,sy)+16);
+ /* v7.15 (Shoma 14:38, 14:54): in the first-person /
+    heli view the shaft did not read as born from the
+    mouth. Screen-space interpolation mouth->hit is
+    wrong under perspective -- when the target is
+    near or behind the eye plane the root direction
+    skews and the shaft detaches. In street view the
+    centreline is projected from world points along
+    the beam, with an offset correction that pins
+    the root exactly on the mouth aperture. */
+ var _bw=null;
+ if(streetProjOn){
+  var _mw=[gz.x+gz.hx*1.15,gz.y+gz.hy*1.15,
+   elevAt(gz.x,gz.y)+235];
+  var _tw2=[sx,sy,elevAt(sx,sy)+16];
+  var _mp0=proj(_mw[0],_mw[1],_mw[2]);
+  _bw={mw:_mw,tw:_tw2,
+   ox:mouth[0]-_mp0[0],oy:mouth[1]-_mp0[1]};
+  var _mid=proj(_mw[0]+(_tw2[0]-_mw[0])*0.3,
+   _mw[1]+(_tw2[1]-_mw[1])*0.3,
+   _mw[2]+(_tw2[2]-_mw[2])*0.3);
+  hit=[mouth[0]+(_mid[0]-mouth[0])/0.3,
+       mouth[1]+(_mid[1]-mouth[1])/0.3];
+ }
  var tip=[mouth[0]+(hit[0]-mouth[0])*reach,
           mouth[1]+(hit[1]-mouth[1])*reach];
  ctx.lineCap="round";ctx.lineJoin="round";
@@ -8380,6 +8530,15 @@ function gzDrawBeam(){
   var cxp=mouth[0]+bdx*t+bpx*wave*amp;
   var cyp=mouth[1]+bdy*t+bpy*wave*amp
             -Math.abs(wave)*TW()*0.02*env;
+  if(_bw){
+   var _wp=proj(_bw.mw[0]+(_bw.tw[0]-_bw.mw[0])*t,
+    _bw.mw[1]+(_bw.tw[1]-_bw.mw[1])*t,
+    _bw.mw[2]+(_bw.tw[2]-_bw.mw[2])*t);
+   var _decay=Math.pow(1-t,1.5);
+   cxp=_wp[0]+_bw.ox*_decay+bpx*wave*amp;
+   cyp=_wp[1]+_bw.oy*_decay+bpy*wave*amp
+    -Math.abs(wave)*TW()*0.02*env;
+  }
   /* peristalsis: phase-warped so bulge spacing is
      irregular, travelling toward the target */
   var wp=u*26-ph*30+2.2*Math.sin(u*7-ph*9);
@@ -9142,6 +9301,7 @@ function gzHeliBoom(x,y,alt,big){
 }
 function gzHeliLose(cause,explodeNow){
  if(gzHeli.t<0||gzHeli.state==="spin"||gzHeli.state==="gone")return;
+ gzAnomaly("ヘリコプターが墜落した",gzHeli.x,gzHeli.y);
  gzHeli.cause=cause||"";
  if(explodeNow){
   gzHeliBoom(gzHeli.x,gzHeli.y,gzHeli.alt,true);
@@ -10383,6 +10543,21 @@ function gzDrawBody(beamFn){
    var vi=inds[i]+(off||0);
    f.p[i*2]=scr[vi*2];f.p[i*2+1]=scr[vi*2+1];dsum+=dep[vi];
   }
+  /* v7.15 (Shoma 14:38): close up, the skin read as
+     flat textureless facets. In the street/heli view
+     each face takes a stable per-face value shift and
+     a faint facet edge, so the hide has grain at
+     arm's length; the town view is untouched. */
+  if(streetProjOn&&fill&&fill.charAt(0)==="r"){
+   var _fh=gzHash01(inds[0]*7.13+inds[1]*3.71+(off||0));
+   var _fk=0.90+_fh*0.20;
+   var _fm=fill.match(/\d+/g);
+   if(_fm&&_fm.length>=3)fill="rgb("
+    +Math.min(255,Math.round(+_fm[0]*_fk))+","
+    +Math.min(255,Math.round(+_fm[1]*_fk))+","
+    +Math.min(255,Math.round(+_fm[2]*_fk))+")";
+   if(!stroke)stroke="rgba(0,0,0,0.16)";
+  }
   f.n=n;f.d=dsum/n;f.fill=fill;f.tag=tag;f.stroke=stroke;
   GZ_FACE_LIST[faceCount++]=f;
   if(typeof glCapFaces!=="undefined"&&glCapFaces)
@@ -10552,8 +10727,11 @@ function gzDrawBody(beamFn){
   var side=(gi===1||gi===2)?-1:1;
   var lp=ph+(side>0?0:Math.PI);
   var _gaitK=1-(gz.swimAmt||0); /* no walking in the sea */
-  var legSwing=0.40*Math.sin(lp)*gz.swayAmp*_gaitK,
-      legLift=0.13*Math.max(0,Math.cos(lp))*gz.swayAmp*_gaitK;
+  /* v7.15 (Shoma 14:38): hip joints tore in the
+     close view -- swing shear across a steep weight
+     ramp. Gentler swing, wider smoother ramp. */
+  var legSwing=0.30*Math.sin(lp)*gz.swayAmp*_gaitK,
+      legLift=0.11*Math.max(0,Math.cos(lp))*gz.swayAmp*_gaitK;
   var armSwing=Math.sin(ph+(side>0?Math.PI:0))*0.07*(1-roarE)*_gaitK;
   for(var vi=GZ_BODY_MESH.vr[gi][0];vi<GZ_BODY_MESH.vr[gi][1];vi++){
    var x=bv[vi*3],y=bv[vi*3+1],z=bv[vi*3+2];
@@ -10625,13 +10803,13 @@ function gzDrawBody(beamFn){
      z+=(headPose.lift||0)*uw;
     }
    }else if(gi===1||gi===3){ /* hind legs */
-    var lw=Math.pow(clamp01((1.25-z)/1.15),1.25); /* v6.39 B hip */
+    var lw=Math.pow(clamp01((1.38-z)/1.30),1.6); /* v7.15 hip ramp */
      x+=legSwing*lw*(1-braceE)
       +0.10*Math.max(0,Math.cos(lp))*Math.sin(Math.PI*lw)
         *(1-braceE)
       /* braced: front foot forward, rear foot back,
          knees bent a little, stance widened */
-      +braceE*lw*(side>0?0.24:-0.30)
+      +braceE*lw*(side>0?0.18:-0.22)
       -braceE*0.12*Math.sin(Math.PI*lw);
      y+=side*braceE*0.10*lw;
      z+=legLift*Math.pow(lw,1.5)*(1-braceE);
@@ -11059,8 +11237,16 @@ function gzDrawBody(beamFn){
  }
  /* --- head vertices: jaw blend, then the rigid head pose --- */
  var jawDrop=gzJawDrop();
+ /* v7.15 (Shoma 14:38-14:40): the mouth opened like
+    a dislocated jaw and tore at the sides. The old
+    formula gave asin(0.767)=50 degrees at firing,
+    and the hinge sat at x 0.40, far back. The hinge
+    moves forward and down to (0.44, 2.08) -- his
+    guess, checked against the head: mouth front is
+    x 0.64, ear line ~0.44 -- and the angle is
+    scaled to ~29 degrees firing, ~32 bite. */
  var jawAngle=Math.asin(Math.max(0,Math.min(0.99,
-  (jawDrop-0.22)/0.73)));
+  (jawDrop-0.22)/0.73)))*0.58;
  var jca=Math.cos(jawAngle),jsa=Math.sin(jawAngle);
  var hca=Math.cos(headPose.angle),hsa=Math.sin(headPose.angle);
  var headParts=[["skull",0],["jaw",GZ_HEAD_MESH.skull.v.length/3],["membrane",GZ_HEAD_MESH.skull.v.length/3+GZ_HEAD_MESH.jaw.v.length/3]];
@@ -11079,8 +11265,8 @@ function gzDrawBody(beamFn){
        fades out, and the lower cheek skin of the skull
        follows part-way so the cheek stretches instead
        of tearing open. */
-    var jx=x-0.40,jz=z-2.12;
-    var rx=0.40+jx*jca+jz*jsa,rz=2.12-jx*jsa+jz*jca;
+    var jx=x-0.44,jz=z-2.08;
+    var rx=0.44+jx*jca+jz*jsa,rz=2.08-jx*jsa+jz*jca;
     x+=(rx-x)*w;z+=(rz-z)*w;
    }
    var dx=x-GZ_HEAD_SRC_PIVOT[0];
@@ -11150,8 +11336,8 @@ function gzDrawBody(beamFn){
      at the back) and flew like a red flag in his photo.
      It now runs inside the mouth line, inset from the
      cheek surface at each x, dark mouth-red. */
-  var mx=[0.46,0.50,0.54,0.58,0.62],
-      my=[0.118,0.108,0.098,0.088,0.078],
+  var mx=[0.42,0.47,0.52,0.57,0.62],
+      my=[0.132,0.122,0.110,0.098,0.084],
       mz=[2.045,2.052,2.058,2.064,2.070];
   [-1,1].forEach(function(side){
    for(var mi=0;mi<mx.length-1;mi++){
@@ -11160,8 +11346,8 @@ function gzDrawBody(beamFn){
      var lx=mx[c[0]],ly=my[c[0]]*side,lz=mz[c[0]];
      if(c[1]){ /* lower edge: jaw hinge rotation, inset */
       ly*=0.78;lz-=0.05;
-      var jx=lx-0.40,jz=lz-2.12;
-      lx=0.40+jx*jca+jz*jsa;lz=2.12-jx*jsa+jz*jca;
+      var jx=lx-0.44,jz=lz-2.08;
+      lx=0.44+jx*jca+jz*jsa;lz=2.08-jx*jsa+jz*jca;
      }
      var q=HP([lx,ly,lz]);
      quad.push([P(q),depth(q)]);
@@ -11475,6 +11661,14 @@ function gzDrawBody(beamFn){
    ctx.save();ctx.globalCompositeOperation="lighter";
    finGlowPts.forEach(function(g){
     var gp=P([g[0],g[1],g[2]]);
+    /* v7.15 (Shoma 14:37): glow dots showed through
+       the front of the body -- the over-body pass had
+       no occlusion. Compare the root's depth with the
+       torso centre at the same station: behind the
+       body, the glow is hidden (depth order rule). */
+    var _occ=depth(g)<depth([g[0],g[1],
+     g[2]-(g[0]<-1.4?0.16:0.34)])-0.04;
+    var _ga=_occ?0.05:1;
     /* v6.66 (Shoma 06:38-06:39): each plate's own
        central core glows blue-white, same quality as
        the beam -- white core, blue layer, boundary-
@@ -11486,20 +11680,20 @@ function gzDrawBody(beamFn){
        above the tips; tail/back skin stays dark. */
     if(g[0]<-1.4){ /* tight on tail plate roots only */
      gzSoftGlow(ctx,gp[0],gp[1],TW()*0.23,TW()*0.17,
-      "40,190,230",0.52*g[3]);
+      "40,190,230",0.52*g[3]*_ga);
      gzSoftGlow(ctx,gp[0],gp[1],TW()*0.14,TW()*0.105,
-      "125,235,252",0.68*g[3]);
+      "125,235,252",0.68*g[3]*_ga);
      gzSoftGlow(ctx,gp[0],gp[1],TW()*0.075,TW()*0.058,
-      "205,250,255",1.0*g[3]);
+      "205,250,255",1.0*g[3]*_ga);
      return;
     }
     var gr=TW()*(0.26+g[4]*0.32);
     gzSoftGlow(ctx,gp[0],gp[1],gr,gr*0.78,
-     "40,190,230",0.44*g[3]);
+     "40,190,230",0.44*g[3]*_ga);
     gzSoftGlow(ctx,gp[0],gp[1],gr*0.62,gr*0.48,
-     "125,235,252",0.64*g[3]);
+     "125,235,252",0.64*g[3]*_ga);
     gzSoftGlow(ctx,gp[0],gp[1],gr*0.36,gr*0.28,
-     "205,250,255",1.0*g[3]);
+     "205,250,255",1.0*g[3]*_ga);
    });
    ctx.restore();
   }
@@ -11746,13 +11940,35 @@ function gzCamLocked(){
 }
 /* ---- deep-sea fish ---- */
 function gzFishSpawn(n,nearShore){
- for(var i=0;i<n&&gzFish.length<96;i++){
-  var x=26+rnd()*96;
+ /* v7.15 (Shoma 14:45-14:46): real-size fish are
+    specks from overhead, but they surface and wash
+    up en masse in ONE place, so the mass is what
+    reads. Two or three hotspots per omen; most fish
+    cluster there, a third strand along the shore
+    line under the hotspot. */
+ if(!gzOmen.fishClusters){
+  gzOmen.fishClusters=[];
+  var _nc=2+Math.floor(rnd()*2);
+  for(var _ci=0;_ci<_nc;_ci++){
+   var _cx=34+rnd()*80;
+   gzOmen.fishClusters.push({x:_cx,
+    y:coastY(Math.max(0,Math.min(W-1,
+     Math.floor(_cx))))+3+rnd()*7});
+  }
+ }
+ for(var i=0;i<n&&gzFish.length<140;i++){
+  var cl=gzOmen.fishClusters[
+   Math.floor(rnd()*gzOmen.fishClusters.length)];
+  var stranded=rnd()<0.34;
+  var x=cl.x+(rnd()+rnd()-1)*3.2;
   var cy=coastY(Math.max(0,Math.min(W-1,Math.floor(x))));
-  var y=cy+(nearShore?2.5+rnd()*7:6+rnd()*34);
+  var y=stranded?cy+0.7+rnd()*1.1
+   :cl.y+(rnd()+rnd()-1)*2.0+(nearShore?-1.5:0);
+  if(y<cy+0.7)y=cy+0.7+rnd()*0.8;
   gzFish.push({x:x,y:Math.min(H-3,y),
-   vx:(rnd()-0.5)*0.05,vy:-(0.02+rnd()*0.05),
-   seed:rnd()*100,age:0,dead:rnd()<0.45,
+   vx:(rnd()-0.5)*0.03,
+   vy:stranded?0:-(0.02+rnd()*0.05),
+   seed:rnd()*100,age:0,dead:stranded||rnd()<0.45,
    size:0.75+rnd()*0.7,ang:rnd()*6.283});
  }
 }
@@ -11772,7 +11988,12 @@ function gzFishUpdate(dt){
 }
 function gzDrawFish(f){
  var p=proj(f.x,f.y,-4.6);
- var s=Math.max(2.2,TW()*0.15*f.size);
+ /* v7.15 (Shoma 14:45): the fish were metres long.
+    Real size against his 50.1m: drawn height is
+    2.44*2=4.88 tile-widths, so one tile-width is
+    ~10.5m and a 30-55cm deep-sea fish is ~0.04 of
+    a tile long. size 0.75-1.45 = roughly 28-55cm. */
+ var s=Math.max(0.6,TW()*0.0135*f.size);
  var bob=Math.sin(performance.now()/700+f.seed)*s*0.10;
  ctx.save();
  ctx.translate(p[0],p[1]+bob);
@@ -12024,6 +12245,15 @@ function gzTalkUpdate(dt){
 function gzOmenBeat(text,newsTitle){
  if(text)gzSayNow(text);
  if(newsTitle)gzNews(newsTitle);
+ if(text){
+  var ax=gz.x,ay=gz.y;
+  if(gzOmen.wreck&&gzOmen.wreckFound){
+   ax=gzOmen.wreck.x;ay=gzOmen.wreck.y;
+  }else if(gzFish.length){
+   ax=gzFish[0].x;ay=gzFish[0].y;
+  }
+  gzAnomaly(text,ax,ay);
+ }
 }
 function gzStartLongOmen(route){
  gzEnsureCtx();gzLoadAudio();
@@ -12039,6 +12269,7 @@ function gzStartLongOmen(route){
  gz.foe=null;gz.anger=0;gz.act="none";gz.charge=0;
  gz.compress=0;gz.roarT=-1;gz.filmSink=0;gz.filmAlpha=1;
  gzOmen.beat=0;gzOmen.wreck=null;gzOmen.wreckFound=false;
+ gzOmen.fishClusters=null;gzFish.length=0;
  gzOmen.fishFound=false;gzOmen.checkT=0;gzOmen.attackedAt=-1;
  gzTalk.panicKind="";
  /* town music keeps playing through the omens; it cuts
@@ -12183,6 +12414,7 @@ function gzWadaTarget(){
 function gzWadaBeat(text,newsTitle){
  if(text)gzSayNow(text);
  if(newsTitle)gzNews(newsTitle);
+ if(text)gzAnomaly(text,gz.x,gz.y);
 }
 function gzWadaSpawnVessels(){
  var pt=gzWada.point;
@@ -16907,6 +17139,13 @@ function drawStreet(dt,w,h){
   if(_best){cx=_best[0];cy=_best[1];}
  }
  if(streetCam.px==null){streetCam.px=cx;streetCam.py=cy;}
+ if(!streetCam.heli){
+  var _et=tile(Math.floor(streetCam.px),
+   Math.floor(streetCam.py));
+  if(_et&&_et.t==="sea")
+   streetCam.py=coastY(Math.max(0,Math.min(W-1,
+    Math.floor(streetCam.px))))-1.6;
+ }
  /* v7.14 (Shoma 14:05-14:06): walkable, and no longer
     moving at an impossible speed. The old eye lerped
     at 1.6/s toward an automatic viewpoint that itself
@@ -16923,9 +17162,11 @@ function drawStreet(dt,w,h){
  var _ml=streetCam.heli?0:Math.hypot(_mvx,_mvy);
  if(_ml>0.08){
   streetCam.manual=true;
-  var _gdx=tx-streetCam.px,_gdy=ty-streetCam.py;
-  var _gl=Math.hypot(_gdx,_gdy)||1;
-  _gdx/=_gl;_gdy/=_gl;
+  /* v7.15: forward is where the eyes look (yaw),
+     right is yaw+90deg -- Minecraft movement. */
+  var _gyaw=streetCam.yaw!=null?streetCam.yaw
+   :Math.atan2(ty-streetCam.py,tx-streetCam.px);
+  var _gdx=Math.cos(_gyaw),_gdy=Math.sin(_gyaw);
   var _wx=(_gdx*(-_mvy)+(-_gdy)*_mvx)/Math.max(1,_ml);
   var _wy=(_gdy*(-_mvy)+_gdx*_mvx)/Math.max(1,_ml);
   var _sp=0.85*Math.min(1,_ml); /* tiles per second */
@@ -16939,7 +17180,7 @@ function drawStreet(dt,w,h){
   if(_openAt(streetCam.px,_ny))streetCam.py=_ny;
   streetCam.px=Math.max(0.5,Math.min(W-0.5,streetCam.px));
   streetCam.py=Math.max(0.5,Math.min(H-0.5,streetCam.py));
- }else if(!streetCam.manual){
+ }else if(!streetCam.manual&&streetCam.px==null){
   var _dx2=cx-streetCam.px,_dy2=cy-streetCam.py;
   var _d2=Math.hypot(_dx2,_dy2);
   var _maxStep=0.55*dt; /* a person repositioning */
@@ -16952,21 +17193,46 @@ function drawStreet(dt,w,h){
  cx=streetCam.px;cy=streetCam.py;
  var cz=elevAt(cx,cy)+7;
  if(streetCam.heli){
-  if(gzHeli.t>=0&&gzHeli.state!=="crash"){
-   cx=gzHeli.x;cy=gzHeli.y;cz=gzHeli.z;
+  /* v7.15 (Shoma 14:41-14:43): the eye rides the
+     helicopter that is really flying, approaching
+     and lighting him. The old code read gzHeli.z --
+     the field is alt -- so cz went NaN and sometimes
+     nothing could be seen at all. No orbit fallback:
+     if it is shot down, ERROR blinks and after two
+     seconds the view is forced back overhead. */
+  if(gzHeli.t>=0&&gzHeli.state==="fly"){
+   cx=gzHeli.x;cy=gzHeli.y;
+   cz=elevAt(cx,cy)+gzHeli.alt;
+   streetCam.heliErrorT=0;
   }else{
-   var _ha=performance.now()/26000+(streetCam.azOff||0);
-   var _hr=Math.max(15,streetCam.dist+3);
-   cx=tx+Math.cos(_ha)*_hr;cy=ty+Math.sin(_ha)*_hr;
-   cz=elevAt(tx,ty)+300+
-    Math.sin(performance.now()/1700)*10;
+   if(!streetCam.heliErrorT)
+    streetCam.heliErrorT=performance.now();
+   cx=gzHeli.x;cy=gzHeli.y;
+   cz=elevAt(cx,cy)+Math.max(6,gzHeli.alt||6);
+   if(performance.now()-streetCam.heliErrorT>2000){
+    streetMode=false;streetCam.heli=false;
+    streetCam.heliErrorT=0;streetCam.walkX=0;
+    streetCam.walkY=0;syncTools();
+    msg="ヘリ墜落。俯瞰に戻った";updateStatus();
+    return;
+   }
   }
-  tz=elevAt(gz.x,gz.y)+105;
  }
- if(streetCam.cz==null)streetCam.cz=cz;
- streetCam.cz+=(cz-streetCam.cz)*(1-Math.exp(-dt*2));
+ if(!isFinite(cx+cy+cz)){cx=tx;cy=ty;
+  cz=elevAt(cx,cy)+7;streetCam.cz=cz;}
+ if(streetCam.cz==null||!isFinite(streetCam.cz))
+  streetCam.cz=cz;
+ streetCam.cz+=(cz-streetCam.cz)*
+  (1-Math.exp(-dt*(streetCam.heli?6:2)));
  cz=streetCam.cz;
- tz+=streetCam.pitchOff*140;
+ /* v7.15: look direction is the viewer's own axis.
+    yaw starts toward him (or the omen shore), then
+    the drag owns it completely, all the way round. */
+ if(streetCam.yaw==null)
+  streetCam.yaw=Math.atan2(ty-cy,tx-cx);
+ tx=cx+Math.cos(streetCam.yaw)*13.5;
+ ty=cy+Math.sin(streetCam.yaw)*13.5;
+ tz=cz+Math.tan(streetCam.pitch)*13.5*64;
  /* world units: one tile = 64, heights as drawn */
  var C=[cx*64,cy*64,cz],T=[tx*64,ty*64,tz];
  var f=[T[0]-C[0],T[1]-C[1],T[2]-C[2]];
@@ -16976,7 +17242,7 @@ function drawStreet(dt,w,h){
  var rl=Math.hypot(r[0],r[1])||1;r=[r[0]/rl,r[1]/rl,0];
  var u=[f[1]*r[2]-f[2]*r[1],f[2]*r[0]-f[0]*r[2],
         f[0]*r[1]-f[1]*r[0]];
- var focal=h*0.98;
+ var focal=h*0.98*(streetCam.fov||1);
  var tNow=performance.now()/1000;
  var swayX=Math.sin(tNow*0.9)*2.2
   +Math.sin(tNow*13.7)*(gz.shake||0)*7;
@@ -17544,8 +17810,9 @@ function drawStreet(dt,w,h){
  /* the townspeople themselves, in front of the eye:
     heads and shoulders along the bottom edge, one
     phone held up at him */
- var fg=[[0.06,1.15],[0.24,0.9],[0.52,0.72],[0.78,0.95],
-         [0.95,1.25]];
+ /* v7.15: first person -- no fixed heads along the
+    bottom edge; the townspeople are in the world. */
+ var fg=[];
  fg.forEach(function(o,idx){
   var hs=h*0.050*o[1];
   var hx4=w*o[0]+Math.sin(tNow*0.7+idx*2.1)*3
@@ -17611,22 +17878,22 @@ function drawStreet(dt,w,h){
   ctx.save();
   ctx.fillStyle="rgba(16,20,24,0.96)";
   ctx.beginPath();
-  ctx.moveTo(0,0);ctx.lineTo(w*0.16,0);
-  ctx.lineTo(w*0.055,h*0.72);ctx.lineTo(0,h*0.72);
+  ctx.moveTo(0,0);ctx.lineTo(w*0.09,0);
+  ctx.lineTo(w*0.032,h*0.80);ctx.lineTo(0,h*0.80);
   ctx.closePath();ctx.fill();
   ctx.beginPath();
-  ctx.moveTo(w,0);ctx.lineTo(w*0.84,0);
-  ctx.lineTo(w*0.945,h*0.72);ctx.lineTo(w,h*0.72);
+  ctx.moveTo(w,0);ctx.lineTo(w*0.91,0);
+  ctx.lineTo(w*0.968,h*0.80);ctx.lineTo(w,h*0.80);
   ctx.closePath();ctx.fill();
-  ctx.fillRect(0,0,w,h*0.045);
+  ctx.fillRect(0,0,w,h*0.032);
   ctx.beginPath();
-  ctx.moveTo(0,h);ctx.lineTo(0,h*0.74);
-  ctx.quadraticCurveTo(w*0.5,h*0.64,w,h*0.74);
+  ctx.moveTo(0,h);ctx.lineTo(0,h*0.84);
+  ctx.quadraticCurveTo(w*0.5,h*0.76,w,h*0.84);
   ctx.lineTo(w,h);ctx.closePath();ctx.fill();
   ctx.fillStyle="#0c0f12";
-  ctx.fillRect(w*0.30,h*0.80,w*0.40,h*0.16);
+  ctx.fillRect(w*0.30,h*0.865,w*0.40,h*0.11);
   for(var _gi=0;_gi<6;_gi++){
-   var _gx=w*(0.345+_gi*0.062),_gy=h*0.855;
+   var _gx=w*(0.345+_gi*0.062),_gy=h*0.918;
    ctx.strokeStyle="rgba(160,220,190,0.85)";
    ctx.lineWidth=1.4;
    ctx.beginPath();ctx.arc(_gx,_gy,w*0.024,0,6.283);
@@ -17637,8 +17904,18 @@ function drawStreet(dt,w,h){
     _gy+Math.sin(_na)*w*0.019);ctx.stroke();
   }
   ctx.fillStyle="rgba(255,90,70,0.9)";
-  ctx.beginPath();ctx.arc(w*0.5,h*0.925,3.2,0,6.283);
+  ctx.beginPath();ctx.arc(w*0.5,h*0.972,3.2,0,6.283);
   ctx.fill();
+  /* v7.15 (Shoma 14:42): shot down -- ERROR blinks
+     for two seconds, then overhead (drawStreet). */
+  if(streetCam.heliErrorT&&
+     Math.floor(performance.now()/220)%2===0){
+   ctx.fillStyle="rgba(255,40,30,0.95)";
+   ctx.font="bold "+Math.round(h*0.085)+"px monospace";
+   ctx.textAlign="center";ctx.textBaseline="middle";
+   ctx.fillText("ERROR",w/2,h*0.42);
+   ctx.textAlign="left";ctx.textBaseline="alphabetic";
+  }
   ctx.strokeStyle="rgba(10,12,14,0.55)";
   ctx.lineWidth=h*0.018;
   var _ra=performance.now()/28;
@@ -17695,11 +17972,26 @@ function drawCity(dt){
   catch(e){}
   if(typeof syncTools==="function")syncTools();
  }
+ /* v7.15 (Shoma 14:50): once he is properly in
+    frame, hand the camera straight back to free
+    view -- no holding the focus until landfall. */
+ if(camFocusAuto&&camFocusArrived&&
+    (gz.mode==="approach"||gz.mode==="walk")&&
+    performance.now()-camFocusArrivedAt>800){
+  camFocusAuto=false;camFocusMode="free";
+  gz.focusDone=true;
+  camFocusResetApproach();
+  try{localStorage.setItem("hvSimCityCamFocus","free");}
+  catch(e){}
+  if(typeof syncTools==="function")syncTools();
+ }
+ if(gz.mode==="absent"||gz.mode==="omen")
+  gz.focusDone=false;
  /* forced during the appearance: even if the button
     was tapped to free view mid-swim, focus returns
-    until landfall releases it */
+    until it has arrived once */
  if(((gz.mode==="omen"&&!gz.omenLong)||
-     gz.mode==="approach")&&!gz.landed&&
+     gz.mode==="approach")&&!gz.landed&&!gz.focusDone&&
     camFocusMode!=="godzilla"){
   camFocusMode="godzilla";camFocusAuto=true;
   camFocusResetApproach();
@@ -17732,8 +18024,10 @@ function drawCity(dt){
     var _fp=proj(_fx,_fy,0);
     var _dx=w/2-_fp[0],_dy=h*0.46-_fp[1];
     var _dist=Math.hypot(_dx,_dy);
-    if(!camFocusArrived&&_dist<Math.min(w,h)*0.06)
+    if(!camFocusArrived&&_dist<Math.min(w,h)*0.06){
      camFocusArrived=true;
+     camFocusArrivedAt=performance.now();
+    }
     if(camFocusArrived){
      var _fk=1-Math.exp(-_fdt*2.2);
      cam.ox+=_dx*_fk;cam.oy+=_dy*_fk;
@@ -18717,7 +19011,10 @@ function closeSimCity(){
    b.classList.toggle("on",b.dataset.nav===_pv);});}
  if(typeof resetGesture==="function")resetGesture();
  root.classList.remove("open");document.body.style.overflow="";
- streetMode=false;streetArm=false;
+ streetMode=false;streetArm=false;heliArm=false;
+ streetCam.heliErrorT=0;streetCam.yaw=null;
+ if(typeof anomalyPanel!=="undefined")
+  anomalyPanel.style.display="none";
  streetProjOn=false;streetTWOn=false;
  streetActorBasis=null;
  streetCam.walkX=0;streetCam.walkY=0;streetCam.keys={};
@@ -18881,8 +19178,8 @@ function camMove(id,x,y){
    if(gesture.pinchD>=24&&sps.d>=24){
     var sratio=Math.max(0.96,Math.min(1.04,
      sps.d/gesture.pinchD));
-    streetCam.distT=Math.max(7.5,Math.min(24,
-     streetCam.distT/sratio));
+    streetCam.fov=Math.max(0.7,Math.min(2.4,
+     (streetCam.fov||1)*sratio));
    }
    gesture.pinchD=sps.d;gesture.pinchCx=sps.cx;
    gesture.pinchCy=sps.cy;gesture.pinchAng=sps.ang;
@@ -18899,9 +19196,10 @@ function camMove(id,x,y){
    var sdx=e.clientX-gesture.lastX;
    var sdy=e.clientY-gesture.lastY;
    gesture.lastX=e.clientX;gesture.lastY=e.clientY;
-   streetCam.azOff+=sdx*0.005;
-   streetCam.pitchOff=Math.max(-0.7,Math.min(0.9,
-    streetCam.pitchOff+sdy*0.0035));
+   if(streetCam.yaw==null)streetCam.yaw=0;
+   streetCam.yaw+=sdx*0.0052;
+   streetCam.pitch=Math.max(-1.25,Math.min(1.35,
+    streetCam.pitch-sdy*0.0042));
   }
   return;
  }
@@ -19010,6 +19308,27 @@ function camUp(id,x,y,cancelled){
  if(Math.hypot(x-g.downX,y-g.downY)>9)return;
  var r=canvas.getBoundingClientRect();
  var px=x-r.left,py=y-r.top;
+ if(heliArm){
+  if(typeof gzHeli!=="undefined"&&gzHeli.t>=0&&
+     gzHeli.state==="fly"){
+   var _hp=proj(gzHeli.x,gzHeli.y,
+    elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt);
+   if(Math.hypot(px-_hp[0],py-_hp[1])<120){
+    if(typeof anomalyPanel!=="undefined")
+     anomalyPanel.style.display="none";
+    heliArm=false;streetMode=true;streetArm=false;
+    streetCam.heli=true;streetCam.yaw=null;
+    streetCam.pitch=-0.06;streetCam.fov=1;
+    streetCam.cz=null;streetCam.heliErrorT=0;
+    streetCam.walkX=0;streetCam.walkY=0;
+    syncTools();
+    msg="ヘリの中からの視点。ドラッグで見渡せる";
+    updateStatus();return;
+   }
+   msg="飛んでるヘリを押して";updateStatus();return;
+  }
+  msg="いま飛んでるヘリがいない";updateStatus();return;
+ }
  // Elevation-aware picking (v5.30): raised tiles/buildings are drawn
  // higher on screen, so pick the nearest projected tile/building centre
  // instead of the flat inverse projection.
@@ -19122,8 +19441,8 @@ canvas.addEventListener("wheel",function(e){
  e.preventDefault();
  if(typeof gzCamLocked==="function"&&gzCamLocked())return;
  if(interior){roomRot+=(e.deltaY>0?1:-1)*0.06;return;}
- if(streetMode){streetCam.distT=Math.max(7.5,Math.min(24,
-  streetCam.distT*(e.deltaY<0?0.92:1.09)));return;}
+ if(streetMode){streetCam.fov=Math.max(0.7,Math.min(2.4,
+  (streetCam.fov||1)*(e.deltaY<0?1.09:0.92)));return;}
  var r=canvas.getBoundingClientRect();
  var cx=e.clientX-r.left,cy=e.clientY-r.top;
  if(typeof gl3!=="undefined"&&gl3.on&&gl3.camInit){

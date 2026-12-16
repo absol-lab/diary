@@ -1236,6 +1236,32 @@
   window.addEventListener("resize", function () {
     if (vpCity && vp) vpAnchorCity();
   });
+  /* v7.15 (Shoma 14:37): the Video Player kept sounding
+     after leaving the app. Pause it the moment the app
+     is hidden (home screen / app switch / lock), and
+     resume on return only if it was playing and the
+     player is still up. Event clips slave the model
+     to the video clock, so pausing holds the scene
+     instead of desyncing it. */
+  var vpResumeOnShow = false;
+  function vpAppHidden() {
+    if (vpVideo && !vpVideo.paused && !vpVideo.ended) {
+      vpResumeOnShow = true;
+      try { vpVideo.pause(); } catch (e) {}
+    }
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { vpAppHidden(); return; }
+    if (vpResumeOnShow) {
+      vpResumeOnShow = false;
+      if (vpVideo && vp && vp.style.display !== "none" &&
+          vpVideo.src) {
+        var pr = vpVideo.play();
+        if (pr && pr.catch) pr.catch(function () {});
+      }
+    }
+  });
+  window.addEventListener("pagehide", vpAppHidden);
   buildMenuStrip();
   /* v5.81 (Shoma 12:42): Disasters button missing. city.js is
      lazy since v5.80, so #simCity does not exist when this file
