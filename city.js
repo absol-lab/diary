@@ -14722,18 +14722,35 @@ function drawCityEnv(w,h,env,order,onScr,lightsMode){
     (GZ_BEAM.hit-GZ_BEAM.fire));
    var tip=[mouth[0]+(hit[0]-mouth[0])*Math.pow(grow,0.85),
             mouth[1]+(hit[1]-mouth[1])*Math.pow(grow,0.85)];
+   /* v7.20 (Shoma 17:18): after he had spat the beam
+      out, a thin blue-white line stayed from mouth to
+      target until the boom. It was this corridor: it
+      always drew mouth->tip at full length, ignoring
+      the shaft's tail. The corridor now starts where
+      the tail is (same tail curve as gzDrawBeam) and
+      is gone entirely once the tail arrives; only
+      the impact smoulder remains through the
+      stillness, then the boom. */
+   var tailF=ph<=GZ_BEAM.end?0:
+    Math.pow(Math.min(1,(ph-GZ_BEAM.end)/
+     (GZ_BEAM.tail-GZ_BEAM.end)),0.85);
+   if(tailF<1){
+    var root2=[mouth[0]+(hit[0]-mouth[0])*tailF,
+               mouth[1]+(hit[1]-mouth[1])*tailF];
     /* corridor of light: blurred, edgeless */
     [[0.55,0.13,1.15],[0.28,0.16,0.70],[0.13,0.18,0.38]]
     .forEach(function(L){
      gzSoftStroke(ctx,function(){
-      ctx.beginPath();ctx.moveTo(mouth[0],mouth[1]);
+      ctx.beginPath();ctx.moveTo(root2[0],root2[1]);
       ctx.lineTo(tip[0],tip[1]);
      },"120,200,255",L[1]*glowNight,TW()*L[0],TW()*L[2]);
     });
-   var ir=TW()*2.6;
-   cityGlow(tip[0],tip[1],ir,ir*0.55,[
-    [0,"rgba(220,245,255,"+(0.5*glowNight).toFixed(3)+")"],
-    [1,"rgba(90,180,255,0)"]]);
+    var ir=TW()*2.6;
+    cityGlow(tip[0],tip[1],ir,ir*0.55,[
+     [0,"rgba(220,245,255,"+
+       (0.5*glowNight*(1-tailF)).toFixed(3)+")"],
+     [1,"rgba(90,180,255,0)"]]);
+   }
    gzDrawBeam(); /* shaft itself back over the darkness */
   }
   if(ph>=GZ_BEAM.boom){
