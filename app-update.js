@@ -1,7 +1,7 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= self update ================= */
-const APP_VERSION='7.03';
+const APP_VERSION='7.04';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v5.39: bottom-right version badge removed (Shoma 2026-12-14).
    Header version (verbadge) and SimCity title-bar version remain. */
@@ -18,13 +18,18 @@ function checkForUpdate(){
      every 3 minutes to do nothing. Skip it entirely; the
      new version is picked up on the next open. */
   if(window.__damplowBoot && __damplowBoot.isDone()){ splashGo(); return; }
+  /* v7.04: settings opened from the title screen executes
+     the essentials (and this check) while the user may be
+     typing; never reload under them. Closing settings back
+     to the title re-checks there (index.html boot). */
+  if(document.body && document.body.classList.contains('boot-settings-open')){ splashGo(); return; }
   try{
     /* v5.89: the boot-time fetch promise is consumed once.
        Reusing it forever meant later checks never actually
        re-fetched and always compared against the boot value. */
     const bootFetch=window.__damplowUpdateFetch;
     if(bootFetch) window.__damplowUpdateFetch=null;
-    (bootFetch || fetch(location.pathname+'?cv='+Date.now(), { cache:'no-store', headers:{ 'Range':'bytes=0-4095' } })
+    (bootFetch || fetch(location.pathname+'?cv='+Date.now(), { cache:'no-store', headers:{ 'Range':'bytes=0-4095' }, signal:(typeof AbortSignal!=='undefined'&&AbortSignal.timeout)?AbortSignal.timeout(2500):undefined })
       .then(r=>r.text())
       .then(t=>{ const m=t.match(/name="app-version" content="([0-9.]+)"/); return m?m[1]:null; })
       .catch(()=>null))
@@ -50,6 +55,11 @@ function checkForUpdate(){
         try{ to=sessionStorage.getItem('diary.updTo'); tries=parseInt(sessionStorage.getItem('diary.updTry')||'0',10)||0; }catch(e){}
         if(to===latest && tries>=3){ splashGo(); return; }
         try{ sessionStorage.setItem('diary.updTo', latest); sessionStorage.setItem('diary.updTry', String(to===latest ? tries+1 : 1)); }catch(e){}
+        /* v7.04: reloading mid-Loading (START already
+           pressed) resumes loading on the new version
+           instead of dropping back to the title screen */
+        try{ if(window.__damplowBoot && __damplowBoot.isLoading())
+          sessionStorage.setItem('damplow.autoStart','home'); }catch(e){}
         if(window.__damplowBoot) __damplowBoot.status();
         if(to===latest) location.replace(location.pathname+'?uv='+latest+'&try='+(tries+1)+location.hash);
         else location.replace(location.pathname+'?u='+Date.now()+location.hash);

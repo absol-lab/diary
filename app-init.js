@@ -11,7 +11,15 @@
        also done. The 1.5s cap keeps a slow update check from
        trapping the user here. */
     if(window.__damplowBoot) __damplowBoot.set(14);
-    setTimeout(splashGo, 350); /* v5.80: update check runs in parallel from START; never trap the Loading dialog */
+    /* v7.04: actually consume the update check. The old
+       unconditional splashGo after 350ms marked the check
+       settled without looking at it, so a stale cached HTML
+       entered the old version and the friend's restart never
+       picked up a new release. checkForUpdate settles the
+       boot (splashGo) itself, or reloads once from before
+       entry; the fetch is time-capped and the boot watchdog
+       still forces entry, so Loading cannot trap. */
+    setTimeout(()=>{ try{ checkForUpdate(); }catch(e){ splashGo(); } }, 350);
   }
   applyAppearance();
   damplowApplyPersonalVisibility();
@@ -35,7 +43,7 @@
     /* 写真表示用にトークンを静かに戻す（同期はしない） */
     setTimeout(trySilentRefresh, 3500);
   }
-  /* v5.86: boot already runs the update check in parallel
-     from START; a second one here only raced it */
+  /* v7.04: with the boot controller present, the timer
+     above consumes the check; without it, run it now */
   if(!window.__damplowBoot) checkForUpdate();
 })();

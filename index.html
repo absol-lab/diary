@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.03">
+<meta name="app-version" content="7.04">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -408,7 +408,7 @@ try{
 
   <!-- ======= STARTUP / LOADING (v5.35) ======= -->
   <div id="splash" class="wait boot home" role="status" aria-label="Damplow">
-    <div class="boot-version" id="bootVersion">v7.03</div>
+    <div class="boot-version" id="bootVersion">v7.04</div>
     <div class="boot-window">
       <div class="boot-titlebar"><span class="boot-appicon" aria-hidden="true"></span><span class="boot-title" id="bootTitle">Damplow</span><span class="boot-winbtns" aria-hidden="true"><span>_</span><span>□</span></span></div>
       <div class="boot-body">
@@ -420,7 +420,7 @@ try{
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=703"></script>
+  <script src="app-bgm-tracks.js?v=704"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -440,8 +440,10 @@ try{
       reload=document.getElementById('bootReload'), cancelBtn=document.getElementById('bootCancel'),
       startBtn=document.getElementById('bootStart'), settingsBtn=document.getElementById('bootSettings');
     var versionEl=document.getElementById('bootVersion');
+    var currentVersion=null;
     try{ var vm=document.querySelector('meta[name="app-version"]');
-      if(versionEl&&vm&&vm.content) versionEl.textContent='v'+vm.content; }catch(e){}
+      if(vm&&vm.content) currentVersion=vm.content;
+      if(versionEl&&currentVersion) versionEl.textContent='v'+currentVersion; }catch(e){}
     var pct=0, scripts=false, update=false, world=false, done=false,
       essentialError=false, loading=false, generation=0, stageIndex=0, pendingView='home',
       essentialPromise=null, settingsPending=false, entered=false,
@@ -475,14 +477,14 @@ try{
       },10000);
     }
     var STAGES=[
-      {css:'app.css?v=703',w:195},{css:'ui.css?v=703',w:192},
-      {js:'app-core.js?v=703',w:33},{js:'app-diary.js?v=703',w:51},
-      {js:'app-settings.js?v=703',w:72},{js:'app-sync.js?v=703',w:17},
-      {js:'app-memo.js?v=703',w:37},{js:'app-update.js?v=703',w:4},
-      {js:'app-todo.js?v=703',w:99},{js:'app-home.js?v=703',w:8},
-      {js:'app-money.js?v=703',w:19},{js:'app-init.js?v=703',w:2},
-      {js:'app-bgm.js?v=703',w:57},
-      {js:'app-sc2000.js?v=703',w:30}
+      {css:'app.css?v=704',w:195},{css:'ui.css?v=704',w:192},
+      {js:'app-core.js?v=704',w:33},{js:'app-diary.js?v=704',w:51},
+      {js:'app-settings.js?v=704',w:72},{js:'app-sync.js?v=704',w:17},
+      {js:'app-memo.js?v=704',w:37},{js:'app-update.js?v=704',w:4},
+      {js:'app-todo.js?v=704',w:99},{js:'app-home.js?v=704',w:8},
+      {js:'app-money.js?v=704',w:19},{js:'app-init.js?v=704',w:2},
+      {js:'app-bgm.js?v=704',w:57},
+      {js:'app-sc2000.js?v=704',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     /* v7.01 (Shoma 2026-12-16 11:02: settings from the
@@ -788,20 +790,92 @@ try{
     /* fetch the chosen clip behind the title screen */
     bootClipPick();
     bootClipLoad(bootClip).catch(function(){}); /* v6.82: at once, not after 1.6s */
-    /* ---- update check starts with START, in parallel; the
-       dialog waits for it only up to a short cap (app-init). ---- */
-    function startUpdateFetch(){
-      if(window.__damplowUpdateFetch) return;
+    /* v7.04 (Shoma 2026-12-16 11:16: my phone picks up the
+       new version on restart, apply that to my friend too).
+       Root cause: the update fetch started at START but its
+       result was never consumed -- app-init marked the check
+       settled after 350ms unconditionally, so a stale cached
+       HTML (GitHub Pages serves index.html with a 10-minute
+       HTTP cache) entered the old version forever, and once
+       entered an update must never reload (v5.86). Fix: run
+       the check behind the TITLE screen, before START. If a
+       newer version exists, reload once from the title (the
+       cache-busting URL forces fresh HTML; sessionStorage
+       caps retries at 3, same guard as app-update.js), so a
+       restart lands on the new version for everyone, friend
+       included, and the START tap / music gesture stay
+       intact. While loading, the settled fetch is handed to
+       checkForUpdate (app-update.js), which reloads with
+       autoStart so loading resumes; while settings is open
+       nothing reloads under the user's fingers -- closing
+       settings back to the title re-checks. Returning to a
+       still-open title screen (foreground / bfcache restore)
+       re-checks too. Entered = never reload, unchanged. */
+    var updateLatest=null, updateFetchSettled=false, updateReloading=false;
+    function titleUpdateReload(){
+      if(updateReloading||entered||loading) return false;
+      if(document.body&&document.body.classList.contains('boot-settings-open')) return false;
+      if(location.hash&&location.hash.indexOf('access_token')>=0) return false;
+      try{ if(typeof editing!=='undefined'&&editing) return false; }catch(e){}
+      if(!updateLatest||!currentVersion) return false;
+      if(updateLatest===currentVersion){
+        try{ sessionStorage.removeItem('diary.updTo');
+          sessionStorage.removeItem('diary.updTry'); }catch(e){}
+        return false;
+      }
+      var to=null,tries=0;
+      try{ to=sessionStorage.getItem('diary.updTo');
+        tries=parseInt(sessionStorage.getItem('diary.updTry')||'0',10)||0; }catch(e){}
+      if(to===updateLatest&&tries>=3) return false;
+      try{ sessionStorage.setItem('diary.updTo',updateLatest);
+        sessionStorage.setItem('diary.updTry',String(to===updateLatest?tries+1:1)); }catch(e){}
+      updateReloading=true;
+      if(to===updateLatest)
+        location.replace(location.pathname+'?uv='+updateLatest+'&try='+(tries+1)+location.hash);
+      else location.replace(location.pathname+'?u='+Date.now()+location.hash);
+      return true;
+    }
+    function startUpdateFetch(force){
+      if(window.__damplowUpdateFetch&&(!force||!updateFetchSettled)) return;
+      updateFetchSettled=false;
       try{
-        window.__damplowUpdateFetch=fetch(location.pathname+'?cv='+Date.now(),
-          {cache:'no-store',headers:{'Range':'bytes=0-4095'}})
+        var ctrl=null,timer=null;
+        try{ ctrl=new AbortController();
+          timer=setTimeout(function(){ try{ctrl.abort();}catch(e){} },2500);
+        }catch(e){}
+        var opts={cache:'no-store',headers:{'Range':'bytes=0-4095'}};
+        if(ctrl) opts.signal=ctrl.signal;
+        window.__damplowUpdateFetch=fetch(location.pathname+'?cv='+Date.now(),opts)
           .then(function(r){ return r.text(); })
           .then(function(t){
             var m=t.match(/name="app-version" content="([0-9.]+)"/);
             return m?m[1]:null;
-          }).catch(function(){ return null; });
-      }catch(e){ window.__damplowUpdateFetch=Promise.resolve(null); }
+          }).catch(function(){ return null; })
+          .then(function(latest){
+            if(timer) clearTimeout(timer);
+            updateLatest=latest; updateFetchSettled=true;
+            if(loading&&typeof checkForUpdate==='function'){
+              try{ checkForUpdate(); }catch(e){}
+            }else titleUpdateReload();
+            return latest;
+          });
+      }catch(e){
+        updateFetchSettled=true;
+        window.__damplowUpdateFetch=Promise.resolve(null);
+      }
     }
+    /* behind the title screen, before START is ever pressed */
+    startUpdateFetch();
+    function titleUpdateRecheck(){
+      if(entered||loading) return;
+      if(document.body&&document.body.classList.contains('boot-settings-open')) return;
+      if(titleUpdateReload()) return;
+      startUpdateFetch(true); /* settled -> fresh check; pending -> no-op */
+    }
+    document.addEventListener('visibilitychange',function(){
+      if(!document.hidden) titleUpdateRecheck();
+    });
+    window.addEventListener('pageshow',function(){ titleUpdateRecheck(); });
     /* Sentinel probe: does a known rule from this sheet
        actually apply right now? app.css sets
        *{box-sizing:border-box}; ui.css alone defines
@@ -1492,9 +1566,11 @@ try{
       var b=document.getElementById('bootSettingsBack');
       if(b) try{ b.remove(); }catch(e){}
       settingsPending=false;
+      titleUpdateRecheck();
     }
     function openSettings(){
       if(entered) return;
+      startUpdateFetch(true);
       pendingView='settings'; essentialError=false;
       /* no audio gesture, no world load, no splash hide:
          settings only, in place */
@@ -1530,7 +1606,7 @@ try{
       function kick(){
         if(kicked) return; kicked=true;
         if(gen!==generation||!loading||entered) return;
-        startUpdateFetch();
+        startUpdateFetch(true);
         watchdog(0);
         if(firstVisit){
           /* v7.02: essentials alone first (they are the light
@@ -1618,7 +1694,9 @@ try{
           return warmStages(6,STAGES.length); }).catch(function(){});
       }catch(e){}
       if('serviceWorker' in navigator)
-        navigator.serviceWorker.register('sw.js').catch(function(){});
+        navigator.serviceWorker.register('sw.js',{updateViaCache:'none'})
+          .then(function(reg){ try{ reg.update(); }catch(e){} })
+          .catch(function(){});
     }
     if(window.requestIdleCallback) requestIdleCallback(prefetch,{timeout:1200});
     else setTimeout(prefetch,50);
