@@ -1387,9 +1387,9 @@ function gzDrawBuildingFire(f){
   var inten=Math.min(1.6,f.strength)*grow;
   gzSoftGlow(ctx,base[0],base[1]-hPx*0.5,tw*0.85*inten,
    tw*0.55*inten,"255,140,40",0.30*inten);
-  gzFlameTongues(base[0],base[1]+tw*0.10,tw*0.42*inten,
-   Math.max(hPx*1.35,tw*0.85*inten),f.seed*13.7,
-   0.95*inten,9);
+  gzFlameTongues(base[0],base[1]+tw*0.10,tw*0.30*inten,
+   Math.max(hPx*1.35,tw*1.15*inten),f.seed*13.7,
+   0.95*inten,5);
   for(var si=0;si<5;si++){
    var st=si/4;
    gzSmokeBlob(base[0]+Math.sin(now*0.7+f.seed+st*5)*tw*0.16
@@ -1493,20 +1493,27 @@ function gzDrawPfxMushroom(p){
  var base=proj(p.ox,p.oy,p.baseZ);
  var scale=(p.scale||1);
  var drift=Math.max(0,age-3);
- var cx=base[0]+skyWind.vx*drift*TW()*0.55;
+ /* v6.92 (Shoma 10:16): the mushroom sat in the wrong
+    place and split as it spread. Causes: the sprite
+    was anchored by its frame bottom, so the stem foot
+    and dust ring floated above the impact point; wind
+    drift was applied to screen x only, ignoring the
+    world direction and map rotation; and crossfading
+    two frames doubled the cap. Now the dust ring sits
+    on the impact point, drift is projected from the
+    world like the drawn cap, and one frame shows. */
+ var driftPt=proj(p.ox+skyWind.vx*drift*1.7,
+  p.oy+skyWind.vy*drift*1.7,p.baseZ);
+ var cx=base[0]+(driftPt[0]-base[0]);
+ var cy=base[1]+(driftPt[1]-base[1])*0.35;
  var size=TW()*13.5*scale*(0.55+0.45*Math.min(1,age/2.2));
- var fr=Math.min(6.999,age/5*7);
- var f0=Math.floor(fr),f1=Math.min(7,f0+1),fk=fr-f0;
+ var fi=Math.min(7,Math.floor(age/6*7+0.5));
  ctx.save();
  ctx.globalCompositeOperation="lighter";
  ctx.imageSmoothingEnabled=true;
- function frame(fi,alpha){
-  if(alpha<=0.004)return;
-  ctx.globalAlpha=Math.min(1,alpha)*fade;
-  ctx.drawImage(gzPfxImg,fi*160,0,160,160,
-   cx-size/2,base[1]-size*0.96,size,size);
- }
- frame(f0,1-fk);frame(f1,fk);
+ ctx.globalAlpha=0.92*fade;
+ ctx.drawImage(gzPfxImg,fi*160,0,160,160,
+  cx-size/2,cy-size*0.82,size,size);
  ctx.restore();
  return true;
 }
@@ -5037,9 +5044,10 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
  }
  gzSpawnDust(x,y,big?24:6,true);
  gzDisasterAt(x,y,big?radius*1.25:radius*0.9,"blast");
- var nf=big?44:6; /* v5.97 freeze trim */
+ var nf=big?26:6; /* v6.92: fewer flying flames -- 44
+    separate discs read as the blast splitting apart */
  for(var i=0;i<nf;i++){
-  var ang=rnd()*6.28,sp=(0.4+rnd()*1.9)*power;
+  var ang=rnd()*6.28,sp=(0.25+rnd()*1.15)*power;
   gzFire.push({kind:"flame",x:x,y:y,z:elevAt(x,y)+6+rnd()*(big?72:22),
    vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,vz:(26+rnd()*52)*(big?1.55:1),
    r:(0.30+rnd()*0.46)*(big?1.7:1),life:0,max:1.0+rnd()*1.25});
@@ -6730,8 +6738,54 @@ function gzFlameSpriteMake(){
  _flameSprite=cv;
  return cv;
 }
-function gzFlameTongues(cx,cy,rx,ry,seed,alpha,count){
+function gzFlameTongues(cx,cy,rx,ry,seed,alpha,count,blast){
  if(alpha<=0.01)return;
+ /* v6.92 (Shoma 10:16): the flame material is not good
+    -- except at the explosion, where the round shape
+    reads as a blast. The repeated lobed sprite made
+    every building fire a flat yellow disc, and a town
+    of them looked like the explosion splitting and
+    spreading. Ongoing fire is now rising density
+    tongues (dark red skin, orange body, yellow only
+    at the root) with embers; the blast keeps the
+    round sprite exactly as it was. */
+ if(!blast){
+  var tN=(typeof performance!=="undefined"?
+   performance.now()/1000:0);
+  var nT=Math.max(3,Math.min(count||5,rx<9?3:5));
+  var lean2=(typeof skyWind!=="undefined"?
+   (skyWind.vx||0)*rx*0.9:0);
+  gzSoftGlow(ctx,cx,cy+ry*0.10,rx*0.85,ry*0.22,
+   "255,120,36",alpha*0.20);
+  for(var ti=0;ti<nT;ti++){
+   var fx2=nT===1?0:(ti/(nT-1))*2-1;
+   var n1=gzNoise(seed+ti*6.13),n2=gzNoise(seed+ti*4.71);
+   var bx2=cx+fx2*rx*0.72+(n1-0.5)*rx*0.22;
+   var hgt2=ry*(0.78+0.42*n1)*(1-Math.abs(fx2)*0.34)*
+    (0.94+0.08*Math.sin(tN*8.3+seed+ti*2.39));
+   var wid2=Math.max(1.6,rx*(0.30+0.13*n2));
+   var levels=rx<9?2:3;
+   for(var lv=0;lv<levels;lv++){
+    var lf=lv/(levels-1||1);
+    var sway=Math.sin(tN*5.1+seed+ti*1.7+lf*2.6)*rx*0.10*lf
+     +lean2*lf;
+    var yy=cy+ry*0.16-hgt2*(0.16+0.62*lf);
+    var ww=wid2*(1.15-0.48*lf);
+    gzSmokeBlob(bx2+sway,yy,ww,ww*1.55,
+     seed+ti*19.7+lv*7.3+Math.floor(tN*2.2+ti)*3.1,
+     alpha*(0.62-0.20*lf),
+     lv===0?"226,84,20":(lf<0.6?"240,112,28":"196,58,16"),
+     0.9,1);
+   }
+   gzSmokeBlob(bx2,cy+ry*0.10,wid2*0.62,wid2*0.85,
+    seed+ti*29.3,alpha*0.75,"255,178,72",0.9,1);
+   var ep=(tN*0.55+gzNoise(seed+ti*9.7))%1;
+   gzSoftGlow(ctx,bx2+lean2*ep+Math.sin(tN*7+ti*3.1)*rx*0.08,
+    cy-hgt2*(0.55+0.65*ep),Math.max(1,rx*0.07),
+    Math.max(1,rx*0.07),"255,166,64",alpha*0.55*(1-ep));
+  }
+  return;
+ }
  var sp=gzFlameSpriteMake();
  if(!sp)return;
  count=count||7;
@@ -7135,7 +7189,7 @@ function gzDrawFireParticle(p){
      0.9,1);
    }
    gzFlameTongues(bs[0],bs[1]+br*0.22,br*0.92,br*1.02,
-    seed,bFade*Math.max(0,1-bage/4.6),13);
+    seed,bFade*Math.max(0,1-bage/4.6),13,true);
    gzSmokeBlob(bs[0]-br*0.04,bs[1]-br*0.16,br*0.42,
     br*0.36,seed+311,0.92*bFade*flick,core,0.9,1);
    gzSmokeBlob(bs[0]-br*0.04,bs[1]-br*0.20,br*0.22,
@@ -7273,8 +7327,8 @@ function gzDrawFireParticle(p){
   }else if(p.kind==="flame"){
    var s=proj(p.x,p.y,p.z);
    var fade=1-p.life/p.max;
-   gzFlameTongues(s[0],s[1],TW()*p.r*1.2,TW()*p.r*2.0,
-    seed,fade,7);
+   gzFlameTongues(s[0],s[1],TW()*p.r*0.55,TW()*p.r*1.7,
+    seed,fade,3);
    gzSmokeBlob(s[0],s[1]-TW()*p.r*0.72,TW()*p.r*0.68,
     TW()*p.r*0.52,seed+43,0.30*fade,"72,58,46",0.8);
   }
@@ -8744,8 +8798,15 @@ function gzDrawBody(beamFn){
        sooner (walking depth by ~5.2 rows out instead
        of ~4.6) while still meeting the deep switch
        depth exactly at 9.6 rows. */
-    target=0.18+2.20*smooth01((rows-3.8)/5.8);
-   if(gz.landed)target=Math.min(target,0.22); /* wading ashore: tail stays visible */
+    /* v6.92 (Shoma 10:20): rise and start walking in the
+       sea EARLIER, and while he walks in the sea his feet
+       stay under water -- he was walking ON the surface.
+       Walking depth is now sink 0.34 (feet and shins
+       submerged, drawn dark through the water) reached
+       ~5.6 rows out instead of ~3.8, and the shallowing
+       curve meets the deep switch depth at 9.6 rows. */
+    target=0.34+2.04*smooth01((rows-5.6)/4.0);
+   if(gz.landed)target=Math.min(target,0.34);
    /* v6.62 (Shoma 23:41): far out he swims with only
       the dorsal fins showing, undulating -- the back
       rolls and rises/falls in a slow wave, the spine
@@ -9278,7 +9339,7 @@ function gzDrawBody(beamFn){
      var _waveZ=Math.sin(_sph2+1.25)*0.05*_ss2;
      var _sx,_sy,_sz;
      if(kind===1){ /* dorsal plate: rigid, root at surface */
-      _sx=x+0.55;_sy=y+_waveY;
+      _sx=x*1.35+0.45;_sy=y+_waveY; /* v6.92: row stretched out, not a cluster */
       /* v6.83 (Shoma 09:35-09:36): the rear fins had all
          vanished and the head floated apart from the row.
          Rear plates are only ~0.13 above the dorsal-base
@@ -9309,15 +9370,15 @@ function gzDrawBody(beamFn){
          x=-1.0: waist plates may show, everything
          astern of them is under water, swinging there
          to propel him. */
-      _sz=1.56+(z-gzInterp(DORSAL_BASE,Math.min(0.3,x)))*0.90+_waveZ
+      _sz=1.52+(z-gzInterp(DORSAL_BASE,Math.min(0.3,x)))*1.18+_waveZ /* v6.92: plates stand big, as in his image */
        -1.05*smooth01((-x-0.45)/0.55)
        +(_biteE?_biteE.finZ:0);
      }else if(kind===2){ /* head: rigid, face at surface */
       /* v6.83: sit the head back against the first
          plates and ride the same wave, so head and row
          read as one animal, not two floating pieces */
-      _sx=x+0.26;_sy=y+_waveY+(_biteE?_biteE.shakeY:0);
-      _sz=1.50+(z-2.11)+_waveZ*0.3 /* v6.89: head rides with the raised trunk, not below it */
+      _sx=x+0.10;_sy=y+_waveY+(_biteE?_biteE.shakeY:0);
+      _sz=1.42+(z-2.11)*0.82+_waveZ*0.3 /* v6.92: head only just out, a low mound ahead of the plates */
        +(_biteE?_biteE.headZ:0);
       if(_biteE&&_biteE.pitch){
        /* nose up as he rises under the hull, snap down
@@ -9353,12 +9414,18 @@ function gzDrawBody(beamFn){
          awash trunk mass between head and waist, plates
          rooted in it, tail still sinking astern of the
          waist to propel him under water. */
-      _sx=x+0.55;_sy=y+_waveY;
-      _sz=1.68-Math.max(0,gzInterp(DORSAL_BASE,Math.min(0.3,x))-z)*0.58
+      _sx=x*1.35+0.45;_sy=y+_waveY; /* v6.92: row stretched out, not a cluster */
+      /* v6.92 (Shoma 10:18 screenshot + image): the raised
+         trunk with its flanks drawn became a crushed ball
+         in the sea. His image is plates standing big, the
+         back line at the water, head barely out -- no
+         trunk mass. The back strip sits AT the waterline
+         and everything below it drops away fast. */
+      _sz=1.54-Math.max(0,gzInterp(DORSAL_BASE,Math.min(0.3,x))-z)*1.15
        -1.05*smooth01((-x-0.45)/0.55) /* v6.90: tail skin under with its plates */
        +(_biteE?_biteE.bodyZ:0);
      }else{ /* limbs: under water, not drawn */
-      _sx=x+0.55;_sy=y+_waveY;
+      _sx=x*1.35+0.45;_sy=y+_waveY; /* v6.92: row stretched out, not a cluster */
       _sz=1.02+(z-1.02)*0.30+(_biteE?_biteE.bodyZ:0);
      }
      x+=( _sx-x)*_sk;y+=(_sy-y)*_sk;z+=(_sz-z)*_sk;
@@ -9845,7 +9912,7 @@ function gzDrawBody(beamFn){
        the waterline itself; with the deeper drop above
        none of them do while he swims. */
     if(_zSum/(_fc.length-1)<=(bm.cx[fi]<-0.60?0.03
-      :(fi>=GZ_BODY_MESH.fr[6][0]?-0.30:-0.14)))continue;
+      :(fi>=GZ_BODY_MESH.fr[6][0]?-0.30:-0.02)))continue; /* v6.92: no flanks, back line only */
    }else{
     /* v6.79: during the rise a face drawn for one
        vertex above water hung as a black sheet below
@@ -10501,8 +10568,11 @@ function gzStartOmen(route){
  gz.omenT=0;gz.omenStep=0;gz.omenRoute=route||null;
  gzBgmStop(true); /* the town music cuts; then the steps */
  if(route){
-  /* v6.90: the one automatic focus -- the first
-     appearance in the sea. Released at landfall. */
+  /* v6.92 (Shoma 10:17): at the appearance the focus
+     is forced -- whatever mode was saved or chosen,
+     the camera goes to him in the sea and stays on
+     him through the swim and rise; at landfall it is
+     released back to free view (10:06/10:17). */
   camFocusMode="godzilla";camFocusAuto=true;
   try{localStorage.setItem("hvSimCityCamFocus","godzilla");}
   catch(e){}
@@ -10510,6 +10580,14 @@ function gzStartOmen(route){
   gz.mode="omen";
   gz.x=route.x-route.hx*4;gz.y=route.y-route.hy*4;
   gz.hx=route.hx;gz.hy=route.hy;
+  /* snap to the appearance point at once, not a slow
+     pan across the whole bay */
+  if(canvas&&canvas.clientWidth>0){
+   var _ap=proj(route.x,route.y,0);
+   cam.ox+=canvas.clientWidth/2-_ap[0];
+   cam.oy+=canvas.clientHeight*0.46-_ap[1];
+   camSanity(canvas.clientWidth,canvas.clientHeight);
+  }
   gz.foe=null;gz.anger=0;gz.act="none";gz.charge=0;
   gz.compress=0;gz.roarT=-1;
  }else{
@@ -14513,13 +14591,25 @@ function drawCity(dt){
  if(camFocusAuto&&(gz.landed||gz.mode==="walk"||
     gz.mode==="leave"||gz.mode==="dead"||
     gz.mode==="absent")){
+  /* appearance over: released to free view */
   camFocusAuto=false;camFocusMode="free";
   try{localStorage.setItem("hvSimCityCamFocus","free");}
   catch(e){}
   if(typeof syncTools==="function")syncTools();
  }
+ /* forced during the appearance: even if the button
+    was tapped to free view mid-swim, focus returns
+    until landfall releases it */
+ if((gz.mode==="omen"||gz.mode==="approach")&&!gz.landed&&
+    camFocusMode!=="godzilla"){
+  camFocusMode="godzilla";camFocusAuto=true;
+  try{localStorage.setItem("hvSimCityCamFocus","godzilla");}
+  catch(e){}
+  if(typeof syncTools==="function")syncTools();
+ }
  if(camFocusMode==="godzilla"&&
-    (typeof gesture==="undefined"||gesture.mode==="idle")){
+    (camFocusAuto||typeof gesture==="undefined"||
+     gesture.mode==="idle")){
   var _fx=null,_fy=null;
   if(gz.mode==="approach"||gz.mode==="walk"||
      gz.mode==="leave"||gz.mode==="dead"){

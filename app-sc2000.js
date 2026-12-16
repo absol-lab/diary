@@ -29,6 +29,19 @@
      the info strip and cannot be dragged or closed
      while the city is up; leaving the city stops it. */
   var vpMode = "manual"; /* idle | event | manual */
+  /* v6.92 (Shoma 10:16): the film was not moving -- a
+     still frame for the whole charge. Causes stacked:
+     pixelated scaling took the element off Safari's
+     hardware video path (ui.css), the sync loop called
+     play() every 200ms while a play() was still pending
+     (each call aborts the last on iOS), and it rewrote
+     playbackRate every 200ms. Now play attempts are
+     guarded, rate changes are rare and quantized, and
+     a watchdog restarts a film whose clock has stopped
+     while the permanent city player should be running. */
+  var vpPlayPending = false, vpPlayAttemptAt = 0;
+  var vpWatchTimer = null, vpWatchT = -1, vpWatchAt = 0,
+      vpWatchStage = 0;
   var vpCity = false;
   var vpIdleTimer = null, vpIdleLast = null, vpIdleFails = 0;
   var VP_IDLE_CLIPS = [
@@ -207,12 +220,7 @@
          Now: a paused element is restarted, hard seeks
          are throttled, and a stalled clock is kicked. */
       if (vpVideo.paused) {
-        var pr3 = vpVideo.play();
-        if (pr3 && pr3.catch) pr3.catch(function () {
-          vpVideo.muted = true; vpArmUnmute();
-          var pr4 = vpVideo.play();
-          if (pr4 && pr4.catch) pr4.catch(function () {});
-        });
+        vpTryPlay(gen);
         return;
       }
       if (Math.abs(vpVideo.currentTime - vpSync.lastT) < 0.01)
@@ -224,18 +232,83 @@
          film froze midway. The model clock is wall
          time now, so drift stays small: correct by
          rate, seek only on a real jump. */
-      if ((Math.abs(diff) > 1.60 ||
-           (vpSync.stallN >= 8 && Math.abs(diff) > 0.35)) &&
-          nowMs - vpSync.lastSeek > 3000) {
+      if ((Math.abs(diff) > 2.20 ||
+           (vpSync.stallN >= 10 && Math.abs(diff) > 0.50)) &&
+          nowMs - vpSync.lastSeek > 4000) {
         vpSync.lastSeek = nowMs; vpSync.stallN = 0;
         try { vpVideo.currentTime = Math.max(0, want); } catch (e) {}
         try { vpVideo.playbackRate = 1; } catch (e) {}
-      } else {
-        var rate = 1 + diff * 0.45;
+      } else if (Math.abs(diff) > 0.22) {
+        var rate = Math.round((1 + diff * 0.45) / 0.05) * 0.05;
         rate = Math.max(0.80, Math.min(1.25, rate));
-        try { vpVideo.playbackRate = rate; } catch (e) {}
+        if (Math.abs(vpVideo.playbackRate - rate) > 0.03) {
+          try { vpVideo.playbackRate = rate; } catch (e) {}
+        }
+      } else if (vpVideo.playbackRate !== 1) {
+        try { vpVideo.playbackRate = 1; } catch (e) {}
       }
     }, 200);
+  }
+  function vpTryPlay(gen) {
+    if (!vpVideo || !vpVideo.src || vpPlayPending) return;
+    var nowMs = Date.now();
+    if (nowMs - vpPlayAttemptAt < 1500) return;
+    vpPlayAttemptAt = nowMs; vpPlayPending = true;
+    var pr = null;
+    try { pr = vpVideo.play(); } catch (e) {}
+    function done() { vpPlayPending = false; }
+    if (pr && pr.then) pr.then(done).catch(function () {
+      done();
+      if (!vpVideo || vpVideo.ended) return;
+      if (!vpVideo.muted) {
+        vpVideo.muted = true;
+        if (vpMode !== "idle") vpArmUnmute();
+        vpPlayAttemptAt = 0;
+        vpTryPlay(gen);
+      }
+    });
+    else done();
+  }
+  function vpWatchStart() {
+    if (vpWatchTimer) return;
+    vpWatchT = -1; vpWatchAt = Date.now(); vpWatchStage = 0;
+    vpWatchTimer = setInterval(function () {
+      if (!vpCity || !vpVideo || !vpVideo.src ||
+          vpMode === "manual" || vpVideo.ended) return;
+      var t = vpVideo.currentTime || 0, nowMs = Date.now();
+      if (Math.abs(t - vpWatchT) > 0.05) {
+        vpWatchT = t; vpWatchAt = nowMs; vpWatchStage = 0;
+        return;
+      }
+      if (vpVideo.paused) { vpTryPlay(vpPlayGen); return; }
+      var still = nowMs - vpWatchAt;
+      if (still > 2200 && vpWatchStage === 0) {
+        vpWatchStage = 1;
+        try { vpVideo.playbackRate = 1; } catch (e) {}
+        try {
+          vpVideo.currentTime = Math.min(
+            (vpVideo.duration || t + 1) - 0.05, t + 0.04);
+        } catch (e) {}
+        vpPlayAttemptAt = 0; vpTryPlay(vpPlayGen);
+      } else if (still > 5000 && vpWatchStage === 1) {
+        /* reload the same blob at the same time: a wedged
+           decode does not recover by asking again */
+        vpWatchStage = 2; vpWatchAt = nowMs;
+        var src = vpVideo.src, muted = vpVideo.muted;
+        vpVideo.removeAttribute("src");
+        try { vpVideo.load(); } catch (e) {}
+        vpVideo.src = src; vpVideo.muted = muted;
+        var seekBack = function () {
+          vpVideo.removeEventListener("loadedmetadata", seekBack);
+          try { vpVideo.currentTime = t; } catch (e) {}
+          vpPlayAttemptAt = 0; vpTryPlay(vpPlayGen);
+        };
+        vpVideo.addEventListener("loadedmetadata", seekBack);
+      }
+    }, 700);
+  }
+  function vpWatchStop() {
+    if (vpWatchTimer) { clearInterval(vpWatchTimer); vpWatchTimer = null; }
   }
   function vpPlayNow(gen) {
     if (!vpIsOpen() || (gen != null && gen !== vpPlayGen)) return;
@@ -252,18 +325,24 @@
     }
     vpVideo.muted = (vpMode === "idle");
     vpVideo.volume = 1;
-    var pr = vpVideo.play();
+    vpPlayAttemptAt = Date.now(); vpPlayPending = true;
+    var pr = null;
+    try { pr = vpVideo.play(); } catch (e) {}
     function started() {
+      vpPlayPending = false;
       vpStartSync(gen);
       if (vpSync && vpSync.gen === gen && vpSync.onPlaying) {
         var cb = vpSync.onPlaying; vpSync.onPlaying = null; cb();
       }
     }
     if (pr && pr.then) pr.then(started).catch(function () {
+      vpPlayPending = false;
       if (!vpIsOpen() || (gen != null && gen !== vpPlayGen)) return;
       vpVideo.muted = true;
       if (vpMode !== "idle") vpArmUnmute();
-      var pr2 = vpVideo.play();
+      vpPlayAttemptAt = Date.now(); vpPlayPending = true;
+      var pr2 = null;
+      try { pr2 = vpVideo.play(); } catch (e) {}
       if (pr2 && pr2.then) pr2.then(started).catch(function () {
         if (vpSync && vpSync.gen === gen && vpSync.onFail) {
           var cb2 = vpSync.onFail; vpSync.onFail = null; cb2();
@@ -302,7 +381,7 @@
       '</div>' +
       '<div class="hv-vp-body">' +
         '<div class="hv-vp-main">' +
-          '<video class="hv-vp-video" playsinline preload="none"></video>' +
+          '<video class="hv-vp-video" playsinline preload="auto"></video>' +
           '<div class="hv-vp-side">' +
             '<button type="button" class="hv-vp-sbtn" data-vp="open" aria-label="開く" title="開く">' +
               '<img class="hv-vp-pixicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAkUlEQVR4nGNgGOqAEYn9nwg1ZFvw////BuwKGBsosoSJkAKoxf9JwKgOhJnz4oQDuY5EARIWB5DNZWBBlhQ330+R4S9POmKIsTAgeQubAjLBfwaoL1gYGBgYXpxwYBA3d6CKyS9OwIOJgYGBiEimFIxaMGoB5QCekw9OXEAVAzUsFFD48LKIKqZjmjsKRgEVAACE/yY6ywZ92gAAAABJRU5ErkJggg==" alt=""></button>' +
@@ -343,6 +422,10 @@
     }
     vpVideo.addEventListener("timeupdate", syncTime);
     vpVideo.addEventListener("loadedmetadata", syncTime);
+    vpVideo.addEventListener("canplay", function () {
+      if (vpCity && vpMode !== "manual" && vpVideo.paused &&
+          !vpVideo.ended) vpTryPlay(vpPlayGen);
+    });
     vpVideo.addEventListener("play", function () {
       vpDuck(!vpVideo.muted);
     });
@@ -487,12 +570,14 @@
     if (body) body.style.display = "";
     vp.style.display = "";
     vpAnchorCity();
+    vpWatchStart();
     if (vpMode === "event") vpPlayWithSound();
     else vpPlayIdle();
   }
   function vpStopCity() {
     if (!vpCity) return;
     vpCity = false;
+    vpWatchStop();
     if (vpIdleTimer) { clearTimeout(vpIdleTimer); vpIdleTimer = null; }
     vpPlayGen++;
     if (vpSync && vpSync.timer) clearInterval(vpSync.timer);
@@ -530,6 +615,7 @@
     if (vpCity) return; /* permanent while the city is up */
     if (!vp) return;
     vpMode = "manual";
+    vpWatchStop();
     vpPlayGen++; vpScrubbing = false;
     var _syncFail = vpSync && vpSync.onFail;
     vpStopSync();

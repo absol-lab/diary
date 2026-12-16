@@ -893,7 +893,11 @@ header.top .appsub, .win95-title,
 .hv-vp{ left:auto; right:8px; top:calc(env(safe-area-inset-top,0px) + 96px);
   transform:none; width:min(64vw,300px); }
 .hv-vp.hv-vp-wide{ width:min(96vw,640px); }
-.hv-vp-video{ image-rendering:pixelated; }
+/* v6.92 (Shoma 10:16): the film was not moving.
+   Pixelated scaling takes the video off Safari's
+   hardware compositing path, same as the loading
+   movie filter did (v6.89) -- plain video only. */
+.hv-vp-video{ image-rendering:auto; }
 .hv-vp-side{ gap:3px; }
 .hv-vp-sbtn{ width:30px; height:30px; padding:3px; }
 
