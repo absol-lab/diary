@@ -4724,6 +4724,39 @@ var gzAudio={ctx:null,roar:null,theme:null,roarGain:null,themeGain:null,
  finB64:null,inhaleB64:null,gachanB64:null,beamClipB64:null,
  explosionB64:null,
  loading:false,loaded:false,sources:[]};
+/* v7.05 (Shoma 2026-12-16 11:21: no app sound on the
+   friend's phone): the Godzilla clips live behind the relay
+   secret, which a normal-link friend device does not have,
+   so every buffer stayed empty. The rights-ambiguous clips
+   (theme/roar/alerts/beam) still cannot be embedded in the
+   public app -- those need the guest link -- but footsteps,
+   crashes, explosions, sea and swim can fall back to the
+   real CC0 samples already embedded for the 3D world
+   (hv-se-b64.js), so the town sounds instead of silence.
+   Only fills buffers the relay did not provide. */
+var _gzFallbackSeTried=false;
+function gzFallbackSe(){
+ if(_gzFallbackSeTried)return;
+ if(gzAudio.stepB64&&gzAudio.crashB64&&gzAudio.seaB64)return;
+ _gzFallbackSeTried=true;
+ fetch("hv-se-b64.js?v=523").then(function(r){
+  if(!r.ok)throw new Error("se "+r.status);
+  return r.text();
+ }).then(function(t){
+  (0,eval)(t);
+  var sets=window.HV_SE_B64||{};
+  try{delete window.HV_SE_B64;}catch(e){window.HV_SE_B64=null;}
+  function pick(kind){var a=sets[kind];return a&&a[0]?a[0]:null;}
+  if(!gzAudio.stepB64)gzAudio.stepB64=pick("stepWet")||pick("stepGravel");
+  if(!gzAudio.crashB64)gzAudio.crashB64=pick("hitHeavy")||pick("hit");
+  if(!gzAudio.explosionB64)gzAudio.explosionB64=pick("hitHeavy");
+  if(!gzAudio.finB64)gzAudio.finB64=pick("creak");
+  if(!gzAudio.gachanB64)gzAudio.gachanB64=pick("hit");
+  if(!gzAudio.seaB64)gzAudio.seaB64=pick("rain");
+  if(!gzAudio.swimB64)gzAudio.swimB64=pick("rain");
+  gzDecodeBufs();
+ }).catch(function(){});
+}
 function gzLoadAudio(){
  if(gzAudio.loaded||gzAudio.loading)return;
  gzAudio.loading=true;
@@ -4930,7 +4963,16 @@ function gzLoadAudio(){
  },Promise.resolve()).then(function(){
   gzAudio.loaded=!!(gzAudio.roar&&gzAudio.theme);
   gzAudio.loading=false;
+  gzFallbackSe();
   gzDecodeBufs();
+  /* v7.05: theme/roar could not load (no relay secret on a
+     friend's normal-link device): release the BGM duck so
+     the town is not left silent, and stop pending a roar
+     that can never sound. */
+  if(!gzAudio.theme&&!gzAudio.roar){
+   gz.roarPending=false;
+   if(gz.bgmStopped)gzBgmStop(false);
+  }
   if(document.hidden)return;
   if(gz.roarPending&&gz.mode!=="absent"&&gz.mode!=="leave")
    gzRoarOnce();
@@ -5128,6 +5170,11 @@ function gzLoopVoicesStop(){
  });
 }
 function gzBgmStop(on){
+ /* v7.05: never duck the BGM for a theme/roar that cannot
+    load on this device (no relay secret): that left a
+    friend's town completely silent. */
+ if(on&&!gzAudio.theme&&!gzAudio.roar&&
+    (typeof relayReady!=="function"||!relayReady()))return;
  if(on===gz.bgmStopped)return;
  gz.bgmStopped=on;
  if(window.HVBGM&&HVBGM.duckForGodzilla)HVBGM.duckForGodzilla(on);

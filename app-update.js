@@ -1,7 +1,7 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= self update ================= */
-const APP_VERSION='7.04';
+const APP_VERSION='7.05';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v5.39: bottom-right version badge removed (Shoma 2026-12-14).
    Header version (verbadge) and SimCity title-bar version remain. */
@@ -11,13 +11,38 @@ function splashGo(){
   if(window.__damplowBoot){ __damplowBoot.updateDone(); return; }
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
+/* v7.05 (Shoma 2026-12-16 11:22: the friend should open the
+   latest version fastest, at the same speed as this side).
+   Once entered an update must never reload (v5.86), but the
+   new shell can be download-warmed in the background while
+   the app is open: the service worker runtime-caches these
+   versioned files, so the next restart -- friend included --
+   loads the new version from cache at the same speed as a
+   device that already has it, instead of downloading the
+   whole shell behind Loading. Download only, once per
+   version, never executed. */
+function warmNewVersionShell(latest){
+  try{
+    if(localStorage.getItem('damplow.warmedVersion')===latest) return;
+    localStorage.setItem('damplow.warmedVersion', latest);
+  }catch(e){}
+  const v=latest.replace('.','');
+  const files=['app.css','ui.css','charm.css','app-core.js',
+    'app-diary.js','app-settings.js','app-sync.js','app-memo.js',
+    'app-update.js','app-todo.js','app-home.js','app-money.js',
+    'app-init.js','app-bgm.js','app-sc2000.js','app-assets.js',
+    'app-bgm-tracks.js','app-notifications.js','city.js'];
+  let i=0;
+  function next(){
+    if(i>=files.length) return;
+    const f=files[i++];
+    fetch(f+'?v='+v).then(r=>r.arrayBuffer()).catch(()=>null)
+      .then(()=>next());
+  }
+  next(); next(); next(); /* three at a time, gentle */
+}
 function checkForUpdate(){
   if(location.hash && location.hash.indexOf('access_token')>=0){ splashGo(); return; } /* 認証戻りの時は触らない */
-  /* v5.89: once entered, an update never reloads the app
-     (v5.86), so the periodic check only fetched the page
-     every 3 minutes to do nothing. Skip it entirely; the
-     new version is picked up on the next open. */
-  if(window.__damplowBoot && __damplowBoot.isDone()){ splashGo(); return; }
   /* v7.04: settings opened from the title screen executes
      the essentials (and this check) while the user may be
      typing; never reload under them. Closing settings back
@@ -37,6 +62,12 @@ function checkForUpdate(){
         if(!latest){ splashGo(); return; }
         if(latest===APP_VERSION){
           try{ sessionStorage.removeItem('diary.updTo'); sessionStorage.removeItem('diary.updTry'); }catch(e){}
+          splashGo(); return;
+        }
+        /* v7.05: entered = never reload, but warm the new
+           shell so the next restart is instant (see above) */
+        if(window.__damplowBoot && __damplowBoot.isDone()){
+          if(!document.hidden) warmNewVersionShell(latest);
           splashGo(); return;
         }
         if(editing){ splashGo(); return; } /* 編集中は再読み込みしない（次の定期確認で拾う） */
@@ -71,12 +102,12 @@ let hiddenAt=0;
 document.addEventListener('visibilitychange', ()=>{
   if(document.hidden){ hiddenAt=Date.now(); if(todoDirty) attemptTodoRescue(); return; }
   /* 長く裏にいた後の復帰でも確認する（編集中は邪魔しない） */
-  if(hiddenAt && Date.now()-hiddenAt>=60000 && !editing) checkForUpdate();
+  if(hiddenAt && Date.now()-hiddenAt>=10000 && !editing) checkForUpdate(); /* v7.05: foreground = check soon, warm only */
   /* 復帰時に取りに行く：裏で入った価格などを早く映す */
   if(!editing && canSync() && Date.now()-lastSyncAt>=30000) syncNow('foreground');
 });
 /* v2.55: 開いたままの間も3分ごとに新版を確認する（Musilabo v3.231 と同じ仕組み） */
-setInterval(()=>{ if(!document.hidden && !editing) checkForUpdate(); }, 3*60*1000);
+setInterval(()=>{ if(!document.hidden && !editing) checkForUpdate(); }, 60*1000); /* v7.05: 1min, entered only warms */
 /* 開いている間の定期同期：外部の書き込み（価格など）を約1分で映す */
 setInterval(function(){
   if(document.hidden) return;

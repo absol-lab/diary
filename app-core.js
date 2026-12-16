@@ -417,10 +417,10 @@ function __damplowLoadCss(href){
 function __damplowLazy(name){
   if(__damplowLazyState[name]) return __damplowLazyState[name];
   let p;
-  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=704');
-  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=704').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
-  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=704'),__damplowLoadScript('app-charm.js?v=5528')]);
-  else if(name==='city') p=__damplowLoadScript('city.js?v=704').then(()=>{
+  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=705');
+  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=705').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
+  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=705'),__damplowLoadScript('app-charm.js?v=5528')]);
+  else if(name==='city') p=__damplowLoadScript('city.js?v=705').then(()=>{
     if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
       window.__damplowCityRealOpen=HVSimCity.open;
     const real=window.__damplowCityRealOpen;
@@ -583,7 +583,24 @@ async function actressLockLoadSounds(){
       await actressLockDecodeSounds(fresh);
       actressLockSetCat(fresh.cat);
     }
-  }catch(e){} finally{ actressLockLoading = false; }
+  }catch(e){
+    /* v7.05: no relay secret on this device (friend's normal
+       link) -- the key beep must still sound. Fall back to
+       the real sampled press clip already embedded in the
+       page (index.html head), pitch-shifted per key as
+       before. The cat video still needs the relay. */
+    try{
+      if((!actressLockBufs || !actressLockBufs.beep) && window.__damplowPressB64){
+        const bin = atob(window.__damplowPressB64);
+        const arr = new Uint8Array(bin.length);
+        for(let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        if(!actressLockBufs) actressLockBufs = {};
+        actressLockBufs.beep = await actressLockACtx().decodeAudioData(arr.buffer);
+        actressLockBufs.fallback = true;
+        actressLockFlushBeeps();
+      }
+    }catch(e2){}
+  } finally{ actressLockLoading = false; }
 }
 function actressLockPlay(buf, rate, gainV, delay){
   if(!buf) return;
@@ -606,7 +623,7 @@ function actressLockBeep(freq, dur, delay){
     const clicks = ['click1','click2','click3','click4'];
     const clickBuf = actressLockBufs[clicks[Math.floor(Math.random() * 4)]];
     if(clickBuf) actressLockPlay(clickBuf, 0.96 + Math.random() * 0.08, 0.05, delay);
-    actressLockPlay(actressLockBufs.beep, (freq || 1047) / 1047, 1.6, (delay || 0) + 0.012);
+    actressLockPlay(actressLockBufs.beep, (freq || 1047) / 1047, actressLockBufs.fallback ? 0.5 : 1.6, (delay || 0) + 0.012);
   }catch(e){}
 }
 

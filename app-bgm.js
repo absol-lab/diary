@@ -658,6 +658,15 @@
     return cacheGetTrack(track).then(function (blob) {
       if (blob) return URL.createObjectURL(blob);
       return loadRelayTrackUncached(track);
+    }).catch(function () {
+      /* v7.05 (Shoma 2026-12-16 11:21: no app sound on the
+         friend's phone): a device without the relay secret
+         (normal link, not the guest link) can never fetch a
+         file track, and the failure left the app silent.
+         Fall back to the embedded track instead of silence;
+         the saved selection is untouched, so a guest/owner
+         device still plays the real selected track. */
+      return loadDanube();
     });
   }
   function loadRelayTrackUncached(track, attempt) {
