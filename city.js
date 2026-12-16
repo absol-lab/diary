@@ -596,11 +596,9 @@ camFocusBtn.addEventListener("click",function(){
   ?"ゴジラ焦点モード":"自由視点モード";
  updateStatus();});
 toolsEl.appendChild(camFocusBtn);
-var godzillaBtn=document.createElement("button");godzillaBtn.type="button";
-godzillaBtn.className="sc-tool";
-godzillaBtn.innerHTML='<span class="chip" style="background:#3c3c3e"></span>ゴジラ<br>出現';
-godzillaBtn.addEventListener("click",function(){gzTestSummon();});
-toolsEl.appendChild(godzillaBtn);
+/* v6.83 (Shoma 09:35): he is about to appear on his
+   own anyway -- the Godzilla appearance test button
+   is gone. The beam / Ghidorah buttons stay. */
 var beamBtn=document.createElement("button");beamBtn.type="button";
 beamBtn.className="sc-tool";
 beamBtn.innerHTML='<span class="chip" style="background:#7fc4ff"></span>ビーム<br>撃つ';
@@ -3194,6 +3192,41 @@ function drawPed(p){
     change -- so a person is now about a quarter of
     a two-storey house height, not half of it. */
  var hh=Math.max(2.0,7.5*z);
+ /* v6.83 (Shoma 09:37): can the people be the 3D
+    Keanu at the same size? Yes -- the room already
+    carries him as baked 3D frames (16 directions,
+    walking rows, rendered from the actual model).
+    Every pedestrian is now that Keanu, drawn at
+    exactly the height the flat figure had, facing
+    his walking direction relative to the viewer.
+    The flat figure remains only while the sheet
+    (148KB, lazy) is still arriving. */
+ if(typeof keanuSheetLoad==="function"&&!keanuSheet)
+  keanuSheetLoad();
+ if(typeof keanuSheet!=="undefined"&&keanuSheet){
+  var _vd=viewerDir();
+  var _rel=Math.atan2(p.dy,p.dx)-Math.atan2(_vd[1],_vd[0]);
+  while(_rel>Math.PI)_rel-=Math.PI*2;
+  while(_rel<=-Math.PI)_rel+=Math.PI*2;
+  var _dir=((Math.round(-_rel/(Math.PI*2)*16)%16)+16)%16;
+  var _row=1+(Math.floor(p.phase*1.27)%8);
+  var _dh=hh*1.09,_dw=_dh*72/108;
+  ctx.save();
+  ctx.fillStyle="rgba(20,24,30,0.30)";
+  ctx.beginPath();
+  ctx.ellipse(base[0],base[1],hh*0.30,hh*0.11,0,0,6.283);
+  ctx.fill();
+  ctx.drawImage(keanuSheet,_dir*72,_row*108,72,108,
+   base[0]-_dw/2,base[1]-_dh*(100/108),_dw,_dh);
+  if(pedRain>0.1&&p.umb){
+   ctx.fillStyle="rgba(38,44,58,0.92)";
+   ctx.beginPath();
+   ctx.arc(base[0],base[1]-hh*1.02,hh*0.52,Math.PI,0);
+   ctx.closePath();ctx.fill();
+  }
+  ctx.restore();
+  return;
+ }
  var sw=Math.sin(p.phase)*hh*0.16;
  var bob=Math.abs(Math.cos(p.phase))*hh*0.045;
  ctx.save();
@@ -8626,15 +8659,28 @@ function gzDrawBody(beamFn){
      /* tail swings left-right about the spine line,
         head nearly still, growing astern (08:15) */
      var _waveY=Math.sin(_sph2)*(0.02+0.55*Math.pow(_ss2,1.25));
-     var _waveZ=Math.sin(_sph2+1.25)*0.10*_ss2;
+     var _waveZ=Math.sin(_sph2+1.25)*0.05*_ss2;
      var _sx,_sy,_sz;
      if(kind===1){ /* dorsal plate: rigid, root at surface */
       _sx=x+0.55;_sy=y+_waveY;
+      /* v6.83 (Shoma 09:35-09:36): the rear fins had all
+         vanished and the head floated apart from the row.
+         Rear plates are only ~0.13 above the dorsal-base
+         table and rest sunk along their growth axis, so
+         the old surface line left every plate astern of
+         the shoulders under water (the tall back plates
+         alone showed, as a cluster by the head). Lift
+         the row progressively astern so the whole row
+         breaks the surface, tail included. */
       _sz=1.52+(z-gzInterp(DORSAL_BASE,Math.min(0.3,x)))+_waveZ
+       +0.34*smooth01((-x-0.7)/1.8)
        +(_biteE?_biteE.finZ:0);
      }else if(kind===2){ /* head: rigid, face at surface */
-      _sx=x+0.55;_sy=y+_waveY*0.3+(_biteE?_biteE.shakeY:0);
-      _sz=1.47+(z-2.11)+_waveZ*0.3 /* v6.75: only crown of head out */
+      /* v6.83: sit the head back against the first
+         plates and ride the same wave, so head and row
+         read as one animal, not two floating pieces */
+      _sx=x+0.40;_sy=y+_waveY*0.5+(_biteE?_biteE.shakeY:0);
+      _sz=1.50+(z-2.11)+_waveZ*0.3 /* v6.75: only crown of head out */
        +(_biteE?_biteE.headZ:0);
       if(_biteE&&_biteE.pitch){
        /* nose up as he rises under the hull, snap down
@@ -9102,7 +9148,7 @@ function gzDrawBody(beamFn){
     _zSum+=_vz;if(_vz>0.03)_aboveN++;
    }
    if(_swimOnly){
-    if(_zSum/(_fc.length-1)<=-0.16)continue; /* v6.75: full plates */
+    if(_zSum/(_fc.length-1)<=-0.30)continue; /* v6.83: rear plate roots sit in the foam */
    }else if((gz.swimAmt||0)>0.18){
     /* v6.79: during the rise a face drawn for one
        vertex above water hung as a black sheet below
@@ -9319,17 +9365,23 @@ function gzDrawBody(beamFn){
   for(var si=0;si<=N;si++){
    var fx=1.35-si*(4.60/N);
    var ss3=clamp01((0.45-(fx-0.55))/3.9);
-   var wy=Math.sin(_swimT*3.0-ss3*5.4)*
-     (0.02+0.55*Math.pow(ss3,1.25))+spineYAt(fx-0.55);
+   /* v6.83 (Shoma 09:36): the white water swung in
+      lockstep with the tail, which read as the sea
+      itself wagging. Foam is shed water: it lags the
+      tail's swing and spreads astern instead of
+      following it, so the phase is delayed and the
+      lateral amplitude is halved. */
+   var wy=Math.sin(_swimT*3.0-ss3*5.4-1.15)*
+     (0.02+0.24*Math.pow(ss3,1.25))+spineYAt(fx-0.55);
    var wid=(0.36+0.64*Math.sin(Math.PI*(0.08+0.80*si/N)))
      *(1-Math.pow(ss3,1.6)*0.52);
-   var lats=over?[-1,-0.62,0.62,1]:[-1,-0.55,0,0.55,1];
+   var lats=over?[-1.15,-0.82,0.82,1.15]:[-1,-0.55,0,0.55,1]; /* v6.83: over-foam laps the sides, never covers the plates */
    for(var li=0;li<lats.length;li++){
     var lat=lats[li];
-    var a=(over?0.40:0.70)*(1-Math.abs(lat)*0.42)
+    var a=(over?0.20:0.62)*(1-Math.abs(lat)*0.42)
      *(0.55+0.45*Math.sin(Math.PI*(0.10+0.80*si/N)));
-    patch(fx,wy,wid,lat,a,over?0.62:1.0,
-     si*7.31+li*13.7+Math.floor(_swimT*1.7)*3.1);
+    patch(fx,wy,wid,lat,a,over?0.45:0.9,
+     si*7.31+li*13.7); /* v6.83: no seed jump every 0.6s */
    }
   }
   if(over)return;
@@ -9338,15 +9390,15 @@ function gzDrawBody(beamFn){
    var bk=bi/6;
    patch(1.45+bk*0.85,spineYAt(0.7),
     0.30+bk*0.85,bk<0.5?-1:1,0.42*(1-bk*0.6),0.9,
-    300+bi*9.4+Math.floor(_swimT*1.7)*3.1);
+    300+bi*9.4);
   }
   /* V wake trailing astern, widening and thinning */
   for(var wi=0;wi<10;wi++){
    var wk=wi/9;
    patch(-3.30-wk*2.1,
-    Math.sin(_swimT*3.0-5.4)*0.57+spineYAt(-3.45),
+    Math.sin(_swimT*3.0-5.4-1.3)*0.24+spineYAt(-3.45),
     0.22+wk*1.05,wi%2?1:-1,0.34*(1-wk),1.05,
-    500+wi*11.3+Math.floor(_swimT*1.7)*3.1);
+    500+wi*11.3);
   }
  }
  ctx.save();

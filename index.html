@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="6.82">
+<meta name="app-version" content="6.83">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -217,7 +217,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=682"></script>
+  <script src="app-bgm-tracks.js?v=683"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -241,14 +241,14 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false;
     var STAGES=[
-      {css:'app.css?v=682',w:195},{css:'ui.css?v=682',w:192},
-      {js:'app-core.js?v=682',w:33},{js:'app-diary.js?v=682',w:51},
-      {js:'app-settings.js?v=682',w:72},{js:'app-sync.js?v=682',w:17},
-      {js:'app-memo.js?v=682',w:37},{js:'app-update.js?v=682',w:4},
-      {js:'app-todo.js?v=682',w:99},{js:'app-home.js?v=682',w:8},
-      {js:'app-money.js?v=682',w:19},{js:'app-init.js?v=682',w:2},
-      {js:'app-bgm.js?v=682',w:57},
-      {js:'app-sc2000.js?v=682',w:30}
+      {css:'app.css?v=683',w:195},{css:'ui.css?v=683',w:192},
+      {js:'app-core.js?v=683',w:33},{js:'app-diary.js?v=683',w:51},
+      {js:'app-settings.js?v=683',w:72},{js:'app-sync.js?v=683',w:17},
+      {js:'app-memo.js?v=683',w:37},{js:'app-update.js?v=683',w:4},
+      {js:'app-todo.js?v=683',w:99},{js:'app-home.js?v=683',w:8},
+      {js:'app-money.js?v=683',w:19},{js:'app-init.js?v=683',w:2},
+      {js:'app-bgm.js?v=683',w:57},
+      {js:'app-sc2000.js?v=683',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     /* v6.82 (Shoma 09:26): loading started at 98%.
@@ -280,7 +280,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
     function showHome(){
       loading=false;
       bootVideoStop(); bootClipPick();
-      setTimeout(function(){ bootClipLoad(bootClip).catch(function(){}); },400);
+      bootClipLoad(bootClip).catch(function(){});
       if(sp){ sp.classList.remove('loading'); sp.classList.add('home');
         sp.setAttribute('aria-label','Damplow'); }
       if(title) title.textContent='Damplow';
@@ -326,7 +326,77 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       bootClipUrl=null;bootClipPromise=null;
       return bootClip;
     }
-    var bootClipLoading=null;
+    var bootClipLoading=null,bootPrefetching=false;
+    /* v6.83 (Shoma 09:34): why the loading movie was
+       black at first. The clip bytes were fetched
+       behind the title screen, but they were only
+       attached to the <video> element after START --
+       so download (a multi-MB base64 JSON through the
+       relay, on a random one of five clips, usually a
+       cache miss) AND first-frame decode both started
+       at the moment Loading appeared, while the app
+       itself, fully cached, finished loading first.
+       Fix: attach + decode the chosen clip behind the
+       title screen (primed, paused on its first
+       frame), play it synchronously inside the START
+       tap, and prefetch the other four clips one by
+       one behind the title so any random pick is
+       already on the device next time. */
+    function bootVideoPrime(name,url){
+      var v=bootVideoEl(); if(!v||!url) return;
+      if(v.dataset.clip===name&&v.src) return;
+      v.dataset.clip=name;
+      v.muted=true; v.setAttribute('muted','');
+      v.playsInline=true; v.setAttribute('playsinline','');
+      v.preload='auto';
+      v.classList.remove('on');
+      v.src=url;
+      try{ v.load(); }catch(e){}
+      v.addEventListener('loadeddata',function h(){
+        v.removeEventListener('loadeddata',h);
+        if(v.dataset.clip!==name) return;
+        if(loading){ bootVideoShow(v); }
+        else{
+          /* decode the first frame, then hold it */
+          var pp=v.play();
+          if(pp&&pp.then) pp.then(function(){
+            if(!loading){ try{ v.pause(); v.currentTime=0.02; }catch(e){} }
+          }).catch(function(){});
+          else if(!loading){ try{ v.pause(); }catch(e){} }
+        }
+      });
+    }
+    function bootVideoShow(v){
+      v.muted=true; v.setAttribute('muted','');
+      v.playsInline=true; v.setAttribute('playsinline','');
+      var pp=v.play();
+      if(pp&&pp.then) pp.then(function(){
+        if(loading) v.classList.add('on');
+      }).catch(function(){
+        v.addEventListener('canplay',function h(){
+          v.removeEventListener('canplay',h);
+          if(!loading) return;
+          var p2=v.play();
+          if(p2&&p2.then) p2.then(function(){
+            if(loading) v.classList.add('on');
+          }).catch(function(){});
+          else v.classList.add('on');
+        });
+      });
+      else v.classList.add('on');
+    }
+    function bootClipPrefetchRest(){
+      if(bootPrefetching) return;
+      bootPrefetching=true;
+      var rest=BOOT_CLIPS.filter(function(c){ return c!==bootClip; });
+      (function next(i){
+        if(i>=rest.length){ bootPrefetching=false; return; }
+        if(loading){ setTimeout(function(){ next(i); },4000); return; }
+        bootClipLoad(rest[i]).catch(function(){}).then(function(){
+          setTimeout(function(){ next(i+1); },600);
+        });
+      })(0);
+    }
     function bootClipLoad(name){
       if(bootClipPromise&&bootClipLoading===name) return bootClipPromise;
       bootClipLoading=name;
@@ -377,7 +447,11 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
               .catch(function(){ return uncached(); })
           : uncached());
         return p.then(function(url){
-          bootClipUrl=url;
+          if(name===bootClip){
+            bootClipUrl=url;
+            bootVideoPrime(name,url);
+            setTimeout(bootClipPrefetchRest,800);
+          }
           return url;
         });
       })();
@@ -388,6 +462,12 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
     function bootVideoPlay(){
       var v=bootVideoEl(); if(!v) return;
       if(!bootClip) bootClipPick();
+      /* v6.83: the primed clip plays synchronously in
+         the START tap -- first frame already decoded */
+      if(v.dataset.clip===bootClip&&v.src&&v.readyState>=2){
+        bootVideoShow(v);
+        return;
+      }
       /* v6.82 (Shoma 09:26): the loading movie was not
          showing -- a black frame. The clip fetch only
          started 1.6s after the title screen and a
@@ -404,16 +484,8 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
         bootClipLoad(name).then(function(url){
           if(!loading) return;
           bootClip=name;
-          v.muted=true; v.setAttribute('muted','');
-          v.playsInline=true; v.setAttribute('playsinline','');
-          if(v.src!==url) v.src=url;
-          v.classList.add('on');
-          var pp=v.play(); if(pp&&pp.catch) pp.catch(function(){
-            v.addEventListener('canplay',function h(){
-              v.removeEventListener('canplay',h);
-              var p2=v.play(); if(p2&&p2.catch) p2.catch(function(){});
-            });
-          });
+          if(v.dataset.clip!==name||!v.src) bootVideoPrime(name,url);
+          else bootVideoShow(v);
         }).catch(function(){ tryClip(i+1); });
       })(0);
     }
@@ -421,6 +493,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
       var v=bootVideoEl(); if(!v) return;
       try{ v.pause(); }catch(e){}
       v.classList.remove('on');
+      delete v.dataset.clip; /* next pick primes afresh */
     }
     /* fetch the chosen clip behind the title screen */
     bootClipPick();
