@@ -8750,8 +8750,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   /* Person drag & drop (Shoma 2026-12-16 21:42, height/free
      22:02-22:03): press a person in the 3D world and drag --
      he is lifted and his whole 3D position follows the finger
-     on a camera-parallel plane through the grab point, so
-     dragging up carries him into the sky, sideways moves his
+     on a camera-parallel plane through the grab point. The
+     fingertip ends up at his head and he hangs from it
+     (Shoma 2026-12-16 23:08: 「ドラッグしてる指先に人の頭が
+     来るくらい」): the grab offset decays over ~0.7s after
+     the grab lands, so he slides up under the finger instead
+     of teleporting there, then dangles with a slight lag/sway.
+     Dragging up carries him into the sky, sideways moves his
      ground position, down lowers him; height is NOT fixed.
      Holding the finger at a screen edge keeps pushing the
      virtual finger onward, so range is not limited to the
@@ -8810,8 +8815,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ((e.clientX - feet.x) * vx + (e.clientY - feet.y) * vy) / len2));
       var d = Math.hypot(e.clientX - (feet.x + vx * t),
                          e.clientY - (feet.y + vy * t));
-      // finger-sized target: at least 36px, wider when close up
-      var thresh = Math.max(36, Math.sqrt(len2) * 0.30);
+      // finger-sized target, generous for a real thumb on a
+      // small on-screen person (v7.30's 36px was too strict
+      // at normal camera distance -- Shoma could not grab)
+      var thresh = Math.max(52, Math.sqrt(len2) * 0.42);
       if (d > thresh) return;
       var score = d - (1 - feet.depth) * 6; // nearer wins ties
       if (!best || score < best.score) best = { p: p, score: score };
@@ -8931,16 +8938,38 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           dragState.edgeY += push;
         var pt = dragPlanePoint(dragState.cx + dragState.edgeX,
           dragState.cy + dragState.edgeY, dragState.plane);
+        // hang blend: 0 at grab -> 1 over ~0.7s. The grab
+        // offset decays and the lift target becomes "head at
+        // the fingertip", so he slides up under the finger
+        // and dangles from it instead of teleporting.
+        dragState.hang = Math.min(1,
+          (dragState.hang || 0) + dt / 0.7);
+        var hang = dragState.hang;
+        var hangEase = hang * hang * (3 - 2 * hang);
         if (pt) {
           dragState.tx = Math.max(NAV.x1 + 0.4,
-            Math.min(NAV.x2 - 0.4, pt.x + dragState.offX));
+            Math.min(NAV.x2 - 0.4,
+              pt.x + dragState.offX * (1 - hangEase)));
           dragState.tz = Math.max(NAV.z1 + 0.4,
-            Math.min(NAV.z2 - 0.4, pt.z + dragState.offZ));
-          dragState.lift = Math.max(DRAG_MIN_LIFT, Math.min(
-            DRAG_MAX_LIFT, dragState.baseLift +
-            (pt.y - dragState.grabY) * 1.25));
+            Math.min(NAV.z2 - 0.4,
+              pt.z + dragState.offZ * (1 - hangEase)));
+          var liftGrab = dragState.baseLift +
+            (pt.y - dragState.grabY) * 1.25;
+          // head top (1.78m) at the fingertip height; the
+          // finger's height travel is amplified x1.3 so a
+          // normal upward drag really lifts him into the sky
+          // (strict plane geometry rose too slowly)
+          var liftHead = dragState.grabY - 1.78 -
+            groundYAt(dragState.tx, dragState.tz) -
+            (p._floatY || 0) - (p._rootY || 0) +
+            (pt.y - dragState.grabY) * 1.3;
+          dragState.lift = Math.max(
+            Math.max(DRAG_MIN_LIFT, 0.3 * hangEase), Math.min(
+            DRAG_MAX_LIFT,
+            liftGrab + (liftHead - liftGrab) * hangEase));
         }
-        var k = Math.min(1, dt * 14);
+        // slight pendulum lag once hanging from the finger
+        var k = Math.min(1, dt * (14 - 5 * hangEase));
         var nx = p.x + (dragState.tx - p.x) * k;
         var nz = p.z + (dragState.tz - p.z) * k;
         dragState.vx = (nx - p.x) / dt;
@@ -8976,7 +9005,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }
       }
       if (root && dragState) {
-        var sway = Math.sin(t * 0.0042) * 0.055 *
+        var sway = Math.sin(t * 0.0042) *
+          (0.04 + 0.045 * (dragState.hang || 0)) *
           Math.min(1, (p._dragY || 0) / 0.4);
         root.rotation.z = sway;
       }
@@ -9021,7 +9051,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       grabY: pt ? pt.y : gy + 0.95,
       origX: p.x, origZ: p.z, tx: p.x, tz: p.z, vx: 0, vz: 0,
       baseLift: baseLift, lift: baseLift, dropping: false,
-      fallVy: 0, landLift: 0, bounced: false,
+      fallVy: 0, landLift: 0, bounced: false, hang: 0,
       cx: e.clientX, cy: e.clientY, edgeX: 0, edgeY: 0 };
     p.mode = "drag"; p.goal = null; p.path = []; p.finalGoal = null;
     p.speedCur = 0; p.speedGoal = 0;
@@ -9052,23 +9082,74 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function dragSwallow(e) {
     e.stopPropagation(); e.preventDefault();
   }
+  /* Long-press grab (Shoma 2026-12-16 22:44: 「普通に長押し
+     したら掴めて、ドラッグできるようにして」「キャラ掴んでる
+     時はマップ回転とか止めて欲しい」; no dedicated mode).
+     Pressing a person and holding ~350ms grabs him: a small
+     anticipatory lift at ~180ms shows the grab is coming,
+     then he rises into the carry. Moving the finger more
+     than the slop before the hold completes cancels the
+     pending grab and the gesture stays camera rotation, so
+     tap / camera drag / person drag never fight. From the
+     moment the grab lands until release, every pointer
+     event is swallowed in the capture phase before the
+     camera handler: rotate, pinch zoom and pan are all
+     frozen while carrying. */
+  var dragPending = null;
+  var DRAG_HOLD_MS = 350, DRAG_HOLD_HINT_MS = 180,
+      DRAG_HOLD_SLOP = 14;
+  function dragCancelPending() {
+    if (!dragPending) return;
+    clearTimeout(dragPending.timer);
+    clearTimeout(dragPending.hintTimer);
+    if (!dragState)
+      dragPending.p._dragY = dragPending.prevDragY || 0;
+    dragPending = null;
+  }
   window.addEventListener("pointerdown", function (e) {
     if (dragState) { dragSwallow(e); return; }
+    if (dragPending) { dragCancelPending(); return; }
     if (!e.isPrimary || (e.button != null && e.button !== 0)) return;
     if (typeof camMode !== "undefined" &&
         (camMode === "surveil" || camMode === "lab")) return;
     if (typeof editMode !== "undefined" && editMode) return;
-    if (e.target !== canvas && e.target !== wrap) return;
+    // anything inside the world wrap counts (overlays over
+    // the canvas included); real controls keep their touch
+    if (!wrap.contains(e.target)) return;
     if (e.target.closest && e.target.closest(
-        "button,input,a,.hv-room-controls,#hvVideoWin")) return;
+        "button,input,a,.hv-room-controls,.win95-window," +
+        "#hvVideoWin")) return;
     var p = dragPick(e);
     if (!p) return; // empty ground: camera keeps the gesture
-    dragGrab(e, p);
-    try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
-    dragSwallow(e);
+    dragPending = { p: p, id: e.pointerId,
+      x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY,
+      prevDragY: p._dragY || 0, timer: 0, hintTimer: 0 };
+    dragPending.hintTimer = setTimeout(function () {
+      if (dragPending && dragPending.p === p)
+        p._dragY = Math.max(dragPending.prevDragY, 0.12);
+    }, DRAG_HOLD_HINT_MS);
+    dragPending.timer = setTimeout(function () {
+      if (!dragPending || dragPending.p !== p) return;
+      var cx = dragPending.cx, cy = dragPending.cy;
+      var id = dragPending.id;
+      dragPending = null;
+      dragGrab({ pointerId: id, clientX: cx, clientY: cy }, p);
+      try { wrap.setPointerCapture(id); } catch (err) {}
+    }, DRAG_HOLD_MS);
+    // not swallowed: if the finger moves off, this stays a
+    // camera gesture (pending cancels in pointermove)
   }, true);
   window.addEventListener("pointermove", function (e) {
-    if (!dragState) return;
+    if (!dragState) {
+      if (dragPending && e.pointerId === dragPending.id) {
+        dragPending.cx = e.clientX; dragPending.cy = e.clientY;
+        if (Math.hypot(e.clientX - dragPending.x,
+                       e.clientY - dragPending.y) >
+            DRAG_HOLD_SLOP)
+          dragCancelPending(); // moved: camera rotation
+      }
+      return;
+    }
     dragSwallow(e);
     if (e.pointerId !== dragState.id || dragState.dropping) return;
     if (e.buttons === 0) { dragDrop(); return; } // lost pointerup
@@ -9077,16 +9158,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // the finger (plus edge-push) on the grab plane
   }, true);
   function dragEnd(e) {
+    if (dragPending && e.pointerId === dragPending.id)
+      dragCancelPending();
     if (!dragState) return;
     dragSwallow(e);
     if (e.pointerId === dragState.id) dragDrop();
   }
   window.addEventListener("pointerup", dragEnd, true);
   window.addEventListener("pointercancel", dragEnd, true);
-  document.addEventListener("visibilitychange", function () {
-    if (document.hidden) dragDrop();
+  wrap.addEventListener("contextmenu", function (e) {
+    e.preventDefault(); // long-press must not raise iOS callout
   });
-  window.addEventListener("blur", function () { dragDrop(); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { dragCancelPending(); dragDrop(); }
+  });
+  window.addEventListener("blur", function () {
+    dragCancelPending(); dragDrop();
+  });
   window.__hvDragState = function () {
     if (!dragState) return null;
     var p = dragState.p;
@@ -9094,6 +9182,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       lift: +(p._dragY || 0).toFixed(3),
       targetLift: +(dragState.lift || 0).toFixed(2),
       landLift: +(dragState.landLift || 0).toFixed(2),
+      hang: +(dragState.hang || 0).toFixed(2),
       dropping: dragState.dropping };
   };
   // verification hook (same spirit as the other debug exports):
