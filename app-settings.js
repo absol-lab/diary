@@ -110,6 +110,7 @@ function renderSettingsMain(){
       srow(SICON.db, 'データ', '', "openSettingsPanel('data')")+
     '</div>' : '')+
     '<div class="groupcard">'+
+      srow(SICON.db, 'フリーズ診断', diagLevelLabel(), "openSettingsPanel('diag')")+
       srow(SICON.sound, 'クレジット', '', "openSettingsPanel('credits')")+
     '</div>';
 }
@@ -461,6 +462,10 @@ function renderSettingsPanel(){
       '</div>' : ''));
     renderSyncStatus();
   }
+  else if(settingsPanel==='diag'){
+    p.innerHTML = panelShell('フリーズ診断', diagPanelHTML());
+    diagRefresh();
+  }
   else if(settingsPanel==='credits'){
     /* v7.35 (Shoma 2026-12-17 00:03): credits show the name only.
        Source / license notes are not displayed, and a trailing
@@ -583,3 +588,51 @@ async function fullDelete(){
   sheetInfo('全データの削除', '全データを削除しました。');
 }
 
+
+/* INC-001 freeze diagnosis panel (2026-12-17 GPT emergency
+   meeting): show where it stops instead of shedding more
+   quality. Levels stop one kind of work at a time so the
+   device itself separates render / sim / periodic causes.
+   Level changes reload the app; saved data is untouched. */
+function diagLevelNow(){
+  try{ return +localStorage.getItem('damplow.diagLevel')||0; }catch(e){ return 0; }
+}
+function diagLevelLabel(){
+  return ['通常','描画だけ','動きだけ','定期処理なし'][diagLevelNow()]||'通常';
+}
+function diagSetLevel(n){
+  try{
+    if(n) localStorage.setItem('damplow.diagLevel', String(n));
+    else localStorage.removeItem('damplow.diagLevel');
+  }catch(e){}
+  location.reload();
+}
+function diagPanelHTML(){
+  const lv=diagLevelNow();
+  const btn=(n,label)=>'<button class="seg'+(lv===n?' on':'')+
+    '" onclick="diagSetLevel('+n+')">'+label+'</button>';
+  return '<div class="setbox">'+
+    '<div class="setlabel">止める処理を選ぶ（押すと再読み込み）</div>'+
+    '<div class="segrow" style="flex-wrap:wrap">'+
+    btn(0,'通常')+btn(1,'描画だけ')+btn(2,'動きだけ')+btn(3,'定期処理なし')+
+    '</div>'+
+    '<div class="syncstat">描画だけ＝人物や物理の動きを止めて家だけ描く。'+
+    '動きだけ＝家を描かずに動きの計算だけ回す。'+
+    '定期処理なし＝1秒ごとの生活・環境・一覧の更新を止める。'+
+    'どれで固まらなくなるかで原因の場所が分かる。</div>'+
+    '<div class="setrow" style="margin-top:12px">'+
+    '<button class="btn" onclick="diagRefresh()">診断を更新</button>'+
+    '<a class="btn" href="diag.html" target="_blank" rel="noopener" '+
+    'style="text-decoration:none">空の3Dシーンを開く</a></div>'+
+    '<pre id="diagout" style="white-space:pre-wrap;word-break:break-all;'+
+    'font-size:13px;line-height:1.6;margin-top:12px">読み込み中…</pre>'+
+    '</div>';
+}
+async function diagRefresh(){
+  const el=$('diagout'); if(!el) return;
+  el.textContent='読み込み中…';
+  try{
+    const d=await window.__damplowDiag.collect();
+    el.textContent=window.__damplowDiag.text(d);
+  }catch(e){ el.textContent='診断できなかった: '+(e&&e.message||e); }
+}

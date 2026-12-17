@@ -429,10 +429,10 @@ function __damplowLoadCss(href){
 function __damplowLazy(name){
   if(__damplowLazyState[name]) return __damplowLazyState[name];
   let p;
-  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=766');
-  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=769').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
-  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=766'),__damplowLoadScript('app-charm.js?v=5528')]);
-  else if(name==='city') p=__damplowLoadScript('city.js?v=769').then(()=>{
+  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=770');
+  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=770').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
+  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=770'),__damplowLoadScript('app-charm.js?v=5528')]);
+  else if(name==='city') p=__damplowLoadScript('city.js?v=770').then(()=>{
     if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
       window.__damplowCityRealOpen=HVSimCity.open;
     const real=window.__damplowCityRealOpen;
@@ -1014,3 +1014,164 @@ function showView(v){
   else window.scrollTo(0,0);
 }
 
+
+/* INC-001 freeze diagnosis (GPT emergency meeting,
+   2026-12-17 12:23). JS heartbeat: a 500ms interval whose
+   gaps prove main-thread stalls; persisted so the last
+   beat survives a hard freeze / reload. collect() reports
+   the actually-running files (resource entries), duplicate
+   loads, version-query mismatches, the service worker and
+   cache contents -- the version-mix check. Read-only:
+   nothing here deletes caches or saved data. */
+window.__damplowDiag = (function () {
+  var beat = { at: Date.now(), n: 0, maxGapMs: 0, lastGapMs: 0 };
+  setInterval(function () {
+    var now = Date.now();
+    var gap = now - beat.at;
+    beat.lastGapMs = gap;
+    if (beat.n && gap > beat.maxGapMs) beat.maxGapMs = gap;
+    beat.at = now; beat.n++;
+    if ((beat.n % 4) === 0) {
+      try {
+        localStorage.setItem('damplow.diagBeat', JSON.stringify({
+          at: beat.at, n: beat.n, maxGapMs: beat.maxGapMs,
+          lastGapMs: beat.lastGapMs,
+          version: (typeof APP_VERSION !== 'undefined' ? APP_VERSION : null)
+        }));
+      } catch (e) {}
+    }
+  }, 500);
+  function expectedQuery() {
+    var m = document.querySelector('meta[name="app-version"]');
+    return m ? m.content.replace('.', '') : null;
+  }
+  function fileOf(url) {
+    try {
+      var u = new URL(url, location.href);
+      return { file: u.pathname.split('/').pop(),
+        v: u.searchParams.get('v'), sameOrigin: u.origin === location.origin };
+    } catch (e) { return { file: url, v: null, sameOrigin: false }; }
+  }
+  var EXEMPT = { 'app-charm.js': '5528', 'GLTFLoader.js': '1' };
+  function isShell(f) {
+    return /^(app-[a-z0-9-]+\.js|app\.css|ui\.css|charm\.css|city\.js|hv-world\.js)$/.test(f);
+  }
+  function classify(entries, exp) {
+    var seen = {}, dups = [], mism = [];
+    entries.forEach(function (e) {
+      if (!e.sameOrigin) return;
+      var key = e.file + '?v=' + e.v;
+      if (seen[key]) dups.push(key); else seen[key] = 1;
+      if (isShell(e.file) && exp && e.v !== exp &&
+          EXEMPT[e.file] !== e.v) mism.push(key);
+    });
+    return { duplicates: dups, mismatches: mism };
+  }
+  async function collect() {
+    var exp = expectedQuery();
+    var res = [];
+    try {
+      performance.getEntriesByType('resource').forEach(function (r) {
+        if (r.initiatorType === 'script' || r.initiatorType === 'link' ||
+            r.initiatorType === 'css') res.push(fileOf(r.name));
+      });
+    } catch (e) {}
+    var out = {
+      at: new Date().toISOString(),
+      metaVersion: (document.querySelector('meta[name="app-version"]') || {}).content || null,
+      appVersion: (typeof APP_VERSION !== 'undefined' ? APP_VERSION : null),
+      expectedQuery: exp,
+      beat: { n: beat.n, maxGapMs: beat.maxGapMs, lastGapMs: beat.lastGapMs },
+      resources: res,
+      resourceCheck: classify(res, exp),
+      diagLevel: null, snapshot: null, lastBeat: null,
+      world: null, sw: null, caches: null
+    };
+    try { out.diagLevel = +localStorage.getItem('damplow.diagLevel') || 0; } catch (e) {}
+    try { out.snapshot = JSON.parse(localStorage.getItem('damplow.diagSnapshot') || 'null'); } catch (e) {}
+    try { out.lastBeat = JSON.parse(localStorage.getItem('damplow.diagBeat') || 'null'); } catch (e) {}
+    try {
+      if (window.HVWorld && HVWorld.getDiag) out.world = HVWorld.getDiag();
+    } catch (e) { out.world = { error: String(e && e.message || e) }; }
+    try {
+      if (navigator.serviceWorker) {
+        var reg = await navigator.serviceWorker.getRegistration();
+        out.sw = {
+          controller: navigator.serviceWorker.controller
+            ? navigator.serviceWorker.controller.scriptURL : null,
+          active: reg && reg.active ? reg.active.scriptURL : null,
+          waiting: reg && reg.waiting ? reg.waiting.scriptURL : null,
+          installing: reg && reg.installing ? reg.installing.scriptURL : null
+        };
+      }
+    } catch (e) { out.sw = { error: String(e && e.message || e) }; }
+    try {
+      if (window.caches) {
+        out.caches = {};
+        var keys = await caches.keys();
+        for (var i = 0; i < keys.length; i++) {
+          var c = await caches.open(keys[i]);
+          var reqs = await c.keys();
+          var entries = reqs.map(function (r) { return fileOf(r.url); })
+            .filter(function (e) { return isShell(e.file); });
+          out.caches[keys[i]] = {
+            total: reqs.length, shell: entries,
+            check: classify(entries, exp)
+          };
+        }
+      }
+    } catch (e) { out.caches = { error: String(e && e.message || e) }; }
+    return out;
+  }
+  function text(d) {
+    var L = [];
+    L.push('版: meta v' + d.metaVersion + ' / APP_VERSION v' + d.appVersion +
+      ' / 診断レベル ' + d.diagLevel);
+    L.push('JS heartbeat: ' + d.beat.n + '回, 最大の間隔 ' +
+      d.beat.maxGapMs + 'ms (500ms間隔のはず)');
+    if (d.world && !d.world.error) {
+      var w = d.world;
+      L.push('Damphouse: 最後の処理 ' + w.lastStage + ' (' + w.stageAgeMs +
+        'ms前), フレーム ' + w.frames + ', 最後のフレーム ' +
+        w.lastFrameAgeMs + 'ms前');
+      L.push('  メッシュ ' + w.meshes + ' / テクスチャ ' + w.textures +
+        ' / 素材 ' + w.materials + ' / ライト ' + w.lights +
+        ' / 品質段 ' + w.qualityLevel + ' / contextLost ' + w.contextLost);
+      L.push('  読み込み待ち ' + w.payload.queued + ' 実行中 ' +
+        w.payload.active + ' 完了 ' + w.payload.done +
+        ' エラー ' + w.payload.errors);
+      Object.keys(w.stages).forEach(function (k) {
+        var s = w.stages[k];
+        L.push('  ' + k + ': 平均 ' + s.avgMs + 'ms 最大 ' + s.maxMs + 'ms');
+      });
+      if (w.longFrames.length)
+        L.push('  長いフレーム: ' + w.longFrames.map(function (f) {
+          return f.ms + 'ms(' + f.worstStage + ' ' + f.worstMs + 'ms)';
+        }).join(', '));
+    } else {
+      L.push('Damphouse: まだ起動していない');
+    }
+    if (d.snapshot)
+      L.push('前回の記録: 最後の処理 ' + d.snapshot.lastStage +
+        ', フレーム ' + d.snapshot.frames + ', ' +
+        new Date(d.snapshot.at).toLocaleString('ja-JP'));
+    L.push('読み込んだファイルの版ずれ: ' +
+      (d.resourceCheck.mismatches.length
+        ? d.resourceCheck.mismatches.join(', ') : 'なし'));
+    L.push('同じファイルの重複読み込み: ' +
+      (d.resourceCheck.duplicates.length
+        ? d.resourceCheck.duplicates.join(', ') : 'なし'));
+    if (d.sw)
+      L.push('Service Worker: ' + (d.sw.controller || 'なし') +
+        (d.sw.waiting ? ' / 待機中あり' : ''));
+    if (d.caches && !d.caches.error) {
+      Object.keys(d.caches).forEach(function (k) {
+        var c = d.caches[k];
+        L.push('キャッシュ ' + k + ': ' + c.total + '件, 版ずれ ' +
+          (c.check.mismatches.length ? c.check.mismatches.join(', ') : 'なし'));
+      });
+    }
+    return L.join('\n');
+  }
+  return { collect: collect, text: text, beat: beat };
+})();
