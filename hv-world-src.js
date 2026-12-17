@@ -8348,6 +8348,34 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      atk_5h_0. The Sketchfab stand remains for the Sketchfab
      Diego and as fallback until the ASBR model arrives. */
   var waNode = null, waReady = false, waClips = {};
+  /* v7.113 (Shoma 2026-12-17 18:26: The World's joints are
+     broken in the app, clean in the M3 preview). ASBR clips
+     animate different bone subsets: bas_s_nut never touches
+     r clavicle bone / l arm bone02 / r arm bone01 (helper
+     bones carrying heavy skin weight), which the punches do
+     move. Driving clips by weight alone left those helpers
+     frozen in the last punch pose forever -- the shoulder
+     gap / twisted arm in his screenshot. Fix: only the
+     wanted clip plays (others are stopped, not weighted 0),
+     and every clip switch first restores the captured rest
+     pose, so bones the new clip does not animate return to
+     rest instead of keeping the previous clip's pose. */
+  var waRest = null;
+  function restoreWaRest() {
+    if (!waRest) return;
+    waRest.forEach(function (r) {
+      r.n.position.copyFrom(r.p);
+      if (r.q) {
+        if (!r.n.rotationQuaternion)
+          r.n.rotationQuaternion = r.q.clone();
+        else r.n.rotationQuaternion.copyFrom(r.q);
+      } else if (r.n.rotationQuaternion) {
+        r.n.rotationQuaternion = null;
+        r.n.rotation.copyFrom(r.r);
+      } else r.n.rotation.copyFrom(r.r);
+      r.n.scaling.copyFrom(r.s);
+    });
+  }
   var WA_SCALE = 1.95 / 2.024; // model height -> stand height
   var waState = { ready: false, loading: false,
     diag: { state: "idle", attempts: 0, error: null,
@@ -8836,10 +8864,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (standNode) standNode.setEnabled(!useAsbr);
       if (waNode) waNode.setEnabled(useAsbr);
       // silence the stand that just left the stage
-      var offClips = useAsbr ? wClips : waClips;
-      Object.keys(offClips).forEach(function (n) {
-        offClips[n].setWeightForAllAnimatables(0);
-      });
+      if (useAsbr) {
+        Object.keys(wClips).forEach(function (n) {
+          wClips[n].setWeightForAllAnimatables(0);
+        });
+      } else {
+        // ASBR stand leaves: stop its clips outright and put
+        // every bone back to rest (see waRest note above)
+        Object.keys(waClips).forEach(function (n) {
+          if (waClips[n].isPlaying) waClips[n].stop();
+        });
+        stand._waClipName = null;
+        restoreWaRest();
+      }
     }
     if (standNode) {
       var s = DIEGO_SCALE * (0.55 + 0.45 * ease);
@@ -8869,15 +8906,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (standAttacking && fight.strikes !== stand._waStrike) {
         stand._waStrike = fight.strikes;
         var wg = waClips[waWant];
-        if (wg) { wg.stop(); wg.start(true, 1.5, wg.from, wg.to); }
+        if (wg) { wg.stop(); restoreWaRest();
+          wg.start(true, 1.5, wg.from, wg.to); }
+      }
+      if (stand._waClipName !== waWant) {
+        stand._waClipName = waWant;
+        restoreWaRest();
       }
       Object.keys(waClips).forEach(function (n) {
         var g = waClips[n];
         if (n === waWant) {
           if (!g.isPlaying) g.start(true, standAttacking ? 1.5 : 1.0);
           g.setWeightForAllAnimatables(1);
-        } else {
-          g.setWeightForAllAnimatables(0);
+        } else if (g.isPlaying) {
+          g.stop();
         }
       });
     } else {
@@ -9315,11 +9357,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       });
       waNode.scaling.set(WA_SCALE, WA_SCALE, WA_SCALE);
       waNode.rotation.y = 0; // faces +Z like ASBR Diego
+      // capture the rest pose before any clip plays; clip
+      // switches restore it (see waRest note above). Only the
+      // idle clip starts -- the rest stay stopped until wanted.
+      waRest = res.transformNodes.map(function (n) {
+        return { n: n, p: n.position.clone(),
+          q: n.rotationQuaternion ? n.rotationQuaternion.clone() : null,
+          r: n.rotation.clone(), s: n.scaling.clone() };
+      });
       (res.animationGroups || []).forEach(function (g) {
         waClips[g.name] = g;
-        g.start(true, 1.0);
-        g.setWeightForAllAnimatables(g.name === "bas_s_nut" ? 1 : 0);
+        if (g.name === "bas_s_nut") {
+          g.start(true, 1.0);
+          g.setWeightForAllAnimatables(1);
+        }
       });
+      stand._waClipName = "bas_s_nut";
       waReady = true;
       waState.ready = true;
       waNode.setEnabled(false); // shown by updateStand for ASBR Diego

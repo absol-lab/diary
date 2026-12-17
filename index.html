@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.113">
+<meta name="app-version" content="7.114">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -480,7 +480,7 @@ try{
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=7113"></script>
+  <script src="app-bgm-tracks.js?v=7114"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -635,14 +635,14 @@ try{
       },2000); /* v7.05: music 2s after entry, not 10s of silence */
     }
     var STAGES=[
-      {css:'app.css?v=7113',w:195},{css:'ui.css?v=7113',w:192},
-      {js:'app-core.js?v=7113',w:33},{js:'app-diary.js?v=7113',w:51},
-      {js:'app-settings.js?v=7113',w:72},{js:'app-sync.js?v=7113',w:17},
-      {js:'app-memo.js?v=7113',w:37},{js:'app-update.js?v=7113',w:4},
-      {js:'app-todo.js?v=7113',w:99},{js:'app-home.js?v=7113',w:8},
-      {js:'app-money.js?v=7113',w:19},{js:'app-init.js?v=7113',w:2},
-      {js:'app-bgm.js?v=7113',w:57},
-      {js:'app-sc2000.js?v=7113',w:30}
+      {css:'app.css?v=7114',w:195},{css:'ui.css?v=7114',w:192},
+      {js:'app-core.js?v=7114',w:33},{js:'app-diary.js?v=7114',w:51},
+      {js:'app-settings.js?v=7114',w:72},{js:'app-sync.js?v=7114',w:17},
+      {js:'app-memo.js?v=7114',w:37},{js:'app-update.js?v=7114',w:4},
+      {js:'app-todo.js?v=7114',w:99},{js:'app-home.js?v=7114',w:8},
+      {js:'app-money.js?v=7114',w:19},{js:'app-init.js?v=7114',w:2},
+      {js:'app-bgm.js?v=7114',w:57},
+      {js:'app-sc2000.js?v=7114',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     /* v7.01 (Shoma 2026-12-16 11:02: settings from the
@@ -1216,7 +1216,7 @@ try{
            serve the broken cached bundle first on every
            device. Releases that do not touch the bundle
            keep the previous URL and its cache. */
-        sc.src='hv-world.js?v=7113'+(retry?('&r='+retry+'_'+Date.now()):'');
+        sc.src='hv-world.js?v=7114'+(retry?('&r='+retry+'_'+Date.now()):'');
         sc.async=true;
         sc.onload=function(){
           if(window.HVWorld) done(null);
