@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.137">
+<meta name="app-version" content="7.138">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -480,7 +480,15 @@ try{
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=7129"></script>
+  <script>/* v7.138 (Shoma 2026-12-17 20:51: 幽霊が追加されていない):
+     this tag was hand-pinned to ?v=7129, so the service worker
+     kept serving the v7.129 track list while the app updated --
+     愛の花咲く時 and 幽霊 never appeared on device. Derive the
+     query from the app-version meta so it can never go stale.
+     document.write keeps the original synchronous order. */
+  document.write('<script src="app-bgm-tracks.js?v='+
+    document.querySelector('meta[name="app-version"]').content.replace('.','')+
+    '"><\/script>');</script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -652,7 +660,7 @@ try{
        loader, and the lazy copies went stale (799 / 7108
        while the app was 7.125). Order, weights and kinds
        below are unchanged; only the URL spelling is built. */
-    var SHELL_Q='7137';
+    var SHELL_Q='7138';
     var STAGES=[
       ['app.css',195,'css'],['ui.css',192,'css'],
       ['app-core.js',33,'js'],['app-diary.js',51,'js'],
