@@ -560,14 +560,9 @@ labelsBtn.addEventListener("click",function(){
  try{localStorage.setItem("hvSimCityLabels",labelsOn?"1":"0");}catch(e){}
  syncTools();msg=labelsOn?"地名を表示":"地名を非表示";updateStatus();});
 toolsEl.appendChild(labelsBtn);
-var northBtn=document.createElement("button");northBtn.type="button";
-northBtn.className="sc-tool";
-northBtn.addEventListener("click",function(){
- if(camFocusUserOperate()==="blocked")return;
- var r=stage.getBoundingClientRect();
- setMapRot(0,r.width/2,r.height/2);syncTools();
- msg=viewMode==="top"?"北が上":"北は右上";updateStatus();});
-toolsEl.appendChild(northBtn);
+/* v7.158 (Shoma 2026-12-17 22:39): the "北を上" tool
+   button is gone -- tapping the bottom-left compass
+   rose puts north up instead (see camDown). */
 /* v6.25 (Shoma 2026-12-15 19:51): test buttons. Summon
    Godzilla on demand (with his music) and start the beam
    from the charge stage on demand, so the whole sequence
@@ -1309,10 +1304,6 @@ function syncTools(){
   (labelsOn?"表示":"非表示");
  labelsBtn.classList.toggle("on",labelsOn);
  labelsBtn.setAttribute("aria-pressed",labelsOn?"true":"false");
- var _rd=Math.round((cam.rot||0)*180/Math.PI);
- northBtn.innerHTML='<span class="chip" style="background:#e05545"></span>北を上'+
-  (_rd?'<br>'+(_rd>0?"+":"")+_rd+"°":"");
- northBtn.classList.toggle("on",_rd!==0);
  camFocusBtn.innerHTML='<span class="chip" '+
   'style="background:#3c3c3e"></span>'+
   (camFocusMode==="godzilla"?"ゴジラ<br>焦点":"自由<br>視点");
@@ -22491,6 +22482,20 @@ function pinchState(){
    gesture events are refused on the stage. */
 function camDown(id,x,y){
  if(camFocusUserOperate()==="blocked")return;
+ /* v7.158 (Shoma 2026-12-17 22:39): tap the bottom-left
+    compass rose (drawn at 46, viewH-46) to put north up,
+    replacing the old tool button. No camera gesture
+    starts, so the matching camUp is a no-op. */
+ if(!interior&&!streetMode&&
+    Object.keys(pointers).length===0){
+  var _cr=canvas.getBoundingClientRect();
+  var _clx=x-_cr.left,_cly=y-_cr.top;
+  if(Math.hypot(_clx-46,_cly-(_cr.height-46))<=44){
+   setMapRot(0,_cr.width/2,_cr.height/2);syncTools();
+   msg=viewMode==="top"?"北が上":"北は右上";
+   updateStatus();return;
+  }
+ }
  if(streetMode&&!streetCam.heli){
   var _r=canvas.getBoundingClientRect();
   var _lx=x-_r.left,_ly=y-_r.top;
