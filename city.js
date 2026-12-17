@@ -734,6 +734,51 @@ toolsEl.appendChild(streetBtn);
    otherwise, cockpit frame and all. */
 var heliBtn=document.createElement("button");
 heliBtn.type="button";heliBtn.className="sc-tool";
+/* v7.177 (Shoma 2026-12-17 23:53): a helicopter was
+   visibly flying over the ordinary town, yet heli view
+   said none was flying -- only the Godzilla-response
+   lead counted as rideable, while the ambient civilian
+   machines (v7.99) that fly before he appears did not.
+   Every machine in the air is rideable now: the lead,
+   its wingmen and the ambient traffic. Tapping one
+   promotes that very machine into the seat (gzHeli,
+   which the camera / cockpit / manual levers already
+   ride) at its own position and heading; an ambient
+   machine keeps its route as a patrol, so it stays up
+   with no Godzilla around and hands over to the
+   response duty by itself once he is reported. */
+function heliRideables(){
+ var list=[];
+ if(typeof gzHeli!=="undefined"&&gzHeli.t>=0&&
+   gzHeli.state==="fly")list.push(gzHeli);
+ if(typeof gzHelis!=="undefined")gzHelis.forEach(
+  function(h){if(h.t>=0&&h.state==="fly")list.push(h);});
+ if(typeof gzAmbientHelis!=="undefined")
+  gzAmbientHelis.forEach(
+  function(h){if(h.t>=0&&h.state==="fly")list.push(h);});
+ return list;
+}
+function heliPromote(h){
+ if(!h||h===gzHeli)return;
+ gzHeli.t=Math.max(0.01,h.t);
+ gzHeli.x=h.x;gzHeli.y=h.y;gzHeli.alt=h.alt;
+ gzHeli.ang=h.ang;gzHeli.bank=h.bank||0;
+ gzHeli.pitchF=h.pitchF||0;
+ gzHeli.state="fly";gzHeli.hp=h.hp||100;
+ gzHeli.spin=0;gzHeli.spinV=0;gzHeli.roll=0;
+ gzHeli.vx=gzHeli.vy=gzHeli.vz=0;
+ gzHeli.pvx=0;gzHeli.pvy=0;
+ gzHeli.depart=0;gzHeli.beam=0;gzHeli.hitKey="";
+ gzHeli.aimX=null;gzHeli.aimY=null;
+ gzHeli.patrol=!!h.route;
+ gzHeli.patrolRoute=h.route||null;
+ gzHeli.patrolWp=h.wp||0;
+ gzHeli.patrolAlt=h.altT||h.alt;
+ /* the tapped machine is the seat now; its old slot
+    stays empty for a while so no twin appears */
+ h.t=-1;h.state="gone";h.beam=0;
+ h.wait=h.route?45:-60;
+}
 
 heliBtn.addEventListener("click",function(){
  if(camFocusUserOperate()==="blocked")return;
@@ -748,9 +793,7 @@ heliBtn.addEventListener("click",function(){
  if(heliArm){heliArm=false;syncTools();
   msg="通常視点";updateStatus();return;}
  heliArm=true;streetArm=false;syncTools();
- msg=(typeof gzHeli!=="undefined"&&gzHeli.t>=0&&
-   gzHeli.state==="fly")
-  ?"飛んでるヘリを押して":"いま飛んでるヘリがいない";
+ msg=heliRideables().length?"飛んでるヘリを押して":"いま飛んでるヘリがいない";
  updateStatus();});
 toolsEl.appendChild(heliBtn);
 /* v7.21 (Shoma 17:58-18:00): from the helicopter's own
@@ -791,7 +834,11 @@ function syncHeliWeapons(){
  var on=!!(streetMode&&streetCam.heli);
  [heliMgBtn,heliMslBtn,heliModeBtn].forEach(
   function(b){b.style.display=on?"block":"none";});
- var lev=on&&heliWeapon.manual;
+ /* v7.177 (Shoma 2026-12-17 23:43): the levers are
+    always there in heli view. They used to appear only
+    after flipping to manual, so the drawn stick and
+    collective looked operable but did nothing. */
+ var lev=on;
  heliLevL.style.display=lev?"block":"none";
  heliLevR.style.display=lev?"block":"none";
  heliModeBtn.innerHTML=heliModeIcon(heliWeapon.manual);
@@ -872,37 +919,51 @@ heliModeBtn.addEventListener("click",function(e){
  }
  syncHeliWeapons();
  msg=heliWeapon.manual
-  ?"手動操縦。左レバーで移動、右レバーで上昇・下降"
+  ?"手動操縦。操縦桿で移動、昇降レバーで上昇・下降"
   :"自動操縦に戻った";
  updateStatus();});
 stage.appendChild(heliModeBtn);
-function heliLever(css,vertical){
+function heliLever(css,vertical,label){
  var base=document.createElement("div");
+ base.setAttribute("role","slider");
+ base.setAttribute("aria-label",label);
  base.style.cssText="position:absolute;z-index:6;"+
-  "background:rgba(18,22,28,0.55);"+
-  "border:2px solid rgba(220,228,236,0.65);"+
+  "background:rgba(18,22,28,0.16);"+
+  "border:2px dashed rgba(220,228,236,0.45);"+
   "touch-action:none;user-select:none;"+
   "-webkit-user-select:none;-webkit-touch-callout:none;"+
   "display:none;"+css;
+ var cap=document.createElement("div");
+ cap.textContent=label;
+ cap.style.cssText="position:absolute;left:0;right:0;"+
+  "top:2px;text-align:center;font-size:10px;"+
+  "font-weight:700;color:rgba(240,244,248,0.92);"+
+  "text-shadow:0 1px 2px rgba(0,0,0,0.9);"+
+  "pointer-events:none";
+ base.appendChild(cap);
  var knob=document.createElement("div");
  knob.style.cssText="position:absolute;left:50%;top:50%;"+
-  "width:44px;height:44px;margin:-22px 0 0 -22px;"+
-  "border-radius:50%;background:rgba(232,236,240,0.92);"+
-  "border:2px solid rgba(20,24,30,0.8);"+
+  "width:46px;height:46px;margin:-23px 0 0 -23px;"+
+  "border-radius:50%;background:rgba(255,255,255,0.10);"+
+  "border:2px solid rgba(255,255,255,0.80);"+
+  "box-shadow:0 0 0 1px rgba(0,0,0,0.45);"+
   "pointer-events:none";
  base.appendChild(knob);stage.appendChild(base);
  var drag=null;
- function setFromEvent(e){
+ function setFromXY(x,y){
   var r=base.getBoundingClientRect();
   var cx=r.left+r.width/2,cy=r.top+r.height/2;
   var rx=vertical?0:(r.width/2-24);
   var ry=r.height/2-24;
-  var dx=rx?Math.max(-1,Math.min(1,(e.clientX-cx)/rx)):0;
-  var dy=Math.max(-1,Math.min(1,(e.clientY-cy)/ry));
+  var dx=rx?Math.max(-1,Math.min(1,(x-cx)/rx)):0;
+  var dy=Math.max(-1,Math.min(1,(y-cy)/ry));
+  if(Math.abs(dx)<0.08)dx=0;
+  if(Math.abs(dy)<0.08)dy=0;
   if(vertical){heliWeapon.levAlt=-dy;}
   else{heliWeapon.levX=dx;heliWeapon.levY=dy;}
   knob.style.transform="translate("+(dx*rx)+"px,"+
    (dy*ry)+"px)";
+  base.style.borderColor="rgba(255,210,90,0.95)";
  }
  function end(e){
   if(drag==null)return;drag=null;
@@ -910,29 +971,79 @@ function heliLever(css,vertical){
   if(vertical)heliWeapon.levAlt=0;
   else{heliWeapon.levX=0;heliWeapon.levY=0;}
   knob.style.transform="";
+  base.style.borderColor="rgba(220,228,236,0.45)";
  }
+ function begin(id,x,y){
+  if(drag!=null)return;
+  drag=id;
+  /* grabbing the stick or the collective is the
+     switch to manual -- no separate toggle hunt */
+  if(!heliWeapon.manual){heliWeapon.manual=true;
+   syncHeliWeapons();
+   msg="手動操縦。操縦桿で移動、昇降レバーで上昇・下降";
+   updateStatus();}
+  setFromXY(x,y);
+ }
+ /* mouse / pen: pointer events. Touch goes through
+    Touch Events below, the path iOS cannot reinterpret
+    (same split as the canvas gesture machine). */
  base.addEventListener("pointerdown",function(e){
+  if(e.pointerType==="touch")return;
   e.preventDefault();e.stopPropagation();
-  drag=e.pointerId;
   try{base.setPointerCapture(e.pointerId);}catch(err){}
-  setFromEvent(e);});
+  begin(e.pointerId,e.clientX,e.clientY);});
  base.addEventListener("pointermove",function(e){
+  if(e.pointerType==="touch")return;
   if(drag!==e.pointerId)return;
   e.preventDefault();e.stopPropagation();
-  setFromEvent(e);});
- base.addEventListener("pointerup",end);
- base.addEventListener("pointercancel",end);
+  setFromXY(e.clientX,e.clientY);});
+ base.addEventListener("pointerup",function(e){
+  if(e.pointerType==="touch")return;
+  if(drag===e.pointerId)end(e);});
+ base.addEventListener("pointercancel",function(e){
+  if(e.pointerType==="touch")return;
+  if(drag===e.pointerId)end(e);});
+ base.addEventListener("touchstart",function(e){
+  e.preventDefault();e.stopPropagation();
+  var t=e.changedTouches[0];
+  begin("t"+t.identifier,t.clientX,t.clientY);
+ },{passive:false});
+ base.addEventListener("touchmove",function(e){
+  e.preventDefault();e.stopPropagation();
+  for(var i=0;i<e.changedTouches.length;i++){
+   var t=e.changedTouches[i];
+   if(drag==="t"+t.identifier)
+    setFromXY(t.clientX,t.clientY);}
+ },{passive:false});
+ function touchEnd(e){
+  e.preventDefault();e.stopPropagation();
+  for(var i=0;i<e.changedTouches.length;i++)
+   if(drag==="t"+e.changedTouches[i].identifier)
+    end(null);
+ }
+ base.addEventListener("touchend",touchEnd,
+  {passive:false});
+ base.addEventListener("touchcancel",touchEnd,
+  {passive:false});
+ window.addEventListener("blur",function(){end(null);});
  base.addEventListener("contextmenu",function(e){
   e.preventDefault();});
- base._knob=knob;return base;
+ base._knob=knob;base._end=function(){end(null);};
+ return base;
 }
+/* v7.177: pads in the bottom corners, clear of the
+   weapon buttons in the panel centre and of the
+   anomaly button at bottom-right. Always shown in
+   heli view; grabbing one engages manual flight. */
 var heliLevL=heliLever(
- "left:14px;bottom:8px;width:108px;height:108px;"+
- "border-radius:50%",false);
+ "left:8px;bottom:8px;width:96px;height:96px;"+
+ "border-radius:50%",false,"操縦桿・移動");
 var heliLevR=heliLever(
- "right:14px;bottom:8px;width:58px;height:118px;"+
- "border-radius:29px",true);
+ "right:8px;bottom:48px;width:56px;height:118px;"+
+ "border-radius:28px",true,"昇降レバー");
 function heliLevReset(){
+ if(heliLevL._end)heliLevL._end();
+ if(heliLevR._end)heliLevR._end();
  if(heliLevL._knob)heliLevL._knob.style.transform="";
  if(heliLevR._knob)heliLevR._knob.style.transform="";
 }
@@ -11564,6 +11675,7 @@ function gzHeliUpdate(dt){
    gzHeli.t=0;gzHeli.depart=0;gzHeli.beam=0;
    gzHeli.state="fly";gzHeli.hp=100;gzHeli.spin=0;gzHeli.spinV=0;
    gzHeli.vx=gzHeli.vy=gzHeli.vz=0;gzHeli.roll=0;gzHeli.hitKey="";
+   gzHeli.patrol=false;gzHeli.patrolRoute=null;
    /* v6.76 (Shoma 08:42): why was it coming from
       over the sea? It is dispatched from land --
       it starts well inland, crosses the coast and
@@ -11601,7 +11713,9 @@ function gzHeliUpdate(dt){
   if(gzHeli.alt<=6){gzHeli.alt=6;gzHeliCrashLand();}
   return;
  }
- if(!want)gzHeli.depart+=dt;else gzHeli.depart=0;
+ if(want)gzHeli.patrol=false;
+ if(!want&&gzHeli.patrol)gzHeli.depart=0;
+ else if(!want)gzHeli.depart+=dt;else gzHeli.depart=0;
  /* hazards: beam corridor, blast cores/edges, roar,
     tail and close attacks, rare failure in weather */
  (function(){
@@ -11681,10 +11795,27 @@ function gzHeliUpdate(dt){
  var tx=gz.x+ox*rad,ty=gz.y+oy*rad;
  if(gzHeli.depart>0){tx=Math.max(2,Math.min(W-2,gz.x+20));
   ty=Math.max(-8,coastY(tx)-38);} /* back inland */
+ if(gzHeli.patrol&&!want){
+  /* v7.177: an ambient machine he boarded keeps flying
+     its own route over the town and the bay; with no
+     route it circles the town. It never departs. */
+  var _pr=gzHeli.patrolRoute;
+  if(_pr&&_pr.length){
+   var _pp=_pr[gzHeli.patrolWp%_pr.length];
+   if(Math.hypot(_pp[0]-gzHeli.x,_pp[1]-gzHeli.y)<3)
+    gzHeli.patrolWp=(gzHeli.patrolWp+1)%_pr.length;
+   _pp=_pr[gzHeli.patrolWp%_pr.length];
+   tx=_pp[0];ty=_pp[1];
+  }else{
+   var _pa=gzHeli.t*0.05;
+   tx=W/2+Math.cos(_pa)*34;ty=H/2+Math.sin(_pa)*26;
+  }
+ }
  var dx=tx-gzHeli.x,dy=ty-gzHeli.y,d=Math.hypot(dx,dy);
  /* v6.70 (Shoma 08:03): it moved far too fast --
     slowed toward a real helicopter's pace */
  var spd=gzHeli.depart>0?4.2
+  :(gzHeli.patrol&&!want)?2.6
   :Math.min(investigating?3.4:2.8,0.45+d*0.30);
  /* v7.21 (Shoma 18:00-18:01): auto pilot holds
     station as before; flip to manual and the left
@@ -11743,6 +11874,8 @@ function gzHeliUpdate(dt){
   gzHeli.pitchF=(gzHeli.pitchF||0)+
    ((d>1.5?0.16:0.04)-(gzHeli.pitchF||0))*Math.min(1,dt*2);
   var tAlt=gzHeli.depart>0?230
+   :(gzHeli.patrol&&!want)
+    ?(gzHeli.patrolAlt||320)+Math.sin(gzHeli.t*0.5)*10
    :(investigating?235:345)+Math.sin(gzHeli.t*0.9)*7;
   gzHeli.alt+=(tAlt-gzHeli.alt)*Math.min(1,dt*0.8);
  }
@@ -11752,7 +11885,8 @@ function gzHeliUpdate(dt){
  /* v7.21 (Shoma 17:58): riding in it, the lamp is on
     and it lights where he is looking (aim below) */
  gzHeli.beam+=(((heliViewOn())?1
-   :(gzHeli.depart>0)?0:near*near)-
+   :(gzHeli.depart>0||(gzHeli.patrol&&!want))?0
+   :near*near)-
   gzHeli.beam)*Math.min(1,dt*1.6);
  /* v6.62 (Shoma 23:51): the searchlight does not stay
     glued to Godzilla. The operator tracks him most of
@@ -12013,9 +12147,10 @@ function gzHeliDraw(h){
  /* v7.171 (Shoma 2026-12-17 23:32): only while the
     heli-view button has armed selection, the rideable
     machine's whole outline glows so he can find where
-    it is flying and tap it. Wingmen / ambient machines
-    are not rideable, so they never glow. */
- var heliPickGlow=!!(typeof heliArm!=="undefined"&&heliArm&&h===gzHeli&&h.state==="fly");
+    it is flying and tap it. v7.177: wingmen and the
+    ambient machines are rideable too, so every machine
+    in the air glows while selection is armed. */
+ var heliPickGlow=!!(typeof heliArm!=="undefined"&&heliArm&&h.state==="fly");
  if(heliPickGlow){
   var glowA=0.68+0.32*Math.sin(now*6.2);
   ctx.save();
@@ -20835,8 +20970,8 @@ function heliCockpitDraw(w,h){
  ctx.beginPath();
  ctx.arc(L.colX+8,colY,3,0,6.283);ctx.fill();
  /* ---- cyclic stick, tilts with the lever ---- */
- var gripX=L.stickX+heliWeapon.levX*w*0.035;
- var gripY=L.gripY+heliWeapon.levY*ph*0.08;
+ var gripX=L.stickX+heliWeapon.levX*w*0.09;
+ var gripY=L.gripY+heliWeapon.levY*ph*0.22;
  ctx.strokeStyle="#15181b";ctx.lineWidth=11;
  ctx.beginPath();ctx.moveTo(L.stickX,h*0.99);
  ctx.lineTo(gripX,gripY+12);ctx.stroke();
@@ -23767,11 +23902,16 @@ function camUp(id,x,y,cancelled){
  var r=canvas.getBoundingClientRect();
  var px=x-r.left,py=y-r.top;
  if(heliArm){
-  if(typeof gzHeli!=="undefined"&&gzHeli.t>=0&&
-     gzHeli.state==="fly"){
-   var _hp=proj(gzHeli.x,gzHeli.y,
-    elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt);
-   if(Math.hypot(px-_hp[0],py-_hp[1])<120){
+  var _rides=heliRideables();
+  if(_rides.length){
+   var _pick=null,_pickD=120;
+   _rides.forEach(function(h){
+    var _hp=proj(h.x,h.y,elevAt(h.x,h.y)+h.alt);
+    var _hd3=Math.hypot(px-_hp[0],py-_hp[1]);
+    if(_hd3<_pickD){_pickD=_hd3;_pick=h;}
+   });
+   if(_pick){
+    heliPromote(_pick);
     if(typeof anomalyPanel!=="undefined")
      anomalyPanel.style.display="none";
     heliArm=false;streetMode=true;streetArm=false;
@@ -23780,7 +23920,7 @@ function camUp(id,x,y,cancelled){
     streetCam.cz=null;streetCam.heliErrorT=0;
     streetCam.walkX=0;streetCam.walkY=0;
     syncTools();
-    msg="ヘリの中からの視点。ドラッグで見渡せる";
+    msg="ヘリの中からの視点。ドラッグで見渡せる。操縦桿と昇降レバーは掴んで動かせる";
     updateStatus();return;
    }
    msg="飛んでるヘリを押して";updateStatus();return;
