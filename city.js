@@ -19880,6 +19880,12 @@ function drawPrecipitation(w,h,env,tNow,street){
     (((bi+0.5)/5)*0.20*lightF*rain).toFixed(3)+")";
    ctx.beginPath();
    spBuckets[bi].forEach(function(q){
+    /* v7.226: ellipse() on a non-empty path joins the
+       current point to the ellipse start with a straight
+       line, so batched landing rings were strung together
+       by long diagonals all over the screen (Shoma
+       2026-12-18 05:20). Lift the pen to each ring. */
+    ctx.moveTo(q[0]+q[2],q[1]);
     ctx.ellipse(q[0],q[1],q[2],q[2]*(street?0.20:0.34),0,0,6.283);
     if(q[3]<0.22){
      ctx.moveTo(q[0]-q[2]*0.4,q[1]);
@@ -19918,12 +19924,16 @@ function drawPrecipitation(w,h,env,tNow,street){
      /* near flakes are soft irregular clusters with a
         faint halo, not hard white discs */
      ctx.fillStyle="rgba(240,246,255,"+(fal*0.16).toFixed(3)+")";
-     ctx.beginPath();ctx.arc(fx,fy,fr*1.9,0,6.283);ctx.fill();
+     ctx.beginPath();ctx.moveTo(fx+fr*1.9,fy);
+     ctx.arc(fx,fy,fr*1.9,0,6.283);ctx.fill();
      ctx.fillStyle="rgba(246,250,255,"+fal.toFixed(3)+")";
      ctx.beginPath();
-     ctx.arc(fx,fy,fr*0.72,0,6.283);
+     ctx.moveTo(fx+fr*0.72,fy);ctx.arc(fx,fy,fr*0.72,0,6.283);
+     ctx.moveTo(fx+fr*1.05,fy+fr*0.28);
      ctx.arc(fx+fr*0.55,fy+fr*0.28,fr*0.5,0,6.283);
+     ctx.moveTo(fx-fr*0.04,fy+fr*0.34);
      ctx.arc(fx-fr*0.5,fy+fr*0.34,fr*0.46,0,6.283);
+     ctx.moveTo(fx+fr*0.52,fy-fr*0.52);
      ctx.arc(fx+fr*0.08,fy-fr*0.52,fr*0.44,0,6.283);
      ctx.fill();
     }else{
@@ -19939,6 +19949,7 @@ function drawPrecipitation(w,h,env,tNow,street){
       (SL.al*sLight*(0.5+0.5*snow)*((fbi+0.5)/6)).toFixed(3)+")";
      ctx.beginPath();
      flBuckets[fbi].forEach(function(q){
+      ctx.moveTo(q[0]+q[2],q[1]);
       ctx.arc(q[0],q[1],q[2],0,6.283);});
      ctx.fill();
     }
@@ -19955,7 +19966,8 @@ function drawPrecipitation(w,h,env,tNow,street){
     +Math.sin(tNow*0.6+gi*3.1)*18;
    ctx.fillStyle="rgba(242,247,255,"+
     (0.055*sLight*snow).toFixed(3)+")";
-   ctx.beginPath();ctx.arc(gx,gy,5+5*gc,0,6.283);ctx.fill();
+   ctx.beginPath();ctx.moveTo(gx+5+5*gc,gy);
+   ctx.arc(gx,gy,5+5*gc,0,6.283);ctx.fill();
   }
  }
  ctx.restore();
