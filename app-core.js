@@ -539,6 +539,7 @@ window.__damplowWarmLazy=__damplowWarmLazy;
    v6.77, memo / diary / todo / charm / money. Unlock lasts for
    the session, exactly as before. */
 let actressUnlocked = false;
+let damplowStartPassed = false; /* start-screen login only; never unlocks personal sections */
 let actressLockMode = 'open'; /* open | set | change */
 let actressLockErr = '';
 let actressLockPin = '';
@@ -553,11 +554,22 @@ let actressLockText = false; /* fallback text entry for non-numeric passwords */
    or reset path at all, on any device. */
 const ACTRESS_LOCK_HASH_FIXED = '5d82e10c7223d2f0e70c99ecc4116d0adaed8e7a0d9f23cb4e9d95f6259c6c6a';
 function actressLockHash(){ return ACTRESS_LOCK_HASH_FIXED; }
+/* Start-screen login has its OWN password (Shoma 2026-12-17
+   11:46 correction; restored v7.151 after he reported
+   22:16 that START no longer asked for it): the value
+   above is the personal-sections password and stays
+   unchanged. The start gate checks this separate hash
+   and passing it does not unlock diary / todo / memo /
+   charm / money -- those keep their own gate. */
+const START_LOCK_HASH_FIXED = '7306228fb68d24a1324843988a69c6bbbd6400c83448f97c70faf54b1288abe0';
+function damplowStartLockHash(){ return START_LOCK_HASH_FIXED; }
+function damplowLockIsStart(){ return damplowLockPending === '__start-unlock'; }
 async function damplowHashSalted(salt, pw){
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + pw));
   return Array.from(new Uint8Array(buf)).map(b=> b.toString(16).padStart(2, '0')).join('');
 }
 async function actressHashPw(pw){ return damplowHashSalted('damplow-lock:', pw); }
+async function damplowHashStartPw(pw){ return damplowHashSalted('damplow-start-lock:', pw); }
 function actressLockReset(mode){ actressLockMode = mode; actressLockErr = ''; actressLockPin = ''; actressLockStep = 0; actressLockTmp = ''; actressLockText = false; actressLockRender(); }
 let actressLockAC = null;
 let actressLockBufs = null; let actressLockCat = '';
@@ -782,6 +794,12 @@ function actressLockKey(k){
 }
 async function actressLockTryOpen(){
   if(actressLockMode !== 'open' || actressLockText) return;
+  if(damplowLockIsStart()){
+    if(await damplowHashStartPw(actressLockPin) === damplowStartLockHash()){
+      damplowStartPassed = true; actressLockPin = ''; actressLockErr = ''; actressLockResult(true); actressLockRender();
+    }
+    return;
+  }
   if(!actressLockHash()) return;
   if(await actressHashPw(actressLockPin) === actressLockHash()){
     actressUnlocked = true; actressLockPin = ''; actressLockErr = ''; actressLockResult(true); actressLockRender();
@@ -791,13 +809,17 @@ function actressLockHTML(){
   actressLockLoadSounds();
   actressLockLoadShotgun();
   actressLockLoadRegister();
-  const has = !!actressLockHash();
+  const has = damplowLockIsStart() ? !!damplowStartLockHash() : !!actressLockHash();
   const mode = has? actressLockMode: 'set';
   let title = 'パスワードを入力';
   if(mode === 'set') title = actressLockStep === 0? 'パスワードを設定（数字4桁以上）': 'もう一度入力';
   if(mode === 'change') title = actressLockStep === 0? '今のパスワード': (actressLockStep === 1? '新しいパスワード（数字4桁以上）': 'もう一度入力');
   let body = '';
-  const textMode = actressLockText;
+  /* v7.60 (Shoma 2026-12-17 11:51): the start login is
+     tenkey only -- no text field, no open button, no
+     back-to-tenkey link, and no skip (renderDamplowLockGate).
+     The personal-sections gate keeps its text fallback. */
+  const textMode = actressLockText && !damplowLockIsStart();
   if(textMode){
     body = '<input id="actlock-pw" type="password" placeholder="パスワード" autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:16px;margin-bottom:10px">'
       + '<button onclick="actressLockSubmitText()" style="width:100%;padding:13px;border-radius:999px;border:none;background:var(--accent);color:#1a1408;font-size:15px;font-weight:700;cursor:pointer">開く</button>'
@@ -848,21 +870,32 @@ function actressLockHTML(){
      so there is no change-password button either. */
   return '<div style="max-width:320px;margin:14px auto 0;text-align:center;padding:0 16px">'
     + body
-    + (has && mode === 'open' && !textMode ? '<div><button onclick="actressLockText=true;actressLockErr=\'\';actressLockRender()" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">文字で入力</button></div>': '')
+    + (has && mode === 'open' && !textMode && !damplowLockIsStart()? '<div><button onclick="actressLockText=true;actressLockErr=\'\';actressLockRender()" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">文字で入力</button></div>': '')
     + (mode === 'change'? '<div><button onclick="actressLockReset(\'open\')" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">戻る</button></div>': '')
     + '</div>';
 }
 async function actressLockSubmitText(){
   const pw = ($('actlock-pw') || {}).value || '';
+  if(damplowLockIsStart()){
+    if(await damplowHashStartPw(pw) === damplowStartLockHash()){ damplowStartPassed = true; actressLockErr = ''; actressLockText = false; actressLockRender(); }
+    else { actressLockErr = 'パスワードが違うよ'; actressLockResult(false); actressLockRender(); }
+    return;
+  }
   if(await actressHashPw(pw) === actressLockHash()){ actressUnlocked = true; actressLockErr = ''; actressLockText = false; actressLockRender(); }
   else { actressLockErr = 'パスワードが違うよ'; actressLockResult(false); actressLockRender(); }
 }
 async function actressLockSubmit(){
-  const has = !!actressLockHash();
+  const has = damplowLockIsStart() ? !!damplowStartLockHash() : !!actressLockHash();
   const mode = has? actressLockMode: 'set';
   const pin = actressLockPin;
   if(mode === 'open'){
     if(!pin){ actressLockErr = 'パスワードを入れてね'; actressLockResult(false); actressLockRender(); return; }
+    if(damplowLockIsStart()){
+      /* start login only: personal sections stay locked */
+      if(await damplowHashStartPw(pin) === damplowStartLockHash()){ damplowStartPassed = true; actressLockPin = ''; actressLockErr = ''; actressLockResult(true); actressLockRender(); }
+      else { actressLockErr = 'パスワードが違うよ'; actressLockPin = ''; actressLockResult(false); actressLockRender(); }
+      return;
+    }
     if(await actressHashPw(pin) === actressLockHash()){ actressUnlocked = true; actressLockPin = ''; actressLockErr = ''; actressLockResult(true); actressLockRender(); }
     else { actressLockErr = 'パスワードが違うよ'; actressLockPin = ''; actressLockResult(false); actressLockRender(); }
     return;
@@ -894,6 +927,8 @@ async function actressLockSubmit(){
    the session, same as the actress tab always behaved. */
 const DAMPLOW_LOCK_VIEWS = { list:1, calendar:1, search:1, entry:1, todo:1, memo:1, memolist:1, memoedit:1, memofolders:1, charm:1, money:1 };
 let damplowLockPending = null;
+let damplowStartUnlockCallback = null;
+let damplowStartUnlockRequired = false; /* v7.53: first-launch login has no skip */
 /* v6.95 (Shoma 2026-12-16 10:42-10:43): personal sections are
    present only on an owner device whose relay secret has been
    verified (legacy owner configs count as verified). Pre-sync
@@ -966,7 +1001,7 @@ function damplowApplyPersonalVisibility(){
   document.body.classList.toggle('damplow-normal', !damplowDeveloperMode());
   if(!visible){
     actressUnlocked=false;
-    damplowLockClose();
+    if(damplowLockPending!=='__start-unlock') damplowLockClose(); /* v7.151: login gate stays up in normal display too */
     const fab=document.getElementById('fab'); if(fab) fab.style.display='none';
     const tc=document.getElementById('topcount'); if(tc) tc.textContent='';
     if(DAMPLOW_LOCK_VIEWS[currentView] || currentView==='assets') showView('home');
@@ -974,10 +1009,18 @@ function damplowApplyPersonalVisibility(){
   return visible;
 }
 function actressLockRender(){
-  if(damplowLockPending && actressUnlocked){
+  if(damplowLockPending && ((damplowStartPassed && damplowLockPending === '__start-unlock')
+      || (actressUnlocked && damplowLockPending !== '__start-unlock'))){
     const v = damplowLockPending; damplowLockPending = null;
     const g = document.getElementById('damplow-lock-gate'); if(g) g.remove();
     document.body.classList.remove('lock-gate-open');
+    document.body.classList.remove('damplow-start-lock');
+    if(v === '__start-unlock'){
+      damplowStartPassed = false;
+      const cb = damplowStartUnlockCallback; damplowStartUnlockCallback = null;
+      if(cb) cb('unlocked');
+      return;
+    }
     if(v.indexOf('__settings-')===0){
       showView('settings');
       if(typeof openSettingsPanel==='function') openSettingsPanel(v.slice('__settings-'.length));
@@ -996,9 +1039,13 @@ function renderDamplowLockGate(){
     document.body.appendChild(g);
   }
   document.body.classList.add('lock-gate-open'); /* v6.97: pill tabs visible under the password screen */
+  const startMode = damplowLockPending === '__start-unlock';
   const btnStyle = 'padding:7px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;font-size:14px;cursor:pointer;-webkit-touch-callout:none;user-select:none';
-  const topButtons = '<button onclick="damplowLockClose()" style="' + btnStyle + '">戻る</button>';
+  const topButtons = startMode
+    ? '<button onclick="damplowStartUnlockFinish(\'cancel\')" style="' + btnStyle + '">戻る</button>'
+    : '<button onclick="damplowLockClose()" style="' + btnStyle + '">戻る</button>';
   g.innerHTML = '<div style="max-width:320px;margin:0 auto;padding:0 16px;display:flex;justify-content:space-between;gap:12px">' + topButtons + '</div>'
+    + (startMode ? '<div style="max-width:320px;margin:18px auto 0;padding:0 16px;text-align:center;color:#fff;font-size:20px;font-weight:700;letter-spacing:.12em">ログイン</div>' : '')
     + actressLockHTML();
 }
 function damplowLockGate(v){
@@ -1006,9 +1053,44 @@ function damplowLockGate(v){
   actressLockLoadSounds();
   actressLockReset('open'); /* renders the gate via actressLockRender */
 }
+/* v7.51 (Shoma 2026-12-17 11:23): START gets its own
+   independent password prompt. 11:46 correction: its
+   password is separate from the personal-sections one --
+   passing start does not unlock diary / todo / memo /
+   charm / money, and their password is unchanged.
+   v7.151 (22:16): restored after v7.144 removed it with
+   the start screen and v7.148 brought back only the
+   screen. Owner devices see it in either display mode;
+   guest / pre-sync devices never do. */
+function damplowStartUnlockGate(cb, required){
+  const relay = damplowRelayCfg();
+  if(damplowStartPassed || !relay || relay.guest){
+    if(cb) cb('unlocked');
+    return;
+  }
+  damplowStartUnlockRequired = !!required;
+  damplowStartUnlockCallback = cb || null;
+  damplowLockPending = '__start-unlock';
+  document.body.classList.add('damplow-start-lock');
+  actressLockLoadSounds();
+  actressLockReset('open');
+}
+function damplowStartUnlockFinish(action){
+  if(action==='skip' && damplowStartUnlockRequired) return; /* first-launch login cannot be skipped */
+  damplowStartPassed = false;
+  const cb = damplowStartUnlockCallback; damplowStartUnlockCallback = null;
+  damplowLockClose();
+  if(cb) cb(action);
+}
 function damplowLockClose(){
   document.body.classList.remove('lock-gate-open');
+  document.body.classList.remove('damplow-start-lock');
+  const wasStart = damplowLockPending === '__start-unlock';
   damplowLockPending = null;
+  if(wasStart && damplowStartUnlockCallback){
+    const cb = damplowStartUnlockCallback; damplowStartUnlockCallback = null;
+    cb('skip'); /* never strand the boot loader behind a closed gate */
+  }
   actressLockPin = ''; actressLockErr = ''; actressLockMode = 'open'; actressLockText = false; actressLockStep = 0; actressLockTmp = '';
   const g = document.getElementById('damplow-lock-gate'); if(g) g.remove();
 }
@@ -1024,7 +1106,7 @@ function showView(v){
     v='home';
   }
   if(DAMPLOW_LOCK_VIEWS[v] && !actressUnlocked){ damplowLockGate(v); return; }
-  if(!DAMPLOW_LOCK_VIEWS[v] && damplowLockPending) damplowLockClose();
+  if(!DAMPLOW_LOCK_VIEWS[v] && damplowLockPending && damplowLockPending!=='__start-unlock') damplowLockClose(); /* v7.151: start login gate is not closed by init */
   if((currentView==='list' || currentView==='memolist') && v!==currentView){ scrollSave[currentView] = window.scrollY || 0; scrollWanted[currentView] = true; }
   if(currentView==='entry' && v!=='entry' && editing){ saveEdit(); }
   if(v!=='settings' && typeof settingsPanel!=='undefined') settingsPanel=null;
