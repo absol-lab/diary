@@ -1011,17 +1011,19 @@ function gzAnomalyRender(){
     var a=gzAnomalies[+b.dataset.anomaly];
     if(!a)return;
     anomalyPanel.style.display="none";
-    if(camFocusUserOperate()==="blocked")return;
+    /* v7.164 (Shoma 2026-12-17 23:15): anomalies never
+       pull the camera by themselves. This tap is the
+       one deliberate move: it releases even a still-
+       approaching automatic Godzilla focus (the old
+       handler was refused as "blocked" then and did
+       nothing) and glides to the anomaly place. */
     streetMode=false;streetArm=false;heliArm=false;
     streetCam.heli=false;streetCam.heliErrorT=0;
     camFocusMode="free";camFocusAuto=false;
     gz.focusDone=true;
-    cam.zoom=Math.max(cam.zoom,0.55);
-    var p=proj(a.x,a.y,0);
-    cam.ox+=canvas.clientWidth/2-p[0];
-    cam.oy+=canvas.clientHeight/2-p[1];
-    if(typeof camSanity==="function")
-     camSanity(canvas.clientWidth,canvas.clientHeight);
+    try{localStorage.setItem("hvSimCityCamFocus","free");}
+    catch(e){}
+    gzFocusEvent(a.x,a.y,6);
     syncTools();msg=a.place+"にフォーカスした";
     updateStatus();
    });
@@ -14042,9 +14044,10 @@ function gzOmenStep(i){
    - The wreck is never a prop spawned for the omen: an
      existing sailing ship is attacked, preferably out of
      sight, and discovered later.
-   - Discovery of the fish / the wreck pulls the camera
-     there quickly and outranks Godzilla focus until the
-     event has been shown or the viewer operates.
+   - Discovery of the fish / the wreck never pulls the
+     camera (Shoma 2026-12-17 23:15). The "!" button
+     lists the anomaly; tapping the entry is the only
+     thing that moves the focus there.
    - Conversations follow the camera: pulled back over
      the sea you hear sea people, close in town you hear
      citizens. Every exchange is generated from fragments
@@ -14106,7 +14109,10 @@ function gzSayNow(text,urgent){
  gzTalk.shownAt=performance.now()/1000;
  gzTalk.shownDur=gzTalkReadTime(text,urgent);
 }
-/* ---- discovery focus: fast, and outranks Godzilla ---- */
+/* ---- anomaly focus: manual only, from the "!" list.
+   Fast glide that outranks Godzilla focus while it runs;
+   a finger on the screen cancels it. Nothing calls this
+   automatically (Shoma 2026-12-17 23:15). ---- */
 function gzFocusEvent(x,y,dur){
  if(streetMode)return;
  gzEventFocus.x=x;gzEventFocus.y=y;
@@ -15070,7 +15076,8 @@ function gzOmenDiscoverWreck(){
  var name=sh.kind==="ferry"?"フェリー":"大型貨物船";
  gzOmenBeat("速報「東京湾で"+name+"が大破しているのが発見されました。救助に向かっています」",
   "速報・船舶大破");
- gzFocusEvent(sh.x,sh.y,9);
+ /* no camera pull (23:15): the "!" list is how the
+    viewer goes there, if they want to */
  gzTalkQueue(gzTalkGenerate("wreck","sea"),true,"wreck");
 }
 function gzOmenLongUpdate(dt){
@@ -15100,10 +15107,9 @@ function gzOmenLongUpdate(dt){
   [GZ_OMEN_FISH_AT,function(){
    gzFishSpawn(7,false);
    gzOmen.fishFound=true;
-   var f=gzFish[0];
    gzOmenBeat("漁師「深海魚が浮いてる。こんなところに、なんで」",
     "深海魚、浮上");
-   if(f)gzFocusEvent(f.x,f.y,8);
+   /* no camera pull (23:15), same as the wreck */
   }],
   [30,function(){
    gzFishSpawn(8,false);
@@ -21831,9 +21837,9 @@ function drawCity(dt){
     camSanity(w,h);
    }
  }
- /* Discovery focus -- fish / wreck. Shoma 2026-12-17
-    11:35: it was too slow and Godzilla focus stole the
-    camera before the event was shown. It now moves at
+ /* Anomaly focus -- manual, from the "!" list entry
+    (Shoma 2026-12-17 23:15; automatic pulls on fish /
+    wreck discovery are gone). It moves at
     up to 2.4 short-screen-sides per second (about
     800px in under a second on a phone), suppresses the
     Godzilla controller above for its whole duration,
