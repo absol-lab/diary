@@ -145,6 +145,12 @@
   /* vp-list-pure:end */
   var vpListEl = null, vpUserPick = false;
   var vpListSel = 0;
+  /* v7.215: an explicit pick made while an event clip
+     (ship chase / beam) is playing wins over that
+     event: the city re-asserting the same clip must
+     not steal the picture back. Cleared when the
+     event clip closes or he picks the clip itself. */
+  var vpPickOverEvent = null;
   function vpIdleResolve(idx) {
     var n = VP_IDLE_SOURCES.length;
     idx = ((idx % n) + n) % n;
@@ -615,6 +621,7 @@
       '<div class="hv-vp-titlebar">' +
         '<span class="hv-vp-x" aria-hidden="true">×</span>' +
         '<span class="hv-vp-title">Video Player</span>' +
+        '<button type="button" class="hv-vp-tbtn hv-vp-listbtn" data-vp="list" aria-label="映像リスト" title="映像リスト">リスト</button>' +
         '<button type="button" class="hv-vp-tbtn" data-vp="min" aria-label="最小化">_</button>' +
         '<button type="button" class="hv-vp-tbtn" data-vp="max" aria-label="最大化">□</button>' +
         '<button type="button" class="hv-vp-tbtn" data-vp="close" aria-label="閉じる">×</button>' +
@@ -767,8 +774,23 @@
        under 14px), with click kept as a fallback and
        the duplicate click right after pointerup
        deduped by signature. Double-press windows are
-       wider (player 500ms, row 600ms) for real thumbs. */
-    var vpDownPos = null, vpHandledSig = "", vpHandledAt = 0;
+       wider (player 500ms, row 600ms) for real thumbs.
+       v7.215 (Shoma 2026-12-18 04:59: pressing still
+       showed no list, only the ship chase): the click
+       twin dedupe window was 120ms, but iOS can deliver
+       the click well after pointerup; that late click
+       then counted as the second press inside 500ms,
+       so one tap opened the list and instantly closed
+       it again into "play". The twin is now tracked by
+       state, not by a clock: a press handled on
+       pointerup arms vpClickTwin, the next click is
+       swallowed whenever it arrives, and the next
+       pointerdown disarms it. A visible リスト button
+       in the title bar also toggles the list directly,
+       so selection no longer depends on tapping the
+       picture alone. */
+    var vpDownPos = null, vpClickTwin = false,
+        vpClickTwinTimer = null;
     function vpPlayCurrent() {
       vpToggleList(false);
       if (vpVideo && vpVideo.src) {
@@ -793,6 +815,7 @@
       if (pick) return "pick:" + pick.getAttribute("data-vp-pick");
       if (target.classList &&
           target.classList.contains("hv-vp-x")) return "x";
+      if (target.closest('[data-vp="list"]')) return "listbtn";
       if (target.closest("[data-vp]")) return "";
       if (target.closest(".hv-vp-seek")) return "";
       if (!vpCity && target.closest(".hv-vp-titlebar")) return "";
@@ -801,10 +824,11 @@
     function vpHandlePress(target) {
       var sig = vpPressSig(target);
       if (!sig) return false;
-      var now = Date.now();
-      if (sig === vpHandledSig && now - vpHandledAt < 120)
-        return true; /* the click twin of a pointerup */
-      vpHandledSig = sig; vpHandledAt = now;
+      if (sig === "listbtn") {
+        vpLastPressAt = 0;
+        vpToggleList();
+        return true;
+      }
       if (sig.indexOf("pick:") === 0) {
         var idx = +sig.slice(5);
         if (vpRowTimer && vpRowIdx === idx) {
@@ -826,6 +850,10 @@
     }
     vp.addEventListener("pointerdown", function (e) {
       if (e.isPrimary === false) return;
+      vpClickTwin = false; /* a real new press */
+      if (vpClickTwinTimer) {
+        clearTimeout(vpClickTwinTimer); vpClickTwinTimer = null;
+      }
       vpDownPos = { x: e.clientX, y: e.clientY, id: e.pointerId };
     });
     vp.addEventListener("pointerup", function (e) {
@@ -833,12 +861,27 @@
       var moved = Math.hypot(e.clientX - vpDownPos.x,
         e.clientY - vpDownPos.y);
       vpDownPos = null;
-      if (moved < 14) vpHandlePress(e.target);
+      if (moved < 28 && vpHandlePress(e.target)) {
+        /* the click that follows is this same press,
+           whenever iOS delivers it */
+        vpClickTwin = true;
+        if (vpClickTwinTimer) clearTimeout(vpClickTwinTimer);
+        vpClickTwinTimer = setTimeout(function () {
+          vpClickTwin = false; vpClickTwinTimer = null;
+        }, 1200);
+      }
     });
     vp.addEventListener("pointercancel", function () {
       vpDownPos = null;
     });
     vp.addEventListener("click", function (e) {
+      if (vpClickTwin) {
+        vpClickTwin = false;
+        if (vpClickTwinTimer) {
+          clearTimeout(vpClickTwinTimer); vpClickTwinTimer = null;
+        }
+        return; /* twin of the pointerup press */
+      }
       if (vpHandlePress(e.target)) return;
       var b = e.target.closest ? e.target.closest("[data-vp]") : null;
       if (!b) return;
@@ -926,6 +969,14 @@
     if (!src) return;
     vpToggleList(false);
     vpUserPick = true;
+    /* v7.215: picking away from a playing event clip
+       sticks; picking that clip itself hands the
+       event back its picture. */
+    if (vpMode === "event" && vpClip &&
+        !(src.kind === "clip" && src.name === vpClip))
+      vpPickOverEvent = vpClip;
+    else if (src.kind === "clip" && src.name === vpPickOverEvent)
+      vpPickOverEvent = null;
     delete vpIdleBad[i];
     vpIdleIndex = i;
     if (vpCity) { vpPlayIdle(); return; }
@@ -1202,6 +1253,9 @@
   window.HVVideoPlayer = {
     open: openVideoPlayer, close: closeVideoPlayer,
     playClip: function (name, title, opts) {
+      /* v7.215: he picked another source over this
+         event clip; do not steal the picture back. */
+      if (vpPickOverEvent === name) return;
       buildVideoPlayer();
       vpStopLive();
       vpMode = "event";
@@ -1226,6 +1280,7 @@
        hands back to a random scene instead of closing.
        Only if that clip is the one showing. */
     closeClip: function (name) {
+      if (vpPickOverEvent === name) vpPickOverEvent = null;
       if (!vp || vpClip !== name || vpMode !== "event") return;
       vpStopSync(); vpDuck(false);
       if (vpCity) vpPlayIdle();
