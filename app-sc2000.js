@@ -732,10 +732,21 @@
     vpSeek.addEventListener("change", vpSeekDone);
     vpSeek.addEventListener("pointerup", vpSeekDone);
     vpSeek.addEventListener("pointercancel", vpSeekDone);
-    /* one press lists, double click plays; manual timing
-       because iOS double-tap does not reliably deliver
-       dblclick. A row press only selects. */
-    var vpPressTimer = null, vpRowTimer = null, vpRowIdx = -1;
+    /* v7.150 (Shoma 2026-12-17 22:14: the press list was
+       "not applied"): only the picture overlay counted as
+       a press, and a single press waited 300ms before
+       listing, so tapping the title bar / frame did
+       nothing and a quick second tap turned the wait
+       into a double click -- the list never appeared.
+       Now the whole player counts (title bar in the
+       city, frame, body, picture; buttons, seek and
+       list rows keep their own actions), one press
+       toggles the list at once, and a second press
+       inside 350ms is the double click that plays.
+       Manual timing because iOS double-tap does not
+       reliably deliver dblclick. A row press only
+       selects. */
+    var vpLastPressAt = 0, vpRowTimer = null, vpRowIdx = -1;
     function vpPlayCurrent() {
       vpToggleList(false);
       if (vpVideo && vpVideo.src) {
@@ -743,6 +754,16 @@
         var pr2 = vpVideo.play();
         if (pr2 && pr2.catch) pr2.catch(function () {});
       } else vpPickSource(vpIdleIndex);
+    }
+    function vpPlayerPress() {
+      var now = Date.now();
+      if (now - vpLastPressAt < 350) {
+        vpLastPressAt = 0;
+        vpPlayCurrent();
+        return;
+      }
+      vpLastPressAt = now;
+      vpToggleList();
     }
     vp.addEventListener("click", function (e) {
       var pick = e.target.closest ?
@@ -763,23 +784,24 @@
         return;
       }
       if (e.target.classList &&
-          e.target.classList.contains("hv-vp-press")) {
-        if (vpPressTimer) {
-          clearTimeout(vpPressTimer); vpPressTimer = null;
-          vpPlayCurrent();
-        } else {
-          vpPressTimer = setTimeout(function () {
-            vpPressTimer = null; vpToggleList();
-          }, 300);
-        }
-        return;
-      }
-      if (e.target.classList &&
           e.target.classList.contains("hv-vp-x")) {
         closeVideoPlayer(); return;
       }
       var b = e.target.closest ? e.target.closest("[data-vp]") : null;
-      if (!b) return;
+      if (!b) {
+        /* anywhere else on the player is the press:
+           picture overlay, frame, body, and (in the
+           city, where it cannot be dragged) the title
+           bar. Outside the city the title bar stays a
+           drag handle. The seek slider keeps its own
+           action. */
+        if (e.target.closest &&
+            e.target.closest(".hv-vp-seek")) return;
+        if (!vpCity && e.target.closest &&
+            e.target.closest(".hv-vp-titlebar")) return;
+        vpPlayerPress();
+        return;
+      }
       var act = b.getAttribute("data-vp");
       if (act === "close") closeVideoPlayer();
       else if (act === "min") {

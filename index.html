@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.149">
+<meta name="app-version" content="7.150">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -611,7 +611,7 @@ try{
        loader, and the lazy copies went stale (799 / 7108
        while the app was 7.125). Order, weights and kinds
        below are unchanged; only the URL spelling is built. */
-    var SHELL_Q=(currentVersion||'7.149').replace('.',''); /* v7.148: derived from the meta -- the hand-pinned copy sat at 7144 through v7.145-v7.147 */
+    var SHELL_Q=(currentVersion||'7.150').replace('.',''); /* v7.148: derived from the meta -- the hand-pinned copy sat at 7144 through v7.145-v7.147 */
     var STAGES=[
       ['app.css',195,'css'],['ui.css',192,'css'],
       ['app-core.js',33,'js'],['app-diary.js',51,'js'],
@@ -1586,7 +1586,7 @@ try{
       }
       return tryAt(0);
     }
-    /* v7.149: warm the rest of the rotation into cache
+    /* v7.150: warm the rest of the rotation into cache
        behind the title screen, one at a time, so the next
        launches start instantly even after a cache eviction.
        Paused while Loading/settings are up (never compete
@@ -2280,7 +2280,7 @@ try{
     else setTimeout(prefetch,50);
     /* v6.28: prepare the home track immediately behind the
        title screen so START can play it in the same tap. */
-    prepareLoadingAudio(); /* v7.149: loading track first */
+    prepareLoadingAudio(); /* v7.150: loading track first */
     prepareBootMusic();
     showHome(); render();
     /* v7.148 (Shoma 2026-12-17 22:12): start screen back.
