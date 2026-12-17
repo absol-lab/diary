@@ -418,7 +418,7 @@ const __damplowLazyState={};
 function __damplowShellUrl(file){
   if(file==='app-charm.js') return file+'?v=5528';
   const m=document.querySelector('meta[name="app-version"]');
-  return file+'?v='+(m?m.content.replace('.',''):'7126');
+  return file+'?v='+(m?m.content.replace('.',''):'7127');
 }
 window.__damplowShellUrl=__damplowShellUrl;
 function __damplowLoadScript(src){

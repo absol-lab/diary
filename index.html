@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.126">
+<meta name="app-version" content="7.127">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -480,7 +480,7 @@ try{
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=7126"></script>
+  <script src="app-bgm-tracks.js?v=7127"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -640,7 +640,7 @@ try{
        loader, and the lazy copies went stale (799 / 7108
        while the app was 7.125). Order, weights and kinds
        below are unchanged; only the URL spelling is built. */
-    var SHELL_Q='7126';
+    var SHELL_Q='7127';
     var STAGES=[
       ['app.css',195,'css'],['ui.css',192,'css'],
       ['app-core.js',33,'js'],['app-diary.js',51,'js'],
@@ -1435,9 +1435,14 @@ try{
     var bootLoadingAudio=null;
     /* v7.109 (Shoma 2026-12-17 18:17): Bad Boys joins the
        Loading music. v7.110 (18:18): Can't Touch This joins
-       too. One of the three tracks is chosen at random on
-       each launch; all audio files live only in the private
-       Drive relay, never in the public repo.
+       too. All audio files live only in the private Drive
+       relay, never in the public repo.
+       v7.127 (19:41): not random any more -- random could
+       repeat the same track launch after launch. The three
+       tracks rotate in the fixed listed order, one step per
+       launch, with the next index persisted on the device,
+       so every open changes the track. Fallbacks on a failed
+       fetch follow the same rotation order.
        v7.112 (18:28): the distorted Hammer clip plays through
        once, then loops only its second half. Corrected at
        19:16: after the first full play it loops from the
@@ -1460,9 +1465,18 @@ try{
        title:"Can't Touch This",loopStartSeconds:1.82}
     ];
     var BOOT_LOADING_AUDIO_CACHE='damplow-loading-audio-v1';
+    var BOOT_LOADING_AUDIO_NEXT_KEY='damplow.loadingAudioNext.v1';
     function bootLoadingAudioPick(){
-      return BOOT_LOADING_AUDIO_TRACKS[
-        Math.floor(Math.random()*BOOT_LOADING_AUDIO_TRACKS.length)];
+      var n=BOOT_LOADING_AUDIO_TRACKS.length,idx=0;
+      try{
+        idx=parseInt(localStorage.getItem(
+          BOOT_LOADING_AUDIO_NEXT_KEY),10);
+        if(!isFinite(idx)) idx=0;
+        idx=((idx%n)+n)%n;
+        localStorage.setItem(BOOT_LOADING_AUDIO_NEXT_KEY,
+          String((idx+1)%n));
+      }catch(e){ idx=0; }
+      return BOOT_LOADING_AUDIO_TRACKS[idx];
     }
     function bootLoadingAudioLoopStart(la){
       var start=la&&la.track&&la.track.loopStartSeconds;
@@ -1562,10 +1576,11 @@ try{
       });
     }
     function bootLoadingAudioChoice(track){
-      var order=[track];
+      var start=BOOT_LOADING_AUDIO_TRACKS.indexOf(track);
+      if(start<0) start=0;
+      var order=[];
       for(var i=0;i<BOOT_LOADING_AUDIO_TRACKS.length;i++)
-        if(BOOT_LOADING_AUDIO_TRACKS[i]!==track)
-          order.push(BOOT_LOADING_AUDIO_TRACKS[i]);
+        order.push(BOOT_LOADING_AUDIO_TRACKS[(start+i)%BOOT_LOADING_AUDIO_TRACKS.length]);
       function tryAt(n){
         return bootLoadingAudioBlob(0,order[n]).then(function(blob){
           return {blob:blob,track:order[n]};
