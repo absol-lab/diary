@@ -54,8 +54,32 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      runs through one queue, one model at a time, and each
      base64 global is deleted as soon as it is decoded. */
   var payloadQueue = Promise.resolve();
+  /* Loading gate (Shoma 2026-12-17 09:23): entry used to wait
+     for only 3 rendered frames, then this queue kept fetching,
+     evaluating, decoding and importing furniture/people behind
+     the entered Damphouse -- the half-built frozen house in his
+     screenshot. Count the queue so boot Loading can wait for
+     the initial payloads to actually finish, with render paused
+     meanwhile, instead of handing him a world still loading. */
+  var payloadLoad = { queued: 0, active: 0, done: 0, errors: 0 };
+  /* Simultaneous-light cap, set from the engine caps below.
+     Nine lights overflowed the vertex uniform-buffer limit
+     (scene + mesh + material + bones + one buffer per light
+     + shadow buffers): Babylon retried the failed shader
+     compile every frame, which froze Damphouse and dropped
+     the people/furniture meshes (Shoma 2026-12-17 09:22). */
+  var hvLightCap = 4;
   function queuePayload(job) {
-    var run = payloadQueue.then(job, job);
+    payloadLoad.queued++;
+    var run = payloadQueue.then(function () {
+      payloadLoad.queued--; payloadLoad.active++;
+      return Promise.resolve().then(job).then(function (v) {
+        payloadLoad.active--; payloadLoad.done++; return v;
+      }, function (e) {
+        payloadLoad.active--; payloadLoad.done++;
+        payloadLoad.errors++; throw e;
+      });
+    });
     payloadQueue = run.catch(function () {});
     return run;
   }
@@ -100,7 +124,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function litPersonMesh(m, nearest) {
     if (!m || !m.material) return;
     var mat = m.material;
-    mat.maxSimultaneousLights = 9;
+    mat.maxSimultaneousLights = hvLightCap;
     if (mat.emissiveColor) mat.emissiveColor.set(0, 0, 0);
     if ("emissiveTexture" in mat) mat.emissiveTexture = null;
     if ("emissiveIntensity" in mat) mat.emissiveIntensity = 0;
@@ -169,13 +193,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var envChip = document.getElementById("hvEnvLine");
   if (envChip) envChip.textContent = "--:--:--　取手 気温・湿度を取得中";
 
-  var engine = new Engine(canvas, true, { antialias: false, stencil: false }); // v5.75: low-res world, MSAA was pure cost
-  /* v5.86: start at CSS resolution, not devicePixelRatio.
-     applyRes() below sets the saved render width (default
-     280px) before the first frame matters; the old DPR
-     start allocated a 2x backing store + shadow/reflection
-     targets at full size during load, then shrank. */
-  engine.setHardwareScalingLevel(1);
+  /* Freeze guard (Shoma 2026-12-17 09:22, Damphouse v7.41):
+     adaptToDeviceRatio stays off, as in Dampcity 3D. The
+     saved internal width is applied before the scene and
+     its shadow/reflection targets are built, so an iPhone
+     never starts Damphouse at CSS/DPR size and then tries
+     to shrink under memory pressure. */
+  var engine = new Engine(canvas, false, { antialias: false, stencil: false }); // v5.75: low-res world, MSAA was pure cost
+  var hvInitialResW = 280;
+  try { hvInitialResW = +localStorage.getItem("hvRes") || 280; } catch (e) {}
+  hvInitialResW = Math.min(800, Math.max(120, hvInitialResW));
+  var hvInitialWrapW = wrap.getBoundingClientRect().width || 360;
+  engine.setHardwareScalingLevel(Math.max(0.4, hvInitialWrapW / hvInitialResW));
+  var hvUboLimit = engine.getCaps().maxUniformBuffersPerShaderStage;
+  if (hvUboLimit) hvLightCap = Math.max(4, Math.min(4, hvUboLimit - 10));
   var scene = new Scene(engine);
   scene.clearColor = new Color4(0.09, 0.075, 0.06, 1);
   // v4.94 (Shoma approved trial): ACES tone mapping. Exposure up a
@@ -1123,7 +1154,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var m = new StandardMaterial(name, scene);
     m.diffuseColor = new Color3(r, g, b);
     m.specularColor = new Color3(0.03, 0.03, 0.03);
-    m.maxSimultaneousLights = 9;
+    m.maxSimultaneousLights = hvLightCap;
     return m;
   }
   var MAT = {
@@ -4966,7 +4997,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       res.meshes.forEach(function (m) {
         if (!m.parent) m.parent = template;
         m.isPickable = false; m.receiveShadows = true;
-        if (m.material) m.material.maxSimultaneousLights = 9;
+        if (m.material) m.material.maxSimultaneousLights = hvLightCap;
         // bulb glass + shade interior glow with the light
         if (m.material && /Glass|Plafon_vnytri/.test(m.material.name) &&
             pendantMats.indexOf(m.material) < 0)
@@ -5058,7 +5089,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         });
         prims.forEach(function (prim, pi) {
           if (prim.material) {
-            prim.material.maxSimultaneousLights = 9;
+            prim.material.maxSimultaneousLights = hvLightCap;
             prim.material.backFaceCulling = false;
           }
           var usedOriginal = false;
@@ -5707,8 +5738,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       for (var j = zr[0]; j <= zr[1]; j++)
         for (var i = xr[0]; i <= xr[1]; i++) {
           var d = segDist(cellX(i), cellZ(j), s).d;
-          if (d < 0.24) blocked[j * nx + i] = 1;
-          else if (d < 0.58) cost[j * nx + i] += (0.58 - d) * 1.1;
+          if (d < 0.37) blocked[j * nx + i] = 1;
+          else if (d < 0.72) cost[j * nx + i] += (0.72 - d) * 1.6;
         }
     });
     allColliders().forEach(function (c) {
@@ -5723,8 +5754,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       for (var j = zr[0]; j <= zr[1]; j++)
         for (var i = xr[0]; i <= xr[1]; i++) {
           var px = cellX(i), pz = cellZ(j);
-          if (pointInCollider(px, pz, c, 0.20)) blocked[j * nx + i] = 1;
-          else if (pointInCollider(px, pz, c, 0.50))
+          if (pointInCollider(px, pz, c, 0.35)) blocked[j * nx + i] = 1;
+          else if (pointInCollider(px, pz, c, 0.62))
             cost[j * nx + i] += 0.35;
         }
     });
@@ -5734,10 +5765,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       for (var j = zr[0]; j <= zr[1]; j++)
         for (var i = xr[0]; i <= xr[1]; i++) {
           var d = Math.hypot(cellX(i) - o.x, cellZ(j) - o.z);
-          if (d < o.r + 0.05) blocked[j * nx + i] = 1;
-          else if (d < o.r + 0.55) cost[j * nx + i] += (o.r + 0.55 - d) * 0.7;
+          if (d < o.r + 0.32) blocked[j * nx + i] = 1;
+          else if (d < o.r + 0.75) cost[j * nx + i] += (o.r + 0.75 - d) * 0.9;
         }
     });
+    // Outdoor apron is walkable but not a shortcut: without a
+    // cost, routes between rooms detoured around the buildings
+    // and people spent minutes wandering outside.
+    for (var oj = 0; oj < nz; oj++)
+      for (var oi = 0; oi < nx; oi++) {
+        if (blocked[oj * nx + oi]) continue;
+        if (!roomAt(cellX(oi), cellZ(oj))) cost[oj * nx + oi] += 0.55;
+      }
     navGridCache = { key: key, nx: nx, nz: nz, blocked: blocked, cost: cost };
     return navGridCache;
   }
@@ -5851,7 +5890,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var cj = Math.floor((pz - NAV.z1) / cell);
         if (ci < 0 || cj < 0 || ci >= nx || cj >= nz) return false;
         var idx = cj * nx + ci;
-        if (g.blocked[idx] || g.cost[idx] > 0.85) return false;
+        if (g.blocked[idx] || g.cost[idx] > 0.30) return false;
       }
       return true;
     }
@@ -5901,6 +5940,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
     return out;
   }
+  var worldNow = performance.now(); // world clock: real time in
+  // the app, simulation time under debug stepping
   function setPath(p, goal, raw) {
     // raw goals are activity anchors (bed side, sink, WC front,
     // chair front) that sit close to furniture by design
@@ -5909,7 +5950,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     p.finalGoal = goal;
     var goalChanged = !prevFinal || Math.hypot(prevFinal.x - goal.x,
       prevFinal.z - goal.z) > 0.5;
-    if (goalChanged) p._stuckCount = 0;
+    // Stuck memory is about the BODY, not the goal: hunt repaths
+    // and reroutes must not forgive a walker who is grinding on a
+    // wall (that reset is how wall-walking survived every fix).
+    // Only real travel away from the stuck spot clears it.
+    if (p._stuckX != null &&
+        Math.hypot(p.x - p._stuckX, p.z - p._stuckZ) > 1.2)
+      p._stuckCount = 0;
     var pts = gridPath(p, goal);
     if (!pts || !pts.length) pts = [{ x: goal.x, z: goal.z }];
     pts = insertDoorPortals(p, pts);
@@ -5920,7 +5967,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     p.goal = p.path.shift() || goal;
     var want = Math.atan2(p.goal.z - p.z, p.goal.x - p.x);
     p.mode = Math.abs(angDiff(want, p.dir)) > 0.85 ? "turn" : "walk";
-    if (goalChanged || !p.stuckAt) {
+    p._wpAt = worldNow;
+    p._wpKey = p.goal.x.toFixed(2) + "," + p.goal.z.toFixed(2);
+    if (!p.stuckAt) {
       p.stuckAt = performance.now(); p.stuckX = p.x; p.stuckZ = p.z;
     }
   }
@@ -5948,6 +5997,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function movePerson(p, dt) {
     if (p.mode !== "walk" || !(p.speedCur > 0.001)) return;
+    // Blocked-body speed cap: when collision ate the step, the
+    // intended speed (and with it the walk clip) must come down
+    // to what the body actually did, or legs keep walking into
+    // the wall while the root stands still.
+    if (p._speedCap != null && p.speedCur > p._speedCap)
+      p.speedCur = Math.max(p._speedCap, p.speedCur - dt * 2.2);
     var dist = p.speedCur * dt;
     var steps = Math.max(1, Math.min(8, Math.ceil(dist / 0.035)));
     var sdt = dt / steps, sx = p.x, sz = p.z;
@@ -5975,7 +6030,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       collideWalls(p);
     }
     var along = (p.x - sx) * Math.cos(p.dir) + (p.z - sz) * Math.sin(p.dir);
-    if (dist > 0.01 && along < dist * 0.35) p.speedCur *= 0.55;
+    var actual = dt > 0 ? Math.hypot(p.x - sx, p.z - sz) / dt : 0;
+    p._actualSpeed = (p._actualSpeed || 0) * 0.7 + actual * 0.3;
+    if (dist > 0.01 && along < dist * 0.25) {
+      p._speedCap = Math.max(0.35, actual);
+      p._capUntil = worldNow + 500;
+    } else if (p._capUntil && worldNow > p._capUntil) {
+      p._speedCap = null; p._capUntil = 0;
+    }
     var gy = groundYAt(p.x, p.z);
     p._groundY = (p._groundY || 0) +
       (gy - (p._groundY || 0)) * Math.min(1, dt * 6);
@@ -5992,85 +6054,153 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     [13.2, 11.4, 15.8, 16.8], // between the buildings, south of bridge
     [13.2, 1.0, 15.8, 9.5]    // between the buildings, north of bridge
   ];
+  /* Destinations are places with a reason to be there (sofa,
+     easel, fire, kitchen...), not random coordinates: random
+     points in random rooms and 42% "anywhere outdoors" is what
+     read as meaningless wandering. Anchors carry a small jitter
+     so arrivals do not stack on one exact spot, the last two
+     anchors are remembered and not repeated, and outdoor trips
+     go to named outdoor places near the buildings. */
+  var DEST_ANCHORS = [
+    { key: "sofa", room: "living", x: 6.9, z: 9.6, w: 5 },
+    { key: "livingWin", room: "living", x: 10.8, z: 9.2, w: 3 },
+    { key: "dining", room: "living", x: 11.2, z: 7.6, w: 2.5 },
+    { key: "kitchen", room: "kitchen", x: 10.6, z: 13.0, w: 3 },
+    { key: "entrance", room: "entrance", x: 7.0, z: 13.2, w: 2 },
+    { key: "study", room: "study", x: 3.6, z: 10.2, w: 2 },
+    { key: "roomA", room: "roomA", x: 3.8, z: 3.8, w: 1.2 },
+    { key: "roomB", room: "roomB", x: 7.5, z: 3.8, w: 1.2 },
+    { key: "roomC", room: "roomC", x: 11.2, z: 3.8, w: 1.2 },
+    { key: "bath", room: "bath", x: 4.2, z: 13.2, w: 0.8 },
+    { key: "corridor", room: "corridor", x: 7.5, z: 5.9, w: 1.2 },
+    { key: "atelierEasel", room: "atelier", x: 19.0, z: 7.0, w: 5 },
+    { key: "atelierWin", room: "atelier", x: 20.6, z: 11.0, w: 3 },
+    { key: "atelierDoor", room: "atelier", x: 17.4, z: 10.5, w: 2 },
+    { key: "campFire", room: "camp", x: 28, z: 12.2, w: 4 },
+    { key: "campGate", room: "camp", x: 23.4, z: 9.0, w: 2 },
+    { key: "campNorth", room: "camp", x: 30.5, z: 4.2, w: 1.6 },
+    { key: "southApron", room: "outside", x: 7.0, z: 18.6, w: 1.6 },
+    { key: "atelierSouth", room: "outside", x: 19.0, z: 18.2, w: 1.6 },
+    { key: "betweenNorth", room: "outside", x: 14.5, z: 5.0, w: 1.2 },
+    { key: "westApron", room: "outside", x: -1.5, z: 9.0, w: 1.0 }
+  ];
   function pickDest(p) {
     var cur = roomAt(p.x, p.z);
-    var keys = Object.keys(ROOM_RECTS);
     function odorFactor(k) {
       if (typeof lifeState === "undefined" || !lifeState) return 1;
       var od = lifeState.rooms[k] ? lifeState.rooms[k].odor : 0;
       return od > 60 ? 0.22 : od > 40 ? 0.55 : 1;
     }
-    for (var tries = 0; tries < 90; tries++) {
-      var roll = Math.random();
-      var x, z, room = null;
-      if (roll < 0.42) {
-        // outside: anywhere on the apron, no fence, no lot line
-        var zone = OUTSIDE_ZONES[
-          Math.floor(Math.random() * OUTSIDE_ZONES.length)];
-        x = zone[0] + Math.random() * (zone[2] - zone[0]);
-        z = zone[1] + Math.random() * (zone[3] - zone[1]);
-        room = "outside";
-        if (Math.hypot(x - p.x, z - p.z) < 3) continue;
-      } else {
-        var total = 0;
-        keys.forEach(function (k) {
-          total += ROOM_WEIGHT[k] * (k === cur ? 0.35 : 1) * odorFactor(k);
-        });
-        var r2 = Math.random() * total; room = "living";
-        for (var i = 0; i < keys.length; i++) {
-          r2 -= ROOM_WEIGHT[keys[i]] * (keys[i] === cur ? 0.35 : 1) *
-            odorFactor(keys[i]);
-          if (r2 <= 0) { room = keys[i]; break; }
-        }
-        var r = ROOM_RECTS[room];
-        var inset = Math.min(0.6, (r[2] - r[0]) / 3, (r[3] - r[1]) / 3);
-        x = r[0] + inset + Math.random() * Math.max(0.1, r[2] - r[0] - inset * 2);
-        z = r[1] + inset + Math.random() * Math.max(0.1, r[3] - r[1] - inset * 2);
-        if (Math.hypot(x - p.x, z - p.z) < 2.2) continue;
+    var recent = p._destMemory || [];
+    for (var tries = 0; tries < 60; tries++) {
+      var total = 0, weights = DEST_ANCHORS.map(function (a) {
+        var w = a.w * (a.room === cur ? 0.3 : 1) * odorFactor(a.room);
+        if (recent.indexOf(a.key) >= 0) w *= 0.12; // no repeats/backtrack
+        var d = Math.hypot(a.x - p.x, a.z - p.z);
+        if (d < 2.6) w = 0;               // already there
+        if (d > 24) w *= 0.25;            // prefer reachable places
+        total += w;
+        return w;
+      });
+      if (total <= 0) break;
+      var r = Math.random() * total, pick = null;
+      for (var i = 0; i < DEST_ANCHORS.length; i++) {
+        r -= weights[i];
+        if (r <= 0) { pick = DEST_ANCHORS[i]; break; }
       }
+      if (!pick) continue;
+      var x = pick.x + (Math.random() - 0.5) * 1.1;
+      var z = pick.z + (Math.random() - 0.5) * 1.1;
       if (!clearPoint(x, z, false)) continue;
-      return { x: x, z: z, room: room };
+      p._destMemory = [pick.key].concat(recent).slice(0, 2);
+      return { x: x, z: z, room: pick.room, label: pick.key };
     }
-    return roomCenter("living");
+    return { x: 9.1, z: 9.0, room: "living", label: "livingCentre" };
   }
-  // Walking without getting anywhere (wedged on furniture, a door
-  // leaf, each other) re-routes on the grid; repeated wedging
-  // steps the person to the nearest provably clear point first.
-  // Nobody grinds into an obstacle forever.
+  /* Progress watchdog (root fix for wall-walking). A walker in
+     "walk" mode must actually get somewhere: every 2.0s window
+     the body must displace at least 0.22m. Cruise is ~0.8m/s, so
+     a healthy window moves well over a metre; even a slow door
+     queue passes, while wall-grinding (~0m) fails. Slow wall-sliding, orbiting a
+     waypoint and grinding on furniture all fail this test, where
+     the old 0.14m/2.2s test let them pass forever. Recovery
+     escalates: sidestep to a clear point and re-route, then
+     abandon the destination for a meaningful new one (activities
+     and hunts keep theirs), then step to provably clear ground.
+     A waypoint that takes far longer than its distance warrants
+     is skipped or re-routed instead of orbited. */
   function checkStuck(now) {
     allWalkers().forEach(function (p) {
       if (p.mode !== "walk" || !p.goal) return;
       if (p._doorHold) {
-        p.stuckAt = now; p.stuckX = p.x; p.stuckZ = p.z; return;
+        // waiting at a door is legitimate, but not forever: a
+        // crosser wedged in the opening must not hold the queue
+        // (and himself) for the rest of the session
+        if (!p._doorHoldSince) p._doorHoldSince = now;
+        p.stuckAt = now; p.stuckX = p.x; p.stuckZ = p.z;
+        if (now - p._doorHoldSince > 6000 && p.finalGoal &&
+            now - (p._doorRerouteAt || 0) > 9000) {
+          p._doorRerouteAt = now;
+          p._doorHoldSince = now;
+          setPath(p, p.finalGoal, !!p._act);
+        }
+        return;
       }
+      p._doorHoldSince = 0;
       if (!p.stuckAt) { p.stuckAt = now; p.stuckX = p.x; p.stuckZ = p.z; return; }
-      if (now - p.stuckAt <= 2200) return;
+      // waypoint timeout: distance / slow-walk speed + slack
+      if (p._wpAt && p.goal) {
+        var wpKey = p.goal.x.toFixed(2) + "," + p.goal.z.toFixed(2);
+        if (wpKey !== p._wpKey) { p._wpKey = wpKey; p._wpAt = now; }
+        var wpDist = Math.hypot(p.goal.x - p.x, p.goal.z - p.z);
+        if (now - p._wpAt > 5000 + wpDist * 2600 &&
+            p.goal.portal !== 'centre') {
+          p._wpAt = now;
+          if (!advanceWaypoint(p) && p.finalGoal)
+            setPath(p, p.finalGoal, !!p._act);
+          p.stuckAt = now; p.stuckX = p.x; p.stuckZ = p.z;
+          return;
+        }
+      }
+      if (now - p.stuckAt <= 2000) return;
       var moved = Math.hypot(p.x - p.stuckX, p.z - p.stuckZ);
       var distFinal = p.finalGoal
         ? Math.hypot(p.finalGoal.x - p.x, p.finalGoal.z - p.z) : 0;
       p.stuckAt = now; p.stuckX = p.x; p.stuckZ = p.z;
-      if (moved >= 0.14) return;
+      if (moved >= 0.22) return; // real progress
       if (distFinal <= 0.7) {
         // close enough: the anchor's own furniture holds the last
         // few centimetres; count it as arrived instead of grinding
         p.mode = "idle"; p.goal = null; p.path = [];
-        p.modeUntil = now + 2500 + Math.random() * 3000;
+        p.modeUntil = now + 4000 + Math.random() * 5000;
+        p._stuckCount = 0;
         return;
       }
       p._stuckCount = (p._stuckCount || 0) + 1;
+      p._stuckX = p.x; p._stuckZ = p.z;
       var fg = p.finalGoal;
-      if (p._stuckCount >= 3) {
+      var keepDest = !!p._act || !!p._hunt || !!p._campPending;
+      if (p._stuckCount >= 4) {
         var spot = nearestClearPoint(p.x, p.z, 2.6);
         if (spot) { p.x = spot.x; p.z = spot.z; }
         p._stuckCount = 0;
-        if (fg) setPath(p, fg, !!p._act);
+        if (keepDest && fg) setPath(p, fg, !!p._act);
+        else setPath(p, pickDest(p));
         return;
       }
+      if (p._stuckCount === 3 && !keepDest) {
+        // this destination is not reachable from here right now;
+        // choose another meaningful place instead of retrying
+        setPath(p, pickDest(p));
+        return;
+      }
+      // sidestep: clear point beside the body, biased toward the
+      // goal side, then re-route from there
       var side = (p._stuckCount % 2 === 0) ? 1 : -1;
-      var back = { x: p.x - Math.cos(p.dir) * 0.45 -
-                     Math.sin(p.dir) * 0.85 * side,
-                   z: p.z - Math.sin(p.dir) * 0.45 +
-                     Math.cos(p.dir) * 0.85 * side };
+      var back = { x: p.x - Math.cos(p.dir) * 0.35 -
+                     Math.sin(p.dir) * 0.9 * side,
+                   z: p.z - Math.sin(p.dir) * 0.35 +
+                     Math.cos(p.dir) * 0.9 * side };
       if (!clearPoint(back.x, back.z, false))
         back = nearestClearPoint(p.x, p.z, 1.8) || back;
       if (fg) {
@@ -6078,6 +6208,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         if (Math.hypot(back.x - p.x, back.z - p.z) > 0.3) {
           p.path.unshift(p.goal);
           p.goal = back;
+          p._wpAt = now;
+          p._wpKey = back.x.toFixed(2) + "," + back.z.toFixed(2);
         }
       }
     });
@@ -6135,14 +6267,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     var list = NAV_OBS.slice();
     allWalkers().forEach(function (q) {
-      if (q && q !== self) list.push({ x: q.x, z: q.z, r: BODY_R * 2 });
+      if (q && q !== self)
+        list.push({ x: q.x, z: q.z, r: BODY_R * 2, person: true });
     });
     if (typeof editItems !== "undefined" && editItems) {
       for (var i = 0; i < editItems.length; i++) {
         var it = editItems[i];
         if (it.floor !== "1F") continue;
         var s = EDIT_SIZE[it.type] || [0.8, 0.8];
-        list.push({ x: it.x, z: it.z, r: Math.max(s[0], s[1]) / 2 + BODY_R });
+        list.push({ x: it.x, z: it.z, r: Math.max(s[0], s[1]) / 2 + BODY_R, edit: true });
       }
     }
     return list;
@@ -6155,44 +6288,28 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     p._avoidSlow = 1;
     var atDoor = !!nearAnyDoor(p.x, p.z, 1.15);
     if (atDoor) return; // portal line owns the doorway (see setPath)
+    /* Static furniture and walls are already in the grid path
+       with body clearance; tangent-steering around them here
+       fought the planned route and produced the oscillation /
+       wall-grinding Shoma saw. Steering now only handles what
+       the grid cannot know: other people (and edit-mode items),
+       and even then mostly by slowing and yielding, not by
+       bending the heading hard. */
     var obs = obstacles(p);
     for (var i = 0; i < obs.length; i++) {
-      // people obstacles (r = BODY_R*2) do not steer a walker
-      // who is threading a doorway; door traffic rules and the
-      // squeezed separation handle the meeting instead
-      if (atDoor && obs[i].r > 0.69 && obs[i].r < 0.71) continue;
+      if (!obs[i].person && !obs[i].edit) continue;
       var ox = p.x - obs[i].x, oz = p.z - obs[i].z;
-      var od = Math.hypot(ox, oz), orr = obs[i].r + 0.55;
+      var od = Math.hypot(ox, oz), orr = obs[i].r + 0.45;
       if (od > 0.01 && od < orr &&
           Math.cos(Math.atan2(-oz, -ox) - p.dir) > 0.05) {
         var away = Math.atan2(oz, ox);
         var t1 = away + Math.PI / 2, t2 = away - Math.PI / 2;
         var tangent = Math.abs(angDiff(t1, want)) <
           Math.abs(angDiff(t2, want)) ? t1 : t2;
-        p.dir += angDiff(tangent, p.dir) * Math.min(1, dt * 3.0) *
-          (1 - od / orr + 0.35);
-        if (od < obs[i].r + 0.22)
-          p._avoidSlow = Math.min(p._avoidSlow, 0.55);
-      }
-    }
-    for (var wi = 0; wi < WALL_SEGS.length && !atDoor; wi++) {
-      var seg = WALL_SEGS[wi];
-      if (p.x < Math.min(seg[0], seg[2]) - 0.9 ||
-          p.x > Math.max(seg[0], seg[2]) + 0.9 ||
-          p.z < Math.min(seg[1], seg[3]) - 0.9 ||
-          p.z > Math.max(seg[1], seg[3]) + 0.9) continue;
-      var hit = segDist(p.x, p.z, seg);
-      if (hit.d > 0.02 && hit.d < 0.72) {
-        var toWall = Math.atan2(hit.cz - p.z, hit.cx - p.x);
-        if (Math.cos(toWall - p.dir) > 0.25) {
-          var awayW = Math.atan2(p.z - hit.cz, p.x - hit.cx);
-          var tw1 = awayW + Math.PI / 2, tw2 = awayW - Math.PI / 2;
-          var tanW = Math.abs(angDiff(tw1, want)) <
-            Math.abs(angDiff(tw2, want)) ? tw1 : tw2;
-          p.dir += angDiff(tanW, p.dir) * Math.min(1, dt * 2.6) *
-            (1 - hit.d / 0.72 + 0.3);
-          if (hit.d < 0.45) p._avoidSlow = Math.min(p._avoidSlow, 0.6);
-        }
+        p.dir += angDiff(tangent, p.dir) * Math.min(1, dt * 2.2) *
+          (1 - od / orr + 0.25);
+        if (od < obs[i].r + 0.25)
+          p._avoidSlow = Math.min(p._avoidSlow, 0.65);
       }
     }
   }
@@ -6402,7 +6519,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) * (p._doorHold ? 0 : 1); // v5.13 door hold
-      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.22) : 0.45)) {
+      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.30) : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
           p.modeUntil = now + 2500 + Math.pow(Math.random(), 1.4) * 9000;
@@ -6454,8 +6571,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var c2Walk = null, c2Fight = {}, c2IdleClip = null; // v4.92 transplanted clips
   function person3PlanToWorld() {
     person3Root.position.set(OX - person3.x,
-      (person3._rootY || 0) + (person3._groundY || 0) +
-      (person3._dragY || 0), person3.z - OZ);
+      (person3._rootY || 0) + (person3._groundY || 0), person3.z - OZ);
     person3Root.rotation.y = Math.atan2(-Math.cos(person3.dir), Math.sin(person3.dir));
   }
   function loadConstantine2() {
@@ -6551,10 +6667,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) * (p._doorHold ? 0 : 1); // v5.13 door hold
-      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.22) : 0.45)) {
+      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.30) : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
-          p.modeUntil = now + 3000 + Math.random() * 6000; // v5.77 keep moving
+          p.modeUntil = now + 7000 + Math.random() * 9000; // dwell at the destination
         }
       }
     }
@@ -6613,8 +6729,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var hReady = false, hError = null;
   function person4PlanToWorld() {
     person4Root.position.set(OX - person4.x,
-      (person4._rootY || 0) + (person4._groundY || 0) +
-      (person4._dragY || 0), person4.z - OZ);
+      (person4._rootY || 0) + (person4._groundY || 0), person4.z - OZ);
     person4Root.rotation.y = Math.atan2(-Math.cos(person4.dir), Math.sin(person4.dir));
   }
   function loadHuman4() {
@@ -6687,10 +6802,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) * (p._doorHold ? 0 : 1); // v5.13 door hold
-      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.22) : 0.45)) {
+      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.30) : 0.45)) {
         if (!advanceWaypoint(p)) {
         p.goal = null; p.mode = "idle"; p.speedGoal = 0;
-        p.modeUntil = now + 2500 + Math.pow(Math.random(), 1.3) * 5500; // v5.77
+        p.modeUntil = now + 7000 + Math.pow(Math.random(), 1.3) * 9000; // v5.77
         // sometimes dig while standing (shovel transplanted from c2)
         p.digUntil = Math.random() < 0.45 ? now + 6000 + Math.random() * 9000 : 0;
         if (p.digUntil > p.modeUntil) p.modeUntil = p.digUntil + 800;
@@ -6774,8 +6889,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var p5Clips = {}; var P5_WALK_NATURAL = 0.85; // m/s, measured from clip foot travel
   function person5PlanToWorld() {
     person5Root.position.set(OX - person5.x,
-      (person5._rootY || 0) + (person5._groundY || 0) +
-      (person5._dragY || 0), person5.z - OZ);
+      (person5._rootY || 0) + (person5._groundY || 0), person5.z - OZ);
     person5Root.rotation.y = Math.atan2(-Math.cos(person5.dir), Math.sin(person5.dir));
   }
   // Held book (v5.00, rebuilt v5.05). Shoma's video showed the
@@ -6982,7 +7096,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       clone.dropUntil = 0;
       var walking = clone.mode === "walk" || clone.mode === "turn";
       if (!walking && now >= clone._until) {
-        if (Math.random() < 0.86) { // v5.77 mostly walk
+        if (Math.random() < 0.55) { // purposeful trips, longer rests
           setPath(clone, pickDest(clone));
           walking = true;
         } else {
@@ -7029,7 +7143,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             : clone.cruise;
           clone.speedGoal *= (clone._avoidSlow == null
             ? 1 : clone._avoidSlow) * (clone._doorHold ? 0 : 1);
-          if (distGoal < (clone.path.length ? (clone.goal.portal === 'centre' ? 0.09 : 0.22) : 0.45)) {
+          if (distGoal < (clone.path.length ? (clone.goal.portal === 'centre' ? 0.09 : 0.30) : 0.45)) {
             if (!advanceWaypoint(clone)) {
               clone.goal = null; clone.mode = "idle";
               clone.speedGoal = 0;
@@ -7106,7 +7220,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         Math.min(1, dt * 6);
       if (clone.root) {
         clone.root.position.set(OX - clone.x,
-          (clone._groundY || 0) + (clone._dragY || 0), clone.z - OZ);
+          clone._groundY || 0, clone.z - OZ);
         clone.root.rotation.x = 0;
         if (walking) {
           clone._rotY = Math.atan2(-Math.cos(clone.dir),
@@ -7532,10 +7646,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ? Math.max(p.path.length ? 0.38 : 0, p.cruise * distGoal / stopDist)
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) * (p._doorHold ? 0 : 1); // v5.13 door hold
-      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.22) : 0.45)) {
+      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.30) : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
-          p.modeUntil = now + 2500 + Math.pow(Math.random(), 1.3) * 5500; // v5.77
+          p.modeUntil = now + 7000 + Math.pow(Math.random(), 1.3) * 9000; // v5.77
           p.digUntil = Math.random() < 0.45 ? now + 6000 + Math.random() * 9000 : 0;
           if (p.digUntil > p.modeUntil) p.modeUntil = p.digUntil + 800;
         }
@@ -7615,8 +7729,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function person6PlanToWorld() {
     person6Root.position.set(OX - person6.x,
       (person6._rootY || 0) + (person6._groundY || 0) +
-      (person6._air ? person6._air.y : 0) +
-      (person6._dragY || 0), person6.z - OZ);
+      (person6._air ? person6._air.y : 0), person6.z - OZ);
     person6Root.rotation.y =
       Math.atan2(-Math.cos(person6.dir), Math.sin(person6.dir));
     if (dNode) dNode.rotation.x = person6._pitch || 0;
@@ -7912,7 +8025,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) *
         (p._doorHold ? 0 : 1);
-      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.22) : 0.45)) {
+      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.30) : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
           p.modeUntil = now + 2500 + Math.pow(Math.random(), 1.3) * 5500;
@@ -8220,8 +8333,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     person7Root.position.set(OX - person7.x,
       (person7._rootY || 0) + (person7._groundY || 0) +
       (person7._floatY || 0) +
-      (person7._air ? person7._air.y : 0) +
-      (person7._dragY || 0), person7.z - OZ);
+      (person7._air ? person7._air.y : 0), person7.z - OZ);
     person7Root.rotation.y =
       Math.atan2(-Math.cos(person7.dir), Math.sin(person7.dir));
     if (ppNode) ppNode.rotation.x = person7._pitch || 0;
@@ -8327,10 +8439,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) *
         (p._doorHold ? 0 : 1);
-      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.22) : 0.45)) {
+      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.30) : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
-          p.modeUntil = now + 2500 + Math.pow(Math.random(), 1.3) * 5500;
+          p.modeUntil = now + 7000 + Math.pow(Math.random(), 1.3) * 9000;
         }
       }
     }
@@ -8418,8 +8530,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function person8PlanToWorld() {
     person8Root.position.set(OX - person8.x,
       (person8._rootY || 0) + (person8._groundY || 0) +
-      (person8._air ? person8._air.y : 0) +
-      (person8._dragY || 0), person8.z - OZ);
+      (person8._air ? person8._air.y : 0), person8.z - OZ);
     person8Root.rotation.y =
       Math.atan2(-Math.cos(person8.dir), Math.sin(person8.dir));
     if (daNode) daNode.rotation.x = person8._pitch || 0;
@@ -8589,7 +8700,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         : p.cruise;
       p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) *
         (p._doorHold ? 0 : 1);
-      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.22) : 0.45)) {
+      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.30) : 0.45)) {
         if (!advanceWaypoint(p)) {
           p.goal = null; p.mode = "idle"; p.speedGoal = 0;
           p.modeUntil = now + (hunting ? 400
@@ -8746,464 +8857,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       },
       trip: function (goal) { startTrip8(goal); } }
   ];
-
-  /* Person drag & drop (Shoma 2026-12-16 21:42, height/free
-     22:02-22:03): press a person in the 3D world and drag --
-     he is lifted and his whole 3D position follows the finger
-     on a camera-parallel plane through the grab point. The
-     fingertip ends up at his head and he hangs from it
-     (Shoma 2026-12-16 23:08: 「ドラッグしてる指先に人の頭が
-     来るくらい」): the grab offset decays over ~0.7s after
-     the grab lands, so he slides up under the finger instead
-     of teleporting there, then dangles with a slight lag/sway.
-     Dragging up carries him into the sky, sideways moves his
-     ground position, down lowers him; height is NOT fixed.
-     Holding the finger at a screen edge keeps pushing the
-     virtual finger onward, so range is not limited to the
-     current view. Carry ignores walls/roofs (free movement);
-     the only limits are the world edge (NAV, no ground/AI
-     beyond it) and a 16m height cap (so he cannot be lost
-     above the camera). On release he falls with gravity from
-     wherever he is and lands on what is below: ground, a
-     roof, or furniture top (perch mode, standing there until
-     grabbed again or he hops down after ~75s). A ground
-     landing inside a wall/person is nudged only the minimum
-     needed to not be buried. While a drag
-     is active every pointer event is swallowed in the capture
-     phase before the camera handler, so one-finger rotate and
-     pinch never fight the drag, and no touch state is left
-     behind on drop/cancel/hide. AI is parked in mode "drag"
-     (updatePerson* only walk/turn/idle, movePerson only walks),
-     then handed back as idle so normal behaviour resumes. */
-  var dragState = null; // {p, id, plane, offX, offZ, grabY, baseLift, lift, dropping, fallVy, landLift, tx, tz, vx, vz, cx, cy, edgeX, edgeY}
-  var perchList = []; // [{p, until}] standing on roof/furniture
-  var DRAG_MAX_LIFT = 16, DRAG_MIN_LIFT = 0.12;
-  function dragRootOf(p) {
-    for (var i = 0; i < FIGHTERS.length; i++)
-      if (FIGHTERS[i].p === p) return FIGHTERS[i].root;
-    return p.root || null; // house clones carry their root
-  }
-  function dragReady(p) {
-    for (var i = 0; i < FIGHTERS.length; i++)
-      if (FIGHTERS[i].p === p) return FIGHTERS[i].ready();
-    return !!p.ready; // house clone
-  }
-  function dragProject(x, y, z) {
-    var rect = canvas.getBoundingClientRect();
-    var rw = engine.getRenderWidth(), rh = engine.getRenderHeight();
-    var v = Vector3.Project(new Vector3(OX - x, y, z - OZ),
-      Matrix.Identity(), scene.getTransformMatrix(),
-      camera.viewport.toGlobal(rw, rh));
-    if (!(v.z > 0 && v.z < 1)) return null;
-    return { x: rect.left + v.x / rw * rect.width,
-             y: rect.top + v.y / rh * rect.height, depth: v.z };
-  }
-  function dragPick(e) {
-    var best = null;
-    allWalkers().forEach(function (p) {
-      var root = dragRootOf(p);
-      if (!root || !root.isEnabled() || !dragReady(p)) return;
-      if (p.mode === "drag") return;
-      var gy = (p._groundY || 0) + (p._dragY || 0) +
-        (p._floatY || 0) + (p._rootY || 0);
-      var feet = dragProject(p.x, gy, p.z);
-      var head = dragProject(p.x, gy + 1.85, p.z);
-      if (!feet || !head) return;
-      var vx = head.x - feet.x, vy = head.y - feet.y;
-      var len2 = vx * vx + vy * vy || 1;
-      var t = Math.max(0, Math.min(1,
-        ((e.clientX - feet.x) * vx + (e.clientY - feet.y) * vy) / len2));
-      var d = Math.hypot(e.clientX - (feet.x + vx * t),
-                         e.clientY - (feet.y + vy * t));
-      // finger-sized target, generous for a real thumb on a
-      // small on-screen person (v7.30's 36px was too strict
-      // at normal camera distance -- Shoma could not grab)
-      var thresh = Math.max(52, Math.sqrt(len2) * 0.42);
-      if (d > thresh) return;
-      var score = d - (1 - feet.depth) * 6; // nearer wins ties
-      if (!best || score < best.score) best = { p: p, score: score };
-    });
-    return best ? best.p : null;
-  }
-  function dragPlanePoint(cx, cy, plane) {
-    var rect = canvas.getBoundingClientRect();
-    var ray = scene.createPickingRay(cx - rect.left,
-      cy - rect.top, Matrix.Identity(), camera);
-    var dist = ray.intersectsPlane(plane);
-    if (dist == null || !(dist > 0)) return null;
-    var pt = ray.origin.add(ray.direction.scale(dist));
-    return { x: OX - pt.x, y: pt.y, z: pt.z + OZ };
-  }
-  // highest standable surface at (x,z) reachable falling from
-  // fromY: ground, roofs, furniture/support tops
-  function dragSurfaceY(x, z, fromY) {
-    var y = groundYAt(x, z);
-    var roof = (x > 2 && x < 13 && z > 2 && z < 15) ? 3.05
-      : (x >= 13 && x < 16 && z > 9.8 && z < 11.2) ? 3.05
-      : (x >= 16 && x < 22 && z > 3 && z < 15) ? 3.65 : 0;
-    if (roof && fromY >= roof - 0.05 && roof > y) y = roof;
-    if (typeof supportTopAt === "function") {
-      var top = supportTopAt(x, z, fromY);
-      if (top > y) y = top;
-    }
-    var colliders = allColliders();
-    for (var i = 0; i < colliders.length; i++) {
-      var c = colliders[i];
-      if (c.name === "doorLeaf" || c.name === "secretDoor") continue;
-      var t = c.supportTop != null ? c.supportTop : c.y1;
-      if (!(t > 0.25) || t > fromY + 0.12 || t <= y) continue;
-      if (!pointInCollider(x, z, c, -0.03)) continue;
-      var blocked = false; // headroom above the top
-      for (var j = 0; j < colliders.length; j++) {
-        var o = colliders[j];
-        if (o !== c && o.y0 > t + 0.05 && o.y0 < t + 1.7 &&
-            pointInCollider(x, z, o, 0)) { blocked = true; break; }
-      }
-      if (!blocked) y = t;
-    }
-    return y;
-  }
-  function dragSpotOk(p, x, z) {
-    if (!clearPoint(x, z, true)) return false;
-    var ok = true;
-    allWalkers().forEach(function (q) {
-      if (q !== p && Math.hypot(x - q.x, z - q.z) < 0.62) ok = false;
-    });
-    return ok;
-  }
-  function dragFindSpot(p, x, z) {
-    if (dragSpotOk(p, x, z)) return { x: x, z: z };
-    for (var r = 0.25; r <= 2.8; r += 0.25) {
-      var steps = Math.max(10, Math.round(r * 30));
-      for (var i = 0; i < steps; i++) {
-        var a = i / steps * Math.PI * 2;
-        var px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-        if (dragSpotOk(p, px, pz)) return { x: px, z: pz };
-      }
-    }
-    return null;
-  }
-  var dragRaf = 0, dragLastT = 0;
-  function dragLand() {
-    var p = dragState.p, now = performance.now();
-    var root = dragRootOf(p);
-    if (root) root.rotation.z = 0;
-    p._groundY = groundYAt(p.x, p.z);
-    if (dragState.landLift > 0.2) {
-      // standing on a roof / furniture top until grabbed
-      // again or he hops down on his own
-      p._dragY = dragState.landLift;
-      p.mode = "perch"; p.goal = null; p.path = [];
-      p.finalGoal = null; p.speedCur = 0; p.speedGoal = 0;
-      perchList.push({ p: p, until: now + 75000 });
-    } else {
-      p._dragY = 0;
-      p.mode = "idle"; p.goal = null; p.path = [];
-      p.finalGoal = null; p.speedCur = 0; p.speedGoal = 0;
-      p.modeUntil = now + 1600 + Math.random() * 2200;
-      if (p._until != null) p._until = p.modeUntil;
-      if (p._rotY != null) {
-        p._rotY = Math.atan2(-Math.cos(p.dir), Math.sin(p.dir));
-        p._rotTarget = p._rotY; p._baseRotY = p._rotY;
-      }
-    }
-    dragState = null;
-  }
-  function dragTick(t) {
-    dragRaf = 0;
-    if (!dragState && !perchList.length) return;
-    var dt = Math.min(0.05, Math.max(0.001, (t - dragLastT) / 1000));
-    dragLastT = t;
-    // perched people hop down after a while (not mid-drag)
-    if (!dragState && perchList.length &&
-        t > perchList[0].until) {
-      var pp = perchList.shift().p;
-      var spot = dragFindSpot(pp, pp.x, pp.z) ||
-        { x: pp.x, z: pp.z };
-      dragState = { p: pp, id: -1, dropping: true, fallVy: 0,
-        tx: spot.x, tz: spot.z,
-        landLift: 0, lift: pp._dragY || 0, bounced: true };
-    }
-    if (dragState) {
-      var p = dragState.p;
-      var root = dragRootOf(p);
-      if (!dragState.dropping) {
-        // finger held at a screen edge keeps pushing onward
-        var m = 30, push = 300 * dt;
-        if (dragState.cx < m) dragState.edgeX -= push;
-        if (dragState.cx > window.innerWidth - m)
-          dragState.edgeX += push;
-        if (dragState.cy < m) dragState.edgeY -= push;
-        if (dragState.cy > window.innerHeight - m)
-          dragState.edgeY += push;
-        var pt = dragPlanePoint(dragState.cx + dragState.edgeX,
-          dragState.cy + dragState.edgeY, dragState.plane);
-        // hang blend: 0 at grab -> 1 over ~0.7s. The grab
-        // offset decays and the lift target becomes "head at
-        // the fingertip", so he slides up under the finger
-        // and dangles from it instead of teleporting.
-        dragState.hang = Math.min(1,
-          (dragState.hang || 0) + dt / 0.7);
-        var hang = dragState.hang;
-        var hangEase = hang * hang * (3 - 2 * hang);
-        if (pt) {
-          dragState.tx = Math.max(NAV.x1 + 0.4,
-            Math.min(NAV.x2 - 0.4,
-              pt.x + dragState.offX * (1 - hangEase)));
-          dragState.tz = Math.max(NAV.z1 + 0.4,
-            Math.min(NAV.z2 - 0.4,
-              pt.z + dragState.offZ * (1 - hangEase)));
-          var liftGrab = dragState.baseLift +
-            (pt.y - dragState.grabY) * 1.25;
-          // head top (1.78m) at the fingertip height; the
-          // finger's height travel is amplified x1.3 so a
-          // normal upward drag really lifts him into the sky
-          // (strict plane geometry rose too slowly)
-          var liftHead = dragState.grabY - 1.78 -
-            groundYAt(dragState.tx, dragState.tz) -
-            (p._floatY || 0) - (p._rootY || 0) +
-            (pt.y - dragState.grabY) * 1.3;
-          dragState.lift = Math.max(
-            Math.max(DRAG_MIN_LIFT, 0.3 * hangEase), Math.min(
-            DRAG_MAX_LIFT,
-            liftGrab + (liftHead - liftGrab) * hangEase));
-        }
-        // slight pendulum lag once hanging from the finger
-        var k = Math.min(1, dt * (14 - 5 * hangEase));
-        var nx = p.x + (dragState.tx - p.x) * k;
-        var nz = p.z + (dragState.tz - p.z) * k;
-        dragState.vx = (nx - p.x) / dt;
-        dragState.vz = (nz - p.z) / dt;
-        if (Math.hypot(nx - p.x, nz - p.z) > 0.004)
-          p.dir += angDiff(Math.atan2(nz - p.z, nx - p.x),
-            p.dir) * Math.min(1, dt * 5);
-        p.x = nx; p.z = nz;
-        p._groundY = groundYAt(p.x, p.z);
-        p._dragY = (p._dragY || 0) + (dragState.lift -
-          (p._dragY || 0)) * Math.min(1, dt * 7);
-      } else {
-        // gravity fall to the landing surface, gliding to
-        // the (minimally nudged) landing spot; one small
-        // bounce on a hard ground landing
-        dragState.fallVy = Math.min(15,
-          (dragState.fallVy || 0) + 18 * dt);
-        p._dragY = (p._dragY || 0) - dragState.fallVy * dt;
-        var gk = Math.min(1, dt * 6);
-        p.x += (dragState.tx - p.x) * gk;
-        p.z += (dragState.tz - p.z) * gk;
-        p._groundY = groundYAt(p.x, p.z);
-        if (p._dragY <= dragState.landLift) {
-          if (!dragState.bounced && dragState.fallVy > 5 &&
-              dragState.landLift <= 0.2) {
-            dragState.bounced = true;
-            dragState.fallVy = -dragState.fallVy * 0.22;
-            p._dragY = dragState.landLift + 0.01;
-          } else {
-            p.x = dragState.tx; p.z = dragState.tz;
-            dragLand();
-          }
-        }
-      }
-      if (root && dragState) {
-        var sway = Math.sin(t * 0.0042) *
-          (0.04 + 0.045 * (dragState.hang || 0)) *
-          Math.min(1, (p._dragY || 0) / 0.4);
-        root.rotation.z = sway;
-      }
-    }
-    if (dragState || perchList.length)
-      dragRaf = requestAnimationFrame(dragTick);
-  }
-  function dragStartLoop() {
-    if (!dragRaf) {
-      dragLastT = performance.now();
-      dragRaf = requestAnimationFrame(dragTick);
-    }
-  }
-  function dragGrab(e, p) {
-    var now = performance.now();
-    perchList = perchList.filter(function (q) { return q.p !== p; });
-    // hand the person over cleanly from whatever he was doing
-    if (typeof fight !== "undefined" && fight.phase !== "none" &&
-        fight.a && fight.b &&
-        (fight.a.p === p || fight.b.p === p)) abortFight(now);
-    var lifeKey = p === person3 ? "person3" : p === person4
-      ? "person4" : p === person5 ? "person5" : null;
-    if (lifeKey && p._act) lifeEndActivity(lifeKey, now);
-    if (p.readPhase) cancelReading();
-    p._campSit = false; p._campPending = null; p._hunt = null;
-    p._doorHold = false; p._act = null;
-    if (p._rootY < 0 && !p._campSit) p._rootY = Math.max(p._rootY, -0.05);
-    // camera-parallel plane through the person's centre:
-    // the finger moves his whole 3D position on it
-    var gy = (p._groundY || 0) + (p._dragY || 0) +
-      (p._floatY || 0) + (p._rootY || 0);
-    var centre = new Vector3(OX - p.x, gy + 0.95, p.z - OZ);
-    var fwd = camera.target.subtract(camera.position);
-    fwd.normalize();
-    var plane = new Plane(fwd.x, fwd.y, fwd.z,
-      -Vector3.Dot(fwd, centre));
-    var pt = dragPlanePoint(e.clientX, e.clientY, plane);
-    var baseLift = Math.max(p === person7 ? 0.38 : 0.55,
-      p._dragY || 0);
-    dragState = { p: p, id: e.pointerId, plane: plane,
-      offX: pt ? p.x - pt.x : 0, offZ: pt ? p.z - pt.z : 0,
-      grabY: pt ? pt.y : gy + 0.95,
-      origX: p.x, origZ: p.z, tx: p.x, tz: p.z, vx: 0, vz: 0,
-      baseLift: baseLift, lift: baseLift, dropping: false,
-      fallVy: 0, landLift: 0, bounced: false, hang: 0,
-      cx: e.clientX, cy: e.clientY, edgeX: 0, edgeY: 0 };
-    p.mode = "drag"; p.goal = null; p.path = []; p.finalGoal = null;
-    p.speedCur = 0; p.speedGoal = 0;
-    dragStartLoop();
-  }
-  function dragDrop() {
-    if (!dragState || dragState.dropping) return;
-    var p = dragState.p;
-    var fromY = groundYAt(p.x, p.z) + (p._dragY || 0);
-    var surf = dragSurfaceY(p.x, p.z, fromY);
-    var tx = p.x, tz = p.z;
-    if (surf <= groundYAt(p.x, p.z) + 0.2 &&
-        !dragSpotOk(p, p.x, p.z)) {
-      // minimum nudge so he is not buried in a wall/person;
-      // otherwise he lands exactly where he was released
-      var spot = dragFindSpot(p, p.x, p.z);
-      if (spot && Math.hypot(spot.x - p.x, spot.z - p.z) <= 1.6) {
-        tx = spot.x; tz = spot.z;
-        surf = dragSurfaceY(tx, tz, fromY);
-      }
-    }
-    dragState.tx = tx; dragState.tz = tz;
-    dragState.landLift = Math.max(0, surf - groundYAt(tx, tz));
-    dragState.fallVy = 0; dragState.bounced = false;
-    dragState.dropping = true; // gravity fall in dragTick
-    dragStartLoop();
-  }
-  function dragSwallow(e) {
-    e.stopPropagation(); e.preventDefault();
-  }
-  /* Long-press grab (Shoma 2026-12-16 22:44: 「普通に長押し
-     したら掴めて、ドラッグできるようにして」「キャラ掴んでる
-     時はマップ回転とか止めて欲しい」; no dedicated mode).
-     Pressing a person and holding ~350ms grabs him: a small
-     anticipatory lift at ~180ms shows the grab is coming,
-     then he rises into the carry. Moving the finger more
-     than the slop before the hold completes cancels the
-     pending grab and the gesture stays camera rotation, so
-     tap / camera drag / person drag never fight. From the
-     moment the grab lands until release, every pointer
-     event is swallowed in the capture phase before the
-     camera handler: rotate, pinch zoom and pan are all
-     frozen while carrying. */
-  var dragPending = null;
-  var DRAG_HOLD_MS = 350, DRAG_HOLD_HINT_MS = 180,
-      DRAG_HOLD_SLOP = 14;
-  function dragCancelPending() {
-    if (!dragPending) return;
-    clearTimeout(dragPending.timer);
-    clearTimeout(dragPending.hintTimer);
-    if (!dragState)
-      dragPending.p._dragY = dragPending.prevDragY || 0;
-    dragPending = null;
-  }
-  window.addEventListener("pointerdown", function (e) {
-    if (dragState) { dragSwallow(e); return; }
-    if (dragPending) { dragCancelPending(); return; }
-    if (!e.isPrimary || (e.button != null && e.button !== 0)) return;
-    if (typeof camMode !== "undefined" &&
-        (camMode === "surveil" || camMode === "lab")) return;
-    if (typeof editMode !== "undefined" && editMode) return;
-    // anything inside the world wrap counts (overlays over
-    // the canvas included); real controls keep their touch
-    if (!wrap.contains(e.target)) return;
-    if (e.target.closest && e.target.closest(
-        "button,input,a,.hv-room-controls,.win95-window," +
-        "#hvVideoWin")) return;
-    var p = dragPick(e);
-    if (!p) return; // empty ground: camera keeps the gesture
-    dragPending = { p: p, id: e.pointerId,
-      x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY,
-      prevDragY: p._dragY || 0, timer: 0, hintTimer: 0 };
-    dragPending.hintTimer = setTimeout(function () {
-      if (dragPending && dragPending.p === p)
-        p._dragY = Math.max(dragPending.prevDragY, 0.12);
-    }, DRAG_HOLD_HINT_MS);
-    dragPending.timer = setTimeout(function () {
-      if (!dragPending || dragPending.p !== p) return;
-      var cx = dragPending.cx, cy = dragPending.cy;
-      var id = dragPending.id;
-      dragPending = null;
-      dragGrab({ pointerId: id, clientX: cx, clientY: cy }, p);
-      try { wrap.setPointerCapture(id); } catch (err) {}
-    }, DRAG_HOLD_MS);
-    // not swallowed: if the finger moves off, this stays a
-    // camera gesture (pending cancels in pointermove)
-  }, true);
-  window.addEventListener("pointermove", function (e) {
-    if (!dragState) {
-      if (dragPending && e.pointerId === dragPending.id) {
-        dragPending.cx = e.clientX; dragPending.cy = e.clientY;
-        if (Math.hypot(e.clientX - dragPending.x,
-                       e.clientY - dragPending.y) >
-            DRAG_HOLD_SLOP)
-          dragCancelPending(); // moved: camera rotation
-      }
-      return;
-    }
-    dragSwallow(e);
-    if (e.pointerId !== dragState.id || dragState.dropping) return;
-    if (e.buttons === 0) { dragDrop(); return; } // lost pointerup
-    dragState.cx = e.clientX; dragState.cy = e.clientY;
-    // target itself is computed per-frame in dragTick from
-    // the finger (plus edge-push) on the grab plane
-  }, true);
-  function dragEnd(e) {
-    if (dragPending && e.pointerId === dragPending.id)
-      dragCancelPending();
-    if (!dragState) return;
-    dragSwallow(e);
-    if (e.pointerId === dragState.id) dragDrop();
-  }
-  window.addEventListener("pointerup", dragEnd, true);
-  window.addEventListener("pointercancel", dragEnd, true);
-  wrap.addEventListener("contextmenu", function (e) {
-    e.preventDefault(); // long-press must not raise iOS callout
-  });
-  document.addEventListener("visibilitychange", function () {
-    if (document.hidden) { dragCancelPending(); dragDrop(); }
-  });
-  window.addEventListener("blur", function () {
-    dragCancelPending(); dragDrop();
-  });
-  window.__hvDragState = function () {
-    if (!dragState) return null;
-    var p = dragState.p;
-    return { x: +p.x.toFixed(2), z: +p.z.toFixed(2), mode: p.mode,
-      lift: +(p._dragY || 0).toFixed(3),
-      targetLift: +(dragState.lift || 0).toFixed(2),
-      landLift: +(dragState.landLift || 0).toFixed(2),
-      hang: +(dragState.hang || 0).toFixed(2),
-      dropping: dragState.dropping };
-  };
-  // verification hook (same spirit as the other debug exports):
-  // where is walker i on screen, and who would a press grab?
-  window.__hvDragDebug = {
-    screenOf: function (i) {
-      var p = allWalkers()[i]; if (!p) return null;
-      var gy = (p._groundY || 0) + (p._dragY || 0) +
-        (p._floatY || 0) + (p._rootY || 0);
-      var feet = dragProject(p.x, gy, p.z);
-      var head = dragProject(p.x, gy + 1.85, p.z);
-      if (!feet || !head) return null;
-      return { x: (feet.x + head.x) / 2, y: (feet.y + head.y) / 2,
-        px: p.x, pz: p.z, mode: p.mode };
-    },
-    pickAt: function (x, y) {
-      var p = dragPick({ clientX: x, clientY: y });
-      return p ? allWalkers().indexOf(p) : -1;
-    }
-  };
-
   var fight = { phase: "none", t: 0, dur: 0, cooldownUntil: performance.now() + 90000,
     seekAt: performance.now() + 20000, seekIdx: 0, a: null, b: null,
     midX: 0, midZ: 0, axis: 0, cirDir: 1, strikeT: 9, nextStrike: 0,
@@ -9504,9 +9157,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       pairs.forEach(function (pr) {
         var fa = FIGHTERS[pr[0]], fb = FIGHTERS[pr[1]];
         if (!fa.ready() || !fb.ready()) return;
-        if (fa.p.mode === "fight" || fb.p.mode === "fight" ||
-            fa.p.mode === "drag" || fb.p.mode === "drag" ||
-            fa.p.mode === "perch" || fb.p.mode === "perch") return;
+        if (fa.p.mode === "fight" || fb.p.mode === "fight") return;
         if (fa.p._act || fb.p._act) return; // eating/sleeping/toilet: no brawl
         if (fa.p._campSit || fb.p._campSit) return; // seated: no brawl
         if (fa.p.readPhase || fb.p.readPhase) return;
@@ -13996,6 +13647,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return (typeof perfStats !== "undefined" && perfStats)
         ? perfStats.frames : 0;
     },
+    /* Boot Loading gate: initial payload queue + relay models.
+       Relay state is reported, not hidden: a guest/no-relay boot
+       must not wait forever for models that cannot arrive. */
+    getLoadState: function () {
+      return {
+        queued: payloadLoad.queued, active: payloadLoad.active,
+        done: payloadLoad.done, errors: payloadLoad.errors,
+        busy: payloadLoad.queued + payloadLoad.active > 0,
+        puppet: ppState.diag.state, puppetReady: !!ppState.ready,
+        diegoAsbr: daState.diag.state, diegoAsbrReady: !!daState.ready
+      };
+    },
     version: "house-atelier-v495",
     engine: "babylon-9.36.0",
     rooms: Object.keys(ROOM_RECTS),
@@ -14274,7 +13937,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         people: allWalkers().map(function (q) {
           return { key: q._key || q.key ||
               (q === person3 ? "person3" : q === person4
-                ? "person4" : "person5"),
+                ? "person4" : q === person5 ? "person5"
+                : q === person6 ? "person6" : q === person7
+                ? "person7" : q === person8 ? "person8" : "?"),
             x: +q.x.toFixed(2), z: +q.z.toFixed(2),
             room: roomAt(q.x, q.z), mode: q.mode,
             dirDeg: Math.round(q.dir * 180 / Math.PI),
@@ -14283,7 +13948,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             goal: q.finalGoal ? { x: +q.finalGoal.x.toFixed(2),
               z: +q.finalGoal.z.toFixed(2) } : null,
             pathLen: q.path ? q.path.length : 0,
-            stuck: q._stuckCount || 0 };
+            stuck: q._stuckCount || 0, doorHold: !!q._doorHold };
         }),
         outdoorObstacles: OUTDOOR_OBS.length,
         escapes: collisionStats.escapes || 0,
@@ -14678,6 +14343,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           total: engine._drawCalls.total,
           frames: engine._drawCalls.count } : null,
         canvas: [canvas.width, canvas.height],
+        contextLost: !!contextLost,
+        adaptW: adaptW,
         hardwareScaling: +engine.getHardwareScalingLevel().toFixed(3),
         devicePixelRatio: window.devicePixelRatio || 1,
         lights: scene.lights.length,
@@ -14702,6 +14369,39 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         avgRenderMs: perfStats.frames
           ? +(perfStats.totalRenderMs / perfStats.frames).toFixed(2) : 0,
         collision: window.HVWorld.getCollisionStats() };
+    },
+    debugStepWorldFast: function (seconds, renderEvery) {
+      // verification: same stepping as debugStepWorld, rendering
+      // only every renderEvery game seconds (default 2) so long
+      // movement simulations (regression gate) run in reasonable
+      // time while animation pose / bone collision stay current.
+      // The simulation clock persists across calls: resetting it
+      // to real time each call made every timer (idle, stuck,
+      // door hold) lie.
+      var t = Math.max(performance.now(), window.__hvSimT || 0);
+      var left = Math.max(0, +seconds || 0), n = 0;
+      var renderStep = Math.max(1, Math.round((renderEvery || 2) * 30));
+      while (left > 0) {
+        var dt = Math.min(1 / 30, left);
+        t += dt * 1000; left -= dt;
+        worldNow = t;
+        updateDoors(dt, t);
+        updatePerson3(dt, t); updatePerson4(dt, t); updatePerson5(dt, t);
+        updatePerson6(dt, t); updateStand(dt, t); updatePerson7(dt, t);
+        updatePerson8(dt, t);
+        lifeUpdateActivities(dt, t);
+        updateDynFurn(dt); updatePhysics(dt, t); updateFight(dt, t);
+        updateHouseConstantines(dt, t);
+        if (typeof PHYS !== "undefined" && PHYS) PHYS.frame(dt, t);
+        checkStuck(t);
+        if (t - (window.__hvLastRenderT || 0) >= renderEvery * 1000) {
+          window.__hvLastRenderT = t;
+          scene.render();
+        }
+      }
+      window.__hvSimT = t;
+      lastT = performance.now();
+      return window.HVWorld.getNav();
     },
     debugStepWorld: function (seconds) {
       // verification: step behaviour/physics logic at 30Hz physical
@@ -15008,7 +14708,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      is headroom. Motion smoothness wins over sharpness
      only while it has to -- the saved slider value is
      never overwritten by the adaptation. */
-  var adaptW = null, adaptEma = 1 / 60, adaptFrames = 0;
+  var adaptW = 280, adaptEma = 1 / 60, adaptFrames = 0;
+  var adaptSlowFrames = 0;
   function applyRes() {
     if (!resInput) return;
     var v = +resInput.value;
@@ -15280,6 +14981,52 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
   });
   window.addEventListener("pagehide", savePeople);
+  /* Freeze guard (Shoma 2026-12-17 09:22): when iOS takes
+     Damphouse's WebGL context away under memory pressure
+     (the second Babylon engine in Dampcity 3D makes this
+     likelier), Babylon can restore it -- but if no restore
+     arrives, the canvas keeps its last frame forever and
+     Damphouse reads as frozen. Give Babylon a short grace
+     period, then recover once through the normal auto-start
+     reload. The timestamp guard prevents a reload loop. */
+  var contextLost = false, contextRecoveryTimer = null;
+  function scheduleContextRecovery() {
+    if (contextRecoveryTimer) clearTimeout(contextRecoveryTimer);
+    contextRecoveryTimer = setTimeout(function () {
+      contextRecoveryTimer = null;
+      if (!contextLost || document.hidden || window.__damplowCityOpen) return;
+      var home = document.getElementById("view-home");
+      if (!home || !home.classList.contains("active")) return;
+      var last = 0;
+      try { last = +sessionStorage.getItem("damphouseContextRecoveryAt") || 0; }
+      catch (e) {}
+      if (Date.now() - last < 60000) return;
+      try {
+        sessionStorage.setItem("damphouseContextRecoveryAt", String(Date.now()));
+        sessionStorage.setItem("damplow.autoStart", "home");
+      } catch (e) {}
+      savePeople();
+      location.reload();
+    }, 2500);
+  }
+  if (engine.onContextLostObservable) {
+    engine.onContextLostObservable.add(function () {
+      contextLost = true;
+      savePeople();
+      scheduleContextRecovery();
+    });
+  }
+  if (engine.onContextRestoredObservable) {
+    engine.onContextRestoredObservable.add(function () {
+      contextLost = false;
+      if (contextRecoveryTimer) {
+        clearTimeout(contextRecoveryTimer);
+        contextRecoveryTimer = null;
+      }
+      resize();
+      if (worldActiveWanted && !worldLoopOn) setWorldActive(true);
+    });
+  }
   /* v5.86 (stability first, GPT priority 1 staged): the
      world loop used to run forever, merely skipping the
      render when hidden / in the city / on another tab --
@@ -15293,6 +15040,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var worldLoopOn = false, worldActiveWanted = true;
   function setWorldActive(on) {
     worldActiveWanted = !!on;
+    if (on && contextLost) scheduleContextRecovery();
     if (on && !worldLoopOn) {
       worldLoopOn = true;
       lastT = performance.now(); /* no dt jump on return */
@@ -15318,6 +15066,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (window.__damplowCityOpen) { lastT = performance.now(); return; }
     if (home && !home.classList.contains("active")) return;
     var now = performance.now();
+    worldNow = now;
     var frameStart = now;
     // v5.77: timers set at script load expired during the
     // loading screen / before START, or had not started -- on
@@ -15339,8 +15088,26 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var rawDt = (now - lastT) / 1000;
     var dt = Math.min(PHYS_DT_MAX, rawDt); lastT = now;
     /* v6.80 adaptive resolution (see applyRes) */
-    if (rawDt > 0 && rawDt < 0.25) {
-      adaptEma += (rawDt - adaptEma) * 0.04;
+    if (rawDt > 0) {
+      /* Freeze frames must count too: the old rawDt<0.25 guard
+         excluded exactly the >250ms frames that prove the
+         resolution is too high, so adaptation never fired
+         while frozen. Cap the sample so one hitch cannot
+         pin the EMA, but let it pull resolution down. */
+      adaptEma += (Math.min(rawDt, 0.5) - adaptEma) * 0.04;
+      /* Three genuinely slow frames are enough: waiting for
+         the 50-frame EMA gate can mean tens of seconds of
+         frozen Damphouse on device. Step down at once; the
+         EMA path below still handles gradual recovery. */
+      if (rawDt > 0.08) adaptSlowFrames++; else adaptSlowFrames = 0;
+      if (adaptSlowFrames >= 3 && resInput) {
+        adaptSlowFrames = 0;
+        var slowCap = +resInput.value;
+        var slowCur = adaptW == null ? slowCap : Math.min(slowCap, adaptW);
+        if (slowCur > 170) {
+          adaptW = Math.max(170, slowCur - 50); applyRes();
+        }
+      }
       if (++adaptFrames >= 50 && resInput) {
         adaptFrames = 0;
         var cap = +resInput.value;
@@ -15413,7 +15180,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         scene.materials.length !== lastMatCount) {
       lastMatCount = scene.materials.length;
       scene.materials.forEach(function (m) {
-        var cap = (m.metadata && m.metadata.hvLightCap) || 9;
+        var cap = (m.metadata && m.metadata.hvLightCap) || hvLightCap;
         if (m.maxSimultaneousLights != null &&
             m.maxSimultaneousLights !== cap)
           m.maxSimultaneousLights = cap;
@@ -15457,6 +15224,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     perfStats.totalUpdateMs += perfStats.updateMs;
     perfStats.totalRenderMs += perfStats.renderMs;
   }
+  loadEasels(); /* initial payload: finish behind Loading */
   setWorldActive(true);
   restorePeople(); // v5.77: continue where they were
   resetCamHome(); // v5.15: startup always opens on the house
