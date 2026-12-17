@@ -125,4 +125,9 @@ window.DAMPLOW_BGM_TRACKS = [
     license: "none (not stated)",
     file: "damplow-bgm-betcover-shima-instrumental.json",
     cacheKey: "damplow.bgmB64.betcover-shima-instrumental" },
+  { id: "betcover-aidoru-instrumental", title: "あいどる", sub: "Instrumental",
+    author: "betcover!!", source: "vocal separation",
+    license: "none (not stated)",
+    file: "damplow-bgm-betcover-aidoru-instrumental.json",
+    cacheKey: "damplow.bgmB64.betcover-aidoru-instrumental" },
 ];
