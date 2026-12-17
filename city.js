@@ -13877,161 +13877,661 @@ function gzTalkPhase(){
  if(gz.mode==="dead"||gz.mode==="leave")return "after";
  return "calm";
 }
-var GZ_TALK={
- seaSpeakers:["漁師","船員","港の作業員","海保職員","釣り人",
-  "市場の人","船長","機関士","見張り","漁協の人"],
- townSpeakers:["市民","店員","学生","老人","母親","駅員",
-  "通勤客","郵便配達員","警官","小学生"],
- openers:["ねえ、","おい、","ちょっと、","あのさ、","なあ、",
-  "……","ほら、","見て、","聞いた？ ","おいおい、"],
- closers:["","……","。","よ。","ね。","だよ。","って。","かも。"],
- calmSea:["今日の湾は静かだ","潮の流れがいつもと違う気がする",
-  "船の出入りが多い日だ","水の色が少し濁ってる",
-  "鳥がやけに騒いでる","波の音が遠くまで響く",
-  "沖の船がゆっくり進んでる","風向きが変わってきた",
-  "港のクレーンが止まってる","魚の群れが浅いところにいる"],
- calmTown:["駅前が混んでる","今日は風が強い","店のシャッターが半分閉まってる",
-  "電車が少し遅れてるみたい","海の方から潮の匂いがする",
-  "空の色が変だ","子供たちが海岸の方を見てる",
-  "パトカーが何台も通った","スマホの通知が止まらない",
-  "いつもより人が少ない気がする"],
- fish:["深海魚が浮いてる。こんな浅いところに",
-  "魚の浮き袋が口から出てる。急に上がってきたんだ",
-  "死んだ魚が列になって流れてる","湾の真ん中で魚が浮上してる",
-  "こんな魚、図鑑でしか見たことない","海の底で何かあったのか",
-  "魚が逃げてきたみたいに浮いてる","数え切れないくらい浮いてる",
-  "水面が魚で白くなってる","漁に出るなって連絡が来た"],
- wreck:["大破した船が見つかったらしい","船体が真ん中で折れてるって",
-  "あの船、昨日まで普通に航行してたのに","救助の船が向かってる",
-  "乗組員の安否がまだ分からない","油が広がってる。近づくなって",
-  "何にぶつかったらあんな壊れ方するんだ","無線が途絶えたままらしい",
-  "海保が海域を封鎖してる","漂流物が岸に流れ着いてる"],
- lateOmen:["海が静かすぎる。鳥の声もしない",
-  "魚の浮上が止まった。逆に怖い","水中で低い音がするって本当か",
-  "沿岸に警戒が出てる","船は全部港に戻された",
-  "波の立ち方がおかしい","何かが近づいてる感じがする",
-  "観測装置が変な反応を拾ってるらしい","海岸に人が集まってる",
-  "今日は海に出るなって言われた"],
- rumble:["地面が揺れてる","地鳴りがする","地震か？",
-  "窓が震えてる","海の方が騒がしい","速報が来た"],
- fins:["なんだあれ？","海面に黒いものが並んでる",
-  "あれ、岩礁じゃないよね","白い波がまっすぐ伸びてる",
-  "あの突起、動いてないか","船より高いものが出てる",
-  "何かが泳いでる……いや、大きすぎる","双眼鏡を貸して"],
- object:["巨大な物体が沿岸へ向かってるらしい",
-  "生体反応が出たってニュースで言ってる",
-  "ヘリが上空を旋回してる","沿岸から離れろって放送が入った",
-  "あの白い航跡、止まらない","信じられない大きさだ"],
- rise:["立ち上がった……","あんな大きな生き物がいるなんて",
-  "海から上がってくる","逃げろ、こっちへ来る",
-  "建物より高い","足音で地面が揺れてる"],
- panic:["逃げろ！","こっちへ来るな！","子供を連れて高台へ",
-  "車が動かない","あれがゴジラだって","建物が倒れてる",
-  "スマホが圏外だ","避難所はどこだ","振り返るな、走れ",
-  "地面が割れてる"],
- rampage:["自衛隊の攻撃が効いてない","避難指示が広がってる",
-  "あの背鰭が光った","電車が止まったまま",
-  "火事が広がってる","ニュースは特番のまま",
-  "内陸へ向かう列が続いてる","あの咆哮で窓が割れた",
-  "沿岸部は封鎖されてる","誰か止める方法はないのか"],
- after:["静かになった","海の方へ消えていった",
-  "被害の確認が始まってる","避難所に毛布が届いた",
-  "あれは本当にいたんだ","街の復旧には時間がかかる",
-  "海面に何も見えない","夢みたいな一日だった"],
- wada:["海神作戦が始まるらしい","民間船が集まってる",
-  "フロンで沈める計画だって","気球の準備が進んでる",
-  "震電が上空を旋回してる","駆逐艦が配置についた",
-  "漁船団が沖へ向かってる","ワイヤーが張られてる",
-  "深海へ沈んでいく","泡が海面を覆ってる",
-  "引き上げが始まった","皮膚が剥がれてるらしい",
-  "弱ってる。今しかない","背鰭がまた光り始めた",
-  "震電が突っ込んだ","爆発した……頭が崩れてる",
-  "パラシュートが見えた","沈んでいく。終わったのか",
-  "海底で何かが動いてるらしい","作戦は成功したって"],
- childCalm:["ねえ、あの雲、変な形してる","海のにおいがする",
-  "あの船、すごく大きいね","鳥がいっぱい飛んでる",
-  "今日は風がつよいね","おなかすいた","あれ、パトカーだ"],
- childScared:["お母さん、窓がバリバリいったよ",
-  "大きな声がして、耳が痛い","ねえ、あれ何？ 大きすぎるよ",
-  "怖い。帰りたい","地面がゆれてる。立ってられない",
-  "お母さん、手、つないで","あの音、なに？ うるさいよ",
-  "建物が倒れてる。逃げよう","足が震えて動けない",
-  "ねえ、早く行こうよ"],
- childReplies:["ほんと？","見た！","怖いよ","ねえ、どうするの",
-  "お母さんは？","早く逃げよう","あれ、生きてるの？",
-  "耳、ふさいでいい？"],
- elderOpeners:["なあ、","おい、","……","ほれ、","やれやれ、"],
- elderReplies:["本当かい","見たのかい","信じられんのう",
-  "落ち着くんだ","家族に連絡せんと","手が震えるわい",
-  "こんなことは初めてじゃ","とにかく離れよう"],
- motherPanic:["子供を連れて高台へ","手をつないで、離れないで",
-  "走って、振り返らないで","大丈夫、すぐそこだから"],
- replies:["本当か","見たのか","信じられない","落ち着け",
-  "写真を撮れ","無線で確認しろ","距離を取ろう",
-  "ニュースでもやってる","誰か知ってるか","気のせいじゃない",
-  "前にもこんなことあったか","とにかく離れよう",
-  "家族に連絡しろ","記録しておけ","様子を見よう",
-  "専門家が来るらしい","子供には見せるな","手が震えてる"]
-};
-function gzTalkPool(phase,ctxKind){
- if(phase.indexOf("wada-")===0)return GZ_TALK.wada;
- if(phase==="calm")
-  return ctxKind==="sea"?GZ_TALK.calmSea:GZ_TALK.calmTown;
- return GZ_TALK[phase]||GZ_TALK.calmTown;
+/* v7.72 (Shoma 2026-12-17 14:57): citizen speech quality.
+   The old generator concatenated a random opener, a random
+   observation and a random closer, then answered it with a
+   generic reaction plus another unrelated observation. That
+   produced grammatical accidents and conversations in which
+   nobody was actually responding to anybody. Speech is now
+   authored as short exchanges: a compatible pair of people,
+   a setup, an answer that answers it, and sometimes a small
+   human beat after it. Scenes are gated by what is true in
+   the world at that moment (phase, shore/town, weather,
+   fish, wreck, fire, blackout, JSDF, beam charge), so people
+   do not describe things that are not happening, and nobody
+   knows more than the phase allows: an unknown thing in the
+   sea stays unknown until it stands up. Children only ever
+   speak in child scenes, in a child's words. */
+function gzTalkScene(ctx,phase,when,lines){
+ return {ctx:ctx,phase:phase,when:when||"",lines:lines};
 }
+var GZ_TALK_SCENES=[
+ /* ---- calm: town ---- */
+ gzTalkScene("town","calm","",[
+  "会社員「電車、また少し遅れてるって」",
+  "同僚「海の風で徐行してるのかもね。コーヒー買ってく？」",
+  "会社員「買う。今日はもう、そういう日だ」"]),
+ gzTalkScene("town","calm","",[
+  "コンビニ店員「いらっしゃいませ。傘、忘れてませんか」",
+  "客「あ、助かった。さっきの雨、急だったよね」",
+  "コンビニ店員「海の方から来る雨は早いんですよ」"]),
+ gzTalkScene("town","calm","",[
+  "小学生「ねえ、あの船、昨日より近くない？」",
+  "母親「航路が決まってるから、だいたい同じところを通るの」",
+  "小学生「じゃあ明日もあそこ？」",
+  "母親「たぶんね。ほら、信号変わるよ」"]),
+ gzTalkScene("town","calm","",[
+  "近所のおばあさん「今日は潮の匂いが強いねえ」",
+  "近所の人「風が海から吹いてるからでしょう。洗濯物、乾きますよ」",
+  "近所のおばあさん「乾くのはいいけど、塩っぽくなるのよ」"]),
+ gzTalkScene("town","calm","",[
+  "高校生「海、なんか静かすぎない？」",
+  "友達「静かな方がいいじゃん。何も起きてないってことだし」",
+  "高校生「……うん、そうなんだけどさ」"]),
+ gzTalkScene("town","calm","",[
+  "駅員「お足元にご注意ください。次の電車はまもなくです」",
+  "通勤客「すみません、海側の出口はどっちですか」",
+  "駅員「あちらの階段を下りて、右手です」"]),
+ gzTalkScene("town","calm","",[
+  "郵便配達員「今日は荷物が多いですね」",
+  "店の人「週末前はいつもこうなの。腰、気をつけて」",
+  "郵便配達員「ありがとうございます。あと二件です」"]),
+ gzTalkScene("town","calm","",[
+  "釣り人「今日は全然だめだ。餌だけ取られる」",
+  "近くの釣り人「潮が止まってるからね。夕方に期待だよ」",
+  "釣り人「夕方まで待てるかなあ、腹が減ってきた」"]),
+ gzTalkScene("town","calm","",[
+  "子供「お母さん、鳥がみんな同じ方向に飛んでる」",
+  "母親「風がそっちから吹いてるのよ。帽子、押さえて」",
+  "子供「帽子より鳥の方が速い」"]),
+ gzTalkScene("town","calm","",[
+  "会社員「海が見える席、いいですね」",
+  "同僚「最初はね。今は船が通るたび見ちゃって仕事にならない」",
+  "会社員「それはそれで、いい景色の代償ですね」"]),
+ gzTalkScene("town","calm","rain",[
+  "客「雨、強くなってきましたね」",
+  "コンビニ店員「海側の道は水が溜まりやすいので、気をつけてください」",
+  "客「ありがとう。靴下まで濡れる前に帰ります」"]),
+ gzTalkScene("town","calm","night",[
+  "会社員「夜の海って、境目が分からないね」",
+  "同僚「船の明かりだけ浮いて見える。あれ、進んでるんだろうけど止まって見える」",
+  "会社員「家に帰るまで、もう少し見てたいな」"]),
+ gzTalkScene("town","calm","cloud",[
+  "近所の人「雲が低くて、今日は海の色が灰色だね」",
+  "近所のおじいさん「雨の前はそうなる。洗濯物は中に入れた方がいい」",
+  "近所の人「もう入れました。あとは降るだけです」"]),
+ gzTalkScene("town","calm","",[
+  "学生「この辺、昔はもっと店があったって本当？」",
+  "店の人「あったよ。港で働く人が多かった頃はね」",
+  "学生「今は静かだね」",
+  "店の人「静かなのも、悪くないよ」"]),
+ gzTalkScene("town","calm","",[
+  "父親「ほら、船が汽笛を鳴らした」",
+  "小学生「びっくりした。あんなに大きい音なんだ」",
+  "父親「海の上は音がよく届くんだよ」"]),
+ gzTalkScene("town","calm","",[
+  "警官「自転車はあちらの駐輪場へお願いします」",
+  "学生「すみません、すぐ戻ります」",
+  "警官「海側は風で倒れやすいから、そっちの方が安全ですよ」"]),
+ /* ---- calm: sea ---- */
+ gzTalkScene("sea","calm","",[
+  "漁師「今日は潮が読めんな。網を入れる場所を変えるか」",
+  "漁師「変えるなら早い方がいい。風も出てきた」",
+  "漁師「じゃあ沖側だ。道具、落とすなよ」"]),
+ gzTalkScene("sea","calm","",[
+  "船員「機関の音、今日は安定してますね」",
+  "機関士「昨日のうちに部品を替えたからな。無理はさせるなよ」",
+  "船員「了解です。速度はこのままいきます」"]),
+ gzTalkScene("sea","calm","",[
+  "港の作業員「次の船、少し遅れてるって」",
+  "作業員「じゃあ休憩を先に取るか。コーヒー、まだある？」",
+  "港の作業員「あるよ。冷める前に飲もう」"]),
+ gzTalkScene("sea","calm","",[
+  "市場の人「今日の魚は型がいいね」",
+  "漁師「沖の水が冷たかったからな。値段も頼むよ」",
+  "市場の人「いい物にはいい値段を付けるよ」"]),
+ gzTalkScene("sea","calm","",[
+  "釣り人「鳥が集まってる。あの下に群れがいるはず」",
+  "釣り人「じゃあ仕掛けを少し深くしよう」",
+  "釣り人「当たったら声かけて。タモはこっちにある」"]),
+ gzTalkScene("sea","calm","",[
+  "船長「視界はいい。だが油断するな」",
+  "船員「はい。小型船の動きも見ています」",
+  "船長「湾は船が多い。早めに声をかけ合え」"]),
+ gzTalkScene("sea","calm","rain",[
+  "漁師「雨で水面が見えにくいな」",
+  "漁師「無理に沖へ出るな。今日は近くで切り上げよう」",
+  "漁師「そうだな。船を傷めたら元も子もない」"]),
+ gzTalkScene("sea","calm","night",[
+  "見張り「夜の湾は、明かりの数だけ船がいる」",
+  "船員「明かりのない小舟が一番怖いですね」",
+  "見張り「だから目を離すな。レーダーだけじゃ足りん」"]),
+ gzTalkScene("sea","calm","",[
+  "漁協の人「明日の出漁は、天気を見てから決めましょう」",
+  "漁師「分かった。無線は入れておく」",
+  "漁協の人「お願いします。安全が先です」"]),
+ gzTalkScene("sea","calm","",[
+  "港の作業員「クレーンの音、今日は響くね」",
+  "作業員「風向きだよ。向こうの船の汽笛もよく聞こえる」",
+  "港の作業員「耳栓、忘れたなあ」"]),
+ /* ---- deep-sea fish ---- */
+ gzTalkScene("sea","fish","",[
+  "漁師「おい、あれ深海魚じゃないか。なんでこんな浅いところに」",
+  "漁師「浮き袋が口から出てる。急に上がってきたんだ」",
+  "漁師「触るな。漁協に連絡して、場所を記録しろ」"]),
+ gzTalkScene("sea","fish","",[
+  "船員「水面に白いものが列になってます」",
+  "船長「魚だな。避けて通れ。スクリューに巻き込むな」",
+  "船員「了解。速度を落とします」"]),
+ gzTalkScene("sea","fish","fishMany",[
+  "漁師「数えるのやめた。{fish}匹どころじゃない」",
+  "漁師「こんなの初めてだ。海の底で何があった」",
+  "漁師「分からん。だが今日は漁どころじゃない」"]),
+ gzTalkScene("town","fish","",[
+  "高校生「深海魚が浮いてるって、ニュースでやってる」",
+  "友達「図鑑でしか見たことないやつじゃん。なんで湾に」",
+  "高校生「分かってないらしい。海の底で何かあったのかな」"]),
+ gzTalkScene("town","fish","",[
+  "小学生「お母さん、あの魚、目が大きい」",
+  "母親「深い海に住んでる魚よ。近づいちゃだめ」",
+  "小学生「死んじゃってるの？」",
+  "母親「……そうみたい。そっと見てようね」"]),
+ gzTalkScene("town","fish","",[
+  "近所の人「海岸に魚が打ち上がってるって」",
+  "近所のおばあさん「地震の前にも、そういう話はあったけどねえ」",
+  "近所の人「決めつけはよくないけど、気になりますね」"]),
+ gzTalkScene("sea","fish","",[
+  "市場の人「今日は魚の入荷が止まってる」",
+  "漁師「深海魚が浮いて、漁に出るなって連絡が来た」",
+  "市場の人「商売より安全だ。店は開けるけど、品は少ないよ」"]),
+ gzTalkScene("sea","fish","",[
+  "海保職員「浮いている魚には近づかないでください」",
+  "釣り人「原因は分かってるんですか」",
+  "海保職員「調査中です。海岸からも離れてください」"]),
+ gzTalkScene("town","fish","night",[
+  "会社員「夜のニュース、深海魚のことばかりだね」",
+  "同僚「原因不明って一番落ち着かない言葉だよね」",
+  "会社員「明日、漁はどうなるんだろう」"]),
+ gzTalkScene("sea","fish","rain",[
+  "漁師「雨で魚の列が見えにくい」",
+  "漁師「場所だけ記録して戻ろう。無理はするな」",
+  "漁師「ああ。海がいつもと違う日は、引き際が大事だ」"]),
+ /* ---- wreck ---- */
+ gzTalkScene("sea","wreck","wreckFerry",[
+  "船員「フェリーが大破してる……船体が真ん中で折れてます」",
+  "船長「近づきすぎるな。救助の連絡を入れろ」",
+  "船員「了解。乗ってた人は、どうなったんでしょう」"]),
+ gzTalkScene("sea","wreck","wreckCargo",[
+  "船員「貨物船が大破したまま漂ってます」",
+  "船長「油が広がってるはずだ。風下に入るな」",
+  "船員「はい。海保にも位置を送ります」"]),
+ gzTalkScene("sea","wreck","",[
+  "漁師「あの船、昨日まで普通に航行してたのに」",
+  "漁師「何にぶつかったら、あんな壊れ方をするんだ」",
+  "漁師「分からん。だが、近づくなって言われてる」"]),
+ gzTalkScene("town","wreck","",[
+  "会社員「大破した船が見つかったらしい」",
+  "同僚「乗組員の安否は？」",
+  "会社員「まだ確認中だって。無線も途絶えてたらしい」",
+  "同僚「……家族は気が気じゃないだろうね」"]),
+ gzTalkScene("town","wreck","",[
+  "高校生「船が真ん中で折れてる写真、見た？」",
+  "友達「見た。あれ、岩に当たっただけじゃああならないよ」",
+  "高校生「じゃあ何に当たったんだろう」"]),
+ gzTalkScene("sea","wreck","",[
+  "港の作業員「漂流物が岸に流れ着いてる」",
+  "作業員「触るな。事故の証拠になるかもしれない」",
+  "港の作業員「分かった。場所だけ印を付けておく」"]),
+ gzTalkScene("sea","wreck","",[
+  "海保職員「海域を閉鎖します。船舶は近づかないでください」",
+  "船長「了解。迂回します。救助はどうなっていますか」",
+  "海保職員「救助船が向かっています。ご協力ください」"]),
+ gzTalkScene("town","wreck","",[
+  "近所の人「船の事故、原因がまだ分からないって」",
+  "近所のおじいさん「深海魚の次は船か。海が落ち着かんね」",
+  "近所の人「今日は海岸に近づかない方がいいですね」"]),
+ gzTalkScene("sea","wreck","night",[
+  "見張り「暗くて大破した船の形がよく見えない」",
+  "船員「ライトを当てますか」",
+  "見張り「救助の邪魔になる。距離を保って見守れ」"]),
+ /* ---- late omen ---- */
+ gzTalkScene("sea","lateOmen","",[
+  "漁師「鳥の声がしない。こんな静かな湾は初めてだ」",
+  "漁師「魚の浮上も止まった。逆に怖いな」",
+  "漁師「今日はもう戻ろう。海が何か言ってる」"]),
+ gzTalkScene("town","lateOmen","",[
+  "高校生「海が静かすぎる。波の音まで遠い」",
+  "友達「気のせいだって。……でも、鳥もいないね」",
+  "高校生「帰ろう。なんか、ここにいたくない」"]),
+ gzTalkScene("sea","lateOmen","",[
+  "船員「水中で低い音がするって、本当ですか」",
+  "機関士「機械の音じゃない。一定の間隔で、ずっとだ」",
+  "船員「……船長に報告します」"]),
+ gzTalkScene("town","lateOmen","",[
+  "母親「今日は海に近づかないでって、学校から連絡が来た」",
+  "父親「じゃあ迎えに行こう。海岸の道は通らない」",
+  "母親「うん。念のため、水と薬も持っていく」"]),
+ gzTalkScene("sea","lateOmen","",[
+  "漁協の人「船は全部、港に戻してください」",
+  "漁師「理由は？」",
+  "漁協の人「湾の様子がおかしいんです。安全を優先します」"]),
+ gzTalkScene("town","lateOmen","",[
+  "近所の人「海岸に人が集まってるけど、何か見えるんですか」",
+  "近所のおばあさん「何も見えないの。それが余計に気になってね」",
+  "近所の人「家にいた方がいいですよ」"]),
+ gzTalkScene("sea","lateOmen","",[
+  "港の作業員「波の立ち方がおかしい。風はないのに」",
+  "作業員「沖から何か来てる感じがする」",
+  "港の作業員「作業を止めて、様子を見よう」"]),
+ gzTalkScene("town","lateOmen","night",[
+  "会社員「沿岸に警戒が出てるって」",
+  "同僚「帰り道、海沿いはやめよう」",
+  "会社員「うん。遠回りでも、明るい道を通る」"]),
+ /* ---- rumble ---- */
+ gzTalkScene("town","rumble","",[
+  "会社員「揺れてる。地震か？」",
+  "同僚「机の下に入って。窓から離れて」",
+  "会社員「速報も来た。海の方から音がする」"]),
+ gzTalkScene("town","rumble","",[
+  "小学生「お母さん、地面がゆれてる」",
+  "母親「手をつないで。建物のそばから離れよう」",
+  "小学生「窓がバリバリいってる」",
+  "母親「大丈夫、こっちへ来て」"]),
+ gzTalkScene("sea","rumble","",[
+  "漁師「地鳴りだ。海の方が騒がしい」",
+  "漁師「船を岸から離せ。波が来るかもしれない」",
+  "漁師「分かった。ロープを外す」"]),
+ gzTalkScene("town","rumble","",[
+  "近所のおばあさん「窓が震えてるねえ」",
+  "近所の人「外に出ましょう。倒れる物のない所へ」",
+  "近所のおばあさん「薬だけ持っていくよ」"]),
+ gzTalkScene("sea","rumble","",[
+  "船員「船体が震えてます。エンジンの振動じゃありません」",
+  "船長「全員、衝撃に備えろ。海面を見ていろ」",
+  "船員「はい。……何か浮いてきます」"]),
+ /* ---- fins: unknown ---- */
+ gzTalkScene("sea","fins","",[
+  "船員「船長、海面に黒い突起が並んでます」",
+  "船長「岩礁か？」",
+  "船員「違います。列になって、動いてます」"]),
+ gzTalkScene("town","fins","",[
+  "高校生「ねえ、海に黒いものが並んでる」",
+  "友達「岩じゃないの？」",
+  "高校生「岩が白い波を立てて進むわけないじゃん」"]),
+ gzTalkScene("sea","fins","",[
+  "漁師「あの突起、一つ一つが船より高い」",
+  "漁師「双眼鏡を貸せ。……列が後ろまで続いてる」",
+  "漁師「近づくな。距離を取れ」"]),
+ gzTalkScene("town","fins","",[
+  "小学生「お母さん、海に山ができてる」",
+  "母親「山じゃないわ。離れて。こっちへ来て」",
+  "小学生「動いてるよ、あれ」",
+  "母親「見なくていい。走るよ」"]),
+ gzTalkScene("sea","fins","",[
+  "見張り「白い波がまっすぐ伸びてる。先頭に黒い列がある」",
+  "船員「何かが泳いでるんですか」",
+  "見張り「大きすぎる。通報しろ」"]),
+ gzTalkScene("town","fins","",[
+  "会社員「海面のあれ、見える？」",
+  "同僚「見える。波の立ち方がおかしい」",
+  "会社員「写真を撮るより、まず離れよう」"]),
+ gzTalkScene("sea","fins","night",[
+  "船員「暗くて形が分かりません。でも波だけが近づいてます」",
+  "船長「ライトを当てるな。まず距離を取れ」",
+  "船員「了解。進路を変えます」"]),
+ gzTalkScene("town","fins","",[
+  "警官「海岸から離れてください。海面に正体不明のものが出ています」",
+  "市民「あれは何なんですか」",
+  "警官「分かりません。だから離れてください」"]),
+ /* ---- object / creature recognised ---- */
+ gzTalkScene("town","object","",[
+  "会社員「巨大な物体が沿岸へ向かってるらしい」",
+  "同僚「物体って、船じゃないの？」",
+  "会社員「ニュースも言い方に困ってる。生きてるかもしれないって」"]),
+ gzTalkScene("sea","object","",[
+  "船員「ヘリが上空を旋回してます」",
+  "船長「確認に来たんだろう。こちらは離脱する」",
+  "船員「了解。沿岸からも離れます」"]),
+ gzTalkScene("town","object","",[
+  "高校生「あの白い波、止まらない」",
+  "友達「まっすぐこっちへ来てる」",
+  "高校生「帰ろう。今すぐ」"]),
+ gzTalkScene("town","object","",[
+  "母親「沿岸から離れろって放送が入った」",
+  "父親「子供を連れて、内陸の道へ行こう」",
+  "母親「うん。荷物は置いていく」"]),
+ gzTalkScene("sea","object","",[
+  "漁師「信じられない大きさだ」",
+  "漁師「あれが生き物なら、海の中に体があるはずだ」",
+  "漁師「考えてる場合じゃない。港へ戻れ」"]),
+ gzTalkScene("town","object","",[
+  "近所の人「ヘリのライトが海を照らしてる」",
+  "近所のおじいさん「あの影は、船の影じゃないね」",
+  "近所の人「家に入りましょう。窓からも離れて」"]),
+ gzTalkScene("sea","object","",[
+  "海保職員「付近の船舶は直ちに離脱してください」",
+  "船長「了解。物体の進路を教えてください」",
+  "海保職員「沿岸へ向かっています。正面に入らないでください」"]),
+ /* ---- rise ---- */
+ gzTalkScene("town","rise","",[
+  "高校生「立ち上がった……」",
+  "友達「建物より高い。あれが生き物なの」",
+  "高校生「逃げよう。見てる場合じゃない」"]),
+ gzTalkScene("sea","rise","",[
+  "船員「海から上がってきます。体が全部出てきました」",
+  "船長「離れろ。波が来る」",
+  "船員「了解。全速で離れます」"]),
+ gzTalkScene("town","rise","",[
+  "小学生「お母さん、大きいのが立った」",
+  "母親「見ないで。手をつないで走って」",
+  "小学生「足音で地面がゆれてる」",
+  "母親「大丈夫、すぐそこだから」"]),
+ gzTalkScene("town","rise","",[
+  "会社員「あんな大きな生き物がいるなんて」",
+  "同僚「こっちへ来る。階段を下りて、裏口から出よう」",
+  "会社員「うん。エレベーターは使わない」"]),
+ gzTalkScene("sea","rise","",[
+  "漁師「背中が見えた。あの列は背鰭だったんだ」",
+  "漁師「顔もある。こっちを見てる」",
+  "漁師「目を合わせるな。船を回せ」"]),
+ gzTalkScene("town","rise","",[
+  "警官「建物から離れて、広い場所へ移動してください」",
+  "市民「どこへ行けばいいんですか」",
+  "警官「海と反対方向です。走らないで、でも止まらないで」"]),
+ gzTalkScene("town","rise","night",[
+  "会社員「暗くて輪郭しか見えない」",
+  "同僚「輪郭だけで十分だよ。あれは大きすぎる」",
+  "会社員「明かりのある道へ行こう」"]),
+ /* ---- panic: just landed ---- */
+ gzTalkScene("town","panic","",[
+  "母親「手をつないで、離れないで」",
+  "小学生「お母さん、怖い。帰りたい」",
+  "母親「帰れる道を探すから、走って。振り返らないで」"]),
+ gzTalkScene("town","panic","",[
+  "会社員「車が動かない。道が詰まってる」",
+  "同僚「車を降りよう。歩いた方が速い」",
+  "会社員「うん。荷物は置いていく」"]),
+ gzTalkScene("town","panic","",[
+  "高校生「建物が倒れてる」",
+  "友達「そっちへ行くな。瓦礫が落ちてくる」",
+  "高校生「じゃあ駅の反対側へ」",
+  "友達「うん、走れ」"]),
+ gzTalkScene("town","panic","",[
+  "近所の人「おばあさん、こっちです。手を貸します」",
+  "近所のおばあさん「ありがとう。薬は持ったよ」",
+  "近所の人「ゆっくりでいいです。海から離れましょう」"]),
+ gzTalkScene("town","panic","",[
+  "警官「避難所は高台の学校です。海と反対へ進んでください」",
+  "市民「家族がまだ家にいるんです」",
+  "警官「戻らないでください。名前をこちらで記録します」"]),
+ gzTalkScene("town","panic","",[
+  "父親「スマホが繋がらない」",
+  "母親「後でいい。今は子供を連れて高台へ」",
+  "父親「うん。靴紐、結び直して」"]),
+ gzTalkScene("town","panic","",[
+  "店員「店を閉めます。皆さん、裏口から出てください」",
+  "客「会計はどうするんですか」",
+  "店員「後でいいです。今は逃げてください」"]),
+ gzTalkScene("town","panic","",[
+  "小学生「足が震えて動けない」",
+  "先生「大丈夫。私の手を握って。一歩ずつ行こう」",
+  "小学生「うん……行く」"]),
+ gzTalkScene("sea","panic","",[
+  "船員「上陸しました。街の方へ向かってます」",
+  "船長「港に近づくな。沖で待機する」",
+  "船員「了解。家族に連絡したいんですが」",
+  "船長「短く済ませろ。無線は空けておけ」"]),
+ gzTalkScene("town","panic","",[
+  "会社員「地面にひびが入ってる」",
+  "同僚「足元を見て。ガラスも散ってる」",
+  "会社員「うん。建物の下は通らない」"]),
+ /* ---- rampage ---- */
+ gzTalkScene("town","rampage","",[
+  "会社員「避難所はどこだっけ」",
+  "同僚「高台の学校。あの列について行こう」",
+  "会社員「水は持った？」",
+  "同僚「持った。スマホの電池は残しておこう」"]),
+ gzTalkScene("town","rampage","fire",[
+  "市民「火事が広がってる」",
+  "消防団員「風下へ行かないでください。煙を吸います」",
+  "市民「分かりました。あちらの道へ回ります」"]),
+ gzTalkScene("town","rampage","beamCharge",[
+  "高校生「背中が光ってる」",
+  "友達「離れて。建物の陰に入ろう」",
+  "高校生「うん。見ないで走る」"]),
+ gzTalkScene("town","rampage","beam",[
+  "会社員「今の光、何だ」",
+  "同僚「分からない。でも近づいちゃだめだ」",
+  "会社員「耳が痛い。しゃがんで」"]),
+ gzTalkScene("town","rampage","roar",[
+  "小学生「大きな声がして、耳が痛い」",
+  "母親「耳をふさいで。手は離さないで」",
+  "小学生「窓がバリバリいったよ」",
+  "母親「建物から離れよう」"]),
+ gzTalkScene("town","rampage","jsdf",[
+  "市民「自衛隊が撃ってる」",
+  "近所の人「当たってるのに、止まらない」",
+  "市民「ここにいても危ない。避難所へ行こう」"]),
+ gzTalkScene("town","rampage","blackout",[
+  "店員「停電しました。懐中電灯はレジの下です」",
+  "客「外の信号も消えてます」",
+  "店員「車に気をつけて、ゆっくり出てください」"]),
+ gzTalkScene("town","rampage","",[
+  "母親「子供の靴が片方ない」",
+  "父親「抱っこする。ガラスが落ちてるから」",
+  "母親「ありがとう。避難所まであと少し」"]),
+ gzTalkScene("town","rampage","",[
+  "近所のおばあさん「家に猫が残ってるの」",
+  "近所の人「今は戻れません。避難所で名前を伝えましょう」",
+  "近所のおばあさん「……分かった。あの子は賢いから」"]),
+ gzTalkScene("town","rampage","",[
+  "駅員「電車は止まっています。ホームから離れてください」",
+  "通勤客「家まで歩くしかないですね」",
+  "駅員「海側の道は避けてください。案内図はこちらです」"]),
+ gzTalkScene("town","rampage","",[
+  "高校生「ニュースがずっと同じ映像を流してる」",
+  "友達「現場が近すぎて、カメラも逃げてるんだよ」",
+  "高校生「家族に連絡ついた？」",
+  "友達「ついた。避難所で落ち合う」"]),
+ gzTalkScene("town","rampage","fire",[
+  "消防団員「水を運んでください。火の粉が飛んでます」",
+  "市民「はい。あちらの家は、もう誰もいませんか」",
+  "消防団員「確認しました。近づかないでください」"]),
+ gzTalkScene("town","rampage","",[
+  "会社員「会社のビル、あの辺だよね」",
+  "同僚「今は考えない。生きてれば、後で何とかなる」",
+  "会社員「うん。まず避難所だ」"]),
+ gzTalkScene("sea","rampage","",[
+  "漁師「港の明かりが消えた」",
+  "漁師「停電だな。船は沖で待つしかない」",
+  "漁師「家族が心配だ」",
+  "漁師「無線で名前を伝えよう」"]),
+ gzTalkScene("town","rampage","night",[
+  "市民「暗くて道が分からない」",
+  "警官「懐中電灯の明かりについてきてください」",
+  "市民「ありがとうございます。子供がいます」",
+  "警官「ゆっくりで大丈夫です」"]),
+ gzTalkScene("town","rampage","rain",[
+  "母親「雨で子供が濡れてる」",
+  "近所の人「この上着を使ってください」",
+  "母親「ありがとうございます。避難所はあちらですか」",
+  "近所の人「はい。高台の方です」"]),
+ /* ---- after ---- */
+ gzTalkScene("town","after","",[
+  "会社員「静かになった」",
+  "同僚「海の方へ消えていったらしい」",
+  "会社員「本当にいたんだね、あれ」"]),
+ gzTalkScene("town","after","",[
+  "母親「大丈夫。もう大きな音はしないよ」",
+  "小学生「帰れる？」",
+  "母親「確認が終わるまで、ここにいようね」"]),
+ gzTalkScene("town","after","",[
+  "近所の人「避難所に毛布が届きました」",
+  "近所のおばあさん「ありがとう。温かいお茶もあるのね」",
+  "近所の人「ゆっくり休んでください」"]),
+ gzTalkScene("sea","after","",[
+  "漁師「海面に何も見えない」",
+  "漁師「夢みたいな一日だった」",
+  "漁師「夢じゃない。港の傷跡を見ろ」"]),
+ gzTalkScene("town","after","",[
+  "高校生「街の復旧には時間がかかるって」",
+  "友達「まず家族と会えたのが一番だよ」",
+  "高校生「うん。家は、後で考える」"]),
+ gzTalkScene("town","after","fire",[
+  "消防団員「火はだいぶ収まりました」",
+  "市民「ありがとうございます。近づいてもいいですか」",
+  "消防団員「まだ熱い所があります。案内するまで待ってください」"]),
+ gzTalkScene("sea","after","",[
+  "船員「港へ戻れますか」",
+  "船長「指示を待て。漂流物が多いはずだ」",
+  "船員「了解。見張りを続けます」"]),
+ gzTalkScene("town","after","night",[
+  "会社員「夜が明けるまで、ここにいるしかないね」",
+  "同僚「寝られなくても、横になっておこう」",
+  "会社員「うん。スマホは充電しておく」"]),
+ /* ---- Wadatsumi operation, by stage ---- */
+ gzTalkScene("sea","wada-plan","",[
+  "漁師「民間船が集まってる。作戦が始まるらしい」",
+  "漁師「俺たちも行くのか」",
+  "漁師「呼ばれたら行く。船の準備だけしておけ」"]),
+ gzTalkScene("town","wada-plan","",[
+  "会社員「海神作戦って、民間の船を使うらしい」",
+  "同僚「自衛隊の攻撃が効かなかったからだね」",
+  "会社員「漁師の人たちが心配だ」"]),
+ gzTalkScene("sea","wada-lure","",[
+  "船員「震電が上空を旋回してます」",
+  "船長「誘導が始まった。進路を空けろ」",
+  "船員「了解。海へ戻ってきました」"]),
+ gzTalkScene("town","wada-lure","",[
+  "高校生「海へ戻っていく」",
+  "友達「作戦通りなのかな」",
+  "高校生「分からない。でも街から離れるのは助かる」"]),
+ gzTalkScene("sea","wada-wrap","",[
+  "漁師「ワイヤーが張られてる」",
+  "漁師「巻き付けるまで、船の位置を保て」",
+  "漁師「波で引っ張られる。気をつけろ」"]),
+ gzTalkScene("sea","wada-sink","",[
+  "船員「沈んでいきます。泡が海面を覆ってます」",
+  "船長「距離を保て。巻き込まれるな」",
+  "船員「了解。まだ動いてます」"]),
+ gzTalkScene("town","wada-sink","",[
+  "会社員「深い海へ沈める計画だって」",
+  "同僚「圧力で弱らせるんだね」",
+  "会社員「うまくいくといいけど」"]),
+ gzTalkScene("sea","wada-deep","",[
+  "船員「海面が静かになりました」",
+  "船長「油断するな。深い所でまだ動いているはずだ」",
+  "船員「はい。無線を聞いています」"]),
+ gzTalkScene("sea","wada-ascent","",[
+  "漁師「引き上げが始まった。気球が見える」",
+  "漁師「ロープを渡せ。俺たちが引く」",
+  "漁師「無理をするな。船を傷めるぞ」"]),
+ gzTalkScene("town","wada-ascent","",[
+  "高校生「浮かんでくる」",
+  "友達「弱ってるらしいけど、まだ怖い」",
+  "高校生「避難所から離れないでおこう」"]),
+ gzTalkScene("sea","wada-surface","",[
+  "船員「浮上しました。かなり弱ってます」",
+  "船長「近づくな。背鰭の様子を見ていろ」",
+  "船員「了解。……また光り始めてます」"]),
+ gzTalkScene("town","wada-surface","",[
+  "会社員「背中が光ってる」",
+  "同僚「避難所の中へ入ろう」",
+  "会社員「うん。窓から離れて」"]),
+ gzTalkScene("sea","wada-final","",[
+  "船員「震電が向かってます」",
+  "船長「全員、伏せろ。衝撃に備えろ」",
+  "船員「了解。目を離しません」"]),
+ gzTalkScene("town","wada-final","",[
+  "高校生「飛行機がまっすぐ向かってる」",
+  "友達「口の中へ行くつもりなの」",
+  "高校生「避難所の中へ入ろう」"]),
+ gzTalkScene("sea","wada-collapse","",[
+  "船員「当たった。頭の辺りが崩れてます」",
+  "船長「パラシュートを探せ。操縦士が脱出しているはずだ」",
+  "船員「見えました。降りてきてます」"]),
+ gzTalkScene("town","wada-collapse","",[
+  "高校生「爆発した」",
+  "友達「パラシュートが見えた。生きてる」",
+  "高校生「沈んでいく……」"]),
+ gzTalkScene("sea","wada-aftermath","",[
+  "漁師「沈んでいく。終わったのか」",
+  "漁師「作戦は成功したって連絡が来た」",
+  "漁師「……港へ戻ろう。家族が待ってる」"]),
+ gzTalkScene("town","wada-aftermath","",[
+  "母親「終わったみたいだよ」",
+  "小学生「もう帰れる？」",
+  "母親「確認が終わったらね。今日はよく頑張ったね」"])
+];
 var GZ_HARD_WORDS=["咆哮","避難指示","観測装置","封鎖","内陸",
  "特番","浮上","生体反応","航跡","沿岸部","復旧","配置",
  "駆逐艦","海神作戦","フロン","震電"];
-function gzTalkLineFor(speaker,phase,ctxKind,pool,extra,isReply){
- var scared=(phase==="panic"||phase==="rampage"||
-  phase==="rise"||phase==="fins"||phase==="rumble"||
-  phase==="object"||phase.indexOf("wada-")===0);
- if(speaker==="小学生"){
-  if(isReply)return speaker+"「"+gzPick(GZ_TALK.childReplies)+"」";
-  var cp=scared?GZ_TALK.childScared:GZ_TALK.childCalm;
-  return speaker+"「"+gzPick(cp)+"」";
- }
- if(speaker==="母親"&&scared&&rnd()<0.6)
-  return speaker+"「"+gzPick(GZ_TALK.motherPanic)+"」";
- var obs=(extra.length&&rnd()<0.4)?gzPick(extra):gzPick(pool);
- if(isReply){
-  var rp=speaker==="老人"?GZ_TALK.elderReplies:GZ_TALK.replies;
-  return speaker+"「"+gzPick(rp)+
-   (rnd()<0.55?"。"+obs:"")+gzPick(GZ_TALK.closers)+"」";
- }
- var op=speaker==="老人"?GZ_TALK.elderOpeners:GZ_TALK.openers;
- return speaker+"「"+gzPick(op)+obs+gzPick(GZ_TALK.closers)+"」";
+function gzTalkFacts(phase,ctxKind){
+ var env={};try{env=cityEnv()||{};}catch(e){}
+ var fires=0;try{fires=Object.keys(gzFires||{}).length;}catch(e){}
+ var facts={
+  rain:(env.rain||0)>0.3,night:(env.night||0)>0.5,
+  cloud:(env.cloud||0)>0.6&&!(env.rain>0.3),
+  fishMany:(typeof gzFish!=="undefined"&&gzFish.length>=24),
+  fishCount:(typeof gzFish!=="undefined"?gzFish.length:0),
+  wreckFerry:!!(gzOmen.wreckFound&&gzOmen.wreck&&
+   gzOmen.wreck.kind==="ferry"),
+  wreckCargo:!!(gzOmen.wreckFound&&gzOmen.wreck&&
+   gzOmen.wreck.kind!=="ferry"),
+  fire:fires>=2,
+  blackout:(typeof gzBlackouts!=="undefined"&&
+   gzBlackouts.length>0),
+  jsdf:(typeof gzJSDF!=="undefined"&&gzJSDF.length>0),
+  beamCharge:(typeof gz!=="undefined"&&gz.act==="beam"&&
+   (gz.charge||0)>0.15),
+  beam:(typeof gz!=="undefined"&&gz.act==="beam"&&
+   (gz.actPhase||0)>=(typeof GZ_BEAM!=="undefined"?GZ_BEAM.fire:9)),
+  roar:(typeof gz!=="undefined"&&gz.act==="roar")
+ };
+ if(facts.beam)facts.beamCharge=false;
+ return facts;
+}
+function gzTalkSceneFits(scene,phase,ctxKind,facts){
+ if(scene.phase!==phase)return false;
+ if(scene.ctx!=="any"&&scene.ctx!==ctxKind)return false;
+ if(scene.when&&!facts[scene.when])return false;
+ return true;
+}
+function gzTalkRenderScene(scene,facts){
+ return scene.lines.map(function(line){
+  return line.replace("{fish}",String(facts.fishCount||0));
+ });
 }
 function gzTalkGenerate(phase,ctxKind){
- var speakers=ctxKind==="sea"?GZ_TALK.seaSpeakers
-  :GZ_TALK.townSpeakers;
- var pool=gzTalkPool(phase,ctxKind);
- var env=cityEnv();
- var extra=[];
- if(gzFish.length>3)
-  extra.push("浮いてる魚、もう"+gzFish.length+"匹は数えた");
- if(gzOmen.wreckFound&&gzOmen.wreck)
-  extra.push((gzOmen.wreck.kind==="ferry"?"フェリー":"貨物船")+
-   "が大破したまま漂ってる");
- if(env.rain>0.3)extra.push("雨で視界が悪い");
- if(env.night>0.5)extra.push("暗くてよく見えない");
- if(env.cloud>0.6)extra.push("雲が低く垂れてる");
- for(var attempt=0;attempt<48;attempt++){
-  var a=gzPick(speakers),b=gzPick(speakers);
-  if(b===a)b=gzPick(speakers);
-  var obs=(extra.length&&rnd()<0.4)?gzPick(extra):gzPick(pool);
-  var lines=[];
-  lines.push(gzTalkLineFor(a,phase,ctxKind,pool,extra,false));
-  lines.push(gzTalkLineFor(b,phase,ctxKind,pool,[],true));
-  if(rnd()<0.45)
-   lines.push(gzTalkLineFor(a,phase,ctxKind,pool,[],false));
-  var key=gzTalkHash(lines.join("|"));
-  if(gzTalkRemember(key))return lines;
+ var facts=gzTalkFacts(phase,ctxKind);
+ var candidates=GZ_TALK_SCENES.filter(function(scene){
+  return gzTalkSceneFits(scene,phase,ctxKind,facts);
+ });
+ if(!candidates.length)return null;
+ /* Conditional scenes describe what is visibly happening now,
+    so they outrank generic scenes for the same phase. */
+ var conditional=candidates.filter(function(s){return !!s.when;});
+ var pool=(conditional.length&&rnd()<0.72)?conditional:candidates;
+ var used=gzTalkUsedLoad();
+ var fresh=pool.filter(function(scene){
+  var lines=gzTalkRenderScene(scene,facts);
+  return !used.set[gzTalkHash(lines.join("|"))];
+ });
+ if(fresh.length){
+  var scene=gzPick(fresh);
+  var lines=gzTalkRenderScene(scene,facts);
+  gzTalkRemember(gzTalkHash(lines.join("|")));
+  return lines;
  }
- return null; /* every try collided: stay silent rather
-                 than repeat a conversation */
+ /* Every fitting exchange has been heard. Reuse the one heard
+    longest ago rather than going silent for the rest of the
+    session, and move it to the back of the history. */
+ var best=null,bestAt=1e18,bestLines=null;
+ pool.forEach(function(scene){
+  var lines=gzTalkRenderScene(scene,facts);
+  var key=gzTalkHash(lines.join("|"));
+  var at=used.list.indexOf(key);
+  if(at>=0&&at<bestAt){bestAt=at;best=key;bestLines=lines;}
+ });
+ if(best){
+  used.list.splice(bestAt,1);used.list.push(best);
+  try{localStorage.setItem("damplow.talkUsed.v1",
+   JSON.stringify(used.list));}catch(e){}
+  return bestLines;
+ }
+ return null;
 }
-function gzTalkQueue(lines,urgent){
+function gzTalkQueue(lines,urgent,phase){
  if(!lines)return;
  var now=performance.now()/1000;
  /* each line waits for the previous line's reading
@@ -14043,7 +14543,7 @@ function gzTalkQueue(lines,urgent){
   (gzTalk.shownAt||0)+(gzTalk.shownDur||0));
  lines.forEach(function(text){
   gzTalk.q.push({text:text,at:at,urgent:!!urgent,
-   phase:gzTalkPhase()});
+   phase:phase||gzTalkPhase()});
   at+=gzTalkReadTime(text,urgent);
  });
  if(gzTalk.q.length>9)gzTalk.q.splice(0,gzTalk.q.length-9);
@@ -14055,7 +14555,7 @@ function gzTalkPanic(kind){
  if(gzTalk.panicKind===kind)return;
  gzTalk.panicKind=kind;
  var phase=kind==="land"?"panic":kind==="rise"?"rise":"fins";
- gzTalkQueue(gzTalkGenerate(phase,gzTalkContext()),true);
+ gzTalkQueue(gzTalkGenerate(phase,gzTalkContext()),true,phase);
 }
 function gzTalkUpdate(dt){
  var now=performance.now()/1000;
@@ -14063,6 +14563,20 @@ function gzTalkUpdate(dt){
  var crewTalking=gz.landed===false&&(gz.swimAmt||0)>0.2&&
   (gz.appearT||0)>=14&&(gz.appearT||0)<=66;
  if(gzTalk.q.length){
+  /* A queued exchange belongs to the moment it was written
+     for. If the phase has moved on, drop the rest instead of
+     letting calm small talk continue into the panic, or a
+     surface-stage line surface during the final charge. The
+     one forward exception is the rise exchange queued while
+     he is still only an object in the sea. */
+  var _phaseNow=gzTalkPhase();
+  while(gzTalk.q.length&&gzTalk.q[0].phase&&
+   gzTalk.q[0].phase!==_phaseNow&&
+   !(gzTalk.q[0].phase==="rise"&&
+     (_phaseNow==="object"||_phaseNow==="fins"))&&
+   !(gzTalk.q[0].phase==="panic"&&_phaseNow==="rise"))
+   gzTalk.q.shift();
+  if(!gzTalk.q.length){gzTalk.next=Math.min(gzTalk.next,3);return;}
   var head=gzTalk.q[0];
   var scriptWait=crewTalking||
    (now-gzTalk.scriptAt<(head.urgent?1.2:4.5));
@@ -14077,10 +14591,13 @@ function gzTalkUpdate(dt){
  if(now-gzTalk.scriptAt<5){gzTalk.next=2;return;}
  var phase=gzTalkPhase(),ctxKind=gzTalkContext();
  gzTalkQueue(gzTalkGenerate(phase,ctxKind),
-  phase==="panic"||phase==="rise"||phase==="fins");
- gzTalk.next=(phase==="calm"?20+rnd()*16:
-  phase==="panic"||phase==="rampage"?14+rnd()*10:
-  15+rnd()*11);
+  phase==="panic"||phase==="rise"||phase==="fins",phase);
+ /* Fewer, better exchanges: people fleeing a rampage do not
+    start a fresh chat every fourteen seconds. */
+ gzTalk.next=(phase==="calm"?24+rnd()*18:
+  phase==="panic"?18+rnd()*12:
+  phase==="rampage"?20+rnd()*14:
+  18+rnd()*14);
 }
 /* ---- the long omen ---- */
 function gzOmenBeat(text,newsTitle){
@@ -14160,7 +14677,7 @@ function gzOmenDiscoverWreck(){
  gzOmenBeat("速報「東京湾で"+name+"が大破しているのが発見されました。救助に向かっています」",
   "速報・船舶大破");
  gzFocusEvent(sh.x,sh.y,9);
- gzTalkQueue(gzTalkGenerate("wreck","sea"),true);
+ gzTalkQueue(gzTalkGenerate("wreck","sea"),true,"wreck");
 }
 function gzOmenLongUpdate(dt){
  var t=gz.omenT/GZ_OMEN_SCALE; /* beats in original seconds */
@@ -14454,7 +14971,7 @@ function gzWadaUpdate(dt){
    gzWadaBeat("速報「巨大生物が浮上しました。かなり弱っています」",
     "浮上");
    gzTalkQueue(gzTalkGenerate("wada-surface",
-    gzTalkContext()),true);
+    gzTalkContext()),true,"wada-surface");
   }
  }else if(ph==="surface"){
   gz.roll=Math.sin(performance.now()/900)*0.05;
