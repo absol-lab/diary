@@ -190,26 +190,56 @@ function renderHome(){
     { id: 'dragon', label: '空に竜', short: '竜', icon: 'dragon', code: 2,
       cover: 55, humidity: 60, temperature: 15, color: '#3a7a5a' }
   ];
+  /* v7.225 (翔万 2026-12-18 05:16): 天気アイコンを古い
+     Windows風にする。今までの滑らかな曲線・丸い線端・
+     単色ベタ塗りは現代のアイコンに見えた。16x16の画素
+     地図を32pxへ整数倍し、黒い輪郭・限定色・灰色の
+     陰（ディザ代わり）だけで描く。選択盤面とhouse/city
+     左ボタンは同じ iconSvg を使うので全部そろう。 */
+  var ICON_PALETTE = {
+    K: '#000000', W: '#ffffff', G: '#808080',
+    Y: '#ffff00', O: '#ff8000', B: '#0000ff',
+    D: '#000080', C: '#00ffff', c: '#80c0ff',
+    T: '#008080', N: '#008000', L: '#80ff80',
+    R: '#ff0000'
+  };
   var ICONS = {
-    real: '<circle cx="24" cy="24" r="15"/><path d="M31 17 L27 27 L17 31 L21 21 Z" fill="currentColor" stroke="none"/><circle cx="24" cy="24" r="2" fill="currentColor" stroke="none"/>',
-    sun: '<circle cx="24" cy="24" r="8" fill="currentColor" stroke="none"/><path d="M24 5v6M24 37v6M5 24h6M37 24h6M10 10l4 4M34 34l4 4M38 10l-4 4M14 34l-4 4"/>',
-    cloud: '<path d="M14 36h22a8 8 0 0 0 1-16 13 13 0 0 0-25 3 7 7 0 0 0 2 13Z" fill="currentColor" stroke="none"/>',
-    rain: '<path d="M14 29h22a8 8 0 0 0 1-16 13 13 0 0 0-25 3 7 7 0 0 0 2 13Z" fill="currentColor" stroke="none"/><path d="M16 34l-3 8M25 34l-3 8M34 34l-3 8"/>',
-    heavy: '<path d="M14 27h22a8 8 0 0 0 1-16 13 13 0 0 0-25 3 7 7 0 0 0 2 13Z" fill="currentColor" stroke="none"/><path d="M13 31l-4 11M20 31l-4 11M27 31l-4 11M34 31l-4 11M41 31l-4 11"/>',
-    thunder: '<path d="M14 28h22a8 8 0 0 0 1-16 13 13 0 0 0-25 3 7 7 0 0 0 2 13Z" fill="currentColor" stroke="none"/><path d="M27 27 L19 39h6l-3 7 10-13h-7l4-6Z" fill="#f2c14e" stroke="none"/>',
-    snow: '<path d="M14 28h22a8 8 0 0 0 1-16 13 13 0 0 0-25 3 7 7 0 0 0 2 13Z" fill="currentColor" stroke="none"/><path d="M16 34v8M12 36l8 4M20 36l-8 4M32 34v8M28 36l8 4M36 36l-8 4"/>',
-    fog: '<path d="M10 16h28M6 24h36M10 32h28M14 40h20"/>',
-    hail: '<path d="M14 28h22a8 8 0 0 0 1-16 13 13 0 0 0-25 3 7 7 0 0 0 2 13Z" fill="currentColor" stroke="none"/><circle cx="16" cy="36" r="3" fill="currentColor" stroke="none"/><circle cx="25" cy="41" r="3" fill="currentColor" stroke="none"/><circle cx="34" cy="36" r="3" fill="currentColor" stroke="none"/>',
-    frog: '<circle cx="15" cy="15" r="6"/><circle cx="33" cy="15" r="6"/><circle cx="15" cy="15" r="2" fill="currentColor" stroke="none"/><circle cx="33" cy="15" r="2" fill="currentColor" stroke="none"/><path d="M8 30a16 12 0 0 0 32 0 16 12 0 0 0-32 0Z"/><path d="M17 31q7 5 14 0"/>',
-    fish: '<path d="M5 24q11-12 24-8l12-7-3 15 3 15-12-7Q16 36 5 24Z" fill="currentColor" stroke="none"/><circle cx="15" cy="21" r="2" fill="#c0c0c0" stroke="none"/>',
-    tornado: '<path d="M7 8h34M11 16h27M15 24h20M19 32h13M22 40h7M24 40q-2 4 2 5"/>',
-    dragon: '<path d="M6 30q10-16 24-14l12-8-2 10q4 8-4 12-14 7-30 0Z" fill="currentColor" stroke="none"/><path d="M20 18q-4-10-14-12 6 6 6 12M14 34q-6 4-10 2 6 4 12 2"/>'
+    real: '.....KKKK......./...KKTTTTKK...../..KTTWTTTTTTK.../.KTNNTTTTNNTTK../.KNNNNTTNNNNK.../KTTNNNTTTTTNNK../KTTTTTTNNNTTTK../KTTWTTTTTTTTTK../KTTTTNNNTTTTTK../KTTNNNNNTTTTK.../.KTTNNNTTTTK..../.KTTTTTTTTTK..../..KTTNNTTTK...../...KKTTTTKK...../.....KKKK......./................',
+    sun: '.......Y......../...Y...Y...Y..../....Y..Y..Y...../.....KKKKKK...../..Y.KYYYYYYK.Y../...KYYWWYYYYK.../....KYWYYYYYK.../.YYKYYYYYYYYKYY./.YYKYYYYYYYYKYY./....KYYYYYYYK.../...KYYYYOOYYK.../..Y.KYYOOOYK.Y../.....KKKKKK...../....Y..Y..Y...../...Y...Y...Y..../.......Y........',
+    cloud: '................/....KKK..KKK..../..KKWWWKKWWWKK../.KWWWWWWWWWWWWK./KWWWWWWWWWWWWWWK/KWWGWWWWWWGWWWWK/KWWWWWWWWWWWWWWK/KWWGGWWGGWWGGGGK/.KKKKKKKKKKKKKK./................/................/................/................/................/................/................',
+    rain: '................/....KKK..KKK..../..KKWWWKKWWWKK../.KWWWWWWWWWWWWK./KWWWWWWWWWWWWWWK/KWWGWWWWWWGWWWWK/KWWWWWWWWWWWWWWK/KWWGGWWGGWWGGGGK/.KKKKKKKKKKKKKK./..B...B...B...../.B...B...B....../B...B...B......./................/..B...B...B...../.B...B...B....../................',
+    heavy: '................/....KKK..KKK..../..KKWWWKKWWWKK../.KWWWWWWWWWWWWK./KWWWWWWWWWWWWWWK/KWWGWWWWWWGWWWWK/KWWWWWWWWWWWWWWK/KWWGGWWGGWWGGGGK/.KKKKKKKKKKKKKK./.D..D..D..D...../D..D..D..D....../D..D..D..D....../.D..D..D..D...../D..D..D..D....../D..D..D..D....../................',
+    thunder: '................/....KKK..KKK..../..KKWWWKKWWWKK../.KWWWWWWWWWWWWK./KWWWWWWWWWWWWWWK/KWWGWWWWWWGWWWWK/KWWWWWWWWWWWWWWK/KWWGGWWGGWWGGGGK/.KKKKKKKKKKKKKK./......KKK......./.....KYYK......./....KYYK......../...KYYYYYYK...../......KYYK....../.....KYYK......./....KYK.........',
+    snow: '................/....KKK..KKK..../..KKWWWKKWWWKK../.KWWWWWWWWWWWWK./KWWWWWWWWWWWWWWK/KWWGWWWWWWGWWWWK/KWWWWWWWWWWWWWWK/KWWGGWWGGWWGGGGK/.KKKKKKKKKKKKKK./..W...W...W...../.WcW.WcW.WcW..../..W...W...W...../................/....W...W......./...WcW.WcW....../....W...W.......',
+    fog: '................/....KKK..KKK..../..KKWWWKKWWWKK../.KWWWWWWWWWWWWK./KWWGGWWGGWWGGGGK/.KKKKKKKKKKKKKK./................/.GGGGGGGGGGGGGG./................/...GGGGGGGGGG.../................/.GGGGGGGGGGGGGG./................/....GGGGGGGG..../................/................',
+    hail: '................/....KKK..KKK..../..KKWWWKKWWWKK../.KWWWWWWWWWWWWK./KWWWWWWWWWWWWWWK/KWWGWWWWWWGWWWWK/KWWWWWWWWWWWWWWK/KWWGGWWGGWWGGGGK/.KKKKKKKKKKKKKK./..KK...KK...KK../.KWWK.KWWK.KWWK./.KWCK.KWCK.KWCK./..KK...KK...KK../.....KK...KK..../....KWWK.KWWK.../.....KK...KK....',
+    frog: '................/..KKK....KKK..../.KWWWK..KWWWK.../.KWKWK..KWKWK.../..KNNKKKKNNK..../.KNNNNNNNNNNK.../KNNLLNNNNLLNNK../KNNNNNNNNNNNNK../KNNKNNNNNNKNNK../.KNNKKKKKKNNK.../..KNNNNNNNNK..../...KKKKKKKK...../..KK......KK..../.KNNK....KNNK.../..KK......KK..../................',
+    fish: '................/................/.....KKKK......./...KKCCCCKK...../..KCCCCCCCCKK.K./.KCCKCCCCCCCKTK./KCCCCCCCCCCCKTTK/KCCCCCCCCCCCKTTK/.KCCCCCCCCCCKTK./..KCCCCCCCCKK.K./...KKCCCCKK...../.....KKKK......./................/................/................/................',
+    tornado: '.KKKKKKKKKKKKK../KWWGGWWGGWWGGGK./.KKKKKKKKKKKK.../..KGGWWGGWWK..../...KKKKKKKK...../....KWWWWK....../.....KKKK......./....KGGGGK....../.....KKKK......./......KWWK....../......KKK......./.....KGGK......./......KK......../.....KWK......../......K........./................',
+    dragon: '..........K.K.../.........KRKRK../....KK..KNNWNK../...KTTK.KNNNNK../..KTTTTKNNK.K.../.KTTKTTKNNK...../KTTK.KNNNNKKKK../KTTK.KNNNNNNNK../.KK..KNNK.KNNK../.....KNNK..KK.../....KNNK......../...KNNK..KK...../..KNNK..KNNK..../.KNNK....KK...../KNNK............/.KK.............'
   };
   function iconSvg(m) {
-    return '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true" ' +
-      'fill="none" stroke="currentColor" stroke-width="3" ' +
-      'stroke-linecap="round" stroke-linejoin="round">' +
-      (ICONS[m.icon] || ICONS.cloud) + '</svg>';
+    var rows = (ICONS[m.icon] || ICONS.cloud).split('/');
+    var rects = '';
+    for (var y = 0; y < rows.length; y++) {
+      var row = rows[y];
+      for (var x = 0; x < row.length;) {
+        var ch = row.charAt(x);
+        if (ch === '.') { x++; continue; }
+        var x2 = x + 1;
+        while (x2 < row.length && row.charAt(x2) === ch) x2++;
+        rects += '<rect x="' + x + '" y="' + y +
+          '" width="' + (x2 - x) + '" height="1" fill="' +
+          (ICON_PALETTE[ch] || '#000000') + '"/>';
+        x = x2;
+      }
+    }
+    return '<svg class="damplow-weather-pixel-icon" ' +
+      'data-weather-pixel-icon="' + m.icon + '" ' +
+      'viewBox="0 0 16 16" width="32" height="32" ' +
+      'aria-hidden="true" shape-rendering="crispEdges" ' +
+      'style="display:block;image-rendering:pixelated">' +
+      rects + '</svg>';
   }
   function modeById(id) {
     for (var i = 0; i < MODES.length; i++)
