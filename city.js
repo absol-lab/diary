@@ -19980,15 +19980,15 @@ function heliCockpitStatic(w,h,night){
  var lamps=["WARN","CAUT","GUN","MSL","LITE"];
  c.font="bold 8px monospace";
  for(var li=0;li<5;li++){
-  var lx=w*(0.300+li*0.082),ly=pt+h*0.202;
+  var lx=w*(0.305+li*0.075),ly=pt+h*0.190;
   c.fillStyle="#14161a";
   c.beginPath();c.arc(lx,ly,8,0,6.283);c.fill();
   c.strokeStyle=edge;c.lineWidth=1.5;
   c.beginPath();c.arc(lx,ly,8,0,6.283);c.stroke();
   c.fillStyle=ink;c.fillText(lamps[li],lx,ly+20);}
  /* toggle plates + labels */
- var sws=[[0.385,"MAN"],[0.465,"GUN"],
-  [0.585,"LITE"],[0.705,"SIGHT"]];
+ var sws=[[0.360,"MAN"],[0.430,"GUN"],
+  [0.600,"LITE"],[0.700,"SIGHT"]];
  c.font="bold 8px monospace";
  for(var si=0;si<4;si++){
   var sx=w*sws[si][0],sy=h*0.815;
@@ -20147,7 +20147,7 @@ function heliCockpitDraw(w,h){
   {on:heliWeapon.mslCd<=0,col:"#46e06a"},
   {on:night>0.5,col:"#ffd76a"}];
  for(var li=0;li<5;li++){
-  var lx=w*(0.300+li*0.082),ly=pt+h*0.202;
+  var lx=w*(0.305+li*0.075),ly=pt+h*0.190;
   var st=lampStates[li];
   var lit=st.on&&(!st.blink||
    Math.floor(now/300)%2===0);
@@ -20164,24 +20164,24 @@ function heliCockpitDraw(w,h){
     ctx.fill();}}}
  /* ---- airframe bar + missile state ---- */
  ctx.fillStyle="rgba(0,0,0,0.6)";
- ctx.fillRect(w*0.615,pt+h*0.172,w*0.17,8);
+ ctx.fillRect(w*0.630,pt+h*0.172,w*0.155,8);
  ctx.fillStyle=hpK>0.45?"#7ac74a":"#e0483a";
- ctx.fillRect(w*0.615,pt+h*0.172,w*0.17*hpK,8);
+ ctx.fillRect(w*0.630,pt+h*0.172,w*0.155*hpK,8);
  ctx.fillStyle=night>0.5?"#e8e4d2":"#f2f4f6";
  ctx.font="bold 10px monospace";
  ctx.textAlign="left";
  ctx.fillText("HULL "+Math.round(hpK*100),
-  w*0.615,pt+h*0.172-4);
+  w*0.630,pt+h*0.172-4);
  ctx.fillStyle=heliWeapon.mslCd>0?
   "#ffb020":"#46e06a";
  ctx.fillText(heliWeapon.mslCd>0
   ?"MSL "+heliWeapon.mslCd.toFixed(1)
-  :"MSL READY",w*0.615,pt+h*0.172+22);
+  :"MSL READY",w*0.630,pt+h*0.172+22);
  ctx.textAlign="center";
  /* ---- toggle switches: real states ---- */
  var swStates=[!!heliWeapon.manual,
   !!heliWeapon.mgHeld,night>0.5,true];
- var swX=[0.385,0.465,0.585,0.705];
+ var swX=[0.360,0.430,0.600,0.700];
  for(var si=0;si<4;si++){
   var sx=w*swX[si],sy=h*0.815;
   ctx.strokeStyle="#c8ccc2";ctx.lineWidth=3.4;
