@@ -5342,10 +5342,125 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      runtime-cached. Primitive fallbacks hide per fixture as
      each real model lands; a failed payload leaves them. */
   var bathFixtureState = { loaded: [], error: null };
+  /* v7.255 (Shoma 2026-12-18 07:46-07:47: does water collect
+     in the washbasin, can the drawers open, the washer and
+     toilet too): the vanity/toilet/washer GLBs were re-split
+     offline into named moving parts (drawerUpper/Lower with
+     drawer boxes, toiletLid/Seat on their hinge, washerDoor
+     on its hinge, drum and seal left in the body). Tapping
+     a part toggles it with a smooth ease; tapping the basin
+     cycles fill -> hold -> drain. Hit boxes are invisible
+     and only exist for picking. */
+  var bathOpenState = {
+    drawerUpper: 0, drawerLower: 0, washerDoor: 0,
+    toiletLid: 0, toiletSeat: 0, toiletStage: 0,
+    sink: "idle" };
+  var bathOpenTarget = {
+    drawerUpper: 0, drawerLower: 0, washerDoor: 0,
+    toiletLid: 0, toiletSeat: 0 };
+  var bathOpenParts = {};
+  bathFixtureState.open = bathOpenState;
+  function bathOpenToggle(kind) {
+    if (kind === "drawerUpper" || kind === "drawerLower" ||
+        kind === "washerDoor") {
+      bathOpenTarget[kind] = bathOpenTarget[kind] ? 0 : 1;
+    } else if (kind === "toilet") {
+      /* closed -> lid up -> lid+seat up -> closed */
+      bathOpenState.toiletStage =
+        (bathOpenState.toiletStage + 1) % 3;
+      bathOpenTarget.toiletLid =
+        bathOpenState.toiletStage >= 1 ? 1 : 0;
+      bathOpenTarget.toiletSeat =
+        bathOpenState.toiletStage >= 2 ? 1 : 0;
+    } else if (kind === "sink") {
+      bathOpenState.sink =
+        bathOpenState.sink === "idle" ? "filling"
+        : bathOpenState.sink === "filling" ? "full"
+        : bathOpenState.sink === "full" ? "draining"
+        : "filling";
+    }
+    return bathOpenState;
+  }
+  function updateBathOpen(dt) {
+    var moved = false;
+    Object.keys(bathOpenTarget).forEach(function (k) {
+      var cur = bathOpenState[k], tgt = bathOpenTarget[k];
+      if (cur === tgt) return;
+      var step = dt / 0.85;
+      bathOpenState[k] = tgt > cur
+        ? Math.min(tgt, cur + step) : Math.max(tgt, cur - step);
+      moved = true;
+    });
+    if (!moved && !updateBathOpen._applied) return;
+    updateBathOpen._applied = true;
+    function ease(t) { return t * t * (3 - 2 * t); }
+    ["drawerUpper", "drawerLower"].forEach(function (k) {
+      (bathOpenParts[k] || []).forEach(function (part) {
+        part.position.z = part._bathBaseZ +
+          ease(bathOpenState[k]) * 0.34;
+      });
+    });
+    (bathOpenParts.washerDoor || []).forEach(function (part) {
+      part.rotation.y = -ease(bathOpenState.washerDoor) * 1.75;
+    });
+    (bathOpenParts.toiletLid || []).forEach(function (part) {
+      part.rotation.x = -ease(bathOpenState.toiletLid) * 1.78;
+    });
+    (bathOpenParts.toiletSeat || []).forEach(function (part) {
+      part.rotation.x = -ease(bathOpenState.toiletSeat) * 1.62;
+    });
+  }
+  (function bathOpenPicking() {
+    var hitMat = mat("bathOpenHit", 1, 1, 1);
+    hitMat.alpha = 0; hitMat.disableLighting = true;
+    hitMat.disableDepthWrite = true;
+    hitMat.transparencyMode =
+      StandardMaterial.MATERIAL_ALPHABLEND;
+    /* [kind, planX, y, planZ, width, height, depth] */
+    var boxes = [
+      ["sink", 3.5, 0.93, 14.68, 0.62, 0.26, 0.5],
+      ["drawerUpper", 3.5, 0.625, 14.42, 0.62, 0.35, 0.2],
+      ["drawerLower", 3.5, 0.265, 14.42, 0.62, 0.37, 0.2],
+      ["washerDoor", 4.55, 0.45, 14.34, 0.52, 0.52, 0.18],
+      ["toilet", 2.7, 0.42, 14.42, 0.44, 0.34, 0.56]
+    ];
+    boxes.forEach(function (b) {
+      var m = MeshBuilder.CreateBox("bathOpenHit-" + b[0],
+        { width: b[4], height: b[5], depth: b[6] }, scene);
+      m.position.set(OX - b[1], b[2], b[3] - OZ);
+      m.material = hitMat; m.isPickable = true;
+      m.metadata = { bathOpen: b[0], noReflect: true,
+        neverGhost: true };
+      m.renderingGroupId = 3;
+      groups["1F"].push(m);
+      m.freezeWorldMatrix();
+    });
+    var down = null;
+    wrap.addEventListener("pointerdown", function (e) {
+      down = { x: e.clientX, y: e.clientY, t: performance.now(),
+        id: e.pointerId };
+    }, true);
+    wrap.addEventListener("pointerup", function (e) {
+      var d = down; down = null;
+      if (!d || d.id !== e.pointerId) return;
+      if (performance.now() - d.t > 450) return;
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14) return;
+      if (e.target.closest && e.target.closest(
+          "button,input,a,.hv-room-controls,#hvVideoWin")) return;
+      var rect = canvas.getBoundingClientRect();
+      var hit = scene.pick(e.clientX - rect.left,
+        e.clientY - rect.top, function (m) {
+          return !!(m.metadata && m.metadata.bathOpen &&
+            m.isEnabled());
+        });
+      if (hit && hit.hit && hit.pickedMesh)
+        bathOpenToggle(hit.pickedMesh.metadata.bathOpen);
+    }, true);
+  })();
   function loadBathFixtures() {
     function getPart() {
       return window.HV_BATH_B64 ? Promise.resolve(window.HV_BATH_B64)
-        : fetch("hv-bath-b64.js?v=7216").then(function (r) {
+        : fetch("hv-bath-b64.js?v=7255").then(function (r) {
             if (!r.ok) throw new Error("bath " + r.status);
             return r.text();
           }).then(function (t) { (0, eval)(t); return window.HV_BATH_B64; });
@@ -5416,7 +5531,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         (spec.y || 0) - min.y * sc,
         (spec.z - OZ) - (-cx * sin + cz * cos));
       root.getChildMeshes().forEach(function (m) {
-        m.freezeWorldMatrix();
+        var partName = String(m.name || "").split("_primitive")[0];
+        if (bathOpenTarget.hasOwnProperty(partName)) {
+          /* glTF nodes arrive with a rotation quaternion;
+             clear it so plain Euler animation drives the part */
+          m.rotationQuaternion = null;
+          m.rotation.set(0, 0, 0);
+          m._bathBaseZ = m.position.z;
+          (bathOpenParts[partName] =
+            bathOpenParts[partName] || []).push(m);
+          bathFixtureState.openParts =
+            Object.keys(bathOpenParts);
+        } else {
+          m.freezeWorldMatrix();
+        }
       });
       (bathFallback[spec.key] || []).forEach(function (m) {
         m.setEnabled(false);
@@ -13272,14 +13400,114 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     tubWater.position.copyFrom(P(3.05, 0.54, 11.98));
     tubWater.rotation.x = Math.PI / 2;
     tubWater.scaling.set(1.27, 0.48, 1);
-    tubWater.material = waterM; tubWater.isPickable = false;
+    /* v7.252 (Shoma 2026-12-18 07:47-07:48: why is that
+       part so dark, is the floating thing a duck, bring a
+       proper duck asset, it does not feel like it floats):
+       the dark part was this water surface itself -- a
+       72%-opaque blue-green disc with specular forced to
+       black by alphaMat, receiving the tub's shadow over a
+       dark interior, so it read as a navy slab. It is now
+       a pale, mostly-clear surface with a real specular
+       highlight and a faint emissive floor, and it no
+       longer receives shadows. */
+    var tubWaterM = alphaMat("physTubWater", 0.58, 0.76, 0.83, 0.5);
+    tubWaterM.specularColor = new Color3(0.95, 1, 1);
+    tubWaterM.specularPower = 110;
+    tubWaterM.emissiveColor = new Color3(0.045, 0.075, 0.09);
+    tubWater.material = tubWaterM; tubWater.isPickable = false;
     tubWater.metadata = { noReflect: true, neverGhost: true };
+    tubWater.renderingGroupId = 1;
     groups["1F"].push(tubWater);
-    tubWater.receiveShadows = true;
+    tubWater.receiveShadows = false;
+    /* The duck is now the real Rubber Duck Toy by Plat251
+       (Poly Haven, CC0), fetched as hv-duck-b64.js through
+       the payload queue: 4,288 tris decimated to ~3.1k,
+       diffuse capped at 512px, 92KB GLB, normalised offline
+       to 16cm long / 15cm tall with the origin at the
+       bottom centre. The two orange balls that used to be
+       the duck stay only as a load-failure fallback and
+       start hidden, so the primitive never flashes. */
     var duckM = mat("physDuck", 0.95, 0.78, 0.15);
     var duckBody = ball("physDuck", 0.11, 2.7, 0.58, 11.9, duckM, true);
     duckBody.scaling.set(1.25, 0.8, 0.9);
     var duckHead = ball("physDuckHead", 0.065, 2.62, 0.65, 11.9, duckM, true);
+    duckBody.setEnabled(false); duckHead.setEnabled(false);
+    var duckRoot = new TransformNode("bathDuck", scene);
+    duckRoot.position.copyFrom(P(2.72, 0.49, 11.9));
+    duckRoot.rotation.y = 0.7;
+    var duckState = { x: 2.72, z: 11.9, vx: 0.008, vz: 0.003,
+      yaw: 0.7, vyaw: 0, bob: 0, bobV: 0, bobTarget: 0,
+      pitch: 0, pitchTarget: 0, roll: 0, rollTarget: 0 };
+    var duckLoaded = false;
+    // soft contact shadow + expanding ripples at the
+    // waterline: without them the duck read as pasted on
+    // top of the water instead of floating in it
+    var duckShadowM = alphaMat("physDuckShadow", 0.08, 0.16, 0.2, 0.18);
+    var duckShadow = MeshBuilder.CreateDisc("physDuckShadow",
+      { radius: 0.085, tessellation: 32 }, scene);
+    duckShadow.rotation.x = Math.PI / 2;
+    duckShadow.scaling.set(1.25, 0.78, 1);
+    duckShadow.material = duckShadowM; duckShadow.isPickable = false;
+    duckShadow.metadata = { noReflect: true, neverGhost: true };
+    duckShadow.renderingGroupId = 2;
+    groups["1F"].push(duckShadow);
+    var duckRipples = [];
+    for (var dri = 0; dri < 3; dri++) {
+      var drm = alphaMat("physDuckRipple" + dri, 0.9, 0.97, 1, 0);
+      var drr = MeshBuilder.CreateTorus("physDuckRipple" + dri,
+        { diameter: 0.17, thickness: 0.0025, tessellation: 40 }, scene);
+      drr.rotation.x = Math.PI / 2;
+      drr.material = drm; drr.isPickable = false;
+      drr.metadata = { noReflect: true, neverGhost: true };
+      drr.renderingGroupId = 2;
+      groups["1F"].push(drr);
+      duckRipples.push({ mesh: drr, age: dri * 0.93, life: 2.8 });
+    }
+    function loadDuck() {
+      function getPart() {
+        return window.HV_DUCK_B64 ? Promise.resolve(window.HV_DUCK_B64)
+          : fetch("hv-duck-b64.js?v=7252").then(function (r) {
+              if (!r.ok) throw new Error("duck " + r.status);
+              return r.text();
+            }).then(function (t) {
+              (0, eval)(t); return window.HV_DUCK_B64;
+            });
+      }
+      return getPart().then(function (b64) {
+        if (!b64) throw new Error("duck payload missing");
+        return importPayloadB64(b64, "HV_DUCK_B64");
+      }).then(function (res) {
+        res.meshes.forEach(function (m) {
+          if (!m.parent) m.parent = duckRoot;
+          m.isPickable = false; m.receiveShadows = true;
+          m.metadata = { neverGhost: true };
+          if (m.material) {
+            m.material.maxSimultaneousLights = hvLightCap;
+            if ("directIntensity" in m.material)
+              m.material.directIntensity = 2.6;
+            if ("emissiveIntensity" in m.material)
+              m.material.emissiveIntensity = 0;
+            if ("metallic" in m.material) m.material.metallic = 0;
+            if ("roughness" in m.material)
+              m.material.roughness = 0.34;
+          }
+          if (m.getTotalVertices && m.getTotalVertices() > 0)
+            addCaster(m);
+          groups["1F"].push(m);
+        });
+        res.transformNodes.forEach(function (n) {
+          if (!n.parent) n.parent = duckRoot;
+        });
+        duckLoaded = true;
+        duckBody.setEnabled(false); duckHead.setEnabled(false);
+        refreshReflectionLists();
+      }).catch(function () {
+        // payload failed: the primitive fallback appears
+        // rather than no duck at all
+        duckBody.setEnabled(true); duckHead.setEnabled(true);
+      });
+    }
+    queuePayload(loadDuck);
     var drip = ball("physDrip", 0.018, 9.5, 1.1, 11.62, waterM, false);
     drip.setEnabled(false);
     // steam wisps (bath + kitchen): atmosphere puffs, no outline
@@ -13695,9 +13923,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // drainage, evaporation into bath humidity
       var pouring = acts.drink ? "bath" : acts.toilet ? "bath"
         : acts.eat ? "kitchen" : null;
+      /* v7.255: manual basin cycle wins over NPC use --
+         filling raises the level to the rim and holds it
+         there (plug in), the next tap drains it. */
+      if (bathOpenState.sink === "filling") {
+        pouring = "bath";
+        S.waterSink = clamp(S.waterSink + dtReal * 0.18, 0, 1);
+        if (S.waterSink >= 1) bathOpenState.sink = "full";
+      } else if (bathOpenState.sink === "full") {
+        if (pouring === "bath") pouring = null;
+      } else if (bathOpenState.sink === "draining") {
+        if (pouring === "bath") pouring = null;
+        S.waterSink = clamp(S.waterSink - dtReal * 0.28, 0, 1);
+        if (S.waterSink <= 0) bathOpenState.sink = "idle";
+      } else if (pouring === "bath") {
+        S.waterSink = clamp(S.waterSink + dtReal * 0.25, 0, 1);
+      } else {
+        S.waterSink = clamp(S.waterSink - dtReal * 0.12, 0, 1);
+      }
       S.faucet = pouring || 0;
-      if (pouring === "bath") S.waterSink = clamp(S.waterSink + dtReal * 0.25, 0, 1);
-      else S.waterSink = clamp(S.waterSink - dtReal * 0.12, 0, 1);
       if ((occupied.bath || 0) > 0)
         S.waterBath = clamp(S.waterBath + dtReal * 0.008, 0.3, 0.95);
       else S.waterBath = clamp(S.waterBath - dtReal * 0.0015, 0.42, 0.95);
@@ -13832,9 +14076,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         1 + (1 - S.candle) * 0.7);
       streamBath.setEnabled(S.faucet === "bath");
       streamKitchen.setEnabled(S.faucet === "kitchen");
-      sinkWater.position.y = 0.775 + S.waterSink * 0.04;
-      var sinkFill = 0.55 + S.waterSink * 0.45;
+      var sinkY = 0.755 + S.waterSink * 0.065;
+      sinkWater.position.y = sinkY;
+      sinkWater.setEnabled(S.waterSink > 0.02);
+      var sinkFill = 0.35 + S.waterSink * 0.65;
       sinkWater.scaling.set(sinkFill, 1, sinkFill * 0.72);
+      /* stream stretches from the spout (y0.94) to the
+         actual water surface instead of stopping mid-air */
+      var streamLen = Math.max(0.02, 0.94 - sinkY);
+      streamBath.scaling.y = streamLen / 0.12;
+      streamBath.position.y = 0.94 - streamLen / 2;
       tubWater.position.y = 0.4 + S.waterBath * 0.22;
       var tubFill = clamp((S.waterBath - 0.3) / 0.65, 0, 1);
       tubWater.scaling.set(1.16 + 0.28 * tubFill, 0.42 + 0.16 * tubFill, 1);
@@ -13851,7 +14102,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // per-frame visuals (v5.10): every mover is a small stateful
     // stochastic system -- born, steered by forces, dead, reborn
     // elsewhere. No phase, no orbit, no loop to recognise.
-    var candleFlick = 0.9, candleLean = 0, duckBob = 0, duckTilt = 0;
+    var candleFlick = 0.9, candleLean = 0;
     function spawnSmoke(sm, preAge) {
       sm.life = 6 + Math.random() * 6;
       sm.age = preAge ? Math.random() * sm.life : 0;
@@ -13923,6 +14174,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     function frame(dt, now) {
       if (dt <= 0) dt = 0.016;
       if (dt > 0.05) dt = 0.05;
+      updateBathOpen(dt);
       updateWind(dt);
       var wv = windVec(1);
       var daylight = envState && envState.daylight != null
@@ -14289,15 +14541,84 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             rn.size * (rn.state === "run" ? 1.9 : 1.15), rn.size * 0.5);
         });
       });
-      // duck buoyancy: OU bob/tilt on the tub water, no period
+      /* Duck buoyancy (v7.252): a small floating body, not
+         a bobbing ornament. Vertical motion is a damped
+         spring chasing an OU water target (overshoot and
+         settle, ~1cm), pitch/roll lag behind it, and the
+         duck drifts slowly around the tub on stochastic
+         steering with a soft elliptical boundary, turning
+         toward its drift. Ripples expand from the waterline
+         and the contact shadow breathes against the bob.
+         No period anywhere. */
       var wy = 0.4 + S.waterBath * 0.22;
-      duckBob = ou(duckBob, 0, 0.8, 0.016, dt);
-      duckTilt = ou(duckTilt, 0, 0.9, 0.11, dt);
-      duckBody.position.y = wy + 0.035 + duckBob;
-      duckBody.rotation.z = duckTilt;
-      duckBody.rotation.x = duckTilt * 0.6;
-      duckHead.position.y = wy + 0.105 + duckBob * 1.15;
-      duckHead.rotation.z = duckTilt;
+      var ds = duckState;
+      ds.bobTarget = ou(ds.bobTarget, 0, 1.35, 0.011, dt);
+      ds.bobV += ((ds.bobTarget - ds.bob) * 22 - ds.bobV * 3.4) * dt;
+      ds.bob += ds.bobV * dt;
+      ds.pitchTarget = ou(ds.pitchTarget, 0, 1.6, 0.045, dt);
+      ds.rollTarget = ou(ds.rollTarget, 0, 1.9, 0.055, dt);
+      var duckLag = 1 - Math.exp(-dt / 0.55);
+      ds.pitch += (ds.pitchTarget - ds.pitch) * duckLag +
+        ds.bobV * dt * 0.22;
+      ds.roll += (ds.rollTarget - ds.roll) * duckLag -
+        ds.bobV * dt * 0.16;
+      ds.vx += gauss() * dt * 0.012;
+      ds.vz += gauss() * dt * 0.008;
+      var duckQ = Math.pow((ds.x - 3.05) / 0.5, 2) +
+        Math.pow((ds.z - 11.98) / 0.18, 2);
+      if (duckQ > 0.5) {
+        var duckPull = (duckQ - 0.5) * dt * 0.1;
+        ds.vx += (3.05 - ds.x) * duckPull;
+        ds.vz += (11.98 - ds.z) * duckPull * 2.2;
+      }
+      var duckDamp = Math.exp(-dt * 0.55);
+      ds.vx *= duckDamp; ds.vz *= duckDamp;
+      var duckSpeed = Math.hypot(ds.vx, ds.vz);
+      if (duckSpeed > 0.045) {
+        ds.vx *= 0.045 / duckSpeed; ds.vz *= 0.045 / duckSpeed;
+        duckSpeed = 0.045;
+      }
+      ds.x += ds.vx * dt; ds.z += ds.vz * dt;
+      ds.vyaw = ou(ds.vyaw, 0, 2.4, 0.05, dt);
+      if (duckSpeed > 0.008) {
+        // model forward is +Z in world; plan x is mirrored
+        var duckWant = Math.atan2(-ds.vx, ds.vz);
+        var duckDiff = Math.atan2(Math.sin(duckWant - ds.yaw),
+          Math.cos(duckWant - ds.yaw));
+        ds.yaw += clamp(duckDiff, -dt * 0.45, dt * 0.45);
+      }
+      ds.yaw += ds.vyaw * dt;
+      duckRoot.position.set(OX - ds.x, wy - 0.038 + ds.bob,
+        ds.z - OZ);
+      duckRoot.rotation.set(ds.pitch, ds.yaw, ds.roll);
+      if (!duckLoaded && duckBody.isEnabled()) {
+        duckBody.position.set(OX - ds.x, wy + 0.018 + ds.bob,
+          ds.z - OZ);
+        duckBody.rotation.set(ds.pitch, ds.yaw, ds.roll);
+        duckHead.position.set(
+          OX - (ds.x - Math.sin(ds.yaw) * 0.045),
+          wy + 0.088 + ds.bob * 1.1,
+          ds.z + Math.cos(ds.yaw) * 0.045 - OZ);
+        duckHead.rotation.set(ds.pitch, ds.yaw, ds.roll);
+      }
+      duckShadow.position.set(OX - ds.x, wy + 0.0015, ds.z - OZ);
+      var duckShadowScale = clamp(1.18 - ds.bob * 2.2, 0.95, 1.35);
+      duckShadow.scaling.set(1.25 * duckShadowScale,
+        0.78 * duckShadowScale, 1);
+      duckShadowM.alpha = clamp(0.17 - ds.bob * 1.1, 0.1, 0.23);
+      duckRipples.forEach(function (rp) {
+        rp.age += dt * (0.82 + duckSpeed * 7);
+        if (rp.age > rp.life) {
+          rp.age -= rp.life; rp.life = 2.5 + Math.random() * 0.9;
+        }
+        var ru = rp.age / rp.life;
+        var rScale = 0.72 + ru * 1.35;
+        rp.mesh.position.set(OX - ds.x, wy + 0.0025, ds.z - OZ);
+        rp.mesh.scaling.set(rScale, rScale * 0.72, 1);
+        rp.mesh.material.alpha =
+          0.3 * Math.pow(1 - ru, 1.6) * clamp(S.waterBath, 0, 1);
+        rp.mesh.setEnabled(S.waterBath > 0.34);
+      });
       // candle flame: OU flicker, leans with the window draft
       var draft = S.rooms.kitchen.window * S.wind;
       candleFlick = clamp(ou(candleFlick, 0.92 - draft * 0.12,
@@ -15959,6 +16280,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         trees: treeState, lab: window.HVWorld.getLab(),
         scale: { unit: "1m", personHeight: 1.86, site: [34, 18], mainHouse: [11, 13], atelier: [6, 12], camp: [12, 14], wallHeight: WALL_H, interiorWallHeight: 2.55, campWallHeight: CAMP.wallH, atelierCeiling: 3.6 },
         secretDoorOpen: +secretDoor.open.toFixed(2),
+        bathFixtures: bathFixtureState,
         se: window.HVSE ? window.HVSE.getState() : null,
         fps: Math.round(engine.getFps())
       };
@@ -15973,6 +16295,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return window.HVWorld.getState();
     },
     togglePlanHouse: function () { return togglePlanHouse(); },
+    toggleBathOpen: function (kind) {
+      return bathOpenToggle(kind);
+    },
     getPlanHouse: function () { return { active: planHouse.active, mirrored: true }; },
     setWallMode: function (mode) {
       if (mode !== "auto" && mode !== "none") throw new Error("wallMode: auto|none");
