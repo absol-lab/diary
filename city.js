@@ -563,7 +563,7 @@ toolsEl.appendChild(labelsBtn);
 var northBtn=document.createElement("button");northBtn.type="button";
 northBtn.className="sc-tool";
 northBtn.addEventListener("click",function(){
- camFocusUserOperate();
+ if(camFocusUserOperate()==="blocked")return;
  var r=stage.getBoundingClientRect();
  setMapRot(0,r.width/2,r.height/2);syncTools();
  msg=viewMode==="top"?"北が上":"北は右上";updateStatus();});
@@ -592,6 +592,12 @@ var camFocusAuto=false;
 var camFocusVel={x:0,y:0};
 var camFocusZoomVel=0;
 var camFocusArrived=false,camFocusArrivedAt=0;
+/* Shoma 2026-12-17 11:50: the automatic focus cannot
+   be released until Godzilla has first reached the
+   centre of the screen. camFocusCentred latches that
+   moment; only the next screen operation after it
+   releases the focus to free view. */
+var camFocusCentred=false;
 /* v7.19 (Shoma 17:13): he was in frame yet the focus
    could not be released. The old "arrived" test needed
    him within 6% of screen centre, but the creep's
@@ -613,6 +619,7 @@ var camFocusTgtVel={x:0,y:0};
 function camFocusResetApproach(){
  camFocusVel.x=0;camFocusVel.y=0;
  camFocusZoomVel=0;camFocusArrived=false;
+ camFocusCentred=false;
  camFocusPrevFx=null;camFocusPrevFy=null;
  camFocusPrevMode="";
  camFocusTgtVel.x=0;camFocusTgtVel.y=0;
@@ -626,6 +633,12 @@ try{camFocusMode=localStorage.getItem("hvSimCityCamFocus")
    viewer instead of fighting either controller. A
    manual Godzilla-focus choice is left alone. */
 function camFocusUserOperate(){
+ /* Before he has reached screen centre the focus
+    cannot be released at all: the operation is
+    refused ("blocked") and the camera stays locked
+    on him. Once centred, the next operation falls
+    through and releases it. */
+ if(camFocusAuto&&!camFocusCentred)return "blocked";
  var hadEvent=typeof gzEventFocus!=="undefined"&&
   gzEventFocus.dur>0;
  if(hadEvent)gzEventFocus.dur=0;
@@ -708,7 +721,7 @@ function streetEnter(px,py){
  updateStatus();
 }
 streetBtn.addEventListener("click",function(){
- camFocusUserOperate();
+ if(camFocusUserOperate()==="blocked")return;
  if(streetMode){
   streetMode=false;streetArm=false;streetCam.heli=false;
   streetCam.walkX=0;streetCam.walkY=0;
@@ -728,7 +741,7 @@ var heliBtn=document.createElement("button");
 heliBtn.type="button";heliBtn.className="sc-tool";
 
 heliBtn.addEventListener("click",function(){
- camFocusUserOperate();
+ if(camFocusUserOperate()==="blocked")return;
  if(streetMode&&streetCam.heli){
   streetMode=false;streetCam.heli=false;
   streetCam.heliErrorT=0;
@@ -977,9 +990,9 @@ function gzAnomalyRender(){
     var a=gzAnomalies[+b.dataset.anomaly];
     if(!a)return;
     anomalyPanel.style.display="none";
+    if(camFocusUserOperate()==="blocked")return;
     streetMode=false;streetArm=false;heliArm=false;
     streetCam.heli=false;streetCam.heliErrorT=0;
-    camFocusUserOperate();
     camFocusMode="free";camFocusAuto=false;
     gz.focusDone=true;
     cam.zoom=Math.max(cam.zoom,0.55);
@@ -6107,7 +6120,20 @@ function gzPlayBuf(buf,vol,rate,delay,opts){
    src.loopStart=buf.duration*0.35;
    src.loopEnd=buf.duration*0.92;
   }
-  var g=gzAudio.ctx.createGain();g.gain.value=Math.min(1,vol);
+  var g=gzAudio.ctx.createGain();
+  /* 2026-12-17 11:52 (Shoma: the Godzilla BGM
+     momentarily vanished when the dorsal fins sounded):
+     priority fin cues may ask for a few-ms attack ramp.
+     An instant full-scale transient summed with the Suite
+     (and the film) trips the device limiter, which pumps
+     everything else down for a moment; the ramp keeps the
+     fin audible without that hole in the music. */
+  if(opts.attack){
+   var _at=gzAudio.ctx.currentTime;
+   g.gain.setValueAtTime(0,_at);
+   g.gain.linearRampToValueAtTime(Math.min(1,vol),
+    _at+opts.attack);
+  }else g.gain.value=Math.min(1,vol);
   src.connect(g);
   g.connect(opts.direct?gzAudio.ctx.destination
    :(gzAudio.eraInput||gzAudio.ctx.destination));
@@ -6282,12 +6308,16 @@ function gzAppearanceAudio(force){
  gzThemeStart(true);
 }
 function gzBeamSilence(){
- /* v5.93: after the snap-back the light is gone and the
-    theme drops away -- silence, then the beam.
-    v6.07: the silence now runs through impact and the
-    stillness, ending only at the explosion. */
- return gz.act==="beam"&&gz.actPhase>=GZ_BEAM.hold&&
-        gz.actPhase<GZ_BEAM.boom;
+ /* 2026-12-17 11:52 (Shoma): the Suite no longer
+    drops away for the beam. The old staging ducked it to
+    0.30 while the film carried the charge and faded it to
+    zero at the gachan until the explosion -- heard on the
+    device as the Godzilla BGM momentarily vanishing as
+    the dorsal fins sounded. The theme now plays straight
+    through charge, gachan, fire and impact; callers that
+    asked "is the beam silencing the theme?" keep working
+    and always hear no. */
+ return false;
 }
 function gzThemeStart(instant){
  if(document.hidden)return;
@@ -7772,7 +7802,7 @@ function gzStartBeam(){
  gz.beamCut=false;gz.beamWakeSnd=0;
  gz.beamSounded=false;gz.snapped=false;gz.compress=0;
  gz._gachanPending=false;gz._beamVoicePending=false;
- gz._beamFilmAudible=false;gz._beamThemeDucked=false;
+ gz._beamFilmAudible=false;
  gz._beamStallSince=null;
  gz.charge=0;gz.breathSounded=false;gz.finRowSounded=0;
  gz.beamQueued=false;
@@ -7979,14 +8009,10 @@ function gzActUpdate(dt){
     gz._beamStallSince=null;
     if(_vt.t>gz.actPhase)gz.actPhase=_vt.t;
     gz.beamWall0=_nowW-gz.actPhase*1000;
-    if(gz._beamFilmAudible&&!gz._beamThemeDucked){
-     gz._beamThemeDucked=true;
-     /* v7.14: the film taking the music to zero at
-        once was the dip he heard. Ease only part-way
-        down, slowly, so the Suite never seems to stop */
-     if(gzAudio.theme)
-      gzAudio.themeFade={to:0.30,t:0,keep:true,rate:0.35};
-    }
+    /* 2026-12-17: no theme duck for the audible film either.
+       Even the slow part-way fade to 0.30 read as the BGM
+       vanishing under the fin sounds; the Suite stays at
+       its normal level through the whole charge. */
    }else if(_vt.t>0.05&&gz.actPhase<GZ_BEAM.fire&&
       (gz._beamStallSince==null||
        _nowW-gz._beamStallSince<5000)){
@@ -8034,8 +8060,9 @@ function gzActUpdate(dt){
       gzAudioReady(gzAudio.finBuf||gzAudio.crashBuf)){
     gz.finRowSounded2=_rows2;
     gzPlayBuf(gzAudio.finBuf||gzAudio.crashBuf,
-     (0.85+0.15*_rows2/16)*gzScreenVol(gz.x,gz.y),
-     0.80+_rows2*0.008,0,{direct:true,priority:true});
+     (0.68+0.10*_rows2/16)*gzScreenVol(gz.x,gz.y),
+     0.80+_rows2*0.008,0,
+     {direct:true,priority:true,attack:0.004});
    }
    if(_rt2>=(gz.beam2Charge||GZ_BEAM2.charge)){
     gz.beam2Fired=true;
@@ -8107,12 +8134,17 @@ function gzActUpdate(dt){
       highpass (90-160Hz) cutting the low thump.
       Now: rate below 1 (dull, heavy, raw), full
       volume, and direct output bypassing the era
-      chain -- the clipped sample as-is. */
+      chain -- the clipped sample as-is.
+      2026-12-17: full volume summed with the Suite tripped
+      the device limiter and pumped the BGM down at
+      every row. Headroom (0.68-0.78) plus a 4ms attack
+      keeps the scrape heavy without the hole. */
    if(gz._beamFilmAudible){/* film carries the pop */}
    else if(gzAudio.finBuf)
     gzPlayBuf(gzAudio.finBuf,
-     (0.85+0.15*rowsOut/16)*gzScreenVol(gz.x,gz.y),
-     0.80+rowsOut*0.008,0,{direct:true,priority:true});
+     (0.68+0.10*rowsOut/16)*gzScreenVol(gz.x,gz.y),
+     0.80+rowsOut*0.008,0,
+     {direct:true,priority:true,attack:0.004});
    else
     gzPlayBuf(gzAudio.crashBuf,
      0.4*gzScreenVol(gz.x,gz.y),0.9+rowsOut*0.03,0,
@@ -8157,7 +8189,7 @@ function gzActUpdate(dt){
     {priority:true});
    gzPlayBuf(gzAudio.stepBuf,0.70*gzScreenVol(gz.x,gz.y),0.55,0.07,
     {priority:true});
-   if(gzAudio.theme)gzAudio.themeFade={to:0,t:0,keep:true}; /* silence */
+   /* 2026-12-17: the gachan no longer silences the Suite. */
   }
   if(ph>=GZ_BEAM.fire&&!gz.beamSounded&&
      (gz._beamFilmAudible||
@@ -13067,7 +13099,7 @@ function gzDrawBody(beamFn){
     projection is covered by the lit side), and each
     polygon is wound the same way so overlaps fill
     instead of cancelling. One path, one fill. */
- /* v7.55 (Shoma 2026-12-17 11:36 video): the white
+ /* v7.56 (Shoma 2026-12-17 11:36 video): the white
     water read as broad screen-horizontal bands detached
     from the body. It was glow discs at lateral offsets
     up to +-1.0 local units (the trunk half-width is
@@ -13111,9 +13143,10 @@ function gzDrawBody(beamFn){
    var k=_swimModelA;
    /* astern of the waist the tail is under water in the
       swim model: the wrap fades there, the wake carries */
-   var vis=1-k*smooth01((-rx-0.55)/0.75)*0.88;
+   var vis=1-k*smooth01((-rx-0.35)/0.65)*0.94;
    return {rx:rx,x:rx+(swimX-rx)*k,
-    y:landY+(swimY-landY)*k,w:gzInterp(FOAM_W,rx),
+    y:landY+(swimY-landY)*k,
+    w:gzInterp(FOAM_W,rx)*(1-k*0.28), /* awash back is narrower than the trunk */
     vis:vis};
   }
   var N=34,sts=[];
@@ -13133,19 +13166,21 @@ function gzDrawBody(beamFn){
    /* the wrap itself: a ribbon between the two flank
       contours, a touch wider than the body, so white
       water shows hugging both sides and around the head */
-   [[0.16,0.10],[0.07,0.20]].forEach(function(pass){
-    ctx.save();
-    ctx.fillStyle="rgba("+foamRgb+","
-     +(pass[1]*str*dayK).toFixed(3)+")";
-    ctx.beginPath();
-    sts.forEach(function(st,i){
-     var p=cpt(st,-1,pass[0]);
-     if(i===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);
-    });
-    for(var i=N;i>=0;i--){
-     var p=cpt(sts[i],1,pass[0]);ctx.lineTo(p[0],p[1]);
+   [[0.10,0.055],[0.04,0.12]].forEach(function(pass){
+    for(var i=0;i<N;i++){
+     var va=(sts[i].vis+sts[i+1].vis)/2;
+     if(va<0.04)continue; /* submerged tail: no sheet */
+     ctx.save();
+     ctx.fillStyle="rgba("+foamRgb+","
+      +(pass[1]*va*str*dayK).toFixed(3)+")";
+     ctx.beginPath();
+     [cpt(sts[i],-1,pass[0]),cpt(sts[i+1],-1,pass[0]),
+      cpt(sts[i+1],1,pass[0]),cpt(sts[i],1,pass[0])]
+     .forEach(function(p,pi){
+      if(pi===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);
+     });
+     ctx.closePath();ctx.fill();ctx.restore();
     }
-    ctx.closePath();ctx.fill();ctx.restore();
    });
   }
   /* broken foam lace ON the contour: short strokes and
@@ -13156,19 +13191,19 @@ function gzDrawBody(beamFn){
    var pts=sts.map(function(st){return cpt(st,side,extra);});
    for(var i=0;i<N;i++){
     var st=sts[i],n1=gzNoise(i*7.31+side*13.7+(over?91:0));
-    if(n1<0.18)continue; /* lace breaks up */
+    if(n1<0.22+0.38*(1-st.vis))continue; /* lace breaks up, more astern */
     var a=pts[i],b=pts[i+1];
-    var alpha=(over?0.34:0.55)*st.vis*(0.55+0.45*n1);
+    var alpha=(over?0.26:0.40)*st.vis*(0.55+0.45*n1);
     ctx.save();
     ctx.strokeStyle="rgba("+foamRgb+","
      +Math.min(0.92,alpha*str*dayK).toFixed(3)+")";
-    ctx.lineWidth=Math.max(1.1,TW()*(over?0.045:0.065)
+    ctx.lineWidth=Math.max(1.0,TW()*(over?0.038:0.052)
      *(0.7+0.6*n1));
     ctx.lineCap="round";
     ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);
     ctx.stroke();ctx.restore();
     if(i%2===0)patchAt(a,[b[0]-a[0],b[1]-a[1]],
-     (over?0.22:0.34)*st.vis,TW()*0.30,TW()*0.10);
+     (over?0.16:0.24)*st.vis,TW()*0.26,TW()*0.085);
    }
   });
   if(over){
@@ -13182,7 +13217,7 @@ function gzDrawBody(beamFn){
      var p=P([st.x,st.y+side*st.w*0.55,gz.sink||1.50]);
      var q=P([sts[i+1].x,sts[i+1].y+side*sts[i+1].w*0.55,
       gz.sink||1.50]);
-     patchAt(p,[q[0]-p[0],q[1]-p[1]],0.20*st.vis,
+     patchAt(p,[q[0]-p[0],q[1]-p[1]],0.15*st.vis,
       TW()*0.24,TW()*0.085);
     });
    }
@@ -13193,7 +13228,7 @@ function gzDrawBody(beamFn){
      hugs the head; this is the pushed-up crest at it) */
   [-1,1].forEach(function(side){
    var a=cpt(sts[0],side,0.03),b=cpt(sts[3],side,0.10);
-   patchAt(a,[b[0]-a[0],b[1]-a[1]],0.40,TW()*0.34,TW()*0.11);
+   patchAt(a,[b[0]-a[0],b[1]-a[1]],0.30,TW()*0.30,TW()*0.095);
   });
   /* V wake attached at the tail tip, widening slowly and
      thinning astern; shed water lags the tail swing */
@@ -13209,8 +13244,8 @@ function gzDrawBody(beamFn){
     var p=P([cx,cy+side*(0.05+wk*0.30),gz.sink||1.50]);
     var q=P([cx-0.4,cy+side*(0.05+(wk+0.11)*0.30),
      gz.sink||1.50]);
-    patchAt(p,[q[0]-p[0],q[1]-p[1]],0.30*(1-wk),
-     TW()*(0.30+wk*0.22),TW()*0.09);
+    patchAt(p,[q[0]-p[0],q[1]-p[1]],0.18*(1-wk),
+     TW()*(0.26+wk*0.18),TW()*0.075);
    });
   }
  }
@@ -14701,6 +14736,7 @@ function gzStartOmen(route){
      rise and landfall until the viewer operates the
      screen (Shoma 2026-12-17 11:34). */
   camFocusMode="godzilla";camFocusAuto=true;
+  camFocusResetApproach();
   gz.focusDone=false; /* v7.19: a new appearance may
      force the focus once; this one then never again */
   try{localStorage.setItem("hvSimCityCamFocus","godzilla");}
@@ -20195,6 +20231,11 @@ function drawCity(dt){
     var _fp=proj(_fx,_fy,0);
     var _dx=w/2-_fp[0],_dy=h*0.46-_fp[1];
     var _dist=Math.hypot(_dx,_dy);
+    /* Centre reached: from here the next screen
+       operation may release the focus (11:50). The
+       latch stays set while tracking continues. */
+    if(camFocusAuto&&_dist<Math.min(w,h)*0.02)
+     camFocusCentred=true;
     /* "arrived" tracking is manual-focus only. Auto
        focus keeps the feedforward creep after centre
        arrival so it continues tracking a swimming or
@@ -20607,12 +20648,12 @@ function drawCity(dt){
   else if(it.type==="heli")gzHeliDraw();
   else if(it.type==="kaiju"){
    if(it.o.kind==="godzilla"){
-    /* v7.55: no screen-axis foam ellipses here -- the
+    /* v7.56: no screen-axis foam ellipses here -- the
        white water wraps the body contour inside
        gzDrawBody (drawSwimFoam), under and over him */
    }
    drawKaijuActor(it.o);
-   /* v7.55: fin-row foam and the leg collar are part of
+   /* v7.56: fin-row foam and the leg collar are part of
       the body-contour wrap in gzDrawBody now; the old
       screen-space discs/circle detached from him */
   }
@@ -21336,7 +21377,7 @@ function pinchState(){
    Mouse/pen keep the pointer path. Safari's own
    gesture events are refused on the stage. */
 function camDown(id,x,y){
- camFocusUserOperate();
+ if(camFocusUserOperate()==="blocked")return;
  if(streetMode&&!streetCam.heli){
   var _r=canvas.getBoundingClientRect();
   var _lx=x-_r.left,_ly=y-_r.top;
@@ -21683,7 +21724,7 @@ document.addEventListener("visibilitychange",function(){
  if(document.hidden)resetGesture();});
 canvas.addEventListener("wheel",function(e){
  e.preventDefault();
- camFocusUserOperate();
+ if(camFocusUserOperate()==="blocked")return;
  if(interior){roomRot+=(e.deltaY>0?1:-1)*0.06;return;}
  if(streetMode){streetCam.fov=Math.max(0.7,Math.min(2.4,
   (streetCam.fov||1)*(e.deltaY<0?1.09:0.92)));return;}
@@ -21700,7 +21741,7 @@ canvas.addEventListener("wheel",function(e){
  cam.zoom=nz;
 },{passive:false});
 window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_streetCam:streetCam,_gesture:function(){return {mode:gesture.mode,pointers:Object.keys(pointers).length,lamps:(drawCityEnv._lamps||[]).length,glOn:gl3.on,houses:!!gl3.houses};},
- _focus:function(){return {mode:camFocusMode,auto:camFocusAuto,focusDone:!!gz.focusDone,eventDur:gzEventFocus.dur,eventT:gzEventFocus.t,eventX:gzEventFocus.x,eventY:gzEventFocus.y,omenLong:GZ_OMEN_LONG,omenFinalAt:GZ_OMEN_FINAL_AT};},_heli:gzHeli,_gl3:gl3,_emergency:gzEmergencyBroadcast,_eew:gzEarthquakeWarning,_tsunami:gzTsunamiWarning,_gzFire:gzFire,_train:trainCars,_trainReset:trainReset,ships:function(){return ships;},spawnShips:function(){for(var i=0;i<4;i++)shipSpawn(true);},crashHeli:function(kind){gzHeliDamage(999,kind||"test",kind==="explode");},
+ _focus:function(){return {mode:camFocusMode,auto:camFocusAuto,centred:camFocusCentred,focusDone:!!gz.focusDone,eventDur:gzEventFocus.dur,eventT:gzEventFocus.t,eventX:gzEventFocus.x,eventY:gzEventFocus.y,omenLong:GZ_OMEN_LONG,omenFinalAt:GZ_OMEN_FINAL_AT};},_heli:gzHeli,_gl3:gl3,_emergency:gzEmergencyBroadcast,_eew:gzEarthquakeWarning,_tsunami:gzTsunamiWarning,_gzFire:gzFire,_train:trainCars,_trainReset:trainReset,ships:function(){return ships;},spawnShips:function(){for(var i=0;i<4;i++)shipSpawn(true);},crashHeli:function(kind){gzHeliDamage(999,kind||"test",kind==="explode");},
  _cars:cars,_peds:peds,_trainCars:trainCars,_scorch:gzScorch,_rubble:gzRubble,
  summonGodzilla:function(){summonKaiju("godzilla");},
  testSummonGodzilla:gzTestSummon,testBeam:gzTestBeam,

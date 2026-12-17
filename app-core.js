@@ -253,12 +253,24 @@ function mergeData(local, remote){
 let sheetCloseTimer = null;
 let sheetPendingResolve = null; /* v5.46: outside tap closes; a pending confirm resolves as cancel */
 function openSheet(html){
+  /* v7.63 (Shoma 2026-12-17 11:48): any sheet over Damphouse
+     pauses its render loop, so the sheet itself stays
+     responsive; closeSheet resumes it. */
+  try{ if(window.HVWorld && HVWorld.setActive) HVWorld.setActive(false); }catch(e){}
   if (sheetCloseTimer) { clearTimeout(sheetCloseTimer); sheetCloseTimer = null; }
   const ov = $('overlay'); ov.classList.remove('closing');
   $('sheet').innerHTML = html; ov.classList.add('open');
 }
 function closeSheet(){
   const ov = $('overlay'); if (!ov.classList.contains('open')) return;
+  /* v7.63 (Shoma 2026-12-17 11:48): sheets pause the Damphouse
+     render loop (see openNotices placeholder); closing hands
+     the main thread back to the world if home is showing. */
+  try{
+    const home=document.getElementById('view-home');
+    if(home && home.classList.contains('active') && !window.__damplowCityOpen &&
+       window.HVWorld && HVWorld.setActive) HVWorld.setActive(true);
+  }catch(e){}
   if (sheetPendingResolve) { const r = sheetPendingResolve; sheetPendingResolve = null; r(false); }
   ov.classList.add('closing');
   if (sheetCloseTimer) clearTimeout(sheetCloseTimer);
@@ -417,10 +429,10 @@ function __damplowLoadCss(href){
 function __damplowLazy(name){
   if(__damplowLazyState[name]) return __damplowLazyState[name];
   let p;
-  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=751');
-  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=761').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
-  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=751'),__damplowLoadScript('app-charm.js?v=5528')]);
-  else if(name==='city') p=__damplowLoadScript('city.js?v=761').then(()=>{
+  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=764');
+  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=764').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
+  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=764'),__damplowLoadScript('app-charm.js?v=5528')]);
+  else if(name==='city') p=__damplowLoadScript('city.js?v=764').then(()=>{
     if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
       window.__damplowCityRealOpen=HVSimCity.open;
     const real=window.__damplowCityRealOpen;
@@ -447,7 +459,18 @@ window.__damplowLazy=__damplowLazy;
 /* Placeholders replaced by the real modules when they arrive.
    The bell badge stays hidden until notifications warm at idle;
    tapping the bell loads it immediately. */
-window.openNotices=function(){ return __damplowLazy('notifications').then(()=>openNotices()); };
+window.openNotices=function(){
+  /* v7.63 (Shoma 2026-12-17 11:48): bell tap gave no reaction.
+     The Damphouse loop saturates the main thread, so the lazy
+     notifications module (~280KB) parsed behind it and the tap
+     looked dead. Pause the world and show the sheet FIRST,
+     then load; closeSheet resumes the world. */
+  try{ if(window.HVWorld && HVWorld.setActive) HVWorld.setActive(false); }catch(e){}
+  try{ openSheet('<h3>通知</h3><p class="mn-empty">読み込み中…</p>'); }catch(e){}
+  return __damplowLazy('notifications').then(()=>openNotices()).catch(()=>{
+    try{ openSheet('<h3>通知</h3><p class="mn-empty">読み込めなかった。もう一度押してほしい</p><button class="sheetbtn" onclick="closeSheet()">閉じる</button>'); }catch(e){}
+  });
+};
 window.updateNavBellBadge=function(){};
 /* City placeholder: app-sc2000 wraps this function, so remember
    that wrapper and restore it after city.js overwrites
@@ -455,12 +478,24 @@ window.updateNavBellBadge=function(){};
    while city.js is still arriving are queued, not dropped. */
 window.__damplowCityQueue=[];
 window.openSimCity=function(){
+  /* v7.63 (Shoma 2026-12-17 11:48): same dead-tap cause as the
+     bell -- city.js (~1.5MB) parsed behind the saturated
+     Damphouse loop. Stop the world before the lazy load; the
+     real opener keeps it stopped, closeSimCity resumes it.
+     On load failure, hand the world back. */
+  try{ if(window.HVWorld && HVWorld.setActive) HVWorld.setActive(false); }catch(e){}
   if(window.__damplowCityRealOpen){ window.__damplowCityRealOpen(); return; }
   if(window.openSimCity&&window.openSimCity._sc2000) window.__damplowCityWrappedOpen=window.openSimCity;
   __damplowLazy('city').then(()=>{
     if(!window.__damplowCityRealOpen && window.HVSimCity && HVSimCity.open) window.__damplowCityRealOpen=HVSimCity.open;
     if(window.__damplowCityRealOpen) window.__damplowCityRealOpen();
-  }).catch(()=>{});
+  }).catch(()=>{
+    try{
+      const home=document.getElementById('view-home');
+      if(home && home.classList.contains('active') && window.HVWorld && HVWorld.setActive)
+        HVWorld.setActive(true);
+    }catch(e){}
+  });
 };
 /* Capture the real opener as soon as city.js defines it. The
    script assigns window.openSimCity directly; the loader above
