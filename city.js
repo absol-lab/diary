@@ -923,13 +923,24 @@ anomalyBtn.style.cssText="position:absolute;right:6px;"+
 anomalyBtn.innerHTML="！";
 stage.appendChild(anomalyBtn);
 var anomalyPanel=document.createElement("div");
+/* v7.167 (Shoma 2026-12-17 23:16): scroll vertically
+   inside the panel to see the other anomalies below.
+   overflow:auto alone did not claim the drag on the
+   iPhone -- the panel and its full-width entry buttons
+   need touch-action:pan-y plus momentum scrolling, and
+   the touch must not reach the stage gesture handlers. */
 anomalyPanel.style.cssText="position:absolute;right:10px;"+
  "bottom:48px;z-index:5;width:min(238px,63vw);"+
- "max-height:52vh;overflow:auto;display:none;"+
+ "max-height:52vh;overflow-y:auto;overflow-x:hidden;"+
+ "touch-action:pan-y;-webkit-overflow-scrolling:touch;"+
+ "overscroll-behavior:contain;display:none;"+
  "background:rgba(18,20,26,0.94);color:#f0f2f4;"+
  "border:2px solid #8a8f98;border-radius:6px;"+
  "padding:8px;font-size:13px;line-height:1.5";
 stage.appendChild(anomalyPanel);
+["touchstart","touchmove","touchend"].forEach(function(n){
+ anomalyPanel.addEventListener(n,function(e){
+  e.stopPropagation();},{passive:true});});
 function gzPlaceName(x,y){
  var pts=[[7.5,24.5,"芝浦"],[8.5,31.5,"品川"],
   [36.5,34.5,"豊洲"],[39.5,28.2,"月島"],[84,34,"有明"],
@@ -1001,7 +1012,7 @@ function gzAnomalyRender(){
     'background:rgba(255,255,255,0.07);color:inherit;'+
     'border:1px solid rgba(255,255,255,0.22);'+
     'border-radius:4px;padding:7px 8px;margin:0 0 6px;'+
-    'font:inherit;cursor:pointer">'+
+    'font:inherit;cursor:pointer;touch-action:pan-y">'+
     '<span style="color:#ffb3ab;font-weight:700">'+
     a.time+'</span>　'+a.place+'<br>'+a.text+
     (a.count>1?'<br><span style="opacity:0.65">'+'続報'+a.count+'件（最新を表示）</span>':'')+
@@ -1043,6 +1054,7 @@ anomalyBtn.addEventListener("click",function(){
  gzAnomalyBlink();
  gzAnomalyRender();
  anomalyPanel.style.display="block";
+ anomalyPanel.scrollTop=0;
 });
 /* v6.83 (Shoma 09:35): he is about to appear on his
    own anyway -- the Godzilla appearance test button
