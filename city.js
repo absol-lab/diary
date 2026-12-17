@@ -954,7 +954,7 @@ function gzPlaceName(x,y){
    with the latest report instead of adding another.
    Discrete events (a helicopter going down) pass no
    group and stay their own entry. */
-function gzAnomaly(text,x,y,group){
+function gzAnomaly(text,x,y,group,opts){
  if(x==null){x=gz.x;y=gz.y;}
  var d=new Date();
  var hh=("0"+d.getHours()).slice(-2),
@@ -971,7 +971,9 @@ function gzAnomaly(text,x,y,group){
   }
  }
  gzAnomalies.unshift({text:text,x:x,y:y,group:group||null,
-  count:1,time:hh+":"+mm,place:gzPlaceName(x,y),ack:false});
+  count:1,time:hh+":"+mm,
+  place:(opts&&opts.place)||gzPlaceName(x,y),
+  noFocus:!!(opts&&opts.noFocus),ack:false});
  if(gzAnomalies.length>30)gzAnomalies.length=30;
 }
 /* v7.160 (Shoma 2026-12-17 22:43): the "!" itself
@@ -1002,7 +1004,8 @@ function gzAnomalyRender(){
     'font:inherit;cursor:pointer">'+
     '<span style="color:#ffb3ab;font-weight:700">'+
     a.time+'</span>　'+a.place+'<br>'+a.text+
-    (a.count>1?'<br><span style="opacity:0.65">'+'続報'+a.count+'件（最新を表示）</span>':'')+'</button>';
+    (a.count>1?'<br><span style="opacity:0.65">'+'続報'+a.count+'件（最新を表示）</span>':'')+
+    (a.noFocus?'<br><span style="opacity:0.65">フォーカス不可</span>':'')+'</button>';
   }).join("");
  Array.prototype.forEach.call(
   anomalyPanel.querySelectorAll("[data-anomaly]"),
@@ -1010,6 +1013,10 @@ function gzAnomalyRender(){
    b.addEventListener("click",function(){
     var a=gzAnomalies[+b.dataset.anomaly];
     if(!a)return;
+    /* v7.165 (Shoma 2026-12-17 23:17): an earthquake
+       has no focus point. It stays in the log, but
+       tapping it moves nothing and keeps the list open. */
+    if(a.noFocus){msg="地震はフォーカスできない";updateStatus();return;}
     anomalyPanel.style.display="none";
     /* v7.164 (Shoma 2026-12-17 23:15): anomalies never
        pull the camera by themselves. This tap is the
@@ -19457,6 +19464,14 @@ function gzEarthquakeWarning(){
   stage.appendChild(el);
   gzEew.el=el;
  }
+ /* v7.165 (Shoma 2026-12-17 23:17): the quake cannot
+    be focused, but it is an anomaly, so it goes in
+    the "!" log like the fish and the wreck. */
+ var eewAlready=gzEew.el.style.display==="block";
+ if(!eewAlready)
+  gzAnomaly("地震（緊急地震速報）「強い揺れに警戒してください」"+
+   "震源地 東京湾、推定震度6強",gz.x,gz.y,null,
+   {noFocus:true,place:"東京湾"});
  gzEew.el.style.display="block";
  clearTimeout(gzEew.timer);
  gzEew.timer=setTimeout(gzEewEnd,9000);
@@ -19887,14 +19902,16 @@ function heliCockpitStatic(w,h,night){
  c.quadraticCurveTo(w*0.84,pt-h*0.012+5,
   w,pt+h*0.055+5);c.stroke();
  /* worn metal grain + dither flecks */
- for(var i=0;i<900;i++){
+ /* v7.165: grain kept faint and warm-neutral --
+    the v7.163 flecks read as blue stars, not wear */
+ for(var i=0;i<240;i++){
   var gx=rnd()*w,gy=pt+rnd()*(h-pt);
-  c.fillStyle=rnd()<0.5?"rgba(0,0,0,0.13)":
-   "rgba(255,255,240,0.05)";
-  c.fillRect(gx,gy,2,2);}
- for(var i2=0;i2<110;i2++){
-  c.fillStyle="rgba(0,0,0,0.16)";
-  c.fillRect(rnd()*w,rnd()*pt,2,2);}
+  c.fillStyle=rnd()<0.5?"rgba(12,12,10,0.07)":
+   "rgba(232,226,200,0.03)";
+  c.fillRect(gx,gy,1,1);}
+ for(var i2=0;i2<36;i2++){
+  c.fillStyle="rgba(12,12,10,0.08)";
+  c.fillRect(rnd()*w,rnd()*pt,1,1);}
  /* rivets */
  c.fillStyle=edge;
  for(var rx=w*0.05;rx<w;rx+=w*0.09){
@@ -19913,9 +19930,9 @@ function heliCockpitStatic(w,h,night){
   c.lineTo(hx-w*0.01,pt+27);
   c.closePath();c.fill();}
  /* gauge faces (needles are dynamic) */
- var gauges=[[0.135,"高度"],[0.305,"速度"],
-  [0.475,"機体"],[0.135,"方位"]];
- var gy0=pt+h*0.088,gr=Math.min(w*0.082,h*0.056);
+ var gauges=[[0.150,"ALT"],[0.320,"SPD"],
+  [0.490,"HULL"]];
+ var gy0=pt+h*0.088,gr=Math.min(w*0.080,h*0.056);
  c.textAlign="center";
  for(var gi=0;gi<3;gi++){
   var cx=w*gauges[gi][0],cy=gy0;
@@ -19940,16 +19957,18 @@ function heliCockpitStatic(w,h,night){
    c.arc(cx,cy,gr-6,Math.PI*0.75,
     Math.PI*0.75+Math.PI*1.5*0.3);c.stroke();}
   c.fillStyle=ink;
-  c.font="bold 11px 'Hiragino Sans',sans-serif";
-  c.fillText(gauges[gi][1],cx,cy+gr-7);}
+  c.font="bold 9px monospace";
+  c.fillText(gauges[gi][1],cx,cy+gr*0.62);}
  /* heading drum under the gauges */
  c.fillStyle="#0d1512";
- c.fillRect(w*0.065,pt+h*0.150,w*0.14,20);
+ c.fillRect(w*0.075,pt+h*0.152,w*0.15,20);
  c.strokeStyle=edge;c.lineWidth=1.5;
- c.strokeRect(w*0.065,pt+h*0.150,w*0.14,20);
+ c.strokeRect(w*0.075,pt+h*0.152,w*0.15,20);
  c.fillStyle=ink;
- c.font="bold 10px 'Hiragino Sans',sans-serif";
- c.fillText("方位",w*0.135,pt+h*0.150-4);
+ c.font="bold 9px monospace";
+ c.textAlign="left";
+ c.fillText("HDG",w*0.085,pt+h*0.152+14);
+ c.textAlign="center";
  /* CRT bezel (screen is dynamic) */
  var crtX=w*0.605,crtY=pt+h*0.018,
   crtW=w*0.185,crtH=h*0.128;
@@ -19957,24 +19976,22 @@ function heliCockpitStatic(w,h,night){
  c.fillRect(crtX-6,crtY-6,crtW+12,crtH+12);
  c.strokeStyle=edge;c.lineWidth=2;
  c.strokeRect(crtX-6,crtY-6,crtW+12,crtH+12);
- c.fillStyle=ink;
- c.font="bold 10px 'Hiragino Sans',sans-serif";
- c.fillText("地図",crtX+crtW/2,crtY-9);
  /* lamp sockets + labels */
- var lamps=["警告","注意","機関銃","ミサイル","照明"];
- c.font="bold 9px 'Hiragino Sans',sans-serif";
+ var lamps=["WARN","CAUT","GUN","MSL","LITE"];
+ c.font="bold 8px monospace";
  for(var li=0;li<5;li++){
-  var lx=w*(0.245+li*0.08),ly=pt+h*0.202;
+  var lx=w*(0.300+li*0.082),ly=pt+h*0.202;
   c.fillStyle="#14161a";
   c.beginPath();c.arc(lx,ly,8,0,6.283);c.fill();
   c.strokeStyle=edge;c.lineWidth=1.5;
   c.beginPath();c.arc(lx,ly,8,0,6.283);c.stroke();
   c.fillStyle=ink;c.fillText(lamps[li],lx,ly+20);}
  /* toggle plates + labels */
- var sws=[[0.295,"手動"],[0.375,"機関銃"],
-  [0.60,"照明"],[0.775,"照準"]];
+ var sws=[[0.385,"MAN"],[0.465,"GUN"],
+  [0.585,"LITE"],[0.705,"SIGHT"]];
+ c.font="bold 8px monospace";
  for(var si=0;si<4;si++){
-  var sx=w*sws[si][0],sy=h*0.838;
+  var sx=w*sws[si][0],sy=h*0.815;
   c.fillStyle=metal2;
   c.fillRect(sx-10,sy-14,20,34);
   c.strokeStyle=edge;c.lineWidth=1.5;
@@ -19987,8 +20004,6 @@ function heliCockpitStatic(w,h,night){
  c.fillRect(w*0.655-7,h*0.855,14,h*0.115);
  c.strokeStyle=edge;c.lineWidth=1.5;
  c.strokeRect(w*0.655-7,h*0.855,14,h*0.115);
- c.fillStyle=ink;
- c.fillText("昇降",w*0.655,h*0.992);
  /* stick boot (stick dynamic) */
  c.fillStyle="#17191b";
  c.beginPath();
@@ -19998,9 +20013,6 @@ function heliCockpitStatic(w,h,night){
  c.beginPath();
  c.ellipse(w*0.5,h*0.985,w*0.075,h*0.030,
   0,0,6.283);c.stroke();
- c.fillStyle=ink;
- c.font="bold 10px 'Hiragino Sans',sans-serif";
- c.fillText("操縦桿",w*0.5,h*0.985-2);
  c.textAlign="left";
  heliCockpitCache.key=key;
  heliCockpitCache.cv=cv;
@@ -20065,12 +20077,12 @@ function heliCockpitDraw(w,h){
  ctx.imageSmoothingEnabled=true;
  var pt=h*0.575;
  /* ---- needles ---- */
- var gy0=pt+h*0.088,gr=Math.min(w*0.082,h*0.056);
+ var gy0=pt+h*0.088,gr=Math.min(w*0.080,h*0.056);
  var vals=[Math.min(1,(gzHeli.alt||0)/600),
   Math.min(1,hc.spd/6),hpK];
  ctx.lineWidth=2.6;
  for(var gi=0;gi<3;gi++){
-  var cx=w*[0.135,0.305,0.475][gi];
+  var cx=w*[0.150,0.320,0.490][gi];
   var a=Math.PI*0.75+vals[gi]*Math.PI*1.5;
   ctx.strokeStyle="#ffb347";
   ctx.beginPath();ctx.moveTo(cx,gy0);
@@ -20082,8 +20094,10 @@ function heliCockpitDraw(w,h){
  /* heading drum digits */
  ctx.fillStyle="#7dff9a";
  ctx.font="bold 13px monospace";ctx.textAlign="center";
+ ctx.textAlign="right";
  ctx.fillText(String(Math.round(heading))
-  .padStart(3,"0"),w*0.135,pt+h*0.150+15);
+  .padStart(3,"0"),w*0.215,pt+h*0.152+15);
+ ctx.textAlign="center";
  /* ---- CRT map: own ship centre, Godzilla dot ---- */
  var crtX=w*0.605,crtY=pt+h*0.018,
   crtW=w*0.185,crtH=h*0.128;
@@ -20114,6 +20128,10 @@ function heliCockpitDraw(w,h){
  ctx.lineTo(crtX+crtW/2-4.5,crtY+crtH/2+5);
  ctx.lineTo(crtX+crtW/2+4.5,crtY+crtH/2+5);
  ctx.closePath();ctx.fill();
+ ctx.font="bold 9px monospace";
+ ctx.textAlign="left";
+ ctx.fillText("MAP",crtX+4,crtY+12);
+ ctx.textAlign="center";
  ctx.font="bold 10px monospace";
  ctx.fillText("GZ "+gdist.toFixed(0),
   crtX+crtW/2,crtY+crtH-5);
@@ -20129,7 +20147,7 @@ function heliCockpitDraw(w,h){
   {on:heliWeapon.mslCd<=0,col:"#46e06a"},
   {on:night>0.5,col:"#ffd76a"}];
  for(var li=0;li<5;li++){
-  var lx=w*(0.245+li*0.08),ly=pt+h*0.202;
+  var lx=w*(0.300+li*0.082),ly=pt+h*0.202;
   var st=lampStates[li];
   var lit=st.on&&(!st.blink||
    Math.floor(now/300)%2===0);
@@ -20146,24 +20164,26 @@ function heliCockpitDraw(w,h){
     ctx.fill();}}}
  /* ---- airframe bar + missile state ---- */
  ctx.fillStyle="rgba(0,0,0,0.6)";
- ctx.fillRect(w*0.60,pt+h*0.168,w*0.20,8);
+ ctx.fillRect(w*0.615,pt+h*0.172,w*0.17,8);
  ctx.fillStyle=hpK>0.45?"#7ac74a":"#e0483a";
- ctx.fillRect(w*0.60,pt+h*0.168,w*0.20*hpK,8);
+ ctx.fillRect(w*0.615,pt+h*0.172,w*0.17*hpK,8);
  ctx.fillStyle=night>0.5?"#e8e4d2":"#f2f4f6";
- ctx.font="bold 11px 'Hiragino Sans',sans-serif";
- ctx.fillText("機体 "+Math.round(hpK*100),
-  w*0.70,pt+h*0.168-4);
+ ctx.font="bold 10px monospace";
+ ctx.textAlign="left";
+ ctx.fillText("HULL "+Math.round(hpK*100),
+  w*0.615,pt+h*0.172-4);
  ctx.fillStyle=heliWeapon.mslCd>0?
   "#ffb020":"#46e06a";
  ctx.fillText(heliWeapon.mslCd>0
-  ?"ミサイル "+heliWeapon.mslCd.toFixed(1)
-  :"ミサイル READY",w*0.70,pt+h*0.168+22);
+  ?"MSL "+heliWeapon.mslCd.toFixed(1)
+  :"MSL READY",w*0.615,pt+h*0.172+22);
+ ctx.textAlign="center";
  /* ---- toggle switches: real states ---- */
  var swStates=[!!heliWeapon.manual,
   !!heliWeapon.mgHeld,night>0.5,true];
- var swX=[0.295,0.375,0.60,0.775];
+ var swX=[0.385,0.465,0.585,0.705];
  for(var si=0;si<4;si++){
-  var sx=w*swX[si],sy=h*0.838;
+  var sx=w*swX[si],sy=h*0.815;
   ctx.strokeStyle="#c8ccc2";ctx.lineWidth=3.4;
   ctx.beginPath();ctx.moveTo(sx,sy+6);
   ctx.lineTo(sx+(swStates[si]?2:-2),
