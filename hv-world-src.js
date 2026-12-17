@@ -177,6 +177,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!m || !m.material) return;
     var mat = m.material;
     mat.maxSimultaneousLights = hvLightCap;
+    /* v7.108 (Shoma 2026-12-17 17:17, v7.102 screenshot:
+       nobody is affected by the lighting, The World looks
+       awful -- dark silhouettes beside a white table).
+       Imported characters are PBRMaterial, the house shell
+       is StandardMaterial, and there is no environment
+       texture, so PBR direct response keeps the 1/pi
+       diffuse factor IBL normally repays. v7.83 repaid it
+       for furniture in place() only, which widened the
+       gap. Repay the same amount here so people, stand
+       included, take the pendant/hemi/sun at shell
+       brightness. Real light response, no emissive. */
+    if ("directIntensity" in mat) mat.directIntensity = 2.6;
     if (mat.emissiveColor) mat.emissiveColor.set(0, 0, 0);
     if ("emissiveTexture" in mat) mat.emissiveTexture = null;
     if ("emissiveIntensity" in mat) mat.emissiveIntensity = 0;
