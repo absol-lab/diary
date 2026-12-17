@@ -9784,7 +9784,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         social: 26 + i * 9, hygiene: 30 + i * 7,
         traits: TRAITS[k],
         mem: { lastKind: null, lastAt: 0, talkWith: null, talkAt: 0,
-          visits: {} } };
+          visits: {} },
+        // HIP v7.73: a mind, not just needs. Emotion with a
+        // cause, episodic memory (capped), relationships, beliefs
+        // about where people are (only from actually perceiving
+        // them), and learned avoidance after repeated failure.
+        mind: { mood: 0, stress: 10, joy: 10, cause: null,
+          episodes: [], rel: {}, seen: {}, fails: {},
+          reason: null, goal: null } };
     });
     Object.keys(ROOM_RECTS).forEach(function (r) {
       st.rooms[r] = { odor: r === "bath" ? 12 : r === "kitchen" ? 10 : 4,
@@ -9844,6 +9851,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       });
       if (!def.people[k].traits) def.people[k].traits = fresh.traits;
       if (!def.people[k].mem) def.people[k].mem = fresh.mem;
+      if (!def.people[k].mind) def.people[k].mind = fresh.mind;
+      else { var md = def.people[k].mind;
+        if (!Array.isArray(md.episodes)) md.episodes = [];
+        md.episodes = md.episodes.slice(-24);
+        if (!md.rel) md.rel = {}; if (!md.seen) md.seen = {};
+        if (!md.fails) md.fails = {}; }
       lifeClampNeeds(def.people[k]);
     });
     Object.keys(def.rooms).forEach(function (r) {
@@ -9953,6 +9966,53 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   }
   function lifeActivityBusy(p) { return !!p._act; }
+  // ---- HIP mind helpers (v7.73) ----
+  function lifeMind(key) {
+    var n = lifeState.people[key];
+    if (!n.mind) n.mind = { mood: 0, stress: 10, joy: 10,
+      cause: null, episodes: [], rel: {}, seen: {}, fails: {},
+      reason: null, goal: null };
+    return n.mind;
+  }
+  function lifeRemember(key, what, who, valence) {
+    var m = lifeMind(key), p = lifePersonObj(key);
+    m.episodes.push({ at: Date.now(), what: what, who: who || null,
+      room: lifeRoomOf(p), v: valence || 0 });
+    if (m.episodes.length > 24) m.episodes = m.episodes.slice(-24);
+    if (valence) { m.mood = Math.max(-100, Math.min(100,
+      m.mood + valence * 6)); m.cause = what; }
+  }
+  function lifeRel(key, other) {
+    var m = lifeMind(key);
+    if (!m.rel[other]) m.rel[other] =
+      { affinity: 0, trust: 0, talks: 0, lastTalkAt: 0 };
+    return m.rel[other];
+  }
+  // Perception: a person only KNOWS where another is if they are
+  // in the same room or close by. Otherwise the belief is stale
+  // memory of the last sighting -- no wall-through knowledge.
+  function lifePerceive(key) {
+    var p = lifePersonObj(key), m = lifeMind(key);
+    var myRoom = lifeRoomOf(p);
+    Object.keys(LIFE_BEDS).forEach(function (k) {
+      if (k === key) return;
+      var q = lifePersonObj(k);
+      var d = Math.hypot(q.x - p.x, q.z - p.z);
+      if (d < 6.5 || (myRoom && myRoom === lifeRoomOf(q)))
+        m.seen[k] = { room: lifeRoomOf(q), at: Date.now(),
+          dist: +d.toFixed(1),
+          busy: q._act ? q._act.kind : null };
+    });
+    return m.seen;
+  }
+  function lifeFailNote(key, kind) {
+    var m = lifeMind(key);
+    var f = m.fails[kind] || { n: 0, until: 0 };
+    f.n++; f.until = Date.now() + Math.min(20, f.n * 4) * 60000;
+    m.fails[kind] = f;
+    m.stress = Math.min(100, m.stress + 9); m.cause = "fail:" + kind;
+    lifeRemember(key, "fail:" + kind, null, -1);
+  }
   var LIFE_ACT = {
     eat:    { dur: 18, face: -Math.PI / 2, room: "kitchen" },
     drink:  { dur: 8,  face: Math.PI / 2, room: "bath" },
@@ -10059,7 +10119,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // hands/face -> drink or breakfast; toilet -> wash; a meal
     // often ends with a drink. The plan is a short queue the
     // decider drains before rolling fresh utilities.
-    if (doneKind === "sleep") {
+    if (p._act && p._act.failed) { /* no chain after failure */ }
+    else if (doneKind === "sleep") {
       needsE.hygiene = Math.min(100, (needsE.hygiene || 0) + 22);
       p._plan = ["toilet", "wash",
         needsE.hunger > 42 ? "eat" : "drink"];
@@ -10070,6 +10131,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     } else if (doneKind === "talk") {
       needsE.social = Math.max(0, (needsE.social || 0) - 46);
       needsE.boredom = Math.max(0, needsE.boredom - 18);
+    }
+    if (doneKind && !(p._act && p._act.failed)) {
+      var mE = lifeMind(key);
+      var partnerE = p._act ? p._act.partner : null;
+      lifeRemember(key, doneKind, partnerE,
+        doneKind === "talk" || doneKind === "eat" ||
+        doneKind === "sleep" ? 1 : 0);
+      mE.stress = Math.max(0, mE.stress -
+        (doneKind === "sleep" ? 26 : doneKind === "talk" ? 10 : 4));
+      if (doneKind === "talk" && partnerE) {
+        [ [key, partnerE], [partnerE, key] ].forEach(function (pr) {
+          var r = lifeRel(pr[0], pr[1]);
+          r.affinity = Math.min(100, r.affinity + 3);
+          r.trust = Math.min(100, r.trust + 1.5);
+          r.talks++; r.lastTalkAt = Date.now();
+        });
+        lifeMind(partnerE).joy =
+          Math.min(100, lifeMind(partnerE).joy + 7);
+      }
+      if (mE.fails[doneKind]) mE.fails[doneKind].n =
+        Math.max(0, mE.fails[doneKind].n - 1);
     }
     p._act = null; p._posePitch = 0; p._rootY = 0;
     var node = key === "person3" ? c2Node : key === "person4" ? hNode : p5Node;
@@ -10251,6 +10333,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           if (distGoal > 0.65 && a.retries < 3) {
             a.retries++;
             lifeTrip(key, a.goal, a.kind !== "clean");
+            return;
+          }
+          if (distGoal > 1.6) {
+            // HIP: could not get there -- learn, replan, do not
+            // pretend the act happened from across the room.
+            lifeFailNote(key, a.kind);
+            a.failed = true;
+            lifeEndActivity(key, now);
+            p.modeUntil = now + 1200 + Math.random() * 1800;
             return;
           }
           a.phase = "do";
@@ -10531,7 +10622,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (q._act && q._act.kind !== "eat" && q._act.kind !== "clean")
         return; // never interrupt sleep / toilet / wash / talk
       var d = Math.hypot(q.x - p.x, q.z - p.z);
-      var s = -d * 2.2 + Math.random() * 6;
+      var seen = lifeMind(key).seen[k];
+      var known = seen && Date.now() - seen.at < 10 * 60000;
+      // unknown whereabouts: he must go look, so it costs more
+      var s = -(known ? d : d + 7) * 2.2 + Math.random() * 6 +
+        lifeRel(key, k).affinity * 0.55;
       // do not pester the same person again straight away
       if (needs.mem && needs.mem.talkWith === k &&
           Date.now() - (needs.mem.talkAt || 0) < 12 * 60000) s -= 26;
@@ -10564,6 +10659,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
     var tr = needs.traits || { social: 0.5, tidy: 0.5, curious: 0.5,
       appetite: 1, nightOwl: 0.5, patience: 0.5 };
+    lifePerceive(key);
+    var mind = lifeMind(key);
     function score(kind, need, weight, tx, tz, blocked) {
       if (blocked) return -1e9;
       var dist = Math.hypot(tx - p.x, tz - p.z);
@@ -10577,6 +10674,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         (0.55 + tr.patience * 0.8);
       if (needs.mem && needs.mem.lastKind === kind && need <= 86 &&
           Date.now() - (needs.mem.lastAt || 0) < 10 * 60000) s -= 24;
+      // HIP: learned avoidance -- a repeatedly failing act is
+      // deprioritised (not forbidden: urgent needs override),
+      // and stress/mood colour choices like a person's do.
+      var fl = mind.fails[kind];
+      if (fl && Date.now() < fl.until && need <= 88)
+        s -= 16 + fl.n * 7;
+      if (kind === "talk") s += mind.mood * 0.14 - mind.stress * 0.1;
+      if (kind === "sleep") s += mind.stress * 0.22;
+      if (kind === "bored") s += mind.joy * 0.08;
       return s;
     }
     var bed = LIFE_BEDS[key];
@@ -10607,6 +10713,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           p.x, p.z, false) }
     ].sort(function (a, b) { return b.s - a.s; });
     var best = cands[0];
+    mind.goal = best.kind;
+    mind.reason = best.kind + " score=" + Math.round(best.s) +
+      " mood=" + Math.round(mind.mood) +
+      " stress=" + Math.round(mind.stress) +
+      " alt=" + (cands[1] ? cands[1].kind + ":" +
+        Math.round(cands[1].s) : "-");
     // threshold ~ a need of 65 nearby, higher from far outside
     if (best.s >= 45) {
       if (best.kind === "bored") {
@@ -10712,6 +10824,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
     });
     lifeAdvanceNeeds(dtLife, skip);
+    // HIP: emotions decay toward baseline, never snap-reset;
+    // perception refreshes beliefs from actual proximity.
+    Object.keys(LIFE_BEDS).forEach(function (k) {
+      var m = lifeMind(k), n2 = lifeState.people[k];
+      m.mood *= Math.exp(-dtReal / 900);
+      m.joy = 10 + (m.joy - 10) * Math.exp(-dtReal / 600);
+      var stressTarget = Math.max(0,
+        (n2.hunger + n2.sleepy + n2.bladder) / 3 - 38);
+      m.stress += (stressTarget - m.stress) *
+        Math.min(1, dtReal / 240);
+      if (!document.hidden && worldLoopOn) lifePerceive(k);
+    });
     // boredom relief while reading / digging
     Object.keys(LIFE_BEDS).forEach(function (k) {
       var p = lifePersonObj(k), n = lifeState.people[k];
@@ -10805,6 +10929,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         social: +(n.social || 0).toFixed(1),
         hygiene: +(n.hygiene || 0).toFixed(1),
         traits: n.traits || null, mem: n.mem || null,
+        mind: n.mind ? { mood: +n.mind.mood.toFixed(1),
+          stress: +n.mind.stress.toFixed(1),
+          joy: +n.mind.joy.toFixed(1), cause: n.mind.cause,
+          goal: n.mind.goal, reason: n.mind.reason,
+          episodes: n.mind.episodes.slice(-6),
+          rel: n.mind.rel, seen: n.mind.seen,
+          fails: n.mind.fails } : null,
         plan: (p._plan || []).slice(),
         room: lifeRoomOf(p), mode: p.mode,
         activity: p._act ? { kind: p._act.kind, phase: p._act.phase,
