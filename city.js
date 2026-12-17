@@ -831,12 +831,12 @@ function heliHoldBtn(label,css,onDown,onUp){
  stage.appendChild(b);return b;
 }
 var heliMgBtn=heliHoldBtn("機関銃",
- "right:10px;bottom:282px;width:70px;height:56px;"+
+ "right:10px;bottom:calc(26% + 72px);width:70px;height:56px;"+
  "font-size:15px",
  function(){heliWeapon.mgHeld=true;},
  function(){heliWeapon.mgHeld=false;});
 var heliMslBtn=heliHoldBtn("ミサイル",
- "right:10px;bottom:218px;width:70px;height:56px;"+
+ "right:10px;bottom:calc(26% + 8px);width:70px;height:56px;"+
  "font-size:14px",
  function(){if(typeof gzHeliFireMissile==="function")
   gzHeliFireMissile();},
@@ -921,11 +921,11 @@ function heliLever(css,vertical){
  base._knob=knob;return base;
 }
 var heliLevL=heliLever(
- "left:14px;bottom:52px;width:124px;height:124px;"+
+ "left:14px;bottom:8px;width:108px;height:108px;"+
  "border-radius:50%",false);
 var heliLevR=heliLever(
- "right:14px;bottom:52px;width:62px;height:158px;"+
- "border-radius:31px",true);
+ "right:14px;bottom:8px;width:58px;height:118px;"+
+ "border-radius:29px",true);
 function heliLevReset(){
  if(heliLevL._knob)heliLevL._knob.style.transform="";
  if(heliLevR._knob)heliLevR._knob.style.transform="";
@@ -11918,7 +11918,7 @@ function gzHeliDraw(h){
  /* the machine: tiny against Godzilla. Body length
     about 0.62 tile, rotor disc about 1.0 tile, where
     Godzilla stands about 5.7 tiles tall on screen. */
- var s=tw*0.37; /* v6.75: half size */
+ var s=tw*0.46;
  var bob=Math.sin(now*2.1)*tw*0.03;
  var cxp=hp[0],cyp=hp[1]+bob;
  var vd=viewerDir();
@@ -11941,6 +11941,69 @@ function gzHeliDraw(h){
  ctx.rotate(_bank*0.85);
  ctx.translate(-cxp,-cyp);
  cyp+=_pitch*s*0.55;
+ /* v7.175 (Shoma 2026-12-17 23:44): the machine was a
+    flat ellipse body, a line tail and line skids in raw
+    hex, so at night it was a pale oval with floating
+    dots -- the same fault as the trees. It is now a
+    shaped helicopter (UH-60-like for the response fleet,
+    light civil livery for ambient traffic): tapered
+    fuselage with far side and roof deck, cockpit glass,
+    cabin windows, sliding door, engine deck and
+    exhausts, mast, blurred rotor blades, tail boom with
+    stabiliser / swept fin / tail rotor, sponsons and
+    wheels, FLIR ball, searchlight and markings. Every
+    surface colour goes through shade(), so night is
+    night and twilight warms it like everything else.
+    Local axes: a = forward to the nose, b = sideways,
+    c = up, all in units of s. */
+ var heliEnv=(typeof cityEnv==="function")?cityEnv():null;
+ var heliDl=heliEnv?heliEnv.daylight:1;
+ var heliCivil=!!h.route;
+ var heliNear=py>=0?1:-1;
+ var heliB=0.14*heliNear;
+ function heliP(a,b,c){
+  return [cxp+(gx2*a+px*b)*s,cyp+(gy2*a+py*b)*s-c*s];
+ }
+ function heliPoly(pts,fill,stroke,lw){
+  ctx.beginPath();
+  for(var i2=0;i2<pts.length;i2++){
+   var q=heliP(pts[i2][0],pts[i2][1],pts[i2][2]);
+   if(i2)ctx.lineTo(q[0],q[1]);else ctx.moveTo(q[0],q[1]);
+  }
+  ctx.closePath();
+  if(fill){ctx.fillStyle=fill;ctx.fill();}
+  if(stroke){ctx.strokeStyle=stroke;
+   ctx.lineWidth=lw||Math.max(0.7,s*0.035);ctx.stroke();}
+ }
+ function heliLine(pts,style,lw){
+  ctx.strokeStyle=style;ctx.lineCap="round";ctx.lineJoin="round";
+  ctx.lineWidth=lw||Math.max(0.8,s*0.045);
+  ctx.beginPath();
+  for(var i3=0;i3<pts.length;i3++){
+   var q2=heliP(pts[i3][0],pts[i3][1],pts[i3][2]);
+   if(i3)ctx.lineTo(q2[0],q2[1]);else ctx.moveTo(q2[0],q2[1]);
+  }
+  ctx.stroke();
+ }
+ function heliDisc(a,b,c,rx,ry,fill,stroke,rot){
+  var q3=heliP(a,b,c);
+  ctx.beginPath();
+  ctx.ellipse(q3[0],q3[1],Math.max(0.7,rx*s),
+   Math.max(0.7,ry*s),rot||0,0,7);
+  if(fill){ctx.fillStyle=fill;ctx.fill();}
+  if(stroke){ctx.strokeStyle=stroke;
+   ctx.lineWidth=Math.max(0.7,s*0.035);ctx.stroke();}
+ }
+ var hullFar=shade(heliCivil?"#9aa4ae":"#46505a",0.92);
+ var hullNear=shade(heliCivil?"#d7dde3":"#6a747e",1.02);
+ var hullTop=shade(heliCivil?"#eef2f5":"#828d97",1.05);
+ var hullBelly=shade(heliCivil?"#8b959f":"#3d454f",0.95);
+ var deckCol=shade(heliCivil?"#b9c2ca":"#59636d",1.0);
+ var darkCol=shade("#20262e",1.0);
+ var glassCol=shade("#8fb8cc",1.12);
+ var glassDeep=shade("#33505f",1.05);
+ var stripeCol=shade(heliCivil?"#b33a3a":"#c8cfd4",1.02);
+ var panelCol=shade("#2c343d",1.0);
  /* v7.171 (Shoma 2026-12-17 23:32): only while the
     heli-view button has armed selection, the rideable
     machine's whole outline glows so he can find where
@@ -11956,110 +12019,304 @@ function gzHeliDraw(h){
   ctx.lineCap="round";ctx.lineJoin="round";
   ctx.lineWidth=Math.max(2.2,s*0.16);
   ctx.beginPath();
-  ctx.ellipse(cxp,cyp-s*0.34,s*0.86,s*0.23,
-   Math.atan2(gy2,gx2),0,7);
+  ctx.ellipse(cxp,cyp-s*0.62,s*1.16,s*0.34,0,0,7);
+  ctx.stroke();
+  var gTail=heliP(-1.55,0,0.30),gFinT=heliP(-1.55,0,0.62),
+   gFinB=heliP(-1.55,0,-0.24),gBody=heliP(-0.55,0,0.10);
+  ctx.beginPath();
+  ctx.moveTo(gBody[0],gBody[1]);
+  ctx.lineTo(gTail[0],gTail[1]);
+  ctx.moveTo(gFinT[0],gFinT[1]);
+  ctx.lineTo(gFinB[0],gFinB[1]);
   ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(cxp-gx2*s*0.30,cyp-gy2*s*0.30-s*0.05);
-  ctx.lineTo(cxp-gx2*s*1.08,cyp-gy2*s*1.08-s*0.23);
-  ctx.moveTo(cxp-gx2*s*1.08,cyp-gy2*s*1.08-s*0.37);
-  ctx.lineTo(cxp-gx2*s*1.08,cyp-gy2*s*1.08+s*0.04);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(cxp,cyp,s*0.56,s*0.34,
+  ctx.ellipse(cxp,cyp,s*0.72,s*0.44,
    Math.atan2(gy2,gx2),0,7);
   ctx.stroke();
   [-1,1].forEach(function(sdGlow){
+   var gw1=heliP(-0.30,sdGlow*0.34,-0.34),
+    gw2=heliP(0.28,sdGlow*0.34,-0.34),
+    gw3=heliP(0.02,sdGlow*0.36,-0.54);
    ctx.beginPath();
-   ctx.moveTo(cxp-gx2*s*0.44+px*sdGlow*s*0.21,
-    cyp-gy2*s*0.44+py*sdGlow*s*0.21+s*0.44);
-   ctx.lineTo(cxp+gx2*s*0.48+px*sdGlow*s*0.21,
-    cyp+gy2*s*0.48+py*sdGlow*s*0.21+s*0.44);
+   ctx.moveTo(gw1[0],gw1[1]);
+   ctx.lineTo(gw2[0],gw2[1]);
+   ctx.lineTo(gw3[0],gw3[1]);
    ctx.stroke();
   });
   ctx.shadowBlur=0;
   ctx.restore();
  }
- /* rotor disc: a blurred ellipse, strobing faintly */
- ctx.globalAlpha=(h.state==="spin"?0.16:0.30)+0.10*Math.sin(now*(h.state==="spin"?23:47));
- ctx.strokeStyle="rgba(190,205,220,0.85)";
- ctx.lineWidth=Math.max(1,tw*0.035);
- ctx.beginPath();
- ctx.ellipse(cxp,cyp-s*0.34,s*0.82,s*0.20,
-  Math.atan2(gy2,gx2),0,7);
- ctx.stroke();
- ctx.globalAlpha=1;
- /* tail boom + fin */
- ctx.strokeStyle="#20262e";ctx.lineCap="round";
- ctx.lineWidth=Math.max(1.2,s*0.13);
- ctx.beginPath();
- ctx.moveTo(cxp-gx2*s*0.30,cyp-gy2*s*0.30-s*0.05);
- ctx.lineTo(cxp-gx2*s*1.05,cyp-gy2*s*1.05-s*0.22);
- ctx.stroke();
- ctx.lineWidth=Math.max(1,s*0.09);
- ctx.beginPath();
- ctx.moveTo(cxp-gx2*s*1.05,cyp-gy2*s*1.05-s*0.34);
- ctx.lineTo(cxp-gx2*s*1.05,cyp-gy2*s*1.05+s*0.02);
- ctx.stroke();
- /* tail rotor blur */
- ctx.globalAlpha=0.35;
+ /* far sponson and main wheel, behind the fuselage */
+ heliPoly([[0.26,-heliB*2.1,-0.26],[-0.28,-heliB*2.1,-0.26],
+  [-0.34,-heliB*2.1,-0.40],[0.18,-heliB*2.1,-0.42]],
+  hullFar,null);
+ heliLine([[0.02,-heliB*2.2,-0.38],[0.02,-heliB*2.4,-0.52]],
+  darkCol,Math.max(1,s*0.07));
+ heliDisc(0.02,-heliB*2.4,-0.54,0.105,0.105,darkCol,null);
+ /* tail boom: tapered, with a lit top edge */
+ heliPoly([[-0.48,0,0.30],[-1.42,0,0.34],[-1.52,0,0.24],
+  [-1.50,0,0.10],[-0.55,0,-0.08],[-0.62,0,0.12]],
+  hullNear,null);
+ heliPoly([[-0.48,0,0.30],[-1.42,0,0.34],[-1.44,0,0.27],
+  [-0.52,0,0.20]],hullTop,null);
+ heliLine([[-0.55,heliB*0.7,-0.02],[-1.45,heliB*0.7,0.13]],
+  panelCol,Math.max(0.6,s*0.03));
+ /* horizontal stabiliser near the tail */
+ heliPoly([[-1.18,-0.34,0.20],[-1.30,0,0.26],[-1.18,0.34,0.20],
+  [-1.08,0.30,0.14],[-1.10,0,0.18],[-1.08,-0.30,0.14]],
+  deckCol,null);
+ /* vertical fin: swept, with a darker leading edge */
+ heliPoly([[-1.34,0,0.22],[-1.52,0,0.62],[-1.62,0,0.60],
+  [-1.60,0,0.08],[-1.58,0,-0.24],[-1.46,0,-0.20],
+  [-1.42,0,0.10]],hullNear,null);
+ heliLine([[-1.34,heliB*0.5,0.22],[-1.52,heliB*0.5,0.62]],
+  panelCol,Math.max(0.8,s*0.05));
+ heliLine([[-1.56,0,-0.22],[-1.66,0,-0.38]],
+  darkCol,Math.max(0.8,s*0.05)); /* tail skid */
+ /* tail rotor: blurred disc plus turning blades */
+ var trC=heliP(-1.54,heliB*0.9,0.32);
+ ctx.globalAlpha=0.30;
  ctx.strokeStyle="rgba(190,205,220,0.8)";
- ctx.lineWidth=Math.max(1,tw*0.03);
+ ctx.lineWidth=Math.max(0.8,tw*0.025);
  ctx.beginPath();
- ctx.ellipse(cxp-gx2*s*1.05+px*s*0.05,
-  cyp-gy2*s*1.05-s*0.16,s*0.05,s*0.20,0,0,7);
+ ctx.ellipse(trC[0],trC[1],s*0.055,s*0.25,0,0,7);
+ ctx.stroke();
+ ctx.globalAlpha=0.55;
+ ctx.strokeStyle=shade("#39424c",1.0);
+ ctx.lineWidth=Math.max(0.9,s*0.055);
+ var trPhase=now*(h.state==="spin"?11:31);
+ for(var tb=0;tb<4;tb++){
+  var ta=trPhase+tb*Math.PI/2;
+  ctx.beginPath();
+  ctx.moveTo(trC[0]-Math.cos(ta)*s*0.045,
+   trC[1]+Math.sin(ta)*s*0.24);
+  ctx.lineTo(trC[0]+Math.cos(ta)*s*0.045,
+   trC[1]-Math.sin(ta)*s*0.24);
+  ctx.stroke();
+ }
+ ctx.globalAlpha=1;
+ heliDisc(-1.54,heliB*0.9,0.32,0.045,0.045,darkCol,null);
+ /* fuselage: far side, roof deck, then the near profile */
+ var heliProfile=[[0.68,0,-0.04],[0.64,0,0.14],[0.48,0,0.30],
+  [0.22,0,0.38],[-0.26,0,0.40],[-0.52,0,0.30],[-0.64,0,0.08],
+  [-0.60,0,-0.18],[-0.36,0,-0.34],[0.16,0,-0.38],
+  [0.48,0,-0.28],[0.64,0,-0.16]];
+ var farProfile=heliProfile.map(function(pt){
+  return [pt[0],-heliB,pt[2]];});
+ var nearProfile=heliProfile.map(function(pt){
+  return [pt[0],heliB,pt[2]];});
+ heliPoly(farProfile,hullFar,null);
+ heliPoly([[0.48,-heliB,0.30],[0.48,heliB,0.30],
+  [0.22,heliB,0.38],[0.22,-heliB,0.38]],hullTop,null);
+ heliPoly([[0.22,-heliB,0.38],[0.22,heliB,0.38],
+  [-0.26,heliB,0.40],[-0.26,-heliB,0.40]],hullTop,null);
+ heliPoly([[-0.26,-heliB,0.40],[-0.26,heliB,0.40],
+  [-0.52,heliB,0.30],[-0.52,-heliB,0.30]],deckCol,null);
+ heliPoly(heliProfile.map(function(pt){
+  return [pt[0],heliB,pt[2]];}),hullNear,panelCol,
+  Math.max(0.7,s*0.035));
+ /* belly shading and the cheatline stripe */
+ heliPoly([[-0.60,heliB,-0.18],[-0.36,heliB,-0.34],
+  [0.16,heliB,-0.38],[0.48,heliB,-0.28],[0.40,heliB,-0.18],
+  [-0.30,heliB,-0.20]],hullBelly,null);
+ heliPoly([[0.60,heliB,-0.10],[0.52,heliB,-0.02],
+  [-0.58,heliB,0.02],[-0.60,heliB,-0.08]],stripeCol,null);
+ /* cockpit glass: front panes wrapping the nose, then
+    the near side pane, split by mullions */
+ heliPoly([[0.68,0,0.02],[0.64,0,0.16],[0.50,0,0.29],
+  [0.44,heliB,0.27],[0.56,heliB,0.10],[0.62,heliB,-0.02]],
+  glassCol,panelCol,Math.max(0.7,s*0.04));
+ heliPoly([[0.56,heliB,0.10],[0.44,heliB,0.27],
+  [0.26,heliB,0.28],[0.24,heliB,0.06],[0.40,heliB,0.02]],
+  glassDeep,panelCol,Math.max(0.7,s*0.04));
+ heliLine([[0.50,heliB*0.4,0.28],[0.58,heliB*0.4,0.02]],
+  panelCol,Math.max(0.8,s*0.05));
+ /* glass specular streak, stronger by day */
+ ctx.globalAlpha=0.16+0.34*heliDl;
+ heliLine([[0.60,heliB,0.20],[0.48,heliB,0.05]],
+  "rgba(235,248,255,0.9)",Math.max(0.8,s*0.06));
+ ctx.globalAlpha=1;
+ /* anti-glare panel on the nose top, pitot, wire cutters */
+ heliPoly([[0.64,heliB*0.6,0.16],[0.50,heliB*0.6,0.29],
+  [0.42,heliB,0.27],[0.56,heliB,0.10]],darkCol,null);
+ heliLine([[0.68,heliB*0.5,-0.08],[0.80,heliB*0.5,-0.10]],
+  darkCol,Math.max(0.7,s*0.035));
+ heliLine([[0.46,0,0.34],[0.54,0,0.46]],
+  darkCol,Math.max(0.8,s*0.045));
+ heliLine([[0.52,0,-0.30],[0.60,0,-0.44]],
+  darkCol,Math.max(0.8,s*0.045));
+ /* cabin windows and sliding door */
+ [0.10,-0.10].forEach(function(wa){
+  heliPoly([[wa+0.075,heliB,0.24],[wa-0.075,heliB,0.24],
+   [wa-0.075,heliB,0.07],[wa+0.075,heliB,0.07]],
+   glassDeep,panelCol,Math.max(0.7,s*0.04));
+ });
+ heliPoly([[-0.24,heliB,0.26],[-0.50,heliB,0.24],
+  [-0.52,heliB,-0.24],[-0.26,heliB,-0.26]],
+  null,panelCol,Math.max(0.8,s*0.045)); /* sliding door */
+ heliPoly([[-0.30,heliB,0.20],[-0.44,heliB,0.19],
+  [-0.45,heliB,0.06],[-0.31,heliB,0.06]],
+  glassDeep,panelCol,Math.max(0.7,s*0.035));
+ heliLine([[-0.20,heliB,0.30],[-0.54,heliB,0.28]],
+  panelCol,Math.max(0.7,s*0.04)); /* door rail */
+ /* rescue hoist arm above the door (response fleet) */
+ if(!heliCivil){
+  heliLine([[-0.30,heliB,0.34],[-0.30,heliB*2.6,0.30]],
+   darkCol,Math.max(1,s*0.07));
+  heliLine([[-0.30,heliB*2.6,0.30],[-0.30,heliB*2.6,0.12]],
+   panelCol,Math.max(0.6,s*0.03));
+ }
+ /* panel seams and rivets */
+ [0.20,-0.18,-0.54].forEach(function(sa){
+  heliLine([[sa,heliB,0.30],[sa,heliB,-0.26]],
+   panelCol,Math.max(0.5,s*0.025));
+ });
+ ctx.fillStyle=panelCol;
+ for(var rv=0;rv<7;rv++){
+  var rp=heliP(0.42-rv*0.15,heliB,0.32);
+  ctx.beginPath();
+  ctx.arc(rp[0],rp[1],Math.max(0.5,s*0.018),0,7);ctx.fill();
+ }
+ /* markings: red roundel on the tail boom */
+ if(!heliCivil){
+  heliDisc(-0.98,heliB*0.8,0.18,0.085,0.085,
+   shade("#e8e4da",1.0),null);
+  heliDisc(-0.98,heliB*0.8,0.18,0.058,0.058,
+   shade("#b33a3a",1.05),null);
+ }else{
+  heliPoly([[-0.80,heliB*0.8,0.24],[-1.25,heliB*0.8,0.27],
+   [-1.25,heliB*0.8,0.16],[-0.80,heliB*0.8,0.13]],
+   stripeCol,null);
+ }
+ /* engine deck, intakes and exhausts */
+ heliPoly([[0.20,heliB*0.8,0.38],[0.14,heliB*0.8,0.50],
+  [-0.34,heliB*0.8,0.50],[-0.46,heliB*0.8,0.38]],
+  deckCol,panelCol,Math.max(0.7,s*0.035));
+ heliPoly([[0.16,heliB,0.42],[0.02,heliB,0.42],
+  [0.02,heliB,0.48],[0.16,heliB,0.48]],darkCol,null);
+ for(var gi=0;gi<3;gi++)
+  heliLine([[0.14-gi*0.045,heliB,0.425],
+   [0.14-gi*0.045,heliB,0.475]],
+   shade("#6d7882",1.0),Math.max(0.5,s*0.025));
+ heliPoly([[-0.16,heliB,0.46],[-0.40,heliB,0.46],
+  [-0.46,heliB,0.36],[-0.20,heliB,0.36]],
+  shade("#4a4238",1.0),panelCol,Math.max(0.7,s*0.035));
+ heliPoly([[-0.34,heliB,0.44],[-0.43,heliB,0.44],
+  [-0.46,heliB,0.38],[-0.37,heliB,0.38]],darkCol,null);
+ /* rotor mast, swashplate and pitch links */
+ heliPoly([[-0.05,0,0.48],[0.07,0,0.48],[0.045,0,0.64],
+  [-0.025,0,0.64]],darkCol,null);
+ heliDisc(0.01,0,0.55,0.11,0.035,deckCol,panelCol);
+ heliLine([[0.06,heliB,0.55],[0.10,heliB,0.64]],
+  panelCol,Math.max(0.6,s*0.03));
+ heliLine([[-0.04,-heliB,0.55],[-0.08,-heliB,0.64]],
+  panelCol,Math.max(0.6,s*0.03));
+ /* near sponson, strut and main wheel; tail wheel */
+ heliPoly([[0.28,heliB*2.1,-0.24],[-0.28,heliB*2.1,-0.24],
+  [-0.36,heliB*2.1,-0.40],[0.20,heliB*2.1,-0.44]],
+  hullNear,panelCol,Math.max(0.7,s*0.035));
+ heliLine([[0.04,heliB*2.2,-0.40],[0.02,heliB*2.4,-0.52]],
+  shade("#8a949e",1.0),Math.max(1,s*0.075));
+ heliDisc(0.02,heliB*2.4,-0.54,0.115,0.115,darkCol,null);
+ heliDisc(0.02,heliB*2.4,-0.54,0.05,0.05,
+  shade("#7d8791",1.0),null);
+ heliLine([[-0.50,0,-0.30],[-0.54,0,-0.48]],
+  darkCol,Math.max(0.9,s*0.06));
+ heliDisc(-0.54,0,-0.52,0.075,0.075,darkCol,null);
+ heliDisc(-0.54,0,-0.52,0.032,0.032,
+  shade("#7d8791",1.0),null);
+ /* FLIR ball under the nose and the searchlight housing */
+ heliDisc(0.48,heliB*0.7,-0.42,0.11,0.11,
+  shade("#2b333c",1.0),panelCol);
+ heliDisc(0.52,heliB*0.9,-0.44,0.045,0.045,
+  shade("#7fb2cc",1.15),null);
+ heliPoly([[0.28,heliB*1.3,-0.36],[0.10,heliB*1.3,-0.36],
+  [0.12,heliB*1.3,-0.50],[0.26,heliB*1.3,-0.50]],
+  darkCol,panelCol,Math.max(0.7,s*0.035));
+ if(h.beam>0.02){
+  var lampP=heliP(0.19,heliB*1.3,-0.48);
+  gzSoftGlow(ctx,lampP[0],lampP[1],tw*0.34,tw*0.34,
+   "255,250,232",0.55*h.beam);
+  /* warm underlight from its own lamp on the belly */
+  ctx.globalAlpha=0.30*h.beam;
+  heliLine([[0.45,heliB,-0.30],[-0.35,heliB,-0.34]],
+   "rgba(255,240,205,0.9)",Math.max(1,s*0.07));
+  ctx.globalAlpha=1;
+ }
+ /* pale rim on the roof and tail top: city light /
+    moonlight catching the upper edges at night, so the
+    silhouette never sinks into the dark town */
+ ctx.globalAlpha=0.10+0.30*(1-heliDl);
+ heliLine([[0.48,heliB,0.30],[0.22,heliB,0.38],
+  [-0.26,heliB,0.40],[-0.52,heliB,0.30]],
+  "rgba(200,220,240,0.9)",Math.max(0.8,s*0.05));
+ heliLine([[-0.52,0,0.30],[-1.42,0,0.34],[-1.52,0,0.62]],
+  "rgba(200,220,240,0.9)",Math.max(0.8,s*0.05));
+ ctx.globalAlpha=1;
+ /* antennae under the boom and on the roof */
+ heliLine([[-0.85,0,0.02],[-0.88,0,-0.12]],
+  darkCol,Math.max(0.6,s*0.03));
+ heliLine([[0.30,0,0.40],[0.26,0,0.50]],
+  darkCol,Math.max(0.6,s*0.03));
+ /* main rotor: translucent disc fill, blurred blades
+    turning on the projected ellipse, then the hub */
+ var rotorC=heliP(0.01,0,0.66);
+ ctx.globalAlpha=(h.state==="spin"?0.10:0.16)+0.05*heliDl;
+ ctx.fillStyle="rgba(190,205,220,0.55)"; /* rotor disc fill */
+ ctx.beginPath();
+ ctx.ellipse(rotorC[0],rotorC[1],s*1.12,s*0.30,0,0,7);
+ ctx.fill();
+ ctx.globalAlpha=0.30;
+ ctx.strokeStyle="rgba(205,220,235,0.85)";
+ ctx.lineWidth=Math.max(0.8,tw*0.028);
+ ctx.beginPath();
+ ctx.ellipse(rotorC[0],rotorC[1],s*1.12,s*0.30,0,0,7);
  ctx.stroke();
  ctx.globalAlpha=1;
- /* body: dark hull with a lit belly edge from its
-    own lamp, glass nose toward Godzilla */
- ctx.fillStyle="#323d48";
- ctx.beginPath();
- ctx.ellipse(cxp,cyp,s*0.52,s*0.30,
-  Math.atan2(gy2,gx2),0,7);
- ctx.fill();
- ctx.fillStyle="rgba(150,190,220,0.85)";
- ctx.beginPath();
- ctx.ellipse(cxp+gx2*s*0.34,cyp+gy2*s*0.34-s*0.05,
-  s*0.20,s*0.17,Math.atan2(gy2,gx2),0,7);
- ctx.fill();
- ctx.strokeStyle="rgba(255,240,205,0.55)";
- ctx.lineWidth=Math.max(1,s*0.06);
- ctx.beginPath();
- ctx.ellipse(cxp,cyp+s*0.06,s*0.48,s*0.26,
-  Math.atan2(gy2,gx2),0.15*Math.PI,0.85*Math.PI);
- ctx.stroke();
- /* skids */
- ctx.strokeStyle="#161c22";
- ctx.lineWidth=Math.max(1,s*0.07);
- [-1,1].forEach(function(sd2){
+ var rotorPhase=now*(h.state==="spin"?9:26);
+ for(var rb=0;rb<4;rb++){ /* rotor blades */
+  var ra=rotorPhase+rb*Math.PI/2;
+  var tipX=rotorC[0]+Math.cos(ra)*s*1.12,
+   tipY=rotorC[1]+Math.sin(ra)*s*0.30;
+  var perpX=-Math.sin(ra)*s*0.035,
+   perpY=Math.cos(ra)*s*0.012;
+  ctx.globalAlpha=0.34+0.10*Math.abs(Math.sin(ra));
+  ctx.fillStyle=shade("#39424c",1.0);
   ctx.beginPath();
-  ctx.moveTo(cxp-gx2*s*0.42+px*sd2*s*0.20,
-   cyp-gy2*s*0.42+py*sd2*s*0.20+s*0.42);
-  ctx.lineTo(cxp+gx2*s*0.46+px*sd2*s*0.20,
-   cyp+gy2*s*0.46+py*sd2*s*0.20+s*0.42);
+  ctx.moveTo(rotorC[0]+perpX,rotorC[1]+perpY);
+  ctx.lineTo(tipX+perpX*0.4,tipY+perpY*0.4);
+  ctx.lineTo(tipX-perpX*0.4,tipY-perpY*0.4);
+  ctx.lineTo(rotorC[0]-perpX,rotorC[1]-perpY);
+  ctx.closePath();ctx.fill();
+  ctx.globalAlpha=0.35;
+  ctx.strokeStyle="rgba(215,230,245,0.8)";
+  ctx.lineWidth=Math.max(0.6,s*0.025);
+  ctx.beginPath();
+  ctx.moveTo(rotorC[0],rotorC[1]);
+  ctx.lineTo(tipX,tipY);
   ctx.stroke();
- });
- /* searchlight housing + the lamp itself */
- ctx.fillStyle="#11161c";
- ctx.beginPath();
- ctx.arc(cxp+gx2*s*0.30,cyp+gy2*s*0.30+s*0.24,
-  s*0.13,0,7);ctx.fill();
- if(h.beam>0.02)
-  gzSoftGlow(ctx,cxp+gx2*s*0.34,
-   cyp+gy2*s*0.34+s*0.26,tw*0.34,tw*0.34,
-   "255,250,232",0.55*h.beam);
- /* navigation lights: red/green sides, white tail,
-    blinking anti-collision beacon */
+ }
+ ctx.globalAlpha=1;
+ heliDisc(0.01,0,0.66,0.09,0.045,darkCol,panelCol);
+ heliDisc(0.01,0,0.70,0.045,0.03,deckCol,null);
+ /* navigation lights on the sponsons, white tail light,
+    blinking anti-collision beacon on the fin */
  var blink=(now%1.1)<0.09?1:0.12;
+ var beaconP=heliP(-1.56,0,0.64);
  ctx.fillStyle="rgba(255,60,50,"+(0.95*blink)+")";
- ctx.beginPath();ctx.arc(cxp,cyp-s*0.30,
+ ctx.beginPath();ctx.arc(beaconP[0],beaconP[1],
   Math.max(1.1,tw*0.035),0,7);ctx.fill();
+ var navR=heliP(0.27,0.34,-0.33),navG=heliP(0.27,-0.34,-0.33);
  ctx.fillStyle="rgba(255,70,60,0.9)";
- ctx.beginPath();ctx.arc(cxp+px*s*0.30,cyp+py*s*0.30,
-  Math.max(1,tw*0.03),0,7);ctx.fill();
+ ctx.beginPath();ctx.arc(navR[0],navR[1],
+  Math.min(2.2,Math.max(1,tw*0.03)),0,7);ctx.fill();
  ctx.fillStyle="rgba(80,255,140,0.9)";
- ctx.beginPath();ctx.arc(cxp-px*s*0.30,cyp-py*s*0.30,
-  Math.max(1,tw*0.03),0,7);ctx.fill();
+ ctx.beginPath();ctx.arc(navG[0],navG[1],
+  Math.min(2.2,Math.max(1,tw*0.03)),0,7);ctx.fill();
+ var tailLight=heliP(-1.62,0,0.30);
+ ctx.fillStyle="rgba(255,250,235,0.9)";
+ ctx.beginPath();ctx.arc(tailLight[0],tailLight[1],
+  Math.max(0.9,tw*0.026),0,7);ctx.fill();
  ctx.restore();
 }
 
@@ -20200,7 +20457,7 @@ function camSanity(w,h){
    cockpit. 1990s PC helicopter simulators (Hind,
    Longbow, Comanche, Gunship!) -- the instrument
    panel itself is a bitmap occupying the lower
-   ~43% of the glass: dense round gauges, a green
+   ~26% of the glass (v7.174: lowered, wider glass): dense round gauges, a green
    CRT, red/yellow/green lamps, toggle switches,
    rivets, thick pillars, coarse low-resolution
    texture, green HUD. The fixed panel is painted
@@ -20213,6 +20470,29 @@ function camSanity(w,h){
    out around them. */
 var heliCockpitCache={key:"",cv:null,
  px:null,py:null,pt:0,spd:0};
+/* v7.174 (Shoma 2026-12-17 23:42): the cockpit UI
+   sits much lower and the window is wider. The
+   panel was the lower ~43% of the glass with thick
+   pillars, so the outside view was a narrow slot.
+   Now the panel is the lower 26%, the pillars are
+   slim, and every gauge / CRT / lamp / switch /
+   stick is laid out from one shared layout so the
+   static bitmap and the moving parts never drift
+   apart. DOM weapon buttons sit just above the new
+   lip (proportional bottom), manual levers lower. */
+function heliCockpitLayout(w,h){
+ var pt=h*0.74,ph=h-pt;
+ return {pt:pt,ph:ph,
+  gaugeX:[0.115,0.245,0.375],
+  gaugeY:pt+ph*0.34,
+  gr:Math.min(w*0.058,ph*0.30),
+  crtX:w*0.475,crtY:pt+ph*0.10,
+  crtW:w*0.175,crtH:ph*0.52,
+  lampX0:0.705,lampDX:0.062,lampY:pt+ph*0.26,
+  swX:[0.720,0.790,0.860,0.930],swY:pt+ph*0.62,
+  colX:w*0.678,colTop:pt+ph*0.46,colH:ph*0.46,
+  stickX:w*0.425,gripY:pt+ph*0.76};
+}
 function heliCockpitStatic(w,h,night){
  var key=Math.round(w)+"x"+Math.round(h)+
   (night>0.5?"n":"d");
@@ -20229,72 +20509,60 @@ function heliCockpitStatic(w,h,night){
   metal2=night>0.5?"#1d201e":"#333936",
   edge=night>0.5?"#565c54":"#7d847c",
   ink=night>0.5?"#c9cabb":"#e3e6da";
- var pt=h*0.575;
- /* thick pillars + top frame */
+ var L=heliCockpitLayout(w,h),pt=L.pt,ph=L.ph;
+ /* slim pillars + thin top frame: wide glass */
  c.fillStyle=metal2;
- c.beginPath();c.moveTo(0,0);c.lineTo(w*0.105,0);
- c.lineTo(w*0.045,pt+6);c.lineTo(0,pt+40);
+ c.beginPath();c.moveTo(0,0);c.lineTo(w*0.045,0);
+ c.lineTo(w*0.018,pt+6);c.lineTo(0,pt+24);
  c.closePath();c.fill();
- c.beginPath();c.moveTo(w,0);c.lineTo(w*0.895,0);
- c.lineTo(w*0.955,pt+6);c.lineTo(w,pt+40);
+ c.beginPath();c.moveTo(w,0);c.lineTo(w*0.955,0);
+ c.lineTo(w*0.982,pt+6);c.lineTo(w,pt+24);
  c.closePath();c.fill();
- c.fillRect(0,0,w,h*0.030);
+ c.fillRect(0,0,w,h*0.014);
  c.strokeStyle=edge;c.lineWidth=2;
- c.beginPath();c.moveTo(w*0.105,0);
- c.lineTo(w*0.045,pt+6);c.stroke();
- c.beginPath();c.moveTo(w*0.895,0);
- c.lineTo(w*0.955,pt+6);c.stroke();
+ c.beginPath();c.moveTo(w*0.045,0);
+ c.lineTo(w*0.018,pt+6);c.stroke();
+ c.beginPath();c.moveTo(w*0.955,0);
+ c.lineTo(w*0.982,pt+6);c.stroke();
  /* panel body, curved top edge, thick lip */
  c.fillStyle=metal;
- c.beginPath();c.moveTo(0,h);c.lineTo(0,pt+h*0.055);
- c.quadraticCurveTo(w*0.16,pt-h*0.012,w*0.38,pt);
+ c.beginPath();c.moveTo(0,h);c.lineTo(0,pt+ph*0.20);
+ c.quadraticCurveTo(w*0.16,pt-ph*0.05,w*0.38,pt);
  c.lineTo(w*0.62,pt);
- c.quadraticCurveTo(w*0.84,pt-h*0.012,w,pt+h*0.055);
+ c.quadraticCurveTo(w*0.84,pt-ph*0.05,w,pt+ph*0.20);
  c.lineTo(w,h);c.closePath();c.fill();
  c.strokeStyle=edge;c.lineWidth=3;
- c.beginPath();c.moveTo(0,pt+h*0.055);
- c.quadraticCurveTo(w*0.16,pt-h*0.012,w*0.38,pt);
+ c.beginPath();c.moveTo(0,pt+ph*0.20);
+ c.quadraticCurveTo(w*0.16,pt-ph*0.05,w*0.38,pt);
  c.lineTo(w*0.62,pt);
- c.quadraticCurveTo(w*0.84,pt-h*0.012,w,pt+h*0.055);
+ c.quadraticCurveTo(w*0.84,pt-ph*0.05,w,pt+ph*0.20);
  c.stroke();
  c.strokeStyle="rgba(0,0,0,0.55)";c.lineWidth=2;
- c.beginPath();c.moveTo(0,pt+h*0.055+5);
- c.quadraticCurveTo(w*0.16,pt-h*0.012+5,w*0.38,pt+5);
+ c.beginPath();c.moveTo(0,pt+ph*0.20+5);
+ c.quadraticCurveTo(w*0.16,pt-ph*0.05+5,w*0.38,pt+5);
  c.lineTo(w*0.62,pt+5);
- c.quadraticCurveTo(w*0.84,pt-h*0.012+5,
-  w,pt+h*0.055+5);c.stroke();
- /* worn metal grain + dither flecks */
- /* v7.165: grain kept faint and warm-neutral --
-    the v7.163 flecks read as blue stars, not wear */
- for(var i=0;i<240;i++){
-  var gx=rnd()*w,gy=pt+rnd()*(h-pt);
+ c.quadraticCurveTo(w*0.84,pt-ph*0.05+5,
+  w,pt+ph*0.20+5);c.stroke();
+ /* worn metal grain, faint warm-neutral */
+ for(var i=0;i<160;i++){
+  var gx=rnd()*w,gy=pt+rnd()*ph;
   c.fillStyle=rnd()<0.5?"rgba(12,12,10,0.07)":
    "rgba(232,226,200,0.03)";
   c.fillRect(gx,gy,1,1);}
- for(var i2=0;i2<36;i2++){
+ for(var i2=0;i2<24;i2++){
   c.fillStyle="rgba(12,12,10,0.08)";
   c.fillRect(rnd()*w,rnd()*pt,1,1);}
- /* rivets */
+ /* rivets along the lip and sides */
  c.fillStyle=edge;
  for(var rx=w*0.05;rx<w;rx+=w*0.09){
-  c.beginPath();c.arc(rx,pt+11,2.6,0,6.283);c.fill();}
- for(var ry=pt+h*0.09;ry<h-8;ry+=h*0.07){
-  c.beginPath();c.arc(9,ry,2.6,0,6.283);c.fill();
-  c.beginPath();c.arc(w-9,ry,2.6,0,6.283);c.fill();}
- /* hazard strip under the lip, centre only */
- for(var hi=0;hi<10;hi++){
-  var hx=w*0.30+hi*w*0.04;
-  c.fillStyle=hi%2?"#191b1a":
-   (night>0.5?"#8a6a20":"#c49a28");
-  c.beginPath();c.moveTo(hx,pt+17);
-  c.lineTo(hx+w*0.02,pt+17);
-  c.lineTo(hx+w*0.01,pt+27);
-  c.lineTo(hx-w*0.01,pt+27);
-  c.closePath();c.fill();}
+  c.beginPath();c.arc(rx,pt+8,2.2,0,6.283);c.fill();}
+ for(var ry=pt+ph*0.35;ry<h-8;ry+=ph*0.30){
+  c.beginPath();c.arc(8,ry,2.2,0,6.283);c.fill();
+  c.beginPath();c.arc(w-8,ry,2.2,0,6.283);c.fill();}
  /* gauge faces (needles are dynamic) */
- var gauges=[[0.150,"ALT"],[0.320,"SPD"],
-  [0.490,"HULL"]];
- var gy0=pt+h*0.088,gr=Math.min(w*0.080,h*0.056);
+ var gauges=[[0.115,"ALT"],[0.245,"SPD"],
+  [0.375,"HULL"]];
+ var gy0=L.gaugeY,gr=L.gr;
  c.textAlign="center";
  for(var gi=0;gi<3;gi++){
   var cx=w*gauges[gi][0],cy=gy0;
@@ -20304,76 +20572,73 @@ function heliCockpitStatic(w,h,night){
   c.beginPath();c.arc(cx,cy,gr,0,6.283);c.stroke();
   c.strokeStyle="rgba(255,255,255,0.16)";
   c.lineWidth=1;
-  c.beginPath();c.arc(cx,cy,gr-4,0,6.283);c.stroke();
+  c.beginPath();c.arc(cx,cy,gr-3,0,6.283);c.stroke();
   c.strokeStyle=ink;c.lineWidth=2;
   for(var ta=0;ta<12;ta++){
    var a=Math.PI*0.75+ta*(Math.PI*1.5/11);
    c.beginPath();
-   c.moveTo(cx+Math.cos(a)*(gr-8),
-    cy+Math.sin(a)*(gr-8));
+   c.moveTo(cx+Math.cos(a)*(gr-7),
+    cy+Math.sin(a)*(gr-7));
    c.lineTo(cx+Math.cos(a)*(gr-3),
     cy+Math.sin(a)*(gr-3));c.stroke();}
   if(gi===2){ /* red zone on the airframe gauge */
    c.strokeStyle="#c33a2c";c.lineWidth=4;
    c.beginPath();
-   c.arc(cx,cy,gr-6,Math.PI*0.75,
+   c.arc(cx,cy,gr-5,Math.PI*0.75,
     Math.PI*0.75+Math.PI*1.5*0.3);c.stroke();}
   c.fillStyle=ink;
-  c.font="bold 9px monospace";
-  c.fillText(gauges[gi][1],cx,cy+gr*0.62);}
+  c.font="bold 8px monospace";
+  c.fillText(gauges[gi][1],cx,cy+gr*0.60);}
  /* heading drum under the gauges */
  c.fillStyle="#0d1512";
- c.fillRect(w*0.075,pt+h*0.152,w*0.15,20);
+ c.fillRect(w*0.055,pt+ph*0.70,w*0.165,17);
  c.strokeStyle=edge;c.lineWidth=1.5;
- c.strokeRect(w*0.075,pt+h*0.152,w*0.15,20);
+ c.strokeRect(w*0.055,pt+ph*0.70,w*0.165,17);
  c.fillStyle=ink;
- c.font="bold 9px monospace";
+ c.font="bold 8px monospace";
  c.textAlign="left";
- c.fillText("HDG",w*0.085,pt+h*0.152+14);
+ c.fillText("HDG",w*0.065,pt+ph*0.70+12);
  c.textAlign="center";
  /* CRT bezel (screen is dynamic) */
- var crtX=w*0.605,crtY=pt+h*0.018,
-  crtW=w*0.185,crtH=h*0.128;
  c.fillStyle=metal2;
- c.fillRect(crtX-6,crtY-6,crtW+12,crtH+12);
+ c.fillRect(L.crtX-5,L.crtY-5,L.crtW+10,L.crtH+10);
  c.strokeStyle=edge;c.lineWidth=2;
- c.strokeRect(crtX-6,crtY-6,crtW+12,crtH+12);
+ c.strokeRect(L.crtX-5,L.crtY-5,L.crtW+10,L.crtH+10);
  /* lamp sockets + labels */
  var lamps=["WARN","CAUT","GUN","MSL","LITE"];
  c.font="bold 8px monospace";
  for(var li=0;li<5;li++){
-  var lx=w*(0.305+li*0.075),ly=pt+h*0.190;
+  var lx=w*(L.lampX0+li*L.lampDX),ly=L.lampY;
   c.fillStyle="#14161a";
-  c.beginPath();c.arc(lx,ly,8,0,6.283);c.fill();
+  c.beginPath();c.arc(lx,ly,7,0,6.283);c.fill();
   c.strokeStyle=edge;c.lineWidth=1.5;
-  c.beginPath();c.arc(lx,ly,8,0,6.283);c.stroke();
-  c.fillStyle=ink;c.fillText(lamps[li],lx,ly+20);}
+  c.beginPath();c.arc(lx,ly,7,0,6.283);c.stroke();
+  c.fillStyle=ink;c.fillText(lamps[li],lx,ly+17);}
  /* toggle plates + labels */
- var sws=[[0.360,"MAN"],[0.430,"GUN"],
-  [0.600,"LITE"],[0.700,"SIGHT"]];
+ var sws=[[0.720,"MAN"],[0.790,"GUN"],
+  [0.860,"LITE"],[0.930,"SIGHT"]];
  c.font="bold 8px monospace";
  for(var si=0;si<4;si++){
-  var sx=w*sws[si][0],sy=h*0.815;
+  var sx=w*sws[si][0],sy=L.swY;
   c.fillStyle=metal2;
-  c.fillRect(sx-10,sy-14,20,34);
+  c.fillRect(sx-9,sy-12,18,30);
   c.strokeStyle=edge;c.lineWidth=1.5;
-  c.strokeRect(sx-10,sy-14,20,34);
+  c.strokeRect(sx-9,sy-12,18,30);
   c.fillStyle=ink;
-  c.fillText(sws[si][1],sx,sy+33);}
- /* collective track (handle dynamic), inside the
-    right DOM lever so the two never double up */
+  c.fillText(sws[si][1],sx,sy-16);}
+ /* collective track (handle dynamic) */
  c.fillStyle="#14161a";
- c.fillRect(w*0.655-7,h*0.855,14,h*0.115);
+ c.fillRect(L.colX-6,L.colTop,12,L.colH);
  c.strokeStyle=edge;c.lineWidth=1.5;
- c.strokeRect(w*0.655-7,h*0.855,14,h*0.115);
+ c.strokeRect(L.colX-6,L.colTop,12,L.colH);
  /* stick boot (stick dynamic) */
  c.fillStyle="#17191b";
  c.beginPath();
- c.ellipse(w*0.5,h*0.985,w*0.075,h*0.030,
+ c.ellipse(L.stickX,h*0.99,w*0.055,ph*0.10,
   0,0,6.283);c.fill();
  c.strokeStyle=edge;c.lineWidth=1.5;
  c.beginPath();
- c.ellipse(w*0.5,h*0.985,w*0.075,h*0.030,
+ c.ellipse(L.stickX,h*0.99,w*0.055,ph*0.10,
   0,0,6.283);c.stroke();
  c.textAlign="left";
  heliCockpitCache.key=key;
@@ -20394,6 +20659,7 @@ function heliCockpitDraw(w,h){
  hc.px=gzHeli.x;hc.py=gzHeli.y;hc.pt=now;
  var heading=((gzHeli.ang*180/Math.PI)%360+360)%360;
  var hpK=Math.max(0,Math.min(1,(gzHeli.hp||0)/100));
+ var L=heliCockpitLayout(w,h),pt=L.pt,ph=L.ph;
  ctx.save();
  /* ---- green HUD over the outside view ---- */
  var hud="rgba(110,255,140,0.92)";
@@ -20401,11 +20667,11 @@ function heliCockpitDraw(w,h){
  ctx.lineWidth=1.4;
  ctx.font="bold 12px monospace";ctx.textAlign="center";
  /* heading tape */
- var tapeY=h*0.085;
+ var tapeY=h*0.070;
  for(var ti=-4;ti<=4;ti++){
   var deg=Math.round((heading+ti*15)/15)*15;
   var tx=w/2+(deg-heading)*(w*0.006);
-  if(tx<w*0.08||tx>w*0.92)continue;
+  if(tx<w*0.06||tx>w*0.94)continue;
   ctx.beginPath();ctx.moveTo(tx,tapeY);
   ctx.lineTo(tx,tapeY+9);ctx.stroke();
   var lab=((deg%360)+360)%360;
@@ -20418,51 +20684,49 @@ function heliCockpitDraw(w,h){
  ctx.stroke();
  ctx.textAlign="left";
  ctx.fillText("SPD "+Math.round(hc.spd*18),
-  w*0.075,h*0.30);
+  w*0.055,h*0.28);
  ctx.textAlign="right";
  ctx.fillText("ALT "+Math.round(gzHeli.alt||0),
-  w*0.925,h*0.30);
+  w*0.945,h*0.28);
  ctx.textAlign="center";
- /* gunsight, green now, same place as before */
+ /* gunsight, centre of the wider glass */
  ctx.lineWidth=1.6;
  ctx.beginPath();
- ctx.arc(w/2,h*0.40,13,0,6.283);
- ctx.moveTo(w/2-24,h*0.40);ctx.lineTo(w/2-7,h*0.40);
- ctx.moveTo(w/2+7,h*0.40);ctx.lineTo(w/2+24,h*0.40);
- ctx.moveTo(w/2,h*0.40-24);ctx.lineTo(w/2,h*0.40-7);
- ctx.moveTo(w/2,h*0.40+7);ctx.lineTo(w/2,h*0.40+24);
+ ctx.arc(w/2,h*0.38,13,0,6.283);
+ ctx.moveTo(w/2-24,h*0.38);ctx.lineTo(w/2-7,h*0.38);
+ ctx.moveTo(w/2+7,h*0.38);ctx.lineTo(w/2+24,h*0.38);
+ ctx.moveTo(w/2,h*0.38-24);ctx.lineTo(w/2,h*0.38-7);
+ ctx.moveTo(w/2,h*0.38+7);ctx.lineTo(w/2,h*0.38+24);
  ctx.stroke();
  /* ---- static bitmap panel ---- */
  var panel=heliCockpitStatic(w,h,night);
  ctx.imageSmoothingEnabled=false;
  ctx.drawImage(panel,0,0,w,h);
  ctx.imageSmoothingEnabled=true;
- var pt=h*0.575;
  /* ---- needles ---- */
- var gy0=pt+h*0.088,gr=Math.min(w*0.080,h*0.056);
+ var gy0=L.gaugeY,gr=L.gr;
  var vals=[Math.min(1,(gzHeli.alt||0)/600),
   Math.min(1,hc.spd/6),hpK];
  ctx.lineWidth=2.6;
  for(var gi=0;gi<3;gi++){
-  var cx=w*[0.150,0.320,0.490][gi];
+  var cx=w*L.gaugeX[gi];
   var a=Math.PI*0.75+vals[gi]*Math.PI*1.5;
   ctx.strokeStyle="#ffb347";
   ctx.beginPath();ctx.moveTo(cx,gy0);
-  ctx.lineTo(cx+Math.cos(a)*(gr-10),
-   gy0+Math.sin(a)*(gr-10));ctx.stroke();
+  ctx.lineTo(cx+Math.cos(a)*(gr-8),
+   gy0+Math.sin(a)*(gr-8));ctx.stroke();
   ctx.fillStyle="#b9beb2";
-  ctx.beginPath();ctx.arc(cx,gy0,3.4,0,6.283);
+  ctx.beginPath();ctx.arc(cx,gy0,3.2,0,6.283);
   ctx.fill();}
  /* heading drum digits */
  ctx.fillStyle="#7dff9a";
- ctx.font="bold 13px monospace";ctx.textAlign="center";
+ ctx.font="bold 12px monospace";
  ctx.textAlign="right";
  ctx.fillText(String(Math.round(heading))
-  .padStart(3,"0"),w*0.215,pt+h*0.152+15);
+  .padStart(3,"0"),w*0.210,pt+ph*0.70+13);
  ctx.textAlign="center";
  /* ---- CRT map: own ship centre, Godzilla dot ---- */
- var crtX=w*0.605,crtY=pt+h*0.018,
-  crtW=w*0.185,crtH=h*0.128;
+ var crtX=L.crtX,crtY=L.crtY,crtW=L.crtW,crtH=L.crtH;
  ctx.fillStyle=night>0.5?"#06240f":"#0a2e16";
  ctx.fillRect(crtX,crtY,crtW,crtH);
  ctx.strokeStyle="rgba(90,255,140,0.35)";
@@ -20482,7 +20746,7 @@ function heliCockpitDraw(w,h){
  var gpx=crtX+crtW/2+gdx*gscale*0.92;
  var gpy=crtY+crtH/2+gdy*gscale*0.92;
  ctx.fillStyle="#ff5a48";
- ctx.beginPath();ctx.arc(gpx,gpy,3.6,0,6.283);
+ ctx.beginPath();ctx.arc(gpx,gpy,3.4,0,6.283);
  ctx.fill();
  ctx.fillStyle="#7dff9a";
  ctx.beginPath();
@@ -20509,83 +20773,81 @@ function heliCockpitDraw(w,h){
   {on:heliWeapon.mslCd<=0,col:"#46e06a"},
   {on:night>0.5,col:"#ffd76a"}];
  for(var li=0;li<5;li++){
-  var lx=w*(0.305+li*0.075),ly=pt+h*0.190;
+  var lx=w*(L.lampX0+li*L.lampDX),ly=L.lampY;
   var st=lampStates[li];
   var lit=st.on&&(!st.blink||
    Math.floor(now/300)%2===0);
   ctx.fillStyle=lit?st.col:"#33373a";
-  ctx.beginPath();ctx.arc(lx,ly,6.4,0,6.283);
+  ctx.beginPath();ctx.arc(lx,ly,5.6,0,6.283);
   ctx.fill();
   if(lit){
    ctx.fillStyle="rgba(255,255,240,0.85)";
    ctx.beginPath();
-   ctx.arc(lx-2,ly-2.4,2,0,6.283);ctx.fill();
+   ctx.arc(lx-2,ly-2.2,1.8,0,6.283);ctx.fill();
    if(night>0.5){
     ctx.fillStyle=st.col+"33";
-    ctx.beginPath();ctx.arc(lx,ly,12,0,6.283);
+    ctx.beginPath();ctx.arc(lx,ly,11,0,6.283);
     ctx.fill();}}}
- /* ---- airframe bar + missile state ---- */
- ctx.fillStyle="rgba(0,0,0,0.6)";
- ctx.fillRect(w*0.630,pt+h*0.172,w*0.155,8);
- ctx.fillStyle=hpK>0.45?"#7ac74a":"#e0483a";
- ctx.fillRect(w*0.630,pt+h*0.172,w*0.155*hpK,8);
+ /* ---- airframe bar + missile state, under CRT ---- */
  ctx.fillStyle=night>0.5?"#e8e4d2":"#f2f4f6";
  ctx.font="bold 10px monospace";
  ctx.textAlign="left";
  ctx.fillText("HULL "+Math.round(hpK*100),
-  w*0.630,pt+h*0.172-4);
+  crtX,pt+ph*0.76-3);
+ ctx.fillStyle="rgba(0,0,0,0.6)";
+ ctx.fillRect(crtX,pt+ph*0.76,crtW,7);
+ ctx.fillStyle=hpK>0.45?"#7ac74a":"#e0483a";
+ ctx.fillRect(crtX,pt+ph*0.76,crtW*hpK,7);
  ctx.fillStyle=heliWeapon.mslCd>0?
   "#ffb020":"#46e06a";
  ctx.fillText(heliWeapon.mslCd>0
   ?"MSL "+heliWeapon.mslCd.toFixed(1)
-  :"MSL READY",w*0.630,pt+h*0.172+22);
+  :"MSL READY",crtX,pt+ph*0.76+19);
  ctx.textAlign="center";
  /* ---- toggle switches: real states ---- */
  var swStates=[!!heliWeapon.manual,
   !!heliWeapon.mgHeld,night>0.5,true];
- var swX=[0.360,0.430,0.600,0.700];
  for(var si=0;si<4;si++){
-  var sx=w*swX[si],sy=h*0.815;
-  ctx.strokeStyle="#c8ccc2";ctx.lineWidth=3.4;
-  ctx.beginPath();ctx.moveTo(sx,sy+6);
+  var sx=w*L.swX[si],sy=L.swY;
+  ctx.strokeStyle="#c8ccc2";ctx.lineWidth=3.2;
+  ctx.beginPath();ctx.moveTo(sx,sy+5);
   ctx.lineTo(sx+(swStates[si]?2:-2),
-   sy+(swStates[si]?-9:9));ctx.stroke();
+   sy+(swStates[si]?-8:8));ctx.stroke();
   ctx.fillStyle="#e6e9df";
   ctx.beginPath();
   ctx.arc(sx+(swStates[si]?2:-2),
-   sy+(swStates[si]?-9:9),3.4,0,6.283);ctx.fill();}
+   sy+(swStates[si]?-8:8),3.2,0,6.283);ctx.fill();}
  /* ---- collective handle ---- */
- var colY=h*0.9125-heliWeapon.levAlt*h*0.05;
+ var colY=L.colTop+L.colH/2-heliWeapon.levAlt*ph*0.18;
  ctx.fillStyle="#22262a";
- ctx.fillRect(w*0.655-15,colY-8,30,16);
+ ctx.fillRect(L.colX-14,colY-7,28,14);
  ctx.strokeStyle="#9aa094";ctx.lineWidth=1.6;
- ctx.strokeRect(w*0.655-15,colY-8,30,16);
+ ctx.strokeRect(L.colX-14,colY-7,28,14);
  ctx.fillStyle="#c33a2c";
  ctx.beginPath();
- ctx.arc(w*0.655+9,colY,3,0,6.283);ctx.fill();
+ ctx.arc(L.colX+8,colY,3,0,6.283);ctx.fill();
  /* ---- cyclic stick, tilts with the lever ---- */
- var stickBaseX=w*0.5,stickBaseY=h*0.985;
- var gripX=stickBaseX+heliWeapon.levX*w*0.045;
- var gripY=h*0.875+heliWeapon.levY*h*0.022;
- ctx.strokeStyle="#15181b";ctx.lineWidth=13;
- ctx.beginPath();ctx.moveTo(stickBaseX,stickBaseY);
- ctx.lineTo(gripX,gripY+14);ctx.stroke();
+ var gripX=L.stickX+heliWeapon.levX*w*0.035;
+ var gripY=L.gripY+heliWeapon.levY*ph*0.08;
+ ctx.strokeStyle="#15181b";ctx.lineWidth=11;
+ ctx.beginPath();ctx.moveTo(L.stickX,h*0.99);
+ ctx.lineTo(gripX,gripY+12);ctx.stroke();
  ctx.strokeStyle="rgba(255,255,255,0.14)";
  ctx.lineWidth=3;
  ctx.beginPath();
- ctx.moveTo(stickBaseX-3,stickBaseY);
- ctx.lineTo(gripX-3,gripY+14);ctx.stroke();
+ ctx.moveTo(L.stickX-3,h*0.99);
+ ctx.lineTo(gripX-3,gripY+12);ctx.stroke();
  ctx.fillStyle="#1d2126";
  ctx.beginPath();
- ctx.ellipse(gripX,gripY,w*0.042,h*0.026,
+ ctx.ellipse(gripX,gripY,w*0.034,ph*0.11,
   heliWeapon.levX*0.3,0,6.283);ctx.fill();
  ctx.strokeStyle="#6d7368";ctx.lineWidth=1.6;
  ctx.beginPath();
- ctx.ellipse(gripX,gripY,w*0.042,h*0.026,
+ ctx.ellipse(gripX,gripY,w*0.034,ph*0.11,
   heliWeapon.levX*0.3,0,6.283);ctx.stroke();
  ctx.fillStyle=heliWeapon.mgHeld?"#ff5040":"#8a2f28";
  ctx.beginPath();
- ctx.arc(gripX,gripY-4,4,0,6.283);ctx.fill();
+ ctx.arc(gripX,gripY-3,3.6,0,6.283);ctx.fill();
  /* ---- ERROR blink (kept) ---- */
  if(streetCam.heliErrorT&&
     Math.floor(now/220)%2===0){
