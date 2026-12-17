@@ -147,7 +147,8 @@ function renderHome(){
   setInterval(()=>{ if(currentView==='home') hvTick(); }, 20000);
 })();
 
-/* ===== 天候シミュレーション (v7.212, 翔万 2026-12-18 04:54) =====
+/* ===== 天候シミュレーション (v7.212, 翔万 2026-12-18 04:54;
+   3x4アイコン選択 v7.214, 同04:59) =====
    house と city の両方に天候変更ボタンを置き、どちらで変えても
    もう一方も同じ天候になる。状態は localStorage
    damplow.weatherMode.v1 の1か所だけに持ち、変更は
@@ -157,21 +158,51 @@ function renderHome(){
   if (window.damplowWeatherSim) return;
   var KEY = 'damplow.weatherMode.v1';
   var MODES = [
-    { id: 'real', label: '実天候', short: '実', code: null,
+    { id: 'real', label: '実天候', short: '実', icon: 'real', code: null,
       cover: null, humidity: null, temperature: null, color: '#9db8c8' },
-    { id: 'clear', label: '晴れ', short: '晴れ', code: 0,
+    { id: 'clear', label: '晴れ', short: '晴れ', icon: 'sun', code: 0,
       cover: 5, humidity: 45, temperature: 18, color: '#f2c14e' },
-    { id: 'cloudy', label: '曇り', short: '曇り', code: 3,
+    { id: 'cloudy', label: '曇り', short: '曇り', icon: 'cloud', code: 3,
       cover: 90, humidity: 60, temperature: 14, color: '#9aa3ab' },
-    { id: 'rain', label: '雨', short: '雨', code: 63,
+    { id: 'rain', label: '雨', short: '雨', icon: 'rain', code: 63,
       cover: 100, humidity: 90, temperature: 12, color: '#4a6b8a' },
-    { id: 'thunder', label: '雷雨', short: '雷雨', code: 95,
+    { id: 'heavy-rain', label: '豪雨', short: '豪雨', icon: 'heavy', code: 65,
+      cover: 100, humidity: 98, temperature: 12, color: '#2e4a66' },
+    { id: 'thunder', label: '雷雨', short: '雷雨', icon: 'thunder', code: 95,
       cover: 100, humidity: 95, temperature: 16, color: '#5a4a7a' },
-    { id: 'snow', label: '雪', short: '雪', code: 73,
+    { id: 'snow', label: '雪', short: '雪', icon: 'snow', code: 73,
       cover: 95, humidity: 85, temperature: 1, color: '#eef2f5' },
-    { id: 'fog', label: '霧', short: '霧', code: 45,
-      cover: 100, humidity: 98, temperature: 10, color: '#c8ccd0' }
+    { id: 'fog', label: '霧', short: '霧', icon: 'fog', code: 45,
+      cover: 100, humidity: 98, temperature: 10, color: '#c8ccd0' },
+    { id: 'hail', label: '雹', short: '雹', icon: 'hail', code: 96,
+      cover: 100, humidity: 90, temperature: 8, color: '#b8d4e2' },
+    { id: 'frog-rain', label: 'カエル雨', short: 'カエル', icon: 'frog', code: 63,
+      cover: 100, humidity: 95, temperature: 15, color: '#5a8a4a' },
+    { id: 'fish-rain', label: '魚の雨', short: '魚', icon: 'fish', code: 63,
+      cover: 100, humidity: 95, temperature: 15, color: '#4a7a9a' },
+    { id: 'tornado', label: '竜巻', short: '竜巻', icon: 'tornado', code: 95,
+      cover: 100, humidity: 85, temperature: 17, color: '#6a6a72' }
   ];
+  var ICONS = {
+    real: '<circle cx="24" cy="24" r="15"/><path d="M31 17 L27 27 L17 31 L21 21 Z" fill="currentColor" stroke="none"/><circle cx="24" cy="24" r="2" fill="currentColor" stroke="none"/>',
+    sun: '<circle cx="24" cy="24" r="8" fill="currentColor" stroke="none"/><path d="M24 5v6M24 37v6M5 24h6M37 24h6M10 10l4 4M34 34l4 4M38 10l-4 4M14 34l-4 4"/>',
+    cloud: '<path d="M14 36h22a8 8 0 0 0 1-16 13 13 0 0 0-25 3 7 7 0 0 0 2 13Z" fill="currentColor" stroke="none"/>',
+    rain: '<path d="M14 29h22a8 8 0 0 0 1-16 13 13 0 0 0-25 3 7 7 0 0 0 2 13Z" fill="currentColor" stroke="none"/><path d="M16 34l-3 8M25 34l-3 8M34 34l-3 8"/>',
+    heavy: '<path d="M14 27h22a8 8 0 0 0 1-16 13 13 0 0 0-25 3 7 7 0 0 0 2 13Z" fill="currentColor" stroke="none"/><path d="M13 31l-4 11M20 31l-4 11M27 31l-4 11M34 31l-4 11M41 31l-4 11"/>',
+    thunder: '<path d="M14 28h22a8 8 0 0 0 1-16 13 13 0 0 0-25 3 7 7 0 0 0 2 13Z" fill="currentColor" stroke="none"/><path d="M27 27 L19 39h6l-3 7 10-13h-7l4-6Z" fill="#f2c14e" stroke="none"/>',
+    snow: '<path d="M14 28h22a8 8 0 0 0 1-16 13 13 0 0 0-25 3 7 7 0 0 0 2 13Z" fill="currentColor" stroke="none"/><path d="M16 34v8M12 36l8 4M20 36l-8 4M32 34v8M28 36l8 4M36 36l-8 4"/>',
+    fog: '<path d="M10 16h28M6 24h36M10 32h28M14 40h20"/>',
+    hail: '<path d="M14 28h22a8 8 0 0 0 1-16 13 13 0 0 0-25 3 7 7 0 0 0 2 13Z" fill="currentColor" stroke="none"/><circle cx="16" cy="36" r="3" fill="currentColor" stroke="none"/><circle cx="25" cy="41" r="3" fill="currentColor" stroke="none"/><circle cx="34" cy="36" r="3" fill="currentColor" stroke="none"/>',
+    frog: '<circle cx="15" cy="15" r="6"/><circle cx="33" cy="15" r="6"/><circle cx="15" cy="15" r="2" fill="currentColor" stroke="none"/><circle cx="33" cy="15" r="2" fill="currentColor" stroke="none"/><path d="M8 30a16 12 0 0 0 32 0 16 12 0 0 0-32 0Z"/><path d="M17 31q7 5 14 0"/>',
+    fish: '<path d="M5 24q11-12 24-8l12-7-3 15 3 15-12-7Q16 36 5 24Z" fill="currentColor" stroke="none"/><circle cx="15" cy="21" r="2" fill="#c0c0c0" stroke="none"/>',
+    tornado: '<path d="M7 8h34M11 16h27M15 24h20M19 32h13M22 40h7M24 40q-2 4 2 5"/>'
+  };
+  function iconSvg(m) {
+    return '<svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true" ' +
+      'fill="none" stroke="currentColor" stroke-width="3" ' +
+      'stroke-linecap="round" stroke-linejoin="round">' +
+      (ICONS[m.icon] || ICONS.cloud) + '</svg>';
+  }
   function modeById(id) {
     for (var i = 0; i < MODES.length; i++)
       if (MODES[i].id === id) return MODES[i];
@@ -200,16 +231,106 @@ function renderHome(){
     if (!b) return;
     var m = getMode();
     b.innerHTML = '天候<br><b>' + m.short + '</b>';
-    var label = '天候変更：現在 ' + m.label + '（houseとcity共通）';
+    var label = '天候を選ぶ：現在 ' + m.label + '（houseとcity共通）';
     b.setAttribute('aria-label', label);
     b.title = label;
     b.setAttribute('aria-pressed', m.id !== 'real' ? 'true' : 'false');
     b.classList.toggle('on', m.id !== 'real');
+    b.setAttribute('aria-haspopup', 'dialog');
+    var cb = document.getElementById('scWeatherBtn');
+    if (cb) cb.setAttribute('aria-haspopup', 'dialog');
+  }
+
+  var pickerEl = null;
+  function closePicker() {
+    if (pickerEl && pickerEl.parentNode)
+      pickerEl.parentNode.removeChild(pickerEl);
+    pickerEl = null;
+  }
+  function syncPicker() {
+    if (!pickerEl) return;
+    var cur = getMode().id;
+    var btns = pickerEl.querySelectorAll('.damplow-weather-choice');
+    Array.prototype.forEach.call(btns, function (b) {
+      var on = b.getAttribute('data-weather-id') === cur;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.style.background = on ? '#000080' : '#c0c0c0';
+      b.style.color = on ? '#fff' : '#111';
+      b.style.boxShadow = on
+        ? 'inset 2px 2px 0 #000040,inset -2px -2px 0 #8080c0'
+        : 'inset 2px 2px 0 #fff,inset -2px -2px 0 #606060';
+    });
+  }
+  function openPicker() {
+    closePicker();
+    var overlay = document.createElement('div');
+    overlay.id = 'damplowWeatherPicker';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', '天候を選ぶ');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9000;' +
+      'background:rgba(0,0,0,.45);display:flex;align-items:center;' +
+      'justify-content:center;padding:16px;box-sizing:border-box;' +
+      '-webkit-touch-callout:none;user-select:none';
+    var panel = document.createElement('div');
+    panel.style.cssText = 'width:min(92vw,340px);max-height:calc(100dvh - 32px);' +
+      'overflow:auto;background:#c0c0c0;color:#111;padding:4px;box-sizing:border-box;' +
+      'box-shadow:inset 2px 2px 0 #fff,inset -2px -2px 0 #404040,6px 6px 0 rgba(0,0,0,.35)';
+    var head = document.createElement('div');
+    head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;' +
+      'background:#000080;color:#fff;font-weight:700;font-size:15px;' +
+      'padding:7px 8px;margin-bottom:8px';
+    var title = document.createElement('span');
+    title.textContent = '天候を選ぶ';
+    var close = document.createElement('button');
+    close.type = 'button'; close.textContent = '×';
+    close.setAttribute('aria-label', '閉じる');
+    close.style.cssText = 'width:32px;height:28px;font-size:18px;line-height:1;' +
+      'background:#c0c0c0;color:#111;border:0;box-shadow:inset 2px 2px 0 #fff,' +
+      'inset -2px -2px 0 #606060;-webkit-touch-callout:none;user-select:none';
+    close.addEventListener('click', closePicker);
+    head.appendChild(title); head.appendChild(close);
+    panel.appendChild(head);
+    var grid = document.createElement('div');
+    grid.className = 'damplow-weather-grid';
+    grid.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);' +
+      'grid-template-rows:repeat(4,1fr);gap:7px;padding:2px 4px 6px';
+    MODES.forEach(function (m) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'damplow-weather-choice';
+      b.setAttribute('data-weather-id', m.id);
+      b.setAttribute('aria-label', m.label);
+      b.title = m.id === 'frog-rain'
+        ? 'カエル雨（ファフロツキーズ現象）' : m.label;
+      b.innerHTML = '<span style="color:' + m.color + ';display:block;' +
+        'line-height:0">' + iconSvg(m) + '</span>' +
+        '<span style="display:block;margin-top:5px;font-size:13px;' +
+        'font-weight:700;line-height:1.15">' + m.label + '</span>';
+      b.style.cssText = 'min-height:78px;padding:8px 2px 7px;border:0;' +
+        'font:inherit;cursor:pointer;-webkit-touch-callout:none;user-select:none;' +
+        'touch-action:manipulation';
+      b.addEventListener('click', function () {
+        var chosen = setMode(m.id);
+        closePicker();
+        if (typeof hvToastMsg === 'function')
+          hvToastMsg('天候：' + chosen.label + '（houseとcity共通）');
+      });
+      grid.appendChild(b);
+    });
+    panel.appendChild(grid);
+    overlay.appendChild(panel);
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) closePicker();
+    });
+    document.body.appendChild(overlay);
+    pickerEl = overlay;
+    syncPicker();
+    return overlay;
   }
   function setMode(id) {
     var m = modeById(id);
     try { localStorage.setItem(KEY, m.id); } catch (e) {}
-    applyHouse(); syncButton();
+    applyHouse(); syncButton(); syncPicker();
     try {
       window.dispatchEvent(new CustomEvent('damplow-weather-mode',
         { detail: { id: m.id, label: m.label } }));
@@ -232,18 +353,31 @@ function renderHome(){
     b.className = 'hv-kenney-btn win95-btn';
     b.style.cssText = 'font-size:11px;line-height:1.15;min-height:36px;' +
       'padding:2px;-webkit-touch-callout:none;user-select:none';
-    b.addEventListener('click', function () {
-      var m = cycleMode();
-      if (typeof hvToastMsg === 'function')
-        hvToastMsg('天候：' + m.label + '（houseとcity共通）');
-    });
+    b.addEventListener('click', openPicker);
     bar.appendChild(b);
     syncButton();
   }
   window.damplowWeatherSim = {
     modes: MODES, get: getMode, set: setMode, cycle: cycleMode,
-    applyHouse: applyHouse, syncButton: syncButton, key: KEY
+    applyHouse: applyHouse, syncButton: syncButton, key: KEY,
+    openPicker: openPicker, closePicker: closePicker
   };
+  /* city button opens the same 3x4 picker. Capture here so the
+     old city-side cycle handler does not also fire; selection
+     still reaches city through damplow-weather-mode. */
+  if (document.addEventListener) {
+    document.addEventListener('click', function (e) {
+      var t = e.target;
+      var btn = t && t.closest ? t.closest('#scWeatherBtn') : null;
+      if (!btn) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+      openPicker();
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closePicker();
+    });
+  }
   addButton(); applyHouse();
   /* world bundle may load after this file / toolbar may rebuild */
   setInterval(function () { addButton(); applyHouse(); }, 1500);
