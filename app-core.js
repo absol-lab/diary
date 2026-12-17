@@ -484,9 +484,9 @@ window.openNotices=function(){
      looked dead. Pause the world and show the sheet FIRST,
      then load; closeSheet resumes the world. */
   try{ if(window.HVWorld && HVWorld.setActive) HVWorld.setActive(false); }catch(e){}
-  try{ openSheet('<h3>通知</h3><p class="mn-empty">読み込み中…</p>'); }catch(e){}
+  try{ openSheet('<h3>更新履歴</h3><p class="mn-empty">読み込み中…</p>'); }catch(e){}
   return __damplowLazy('notifications').then(()=>openNotices()).catch(()=>{
-    try{ openSheet('<h3>通知</h3><p class="mn-empty">読み込めなかった。もう一度押してほしい</p><button class="sheetbtn" onclick="closeSheet()">閉じる</button>'); }catch(e){}
+    try{ openSheet('<h3>更新履歴</h3><p class="mn-empty">読み込めなかった。もう一度押してほしい</p><button class="sheetbtn" onclick="closeSheet()">閉じる</button>'); }catch(e){}
   });
 };
 window.updateNavBellBadge=function(){};

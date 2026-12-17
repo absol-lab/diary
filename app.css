@@ -970,10 +970,6 @@
   .mn-genre { padding: 14px 18px 2px; color: var(--muted); font-family: var(--uifont); font-size: 12.5px; font-weight: 700; letter-spacing: .06em; }
   .tdbought { flex: none; width: 36px; height: 36px; display: grid; place-items: center; color: var(--muted); -webkit-touch-callout: none; user-select: none; }
   .tdbought svg { width: 21px; height: 21px; }
-  .ntrow { display: flex; gap: 10px; align-items: flex-start; padding: 11px 2px; border-bottom: 1px solid var(--line); text-align: left; }
-  .ntchip { flex: none; padding: 2px 9px; border-radius: 999px; background: var(--card); color: var(--muted); font-family: var(--uifont); font-size: 11.5px; font-weight: 700; margin-top: 1px; }
-  .ntbody { flex: 1; min-width: 0; font-size: 14.5px; line-height: 1.5; }
-  .ntdate { flex: none; color: var(--muted); font-size: 12px; margin-top: 3px; }
 
   .ntlog-h { margin:22px 0 4px; font-size:15px; font-weight:700; text-align:left; }
   .ntlog { max-height:46vh; overflow-y:auto; -webkit-overflow-scrolling:touch; text-align:left; }
