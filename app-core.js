@@ -417,10 +417,10 @@ function __damplowLoadCss(href){
 function __damplowLazy(name){
   if(__damplowLazyState[name]) return __damplowLazyState[name];
   let p;
-  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=749');
-  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=749').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
-  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=749'),__damplowLoadScript('app-charm.js?v=5528')]);
-  else if(name==='city') p=__damplowLoadScript('city.js?v=749').then(()=>{
+  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=750');
+  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=750').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
+  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=750'),__damplowLoadScript('app-charm.js?v=5528')]);
+  else if(name==='city') p=__damplowLoadScript('city.js?v=750').then(()=>{
     if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
       window.__damplowCityRealOpen=HVSimCity.open;
     const real=window.__damplowCityRealOpen;
@@ -771,6 +771,7 @@ async function actressLockSubmit(){
    the session, same as the actress tab always behaved. */
 const DAMPLOW_LOCK_VIEWS = { list:1, calendar:1, search:1, entry:1, todo:1, memo:1, memolist:1, memoedit:1, memofolders:1, charm:1, money:1 };
 let damplowLockPending = null;
+let damplowStartUnlockCallback = null;
 /* v6.95 (Shoma 2026-12-16 10:42-10:43): personal sections are
    present only on an owner device whose relay secret has been
    verified (legacy owner configs count as verified). Pre-sync
@@ -804,6 +805,12 @@ function actressLockRender(){
     const v = damplowLockPending; damplowLockPending = null;
     const g = document.getElementById('damplow-lock-gate'); if(g) g.remove();
     document.body.classList.remove('lock-gate-open');
+    document.body.classList.remove('damplow-start-lock');
+    if(v === '__start-unlock'){
+      const cb = damplowStartUnlockCallback; damplowStartUnlockCallback = null;
+      if(cb) cb('unlocked');
+      return;
+    }
     if(v.indexOf('__settings-')===0){
       showView('settings');
       if(typeof openSettingsPanel==='function') openSettingsPanel(v.slice('__settings-'.length));
@@ -822,7 +829,13 @@ function renderDamplowLockGate(){
     document.body.appendChild(g);
   }
   document.body.classList.add('lock-gate-open'); /* v6.97: pill tabs visible under the password screen */
-  g.innerHTML = '<div style="max-width:320px;margin:0 auto;padding:0 16px"><button onclick="damplowLockClose()" style="padding:7px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;font-size:14px;cursor:pointer;-webkit-touch-callout:none;user-select:none">戻る</button></div>'
+  const startMode = damplowLockPending === '__start-unlock';
+  const btnStyle = 'padding:7px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;font-size:14px;cursor:pointer;-webkit-touch-callout:none;user-select:none';
+  const topButtons = startMode
+    ? '<button onclick="damplowStartUnlockFinish(\'cancel\')" style="' + btnStyle + '">戻る</button>'
+      + '<button onclick="damplowStartUnlockFinish(\'skip\')" style="' + btnStyle + '">そのまま始める</button>'
+    : '<button onclick="damplowLockClose()" style="' + btnStyle + '">戻る</button>';
+  g.innerHTML = '<div style="max-width:320px;margin:0 auto;padding:0 16px;display:flex;justify-content:space-between;gap:12px">' + topButtons + '</div>'
     + actressLockHTML();
 }
 function damplowLockGate(v){
@@ -830,9 +843,37 @@ function damplowLockGate(v){
   actressLockLoadSounds();
   actressLockReset('open'); /* renders the gate via actressLockRender */
 }
+/* v7.51 (Shoma 2026-12-17 11:23): START gets its own
+   independent, consolidated password prompt. Entering it
+   once unlocks every personal section for the session;
+   skipping starts locked and every other screen keeps its
+   existing gate exactly as before. Guest / pre-sync devices
+   never see it (personal sections are absent there). */
+function damplowStartUnlockGate(cb){
+  if(actressUnlocked || !damplowPersonalVisible()){
+    if(cb) cb('unlocked');
+    return;
+  }
+  damplowStartUnlockCallback = cb || null;
+  damplowLockPending = '__start-unlock';
+  document.body.classList.add('damplow-start-lock');
+  actressLockLoadSounds();
+  actressLockReset('open');
+}
+function damplowStartUnlockFinish(action){
+  const cb = damplowStartUnlockCallback; damplowStartUnlockCallback = null;
+  damplowLockClose();
+  if(cb) cb(action);
+}
 function damplowLockClose(){
   document.body.classList.remove('lock-gate-open');
+  document.body.classList.remove('damplow-start-lock');
+  const wasStart = damplowLockPending === '__start-unlock';
   damplowLockPending = null;
+  if(wasStart && damplowStartUnlockCallback){
+    const cb = damplowStartUnlockCallback; damplowStartUnlockCallback = null;
+    cb('skip'); /* never strand the boot loader behind a closed gate */
+  }
   actressLockPin = ''; actressLockErr = ''; actressLockMode = 'open'; actressLockText = false; actressLockStep = 0; actressLockTmp = '';
   const g = document.getElementById('damplow-lock-gate'); if(g) g.remove();
 }

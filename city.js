@@ -10017,8 +10017,10 @@ function gzUpdate(dt){
  }
  else
   kaijuTurn(gz,dx,dy,dt,0.57); /* turning that mass is slow */
+ var _gzStepDist=0;
  if(d>0.05){
   var step=Math.min(speed*dt,d);
+  _gzStepDist=step;
   gz.x+=dx/d*step;gz.y+=dy/d*step;
   /* v6.61: wading wake -- the body pushing through
      the bay leaves expanding broken ripples behind
@@ -10105,11 +10107,32 @@ function gzUpdate(dt){
  /* v6.70: in the sea before landfall there is no
     walking -- gait phase, sway and footplants all
     stop; the swim undulation (projectInto) moves
-    him instead */
- var _swimming=gz.landed===false&&(gz.swimAmt||0)>0.15;
- if(!_swimming)gz.phase+=dt*speed/1.56*Math.PI;
+    him instead.
+    v7.50 (Shoma 2026-12-17 11:15 "he slides without
+    moving his legs"): the gate was swimAmt, which
+    the draw step derives from sink with heavy
+    inertia (v7.37 tau 1.2s). Long after the torso
+    had surfaced and the land model was advancing
+    upright through the shallows, swimAmt still
+    read as swimming, so the phase stayed frozen,
+    swayAmp was decayed away in the draw step and
+    legSwing was scaled by (1-swimAmt): the body
+    translated with still legs. The gait now keys
+    off emergence itself -- swim model or still
+    deep (sink>1.15) means no gait; from there it
+    eases in as he stands up, full by sink 0.75,
+    before the legs break the surface -- and the phase advances by
+    the distance actually travelled this frame, so
+    no speed override (swim boost, rise cap) can
+    move the body without moving the legs. */
+ var _swimming=gz.landed===false&&
+  (gz.landModelAmt||0)<1;
+ var _gaitAmt=gz.landed!==false?1:
+  ((gz.landModelAmt||0)<1?0:
+   smooth01((1.15-(gz.sink||0))/0.40));
+ if(!_swimming)gz.phase+=_gzStepDist/1.56*Math.PI;
  gz.swayAmp=(gz.swayAmp||0)+
-  (((speed>0&&!_swimming)?1:0)-(gz.swayAmp||0))
+  (((speed>0)?_gaitAmt:0)-(gz.swayAmp||0))
   *Math.min(1,dt*1.8);
  gz.stagger=Math.max(0,(gz.stagger||0)-dt);
  /* the whole mass rolls onto the planted leg */
@@ -10117,7 +10140,7 @@ function gzUpdate(dt){
   +(1-gz.swayAmp)*(0.013*Math.sin((gz.idleT||0)*0.23+0.7)
    +0.007*Math.sin((gz.idleT||0)*0.11+2.4))*(1-(gz.fall||0))
   +Math.sin((gz.stagger||0)*22)*0.05*(gz.stagger||0);
- if(!_swimming&&
+ if(_gaitAmt>0.85&&
     Math.floor((gz.phase-Math.PI/2)/Math.PI)!==
     Math.floor((prevPhase-Math.PI/2)/Math.PI))
   gzFootPlant();
@@ -11554,8 +11577,13 @@ function gzDrawBody(beamFn){
     gz.roll=Math.sin(gz.swimT*1.5+0.7)*0.030*gz.swimAmt; /* v6.72: was leaning to one side */
     /* v6.70 (Shoma 08:05): he was WALKING in the
        sea. No gait while swimming -- legs still,
-       the spine wave carries him */
-    gz.swayAmp=(gz.swayAmp||0)*(1-gz.swimAmt*0.10);
+       the spine wave carries him.
+       v7.50: decay only in the swim model itself.
+       Decaying on swimAmt kept killing swayAmp
+       through the whole rise, after the torso was
+       already up and advancing (see gzUpdate). */
+    if((gz.landModelAmt||0)<1)
+     gz.swayAmp=(gz.swayAmp||0)*(1-gz.swimAmt*0.10);
    }else if(gz.roll&&Math.abs(gz.roll)<0.08){
     gz.roll*=0.92;
    }
@@ -11696,6 +11724,9 @@ function gzDrawBody(beamFn){
     the gait; arms swing, spread for the roar and trail /
     thrust with the inhale arch and firing hunch. */
  var ph=gz.phase,roarE=headPose.roar||0,
+     _gaitK0=gz.landed!==false?1:
+      ((gz.landModelAmt||0)<1?0:
+       smooth01((1.15-(gz.sink||0))/0.40)),
      leanE=headPose.lean||0,breath=headPose.breath||0,
      slamE=headPose.slam||0;
  var chargeEnv=0,braceE=0;
@@ -11726,7 +11757,7 @@ function gzDrawBody(beamFn){
      Amplitude now tapers over the last quarter, so
      the tip follows the tail instead of lashing. */
   var taper=fi2<=8?1:1-(fi2-8)/3*0.5;
-   return (Math.sin(ph*0.9-fi2*0.62)*0.040*fi2*gz.swayAmp*(1-(gz.swimAmt||0)) /* v6.72: gait phase freezes while swimming, so this was a constant one-sided bend */
+   return (Math.sin(ph*0.9-fi2*0.62)*0.040*fi2*gz.swayAmp*_gaitK0 /* v7.50: emergence gait amount, not swimAmt */
    +Math.sin((gz.idleT||0)*0.45-fi2*0.55)*0.008*fi2*(1-(gz.fall||0))
    +Math.sin(gz.actPhase*1.15-fi2*0.68)*0.034*fi2*chargeEnv
    +roarE*Math.sin(gz.roarT*3.4-fi2*0.55)*0.05*fi2)*taper
@@ -12281,7 +12312,7 @@ function gzDrawBody(beamFn){
  for(var gi=0;gi<7;gi++){
   var side=(gi===1||gi===2)?-1:1;
   var lp=ph+(side>0?0:Math.PI);
-  var _gaitK=1-(gz.swimAmt||0); /* no walking in the sea */
+  var _gaitK=_gaitK0; /* v7.50: no gait in the swim model / deep; eases in as he stands up */
   /* v7.15 (Shoma 14:38): hip joints tore in the
      close view -- swing shear across a steep weight
      ramp. Gentler swing, wider smoother ramp. */
@@ -12361,7 +12392,7 @@ function gzDrawBody(beamFn){
     var lw=Math.pow(clamp01((1.38-z)/1.30),1.6); /* v7.15 hip ramp */
      x+=legSwing*lw*(1-braceE)
       +0.10*Math.max(0,Math.cos(lp))*Math.sin(Math.PI*lw)
-        *(1-braceE)
+        *gz.swayAmp*_gaitK*(1-braceE)
       /* braced: front foot forward, rear foot back,
          knees bent a little, stance widened */
       +braceE*lw*(side>0?0.18:-0.22)
@@ -14802,6 +14833,12 @@ function kaijuDie(k){
  msg=(k===gz?"ゴジラ":k.name)+"が倒れた";updateStatus();
  if(k===gz){
   gz.charge=0;gz.compress=0;gz.beamQueued=false;
+  /* v7.50 all-animation audit: dying mid-beam left the
+     long/two-stage timeline extension (and brace pose
+     inputs) in place; restore them here like act end */
+  gzBeamSetExt(0);gz.beamStage2Armed=false;
+  gz.beam2T0=null;gz.beam2Fired=false;gz.beam2Charge=0;
+  gz.beamPowerK=1;gz.actPhase=0;gz.tailSweep=0;
   gz.omenT=-1;gz.omenStep=0;gz.omenRoute=null;
   if(gz.beamVoice){try{gz.beamVoice.src.stop();}catch(e){}
    gz.beamVoice=null;}
