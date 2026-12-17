@@ -163,6 +163,7 @@ function renderSettingsMain(){
     '<div class="groupcard">'+
       srow(SICON.aaBig, '文字設定', sizeName(), "openSettingsPanel('text')")+
       srow(SICON.leading, '行間', lhName(), "openSettingsPanel('leading')")+
+      srow(SICON.db, '画面の質感', (window.LegacyDisplay?LegacyDisplay.label():''), "openSettingsPanel('display')")+
     '</div>'+
     '<div class="groupcard">'+
       srow(SICON.sound, 'サウンド', 'BGM ' + Math.round(bgmVol * 100) + '%・SE ' + (soundOn ? Math.round(soundVol * 100) + '%' : 'オフ'), "openSettingsPanel('sound')")+
@@ -522,6 +523,9 @@ function renderSettingsPanel(){
   else if(settingsPanel==='leading'){
     p.innerHTML = panelShell('行間', '<div class="setbox"><div class="setlabel">本文の行間</div><div class="segrow" id="lhseg"></div></div>');
     $('lhseg').innerHTML = LINEHEIGHTS.map(l=>'<button class="seg'+(DB.settings.lineHeight===l.id?' on':'')+'" onclick="setLineHeight(\''+l.id+'\')">'+l.name+'</button>').join('');
+  }
+  else if(settingsPanel==='display'){
+    p.innerHTML = panelShell('画面の質感', window.LegacyDisplay ? LegacyDisplay.panelHTML() : '<div class="setbox">読み込み中</div>');
   }
   else if(settingsPanel==='bgm'){
     p.innerHTML = panelShell('BGM', bgmPanelHTML());
