@@ -828,34 +828,40 @@ toolsEl.appendChild(heliBtn);
    heli view; leaving the view clears every held state
    (no leftover firing). */
 var heliWeapon={mgHeld:false,mgCd:0,mslCd:0,side:1,
- manual:false,levX:0,levY:0,levAlt:0};
+ manual:false,levX:0,levY:0,levAlt:0,
+ levHeldL:false,levHeldR:false};
 function heliViewOn(){
  return !!(streetMode&&streetCam.heli&&
   typeof gzHeli!=="undefined"&&gzHeli.t>=0&&
   gzHeli.state==="fly");
 }
-/* v7.173 (Shoma 2026-12-17 23:41): the pilot toggle is
-   an icon, not a text label. It shows where pressing it
-   takes you, as the old label did: a stick for manual,
-   circling arrows for auto. The words stay on
-   aria-label/title and in the status line. */
-function heliModeIcon(manual){
- var head='<svg width="30" height="30" viewBox="0 0 24 24" '+
-  'fill="none" stroke="currentColor" stroke-width="1.8" '+
-  'stroke-linecap="round" stroke-linejoin="round" '+
-  'aria-hidden="true">';
- return head+(manual?
-  '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M18 2.8v4h-4"/>'+
-  '<circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>'
-  :
-  '<path d="M12 13 15.5 5.5"/><circle cx="16.2" cy="4.6" r="2.3" '+
-  'fill="currentColor" stroke="none"/>'+
-  '<path d="M5 20h14l-1.8-5.2a2 2 0 0 0-1.9-1.3H8.7a2 2 0 0 0-1.9 1.3Z"/>')+
-  '</svg>';
+/* Shoma 2026-12-18 05:24: auto and manual are one
+   control now. While a lever is held (or WASD / arrows
+   are down) the pilot is flying; the moment nothing is
+   held, the autopilot takes the machine back. There is
+   no toggle button and no latched manual mode to leave
+   the helicopter hanging in. */
+function heliManualActive(){
+ return !!(heliWeapon.levHeldL||heliWeapon.levHeldR||
+  streetCam.keys.w||streetCam.keys.a||
+  streetCam.keys.s||streetCam.keys.d);
+}
+function heliSyncManual(announce){
+ var manual=!!(streetMode&&streetCam.heli&&
+  heliManualActive());
+ if(heliWeapon.manual===manual)return manual;
+ heliWeapon.manual=manual;
+ if(announce&&streetMode&&streetCam.heli){
+  msg=manual
+   ?"手動操縦中。離すと自動操縦に戻る"
+   :"自動操縦に戻った";
+  updateStatus();
+ }
+ return manual;
 }
 function syncHeliWeapons(){
  var on=!!(streetMode&&streetCam.heli);
- [heliMgBtn,heliMslBtn,heliModeBtn].forEach(
+ [heliMgBtn,heliMslBtn].forEach(
   function(b){b.style.display=on?"block":"none";});
  /* v7.179 (Shoma 2026-12-17 23:43): the levers are
     always there in heli view. They used to appear only
@@ -864,15 +870,9 @@ function syncHeliWeapons(){
  var lev=on;
  heliLevL.style.display=lev?"block":"none";
  heliLevR.style.display=lev?"block":"none";
- heliModeBtn.innerHTML=heliModeIcon(heliWeapon.manual);
- heliModeBtn.setAttribute("aria-label",heliWeapon.manual?"自動操縦へ":"手動操縦へ");
- heliModeBtn.setAttribute("aria-pressed",
-  heliWeapon.manual?"true":"false");
- heliModeBtn.title=heliWeapon.manual?"自動操縦へ":"手動操縦へ";
- heliModeBtn.style.background=heliWeapon.manual
-  ?"rgba(120,34,26,0.9)":"rgba(18,22,28,0.82)";
  if(!on){
   heliWeapon.mgHeld=false;heliWeapon.manual=false;
+  heliWeapon.levHeldL=false;heliWeapon.levHeldR=false;
   heliWeapon.levX=0;heliWeapon.levY=0;
   heliWeapon.levAlt=0;heliLevReset();
  }
@@ -917,35 +917,6 @@ var heliMslBtn=heliHoldBtn("ミサイル",
  function(){if(typeof gzHeliFireMissile==="function")
   gzHeliFireMissile();},
  function(){});
-/* v7.21 (Shoma 18:01): auto pilot as before, or flip
-   to manual and two levers appear -- left lever moves
-   fore/aft/left/right, right lever climbs and sinks. */
-var heliModeBtn=document.createElement("button");
-heliModeBtn.type="button";
-heliModeBtn.innerHTML=heliModeIcon(false);
-heliModeBtn.setAttribute("aria-label","手動操縦へ");
-heliModeBtn.title="手動操縦へ";
-heliModeBtn.style.cssText="position:absolute;left:10px;"+
- "top:10px;z-index:6;width:48px;height:48px;"+
- "background:rgba(18,22,28,0.82);color:#f2f4f6;"+
- "border:2px solid rgba(200,210,220,0.75);"+
- "border-radius:8px;padding:0;line-height:0;"+
- "touch-action:none;user-select:none;"+
- "-webkit-user-select:none;-webkit-touch-callout:none;"+
- "display:none";
-heliModeBtn.addEventListener("click",function(e){
- e.preventDefault();e.stopPropagation();
- heliWeapon.manual=!heliWeapon.manual;
- if(!heliWeapon.manual){
-  heliWeapon.levX=0;heliWeapon.levY=0;
-  heliWeapon.levAlt=0;heliLevReset();
- }
- syncHeliWeapons();
- msg=heliWeapon.manual
-  ?"手動操縦。操縦桿で移動、昇降レバーで上昇・下降"
-  :"自動操縦に戻った";
- updateStatus();});
-stage.appendChild(heliModeBtn);
 function heliLever(css,vertical,label){
  var base=document.createElement("div");
  base.setAttribute("role","slider");
@@ -991,20 +962,22 @@ function heliLever(css,vertical,label){
  function end(e){
   if(drag==null)return;drag=null;
   if(e){e.preventDefault();e.stopPropagation();}
-  if(vertical)heliWeapon.levAlt=0;
-  else{heliWeapon.levX=0;heliWeapon.levY=0;}
+  if(vertical){heliWeapon.levAlt=0;
+   heliWeapon.levHeldR=false;}
+  else{heliWeapon.levX=0;heliWeapon.levY=0;
+   heliWeapon.levHeldL=false;}
   knob.style.transform="";
   base.style.borderColor="rgba(220,228,236,0.45)";
+  heliSyncManual(true);
  }
  function begin(id,x,y){
   if(drag!=null)return;
   drag=id;
-  /* grabbing the stick or the collective is the
-     switch to manual -- no separate toggle hunt */
-  if(!heliWeapon.manual){heliWeapon.manual=true;
-   syncHeliWeapons();
-   msg="手動操縦。操縦桿で移動、昇降レバーで上昇・下降";
-   updateStatus();}
+  /* holding the stick or the collective IS manual
+     flight; letting go is the autopilot (05:24) */
+  if(vertical)heliWeapon.levHeldR=true;
+  else heliWeapon.levHeldL=true;
+  heliSyncManual(true);
   setFromXY(x,y);
  }
  /* mouse / pen: pointer events. Touch goes through
@@ -1057,7 +1030,8 @@ function heliLever(css,vertical,label){
 /* v7.179: pads in the bottom corners, clear of the
    weapon buttons in the panel centre and of the
    anomaly button at bottom-right. Always shown in
-   heli view; grabbing one engages manual flight. */
+   heli view; holding one is manual flight, letting
+   go hands back to the autopilot. */
 var heliLevL=heliLever(
  "left:8px;bottom:8px;width:96px;height:96px;"+
  "border-radius:50%",false,"操縦桿・移動");
@@ -2047,11 +2021,31 @@ function heliSpotAt(x,y,z,nx,ny,nz){
   for(var i=0;i<gzHelis.length;i++)one(gzHelis[i]);
  return total;
 }
+/* v7.227 (Shoma 2026-12-18 05:22): the spotlight felt
+   wrong -- the pool on the sea burned white while
+   Godzilla stayed a black silhouette. Root cause was
+   three unrelated strengths: the ground/sea pool was a
+   fixed alpha (0.36 town / 0.44 heli view, plus a second
+   aim glow on top) that ignored incidence, distance and
+   cone; town faces took a white overlay up to 0.62
+   regardless of albedo; his faces multiplied a dark
+   palette with a steep pow(nd,2.2), so grazing faces
+   (dorsal plates above all) took almost nothing. One
+   lamp, one strength now: heliSpotAt is the canonical
+   intensity, the pool derives from it at the aim point,
+   the overlay is capped well below white-out, and his
+   faces use the same gentle incidence falloff as the
+   town (pow ~1.25, cf. GL 1.35) with a stronger direct
+   term so lit skin and lit sea land at the same level. */
+function heliSpotPoolAlpha(x,y,z){
+ var sp=heliSpotAt(x,y,z,0,0,1);
+ return Math.min(0.17,sp*0.42);
+}
 function heliSpotOverlay(pts,x,y,z,nx,ny,nz){
  var sp=heliSpotAt(x,y,z,nx,ny,nz);
  if(sp<=0.02)return;
  poly(pts,"rgba(255,246,220,"+
-  Math.min(0.62,sp*0.95).toFixed(3)+")");
+  Math.min(0.36,sp*0.62).toFixed(3)+")");
 }
 /* 地形の高低差 (v5.30, Shoma 2026-12-14 20:56「取手はもっと高低差がある」).
    Toride is a town of slopes: the station/rotary sit in a cut, 雁耕坂 climbs
@@ -2539,7 +2533,7 @@ function drawTree(x,y,kind,s){
  var _tsp=(typeof heliSpotAt==="function")
   ?heliSpotAt(x+0.5,y+0.5,elevAt(x+0.5,y+0.5)+16,0,0,1):0;
  if(_tsp>0.02)gzSoftGlow(ctx,p[0],p[1]-h*0.60,
-  w*0.52,h*0.42,"255,246,220",Math.min(0.55,_tsp*0.75));
+  w*0.52,h*0.42,"255,246,220",Math.min(0.36,_tsp*0.62));
 }
 /* Rotated footprint box (v5.32): corners in grid coords, width axis u and
    depth axis v rotated by rot degrees, so buildings can face their street
@@ -3887,6 +3881,77 @@ function makeHouseTex(){
     4+rnd()*14,3+rnd()*8,rnd()*3,0,7);g.fill();
   }
  }
+ function facadeTile(g,rnd,night){
+  /* 4 windows across, 2 floors per tile; fillRect only
+     (PS1-crisp, and the preview rasteriser is exact) */
+  for(var row=0;row<2;row++)for(var col=0;col<4;col++){
+   var x=col*32,y=row*64;
+   var litR=rnd(),curR=rnd(),acR=rnd(),toneR=rnd();
+   /* floor slab band */
+   g.fillStyle="rgba(0,0,0,0.42)";g.fillRect(x,y,32,3);
+   g.fillStyle="rgba(255,255,255,0.20)";g.fillRect(x,y+3,32,1.6);
+   /* pilaster between bays */
+   g.fillStyle="rgba(0,0,0,0.34)";g.fillRect(x,y,3,64);
+   g.fillStyle="rgba(255,255,255,0.16)";g.fillRect(x+3,y,1.6,64);
+   /* window frame + glass */
+   var wx=x+7,wy=y+13,ww=19,wh=31;
+   g.fillStyle="rgba(18,22,28,0.92)";g.fillRect(wx-2,wy-2,ww+4,wh+4);
+   g.fillStyle="rgba(255,255,255,0.28)";g.fillRect(wx-2,wy-2,ww+4,1.6);
+   if(night&&litR<0.58){
+    g.fillStyle=toneR<0.25?"rgba(255,226,170,0.97)"
+     :"rgba(255,196,110,0.95)";
+    g.fillRect(wx,wy,ww,wh);
+    g.fillStyle="rgba(255,248,225,0.75)";
+    g.fillRect(wx,wy,ww,7);
+    if(curR<0.55){ /* curtain half */
+     g.fillStyle="rgba(214,196,170,0.92)";
+     g.fillRect(wx+(curR<0.28?0:ww*0.52),wy,ww*0.48,wh);
+    }
+   }else if(night){
+    g.fillStyle="rgba(14,22,36,0.94)";g.fillRect(wx,wy,ww,wh);
+    g.fillStyle="rgba(90,120,160,0.35)";g.fillRect(wx,wy,ww,6);
+    if(curR<0.4){
+     g.fillStyle="rgba(52,58,70,0.85)";
+     g.fillRect(wx,wy,ww*0.45,wh);
+    }
+   }else{
+    g.fillStyle="rgba(96,128,156,0.78)";g.fillRect(wx,wy,ww,wh);
+    g.fillStyle="rgba(196,222,238,0.72)";g.fillRect(wx,wy,ww,9);
+    g.fillStyle="rgba(52,74,98,0.72)";g.fillRect(wx,wy+wh-9,ww,9);
+    if(curR<0.42){
+     g.fillStyle="rgba(238,236,228,0.88)";
+     g.fillRect(wx+(curR<0.21?0:ww*0.54),wy,ww*0.46,wh);
+    }
+    if(toneR<0.2){ /* one pane catching the sky */
+     g.fillStyle="rgba(225,242,252,0.65)";
+     g.fillRect(wx+2,wy+2,ww*0.4,wh*0.42);
+    }
+   }
+   /* mullions */
+   g.fillStyle="rgba(18,22,28,0.88)";
+   g.fillRect(wx+ww/2-1,wy,2,wh);
+   g.fillRect(wx,wy+wh*0.42,ww,2);
+   /* sill + grime streak below */
+   g.fillStyle="rgba(255,255,255,0.34)";
+   g.fillRect(wx-3,wy+wh+2,ww+6,2.2);
+   g.fillStyle="rgba(0,0,0,0.40)";
+   g.fillRect(wx-3,wy+wh+4.2,ww+6,2);
+   g.fillStyle="rgba(40,36,30,0.20)";
+   g.fillRect(wx+2,wy+wh+6,3,10);
+   g.fillRect(wx+ww-5,wy+wh+6,2.4,8);
+   /* outdoor AC unit under some windows */
+   if(acR<0.5){
+    var ax=x+18,ay=y+50;
+    g.fillStyle="rgba(0,0,0,0.45)";g.fillRect(ax+1,ay+9,12,2);
+    g.fillStyle=night?"rgba(120,124,128,0.95)"
+     :"rgba(206,208,204,0.96)";
+    g.fillRect(ax,ay,12,9);
+    g.fillStyle="rgba(40,44,48,0.75)";
+    for(var gl=0;gl<3;gl++)g.fillRect(ax+1.5,ay+2+gl*2.4,9,1.2);
+   }
+  }
+  speckle(g,rnd,900,0.10);
+ }
  houseTex={
   roof:tile(function(g,rnd){
    /* curved tile rows: per-tile tone, shadow, lit lip */
@@ -3932,6 +3997,54 @@ function makeHouseTex(){
     g.stroke();
    }
    streaks(g,rnd,10,0.34);
+  }),
+  /* v7.227 (Shoma 2026-12-18 05:22, heli view): the
+     town from the seat was flat grey slabs. Walls had
+     only a faint speckle overlay (invisible at night)
+     and the window pass ran out of budget on far
+     buildings before the foreground ones were drawn.
+     A baked facade (window grid, frames, sills, floor
+     bands, pilasters, AC units, grime) rides every
+     wall at any distance for one pattern fill; the
+     night twin has the same geometry with lit windows
+     (same seed sequence, so day/night line up). */
+  facadeDay:tile(function(g,rnd){facadeTile(g,rnd,false);}),
+  facadeNight:tile(function(g,rnd){facadeTile(g,rnd,true);}),
+  /* flat roofs from above: seams, patches, gravel,
+     stains, drains -- not one grey plate */
+  roofFlat:tile(function(g,rnd){
+   for(var i=0;i<9;i++){
+    var v=rnd();
+    g.fillStyle=v<0.5?"rgba(0,0,0,"+(0.05+v*0.15)+")"
+     :"rgba(255,255,255,"+(0.03+v*0.09)+")";
+    g.fillRect(Math.floor(rnd()*96),Math.floor(rnd()*96),
+     24+Math.floor(rnd()*40),18+Math.floor(rnd()*34));
+   }
+   for(var y=0;y<=128;y+=32){
+    g.fillStyle="rgba(0,0,0,0.40)";g.fillRect(0,y,128,2.4);
+    g.fillStyle="rgba(255,255,255,0.20)";g.fillRect(0,y+2.4,128,1.2);
+   }
+   for(var x=0;x<=128;x+=32){
+    g.fillStyle="rgba(0,0,0,0.36)";g.fillRect(x,0,2.4,128);
+    g.fillStyle="rgba(255,255,255,0.16)";g.fillRect(x+2.4,0,1.2,128);
+   }
+   for(var j=0;j<5;j++){
+    var px=Math.floor(rnd()*88),py=Math.floor(rnd()*88);
+    g.fillStyle="rgba(0,0,0,0.28)";g.fillRect(px,py,30,22);
+    g.fillStyle="rgba(255,255,255,0.14)";g.fillRect(px+2,py+2,26,18);
+    g.fillStyle="rgba(0,0,0,0.20)";g.fillRect(px+2,py+16,26,4);
+   }
+   for(var d=0;d<3;d++){
+    var dx=10+Math.floor(rnd()*104),dy=10+Math.floor(rnd()*104);
+    g.fillStyle="rgba(12,14,16,0.85)";g.fillRect(dx,dy,7,7);
+    g.fillStyle="rgba(190,200,205,0.55)";g.fillRect(dx+1,dy+1,5,2);
+   }
+   speckle(g,rnd,2600,0.16);
+   for(var st=0;st<8;st++){
+    g.fillStyle="rgba(30,28,24,0.20)";
+    g.fillRect(Math.floor(rnd()*124),Math.floor(rnd()*70),
+     2.5,24+rnd()*44);
+   }
   }),
   concrete:tile(function(g,rnd){
    blotches(g,rnd,26,0.13);
@@ -13146,11 +13259,13 @@ function gzHeliUpdate(dt){
  var spd=gzHeli.depart>0?4.2
   :(gzHeli.patrol&&!want)?2.6
   :Math.min(investigating?3.4:2.8,0.45+d*0.30);
- /* v7.21 (Shoma 18:00-18:01): auto pilot holds
-    station as before; flip to manual and the left
-    lever moves it relative to where he is looking
-    (WASD too), the right lever climbs and sinks. */
- var _hv=heliViewOn()&&heliWeapon.manual;
+ /* v7.21 (Shoma 18:00-18:01): the left lever moves
+    it relative to where he is looking (WASD too), the
+    right lever climbs and sinks. 2026-12-18 05:24:
+    that is only while a lever/key is actually held --
+    no input, and the autopilot below flies it. */
+ var _hv=heliViewOn()&&heliManualActive();
+ heliWeapon.manual=_hv;
  var _fwd=0,_str=0;
  if(_hv){
   _fwd=-heliWeapon.levY+(streetCam.keys.w?1:0)
@@ -13187,6 +13302,47 @@ function gzHeliUpdate(dt){
    gzHeli.alt=Math.max(50,Math.min(540,
     gzHeli.alt+heliWeapon.levAlt*110*dt));
   d=0; /* the lamp rake below keys off auto movement */
+ }else if(heliViewOn()){
+  /* hand-back (05:24): the autopilot inherits the
+     manual velocity and turns onto its station like a
+     helicopter, not a snap -- releasing the levers at
+     speed must not jerk the nose or stop it dead. */
+  var _desSpd=d>0.01?Math.min(spd,d*0.55):0;
+  var _dvx=d>0.01?dx/d*_desSpd:0;
+  var _dvy=d>0.01?dy/d*_desSpd:0;
+  var _ease=Math.min(1,dt*1.8);
+  gzHeli.pvx=(gzHeli.pvx||0)+
+   (_dvx-(gzHeli.pvx||0))*_ease;
+  gzHeli.pvy=(gzHeli.pvy||0)+
+   (_dvy-(gzHeli.pvy||0))*_ease;
+  gzHeli.x=Math.max(1,Math.min(W-1,
+   gzHeli.x+gzHeli.pvx*dt));
+  gzHeli.y=Math.max(-14,Math.min(H-1,
+   gzHeli.y+gzHeli.pvy*dt));
+  var _prevAng=gzHeli.ang;
+  if(d>0.35){
+   var _wantAng=Math.atan2(dy,dx);
+   var _turn=_wantAng-gzHeli.ang;
+   while(_turn>Math.PI)_turn-=Math.PI*2;
+   while(_turn<=-Math.PI)_turn+=Math.PI*2;
+   var _maxTurn=0.9*dt;
+   gzHeli.ang+=Math.max(-_maxTurn,
+    Math.min(_maxTurn,_turn));
+  }
+  var _dAng=gzHeli.ang-_prevAng;
+  while(_dAng>Math.PI)_dAng-=Math.PI*2;
+  while(_dAng<=-Math.PI)_dAng+=Math.PI*2;
+  var _bankT2=Math.max(-0.5,Math.min(0.5,
+   (dt>0?_dAng/dt:0)*0.55));
+  gzHeli.bank=(gzHeli.bank||0)+
+   (_bankT2-(gzHeli.bank||0))*Math.min(1,dt*2.4);
+  gzHeli.pitchF=(gzHeli.pitchF||0)+
+   ((d>1.5?0.16:0.04)-(gzHeli.pitchF||0))*Math.min(1,dt*2);
+  var tAlt=gzHeli.depart>0?230
+   :(gzHeli.patrol&&!want)
+    ?(gzHeli.patrolAlt||320)+Math.sin(gzHeli.t*0.5)*10
+   :(investigating?235:345)+Math.sin(gzHeli.t*0.9)*7;
+  gzHeli.alt+=(tAlt-gzHeli.alt)*Math.min(1,dt*0.8);
  }else{
   gzHeli.pvx=0;gzHeli.pvy=0;
   var _prevAng=gzHeli.ang;
@@ -13351,18 +13507,17 @@ function gzHeliLightDraw(){
   var _bt=_bi/_steps;
   var _br=tw*(0.22+1.55*Math.pow(_bt,1.25));
   gzSoftGlow(ctx,_bx+(aim[0]-_bx)*_bt,_by+(aim[1]-_by)*_bt,
-   _br,_br*0.82,"255,246,222",(0.028+0.075*_bt)*b);
+   _br,_br*0.82,"255,246,222",(0.016+0.042*_bt)*b);
  }
+ var _pax=gzHeli.aimX==null?gz.x:gzHeli.aimX,
+     _pay=gzHeli.aimY==null?gz.y:gzHeli.aimY;
+ var _poolA=heliSpotPoolAlpha(_pax,_pay,
+  elevAt(_pax,_pay)+2);
  gzSoftGlow(ctx,aim[0],aim[1],tw*1.9,tw*1.6,
-  "255,246,220",0.16*b);
- var gp=proj(gzHeli.aimX==null?gz.x:gzHeli.aimX,
-  gzHeli.aimY==null?gz.y:gzHeli.aimY,
-  elevAt(gzHeli.aimX==null?gz.x:gzHeli.aimX,
-   gzHeli.aimY==null?gz.y:gzHeli.aimY)+2);
- var poolK=1-Math.min(1,Math.max(0,
-  ((gzHeli.aimZ==null?205:gzHeli.aimZ)-4)/201))*0.55;
+  "255,246,220",_poolA*0.35);
+ var gp=proj(_pax,_pay,elevAt(_pax,_pay)+2);
  gzSoftGlow(ctx,gp[0],gp[1],tw*3.0,tw*1.35,
-  "255,240,205",0.36*b*poolK);
+  "255,240,205",_poolA);
 }
 function gzHeliDraw(h){
  h=h||gzHeli;
@@ -14695,10 +14850,10 @@ function gzDrawBody(beamFn){
     if(nd>0){
      if(cone>0){
       var att=16/(6+fd*fd*0.42);
-      var sp=_lamp.i*cone*Math.pow(nd,2.2)*att*1.0;
-      r+=part.baseRgb[i*3]*sp*1.10+sp*26;
-      g+=part.baseRgb[i*3+1]*sp*1.06+sp*24;
-      b+=part.baseRgb[i*3+2]*sp*0.95+sp*20;
+      var sp=_lamp.i*cone*Math.pow(nd,1.25)*att*1.0;
+      r+=part.baseRgb[i*3]*sp*1.25+sp*38;
+      g+=part.baseRgb[i*3+1]*sp*1.20+sp*36;
+      b+=part.baseRgb[i*3+2]*sp*1.08+sp*30;
       /* hot rim where the beam grazes the silhouette */
       var rimL=Math.pow(1-nd,3)*cone*_lamp.i*att;
       r+=rimL*15;g+=rimL*17;b+=rimL*19;
@@ -23714,8 +23869,8 @@ function drawStreet(dt,w,h){
   }
  });
  /* ---- shared box / building painters ---- */
- var winBudget={n:1600};
- function streetBox(bx,by,hw,hd,ang,z0,z1,color,roof,tex,seed){
+ var winBudget={n:2600};
+ function streetBox(bx,by,hw,hd,ang,z0,z1,color,roof,tex,seed,opts){
   var ca=Math.cos(ang),sa=Math.sin(ang);
   var local=[[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]];
   var bot=[],top=[],botW=[],topW=[];
@@ -23742,9 +23897,15 @@ function drawStreet(dt,w,h){
       rides every visible wall. */
    if(tex&&_fp.length===4){
     if(!houseTex)makeHouseTex();
-    texFace(_fp,houseTex[tex],1,
-     Math.max(0.7,Math.min(3.4,(z1-z0)/26)),
-     (seed||0)+fi*17,0.92);
+    /* v7.227: mid/high buildings wear the baked facade
+       (day/night twins); low houses keep siding/stucco */
+    var _tn=tex==="facade"
+     ?(env.night>0.35?"facadeNight":"facadeDay"):tex;
+    texFace(_fp,houseTex[_tn],
+     opts&&opts.repX?opts.repX:1,
+     opts&&opts.repY?opts.repY
+      :Math.max(0.7,Math.min(3.4,(z1-z0)/26)),
+     (seed||0)+fi*17,tex==="facade"?0.97:0.92);
    }
    heliSpotOverlay(_fp,bx,by,(z0+z1)/2,nx,ny,0);
   }
@@ -23754,7 +23915,21 @@ function drawStreet(dt,w,h){
    if(fillPoly(_rp)){
     if(tex&&_rp.length===4){
      if(!houseTex)makeHouseTex();
-     texFace(_rp,houseTex.roof,1,1,seed||0,0.88);
+     /* flat roofs get seams/patches/gravel, pitched
+        house roofs keep the tile rows */
+     if(tex==="facade")
+      texFace(_rp,houseTex.roofFlat,1.5,1.5,seed||0,0.96);
+     else
+      texFace(_rp,houseTex.roof,1,1,seed||0,0.92);
+     /* parapet inner edge catches the light so the
+        roofline reads from the seat */
+     ctx.strokeStyle="rgba(255,246,230,"+
+      (0.10+0.20*env.daylight+0.10*env.night).toFixed(3)+")";
+     ctx.lineWidth=1.4;ctx.beginPath();
+     ctx.moveTo(_rp[0][0],_rp[0][1]);
+     for(var _ri=1;_ri<_rp.length;_ri++)
+      ctx.lineTo(_rp[_ri][0],_rp[_ri][1]);
+     ctx.closePath();ctx.stroke();
     }
     heliSpotOverlay(_rp,bx,by,z1,0,0,1);
    }
@@ -23780,29 +23955,88 @@ function drawStreet(dt,w,h){
      "#2c2620","#241e18");return;
    }
   }
-  var col=b.kind==="R"?"#9a8874":b.kind==="C"?"#7e8b99":
-   "#8a7a68";
-  col=mixHex(col,["#b8a58c","#6f7d8c","#a08b74",
-   "#7d7468"][(b.seed>>>3)%4],0.35);
+  /* v7.227: wider per-building palettes -- the seat
+     view was one grey-brown repeated to the horizon */
+  var _pal=b.kind==="R"
+   ?["#a89074","#b8a58c","#96765e","#c2b096","#8a7a68",
+     "#a87e6a","#9aa08e","#b09a7e"]
+   :b.kind==="C"
+   ?["#7e8b99","#93a3b0","#6f7d8c","#a8b0b4","#7d8a7a",
+     "#98a8bc","#8b93a8","#b0a89a"]
+   :["#8a7a68","#7d7468","#94826c","#6e7a72","#a08b74",
+     "#857468","#7a6e5e","#90907e"];
+  var col=_pal[(b.seed>>>3)%8];
+  var _roofPal=(b.level>=3||b.kind!=="R")
+   ?["#4c4a48","#5a5148","#46525a","#5e4a3e","#4e5a50",
+     "#63584c","#3f464e","#6a5546"]
+   :["#5a4638","#4c4a48","#6a4a3a","#44505c","#5e5548",
+     "#704838","#4e5a52","#655040"];
+  var roofCol=_roofPal[(b.seed>>>6)%8];
   if(b.special==="station")col="#a89a80";
   if(b.special==="danchi")col="#b0a696";
   if(b.special==="temple")col="#6d4a38";
   var sc2=gzScorchStrength(x,y);
   if(sc2>0.1)col=mixHex(col,"#1c1611",Math.min(0.85,sc2));
   var bx=x+0.5,by=y+0.5,inset=0.44;
-  var _tex=(b.kind==="R"&&b.level<=2&&!b.special)
-   ?"siding":(b.kind==="I"||b.level>=4)?"concrete":"stucco";
+  var _facade=b.level>=3||b.kind!=="R";
+  var _tex=_facade?"facade"
+   :(b.kind==="R"&&b.level<=2&&!b.special)?"siding":"stucco";
+  var _floors=Math.max(2,Math.round(hgt/11));
   var box=streetBox(bx,by,inset,inset,0,e,e+hgt,col,
-   "#4c4a48",_tex,b.seed);
+   roofCol,_tex,b.seed,
+   _facade?{repX:b.kind==="R"?1:1.5,repY:_floors/2}:null);
   /* parapet cap so rooflines read against the sky */
   streetBox(bx,by,inset+0.025,inset+0.025,0,
-   e+hgt-1.1,e+hgt+0.7,shade(col,0.82),"#55524e");
+   e+hgt-1.1,e+hgt+0.7,shade(col,0.82),
+   shade(roofCol,1.12));
+  /* v7.227: rooftop furniture, seen from the seat --
+     stair bulkhead, AC units, water tank, vents,
+     antenna with a red beacon on the tall ones.
+     Positions are seeded, so a roof keeps its own
+     clutter; only when the eye is above the roof. */
+  var _rdd=distT(bx,by);
+  if(cz>e+hgt-6&&_rdd<32&&sc2<0.55&&hgt>18){
+   var _rs=b.seed;
+   function _rp2(k){return gzHash01((_rs%100000)+k*37.7);}
+   var _bxx=bx+(_rp2(1)-0.5)*0.44,_byy=by+(_rp2(2)-0.5)*0.44;
+   streetBox(_bxx,_byy,0.13,0.11,0,e+hgt,e+hgt+6.5,
+    shade(col,0.92),shade(roofCol,1.05));
+   var _nac=1+Math.floor(_rp2(3)*3);
+   for(var _ai2=0;_ai2<_nac;_ai2++){
+    streetBox(bx+(_rp2(10+_ai2)-0.5)*0.62,
+     by+(_rp2(20+_ai2)-0.5)*0.62,0.075,0.06,0,
+     e+hgt,e+hgt+2.6,"#9aa0a2","#6e7478");
+   }
+   if(_rp2(4)<0.45) /* water tank on a short stand */
+    streetBox(bx+(_rp2(5)-0.5)*0.5,by+(_rp2(6)-0.5)*0.5,
+     0.09,0.09,0,e+hgt+2.2,e+hgt+8.2,
+     "#7e8b8c","#5e6a6c");
+   if(_rp2(7)<0.6) /* vent stack */
+    streetBox(bx+(_rp2(8)-0.5)*0.66,by+(_rp2(9)-0.5)*0.66,
+     0.035,0.035,0,e+hgt,e+hgt+4.6,"#8b8d90","#5a5c5e");
+   if(b.level>=4&&_rp2(11)<0.7){
+    var _axx=bx+(_rp2(12)-0.5)*0.4,_ayy=by+(_rp2(13)-0.5)*0.4;
+    var _ab=P(_axx,_ayy,e+hgt),_at=P(_axx,_ayy,e+hgt+17);
+    if(_ab[2]>0&&_at[2]>0){
+     ctx.strokeStyle="rgba(20,22,26,0.85)";
+     ctx.lineWidth=1.6;ctx.beginPath();
+     ctx.moveTo(_ab[0],_ab[1]);ctx.lineTo(_at[0],_at[1]);
+     ctx.stroke();
+     if(env.night>0.3&&
+        Math.sin(tNow*2.2+_rs%17)>0.25){
+      ctx.fillStyle="rgba(255,64,48,0.95)";
+      ctx.beginPath();ctx.arc(_at[0],_at[1],2.2,0,6.283);
+      ctx.fill();
+     }
+    }
+   }
+  }
   /* ground floor: shops get a lit storefront, sign band
      and awning on the road side; houses a door and a
      step. This is what makes it a street at eye height
      instead of stacked boxes. */
   var _dd0=distT(bx,by);
-  if(_dd0<17&&hgt>16&&sc2<0.55){
+  if(_dd0<24&&hgt>16&&sc2<0.55){
    var _dirs=[[0,-1],[1,0],[0,1],[-1,0]];
    for(var _di=0;_di<4;_di++){
     var _n=_dirs[_di];
@@ -23846,9 +24080,16 @@ function drawStreet(dt,w,h){
     }
    }
   }
-  /* windows on the faces the eye can see */
+  /* windows on the faces the eye can see. Facade
+     buildings carry theirs in the texture (any
+     distance, no budget); this overlay is for the
+     low houses. v7.227: far buildings used to spend
+     the whole budget first (painter order is far to
+     near), leaving the foreground slabs blank -- far
+     ones now stop while a reserve remains. */
   var dd=distT(bx,by);
-  if(dd>17||hgt<15||winBudget.n<=0)return;
+  if(_facade||dd>22||hgt<15||winBudget.n<=0)return;
+  if(dd>13&&winBudget.n<900)return;
   var rows=Math.max(1,Math.min(14,Math.floor((hgt-13)/11)));
   var cols=6;
   var corners=[[bx-inset,by-inset],[bx+inset,by-inset],
@@ -23897,7 +24138,7 @@ function drawStreet(dt,w,h){
   ctx.beginPath();ctx.moveTo(base[0],base[1]);
   ctx.lineTo(top[0],top[1]+hh*0.35);ctx.stroke();
   var _ssp=heliSpotAt(x+0.5,y+0.5,e+24,0,0,1);
-  ctx.fillStyle=shade("#2f4d2a",0.85+Math.min(1.6,_ssp*2.2));
+  ctx.fillStyle=shade("#2f4d2a",0.85+Math.min(0.9,_ssp*1.3));
   [[0,0,0.27],[-0.16,0.14,0.20],[0.16,0.12,0.21]]
    .forEach(function(o){
     ctx.beginPath();
@@ -24320,14 +24561,18 @@ function drawStreet(dt,w,h){
    gzHeli.aimY==null?gz.y:gzHeli.aimY,
    elevAt(gzHeli.aimX==null?gz.x:gzHeli.aimX,
     gzHeli.aimY==null?gz.y:gzHeli.aimY)+2);
+  var _pax0=gzHeli.aimX==null?gz.x:gzHeli.aimX,
+      _pay0=gzHeli.aimY==null?gz.y:gzHeli.aimY;
+  var _poolA0=heliSpotPoolAlpha(_pax0,_pay0,
+   elevAt(_pax0,_pay0)+2);
   if(gp0[2]>24)
    gzSoftGlow(ctx,gp0[0],gp0[1],
     Math.max(30,lw*1.9),Math.max(20,lw*1.25),
-    "255,246,220",0.44*gzHeli.beam);
+    "255,246,220",_poolA0);
   if(aim0[2]>24)
    gzSoftGlow(ctx,aim0[0],aim0[1],
     Math.max(26,lw*1.5),Math.max(18,lw*1.05),
-    "255,246,220",0.22*gzHeli.beam);
+    "255,246,220",_poolA0*0.35);
  }
  items.forEach(function(it){
   /* v7.22: no near fade -- it made walls translucent
@@ -25006,7 +25251,10 @@ function drawCity(dt){
   ctx.lineTo(_ap[0]+_dy/_ll*_lw,_ap[1]-_dx/_ll*_lw);
   ctx.closePath();ctx.fill();
   gzSoftGlow(ctx,_ap[0],_ap[1],_lw*1.4,_lw,
-   "255,246,220",0.22*hh.beam);
+   "255,246,220",heliSpotPoolAlpha(
+    hh.aimX==null?gz.x:hh.aimX,
+    hh.aimY==null?gz.y:hh.aimY,
+    elevAt(gz.x,gz.y)+2)*0.7);
  });
  items.forEach(function(it){
   if(it.type==="building")drawBuilding(it.x,it.y,it.a);
@@ -25759,7 +26007,10 @@ var pointers={},gesture={mode:"idle"};
 function ptrList(){return Object.keys(pointers).map(function(id){return pointers[id];});}
 function resetGesture(){pointers={};gesture={mode:"idle"};
  if(typeof streetCam!=="undefined"){
-  streetCam.walkX=0;streetCam.walkY=0;}}
+  streetCam.walkX=0;streetCam.walkY=0;
+  streetCam.keys={};
+  if(typeof heliSyncManual==="function")
+   heliSyncManual(false);}}
 function pinchState(){
  var p=Object.keys(pointers)
   .filter(function(id){return id!==gesture.walkId;})
@@ -26169,13 +26420,15 @@ window.addEventListener("keydown",function(e){
  var k=(e.key||"").toLowerCase();
  if(k==="arrowup")k="w";if(k==="arrowdown")k="s";
  if(k==="arrowleft")k="a";if(k==="arrowright")k="d";
- if("wasd".indexOf(k)>=0)streetCam.keys[k]=true;
+ if("wasd".indexOf(k)>=0){streetCam.keys[k]=true;
+  if(streetCam.heli)heliSyncManual(true);}
 });
 window.addEventListener("keyup",function(e){
  var k=(e.key||"").toLowerCase();
  if(k==="arrowup")k="w";if(k==="arrowdown")k="s";
  if(k==="arrowleft")k="a";if(k==="arrowright")k="d";
- if("wasd".indexOf(k)>=0)streetCam.keys[k]=false;
+ if("wasd".indexOf(k)>=0){streetCam.keys[k]=false;
+  if(streetCam.heli)heliSyncManual(true);}
 });
 document.addEventListener("visibilitychange",function(){
  if(document.hidden)resetGesture();});
