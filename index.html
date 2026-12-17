@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.142">
+<meta name="app-version" content="7.144">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -361,7 +361,8 @@ body.personal-hidden #view-search,body.personal-hidden #view-entry,
 body.personal-hidden #view-todo,body.personal-hidden #view-memo,
 body.personal-hidden #view-memolist,body.personal-hidden #view-memoedit,
 body.personal-hidden #view-memofolders,body.personal-hidden #view-charm,
-body.personal-hidden #view-money{display:none!important}
+body.personal-hidden #view-money,body.personal-hidden #view-assets,
+body.personal-hidden #navData{display:none!important}
 body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:10001;
   display:block!important;overflow-y:auto;-webkit-overflow-scrolling:touch;
   background:#008080;padding:calc(84px + env(safe-area-inset-top,0px)) 10px calc(18px + env(safe-area-inset-bottom,0px))}
@@ -461,27 +462,31 @@ try{
       }
     }
   }
-  /* v7.142 (Shoma 2026-12-17 21:15): no 俺モード / 友人モード
-     choice on the start screen -- same method as Arcanum.
-     Whether personal sections exist is decided by the device
-     connection alone: a verified owner connection shows them,
-     a friend-link (guest) or unconfigured device does not. */
+  /* v7.144 (Shoma 2026-12-17 21:17, same form as Arcanum):
+     no start screen; the app opens directly in 通常表示.
+     開発者モード is in settings behind a PIN key Shoma
+     sets, and the chosen mode is stored on the device.
+     Personal sections need developer mode AND a verified
+     owner connection. */
   try{ sessionStorage.removeItem('damplow.mode.v1'); }catch(e){}
-  var personalVisible=!!(relayCfg0&&relayCfg0.secret&&!relayCfg0.guest&&relayCfg0.verified!==false);
+  var damplowMode0=localStorage.getItem('damplow.appMode.v1')==='developer'?'developer':'normal';
+  try{ localStorage.setItem('damplow.appMode.v1',damplowMode0); }catch(e){}
+  var personalVisible=!!(damplowMode0==='developer'&&relayCfg0&&relayCfg0.secret&&!relayCfg0.guest&&relayCfg0.verified!==false);
   document.body.classList.toggle('personal-hidden',!personalVisible);
   document.body.classList.toggle('damplow-guest',!!(relayCfg0&&relayCfg0.guest));
+  document.body.classList.toggle('damplow-developer',damplowMode0==='developer');
+  document.body.classList.toggle('damplow-normal',damplowMode0!=='developer');
 }catch(e){document.body.classList.add('personal-hidden');}</script>
 
   <!-- ======= STARTUP / LOADING (v5.35) ======= -->
-  <div id="splash" class="wait boot home" role="status" aria-label="Damplow">
-    <div class="boot-version" id="bootVersion">v7.05</div>
+  <div id="splash" class="wait boot loading" role="status" aria-label="Loading">
     <div class="boot-window">
-      <div class="boot-titlebar"><span class="boot-appicon" aria-hidden="true"></span><span class="boot-title" id="bootTitle">Damplow</span><span class="boot-winbtns" aria-hidden="true"><span>_</span><span>□</span></span></div>
+      <div class="boot-titlebar"><span class="boot-appicon" aria-hidden="true"></span><span class="boot-title" id="bootTitle">Loading</span><span class="boot-winbtns" aria-hidden="true"><span>_</span><span>□</span></span></div>
       <div class="boot-body">
         <div class="boot-scene" aria-hidden="true"><video class="boot-video" id="bootVideo" muted loop playsinline preload="auto"></video><div class="boot-home-title"><span>D</span><span>a</span><span>m</span><span>p</span><span>l</span><span>o</span><span>w</span></div></div>
         <div class="boot-statusrow"><span id="bootStatus">Please wait...</span><span id="bootPct">0%</span></div>
         <div class="boot-track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bootTrack"><div id="bootFill" style="width:0%"></div></div>
-        <div class="boot-btnrow"><button id="bootStart" type="button">START</button><button id="bootSettings" type="button">設定</button><button id="bootCancel" type="button" hidden>Cancel</button></div>
+        <div class="boot-btnrow"><button id="bootCancel" type="button" hidden>Cancel</button></div>
         <button id="bootReload" type="button" hidden>再読み込み</button>
       </div>
     </div>
@@ -511,8 +516,7 @@ try{
     var sp=document.getElementById('splash'), status=document.getElementById('bootStatus'),
       pctEl=document.getElementById('bootPct'), fill=document.getElementById('bootFill'),
       track=document.getElementById('bootTrack'), title=document.getElementById('bootTitle'),
-      reload=document.getElementById('bootReload'), cancelBtn=document.getElementById('bootCancel'),
-      startBtn=document.getElementById('bootStart'), settingsBtn=document.getElementById('bootSettings');
+      reload=document.getElementById('bootReload'), cancelBtn=document.getElementById('bootCancel');
     var versionEl=document.getElementById('bootVersion');
     var currentVersion=null;
     try{ var vm=document.querySelector('meta[name="app-version"]');
@@ -522,49 +526,19 @@ try{
       essentialError=false, loading=false, generation=0, stageIndex=0, pendingView='home',
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false, worldWaived=false, worldWaitTimer=null;
-    /* v7.51: START-only consolidated password prompt.
-       v7.53 (Shoma 2026-12-17 11:29): first launch requires
-       login -- START shows the login screen first, and only
-       after logging in does Loading begin. An owner-link
-       device (secret already installed, still unverified)
-       gets the login too; the secret needs no input. Guest
-       and unconfigured devices start exactly as before.
-       Loading must not reach 100% until sync AND data load
-       are complete, so an owner device caps at 99% until
-       the real boot sync finishes. */
-    var startUnlockWanted=false, startUnlockDone=true, startUnlockShown=false;
-    var firstLoginRequired=false, startRequested=false;
-    /* v7.54 (Shoma 2026-12-17 11:33 video): the password
-       gate was up but Loading kept advancing behind it --
-       essentials executed, pct climbed, sync ran, and the
-       gate itself was dismissed by init. Until the password
-       entry finishes (unlock or skip), nothing progresses:
-       essentials pause after the core stage that hosts the
-       gate, pct is frozen, sync and world load wait. */
-    var startUnlockWaiters=[];
-    function waitStartUnlock(){
-      return new Promise(function(r){ startUnlockWaiters.push(r); });
-    }
-    function notifyStartUnlock(){
-      var ws=startUnlockWaiters; startUnlockWaiters=[];
-      ws.forEach(function(r){ try{ r(); }catch(e){} });
-    }
-    function startUnlockBlocking(){
-      return startUnlockWanted&&!startUnlockDone&&
-        (startRequested||startUnlockShown);
-    }
+    var startRequested=false;
     var syncRequired=false, syncDone=true, syncStarted=false, syncFailed=false;
     try{
       var relay0=JSON.parse(localStorage.getItem('diaryStandalone.relay')||'null');
-      startUnlockWanted=!!(relay0&&relay0.secret&&!relay0.guest);
-      startUnlockDone=!startUnlockWanted;
-      firstLoginRequired=startUnlockWanted&&
-        localStorage.getItem('damplow.firstLoginDone.v1')!=='1';
-      syncRequired=startUnlockWanted;
+      /* v7.144: no start screen and no boot login. Personal
+         sync runs behind Loading only in developer mode on
+         an owner-configured device; normal display enters
+         without touching personal data. */
+      syncRequired=localStorage.getItem('damplow.appMode.v1')==='developer'&&
+        !!(relay0&&relay0.secret&&!relay0.guest);
       syncDone=!syncRequired;
     }catch(e){}
     function ensureBootSync(){
-      if(startUnlockBlocking()) return; /* v7.54: no sync before password */
       /* v7.137 (Shoma 2026-12-17 20:51: Loading stuck at 98%
          同期中…): sync used to start only after ALL essential
          stages (bgm/sc2000 included) had executed, so the whole
@@ -597,40 +571,6 @@ try{
         if(status&&loading) status.textContent='同期できませんでした';
         if(reload&&loading){ reload.textContent='同期を再試行'; reload.hidden=false; }
       });
-    }
-    function maybeShowStartUnlock(){
-      if(!startRequested||entered||startUnlockDone||startUnlockShown) return;
-      if(typeof damplowStartUnlockGate!=='function') return;
-      startUnlockShown=true;
-      damplowStartUnlockGate(function(action){
-        if(action==='cancel'){
-          generation++;
-          stopLoadingAudio(); holdBootMusic();
-          worldWanted=false; worldWaived=false;
-          if(worldWaitTimer){ clearTimeout(worldWaitTimer); worldWaitTimer=null; }
-          if(window.HVWorld&&HVWorld.setWarmup) HVWorld.setWarmup(false);
-          if(window.HVWorld&&HVWorld.setActive) HVWorld.setActive(false);
-          startUnlockShown=false; startUnlockDone=!startUnlockWanted;
-          startRequested=false;
-          showHome();
-          return;
-        }
-        if(action==='unlocked'&&firstLoginRequired){
-          try{ localStorage.setItem('damplow.firstLoginDone.v1','1'); }catch(e){}
-          firstLoginRequired=false;
-        }
-        startUnlockDone=true;
-        notifyStartUnlock(); /* v7.54: essentials may proceed now */
-        /* login first, Loading second (v7.53) */
-        if(startRequested&&!loading&&!entered){
-          showLoading();
-          playLoadingAudio();
-          startUpdateFetch(true);
-          if(!firstVisit||scripts) startWorldLoad();
-        }
-        ensureBootSync();
-        maybe();
-      }, firstLoginRequired);
     }
     /* v7.02 (Shoma 2026-12-16 11:05-11:06: friend says it is
        brutally heavy; make it as light for others as for me.
@@ -666,7 +606,7 @@ try{
        loader, and the lazy copies went stale (799 / 7108
        while the app was 7.125). Order, weights and kinds
        below are unchanged; only the URL spelling is built. */
-    var SHELL_Q='7142';
+    var SHELL_Q='7144';
     var STAGES=[
       ['app.css',195,'css'],['ui.css',192,'css'],
       ['app-core.js',33,'js'],['app-diary.js',51,'js'],
@@ -739,33 +679,18 @@ try{
       },40);
     }
     function set(p){ if(done) return;
-      if(startUnlockBlocking()){ render(); return; } /* v7.54: pct frozen during password */
       if(typeof p==='number'){
         var cap=(syncRequired&&!syncDone)?99:100; /* v7.53: never 100% before sync completes */
         pct=Math.max(pct,Math.min(cap,Math.round(p)));
       }
       render(); pctChase(); }
-    function showHome(){
-      loading=false;
-      bootVideoStop(); bootClipPick();
-      bootClipLoad(bootClip).catch(function(){});
-      if(sp){ sp.classList.remove('loading'); sp.classList.add('home');
-        sp.setAttribute('aria-label','Damplow'); }
-      if(title) title.textContent='Damplow';
-      if(startBtn) startBtn.hidden=false;
-      if(settingsBtn) settingsBtn.hidden=false;
-      if(cancelBtn) cancelBtn.hidden=true;
-      if(reload) reload.hidden=true;
-    }
     function showLoading(){
       loading=true;
       if(sp){ sp.classList.remove('home'); sp.classList.add('loading');
         sp.setAttribute('aria-label','Loading'); }
       if(title) title.textContent='Loading';
       if(status) status.textContent='Please wait...';
-      if(startBtn) startBtn.hidden=true;
-      if(settingsBtn) settingsBtn.hidden=true;
-      if(cancelBtn) cancelBtn.hidden=false;
+      if(cancelBtn) cancelBtn.hidden=true;
       if(reload) reload.hidden=true;
       render();
       bootVideoPlay();
@@ -1261,7 +1186,6 @@ try{
       });
     }
     function startWorldLoad(){
-      if(startUnlockBlocking()) return; /* v7.54: world waits for password */
       worldWanted=true;
       if(window.HVWorld){
         if(window.HVWorld.setActive) HVWorld.setActive(true);
@@ -1309,13 +1233,6 @@ try{
       if(essentialPromise) return essentialPromise;
       warmStages(0,STAGES.length); /* parallel download; execution below stays in order */
       essentialPromise=(function loop(){
-        /* v7.54: pause after the core stage (index 2, which
-           hosts the password gate) until password entry
-           finishes. Settings opened from the title is the
-           explicit exception: it needs the essentials. */
-        if(stageIndex>=3&&startUnlockWanted&&!startUnlockDone&&
-           startUnlockShown&&!settingsPending)
-          return waitStartUnlock().then(loop);
         if(stageIndex>=STAGES.length){
           scripts=true; set(85);
           if(settingsPending){ settingsPending=false;
@@ -1331,8 +1248,7 @@ try{
         var stage=STAGES[stageIndex];
         return loadStageRetry(stage,false,6).then(function(){
           doneWeight+=stage.w; stageIndex++;
-          maybeShowStartUnlock();
-          if(startRequested&&startUnlockDone) ensureBootSync(); /* v7.137: overlap sync with remaining stages */
+          if(startRequested) ensureBootSync(); /* v7.137: overlap sync with remaining stages */
           set(Math.min(85,Math.round(doneWeight/TOTAL*85)));
           /* v7.01: settings needs only the first six stages;
              show it now, the rest keeps loading behind it */
@@ -1407,7 +1323,7 @@ try{
       ensureBootSync();
       if(scripts&&world&&update&&syncRequired&&!syncDone&&!syncFailed&&status&&loading)
         status.textContent='同期中…';
-      if(done||entered||!scripts||!update||!world||essentialError||!loading||!startUnlockDone||!syncDone) return;
+      if(done||entered||!scripts||!update||!world||essentialError||!loading||!syncDone) return;
       if(pctShown<100){ set(100); /* count up to 100 first */
         /* v6.85: but never sit at 99% -- if the count-up
            timer is starved by the heavy first render,
@@ -2005,7 +1921,7 @@ try{
            BGM. The BGM element is only unlocked muted in
            this tap (gain 0, position rewound at entry), so
            it can start the instant loading ends. */
-        if(startUnlockDone) playLoadingAudio(); /* v7.53: loading sound starts with Loading, after login */
+        playLoadingAudio(); /* v7.144: loading sound with Loading; gesture-gated on iPhone */
         if(bootMusic&&!bootMusic.invalid){
           ensureBootMusicGraph();
           try{
@@ -2065,7 +1981,6 @@ try{
          settings only, in place */
       if(scripts){ openSettingsOverlay(); return; }
       settingsPending=true;
-      notifyStartUnlock(); /* v7.54: settings explicitly needs essentials */
       openSettingsOverlay();
       (function retryEssential(){
         ensureEssential().then(function(){
@@ -2086,10 +2001,7 @@ try{
       if(bootMusic){ bootMusic.wanted=true; bootMusic.held=true; }
       initAudioGesture();
       startRequested=true;
-      /* v7.53: login screen first; Loading begins after login.
-         Devices without a login go straight to Loading. */
-      if(startUnlockDone) showLoading();
-      maybeShowStartUnlock();
+      showLoading();
       var gen=++generation;
       /* v6.16: let the Loading dialog actually paint first
          (double rAF, with a timer fallback), then start the
@@ -2100,9 +2012,9 @@ try{
       function kick(){
         if(kicked) return; kicked=true;
         if(gen!==generation||(!loading&&!startRequested)||entered) return;
-        if(startUnlockDone) startUpdateFetch(true); /* v7.54: deferred until password done */
+        startUpdateFetch(true);
         watchdog(0);
-        if(firstVisit||!startUnlockDone){
+        if(firstVisit){
           /* v7.02: essentials alone first (they are the light
              part); the world bundle starts only after they
              land, so nothing competes with entry.
@@ -2110,7 +2022,7 @@ try{
              load (the gate lives there) but the world waits
              until login completes and Loading begins. */
           ensureEssential().then(function(){
-            if((loading||entered)&&startUnlockDone) startWorldLoad();
+            if(loading||entered) startWorldLoad();
             ensureBootSync();
           }).catch(function(){ if(loading||startRequested) fail(); });
         }else{
@@ -2129,30 +2041,17 @@ try{
         setTimeout(function(){
           if(gen!==generation||(!loading&&!startRequested)||entered) return;
           if(!scripts) ensureEssential().catch(function(){ if(loading) fail(); });
-          if(!window.HVWorld&&!worldStarted&&startUnlockDone&&(!firstVisit||scripts)) startWorldLoad();
+          if(!window.HVWorld&&!worldStarted&&(!firstVisit||scripts)) startWorldLoad();
           ensureBootSync();
           if(scripts&&world&&!update){ update=true; }
-          maybeShowStartUnlock();
           maybe();
           if(n<12) watchdog(n+1);
         },8000);
       }
     }
-    if(startBtn) startBtn.addEventListener('click',function(){ startLoading('home'); });
-    if(settingsBtn) settingsBtn.addEventListener('click',function(){ openSettings(); });
-    if(cancelBtn) cancelBtn.addEventListener('click',function(){
-      if(entered||!loading) return;
-      generation++;
-      stopLoadingAudio();
-      holdBootMusic();
-      worldWanted=false; worldWaived=false;
-      if(worldWaitTimer){ clearTimeout(worldWaitTimer); worldWaitTimer=null; }
-      if(window.HVWorld&&HVWorld.setWarmup) HVWorld.setWarmup(false);
-      if(window.HVWorld&&HVWorld.setActive) HVWorld.setActive(false);
-      startUnlockShown=false; startUnlockDone=!startUnlockWanted;
-      startRequested=false;
-      showHome();
-    });
+    document.addEventListener('pointerdown',function(){
+      if(loading&&!entered){ initAudioGesture(); playLoadingAudio(); }
+    },{passive:true});
     /* v5.82 (Shoma 12:53): reload must make progress, not drop
        back to the title screen. Remember the intent and
        auto-start after the reload. */
@@ -2292,19 +2191,13 @@ try{
        title screen so START can play it in the same tap. */
     prepareBootMusic();
     prepareLoadingAudio();
-    showHome(); render();
-    /* v5.82: resume after an ERROR reload instead of showing
-       the title screen again. */
-    try{
-      var auto=sessionStorage.getItem('damplow.autoStart');
-      if(auto){
-        sessionStorage.removeItem('damplow.autoStart');
-        setTimeout(function(){
-          if(auto==='settings') openSettings();
-          else startLoading('home');
-        },60);
-      }
-    }catch(e){}
+    render();
+    /* v7.144: no start screen -- Loading begins by itself
+       and the app opens directly (通常表示, or the stored
+       開発者モード). Audio that needs a gesture starts on
+       the first tap (see the pointerdown hook below). */
+    try{ sessionStorage.removeItem('damplow.autoStart'); }catch(e){}
+    setTimeout(function(){ startLoading('home'); },60);
     return {
       set:set,
       status:function(){ set(null); },

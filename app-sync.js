@@ -57,6 +57,7 @@ function renderSyncStatus(){
   if(syncStatus==='synced') label='同期済み'+(lastSyncAt ? '（'+pad2(new Date(lastSyncAt).getHours())+':'+pad2(new Date(lastSyncAt).getMinutes())+'）' : '');
   else if(syncStatus==='syncing') label='同期中…';
   else if(syncStatus==='error'){ label='同期エラー'+(syncMsg ? '：'+syncMsg : ''); cls='err'; }
+  else if(!damplowDeveloperMode()) label='通常表示';
   else if(damplowGuestMode()) label='友人用（素材取得だけ）';
   else if(relayReady() && !damplowPersonalVisible()) label='接続確認待ち';
   else if(relayReady()) label='中継で接続済み（未同期）';
@@ -270,6 +271,7 @@ async function driveUploadCreate(name, bodyStr, tok){
   throw new Error('中継が未設定です');
 }
 function relaySaveAndTest(){
+  if(!damplowDeveloperMode()) return; /* v7.144: normal display never touches the relay key */
   const u=$('relayurl'), s=$('relaysecret'), st=$('relaystat');
   const before=relayCfg();
   const url=(u ? u.value : '').trim() || RELAY_URL_DEFAULT;
@@ -306,6 +308,7 @@ function relaySaveAndTest(){
   });
 }
 function relayClear(){
+  if(!damplowDeveloperMode()) return; /* v7.144 */
   const before=relayCfg();
   if(before && before.guest && window.__damplowGuestHashKey){
     try{ localStorage.setItem('diaryStandalone.guestCleared', window.__damplowGuestHashKey); }catch(e){}
@@ -326,7 +329,12 @@ function damplowGuestShareLink(){
   const payload=JSON.stringify({ url:c.url, secret:c.secret });
   const b64=btoa(unescape(encodeURIComponent(payload)))
     .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-  return location.origin + location.pathname + '#damplow-guest=' + b64;
+  /* v7.143 (Shoma 2026-12-17 21:16): the friend channel is
+     pinned to a verified release (stable/index.html) while
+     this owner build keeps updating experimentally. The
+     friend link therefore points at stable/, never here. */
+  const path=location.pathname.replace(/stable\/?$/,'');
+  return location.origin + path + 'stable/#damplow-guest=' + b64;
 }
 async function damplowCopyGuestShareLink(){
   const st=$('sharelinkstat');

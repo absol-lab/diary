@@ -25,7 +25,7 @@ function setMannerMode(on){ if(window.HVSetMannerMode) HVSetMannerMode(on); rend
 function sizeName(){ return ({small:'小',standard:'標準',large:'大',xlarge:'特大'})[DB.settings.fontSize]||'標準'; }
 function famName(){ return fontFamById(DB.settings.fontFamily).name; }
 function lhName(){ return lineHeightById(DB.settings.lineHeight).name; }
-function driveVal(){ if(damplowGuestMode()) return '友人用'; if(!relayCfg()) return '未設定'; if(!damplowPersonalVisible()) return '接続確認待ち'; return syncStatus==='synced' ? '同期済み' : (syncStatus==='syncing' ? '同期中…' : (syncStatus==='error' ? '同期エラー' : '未接続')); }
+function driveVal(){ if(!damplowDeveloperMode()) return '通常表示'; if(damplowGuestMode()) return '友人用'; if(!relayCfg()) return '未設定'; if(!damplowPersonalVisible()) return '接続確認待ち'; return syncStatus==='synced' ? '同期済み' : (syncStatus==='syncing' ? '同期中…' : (syncStatus==='error' ? '同期エラー' : '未接続')); }
 function srow(icon, label, val, onclick, danger){
   return '<button class="srow'+(danger?' danger':'')+'" onclick="'+onclick+'"><span class="ic">'+icon+'</span><span class="lb">'+esc(label)+'</span>'+(val?'<span class="val">'+esc(val)+'</span>':'')+'<span class="chev">›</span></button>';
 }
@@ -94,9 +94,51 @@ function setVertexSnapStrengthAdj(val){
   if (window.HVWorld && window.HVWorld.setVertexSnap) window.HVWorld.setVertexSnap({ on: la.vertexSnap, strength });
   const vv = document.getElementById('vertexsnapval'); if (vv) vv.textContent = Math.round(strength * 100) + '%';
 }
+/* v7.144: 開発者モード (Arcanum form). The row shows the
+   current display (通常表示 / 開発者モード); entering
+   developer mode asks for the PIN key when one is set.
+   The key itself is set/changed from inside developer
+   mode. Normal display hides sync settings, data,
+   diagnostics and every personal section. */
+let damplowDevKeyErr='';
+async function damplowEnterDeveloperMode(){
+  const input=$('devkeypin');
+  const pin=input ? input.value.trim() : '';
+  if(damplowDeveloperKeySet() && !(await damplowVerifyDeveloperKey(pin))){
+    damplowDevKeyErr='鍵が違います'; renderSettingsPanel(); return;
+  }
+  damplowDevKeyErr='';
+  damplowSetAppMode('developer');
+  settingsPanel=null; renderSettings();
+}
+function damplowLeaveDeveloperMode(){
+  damplowDevKeyErr='';
+  damplowSetAppMode('normal');
+  settingsPanel=null; renderSettings();
+}
+async function damplowSaveDeveloperKey(){
+  const cur=$('devkeycurrent'), nw=$('devkeynew'), cf=$('devkeyconfirm');
+  const pin=nw ? nw.value.trim() : '';
+  if(damplowDeveloperKeySet() &&
+     !(await damplowVerifyDeveloperKey(cur ? cur.value.trim() : ''))){
+    damplowDevKeyErr='今の暗証番号が違います'; renderSettingsPanel(); return;
+  }
+  if(!/^\d{4,8}$/.test(pin)){
+    damplowDevKeyErr='暗証番号は数字4〜8桁にしてください'; renderSettingsPanel(); return;
+  }
+  if(pin!==(cf ? cf.value.trim() : '')){
+    damplowDevKeyErr='確認の入力が一致しません'; renderSettingsPanel(); return;
+  }
+  await damplowSetDeveloperKey(pin);
+  damplowDevKeyErr='';
+  settingsPanel=null; renderSettings();
+}
 function renderSettingsMain(){
   $('settingsmain').innerHTML =
-    '<button class="pillrow" onclick="openSettingsPanel(\'drive\')"><span class="ic">'+SICON.cloud+'</span><span class="lb">Google Drive 同期</span><span style="color:var(--muted)">'+esc(driveVal())+'</span><span class="chev">›</span></button>'+
+    '<button class="pillrow" onclick="openSettingsPanel(\'developer\')"><span class="ic">'+SICON.db+'</span><span class="lb">開発者モード</span><span style="color:var(--muted)">'+(damplowDeveloperMode() ? '開発者モード' : '通常表示')+'</span><span class="chev">›</span></button>'+
+    (damplowDeveloperMode() ?
+    '<button class="pillrow" onclick="openSettingsPanel(\'devkey\')"><span class="ic">'+SICON.db+'</span><span class="lb">開発者モードの鍵</span><span style="color:var(--muted)">'+(damplowDeveloperKeySet() ? '設定済み' : '未設定')+'</span><span class="chev">›</span></button>'+
+    '<button class="pillrow" onclick="openSettingsPanel(\'drive\')"><span class="ic">'+SICON.cloud+'</span><span class="lb">Google Drive 同期</span><span style="color:var(--muted)">'+esc(driveVal())+'</span><span class="chev">›</span></button>' : '')+
     '<div class="groupcard">'+
       srow(SICON.aaBig, '文字設定', sizeName(), "openSettingsPanel('text')")+
       srow(SICON.leading, '行間', lhName(), "openSettingsPanel('leading')")+
@@ -110,7 +152,7 @@ function renderSettingsMain(){
       srow(SICON.db, 'データ', '', "openSettingsPanel('data')")+
     '</div>' : '')+
     '<div class="groupcard">'+
-      srow(SICON.db, 'フリーズ診断', diagLevelLabel(), "openSettingsPanel('diag')")+
+      (damplowDeveloperMode() ? srow(SICON.db, 'フリーズ診断', diagLevelLabel(), "openSettingsPanel('diag')") : '')+
       srow(SICON.sound, 'クレジット', '', "openSettingsPanel('credits')")+
     '</div>';
 }
@@ -362,6 +404,7 @@ function openSettingsPanel(name){
      panel is NOT password-gated any more -- he said the
      password there is not needed. Personal sections and
      the data panel keep their lock. */
+  if((name==='drive' || name==='diag' || name==='devkey') && !damplowDeveloperMode()) return;
   if(name==='data'){
     if(!damplowPersonalVisible()) return;
     if(!actressUnlocked){ damplowLockGate('__settings-data'); return; }
@@ -376,7 +419,35 @@ function panelShell(title, inner){
 function renderSettingsPanel(){
   $('settingsmain').style.display='none';
   const p=$('settingspanel'); p.style.display='block';
-  if(settingsPanel==='text'){
+  if(settingsPanel==='developer'){
+    p.innerHTML = panelShell('開発者モード',
+      '<div class="setbox">'+
+      '<div class="setlabel">今の表示：'+(damplowDeveloperMode() ? '開発者モード' : '通常表示')+'</div>'+
+      (damplowDeveloperMode()
+        ? '<div class="syncstat">日記・Todo・メモ・人間的魅力・家計簿・素材図鑑と同期の設定が使えます。選んだ表示は端末に保存され、開き直しても同じ表示から始まります。</div>'+
+          '<div class="setrow"><button class="btn" onclick="damplowLeaveDeveloperMode()">通常表示に戻す</button></div>'
+        : '<div class="syncstat">通常表示では日記・Todo・メモ・人間的魅力・家計簿・素材図鑑は表示されません。開発者モードにすると全部入りになります。選んだ表示は端末に保存され、開き直しても同じ表示から始まります。</div>'+
+          (damplowDeveloperKeySet()
+            ? '<input class="textin" id="devkeypin" type="password" inputmode="numeric" autocomplete="off" placeholder="暗証番号" style="margin-top:8px">'
+            : '<div class="syncstat">鍵はまだ設定されていません。開発者モードに入ってから「開発者モードの鍵」で設定できます。</div>')+
+          (damplowDevKeyErr ? '<div class="syncstat err">'+esc(damplowDevKeyErr)+'</div>' : '')+
+          '<div class="setrow"><button class="btn primary" onclick="damplowEnterDeveloperMode()">開発者モードにする</button></div>')+
+      '</div>');
+  }
+  else if(settingsPanel==='devkey'){
+    if(!damplowDeveloperMode()){ settingsPanel=null; renderSettings(); return; }
+    p.innerHTML = panelShell('開発者モードの鍵',
+      '<div class="setbox">'+
+      '<div class="syncstat">通常表示から開発者モードへ入る時の暗証番号（数字4〜8桁）です。</div>'+
+      (damplowDeveloperKeySet()
+        ? '<input class="textin" id="devkeycurrent" type="password" inputmode="numeric" autocomplete="off" placeholder="今の暗証番号" style="margin-top:8px">' : '')+
+      '<input class="textin" id="devkeynew" type="password" inputmode="numeric" autocomplete="off" placeholder="新しい暗証番号" style="margin-top:8px">'+
+      '<input class="textin" id="devkeyconfirm" type="password" inputmode="numeric" autocomplete="off" placeholder="確認のためもう一度" style="margin-top:8px">'+
+      (damplowDevKeyErr ? '<div class="syncstat err">'+esc(damplowDevKeyErr)+'</div>' : '')+
+      '<div class="setrow"><button class="btn primary" onclick="damplowSaveDeveloperKey()">鍵を設定する</button></div>'+
+      '</div>');
+  }
+  else if(settingsPanel==='text'){
     p.innerHTML = panelShell('文字設定', '<div class="setbox"><div class="setlabel">大きさ</div><div class="segrow" id="fontsizeseg"></div></div>');
     const sizes=[['small','小'],['standard','標準'],['large','大'],['xlarge','特大']];
     $('fontsizeseg').innerHTML = sizes.map(s=>'<button class="seg'+(DB.settings.fontSize===s[0]?' on':'')+'" onclick="setFontSize(\''+s[0]+'\')">'+s[1]+'</button>').join('');
