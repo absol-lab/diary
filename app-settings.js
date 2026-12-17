@@ -147,13 +147,6 @@ function damplowToggleDeveloperModeRow(){
 }
 function renderSettingsMain(){
   $('settingsmain').innerHTML =
-    /* v7.211 (Shoma 2026-12-18 04:52): the current mode sits
-       at the very top of settings, not only on the bottom
-       toggle row, so anyone can confirm it in one look. */
-    '<div class="groupcard"><div style="padding:10px 0 12px">'+
-      '<div class="setlabel" style="font-size:16px;font-weight:700;color:var(--text)">今のモード：'+esc(damplowModeLabel())+'</div>'+
-      '<div class="syncstat">'+esc(damplowModeDetail())+'</div>'+
-    '</div></div>'+
     '<div class="groupcard">'+
       srow(SICON.aaBig, '文字設定', sizeName(), "openSettingsPanel('text')")+
       srow(SICON.leading, '行間', lhName(), "openSettingsPanel('leading')")+
@@ -172,6 +165,13 @@ function renderSettingsMain(){
     '</div>'+
     (damplowDeveloperMode() ?
     '<button class="pillrow" onclick="openSettingsPanel(\'drive\')"><span class="ic">'+SICON.cloud+'</span><span class="lb">Google Drive 同期</span><span style="color:var(--muted)">'+esc(driveVal())+'</span><span class="chev">›</span></button>' : '')+
+    /* v7.224 (Shoma 2026-12-18 05:18): the current mode is
+       shown here, just above the 開発者モード / 公開モード
+       row -- not at the top of the app or of settings. */
+    '<div class="groupcard"><div style="padding:10px 0 12px">'+
+      '<div class="setlabel">今のモード：'+esc(damplowModeLabel())+'</div>'+
+      '<div class="syncstat">'+esc(damplowModeDetail())+'</div>'+
+    '</div></div>'+
     '<button class="pillrow" onclick="damplowToggleDeveloperModeRow()"><span class="ic">'+SICON.db+'</span><span class="lb">'+(damplowDeveloperMode() ? '公開モード' : '開発者モード')+'</span><span style="color:var(--muted)">'+(damplowDeveloperMode() ? '開発者モード中' : '通常表示')+'</span><span class="chev">›</span></button>';
 }
 

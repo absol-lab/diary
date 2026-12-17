@@ -1071,14 +1071,15 @@ function damplowPersonalVisible(){
   return !!(damplowDeveloperMode() && c && !c.guest && c.verified!==false);
 }
 /* v7.211 (Shoma 2026-12-18 04:52): which mode a device is in
-   must be confirmable at a glance -- his friend's included.
-   The label names BOTH the display mode and the connection,
-   because 通常表示 on an owner connection and 通常表示 on a
-   friend link look identical yet mean different things, and
+   must be confirmable -- his friend's included. The label
+   names BOTH the display mode and the connection, because
+   通常表示 on an owner connection and 通常表示 on a friend
+   link look identical yet mean different things, and
    開発者モード on a friend link still exposes nothing.
-   Shown on the start screen, in the header, and at the top
-   of settings; refreshed wherever visibility is applied
-   (mode switch, connection change, verification). */
+   v7.224 (Shoma 2026-12-18 05:18): not on the start screen
+   or the header any more -- he knows his own mode, and it
+   does not belong displayed at the top. It lives in
+   settings, just above the 開発者モード / 公開モード row. */
 function damplowModeConnection(){
   const c=damplowRelayCfg();
   if(!c || !c.secret) return '接続なし';
@@ -1089,21 +1090,10 @@ function damplowModeLabel(){
   return (damplowDeveloperMode() ? '開発者モード' : '通常表示') +
     '（' + damplowModeConnection() + '）';
 }
-function damplowModeShortLabel(){
-  const c=damplowRelayCfg();
-  const conn = (!c || !c.secret) ? '接続なし' : (c.guest ? '友人用' : '本人');
-  return (damplowDeveloperMode() ? '開発者' : '通常') + '・' + conn;
-}
 function damplowModeDetail(){
   return damplowPersonalVisible()
     ? '日記・Todo・メモ・人間的魅力・家計簿が見える状態です。'
     : '日記・Todo・メモ・人間的魅力・家計簿は見えない状態です。';
-}
-function damplowRenderModeBadges(){
-  const boot=document.getElementById('bootMode');
-  if(boot) boot.textContent='今のモード：'+damplowModeLabel();
-  const head=document.getElementById('modebadge');
-  if(head) head.textContent=damplowModeShortLabel();
 }
 function damplowApplyPersonalVisibility(){
   const visible=damplowPersonalVisible();
@@ -1111,7 +1101,6 @@ function damplowApplyPersonalVisibility(){
   document.body.classList.toggle('damplow-guest', damplowGuestMode());
   document.body.classList.toggle('damplow-developer', damplowDeveloperMode());
   document.body.classList.toggle('damplow-normal', !damplowDeveloperMode());
-  damplowRenderModeBadges(); /* v7.211 */
   if(!visible){
     actressUnlocked=false;
     if(damplowLockPending!=='__start-unlock') damplowLockClose(); /* v7.151: login gate stays up in normal display too */

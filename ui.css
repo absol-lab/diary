@@ -7,14 +7,6 @@ header.top{ background:var(--bg); background-image:none; -webkit-backdrop-filter
 header.top .appsub{ color:var(--text); font-size:13px; font-weight:800; letter-spacing:.18em; }
 header.top .topcount{ color:var(--text); font-size:12.5px; font-weight:600; }
 #verbadge{ position:static; transform:none; opacity:1; color:var(--muted); font-size:11.5px; font-weight:700; letter-spacing:.02em; }
-/* v7.211 (Shoma 2026-12-18 04:52): current mode always in the
-   header (通常・友人用 / 開発者・本人 ...), one line, no wrap. */
-#modebadge{ flex:none; white-space:nowrap; margin-left:5px; padding:1px 6px;
-  font-size:11.5px; font-weight:700; letter-spacing:.02em; color:var(--win-ink,#222);
-  background:var(--win-face,#c0c0c0); border:1px solid;
-  border-color:var(--win-shadow,#808080) var(--win-light,#fff) var(--win-light,#fff) var(--win-shadow,#808080);
-  -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
-#modebadge:empty{ display:none; }
 #navData, #navBell, #navGear{ background:var(--card); border-color:var(--muted); color:var(--text); }
 .toprow{ padding: calc(env(safe-area-inset-top, 0px) + 3px) 8px 2px; }
 #navData, #navBell, #navGear{ width:33px; height:30px; }
