@@ -120,7 +120,10 @@ function damplowLeaveDeveloperMode(){
 /* v7.153: the 開発者モード row sits at the very bottom of
    settings. Pressing it in normal display goes straight to
    the password input; pressing it in developer mode returns
-   to normal display with no password. */
+   to normal display with no password.
+   v7.154 (Shoma 22:25): while in developer mode that same
+   row reads 公開モード -- it names where pressing it takes
+   you (the public display), still with no password. */
 function damplowToggleDeveloperModeRow(){
   damplowDevKeyErr='';
   if(damplowDeveloperMode()){ damplowLeaveDeveloperMode(); return; }
@@ -163,7 +166,7 @@ function renderSettingsMain(){
     (damplowDeveloperMode() ?
     '<button class="pillrow" onclick="openSettingsPanel(\'drive\')"><span class="ic">'+SICON.cloud+'</span><span class="lb">Google Drive 同期</span><span style="color:var(--muted)">'+esc(driveVal())+'</span><span class="chev">›</span></button>'+
     '<button class="pillrow" onclick="openSettingsPanel(\'devkey\')"><span class="ic">'+SICON.db+'</span><span class="lb">開発者モードの鍵</span><span style="color:var(--muted)">'+(damplowDeveloperKeySet() ? '変更済み' : '既定')+'</span><span class="chev">›</span></button>' : '')+
-    '<button class="pillrow" onclick="damplowToggleDeveloperModeRow()"><span class="ic">'+SICON.db+'</span><span class="lb">開発者モード</span><span style="color:var(--muted)">'+(damplowDeveloperMode() ? '開発者モード' : '通常表示')+'</span><span class="chev">›</span></button>';
+    '<button class="pillrow" onclick="damplowToggleDeveloperModeRow()"><span class="ic">'+SICON.db+'</span><span class="lb">'+(damplowDeveloperMode() ? '公開モード' : '開発者モード')+'</span><span style="color:var(--muted)">'+(damplowDeveloperMode() ? '開発者モード中' : '通常表示')+'</span><span class="chev">›</span></button>';
 }
 
 /* v5.42 BGM panel (Shoma 2026-12-15 00:16): settings shows the
