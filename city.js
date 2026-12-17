@@ -835,6 +835,22 @@ function heliViewOn(){
   typeof gzHeli!=="undefined"&&gzHeli.t>=0&&
   gzHeli.state==="fly");
 }
+/* Shoma 2026-12-18 08:02: if he is in the helicopter
+   viewpoint when Godzilla appears, release that
+   viewpoint and let the usual appearance scroll take
+   over. Riding and the armed "tap a helicopter" state
+   both end; weapons/levers/keys are cleared through
+   syncTools -> syncHeliWeapons, so nothing is left
+   held. The helicopter itself keeps flying. */
+function heliViewRelease(){
+ if(!(streetMode&&streetCam.heli)&&!heliArm)return false;
+ streetMode=false;streetArm=false;heliArm=false;
+ streetCam.heli=false;streetCam.heliErrorT=0;
+ streetCam.heliGoneAt=0;
+ streetCam.walkX=0;streetCam.walkY=0;streetCam.keys={};
+ if(typeof syncTools==="function")syncTools();
+ return true;
+}
 /* Shoma 2026-12-18 05:24: auto and manual are one
    control now. While a lever is held (or WASD / arrows
    are down) the pilot is flying; the moment nothing is
@@ -18133,6 +18149,9 @@ function gzStartOmen(route,alreadyWarned){
      screen (Shoma 2026-12-17 11:34). */
   camFocusMode="godzilla";camFocusAuto=true;
   camFocusResetApproach();
+  /* 08:02: out of the helicopter seat first, then the
+     ordinary fearful scroll to him (drawCity). */
+  heliViewRelease();
   gz.focusDone=false; /* v7.19: a new appearance may
      force the focus once; this one then never again */
   try{localStorage.setItem("hvSimCityCamFocus","godzilla");}
@@ -25105,6 +25124,18 @@ function drawCity(dt){
  if(typeof gl3!=="undefined"){gl3.on=false;
   if(gl3.canvas)gl3.canvas.style.display="none";}
  camSanity(w,h);
+ /* 08:02: while the appearance auto-focus is still
+    owed (forced, not yet handed to the viewer), the
+    helicopter viewpoint does not hold the screen --
+    release it here too, whichever path started the
+    appearance, and fall through to the usual scroll.
+    Once the viewer has operated and chosen the seat
+    again (camFocusAuto off), this never kicks him. */
+ if(streetMode&&streetCam.heli&&camFocusAuto&&
+    !gz.focusDone&&!gz.landed&&
+    ((gz.mode==="omen"&&!gz.omenLong)||
+     gz.mode==="approach"))
+  heliViewRelease();
  if(streetMode){drawStreet(dt,w,h);return;}
  cityLightningUpdate(dt,w,h);
  /* Godzilla-focus mode. The automatic focus starts
