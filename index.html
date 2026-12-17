@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.144">
+<meta name="app-version" content="7.145">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -1399,13 +1399,21 @@ try{
        before the main onset. Returning to 1.0/1.3/1.5
        therefore always left a gap. Loop from the main
        onset itself, 1.82s, so the next head lands the
-       instant the clip ends. The other tracks loop whole. */
+       instant the clip ends. The other tracks loop whole.
+       v7.145 (22:05): Shoma heard a not-finished version
+       playing, so the completed loop is now baked into
+       the audio file itself (head-to-end once, then the
+       1.82s-to-end segment repeated, joins measured
+       silence-free, same construction as the approved
+       preview v4) under a new file name, so no device
+       cache of the old clip or seek-based joint can
+       survive. Native whole-file loop only. */
     var BOOT_LOADING_AUDIO_TRACKS=[
       {file:'damplow-loading-audio.json',bytes:303744},
       {file:'damplow-loading-audio-bad-boys.json',bytes:4441733,
        title:'Bad Boys'},
-      {file:'damplow-loading-audio-cant-touch-this.json',bytes:135716,
-       title:"Can't Touch This",loopStartSeconds:1.82}
+      {file:'damplow-loading-audio-cant-touch-this-loop.json',bytes:974306,
+       title:"Can't Touch This"}
     ];
     var BOOT_LOADING_AUDIO_CACHE='damplow-loading-audio-v1';
     var BOOT_LOADING_AUDIO_NEXT_KEY='damplow.loadingAudioNext.v1';
