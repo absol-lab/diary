@@ -235,6 +235,17 @@ function feedbackPanelHTML(){
   const pending=feedbackOutbox().length;
   const poster=feedbackPoster();
   return '<div class="setbox">'+
+    /* v7.128 (Shoma 2026-12-17 19:45): say what kind of
+       feedback to write, above the form. */
+    '<div class="setlabel">どんなことを書いてほしいか</div>'+
+    '<div class="note" style="margin:0 0 14px;line-height:1.7;color:var(--text);font-size:calc(var(--fs) * .82)">'+
+    '追加してほしい曲や、見つけたバグを書いてね。<br>'+
+    '・追加してほしい曲（曲名・アーティスト名）<br>'+
+    '・見つけたバグ（どこで、何をしたら起きたか）<br>'+
+    '・重い、固まる、音が出ないなど困ったこと<br>'+
+    '・人物、街、ゴジラなど「こうなったらいいな」<br>'+
+    '・好きなところ、変だと思ったところ、ただの感想<br>'+
+    '書いてくれたものは読んで、直せるものは直すよ。</div>'+
     '<div class="setlabel">投稿主</div>'+
     '<div class="segrow" style="margin-bottom:12px">'+FEEDBACK_POSTERS.map(n=>'<button type="button" class="seg feedbackposter'+(poster===n?' on':'')+'" data-poster="'+n+'" onclick="feedbackSetPoster(\''+n+'\')">'+n+'</button>').join('')+'</div>'+
     '<div class="setlabel">意見・気づいたこと</div>'+
