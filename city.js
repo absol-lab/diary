@@ -2283,6 +2283,13 @@ function treeSprite(kind,spe,sea,env,variant,top){
  treeSpriteCache[key]=cv;treeSpriteCacheN++;
  return cv;
 }
+/* v7.195 house-scale audit (Shoma 2026-12-18 00:29):
+   the house is the ruler. One tile = 10m (level-1 house
+   footprint 0.90x0.78 tile = 9.0x7.8m, wall 20 z-units),
+   44 z-units = 10m, so a 7.5-unit pedestrian is 1.7m and
+   the house wall is 4.5m under a 6.6m roof ridge. Every
+   size and speed below was re-measured against that:
+   1 tile/s = 36km/h. */
 function drawTree(x,y,kind,s){
  var p=proj(x+0.5,y+0.5,elevAt(x+0.5,y+0.5));
  s=(s||1)*cam.zoom;
@@ -2296,10 +2303,10 @@ function drawTree(x,y,kind,s){
  ctx.fillStyle="rgba(10,14,10,"+(0.16+shA).toFixed(3)+")";
  ctx.beginPath();
  var shx=p[0]-(env.sunEast||0)*9*s;
- ctx.ellipse(shx,p[1]+1.5*s,(top?15:14)*s,
+ ctx.ellipse(shx,p[1]+1.5*s,(top?12:11)*s,
   (top?13:4.6)*s,0,0,7);
  ctx.fill();
- var w=(top?40:38.7)*s,h=(top?40:45.3)*s;
+ var w=(top?34:34)*s,h=(top?34:37)*s; /* 7.7m tree, not 10m */
  /* faint wind sway, each tree on its own phase */
  var sway=top?0:Math.sin(performance.now()/1400+
   x*1.7+y*2.3)*0.006*(0.4+Math.min(1,
@@ -2788,7 +2795,7 @@ function gzJSDFUpdate(dt){
     while(da>Math.PI)da-=Math.PI*2;
     while(da<-Math.PI)da+=Math.PI*2;
     u.ang+=da*Math.min(1,dt*5);
-    var step=Math.min(pd,2.7*dt);
+    var step=Math.min(pd,1.05*dt); /* 38km/h, was 97 */
     u.x+=pdx/pd*step;u.y+=pdy/pd*step;
    }
    if(pd<0.09)u.pi++;
@@ -2823,7 +2830,7 @@ function gzDrawJSDF(u){
   for(var ti=-1;ti<=1;ti++){
    var bx=u.x-hx*0.16-hy*ti*0.11,by=u.y-hy*0.16+hx*ti*0.11;
    var p0=proj(bx,by,baseZ+13);
-   var p1=proj(bx+hx*0.42,by+hy*0.42,baseZ+27);
+   var p1=proj(bx+hx*0.42,by+hy*0.42,baseZ+18);
    ctx.strokeStyle="#39422e";ctx.lineWidth=Math.max(2,TW()*0.07);
    ctx.lineCap="round";ctx.beginPath();
    ctx.moveTo(p0[0],p0[1]);ctx.lineTo(p1[0],p1[1]);ctx.stroke();
@@ -2831,14 +2838,14 @@ function gzDrawJSDF(u){
  }else{
   boxRot(u.x,u.y,0.78,0.30,rot,6.8,olive,baseZ);
   boxRot(u.x-hx*0.04,u.y-hy*0.04,0.40,0.26,rot,10,olive,baseZ);
-  var m0=proj(u.x+hx*0.14,u.y+hy*0.14,baseZ+14);
-  var m1=proj(u.x+hx*0.72,u.y+hy*0.72,baseZ+17);
+  var m0=proj(u.x+hx*0.14,u.y+hy*0.14,baseZ+11);
+  var m1=proj(u.x+hx*0.72,u.y+hy*0.72,baseZ+13);
   ctx.strokeStyle="#333d29";ctx.lineWidth=Math.max(2,TW()*0.06);
   ctx.lineCap="round";ctx.beginPath();
   ctx.moveTo(m0[0],m0[1]);ctx.lineTo(m1[0],m1[1]);ctx.stroke();
  }
  if(u.flash>0){
-  var fp=proj(u.x+hx*0.78,u.y+hy*0.78,baseZ+17);
+  var fp=proj(u.x+hx*0.78,u.y+hy*0.78,baseZ+13);
   gzSoftGlow(ctx,fp[0],fp[1],TW()*0.34,TW()*0.24,
    "255,196,90",0.9*u.flash/0.14);
  }
@@ -3120,11 +3127,11 @@ function gzDisasterUpdate(dt){
     while(da>Math.PI)da-=Math.PI*2;
     while(da<-Math.PI)da+=Math.PI*2;
     r.ang=(r.ang||0)+da*Math.min(1,dt*7);
-    var sp=3.1;
+    var sp=1.25; /* 45km/h, was 112km/h */
     if(r.pi+1<r.path.length){
      var np=r.path[r.pi+1];
      var turn=Math.abs(np[0]-pt[0])>0.1!==Math.abs(pdx)>0.1;
-     if(turn&&pd<0.5)sp=1.35;
+     if(turn&&pd<0.5)sp=0.6;
     }
     var step=Math.min(pd,sp*dt);
     if(pd>0.001){r.x+=pdx/pd*step;r.y+=pdy/pd*step;}
@@ -5241,13 +5248,13 @@ var CAR_KINDS={
  sedan:   {L:0.42,W:0.160,bodyH:3.0,roofH:5.7,cabinL:0.19,cabinX:-0.035,shape:"car"},
  wagon:   {L:0.43,W:0.165,bodyH:3.2,roofH:6.4,cabinL:0.27,cabinX:-0.055,shape:"car"},
  suv:     {L:0.40,W:0.175,bodyH:3.7,roofH:7.4,cabinL:0.24,cabinX:-0.04,shape:"car"},
- minivan: {L:0.42,W:0.175,bodyH:3.4,roofH:7.3,cabinL:0.30,cabinX:-0.04,shape:"car"},
+ minivan: {L:0.46,W:0.185,bodyH:3.4,roofH:7.3,cabinL:0.33,cabinX:-0.04,shape:"car"},
  taxi:    {L:0.42,W:0.160,bodyH:3.0,roofH:5.8,cabinL:0.19,cabinX:-0.035,shape:"car",sign:1},
  police:  {L:0.42,W:0.160,bodyH:3.0,roofH:5.8,cabinL:0.19,cabinX:-0.035,shape:"car",lightbar:1},
- van:     {L:0.38,W:0.160,bodyH:3.3,roofH:7.6,cabinL:0.13,cabinX:0.115,shape:"van"},
+ van:     {L:0.46,W:0.175,bodyH:3.3,roofH:7.6,cabinL:0.14,cabinX:0.14,shape:"van"},
  keitruck:{L:0.34,W:0.145,bodyH:3.0,roofH:6.2,cabinL:0.12,cabinX:0.10,shape:"keitruck"},
- truck:   {L:0.50,W:0.185,bodyH:3.4,roofH:8.8,cabinL:0.13,cabinX:0.17,shape:"truck"},
- bus:     {L:0.56,W:0.195,bodyH:3.6,roofH:9.6,cabinL:0.50,cabinX:-0.01,shape:"bus"},
+ truck:   {L:0.62,W:0.205,bodyH:3.4,roofH:8.8,cabinL:0.14,cabinX:0.22,shape:"truck"},
+ bus:     {L:0.72,W:0.220,bodyH:3.6,roofH:9.6,cabinL:0.65,cabinX:-0.01,shape:"bus"},
  sports:  {L:0.40,W:0.170,bodyH:2.6,roofH:5.0,cabinL:0.16,cabinX:-0.05,shape:"car",spoiler:1}
 };
 var CAR_KIND_W=[["kei",18],["hatch",16],["sedan",14],["wagon",8],
@@ -5318,7 +5325,7 @@ function carSpawn(){
   var _kind=carPickKind(rnd());
   cars.push({x:x,y:y,tx:x+dir[0],ty:y+dir[1],dx:dir[0],dy:dir[1],
    kind:_kind,color:carColorFor(_kind,rnd()),
-   speed:1.45+rnd()*0.95,state:"drive",z:0,vx:0,vy:0,vz:0,
+   speed:0.72+rnd()*0.45,state:"drive" /* 26-42km/h urban */,z:0,vx:0,vy:0,vz:0,
    ang:Math.atan2(dir[1],dir[0]),rot:0,vr:0,tilt:0,flip:false,
    panic:0,fleeX:x,fleeY:y,burn:0,wreckAge:0,wreckKind:"",
    blastCd:0,turnCd:0,seed:rnd()*100});
@@ -5429,8 +5436,8 @@ function updateCars(dt){
    car.x=car.tx;car.y=car.ty;
    if(!carChoose(car)){cars.splice(i,1);continue;}
   }else{
-   var mult=car.panic>0?2.25:1;
-   if(threat&&threat.d<3)mult=2.65;
+   var mult=car.panic>0?1.7:1;
+   if(threat&&threat.d<3)mult=1.95; /* fleeing max ~82km/h */
    var step=Math.min(d,car.speed*mult*dt);
    car.x+=dx/d*step;car.y+=dy/d*step;
    car.ang=Math.atan2(dy,dx);
@@ -5720,8 +5727,8 @@ var PED_COATS=["#2e3a52","#5a2e35","#33523e","#6b5a2e","#444",
    Evacuees pouring out of a damaged block start a
    little faster. Leg phase derives from the actual
    speed, so stride and travel agree at every pace. */
-var PED_WALK_MIN=0.16,PED_WALK_MAX=0.30;
-var PED_EVAC_MIN=0.24,PED_EVAC_MAX=0.40;
+var PED_WALK_MIN=0.11,PED_WALK_MAX=0.16; /* 4.0-5.8km/h */
+var PED_EVAC_MIN=0.15,PED_EVAC_MAX=0.21;
 function pedWalkSpeed(r){
  return PED_WALK_MIN+(PED_WALK_MAX-PED_WALK_MIN)*r;
 }
@@ -6019,8 +6026,8 @@ function updatePeds(dt,w,h){
     continue;}
    dx=p.tx-p.x;dy=p.ty-p.y;d=Math.hypot(dx,dy)||1;
   }
-  var sp=p.speed*(p.panic?3.15:(threat?2.7:
-   p.alertLevel===2?2.0:p.alertLevel===1?1.35:1));
+  var sp=p.speed*(p.panic?2.6:(threat?2.3:
+   p.alertLevel===2?1.8:p.alertLevel===1?1.25:1)); /* run max 15km/h */
   var step=Math.min(d,sp*dt);
   p.x+=dx/d*step;p.y+=dy/d*step;
   p.dx=dx;p.dy=dy;
@@ -6163,7 +6170,7 @@ function trainReset(){
    vx:0,vy:0,vz:0,rot:0,vr:0,tilt:0,flip:false,burn:0,
    wreckAge:0,wreckKind:"",blastCd:0,seed:rnd()*100,index:i});
  }
- trainS=-6;trainSpeed=5.2;
+ trainS=-6;trainSpeed=2.2;
 }
 function updateTrain(dt){
  if(!trainCars.length){
@@ -6173,14 +6180,14 @@ function updateTrain(dt){
  }
  var lead=trainCars[0];
  var leadPt=pathPoint(JOBAN,trainS);
- var desired=6.2;
+ var desired=2.6; /* 94km/h, was 223 */
  if(leadPt&&lead.state==="drive"){
   var threat=nearestThreat(leadPt[0],leadPt[1],7.5);
   if(threat){
    var hx=Math.cos(leadPt[2]),hy=Math.sin(leadPt[2]);
    var ahead=(threat.k.x-leadPt[0])*hx+(threat.k.y-leadPt[1])*hy;
-   if(ahead>0&&threat.d<5.2)desired=threat.d<2.7?-2.1:0.7;
-   else if(threat.d<7.5)desired=9.4;
+   if(ahead>0&&threat.d<5.2)desired=threat.d<2.7?-0.8:0.35;
+   else if(threat.d<7.5)desired=3.4;
   }
  }
  trainCars.forEach(function(tc){
@@ -6190,7 +6197,7 @@ function updateTrain(dt){
     desired=Math.min(desired,0);
   }
  });
- var accel=desired<trainSpeed?6.5:3.2;
+ var accel=desired<trainSpeed?2.2:1.2;
  trainSpeed+=Math.max(-accel*dt,Math.min(accel*dt,desired-trainSpeed));
  trainS+=trainSpeed*dt;
  var threats=kaijuThreats();
@@ -6206,7 +6213,7 @@ function updateTrain(dt){
     trainCars.splice(i,1);
    continue;
   }
-  var pt=pathPoint(JOBAN,trainS-tc.index*3.05);
+  var pt=pathPoint(JOBAN,trainS-tc.index*2.02); /* cars coupled, no 15m gap */
   if(!pt){tc.x=-99;tc.y=-99;continue;}
   tc.x=pt[0];tc.y=pt[1];tc.ang=pt[2];
   var threat2=nearestThreat(tc.x,tc.y,1.05);
@@ -6218,7 +6225,7 @@ function updateTrain(dt){
   for(var j=0;j<trainCars.length;j++){
    var o=trainCars[j];
    if(o!==tc&&o.state==="wreck"&&o.x>-90&&
-      Math.hypot(o.x-tc.x,o.y-tc.y)<1.25&&Math.abs(trainSpeed)>2.4){
+      Math.hypot(o.x-tc.x,o.y-tc.y)<1.9&&Math.abs(trainSpeed)>1.2){
     tc.state="wreck";tc.wreckKind="derailed";tc.wreckAge=0;
     tc.tilt=(rnd()-0.5)*0.5;tc.burn=5+rnd()*5;
     gzSpawnDust(tc.x,tc.y,12,true);
@@ -6252,7 +6259,8 @@ function shipSpawn(force){
  if(force){x=20+rnd()*(W-40);
   y=coastY(Math.floor(x))+6+rnd()*50;}
  ships.push({kind:kind,x:x,y:Math.min(H-3,y),dir:dir,
-  speed:kind==="cargo"?0.55:kind==="ferry"?1.15:0.85,
+  speed:kind==="cargo"?0.38:kind==="ferry"?0.62:
+   kind==="tug"?0.48:0.42,
   seed:rnd()*100,state:"sail",sink:0,burn:0,turn:0,age:0});
 }
 function updateShips(dt){
@@ -6353,9 +6361,10 @@ function drawShip(sh){
  /* v6.78 (Shoma 08:49): ships were too big next to
     Godzilla and the houses -- about half the length.
     v6.80 (Shoma 08:59): half again. */
- var L=sh.kind==="cargo"?2.1:sh.kind==="ferry"?1.4:
-       sh.kind==="tug"?0.8:0.95;
- var Wd=L*0.24;
+ var L=sh.kind==="cargo"?3.4:sh.kind==="ferry"?2.4:
+       sh.kind==="tug"?1.1:1.3; /* same as GL view */
+ var Wd=sh.kind==="cargo"?0.85:sh.kind==="ferry"?0.62:
+       sh.kind==="tug"?0.42:0.48;
  var rot=(sh.ang||0)*180/Math.PI;
  var baseZ=-2.5+bobZ;
  if(sh.state==="wreck"){
@@ -6534,14 +6543,14 @@ function drawTrainCar(tc){
  var wreck=tc.state==="wreck";
  var body=wreck?"#2b2521":"#d7dee2";
  var rot=tc.ang*180/Math.PI;
- var h=wreck&&tc.wreckKind==="crushed"?6:16;
- boxRot(tc.x,tc.y,1.58,0.42,rot,h,
+ var h=wreck&&tc.wreckKind==="crushed"?6:15;
+ boxRot(tc.x,tc.y,1.90,0.30,rot,h, /* 19m x 3.0m car */
   [shade(body,0.78),shade(body,0.94),shade(body,1.08)],baseZ);
  var hx=Math.cos(tc.ang),hy=Math.sin(tc.ang);
  var px=-hy,py=hx;
  function line(off,dz,color,w){
-  var a=proj(tc.x-hx*0.72+px*off,tc.y-hy*0.72+py*off,baseZ+dz);
-  var b=proj(tc.x+hx*0.72+px*off,tc.y+hy*0.72+py*off,baseZ+dz);
+  var a=proj(tc.x-hx*0.88+px*off,tc.y-hy*0.88+py*off,baseZ+dz);
+  var b=proj(tc.x+hx*0.88+px*off,tc.y+hy*0.88+py*off,baseZ+dz);
   ctx.strokeStyle=color;ctx.lineWidth=Math.max(1,w*cam.zoom);
   ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
  }
@@ -6549,8 +6558,8 @@ function drawTrainCar(tc){
     viewer, so turning the map does not leave them drawn
     across the far side of the car */
  var _vd2=viewerDir(),_side=(px*_vd2[0]+py*_vd2[1])>=0?1:-1;
- line(0.215*_side,h*0.72,wreck?"#120f0d":"#24384a",3.2);
- line(0.215*_side,h*0.38,wreck?"#1c1713":"#1a7a8c",3.6);
+ line(0.155*_side,h*0.72,wreck?"#120f0d":"#24384a",3.2);
+ line(0.155*_side,h*0.38,wreck?"#1c1713":"#1a7a8c",3.6);
  if(viewMode==="top"){
   line(0,h+0.4,wreck?"#17120f":"#8fa4ae",2.2);
  }
@@ -12876,7 +12885,7 @@ function gzHeliDraw(h){
  /* the machine: tiny against Godzilla. Body length
     about 0.62 tile, rotor disc about 1.0 tile, where
     Godzilla stands about 5.7 tiles tall on screen. */
- var s=tw*0.46;
+ var s=tw*0.56; /* 13m machine, 12.5m rotor */
  var bob=Math.sin(now*2.1)*tw*0.03;
  var cxp=hp[0],cyp=hp[1]+bob;
  var vd=viewerDir();
@@ -20316,9 +20325,9 @@ function gl3DynCars(B){
   var r=[-f[1],f[0]];
   var wreck=tc.state==="wreck";
   var body=wreck?gl3Hex("#2b2521"):gl3Hex("#d7dee2");
-  B.box(tc.x,tc.y,bz,0.44,1.58,0.34,r,f,body,
+  B.box(tc.x,tc.y,bz,0.30,1.90,0.34,r,f,body,
         gl3Hex("#8fa4ae"),(tc.seed%89)+1,tc.seed,0,9);
-  B.box(tc.x,tc.y,bz+0.13,0.46,1.5,0.07,r,f,
+  B.box(tc.x,tc.y,bz+0.13,0.32,1.82,0.07,r,f,
         gl3Hex("#1a7a8c"),gl3Hex("#1a7a8c"),0,tc.seed,10,10);
  });
  ships.forEach(function(sh){
@@ -20328,8 +20337,10 @@ function gl3DynCars(B){
   var roll=Math.sin(tNow*0.7+sh.seed)*0.03-
            (sh.sink||0)*0.5;
   var bz=-6*ZS3+0.02-(sh.sink||0)*0.35;
-  var L=sh.kind==="cargo"?3.4:sh.kind==="ferry"?2.4:1.3;
-  var Wd=sh.kind==="cargo"?0.85:0.6;
+  var L=sh.kind==="cargo"?3.4:sh.kind==="ferry"?2.4:
+   sh.kind==="tug"?1.1:1.3;
+  var Wd=sh.kind==="cargo"?0.85:sh.kind==="ferry"?0.62:
+   sh.kind==="tug"?0.42:0.48;
   function xf(x,y,z){
    var dx=x-sh.x,dy=y-sh.y;
    var along=dx*f[0]+dy*f[1],side=dx*r[0]+dy*r[1];
@@ -22109,7 +22120,7 @@ function drawStreet(dt,w,h){
   var _gdx=Math.cos(_gyaw),_gdy=Math.sin(_gyaw);
   var _wx=(_gdx*(-_mvy)+(-_gdy)*_mvx)/Math.max(1,_ml);
   var _wy=(_gdy*(-_mvy)+_gdx*_mvx)/Math.max(1,_ml);
-  var _sp=0.85*Math.min(1,_ml); /* tiles per second */
+  var _sp=0.15*Math.min(1,_ml); /* 5.4km/h walk, was 31 */
   var _nx=streetCam.px+_wx*_sp*dt;
   var _ny=streetCam.py+_wy*_sp*dt;
   /* v7.22 (Shoma 18:14): invisible walls. Collision used
@@ -22141,7 +22152,7 @@ function drawStreet(dt,w,h){
  }else if(!streetCam.manual&&streetCam.px==null){
   var _dx2=cx-streetCam.px,_dy2=cy-streetCam.py;
   var _d2=Math.hypot(_dx2,_dy2);
-  var _maxStep=0.55*dt; /* a person repositioning */
+  var _maxStep=0.22*dt; /* a person repositioning */
   if(_d2>0.001){
    var _st2=Math.min(_d2,_maxStep);
    streetCam.px+=_dx2/_d2*_st2;
@@ -22823,14 +22834,14 @@ function drawStreet(dt,w,h){
  }
  function streetTree(x,y,a){
   var e=elevAt(x+0.5,y+0.5);
-  var base=P(x+0.5,y+0.5,e),top=P(x+0.5,y+0.5,e+20);
+  var base=P(x+0.5,y+0.5,e),top=P(x+0.5,y+0.5,e+34);
   if(!onScrP(base,w*0.3))return;
   var hh=Math.max(3,base[1]-top[1]);
   ctx.strokeStyle=shade("#3d2f22",0.8);
   ctx.lineWidth=Math.max(1,hh*0.05);
   ctx.beginPath();ctx.moveTo(base[0],base[1]);
   ctx.lineTo(top[0],top[1]+hh*0.35);ctx.stroke();
-  var _ssp=heliSpotAt(x+0.5,y+0.5,e+14,0,0,1);
+  var _ssp=heliSpotAt(x+0.5,y+0.5,e+24,0,0,1);
   ctx.fillStyle=shade("#2f4d2a",0.85+Math.min(1.6,_ssp*2.2));
   [[0,0,0.27],[-0.16,0.14,0.20],[0.16,0.12,0.21]]
    .forEach(function(o){
@@ -22966,21 +22977,21 @@ function drawStreet(dt,w,h){
   var e=elevAt(x,y)+0.8;
   var hx=Math.cos(ang),hy=Math.sin(ang);
   if(kind==="tank"){
-   streetBox(x,y,0.82,0.42,ang,e,e+10,"#55613f","#6d7a52");
-   streetBox(x-hx*0.04,y-hy*0.04,0.44,0.34,ang,e+10,
-    e+15,"#55613f","#6d7a52");
-   var m0=P(x+hx*0.14,y+hy*0.14,e+14);
-   var m1=P(x+hx*0.95,y+hy*0.95,e+19);
+   streetBox(x,y,0.39,0.15,ang,e,e+6.8,"#55613f","#6d7a52");
+   streetBox(x-hx*0.04,y-hy*0.04,0.20,0.13,ang,e+6.8,
+    e+10,"#55613f","#6d7a52");
+   var m0=P(x+hx*0.14,y+hy*0.14,e+11);
+   var m1=P(x+hx*0.72,y+hy*0.72,e+13);
    ctx.strokeStyle="#333d29";
    ctx.lineWidth=Math.max(2,streetBasis.tw*0.06);
    ctx.lineCap="round";ctx.beginPath();
    ctx.moveTo(m0[0],m0[1]);ctx.lineTo(m1[0],m1[1]);
    ctx.stroke();
   }else if(kind==="missile"){
-   streetBox(x,y,0.78,0.36,ang,e,e+11,"#55613f","#6d7a52");
+   streetBox(x,y,0.36,0.13,ang,e,e+7.5,"#55613f","#6d7a52");
    for(var ti=-1;ti<=1;ti++){
     var bx=x-hx*0.16-hy*ti*0.11,by=y-hy*0.16+hx*ti*0.11;
-    var p0=P(bx,by,e+13),p1=P(bx+hx*0.42,by+hy*0.42,e+27);
+    var p0=P(bx,by,e+13),p1=P(bx+hx*0.42,by+hy*0.42,e+18);
     ctx.strokeStyle="#39422e";
     ctx.lineWidth=Math.max(2,streetBasis.tw*0.07);
     ctx.lineCap="round";ctx.beginPath();
@@ -22989,11 +23000,11 @@ function drawStreet(dt,w,h){
    }
   }else{
    var body=kind==="firetruck"?"#c0271c":"#f2f2ee";
-   streetBox(x,y,0.68,0.34,ang,e,e+11,body,body);
-   streetBox(x+hx*0.17,y+hy*0.17,0.24,0.30,ang,e+11,
-    e+15,"#2c465c","#2c465c");
+   streetBox(x,y,0.30,0.12,ang,e,e+7.5,body,body);
+   streetBox(x+hx*0.17,y+hy*0.17,0.10,0.11,ang,e+7.5,
+    e+10,"#2c465c","#2c465c");
    var flash=Math.sin(tNow*11+(flashSeed||0))>0;
-   var lp=P(x+hx*0.17,y+hy*0.17,e+17);
+   var lp=P(x+hx*0.17,y+hy*0.17,e+11.5);
    gzSoftGlow(ctx,lp[0]-4,lp[1],14,9,
     flash?"255,50,40":"120,20,16",flash?0.9:0.25);
    gzSoftGlow(ctx,lp[0]+4,lp[1],14,9,
@@ -24126,7 +24137,7 @@ function drawKeanu3D(P,s,v,p){
  /* v6.56 (Shoma 22:54「キアヌちっさ」): he read tiny
     against the furniture, so the figure is drawn
     ~1.52x larger, shadow included. */
- var u=s*0.92*1.52;
+ var u=s*0.92*1.08; /* 1.85m against the 3.1m wall */
  var dh=1.86*u*(144/132),dw=dh*72/108;
  /* v6.64 (Shoma 2026-12-16 05:59「浮いてる」): the sheet
     cell is 108px tall and his soles sit at y=96..100 in
@@ -24155,7 +24166,7 @@ function drawKeanu(P,s,v,p){
  var ahead=P(p.x+Math.cos(p.heading),p.y+Math.sin(p.heading),0);
  var flip=(ahead[0]-feet[0])<0?-1:1;
  var front=(Math.cos(p.heading)*v[0]+Math.sin(p.heading)*v[1])/2;
- var u=s*0.92*1.52; /* px per metre, vertical (v6.56: bigger, as above) */
+ var u=s*0.92*1.08; /* px per metre, vertical */
  var swing=p.moving?Math.sin(p.phase):0;
  var bob=p.moving?Math.abs(Math.cos(p.phase))*0.03*u
                  :Math.sin(performance.now()/900)*0.006*u;
