@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.52">
+<meta name="app-version" content="7.53">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -480,7 +480,7 @@ try{
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=752"></script>
+  <script src="app-bgm-tracks.js?v=753"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -508,18 +508,52 @@ try{
       essentialError=false, loading=false, generation=0, stageIndex=0, pendingView='home',
       essentialPromise=null, settingsPending=false, entered=false,
       worldWanted=false, worldWaived=false, worldWaitTimer=null;
-    /* v7.51: START-only consolidated password prompt. Only an
-       owner device with personal sections gets it; guest and
-       pre-sync devices start exactly as before. Loading keeps
-       running behind it, entry waits for unlock-or-skip. */
+    /* v7.51: START-only consolidated password prompt.
+       v7.53 (Shoma 2026-12-17 11:29): first launch requires
+       login -- START shows the login screen first, and only
+       after logging in does Loading begin. An owner-link
+       device (secret already installed, still unverified)
+       gets the login too; the secret needs no input. Guest
+       and unconfigured devices start exactly as before.
+       Loading must not reach 100% until sync AND data load
+       are complete, so an owner device caps at 99% until
+       the real boot sync finishes. */
     var startUnlockWanted=false, startUnlockDone=true, startUnlockShown=false;
+    var firstLoginRequired=false, startRequested=false;
+    var syncRequired=false, syncDone=true, syncStarted=false, syncFailed=false;
     try{
       var relay0=JSON.parse(localStorage.getItem('diaryStandalone.relay')||'null');
-      startUnlockWanted=!!(relay0&&relay0.secret&&!relay0.guest&&relay0.verified!==false);
+      startUnlockWanted=!!(relay0&&relay0.secret&&!relay0.guest);
       startUnlockDone=!startUnlockWanted;
+      firstLoginRequired=startUnlockWanted&&
+        localStorage.getItem('damplow.firstLoginDone.v1')!=='1';
+      syncRequired=startUnlockWanted;
+      syncDone=!syncRequired;
     }catch(e){}
+    function ensureBootSync(){
+      if(!syncRequired||syncDone||syncStarted||!scripts) return;
+      if(typeof damplowBootSync!=='function') return;
+      syncStarted=true; syncFailed=false;
+      if(status&&loading) status.textContent='同期中…';
+      damplowBootSync().then(function(ok){
+        syncStarted=false;
+        if(ok){
+          syncDone=true;
+          if(reload) reload.hidden=true;
+          set(99); maybe();
+        }else{
+          syncFailed=true;
+          if(status&&loading) status.textContent='同期できませんでした';
+          if(reload&&loading){ reload.textContent='同期を再試行'; reload.hidden=false; }
+        }
+      }).catch(function(){
+        syncStarted=false; syncFailed=true;
+        if(status&&loading) status.textContent='同期できませんでした';
+        if(reload&&loading){ reload.textContent='同期を再試行'; reload.hidden=false; }
+      });
+    }
     function maybeShowStartUnlock(){
-      if(!loading||entered||startUnlockDone||startUnlockShown) return;
+      if(!startRequested||entered||startUnlockDone||startUnlockShown) return;
       if(typeof damplowStartUnlockGate!=='function') return;
       startUnlockShown=true;
       damplowStartUnlockGate(function(action){
@@ -531,12 +565,24 @@ try{
           if(window.HVWorld&&HVWorld.setWarmup) HVWorld.setWarmup(false);
           if(window.HVWorld&&HVWorld.setActive) HVWorld.setActive(false);
           startUnlockShown=false; startUnlockDone=!startUnlockWanted;
+          startRequested=false;
           showHome();
           return;
         }
+        if(action==='unlocked'&&firstLoginRequired){
+          try{ localStorage.setItem('damplow.firstLoginDone.v1','1'); }catch(e){}
+          firstLoginRequired=false;
+        }
         startUnlockDone=true;
+        /* login first, Loading second (v7.53) */
+        if(startRequested&&!loading&&!entered){
+          showLoading();
+          playLoadingAudio();
+          if(!firstVisit||scripts) startWorldLoad();
+        }
+        ensureBootSync();
         maybe();
-      });
+      }, firstLoginRequired);
     }
     /* v7.02 (Shoma 2026-12-16 11:05-11:06: friend says it is
        brutally heavy; make it as light for others as for me.
@@ -567,14 +613,14 @@ try{
       },2000); /* v7.05: music 2s after entry, not 10s of silence */
     }
     var STAGES=[
-      {css:'app.css?v=752',w:195},{css:'ui.css?v=752',w:192},
-      {js:'app-core.js?v=752',w:33},{js:'app-diary.js?v=752',w:51},
-      {js:'app-settings.js?v=752',w:72},{js:'app-sync.js?v=752',w:17},
-      {js:'app-memo.js?v=752',w:37},{js:'app-update.js?v=752',w:4},
-      {js:'app-todo.js?v=752',w:99},{js:'app-home.js?v=752',w:8},
-      {js:'app-money.js?v=752',w:19},{js:'app-init.js?v=752',w:2},
-      {js:'app-bgm.js?v=752',w:57},
-      {js:'app-sc2000.js?v=752',w:30}
+      {css:'app.css?v=753',w:195},{css:'ui.css?v=753',w:192},
+      {js:'app-core.js?v=753',w:33},{js:'app-diary.js?v=753',w:51},
+      {js:'app-settings.js?v=753',w:72},{js:'app-sync.js?v=753',w:17},
+      {js:'app-memo.js?v=753',w:37},{js:'app-update.js?v=753',w:4},
+      {js:'app-todo.js?v=753',w:99},{js:'app-home.js?v=753',w:8},
+      {js:'app-money.js?v=753',w:19},{js:'app-init.js?v=753',w:2},
+      {js:'app-bgm.js?v=753',w:57},
+      {js:'app-sc2000.js?v=753',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     /* v7.01 (Shoma 2026-12-16 11:02: settings from the
@@ -637,7 +683,10 @@ try{
       },40);
     }
     function set(p){ if(done) return;
-      if(typeof p==='number') pct=Math.max(pct,Math.min(100,Math.round(p)));
+      if(typeof p==='number'){
+        var cap=(syncRequired&&!syncDone)?99:100; /* v7.53: never 100% before sync completes */
+        pct=Math.max(pct,Math.min(cap,Math.round(p)));
+      }
       render(); pctChase(); }
     function showHome(){
       loading=false;
@@ -1144,7 +1193,7 @@ try{
            serve the broken cached bundle first on every
            device. Releases that do not touch the bundle
            keep the previous URL and its cache. */
-        sc.src='hv-world.js?v=752'+(retry?('&r='+retry+'_'+Date.now()):'');
+        sc.src='hv-world.js?v=753'+(retry?('&r='+retry+'_'+Date.now()):'');
         sc.async=true;
         sc.onload=function(){
           if(window.HVWorld) done(null);
@@ -1247,7 +1296,7 @@ try{
       stopLoadingAudio(); holdBootMusic();
       if(status) status.textContent='ERROR';
       if(cancelBtn) cancelBtn.hidden=true;
-      if(reload) reload.hidden=false;
+      if(reload){ reload.textContent='再読み込み'; reload.hidden=false; }
     }
     function hideSplash(){
       entered=true; loading=false;
@@ -1289,7 +1338,10 @@ try{
          watchWorld: initial payload queue drained, relay
          models settled or provably unavailable, then stable
          rendered frames. Cancel remains available. */
-      if(done||entered||!scripts||!update||!world||essentialError||!loading||!startUnlockDone) return;
+      ensureBootSync();
+      if(scripts&&world&&update&&syncRequired&&!syncDone&&!syncFailed&&status&&loading)
+        status.textContent='同期中…';
+      if(done||entered||!scripts||!update||!world||essentialError||!loading||!startUnlockDone||!syncDone) return;
       if(pctShown<100){ set(100); /* count up to 100 first */
         /* v6.85: but never sit at 99% -- if the count-up
            timer is starved by the heavy first render,
@@ -1791,7 +1843,7 @@ try{
            BGM. The BGM element is only unlocked muted in
            this tap (gain 0, position rewound at entry), so
            it can start the instant loading ends. */
-        playLoadingAudio();
+        if(startUnlockDone) playLoadingAudio(); /* v7.53: loading sound starts with Loading, after login */
         if(bootMusic&&!bootMusic.invalid){
           ensureBootMusicGraph();
           try{
@@ -1870,7 +1922,10 @@ try{
       window.__damplowBootMusicHeld=true;
       if(bootMusic){ bootMusic.wanted=true; bootMusic.held=true; }
       initAudioGesture();
-      showLoading();
+      startRequested=true;
+      /* v7.53: login screen first; Loading begins after login.
+         Devices without a login go straight to Loading. */
+      if(startUnlockDone) showLoading();
       maybeShowStartUnlock();
       var gen=++generation;
       /* v6.16: let the Loading dialog actually paint first
@@ -1881,19 +1936,24 @@ try{
       var kicked=false;
       function kick(){
         if(kicked) return; kicked=true;
-        if(gen!==generation||!loading||entered) return;
+        if(gen!==generation||(!loading&&!startRequested)||entered) return;
         startUpdateFetch(true);
         watchdog(0);
-        if(firstVisit){
+        if(firstVisit||!startUnlockDone){
           /* v7.02: essentials alone first (they are the light
              part); the world bundle starts only after they
-             land, so nothing competes with entry */
+             land, so nothing competes with entry.
+             v7.53: while the login screen is up, essentials
+             load (the gate lives there) but the world waits
+             until login completes and Loading begins. */
           ensureEssential().then(function(){
-            if(loading||entered) startWorldLoad();
-          }).catch(function(){ if(loading) fail(); });
+            if((loading||entered)&&startUnlockDone) startWorldLoad();
+            ensureBootSync();
+          }).catch(function(){ if(loading||startRequested) fail(); });
         }else{
           startWorldLoad();
-          ensureEssential().catch(function(){ if(loading) fail(); });
+          ensureEssential().then(function(){ ensureBootSync(); })
+            .catch(function(){ if(loading) fail(); });
         }
         maybe();
       }
@@ -1904,9 +1964,10 @@ try{
          retry-exhausted paths may show ERROR. */
       function watchdog(n){
         setTimeout(function(){
-          if(gen!==generation||!loading||entered) return;
+          if(gen!==generation||(!loading&&!startRequested)||entered) return;
           if(!scripts) ensureEssential().catch(function(){ if(loading) fail(); });
-          if(!window.HVWorld&&!worldStarted&&(!firstVisit||scripts)) startWorldLoad();
+          if(!window.HVWorld&&!worldStarted&&startUnlockDone&&(!firstVisit||scripts)) startWorldLoad();
+          ensureBootSync();
           if(scripts&&world&&!update){ update=true; }
           maybeShowStartUnlock();
           maybe();
@@ -1926,12 +1987,21 @@ try{
       if(window.HVWorld&&HVWorld.setWarmup) HVWorld.setWarmup(false);
       if(window.HVWorld&&HVWorld.setActive) HVWorld.setActive(false);
       startUnlockShown=false; startUnlockDone=!startUnlockWanted;
+      startRequested=false;
       showHome();
     });
     /* v5.82 (Shoma 12:53): reload must make progress, not drop
        back to the title screen. Remember the intent and
        auto-start after the reload. */
     if(reload) reload.onclick=function(){
+      if(syncFailed&&loading&&!entered){
+        /* v7.53: sync failed behind Loading -- retry the sync
+           in place instead of reloading the whole app */
+        syncFailed=false; reload.hidden=true;
+        if(status) status.textContent='同期中…';
+        ensureBootSync();
+        return;
+      }
       try{ sessionStorage.setItem('damplow.autoStart',pendingView||'home'); }catch(e){}
       location.reload();
     };

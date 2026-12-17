@@ -772,6 +772,7 @@ async function actressLockSubmit(){
 const DAMPLOW_LOCK_VIEWS = { list:1, calendar:1, search:1, entry:1, todo:1, memo:1, memolist:1, memoedit:1, memofolders:1, charm:1, money:1 };
 let damplowLockPending = null;
 let damplowStartUnlockCallback = null;
+let damplowStartUnlockRequired = false; /* v7.53: first-launch login has no skip */
 /* v6.95 (Shoma 2026-12-16 10:42-10:43): personal sections are
    present only on an owner device whose relay secret has been
    verified (legacy owner configs count as verified). Pre-sync
@@ -793,7 +794,7 @@ function damplowApplyPersonalVisibility(){
   document.body.classList.toggle('damplow-guest', damplowGuestMode());
   if(!visible){
     actressUnlocked=false;
-    damplowLockClose();
+    if(damplowLockPending!=='__start-unlock') damplowLockClose(); /* v7.53: login gate stays up while unverified */
     const fab=document.getElementById('fab'); if(fab) fab.style.display='none';
     const tc=document.getElementById('topcount'); if(tc) tc.textContent='';
     if(DAMPLOW_LOCK_VIEWS[currentView]) showView('home');
@@ -833,9 +834,10 @@ function renderDamplowLockGate(){
   const btnStyle = 'padding:7px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;font-size:14px;cursor:pointer;-webkit-touch-callout:none;user-select:none';
   const topButtons = startMode
     ? '<button onclick="damplowStartUnlockFinish(\'cancel\')" style="' + btnStyle + '">戻る</button>'
-      + '<button onclick="damplowStartUnlockFinish(\'skip\')" style="' + btnStyle + '">そのまま始める</button>'
+      + (damplowStartUnlockRequired ? '' : '<button onclick="damplowStartUnlockFinish(\'skip\')" style="' + btnStyle + '">そのまま始める</button>')
     : '<button onclick="damplowLockClose()" style="' + btnStyle + '">戻る</button>';
   g.innerHTML = '<div style="max-width:320px;margin:0 auto;padding:0 16px;display:flex;justify-content:space-between;gap:12px">' + topButtons + '</div>'
+    + (startMode ? '<div style="max-width:320px;margin:18px auto 0;padding:0 16px;text-align:center;color:#fff;font-size:20px;font-weight:700;letter-spacing:.12em">ログイン</div>' : '')
     + actressLockHTML();
 }
 function damplowLockGate(v){
@@ -849,11 +851,13 @@ function damplowLockGate(v){
    skipping starts locked and every other screen keeps its
    existing gate exactly as before. Guest / pre-sync devices
    never see it (personal sections are absent there). */
-function damplowStartUnlockGate(cb){
-  if(actressUnlocked || !damplowPersonalVisible()){
+function damplowStartUnlockGate(cb, required){
+  const relay = damplowRelayCfg();
+  if(actressUnlocked || !relay || relay.guest){
     if(cb) cb('unlocked');
     return;
   }
+  damplowStartUnlockRequired = !!required;
   damplowStartUnlockCallback = cb || null;
   damplowLockPending = '__start-unlock';
   document.body.classList.add('damplow-start-lock');
@@ -861,6 +865,7 @@ function damplowStartUnlockGate(cb){
   actressLockReset('open');
 }
 function damplowStartUnlockFinish(action){
+  if(action==='skip' && damplowStartUnlockRequired) return; /* first-launch login cannot be skipped */
   const cb = damplowStartUnlockCallback; damplowStartUnlockCallback = null;
   damplowLockClose();
   if(cb) cb(action);
@@ -889,7 +894,7 @@ function showView(v){
     v='home';
   }
   if(DAMPLOW_LOCK_VIEWS[v] && !actressUnlocked){ damplowLockGate(v); return; }
-  if(!DAMPLOW_LOCK_VIEWS[v] && damplowLockPending) damplowLockClose(); /* v6.97: pill tab tapped under password screen */
+  if(!DAMPLOW_LOCK_VIEWS[v] && damplowLockPending && damplowLockPending!=='__start-unlock') damplowLockClose(); /* v6.97 pill tab; v7.53 start login gate is not closed by init */
   if((currentView==='list' || currentView==='memolist') && v!==currentView){ scrollSave[currentView] = window.scrollY || 0; scrollWanted[currentView] = true; }
   if(currentView==='entry' && v!=='entry' && editing){ saveEdit(); }
   if(v!=='settings' && typeof settingsPanel!=='undefined') settingsPanel=null;

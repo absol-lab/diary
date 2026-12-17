@@ -11,6 +11,7 @@ let todoDirty=false, todoEditSeq=0, lastRefreshTry=0;
 const bootAt=Date.now();
 let syncTimer=null;
 let syncRunning=false;
+let syncPromise=null; /* v7.53: boot loading awaits the real sync */
 
 const DEFAULT_CLIENT_ID='386087008053-de53ufnkvcnbjslkuhmq2l2pm9fj4c2t.apps.googleusercontent.com';
 function getClientId(){ return (storeGet(LS_CID)||'').trim() || DEFAULT_CLIENT_ID; }
@@ -463,11 +464,34 @@ async function createDiary(data){
   return res.json();
 }
 
+/* v7.53 (Shoma 2026-12-17 11:29): Loading must not reach
+   100% until sync and data load are complete. The relay
+   secret is already installed (owner link), so no input is
+   needed here: verify an unverified owner config, then run
+   the real sync and report whether it actually synced.
+   Guest / unconfigured devices have no personal sync. */
+async function damplowBootSync(){
+  const c = relayCfg();
+  if(!c || c.guest) return true;
+  if(c.verified===false){
+    try{ await relayCall('ping'); }
+    catch(e){ return false; }
+    const now = relayCfg();
+    if(!now || now.guest || now.url!==c.url || now.secret!==c.secret) return false;
+    storeSet(LS_RELAY, JSON.stringify({ url:c.url, secret:c.secret, verified:true }));
+    damplowApplyPersonalVisibility();
+    if(typeof TodoDB!=='undefined' && !TodoDB && typeof loadTodo==='function') loadTodo();
+  }
+  const ok = await syncNow('boot');
+  return !!ok && syncStatus==='synced';
+}
+
 async function syncNow(reason){
   if(reason==='manual') audioCtx();
-  if(syncRunning) return;
-  if(!canSync()){ setSyncStatus('disconnected', ''); return; }
+  if(syncRunning && syncPromise) return syncPromise;
+  if(!canSync()){ setSyncStatus('disconnected', ''); return false; }
   syncRunning=true; setSyncStatus('syncing');
+  syncPromise=(async()=>{
   try{
     await migrateInlinePhotos();
     await uploadPendingPhotos();
@@ -495,10 +519,14 @@ async function syncNow(reason){
     if(currentView==='settings') renderSyncStatus();
     if(currentView==='home') renderHome();
     updateNavBellBadge();
+    return true;
   }catch(e){
     setSyncStatus('error', (e && e.message) ? e.message : String(e));
+    return false;
   }finally{
     syncRunning=false;
   }
+  })();
+  return syncPromise;
 }
 

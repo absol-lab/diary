@@ -29,7 +29,10 @@
   showView('home');
   if(canSync()){
     /* v2.21: a configured relay needs no token — sync on open. */
-    setTimeout(()=>syncNow('startup'), 2500);
+    /* v7.53: while boot Loading is up, boot owns the sync
+       (Loading waits for it); only schedule here after entry */
+    if(!window.__damplowBoot || __damplowBoot.isDone())
+      setTimeout(()=>syncNow('startup'), 2500);
     /* 写真表示用にトークンを静かに戻す（同期はしない） */
     setTimeout(trySilentRefresh, 3500);
   } else if(authResult==='token'){
