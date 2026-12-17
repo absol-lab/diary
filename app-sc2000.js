@@ -144,6 +144,7 @@
   }
   /* vp-list-pure:end */
   var vpListEl = null, vpUserPick = false;
+  var vpToolbarPressAt = 0;
   var vpListSel = 0;
   /* v7.215: an explicit pick made while an event clip
      (ship chase / beam) is playing wins over that
@@ -621,7 +622,6 @@
       '<div class="hv-vp-titlebar">' +
         '<span class="hv-vp-x" aria-hidden="true">×</span>' +
         '<span class="hv-vp-title">Video Player</span>' +
-        '<button type="button" class="hv-vp-tbtn hv-vp-listbtn" data-vp="list" aria-label="映像リスト" title="映像リスト">リスト</button>' +
         '<button type="button" class="hv-vp-tbtn" data-vp="min" aria-label="最小化">_</button>' +
         '<button type="button" class="hv-vp-tbtn" data-vp="max" aria-label="最大化">□</button>' +
         '<button type="button" class="hv-vp-tbtn" data-vp="close" aria-label="閉じる">×</button>' +
@@ -631,7 +631,7 @@
           '<video class="hv-vp-video" playsinline preload="auto"></video>' +
           '<div class="hv-vp-live" style="display:none" ' +
             'title="ライブ映像"></div>' +
-          '<div class="hv-vp-press" title="押すと映像リスト、ダブルクリックで再生"></div>' +
+          '<div class="hv-vp-press" title="左のVideo Playerボタン：1回で映像リスト、ダブルクリックで再生"></div>' +
           '<div class="hv-vp-side">' +
             '<button type="button" class="hv-vp-sbtn" data-vp="open" aria-label="開く" title="開く">' +
               '<img class="hv-vp-pixicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAkUlEQVR4nGNgGOqAEYn9nwg1ZFvw////BuwKGBsosoSJkAKoxf9JwKgOhJnz4oQDuY5EARIWB5DNZWBBlhQ330+R4S9POmKIsTAgeQubAjLBfwaoL1gYGBgYXpxwYBA3d6CKyS9OwIOJgYGBiEimFIxaMGoB5QCekw9OXEAVAzUsFFD48LKIKqZjmjsKRgEVAACE/yY6ywZ92gAAAABJRU5ErkJggg==" alt=""></button>' +
@@ -785,10 +785,10 @@
        state, not by a clock: a press handled on
        pointerup arms vpClickTwin, the next click is
        swallowed whenever it arrives, and the next
-       pointerdown disarms it. A visible リスト button
-       in the title bar also toggles the list directly,
-       so selection no longer depends on tapping the
-       picture alone. */
+       pointerdown disarms it. Shoma 06:16: no visible
+       list button in the title bar; the press he meant
+       is the Video Player button in the left toolbar
+       (one press lists, double click plays). */
     var vpDownPos = null, vpClickTwin = false,
         vpClickTwinTimer = null;
     function vpPlayCurrent() {
@@ -815,7 +815,6 @@
       if (pick) return "pick:" + pick.getAttribute("data-vp-pick");
       if (target.classList &&
           target.classList.contains("hv-vp-x")) return "x";
-      if (target.closest('[data-vp="list"]')) return "listbtn";
       if (target.closest("[data-vp]")) return "";
       if (target.closest(".hv-vp-seek")) return "";
       if (!vpCity && target.closest(".hv-vp-titlebar")) return "";
@@ -824,11 +823,6 @@
     function vpHandlePress(target) {
       var sig = vpPressSig(target);
       if (!sig) return false;
-      if (sig === "listbtn") {
-        vpLastPressAt = 0;
-        vpToggleList();
-        return true;
-      }
       if (sig.indexOf("pick:") === 0) {
         var idx = +sig.slice(5);
         if (vpRowTimer && vpRowIdx === idx) {
@@ -1358,12 +1352,28 @@
     clipReady: function (name) {
       return !!(vpCache[name] && vpCache[name].url);
     },
+    /* v7.238 (Shoma 06:16): the tap he meant is this
+       left-toolbar Video Player button, not the player
+       window and not a list button in its title bar.
+       One press opens the player (a bit larger now)
+       with the list up; a second press inside 500ms
+       hides the list and plays. Closing stays on the
+       window x. */
     toggle: function () {
       buildVideoPlayer();
       if (vpCity) { vpAnchorCity(); return; }
       vpMode = "manual";
+      var now = Date.now();
+      if (now - vpToolbarPressAt < 500) {
+        vpToolbarPressAt = 0;
+        if (vp.style.display === "none") openVideoPlayer();
+        vpToggleList(false);
+        vpPlayWithSound();
+        return;
+      }
+      vpToolbarPressAt = now;
       if (vp.style.display === "none") openVideoPlayer();
-      else closeVideoPlayer();
+      vpToggleList(true);
     },
     isOpen: function () { return !!vp && vp.style.display !== "none"; }
   };
