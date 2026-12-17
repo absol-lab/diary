@@ -14735,7 +14735,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      is headroom. Motion smoothness wins over sharpness
      only while it has to -- the saved slider value is
      never overwritten by the adaptation. */
-  var adaptW = 280, adaptEma = 1 / 60, adaptFrames = 0;
+  var adaptW = 360, adaptEma = 1 / 30, adaptFrames = 0;
   var adaptSlowFrames = 0;
   function applyRes() {
     if (!resInput) return;
@@ -15121,8 +15121,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      never recovered in time. Start at the safe level
      instead and earn quality back only after sustained
      headroom; shedding is never blocked by cooldown. */
-  var qualityLevel = 3;
-  var qualityCooldownUntil = performance.now() + 20000;
+  var qualityLevel = 1; /* v7.56: 3D town deleted; reflections+bloom present from start (slowed refresh), governor sheds at once if heavy */
+  var qualityCooldownUntil = performance.now() + 8000;
   function applyQualityLevel() {
     var L = qualityLevel;
     pendants.forEach(function (pd) {
@@ -15141,13 +15141,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       t.refreshRate = L >= 2 ? 0 : L === 1 ? base * 4 : base;
       if (t.resetRefreshCounter) t.resetRefreshCounter();
     });
-    if (pipeline) pipeline.bloomEnabled = bloomOn && L < 2;
+    if (pipeline) pipeline.bloomEnabled = bloomOn && L < 3;
   }
   function stepQuality(dir, now) {
     var next = Math.max(0, Math.min(3, qualityLevel + dir));
     if (next === qualityLevel) return;
     qualityLevel = next;
-    qualityCooldownUntil = now + (dir > 0 ? 4000 : 15000);
+    qualityCooldownUntil = now + (dir > 0 ? 4000 : 8000);
     applyQualityLevel();
   }
   applyQualityLevel(); /* v7.54: safe level from the first frame */
@@ -15236,21 +15236,28 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         stepQuality(1, now); /* v7.54: shedding never waits for cooldown */
         var slowCap = +resInput.value;
         var slowCur = adaptW == null ? slowCap : Math.min(slowCap, adaptW);
-        if (slowCur > 170) {
-          adaptW = Math.max(170, slowCur - 50); applyRes();
+        if (slowCur > 220) {
+          adaptW = Math.max(220, slowCur - 50); applyRes();
         }
       }
       if (++adaptFrames >= 50 && resInput) {
         adaptFrames = 0;
-        if (adaptEma > 0.045) stepQuality(1, now);
-        else if (adaptEma < 0.0345 && qualityLevel > 0 &&
+        /* The render loop is capped at 30fps, so a healthy
+           frame interval is ~33ms. The old 60fps thresholds
+           (down above 19.5ms, up below 15.2ms) could never
+           recover under the cap: resolution ratcheted to
+           the 170px floor and stayed there (Shoma 2026-12-17
+           11:40, picture quality very bad). Judge against
+           the 30fps budget instead. */
+        if (adaptEma > 0.050) stepQuality(1, now);
+        else if (adaptEma < 0.037 && qualityLevel > 0 &&
                  now >= qualityCooldownUntil)
           stepQuality(-1, now);
         var cap = +resInput.value;
         var cur = adaptW == null ? cap : Math.min(cap, adaptW);
-        if (adaptEma > 0.0195 && cur > 170) {
-          adaptW = Math.max(170, cur - 25); applyRes();
-        } else if (adaptEma < 0.0152 && cur < cap) {
+        if (adaptEma > 0.050 && cur > 220) {
+          adaptW = Math.max(220, cur - 25); applyRes();
+        } else if (adaptEma < 0.037 && cur < cap) {
           adaptW = Math.min(cap, cur + 25);
           if (adaptW >= cap) adaptW = null;
           applyRes();
