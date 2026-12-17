@@ -204,7 +204,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var engine = new Engine(canvas, false, { antialias: false, stencil: false }); // v5.75: low-res world, MSAA was pure cost
   var hvInitialResW = 280;
   try { hvInitialResW = +localStorage.getItem("hvRes") || 280; } catch (e) {}
-  hvInitialResW = Math.min(800, Math.max(120, hvInitialResW));
+  hvInitialResW = Math.min(280, Math.max(120, hvInitialResW)); /* v7.62: never build targets above the safe width */
   var hvInitialWrapW = wrap.getBoundingClientRect().width || 360;
   engine.setHardwareScalingLevel(Math.max(0.4, hvInitialWrapW / hvInitialResW));
   var hvUboLimit = engine.getCaps().maxUniformBuffersPerShaderStage;
@@ -14735,12 +14735,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      is headroom. Motion smoothness wins over sharpness
      only while it has to -- the saved slider value is
      never overwritten by the adaptation. */
-  var adaptW = 360, adaptEma = 1 / 30, adaptFrames = 0;
+  var adaptW = 240, adaptEma = 1 / 30, adaptFrames = 0;
+  var manualRes = false; /* v7.62: only the user's own slider move may exceed the safe cap */
   var adaptSlowFrames = 0;
   function applyRes() {
     if (!resInput) return;
     var v = +resInput.value;
-    var eff = adaptW == null ? v : Math.min(v, adaptW);
+    var eff = manualRes ? v : Math.min(v, adaptW == null ? 280 : adaptW, 280);
     if (resVal) resVal.textContent = eff + "px";
     var w = wrap.getBoundingClientRect().width || 360;
     engine.setHardwareScalingLevel(Math.max(0.4, w / eff));
@@ -14752,7 +14753,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     try { saved = +localStorage.getItem("hvRes") || 280; } catch (e) {}
     resInput.value = Math.min(800, Math.max(120, saved));
     resInput.addEventListener("input", function () {
-      adaptW = null; applyRes();
+      manualRes = true; adaptW = null; applyRes();
     });
   }
 
@@ -15121,7 +15122,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      never recovered in time. Start at the safe level
      instead and earn quality back only after sustained
      headroom; shedding is never blocked by cooldown. */
-  var qualityLevel = 1; /* v7.56: 3D town deleted; reflections+bloom present from start (slowed refresh), governor sheds at once if heavy */
+  var qualityLevel = 3; /* v7.62 root revert (Shoma 2026-12-17 11:53, still frozen): start at the safe level and stay there. v7.56 raised the start to level 1 for picture quality and auto-recovery climbed back up, re-entering the freeze. No automatic step-up at all now; shedding only. */
   var qualityCooldownUntil = performance.now() + 8000;
   function applyQualityLevel() {
     var L = qualityLevel;
@@ -15135,7 +15136,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (L >= 3 && bonfireGen.getShadowMap().resetRefreshCounter)
         bonfireGen.getShadowMap().resetRefreshCounter();
     }
-    shadows.getShadowMap().refreshRate = L >= 2 ? 3 : L === 1 ? 2 : 1;
+    shadows.getShadowMap().refreshRate = L >= 3 ? 6 : L === 2 ? 3 : L === 1 ? 2 : 1;
     reflectionTextures.forEach(function (t) {
       var base = t.name === "wallMirror" ? 1 : 2;
       t.refreshRate = L >= 2 ? 0 : L === 1 ? base * 4 : base;
@@ -15236,8 +15237,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         stepQuality(1, now); /* v7.54: shedding never waits for cooldown */
         var slowCap = +resInput.value;
         var slowCur = adaptW == null ? slowCap : Math.min(slowCap, adaptW);
-        if (slowCur > 220) {
-          adaptW = Math.max(220, slowCur - 50); applyRes();
+        if (slowCur > 180) {
+          adaptW = Math.max(180, slowCur - 50); applyRes();
         }
       }
       if (++adaptFrames >= 50 && resInput) {
@@ -15249,18 +15250,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
            the 170px floor and stayed there (Shoma 2026-12-17
            11:40, picture quality very bad). Judge against
            the 30fps budget instead. */
+        /* v7.62: no automatic recovery. Climbing back up
+           after a quiet spell re-entered the freeze on
+           device (quality restore, v7.56). Shed only. */
         if (adaptEma > 0.050) stepQuality(1, now);
-        else if (adaptEma < 0.037 && qualityLevel > 0 &&
-                 now >= qualityCooldownUntil)
-          stepQuality(-1, now);
         var cap = +resInput.value;
         var cur = adaptW == null ? cap : Math.min(cap, adaptW);
-        if (adaptEma > 0.050 && cur > 220) {
-          adaptW = Math.max(220, cur - 25); applyRes();
-        } else if (adaptEma < 0.037 && cur < cap) {
-          adaptW = Math.min(cap, cur + 25);
-          if (adaptW >= cap) adaptW = null;
-          applyRes();
+        if (adaptEma > 0.050 && cur > 180) {
+          adaptW = Math.max(180, cur - 25); applyRes();
         }
       }
     }
