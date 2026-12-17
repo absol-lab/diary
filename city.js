@@ -2464,7 +2464,7 @@ function gzDisasterAt(x,y,radius,cause){
    dy:Math.abs(edx)>Math.abs(edy)?0:Math.sign(edy),
    lat:(rnd()-0.5)*0.5,
    coat:PED_COATS[Math.floor(rnd()*PED_COATS.length)],
-   speed:0.55+rnd()*0.4,phase:rnd()*6.28,umb:false,
+   speed:pedEvacSpeed(rnd()),phase:rnd()*6.28,umb:false,
    seed:rnd()*100,flee:true,evac:14,panic:1,panicAge:0,
    notice:0,air:0,z:0,vx:0,vy:0,vz:0,rot:0,vr:0,dead:0,
    crushed:0,downT:0,burn:0,fleeX:x,fleeY:y});
@@ -5707,6 +5707,28 @@ var peds=[],pedWalkCache=null,pedWalkTiles=null,pedRain=0;
 var PED_COATS=["#2e3a52","#5a2e35","#33523e","#6b5a2e","#444",
  "#7a4a6b","#274b63","#8c8c8c","#20242c","#94502e",
  "#3e5a7a","#6e2434"];
+/* v7.193 (Shoma 2026-12-18 00:28): "the people in the
+   city walk too fast." They did: the stroll speed was
+   0.34-0.68 tiles/s against cars at 1.45-2.40, so a
+   citizen out for a walk moved at about a quarter of
+   car speed -- a jog -- and panic (x3.15) took them to
+   1.07-2.14 tiles/s, as fast as the cars. Legs swung
+   at up to 9.8 rad/s while strolling. Now the base
+   walk is 0.16-0.30 tiles/s (about half), so alert
+   hurry, threat flight and panic run all scale down
+   with it and even a full run stays under car speed.
+   Evacuees pouring out of a damaged block start a
+   little faster. Leg phase derives from the actual
+   speed, so stride and travel agree at every pace. */
+var PED_WALK_MIN=0.16,PED_WALK_MAX=0.30;
+var PED_EVAC_MIN=0.24,PED_EVAC_MAX=0.40;
+function pedWalkSpeed(r){
+ return PED_WALK_MIN+(PED_WALK_MAX-PED_WALK_MIN)*r;
+}
+function pedEvacSpeed(r){
+ return PED_EVAC_MIN+(PED_EVAC_MAX-PED_EVAC_MIN)*r;
+}
+function pedPhaseRate(sp){return 2.4+sp*7.2;}
 function pedWalkList(){
  if(pedWalkTiles===tiles)return pedWalkCache;
  pedWalkTiles=tiles;pedWalkCache=[];
@@ -5833,7 +5855,7 @@ function pedSpawn(ctr,rad,ring){
    ty:Math.floor(y)+dir[1]+0.5+dir[0]*lat,
    dx:dir[0],dy:dir[1],lat:lat,
    coat:PED_COATS[Math.floor(rnd()*PED_COATS.length)],
-   speed:0.34+rnd()*0.34,phase:rnd()*6.28,
+   speed:pedWalkSpeed(rnd()),phase:rnd()*6.28,
    umb:rnd()<0.72,seed:rnd()*100,
    panic:0,panicAge:0,notice:0,air:0,z:0,vx:0,vy:0,vz:0,
    rot:0,vr:0,dead:0,crushed:0,downT:0,burn:0};
@@ -6002,8 +6024,7 @@ function updatePeds(dt,w,h){
   var step=Math.min(d,sp*dt);
   p.x+=dx/d*step;p.y+=dy/d*step;
   p.dx=dx;p.dy=dy;
-  p.phase+=dt*(p.panic?19:(threat?17:
-   p.alertLevel?13:9))*p.speed*1.6;
+  p.phase+=dt*pedPhaseRate(sp);
   p.flee=!!p.panic||!!threat||!!p.alertLevel;
  }
  if(peds.length>target+40)peds.length=target+40;
