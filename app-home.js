@@ -724,16 +724,38 @@ function renderHome(){
     '.pmind-foot{display:flex;justify-content:center;padding-top:4px}' +
     '.pmind-foot button{background:none;border:0;color:#98989f;' +
     'font-size:13px;padding:6px 12px;user-select:none}' +
+    /* Manga bubbles (Shoma 2026-12-18 06:06): inner voice is a
+       thought cloud with small trailing circles; spoken words
+       are a plain oval speech bubble with a triangular tail.
+       Both hand-drawn manga style, black outline on warm white. */
     '.pmind-bubble{position:absolute;z-index:35;max-width:72%;' +
-    'background:#fffdf4;color:#1a1a1a;border:2px solid #222;border-radius:10px;' +
-    'padding:7px 10px 8px;pointer-events:none;transform:translate(-50%,-100%);' +
+    'color:#1a1a1a;pointer-events:none;transform:translate(-50%,-100%);' +
     'transform-origin:50% 100%;' +
-    'box-shadow:3px 3px 0 rgba(0,0,0,.35)}' +
-    '.pmind-bubble .pmind-name{font-size:10px;color:#666;margin-bottom:2px}' +
-    '.pmind-bubble .pmind-voice{font-size:14px;line-height:1.45}' +
-    '.pmind-bubble:after{content:"";position:absolute;left:50%;bottom:-9px;' +
-    'margin-left:-6px;border:6px solid transparent;border-top-color:#222;' +
-    'border-bottom:0}';
+    'filter:drop-shadow(3px 3px 0 rgba(0,0,0,.35))}' +
+    '.pmind-bubble .pmind-name{font-size:10px;color:#666;margin-bottom:2px;' +
+    'text-align:center}' +
+    '.pmind-bubble .pmind-voice{font-size:14px;line-height:1.45;' +
+    'text-align:center}' +
+    /* thought cloud: scalloped SVG outline behind the words */
+    '.pmind-thought{padding:20px 27px 22px}' +
+    '.pmind-cloud{position:absolute;inset:0;width:100%;height:100%;' +
+    'z-index:-1;overflow:visible}' +
+    '.pmind-thought .pmind-dot{position:absolute;background:#fffdf4;' +
+    'border:2px solid #222;border-radius:50%}' +
+    '.pmind-thought .pmind-dot1{width:14px;height:14px;left:50%;' +
+    'margin-left:-9px;bottom:-15px}' +
+    '.pmind-thought .pmind-dot2{width:8px;height:8px;left:50%;' +
+    'margin-left:-2px;bottom:-27px}' +
+    /* speech: plain manga oval + outlined triangular tail */
+    '.pmind-speech{background:#fffdf4;border:2.5px solid #222;' +
+    'border-radius:50% 50% 48% 52%/58% 56% 44% 42%;' +
+    'padding:15px 24px 16px}' +
+    '.pmind-speech:before{content:"";position:absolute;left:50%;' +
+    'bottom:-14px;margin-left:-8px;border-left:8px solid transparent;' +
+    'border-right:8px solid transparent;border-top:14px solid #222}' +
+    '.pmind-speech:after{content:"";position:absolute;left:50%;' +
+    'bottom:-8px;margin-left:-5.5px;border-left:5.5px solid transparent;' +
+    'border-right:5.5px solid transparent;border-top:10px solid #fffdf4}';
   document.head.appendChild(pmStyle);
 
   /* ---------- colour grading (pure pixel work) ---------- */
@@ -1263,6 +1285,52 @@ function renderHome(){
     }
     return cand[0].lines[0];
   }
+  /* Spoken words (not inner voice): short lines a resident
+     actually says while talking with someone, from the hour,
+     the room and their state. Shown in the plain manga speech
+     bubble; the thought cloud stays for inner voice only. */
+  function pmSpeechLine(person, state, nowMs) {
+    var cand = [];
+    function add(w, lines) { if (w > 0) cand.push({ w: w, lines: lines }); }
+    var life = state && state.life && state.life.people
+      ? state.life.people[person.key] : null;
+    var hour = new Date(nowMs || Date.now()).getHours();
+    if (hour >= 5 && hour < 10) {
+      add(4, ['おはよう、よく眠れた？', '朝ごはん、食べた？']);
+    } else if (hour >= 10 && hour < 15) {
+      add(3, ['お昼、どうする？', '今日はいい天気だね']);
+    } else if (hour >= 15 && hour < 19) {
+      add(3, ['夕ごはん、何にしようか', 'お茶でも飲む？']);
+    } else if (hour >= 19 && hour < 23) {
+      add(3, ['今日も一日お疲れさま', 'ゆっくりしていってね']);
+    } else {
+      add(3, ['そろそろ寝ようか', '夜更かししすぎだよ']);
+    }
+    if (person.room === 'kitchen') add(4, ['何か作ろうか', '冷蔵庫、見てみるね']);
+    if (person.room === 'living') add(3, ['コーヒー淹れるね', '座って座って']);
+    if (person.room === 'camp') add(4, ['火、あったかいね', '星が見えるね']);
+    if (person.room === 'atelier') add(3, ['絵、見ていい？', 'いい色だね']);
+    if (life && life.hunger > 65) add(4, ['お腹すいたね、何か食べよう']);
+    if (life && life.sleepy > 65) add(3, ['眠そうだね、無理しないで']);
+    if (life && life.mind && life.mind.joy > 55) {
+      add(3, ['今日はなんか楽しいね']);
+    }
+    add(4, ['ねえ、聞いてる？', 'うんうん、それで？',
+      'そういえばさ、', 'この家、落ち着くよね']);
+    var total = 0, i;
+    for (i = 0; i < cand.length; i++) total += cand[i].w;
+    var bucket = Math.floor((nowMs || Date.now()) / 15000);
+    var pick = pmHash(person.key + ':say:' + bucket) % total;
+    for (i = 0; i < cand.length; i++) {
+      if (pick < cand[i].w) {
+        var lines = cand[i].lines;
+        return lines[pmHash(person.key + ':sayline:' + bucket) %
+          lines.length];
+      }
+      pick -= cand[i].w;
+    }
+    return cand[0].lines[0];
+  }
   function pmPeople(state) {
     var out = [];
     function push(key, p, extra) {
@@ -1325,18 +1393,41 @@ function renderHome(){
   function pmCloseBubble() {
     if (!pmBubble) return;
     clearInterval(pmBubble.timer);
-    clearInterval(pmBubble.voiceTimer);
+    if (pmBubble.voiceTimer) clearInterval(pmBubble.voiceTimer);
     pmBubble.root.remove();
     pmBubble = null;
   }
-  function pmShowBubble(person, state, sx, sy) {
+  /* kind 'thought' = inner voice, manga thought cloud;
+     kind 'speech' = spoken words, plain manga oval + tail. */
+  var PM_CLOUD_SVG =
+    '<svg class="pmind-cloud" viewBox="0 0 220 130" ' +
+    'preserveAspectRatio="none" aria-hidden="true">' +
+    '<path d="M38,26 Q52,8 70,16 Q84,4 100,13 Q116,3 132,12 ' +
+    'Q150,4 164,15 Q182,8 192,24 Q208,30 204,46 Q218,56 208,70 ' +
+    'Q220,84 206,94 Q204,112 186,110 Q176,124 158,116 ' +
+    'Q144,128 126,118 Q110,129 94,119 Q78,128 64,117 ' +
+    'Q46,124 38,109 Q20,106 24,90 Q8,80 18,66 Q6,52 20,42 ' +
+    'Q16,28 38,26 Z" fill="#fffdf4" stroke="#222" ' +
+    'stroke-width="2.5" stroke-linejoin="round" ' +
+    'vector-effect="non-scaling-stroke"/></svg>';
+  function pmShowBubble(person, state, sx, sy, kind, durMs) {
     pmCloseBubble();
-    var root = pmEl('div', 'pmind-bubble');
-    var name = pmEl('div', 'pmind-name',
-      (PM_NAMES[person.key] || '住人') + 'の心の声');
-    var voice = pmEl('div', 'pmind-voice',
-      pmInnerVoice(person, state, Date.now()));
-    root.appendChild(name); root.appendChild(voice);
+    var speech = kind === 'speech';
+    var root = pmEl('div',
+      'pmind-bubble ' + (speech ? 'pmind-speech' : 'pmind-thought'));
+    if (!speech) {
+      root.innerHTML = PM_CLOUD_SVG;
+      var dot1 = pmEl('span', 'pmind-dot pmind-dot1');
+      var dot2 = pmEl('span', 'pmind-dot pmind-dot2');
+      root.appendChild(dot1); root.appendChild(dot2);
+      var name = pmEl('div', 'pmind-name',
+        (PM_NAMES[person.key] || '住人') + 'の心の声');
+      root.appendChild(name);
+    }
+    var voice = pmEl('div', 'pmind-voice', speech
+      ? pmSpeechLine(person, state, Date.now())
+      : pmInnerVoice(person, state, Date.now()));
+    root.appendChild(voice);
     wrap.appendChild(root);
     /* Anchor = tail tip at (x, y), just above the head. Clamp by
        the *scaled* size so the bubble can sit right next to the
@@ -1369,10 +1460,12 @@ function renderHome(){
       root.style.display = '';
       var heightPx = Math.hypot(feet.x - head.x, feet.y - head.y);
       var scale = pmBubbleScale(heightPx);
-      place(head.x, head.y - 6 * scale, scale);
+      /* leave room under the bubble for the thought dots /
+         speech tail so they trail down to the speaker's head */
+      place(head.x, head.y - (speech ? 16 : 36) * scale, scale);
     }
     follow(state, person);
-    var until = Date.now() + 14000;
+    var until = Date.now() + (durMs || 14000);
     /* Position follows the speaker/camera continuously (was:
        one jump every 4s, so it lagged far behind a moving
        person); the words still refresh on the slower beat. */
@@ -1389,7 +1482,7 @@ function renderHome(){
         follow(st, me);
       } catch (e) { pmCloseBubble(); }
     }, 50);
-    var voiceTimer = setInterval(function () {
+    var voiceTimer = speech ? null : setInterval(function () {
       if (Date.now() > until || !window.HVWorld) return;
       try {
         var st = window.HVWorld.getState();
@@ -1404,6 +1497,42 @@ function renderHome(){
     pmBubble = { root: root, key: person.key, timer: timer,
       voiceTimer: voiceTimer, until: until };
   }
+  /* Ambient speech: while residents are actually talking
+     (activity 'talk'), one of them occasionally speaks in the
+     plain manga speech bubble. Never over a thought bubble the
+     user opened by tapping, and with long cooldowns so the
+     house does not chatter constantly. */
+  var pmSpeechCool = {}, pmSpeechLastAt = 0;
+  var pmSpeechWatch = setInterval(function () {
+    try {
+      if (pmBubble || pmPhoto || !window.HVWorld ||
+          !window.HVWorld.getState) return;
+      if (typeof currentView !== 'undefined' &&
+          currentView !== 'home') return;
+      var now = Date.now();
+      if (now - pmSpeechLastAt < 9000) return;
+      var state = window.HVWorld.getState();
+      var life = state && state.life && state.life.people;
+      if (!life) return;
+      var people = pmPeople(state);
+      for (var i = 0; i < people.length; i++) {
+        var p = people[i];
+        var l = life[p.key];
+        if (!l || !l.activity || l.activity.kind !== 'talk') continue;
+        if (now - (pmSpeechCool[p.key] || 0) < 30000) continue;
+        var r = wrap.getBoundingClientRect();
+        var head = pmProject(state, p.x, (p.y || 0) + 1.8, p.z,
+          r.width, r.height);
+        if (!head) continue;
+        if (head.x < 0 || head.x > r.width ||
+            head.y < 0 || head.y > r.height) continue;
+        pmSpeechCool[p.key] = now;
+        pmSpeechLastAt = now;
+        pmShowBubble(p, state, head.x, head.y, 'speech', 5200);
+        return;
+      }
+    } catch (e) {}
+  }, 2000);
   var pmDown = null;
   wrap.addEventListener('pointerdown', function (e) {
     pmDown = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
@@ -1448,7 +1577,8 @@ function renderHome(){
 
   window.DamplowPhotoMind = {
     gradePixels: pmGradePixels, clampGrade: pmClampGrade,
-    innerVoice: pmInnerVoice, project: pmProject,
+    innerVoice: pmInnerVoice, speechLine: pmSpeechLine,
+    project: pmProject,
     bubbleScale: pmBubbleScale,
     openPhoto: pmOpenPhoto, closePhoto: pmClosePhoto,
     frameRect: pmFrameRect, frames: PM_FRAMES
