@@ -106,6 +106,34 @@
   var zone = (window.__hvWorldVisible === false) ? "away" : "home";
   var stopped = { home: false, away: false };
   function validId(id) { return TRACKS.some(function (t) { return t.id === id; }); }
+  /* v7.135 (Shoma 2026-12-17 20:13): shuffle playback, and
+     an order button -- press it, then press albums and the
+     songs line up in pressed order. Pure helpers first so
+     the regression test can run them for real. */
+  /* bgm-order-pure:start */
+  function bgmNextShuffleId(current, ids, rand) {
+    if (!ids || !ids.length) return null;
+    var pool = ids.filter(function (id) { return id !== current; });
+    if (!pool.length) return current;
+    var r = (typeof rand === "function" ? rand() : Math.random());
+    var i = Math.floor(r * pool.length);
+    if (i < 0) i = 0;
+    if (i >= pool.length) i = pool.length - 1;
+    return pool[i];
+  }
+  function bgmNextQueueId(queue, current) {
+    if (!queue || !queue.length) return null;
+    var i = queue.indexOf(current);
+    if (i < 0) return queue[0];
+    return queue[(i + 1) % queue.length];
+  }
+  function bgmToggleQueue(queue, id) {
+    var q = (queue || []).slice();
+    var i = q.indexOf(id);
+    if (i >= 0) q.splice(i, 1); else q.push(id);
+    return q;
+  }
+  /* bgm-order-pure:end */
   try {
     var saved = migrateId(localStorage.getItem(LS_TRACK));
     if (saved && validId(saved)) { homeId = saved; localStorage.setItem(LS_TRACK, saved); }
@@ -132,6 +160,33 @@
     }
   } catch (e) {}
   function currentId() { return zone === "home" ? homeId : awayId; }
+  /* v7.135: playback mode. "loop" is the old behaviour (the
+     chosen track repeats). "shuffle" picks a different track
+     at each track end. "order" plays bgmQueue in the order
+     the albums were pressed, wrapping back to the first.
+     Mode and queue are remembered on-device; a queue naming
+     tracks that no longer exist is pruned on load, and an
+     order mode with an empty queue falls back to loop. */
+  var LS_BGM_MODE = "damplow.bgmMode", LS_BGM_QUEUE = "damplow.bgmQueue";
+  var bgmMode = "loop", bgmQueue = [], orderEditing = false;
+  try {
+    var savedMode = localStorage.getItem(LS_BGM_MODE);
+    if (savedMode === "shuffle" || savedMode === "order" ||
+        savedMode === "loop") bgmMode = savedMode;
+    var savedQueue = JSON.parse(localStorage.getItem(LS_BGM_QUEUE) || "[]");
+    if (Array.isArray(savedQueue)) {
+      bgmQueue = savedQueue.filter(function (id, i) {
+        return validId(id) && savedQueue.indexOf(id) === i;
+      });
+    }
+    if (bgmMode === "order" && !bgmQueue.length) bgmMode = "loop";
+  } catch (e) {}
+  function saveBgmMode() {
+    try {
+      localStorage.setItem(LS_BGM_MODE, bgmMode);
+      localStorage.setItem(LS_BGM_QUEUE, JSON.stringify(bgmQueue));
+    } catch (e) {}
+  }
   var on = false, loadingId = null, listOpen = false;
   /* v5.41 (Shoma 2026-12-14 23:42: switching music froze the map
      and every settings control). Root causes, all leftovers:
@@ -248,6 +303,24 @@
     'autocomplete="off" style="width:100%;box-sizing:border-box;padding:6px 8px;font-family:inherit;font-size:16px;' +
     'background:#fff;color:#000;border:1px solid;border-color:#808080 #fff #fff #808080;' +
     'box-shadow:inset 1px 1px 0 #000;outline:none"></div>' +
+    '<div style="display:flex;gap:4px;padding:4px 4px 0">' +
+    '<button type="button" id="hvBgmShuffle" style="flex:1;padding:7px 4px;font-family:inherit;font-size:14px;cursor:pointer;' +
+    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;' +
+    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;' +
+    '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">シャッフル</button>' +
+    '<button type="button" id="hvBgmOrder" style="flex:1;padding:7px 4px;font-family:inherit;font-size:14px;cursor:pointer;' +
+    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;' +
+    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;' +
+    '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">順番を決める</button></div>' +
+    '<div id="hvBgmOrderBar" style="display:none;align-items:center;gap:4px;padding:4px 4px 0">' +
+    '<span id="hvBgmOrderNote" style="flex:1;min-width:0;font-size:12px;line-height:1.35;color:#222"></span>' +
+    '<button type="button" id="hvBgmOrderClear" style="padding:6px 8px;font-family:inherit;font-size:13px;cursor:pointer;' +
+    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;' +
+    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;' +
+    '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">全部消す</button>' +
+    '<button type="button" id="hvBgmOrderPlay" style="padding:6px 8px;font-family:inherit;font-size:13px;cursor:pointer;' +
+    'background:#000080;color:#fff;border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;' +
+    '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">この順で流す</button></div>' +
     '<div id="hvBgmList" style="padding:4px"></div>' +
     '<div id="hvBgmNote" style="padding:0 6px 5px;font-size:12px;color:#222;min-height:15px"></div>';
   document.body.appendChild(panel);
@@ -258,6 +331,49 @@
   searchEl.addEventListener("input", function () {
     searchQuery = searchEl.value.trim().toLowerCase();
     renderList();
+  });
+  var shuffleEl = panel.querySelector("#hvBgmShuffle");
+  var orderEl = panel.querySelector("#hvBgmOrder");
+  var orderBarEl = panel.querySelector("#hvBgmOrderBar");
+  var orderNoteEl = panel.querySelector("#hvBgmOrderNote");
+  shuffleEl.addEventListener("click", function () {
+    audioUnlocked = true;
+    orderEditing = false;
+    bgmMode = (bgmMode === "shuffle") ? "loop" : "shuffle";
+    saveBgmMode(); applyLoopMode();
+    noteEl.textContent = bgmMode === "shuffle"
+      ? "シャッフル再生：曲が終わるたびに次の曲へ変わるよ"
+      : "シャッフルをやめたよ（同じ曲が繰り返される）";
+    sync();
+    /* pressing shuffle while stopped starts shuffle playback
+       right away instead of only arming the next track end */
+    if (bgmMode === "shuffle" && (!on || stopped[zone])) {
+      var pick = bgmNextShuffleId(currentId(),
+        TRACKS.map(function (t) { return t.id; }), Math.random);
+      if (pick) selectTrack(pick, zone, true);
+    }
+  });
+  orderEl.addEventListener("click", function () {
+    audioUnlocked = true;
+    orderEditing = !orderEditing;
+    if (orderEditing) noteEl.textContent = "";
+    sync();
+  });
+  panel.querySelector("#hvBgmOrderClear").addEventListener("click", function () {
+    bgmQueue = []; saveBgmMode(); sync();
+  });
+  panel.querySelector("#hvBgmOrderPlay").addEventListener("click", function () {
+    audioUnlocked = true;
+    if (!bgmQueue.length) {
+      noteEl.textContent = "先にアルバムを押して曲を並べてね";
+      return;
+    }
+    bgmMode = "order"; orderEditing = false;
+    saveBgmMode(); applyLoopMode();
+    var first = bgmQueue[0];
+    var fp = players[first];
+    if (fp && fp.audio) { try { fp.audio.currentTime = 0; } catch (e) {} }
+    selectTrack(first);
   });
   /* v5.59: group by artist (first-appearance order), filtered by
      the search box (title / artist). */
@@ -276,7 +392,9 @@
   function sync() {
     var t = trackOf(currentId());
     var label = loadingId ? "音楽：読み込み中" :
-      "音楽：" + t.title + (on ? "" : "（止まってる）");
+      "音楽：" + t.title + (on ? "" : "（止まってる）") +
+      (bgmMode === "shuffle" ? "（シャッフル）" :
+       bgmMode === "order" ? "（決めた順番）" : "");
     btn.setAttribute("aria-label", label); btn.title = label;
     btn.classList.toggle("on", on);
     btn.setAttribute("aria-pressed", listOpen ? "true" : "false");
@@ -284,6 +402,20 @@
   }
   function renderList() {
     if (!listOpen) return;
+    var shuffleOn = bgmMode === "shuffle" && !orderEditing;
+    shuffleEl.style.background = shuffleOn ? "#000080" : "#c0c0c0";
+    shuffleEl.style.color = shuffleOn ? "#fff" : "#000";
+    shuffleEl.setAttribute("aria-pressed", shuffleOn ? "true" : "false");
+    var orderOn = orderEditing || bgmMode === "order";
+    orderEl.style.background = orderOn ? "#000080" : "#c0c0c0";
+    orderEl.style.color = orderOn ? "#fff" : "#000";
+    orderEl.setAttribute("aria-pressed", orderOn ? "true" : "false");
+    orderBarEl.style.display = orderEditing ? "flex" : "none";
+    if (orderEditing) {
+      orderNoteEl.textContent = "アルバムを押した順に並ぶよ" +
+        (bgmQueue.length ? "（" + bgmQueue.length + "曲）" : "") +
+        "。もう一度押すと外れる";
+    }
     var html = "";
     var groups = groupedTracks();
     if (!groups.length) {
@@ -294,10 +426,15 @@
         'color:#fff;background:linear-gradient(90deg,#000080,#1084d0)">' + g.author + '</div>';
       g.tracks.forEach(function (t) {
       var cur = t.id === currentId();
-      var mark = loadingId === t.id ? "…" : (cur && on ? "▶" : "♪");
+      var qIndex = bgmQueue.indexOf(t.id);
+      var queued = qIndex >= 0 && (orderEditing || bgmMode === "order");
+      var mark = loadingId === t.id ? "…" :
+        (orderEditing && qIndex >= 0 ? String(qIndex + 1) :
+         cur && on ? "▶" :
+         queued ? String(qIndex + 1) : "♪");
       html += '<button type="button" data-track="' + t.id + '" style="display:flex;align-items:center;gap:8px;width:100%;' +
         'text-align:left;padding:7px 8px;margin:0 0 3px;font-family:inherit;font-size:15px;line-height:1.35;cursor:pointer;' +
-        (cur
+        ((cur || (orderEditing && qIndex >= 0))
           ? 'background:#000080;color:#fff;border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;'
           : 'background:#c0c0c0;color:#000;' +
             'border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;') +
@@ -313,7 +450,7 @@
         '</button>';
       });
     });
-    html += '<button type="button" data-track="__stop" style="display:flex;align-items:center;gap:8px;width:100%;' +
+    if (!orderEditing) html += '<button type="button" data-track="__stop" style="display:flex;align-items:center;gap:8px;width:100%;' +
       'text-align:left;padding:7px 8px;font-family:inherit;font-size:15px;line-height:1.35;cursor:pointer;' +
       'background:#c0c0c0;color:#000;' +
       'border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;' +
@@ -324,6 +461,10 @@
       b.addEventListener("click", function () {
         var id = b.getAttribute("data-track");
         if (id === "__stop") { stopBgm(); setList(false); return; }
+        if (orderEditing) {
+          bgmQueue = bgmToggleQueue(bgmQueue, id);
+          saveBgmMode(); sync(); return;
+        }
         selectTrack(id);
       });
     });
@@ -332,7 +473,7 @@
     listOpen = !!open;
     if (listOpen && searchQuery) { searchQuery = ""; searchEl.value = ""; }
     panel.style.display = listOpen ? "block" : "none";
-    if (!listOpen) noteEl.textContent = "";
+    if (!listOpen) { noteEl.textContent = ""; orderEditing = false; }
     sync();
   }
   btn.addEventListener("click", function () { setList(!listOpen); });
@@ -729,6 +870,52 @@
       throw e;
     });
   }
+  /* v7.135: outside loop mode the element must not loop by
+     itself -- the ended event is what moves to the next
+     song (shuffle pick, or the next pressed album). */
+  function applyLoopMode() {
+    Object.keys(players).forEach(function (pid) {
+      var p = players[pid];
+      if (p.audio) p.audio.loop = (bgmMode === "loop");
+    });
+  }
+  function advanceBgm(endedId) {
+    if (bgmMode === "loop" || !on || !canPlay() ||
+        endedId !== currentId()) return;
+    var next = null;
+    if (bgmMode === "shuffle") {
+      next = bgmNextShuffleId(endedId,
+        TRACKS.map(function (t) { return t.id; }), Math.random);
+    } else if (bgmMode === "order") {
+      next = bgmNextQueueId(bgmQueue, endedId);
+    }
+    if (!next) {
+      /* queue emptied under a playing order: fall back to
+         repeating the current track instead of silence */
+      bgmMode = "loop"; saveBgmMode(); applyLoopMode();
+      var ep = players[endedId];
+      if (ep && ep.audio) { try { ep.audio.currentTime = 0; } catch (e) {} }
+      startTrack(endedId, 0).catch(function () { sync(); });
+      return;
+    }
+    if (next === endedId) {
+      var sp = players[endedId];
+      if (sp && sp.audio) { try { sp.audio.currentTime = 0; } catch (e) {} }
+      startTrack(next, 0).catch(function () { sync(); });
+      return;
+    }
+    /* keepList: a song ending while the panel is open must
+       not close the panel under the user's finger */
+    selectTrack(next, zone, true);
+  }
+  function attachPlayerEnded(p, id, a) {
+    if (a._damplowBgmEnded) return;
+    a._damplowBgmEnded = true;
+    a.addEventListener("ended", function () {
+      if (players[id] !== p) return;
+      advanceBgm(id);
+    });
+  }
   function attachPlayerError(p, id, a) {
     /* v5.76: a decode error mid-play used to leave the
        track "on" but broken forever. Rebuild the player
@@ -754,12 +941,13 @@
     var track = trackOf(id);
     function finishWithUrl(url, a) {
       a.src = url;
-      a.loop = true; a.volume = p.routed ? 1 : 0;
+      a.loop = (bgmMode === "loop"); a.volume = p.routed ? 1 : 0;
       a.preload = (track.bytes && track.bytes > 8000000)
         ? "metadata" : "auto";
       p.audio = a; p.promise = null; p.url = url;
       p.fallback = !!track._fallbackUsed; track._fallbackUsed = false;
       attachPlayerError(p, id, a);
+      attachPlayerEnded(p, id, a);
       return p;
     }
     function loadInto(a) {
@@ -793,7 +981,9 @@
       p.routed = !!bm.gain;
       p.level = bm.gain ? bm.gain.gain.value : bm.audio.volume;
       p.url = bm.url; p.promise = null; p.fallback = !!bm.fallback;
+      bm.audio.loop = (bgmMode === "loop");
       attachPlayerError(p, id, bm.audio);
+      attachPlayerEnded(p, id, bm.audio);
       return p;
     }
     function stealAndLoad() {
@@ -918,13 +1108,13 @@
                  function () { if (loadPromise === promise) loadPromise = null; });
     return promise;
   }
-  function selectTrack(id, forZone) {
+  function selectTrack(id, forZone, keepList) {
     audioUnlocked = true; /* a tap picked this track */
     id = migrateId(id);
     if (!validId(id)) return Promise.resolve(state());
     forZone = (forZone === "away" || forZone === "home") ? forZone : zone;
     var prevId = forZone === "home" ? homeId : awayId;
-    setList(false); /* never leave the panel over the screen while loading */
+    if (!keepList) setList(false); /* never leave the panel over the screen while loading */
     if (forZone === "home") homeId = id; else awayId = id;
     try { localStorage.setItem(forZone === "home" ? LS_TRACK : LS_TRACK_AWAY, id); } catch (e) {}
     stopped[forZone] = false;
@@ -936,7 +1126,7 @@
          restore etc.) may still be ramping it or another
          source. Cut straight to full level, others paused. */
       var now = {}; now[id] = vol(); fadeTo(now, 0);
-      setList(false); sync();
+      if (!keepList) setList(false); sync();
       return Promise.resolve(state());
     }
     on = true;
@@ -1036,7 +1226,9 @@
       level: p ? +p.level.toFixed(3) : null,
       ctxState: bgmCtx ? bgmCtx.state : null,
       routed: p ? p.routed : null, routeFailed: p ? !!p.routeFailed : null,
-      audioUnlocked: audioUnlocked, listOpen: listOpen, ducked: ducked() };
+      audioUnlocked: audioUnlocked, listOpen: listOpen, ducked: ducked(),
+      bgmMode: bgmMode, bgmQueue: bgmQueue.slice(),
+      orderEditing: orderEditing };
   }
   sync();
   window.HVBGM = { toggle: toggle, getState: state, btn: btn,
