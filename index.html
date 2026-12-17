@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.45">
+<meta name="app-version" content="7.46">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -452,7 +452,7 @@ try{
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=745"></script>
+  <script src="app-bgm-tracks.js?v=746"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -509,14 +509,14 @@ try{
       },2000); /* v7.05: music 2s after entry, not 10s of silence */
     }
     var STAGES=[
-      {css:'app.css?v=745',w:195},{css:'ui.css?v=745',w:192},
-      {js:'app-core.js?v=745',w:33},{js:'app-diary.js?v=745',w:51},
-      {js:'app-settings.js?v=745',w:72},{js:'app-sync.js?v=745',w:17},
-      {js:'app-memo.js?v=745',w:37},{js:'app-update.js?v=745',w:4},
-      {js:'app-todo.js?v=745',w:99},{js:'app-home.js?v=745',w:8},
-      {js:'app-money.js?v=745',w:19},{js:'app-init.js?v=745',w:2},
-      {js:'app-bgm.js?v=745',w:57},
-      {js:'app-sc2000.js?v=745',w:30}
+      {css:'app.css?v=746',w:195},{css:'ui.css?v=746',w:192},
+      {js:'app-core.js?v=746',w:33},{js:'app-diary.js?v=746',w:51},
+      {js:'app-settings.js?v=746',w:72},{js:'app-sync.js?v=746',w:17},
+      {js:'app-memo.js?v=746',w:37},{js:'app-update.js?v=746',w:4},
+      {js:'app-todo.js?v=746',w:99},{js:'app-home.js?v=746',w:8},
+      {js:'app-money.js?v=746',w:19},{js:'app-init.js?v=746',w:2},
+      {js:'app-bgm.js?v=746',w:57},
+      {js:'app-sc2000.js?v=746',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     /* v7.01 (Shoma 2026-12-16 11:02: settings from the
@@ -1086,7 +1086,7 @@ try{
            serve the broken cached bundle first on every
            device. Releases that do not touch the bundle
            keep the previous URL and its cache. */
-        sc.src='hv-world.js?v=745'+(retry?('&r='+retry+'_'+Date.now()):'');
+        sc.src='hv-world.js?v=746'+(retry?('&r='+retry+'_'+Date.now()):'');
         sc.async=true;
         sc.onload=function(){
           if(window.HVWorld) done(null);
@@ -1880,10 +1880,10 @@ try{
         if(one(ls.puppet,ls.puppetReady)&&
            one(ls.diegoAsbr,ls.diegoAsbrReady)) return true;
         /* A relay fetch/import in flight is worth waiting for,
-           but never forever: after 30s enter and let that one
+           but never forever: after 10s enter and let that one
            model arrive late rather than trap Loading. */
         if(relayWaitSince==null) relayWaitSince=Date.now();
-        return Date.now()-relayWaitSince>30000;
+        return Date.now()-relayWaitSince>10000;
       }
       function tick(){
         if(world) return;
@@ -1899,7 +1899,7 @@ try{
         var ls=(window.HVWorld.getLoadState)
           ? HVWorld.getLoadState() : null;
         if(ls&&ls.busy){
-          baseFrames=null; relayWaitSince=null;
+          baseFrames=null;
           if(window.HVWorld.setActive) HVWorld.setActive(false);
           var total=Math.max(1,ls.done+ls.queued+ls.active);
           set(88+Math.round(9*ls.done/total));
@@ -1924,7 +1924,7 @@ try{
           ? HVWorld.getFrameCount() : null;
         if(fc==null){ world=true; worldArrived(); set(98); maybe(); return; }
         if(baseFrames==null) baseFrames=fc;
-        if(fc>=baseFrames+12){
+        if(fc>=baseFrames+6){
           world=true; worldArrived(); set(98);
           if(status&&loading) status.textContent='Please wait...';
           maybe(); return;
