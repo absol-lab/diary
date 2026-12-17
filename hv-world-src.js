@@ -6156,9 +6156,32 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return od > 60 ? 0.22 : od > 40 ? 0.55 : 1;
     }
     var recent = p._destMemory || [];
+    var tr = p._traits || null;
+    var raining = typeof envState !== "undefined" && envState &&
+      envState.rain > 0.2;
     for (var tries = 0; tries < 60; tries++) {
       var total = 0, weights = DEST_ANCHORS.map(function (a) {
         var w = a.w * (a.room === cur ? 0.3 : 1) * odorFactor(a.room);
+        if (tr) {
+          // personality colours where a person drifts: the curious
+          // range far and outdoors, homebodies stay near the sofa,
+          // the tidy gravitate to kitchen/study, the sociable to
+          // wherever somebody already is, loners away from crowds.
+          if (a.room === "outside" || a.room === "camp" ||
+              a.room === "atelier") w *= 0.45 + tr.curious * 1.1;
+          if (a.key === "sofa" || a.key === "livingWin")
+            w *= 1.35 - tr.curious * 0.55;
+          if (a.room === "kitchen" || a.room === "study")
+            w *= 0.6 + tr.tidy * 0.8;
+          if (raining && (a.room === "outside" || a.room === "camp"))
+            w *= 0.18; // people do not stroll out into the rain
+          var occN = 0;
+          allWalkers().forEach(function (q) {
+            if (q !== p && roomAt(q.x, q.z) === a.room) occN++;
+          });
+          if (occN > 0) w *= tr.social > 0.55 ? 1 + occN * 0.35
+            : Math.max(0.25, 1 - occN * 0.4);
+        }
         if (recent.indexOf(a.key) >= 0) w *= 0.12; // no repeats/backtrack
         var d = Math.hypot(a.x - p.x, a.z - p.z);
         if (d < 2.6) w = 0;               // already there
@@ -9717,8 +9740,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var PHYS_DT_MAX = 0.1; // v5.77: at low fps the 0.05 cap ran people at quarter speed
   var ABSENCE_CAP_REAL_SEC = 12 * 3600;
   var LIFE_YEN_PER_KWH = 31;
-  var LIFE_NEED_KEYS = ["hunger", "thirst", "bladder", "sleepy", "boredom"];
-  var LIFE_RATES = { hunger: 25, thirst: 35, bladder: 30, boredom: 15 };
+  var LIFE_NEED_KEYS = ["hunger", "thirst", "bladder", "sleepy", "boredom",
+    "social", "hygiene"];
+  var LIFE_RATES = { hunger: 25, thirst: 35, bladder: 30, boredom: 15,
+    social: 11, hygiene: 9 };
   var LIFE_BEDS = { person3: { room: "roomA", cx: 2.8 },
                     person4: { room: "roomB", cx: 6.467 },
                     person5: { room: "roomC", cx: 10.133 } };
@@ -9740,10 +9765,26 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     PENDANT_ROOMS.forEach(function (d) {
       st.lampFactor[d[0]] = 1; st.emptySec[d[0]] = 0;
     });
+    // v7.71 (Shoma: NPCs are dumb, make them human-level): each
+    // person has a fixed temperament. It colours every utility
+    // score, where they drift, when they sleep and how readily
+    // they seek company, so the three stop behaving as one
+    // interchangeable needs-machine.
+    var TRAITS = {
+      person3: { social: 0.35, tidy: 0.45, curious: 0.8, appetite: 0.9,
+        nightOwl: 0.85, patience: 0.4 },
+      person4: { social: 0.55, tidy: 0.8, curious: 0.5, appetite: 1.0,
+        nightOwl: 0.3, patience: 0.7 },
+      person5: { social: 0.78, tidy: 0.6, curious: 0.95, appetite: 0.8,
+        nightOwl: 0.55, patience: 0.55 } };
     Object.keys(LIFE_BEDS).forEach(function (k, i) {
       st.people[k] = { bed: LIFE_BEDS[k].room,
         hunger: 25 + i * 14, thirst: 35 + i * 11, bladder: 18 + i * 16,
-        sleepy: 30 + i * 9, boredom: 40 - i * 8 };
+        sleepy: 30 + i * 9, boredom: 40 - i * 8,
+        social: 26 + i * 9, hygiene: 30 + i * 7,
+        traits: TRAITS[k],
+        mem: { lastKind: null, lastAt: 0, talkWith: null, talkAt: 0,
+          visits: {} } };
     });
     Object.keys(ROOM_RECTS).forEach(function (r) {
       st.rooms[r] = { odor: r === "bath" ? 12 : r === "kitchen" ? 10 : 4,
@@ -9774,6 +9815,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       if (!(skip && skip[k] === "sleepy")) n.sleepy += lifeSleepyRate() * h;
       if (!(skip && skip[k] === "boredom")) n.boredom += LIFE_RATES.boredom * h;
+      if (!(skip && skip[k] === "social"))
+        n.social = (n.social || 0) + LIFE_RATES.social *
+          (0.5 + ((n.traits && n.traits.social) || 0.5)) * h;
+      if (!(skip && skip[k] === "hygiene"))
+        n.hygiene = (n.hygiene || 0) + LIFE_RATES.hygiene * h;
       lifeClampNeeds(n);
     });
   }
@@ -9789,7 +9835,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!raw || raw.v !== 1 || !raw.people || !raw.rooms) return;
     var def = lifeDefaultState();
     Object.keys(def.people).forEach(function (k) {
+      var fresh = def.people[k];
       if (raw.people[k]) def.people[k] = raw.people[k];
+      // v7.71: old saves lack social/hygiene/traits/mem -- fill
+      // them from the defaults instead of discarding the save.
+      ["social", "hygiene"].forEach(function (nk) {
+        if (def.people[k][nk] == null) def.people[k][nk] = fresh[nk];
+      });
+      if (!def.people[k].traits) def.people[k].traits = fresh.traits;
+      if (!def.people[k].mem) def.people[k].mem = fresh.mem;
       lifeClampNeeds(def.people[k]);
     });
     Object.keys(def.rooms).forEach(function (r) {
@@ -9894,7 +9948,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return Object.keys(LIFE_BEDS).some(function (k) {
       if (k === exceptKey) return false;
       var a = lifePersonObj(k)._act;
-      return a && (a.kind === "drink" || a.kind === "toilet");
+      return a && (a.kind === "drink" || a.kind === "toilet" ||
+        a.kind === "wash");
     });
   }
   function lifeActivityBusy(p) { return !!p._act; }
@@ -9903,7 +9958,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     drink:  { dur: 8,  face: Math.PI / 2, room: "bath" },
     toilet: { dur: 12, face: -Math.PI / 2, room: "bath" },
     sleep:  { dur: 60, face: Math.PI / 2, room: null },
-    clean:  { dur: 20, face: null, room: null }
+    clean:  { dur: 20, face: null, room: null },
+    wash:   { dur: 10, face: Math.PI / 2, room: "bath" },
+    talk:   { dur: 9, face: null, room: null }
   };
   // Interaction anchors (GPT review, v5.04): furniture owns the
   // contact point and the use position, so fixed-position behaviour
@@ -9934,7 +9991,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       settle: { x: bed.cx, z: 4.30 },
       face: Math.PI / 2, exception: "bed:" + key };
   }
-  function lifeStartActivity(key, kind, now, force) {
+  function lifeStartActivity(key, kind, now, force, opts) {
     var p = lifePersonObj(key);
     // v5.72: needs pull people indoors from anywhere -- camp,
     // outside, wherever they happen to be. Starting an activity
@@ -9952,7 +10009,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       goal = INTERACTION_ANCHORS.counter.use(idx);
       goal = { x: goal.x + (Math.random() - 0.5) * 0.5, z: goal.z };
     }
-    else if (kind === "drink") goal = INTERACTION_ANCHORS.sink.use();
+    else if (kind === "drink" || kind === "wash")
+      goal = INTERACTION_ANCHORS.sink.use();
+    else if (kind === "talk") {
+      var partner = lifePersonObj(opts.partner);
+      var pa = Math.atan2(p.z - partner.z, p.x - partner.x);
+      goal = { x: partner.x + Math.cos(pa) * 1.05,
+        z: partner.z + Math.sin(pa) * 1.05 };
+      room = lifeRoomOf(partner);
+    }
     else if (kind === "toilet") {
       goal = INTERACTION_ANCHORS.wc.use();
       settle = INTERACTION_ANCHORS.wc.settle();
@@ -9974,7 +10039,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     p._act = { kind: kind, phase: "go", room: room, settle: settle,
       standGoal: standGoal, goal: goal, retries: 0,
+      partner: opts && opts.partner ? opts.partner : null,
+      retargetAt: 0,
       face: LIFE_ACT[kind].face, until: 0, startedAt: now };
+    var mem0 = lifeState.people[key].mem;
+    if (mem0) { mem0.lastKind = kind; mem0.lastAt = Date.now();
+      if (room) mem0.visits[room] = (mem0.visits[room] || 0) + 1; }
     p.digUntil = 0;
     if (key === "person5" && p.readPhase) cancelReading();
     lifeTrip(key, goal, kind !== "clean");
@@ -9982,11 +10052,34 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function lifeEndActivity(key, now) {
     var p = lifePersonObj(key);
+    var doneKind = p._act ? p._act.kind : null;
+    var needsE = lifeState.people[key];
+    // v7.71: acts chain the way a person's morning does, instead
+    // of each need firing in isolation: wake -> toilet -> wash
+    // hands/face -> drink or breakfast; toilet -> wash; a meal
+    // often ends with a drink. The plan is a short queue the
+    // decider drains before rolling fresh utilities.
+    if (doneKind === "sleep") {
+      needsE.hygiene = Math.min(100, (needsE.hygiene || 0) + 22);
+      p._plan = ["toilet", "wash",
+        needsE.hunger > 42 ? "eat" : "drink"];
+    } else if (doneKind === "toilet") p._plan = ["wash"];
+    else if (doneKind === "eat") {
+      needsE.hygiene = Math.min(100, (needsE.hygiene || 0) + 8);
+      if (needsE.thirst > 34 && Math.random() < 0.7) p._plan = ["drink"];
+    } else if (doneKind === "talk") {
+      needsE.social = Math.max(0, (needsE.social || 0) - 46);
+      needsE.boredom = Math.max(0, needsE.boredom - 18);
+    }
     p._act = null; p._posePitch = 0; p._rootY = 0;
     var node = key === "person3" ? c2Node : key === "person4" ? hNode : p5Node;
     if (node) node.rotation.x = 0;
     p.mode = "idle"; p.goal = null; p.speedGoal = 0;
-    p.modeUntil = now + 2500 + Math.random() * 4000;
+    // a queued plan continues almost at once; otherwise rest a
+    // human beat before deciding anything new
+    p.modeUntil = now + (p._plan && p._plan.length
+      ? 350 + Math.random() * 700
+      : 2500 + Math.random() * 4000);
   }
   function lifeApplyPose(key, kind) {
     // clip weights for the activity pose; the walk/idle blending in
@@ -10004,7 +10097,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         Sleep: 0, Consume: 0, SitExit: 0, Tired: 0 };
       if (kind === "clean") W.Dig = 1;
       else if (kind === "toilet") W.ReadSit = 1;
-      else if (kind === "eat" || kind === "drink") {
+      else if (kind === "eat" || kind === "drink" || kind === "wash") {
         if (p5Clips.Consume) W.Consume = 1;
         else { W.Reach = 0.85; W.Idle = 0.15; }
       }
@@ -10082,9 +10175,43 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
     });
   }
+  var lifeAwareAt = 0;
+  function lifeAwareness(now) {
+    // v7.71 perception, throttled to 2Hz (freeze lesson: no new
+    // per-frame scans): an idle person notices somebody passing
+    // close and turns to face them for a beat -- a greeting, not
+    // a statue. Cooldown keeps it from becoming a staring lock.
+    if (now - lifeAwareAt < 500) return;
+    lifeAwareAt = now;
+    Object.keys(LIFE_BEDS).forEach(function (key) {
+      var p = lifePersonObj(key);
+      if (p.mode !== "idle" || p._act || p._campSit) return;
+      if (now < (p._greetCd || 0)) return;
+      var bestQ = null, bestD = 2.4;
+      allWalkers().forEach(function (q) {
+        if (q === p || q.mode === "fight") return;
+        var d = Math.hypot(q.x - p.x, q.z - p.z);
+        if (d < bestD) { bestD = d; bestQ = q; }
+      });
+      if (bestQ) {
+        p._greetCd = now + 90000;
+        p._lookDir = Math.atan2(bestQ.z - p.z, bestQ.x - p.x);
+        p._lookUntil = now + 1400;
+        var n = lifeState.people[key];
+        n.social = Math.max(0, (n.social || 0) - 3);
+      }
+    });
+  }
   function lifeUpdateActivities(dt, now) {
     campUpdate(dt, now);
     lifeEmoteTriggers(dt, now);
+    lifeAwareness(now);
+    Object.keys(LIFE_BEDS).forEach(function (key) {
+      var p = lifePersonObj(key);
+      if (!p._act && p.mode === "idle" && p._lookUntil &&
+          now < p._lookUntil && p._lookDir != null)
+        p.dir += angDiff(p._lookDir, p.dir) * Math.min(1, dt * 3.2);
+    });
     Object.keys(LIFE_BEDS).forEach(function (key) {
       var p = lifePersonObj(key), a = p._act;
       if (!a) return;
@@ -10098,6 +10225,26 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         return;
       }
       if (a.phase === "go") {
+        if (a.kind === "talk" && a.partner) {
+          var tp = lifePersonObj(a.partner);
+          if (tp.mode === "fight" ||
+              (tp._act && (tp._act.kind === "sleep" ||
+                tp._act.kind === "toilet"))) {
+            lifeEndActivity(key, now); return;
+          }
+          // the partner is a person, not a pin: if they wandered
+          // off, walk to where they are now (at most every 2.5s)
+          if (now > (a.retargetAt || 0) &&
+              Math.hypot(tp.x - p.x, tp.z - p.z) > 1.7) {
+            a.retargetAt = now + 2500;
+            var ta = Math.atan2(p.z - tp.z, p.x - tp.x);
+            a.goal = { x: tp.x + Math.cos(ta) * 1.05,
+              z: tp.z + Math.sin(ta) * 1.05 };
+            a.retries = 0;
+            lifeTrip(key, a.goal, true);
+            return;
+          }
+        }
         if (p.mode === "idle" && p.speedCur < 0.06) {
           var distGoal = a.goal
             ? Math.hypot(p.x - a.goal.x, p.z - a.goal.z) : 0;
@@ -10127,7 +10274,24 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           p.x += (a.settle.x - p.x) * k;
           p.z += (a.settle.z - p.z) * k;
         }
-        if (a.face != null) p.dir += angDiff(a.face, p.dir) * Math.min(1, dt * 2.6);
+        if (a.kind === "talk" && a.partner) {
+          var tp2 = lifePersonObj(a.partner);
+          var wantDir = Math.atan2(tp2.z - p.z, tp2.x - p.x);
+          // small natural sway while talking, never a locked stare
+          p.dir += angDiff(wantDir +
+            Math.sin(now / 900 + p.x) * 0.09, p.dir) *
+            Math.min(1, dt * 2.6);
+          if (!tp2._act && tp2.mode !== "fight") {
+            tp2.mode = "idle"; tp2.goal = null; tp2.speedGoal = 0;
+            tp2.modeUntil = Math.max(tp2.modeUntil, a.until + 600);
+            tp2.dir += angDiff(Math.atan2(p.z - tp2.z, p.x - tp2.x),
+              tp2.dir) * Math.min(1, dt * 2.6);
+            var pn = lifeState.people[a.partner];
+            pn.social = Math.max(0, (pn.social || 0) - 7 * dt);
+            pn.boredom = Math.max(0, pn.boredom - 2.5 * dt);
+          }
+        }
+        else if (a.face != null) p.dir += angDiff(a.face, p.dir) * Math.min(1, dt * 2.6);
         else { // cleaning: sweep that reverses irregularly
           if (Math.random() < dt * 0.12) a.sweep = -a.sweep;
           p.dir += dt * (a.sweep || 0.35);
@@ -10136,6 +10300,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var dur = a.durSec || LIFE_ACT[a.kind].dur;
         if (a.kind === "eat") needs.hunger = Math.max(0, needs.hunger - 100 / dur * dt);
         if (a.kind === "drink") needs.thirst = Math.max(0, needs.thirst - 100 / dur * dt);
+        if (a.kind === "wash") needs.hygiene = Math.max(0, (needs.hygiene || 0) - 100 / dur * dt);
+        if (a.kind === "talk") {
+          needs.social = Math.max(0, (needs.social || 0) - 100 / dur * dt);
+          needs.boredom = Math.max(0, needs.boredom - 3 * dt);
+        }
         if (a.kind === "toilet") needs.bladder = Math.max(0, needs.bladder - 100 / dur * dt);
         if (a.kind === "sleep") {
           needs.sleepy = Math.max(0, needs.sleepy - 100 / dur * dt);
@@ -10161,6 +10330,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         if (now >= a.until || (a.kind === "sleep" && needs.sleepy <= 2)) {
           if (a.kind === "eat" || a.kind === "drink")
             p._bladderBoostUntil = Date.now() + 180000;
+          if (a.kind === "talk" && a.partner && needs.mem) {
+            needs.mem.talkWith = a.partner;
+            needs.mem.talkAt = Date.now();
+          }
           if (a.kind === "drink") needs.bladder = Math.min(100, needs.bladder + 25);
           a.phase = "stand";
           a.until = now + 850 + Math.random() * 1500;
@@ -10322,33 +10495,116 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
     });
   }
+  function lifeHour() {
+    var m = envState && envState.minutes != null ? envState.minutes
+      : (torideNow().hour % 24) * 60 + torideNow().minute;
+    return ((m / 60) % 24 + 24) % 24;
+  }
+  function lifeCircadian(kind, tr) {
+    // v7.71: a day has a shape. Meals cluster at meal hours,
+    // sleep owns the deep night (less for the night owl), the
+    // morning wants toilet/wash/drink, evening wants company.
+    var h = lifeHour(), b = 0;
+    function near(c, w) {
+      var d = Math.abs(h - c); d = Math.min(d, 24 - d);
+      return Math.max(0, 1 - d / w);
+    }
+    if (kind === "eat")
+      b = 26 * Math.max(near(7.5, 1.6), near(12.5, 1.4), near(19, 1.8));
+    else if (kind === "sleep")
+      b = (h >= 23 || h < 5.5 ? 34 : h >= 21.5 ? 14 : 0) *
+        (1.15 - (tr ? tr.nightOwl : 0.5) * 0.75);
+    else if (kind === "wash" || kind === "toilet" || kind === "drink")
+      b = 13 * near(7.5, 2.2);
+    else if (kind === "talk")
+      b = 12 * Math.max(near(19.5, 2.6), near(12.5, 1.6));
+    else if (kind === "clean") b = 9 * near(10, 2.6);
+    return b;
+  }
+  function lifeTalkPartner(key) {
+    var p = lifePersonObj(key), needs = lifeState.people[key];
+    var best = null, bestS = -1e9;
+    Object.keys(LIFE_BEDS).forEach(function (k) {
+      if (k === key) return;
+      var q = lifePersonObj(k);
+      if (q.mode === "fight") return;
+      if (q._act && q._act.kind !== "eat" && q._act.kind !== "clean")
+        return; // never interrupt sleep / toilet / wash / talk
+      var d = Math.hypot(q.x - p.x, q.z - p.z);
+      var s = -d * 2.2 + Math.random() * 6;
+      // do not pester the same person again straight away
+      if (needs.mem && needs.mem.talkWith === k &&
+          Date.now() - (needs.mem.talkAt || 0) < 12 * 60000) s -= 26;
+      if (s > bestS) { bestS = s; best = k; }
+    });
+    return best;
+  }
   function lifeDecideNext(key, now) {
     var p = lifePersonObj(key), needs = lifeState.people[key];
     if (p._act) { p.modeUntil = now + 4000; return; }
+    p._traits = needs.traits || null;
+    // drain a queued human chain first (wake -> toilet -> wash..)
+    if (p._plan && p._plan.length) {
+      var planned = p._plan[0];
+      var bathKind = planned === "toilet" || planned === "wash" ||
+        planned === "drink";
+      if (bathKind && lifeBathReserved(key)) {
+        p.modeUntil = now + 5000; return; // wait politely, retry
+      }
+      p._plan.shift();
+      p._campSit = false; p._campPending = null;
+      lifeStartActivity(key, planned, now);
+      return;
+    }
     p._campSit = false; p._campPending = null;
     var bathFree = !lifeBathReserved(key);
     var worstDust = 0;
     Object.keys(lifeState.rooms).forEach(function (r) {
       worstDust = Math.max(worstDust, lifeState.rooms[r].dust);
     });
-    function score(need, weight, tx, tz, blocked) {
+    var tr = needs.traits || { social: 0.5, tidy: 0.5, curious: 0.5,
+      appetite: 1, nightOwl: 0.5, patience: 0.5 };
+    function score(kind, need, weight, tx, tz, blocked) {
       if (blocked) return -1e9;
       var dist = Math.hypot(tx - p.x, tz - p.z);
-      // v5.72: the old scale (need^1.5/100, threshold 250) could
-      // never fire -- max score was ~10. Needs now actually send
-      // people to eat / drink / toilet / sleep from anywhere.
-      return Math.pow(Math.max(0, need), 1.5) / 10 * weight +
-        Math.random() * 8 - dist * 1.2;
+      // v5.72 base scale; v7.71 adds what makes it a person:
+      // circadian shape, anticipation (act before desperation,
+      // the patient earlier), and memory (do not repeat the act
+      // just finished unless it is truly urgent again).
+      var s = Math.pow(Math.max(0, need), 1.5) / 10 * weight +
+        Math.random() * 8 - dist * 1.2 + lifeCircadian(kind, tr);
+      if (need > 42 && need <= 86) s += (need - 42) * 0.32 *
+        (0.55 + tr.patience * 0.8);
+      if (needs.mem && needs.mem.lastKind === kind && need <= 86 &&
+          Date.now() - (needs.mem.lastAt || 0) < 10 * 60000) s -= 24;
+      return s;
     }
     var bed = LIFE_BEDS[key];
+    var partnerKey = lifeTalkPartner(key);
+    var partnerObj = partnerKey ? lifePersonObj(partnerKey) : null;
+    var kitchenCompany = Object.keys(LIFE_BEDS).some(function (k) {
+      return k !== key && lifeRoomOf(lifePersonObj(k)) === "kitchen";
+    });
     var cands = [
-      { kind: "eat", s: score(needs.hunger, 1.0, 10.0, 12.55, false) },
-      { kind: "drink", s: score(needs.thirst, 1.0, 3.5, 13.62, !bathFree) },
-      { kind: "toilet", s: score(needs.bladder, 1.35, 2.7, 13.62, !bathFree) },
-      { kind: "sleep", s: score(needs.sleepy, 1.1, bed.cx, 3.6, false) },
-      { kind: "clean", s: worstDust > 55
-          ? 46 + Math.random() * 10 : -1e9 },
-      { kind: "bored", s: score(needs.boredom, 0.45, p.x, p.z, false) }
+      { kind: "eat", s: score("eat", needs.hunger,
+          0.75 + tr.appetite * 0.45, 10.0, 12.55, false) +
+          (kitchenCompany && tr.social > 0.55 ? 9 : 0) },
+      { kind: "drink", s: score("drink", needs.thirst, 1.0,
+          3.5, 13.62, !bathFree) },
+      { kind: "toilet", s: score("toilet", needs.bladder, 1.35,
+          2.7, 13.62, !bathFree) },
+      { kind: "wash", s: score("wash", needs.hygiene || 0,
+          0.55 + tr.tidy * 0.55, 3.5, 13.62, !bathFree) },
+      { kind: "sleep", s: score("sleep", needs.sleepy, 1.1,
+          bed.cx, 3.6, false) },
+      { kind: "talk", partner: partnerKey,
+        s: partnerObj ? score("talk", needs.social || 0,
+          0.35 + tr.social * 0.95, partnerObj.x, partnerObj.z, false)
+          : -1e9 },
+      { kind: "clean", s: worstDust > 78 - tr.tidy * 42
+          ? 40 + tr.tidy * 16 + Math.random() * 10 : -1e9 },
+      { kind: "bored", s: score("bored", needs.boredom, 0.45,
+          p.x, p.z, false) }
     ].sort(function (a, b) { return b.s - a.s; });
     var best = cands[0];
     // threshold ~ a need of 65 nearby, higher from far outside
@@ -10378,11 +10634,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         p.mode = "idle"; p.goal = null;
         p.modeUntil = now + 4500 + Math.random() * 4000; return; // v5.77
       }
-      lifeStartActivity(key, best.kind, now);
+      lifeStartActivity(key, best.kind, now, false,
+        best.partner ? { partner: best.partner } : null);
       return;
     }
     // no pressing need: sometimes the fire, sometimes anywhere
-    if (Math.random() < 0.22) { campDecide(key, now); return; }
+    var raining2 = envState && envState.rain > 0.2;
+    var campP = raining2 ? 0.04
+      : 0.13 + tr.social * 0.14 + (lifeHour() >= 17 && lifeHour() < 22
+        ? 0.12 : 0);
+    if (Math.random() < campP) { campDecide(key, now); return; }
     p._camp = false;
     if (key === "person5") {
       if (p5Ready && needs.boredom > 22 && Math.random() < 0.38) {
@@ -10445,7 +10706,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var a = lifePersonObj(k)._act;
       if (a && a.phase === "do") {
         skip[k] = a.kind === "eat" ? "hunger" : a.kind === "drink" ? "thirst"
-          : a.kind === "toilet" ? "bladder" : a.kind === "sleep" ? "sleepy" : null;
+          : a.kind === "toilet" ? "bladder" : a.kind === "sleep" ? "sleepy"
+          : a.kind === "wash" ? "hygiene" : a.kind === "talk" ? "social"
+          : null;
       }
     });
     lifeAdvanceNeeds(dtLife, skip);
@@ -10456,6 +10719,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         (p.digUntil && performance.now() < p.digUntil) ||
         (k === "person3" && p.mode === "idle" && !p._act);
       if (engaged) n.boredom = Math.max(0, n.boredom - 1.1 * dtReal);
+    });
+    // v7.71: company itself is a need input -- being near
+    // somebody eases loneliness even without a formal talk,
+    // being alone all day grows it (faster for the sociable).
+    Object.keys(LIFE_BEDS).forEach(function (k) {
+      var p = lifePersonObj(k), n = lifeState.people[k];
+      var near = 0;
+      Object.keys(LIFE_BEDS).forEach(function (k2) {
+        if (k2 === k) return;
+        var q = lifePersonObj(k2);
+        if (Math.hypot(q.x - p.x, q.z - p.z) < 3.2) near++;
+      });
+      if (near > 0) n.social = Math.max(0, (n.social || 0) - 0.55 * dtReal);
+      else n.social = Math.min(100, (n.social || 0) +
+        0.16 * (0.5 + ((n.traits && n.traits.social) || 0.5)) * dtReal);
     });
     // rooms: odor / dust / traffic, lamp occupancy
     var occupied = {};
@@ -10524,6 +10802,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       people[k] = { bed: n.bed, hunger: +n.hunger.toFixed(1),
         thirst: +n.thirst.toFixed(1), bladder: +n.bladder.toFixed(1),
         sleepy: +n.sleepy.toFixed(1), boredom: +n.boredom.toFixed(1),
+        social: +(n.social || 0).toFixed(1),
+        hygiene: +(n.hygiene || 0).toFixed(1),
+        traits: n.traits || null, mem: n.mem || null,
+        plan: (p._plan || []).slice(),
         room: lifeRoomOf(p), mode: p.mode,
         activity: p._act ? { kind: p._act.kind, phase: p._act.phase,
           room: p._act.room } : null };
@@ -10549,7 +10831,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       person5: "person5", "5": "person5" };
     var k = map[String(person)];
     if (!k || LIFE_NEED_KEYS.indexOf(key) < 0)
-      throw new Error("setNeed(person3|person4|person5, hunger|thirst|bladder|sleepy|boredom, value)");
+      throw new Error("setNeed(person3|person4|person5, hunger|thirst|bladder|sleepy|boredom|social|hygiene, value)");
     lifeState.people[k][key] = Math.max(0, Math.min(100, +value || 0));
     return lifeGetState();
   }
