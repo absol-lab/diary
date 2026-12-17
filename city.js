@@ -6927,7 +6927,7 @@ function cityAmbienceUpdate(dt){
  gzLoopVoice("traffic",gzAudio.trafficBuf,0.85*close*dayT,dt);
  gzLoopVoice("crowd",gzAudio.crowdBuf,0.28*close*dayC,dt);
 }
-/* v7.185 (Shoma 2026-12-18 00:04): boarding a
+/* v7.186 (Shoma 2026-12-18 00:04): boarding a
    helicopter was silent inside. The cockpit now has
    the rotor over your head the whole time you ride,
    and the radio breaking in now and then -- a real
@@ -10746,7 +10746,7 @@ function gzUpdate(dt){
  gzAudioWatchdog(dt); /* v6.93 overlap-safe sound */
  gzSeaSwimUpdate(dt); /* v6.74 sea + swim water */
  cityAmbienceUpdate(dt); /* v7.183 town bustle on close-up */
- heliCockpitAudioUpdate(dt); /* v7.185 rotor + radio aboard */
+ heliCockpitAudioUpdate(dt); /* v7.186 rotor + radio aboard */
  if(gz.mode==="dead"){
   if(gz.roarT>=0){gz.roarT+=dt;if(gz.roarT>3.1)gz.roarT=-1;}
   gzPhysics(dt);kaijuDeadUpdate(gz,dt);return;
