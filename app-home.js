@@ -728,12 +728,19 @@ function renderHome(){
        thought cloud with small trailing circles; spoken words
        are a plain oval speech bubble with a triangular tail.
        Both hand-drawn manga style, black outline on warm white. */
-    '.pmind-bubble{position:absolute;z-index:35;max-width:72%;' +
+    /* Width is content-based, never shrink-to-fit (Shoma
+       2026-12-18 06:07: near the right edge the remaining space
+       crushed the bubble into a tall narrow column). Minimum
+       keeps several characters per line; the clamp in place()
+       moves the whole bubble instead of squeezing it. */
+    '.pmind-bubble{position:absolute;z-index:35;box-sizing:border-box;' +
+    'width:max-content;min-width:min(168px,72%);' +
+    'max-width:min(280px,72%);' +
     'color:#1a1a1a;pointer-events:none;transform:translate(-50%,-100%);' +
     'transform-origin:50% 100%;' +
     'filter:drop-shadow(3px 3px 0 rgba(0,0,0,.35))}' +
     '.pmind-bubble .pmind-name{font-size:10px;color:#666;margin-bottom:2px;' +
-    'text-align:center}' +
+    'text-align:center;white-space:nowrap}' +
     '.pmind-bubble .pmind-voice{font-size:14px;line-height:1.45;' +
     'text-align:center}' +
     /* thought cloud: scalloped SVG outline behind the words */
