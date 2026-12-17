@@ -5835,6 +5835,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      between door waypoints clipped furniture and wedged people
      into corners (the embedding Shoma kept seeing). */
   var NAV = { x1: -18, z1: -14, x2: 50, z2: 36, cell: 0.3 };
+  var worldNow = performance.now(); // world clock
   var ANNEX_RECT = [9.9, 23.4, 16.1, 32.6]; // plan house, no colliders of its own
   function groundYAt(x, z) {
     if (roomAt(x, z)) return 0; // house / atelier / bridge / camp floors
@@ -5876,22 +5877,68 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         return false;
     return true;
   }
-  function nearestClearPoint(x, z, maxR) {
-    if (clearPoint(x, z, true)) return { x: x, z: z };
+  function nearestClearPoint(x, z, maxR, filter) {
+    if (clearPoint(x, z, true) && (!filter || filter(x, z)))
+      return { x: x, z: z };
     for (var r = 0.3; r <= (maxR || 2.6); r += 0.3) {
       var steps = Math.max(8, Math.round(r * 28));
       for (var i = 0; i < steps; i++) {
         var a = i / steps * Math.PI * 2;
         var px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-        if (clearPoint(px, pz, true)) return { x: px, z: pz };
+        if (clearPoint(px, pz, true) && (!filter || filter(px, pz)))
+          return { x: px, z: pz };
       }
     }
     return null;
   }
+  // A relocated goal must stay on the same side of the walls as
+  // the place that was asked for: nearest-clear across a wall is
+  // how a sink goal became a spot in the next room, with the
+  // final leg grinding through the wall between them.
+  function sameSideFilter(g) {
+    var gr = roomAt(g.x, g.z);
+    return function (x, z) {
+      return losClear(g, { x: x, z: z }) ||
+        (gr && roomAt(x, z) === gr);
+    };
+  }
   function sanitizeGoal(g) {
     if (clearPoint(g.x, g.z, false)) return { x: g.x, z: g.z };
-    var spot = nearestClearPoint(g.x, g.z, 3.4);
-    return spot || roomCenter("living");
+    var spot = nearestClearPoint(g.x, g.z, 3.4, sameSideFilter(g));
+    return spot || { x: g.x, z: g.z }; // setPath judges reachability
+  }
+  /* ===== HIP spatial layer (v7.75) =====
+     Temporary avoid cells (a spot somebody just got stuck on),
+     a stuck/failure log for the debugger, and the actual-speed
+     animation gate. Navigation truth is the grid below; nobody
+     walks a straight line at a coordinate any more. */
+  var navAvoidUntil = {};   // cellIdx -> worldNow expiry
+  var navStuckLog = [];     // newest last, capped
+  var navDebugOn = false, navDebugMesh = null, navDebugAt = 0;
+  function navCellIdx(x, z) {
+    var nx = Math.ceil((NAV.x2 - NAV.x1) / NAV.cell);
+    var i = Math.floor((x - NAV.x1) / NAV.cell);
+    var j = Math.floor((z - NAV.z1) / NAV.cell);
+    return j * nx + i;
+  }
+  function navAvoidSpot(x, z, ms) {
+    navAvoidUntil[navCellIdx(x, z)] = worldNow + (ms || 25000);
+  }
+  function navLogStuck(p, reason) {
+    navStuckLog.push({ at: Math.round(worldNow),
+      who: p._key || p.key || "?", x: +p.x.toFixed(2),
+      z: +p.z.toFixed(2), room: roomAt(p.x, p.z),
+      goal: p.finalGoal ? { x: +p.finalGoal.x.toFixed(2),
+        z: +p.finalGoal.z.toFixed(2) } : null,
+      count: p._stuckCount || 0, reason: reason });
+    if (navStuckLog.length > 40) navStuckLog.shift();
+  }
+  // Walk animation follows the BODY, not the intention: when
+  // collision eats the step, legs stop with the root.
+  function navAnim(p) {
+    var want = p.speedCur || 0;
+    if (p._actualSpeed == null) return want;
+    return Math.min(want, p._actualSpeed + 0.10);
   }
   var navGridCache = null;
   function navGrid() {
@@ -5975,26 +6022,65 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     navGridCache = { key: key, nx: nx, nz: nz, blocked: blocked, cost: cost };
     return navGridCache;
   }
-  function gridPath(from, goal) {
+  function gridPath(from, goal, self) {
     var g = navGrid(), cell = NAV.cell, nx = g.nx, nz = g.nz;
     function toCell(x, z) {
       return [Math.max(0, Math.min(nx - 1, Math.floor((x - NAV.x1) / cell))),
               Math.max(0, Math.min(nz - 1, Math.floor((z - NAV.z1) / cell)))];
     }
-    function nearestFree(cx, cz) {
+    function nearestFree(cx, cz, ox, oz, maxR) {
       if (!g.blocked[cz * nx + cx]) return [cx, cz];
-      for (var r = 1; r <= 14; r++)
+      // A free cell on the far side of a wall is not a start or a
+      // target: snapping across the wall (old radius 14 cells =
+      // 4.2m, no line-of-sight check) planned routes that began
+      // or ended through the wall, and the walker ground into it
+      // trying to reach the first waypoint (Shoma 2026-12-17
+      // video: everybody walking into walls). Only snap to a
+      // nearby cell the body can actually see/reach directly.
+      for (var r = 1; r <= (maxR || 6); r++)
         for (var j = cz - r; j <= cz + r; j++)
           for (var i = cx - r; i <= cx + r; i++) {
             if (i < 0 || j < 0 || i >= nx || j >= nz) continue;
             if (Math.max(Math.abs(i - cx), Math.abs(j - cz)) !== r) continue;
-            if (!g.blocked[j * nx + i]) return [i, j];
+            if (g.blocked[j * nx + i]) continue;
+            var px = NAV.x1 + (i + 0.5) * cell;
+            var pz = NAV.z1 + (j + 0.5) * cell;
+            if (!losClear({ x: ox, z: oz }, { x: px, z: pz })) continue;
+            return [i, j];
           }
       return null;
     }
     var sc = toCell(from.x, from.z), gc = toCell(goal.x, goal.z);
-    var start = nearestFree(sc[0], sc[1]), target = nearestFree(gc[0], gc[1]);
+    // Goal snap is SHORT: a goal buried in furniture/wall gets an
+    // approach cell beside it, never a cell across the room or
+    // across a wall (the old 14-cell snap + exact-goal final leg
+    // is the wall-walking Shoma filmed). Start snap is longer so
+    // an embedded body can still route out.
+    var start = nearestFree(sc[0], sc[1], from.x, from.z, 8);
+    var target = nearestFree(gc[0], gc[1], goal.x, goal.z, 3);
     if (!start || !target) return null;
+    var targetPt = { x: NAV.x1 + (target[0] + 0.5) * cell,
+                     z: NAV.z1 + (target[1] + 0.5) * cell };
+    if (Math.hypot(goal.x - targetPt.x, goal.z - targetPt.z) > 0.95)
+      return null; // goal itself is not standable/reachable
+    // Dynamic cost: other bodies are soft obstacles, so routes
+    // bend around people instead of queueing into their backs.
+    var dynCost = null;
+    if (typeof allWalkers === "function") {
+      dynCost = new Float32Array(nx * nz);
+      allWalkers().forEach(function (q) {
+        if (q === self) return;
+        var qc = toCell(q.x, q.z);
+        for (var dj2 = -2; dj2 <= 2; dj2++)
+          for (var di2 = -2; di2 <= 2; di2++) {
+            var ii = qc[0] + di2, jj = qc[1] + dj2;
+            if (ii < 0 || jj < 0 || ii >= nx || jj >= nz) continue;
+            var dd = Math.hypot(di2, dj2);
+            dynCost[jj * nx + ii] += dd < 0.5 ? 2.4 :
+              dd < 1.5 ? 0.9 : 0.3;
+          }
+      });
+    }
     var total = nx * nz;
     var gScore = new Float32Array(total).fill(Infinity);
     var came = new Int32Array(total).fill(-1);
@@ -6045,9 +6131,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           if (ni < 0 || nj < 0 || ni >= nx || nj >= nz) continue;
           var nIdx = nj * nx + ni;
           if (g.blocked[nIdx] || closed[nIdx]) continue;
+          // avoid cells are a heavy cost, never a hard block:
+          // one hard cell in a doorway seals the only route and
+          // every later plan fails (measured in verify).
           if (di && dj && (g.blocked[cz * nx + ni] ||
               g.blocked[nj * nx + cx])) continue; // no corner cutting
-          var step = cell * Math.hypot(di, dj) * (1 + g.cost[nIdx]);
+          var step = cell * Math.hypot(di, dj) *
+            (1 + g.cost[nIdx] + (dynCost ? dynCost[nIdx] : 0) +
+             (navAvoidUntil[nIdx] && navAvoidUntil[nIdx] > worldNow
+               ? 3.0 : 0));
           var ng = gScore[cur] + step;
           if (ng < gScore[nIdx]) {
             gScore[nIdx] = ng; came[nIdx] = cur;
@@ -6064,11 +6156,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return { x: NAV.x1 + ((idx % nx) + 0.5) * cell,
                z: NAV.z1 + (((idx / nx) | 0) + 0.5) * cell };
     });
-    // exact goal last when it is standable, or close enough that
-    // the arrival radius / body push-out finishes the approach
-    var lastPt = pts[pts.length - 1];
-    if (Math.hypot(goal.x - lastPt.x, goal.z - lastPt.z) > 0.05)
-      pts.push({ x: goal.x, z: goal.z });
     // string-pulling: keep only waypoints a clear straight leg
     // cannot skip, so walking looks like walking, not grid steps
     function legClear(a, b) {
@@ -6089,6 +6176,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       return true;
     }
+    // Exact goal last ONLY over a clear final leg (or a short
+    // line-of-sight approach the arrival radius finishes). A
+    // goal inside furniture ends at its approach cell instead:
+    // nobody grinds the last metre through a sofa/wall.
+    var lastPt = pts[pts.length - 1];
+    var goalGap = Math.hypot(goal.x - lastPt.x, goal.z - lastPt.z);
+    if (goalGap > 0.05 &&
+        (legClear(lastPt, goal) ||
+         (goalGap <= 0.5 && losClear(lastPt, goal))))
+      pts.push({ x: goal.x, z: goal.z });
     var smooth = [], anchor = { x: from.x, z: from.z }, ai = 0;
     while (ai < pts.length) {
       var far = ai;
@@ -6135,12 +6232,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
     return out;
   }
-  var worldNow = performance.now(); // world clock: real time in
-  // the app, simulation time under debug stepping
+  function navFail(p, goal, reason) {
+    p._navFails = (p._navFails || 0) + 1;
+    p._navFailAt = worldNow;
+    p._navFailGoal = goal ? { x: goal.x, z: goal.z } : null;
+    navLogStuck(p, reason);
+    if (p._hunt) {
+      p._hunt.fails = (p._hunt.fails || 0) + 1;
+      if (p._hunt.fails >= 3) p._hunt = null; // give up the chase
+    }
+  }
   function setPath(p, goal, raw) {
     // raw goals are activity anchors (bed side, sink, WC front,
-    // chair front) that sit close to furniture by design
+    // chair front) that sit close to furniture by design; they
+    // still get an approach point on the correct side, and the
+    // route must exist before anybody starts walking.
     if (!raw) goal = sanitizeGoal(goal);
+    else if (!clearPoint(goal.x, goal.z, false)) {
+      var approach = nearestClearPoint(goal.x, goal.z, 1.6,
+        sameSideFilter(goal));
+      if (approach) goal = approach;
+    }
     var prevFinal = p.finalGoal;
     p.finalGoal = goal;
     var goalChanged = !prevFinal || Math.hypot(prevFinal.x - goal.x,
@@ -6152,8 +6264,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (p._stuckX != null &&
         Math.hypot(p.x - p._stuckX, p.z - p._stuckZ) > 1.2)
       p._stuckCount = 0;
-    var pts = gridPath(p, goal);
-    if (!pts || !pts.length) pts = [{ x: goal.x, z: goal.z }];
+    var pts = gridPath(p, goal, p);
+    if (!pts || !pts.length) {
+      // Unreachable is an ANSWER, not a straight line through
+      // the wall (the old fallback). Stop, remember, let the
+      // decider/activity/hunt replan or choose something else.
+      navFail(p, goal, "unreachable");
+      p.mode = "idle"; p.goal = null; p.path = [];
+      p.finalGoal = null; p.speedGoal = 0;
+      p.modeUntil = worldNow + 900 + Math.random() * 1200;
+      return false;
+    }
+    p._pathPts = pts.slice();
+    p._navReason = goal.label || goal.room || "goal";
     pts = insertDoorPortals(p, pts);
     p.path = pts.filter(function (pt, i) {
       return i === pts.length - 1 ||
@@ -6167,6 +6290,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!p.stuckAt) {
       p.stuckAt = performance.now(); p.stuckX = p.x; p.stuckZ = p.z;
     }
+    return true;
+  }
+  function navReachable(p, goal, raw) {
+    var g2 = raw ? goal : sanitizeGoal(goal);
+    return !!gridPath(p, g2, p);
   }
   /* One movement integrator for everybody who walks (v5.72).
      The old per-person blocks moved the root first and only let
@@ -6195,9 +6323,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // Blocked-body speed cap: when collision ate the step, the
     // intended speed (and with it the walk clip) must come down
     // to what the body actually did, or legs keep walking into
-    // the wall while the root stands still.
+    // the wall while the root stands still. The old cap had a
+    // 0.35 m/s floor, so a fully blocked body still played the
+    // walk clip at a third of cruise forever -- that floor WAS
+    // the wall-walking in Shoma's 2026-12-17 video. No floor:
+    // blocked means the legs stop with the body.
     if (p._speedCap != null && p.speedCur > p._speedCap)
-      p.speedCur = Math.max(p._speedCap, p.speedCur - dt * 2.2);
+      p.speedCur = Math.max(p._speedCap, p.speedCur - dt * 3.2);
     var dist = p.speedCur * dt;
     var steps = Math.max(1, Math.min(8, Math.ceil(dist / 0.035)));
     var sdt = dt / steps, sx = p.x, sz = p.z;
@@ -6226,12 +6358,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     var along = (p.x - sx) * Math.cos(p.dir) + (p.z - sz) * Math.sin(p.dir);
     var actual = dt > 0 ? Math.hypot(p.x - sx, p.z - sz) / dt : 0;
-    p._actualSpeed = (p._actualSpeed || 0) * 0.7 + actual * 0.3;
+    p._actualSpeed = (p._actualSpeed || 0) * 0.5 + actual * 0.5;
+    if (!p._trailAt || worldNow - p._trailAt > 500) {
+      p._trailAt = worldNow;
+      p._trail = p._trail || [];
+      p._trail.push({ x: +p.x.toFixed(2), z: +p.z.toFixed(2) });
+      if (p._trail.length > 40) p._trail.shift();
+    }
     if (dist > 0.01 && along < dist * 0.25) {
-      p._speedCap = Math.max(0.35, actual);
+      p._speedCap = actual;
       p._capUntil = worldNow + 500;
-    } else if (p._capUntil && worldNow > p._capUntil) {
-      p._speedCap = null; p._capUntil = 0;
+      if (!p._blockedSince) p._blockedSince = worldNow;
+      p._blockedFor = worldNow - p._blockedSince;
+    } else {
+      if (along > dist * 0.6) {
+        p._blockedSince = 0; p._blockedFor = 0;
+      }
+      if (p._capUntil && worldNow > p._capUntil) {
+        p._speedCap = null; p._capUntil = 0;
+      }
     }
     var gy = groundYAt(p.x, p.z);
     p._groundY = (p._groundY || 0) +
@@ -6330,10 +6475,55 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var x = pick.x + (Math.random() - 0.5) * 1.1;
       var z = pick.z + (Math.random() - 0.5) * 1.1;
       if (!clearPoint(x, z, false)) continue;
+      // A destination is only a destination if a route exists
+      // from THIS body right now (doors, furniture, avoid cells).
+      if (!gridPath(p, { x: x, z: z }, p)) continue;
       p._destMemory = [pick.key].concat(recent).slice(0, 2);
       return { x: x, z: z, room: pick.room, label: pick.key };
     }
     return { x: 9.1, z: 9.0, room: "living", label: "livingCentre" };
+  }
+  /* Smart Objects: furniture is a place with a purpose, an
+     approach/use position, a facing and ONE user at a time --
+     not a coordinate inside a mesh. Activities reserve their
+     object; a reserved object is not chosen by anybody else. */
+  var SMART_OBJECTS = [
+    { key: "counter", kind: "eat", room: "kitchen",
+      use: { x: 10.0, z: 12.58 }, face: -Math.PI / 2 },
+    { key: "sink", kind: "wash", room: "bath",
+      use: { x: 3.5, z: 13.58 }, face: Math.PI / 2 },
+    { key: "wc", kind: "toilet", room: "bath",
+      use: { x: 2.7, z: 13.55 }, face: -Math.PI / 2 },
+    { key: "sofa", kind: "sit", room: "living",
+      use: { x: 6.9, z: 9.92 }, face: -Math.PI / 2 },
+    { key: "easel", kind: "paint", room: "atelier",
+      use: { x: 19.0, z: 7.0 }, face: 0 },
+    { key: "campFire", kind: "warm", room: "camp",
+      use: { x: 28, z: 12.2 }, face: 0 }
+  ];
+  function smartObj(key) {
+    for (var i = 0; i < SMART_OBJECTS.length; i++)
+      if (SMART_OBJECTS[i].key === key) return SMART_OBJECTS[i];
+    return null;
+  }
+  function smartReserve(key, who, now) {
+    var o = smartObj(key);
+    if (!o) return true;
+    if (o.reservedBy && o.reservedBy !== who &&
+        o.until && now < o.until) return false;
+    o.reservedBy = who; o.until = now + 180000;
+    return true;
+  }
+  function smartRelease(key, who) {
+    var o = smartObj(key);
+    if (o && o.reservedBy === who) { o.reservedBy = null; o.until = 0; }
+  }
+  function smartKeyForActivity(kind, key) {
+    if (kind === "eat") return "counter";
+    if (kind === "drink" || kind === "wash") return "sink";
+    if (kind === "toilet") return "wc";
+    if (kind === "sleep") return null; // own bed, never shared
+    return null;
   }
   /* Progress watchdog (root fix for wall-walking). A walker in
      "walk" mode must actually get somewhere: every 2.0s window
@@ -6348,7 +6538,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      A waypoint that takes far longer than its distance warrants
      is skipped or re-routed instead of orbited. */
   function checkStuck(now) {
+    if (navDebugOn && now - navDebugAt > 500) {
+      navDebugAt = now; navDebugDraw();
+    }
     allWalkers().forEach(function (p) {
+      if (p.mode === "idle" && p._resumeGoal && now >= p.modeUntil) {
+        var resume = p._resumeGoal; p._resumeGoal = null;
+        if (!setPath(p, resume, !!p._act) && !p._act && !p._hunt)
+          setPath(p, pickDest(p));
+        return;
+      }
       if (p.mode !== "walk" || !p.goal) return;
       if (p._doorHold) {
         // waiting at a door is legitimate, but not forever: a
@@ -6371,7 +6570,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var wpKey = p.goal.x.toFixed(2) + "," + p.goal.z.toFixed(2);
         if (wpKey !== p._wpKey) { p._wpKey = wpKey; p._wpAt = now; }
         var wpDist = Math.hypot(p.goal.x - p.x, p.goal.z - p.z);
-        if (now - p._wpAt > 5000 + wpDist * 2600 &&
+        if (now - p._wpAt > 3500 + wpDist * 1800 &&
             p.goal.portal !== 'centre') {
           p._wpAt = now;
           if (!advanceWaypoint(p) && p.finalGoal)
@@ -6380,12 +6579,28 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           return;
         }
       }
-      if (now - p.stuckAt <= 2000) return;
+      // Sustained blocking (collision eating the step) reacts
+      // in about a second; the displacement window is the
+      // backstop for slow sliding / orbiting. The old shape --
+      // 2.0s windows, 0.22m passes, four counts before real
+      // recovery -- let a walker grind a wall for ~8s, and
+      // slow wall-sliding passed every window forever.
+      var blockedHard = (p._blockedFor || 0) > 900;
+      if (!blockedHard && now - p.stuckAt <= 1400) return;
       var moved = Math.hypot(p.x - p.stuckX, p.z - p.stuckZ);
+      // Wall-sliding moves the body but not toward the waypoint:
+      // displacement alone passed it forever. Require progress.
+      var wpNow = Math.hypot(p.goal.x - p.x, p.goal.z - p.z);
+      var wpProgress = (p._stuckWpDist == null ? wpNow
+        : p._stuckWpDist) - wpNow;
+      p._stuckWpDist = wpNow;
       var distFinal = p.finalGoal
         ? Math.hypot(p.finalGoal.x - p.x, p.finalGoal.z - p.z) : 0;
       p.stuckAt = now; p.stuckX = p.x; p.stuckZ = p.z;
-      if (moved >= 0.22) return; // real progress
+      if (!blockedHard && moved >= 0.16 &&
+          (wpProgress >= 0.07 || wpNow <= 0.55))
+        return; // real progress toward the waypoint
+      p._blockedSince = 0; p._blockedFor = 0;
       if (distFinal <= 0.7) {
         // close enough: the anchor's own furniture holds the last
         // few centimetres; count it as arrived instead of grinding
@@ -6396,41 +6611,141 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       p._stuckCount = (p._stuckCount || 0) + 1;
       p._stuckX = p.x; p._stuckZ = p.z;
+      p.speedCur = Math.min(p.speedCur || 0, 0.10); // legs stop
+      // The spot ahead is guilty until proven innocent: route
+      // around it for a while instead of re-trying the same leg.
+      navAvoidSpot(p.x + Math.cos(p.dir) * 0.55,
+        p.z + Math.sin(p.dir) * 0.55, 25000);
+      navLogStuck(p, "stuck-" + p._stuckCount);
       var fg = p.finalGoal;
       var keepDest = !!p._act || !!p._hunt || !!p._campPending;
-      if (p._stuckCount >= 4) {
-        var spot = nearestClearPoint(p.x, p.z, 2.6);
-        if (spot) { p.x = spot.x; p.z = spot.z; }
-        p._stuckCount = 0;
-        if (keepDest && fg) setPath(p, fg, !!p._act);
-        else setPath(p, pickDest(p));
-        return;
+      if (p._stuckCount === 1 && fg) {
+        // re-route around the avoid cell
+        if (setPath(p, fg, !!p._act)) return;
       }
-      if (p._stuckCount === 3 && !keepDest) {
-        // this destination is not reachable from here right now;
-        // choose another meaningful place instead of retrying
-        setPath(p, pickDest(p));
-        return;
-      }
-      // sidestep: clear point beside the body, biased toward the
-      // goal side, then re-route from there
-      var side = (p._stuckCount % 2 === 0) ? 1 : -1;
-      var back = { x: p.x - Math.cos(p.dir) * 0.35 -
-                     Math.sin(p.dir) * 0.9 * side,
-                   z: p.z - Math.sin(p.dir) * 0.35 +
-                     Math.cos(p.dir) * 0.9 * side };
-      if (!clearPoint(back.x, back.z, false))
-        back = nearestClearPoint(p.x, p.z, 1.8) || back;
-      if (fg) {
-        setPath(p, fg, !!p._act);
-        if (Math.hypot(back.x - p.x, back.z - p.z) > 0.3) {
-          p.path.unshift(p.goal);
-          p.goal = back;
-          p._wpAt = now;
-          p._wpKey = back.x.toFixed(2) + "," + back.z.toFixed(2);
+      if (p._stuckCount === 2 && fg) {
+        // sidestep to provably reachable clear ground, then resume
+        var cands = [1, -1].map(function (side) {
+          return { x: p.x - Math.cos(p.dir) * 0.4 -
+                     Math.sin(p.dir) * 1.0 * side,
+                   z: p.z - Math.sin(p.dir) * 0.4 +
+                     Math.cos(p.dir) * 1.0 * side };
+        });
+        cands.push(nearestClearPoint(p.x, p.z, 2.2));
+        for (var ci2 = 0; ci2 < cands.length; ci2++) {
+          var cand = cands[ci2];
+          if (!cand || !clearPoint(cand.x, cand.z, false)) continue;
+          p._resumeGoal = fg;
+          if (setPath(p, cand)) {
+            p.modeUntil = now + 600;
+            return;
+          }
+          p._resumeGoal = null;
         }
       }
+      if (p._stuckCount >= 3) {
+        // Abandon, learn, choose something else. Teleport is NOT
+        // the recovery; it remains only for a body physically
+        // embedded in geometry (not standable at all).
+        p._stuckCount = 0;
+        navFail(p, fg, "abandoned");
+        if (!clearPoint(p.x, p.z, false)) {
+          var spot = nearestClearPoint(p.x, p.z, 2.6);
+          if (spot) { p.x = spot.x; p.z = spot.z; }
+        }
+        if (keepDest) {
+          // activity/hunt owns the retry-or-fail decision
+          p.mode = "idle"; p.goal = null; p.path = [];
+          p.speedGoal = 0; p.modeUntil = now + 700;
+        } else if (!setPath(p, pickDest(p))) {
+          p.modeUntil = now + 2500;
+        }
+        return;
+      }
+      if (fg && !setPath(p, fg, !!p._act) && !keepDest)
+        setPath(p, pickDest(p));
     });
+  }
+
+  /* Nav debugger (developer toggle, off = zero cost): nav grid
+     blocked cells near people, planned paths, actual trails,
+     smart-object use points, avoid cells. Plan->world mirrors x. */
+  function navDebugDraw() {
+    if (navDebugMesh) { navDebugMesh.dispose(); navDebugMesh = null; }
+    if (!navDebugOn) return;
+    var lines = [], colors = [];
+    function W(x, z, y) { return new Vector3(OX - x, y || 0.06, z - OZ); }
+    function seg(a, b, c) {
+      lines.push([a, b]);
+      colors.push([c, c]);
+    }
+    var RED = new Color4(1, 0.2, 0.2, 1), GRN = new Color4(0.2, 1, 0.3, 1),
+        YEL = new Color4(1, 0.9, 0.2, 1), CYN = new Color4(0.2, 0.9, 1, 1),
+        MAG = new Color4(1, 0.3, 1, 1);
+    var g = navGrid(), cell = NAV.cell;
+    allWalkers().forEach(function (p) {
+      var ci = Math.floor((p.x - NAV.x1) / cell);
+      var cj = Math.floor((p.z - NAV.z1) / cell);
+      for (var j = cj - 16; j <= cj + 16; j++)
+        for (var i = ci - 16; i <= ci + 16; i++) {
+          if (i < 0 || j < 0 || i >= g.nx || j >= g.nz) continue;
+          if (!g.blocked[j * g.nx + i]) continue;
+          var cx = NAV.x1 + (i + 0.5) * cell;
+          var cz = NAV.z1 + (j + 0.5) * cell;
+          seg(W(cx - 0.09, cz - 0.09), W(cx + 0.09, cz + 0.09), RED);
+        }
+      if (p._pathPts && p._pathPts.length) {
+        var prev = W(p.x, p.z, 0.12);
+        p._pathPts.forEach(function (pt) {
+          var cur = W(pt.x, pt.z, 0.12);
+          seg(prev, cur, GRN); prev = cur;
+        });
+      }
+      if (p._trail && p._trail.length > 1)
+        for (var t = 1; t < p._trail.length; t++)
+          seg(W(p._trail[t - 1].x, p._trail[t - 1].z, 0.04),
+              W(p._trail[t].x, p._trail[t].z, 0.04), YEL);
+      if (p.finalGoal)
+        seg(W(p.finalGoal.x - 0.25, p.finalGoal.z, 0.2),
+            W(p.finalGoal.x + 0.25, p.finalGoal.z, 0.2), CYN);
+    });
+    SMART_OBJECTS.forEach(function (o) {
+      seg(W(o.use.x - 0.2, o.use.z - 0.2, 0.15),
+          W(o.use.x + 0.2, o.use.z + 0.2, 0.15), MAG);
+      seg(W(o.use.x - 0.2, o.use.z + 0.2, 0.15),
+          W(o.use.x + 0.2, o.use.z - 0.2, 0.15), MAG);
+    });
+    if (!lines.length) return;
+    navDebugMesh = MeshBuilder.CreateLineSystem("navDebug",
+      { lines: lines, colors: colors }, scene);
+    navDebugMesh.isPickable = false;
+  }
+  function navDebugState() {
+    var g = navGrid();
+    var blockedN = 0;
+    for (var i = 0; i < g.blocked.length; i++)
+      if (g.blocked[i]) blockedN++;
+    return { on: navDebugOn,
+      grid: { nx: g.nx, nz: g.nz, cell: NAV.cell,
+        blocked: blockedN,
+        walkable: g.blocked.length - blockedN },
+      avoidCells: Object.keys(navAvoidUntil).filter(function (k) {
+        return navAvoidUntil[k] > worldNow; }).length,
+      stuckLog: navStuckLog.slice(-12),
+      smartObjects: SMART_OBJECTS.map(function (o) {
+        return { key: o.key, kind: o.kind, room: o.room,
+          use: o.use, reservedBy: o.reservedBy || null }; }),
+      people: allWalkers().map(function (q) {
+        return { key: q._key || q.key || "?",
+          x: +q.x.toFixed(2), z: +q.z.toFixed(2),
+          room: roomAt(q.x, q.z), mode: q.mode,
+          speed: +(q.speedCur || 0).toFixed(2),
+          actualSpeed: +(q._actualSpeed || 0).toFixed(2),
+          goal: q.finalGoal || null, reason: q._navReason || null,
+          path: q._pathPts || [], trail: q._trail || [],
+          stuck: q._stuckCount || 0, navFails: q._navFails || 0,
+          doorHold: !!q._doorHold };
+      }) };
   }
   /* Person behaviour (v4.84 root rebuild). The old controller
      re-rolled a random turn rate (up to +-2.0rad/s) and speed mood
@@ -6513,6 +6828,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        the grid cannot know: other people (and edit-mode items),
        and even then mostly by slowing and yielding, not by
        bending the heading hard. */
+    // Blocked against a wall/furniture: turn to slide along it
+    // toward whichever tangent leads to the goal. Facing the
+    // goal through the wall is what read as an idiot walking
+    // into the wall; a person feels the wall and goes around.
+    if (p._blockedFor > 250) {
+      var nearSeg = null, nearD = 0.55;
+      for (var wi2 = 0; wi2 < WALL_SEGS.length; wi2++) {
+        var hd = segDist(p.x, p.z, WALL_SEGS[wi2]);
+        if (hd.d < nearD) { nearD = hd.d; nearSeg = hd; }
+      }
+      if (nearSeg) {
+        var awayW = Math.atan2(p.z - nearSeg.cz, p.x - nearSeg.cx);
+        var tw1 = awayW + Math.PI / 2, tw2 = awayW - Math.PI / 2;
+        var tangentW = Math.abs(angDiff(tw1, want)) <
+          Math.abs(angDiff(tw2, want)) ? tw1 : tw2;
+        p.dir += angDiff(tangentW, p.dir) * Math.min(1, dt * 3.2);
+        p._avoidSlow = Math.min(p._avoidSlow, 0.8);
+      }
+    }
     var obs = obstacles(p);
     for (var i = 0; i < obs.length; i++) {
       if (!obs[i].person && !obs[i].edit) continue;
@@ -6712,7 +7046,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function pickDestination2() { return pickDest(person2); }
   function startTrip2(goal) {
     person2.cruise = 0.72 + Math.random() * 0.32;
-    setPath(person2, goal);
+    return     setPath(person2, goal);
   }
   function updatePerson2(dt, now) {
     var p = person2;
@@ -6860,7 +7194,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function pickDestination3() { return pickDest(person3); }
   function startTrip3(goal, raw) {
     person3.cruise = 0.78 + Math.random() * 0.3;
-    setPath(person3, goal, raw);
+    return     setPath(person3, goal, raw);
   }
   function updatePerson3(dt, now) {
     var p = person3;
@@ -6900,14 +7234,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       p._rootY = Math.min(0, p._rootY + dt * 1.4); // stand back up
     person3PlanToWorld();
     if (p.mode === "fight") return; // fight controller sets anim weights
-    var wantBlend3 = p.speedCur > 0.04 ? 1 : 0;
+    var wantBlend3 = navAnim(p) > 0.04 ? 1 : 0;
     p.blend += Math.max(-dt / 0.45, Math.min(dt / 0.45, wantBlend3 - p.blend));
     if (c2Ready) {
       // walk clip (transplanted from v1) while moving, shovel while
       // standing around -- he still digs, he just no longer glides
       if (c2Walk) {
         if (!c2Walk.isPlaying) c2Walk.play(true);
-        c2Walk.speedRatio = Math.max(0.05, p.speedCur / WALK_NATURAL);
+        c2Walk.speedRatio = Math.max(0.05, navAnim(p) / WALK_NATURAL);
         c2Walk.setWeightForAllAnimatables(p.blend);
       }
       if (c2Anim) {
@@ -6995,7 +7329,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function pickDestination4() { return pickDest(person4); }
   function startTrip4(goal, raw) {
     person4.cruise = 0.74 + Math.random() * 0.32;
-    setPath(person4, goal, raw);
+    return     setPath(person4, goal, raw);
   }
   function updatePerson4(dt, now) {
     var p = person4;
@@ -7038,7 +7372,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       p._rootY = Math.min(0, p._rootY + dt * 1.4); // stand back up
     person4PlanToWorld();
     if (p.mode === "fight") return; // fight controller sets anim weights
-    var wantBlend = p.speedCur > 0.04 ? 1 : 0;
+    var wantBlend = navAnim(p) > 0.04 ? 1 : 0;
     p.blend += Math.max(-dt / 0.45, Math.min(dt / 0.45, wantBlend - p.blend));
     var wantDig = (p.mode === "idle" && now < p.digUntil && !p.readPhase && !p._campSit) ? 1 : 0;
     p.digBlend += Math.max(-dt / 0.6, Math.min(dt / 0.6, wantDig - p.digBlend));
@@ -7052,7 +7386,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (hReady) {
       if (hWalk) {
         if (!hWalk.isPlaying) hWalk.play(true);
-        hWalk.speedRatio = Math.max(0.05, p.speedCur / H_WALK_NATURAL);
+        hWalk.speedRatio = Math.max(0.05, navAnim(p) / H_WALK_NATURAL);
         hWalk.setWeightForAllAnimatables(p.blend);
       }
       if (hShovel) {
@@ -7394,7 +7728,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (clone.speedCur < 0.001 && clone.speedGoal === 0)
         clone.speedCur = 0;
       movePerson(clone, dt);
-      var wantBlend = clone.speedCur > 0.04 ? 1 : 0;
+      var wantBlend = navAnim(clone) > 0.04 ? 1 : 0;
       clone.blend += Math.max(-dt / 0.45,
         Math.min(dt / 0.45, wantBlend - clone.blend));
       clone._fade = Math.min(1, clone._fade + dt / 0.7);
@@ -7530,14 +7864,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       g.setWeightForAllAnimatables(W[k]);
     });
     if (p5Clips.Walking)
-      p5Clips.Walking.speedRatio = Math.max(0.05, p.speedCur / P5_WALK_NATURAL);
+      p5Clips.Walking.speedRatio = Math.max(0.05, navAnim(p) / P5_WALK_NATURAL);
     if (p5Clips.DrunkWalk)
-      p5Clips.DrunkWalk.speedRatio = Math.max(0.05, p.speedCur / 0.8);
+      p5Clips.DrunkWalk.speedRatio = Math.max(0.05, navAnim(p) / 0.8);
     p._clipWeights = W;
   }
   function startTrip5(goal, raw) {
     person5.cruise = 0.74 + Math.random() * 0.32;
-    setPath(person5, goal, raw);
+    return     setPath(person5, goal, raw);
   }
   // v5.00 reading behaviour: walk to the study bookshelf, take a
   // book, carry it to the living sofa, sit and read flipping
@@ -7884,7 +8218,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       p.guardW = Math.max(0, p.guardW - dt * 1.5);
       p.poseW = Math.max(0, p.poseW - dt * 2);
     }
-    var wantBlend = p.speedCur > 0.04 ? 1 : 0;
+    var wantBlend = navAnim(p) > 0.04 ? 1 : 0;
     p.blend += Math.max(-dt / 0.45, Math.min(dt / 0.45, wantBlend - p.blend));
     var wantDig = (p.mode === "idle" && now < p.digUntil && !p.readPhase) ? 1 : 0;
     p.digBlend += Math.max(-dt / 0.6, Math.min(dt / 0.6, wantDig - p.digBlend));
@@ -8019,14 +8353,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   loadDiego();
   function startTrip6(goal, raw) {
     person6.cruise = 0.78 + Math.random() * 0.3;
-    setPath(person6, goal, raw);
+    return     setPath(person6, goal, raw);
   }
   var DIEGO_EMOTES = ["Taunt", "FoldArms", "Angry", "Guard", "Dig",
     "Charleston", "Guitar", "Dancing", "Idle"];
   function diegoDecide(now) {
     var p = person6;
     // aggressive (Shoma 2026-12-16): mostly he hunts someone down
-    if (Math.random() < 0.78 && diegoStartHunt(p, startTrip6, now))
+    if (Math.random() < 0.92 && diegoStartHunt(p, startTrip6, now))
       return;
     var roll = Math.random();
     if (roll < 0.42) {
@@ -8256,7 +8590,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     movePerson(p, dt);
     person6PlanToWorld();
     if (p.mode === "fight") return; // fight controller sets anim weights
-    var wantBlend = p.speedCur > 0.04 ? 1 : 0;
+    var wantBlend = navAnim(p) > 0.04 ? 1 : 0;
     p.blend += Math.max(-dt / 0.45, Math.min(dt / 0.45, wantBlend - p.blend));
     var wantEmote = (p._emote && now < p._emote.until &&
       p.mode === "idle") ? 1 : 0;
@@ -8302,7 +8636,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var p = person6;
     var inFight = typeof fight !== "undefined" && fight.phase !== "none" &&
       fight.a && fight.b && (fight.a.key === "diego" || fight.b.key === "diego");
-    if (inFight && stand.state === "hidden") summonStand(now, now + 30000);
+    var huntClose = !!(p._hunt && p._hunt.f &&
+      Math.hypot(p._hunt.f.p.x - p.x, p._hunt.f.p.z - p.z) < 3.2 &&
+      losClear(p, p._hunt.f.p));
+    if ((inFight || huntClose) && stand.state === "hidden")
+      summonStand(now, now + 30000);
     if (standCall) {
       if (now < standCallUntil) {
         // centre lowered with the quarter-size bubble so its
@@ -8318,7 +8656,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (stand.state === "appear" && stand.t > 0.8) {
       stand.state = "accompany"; stand.t = 0;
     }
-    if (stand.state === "accompany" && !inFight) {
+    if (stand.state === "accompany" && !inFight && !huntClose) {
       stand.state = "vanish"; stand.t = 0;
     }
     // The World is a ghost: no wall/body collision at all (Shoma
@@ -8606,7 +8944,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   loadPuppet();
   function startTrip7(goal, raw) {
     person7.cruise = 0.72 + Math.random() * 0.28;
-    setPath(person7, goal, raw);
+    return     setPath(person7, goal, raw);
   }
   var PUPPET_EMOTES = ["Taunt", "FoldArms", "Angry", "Guard",
     "Charleston", "Guitar", "Dancing", "Scared", "Moonwalk", "Idle"];
@@ -8677,7 +9015,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     p._floatY += (floatTarget - p._floatY) * Math.min(1, dt * 2.5);
     person7PlanToWorld();
     if (p.mode === "fight") return; // fight controller sets anim weights
-    var wantBlend = p.speedCur > 0.04 ? 1 : 0;
+    var wantBlend = navAnim(p) > 0.04 ? 1 : 0;
     p.blend += Math.max(-dt / 0.5, Math.min(dt / 0.5, wantBlend - p.blend));
     var wantEmote = (p._emote && now < p._emote.until &&
       p.mode === "idle") ? 1 : 0;
@@ -8794,7 +9132,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   loadDiegoAsbr();
   function startTrip8(goal, raw) {
     person8.cruise = 1.05 + Math.random() * 0.3;
-    setPath(person8, goal, raw);
+    return     setPath(person8, goal, raw);
   }
   /* Aggressive Diegos (Shoma 2026-12-16): both Diegos chase
      other characters and attack them. A hunt picks a ready
@@ -8806,9 +9144,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function diegoHuntTarget(self) {
     if (typeof FIGHTERS === "undefined") return null;
     var pool = FIGHTERS.filter(function (f) {
+      // v7.76 (Shoma: Diego is not aggressive at all): the pool
+      // used to exclude anyone seated, reading or in a life
+      // activity -- which is nearly everybody nearly all the
+      // time, so hunts almost never even started. Diego attacks
+      // people sitting by the fire or reading; only settled
+      // sleep/toilet, down/air and an ongoing fight are spared.
+      var settled = f.p._act && f.p._act.phase !== "go" &&
+        (f.p._act.kind === "sleep" || f.p._act.kind === "toilet");
       return f.p !== self && f.ready() && f.p.mode !== "fight" &&
-        !f.p._act && !f.p._campSit && !f.p.readPhase &&
-        !(f.p._down > 0) && !f.p._air;
+        !settled && !(f.p._down > 0) && !f.p._air;
     });
     if (!pool.length) return null;
     // prefer the nearest, with some randomness so it is not
@@ -8827,27 +9172,34 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     p._hunt = { f: target, until: now + 60000, repathAt: 0 };
     p._emote = null;
     tripFn({ x: target.p.x, z: target.p.z });
-    p.cruise = Math.max(p.cruise, 1.15);
+    p.cruise = Math.max(p.cruise, 1.3);
     return true;
   }
   function diegoHuntTick(p, tripFn, now) {
     // returns true while the hunt owns this person's movement
     if (!p._hunt) return false;
     var t = p._hunt.f;
+    var preySettled = t.p._act && t.p._act.phase !== "go" &&
+      (t.p._act.kind === "sleep" || t.p._act.kind === "toilet");
     if (now > p._hunt.until || !t.ready() || t.p.mode === "fight" ||
-        t.p._act || p.mode === "fight") {
+        preySettled || p.mode === "fight") {
       p._hunt = null;
       return false;
     }
     var d = Math.hypot(t.p.x - p.x, t.p.z - p.z);
-    if (d < 2.45) {
-      // in range: face them and press in; updateFight starts
-      // the brawl from here (Diego cooldown is short)
+    if (d < 3.2 && losClear(p, t.p) && p === person6)
+      summonStand(now, now + 30000); // The World comes out for the kill
+    if (d < 2.45 && losClear(p, t.p)) {
+      // in range with line of sight: face them and press in;
+      // updateFight starts the brawl from here (Diego cooldown
+      // is short). Without line of sight this used to press
+      // straight into the wall between them until the 60s hunt
+      // expired -- fall through to grid re-pathing instead.
       p.dir += Math.max(-0.09, Math.min(0.09,
         angDiff(Math.atan2(t.p.z - p.z, t.p.x - p.x), p.dir)));
       if (d > 1.15 && p.mode !== "walk") {
         tripFn({ x: t.p.x, z: t.p.z });
-        p.cruise = Math.max(p.cruise, 1.15);
+        p.cruise = Math.max(p.cruise, 1.3);
       }
       return true;
     }
@@ -8857,7 +9209,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
            p.finalGoal.z - t.p.z) > 1.6)) {
       p._hunt.repathAt = now + 1300;
       tripFn({ x: t.p.x, z: t.p.z });
-      p.cruise = Math.max(p.cruise, 1.15);
+      p.cruise = Math.max(p.cruise, 1.3);
     }
     return true;
   }
@@ -8865,7 +9217,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     "spa_01", "spa_03", "spa_04", "bas_jump", "bas_nut"];
   function diegoAsbrDecide(now) {
     var p = person8;
-    if (Math.random() < 0.78 && diegoStartHunt(p, startTrip8, now))
+    if (Math.random() < 0.92 && diegoStartHunt(p, startTrip8, now))
       return;
     if (Math.random() < 0.55) {
       var pool = DA_EMOTES.filter(function (n) { return daClips[n]; });
@@ -8932,7 +9284,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     movePerson(p, dt);
     person8PlanToWorld();
     if (p.mode === "fight") return; // fight controller sets anim weights
-    var wantBlend = p.speedCur > 0.04 ? 1 : 0;
+    var wantBlend = navAnim(p) > 0.04 ? 1 : 0;
     p.blend += Math.max(-dt / 0.4, Math.min(dt / 0.4, wantBlend - p.blend));
     var wantEmote = (p._emote && now < p._emote.until &&
       p.mode === "idle") ? 1 : 0;
@@ -9133,8 +9485,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (d < 0.02) return d;
     var step = Math.min(d, speed * dt);
     var steps = Math.max(1, Math.ceil(step / 0.035));
+    var ox0 = p.x, oz0 = p.z;
     for (var i = 0; i < steps; i++) {
       p.x += dx / d * step / steps; p.z += dz / d * step / steps;
+      collideWalls(p);
+      resolveBodyColliders(p);
+    }
+    var alongF = (p.x - ox0) * dx / d + (p.z - oz0) * dz / d;
+    if (step > 0.01 && alongF < step * 0.25) {
+      // direct line is walled: slide tangentially toward the
+      // side that closes on the target instead of grinding
+      var txv = -dz / d, tzv = dx / d;
+      var sgnF = ((tx - p.x) * txv + (tz - p.z) * tzv) >= 0 ? 1 : -1;
+      p.x += txv * sgnF * step * 0.8;
+      p.z += tzv * sgnF * step * 0.8;
       collideWalls(p);
       resolveBodyColliders(p);
     }
@@ -9289,6 +9653,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     [fa, fb].forEach(function (f) {
       f.p.mode = "fight"; f.p.goal = null; f.p.speedGoal = 0;
       f.p._campSit = false; f.p._campPending = null; f.p._rootY = 0;
+      // Diego drags seated/reading/busy people into the brawl:
+      // drop the interrupted activity so its controller cannot
+      // steer the body mid-fight (life re-decides afterwards)
+      f.p._act = null; f.p.readPhase = null; f.p._hunt = null;
       if (f.key === "person5") person5.sitBlend = 0;
       f.p._hp = 100; f.p._kb = null; f.p._air = null;
       f.p._down = 0; f.p._getup = 0; f.p._pitch = 0;
@@ -9371,42 +9739,55 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       for (var pi = 0; pi < FIGHTERS.length; pi++)
         for (var pj = pi + 1; pj < FIGHTERS.length; pj++)
           pairs.push([pi, pj]);
-      var best = null, bestD = 2.6; // v5.11: opponent must be near
+      // v7.76: candidates are judged per pair. The old code kept
+      // only the single nearest pair and applied the general
+      // 60-90s cooldown to it, so a nearby non-Diego pair (or the
+      // cooldown itself) silently vetoed Diego standing right
+      // next to his prey -- no fight, and The World never came
+      // out. Diego pairs go first on their own short cooldown;
+      // seated/reading/busy prey is fair game for them; the
+      // bladder/sleepy gate reads each fighter's own life state
+      // (Diego/Puppet/ASBR have none, not person5's by default).
+      var cands = [];
       pairs.forEach(function (pr) {
         var fa = FIGHTERS[pr[0]], fb = FIGHTERS[pr[1]];
         if (!fa.ready() || !fb.ready()) return;
         if (fa.p.mode === "fight" || fb.p.mode === "fight") return;
-        if (fa.p._act || fb.p._act) return; // eating/sleeping/toilet: no brawl
-        if (fa.p._campSit || fb.p._campSit) return; // seated: no brawl
-        if (fa.p.readPhase || fb.p.readPhase) return;
-        var na = lifeState.people[fa.key === "constantine2" ? "person3"
-          : fa.key === "human4" ? "person4" : "person5"];
-        var nb = lifeState.people[fb.key === "constantine2" ? "person3"
-          : fb.key === "human4" ? "person4" : "person5"];
-        if (na.bladder > 90 || nb.bladder > 90 ||
-            na.sleepy > 92 || nb.sleepy > 92) return; // desperate: no fight
-        if (person5.readPhase && (fa.key === "person5" || fb.key === "person5")) return; // do not brawl with the reader
+        var diegoPair = fa.key === "diego" || fb.key === "diego" ||
+          fa.key === "diegoAsbr" || fb.key === "diegoAsbr";
+        function settled(f) {
+          return f.p._act && f.p._act.phase !== "go" &&
+            (f.p._act.kind === "sleep" || f.p._act.kind === "toilet");
+        }
+        if (settled(fa) || settled(fb)) return;
+        if (!diegoPair) {
+          if (fa.p._act || fb.p._act) return;
+          if (fa.p._campSit || fb.p._campSit) return;
+          if (fa.p.readPhase || fb.p.readPhase) return;
+        }
+        function needs(f) {
+          var k = f.key === "constantine2" ? "person3"
+            : f.key === "human4" ? "person4"
+            : f.key === "person5" ? "person5" : null;
+          return k ? lifeState.people[k] : null;
+        }
+        var na = needs(fa), nb = needs(fb);
+        if (!diegoPair && ((na && (na.bladder > 90 || na.sleepy > 92)) ||
+            (nb && (nb.bladder > 90 || nb.sleepy > 92)))) return;
         var d = fighterDist(fa, fb);
-        if (d < bestD && losClear(fa.p, fb.p)) { bestD = d; best = [fa, fb]; } // no fighting through walls
+        if (d >= 2.6 || !losClear(fa.p, fb.p)) return;
+        var irrit = Math.max(na ? Math.max(na.hunger, na.sleepy) : 0,
+                             nb ? Math.max(nb.hunger, nb.sleepy) : 0);
+        var cdOk = diegoPair
+          ? now >= (fight._diegoCdUntil || 0)
+          : now >= fight.cooldownUntil ||
+            (irrit > 70 && now >= fight.cooldownUntil - 9000);
+        if (cdOk) cands.push({ fa: fa, fb: fb, d: d, diego: diegoPair });
       });
-      // hungry / sleepy people get irritable: fights start sooner
-      var irrit = 0;
-      if (best) {
-        [best[0], best[1]].forEach(function (f) {
-          var nn = lifeState.people[f.key === "constantine2" ? "person3"
-            : f.key === "human4" ? "person4" : "person5"];
-          irrit = Math.max(irrit, nn.hunger, nn.sleepy);
-        });
-      }
-      var diegoPair = best && (best[0].key === "diego" ||
-        best[1].key === "diego" || best[0].key === "diegoAsbr" ||
-        best[1].key === "diegoAsbr");
-      var cdOk = now >= fight.cooldownUntil ||
-        (irrit > 70 && now >= fight.cooldownUntil - 9000) ||
-        // aggressive Diegos: a chase ends in an attack, not a
-        // minute of standing around (Shoma 2026-12-16)
-        (diegoPair && now >= (fight._diegoCdUntil || 0));
-      if (best && cdOk) startFight(now, best[0], best[1]);
+      cands.sort(function (a, b) {
+        return (b.diego - a.diego) || (a.d - b.d);
+      });
+      if (cands.length) startFight(now, cands[0].fa, cands[0].fb);
       // v5.11: nobody is sent hunting for a fight any more; a
       // brawl only starts when two people actually come near
       return;
@@ -9440,7 +9821,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var idle = f.idle();
         if (walk) {
           walk.setWeightForAllAnimatables(f.p.blend);
-          walk.speedRatio = Math.max(0.05, f.p.speedCur / f.walkNatural);
+          walk.speedRatio = Math.max(0.05, navAnim(f.p) / f.walkNatural);
         }
         if (idle) idle.setWeightForAllAnimatables(1 - f.p.blend);
         var clips = f.clips();
@@ -9488,7 +9869,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var walk = f.walk(), idle = f.idle();
         if (walk) {
           walk.setWeightForAllAnimatables(f.p.blend);
-          walk.speedRatio = Math.max(0.05, f.p.speedCur / f.walkNatural);
+          walk.speedRatio = Math.max(0.05, navAnim(f.p) / f.walkNatural);
         }
         if (idle) idle.setWeightForAllAnimatables(1 - f.p.blend);
         var clips = f.clips();
@@ -9882,9 +10263,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return key === "person3" ? person3 : key === "person4" ? person4 : person5;
   }
   function lifeTrip(key, goal, raw) {
-    if (key === "person3") startTrip3(goal, raw);
-    else if (key === "person4") startTrip4(goal, raw);
-    else startTrip5(goal, raw);
+    if (key === "person3") return startTrip3(goal, raw);
+    if (key === "person4") return startTrip4(goal, raw);
+    return startTrip5(goal, raw);
   }
   function lifeDefaultState() {
     var now = new Date();
@@ -10193,6 +10574,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // interrupt it. Only bladder emergency (handled by the caller)
     // or an explicit debug force may replace it.
     if (p._act && !force && kind !== "toilet") return false;
+    var smartKey = smartKeyForActivity(kind, key);
+    if (smartKey && !smartReserve(smartKey, key, now)) {
+      p.modeUntil = now + 4000 + Math.random() * 3000;
+      return false; // somebody is using it; choose/wait, don't pile in
+    }
     var idx = key === "person3" ? 0 : key === "person4" ? 1 : 2;
     var goal, settle = null, room = LIFE_ACT[kind].room;
     var standGoal = null;
@@ -10229,6 +10615,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           Math.random() * Math.max(0.2, rc2[3] - rc2[1] - 1.4) });
     }
     p._act = { kind: kind, phase: "go", room: room, settle: settle,
+      smartKey: smartKey,
       standGoal: standGoal, goal: goal, retries: 0,
       partner: opts && opts.partner ? opts.partner : null,
       retargetAt: 0,
@@ -10238,11 +10625,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (room) mem0.visits[room] = (mem0.visits[room] || 0) + 1; }
     p.digUntil = 0;
     if (key === "person5" && p.readPhase) cancelReading();
-    lifeTrip(key, goal, kind !== "clean");
+    if (!lifeTrip(key, goal, kind !== "clean")) {
+      // No route exists: learn it now, do not walk at the wall.
+      if (smartKey) smartRelease(smartKey, key);
+      p._act = null;
+      lifeFailNote(key, kind);
+      p.modeUntil = now + 1500 + Math.random() * 2000;
+      return false;
+    }
     return true;
   }
   function lifeEndActivity(key, now) {
     var p = lifePersonObj(key);
+    if (p._act && p._act.smartKey)
+      smartRelease(p._act.smartKey, key);
     var doneKind = p._act ? p._act.kind : null;
     var needsE = lifeState.people[key];
     // v7.71: acts chain the way a person's morning does, instead
@@ -14579,6 +14975,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             room: roomAt(q.x, q.z), mode: q.mode,
             dirDeg: Math.round(q.dir * 180 / Math.PI),
             speed: +(q.speedCur || 0).toFixed(2),
+            actualSpeed: +(q._actualSpeed || 0).toFixed(2),
             groundY: +(q._groundY || 0).toFixed(3),
             goal: q.finalGoal ? { x: +q.finalGoal.x.toFixed(2),
               z: +q.finalGoal.z.toFixed(2) } : null,
@@ -14604,6 +15001,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (q.readPhase) cancelReading();
       setPath(q, { x: x, z: z });
       return window.HVWorld.getNav();
+    },
+    getNavDebug: function () { return navDebugState(); },
+    setNavDebug: function (on) {
+      navDebugOn = !!on;
+      if (!navDebugOn && navDebugMesh) {
+        navDebugMesh.dispose(); navDebugMesh = null;
+      }
+      if (navDebugOn) navDebugDraw();
+      return navDebugState();
     },
     routeTest: function (x1, z1, x2, z2) {
       var pts = gridPath({ x: x1, z: z1 },
