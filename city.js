@@ -5939,13 +5939,20 @@ window.gzRetryAudioAfterRelay=function(){
 };
 function gzDecodeBufs(){
  if(!gzAudio.ctx||gzAudio.ctx.state!=="running"||gzAudio.decoding)return;
- var pr=[["eewB64","eewBuf"],["tsunamiB64","tsunamiBuf"],
+ /* v7.68 (Shoma 2026-12-17 12:17: no footsteps): the
+    walking sounds decode FIRST. They used to sit tenth
+    in this queue behind the alerts, the beam clips and
+    the big embedded breath, so on a slow device he could
+    be walking the town before the footfall buffer even
+    existed -- and a non-priority play with no buffer is
+    silently dropped. */
+ var pr=[["stepB64","stepBuf"],["crashB64","crashBuf"],
+         ["eewB64","eewBuf"],["tsunamiB64","tsunamiBuf"],
          ["broadcastB64","broadcastBuf"],
          ["beamClipB64","beamClipBuf"],
          ["gachanB64","gachanBuf"],["inhaleB64","inhaleBuf"],
          ["finB64","finBuf"],["breathB64","breathBuf"],
-         ["explosionB64","explosionBuf"],["stepB64","stepBuf"],
-         ["crashB64","crashBuf"],["beamB64","beamBuf"],
+         ["explosionB64","explosionBuf"],["beamB64","beamBuf"],
          ["swimB64","swimBuf"],["seaB64","seaBuf"]]
   .filter(function(x){return gzAudio[x[0]]&&!gzAudio[x[1]];})[0];
  if(!pr)return;
@@ -6629,8 +6636,28 @@ function gzFootPlant(){
  /* v5.90: each landed step is a small earthquake --
     step sample pitched down, delayed ground rumble,
     hard shake */
- gzPlayBuf(gzAudio.stepBuf,1.0*vol,0.70+rnd()*0.06);
- gzPlayBuf(gzAudio.crashBuf,0.38*vol,0.52+rnd()*0.05,0.16);
+ /* v7.68 (Shoma 2026-12-17 12:17: "no footsteps"):
+    the step clip is almost all sub-bass -- measured on
+    the real relay clip, mean -16.7dB raw but -31.2dB
+    after the era chain's 90Hz highpass, peak -0.4 ->
+    -13.9dB. Routed through eraInput like the BGM, the
+    footfall was cut by ~14dB and buried under the
+    Suite: effectively silent on the phone. Same lesson
+    as the dorsal-fin scrape (v6.67). The footfall and
+    its delayed ground rumble now go direct to the
+    destination as priority voices (never dropped by
+    the source cap, retried while the context wakes),
+    with a 5ms attack so the transient does not trip
+    the device limiter and pump the BGM (v7.64). If the
+    step buffer is not decoded yet, kick loading /
+    fallback / decode and let the crash sample carry
+    this one plant instead of silence. */
+ if(!gzAudio.stepBuf){ gzEnsureCtx(); gzLoadAudio();
+  gzFallbackSe(); gzDecodeBufs(); }
+ gzPlayBuf(gzAudio.stepBuf||gzAudio.crashBuf,0.88*vol,
+  0.70+rnd()*0.06,0,{direct:true,priority:true,attack:0.005});
+ gzPlayBuf(gzAudio.crashBuf,0.34*vol,0.52+rnd()*0.05,0.16,
+  {direct:true,priority:true,attack:0.005});
  gz.shake=Math.min(1.5,gz.shake+0.55*vol); /* v6.90: footfall tremor, halved */
  if(_ft&&(_ft.t==="sea"||_ft.t==="shore")){
   gzFire.push({kind:"splash",x:fx,y:fy,z:elevAt(fx,fy),
