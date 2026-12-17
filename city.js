@@ -10498,11 +10498,27 @@ var gzHeli={wait:0,t:-1,x:0,y:0,alt:0,ang:0,beam:0,depart:0,
    hold station on his flanks with their own searchlights,
    can be shot down by the same physical hazards, and a
    replacement arrives about three minutes after a loss. */
-var gzHelis=[0,1].map(function(i){
+/* v7.96 (Shoma 2026-12-17 16:41): after landfall the
+   helicopters keep coming -- near, middle and far.
+   The first two wingmen fly the old duty (unlock -1);
+   the rest are dispatched one by one as landT grows,
+   taking station in a near ring (rad ~8-9), a middle
+   ring (rad ~15-17) and a far ring (rad ~20-30, higher),
+   so the sky fills in layers instead of three machines
+   forever. [phase, rad, altT, unlock seconds after
+   landfall] */
+var gzHeliFleet=[
+ [2.25,11.5,385,-1],[-2.25,13.5,430,-1],
+ [1.15,8.2,320,15],[-1.15,9.0,350,40],
+ [2.9,15.5,450,70],[-2.9,17,470,105],
+ [0.55,22,520,145],[-0.55,25,545,190],
+ [1.85,20,500,240],[-1.85,27,560,300],
+ [3.05,30,580,375]];
+var gzHelis=gzHeliFleet.map(function(f,i){
  return {t:-1,x:0,y:0,alt:0,ang:0,beam:0,state:"off",
   hp:100,spin:0,spinV:0,vx:0,vy:0,vz:0,roll:0,smokeT:0,
-  hitKey:"",wait:i===0?-20:-55,phase:i===0?2.25:-2.25,
-  rad:i===0?11.5:13.5,altT:i===0?385:430,bank:0,pitchF:0,
+  hitKey:"",wait:i===0?-20:(i===1?-55:0),phase:f[0],
+  rad:f[1],altT:f[2],unlock:f[3],bank:0,pitchF:0,
   aimX:null,aimY:null,aimZ:205,cause:""};
 });
 function gzWingLose(h,cause,explodeNow){
@@ -10556,6 +10572,12 @@ function gzWingCrashLand(h){
 function gzHelisUpdate(dt,want,investigating){
  gzHelis.forEach(function(h){
   if(h.t<0){
+   /* v7.96: reinforcement wingmen stay grounded until
+      their turn after landfall (landT seconds). */
+   if(h.unlock>=0&&!(gz.landed&&gz.landT!=null&&
+      gz.landT>=h.unlock&&gz.landT<999)){
+    h.wait=Math.min(h.wait,0);return;
+   }
    h.wait=want?h.wait+dt:(h.wait<0?h.wait+dt:0);
    if(h.wait>(investigating?24:10)){
     h.t=0;h.state="fly";h.hp=100;h.spin=0;h.spinV=0;
@@ -10634,7 +10656,8 @@ function gzHelisUpdate(dt,want,investigating){
   if(!want){tx=Math.max(2,Math.min(W-2,gz.x+20));
    ty=Math.max(-8,coastY(tx)-38);}
   var dx=tx-h.x,dy=ty-h.y,d=Math.hypot(dx,dy);
-  var spd=Math.min(investigating?3.4:2.9,0.45+d*0.30);
+  var spd=Math.min(investigating?3.4:(h.rad>18?3.8:2.9),
+   0.45+d*0.30);
   var prevAng=h.ang;
   if(d>0.01){var st=Math.min(d,spd*dt);
    h.x+=dx/d*st;h.y+=dy/d*st;h.ang=Math.atan2(dy,dx);}
@@ -10996,8 +11019,14 @@ function gzHeliUpdate(dt){
     helicopter left over from before kept tracking.
     Now: no helicopter until the ship's crew has
     spotted him and reported it, whatever the hour. */
+ /* v7.96 (Shoma 16:41): once he is ashore the response
+    keeps building whatever the hour -- near, middle and
+    far helicopters are dispatched in turn (gzHeliFleet),
+    not only the night searchlight duty. */
+ var landedDuty=gzHeliPresent()&&gz.landed&&
+  gz.landT!=null&&gz.landT>=0&&gz.landT<999;
  var want=gzHeliPresent()&&gz.reported&&(env.night>0.30||
-  investigating);
+  investigating||landedDuty);
  gzHelisUpdate(dt,want,investigating);
  if(gzHeli.t<0){
   /* the time lag (v6.76, Shoma 08:41: discovery,
