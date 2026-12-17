@@ -631,7 +631,6 @@
           '<video class="hv-vp-video" playsinline preload="auto"></video>' +
           '<div class="hv-vp-live" style="display:none" ' +
             'title="ライブ映像"></div>' +
-          '<div class="hv-vp-press" title="左のVideo Playerボタン：1回で映像リスト、ダブルクリックで再生"></div>' +
           '<div class="hv-vp-side">' +
             '<button type="button" class="hv-vp-sbtn" data-vp="open" aria-label="開く" title="開く">' +
               '<img class="hv-vp-pixicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAkUlEQVR4nGNgGOqAEYn9nwg1ZFvw////BuwKGBsosoSJkAKoxf9JwKgOhJnz4oQDuY5EARIWB5DNZWBBlhQ330+R4S9POmKIsTAgeQubAjLBfwaoL1gYGBgYXpxwYBA3d6CKyS9OwIOJgYGBiEimFIxaMGoB5QCekw9OXEAVAzUsFFD48LKIKqZjmjsKRgEVAACE/yY6ywZ92gAAAABJRU5ErkJggg==" alt=""></button>' +
@@ -683,12 +682,6 @@
     });
     vpVideo.addEventListener("play", function () {
       vpDuck(!vpVideo.muted);
-    });
-    vpVideo.addEventListener("click", function () {
-      if (vpCanPlay() && vpMode !== "idle" && vpVideo.muted) {
-        vpVideo.muted = false; vpVideo.volume = 1;
-        var pr = vpVideo.play(); if (pr && pr.catch) pr.catch(function () {});
-      }
     });
     vpVideo.addEventListener("pause", function () { vpDuck(false); });
     vpVideo.addEventListener("error", function () {
@@ -762,7 +755,7 @@
        Manual timing because iOS double-tap does not
        reliably deliver dblclick. A row press only
        selects. */
-    var vpLastPressAt = 0, vpRowTimer = null, vpRowIdx = -1;
+    var vpRowTimer = null, vpRowIdx = -1;
     /* v7.203 (Shoma 2026-12-18 04:36: selection still
        does not work on the iPhone). The press path was
        click-only, but the global title-bar drag handler
@@ -788,37 +781,19 @@
        pointerdown disarms it. Shoma 06:16: no visible
        list button in the title bar; the press he meant
        is the Video Player button in the left toolbar
-       (one press lists, double click plays). */
+       (one press lists, double click plays).
+       v7.240 (Shoma 06:16): the playing picture itself
+       carries no tap function at all -- no press overlay
+       and no whole-player press. Only list rows (select /
+       double-press play) and the window buttons act here;
+       selection/play timing lives on the left button. */
     var vpDownPos = null, vpClickTwin = false,
         vpClickTwinTimer = null;
-    function vpPlayCurrent() {
-      vpToggleList(false);
-      if (vpVideo && vpVideo.src) {
-        vpVideo.muted = false; vpVideo.volume = 1;
-        var pr2 = vpVideo.play();
-        if (pr2 && pr2.catch) pr2.catch(function () {});
-      } else vpPickSource(vpIdleIndex);
-    }
-    function vpPlayerPress() {
-      var now = Date.now();
-      if (now - vpLastPressAt < 500) {
-        vpLastPressAt = 0;
-        vpPlayCurrent();
-        return;
-      }
-      vpLastPressAt = now;
-      vpToggleList();
-    }
     function vpPressSig(target) {
       if (!target || !target.closest) return "";
       var pick = target.closest("[data-vp-pick]");
       if (pick) return "pick:" + pick.getAttribute("data-vp-pick");
-      if (target.classList &&
-          target.classList.contains("hv-vp-x")) return "x";
-      if (target.closest("[data-vp]")) return "";
-      if (target.closest(".hv-vp-seek")) return "";
-      if (!vpCity && target.closest(".hv-vp-titlebar")) return "";
-      return "player";
+      return ""; /* picture/window: no tap function */
     }
     function vpHandlePress(target) {
       var sig = vpPressSig(target);
@@ -838,9 +813,7 @@
         }
         return true;
       }
-      if (sig === "x") { closeVideoPlayer(); return true; }
-      vpPlayerPress();
-      return true;
+      return false;
     }
     vp.addEventListener("pointerdown", function (e) {
       if (e.isPrimary === false) return;
@@ -1352,7 +1325,7 @@
     clipReady: function (name) {
       return !!(vpCache[name] && vpCache[name].url);
     },
-    /* v7.238 (Shoma 06:16): the tap he meant is this
+    /* v7.238/v7.240 (Shoma 06:16): the tap he meant is this
        left-toolbar Video Player button, not the player
        window and not a list button in its title bar.
        One press opens the player (a bit larger now)
@@ -1361,17 +1334,21 @@
        window x. */
     toggle: function () {
       buildVideoPlayer();
-      if (vpCity) { vpAnchorCity(); return; }
-      vpMode = "manual";
       var now = Date.now();
       if (now - vpToolbarPressAt < 500) {
         vpToolbarPressAt = 0;
-        if (vp.style.display === "none") openVideoPlayer();
         vpToggleList(false);
-        vpPlayWithSound();
+        if (vpCity) { vpAnchorCity(); vpPickSource(vpListSel); return; }
+        vpMode = "manual";
+        if (vp.style.display === "none") openVideoPlayer();
+        var sel = VP_IDLE_SOURCES[vpListSel];
+        if (sel && sel.kind === "clip") vpPickSource(vpListSel);
+        else vpPlayWithSound();
         return;
       }
       vpToolbarPressAt = now;
+      if (vpCity) { vpAnchorCity(); vpToggleList(true); return; }
+      vpMode = "manual";
       if (vp.style.display === "none") openVideoPlayer();
       vpToggleList(true);
     },

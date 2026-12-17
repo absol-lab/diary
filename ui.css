@@ -1296,9 +1296,6 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
    size. A selected row is outlined, the playing row
    stays navy. */
 .hv-vp-main{ position:relative; }
-.hv-vp-press{ position:absolute; left:0; top:0; bottom:0;
-  right:0; z-index:2; touch-action:manipulation;
-  -webkit-touch-callout:none; user-select:none; }
 .hv-vp-side{ position:relative; z-index:3; }
 .hv-vp-list{ position:absolute; right:0; top:calc(100% + 2px);
   z-index:210; width:min(78vw,260px); padding:3px;
