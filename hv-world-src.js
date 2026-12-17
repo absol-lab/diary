@@ -8323,7 +8323,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var DIEGO_SCALE = 1.86 / 1.898;
   var stand = { state: "hidden", t: 0, until: 0, x: person6.x, z: person6.z,
     dir: person6.dir, y: 0, punchSide: 0, lastStrike: -1,
-    owner: null, ownerKey: null };
+    owner: null, ownerKey: null, shownAsbr: false };
+  /* ASBR The World (Shoma 2026-12-17 17:02: the ASBR one's model
+     does not move properly): until now the ASBR Diego summoned
+     the Sketchfab Diego's stand, whose retargeted clips are not
+     his. The ASBR model + its 19 native clips existed locally
+     (theworld-asbr-opt.glb, loose-parts fixed) but were never
+     integrated. It now loads through the relay like ASBR Diego
+     (rights-ambiguous, not in this public repository; the fetch
+     route is traceable, so not fully private) and is the stand
+     shown for the ASBR Diego, moving on bas_s_nut / atk_5m /
+     atk_5h_0. The Sketchfab stand remains for the Sketchfab
+     Diego and as fallback until the ASBR model arrives. */
+  var waNode = null, waReady = false, waClips = {};
+  var WA_SCALE = 1.95 / 2.024; // model height -> stand height
+  var waState = { ready: false, loading: false,
+    diag: { state: "idle", attempts: 0, error: null,
+      source: null, lastTry: 0 } };
   standRoot.setEnabled(false);
   function person6PlanToWorld() {
     person6Root.position.set(OX - person6.x,
@@ -8802,9 +8818,24 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     standRoot.position.set(OX - stand.x, stand.y, stand.z - OZ);
     standRoot.rotation.y =
       Math.atan2(-Math.cos(stand.dir), Math.sin(stand.dir));
+    var useAsbr = stand.ownerKey === "diegoAsbr" && waReady;
+    if (useAsbr !== stand.shownAsbr) {
+      stand.shownAsbr = useAsbr;
+      if (standNode) standNode.setEnabled(!useAsbr);
+      if (waNode) waNode.setEnabled(useAsbr);
+      // silence the stand that just left the stage
+      var offClips = useAsbr ? wClips : waClips;
+      Object.keys(offClips).forEach(function (n) {
+        offClips[n].setWeightForAllAnimatables(0);
+      });
+    }
     if (standNode) {
       var s = DIEGO_SCALE * (0.55 + 0.45 * ease);
       standNode.scaling.set(s, s, s);
+    }
+    if (waNode) {
+      var ws = WA_SCALE * (0.55 + 0.45 * ease);
+      waNode.scaling.set(ws, ws, ws);
     }
     // clips: barrage while the stand attacks, guard in a brawl,
     // idle float otherwise
@@ -8818,15 +8849,36 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var pg = wClips[wantClip];
       if (pg) { pg.stop(); pg.start(true, 1.7, pg.from, pg.to); }
     }
-    Object.keys(wClips).forEach(function (n) {
-      var g = wClips[n];
-      if (n === wantClip) {
-        if (!g.isPlaying) g.start(true, standAttacking ? 1.7 : 1.0);
-        g.setWeightForAllAnimatables(1);
-      } else {
-        g.setWeightForAllAnimatables(0);
+    if (useAsbr) {
+      // native ASBR motions only: bas_s_nut float/idle (also the
+      // guard), atk_5m / atk_5h_0 alternating punches
+      var waWant = standAttacking
+        ? (stand.punchSide ? "atk_5h_0" : "atk_5m") : "bas_s_nut";
+      if (standAttacking && fight.strikes !== stand._waStrike) {
+        stand._waStrike = fight.strikes;
+        var wg = waClips[waWant];
+        if (wg) { wg.stop(); wg.start(true, 1.5, wg.from, wg.to); }
       }
-    });
+      Object.keys(waClips).forEach(function (n) {
+        var g = waClips[n];
+        if (n === waWant) {
+          if (!g.isPlaying) g.start(true, standAttacking ? 1.5 : 1.0);
+          g.setWeightForAllAnimatables(1);
+        } else {
+          g.setWeightForAllAnimatables(0);
+        }
+      });
+    } else {
+      Object.keys(wClips).forEach(function (n) {
+        var g = wClips[n];
+        if (n === wantClip) {
+          if (!g.isPlaying) g.start(true, standAttacking ? 1.7 : 1.0);
+          g.setWeightForAllAnimatables(1);
+        } else {
+          g.setWeightForAllAnimatables(0);
+        }
+      });
+    }
   }
 
   /* Relay-model loader shared by the Puppet and ASBR Diego
@@ -9229,6 +9281,41 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   }
   loadDiegoAsbr();
+  function loadWorldAsbr() {
+    loadRelayModel(waState, "damplow-theworld-asbr.json", 2769699, 1,
+      function (res) {
+      waNode = new TransformNode("worldAsbrModel", scene);
+      waNode.parent = standRoot;
+      // 152 joints as vertex uniforms can exceed the iPhone GPU
+      // limit (the ASBR Diego fix); bone matrices in a texture
+      (res.skeletons || []).forEach(function (sk) {
+        sk.useTextureToStoreBoneMatrices = true;
+      });
+      res.meshes.forEach(function (m) {
+        if (!m.parent || m.name === "__root__") m.parent = waNode;
+        m.isPickable = false; m.receiveShadows = true;
+        m.alwaysSelectAsActiveMesh = true;
+        litPersonMesh(m);
+        if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
+      });
+      res.transformNodes.forEach(function (n) {
+        if (!n.parent) n.parent = waNode;
+      });
+      waNode.scaling.set(WA_SCALE, WA_SCALE, WA_SCALE);
+      waNode.rotation.y = 0; // faces +Z like ASBR Diego
+      (res.animationGroups || []).forEach(function (g) {
+        waClips[g.name] = g;
+        g.start(true, 1.0);
+        g.setWeightForAllAnimatables(g.name === "bas_s_nut" ? 1 : 0);
+      });
+      waReady = true;
+      waState.ready = true;
+      waNode.setEnabled(false); // shown by updateStand for ASBR Diego
+      stand.shownAsbr = false;
+      refreshReflectionLists();
+    });
+  }
+  loadWorldAsbr();
   function startTrip8(goal, raw) {
     person8.cruise = 1.05 + Math.random() * 0.3;
     return     setPath(person8, goal, raw);
@@ -15374,7 +15461,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         emote: person6._emote ? person6._emote.clip : null,
         stand: { state: stand.state, owner: stand.ownerKey,
           x: +stand.x.toFixed(2), z: +stand.z.toFixed(2),
-          enabled: standRoot.isEnabled() },
+          enabled: standRoot.isEnabled(),
+          shownAsbr: stand.shownAsbr, asbrReady: waReady,
+          asbrDiag: waState.diag.state,
+          asbrClips: Object.keys(waClips) },
         people: PEOPLE.map(function (e) { return e.key; }),
         fighters: FIGHTERS.map(function (f) { return f.key; }) };
     },
