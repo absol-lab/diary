@@ -6886,6 +6886,10 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
    the burn vehicleLaunch would add taken back off. */
 function gzBeamWake(ph,dt){
  if(ph<GZ_BEAM.fire||ph>GZ_BEAM.tail)return;
+ /* v7.103: a counter shot at the helicopter flies
+    through the air; it does not flatten the ground
+    corridor under it. */
+ if(gz.beamHeliCounter)return;
  var grow=Math.min(1,(ph-GZ_BEAM.fire)/(GZ_BEAM.hit-GZ_BEAM.fire));
  var reach=Math.pow(grow,0.85);
  /* v6.22: the shaft may leave at an angle to the body,
@@ -7894,11 +7898,21 @@ function gzStartBeam(){
   typeof gzHeli!=="undefined"&&gzHeli.t>=0&&
   gzHeli.state==="fly";
  gz.beamHeliCounter=heliCounter;
+ /* v7.103 (Shoma 2026-12-17 16:59): the beam target
+    carries a height. A counter shot at the helicopter
+    aims at the machine's altitude; before, only x/y
+    were kept and every reader put the hit on the
+    ground (elev+16), so from the seat the shaft
+    stretched down to the floor under him and then
+    ERROR. Ground shots keep the old hit height. */
  if(heliCounter){
   gz.beamTx=gzHeli.x;gz.beamTy=gzHeli.y;gz.beamAim=0;
+  gz.beamTz=elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt;
  }
- else if(foe){gz.beamTx=foe.x;gz.beamTy=foe.y;gz.beamAim=0;}
- else{var t=gzPickBeamTarget();gz.beamTx=t[0];gz.beamTy=t[1];}
+ else if(foe){gz.beamTx=foe.x;gz.beamTy=foe.y;gz.beamAim=0;
+  gz.beamTz=elevAt(foe.x,foe.y)+16;}
+ else{var t=gzPickBeamTarget();gz.beamTx=t[0];gz.beamTy=t[1];
+  gz.beamTz=elevAt(t[0],t[1])+16;}
  if(gz.beamVoice){
   try{gz.beamVoice.src.stop();}catch(e){}
   gz.beamVoice=null;
@@ -7969,6 +7983,7 @@ function gzActUpdate(dt){
      any sideways aim eases back to the front. */
   kaijuTurn(gz,foe.x-gz.x,foe.y-gz.y,dt,0.9);
   gz.beamTx=foe.x;gz.beamTy=foe.y;
+  gz.beamTz=elevAt(foe.x,foe.y)+16;
   gz.beamAim=(gz.beamAim||0)*Math.max(0,1-dt*1.6);
  }
  /* v7.21: recognition, then counterattack. He turns
@@ -7990,6 +8005,7 @@ function gzActUpdate(dt){
    if(gz.act!=="beam"||
       gz.actPhase<GZ_BEAM.fire){
     gz.beamTx=gzHeli.x;gz.beamTy=gzHeli.y;
+    gz.beamTz=elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt;
     gz.beamAim=(gz.beamAim||0)*Math.max(0,1-dt*1.6);
    }
   }
@@ -8465,7 +8481,13 @@ function gzActUpdate(dt){
   if(ph>=GZ_BEAM.boom&&!gz.beamBoomed){
    /* v6.07: the delayed explosion, after the stillness */
    gz.beamBoomed=true;
-   if(gz.beam2Fired)
+   /* v7.103: a counter shot explodes at the machine's
+      altitude, not as a ground blast under it. */
+   if(gz.beamHeliCounter)
+    gzHeliBoom(gz.beamTx,gz.beamTy,
+     Math.max(6,(gz.beamTz||0)-elevAt(gz.beamTx,gz.beamTy)),
+     true);
+   else if(gz.beam2Fired)
     gzBlastAt(gz.beamTx,gz.beamTy,7.4,4.8,true,gz,34);
    else if(gz.beamTypeCur==="long")
     gzBlastAt(gz.beamTx,gz.beamTy,5.8,3.4,true,gz,22);
@@ -9625,7 +9647,18 @@ function gzDrawBeam(){
  var grow=Math.min(1,(ph-GZ_BEAM.fire)/(GZ_BEAM.hit-GZ_BEAM.fire));
  var reach=Math.pow(grow,0.85);
  var sx=gz.beamTx,sy=gz.beamTy;
- var hit=proj(sx,sy,elevAt(sx,sy)+16);
+ var hitZ=gz.beamTz!=null?gz.beamTz:elevAt(sx,sy)+16;
+ var hit=proj(sx,sy,hitZ);
+ /* v7.103: from the seat, a counter shot that is
+    still on the machine comes at the eye itself.
+    Its hit point is the screen centre and the shaft
+    swells as it closes in (below); if the player
+    moved off the frozen aim after firing, the shaft
+    goes to the frozen point in the air instead. */
+ var seatHit=!!(streetProjOn&&streetCam.heli&&
+  gz.beamHeliCounter&&typeof gzHeli!=="undefined"&&
+  Math.hypot(gzHeli.x-sx,gzHeli.y-sy)<3.2&&
+  Math.abs((elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt)-hitZ)<90);
  /* v7.15 (Shoma 14:38, 14:54): in the first-person /
     heli view the shaft did not read as born from the
     mouth. Screen-space interpolation mouth->hit is
@@ -9639,7 +9672,7 @@ function gzDrawBeam(){
  if(streetProjOn){
   var _mw=[gz.x+gz.hx*1.15,gz.y+gz.hy*1.15,
    elevAt(gz.x,gz.y)+235];
-  var _tw2=[sx,sy,elevAt(sx,sy)+16];
+  var _tw2=[sx,sy,hitZ];
   var _mp0=proj(_mw[0],_mw[1],_mw[2]);
   _bw={mw:_mw,tw:_tw2,
    ox:mouth[0]-_mp0[0],oy:mouth[1]-_mp0[1]};
@@ -9648,6 +9681,8 @@ function gzDrawBeam(){
    _mw[2]+(_tw2[2]-_mw[2])*0.3);
   hit=[mouth[0]+(_mid[0]-mouth[0])/0.3,
        mouth[1]+(_mid[1]-mouth[1])/0.3];
+  if(seatHit)hit=[canvas.clientWidth/2,
+   canvas.clientHeight*0.52];
  }
  var tip=[mouth[0]+(hit[0]-mouth[0])*reach,
           mouth[1]+(hit[1]-mouth[1])*reach];
@@ -9703,6 +9738,9 @@ function gzDrawBeam(){
   if(tail>0)root*=0.25+0.75*smooth01((u-tail)/0.10);
   var rad=TW()*0.21*(gz.beamPowerK||1)*
    (1.10-0.48*t)*bulge*front*root;
+  /* v7.103: closing on the eye, the stream fills
+     more and more of the glass */
+  if(seatHit)rad*=Math.min(7,1/Math.max(0.14,1-t*0.90));
   var eL=1+0.26*Math.sin(u*61-ph*70+2.0)
           +0.12*Math.sin(u*97-ph*110);
   var eR=1+0.26*Math.sin(u*57-ph*66+4.1)
@@ -9824,10 +9862,11 @@ function gzDrawBeam(){
     Math.max(0.10,1-(ph-GZ_BEAM.tail)/
       (GZ_BEAM.boom-GZ_BEAM.tail)*0.90);
   var isc=0.45+0.55*ig;
-  gzSoftGlow(ctx,hit[0],hit[1],TW()*1.25*isc,TW()*0.90*isc,
-   "150,210,255",0.50*fade*ig);
-  gzSoftGlow(ctx,hit[0],hit[1],TW()*0.58*isc,TW()*0.42*isc,
-   "255,255,255",0.85*fade*ig);
+  var _igS=seatHit?7:1;
+  gzSoftGlow(ctx,hit[0],hit[1],TW()*1.25*isc*_igS,
+   TW()*0.90*isc*_igS,"150,210,255",0.50*fade*ig);
+  gzSoftGlow(ctx,hit[0],hit[1],TW()*0.58*isc*_igS,
+   TW()*0.42*isc*_igS,"255,255,255",0.85*fade*ig);
  }
  ctx.restore();
 }
@@ -15269,6 +15308,7 @@ function gzWadaUpdate(dt){
    var dv=gzWada.vessels[0];
    gz.beamTx=dv?dv.x:gz.x+gz.hx*20;
    gz.beamTy=dv?dv.y:gz.y+gz.hy*20;
+   gz.beamTz=elevAt(gz.beamTx,gz.beamTy)+16;
    gz.beamAim=0;gz.act="beam";gz.actPhase=0;
    gz.actDur=GZ_BEAM.dur;gz.beamVideoOn=true;
    gz.beamVideoWait=0;gz.beamWall0=performance.now();
@@ -17359,6 +17399,7 @@ function drawCityEnv(w,h,env,order,onScr,lightsMode){
   if(ph>=GZ_BEAM.fire&&ph<GZ_BEAM.boom){
    var mouth=gzMouthScreen();
    var hit=proj(gz.beamTx,gz.beamTy,
+    gz.beamTz!=null?gz.beamTz:
     elevAt(gz.beamTx,gz.beamTy)+16);
    var grow=Math.min(1,(ph-GZ_BEAM.fire)/
     (GZ_BEAM.hit-GZ_BEAM.fire));
@@ -17398,6 +17439,7 @@ function drawCityEnv(w,h,env,order,onScr,lightsMode){
   if(ph>=GZ_BEAM.boom){
    var bt=ph-GZ_BEAM.boom;
    var ep=proj(gz.beamTx,gz.beamTy,
+    gz.beamTz!=null?gz.beamTz:
     elevAt(gz.beamTx,gz.beamTy)+18);
    /* v6.56: no white film here either -- cityEnv()
       has already lifted the night to daylight for the
@@ -20056,7 +20098,24 @@ function drawStreet(dt,w,h){
  var skyHor=mixHex("#182642","#d7e4ea",env.daylight);
  skyHor=mixHex(skyHor,"#ff9a4d",
   env.twilight*0.55*(1-env.cloud*0.6));
- var sg=ctx.createLinearGradient(0,0,0,h*0.85);
+ /* v7.103 (Shoma 16:59 video): the sky was split in
+    two -- dark above, a flat lighter band below a hard
+    horizontal edge. The sky gradient ended at a fixed
+    0.85h while the below-horizon fill started at the
+    real horizon (which moves with pitch) in a flat fog
+    colour lighter than the sky there, so the join read
+    as a second sky. Both gradients now meet AT the
+    horizon line, in the horizon colour: sky darkens
+    away from it upward, distant ground/sea darkens
+    away from it downward, and the line itself (bank
+    roll included) has no edge. */
+ var horP=P(cx+f[0]*400,cy+f[1]*400,cz);
+ var horRoll=(streetCam.heli&&gzHeli.bank)
+  ?-gzHeli.bank*0.55:0;
+ var horNx=-Math.sin(horRoll),horNy=Math.cos(horRoll);
+ var sg=ctx.createLinearGradient(
+  horP[0]-horNx*h*0.72,horP[1]-horNy*h*0.72,
+  horP[0],horP[1]);
  sg.addColorStop(0,skyTop);sg.addColorStop(1,skyHor);
  ctx.fillStyle=sg;ctx.fillRect(0,0,w,h);
  if(env.night>0.55&&env.cloud<0.7){
@@ -20089,8 +20148,7 @@ function drawStreet(dt,w,h){
     crx*0.15,0,0,6.283);ctx.fill();
   }
  }
- /* ground / sea below the horizon */
- var horP=P(cx+f[0]*400,cy+f[1]*400,cz);
+ /* ground / sea below the horizon (horP above) */
  /* v7.101: what lies beyond the drawn ground is
     decided by where the eye is looking, not by where
     the target stands -- from the sea looking at land
@@ -20099,8 +20157,23 @@ function drawStreet(dt,w,h){
  var aheadX=cx+f[0]*80,aheadY=cy+f[1]*80;
  var seaAhead=aheadY>coastY(Math.max(0,Math.min(W-1,
   Math.floor(aheadX))));
- ctx.fillStyle=fogMix(seaAhead?"#14507e":"#4a5548",38);
- ctx.fillRect(0,Math.max(0,horP[1]),w,h);
+ var groundFar=fogMix(seaAhead?"#14507e":"#4a5548",38);
+ var hg=ctx.createLinearGradient(horP[0],horP[1],
+  horP[0]+horNx*h*0.5,horP[1]+horNy*h*0.5);
+ hg.addColorStop(0,skyHor);
+ hg.addColorStop(0.4,mixHex(skyHor,groundFar,0.62));
+ hg.addColorStop(1,groundFar);
+ ctx.fillStyle=hg;
+ var horDx=Math.cos(horRoll),horDy=Math.sin(horRoll);
+ var horExt=w+h;
+ ctx.beginPath();
+ ctx.moveTo(horP[0]-horDx*horExt,horP[1]-horDy*horExt);
+ ctx.lineTo(horP[0]+horDx*horExt,horP[1]+horDy*horExt);
+ ctx.lineTo(horP[0]+horDx*horExt+horNx*horExt*1.5,
+  horP[1]+horDy*horExt+horNy*horExt*1.5);
+ ctx.lineTo(horP[0]-horDx*horExt+horNx*horExt*1.5,
+  horP[1]-horDy*horExt+horNy*horExt*1.5);
+ ctx.closePath();ctx.fill();
  /* v7.101 (Shoma 16:52 screenshot): from the sea side
     in heli view the bay read as a black tiled floor.
     Town view already knows the sea is not tiles
@@ -21054,6 +21127,33 @@ function drawStreet(dt,w,h){
   (0.10+0.16*env.night).toFixed(3)+")");
  ctx.fillStyle=vg2;ctx.fillRect(0,0,w,h);
  drawGrain(w,h);
+ /* v7.103 (Shoma 2026-12-17 16:59): shot at from the
+    seat, the beam reaches the glass and whites it
+    out, then the explosion takes over and ERROR
+    blinks over it (cockpit, below). Only while the
+    frozen aim is still on the machine -- move off
+    it during the charge/flight and there is no
+    whiteout, the shaft passes where it was aimed. */
+ if(streetCam.heli&&gz.act==="beam"&&
+    gz.beamHeliCounter&&
+    gz.actPhase>=GZ_BEAM.fire&&
+    gz.actPhase<GZ_BEAM.boom+1.4&&
+    Math.hypot(gzHeli.x-gz.beamTx,gzHeli.y-gz.beamTy)<3.2){
+  var _bph=gz.actPhase;
+  var _bk=Math.min(1,Math.max(0,
+   (_bph-GZ_BEAM.fire)/(GZ_BEAM.hit-GZ_BEAM.fire)));
+  var _ba=Math.pow(_bk,2.4)*0.94;
+  if(_bph>GZ_BEAM.boom)
+   _ba*=Math.max(0,1-(_bph-GZ_BEAM.boom)/1.4);
+  if(_ba>0.01){
+   var _bcol=_bph>=GZ_BEAM.boom
+    ?"255,214,170":"235,248,255";
+   ctx.fillStyle="rgba("+_bcol+","+_ba.toFixed(3)+")";
+   ctx.fillRect(0,0,w,h);
+   gzSoftGlow(ctx,w/2,h*0.52,w*(0.25+0.75*_bk),
+    h*(0.20+0.60*_bk),"255,255,255",0.55*_ba);
+  }
+ }
  if(streetCam.heli){
   /* cockpit: pillars, dashboard, instruments, rotor
      shadow sweeping the top of the glass */
