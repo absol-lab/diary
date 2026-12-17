@@ -12795,9 +12795,27 @@ function gzDrawBody(beamFn){
         core band, still rooted at hh~0.22 with the
         tip falloff untouched -- emission, not paint,
         and no bloom above the tips. */
-     var core=Math.exp(-Math.pow((hh-0.22)/0.20,2));
-     var k2=Math.min(1,lit*(0.16+1.30*core))*
-      (1-smooth01((hh-0.45)/0.40)*0.94);
+     /* 2026-12-17 (Shoma 11:41: dorsal fins not
+        glowing): the emission core sat at hh 0.22,
+        which is exposed while a plate is popped out
+        during the charge, but the gachan slams the
+        plate back into the back -- the bright core
+        ended up buried inside the body and only the
+        deliberately dark tip showed, so the fins
+        read unlit through the firing, the long
+        drain and the second gachan. The core now
+        rides up to the exposed part of the plate as
+        it retracts (centre 0.22 popped -> 0.48
+        retracted, tip falloff moving with it); the
+        popped charge look is unchanged and the tip
+        itself still stays dark. */
+     var _extK=Math.max(0,Math.min(1,fst[0]));
+     var _coreC=0.48-0.26*_extK;
+     var _coreW=0.24-0.04*_extK;
+     var core=Math.exp(-Math.pow((hh-_coreC)/_coreW,2));
+     var k2=Math.min(1,lit*((0.34-0.18*_extK)+1.30*core))*
+      (1-smooth01((hh-(0.62-0.17*_extK))/
+       (0.30+0.10*_extK))*0.94);
      var tr=0+(175-0)*core,tg=150+(244-150)*core,
          tb=205+(255-205)*core;
      fill="rgb("+Math.round(_bodyLit.rgb[fi*3]+(tr-_bodyLit.rgb[fi*3])*k2)+","
