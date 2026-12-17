@@ -5179,8 +5179,6 @@ function pedPanicStart(p,srcX,srcY){
  if(first&&typeof gz!=="undefined"&&gz&&gz.landed===false&&
     !gz.coastPanicMsg&&pedGzOffshore()<17){
   gz.coastPanicMsg=true;
-  msg="沿岸の人々が巨大生物に気づき、逃げ始めた";
-  updateStatus();
  }
 }
 function pedLaunch(p,x,y,power,big){
@@ -5741,7 +5739,6 @@ function shipHit(x,y,radius,power){
    gzFire.push({kind:"ripple",x:sh.x,y:sh.y,z:-4,
     vx:0,vy:0,vz:0,life:0,max:6,seed:rnd(),
     strength:0.9,scale:3.4});
-   msg="船が沈んでいく";updateStatus();
   }
  });
 }
@@ -6238,6 +6235,9 @@ var gzAudio={ctx:null,roar:null,theme:null,roarGain:null,themeGain:null,
  stepBuf:null,crashBuf:null,beamBuf:null,breathBuf:null,
  finBuf:null,inhaleBuf:null,gachanBuf:null,beamClipBuf:null,
  broadcastBuf:null,broadcastB64:null,
+ trafficBuf:null,trafficB64:null,crowdBuf:null,crowdB64:null,
+ rotorBuf:null,rotorB64:null,radioBeepBuf:null,radioBeepB64:null,
+ radioStaticBuf:null,radioStaticB64:null,
  eewBuf:null,eewB64:null,
  tsunamiBuf:null,tsunamiB64:null,
  explosionBuf:null,
@@ -6630,7 +6630,10 @@ function gzDecodeBufs(){
          ["eewB64","eewBuf"],["tsunamiB64","tsunamiBuf"],
          ["broadcastB64","broadcastBuf"],
          ["breathB64","breathBuf"],
-         ["swimB64","swimBuf"],["seaB64","seaBuf"]]
+         ["swimB64","swimBuf"],["seaB64","seaBuf"],
+         ["trafficB64","trafficBuf"],["crowdB64","crowdBuf"],
+         ["rotorB64","rotorBuf"],["radioBeepB64","radioBeepBuf"],
+         ["radioStaticB64","radioStaticBuf"]]
   .filter(function(x){return gzAudio[x[0]]&&!gzAudio[x[1]];})[0];
  if(!pr)return;
  gzAudio.decoding=true;gzAudio.decodingSince=Date.now();
@@ -6836,7 +6839,7 @@ function gzPlayBuf(buf,vol,rate,delay,opts){
    target is zero and the gain has faded out the source
    is stopped and dropped, so no loop is left running
    behind a closed city or a landed Godzilla. */
-function gzLoopVoice(kind,buf,target,dt){
+function gzLoopVoice(kind,buf,target,dt,rate){
  var v=gzAudio[kind+"Voice"];
  if(target>0.003&&buf&&gzAudio.ctx&&
     gzAudio.ctx.state==="running"&&!document.hidden){
@@ -6853,6 +6856,9 @@ function gzLoopVoice(kind,buf,target,dt){
   }
  }
  if(!v)return;
+ if(rate&&v.src.playbackRate)
+  v.src.playbackRate.value+=(rate-v.src.playbackRate.value)*
+   Math.min(1,dt*2);
  var cur=v.gain.gain.value;
  var nv=cur+(target-cur)*Math.min(1,dt*1.6);
  v.gain.gain.value=nv;
@@ -6875,8 +6881,111 @@ function gzSeaSwimUpdate(dt){
   swimT=0.09*(gz.swimAmt||0)*gzScreenVol(gz.x,gz.y); /* v6.75: matched to sea */
  gzLoopVoice("swim",gzAudio.swimBuf,swimT,dt);
 }
+/* v7.183 (Shoma 2026-12-17 23:51): the town's bustle
+   was barely audible. Closing in on the city now brings
+   it up -- cars running and the crowd -- and pulling
+   back lets it die away. Both layers are real CC0 field
+   recordings (traffic: rubberduck "100 CC0 SFX #2"
+   loop_highway; crowd: StarNinjas "Crowd
+   Shouting/Speaking Ambience"), loop seams crossfaded
+   from the recordings themselves, nothing synthesised.
+   The payload lazy-loads only once the camera is close,
+   so opening the town from far out pays nothing. */
+var _cityAmbLoadAt=0,_cityAmbLoaded=false;
+function cityAmbienceLoad(){
+ if(_cityAmbLoaded||gzAudio.trafficBuf&&gzAudio.crowdBuf)return;
+ if(Date.now()-_cityAmbLoadAt<20000)return;
+ _cityAmbLoadAt=Date.now();
+ var _q=(typeof APP_VERSION!=="undefined"?APP_VERSION:"")
+  .replace(".","");
+ fetch("city-ambience-b64.js?v="+_q).then(function(r){
+  if(!r.ok)throw new Error("ambience "+r.status);
+  return r.text();
+ }).then(function(t){
+  (0,eval)(t);
+  var sets=window.HV_CITY_AMBIENCE_B64||{};
+  try{delete window.HV_CITY_AMBIENCE_B64;}
+  catch(e){window.HV_CITY_AMBIENCE_B64=null;}
+  if(sets.traffic&&!gzAudio.trafficBuf)
+   gzAudio.trafficB64=sets.traffic;
+  if(sets.crowd&&!gzAudio.crowdBuf)
+   gzAudio.crowdB64=sets.crowd;
+  _cityAmbLoaded=!!(gzAudio.trafficB64||gzAudio.trafficBuf);
+  gzDecodeBufs();
+ }).catch(function(){_cityAmbLoadAt=0;});
+}
+function cityAmbienceUpdate(dt){
+ var t=Math.max(0,Math.min(1,(cam.zoom-0.55)/0.90));
+ var close=t*t*(3-2*t);
+ if(streetMode&&!streetCam.heli)close=1;
+ else if(streetMode&&streetCam.heli)close=0.22;
+ if(interior)close=Math.min(close,0.12);
+ if(close>0.03)cityAmbienceLoad();
+ var env=cityEnv();
+ var dayT=1-0.30*(env.night||0);
+ var dayC=1-0.55*(env.night||0);
+ gzLoopVoice("traffic",gzAudio.trafficBuf,0.85*close*dayT,dt);
+ gzLoopVoice("crowd",gzAudio.crowdBuf,0.28*close*dayC,dt);
+}
+/* v7.185 (Shoma 2026-12-18 00:04): boarding a
+   helicopter was silent inside. The cockpit now has
+   the rotor over your head the whole time you ride,
+   and the radio breaking in now and then -- a real
+   transceiver start beep and a real frequency-sweep
+   static burst, both CC0 field recordings, nothing
+   synthesised. The payload lazy-loads on boarding,
+   so the town pays nothing until he rides. Leaving
+   the seat, closing the city or hiding the app
+   fades the rotor out and stops the radio. */
+var _heliAudLoadAt=0,_heliAudLoaded=false;
+var _heliRadioT=0,_heliWasOn=false,_heliRadioAlt=false;
+function heliCockpitAudioLoad(){
+ if(_heliAudLoaded||gzAudio.rotorBuf)return;
+ if(Date.now()-_heliAudLoadAt<20000)return;
+ _heliAudLoadAt=Date.now();
+ var _q=(typeof APP_VERSION!=="undefined"?APP_VERSION:"")
+  .replace(".","");
+ fetch("city-heli-audio-b64.js?v="+_q).then(function(r){
+  if(!r.ok)throw new Error("heli audio "+r.status);
+  return r.text();
+ }).then(function(t){
+  (0,eval)(t);
+  var sets=window.HV_HELI_AUDIO_B64||{};
+  try{delete window.HV_HELI_AUDIO_B64;}
+  catch(e){window.HV_HELI_AUDIO_B64=null;}
+  if(sets.rotor&&!gzAudio.rotorBuf)
+   gzAudio.rotorB64=sets.rotor;
+  if(sets.radioBeep&&!gzAudio.radioBeepBuf)
+   gzAudio.radioBeepB64=sets.radioBeep;
+  if(sets.radioStatic&&!gzAudio.radioStaticBuf)
+   gzAudio.radioStaticB64=sets.radioStatic;
+  _heliAudLoaded=!!(gzAudio.rotorB64||gzAudio.rotorBuf);
+  gzDecodeBufs();
+ }).catch(function(){_heliAudLoadAt=0;});
+}
+function heliCockpitAudioUpdate(dt){
+ var on=heliViewOn()&&!document.hidden;
+ if(on)heliCockpitAudioLoad();
+ /* rotor pitch breathes a little with speed and the
+    collective, the way the machine loads up */
+ var spd=(typeof gzHeli!=="undefined")?
+  Math.hypot(gzHeli.vx||0,gzHeli.vy||0):0;
+ var rate=0.97+Math.min(0.06,spd*0.004)+
+  Math.max(0,heliWeapon.levAlt||0)*0.03;
+ gzLoopVoice("rotor",gzAudio.rotorBuf,on?0.45:0,dt,rate);
+ if(on&&!_heliWasOn)_heliRadioT=0.9; /* check-in beep */
+ _heliWasOn=on;
+ if(!on)return;
+ _heliRadioT-=dt;
+ if(_heliRadioT>0)return;
+ _heliRadioT=6+Math.random()*8;
+ _heliRadioAlt=!_heliRadioAlt;
+ var buf=_heliRadioAlt?gzAudio.radioStaticBuf:
+  gzAudio.radioBeepBuf;
+ if(buf)gzPlayBuf(buf,_heliRadioAlt?0.30:0.35,1,0);
+}
 function gzLoopVoicesStop(){
- ["sea","swim"].forEach(function(kind){
+ ["sea","swim","traffic","crowd","rotor"].forEach(function(kind){
   var v=gzAudio[kind+"Voice"];
   if(v){try{v.src.stop();}catch(e){}
    try{v.src.disconnect();v.gain.disconnect();}catch(e){}
@@ -8650,8 +8759,6 @@ function gzActUpdate(dt){
      var _rp=gzAudio.roar.play();
      if(_rp&&_rp.catch)_rp.catch(function(){});
     }
-    msg="ゴジラがヘリコプターに向かって咆哮した";
-    updateStatus();
    }
   }else if(gz.heliStage===2&&gz.act!=="roar"){
    gz.heliStage=3;gz.heliAggro=30;
@@ -8882,8 +8989,6 @@ function gzActUpdate(dt){
      :null;
     gz._beamVoicePending=!gz.beamVoice;
     gz.beamCut=false;
-    msg="ガシャン——2段階熱放射、威力拡大";
-    updateStatus();
    }
   }
   /* v7.29 (Shoma 21:35): a long shaft weakens as it
@@ -9172,7 +9277,6 @@ function gzActUpdate(dt){
     gzSpawnDust(best.x,best.y,10,true);
     gzPlayBuf(gzAudio.crashBuf,0.95*gzScreenVol(best.x,best.y),0.7);
     gz.shake=Math.min(2.0,gz.shake+0.7);
-    msg="電車に噛み付いた";updateStatus();
    }
   }
   if(gz.biteCar){
@@ -9194,7 +9298,6 @@ function gzActUpdate(dt){
     gzSpawnDebris(bc.x,bc.y,12,4,40);
     gzPlayBuf(gzAudio.crashBuf,0.9*gzScreenVol(bc.x,bc.y),0.62);
     gz.shake=Math.min(2.1,gz.shake+0.8);
-    msg="電車をちぎってぶっ飛ばした";updateStatus();
     gz.biteCar=null;
    }
   }
@@ -10642,6 +10745,8 @@ function gzDrawMouthGlow(){
 function gzUpdate(dt){
  gzAudioWatchdog(dt); /* v6.93 overlap-safe sound */
  gzSeaSwimUpdate(dt); /* v6.74 sea + swim water */
+ cityAmbienceUpdate(dt); /* v7.183 town bustle on close-up */
+ heliCockpitAudioUpdate(dt); /* v7.185 rotor + radio aboard */
  if(gz.mode==="dead"){
   if(gz.roarT>=0){gz.roarT+=dt;if(gz.roarT>3.1)gz.roarT=-1;}
   gzPhysics(dt);kaijuDeadUpdate(gz,dt);return;
@@ -10742,7 +10847,6 @@ function gzUpdate(dt){
    gz._shipChaseSpeed=gz.shipBiteT<1.1?1.7:0.45;
    if(gz.shipBiteT>=1.10&&!gz.shipBiteHit){
     gz.shipBiteHit=true;
-    msg="船の下からガブッと噛みついた";updateStatus();
     gz.shake=Math.min(2.8,(gz.shake||0)+0.55);
     gzFire.push({kind:"splash",x:_bs.x,y:_bs.y,z:-4,
      vx:0,vy:0,vz:0,life:0,max:2.8,seed:rnd(),
@@ -10772,7 +10876,6 @@ function gzUpdate(dt){
     gz.shipBiteShip=null;gz.shipBiteT=null;
     gz.shipBiteDone=true;
     target=gzRebuildRouteFromTrajectory();
-    msg="船が沈んでいく";updateStatus();
    }
   }
  }else if(gz.chaseMsg&&gz.landed===false&&
@@ -10803,8 +10906,6 @@ function gzUpdate(dt){
    gz._shipChaseSpeed=2.40;
    if(!gz.chaseMsg){
     gz.chaseMsg=true;gz.chaseT=0;gz.chaseWall0=performance.now();
-    msg="船を追って、顔と背鰭を出して迫ってくる";
-    updateStatus();
     /* v6.68 (Shoma 07:31): at the same time, the film
        ship-chase scene plays in the video player.
        v6.74: slaved to the chase clock, so a load lag
@@ -10823,7 +10924,6 @@ function gzUpdate(dt){
     gz.shipBiteHx=gz.hx;gz.shipBiteHy=gz.hy;
     _chase.state="bitten";_chase.biteLift=0;
     _chase.biteShake=0;
-    msg="船の下へ潜っていく";updateStatus();
    }
   }
  }
@@ -10883,7 +10983,6 @@ function gzUpdate(dt){
     if(typeof gzTsunamiWarning==="function")
      gzTsunamiWarning();
    }
-   msg="背鰭を出して、沿岸へ泳ぎ出した";updateStatus();
   }else speed=0;
  }
  speed*=1-0.65*gzRoarEnv(); /* he plants himself to roar */
@@ -11300,7 +11399,6 @@ function gzWingLose(h,cause,explodeNow){
  h.cause=cause||"";
  if(explodeNow){
   gzHeliBoom(h.x,h.y,h.alt,true);
-  msg="ヘリコプターが爆発した";updateStatus();
   h.t=-1;h.state="gone";h.beam=0;h.wait=-174;return;
  }
  h.state="spin";h.spin=0;
@@ -11309,7 +11407,6 @@ function gzWingLose(h,cause,explodeNow){
  h.vx=Math.cos(away)*(1.2+rnd()*1.4);
  h.vy=Math.sin(away)*(1.2+rnd()*1.4);
  h.vz=-6-rnd()*8;h.beam=0;
- msg="ヘリコプターが制御不能になった";updateStatus();
  gzPlayBuf(gzAudio.crashBuf,0.6*gzScreenVol(h.x,h.y),1.35);
 }
 function gzWingDamage(h,amount,cause,explodeNow){
@@ -11332,12 +11429,10 @@ function gzWingCrashLand(h){
   gzFire.push({kind:"splash",x:x,y:y,z:elevAt(x,y),
    vx:0,vy:0,vz:0,life:0,max:2.6,seed:rnd(),
    strength:0.8,scale:0.62});
-  msg="ヘリコプターが東京湾に墜落して爆発した";
  }else{
   gzScorchAdd(x,y,1.5,0.8,false);
   gzAtkHit(x,y,1.15,h.vx,h.vy,
    {source:"blast",power:0.8,crush:true,shake:0.9,rate:0.7});
-  msg="ヘリコプターが墜落して爆発した";
  }
  updateStatus();
  h.t=-1;h.state="gone";h.beam=0;h.wait=-174;
@@ -11517,7 +11612,6 @@ function gzHeliLose(cause,explodeNow){
  gzHeli.cause=cause||"";
  if(explodeNow){
   gzHeliBoom(gzHeli.x,gzHeli.y,gzHeli.alt,true);
-  msg="ヘリコプターが爆発した";updateStatus();
   gzHeli.t=-1;gzHeli.state="gone";gzHeli.beam=0;
   gzHeli.wait=-174; /* v7.22: replacement in ~3 min */
   return;
@@ -11529,7 +11623,6 @@ function gzHeliLose(cause,explodeNow){
  gzHeli.vy=Math.sin(away)*(1.2+rnd()*1.4);
  gzHeli.vz=-6-rnd()*8;
  gzHeli.beam=0;
- msg="ヘリコプターが制御不能になった";updateStatus();
  gzPlayBuf(gzAudio.crashBuf,0.65*gzScreenVol(gzHeli.x,gzHeli.y),1.35);
 }
 function gzHeliDamage(amount,cause,explodeNow){
@@ -11540,24 +11633,17 @@ function gzHeliDamage(amount,cause,explodeNow){
  if(typeof gz!=="undefined"&&gz.landed===false)return;
  gzHeli.hp-=amount;
  /* v7.21 (Shoma 18:00): a hit must read as a hit --
-    fire, smoke, a shake through the airframe and the
-    cause named, never a silent fall out of the sky */
+    fire, smoke, a shake through the airframe, never a
+    silent fall out of the sky. v7.185 (Shoma
+    2026-12-18 00:05): no play-by-play narration in the
+    bottom bar; what people and the news say, and
+    direct operation feedback, are what reach the bar. */
  if(amount>=6){
   gzFire.push({kind:"flame",x:gzHeli.x,y:gzHeli.y,
    z:elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt,vx:0,vy:0,
    vz:16,r:0.34,life:0,max:1.3});
   gz.shake=Math.min(2.4,(gz.shake||0)+
    Math.min(0.9,amount*0.012)*gzScreenVol(gzHeli.x,gzHeli.y));
-  var _nowMs=performance.now();
-  if(!gzHeli.hitMsgAt||_nowMs-gzHeli.hitMsgAt>2600){
-   gzHeli.hitMsgAt=_nowMs;
-   msg="ヘリが被弾した（"+({beam:"放射熱線",
-    "beam-edge":"放射熱線の余波",blast:"爆発",
-    "blast-edge":"爆風",roar:"咆哮の衝撃",
-    tail:"尻尾",claw:"爪",bite:"噛みつき",
-    ram:"体当たり"}[cause]||cause)+"）";
-   updateStatus();
-  }
  }
  if(gzHeli.hp<=0)gzHeliLose(cause,!!explodeNow);
  else if(amount>=18){
@@ -11577,12 +11663,10 @@ function gzHeliCrashLand(){
    vx:0,vy:0,vz:0,life:0,max:2.6,seed:rnd(),strength:0.8,scale:0.62});
   gzFire.push({kind:"ripple",x:x,y:y,z:elevAt(x,y),
    vx:0,vy:0,vz:0,life:0,max:5.5,seed:rnd(),strength:0.9,scale:2.6});
-  msg="ヘリコプターが東京湾に墜落して爆発した";
  }else{
   gzScorchAdd(x,y,1.5,0.8,false);
   gzAtkHit(x,y,1.15,gzHeli.vx,gzHeli.vy,
    {source:"blast",power:0.8,crush:true,shake:0.9,rate:0.7});
-  msg="ヘリコプターが墜落して爆発した";
  }
  updateStatus();
  gzHeli.t=-1;gzHeli.state="gone";gzHeli.beam=0;
@@ -12107,8 +12191,6 @@ function gzHeliUpdate(dt){
      the emergency broadcast only after landfall
      (Shoma 07:53-07:54) */
   gz.appearHold=7;
-  msg="正体不明の巨大な物体、東京湾に出現";
-  updateStatus();
  }
  if(gzHeli.depart>7){gzHeli.t=-1;gzHeli.wait=0;gzHeli.beam=0;}
 }
@@ -12289,42 +12371,6 @@ function gzHeliDraw(h){
     ambient machines are rideable too, so every machine
     in the air glows while selection is armed. */
  var heliPickGlow=!!(typeof heliArm!=="undefined"&&heliArm&&h.state==="fly");
- if(heliPickGlow){
-  var glowA=0.68+0.32*Math.sin(now*6.2);
-  ctx.save();
-  ctx.strokeStyle="rgba(255,224,92,"+glowA.toFixed(3)+")";
-  ctx.shadowColor="rgba(255,214,64,0.95)";
-  ctx.shadowBlur=Math.max(6,tw*0.30);
-  ctx.lineCap="round";ctx.lineJoin="round";
-  ctx.lineWidth=Math.max(2.2,s*0.16);
-  ctx.beginPath();
-  ctx.ellipse(cxp,cyp-s*0.62,s*1.16,s*0.34,0,0,7);
-  ctx.stroke();
-  var gTail=heliP(-1.55,0,0.30),gFinT=heliP(-1.55,0,0.62),
-   gFinB=heliP(-1.55,0,-0.24),gBody=heliP(-0.55,0,0.10);
-  ctx.beginPath();
-  ctx.moveTo(gBody[0],gBody[1]);
-  ctx.lineTo(gTail[0],gTail[1]);
-  ctx.moveTo(gFinT[0],gFinT[1]);
-  ctx.lineTo(gFinB[0],gFinB[1]);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.ellipse(cxp,cyp,s*0.72,s*0.44,
-   Math.atan2(gy2,gx2),0,7);
-  ctx.stroke();
-  [-1,1].forEach(function(sdGlow){
-   var gw1=heliP(-0.30,sdGlow*0.34,-0.34),
-    gw2=heliP(0.28,sdGlow*0.34,-0.34),
-    gw3=heliP(0.02,sdGlow*0.36,-0.54);
-   ctx.beginPath();
-   ctx.moveTo(gw1[0],gw1[1]);
-   ctx.lineTo(gw2[0],gw2[1]);
-   ctx.lineTo(gw3[0],gw3[1]);
-   ctx.stroke();
-  });
-  ctx.shadowBlur=0;
-  ctx.restore();
- }
  /* far sponson and main wheel, behind the fuselage */
  heliPoly([[0.26,-heliB*2.1,-0.26],[-0.28,-heliB*2.1,-0.26],
   [-0.34,-heliB*2.1,-0.40],[0.18,-heliB*2.1,-0.42]],
@@ -12596,6 +12642,52 @@ function gzHeliDraw(h){
  ctx.fillStyle="rgba(255,250,235,0.9)";
  ctx.beginPath();ctx.arc(tailLight[0],tailLight[1],
   Math.max(0.9,tw*0.026),0,7);ctx.fill();
+ /* v7.184 (Shoma 2026-12-18 00:06): the pick outline was
+    ugly -- thick yellow ellipse loops (rotor ring and a
+    body oval bigger than the fuselage, drawn under the
+    machine with a huge shadow) floating off the shape.
+    Now it is one clean thin line tracing the actual
+    silhouette (nose, roof, engine deck, tail boom, fin,
+    belly), the rotor disc edge itself and the tail
+    rotor, drawn over the finished machine so
+    the edge stays crisp. Depth order is unchanged: the
+    whole machine, outline included, is still occluded
+    by anything in front of it. */
+ if(heliPickGlow){
+  var glowA=0.72+0.28*Math.sin(now*4.6);
+  ctx.save();
+  ctx.strokeStyle="rgba(255,236,150,"+glowA.toFixed(3)+")";
+  ctx.shadowColor="rgba(255,214,64,0.55)";
+  ctx.shadowBlur=Math.min(5,Math.max(2.5,tw*0.07));
+  ctx.lineCap="round";ctx.lineJoin="round";
+  ctx.lineWidth=Math.min(2.6,Math.max(1.3,s*0.045));
+  var heliOutline=[[0.68,heliB,-0.04],[0.64,heliB,0.14],
+   [0.48,heliB,0.30],[0.22,heliB,0.38],
+   [0.14,heliB*0.8,0.50],[-0.34,heliB*0.8,0.50],
+   [-0.46,heliB*0.8,0.38],[-0.52,heliB,0.30],
+   [-1.42,0,0.34],[-1.52,0,0.62],[-1.62,0,0.60],
+   [-1.60,0,0.08],[-1.58,0,-0.24],[-1.46,0,-0.20],
+   [-0.55,0,-0.08],[-0.60,heliB,-0.18],
+   [-0.36,heliB,-0.34],[0.16,heliB,-0.38],
+   [0.48,heliB,-0.28],[0.64,heliB,-0.16]];
+  ctx.beginPath();
+  for(var oi=0;oi<heliOutline.length;oi++){
+   var oq=heliP(heliOutline[oi][0],heliOutline[oi][1],
+    heliOutline[oi][2]);
+   if(oi)ctx.lineTo(oq[0],oq[1]);else ctx.moveTo(oq[0],oq[1]);
+  }
+  ctx.closePath();ctx.stroke();
+  var heliRotorC=heliP(0.01,0,0.66);
+  ctx.beginPath();
+  ctx.ellipse(heliRotorC[0],heliRotorC[1],s*1.12,s*0.30,0,0,7);
+  ctx.stroke();
+  var heliTailC=heliP(-1.54,heliB*0.9,0.32);
+  ctx.beginPath();
+  ctx.ellipse(heliTailC[0],heliTailC[1],s*0.055,s*0.25,0,0,7);
+  ctx.stroke();
+  ctx.shadowBlur=0;
+  ctx.restore();
+ }
  ctx.restore();
 }
 
@@ -12684,7 +12776,6 @@ function gzHeliProvoked(){
  if((gz.heliStage||0)>=3){gz.heliAggro=30;return;}
  if((gz.heliStage||0)>=1)return;
  gz.heliStage=1;gz.heliNoticeT=0;gz.heliAggro=30;
- msg="ゴジラがこちらに気づいた";updateStatus();
 }
 function gzHeliShotHitKaiju(sh){
  var list=(typeof kaijuAll==="function")?kaijuAll():[gz];
@@ -16631,7 +16722,6 @@ function gzStartOmen(route,alreadyWarned){
    try{gzAudio.theme.currentTime=0;}catch(e){}
   }
  }
- msg=route&&route.bay?"東京湾が、妙に静かだ…":"地鳴りが近づいてくる…";updateStatus();
  /* v6.68 (Shoma 07:18): first the rumble is detected
     as an earthquake -- the EEW goes out during the
     omen, before the fins surface and long before
@@ -16712,7 +16802,6 @@ function gzTestSummon(){
  }else if(gz.act==="beam"){
   /* mid-beam the music belongs to the beam timeline */
   gz.landed=true;gzAppearanceAudio(true);
-  msg="ゴジラ出現（曲を最初から）";
  }else{
   gzStartOmen(null);
  }
@@ -16724,7 +16813,7 @@ function gzTestBeam(){
   HVVideoPlayer.preloadClip("damplow-video-godzilla-beam.json");
  if(gz.mode==="absent"||gz.mode==="leave"||gz.mode==="dead"){
   gzStartOmen(godzillaRoute());gz.beamQueued=true;
-  msg="地鳴りが近づいてくる…上陸したらチャージ開始";
+  msg="上陸したらチャージ開始";
  }else if(gz.mode==="omen"||gz.mode==="approach"||
     gz.landed===false){
   gz.beamQueued=true;
@@ -16795,10 +16884,8 @@ function kaijuFoe(k){
 function kaijuAnger(victim,attacker){
  if(!victim||!attacker||victim===attacker)return;
  if(!kaijuAlive(victim)||!kaijuAlive(attacker))return;
- var fresh=victim.foe!==attacker;
  victim.foe=attacker;victim.anger=30;
  if(victim.actT!=null)victim.actT=Math.min(victim.actT,0.6);
- if(fresh){msg=(victim.name||"怪獣")+"が怒った";updateStatus();}
 }
 function kaijuBlastHits(attacker,x,y,radius,dmg){
  if(!attacker)return;
@@ -16850,7 +16937,6 @@ function kaijuDie(k){
   if(o.foe===k){o.foe=null;o.anger=0;}
  });
  if(k!==ultra&&kaijuAlive(ultra))ultra.victory=2.2;
- msg=(k===gz?"ゴジラ":k.name)+"が倒れた";updateStatus();
  if(k===gz){
   gz.charge=0;gz.compress=0;gz.beamQueued=false;
   /* v7.50 all-animation audit: dying mid-beam left the
@@ -21388,7 +21474,7 @@ function drawStreet(dt,w,h){
     streetMode=false;streetCam.heli=false;
     streetCam.heliErrorT=0;streetCam.heliGoneAt=0;
     streetCam.walkX=0;streetCam.walkY=0;syncTools();
-    msg="ヘリ墜落。俯瞰に戻った";updateStatus();
+    msg="俯瞰に戻った";updateStatus();
     return;
    }
   }
