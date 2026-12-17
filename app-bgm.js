@@ -325,13 +325,43 @@
      old one instantly, but the new one may take seconds to
      arrive (relay fetch / cache read / decode), and the panel
      closes on pick -- so the silence looked like nothing had
-     happened. A spinning badge on the music button (plus the
-     row / status line when the panel is open) shows the load
-     until playback actually starts or fails. */
+     happened. The load must be visible until playback starts
+     or fails. v7.236 (Shoma 06:12): not a spinning badge in
+     the corner -- on this screen the speaker itself darkens
+     along a circle: a dark sector sweeps round over the
+     speaker icon (ui.css .hv-bgm-loadshade). */
   btn.insertAdjacentHTML("beforeend",
-    '<span class="hv-bgm-loadspin" aria-hidden="true">' +
-    '<span class="hv-bgm-spinner"></span></span>');
-  var btnSpinEl = btn.querySelector(".hv-bgm-loadspin");
+    '<span class="hv-bgm-loadshade" aria-hidden="true"></span>');
+  var btnShadeEl = btn.querySelector(".hv-bgm-loadshade");
+  /* The shade is the speaker silhouette itself (masked by the
+     same icon image), revealed by a conic sector whose angle
+     advances while loading: the speaker darkens along a
+     circle, head darkest, trail fading behind it. */
+  var shadeTimer = null, shadeAngle = 0;
+  function paintShade() {
+    if (!btnShadeEl) return;
+    var img = btn.querySelector("img");
+    if (!img || !img.src) return;
+    var g = "conic-gradient(from " + shadeAngle + "deg," +
+      " rgba(0,0,0,1) 0deg, rgba(0,0,0,.72) 60deg," +
+      " rgba(0,0,0,.30) 125deg, rgba(0,0,0,0) 185deg," +
+      " rgba(0,0,0,0) 360deg)";
+    var m = 'url("' + img.src + '"), ' + g;
+    btnShadeEl.style.webkitMaskImage = m;
+    btnShadeEl.style.maskImage = m;
+  }
+  function syncShade(loading) {
+    if (loading && !shadeTimer) {
+      paintShade();
+      shadeTimer = setInterval(function () {
+        if (document.hidden) return;
+        shadeAngle = (shadeAngle + 18) % 360;
+        paintShade();
+      }, 50);
+    } else if (!loading && shadeTimer) {
+      clearInterval(shadeTimer); shadeTimer = null;
+    }
+  }
   var panel = document.createElement("div");
   panel.id = "hvBgmPanel";
   panel.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);" +
@@ -455,7 +485,8 @@
     btn.classList.toggle("on", on);
     btn.classList.toggle("hv-bgm-loading", !!lt);
     btn.setAttribute("aria-busy", lt ? "true" : "false");
-    if (btnSpinEl) btnSpinEl.style.display = lt ? "flex" : "none";
+    if (btnShadeEl) btnShadeEl.style.display = lt ? "block" : "none";
+    syncShade(!!lt);
     btn.setAttribute("aria-pressed", listOpen ? "true" : "false");
     if (loadingEl) {
       if (lt) {
