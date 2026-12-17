@@ -7119,6 +7119,9 @@ function gzBeamSetExt(ext){
 }
 function gzBeamArmStage2(){
  if(gz.act!=="beam")return false;
+ /* v7.94: the helicopter counter shot stays one short
+    beam; a re-press cannot convert it to two-stage. */
+ if(gz.beamHeliCounter)return false;
  if(gz.beamStage2Armed){
   msg=gz.beam2Fired?"2段階熱放射中"
    :"2段階熱放射へ移行中（再チャージ）";
@@ -7882,8 +7885,16 @@ function gzStartBeam(){
     It now switches the shot to two-stage instead. */
  if(gz.act==="beam"){gzBeamArmStage2();return;}
  var foe=kaijuFoe(gz);
- if((gz.heliStage||0)>=3&&typeof gzHeli!=="undefined"&&
-    gzHeli.t>=0&&gzHeli.state==="fly"){
+ /* v7.94 (Shoma 2026-12-17 16:39): a counterattack on
+    the helicopter that attacked him is one short shot,
+    never the long / two-stage beam -- even when the
+    remembered beam type is "double". The remembered
+    choice itself is left untouched. */
+ var heliCounter=(gz.heliStage||0)>=3&&
+  typeof gzHeli!=="undefined"&&gzHeli.t>=0&&
+  gzHeli.state==="fly";
+ gz.beamHeliCounter=heliCounter;
+ if(heliCounter){
   gz.beamTx=gzHeli.x;gz.beamTy=gzHeli.y;gz.beamAim=0;
  }
  else if(foe){gz.beamTx=foe.x;gz.beamTy=foe.y;gz.beamAim=0;}
@@ -7893,7 +7904,7 @@ function gzStartBeam(){
   gz.beamVoice=null;
  }
  gzBeamSetExt(0);
- gz.beamTypeCur=gzBeamType();
+ gz.beamTypeCur=heliCounter?"normal":gzBeamType();
  gz.beamStage2Armed=gz.beamTypeCur==="double";
  gz.beam2T0=null;gz.beam2Fired=false;gz.beam2Charge=0;
  gz.finRowSounded2=0;
@@ -8595,6 +8606,7 @@ function gzActUpdate(dt){
  if(gz.actPhase>=gz.actDur){
   var wasBeam=gz.act==="beam";
   if(wasBeam){gzBeamSetExt(0);gz.beamStage2Armed=false;
+   gz.beamHeliCounter=false;
    gz.beam2T0=null;gz.beam2Fired=false;gz.beam2Charge=0;gz.beamPowerK=1;}
   gz.act="none";gz.actPhase=0;gz.charge=0;gz.tailSweep=0;
   gz.compress=0;gz.snapped=false;gz.breathSounded=false;
