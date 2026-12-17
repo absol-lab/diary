@@ -6715,6 +6715,77 @@ function shipSpawn(force){
    kind==="yakata"?0.34:kind==="work"?0.30:0.42,
   seed:rnd()*100,state:"sail",sink:0,burn:0,turn:0,age:0});
 }
+/* v7.263 (Shoma 2026-12-18 08:05): "from the moment
+   it is synchronised with the ship-chase film, make
+   Godzilla chase the ship and the ship flee -- check
+   the film and reproduce it as it is." The clip is
+   50.0s and was checked frame by frame: throttle full,
+   aerial stern chase closing (1-9s), fins and head
+   astern still closing (10-19s), crew and mine while
+   she runs at full speed (20-31s), his wake passing
+   alongside as he submerges (32-38s), gone under
+   (39-44s), head surfacing beside the bow (45-47s),
+   panic and the clip ends before any bite (48-50s).
+   The old chase targeted the nearest ship at a flat
+   2.40 tiles/s and bit inside 3.4 tiles, while the
+   ship only sheered away inside 11 tiles on top of
+   her cruise heading -- the bite landed seconds into
+   the film, or she never fled at all. Now one ship
+   is locked at the sync start, she flees at full
+   throttle for the whole clip, and he keeps station
+   on this profile (along/side in tiles from her
+   centre, sink = extra filmSink) until the film has
+   run; only then does the bite from below land. */
+/* ship-chase-film-pure:start */
+var GZ_SHIP_CHASE_FILM=[
+ /* t, along, side, sink, shipSpeed */
+ [0,-12.5,0,0,1.02],[1,-11.5,0,0,1.08],
+ [5,-9.0,0.2,0,1.14],[9,-6.8,0.4,0,1.16],
+ [13,-6.2,0.7,0,1.18],[17,-5.6,0.3,0,1.20],
+ [19,-5.3,0.2,0,1.20],[25,-5.8,0.4,0,1.18],
+ [31,-5.6,0.8,0.05,1.18],[34,-2.5,2.8,0.45,1.16],
+ [38,0.5,3.2,0.85,1.14],[42,2.0,3.0,1.25,1.12],
+ [44,2.8,2.7,1.05,1.12],[47,3.2,2.3,0.25,1.10],
+ [50,2.2,1.6,0,1.08],[52,0.8,0.8,0,1.05]];
+function gzShipChaseProfile(t){
+ var K=GZ_SHIP_CHASE_FILM;
+ t=Math.max(0,Math.min(K[K.length-1][0],t||0));
+ for(var i=1;i<K.length;i++){
+  if(t<=K[i][0]){
+   var a=K[i-1],b=K[i],u=(t-a[0])/(b[0]-a[0]);
+   u=u*u*(3-2*u);
+   return {along:a[1]+(b[1]-a[1])*u,
+    side:a[2]+(b[2]-a[2])*u,
+    sink:a[3]+(b[3]-a[3])*u,
+    shipSpeed:a[4]+(b[4]-a[4])*u};
+  }
+ }
+ var L=K[K.length-1];
+ return {along:L[1],side:L[2],sink:L[3],shipSpeed:L[4]};
+}
+function gzShipChaseStation(ship,prof){
+ var hx=Math.cos(ship.ang||0),hy=Math.sin(ship.ang||0);
+ return {x:ship.x+hx*prof.along-hy*prof.side,
+         y:ship.y+hy*prof.along+hx*prof.side};
+}
+function gzShipEscapeHeading(g,ship,W,H,offshore){
+ var ax=ship.x-g.x,ay=ship.y-g.y;
+ var ad=Math.hypot(ax,ay)||1;ax/=ad;ay/=ad;
+ /* run mostly along the coast with room to run, away
+    from him and keeping open water: fleeing straight
+    away from an offshore Godzilla would beach her
+    long before the 50s film ends */
+ var roomE=W-ship.x,roomW=ship.x;
+ var lat=(roomE>roomW)?1:-1;
+ if(Math.abs(ax)>0.55)lat=ax>0?1:-1;
+ if(ship.x>W-34)lat=-1;
+ if(ship.x<34)lat=1;
+ var vx=ax*0.55+lat*1.0;
+ var vy=ay*0.35+(offshore<30?0.45:offshore>58?-0.25:0.12);
+ var vd=Math.hypot(vx,vy)||1;
+ return {x:vx/vd,y:vy/vd};
+}
+/* ship-chase-film-pure:end */
 function updateShips(dt){
  var _sailN=0;
  for(var _sn=0;_sn<ships.length;_sn++)
@@ -6770,10 +6841,36 @@ function updateShips(dt){
      been sailing; only fresh spawns start at zero */
   sh.age=(sh.age==null?90:sh.age)+dt;
   var vx=sh.dir*sh.speed,vy=Math.sin(performance.now()/9000+sh.seed)*0.08;
-  if(typeof gz!=="undefined"&&gz.mode!=="absent"&&gz.mode!=="omen"){
+  sh.chaseFlee=0;
+  if(typeof gz!=="undefined"&&gz.chaseMsg&&
+     gz.chaseShip===sh&&gz.landed===false){
+   /* v7.263: the film ship flees from the sync start
+      to the end of the clip -- full throttle on her
+      escape heading, steering only to keep open water
+      and room to run, never back toward him */
+   var _prof=gzShipChaseProfile(gz.chaseT||0);
+   var _off=sh.y-coastY(Math.max(0,Math.min(W-1,
+    Math.floor(sh.x))));
+   var _safe=gzShipEscapeHeading(gz,sh,W,H,_off);
+   if(sh.chaseHx==null){sh.chaseHx=_safe.x;sh.chaseHy=_safe.y;}
+   var _turn=1-Math.exp(-dt*0.22);
+   sh.chaseHx+=(_safe.x-sh.chaseHx)*_turn;
+   sh.chaseHy+=(_safe.y-sh.chaseHy)*_turn;
+   var _hd=Math.hypot(sh.chaseHx,sh.chaseHy)||1;
+   sh.chaseHx/=_hd;sh.chaseHy/=_hd;
+   vx=sh.chaseHx*_prof.shipSpeed;
+   vy=sh.chaseHy*_prof.shipSpeed;
+   sh.chaseFlee=1;
+  }else if(typeof gz!=="undefined"&&gz.mode!=="absent"&&gz.mode!=="omen"){
    var gd=Math.hypot(gz.x-sh.x,gz.y-sh.y);
-   if(gd<11){vx+=(sh.x-gz.x)/Math.max(1,gd)*1.1;
-    vy+=(sh.y-gz.y)/Math.max(1,gd)*0.7;}
+   if(gd<14){
+    /* every other ship flees him outright too, at
+       full speed away -- no cruising into him */
+    var _fs=Math.max(sh.speed*1.9,0.85);
+    vx=(sh.x-gz.x)/Math.max(1,gd)*_fs;
+    vy=(sh.y-gz.y)/Math.max(1,gd)*_fs;
+    sh.chaseFlee=0.6;
+   }
   }
   /* v6.80 (Shoma 09:08 video): the ship flipped end to
      end several times a second. Root cause: heading was
@@ -6785,7 +6882,8 @@ function updateShips(dt){
      velocity eases toward the desired velocity, and
      the bow turns at a ship's rate toward it. */
   if(sh.vx==null){sh.vx=vx;sh.vy=vy;}
-  var _blend=1-Math.exp(-dt*0.45);
+  var _blend=1-Math.exp(-dt*(sh.chaseFlee?0.95:0.45));
+  sh.wakeK=Math.min(1.6,Math.hypot(sh.vx,sh.vy)/0.75);
   sh.vx+=(vx-sh.vx)*_blend;
   sh.vy+=(vy-sh.vy)*_blend;
   sh.x+=sh.vx*dt;sh.y+=sh.vy*dt;
@@ -7080,8 +7178,9 @@ function drawShip(sh){
   var hx=fr.hx,hy=fr.hy;
   var foamSp2=gzGlowSprite(envS.night>0.5?"150,186,208":"204,232,242");
   if(foamSp2){
+   var _wk=0.55+0.75*(sh.wakeK==null?0.6:sh.wakeK);
    for(var wi=0;wi<20;wi++){
-    var back=wi/20*L*2.8;
+    var back=wi/20*L*2.8*_wk;
     var spread=0.22+back*0.30;
     for(var sd=-1;sd<=1;sd+=2){
      if(gzNoise(sh.seed+wi*7.1+sd*3)<0.30)continue;
@@ -7090,7 +7189,7 @@ function drawShip(sh){
      var wy=sh.y-hy*(L/2+back)+hx*sd*spread
       +(gzNoise(sh.seed+wi*5.9)-0.5)*0.35;
      var wp=proj(wx,wy,-5.4);
-     var fade=(1-wi/20)*0.34;
+     var fade=(1-wi/20)*0.34*(0.6+0.55*_wk);
      var wsz=TW()*(0.11+back*0.045);
      ctx.save();
      ctx.globalAlpha=fade*(0.35+0.65*envS.daylight);
@@ -12303,7 +12402,7 @@ function gzUpdate(dt){
     his route for the coast. This is the one
     pre-landfall attack -- the town attacks still
     wait for landfall (v6.66). */
- gz._shipChaseSpeed=0;
+ gz._shipChaseSpeed=0;gz._shipChaseExact=null;
  if(gz.shipBiteShip){
   var _bs=gz.shipBiteShip;
   if(ships.indexOf(_bs)<0||gz.landed!==false){
@@ -12351,16 +12450,20 @@ function gzUpdate(dt){
        not a quiet unburnt sinking (v7.261) */
     shipWreckExplode(_bs,0.9);
     gz.shipBiteShip=null;gz.shipBiteT=null;
-    gz.shipBiteDone=true;
+    gz.shipBiteDone=true;gz.chaseMsg=false;
+    gz.chaseShip=null;gz.filmSink=0;gz.filmAlpha=1;
     target=gzRebuildRouteFromTrajectory();
    }
   }
  }else if(gz.chaseMsg&&gz.landed===false&&
-    gzOffshore(gz.x,gz.y)<18){
-  /* the chase began mid-sea but has run in toward
-     the coast: break it off here and keep going on
-     this trajectory, no swing back to the old route */
-  gz.chaseMsg=false;gz.shipBiteDone=true;
+    (gzOffshore(gz.x,gz.y)<15||!gz.chaseShip||
+     ships.indexOf(gz.chaseShip)<0||
+     gz.chaseShip.state!=="sail")){
+  /* the chase has run in toward the coast, or the
+     locked ship is gone: break it off here and keep
+     going on this trajectory, no swing back */
+  gz.chaseMsg=false;gz.chaseShip=null;gz.shipBiteDone=true;
+  gz.filmSink=0;gz.filmAlpha=1;
   if(window.HVVideoPlayer&&HVVideoPlayer.closeClip)
    HVVideoPlayer.closeClip(
     "damplow-video-godzilla-ship-chase.json");
@@ -12368,25 +12471,46 @@ function gzUpdate(dt){
  }else if(!foe&&gz.landed===false&&!(gz.appearHold>0)&&
     !gz.shipBiteDone&&gzOffshore(gz.x,gz.y)>=20&&
     (gz.swimAmt||0)>0.2&&typeof ships!=="undefined"){
-  var _chase=null,_chaseD=26;
-  for(var _shi=0;_shi<ships.length;_shi++){
-   var _sh=ships[_shi];
-   if(_sh.state!=="sail")continue;
-   if(gzOffshore(_sh.x,_sh.y)<18)continue;
-   var _sd=Math.hypot(_sh.x-gz.x,_sh.y-gz.y);
-   if(_sd<_chaseD){_chaseD=_sd;_chase=_sh;}
+  var _chase=(gz.chaseMsg&&gz.chaseShip&&
+   gz.chaseShip.state==="sail")?gz.chaseShip:null;
+  if(!_chase){
+   /* pick her once, at the sync start: a small ship
+      ahead of him in open water with room to run,
+      near the film's opening distance -- then locked
+      for the whole clip, never swapped mid-chase */
+   var _best=1e9;
+   for(var _shi=0;_shi<ships.length;_shi++){
+    var _sh=ships[_shi];
+    if(_sh.state!=="sail")continue;
+    if(gzOffshore(_sh.x,_sh.y)<20)continue;
+    var _sd=Math.hypot(_sh.x-gz.x,_sh.y-gz.y);
+    if(_sd>26)continue;
+    var _ahead=((_sh.x-gz.x)*gz.hx+(_sh.y-gz.y)*gz.hy)/
+     Math.max(1,_sd);
+    var _small=(_sh.kind==="fishing"||_sh.kind==="tug"||
+     _sh.kind==="work"||_sh.kind==="patrol")?0:6;
+    var _score=Math.abs(_sd-13)+_small+
+     Math.max(0,0.25-_ahead)*18;
+    if(_score<_best){_best=_score;_chase=_sh;}
+   }
   }
   if(_chase){
-   target=[_chase.x,_chase.y];
-   /* he runs the ship down: faster than a fleeing
-      ship, or the bite could never land */
-   gz._shipChaseSpeed=2.40;
    if(!gz.chaseMsg){
-    gz.chaseMsg=true;gz.chaseT=0;gz.chaseWall0=performance.now();
+    gz.chaseMsg=true;gz.chaseT=0;
+    gz.chaseWall0=performance.now();
+    gz.chaseShip=_chase;
+    var _esc=gzShipEscapeHeading(gz,_chase,W,H,
+     gzOffshore(_chase.x,_chase.y));
+    _chase.chaseHx=_esc.x;_chase.chaseHy=_esc.y;
+    _chase.ang=Math.atan2(_esc.y,_esc.x);
     /* v6.68 (Shoma 07:31): at the same time, the film
        ship-chase scene plays in the video player.
        v6.74: slaved to the chase clock, so a load lag
-       seeks the film to where the chase already is. */
+       seeks the film to where the chase already is.
+       v7.263: the chase itself is now slaved to the
+       same clock -- ship fleeing, him astern, the
+       submerge alongside and the surfacing by the bow
+       all land on their film seconds. */
     if(window.HVVideoPlayer&&HVVideoPlayer.playClip)
      HVVideoPlayer.playClip(
       "damplow-video-godzilla-ship-chase.json",
@@ -12394,11 +12518,34 @@ function gzUpdate(dt){
       {getTime:function(){
          return gz.chaseMsg?(gz.chaseT||0):null;}});
    }
-   /* head under the hull: dive and bite from below */
-   if(_chaseD<=3.4&&(gz.swimAmt||0)>0.45){
+   var _prof=gzShipChaseProfile(gz.chaseT||0);
+   var _st=gzShipChaseStation(_chase,_prof);
+   target=[_st.x,_st.y];
+   /* station-keeping: her velocity plus a correction
+      toward the film station, so he closes astern,
+      holds there through the mine work, passes
+      alongside submerged and surfaces by her bow */
+   var _svx=(_chase.vx!=null?_chase.vx:
+     Math.cos(_chase.ang||0)*_prof.shipSpeed);
+   var _svy=(_chase.vy!=null?_chase.vy:
+     Math.sin(_chase.ang||0)*_prof.shipSpeed);
+   var _dvx=_svx+(_st.x-gz.x)*0.50;
+   var _dvy=_svy+(_st.y-gz.y)*0.50;
+   gz._shipChaseExact=Math.max(0.55,Math.min(2.55,
+    Math.hypot(_dvx,_dvy)));
+   gz._shipChaseSpeed=gz._shipChaseExact;
+   gz.filmSink=_prof.sink;
+   gz.filmAlpha=1-0.58*Math.min(1,_prof.sink/1.25);
+   var _chaseD=Math.hypot(_chase.x-gz.x,_chase.y-gz.y);
+   /* the film ends at 50s with her still running and
+      him beside her bow; only then, head under the
+      hull: dive and bite from below */
+   if(gz.chaseT>=50.2&&(gz.swimAmt||0)>0.45&&
+      (_chaseD<=4.6||gz.chaseT>=54)){
     gz.shipBiteShip=_chase;gz.shipBiteT=0;
     gz.shipBiteHit=false;gz.shipBiteDropped=false;
     gz.shipBiteHx=gz.hx;gz.shipBiteHy=gz.hy;
+    gz.chaseShip=null;gz.filmSink=0;gz.filmAlpha=1;
     _chase.state="bitten";_chase.biteLift=0;
     _chase.biteShake=0;
    }
@@ -12482,6 +12629,11 @@ function gzUpdate(dt){
    :0.34+0.18*smooth01((1.20-(gz.sink||0))/0.86);
   speed=Math.min(speed,_riseCap);
  }
+ /* v7.263: film station-keeping speed is exact --
+    the swim floor must not stop him letting her pull
+    ahead to the film distance, nor the rise cap hold
+    him back while he closes astern */
+ if(gz._shipChaseExact!=null)speed=gz._shipChaseExact;
  if(typeof gzWada!=="undefined"&&gzWada.active){
   if(gzWada.phase==="lure")speed=0.62;
   else if(gzWada.phase!=="plan")speed=0;
@@ -12513,7 +12665,7 @@ function gzUpdate(dt){
   gz.beamAim=_diff;
  }
  else
-  kaijuTurn(gz,dx,dy,dt,0.57); /* turning that mass is slow */
+  kaijuTurn(gz,dx,dy,dt,gz.chaseMsg?0.38:0.57);
  var _gzStepDist=0;
  if(d>0.05){
   var step=Math.min(speed*dt,d);
@@ -12589,13 +12741,13 @@ function gzUpdate(dt){
        shark's fin approaching -- only the small wake
        where the fin row cuts the surface. That silence
        is what makes the landfall impact huge. */
-    gz.wakeT=_swimW?1.5:0.95;
+    gz.wakeT=gz.chaseMsg?0.7:(_swimW?1.5:0.95);
     gzFire.push({kind:"ripple",
      x:gz.x-gz.hx*1.6,y:gz.y-gz.hy*1.6,
      z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,life:0,
      max:_swimW?3.2:4.2,
-     seed:rnd(),strength:_swimW?0.15:0.5,
-     scale:_swimW?1.05:2.2});
+     seed:rnd(),strength:gz.chaseMsg?0.5:(_swimW?0.15:0.5),
+     scale:gz.chaseMsg?2.3:(_swimW?1.05:2.2)});
     if(gzFire.length>340)gzFire.splice(0,gzFire.length-340);
    }else gz.wakeT=0.3;
   }
@@ -18350,7 +18502,7 @@ function gzSpawnGodzilla(route){
  gz.tsunamiPending=true;
  gz.appearHold=999;gz.appearT=0;
  gz.discovered=false;gz.reported=false;gz.heliWait0=0;gz._dlgI=0;gz._dlgPick=null;
- gz.chaseMsg=false;gz.chaseT=0;gz.chaseWall0=null; /* v6.74: chase film replays next time */
+ gz.chaseMsg=false;gz.chaseT=0;gz.chaseWall0=null;gz.chaseShip=null;gz.filmSink=0;gz.filmAlpha=1; /* v6.74: chase film replays next time */
  gz.shipBiteShip=null;gz.shipBiteT=null;gz.shipBiteDone=false;
  gz.shipBiteHit=false;gz.shipBiteDropped=false;
  gz.coastPanicMsg=false;gz._shipRouteRebuilt=false;
