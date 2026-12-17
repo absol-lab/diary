@@ -5612,7 +5612,12 @@ var gzAudio={ctx:null,roar:null,theme:null,roarGain:null,themeGain:null,
 var _gzFallbackSeTried=false;
 function gzFallbackSe(){
  if(_gzFallbackSeTried)return;
- if(gzAudio.stepB64&&gzAudio.crashB64&&gzAudio.seaB64)return;
+ /* 2026-12-17 (Shoma 15:42: no fin protrusion sound):
+    this early return skipped the fin/gachan fallback
+    whenever step/crash/sea were real, so a failed fin
+    fetch left no substitute at all. */
+ if(gzAudio.stepB64&&gzAudio.crashB64&&gzAudio.seaB64&&
+    gzAudio.finB64&&gzAudio.gachanB64)return;
  _gzFallbackSeTried=true;
  fetch("hv-se-b64.js?v=523").then(function(r){
   if(!r.ok)throw new Error("se "+r.status);
@@ -5946,12 +5951,16 @@ function gzDecodeBufs(){
     be walking the town before the footfall buffer even
     existed -- and a non-priority play with no buffer is
     silently dropped. */
+ /* 2026-12-17 (Shoma 15:42): the fin scrape decodes
+    right after step/crash. Ninth in queue, behind the
+    alerts and beam clips, it could still be missing
+    when the rows popped. */
  var pr=[["stepB64","stepBuf"],["crashB64","crashBuf"],
+         ["finB64","finBuf"],["gachanB64","gachanBuf"],
          ["eewB64","eewBuf"],["tsunamiB64","tsunamiBuf"],
          ["broadcastB64","broadcastBuf"],
          ["beamClipB64","beamClipBuf"],
-         ["gachanB64","gachanBuf"],["inhaleB64","inhaleBuf"],
-         ["finB64","finBuf"],["breathB64","breathBuf"],
+         ["inhaleB64","inhaleBuf"],["breathB64","breathBuf"],
          ["explosionB64","explosionBuf"],["beamB64","beamBuf"],
          ["swimB64","swimBuf"],["seaB64","seaBuf"]]
   .filter(function(x){return gzAudio[x[0]]&&!gzAudio[x[1]];})[0];
@@ -6627,8 +6636,17 @@ function gzFootPlant(){
     splash column with step/crash sounds and shake.
     Before landfall a footfall in the water is only
     a ripple -- no splash, no sound, no crush. */
+ /* v7.80 (Shoma 2026-12-17 15:42: still no footsteps):
+    the old swimAmt>0.15 gate stayed on long after the
+    gait itself had started. Footplants only fire once
+    gait amount passes 0.85 (sink about 0.8, upright and
+    visibly walking the shallows), but swimAmt does not
+    fall to 0.15 until sink about 0.57, so every plant
+    in between was silently turned into a ripple. The
+    quiet swim is the swim model / deep water only;
+    once he is up and planting feet, the plant sounds. */
  if(_ft&&(_ft.t==="sea"||_ft.t==="shore")&&gz.landed===false&&
-    (gz.swimAmt||0)>0.15){
+    ((gz.landModelAmt||0)<1||(gz.sink||0)>0.85)){
   gzFire.push({kind:"ripple",x:fx,y:fy,z:elevAt(fx,fy),
    vx:0,vy:0,vz:0,life:0,max:3.4,seed:rnd(),strength:0.5,scale:1.6});
   return;
@@ -6654,10 +6672,28 @@ function gzFootPlant(){
     this one plant instead of silence. */
  if(!gzAudio.stepBuf){ gzEnsureCtx(); gzLoadAudio();
   gzFallbackSe(); gzDecodeBufs(); }
- gzPlayBuf(gzAudio.stepBuf||gzAudio.crashBuf,0.88*vol,
-  0.70+rnd()*0.06,0,{direct:true,priority:true,attack:0.005});
- gzPlayBuf(gzAudio.crashBuf,0.34*vol,0.52+rnd()*0.05,0.16,
-  {direct:true,priority:true,attack:0.005});
+ /* The step clip is almost all sub-bass and v7.68 still
+    played it pitched down to 0.70, under what a phone
+    speaker can reproduce. Play it near its own pitch
+    and let the broadband crash sample carry the audible
+    crunch a beat later. If neither buffer has arrived
+    yet, retry this plant for a few seconds instead of
+    dropping it: gzPlayBuf can only retry a buffer that
+    already exists. */
+ var _footVol=vol*(gz.landed===false?
+  Math.max(0.65,Math.min(1,1.25-(gz.sink||0)*0.75)):1);
+ (function playFoot(n){
+  var buf=gzAudio.stepBuf||gzAudio.crashBuf;
+  if(!buf){
+   if(n<8)setTimeout(function(){playFoot(n+1);},700);
+   return;
+  }
+  gzPlayBuf(buf,0.95*_footVol,
+   0.90+rnd()*0.05,0,{direct:true,priority:true,attack:0.005});
+  if(gzAudio.crashBuf)
+   gzPlayBuf(gzAudio.crashBuf,0.42*_footVol,0.80+rnd()*0.05,0.03,
+    {direct:true,priority:true,attack:0.005});
+ })(0);
  gz.shake=Math.min(1.5,gz.shake+0.55*vol); /* v6.90: footfall tremor, halved */
  if(_ft&&(_ft.t==="sea"||_ft.t==="shore")){
   gzFire.push({kind:"splash",x:fx,y:fy,z:elevAt(fx,fy),
@@ -7832,6 +7868,7 @@ function gzStartBeam(){
  gz._beamFilmAudible=false;
  gz._beamStallSince=null;
  gz.charge=0;gz.breathSounded=false;gz.finRowSounded=0;
+ gz._finPendingRows=0;
  gz.beamQueued=false;
  /* v7.14 (Shoma 14:08): pressing the beam button made
     the music dip / seem to stop. No fade is started
@@ -8147,10 +8184,26 @@ function gzActUpdate(dt){
      pop, so the row sound is triggered a touch
      early to land on the pop instant. */
   while(rowsOut<16&&ph+0.09>=GZ_FIN_TIMES[rowsOut])rowsOut++;
-  if(ph<GZ_BEAM.hold&&(gz.finRowSounded||0)<rowsOut&&
-     (gz._beamFilmAudible||
-      gzAudioReady(gzAudio.finBuf||gzAudio.crashBuf))){
-   gz.finRowSounded=rowsOut;
+  /* 2026-12-17 (Shoma 15:42: no dorsal-fin protrusion
+     sound). The real clip is loud (0.75s, mean -10.8dB,
+     peak -1.8dB on the relay file), so the silence was
+     this gate: whenever the beam film was judged
+     audible the cue was consumed with no app sound at
+     all, and a film that reports unmuted/playing yet
+     reaches the ear silent (iOS session) took every
+     row with it. The app scrape now always sounds --
+     it is clipped from that same film and phase-locked
+     to it, so an audible film only reinforces it. A
+     buffer/context that arrives late still sounds once
+     before firing instead of expiring at the gachan,
+     and the cue only advances when a voice really
+     started. */
+  if((gz.finRowSounded||0)<rowsOut)gz._finPendingRows=rowsOut;
+  if(ph<GZ_BEAM.fire&&(gz._finPendingRows||0)>(gz.finRowSounded||0)){
+   if(!gzAudio.finBuf){ gzEnsureCtx(); gzLoadAudio();
+    gzFallbackSe(); gzDecodeBufs(); }
+   if(gzAudioReady(gzAudio.finBuf||gzAudio.crashBuf)){
+    rowsOut=gz._finPendingRows;
    /* v6.40: each row lands with the scrape clipped
       from Shoma's video, louder and a touch higher as
       the rows climb toward the head; the old quiet
@@ -8166,17 +8219,20 @@ function gzActUpdate(dt){
       the device limiter and pumped the BGM down at
       every row. Headroom (0.68-0.78) plus a 4ms attack
       keeps the scrape heavy without the hole. */
-   if(gz._beamFilmAudible){/* film carries the pop */}
-   else if(gzAudio.finBuf)
-    gzPlayBuf(gzAudio.finBuf,
+   var _finVoice=gzAudio.finBuf
+    ?gzPlayBuf(gzAudio.finBuf,
      (0.68+0.10*rowsOut/16)*gzScreenVol(gz.x,gz.y),
      0.80+rowsOut*0.008,0,
+     {direct:true,priority:true,attack:0.004})
+    :gzPlayBuf(gzAudio.crashBuf,
+     0.65*gzScreenVol(gz.x,gz.y),0.9+rowsOut*0.03,0,
      {direct:true,priority:true,attack:0.004});
-   else
-    gzPlayBuf(gzAudio.crashBuf,
-     0.4*gzScreenVol(gz.x,gz.y),0.9+rowsOut*0.03,0,
-     {direct:true,priority:true});
+   if(_finVoice)gz.finRowSounded=rowsOut;
+   if((gz.finRowSounded||0)>=(gz._finPendingRows||0))
+    gz._finPendingRows=0;
+   }
   }
+  if(ph>=GZ_BEAM.fire)gz._finPendingRows=0;
   if(ph>=GZ_BEAM.fin&&!gz.breathSounded&&
      (gz._beamFilmAudible||
       gzAudioReady(gzAudio.inhaleBuf||gzAudio.breathBuf))){
@@ -11706,6 +11762,17 @@ function gzDrawBody(beamFn){
  })();
  bob-=gz.sink||0;
  bob-=(gz.filmSink||0); /* v7.14 Wadatsumi deep sink */
+ /* v7.81 (Shoma 2026-12-17 15:41): walking in the sea he
+    read as walking ON the surface. The waterline
+    cull/darken below was gated on swimAmt>0.18, but
+    swimAmt is 0 at walking depth (sink 0.34), so feet
+    and shins sunk under the surface drew sharp and
+    opaque over the sea. Waterline treatment now keys
+    off actually standing in sea/shore water. */
+ var _gzTile=tile(Math.floor(gz.x),Math.floor(gz.y));
+ var _gzInWater=!!(_gzTile&&
+  (_gzTile.t==="sea"||_gzTile.t==="shore")&&
+  ((gz.sink||0)+(gz.filmSink||0))>0.03);
  /* v6.23: the gachan lands in the body -- a short dip
     as every fin slams back into the back at once. */
  if(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.hold&&
@@ -12237,7 +12304,7 @@ function gzDrawBody(beamFn){
     +Math.min(255,Math.round(+_fm[2]*_fk))+")";
    if(!stroke)stroke="rgba(0,0,0,0.16)";
   }
-  f.n=n;f.d=dsum/n;f.fill=fill;f.tag=tag;f.stroke=stroke;
+  f.n=n;f.d=dsum/n;f.fill=fill;f.tag=tag;f.stroke=stroke;f.water=0;
   GZ_FACE_LIST[faceCount++]=f;
   if(typeof glCapFaces!=="undefined"&&glCapFaces)
    glCapFaces.push({arr:scr===GZ_BODY_SCR?0:1,
@@ -12873,6 +12940,7 @@ function gzDrawBody(beamFn){
      sea (the shadow silhouette). Fin faces draw by
      centroid so roots under water do not sheet. */
   var _swimOnly=_swimModelA>0.35; /* v6.86: land-model faces draw (waterline-culled) once switched */
+  var _waterA=0;
   /* v6.88: trunk and tail skin draw too (the awash
      back between the plates); limbs stay hidden */
   if(_swimOnly&&fi<GZ_BODY_MESH.fr[6][0]
@@ -12883,7 +12951,7 @@ function gzDrawBody(beamFn){
      alone, and the low tail faces were the first to
      vanish on the pier and in town. Cull only while
      actually swimming/rising. */
-  if((gz.swimAmt||0)>0.18){
+  if((gz.swimAmt||0)>0.18||_gzInWater){
    var _aboveN=0,_zSum=0;
    for(var _fj2=0;_fj2<_fc.length-1;_fj2++){
     var _vz=GZ_BODY_XYZ[_fc[_fj2]*3+2]+bob;
@@ -12916,7 +12984,14 @@ function gzDrawBody(beamFn){
        x < -0.60) keeps the strict cull: it propels
        him under water and must not read on the sea. */
     var _zc=_zSum/(_fc.length-1);
-    if(_zc<=(bm.cx[fi]<-0.60?0.03:-0.52))continue;
+    /* v7.81: while wading (walking depth) the tail and
+       feet are under water but near the surface: show
+       them dark through the water instead of strict-
+       culling the tail away or drawing feet opaque. */
+    var _wading=(gz.swimAmt||0)<=0.18;
+    if(_zc<=(bm.cx[fi]<-0.60&&!_wading?0.03:-0.52))continue;
+    if(_zc<0.06)
+     _waterA=smooth01((0.06-_zc)/0.30)*0.82;
     if(_zc<0.10){
      var _dk=smooth01((0.10-_zc)/0.62)*0.82;
      var _dm=fill.match(/\d+/g);
@@ -12931,6 +13006,7 @@ function gzDrawBody(beamFn){
    }
   }
   pushFace(GZ_BODY_SCR,GZ_BODY_DEP,GZ_BODY_MESH.f[fi],fill,"",null);
+  if(_waterA>0.01)GZ_FACE_POOL[faceCount-1].water=_waterA;
  }
  /* --- head vertices: jaw blend, then the rigid head pose --- */
  var jawDrop=gzJawDrop();
@@ -13266,6 +13342,26 @@ function gzDrawBody(beamFn){
       TW()*0.24,TW()*0.085);
     });
    }
+   /* v7.81: foam where each shin cuts the surface while
+      wading. The trunk contour wrap never touched the
+      legs, so the feet read as standing on the sea.
+      Centroid of the leg vertices at the waterline,
+      from the drawn screen coords, so it sits exactly
+      on the shin whatever the gait phase. */
+   if(_swimModelA<0.35&&(gz.sink||0)>0.03&&(gz.sink||0)<0.85){
+    [1,3].forEach(function(gi2){
+     var _lx=0,_ly=0,_ln=0;
+     for(var _vi2=GZ_BODY_MESH.vr[gi2][0];
+         _vi2<GZ_BODY_MESH.vr[gi2][1];_vi2++){
+      var _vz2=GZ_BODY_XYZ[_vi2*3+2]+bob;
+      if(Math.abs(_vz2)<0.14){
+       _lx+=GZ_BODY_SCR[_vi2*2];_ly+=GZ_BODY_SCR[_vi2*2+1];_ln++;
+      }
+     }
+     if(_ln>3)patchAt([_lx/_ln,_ly/_ln],fwdS,1.6,
+      TW()*0.36,TW()*0.11);
+    });
+   }
    return;
   }
   /* bow water: two short strokes sweeping back from the
@@ -13295,7 +13391,7 @@ function gzDrawBody(beamFn){
   }
  }
  ctx.save();
- var _shA=0.68*_envL.daylight*(1-_envL.cloud*0.40)*(1-smooth01(((gz.swimAmt||0)-0.05)/0.30)); /* v6.79: no detached black shadow while swimming */
+ var _shA=0.68*_envL.daylight*(1-_envL.cloud*0.40)*(1-smooth01(((gz.swimAmt||0)-0.05)/0.30))*(_gzInWater?0.40:1); /* v6.79: no detached black shadow while swimming; v7.81: wading shadow diffuses through water */
  /* v6.68 (Shoma 07:34): the swimming shadow was the
     upright body's shadow. The mesh XYZ already carry
     the horizontal swim transform, so the silhouette
@@ -13427,6 +13523,14 @@ function gzDrawBody(beamFn){
   ctx.beginPath();ctx.moveTo(f.p[0],f.p[1]);
   for(var i=1;i<f.n;i++)ctx.lineTo(f.p[i*2],f.p[i*2+1]);
   ctx.closePath();ctx.fillStyle=f.fill;ctx.fill();
+  /* v7.81: sea water over the submerged part -- the
+     deeper the face centre, the more sea colour covers
+     it, so feet/shins sit IN the water, not on it. */
+  if(f.water>0.01){ctx.fillStyle="rgba("
+   +Math.round(8+18*_envL.daylight)+","
+   +Math.round(34+38*_envL.daylight)+","
+   +Math.round(58+52*_envL.daylight)+","
+   +f.water.toFixed(3)+")";ctx.fill();}
   if(f.stroke){ctx.strokeStyle=f.stroke;ctx.lineWidth=1;ctx.stroke();}
  }
  if(beamFn){
@@ -15002,6 +15106,7 @@ function gzWadaUpdate(dt){
    gz.beamVideoWait=0;gz.beamWall0=performance.now();
    gz.beamSounded=false;gz.snapped=false;
    gz.breathSounded=false;gz.finRowSounded=0;
+   gz._finPendingRows=0;
    gz.charge=0;gz.compress=0;gz.beamQueued=false;
   gzBeamSetExt(0);gz.beamStage2Armed=false;
   gz.beam2T0=null;gz.beam2Fired=false;gz.beam2Charge=0;gz.beamPowerK=1;
