@@ -328,17 +328,16 @@ async function feedbackLoadList(){
   }catch(e){ el.textContent='読み込めなかった。'; }
 }
 function openSettingsPanel(name){
-  /* v6.95: data export/delete and owner sync controls sit
-     behind the same lock as the personal sections, so a
-     logged-in device handed to a friend cannot bypass it
-     through Settings. Pre-sync secret entry and guest clear
-     stay reachable. */
+  /* v6.95: data export/delete sits behind the same lock as
+     the personal sections, so a logged-in device handed to
+     a friend cannot bypass it through Settings.
+     v7.45 (Shoma 2026-12-17 09:33): the Google Drive sync
+     panel is NOT password-gated any more -- he said the
+     password there is not needed. Personal sections and
+     the data panel keep their lock. */
   if(name==='data'){
     if(!damplowPersonalVisible()) return;
     if(!actressUnlocked){ damplowLockGate('__settings-data'); return; }
-  }
-  if(name==='drive' && damplowPersonalVisible() && !actressUnlocked){
-    damplowLockGate('__settings-drive'); return;
   }
   settingsPanel=name; renderSettingsPanel(); window.scrollTo(0,0);
 }
