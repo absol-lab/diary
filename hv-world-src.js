@@ -14457,6 +14457,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function personCamEntry() {
     var list = personCamList();
     if (!list.length) return null;
+    /* v7.182: restored person camera waits for its person
+       (Puppet/Diego arrive via relay after startup) instead
+       of silently landing on whoever the index points at. */
+    if (typeof pendingPersonCamKey !== "undefined" &&
+        pendingPersonCamKey) {
+      for (var pi = 0; pi < list.length; pi++) {
+        if (list[pi].key === pendingPersonCamKey) {
+          personCamIdx = pi; pendingPersonCamKey = null;
+          break;
+        }
+      }
+    }
     return list[((personCamIdx % list.length) + list.length) % list.length];
   }
   function personCamTarget() {
@@ -16134,7 +16146,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     resolveCollisions();
   });
 
-  /* v5.77 (Shoma): people continue where they were. Positions,
+  /* v5.77 (Shoma): people continue where they were. v7.182:
+     that now covers the Puppet and Diego too, plus the
+     camera (mode/angle/zoom/target/floor). Positions,
      facing, destination, camp seat and activity are saved to
      localStorage every 2s and on hide/close; on load everyone
      is put back and resumes (walking re-routes to the same
@@ -16145,7 +16159,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function peopleSaveList() {
     var list = [
       { key: "person3", p: person3 }, { key: "person4", p: person4 },
-      { key: "person5", p: person5 }];
+      { key: "person5", p: person5 },
+      /* v7.182 (Shoma 2026-12-17 23:55: Damphouse resets every
+         launch): the Puppet and Diego were never in the save
+         list, so they restarted at the campfire every open
+         while everyone else continued. They are saved and
+         restored like the rest now; their plan position is
+         valid before the relay model arrives. */
+      { key: "person7", p: person7 }, { key: "person8", p: person8 }];
     houseConstantines.forEach(function (c) {
       list.push({ key: c.key, p: c });
     });
@@ -16168,6 +16189,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           act: q._act ? q._act.kind : null
         };
       });
+      /* v7.182: the camera also continues where it was --
+         mode, angle, zoom, target, person/surveil selection
+         and floor. Startup used to resetCamHome() every
+         launch, which read as the whole house resetting. */
+      try {
+        var pcEntry = camMode === "person" ? personCamEntry() : null;
+        out.cam = { mode: camMode,
+          alpha: +camera.alpha.toFixed(4),
+          beta: +camera.beta.toFixed(4),
+          radius: +camera.radius.toFixed(3),
+          tx: +camera.target.x.toFixed(3),
+          ty: +camera.target.y.toFixed(3),
+          tz: +camera.target.z.toFixed(3),
+          personKey: pcEntry ? pcEntry.key : null,
+          surveilIdx: surveilIdx, floor: floorMode };
+      } catch (camErr) {}
       localStorage.setItem(PEOPLE_SAVE_KEY, JSON.stringify(out));
     } catch (err) {}
   }
@@ -16216,8 +16253,41 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
     if (restored) {
       person3PlanToWorld(); person4PlanToWorld(); person5PlanToWorld();
+      person7PlanToWorld(); person8PlanToWorld();
+    }
+    if (raw.cam && typeof raw.cam === "object") {
+      pendingCamRestore = raw.cam;
+      if (raw.cam.floor === "1F" || raw.cam.floor === "2F" ||
+          raw.cam.floor === "both") floorMode = raw.cam.floor;
     }
     return restored > 0;
+  }
+  /* v7.182: camera restore runs after applyFloor() at
+     startup, because applyFloor rewrites camera.target.x/y
+     and would clobber a restored target. */
+  var pendingCamRestore = null;
+  var pendingPersonCamKey = null;
+  function restoreCam() {
+    var c = pendingCamRestore;
+    pendingCamRestore = null;
+    if (!c || !isFinite(c.alpha) || !isFinite(c.beta) ||
+        !isFinite(c.radius) || !isFinite(c.tx) ||
+        !isFinite(c.ty) || !isFinite(c.tz)) return false;
+    var modes = ["free", "person", "doll", "surveil"];
+    camMode = modes.indexOf(c.mode) >= 0 ? c.mode : "free";
+    if (isFinite(c.surveilIdx)) surveilIdx = c.surveilIdx | 0;
+    camera.alpha = c.alpha; camera.beta = c.beta;
+    camera.radius = c.radius;
+    camera.target.set(c.tx, c.ty, c.tz);
+    clearCamInertia();
+    prevCamPlan = null;
+    if (camMode === "person" && c.personKey)
+      pendingPersonCamKey = c.personKey;
+    if (camMode === "surveil") applySurveilCam();
+    else releaseSurveilCam();
+    sanitizeCamera();
+    updateSurveilUI(); syncButtons(); updateWalls();
+    return true;
   }
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) { savePeople(); setWorldActive(false); }
@@ -16671,9 +16741,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   loadEasels(); /* initial payload: finish behind Loading */
   setWorldActive(true);
   restorePeople(); // v5.77: continue where they were
-  resetCamHome(); // v5.15: startup always opens on the house
   resize();
   applyFloor();
+  /* v7.182 (Shoma): continue from the camera position and
+     mode of last time; the house view is only the fallback
+     for a first launch with nothing saved. */
+  if (!restoreCam()) resetCamHome();
   applyLighting();
   updateWalls();
   refreshReflectionLists();
