@@ -11813,7 +11813,7 @@ function gzDrawBody(beamFn){
    if(gz.emergeStart){
     var age=(performance.now()-gz.emergeStart)/1000;
     target=Math.max(target,Math.max(0,1.54-age*0.10));
-    if(age>5.5&&!gz.emergeSplash){
+    if(age>5.5&&!gz.emergeSplash&&typeof gzTalkRisen==="function"&&gzTalkRisen()){
      gz.emergeSplash=true;
      /* v6.66: rising is water sliding off the back,
         not an explosion -- ripple only, no crash */
@@ -13956,6 +13956,15 @@ function gzTalkContext(){
  if(cam.zoom>=0.75&&coast)return "sea";
  return "town";
 }
+function gzTalkRisen(){
+ /* v7.92 (Shoma 2026-12-17 16:33): gz.risen is the MUSIC
+    trigger (14.4 rows out, before the back even surfaces),
+    so keying speech off it made people say the body was
+    fully out while he was still swimming. Speech "rise"
+    means the torso is actually up: land model complete
+    and sink down to wading depth. */
+ return !gz.landed&&(gz.landModelAmt||0)>=1&&(gz.sink||0)<=0.60;
+}
 function gzTalkPhase(){
  if(gzWada.active)return "wada-"+gzWada.phase;
  if(gz.mode==="omen"&&gz.omenLong){
@@ -13967,7 +13976,7 @@ function gzTalkPhase(){
  if(gz.mode==="omen")return "rumble";
  if((gz.mode==="approach"||gz.mode==="walk")&&!gz.landed){
   if((gz.appearT||0)<14)return "fins";
-  if(gz.risen)return "rise";
+  if(gzTalkRisen())return "rise";
   return "object";
  }
  if(gz.mode==="walk"&&gz.landed)
@@ -14306,7 +14315,7 @@ var GZ_TALK_SCENES=[
   "友達「建物より高い。あれが生き物なの」",
   "高校生「逃げよう。見てる場合じゃない」"]),
  gzTalkScene("sea","rise","",[
-  "船員「海から上がってきます。体が全部出てきました」",
+  "船員「海から上がってきます。体が起き上がってきました」",
   "船長「離れろ。波が来る」",
   "船員「了解。全速で離れます」"]),
  gzTalkScene("town","rise","",[
@@ -14670,8 +14679,6 @@ function gzTalkUpdate(dt){
   var _phaseNow=gzTalkPhase();
   while(gzTalk.q.length&&gzTalk.q[0].phase&&
    gzTalk.q[0].phase!==_phaseNow&&
-   !(gzTalk.q[0].phase==="rise"&&
-     (_phaseNow==="object"||_phaseNow==="fins"))&&
    !(gzTalk.q[0].phase==="panic"&&_phaseNow==="rise"))
    gzTalk.q.shift();
   if(!gzTalk.q.length){gzTalk.next=Math.min(gzTalk.next,3);return;}
