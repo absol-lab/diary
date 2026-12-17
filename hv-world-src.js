@@ -8597,20 +8597,33 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       stand.state = "appear"; stand.t = 0;
       stand.owner = owner; stand.ownerKey = ownerKey;
       showStandCall(now);
-      // materialise already beside him, never slide in from afar
-      // v7.15 fix (Shoma screenshot): 0.55 back / 0.45 side put The
-      // World almost exactly behind Diego on screen, so the two
-      // merged into one broken figure. Stand him a full metre to
-      // Diego's left and only slightly behind, so both bodies read
-      // separately from the isometric camera.
-      // emerge from directly behind Diego's back, then slide out
-      // to his left (target in updateStand) as it materialises
-      stand.x = owner.x - Math.cos(owner.dir) * 0.35;
-      stand.z = owner.z - Math.sin(owner.dir) * 0.35;
+      // Materialise at Diego's right-rear diagonal (Shoma
+      // 2026-12-17 17:03): 0.65m behind him and 0.75m to his
+      // right, about a metre away in total, so both bodies read
+      // separately and it is already in place when it appears.
+      // (The old spot was a full metre to his left, only slightly
+      // behind.) updateStand keeps the same target while it
+      // accompanies him.
+      stand.x = owner.x - Math.cos(owner.dir) * 0.65 +
+        Math.sin(owner.dir) * 0.75;
+      stand.z = owner.z - Math.sin(owner.dir) * 0.65 -
+        Math.cos(owner.dir) * 0.75;
       stand.dir = owner.dir;
       standRoot.setEnabled(true);
     }
     stand.until = Math.max(stand.until, until || now + 14000);
+  }
+  /* v7.106 (Shoma 2026-12-17 17:03): while the stand is out,
+     The World attacks -- not Diego. Diego poses behind it and
+     never swings, kicks, dropkicks, throws or lunges himself;
+     the stand's punch barrage in updateStand is the attack.
+     Only the owning Diego counts, and only while the stand is
+     actually out (appear/accompany, not vanishing/hidden). */
+  function standAttacksFor(f) {
+    return !!(f && dReady &&
+      (f.key === "diego" || f.key === "diegoAsbr") &&
+      stand.owner === f.p &&
+      (stand.state === "appear" || stand.state === "accompany"));
   }
   function updatePerson6(dt, now) {
     var p = person6;
@@ -8686,10 +8699,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   person6PlanToWorld();
   /* The World: Diego's stand. Accompanies him floating at his
-     back-left, faces where he faces; in a brawl it stays out the
+     right-rear diagonal, faces where he faces; in a brawl it stays out the
      whole time and lunges at the opponent with alternating
-     punches whenever Diego is the attacker (the hit itself is
-     still resolved by the fight controller). It has no collider:
+     punches whenever Diego's side attacks -- the stand IS the
+     attacker (v7.106); Diego only poses. The hit itself is
+     still resolved by the fight controller. It has no collider:
      a stand passes through furniture and people. */
   function updateStand(dt, now) {
     if (!dReady) return;
@@ -8750,28 +8764,31 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return;
     }
     var opp = inFight ? (fight.a === fightDiego ? fight.b.p : fight.a.p) : null;
-    var diegoAttacking = inFight && fight.phase === "brawl" && fight.clip &&
+    var standAttacking = inFight && fight.phase === "brawl" && fight.clip &&
+      stand.owner === fightDiego.p &&
       ((fight.attacker === 0 && fight.a === fightDiego) ||
        (fight.attacker === 1 && fight.b === fightDiego));
-    // target spot: back-left of Diego, or in the opponent's face
+    // target spot: Diego's right-rear diagonal (0.65m behind,
+    // 0.75m to his right; Shoma 2026-12-17 17:03), or in the
+    // opponent's face while Diego attacks
     var tx, tz, wantDir;
-    if (diegoAttacking && opp) {
+    if (standAttacking && opp) {
       var od = Math.atan2(opp.z - p.z, opp.x - p.x);
       tx = opp.x - Math.cos(od) * 0.62;
       tz = opp.z - Math.sin(od) * 0.62;
       wantDir = od;
     } else {
-      tx = p.x - Math.cos(p.dir) * 0.25 - Math.sin(p.dir) * 1.0;
-      tz = p.z - Math.sin(p.dir) * 0.25 + Math.cos(p.dir) * 1.0;
+      tx = p.x - Math.cos(p.dir) * 0.65 + Math.sin(p.dir) * 0.75;
+      tz = p.z - Math.sin(p.dir) * 0.65 - Math.cos(p.dir) * 0.75;
       wantDir = opp ? Math.atan2(opp.z - stand.z, opp.x - stand.x) : p.dir;
     }
-    var rate = diegoAttacking ? 9 : 5;
+    var rate = standAttacking ? 9 : 5;
     var k = Math.min(1, dt * rate);
     stand.x += (tx - stand.x) * k;
     stand.z += (tz - stand.z) * k;
     // hard floor on separation: turning lag must never slide The
     // World back into Diego's body (the merged-figure screenshot)
-    if (!diegoAttacking &&
+    if (!standAttacking &&
         Math.hypot(stand.x - p.x, stand.z - p.z) < 0.8) {
       stand.x = tx; stand.z = tz;
     }
@@ -8789,12 +8806,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var s = DIEGO_SCALE * (0.55 + 0.45 * ease);
       standNode.scaling.set(s, s, s);
     }
-    // clips: barrage while Diego attacks, guard in a brawl,
+    // clips: barrage while the stand attacks, guard in a brawl,
     // idle float otherwise
-    var wantClip = diegoAttacking
+    var wantClip = standAttacking
       ? (stand.punchSide ? "Punch_Left" : "Punch_Right")
       : inFight ? "Guard" : "Idle";
-    if (diegoAttacking && fight.strikes !== stand.lastStrike) {
+    if (standAttacking && fight.strikes !== stand.lastStrike) {
       stand.lastStrike = fight.strikes;
       stand.punchSide = 1 - stand.punchSide;
       wantClip = stand.punchSide ? "Punch_Left" : "Punch_Right";
@@ -8804,7 +8821,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     Object.keys(wClips).forEach(function (n) {
       var g = wClips[n];
       if (n === wantClip) {
-        if (!g.isPlaying) g.start(true, diegoAttacking ? 1.7 : 1.0);
+        if (!g.isPlaying) g.start(true, standAttacking ? 1.7 : 1.0);
         g.setWeightForAllAnimatables(1);
       } else {
         g.setWeightForAllAnimatables(0);
@@ -9303,6 +9320,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return;
     if (Math.random() < 0.55) {
       var pool = DA_EMOTES.filter(function (n) { return daClips[n]; });
+      // v7.106: while The World is out it attacks, not Diego --
+      // no attack/special emote clips from Diego himself
+      if (standAttacksFor({ key: "diegoAsbr", p: person8 })) {
+        var calmPool = pool.filter(function (n) {
+          return !/^(atk_|spa_)/.test(n); });
+        if (calmPool.length) pool = calmPool;
+      }
       if (pool.length) {
         var clip = pool[Math.floor(Math.random() * pool.length)];
         var g = daClips[clip];
@@ -9941,6 +9965,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
                fight.phase === "return") {
       var fatk = fight.fetchIdx === 0 ? A : B;
       var fdef = fight.fetchIdx === 0 ? B : A;
+      if (standAttacksFor(fatk)) {
+        // v7.106: the stand came out mid-fetch; Diego does not
+        // fetch/throw while The World attacks. Drop the cushion
+        // where it is and walk back to the fighting spots.
+        var citDrop = cushionItem();
+        if (citDrop && citDrop.held && citDrop.thrownBy === fatk.key) {
+          citDrop.held = false; citDrop.thrownBy = null;
+          citDrop.vx = 0; citDrop.vy = 0; citDrop.vz = 0;
+          citDrop.rest = false; citDrop.resetAt = now + 6000;
+        }
+        fight.phase = "approach"; fight.t = 0;
+        fight.clip = null; fight.hitDone = true;
+      }
       var citF = cushionItem();
       fight.fetchT += dt;
       integrateKnock(A, dt); integrateKnock(B, dt);
@@ -10080,10 +10117,26 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         // In the camp lot the cushion stays in the house, so the
         // throw slot becomes another dropkick instead of a fetch
         // trip indoors.
-        fight.clip = (fight.strikes % 11 === 0) ? "Throw"
+        var standAtkStrike = standAttacksFor(atk);
+        // v7.106: stand out -> The World punches (alternating,
+        // matching updateStand's barrage side); no Diego kick /
+        // dropkick / cushion throw on his side at all
+        fight.clip = standAtkStrike
+          ? ((1 - stand.punchSide) ? "Punch_Left" : "Punch_Right")
+          : (fight.strikes % 11 === 0) ? "Throw"
           : (fight.strikes % 5 === 0) ? "DropKick"
           : (fight.strikes % 4 === 0) ? "Kick_Right"
           : (Math.random() < 0.5 ? "Punch_Left" : "Punch_Right");
+        if (standAtkStrike) {
+          // a cushion Diego was already holding is not his
+          // weapon while the stand attacks: drop it
+          var citHeld = cushionItem();
+          if (citHeld && citHeld.held && citHeld.thrownBy === atk.key) {
+            citHeld.held = false; citHeld.thrownBy = null;
+            citHeld.vx = 0; citHeld.vy = 0; citHeld.vz = 0;
+            citHeld.rest = false; citHeld.resetAt = now + 6000;
+          }
+        }
         if (fight.clip === "Throw" &&
             Math.hypot(atk.p.x - CAMP.cx, atk.p.z - CAMP.cz) < 4.2)
           fight.clip = "DropKick";
@@ -10111,10 +10164,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             fight.strikes--; fight.clip = null;
             fight.nextStrike = fight.t + 999;
             cit0.resetAt = 0;
-          } else {
+          } else if (!standAtkStrike) {
             fighterRestart(atk, fight.clip);
           }
-        } else {
+        } else if (!standAtkStrike) {
+          // v7.106: Diego does not swing; updateStand restarts
+          // The World's punch clip for this strike instead
           fighterRestart(atk, fight.clip);
         }
       }
@@ -10252,7 +10307,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (fight.hitT < fight.staggerDur)
         pwD = Math.sin(Math.PI * Math.min(1, fight.hitT / fight.staggerDur));
       fight.pw = pwA;
-      fighterClipWeight(atk, pwA > 0.01 ? fight.clip : null, pwA);
+      if (standAttacksFor(atk))
+        // v7.106: Diego poses behind The World while it attacks
+        fighterClipWeight(atk, "Angry", 0.92);
+      else
+        fighterClipWeight(atk, pwA > 0.01 ? fight.clip : null, pwA);
       if (fighterBusy(def))
         fighterClipWeight(def, fight.hitClip || "HitRecieve", 1);
       else
@@ -10263,7 +10322,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         def.p._pitch = 0.30 * Math.min(2, fight.hitPower / 9) * pwD;
       if (!fighterBusy(atk) && fight.clip !== "DropKick")
         atk.p._pitch = 0;
-      var lungeAtk = fight.strikeT < 0.6
+      var lungeAtk = standAttacksFor(atk) ? 0
+        : fight.strikeT < 0.6
         ? Math.sin(Math.PI * fight.strikeT / 0.6) *
           (fight.clip === "DropKick" ? 0.08 : 0.16) : 0;
       if (fight.attacker === 0) { lungeA = lungeAtk; }
