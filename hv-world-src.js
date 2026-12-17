@@ -59,8 +59,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      evaluating, decoding and importing furniture/people behind
      the entered Damphouse -- the half-built frozen house in his
      screenshot. Count the queue so boot Loading can wait for
-     the initial payloads to actually finish, with render paused
-     meanwhile, instead of handing him a world still loading. */
+     the initial payloads to actually finish, warm-rendering
+     throttled meanwhile (pausing render outright deferred all
+     shader compiles to entry: the empty sky, 09:49), instead
+     of handing him a world still loading. */
   var payloadLoad = { queued: 0, active: 0, done: 0, errors: 0 };
   /* Simultaneous-light cap, set from the engine caps below.
      Nine lights overflowed the vertex uniform-buffer limit
@@ -13651,10 +13653,34 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        Relay state is reported, not hidden: a guest/no-relay boot
        must not wait forever for models that cannot arrive. */
     getLoadState: function () {
+      /* Empty-sky guard (Shoma 2026-12-17 09:49, v7.46): a
+         rendered frame is not proof the house was drawn.
+         While shader effects are still compiling, Babylon
+         skips those meshes and the frame is clear colour
+         only -- yet the frame counter advances. Report the
+         drawn proof (scene ready + active meshes + draw
+         calls) so boot Loading can wait for the house
+         itself, not for empty frames. */
+      var activeMeshes = 0, sceneReady = false;
+      var busy = payloadLoad.queued + payloadLoad.active > 0;
+      try { activeMeshes = scene.getActiveMeshes().length; } catch (e) {}
+      /* scene.isReady() walks every mesh and starts shader
+         compilations; while payloads are still draining that
+         only competes with import, and entry cannot happen
+         yet anyway. Ask it once the queue is empty. */
+      if (!busy) {
+        try { sceneReady = !!scene.isReady(); } catch (e) {}
+      }
       return {
         queued: payloadLoad.queued, active: payloadLoad.active,
         done: payloadLoad.done, errors: payloadLoad.errors,
-        busy: payloadLoad.queued + payloadLoad.active > 0,
+        busy: busy,
+        sceneReady: sceneReady, activeMeshes: activeMeshes,
+        /* Per-frame draw calls, not the cumulative counter:
+           a cumulative total stays >20 forever after the
+           first drawn frame and proves nothing. */
+        drawCalls: (typeof perfStats !== "undefined" && perfStats)
+          ? perfStats.lastDrawCalls : 0,
         puppet: ppState.diag.state, puppetReady: !!ppState.ready,
         diegoAsbr: daState.diag.state, diegoAsbrReady: !!daState.ready
       };
@@ -14853,7 +14879,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var frameNo = 0;
   var lastMatCount = -1, lastListSig = "", lastRoomSig = "";
   var perfStats = { frames: 0, updateMs: 0, renderMs: 0, frameMs: 0,
-    totalUpdateMs: 0, totalRenderMs: 0 };
+    totalUpdateMs: 0, totalRenderMs: 0,
+    lastDrawCalls: 0, prevDrawTotal: 0 };
   // zero-penetration solver runs on the evaluated pose, before the
   // world matrices for drawing are computed
   function applyDropKickPose() {
@@ -15038,6 +15065,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      disposal + rebuild is the next stage, deliberately
      not bundled into the stability fix. */
   var worldLoopOn = false, worldActiveWanted = true;
+  /* Warm-up rendering behind boot Loading (Shoma 2026-12-17
+     09:49): pausing render for the whole payload drain
+     deferred every shader compile to the first entered
+     frames, which drew clear colour only (empty sky) while
+     the compile storm froze the main thread. Warm-up keeps
+     the loop alive at a throttled rate so each payload's
+     materials compile incrementally behind Loading. */
+  var warmupMode = false, lastWarmRender = 0, lastWarmDone = -1;
   function setWorldActive(on) {
     worldActiveWanted = !!on;
     if (on && contextLost) scheduleContextRecovery();
@@ -15055,7 +15090,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       engine.stopRenderLoop(renderFrame);
     }
   }
-  if (window.HVWorld) window.HVWorld.setActive = setWorldActive;
+  if (window.HVWorld) {
+    window.HVWorld.setActive = setWorldActive;
+    window.HVWorld.setWarmup = function (on) {
+      warmupMode = !!on;
+      if (on) setWorldActive(true);
+    };
+  }
   function renderFrame() {
     var home = document.getElementById("view-home");
     if (document.hidden) return;
@@ -15066,6 +15107,35 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (window.__damplowCityOpen) { lastT = performance.now(); return; }
     if (home && !home.classList.contains("active")) return;
     var now = performance.now();
+    /* Warm-up behind Loading. Render only -- people/physics/
+       collision updates are the expensive part and nobody is
+       watching yet; running them here would starve the very
+       payload import Loading waits for. While payloads are
+       still draining, render when a payload has landed (its
+       materials compile then) plus a slow heartbeat: a frame
+       that itself takes longer than the throttle interval
+       would otherwise render back-to-back and starve import
+       (measured headless: queue stuck at 1/13). Once the
+       queue is empty, render every ~350ms so the drawn-proof
+       frames advance promptly. The first entered frame runs
+       the full update. */
+    if (warmupMode) {
+      if (now - lastWarmRender < 350) return;
+      var draining = payloadLoad.queued + payloadLoad.active > 0;
+      if (draining && payloadLoad.done === lastWarmDone &&
+          now - lastWarmRender < 5000) return;
+      lastWarmRender = now;
+      lastWarmDone = payloadLoad.done;
+      lastT = now; /* no dt jump on entry */
+      scene.render();
+      perfStats.frames++;
+      if (engine._drawCalls) {
+        perfStats.lastDrawCalls =
+          engine._drawCalls.current - perfStats.prevDrawTotal;
+        perfStats.prevDrawTotal = engine._drawCalls.current;
+      }
+      return;
+    }
     worldNow = now;
     var frameStart = now;
     // v5.77: timers set at script load expired during the
@@ -15087,8 +15157,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (now - peopleSaveAt > 5000) { peopleSaveAt = now; savePeople(); }
     var rawDt = (now - lastT) / 1000;
     var dt = Math.min(PHYS_DT_MAX, rawDt); lastT = now;
-    /* v6.80 adaptive resolution (see applyRes) */
-    if (rawDt > 0) {
+    /* v6.80 adaptive resolution (see applyRes). Warm-up
+       frames are throttled on purpose; their long interval
+       is not evidence the resolution is too high. */
+    if (rawDt > 0 && !warmupMode) {
       /* Freeze frames must count too: the old rawDt<0.25 guard
          excluded exactly the >250ms frames that prove the
          resolution is too high, so adaptation never fired
@@ -15218,6 +15290,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     scene.render();
     var renderEnd = performance.now();
     perfStats.frames++;
+    if (engine._drawCalls) {
+      perfStats.lastDrawCalls =
+        engine._drawCalls.current - perfStats.prevDrawTotal;
+      perfStats.prevDrawTotal = engine._drawCalls.current;
+    }
     perfStats.updateMs = renderStart - frameStart;
     perfStats.renderMs = renderEnd - renderStart;
     perfStats.frameMs = renderEnd - frameStart;

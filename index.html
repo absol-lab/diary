@@ -1203,6 +1203,7 @@ try{
         if(cancelBtn) cancelBtn.hidden=true;
         sp.setAttribute('aria-hidden','true');
         setTimeout(function(){ try{ sp.remove(); }catch(e){} },560); }
+      if(window.HVWorld&&HVWorld.setWarmup) HVWorld.setWarmup(false);
       if(window.HVWorld&&HVWorld.setActive) HVWorld.setActive(true);
       if(window.__damplowWarmLazy) __damplowWarmLazy();
       scheduleFirstVisitWarm();
@@ -1861,6 +1862,7 @@ try{
       holdBootMusic();
       worldWanted=false; worldWaived=false;
       if(worldWaitTimer){ clearTimeout(worldWaitTimer); worldWaitTimer=null; }
+      if(window.HVWorld&&HVWorld.setWarmup) HVWorld.setWarmup(false);
       if(window.HVWorld&&HVWorld.setActive) HVWorld.setActive(false);
       showHome();
     });
@@ -1873,6 +1875,7 @@ try{
     };
     (function watchWorld(){
       var baseFrames=null, relayWaitSince=null;
+      var proofFrames=null, warmSince=null;
       function relaySettled(ls){
         function one(state,ready){
           return ready||state==='waiting-relay'||state==='retry-wait';
@@ -1894,13 +1897,19 @@ try{
            rendering never meant the house was loaded. The
            payload queue (doors/props/pendants/trees/people)
            kept importing behind the entered screen, competing
-           with render -- the freeze. Pause render while it
-           drains, show the remaining count, then warm up. */
+           with render -- the freeze. Show the remaining count
+           while it drains, warm-rendering throttled so shader
+           compiles happen incrementally behind Loading.
+           Pausing render outright (v7.46) deferred every
+           compile to entry: the 6 warm-up frames drew clear
+           colour only and Shoma entered an empty sky
+           (2026-12-17 09:49). Entry now requires drawn proof:
+           scene ready, active meshes and draw calls. */
         var ls=(window.HVWorld.getLoadState)
           ? HVWorld.getLoadState() : null;
         if(ls&&ls.busy){
-          baseFrames=null;
-          if(window.HVWorld.setActive) HVWorld.setActive(false);
+          baseFrames=null; proofFrames=null; warmSince=null;
+          if(window.HVWorld.setWarmup) HVWorld.setWarmup(true);
           var total=Math.max(1,ls.done+ls.queued+ls.active);
           set(88+Math.round(9*ls.done/total));
           if(status&&loading) status.textContent=
@@ -1908,28 +1917,45 @@ try{
           setTimeout(tick,120); return;
         }
         if(ls&&!relaySettled(ls)){
-          baseFrames=null;
-          if(window.HVWorld.setActive) HVWorld.setActive(false);
+          baseFrames=null; proofFrames=null; warmSince=null;
+          if(window.HVWorld.setWarmup) HVWorld.setWarmup(true);
           set(97);
           if(status&&loading) status.textContent=
             'Damphouseをロード中… 人物';
           setTimeout(tick,200); return;
         }
         if(!loading&&!entered){
+          if(window.HVWorld.setWarmup) HVWorld.setWarmup(false);
           if(window.HVWorld.setActive) HVWorld.setActive(false);
           setTimeout(tick,300); return;
         }
-        if(window.HVWorld.setActive) HVWorld.setActive(true);
+        if(window.HVWorld.setWarmup) HVWorld.setWarmup(true);
         var fc=(window.HVWorld.getFrameCount)
           ? HVWorld.getFrameCount() : null;
         if(fc==null){ world=true; worldArrived(); set(98); maybe(); return; }
-        if(baseFrames==null) baseFrames=fc;
-        if(fc>=baseFrames+6){
+        if(baseFrames==null){ baseFrames=fc; warmSince=Date.now(); }
+        var drawn=!!(ls&&ls.sceneReady&&ls.activeMeshes>40&&ls.drawCalls>20);
+        if(drawn){
+          if(proofFrames==null) proofFrames=fc;
+        }else proofFrames=null;
+        /* Fallback: scene.isReady() walks every mesh, so one
+           texture that never settles (or a hidden room's
+           material) must not trap Loading. After 20s of
+           warm-up frames a house that is demonstrably drawing
+           (active meshes + draw calls) may enter; after 60s
+           enter regardless -- Cancel was available throughout. */
+        var warmMs=warmSince?Date.now()-warmSince:0;
+        var fallback=(warmMs>20000&&ls&&ls.activeMeshes>40&&
+          ls.drawCalls>20)||warmMs>60000;
+        if((proofFrames!=null&&fc>=proofFrames+3&&fc>=baseFrames+6)||fallback){
+          if(window.HVWorld.setWarmup) HVWorld.setWarmup(false);
           world=true; worldArrived(); set(98);
           if(status&&loading) status.textContent='Please wait...';
           maybe(); return;
         }
-        requestAnimationFrame(tick);
+        if(status&&loading) status.textContent=
+          'Damphouseをロード中… 描画準備';
+        setTimeout(tick,200);
       }
       requestAnimationFrame(tick);
     })();
