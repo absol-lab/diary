@@ -1677,11 +1677,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   boxC("stairFlightA", 4.1, 10.82, 0.9, 0.5, 0, 1.4, 0);
   boxC("stairLanding", 2.66, 10.2, 0.61, 1.12, 0, 1.5, 0);
   boxC("stairFlightB", 4.1, 9.58, 0.9, 0.5, 0, 3.0, 0);
-  boxC("tub", 3.05, 11.95, 0.88, 0.41, 0, 0.58, 0, { supportTop: 0.58 });
-  boxC("washer", 4.55, 14.45, 0.31, 0.3, 0, 0.85, 0, { supportTop: 0.85 });
-  cylC("sink", 3.5, 14.5, 0.25, 0, 0.89, { supportTop: 0.89 });
-  cylC("wcSeat", 2.7, 14.42, 0.22, 0, 0.42, { supportTop: 0.42 });
-  boxC("wcTank", 2.7, 14.78, 0.22, 0.08, 0.45, 1.0, 0, { supportTop: 1.0 });
+  boxC("tub", 3.05, 11.98, 0.85, 0.52, 0, 0.77, 0, { supportTop: 0.77 });
+  boxC("washer", 4.55, 14.62, 0.3, 0.3, 0, 0.85, 0, { supportTop: 0.85 });
+  boxC("sink", 3.5, 14.7, 0.31, 0.25, 0, 1.0, 0, { supportTop: 1.0 });
+  boxC("bathMirror", 3.5, 14.86, 0.3, 0.08, 1.18, 1.88, 0);
+  boxC("wc", 2.7, 14.6, 0.2, 0.32, 0, 0.82, 0, { supportTop: 0.42 });
   boxC("piano", 12.52, 8.2, 0.42, 0.77, 0, 1.34, 0, { supportTop: 1.34 });
   [7.15, 9.25].forEach(function (z) {
     boxC("speaker", 12.55, z, 0.17, 0.15, 0, 1.48, 0, { supportTop: 1.48 });
@@ -2704,6 +2704,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // + material, never as one whole-house mesh; anything that moves
   // (people, props, pushable chairs, edit items) stays independent.
   var MERGE_PARTS = null; // every fbox/fcyl part is static furniture
+  var bathFallback = {}; // primitive fixtures, hidden once real models land
   function fbox(name, w, h, d, px, py, pz, material, ry) {
     var mesh = box("1F", name, w, h, d, px, py, pz, material);
     if (ry) mesh.rotation.y = ry;
@@ -3827,15 +3828,26 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         fbox("railPost", 0.045, 0.95, 0.045, p[0], p[1] + 0.45, 10.12, MAT.woodDark);
       });
     })();
-    // bath: tub, washer, sink, wc
-    fbox("tubOuter", 1.75, 0.58, 0.82, 3.05, 0.29, 11.95, MAT.ceramic);
-    fbox("tubWater", 1.58, 0.04, 0.66, 3.05, 0.52, 11.95, mat("bathWater", 0.35, 0.5, 0.55));
-    fbox("washer", 0.62, 0.85, 0.6, 4.55, 0.425, 14.45, MAT.white);
-    fcyl("washerDoor", 0.42, 0.04, 4.55, 0.45, 14.13, MAT.black, Math.PI / 2);
-    fcyl("sinkBasin", 0.5, 0.14, 3.5, 0.82, 14.5, MAT.ceramic);
-    fcyl("sinkPost", 0.16, 0.78, 3.5, 0.39, 14.5, MAT.ceramic);
-    fbox("wcTank", 0.44, 0.55, 0.16, 2.7, 0.72, 14.78, MAT.ceramic);
-    fcyl("wcSeat", 0.44, 0.42, 2.7, 0.21, 14.42, MAT.ceramic);
+    // bath fallback primitives (v7.216): real fixtures load
+    // lazily from hv-bath-b64.js; these stay only if that
+    // payload fails, and are excluded from static merging so
+    // each one can be hidden when its real model arrives.
+    bathFallback.bath = [fbox("tubOuter", 1.75, 0.58, 0.82, 3.05, 0.29, 11.95, MAT.ceramic)];
+    fbox("tubWater", 1.42, 0.04, 0.72, 3.05, 0.58, 11.98, mat("bathWater", 0.35, 0.5, 0.55));
+    bathFallback.washer = [
+      fbox("washer", 0.62, 0.85, 0.6, 4.55, 0.425, 14.45, MAT.white),
+      fcyl("washerDoor", 0.42, 0.04, 4.55, 0.45, 14.13, MAT.black, Math.PI / 2)];
+    bathFallback.vanity = [
+      fcyl("sinkBasin", 0.5, 0.14, 3.5, 0.82, 14.5, MAT.ceramic),
+      fcyl("sinkPost", 0.16, 0.78, 3.5, 0.39, 14.5, MAT.ceramic)];
+    bathFallback.toilet = [
+      fbox("wcTank", 0.44, 0.55, 0.16, 2.7, 0.72, 14.78, MAT.ceramic),
+      fcyl("wcSeat", 0.44, 0.42, 2.7, 0.21, 14.42, MAT.ceramic)];
+    Object.keys(bathFallback).forEach(function (k) {
+      bathFallback[k].forEach(function (m) {
+        m.metadata = { mergeKeep: true };
+      });
+    });
     // living: rug, upright piano + speakers on the east wall
     fbox("livingRug", 3.6, 0.02, 2.6, 8.6, 0.012, 9.2, MAT.rugRed);
     // upright piano: Poly Haven "dark_wood" (CC0) body, real key bed
@@ -4001,7 +4013,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      and puddle refresh less often. The shadow/bloom
      shedding that carries the freeze budget is unchanged. */
   function reflectionRateFor(name, base, L) {
-    var mirror = name === "wallMirror" ||
+    var mirror = name === "wallMirror" || name === "bathMirror" ||
       name.indexOf("editMirror") === 0;
     if (L <= 0) return base;
     if (L === 1) return mirror ? base : base * 2;
@@ -4037,7 +4049,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // periodic refresh as they move); far rooms are invisible in it
     var centres = { wallMirror: [11, 6.68, 8.5], glassNorth: [7.5, 2, 9],
       glassSouth: [7.5, 15, 9], glassWest: [2, 8.5, 9],
-      glassEast: [22, 9, 9], puddle: [15, 12, 22] };
+      glassEast: [22, 9, 9], puddle: [15, 12, 22],
+      bathMirror: [3.5, 14.8, 5] };
     reflectionTextures.forEach(function (tex) {
       var c = centres[tex.name];
       if (!c) { tex.renderList = base; return; }
@@ -5315,6 +5328,142 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return chain.then(function () { refreshReflectionLists(); });
   }
   queuePayload(loadProps);
+  /* v7.216 (Shoma 2026-12-18 05:01): real bathroom fixtures,
+     picked from previews -- clawfoot bath B and front-load
+     washer A (Mint, CC0), toilet B and vanity C plus mirror
+     cabinet (vinish.dev, CC BY 4.0). Mint models were
+     decimated to ~6.5k tris and textures capped at 512px
+     offline (2.4MB -> 0.59MB for the pair); the whole lazy
+     payload is 0.84MB of GLB, fetched once through the same
+     one-at-a-time queue as every other payload and then
+     runtime-cached. Primitive fallbacks hide per fixture as
+     each real model lands; a failed payload leaves them. */
+  var bathFixtureState = { loaded: [], error: null };
+  function loadBathFixtures() {
+    function getPart() {
+      return window.HV_BATH_B64 ? Promise.resolve(window.HV_BATH_B64)
+        : fetch("hv-bath-b64.js?v=7216").then(function (r) {
+            if (!r.ok) throw new Error("bath " + r.status);
+            return r.text();
+          }).then(function (t) { (0, eval)(t); return window.HV_BATH_B64; });
+    }
+    function placeFixture(res, spec) {
+      var root = new TransformNode("bathFixture-" + spec.key, scene);
+      res.meshes.forEach(function (m) {
+        if (!m.parent) m.parent = root;
+        m.isPickable = false; m.receiveShadows = true;
+        m.metadata = { neverGhost: true };
+        if (m.material) {
+          m.material.maxSimultaneousLights = hvLightCap;
+          if ("directIntensity" in m.material)
+            m.material.directIntensity = 2.6;
+          if (m.material.name !== "LED" &&
+              "emissiveIntensity" in m.material)
+            m.material.emissiveIntensity = 0;
+        }
+        if (m.getTotalVertices && m.getTotalVertices() > 0)
+          addCaster(m);
+        groups["1F"].push(m);
+      });
+      res.transformNodes.forEach(function (n) {
+        if (!n.parent) n.parent = root;
+      });
+      root.computeWorldMatrix(true);
+      var min = new Vector3(1e9, 1e9, 1e9),
+          max = new Vector3(-1e9, -1e9, -1e9);
+      res.meshes.forEach(function (m) {
+        if (!m.getTotalVertices || !m.getTotalVertices()) return;
+        m.computeWorldMatrix(true);
+        var bb = m.getBoundingInfo().boundingBox;
+        min = Vector3.Minimize(min, bb.minimumWorld);
+        max = Vector3.Maximize(max, bb.maximumWorld);
+      });
+      var size = max.subtract(min);
+      var sc = spec.fit === "length"
+        ? spec.target / Math.max(size.x, size.z)
+        : spec.target / size.y;
+      root.scaling.setAll(sc);
+      root.rotation.y = spec.ry || 0;
+      var cx = (min.x + max.x) / 2 * sc,
+          cz = (min.z + max.z) / 2 * sc;
+      var cos = Math.cos(spec.ry || 0), sin = Math.sin(spec.ry || 0);
+      root.position.set((OX - spec.x) - (cx * cos + cz * sin),
+        (spec.y || 0) - min.y * sc,
+        (spec.z - OZ) - (-cx * sin + cz * cos));
+      root.getChildMeshes().forEach(function (m) {
+        m.freezeWorldMatrix();
+      });
+      (bathFallback[spec.key] || []).forEach(function (m) {
+        m.setEnabled(false);
+      });
+      bathFixtureState.loaded.push({
+        key: spec.key,
+        w: +(size.x * sc).toFixed(3),
+        d: +(size.z * sc).toFixed(3),
+        h: +(size.y * sc).toFixed(3)
+      });
+      return root;
+    }
+    function addBathMirrorReflection() {
+      var tex = registerReflection(
+        new MirrorTexture("bathMirror", 96, scene, true), 2);
+      tex.mirrorPlane = mirrorPlaneThrough(
+        0, 0, -1, 0, 0, 14.785 - OZ);
+      var mm = mat("bathMirror", 0.08, 0.1, 0.12);
+      mm.reflectionTexture = tex;
+      mm.specularColor = new Color3(1, 1, 1);
+      mm.specularPower = 128;
+      mm.reflectionFresnelParameters = new FresnelParameters();
+      mm.reflectionFresnelParameters.bias = 0.25;
+      mm.reflectionFresnelParameters.power = 2;
+      mm.backFaceCulling = false;
+      var plane = MeshBuilder.CreatePlane("bathMirrorMesh",
+        { width: 0.52, height: 0.62 }, scene);
+      plane.position.set(OX - 3.5, 1.53, 14.785 - OZ);
+      plane.rotation.y = Math.PI;
+      plane.material = mm; plane.isPickable = false;
+      plane.metadata = { noReflect: true, neverGhost: true };
+      groups["1F"].push(plane);
+      plane.freezeWorldMatrix();
+    }
+    var specs = [
+      { key: "bath", fit: "length", target: 1.7,
+        x: 3.05, z: 11.98, ry: 0 },
+      { key: "toilet", fit: "height", target: 0.82,
+        x: 2.7, z: 14.6, ry: Math.PI },
+      { key: "vanity", fit: "height", target: 1.0,
+        x: 3.5, z: 14.7, ry: Math.PI },
+      { key: "washer", fit: "height", target: 0.85,
+        x: 4.55, z: 14.62, ry: Math.PI },
+      { key: "mirror", fit: "height", target: 0.7,
+        x: 3.5, z: 14.86, y: 1.18, ry: Math.PI }
+    ];
+    return getPart().then(function (part) {
+      try { delete window.HV_BATH_B64; }
+      catch (e) { window.HV_BATH_B64 = null; }
+      if (!part) throw new Error("bath payload missing");
+      var chain = Promise.resolve();
+      specs.forEach(function (spec) {
+        chain = chain.then(function () {
+          var b64 = part[spec.key];
+          delete part[spec.key];
+          if (!b64) throw new Error("bath payload " + spec.key);
+          return importPayloadB64(b64, null).then(function (res) {
+            b64 = null;
+            placeFixture(res, spec);
+            if (spec.key === "mirror") addBathMirrorReflection();
+          });
+        });
+      });
+      return chain.then(function () {
+        Object.keys(part).forEach(function (k) { delete part[k]; });
+        refreshReflectionLists();
+      });
+    }).catch(function (e) {
+      bathFixtureState.error = String(e && e.message || e);
+    });
+  }
+  queuePayload(loadBathFixtures);
   // Pendant lamps (v5.11): real model "765027 Loft Lightstar
   // pendant lamp" by LIGHTSTAR GROUP (CC BY 4.0), lazy payload
   // hv-pendant-b64.js (UVs stripped, indices 16-bit: 299KB ->

@@ -1,4 +1,4 @@
-// Damplow service worker v7.215
+// Damplow service worker v7.216
 // Root fix for slow boots: the old worker changed cache name
 // every release, precached ~15MB of payloads with cache:'reload'
 // on install, then deleted the previous cache -- so every
@@ -14,7 +14,7 @@ var CACHE = 'damplow-assets-v1';
    the old hand-written arrays (app-charm.js exempt). A
    missing comma in this hand-written list broke sw.js
    once (v7.122); names-only rows cannot do that. */
-var SHELL_Q = '7215';
+var SHELL_Q = '7216';
 var SHELL = [
   'app.css','ui.css','charm.css','app-core.js','app-diary.js',
   'app-settings.js','app-sync.js','app-memo.js','app-update.js',
@@ -33,7 +33,7 @@ var PAYLOADS = [
   ['hv-person5-b64.js','513'],['hv-cctv-b64.js','511'],
   ['hv-door-b64.js','513'],['hv-easel-b64.js','513'],
   ['hv-bgm-b64.js','494'],['hv-se-b64.js','523'],
-  ['hv-keanu-room-b64.js','661']
+  ['hv-keanu-room-b64.js','661'],['hv-bath-b64.js','7216']
 ].map(function (p) { return p[0] + '?v=' + p[1]; });
 self.addEventListener('install', function (e) {
   e.waitUntil(self.skipWaiting());
@@ -99,7 +99,7 @@ self.addEventListener('fetch', function (e) {
   if (url.origin !== self.location.origin) return;
   var base = url.pathname.split('/').pop();
   var isShell = /^(app-[a-z0-9-]+\.js|app\.css|ui\.css|charm\.css|city\.js|hv-world\.js)$/.test(base);
-  var isPayload = /^hv-(person5-b64|bgm-b64|constantine-b64|constantine2-b64|quaternius-b64|props-b64|props2-b64|props3-b64|props4-b64|human4-b64|pendant-b64|se-b64|cctv-b64|trees-b64|easel-b64|door-b64|keanu-room-b64)\.js$/.test(base);
+  var isPayload = /^hv-(person5-b64|bgm-b64|constantine-b64|constantine2-b64|quaternius-b64|props-b64|props2-b64|props3-b64|props4-b64|human4-b64|pendant-b64|se-b64|cctv-b64|trees-b64|easel-b64|door-b64|keanu-room-b64|bath-b64)\.js$/.test(base);
   if (!isShell && !isPayload) return; // HTML etc: network, untouched
   e.respondWith((async function () {
     var cache = await caches.open(CACHE);

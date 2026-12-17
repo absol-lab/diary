@@ -635,6 +635,8 @@ function renderSettingsPanel(){
       cr('周囲の木：Pine Tree 01 — Rico Cilliers／Rob Tuytel（Poly Haven）','https://polyhaven.com/a/pine_tree_01','CC0')+
       cr('イーゼル：Easel Low Poly — Marcin.Kwiatkowski','https://sketchfab.com/3d-models/easel-low-poly-6a7b6a34cd2d4822bea3aebca4746b78','CC BY 4.0')+
       cr('ドア：Low-Poly PSX Style Essential Doors Pack — Icevanilla','https://sketchfab.com/3d-models/low-poly-psx-style-essential-doors-pack-20d55059056044b885a5267c2de1ec18','CC BY 4.0')+
+      cr('風呂・洗濯機：Clawfoot Bathtub／Front Load Washing Machine — Mint','https://mint.gg/free-3d-models/collection/bathtubs-toilets-sinks-bath','CC0')+
+      cr('トイレ・洗面台・洗面鏡：Toilet／Vanity Unit with Basin／Mirror Cabinet — vinish.dev','https://vinish.dev/free-3d-models/bathroom','CC BY 4.0')+
       '</div>');
   }
   else if(settingsPanel==='data'){
