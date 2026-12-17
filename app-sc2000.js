@@ -1029,7 +1029,11 @@
           !vpVideo || !vpVideo.src) return null;
       return { t: vpVideo.currentTime || 0,
         muted: !!vpVideo.muted, paused: !!vpVideo.paused,
-        seeking: !!vpVideo.seeking, ended: !!vpVideo.ended };
+        seeking: !!vpVideo.seeking, ended: !!vpVideo.ended,
+        /* v7.59: volume/readyState are part of audibility
+           evidence; muted/paused alone let a silent film
+           suppress the app's own charge/fin/fire clips. */
+        volume: vpVideo.volume, readyState: vpVideo.readyState };
     },
     startCity: vpStartCity,
     stopCity: vpStopCity,

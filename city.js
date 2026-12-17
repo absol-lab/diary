@@ -5452,7 +5452,7 @@ var GZ_HP_MAX=600;
 var gz={kind:"godzilla",name:"ゴジラ",foe:null,anger:0,hp:GZ_HP_MAX,hpMax:GZ_HP_MAX,hurtAgo:99,fall:0,deadT:0,
  x:-6,y:34.5,wi:0,phase:0,hx:1,hy:0,stepSide:-1,lastStep:0,
  mode:"absent",nextIn:10,roared:false,themeOn:false,bgmStopped:false,landed:true,landT:999,
- shake:0,roll:0,swayAmp:0,idleT:0,roarIn:-1,roarPending:false,themeStarted:false,
+ shake:0,roll:0,swayAmp:0,bodySwayAmp:0,idleT:0,roarIn:-1,roarPending:false,themeStarted:false,
  themeRetry:0,roaredLeave:false,roarT:-1,
  omenT:-1,omenStep:0,omenRoute:null,
  actT:9,act:"none",actPhase:0,actDur:0,beamTx:0,beamTy:0,charge:0,tailSweep:0,
@@ -5983,8 +5983,32 @@ function gzDecodeBufs(){
  }catch(e){gzAudio.decoding=false;}
 }
 function gzEnsureCtx(){
- /* Called from openSimCity (a tap) so iOS lets it run. */
+ /* Called from openSimCity (a tap) so iOS lets it run.
+    v7.59 (Shoma 2026-12-17 11:38: charge / fin / fire and
+    the other effect sounds had all vanished): this used to
+    be fire-and-forget. A missing or closed context was
+    never recreated by the watchdog, resume() refusals were
+    swallowed, and callers marked their cue sounded anyway.
+    It now reports whether the context is really running,
+    recreates a closed context (fresh era chain and gains;
+    routed theme/roar elements are rebuilt from their blob
+    URLs because a MediaElementSource cannot move contexts),
+    and gzAudioReady() below is the gate every beam cue
+    must pass before it may consume itself. */
  try{
+  if(gzAudio.ctx&&gzAudio.ctx.state==="closed"){
+   gzLoopVoicesStop();
+   gzAudio.ctx=null;gzAudio.eraInput=null;
+   gzAudio.roarGain=null;gzAudio.themeGain=null;
+   ["theme","roar"].forEach(function(k){
+    var el=gzAudio[k];
+    if(el&&el._gzRouted&&el.src){
+     var fresh=new Audio(el.src);
+     fresh.preload="auto";fresh.loop=!!el.loop;
+     gzAudio[k]=fresh;
+    }
+   });
+  }
   if(!gzAudio.ctx&&window.HVEraContext){
    gzAudio.ctx=window.HVEraContext();
    var era=window.HVEraAudio(gzAudio.ctx);
@@ -5995,9 +6019,22 @@ function gzEnsureCtx(){
    gzAudio.themeGain.connect(era.input);
    gzAudio.eraInput=era.input;
   }
-  if(gzAudio.ctx&&gzAudio.ctx.state!=="running")gzAudio.ctx.resume();
+  if(gzAudio.ctx&&gzAudio.ctx.state!=="running"){
+   var _rp=gzAudio.ctx.resume();
+   if(_rp&&_rp.catch)_rp.catch(function(){});
+  }
   gzDecodeBufs();
  }catch(e){}
+ return !!(gzAudio.ctx&&gzAudio.ctx.state==="running");
+}
+function gzAudioReady(buf){
+ /* A cue may only mark itself sounded when its buffer is
+    decoded AND the context is running. Otherwise the cue
+    stays pending, loading/decoding is kicked, and the
+    next frame retries -- a late clip sounds late instead
+    of never. */
+ if(!buf){ gzLoadAudio(); return false; }
+ return gzEnsureCtx();
 }
 function gzRoute(el,gain){
  /* v6.93: capture while PAUSED and before play(), even
@@ -6051,8 +6088,11 @@ function gzPlayBuf(buf,vol,rate,delay,opts){
    try{var _rp2=gzAudio.ctx.resume();
     if(_rp2&&_rp2.catch)_rp2.catch(function(){});}catch(e){}
   }
-  if(buf&&opts.priority&&!opts._retried){
-   opts._retried=true;
+  /* v7.59: one 350ms retry was not enough when iOS took
+     longer to hand the session back; priority voices keep
+     retrying for a few seconds instead of vanishing. */
+  if(buf&&opts.priority&&(opts._retryN||0)<10){
+   opts._retryN=(opts._retryN||0)+1;
    setTimeout(function(){ gzPlayBuf(buf,vol,rate,0,opts); },350);
   }
   return;
@@ -6326,11 +6366,12 @@ function gzAudioWatchdog(dt){
  _gzAudioWatchT=1;
  if(document.hidden||!root.classList.contains("open"))return;
  if(window.HVApplyAudioSession)HVApplyAudioSession();
- if(gzAudio.ctx&&gzAudio.ctx.state!=="running"&&
-    gzAudio.ctx.state!=="closed"){
-  try{var _rp=gzAudio.ctx.resume();
-   if(_rp&&_rp.catch)_rp.catch(function(){});}catch(e){}
- }
+ /* v7.59: the watchdog now heals the whole chain, not just
+    a suspended context: a missing/closed context is
+    recreated and missing clips are re-fetched (throttled
+    inside gzLoadAudio) instead of staying silent forever. */
+ gzEnsureCtx();
+ gzLoadAudio();
  gzDecodeBufs();
  var _here=gz.mode!=="absent"&&gz.mode!=="leave"&&
   gz.mode!=="dead";
@@ -7449,7 +7490,11 @@ function gzHeadPose(){
     out when he stops, so the head never freezes offset
     during the charge. The same sway drives the neck
     reaches below, growing toward the head. */
- var amp=gz.swayAmp||0;
+ /* v7.59: head/neck sway is body sway, not leg gait. In the
+    shallows the legs can already be working while the trunk
+    is still emerging; letting the head ride the full gait
+    there made the whole mass read as jelly. */
+ var amp=(gz.swayAmp||0)*(gz.bodySwayAmp||0);
  var swayX=amp*0.040*Math.sin(gz.phase*2-1.4);
  var swayY=amp*0.035*Math.sin(gz.phase-1.1);
  var swayZ=amp*0.020*Math.sin(gz.phase*2-0.8);
@@ -7665,6 +7710,11 @@ function gzJawDrop(){
    the same charge -> inhale -> gachan -> silence -> fire
    sequence from phase 0, never a shortcut to the shaft. */
 function gzStartBeam(){
+ /* v7.59: wake the context and fetch/decode the charge,
+    fin, gachan and beam clips at the start of the act, not
+    at the first cue. The automatic act never passed through
+    the test button's ensure/load calls. */
+ gzEnsureCtx();gzLoadAudio();
  /* v7.29: re-pressing mid-charge/mid-beam used to
     restart the whole act at phase 0 (Shoma 21:33).
     It now switches the shot to two-stage instead. */
@@ -7721,6 +7771,7 @@ function gzStartBeam(){
  gz.beamBoomed=false;gz.beam1Boomed=false;
  gz.beamCut=false;gz.beamWakeSnd=0;
  gz.beamSounded=false;gz.snapped=false;gz.compress=0;
+ gz._gachanPending=false;gz._beamVoicePending=false;
  gz._beamFilmAudible=false;gz._beamThemeDucked=false;
  gz._beamStallSince=null;
  gz.charge=0;gz.breathSounded=false;gz.finRowSounded=0;
@@ -7918,7 +7969,11 @@ function gzActUpdate(dt){
      gzWada.phase==="final"))
    ?HVVideoPlayer.eventTime(
      "damplow-video-godzilla-beam.json"):null;
-  gz._beamFilmAudible=!!(_vt&&!_vt.muted&&!_vt.paused);
+  /* v7.59: only a film that is demonstrably sounding may
+     carry the cues. Anything less and the app clips play. */
+  gz._beamFilmAudible=!!(_vt&&!_vt.muted&&!_vt.paused&&
+   (_vt.volume==null||_vt.volume>0.05)&&
+   (_vt.readyState==null||_vt.readyState>=2));
   if(_vt&&gz.beamVideoOn&&!_vt.ended){
    if(!_vt.paused&&!_vt.seeking){
     gz._beamStallSince=null;
@@ -7975,12 +8030,12 @@ function gzActUpdate(dt){
    var _rt2=ph-gz.beam2T0,_rows2=0;
    while(_rows2<16&&_rt2+0.09>=
     GZ_FIN_TIMES[_rows2]/17.35*(gz.beam2Charge||GZ_BEAM2.charge))_rows2++;
-   if((gz.finRowSounded2||0)<_rows2){
+   if((gz.finRowSounded2||0)<_rows2&&
+      gzAudioReady(gzAudio.finBuf||gzAudio.crashBuf)){
     gz.finRowSounded2=_rows2;
-    if(gzAudio.finBuf)
-     gzPlayBuf(gzAudio.finBuf,
-      (0.85+0.15*_rows2/16)*gzScreenVol(gz.x,gz.y),
-      0.80+_rows2*0.008,0,{direct:true,priority:true});
+    gzPlayBuf(gzAudio.finBuf||gzAudio.crashBuf,
+     (0.85+0.15*_rows2/16)*gzScreenVol(gz.x,gz.y),
+     0.80+_rows2*0.008,0,{direct:true,priority:true});
    }
    if(_rt2>=(gz.beam2Charge||GZ_BEAM2.charge)){
     gz.beam2Fired=true;
@@ -7990,15 +8045,17 @@ function gzActUpdate(dt){
       1.0*gzScreenVol(gz.x,gz.y),0.92,0,
       {direct:true,priority:true});
     gzPlayBuf(gzAudio.crashBuf,
-     0.8*gzScreenVol(gz.x,gz.y),1.35);
+     0.8*gzScreenVol(gz.x,gz.y),1.35,0,{priority:true});
     /* the amplified shaft gets its own voice */
     if(gz.beamVoice){try{gz.beamVoice.src.stop();}
      catch(e){}gz.beamVoice=null;}
-    gz.beamVoice=gzPlayBuf(
-     gzAudio.beamClipBuf||gzAudio.beamBuf,
-     1.0*gzScreenVol(gz.x,gz.y),0.90,0,
-     {priority:true,loop:true,
-      direct:!!gzAudio.beamClipBuf});
+    gz.beamVoice=gzAudioReady(gzAudio.beamClipBuf||gzAudio.beamBuf)
+     ?gzPlayBuf(gzAudio.beamClipBuf||gzAudio.beamBuf,
+      1.0*gzScreenVol(gz.x,gz.y),0.90,0,
+      {priority:true,loop:true,
+       direct:!!gzAudio.beamClipBuf})
+     :null;
+    gz._beamVoicePending=!gz.beamVoice;
     gz.beamCut=false;
     msg="ガシャン——2段階熱放射、威力拡大";
     updateStatus();
@@ -8036,7 +8093,9 @@ function gzActUpdate(dt){
      pop, so the row sound is triggered a touch
      early to land on the pop instant. */
   while(rowsOut<16&&ph+0.09>=GZ_FIN_TIMES[rowsOut])rowsOut++;
-  if(ph<GZ_BEAM.hold&&(gz.finRowSounded||0)<rowsOut){
+  if(ph<GZ_BEAM.hold&&(gz.finRowSounded||0)<rowsOut&&
+     (gz._beamFilmAudible||
+      gzAudioReady(gzAudio.finBuf||gzAudio.crashBuf))){
    gz.finRowSounded=rowsOut;
    /* v6.40: each row lands with the scrape clipped
       from Shoma's video, louder and a touch higher as
@@ -8057,18 +8116,22 @@ function gzActUpdate(dt){
    else
     gzPlayBuf(gzAudio.crashBuf,
      0.4*gzScreenVol(gz.x,gz.y),0.9+rowsOut*0.03,0,
-     {direct:true});
+     {direct:true,priority:true});
   }
-  if(ph>=GZ_BEAM.fin&&!gz.breathSounded){
+  if(ph>=GZ_BEAM.fin&&!gz.breathSounded&&
+     (gz._beamFilmAudible||
+      gzAudioReady(gzAudio.inhaleBuf||gzAudio.breathBuf))){
    gz.breathSounded=true;
    /* v6.40: the deep throat/chest inhale from the
       video, 2.6s, exactly the inhale span; the CC0
       breath stays as fallback. */
    if(gz._beamFilmAudible){/* film carries the inhale */}
    else if(gzAudio.inhaleBuf)
-    gzPlayBuf(gzAudio.inhaleBuf,1.0*gzScreenVol(gz.x,gz.y),1.0);
+    gzPlayBuf(gzAudio.inhaleBuf,1.0*gzScreenVol(gz.x,gz.y),1.0,0,
+     {priority:true});
    else
-    gzPlayBuf(gzAudio.breathBuf,0.95*gzScreenVol(gz.x,gz.y),0.92);
+    gzPlayBuf(gzAudio.breathBuf,0.95*gzScreenVol(gz.x,gz.y),0.92,0,
+     {priority:true});
   }
   if(ph<GZ_BEAM.hold&&rnd()<dt*2.2){
    var back2=0.6+rnd()*3.4;
@@ -8082,14 +8145,23 @@ function gzActUpdate(dt){
       low impact as every fin slams back at once. The
       layered crash/step stay underneath as weight, and
       as the whole sound if the clip cannot be fetched. */
-   if(gzAudio.gachanBuf&&!gz._beamFilmAudible)
-    gzPlayBuf(gzAudio.gachanBuf,1.0*gzScreenVol(gz.x,gz.y),1.0);
-   gzPlayBuf(gzAudio.crashBuf,0.75*gzScreenVol(gz.x,gz.y),1.5);
-   gzPlayBuf(gzAudio.crashBuf,0.45*gzScreenVol(gz.x,gz.y),2.3,0.02);
-   gzPlayBuf(gzAudio.stepBuf,0.70*gzScreenVol(gz.x,gz.y),0.55,0.07);
+   if(!gz._beamFilmAudible){
+    if(gzAudioReady(gzAudio.gachanBuf))
+     gzPlayBuf(gzAudio.gachanBuf,1.0*gzScreenVol(gz.x,gz.y),1.0,0,
+      {priority:true});
+    else gz._gachanPending=true; /* v7.59: retry, never consume */
+   }
+   gzPlayBuf(gzAudio.crashBuf,0.75*gzScreenVol(gz.x,gz.y),1.5,0,
+    {priority:true});
+   gzPlayBuf(gzAudio.crashBuf,0.45*gzScreenVol(gz.x,gz.y),2.3,0.02,
+    {priority:true});
+   gzPlayBuf(gzAudio.stepBuf,0.70*gzScreenVol(gz.x,gz.y),0.55,0.07,
+    {priority:true});
    if(gzAudio.theme)gzAudio.themeFade={to:0,t:0,keep:true}; /* silence */
   }
-  if(ph>=GZ_BEAM.fire&&!gz.beamSounded){
+  if(ph>=GZ_BEAM.fire&&!gz.beamSounded&&
+     (gz._beamFilmAudible||
+      gzAudioReady(gzAudio.beamClipBuf||gzAudio.beamBuf))){
    gz.beamSounded=true;
    /* v6.13: the arch-to-hunch snap lands in the ground */
    gz.shake=Math.max(gz.shake,0.45*gzScreenVol(gz.x,gz.y));
@@ -8108,6 +8180,28 @@ function gzActUpdate(dt){
      direct:!!gzAudio.beamClipBuf});
    /* v6.07: the theme stays down through impact and the
       stillness; it returns only with the explosion. */
+  }
+  /* v7.59: pending beam cues retry every frame until they
+     sound; they expire with the emission so no stale voice
+     starts after the shaft is gone. */
+  if(gz._gachanPending){
+   if(gz._beamFilmAudible||ph>=GZ_BEAM.fire+1.5)
+    gz._gachanPending=false;
+   else if(gzAudioReady(gzAudio.gachanBuf)){
+    gz._gachanPending=false;
+    gzPlayBuf(gzAudio.gachanBuf,1.0*gzScreenVol(gz.x,gz.y),1.0,0,
+     {priority:true});
+   }
+  }
+  if(gz._beamVoicePending){
+   if(ph>=GZ_BEAM.tail)gz._beamVoicePending=false;
+   else if(gzAudioReady(gzAudio.beamClipBuf||gzAudio.beamBuf)){
+    gz._beamVoicePending=false;
+    gz.beamVoice=gzPlayBuf(gzAudio.beamClipBuf||gzAudio.beamBuf,
+     1.0*gzScreenVol(gz.x,gz.y),0.90,0,
+     {priority:true,loop:true,
+      direct:!!gzAudio.beamClipBuf});
+   }
   }
   gzBeamWake(ph,dt); /* v6.10: corridor buildings blow away */
   if(ph>=GZ_BEAM.tail&&!gz.beamCut){
@@ -10041,14 +10135,31 @@ function gzUpdate(dt){
  var _gaitAmt=gz.landed!==false?1:
   ((gz.landModelAmt||0)<1?0:
    smooth01((1.15-(gz.sink||0))/0.40));
+ /* v7.59 (Shoma 2026-12-17 11:38 video: he is gunyo-gunyo in
+    the shallows): v7.50 correctly let the LEGS start before
+    they broke the surface, but the same amount also drove
+    trunk roll, head/neck sway, arm swing and the tail spine
+    at full strength while emergence lean and swim roll were
+    still present. Leg gait and body sway are separate now:
+    legs are full by sink 0.75, the body stays almost rigid
+    until walking depth (sink 0.34) and only then rolls and
+    snakes like the town walk. */
+ var _bodySwayAmt=gz.landed!==false?1:
+  ((gz.landModelAmt||0)<1?0:
+   smooth01((0.78-(gz.sink||0))/0.44));
  if(!_swimming)gz.phase+=_gzStepDist/1.56*Math.PI;
  gz.swayAmp=(gz.swayAmp||0)+
   (((speed>0)?_gaitAmt:0)-(gz.swayAmp||0))
   *Math.min(1,dt*1.8);
+ gz.bodySwayAmp=(gz.bodySwayAmp||0)+
+  (((speed>0)?_bodySwayAmt:0)-(gz.bodySwayAmp||0))
+  *Math.min(1,dt*1.1);
  gz.stagger=Math.max(0,(gz.stagger||0)-dt);
- /* the whole mass rolls onto the planted leg */
- gz.roll=Math.sin(gz.phase)*0.075*gz.swayAmp
-  +(1-gz.swayAmp)*(0.013*Math.sin((gz.idleT||0)*0.23+0.7)
+ /* the whole mass rolls onto the planted leg -- body amount,
+    not leg amount, so the emerging trunk does not jelly */
+ gz.roll=Math.sin(gz.phase)*0.075*gz.swayAmp*gz.bodySwayAmp
+  +(1-gz.bodySwayAmp)*(gz.landed===false?0.25:1)*
+   (0.013*Math.sin((gz.idleT||0)*0.23+0.7)
    +0.007*Math.sin((gz.idleT||0)*0.11+2.4))*(1-(gz.fall||0))
   +Math.sin((gz.stagger||0)*22)*0.05*(gz.stagger||0);
  if(_gaitAmt>0.85&&
@@ -11484,8 +11595,15 @@ function gzDrawBody(beamFn){
     (1-Math.exp(-_dtS/_tau));
    gz.swimAmt=smooth01(((gz.sink||0)-0.42)/1.00);
    if(gz.swimAmt>0.02){
-    target+=Math.sin(gz.swimT*1.5)*0.07*gz.swimAmt;
-    gz.roll=Math.sin(gz.swimT*1.5+0.7)*0.030*gz.swimAmt; /* v6.72: was leaning to one side */
+    /* v7.59: swim bob/roll belongs to the swim model only.
+       Once the land model is up in the shallows it overwrote
+       the gait roll every draw and heaved the sink target,
+       one of the layers in the gunyo-gunyo read. The land
+       model keeps only a faint heave; roll is the gait's. */
+    if((gz.landModelAmt||0)<1){
+     target+=Math.sin(gz.swimT*1.5)*0.07*gz.swimAmt;
+     gz.roll=Math.sin(gz.swimT*1.5+0.7)*0.030*gz.swimAmt; /* v6.72: was leaning to one side */
+    }else target+=Math.sin(gz.swimT*1.5)*0.015*gz.swimAmt;
     /* v6.70 (Shoma 08:05): he was WALKING in the
        sea. No gait while swimming -- legs still,
        the spine wave carries him.
@@ -11547,7 +11665,11 @@ function gzDrawBody(beamFn){
  if(!gz.landed&&(gz.landModelAmt||0)>0.02&&
     (gz.sink||0)>0.22&&gz.act!=="beam")
   _emergeK=(gz.landModelAmt||0)*
-   smooth01(((gz.sink||0)-0.25)/1.55);
+   smooth01(((gz.sink||0)-0.25)/1.55)*
+   /* v7.59: as the legs take his weight (gait full by sink
+      0.75) the emergence pitch unfolds with them instead of
+      staying folded under a full-strength gait. */
+   (1-0.45*smooth01((1.15-(gz.sink||0))/0.40));
  gz._emergeK=_emergeK;
  if(_emergeK>0.01){
   pose0.lean=(pose0.lean||0)-1.12*_emergeK;
@@ -11638,6 +11760,7 @@ function gzDrawBody(beamFn){
      _gaitK0=gz.landed!==false?1:
       ((gz.landModelAmt||0)<1?0:
        smooth01((1.15-(gz.sink||0))/0.40)),
+     _bodySwayK0=gz.bodySwayAmp||0,
      leanE=headPose.lean||0,breath=headPose.breath||0,
      slamE=headPose.slam||0;
  var chargeEnv=0,braceE=0;
@@ -11668,7 +11791,7 @@ function gzDrawBody(beamFn){
      Amplitude now tapers over the last quarter, so
      the tip follows the tail instead of lashing. */
   var taper=fi2<=8?1:1-(fi2-8)/3*0.5;
-   return (Math.sin(ph*0.9-fi2*0.62)*0.040*fi2*gz.swayAmp*_gaitK0 /* v7.50: emergence gait amount, not swimAmt */
+   return (Math.sin(ph*0.9-fi2*0.62)*0.040*fi2*gz.swayAmp*_gaitK0*_bodySwayK0 /* v7.59: tail spine is body sway; rigid in the shallows */
    +Math.sin((gz.idleT||0)*0.45-fi2*0.55)*0.008*fi2*(1-(gz.fall||0))
    +Math.sin(gz.actPhase*1.15-fi2*0.68)*0.034*fi2*chargeEnv
    +roarE*Math.sin(gz.roarT*3.4-fi2*0.55)*0.05*fi2)*taper
@@ -12229,7 +12352,7 @@ function gzDrawBody(beamFn){
      ramp. Gentler swing, wider smoother ramp. */
   var legSwing=0.30*Math.sin(lp)*gz.swayAmp*_gaitK,
       legLift=0.11*Math.max(0,Math.cos(lp))*gz.swayAmp*_gaitK;
-  var armSwing=Math.sin(ph+(side>0?Math.PI:0))*0.07*(1-roarE)*_gaitK;
+  var armSwing=Math.sin(ph+(side>0?Math.PI:0))*0.07*(1-roarE)*_gaitK*_bodySwayK0;
   for(var vi=GZ_BODY_MESH.vr[gi][0];vi<GZ_BODY_MESH.vr[gi][1];vi++){
    var x=bv[vi*3],y=bv[vi*3+1],z=bv[vi*3+2];
    if(gi===0){ /* trunk: breath + neck following the head */
