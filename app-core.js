@@ -676,6 +676,58 @@ function actressLockBeep(freq, dur, delay){
 }
 
 
+/* v7.146 (Shoma 2026-12-17 22:06, candidate 4 chosen
+   22:08): the = (enter) key fires the real sampled meme
+   shotgun clip instead of the electronic beep. Rights are
+   unclear (user upload), so the clip lives only in private
+   storage (damplow-passcode-shotgun.json via relay) and is
+   cached on device; it is never in the public repo. */
+let actressLockShotgunBuf = null;
+let actressLockShotgunLoading = false;
+let actressLockShotgunTriedAt = 0;
+let actressLockPendingShotgun = 0;
+let actressLockShotgunAt = 0;
+async function actressLockDecodeShotgun(b64){
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  actressLockShotgunBuf = await actressLockACtx().decodeAudioData(arr.buffer);
+  if(actressLockPendingShotgun && Date.now() - actressLockPendingShotgun < 4000){
+    actressLockPendingShotgun = 0;
+    actressLockShotgunAt = Date.now();
+    actressLockPlay(actressLockShotgunBuf, 1, 1, 0);
+  }
+}
+async function actressLockLoadShotgun(){
+  if(actressLockShotgunBuf || actressLockShotgunLoading) return;
+  if(Date.now() - actressLockShotgunTriedAt < 15000) return;
+  actressLockShotgunTriedAt = Date.now();
+  actressLockShotgunLoading = true;
+  try{
+    let b64 = null;
+    try{ b64 = localStorage.getItem('damplow.passcodeShotgunB64.v1'); }catch(e){}
+    if(!b64){
+      const j = await relayCall('get', 'damplow-passcode-shotgun.json');
+      b64 = (JSON.parse(j.content) || {}).shotgun;
+      if(b64){ try{ localStorage.setItem('damplow.passcodeShotgunB64.v1', b64); }catch(e){} }
+    }
+    if(b64) await actressLockDecodeShotgun(b64);
+  }catch(e){
+    /* no relay secret yet: retried on a later calculator
+       open (throttled above); the = key queues meanwhile */
+  } finally{ actressLockShotgunLoading = false; }
+}
+function actressLockPlayShotgun(){
+  try{
+    actressLockACtx(); /* unlock/resume inside the tap gesture */
+    actressLockShotgunAt = Date.now();
+    if(actressLockShotgunBuf){ actressLockPlay(actressLockShotgunBuf, 1, 1, 0); return; }
+    actressLockPendingShotgun = Date.now();
+    actressLockShotgunTriedAt = 0; /* a real press may retry at once */
+    actressLockLoadShotgun();
+  }catch(e){}
+}
+
 function actressLockShowCat(){
   try{
     if(!actressLockCat){ actressLockPendingCat = Date.now(); actressLockLoadSounds(); return; }
@@ -694,7 +746,9 @@ function actressLockShowCat(){
 function actressLockResult(ok){
   try{
     actressLockLoadSounds();
-    if(ok){ if(actressLockBufs && actressLockBufs.ok) actressLockPlay(actressLockBufs.ok, 1, 0.9, 0); }
+    /* v7.146: the shotgun is the enter sound; the success
+       chime does not pile on top of it */
+    if(ok){ if(actressLockBufs && actressLockBufs.ok && Date.now() - actressLockShotgunAt > 2500) actressLockPlay(actressLockBufs.ok, 1, 0.9, 0); }
     else actressLockShowCat(); /* v6.99: cat no longer waits for sound buffers */
   }catch(e){}
 }
@@ -703,7 +757,7 @@ function actressLockKey(k){
   const rowFreq = {}; Object.keys(scale).forEach(k=> rowFreq[k] = 784 * Math.pow(2, scale[k] / 12));
   if(k === 'del'){ actressLockBeep(697, 0.09); actressLockPin = actressLockPin.slice(0, -1); }
   else if(k === 'C'){ actressLockBeep(697, 0.12); actressLockPin = ''; }
-  else if(k === '='){ actressLockBeep(1047, 0.09); actressLockSubmit(); return; }
+  else if(k === '='){ actressLockPlayShotgun(); actressLockSubmit(); return; }
   else { actressLockBeep(rowFreq[k] || 1209, 0.09); if(actressLockPin.length < 12) actressLockPin += k; }
   actressLockErr = '';
   actressLockRender(); /* judgement only on = */
@@ -717,6 +771,7 @@ async function actressLockTryOpen(){
 }
 function actressLockHTML(){
   actressLockLoadSounds();
+  actressLockLoadShotgun();
   const has = !!actressLockHash();
   const mode = has? actressLockMode: 'set';
   let title = 'パスワードを入力';
