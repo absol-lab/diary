@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.141">
+<meta name="app-version" content="7.142">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -339,9 +339,6 @@ body.city-open:not(.lock-gate-open):not(.boot-settings-open) #pillnav{display:fl
   font-weight:400;font-size:20px;
   box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080,4px 4px 0 rgba(0,0,0,.35)}
 #splash.home #bootStart{background:#c0c0c0;color:#111}
-.boot-modenote{max-width:292px;margin:14px auto 0;text-align:center;color:#fff;
-  font-size:13px;line-height:1.55;text-shadow:1px 1px 0 rgba(0,0,0,.45)}
-#splash.loading .boot-modenote{display:none}
 /* v5.83 (Shoma 13:04): home-screen settings opens IN PLACE,
    over the title screen -- it does not enter the app/world. */
 body.boot-settings-open #pillnav,body.boot-settings-open #fab{display:none!important}
@@ -464,21 +461,15 @@ try{
       }
     }
   }
-  /* v7.140 (Shoma 2026-12-17 21:04): 俺モード / 友人モード is
-     chosen on the start screen, every app open. The choice is
-     session-scoped only (a reload keeps it, closing the app
-     asks again). Personal sections are hidden until owner
-     mode has passed the start password in app-core; a friend
-     session is material-only even on the owner's device. */
-  var modeChoice=null;
-  try{ modeChoice=sessionStorage.getItem('damplow.mode.v1'); }catch(e){}
-  if(modeChoice!=='owner'&&modeChoice!=='friend') modeChoice=null;
-  window.__damplowModeChoice=modeChoice;
-  var personalVisible=false;
+  /* v7.142 (Shoma 2026-12-17 21:15): no 俺モード / 友人モード
+     choice on the start screen -- same method as Arcanum.
+     Whether personal sections exist is decided by the device
+     connection alone: a verified owner connection shows them,
+     a friend-link (guest) or unconfigured device does not. */
+  try{ sessionStorage.removeItem('damplow.mode.v1'); }catch(e){}
+  var personalVisible=!!(relayCfg0&&relayCfg0.secret&&!relayCfg0.guest&&relayCfg0.verified!==false);
   document.body.classList.toggle('personal-hidden',!personalVisible);
-  document.body.classList.toggle('damplow-guest',modeChoice==='friend'||!!(relayCfg0&&relayCfg0.guest));
-  document.body.classList.toggle('damplow-friend-mode',modeChoice==='friend');
-  document.body.classList.toggle('damplow-owner-mode',modeChoice==='owner');
+  document.body.classList.toggle('damplow-guest',!!(relayCfg0&&relayCfg0.guest));
 }catch(e){document.body.classList.add('personal-hidden');}</script>
 
   <!-- ======= STARTUP / LOADING (v5.35) ======= -->
@@ -490,8 +481,7 @@ try{
         <div class="boot-scene" aria-hidden="true"><video class="boot-video" id="bootVideo" muted loop playsinline preload="auto"></video><div class="boot-home-title"><span>D</span><span>a</span><span>m</span><span>p</span><span>l</span><span>o</span><span>w</span></div></div>
         <div class="boot-statusrow"><span id="bootStatus">Please wait...</span><span id="bootPct">0%</span></div>
         <div class="boot-track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bootTrack"><div id="bootFill" style="width:0%"></div></div>
-        <div class="boot-btnrow"><button id="bootStart" type="button">俺モード</button><button id="bootFriendMode" type="button">友人モード</button><button id="bootSettings" type="button">設定</button><button id="bootCancel" type="button" hidden>Cancel</button></div>
-        <div class="boot-modenote" id="bootModeNote">友人モードでは日記・Todo・メモ・人間的魅力・家計簿を表示しません。</div>
+        <div class="boot-btnrow"><button id="bootStart" type="button">START</button><button id="bootSettings" type="button">設定</button><button id="bootCancel" type="button" hidden>Cancel</button></div>
         <button id="bootReload" type="button" hidden>再読み込み</button>
       </div>
     </div>
@@ -522,8 +512,7 @@ try{
       pctEl=document.getElementById('bootPct'), fill=document.getElementById('bootFill'),
       track=document.getElementById('bootTrack'), title=document.getElementById('bootTitle'),
       reload=document.getElementById('bootReload'), cancelBtn=document.getElementById('bootCancel'),
-      startBtn=document.getElementById('bootStart'), friendBtn=document.getElementById('bootFriendMode'),
-      settingsBtn=document.getElementById('bootSettings');
+      startBtn=document.getElementById('bootStart'), settingsBtn=document.getElementById('bootSettings');
     var versionEl=document.getElementById('bootVersion');
     var currentVersion=null;
     try{ var vm=document.querySelector('meta[name="app-version"]');
@@ -565,30 +554,15 @@ try{
         (startRequested||startUnlockShown);
     }
     var syncRequired=false, syncDone=true, syncStarted=false, syncFailed=false;
-    var modeChoice=window.__damplowModeChoice||null;
-    function applyModeChoice(mode){
-      modeChoice=(mode==='owner'||mode==='friend')?mode:null;
-      window.__damplowModeChoice=modeChoice;
-      try{
-        if(modeChoice) sessionStorage.setItem('damplow.mode.v1',modeChoice);
-        else sessionStorage.removeItem('damplow.mode.v1');
-      }catch(e){}
-      var relay0=null;
-      try{ relay0=JSON.parse(localStorage.getItem('diaryStandalone.relay')||'null'); }catch(e){}
-      var ownerConfig=!!(relay0&&relay0.secret&&!relay0.guest);
-      startUnlockWanted=modeChoice==='owner';
+    try{
+      var relay0=JSON.parse(localStorage.getItem('diaryStandalone.relay')||'null');
+      startUnlockWanted=!!(relay0&&relay0.secret&&!relay0.guest);
       startUnlockDone=!startUnlockWanted;
-      firstLoginRequired=startUnlockWanted&&ownerConfig&&
+      firstLoginRequired=startUnlockWanted&&
         localStorage.getItem('damplow.firstLoginDone.v1')!=='1';
-      syncRequired=modeChoice==='owner'&&ownerConfig;
+      syncRequired=startUnlockWanted;
       syncDone=!syncRequired;
-      document.body.classList.add('personal-hidden');
-      document.body.classList.toggle('damplow-guest',modeChoice==='friend'||!!(relay0&&relay0.guest));
-      document.body.classList.toggle('damplow-friend-mode',modeChoice==='friend');
-      document.body.classList.toggle('damplow-owner-mode',modeChoice==='owner');
-      if(typeof damplowSetModeChoice==='function') damplowSetModeChoice(modeChoice);
-    }
-    applyModeChoice(modeChoice);
+    }catch(e){}
     function ensureBootSync(){
       if(startUnlockBlocking()) return; /* v7.54: no sync before password */
       /* v7.137 (Shoma 2026-12-17 20:51: Loading stuck at 98%
@@ -692,7 +666,7 @@ try{
        loader, and the lazy copies went stale (799 / 7108
        while the app was 7.125). Order, weights and kinds
        below are unchanged; only the URL spelling is built. */
-    var SHELL_Q='7141';
+    var SHELL_Q='7142';
     var STAGES=[
       ['app.css',195,'css'],['ui.css',192,'css'],
       ['app-core.js',33,'js'],['app-diary.js',51,'js'],
@@ -779,7 +753,6 @@ try{
         sp.setAttribute('aria-label','Damplow'); }
       if(title) title.textContent='Damplow';
       if(startBtn) startBtn.hidden=false;
-      if(friendBtn) friendBtn.hidden=false;
       if(settingsBtn) settingsBtn.hidden=false;
       if(cancelBtn) cancelBtn.hidden=true;
       if(reload) reload.hidden=true;
@@ -791,7 +764,6 @@ try{
       if(title) title.textContent='Loading';
       if(status) status.textContent='Please wait...';
       if(startBtn) startBtn.hidden=true;
-      if(friendBtn) friendBtn.hidden=true;
       if(settingsBtn) settingsBtn.hidden=true;
       if(cancelBtn) cancelBtn.hidden=false;
       if(reload) reload.hidden=true;
@@ -2104,10 +2076,9 @@ try{
         });
       })();
     }
-    function startLoading(view, mode){
+    function startLoading(view){
       if(entered||loading) return;
       if(view==='settings'){ openSettings(); return; }
-      applyModeChoice(mode||modeChoice||'friend');
       pendingView='home';
       essentialError=false;
       closeSettingsOverlay();
@@ -2167,8 +2138,7 @@ try{
         },8000);
       }
     }
-    if(startBtn) startBtn.addEventListener('click',function(){ startLoading('home','owner'); });
-    if(friendBtn) friendBtn.addEventListener('click',function(){ startLoading('home','friend'); });
+    if(startBtn) startBtn.addEventListener('click',function(){ startLoading('home'); });
     if(settingsBtn) settingsBtn.addEventListener('click',function(){ openSettings(); });
     if(cancelBtn) cancelBtn.addEventListener('click',function(){
       if(entered||!loading) return;
@@ -2331,7 +2301,7 @@ try{
         sessionStorage.removeItem('damplow.autoStart');
         setTimeout(function(){
           if(auto==='settings') openSettings();
-          else if(modeChoice) startLoading('home',modeChoice);
+          else startLoading('home');
         },60);
       }
     }catch(e){}

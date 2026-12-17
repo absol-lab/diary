@@ -540,7 +540,6 @@ window.__damplowWarmLazy=__damplowWarmLazy;
    the session, exactly as before. */
 let actressUnlocked = false;
 let damplowStartPassed = false; /* start-screen login only; never unlocks personal sections */
-let damplowOwnerModeAuthed = false; /* v7.140: owner mode passed the start password this page session */
 let actressLockMode = 'open'; /* open | set | change */
 let actressLockErr = '';
 let actressLockPin = '';
@@ -864,47 +863,15 @@ function damplowRelayCfg(){
   try{ const r=JSON.parse(localStorage.getItem('diaryStandalone.relay')||'null');
     return (r && r.secret) ? r : null; }catch(e){ return null; }
 }
-function damplowModeChoice(){
-  if(window.__damplowModeChoice==='owner' || window.__damplowModeChoice==='friend')
-    return window.__damplowModeChoice;
-  try{
-    const m=sessionStorage.getItem('damplow.mode.v1');
-    return (m==='owner' || m==='friend') ? m : null;
-  }catch(e){ return null; }
-}
-function damplowFriendMode(){
-  const c=damplowRelayCfg();
-  return damplowModeChoice()==='friend' || !!(c && c.guest);
-}
-function damplowSetModeChoice(mode){
-  window.__damplowModeChoice=(mode==='owner' || mode==='friend') ? mode : null;
-  try{
-    if(window.__damplowModeChoice) sessionStorage.setItem('damplow.mode.v1',window.__damplowModeChoice);
-    else sessionStorage.removeItem('damplow.mode.v1');
-  }catch(e){}
-  if(window.__damplowModeChoice!=='owner'){
-    damplowOwnerModeAuthed=false;
-    actressUnlocked=false;
-  }
-  damplowApplyPersonalVisibility();
-}
-function damplowExitFriendMode(){
-  try{ sessionStorage.removeItem('damplow.mode.v1'); }catch(e){}
-  window.__damplowModeChoice=null;
-  location.reload();
-}
-function damplowGuestMode(){ return damplowFriendMode(); }
+function damplowGuestMode(){ const c=damplowRelayCfg(); return !!(c && c.guest); }
 function damplowPersonalVisible(){
   const c=damplowRelayCfg();
-  return !!(damplowModeChoice()==='owner' && damplowOwnerModeAuthed &&
-    c && !c.guest && c.verified!==false);
+  return !!(c && !c.guest && c.verified!==false);
 }
 function damplowApplyPersonalVisibility(){
   const visible=damplowPersonalVisible();
   document.body.classList.toggle('personal-hidden', !visible);
   document.body.classList.toggle('damplow-guest', damplowGuestMode());
-  document.body.classList.toggle('damplow-friend-mode', damplowModeChoice()==='friend');
-  document.body.classList.toggle('damplow-owner-mode', damplowModeChoice()==='owner');
   if(!visible){
     actressUnlocked=false;
     if(damplowLockPending!=='__start-unlock') damplowLockClose(); /* v7.53: login gate stays up while unverified */
@@ -922,9 +889,7 @@ function actressLockRender(){
     document.body.classList.remove('lock-gate-open');
     document.body.classList.remove('damplow-start-lock');
     if(v === '__start-unlock'){
-      damplowOwnerModeAuthed = true;
       damplowStartPassed = false;
-      damplowApplyPersonalVisibility();
       const cb = damplowStartUnlockCallback; damplowStartUnlockCallback = null;
       if(cb) cb('unlocked');
       return;
@@ -970,7 +935,8 @@ function damplowLockGate(v){
    existing gate exactly as before. Guest / pre-sync devices
    never see it (personal sections are absent there). */
 function damplowStartUnlockGate(cb, required){
-  if(damplowModeChoice()!=='owner' || damplowOwnerModeAuthed){
+  const relay = damplowRelayCfg();
+  if(damplowStartPassed || !relay || relay.guest){
     if(cb) cb('unlocked');
     return;
   }

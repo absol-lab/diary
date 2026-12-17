@@ -271,10 +271,6 @@ async function driveUploadCreate(name, bodyStr, tok){
 }
 function relaySaveAndTest(){
   const u=$('relayurl'), s=$('relaysecret'), st=$('relaystat');
-  if(damplowFriendMode() || !damplowOwnerModeAuthed){
-    if(st) st.textContent='俺モードでログインした後に設定できます。';
-    return;
-  }
   const before=relayCfg();
   const url=(u ? u.value : '').trim() || RELAY_URL_DEFAULT;
   const secret=(s ? s.value : '').trim() || (before && !before.guest ? before.secret : '');
@@ -310,8 +306,6 @@ function relaySaveAndTest(){
   });
 }
 function relayClear(){
-  if(damplowModeChoice()==='friend') return;
-  if(!damplowOwnerModeAuthed) return;
   const before=relayCfg();
   if(before && before.guest && window.__damplowGuestHashKey){
     try{ localStorage.setItem('diaryStandalone.guestCleared', window.__damplowGuestHashKey); }catch(e){}
@@ -477,7 +471,6 @@ async function createDiary(data){
    the real sync and report whether it actually synced.
    Guest / unconfigured devices have no personal sync. */
 async function damplowBootSync(){
-  if(damplowModeChoice()!=='owner' || !damplowOwnerModeAuthed) return true;
   const c = relayCfg();
   if(!c || c.guest) return true;
   if(c.verified===false){

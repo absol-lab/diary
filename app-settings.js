@@ -25,7 +25,7 @@ function setMannerMode(on){ if(window.HVSetMannerMode) HVSetMannerMode(on); rend
 function sizeName(){ return ({small:'小',standard:'標準',large:'大',xlarge:'特大'})[DB.settings.fontSize]||'標準'; }
 function famName(){ return fontFamById(DB.settings.fontFamily).name; }
 function lhName(){ return lineHeightById(DB.settings.lineHeight).name; }
-function driveVal(){ if(damplowModeChoice()==='friend') return '友人モード'; if(!damplowOwnerModeAuthed) return damplowModeChoice()==='owner' ? 'ログイン待ち' : 'モード未選択'; if(damplowGuestMode()) return '友人用'; if(!relayCfg()) return '未設定'; if(!damplowPersonalVisible()) return '接続確認待ち'; return syncStatus==='synced' ? '同期済み' : (syncStatus==='syncing' ? '同期中…' : (syncStatus==='error' ? '同期エラー' : '未接続')); }
+function driveVal(){ if(damplowGuestMode()) return '友人用'; if(!relayCfg()) return '未設定'; if(!damplowPersonalVisible()) return '接続確認待ち'; return syncStatus==='synced' ? '同期済み' : (syncStatus==='syncing' ? '同期中…' : (syncStatus==='error' ? '同期エラー' : '未接続')); }
 function srow(icon, label, val, onclick, danger){
   return '<button class="srow'+(danger?' danger':'')+'" onclick="'+onclick+'"><span class="ic">'+icon+'</span><span class="lb">'+esc(label)+'</span>'+(val?'<span class="val">'+esc(val)+'</span>':'')+'<span class="chev">›</span></button>';
 }
@@ -448,34 +448,12 @@ function renderSettingsPanel(){
       '</div>');
   }
   else if(settingsPanel==='drive'){
-    if(damplowModeChoice()==='friend'){
-      p.innerHTML = panelShell('同期と写真',
-        '<div class="setbox">'+
-        '<div class="setlabel">友人モード</div>'+
-        '<div class="syncstat">音楽・映像などの素材取得だけに使う形です。日記・Todo・メモ・人間的魅力・家計簿は表示されず、個人データの同期も行いません。</div>'+
-        '<div class="setrow"><button class="btn" onclick="damplowExitFriendMode()">スタート画面に戻る</button></div>'+
-        '<div class="syncstat" id="relaystat"></div>'+
-        '</div>');
-      renderSyncStatus();
-      return;
-    }
     if(damplowGuestMode()){
       p.innerHTML = panelShell('同期と写真',
         '<div class="setbox">'+
         '<div class="setlabel">友人用接続</div>'+
         '<div class="syncstat">音楽・映像などの素材取得だけに使う形です。日記・Todo・メモ・人間的魅力・家計簿はこの端末に表示されません。</div>'+
-        (damplowOwnerModeAuthed ?
-          '<div class="setrow"><button class="btn" onclick="relayClear()">友人用接続を解除</button></div>' : '')+
-        '<div class="syncstat" id="relaystat"></div>'+
-        '</div>');
-      renderSyncStatus();
-      return;
-    }
-    if(!damplowOwnerModeAuthed){
-      p.innerHTML = panelShell('同期と写真',
-        '<div class="setbox">'+
-        '<div class="setlabel">俺モード</div>'+
-        '<div class="syncstat">同期の設定は、スタート画面で俺モードを選んでログインした後に表示されます。</div>'+
+        '<div class="setrow"><button class="btn" onclick="relayClear()">友人用接続を解除</button></div>'+
         '<div class="syncstat" id="relaystat"></div>'+
         '</div>');
       renderSyncStatus();
