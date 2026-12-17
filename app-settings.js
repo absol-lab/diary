@@ -98,8 +98,8 @@ function setVertexSnapStrengthAdj(val){
    current display (通常表示 / 開発者モード); entering
    developer mode always asks for the password (a default
    is baked in as a hash; see app-core.js).
-   The key itself is set/changed from inside developer
-   mode. Normal display hides sync settings, data,
+   v7.156 (Shoma 22:37): the key-change row is gone;
+   the password is fixed. Normal display hides sync, data,
    diagnostics and every personal section. */
 let damplowDevKeyErr='';
 async function damplowEnterDeveloperMode(){
@@ -129,22 +129,6 @@ function damplowToggleDeveloperModeRow(){
   if(damplowDeveloperMode()){ damplowLeaveDeveloperMode(); return; }
   openSettingsPanel('developer');
 }
-async function damplowSaveDeveloperKey(){
-  const cur=$('devkeycurrent'), nw=$('devkeynew'), cf=$('devkeyconfirm');
-  const pin=nw ? nw.value.trim() : '';
-  if(!(await damplowVerifyDeveloperKey(cur ? cur.value.trim() : ''))){
-    damplowDevKeyErr='今の暗証番号が違います'; renderSettingsPanel(); return;
-  }
-  if(!/^\d{4,8}$/.test(pin)){
-    damplowDevKeyErr='暗証番号は数字4〜8桁にしてください'; renderSettingsPanel(); return;
-  }
-  if(pin!==(cf ? cf.value.trim() : '')){
-    damplowDevKeyErr='確認の入力が一致しません'; renderSettingsPanel(); return;
-  }
-  await damplowSetDeveloperKey(pin);
-  damplowDevKeyErr='';
-  settingsPanel=null; renderSettings();
-}
 function renderSettingsMain(){
   $('settingsmain').innerHTML =
     '<div class="groupcard">'+
@@ -164,8 +148,7 @@ function renderSettingsMain(){
       srow(SICON.sound, 'クレジット', '', "openSettingsPanel('credits')")+
     '</div>'+
     (damplowDeveloperMode() ?
-    '<button class="pillrow" onclick="openSettingsPanel(\'drive\')"><span class="ic">'+SICON.cloud+'</span><span class="lb">Google Drive 同期</span><span style="color:var(--muted)">'+esc(driveVal())+'</span><span class="chev">›</span></button>'+
-    '<button class="pillrow" onclick="openSettingsPanel(\'devkey\')"><span class="ic">'+SICON.db+'</span><span class="lb">開発者モードの鍵</span><span style="color:var(--muted)">'+(damplowDeveloperKeySet() ? '変更済み' : '既定')+'</span><span class="chev">›</span></button>' : '')+
+    '<button class="pillrow" onclick="openSettingsPanel(\'drive\')"><span class="ic">'+SICON.cloud+'</span><span class="lb">Google Drive 同期</span><span style="color:var(--muted)">'+esc(driveVal())+'</span><span class="chev">›</span></button>' : '')+
     '<button class="pillrow" onclick="damplowToggleDeveloperModeRow()"><span class="ic">'+SICON.db+'</span><span class="lb">'+(damplowDeveloperMode() ? '公開モード' : '開発者モード')+'</span><span style="color:var(--muted)">'+(damplowDeveloperMode() ? '開発者モード中' : '通常表示')+'</span><span class="chev">›</span></button>';
 }
 
@@ -416,7 +399,7 @@ function openSettingsPanel(name){
      panel is NOT password-gated any more -- he said the
      password there is not needed. Personal sections and
      the data panel keep their lock. */
-  if((name==='drive' || name==='diag' || name==='devkey') && !damplowDeveloperMode()) return;
+  if((name==='drive' || name==='diag') && !damplowDeveloperMode()) return;
   if(name==='data'){
     if(!damplowPersonalVisible()) return;
     if(!actressUnlocked){ damplowLockGate('__settings-data'); return; }
@@ -444,18 +427,6 @@ function renderSettingsPanel(){
           '<div class="setrow"><button class="btn primary" onclick="damplowEnterDeveloperMode()">開発者モードにする</button></div>')+
       '</div>');
     const devPin=$('devkeypin'); if(devPin) devPin.focus();
-  }
-  else if(settingsPanel==='devkey'){
-    if(!damplowDeveloperMode()){ settingsPanel=null; renderSettings(); return; }
-    p.innerHTML = panelShell('開発者モードの鍵',
-      '<div class="setbox">'+
-      '<div class="syncstat">通常表示から開発者モードへ入る時の暗証番号（数字4〜8桁）です。</div>'+
-      '<input class="textin" id="devkeycurrent" type="password" inputmode="numeric" autocomplete="off" placeholder="今の暗証番号" style="margin-top:8px">'+
-      '<input class="textin" id="devkeynew" type="password" inputmode="numeric" autocomplete="off" placeholder="新しい暗証番号" style="margin-top:8px">'+
-      '<input class="textin" id="devkeyconfirm" type="password" inputmode="numeric" autocomplete="off" placeholder="確認のためもう一度" style="margin-top:8px">'+
-      (damplowDevKeyErr ? '<div class="syncstat err">'+esc(damplowDevKeyErr)+'</div>' : '')+
-      '<div class="setrow"><button class="btn primary" onclick="damplowSaveDeveloperKey()">鍵を設定する</button></div>'+
-      '</div>');
   }
   else if(settingsPanel==='text'){
     p.innerHTML = panelShell('文字設定', '<div class="setbox"><div class="setlabel">大きさ</div><div class="segrow" id="fontsizeseg"></div></div>');
