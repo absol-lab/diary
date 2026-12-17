@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.43">
+<meta name="app-version" content="7.44">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -452,7 +452,7 @@ try{
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=743"></script>
+  <script src="app-bgm-tracks.js?v=744"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -509,14 +509,14 @@ try{
       },2000); /* v7.05: music 2s after entry, not 10s of silence */
     }
     var STAGES=[
-      {css:'app.css?v=743',w:195},{css:'ui.css?v=743',w:192},
-      {js:'app-core.js?v=743',w:33},{js:'app-diary.js?v=743',w:51},
-      {js:'app-settings.js?v=743',w:72},{js:'app-sync.js?v=743',w:17},
-      {js:'app-memo.js?v=743',w:37},{js:'app-update.js?v=743',w:4},
-      {js:'app-todo.js?v=743',w:99},{js:'app-home.js?v=743',w:8},
-      {js:'app-money.js?v=743',w:19},{js:'app-init.js?v=743',w:2},
-      {js:'app-bgm.js?v=743',w:57},
-      {js:'app-sc2000.js?v=743',w:30}
+      {css:'app.css?v=744',w:195},{css:'ui.css?v=744',w:192},
+      {js:'app-core.js?v=744',w:33},{js:'app-diary.js?v=744',w:51},
+      {js:'app-settings.js?v=744',w:72},{js:'app-sync.js?v=744',w:17},
+      {js:'app-memo.js?v=744',w:37},{js:'app-update.js?v=744',w:4},
+      {js:'app-todo.js?v=744',w:99},{js:'app-home.js?v=744',w:8},
+      {js:'app-money.js?v=744',w:19},{js:'app-init.js?v=744',w:2},
+      {js:'app-bgm.js?v=744',w:57},
+      {js:'app-sc2000.js?v=744',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     /* v7.01 (Shoma 2026-12-16 11:02: settings from the
@@ -1086,7 +1086,7 @@ try{
            serve the broken cached bundle first on every
            device. Releases that do not touch the bundle
            keep the previous URL and its cache. */
-        sc.src='hv-world.js?v=743'+(retry?('&r='+retry+'_'+Date.now()):'');
+        sc.src='hv-world.js?v=744'+(retry?('&r='+retry+'_'+Date.now()):'');
         sc.async=true;
         sc.onload=function(){
           if(window.HVWorld) done(null);
@@ -1220,19 +1220,16 @@ try{
          stopped, so calling it on every milestone is cheap. */
       if(loading&&world&&!entered&&window.HVWorld&&HVWorld.setActive)
         HVWorld.setActive(false);
-      /* v6.96 (Shoma 10:46: friend could not open it, too
-         heavy): first visit has no cache, so gating entry on
-         the 5.1MB world bundle + its payloads meant minutes
-         on Loading. Essentials done -> wait at most 6s more
-         for the world (cached devices enter as before, world
-         ready); after that enter anyway and the world keeps
-         loading behind the home screen. */
-      if(scripts&&update&&!world&&!worldWaived&&loading&&!worldWaitTimer){
-        worldWaitTimer=setTimeout(function(){
-          worldWaitTimer=null; worldWaived=true; maybe();
-        },firstVisit?0:6000); /* v7.02: first visit enters on essentials alone */
-      }
-      if(done||entered||!scripts||!update||!(world||worldWaived)||essentialError||!loading) return;
+      /* Loading gate (Shoma 2026-12-17 09:23: rather than
+         freeze, load properly on the Loading screen first).
+         The v6.96 waiver entered after 6s (first visit at
+         once) while payloads kept importing behind the home
+         screen; that is exactly the half-built frozen
+         Damphouse he screenshotted. Entry now waits for
+         watchWorld: initial payload queue drained, relay
+         models settled or provably unavailable, then stable
+         rendered frames. Cancel remains available. */
+      if(done||entered||!scripts||!update||!world||essentialError||!loading) return;
       if(pctShown<100){ set(100); /* count up to 100 first */
         /* v6.85: but never sit at 99% -- if the count-up
            timer is starved by the heavy first render,
@@ -1849,7 +1846,7 @@ try{
           if(gen!==generation||!loading||entered) return;
           if(!scripts) ensureEssential().catch(function(){ if(loading) fail(); });
           if(!window.HVWorld&&!worldStarted&&(!firstVisit||scripts)) startWorldLoad();
-          if(scripts&&(world||worldWaived)&&!update){ update=true; }
+          if(scripts&&world&&!update){ update=true; }
           maybe();
           if(n<12) watchdog(n+1);
         },8000);
@@ -1875,23 +1872,62 @@ try{
       location.reload();
     };
     (function watchWorld(){
-      var baseFrames=null;
+      var baseFrames=null, relayWaitSince=null;
+      function relaySettled(ls){
+        function one(state,ready){
+          return ready||state==='waiting-relay'||state==='retry-wait';
+        }
+        if(one(ls.puppet,ls.puppetReady)&&
+           one(ls.diegoAsbr,ls.diegoAsbrReady)) return true;
+        /* A relay fetch/import in flight is worth waiting for,
+           but never forever: after 30s enter and let that one
+           model arrive late rather than trap Loading. */
+        if(relayWaitSince==null) relayWaitSince=Date.now();
+        return Date.now()-relayWaitSince>30000;
+      }
       function tick(){
         if(world) return;
         var cv=document.getElementById('hvWorldCanvas');
         var ready=!!(window.HVWorld&&cv&&cv.width>40&&cv.height>40);
         if(!ready){ baseFrames=null; requestAnimationFrame(tick); return; }
-        /* v5.87: count REAL Babylon frames. The old rule
-           (3 rAF ticks each <=200ms apart) reset forever on
-           a slow first render -- shader compile / payload
-           decode -- trapping Loading at 88% even though the
-           world was up. Frame count advancing is the truth. */
+        /* Loading gate: the bundle existing and 3 frames
+           rendering never meant the house was loaded. The
+           payload queue (doors/props/pendants/trees/people)
+           kept importing behind the entered screen, competing
+           with render -- the freeze. Pause render while it
+           drains, show the remaining count, then warm up. */
+        var ls=(window.HVWorld.getLoadState)
+          ? HVWorld.getLoadState() : null;
+        if(ls&&ls.busy){
+          baseFrames=null; relayWaitSince=null;
+          if(window.HVWorld.setActive) HVWorld.setActive(false);
+          var total=Math.max(1,ls.done+ls.queued+ls.active);
+          set(88+Math.round(9*ls.done/total));
+          if(status&&loading) status.textContent=
+            'Damphouseをロード中… 残り'+(ls.queued+ls.active);
+          setTimeout(tick,120); return;
+        }
+        if(ls&&!relaySettled(ls)){
+          baseFrames=null;
+          if(window.HVWorld.setActive) HVWorld.setActive(false);
+          set(97);
+          if(status&&loading) status.textContent=
+            'Damphouseをロード中… 人物';
+          setTimeout(tick,200); return;
+        }
+        if(!loading&&!entered){
+          if(window.HVWorld.setActive) HVWorld.setActive(false);
+          setTimeout(tick,300); return;
+        }
+        if(window.HVWorld.setActive) HVWorld.setActive(true);
         var fc=(window.HVWorld.getFrameCount)
           ? HVWorld.getFrameCount() : null;
         if(fc==null){ world=true; worldArrived(); set(98); maybe(); return; }
         if(baseFrames==null) baseFrames=fc;
-        if(fc>=baseFrames+3){
-          world=true; worldArrived(); set(98); maybe(); return;
+        if(fc>=baseFrames+12){
+          world=true; worldArrived(); set(98);
+          if(status&&loading) status.textContent='Please wait...';
+          maybe(); return;
         }
         requestAnimationFrame(tick);
       }

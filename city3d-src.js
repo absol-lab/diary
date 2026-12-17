@@ -69,10 +69,13 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
     var c = dt.getContext(), e = et.getContext();
     var img = variant === "brick" ? S.images.brick : S.images.plaster;
     c.drawImage(img, 0, 0, W, H);
+    /* Walls match the 2D town palette (GL3_WALLS cream) --
+       Shoma 2026-12-17 09:22: the 3D townscape looked
+       different from 2D. Photo texture stays underneath. */
     var tint = {
-      R: ["rgba(214,178,140,0.34)", "rgba(190,196,200,0.30)", "rgba(160,90,70,0.18)"],
-      C: ["rgba(120,150,175,0.42)", "rgba(170,175,180,0.36)", "rgba(205,190,165,0.32)"],
-      I: ["rgba(150,110,90,0.30)", "rgba(140,145,150,0.40)", "rgba(120,125,130,0.40)"]
+      R: ["rgba(232,224,208,0.68)", "rgba(221,211,192,0.68)", "rgba(227,216,200,0.62)"],
+      C: ["rgba(230,221,203,0.68)", "rgba(220,205,180,0.68)", "rgba(233,226,212,0.64)"],
+      I: ["rgba(185,180,168,0.62)", "rgba(168,176,180,0.62)", "rgba(194,184,164,0.62)"]
     }[kind][variant === "brick" ? 2 : (hash(level, kind.charCodeAt(0), 3) * 2 | 0)];
     c.fillStyle = tint; c.fillRect(0, 0, W, H);
     /* grime at the foot, slight darkening at the top */
@@ -80,18 +83,18 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
     g.addColorStop(0, "rgba(40,36,30,0)"); g.addColorStop(1, "rgba(40,36,30,0.42)");
     c.fillStyle = g; c.fillRect(0, H * 0.72, W, H * 0.28);
     e.fillStyle = "#000"; e.fillRect(0, 0, W, H);
-    var rows = clamp(2 + level * 2, 3, 12);
+    var rows = clamp(2 + level, 3, 7);
     var cols = kind === "I" ? 5 : kind === "C" ? 7 : 5;
     var cw = W / cols, ch = H / rows;
     for (var r = 0; r < rows; r++) for (var q = 0; q < cols; q++) {
       var wx = q * cw + cw * 0.22, wy = r * ch + ch * 0.24;
-      var ww = cw * 0.56, wh = ch * (kind === "C" ? 0.62 : 0.52);
+      var ww = cw * 0.56, wh = ch * (kind === "C" ? 0.62 : 0.64);
       c.fillStyle = "rgba(245,245,240,0.85)";
       c.fillRect(wx - 2, wy - 2, ww + 4, wh + 4);
       var lit = hash(q * 3 + level, r * 7 + kind.charCodeAt(0), variant.length) < 0.42;
       var grad = c.createLinearGradient(wx, wy, wx + ww, wy + wh);
-      grad.addColorStop(0, "#5d7484"); grad.addColorStop(0.5, "#2c3a46");
-      grad.addColorStop(1, "#46586a");
+      grad.addColorStop(0, "#a8b4ba"); grad.addColorStop(0.5, "#85939c");
+      grad.addColorStop(1, "#97a5ac");
       c.fillStyle = grad; c.fillRect(wx, wy, ww, wh);
       if (lit) {
         e.fillStyle = hash(q, r, 9) < 0.25 ? "#cfe4ff" : "#ffca7a";
@@ -107,23 +110,25 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
     var S8 = 8, W = host.W * S8, H = host.H * S8;
     var dt = new DynamicTexture("c3ground", { width: W, height: H }, S.scene, false);
     var c = dt.getContext();
+    /* Same ground colours as the 2D painter (gl3GroundColor). */
     var cols = {
-      grass: "#67784a", park: "#4c6c38", road: "#3b3e43", plaza: "#99938a",
-      track: "#6a5947", water: "#2e5a74", sea: "#1d4a66", shore: "#c0b088",
-      levee: "#77875c", slope: "#8a8a7c"
+      grass: "#69914c", park: "#6f9a52", road: "#4c4f55", plaza: "#7d7a72",
+      track: "#5d564c", water: "#2e6b96", sea: "#14456f", shore: "#c9b98f",
+      levee: "#7d9a5c", slope: "#7a9c58", pier: "#8a8578"
     };
     for (var y = 0; y < host.H; y++) for (var x = 0; x < host.W; x++) {
       var a = host.tiles[y * host.W + x];
-      var col = cols[a.t] || cols.grass;
+      var col = cols[a.t] || ((x + y) % 2 ? "#69914c" : "#5f8747");
       var cy8 = (host.H - 1 - y) * S8; /* ground UV v runs south->north */
       c.fillStyle = col;
       c.fillRect(x * S8, cy8, S8, S8);
       var v = hash(x, y, 5);
       c.fillStyle = v < 0.5 ? "rgba(0,0,0,0.10)" : "rgba(255,255,240,0.07)";
       c.fillRect(x * S8, cy8, S8, S8);
-      if (a.zone && !a.b) { /* empty lot: pale gravel */
-        c.fillStyle = "rgba(190,180,155,0.55)";
-        c.fillRect(x * S8 + 1, cy8 + 1, S8 - 2, S8 - 2);
+      if (a.b) { /* lot under a building: warmed/darkened
+           like the 2D ground (c*0.82 + warm) */
+        c.fillStyle = "rgba(46,38,26,0.20)";
+        c.fillRect(x * S8, cy8, S8, S8);
       }
     }
     /* road centre dashes toward road neighbours */
@@ -193,17 +198,24 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
   }
 
   function buildingDims(b) {
+    /* Same footprint and height as the 2D town
+       (gl3Building / gzBuildingHeight in city.js):
+       footprint 0.88 tile, height baseH units where
+       44 units = 1 tile = 50m. The stage-1 values were
+       about half of both, which read as a sparse suburb
+       of small houses on lawns instead of the dense 2D
+       townscape (Shoma 2026-12-17 09:22). */
     var H = {
-      R: [0, 9, 15, 24, 38, 55], C: [0, 11, 18, 28, 42, 60], I: [0, 12, 17, 23, 29, 35]
-    }[b.kind][clamp(b.level || 1, 1, 5)];
-    var w = b.level <= 1 ? 24 : b.level === 2 ? 30 : 36;
-    var d = w * 0.92;
-    if (b.special === "danchi") { H = 16; w = 44; d = 17; }
-    else if (b.special === "station") { H = 15; w = 46; d = 20; }
-    else if (b.special === "kirin") { H = 19; w = 40; d = 34; }
-    else if (b.special === "temple") { H = 13; w = 27; d = 24; }
+      R: [0, 20, 32, 48, 66, 86], C: [0, 24, 38, 56, 74, 92],
+      I: [0, 26, 36, 48, 60, 72]
+    }[b.kind][clamp(b.level || 1, 1, 5)] * TILE / 44;
+    var w = 0.88 * TILE, d = 0.88 * TILE;
+    if (b.special === "danchi") { H = 88 * TILE / 44; w = 1.45 * TILE; d = 0.58 * TILE; }
+    else if (b.special === "station") { H = 36 * TILE / 44; w = 1.35 * TILE; d = 0.85 * TILE; }
+    else if (b.special === "kirin") { H = 54 * TILE / 44; w = 1.3 * TILE; d = 0.95 * TILE; }
+    else if (b.special === "temple") { H = 30 * TILE / 44; }
     else if (b.special === "dolphin") { H = 6; w = 8; d = 8; }
-    else if (b.special) { H = Math.min(H, 22); }
+    else if (b.kind === "I") { w = 0.96 * TILE; d = 0.92 * TILE; }
     return { w: w, d: d, h: H };
   }
 
@@ -259,7 +271,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
       }
       if (!a.b) continue;
       var b = a.b;
-      var variant = (b.seed % 3 === 0) ? "brick" : "plaster";
+      var variant = (b.seed % 6 === 0) ? "brick" : "plaster";
       var key = b.kind + clamp(b.level || 1, 1, 5) + variant;
       (groups[key] = groups[key] || []).push([x, y, a]);
     }
@@ -283,7 +295,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
         var x = it[0], y = it[1], a = it[2], b = a.b;
         var dim = buildingDims(b);
         var hit = host.hit && host.hit[x + "," + y];
-        var hgt = dim.h * (0.85 + hash(x, y, 11) * 0.3);
+        var hgt = dim.h * (0.9 + ((b.seed >> 4) % 20) / 100);
         if (hit) hgt *= 0.22; /* destroyed in the truth layer */
         /* Lot alignment (Shoma 2026-12-17 08:38: houses tilted
            against their lot look wrong). b.rot is the district
@@ -320,24 +332,31 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
         : MeshBuilder.CreateBox("c3roofF", { size: 1 }, S.scene);
       mesh.alwaysSelectAsActiveMesh = true;
       var m = new StandardMaterial(pitched ? "c3rpm" : "c3rfm", S.scene);
-      var rt = new Texture("data:image/jpeg;base64," + WOOD_B64, S.scene);
-      rt.uScale = 3; rt.vScale = 3; rt.anisotropicFilteringLevel = 4;
-      m.diffuseTexture = rt;
-      m.diffuseColor = pitched ? new Color3(0.82, 0.70, 0.68) : new Color3(0.85, 0.85, 0.87);
+      /* flat roof colour like the 2D town; the dark wood
+         photo multiplied every roof to dark brown */
+      m.diffuseColor = new Color3(1, 1, 1);
       m.specularColor = new Color3(0.06, 0.06, 0.06);
       mesh.material = m;
       var mats = new Float32Array(list.length * 16);
       var cols = new Float32Array(list.length * 4);
       var tmp = new Matrix();
       list.forEach(function (r, i) {
-        var rh = pitched ? clamp(r.w * 0.30, 4, 9) : 1.1;
+        var rh = pitched ? clamp(r.w * 0.16, 3, 7) : 1.1;
         Matrix.ComposeToRef(
           new Vector3(r.w * 1.04, rh, r.d * 1.04),
           Quaternion.FromEulerAngles(0, -r.rot, 0),
           new Vector3((r.x + 0.5) * TILE, pitched ? r.h : r.h + rh / 2, (r.y + 0.5) * TILE), tmp);
         tmp.copyToArray(mats, i * 16);
-        var t = 0.75 + hash(r.x, r.y, 17) * 0.5;
-        cols[i * 4] = t; cols[i * 4 + 1] = t * 0.95; cols[i * 4 + 2] = t * 0.97; cols[i * 4 + 3] = 1;
+        /* GL3_ROOFS palette of the 2D town, plus the red
+           roofs that read in the 2D screenshot */
+        var pal = [[0.42, 0.38, 0.35], [0.48, 0.35, 0.28],
+          [0.36, 0.38, 0.40], [0.54, 0.42, 0.32],
+          [0.31, 0.33, 0.36], [0.46, 0.40, 0.35],
+          [0.55, 0.30, 0.24], [0.50, 0.27, 0.22]];
+        var pc = pal[Math.floor(hash(r.x, r.y, 17) * pal.length) % pal.length];
+        var t = 0.92 + hash(r.x, r.y, 19) * 0.22;
+        cols[i * 4] = pc[0] * t; cols[i * 4 + 1] = pc[1] * t;
+        cols[i * 4 + 2] = pc[2] * t; cols[i * 4 + 3] = 1;
       });
       mesh.thinInstanceSetBuffer("matrix", mats, 16, true);
       mesh.thinInstanceSetBuffer("color", cols, 4, true);
@@ -417,8 +436,17 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
       ipc.toneMappingEnabled = true;
       ipc.toneMappingType = 1; /* ACES */
       ipc.exposure = 1.12;
-      var cam = new ArcRotateCamera("c3cam", -2.42, 1.04, 1550,
-        new Vector3(58 * TILE, 0, 44 * TILE), scene);
+      /* Same start viewpoint as the 2D town (centerCam):
+         target tile (86,57), eye out over the bay to the
+         south-east (az 0.38), elevation 0.63. Stage 1 had
+         the camera on the opposite side looking at another
+         district, so the coast and townscape read reversed
+         against 2D (Shoma 2026-12-17 09:22). Babylon alpha
+         1.19 puts the eye SE of the target (+x east, +z
+         south); beta = PI/2 - 0.63. */
+      var cam = new ArcRotateCamera("c3cam", 1.19, Math.PI / 2 - 0.63, 1750,
+        new Vector3(86 * TILE, 0, 57 * TILE), scene);
+      cam.fov = 0.68; /* same as the 2D painter camera */
       cam.lowerRadiusLimit = 220;
       cam.upperRadiusLimit = 7200;
       cam.lowerBetaLimit = 0.12;
@@ -454,7 +482,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
     var night = clamp(env.night == null ? 1 - day : env.night, 0, 1);
     var twi = clamp(env.twilight || 0, 0, 1);
     var sky = mixc([0.035, 0.06, 0.11], [0.62, 0.72, 0.80], day);
-    sky = mixc(sky, [0.85, 0.55, 0.36], twi * 0.55);
+    sky = mixc(sky, [0.85, 0.55, 0.36], twi * 0.68);
     S.scene.clearColor = new Color4(sky[0], sky[1], sky[2], 1);
     S.scene.fogColor = new Color3(sky[0], sky[1], sky[2]);
     S.scene.fogDensity = 0.00013 + (env.fog || 0) * 0.0006 + night * 0.00005;
@@ -467,7 +495,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
     } else {
       var warm = twi;
       S.sun.diffuse = new Color3(1, lerp(0.96, 0.62, warm), lerp(0.90, 0.42, warm));
-      S.sun.intensity = 2.5 * clamp(day + twi * 0.5, 0, 1) * (1 - (env.cloud || 0) * 0.55);
+      S.sun.intensity = 2.5 * clamp(day + twi * 0.5, 0, 1) * (1 - (env.cloud || 0) * 0.68);
     }
     var len = Math.hypot(sx, sy, sz) || 1;
     S.sun.position.set(target.x + sx / len * 4200, sy / len * 4200, target.z + sz / len * 4200);
@@ -491,7 +519,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
     });
     if (S.sea) {
       var t = performance.now() / 1000;
-      S.sea.position.y = 0.35 + Math.sin(t * 0.55) * 0.22;
+      S.sea.position.y = 0.35 + Math.sin(t * 0.68) * 0.22;
     }
   }
 

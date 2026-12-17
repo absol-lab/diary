@@ -600,7 +600,7 @@ function city3dEnsureScript(){
  if(window.DampCity3D||city3dLoading)return;
  city3dLoading=true;
  var sc=document.createElement("script");
- sc.src="city3d.js?v=742";
+ sc.src="city3d.js?v=744";
  sc.onload=function(){city3dLoading=false;};
  sc.onerror=function(){city3dLoading=false;city3dOn=false;
   try{localStorage.setItem("hvDampcity3DV742","0");}catch(e){}
@@ -637,6 +637,10 @@ function city3dFrame(dt){
  city3dLastFrameT=_now;
  city3dEnsureScript();
  if(!window.DampCity3D)return false;
+ /* build/loading jank must not trip the freeze watchdog:
+    grace runs from when the 3D town first becomes ready */
+ if(!(DampCity3D._state&&DampCity3D._state().ready))
+  city3dGraceUntil=performance.now()+6000;
  /* the world truth keeps moving under the static 3D town */
  try{updateKaiju(dt);updateCars(dt);updateTrain(dt);
   updateShips(dt);updatePeds(dt,canvas.clientWidth,canvas.clientHeight);
