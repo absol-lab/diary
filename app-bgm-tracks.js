@@ -115,4 +115,9 @@ window.DAMPLOW_BGM_TRACKS = [
     license: "none (not stated)",
     file: "damplow-bgm-ai-no-hana-saku-toki-instrumental.json",
     cacheKey: "damplow.bgmB64.ai-no-hana-saku-toki-instrumental" },
+  { id: "betcover-yurei-instrumental", title: "幽霊", sub: "Instrumental",
+    author: "betcover!!", source: "vocal separation",
+    license: "none (not stated)",
+    file: "damplow-bgm-betcover-yurei-instrumental.json",
+    cacheKey: "damplow.bgmB64.betcover-yurei-instrumental" },
 ];
