@@ -26450,7 +26450,13 @@ canvas.addEventListener("wheel",function(e){
  cam.oy=cy-(cy-cam.oy)*nz/cam.zoom;
  cam.zoom=nz;
 },{passive:false});
-window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_streetCam:streetCam,_gesture:function(){return {mode:gesture.mode,pointers:Object.keys(pointers).length,lamps:(drawCityEnv._lamps||[]).length,glOn:gl3.on,houses:!!gl3.houses};},
+window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_streetCam:streetCam,
+ /* v7.230 (Shoma 2026-12-18 05:30): dragons live at world
+    coordinates, so the overlay needs the city's own
+    projection (pan / zoom / rotation / street depth),
+    not screen pixels. */
+ _dragonSky:function(){return {proj:proj,zoom:cam.zoom,
+  street:!!streetMode,interior:!!interior,viewMode:viewMode};},_gesture:function(){return {mode:gesture.mode,pointers:Object.keys(pointers).length,lamps:(drawCityEnv._lamps||[]).length,glOn:gl3.on,houses:!!gl3.houses};},
  _focus:function(){return {mode:camFocusMode,auto:camFocusAuto,centred:camFocusCentred,focusDone:!!gz.focusDone,eventDur:gzEventFocus.dur,eventT:gzEventFocus.t,eventX:gzEventFocus.x,eventY:gzEventFocus.y,omenLong:GZ_OMEN_LONG,omenFinalAt:GZ_OMEN_FINAL_AT};},_heli:gzHeli,_gl3:gl3,_emergency:gzEmergencyBroadcast,_eew:gzEarthquakeWarning,_tsunami:gzTsunamiWarning,_gzFire:gzFire,_train:trainCars,_trainReset:trainReset,ships:function(){return ships;},spawnShips:function(){for(var i=0;i<4;i++)shipSpawn(true);},crashHeli:function(kind){gzHeliDamage(999,kind||"test",kind==="explode");},
  _cars:cars,_peds:peds,_trainCars:trainCars,_scorch:gzScorch,_rubble:gzRubble,
  summonGodzilla:function(){summonKaiju("godzilla");},
