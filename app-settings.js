@@ -138,6 +138,16 @@ function bgmStop(zoneName){
    grouped by artist, with a search box (title / artist). The
    search re-renders only the list wrap so focus is kept. */
 let bgmSearchQuery='';
+/* v7.139 (Shoma 2026-12-17 21:02): artist names only;
+   pressing the blue bar pops that artist's songs out. */
+let bgmExpandedArtists={};
+function bgmArtistToggle(el){
+  const a=decodeURIComponent(el.getAttribute('data-bgm-artist'));
+  if(bgmExpandedArtists[a]) delete bgmExpandedArtists[a];
+  else bgmExpandedArtists[a]=true;
+  const w=document.getElementById('bgmListWrap');
+  if(w) w.innerHTML=bgmListHTML();
+}
 function bgmSearchInput(el){
   bgmSearchQuery=el.value.trim().toLowerCase();
   const w=document.getElementById('bgmListWrap');
@@ -156,7 +166,10 @@ function bgmListHTML(){
   let h='<div class="setlabel" style="margin-top:14px">Damphouse以外</div>';
   if(!groups.length) h+='<div class="note">見つからなかった。</div>';
   groups.forEach(a=>{
-    h+='<div style="margin:10px 0 4px;padding:3px 8px;font-size:13px;font-weight:bold;color:#fff;background:linear-gradient(90deg,#000080,#1084d0)">'+esc(a)+'</div>';
+    const artistOpen=!!(bgmSearchQuery || bgmExpandedArtists[a]);
+    const hasCurrent=byAuthor[a].some(t=>t.id===curId);
+    h+='<button type="button" data-bgm-artist="'+encodeURIComponent(a)+'" aria-expanded="'+(artistOpen?'true':'false')+'" onclick="bgmArtistToggle(this)" style="display:flex;align-items:center;gap:6px;width:100%;text-align:left;margin:10px 0 4px;padding:7px 8px;font-family:inherit;font-size:14px;font-weight:bold;color:#fff;background:linear-gradient(90deg,#000080,#1084d0);cursor:pointer;border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;-webkit-touch-callout:none;user-select:none;touch-action:manipulation"><span style="flex:1;min-width:0">'+esc(a)+(hasCurrent&&!isStopped&&!artistOpen?' ▶':'')+'</span><span aria-hidden="true">'+(artistOpen?'▾':'▸')+'</span></button>';
+    if(!artistOpen) return;
     h+=byAuthor[a].map(t=>{
       const cur=t.id===curId;
       return '<button class="srow" onclick="bgmPick(\''+zoneName+'\',\''+t.id+'\')"'+
@@ -353,6 +366,7 @@ function openSettingsPanel(name){
     if(!damplowPersonalVisible()) return;
     if(!actressUnlocked){ damplowLockGate('__settings-data'); return; }
   }
+  if(name==='bgm') bgmExpandedArtists={};
   settingsPanel=name; renderSettingsPanel(); window.scrollTo(0,0);
 }
 function closeSettingsPanel(){ settingsPanel=null; renderSettings(); window.scrollTo(0,0); }
