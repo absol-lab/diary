@@ -284,6 +284,12 @@
     "betcover-kaiten-tenshi-instrumental": "https://lh3.googleusercontent.com/d/1iA0Y0AyCVNmaUUYhBLMQDIYlE1lsLJ4C=w72",
     "betcover-aidoru-instrumental": "https://lh3.googleusercontent.com/d/1iA0Y0AyCVNmaUUYhBLMQDIYlE1lsLJ4C=w72",
     "betcover-shima-instrumental": "https://lh3.googleusercontent.com/d/1iA0Y0AyCVNmaUUYhBLMQDIYlE1lsLJ4C=w72",
+    "betcover-heiwa-no-taishi-instrumental": "https://lh3.googleusercontent.com/d/1ztuwukdESz7JEJLlWuT732GtIxNfjWAP=w72",
+    "betcover-kumo-no-ue-instrumental": "https://lh3.googleusercontent.com/d/1NaOLTglPWhZgQYfVg1zkMc2rp2tJ9EK2=w72",
+    "betcover-nigen-no-mado-instrumental": "https://lh3.googleusercontent.com/d/1iA0Y0AyCVNmaUUYhBLMQDIYlE1lsLJ4C=w72",
+    "betcover-h-instrumental": "https://lh3.googleusercontent.com/d/1ni9y6Q7wAC_aiZVt0jqvdf4AjOfkFu0X=w72",
+    "betcover-iseijin-instrumental": "https://lh3.googleusercontent.com/d/1NaOLTglPWhZgQYfVg1zkMc2rp2tJ9EK2=w72",
+    "betcover-summerland-instrumental": "https://lh3.googleusercontent.com/d/1v89S3XN9QJGa35woKh9G730ya6uHI7uE=w72",
   };
   function jacketOf(t) { return JACKETS[t.id] || ""; }
   function trackOf(id) {
