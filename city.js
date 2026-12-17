@@ -6636,7 +6636,7 @@ function gzFootPlant(){
     splash column with step/crash sounds and shake.
     Before landfall a footfall in the water is only
     a ripple -- no splash, no sound, no crush. */
- /* v7.80 (Shoma 2026-12-17 15:42: still no footsteps):
+ /* v7.82 (Shoma 2026-12-17 15:42: still no footsteps):
     the old swimAmt>0.15 gate stayed on long after the
     gait itself had started. Footplants only fire once
     gait amount passes 0.85 (sink about 0.8, upright and
