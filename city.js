@@ -1623,6 +1623,49 @@ timeModeBtn.addEventListener("click",function(){
  msg=next==="morning"?"朝の時間帯":next==="night"?"夜の時間帯"
   :"実際の時刻";updateStatus();});
 toolsEl.appendChild(timeModeBtn);
+/* v7.212 (Shoma 2026-12-18 04:54): weather simulation button.
+   One shared state with Damphouse (damplow.weatherMode.v1 via
+   window.damplowWeatherSim in app-home.js): changing it here
+   changes the house too, and vice versa. */
+var weatherModeBtn=document.createElement("button");
+weatherModeBtn.type="button";weatherModeBtn.className="sc-tool";
+weatherModeBtn.id="scWeatherBtn";
+function damplowWeatherMode(){
+ if(window.damplowWeatherSim&&damplowWeatherSim.get)
+  return damplowWeatherSim.get();
+ var id="real";
+ try{id=localStorage.getItem("damplow.weatherMode.v1")||"real";}catch(e){}
+ var map={real:{id:"real",label:"実天候",short:"実",code:null,cover:null,color:"#9db8c8"},
+  clear:{id:"clear",label:"晴れ",short:"晴れ",code:0,cover:5,color:"#f2c14e"},
+  cloudy:{id:"cloudy",label:"曇り",short:"曇り",code:3,cover:90,color:"#9aa3ab"},
+  rain:{id:"rain",label:"雨",short:"雨",code:63,cover:100,color:"#4a6b8a"},
+  thunder:{id:"thunder",label:"雷雨",short:"雷雨",code:95,cover:100,color:"#5a4a7a"},
+  snow:{id:"snow",label:"雪",short:"雪",code:73,cover:95,color:"#eef2f5"},
+  fog:{id:"fog",label:"霧",short:"霧",code:45,cover:100,color:"#c8ccd0"}};
+ return map[id]||map.real;
+}
+weatherModeBtn.addEventListener("click",function(){
+ var m=null;
+ if(window.damplowWeatherSim&&damplowWeatherSim.cycle)
+  m=damplowWeatherSim.cycle();
+ else{
+  var order=["real","clear","cloudy","rain","thunder","snow","fog"];
+  var cur=damplowWeatherMode().id;
+  var next=order[(order.indexOf(cur)+1)%order.length];
+  try{localStorage.setItem("damplow.weatherMode.v1",next);}catch(e){}
+  m=damplowWeatherMode();
+  try{window.dispatchEvent(new CustomEvent("damplow-weather-mode",
+   {detail:{id:m.id,label:m.label}}));}catch(e){}
+ }
+ cityEnvCur=null;cityEnvAt=0;
+ syncTools();
+ msg="天候："+m.label+"（houseとcity共通）";updateStatus();});
+toolsEl.appendChild(weatherModeBtn);
+window.addEventListener("damplow-weather-mode",function(){
+ cityEnvCur=null;cityEnvAt=0;syncTools();});
+window.addEventListener("storage",function(e){
+ if(e&&e.key==="damplow.weatherMode.v1"){
+  cityEnvCur=null;cityEnvAt=0;syncTools();}});
 function syncTools(){
  Array.prototype.forEach.call(toolsEl.querySelectorAll(".sc-tool"),function(b){
   if(b.dataset.tool)b.classList.toggle("on",b.dataset.tool===tool);});
@@ -1640,6 +1683,15 @@ function syncTools(){
   '"></span>時間帯<br>'+
   (_tm2==="morning"?"朝":_tm2==="night"?"夜":"実時刻");
  timeModeBtn.classList.toggle("on",_tm2!=="real");
+ var _wx2=damplowWeatherMode();
+ weatherModeBtn.innerHTML='<span class="chip" style="background:'+
+  _wx2.color+'"></span>天候<br>'+_wx2.short;
+ weatherModeBtn.classList.toggle("on",_wx2.id!=="real");
+ weatherModeBtn.setAttribute("aria-pressed",
+  _wx2.id!=="real"?"true":"false");
+ weatherModeBtn.setAttribute("aria-label",
+  "天候変更：現在 "+_wx2.label+"（houseとcity共通）");
+ weatherModeBtn.title="天候変更：現在 "+_wx2.label+"（houseとcity共通）";
  camFocusBtn.setAttribute("aria-pressed",
   camFocusMode==="godzilla"?"true":"false");
  streetBtn.innerHTML='<span class="chip" '+
@@ -18876,7 +18928,7 @@ function drawSkyClouds(w,h,dt){
   var _env=cityEnv();
   ctx.globalAlpha=c.alpha*(1-c.tear*0.48)
    *(shadow?0.45*_env.daylight:0.30+0.70*_env.daylight)
-   *(skyWind.cover==null?1:0.55+skyWind.cover/100*0.70)
+   *((function(){var _wm=damplowWeatherMode();var _cv=_wm.id!=="real"?_wm.cover:skyWind.cover;return _cv==null?1:0.55+_cv/100*0.70;})())
    *cloudFade;
   ctx.drawImage(shadow?spr.shadow:spr.cloud,
    -cw/2,-ch/2,cw,ch);
@@ -18982,8 +19034,9 @@ function cityEnv(){
  var nowMs=Date.now();
  var _tmKey=null;
  try{_tmKey=localStorage.getItem("damplow.timeMode");}catch(e){}
+ var _wxKey=damplowWeatherMode().id;
  if(cityEnvCur&&nowMs-cityEnvAt<1000&&
-    cityEnvCur._tmKey===_tmKey&&
+    cityEnvCur._tmKey===_tmKey&&cityEnvCur._wxKey===_wxKey&&
     !window.__damplowCityEnvOverride)
   return flash>0?cityEnvFlash(cityEnvCur,flash):cityEnvCur;
  var n=torideNowParts();
@@ -19020,11 +19073,13 @@ function cityEnv(){
  var daylight=sstep(-8,6,elevDeg);
  var twilight=Math.max(0,Math.min(1,1-Math.abs(elevDeg+2)/7));
  var code=skyWind.code,cover=skyWind.cover;
+ var _wxSim=damplowWeatherMode();
+ if(_wxSim.id!=="real"){code=_wxSim.code;cover=_wxSim.cover;}
  try{
   var hw=JSON.parse(localStorage.getItem("hvWeather1")||"null");
   if(hw&&hw.weatherCode!=null){
    var hwAt=hw.fetchedAt?Date.parse(hw.fetchedAt):0;
-   if(code==null||hwAt>(skyWind.at||0)){
+   if(_wxSim.id==="real"&&(code==null||hwAt>(skyWind.at||0))){
     code=hw.weatherCode;
     if(hw.cloudCover!=null)cover=hw.cloudCover;
    }
@@ -19054,7 +19109,7 @@ function cityEnv(){
  var ov=window.__damplowCityEnvOverride;
  if(ov){for(var k in ov)env[k]=ov[k];
   if(ov.daylight!=null&&ov.night==null)env.night=1-ov.daylight;}
- env._tmKey=_tmKey;cityEnvCur=env;cityEnvAt=nowMs;
+ env._tmKey=_tmKey;env._wxKey=_wxKey;env.weatherMode=_wxKey;cityEnvCur=env;cityEnvAt=nowMs;
  return flash>0?cityEnvFlash(env,flash):env;
 }
 function cityGlow(x,y,rx,ry,stops){

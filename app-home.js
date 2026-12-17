@@ -147,6 +147,114 @@ function renderHome(){
   setInterval(()=>{ if(currentView==='home') hvTick(); }, 20000);
 })();
 
+/* ===== 天候シミュレーション (v7.212, 翔万 2026-12-18 04:54) =====
+   house と city の両方に天候変更ボタンを置き、どちらで変えても
+   もう一方も同じ天候になる。状態は localStorage
+   damplow.weatherMode.v1 の1か所だけに持ち、変更は
+   damplow-weather-mode イベントで両画面へ知らせる。
+   実天候に戻せば通常の取得値（Open-Meteo）に戻る。 */
+(function () {
+  if (window.damplowWeatherSim) return;
+  var KEY = 'damplow.weatherMode.v1';
+  var MODES = [
+    { id: 'real', label: '実天候', short: '実', code: null,
+      cover: null, humidity: null, temperature: null, color: '#9db8c8' },
+    { id: 'clear', label: '晴れ', short: '晴れ', code: 0,
+      cover: 5, humidity: 45, temperature: 18, color: '#f2c14e' },
+    { id: 'cloudy', label: '曇り', short: '曇り', code: 3,
+      cover: 90, humidity: 60, temperature: 14, color: '#9aa3ab' },
+    { id: 'rain', label: '雨', short: '雨', code: 63,
+      cover: 100, humidity: 90, temperature: 12, color: '#4a6b8a' },
+    { id: 'thunder', label: '雷雨', short: '雷雨', code: 95,
+      cover: 100, humidity: 95, temperature: 16, color: '#5a4a7a' },
+    { id: 'snow', label: '雪', short: '雪', code: 73,
+      cover: 95, humidity: 85, temperature: 1, color: '#eef2f5' },
+    { id: 'fog', label: '霧', short: '霧', code: 45,
+      cover: 100, humidity: 98, temperature: 10, color: '#c8ccd0' }
+  ];
+  function modeById(id) {
+    for (var i = 0; i < MODES.length; i++)
+      if (MODES[i].id === id) return MODES[i];
+    return MODES[0];
+  }
+  function getMode() {
+    try { return modeById(localStorage.getItem(KEY) || 'real'); }
+    catch (e) { return MODES[0]; }
+  }
+  var appliedWorld = null, appliedId = null;
+  function applyHouse() {
+    var m = getMode();
+    var world = window.HVWorld;
+    if (!world || !world.setWeatherOverride) return false;
+    if (appliedWorld === world && appliedId === m.id) return true;
+    try {
+      world.setWeatherOverride(m.id === 'real' ? null : {
+        weatherCode: m.code, cloudCover: m.cover,
+        humidity: m.humidity, temperature: m.temperature });
+    } catch (e) { return false; }
+    appliedWorld = world; appliedId = m.id;
+    return true;
+  }
+  function syncButton() {
+    var b = document.getElementById('damplowWeatherBtn');
+    if (!b) return;
+    var m = getMode();
+    b.innerHTML = '天候<br><b>' + m.short + '</b>';
+    var label = '天候変更：現在 ' + m.label + '（houseとcity共通）';
+    b.setAttribute('aria-label', label);
+    b.title = label;
+    b.setAttribute('aria-pressed', m.id !== 'real' ? 'true' : 'false');
+    b.classList.toggle('on', m.id !== 'real');
+  }
+  function setMode(id) {
+    var m = modeById(id);
+    try { localStorage.setItem(KEY, m.id); } catch (e) {}
+    applyHouse(); syncButton();
+    try {
+      window.dispatchEvent(new CustomEvent('damplow-weather-mode',
+        { detail: { id: m.id, label: m.label } }));
+    } catch (e) {}
+    return m;
+  }
+  function cycleMode() {
+    var cur = getMode(), idx = 0;
+    for (var i = 0; i < MODES.length; i++)
+      if (MODES[i].id === cur.id) idx = i;
+    return setMode(MODES[(idx + 1) % MODES.length].id);
+  }
+  function addButton() {
+    var bar = document.getElementById('hvCamBar');
+    if (!bar || document.getElementById('damplowWeatherBtn')) {
+      syncButton(); return;
+    }
+    var b = document.createElement('button');
+    b.type = 'button'; b.id = 'damplowWeatherBtn';
+    b.className = 'hv-kenney-btn win95-btn';
+    b.style.cssText = 'font-size:11px;line-height:1.15;min-height:36px;' +
+      'padding:2px;-webkit-touch-callout:none;user-select:none';
+    b.addEventListener('click', function () {
+      var m = cycleMode();
+      if (typeof hvToastMsg === 'function')
+        hvToastMsg('天候：' + m.label + '（houseとcity共通）');
+    });
+    bar.appendChild(b);
+    syncButton();
+  }
+  window.damplowWeatherSim = {
+    modes: MODES, get: getMode, set: setMode, cycle: cycleMode,
+    applyHouse: applyHouse, syncButton: syncButton, key: KEY
+  };
+  addButton(); applyHouse();
+  /* world bundle may load after this file / toolbar may rebuild */
+  setInterval(function () { addButton(); applyHouse(); }, 1500);
+  window.addEventListener('damplow-weather-mode', function () {
+    applyHouse(); syncButton();
+  });
+  window.addEventListener('storage', function (e) {
+    if (e && e.key === KEY) { applyHouse(); syncButton(); }
+  });
+})();
+
 /* ===== フォトモード＋心の声 (v7.207, とびたさんのフィードバック
    2026-12-18 02:50 / 03:00、翔万「フィードバック全部採用」) =====
    フォトモード: その瞬間の Damphouse を静止画で止め、その写真
