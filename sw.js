@@ -1,4 +1,4 @@
-// Damplow service worker v7.125.
+// Damplow service worker v7.126.
 // Root fix for slow boots: the old worker changed cache name
 // every release, precached ~15MB of payloads with cache:'reload'
 // on install, then deleted the previous cache -- so every
@@ -9,26 +9,32 @@
 // split-push-poisoned entry heals by the next open). HTML is
 // never cached, so updates are never masked.
 var CACHE = 'damplow-assets-v1';
+/* v7.126 refactor: one shell version value; the lists
+   below build exactly the same URLs in the same order as
+   the old hand-written arrays (app-charm.js exempt). A
+   missing comma in this hand-written list broke sw.js
+   once (v7.122); names-only rows cannot do that. */
+var SHELL_Q = '7126';
 var SHELL = [
-  'app.css?v=7125','ui.css?v=7125','charm.css?v=7125',
-  'app-core.js?v=7125','app-diary.js?v=7125','app-settings.js?v=7125',
-  'app-sync.js?v=7125','app-memo.js?v=7125','app-update.js?v=7125',
-  'app-todo.js?v=7125','app-home.js?v=7125','app-money.js?v=7125',
-  'app-init.js?v=7125','hv-world.js?v=7125','app-bgm.js?v=7125',
-  'app-sc2000.js?v=7125','app-assets.js?v=7125','app-bgm-tracks.js?v=7125',
-  'app-notifications.js?v=7125','city.js?v=7125','app-charm.js?v=5528'
-];
+  'app.css','ui.css','charm.css','app-core.js','app-diary.js',
+  'app-settings.js','app-sync.js','app-memo.js','app-update.js',
+  'app-todo.js','app-home.js','app-money.js','app-init.js',
+  'hv-world.js','app-bgm.js','app-sc2000.js','app-assets.js',
+  'app-bgm-tracks.js','app-notifications.js','city.js','app-charm.js'
+].map(function (n) {
+  return n + '?v=' + (n === 'app-charm.js' ? '5528' : SHELL_Q);
+});
 var PAYLOADS = [
-  'hv-props-b64.js?v=562','hv-props2-b64.js?v=589',
-  'hv-props3-b64.js?v=562','hv-props4-b64.js?v=588',
-  'hv-pendant-b64.js?v=511','hv-trees-b64.js?v=511',
-  'hv-constantine-b64.js?v=492','hv-constantine2-b64.js?v=492',
-  'hv-quaternius-b64.js?v=488','hv-human4-b64.js?v=493',
-  'hv-person5-b64.js?v=513','hv-cctv-b64.js?v=511',
-  'hv-door-b64.js?v=513','hv-easel-b64.js?v=513',
-  'hv-bgm-b64.js?v=494','hv-se-b64.js?v=523',
-  'hv-keanu-room-b64.js?v=661'
-];
+  ['hv-props-b64.js','562'],['hv-props2-b64.js','589'],
+  ['hv-props3-b64.js','562'],['hv-props4-b64.js','588'],
+  ['hv-pendant-b64.js','511'],['hv-trees-b64.js','511'],
+  ['hv-constantine-b64.js','492'],['hv-constantine2-b64.js','492'],
+  ['hv-quaternius-b64.js','488'],['hv-human4-b64.js','493'],
+  ['hv-person5-b64.js','513'],['hv-cctv-b64.js','511'],
+  ['hv-door-b64.js','513'],['hv-easel-b64.js','513'],
+  ['hv-bgm-b64.js','494'],['hv-se-b64.js','523'],
+  ['hv-keanu-room-b64.js','661']
+].map(function (p) { return p[0] + '?v=' + p[1]; });
 self.addEventListener('install', function (e) {
   e.waitUntil(self.skipWaiting());
 });

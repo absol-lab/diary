@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.125">
+<meta name="app-version" content="7.126">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -480,7 +480,7 @@ try{
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=7125"></script>
+  <script src="app-bgm-tracks.js?v=7126"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -634,16 +634,24 @@ try{
         if(bootClip) bootClipLoad(bootClip).catch(function(){});
       },2000); /* v7.05: music 2s after entry, not 10s of silence */
     }
+    /* v7.126 refactor: the shell version query lives in ONE
+       place (SHELL_Q). It used to be copy-pasted onto every
+       boot stage, the service-worker list and the lazy
+       loader, and the lazy copies went stale (799 / 7108
+       while the app was 7.125). Order, weights and kinds
+       below are unchanged; only the URL spelling is built. */
+    var SHELL_Q='7126';
     var STAGES=[
-      {css:'app.css?v=7125',w:195},{css:'ui.css?v=7125',w:192},
-      {js:'app-core.js?v=7125',w:33},{js:'app-diary.js?v=7125',w:51},
-      {js:'app-settings.js?v=7125',w:72},{js:'app-sync.js?v=7125',w:17},
-      {js:'app-memo.js?v=7125',w:37},{js:'app-update.js?v=7125',w:4},
-      {js:'app-todo.js?v=7125',w:99},{js:'app-home.js?v=7125',w:8},
-      {js:'app-money.js?v=7125',w:19},{js:'app-init.js?v=7125',w:2},
-      {js:'app-bgm.js?v=7125',w:57},
-      {js:'app-sc2000.js?v=7125',w:30}
-    ];
+      ['app.css',195,'css'],['ui.css',192,'css'],
+      ['app-core.js',33,'js'],['app-diary.js',51,'js'],
+      ['app-settings.js',72,'js'],['app-sync.js',17,'js'],
+      ['app-memo.js',37,'js'],['app-update.js',4,'js'],
+      ['app-todo.js',99,'js'],['app-home.js',8,'js'],
+      ['app-money.js',19,'js'],['app-init.js',2,'js'],
+      ['app-bgm.js',57,'js'],['app-sc2000.js',30,'js']
+    ].map(function(s){
+      var o={w:s[1]}; o[s[2]]=s[0]+'?v='+SHELL_Q; return o;
+    });
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     /* v7.01 (Shoma 2026-12-16 11:02: settings from the
        start screen took too long to appear). Root cause:
@@ -1216,7 +1224,7 @@ try{
            serve the broken cached bundle first on every
            device. Releases that do not touch the bundle
            keep the previous URL and its cache. */
-        sc.src='hv-world.js?v=7125'+(retry?('&r='+retry+'_'+Date.now()):'');
+        sc.src='hv-world.js?v='+SHELL_Q+(retry?('&r='+retry+'_'+Date.now()):'');
         sc.async=true;
         sc.onload=function(){
           if(window.HVWorld) done(null);

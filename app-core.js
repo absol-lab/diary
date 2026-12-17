@@ -409,6 +409,18 @@ let flashEntryId=null, flashMemoId=null;
    after START. showView lives here (moved out of app-assets.js)
    so navigation works before those modules arrive. */
 const __damplowLazyState={};
+/* v7.126 refactor: lazy shell URLs are built from the
+   app-version meta at call time, so they can never go
+   stale the way the old literals did (app-assets/charm.css
+   at old queries while the app was v7.125 -- the
+   INC-001 gate caught it). app-charm.js alone stays on
+   its exempt query, matching the diagnostic collector. */
+function __damplowShellUrl(file){
+  if(file==='app-charm.js') return file+'?v=5528';
+  const m=document.querySelector('meta[name="app-version"]');
+  return file+'?v='+(m?m.content.replace('.',''):'7126');
+}
+window.__damplowShellUrl=__damplowShellUrl;
 function __damplowLoadScript(src){
   return new Promise((resolve,reject)=>{
     const s=document.createElement('script');
@@ -429,10 +441,10 @@ function __damplowLoadCss(href){
 function __damplowLazy(name){
   if(__damplowLazyState[name]) return __damplowLazyState[name];
   let p;
-  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=799');
-  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=7108').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
-  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=799'),__damplowLoadScript('app-charm.js?v=5528')]);
-  else if(name==='city') p=__damplowLoadScript('city.js?v=7108').then(()=>{
+  if(name==='assets') p=__damplowLoadScript(__damplowShellUrl('app-assets.js'));
+  else if(name==='notifications') p=__damplowLoadScript(__damplowShellUrl('app-notifications.js')).then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
+  else if(name==='charm') p=Promise.all([__damplowLoadCss(__damplowShellUrl('charm.css')),__damplowLoadScript(__damplowShellUrl('app-charm.js'))]);
+  else if(name==='city') p=__damplowLoadScript(__damplowShellUrl('city.js')).then(()=>{
     if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
       window.__damplowCityRealOpen=HVSimCity.open;
     const real=window.__damplowCityRealOpen;
