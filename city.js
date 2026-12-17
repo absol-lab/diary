@@ -1741,7 +1741,7 @@ function gzIgnite(x,y,strength,delay){
  if(Object.keys(gzFires).length>90)return;
  gzFires[key]={x:x,y:y,t:-(delay||0),
   max:26+rnd()*38,strength:strength||1,
-  seed:rnd()*100,spread:3+rnd()*6};
+  seed:rnd()*100,spread:2+rnd()*3.5};
 }
 function gzIncident(x,y,kind){
  if(gzIncidents.length>26)return;
@@ -2251,6 +2251,58 @@ function gzSocietyUpdate(dt){
   }
  }
 }
+/* v7.161 (Shoma 2026-12-17 22:53): fires spread
+   (延焼). The old spread picked ONE cardinal neighbour
+   every 3.5-8.5s and only ignited it when that exact
+   tile held a building, so a road or empty lot stopped
+   the fire and most fires died where they started.
+   Now each spread tick tries the buildings and trees
+   around the fire -- diagonals and the far side of a
+   road included -- with the odds falling off with
+   distance, rising downwind and with the fire's
+   strength, and collapsing in heavy rain. At most one
+   new ignition per tick per fire, so the town catches
+   block by block instead of all at once; each new fire
+   then spreads on its own clock. */
+function gzFireSpread(f,env){
+ if(!f||f.t<1.5||f.strength<0.25)return 0;
+ var rain=env&&env.rain?env.rain:0;
+ var rainF=1-rain*0.75;
+ var strF=Math.min(1.15,0.55+f.strength*0.45);
+ var wx=(typeof skyWind!=="undefined"&&skyWind)?skyWind.vx||0:0;
+ var wy=(typeof skyWind!=="undefined"&&skyWind)?skyWind.vy||0:0;
+ var wMag=Math.hypot(wx,wy);
+ var cand=[];
+ for(var dy=-2;dy<=2;dy++)for(var dx=-2;dx<=2;dx++){
+  if(!dx&&!dy)continue;
+  var d=Math.hypot(dx,dy);
+  if(d>2.24)continue;
+  var nx=f.x+dx,ny=f.y+dy;
+  if(gzFires[nx+","+ny])continue;
+  var a=tile(nx,ny);
+  if(!a)continue;
+  var fuel=a.b?1:(a.t==="park"?0.55:0);
+  if(!fuel)continue;
+  var base=d<=1?0.72:(d<=1.5?0.48:0.30);
+  var windF=1;
+  if(wMag>0.01){
+   var dot=(dx*wx+dy*wy)/(d*wMag);
+   windF=1+dot*Math.min(0.45,wMag*1.8);
+  }
+  cand.push({x:nx,y:ny,key:rnd(),
+   p:base*fuel*strF*rainF*windF});
+ }
+ cand.sort(function(a,b){return a.key-b.key;});
+ for(var i=0;i<cand.length;i++){
+  if(rnd()<cand[i].p){
+   gzIgnite(cand[i].x,cand[i].y,0.9);
+   if(typeof gzScorchAdd==="function")
+    gzScorchAdd(cand[i].x+0.5,cand[i].y+0.5,0.35,0.55,false);
+   return 1;
+  }
+ }
+ return 0;
+}
 function gzDisasterUpdate(dt){
  /* v7.12: the top-right TV goes all emergency news
     from the moment he appears (approach) until he
@@ -2279,16 +2331,20 @@ function gzDisasterUpdate(dt){
   if(f.t<0)return;
   f.strength-=dt*(env.rain>0.4?0.055:0.020);
   if(f.t>2&&rnd()<dt*0.020)gzCylinderBlast(f.x,f.y);
-  /* fire spreads to neighbouring buildings */
+  /* fire spreads to neighbouring buildings and
+     trees, across roads too (gzFireSpread, v7.161);
+     a road next to the fire can still burst a main
+     or leak gas */
   f.spread-=dt;
   if(f.spread<=0){
-   f.spread=3.5+rnd()*5;
-   var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
-   var dd=dirs[Math.floor(rnd()*4)];
-   var nx=f.x+dd[0],ny=f.y+dd[1],na=tile(nx,ny);
-   if(na&&na.b&&rnd()<0.62)gzIgnite(nx,ny,0.9);
-   else if(na&&na.t==="road"&&rnd()<0.25)
-    gzIncident(nx,ny,rnd()<0.6?"water":"gas");
+   f.spread=2.6+rnd()*3;
+   if(!gzFireSpread(f,env)){
+    var dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+    var dd=dirs[Math.floor(rnd()*4)];
+    var nx=f.x+dd[0],ny=f.y+dd[1],na=tile(nx,ny);
+    if(na&&na.t==="road"&&rnd()<0.25)
+     gzIncident(nx,ny,rnd()<0.6?"water":"gas");
+   }
   }
   if(f.t>f.max||f.strength<=0.05)delete gzFires[key];
  });
