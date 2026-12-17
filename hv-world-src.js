@@ -7626,7 +7626,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var c2Walk = null, c2Fight = {}, c2IdleClip = null; // v4.92 transplanted clips
   function person3PlanToWorld() {
     person3Root.position.set(OX - person3.x,
-      (person3._rootY || 0) + (person3._groundY || 0), person3.z - OZ);
+      (person3._rootY || 0) + (person3._groundY || 0) +
+      (person3._dragY || 0), person3.z - OZ);
     person3Root.rotation.y = Math.atan2(-Math.cos(person3.dir), Math.sin(person3.dir));
   }
   function loadConstantine2() {
@@ -7784,7 +7785,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var hReady = false, hError = null;
   function person4PlanToWorld() {
     person4Root.position.set(OX - person4.x,
-      (person4._rootY || 0) + (person4._groundY || 0), person4.z - OZ);
+      (person4._rootY || 0) + (person4._groundY || 0) +
+      (person4._dragY || 0), person4.z - OZ);
     person4Root.rotation.y = Math.atan2(-Math.cos(person4.dir), Math.sin(person4.dir));
   }
   function loadHuman4() {
@@ -7944,7 +7946,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var p5Clips = {}; var P5_WALK_NATURAL = 0.85; // m/s, measured from clip foot travel
   function person5PlanToWorld() {
     person5Root.position.set(OX - person5.x,
-      (person5._rootY || 0) + (person5._groundY || 0), person5.z - OZ);
+      (person5._rootY || 0) + (person5._groundY || 0) +
+      (person5._dragY || 0), person5.z - OZ);
     person5Root.rotation.y = Math.atan2(-Math.cos(person5.dir), Math.sin(person5.dir));
   }
   // Held book (v5.00, rebuilt v5.05). Shoma's video showed the
@@ -8150,7 +8153,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var drop = clone.clips.DropKick;
       clone.dropUntil = 0;
       var walking = clone.mode === "walk" || clone.mode === "turn";
-      if (!walking && now >= clone._until) {
+      var heldClone = clone.mode === "drag" ||
+        clone.mode === "perch";
+      if (heldClone) {
+        clone.speedGoal = 0;
+        clone._rotY = Math.atan2(-Math.cos(clone.dir),
+          Math.sin(clone.dir));
+        clone._rotTarget = clone._rotY;
+        clone._baseRotY = clone._rotY;
+      }
+      if (!walking && !heldClone && now >= clone._until) {
         if (Math.random() < 0.55) { // purposeful trips, longer rests
           setPath(clone, pickDest(clone));
           walking = true;
@@ -8220,7 +8232,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             }
           }
         }
-      } else if (!walking) {
+      } else if (!walking && !heldClone) {
         clone.speedGoal = 0;
         clone.dir = Math.atan2(Math.cos(clone._rotY),
           -Math.sin(clone._rotY));
@@ -8275,7 +8287,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         Math.min(1, dt * 6);
       if (clone.root) {
         clone.root.position.set(OX - clone.x,
-          clone._groundY || 0, clone.z - OZ);
+          (clone._groundY || 0) + (clone._dragY || 0), clone.z - OZ);
         clone.root.rotation.x = 0;
         if (walking) {
           clone._rotY = Math.atan2(-Math.cos(clone.dir),
@@ -9415,7 +9427,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     person7Root.position.set(OX - person7.x,
       (person7._rootY || 0) + (person7._groundY || 0) +
       (person7._floatY || 0) +
-      (person7._air ? person7._air.y : 0), person7.z - OZ);
+      (person7._air ? person7._air.y : 0) +
+      (person7._dragY || 0), person7.z - OZ);
     person7Root.rotation.y =
       Math.atan2(-Math.cos(person7.dir), Math.sin(person7.dir));
     if (ppNode) ppNode.rotation.x = person7._pitch || 0;
@@ -9612,7 +9625,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function person8PlanToWorld() {
     person8Root.position.set(OX - person8.x,
       (person8._rootY || 0) + (person8._groundY || 0) +
-      (person8._air ? person8._air.y : 0), person8.z - OZ);
+      (person8._air ? person8._air.y : 0) +
+      (person8._dragY || 0), person8.z - OZ);
     person8Root.rotation.y =
       Math.atan2(-Math.cos(person8.dir), Math.sin(person8.dir));
     if (daNode) daNode.rotation.x = person8._pitch || 0;
@@ -9725,6 +9739,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var settled = f.p._act && f.p._act.phase !== "go" &&
         (f.p._act.kind === "sleep" || f.p._act.kind === "toilet");
       return f.p !== self && f.ready() && f.p.mode !== "fight" &&
+        f.p.mode !== "drag" && f.p.mode !== "perch" &&
         !settled && !(f.p._down > 0) && !f.p._air;
     });
     if (!pool.length) return null;
@@ -9754,6 +9769,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var preySettled = t.p._act && t.p._act.phase !== "go" &&
       (t.p._act.kind === "sleep" || t.p._act.kind === "toilet");
     if (now > p._hunt.until || !t.ready() || t.p.mode === "fight" ||
+        t.p.mode === "drag" || t.p.mode === "perch" ||
+        p.mode === "drag" || p.mode === "perch" ||
         preySettled || p.mode === "fight") {
       p._hunt = null;
       return false;
@@ -9985,6 +10002,465 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       },
       trip: function (goal) { startTrip8(goal); } }
   ];
+
+  /* Person drag & drop (Shoma 2026-12-16 21:42, height/free
+     22:02-22:03): press a person in the 3D world and drag --
+     he is lifted and his whole 3D position follows the finger
+     on a camera-parallel plane through the grab point. The
+     fingertip ends up at his head and he hangs from it
+     (Shoma 2026-12-16 23:08: 「ドラッグしてる指先に人の頭が
+     来るくらい」): the grab offset decays over ~0.7s after
+     the grab lands, so he slides up under the finger instead
+     of teleporting there, then dangles with a slight lag/sway.
+     Dragging up carries him into the sky, sideways moves his
+     ground position, down lowers him; height is NOT fixed.
+     Holding the finger at a screen edge keeps pushing the
+     virtual finger onward, so range is not limited to the
+     current view. Carry ignores walls/roofs (free movement);
+     the only limits are the world edge (NAV, no ground/AI
+     beyond it) and a 16m height cap (so he cannot be lost
+     above the camera). On release he falls with gravity from
+     wherever he is and lands on what is below: ground, a
+     roof, or furniture top (perch mode, standing there until
+     grabbed again or he hops down after ~75s). A ground
+     landing inside a wall/person is nudged only the minimum
+     needed to not be buried. While a drag
+     is active every pointer event is swallowed in the capture
+     phase before the camera handler, so one-finger rotate and
+     pinch never fight the drag, and no touch state is left
+     behind on drop/cancel/hide. AI is parked in mode "drag"
+     (updatePerson* only walk/turn/idle, movePerson only walks),
+     then handed back as idle so normal behaviour resumes. */
+  var dragState = null; // {p, id, plane, offX, offZ, grabY, baseLift, lift, dropping, fallVy, landLift, tx, tz, vx, vz, cx, cy, edgeX, edgeY}
+  var perchList = []; // [{p, until}] standing on roof/furniture
+  var DRAG_MAX_LIFT = 16, DRAG_MIN_LIFT = 0.12;
+  function dragRootOf(p) {
+    for (var i = 0; i < FIGHTERS.length; i++)
+      if (FIGHTERS[i].p === p) return FIGHTERS[i].root;
+    return p.root || null; // house clones carry their root
+  }
+  function dragReady(p) {
+    for (var i = 0; i < FIGHTERS.length; i++)
+      if (FIGHTERS[i].p === p) return FIGHTERS[i].ready();
+    return !!p.ready; // house clone
+  }
+  function dragProject(x, y, z) {
+    var rect = canvas.getBoundingClientRect();
+    var rw = engine.getRenderWidth(), rh = engine.getRenderHeight();
+    var v = Vector3.Project(new Vector3(OX - x, y, z - OZ),
+      Matrix.Identity(), scene.getTransformMatrix(),
+      camera.viewport.toGlobal(rw, rh));
+    if (!(v.z > 0 && v.z < 1)) return null;
+    return { x: rect.left + v.x / rw * rect.width,
+             y: rect.top + v.y / rh * rect.height, depth: v.z };
+  }
+  function dragPick(e) {
+    var best = null;
+    allWalkers().forEach(function (p) {
+      var root = dragRootOf(p);
+      if (!root || !root.isEnabled() || !dragReady(p)) return;
+      if (p.mode === "drag") return;
+      var gy = (p._groundY || 0) + (p._dragY || 0) +
+        (p._floatY || 0) + (p._rootY || 0);
+      var feet = dragProject(p.x, gy, p.z);
+      var head = dragProject(p.x, gy + 1.85, p.z);
+      if (!feet || !head) return;
+      var vx = head.x - feet.x, vy = head.y - feet.y;
+      var len2 = vx * vx + vy * vy || 1;
+      var t = Math.max(0, Math.min(1,
+        ((e.clientX - feet.x) * vx + (e.clientY - feet.y) * vy) / len2));
+      var d = Math.hypot(e.clientX - (feet.x + vx * t),
+                         e.clientY - (feet.y + vy * t));
+      // finger-sized target, generous for a real thumb on a
+      // small on-screen person (v7.30's 36px was too strict
+      // at normal camera distance -- Shoma could not grab)
+      var thresh = Math.max(52, Math.sqrt(len2) * 0.42);
+      if (d > thresh) return;
+      var score = d - (1 - feet.depth) * 6; // nearer wins ties
+      if (!best || score < best.score) best = { p: p, score: score };
+    });
+    return best ? best.p : null;
+  }
+  function dragPlanePoint(cx, cy, plane) {
+    var rect = canvas.getBoundingClientRect();
+    var ray = scene.createPickingRay(cx - rect.left,
+      cy - rect.top, Matrix.Identity(), camera);
+    var dist = ray.intersectsPlane(plane);
+    if (dist == null || !(dist > 0)) return null;
+    var pt = ray.origin.add(ray.direction.scale(dist));
+    return { x: OX - pt.x, y: pt.y, z: pt.z + OZ };
+  }
+  // highest standable surface at (x,z) reachable falling from
+  // fromY: ground, roofs, furniture/support tops
+  function dragSurfaceY(x, z, fromY) {
+    var y = groundYAt(x, z);
+    var roof = (x > 2 && x < 13 && z > 2 && z < 15) ? 3.05
+      : (x >= 13 && x < 16 && z > 9.8 && z < 11.2) ? 3.05
+      : (x >= 16 && x < 22 && z > 3 && z < 15) ? 3.65 : 0;
+    if (roof && fromY >= roof - 0.05 && roof > y) y = roof;
+    if (typeof supportTopAt === "function") {
+      var top = supportTopAt(x, z, fromY);
+      if (top > y) y = top;
+    }
+    var colliders = allColliders();
+    for (var i = 0; i < colliders.length; i++) {
+      var c = colliders[i];
+      if (c.name === "doorLeaf" || c.name === "secretDoor") continue;
+      var t = c.supportTop != null ? c.supportTop : c.y1;
+      if (!(t > 0.25) || t > fromY + 0.12 || t <= y) continue;
+      if (!pointInCollider(x, z, c, -0.03)) continue;
+      var blocked = false; // headroom above the top
+      for (var j = 0; j < colliders.length; j++) {
+        var o = colliders[j];
+        if (o !== c && o.y0 > t + 0.05 && o.y0 < t + 1.7 &&
+            pointInCollider(x, z, o, 0)) { blocked = true; break; }
+      }
+      if (!blocked) y = t;
+    }
+    return y;
+  }
+  function dragSpotOk(p, x, z) {
+    if (!clearPoint(x, z, true)) return false;
+    var ok = true;
+    allWalkers().forEach(function (q) {
+      if (q !== p && Math.hypot(x - q.x, z - q.z) < 0.62) ok = false;
+    });
+    return ok;
+  }
+  function dragFindSpot(p, x, z) {
+    if (dragSpotOk(p, x, z)) return { x: x, z: z };
+    for (var r = 0.25; r <= 2.8; r += 0.25) {
+      var steps = Math.max(10, Math.round(r * 30));
+      for (var i = 0; i < steps; i++) {
+        var a = i / steps * Math.PI * 2;
+        var px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+        if (dragSpotOk(p, px, pz)) return { x: px, z: pz };
+      }
+    }
+    return null;
+  }
+  var dragRaf = 0, dragLastT = 0;
+  function dragLand() {
+    var p = dragState.p, now = performance.now();
+    var root = dragRootOf(p);
+    if (root) root.rotation.z = 0;
+    p._groundY = groundYAt(p.x, p.z);
+    if (dragState.landLift > 0.2) {
+      // standing on a roof / furniture top until grabbed
+      // again or he hops down on his own
+      p._dragY = dragState.landLift;
+      p.mode = "perch"; p.goal = null; p.path = [];
+      p.finalGoal = null; p.speedCur = 0; p.speedGoal = 0;
+      perchList.push({ p: p, until: now + 75000 });
+    } else {
+      p._dragY = 0;
+      p.mode = "idle"; p.goal = null; p.path = [];
+      p.finalGoal = null; p.speedCur = 0; p.speedGoal = 0;
+      p.modeUntil = now + 1600 + Math.random() * 2200;
+      if (p._until != null) p._until = p.modeUntil;
+      if (p._rotY != null) {
+        p._rotY = Math.atan2(-Math.cos(p.dir), Math.sin(p.dir));
+        p._rotTarget = p._rotY; p._baseRotY = p._rotY;
+      }
+    }
+    dragState = null;
+  }
+  function dragTick(t) {
+    dragRaf = 0;
+    if (!dragState && !perchList.length) return;
+    var dt = Math.min(0.05, Math.max(0.001, (t - dragLastT) / 1000));
+    dragLastT = t;
+    // perched people hop down after a while (not mid-drag)
+    if (!dragState && perchList.length &&
+        t > perchList[0].until) {
+      var pp = perchList.shift().p;
+      var spot = dragFindSpot(pp, pp.x, pp.z) ||
+        { x: pp.x, z: pp.z };
+      dragState = { p: pp, id: -1, dropping: true, fallVy: 0,
+        tx: spot.x, tz: spot.z,
+        landLift: 0, lift: pp._dragY || 0, bounced: true };
+    }
+    if (dragState) {
+      var p = dragState.p;
+      var root = dragRootOf(p);
+      if (!dragState.dropping) {
+        // finger held at a screen edge keeps pushing onward
+        var m = 30, push = 300 * dt;
+        if (dragState.cx < m) dragState.edgeX -= push;
+        if (dragState.cx > window.innerWidth - m)
+          dragState.edgeX += push;
+        if (dragState.cy < m) dragState.edgeY -= push;
+        if (dragState.cy > window.innerHeight - m)
+          dragState.edgeY += push;
+        var pt = dragPlanePoint(dragState.cx + dragState.edgeX,
+          dragState.cy + dragState.edgeY, dragState.plane);
+        // hang blend: 0 at grab -> 1 over ~0.7s. The grab
+        // offset decays and the lift target becomes "head at
+        // the fingertip", so he slides up under the finger
+        // and dangles from it instead of teleporting.
+        dragState.hang = Math.min(1,
+          (dragState.hang || 0) + dt / 0.7);
+        var hang = dragState.hang;
+        var hangEase = hang * hang * (3 - 2 * hang);
+        if (pt) {
+          dragState.tx = Math.max(NAV.x1 + 0.4,
+            Math.min(NAV.x2 - 0.4,
+              pt.x + dragState.offX * (1 - hangEase)));
+          dragState.tz = Math.max(NAV.z1 + 0.4,
+            Math.min(NAV.z2 - 0.4,
+              pt.z + dragState.offZ * (1 - hangEase)));
+          var liftGrab = dragState.baseLift +
+            (pt.y - dragState.grabY) * 1.25;
+          // head top (1.78m) at the fingertip height; the
+          // finger's height travel is amplified x1.3 so a
+          // normal upward drag really lifts him into the sky
+          // (strict plane geometry rose too slowly)
+          var liftHead = dragState.grabY - 1.78 -
+            groundYAt(dragState.tx, dragState.tz) -
+            (p._floatY || 0) - (p._rootY || 0) +
+            (pt.y - dragState.grabY) * 1.3;
+          dragState.lift = Math.max(
+            Math.max(DRAG_MIN_LIFT, 0.3 * hangEase), Math.min(
+            DRAG_MAX_LIFT,
+            liftGrab + (liftHead - liftGrab) * hangEase));
+        }
+        // slight pendulum lag once hanging from the finger
+        var k = Math.min(1, dt * (14 - 5 * hangEase));
+        var nx = p.x + (dragState.tx - p.x) * k;
+        var nz = p.z + (dragState.tz - p.z) * k;
+        dragState.vx = (nx - p.x) / dt;
+        dragState.vz = (nz - p.z) / dt;
+        if (Math.hypot(nx - p.x, nz - p.z) > 0.004)
+          p.dir += angDiff(Math.atan2(nz - p.z, nx - p.x),
+            p.dir) * Math.min(1, dt * 5);
+        p.x = nx; p.z = nz;
+        p._groundY = groundYAt(p.x, p.z);
+        p._dragY = (p._dragY || 0) + (dragState.lift -
+          (p._dragY || 0)) * Math.min(1, dt * 7);
+      } else {
+        // gravity fall to the landing surface, gliding to
+        // the (minimally nudged) landing spot; one small
+        // bounce on a hard ground landing
+        dragState.fallVy = Math.min(15,
+          (dragState.fallVy || 0) + 18 * dt);
+        p._dragY = (p._dragY || 0) - dragState.fallVy * dt;
+        var gk = Math.min(1, dt * 6);
+        p.x += (dragState.tx - p.x) * gk;
+        p.z += (dragState.tz - p.z) * gk;
+        p._groundY = groundYAt(p.x, p.z);
+        if (p._dragY <= dragState.landLift) {
+          if (!dragState.bounced && dragState.fallVy > 5 &&
+              dragState.landLift <= 0.2) {
+            dragState.bounced = true;
+            dragState.fallVy = -dragState.fallVy * 0.22;
+            p._dragY = dragState.landLift + 0.01;
+          } else {
+            p.x = dragState.tx; p.z = dragState.tz;
+            dragLand();
+          }
+        }
+      }
+      if (root && dragState) {
+        var sway = Math.sin(t * 0.0042) *
+          (0.04 + 0.045 * (dragState.hang || 0)) *
+          Math.min(1, (p._dragY || 0) / 0.4);
+        root.rotation.z = sway;
+      }
+    }
+    if (dragState || perchList.length)
+      dragRaf = requestAnimationFrame(dragTick);
+  }
+  function dragStartLoop() {
+    if (!dragRaf) {
+      dragLastT = performance.now();
+      dragRaf = requestAnimationFrame(dragTick);
+    }
+  }
+  function dragGrab(e, p) {
+    var now = performance.now();
+    perchList = perchList.filter(function (q) { return q.p !== p; });
+    // hand the person over cleanly from whatever he was doing
+    if (typeof fight !== "undefined" && fight.phase !== "none" &&
+        fight.a && fight.b &&
+        (fight.a.p === p || fight.b.p === p)) abortFight(now);
+    var lifeKey = p === person3 ? "person3" : p === person4
+      ? "person4" : p === person5 ? "person5" : null;
+    if (lifeKey && p._act) lifeEndActivity(lifeKey, now);
+    if (p.readPhase) cancelReading();
+    p._campSit = false; p._campPending = null; p._hunt = null;
+    p._emote = null;
+    p._doorHold = false; p._act = null;
+    if (p._rootY < 0 && !p._campSit) p._rootY = Math.max(p._rootY, -0.05);
+    // camera-parallel plane through the person's centre:
+    // the finger moves his whole 3D position on it
+    var gy = (p._groundY || 0) + (p._dragY || 0) +
+      (p._floatY || 0) + (p._rootY || 0);
+    var centre = new Vector3(OX - p.x, gy + 0.95, p.z - OZ);
+    var fwd = camera.target.subtract(camera.position);
+    fwd.normalize();
+    var plane = new Plane(fwd.x, fwd.y, fwd.z,
+      -Vector3.Dot(fwd, centre));
+    var pt = dragPlanePoint(e.clientX, e.clientY, plane);
+    var baseLift = Math.max(p === person7 ? 0.38 : 0.55,
+      p._dragY || 0);
+    dragState = { p: p, id: e.pointerId, plane: plane,
+      offX: pt ? p.x - pt.x : 0, offZ: pt ? p.z - pt.z : 0,
+      grabY: pt ? pt.y : gy + 0.95,
+      origX: p.x, origZ: p.z, tx: p.x, tz: p.z, vx: 0, vz: 0,
+      baseLift: baseLift, lift: baseLift, dropping: false,
+      fallVy: 0, landLift: 0, bounced: false, hang: 0,
+      cx: e.clientX, cy: e.clientY, edgeX: 0, edgeY: 0 };
+    p.mode = "drag"; p.goal = null; p.path = []; p.finalGoal = null;
+    p.speedCur = 0; p.speedGoal = 0;
+    dragStartLoop();
+  }
+  function dragDrop() {
+    if (!dragState || dragState.dropping) return;
+    var p = dragState.p;
+    var fromY = groundYAt(p.x, p.z) + (p._dragY || 0);
+    var surf = dragSurfaceY(p.x, p.z, fromY);
+    var tx = p.x, tz = p.z;
+    if (surf <= groundYAt(p.x, p.z) + 0.2 &&
+        !dragSpotOk(p, p.x, p.z)) {
+      // minimum nudge so he is not buried in a wall/person;
+      // otherwise he lands exactly where he was released
+      var spot = dragFindSpot(p, p.x, p.z);
+      if (spot && Math.hypot(spot.x - p.x, spot.z - p.z) <= 1.6) {
+        tx = spot.x; tz = spot.z;
+        surf = dragSurfaceY(tx, tz, fromY);
+      }
+    }
+    dragState.tx = tx; dragState.tz = tz;
+    dragState.landLift = Math.max(0, surf - groundYAt(tx, tz));
+    dragState.fallVy = 0; dragState.bounced = false;
+    dragState.dropping = true; // gravity fall in dragTick
+    dragStartLoop();
+  }
+  function dragSwallow(e) {
+    e.stopPropagation(); e.preventDefault();
+  }
+  /* Long-press grab (Shoma 2026-12-16 22:44: 「普通に長押し
+     したら掴めて、ドラッグできるようにして」「キャラ掴んでる
+     時はマップ回転とか止めて欲しい」; no dedicated mode).
+     Pressing a person and holding ~350ms grabs him: a small
+     anticipatory lift at ~180ms shows the grab is coming,
+     then he rises into the carry. Moving the finger more
+     than the slop before the hold completes cancels the
+     pending grab and the gesture stays camera rotation, so
+     tap / camera drag / person drag never fight. From the
+     moment the grab lands until release, every pointer
+     event is swallowed in the capture phase before the
+     camera handler: rotate, pinch zoom and pan are all
+     frozen while carrying. */
+  var dragPending = null;
+  var DRAG_HOLD_MS = 350, DRAG_HOLD_HINT_MS = 180,
+      DRAG_HOLD_SLOP = 14;
+  function dragCancelPending() {
+    if (!dragPending) return;
+    clearTimeout(dragPending.timer);
+    clearTimeout(dragPending.hintTimer);
+    if (!dragState)
+      dragPending.p._dragY = dragPending.prevDragY || 0;
+    dragPending = null;
+  }
+  window.addEventListener("pointerdown", function (e) {
+    if (dragState) { dragSwallow(e); return; }
+    if (dragPending) { dragCancelPending(); return; }
+    if (!e.isPrimary || (e.button != null && e.button !== 0)) return;
+    if (typeof camMode !== "undefined" &&
+        (camMode === "surveil" || camMode === "lab")) return;
+    if (typeof editMode !== "undefined" && editMode) return;
+    // anything inside the world wrap counts (overlays over
+    // the canvas included); real controls keep their touch
+    if (!wrap.contains(e.target)) return;
+    if (e.target.closest && e.target.closest(
+        "button,input,a,.hv-room-controls,.win95-window," +
+        "#hvVideoWin")) return;
+    var p = dragPick(e);
+    if (!p) return; // empty ground: camera keeps the gesture
+    dragPending = { p: p, id: e.pointerId,
+      x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY,
+      prevDragY: p._dragY || 0, timer: 0, hintTimer: 0 };
+    dragPending.hintTimer = setTimeout(function () {
+      if (dragPending && dragPending.p === p)
+        p._dragY = Math.max(dragPending.prevDragY, 0.12);
+    }, DRAG_HOLD_HINT_MS);
+    dragPending.timer = setTimeout(function () {
+      if (!dragPending || dragPending.p !== p) return;
+      var cx = dragPending.cx, cy = dragPending.cy;
+      var id = dragPending.id;
+      dragPending = null;
+      dragGrab({ pointerId: id, clientX: cx, clientY: cy }, p);
+      try { wrap.setPointerCapture(id); } catch (err) {}
+    }, DRAG_HOLD_MS);
+    // not swallowed: if the finger moves off, this stays a
+    // camera gesture (pending cancels in pointermove)
+  }, true);
+  window.addEventListener("pointermove", function (e) {
+    if (!dragState) {
+      if (dragPending && e.pointerId === dragPending.id) {
+        dragPending.cx = e.clientX; dragPending.cy = e.clientY;
+        if (Math.hypot(e.clientX - dragPending.x,
+                       e.clientY - dragPending.y) >
+            DRAG_HOLD_SLOP)
+          dragCancelPending(); // moved: camera rotation
+      }
+      return;
+    }
+    dragSwallow(e);
+    if (e.pointerId !== dragState.id || dragState.dropping) return;
+    if (e.buttons === 0) { dragDrop(); return; } // lost pointerup
+    dragState.cx = e.clientX; dragState.cy = e.clientY;
+    // target itself is computed per-frame in dragTick from
+    // the finger (plus edge-push) on the grab plane
+  }, true);
+  function dragEnd(e) {
+    if (dragPending && e.pointerId === dragPending.id)
+      dragCancelPending();
+    if (!dragState) return;
+    dragSwallow(e);
+    if (e.pointerId === dragState.id) dragDrop();
+  }
+  window.addEventListener("pointerup", dragEnd, true);
+  window.addEventListener("pointercancel", dragEnd, true);
+  wrap.addEventListener("contextmenu", function (e) {
+    e.preventDefault(); // long-press must not raise iOS callout
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { dragCancelPending(); dragDrop(); }
+  });
+  window.addEventListener("blur", function () {
+    dragCancelPending(); dragDrop();
+  });
+  window.__hvDragState = function () {
+    if (!dragState) return null;
+    var p = dragState.p;
+    return { x: +p.x.toFixed(2), z: +p.z.toFixed(2), mode: p.mode,
+      lift: +(p._dragY || 0).toFixed(3),
+      targetLift: +(dragState.lift || 0).toFixed(2),
+      landLift: +(dragState.landLift || 0).toFixed(2),
+      hang: +(dragState.hang || 0).toFixed(2),
+      dropping: dragState.dropping };
+  };
+  // verification hook (same spirit as the other debug exports):
+  // where is walker i on screen, and who would a press grab?
+  window.__hvDragDebug = {
+    screenOf: function (i) {
+      var p = allWalkers()[i]; if (!p) return null;
+      var gy = (p._groundY || 0) + (p._dragY || 0) +
+        (p._floatY || 0) + (p._rootY || 0);
+      var feet = dragProject(p.x, gy, p.z);
+      var head = dragProject(p.x, gy + 1.85, p.z);
+      if (!feet || !head) return null;
+      return { x: (feet.x + head.x) / 2, y: (feet.y + head.y) / 2,
+        px: p.x, pz: p.z, mode: p.mode };
+    },
+    pickAt: function (x, y) {
+      var p = dragPick({ clientX: x, clientY: y });
+      return p ? allWalkers().indexOf(p) : -1;
+    }
+  };
+
   var fight = { phase: "none", t: 0, dur: 0, cooldownUntil: performance.now() + 90000,
     seekAt: performance.now() + 20000, seekIdx: 0, a: null, b: null,
     midX: 0, midZ: 0, axis: 0, cirDir: 1, strikeT: 9, nextStrike: 0,
@@ -10315,7 +10791,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       pairs.forEach(function (pr) {
         var fa = FIGHTERS[pr[0]], fb = FIGHTERS[pr[1]];
         if (!fa.ready() || !fb.ready()) return;
-        if (fa.p.mode === "fight" || fb.p.mode === "fight") return;
+        if (fa.p.mode === "fight" || fb.p.mode === "fight" ||
+            fa.p.mode === "drag" || fb.p.mode === "drag" ||
+            fa.p.mode === "perch" || fb.p.mode === "perch") return;
         var diegoPair = fa.key === "diegoAsbr" || fb.key === "diegoAsbr";
         function settled(f) {
           return f.p._act && f.p._act.phase !== "go" &&
