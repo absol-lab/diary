@@ -14378,7 +14378,15 @@ function gzOmenStep(i){
    it now waits a full 10 seconds after that first fish
    beat, inside the same 25-second omen. */
 var GZ_OMEN_LONG=25;
-var GZ_OMEN_FINAL_AT=GZ_OMEN_LONG-6.1; /* 18.9s: rumble + EEW, then fins */
+var GZ_OMEN_FINAL_AT=GZ_OMEN_LONG-6.1; /* 18.9s: final rumble, then fins */
+/* v7.172 (Shoma 2026-12-17 23:36): the EEW itself is
+   an omen. It no longer waits until the appearance run:
+   a first ground rumble is felt at 0.9s, the EEW goes
+   out at 1.6s -- before the ship attack and more than
+   fifteen seconds before the final rumble and fins. */
+var GZ_OMEN_EEW_RUMBLE_AT=0.9;
+var GZ_OMEN_EEW_AT=1.6;
+var GZ_OMEN_FINAL_EEW_AT=0.85; /* direct/test appearance */
 var GZ_OMEN_SCALE=(15-6.1)/893.9;
 var GZ_OMEN_FISH_AT=4; /* first fish beat, in beat seconds */
 var GZ_OMEN_SHIP_GAP_SEC=10; /* real seconds after the fish */
@@ -14387,7 +14395,8 @@ var GZ_OMEN_SHIP_ATTACK_AT=GZ_OMEN_FISH_AT+
 var gzFish=[];
 var gzOmen={beat:0,wreck:null,wreckFound:false,
  fishFound:false,attackAt:GZ_OMEN_SHIP_ATTACK_AT,
- checkT:0,attackedAt:-1};
+ checkT:0,attackedAt:-1,
+ eewRumbleDone:false,eewDone:false};
 var gzEventFocus={x:0,y:0,t:0,dur:0,vx:0,vy:0};
 var gzTalk={q:[],next:7,scriptAt:-99,cur:"",checkT:0,
  used:null,panicKind:""};
@@ -15334,6 +15343,7 @@ function gzStartLongOmen(route){
  gzOmen.beat=0;gzOmen.wreck=null;gzOmen.wreckFound=false;
  gzOmen.fishClusters=null;gzFish.length=0;
  gzOmen.fishFound=false;gzOmen.checkT=0;gzOmen.attackedAt=-1;
+ gzOmen.eewRumbleDone=false;gzOmen.eewDone=false;
  gzTalk.panicKind="";
  /* town music keeps playing through the omens; it cuts
     only at the final rumble */
@@ -15386,6 +15396,23 @@ function gzOmenDiscoverWreck(){
  gzTalkQueue(gzTalkGenerate("wreck","sea"),true,"wreck");
 }
 function gzOmenLongUpdate(dt){
+ /* v7.172: first the ground is felt to rumble, then
+    that is detected and the EEW goes out -- both in
+    the opening seconds of the omen, while nobody yet
+    knows what is coming. */
+ if(!gzOmen.eewRumbleDone&&
+    gz.omenT>=GZ_OMEN_EEW_RUMBLE_AT){
+  gzOmen.eewRumbleDone=true;
+  gz.shake=Math.max(gz.shake,0.22);
+  gzPlayBuf(gzAudio.crashBuf,0.16,0.40,0.22);
+  msg="市民「地面が揺れてる。地鳴りがする」";
+  updateStatus();
+ }
+ if(!gzOmen.eewDone&&gz.omenT>=GZ_OMEN_EEW_AT){
+  gzOmen.eewDone=true;
+  if(typeof gzEarthquakeWarning==="function")
+   gzEarthquakeWarning();
+ }
  var t=gz.omenT/GZ_OMEN_SCALE; /* beats in original seconds */
  var targetFish=Math.min(88,6+Math.floor(t/11));
  if(gzFish.length<targetFish&&
@@ -15465,7 +15492,7 @@ function gzOmenLongUpdate(dt){
  if(gz.omenT>=GZ_OMEN_FINAL_AT){
   var route=gz.omenRoute;
   gz.omenLong=false;
-  gzStartOmen(route); /* rumble, EEW, fearful focus, fins */
+  gzStartOmen(route,gzOmen.eewDone); /* final rumble, fearful focus, fins */
  }
 }
 /* ---- Wadatsumi operation ---- */
@@ -15989,7 +16016,7 @@ function gzCacheCleanup(){
  if(gzTalk.q.length>9)gzTalk.q.splice(0,gzTalk.q.length-9);
 }
 
-function gzStartOmen(route){
+function gzStartOmen(route,alreadyWarned){
  gzEnsureCtx();gzLoadAudio();
  /* v6.74: fetch both film clips during the omen so
     the ship chase and the beam start on the model's
@@ -16041,14 +16068,19 @@ function gzStartOmen(route){
  /* v6.68 (Shoma 07:18): first the rumble is detected
     as an earthquake -- the EEW goes out during the
     omen, before the fins surface and long before
-    anyone knows it is Godzilla. */
- gz.eewPending=!!route;
+    anyone knows it is Godzilla.
+    v7.172: in the natural long omen it has already
+    gone out in the opening seconds, so this final run
+    must not repeat it. A direct/test appearance (or a
+    skipped omen) still warns here, right after the
+    first rumble step. */
+ gz.eewPending=!!route&&!alreadyWarned;
 }
 function gzOmenUpdate(dt){
  if(gz.omenT<0)return;
  gz.omenT+=dt;
  if(gz.omenLong){gzOmenLongUpdate(dt);return;}
- if(gz.eewPending&&gz.omenT>=2.15){
+ if(gz.eewPending&&gz.omenT>=GZ_OMEN_FINAL_EEW_AT){
   gz.eewPending=false;
   if(typeof gzEarthquakeWarning==="function")
    gzEarthquakeWarning();
@@ -16106,7 +16138,7 @@ function gzTestSummon(){
  if(gz.mode==="omen"){
   /* press again during the long omen to skip to the
      rumble; the natural cycle never skips */
-  gzStartOmen(gz.omenRoute);
+  gzStartOmen(gz.omenRoute,gzOmen.eewDone);
  }else if(gz.mode==="absent"||gz.mode==="leave"||gz.mode==="dead"){
   gz.beamQueued=false;
   gzStartOmen(godzillaRoute());
@@ -16145,7 +16177,8 @@ function summonKaiju(kind){
   /* explicit summon: straight to the rumble, no omen
      wait; natural appearances keep the omen */
   if(gz.mode==="absent"||(gz.mode==="omen"&&gz.omenLong))
-   gzStartOmen(godzillaRoute());
+   gzStartOmen(godzillaRoute(),
+    gz.mode==="omen"&&gzOmen.eewDone);
   return;
  }
  var k=kind==="ghidorah"?kg:kind==="kong"?kong:ultra;
