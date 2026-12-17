@@ -1643,19 +1643,266 @@ function windowsOn(faceP,faceQ,h,rows,cols,litSeed){
   ctx.fillRect(px-s/2,py-s/2,s,s*1.25);
  }
 }
-function drawTree(x,y,kind,s){
- var p=proj(x+0.5,y+0.5,elevAt(x+0.5,y+0.5));s=(s||1)*cam.zoom;
- if(viewMode==="top"){
-  ctx.fillStyle=kind===2?"#d97fa5":"#2e6b34";ctx.beginPath();
-  ctx.arc(p[0],p[1],11*s,0,7);ctx.fill();
-  ctx.fillStyle=kind===2?"#f2c4d4":"#57a05a";ctx.beginPath();
-  ctx.arc(p[0]-3*s,p[1]-3*s,6*s,0,7);ctx.fill();return;
+/* v7.170 (Shoma 2026-12-17 23:28): city trees were four
+   flat daylight-green circles with raw hex colours, so at
+   night they glowed over the dark town like lollipops --
+   every other surface goes through shade() and follows
+   the environment, trees never did. Trees are now real
+   little trees, pre-rendered once per species / season /
+   light bucket into a sprite (so the detail costs one
+   drawImage per tree): a tapered trunk with bark shading
+   and root flare, branches reaching into the crown, and
+   a crown built from many small leaf clusters with a
+   dark interior, gaps, and a lit upper side instead of
+   one solid disc. Species follow the calendar: sakura
+   (kind 2) blossoms only in spring and stands bare in
+   winter, kind 1 mixes evergreens (full all year) with
+   deciduous trees (fresh spring green, autumn colour,
+   bare winter branches). All colours pass through
+   shade(), so night trees are night-dark like the town. */
+var treeSpriteCache={},treeSpriteCacheN=0;
+var treeMonthCache={at:0,month:1};
+function treeMonth(){
+ var ov=(typeof window!=="undefined")?
+  window.__damplowTreeMonthOverride:null;
+ if(ov)return ov;
+ var now=Date.now();
+ if(now-treeMonthCache.at>60000){
+  treeMonthCache.at=now;
+  try{treeMonthCache.month=torideNowParts().month;}
+  catch(e){treeMonthCache.month=new Date().getMonth()+1;}
  }
- ctx.fillStyle="#5a4030";ctx.fillRect(p[0]-1.5*s,p[1]-10*s,3*s,10*s);
- var cols=kind===2?["#e8a7bf","#d97fa5","#f2c4d4"]:["#2e6b34","#3d8544","#57a05a"];
- [[0,-20,13],[-8,-14,9],[8,-14,9],[0,-27,9]].forEach(function(o,i){
-  ctx.fillStyle=cols[i%3];ctx.beginPath();
-  ctx.arc(p[0]+o[0]*s,p[1]+o[1]*s,o[2]*s,0,7);ctx.fill();});
+ return treeMonthCache.month;
+}
+function treeKindOf(x,y,kind){
+ /* species + season for this tile, stable per position */
+ var h=gzHash01((x*73856093)^(y*19349663)^0x51ab);
+ var month=treeMonth();
+ if(kind===2){
+  if(month===3||month===4)return{spe:"sakura",sea:"bloom"};
+  if(month>=5&&month<=9)return{spe:"sakura",sea:"green"};
+  if(month===10||month===11)return{spe:"sakura",sea:"autumn"};
+  return{spe:"sakura",sea:"bare"};
+ }
+ if(h<0.55)return{spe:"evergreen",
+  sea:(month===12||month<=2)?"winter":"green"};
+ if(month>=3&&month<=5)return{spe:"deciduous",sea:"spring"};
+ if(month>=6&&month<=9)return{spe:"deciduous",sea:"green"};
+ if(month===10||month===11)return{spe:"deciduous",sea:"autumn"};
+ return{spe:"deciduous",sea:"bare"};
+}
+function treePalette(spe,sea){
+ if(sea==="bloom")return["#a96a80","#c98aa0","#dda9bc",
+  "#eec9d4","#f6e3e8"];
+ if(sea==="autumn")return spe==="sakura"?
+  ["#6e3d1e","#8f5524","#ad7430","#c2943f","#d3ac55"]:
+  ["#6b421c","#8a5a20","#a97a28","#bf9736","#d2b04e"];
+ if(spe==="evergreen")return sea==="winter"?
+  ["#16281a","#1f3a24","#2a4a2e","#375c39","#476f45"]:
+  ["#1a3320","#24452a","#305a34","#3f7040","#548550"];
+ if(sea==="spring")return["#2a4a26","#3a6331","#4d7f3e",
+  "#659a4f","#83b464"];
+ return["#223f24","#2f552e","#3f6d38","#528544","#6d9a55"];
+}
+function treeSprite(kind,spe,sea,env,variant,top){
+ var key=kind+"|"+spe+"|"+sea+"|"+variant+"|"+(top?"t":"s")+
+  "|"+Math.round(env.daylight*5)+"|"+
+  Math.round(env.twilight*4)+"|"+Math.round(env.cloud*3)+
+  "|"+(env.rain>0.1?1:0)+"|"+(env.snow>0.1?1:0);
+ var hit=treeSpriteCache[key];if(hit)return hit;
+ var cv=document.createElement("canvas");
+ cv.width=top?120:116;cv.height=top?120:136;
+ var c=cv.getContext("2d");
+ var seed=variant*7919+kind*104729+
+  spe.length*1299709+sea.length*15485863;
+ function H(n){return gzHash01(seed+n*17.31);}
+ var pal=treePalette(spe,sea);
+ var bare=(sea==="bare");
+ if(top){
+  /* crown from above: broken ring of leaf clusters,
+     dark heart, lit edge; bare trees show branches */
+  var cx=60,cy=60;
+  if(bare){
+   c.strokeStyle=shade("#4a382a",0.8);c.lineCap="round";
+   for(var bi=0;bi<9;bi++){
+    var ba=bi/9*6.283+H(bi)*0.5,bl=34+H(bi+30)*16;
+    c.lineWidth=3.4;c.beginPath();c.moveTo(cx,cy);
+    c.lineTo(cx+Math.cos(ba)*bl*0.55,
+     cy+Math.sin(ba)*bl*0.55);c.stroke();
+    c.lineWidth=1.6;
+    for(var bj=0;bj<3;bj++){
+     var ta=ba+(H(bi*3+bj+60)-0.5)*0.9;
+     c.beginPath();
+     c.moveTo(cx+Math.cos(ba)*bl*0.55,
+      cy+Math.sin(ba)*bl*0.55);
+     c.lineTo(cx+Math.cos(ta)*bl,cy+Math.sin(ta)*bl);
+     c.stroke();
+    }
+   }
+  }else{
+   var dabs=[];
+   for(var i=0;i<150;i++){
+    var ang=H(i)*6.283,rr=Math.sqrt(H(i+200))*46;
+    if(rr>34&&H(i+400)<(rr-34)/16)continue; /* ragged rim */
+    var px=cx+Math.cos(ang)*rr,py=cy+Math.sin(ang)*rr*0.92;
+    var light=0.5-(py-cy)/110-(px-cx)/160+H(i+600)*0.35;
+    dabs.push({x:px,y:py,r:3.4+H(i+800)*4.6,
+     ci:Math.max(0,Math.min(4,Math.floor(light*5)))});
+   }
+   dabs.sort(function(a,b){return a.ci-b.ci;});
+   dabs.forEach(function(d){
+    c.fillStyle=shade(pal[d.ci],0.82+d.ci*0.09);
+    c.beginPath();c.arc(d.x,d.y,d.r,0,7);c.fill();});
+   if(env.snow>0.1){
+    c.fillStyle=shade("#e8eef2",1.0);
+    for(var si=0;si<26;si++){
+     var sa=H(si+900)*6.283,sr=Math.sqrt(H(si+950))*38;
+     c.beginPath();
+     c.arc(cx+Math.cos(sa)*sr,cy+Math.sin(sa)*sr*0.9-3,
+      2.4+H(si+990)*2.6,0,7);c.fill();}
+   }
+  }
+  c.fillStyle=shade("#4a382a",0.75);
+  c.beginPath();c.arc(cx,cy,3.6,0,7);c.fill();
+ }else{
+  var bx=58,by=130; /* trunk foot */
+  var lean=(H(1)-0.5)*7;
+  var trunkH=bare?46:34+H(2)*8;
+  var topX=bx+lean,topY=by-trunkH;
+  /* branches first, so the crown can leave gaps over them */
+  var limbs=[];
+  var nLimb=bare?6:5;
+  for(var li=0;li<nLimb;li++){
+   var t=li/(nLimb-1);
+   var dir=(t-0.5)*2; /* -1..1 across the crown */
+   var lx=topX+dir*(20+H(li+10)*13)+(H(li+20)-0.5)*6;
+   var ly=topY-16-H(li+30)*30+Math.abs(dir)*10;
+   limbs.push({x:lx,y:ly,dir:dir});
+  }
+  function branch(x0,y0,x1,y1,w,depth,n){
+   var mx=(x0+x1)/2+(H(n)-0.5)*7,my=(y0+y1)/2;
+   c.strokeStyle=shade("#4a382a",0.62+depth*0.1);
+   c.lineCap="round";c.lineWidth=w;
+   c.beginPath();c.moveTo(x0,y0);
+   c.quadraticCurveTo(mx,my,x1,y1);c.stroke();
+   if(depth<=0)return;
+   var nTw=bare?3:2;
+   for(var ti=0;ti<nTw;ti++){
+    var ta=Math.atan2(y1-my,x1-mx)+(H(n+ti*7+1)-0.5)*1.15;
+    var tl=(bare?15:10)*(0.65+H(n+ti*7+2)*0.6);
+    branch(x1,y1,x1+Math.cos(ta)*tl,
+     y1+Math.sin(ta)*tl-3,w*0.55,depth-1,n+ti*13+3);
+   }
+  }
+  limbs.forEach(function(L,li){
+   branch(topX,topY+8,L.x,L.y,bare?4.6:5.2,
+    bare?3:1,li*101+7);});
+  /* trunk: tapered, bark shading, root flare */
+  var tw0=bare?5.4:6.4;
+  c.fillStyle=shade("#4a382a",0.78);
+  c.beginPath();
+  c.moveTo(bx-tw0,by);c.lineTo(topX-2.2,topY);
+  c.lineTo(topX+2.2,topY);c.lineTo(bx+tw0,by);
+  c.lineTo(bx+tw0+3.4,by+1.6);c.lineTo(bx-tw0-3.4,by+1.6);
+  c.closePath();c.fill();
+  c.fillStyle=shade("#6b5138",0.95);
+  c.beginPath();
+  c.moveTo(bx-tw0*0.45,by);c.lineTo(topX-1.4,topY+2);
+  c.lineTo(topX+0.4,topY+2);c.lineTo(bx+tw0*0.1,by);
+  c.closePath();c.fill();
+  c.strokeStyle=shade("#33251a",0.8);c.lineWidth=1.1;
+  for(var ki=0;ki<4;ki++){
+   var kx=bx+(H(ki+50)-0.5)*tw0*1.1;
+   c.beginPath();c.moveTo(kx,by-2);
+   c.lineTo(kx+lean*0.5+(H(ki+60)-0.5)*3,topY+8);c.stroke();
+  }
+  if(!bare){
+   /* crown: leaf clusters around each limb end plus a
+      high centre lobe; dark inside, lit on top */
+   var lobes=limbs.map(function(L){
+    return{x:L.x,y:L.y-4,r:15+H(L.x)*6};});
+   lobes.push({x:topX+(H(3)-0.5)*8,y:topY-38-H(4)*9,r:17});
+   lobes.push({x:topX-16-H(5)*7,y:topY-24-H(5)*6,r:13});
+   lobes.push({x:topX+16+H(6)*7,y:topY-24-H(6)*6,r:13});
+   var dabs2=[];
+   var N=sea==="bloom"?210:190;
+   for(var di=0;di<N;di++){
+    var L2=lobes[Math.floor(H(di+1000)*lobes.length)];
+    var a2=H(di+1200)*6.283;
+    var r2=Math.sqrt(H(di+1400))*L2.r;
+    if(r2>L2.r*0.78&&H(di+1600)<0.45)continue;
+    var px2=L2.x+Math.cos(a2)*r2;
+    var py2=L2.y+Math.sin(a2)*r2*0.9;
+    var li2=0.52-(py2-(topY-30))/95-(px2-bx)/170+
+     (H(di+1800)-0.5)*0.34;
+    dabs2.push({x:px2,y:py2,r:2.6+H(di+2000)*3.8,
+     ci:Math.max(0,Math.min(4,Math.floor(li2*5)))});
+   }
+   dabs2.sort(function(a,b){return a.ci-b.ci;});
+   dabs2.forEach(function(d){
+    c.fillStyle=shade(pal[d.ci],0.8+d.ci*0.1);
+    c.beginPath();c.arc(d.x,d.y,d.r,0,7);c.fill();});
+   /* a few leaves straying below the crown edge */
+   for(var ei=0;ei<14;ei++){
+    var ex=bx+(H(ei+2200)-0.5)*62;
+    var ey=topY-8-H(ei+2300)*16;
+    c.fillStyle=shade(pal[1+Math.floor(H(ei+2400)*3)],0.85);
+    c.beginPath();c.arc(ex,ey,2+H(ei+2500)*2.4,0,7);c.fill();
+   }
+   if(env.snow>0.1){
+    c.fillStyle=shade("#e8eef2",1.0);
+    lobes.forEach(function(L,li3){
+     for(var s2=0;s2<7;s2++){
+      c.beginPath();
+      c.arc(L.x+(H(li3*10+s2+2600)-0.5)*L.r*1.3,
+       L.y-L.r*0.55-H(li3*10+s2+2700)*4,
+       2.2+H(li3*10+s2+2800)*2.4,0,7);c.fill();}
+    });
+   }
+  }else{
+   /* winter: a few dry leaves still hanging on */
+   for(var wi=0;wi<16;wi++){
+    var L3=limbs[Math.floor(H(wi+3000)*limbs.length)];
+    c.fillStyle=shade(wi%3?"#7a5a30":"#5d4626",0.85);
+    c.beginPath();
+    c.arc(L3.x+(H(wi+3100)-0.5)*30,
+     L3.y+(H(wi+3200)-0.5)*22,1.8+H(wi+3300)*1.8,0,7);
+    c.fill();
+   }
+  }
+ }
+ if(treeSpriteCacheN>240){treeSpriteCache={};treeSpriteCacheN=0;}
+ treeSpriteCache[key]=cv;treeSpriteCacheN++;
+ return cv;
+}
+function drawTree(x,y,kind,s){
+ var p=proj(x+0.5,y+0.5,elevAt(x+0.5,y+0.5));
+ s=(s||1)*cam.zoom;
+ var env=cityEnv();
+ var tk=treeKindOf(x,y,kind||1);
+ var variant=Math.abs((x*31+y*57)%4);
+ var top=(viewMode==="top");
+ var spr=treeSprite(kind||1,tk.spe,tk.sea,env,variant,top);
+ /* ground contact / cast shadow, gone at night */
+ var shA=0.34*env.daylight*(1-env.cloud*0.55);
+ ctx.fillStyle="rgba(10,14,10,"+(0.16+shA).toFixed(3)+")";
+ ctx.beginPath();
+ var shx=p[0]-(env.sunEast||0)*9*s;
+ ctx.ellipse(shx,p[1]+1.5*s,(top?15:14)*s,
+  (top?13:4.6)*s,0,0,7);
+ ctx.fill();
+ var w=(top?40:38.7)*s,h=(top?40:45.3)*s;
+ /* faint wind sway, each tree on its own phase */
+ var sway=top?0:Math.sin(performance.now()/1400+
+  x*1.7+y*2.3)*0.006*(0.4+Math.min(1,
+  Math.abs((typeof skyWind!=="undefined"&&skyWind.vx)||0)/0.08));
+ var vs=0.86+gzHash01((x*40503)^(y*65599))*0.3;
+ ctx.save();
+ ctx.translate(p[0],p[1]);
+ if(sway)ctx.rotate(sway);
+ ctx.scale((variant%2?-1:1)*vs,vs);
+ ctx.drawImage(spr,-w/2,-h+2.2*s,w,h);
+ ctx.restore();
 }
 /* Rotated footprint box (v5.32): corners in grid coords, width axis u and
    depth axis v rotated by rot degrees, so buildings can face their street
