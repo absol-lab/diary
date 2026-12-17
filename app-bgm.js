@@ -328,23 +328,29 @@
      happened. The load must be visible until playback starts
      or fails. v7.236 (Shoma 06:12): not a spinning badge in
      the corner -- on this screen the speaker itself darkens
-     along a circle: a dark sector sweeps round over the
-     speaker icon (ui.css .hv-bgm-loadshade). */
+     along a circle. v7.237 (Shoma 06:13): the colour fills
+     in gradually, turning round the centre of the speaker
+     icon like a pie being coloured slice by slice, until
+     the whole speaker is coloured, then it starts over
+     (ui.css .hv-bgm-loadshade). */
   btn.insertAdjacentHTML("beforeend",
     '<span class="hv-bgm-loadshade" aria-hidden="true"></span>');
   var btnShadeEl = btn.querySelector(".hv-bgm-loadshade");
   /* The shade is the speaker silhouette itself (masked by the
-     same icon image), revealed by a conic sector whose angle
-     advances while loading: the speaker darkens along a
-     circle, head darkest, trail fading behind it. */
+     same icon image), revealed by a conic sector centred on
+     the icon whose filled angle grows while loading: colour
+     attaches gradually round the centre axis, a full turn
+     in about 1.2s, then repeats. */
   var shadeTimer = null, shadeAngle = 0;
   function paintShade() {
     if (!btnShadeEl) return;
     var img = btn.querySelector("img");
     if (!img || !img.src) return;
-    var g = "conic-gradient(from " + shadeAngle + "deg," +
-      " rgba(0,0,0,1) 0deg, rgba(0,0,0,.72) 60deg," +
-      " rgba(0,0,0,.30) 125deg, rgba(0,0,0,0) 185deg," +
+    var a = Math.min(shadeAngle, 360);
+    var soft = Math.min(a + 14, 360);
+    var g = "conic-gradient(from -90deg at 50% 50%," +
+      " rgba(0,0,0,1) 0deg, rgba(0,0,0,1) " + a + "deg," +
+      " rgba(0,0,0,0) " + soft + "deg," +
       " rgba(0,0,0,0) 360deg)";
     var m = 'url("' + img.src + '"), ' + g;
     btnShadeEl.style.webkitMaskImage = m;
@@ -352,14 +358,16 @@
   }
   function syncShade(loading) {
     if (loading && !shadeTimer) {
+      shadeAngle = 0;
       paintShade();
       shadeTimer = setInterval(function () {
         if (document.hidden) return;
-        shadeAngle = (shadeAngle + 18) % 360;
+        shadeAngle = (shadeAngle + 15) % 375;
         paintShade();
       }, 50);
     } else if (!loading && shadeTimer) {
       clearInterval(shadeTimer); shadeTimer = null;
+      shadeAngle = 0;
     }
   }
   var panel = document.createElement("div");

@@ -1219,10 +1219,15 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
    right over the info strip; app-sc2000.js anchors
    it to the strip in the city, this is the corner
    it keeps elsewhere. */
+/* v7.238 (Shoma 06:16): opened from the left toolbar
+   button, the player starts a bit larger (was
+   min(39vw,150px)); the city anchor still sets its
+   own inline width, so the permanent city player
+   keeps fitting the info strip. */
 .hv-vp{ left:auto; right:6px;
   top:calc(env(safe-area-inset-top,0px) + 104px);
-  transform:none; width:min(39vw,150px); padding:2px; }
-.hv-vp.hv-vp-wide{ width:min(54vw,206px); }
+  transform:none; width:min(52vw,210px); padding:2px; }
+.hv-vp.hv-vp-wide{ width:min(72vw,300px); }
 .hv-vp-titlebar{ height:14px; padding:0 2px; }
 .hv-vp-title{ font-size:10px; }
 .hv-vp-x{ width:13px; height:11px; font-size:9px; line-height:11px; }
@@ -1323,25 +1328,20 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
   border:1px solid; border-color:#808080 #fff #fff #808080; }
 .hv-vp-list-title{ flex:1; min-width:0; white-space:nowrap;
   overflow:hidden; text-overflow:ellipsis; }
-/* v7.215 (Shoma 2026-12-18 04:59): visible list button
-   in the title bar, kept in the city too (min/max/close
-   hide there, this does not), so opening the selection
-   list never depends on tapping the picture alone. */
-.hv-vp-listbtn{ width:auto; padding:0 5px; font-size:11px;
-  white-space:nowrap; touch-action:manipulation; }
-.hv-vp.hv-vp-city .hv-vp-listbtn{ height:14px; font-size:9px;
-  padding:0 4px; }
+/* v7.238: no list button in the title bar (Shoma 06:16). */
 
 /* ===== v7.222 (Shoma 2026-12-18 05:15): BGM loading =====
    Picking a track cuts the old one at once, but the new track
    can take seconds to arrive; show the load until it plays.
    v7.236 (Shoma 06:12): no spinning badge in the corner. The
-   speaker itself darkens along a circle -- a dark sector with
-   a fading trail sweeps round over the speaker icon, so the
-   speaker is swallowed by the darkening as it passes. */
+   speaker itself darkens along a circle. v7.237 (Shoma
+   06:13): colour fills in gradually round the centre of the
+   speaker icon -- a navy sector grows slice by slice over
+   the speaker silhouette until it is fully coloured, then
+   repeats (sector painted in app-bgm.js paintShade). */
 #hvBgmBtn{ position:relative; overflow:hidden; }
 .hv-bgm-loadshade{ position:absolute; inset:0; z-index:2;
-  display:none; pointer-events:none; background:rgba(0,0,0,.78);
+  display:none; pointer-events:none; background:rgba(0,0,128,.82);
   -webkit-mask-size:24px 24px,100% 100%; mask-size:24px 24px,100% 100%;
   -webkit-mask-position:center,center; mask-position:center,center;
   -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
