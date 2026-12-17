@@ -105,4 +105,9 @@ window.DAMPLOW_BGM_TRACKS = [
     license: "none (not stated)",
     file: "damplow-bgm-seibo-tachi-no-lullaby-instrumental.json",
     cacheKey: "damplow.bgmB64.seibo-tachi-no-lullaby-instrumental" },
+  { id: "guitar-hiki-instrumental", title: "ギター弾きを見ませんか", sub: "Instrumental",
+    author: "久保田早紀", source: "vocal separation",
+    license: "none (not stated)",
+    file: "damplow-bgm-guitar-hiki-instrumental.json",
+    cacheKey: "damplow.bgmB64.guitar-hiki-instrumental" },
 ];
