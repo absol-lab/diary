@@ -570,7 +570,7 @@ function resetDestruction(){
    c.vx=skyWind.vx;c.vy=skyWind.vy;});
 }
 var resetBtn=document.createElement("button");resetBtn.type="button";resetBtn.className="sc-tool";
-resetBtn.textContent="最初";
+resetBtn.innerHTML=window.DamplowButtonIcons.html("start");resetBtn.setAttribute("aria-label","最初に戻す");resetBtn.title="最初に戻す";
 resetBtn.addEventListener("click",function(){
  if(window.confirm("東京湾岸の街を最初の姿に戻す？")){baseMap();densifyHouses();
   resetDestruction();interior=null;
@@ -922,17 +922,19 @@ function heliHoldBtn(label,css,onDown,onUp){
    floating over the glass above the lip. The stick
    moved left and the collective right in the panel
    layout so nothing drawn sits under the buttons. */
-var heliMgBtn=heliHoldBtn("機関銃",
+var heliMgBtn=heliHoldBtn(window.DamplowButtonIcons.html("mg","sc-weapon-icon"),
  "left:calc(50% - 60px);bottom:10px;width:60px;height:50px;"+
  "font-size:15px",
  function(){heliWeapon.mgHeld=true;},
  function(){heliWeapon.mgHeld=false;});
-var heliMslBtn=heliHoldBtn("ミサイル",
+var heliMslBtn=heliHoldBtn(window.DamplowButtonIcons.html("missile","sc-weapon-icon"),
  "left:calc(50% + 4px);bottom:10px;width:60px;height:50px;"+
  "font-size:14px",
  function(){if(typeof gzHeliFireMissile==="function")
   gzHeliFireMissile();},
  function(){});
+heliMgBtn.setAttribute("aria-label","機関銃");heliMgBtn.title="機関銃";
+heliMslBtn.setAttribute("aria-label","ミサイル");heliMslBtn.title="ミサイル";
 function heliLever(css,vertical,label){
  var base=document.createElement("div");
  base.setAttribute("role","slider");
@@ -1075,7 +1077,7 @@ anomalyBtn.type="button";anomalyBtn.className="sc-tool";
 anomalyBtn.style.cssText="position:absolute;right:6px;"+
  "bottom:6px;z-index:4;width:36px;min-height:36px;"+
  "padding:0;font-size:18px;font-weight:700";
-anomalyBtn.innerHTML="！";
+anomalyBtn.innerHTML=window.DamplowButtonIcons.html("anomaly","sc-anomaly-icon");anomalyBtn.setAttribute("aria-label","異常");anomalyBtn.title="異常";
 stage.appendChild(anomalyBtn);
 var anomalyPanel=document.createElement("div");
 /* v7.167 (Shoma 2026-12-17 23:16): scroll vertically
@@ -1148,9 +1150,8 @@ function gzAnomalyBlink(){
  var un=gzAnomalies.some(function(a){return !a.ack;});
  var on=un&&Math.floor(performance.now()/420)%2===0;
  anomalyBtn.style.background="";
- anomalyBtn.style.color=on?"#d40000":"";
- anomalyBtn.style.textShadow=on?
-  "0 0 6px rgba(212,0,0,0.85),0 0 2px rgba(212,0,0,0.9)":"";
+ anomalyBtn.style.filter=on?
+  "drop-shadow(0 0 5px rgba(212,0,0,0.95)) brightness(1.35)":"";
 }
 var gzAnomalyTimer=setInterval(gzAnomalyBlink,210);
 function gzAnomalyRender(){
@@ -1355,7 +1356,7 @@ msgEl.addEventListener("click",function(){
    too. */
 var beamBtn=document.createElement("button");beamBtn.type="button";
 beamBtn.className="sc-tool";
-beamBtn.innerHTML='<span class="chip" style="background:#7fc4ff"></span>ビーム<br>撃つ';
+beamBtn.innerHTML=window.DamplowButtonIcons.html("beam");beamBtn.setAttribute("aria-label","ビーム撃つ");beamBtn.title="ビーム撃つ";
 toolsEl.appendChild(beamBtn);
 /* v7.29 (Shoma 2026-12-16 21:34): pressing the beam
    button opens the beam-type choice first -- normal /
@@ -1659,19 +1660,26 @@ window.addEventListener("storage",function(e){
 function syncTools(){
  Array.prototype.forEach.call(toolsEl.querySelectorAll(".sc-tool"),function(b){
   if(b.dataset.tool)b.classList.toggle("on",b.dataset.tool===tool);});
- labelsBtn.innerHTML='<span class="chip" style="background:#f2ead8"></span>地名<br>'+
-  (labelsOn?"表示":"非表示");
+ labelsBtn.innerHTML=window.DamplowButtonIcons.html("labels")+
+  '<span class="damplow-btn-state">'+(labelsOn?"地名表示":"地名なし")+'</span>';
+ labelsBtn.setAttribute("aria-label",labelsOn?"地名を非表示":"地名を表示");
+ labelsBtn.title=labelsOn?"地名を非表示":"地名を表示";
  labelsBtn.classList.toggle("on",labelsOn);
  labelsBtn.setAttribute("aria-pressed",labelsOn?"true":"false");
- camFocusBtn.innerHTML='<span class="chip" '+
-  'style="background:#3c3c3e"></span>'+
-  (camFocusMode==="godzilla"?"ゴジラ<br>焦点":"自由<br>視点");
+ camFocusBtn.innerHTML=window.DamplowButtonIcons.html("focus")+
+  '<span class="damplow-btn-state">'+
+  (camFocusMode==="godzilla"?"ゴジラ焦点":"自由視点")+'</span>';
+ camFocusBtn.setAttribute("aria-label",
+  camFocusMode==="godzilla"?"自由視点":"ゴジラ焦点");
+ camFocusBtn.title=camFocusMode==="godzilla"?"自由視点":"ゴジラ焦点";
  camFocusBtn.classList.toggle("on",camFocusMode==="godzilla");
  var _tm2=damplowTimeMode();
- timeModeBtn.innerHTML='<span class="chip" style="background:'+
-  (_tm2==="morning"?"#f2c14e":_tm2==="night"?"#2c3e70":"#9db8c8")+
-  '"></span>時間帯<br>'+
-  (_tm2==="morning"?"朝":_tm2==="night"?"夜":"実時刻");
+ timeModeBtn.innerHTML=window.DamplowButtonIcons.html("time")+
+  '<span class="damplow-btn-state">'+
+  (_tm2==="morning"?"朝":_tm2==="night"?"夜":"実時刻")+'</span>';
+ timeModeBtn.setAttribute("aria-label","時間帯："+
+  (_tm2==="morning"?"朝":_tm2==="night"?"夜":"実時刻"));
+ timeModeBtn.title=timeModeBtn.getAttribute("aria-label");
  timeModeBtn.classList.toggle("on",_tm2!=="real");
  var _wx2=damplowWeatherMode();
  /* v7.223 (Shoma 2026-12-18 05:16): left weather button is
@@ -1694,14 +1702,18 @@ function syncTools(){
  weatherModeBtn.title="天候変更：現在 "+_wx2.label+"（houseとcity共通）";
  camFocusBtn.setAttribute("aria-pressed",
   camFocusMode==="godzilla"?"true":"false");
- streetBtn.innerHTML='<span class="chip" '+
-  'style="background:#b3543f"></span>'+
-  (streetArm?"場所を<br>押して":"煽り<br>視点");
+ streetBtn.innerHTML=window.DamplowButtonIcons.html("low")+
+  '<span class="damplow-btn-state">'+
+  (streetArm?"場所を押して":"煽り視点")+'</span>';
+ streetBtn.setAttribute("aria-label",streetArm?"立つ場所を押して":"煽り視点");
+ streetBtn.title=streetBtn.getAttribute("aria-label");
  streetBtn.classList.toggle("on",
   (streetMode&&!streetCam.heli)||streetArm);
- heliBtn.innerHTML='<span class="chip" '+
-  'style="background:#5a6e4a"></span>'+
-  (heliArm?"ヘリを<br>押して":"ヘリ<br>視点");
+ heliBtn.innerHTML=window.DamplowButtonIcons.html("heli")+
+  '<span class="damplow-btn-state">'+
+  (heliArm?"ヘリを押して":"ヘリ視点")+'</span>';
+ heliBtn.setAttribute("aria-label",heliArm?"飛んでるヘリを押して":"ヘリ視点");
+ heliBtn.title=heliBtn.getAttribute("aria-label");
  heliBtn.classList.toggle("on",
   (streetMode&&streetCam.heli)||heliArm);
  streetBtn.setAttribute("aria-pressed",

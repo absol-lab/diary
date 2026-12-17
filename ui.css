@@ -1365,3 +1365,12 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
   background:rgba(0,0,0,.45); pointer-events:none; }
 .hv-bgm-jacket-spin .hv-bgm-spinner{ width:22px; height:22px;
   border-width:3px; vertical-align:0; }
+
+/* v7.265: Shoma-supplied GPT button icons. The artwork is
+   transparent; the existing grey Win95 face stays visible. */
+.damplow-btn-icon{display:block;object-fit:contain;image-rendering:pixelated;pointer-events:none;-webkit-user-drag:none;user-select:none}
+.hv-cam-bar .hv-kenney-btn .damplow-btn-icon{width:28px;height:28px;margin:auto}
+#simCity .sc-tool .damplow-btn-icon{width:30px;height:30px;margin:0 auto}
+#simCity .sc-tool .damplow-btn-state{display:block;font-size:8px;line-height:1.05;white-space:nowrap}
+#simCity .sc-anomaly-icon{width:31px;height:31px;margin:auto}
+#simCity .sc-weapon-icon{width:42px;height:42px;margin:auto}

@@ -1268,10 +1268,7 @@ function renderHome(){
     b.type = 'button'; b.id = 'pmindPhotoBtn';
     b.setAttribute('aria-label', 'フォトモード');
     b.title = 'フォトモード';
-    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
-      '<rect x="3" y="7" width="18" height="13" fill="#8a8a8a" stroke="#222"/>' +
-      '<circle cx="12" cy="13.5" r="4" fill="#cfe8f8" stroke="#222"/>' +
-      '<rect x="8" y="4" width="8" height="3" fill="#666" stroke="#222"/></svg>';
+    b.innerHTML = window.DamplowButtonIcons.html('photo');
     b.addEventListener('click', function () { pmOpenPhoto(b); });
     bar.appendChild(b);
   }

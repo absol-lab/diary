@@ -1,7 +1,7 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= self update ================= */
-const APP_VERSION='7.264';
+const APP_VERSION='7.265';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v5.39: bottom-right version badge removed (Shoma 2026-12-14).
    Header version (verbadge) and SimCity title-bar version remain. */
@@ -29,7 +29,7 @@ function warmNewVersionShell(latest){
   const v=latest.replace('.','');
   const files=['app.css','ui.css','charm.css','app-core.js',
     'app-diary.js','app-display.js','app-settings.js','app-sync.js','app-memo.js',
-    'app-update.js','app-todo.js','app-home.js','app-money.js',
+    'app-update.js','app-button-icons.js','app-todo.js','app-home.js','app-money.js',
     'app-init.js','hv-world.js','app-bgm.js','app-sc2000.js','app-assets.js',
     'app-bgm-tracks.js','app-notifications.js','city.js'];
   let i=0;

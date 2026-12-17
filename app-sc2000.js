@@ -1570,16 +1570,16 @@
       bar.appendChild(b);
       return b;
     }
-    var sliderBtn = mkBarBtn(ICONS.sliders, "Damphouse設定", function () {
+    var sliderBtn = mkBarBtn(window.DamplowButtonIcons.html("settings"), "Damphouse設定", function () {
       var open = box.style.display === "none";
       box.style.display = open ? "" : "none";
       sliderBtn.classList.toggle("on", open);
     });
-    mkBarBtn(ICONS.video, "Video Player", function () {
+    mkBarBtn(window.DamplowButtonIcons.html("video"), "Video Player", function () {
       window.HVVideoPlayer.toggle();
     });
     if (info) {
-      var infoBtn = mkBarBtn(ICONS.info, "情報", function () {
+      var infoBtn = mkBarBtn(window.DamplowButtonIcons.html("info"), "情報", function () {
         var open = info.style.display === "none";
         info.style.display = open ? "" : "none";
         infoBtn.classList.toggle("on", open);
