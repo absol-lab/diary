@@ -498,9 +498,10 @@
     btn.setAttribute("aria-pressed", listOpen ? "true" : "false");
     if (loadingEl) {
       if (lt) {
-        loadingEl.innerHTML =
-          '<span class="hv-bgm-spinner" aria-hidden="true"></span>' +
-          '<span></span>';
+        /* v7.239 (Shoma 06:14): the spinning mark itself sits
+           on the album jacket in the list below; this line is
+           just the words. */
+        loadingEl.innerHTML = '<span></span>';
         loadingEl.lastChild.textContent =
           "「" + lt.title + "」を読み込み中…";
         loadingEl.style.display = "flex";
@@ -538,9 +539,12 @@
       html += '<div style="padding:10px 8px;font-size:14px;color:#222">見つからなかった</div>';
     }
     groups.forEach(function (g) {
-      var artistOpen = bgmArtistOpen(expandedArtists, g.author, searchQuery);
       var hasCurrent = g.tracks.some(function (t) { return t.id === currentId(); });
       var hasLoading = g.tracks.some(function (t) { return t.id === loadingId; });
+      /* v7.239: the group holding the loading track opens by
+         itself, so the album (and its spinner) is visible. */
+      var artistOpen = hasLoading ||
+        bgmArtistOpen(expandedArtists, g.author, searchQuery);
       var queuedHere = g.tracks.filter(function (t) {
         return bgmQueue.indexOf(t.id) >= 0;
       }).length;
@@ -552,9 +556,7 @@
         'border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;' +
         '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">' +
         '<span style="flex:1;min-width:0">' + g.author +
-        (hasLoading && !artistOpen
-          ? ' <span class="hv-bgm-spinner hv-bgm-spinner-light" role="status" aria-label="読み込み中"></span>'
-          : hasCurrent && on && !artistOpen ? ' ▶' : '') +
+        (hasCurrent && on && !artistOpen ? ' ▶' : '') +
         ((orderEditing || bgmMode === "order") && queuedHere && !artistOpen
           ? ' <span style="font-size:12px;font-weight:normal">（' + queuedHere + '曲）</span>' : '') +
         '</span><span aria-hidden="true">' + (artistOpen ? '▾' : '▸') + '</span></button>';
@@ -563,7 +565,12 @@
       var cur = t.id === currentId();
       var qIndex = bgmQueue.indexOf(t.id);
       var queued = qIndex >= 0 && (orderEditing || bgmMode === "order");
-      var mark = loadingId === t.id
+      /* v7.239 (Shoma 06:14): グルグルはボタンの中のアルバム
+         のところ -- the spinner sits on the album jacket at
+         the right of the row, not in this left-hand mark.
+         Only a track with no jacket keeps the mark spinner. */
+      var jacket = jacketOf(t);
+      var mark = (loadingId === t.id && !jacket)
         ? '<span class="hv-bgm-spinner' + (cur ? ' hv-bgm-spinner-light' : '') +
           '" role="status" aria-label="読み込み中"></span>' :
         (orderEditing && qIndex >= 0 ? String(qIndex + 1) :
@@ -582,10 +589,14 @@
         '<span style="flex:1;min-width:0">' + t.title +
         (t.sub ? ' <span style="font-size:12px;opacity:.8">(' + t.sub + ')</span>' : '') +
         '<br><span style="font-size:12px;opacity:.8">' + t.author + '</span></span>' +
-        (jacketOf(t) ? '<img alt="" loading="lazy" width="44" height="44" src="' + jacketOf(t) + '" ' +
-          'style="flex:0 0 44px;width:44px;height:44px;image-rendering:pixelated;' +
-          'border:1px solid;border-color:#808080 #fff #fff #808080" ' +
-          'onerror="this.style.display=\'none\'">' : '') +
+        (jacket ? '<span class="hv-bgm-jacket">' +
+          '<img alt="" loading="lazy" width="44" height="44" src="' + jacket + '" ' +
+          'onerror="this.style.display=\'none\'">' +
+          (loadingId === t.id
+            ? '<span class="hv-bgm-jacket-spin" role="status" aria-label="読み込み中">' +
+              '<span class="hv-bgm-spinner hv-bgm-spinner-light" aria-hidden="true"></span></span>'
+            : '') +
+          '</span>' : '') +
         '</button>';
       });
     });
