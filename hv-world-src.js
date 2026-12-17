@@ -4343,11 +4343,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        from the back). faceUV per face: +z upright, -z upright
        and unmirrored, the other four faces sample a plain
        dark corner of the texture so no text smears round
-       the edges. */
+       the edges.
+       v7.208 (Shoma 2026-12-18 04:45: 実験場が反転してる):
+       the v5.33 values fixed the vertical flip but left U
+       running the wrong way on BOTH broad faces, so the text
+       read mirrored from either side (upright, but reversed).
+       Babylon's box puts u=faceUV.z at the +x corner and
+       u=faceUV.x at the -x corner on the +z face; viewed from
+       +z the screen-right is -x, so u must fall as x rises:
+       (1,1,0,0). The -z face is the mirror image: (0,0,1,1).
+       V is unchanged from v5.33. */
     var darkUV = new Vector4(0.02, 0.02, 0.05, 0.05);
     var board = MeshBuilder.CreateBox("labSignBoard" + seq,
       { width: w || 1.9, height: 0.53, depth: 0.05,
-        faceUV: [new Vector4(0, 1, 1, 0), new Vector4(1, 0, 0, 1),
+        faceUV: [new Vector4(1, 1, 0, 0), new Vector4(0, 0, 1, 1),
           darkUV, darkUV, darkUV, darkUV] }, scene);
     board.position.set(OX - px, 1.05, pz - OZ);
     board.material = m; board.isPickable = false;
