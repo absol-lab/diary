@@ -7889,6 +7889,9 @@ function gzJawDrop(){
    the same charge -> inhale -> gachan -> silence -> fire
    sequence from phase 0, never a shortcut to the shaft. */
 function gzStartBeam(){
+ /* v7.159: no beam before landfall, on any path;
+    a pre-landfall request queues until he lands. */
+ if(gz.landed===false){gz.beamQueued=true;return;}
  /* v7.59: wake the context and fetch/decode the charge,
     fin, gachan and beam clips at the start of the act, not
     at the first cue. The automatic act never passed through
@@ -8045,13 +8048,13 @@ function gzActUpdate(dt){
      gzHeli.state!=="fly")){
   gz.heliStage=0;gz.heliAggro=0;
  }
- if(gz.beamQueued)gzStartBeam();
+ if(gz.beamQueued&&gz.landed!==false)gzStartBeam();
  /* v6.66 (Shoma 06:35): no attacks until he has
     landed -- fins, swimming and wading the shallows
     are quiet. The natural act pool (bite, claw,
     tail, ram, stomp, roar, beam) only opens at
-    landfall; the test button still fires through
-    gzTestBeam/gzStartBeam above. */
+    landfall; the test button queues through
+    gzTestBeam and also waits for landfall (v7.159). */
  if(gz.landed===false&&gz.act==="none"){
   gz.actT=Math.max(gz.actT,0.6);gz.charge=0;return;
  }
@@ -8080,8 +8083,9 @@ function gzActUpdate(dt){
    /* v6.65 (Shoma 06:31): the natural beam waits until
       a while after landfall -- not on appearance, not
       while swimming, not just ashore. He advances into
-      the town first. The test button is not gated: it
-      queues/starts through gzTestBeam directly. */
+      the town first. The test button may start sooner
+      than this natural wait, but never before landfall
+      itself (v7.159). */
    var beamReady=gz.beamCd<=0&&gz.landed!==false&&
     (gz.landT==null||gz.landT>=45);
    if(heliFoe&&gz.heliStage>=3){
@@ -15750,10 +15754,11 @@ function gzTestBeam(){
   HVVideoPlayer.preloadClip("damplow-video-godzilla-beam.json");
  if(gz.mode==="absent"||gz.mode==="leave"||gz.mode==="dead"){
   gzStartOmen(godzillaRoute());gz.beamQueued=true;
-  msg="地鳴りが近づいてくる…町に入ったらチャージ開始";
- }else if(gz.mode==="omen"||gz.mode==="approach"){
+  msg="地鳴りが近づいてくる…上陸したらチャージ開始";
+ }else if(gz.mode==="omen"||gz.mode==="approach"||
+    gz.landed===false){
   gz.beamQueued=true;
-  msg="町に入ったらチャージ開始";
+  msg="上陸したらチャージ開始";
  }else if(gz.act==="beam"){
   gzBeamArmStage2();
  }else{
