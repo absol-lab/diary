@@ -299,6 +299,27 @@ function feedbackOutbox(){
 function feedbackSaveOutbox(a){
   try{ localStorage.setItem(FEEDBACK_OUTBOX, JSON.stringify(a)); }catch(e){}
 }
+/* v7.205 (Shoma 2026-12-18 04:39): feedback that an update
+   has dealt with gets its check automatically in the log.
+   The link lives in the changelog, not in the feedback file
+   (which stays append-only): a shipment that answers
+   feedback carries "fbIds":["<feedback id>",...] on its
+   APP_CHANGELOG entry (next to "fb":"<poster name>"), and
+   the log below derives ［x］対応済み v<版> from that.
+   Nothing to tick by hand when shipping -- adding the
+   changelog entry is the tick. If several versions list
+   the same id, the earliest one is the version shown. */
+function feedbackDoneMap(list){
+  const src=Array.isArray(list)?list
+    :(typeof APP_CHANGELOG!=='undefined'?APP_CHANGELOG:[]);
+  const done={};
+  src.slice().reverse().forEach(e=>{
+    if(e && Array.isArray(e.fbIds)){
+      e.fbIds.forEach(id=>{ if(id && !done[id]) done[id]=e.v||''; });
+    }
+  });
+  return done;
+}
 function feedbackPanelHTML(){
   const pending=feedbackOutbox().length;
   const poster=feedbackPoster();
@@ -398,11 +419,16 @@ async function feedbackLoadList(){
     feedbackOutbox().forEach(x=>{ if(!ids.has(x.id)) items.push(Object.assign({},x,{pending:true})); });
     items=items.slice().sort((a,b)=>(b.at||0)-(a.at||0));
     if(!items.length){ el.textContent=relayCfg()?'まだ届いてないよ。':'同期の設定をすると、届いた意見がここに溜まっていくよ。'; return; }
+    const done=feedbackDoneMap();
     el.innerHTML=items.map(x=>{
       const d=new Date(x.at||0);
       const when=isNaN(d)?'':(d.getFullYear()+'/'+pad2(d.getMonth()+1)+'/'+pad2(d.getDate())+' '+pad2(d.getHours())+':'+pad2(d.getMinutes()));
+      const dv=(x.id && done[x.id])||'';
+      const check=dv
+        ? '<span style="font-weight:bold;color:#0a6b0a">［x］対応済み'+(dv?' v'+esc(dv):'')+'</span>　'
+        : '<span style="color:var(--muted)">［ ］</span>　';
       return '<div style="padding:10px 2px;border-bottom:1px solid var(--line);color:var(--text)">'+
-        '<div style="color:var(--muted);font-size:13px">'+esc(when)+(x.name?'・'+esc(x.name):'')+(x.version?'・v'+esc(x.version):'')+(x.pending?'・未送信':'')+'</div>'+
+        '<div style="color:var(--muted);font-size:13px">'+check+esc(when)+(x.name?'・'+esc(x.name):'')+(x.version?'・v'+esc(x.version):'')+(x.pending?'・未送信':'')+'</div>'+
         '<div style="white-space:pre-wrap;line-height:1.6">'+esc(x.text||'')+'</div></div>';
     }).join('');
   }catch(e){ el.textContent='読み込めなかった。'; }
