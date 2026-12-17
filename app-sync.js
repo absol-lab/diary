@@ -338,6 +338,61 @@ async function damplowCopyGuestShareLink(){
     if(st) st.textContent='コピーできませんでした。もう一度押してください。';
   }
 }
+/* Owner install link: same fragment-carried key idea as the
+   guest link, but it installs the OWNER config. It exists so
+   a fresh browser of Shoma's starts with the secret already
+   filled in, without embedding the secret in public code
+   (which would hand personal sync to every visitor). Only a
+   verified owner device can mint it, the receiving side
+   strips the hash at once and stays unverified (personal
+   hidden) until the relay ping below succeeds. This link is
+   a full key: never send it to a friend -- friends get the
+   guest link above. */
+function damplowOwnerInstallLink(){
+  const c=relayCfg();
+  if(!c || c.guest || !damplowPersonalVisible()) return '';
+  const payload=JSON.stringify({ url:c.url, secret:c.secret });
+  const b64=btoa(unescape(encodeURIComponent(payload)))
+    .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+  return location.origin + location.pathname + '#damplow-owner=' + b64;
+}
+async function damplowCopyOwnerInstallLink(){
+  const st=$('ownerlinkstat');
+  const link=damplowOwnerInstallLink();
+  if(!link){ if(st) st.textContent='同期を設定してから作れます。'; return; }
+  try{
+    await navigator.clipboard.writeText(link);
+    if(st) st.textContent='コピーしました。新しいブラウザで一度開くと、シークレットが記入済みの状態になります。ブックマークしておくと次からもそのままです。友人には送らないでください（友人は友人用リンクです）。';
+  }catch(e){
+    if(st) st.textContent='コピーできませんでした。もう一度押してください。';
+  }
+}
+/* An owner config installed from the link (or typed but never
+   tested) starts unverified with personal sections hidden.
+   Verify it once on open so the fresh browser becomes a
+   normal owner device by itself; a wrong secret simply stays
+   unverified and material-only, exactly like a guest. */
+let damplowOwnerVerifyTried=false;
+function damplowVerifyOwnerIfNeeded(){
+  if(damplowOwnerVerifyTried) return;
+  const c=relayCfg();
+  if(!c || c.guest || c.verified!==false) return;
+  damplowOwnerVerifyTried=true;
+  relayCall('ping').then(()=>{
+    const now=relayCfg();
+    if(!now || now.guest || now.url!==c.url || now.secret!==c.secret) return;
+    storeSet(LS_RELAY, JSON.stringify({ url:c.url, secret:c.secret, verified:true }));
+    damplowApplyPersonalVisibility();
+    if(typeof TodoDB!=='undefined' && !TodoDB && typeof loadTodo==='function') loadTodo();
+    if(currentView==='settings' && typeof renderSettings==='function') renderSettings();
+    renderSyncStatus();
+    try{ if(window.HVBGM && HVBGM.retryAfterRelay) HVBGM.retryAfterRelay(); }catch(e){}
+    try{ if(window.gzRetryAudioAfterRelay) gzRetryAudioAfterRelay(); }catch(e){}
+    try{ if(window.feedbackFlush) feedbackFlush(); }catch(e){}
+    syncNow('relay');
+  }).catch(()=>{ /* stays unverified: personal hidden */ });
+}
+setTimeout(damplowVerifyOwnerIfNeeded, 1200);
 
 async function driveFetch(path, opts){
   /* v2.23: sync transport is relay-only. GIS no longer carries sync;

@@ -440,7 +440,7 @@ function renderSettingsPanel(){
       '<div class="setbox" style="margin-top:12px">'+
       '<div class="setlabel">中継（Apps Script）</div>'+
       '<input class="textin" id="relayurl" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="中継の URL（https://script.google.com/macros/s/…）" value="'+escA(relayCfg() ? relayCfg().url : RELAY_URL_DEFAULT)+'">'+
-      '<input class="textin" id="relaysecret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="'+(relayCfg() ? '設定済み（変更する時だけ入力）' : 'シークレット')+'" value="" style="margin-top:8px">'+
+      '<input class="textin" id="relaysecret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="シークレット" value="'+escA(relayCfg() && !relayCfg().guest ? relayCfg().secret : '')+'" style="margin-top:8px">'+
       '<div class="setrow"><button class="btn primary" onclick="relaySaveAndTest()">保存して接続テスト</button>'+(relayCfg() ? '<button class="btn" onclick="relayClear()">中継を解除</button>' : '')+'</div>'+
       '<div class="syncstat" id="relaystat">'+(relayCfg() ? (damplowPersonalVisible() ? '設定済み' : '接続確認待ち') : '未設定')+'</div>'+
       '</div>'+
@@ -449,6 +449,11 @@ function renderSettingsPanel(){
       '<div class="setlabel">友人用共有</div>'+
       '<div class="setrow"><button class="btn primary" onclick="damplowCopyGuestShareLink()">友人用の共有リンクをコピー</button></div>'+
       '<div class="syncstat" id="sharelinkstat">リンクで入った端末では日記・Todo・メモ・人間的魅力・家計簿は表示されず、音楽・映像などの素材取得だけに使う形になります。リンク自体は鍵なので、友人以外には見せないでください。</div>'+
+      '</div>'+
+      '<div class="setbox" style="margin-top:12px">'+
+      '<div class="setlabel">本人用リンク（新しいブラウザ用）</div>'+
+      '<div class="setrow"><button class="btn primary" onclick="damplowCopyOwnerInstallLink()">本人用のリンクをコピー</button></div>'+
+      '<div class="syncstat" id="ownerlinkstat">新しいブラウザやパソコンでこのリンクを一度開くと、シークレットが最初から記入済みの状態で同期が始まります。ブックマークしておけば次からもそのままです。これは日記など全部に届く鍵なので、友人には絶対に送らないでください（友人は上の友人用リンクです）。</div>'+
       '</div>'+
       '<div class="setbox" style="margin-top:12px">'+
       '<div class="setlabel">写真用の Google 接続</div>'+
