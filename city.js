@@ -10549,6 +10549,78 @@ var gzHelis=gzHeliFleet.map(function(f,i){
   rad:f[1],altT:f[2],unlock:f[3],bank:0,pitchF:0,
   aimX:null,aimY:null,aimZ:205,cause:""};
 });
+/* v7.99 (Shoma 2026-12-17 16:48): Tokyo has
+   helicopters in the sky on an ordinary day too.
+   Four civilian machines (news / police / tour /
+   transport) fly their own loops over the city and
+   the bay from the moment the town opens, before
+   Godzilla appears and through the omen. They are
+   not the JMSDF response: no searchlight, no
+   weapons, not rideable. Once he has been reported
+   they clear the airspace like real civilian traffic
+   would, and drift back after he is gone. */
+var gzAmbientRoutes=[
+ [[18,88],[55,96],[95,90],[122,70],[105,52],[70,62],[35,68]],
+ [[22,38],[48,22],[78,30],[102,18],[118,38],[92,52],[58,48],[34,55]],
+ [[10,62],[38,58],[66,66],[94,58],[126,48],[110,34],[76,42],[42,40]],
+ [[126,96],[92,78],[62,84],[30,72],[16,44],[44,28],[80,16],[112,30]]];
+var gzAmbientHelis=gzAmbientRoutes.map(function(route,i){
+ var start=route[i%route.length];
+ return {t:i*37,x:start[0],y:start[1],alt:270+i*55,
+  altT:270+i*55,ang:0,beam:0,state:"fly",bank:0,
+  pitchF:0.12,route:route,wp:(i+1)%route.length,
+  spd:2.2+i*0.3,wait:0,aimX:start[0]+6,aimY:start[1],
+  aimZ:270+i*55,spin:0,roll:0};
+});
+function gzAmbientHelisUpdate(dt){
+ var danger=gzHeliPresent()&&gz.reported;
+ gzAmbientHelis.forEach(function(h){
+  if(h.t<0){
+   if(danger)return;
+   h.wait-=dt;
+   if(h.wait<=0){
+    var p=h.route[h.wp];
+    h.t=0;h.state="fly";h.x=p[0];h.y=p[1];
+    h.alt=h.altT;h.beam=0;
+    h.wp=(h.wp+1)%h.route.length;
+   }
+   return;
+  }
+  h.t+=dt;
+  var tx,ty,spd=h.spd;
+  if(danger){
+   /* clear the airspace: head for the nearest edge */
+   tx=h.x<W/2?-12:W+12;ty=h.y;spd=4.6;
+  }else{
+   var p2=h.route[h.wp];tx=p2[0];ty=p2[1];
+   if(Math.hypot(tx-h.x,ty-h.y)<3)
+    h.wp=(h.wp+1)%h.route.length;
+  }
+  var dx=tx-h.x,dy=ty-h.y,d=Math.hypot(dx,dy);
+  var prevAng=h.ang;
+  if(d>0.01){
+   var st=Math.min(d,spd*dt);
+   h.x+=dx/d*st;h.y+=dy/d*st;
+   h.ang=Math.atan2(dy,dx);
+  }
+  var dAng=h.ang-prevAng;
+  while(dAng>Math.PI)dAng-=Math.PI*2;
+  while(dAng<=-Math.PI)dAng+=Math.PI*2;
+  var bankT=Math.max(-0.45,Math.min(0.45,
+   (dt>0?dAng/dt:0)*0.5));
+  h.bank+=(bankT-h.bank)*Math.min(1,dt*2.2);
+  h.pitchF+=(0.12-h.pitchF)*Math.min(1,dt*2);
+  var tAlt=h.altT+Math.sin(h.t*0.5+h.wp)*10;
+  h.alt+=(tAlt-h.alt)*Math.min(1,dt*0.6);
+  h.beam=0;
+  h.aimX=h.x+Math.cos(h.ang)*6;
+  h.aimY=h.y+Math.sin(h.ang)*6;
+  h.aimZ=h.alt;
+  if(danger&&(h.x<-8||h.x>W+8)){
+   h.t=-1;h.wait=20+h.wp*7;
+  }
+ });
+}
 function gzWingLose(h,cause,explodeNow){
  if(h.t<0||h.state==="spin"||h.state==="gone")return;
  gzAnomaly("ヘリコプターが墜落した",h.x,h.y);
@@ -10848,6 +10920,7 @@ function gzHeliPresent(){
   gz.mode!=="dead"&&!(gz.fall>0.5);
 }
 function gzHeliUpdate(dt){
+ gzAmbientHelisUpdate(dt);
  var env=cityEnv();
  /* v6.69 (Shoma 07:53): no emergency broadcast while
     he is still swimming -- it waits for landfall. */
@@ -20637,6 +20710,9 @@ function drawStreet(dt,w,h){
  if(typeof gzHelis!=="undefined")gzHelis.forEach(function(hh){
   if(hh.t>=0)items.push({d:distT(hh.x,hh.y),
    type:"heliWing",o:hh});});
+ gzAmbientHelis.forEach(function(hh){
+  if(hh.t>=0)items.push({d:distT(hh.x,hh.y),
+   type:"heliWing",o:hh});});
  gzFish.forEach(function(f2){
   var fd=distT(f2.x,f2.y);
   if(fd<70)items.push({d:fd,type:"fish",o:f2});});
@@ -21330,6 +21406,9 @@ function drawCity(dt){
  if(gzHeli.t>=0)items.push({d:depthKey(gzHeli.x,gzHeli.y)+0.04,
   type:"heli"});
  gzHelis.forEach(function(hh){
+  if(hh.t>=0)items.push({d:depthKey(hh.x,hh.y)+0.04,
+   type:"heliWing",o:hh});});
+ gzAmbientHelis.forEach(function(hh){
   if(hh.t>=0)items.push({d:depthKey(hh.x,hh.y)+0.04,
    type:"heliWing",o:hh});});
  gzFish.forEach(function(f){
