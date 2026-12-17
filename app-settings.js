@@ -205,11 +205,13 @@ function bgmPanelHTML(){
    remembered per device; nothing is pre-selected on a
    fresh device so entries are never misattributed.
    v7.10 (Shoma 2026-12-16 12:08): friend tab renamed
-   たくみ -> とびた; a stored たくみ choice migrates. */
+   たくみ -> とびた; a stored たくみ choice migrates.
+   v7.131 (Shoma 2026-12-17 20:00): ゆうき added as a
+   third poster tab. */
 const FEEDBACK_FILE='damplow-feedback.json';
 const FEEDBACK_OUTBOX='diaryStandalone.feedbackOutbox';
 const FEEDBACK_POSTER='diaryStandalone.feedbackPoster';
-const FEEDBACK_POSTERS=['しょまん','とびた'];
+const FEEDBACK_POSTERS=['しょまん','とびた','ゆうき'];
 let feedbackSending=false;
 function feedbackPoster(){
   try{ let v=localStorage.getItem(FEEDBACK_POSTER)||'';
