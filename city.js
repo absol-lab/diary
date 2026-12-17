@@ -1198,6 +1198,142 @@ anomalyBtn.addEventListener("click",function(){
  anomalyPanel.style.display="block";
  anomalyPanel.scrollTop=0;
 });
+/* v7.178 (Shoma 2026-12-17 23:54): conversation log.
+   The bottom message bar only ever showed the latest
+   line, so every earlier line was lost. Tapping the
+   bar now opens the log; tabs split it by who is
+   speaking (fishermen/crew, Self-Defense Forces and
+   Coast Guard, civilians, press/government, other).
+   Lines are recorded centrally in updateStatus, the
+   one place every message-bar line passes through,
+   and kept on the device (newest 400). */
+var gzTalkLog=[],gzTalkLogTab="all";
+try{
+ var _tl=JSON.parse(localStorage.getItem(
+  "damplow.cityTalkLog.v1")||"[]");
+ if(Array.isArray(_tl))gzTalkLog=_tl.filter(function(e){
+  return e&&typeof e.text==="string"&&e.cat;}).slice(0,400);
+}catch(e){}
+function gzTalkLogCat(text){
+ var m=/^([^「]{1,24})「/.exec(text||"");
+ if(!m)return null;
+ var who=m[1];
+ if(/漁師|船員|船長|見張り|機関士|釣り人|漁協|漁船|港の作業員/.test(who))
+  return "sea";
+ if(/海上自衛隊|自衛隊|海保|ヘリ|作戦本部|観測|震電|駆逐艦|警官|消防/.test(who))
+  return "force";
+ if(/速報|キャスター|官房長官|政府|ニュース|通報/.test(who))
+  return "press";
+ if(/会社員|高校生|小学生|学生|母親|父親|友達|同僚|近所|市民|客|店員|店の人|駅員|通勤客|郵便|子供|先生|市場の人|作業員/.test(who))
+  return "civil";
+ return "other";
+}
+function gzTalkLogRecord(text){
+ if(!text||text.indexOf("「")<0)return;
+ var cat=gzTalkLogCat(text);
+ if(!cat)return;
+ if(gzTalkLog.length&&gzTalkLog[0].text===text)return;
+ var d=new Date();
+ gzTalkLog.unshift({text:text,cat:cat,
+  time:("0"+d.getHours()).slice(-2)+":"+
+   ("0"+d.getMinutes()).slice(-2)});
+ if(gzTalkLog.length>400)gzTalkLog.length=400;
+ try{localStorage.setItem("damplow.cityTalkLog.v1",
+  JSON.stringify(gzTalkLog));}catch(e){}
+ if(typeof gzTalkLogPanel!=="undefined"&&
+    gzTalkLogPanel.style.display!=="none")
+  gzTalkLogRender();
+}
+var gzTalkLogTabs=[["all","すべて"],["sea","船・漁師"],
+ ["force","自衛隊・海保"],["civil","民間人"],
+ ["press","報道・政府"],["other","その他"]];
+var gzTalkLogPanel=document.createElement("div");
+gzTalkLogPanel.setAttribute("role","dialog");
+gzTalkLogPanel.setAttribute("aria-label","会話ログ");
+gzTalkLogPanel.style.cssText="position:absolute;left:8px;"+
+ "right:8px;bottom:82px;z-index:6;max-height:64vh;"+
+ "display:none;flex-direction:column;"+
+ "background:rgba(18,20,26,0.96);color:#f0f2f4;"+
+ "border:2px solid #8a8f98;border-radius:6px;"+
+ "padding:8px;font-size:13px;line-height:1.5";
+root.appendChild(gzTalkLogPanel);
+["touchstart","touchmove","touchend"].forEach(function(n){
+ gzTalkLogPanel.addEventListener(n,function(e){
+  e.stopPropagation();},{passive:true});});
+function gzTalkLogEsc(s){
+ return String(s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",
+   '"':"&quot;","'":"&#39;"}[c];});
+}
+function gzTalkLogRender(){
+ var counts={all:gzTalkLog.length};
+ gzTalkLog.forEach(function(e){
+  counts[e.cat]=(counts[e.cat]||0)+1;});
+ var rows=gzTalkLog.filter(function(e){
+  return gzTalkLogTab==="all"||e.cat===gzTalkLogTab;});
+ gzTalkLogPanel.innerHTML=
+  '<div style="display:flex;align-items:center;gap:6px;'+
+  'padding:2px 2px 6px"><span style="flex:1;'+
+  'font-weight:700">会話ログ</span>'+
+  '<button type="button" data-talklog-close="1" style="'+
+  'font:inherit;color:#111;background:#c0c0c0;'+
+  'border:2px solid;border-color:#fff #000 #000 #fff;'+
+  'padding:2px 10px;-webkit-touch-callout:none;'+
+  'user-select:none">閉じる</button></div>'+
+  '<div style="display:flex;flex-wrap:wrap;gap:4px;'+
+  'padding:0 0 6px">'+gzTalkLogTabs.map(function(t){
+   var on=gzTalkLogTab===t[0];
+   return '<button type="button" data-talklog-tab="'+t[0]+
+    '" style="font:inherit;font-size:12px;padding:3px 8px;'+
+    'border-radius:999px;cursor:pointer;'+
+    '-webkit-touch-callout:none;user-select:none;'+
+    (on?"background:#f0f2f4;color:#111;border:1px solid #f0f2f4"
+       :"background:rgba(255,255,255,0.08);color:inherit;"+
+        "border:1px solid rgba(255,255,255,0.3)")+'">'+
+    t[1]+" "+(counts[t[0]]||0)+"</button>";
+  }).join("")+"</div>"+
+  '<div data-talklog-list="1" style="overflow-y:auto;'+
+  'overflow-x:hidden;touch-action:pan-y;'+
+  '-webkit-overflow-scrolling:touch;'+
+  'overscroll-behavior:contain;min-height:0">'+
+  (rows.length?rows.map(function(e){
+   return '<div style="padding:6px 8px;margin:0 0 5px;'+
+    'background:rgba(255,255,255,0.07);'+
+    'border:1px solid rgba(255,255,255,0.18);'+
+    'border-radius:4px"><span style="color:#9fd0ff;'+
+    'font-weight:700">'+gzTalkLogEsc(e.time||"")+
+    "</span>　"+gzTalkLogEsc(e.text)+"</div>";
+  }).join("")
+  :'<div style="padding:8px 4px;opacity:0.75">'+
+   "この種類の会話はまだない</div>")+"</div>";
+ Array.prototype.forEach.call(
+  gzTalkLogPanel.querySelectorAll("[data-talklog-tab]"),
+  function(b){b.addEventListener("click",function(){
+   gzTalkLogTab=b.dataset.talklogTab;gzTalkLogRender();});});
+ var closeBtn=gzTalkLogPanel.querySelector(
+  "[data-talklog-close]");
+ if(closeBtn)closeBtn.addEventListener("click",function(){
+  gzTalkLogPanel.style.display="none";});
+}
+msgEl.style.cursor="pointer";
+msgEl.setAttribute("role","button");
+msgEl.setAttribute("aria-label","会話ログを開く");
+msgEl.title="押すと会話ログ";
+var gzTalkLogHint=document.createElement("style");
+gzTalkLogHint.textContent="#scMsg{position:relative}"+
+ "#scMsg::after{content:'会話ログ ▸';position:absolute;"+
+ "right:6px;top:2px;font-size:10px;opacity:0.55;"+
+ "pointer-events:none}";
+document.head.appendChild(gzTalkLogHint);
+msgEl.addEventListener("click",function(){
+ var open=gzTalkLogPanel.style.display!=="none";
+ if(open){gzTalkLogPanel.style.display="none";return;}
+ gzTalkLogRender();
+ gzTalkLogPanel.style.display="flex";
+ var list=gzTalkLogPanel.querySelector(
+  "[data-talklog-list]");
+ if(list)list.scrollTop=0;
+});
 /* v6.83 (Shoma 09:35): he is about to appear on his
    own anyway -- the Godzilla appearance test button
    is gone. The beam button stays.
@@ -1531,6 +1667,8 @@ function updateStatus(){
   statusEl.innerHTML=_html;}
  if(updateStatus._m!==(msg||"")){updateStatus._m=msg||"";
   msgEl.textContent=msg||"";
+  if(typeof gzTalkLogRecord==="function")
+   gzTalkLogRecord(msg||"");
   /* v7.14: a line that did not come from the ambient
      conversation is a scripted beat -- talk waits */
   if(typeof gzTalk!=="undefined"&&msg!==gzTalk.cur)
