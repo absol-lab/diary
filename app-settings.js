@@ -147,6 +147,13 @@ function damplowToggleDeveloperModeRow(){
 }
 function renderSettingsMain(){
   $('settingsmain').innerHTML =
+    /* v7.211 (Shoma 2026-12-18 04:52): the current mode sits
+       at the very top of settings, not only on the bottom
+       toggle row, so anyone can confirm it in one look. */
+    '<div class="groupcard"><div style="padding:10px 0 12px">'+
+      '<div class="setlabel" style="font-size:16px;font-weight:700;color:var(--text)">今のモード：'+esc(damplowModeLabel())+'</div>'+
+      '<div class="syncstat">'+esc(damplowModeDetail())+'</div>'+
+    '</div></div>'+
     '<div class="groupcard">'+
       srow(SICON.aaBig, '文字設定', sizeName(), "openSettingsPanel('text')")+
       srow(SICON.leading, '行間', lhName(), "openSettingsPanel('leading')")+
@@ -459,7 +466,8 @@ function renderSettingsPanel(){
   if(settingsPanel==='developer'){
     p.innerHTML = panelShell('開発者モード',
       '<div class="setbox">'+
-      '<div class="setlabel">今の表示：'+(damplowDeveloperMode() ? '開発者モード' : '通常表示')+'</div>'+
+      '<div class="setlabel">今のモード：'+esc(damplowModeLabel())+'</div>'+
+      '<div class="syncstat">'+esc(damplowModeDetail())+'</div>'+
       (damplowDeveloperMode()
         ? '<div class="syncstat">日記・Todo・メモ・人間的魅力・家計簿・素材図鑑と同期の設定が使えます。選んだ表示は端末に保存され、開き直しても同じ表示から始まります。</div>'+
           '<div class="setrow"><button class="btn" onclick="damplowLeaveDeveloperMode()">通常表示に戻す</button></div>'
