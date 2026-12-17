@@ -2705,6 +2705,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // (people, props, pushable chairs, edit items) stays independent.
   var MERGE_PARTS = null; // every fbox/fcyl part is static furniture
   var bathFallback = {}; // primitive fixtures, hidden once real models land
+  var kitchenFallback = {};
   function fbox(name, w, h, d, px, py, pz, material, ry) {
     var mesh = box("1F", name, w, h, d, px, py, pz, material);
     if (ry) mesh.rotation.y = ry;
@@ -3889,19 +3890,30 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       fbox("shoeBoard", 0.36, 0.04, 1.12, 8.32, yy, 14.2, MAT.woodDark);
     });
     fcyl("umbrellaStand", 0.3, 0.55, 8.25, 0.275, 13.35, MAT.metal);
-    // kitchen: L counter, sink, stove, fridge, small table + stools
-    fbox("counterN", 2.6, 0.86, 0.62, 10.0, 0.43, 11.75, MAT.woodMid);
-    fbox("counterNTop", 2.66, 0.05, 0.68, 10.0, 0.885, 11.75, MAT.white);
-    fbox("counterW", 0.62, 0.86, 1.5, 8.95, 0.43, 13.9, MAT.woodMid);
-    fbox("counterWTop", 0.68, 0.05, 1.56, 8.95, 0.885, 13.9, MAT.white);
-    fbox("kitchenSink", 0.7, 0.06, 0.44, 9.5, 0.9, 11.75, MAT.metal);
-    fcyl("faucet", 0.045, 0.3, 9.5, 1.05, 11.52, MAT.metal);
-    fbox("stoveTop", 0.62, 0.04, 0.55, 8.95, 0.92, 13.55, MAT.black);
+    // kitchen: L counter, sink, stove, fridge, small table + stools.
+    // Primitive run is fallback only; the real openable units
+    // (loadKitchen) hide it piece by piece as they land.
+    kitchenFallback.north = [
+      fbox("counterN", 2.6, 0.86, 0.62, 10.0, 0.43, 11.75, MAT.woodMid),
+      fbox("counterNTop", 2.66, 0.05, 0.68, 10.0, 0.885, 11.75, MAT.white),
+      fbox("kitchenSink", 0.7, 0.06, 0.44, 9.5, 0.9, 11.75, MAT.metal)];
+    kitchenFallback.west = [
+      fbox("counterW", 0.62, 0.86, 1.5, 8.95, 0.43, 13.9, MAT.woodMid),
+      fbox("counterWTop", 0.68, 0.05, 1.56, 8.95, 0.885, 13.9, MAT.white),
+      fbox("stoveTop", 0.62, 0.04, 0.55, 8.95, 0.92, 13.55, MAT.black)];
     [[-0.15, -0.13], [0.15, -0.13], [-0.15, 0.13], [0.15, 0.13]].forEach(function (o) {
-      fcyl("burner", 0.17, 0.02, 8.95 + o[0], 0.945, 13.55 + o[1], MAT.woodDark);
+      kitchenFallback.west.push(
+        fcyl("burner", 0.17, 0.02, 8.95 + o[0], 0.945, 13.55 + o[1], MAT.woodDark));
     });
-    fbox("fridge", 0.78, 1.82, 0.72, 12.5, 0.91, 14.5, MAT.ceramic);
-    fbox("fridgeLine", 0.8, 0.03, 0.74, 12.5, 1.28, 14.5, MAT.metal);
+    kitchenFallback.fridge = [
+      fbox("fridge", 0.78, 1.82, 0.72, 12.5, 0.91, 14.5, MAT.ceramic),
+      fbox("fridgeLine", 0.8, 0.03, 0.74, 12.5, 1.28, 14.5, MAT.metal)];
+    Object.keys(kitchenFallback).forEach(function (k) {
+      kitchenFallback[k].forEach(function (m) {
+        m.metadata = { mergeKeep: true };
+      });
+    });
+    fcyl("faucet", 0.045, 0.3, 9.2, 1.05, 11.52, MAT.metal);
     fcyl("kitchenTableTop", 1.05, 0.05, 11.0, 0.74, 13.7, MAT.woodPale);
     fcyl("kitchenTableLeg", 0.09, 0.72, 11.0, 0.36, 13.7, MAT.woodDark);
     [[10.25, 13.15], [11.75, 14.25]].forEach(function (s) {
@@ -5641,6 +5653,224 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   }
   queuePayload(loadBathFixtures);
+  /* v7.266 (Shoma 2026-12-18 08:47: "surface texture only
+     would be best"): the kitchen is the openable C units
+     (3DAssets Fitted Kitchen + Home Appliances, CC0 --
+     every door/drawer has its hinge/slide and open clip)
+     re-skinned with A's surfaces (vinish kitchen, CC BY
+     4.0): oak fronts, pale worktop, brushed stainless
+     appliance skins, warm carcass, polished handles.
+     C shipped with no UVs at all, so box-projected UVs
+     (0.55m tile) were baked into the GLBs offline and the
+     A textures ride once in the payload, shared by every
+     unit. Tap a unit to open/close it. */
+  var kitchenFixtureState = { loaded: [], error: null, open: {} };
+  var kitchenUnits = {}; // id -> {groups, open}
+  function kitchenOpenToggle(id) {
+    var u = kitchenUnits[id];
+    if (!u) return kitchenFixtureState.open;
+    u.open = !u.open;
+    kitchenFixtureState.open[id] = u.open;
+    u.groups.forEach(function (g) {
+      g.loopAnimation = false;
+      g.play(false);
+      if (u.open) {
+        if (g.animatables && g.animatables[0] &&
+            g.animatables[0].masterFrame >= g.to - 0.01)
+          g.goToFrame(g.from);
+        g.speedRatio = 1;
+      } else {
+        if (g.animatables && g.animatables[0] &&
+            g.animatables[0].masterFrame <= g.from + 0.01)
+          g.goToFrame(g.to);
+        g.speedRatio = -1;
+      }
+    });
+    return kitchenFixtureState.open;
+  }
+  function loadKitchen() {
+    function getPart() {
+      return window.HV_KITCHEN_B64
+        ? Promise.resolve(window.HV_KITCHEN_B64)
+        : fetch("hv-kitchen-b64.js?v=7266").then(function (r) {
+            if (!r.ok) throw new Error("kitchen " + r.status);
+            return r.text();
+          }).then(function (t) {
+            (0, eval)(t); return window.HV_KITCHEN_B64;
+          });
+    }
+    /* [id, payloadKey, planX, planZ, baseY, ry, fallback] */
+    var specs = [
+      ["sink", "sink", 9.2, 11.72, 0, 0, "north"],
+      ["drawers", "drawers", 9.8, 11.72, 0, 0, "north"],
+      ["baseN", "base", 10.4, 11.72, 0, 0, "north"],
+      ["dishwasher", "dishwasher", 11.0, 11.78, 0, 0, "north"],
+      ["wallL", "wall", 9.2, 11.61, 1.48, 0, null],
+      ["glazed", "glazed", 9.8, 11.61, 1.48, 0, null],
+      ["wallR", "wall", 10.4, 11.61, 1.48, 0, null],
+      ["cooker", "cooker", 8.98, 13.55, 0, -Math.PI / 2, "west"],
+      ["baseW", "base", 8.92, 14.35, 0, -Math.PI / 2, "west"],
+      ["fridge", "fridge", 12.55, 14.55, 0, Math.PI, "fridge"]
+    ];
+    /* invisible tap targets, plan coords [id,x,y,z,w,h,d] */
+    var hitBoxes = [
+      ["sink", 9.2, 0.45, 11.95, 0.6, 0.9, 0.25],
+      ["drawers", 9.8, 0.45, 11.95, 0.6, 0.9, 0.25],
+      ["baseN", 10.4, 0.45, 11.95, 0.6, 0.9, 0.25],
+      ["dishwasher", 11.0, 0.45, 12.05, 0.6, 0.9, 0.25],
+      ["wallL", 9.2, 1.84, 11.8, 0.6, 0.72, 0.2],
+      ["glazed", 9.8, 1.84, 11.8, 0.6, 0.72, 0.2],
+      ["wallR", 10.4, 1.84, 11.8, 0.6, 0.72, 0.2],
+      ["cooker", 9.3, 0.5, 13.55, 0.25, 1.0, 0.6],
+      ["baseW", 9.15, 0.45, 14.35, 0.25, 0.9, 0.6],
+      ["fridge", 12.55, 0.95, 14.2, 0.62, 1.9, 0.25]
+    ];
+    (function kitchenPicking() {
+      var hitMat = mat("kitchenOpenHit", 1, 1, 1);
+      hitMat.alpha = 0; hitMat.disableLighting = true;
+      hitMat.disableDepthWrite = true;
+      hitMat.transparencyMode =
+        StandardMaterial.MATERIAL_ALPHABLEND;
+      hitBoxes.forEach(function (b) {
+        var m = MeshBuilder.CreateBox("kitchenOpenHit-" + b[0],
+          { width: b[4], height: b[5], depth: b[6] }, scene);
+        m.position.set(OX - b[1], b[2], b[3] - OZ);
+        m.material = hitMat; m.isPickable = true;
+        m.metadata = { kitchenOpen: b[0], noReflect: true,
+          neverGhost: true };
+        m.renderingGroupId = 3;
+        groups["1F"].push(m);
+        m.freezeWorldMatrix();
+      });
+      var down = null;
+      wrap.addEventListener("pointerdown", function (e) {
+        down = { x: e.clientX, y: e.clientY,
+          t: performance.now(), id: e.pointerId };
+      }, true);
+      wrap.addEventListener("pointerup", function (e) {
+        var d = down; down = null;
+        if (!d || d.id !== e.pointerId) return;
+        if (performance.now() - d.t > 450) return;
+        if (Math.hypot(e.clientX - d.x,
+            e.clientY - d.y) > 14) return;
+        if (e.target.closest && e.target.closest(
+            "button,input,a,.hv-room-controls,#hvVideoWin"))
+          return;
+        var rect = canvas.getBoundingClientRect();
+        var hit = scene.pick(e.clientX - rect.left,
+          e.clientY - rect.top, function (m) {
+            return !!(m.metadata &&
+              m.metadata.kitchenOpen && m.isEnabled());
+          });
+        if (hit && hit.hit && hit.pickedMesh)
+          kitchenOpenToggle(
+            hit.pickedMesh.metadata.kitchenOpen);
+      }, true);
+    })();
+    return getPart().then(function (part) {
+      try { delete window.HV_KITCHEN_B64; }
+      catch (e) { window.HV_KITCHEN_B64 = null; }
+      if (!part) throw new Error("kitchen payload missing");
+      var tex = {};
+      Object.keys(part.textures || {}).forEach(function (k) {
+        var t = new Texture(part.textures[k], scene);
+        t.wrapU = Texture.WRAP_ADDRESSMODE;
+        t.wrapV = Texture.WRAP_ADDRESSMODE;
+        tex[k] = t;
+      });
+      delete part.textures;
+      var skin = {
+        "A-Oak": [tex.oak, tex.oakNormal],
+        "A-Worktop": [tex.worktop, tex.worktopNormal],
+        "A-Steel": [tex.steel, tex.steelNormal]
+      };
+      function place(res, spec) {
+        var root = new TransformNode(
+          "kitchenUnit-" + spec[0], scene);
+        res.meshes.forEach(function (m) {
+          if (!m.parent) m.parent = root;
+          m.isPickable = false; m.receiveShadows = true;
+          m.metadata = { neverGhost: true };
+          if (m.material) {
+            var mt = m.material;
+            mt.maxSimultaneousLights = hvLightCap;
+            if ("directIntensity" in mt) mt.directIntensity = 2.6;
+            if ("emissiveIntensity" in mt) mt.emissiveIntensity = 0;
+            var sk = skin[mt.name];
+            if (sk && sk[0] && "albedoTexture" in mt) {
+              mt.albedoTexture = sk[0];
+              if (sk[1] && "bumpTexture" in mt)
+                mt.bumpTexture = sk[1];
+            }
+            /* no environment texture: full metal reads black */
+            if ("metallic" in mt && mt.metallic > 0.5) {
+              mt.metallic = 0.25;
+              if ("roughness" in mt)
+                mt.roughness = Math.max(mt.roughness, 0.3);
+            }
+          }
+          if (m.getTotalVertices && m.getTotalVertices() > 0)
+            addCaster(m);
+          groups["1F"].push(m);
+        });
+        res.transformNodes.forEach(function (n) {
+          if (!n.parent) n.parent = root;
+        });
+        root.computeWorldMatrix(true);
+        var min = new Vector3(1e9, 1e9, 1e9),
+            max = new Vector3(-1e9, -1e9, -1e9);
+        res.meshes.forEach(function (m) {
+          if (!m.getTotalVertices || !m.getTotalVertices())
+            return;
+          m.computeWorldMatrix(true);
+          var bb = m.getBoundingInfo().boundingBox;
+          min = Vector3.Minimize(min, bb.minimumWorld);
+          max = Vector3.Maximize(max, bb.maximumWorld);
+        });
+        var ry = spec[5];
+        root.rotation.y = ry;
+        var cx = (min.x + max.x) / 2, cz = (min.z + max.z) / 2;
+        var cos = Math.cos(ry), sin = Math.sin(ry);
+        root.position.set((OX - spec[2]) - (cx * cos + cz * sin),
+          spec[4] - min.y,
+          (spec[3] - OZ) - (-cx * sin + cz * cos));
+        var groupsOpen = (res.animationGroups || []).filter(
+          function (g) { return /open/i.test(g.name); });
+        if (!groupsOpen.length)
+          groupsOpen = res.animationGroups || [];
+        groupsOpen.forEach(function (g) {
+          g.loopAnimation = false;
+          g.stop(); g.goToFrame(g.from);
+        });
+        kitchenUnits[spec[0]] = { groups: groupsOpen,
+          open: false };
+        kitchenFixtureState.open[spec[0]] = false;
+        if (spec[6])
+          (kitchenFallback[spec[6]] || []).forEach(
+            function (m) { m.setEnabled(false); });
+        kitchenFixtureState.loaded.push(spec[0]);
+      }
+      var chain = Promise.resolve();
+      specs.forEach(function (spec) {
+        chain = chain.then(function () {
+          var b64 = part[spec[1]];
+          if (!b64) throw new Error("kitchen " + spec[1]);
+          return importPayloadB64(b64, null).then(
+            function (res) { place(res, spec); });
+        });
+      });
+      return chain.then(function () {
+        Object.keys(part).forEach(function (k) {
+          delete part[k];
+        });
+        refreshReflectionLists();
+      });
+    }).catch(function (e) {
+      kitchenFixtureState.error =
+        String(e && e.message || e);
+    });
+  }
+  queuePayload(loadKitchen);
   /* v7.221 (Shoma 2026-12-18 05:08): 空に竜. From the M3
      candidates he picked B Eastern Dragon and C Fire Dragon
      (both vinish.dev, CC BY 4.0; credit in settings). The
@@ -16301,6 +16531,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         scale: { unit: "1m", personHeight: 1.86, site: [34, 18], mainHouse: [11, 13], atelier: [6, 12], camp: [12, 14], wallHeight: WALL_H, interiorWallHeight: 2.55, campWallHeight: CAMP.wallH, atelierCeiling: 3.6 },
         secretDoorOpen: +secretDoor.open.toFixed(2),
         bathFixtures: bathFixtureState,
+        kitchenFixtures: kitchenFixtureState,
         se: window.HVSE ? window.HVSE.getState() : null,
         fps: Math.round(engine.getFps())
       };
@@ -16317,6 +16548,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     togglePlanHouse: function () { return togglePlanHouse(); },
     toggleBathOpen: function (kind) {
       return bathOpenToggle(kind);
+    },
+    toggleKitchenOpen: function (id) {
+      return kitchenOpenToggle(id);
     },
     getPlanHouse: function () { return { active: planHouse.active, mirrored: true }; },
     setWallMode: function (mode) {
