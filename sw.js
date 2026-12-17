@@ -1,4 +1,4 @@
-// Damplow service worker v7.119.
+// Damplow service worker v7.120.
 // Root fix for slow boots: the old worker changed cache name
 // every release, precached ~15MB of payloads with cache:'reload'
 // on install, then deleted the previous cache -- so every

@@ -8310,9 +8310,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
 
 
   /* Sixth person (v7.15): Diego Brando (Sketchfab CC BY model by
-     shamus, hv-diego-b64.js) with The World as his stand. Every
-     existing clip (the person5 library) was retargeted onto his
-     skeleton offline; The World got Idle/Guard/Punch/Taunt/Angry.
+     shamus, hv-diego-b64.js). Every existing clip (the person5
+     library) was retargeted onto his skeleton offline. His
+     Sketchfab The World was deleted (Shoma 2026-12-17 19:09:
+     the bad one may go) -- only the ASBR The World remains,
+     for the ASBR Diego. The World parts still inside this
+     payload file are disposed on load, never shown.
      Height 1.898m model -> 1.86m like the others. He roams like
      the house clones (repertoire + trips everywhere, outside
      included), fights through FIGHTERS, and the stand appears
@@ -8329,8 +8332,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     speedCur: 0, speedGoal: 0, cruise: 0.85, blend: 0,
     _emote: null, _emoteW: 0, _rootY: 0
   };
-  var dNode = null, standNode = null, dReady = false, dError = null;
-  var dClips = {}, wClips = {}, dBones = {}, dHand = null;
+  var dNode = null, dReady = false, dError = null;
+  var dClips = {}, dBones = {}, dHand = null;
   var D_WALK_NATURAL = 0.85; // same Walking clip as person5
   var DIEGO_SCALE = 1.86 / 1.898;
   var stand = { state: "hidden", t: 0, until: 0, x: person6.x, z: person6.z,
@@ -8345,8 +8348,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      (rights-ambiguous, not in this public repository; the fetch
      route is traceable, so not fully private) and is the stand
      shown for the ASBR Diego, moving on bas_s_nut / atk_5m /
-     atk_5h_0. The Sketchfab stand remains for the Sketchfab
-     Diego and as fallback until the ASBR model arrives. */
+     atk_5h_0. The Sketchfab stand was deleted 2026-12-17
+     19:09; until the ASBR model arrives there is no stand
+     at all (no fallback), and Diego attacks himself. */
   var waNode = null, waReady = false, waClips = {};
   /* v7.113 (Shoma 2026-12-17 18:26: The World's joints are
      broken in the app, clean in the M3 preview). ASBR clips
@@ -8398,60 +8402,44 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_DIEGO_B64"); }); }).then(function (res) {
       dNode = new TransformNode("diegoModel", scene);
       dNode.parent = person6Root;
-      standNode = new TransformNode("worldModel", scene);
-      standNode.parent = standRoot;
-      /* v7.16 fix (Shoma device video): Babylon's glTF loader
-         parents EVERYTHING in the file under a "__root__" mesh,
-         so the old "if (!m.parent)" reparenting never ran for
-         The World's meshes/armature -- the whole file stayed
-         under dNode via __root__, standRoot was empty, and
-         hiding/summoning it did nothing: The World was visibly
-         fused to Diego at all times. Force-reparent The World
-         under a wrapper carrying __root__'s own transform (the
-         loader's axis conversion), so standRoot really owns it. */
-      var gltfRoot = res.meshes.filter(function (m) {
-        return m.name === "__root__"; })[0] || null;
-      var standWrap = new TransformNode("worldWrap", scene);
-      standWrap.parent = standNode;
-      if (gltfRoot) {
-        standWrap.position.copyFrom(gltfRoot.position);
-        if (gltfRoot.rotationQuaternion)
-          standWrap.rotationQuaternion =
-            gltfRoot.rotationQuaternion.clone();
-        else standWrap.rotation.copyFrom(gltfRoot.rotation);
-        standWrap.scaling.copyFrom(gltfRoot.scaling);
+      /* The Sketchfab The World is deleted (Shoma 2026-12-17
+         19:09). Its meshes, armature/bones and World_* clips
+         still ride inside this payload file, so dispose them
+         on load: they never enter the scene, never animate,
+         and are never a fallback for the ASBR stand. */
+      (res.animationGroups || []).forEach(function (g) {
+        if (/^World_/.test(g.name)) { g.dispose(); return; }
+        dClips[g.name] = g;
+        g.start(true, 1.0);
+        g.setWeightForAllAnimatables(g.name === "Idle" ? 1 : 0);
+      });
+      var worldArm = res.transformNodes.filter(function (n) {
+        return n.name === "worldArmature"; })[0] || null;
+      var worldNodes = {};
+      if (worldArm) {
+        worldNodes[worldArm.uniqueId] = true;
+        worldArm.getDescendants().forEach(function (n) {
+          worldNodes[n.uniqueId] = true;
+        });
       }
       res.meshes.forEach(function (m) {
         var isStand = /^world/.test(m.name) ||
           (m.skeleton && /^world/i.test(m.skeleton.name || ""));
-        if (isStand) { m.parent = standWrap;
-          // skinned stand meshes carry stale bounding spheres
-          // while hidden; never let culling swallow the summon
-          m.alwaysSelectAsActiveMesh = true; }
-        else if (!m.parent) m.parent = dNode;
+        if (isStand) { m.dispose(); return; }
+        if (!m.parent) m.parent = dNode;
         m.isPickable = false; m.receiveShadows = true;
-        // v7.14 standing rule: every character, stand included,
-        // takes the room lighting through litPersonMesh
         litPersonMesh(m);
         if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
       });
       res.transformNodes.forEach(function (n) {
-        if (n.name === "worldArmature") n.parent = standWrap;
-        else if (!n.parent) n.parent = dNode;
-        if (!/^(world|diego)Armature$/.test(n.name)) dBones[n.name] = n;
+        if (worldNodes[n.uniqueId]) return;
+        if (!n.parent) n.parent = dNode;
+        if (n.name !== "diegoArmature") dBones[n.name] = n;
         if (n.name === "Right wrist_434") dHand = n;
       });
+      if (worldArm) worldArm.dispose();
       dNode.scaling.set(DIEGO_SCALE, DIEGO_SCALE, DIEGO_SCALE);
-      standNode.scaling.set(DIEGO_SCALE, DIEGO_SCALE, DIEGO_SCALE);
       dNode.rotation.y = 0; // faces +Z like the others
-      standNode.rotation.y = 0;
-      (res.animationGroups || []).forEach(function (g) {
-        if (/^World_/.test(g.name)) wClips[g.name.slice(6)] = g;
-        else dClips[g.name] = g;
-        g.start(true, 1.0);
-        g.setWeightForAllAnimatables(
-          (g.name === "Idle" || g.name === "World_Idle") ? 1 : 0);
-      });
       dReady = true;
       refreshReflectionLists();
     }).catch(function (e) { dError = String(e && e.message || e); });
@@ -8722,15 +8710,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   loadStandCallBubble(); // prefetch into cache before first fight
   loadStandVoice(); // same for the voice line
   function summonStand(now, until, owner, force) {
-    if (!dReady) return;
-    /* v7.96 (Shoma: The World still does not come out): the stand
-       only ever answered to the Sketchfab Diego (person6). The
-       ASBR Diego (person8) hunts and fights just as often -- he
-       is the one usually seen attacking -- and The World never
-       appeared for him at all. Either Diego can call it out now;
-       it accompanies whichever of them is hunting/fighting. */
-    owner = owner || person6;
-    var ownerKey = owner === person8 ? "diegoAsbr" : "diego";
+    /* Only the ASBR The World exists (Sketchfab one deleted
+       2026-12-17 19:09), so only the ASBR Diego can call it,
+       and only once its model has actually arrived -- before
+       that there is no stand and no call, rather than the
+       deleted model standing in. */
+    owner = owner || person8;
+    if (owner !== person8 || !waReady) return;
+    var ownerKey = "diegoAsbr";
     /* Ownership lock (Shoma 2026-12-17 19:11): both Diegos
        hunt-tick every frame; without this, each tick stole the
        one shared stand from the other, re-ran the appear
@@ -8771,8 +8758,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      Only the owning Diego counts, and only while the stand is
      actually out (appear/accompany, not vanishing/hidden). */
   function standAttacksFor(f) {
-    return !!(f && dReady &&
-      (f.key === "diego" || f.key === "diegoAsbr") &&
+    return !!(f && waReady &&
+      f.key === "diegoAsbr" &&
       stand.owner === f.p &&
       (stand.state === "appear" || stand.state === "accompany"));
   }
@@ -8858,13 +8845,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      a stand passes through furniture and people. */
   function updateStand(dt, now) {
     updateStandVoiceGain();
-    if (!dReady) return;
+    // only the ASBR Diego has a stand now (Sketchfab The World
+    // deleted 2026-12-17 19:09); no dReady gate -- the stand
+    // no longer depends on the Sketchfab Diego model loading
     var fightDiego = (typeof fight !== "undefined" &&
       fight.phase !== "none" && fight.a && fight.b)
-      ? (fight.a.key === "diego" || fight.a.key === "diegoAsbr"
-          ? fight.a
-          : fight.b.key === "diego" || fight.b.key === "diegoAsbr"
-            ? fight.b : null)
+      ? (fight.a.key === "diegoAsbr" ? fight.a
+          : fight.b.key === "diegoAsbr" ? fight.b : null)
       : null;
     var inFight = !!fightDiego;
     function huntCloseFor(q) {
@@ -8875,8 +8862,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // from 5m, and point-blank needs no sight line
       return d < 5 && (d < 2.6 || losClear(q, q._hunt.f.p));
     }
-    var huntOwner = huntCloseFor(person6) ? person6
-      : huntCloseFor(person8) ? person8 : null;
+    var huntOwner = huntCloseFor(person8) ? person8 : null;
     var huntClose = !!huntOwner;
     var caller = fightDiego ? fightDiego.p : huntOwner;
     if (caller && (stand.state === "hidden" ||
@@ -8954,17 +8940,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     standRoot.position.set(OX - stand.x, stand.y, stand.z - OZ);
     standRoot.rotation.y =
       Math.atan2(-Math.cos(stand.dir), Math.sin(stand.dir));
-    var useAsbr = stand.ownerKey === "diegoAsbr" && waReady;
+    // the ASBR model is the only stand there is
+    var useAsbr = waReady;
     if (useAsbr !== stand.shownAsbr) {
       stand.shownAsbr = useAsbr;
-      if (standNode) standNode.setEnabled(!useAsbr);
       if (waNode) waNode.setEnabled(useAsbr);
-      // silence the stand that just left the stage
-      if (useAsbr) {
-        Object.keys(wClips).forEach(function (n) {
-          wClips[n].setWeightForAllAnimatables(0);
-        });
-      } else {
+      if (!useAsbr) {
         // ASBR stand leaves: stop its clips outright and put
         // every bone back to rest (see waRest note above)
         Object.keys(waClips).forEach(function (n) {
@@ -8974,25 +8955,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         restoreWaRest();
       }
     }
-    if (standNode) {
-      var s = DIEGO_SCALE * (0.55 + 0.45 * ease);
-      standNode.scaling.set(s, s, s);
-    }
     if (waNode) {
       var ws = WA_SCALE * (0.55 + 0.45 * ease);
       waNode.scaling.set(ws, ws, ws);
     }
-    // clips: barrage while the stand attacks, guard in a brawl,
-    // idle float otherwise
-    var wantClip = standAttacking
-      ? (stand.punchSide ? "Punch_Left" : "Punch_Right")
-      : inFight ? "Guard" : "Idle";
+    // clips: punch barrage while the stand attacks, floating
+    // idle/guard otherwise; alternate the punching arm per hit
     if (standAttacking && fight.strikes !== stand.lastStrike) {
       stand.lastStrike = fight.strikes;
       stand.punchSide = 1 - stand.punchSide;
-      wantClip = stand.punchSide ? "Punch_Left" : "Punch_Right";
-      var pg = wClips[wantClip];
-      if (pg) { pg.stop(); pg.start(true, 1.7, pg.from, pg.to); }
     }
     if (useAsbr) {
       // native ASBR motions only: bas_s_nut float/idle (also the
@@ -9016,16 +8987,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           g.setWeightForAllAnimatables(1);
         } else if (g.isPlaying) {
           g.stop();
-        }
-      });
-    } else {
-      Object.keys(wClips).forEach(function (n) {
-        var g = wClips[n];
-        if (n === wantClip) {
-          if (!g.isPlaying) g.start(true, standAttacking ? 1.7 : 1.0);
-          g.setWeightForAllAnimatables(1);
-        } else {
-          g.setWeightForAllAnimatables(0);
         }
       });
     }
@@ -9535,7 +9496,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     var d = Math.hypot(t.p.x - p.x, t.p.z - p.z);
     if (d < 5 && (d < 2.6 || losClear(p, t.p)))
-      summonStand(now, now + 30000, p); // The World comes out for the kill (either Diego)
+      summonStand(now, now + 30000, p); // ASBR Diego only; no-op for the other
     if (d < 2.45 && losClear(p, t.p)) {
       // in range with line of sight: face them and press in;
       // updateFight starts the brawl from here (Diego cooldown
@@ -10000,10 +9961,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!axisOk) return false;
     fight.a = fa; fight.b = fb;
     fight.phase = "approach"; fight.t = 0; fight.strikes = 0;
-    // The World comes out the moment either Diego's brawl starts
-    if (fa.key === "diego" || fa.key === "diegoAsbr")
+    // The World comes out the moment the ASBR Diego's brawl starts
+    if (fa.key === "diegoAsbr")
       summonStand(now, now + 30000, fa.p, true);
-    else if (fb.key === "diego" || fb.key === "diegoAsbr")
+    else if (fb.key === "diegoAsbr")
       summonStand(now, now + 30000, fb.p, true);
     fight.clip = null; fight.hitClip = null;
     fight.midX = midX; fight.midZ = midZ; fight.axis = axis;
@@ -15618,7 +15579,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return { x: +person6.x.toFixed(2), z: +person6.z.toFixed(2),
         room: roomAt(person6.x, person6.z), mode: person6.mode,
         ready: dReady, error: dError,
-        clips: Object.keys(dClips), standClips: Object.keys(wClips),
+        clips: Object.keys(dClips), standClips: Object.keys(waClips),
         emote: person6._emote ? person6._emote.clip : null,
         stand: { state: stand.state, owner: stand.ownerKey,
           x: +stand.x.toFixed(2), z: +stand.z.toFixed(2),
