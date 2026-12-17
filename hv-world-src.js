@@ -5464,6 +5464,145 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   }
   queuePayload(loadBathFixtures);
+  /* v7.221 (Shoma 2026-12-18 05:08): 空に竜. From the M3
+     candidates he picked B Eastern Dragon and C Fire Dragon
+     (both vinish.dev, CC BY 4.0; credit in settings). The
+     models were decimated offline (102k/68k -> ~9k tris,
+     normal maps dropped, textures capped 256px, only the
+     Fly clip kept; 0.82MB each) and live in the lazy payload
+     hv-dragon-b64.js, fetched ONLY when the weather mode
+     "dragon" is first chosen -- normal play pays nothing.
+     Both circle above the house on opposite headings, the
+     eastern dragon higher and wider. City side draws sprite
+     frames baked from the same models (app-home.js). */
+  var dragonState = { wanted: false, loading: false,
+    loaded: [], error: null, dragons: [] };
+  function dragonModeOn() {
+    try {
+      return localStorage.getItem("damplow.weatherMode.v1") === "dragon";
+    } catch (e) { return false; }
+  }
+  function placeDragon(res, spec) {
+    var root = new TransformNode("dragon-" + spec.key, scene);
+    var inner = new TransformNode("dragon-" + spec.key + "-inner", scene);
+    inner.parent = root;
+    res.meshes.forEach(function (m) {
+      if (!m.parent) m.parent = inner;
+      m.isPickable = false;
+      m.metadata = { neverGhost: true };
+      litPersonMesh(m, false);
+    });
+    res.transformNodes.forEach(function (n) {
+      if (!n.parent) n.parent = inner;
+    });
+    root.computeWorldMatrix(true);
+    var min = new Vector3(1e9, 1e9, 1e9),
+        max = new Vector3(-1e9, -1e9, -1e9);
+    res.meshes.forEach(function (m) {
+      if (!m.getTotalVertices || !m.getTotalVertices()) return;
+      m.computeWorldMatrix(true);
+      var bb = m.getBoundingInfo().boundingBox;
+      min = Vector3.Minimize(min, bb.minimumWorld);
+      max = Vector3.Maximize(max, bb.maximumWorld);
+    });
+    var size = max.subtract(min);
+    var sc = spec.length / Math.max(size.x, size.z);
+    root.scaling.setAll(sc);
+    /* centre the model on the root so the flight circle is
+       the body centre, not a corner */
+    /* unscaled: root.scaling applies to the inner offset too */
+    var cx = (min.x + max.x) / 2,
+        cy = (min.y + max.y) / 2,
+        cz = (min.z + max.z) / 2;
+    inner.position.set(-cx, -cy, -cz);
+    var fly = (res.animationGroups || []).filter(function (g) {
+      return /fly/i.test(g.name);
+    })[0] || (res.animationGroups || [])[0] || null;
+    if (fly) fly.start(true, spec.flap);
+    var d = { key: spec.key, root: root, fly: fly,
+      radius: spec.radius, height: spec.height,
+      speed: spec.speed, phase: spec.phase, dir: spec.dir };
+    dragonState.dragons.push(d);
+    dragonState.loaded.push(spec.key);
+    root.setEnabled(dragonState.wanted);
+    if (fly && !dragonState.wanted) fly.pause();
+    return d;
+  }
+  function loadDragons() {
+    if (dragonState.loading || dragonState.loaded.length) return;
+    dragonState.loading = true;
+    function getPart() {
+      return window.HV_DRAGON_B64
+        ? Promise.resolve(window.HV_DRAGON_B64)
+        : fetch("hv-dragon-b64.js?v=7221").then(function (r) {
+            if (!r.ok) throw new Error("dragon " + r.status);
+            return r.text();
+          }).then(function (t) {
+            (0, eval)(t); return window.HV_DRAGON_B64;
+          });
+    }
+    var specs = [
+      { key: "eastern", length: 17, radius: 27, height: 21,
+        speed: 0.11, phase: 0.4, dir: 1, flap: 1.0 },
+      { key: "fire", length: 15, radius: 20, height: 15.5,
+        speed: 0.16, phase: 3.6, dir: -1, flap: 1.0 }
+    ];
+    queuePayload(function () {
+      return getPart().then(function (part) {
+        try { delete window.HV_DRAGON_B64; }
+        catch (e) { window.HV_DRAGON_B64 = null; }
+        if (!part) throw new Error("dragon payload missing");
+        var chain = Promise.resolve();
+        specs.forEach(function (spec) {
+          chain = chain.then(function () {
+            var b64 = part[spec.key];
+            delete part[spec.key];
+            if (!b64) throw new Error("dragon payload " + spec.key);
+            return importPayloadB64(b64, null).then(function (res) {
+              b64 = null;
+              placeDragon(res, spec);
+            });
+          });
+        });
+        return chain.then(function () {
+          Object.keys(part).forEach(function (k) { delete part[k]; });
+        });
+      }).catch(function (e) {
+        dragonState.error = String(e && e.message || e);
+        dragonState.loading = false;
+      });
+    });
+  }
+  function syncDragons() {
+    dragonState.wanted = dragonModeOn();
+    if (dragonState.wanted) loadDragons();
+    dragonState.dragons.forEach(function (d) {
+      d.root.setEnabled(dragonState.wanted);
+      if (d.fly) {
+        if (dragonState.wanted) d.fly.play();
+        else d.fly.pause();
+      }
+    });
+  }
+  function updateDragons(dt, now) {
+    if (!dragonState.wanted || !dragonState.dragons.length) return;
+    var t = now / 1000;
+    dragonState.dragons.forEach(function (d) {
+      var a = d.phase + t * d.speed * d.dir;
+      var x = Math.cos(a) * d.radius;
+      var z = Math.sin(a) * d.radius;
+      var y = d.height + Math.sin(t * 0.45 + d.phase) * 1.6;
+      d.root.position.set(x, y, z);
+      /* model forward is +Z after glTF Y-up conversion;
+         head along the tangent of travel */
+      var vx = -Math.sin(a) * d.dir, vz = Math.cos(a) * d.dir;
+      d.root.rotation.y = Math.atan2(vx, vz);
+      d.root.rotation.z = -0.18 * d.dir; /* bank into the turn */
+    });
+  }
+  if (typeof window !== "undefined" && window.addEventListener)
+    window.addEventListener("damplow-weather-mode", syncDragons);
+  syncDragons();
   // Pendant lamps (v5.11): real model "765027 Loft Lightstar
   // pendant lamp" by LIGHTSTAR GROUP (CC BY 4.0), lazy payload
   // hv-pendant-b64.js (UVs stripped, indices 16-bit: 299KB ->
@@ -16850,6 +16989,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     // v5.00: dummy/person2 removed, not updated
     if (diagLevel !== 1) {
+      updateDragons(dt, now);
       diagStage("doors");
       updateDoors(dt, now); // v5.13 before walkers move
       diagEnd("doors");
