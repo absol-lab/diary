@@ -14370,6 +14370,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           frames: engine._drawCalls.count } : null,
         canvas: [canvas.width, canvas.height],
         contextLost: !!contextLost,
+        qualityLevel: qualityLevel,
         adaptW: adaptW,
         hardwareScaling: +engine.getHardwareScalingLevel().toFixed(3),
         devicePixelRatio: window.devicePixelRatio || 1,
@@ -15097,6 +15098,49 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (on) setWorldActive(true);
     };
   }
+  /* Quality governor (Shoma 2026-12-17 10:59, Damphouse
+     freeze at v7.48). Root cause: the scene is draw-call
+     bound, not pixel bound -- main pass + 14 shadow maps
+     (12 pendants + sun + bonfire cube) + 6 planar
+     reflections + bloom measured ~7,100 draw calls/frame
+     headless. Lowering internal resolution (the only
+     adaptation that existed) does not reduce draw calls,
+     so a device that cannot sustain the passes froze at
+     any resolution. The governor sheds PASSES instead:
+     level 1 slows shadow/reflection refresh, level 2
+     stops reflections and bloom, level 3 freezes pendant/
+     bonfire shadow maps (lights still illuminate). It
+     steps down on sustained slow frames and back up only
+     after a long headroom cooldown, so quality returns
+     when the device can afford it. */
+  var qualityLevel = 0, qualityCooldownUntil = 0;
+  function applyQualityLevel() {
+    var L = qualityLevel;
+    pendants.forEach(function (pd) {
+      pd.gen.getShadowMap().refreshRate = L >= 3 ? 0 : L === 2 ? 12 : L === 1 ? 6 : 2;
+      if (L >= 3 && pd.gen.getShadowMap().resetRefreshCounter)
+        pd.gen.getShadowMap().resetRefreshCounter();
+    });
+    if (bonfireGen) {
+      bonfireGen.getShadowMap().refreshRate = L >= 3 ? 0 : L === 2 ? 8 : L === 1 ? 4 : 2;
+      if (L >= 3 && bonfireGen.getShadowMap().resetRefreshCounter)
+        bonfireGen.getShadowMap().resetRefreshCounter();
+    }
+    shadows.getShadowMap().refreshRate = L >= 2 ? 3 : L === 1 ? 2 : 1;
+    reflectionTextures.forEach(function (t) {
+      var base = t.name === "wallMirror" ? 1 : 2;
+      t.refreshRate = L >= 2 ? 0 : L === 1 ? base * 4 : base;
+      if (t.resetRefreshCounter) t.resetRefreshCounter();
+    });
+    if (pipeline) pipeline.bloomEnabled = bloomOn && L < 2;
+  }
+  function stepQuality(dir, now) {
+    var next = Math.max(0, Math.min(3, qualityLevel + dir));
+    if (next === qualityLevel) return;
+    qualityLevel = next;
+    qualityCooldownUntil = now + (dir > 0 ? 4000 : 15000);
+    applyQualityLevel();
+  }
   function renderFrame() {
     var home = document.getElementById("view-home");
     if (document.hidden) return;
@@ -15136,6 +15180,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       return;
     }
+    /* 30fps cap (same freeze): the era look reads the same
+       at 30, and halving pass executions is the cheapest
+       headroom there is. dt accumulates via lastT, which
+       is only advanced on frames that actually run. */
+    if (now - lastT < 33) return;
     worldNow = now;
     var frameStart = now;
     // v5.77: timers set at script load expired during the
@@ -15174,6 +15223,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (rawDt > 0.08) adaptSlowFrames++; else adaptSlowFrames = 0;
       if (adaptSlowFrames >= 3 && resInput) {
         adaptSlowFrames = 0;
+        if (now >= qualityCooldownUntil) stepQuality(1, now);
         var slowCap = +resInput.value;
         var slowCur = adaptW == null ? slowCap : Math.min(slowCap, adaptW);
         if (slowCur > 170) {
@@ -15182,6 +15232,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       if (++adaptFrames >= 50 && resInput) {
         adaptFrames = 0;
+        if (now >= qualityCooldownUntil) {
+          if (adaptEma > 0.045) stepQuality(1, now);
+          else if (adaptEma < 0.0345 && qualityLevel > 0)
+            stepQuality(-1, now);
+        }
         var cap = +resInput.value;
         var cur = adaptW == null ? cap : Math.min(cap, adaptW);
         if (adaptEma > 0.0195 && cur > 170) {

@@ -579,7 +579,7 @@ toolsEl.appendChild(northBtn);
    again. A fresh key makes the old implicit/explicit 3D choice
    stop trapping the town on open; the button still opts into 3D
    and that explicit choice is saved. */
-/* v7.48 (Shoma 2026-12-17 10:49): the 3D town is disabled, not
+/* v7.49 (Shoma 2026-12-17 10:49): the 3D town is disabled, not
    deleted -- it made Damphouse too heavy. No toggle button is
    shown, a saved 3D choice cannot open it, and city3d.js is
    never loaded, so it cannot compete with Damphouse. To bring
@@ -608,7 +608,7 @@ function city3dEnsureScript(){
  if(!CITY3D_ENABLED||window.DampCity3D||city3dLoading)return;
  city3dLoading=true;
  var sc=document.createElement("script");
- sc.src="city3d.js?v=748";
+ sc.src="city3d.js?v=749";
  sc.onload=function(){city3dLoading=false;};
  sc.onerror=function(){city3dLoading=false;city3dOn=false;
   try{localStorage.setItem("hvDampcity3DV742","0");}catch(e){}
