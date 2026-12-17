@@ -550,7 +550,7 @@ var resetBtn=document.createElement("button");resetBtn.type="button";resetBtn.cl
 resetBtn.textContent="最初";
 resetBtn.addEventListener("click",function(){
  if(window.confirm("東京湾岸の街を最初の姿に戻す？")){baseMap();densifyHouses();
-  resetDestruction();interior=null;city3dKeyBump++;
+  resetDestruction();interior=null;
   root.classList.remove("interior");msg="東京湾岸の街";save();updateStatus();}});
 toolsEl.appendChild(resetBtn);
 var labelsBtn=document.createElement("button");labelsBtn.type="button";
@@ -568,127 +568,6 @@ northBtn.addEventListener("click",function(){
  setMapRot(0,r.width/2,r.height/2);syncTools();
  msg=viewMode==="top"?"北が上":"北は右上";updateStatus();});
 toolsEl.appendChild(northBtn);
-/* v7.40 (Shoma 2026-12-17 07:16): Dampcity stage 1 -- the
-   static town in real 3D (Babylon, thin instances, photo
-   facades, sun + shadow, real sea plane, low-resolution
-   pixelated finish like Damphouse), in parallel with the
-   2D painter town. The button switches; 2D is not removed.
-   Godzilla / cars / people / street view are stage 2/3, so
-   while a kaiju event is running the 2D town draws it and
-   3D resumes afterwards. Any load failure falls back to 2D. */
-/* v7.42 (Shoma 2026-12-17 09:15 freeze): 2D is the default
-   again. A fresh key makes the old implicit/explicit 3D choice
-   stop trapping the town on open; the button still opts into 3D
-   and that explicit choice is saved. */
-/* v7.49 (Shoma 2026-12-17 10:49): the 3D town is disabled, not
-   deleted -- it made Damphouse too heavy. No toggle button is
-   shown, a saved 3D choice cannot open it, and city3d.js is
-   never loaded, so it cannot compete with Damphouse. To bring
-   it back after lightening it, flip this one flag to true. */
-var CITY3D_ENABLED=false;
-var city3dOn=false;
-try{city3dOn=CITY3D_ENABLED&&localStorage.getItem("hvDampcity3DV742")==="1";}catch(e){}
-var city3dLoading=false,city3dKeyBump=0,city3dGzMsg=false,city3dLoadMsg=false;
-var city3dDisabledDisposed=false;
-var city3dSlowFrames=0,city3dLastFrameT=0,city3dGraceUntil=0;
-var city3dBtn=document.createElement("button");city3dBtn.type="button";
-city3dBtn.className="sc-tool";
-city3dBtn.addEventListener("click",function(){
- if(!CITY3D_ENABLED)return;
- city3dOn=!city3dOn;
- try{localStorage.setItem("hvDampcity3DV742",city3dOn?"1":"0");}catch(e){}
- city3dSlowFrames=0;city3dLastFrameT=0;city3dLoadMsg=false;
- city3dGraceUntil=performance.now()+6000;
- if(!city3dOn&&window.DampCity3D)DampCity3D.dispose();
- if(city3dOn&&window.DampCity3D&&DampCity3D.resetFailed)DampCity3D.resetFailed();
- syncTools();
- msg=city3dOn?"3Dの街（段階1：静的な街）":"2Dの街";
- updateStatus();});
-if(CITY3D_ENABLED)toolsEl.appendChild(city3dBtn);
-function city3dEnsureScript(){
- if(!CITY3D_ENABLED||window.DampCity3D||city3dLoading)return;
- city3dLoading=true;
- var sc=document.createElement("script");
- sc.src="city3d.js?v=749";
- sc.onload=function(){city3dLoading=false;};
- sc.onerror=function(){city3dLoading=false;city3dOn=false;
-  try{localStorage.setItem("hvDampcity3DV742","0");}catch(e){}
-  syncTools();msg="3Dの街を読み込めなかったので2Dの街のまま";
-  updateStatus();};
- document.head.appendChild(sc);
-}
-function city3dFrame(dt){
- if(!CITY3D_ENABLED){
-  city3dOn=false;
-  if(window.DampCity3D&&!city3dDisabledDisposed){
-   city3dDisabledDisposed=true;
-   try{DampCity3D.dispose();}catch(e){}
-  }
-  return false;
- }
- if(typeof gz!=="undefined"&&gz.mode!=="absent"&&gz.mode!=="omen"){
-  if(window.DampCity3D)DampCity3D.hide();
-  if(!city3dGzMsg){city3dGzMsg=true;
-   msg="ゴジラはまだ2D側（3D化は段階2）。終わったら3Dの街に戻る";
-   updateStatus();}
-  return false;
- }
- city3dGzMsg=false;
- /* Freeze watchdog: dt is capped in frameDraw, so measure the
-    real interval here. Three consecutive >250ms frames after the
-    load/build grace period means this device cannot run the 3D
-    town; fall back to 2D instead of leaving Shoma frozen. */
- var _now=performance.now();
- if(city3dLastFrameT&&_now>city3dGraceUntil&&
-    window.DampCity3D&&DampCity3D._state&&DampCity3D._state().ready){
-  if(_now-city3dLastFrameT>250)city3dSlowFrames++;
-  else city3dSlowFrames=0;
-  if(city3dSlowFrames>=3){
-   city3dOn=false;city3dSlowFrames=0;city3dLastFrameT=0;
-   try{localStorage.setItem("hvDampcity3DV742","0");}catch(e){}
-   DampCity3D.dispose();syncTools();
-   msg="3Dの街が重いので2Dの街に戻した";updateStatus();
-   return false;
-  }
- }
- city3dLastFrameT=_now;
- city3dEnsureScript();
- if(!window.DampCity3D){
-  if(!city3dLoadMsg){city3dLoadMsg=true;
-   msg="3Dの街をロード中…";updateStatus();}
-  return false;
- }
- /* build/loading jank must not trip the freeze watchdog:
-    grace runs from when the 3D town first becomes ready */
- if(!(DampCity3D._state&&DampCity3D._state().ready))
-  city3dGraceUntil=performance.now()+6000;
- /* the world truth keeps moving under the static 3D town */
- try{updateKaiju(dt);updateCars(dt);updateTrain(dt);
-  updateShips(dt);updatePeds(dt,canvas.clientWidth,canvas.clientHeight);
- }catch(e){}
- var key=denseVersion+"|"+city3dKeyBump+"|"+
-  (typeof gzHit!=="undefined"?Object.keys(gzHit).length:0);
- try{
-  var _drew=DampCity3D.render(dt,{stage:stage,tiles:tiles,W:W,H:H,
-   env:cityEnv(),hit:(typeof gzHit!=="undefined"?gzHit:null),key:key});
-  /* Loading gate: while the 3D town builds/warms up behind
-     the scenes, the 2D town keeps drawing and says so,
-     instead of freezing on the last painted frame. */
-  if(!_drew&&!city3dLoadMsg){city3dLoadMsg=true;
-   msg="3Dの街をロード中…";updateStatus();}
-  if(_drew&&city3dLoadMsg){city3dLoadMsg=false;
-   msg="3Dの街（段階1：静的な街）";updateStatus();}
-  return _drew;
- }catch(e){
-  if(window.console)console.warn("city3d",e);
-  city3dOn=false;
-  try{localStorage.setItem("hvDampcity3DV742","0");}catch(e2){}
-  if(window.DampCity3D)DampCity3D.hide();
-  syncTools();msg="3Dの街で問題が出たので2Dの街に戻した";
-  updateStatus();
-  return false;
- }
-}
 /* v6.25 (Shoma 2026-12-15 19:51): test buttons. Summon
    Godzilla on demand (with his music) and start the beam
    from the charge stage on demand, so the whole sequence
@@ -1394,12 +1273,6 @@ function syncTools(){
  labelsBtn.innerHTML='<span class="chip" style="background:#f2ead8"></span>地名<br>'+
   (labelsOn?"表示":"非表示");
  labelsBtn.classList.toggle("on",labelsOn);
- if(typeof city3dBtn!=="undefined"){
-  city3dBtn.innerHTML='<span class="chip" style="background:#7a9a5a"></span>'+
-   (city3dOn?"3Dの街":"2Dの街");
-  city3dBtn.classList.toggle("on",city3dOn);
-  city3dBtn.setAttribute("aria-pressed",city3dOn?"true":"false");
- }
  labelsBtn.setAttribute("aria-pressed",labelsOn?"true":"false");
  var _rd=Math.round((cam.rot||0)*180/Math.PI);
  northBtn.innerHTML='<span class="chip" style="background:#e05545"></span>北を上'+
@@ -16626,7 +16499,7 @@ function gl3Shader(gl,type,src){
  var s=gl.createShader(type);
  gl.shaderSource(s,src);gl.compileShader(s);
  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){
-  if(window.console)console.warn("city3d shader",
+  if(window.console)console.warn("gl3 shader",
    gl.getShaderInfoLog(s));
   return null;
  }
@@ -16914,7 +16787,7 @@ function gl3Init(){
   return true;
  }catch(e){
   gl3.failed=true;
-  if(window.console)console.warn("city3d off",e);
+  if(window.console)console.warn("gl3 off",e);
   return false;
  }
 }
@@ -21168,19 +21041,8 @@ function frameDraw(now){
  if(_sec!==frameDraw._sec){frameDraw._sec=_sec;
   if(!interior)updateStatus();}
  pendingLabels=[];
- var _c3=false;
- if(!interior&&!streetMode&&typeof city3dOn!=="undefined"&&city3dOn)
-  _c3=city3dFrame(dt);
- if(_c3){
-  if(frameDraw._c3!==true){frameDraw._c3=true;
-   drawLabels._sig=null;
-   lctx.clearRect(0,0,viewW,viewH);}
- }else{
-  frameDraw._c3=false;
-  if(window.DampCity3D)DampCity3D.hide();
-  if(interior){drawInterior(dt);}else{drawCity(dt);}
-  ps1Post();drawLabels();
- }
+ if(interior){drawInterior(dt);}else{drawCity(dt);}
+ ps1Post();drawLabels();
 }
 function centerCam(){
  var r=stage.getBoundingClientRect();
@@ -21266,9 +21128,6 @@ function closeSimCity(){
  if(typeof gzTalk!=="undefined")gzTalk.q.length=0;
  var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="";
  cancelAnimationFrame(raf);cityLoopOn=false;gzStopAudio(true);save();
- /* v7.40: release the 3D town's GL context on close so it
-    never sits next to Damphouse (iOS context limit) */
- if(window.DampCity3D)DampCity3D.dispose();
  /* v6.93 leftover check: no alert hold/duck survives
     leaving the city; theme hold survives only while
     his theme is meant to resume on return. */
