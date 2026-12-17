@@ -8594,21 +8594,67 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         });
     } catch (e) {}
   }
-  function playStandVoice() {
+  /* Distance attenuation (Shoma 2026-12-17 19:09): the call
+     was fixed at full volume wherever the camera was -- too
+     loud. It is only really heard up close now: full within
+     3.5m of Diego, falling off quadratically to silence at
+     14m. The gain keeps tracking while the line plays, so
+     approaching mid-line brings it up and retreating fades
+     it out. */
+  function standVoiceGainForDistance(d) {
+    if (!(d >= 0)) return 0;
+    if (d <= 3.5) return 0.9;
+    if (d >= 14) return 0;
+    var t = (14 - d) / 10.5;
+    return 0.9 * t * t;
+  }
+  function standVoiceDistance(owner) {
+    var p = owner || stand.owner || person6;
+    var cp = camera.position;
+    return Math.hypot(cp.x - (OX - p.x),
+      cp.y - (1.7 + (p._groundY || 0)), cp.z - (p.z - OZ));
+  }
+  var standVoiceSrc = null, standVoiceGain = null,
+      standVoiceOwner = null;
+  function updateStandVoiceGain() {
+    if (!standVoiceGain || typeof window.HVEraContext !== "function")
+      return;
+    try {
+      var ctx = window.HVEraContext();
+      var g = standVoiceGainForDistance(
+        standVoiceDistance(standVoiceOwner));
+      standVoiceGain.gain.setTargetAtTime(g, ctx.currentTime, 0.08);
+    } catch (e) {}
+  }
+  function playStandVoice(owner) {
     loadStandVoice();
     if (!standVoiceBuf || typeof window.HVEraContext !== "function")
       return;
     try {
       var ctx = window.HVEraContext();
       if (ctx.state !== "running") ctx.resume();
+      if (standVoiceSrc) {
+        try { standVoiceSrc.stop(); } catch (e) {}
+        standVoiceSrc = null; standVoiceGain = null;
+      }
       var src = ctx.createBufferSource();
       src.buffer = standVoiceBuf;
-      var gain = ctx.createGain(); gain.gain.value = 0.9;
+      var gain = ctx.createGain();
+      standVoiceOwner = owner || stand.owner || person6;
+      gain.gain.value = standVoiceGainForDistance(
+        standVoiceDistance(standVoiceOwner));
       src.connect(gain); gain.connect(ctx.destination);
+      standVoiceSrc = src; standVoiceGain = gain;
+      src.onended = function () {
+        if (standVoiceSrc === src) {
+          standVoiceSrc = null; standVoiceGain = null;
+          standVoiceOwner = null;
+        }
+      };
       src.start();
     } catch (e) {}
   }
-  function showStandCall(now) {
+  function showStandCall(now, owner) {
     // Diego's call as The World emerges from behind him: the
     // actual SBR manga speech bubble over his head.
     if (!standCall) {
@@ -8632,7 +8678,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       standCall.isPickable = false;
     }
     loadStandCallBubble();
-    playStandVoice();
+    playStandVoice(owner);
     standCall.setEnabled(true);
     standCallUntil = now + 3900; // matches the 3.8s voice line
   }
@@ -8652,7 +8698,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         stand.owner !== owner) {
       stand.state = "appear"; stand.t = 0;
       stand.owner = owner; stand.ownerKey = ownerKey;
-      showStandCall(now);
+      showStandCall(now, owner);
       // Materialise at Diego's right-rear diagonal (Shoma
       // 2026-12-17 17:03): 0.65m behind him and 0.75m to his
       // right, about a metre away in total, so both bodies read
@@ -8762,6 +8808,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      still resolved by the fight controller. It has no collider:
      a stand passes through furniture and people. */
   function updateStand(dt, now) {
+    updateStandVoiceGain();
     if (!dReady) return;
     var fightDiego = (typeof fight !== "undefined" &&
       fight.phase !== "none" && fight.a && fight.b)
