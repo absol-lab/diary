@@ -15113,7 +15113,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      steps down on sustained slow frames and back up only
      after a long headroom cooldown, so quality returns
      when the device can afford it. */
-  var qualityLevel = 0, qualityCooldownUntil = 0;
+  /* v7.54 (Shoma 2026-12-17 11:33 video): still frozen at
+     v7.52/v7.53. The governor started at full quality
+     (level 0) every launch and shed one level per 4s
+     cooldown, so the first frames -- the ones he judged --
+     ran all 14 shadow maps + 6 reflections + bloom and
+     never recovered in time. Start at the safe level
+     instead and earn quality back only after sustained
+     headroom; shedding is never blocked by cooldown. */
+  var qualityLevel = 3;
+  var qualityCooldownUntil = performance.now() + 20000;
   function applyQualityLevel() {
     var L = qualityLevel;
     pendants.forEach(function (pd) {
@@ -15141,6 +15150,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     qualityCooldownUntil = now + (dir > 0 ? 4000 : 15000);
     applyQualityLevel();
   }
+  applyQualityLevel(); /* v7.54: safe level from the first frame */
   function renderFrame() {
     var home = document.getElementById("view-home");
     if (document.hidden) return;
@@ -15223,7 +15233,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (rawDt > 0.08) adaptSlowFrames++; else adaptSlowFrames = 0;
       if (adaptSlowFrames >= 3 && resInput) {
         adaptSlowFrames = 0;
-        if (now >= qualityCooldownUntil) stepQuality(1, now);
+        stepQuality(1, now); /* v7.54: shedding never waits for cooldown */
         var slowCap = +resInput.value;
         var slowCur = adaptW == null ? slowCap : Math.min(slowCap, adaptW);
         if (slowCur > 170) {
@@ -15232,11 +15242,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       if (++adaptFrames >= 50 && resInput) {
         adaptFrames = 0;
-        if (now >= qualityCooldownUntil) {
-          if (adaptEma > 0.045) stepQuality(1, now);
-          else if (adaptEma < 0.0345 && qualityLevel > 0)
-            stepQuality(-1, now);
-        }
+        if (adaptEma > 0.045) stepQuality(1, now);
+        else if (adaptEma < 0.0345 && qualityLevel > 0 &&
+                 now >= qualityCooldownUntil)
+          stepQuality(-1, now);
         var cap = +resInput.value;
         var cur = adaptW == null ? cap : Math.min(cap, adaptW);
         if (adaptEma > 0.0195 && cur > 170) {
