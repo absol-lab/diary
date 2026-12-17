@@ -64,6 +64,53 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      shader compiles to entry: the empty sky, 09:49), instead
      of handing him a world still loading. */
   var payloadLoad = { queued: 0, active: 0, done: 0, errors: 0 };
+  /* INC-001 freeze diagnosis (GPT emergency meeting,
+     2026-12-17 12:23): stop shedding resolution/shadows and
+     find WHERE it stops. diagLevel (localStorage
+     damplow.diagLevel, set from Settings > freeze diag):
+       0 normal / 1 render only (no sim updates) /
+       2 sim only (no scene.render) /
+       3 no periodic work (life tick, environment, list
+         refresh, room lights, people save).
+     Checkpoints record the last stage entered and per-stage
+     timings; a snapshot is persisted every ~2s so after a
+     hard freeze the last stage survives in localStorage. */
+  var diagLevel = 0;
+  try { diagLevel = +localStorage.getItem("damplow.diagLevel") || 0; }
+  catch (e) {}
+  if (diagLevel < 0 || diagLevel > 3) diagLevel = 0;
+  var diag = { level: diagLevel, lastStage: "boot",
+    stageAt: performance.now(), lastFrameAt: 0, frames: 0,
+    stages: {}, longFrames: [], _t: 0 };
+  function diagStage(name) {
+    diag.lastStage = name;
+    diag.stageAt = performance.now();
+    diag._t = diag.stageAt;
+  }
+  function diagEnd(name) {
+    var ms = performance.now() - diag._t;
+    var s = diag.stages[name] ||
+      (diag.stages[name] = { n: 0, total: 0, max: 0, last: 0 });
+    s.n++; s.total += ms; s.last = ms;
+    if (ms > s.max) s.max = ms;
+  }
+  function diagSnapshot() {
+    try {
+      var stages = {};
+      Object.keys(diag.stages).forEach(function (k) {
+        var s = diag.stages[k];
+        stages[k] = { avg: +(s.total / Math.max(1, s.n)).toFixed(2),
+          max: +s.max.toFixed(1), last: +s.last.toFixed(1) };
+      });
+      localStorage.setItem("damplow.diagSnapshot", JSON.stringify({
+        at: Date.now(), level: diag.level, lastStage: diag.lastStage,
+        frames: diag.frames, stages: stages,
+        longFrames: diag.longFrames.slice(-8),
+        payload: { queued: payloadLoad.queued,
+          active: payloadLoad.active, done: payloadLoad.done,
+          errors: payloadLoad.errors } }));
+    } catch (e) {}
+  }
   /* Simultaneous-light cap, set from the engine caps below.
      Nine lights overflowed the vertex uniform-buffer limit
      (scene + mesh + material + bones + one buffer per light
@@ -10462,7 +10509,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       lifeSaveAt = nowMs; lifeSave();
     }
   }
-  setInterval(lifeTick, 1000);
+  setInterval(function () {
+    if (diagLevel === 1 || diagLevel === 3) return;
+    diagStage("lifeTick"); lifeTick(); diagEnd("lifeTick");
+  }, 1000);
   document.addEventListener("visibilitychange", function () {
     if (document.hidden) lifeSave();
   });
@@ -14413,6 +14463,31 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           ? +(perfStats.totalRenderMs / perfStats.frames).toFixed(2) : 0,
         collision: window.HVWorld.getCollisionStats() };
     },
+    getDiag: function () {
+      var stages = {};
+      Object.keys(diag.stages).forEach(function (k) {
+        var s = diag.stages[k];
+        stages[k] = { n: s.n,
+          avgMs: +(s.total / Math.max(1, s.n)).toFixed(2),
+          maxMs: +s.max.toFixed(1), lastMs: +s.last.toFixed(1) };
+      });
+      return { level: diag.level, lastStage: diag.lastStage,
+        stageAgeMs: Math.round(performance.now() - diag.stageAt),
+        frames: diag.frames,
+        lastFrameAgeMs: diag.lastFrameAt
+          ? Math.round(performance.now() - diag.lastFrameAt) : null,
+        stages: stages, longFrames: diag.longFrames.slice(-8),
+        payload: { queued: payloadLoad.queued,
+          active: payloadLoad.active, done: payloadLoad.done,
+          errors: payloadLoad.errors },
+        contextLost: !!contextLost,
+        loopOn: !!worldLoopOn, warmup: !!warmupMode,
+        meshes: scene.meshes.length,
+        textures: scene.textures ? scene.textures.length : null,
+        materials: scene.materials.length,
+        lights: scene.lights.length,
+        qualityLevel: qualityLevel, frameIntervalMs: frameIntervalMs };
+    },
     debugStepWorldFast: function (seconds, renderEvery) {
       // verification: same stepping as debugStepWorld, rendering
       // only every renderEvery game seconds (default 2) so long
@@ -15201,7 +15276,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       lastWarmRender = now;
       lastWarmDone = payloadLoad.done;
       lastT = now; /* no dt jump on entry */
+      diagStage("warmupRender");
       scene.render();
+      diagEnd("warmupRender");
+      diag.frames++;
+      diag.lastFrameAt = performance.now();
+      diag.lastStage = "warmupDone";
       perfStats.frames++;
       if (engine._drawCalls) {
         perfStats.lastDrawCalls =
@@ -15237,7 +15317,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }
       });
     }
-    if (now - peopleSaveAt > 5000) { peopleSaveAt = now; savePeople(); }
+    if (diagLevel !== 3 && now - peopleSaveAt > 5000) {
+      peopleSaveAt = now;
+      diagStage("savePeople"); savePeople(); diagEnd("savePeople");
+    }
     var rawDt = (now - lastT) / 1000;
     var dt = Math.min(PHYS_DT_MAX, rawDt); lastT = now;
     /* v6.80 adaptive resolution (see applyRes). Warm-up
@@ -15286,24 +15369,38 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
     }
     // v5.00: dummy/person2 removed, not updated
-    updateDoors(dt, now); // v5.13 before walkers move
-    updatePerson3(dt, now);
-    updatePerson4(dt, now);
-    updatePerson5(dt, now);
-    updatePerson6(dt, now);
-    updateStand(dt, now);
-    updatePerson7(dt, now);
-  updatePerson8(dt, now);
-    lifeUpdateActivities(dt, now);
-    updateDynFurn(dt);
-    updateSecretDoor(dt);
-    updateFootsteps(dt);
-    updatePhysics(dt, now);
-    updateFight(dt, now);
-    updateHouseConstantines(dt, now);
-    updateRain(dt);
-    updateLab(dt, now);
-    checkStuck(now);
+    if (diagLevel !== 1) {
+      diagStage("doors");
+      updateDoors(dt, now); // v5.13 before walkers move
+      diagEnd("doors");
+      diagStage("persons");
+      updatePerson3(dt, now);
+      updatePerson4(dt, now);
+      updatePerson5(dt, now);
+      updatePerson6(dt, now);
+      updateStand(dt, now);
+      updatePerson7(dt, now);
+      updatePerson8(dt, now);
+      diagEnd("persons");
+      diagStage("life");
+      lifeUpdateActivities(dt, now);
+      updateDynFurn(dt);
+      updateSecretDoor(dt);
+      updateFootsteps(dt);
+      diagEnd("life");
+      diagStage("physics");
+      updatePhysics(dt, now);
+      diagEnd("physics");
+      diagStage("fight");
+      updateFight(dt, now);
+      updateHouseConstantines(dt, now);
+      diagEnd("fight");
+      diagStage("misc");
+      updateRain(dt);
+      updateLab(dt, now);
+      checkStuck(now);
+      diagEnd("misc");
+    }
     if (bonfirePoint) {
       // v5.10: flame flicker is OU noise per flame, rotation
       // speed wanders -- no sine sum, no fixed spin rate
@@ -15337,10 +15434,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var fl = Math.max(0.6, Math.min(1.25, window.__hvFlameOu));
       window.__hvFlame.scaling.set(fl, 1.7 * (2 - fl) * 0.62, fl);
     }
-    PHYS.frame(dt, now);
+    if (diagLevel !== 1) {
+      diagStage("physFrame"); PHYS.frame(dt, now); diagEnd("physFrame");
+    }
     // GLB materials arrive with the default 4-light cap; raise them
     // to the house cap so corridor/atelier/kitchen lights reach them
-    if ((frameNo++ % 30) === 0 &&
+    if (diagLevel !== 3 && (frameNo++ % 30) === 0 &&
         scene.materials.length !== lastMatCount) {
       lastMatCount = scene.materials.length;
       scene.materials.forEach(function (m) {
@@ -15361,7 +15460,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     updateWalls();
     updateGlassReflectionPlanes();
-    if ((frameNo % 240) === 0) {
+    if (diagLevel !== 3 && (frameNo % 240) === 0) {
       var listSig = scene.meshes.length + "|" + allWalkers().map(
         function (q) { return Math.round(q.x) + "," + Math.round(q.z); }
       ).join(";");
@@ -15370,7 +15469,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         refreshReflectionLists(); refreshShadowCasterLists();
       }
     }
-    if ((frameNo % 90) === 0) {
+    if (diagLevel !== 3 && (frameNo % 90) === 0) {
       var roomSig = scene.meshes.length + "|" + allWalkers().map(
         function (q) { return roomAt(q.x, q.z) || "-"; }).join(";");
       if (roomSig !== lastRoomSig) {
@@ -15379,8 +15478,28 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
     }
     var renderStart = performance.now();
-    scene.render();
+    diagStage("render");
+    if (diagLevel !== 2) scene.render();
+    diagEnd("render");
     var renderEnd = performance.now();
+    diag.frames++;
+    diag.lastFrameAt = renderEnd;
+    diag.lastStage = "frameDone";
+    if (renderEnd - frameStart > 250) {
+      var worst = null, worstMs = 0;
+      Object.keys(diag.stages).forEach(function (k) {
+        if (diag.stages[k].last > worstMs) {
+          worstMs = diag.stages[k].last; worst = k;
+        }
+      });
+      diag.longFrames.push({ at: Date.now(),
+        ms: Math.round(renderEnd - frameStart),
+        worstStage: worst, worstMs: +worstMs.toFixed(1) });
+      if (diag.longFrames.length > 24) diag.longFrames.shift();
+      diagSnapshot();
+    } else if ((diag.frames % 60) === 0) {
+      diagSnapshot();
+    }
     perfStats.frames++;
     if (engine._drawCalls) {
       perfStats.lastDrawCalls =
@@ -15405,7 +15524,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   fetchWeather();
   setInterval(function () {
     if (!worldLoopOn) return; /* v5.86: no work while away */
+    if (diagLevel === 1 || diagLevel === 3) return;
+    diagStage("environment");
     updateEnvironment(); updateWalls();
+    diagEnd("environment");
   }, 1000);
   setInterval(function () {
     /* v5.89: no weather fetch while another screen owns the
