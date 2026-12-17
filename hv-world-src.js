@@ -81,7 +81,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   if (diagLevel < 0 || diagLevel > 3) diagLevel = 0;
   var diag = { level: diagLevel, lastStage: "boot",
     stageAt: performance.now(), lastFrameAt: 0, frames: 0,
-    stages: {}, longFrames: [], _t: 0 };
+    stages: {}, longFrames: [], _t: 0,
+    errors: 0, lastError: null, loopRestarts: 0 };
   function diagStage(name) {
     diag.lastStage = name;
     diag.stageAt = performance.now();
@@ -106,6 +107,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         at: Date.now(), level: diag.level, lastStage: diag.lastStage,
         frames: diag.frames, stages: stages,
         longFrames: diag.longFrames.slice(-8),
+        errors: diag.errors, lastError: diag.lastError,
+        loopRestarts: diag.loopRestarts,
         payload: { queued: payloadLoad.queued,
           active: payloadLoad.active, done: payloadLoad.done,
           errors: payloadLoad.errors } }));
@@ -6736,18 +6739,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var RED = new Color4(1, 0.2, 0.2, 1), GRN = new Color4(0.2, 1, 0.3, 1),
         YEL = new Color4(1, 0.9, 0.2, 1), CYN = new Color4(0.2, 0.9, 1, 1),
         MAG = new Color4(1, 0.3, 1, 1);
-    var g = navGrid(), cell = NAV.cell;
     allWalkers().forEach(function (p) {
-      var ci = Math.floor((p.x - NAV.x1) / cell);
-      var cj = Math.floor((p.z - NAV.z1) / cell);
-      for (var j = cj - 16; j <= cj + 16; j++)
-        for (var i = ci - 16; i <= ci + 16; i++) {
-          if (i < 0 || j < 0 || i >= g.nx || j >= g.nz) continue;
-          if (!g.blocked[j * g.nx + i]) continue;
-          var cx = NAV.x1 + (i + 0.5) * cell;
-          var cz = NAV.z1 + (j + 0.5) * cell;
-          seg(W(cx - 0.09, cz - 0.09), W(cx + 0.09, cz + 0.09), RED);
-        }
       if (p._pathPts && p._pathPts.length) {
         var prev = W(p.x, p.z, 0.12);
         p._pathPts.forEach(function (pt) {
@@ -15492,6 +15484,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           active: payloadLoad.active, done: payloadLoad.done,
           errors: payloadLoad.errors },
         contextLost: !!contextLost,
+        errors: diag.errors, lastError: diag.lastError,
+        loopRestarts: diag.loopRestarts,
         loopOn: !!worldLoopOn, warmup: !!warmupMode,
         meshes: scene.meshes.length,
         textures: scene.textures ? scene.textures.length : null,
@@ -16257,7 +16251,33 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     applyQualityLevel();
   }
   applyQualityLevel(); /* v7.54: safe level from the first frame */
+  /* v7.85 freeze root fix (Shoma 2026-12-17 15:46, v7.78 diag:
+     frames 79, last frame 28.8s ago, yet lifeTick 462ms ago and
+     JS heartbeat max gap 1279ms -- JS alive, render loop dead).
+     Babylon schedules the next animation frame only AFTER the
+     render callback returns (_renderLoop -> _processFrame ->
+     queue next), so ONE uncaught exception anywhere in a frame
+     kills the loop permanently while intervals keep running:
+     exactly the frozen picture with a living app. The frame is
+     therefore wrapped: an error is recorded in the diag (stage
+     + message, persisted), the retry is throttled, and the loop
+     keeps going. A watchdog below also restarts the loop if a
+     throw inside Babylon itself (outside this callback) ever
+     stops scheduling while home is showing. */
   function renderFrame() {
+    try { renderFrameInner(); }
+    catch (e) {
+      diag.errors++;
+      diag.lastError = diag.lastStage + ": " +
+        String((e && e.message) || e).slice(0, 200);
+      diag.lastStage = "frameError";
+      var nowE = performance.now();
+      lastT = nowE + 500; /* throttle the retry, no error spin */
+      lastWarmRender = nowE + 2000;
+      diagSnapshot();
+    }
+  }
+  function renderFrameInner() {
     var home = document.getElementById("view-home");
     if (document.hidden) return;
     /* v5.84: SimCity is a full-screen overlay over home, so
@@ -16533,6 +16553,31 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   updateWalls();
   refreshReflectionLists();
   fetchWeather();
+  /* Loop watchdog (same v7.85 freeze): if home is showing and
+     no frame has completed for 2.5s while the loop is meant to
+     be on, scheduling has died (throw inside Babylon, lost
+     rAF). Restart the loop instead of staying frozen forever.
+     Sheet/city/other-view pauses set worldLoopOn=false or hide
+     home, so they never trigger this; warm-up is throttled on
+     purpose and excluded. Backoff keeps a persistently
+     throwing scene to one restart per 5s. */
+  var lastLoopRestart = 0;
+  setInterval(function () {
+    if (!worldLoopOn || !worldActiveWanted || warmupMode) return;
+    if (document.hidden || window.__damplowCityOpen) return;
+    var home = document.getElementById("view-home");
+    if (!home || !home.classList.contains("active")) return;
+    var now = performance.now();
+    if (!diag.lastFrameAt || now - diag.lastFrameAt < 2500) return;
+    if (now - lastLoopRestart < 5000) return;
+    lastLoopRestart = now;
+    diag.loopRestarts++;
+    diag.lastStage = "loopRestart";
+    try { engine.stopRenderLoop(renderFrame); } catch (e) {}
+    worldLoopOn = false;
+    setWorldActive(true);
+    diagSnapshot();
+  }, 1000);
   setInterval(function () {
     if (!worldLoopOn) return; /* v5.86: no work while away */
     if (diagLevel === 1 || diagLevel === 3) return;
