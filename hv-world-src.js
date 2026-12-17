@@ -5460,7 +5460,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function loadBathFixtures() {
     function getPart() {
       return window.HV_BATH_B64 ? Promise.resolve(window.HV_BATH_B64)
-        : fetch("hv-bath-b64.js?v=7255").then(function (r) {
+        : fetch("hv-bath-b64.js?v=7262").then(function (r) {
             if (!r.ok) throw new Error("bath " + r.status);
             return r.text();
           }).then(function (t) { (0, eval)(t); return window.HV_BATH_B64; });
@@ -5652,7 +5652,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      scale/constant-translation channels pruned). In the sky
      it now cycles flap / glide / glide-left / glide-right /
      hover / dive instead of one flap loop; the other 14
-     clips ride along in the same lazy payload. */
+     clips ride along in the same lazy payload.
+     v7.259 (Shoma 2026-12-18 07:59 "implement the faster one
+     once"): the eastern dragon's own Fly is replaced by the
+     bold all-joint undulation he approved in preview -- the
+     trunk was subdivided from 18 to 103 joints offline
+     (weights redistributed along the centreline), and a
+     vertical travelling wave (2.6 wavelengths, every joint
+     bending, peaks turning into valleys head-to-tail, plus
+     a quarter-phase lateral wave and twist) was baked as a
+     6 s loop "B Bold Fly". Forward speed is the preview's
+     faster setting: 12 m/s tangential on the 27 m circle
+     (angular 0.444, was 0.11). City sheet re-baked from the
+     same poses, patrol 1.5x faster. */
   var dragonState = { wanted: false, loading: false,
     loaded: [], error: null, dragons: [] };
   function dragonModeOn() {
@@ -5737,7 +5749,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       clipIdx: 0, clipT: 0, clipDur: 0,
       heightOff: 0, heightTarget: 0,
       radius: spec.radius, height: spec.height,
-      speed: spec.speed, phase: spec.phase, dir: spec.dir };
+      speed: spec.speed, phase: spec.phase, dir: spec.dir,
+      bob: spec.bob };
     if (spec.key === "fire" && clips["A Fly Flap"]) {
       startDragonClip(d, 0);
     } else if (fly) {
@@ -5756,7 +5769,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     function getPart() {
       return window.HV_DRAGON_B64
         ? Promise.resolve(window.HV_DRAGON_B64)
-        : fetch("hv-dragon-b64.js?v=7250").then(function (r) {
+        : fetch("hv-dragon-b64.js?v=7259").then(function (r) {
             if (!r.ok) throw new Error("dragon " + r.status);
             return r.text();
           }).then(function (t) {
@@ -5765,9 +5778,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     var specs = [
       { key: "eastern", length: 17, radius: 27, height: 21,
-        speed: 0.11, phase: 0.4, dir: 1, flap: 1.0 },
+        speed: 0.444, phase: 0.4, dir: 1, flap: 1.0, bob: 0.7 },
       { key: "fire", length: 15, radius: 20, height: 15.5,
-        speed: 0.16, phase: 3.6, dir: -1, flap: 1.0 }
+        speed: 0.16, phase: 3.6, dir: -1, flap: 1.0, bob: 1.6 }
     ];
     queuePayload(function () {
       return getPart().then(function (part) {
@@ -5820,7 +5833,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var x = Math.cos(a) * d.radius;
       var z = Math.sin(a) * d.radius;
       var y = d.height + d.heightOff +
-        Math.sin(t * 0.45 + d.phase) * 1.6;
+        Math.sin(t * 0.45 + d.phase) * d.bob;
       d.root.position.set(x, y, z);
       /* model forward is +Z after glTF Y-up conversion;
          head along the tangent of travel */
