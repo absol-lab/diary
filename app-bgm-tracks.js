@@ -100,4 +100,9 @@ window.DAMPLOW_BGM_TRACKS = [
     license: "none (not stated)",
     file: "damplow-bgm-creepin-towards-the-door.json",
     cacheKey: "damplow.bgmB64.creepin-towards-the-door" },
+  { id: "seibo-tachi-no-lullaby-instrumental", title: "聖母たちのララバイ", sub: "Instrumental",
+    author: "岩崎宏美", source: "original karaoke",
+    license: "none (not stated)",
+    file: "damplow-bgm-seibo-tachi-no-lullaby-instrumental.json",
+    cacheKey: "damplow.bgmB64.seibo-tachi-no-lullaby-instrumental" },
 ];
