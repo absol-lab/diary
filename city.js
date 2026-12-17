@@ -1821,6 +1821,52 @@ function shade(hex,f){
 }
 function clamp01(v){return Math.max(0,Math.min(1,v));}
 function smooth01(v){v=clamp01(v);return v*v*(3-2*v);}
+/* v7.187 (Shoma 2026-12-18 00:09): "can't the light
+   light the town too, not just Godzilla?" It could
+   not: the beam pool was painted behind the actors,
+   so every roof and wall covered it and stayed
+   night-dark, and only Godzilla's faces took the
+   lamp (gzLitFills). Now every town surface asks
+   the lamp itself -- same cone as on him (full
+   inside ~10 degrees, gone by ~25), the face's
+   angle to the lamp, and distance falloff -- and
+   brightens where the beam actually lands. Lead
+   machine and wingmen both count. x/y are tiles,
+   z and alt share the elevation units (64 per
+   tile); the normal is (nx,ny) in tile axes, nz up. */
+function heliSpotAt(x,y,z,nx,ny,nz){
+ var total=0;
+ function one(h){
+  if(!h||h.t<0||h.beam<=0.02||h.state==="gone"||
+     h.state==="off")return;
+  var ax=h.aimX==null?gz.x:h.aimX,
+      ay=h.aimY==null?gz.y:h.aimY;
+  if(Math.abs(x-ax)>17||Math.abs(y-ay)>17)return;
+  var lx=h.x,ly=h.y,lz=elevAt(h.x,h.y)+(h.alt||0);
+  var az=elevAt(gz.x,gz.y)+(h.aimZ==null?205:h.aimZ);
+  var dx=(lx-x)*64,dy=(ly-y)*64,dz=lz-z;
+  var d=Math.hypot(dx,dy,dz)||1;
+  var nd=(nx*dx+ny*dy+nz*dz)/d;
+  if(nd<=0)return;
+  var vx=(ax-lx)*64,vy=(ay-ly)*64,vz=az-lz;
+  var vl=Math.hypot(vx,vy,vz)||1;
+  var cosC=(-dx*vx-dy*vy-dz*vz)/(d*vl);
+  var cone=smooth01((cosC-0.905)/0.08);
+  if(cone<=0)return;
+  var att=1/(1+Math.pow(d/620,2));
+  total+=h.beam*cone*Math.pow(nd,1.1)*att;
+ }
+ if(typeof gzHeli!=="undefined")one(gzHeli);
+ if(typeof gzHelis!=="undefined")
+  for(var i=0;i<gzHelis.length;i++)one(gzHelis[i]);
+ return total;
+}
+function heliSpotOverlay(pts,x,y,z,nx,ny,nz){
+ var sp=heliSpotAt(x,y,z,nx,ny,nz);
+ if(sp<=0.02)return;
+ poly(pts,"rgba(255,246,220,"+
+  Math.min(0.62,sp*0.95).toFixed(3)+")");
+}
 /* 地形の高低差 (v5.30, Shoma 2026-12-14 20:56「取手はもっと高低差がある」).
    Toride is a town of slopes: the station/rotary sit in a cut, 雁耕坂 climbs
    north-east to the 台宿 plateau, 芸大通り/さくら坂 rises gently east then
@@ -1888,6 +1934,8 @@ function boxIso(x,y,w,d,h,colors,inset,baseZ){
   var dot=sd[1][0]*vd[0]+sd[1][1]*vd[1];
   if(dot>0.02){
    poly(sd[0],shade(sd[2],0.56+0.56*dot)); /* v6.81 darker shading */
+   heliSpotOverlay(sd[0],x+w/2,y+d/2,bz+h/2,
+    sd[1][0],sd[1][1],0);
    /* ground-contact occlusion at the foot of the wall */
    var q=sd[0];
    poly([[q[0][0]+(q[3][0]-q[0][0])*0.78,
@@ -1898,6 +1946,7 @@ function boxIso(x,y,w,d,h,colors,inset,baseZ){
   }
  });
  poly([A,B,C,D],shade(colors[2],1.04)); // roof catches sky
+ heliSpotOverlay([A,B,C,D],x+w/2,y+d/2,bz+h,0,0,1);
  return {A:A,B:B,C:C,D:D};
 }
 function windowsOn(faceP,faceQ,h,rows,cols,litSeed){
@@ -2183,6 +2232,10 @@ function drawTree(x,y,kind,s){
  ctx.scale((variant%2?-1:1)*vs,vs);
  ctx.drawImage(spr,-w/2,-h+2.2*s,w,h);
  ctx.restore();
+ var _tsp=(typeof heliSpotAt==="function")
+  ?heliSpotAt(x+0.5,y+0.5,elevAt(x+0.5,y+0.5)+16,0,0,1):0;
+ if(_tsp>0.02)gzSoftGlow(ctx,p[0],p[1]-h*0.60,
+  w*0.52,h*0.42,"255,246,220",Math.min(0.55,_tsp*0.75));
 }
 /* Rotated footprint box (v5.32): corners in grid coords, width axis u and
    depth axis v rotated by rot degrees, so buildings can face their street
@@ -2199,6 +2252,7 @@ function boxRot(cx,cy,w,d,rot,h,colors,baseZ,simple){
  var bot=grid.map(function(q){return proj(q[0],q[1],bz);});
  if(viewMode==="top"){
   poly(top,colors[2],"rgba(0,0,0,.35)");
+  heliSpotOverlay(top,cx,cy,bz+h,0,0,1);
  }else{
   var normals=[[-ax.v[0],-ax.v[1]],ax.u,ax.v,[-ax.u[0],-ax.u[1]]];
   var vd=viewerDir(),bestI=-1,bestDot=0.03;
@@ -2218,8 +2272,11 @@ function boxRot(cx,cy,w,d,rot,h,colors,baseZ,simple){
    var bj=(bestI+1)%4;
    poly([top[bestI],top[bj],bot[bj],bot[bestI]],
     shade(colors[1],0.44+0.70*bestDot));
+   heliSpotOverlay([top[bestI],top[bj],bot[bj],bot[bestI]],
+    cx,cy,bz+h/2,normals[bestI][0],normals[bestI][1],0);
   }
   poly(top,shade(colors[2],1.05));
+  if(simple)heliSpotOverlay(top,cx,cy,bz+h,0,0,1);
  }
  return {A:top[0],B:top[1],C:top[2],D:top[3],
          A0:bot[0],B0:bot[1],C0:bot[2],D0:bot[3],grid:grid};
@@ -3625,6 +3682,8 @@ function houseTexture(x,y,a,f,h){
  var repY=b.special==="station"||b.special==="kirin"?2:1;
  /* roof face */
  texFace([f.A,f.B,f.C,f.D],houseTex.roof,repX,repY,s,alpha);
+ heliSpotOverlay([f.A,f.B,f.C,f.D],x+0.5,y+0.5,
+  elevAt(x+0.5,y+0.5)+h,0,0,1);
  if(viewMode==="top"||z<0.32)return;
  /* visible walls */
  var wall=(b.kind==="R"&&b.level<=2&&!b.special)
@@ -3635,10 +3694,19 @@ function houseTexture(x,y,a,f,h){
  var _ax=rotAxes(b.rot||0),_vd=viewerDir();
  var sd=_ax.v[0]*_vd[0]+_ax.v[1]*_vd[1];
  var ed=_ax.u[0]*_vd[0]+_ax.u[1]*_vd[1];
- if(sd>0.03)texFace([f.D,f.C,f.C0,f.D0],wall,repX,wallRepY,s>>2,alpha*0.95);
- else if(sd<-0.03)texFace([f.A,f.B,f.B0,f.A0],wall,repX,wallRepY,s>>2,alpha*0.95);
- if(ed>0.03)texFace([f.B,f.C,f.C0,f.B0],wall,1,wallRepY,s>>5,alpha*0.95);
- else if(ed<-0.03)texFace([f.A,f.D,f.D0,f.A0],wall,1,wallRepY,s>>5,alpha*0.95);
+ var _bz2=elevAt(x+0.5,y+0.5)+h/2;
+ if(sd>0.03){texFace([f.D,f.C,f.C0,f.D0],wall,repX,wallRepY,s>>2,alpha*0.95);
+  heliSpotOverlay([f.D,f.C,f.C0,f.D0],x+0.5,y+0.5,_bz2,
+   _ax.v[0],_ax.v[1],0);}
+ else if(sd<-0.03){texFace([f.A,f.B,f.B0,f.A0],wall,repX,wallRepY,s>>2,alpha*0.95);
+  heliSpotOverlay([f.A,f.B,f.B0,f.A0],x+0.5,y+0.5,_bz2,
+   -_ax.v[0],-_ax.v[1],0);}
+ if(ed>0.03){texFace([f.B,f.C,f.C0,f.B0],wall,1,wallRepY,s>>5,alpha*0.95);
+  heliSpotOverlay([f.B,f.C,f.C0,f.B0],x+0.5,y+0.5,_bz2,
+   _ax.u[0],_ax.u[1],0);}
+ else if(ed<-0.03){texFace([f.A,f.D,f.D0,f.A0],wall,1,wallRepY,s>>5,alpha*0.95);
+  heliSpotOverlay([f.A,f.D,f.D0,f.A0],x+0.5,y+0.5,_bz2,
+   -_ax.u[0],-_ax.u[1],0);}
 }
 function drawBuildingRaw(x,y,a){
  var b=a.b;if(!b)return;
@@ -3724,13 +3792,21 @@ function drawBuildingRaw(x,y,a){
   if(!houseTex)makeHouseTex();
   var _ta=0.62+0.38*cityEnv().daylight;
   if(_south){poly([f.D,f.C,ridge2,ridge1],shade(pal[2],0.82));
-   texFace([f.D,f.C,ridge2,ridge1],houseTex.roof,1,0.55,s,_ta);}
+   texFace([f.D,f.C,ridge2,ridge1],houseTex.roof,1,0.55,s,_ta);
+   heliSpotOverlay([f.D,f.C,ridge2,ridge1],x+0.5,y+0.5,
+    bz+h+4,_ax.v[0]*0.7,_ax.v[1]*0.7,0.7);}
   else{poly([f.B,f.A,ridge1,ridge2],shade(pal[2],0.82));
-   texFace([f.B,f.A,ridge1,ridge2],houseTex.roof,1,0.55,s,_ta);}
+   texFace([f.B,f.A,ridge1,ridge2],houseTex.roof,1,0.55,s,_ta);
+   heliSpotOverlay([f.B,f.A,ridge1,ridge2],x+0.5,y+0.5,
+    bz+h+4,-_ax.v[0]*0.7,-_ax.v[1]*0.7,0.7);}
   if(_east){poly([f.B,f.C,ridge2],shade(pal[1],0.92));
-   texFace([f.B,f.C,ridge2],houseTex.siding,1,0.5,s>>4,_ta*0.95);}
+   texFace([f.B,f.C,ridge2],houseTex.siding,1,0.5,s>>4,_ta*0.95);
+   heliSpotOverlay([f.B,f.C,ridge2],x+0.5,y+0.5,bz+h+3,
+    _ax.u[0],_ax.u[1],0);}
   else{poly([f.A,f.D,ridge1],shade(pal[1],0.92));
-   texFace([f.A,f.D,ridge1],houseTex.siding,1,0.5,s>>4,_ta*0.95);}
+   texFace([f.A,f.D,ridge1],houseTex.siding,1,0.5,s>>4,_ta*0.95);
+   heliSpotOverlay([f.A,f.D,ridge1],x+0.5,y+0.5,bz+h+3,
+    -_ax.u[0],-_ax.u[1],0);}
  }
  if(detail>=1&&b.special==="danchi"&&viewMode!=="top"){
   // balconies on the south face, floor by floor
@@ -12255,7 +12331,7 @@ function gzHeliLightDraw(){
  var poolK=1-Math.min(1,Math.max(0,
   ((gzHeli.aimZ==null?205:gzHeli.aimZ)-4)/201))*0.55;
  gzSoftGlow(ctx,gp[0],gp[1],tw*3.0,tw*1.35,
-  "255,240,205",0.26*b*poolK);
+  "255,240,205",0.36*b*poolK);
 }
 function gzHeliDraw(h){
  h=h||gzHeli;
@@ -21967,13 +22043,17 @@ function drawStreet(dt,w,h){
      Math.max(0.7,Math.min(3.4,(z1-z0)/26)),
      (seed||0)+fi*17,0.92);
    }
+   heliSpotOverlay(_fp,bx,by,(z0+z1)/2,nx,ny,0);
   }
   if(cz>z1){
    ctx.fillStyle=fogMix(shade(roof||color,0.72),_bd);
    var _rp=clipPoly(topW);
-   if(fillPoly(_rp)&&tex&&_rp.length===4){
-    if(!houseTex)makeHouseTex();
-    texFace(_rp,houseTex.roof,1,1,seed||0,0.88);
+   if(fillPoly(_rp)){
+    if(tex&&_rp.length===4){
+     if(!houseTex)makeHouseTex();
+     texFace(_rp,houseTex.roof,1,1,seed||0,0.88);
+    }
+    heliSpotOverlay(_rp,bx,by,z1,0,0,1);
    }
   }
   return {bot:bot,top:top};
@@ -22113,7 +22193,8 @@ function drawStreet(dt,w,h){
   ctx.lineWidth=Math.max(1,hh*0.05);
   ctx.beginPath();ctx.moveTo(base[0],base[1]);
   ctx.lineTo(top[0],top[1]+hh*0.35);ctx.stroke();
-  ctx.fillStyle=shade("#2f4d2a",0.85);
+  var _ssp=heliSpotAt(x+0.5,y+0.5,e+14,0,0,1);
+  ctx.fillStyle=shade("#2f4d2a",0.85+Math.min(1.6,_ssp*2.2));
   [[0,0,0.27],[-0.16,0.14,0.20],[0.16,0.12,0.21]]
    .forEach(function(o){
     ctx.beginPath();
@@ -22476,11 +22557,24 @@ function drawStreet(dt,w,h){
   }
   /* the pool where it lands, soft and edgeless; from
      the seat this is the light he steers with his
-     eyes, so it must read on the ground and on him */
+     eyes, so it must read on the ground and on him.
+     v7.187: centred on the ground under the aim, not
+     on the aim point in mid-air -- the roofs covered
+     the old pool and the town stayed dark. Buildings
+     drawn after it occlude it where they stand, and
+     their own faces take the lamp in streetBox. */
+  var gp0=P(gzHeli.aimX==null?gz.x:gzHeli.aimX,
+   gzHeli.aimY==null?gz.y:gzHeli.aimY,
+   elevAt(gzHeli.aimX==null?gz.x:gzHeli.aimX,
+    gzHeli.aimY==null?gz.y:gzHeli.aimY)+2);
+  if(gp0[2]>24)
+   gzSoftGlow(ctx,gp0[0],gp0[1],
+    Math.max(30,lw*1.9),Math.max(20,lw*1.25),
+    "255,246,220",0.44*gzHeli.beam);
   if(aim0[2]>24)
    gzSoftGlow(ctx,aim0[0],aim0[1],
     Math.max(26,lw*1.5),Math.max(18,lw*1.05),
-    "255,246,220",0.30*gzHeli.beam);
+    "255,246,220",0.22*gzHeli.beam);
  }
  items.forEach(function(it){
   /* v7.22: no near fade -- it made walls translucent
