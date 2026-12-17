@@ -974,11 +974,15 @@ function gzAnomaly(text,x,y,group){
   count:1,time:hh+":"+mm,place:gzPlaceName(x,y),ack:false});
  if(gzAnomalies.length>30)gzAnomalies.length=30;
 }
+/* v7.160 (Shoma 2026-12-17 22:43): the "!" itself
+   blinks red; the button face stays its normal grey. */
 function gzAnomalyBlink(){
  var un=gzAnomalies.some(function(a){return !a.ack;});
  var on=un&&Math.floor(performance.now()/420)%2===0;
- anomalyBtn.style.background=on?"#c81e1e":"";
- anomalyBtn.style.color=on?"#ffffff":"";
+ anomalyBtn.style.background="";
+ anomalyBtn.style.color=on?"#d40000":"";
+ anomalyBtn.style.textShadow=on?
+  "0 0 6px rgba(212,0,0,0.85),0 0 2px rgba(212,0,0,0.9)":"";
 }
 var gzAnomalyTimer=setInterval(gzAnomalyBlink,210);
 function gzAnomalyRender(){
