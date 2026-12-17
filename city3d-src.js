@@ -35,7 +35,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
     sun: null, hemi: null, shadow: null, sea: null, seaTex: null,
     builtKey: null, meshes: [], mats: [], ready: false,
     building: false, failed: false, targetW: 280, emaMs: 33,
-    shadowKey: null,
+    shadowKey: null, lastRenderT: 0, buildSeq: 0, pendingHost: null,
     lastAdapt: 0, host: null, images: null
   };
 
@@ -47,6 +47,12 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
   function lerp(a, b, t) { return a + (b - a) * t; }
   function mixc(c1, c2, t) {
     return [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t)];
+  }
+
+  function yieldFrame() {
+    return new Promise(function (r) {
+      requestAnimationFrame(function () { setTimeout(r, 0); });
+    });
   }
 
   function loadImage(b64) {
@@ -225,7 +231,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
     S.meshes = []; S.mats = [];
   }
 
-  function buildTown(host) {
+  async function buildTown(host, gen) {
     disposeBuilt();
     var W = host.W, H = host.H;
     /* ground: one plane, baked tile texture */
@@ -237,6 +243,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
     gm.specularColor = new Color3(0.02, 0.02, 0.02);
     ground.material = gm; ground.receiveShadows = true;
     S.meshes.push(ground); S.mats.push(gm);
+    await yieldFrame(); if (gen !== S.buildSeq) throw new Error("build cancelled");
 
     /* sea: real plane over the bay tiles, sun specular */
     var sea = MeshBuilder.CreateGround("c3seaM",
@@ -258,6 +265,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
     sea.material = sm; sea.receiveShadows = true;
     S.sea = sea;
     S.meshes.push(sea); S.mats.push(sm);
+    await yieldFrame(); if (gen !== S.buildSeq) throw new Error("build cancelled");
 
     /* buildings grouped kind x level x variant: thin instances */
     var groups = {}, roofsFlat = [], roofsPitch = [], trees = [];
@@ -275,7 +283,9 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
       var key = b.kind + clamp(b.level || 1, 1, 5) + variant;
       (groups[key] = groups[key] || []).push([x, y, a]);
     }
-    Object.keys(groups).forEach(function (key) {
+    var groupKeys = Object.keys(groups);
+    for (var gi = 0; gi < groupKeys.length; gi++) {
+      var key = groupKeys[gi];
       var list = groups[key];
       var kind = key[0], level = +key[1], variant = key.slice(2);
       var box = MeshBuilder.CreateBox("c3b" + key, { size: 1 }, S.scene);
@@ -323,7 +333,8 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
       box.receiveShadows = true;
       if (S.shadow) S.shadow.addShadowCaster(box);
       S.meshes.push(box); S.mats.push(m);
-    });
+      await yieldFrame(); if (gen !== S.buildSeq) throw new Error("build cancelled");
+    }
 
     /* roofs */
     function roofSet(list, pitched) {
@@ -365,7 +376,9 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
       S.meshes.push(mesh); S.mats.push(m);
     }
     roofSet(roofsFlat, false);
+    await yieldFrame(); if (gen !== S.buildSeq) throw new Error("build cancelled");
     roofSet(roofsPitch, true);
+    await yieldFrame(); if (gen !== S.buildSeq) throw new Error("build cancelled");
 
     /* trees: trunk + canopy thin instances */
     if (trees.length) {
@@ -409,6 +422,60 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
     S.builtKey = host.key;
   }
 
+  /* Loading gate (Shoma 2026-12-17 09:23): building ~6,000
+     thin instances and compiling shaders used to happen in
+     one synchronous frame after the toggle, so the town
+     froze on whatever was last painted. Build in yielded
+     chunks with the canvas hidden (2D keeps drawing and
+     city.js shows the loading message), warm up real frames
+     to pick a resolution this device can hold, and only
+     then reveal the 3D town. */
+  async function warmUp(host) {
+    /* city.js hides the canvas while 2D draws; unhide layout
+       (still invisible) so resize measures the real stage. */
+    if (S.canvas) { S.canvas.style.display = "block";
+      S.canvas.style.visibility = "hidden"; }
+    resize();
+    applyEnv(host.env || {});
+    var last = performance.now(), worst = 0;
+    for (var i = 0; i < 3; i++) {
+      S.scene.render();
+      await yieldFrame();
+      var now = performance.now();
+      worst = Math.max(worst, now - last); last = now;
+    }
+    if (worst > 90 && S.targetW > 170) { S.targetW = 170; resize(); }
+    else if (worst > 55 && S.targetW > 200) { S.targetW = 200; resize(); }
+    else if (worst > 40 && S.targetW > 240) { S.targetW = 240; resize(); }
+    S.scene.render();
+    S.emaMs = Math.max(16, Math.min(90, worst));
+    S.lastRenderT = 0;
+  }
+  function scheduleBuild(host) {
+    if (S.building) { S.pendingHost = host; return; }
+    S.building = true; S.ready = false;
+    if (S.canvas) S.canvas.style.visibility = "hidden";
+    var gen = S.buildSeq;
+    (async function () {
+      var h = host;
+      while (true) {
+        await buildTown(h, gen);
+        if (!S.pendingHost || S.pendingHost.key === S.builtKey) break;
+        h = S.pendingHost; S.pendingHost = null;
+      }
+      await warmUp(h);
+      if (gen !== S.buildSeq) return;
+      S.ready = true;
+      if (S.canvas) S.canvas.style.visibility = "visible";
+    })().catch(function (e) {
+      if (gen !== S.buildSeq) return;
+      S.failed = true;
+      if (window.console) console.warn("DampCity3D build", e);
+    }).then(function () {
+      if (gen === S.buildSeq) S.building = false;
+    });
+  }
+
   function init(host) {
     if (S.ready || S.building || S.failed) return;
     S.building = true;
@@ -418,7 +485,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
       canvas.id = "scCanvas3d";
       canvas.setAttribute("aria-label", "Dampcity 3D。指1本で回転、指2本で拡大と移動");
       canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;" +
-        "display:block;touch-action:none;image-rendering:pixelated;z-index:1";
+        "display:block;visibility:hidden;touch-action:none;image-rendering:pixelated;z-index:1";
       host.stage.appendChild(canvas);
       S.canvas = canvas;
       /* Freeze fix (v7.42): adaptToDeviceRatio must be false here.
@@ -468,9 +535,8 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
       S.shadow.bias = 0.0006;
       S.shadow.darkness = 0.42;
       resize(); /* apply the 280px target before the first frame */
-      buildTown(host);
-      S.ready = true;
-      S.building = false;
+      S.building = false; /* scheduleBuild owns the flag now */
+      scheduleBuild(host);
     }).catch(function (e) {
       S.failed = true; S.building = false;
       if (window.console) console.warn("DampCity3D init", e);
@@ -550,10 +616,11 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
     render: function (dt, host) {
       S.host = host;
       if (S.failed) return false;
+      if (S.building) { S.pendingHost = host; return false; }
       if (!S.ready) { init(host); return false; }
       if (S.canvas.parentNode !== host.stage) host.stage.appendChild(S.canvas);
       S.canvas.style.display = "block";
-      if (S.builtKey !== host.key) buildTown(host);
+      if (S.builtKey !== host.key) { scheduleBuild(host); return false; }
       var t0 = performance.now();
       /* keep the target inside the town */
       var tg = S.cam.target;
@@ -562,7 +629,11 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
       tg.y = clamp(tg.y, 0, 220);
       applyEnv(host.env || {});
       S.scene.render();
-      adaptResolution(Math.max(1, dt * 1000), Math.max(1, performance.now() - t0));
+      /* dt from city.js is capped at 50ms; measure the real
+         interval so a frozen frame still lowers resolution. */
+      var frameMs = S.lastRenderT ? t0 - S.lastRenderT : dt * 1000;
+      S.lastRenderT = t0;
+      adaptResolution(Math.max(1, frameMs), Math.max(1, performance.now() - t0));
       return true;
     },
     resetFailed: function () { S.failed = false; },
@@ -571,15 +642,17 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
     },
     resize: resize,
     dispose: function () {
+      S.buildSeq++; S.building = false; S.pendingHost = null;
       try { if (S.engine) S.engine.dispose(); } catch (e) {}
       if (S.canvas && S.canvas.parentNode) S.canvas.parentNode.removeChild(S.canvas);
       S.canvas = null; S.engine = null; S.scene = null; S.cam = null;
       S.sun = null; S.hemi = null; S.shadow = null; S.sea = null;
       S.meshes = []; S.mats = []; S.ready = false; S.builtKey = null;
       S.failed = false; S.targetW = 280; S.emaMs = 33; S.shadowKey = null;
+      S.lastRenderT = 0;
     },
     _state: function () {
-      return { ready: S.ready, failed: S.failed, meshes: S.meshes.length,
+      return { ready: S.ready, building: S.building, failed: S.failed, meshes: S.meshes.length,
         targetW: S.targetW, emaMs: +S.emaMs.toFixed(1),
         inst: S.meshes.map(function (m) {
           return m.name + ":" + (m.thinInstanceCount || 0) +

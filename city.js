@@ -581,14 +581,14 @@ toolsEl.appendChild(northBtn);
    and that explicit choice is saved. */
 var city3dOn=false;
 try{city3dOn=localStorage.getItem("hvDampcity3DV742")==="1";}catch(e){}
-var city3dLoading=false,city3dKeyBump=0,city3dGzMsg=false;
+var city3dLoading=false,city3dKeyBump=0,city3dGzMsg=false,city3dLoadMsg=false;
 var city3dSlowFrames=0,city3dLastFrameT=0,city3dGraceUntil=0;
 var city3dBtn=document.createElement("button");city3dBtn.type="button";
 city3dBtn.className="sc-tool";
 city3dBtn.addEventListener("click",function(){
  city3dOn=!city3dOn;
  try{localStorage.setItem("hvDampcity3DV742",city3dOn?"1":"0");}catch(e){}
- city3dSlowFrames=0;city3dLastFrameT=0;
+ city3dSlowFrames=0;city3dLastFrameT=0;city3dLoadMsg=false;
  city3dGraceUntil=performance.now()+6000;
  if(!city3dOn&&window.DampCity3D)DampCity3D.dispose();
  if(city3dOn&&window.DampCity3D&&DampCity3D.resetFailed)DampCity3D.resetFailed();
@@ -600,7 +600,7 @@ function city3dEnsureScript(){
  if(window.DampCity3D||city3dLoading)return;
  city3dLoading=true;
  var sc=document.createElement("script");
- sc.src="city3d.js?v=744";
+ sc.src="city3d.js?v=746";
  sc.onload=function(){city3dLoading=false;};
  sc.onerror=function(){city3dLoading=false;city3dOn=false;
   try{localStorage.setItem("hvDampcity3DV742","0");}catch(e){}
@@ -636,7 +636,11 @@ function city3dFrame(dt){
  }
  city3dLastFrameT=_now;
  city3dEnsureScript();
- if(!window.DampCity3D)return false;
+ if(!window.DampCity3D){
+  if(!city3dLoadMsg){city3dLoadMsg=true;
+   msg="3Dの街をロード中…";updateStatus();}
+  return false;
+ }
  /* build/loading jank must not trip the freeze watchdog:
     grace runs from when the 3D town first becomes ready */
  if(!(DampCity3D._state&&DampCity3D._state().ready))
@@ -648,8 +652,16 @@ function city3dFrame(dt){
  var key=denseVersion+"|"+city3dKeyBump+"|"+
   (typeof gzHit!=="undefined"?Object.keys(gzHit).length:0);
  try{
-  return DampCity3D.render(dt,{stage:stage,tiles:tiles,W:W,H:H,
+  var _drew=DampCity3D.render(dt,{stage:stage,tiles:tiles,W:W,H:H,
    env:cityEnv(),hit:(typeof gzHit!=="undefined"?gzHit:null),key:key});
+  /* Loading gate: while the 3D town builds/warms up behind
+     the scenes, the 2D town keeps drawing and says so,
+     instead of freezing on the last painted frame. */
+  if(!_drew&&!city3dLoadMsg){city3dLoadMsg=true;
+   msg="3Dの街をロード中…";updateStatus();}
+  if(_drew&&city3dLoadMsg){city3dLoadMsg=false;
+   msg="3Dの街（段階1：静的な街）";updateStatus();}
+  return _drew;
  }catch(e){
   if(window.console)console.warn("city3d",e);
   city3dOn=false;
