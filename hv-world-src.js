@@ -3190,6 +3190,106 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     return null;
   }
+  /* Door pocket (Shoma 2026-12-17: everybody ends up behind
+     this door, and this guy keeps getting embedded). The open
+     leaf and the wall beside the opening form a pocket on the
+     swing side. Nothing excluded it: clearPoint and the nav
+     grid skip doorLeaf colliders, so destinations, idle spots,
+     yield spots and the embedded-escape spot could all land
+     behind the leaf; the door then stayed open because the
+     person inside was "near", trapping him behind it, and a
+     sweeping leaf could shove a body into the wall corner
+     where wall push-out and leaf push-out fight (embedding).
+     The pocket beside the opening on the swing side is now
+     not a place anybody chooses, routes through, or escapes
+     to; the passage corridor itself (|lat| <= 0.34) stays
+     open, and the leaf pauses instead of sweeping through a
+     person, who steps aside first. */
+  function doorPocketAt(x, z) {
+    if (typeof doorStates === "undefined" || !doorStates) return null;
+    for (var i = 0; i < doorStates.length; i++) {
+      var d = doorStates[i];
+      var onx = d.nx * d.openSide, onz = d.nz * d.openSide;
+      var rx = x - d.x, rz = z - d.z;
+      var side = rx * onx + rz * onz;
+      var lat = rx * -onz + rz * onx;
+      if (side > 0.02 && side < 1.08 &&
+          Math.abs(lat) > 0.34 && Math.abs(lat) < 1.08 &&
+          Math.hypot(rx, rz) < 1.28) return d;
+    }
+    return null;
+  }
+  // Who would the leaf sweep through if it moved fromOpen ->
+  // toOpen right now? Angle is measured from the closed leaf
+  // direction (hinge -> door centre) toward the open side,
+  // exactly as doorKnobPlan builds the leaf direction.
+  function doorSweepBlocker(d, fromOpen, toOpen, walkers) {
+    if (!d.hingePlan || fromOpen === toOpen) return null;
+    var cd = { x: d.x - d.hingePlan.x, z: d.z - d.hingePlan.z };
+    var cl = Math.hypot(cd.x, cd.z) || 1;
+    cd = { x: cd.x / cl, z: cd.z / cl };
+    var on = { x: d.nx * d.openSide, z: d.nz * d.openSide };
+    var lo = Math.min(fromOpen, toOpen) * 100 * Math.PI / 180;
+    var hi = Math.max(fromOpen, toOpen) * 100 * Math.PI / 180;
+    for (var i = 0; i < walkers.length; i++) {
+      var p = walkers[i];
+      var vx = p.x - d.hingePlan.x, vz = p.z - d.hingePlan.z;
+      var a = vx * cd.x + vz * cd.z;
+      var b = vx * on.x + vz * on.z;
+      var r = Math.hypot(a, b);
+      if (r < 0.08 || r > 1.02 || b < -0.12) continue;
+      var ang = Math.atan2(b, a);
+      var margin = Math.min(0.9, Math.asin(Math.min(1, 0.36 / r)));
+      if (ang > lo - margin && ang < hi + margin) return p;
+    }
+    return null;
+  }
+  // Step out of a door pocket / sweep sector to a spot that is
+  // provably clear (clearPoint now rejects pockets). A walker
+  // keeps his destination: the aside spot is prepended to his
+  // route, then the original route resumes.
+  function doorStepAside(p, d, now) {
+    if (now < (p._doorAsideUntil || 0)) return false;
+    if (p.mode === "fight" || p._down > 0 || p._air ||
+        p._getup > 0 || p._campSit || p.readPhase ||
+        (p._act && p._act.phase !== "go")) return false;
+    var onx = d.nx * d.openSide, onz = d.nz * d.openSide;
+    var tx = -onz, tz = onx;
+    var cands = [
+      { x: d.x + onx * 1.4 + tx * 1.0, z: d.z + onz * 1.4 + tz * 1.0 },
+      { x: d.x + onx * 1.4 - tx * 1.0, z: d.z + onz * 1.4 - tz * 1.0 },
+      { x: d.x - onx * 1.25 + tx * 0.85, z: d.z - onz * 1.25 + tz * 0.85 },
+      { x: d.x - onx * 1.25 - tx * 0.85, z: d.z - onz * 1.25 - tz * 0.85 },
+      { x: d.x + onx * 1.55, z: d.z + onz * 1.55 }
+    ];
+    var best = null, bestScore = -1e9;
+    cands.forEach(function (cand) {
+      if (typeof clearPoint === "function" &&
+          !clearPoint(cand.x, cand.z, false)) return;
+      if (typeof losClear === "function" && !losClear(p, cand)) return;
+      var score = Math.hypot(cand.x - d.x, cand.z - d.z) -
+        Math.hypot(cand.x - p.x, cand.z - p.z) * 0.4;
+      if (score > bestScore) { bestScore = score; best = cand; }
+    });
+    if (!best && typeof nearestClearPoint === "function")
+      best = nearestClearPoint(p.x, p.z, 2.6);
+    if (!best) return false;
+    p._doorAsideUntil = now + 6000;
+    p._doorYieldUntil = now + 9000;
+    if ((p.mode === "walk" || p.mode === "turn") && p.goal &&
+        p.path) {
+      p.path.unshift(p.goal);
+      p.goal = best;
+      p.mode = "turn";
+      p._wpAt = now;
+      p._wpKey = best.x.toFixed(2) + "," + best.z.toFixed(2);
+    } else if (typeof setPath === "function") {
+      p._emote = null;
+      if (p._until != null) p._until = now + 9000;
+      setPath(p, best);
+    } else return false;
+    return true;
+  }
   function segPointDist(px, pz, a, b) {
     var vx = b.x - a.x, vz = b.z - a.z;
     var len2 = vx * vx + vz * vz || 1e-9;
@@ -3404,7 +3504,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           var px = OX - c.root.position.x, pz = c.root.position.z + OZ;
           if (Math.hypot(px - d.x, pz - d.z) < 1.2) cloneNear = c;
         });
-      var want = (nearDist < 1.15 || cloneNear) ? 1 : 0;
+      var want = (nearDist < 1.15 || cloneNear ||
+        (near && nearDist < 1.55 && doorIntending(near, d))) ? 1 : 0;
       if (want !== d.target) {
         d.target = want;
         sePlay(want ? "doorOpen" : "doorClose", d.x, d.z, 0.5, 300);
@@ -3412,9 +3513,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           cloneNear._doorPlayUntil = now + 2600;
       }
       var rate = d.target > d.open ? 1.5 : 1.1;
-      d.open += Math.max(-rate * dt,
+      var nextOpen = d.open + Math.max(-rate * dt,
         Math.min(rate * dt, d.target - d.open));
-      d.open = Math.max(0, Math.min(1, d.open));
+      nextOpen = Math.max(0, Math.min(1, nextOpen));
+      // never sweep the leaf through a person (that shove into
+      // the wall corner is the embedding): pause the leaf and
+      // let him step aside first
+      var blocker = doorSweepBlocker(d, d.open, nextOpen, walkers);
+      if (blocker) {
+        doorStepAside(blocker, d, now);
+        nextOpen = d.open;
+      }
+      d.open = nextOpen;
       if (d.hinge)
         d.hinge.rotation.y = d.swingSign * d.open * 100 * Math.PI / 180;
       if (d.hingePlan) {
@@ -3442,9 +3552,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // still opening, not only the nearest: the old code held
       // one person and let the rest shove past him into the
       // closed leaf, which is how the doorway filled up.
-      if (d.open < 0.85) walkers.forEach(function (p) {
+      if (d.open < 0.9) walkers.forEach(function (p) {
         if (p.mode !== "walk" || !p.goal) return;
-        if (Math.hypot(p.x - d.x, p.z - d.z) >= 1.05) return;
+        if (Math.hypot(p.x - d.x, p.z - d.z) >= 1.32) return;
         var toDoor = Math.atan2(d.z - p.z, d.x - p.x);
         if (Math.cos(toDoor - p.dir) <= 0.25) return;
         if (!p._doorHold) p._doorClipUntil = now + 2800;
@@ -3517,6 +3627,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         if (p._until != null) p._until = now + 9000;
         setPath(p, best);
       });
+    });
+    // Idling behind an open leaf: step out of the pocket even
+    // when nobody wants through -- otherwise the door stays
+    // open for the "near" person and he lives behind it.
+    walkers.forEach(function (p) {
+      if (p.mode !== "idle" || p._act || p._campSit ||
+          p.readPhase || p._down > 0 || p._air ||
+          p._getup > 0 || p._hunt) return;
+      var pocket = doorPocketAt(p.x, p.z);
+      if (pocket) doorStepAside(p, pocket, now);
     });
     walkers.forEach(function (p) {
       p._doorW = Math.max(0, Math.min(1,
@@ -5739,6 +5859,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         continue;
       if (segDist(x, z, s).d < wallD) return false;
     }
+    if (typeof doorPocketAt === "function" && doorPocketAt(x, z))
+      return false; // behind-the-door pocket is not a destination
     var pad = strict ? 0.30 : 0.22;
     var colliders = allColliders();
     for (var ci = 0; ci < colliders.length; ci++) {
@@ -5806,6 +5928,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           else if (d < 0.72) cost[j * nx + i] += (0.72 - d) * 1.6;
         }
     });
+    if (typeof doorStates !== "undefined" && doorStates)
+      doorStates.forEach(function (d) {
+        var xr = range(d.x - 1.3, d.x + 1.3, NAV.x1, nx);
+        var zr = range(d.z - 1.3, d.z + 1.3, NAV.z1, nz);
+        for (var j = zr[0]; j <= zr[1]; j++)
+          for (var i = xr[0]; i <= xr[1]; i++)
+            if (doorPocketAt(cellX(i), cellZ(j)))
+              blocked[j * nx + i] = 1;
+      });
     allColliders().forEach(function (c) {
       // doors open on approach; clones and pushable/edit furniture
       // move, so none of them are baked into the static grid
