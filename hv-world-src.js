@@ -4919,6 +4919,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       res.meshes.forEach(function (m) {
         if (!m.parent) m.parent = root;
         m.isPickable = false; m.receiveShadows = true;
+        /* v7.80 (Shoma 2026-12-17 15:37: sofa dark even where
+           light hits it, table shading flat): imported props
+           are PBRMaterial, the house shell is StandardMaterial.
+           With no environment texture, PBR direct response
+           keeps the 1/pi diffuse factor IBL normally repays,
+           so furniture sat ~3x darker than the walls/floor
+           under the same pendant/hemi/sun. Repay it here so
+           shading is real light response at shell brightness. */
+        if (m.material && "directIntensity" in m.material)
+          m.material.directIntensity = 2.6;
         if (isLeafy) m.metadata = { neverGhost: true, noReflect: true };
         // Leafy tiles are ~47k verts each x12 of flat ground
         // foliage: casting them multiplied shadow-pass cost for
@@ -5971,7 +5981,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       for (var j = zr[0]; j <= zr[1]; j++)
         for (var i = xr[0]; i <= xr[1]; i++) {
           var d = segDist(cellX(i), cellZ(j), s).d;
-          if (d < 0.37) blocked[j * nx + i] = 1;
+          if (d < 0.24) blocked[j * nx + i] = 1;
           else if (d < 0.72) cost[j * nx + i] += (0.72 - d) * 1.6;
         }
     });
@@ -5996,11 +6006,30 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       for (var j = zr[0]; j <= zr[1]; j++)
         for (var i = xr[0]; i <= xr[1]; i++) {
           var px = cellX(i), pz = cellZ(j);
-          if (pointInCollider(px, pz, c, 0.35)) blocked[j * nx + i] = 1;
+          if (pointInCollider(px, pz, c, 0.08)) blocked[j * nx + i] = 1;
           else if (pointInCollider(px, pz, c, 0.62))
             cost[j * nx + i] += 0.35;
         }
     });
+    // Carve each doorway centre back open: wall clearance +
+    // pocket blocking + furniture margins together sealed every
+    // door in the grid (measured route matrix: corridor/rooms/
+    // atelier/camp all unreachable), which is why routes failed
+    // and walkers ground into walls. The pocket sides stay
+    // blocked; only the centre lane a body actually uses opens.
+    if (typeof doorStates !== "undefined" && doorStates)
+      doorStates.forEach(function (d) {
+        var xr = range(d.x - 1.0, d.x + 1.0, NAV.x1, nx);
+        var zr = range(d.z - 1.0, d.z + 1.0, NAV.z1, nz);
+        for (var j = zr[0]; j <= zr[1]; j++)
+          for (var i = xr[0]; i <= xr[1]; i++) {
+            var dx = cellX(i) - d.x, dz = cellZ(j) - d.z;
+            var along = Math.abs(dx * d.nx + dz * d.nz);
+            var lat = Math.abs(dx * -d.nz + dz * d.nx);
+            if (along <= 1.35 && lat <= 0.30)
+              blocked[j * nx + i] = 0;
+          }
+      });
     navObsAll().forEach(function (o) {
       var xr = range(o.x - o.r - 0.6, o.x + o.r + 0.6, NAV.x1, nx);
       var zr = range(o.z - o.r - 0.6, o.z + o.r + 0.6, NAV.z1, nz);
@@ -6115,14 +6144,37 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return top;
     }
     var sIdx = start[1] * nx + start[0], tIdx = target[1] * nx + target[0];
-    gScore[sIdx] = 0;
-    push(sIdx, Math.hypot(target[0] - start[0], target[1] - start[1]) * cell);
+    // Multi-source start: a body beside a bed/fire can snap into
+    // a 1-cell pocket enclosed by furniture margins; seeding
+    // every free cell within 1.5m (cost = distance) lets A*
+    // leave through whichever seed is actually connected.
+    for (var sj = start[1] - 7; sj <= start[1] + 7; sj++)
+      for (var si = start[0] - 7; si <= start[0] + 7; si++) {
+        if (si < 0 || sj < 0 || si >= nx || sj >= nz) continue;
+        var s2 = sj * nx + si;
+        if (g.blocked[s2]) continue;
+        var sd = Math.hypot(si - start[0], sj - start[1]) * cell;
+        if (sd > 2.1) continue;
+        gScore[s2] = sd;
+        push(s2, sd + Math.hypot(target[0] - si,
+          target[1] - sj) * cell);
+      }
     var found = false, guard = 0;
-    while (heap.length && guard++ < total * 2) {
+    while (heap.length && guard++ < total * 6) {
       var cur = pop();
       if (closed[cur]) continue;
       closed[cur] = 1;
       if (cur === tIdx) { found = true; break; }
+      // Multi-target arrival: goals inside furniture (bed centre,
+      // campfire) snap into enclosed pockets; any cell within
+      // 1.2m with line of sight to the goal is a real arrival.
+      var ccx = cur % nx, ccz = (cur / nx) | 0;
+      var cpx = NAV.x1 + (ccx + 0.5) * cell;
+      var cpz = NAV.z1 + (ccz + 0.5) * cell;
+      if (Math.hypot(cpx - goal.x, cpz - goal.z) <= 1.2 &&
+          losClear({ x: cpx, z: cpz }, goal)) {
+        tIdx = cur; found = true; break;
+      }
       var cx = cur % nx, cz = (cur / nx) | 0;
       for (var dj = -1; dj <= 1; dj++)
         for (var di = -1; di <= 1; di++) {
@@ -6134,8 +6186,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           // avoid cells are a heavy cost, never a hard block:
           // one hard cell in a doorway seals the only route and
           // every later plan fails (measured in verify).
-          if (di && dj && (g.blocked[cz * nx + ni] ||
-              g.blocked[nj * nx + cx])) continue; // no corner cutting
+          if (di && dj && g.blocked[cz * nx + ni] &&
+              g.blocked[nj * nx + cx]) continue; // no corner cutting
+          // (both sides blocked only: requiring both free sealed
+          // every 1-cell lane -- room doors, bedside gaps)
           var step = cell * Math.hypot(di, dj) *
             (1 + g.cost[nIdx] + (dynCost ? dynCost[nIdx] : 0) +
              (navAvoidUntil[nIdx] && navAvoidUntil[nIdx] > worldNow
@@ -6195,7 +6249,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       smooth.push(pts[far]);
       anchor = pts[far];
       ai = far + 1;
-      if (smooth.length > 60) break;
+      if (smooth.length > 140) break;
     }
     return smooth;
   }
@@ -15003,6 +15057,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return window.HVWorld.getNav();
     },
     getNavDebug: function () { return navDebugState(); },
+    navCell: function (x, z) {
+      var g = navGrid();
+      var i = Math.floor((x - NAV.x1) / NAV.cell);
+      var j = Math.floor((z - NAV.z1) / NAV.cell);
+      if (i < 0 || j < 0 || i >= g.nx || j >= g.nz) return -1;
+      return g.blocked[j * g.nx + i] ? 1 : 0;
+    },
     setNavDebug: function (on) {
       navDebugOn = !!on;
       if (!navDebugOn && navDebugMesh) {
