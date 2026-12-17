@@ -510,16 +510,10 @@ function tickMonth(){
 /* v5.41 (Shoma 2026-12-14 23:39): building tools removed. This
    screen reproduces the neighbourhood around his house; it is
    not a building/growth game. Existing saved buildings stay. */
-var TOOLS=[["enter","中へ","#f2ead8"]];
-TOOLS.forEach(function(t){
- var b=document.createElement("button");b.type="button";b.className="sc-tool";
- b.dataset.tool=t[0];
- b.innerHTML='<span class="chip" style="background:'+t[2]+'"></span>'+t[1]+
-   (COST[t[0]]?'<br>'+COST[t[0]]+"万":"");
- b.addEventListener("click",function(){tool=t[0];syncTools();
-  msg="";updateStatus();});
- toolsEl.appendChild(b);
-});
+/* v7.190 (Shoma 2026-12-18 00:19): the "enter" tool
+   button is gone. It was the only tool and only
+   re-selected the already-default tool="enter", so
+   tapping a building still goes inside. */
 /* v6.32 (Shoma 2026-12-15 20:24): "最初から" did not go back
    to the start. baseMap() rebuilt the tiles, but the whole
    destruction layer lived outside the tiles and survived:
@@ -1683,6 +1677,91 @@ function applyTool(x,y){
   water:"運河",sea:"東京湾",shore:"海岸",track:"線路",slope:"坂",grass:"空き地"}[a.t]||"空き地";
  if(a.zone)msg="区画（建っていない）";
  updateStatus();
+}
+/* v7.191 (Shoma 2026-12-18 00:21): pressing a house
+   normally enters it, always -- no tool needs to be
+   selected first. The old tap test only measured the
+   distance to each tile centre (and one fixed point
+   22 units up a building), so pressing the roof or
+   wall of a tall house, or a house whose centre was
+   nearer a neighbouring road tile, did nothing or
+   opened the wrong place. Pick against the building
+   silhouette that is actually drawn: the convex hull
+   of its footprint corners at ground and roof height
+   (plus the gable ridge of a small house). A press
+   inside a silhouette wins, front-most first; a press
+   just outside one (a finger is wider than a distant
+   house) still counts within a short reach. */
+function cityBuildingPick(px,py){
+ var best=null,bestDist=1e9,bestDepth=-1e9;
+ var reach=Math.max(30,TW()*0.85);
+ function segDist(ax,ay,bx,by){
+  var dx=bx-ax,dy=by-ay;
+  var t=dx||dy?((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy):0;
+  t=Math.max(0,Math.min(1,t));
+  return Math.hypot(px-(ax+dx*t),py-(ay+dy*t));
+ }
+ function hullDist(pts){
+  pts=pts.slice().sort(function(p,q){
+   return p[0]-q[0]||p[1]-q[1];});
+  var cross=function(o,a,b){
+   return (a[0]-o[0])*(b[1]-o[1])-
+    (a[1]-o[1])*(b[0]-o[0]);};
+  var lower=[],upper=[],i,p;
+  for(i=0;i<pts.length;i++){p=pts[i];
+   while(lower.length>=2&&
+    cross(lower[lower.length-2],lower[lower.length-1],p)<=0)
+    lower.pop();
+   lower.push(p);}
+  for(i=pts.length-1;i>=0;i--){p=pts[i];
+   while(upper.length>=2&&
+    cross(upper[upper.length-2],upper[upper.length-1],p)<=0)
+    upper.pop();
+   upper.push(p);}
+  var hull=lower.slice(0,-1).concat(upper.slice(0,-1));
+  if(hull.length<3)return 1e9;
+  var inside=false,d=1e9;
+  for(i=0;i<hull.length;i++){
+   var a=hull[i],b=hull[(i+1)%hull.length];
+   d=Math.min(d,segDist(a[0],a[1],b[0],b[1]));
+   if((a[1]>py)!==(b[1]>py)&&
+    px<(b[0]-a[0])*(py-a[1])/(b[1]-a[1])+a[0])
+    inside=!inside;
+  }
+  return inside?0:d;
+ }
+ for(var yy=0;yy<H;yy++)for(var xx=0;xx<W;xx++){
+  var a=tile(xx,yy);if(!a||!a.b)continue;
+  var b=a.b,bz=elevAt(xx+0.5,yy+0.5);
+  var fp={station:[0.95,1.9],danchi:[1.75,0.58],
+   kirin:[0.9,1.75],nishitoride:[1.4,0.8],
+   temple:[0.9,0.9]}[b.special]||
+   (b.special?[0.92,0.98]:[0.90,0.78]);
+  var h=gzBuildingHeight(a),pts=[];
+  [[-fp[0]/2,-fp[1]/2],[fp[0]/2,-fp[1]/2],
+   [fp[0]/2,fp[1]/2],[-fp[0]/2,fp[1]/2]]
+  .forEach(function(q){
+   var w=localPt(xx+0.5,yy+0.5,q[0],q[1],b.rot||0);
+   pts.push(proj(w[0],w[1],bz));
+   pts.push(proj(w[0],w[1],bz+h));
+  });
+  if(b.kind==="R"&&b.level<=2&&!b.special&&
+   viewMode!=="top"){
+   var grow=b.grow==null?1:b.grow;
+   [-0.37,0.37].forEach(function(lx){
+    var w=localPt(xx+0.5,yy+0.5,lx,0,b.rot||0);
+    pts.push(proj(w[0],w[1],bz+h+9*grow));
+   });
+  }
+  var d=hullDist(pts);
+  if(d>reach)continue;
+  var depth=depthKey(xx+0.5,yy+0.5);
+  if(d<bestDist-6||
+   (Math.abs(d-bestDist)<=6&&depth>bestDepth)){
+   best=[xx,yy];bestDist=d;bestDepth=depth;
+  }
+ }
+ return best;
 }
 /* ---------- isometric drawing ---------- */
 function TW(){if(streetTWOn&&streetBasis)return streetBasis.tw;
@@ -5139,7 +5218,7 @@ function vehicleSmoke(x,y,z,scale,burn,seed){
    seed*77,Math.min(1,burn/2),7);
  }
 }
-/* v7.188 (Shoma 2026-12-18 00:16): "cars are awful
+/* v7.192 (Shoma 2026-12-18 00:16): "cars are awful
    too. Cars have more variety, and they are way too
    big compared to the houses." They were: one box
    0.47x0.27 tiles with a cabin box up to z=13 --
@@ -5362,9 +5441,20 @@ function updateCars(dt){
    chamfered corners extruded between two heights,
    faces shaded by their angle to the viewer and
    lit by the heli lamp like every town surface */
+function carLaneOff(car){
+ /* left-hand traffic: driving cars sit left of the
+    centre line (the roads were rebuilt in v7.189
+    with sidewalks and a centre line, and a car
+    straddling it read wrong). Wrecks and airborne
+    cars stay where they landed. */
+ if(car.state!=="drive")return [0,0];
+ return [Math.sin(car.ang)*0.13,-Math.cos(car.ang)*0.13];
+}
 function carPt(car,lx,ly,z,baseZ){
  var hx=Math.cos(car.ang),hy=Math.sin(car.ang);
- return proj(car.x+hx*lx-hy*ly,car.y+hy*lx+hx*ly,baseZ+z);
+ var lo=carLaneOff(car);
+ return proj(car.x+lo[0]+hx*lx-hy*ly,
+  car.y+lo[1]+hy*lx+hx*ly,baseZ+z);
 }
 function carFaces(car,botPts,topPts,z0,z1,color,topColor,baseZ){
  var hx=Math.cos(car.ang),hy=Math.sin(car.ang);
@@ -5387,13 +5477,15 @@ function carFaces(car,botPts,topPts,z0,z1,color,topColor,baseZ){
    var dot=wnx*vd[0]+wny*vd[1];
    if(dot<=0.03)continue;
    var face=[top[i],top[j],bot[j],bot[i]];
-   poly(face,shade(color,0.52+0.62*dot));
+   poly(face,shade(color,0.46+0.60*dot));
    heliSpotOverlay(face,car.x,car.y,
     baseZ+(z0+z1)/2,wnx,wny,0);
   }
  }
- poly(top,shade(topColor||color,1.06));
- heliSpotOverlay(top,car.x,car.y,baseZ+z1,0,0,1);
+ if(topColor){
+  poly(top,shade(topColor,1.10));
+  heliSpotOverlay(top,car.x,car.y,baseZ+z1,0,0,1);
+ }
  return top;
 }
 function carPrism(car,pts,z0,z1,color,topColor,baseZ){
@@ -5404,8 +5496,9 @@ function carFrustum(car,botPts,topPts,z0,z1,glass,roof,baseZ){
  /* pillars: body-colour posts at the glass corners */
  if(viewMode!=="top"){
   ctx.strokeStyle=shade(roof,0.85);
-  ctx.lineWidth=Math.max(1,TW()*0.018);
+  ctx.lineWidth=Math.max(1,TW()*0.010);
   for(var i=0;i<botPts.length;i++){
+   if(i!==1&&i!==2&&i!==5&&i!==6)continue;
    var b=carPt(car,botPts[i][0],botPts[i][1],z0,baseZ);
    ctx.beginPath();ctx.moveTo(b[0],b[1]);
    ctx.lineTo(top[i][0],top[i][1]);ctx.stroke();
@@ -5437,41 +5530,42 @@ function drawCar(car){
  var wreck=car.state==="wreck";
  var crushed=wreck&&car.wreckKind==="crushed";
  var body=wreck?mixHex(spec.color,"#17120f",0.78):spec.color;
- var glass=wreck?"#100d0b":"#22384a";
+ var glass=wreck?"#100d0b":"#2e4a5e";
  var L=spec.L,W=spec.W;
  var bodyH=spec.bodyH*(crushed?0.45:wreck?0.7:1);
  var roofH=spec.roofH*(crushed?0.42:wreck?0.62:1);
  var hx=Math.cos(car.ang),hy=Math.sin(car.ang);
  /* ground shadow, stretched along the car */
  var env=(typeof cityEnv==="function")?cityEnv():null;
- var shA=0.30*(env?env.daylight:1);
+ var shA=0.18*(env?env.daylight:1);
  if(shA>0.02&&car.state!=="air"){
   var sp=carPt(car,0.01,0.01,0.15,baseZ);
   var hp=carPt(car,1,0,0.15,baseZ);
   ctx.fillStyle="rgba(10,12,18,"+shA.toFixed(3)+")";
   ctx.beginPath();
-  ctx.ellipse(sp[0],sp[1],Math.max(2,TW()*L*0.44),
-   Math.max(1.2,TW()*L*0.21),
+  ctx.ellipse(sp[0],sp[1],Math.max(2,TW()*L*0.40),
+   Math.max(1.2,TW()*L*0.14),
    Math.atan2(hp[1]-sp[1],hp[0]-sp[0]),0,6.283);
   ctx.fill();
  }
  /* wheels first: the body skirt covers their tops */
- var wheelR=Math.max(1.5,TW()*0.030*
+ var wheelR=Math.max(1.4,TW()*0.026*
   (spec.shape==="bus"||spec.shape==="truck"?1.25:1));
  var hp2=carPt(car,1,0,1,baseZ),cp2=carPt(car,0,0,1,baseZ);
  var wAng=Math.atan2(hp2[1]-cp2[1],hp2[0]-cp2[0]);
+ function drawWheel(sx,sy){
+  var wp=carPt(car,sx*L*0.33,sy*W*0.48,1.05,baseZ);
+  ctx.fillStyle=shade("#14161a",0.9);
+  ctx.beginPath();
+  ctx.ellipse(wp[0],wp[1],wheelR,wheelR*0.66,wAng,0,6.283);
+  ctx.fill();
+  ctx.fillStyle=shade("#6d747b",0.9);
+  ctx.beginPath();
+  ctx.ellipse(wp[0],wp[1],wheelR*0.42,wheelR*0.30,wAng,0,6.283);
+  ctx.fill();
+ }
  [-1,1].forEach(function(sx){
-  [-1,1].forEach(function(sy){
-   var wp=carPt(car,sx*L*0.33,sy*W*0.46,1.05,baseZ);
-   ctx.fillStyle=shade("#14161a",0.9);
-   ctx.beginPath();
-   ctx.ellipse(wp[0],wp[1],wheelR,wheelR*0.66,wAng,0,6.283);
-   ctx.fill();
-   ctx.fillStyle=shade("#8b9299",0.9);
-   ctx.beginPath();
-   ctx.ellipse(wp[0],wp[1],wheelR*0.42,wheelR*0.30,wAng,0,6.283);
-   ctx.fill();
-  });
+  [-1,1].forEach(function(sy){drawWheel(sx,sy);});
  });
  var foot=carFoot(L,W,Math.min(0.055,L*0.16),
   Math.min(0.04,L*0.12));
@@ -5480,11 +5574,11 @@ function drawCar(car){
   carPrism(car,foot,0.9,roofH,body,
    mixHex(body,"#ffffff",0.18),baseZ);
   var band=carFoot(L*0.985,W*1.012,0.03,0.03);
-  carPrism(car,band,roofH*0.58,roofH*0.86,glass,glass,baseZ);
+  carPrism(car,band,roofH*0.58,roofH*0.86,glass,null,baseZ);
   var stripe=spec.shape==="bus"?"#2e7d5b":"#c8502e";
   if(wreck)stripe=mixHex(stripe,"#17120f",0.7);
   carPrism(car,carFoot(L*0.99,W*1.008,0.03,0.03),
-   bodyH*0.72,bodyH*0.72+0.85,stripe,stripe,baseZ);
+   bodyH*0.72,bodyH*0.72+0.85,stripe,null,baseZ);
   if(spec.shape==="bus")
    carPrism(car,carFoot(L*0.42,W*0.72,0.03,0.03),
     roofH,roofH+0.7,"#d8d8d2","#e8e8e2",baseZ);
@@ -5499,7 +5593,7 @@ function drawCar(car){
     wreck?body:"#e9e7e0",wreck?body:"#f4f2ec",baseZ);
    carPrism(car,carFoot(cargoL*0.99,W*1.005,0.02,0.02).map(
     function(q){return [q[0]+cargoX,q[1]];}),
-    roofH*0.34,roofH*0.34+0.8,"#2456a8","#2456a8",baseZ);
+    roofH*0.34,roofH*0.34+0.8,"#2456a8",null,baseZ);
   }else{
    carPrism(car,cargo,0.9,bodyH,body,body,baseZ);
    var bed=carFoot(cargoL*0.88,W*0.80,0.02,0.02).map(
@@ -5523,7 +5617,7 @@ function drawCar(car){
      from the cabin sitting off-centre */
   carPrism(car,foot,0.85,bodyH,body,body,baseZ);
   var skirt=carFoot(L*0.99,W*1.01,0.04,0.03);
-  carPrism(car,skirt,0.55,1.15,"#22252a","#22252a",baseZ);
+  carPrism(car,skirt,0.55,1.15,"#22252a",null,baseZ);
   if(spec.kind==="police"&&!wreck){
    /* black hood and trunk over the white body */
    [L*0.36,-L*0.38].forEach(function(ox){
@@ -5562,15 +5656,19 @@ function drawCar(car){
     bodyH+1.15,bodyH+1.55,body,body,baseZ);
   }
  }
+ /* near-side wheels over the skirt, so they read */
+ var _vd2=viewerDir();
+ var _near=(-hy*_vd2[0]+hx*_vd2[1])>=0?1:-1;
+ drawWheel(-1,_near);drawWheel(1,_near);
  /* headlights / taillights / grille */
  if(!wreck){
   [-1,1].forEach(function(sy){
    var hl=carPt(car,L/2-0.008,sy*W*0.31,bodyH*0.74,baseZ);
    ctx.fillStyle="rgba(255,240,200,0.95)";
    ctx.beginPath();
-   ctx.ellipse(hl[0],hl[1],Math.max(1.3,TW()*0.020),
-    Math.max(0.9,TW()*0.013),wAng,0,6.283);ctx.fill();
-   var tl=carPt(car,-L/2+0.008,sy*W*0.31,bodyH*0.76,baseZ);
+   ctx.ellipse(hl[0],hl[1],Math.max(1.1,TW()*0.016),
+    Math.max(0.8,TW()*0.010),wAng,0,6.283);ctx.fill();
+   var tl=carPt(car,-L/2+0.02,sy*W*0.30,bodyH*0.60,baseZ);
    ctx.fillStyle=car.panic>0&&car.state==="drive"?
     "rgba(255,42,30,1)":"rgba(200,40,34,0.92)";
    ctx.beginPath();
@@ -18792,8 +18890,9 @@ function drawCarNightLights(car,env,boost){
  var night=env.night;
  ctx.save();ctx.globalCompositeOperation="lighter";
  var hx=Math.cos(car.ang),hy=Math.sin(car.ang);
- var _sp=carSpecFor(car);
- var fp=proj(car.x+hx*_sp.L*0.52,car.y+hy*_sp.L*0.52,
+ var _sp=carSpecFor(car),_lo=carLaneOff(car);
+ var fp=proj(car.x+_lo[0]+hx*_sp.L*0.52,
+  car.y+_lo[1]+hy*_sp.L*0.52,
   elevAt(car.x,car.y)+3);
  var ap=proj(car.x+hx*1.7,car.y+hy*1.7,
   elevAt(car.x,car.y)+1);
@@ -18810,7 +18909,8 @@ function drawCarNightLights(car,env,boost){
   Math.min(1,0.95*night*boost).toFixed(3)+")";
  ctx.beginPath();ctx.arc(fp[0],fp[1],
   Math.max(1.2,TW()*0.04),0,7);ctx.fill();
- var bp=proj(car.x-hx*_sp.L*0.52,car.y-hy*_sp.L*0.52,
+ var bp=proj(car.x+_lo[0]-hx*_sp.L*0.52,
+  car.y+_lo[1]-hy*_sp.L*0.52,
   elevAt(car.x,car.y)+3.2);
  ctx.fillStyle="rgba(255,52,40,"+
   Math.min(1,0.9*night*boost).toFixed(3)+")";
@@ -20165,23 +20265,24 @@ function gl3DynCars(B){
            car.y+f[1]*along+r[1]*s2,
            bz+Math.max(0.01,h2)];
   }
-  var spec=carSpecFor(car);
+  var spec=carSpecFor(car),_lo=carLaneOff(car);
+  var _cx=car.x+_lo[0],_cy=car.y+_lo[1];
   if(gl3.houses&&gl3.houses.car&&cam.zoom>=0.3){
    var models=gl3.houses.car;
    var model=models[Math.floor(gl3Hash(car.seed)*
                    models.length)%models.length];
-   B.model(model,car.x,car.y,bz,spec.L,spec.roofH*ZS3*2.2,r,f,tint,
+   B.model(model,_cx,_cy,bz,spec.L,spec.roofH*ZS3*2.2,r,f,tint,
            null,null,xf);
   }else{
-   B.box(car.x,car.y,bz+0.8*ZS3,spec.W,spec.L,
+   B.box(_cx,_cy,bz+0.8*ZS3,spec.W,spec.L,
          spec.bodyH*ZS3,r,f,
          tint,gl3Hex("#22262b"),0,car.seed,10,10);
    if(spec.shape==="van"||spec.shape==="bus")
-    B.box(car.x,car.y,bz+spec.bodyH*ZS3,spec.W,spec.L,
+    B.box(_cx,_cy,bz+spec.bodyH*ZS3,spec.W,spec.L,
           (spec.roofH-spec.bodyH)*ZS3,r,f,tint,tint,
           car.seed%53+1,car.seed,6,10);
    else
-    B.box(car.x+f[0]*spec.cabinX,car.y+f[1]*spec.cabinX,
+    B.box(_cx+f[0]*spec.cabinX,_cy+f[1]*spec.cabinX,
           bz+spec.bodyH*ZS3,spec.W*0.86,spec.cabinL,
           (spec.roofH-spec.bodyH)*ZS3,r,f,gl3Hex("#24384a"),
           tint,car.seed%53+1,car.seed,6,10);
@@ -22777,6 +22878,7 @@ function drawStreet(dt,w,h){
  }
  function streetCar(car){
   var spec=carSpecFor(car);
+  var _lo=carLaneOff(car),cx2=car.x+_lo[0],cy2=car.y+_lo[1];
   var e=elevAt(car.x,car.y)+0.8+(car.z||0)*40;
   var wreck=car.state==="wreck";
   var body=wreck?mixHex(spec.color,"#17120f",0.78):spec.color;
@@ -22784,43 +22886,44 @@ function drawStreet(dt,w,h){
   var roofH=spec.roofH*(wreck?0.62:1);
   /* streetBox takes HALF extents: the old 0.47/0.27
      made a 0.94-tile car, a whole house long */
-  streetBox(car.x,car.y,spec.L/2,spec.W/2,car.ang,e+0.8,
+  streetBox(cx2,cy2,spec.L/2,spec.W/2,car.ang,e+0.8,
    e+bodyH,body,body);
   var hx=Math.cos(car.ang),hy=Math.sin(car.ang);
   if(spec.shape==="van"||spec.shape==="bus"){
-   streetBox(car.x,car.y,spec.L/2,spec.W/2,car.ang,
+   streetBox(cx2,cy2,spec.L/2,spec.W/2,car.ang,
     e+bodyH,e+roofH,body,body);
-   streetBox(car.x,car.y,spec.L*0.49,spec.W*0.51,car.ang,
+   streetBox(cx2,cy2,spec.L*0.49,spec.W*0.51,car.ang,
     e+roofH*0.58,e+roofH*0.86,"#22384a","#22384a");
   }else if(spec.shape==="truck"||spec.shape==="keitruck"){
    var cargoL=spec.shape==="truck"?spec.L*0.62:spec.L*0.58;
    var cargoX=-(spec.L/2)+cargoL/2;
-   streetBox(car.x+hx*cargoX,car.y+hy*cargoX,cargoL/2,
+   streetBox(cx2+hx*cargoX,cy2+hy*cargoX,cargoL/2,
     spec.W*0.49,car.ang,e+bodyH,
     e+(spec.shape==="truck"?roofH:bodyH+0.4),
     wreck?body:"#e9e7e0",wreck?body:"#f4f2ec");
-   if(!wreck)streetBox(car.x+hx*spec.cabinX,
-    car.y+hy*spec.cabinX,spec.cabinL/2,spec.W*0.45,car.ang,
+   if(!wreck)streetBox(cx2+hx*spec.cabinX,
+    cy2+hy*spec.cabinX,spec.cabinL/2,spec.W*0.45,car.ang,
     e+bodyH,e+(spec.shape==="truck"?roofH*0.82:roofH),
     "#22384a",body);
   }else if(!wreck){
-   streetBox(car.x+hx*spec.cabinX,car.y+hy*spec.cabinX,
+   streetBox(cx2+hx*spec.cabinX,cy2+hy*spec.cabinX,
     spec.cabinL/2,spec.W*0.43,car.ang,e+bodyH-0.15,
     e+roofH,"#22384a",body);
-   if(spec.sign)streetBox(car.x+hx*spec.cabinX,
-    car.y+hy*spec.cabinX,0.028,0.018,car.ang,
+   if(spec.sign)streetBox(cx2+hx*spec.cabinX,
+    cy2+hy*spec.cabinX,0.028,0.018,car.ang,
     e+roofH,e+roofH+1.1,"#f5eeda","#fff6da");
-   if(spec.lightbar)streetBox(car.x+hx*spec.cabinX,
-    car.y+hy*spec.cabinX,0.035,0.055,car.ang,
+   if(spec.lightbar)streetBox(cx2+hx*spec.cabinX,
+    cy2+hy*spec.cabinX,0.035,0.055,car.ang,
     e+roofH,e+roofH+0.95,"#c0271c","#e0382c");
   }
   /* wheels */
   [-1,1].forEach(function(sx){
    [-1,1].forEach(function(sy){
-    var wp=P(car.x+hx*sx*spec.L*0.33-hy*sy*spec.W*0.46,
-     car.y+hy*sx*spec.L*0.33+hx*sy*spec.W*0.46,e+1.05);
+    var wp=P(cx2+hx*sx*spec.L*0.33-hy*sy*spec.W*0.46,
+     cy2+hy*sx*spec.L*0.33+hx*sy*spec.W*0.46,e+1.05);
     if(wp[2]<=0)return;
-    var wr=Math.max(1.6,340/(wp[2]+8));
+    var _wt=P(cx2,cy2,e+3.2),_wb=P(cx2,cy2,e+1.0);
+    var wr=Math.max(1.6,Math.abs(_wb[1]-_wt[1])*0.5);
     ctx.fillStyle="#14161a";
     ctx.beginPath();ctx.ellipse(wp[0],wp[1],wr,wr*0.8,0,0,6.283);
     ctx.fill();
@@ -22828,11 +22931,11 @@ function drawStreet(dt,w,h){
   });
   if(env.night>0.3&&car.state==="drive"){
    [-0.31,0.31].forEach(function(off){
-    var lp=P(car.x+hx*spec.L*0.52-hy*off*spec.W,
-     car.y+hy*spec.L*0.52+hx*off*spec.W,e+2.6);
+    var lp=P(cx2+hx*spec.L*0.52-hy*off*spec.W,
+     cy2+hy*spec.L*0.52+hx*off*spec.W,e+2.6);
     gzSoftGlow(ctx,lp[0],lp[1],10,7,"255,226,160",0.8);
-    var tp2=P(car.x-hx*spec.L*0.52-hy*off*spec.W,
-     car.y-hy*spec.L*0.52+hx*off*spec.W,e+2.8);
+    var tp2=P(cx2-hx*spec.L*0.52-hy*off*spec.W,
+     cy2-hy*spec.L*0.52+hx*off*spec.W,e+2.8);
     gzSoftGlow(ctx,tp2[0],tp2[1],7,5,"255,60,45",
      car.panic>0?0.95:0.55);
    });
@@ -24548,7 +24651,21 @@ function pinchState(){
    Mouse/pen keep the pointer path. Safari's own
    gesture events are refused on the stage. */
 function camDown(id,x,y){
- if(camFocusUserOperate()==="blocked")return;
+ if(camFocusUserOperate()==="blocked"){
+  /* v7.191: the camera stays locked on Godzilla until
+     he reaches centre, but pressing a house still
+     enters it -- record a house-only tap, no camera
+     gesture. Dragging does nothing (camMove). */
+  if(interior||streetMode||heliArm||streetArm)return;
+  var _hr=canvas.getBoundingClientRect();
+  if(Math.hypot(x-_hr.left-46,
+   y-_hr.top-(_hr.height-46))<=44)return;
+  pointers[id]={x:x,y:y};
+  gesture={mode:"maybeTap",downX:x,downY:y,
+           lastX:x,lastY:y,t:performance.now(),
+           houseOnly:true};
+  return;
+ }
  /* v7.158 (Shoma 2026-12-17 22:39): tap the bottom-left
     compass rose (drawn at 46, viewH-46) to put north up,
     replacing the old tool button. No camera gesture
@@ -24606,6 +24723,13 @@ function camMove(id,x,y){
   return;
  }
  var e={clientX:x,clientY:y};
+ if(gesture.houseOnly){
+  /* v7.191: focus-locked house tap -- moving the
+     finger cancels the tap, the camera never moves */
+  if(Math.hypot(x-gesture.downX,y-gesture.downY)>14)
+   gesture.mode="drag";
+  return;
+ }
  if(interior){
   /* v6.15 (Shoma 19:15): the room itself rotates -- one
      finger drags it around, two fingers twist it. Dragging
@@ -24719,11 +24843,13 @@ function camMove(id,x,y){
   return;
  }
  if(gesture.mode==="maybeTap"||gesture.mode==="rebase"){
-  if(Math.hypot(e.clientX-gesture.downX,e.clientY-gesture.downY)<=9)
+  /* v7.191: 14px, not 9 -- a finger rolling on a house
+     is still a press, not the start of a rotation */
+  if(Math.hypot(e.clientX-gesture.downX,e.clientY-gesture.downY)<=14)
    return;
   gesture.mode="drag";
   /* rebase here so the first rotate step is not the whole
-     9px tap threshold landing at once (a visible snap) */
+     tap threshold landing at once (a visible snap) */
   gesture.lastX=e.clientX;gesture.lastY=e.clientY;
   return;
  }
@@ -24774,10 +24900,21 @@ function camUp(id,x,y,cancelled){
   walkOx:g.walkOx,walkOy:g.walkOy};
  if(g.mode==="drag"&&!interior&&typeof syncTools==="function")syncTools();
  if(cancelled||interior||streetMode||g.mode!=="maybeTap")return;
- if(performance.now()-g.t>=600)return;
- if(Math.hypot(x-g.downX,y-g.downY)>9)return;
+ /* v7.191: a deliberate press held a moment still
+    counts; only a long hold is not a tap */
+ if(performance.now()-g.t>=2000)return;
+ if(Math.hypot(x-g.downX,y-g.downY)>14)return;
  var r=canvas.getBoundingClientRect();
  var px=x-r.left,py=y-r.top;
+ if(g.houseOnly||(!heliArm&&!streetArm)){
+  /* v7.191: pressing a house enters it, always --
+     silhouette picking, no tool selection needed.
+     The heli/street one-tap modes keep their meaning
+     while they are armed. */
+  var _house=cityBuildingPick(px,py);
+  if(_house){applyTool(_house[0],_house[1]);return;}
+  if(g.houseOnly)return;
+ }
  if(heliArm){
   var _rides=heliRideables();
   if(_rides.length){
