@@ -622,10 +622,13 @@ function diagPanelHTML(){
     'どれで固まらなくなるかで原因の場所が分かる。</div>'+
     '<div class="setrow" style="margin-top:12px">'+
     '<button class="btn" onclick="diagRefresh()">診断を更新</button>'+
+    '<button class="btn" id="diagcopybtn" onclick="diagCopy()">診断をコピー</button>'+
     '<a class="btn" href="diag.html" target="_blank" rel="noopener" '+
     'style="text-decoration:none">空の3Dシーンを開く</a></div>'+
+    '<div class="syncstat" id="diagcopystat"></div>'+
     '<pre id="diagout" style="white-space:pre-wrap;word-break:break-all;'+
-    'font-size:13px;line-height:1.6;margin-top:12px">読み込み中…</pre>'+
+    'font-size:13px;line-height:1.6;margin-top:12px;'+
+    '-webkit-user-select:text;user-select:text">読み込み中…</pre>'+
     '</div>';
 }
 async function diagRefresh(){
@@ -635,4 +638,39 @@ async function diagRefresh(){
     const d=await window.__damplowDiag.collect();
     el.textContent=window.__damplowDiag.text(d);
   }catch(e){ el.textContent='診断できなかった: '+(e&&e.message||e); }
+}
+/* Copy the freeze diagnosis (Shoma 2026-12-17 15:46) so it can
+   be pasted into chat instead of screenshotted. Collects fresh
+   at tap time so the pasted text is current, and shows it in
+   the panel too. Clipboard API first (tap is a user gesture),
+   textarea fallback for older Safari; on total failure the
+   text stays selectable in the panel for manual copy. */
+async function diagCopy(){
+  const st=$('diagcopystat'), btn=$('diagcopybtn');
+  if(btn) btn.disabled=true;
+  if(st) st.textContent='診断を集めている…';
+  try{
+    const d=await window.__damplowDiag.collect();
+    const txt=window.__damplowDiag.text(d);
+    const el=$('diagout'); if(el) el.textContent=txt;
+    let ok=false;
+    try{
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        await navigator.clipboard.writeText(txt); ok=true;
+      }
+    }catch(e){}
+    if(!ok){
+      const ta=document.createElement('textarea');
+      ta.value=txt; ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      try{ ok=document.execCommand('copy'); }catch(e){}
+      ta.remove();
+    }
+    if(st) st.textContent=ok
+      ? 'コピーしました。チャットに貼って送れる。'
+      : 'コピーできなかった。下の診断文を長押しで選んでコピーしてほしい。';
+  }catch(e){
+    if(st) st.textContent='診断できなかった: '+(e&&e.message||e);
+  }
+  if(btn) btn.disabled=false;
 }
