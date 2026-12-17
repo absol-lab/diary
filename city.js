@@ -6744,6 +6744,17 @@ function updateShips(dt){
       hull. Floor it at a smoulder; it only goes out
       when she finally sinks. */
    sh.burn=Math.max(0.6,(sh.burn||0)-dt*0.5);
+   /* she lists over as she breaks, and the fuel
+      cooks off in secondary explosions (v7.259) */
+   if(sh.listTarget!=null)
+    sh.list=(sh.list||0)+(sh.listTarget-(sh.list||0))*
+     (1-Math.exp(-dt*0.55));
+   if(sh.booms&&sh.booms.length&&
+      sh.wreckT>=sh.booms[0]){
+    sh.booms.shift();
+    sh.burn=Math.max(sh.burn,14+rnd()*8);
+    shipBoomFx(sh,0.55);
+   }
    sh.vx=(sh.vx||0)*Math.exp(-dt*0.05);
    sh.vy=(sh.vy||0)*Math.exp(-dt*0.05)+dt*0.004;
    sh.x+=sh.vx*dt;sh.y+=sh.vy*dt;
@@ -6793,18 +6804,74 @@ function updateShips(dt){
   if(sh.x<-12||sh.x>W+12)ships.splice(i,1);
  }
 }
+/* v7.259 (Shoma 2026-12-18 08:04: "when a ship is
+   attacked, wreck her properly and make her explode").
+   Every attack path used to be quiet: the omen wreck
+   swapped the sailing hull for the broken one with
+   only a splash, a blast hit set state="sink" with a
+   small burn and no explosion at all, and the bitten
+   ship was dropped and sank unburnt. One shared
+   ending now: she explodes where she floats (flash,
+   fireball, flames along the hull, water thrown up),
+   breaks in two listing with a real fire, secondary
+   explosions cook off over the next seconds, and the
+   wreck then smoulders and drifts as before. */
+function shipBoomFx(sh,power){
+ var spec=shipSpecFor(sh),L=spec.L;
+ var hx=Math.cos(sh.ang||0),hy=Math.sin(sh.ang||0);
+ var big=Math.max(0.45,Math.min(1.15,L/3.2))*power;
+ gzFire.push({kind:"flash",x:sh.x,y:sh.y,z:-2,seed:rnd(),
+  life:0,max:0.55,scale:0.45*big+0.25});
+ gzFire.push({kind:"ball",x:sh.x,y:sh.y,z:-2,seed:rnd(),
+  life:0,max:3.4,scale:0.30*big+0.18});
+ var nf=Math.round(10+10*big);
+ for(var i=0;i<nf;i++){
+  var a=(rnd()-0.5)*L*0.92,ang=rnd()*6.28;
+  var sp=(0.25+rnd()*1.0)*power;
+  gzFire.push({kind:"flame",
+   x:sh.x+hx*a+(rnd()-0.5)*0.3,
+   y:sh.y+hy*a+(rnd()-0.5)*0.3,
+   z:2+rnd()*14*big,
+   vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,
+   vz:(24+rnd()*46)*big,
+   r:(0.30+rnd()*0.42)*big,life:0,
+   max:0.9+rnd()*1.1});
+ }
+ gzFire.push({kind:"splash",x:sh.x,y:sh.y,z:-4,
+  vx:0,vy:0,vz:0,life:0,max:3.0,seed:rnd(),
+  strength:1.0,scale:0.7+0.6*big});
+ gzFire.push({kind:"ripple",x:sh.x,y:sh.y,z:-4,
+  vx:0,vy:0,vz:0,life:0,max:6.5,seed:rnd(),
+  strength:0.95,scale:3.4+1.2*big});
+ if(gzFire.length>320)gzFire.splice(0,gzFire.length-320);
+ if(typeof gz!=="undefined")
+  gz.shake=Math.min(2.8,(gz.shake||0)+
+   0.85*power*gzScreenVol(sh.x,sh.y));
+ if(typeof gzPlayBuf==="function"&&
+    typeof gzAudio!=="undefined"&&gzAudio.crashBuf)
+  gzPlayBuf(gzAudio.crashBuf,
+   Math.min(1,0.95*power)*gzScreenVol(sh.x,sh.y),
+   0.55+rnd()*0.10);
+}
+function shipWreckExplode(sh,power){
+ if(!sh||sh.state==="wreck"||sh.state==="sink")return false;
+ power=power==null?1:power;
+ sh.state="wreck";sh.wreckT=0;
+ sh.burn=(24+rnd()*14)*Math.max(0.6,power);
+ sh.listTarget=(rnd()<0.5?-1:1)*(0.30+rnd()*0.22);
+ sh.list=0;
+ sh.vx=(sh.vx||0)*0.12;sh.vy=(sh.vy||0)*0.12;
+ sh.biteLift=0;sh.biteShake=0;
+ /* fuel and cargo cook off after the first blast */
+ sh.booms=[0.7+rnd()*0.4,1.7+rnd()*0.7,3.0+rnd()*1.0];
+ shipBoomFx(sh,power);
+ return true;
+}
 function shipHit(x,y,radius,power){
  ships.forEach(function(sh){
   if(sh.state!=="sail")return;
-  if(Math.hypot(sh.x-x,sh.y-y)<radius+1.6){
-   sh.state="sink";sh.burn=6+rnd()*6;
-   gzFire.push({kind:"splash",x:sh.x,y:sh.y,z:-4,
-    vx:0,vy:0,vz:0,life:0,max:2.6,seed:rnd(),
-    strength:0.8,scale:0.8});
-   gzFire.push({kind:"ripple",x:sh.x,y:sh.y,z:-4,
-    vx:0,vy:0,vz:0,life:0,max:6,seed:rnd(),
-    strength:0.9,scale:3.4});
-  }
+  if(Math.hypot(sh.x-x,sh.y-y)<radius+1.6)
+   shipWreckExplode(sh,1);
  });
 }
 /* v7.220 (Shoma 2026-12-18 05:07 screenshot: "the ship
@@ -6975,8 +7042,12 @@ function drawShip(sh){
   ctx.save();
   ctx.translate(_c[0],_c[1]);ctx.rotate(roll+(sh.list||0.4));
   ctx.translate(-_c[0],-_c[1]);
-  var frA=shipFrame(sh,-fr.hx*L*0.24,-fr.hy*L*0.24,0);
-  var frB=shipFrame(sh,fr.hx*L*0.30,fr.hy*L*0.30,0.24);
+  var _sep=Math.min(1,(sh.wreckT==null?9:sh.wreckT)/2.2);
+  _sep=_sep*_sep*(3-2*_sep);
+  var frA=shipFrame(sh,-fr.hx*L*0.24*_sep,
+   -fr.hy*L*0.24*_sep,0);
+  var frB=shipFrame(sh,fr.hx*L*0.30*_sep,
+   fr.hy*L*0.30*_sep,0.24*_sep);
   shipPrism(frA,shipHullOutline(L*0.52,Wd),baseZ-3,
    deckZ-3,"#232a31","#2c333a");
   shipPrism(frB,shipHullOutline(L*0.46,Wd*0.92),baseZ-6,
@@ -12276,8 +12347,9 @@ function gzUpdate(dt){
      strength:0.9,scale:3.2});
    }
    if(gz.shipBiteT>=2.95){
-    _bs.state="sink";_bs.sink=0.05;_bs.burn=0;
-    _bs.biteLift=0;_bs.biteShake=0;
+    /* dropped from the jaws she breaks and explodes,
+       not a quiet unburnt sinking (v7.259) */
+    shipWreckExplode(_bs,0.9);
     gz.shipBiteShip=null;gz.shipBiteT=null;
     gz.shipBiteDone=true;
     target=gzRebuildRouteFromTrajectory();
@@ -14195,8 +14267,66 @@ function gzHeliFire(kind){
   +Math.cos(dir.yaw)*side;
  var oz=elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt-7;
  var spd=missile?27:56;
+ /* v7.260 (Shoma 2026-12-18 08:03): the pods fired
+    parallel to the look ray, so tracers and missiles
+    ran a fixed offset beside/below the green gunsight
+    and never met it. Now the shot is boresighted: find
+    where the reticle ray (from the eye) first meets a
+    kaiju hide or the ground, and aim the pod at that
+    exact point, so the round passes through the
+    reticle. The missile's gravity drop over that flight
+    is compensated in its initial vz, so its arc lands
+    on the reticle point instead of under it. Spread
+    still disperses rounds around the reticle. */
+ var eyeZ=elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt;
+ var tHit=14; /* no surface (sky): converge near the
+    usual engagement range (station radius ~8.6) */
+ var kList=(typeof kaijuAll==="function")?kaijuAll():[gz];
+ for(var ki=0;ki<kList.length;ki++){
+  var kk=kList[ki];
+  if(!kk||kk.mode==="absent"||kk.mode==="omen"||
+     kk.mode==="dead"||kk.mode==="leave")continue;
+  var kRad=kk===gz?1.6:1.15;
+  var krx=gzHeli.x-kk.x,kry=gzHeli.y-kk.y;
+  var kA=dir.x*dir.x+dir.y*dir.y;
+  if(kA<1e-6)continue;
+  var kB=2*(krx*dir.x+kry*dir.y);
+  var kC=krx*krx+kry*kry-kRad*kRad;
+  var kDisc=kB*kB-4*kA*kC;
+  if(kDisc<0)continue;
+  var kT=(-kB-Math.sqrt(kDisc))/(2*kA);
+  if(kT<1||kT>=tHit)continue;
+  var kBase=elevAt(kk.x,kk.y);
+  var kTop=kBase+(kk===gz
+   ?((gz.swimAmt||0)>0.2?95:335):200);
+  var kZ=eyeZ+dir.z*kT;
+  if(kZ<kBase-4||kZ>kTop)continue;
+  tHit=kT;
+ }
+ var prevT=0;
+ for(var gt=0.5;gt<=60&&gt<tHit;gt+=0.5){
+  var gpx=gzHeli.x+dir.x*gt,gpy=gzHeli.y+dir.y*gt;
+  if(eyeZ+dir.z*gt<=elevAt(gpx,gpy)+2){
+   var lo=prevT,hi=gt;
+   for(var bi=0;bi<14;bi++){
+    var mid=(lo+hi)/2;
+    if(eyeZ+dir.z*mid<=
+       elevAt(gzHeli.x+dir.x*mid,
+        gzHeli.y+dir.y*mid)+2)hi=mid;else lo=mid;
+   }
+   if(hi<tHit)tHit=hi;
+   break;
+  }
+  prevT=gt;
+ }
+ var aimX=gzHeli.x+dir.x*tHit,
+     aimY=gzHeli.y+dir.y*tHit,
+     aimZ=eyeZ+dir.z*tHit;
+ var dvx=aimX-ox,dvy=aimY-oy,dvz=(aimZ-oz)/64;
+ var dvl=Math.hypot(dvx,dvy,dvz)||1;
  gzHeliShots.push({kind:kind,x:ox,y:oy,z:oz,
-  vx:dir.x*spd,vy:dir.y*spd,vz:dir.z*spd,
+  vx:dvx/dvl*spd,vy:dvy/dvl*spd,
+  vz:dvz/dvl*spd*64+(missile?13*(dvl/spd):0),
   t:0,life:missile?2.6:1.15,seed:rnd()*100});
  if(gzHeliShots.length>90)
   gzHeliShots.splice(0,gzHeliShots.length-90);
@@ -17475,19 +17605,12 @@ function gzOmenAttackShip(){
   if(score>bs){bs=score;best=sh;}
  }
  if(!best)return false;
- best.state="wreck";best.wreckT=0;best.burn=26+rnd()*14;
- best.list=(rnd()<0.5?-1:1)*(0.30+rnd()*0.22);
- best.vx=(best.vx||0)*0.12;best.vy=(best.vy||0)*0.12;
+ /* she is attacked where she sails: explosion, broken
+    in two, burning -- if he happens to be watching
+    that ship he sees it happen; if not, the burning
+    wreck is simply there when it is found (v7.259) */
+ shipWreckExplode(best,1);
  gzOmen.wreck=best;gzOmen.attackedAt=gz.omenT/GZ_OMEN_SCALE;
- /* water thrown up where it happened -- if he happens
-    to be watching that ship, he sees it; if not, the
-    wreck is simply there when it is found */
- gzFire.push({kind:"splash",x:best.x,y:best.y,z:-4,
-  vx:0,vy:0,vz:0,life:0,max:2.8,seed:rnd(),
-  strength:0.95,scale:1.1});
- gzFire.push({kind:"ripple",x:best.x,y:best.y,z:-4,
-  vx:0,vy:0,vz:0,life:0,max:6,seed:rnd(),
-  strength:0.9,scale:3.4});
  return true;
 }
 function gzOmenDiscoverWreck(){
@@ -23199,14 +23322,21 @@ function heliCockpitDraw(w,h){
  ctx.fillText("ALT "+Math.round(gzHeli.alt||0),
   w*0.945,h*0.28);
  ctx.textAlign="center";
- /* gunsight, centre of the wider glass */
+ /* gunsight. v7.260 (Shoma 2026-12-18 08:03): it sat
+    at h*0.38, but the projection's principal point --
+    where the look ray, and therefore every shot, lands
+    on screen -- is h*0.52 (see P() in the street/heli
+    view). The reticle was pointing 14% of the screen
+    height above where the weapons actually went. The
+    gunsight now sits exactly on the principal point. */
+ var gsY=h*0.52;
  ctx.lineWidth=1.6;
  ctx.beginPath();
- ctx.arc(w/2,h*0.38,13,0,6.283);
- ctx.moveTo(w/2-24,h*0.38);ctx.lineTo(w/2-7,h*0.38);
- ctx.moveTo(w/2+7,h*0.38);ctx.lineTo(w/2+24,h*0.38);
- ctx.moveTo(w/2,h*0.38-24);ctx.lineTo(w/2,h*0.38-7);
- ctx.moveTo(w/2,h*0.38+7);ctx.lineTo(w/2,h*0.38+24);
+ ctx.arc(w/2,gsY,13,0,6.283);
+ ctx.moveTo(w/2-24,gsY);ctx.lineTo(w/2-7,gsY);
+ ctx.moveTo(w/2+7,gsY);ctx.lineTo(w/2+24,gsY);
+ ctx.moveTo(w/2,gsY-24);ctx.lineTo(w/2,gsY-7);
+ ctx.moveTo(w/2,gsY+7);ctx.lineTo(w/2,gsY+24);
  ctx.stroke();
  /* ---- static bitmap panel ---- */
  var panel=heliCockpitStatic(w,h,night);
