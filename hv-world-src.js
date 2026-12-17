@@ -205,9 +205,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // Plan coordinates: site x east 0..26, z south 0..18 (2D plan 02).
   // World: centred on the site, north = -z, plan east = world -x.
   var OX = 13, OZ = 9, WALL_H = 3.0, FLOOR2_Y = 3.0;
-  // v5.05 camp (Shoma 2026-12-13): walled vacant lot east of the
+  // v5.05 camp (Shoma 2026-12-13): vacant lot east of the
   // atelier, bright bonfire in the middle, 10 chairs radially
-  // around it facing the fire. Plan coords, metres.
+  // around it facing the fire. Plan coords, metres. The lot
+  // walls on three sides were removed in v7.133 (Shoma
+  // 2026-12-17 20:05); only the atelier side remains.
   var CAMP = { x1: 22, z1: 2, x2: 34, z2: 16, cx: 28, cz: 9,
     chairR: 2.6, wallH: 2.2 };
   var CAMP_CHAIRS = [];
@@ -1415,11 +1417,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       win(10.0, 13.0, 0.8, 2.5)], "E", "atelier", "atelierWall", 3.6],
     ["x", 3, 16, 22, [win(17, 21, 1.0, 2.6)], "N", "atelier", "atelierWall", 3.6],
     ["x", 15, 16, 22, [doorOp(19.0), win(20.2, 21.6, 0.9, 2.3)], "S", "atelier", "atelierWall", 3.6],
-    // camp lot walls (brick, 2.2m): west side is the atelier east
-    // wall above, plus corner fillers north/south of the atelier
-    ["x", 2, 22, 34, [], "N", "camp", "campWall", CAMP.wallH],
-    ["x", 16, 22, 34, [], "S", "camp", "campWall", CAMP.wallH],
-    ["z", 34, 2, 16, [], "E", "camp", "campWall", CAMP.wallH],
+    // v7.133 camp lot walls removed on three sides (Shoma
+    // 2026-12-17 20:05): the brick walls that enclosed the
+    // bonfire lot on its north, south and east are gone, so
+    // the lot is open on those sides. The west side stays:
+    // it is the atelier east wall above, plus corner fillers
+    // north/south of the atelier.
     ["z", 22, 2, 3, [], "W", "camp", "campWall", CAMP.wallH],
     ["z", 22, 15, 16, [], "W", "camp", "campWall", CAMP.wallH]
   ];

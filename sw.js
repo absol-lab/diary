@@ -1,4 +1,4 @@
-// Damplow service worker v7.131.
+// Damplow service worker v7.133.
 // Root fix for slow boots: the old worker changed cache name
 // every release, precached ~15MB of payloads with cache:'reload'
 // on install, then deleted the previous cache -- so every
@@ -14,7 +14,7 @@ var CACHE = 'damplow-assets-v1';
    the old hand-written arrays (app-charm.js exempt). A
    missing comma in this hand-written list broke sw.js
    once (v7.122); names-only rows cannot do that. */
-var SHELL_Q = '7131';
+var SHELL_Q = '7133';
 var SHELL = [
   'app.css','ui.css','charm.css','app-core.js','app-diary.js',
   'app-settings.js','app-sync.js','app-memo.js','app-update.js',

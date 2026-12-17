@@ -3277,7 +3277,18 @@ function drawLabels(){
  var _flash=false;
  for(var fi=0;fi<gzFire.length;fi++)
   if(gzFire[fi].kind==="flash"&&gzFire[fi].life>=0){_flash=true;break;}
- var _sig=viewW+"x"+viewH+"|"+(interior?1:0)+"|"+
+ /* Interior name plate (feedback 2026-12-17): it used to
+    be painted on the low-resolution PS1 city canvas in
+    drawInterior, so 17px glyphs crushed and looked
+    garbled. Like the place labels (v5.91/v5.93) it now
+    lives on this device-resolution layer; the title is
+    part of the signature so switching buildings always
+    repaints, and leaving the interior (flag flip below)
+    clears it instead of leaving residue. */
+ var _plate=interior&&interior.b?
+  interior.b.name+"（"+({R:"住宅",C:"商業",I:"工業"}[interior.b.kind])+
+  " Lv"+interior.b.level+"）":"";
+ var _sig=viewW+"x"+viewH+"|"+(interior?1:0)+"|"+_plate+"|"+
   Math.round(cam.rot*200)+"|"+Math.round(cam.zoom*200);
  for(var li2=0;li2<pendingLabels.length;li2++){
   var L2=pendingLabels[li2];
@@ -3287,6 +3298,14 @@ function drawLabels(){
  drawLabels._sig=_flash?null:_sig;
  lctx.clearRect(0,0,viewW,viewH);
  if(!interior)drawCompass();
+ if(_plate){
+  lctx.font="17px DotGothic16,sans-serif";
+  lctx.textAlign="left";lctx.textBaseline="top";
+  var _pw=lctx.measureText(_plate).width+16;
+  lctx.fillStyle="rgba(16,20,28,.82)";
+  lctx.fillRect(8,viewH-44,_pw,30);
+  lctx.fillStyle="#f2ead8";lctx.fillText(_plate,16,viewH-38);
+ }
  if(!pendingLabels.length){gzDrawFlash();return;}
  /* v5.92 (Shoma 14:30): the reverse of v5.91. Labels are
     NOT stuck to the world at world size: the more you
@@ -22171,12 +22190,9 @@ function drawInterior(dt){
  ctx.beginPath();ctx.moveTo(lp[0],lp[1]);ctx.lineTo(lb[0],lb[1]);ctx.stroke();
  ctx.fillStyle="#ffd98a";ctx.beginPath();
  ctx.arc(lb[0],lb[1]+s*0.1,Math.max(5,s*0.17),0,7);ctx.fill();
- // name plate
- ctx.font="17px DotGothic16,sans-serif";ctx.textAlign="left";ctx.textBaseline="top";
- var title=b.name+"（"+({R:"住宅",C:"商業",I:"工業"}[b.kind])+" Lv"+b.level+"）";
- var tw=ctx.measureText(title).width+16;
- ctx.fillStyle="rgba(16,20,28,.82)";ctx.fillRect(8,h-44,tw,30);
- ctx.fillStyle="#f2ead8";ctx.fillText(title,16,h-38);
+ // name plate: drawn by drawLabels on the label layer
+ // (lctx), not here -- this canvas is the low-resolution
+ // PS1 framebuffer and crushed the glyphs (2026-12-17).
 }
 /* ---------- loop / input ---------- */
 function resize(){
