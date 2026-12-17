@@ -1040,9 +1040,24 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       scene.shadowsEnabled = true; // contact shadows day and night
       /* v5.89: at night the sun has no intensity, so its
          1024px shadow map need not re-render every frame */
-      var sunRate = daylight > 0.02 ? 1 : 0;
+      /* v7.67 freeze root: this used to force the 1024px sun
+         shadow map (every caster) to re-render EVERY frame in
+         daytime, silently overriding the quality governor's
+         safe level -- the governor shed pendant/reflection/
+         bloom passes while the single biggest shadow pass
+         kept running at full rate. The governor owns the
+         rate now; at the safe level the sun map renders once
+         and is refreshed every ~10s (sun moves slowly), so
+         shadows stay correct without a per-frame pass. */
+      var qL = window.__hvQualityLevel == null ? 3 : window.__hvQualityLevel;
+      var sunRate = daylight <= 0.02 ? 0 : qL >= 3 ? 0 : qL === 2 ? 3 : qL === 1 ? 2 : 1;
       var sunMap = shadows.getShadowMap();
       if (sunMap.refreshRate !== sunRate) sunMap.refreshRate = sunRate;
+      if (qL >= 3 && daylight > 0.02) {
+        window.__hvSunShadowTick = (window.__hvSunShadowTick || 0) + 1;
+        if (window.__hvSunShadowTick % 10 === 0 &&
+            sunMap.resetRefreshCounter) sunMap.resetRefreshCounter();
+      }
     } else {
       hemi.intensity = 1.45; hemi.diffuse = new Color3(1, 1, 1);
       hemi.groundColor = new Color3(0.55, 0.5, 0.45);
@@ -14371,6 +14386,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         canvas: [canvas.width, canvas.height],
         contextLost: !!contextLost,
         qualityLevel: qualityLevel,
+        frameIntervalMs: frameIntervalMs,
         adaptW: adaptW,
         hardwareScaling: +engine.getHardwareScalingLevel().toFixed(3),
         devicePixelRatio: window.devicePixelRatio || 1,
@@ -14735,7 +14751,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      is headroom. Motion smoothness wins over sharpness
      only while it has to -- the saved slider value is
      never overwritten by the adaptation. */
-  var adaptW = 240, adaptEma = 1 / 30, adaptFrames = 0;
+  var adaptW = 200, adaptEma = 1 / 30, adaptFrames = 0; /* v7.67: yesterday's lightness was the adaptor pinning ~170px; start near it instead of climbing into the freeze */
   var manualRes = false; /* v7.62: only the user's own slider move may exceed the safe cap */
   var adaptSlowFrames = 0;
   function applyRes() {
@@ -15122,10 +15138,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      never recovered in time. Start at the safe level
      instead and earn quality back only after sustained
      headroom; shedding is never blocked by cooldown. */
+  var frameIntervalMs = 33; /* v7.67: 30fps, drops to 50 (20fps) under sustained slow frames */
   var qualityLevel = 3; /* v7.62 root revert (Shoma 2026-12-17 11:53, still frozen): start at the safe level and stay there. v7.56 raised the start to level 1 for picture quality and auto-recovery climbed back up, re-entering the freeze. No automatic step-up at all now; shedding only. */
   var qualityCooldownUntil = performance.now() + 8000;
   function applyQualityLevel() {
     var L = qualityLevel;
+    window.__hvQualityLevel = L; /* updateEnvironment reads this */
     pendants.forEach(function (pd) {
       pd.gen.getShadowMap().refreshRate = L >= 3 ? 0 : L === 2 ? 12 : L === 1 ? 6 : 2;
       if (L >= 3 && pd.gen.getShadowMap().resetRefreshCounter)
@@ -15136,7 +15154,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (L >= 3 && bonfireGen.getShadowMap().resetRefreshCounter)
         bonfireGen.getShadowMap().resetRefreshCounter();
     }
-    shadows.getShadowMap().refreshRate = L >= 3 ? 6 : L === 2 ? 3 : L === 1 ? 2 : 1;
+    shadows.getShadowMap().refreshRate = L >= 3 ? 0 : L === 2 ? 3 : L === 1 ? 2 : 1; /* v7.67: safe level = render once, 10s refresh in updateEnvironment */
+    if (L >= 3 && shadows.getShadowMap().resetRefreshCounter) shadows.getShadowMap().resetRefreshCounter();
     reflectionTextures.forEach(function (t) {
       var base = t.name === "wallMirror" ? 1 : 2;
       t.refreshRate = L >= 2 ? 0 : L === 1 ? base * 4 : base;
@@ -15194,8 +15213,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     /* 30fps cap (same freeze): the era look reads the same
        at 30, and halving pass executions is the cheapest
        headroom there is. dt accumulates via lastT, which
-       is only advanced on frames that actually run. */
-    if (now - lastT < 33) return;
+       is only advanced on frames that actually run.
+       v7.67: when frames still run long at the safe level,
+       the cap itself drops to 20fps (frameIntervalMs, set
+       by the slow-frame path below, never auto-raised) so
+       a saturated render loop cannot starve taps/UI. */
+    if (now - lastT < frameIntervalMs) return;
     worldNow = now;
     var frameStart = now;
     // v5.77: timers set at script load expired during the
@@ -15234,11 +15257,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (rawDt > 0.08) adaptSlowFrames++; else adaptSlowFrames = 0;
       if (adaptSlowFrames >= 3 && resInput) {
         adaptSlowFrames = 0;
+        frameIntervalMs = 50; /* v7.67: 20fps floor under load */
         stepQuality(1, now); /* v7.54: shedding never waits for cooldown */
         var slowCap = +resInput.value;
         var slowCur = adaptW == null ? slowCap : Math.min(slowCap, adaptW);
-        if (slowCur > 180) {
-          adaptW = Math.max(180, slowCur - 50); applyRes();
+        if (slowCur > 160) {
+          adaptW = Math.max(160, slowCur - 50); applyRes();
         }
       }
       if (++adaptFrames >= 50 && resInput) {
@@ -15256,8 +15280,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         if (adaptEma > 0.050) stepQuality(1, now);
         var cap = +resInput.value;
         var cur = adaptW == null ? cap : Math.min(cap, adaptW);
-        if (adaptEma > 0.050 && cur > 180) {
-          adaptW = Math.max(180, cur - 25); applyRes();
+        if (adaptEma > 0.050 && cur > 160) {
+          adaptW = Math.max(160, cur - 25); applyRes();
         }
       }
     }
