@@ -12986,11 +12986,20 @@ function gzDrawBody(beamFn){
      var _coreC=0.48-0.26*_extK;
      var _coreW=0.24-0.04*_extK;
      var core=Math.exp(-Math.pow((hh-_coreC)/_coreW,2));
-     var k2=Math.min(1,lit*((0.34-0.18*_extK)+1.30*core))*
-      (1-smooth01((hh-(0.62-0.17*_extK))/
-       (0.30+0.10*_extK))*0.94);
-     var tr=0+(175-0)*core,tg=150+(244-150)*core,
-         tb=205+(255-205)*core;
+     /* 2026-12-17 (Shoma 16:13): the placed glow
+        points along the row read as a string of
+        lamps, worst on the tail. They are abolished
+        below; the plate MODEL itself emits instead.
+        The whole plate body now carries saturated
+        emission (raised base), the core stays the
+        hottest part, and only the very tip falls
+        back to dark rock. No sprite, no aura pass:
+        if the plate is not there, no light is. */
+     var k2=Math.min(1,lit*((0.62-0.20*_extK)+1.15*core))*
+      (1-smooth01((hh-(0.68-0.18*_extK))/
+       (0.34+0.08*_extK))*0.90);
+     var tr=0+(175-0)*core,tg=165+(244-165)*core,
+         tb=215+(255-215)*core;
      fill="rgb("+Math.round(_bodyLit.rgb[fi*3]+(tr-_bodyLit.rgb[fi*3])*k2)+","
       +Math.round(_bodyLit.rgb[fi*3+1]+(tg-_bodyLit.rgb[fi*3+1])*k2)+","
       +Math.round(_bodyLit.rgb[fi*3+2]+(tb-_bodyLit.rgb[fi*3+2])*k2)+")";
@@ -13242,45 +13251,6 @@ function gzDrawBody(beamFn){
   GZ_FACE_LIST[faceCount++]=gf;
  }
  var faces=GZ_FACE_LIST;faces.length=faceCount;
- var finGlowPts=[];
- /* v6.49: a tight aura over the tail plates too --
-    v6.41 removed it entirely so the tail body would
-    not read as glowing, but with the plate tint also
-    near-invisible the tail rows looked unlit. The
-    tail points sit at plate height with a small
-    radius, so the light hugs the plates and does not
-    wash the tail skin blue. */
- [0.15,-0.08,-0.30,-0.52,-0.74,-0.96,-1.18,-1.40,
-  -1.62,-1.84,-2.06,-2.28,-2.50,-2.72,-2.94,-3.16]
- .forEach(function(fx){
-  var st=finStateAt(fx);
-  if(st[1]>0.03){
-   /* v6.75: glow sits in the plate core near its
-      root, not at the tip; while swimming it takes
-      the same separate-model transform as the plates
-      so light, fins and shadow stay one body */
-   var _gx=fx,_gy=spineYAt(fx),
-       /* v6.93: centre INSIDE the root, slightly below
-          the base line -- never a detached orb above
-          the tip (10:28 screenshot) */
-       _gz2=gzInterp(DORSAL_BASE,fx)-
-        (fx<-1.4?0.02:0.01)+0.01*st[0];
-   if(_swimModelA>0.01){
-    var _gss=clamp01((0.45-fx)/3.9);
-    var _gph=_swimT*3.0-_gss*5.4;
-    var _gsx=fx*1.22+0.40; /* v6.93: same row transform as plates */
-    var _gsy=spineYAt(fx)+Math.sin(_gph)*
-     (0.02+0.55*Math.pow(_gss,1.25));
-    var _gsz=1.46+(_gz2-gzInterp(DORSAL_BASE,Math.min(0.3,fx)))*0.74
-     -1.05*smooth01((-fx-0.45)/0.55) /* v6.90: tail glow under water with the tail */
-     +Math.sin(_gph+1.25)*0.10*_gss;
-    _gx+=(_gsx-_gx)*_swimModelA;
-    _gy+=(_gsy-_gy)*_swimModelA;
-    _gz2+=(_gsz-_gz2)*_swimModelA;
-   }
-   finGlowPts.push([_gx,_gy,_gz2,st[1],fx<-1.4?0.02:0.22]);
-  }
- });
  faces.sort(function(a,b){return a.d-b.d;});
  /* v6.62: the 3D town draws this same deformed mesh in
     WebGL (captured above); skip the canvas painting. */
@@ -13326,6 +13296,21 @@ function gzDrawBody(beamFn){
   str*=0.45+0.55*smooth01((gz.sink||0)/0.35);
   var dayK=0.32+0.68*_envL.daylight;
   var foamRgb=_envL.night>0.5?"168,198,214":"238,248,250";
+  /* v7.90 (Shoma 2026-12-17 16:11 screenshot): foam is the
+     water surface, not part of the body. It used to go
+     through P() with z=sink (~1.5-2.4 during the model
+     switch), and P applies the emergence lean with a
+     weight keyed on z -- full weight at that height -- so
+     the whole foam sheet rotated around the waist and the
+     tail stations lifted far above the surface: a huge
+     detached ellipse while the model was switching,
+     before he rises. Water points take no lean, no roll,
+     and sit exactly on the waterline (zz=0, since bob
+     already carries -sink). */
+  function waterPt(x,y){
+   return gzVert(x*GZ_SIZE,
+    y*gzWidthK(gz.sink||1.50)*GZ_SIZE,0);
+  }
   /* measured half-width of head/trunk/tail (local units;
      trunk width 0.77, so 0.40 is just outside the flank) */
   var FOAM_W=[[0.82,0.07],[0.66,0.16],[0.48,0.24],
@@ -13352,7 +13337,7 @@ function gzDrawBody(beamFn){
   var N=34,sts=[];
   for(var si=0;si<=N;si++)sts.push(station(0.82-si*(4.32/N)));
   function cpt(st,side,extra){
-   return P([st.x,st.y+side*(st.w+extra),gz.sink||1.50]);
+   return waterPt(st.x,st.y+side*(st.w+extra));
   }
   function patchAt(pt,tan,alpha,len,thick){
    var ang=Math.atan2(tan[1],tan[0]);
@@ -13414,9 +13399,8 @@ function gzDrawBody(beamFn){
     var st=sts[i];
     if(st.rx>0.48||st.rx<-0.85)continue;
     [-1,1].forEach(function(side){
-     var p=P([st.x,st.y+side*st.w*0.55,gz.sink||1.50]);
-     var q=P([sts[i+1].x,sts[i+1].y+side*sts[i+1].w*0.55,
-      gz.sink||1.50]);
+     var p=waterPt(st.x,st.y+side*st.w*0.55);
+     var q=waterPt(sts[i+1].x,sts[i+1].y+side*sts[i+1].w*0.55);
      patchAt(p,[q[0]-p[0],q[1]-p[1]],0.15*st.vis,
       TW()*0.24,TW()*0.085);
     });
@@ -13461,9 +13445,8 @@ function gzDrawBody(beamFn){
    var cx=rx+((rx*1.22+0.40)-rx)*_swimModelA;
    var cy=spineYAt(rx)+(lagY-spineYAt(rx))*_swimModelA;
    [-1,1].forEach(function(side){
-    var p=P([cx,cy+side*(0.05+wk*0.30),gz.sink||1.50]);
-    var q=P([cx-0.4,cy+side*(0.05+(wk+0.11)*0.30),
-     gz.sink||1.50]);
+    var p=waterPt(cx,cy+side*(0.05+wk*0.30));
+    var q=waterPt(cx-0.4,cy+side*(0.05+(wk+0.11)*0.30));
     patchAt(p,[q[0]-p[0],q[1]-p[1]],0.18*(1-wk),
      TW()*(0.26+wk*0.18),TW()*0.075);
    });
@@ -13551,43 +13534,6 @@ function gzDrawBody(beamFn){
   ctx.beginPath();_shadowAll(0,0);ctx.fill();
   if(_inWater)drawSwimFoam(false); /* wading wrap */
  }
- /* blue aura along the lit dorsal rows */
-  /* v6.55: emission halo in the air around the plates --
-     white-blue core falling off to blue, drawn under the
-     body so it spills past the silhouette, then again
-     over the back (below) as reflected light. Tail
-     points stay tight so the tail skin itself stays dark. */
-  /* interpolated along the spine so the emission is
-     one continuous bloom, never a row of circles */
-  (function(){
-   var scr=finGlowPts.map(function(g){
-    return {p:P([g[0],g[1],g[2]]),g:g};});
-   for(var si=0;si<scr.length;si++){
-    var a=scr[si],b=scr[Math.min(scr.length-1,si+1)];
-    var dist=Math.hypot(b.p[0]-a.p[0],b.p[1]-a.p[1]);
-    var steps=si<scr.length-1?
-     Math.max(1,Math.round(dist/Math.max(6,TW()*0.14))):1;
-    for(var sj=0;sj<steps;sj++){
-     var k=steps===1?0:sj/steps;
-     var gx=a.g[0]+(b.g[0]-a.g[0])*k;
-     var gs=a.g[3]+(b.g[3]-a.g[3])*k;
-     var gw=a.g[4]+(b.g[4]-a.g[4])*k;
-     /* v6.65 (Shoma 06:23): white blowout is fine,
-        the AREA was too big -- the stacked aura
-        washed the whole body. Halve the radius and
-        the alpha so the bloom hugs the plates. */
-     var gr=TW()*(gx<-1.4?0.16:0.24+gw*0.30);
-     gzSoftGlow(ctx,
-      a.p[0]+(b.p[0]-a.p[0])*k,
-      a.p[1]+(b.p[1]-a.p[1])*k,
-      gr,gr*0.82,"70,205,240",0.11*gs);
-     gzSoftGlow(ctx,
-      a.p[0]+(b.p[0]-a.p[0])*k,
-      a.p[1]+(b.p[1]-a.p[1])*k,
-      gr*0.46,gr*0.38,"185,244,255",0.17*gs);
-    }
-   }
-  })();
  ctx.lineJoin="round";
  /* v5.99 (Shoma 15:10): the beam is interleaved with the
     head itself. Far-side head faces and the whole body
@@ -13623,47 +13569,6 @@ function gzDrawBody(beamFn){
     and over the waterline of the emerging torso */
  if((gz.swimAmt||0)>0.35||(gz._emergeK||0)>0.04||_inWater)
   drawSwimFoam(true);
-  /* reflected emission over the back plates/skin */
-  if(finGlowPts.length){
-   ctx.save();ctx.globalCompositeOperation="lighter";
-   finGlowPts.forEach(function(g){
-    var gp=P([g[0],g[1],g[2]]);
-    /* v7.15 (Shoma 14:37): glow dots showed through
-       the front of the body -- the over-body pass had
-       no occlusion. Compare the root's depth with the
-       torso centre at the same station: behind the
-       body, the glow is hidden (depth order rule). */
-    var _occ=depth(g)<depth([g[0],g[1],
-     g[2]-(g[0]<-1.4?0.16:0.34)])-0.04;
-    var _ga=_occ?0.05:1;
-    /* v6.66 (Shoma 06:38-06:39): each plate's own
-       central core glows blue-white, same quality as
-       the beam -- white core, blue layer, boundary-
-       less bleed -- plate by plate, not a vague wash
-       over the whole row. Range stays on the plates. */
-    /* v6.93 (10:28/10:30): glow inside the root/core,
-       green-leaning light blue. Radii roughly halved
-       and centres at the root line, so nothing blooms
-       above the tips; tail/back skin stays dark. */
-    if(g[0]<-1.4){ /* tight on tail plate roots only */
-     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.23,TW()*0.17,
-      "40,190,230",0.52*g[3]*_ga);
-     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.14,TW()*0.105,
-      "125,235,252",0.68*g[3]*_ga);
-     gzSoftGlow(ctx,gp[0],gp[1],TW()*0.075,TW()*0.058,
-      "205,250,255",1.0*g[3]*_ga);
-     return;
-    }
-    var gr=TW()*(0.26+g[4]*0.32);
-    gzSoftGlow(ctx,gp[0],gp[1],gr,gr*0.78,
-     "40,190,230",0.44*g[3]*_ga);
-    gzSoftGlow(ctx,gp[0],gp[1],gr*0.62,gr*0.48,
-     "125,235,252",0.64*g[3]*_ga);
-    gzSoftGlow(ctx,gp[0],gp[1],gr*0.36,gr*0.28,
-     "205,250,255",1.0*g[3]*_ga);
-   });
-   ctx.restore();
-  }
  /* v6.18: the v6 mesh carries modelled eyes; only the
     charging glow is overlaid, on the viewer-side iris
     (authored [1.33,+-0.15,1.875]). */
