@@ -10451,11 +10451,17 @@ function gzUpdate(dt){
       Simulated with the rise speed cap + sink inertia,
       12.8 rows is only ~2.6s before full gait, so any
       device start delay / quiet intro eats the margin.
-      Music now starts at 14.4 rows (~720m), ~7.3s
-      before full gait (~4.7s earlier); the swim-in
-      before that stays quiet. */
+      Music started at 14.4 rows (~720m), ~7.3s
+      before full gait. v7.102 (Shoma 2026-12-17
+      16:55): that was ~3s too early -- the theme
+      should start once the body has properly come
+      out of the sea. Trigger moved to 13.4 rows
+      (~670m); simulated with the same rise formulas
+      the music starts at 10.64s vs 7.70s (+2.94s),
+      ~4.3s before full gait. The swim-in before
+      that stays quiet. */
    if(!gz.risen&&gz.mode!=="absent"&&gz.mode!=="dead"&&
-      gz.y-coastY(Math.floor(gz.x))<=14.4){
+      gz.y-coastY(Math.floor(gz.x))<=13.4){
     gz.risen=true;gzAppearanceAudio();
    }
    var _lt=tile(Math.floor(gz.x),Math.floor(gz.y));
@@ -14127,7 +14133,7 @@ function gzTalkContext(){
 }
 function gzTalkRisen(){
  /* v7.92 (Shoma 2026-12-17 16:33): gz.risen is the MUSIC
-    trigger (14.4 rows out, before the back even surfaces),
+    trigger (13.4 rows out, before the torso is up),
     so keying speech off it made people say the body was
     fully out while he was still swimming. Speech "rise"
     means the torso is actually up: land model complete
