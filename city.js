@@ -118,6 +118,35 @@ function districtRot(x,y){
  return 10;                          // 駅東の街
 }
 function riverY(x){return 38+Math.min(4,Math.floor(x/12));} /* levee row; water below */
+/* Levee cross-section (v7.197, Shoma 2026-12-18 00:34:
+   "堤防なら高低差や坂があると思うけど、それは表現しないの？").
+   It was one flat green diamond -- and worse, its centre
+   elevation fell into the water branch, so the board floated
+   at water height with a pale line down the middle. A levee
+   is a section: low toe on the town side, a grass slope up,
+   a flat crown carrying the path, a steeper grass slope down
+   to a stone toe at the water. One shared section drives
+   elevation, the painter town, street/heli view and the
+   dormant GL town, so the shape cannot drift between views.
+   y is the offset across the levee tile (0=town edge,
+   1=water edge); z is in the usual height units (house wall
+   = 20). Crown 14 stands about 2.3m over the town toe and
+   about 3.8m over the water at the house scale. */
+var LEVEE_SECTION=[
+ {y0:0.00,y1:0.16,z0:4.0,z1:8.5,kind:"northSlope"},
+ {y0:0.16,y1:0.34,z0:8.5,z1:14.0,kind:"northSlope"},
+ {y0:0.34,y1:0.64,z0:14.0,z1:14.0,kind:"crown"},
+ {y0:0.64,y1:0.78,z0:14.0,z1:8.5,kind:"southSlope"},
+ {y0:0.78,y1:0.92,z0:8.5,z1:1.5,kind:"southSlope"},
+ {y0:0.92,y1:1.00,z0:1.5,z1:-2.0,kind:"toe"}];
+function leveeProfileZ(d){
+ if(d<=0)return LEVEE_SECTION[0].z0;
+ for(var i=0;i<LEVEE_SECTION.length;i++){
+  var b=LEVEE_SECTION[i];
+  if(d<=b.y1)return b.z0+(b.z1-b.z0)*(d-b.y0)/(b.y1-b.y0);
+ }
+ return LEVEE_SECTION[LEVEE_SECTION.length-1].z1;
+}
 /* v6.59 (Shoma 23:10-23:12): the town is five times the
    area (140x92 = 12,880 tiles, exactly 5x the old 56x46)
    and it is no longer Toride -- it is the Tokyo Bay
@@ -1867,6 +1896,16 @@ function diamond(x,y,z,inset){
  var i=inset||0;
  return [proj(x+i,y+i,z),proj(x+1-i,y+i,z),proj(x+1-i,y+1-i,z),proj(x+i,y+1-i,z)];
 }
+/* ground top that follows the land: each corner stands at
+   its own elevation (+dz), so neighbouring tiles meet on
+   the slope instead of stepping between flat plates */
+function diamondT(x,y,dz,inset){
+ var i=inset||0,d=dz||0;
+ return [proj(x+i,y+i,elevAt(x+i,y+i)+d),
+         proj(x+1-i,y+i,elevAt(x+1-i,y+i)+d),
+         proj(x+1-i,y+1-i,elevAt(x+1-i,y+1-i)+d),
+         proj(x+i,y+1-i,elevAt(x+i,y+1-i)+d)];
+}
 var shadeCache={},shadeCacheN=0;
 function shade(hex,f){
  /* v6.14: ~1,400 buildings + 2,576 tiles ask for the
@@ -1966,17 +2005,108 @@ function elevAt(x,y){
  }
  return elevAtCalc(x,y);
 }
+/* 土地の立体感 (Shoma 2026-12-18 00:35「土地の立体感が
+   全然ないよ。この世界」). The expanded town used to be
+   13+5sin(x/17)+4cos(y/13): median slope 0.19 units per
+   10m tile, so no slope face ever showed and the ground
+   was one flat sheet. The land now has a shape of its
+   own, at house scale (1 tile = 10m, a house wall is
+   about 20 units): a low reclaimed plain along the bay,
+   rising inland to a northern/western terrace, broad
+   hills on the terrace, two scarp edges (崖線) stepping
+   down to the plain, valleys carved along the canal and
+   the eastern river, and medium undulation everywhere
+   so no district is a billiard table. */
+function terrainGauss(x,y,cx,cy,sx,sy){
+ var dx=(x-cx)/sx,dy=(y-cy)/sy;
+ return Math.exp(-(dx*dx+dy*dy));
+}
+function terrainSegDist(x,y,ax,ay,bx,by){
+ var vx=bx-ax,vy=by-ay;
+ var t=((x-ax)*vx+(y-ay)*vy)/(vx*vx+vy*vy);
+ t=Math.max(0,Math.min(1,t));
+ return Math.hypot(x-(ax+vx*t),y-(ay+vy*t));
+}
+function terrainRelief(x,y){
+ var e=7.5;
+ e+=smooth01((66-y)/56)*20;      /* inland (north) terrace */
+ e+=smooth01((60-x)/64)*9;       /* west higher than east lowland */
+ /* broad hills riding on the terrace */
+ e+=19*terrainGauss(x,y,16,8,12,9);
+ e+=15*terrainGauss(x,y,46,3,11,8);
+ e+=18*terrainGauss(x,y,80,9,14,10);
+ e+=14*terrainGauss(x,y,114,14,13,10);
+ e+=7*terrainGauss(x,y,10,54,11,9);
+ e+=10*terrainGauss(x,y,64,28,12,9);
+ e+=9*terrainGauss(x,y,132,34,12,10);
+ /* scarp edges: the terrace steps down to the plain */
+ var edgeY=34+7*Math.sin(x/26+0.8)+4*Math.sin(x/11);
+ e+=14*smooth01((edgeY-y)/2.6)*smooth01((x-36)/16);
+ var edge2=17+5*Math.sin(x/19+2.1);
+ e+=10*smooth01((edge2-y)/2.4)*smooth01((x-68)/18);
+ /* valleys: the canal, the eastern river, the western stream */
+ var dc=terrainSegDist(x,y,60,42,88,72);
+ e-=12*Math.exp(-Math.pow(dc/2.8,2));
+ e+=9*Math.exp(-Math.pow((dc-2.6)/1.5,2)); /* canal banks */
+ var vx=98+9*Math.sin(y/15+0.6);
+ e-=11*Math.exp(-Math.pow((x-vx)/3.2,2))*smooth01((58-y)/14);
+ var wx=24+6*Math.sin(y/12);
+ e-=8*Math.exp(-Math.pow((x-wx)/2.8,2))*
+    smooth01((y-42)/10)*smooth01((78-y)/12);
+ /* medium undulation: every district rises and falls */
+ e+=5.9*Math.sin(x/8.2+1.7)*Math.cos(y/9.4-0.4);
+ e+=4.3*Math.sin((x*0.7+y)/6.1+0.9);
+ e+=2.0*Math.sin(x/4.1-0.6)*Math.sin(y/4.6+1.2);
+ /* the land falls to the shore, and never below the sea */
+ var cd=coastY(Math.max(0,Math.min(139,Math.floor(x))))-y;
+ e=2.5+(e-2.5)*smooth01(cd/9);
+ return Math.max(0.8,e);
+}
+/* slope shading: a face turned toward the sun is brighter,
+   a face turned away falls into shade. Gradient is in
+   elevation units per tile; the factor rides on shade(). */
+function terrainShadeF(x,y){
+ var gx=(elevAt(x+1.5,y+0.5)-elevAt(x-0.5,y+0.5))/2;
+ var gy=(elevAt(x+0.5,y+1.5)-elevAt(x+0.5,y-0.5))/2;
+ var env=(typeof cityEnv==="function")?cityEnv():null;
+ var dl=env?env.daylight:1,cl=env?env.cloud:0;
+ var se=env?(env.sunEast||0):0.6,sn=env?(env.sunNorth||0):0.4;
+ var dot=-gx*se+gy*sn;
+ var f=1+Math.max(-0.34,Math.min(0.34,dot*0.16))*
+   (0.35+0.65*dl)*(1-cl*0.6);
+ return f;
+}
+function terrainSlopeMag(x,y){
+ var gx=(elevAt(x+1.5,y+0.5)-elevAt(x-0.5,y+0.5))/2;
+ var gy=(elevAt(x+0.5,y+1.5)-elevAt(x+0.5,y-0.5))/2;
+ return Math.hypot(gx,gy);
+}
 function elevAtCalc(x,y){
  x+=projOX;y+=projOY;
  if(y>=coastY(Math.floor(x)))return -6;      /* Tokyo Bay surface */
  if(y>=coastY(Math.floor(x))-1)return 2;     /* shore */
- if(x>=56||y>=46)return 13+5*Math.sin(x/17)+4*Math.cos(y/13);
- if(y>=riverY(Math.floor(x))+0.5)return y>=riverY(Math.floor(x))+2.5?10:-5;
- if(y>=riverY(Math.floor(x))-0.5)return 13;  // 堤防 crown
- if(x>=39&&x<49&&y<10)return 30;       // キリン工場の台地 (north-east)
- if(x<14&&y>18&&y<36)return 20;        // 白山・新町の丘 (west)
+ if(x<64){var _ld=y-riverY(Math.floor(x));
+  if(_ld>=0&&_ld<=1)return leveeProfileZ(_ld);} /* 堤防 section */
+ if(x<64&&y<46&&y>=riverY(Math.floor(x))+0.5&&
+    y<riverY(Math.floor(x))+2.5)return -5;  /* river water */
+ var base;
+ if(x<64&&y>=riverY(Math.floor(x))+2.5&&y<52)base=10;
+ else base=coreElev(x,y);              /* floodplain / old core */
+ /* blend the old core into the relief land over a wide
+    band, so no cliff seam stands at the old map edge */
+ var w=0;
+ if(x>=62||y>=56)w=1;
+ else{
+  if(y<52)w=Math.max(w,smooth01((x-46)/16));
+  if(x<72)w=Math.max(w,smooth01((y-40)/16));
+ }
+ if(w<=0)return base;
+ if(w>=1)return terrainRelief(x,y);
+ return base*(1-w)+terrainRelief(x,y)*w;
+}
+function coreElev(ox,oy){
+ var x=ox,y=oy;
  x-=DX;y-=DY;                          // station-front hills keep their shape
- if(x<3.5&&y<15)return 11;             // 常磐線 cutting / station level
  var e=9;
  e+=smooth01((11-y)/11)*13;            // rises to the northern plateau
  e+=smooth01((x-7)/15)*8;              // rises east toward 井野台
@@ -1992,7 +2122,27 @@ function elevAtCalc(x,y){
  e+=smooth01((x-7)/9)*smooth01((y-5)/7)*6;
  // southern fall toward the river plain
  e-=smooth01((y-13)/6)*9;
- return e;
+ /* the core undulates too, and its two plateaus are
+    reached by slopes, not by cliff walls at a rectangle
+    edge (the old constant 30 / 20 plateaus) */
+ e+=5.4*Math.sin(ox/8.2+1.7)*Math.cos(oy/9.4-0.4);
+ e+=3.7*Math.sin((ox*0.7+oy)/6.1+0.9);
+ e+=8*terrainGauss(ox,oy,18,6,10,7);
+ e+=6*terrainGauss(ox,oy,38,15,9,8);
+ var kirin=smooth01((ox-37)/3)*smooth01((50-ox)/3)*
+   smooth01((11-oy)/4);
+ e=e*(1-kirin)+30*kirin;               // キリン工場の台地
+ var west=smooth01((15-ox)/3)*smooth01((oy-16)/3)*
+   smooth01((37-oy)/3);
+ e=e*(1-west)+(20+4.5*Math.sin(ox/5.1)*Math.cos(oy/6.3)+
+   3*Math.sin((ox+oy)/4.3))*west;
+ /* 常磐線 cutting: only the railway strip itself is held
+    at station level (the old x<3.5 half-plane flattened
+    the whole north-west into a table) */
+ var cut=smooth01((ox-21)/3)*smooth01((30-ox)/3)*
+   smooth01((31-oy)/4);
+ e=e*(1-cut)+11*cut;
+ return Math.max(1.2,e);
 }
 function boxIso(x,y,w,d,h,colors,inset,baseZ){
  var i=inset==null?0.10:inset,bz=baseZ||0;
@@ -4110,17 +4260,25 @@ function terrainSides(x,y,e){
   [[-1,0],elevAt(x-0.5,y+0.5),[x,y],[x,y+1],"#54763e","#7d6e54"]];
  sides.forEach(function(sd){
   var ne=sd[1];
-  if(e-ne<=0.7)return;
+  if(e-ne<=0.45)return;
   var dot=sd[0][0]*vd[0]+sd[0][1]*vd[1];
   if(dot<=0.02)return;
-  var steep=e-ne>7;
-  poly([proj(sd[2][0],sd[2][1],e),proj(sd[3][0],sd[3][1],e),
-        proj(sd[3][0],sd[3][1],ne),proj(sd[2][0],sd[2][1],ne)],
-   shade(steep?sd[5]:sd[4],0.72+0.4*dot));
-  if(steep){ // retaining-wall courses on steep faces
-   ctx.strokeStyle="rgba(70,60,45,.6)";ctx.lineWidth=1;
-   for(var i=1;i<4;i++){var zz=ne+(e-ne)*i/4;
-    var q1=proj(sd[2][0],sd[2][1],zz),q2=proj(sd[3][0],sd[3][1],zz);
+  var steep=e-ne>4.5;
+  /* the face joins the two tiles' real corner heights,
+     so the slope is continuous with both ground tops */
+  var t0=elevAt(sd[2][0],sd[2][1]),t1=elevAt(sd[3][0],sd[3][1]);
+  var b0=elevAt(sd[2][0]+sd[0][0],sd[2][1]+sd[0][1]);
+  var b1=elevAt(sd[3][0]+sd[0][0],sd[3][1]+sd[0][1]);
+  poly([proj(sd[2][0],sd[2][1],t0),proj(sd[3][0],sd[3][1],t1),
+        proj(sd[3][0],sd[3][1],b1),proj(sd[2][0],sd[2][1],b0)],
+   shade(steep?sd[5]:sd[4],(0.66+0.44*dot)*
+     (steep?1:0.92)));
+  if(e-ne>2.5){ // retaining-wall courses on steep faces
+   ctx.strokeStyle="rgba(70,60,45,.55)";ctx.lineWidth=1;
+   var courses=steep?4:2;
+   for(var i=1;i<courses;i++){var f=i/courses;
+    var q1=proj(sd[2][0],sd[2][1],b0+(t0-b0)*f);
+    var q2=proj(sd[3][0],sd[3][1],b1+(t1-b1)*f);
     ctx.beginPath();ctx.moveTo(q1[0],q1[1]);ctx.lineTo(q2[0],q2[1]);ctx.stroke();}
   }
  });
@@ -4579,16 +4737,19 @@ function drawRoadTile(x,y,e,burn,z){
  var lo=0.16,hi=0.84;
  var h1=gzHash01(x*131+y*17),h2=gzHash01(x*57+y*211);
  function rect(u0,v0,u1,v1,fill){
-  poly([proj(x+u0,y+v0,e+0.8),proj(x+u1,y+v0,e+0.8),
-        proj(x+u1,y+v1,e+0.8),proj(x+u0,y+v1,e+0.8)],fill);}
+  poly([proj(x+u0,y+v0,elevAt(x+u0,y+v0)+0.8),
+        proj(x+u1,y+v0,elevAt(x+u1,y+v0)+0.8),
+        proj(x+u1,y+v1,elevAt(x+u1,y+v1)+0.8),
+        proj(x+u0,y+v1,elevAt(x+u0,y+v1)+0.8)],fill);}
  function seg(u0,v0,u1,v1,style,w){
-  var p=proj(x+u0,y+v0,e+1),q=proj(x+u1,y+v1,e+1);
+  var p=proj(x+u0,y+v0,elevAt(x+u0,y+v0)+1),
+      q=proj(x+u1,y+v1,elevAt(x+u1,y+v1)+1);
   ctx.strokeStyle=style;ctx.lineWidth=Math.max(0.7,w*z);
   ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();}
  /* sidewalk: pale concrete with paving joints; the
     asphalt bands painted over it leave the margins */
- poly(diamond(x,y,e+0.4,0.01),
-  shade(mixHex("#a39d90","#1a1611",burn),1.0));
+ poly(diamondT(x,y,0.4,0.01),
+  shade(mixHex("#a39d90","#1a1611",burn),terrainShadeF(x,y)));
  if(z>=0.38){
   ctx.globalAlpha=0.35*(1-burn*0.8);
   for(var ji=1;ji<4;ji++){
@@ -4598,7 +4759,7 @@ function drawRoadTile(x,y,e,burn,z){
  }
  var asph=shade(mixHex(
   ["#4e5157","#55585d","#484b51"][Math.floor(h1*3)%3],
-  "#0c0a09",burn*0.96),1.0);
+  "#0c0a09",burn*0.96),terrainShadeF(x,y));
  var ewX0=(mask&2)||mask===0?0:lo,ewX1=(mask&1)||mask===0?1:hi;
  var nsY0=(mask&8)?0:lo,nsY1=(mask&4)?1:hi;
  if(hasEW)rect(ewX0,lo,ewX1,hi,asph);
@@ -4910,22 +5071,52 @@ function drawTile(x,y){
   ctx.restore();
   return;
  }
- if(viewMode!=="top"&&!(cam.zoom<0.34&&a.b))terrainSides(x,y,e);
+ if(viewMode!=="top"&&!(cam.zoom<0.34&&a.b)&&a.t!=="levee")
+  terrainSides(x,y,e); /* levee faces are its slopes, not cliffs */
  if(a.t==="levee"){
-  /* v7.196 (Shoma 2026-12-18 00:31): the bright green strip
-     at night was this levee. Its grass and crown path were
-     painted in raw daylight hex, never through shade() like
-     every other ground surface, so only the levee stayed at
-     noon brightness over the dark town. */
-  poly(diamond(x,y,e),
-   shade(mixHex(mixHex("#93bd72","#4a2c17",Math.min(1,burn*1.2)),
-          "#100d0b",Math.max(0,burn-0.35)/0.65*0.92),1),
-   "rgba(0,0,0,.13)");
+  /* v7.196: grass/path through shade() (environment light),
+     never raw daylight hex. v7.197: draw the real section
+     (LEVEE_SECTION) -- town toe, slope up, flat crown, slope
+     down, stone toe at the water -- each face shaded by the
+     way it faces the viewer, so the relief reads from any
+     map angle instead of as a flat green board. */
+  var _vd=viewerDir();
+  var _grass=mixHex(mixHex("#93bd72","#4a2c17",
+        Math.min(1,burn*1.2)),
+        "#100d0b",Math.max(0,burn-0.35)/0.65*0.92);
+  var _bands=LEVEE_SECTION.slice();
+  if(_vd[1]<0)_bands.reverse(); /* far face first */
+  _bands.forEach(function(b){
+   var f=b.kind==="crown"?1.04:
+     b.kind==="northSlope"?0.78+0.30*Math.max(0,-_vd[1]):
+     b.kind==="southSlope"?0.78+0.30*Math.max(0,_vd[1]):0.66;
+   var col=b.kind==="toe"
+     ?mixHex("#7d7a72","#171310",burn):_grass;
+   poly([proj(x,y+b.y0,b.z0),proj(x+1,y+b.y0,b.z0),
+         proj(x+1,y+b.y1,b.z1),proj(x,y+b.y1,b.z1)],
+    shade(col,f),"rgba(0,0,0,.10)");
+  });
+  /* crown path on the flat top, with shoulder edges so the
+     break of slope reads even at small zoom */
   ctx.strokeStyle=shade(mixHex("#cbb98f","#171310",burn),1);
-  ctx.lineWidth=5*z;
-  var q1=proj(x,y+0.5,e+0.4),q2=proj(x+1,y+0.5,e+0.4);
+  ctx.lineWidth=Math.max(1.5,4.2*z);ctx.lineCap="round";
+  var q1=proj(x,y+0.49,14.35),q2=proj(x+1,y+0.49,14.35);
   ctx.beginPath();ctx.moveTo(q1[0],q1[1]);ctx.lineTo(q2[0],q2[1]);ctx.stroke();
-  drawScorchDetail(x,y,e,sc);
+  if(z>=0.34){
+   ctx.lineWidth=Math.max(0.7,1.3*z);
+   [0.34,0.64].forEach(function(off){
+    ctx.strokeStyle=shade(mixHex("#5d7f45","#171310",burn),0.9);
+    var s1=proj(x,y+off,14.15),s2=proj(x+1,y+off,14.15);
+    ctx.beginPath();ctx.moveTo(s1[0],s1[1]);
+    ctx.lineTo(s2[0],s2[1]);ctx.stroke();});
+   /* contour breaks halfway down each slope */
+   [[0.16,8.65],[0.78,8.65]].forEach(function(co){
+    ctx.strokeStyle="rgba(30,45,25,"+(0.35*(1-burn)).toFixed(3)+")";
+    var s1=proj(x,y+co[0],co[1]),s2=proj(x+1,y+co[0],co[1]);
+    ctx.beginPath();ctx.moveTo(s1[0],s1[1]);
+    ctx.lineTo(s2[0],s2[1]);ctx.stroke();});
+  }
+  drawScorchDetail(x,y,14,sc);
   return;
  }
  var ground=checker?"#6f9a52":"#67904c";
@@ -4935,9 +5126,18 @@ function drawTile(x,y){
   ground=mixHex(mixHex(ground,"#4a2c17",Math.min(1,burn*1.18)),
                 "#0f0c0a",Math.max(0,burn-0.32)/0.68*0.94);
  }
- // hill shading: higher ground reads lighter, valley floors deeper green
- var lf=0.82+Math.min(0.38,Math.max(0,e)/70);
- poly(diamond(x,y,e),shade(ground,lf),
+ /* hill shading: higher ground reads lighter, valley
+    floors deeper, and the slope's facing to the sun
+    decides the rest -- this is what makes the relief
+    read as land instead of flat colour. Steep faces
+    show earth where the grass cannot hold. */
+ var lf=(0.84+Math.min(0.30,Math.max(0,e-4)/150))*
+   terrainShadeF(x,y);
+ var _sm=terrainSlopeMag(x,y);
+ if(_sm>2.2&&burn<0.5)
+  ground=mixHex(ground,"#7a6a4e",
+   Math.min(0.55,(_sm-2.2)/6));
+ poly(diamondT(x,y,0),shade(ground,lf),
   cam.zoom>=0.42?"rgba(0,0,0,.13)":null);
  /* v6.58: texture belongs to the material/place, not a
     uniform screen grain -- a few seeded patches per tile */
@@ -4978,8 +5178,8 @@ function drawTile(x,y){
  if(a.t==="plaza"){
   /* station-front paving: stone slabs with joints,
      not an asphalt slab */
-  poly(diamond(x,y,e+0.4,0.01),
-   shade(mixHex("#8d887c","#191512",burn),1.0));
+  poly(diamondT(x,y,0.4,0.01),
+   shade(mixHex("#8d887c","#191512",burn),terrainShadeF(x,y)));
   if(z>=0.38){
    ctx.globalAlpha=0.45*(1-burn*0.8);
    for(var pj=1;pj<4;pj++){
@@ -4993,7 +5193,8 @@ function drawTile(x,y){
   }
  }
  if(a.t==="track"){
-  poly(diamond(x,y,e+0.4,0.02),mixHex("#7d7668","#14100d",burn));
+  poly(diamondT(x,y,0.4,0.02),
+   shade(mixHex("#7d7668","#14100d",burn),terrainShadeF(x,y)));
   var c2=proj(x+0.5,y+0.5,e+1);
   ctx.strokeStyle=mixHex("#3c3c40","#090807",burn);
   ctx.lineWidth=Math.max(1,2.4*z);
@@ -19286,6 +19487,13 @@ var GL3_FS=[
 "vec3 n=normalize(cross(dx,dy));",
 "if(!gl_FrontFacing)n=-n;",
 "float cls=vD.x;float aux=vD.y;",
+"float gSlope=0.0;",
+/* ground hillshade: real slopes are a few degrees, so
+   the raw normal barely changes the light; amplify the
+   tilt for ground classes so hills and scarps read */
+"if(((cls>1.5&&cls<4.5)||(cls>13.5&&cls<15.5))&&n.z>0.6){",
+" gSlope=length(n.xy)/max(n.z,0.2);",
+" n=normalize(vec3(n.xy*3.0,n.z));}",
 "vec3 base=vC;",
 "float rough=0.92;float specK=0.0;float emit=0.0;",
 "vec2 wp=vW.xy;",
@@ -19318,6 +19526,9 @@ var GL3_FS=[
 "}else if(cls<2.5){", /* grass / park */
 " base*=0.78+0.48*fbm(wp*5.5);",
 " base*=0.92+0.16*vnoise(wp*38.0);",
+/* steep ground shows earth where grass cannot hold */
+" base=mix(base,vec3(0.42,0.35,0.24),",
+"  smoothstep(0.10,0.30,gSlope)*0.55);",
 "}else if(cls<3.5){", /* road / plaza (v7.188) */
 " if(aux>2.5&&aux<3.5){", /* plaza: stone slab paving */
 "  vec2 g=abs(fract(wp*3.0)-0.5);",
@@ -19940,11 +20151,30 @@ function gl3BuildStatic(){
   else if(a.t==="shore"){cls=15;}
   else if(a.t==="pier"||a.t==="levee"){cls=4;}
   var col=gl3GroundColor(a,x,y);
-  var locals=a.t==="track"?
-    [[x,y+0.5],[x+1,y+0.5],[x+1,y+1.5],[x,y+1.5]]:
-    [[x,y],[x+1,y],[x+1,y+1],[x,y+1]];
-  B.quad([x,y,e00],[x+1,y,e10],[x+1,y+1,e11],[x,y+1,e01],
-         col,cls,aux,locals);
+  if(a.t==="levee"){
+   /* v7.197: same LEVEE_SECTION in the dormant GL town */
+   LEVEE_SECTION.forEach(function(b){
+    if(b.kind==="crown"){
+     B.quad([x,y+b.y0,b.z0*ZS3],[x+1,y+b.y0,b.z0*ZS3],
+       [x+1,y+0.40,b.z1*ZS3],[x,y+0.40,b.z1*ZS3],col,2,0);
+     B.quad([x,y+0.40,14.25*ZS3],[x+1,y+0.40,14.25*ZS3],
+       [x+1,y+0.58,14.25*ZS3],[x,y+0.58,14.25*ZS3],
+       gl3Hex("#cbb98f"),4,0);
+     B.quad([x,y+0.58,b.z0*ZS3],[x+1,y+0.58,b.z0*ZS3],
+       [x+1,y+b.y1,b.z1*ZS3],[x,y+b.y1,b.z1*ZS3],col,2,0);
+    }else{
+     B.quad([x,y+b.y0,b.z0*ZS3],[x+1,y+b.y0,b.z0*ZS3],
+       [x+1,y+b.y1,b.z1*ZS3],[x,y+b.y1,b.z1*ZS3],
+       b.kind==="toe"?gl3Hex("#7d7a72"):col,2,0);
+    }
+   });
+  }else{
+   var locals=a.t==="track"?
+     [[x,y+0.5],[x+1,y+0.5],[x+1,y+1.5],[x,y+1.5]]:
+     [[x,y],[x+1,y],[x+1,y+1],[x,y+1]];
+   B.quad([x,y,e00],[x+1,y,e10],[x+1,y+1,e11],[x,y+1,e01],
+          col,cls,aux,locals);
+  }
   /* rubble mound where a building was flattened */
   var rub=gzRubbleStrength(x,y);
   if(rub>0.4&&!a.b){
@@ -22528,8 +22758,17 @@ function drawStreet(dt,w,h){
  function isRoadT(x,y){var t=tile(x,y);
   return !!(t&&(t.t==="road"||t.t==="plaza"));}
  function groundQuad(x0,y0,x1,y1,e,col){
+  /* corners stand at their own elevation (+ the caller's
+     offset above the tile centre), so the street climbs
+     the slope instead of stepping between flat plates */
+  var off=e-elevAt((x0+x1)/2,(y0+y1)/2);
   ctx.fillStyle=col;
-  fillPoly(clipPoly([[x0,y0,e],[x1,y0,e],[x1,y1,e],[x0,y1,e]]));
+  fillPoly(clipPoly([[x0,y0,elevAt(x0,y0)+off],
+   [x1,y0,elevAt(x1,y0)+off],[x1,y1,elevAt(x1,y1)+off],
+   [x0,y1,elevAt(x0,y1)+off]]));
+ }
+ function groundPoly(pts,col){
+  ctx.fillStyle=col;fillPoly(clipPoly(pts));
  }
  var ground=[];
  var GR=34;
@@ -22564,12 +22803,45 @@ function drawStreet(dt,w,h){
    groundQuad(g.x,g.y,g.x+1,g.y+1,e,col);
    return;
   }
-  col=shade(col,1+(gzHash01(g.x*7.3+g.y*13.7)-0.5)
-   *0.16*hashAmp);
+  col=shade(col,(1+(gzHash01(g.x*7.3+g.y*13.7)-0.5)
+   *0.16*hashAmp)*terrainShadeF(g.x,g.y));
   var sc=gzScorchStrength(g.x,g.y);
   if(sc>0.05)col=mixHex(col,"#17120e",Math.min(1,sc));
   col=fogMix(shade(col,0.97+(gzHash01(g.x*31.7+g.y*17.3)-0.5)
    *0.14*hashAmp),g.d);
+  if(a.t==="levee"){
+   /* v7.197: the levee section in 3D -- slope up from the
+      town, flat crown with its path, slope down to a stone
+      toe at the water. Same LEVEE_SECTION as the painter
+      town and elevAt, so walking/heli height follows it. */
+   var _lb=LEVEE_SECTION.slice();
+   if(cy<g.y+0.5)_lb.reverse(); /* far face first */
+   _lb.forEach(function(b){
+    var bf=b.kind==="crown"?1.10:
+      b.kind==="northSlope"?0.86:
+      b.kind==="southSlope"?0.98:0.72;
+    var bc=b.kind==="toe"
+      ?fogMix(shade("#7d7a72",bf),g.d)
+      :fogMix(shade(col,bf),g.d);
+    if(sc>0.05)bc=mixHex(bc,"#17120e",Math.min(1,sc));
+    groundPoly([[g.x,g.y+b.y0,b.z0],[g.x+1,g.y+b.y0,b.z0],
+      [g.x+1,g.y+b.y1,b.z1],[g.x,g.y+b.y1,b.z1]],bc);
+   });
+   /* crown path */
+   var _pc=fogMix(shade("#cbb98f",1),g.d);
+   if(sc>0.05)_pc=mixHex(_pc,"#17120e",Math.min(1,sc));
+   groundPoly([[g.x,g.y+0.40,14.25],[g.x+1,g.y+0.40,14.25],
+     [g.x+1,g.y+0.58,14.25],[g.x,g.y+0.58,14.25]],_pc);
+   /* toe skirt into the water and town-side skirt, so no
+      gap opens under the section from either side */
+   groundPoly([[g.x,g.y+1,-2],[g.x+1,g.y+1,-2],
+     [g.x+1,g.y+1,-5.2],[g.x,g.y+1,-5.2]],
+    fogMix(shade("#6d6252",0.7),g.d));
+   groundPoly([[g.x,g.y,4],[g.x+1,g.y,4],
+     [g.x+1,g.y,-1],[g.x,g.y,-1]],
+    fogMix(shade("#6d6252",0.78),g.d));
+   return;
+  }
   /* sidewalk: land tiles fronting a road get a pale
      raised pavement strip on the road side, so the
      carriageway edge reads from eye height */

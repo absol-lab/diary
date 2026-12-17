@@ -781,11 +781,71 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // temperature -1 (cool) .. +1 (warm), shadow strength 0..1.
   // Brightness reuses lightLevel above. Persisted on device.
   var lightTemp = 0, shadowStrength = 1;
+  /* v7.201 colour grading (feedback とびた 2026-12-18 02:47):
+     the panel only had colour temperature; photo/video-style
+     grading added -- contrast / whites / blacks / clarity /
+     saturation plus shadow/midtone/highlight colour (hue +
+     density per zone). All -100..100 except hues 0..360 and
+     densities 0..100; defaults are the untouched image.
+     Persisted inside hvLightAdjust so old saves still load. */
+  var grade = { contrast: 0, whites: 0, blacks: 0, clarity: 0,
+    saturation: 0, shadowHue: 240, shadowDensity: 0,
+    midHue: 30, midDensity: 0, highHue: 30, highDensity: 0 };
+  function clampGrade(g) {
+    if (!g) return;
+    ["contrast", "whites", "blacks", "clarity", "saturation"]
+      .forEach(function (k) {
+        if (g[k] >= -100 && g[k] <= 100) grade[k] = +g[k]; });
+    ["shadowHue", "midHue", "highHue"].forEach(function (k) {
+      if (g[k] >= 0 && g[k] <= 360) grade[k] = +g[k]; });
+    ["shadowDensity", "midDensity", "highDensity"]
+      .forEach(function (k) {
+        if (g[k] >= 0 && g[k] <= 100) grade[k] = +g[k]; });
+  }
   try { var la0 = JSON.parse(localStorage.getItem("hvLightAdjust") || "null");
     if (la0) {
       if (la0.temp >= -1 && la0.temp <= 1) lightTemp = la0.temp;
       if (la0.shadow >= 0 && la0.shadow <= 1) shadowStrength = la0.shadow;
+      clampGrade(la0.grade);
     } } catch (e) {}
+  function saveLightAdjust() {
+    try { localStorage.setItem("hvLightAdjust", JSON.stringify(
+      { temp: lightTemp, shadow: shadowStrength, grade: grade })); }
+    catch (e) {}
+  }
+  function applyGrade() {
+    var ipc = scene.imageProcessingConfiguration;
+    if (!ipc) return;
+    /* clarity has no local-contrast pass here (an extra
+       sharpen pass is a freeze risk); it punches midtone
+       saturation and adds a little contrast instead */
+    ipc.contrast = Math.max(0.2, Math.min(2,
+      1 + grade.contrast * 0.006 + grade.clarity * 0.002));
+    var cc = ipc.colorCurves;
+    var on = !!(cc && (grade.whites || grade.blacks ||
+      grade.clarity || grade.saturation || grade.shadowDensity ||
+      grade.midDensity || grade.highDensity));
+    ipc.colorCurvesEnabled = on;
+    if (!on) return;
+    cc.globalSaturation = Math.max(-100, Math.min(100,
+      grade.saturation + grade.clarity * 0.35));
+    cc.globalExposure = 0;
+    cc.highlightsExposure = grade.whites;
+    cc.shadowsExposure = grade.blacks;
+    cc.midtonesSaturation = Math.max(-100, Math.min(100,
+      grade.clarity * 0.5));
+    cc.shadowsHue = grade.shadowHue;
+    cc.shadowsDensity = grade.shadowDensity;
+    cc.midtonesHue = grade.midHue;
+    cc.midtonesDensity = grade.midDensity;
+    cc.highlightsHue = grade.highHue;
+    cc.highlightsDensity = grade.highDensity;
+  }
+  function setGrade(key, val) {
+    var g = {}; g[key] = val; clampGrade(g);
+    saveLightAdjust(); applyGrade();
+    return grade[key];
+  }
   // v5.11 (Shoma 2026-12-14): every room's lighting is now ONE
   // pendant lamp hung at the room centre, and it is the light
   // source. All previous room lighting is gone (living bare bulb,
@@ -937,7 +997,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       g.darkness = g.getLight().name === "bonfirePoint" ? dk * 0.3 : dk;
     });
   }
-  applyLightAdjust();
+  applyLightAdjust(); applyGrade();
   var pendantMats = []; // bulb glass + shade interior, glow when on
   // v5.11 experiment lab + visible rain (Shoma 2026-12-14):
   // declared here, built later; lab light/meshes stay off until
@@ -4806,6 +4866,32 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       window.HVWorld.setLightAdjust({ temp: v / 100 });
       vTemp.textContent = v === 0 ? "標準" : (v < 0 ? "冷たい " + -v : "暖かい " + v);
     });
+    var vGradeHead = row("カラーグレーディング");
+    vGradeHead.textContent = "";
+    function gradeSlider(label, key, min, max, step, fmt) {
+      var v = row(label);
+      var s = slider(min, max, step, function (val) {
+        setGrade(key, val); v.textContent = fmt(val);
+      });
+      s._gradeKey = key; s._gradeFmt = fmt; s._gradeVal = v;
+      return s;
+    }
+    function gradeFmt(v) { return v > 0 ? "+" + v : "" + v; }
+    function hueFmt(v) { return v + "°"; }
+    function densFmt(v) { return "" + v; }
+    var gradeSliders = [
+      gradeSlider("コントラスト", "contrast", -100, 100, 5, gradeFmt),
+      gradeSlider("ホワイト", "whites", -100, 100, 5, gradeFmt),
+      gradeSlider("ブラック", "blacks", -100, 100, 5, gradeFmt),
+      gradeSlider("明瞭度", "clarity", -100, 100, 5, gradeFmt),
+      gradeSlider("彩度", "saturation", -100, 100, 5, gradeFmt),
+      gradeSlider("シャドウの色相", "shadowHue", 0, 360, 10, hueFmt),
+      gradeSlider("シャドウの濃さ", "shadowDensity", 0, 100, 5, densFmt),
+      gradeSlider("ミドルトーンの色相", "midHue", 0, 360, 10, hueFmt),
+      gradeSlider("ミドルトーンの濃さ", "midDensity", 0, 100, 5, densFmt),
+      gradeSlider("ハイライトの色相", "highHue", 0, 360, 10, hueFmt),
+      gradeSlider("ハイライトの濃さ", "highDensity", 0, 100, 5, densFmt)
+    ];
     var vShadow = row("影の濃さ");
     var sShadow = slider(0, 100, 5, function (v) {
       window.HVWorld.setLightAdjust({ shadow: v / 100 });
@@ -4845,7 +4931,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
     toggle("初期値に戻す", function () {
       setCamSens({ rot: 1, zoom: 1, pan: 1 });
-      window.HVWorld.setLightAdjust({ level: 1, temp: 0, shadow: 1 });
+      window.HVWorld.setLightAdjust({ level: 1, temp: 0, shadow: 1,
+        grade: { contrast: 0, whites: 0, blacks: 0, clarity: 0,
+          saturation: 0, shadowHue: 240, shadowDensity: 0,
+          midHue: 30, midDensity: 0, highHue: 30, highDensity: 0 } });
       window.HVWorld.setBloom(true);
       window.HVWorld.setVertexSnap({ on: true, strength: 0.35 });
       refreshLightPanel();
@@ -4854,6 +4943,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       sPan: sPan, vPan: vPan,
       sLevel: sLevel, vLevel: vLevel, sTemp: sTemp,
       vTemp: vTemp, sShadow: sShadow, vShadow: vShadow,
+      gradeSliders: gradeSliders,
       bBloom: bBloom, bVertex: bVertex, sVertex: sVertex, bTime: bTime,
       vVertex: vVertex, bLight: bLight, bLab: bLab };
     lightPanel = root;
@@ -4874,6 +4964,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     u.vTemp.textContent = lightTemp === 0 ? "標準"
       : (lightTemp < 0 ? "冷たい " + Math.round(-lightTemp * 100)
                        : "暖かい " + Math.round(lightTemp * 100));
+    (u.gradeSliders || []).forEach(function (s) {
+      s.value = grade[s._gradeKey];
+      s._gradeVal.textContent = s._gradeFmt(grade[s._gradeKey]);
+    });
     u.sShadow.value = Math.round(shadowStrength * 100);
     u.vShadow.textContent = Math.round(shadowStrength * 100) + "%";
     u.bBloom.textContent = "ブルーム：" + (bloomOn ? "オン" : "オフ");
@@ -15312,7 +15406,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return setVertexSnap(o.on, o.strength);
     },
     getLightAdjust: function () {
-      return { level: lightLevel, temp: lightTemp, shadow: shadowStrength, bloom: bloomOn };
+      return { level: lightLevel, temp: lightTemp, shadow: shadowStrength,
+        bloom: bloomOn, grade: Object.assign({}, grade) };
     },
     setLightAdjust: function (o) {
       o = o || {};
@@ -15322,9 +15417,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       if (o.temp != null) lightTemp = Math.max(-1, Math.min(1, +o.temp || 0));
       if (o.shadow != null) shadowStrength = Math.max(0, Math.min(1, +o.shadow || 0));
-      try { localStorage.setItem("hvLightAdjust",
-        JSON.stringify({ temp: lightTemp, shadow: shadowStrength })); } catch (e) {}
-      applyLightAdjust(); updateEnvironment();
+      if (o.grade) clampGrade(o.grade);
+      saveLightAdjust();
+      applyLightAdjust(); applyGrade(); updateEnvironment();
       return window.HVWorld.getLightAdjust();
     },
     setLightLevel: function (v) {

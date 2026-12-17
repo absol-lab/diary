@@ -43,16 +43,18 @@ function getLightAdj(){
     if (vs) { if (vs.on != null) vertexSnap = !!vs.on;
               if (vs.strength >= 0 && vs.strength <= 1) vertexSnapStrength = +vs.strength; } } catch(e){}
   try { const l = parseFloat(localStorage.getItem('hvLightLevel')); if (l >= 0 && l <= 2) level = l; } catch(e){}
+  let grade = null;
   try { const a = JSON.parse(localStorage.getItem('hvLightAdjust') || 'null');
     if (a) { if (a.temp >= -1 && a.temp <= 1) temp = a.temp;
-             if (a.shadow >= 0 && a.shadow <= 1) shadow = a.shadow; } } catch(e){}
+             if (a.shadow >= 0 && a.shadow <= 1) shadow = a.shadow;
+             if (a.grade) grade = a.grade; } } catch(e){}
   if (window.HVWorld && window.HVWorld.getLightAdjust) {
-    try { const w = window.HVWorld.getLightAdjust(); level = w.level; temp = w.temp; shadow = w.shadow; if (w.bloom != null) bloom = !!w.bloom; } catch(e){}
+    try { const w = window.HVWorld.getLightAdjust(); level = w.level; temp = w.temp; shadow = w.shadow; if (w.bloom != null) bloom = !!w.bloom; if (w.grade) grade = w.grade; } catch(e){}
   }
   if (window.HVWorld && window.HVWorld.getVertexSnap) {
     try { const vs = window.HVWorld.getVertexSnap(); vertexSnap = !!vs.on; vertexSnapStrength = vs.strength; } catch(e){}
   }
-  return { level, temp, shadow, bloom, vertexSnap, vertexSnapStrength };
+  return { level, temp, shadow, bloom, vertexSnap, vertexSnapStrength, grade };
 }
 function lightTempLabel(t){ return t === 0 ? '標準' : (t < 0 ? '冷たい ' + Math.round(-t * 100) : '暖かい ' + Math.round(t * 100)); }
 function lightAdjLabel(){ const la = getLightAdj(); return '明るさ' + Math.round(la.level * 100) + '%・' + lightTempLabel(la.temp) + '・ブルーム' + (la.bloom ? 'オン' : 'オフ') + '・頂点揺らぎ' + (la.vertexSnap ? Math.round(la.vertexSnapStrength * 100) + '%' : 'オフ'); }
@@ -62,7 +64,7 @@ function setLightAdj(key, val){
   if (key === 'temp') la.temp = Math.min(100, Math.max(-100, +val || 0)) / 100;
   if (key === 'shadow') la.shadow = Math.min(100, Math.max(0, +val || 0)) / 100;
   try { localStorage.setItem('hvLightLevel', String(la.level));
-        localStorage.setItem('hvLightAdjust', JSON.stringify({ temp: la.temp, shadow: la.shadow })); } catch(e){}
+        localStorage.setItem('hvLightAdjust', JSON.stringify({ temp: la.temp, shadow: la.shadow, grade: la.grade })); } catch(e){}
   if (window.HVWorld && window.HVWorld.setLightAdjust) window.HVWorld.setLightAdjust(la);
   const lv = document.getElementById('lightlevelval'); if (lv) lv.textContent = Math.round(la.level * 100) + '%';
   const tv = document.getElementById('lighttempval'); if (tv) tv.textContent = lightTempLabel(la.temp);
@@ -70,9 +72,9 @@ function setLightAdj(key, val){
 }
 function resetLightAdj(){
   try { localStorage.setItem('hvLightLevel', '1');
-        localStorage.setItem('hvLightAdjust', JSON.stringify({ temp: 0, shadow: 1 }));
+        localStorage.setItem('hvLightAdjust', JSON.stringify({ temp: 0, shadow: 1, grade: { contrast: 0, whites: 0, blacks: 0, clarity: 0, saturation: 0, shadowHue: 240, shadowDensity: 0, midHue: 30, midDensity: 0, highHue: 30, highDensity: 0 } }));
         localStorage.setItem('hvVertexSnap', JSON.stringify({ on: true, strength: 0.35 })); } catch(e){}
-  if (window.HVWorld && window.HVWorld.setLightAdjust) window.HVWorld.setLightAdjust({ level: 1, temp: 0, shadow: 1 });
+  if (window.HVWorld && window.HVWorld.setLightAdjust) window.HVWorld.setLightAdjust({ level: 1, temp: 0, shadow: 1, grade: { contrast: 0, whites: 0, blacks: 0, clarity: 0, saturation: 0, shadowHue: 240, shadowDensity: 0, midHue: 30, midDensity: 0, highHue: 30, highDensity: 0 } });
   if (window.HVWorld && window.HVWorld.setVertexSnap) window.HVWorld.setVertexSnap({ on: true, strength: 0.35 });
   renderSettingsPanel();
 }
