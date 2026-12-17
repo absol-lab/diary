@@ -110,4 +110,9 @@ window.DAMPLOW_BGM_TRACKS = [
     license: "none (not stated)",
     file: "damplow-bgm-guitar-hiki-instrumental.json",
     cacheKey: "damplow.bgmB64.guitar-hiki-instrumental" },
+  { id: "ai-no-hana-saku-toki-instrumental", title: "愛の花咲く時", sub: "Instrumental",
+    author: "エンゲルベルト・フンパーディンク", source: "vocal separation",
+    license: "none (not stated)",
+    file: "damplow-bgm-ai-no-hana-saku-toki-instrumental.json",
+    cacheKey: "damplow.bgmB64.ai-no-hana-saku-toki-instrumental" },
 ];
