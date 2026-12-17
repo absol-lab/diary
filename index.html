@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.148">
+<meta name="app-version" content="7.149">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -483,7 +483,7 @@ try{
 
   <!-- ======= STARTUP / LOADING (v5.35) ======= -->
   <div id="splash" class="wait boot home" role="status" aria-label="Damplow">
-    <div class="boot-version" id="bootVersion">v7.148</div>
+    <div class="boot-version" id="bootVersion">v7.149</div>
     <div class="boot-window">
       <div class="boot-titlebar"><span class="boot-appicon" aria-hidden="true"></span><span class="boot-title" id="bootTitle">Damplow</span><span class="boot-winbtns" aria-hidden="true"><span>_</span><span>□</span></span></div>
       <div class="boot-body">
@@ -611,7 +611,7 @@ try{
        loader, and the lazy copies went stale (799 / 7108
        while the app was 7.125). Order, weights and kinds
        below are unchanged; only the URL spelling is built. */
-    var SHELL_Q=(currentVersion||'7.148').replace('.',''); /* v7.148: derived from the meta -- the hand-pinned copy sat at 7144 through v7.145-v7.147 */
+    var SHELL_Q=(currentVersion||'7.149').replace('.',''); /* v7.148: derived from the meta -- the hand-pinned copy sat at 7144 through v7.145-v7.147 */
     var STAGES=[
       ['app.css',195,'css'],['ui.css',192,'css'],
       ['app-core.js',33,'js'],['app-diary.js',51,'js'],
@@ -927,9 +927,24 @@ try{
       v.classList.remove('on');
       delete v.dataset.clip; /* next pick primes afresh */
     }
-    /* fetch the chosen clip behind the title screen */
+    /* fetch the chosen clip behind the title screen.
+       v7.149: but the loading audio goes first -- the clip
+       is multi-MB and was starving the track Shoma hears
+       the moment Loading appears. Wait for the audio to
+       land (4s cap so the clip is never held hostage). */
     bootClipPick();
-    bootClipLoad(bootClip).catch(function(){}); /* v6.82: at once, not after 1.6s */
+    (function(){
+      var started=false;
+      function go(){
+        if(started) return; started=true;
+        bootClipLoad(bootClip).catch(function(){});
+      }
+      setTimeout(function(){
+        var p=bootLoadingAudio&&bootLoadingAudio.promise;
+        if(p&&p.then){ p.then(go,go); setTimeout(go,4000); }
+        else go();
+      },0);
+    })();
     /* v7.04 (Shoma 2026-12-16 11:16: my phone picks up the
        new version on restart, apply that to my friend too).
        Root cause: the update fetch started at START but its
@@ -1426,10 +1441,20 @@ try{
        silence-free, same construction as the approved
        preview v4) under a new file name, so no device
        cache of the old clip or seek-based joint can
-       survive. Native whole-file loop only. */
+       survive. Native whole-file loop only.
+       v7.149 (Shoma 22:13): some tracks started late after
+       entering Loading. Bad Boys was the cause: a 160kbps
+       full song, 4.44MB (~5.9MB as relay JSON), fetched
+       whole before a note could play and competing with
+       the multi-MB boot clip. Re-encoded at the BGM-standard
+       64kbps (1.78MB, same full song) under a new name; the
+       boot clip fetch now waits for the loading audio
+       (4s cap); and the other rotation tracks are
+       prefetched into cache behind the title screen so a
+       rotation cache miss stops paying the relay fetch. */
     var BOOT_LOADING_AUDIO_TRACKS=[
       {file:'damplow-loading-audio.json',bytes:303744},
-      {file:'damplow-loading-audio-bad-boys.json',bytes:4441733,
+      {file:'damplow-loading-audio-bad-boys-64k.json',bytes:1782398,
        title:'Bad Boys'},
       {file:'damplow-loading-audio-cant-touch-this-loop.json',bytes:974306,
        title:"Can't Touch This"}
@@ -1561,6 +1586,29 @@ try{
       }
       return tryAt(0);
     }
+    /* v7.149: warm the rest of the rotation into cache
+       behind the title screen, one at a time, so the next
+       launches start instantly even after a cache eviction.
+       Paused while Loading/settings are up (never compete
+       with what the user is waiting for) and on a first
+       visit until entry. */
+    var bootLoadingAudioPrefetching=false;
+    function bootLoadingAudioPrefetchRest(chosen){
+      if(bootLoadingAudioPrefetching) return;
+      bootLoadingAudioPrefetching=true;
+      var rest=BOOT_LOADING_AUDIO_TRACKS.filter(function(t){
+        return t!==chosen; });
+      (function next(i){
+        if(i>=rest.length){
+          bootLoadingAudioPrefetching=false; return; }
+        if(loading||settingsPending||document.body.classList.contains('boot-settings-open')||(firstVisit&&!entered)){
+          setTimeout(function(){ next(i); },4000); return; }
+        bootLoadingAudioBlob(0,rest[i]).catch(function(){})
+        .then(function(){
+          setTimeout(function(){ next(i+1); },600);
+        });
+      })(0);
+    }
     function prepareLoadingAudio(){
       var track=bootLoadingAudioPick();
       var audio=new Audio(
@@ -1601,6 +1649,8 @@ try{
         try{ la.audio.load(); }catch(e){}
         la.ready=true;
         if(la.wanted&&loading) playLoadingAudio();
+        setTimeout(function(){
+          bootLoadingAudioPrefetchRest(choice.track); },800);
         return true;
       }).catch(function(){
         if(bootLoadingAudio) bootLoadingAudio.failed=true;
@@ -2230,8 +2280,8 @@ try{
     else setTimeout(prefetch,50);
     /* v6.28: prepare the home track immediately behind the
        title screen so START can play it in the same tap. */
+    prepareLoadingAudio(); /* v7.149: loading track first */
     prepareBootMusic();
-    prepareLoadingAudio();
     showHome(); render();
     /* v7.148 (Shoma 2026-12-17 22:12): start screen back.
        The app parks on the title; START begins Loading
