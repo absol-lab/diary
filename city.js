@@ -6745,7 +6745,7 @@ function updateShips(dt){
       when she finally sinks. */
    sh.burn=Math.max(0.6,(sh.burn||0)-dt*0.5);
    /* she lists over as she breaks, and the fuel
-      cooks off in secondary explosions (v7.259) */
+      cooks off in secondary explosions (v7.261) */
    if(sh.listTarget!=null)
     sh.list=(sh.list||0)+(sh.listTarget-(sh.list||0))*
      (1-Math.exp(-dt*0.55));
@@ -6804,7 +6804,7 @@ function updateShips(dt){
   if(sh.x<-12||sh.x>W+12)ships.splice(i,1);
  }
 }
-/* v7.259 (Shoma 2026-12-18 08:04: "when a ship is
+/* v7.261 (Shoma 2026-12-18 08:04: "when a ship is
    attacked, wreck her properly and make her explode").
    Every attack path used to be quiet: the omen wreck
    swapped the sailing hull for the broken one with
@@ -12348,7 +12348,7 @@ function gzUpdate(dt){
    }
    if(gz.shipBiteT>=2.95){
     /* dropped from the jaws she breaks and explodes,
-       not a quiet unburnt sinking (v7.259) */
+       not a quiet unburnt sinking (v7.261) */
     shipWreckExplode(_bs,0.9);
     gz.shipBiteShip=null;gz.shipBiteT=null;
     gz.shipBiteDone=true;
@@ -17608,7 +17608,7 @@ function gzOmenAttackShip(){
  /* she is attacked where she sails: explosion, broken
     in two, burning -- if he happens to be watching
     that ship he sees it happen; if not, the burning
-    wreck is simply there when it is found (v7.259) */
+    wreck is simply there when it is found (v7.261) */
  shipWreckExplode(best,1);
  gzOmen.wreck=best;gzOmen.attackedAt=gz.omenT/GZ_OMEN_SCALE;
  return true;
