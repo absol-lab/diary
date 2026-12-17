@@ -120,4 +120,9 @@ window.DAMPLOW_BGM_TRACKS = [
     license: "none (not stated)",
     file: "damplow-bgm-betcover-yurei-instrumental.json",
     cacheKey: "damplow.bgmB64.betcover-yurei-instrumental" },
+  { id: "betcover-shima-instrumental", title: "島", sub: "Instrumental",
+    author: "betcover!!", source: "vocal separation",
+    license: "none (not stated)",
+    file: "damplow-bgm-betcover-shima-instrumental.json",
+    cacheKey: "damplow.bgmB64.betcover-shima-instrumental" },
 ];
