@@ -4912,11 +4912,16 @@ function drawTile(x,y){
  }
  if(viewMode!=="top"&&!(cam.zoom<0.34&&a.b))terrainSides(x,y,e);
  if(a.t==="levee"){
+  /* v7.196 (Shoma 2026-12-18 00:31): the bright green strip
+     at night was this levee. Its grass and crown path were
+     painted in raw daylight hex, never through shade() like
+     every other ground surface, so only the levee stayed at
+     noon brightness over the dark town. */
   poly(diamond(x,y,e),
-   mixHex(mixHex("#93bd72","#4a2c17",Math.min(1,burn*1.2)),
-          "#100d0b",Math.max(0,burn-0.35)/0.65*0.92),
+   shade(mixHex(mixHex("#93bd72","#4a2c17",Math.min(1,burn*1.2)),
+          "#100d0b",Math.max(0,burn-0.35)/0.65*0.92),1),
    "rgba(0,0,0,.13)");
-  ctx.strokeStyle=mixHex("#cbb98f","#171310",burn);
+  ctx.strokeStyle=shade(mixHex("#cbb98f","#171310",burn),1);
   ctx.lineWidth=5*z;
   var q1=proj(x,y+0.5,e+0.4),q2=proj(x+1,y+0.5,e+0.4);
   ctx.beginPath();ctx.moveTo(q1[0],q1[1]);ctx.lineTo(q2[0],q2[1]);ctx.stroke();
@@ -5004,7 +5009,8 @@ function drawTile(x,y){
    ctx.fillStyle=mixHex("#3c3c40","#090807",burn);ctx.fill();}
  }
  if(a.t==="park"){
-  ctx.strokeStyle=mixHex("#cbb98f","#171310",burn);ctx.lineWidth=4*z;
+  /* park path: same raw-colour leak as the levee (v7.196) */
+  ctx.strokeStyle=shade(mixHex("#cbb98f","#171310",burn),1);ctx.lineWidth=4*z;
   var r1=proj(x+0.1,y+0.5,e+0.3),r2=proj(x+0.9,y+0.5,e+0.3);
   ctx.beginPath();ctx.moveTo(r1[0],r1[1]);ctx.lineTo(r2[0],r2[1]);ctx.stroke();
   if(!a.b){
