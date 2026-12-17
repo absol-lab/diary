@@ -429,10 +429,10 @@ function __damplowLoadCss(href){
 function __damplowLazy(name){
   if(__damplowLazyState[name]) return __damplowLazyState[name];
   let p;
-  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=794');
-  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=794').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
-  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=794'),__damplowLoadScript('app-charm.js?v=5528')]);
-  else if(name==='city') p=__damplowLoadScript('city.js?v=794').then(()=>{
+  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=796');
+  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=796').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
+  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=796'),__damplowLoadScript('app-charm.js?v=5528')]);
+  else if(name==='city') p=__damplowLoadScript('city.js?v=796').then(()=>{
     if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
       window.__damplowCityRealOpen=HVSimCity.open;
     const real=window.__damplowCityRealOpen;
