@@ -429,10 +429,10 @@ function __damplowLoadCss(href){
 function __damplowLazy(name){
   if(__damplowLazyState[name]) return __damplowLazyState[name];
   let p;
-  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=788');
-  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=788').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
-  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=788'),__damplowLoadScript('app-charm.js?v=5528')]);
-  else if(name==='city') p=__damplowLoadScript('city.js?v=788').then(()=>{
+  if(name==='assets') p=__damplowLoadScript('app-assets.js?v=789');
+  else if(name==='notifications') p=__damplowLoadScript('app-notifications.js?v=789').then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
+  else if(name==='charm') p=Promise.all([__damplowLoadCss('charm.css?v=789'),__damplowLoadScript('app-charm.js?v=5528')]);
+  else if(name==='city') p=__damplowLoadScript('city.js?v=789').then(()=>{
     if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
       window.__damplowCityRealOpen=HVSimCity.open;
     const real=window.__damplowCityRealOpen;
@@ -1023,6 +1023,39 @@ function showView(v){
    loads, version-query mismatches, the service worker and
    cache contents -- the version-mix check. Read-only:
    nothing here deletes caches or saved data. */
+/* Damphouse loop watchdog (Shoma 2026-12-17 15:46 freeze,
+   v7.78 diag: frames 79, last frame 28.8s ago, lifeTick
+   462ms ago, heartbeat max gap 1279ms -- JS alive, render
+   loop dead). Babylon queues the next animation frame only
+   after the render callback returns, so one uncaught
+   exception in a frame kills scheduling permanently while
+   intervals keep running. The bundle-side catch lands with
+   the next hv-world.js push; this shell-side watchdog ships
+   now and recovers either way: home showing + loop meant
+   to be on + no completed frame for 2.5s = restart it.
+   Sheet/city/other-view pauses (loopOn false or home
+   inactive) and warmup never trigger it; backoff 5s. */
+window.__damplowLoopRestarts = 0;
+(function () {
+  var lastRestart = 0;
+  setInterval(function () {
+    try {
+      if (!window.HVWorld || !HVWorld.getDiag || !HVWorld.setActive) return;
+      if (document.hidden || window.__damplowCityOpen) return;
+      var home = document.getElementById('view-home');
+      if (!home || !home.classList.contains('active')) return;
+      var d = HVWorld.getDiag();
+      if (!d || !d.loopOn || d.warmup) return;
+      if (d.lastFrameAgeMs == null || d.lastFrameAgeMs < 2500) return;
+      var now = Date.now();
+      if (now - lastRestart < 5000) return;
+      lastRestart = now;
+      window.__damplowLoopRestarts++;
+      HVWorld.setActive(false);
+      HVWorld.setActive(true);
+    } catch (e) {}
+  }, 1000);
+})();
 window.__damplowDiag = (function () {
   var beat = { at: Date.now(), n: 0, maxGapMs: 0, lastGapMs: 0 };
   setInterval(function () {
@@ -1092,6 +1125,7 @@ window.__damplowDiag = (function () {
     try { out.lastBeat = JSON.parse(localStorage.getItem('damplow.diagBeat') || 'null'); } catch (e) {}
     try {
       if (window.HVWorld && HVWorld.getDiag) out.world = HVWorld.getDiag();
+      out.loopRestarts = window.__damplowLoopRestarts || 0;
     } catch (e) { out.world = { error: String(e && e.message || e) }; }
     try {
       if (navigator.serviceWorker) {
