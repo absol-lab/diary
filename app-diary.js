@@ -748,11 +748,20 @@ try{
 };
 window.HVApplyAudioSession();
 window.HVEraContext = function () {
-  /* v5.80: reuse the context created/resumed in the START tap */
-  if (window.__damplowBootAudioCtx) return window.__damplowBootAudioCtx;
+  /* v5.80: reuse the context created/resumed in the START tap.
+     2026-12-17 (Shoma 15:42: no fin sound): a closed boot
+     context was handed back forever, so every WebAudio
+     effect (fin, footsteps) stayed silent while media
+     elements kept playing. Replace it and update the
+     shared pointer so all holders heal together. */
+  var boot = window.__damplowBootAudioCtx;
+  if (boot && boot.state !== 'closed') return boot;
   var AC = window.AudioContext || window.webkitAudioContext;
-  try { return new AC({ sampleRate: 22050 }); }
-  catch (e) { return new AC(); }
+  var ctx;
+  try { ctx = new AC({ sampleRate: 22050 }); }
+  catch (e) { ctx = new AC(); }
+  window.__damplowBootAudioCtx = ctx;
+  return ctx;
 };
 /* v5.82 (Shoma 12:54): Windows startup sound removed. */
 window.HVSE = (function () {
@@ -871,20 +880,27 @@ window.HVSE = (function () {
         src.buffer = list[0]; src.loop = true;
         var g = c.createGain(); g.gain.value = 0;
         src.connect(g);
-      if (cutoffHz) {
-        // v5.21: wall/distance muffle -- one lowpass per hit,
-        // cutoff decided by the world (walls crossed, range)
-        var lp = c.createBiquadFilter(); lp.type = 'lowpass';
-        lp.frequency.value = cutoffHz; lp.Q.value = 0.5;
-        g.connect(lp); lp.connect(master);
-      } else g.connect(master);
-      src.start();
+        /* v7.218 (Shoma 2026-12-18 05:07): a stray copy of
+           play()'s cutoffHz block sat here, referencing a
+           variable setLoop does not have. The first rain
+           frame threw ReferenceError inside renderFrame,
+           aborting it before scene.render(), and every
+           following frame threw again -- weather other than
+           clear froze the house. The loop gain goes straight
+           to master, and starting a loop must never throw
+           into the render frame again. */
+        try {
+          g.connect(master);
+          src.start();
+        } catch (e) { return false; }
         loops[kind] = { src: src, gain: g };
         counts[kind + ':loop'] = (counts[kind + ':loop'] || 0) + 1;
       }
-      loops[kind].gain.gain.setTargetAtTime(
-        Math.max(0, Math.min(0.6, gain == null ? 0.15 : gain)),
-        c.currentTime, 0.6);
+      try {
+        loops[kind].gain.gain.setTargetAtTime(
+          Math.max(0, Math.min(0.6, gain == null ? 0.15 : gain)),
+          c.currentTime, 0.6);
+      } catch (e) { return false; }
       return true;
     },
     setVolume: function (v) {
