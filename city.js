@@ -11481,6 +11481,7 @@ function gzHeliLightDraw(){
 }
 function gzHeliDraw(h){
  h=h||gzHeli;
+ if(h===gzHeli&&streetMode&&streetCam.heli)return;
  if(h.t<0)return;
  var hp=proj(h.x,h.y,
   elevAt(h.x,h.y)+h.alt);
@@ -20705,7 +20706,11 @@ function drawStreet(dt,w,h){
   items.push({d:distT(sh2.x,sh2.y),type:"shell",o:sh2});});
  gzHeliShots.forEach(function(sh3){
   items.push({d:distT(sh3.x,sh3.y),type:"heliShot",o:sh3});});
- if(gzHeli.t>=0)
+ /* v7.100 (Shoma 16:51): in the heli seat the eye sits
+    on the lead machine, so drawing it put a small
+    helicopter glued to the screen centre. The cockpit
+    is the own machine; only other aircraft are drawn. */
+ if(gzHeli.t>=0&&!streetCam.heli)
   items.push({d:distT(gzHeli.x,gzHeli.y),type:"heli"});
  if(typeof gzHelis!=="undefined")gzHelis.forEach(function(hh){
   if(hh.t>=0)items.push({d:distT(hh.x,hh.y),
@@ -20741,20 +20746,25 @@ function drawStreet(dt,w,h){
    gzHeli.aimY==null?gz.y+gz.hy*0.6:gzHeli.aimY,
    elevAt(gz.x,gz.y)+
    (gzHeli.aimZ==null?150:gzHeli.aimZ));
-  var lg=ctx.createLinearGradient(hp0[0],hp0[1],
-   aim0[0],aim0[1]);
-  lg.addColorStop(0,"rgba(255,244,200,0.20)");
-  lg.addColorStop(1,"rgba(255,244,200,0)");
-  ctx.fillStyle=lg;
   var lw=Math.max(30,Math.hypot(aim0[0]-hp0[0],
    aim0[1]-hp0[1])*0.16);
-  var ldx=aim0[0]-hp0[0],ldy=aim0[1]-hp0[1];
-  var ll=Math.hypot(ldx,ldy)||1;
-  ctx.beginPath();
-  ctx.moveTo(hp0[0],hp0[1]);
-  ctx.lineTo(aim0[0]-ldy/ll*lw,aim0[1]+ldx/ll*lw);
-  ctx.lineTo(aim0[0]+ldy/ll*lw,aim0[1]-ldx/ll*lw);
-  ctx.closePath();ctx.fill();
+  /* v7.100: from the seat the lamp is at the eye, so a
+     cone drawn from hp0 hangs on the screen centre;
+     only the pool where it lands is drawn (below). */
+  if(!streetCam.heli){
+   var lg=ctx.createLinearGradient(hp0[0],hp0[1],
+    aim0[0],aim0[1]);
+   lg.addColorStop(0,"rgba(255,244,200,0.20)");
+   lg.addColorStop(1,"rgba(255,244,200,0)");
+   ctx.fillStyle=lg;
+   var ldx=aim0[0]-hp0[0],ldy=aim0[1]-hp0[1];
+   var ll=Math.hypot(ldx,ldy)||1;
+   ctx.beginPath();
+   ctx.moveTo(hp0[0],hp0[1]);
+   ctx.lineTo(aim0[0]-ldy/ll*lw,aim0[1]+ldx/ll*lw);
+   ctx.lineTo(aim0[0]+ldy/ll*lw,aim0[1]-ldx/ll*lw);
+   ctx.closePath();ctx.fill();
+  }
   /* the pool where it lands, soft and edgeless; from
      the seat this is the light he steers with his
      eyes, so it must read on the ground and on him */
