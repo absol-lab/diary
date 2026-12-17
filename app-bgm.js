@@ -150,6 +150,54 @@
     return next;
   }
   /* bgm-artist-accordion-pure:end */
+  /* v7.241 (Shoma 2026-12-18 06:21): betcover!! and any
+     other devOnly track exist only in 開発者モード. Normal
+     display / friend devices never see them in a list or
+     search, never reach them by shuffle, order queue, a
+     saved selection or boot preparation. The saved choice
+     and queue themselves are preserved, so returning to
+     developer mode brings them back. Pure helpers first so
+     the regression test can run them for real. */
+  /* bgm-dev-only-pure:start */
+  function bgmTrackVisible(track, developer) {
+    return !track || !track.devOnly || !!developer;
+  }
+  function bgmVisibleTracks(tracks, developer) {
+    return (tracks || []).filter(function (t) {
+      return bgmTrackVisible(t, developer);
+    });
+  }
+  function bgmEffectiveId(id, tracks, developer, fallback) {
+    for (var i = 0; i < (tracks || []).length; i++) {
+      if (tracks[i].id === id)
+        return bgmTrackVisible(tracks[i], developer) ? id : fallback;
+    }
+    return fallback;
+  }
+  /* bgm-dev-only-pure:end */
+  function developerMode() {
+    try {
+      return typeof damplowDeveloperMode === "function"
+        ? !!damplowDeveloperMode()
+        : localStorage.getItem("damplow.appMode.v1") === "developer";
+    } catch (e) { return false; }
+  }
+  function trackVisible(track) {
+    return bgmTrackVisible(track, developerMode());
+  }
+  function visibleTracks() {
+    return bgmVisibleTracks(TRACKS, developerMode());
+  }
+  function effectiveId(zoneName) {
+    return bgmEffectiveId(zoneName === "home" ? homeId : awayId,
+      TRACKS, developerMode(),
+      zoneName === "home" ? "danube" : "linda-scott-star");
+  }
+  function effectiveQueue() {
+    return bgmQueue.filter(function (id) {
+      return trackVisible(trackOf(id));
+    });
+  }
   try {
     var saved = migrateId(localStorage.getItem(LS_TRACK));
     if (saved && validId(saved)) { homeId = saved; localStorage.setItem(LS_TRACK, saved); }
@@ -175,7 +223,7 @@
       localStorage.setItem("damplow.bgmV540", "1");
     }
   } catch (e) {}
-  function currentId() { return zone === "home" ? homeId : awayId; }
+  function currentId() { return effectiveId(zone); }
   /* v7.135: playback mode. "loop" is the old behaviour (the
      chosen track repeats). "shuffle" picks a different track
      at each track end. "order" plays bgmQueue in the order
@@ -442,7 +490,7 @@
        right away instead of only arming the next track end */
     if (bgmMode === "shuffle" && (!on || stopped[zone])) {
       var pick = bgmNextShuffleId(currentId(),
-        TRACKS.map(function (t) { return t.id; }), Math.random);
+        visibleTracks().map(function (t) { return t.id; }), Math.random);
       if (pick) selectTrack(pick, zone, true);
     }
   });
@@ -453,17 +501,22 @@
     sync();
   });
   panel.querySelector("#hvBgmOrderClear").addEventListener("click", function () {
-    bgmQueue = []; saveBgmMode(); sync();
+    /* clearing in normal display clears only what is
+       visible there; hidden devOnly entries stay saved */
+    bgmQueue = bgmQueue.filter(function (id) {
+      return !trackVisible(trackOf(id));
+    });
+    saveBgmMode(); sync();
   });
   panel.querySelector("#hvBgmOrderPlay").addEventListener("click", function () {
     audioUnlocked = true;
-    if (!bgmQueue.length) {
+    if (!effectiveQueue().length) {
       noteEl.textContent = "先にアルバムを押して曲を並べてね";
       return;
     }
     bgmMode = "order"; orderEditing = false;
     saveBgmMode(); applyLoopMode();
-    var first = bgmQueue[0];
+    var first = effectiveQueue()[0];
     var fp = players[first];
     if (fp && fp.audio) { try { fp.audio.currentTime = 0; } catch (e) {} }
     selectTrack(first);
@@ -472,7 +525,7 @@
      the search box (title / artist). */
   function groupedTracks() {
     var groups = [], byAuthor = {};
-    TRACKS.forEach(function (t) {
+    visibleTracks().forEach(function (t) {
       if (searchQuery &&
           t.title.toLowerCase().indexOf(searchQuery) < 0 &&
           t.author.toLowerCase().indexOf(searchQuery) < 0) return;
@@ -484,7 +537,8 @@
 
   function sync() {
     var t = trackOf(currentId());
-    var lt = loadingId ? trackOf(loadingId) : null;
+    var lt = (loadingId && trackVisible(trackOf(loadingId)))
+      ? trackOf(loadingId) : null;
     var label = lt ? "音楽：「" + lt.title + "」を読み込み中" :
       "音楽：" + t.title + (on ? "" : "（止まってる）") +
       (bgmMode === "shuffle" ? "（シャッフル）" :
@@ -530,7 +584,7 @@
     orderBarEl.style.display = orderEditing ? "flex" : "none";
     if (orderEditing) {
       orderNoteEl.textContent = "アルバムを押した順に並ぶよ" +
-        (bgmQueue.length ? "（" + bgmQueue.length + "曲）" : "") +
+        (effectiveQueue().length ? "（" + effectiveQueue().length + "曲）" : "") +
         "。もう一度押すと外れる";
     }
     var html = "";
@@ -546,7 +600,7 @@
       var artistOpen = hasLoading ||
         bgmArtistOpen(expandedArtists, g.author, searchQuery);
       var queuedHere = g.tracks.filter(function (t) {
-        return bgmQueue.indexOf(t.id) >= 0;
+        return effectiveQueue().indexOf(t.id) >= 0;
       }).length;
       html += '<button type="button" data-artist="' + encodeURIComponent(g.author) + '" ' +
         'aria-expanded="' + (artistOpen ? 'true' : 'false') + '" ' +
@@ -563,7 +617,7 @@
       if (!artistOpen) return;
       g.tracks.forEach(function (t) {
       var cur = t.id === currentId();
-      var qIndex = bgmQueue.indexOf(t.id);
+      var qIndex = effectiveQueue().indexOf(t.id);
       var queued = qIndex >= 0 && (orderEditing || bgmMode === "order");
       /* v7.239 (Shoma 06:14): グルグルはボタンの中のアルバム
          のところ -- the spinner sits on the album jacket at
@@ -1045,14 +1099,18 @@
     var next = null;
     if (bgmMode === "shuffle") {
       next = bgmNextShuffleId(endedId,
-        TRACKS.map(function (t) { return t.id; }), Math.random);
+        visibleTracks().map(function (t) { return t.id; }), Math.random);
     } else if (bgmMode === "order") {
-      next = bgmNextQueueId(bgmQueue, endedId);
+      next = bgmNextQueueId(effectiveQueue(), endedId);
     }
     if (!next) {
       /* queue emptied under a playing order: fall back to
-         repeating the current track instead of silence */
-      bgmMode = "loop"; saveBgmMode(); applyLoopMode();
+         repeating the current track instead of silence.
+         A queue holding only hidden devOnly tracks keeps
+         order mode for developer mode's return. */
+      if (!(bgmQueue.length && !effectiveQueue().length)) {
+        bgmMode = "loop"; saveBgmMode(); applyLoopMode();
+      }
       var ep = players[endedId];
       if (ep && ep.audio) { try { ep.audio.currentTime = 0; } catch (e) {} }
       startTrack(endedId, 0).catch(function () { sync(); });
@@ -1271,9 +1329,11 @@
   function selectTrack(id, forZone, keepList) {
     audioUnlocked = true; /* a tap picked this track */
     id = migrateId(id);
-    if (!validId(id)) return Promise.resolve(state());
+    if (!validId(id) || !trackVisible(trackOf(id)))
+      return Promise.resolve(state());
     forZone = (forZone === "away" || forZone === "home") ? forZone : zone;
-    var prevId = forZone === "home" ? homeId : awayId;
+    var prevId = effectiveId(forZone);
+    var rawPrevId = forZone === "home" ? homeId : awayId;
     if (!keepList) setList(false); /* never leave the panel over the screen while loading */
     if (forZone === "home") homeId = id; else awayId = id;
     try { localStorage.setItem(forZone === "home" ? LS_TRACK : LS_TRACK_AWAY, id); } catch (e) {}
@@ -1310,8 +1370,8 @@
       if ((forZone === "home" ? homeId : awayId) !== id) return state();
       /* Revert to the track that was playing: leaving the failed
          id current made every later tap retry the whole load. */
-      if (forZone === "home") homeId = prevId; else awayId = prevId;
-      try { localStorage.setItem(forZone === "home" ? LS_TRACK : LS_TRACK_AWAY, prevId); } catch (e2) {}
+      if (forZone === "home") homeId = rawPrevId; else awayId = rawPrevId;
+      try { localStorage.setItem(forZone === "home" ? LS_TRACK : LS_TRACK_AWAY, rawPrevId); } catch (e2) {}
       var pp = players[prevId];
       on = !!(pp && pp.audio && !pp.audio.paused);
       noteEl.textContent = "再生できなかった：" + ((e && e.message) || e);
@@ -1374,11 +1434,15 @@
   function state() {
     var p = players[currentId()];
     var t = trackOf(currentId());
-    return { on: on, loading: !!loadingId, loadingId: loadingId,
-      track: currentId(), zone: zone, homeTrack: homeId, awayTrack: awayId,
+    return { on: on,
+      loading: !!(loadingId && trackVisible(trackOf(loadingId))),
+      loadingId: (loadingId && trackVisible(trackOf(loadingId)))
+        ? loadingId : null,
+      track: currentId(), zone: zone,
+      homeTrack: effectiveId("home"), awayTrack: effectiveId("away"),
       stopped: { home: stopped.home, away: stopped.away }, title: t.title, author: t.author,
       source: t.source, license: t.license,
-      tracks: TRACKS.map(function (x) { return x.id; }),
+      tracks: visibleTracks().map(function (x) { return x.id; }),
       paused: p && p.audio ? p.audio.paused : null,
       duration: p && p.audio && isFinite(p.audio.duration) ? +p.audio.duration.toFixed(2) : null,
       currentTime: p && p.audio ? +p.audio.currentTime.toFixed(2) : null,
@@ -1387,14 +1451,30 @@
       ctxState: bgmCtx ? bgmCtx.state : null,
       routed: p ? p.routed : null, routeFailed: p ? !!p.routeFailed : null,
       audioUnlocked: audioUnlocked, listOpen: listOpen, ducked: ducked(),
-      bgmMode: bgmMode, bgmQueue: bgmQueue.slice(),
+      bgmMode: bgmMode, bgmQueue: effectiveQueue(),
       orderEditing: orderEditing };
   }
   sync();
   window.HVBGM = { toggle: toggle, getState: state, btn: btn,
-    getTracks: function () { return TRACKS.map(function (t) {
+    getTracks: function () { return visibleTracks().map(function (t) {
       return { id: t.id, title: t.title, sub: t.sub || "", author: t.author, jacket: jacketOf(t) }; }); },
     selectTrack: selectTrack, stopZone: stopBgm,
+    /* v7.241: mode switched live (settings row). Cut whatever
+       the new mode hides -- a devOnly track playing or loading
+       must not keep sounding in normal display -- and start
+       the now-effective selection if music was on. Entering
+       developer mode likewise restores the saved selection. */
+    refreshMode: function () {
+      cutOthersExcept(currentId());
+      if (loadingId && !trackVisible(trackOf(loadingId)))
+        loadingId = null;
+      if (on && canPlay()) {
+        var p = players[currentId()];
+        if (!p || !p.audio || p.audio.paused)
+          startTrack(currentId(), 0).catch(function () { sync(); });
+      }
+      sync();
+    },
     openList: function () { setList(true); },
     /* v5.47/v5.49 Godzilla (Shoma 01:02, 01:14): the roar cuts
        the BGM hard -- a slow fade has no tension -- and the

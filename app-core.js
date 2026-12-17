@@ -1061,6 +1061,7 @@ function damplowSetAppMode(mode){
       (settingsPanel==='data'||settingsPanel==='drive'||settingsPanel==='diag')){
     settingsPanel=null;
   }
+  if(window.HVBGM && HVBGM.refreshMode) HVBGM.refreshMode();
   if(typeof renderHome==='function' && currentView==='home') renderHome();
   if(currentView==='settings' && typeof renderSettings==='function') renderSettings();
   if(typeof renderSyncStatus==='function') renderSyncStatus();
