@@ -134,6 +134,22 @@
     return q;
   }
   /* bgm-order-pure:end */
+  /* v7.139 (Shoma 2026-12-17 21:02): the list shows artist
+     names only; pressing the blue artist bar pops that
+     artist's songs out instantly. Searching opens matching
+     groups by itself so found songs stay reachable. */
+  /* bgm-artist-accordion-pure:start */
+  function bgmArtistOpen(open, author, query) {
+    if (query) return true;
+    return !!(open && open[author]);
+  }
+  function bgmToggleArtist(open, author) {
+    var next = {};
+    Object.keys(open || {}).forEach(function (k) { next[k] = open[k]; });
+    if (next[author]) delete next[author]; else next[author] = true;
+    return next;
+  }
+  /* bgm-artist-accordion-pure:end */
   try {
     var saved = migrateId(localStorage.getItem(LS_TRACK));
     if (saved && validId(saved)) { homeId = saved; localStorage.setItem(LS_TRACK, saved); }
@@ -251,6 +267,14 @@
     "where-is-my-mind-instrumental": "https://lh3.googleusercontent.com/d/1AhBMBAGf_ru2gq9Vh7zEdMObEKPeeduT=w72",
     "bathroom-girl-instrumental": "https://lh3.googleusercontent.com/d/1XXzzhLiIn9nTPshtvfHodgJH4dG2n3pq=w72",
     "long-may-you-burn-instrumental": "https://lh3.googleusercontent.com/d/1TfRkyaTJNjMucJgfDdlZDVd1xBPAPPyX=w72",
+    "blue-velvet": "https://lh3.googleusercontent.com/d/1NZd54oa8f3BWlfwaGJ9fJGFRrYwSio43=w72",
+    "blue-velvet-instrumental": "https://lh3.googleusercontent.com/d/1NZd54oa8f3BWlfwaGJ9fJGFRrYwSio43=w72",
+    "blue-velvet-main-title": "https://lh3.googleusercontent.com/d/1a5KbFn_uHsIPNmeFPKBq0kD9aWa4vRit=w72",
+    "creepin-towards-the-door": "https://lh3.googleusercontent.com/d/1RuNvK9-pZMw0wLeQT1VH65YdKqWmW3Ct=w72",
+    "seibo-tachi-no-lullaby-instrumental": "https://lh3.googleusercontent.com/d/1qLBp1g97iMObujRdxJZ_WXgRgi9omYrL=w72",
+    "guitar-hiki-instrumental": "https://lh3.googleusercontent.com/d/1mV_I2xym4rTLDGRuOqZHiBCH9Ae6NqRg=w72",
+    "ai-no-hana-saku-toki-instrumental": "https://lh3.googleusercontent.com/d/1qRVEzqO4PqFZ_da5JTBYnexQT51ADjW3=w72",
+    "betcover-yurei-instrumental": "https://lh3.googleusercontent.com/d/1iA0Y0AyCVNmaUUYhBLMQDIYlE1lsLJ4C=w72",
   };
   function jacketOf(t) { return JACKETS[t.id] || ""; }
   function trackOf(id) {
@@ -328,6 +352,7 @@
   var noteEl = panel.querySelector("#hvBgmNote");
   var searchEl = panel.querySelector("#hvBgmSearch");
   var searchQuery = "";
+  var expandedArtists = {};
   searchEl.addEventListener("input", function () {
     searchQuery = searchEl.value.trim().toLowerCase();
     renderList();
@@ -422,8 +447,24 @@
       html += '<div style="padding:10px 8px;font-size:14px;color:#222">見つからなかった</div>';
     }
     groups.forEach(function (g) {
-      html += '<div style="margin:8px 0 4px;padding:3px 8px;font-size:13px;font-weight:bold;' +
-        'color:#fff;background:linear-gradient(90deg,#000080,#1084d0)">' + g.author + '</div>';
+      var artistOpen = bgmArtistOpen(expandedArtists, g.author, searchQuery);
+      var hasCurrent = g.tracks.some(function (t) { return t.id === currentId(); });
+      var queuedHere = g.tracks.filter(function (t) {
+        return bgmQueue.indexOf(t.id) >= 0;
+      }).length;
+      html += '<button type="button" data-artist="' + encodeURIComponent(g.author) + '" ' +
+        'aria-expanded="' + (artistOpen ? 'true' : 'false') + '" ' +
+        'style="display:flex;align-items:center;gap:6px;width:100%;text-align:left;' +
+        'margin:8px 0 4px;padding:7px 8px;font-family:inherit;font-size:14px;font-weight:bold;' +
+        'color:#fff;background:linear-gradient(90deg,#000080,#1084d0);cursor:pointer;' +
+        'border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;' +
+        '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">' +
+        '<span style="flex:1;min-width:0">' + g.author +
+        (hasCurrent && on && !artistOpen ? ' ▶' : '') +
+        ((orderEditing || bgmMode === "order") && queuedHere && !artistOpen
+          ? ' <span style="font-size:12px;font-weight:normal">（' + queuedHere + '曲）</span>' : '') +
+        '</span><span aria-hidden="true">' + (artistOpen ? '▾' : '▸') + '</span></button>';
+      if (!artistOpen) return;
       g.tracks.forEach(function (t) {
       var cur = t.id === currentId();
       var qIndex = bgmQueue.indexOf(t.id);
@@ -457,6 +498,13 @@
       '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">' +
       '<span style="flex:0 0 18px;text-align:center">■</span><span style="flex:1">止める</span></button>';
     listEl.innerHTML = html;
+    Array.prototype.forEach.call(listEl.querySelectorAll("button[data-artist]"), function (b) {
+      b.addEventListener("click", function () {
+        expandedArtists = bgmToggleArtist(expandedArtists,
+          decodeURIComponent(b.getAttribute("data-artist")));
+        renderList();
+      });
+    });
     Array.prototype.forEach.call(listEl.querySelectorAll("button[data-track]"), function (b) {
       b.addEventListener("click", function () {
         var id = b.getAttribute("data-track");
@@ -471,7 +519,10 @@
   }
   function setList(open) {
     listOpen = !!open;
-    if (listOpen && searchQuery) { searchQuery = ""; searchEl.value = ""; }
+    if (listOpen) {
+      expandedArtists = {};
+      if (searchQuery) { searchQuery = ""; searchEl.value = ""; }
+    }
     panel.style.display = listOpen ? "block" : "none";
     if (!listOpen) { noteEl.textContent = ""; orderEditing = false; }
     sync();
