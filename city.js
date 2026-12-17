@@ -3998,7 +3998,7 @@ function makeHouseTex(){
    }
    streaks(g,rnd,10,0.34);
   }),
-  /* v7.227 (Shoma 2026-12-18 05:22, heli view): the
+  /* v7.229 (Shoma 2026-12-18 05:22, heli view): the
      town from the seat was flat grey slabs. Walls had
      only a faint speckle overlay (invisible at night)
      and the window pass ran out of budget on far
@@ -23897,7 +23897,7 @@ function drawStreet(dt,w,h){
       rides every visible wall. */
    if(tex&&_fp.length===4){
     if(!houseTex)makeHouseTex();
-    /* v7.227: mid/high buildings wear the baked facade
+    /* v7.229: mid/high buildings wear the baked facade
        (day/night twins); low houses keep siding/stucco */
     var _tn=tex==="facade"
      ?(env.night>0.35?"facadeNight":"facadeDay"):tex;
@@ -23955,7 +23955,7 @@ function drawStreet(dt,w,h){
      "#2c2620","#241e18");return;
    }
   }
-  /* v7.227: wider per-building palettes -- the seat
+  /* v7.229: wider per-building palettes -- the seat
      view was one grey-brown repeated to the horizon */
   var _pal=b.kind==="R"
    ?["#a89074","#b8a58c","#96765e","#c2b096","#8a7a68",
@@ -23989,7 +23989,7 @@ function drawStreet(dt,w,h){
   streetBox(bx,by,inset+0.025,inset+0.025,0,
    e+hgt-1.1,e+hgt+0.7,shade(col,0.82),
    shade(roofCol,1.12));
-  /* v7.227: rooftop furniture, seen from the seat --
+  /* v7.229: rooftop furniture, seen from the seat --
      stair bulkhead, AC units, water tank, vents,
      antenna with a red beacon on the tall ones.
      Positions are seeded, so a roof keeps its own
@@ -24083,7 +24083,7 @@ function drawStreet(dt,w,h){
   /* windows on the faces the eye can see. Facade
      buildings carry theirs in the texture (any
      distance, no budget); this overlay is for the
-     low houses. v7.227: far buildings used to spend
+     low houses. v7.229: far buildings used to spend
      the whole budget first (painter order is far to
      near), leaving the foreground slabs blank -- far
      ones now stop while a reserve remains. */
