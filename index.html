@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.241">
+<meta name="app-version" content="7.242">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -1790,7 +1790,7 @@ try{
         else id=localStorage.getItem('damplow.bgmTrack');
       }catch(e){}
       id=removed[id]||id;
-      /* v7.241: devOnly tracks (betcover!!) are prepared
+      /* v7.242: devOnly tracks (betcover!!) are prepared
          behind the title only in 開発者モード. */
       var devMode=false;
       try{ devMode=localStorage.getItem('damplow.appMode.v1')==='developer'; }catch(e){}

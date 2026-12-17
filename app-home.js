@@ -648,82 +648,131 @@ function renderHome(){
     return e;
   }
   var pmStyle = pmEl('style');
-  /* iPhone 写真アプリの編集画面の形 (翔万 2026-12-18 04:49):
-     黒地に写真を大きく、上に閉じる/保存、下は選んだ1項目だけの
-     大きなスライダー＋横スクロールの丸アイコン列。12項目を
-     2列に詰めると右が切れて窮屈だったので、その形は廃止。 */
+  /* Photo UI follows the app itself (Shoma 2026-12-18 06:22:
+     "uiはアプリに合わせてぇ！"). The iPhone-Photos look (black
+     ground, yellow accents, round tool buttons) is gone; this is
+     the same old-Windows language as the rest of Damplow: grey
+     bevelled window, navy title bar, raised buttons that sink
+     when pressed / selected, sunken white value + slider track,
+     square tool buttons in a horizontal strip. One selected
+     item at a time on the big slider stays (04:49 fix for the
+     clipped 2-column panel). */
   pmStyle.textContent =
-    '.pmind-photo{position:absolute;inset:0;z-index:40;background:#000;' +
-    'color:#fff;display:flex;flex-direction:column;overflow:hidden;' +
-    'font-family:-apple-system,"Hiragino Sans",sans-serif}' +
-    '.pmind-photo *{box-sizing:border-box;-webkit-touch-callout:none}' +
-    '.pmind-top{flex:0 0 auto;display:flex;align-items:center;' +
-    'justify-content:space-between;padding:10px 16px 6px}' +
-    '.pmind-top button{background:none;border:0;color:#fff;font-size:16px;' +
-    'padding:8px 4px;min-width:64px;user-select:none}' +
-    '.pmind-top .pmind-save{color:#ffd60a;font-weight:700;text-align:right}' +
-    '.pmind-top .pmind-cancel{text-align:left}' +
-    '.pmind-top .pmind-title{font-size:15px;font-weight:600;color:#e5e5ea}' +
-    '.pmind-top .pmind-frame{min-width:0;border:1.5px solid #48484a;' +
-    'border-radius:999px;padding:5px 12px;font-size:14px;color:#e5e5ea}' +
+    '.pmind-photo{position:absolute;inset:0;z-index:40;padding:2px;' +
+    'background:var(--win-face,#c0c0c0);color:var(--win-ink,#000);' +
+    'border:1px solid;border-color:var(--win-hi,#dfdfdf) ' +
+    'var(--win-dark,#000) var(--win-dark,#000) var(--win-hi,#dfdfdf);' +
+    'box-shadow:inset 1px 1px 0 var(--win-light,#fff),' +
+    'inset -1px -1px 0 var(--win-shadow,#808080);' +
+    'display:flex;flex-direction:column;overflow:hidden;' +
+    'font-family:var(--win-font,"DotGothic16",sans-serif)}' +
+    '.pmind-photo *{box-sizing:border-box;-webkit-touch-callout:none;' +
+    'border-radius:0}' +
+    '.pmind-top{flex:0 0 auto;display:flex;align-items:center;gap:4px;' +
+    'min-height:32px;padding:2px 2px 2px 6px;color:#fff;' +
+    'background:linear-gradient(90deg,var(--win-navy,#000080),' +
+    'var(--win-navy2,#1084d0))}' +
+    '.pmind-top .pmind-title{flex:1 1 auto;min-width:0;font-size:13px;' +
+    'font-weight:700;letter-spacing:.04em;white-space:nowrap;' +
+    'overflow:hidden;text-overflow:ellipsis}' +
+    '.pmind-top button{flex:0 0 auto;min-width:0;min-height:26px;' +
+    'padding:3px 8px;font-size:12.5px;user-select:none}' +
+    '.pmind-top .pmind-save{font-weight:700}' +
+    '.pmind-photo button:focus-visible,.pmind-bigslider:focus-visible{' +
+    'outline:1px dotted #000;outline-offset:-4px}' +
     '.pmind-stage{flex:1 1 auto;min-height:0;position:relative;' +
-    'display:flex;align-items:center;justify-content:center;background:#000}' +
+    'margin:4px 4px 0;display:flex;align-items:center;' +
+    'justify-content:center;background:#000;overflow:hidden;' +
+    'border:1px solid;border-color:var(--win-shadow,#808080) ' +
+    'var(--win-light,#fff) var(--win-light,#fff) ' +
+    'var(--win-shadow,#808080);' +
+    'box-shadow:inset 1px 1px 0 var(--win-dark,#000)}' +
     '.pmind-photo canvas.pmind-shot{width:100%;height:100%;' +
     'object-fit:contain;image-rendering:pixelated;display:block}' +
     '.pmind-hint{position:absolute;left:50%;bottom:8px;' +
-    'transform:translateX(-50%);font-size:11px;color:rgba(255,255,255,.75);' +
-    'background:rgba(0,0,0,.45);border-radius:999px;padding:3px 10px;' +
-    'pointer-events:none;white-space:nowrap}' +
-    '.pmind-panel{flex:0 0 auto;background:#1c1c1e;' +
-    'padding:10px 0 calc(8px + env(safe-area-inset-bottom));' +
-    'border-top:1px solid #2c2c2e}' +
-    '.pmind-head{display:flex;align-items:baseline;gap:10px;' +
-    'padding:0 20px;min-height:30px}' +
-    '.pmind-head .pmind-name{font-size:17px;font-weight:600}' +
-    '.pmind-head .pmind-val{font-size:15px;color:#ffd60a;' +
-    'font-variant-numeric:tabular-nums}' +
-    '.pmind-head .pmind-reset-one{margin-left:auto;background:#2c2c2e;' +
-    'border:0;color:#e5e5ea;font-size:13px;border-radius:999px;' +
-    'padding:6px 14px;user-select:none}' +
-    '.pmind-slider-wrap{position:relative;padding:6px 22px 2px}' +
-    '.pmind-zero{position:absolute;left:50%;top:8px;width:2px;height:22px;' +
-    'margin-left:-1px;background:#ffd60a;border-radius:1px;' +
+    'transform:translateX(-50%);font-size:11px;white-space:nowrap;' +
+    'pointer-events:none;padding:2px 7px;color:var(--win-ink,#000);' +
+    'background:var(--win-face,#c0c0c0);border:1px solid;' +
+    'border-color:var(--win-light,#fff) var(--win-dark,#000) ' +
+    'var(--win-dark,#000) var(--win-light,#fff);' +
+    'box-shadow:inset 1px 1px 0 var(--win-hi,#dfdfdf),' +
+    'inset -1px -1px 0 var(--win-shadow,#808080)}' +
+    '.pmind-panel{flex:0 0 auto;margin-top:4px;' +
+    'background:var(--win-face,#c0c0c0);' +
+    'border-top:1px solid var(--win-shadow,#808080);' +
+    'box-shadow:inset 0 1px 0 var(--win-light,#fff);' +
+    'padding:7px 0 calc(7px + env(safe-area-inset-bottom))}' +
+    '.pmind-head{display:flex;align-items:center;gap:8px;' +
+    'padding:0 10px;min-height:28px}' +
+    '.pmind-head .pmind-name{font-size:14px;font-weight:700;' +
+    'white-space:nowrap}' +
+    '.pmind-head .pmind-val{min-width:48px;padding:2px 6px;' +
+    'font-size:13px;text-align:right;background:#fff;' +
+    'font-variant-numeric:tabular-nums;border:1px solid;' +
+    'border-color:var(--win-shadow,#808080) var(--win-light,#fff) ' +
+    'var(--win-light,#fff) var(--win-shadow,#808080);' +
+    'box-shadow:inset 1px 1px 0 var(--win-dark,#000)}' +
+    '.pmind-head .pmind-reset-one{margin-left:auto;min-height:26px;' +
+    'padding:3px 10px;font-size:12.5px;user-select:none}' +
+    '.pmind-slider-wrap{position:relative;padding:3px 16px 0}' +
+    '.pmind-zero{position:absolute;left:50%;top:8px;width:2px;' +
+    'height:30px;margin-left:-1px;background:var(--win-navy,#000080);' +
     'pointer-events:none}' +
-    '.pmind-bigslider{-webkit-appearance:none;appearance:none;width:100%;' +
-    'height:44px;margin:0;background:transparent;touch-action:pan-y}' +
-    '.pmind-bigslider::-webkit-slider-runnable-track{height:26px;' +
-    'background:repeating-linear-gradient(90deg,#8e8e93 0 2px,' +
-    'transparent 2px 11px) center/100% 18px no-repeat}' +
+    '.pmind-bigslider{-webkit-appearance:none;appearance:none;' +
+    'width:100%;height:40px;margin:0;background:transparent;' +
+    'touch-action:pan-y}' +
+    '.pmind-bigslider::-webkit-slider-runnable-track{height:8px;' +
+    'background:repeating-linear-gradient(90deg,#808080 0 1px,' +
+    'transparent 1px 11px) center/100% 6px no-repeat,#fff;' +
+    'border:1px solid;border-color:var(--win-shadow,#808080) ' +
+    'var(--win-light,#fff) var(--win-light,#fff) ' +
+    'var(--win-shadow,#808080);' +
+    'box-shadow:inset 1px 1px 0 var(--win-dark,#000)}' +
     '.pmind-bigslider::-webkit-slider-thumb{-webkit-appearance:none;' +
-    'width:30px;height:30px;margin-top:-2px;border-radius:50%;' +
-    'background:#fff;border:1px solid rgba(0,0,0,.35);' +
-    'box-shadow:0 1px 6px rgba(0,0,0,.6)}' +
-    '.pmind-bigslider::-moz-range-track{height:26px;' +
-    'background:repeating-linear-gradient(90deg,#8e8e93 0 2px,' +
-    'transparent 2px 11px) center/100% 18px no-repeat}' +
-    '.pmind-bigslider::-moz-range-thumb{width:29px;height:29px;' +
-    'border-radius:50%;background:#fff;border:1px solid rgba(0,0,0,.35)}' +
-    '.pmind-strip{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;' +
-    'padding:8px 14px 2px;touch-action:pan-x;' +
+    'width:16px;height:28px;margin-top:-10px;' +
+    'background:var(--win-face,#c0c0c0);border:1px solid;' +
+    'border-color:var(--win-light,#fff) var(--win-dark,#000) ' +
+    'var(--win-dark,#000) var(--win-light,#fff);' +
+    'box-shadow:inset 1px 1px 0 var(--win-hi,#dfdfdf),' +
+    'inset -1px -1px 0 var(--win-shadow,#808080)}' +
+    '.pmind-bigslider::-moz-range-track{height:8px;' +
+    'background:repeating-linear-gradient(90deg,#808080 0 1px,' +
+    'transparent 1px 11px) center/100% 6px no-repeat,#fff;' +
+    'border:1px solid;border-color:var(--win-shadow,#808080) ' +
+    'var(--win-light,#fff) var(--win-light,#fff) ' +
+    'var(--win-shadow,#808080);' +
+    'box-shadow:inset 1px 1px 0 var(--win-dark,#000)}' +
+    '.pmind-bigslider::-moz-range-thumb{width:14px;height:26px;' +
+    'background:var(--win-face,#c0c0c0);border:1px solid;' +
+    'border-color:var(--win-light,#fff) var(--win-dark,#000) ' +
+    'var(--win-dark,#000) var(--win-light,#fff);' +
+    'box-shadow:inset 1px 1px 0 var(--win-hi,#dfdfdf),' +
+    'inset -1px -1px 0 var(--win-shadow,#808080)}' +
+    '.pmind-strip{display:flex;gap:4px;overflow-x:auto;' +
+    'overflow-y:hidden;padding:6px 8px 2px;touch-action:pan-x;' +
     '-webkit-overflow-scrolling:touch;scrollbar-width:none}' +
     '.pmind-strip::-webkit-scrollbar{display:none}' +
-    '.pmind-tool{flex:0 0 68px;background:none;border:0;color:#e5e5ea;' +
-    'display:flex;flex-direction:column;align-items:center;gap:5px;' +
-    'padding:2px 0 0;user-select:none}' +
-    '.pmind-ic{position:relative;width:52px;height:52px;border-radius:50%;' +
-    'border:1.5px solid #48484a;display:flex;align-items:center;' +
-    'justify-content:center;color:#e5e5ea;overflow:hidden;background:#2c2c2e}' +
-    '.pmind-ic svg{width:26px;height:26px}' +
-    '.pmind-tool.on{color:#ffd60a}' +
-    '.pmind-tool.on .pmind-ic{border-color:#ffd60a;color:#ffd60a}' +
+    '.pmind-tool{flex:0 0 72px;min-height:64px;display:flex;' +
+    'flex-direction:column;align-items:center;justify-content:center;' +
+    'gap:3px;padding:4px 2px 3px;color:var(--win-ink,#000);' +
+    'user-select:none}' +
+    '.pmind-ic{position:relative;width:40px;height:32px;' +
+    'display:flex;align-items:center;justify-content:center;' +
+    'overflow:hidden;background:#fff;color:#000;border:1px solid;' +
+    'border-color:var(--win-shadow,#808080) var(--win-light,#fff) ' +
+    'var(--win-light,#fff) var(--win-shadow,#808080);' +
+    'box-shadow:inset 1px 1px 0 var(--win-dark,#000)}' +
+    '.pmind-ic svg{width:24px;height:24px}' +
+    '.pmind-tool.on{font-weight:700}' +
+    '.pmind-tool.on .pmind-ic{background:var(--win-navy,#000080);' +
+    'color:#fff}' +
     '.pmind-tool .pmind-tlabel{font-size:11px;line-height:1.15;' +
     'white-space:nowrap}' +
-    '.pmind-dot{width:5px;height:5px;border-radius:50%;' +
-    'background:transparent}' +
-    '.pmind-tool.mod .pmind-dot{background:#ffd60a}' +
-    '.pmind-foot{display:flex;justify-content:center;padding-top:4px}' +
-    '.pmind-foot button{background:none;border:0;color:#98989f;' +
-    'font-size:13px;padding:6px 12px;user-select:none}' +
+    '.pmind-dot{width:6px;height:6px;background:transparent}' +
+    '.pmind-tool.mod .pmind-dot{background:var(--win-navy,#000080)}' +
+    '.pmind-foot{display:flex;justify-content:center;padding:5px 8px 0}' +
+    '.pmind-foot button{min-height:26px;padding:3px 12px;' +
+    'font-size:12.5px;user-select:none}' +
     /* Manga bubbles (Shoma 2026-12-18 06:06): inner voice is a
        thought cloud with small trailing circles; spoken words
        are a plain oval speech bubble with a triangular tail.
@@ -762,7 +811,24 @@ function renderHome(){
     'border-right:8px solid transparent;border-top:14px solid #222}' +
     '.pmind-speech:after{content:"";position:absolute;left:50%;' +
     'bottom:-8px;margin-left:-5.5px;border-left:5.5px solid transparent;' +
-    'border-right:5.5px solid transparent;border-top:10px solid #fffdf4}';
+    'border-right:5.5px solid transparent;border-top:10px solid #fffdf4}' +
+    /* save fallback (share sheet unavailable): the finished PNG
+       itself, long-pressable. The callout must come back on for
+       this one image or iOS shows no 写真に追加 menu. */
+    '.pmind-save-fallback{position:absolute;inset:0;z-index:45;' +
+    'display:flex;flex-direction:column;align-items:center;' +
+    'justify-content:center;gap:8px;padding:12px;' +
+    'background:var(--win-face,#c0c0c0);color:var(--win-ink,#000);' +
+    'font-family:var(--win-font,"DotGothic16",sans-serif);' +
+    'font-size:12.5px;text-align:center}' +
+    '.pmind-photo .pmind-save-fallback img{max-width:100%;' +
+    'max-height:78%;object-fit:contain;background:#000;' +
+    '-webkit-touch-callout:default;user-select:auto;' +
+    'border:1px solid;border-color:var(--win-shadow,#808080) ' +
+    'var(--win-light,#fff) var(--win-light,#fff) ' +
+    'var(--win-shadow,#808080)}' +
+    '.pmind-save-fallback button{min-height:28px;padding:3px 14px;' +
+    'font-size:12.5px}';
   document.head.appendChild(pmStyle);
 
   /* ---------- colour grading (pure pixel work) ---------- */
@@ -867,7 +933,7 @@ function renderHome(){
     var ic = pmEl('span', 'pmind-ic');
     if (slider[5] === 'hue') {
       ic.style.background = 'conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)';
-      ic.style.borderColor = 'rgba(255,255,255,.35)';
+      ic.style.borderColor = '#222';
     } else if (slider[5] === 'density') {
       ic.setAttribute('data-density-icon', slider[0]);
     } else {
@@ -952,6 +1018,74 @@ function renderHome(){
     if (pmPhoto.btn) pmPhoto.btn.classList.remove('on');
     pmPhoto = null;
   }
+  /* Saving (Shoma 2026-12-18 06:24: 保存を押しても写真が保存
+     されない). The old handler clicked an <a download> with a
+     data: URL, which iOS Safari and the home-screen web app
+     silently ignore -- nothing ever reached Photos. The route
+     that works on iPhone is the share sheet with a real PNG
+     File (it offers 画像を保存). The File is built synchronously
+     inside the tap: Safari only allows share() during the user
+     gesture, and an async conversion can lose that. If sharing
+     is unavailable or fails, show the finished PNG itself so it
+     can be long-pressed and saved, instead of doing nothing. */
+  var pmSaving = false;
+  function pmSavePhoto(shot) {
+    if (pmSaving || !shot) return;
+    pmRenderPhoto();
+    var d = new Date();
+    function p2(n) { return (n < 10 ? '0' : '') + n; }
+    var name = 'damplow-photo-' + d.getFullYear() + p2(d.getMonth() + 1) +
+      p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) +
+      p2(d.getSeconds()) + '.png';
+    var dataUrl;
+    try { dataUrl = shot.toDataURL('image/png'); } catch (e) { return; }
+    function fallback() {
+      if (!pmPhoto) return;
+      var old = pmPhoto.root.querySelector('.pmind-save-fallback');
+      if (old) old.remove();
+      var box = pmEl('div', 'pmind-save-fallback');
+      var img = pmEl('img');
+      img.src = dataUrl;
+      img.alt = '保存する写真';
+      box.appendChild(img);
+      box.appendChild(pmEl('span', null,
+        '写真を長押しして「写真に追加」で保存してね'));
+      var back = pmEl('button', 'win95-btn', '戻る');
+      back.type = 'button';
+      back.addEventListener('click', function () { box.remove(); });
+      box.appendChild(back);
+      pmPhoto.root.appendChild(box);
+    }
+    var file = null;
+    try {
+      var bin = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      file = new File([bytes], name, { type: 'image/png' });
+    } catch (e) { file = null; }
+    if (file && navigator.share &&
+        (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+      pmSaving = true;
+      navigator.share({ files: [file], title: name }).then(function () {
+        pmSaving = false;
+      }, function (err) {
+        pmSaving = false;
+        /* closing the sheet without saving is the user's choice */
+        if (err && err.name === 'AbortError') return;
+        fallback();
+      });
+      return;
+    }
+    /* desktop browsers honour the download anchor */
+    if (!/iPhone|iPad|iPod/.test(navigator.userAgent || '')) {
+      var a = document.createElement('a');
+      a.download = name;
+      a.href = dataUrl;
+      document.body.appendChild(a); a.click(); a.remove();
+      return;
+    }
+    fallback();
+  }
   function pmOpenPhoto(btn) {
     if (pmPhoto) { pmClosePhoto(); return; }
     pmCapture(function (srcCanvas) {
@@ -962,32 +1096,24 @@ function renderHome(){
       var root = pmEl('div', 'pmind-photo');
       root.setAttribute('aria-label', 'フォトモード');
 
-      /* 上: 閉じる / 調整 / 保存 (写真アプリのキャンセル・完了の位置) */
+      /* 上: 紺のタイトルバーに題名、右に枠・保存・閉じるの立体ボタン */
       var top = pmEl('div', 'pmind-top');
-      var closeBtn = pmEl('button', 'pmind-cancel', '閉じる');
+      var closeBtn = pmEl('button', 'pmind-cancel win95-btn', '閉じる');
       closeBtn.type = 'button';
       closeBtn.addEventListener('click', pmClosePhoto);
-      var saveBtn = pmEl('button', 'pmind-save', '保存');
+      var saveBtn = pmEl('button', 'pmind-save win95-btn', '保存');
       saveBtn.type = 'button';
       saveBtn.setAttribute('aria-label', '写真を保存');
       saveBtn.addEventListener('click', function () {
-        pmRenderPhoto();
-        var a = document.createElement('a');
-        var d = new Date();
-        function p2(n) { return (n < 10 ? '0' : '') + n; }
-        a.download = 'damplow-photo-' + d.getFullYear() + p2(d.getMonth() + 1) +
-          p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) +
-          p2(d.getSeconds()) + '.png';
-        a.href = shot.toDataURL('image/png');
-        document.body.appendChild(a); a.click(); a.remove();
+        pmSavePhoto(shot);
       });
-      var frameBtn = pmEl('button', 'pmind-frame');
+      var frameBtn = pmEl('button', 'pmind-frame win95-btn');
       frameBtn.type = 'button';
       frameBtn.setAttribute('aria-label', 'フレームを縦横に切り替える');
-      top.appendChild(closeBtn);
-      top.appendChild(pmEl('span', 'pmind-title', '調整'));
+      top.appendChild(pmEl('span', 'pmind-title', 'フォトモード - 調整'));
       top.appendChild(frameBtn);
       top.appendChild(saveBtn);
+      top.appendChild(closeBtn);
       root.appendChild(top);
 
       var stage = pmEl('div', 'pmind-stage');
@@ -1039,7 +1165,7 @@ function renderHome(){
       var head = pmEl('div', 'pmind-head');
       var nameEl = pmEl('span', 'pmind-name');
       var valEl = pmEl('span', 'pmind-val');
-      var resetOne = pmEl('button', 'pmind-reset-one', 'リセット');
+      var resetOne = pmEl('button', 'pmind-reset-one win95-btn', 'リセット');
       resetOne.type = 'button';
       head.appendChild(nameEl); head.appendChild(valEl);
       head.appendChild(resetOne);
@@ -1068,7 +1194,7 @@ function renderHome(){
           var hueKey = s2[0].replace('Density', 'Hue');
           var pct = pmGrade[s2[0]];
           ic.style.background = 'linear-gradient(to top,hsl(' +
-            pmGrade[hueKey] + ',80%,55%) ' + pct + '%,#3a3a3c ' + pct + '%)';
+            pmGrade[hueKey] + ',80%,55%) ' + pct + '%,#ffffff ' + pct + '%)';
         });
       }
       function syncPanel(scroll) {
@@ -1093,7 +1219,7 @@ function renderHome(){
         }
       }
       PM_SLIDERS.forEach(function (s2) {
-        var t = pmEl('button', 'pmind-tool');
+        var t = pmEl('button', 'pmind-tool win95-btn');
         t.type = 'button';
         t.setAttribute('role', 'tab');
         t.setAttribute('aria-label', s2[1]);
@@ -1127,7 +1253,7 @@ function renderHome(){
         pmSaveGrade(); syncPanel(false); pmQueueRender();
       });
       var foot = pmEl('div', 'pmind-foot');
-      var resetAll = pmEl('button', null, '全部初期値に戻す');
+      var resetAll = pmEl('button', 'win95-btn', '全部初期値に戻す');
       resetAll.type = 'button';
       resetAll.addEventListener('click', function () {
         pmGrade = pmClampGrade(null);
