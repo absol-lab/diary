@@ -577,6 +577,29 @@ let actressLockPendingBeeps = []; let actressLockPendingCat = 0;
 let actressLockLoading = false;
 let actressLockRegisterBuf = null;
 let actressLockRegisterLoading = false;
+/* 2026-12-17 23:24 (Shoma, via Arcanum): the shotgun and
+   the huh cat must be audible on EVERY device, including
+   one with no connection key. Both clips used to arrive
+   only through the relay, which needs the secret, so a
+   keyless device heard neither. Copies now also live in
+   the link-shared Drive image folder (the same copy方式
+   as app photos) and are fetched from the direct
+   usercontent address, which needs no key and answers
+   with CORS. The clips themselves stay out of the public
+   repo (rights unclear); the relay JSONs remain as a
+   fallback path. */
+const ACTRESS_LOCK_SHOTGUN_URL = 'https://drive.usercontent.google.com/download?id=1LJ4Rxk9cojBfJoerukNOlqwoCaYUdBm3&export=download&confirm=t';
+const ACTRESS_LOCK_CAT_URL = 'https://drive.usercontent.google.com/download?id=1H1L4FOw5YBAQZRe6UhqfxToH-KAhsArc&export=download&confirm=t';
+let actressLockCatPreload = null;
+function actressLockPreloadCat(){
+  if(actressLockCat || actressLockCatPreload) return;
+  try{
+    const v = document.createElement('video');
+    v.preload = 'auto'; v.muted = true; v.playsInline = true;
+    v.src = ACTRESS_LOCK_CAT_URL;
+    actressLockCatPreload = v;
+  }catch(e){}
+}
 function actressLockACtx(){
   if(window.HVApplyAudioSession) window.HVApplyAudioSession();
   else if(navigator.audioSession) navigator.audioSession.type = 'playback';
@@ -622,6 +645,7 @@ function actressLockSetCat(b64){
   }catch(e){}
 }
 async function actressLockLoadSounds(){
+  actressLockPreloadCat(); /* keyless devices get the cat too */
   if(actressLockLoading) return;
   if(actressLockBufs && actressLockBufs.beep && actressLockCat) return;
   actressLockLoading = true;
@@ -650,7 +674,9 @@ async function actressLockLoadSounds(){
        link) -- the key beep must still sound. Fall back to
        the real sampled press clip already embedded in the
        page (index.html head), pitch-shifted per key as
-       before. The cat video still needs the relay. */
+       before. The cat no longer needs the relay either:
+       it plays from the direct link-shared address. */
+    if(!actressLockCat) actressLockCat = ACTRESS_LOCK_CAT_URL;
     try{
       if((!actressLockBufs || !actressLockBufs.beep) && window.__damplowPressB64){
         const bin = atob(window.__damplowPressB64);
@@ -712,9 +738,12 @@ function actressLockBeep(freq, dur, delay){
    passcode success sound. It first fired on every = press;
    v7.155 (22:36) narrowed it to correct passcodes only
    (actressLockResult). Rights are
-   unclear (user upload), so the clip lives only in private
-   storage (damplow-passcode-shotgun-v2.json via relay) and is
-   cached on device; it is never in the public repo.
+   unclear (user upload), so the clip is never in the
+   public repo. It is fetched from the link-shared Drive
+   copy (ACTRESS_LOCK_SHOTGUN_URL, no connection key
+   needed; 2026-12-17 23:24), with the private relay
+   JSON (damplow-passcode-shotgun-v2.json) as fallback,
+   and cached on device.
    v7.152 (Shoma 22:24: the enter sound was not in): the
    original clip had ~0.89s of near-silence before the
    shot, so pressing = sounded like nothing and the shot
@@ -745,8 +774,20 @@ async function actressLockLoadShotgun(){
     let b64 = null;
     try{ b64 = localStorage.getItem('damplow.passcodeShotgunB64.v2'); }catch(e){}
     if(!b64){
-      const j = await relayCall('get', 'damplow-passcode-shotgun-v2.json');
-      b64 = (JSON.parse(j.content) || {}).shotgun;
+      try{
+        /* direct link-shared copy first: audible with no
+           connection key at all */
+        const res = await fetch(ACTRESS_LOCK_SHOTGUN_URL);
+        if(!res.ok) throw new Error('shotgun HTTP ' + res.status);
+        const bytes = new Uint8Array(await res.arrayBuffer());
+        let bin = '';
+        for(let i = 0; i < bytes.length; i += 8192)
+          bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+        b64 = btoa(bin);
+      }catch(e){
+        const j = await relayCall('get', 'damplow-passcode-shotgun-v2.json');
+        b64 = (JSON.parse(j.content) || {}).shotgun;
+      }
       if(b64){ try{ localStorage.setItem('damplow.passcodeShotgunB64.v2', b64); }catch(e){} }
     }
     if(b64) await actressLockDecodeShotgun(b64);
@@ -770,10 +811,13 @@ function actressLockPlayShotgun(){
 
 function actressLockShowCat(){
   try{
-    if(!actressLockCat){ actressLockPendingCat = Date.now(); actressLockLoadSounds(); return; }
+    actressLockLoadSounds();
     const old = document.getElementById('actlock-cat'); if(old) old.remove();
     const img = document.createElement('video');
-    img.id = 'actlock-cat'; img.src = actressLockCat; img.playsInline = true;
+    /* blob when the relay/cache delivered it, otherwise the
+       direct link-shared address -- a keyless device shows
+       and hears the cat at once instead of waiting */
+    img.id = 'actlock-cat'; img.src = actressLockCat || ACTRESS_LOCK_CAT_URL; img.playsInline = true;
     img.volume = (typeof soundOn !== 'undefined' && !soundOn)? 0: Math.min(1, (typeof soundVol !== 'undefined'? soundVol: 1));
     img.style.cssText = 'position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);width:200px;border-radius:14px;z-index:10011;pointer-events:none;box-shadow:0 18px 50px rgba(0,0,0,.55)';
     document.body.appendChild(img);
