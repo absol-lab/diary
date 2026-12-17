@@ -326,6 +326,12 @@ let flashEntryId=null, flashMemoId=null;
     if (!t || !t.closest) return null;
     if (t.closest('button,input,select,textarea,a,label')) return null;
     var bar = t.closest(BAR_SEL);
+    /* v7.203: in the city the Video Player is anchored
+       and its title bar is a press (one press lists the
+       videos). Dragging it here preventDefaulted the
+       pointerdown, suppressed the click, and wrote
+       !important left/top over the anchor. */
+    if (bar && bar.closest('.hv-vp.hv-vp-city')) return null;
     if (bar) return { bar: bar, win: bar.parentElement };
     var bgm = document.getElementById('hvBgmPanel');
     if (bgm && bgm.firstElementChild && bgm.firstElementChild.contains(t))

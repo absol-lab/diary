@@ -120,9 +120,15 @@
      double click plays. On a list row, one press only
      selects it and a double click plays that source,
      which then stays (no auto-rotation away from a
-     channel he chose). Emergency keeps the v7.12 rule:
-     news rows only. Outside the city the live rows
-     cannot play, so only film clips pick. */
+     channel he chose). v7.203 (Shoma 2026-12-18 04:36
+     "video selection still does not work"): emergency
+     used to disable every non-news row, so during
+     Godzilla -- most of the city time -- three of the
+     five sources could not be selected at all. An
+     explicit pick now wins over the emergency rule;
+     auto-rotation still stays on the news. Outside
+     the city the live rows cannot play, so only film
+     clips pick. */
   /* vp-list-pure:start */
   function vpListRows(sources, current, emergency, inCity, selected) {
     return sources.map(function (src, i) {
@@ -132,7 +138,7 @@
         kindLabel: live ? "ライブ" : "映画",
         current: i === current,
         selected: i === selected,
-        disabled: emergency ? !src.news : (live && !inCity)
+        disabled: live && !inCity
       };
     });
   }
@@ -142,6 +148,9 @@
   function vpIdleResolve(idx) {
     var n = VP_IDLE_SOURCES.length;
     idx = ((idx % n) + n) % n;
+    /* v7.203: a source he picked himself is never
+       resolved away to the news, emergency or not. */
+    if (vpUserPick && !vpIdleBad[idx]) return idx;
     if (vpEmergency) {
       /* news casters first, film fallback last,
          live camera never */
@@ -747,6 +756,19 @@
        reliably deliver dblclick. A row press only
        selects. */
     var vpLastPressAt = 0, vpRowTimer = null, vpRowIdx = -1;
+    /* v7.203 (Shoma 2026-12-18 04:36: selection still
+       does not work on the iPhone). The press path was
+       click-only, but the global title-bar drag handler
+       (app-core) preventDefaults pointerdown in the
+       capture phase, which suppresses the click on the
+       title bar, and iOS does not reliably deliver
+       click after the list re-renders under the finger.
+       Presses are now taken on pointerup (movement
+       under 14px), with click kept as a fallback and
+       the duplicate click right after pointerup
+       deduped by signature. Double-press windows are
+       wider (player 500ms, row 600ms) for real thumbs. */
+    var vpDownPos = null, vpHandledSig = "", vpHandledAt = 0;
     function vpPlayCurrent() {
       vpToggleList(false);
       if (vpVideo && vpVideo.src) {
@@ -757,7 +779,7 @@
     }
     function vpPlayerPress() {
       var now = Date.now();
-      if (now - vpLastPressAt < 350) {
+      if (now - vpLastPressAt < 500) {
         vpLastPressAt = 0;
         vpPlayCurrent();
         return;
@@ -765,11 +787,26 @@
       vpLastPressAt = now;
       vpToggleList();
     }
-    vp.addEventListener("click", function (e) {
-      var pick = e.target.closest ?
-        e.target.closest("[data-vp-pick]") : null;
-      if (pick) {
-        var idx = +pick.getAttribute("data-vp-pick");
+    function vpPressSig(target) {
+      if (!target || !target.closest) return "";
+      var pick = target.closest("[data-vp-pick]");
+      if (pick) return "pick:" + pick.getAttribute("data-vp-pick");
+      if (target.classList &&
+          target.classList.contains("hv-vp-x")) return "x";
+      if (target.closest("[data-vp]")) return "";
+      if (target.closest(".hv-vp-seek")) return "";
+      if (!vpCity && target.closest(".hv-vp-titlebar")) return "";
+      return "player";
+    }
+    function vpHandlePress(target) {
+      var sig = vpPressSig(target);
+      if (!sig) return false;
+      var now = Date.now();
+      if (sig === vpHandledSig && now - vpHandledAt < 120)
+        return true; /* the click twin of a pointerup */
+      vpHandledSig = sig; vpHandledAt = now;
+      if (sig.indexOf("pick:") === 0) {
+        var idx = +sig.slice(5);
         if (vpRowTimer && vpRowIdx === idx) {
           clearTimeout(vpRowTimer); vpRowTimer = null;
           vpPickSource(idx);
@@ -779,29 +816,32 @@
           if (vpRowTimer) clearTimeout(vpRowTimer);
           vpRowTimer = setTimeout(function () {
             vpRowTimer = null;
-          }, 350);
+          }, 600);
         }
-        return;
+        return true;
       }
-      if (e.target.classList &&
-          e.target.classList.contains("hv-vp-x")) {
-        closeVideoPlayer(); return;
-      }
+      if (sig === "x") { closeVideoPlayer(); return true; }
+      vpPlayerPress();
+      return true;
+    }
+    vp.addEventListener("pointerdown", function (e) {
+      if (e.isPrimary === false) return;
+      vpDownPos = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    });
+    vp.addEventListener("pointerup", function (e) {
+      if (!vpDownPos || e.pointerId !== vpDownPos.id) return;
+      var moved = Math.hypot(e.clientX - vpDownPos.x,
+        e.clientY - vpDownPos.y);
+      vpDownPos = null;
+      if (moved < 14) vpHandlePress(e.target);
+    });
+    vp.addEventListener("pointercancel", function () {
+      vpDownPos = null;
+    });
+    vp.addEventListener("click", function (e) {
+      if (vpHandlePress(e.target)) return;
       var b = e.target.closest ? e.target.closest("[data-vp]") : null;
-      if (!b) {
-        /* anywhere else on the player is the press:
-           picture overlay, frame, body, and (in the
-           city, where it cannot be dragged) the title
-           bar. Outside the city the title bar stays a
-           drag handle. The seek slider keeps its own
-           action. */
-        if (e.target.closest &&
-            e.target.closest(".hv-vp-seek")) return;
-        if (!vpCity && e.target.closest &&
-            e.target.closest(".hv-vp-titlebar")) return;
-        vpPlayerPress();
-        return;
-      }
+      if (!b) return;
       var act = b.getAttribute("data-vp");
       if (act === "close") closeVideoPlayer();
       else if (act === "min") {
@@ -924,16 +964,24 @@
       innerWidth * 0.39, 150, maxWbyH));
     vp.style.width = vw2 + "px";
     city.style.setProperty("--vpw", vw2 + "px");
-    vp.style.left = Math.round(r.right - vw2 - 6) + "px";
-    vp.style.top = Math.round(r.top + 2) + "px";
-    vp.style.right = "auto";
-    vp.style.transform = "none";
+    /* v7.203: the global title-bar drag writes left/top
+       with !important; a plain assignment here lost to
+       it and the player stayed wherever a stray drag
+       left it. Anchor with the same priority. */
+    vp.style.setProperty("left",
+      Math.round(r.right - vw2 - 6) + "px", "important");
+    vp.style.setProperty("top",
+      Math.round(r.top + 2) + "px", "important");
+    vp.style.setProperty("right", "auto", "important");
+    vp.style.setProperty("transform", "none", "important");
     return true;
   }
   function vpClearCitySize() {
-    if (vp) { vp.style.width = ""; vp.style.left = "";
-      vp.style.top = ""; vp.style.right = "";
-      vp.style.transform = ""; }
+    if (vp) { vp.style.width = "";
+      vp.style.removeProperty("left");
+      vp.style.removeProperty("top");
+      vp.style.removeProperty("right");
+      vp.style.removeProperty("transform"); }
     var city = document.getElementById("simCity");
     if (city) city.style.removeProperty("--vpw");
   }
@@ -1195,7 +1243,11 @@
        the BGM or holds the audio session. */
     newsFlash: function (title, srcIndex) {
       if (!vpCity || vpMode === "event") return false;
-      vpUserPick = false;
+      /* v7.203: society beats used to cut away from a
+         channel he had just picked, so the selection
+         looked broken. His pick stays until he picks
+         another or the emergency state flips. */
+      if (vpUserPick) return false;
       buildVideoPlayer();
       if (title) vpEmergencyTitle = title;
       vpIdleIndex = ((srcIndex == null ? 0 : srcIndex) %
