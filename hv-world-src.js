@@ -338,6 +338,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (cs0[k] >= 0.3 && cs0[k] <= 2.5) camSens[k] = +cs0[k];
     });
   } catch (e) {}
+  /* v7.130 (Shoma 2026-12-17 19:55): zoomed in, rotation
+     sensitivity rises. Radius 12m and beyond keeps the
+     settled feel (factor 1); closer in, the factor grows
+     smoothly as sqrt(12 / radius) -- about 1.41x at 6m,
+     2x at the 3m free-camera floor, capped at 2.5x for
+     the person camera's 1.2m floor. The user's own rot
+     setting still multiplies on top. */
+  function zoomRotFactor(radius) {
+    var r = +radius;
+    if (!isFinite(r) || r <= 0) return 1;
+    return Math.min(2.5, Math.max(1, Math.sqrt(12 / r)));
+  }
   function setCamSens(o) {
     o = o || {};
     ["rot", "zoom", "pan"].forEach(function (k) {
@@ -430,9 +442,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           // a single coalesced/stale jump must not fling the view
           dx = Math.max(-56, Math.min(56, dx));
           dy = Math.max(-56, Math.min(56, dy));
-          camera.alpha -= dx * camSens.rot / 700;
+          var rotStep = camSens.rot * zoomRotFactor(camera.radius) / 700;
+          camera.alpha -= dx * rotStep;
           camera.beta = Math.max(0.18, Math.min(1.25,
-            camera.beta - dy * camSens.rot / 700));
+            camera.beta - dy * rotStep));
           killInertia();
         }
         e.preventDefault();
