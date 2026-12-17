@@ -674,6 +674,7 @@ function renderSettingsPanel(){
       cr('風呂・洗濯機：Clawfoot Bathtub／Front Load Washing Machine — Mint','https://mint.gg/free-3d-models/collection/bathtubs-toilets-sinks-bath','CC0')+
       cr('トイレ・洗面台・洗面鏡：Toilet／Vanity Unit with Basin／Mirror Cabinet — vinish.dev','https://vinish.dev/free-3d-models/bathroom','CC BY 4.0')+
       cr('空の竜：Eastern Dragon／Fire Dragon — vinish.dev','https://vinish.dev/free-3d-models/dragons','CC BY 4.0')+
+      cr('赤い竜の動き：afk.ai sample dragon のモーション20本を移植','https://afk.ai/auto-rig/dragon','CC0')+
       '</div>');
   }
   else if(settingsPanel==='data'){
