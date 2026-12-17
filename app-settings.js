@@ -96,7 +96,8 @@ function setVertexSnapStrengthAdj(val){
 }
 /* v7.144: 開発者モード (Arcanum form). The row shows the
    current display (通常表示 / 開発者モード); entering
-   developer mode asks for the PIN key when one is set.
+   developer mode always asks for the password (a default
+   is baked in as a hash; see app-core.js).
    The key itself is set/changed from inside developer
    mode. Normal display hides sync settings, data,
    diagnostics and every personal section. */
@@ -104,7 +105,7 @@ let damplowDevKeyErr='';
 async function damplowEnterDeveloperMode(){
   const input=$('devkeypin');
   const pin=input ? input.value.trim() : '';
-  if(damplowDeveloperKeySet() && !(await damplowVerifyDeveloperKey(pin))){
+  if(!(await damplowVerifyDeveloperKey(pin))){
     damplowDevKeyErr='鍵が違います'; renderSettingsPanel(); return;
   }
   damplowDevKeyErr='';
@@ -116,11 +117,19 @@ function damplowLeaveDeveloperMode(){
   damplowSetAppMode('normal');
   settingsPanel=null; renderSettings();
 }
+/* v7.153: the 開発者モード row sits at the very bottom of
+   settings. Pressing it in normal display goes straight to
+   the password input; pressing it in developer mode returns
+   to normal display with no password. */
+function damplowToggleDeveloperModeRow(){
+  damplowDevKeyErr='';
+  if(damplowDeveloperMode()){ damplowLeaveDeveloperMode(); return; }
+  openSettingsPanel('developer');
+}
 async function damplowSaveDeveloperKey(){
   const cur=$('devkeycurrent'), nw=$('devkeynew'), cf=$('devkeyconfirm');
   const pin=nw ? nw.value.trim() : '';
-  if(damplowDeveloperKeySet() &&
-     !(await damplowVerifyDeveloperKey(cur ? cur.value.trim() : ''))){
+  if(!(await damplowVerifyDeveloperKey(cur ? cur.value.trim() : ''))){
     damplowDevKeyErr='今の暗証番号が違います'; renderSettingsPanel(); return;
   }
   if(!/^\d{4,8}$/.test(pin)){
@@ -135,10 +144,6 @@ async function damplowSaveDeveloperKey(){
 }
 function renderSettingsMain(){
   $('settingsmain').innerHTML =
-    '<button class="pillrow" onclick="openSettingsPanel(\'developer\')"><span class="ic">'+SICON.db+'</span><span class="lb">開発者モード</span><span style="color:var(--muted)">'+(damplowDeveloperMode() ? '開発者モード' : '通常表示')+'</span><span class="chev">›</span></button>'+
-    (damplowDeveloperMode() ?
-    '<button class="pillrow" onclick="openSettingsPanel(\'devkey\')"><span class="ic">'+SICON.db+'</span><span class="lb">開発者モードの鍵</span><span style="color:var(--muted)">'+(damplowDeveloperKeySet() ? '設定済み' : '未設定')+'</span><span class="chev">›</span></button>'+
-    '<button class="pillrow" onclick="openSettingsPanel(\'drive\')"><span class="ic">'+SICON.cloud+'</span><span class="lb">Google Drive 同期</span><span style="color:var(--muted)">'+esc(driveVal())+'</span><span class="chev">›</span></button>' : '')+
     '<div class="groupcard">'+
       srow(SICON.aaBig, '文字設定', sizeName(), "openSettingsPanel('text')")+
       srow(SICON.leading, '行間', lhName(), "openSettingsPanel('leading')")+
@@ -154,7 +159,11 @@ function renderSettingsMain(){
     '<div class="groupcard">'+
       (damplowDeveloperMode() ? srow(SICON.db, 'フリーズ診断', diagLevelLabel(), "openSettingsPanel('diag')") : '')+
       srow(SICON.sound, 'クレジット', '', "openSettingsPanel('credits')")+
-    '</div>';
+    '</div>'+
+    (damplowDeveloperMode() ?
+    '<button class="pillrow" onclick="openSettingsPanel(\'drive\')"><span class="ic">'+SICON.cloud+'</span><span class="lb">Google Drive 同期</span><span style="color:var(--muted)">'+esc(driveVal())+'</span><span class="chev">›</span></button>'+
+    '<button class="pillrow" onclick="openSettingsPanel(\'devkey\')"><span class="ic">'+SICON.db+'</span><span class="lb">開発者モードの鍵</span><span style="color:var(--muted)">'+(damplowDeveloperKeySet() ? '変更済み' : '既定')+'</span><span class="chev">›</span></button>' : '')+
+    '<button class="pillrow" onclick="damplowToggleDeveloperModeRow()"><span class="ic">'+SICON.db+'</span><span class="lb">開発者モード</span><span style="color:var(--muted)">'+(damplowDeveloperMode() ? '開発者モード' : '通常表示')+'</span><span class="chev">›</span></button>';
 }
 
 /* v5.42 BGM panel (Shoma 2026-12-15 00:16): settings shows the
@@ -427,20 +436,18 @@ function renderSettingsPanel(){
         ? '<div class="syncstat">日記・Todo・メモ・人間的魅力・家計簿・素材図鑑と同期の設定が使えます。選んだ表示は端末に保存され、開き直しても同じ表示から始まります。</div>'+
           '<div class="setrow"><button class="btn" onclick="damplowLeaveDeveloperMode()">通常表示に戻す</button></div>'
         : '<div class="syncstat">通常表示では日記・Todo・メモ・人間的魅力・家計簿・素材図鑑は表示されません。開発者モードにすると全部入りになります。選んだ表示は端末に保存され、開き直しても同じ表示から始まります。</div>'+
-          (damplowDeveloperKeySet()
-            ? '<input class="textin" id="devkeypin" type="password" inputmode="numeric" autocomplete="off" placeholder="暗証番号" style="margin-top:8px">'
-            : '<div class="syncstat">鍵はまだ設定されていません。開発者モードに入ってから「開発者モードの鍵」で設定できます。</div>')+
+          '<input class="textin" id="devkeypin" type="password" inputmode="numeric" autocomplete="off" placeholder="暗証番号" style="margin-top:8px">'+
           (damplowDevKeyErr ? '<div class="syncstat err">'+esc(damplowDevKeyErr)+'</div>' : '')+
           '<div class="setrow"><button class="btn primary" onclick="damplowEnterDeveloperMode()">開発者モードにする</button></div>')+
       '</div>');
+    const devPin=$('devkeypin'); if(devPin) devPin.focus();
   }
   else if(settingsPanel==='devkey'){
     if(!damplowDeveloperMode()){ settingsPanel=null; renderSettings(); return; }
     p.innerHTML = panelShell('開発者モードの鍵',
       '<div class="setbox">'+
       '<div class="syncstat">通常表示から開発者モードへ入る時の暗証番号（数字4〜8桁）です。</div>'+
-      (damplowDeveloperKeySet()
-        ? '<input class="textin" id="devkeycurrent" type="password" inputmode="numeric" autocomplete="off" placeholder="今の暗証番号" style="margin-top:8px">' : '')+
+      '<input class="textin" id="devkeycurrent" type="password" inputmode="numeric" autocomplete="off" placeholder="今の暗証番号" style="margin-top:8px">'+
       '<input class="textin" id="devkeynew" type="password" inputmode="numeric" autocomplete="off" placeholder="新しい暗証番号" style="margin-top:8px">'+
       '<input class="textin" id="devkeyconfirm" type="password" inputmode="numeric" autocomplete="off" placeholder="確認のためもう一度" style="margin-top:8px">'+
       (damplowDevKeyErr ? '<div class="syncstat err">'+esc(damplowDevKeyErr)+'</div>' : '')+

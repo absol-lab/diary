@@ -972,7 +972,7 @@ function damplowAppMode(){ return damplowAppModeState; }
 function damplowDeveloperMode(){ return damplowAppModeState==='developer'; }
 function damplowDeveloperKeyHash(){ try{ return localStorage.getItem(DAMPLOW_DEVKEY_LS)||''; }catch(e){ return ''; } }
 function damplowDeveloperKeySet(){ return !!damplowDeveloperKeyHash(); }
-/* v7.152 (Shoma 2026-12-17 22:24, same form as Arcanum):
+/* v7.153 (Shoma 2026-12-17 22:24, same form as Arcanum):
    a default developer password is baked in as a hash only,
    so entering 開発者モード asks for the password from the
    very first time. Changing it in developer mode stores a
