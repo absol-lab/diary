@@ -109,6 +109,19 @@ let damplowDevKeyPin='';
    entered on the same calculator as the other passcodes.
    Digits only collect; judgement happens on =, with the
    same correct/wrong sounds (actressLockResult). */
+/* v7.247 (Shoma 2026-12-18 06:33): the developer-mode
+   calculator screen is the usual calculator screen, like
+   login -- no pale card behind it, no explanation text,
+   no 戻る button. Tapping around the calculator returns
+   to settings; taps on the calculator case itself (keys
+   included) never return. */
+function damplowDeveloperOutsideTap(ev){
+  if(settingsPanel !== 'developer') return false;
+  const t = ev && ev.target;
+  if(t && t.closest && t.closest('.fxcase')) return false;
+  closeSettingsPanel();
+  return true;
+}
 function damplowDeveloperCalcKey(k){
   if(k === 'del'){ actressLockBeep(697, 0.09); damplowDevKeyPin = damplowDevKeyPin.slice(0, -1); }
   else if(k === 'C'){ actressLockBeep(697, 0.12); damplowDevKeyPin = ''; }
@@ -487,17 +500,17 @@ function renderSettingsPanel(){
   $('settingsmain').style.display='none';
   const p=$('settingspanel'); p.style.display='block';
   if(settingsPanel==='developer'){
-    p.innerHTML = panelShell('開発者モード',
-      '<div class="setbox">'+
-      '<div class="setlabel">今のモード：'+esc(damplowModeLabel())+'</div>'+
-      '<div class="syncstat">'+esc(damplowModeDetail())+'</div>'+
+    p.innerHTML =
+      '<div onclick="damplowDeveloperOutsideTap(event)" style="position:fixed;inset:0;z-index:10010;overflow-y:auto;background:var(--tex-teal,#008080);padding:calc(18px + env(safe-area-inset-top,0px)) 0 calc(104px + env(safe-area-inset-bottom,0px));box-sizing:border-box">'+
+      '<div style="max-width:320px;margin:18px auto 0;padding:0 16px;text-align:center;color:#fff;font-size:20px;font-weight:700;letter-spacing:.12em">開発者モード</div>'+
       (damplowDeveloperMode()
-        ? '<div class="syncstat">日記・Todo・メモ・人間的魅力・家計簿・素材図鑑と同期の設定が使えます。選んだ表示は端末に保存され、開き直しても同じ表示から始まります。</div>'+
-          '<div class="setrow"><button class="btn" onclick="damplowLeaveDeveloperMode()">通常表示に戻す</button></div>'
-        : '<div class="syncstat">通常表示では日記・Todo・メモ・人間的魅力・家計簿・素材図鑑は表示されません。開発者モードにすると全部入りになります。選んだ表示は端末に保存され、開き直しても同じ表示から始まります。</div>'+
+        ? '<div style="max-width:320px;margin:14px auto 0;padding:0 16px;text-align:center;color:#fff;line-height:1.7">今のモード：'+esc(damplowModeLabel())+'<br>'+esc(damplowModeDetail())+'</div>'+
+          '<div style="text-align:center;margin-top:18px"><button class="btn" onclick="damplowLeaveDeveloperMode()">通常表示に戻す</button></div>'
+        : '<div style="max-width:320px;margin:14px auto 0;text-align:center;padding:0 16px">'+
           damplowCalculatorHTML(damplowDevKeyPin, 'damplowDeveloperCalcKey')+
-          (damplowDevKeyErr ? '<div class="syncstat err">'+esc(damplowDevKeyErr)+'</div>' : ''))+
-      '</div>');
+          (damplowDevKeyErr ? '<div style="color:#fff;margin-top:2px">'+esc(damplowDevKeyErr)+'</div>' : '')+
+          '</div>')+
+      '</div>';
     if(!damplowDeveloperMode()){ actressLockLoadSounds(); actressLockLoadShotgun(); actressLockLoadRegister(); }
   }
   else if(settingsPanel==='text'){
