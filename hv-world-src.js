@@ -8616,6 +8616,32 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   var standVoiceSrc = null, standVoiceGain = null,
       standVoiceOwner = null;
+  /* App leave (Shoma 2026-12-17 19:10): Diego's call kept
+     sounding after leaving the app. BGM pauses its media
+     elements on hide, but this voice is a BufferSource wired
+     straight to the shared context destination, and that
+     context keeps running under the ambient audio session --
+     so the line played on in the background. Stop and
+     disconnect it the moment the app leaves the screen or
+     loses focus, and never start it while hidden. */
+  function stopStandVoice() {
+    var src = standVoiceSrc, gain = standVoiceGain;
+    standVoiceSrc = null; standVoiceGain = null;
+    standVoiceOwner = null;
+    if (src) {
+      src.onended = null;
+      try { src.stop(); } catch (e) {}
+      try { src.disconnect(); } catch (e) {}
+    }
+    if (gain) {
+      try { gain.disconnect(); } catch (e) {}
+    }
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) stopStandVoice();
+  });
+  window.addEventListener("pagehide", stopStandVoice);
+  window.addEventListener("blur", stopStandVoice);
   function updateStandVoiceGain() {
     if (!standVoiceGain || typeof window.HVEraContext !== "function")
       return;
@@ -8626,17 +8652,30 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       standVoiceGain.gain.setTargetAtTime(g, ctx.currentTime, 0.08);
     } catch (e) {}
   }
-  function playStandVoice(owner) {
+  function playStandVoice(owner, now) {
+    if (document.hidden) return;
+    /* Single-flight + cooldown (Shoma 2026-12-17 19:11: the
+       line shouted ~100 times overlapping). Both Diegos hunt-
+       tick every frame and ownership of the one shared stand
+       flipped between them, so this ran every frame and
+       restarted the line each time. A line already playing is
+       never stopped or restarted, and no new shout may start
+       within 9s of the last one -- the timestamp lives on
+       window so even a duplicated world instance cannot
+       double-shout. */
+    if (standVoiceSrc) {
+      standVoiceOwner = owner || standVoiceOwner;
+      updateStandVoiceGain();
+      return;
+    }
+    var t = now == null ? performance.now() : now;
+    if (t - (window.__damplowStandVoiceAt || 0) < 9000) return;
     loadStandVoice();
     if (!standVoiceBuf || typeof window.HVEraContext !== "function")
       return;
     try {
       var ctx = window.HVEraContext();
       if (ctx.state !== "running") ctx.resume();
-      if (standVoiceSrc) {
-        try { standVoiceSrc.stop(); } catch (e) {}
-        standVoiceSrc = null; standVoiceGain = null;
-      }
       var src = ctx.createBufferSource();
       src.buffer = standVoiceBuf;
       var gain = ctx.createGain();
@@ -8645,11 +8684,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         standVoiceDistance(standVoiceOwner));
       src.connect(gain); gain.connect(ctx.destination);
       standVoiceSrc = src; standVoiceGain = gain;
+      window.__damplowStandVoiceAt = t;
       src.onended = function () {
-        if (standVoiceSrc === src) {
-          standVoiceSrc = null; standVoiceGain = null;
-          standVoiceOwner = null;
-        }
+        if (standVoiceSrc === src) stopStandVoice();
       };
       src.start();
     } catch (e) {}
@@ -8678,13 +8715,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       standCall.isPickable = false;
     }
     loadStandCallBubble();
-    playStandVoice(owner);
+    playStandVoice(owner, now);
     standCall.setEnabled(true);
     standCallUntil = now + 3900; // matches the 3.8s voice line
   }
   loadStandCallBubble(); // prefetch into cache before first fight
   loadStandVoice(); // same for the voice line
-  function summonStand(now, until, owner) {
+  function summonStand(now, until, owner, force) {
     if (!dReady) return;
     /* v7.96 (Shoma: The World still does not come out): the stand
        only ever answered to the Sketchfab Diego (person6). The
@@ -8694,6 +8731,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        it accompanies whichever of them is hunting/fighting. */
     owner = owner || person6;
     var ownerKey = owner === person8 ? "diegoAsbr" : "diego";
+    /* Ownership lock (Shoma 2026-12-17 19:11): both Diegos
+       hunt-tick every frame; without this, each tick stole the
+       one shared stand from the other, re-ran the appear
+       transition and re-shouted the call every frame (~100
+       overlapping shouts). Whoever called it out first keeps
+       it until it vanishes; only a brawl start (force) may
+       take it over, exactly once. */
+    if ((stand.state === "appear" || stand.state === "accompany") &&
+        stand.owner !== owner && !force) {
+      stand.until = Math.max(stand.until, until || now + 14000);
+      return;
+    }
     if (stand.state === "hidden" || stand.state === "vanish" ||
         stand.owner !== owner) {
       stand.state = "appear"; stand.t = 0;
@@ -9953,9 +10002,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     fight.phase = "approach"; fight.t = 0; fight.strikes = 0;
     // The World comes out the moment either Diego's brawl starts
     if (fa.key === "diego" || fa.key === "diegoAsbr")
-      summonStand(now, now + 30000, fa.p);
+      summonStand(now, now + 30000, fa.p, true);
     else if (fb.key === "diego" || fb.key === "diegoAsbr")
-      summonStand(now, now + 30000, fb.p);
+      summonStand(now, now + 30000, fb.p, true);
     fight.clip = null; fight.hitClip = null;
     fight.midX = midX; fight.midZ = midZ; fight.axis = axis;
     fight.cirDir = Math.random() < 0.5 ? -1 : 1;
