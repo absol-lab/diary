@@ -579,13 +579,21 @@ toolsEl.appendChild(northBtn);
    again. A fresh key makes the old implicit/explicit 3D choice
    stop trapping the town on open; the button still opts into 3D
    and that explicit choice is saved. */
+/* v7.48 (Shoma 2026-12-17 10:49): the 3D town is disabled, not
+   deleted -- it made Damphouse too heavy. No toggle button is
+   shown, a saved 3D choice cannot open it, and city3d.js is
+   never loaded, so it cannot compete with Damphouse. To bring
+   it back after lightening it, flip this one flag to true. */
+var CITY3D_ENABLED=false;
 var city3dOn=false;
-try{city3dOn=localStorage.getItem("hvDampcity3DV742")==="1";}catch(e){}
+try{city3dOn=CITY3D_ENABLED&&localStorage.getItem("hvDampcity3DV742")==="1";}catch(e){}
 var city3dLoading=false,city3dKeyBump=0,city3dGzMsg=false,city3dLoadMsg=false;
+var city3dDisabledDisposed=false;
 var city3dSlowFrames=0,city3dLastFrameT=0,city3dGraceUntil=0;
 var city3dBtn=document.createElement("button");city3dBtn.type="button";
 city3dBtn.className="sc-tool";
 city3dBtn.addEventListener("click",function(){
+ if(!CITY3D_ENABLED)return;
  city3dOn=!city3dOn;
  try{localStorage.setItem("hvDampcity3DV742",city3dOn?"1":"0");}catch(e){}
  city3dSlowFrames=0;city3dLastFrameT=0;city3dLoadMsg=false;
@@ -595,12 +603,12 @@ city3dBtn.addEventListener("click",function(){
  syncTools();
  msg=city3dOn?"3Dの街（段階1：静的な街）":"2Dの街";
  updateStatus();});
-toolsEl.appendChild(city3dBtn);
+if(CITY3D_ENABLED)toolsEl.appendChild(city3dBtn);
 function city3dEnsureScript(){
- if(window.DampCity3D||city3dLoading)return;
+ if(!CITY3D_ENABLED||window.DampCity3D||city3dLoading)return;
  city3dLoading=true;
  var sc=document.createElement("script");
- sc.src="city3d.js?v=747";
+ sc.src="city3d.js?v=748";
  sc.onload=function(){city3dLoading=false;};
  sc.onerror=function(){city3dLoading=false;city3dOn=false;
   try{localStorage.setItem("hvDampcity3DV742","0");}catch(e){}
@@ -609,6 +617,14 @@ function city3dEnsureScript(){
  document.head.appendChild(sc);
 }
 function city3dFrame(dt){
+ if(!CITY3D_ENABLED){
+  city3dOn=false;
+  if(window.DampCity3D&&!city3dDisabledDisposed){
+   city3dDisabledDisposed=true;
+   try{DampCity3D.dispose();}catch(e){}
+  }
+  return false;
+ }
  if(typeof gz!=="undefined"&&gz.mode!=="absent"&&gz.mode!=="omen"){
   if(window.DampCity3D)DampCity3D.hide();
   if(!city3dGzMsg){city3dGzMsg=true;
