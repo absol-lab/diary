@@ -834,7 +834,7 @@ function syncHeliWeapons(){
  var on=!!(streetMode&&streetCam.heli);
  [heliMgBtn,heliMslBtn,heliModeBtn].forEach(
   function(b){b.style.display=on?"block":"none";});
- /* v7.177 (Shoma 2026-12-17 23:43): the levers are
+ /* v7.179 (Shoma 2026-12-17 23:43): the levers are
     always there in heli view. They used to appear only
     after flipping to manual, so the drawn stick and
     collective looked operable but did nothing. */
@@ -1031,7 +1031,7 @@ function heliLever(css,vertical,label){
  base._knob=knob;base._end=function(){end(null);};
  return base;
 }
-/* v7.177: pads in the bottom corners, clear of the
+/* v7.179: pads in the bottom corners, clear of the
    weapon buttons in the panel centre and of the
    anomaly button at bottom-right. Always shown in
    heli view; grabbing one engages manual flight. */
