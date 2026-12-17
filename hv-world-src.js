@@ -3914,7 +3914,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
 
   /* ================= mirror + glass reflections ================= */
   var reflectionTextures = [];
-  /* v7.123 (Shoma 2026-12-17 19:18: mirror is a flat slab):
+  /* v7.124 (Shoma 2026-12-17 19:18: mirror is a flat slab):
      the quality governor used to set refreshRate = 0 at
      level >= 2, and it starts (and stays) at the safe
      level 3 -- Babylon refreshRate 0 renders ONCE, so every
@@ -16311,7 +16311,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      so a device that cannot sustain the passes froze at
      any resolution. The governor sheds PASSES instead:
      level 1 slows shadow/reflection refresh, level 2
-     slows reflections further and stops bloom (v7.123:
+     slows reflections further and stops bloom (v7.124:
      reflections are never stopped -- refreshRate 0 froze
      them into flat slabs), level 3 freezes pendant/
      bonfire shadow maps (lights still illuminate). It
@@ -16345,7 +16345,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     shadows.getShadowMap().refreshRate = L >= 3 ? 0 : L === 2 ? 3 : L === 1 ? 2 : 1; /* v7.67: safe level = render once, 10s refresh in updateEnvironment */
     if (L >= 3 && shadows.getShadowMap().resetRefreshCounter) shadows.getShadowMap().resetRefreshCounter();
     reflectionTextures.forEach(function (t) {
-      /* v7.123: never 0 -- refreshRate 0 renders once and
+      /* v7.124: never 0 -- refreshRate 0 renders once and
          the mirror/glass/puddle froze into flat slabs */
       t.refreshRate = reflectionRateFor(t.name,
         t._hvBaseRate || (t.name === "wallMirror" ? 1 : 2), L);
