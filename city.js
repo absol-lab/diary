@@ -1668,13 +1668,7 @@ function syncTools(){
   weatherModeBtn.innerHTML=(window.damplowWeatherSim&&
    damplowWeatherSim.buttonIconHtml)
    ?damplowWeatherSim.buttonIconHtml(_wx2)
-   :'<span style="display:flex;align-items:center;'+
-     'justify-content:center;line-height:0">'+
-     '<svg class="damplow-weather-pixel-icon" '+
-     'data-weather-pixel-icon="cloud" viewBox="0 0 16 16" '+
-     'width="32" height="32" aria-hidden="true" '+
-     'shape-rendering="crispEdges" '+
-     'style="display:block;image-rendering:pixelated"><rect x="4" y="1" width="3" height="1" fill="#000000"/><rect x="9" y="1" width="3" height="1" fill="#000000"/><rect x="2" y="2" width="2" height="1" fill="#000000"/><rect x="4" y="2" width="3" height="1" fill="#ffffff"/><rect x="7" y="2" width="2" height="1" fill="#000000"/><rect x="9" y="2" width="3" height="1" fill="#ffffff"/><rect x="12" y="2" width="2" height="1" fill="#000000"/><rect x="1" y="3" width="1" height="1" fill="#000000"/><rect x="2" y="3" width="12" height="1" fill="#ffffff"/><rect x="14" y="3" width="1" height="1" fill="#000000"/><rect x="0" y="4" width="1" height="1" fill="#000000"/><rect x="1" y="4" width="14" height="1" fill="#ffffff"/><rect x="15" y="4" width="1" height="1" fill="#000000"/><rect x="0" y="5" width="1" height="1" fill="#000000"/><rect x="1" y="5" width="2" height="1" fill="#ffffff"/><rect x="3" y="5" width="1" height="1" fill="#808080"/><rect x="4" y="5" width="6" height="1" fill="#ffffff"/><rect x="10" y="5" width="1" height="1" fill="#808080"/><rect x="11" y="5" width="4" height="1" fill="#ffffff"/><rect x="15" y="5" width="1" height="1" fill="#000000"/><rect x="0" y="6" width="1" height="1" fill="#000000"/><rect x="1" y="6" width="14" height="1" fill="#ffffff"/><rect x="15" y="6" width="1" height="1" fill="#000000"/><rect x="0" y="7" width="1" height="1" fill="#000000"/><rect x="1" y="7" width="2" height="1" fill="#ffffff"/><rect x="3" y="7" width="2" height="1" fill="#808080"/><rect x="5" y="7" width="2" height="1" fill="#ffffff"/><rect x="7" y="7" width="2" height="1" fill="#808080"/><rect x="9" y="7" width="2" height="1" fill="#ffffff"/><rect x="11" y="7" width="4" height="1" fill="#808080"/><rect x="15" y="7" width="1" height="1" fill="#000000"/><rect x="1" y="8" width="14" height="1" fill="#000000"/></svg></span>';
+   :'<span data-weather-icon="cloud" style="display:block;width:32px;height:32px"></span>';
  }
  weatherModeBtn.classList.toggle("on",_wx2.id!=="real");
  weatherModeBtn.setAttribute("aria-pressed",
