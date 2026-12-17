@@ -171,24 +171,82 @@ function renderHome(){
     return e;
   }
   var pmStyle = pmEl('style');
+  /* iPhone 写真アプリの編集画面の形 (翔万 2026-12-18 04:49):
+     黒地に写真を大きく、上に閉じる/保存、下は選んだ1項目だけの
+     大きなスライダー＋横スクロールの丸アイコン列。12項目を
+     2列に詰めると右が切れて窮屈だったので、その形は廃止。 */
   pmStyle.textContent =
-    '.pmind-photo{position:absolute;inset:0;z-index:40;background:#111;' +
-    'display:flex;flex-direction:column}' +
-    '.pmind-photo canvas.pmind-shot{flex:1 1 auto;min-height:0;width:100%;' +
-    'image-rendering:pixelated;display:block}' +
-    '.pmind-panel{background:#c0c0c0;color:#111;border-top:2px solid #fff;' +
-    'box-shadow:0 -2px 0 #404040;padding:6px 8px 8px;max-height:58%;' +
-    'overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}' +
-    '.pmind-panel h3{margin:0 0 2px;font-size:13px}' +
-    '.pmind-note{font-size:11px;margin:0 0 6px;color:#333}' +
-    '.pmind-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}' +
-    '.pmind-row{display:flex;align-items:center;gap:6px;font-size:11px}' +
-    '.pmind-row label{flex:0 0 86px;white-space:nowrap}' +
-    '.pmind-row input{flex:1 1 auto;min-width:0}' +
-    '.pmind-row output{flex:0 0 30px;text-align:right;font-variant-numeric:tabular-nums}' +
-    '.pmind-btns{display:flex;gap:6px;margin-top:8px}' +
-    '.pmind-btns button{flex:1 1 0;height:36px;font-size:13px;' +
-    '-webkit-touch-callout:none;user-select:none}' +
+    '.pmind-photo{position:absolute;inset:0;z-index:40;background:#000;' +
+    'color:#fff;display:flex;flex-direction:column;overflow:hidden;' +
+    'font-family:-apple-system,"Hiragino Sans",sans-serif}' +
+    '.pmind-photo *{box-sizing:border-box;-webkit-touch-callout:none}' +
+    '.pmind-top{flex:0 0 auto;display:flex;align-items:center;' +
+    'justify-content:space-between;padding:10px 16px 6px}' +
+    '.pmind-top button{background:none;border:0;color:#fff;font-size:16px;' +
+    'padding:8px 4px;min-width:64px;user-select:none}' +
+    '.pmind-top .pmind-save{color:#ffd60a;font-weight:700;text-align:right}' +
+    '.pmind-top .pmind-cancel{text-align:left}' +
+    '.pmind-top .pmind-title{font-size:15px;font-weight:600;color:#e5e5ea}' +
+    '.pmind-top .pmind-frame{min-width:0;border:1.5px solid #48484a;' +
+    'border-radius:999px;padding:5px 12px;font-size:14px;color:#e5e5ea}' +
+    '.pmind-stage{flex:1 1 auto;min-height:0;position:relative;' +
+    'display:flex;align-items:center;justify-content:center;background:#000}' +
+    '.pmind-photo canvas.pmind-shot{width:100%;height:100%;' +
+    'object-fit:contain;image-rendering:pixelated;display:block}' +
+    '.pmind-hint{position:absolute;left:50%;bottom:8px;' +
+    'transform:translateX(-50%);font-size:11px;color:rgba(255,255,255,.75);' +
+    'background:rgba(0,0,0,.45);border-radius:999px;padding:3px 10px;' +
+    'pointer-events:none;white-space:nowrap}' +
+    '.pmind-panel{flex:0 0 auto;background:#1c1c1e;' +
+    'padding:10px 0 calc(8px + env(safe-area-inset-bottom));' +
+    'border-top:1px solid #2c2c2e}' +
+    '.pmind-head{display:flex;align-items:baseline;gap:10px;' +
+    'padding:0 20px;min-height:30px}' +
+    '.pmind-head .pmind-name{font-size:17px;font-weight:600}' +
+    '.pmind-head .pmind-val{font-size:15px;color:#ffd60a;' +
+    'font-variant-numeric:tabular-nums}' +
+    '.pmind-head .pmind-reset-one{margin-left:auto;background:#2c2c2e;' +
+    'border:0;color:#e5e5ea;font-size:13px;border-radius:999px;' +
+    'padding:6px 14px;user-select:none}' +
+    '.pmind-slider-wrap{position:relative;padding:6px 22px 2px}' +
+    '.pmind-zero{position:absolute;left:50%;top:8px;width:2px;height:22px;' +
+    'margin-left:-1px;background:#ffd60a;border-radius:1px;' +
+    'pointer-events:none}' +
+    '.pmind-bigslider{-webkit-appearance:none;appearance:none;width:100%;' +
+    'height:44px;margin:0;background:transparent;touch-action:pan-y}' +
+    '.pmind-bigslider::-webkit-slider-runnable-track{height:26px;' +
+    'background:repeating-linear-gradient(90deg,#8e8e93 0 2px,' +
+    'transparent 2px 11px) center/100% 18px no-repeat}' +
+    '.pmind-bigslider::-webkit-slider-thumb{-webkit-appearance:none;' +
+    'width:30px;height:30px;margin-top:-2px;border-radius:50%;' +
+    'background:#fff;border:1px solid rgba(0,0,0,.35);' +
+    'box-shadow:0 1px 6px rgba(0,0,0,.6)}' +
+    '.pmind-bigslider::-moz-range-track{height:26px;' +
+    'background:repeating-linear-gradient(90deg,#8e8e93 0 2px,' +
+    'transparent 2px 11px) center/100% 18px no-repeat}' +
+    '.pmind-bigslider::-moz-range-thumb{width:29px;height:29px;' +
+    'border-radius:50%;background:#fff;border:1px solid rgba(0,0,0,.35)}' +
+    '.pmind-strip{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;' +
+    'padding:8px 14px 2px;touch-action:pan-x;' +
+    '-webkit-overflow-scrolling:touch;scrollbar-width:none}' +
+    '.pmind-strip::-webkit-scrollbar{display:none}' +
+    '.pmind-tool{flex:0 0 68px;background:none;border:0;color:#e5e5ea;' +
+    'display:flex;flex-direction:column;align-items:center;gap:5px;' +
+    'padding:2px 0 0;user-select:none}' +
+    '.pmind-ic{position:relative;width:52px;height:52px;border-radius:50%;' +
+    'border:1.5px solid #48484a;display:flex;align-items:center;' +
+    'justify-content:center;color:#e5e5ea;overflow:hidden;background:#2c2c2e}' +
+    '.pmind-ic svg{width:26px;height:26px}' +
+    '.pmind-tool.on{color:#ffd60a}' +
+    '.pmind-tool.on .pmind-ic{border-color:#ffd60a;color:#ffd60a}' +
+    '.pmind-tool .pmind-tlabel{font-size:11px;line-height:1.15;' +
+    'white-space:nowrap}' +
+    '.pmind-dot{width:5px;height:5px;border-radius:50%;' +
+    'background:transparent}' +
+    '.pmind-tool.mod .pmind-dot{background:#ffd60a}' +
+    '.pmind-foot{display:flex;justify-content:center;padding-top:4px}' +
+    '.pmind-foot button{background:none;border:0;color:#98989f;' +
+    'font-size:13px;padding:6px 12px;user-select:none}' +
     '.pmind-bubble{position:absolute;z-index:35;max-width:72%;' +
     'background:#fffdf4;color:#1a1a1a;border:2px solid #222;border-radius:10px;' +
     'padding:7px 10px 8px;pointer-events:none;transform:translate(-50%,-100%);' +
@@ -275,29 +333,76 @@ function renderHome(){
       localStorage.getItem('damplow.photoGrade.v1') || 'null'));
   } catch (e) {}
   var pmPhoto = null; /* {root, srcCanvas, shot, ctx, btn} */
+  /* [key, 名前, min, max, アイコン列の短い名前, アイコン種別] */
   var PM_SLIDERS = [
-    ['temp', '色温度', -100, 100], ['contrast', 'コントラスト', -100, 100],
-    ['whites', 'ホワイト', -100, 100], ['blacks', 'ブラック', -100, 100],
-    ['clarity', '明瞭度', -100, 100], ['saturation', '彩度', -100, 100],
-    ['shadowHue', 'シャドウの色相', 0, 360],
-    ['shadowDensity', 'シャドウの濃さ', 0, 100],
-    ['midHue', 'ミドルトーンの色相', 0, 360],
-    ['midDensity', 'ミドルトーンの濃さ', 0, 100],
-    ['highHue', 'ハイライトの色相', 0, 360],
-    ['highDensity', 'ハイライトの濃さ', 0, 100]
+    ['temp', '色温度', -100, 100, '色温度', 'temp'],
+    ['contrast', 'コントラスト', -100, 100, 'コントラスト', 'contrast'],
+    ['whites', 'ホワイト', -100, 100, 'ホワイト', 'sun'],
+    ['blacks', 'ブラック', -100, 100, 'ブラック', 'moon'],
+    ['clarity', '明瞭度', -100, 100, '明瞭度', 'clarity'],
+    ['saturation', '彩度', -100, 100, '彩度', 'drop'],
+    ['shadowHue', 'シャドウの色相', 0, 360, 'シャドウ色', 'hue'],
+    ['shadowDensity', 'シャドウの濃さ', 0, 100, 'シャドウ濃さ', 'density'],
+    ['midHue', 'ミドルトーンの色相', 0, 360, 'ミドル色', 'hue'],
+    ['midDensity', 'ミドルトーンの濃さ', 0, 100, 'ミドル濃さ', 'density'],
+    ['highHue', 'ハイライトの色相', 0, 360, 'ハイライト色', 'hue'],
+    ['highDensity', 'ハイライトの濃さ', 0, 100, 'ハイライト濃さ', 'density']
   ];
+  var PM_ICONS = {
+    temp: '<path d="M10 4a2 2 0 0 1 4 0v8.3a4.5 4.5 0 1 1-4 0Z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="16.5" r="2" fill="currentColor"/>',
+    contrast: '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/>',
+    sun: '<circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
+    moon: '<path d="M19.5 15.5A8.5 8.5 0 1 1 8.5 4.5a7 7 0 0 0 11 11Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
+    clarity: '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
+    drop: '<path d="M12 3.5c3.2 4.2 6 7.8 6 11a6 6 0 1 1-12 0c0-3.2 2.8-6.8 6-11Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'
+  };
+  function pmToolIcon(slider) {
+    var ic = pmEl('span', 'pmind-ic');
+    if (slider[5] === 'hue') {
+      ic.style.background = 'conic-gradient(#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)';
+      ic.style.borderColor = 'rgba(255,255,255,.35)';
+    } else if (slider[5] === 'density') {
+      ic.setAttribute('data-density-icon', slider[0]);
+    } else {
+      ic.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+        PM_ICONS[slider[5]] + '</svg>';
+    }
+    return ic;
+  }
   function pmSaveGrade() {
     try {
       localStorage.setItem('damplow.photoGrade.v1', JSON.stringify(pmGrade));
     } catch (e) {}
   }
-  function pmRenderPhoto() {
+  /* フレーム縦横 (翔万 2026-12-18 04:51): 元の形 / 縦3:4 / 横4:3。
+     縦横は写真の中央を切り抜く形で、保存されるPNGもその形になる。 */
+  var PM_FRAMES = [
+    { key: 'original', label: '元の形', aspect: 0 },
+    { key: 'portrait', label: '縦', aspect: 3 / 4 },
+    { key: 'landscape', label: '横', aspect: 4 / 3 }
+  ];
+  var pmFrame = 'original';
+  try {
+    var savedFrame = localStorage.getItem('damplow.photoFrame.v1');
+    if (PM_FRAMES.some(function (f) { return f.key === savedFrame; }))
+      pmFrame = savedFrame;
+  } catch (e) {}
+  function pmFrameRect(w, h, frame) {
+    var f = PM_FRAMES.filter(function (x) { return x.key === frame; })[0];
+    if (!f || !f.aspect || !w || !h) return { x: 0, y: 0, w: w, h: h };
+    var cw = w, ch = Math.round(w / f.aspect);
+    if (ch > h) { ch = h; cw = Math.round(h * f.aspect); }
+    return { x: Math.round((w - cw) / 2), y: Math.round((h - ch) / 2),
+             w: cw, h: ch };
+  }
+  function pmRenderPhoto(gradeOverride) {
     if (!pmPhoto) return;
     var src = pmPhoto.srcCanvas, shot = pmPhoto.shot;
+    var r = pmPhoto.frameRect || { x: 0, y: 0, w: src.width, h: src.height };
     var ctx = shot.getContext('2d');
-    ctx.drawImage(src, 0, 0);
+    ctx.drawImage(src, r.x, r.y, r.w, r.h, 0, 0, shot.width, shot.height);
     var img = ctx.getImageData(0, 0, shot.width, shot.height);
-    pmGradePixels(img.data, pmGrade);
+    pmGradePixels(img.data, gradeOverride || pmGrade);
     ctx.putImageData(img, 0, 0);
   }
   var pmRenderQueued = false;
@@ -349,36 +454,15 @@ function renderHome(){
       }
       var root = pmEl('div', 'pmind-photo');
       root.setAttribute('aria-label', 'フォトモード');
-      var shot = pmEl('canvas', 'pmind-shot');
-      shot.width = srcCanvas.width; shot.height = srcCanvas.height;
-      root.appendChild(shot);
-      var panel = pmEl('div', 'pmind-panel');
-      panel.appendChild(pmEl('h3', null, 'フォトモード'));
-      panel.appendChild(pmEl('p', 'pmind-note',
-        '止めた写真の中だけ色味を変えられるよ。通常画面の雰囲気はそのまま。'));
-      var grid = pmEl('div', 'pmind-grid');
-      var outputs = {};
-      PM_SLIDERS.forEach(function (s) {
-        var row = pmEl('div', 'pmind-row');
-        var lab = pmEl('label', null, s[1]);
-        var input = pmEl('input');
-        input.type = 'range'; input.min = s[2]; input.max = s[3];
-        input.step = 1; input.value = pmGrade[s[0]];
-        input.setAttribute('aria-label', s[1]);
-        var out = pmEl('output', null, String(pmGrade[s[0]]));
-        outputs[s[0]] = { input: input, out: out };
-        input.addEventListener('input', function () {
-          pmGrade[s[0]] = +input.value;
-          out.textContent = input.value;
-          pmSaveGrade(); pmQueueRender();
-        });
-        row.appendChild(lab); row.appendChild(input); row.appendChild(out);
-        grid.appendChild(row);
-      });
-      panel.appendChild(grid);
-      var btns = pmEl('div', 'pmind-btns');
-      var saveBtn = pmEl('button', 'win95-btn', '写真を保存');
+
+      /* 上: 閉じる / 調整 / 保存 (写真アプリのキャンセル・完了の位置) */
+      var top = pmEl('div', 'pmind-top');
+      var closeBtn = pmEl('button', 'pmind-cancel', '閉じる');
+      closeBtn.type = 'button';
+      closeBtn.addEventListener('click', pmClosePhoto);
+      var saveBtn = pmEl('button', 'pmind-save', '保存');
       saveBtn.type = 'button';
+      saveBtn.setAttribute('aria-label', '写真を保存');
       saveBtn.addEventListener('click', function () {
         pmRenderPhoto();
         var a = document.createElement('a');
@@ -390,23 +474,162 @@ function renderHome(){
         a.href = shot.toDataURL('image/png');
         document.body.appendChild(a); a.click(); a.remove();
       });
-      var resetBtn = pmEl('button', 'win95-btn', '初期値に戻す');
-      resetBtn.type = 'button';
-      resetBtn.addEventListener('click', function () {
-        pmGrade = pmClampGrade(null);
-        PM_SLIDERS.forEach(function (s) {
-          outputs[s[0]].input.value = pmGrade[s[0]];
-          outputs[s[0]].out.textContent = String(pmGrade[s[0]]);
+      var frameBtn = pmEl('button', 'pmind-frame');
+      frameBtn.type = 'button';
+      frameBtn.setAttribute('aria-label', 'フレームを縦横に切り替える');
+      top.appendChild(closeBtn);
+      top.appendChild(pmEl('span', 'pmind-title', '調整'));
+      top.appendChild(frameBtn);
+      top.appendChild(saveBtn);
+      root.appendChild(top);
+
+      var stage = pmEl('div', 'pmind-stage');
+      var shot = pmEl('canvas', 'pmind-shot');
+      shot.width = srcCanvas.width; shot.height = srcCanvas.height;
+      stage.appendChild(shot);
+      stage.appendChild(pmEl('span', 'pmind-hint', '長押しで元の写真'));
+      root.appendChild(stage);
+      /* 長押しの間だけ無調整の元写真 (写真アプリの比較) */
+      var comparing = false;
+      function compareOn(e) {
+        if (comparing) return; comparing = true;
+        pmRenderPhoto(PM_GRADE_DEFAULT);
+        if (e && e.preventDefault) e.preventDefault();
+      }
+      function compareOff() {
+        if (!comparing) return; comparing = false; pmRenderPhoto();
+      }
+      shot.addEventListener('pointerdown', compareOn);
+      shot.addEventListener('pointerup', compareOff);
+      shot.addEventListener('pointerleave', compareOff);
+      shot.addEventListener('pointercancel', compareOff);
+      /* フレーム切替: 元の形→縦→横→元の形。切り抜きは中央。 */
+      function applyFrame() {
+        var r = pmFrameRect(srcCanvas.width, srcCanvas.height, pmFrame);
+        shot.width = r.w; shot.height = r.h;
+        if (pmPhoto) pmPhoto.frameRect = r;
+        var f = PM_FRAMES.filter(function (x) {
+          return x.key === pmFrame;
+        })[0];
+        frameBtn.textContent = '▭ ' + f.label;
+        frameBtn.setAttribute('aria-label',
+          'フレーム: ' + f.label + '。押すと縦横を切り替える');
+        pmRenderPhoto();
+      }
+      frameBtn.addEventListener('click', function () {
+        var i = PM_FRAMES.findIndex(function (x) {
+          return x.key === pmFrame;
         });
+        pmFrame = PM_FRAMES[(i + 1) % PM_FRAMES.length].key;
+        try {
+          localStorage.setItem('damplow.photoFrame.v1', pmFrame);
+        } catch (e) {}
+        applyFrame();
+      });
+
+      /* 下: 選んだ1項目の名前・値・大きなスライダー・アイコン列 */
+      var panel = pmEl('div', 'pmind-panel');
+      var head = pmEl('div', 'pmind-head');
+      var nameEl = pmEl('span', 'pmind-name');
+      var valEl = pmEl('span', 'pmind-val');
+      var resetOne = pmEl('button', 'pmind-reset-one', 'リセット');
+      resetOne.type = 'button';
+      head.appendChild(nameEl); head.appendChild(valEl);
+      head.appendChild(resetOne);
+      panel.appendChild(head);
+
+      var sliderWrap = pmEl('div', 'pmind-slider-wrap');
+      var zeroMark = pmEl('span', 'pmind-zero');
+      var slider = pmEl('input', 'pmind-bigslider');
+      slider.type = 'range'; slider.step = 1;
+      sliderWrap.appendChild(zeroMark);
+      sliderWrap.appendChild(slider);
+      panel.appendChild(sliderWrap);
+
+      var strip = pmEl('div', 'pmind-strip');
+      strip.setAttribute('role', 'tablist');
+      var tools = {};
+      var selected = PM_SLIDERS[0];
+      function fmtVal(s2) {
+        var v = pmGrade[s2[0]];
+        return (s2[2] < 0 && v > 0 ? '+' : '') + v;
+      }
+      function paintDensityIcons() {
+        PM_SLIDERS.forEach(function (s2) {
+          if (s2[5] !== 'density') return;
+          var ic = tools[s2[0]].icon;
+          var hueKey = s2[0].replace('Density', 'Hue');
+          var pct = pmGrade[s2[0]];
+          ic.style.background = 'linear-gradient(to top,hsl(' +
+            pmGrade[hueKey] + ',80%,55%) ' + pct + '%,#3a3a3c ' + pct + '%)';
+        });
+      }
+      function syncPanel(scroll) {
+        nameEl.textContent = selected[1];
+        valEl.textContent = fmtVal(selected);
+        slider.min = selected[2]; slider.max = selected[3];
+        slider.value = pmGrade[selected[0]];
+        slider.setAttribute('aria-label', selected[1]);
+        zeroMark.style.display = selected[2] < 0 ? '' : 'none';
+        PM_SLIDERS.forEach(function (s2) {
+          var t = tools[s2[0]];
+          t.btn.classList.toggle('on', s2 === selected);
+          t.btn.classList.toggle('mod',
+            pmGrade[s2[0]] !== PM_GRADE_DEFAULT[s2[0]]);
+          t.btn.setAttribute('aria-selected', s2 === selected ? 'true' : 'false');
+        });
+        paintDensityIcons();
+        if (scroll) {
+          var t2 = tools[selected[0]].btn;
+          strip.scrollTo({ left: t2.offsetLeft -
+            (strip.clientWidth - t2.clientWidth) / 2, behavior: 'smooth' });
+        }
+      }
+      PM_SLIDERS.forEach(function (s2) {
+        var t = pmEl('button', 'pmind-tool');
+        t.type = 'button';
+        t.setAttribute('role', 'tab');
+        t.setAttribute('aria-label', s2[1]);
+        var icon = pmToolIcon(s2);
+        t.appendChild(icon);
+        t.appendChild(pmEl('span', 'pmind-tlabel', s2[4]));
+        t.appendChild(pmEl('span', 'pmind-dot'));
+        t.addEventListener('click', function () {
+          selected = s2; syncPanel(true);
+        });
+        tools[s2[0]] = { btn: t, icon: icon };
+        strip.appendChild(t);
+      });
+      panel.appendChild(strip);
+
+      slider.addEventListener('input', function () {
+        pmGrade[selected[0]] = +slider.value;
+        valEl.textContent = fmtVal(selected);
+        tools[selected[0]].btn.classList.toggle('mod',
+          pmGrade[selected[0]] !== PM_GRADE_DEFAULT[selected[0]]);
+        paintDensityIcons();
         pmSaveGrade(); pmQueueRender();
       });
-      var closeBtn = pmEl('button', 'win95-btn', '閉じる');
-      closeBtn.type = 'button';
-      closeBtn.addEventListener('click', pmClosePhoto);
-      btns.appendChild(saveBtn); btns.appendChild(resetBtn);
-      btns.appendChild(closeBtn);
-      panel.appendChild(btns);
+      /* スライダーのダブルタップでその項目だけ初期値へ */
+      slider.addEventListener('dblclick', function () {
+        pmGrade[selected[0]] = PM_GRADE_DEFAULT[selected[0]];
+        pmSaveGrade(); syncPanel(false); pmQueueRender();
+      });
+      resetOne.addEventListener('click', function () {
+        pmGrade[selected[0]] = PM_GRADE_DEFAULT[selected[0]];
+        pmSaveGrade(); syncPanel(false); pmQueueRender();
+      });
+      var foot = pmEl('div', 'pmind-foot');
+      var resetAll = pmEl('button', null, '全部初期値に戻す');
+      resetAll.type = 'button';
+      resetAll.addEventListener('click', function () {
+        pmGrade = pmClampGrade(null);
+        pmSaveGrade(); syncPanel(false); pmQueueRender();
+      });
+      foot.appendChild(resetAll);
+      panel.appendChild(foot);
       root.appendChild(panel);
+
       /* gestures on the photo/panel must not rotate the world */
       ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove']
         .forEach(function (t) {
@@ -416,7 +639,8 @@ function renderHome(){
       wrap.appendChild(root);
       pmPhoto = { root: root, srcCanvas: srcCanvas, shot: shot, btn: btn };
       if (btn) btn.classList.add('on');
-      pmRenderPhoto();
+      syncPanel(false);
+      applyFrame();
     });
   }
   function pmAddPhotoButton() {
@@ -697,6 +921,7 @@ function renderHome(){
   window.DamplowPhotoMind = {
     gradePixels: pmGradePixels, clampGrade: pmClampGrade,
     innerVoice: pmInnerVoice, project: pmProject,
-    openPhoto: pmOpenPhoto, closePhoto: pmClosePhoto
+    openPhoto: pmOpenPhoto, closePhoto: pmClosePhoto,
+    frameRect: pmFrameRect, frames: PM_FRAMES
   };
 })();
