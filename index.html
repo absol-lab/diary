@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.111">
+<meta name="app-version" content="7.112">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -480,7 +480,7 @@ try{
       </div>
     </div>
   </div>
-  <script src="app-bgm-tracks.js?v=7111"></script>
+  <script src="app-bgm-tracks.js?v=7112"></script>
   <script>
   /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
@@ -635,14 +635,14 @@ try{
       },2000); /* v7.05: music 2s after entry, not 10s of silence */
     }
     var STAGES=[
-      {css:'app.css?v=7111',w:195},{css:'ui.css?v=7111',w:192},
-      {js:'app-core.js?v=7111',w:33},{js:'app-diary.js?v=7111',w:51},
-      {js:'app-settings.js?v=7111',w:72},{js:'app-sync.js?v=7111',w:17},
-      {js:'app-memo.js?v=7111',w:37},{js:'app-update.js?v=7111',w:4},
-      {js:'app-todo.js?v=7111',w:99},{js:'app-home.js?v=7111',w:8},
-      {js:'app-money.js?v=7111',w:19},{js:'app-init.js?v=7111',w:2},
-      {js:'app-bgm.js?v=7111',w:57},
-      {js:'app-sc2000.js?v=7111',w:30}
+      {css:'app.css?v=7112',w:195},{css:'ui.css?v=7112',w:192},
+      {js:'app-core.js?v=7112',w:33},{js:'app-diary.js?v=7112',w:51},
+      {js:'app-settings.js?v=7112',w:72},{js:'app-sync.js?v=7112',w:17},
+      {js:'app-memo.js?v=7112',w:37},{js:'app-update.js?v=7112',w:4},
+      {js:'app-todo.js?v=7112',w:99},{js:'app-home.js?v=7112',w:8},
+      {js:'app-money.js?v=7112',w:19},{js:'app-init.js?v=7112',w:2},
+      {js:'app-bgm.js?v=7112',w:57},
+      {js:'app-sc2000.js?v=7112',w:30}
     ];
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
     /* v7.01 (Shoma 2026-12-16 11:02: settings from the
@@ -1216,7 +1216,7 @@ try{
            serve the broken cached bundle first on every
            device. Releases that do not touch the bundle
            keep the previous URL and its cache. */
-        sc.src='hv-world.js?v=7111'+(retry?('&r='+retry+'_'+Date.now()):'');
+        sc.src='hv-world.js?v=7112'+(retry?('&r='+retry+'_'+Date.now()):'');
         sc.async=true;
         sc.onload=function(){
           if(window.HVWorld) done(null);
@@ -1429,18 +1429,44 @@ try{
        Loading music. v7.110 (18:18): Can't Touch This joins
        too. One of the three tracks is chosen at random on
        each launch; all audio files live only in the private
-       Drive relay, never in the public repo. */
+       Drive relay, never in the public repo.
+       v7.112 (18:28): the distorted Hammer clip plays through
+       once, then loops only its second half, so the quiet
+       intro and the silence after it do not come back on
+       every loop. The other tracks loop whole. */
     var BOOT_LOADING_AUDIO_TRACKS=[
       {file:'damplow-loading-audio.json',bytes:303744},
       {file:'damplow-loading-audio-bad-boys.json',bytes:4441733,
        title:'Bad Boys'},
       {file:'damplow-loading-audio-cant-touch-this.json',bytes:135716,
-       title:"Can't Touch This"}
+       title:"Can't Touch This",loopStartRatio:0.5}
     ];
     var BOOT_LOADING_AUDIO_CACHE='damplow-loading-audio-v1';
     function bootLoadingAudioPick(){
       return BOOT_LOADING_AUDIO_TRACKS[
         Math.floor(Math.random()*BOOT_LOADING_AUDIO_TRACKS.length)];
+    }
+    function bootLoadingAudioLoopStart(la){
+      var ratio=la&&la.track&&la.track.loopStartRatio;
+      var dur=la&&la.audio&&la.audio.duration;
+      if(!ratio||!isFinite(dur)||dur<=0) return 0;
+      return dur*ratio;
+    }
+    function bootLoadingAudioWatchLoop(la){
+      if(!la||la.loopWatching) return;
+      la.loopWatching=true;
+      function tick(){
+        if(bootLoadingAudio!==la||!la.wanted){
+          la.loopWatching=false; return;
+        }
+        var audio=la.audio, loopStart=bootLoadingAudioLoopStart(la);
+        if(loopStart&&isFinite(audio.duration)&&
+           audio.currentTime>=audio.duration-0.03){
+          try{ audio.currentTime=loopStart; }catch(e){}
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
     }
     function stopLoadingAudio(){
       var la=bootLoadingAudio; if(!la) return;
@@ -1452,8 +1478,9 @@ try{
       var la=bootLoadingAudio; if(!la) return false;
       la.wanted=true;
       try{
-        la.audio.loop=true;
+        la.audio.loop=!(la.track&&la.track.loopStartRatio);
         la.audio.volume=la.ready?0.8:0;
+        bootLoadingAudioWatchLoop(la);
         var pp=la.audio.play();
         if(pp&&pp.catch) pp.catch(function(){});
         return true;
@@ -1535,9 +1562,20 @@ try{
       var track=bootLoadingAudioPick();
       var audio=new Audio(
         'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==');
-      audio.loop=true; audio.volume=0; audio.preload='auto';
+      audio.loop=!track.loopStartRatio;
+      audio.volume=0; audio.preload='auto';
       bootLoadingAudio={audio:audio,url:null,ready:false,
-        wanted:false,failed:false,promise:null,track:track};
+        wanted:false,failed:false,promise:null,track:track,
+        loopWatching:false};
+      audio.addEventListener('ended',function(){
+        var la=bootLoadingAudio;
+        if(!la||la.audio!==audio||!la.wanted||!loading) return;
+        var loopStart=bootLoadingAudioLoopStart(la);
+        if(!loopStart) return;
+        try{ audio.currentTime=loopStart; }catch(e){}
+        var pp=audio.play();
+        if(pp&&pp.catch) pp.catch(function(){});
+      });
       window.__damplowBootLoadingAudio=bootLoadingAudio;
       document.addEventListener('visibilitychange',function(){
         var la=bootLoadingAudio; if(!la) return;
@@ -1555,7 +1593,7 @@ try{
         la.url=URL.createObjectURL(choice.blob);
         try{ la.audio.pause(); }catch(e){}
         la.audio.src=la.url;
-        la.audio.loop=true;
+        la.audio.loop=!(la.track&&la.track.loopStartRatio);
         la.audio.preload='auto';
         try{ la.audio.load(); }catch(e){}
         la.ready=true;
