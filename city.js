@@ -7499,7 +7499,8 @@ function gzDecodeBufs(){
          ["swimB64","swimBuf"],["seaB64","seaBuf"],
          ["trafficB64","trafficBuf"],["crowdB64","crowdBuf"],
          ["rotorB64","rotorBuf"],["radioBeepB64","radioBeepBuf"],
-         ["radioStaticB64","radioStaticBuf"]]
+         ["radioStaticB64","radioStaticBuf"],
+         ["thunderB64","thunderBuf"]]
   .filter(function(x){return gzAudio[x[0]]&&!gzAudio[x[1]];})[0];
  if(!pr)return;
  gzAudio.decoding=true;gzAudio.decodingSince=Date.now();
@@ -18987,6 +18988,295 @@ function drawGrain(w,h){
    explosion light the surrounding town at night, the
    flash turning night briefly to day. */
 var cityEnvCur=null,cityEnvAt=0;
+/* v7.213 (Shoma 2026-12-18 04:56): lightning actually
+   strikes. Thunder weather (simulated or real code
+   >=95) used to be rain only. Now a branched channel
+   falls to a real point in the town or the bay, the
+   whole environment flashes in the stepped flicker
+   of a real discharge (cityEnv lifts the night, so
+   Godzilla approaching over a midnight sea is lit
+   by it, surfaces and all -- not a white film), a
+   strong strike that lands on a tree, a park or a
+   roof can set it burning through the same gzIgnite
+   fire system (rain then fights it as usual), and
+   the thunderclap is a real CC0 field recording
+   arriving after the flash by the distance to the
+   strike (1 tile = 10m, sound ~343m/s). The bolt is
+   a depth item like everything else: behind
+   Godzilla it is occluded by him, in front of him
+   it crosses him -- depth order is not negotiable. */
+var cityLightning={next:1.4,strikes:[],active:false,
+ pending:null};
+function cityLightningEnvelope(age,strength){
+ if(age<0||age>0.85)return 0;
+ var v;
+ if(age<0.06)v=1;
+ else if(age<0.11)v=0.32;
+ else if(age<0.19)v=0.92;
+ else if(age<0.27)v=0.42;
+ else v=Math.max(0,1-(age-0.27)/0.52);
+ return v*(0.35+0.65*(strength||0.6));
+}
+function cityLightningFlash(){
+ var now=performance.now()/1000,s=0;
+ for(var i=0;i<cityLightning.strikes.length;i++){
+  var st=cityLightning.strikes[i];
+  s=Math.max(s,cityLightningEnvelope(now-st.at,
+   st.strength));
+ }
+ return s;
+}
+var _thunderLoadAt=0,_thunderLoaded=false;
+function cityThunderLoad(){
+ if(_thunderLoaded||gzAudio.thunderBuf)return;
+ if(Date.now()-_thunderLoadAt<20000)return;
+ _thunderLoadAt=Date.now();
+ var _q=(typeof APP_VERSION!=="undefined"?APP_VERSION:"")
+  .replace(".","");
+ fetch("city-thunder-b64.js?v="+_q).then(function(r){
+  if(!r.ok)throw new Error("thunder "+r.status);
+  return r.text();
+ }).then(function(t){
+  (0,eval)(t);
+  if(window.HV_THUNDER_B64&&!gzAudio.thunderBuf)
+   gzAudio.thunderB64=window.HV_THUNDER_B64;
+  try{delete window.HV_THUNDER_B64;}
+  catch(e){window.HV_THUNDER_B64=null;}
+  _thunderLoaded=!!(gzAudio.thunderB64||gzAudio.thunderBuf);
+  if(typeof gzDecodeBufs==="function")gzDecodeBufs();
+ }).catch(function(){_thunderLoadAt=0;});
+}
+function cityLightningCentre(w,h){
+ if(streetMode){
+  if(gz.mode!=="absent"&&gz.mode!=="omen")
+   return [gz.x,gz.y];
+  if(gz.omenRoute)return [gz.omenRoute.x,gz.omenRoute.y];
+  return [64,coastY(64)];
+ }
+ try{
+  var m=projMatrix(cam.rot),det=m[0]*m[3]-m[1]*m[2];
+  if(Math.abs(det)>1e-9){
+   var mc=viewMode==="top"
+    ?[MAP_CX*TW(),MAP_CY*TH()]
+    :[(MAP_CX-MAP_CY)*TW()/2,(MAP_CX+MAP_CY)*TH()/2];
+   var ex=w/2-cam.ox-mc[0],ey=h*0.46-cam.oy-mc[1];
+   var wx=MAP_CX+(ex*m[3]-ey*m[1])/det;
+   var wy=MAP_CY+(ey*m[0]-ex*m[2])/det;
+   if(isFinite(wx)&&isFinite(wy))
+    return [Math.max(2,Math.min(W-3,wx)),
+     Math.max(2,Math.min(H-3,wy))];
+  }
+ }catch(e){}
+ return [MAP_CX,MAP_CY];
+}
+function cityLightningTarget(w,h){
+ var c=cityLightningCentre(w,h);
+ var gzOn=gz.mode==="approach"||gz.mode==="walk"||
+  gz.mode==="leave"||gz.mode==="dead";
+ var roll=rnd(),x,y;
+ if(gzOn&&roll<0.34){
+  /* near him, often behind him from the viewer, so a
+     midnight approach is rim-lit by the discharge;
+     it does not strike him himself */
+  var vd=viewerDir();
+  var back=rnd()<0.62?1:-1;
+  var d=4+rnd()*11;
+  var side=(rnd()-0.5)*16;
+  x=gz.x-vd[0]*d*back-vd[1]*side;
+  y=gz.y-vd[1]*d*back+vd[0]*side;
+ }else if(roll<0.66){
+  /* biased to things that can catch: sample the
+     neighbourhood and keep the best fuel/tall point */
+  var best=null,bestScore=-1;
+  var rad=10+Math.min(26,14/Math.max(0.25,cam.zoom));
+  for(var i=0;i<16;i++){
+   var cx2=c[0]+(rnd()-0.5)*2*rad;
+   var cy2=c[1]+(rnd()-0.5)*2*rad*0.8;
+   var a=tile(Math.floor(cx2),Math.floor(cy2));
+   if(!a)continue;
+   var score=rnd()*0.4;
+   if(a.tree)score+=1.15;
+   if(a.t==="park")score+=0.75;
+   if(a.b)score+=0.55+
+    Math.min(0.8,gzBuildingHeight(a)/160);
+   if(score>bestScore){bestScore=score;best=[cx2,cy2];}
+  }
+  if(best){x=best[0];y=best[1];}
+ }
+ if(x==null){
+  var rad2=8+Math.min(30,16/Math.max(0.25,cam.zoom));
+  x=c[0]+(rnd()-0.5)*2*rad2;
+  y=c[1]+(rnd()-0.5)*2*rad2*0.8;
+ }
+ x=Math.max(1,Math.min(W-2,x));
+ y=Math.max(1,Math.min(H-2,y));
+ return {x:x,y:y,centre:c,
+  dist:Math.hypot(x-c[0],y-c[1])};
+}
+function cityLightningStrike(w,h,near){
+ var t=near||cityLightningTarget(w,h);
+ var strength=near&&near.strength!=null?near.strength
+  :0.38+0.62*Math.pow(rnd(),1.35);
+ var tx=Math.floor(t.x),ty=Math.floor(t.y);
+ var a=tile(tx,ty);
+ var groundZ=elevAt(t.x,t.y);
+ if(a&&a.b)groundZ+=gzBuildingHeight(a);
+ else if(a&&a.tree)groundZ+=14;
+ var cloudZ=groundZ+250+rnd()*130;
+ var topX=t.x+(rnd()-0.5)*7+(skyWind?skyWind.vx*6:0);
+ var topY=t.y+(rnd()-0.5)*7+(skyWind?skyWind.vy*6:0);
+ var pts=[],N=14,jx=0,jy=0;
+ for(var i=0;i<=N;i++){
+  var f=i/N;
+  if(i>0&&i<N){
+   jx+=(rnd()-0.5)*1.5;jy+=(rnd()-0.5)*1.5;
+   jx*=0.82;jy*=0.82;
+  }else{jx=0;jy=0;}
+  var sway=Math.sin(f*Math.PI);
+  pts.push([
+   topX+(t.x-topX)*f+jx*sway,
+   topY+(t.y-topY)*f+jy*sway,
+   cloudZ+(groundZ-cloudZ)*f]);
+ }
+ var branches=[];
+ var nb=2+Math.floor(rnd()*3);
+ for(var b=0;b<nb;b++){
+  var from=3+Math.floor(rnd()*7);
+  var bp=[pts[from]],bx=pts[from][0],by=pts[from][1],
+   bz=pts[from][2];
+  var dirx=(rnd()-0.5)*2,diry=(rnd()-0.5)*2;
+  var steps=3+Math.floor(rnd()*3);
+  for(var s2=0;s2<steps;s2++){
+   bx+=dirx*(0.7+rnd()*0.9);
+   by+=diry*(0.7+rnd()*0.9);
+   bz-=14+rnd()*26;
+   bp.push([bx,by,Math.max(groundZ+8,bz)]);
+  }
+  branches.push(bp);
+ }
+ var strike={x:t.x,y:t.y,tx:tx,ty:ty,groundZ:groundZ,
+  strength:strength,at:performance.now()/1000,
+  pts:pts,branches:branches,seed:rnd()*100,
+  sea:!!(a&&(a.t==="sea"||a.t==="water"))};
+ cityLightning.strikes.push(strike);
+ if(cityLightning.strikes.length>4)
+  cityLightning.strikes.shift();
+ /* a strong strike on fuel sometimes catches, even
+    in the rain; the fire then lives or dies by the
+    ordinary fire rules (rain decay, spread, trucks) */
+ if(strength>=0.78&&a&&!strike.sea){
+  var p=a.tree?0.62:(a.t==="park"?0.5:(a.b?0.30:0));
+  if(p>0&&rnd()<p){
+   gzIgnite(tx,ty,0.85+strength*0.55);
+   if(typeof gzScorchAdd==="function")
+    gzScorchAdd(tx+0.5,ty+0.5,0.4,0.6,false);
+   strike.ignited=true;
+  }
+ }
+ if(strength>0.8&&t.dist<13)
+  gz.shake=Math.max(gz.shake||0,
+   0.16*strength*(1-t.dist/16));
+ /* thunder arrives after the light, by distance */
+ cityThunderLoad();
+ if(gzAudio.thunderBuf&&!document.hidden){
+  var delay=Math.min(2.4,(t.dist||0)*0.029);
+  var vol=(0.30+0.70*strength)*
+   Math.exp(-(t.dist||0)/40);
+  gzPlayBuf(gzAudio.thunderBuf,Math.min(0.95,vol),
+   0.92+rnd()*0.14,delay,{direct:true,attack:0.004});
+ }
+ if(!near&&rnd()<0.28){
+  cityLightning.pending={t:0.16+rnd()*0.30,
+   x:t.x+(rnd()-0.5)*1.6,y:t.y+(rnd()-0.5)*1.6,
+   centre:t.centre,dist:t.dist,
+   strength:Math.min(1,strength*0.88)};
+ }
+ return strike;
+}
+function cityLightningUpdate(dt,w,h){
+ var now=performance.now()/1000;
+ cityLightning.strikes=cityLightning.strikes.filter(
+  function(s){return now-s.at<0.9;});
+ var env=cityEnv();
+ var on=env&&env.code!=null&&env.code>=95;
+ if(!on){
+  cityLightning.active=false;
+  cityLightning.pending=null;
+  cityLightning.next=1.1+rnd()*1.8;
+  return;
+ }
+ if(!cityLightning.active){
+  cityLightning.active=true;
+  cityLightning.next=Math.min(cityLightning.next,
+   0.7+rnd()*1.5);
+  cityThunderLoad();
+ }
+ if(cityLightning.pending){
+  cityLightning.pending.t-=dt;
+  if(cityLightning.pending.t<=0){
+   var p=cityLightning.pending;
+   cityLightning.pending=null;
+   cityLightningStrike(w,h,p);
+  }
+ }
+ cityLightning.next-=dt;
+ if(cityLightning.next<=0){
+  cityLightningStrike(w,h,null);
+  cityLightning.next=2.6+rnd()*6.5+
+   (rnd()<0.22?5+rnd()*7:0);
+ }
+}
+function cityLightningDraw(strike,scale){
+ var age=performance.now()/1000-strike.at;
+ var a=cityLightningEnvelope(age,strike.strength);
+ if(a<=0.01)return;
+ var paths=[strike.pts].concat(strike.branches);
+ ctx.save();
+ ctx.globalCompositeOperation="lighter";
+ ctx.lineCap="round";ctx.lineJoin="round";
+ var core=Math.max(1.1,(scale||1)*
+  (1.1+1.7*strike.strength));
+ var passes=[
+  [core*5.2,"rgba(120,150,255,"+(0.16*a).toFixed(3)+")"],
+  [core*2.4,"rgba(190,215,255,"+(0.38*a).toFixed(3)+")"],
+  [core,"rgba(255,255,255,"+(0.92*a).toFixed(3)+")"]];
+ for(var pi=0;pi<passes.length;pi++){
+  ctx.strokeStyle=passes[pi][1];
+  ctx.lineWidth=passes[pi][0];
+  for(var qi=0;qi<paths.length;qi++){
+   var path=paths[qi];
+   ctx.beginPath();
+   for(var i=0;i<path.length;i++){
+    var q=proj(path[i][0],path[i][1],path[i][2]);
+    if(i===0)ctx.moveTo(q[0],q[1]);
+    else ctx.lineTo(q[0],q[1]);
+   }
+   ctx.stroke();
+  }
+ }
+ ctx.restore();
+ var g=proj(strike.x,strike.y,strike.groundZ);
+ var tw=Math.max(8,TW());
+ gzSoftGlow(ctx,g[0],g[1],tw*(1.1+1.6*strike.strength),
+  tw*(0.55+0.8*strike.strength),
+  "205,225,255",0.55*a);
+ if(age<0.30){
+  ctx.save();
+  ctx.globalCompositeOperation="lighter";
+  ctx.strokeStyle="rgba(255,244,205,"+
+   (0.75*a*(1-age/0.30)).toFixed(3)+")";
+  ctx.lineWidth=Math.max(1,core*0.55);
+  ctx.beginPath();
+  for(var si=0;si<9;si++){
+   var ang=gzHash01(strike.seed+si*7.3)*6.283;
+   var len=tw*(0.35+gzHash01(strike.seed+si*3.1)*0.8);
+   ctx.moveTo(g[0],g[1]);
+   ctx.lineTo(g[0]+Math.cos(ang)*len,
+    g[1]+Math.sin(ang)*len*0.45-len*0.35);
+  }
+  ctx.stroke();ctx.restore();
+ }
+}
 /* v6.56 (Shoma 22:54): flash strength 0..1. Full for the
    first ~0.22s after the boom, then easing out by ~0.8s
    while the fireball glow (drawCityEnv) takes over. */
@@ -19029,6 +19319,16 @@ function cityEnvFlash(base,f){
  env.sunUp=base.sunUp+(0.92-base.sunUp)*f;
  return env;
 }
+function cityEnvWithFlash(base,blast){
+ var lf=cityLightningFlash();
+ /* lightning lifts the night almost to day; by day
+    it is a smaller step, as in life */
+ var f=Math.max(blast||0,lf*(0.38+0.62*base.night));
+ if(f<=0.003)return base;
+ var env=cityEnvFlash(base,f);
+ env.lightning=lf;
+ return env;
+}
 function cityEnv(){
  var flash=gzFlashDaylight();
  var nowMs=Date.now();
@@ -19038,7 +19338,7 @@ function cityEnv(){
  if(cityEnvCur&&nowMs-cityEnvAt<1000&&
     cityEnvCur._tmKey===_tmKey&&cityEnvCur._wxKey===_wxKey&&
     !window.__damplowCityEnvOverride)
-  return flash>0?cityEnvFlash(cityEnvCur,flash):cityEnvCur;
+  return cityEnvWithFlash(cityEnvCur,flash);
  var n=torideNowParts();
  /* v6.80 (Shoma 09:05): time-of-day switch restored --
     real time / morning / night, shared with the 3D world
@@ -19110,7 +19410,7 @@ function cityEnv(){
  if(ov){for(var k in ov)env[k]=ov[k];
   if(ov.daylight!=null&&ov.night==null)env.night=1-ov.daylight;}
  env._tmKey=_tmKey;env._wxKey=_wxKey;env.weatherMode=_wxKey;cityEnvCur=env;cityEnvAt=nowMs;
- return flash>0?cityEnvFlash(env,flash):env;
+ return cityEnvWithFlash(env,flash);
 }
 function cityGlow(x,y,rx,ry,stops){
  /* v6.57: same soft light as the kaiju glow -- the
@@ -22249,6 +22549,7 @@ function heliCockpitDraw(w,h){
  ctx.restore();
 }
 function drawStreet(dt,w,h){
+ cityLightningUpdate(dt,w,h);
  var env=cityEnv();
  var actors=updateKaiju(dt);
  updateCars(dt);updateTrain(dt);updateShips(dt);
@@ -23510,6 +23811,10 @@ function drawStreet(dt,w,h){
    type:"incident",o:inc});});
  gzBlackouts.forEach(function(b2){
   items.push({d:distT(b2.x,b2.y),type:"blackout",o:b2});});
+ cityLightning.strikes.forEach(function(st2){
+  var ld=distT(st2.x,st2.y);
+  if(ld<90)items.push({d:ld,type:"lightning",o:st2});
+ });
  gzFire.forEach(function(p2){
   if(p2.life<0||p2.kind==="flash")return;
   var px2=p2.x!=null?p2.x:(p2.ox||0);
@@ -23651,6 +23956,9 @@ function drawStreet(dt,w,h){
    drawKaijuActor(it.o);
    streetBasis=gzBasis;streetActorBasis=null;
   }
+  else if(it.type==="lightning")
+   cityLightningDraw(it.o,
+    Math.max(0.55,Math.min(2.4,16/Math.max(4,it.d))));
   else if(it.type==="buildingFire")gzDrawBuildingFire(it.o);
   else if(it.type==="scorchFire")gzDrawScorchFire(it.o);
   else if(it.type==="incident")gzDrawIncident(it.o);
@@ -23807,6 +24115,7 @@ function drawCity(dt){
   if(gl3.canvas)gl3.canvas.style.display="none";}
  camSanity(w,h);
  if(streetMode){drawStreet(dt,w,h);return;}
+ cityLightningUpdate(dt,w,h);
  /* Godzilla-focus mode. The automatic focus starts
     with the appearance and keeps tracking through
     swim, rise and landfall until the viewer operates
@@ -24128,6 +24437,10 @@ function drawCity(dt){
  gzBlackouts.forEach(function(b){
   items.push({d:depthKey(b.x,b.y)-0.02,type:"blackout",o:b});
  });
+ cityLightning.strikes.forEach(function(st){
+  items.push({d:depthKey(st.x,st.y)+0.005,
+   type:"lightning",o:st});
+ });
  Object.keys(gzFires).forEach(function(key){
   var f=gzFires[key];
   if(f.t>=0)items.push({d:depthKey(f.x+0.5,f.y+0.5)+0.01,
@@ -24271,6 +24584,8 @@ function drawCity(dt){
   else if(it.type==="para")gzDrawPara(it.o);
   else if(it.type==="flesh")gzDrawFlesh(it.o);
   else if(it.type==="blackout")gzDrawBlackout(it.o);
+  else if(it.type==="lightning")
+   cityLightningDraw(it.o,Math.max(0.7,TW()/26));
   else if(it.type==="buildingFire")gzDrawBuildingFire(it.o);
   else if(it.type==="scorchFire")gzDrawScorchFire(it.o);
   else if(it.type==="incident")gzDrawIncident(it.o);
