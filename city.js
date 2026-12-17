@@ -25662,7 +25662,7 @@ function roomProjFactory(w,h){
  var co=Math.cos(roomRot),si=Math.sin(roomRot);
  function unit(x,y,z){
   var dx=x-3,dy=y-3,rx=dx*co-dy*si,ry=dx*si+dy*co;
-  return [(rx-ry),(rx+ry)*0.5-(z||0)*0.92];}
+  return [(rx-ry),(rx+ry)*0.57-(z||0)*0.92];}
  var mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
  [[0,0,0],[6,0,0],[6,6,0],[0,6,0],
   [0,0,3.1],[6,0,3.1],[6,6,3.1],[0,6,3.1]].forEach(function(q){
@@ -25671,11 +25671,12 @@ function roomProjFactory(w,h){
   mny=Math.min(mny,u[1]);mxy=Math.max(mxy,u[1]);});
  var availW=Math.max(120,w-6),availH=Math.max(160,h-96);
  var sW=availW/(mxx-mnx),sH=availH/(mxy-mny);
- /* v7.253: portrait screens left the room small in a
+ /* v7.256: portrait screens left the room small in a
     dark void; when width is the limit, scale past the
     empty floor corners (furniture stays in frame) */
- var s=Math.min(sW,sH)*(sW<sH?1.13:1.03);
- var ox=w/2-(mnx+mxx)/2*s;
+ var _crop=sW<sH?Math.max(0,Math.min(1,((mxx-mnx)-9)/3)):0;
+ var s=Math.min(sW,sH)*(1.03+0.19*_crop);
+ var ox=w/2-(mnx+mxx)/2*s-s*0.22*_crop;
  var oy=48+availH/2-(mny+mxy)/2*s;
  var P=function(x,y,z){
   var u=unit(x,y,z);return [ox+u[0]*s,oy+u[1]*s];};
@@ -25784,7 +25785,7 @@ function drawKeanu3D(P,s,v,p){
  /* v6.56 (Shoma 22:54「キアヌちっさ」): he read tiny
     against the furniture, so the figure is drawn
     ~1.52x larger, shadow included. */
- var u=s*0.92*1.08; /* 1.85m against the 3.1m wall */
+ var u=s*0.92*1.2; /* 1.85m against the 3.1m wall */
  var dh=1.86*u*(144/132),dw=dh*72/108;
  /* v6.64 (Shoma 2026-12-16 05:59「浮いてる」): the sheet
     cell is 108px tall and his soles sit at y=96..100 in
@@ -25813,7 +25814,7 @@ function drawKeanu(P,s,v,p){
  var ahead=P(p.x+Math.cos(p.heading),p.y+Math.sin(p.heading),0);
  var flip=(ahead[0]-feet[0])<0?-1:1;
  var front=(Math.cos(p.heading)*v[0]+Math.sin(p.heading)*v[1])/2;
- var u=s*0.92*1.08; /* px per metre, vertical */
+ var u=s*0.92*1.2; /* px per metre, vertical */
  var swing=p.moving?Math.sin(p.phase):0;
  var bob=p.moving?Math.abs(Math.cos(p.phase))*0.03*u
                  :Math.sin(performance.now()/900)*0.006*u;
@@ -25892,7 +25893,7 @@ function drawInterior(dt){
  if(typeof gl3!=="undefined"){gl3.on=false;
   if(gl3.canvas)gl3.canvas.style.display="none";}
  var w=canvas.clientWidth,h=canvas.clientHeight;
- /* v7.253 (Shoma 2026-12-18 07:53 "this is terrible"):
+ /* v7.256 (Shoma 2026-12-18 07:53 "this is terrible"):
     the room was flat boxes floating in a dark void.
     Rebuilt as a lit cutaway home: real-time daylight,
     neighbouring windows and street around it, framed
@@ -25910,8 +25911,8 @@ function drawInterior(dt){
  /* neighbouring apartment windows behind the cutaway */
  for(var _wy=0;_wy<7;_wy++)for(var _wx=0;_wx<6;_wx++){
   var _seed=(_wx*37+_wy*61)%11;
-  ctx.fillStyle=_seed<3?"rgba(255,196,110,"+(0.10+0.30*(1-dl))+")":
-   "rgba(210,228,240,"+(0.05+0.10*dl)+")";
+  ctx.fillStyle=_seed<3?"rgba(255,196,110,"+(0.06+0.22*(1-dl))+")":
+   "rgba(210,228,240,"+(0.03+0.07*dl)+")";
   ctx.fillRect(14+_wx*(w-28)/6,_wy*h/8.2+18,(w-28)/6-16,h/8.2-24);}
  ctx.fillStyle="rgba(0,0,0,.16)";
  for(var _seam=1;_seam<6;_seam++)
@@ -25923,6 +25924,11 @@ function drawInterior(dt){
  ctx.fillRect(0,h-74,w,9);
  ctx.fillStyle="rgba(240,220,150,.55)";
  for(var _dash=0;_dash<w;_dash+=44)ctx.fillRect(_dash,h-34,24,3);
+ for(var _lampX=34;_lampX<w;_lampX+=118){
+  ctx.strokeStyle="rgba(20,24,30,.65)";ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(_lampX,h-8);ctx.lineTo(_lampX,h-62);ctx.stroke();
+  ctx.fillStyle="rgba(255,214,140,"+(0.35+0.55*(1-dl))+")";
+  ctx.beginPath();ctx.arc(_lampX,h-66,5,0,7);ctx.fill();}
  var b=interior.b,P=roomProjFactory(w,h),v=roomViewerDir();
  var s=P.s;
  var person=updateInteriorPerson(b.kind,dt);
@@ -26071,12 +26077,10 @@ function drawInterior(dt){
    picture(4.55,5.45,1.55,2.25,"#c4d4c8","#5e7a52");
   }else{
    picture(2.05,3.15,1.45,2.35,"#aebfd2","#77684e");
-   WR(4.15,1.25,4.3,2.45,"#7d8b74");               /* hanging plant */
-   var _pl=WP(4.22,2.5);
-   ctx.fillStyle="#5e7a4a";
-   for(var _lf=0;_lf<7;_lf++){ctx.beginPath();
-    ctx.ellipse(_pl[0]+(_lf-3)*4,_pl[1]+Math.abs(_lf-3)*3,
-     5,10,(_lf-3)*0.35,0,7);ctx.fill();}
+   var _sc=WP(4.6,2.15);
+   ctx.fillStyle="rgba(255,214,140,.9)";ctx.beginPath();
+   ctx.arc(_sc[0],_sc[1],Math.max(4,s*0.1),0,7);ctx.fill();
+   WL(4.6,2.15,4.6,1.9,"#6a5638",3);
   }
  });
  // pendant lamp glow under everything standing
@@ -26103,17 +26107,17 @@ function drawInterior(dt){
   box(0.34,1.18,1.32,1.18,0.58,"#3f5176","#4e628a","#5d74a0",function(){
    for(var _bs=0;_bs<4;_bs++)
     topRect(0.36,1.3+_bs*0.27,1.28,0.09,0.585,
-     _bs%2?"rgba(255,255,255,.20)":"rgba(20,30,60,.22)");
+     _bs%2?"rgba(255,255,255,.12)":"rgba(20,30,60,.14)");
    frontRect(0.34,1.18,1.32,1.18,0.5,0.58,"#d8c9a8");},true);
-  box(0.48,0.52,1.04,0.52,0.66,"#c8d4e2","#dbe6f0","#f7f8f8",function(){
-   topRect(0.62,0.62,0.76,0.32,0.665,"rgba(150,170,190,.35)");},true);
+  box(0.48,0.52,1.04,0.52,0.66,"#b9c9da","#cddbe8","#e6eef6",function(){
+   topRect(0.62,0.62,0.76,0.32,0.665,"rgba(120,150,180,.45)");},true);
   /* TV on the back wall, screen facing the room/viewer */
   box(2.0,0.24,1.5,0.34,0.42,"#5d4630","#6d543a","#7d6244",function(){
    frontRect(2.12,0.24,0.56,0.34,0.1,0.32,"rgba(0,0,0,.22)");
    frontRect(2.82,0.24,0.56,0.34,0.1,0.32,"rgba(0,0,0,.22)");});
   box(2.08,0.3,1.34,0.14,1.32,"#24262c","#30333a","#1c1e24",function(){
    frontRect(2.16,0.3,1.18,0.14,0.58,1.24,
-    mix([30,44,66],[120,178,205],0.35+0.45*dl));
+    mix([52,84,112],[168,216,232],0.45+0.45*dl));
    /* programme: skyline, sun, reflection slash */
    frontRect(2.16,0.3,0.34,0.14,0.58,0.86,"rgba(24,34,48,.65)");
    frontRect(2.62,0.3,0.28,0.14,0.58,0.98,"rgba(24,34,48,.55)");
@@ -26124,23 +26128,26 @@ function drawInterior(dt){
    seg(P(2.3,v[1]>=0?0.44:0.3,1.22),P(2.72,v[1]>=0?0.44:0.3,0.66),
     "rgba(255,255,255,.28)",3);},true);
   /* kitchen: cabinets, handles, hob, sink, kettle */
-  box(3.9,0.3,1.8,0.65,0.9,"#7e888e","#98a2a8","#c9cdd0",function(){
+  box(3.72,0.3,1.72,0.65,0.9,"#7e888e","#98a2a8","#c9cdd0",function(){
    for(var _kd=0;_kd<3;_kd++){
-    frontRect(3.98+_kd*0.58,0.3,0.48,0.65,0.12,0.72,
+    frontRect(3.8+_kd*0.55,0.3,0.46,0.65,0.12,0.72,
      "rgba(255,255,255,.16)");
-    seg(P(4.14+_kd*0.58,v[1]>=0?0.95:0.3,0.64),
-        P(4.34+_kd*0.58,v[1]>=0?0.95:0.3,0.64),"#3c4248",2);}
-   topRect(4.02,0.4,0.52,0.44,0.905,"#2e3238");
-   [[4.16,0.52],[4.4,0.52],[4.16,0.72],[4.4,0.72]].forEach(function(q){
+    seg(P(3.94+_kd*0.55,v[1]>=0?0.95:0.3,0.64),
+        P(4.14+_kd*0.55,v[1]>=0?0.95:0.3,0.64),"#3c4248",2);}
+   topRect(3.84,0.4,0.52,0.44,0.905,"#2e3238");
+   [[3.98,0.52],[4.22,0.52],[3.98,0.72],[4.22,0.72]].forEach(function(q){
     var _hb=P(q[0],q[1],0.91);ctx.strokeStyle="#9aa2a8";ctx.lineWidth=2;
     ctx.beginPath();ctx.ellipse(_hb[0],_hb[1],s*0.075,s*0.038,0,0,7);
     ctx.stroke();});});
-  box(4.78,0.42,0.72,0.4,0.92,"#5a6066","#6a7076","#394048",function(){
-   topRect(4.86,0.48,0.56,0.28,0.925,"#7d929e");
-   seg(P(5.14,0.4,0.92),P(5.14,0.4,1.22),"#c8ced2",3);
-   seg(P(5.14,0.4,1.22),P(5.14,0.62,1.22),"#c8ced2",3);},true);
+  box(4.58,0.42,0.72,0.4,0.92,"#5a6066","#6a7076","#394048",function(){
+   topRect(4.66,0.48,0.56,0.28,0.925,"#7d929e");
+   seg(P(4.94,0.4,0.92),P(4.94,0.4,1.22),"#c8ced2",3);
+   seg(P(4.94,0.4,1.22),P(4.94,0.62,1.22),"#c8ced2",3);},true);
   box(4.55,1.35,1.0,0.75,0.74,"#8a683f","#9c7a4c","#b28a58",function(){
-   frontRect(4.65,1.35,0.8,0.75,0.14,0.6,"rgba(0,0,0,.16)");});
+   frontRect(4.63,1.35,0.36,0.75,0.12,0.62,"rgba(0,0,0,.20)");
+   frontRect(5.05,1.35,0.36,0.75,0.12,0.62,"rgba(0,0,0,.20)");
+   topRect(4.72,1.5,0.3,0.22,0.745,"#a83a2e");
+   topRect(5.12,1.62,0.26,0.2,0.745,"#3a7a4a");});
   /* dining table on legs, chairs with backs */
   item(3.0,3.15,function(){
    [[2.42,2.82],[3.58,2.82],[2.42,3.48],[3.58,3.48]].forEach(function(q){
@@ -26172,8 +26179,8 @@ function drawInterior(dt){
   box(2.0,4.62,2.0,0.78,0.46,"#54646e","#667985","#7d919c",function(){
    topRect(2.12,4.72,0.84,0.56,0.465,"#8ba0aa");
    topRect(3.04,4.72,0.84,0.56,0.465,"#8499a4");
-   topRect(2.3,4.82,0.34,0.34,0.475,"#c8a23c");
-   topRect(3.36,4.82,0.34,0.34,0.475,"#a85a4a");});
+   topRect(2.28,4.7,0.38,0.3,0.54,"#d8b45c");
+   topRect(3.34,4.7,0.38,0.3,0.54,"#b86858");});
   box(2.0,5.18,2.0,0.24,0.88,"#46545e","#576a74","#667985",function(){
    frontRect(2.12,5.18,0.84,0.24,0.52,0.82,"rgba(255,255,255,.14)");
    frontRect(3.04,5.18,0.84,0.24,0.52,0.82,"rgba(255,255,255,.10)");});
@@ -26281,8 +26288,11 @@ function drawInterior(dt){
  // pendant lamp itself hangs above everyone's head
  ctx.strokeStyle="#333";ctx.lineWidth=2;
  ctx.beginPath();ctx.moveTo(lp[0],lp[1]);ctx.lineTo(lb[0],lb[1]);ctx.stroke();
- poly2([[lb[0]-s*0.30,lb[1]+s*0.16],[lb[0]+s*0.30,lb[1]+s*0.16],
-        [lb[0]+s*0.13,lb[1]-s*0.10],[lb[0]-s*0.13,lb[1]-s*0.10]],"#3f5a52");
+ poly2([[lb[0]-s*0.16,lb[1]+s*0.14],[lb[0]+s*0.16,lb[1]+s*0.14],
+        [lb[0]+s*1.05,lb[1]+s*1.55],[lb[0]-s*1.05,lb[1]+s*1.55]],
+  "rgba(255,224,160,"+(0.05+0.07*(1-dl))+")");
+ poly2([[lb[0]-s*0.34,lb[1]+s*0.17],[lb[0]+s*0.34,lb[1]+s*0.17],
+        [lb[0]+s*0.14,lb[1]-s*0.12],[lb[0]-s*0.14,lb[1]-s*0.12]],"#3f5a52");
  ctx.fillStyle="#ffe2a0";ctx.beginPath();
  ctx.ellipse(lb[0],lb[1]+s*0.18,s*0.20,Math.max(3,s*0.07),0,0,7);ctx.fill();
  // name plate: drawn by drawLabels on the label layer
@@ -26302,6 +26312,7 @@ function resize(){
     chunk like the hardware did. Coordinates stay in
     CSS pixels via the transform. */
  var scale=Math.min(0.68,384/r.width,512/r.height);
+ if(window.LegacyDisplay&&LegacyDisplay.cityScale) scale*=LegacyDisplay.cityScale();
  scale=Math.max(0.25,scale);
  ps1Scale=scale;
  canvas.width=Math.max(120,Math.round(r.width*scale));
