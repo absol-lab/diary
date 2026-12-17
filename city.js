@@ -8149,7 +8149,8 @@ function gzActUpdate(dt){
    (_vt.volume==null||_vt.volume>0.05)&&
    (_vt.readyState==null||_vt.readyState>=2));
   if(_vt&&gz.beamVideoOn&&!_vt.ended){
-   if(!_vt.paused&&!_vt.seeking){
+   if(!_vt.paused&&!_vt.seeking&&
+      (_vt.readyState==null||_vt.readyState>=2)){
     gz._beamStallSince=null;
     if(_vt.t>gz.actPhase)gz.actPhase=_vt.t;
     gz.beamWall0=_nowW-gz.actPhase*1000;
@@ -8157,9 +8158,17 @@ function gzActUpdate(dt){
        Even the slow part-way fade to 0.30 read as the BGM
        vanishing under the fin sounds; the Suite stays at
        its normal level through the whole charge. */
-   }else if(_vt.t>0.05&&gz.actPhase<GZ_BEAM.fire&&
-      (gz._beamStallSince==null||
-       _nowW-gz._beamStallSince<5000)){
+   }else if(gz._beamStallSince==null||
+       _nowW-gz._beamStallSince<5000){
+    /* v7.98 (Shoma 16:37: film no longer syncs): the
+       hold used to apply only when the film clock was
+       already past 0.05s and before firing. A film that
+       resolved play() then stalled buffering at t~0, or
+       paused/seeked after firing, handed the model to
+       the wall clock: cues fired ahead of the picture
+       and the sync loop jump-cut the film after them.
+       The film is the master at every phase; only a
+       stall over 5s returns the act to wall clock. */
     if(gz._beamStallSince==null)
      gz._beamStallSince=_nowW;
     gz.beamWall0=_nowW-gz.actPhase*1000; /* hold */
@@ -9977,8 +9986,27 @@ function gzUpdate(dt){
    0.22*gzRoarEnv()*gzScreenVol(gz.x,gz.y));
  }
  gz.idleT=(gz.idleT||0)+dt; /* v6.38: life clock, never freezes */
- if(gz.chaseMsg)gz.chaseT=gz.chaseWall0?
-   (performance.now()-gz.chaseWall0)/1000:(gz.chaseT||0)+dt; /* v6.81 wall clock, same as beam */
+ if(gz.chaseMsg){
+  /* v7.98: the chase clock is the film's clock, same
+     as the beam. It used to be pure wall clock from
+     the playClip call, so load/seek lag put the film
+     and the chase apart from the first frame and the
+     sync loop jump-cut the film onto the chase. While
+     the film plays, chaseT is its currentTime (held
+     monotonic); wall clock only carries the gap until
+     the film starts or after it ends. */
+  var _ct=(window.HVVideoPlayer&&HVVideoPlayer.eventTime)
+   ?HVVideoPlayer.eventTime(
+     "damplow-video-godzilla-ship-chase.json"):null;
+  if(_ct&&!_ct.ended&&!_ct.paused&&!_ct.seeking&&
+     (_ct.readyState==null||_ct.readyState>=2)){
+   if(_ct.t>(gz.chaseT||0))gz.chaseT=_ct.t;
+   gz.chaseWall0=performance.now()-gz.chaseT*1000;
+  }else if(_ct&&!_ct.ended){
+   gz.chaseWall0=performance.now()-(gz.chaseT||0)*1000;
+  }else gz.chaseT=gz.chaseWall0?
+   (performance.now()-gz.chaseWall0)/1000:(gz.chaseT||0)+dt;
+ }
  gzPhysics(dt);
  gzActUpdate(dt);
  if(gzAudio.themeFade&&gzAudio.theme){

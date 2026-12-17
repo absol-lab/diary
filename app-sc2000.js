@@ -47,6 +47,7 @@
   var vpPlayPending = false, vpPlayAttemptAt = 0;
   var vpWatchTimer = null, vpWatchT = -1, vpWatchAt = 0,
       vpWatchStage = 0;
+  var vpSeekWait = false; /* event seek landing: hands off */
   var vpCity = false;
   /* (Shoma 2026-12-16 21:24): the film kept looping
      in the background after leaving the app. The v7.15
@@ -349,6 +350,18 @@
          Now: a paused element is restarted, hard seeks
          are throttled, and a stalled clock is kicked. */
       if (vpVideo.paused) {
+        /* v7.98: restarting a paused film at a stale
+           position then jump-cutting it onto the model
+           read as desync. Seek while paused first; the
+           next tick restarts it on the model's clock. */
+        var pdiff = want - vpVideo.currentTime;
+        if (Math.abs(pdiff) > 0.25 &&
+            Date.now() - vpSync.lastSeek > 1200) {
+          vpSync.lastSeek = Date.now();
+          try { vpVideo.currentTime = Math.max(0, want); }
+          catch (e) {}
+          return;
+        }
         vpTryPlay(gen);
         return;
       }
@@ -366,15 +379,15 @@
          held phase -- seek it back onto the phase
          promptly instead of rate-crawling for seconds
          (the visible drift Shoma named). */
-      if ((Math.abs(diff) > 0.60 ||
-           (vpSync.stallN >= 10 && Math.abs(diff) > 0.50)) &&
-          nowMs - vpSync.lastSeek > 2500) {
+      if ((Math.abs(diff) > 0.45 ||
+           (vpSync.stallN >= 10 && Math.abs(diff) > 0.35)) &&
+          nowMs - vpSync.lastSeek > 1500) {
         vpSync.lastSeek = nowMs; vpSync.stallN = 0;
         try { vpVideo.currentTime = Math.max(0, want); } catch (e) {}
         try { vpVideo.playbackRate = 1; } catch (e) {}
       } else if (Math.abs(diff) > 0.10) {
-        var rate = Math.round((1 + diff * 0.45) / 0.05) * 0.05;
-        rate = Math.max(0.80, Math.min(1.25, rate));
+        var rate = Math.round((1 + diff * 0.8) / 0.05) * 0.05;
+        rate = Math.max(0.75, Math.min(1.35, rate));
         if (Math.abs(vpVideo.playbackRate - rate) > 0.03) {
           try { vpVideo.playbackRate = rate; } catch (e) {}
         }
@@ -408,6 +421,8 @@
     if (vpWatchTimer) return;
     vpWatchT = -1; vpWatchAt = Date.now(); vpWatchStage = 0;
     vpWatchTimer = setInterval(function () {
+      if (vpSeekWait) return; /* v7.98: do not play/nudge
+         a film whose event seek has not landed yet */
       if (!vpCanPlay() || !vpCity || !vpVideo || !vpVideo.src ||
           vpMode === "manual" || vpVideo.ended ||
           (vpMode === "idle" && vpIdleKind === "yt")) return;
@@ -467,16 +482,51 @@
       try { want = vpSync.getTime(); } catch (e) {}
       if (want != null && isFinite(want) &&
           Math.abs(want - vpVideo.currentTime) > 0.12) {
-        var seeked = false;
-        var go = function () {
-          if (seeked) return; seeked = true;
-          vpVideo.removeEventListener("seeked", go);
+        /* v7.98 (Shoma 16:37: film no longer syncs):
+           the old 900ms give-up re-entered here and
+           re-seeked, restarting iOS decode and pushing
+           the landing further out, while the watchdog
+           could play the film from its stale position
+           mid-seek. Now: pause, seek once, wait for the
+           landing, verify it, re-seek only if it landed
+           far, and only then play and release the model.
+           A seek wedged over ~3.6s still falls through
+           so the act never wedges. */
+        var attempts = 0, waited = 0, doneSeek = false;
+        vpSeekWait = true;
+        try { vpVideo.pause(); } catch (e) {}
+        var finish = function () {
+          if (doneSeek) return; doneSeek = true;
+          vpSeekWait = false;
+          vpVideo.removeEventListener("seeked", onSeeked);
           if (vpCity || vpIsOpen()) vpPlayNow(gen);
         };
-        vpVideo.addEventListener("seeked", go);
-        setTimeout(go, 900); /* never wedge on a seek */
-        try { vpVideo.currentTime = Math.max(0, want); }
-        catch (e) { go(); }
+        var onSeeked = function () {
+          var w2 = null;
+          try { w2 = vpSync.getTime(); } catch (e) {}
+          if (w2 != null && isFinite(w2) &&
+              Math.abs(w2 - vpVideo.currentTime) > 0.35 &&
+              attempts < 3) { seekOnce(w2); return; }
+          finish();
+        };
+        var seekOnce = function (target) {
+          attempts++;
+          try { vpVideo.currentTime = Math.max(0, target); }
+          catch (e) { finish(); }
+        };
+        vpVideo.addEventListener("seeked", onSeeked);
+        var tick = function () {
+          if (doneSeek) return;
+          waited += 400;
+          if (!vpVideo.seeking &&
+              Math.abs(want - vpVideo.currentTime) <= 0.35) {
+            finish(); return;
+          }
+          if (waited >= 3600) { finish(); return; }
+          setTimeout(tick, 400);
+        };
+        setTimeout(tick, 400);
+        seekOnce(want);
         return;
       }
     }
@@ -614,6 +664,25 @@
          Never off-screen: that hand-over was the
          background loop. On return, idle restarts. */
       if (!vpCanPlay()) { vpResumeOnShow = true; return; }
+      /* v7.98: an event clip that ends while its scene
+         is still running (long chase past the 50s clip)
+         restarts on the scene clock instead of cutting
+         to the news caster mid-scene. */
+      if (vpCity && vpMode === "event" && vpSync &&
+          vpSync.getTime && vpVideo.duration) {
+        var want = null;
+        try { want = vpSync.getTime(); } catch (e) {}
+        if (want != null && isFinite(want) &&
+            (want < vpVideo.duration - 0.1 ||
+             vpClip.indexOf("ship-chase") >= 0)) {
+          try {
+            vpVideo.currentTime =
+              Math.max(0, want % vpVideo.duration);
+          } catch (e) {}
+          vpPlayAttemptAt = 0; vpTryPlay(vpPlayGen);
+          return;
+        }
+      }
       if (vpCity && vpMode === "idle") vpIdleNext();
       else if (vpCity && vpMode !== "manual") vpPlayIdle();
     });

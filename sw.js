@@ -1,4 +1,4 @@
-// Damplow service worker v7.97.
+// Damplow service worker v7.98.
 // Root fix for slow boots: the old worker changed cache name
 // every release, precached ~15MB of payloads with cache:'reload'
 // on install, then deleted the previous cache -- so every
@@ -10,13 +10,13 @@
 // never cached, so updates are never masked.
 var CACHE = 'damplow-assets-v1';
 var SHELL = [
-  'app.css?v=797','ui.css?v=797','charm.css?v=797',
-  'app-core.js?v=797','app-diary.js?v=797','app-settings.js?v=797',
-  'app-sync.js?v=797','app-memo.js?v=797','app-update.js?v=797',
-  'app-todo.js?v=797','app-home.js?v=797','app-money.js?v=797',
-  'app-init.js?v=797','hv-world.js?v=797','app-bgm.js?v=797',
-  'app-sc2000.js?v=797','app-assets.js?v=797','app-bgm-tracks.js?v=797',
-  'app-notifications.js?v=797','city.js?v=797','app-charm.js?v=5528'
+  'app.css?v=798','ui.css?v=798','charm.css?v=798',
+  'app-core.js?v=798','app-diary.js?v=798','app-settings.js?v=798',
+  'app-sync.js?v=798','app-memo.js?v=798','app-update.js?v=798',
+  'app-todo.js?v=798','app-home.js?v=798','app-money.js?v=798',
+  'app-init.js?v=798','hv-world.js?v=798','app-bgm.js?v=798',
+  'app-sc2000.js?v=798','app-assets.js?v=798','app-bgm-tracks.js?v=798',
+  'app-notifications.js?v=798','city.js?v=798','app-charm.js?v=5528'
 ];
 var PAYLOADS = [
   'hv-props-b64.js?v=562','hv-props2-b64.js?v=589',
