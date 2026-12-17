@@ -563,6 +563,8 @@ let actressLockAC = null;
 let actressLockBufs = null; let actressLockCat = '';
 let actressLockPendingBeeps = []; let actressLockPendingCat = 0;
 let actressLockLoading = false;
+let actressLockRegisterBuf = null;
+let actressLockRegisterLoading = false;
 function actressLockACtx(){
   if(window.HVApplyAudioSession) window.HVApplyAudioSession();
   else if(navigator.audioSession) navigator.audioSession.type = 'playback';
@@ -571,7 +573,7 @@ function actressLockACtx(){
   return actressLockAC;
 }
 function actressLockFlushBeeps(){
-  if(!actressLockBufs || !actressLockBufs.beep || !actressLockPendingBeeps.length) return;
+  if(!actressLockRegisterBuf || !actressLockPendingBeeps.length) return;
   const q = actressLockPendingBeeps; actressLockPendingBeeps = [];
   const now = Date.now();
   q.filter(b=> now - b[2] < 4000).forEach((b,i)=> actressLockBeep(b[0], b[1], i * 0.07));
@@ -658,20 +660,36 @@ function actressLockPlay(buf, rate, gainV, delay){
   s.connect(g); g.connect(ac.destination);
   s.start(ac.currentTime + (delay || 0));
 }
-/* real sampled key click + sampled electronic beep, pitch-shifted
-   along a scale per key (old musical calculator style) */
+/* v7.147 (Shoma 2026-12-17 22:11, candidate 07 chosen):
+   key presses play the real sampled cash-register key
+   (mechanical key + beep; newagesoup
+   CASHIER-REGISTER-KEYBOARD-BEEP-CALC, Freesound 348240,
+   CC0). One press cut from the preview he heard, embedded
+   below (CC0, public repo is fine). Same sound every
+   press at rate 1; the old pitch-scaled electronic beep
+   is gone from the keys. The = key keeps the shotgun. */
+const ACTRESS_LOCK_REGISTER_B64 = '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';
+async function actressLockLoadRegister(){
+  if(actressLockRegisterBuf || actressLockRegisterLoading) return;
+  actressLockRegisterLoading = true;
+  try{
+    const bin = atob(ACTRESS_LOCK_REGISTER_B64);
+    const arr = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    actressLockRegisterBuf = await actressLockACtx().decodeAudioData(arr.buffer);
+    actressLockFlushBeeps();
+  }catch(e){} finally{ actressLockRegisterLoading = false; }
+}
 function actressLockBeep(freq, dur, delay){
   try{
     actressLockACtx(); /* unlock/resume inside the tap gesture, so the first press is not silent */
-    actressLockLoadSounds();
-    if(!actressLockBufs || !actressLockBufs.beep){
+    actressLockLoadSounds(); /* success chime / cat preload, as before */
+    actressLockLoadRegister();
+    if(!actressLockRegisterBuf){
       if(actressLockPendingBeeps.length < 12) actressLockPendingBeeps.push([freq, dur, Date.now()]);
       return;
     }
-    const clicks = ['click1','click2','click3','click4'];
-    const clickBuf = actressLockBufs[clicks[Math.floor(Math.random() * 4)]];
-    if(clickBuf) actressLockPlay(clickBuf, 0.96 + Math.random() * 0.08, 0.05, delay);
-    actressLockPlay(actressLockBufs.beep, (freq || 1047) / 1047, actressLockBufs.fallback ? 0.5 : 1.6, (delay || 0) + 0.012);
+    actressLockPlay(actressLockRegisterBuf, 1, 1.25, delay);
   }catch(e){}
 }
 
@@ -772,6 +790,7 @@ async function actressLockTryOpen(){
 function actressLockHTML(){
   actressLockLoadSounds();
   actressLockLoadShotgun();
+  actressLockLoadRegister();
   const has = !!actressLockHash();
   const mode = has? actressLockMode: 'set';
   let title = 'パスワードを入力';
