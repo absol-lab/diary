@@ -20085,10 +20085,129 @@ function drawStreet(dt,w,h){
  }
  /* ground / sea below the horizon */
  var horP=P(cx+f[0]*400,cy+f[1]*400,cz);
- var seaAhead=ty>coastY(Math.max(0,Math.min(W-1,
-  Math.floor(tx))))-2;
+ /* v7.101: what lies beyond the drawn ground is
+    decided by where the eye is looking, not by where
+    the target stands -- from the sea looking at land
+    the old test painted a sea-coloured band behind
+    the city */
+ var aheadX=cx+f[0]*80,aheadY=cy+f[1]*80;
+ var seaAhead=aheadY>coastY(Math.max(0,Math.min(W-1,
+  Math.floor(aheadX))));
  ctx.fillStyle=fogMix(seaAhead?"#14507e":"#4a5548",38);
  ctx.fillRect(0,Math.max(0,horP[1]),w,h);
+ /* v7.101 (Shoma 16:52 screenshot): from the sea side
+    in heli view the bay read as a black tiled floor.
+    Town view already knows the sea is not tiles
+    (v6.61); street/heli view still painted every sea
+    tile with its own hash shade, so the grid showed,
+    and the shore row floated over the -6 surface with
+    no bank or foam. One continuous surface here too:
+    depth gradient, travelling swell, crest flecks, a
+    bank closing the elevation gap, foam at the coast.
+    Sea tiles are skipped in the ground loop below. */
+ function coastYf(x){
+  var c=75-Math.max(0,x-68)*0.30+Math.sin(x/9.5)*1.8
+       +Math.sin(x/23)*1.2;
+  return Math.max(50,Math.min(81,c));
+ }
+ function drawStreetSeaSurface(){
+  var x0=Math.floor(cx-75),x1=Math.ceil(cx+75);
+  var yFar=Math.max(H+70,cy+80);
+  var shallow=mixHex("#256b96","#2c4668",env.twilight*0.45);
+  var deep=mixHex("#0a3460","#16283e",env.twilight*0.5);
+  shallow=mixHex(shallow,"#0d2036",env.night*0.5);
+  deep=mixHex(deep,"#060f1e",env.night*0.5);
+  if(env.cloud>0.05){
+   shallow=mixHex(shallow,"#46657c",env.cloud*0.35);
+   deep=mixHex(deep,"#33485c",env.cloud*0.35);
+  }
+  var pts=[];
+  for(var x=x0;x<=x1;x+=2)pts.push([x,coastYf(x)-0.05,-6]);
+  pts.push([x1,yFar,-6]);pts.push([x0,yFar,-6]);
+  var coastP=P(cx,coastYf(cx),-6);
+  var farP=P(cx,coastYf(cx)+34,-6);
+  if(coastP[2]>0&&farP[2]>0){
+   var sg2=ctx.createLinearGradient(coastP[0],coastP[1],
+    farP[0],farP[1]);
+   sg2.addColorStop(0,fogMix(shallow,16));
+   sg2.addColorStop(0.45,fogMix(mixHex(shallow,deep,0.55),26));
+   sg2.addColorStop(1,fogMix(deep,38));
+   ctx.fillStyle=sg2;
+  }else ctx.fillStyle=fogMix(deep,30);
+  fillPoly(clipPoly(pts));
+  /* swell bands rolling shoreward, continuous in world
+     space -- never on tile boundaries */
+  ctx.lineCap="round";
+  for(var band=0;band<7;band++){
+   var ph=((band/7)+tNow*0.030)%1;
+   var off=1.2+ph*24;
+   var alpha=0.13*Math.sin(Math.PI*ph);
+   if(alpha<0.01)continue;
+   ctx.strokeStyle="rgba(190,228,246,"+
+    (alpha*(0.55+0.45*env.daylight)).toFixed(3)+")";
+   ctx.lineWidth=1.5+3.5*ph;
+   ctx.beginPath();var pen=false;
+   for(var bx=x0;bx<=x1;bx+=3){
+    var by=coastYf(bx)+off
+      +Math.sin(bx*0.11+tNow*0.5+band*1.7)*0.9;
+    var bp=P(bx,by,-5.7);
+    if(bp[2]<=0){pen=false;continue;}
+    if(!pen){ctx.moveTo(bp[0],bp[1]);pen=true;}
+    else ctx.lineTo(bp[0],bp[1]);
+   }
+   ctx.stroke();
+  }
+  /* crest flecks near the eye, jittered world points */
+  for(var fi=0;fi<150;fi++){
+   var fx=cx+(gzHash01(fi*17.31)-0.5)*72;
+   var fy=cy+(gzHash01(fi*29.7)-0.5)*72;
+   if(fy<coastYf(fx)+0.4)continue;
+   var fp=P(fx,fy,-5.65);
+   if(fp[2]<=0||fp[0]<-30||fp[0]>w+30||
+      fp[1]<-30||fp[1]>h+30)continue;
+   var wave=Math.sin(fy*1.55-tNow*1.25
+     +Math.sin(fx*0.14+tNow*0.4)*1.3
+     +gzHash01(fi*7.1)*2.2);
+   if(wave<0.45)continue;
+   var len=Math.max(2,Math.min(26,
+     focal*0.55/Math.max(60,fp[2])));
+   ctx.strokeStyle="rgba(220,240,250,"+
+    (0.16+0.34*(wave-0.45)).toFixed(3)+")";
+   ctx.lineWidth=Math.max(1,len*0.10);
+   ctx.beginPath();
+   ctx.moveTo(fp[0]-len,fp[1]+len*0.18);
+   ctx.quadraticCurveTo(fp[0],fp[1]-len*0.10,
+    fp[0]+len,fp[1]+len*0.18);
+   ctx.stroke();
+  }
+  /* bank: the shore sits at elev 2, the sea at -6;
+     without this the coast row floated over a gap */
+  var streetSeaBank=[];
+  for(var kx=x0;kx<=x1;kx+=2)
+   streetSeaBank.push([kx,coastYf(kx)-0.55,2]);
+  for(var kx2=x1;kx2>=x0;kx2-=2)
+   streetSeaBank.push([kx2,coastYf(kx2)+0.30,-6]);
+  ctx.fillStyle=fogMix("#6d6252",18);
+  fillPoly(clipPoly(streetSeaBank));
+  /* foam line advancing and retreating with the swell */
+  function streetSeaFoam(off,alpha,lw){
+   ctx.strokeStyle="rgba(232,244,248,"+alpha+")";
+   ctx.lineWidth=lw;ctx.lineCap="round";
+   ctx.beginPath();var pen2=false;
+   for(var qx=x0;qx<=x1;qx+=2){
+    var qy=coastYf(qx)+off
+      +Math.sin(qx*0.35+tNow*0.9)*0.08;
+    var qp=P(qx,qy,-5.75);
+    if(qp[2]<=0){pen2=false;continue;}
+    if(!pen2){ctx.moveTo(qp[0],qp[1]);pen2=true;}
+    else ctx.lineTo(qp[0],qp[1]);
+   }
+   ctx.stroke();
+  }
+  streetSeaFoam(0.20+0.14*Math.sin(tNow*0.45),0.55,2.4);
+  streetSeaFoam(0.80+0.20*Math.sin(tNow*0.45+1.2),0.25,1.6);
+ }
+ drawStreetSeaSurface();
  /* ---- ground: a real street underfoot (v7.22,
     Shoma 18:14: could not tell where the road was,
     floor not made). Asphalt carriageway with edge
@@ -20125,12 +20244,26 @@ function drawStreet(dt,w,h){
  ground.sort(function(a,b){return b.d-a.d;});
  ground.forEach(function(g){
   var a=tile(g.x,g.y);if(!a)return;
+  if(a.t==="sea")return; /* continuous surface above */
   var e=elevAt(g.x+0.5,g.y+0.5);
   var col=tileCols[a.t]||"#5a6b46";
-  col=shade(col,0.92+gzHash01(g.x*7.3+g.y*13.7)*0.16);
+  /* from heli height the per-tile hash read as a
+     checkerboard floor (v7.101); damp it there, keep
+     the street-level variation at eye height */
+  var hashAmp=streetCam.heli?0.30:1;
+  if(a.t==="water"){
+   /* canal/river: continuous tone, no tile grid */
+   col=fogMix(shade(col,
+    0.96+0.05*Math.sin(g.y*1.4-tNow*1.1)),g.d);
+   groundQuad(g.x,g.y,g.x+1,g.y+1,e,col);
+   return;
+  }
+  col=shade(col,1+(gzHash01(g.x*7.3+g.y*13.7)-0.5)
+   *0.16*hashAmp);
   var sc=gzScorchStrength(g.x,g.y);
   if(sc>0.05)col=mixHex(col,"#17120e",Math.min(1,sc));
-  col=fogMix(shade(col,0.90+gzHash01(g.x*31.7+g.y*17.3)*0.14),g.d);
+  col=fogMix(shade(col,0.97+(gzHash01(g.x*31.7+g.y*17.3)-0.5)
+   *0.14*hashAmp),g.d);
   /* sidewalk: land tiles fronting a road get a pale
      raised pavement strip on the road side, so the
      carriageway edge reads from eye height */
