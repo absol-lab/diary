@@ -727,6 +727,7 @@ function renderHome(){
     '.pmind-bubble{position:absolute;z-index:35;max-width:72%;' +
     'background:#fffdf4;color:#1a1a1a;border:2px solid #222;border-radius:10px;' +
     'padding:7px 10px 8px;pointer-events:none;transform:translate(-50%,-100%);' +
+    'transform-origin:50% 100%;' +
     'box-shadow:3px 3px 0 rgba(0,0,0,.35)}' +
     '.pmind-bubble .pmind-name{font-size:10px;color:#666;margin-bottom:2px}' +
     '.pmind-bubble .pmind-voice{font-size:14px;line-height:1.45}' +
@@ -1311,10 +1312,20 @@ function renderHome(){
     return { x: (xv / (zv * t * aspect) * 0.5 + 0.5) * w,
              y: (0.5 - yv / (zv * t) * 0.5) * h, depth: zv };
   }
-  var pmBubble = null; /* {root, key, timer, until} */
+  /* Bubble size follows the speaker's on-screen height (Shoma
+     2026-12-18 06:05: it stayed the same size however far away,
+     and drifted from the speaker). ~210px tall person = full
+     size; far/small people get a small bubble, floored so the
+     words stay readable, capped so close-ups do not balloon. */
+  function pmBubbleScale(heightPx) {
+    if (!isFinite(heightPx) || heightPx <= 0) return 1;
+    return Math.max(0.42, Math.min(1.05, heightPx / 210));
+  }
+  var pmBubble = null; /* {root, key, timer, voiceTimer, until} */
   function pmCloseBubble() {
     if (!pmBubble) return;
     clearInterval(pmBubble.timer);
+    clearInterval(pmBubble.voiceTimer);
     pmBubble.root.remove();
     pmBubble = null;
   }
@@ -1327,13 +1338,44 @@ function renderHome(){
       pmInnerVoice(person, state, Date.now()));
     root.appendChild(name); root.appendChild(voice);
     wrap.appendChild(root);
-    function place(x, y) {
+    /* Anchor = tail tip at (x, y), just above the head. Clamp by
+       the *scaled* size so the bubble can sit right next to the
+       speaker even near an edge, instead of the old fixed
+       70px/64px inset that tore it away from them. */
+    function place(x, y, scale) {
       var r = wrap.getBoundingClientRect();
-      root.style.left = Math.max(70, Math.min(r.width - 70, x)) + 'px';
-      root.style.top = Math.max(64, y - 8) + 'px';
+      var halfW = root.offsetWidth * scale / 2 + 4;
+      var hgt = root.offsetHeight * scale + 12;
+      root.style.transform =
+        'translate(-50%,-100%) scale(' + scale.toFixed(3) + ')';
+      root.style.left =
+        Math.max(halfW, Math.min(r.width - halfW, x)) + 'px';
+      root.style.top =
+        Math.max(hgt, Math.min(r.height - 4, y)) + 'px';
     }
-    place(sx, sy);
+    function follow(st, me) {
+      var r = wrap.getBoundingClientRect();
+      var head = pmProject(st, me.x, (me.y || 0) + 1.8, me.z,
+        r.width, r.height);
+      var feet = pmProject(st, me.x, me.y || 0, me.z,
+        r.width, r.height);
+      if (!head || !feet) { root.style.display = 'none'; return; }
+      /* speaker off-screen: hide with them rather than pinning
+         the bubble to an edge away from its owner */
+      if (head.x < -24 || head.x > r.width + 24 ||
+          head.y < -24 || head.y > r.height + 24) {
+        root.style.display = 'none'; return;
+      }
+      root.style.display = '';
+      var heightPx = Math.hypot(feet.x - head.x, feet.y - head.y);
+      var scale = pmBubbleScale(heightPx);
+      place(head.x, head.y - 6 * scale, scale);
+    }
+    follow(state, person);
     var until = Date.now() + 14000;
+    /* Position follows the speaker/camera continuously (was:
+       one jump every 4s, so it lagged far behind a moving
+       person); the words still refresh on the slower beat. */
     var timer = setInterval(function () {
       if (Date.now() > until || !window.HVWorld) { pmCloseBubble(); return; }
       try {
@@ -1344,14 +1386,23 @@ function renderHome(){
           if (people[i].key === person.key) me = people[i];
         }
         if (!me) { pmCloseBubble(); return; }
-        voice.textContent = pmInnerVoice(me, st, Date.now());
-        var r = wrap.getBoundingClientRect();
-        var head = pmProject(st, me.x, (me.y || 0) + 1.8, me.z,
-          r.width, r.height);
-        if (head) place(head.x, head.y);
+        follow(st, me);
       } catch (e) { pmCloseBubble(); }
+    }, 50);
+    var voiceTimer = setInterval(function () {
+      if (Date.now() > until || !window.HVWorld) return;
+      try {
+        var st = window.HVWorld.getState();
+        var people = pmPeople(st);
+        for (var i = 0; i < people.length; i++) {
+          if (people[i].key === person.key) {
+            voice.textContent = pmInnerVoice(people[i], st, Date.now());
+          }
+        }
+      } catch (e) {}
     }, 4000);
-    pmBubble = { root: root, key: person.key, timer: timer, until: until };
+    pmBubble = { root: root, key: person.key, timer: timer,
+      voiceTimer: voiceTimer, until: until };
   }
   var pmDown = null;
   wrap.addEventListener('pointerdown', function (e) {
@@ -1398,6 +1449,7 @@ function renderHome(){
   window.DamplowPhotoMind = {
     gradePixels: pmGradePixels, clampGrade: pmClampGrade,
     innerVoice: pmInnerVoice, project: pmProject,
+    bubbleScale: pmBubbleScale,
     openPhoto: pmOpenPhoto, closePhoto: pmClosePhoto,
     frameRect: pmFrameRect, frames: PM_FRAMES
   };
