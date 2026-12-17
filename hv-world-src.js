@@ -3833,7 +3833,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // payload fails, and are excluded from static merging so
     // each one can be hidden when its real model arrives.
     bathFallback.bath = [fbox("tubOuter", 1.75, 0.58, 0.82, 3.05, 0.29, 11.95, MAT.ceramic)];
-    fbox("tubWater", 1.42, 0.04, 0.72, 3.05, 0.58, 11.98, mat("bathWater", 0.35, 0.5, 0.55));
+    // No static water slab here: the simulated ellipse surface
+    // (physTubWater) is the only tub water. A rectangular slab
+    // stayed visible after the real oval tub loaded and its
+    // corners poked through the shell (Shoma 2026-12-18).
     bathFallback.washer = [
       fbox("washer", 0.62, 0.85, 0.6, 4.55, 0.425, 14.45, MAT.white),
       fcyl("washerDoor", 0.42, 0.04, 4.55, 0.45, 14.13, MAT.black, Math.PI / 2)];
@@ -5360,6 +5363,28 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           if (m.material.name !== "LED" &&
               "emissiveIntensity" in m.material)
             m.material.emissiveIntensity = 0;
+          /* v7.244 (Shoma 2026-12-18 06:25: mirror is a black
+             slab): the scene has no environment texture, so
+             PBR metal (mirror face, chrome faucet, metallic=1)
+             reflects nothing and renders pure black. Drop
+             metalness so room light shades them instead, and
+             give the mirror/LED faces a faint emissive floor
+             so they can never read as a black board. */
+          if ("metallic" in m.material && m.material.metallic > 0.5) {
+            m.material.metallic = 0.15;
+            if ("roughness" in m.material)
+              m.material.roughness = Math.max(m.material.roughness, 0.28);
+          }
+          if (m.material.name === "Mirror" &&
+              "emissiveColor" in m.material) {
+            m.material.emissiveColor = new Color3(0.16, 0.2, 0.24);
+            m.material.emissiveIntensity = 1;
+          }
+          if (m.material.name === "LED" &&
+              "emissiveColor" in m.material) {
+            m.material.emissiveColor = new Color3(0.85, 0.92, 1);
+            m.material.emissiveIntensity = 0.9;
+          }
         }
         if (m.getTotalVertices && m.getTotalVertices() > 0)
           addCaster(m);
@@ -5408,18 +5433,24 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var tex = registerReflection(
         new MirrorTexture("bathMirror", 96, scene, true), 2);
       tex.mirrorPlane = mirrorPlaneThrough(
-        0, 0, -1, 0, 0, 14.785 - OZ);
-      var mm = mat("bathMirror", 0.08, 0.1, 0.12);
+        0, 0, -1, 0, 0, 14.78 - OZ);
+      /* v7.244: fresnel bias 0.25 left 75% near-black diffuse,
+         so even a working reflection read as a black slab.
+         Reflection now dominates, diffuse/emissive give a
+         pale glass floor, and the plane covers the whole
+         cabinet mirror face (0.592 x 0.684) 1cm in front. */
+      var mm = mat("bathMirror", 0.72, 0.8, 0.86);
       mm.reflectionTexture = tex;
+      mm.emissiveColor = new Color3(0.1, 0.13, 0.16);
       mm.specularColor = new Color3(1, 1, 1);
       mm.specularPower = 128;
       mm.reflectionFresnelParameters = new FresnelParameters();
-      mm.reflectionFresnelParameters.bias = 0.25;
-      mm.reflectionFresnelParameters.power = 2;
+      mm.reflectionFresnelParameters.bias = 0.88;
+      mm.reflectionFresnelParameters.power = 1;
       mm.backFaceCulling = false;
       var plane = MeshBuilder.CreatePlane("bathMirrorMesh",
-        { width: 0.52, height: 0.62 }, scene);
-      plane.position.set(OX - 3.5, 1.53, 14.785 - OZ);
+        { width: 0.58, height: 0.67 }, scene);
+      plane.position.set(OX - 3.5, 1.53, 14.78 - OZ);
       plane.rotation.y = Math.PI;
       plane.material = mm; plane.isPickable = false;
       plane.metadata = { noReflect: true, neverGhost: true };
@@ -12661,17 +12692,41 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       groups["1F"].push(m); m.setEnabled(false);
       return m;
     }
-    solidBox("physBathFaucet", 0.05, 0.22, 0.05, 3.5, 0.98, 14.72, MAT.metal);
-    var streamBath = stream(3.5, 1.0, 0.86, 14.62);
+    /* v7.244: the old primitive faucet stick overlapped the
+       real vanity faucet (brown bar in Shoma's screenshot);
+       the stream now falls from the real spout tip
+       (plan 3.5, 14.78) into the basin centre (14.68). */
+    var streamBath = stream(3.5, 0.94, 0.82, 14.75);
     var streamKitchen = stream(9.5, 1.12, 0.92, 11.62);
     var waterM = alphaMat("physWater", 0.35, 0.55, 0.65, 0.72);
+    /* v7.244 (Shoma: washbasin water is terrible): the disc
+       sat at the old primitive sink spot (z14.5, y0.87) --
+       above the real basin rim (0.835) and hanging over the
+       counter front as a grey-green coin. It now sits inside
+       the real bowl (centre plan z14.68, rim y0.835, inner
+       0.42 x 0.30) as a pale elliptical surface below the rim. */
+    var sinkWaterM = alphaMat("physSinkWater", 0.62, 0.78, 0.86, 0.62);
+    sinkWaterM.specularColor = new Color3(0.9, 0.95, 1);
+    sinkWaterM.specularPower = 96;
+    sinkWaterM.emissiveColor = new Color3(0.05, 0.08, 0.1);
     var sinkWater = MeshBuilder.CreateCylinder("physSinkWater",
-      { height: 0.02, diameter: 0.42, tessellation: 12 }, scene);
-    sinkWater.position.copyFrom(P(3.5, 0.87, 14.5));
-    sinkWater.material = waterM; sinkWater.isPickable = false;
+      { height: 0.012, diameter: 0.36, tessellation: 28 }, scene);
+    sinkWater.position.copyFrom(P(3.5, 0.79, 14.68));
+    sinkWater.scaling.set(0.6, 1, 0.43);
+    sinkWater.material = sinkWaterM; sinkWater.isPickable = false;
     sinkWater.receiveShadows = true; groups["1F"].push(sinkWater);
-    var tubWater = plane("physTubWater", 1.56, 0.64, 3.05, 0.54, 11.95,
-      waterM, Math.PI / 2);
+    // Ellipse, not a rectangle: the clawfoot shell is oval, so a
+    // rectangular plane's corners crossed its sides. Radius 0.5
+    // disc scaled to (length, width); both shrink as the level
+    // falls because the shell slopes inward toward the bottom.
+    var tubWater = MeshBuilder.CreateDisc("physTubWater",
+      { radius: 0.5, tessellation: 48 }, scene);
+    tubWater.position.copyFrom(P(3.05, 0.54, 11.98));
+    tubWater.rotation.x = Math.PI / 2;
+    tubWater.scaling.set(1.27, 0.48, 1);
+    tubWater.material = waterM; tubWater.isPickable = false;
+    tubWater.metadata = { noReflect: true, neverGhost: true };
+    groups["1F"].push(tubWater);
     tubWater.receiveShadows = true;
     var duckM = mat("physDuck", 0.95, 0.78, 0.15);
     var duckBody = ball("physDuck", 0.11, 2.7, 0.58, 11.9, duckM, true);
@@ -13229,10 +13284,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         1 + (1 - S.candle) * 0.7);
       streamBath.setEnabled(S.faucet === "bath");
       streamKitchen.setEnabled(S.faucet === "kitchen");
-      sinkWater.position.y = 0.855 + S.waterSink * 0.035;
-      sinkWater.scaling.set(0.4 + S.waterSink * 0.6, 1,
-        0.4 + S.waterSink * 0.6);
+      sinkWater.position.y = 0.775 + S.waterSink * 0.04;
+      var sinkFill = 0.55 + S.waterSink * 0.45;
+      sinkWater.scaling.set(sinkFill, 1, sinkFill * 0.72);
       tubWater.position.y = 0.4 + S.waterBath * 0.22;
+      var tubFill = clamp((S.waterBath - 0.3) / 0.65, 0, 1);
+      tubWater.scaling.set(1.16 + 0.28 * tubFill, 0.42 + 0.16 * tubFill, 1);
       puddles.forEach(function (pd) {
         var fill = clamp((S.puddle - pd.level) /
           Math.max(0.1, 1 - pd.level), 0, 1);
