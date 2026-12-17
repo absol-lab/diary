@@ -13687,13 +13687,23 @@ function gzOmenStep(i){
    appearance were too close together, and the appearance
    is delayed by 10 seconds. The beats keep their pacing,
    then a quiet 10-second interval runs before the final
-   6.1-second rumble, so he surfaces at 25 seconds. */
+   6.1-second rumble, so he surfaces at 25 seconds.
+   Shoma 2026-12-17 15:37: open the interval between the
+   deep-sea fish surfacing and the ship attack too. The
+   attack used to land about 0.7 seconds after the fish;
+   it now waits a full 10 seconds after that first fish
+   beat, inside the same 25-second omen. */
 var GZ_OMEN_LONG=25;
 var GZ_OMEN_FINAL_AT=GZ_OMEN_LONG-6.1; /* 18.9s: rumble + EEW, then fins */
 var GZ_OMEN_SCALE=(15-6.1)/893.9;
+var GZ_OMEN_FISH_AT=4; /* first fish beat, in beat seconds */
+var GZ_OMEN_SHIP_GAP_SEC=10; /* real seconds after the fish */
+var GZ_OMEN_SHIP_ATTACK_AT=GZ_OMEN_FISH_AT+
+ GZ_OMEN_SHIP_GAP_SEC/GZ_OMEN_SCALE;
 var gzFish=[];
 var gzOmen={beat:0,wreck:null,wreckFound:false,
- fishFound:false,attackAt:75,checkT:0,attackedAt:-1};
+ fishFound:false,attackAt:GZ_OMEN_SHIP_ATTACK_AT,
+ checkT:0,attackedAt:-1};
 var gzEventFocus={x:0,y:0,t:0,dur:0,vx:0,vy:0};
 var gzTalk={q:[],next:7,scriptAt:-99,cur:"",checkT:0,
  used:null,panicKind:""};
@@ -14703,7 +14713,7 @@ function gzOmenLongUpdate(dt){
   }
  }
  var beats=[
-  [4,function(){
+  [GZ_OMEN_FISH_AT,function(){
    gzFishSpawn(7,false);
    gzOmen.fishFound=true;
    var f=gzFish[0];
