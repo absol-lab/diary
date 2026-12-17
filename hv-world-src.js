@@ -1548,7 +1548,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { x: 3.6, z: 7.3, r: 0.55 },                    // secret table
     { x: 4.1, z: 10.82, r: 0.85 }, { x: 2.66, z: 10.2, r: 0.9 },
     { x: 4.1, z: 9.58, r: 0.85 },                   // switchback stair
-    { x: 3.05, z: 11.95, r: 0.8 }, { x: 4.55, z: 14.45, r: 0.45 },
+    { x: 3.05, z: 12.13, r: 0.8 }, { x: 4.55, z: 14.45, r: 0.45 },
     { x: 3.5, z: 14.5, r: 0.4 }, { x: 2.7, z: 14.5, r: 0.4 },   // bath
     { x: 12.6, z: 8.2, r: 0.55 },                   // piano
     { x: 8.25, z: 14.2, r: 0.4 },                   // shoe shelf
@@ -1677,7 +1677,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   boxC("stairFlightA", 4.1, 10.82, 0.9, 0.5, 0, 1.4, 0);
   boxC("stairLanding", 2.66, 10.2, 0.61, 1.12, 0, 1.5, 0);
   boxC("stairFlightB", 4.1, 9.58, 0.9, 0.5, 0, 3.0, 0);
-  boxC("tub", 3.05, 11.98, 0.85, 0.52, 0, 0.77, 0, { supportTop: 0.77 });
+  boxC("tub", 3.05, 12.16, 0.85, 0.52, 0, 0.77, 0, { supportTop: 0.77 });
   boxC("washer", 4.55, 14.62, 0.3, 0.3, 0, 0.85, 0, { supportTop: 0.85 });
   boxC("sink", 3.5, 14.7, 0.31, 0.25, 0, 1.0, 0, { supportTop: 1.0 });
   boxC("bathMirror", 3.5, 14.86, 0.3, 0.08, 1.18, 1.88, 0);
@@ -3832,7 +3832,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // lazily from hv-bath-b64.js; these stay only if that
     // payload fails, and are excluded from static merging so
     // each one can be hidden when its real model arrives.
-    bathFallback.bath = [fbox("tubOuter", 1.75, 0.58, 0.82, 3.05, 0.29, 11.95, MAT.ceramic)];
+    bathFallback.bath = [fbox("tubOuter", 1.75, 0.58, 0.82, 3.05, 0.29, 12.13, MAT.ceramic)];
     // No static water slab here: the simulated ellipse surface
     // (physTubWater) is the only tub water. A rectangular slab
     // stayed visible after the real oval tub loaded and its
@@ -5597,8 +5597,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       plane.freezeWorldMatrix();
     }
     var specs = [
+      /* v7.264 (Shoma 2026-12-18 08:14: is the tub
+         penetrating?): the clawfoot shell is 1.70 x 1.03m,
+         so at the old centre z11.98 its north rim sat 2cm
+         from the bath/study wall face (z11.445) and read as
+         poking through it. Centre moved south to z12.16
+         (rim 20cm clear of the wall); water, duck, steam,
+         fallback and collision moved with it. */
       { key: "bath", fit: "length", target: 1.7,
-        x: 3.05, z: 11.98, ry: 0 },
+        x: 3.05, z: 12.16, ry: 0 },
       { key: "toilet", fit: "height", target: 0.82,
         x: 2.7, z: 14.6, ry: Math.PI },
       { key: "vanity", fit: "height", target: 1.0,
@@ -13410,7 +13417,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // falls because the shell slopes inward toward the bottom.
     var tubWater = MeshBuilder.CreateDisc("physTubWater",
       { radius: 0.5, tessellation: 48 }, scene);
-    tubWater.position.copyFrom(P(3.05, 0.54, 11.98));
+    tubWater.position.copyFrom(P(3.05, 0.54, 12.16));
     tubWater.rotation.x = Math.PI / 2;
     tubWater.scaling.set(1.27, 0.48, 1);
     /* v7.252 (Shoma 2026-12-18 07:47-07:48: why is that
@@ -13441,14 +13448,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        the duck stay only as a load-failure fallback and
        start hidden, so the primitive never flashes. */
     var duckM = mat("physDuck", 0.95, 0.78, 0.15);
-    var duckBody = ball("physDuck", 0.11, 2.7, 0.58, 11.9, duckM, true);
+    var duckBody = ball("physDuck", 0.11, 2.7, 0.58, 12.08, duckM, true);
     duckBody.scaling.set(1.25, 0.8, 0.9);
-    var duckHead = ball("physDuckHead", 0.065, 2.62, 0.65, 11.9, duckM, true);
+    var duckHead = ball("physDuckHead", 0.065, 2.62, 0.65, 12.08, duckM, true);
     duckBody.setEnabled(false); duckHead.setEnabled(false);
     var duckRoot = new TransformNode("bathDuck", scene);
-    duckRoot.position.copyFrom(P(2.72, 0.49, 11.9));
+    duckRoot.position.copyFrom(P(2.72, 0.49, 12.08));
     duckRoot.rotation.y = 0.7;
-    var duckState = { x: 2.72, z: 11.9, vx: 0.008, vz: 0.003,
+    var duckState = { x: 2.72, z: 12.08, vx: 0.008, vz: 0.003,
       yaw: 0.7, vyaw: 0, bob: 0, bobV: 0, bobTarget: 0,
       pitch: 0, pitchTarget: 0, roll: 0, rollTarget: 0 };
     var duckLoaded = false;
@@ -14159,7 +14166,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     function spawnSteam(st, preAge) {
       st.life = 2.2 + Math.random() * 3.2;
       st.age = preAge ? Math.random() * st.life : 0;
-      var base = st.bath ? [3.05, 11.95] : [9.5, 11.75];
+      var base = st.bath ? [3.05, 12.13] : [9.5, 11.75];
       st.x = base[0] + gauss() * 0.22; st.z = base[1] + gauss() * 0.16;
       st.y = st.bath ? 0.72 : 0.98;
       st.vx = gauss() * 0.03; st.vz = gauss() * 0.03;
@@ -14578,11 +14585,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ds.vx += gauss() * dt * 0.012;
       ds.vz += gauss() * dt * 0.008;
       var duckQ = Math.pow((ds.x - 3.05) / 0.5, 2) +
-        Math.pow((ds.z - 11.98) / 0.18, 2);
+        Math.pow((ds.z - 12.16) / 0.18, 2);
       if (duckQ > 0.5) {
         var duckPull = (duckQ - 0.5) * dt * 0.1;
         ds.vx += (3.05 - ds.x) * duckPull;
-        ds.vz += (11.98 - ds.z) * duckPull * 2.2;
+        ds.vz += (12.16 - ds.z) * duckPull * 2.2;
       }
       var duckDamp = Math.exp(-dt * 0.55);
       ds.vx *= duckDamp; ds.vz *= duckDamp;
