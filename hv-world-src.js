@@ -5505,13 +5505,53 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      "dragon" is first chosen -- normal play pays nothing.
      Both circle above the house on opposite headings, the
      eastern dragon higher and wider. City side draws sprite
-     frames baked from the same models (app-home.js). */
+     frames baked from the same models (app-home.js).
+     v7.250 (Shoma 2026-12-18 06:36): the red fire dragon's
+     own Fly was replaced by all 20 motions of dragon A
+     (afk.ai sample dragon, CC0) retargeted onto C's bones
+     offline (bone mapping + delta rotations, baked at 12fps,
+     scale/constant-translation channels pruned). In the sky
+     it now cycles flap / glide / glide-left / glide-right /
+     hover / dive instead of one flap loop; the other 14
+     clips ride along in the same lazy payload. */
   var dragonState = { wanted: false, loading: false,
     loaded: [], error: null, dragons: [] };
   function dragonModeOn() {
     try {
       return localStorage.getItem("damplow.weatherMode.v1") === "dragon";
     } catch (e) { return false; }
+  }
+  /* fire dragon sky sequence: [clip, repeats, height offset].
+     Clip boundaries all sit at wings-level poses (the retarget
+     reference phase), so switches do not pop. */
+  var FIRE_DRAGON_CLIPS = [
+    ["A Fly Flap", 4, 0], ["A Fly Glide", 1, 0.4],
+    ["A Fly Flap", 3, 0], ["A Fly Glide Left", 1, 0.2],
+    ["A Fly Flap", 3, 0], ["A Fly Glide Right", 1, 0.2],
+    ["A Fly Hover", 1, 0.8], ["A Fly Flap", 4, 0],
+    ["A Dive Attack", 1, -3.2]];
+  function dragonClipSeconds(g) {
+    var fps = 24;
+    try {
+      var ta = g.targetedAnimations && g.targetedAnimations[0];
+      if (ta && ta.animation && ta.animation.framePerSecond)
+        fps = ta.animation.framePerSecond;
+    } catch (e) {}
+    return Math.max(0.2, ((g.to - g.from) / fps) || 1);
+  }
+  function startDragonClip(d, idx) {
+    var seq = FIRE_DRAGON_CLIPS;
+    d.clipIdx = ((idx % seq.length) + seq.length) % seq.length;
+    var entry = seq[d.clipIdx];
+    var g = d.clips && d.clips[entry[0]];
+    if (!g) { d.clipDur = 1; d.clipT = 0; return; }
+    if (d.fly && d.fly !== g) d.fly.stop();
+    d.fly = g;
+    d.heightTarget = entry[2];
+    d.clipDur = dragonClipSeconds(g) * entry[1];
+    d.clipT = 0;
+    g.start(true, 1.0);
+    if (!dragonState.wanted) g.pause();
   }
   function placeDragon(res, spec) {
     var root = new TransformNode("dragon-" + spec.key, scene);
@@ -5546,13 +5586,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         cy = (min.y + max.y) / 2,
         cz = (min.z + max.z) / 2;
     inner.position.set(-cx, -cy, -cz);
-    var fly = (res.animationGroups || []).filter(function (g) {
-      return /fly/i.test(g.name);
-    })[0] || (res.animationGroups || [])[0] || null;
-    if (fly) fly.start(true, spec.flap);
-    var d = { key: spec.key, root: root, fly: fly,
+    var clips = {};
+    (res.animationGroups || []).forEach(function (g) {
+      clips[g.name] = g;
+    });
+    var fly = clips["A Fly Flap"] ||
+      (res.animationGroups || []).filter(function (g) {
+        return /fly/i.test(g.name);
+      })[0] || (res.animationGroups || [])[0] || null;
+    var d = { key: spec.key, root: root, fly: null, clips: clips,
+      clipIdx: 0, clipT: 0, clipDur: 0,
+      heightOff: 0, heightTarget: 0,
       radius: spec.radius, height: spec.height,
       speed: spec.speed, phase: spec.phase, dir: spec.dir };
+    if (spec.key === "fire" && clips["A Fly Flap"]) {
+      startDragonClip(d, 0);
+    } else if (fly) {
+      d.fly = fly;
+      fly.start(true, spec.flap);
+    }
     dragonState.dragons.push(d);
     dragonState.loaded.push(spec.key);
     root.setEnabled(dragonState.wanted);
@@ -5565,7 +5617,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     function getPart() {
       return window.HV_DRAGON_B64
         ? Promise.resolve(window.HV_DRAGON_B64)
-        : fetch("hv-dragon-b64.js?v=7221").then(function (r) {
+        : fetch("hv-dragon-b64.js?v=7250").then(function (r) {
             if (!r.ok) throw new Error("dragon " + r.status);
             return r.text();
           }).then(function (t) {
@@ -5619,10 +5671,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!dragonState.wanted || !dragonState.dragons.length) return;
     var t = now / 1000;
     dragonState.dragons.forEach(function (d) {
+      if (d.key === "fire" && d.clips && d.clips["A Fly Flap"]) {
+        d.clipT += dt;
+        if (d.clipT >= d.clipDur) startDragonClip(d, d.clipIdx + 1);
+        d.heightOff += (d.heightTarget - d.heightOff) *
+          Math.min(1, dt * 1.1);
+      }
       var a = d.phase + t * d.speed * d.dir;
       var x = Math.cos(a) * d.radius;
       var z = Math.sin(a) * d.radius;
-      var y = d.height + Math.sin(t * 0.45 + d.phase) * 1.6;
+      var y = d.height + d.heightOff +
+        Math.sin(t * 0.45 + d.phase) * 1.6;
       d.root.position.set(x, y, z);
       /* model forward is +Z after glTF Y-up conversion;
          head along the tangent of travel */
