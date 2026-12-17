@@ -563,6 +563,7 @@ toolsEl.appendChild(labelsBtn);
 var northBtn=document.createElement("button");northBtn.type="button";
 northBtn.className="sc-tool";
 northBtn.addEventListener("click",function(){
+ camFocusUserOperate();
  var r=stage.getBoundingClientRect();
  setMapRot(0,r.width/2,r.height/2);syncTools();
  msg=viewMode==="top"?"北が上":"北は右上";updateStatus();});
@@ -694,11 +695,12 @@ function city3dFrame(dt){
    can be checked without waiting for the random visit. */
 /* v6.78 (Shoma 08:50): Godzilla-focus / free-view
    camera switch.
-   v6.90 (Shoma 10:06): focus engages by itself only
-   for the first appearance in the sea; once he has
-   landed it returns to free view on its own. The
-   left button stays (10:07) as the manual switch --
-   a manual choice is never auto-released. */
+   Shoma 2026-12-17 11:34: the automatic focus keeps
+   tracking him until the viewer operates the screen;
+   only that operation switches to free view. Centre
+   arrival and landfall no longer release it. The left
+   button stays as the manual switch -- a manual focus
+   choice is never auto-released. */
 var camFocusMode="free";
 var camFocusAuto=false;
 /* v6.93 (Shoma 10:25: focus must not jump -- "from the
@@ -718,20 +720,14 @@ var camFocusArrived=false,camFocusArrivedAt=0;
    (dist*0.22), so against a swimming target it settles
    at an equilibrium lag of target-speed/0.22 -- about
    34-90px at ordinary zooms, always outside the ~23px
-   threshold. Arrived never fired, the input lock
-   (gzCamLocked) never lifted, and only landfall
-   released the camera.
-   Shoma 2026-12-16 21:14: the first-appearance
-   auto-focus must switch off at the moment he has
-   properly reached screen centre -- not before centre
-   (the v7.19 in-frame + 0.8s timer released him
-   76-139px off centre in simulation) and not lingering
-   after centre (no timer, no time cap). So the release
-   test is now centre arrival itself, checked before
-   the camera moves each frame, and the creep carries
-   a feedforward of his own screen velocity so a
-   swimming target cannot hold it at a permanent lag
-   outside the centre tolerance. */
+   threshold. Arrived never fired, so the old camera
+   lock never lifted and only landfall released it.
+   The creep carries a feedforward of his own screen
+   velocity so a swimming target cannot hold it at a
+   permanent lag outside the centre. Shoma 2026-12-17
+   11:34 superseded the centre-arrival release: reaching
+   centre is now just tracking, and the auto-focus stays
+   on him until the viewer operates the screen. */
 var camFocusPrevFx=null,camFocusPrevFy=null;
 var camFocusPrevMode="";
 var camFocusTgtVel={x:0,y:0};
@@ -744,10 +740,34 @@ function camFocusResetApproach(){
 }
 try{camFocusMode=localStorage.getItem("hvSimCityCamFocus")
   ==="godzilla"?"godzilla":"free";}catch(e){}
+/* Shoma 2026-12-17 11:34: operating the screen is the
+   one thing that ends the automatic Godzilla focus.
+   It also cancels an anomaly-event focus, so the same
+   touch/drag/pinch/wheel immediately belongs to the
+   viewer instead of fighting either controller. A
+   manual Godzilla-focus choice is left alone. */
+function camFocusUserOperate(){
+ var hadEvent=typeof gzEventFocus!=="undefined"&&
+  gzEventFocus.dur>0;
+ if(hadEvent)gzEventFocus.dur=0;
+ if(!camFocusAuto){
+  if(hadEvent)camFocusResetApproach();
+  return false;
+ }
+ camFocusAuto=false;camFocusMode="free";
+ if(typeof gz!=="undefined")gz.focusDone=true;
+ camFocusResetApproach();
+ try{localStorage.setItem("hvSimCityCamFocus","free");}
+ catch(e){}
+ if(typeof syncTools==="function")syncTools();
+ msg="自由視点モード";
+ if(typeof updateStatus==="function")updateStatus();
+ return true;
+}
 var camFocusBtn=document.createElement("button");
 camFocusBtn.type="button";camFocusBtn.className="sc-tool";
 camFocusBtn.addEventListener("click",function(){
- if(typeof gzCamLocked==="function"&&gzCamLocked())return;
+ if(camFocusUserOperate())return; /* auto -> free view */
  camFocusAuto=false; /* manual choice: never auto-released */
  camFocusMode=camFocusMode==="godzilla"?"free":"godzilla";
  camFocusResetApproach(); /* creep in from here, never jump */
@@ -809,7 +829,7 @@ function streetEnter(px,py){
  updateStatus();
 }
 streetBtn.addEventListener("click",function(){
- if(typeof gzCamLocked==="function"&&gzCamLocked())return;
+ camFocusUserOperate();
  if(streetMode){
   streetMode=false;streetArm=false;streetCam.heli=false;
   streetCam.walkX=0;streetCam.walkY=0;
@@ -829,7 +849,7 @@ var heliBtn=document.createElement("button");
 heliBtn.type="button";heliBtn.className="sc-tool";
 
 heliBtn.addEventListener("click",function(){
- if(typeof gzCamLocked==="function"&&gzCamLocked())return;
+ camFocusUserOperate();
  if(streetMode&&streetCam.heli){
   streetMode=false;streetCam.heli=false;
   streetCam.heliErrorT=0;
@@ -1080,7 +1100,9 @@ function gzAnomalyRender(){
     anomalyPanel.style.display="none";
     streetMode=false;streetArm=false;heliArm=false;
     streetCam.heli=false;streetCam.heliErrorT=0;
+    camFocusUserOperate();
     camFocusMode="free";camFocusAuto=false;
+    gz.focusDone=true;
     cam.zoom=Math.max(cam.zoom,0.55);
     var p=proj(a.x,a.y,0);
     cam.ox+=canvas.clientWidth/2-p[0];
@@ -1476,7 +1498,7 @@ var MAP_CX=W/2,MAP_CY=H/2;
    nearest at half resolution, shades in 15-bit colour
    and finishes with ordered dither (ps1Post). Labels
    keep their own sharp layer so names stay readable. */
-var ps1Scale=0.55;
+var ps1Scale=0.68;
 function ps1Snap(p){
  var st=1/Math.max(0.2,ps1Scale);
  return [Math.round(p[0]/st)*st,Math.round(p[1]/st)*st];
@@ -2964,9 +2986,9 @@ function drawBuilding(x,y,a){
 var houseTex=null;
 function makeHouseTex(){
  function tile(draw){
-  var c=document.createElement("canvas");c.width=c.height=64;
+  var c=document.createElement("canvas");c.width=c.height=96;
   var g=c.getContext("2d"),seed=1234567;
-  g.scale(0.5,0.5); /* PS1: 64px texture, drawn in 128 coords */
+  g.scale(0.75,0.75); /* PS1: 96px texture, drawn in 128 coords */
   function rnd(){seed=(seed*1103515245+12345)&0x7fffffff;
    return seed/0x7fffffff;}
   draw(g,rnd);
@@ -7823,7 +7845,8 @@ function gzStartBeam(){
     onFail:function(){gz.beamVideoOn=true;}});
  else gz.beamVideoOn=true;
  gz.tailHitDone=false;gz.tailSweep=0;
- gz.beamBoomed=false;gz.beamCut=false;gz.beamWakeSnd=0;
+ gz.beamBoomed=false;gz.beam1Boomed=false;
+ gz.beamCut=false;gz.beamWakeSnd=0;
  gz.beamSounded=false;gz.snapped=false;gz.compress=0;
  gz._beamFilmAudible=false;gz._beamThemeDucked=false;
  gz._beamStallSince=null;
@@ -8227,6 +8250,21 @@ function gzActUpdate(dt){
     }catch(e){}
     gz.beamVoice=null;
    }
+  }
+  /* v7.55 (Shoma 2026-12-17 11:39): the two-stage
+     shot only exploded after the second stage had
+     finished firing, because stretching the emission
+     shifted boom with it. The first stage is a
+     complete beam and must explode on its own
+     impact; the amplified second stage then
+     explodes again at the end (the existing boom
+     below, bigger). Armed late (re-press after
+     impact), the first blast fires at once. */
+  if(gz.beamStage2Armed&&ph>=GZ_BEAM.hit&&
+     !gz.beam1Boomed){
+   gz.beam1Boomed=true;
+   gzBlastAt(gz.beamTx,gz.beamTy,5.8,3.4,true,gz,22);
+   gz.shake=Math.min(2.4,gz.shake+0.85);
   }
   if(ph>=GZ_BEAM.boom&&!gz.beamBoomed){
    /* v6.07: the delayed explosion, after the stillness */
@@ -13033,7 +13071,19 @@ function gzDrawBody(beamFn){
     projection is covered by the lit side), and each
     polygon is wound the same way so overlaps fill
     instead of cancelling. One path, one fill. */
- /* v6.78: white water wrapping the swimming body */
+ /* v7.55 (Shoma 2026-12-17 11:36 video): the white
+    water read as broad screen-horizontal bands detached
+    from the body. It was glow discs at lateral offsets
+    up to +-1.0 local units (the trunk half-width is
+    ~0.40) squashed along the SCREEN y axis whatever the
+    heading, plus concentric screen ellipses in the
+    actor pass. Foam now wraps the body itself: stations
+    take the exact swim-model transform of projectInto
+    (x*1.22+0.40 and the travelling spine wave), side
+    offsets hug the measured half-width profile, the
+    lace and patches are oriented along the contour
+    tangent, and the wake is a narrow V attached at the
+    tail instead of discs astern. */
  function drawSwimFoam(over){
   var foamSp=gzGlowSprite(_envL.night>0.5?
    "168,198,214":"238,248,250");
@@ -13044,60 +13094,128 @@ function gzDrawBody(beamFn){
    *(1+0.9*(gz._emergeK||0)); /* v6.90: water boiling off the emerging torso */
   if(gz.shipBiteT!=null&&gz.shipBiteT>0.6&&gz.shipBiteT<2.6)
    str*=1.25; /* boiling harder under the hull */
+  /* wading in the shallows the wrap is gentler */
+  str*=0.45+0.55*smooth01((gz.sink||0)/0.35);
   var dayK=0.32+0.68*_envL.daylight;
-  function patch(fx,wy,wid,lat,alpha,sizeK,seed){
-   var n1=gzNoise(seed),n2=gzNoise(seed+40.7);
-   if(n1<0.16)return;
-   var jx=(n2-0.5)*0.22
-    +Math.sin(_swimT*2.6+seed)*0.045;
-   var jy=(gzNoise(seed+80.3)-0.5)*0.16;
-   var sp=P([fx+jx,wy+lat*wid+jy,gz.sink||1.50]); /* v6.86: foam stays on the surface through the deep switch */
-   var wsz=TW()*(0.30+wid*0.52)*sizeK*(0.75+n1*0.6);
+  var foamRgb=_envL.night>0.5?"168,198,214":"238,248,250";
+  /* measured half-width of head/trunk/tail (local units;
+     trunk width 0.77, so 0.40 is just outside the flank) */
+  var FOAM_W=[[0.82,0.07],[0.66,0.16],[0.48,0.24],
+   [0.28,0.35],[0.02,0.40],[-0.35,0.38],[-0.70,0.32],
+   [-1.10,0.25],[-1.60,0.19],[-2.20,0.14],[-2.80,0.10],
+   [-3.50,0.045]];
+  function station(rx){
+   var ss=clamp01((0.45-rx)/3.9);
+   var swimX=rx*1.22+0.40; /* projectInto plate/trunk row */
+   if(rx>0.45)swimX+=((rx+0.10)-swimX)*
+    smooth01((rx-0.45)/0.25); /* head sits at x+0.10 */
+   var swimY=Math.sin(_swimT*3.0-ss*5.4)*
+    (0.02+0.55*Math.pow(ss,1.25)); /* exact spine wave */
+   var landY=spineYAt(rx);
+   var k=_swimModelA;
+   /* astern of the waist the tail is under water in the
+      swim model: the wrap fades there, the wake carries */
+   var vis=1-k*smooth01((-rx-0.55)/0.75)*0.88;
+   return {rx:rx,x:rx+(swimX-rx)*k,
+    y:landY+(swimY-landY)*k,w:gzInterp(FOAM_W,rx),
+    vis:vis};
+  }
+  var N=34,sts=[];
+  for(var si=0;si<=N;si++)sts.push(station(0.82-si*(4.32/N)));
+  function cpt(st,side,extra){
+   return P([st.x,st.y+side*(st.w+extra),gz.sink||1.50]);
+  }
+  function patchAt(pt,tan,alpha,len,thick){
+   var ang=Math.atan2(tan[1],tan[0]);
    ctx.save();
    ctx.globalAlpha=Math.min(0.92,alpha*str*dayK);
-   ctx.translate(sp[0],sp[1]);
-   ctx.scale(1,viewMode==="top"?0.92:0.42);
-   ctx.drawImage(foamSp,-wsz,-wsz,wsz*2,wsz*2);
+   ctx.translate(pt[0],pt[1]);ctx.rotate(ang);
+   ctx.drawImage(foamSp,-len,-thick,len*2,thick*2);
    ctx.restore();
   }
-  var N=over?16:22;
-  for(var si=0;si<=N;si++){
-   var fx=1.35-si*(4.60/N);
-   var ss3=clamp01((0.45-(fx-0.55))/3.9);
-   /* v6.83 (Shoma 09:36): the white water swung in
-      lockstep with the tail, which read as the sea
-      itself wagging. Foam is shed water: it lags the
-      tail's swing and spreads astern instead of
-      following it, so the phase is delayed and the
-      lateral amplitude is halved. */
-   var wy=Math.sin(_swimT*3.0-ss3*5.4-1.15)*
-     (0.02+0.24*Math.pow(ss3,1.25))+spineYAt(fx-0.55);
-   var wid=(0.36+0.64*Math.sin(Math.PI*(0.08+0.80*si/N)))
-     *(1-Math.pow(ss3,1.6)*0.52);
-   var lats=over?[-1.15,-0.82,0.82,1.15]:[-1,-0.55,0,0.55,1]; /* v6.83: over-foam laps the sides, never covers the plates */
-   for(var li=0;li<lats.length;li++){
-    var lat=lats[li];
-    var a=(over?0.20:0.62)*(1-Math.abs(lat)*0.42)
-     *(0.55+0.45*Math.sin(Math.PI*(0.10+0.80*si/N)));
-    patch(fx,wy,wid,lat,a,over?0.45:0.9,
-     si*7.31+li*13.7); /* v6.83: no seed jump every 0.6s */
+  if(!over){
+   /* the wrap itself: a ribbon between the two flank
+      contours, a touch wider than the body, so white
+      water shows hugging both sides and around the head */
+   [[0.16,0.10],[0.07,0.20]].forEach(function(pass){
+    ctx.save();
+    ctx.fillStyle="rgba("+foamRgb+","
+     +(pass[1]*str*dayK).toFixed(3)+")";
+    ctx.beginPath();
+    sts.forEach(function(st,i){
+     var p=cpt(st,-1,pass[0]);
+     if(i===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1]);
+    });
+    for(var i=N;i>=0;i--){
+     var p=cpt(sts[i],1,pass[0]);ctx.lineTo(p[0],p[1]);
+    }
+    ctx.closePath();ctx.fill();ctx.restore();
+   });
+  }
+  /* broken foam lace ON the contour: short strokes and
+     tangent-elongated patches centred on the flank line,
+     never discs floating off the body */
+  [-1,1].forEach(function(side){
+   var extra=over?0.015:0.07;
+   var pts=sts.map(function(st){return cpt(st,side,extra);});
+   for(var i=0;i<N;i++){
+    var st=sts[i],n1=gzNoise(i*7.31+side*13.7+(over?91:0));
+    if(n1<0.18)continue; /* lace breaks up */
+    var a=pts[i],b=pts[i+1];
+    var alpha=(over?0.34:0.55)*st.vis*(0.55+0.45*n1);
+    ctx.save();
+    ctx.strokeStyle="rgba("+foamRgb+","
+     +Math.min(0.92,alpha*str*dayK).toFixed(3)+")";
+    ctx.lineWidth=Math.max(1.1,TW()*(over?0.045:0.065)
+     *(0.7+0.6*n1));
+    ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);
+    ctx.stroke();ctx.restore();
+    if(i%2===0)patchAt(a,[b[0]-a[0],b[1]-a[1]],
+     (over?0.22:0.34)*st.vis,TW()*0.30,TW()*0.10);
    }
+  });
+  if(over){
+   /* foam lapping the plate roots: small tangent patches
+      inside the flank line, shoulders to waist only --
+      never covering the plates themselves */
+   for(var i=2;i<N;i+=2){
+    var st=sts[i];
+    if(st.rx>0.48||st.rx<-0.85)continue;
+    [-1,1].forEach(function(side){
+     var p=P([st.x,st.y+side*st.w*0.55,gz.sink||1.50]);
+     var q=P([sts[i+1].x,sts[i+1].y+side*sts[i+1].w*0.55,
+      gz.sink||1.50]);
+     patchAt(p,[q[0]-p[0],q[1]-p[1]],0.20*st.vis,
+      TW()*0.24,TW()*0.085);
+    });
+   }
+   return;
   }
-  if(over)return;
-  /* bow wave: white water pushed ahead of the head */
-  for(var bi=0;bi<7;bi++){
-   var bk=bi/6;
-   patch(1.45+bk*0.85,spineYAt(0.7),
-    0.30+bk*0.85,bk<0.5?-1:1,0.42*(1-bk*0.6),0.9,
-    300+bi*9.4);
-  }
-  /* V wake trailing astern, widening and thinning */
-  for(var wi=0;wi<10;wi++){
-   var wk=wi/9;
-   patch(-3.30-wk*2.1,
-    Math.sin(_swimT*3.0-5.4-1.3)*0.24+spineYAt(-3.45),
-    0.22+wk*1.05,wi%2?1:-1,0.34*(1-wk),1.05,
-    500+wi*11.3);
+  /* bow water: two short strokes sweeping back from the
+     nose along the head contour (the lace above already
+     hugs the head; this is the pushed-up crest at it) */
+  [-1,1].forEach(function(side){
+   var a=cpt(sts[0],side,0.03),b=cpt(sts[3],side,0.10);
+   patchAt(a,[b[0]-a[0],b[1]-a[1]],0.40,TW()*0.34,TW()*0.11);
+  });
+  /* V wake attached at the tail tip, widening slowly and
+     thinning astern; shed water lags the tail swing */
+  var tail=sts[N];
+  for(var wi=0;wi<9;wi++){
+   var wk=wi/9,rx=-3.50-wk*1.9;
+   var ss=clamp01((0.45-rx)/3.9);
+   var lagY=Math.sin(_swimT*3.0-ss*5.4-1.15)*
+    (0.02+0.24*Math.pow(ss,1.25));
+   var cx=rx+((rx*1.22+0.40)-rx)*_swimModelA;
+   var cy=spineYAt(rx)+(lagY-spineYAt(rx))*_swimModelA;
+   [-1,1].forEach(function(side){
+    var p=P([cx,cy+side*(0.05+wk*0.30),gz.sink||1.50]);
+    var q=P([cx-0.4,cy+side*(0.05+(wk+0.11)*0.30),
+     gz.sink||1.50]);
+    patchAt(p,[q[0]-p[0],q[1]-p[1]],0.30*(1-wk),
+     TW()*(0.30+wk*0.22),TW()*0.09);
+   });
   }
  }
  ctx.save();
@@ -13170,6 +13288,9 @@ function gzDrawBody(beamFn){
  }
  /* soft edge: a faint offset pass under the core pass,
     weaker under cloud and at night */
+ var _foamTile=tile(Math.floor(gz.x),Math.floor(gz.y));
+ var _inWater=_foamTile&&(_foamTile.t==="sea"||
+  _foamTile.t==="shore")&&(gz.sink||0)>0.03;
  if((gz.swimAmt||0)>0.35||(gz._emergeK||0)>0.04){
   drawSwimFoam(false);
  }else{
@@ -13177,6 +13298,7 @@ function gzDrawBody(beamFn){
   ctx.beginPath();_shadowAll(2.5,1.5);ctx.fill();
   ctx.fillStyle="rgba(0,0,0,"+_shA.toFixed(3)+")";
   ctx.beginPath();_shadowAll(0,0);ctx.fill();
+  if(_inWater)drawSwimFoam(false); /* wading wrap */
  }
  /* blue aura along the lit dorsal rows */
   /* v6.55: emission halo in the air around the plates --
@@ -13240,7 +13362,7 @@ function gzDrawBody(beamFn){
   }else faces.forEach(_drawFace);
  /* foam lapping over the plate roots and head sides,
     and over the waterline of the emerging torso */
- if((gz.swimAmt||0)>0.35||(gz._emergeK||0)>0.04)
+ if((gz.swimAmt||0)>0.35||(gz._emergeK||0)>0.04||_inWater)
   drawSwimFoam(true);
   /* reflected emission over the back plates/skin */
   if(finGlowPts.length){
@@ -13469,8 +13591,8 @@ function gzOmenStep(i){
      existing sailing ship is attacked, preferably out of
      sight, and discovered later.
    - Discovery of the fish / the wreck pulls the camera
-     there, faster than the fearful Godzilla creep; the
-     creep itself locks screen operation until it arrives.
+     there quickly and outranks Godzilla focus until the
+     event has been shown or the viewer operates.
    - Conversations follow the camera: pulled back over
      the sea you hear sea people, close in town you hear
      citizens. Every exchange is generated from fragments
@@ -13484,14 +13606,15 @@ function gzOmenStep(i){
      flesh on the seabed beginning to regenerate.
    ============================================================ */
 /* TEST SPAN (Shoma 2026-12-16 14:18): the fifteen-minute
-   omen is compressed to fifteen seconds for now, fins
-   surfacing included. Every omen beat below is written in
-   the original seconds and read through GZ_OMEN_SCALE, so
-   restoring the real span is just GZ_OMEN_LONG=900 (the
-   final rumble keeps its own 6.1s either way). */
-var GZ_OMEN_LONG=15;
-var GZ_OMEN_FINAL_AT=GZ_OMEN_LONG-6.1; /* rumble + EEW, then fins */
-var GZ_OMEN_SCALE=GZ_OMEN_FINAL_AT/893.9;
+   omen beats are compressed into the first 8.9 seconds.
+   Shoma 2026-12-17 11:35: the anomaly events and the
+   appearance were too close together, and the appearance
+   is delayed by 10 seconds. The beats keep their pacing,
+   then a quiet 10-second interval runs before the final
+   6.1-second rumble, so he surfaces at 25 seconds. */
+var GZ_OMEN_LONG=25;
+var GZ_OMEN_FINAL_AT=GZ_OMEN_LONG-6.1; /* 18.9s: rumble + EEW, then fins */
+var GZ_OMEN_SCALE=(15-6.1)/893.9;
 var gzFish=[];
 var gzOmen={beat:0,wreck:null,wreckFound:false,
  fishFound:false,attackAt:75,checkT:0,attackedAt:-1};
@@ -13521,23 +13644,15 @@ function gzSayNow(text,urgent){
  gzTalk.shownAt=performance.now()/1000;
  gzTalk.shownDur=gzTalkReadTime(text,urgent);
 }
-/* ---- discovery focus: faster than the Godzilla creep ---- */
+/* ---- discovery focus: fast, and outranks Godzilla ---- */
 function gzFocusEvent(x,y,dur){
  if(streetMode)return;
  gzEventFocus.x=x;gzEventFocus.y=y;
  gzEventFocus.t=0;gzEventFocus.dur=dur||8;
  gzEventFocus.vx=0;gzEventFocus.vy=0;
-}
-function gzCamLocked(){
- /* while the camera creeps fearfully toward him on an
-    appearance, screen operation is impossible -- a stray
-    drag must not silently release the focus unnoticed */
- /* locked until centre arrival releases the auto
-    focus -- landing alone no longer releases it
-    before he has reached the centre */
- return camFocusAuto&&!camFocusArrived&&
-  ((gz.mode==="omen"&&!gz.omenLong)||
-   gz.mode==="approach"||gz.mode==="walk");
+ /* Godzilla tracking resumes from rest after the event,
+    never with the velocity it had before being pre-empted. */
+ camFocusResetApproach();
 }
 /* ---- deep-sea fish ---- */
 function gzFishSpawn(n,nearShore){
@@ -14584,11 +14699,11 @@ function gzStartOmen(route){
  gz.omenLong=false;
  gzBgmStop(true); /* the town music cuts; then the steps */
  if(route){
-  /* v6.92 (Shoma 10:17): at the appearance the focus
-     is forced -- whatever mode was saved or chosen,
-     the camera goes to him in the sea and stays on
-     him through the swim and rise; at landfall it is
-     released back to free view (10:06/10:17). */
+  /* At the appearance the auto-focus is forced --
+     whatever mode was saved or chosen, the camera goes
+     to him in the sea and stays on him through swim,
+     rise and landfall until the viewer operates the
+     screen (Shoma 2026-12-17 11:34). */
   camFocusMode="godzilla";camFocusAuto=true;
   gz.focusDone=false; /* v7.19: a new appearance may
      force the focus once; this one then never again */
@@ -20021,14 +20136,14 @@ function drawCity(dt){
   if(gl3.canvas)gl3.canvas.style.display="none";}
  camSanity(w,h);
  if(streetMode){drawStreet(dt,w,h);return;}
- /* v6.78: Godzilla-focus mode. v6.90 (Shoma 10:06):
-    the automatic focus covers only the first
-    appearance in the sea (omen + swim + rise); at
-    landfall it hands the camera back to free view
-    by itself. The left button remains for manual
-    focus, which is never auto-released. Zoom and
-    rotation stay the viewer's; while fingers are
-    down the follow pauses. */
+ /* Godzilla-focus mode. The automatic focus starts
+    with the appearance and keeps tracking through
+    swim, rise and landfall until the viewer operates
+    the screen (camFocusUserOperate). The left button
+    remains for manual focus, which is never
+    auto-released; while fingers are down a manual
+    follow pauses. An anomaly-event focus pre-empts
+    both until it finishes or the viewer operates. */
  if(camFocusAuto&&(
     gz.mode==="leave"||gz.mode==="dead"||
     gz.mode==="absent")){
@@ -20039,22 +20154,16 @@ function drawCity(dt){
   catch(e){}
   if(typeof syncTools==="function")syncTools();
  }
- /* Shoma 2026-12-16 21:14: the auto-focus hands the
-    camera back at the moment he properly reaches
-    screen centre -- the release lives in the follow
-    below, where his projected position is measured
-    each frame before the camera moves. No in-frame
-    timer and no time cap: neither may release him
-    before centre, and centre arrival itself releases
-    him that same frame so the focus cannot linger.
-    focusDone then keeps this appearance from ever
-    re-forcing the focus; it is reset only when he
-    is absent or a new appearance starts. */
+ /* focusDone is set only when the viewer operates
+    the screen (or chooses another viewpoint). It keeps
+    this appearance from re-forcing auto-focus after
+    that choice; it is reset when he is absent or a
+    new appearance starts. */
  if(gz.mode==="absent")
   gz.focusDone=false;
- /* forced during the appearance: even if the button
-    was tapped to free view mid-swim, focus returns
-    until it has arrived once */
+ /* forced at the appearance if it has not engaged
+    yet; once the viewer operates, focusDone stops it
+    from ever re-engaging during this appearance */
  if(((gz.mode==="omen"&&!gz.omenLong)||
      gz.mode==="approach")&&!gz.landed&&!gz.focusDone&&
     camFocusMode!=="godzilla"){
@@ -20065,6 +20174,7 @@ function drawCity(dt){
   if(typeof syncTools==="function")syncTools();
  }
  if(camFocusMode==="godzilla"&&
+    gzEventFocus.dur<=0&&
     (camFocusAuto||typeof gesture==="undefined"||
      gesture.mode==="idle")){
   var _fx=null,_fy=null;
@@ -20089,34 +20199,10 @@ function drawCity(dt){
     var _fp=proj(_fx,_fy,0);
     var _dx=w/2-_fp[0],_dy=h*0.46-_fp[1];
     var _dist=Math.hypot(_dx,_dy);
-    /* Shoma 2026-12-16 21:14: centre arrival is the
-       release. Checked on his projected position
-       before the camera moves this frame, so the
-       auto-focus switches off the very frame he is
-       properly at centre (within 2% of the short
-       screen side, ~8px on a phone) -- never before,
-       never a timer later. Only the first-appearance
-       auto-focus releases this way; a manual focus
-       choice is never auto-released. */
-    var _centreTol=Math.max(6,Math.min(w,h)*0.02);
-    var _focusReleased=false;
-    if(camFocusAuto&&
-       (gz.mode==="approach"||gz.mode==="walk")&&
-       _dist<=_centreTol){
-     camFocusAuto=false;camFocusMode="free";
-     gz.focusDone=true;
-     camFocusResetApproach();
-     try{localStorage.setItem("hvSimCityCamFocus","free");}
-     catch(e){}
-     if(typeof syncTools==="function")syncTools();
-     _focusReleased=true;
-    }
-    if(!_focusReleased){
-    /* "arrived" tracking is manual-focus only: for the
-       auto-focus it would lift the input lock and drop
-       the feedforward before centre, and its plain
-       exponential follow settles at a lag outside the
-       centre tolerance against a swimming target. */
+    /* "arrived" tracking is manual-focus only. Auto
+       focus keeps the feedforward creep after centre
+       arrival so it continues tracking a swimming or
+       walking target until the viewer operates. */
     if(!camFocusAuto&&!camFocusArrived&&
        _dist<Math.min(w,h)*0.06){
      camFocusArrived=true;
@@ -20132,7 +20218,7 @@ function drawCity(dt){
      /* Shoma 2026-12-17 00:06: twice the focus speed.
         Pan cap and acceleration both doubled (was
         0.16 / 0.10 of the short side per second); the
-        centre-arrival release above is unchanged. */
+        tracking continues after centre arrival. */
      var _maxV=Math.min(w,h)*0.32; /* px/s */
      var _acc=Math.min(w,h)*0.20;
      var _wx,_wy;
@@ -20205,39 +20291,43 @@ function drawCity(dt){
      }
     }
     camSanity(w,h);
-    } /* !_focusReleased */
    }
  }
- /* v7.14: discovery focus -- fish / wreck. Faster
-    than the fearful Godzilla creep, temporary, and a
-    finger on the screen cancels it (unlike the creep,
-    which locks operation until it arrives). */
- if(gzEventFocus.dur>0&&!gzCamLocked()){
+ /* Discovery focus -- fish / wreck. Shoma 2026-12-17
+    11:35: it was too slow and Godzilla focus stole the
+    camera before the event was shown. It now moves at
+    up to 2.4 short-screen-sides per second (about
+    800px in under a second on a phone), suppresses the
+    Godzilla controller above for its whole duration,
+    and a finger on the screen cancels it. */
+ if(gzEventFocus.dur>0){
   if(typeof gesture!=="undefined"&&gesture.mode!=="idle"){
-   gzEventFocus.dur=0;
+   gzEventFocus.dur=0;camFocusResetApproach();
   }else{
    gzEventFocus.t+=dt;
    var _efdt=Math.min(0.05,dt||0.016);
    var _efp=proj(gzEventFocus.x,gzEventFocus.y,0);
    var _edx=w/2-_efp[0],_edy=h*0.46-_efp[1];
    var _edist=Math.hypot(_edx,_edy);
-   var _emaxV=Math.min(w,h)*0.55;
-   var _ewant=Math.min(_emaxV,_edist*2.4);
+   var _emaxV=Math.min(w,h)*2.4;
+   var _ewant=Math.min(_emaxV,_edist*7);
    var _ewx=_edist>0.5?_edx/_edist*_ewant:0;
    var _ewy=_edist>0.5?_edy/_edist*_ewant:0;
-   var _ek=1-Math.exp(-_efdt*5);
+   var _ek=1-Math.exp(-_efdt*16);
    gzEventFocus.vx+=(_ewx-gzEventFocus.vx)*_ek;
    gzEventFocus.vy+=(_ewy-gzEventFocus.vy)*_ek;
    cam.ox+=gzEventFocus.vx*_efdt;
    cam.oy+=gzEventFocus.vy*_efdt;
    if(cam.zoom<0.80){
-    var _enz=Math.min(0.80,cam.zoom*(1+0.35*_efdt));
+    var _enz=Math.min(0.80,cam.zoom*(1+1.15*_efdt));
     cam.ox=w/2-(w/2-cam.ox)*_enz/cam.zoom;
     cam.oy=h*0.46-(h*0.46-cam.oy)*_enz/cam.zoom;
     cam.zoom=_enz;
    }
    camSanity(w,h);
-   if(gzEventFocus.t>=gzEventFocus.dur)gzEventFocus.dur=0;
+   if(gzEventFocus.t>=gzEventFocus.dur){
+    gzEventFocus.dur=0;camFocusResetApproach();
+   }
   }
  }
  /* v6.74 (Shoma 08:21): "what is this green below?
@@ -20521,82 +20611,14 @@ function drawCity(dt){
   else if(it.type==="heli")gzHeliDraw();
   else if(it.type==="kaiju"){
    if(it.o.kind==="godzilla"){
-    var _gt=tile(Math.floor(it.o.x),Math.floor(it.o.y));
-    if(_gt&&(_gt.t==="sea"||_gt.t==="shore")){
-     /* v6.66: soft foam wash around the hull of him,
-        not rings of dashes */
-     var _wp=proj(it.o.x,it.o.y,elevAt(it.o.x,it.o.y)+2);
-     var _wt=performance.now()/1000;
-     var _washSp=gzGlowSprite(cityEnv().night>0.5?
-      "150,186,208":"204,232,242");
-     if(_washSp)for(var _wi2=0;_wi2<3;_wi2++){
-      var _wsz=TW()*(1.15+_wi2*0.75+0.14*Math.sin(_wt*2.4+_wi2*2))
-       *(1+0.35*(gz._emergeK||0));
-      ctx.save();
-      ctx.globalAlpha=(0.13-_wi2*0.035)
-       *(1+1.1*(gz._emergeK||0)); /* v6.90: displaced water around the rise */
-      ctx.translate(_wp[0],_wp[1]);
-      ctx.scale(1,viewMode==="top"?0.92:0.42);
-      ctx.drawImage(_washSp,-_wsz,-_wsz,_wsz*2,_wsz*2);
-      ctx.restore();
-     }
-    }
+    /* v7.55: no screen-axis foam ellipses here -- the
+       white water wraps the body contour inside
+       gzDrawBody (drawSwimFoam), under and over him */
    }
    drawKaijuActor(it.o);
-   if(it.o.kind==="godzilla"&&(gz.sink||0)>0.03){
-    var _wl=proj(gz.x,gz.y,elevAt(gz.x,gz.y)+2);
-    var _envWl=cityEnv();
-    /* v6.65: no translucent wash -- the submerged
-       body is simply not drawn. Foam only, where the
-       fin row and back break the surface, trailing
-       along the undulating tail while he swims. */
-    if((gz.swimAmt||0)>0.15){
-     /* v6.66: foam where the fin row cuts the surface,
-        soft patches riding the same travelling wave
-        as the plates (projectInto), thinning astern */
-     var _ft=performance.now()/1000;
-     var _foamSp=gzGlowSprite(_envWl.night>0.5?
-      "150,186,208":"204,232,242");
-     if(_foamSp)for(var _fi3=0;_fi3<10;_fi3++){
-      var _back=_fi3*0.72;
-      var _ss3=clamp01((0.45+_back/2)/3.9);
-      var _sway=Math.sin(_ft*2.6-_ss3*5.4)*
-       (0.04+0.36*Math.pow(_ss3,1.25))*2*(gz.swimAmt||0);
-      var _fx=gz.x-gz.hx*_back-gz.hy*_sway;
-      var _fy=gz.y-gz.hy*_back+gz.hx*_sway;
-      var _fp2=proj(_fx,_fy,elevAt(_fx,_fy)+2);
-      var _fsz=TW()*(0.30+0.30*_ss3);
-      ctx.save();
-      ctx.globalAlpha=0.07*(1-_fi3/13)*(gz.swimAmt||0);
-      ctx.translate(_fp2[0],_fp2[1]);
-      ctx.scale(1,viewMode==="top"?0.92:0.42);
-      ctx.drawImage(_foamSp,-_fsz,-_fsz,_fsz*2,_fsz*2);
-      ctx.restore();
-     }
-    }
-    /* foam collar where the legs break the surface:
-       soft patches, not an arc of dashes (v6.66) */
-    var _wt3=performance.now()/1000;
-    var _collarSp=gzGlowSprite(_envWl.night>0.5?
-     "150,186,208":"204,232,242");
-    if(_collarSp&&(gz.sink||0)<2.20)
-     for(var _ci3=0;_ci3<22;_ci3++){
-     if(gzNoise(_ci3*6.1+Math.floor(_wt3*2)*17)<0.22)continue;
-     var _ca=_ci3/22*6.283+_wt3*0.22;
-     var _cr=TW()*(1.02+0.30*gzNoise(_ci3*3.7))
-      *(1+0.30*(gz._emergeK||0));
-     var _csz=TW()*0.52*(1+0.45*(gz._emergeK||0));
-     ctx.save();
-     ctx.globalAlpha=(0.10+0.16*(gz._emergeK||0))*
-      Math.min(1,gz.sink*3)*
-      (0.5+0.5*gzNoise(_ci3*5.3));
-     ctx.translate(_wl[0]+Math.cos(_ca)*_cr,
-      _wl[1]+Math.sin(_ca)*_cr*(viewMode==="top"?0.92:0.42));
-     ctx.scale(1,viewMode==="top"?0.92:0.42);
-     ctx.drawImage(_collarSp,-_csz,-_csz,_csz*2,_csz*2);
-     ctx.restore();
-    }
-   }
+   /* v7.55: fin-row foam and the leg collar are part of
+      the body-contour wrap in gzDrawBody now; the old
+      screen-space discs/circle detached from him */
   }
  });
  kaijuLabels(actors); /* labels are UI text, not world objects */
@@ -21029,12 +21051,12 @@ function resize(){
  /* PS1 framebuffer (Shoma 2026-12-17 00:06): the
     v6.63 device-resolution backing (2x, smoothed)
     erased the era look entirely. Render small --
-    about 0.55x CSS, capped near a 320x448 frame --
+    about 0.68x CSS, capped near a 384x512 frame --
     and let image-rendering:pixelated upscale it
     nearest-neighbour, so edges step and textures
     chunk like the hardware did. Coordinates stay in
     CSS pixels via the transform. */
- var scale=Math.min(0.55,320/r.width,448/r.height);
+ var scale=Math.min(0.68,384/r.width,512/r.height);
  scale=Math.max(0.25,scale);
  ps1Scale=scale;
  canvas.width=Math.max(120,Math.round(r.width*scale));
@@ -21332,9 +21354,7 @@ function pinchState(){
    Mouse/pen keep the pointer path. Safari's own
    gesture events are refused on the stage. */
 function camDown(id,x,y){
- if(typeof gzCamLocked==="function"&&gzCamLocked()){
-  gesture={mode:"dead"};return;
- }
+ camFocusUserOperate();
  if(streetMode&&!streetCam.heli){
   var _r=canvas.getBoundingClientRect();
   var _lx=x-_r.left,_ly=y-_r.top;
@@ -21377,7 +21397,6 @@ function camMove(id,x,y){
   streetCam.walkY=gzClamp(_dyw,-1,1);
   return;
  }
- if(typeof gzCamLocked==="function"&&gzCamLocked())return;
  var e={clientX:x,clientY:y};
  if(interior){
   /* v6.15 (Shoma 19:15): the room itself rotates -- one
@@ -21682,7 +21701,7 @@ document.addEventListener("visibilitychange",function(){
  if(document.hidden)resetGesture();});
 canvas.addEventListener("wheel",function(e){
  e.preventDefault();
- if(typeof gzCamLocked==="function"&&gzCamLocked())return;
+ camFocusUserOperate();
  if(interior){roomRot+=(e.deltaY>0?1:-1)*0.06;return;}
  if(streetMode){streetCam.fov=Math.max(0.7,Math.min(2.4,
   (streetCam.fov||1)*(e.deltaY<0?1.09:0.92)));return;}
@@ -21698,7 +21717,8 @@ canvas.addEventListener("wheel",function(e){
  cam.oy=cy-(cy-cam.oy)*nz/cam.zoom;
  cam.zoom=nz;
 },{passive:false});
-window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_streetCam:streetCam,_gesture:function(){return {mode:gesture.mode,pointers:Object.keys(pointers).length,lamps:(drawCityEnv._lamps||[]).length,glOn:gl3.on,houses:!!gl3.houses};},_heli:gzHeli,_gl3:gl3,_emergency:gzEmergencyBroadcast,_eew:gzEarthquakeWarning,_tsunami:gzTsunamiWarning,_gzFire:gzFire,_train:trainCars,_trainReset:trainReset,ships:function(){return ships;},spawnShips:function(){for(var i=0;i<4;i++)shipSpawn(true);},crashHeli:function(kind){gzHeliDamage(999,kind||"test",kind==="explode");},
+window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_streetCam:streetCam,_gesture:function(){return {mode:gesture.mode,pointers:Object.keys(pointers).length,lamps:(drawCityEnv._lamps||[]).length,glOn:gl3.on,houses:!!gl3.houses};},
+ _focus:function(){return {mode:camFocusMode,auto:camFocusAuto,focusDone:!!gz.focusDone,eventDur:gzEventFocus.dur,eventT:gzEventFocus.t,eventX:gzEventFocus.x,eventY:gzEventFocus.y,omenLong:GZ_OMEN_LONG,omenFinalAt:GZ_OMEN_FINAL_AT};},_heli:gzHeli,_gl3:gl3,_emergency:gzEmergencyBroadcast,_eew:gzEarthquakeWarning,_tsunami:gzTsunamiWarning,_gzFire:gzFire,_train:trainCars,_trainReset:trainReset,ships:function(){return ships;},spawnShips:function(){for(var i=0;i<4;i++)shipSpawn(true);},crashHeli:function(kind){gzHeliDamage(999,kind||"test",kind==="explode");},
  _cars:cars,_peds:peds,_trainCars:trainCars,_scorch:gzScorch,_rubble:gzRubble,
  summonGodzilla:function(){summonKaiju("godzilla");},
  testSummonGodzilla:gzTestSummon,testBeam:gzTestBeam,
