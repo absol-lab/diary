@@ -1281,10 +1281,16 @@
     try { funds = window.HVSimCity.getState().funds; } catch (e) {}
     /* v6.91 (Shoma 10:11): Japanese, like the rest.
        This is now the only date/funds display -- the
-       duplicate on the status row below is gone. */
-    var text = d.getFullYear() + "年" + (d.getMonth() + 1) + "月" +
-      (funds ? "　資金 " + vpFundsJa(funds) : "");
-    els.forEach(function (s) { s.textContent = text; });
+       duplicate on the status row below is gone.
+       v7.181 (Shoma 2026-12-17 23:56): the house is not
+       city scale -- no funds on the Damphouse strip,
+       date only. City keeps date + funds. */
+    var date = d.getFullYear() + "年" + (d.getMonth() + 1) + "月";
+    els.forEach(function (s) {
+      var house = !!(s.closest && s.closest("#hvWorldStrip"));
+      s.textContent = date +
+        (!house && funds ? "　資金 " + vpFundsJa(funds) : "");
+    });
   }
   /* v5.79 (Shoma 12:26): Disasters opens a choice --
      Godzilla / King Ghidorah / King Kong / Ultraman */
@@ -1366,8 +1372,11 @@
       menu.appendChild(b);
     });
     var info = el("div", "sc-infostrip");
+    /* v7.181: place label matches the screen's scale --
+       Damphouse at home, 東京湾 in the city. */
     info.innerHTML =
-      '<span class="sc-info-place">東京湾</span>' +
+      '<span class="sc-info-place">' +
+        (world ? "Damphouse" : "東京湾") + '</span>' +
       '<span class="sc-info-cloud" aria-hidden="true">' +
         '<svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 01-.6-7.95A5.5 5.5 0 0117.3 8.6 4.2 4.2 0 0117 18z" fill="#e8f2f8" stroke="#5a7a8a"/></svg>' +
       '</span>' +
