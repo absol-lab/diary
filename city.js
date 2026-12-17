@@ -1098,7 +1098,7 @@ beamTypePanel.style.cssText="position:absolute;left:6px;"+
 stage.appendChild(beamTypePanel);
 function gzBeamTypeLabel(t){
  return t==="double"?"長い＋2段階ビーム"
-  :t==="long"?"ちょっと長いビーム":"普通のビーム";
+  :t==="long"?"長いビーム":"普通のビーム";
 }
 var beamTypeAnim=0;
 function gzBeamTypeStopAnim(){
@@ -1150,10 +1150,11 @@ function gzBeamPreviewDraw(cv,type,t){
  /* dorsal fins: lit amount by type and loop time */
  var cyc=(t%3.2)/3.2;
  var litN=type==="double"
-  ?Math.min(1,cyc*1.6):1;
+  ?(cyc<0.30?1-cyc/0.30*0.7
+    :0.30+0.70*Math.min(1,(cyc-0.30)/0.40)):1;
  var power=type==="double"
-  ?(cyc<0.62?1-0.45*(cyc/0.62)
-    :0.55+1.20*Math.min(1,(cyc-0.62)/0.08))
+  ?(cyc<0.70?1-0.45*(cyc/0.70)
+    :0.55+1.20*Math.min(1,(cyc-0.70)/0.06))
   :(type==="long"?1-0.55*cyc:1);
  for(var f=0;f<7;f++){
   var fx=W2*(0.075+f*0.042);
@@ -1209,9 +1210,9 @@ function gzBeamTypeRender(){
   ?gzBeamType():"normal";
  var opts=[
   ["normal","普通のビーム","今のまま・短く高威力"],
-  ["long","ちょっと長いビーム","少し長く吐き続ける"],
+  ["long","長いビーム","10秒吐き続ける。背鰭の青い光はゆっくり減っていく"],
   ["double","長い＋2段階ビーム",
-   "放射中に再チャージ→威力拡大"]];
+   "10秒の放射中、尻尾の先から再チャージ。切れる直前にガシャンで威力拡大"]];
  beamTypePanel.innerHTML=
   '<div style="background:var(--win-navy,#000080);'+
   'color:#fff;font-weight:700;padding:3px 6px;'+
@@ -6084,6 +6085,13 @@ function gzPlayBuf(buf,vol,rate,delay,opts){
  try{
   var src=gzAudio.ctx.createBufferSource();src.buffer=buf;
   src.playbackRate.value=rate||1;
+  if(opts.loop&&buf.duration>1){
+   /* loop the body of the real sample, skipping its
+      attack head and tail decay */
+   src.loop=true;
+   src.loopStart=buf.duration*0.35;
+   src.loopEnd=buf.duration*0.92;
+  }
   var g=gzAudio.ctx.createGain();g.gain.value=Math.min(1,vol);
   src.connect(g);
   g.connect(opts.direct?gzAudio.ctx.destination
@@ -6903,13 +6911,20 @@ var GZ_BEAM={fin:18.4,hold:21.3,fire:21.95,hit:22.75,end:23.55,
    so every existing timeline reader (jaw, wake, draw,
    lights, silence) stays in agreement; the extension
    is always taken back off when the act ends. */
-/* v7.29 (Shoma 21:38): the long beam should keep
-   firing for about 5s in total, not 9.6s. Emission
-   spans (end-fire): normal 1.6s, long 3.0s
-   (longExt 1.4), long+two-stage 5.0s (doubleExt
-   3.4) with the 2.8s recharge and gachan inside
-   that span, leaving ~2.2s of amplified shaft. */
-var GZ_BEAM2={charge:2.8,longExt:1.4,doubleExt:3.4};
+/* v7.43 (Shoma 2026-12-17 09:18): the long beam was
+   nowhere near long enough -- it fires for a full
+   10s, and after the gachan the blue light in the
+   dorsal fins drains away slowly over that whole
+   emission. Two-stage: during the same 10s first
+   emission the fin energy drains, then the recharge
+   climbs again from the tail tip (starting 4.0s into
+   the emission, taking 5.7s), completing full charge
+   at 9.7s -- just as the first beam is about to cut
+   -- gachan, and the amplified shaft surges out for
+   the remaining ~4.3s (total emission 14s).
+   Emission spans (end-fire): normal 1.6s, long 10s
+   (longExt 8.4), long+two-stage 14s (doubleExt 12.4). */
+var GZ_BEAM2={charge:5.7,delay:4.0,first:10,longExt:8.4,doubleExt:12.4};
 function gzBeamType(){
  var t=null;
  try{t=localStorage.getItem("damplow.beamType");}
@@ -6937,7 +6952,15 @@ function gzBeamArmStage2(){
  catch(e){}
  gzBeamSetExt(GZ_BEAM2.doubleExt);
  if(gz.actPhase>=GZ_BEAM.fire&&gz.beam2T0==null){
-  gz.beam2T0=gz.actPhase;gz.finRowSounded2=0;
+  /* v7.43: recharge is timed to complete just before
+     the first 10s emission would cut; armed late, it
+     starts now and is shortened to still land its
+     gachan inside the extended emission. */
+  gz.beam2T0=Math.max(gz.actPhase,
+   GZ_BEAM.fire+GZ_BEAM2.delay);
+  gz.beam2Charge=Math.min(GZ_BEAM2.charge,
+   Math.max(1.2,(GZ_BEAM.end-0.3)-gz.beam2T0));
+  gz.finRowSounded2=0;
  }
  msg="2段階熱放射へ移行——背鰭、再チャージ開始";
  updateStatus();
@@ -7685,7 +7708,7 @@ function gzStartBeam(){
  gzBeamSetExt(0);
  gz.beamTypeCur=gzBeamType();
  gz.beamStage2Armed=gz.beamTypeCur==="double";
- gz.beam2T0=null;gz.beam2Fired=false;
+ gz.beam2T0=null;gz.beam2Fired=false;gz.beam2Charge=0;
  gz.finRowSounded2=0;
  gz.beamPowerK=gz.beamTypeCur==="long"?0.92:1;
  if(gz.beamTypeCur==="long")
@@ -7960,16 +7983,22 @@ function gzActUpdate(dt){
    Math.min(1,(ph-GZ_BEAM.fin)/(GZ_BEAM.fire-GZ_BEAM.fin));
   /* v7.29: two-stage recharge runs while the first
      shaft is still coming out; rows relight tail-first
-     over GZ_BEAM2.charge seconds, then the gachan
+     over the recharge span, then the gachan
      thickens the beam (beamPowerK -> 1.75). */
   if(gz.beamStage2Armed&&gz.beam2T0==null&&
      ph>=GZ_BEAM.fire){
-   gz.beam2T0=GZ_BEAM.fire;gz.finRowSounded2=0;
+   /* v7.43: first the fin energy drains with the
+      10s emission; the recharge only starts 4s in,
+      climbing from the tail tip to full charge at
+      9.7s, just before the first beam would cut. */
+   gz.beam2T0=GZ_BEAM.fire+GZ_BEAM2.delay;
+   gz.beam2Charge=GZ_BEAM2.charge;
+   gz.finRowSounded2=0;
   }
   if(gz.beam2T0!=null&&!gz.beam2Fired){
    var _rt2=ph-gz.beam2T0,_rows2=0;
    while(_rows2<16&&_rt2+0.09>=
-    GZ_FIN_TIMES[_rows2]/17.35*GZ_BEAM2.charge)_rows2++;
+    GZ_FIN_TIMES[_rows2]/17.35*(gz.beam2Charge||GZ_BEAM2.charge))_rows2++;
    if((gz.finRowSounded2||0)<_rows2){
     gz.finRowSounded2=_rows2;
     if(gzAudio.finBuf)
@@ -7977,7 +8006,7 @@ function gzActUpdate(dt){
       (0.85+0.15*_rows2/16)*gzScreenVol(gz.x,gz.y),
       0.80+_rows2*0.008,0,{direct:true,priority:true});
    }
-   if(_rt2>=GZ_BEAM2.charge){
+   if(_rt2>=(gz.beam2Charge||GZ_BEAM2.charge)){
     gz.beam2Fired=true;
     gz.shake=Math.min(2.4,gz.shake+1.1);
     if(gzAudio.gachanBuf)
@@ -7992,7 +8021,8 @@ function gzActUpdate(dt){
     gz.beamVoice=gzPlayBuf(
      gzAudio.beamClipBuf||gzAudio.beamBuf,
      1.0*gzScreenVol(gz.x,gz.y),0.90,0,
-     {priority:true,direct:!!gzAudio.beamClipBuf});
+     {priority:true,loop:true,
+      direct:!!gzAudio.beamClipBuf});
     gz.beamCut=false;
     msg="ガシャン——2段階熱放射、威力拡大";
     updateStatus();
@@ -8008,8 +8038,12 @@ function gzActUpdate(dt){
    var _dp=Math.min(1,(ph-GZ_BEAM.fire)/
     Math.max(0.01,GZ_BEAM.end-GZ_BEAM.fire));
    _powT=1-0.55*_dp;
-  }else if(gz.beamStage2Armed&&gz.beam2T0!=null){
-   var _dp2=Math.min(1,(ph-gz.beam2T0)/GZ_BEAM2.charge);
+  }else if(gz.beamStage2Armed&&ph>GZ_BEAM.fire){
+   /* v7.43: the first shaft weakens slowly as the
+      fin energy drains over the 10s, reaching its
+      weakest right where the recharge completes and
+      the gachan surges it back up. */
+   var _dp2=Math.min(1,(ph-GZ_BEAM.fire)/GZ_BEAM2.first);
    _powT=1-0.45*_dp2;
   }
   gz.beamPowerK=(gz.beamPowerK||1)+
@@ -8090,7 +8124,12 @@ function gzActUpdate(dt){
    gz.beamVoice=gz._beamFilmAudible?null
     :gzPlayBuf(gzAudio.beamClipBuf||gzAudio.beamBuf,
     0.92*gzScreenVol(gz.x,gz.y),1.0,0,
-    {priority:true,direct:!!gzAudio.beamClipBuf});
+    {priority:true,
+     /* v7.43: the clip is trimmed to the short shot;
+        a 10s emission loops its body so the shaft
+        never goes silent mid-fire. */
+     loop:gz.beamTypeCur!=="normal",
+     direct:!!gzAudio.beamClipBuf});
    /* v6.07: the theme stays down through impact and the
       stillness; it returns only with the explosion. */
   }
@@ -8262,7 +8301,7 @@ function gzActUpdate(dt){
  if(gz.actPhase>=gz.actDur){
   var wasBeam=gz.act==="beam";
   if(wasBeam){gzBeamSetExt(0);gz.beamStage2Armed=false;
-   gz.beam2T0=null;gz.beam2Fired=false;gz.beamPowerK=1;}
+   gz.beam2T0=null;gz.beam2Fired=false;gz.beam2Charge=0;gz.beamPowerK=1;}
   gz.act="none";gz.actPhase=0;gz.charge=0;gz.tailSweep=0;
   gz.compress=0;gz.snapped=false;gz.breathSounded=false;
   /* the shot burns him too: no rapid fire */
@@ -11773,10 +11812,19 @@ function gzDrawBody(beamFn){
     else if(s<0.50){var b2=(s-0.10)/0.40;ext=-0.34*(1-b2)*(1-b2);}
     else ext=0;
     if(gz.actPhase>=GZ_BEAM.fire){
+     /* v7.43: after the gachan the blue light drains
+        slowly -- over the full 10s emission for the
+        long beam, and over the first 10s for the
+        two-stage (its energy is spent just as the
+        recharge completes). The wide band makes each
+        row fade gradually instead of switching off. */
+     var _drainSpan=gz.beamStage2Armed?GZ_BEAM2.first
+      :Math.max(0.01,GZ_BEAM.end-GZ_BEAM.fire);
      var emitted=Math.min(1,(gz.actPhase-GZ_BEAM.fire)/
-      Math.max(0.01,GZ_BEAM.end-GZ_BEAM.fire));
+      _drainSpan);
      var rowPos=Math.min(1,start/GZ_BEAM.fin);
-     var drain=(rowPos-emitted)/0.14+0.5;
+     var _band=(gz.beamExt||0)>0?0.30:0.14;
+     var drain=(rowPos-emitted)/_band+0.5;
      lit*=Math.max(0,Math.min(1,drain));
     }
    }
@@ -11787,7 +11835,7 @@ function gzDrawBody(beamFn){
      amplified emission */
   if(gz.beam2T0!=null&&gz.act==="beam"){
    var _rt=gz.actPhase-gz.beam2T0;
-   var _rowT=start/17.35*GZ_BEAM2.charge;
+   var _rowT=start/17.35*(gz.beam2Charge||GZ_BEAM2.charge);
    if(_rt>_rowT&&!gz.beam2Fired){
     var _t2=_rt-_rowT;
     var _k2=Math.min(1,_t2/0.40),_c2=2.4,_u2=_k2-1;
@@ -11796,18 +11844,19 @@ function gzDrawBody(beamFn){
     lit=Math.max(lit,Math.min(1,_t2/0.32));
     lit*=0.90+0.10*Math.sin(gz.actPhase*15+start*3.1);
    }else if(gz.beam2Fired){
-    var _s2=_rt-GZ_BEAM2.charge;
+    var _s2=_rt-(gz.beam2Charge||GZ_BEAM2.charge);
     if(_s2<0.10){var _b2=_s2/0.10;ext=1-1.34*_b2*_b2;}
     else if(_s2<0.50){var _b3=(_s2-0.10)/0.40;
      ext=-0.34*(1-_b3)*(1-_b3);}
     else ext=0;
     var _em2=Math.min(1,Math.max(0,
-     (gz.actPhase-(gz.beam2T0+GZ_BEAM2.charge))/
+     (gz.actPhase-(gz.beam2T0+(gz.beam2Charge||GZ_BEAM2.charge)))/
      Math.max(0.01,GZ_BEAM.end-
-      (gz.beam2T0+GZ_BEAM2.charge))));
+      (gz.beam2T0+(gz.beam2Charge||GZ_BEAM2.charge)))));
     var _rp2=Math.min(1,start/GZ_BEAM.fin);
+    /* v7.43: the amplified charge also drains slowly */
     lit=Math.max(lit,Math.max(0,Math.min(1,
-     (_rp2-_em2)/0.14+0.5)));
+     (_rp2-_em2)/0.30+0.5)));
    }
   }
   st=[ext,Math.max(0,Math.min(1.05,lit)),prePopLift(start)];
@@ -11823,12 +11872,28 @@ function gzDrawBody(beamFn){
     bucket + heading, so it costs nothing per frame. */
  var _envL=cityEnv();
  var _finGlowL=0;
- if(gz.act==="beam"&&gz.actPhase<GZ_BEAM.end)
-  _finGlowL=gz.actPhase<GZ_BEAM.hold
-   ?smooth01(gz.actPhase/GZ_BEAM.fin)
-   :gz.actPhase<GZ_BEAM.fire?1
-   :Math.max(0,1-(gz.actPhase-GZ_BEAM.fire)/
-     Math.max(0.01,GZ_BEAM.end-GZ_BEAM.fire));
+ if(gz.act==="beam"&&gz.actPhase<GZ_BEAM.end){
+  if(gz.actPhase<GZ_BEAM.hold)
+   _finGlowL=smooth01(gz.actPhase/GZ_BEAM.fin);
+  else if(gz.actPhase<GZ_BEAM.fire)_finGlowL=1;
+  else if(gz.beamStage2Armed&&!gz.beam2Fired){
+   /* v7.43: glow drains with the first 10s, then the
+      tail-first recharge brings it back up to full
+      right before the second gachan. */
+   var _drainL=Math.max(0,1-(gz.actPhase-GZ_BEAM.fire)/
+    GZ_BEAM2.first);
+   var _rechL=(gz.beam2T0!=null&&gz.actPhase>gz.beam2T0)
+    ?Math.min(1,(gz.actPhase-gz.beam2T0)/
+      (gz.beam2Charge||GZ_BEAM2.charge)):0;
+   _finGlowL=Math.max(_drainL,_rechL);
+  }else if(gz.beam2Fired&&gz.beam2T0!=null){
+   var _g0=gz.beam2T0+(gz.beam2Charge||GZ_BEAM2.charge);
+   _finGlowL=Math.max(0,1-(gz.actPhase-_g0)/
+    Math.max(0.01,GZ_BEAM.end-_g0));
+  }else
+   _finGlowL=Math.max(0,1-(gz.actPhase-GZ_BEAM.fire)/
+    Math.max(0.01,GZ_BEAM.end-GZ_BEAM.fire));
+ }
  var _lamp=gzHeliLampModel();
  var _shadeKey=Math.round(_envL.daylight*20)+"|"+
   Math.round(_envL.twilight*10)+"|"+Math.round(_envL.cloud*5)+
@@ -14110,7 +14175,7 @@ function gzWadaUpdate(dt){
    gz.breathSounded=false;gz.finRowSounded=0;
    gz.charge=0;gz.compress=0;gz.beamQueued=false;
   gzBeamSetExt(0);gz.beamStage2Armed=false;
-  gz.beam2T0=null;gz.beam2Fired=false;gz.beamPowerK=1;
+  gz.beam2T0=null;gz.beam2Fired=false;gz.beam2Charge=0;gz.beamPowerK=1;
    gz._beamFilmAudible=false;
    gzWadaBeat("作戦本部「放射熱線の充電だ。震電、最後の仕事だ」",
     "最終局面");
