@@ -2618,7 +2618,7 @@ function gzDrawPfxMushroom(p){
     world like the drawn cap, and one frame shows. */
  var driftPt=proj(p.ox+skyWind.vx*drift*1.7,
   p.oy+skyWind.vy*drift*1.7,p.baseZ);
- var size=TW()*21.5*scale*(0.52+0.48*Math.min(1,age/2.6));
+ var size=TW()*10.75*scale*(0.52+0.48*Math.min(1,age/2.6)); /* Shoma 2026-12-17 15:38: explosion half size */
  /* cap drift, capped; foot stays on the impact point */
  var capDx=driftPt[0]-base[0];
  var capMax=size*0.20;
@@ -6714,9 +6714,9 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
     separate discs read as the blast splitting apart */
  for(var i=0;i<nf;i++){
   var ang=rnd()*6.28,sp=(0.25+rnd()*1.15)*power;
-  gzFire.push({kind:"flame",x:x,y:y,z:elevAt(x,y)+6+rnd()*(big?72:22),
+  gzFire.push({kind:"flame",x:x,y:y,z:elevAt(x,y)+6+rnd()*(big?36:22),
    vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,vz:(26+rnd()*52)*(big?1.55:1),
-   r:(0.30+rnd()*0.46)*(big?1.7:1),life:0,max:1.0+rnd()*1.25});
+   r:(0.30+rnd()*0.46)*(big?0.85:1),life:0,max:1.0+rnd()*1.25}); /* big-blast flames half size (15:38) */
  }
  if(big){
   /* v5.94 (Shoma 14:39, verbalised from the reference):
@@ -8475,7 +8475,7 @@ function gzBlastCol(age,stops,alpha){
 /* v5.94: cap centre height over the blast timeline --
    born inside the fireball, then rises slowly and hangs */
 function gzCapZ(age,baseZ){
- return baseZ+50+560*smooth01((age-1.0)/9.0); /* v6.75: 4x taller */
+ return baseZ+25+280*smooth01((age-1.0)/9.0); /* half size (Shoma 2026-12-17 15:38) */
 }
 function gzFirePoint(x,y,z){
  var s=proj(x,y,z);
@@ -8567,7 +8567,7 @@ function gzDrawFlash(){
   var ca=t<0.20?1:Math.exp(-(t-0.20)*5.5);
   if(ca<0.01)continue;
   var s=gzFirePoint(p.x,p.y,p.z+14);
-  var cr=TW()*(1.4+3.4*(1-Math.exp(-t*7)))*
+  var cr=TW()*(0.7+1.7*(1-Math.exp(-t*7)))* /* half size (15:38) */
          (0.72+0.28*(p.scale||1));
   var seed=(p.seed==null?7:p.seed*997.3);
   gzFlashBlob(s[0],s[1],cr,cr*0.82,seed,0.55*ca);
@@ -9076,7 +9076,7 @@ function gzDrawFireParticle(p){
    var hFade=Math.min(1,p.life/0.08)*(1-smooth01((hAge-0.35)/0.65));
    if(hFade<=0.01)return;
    var hp3=gzFirePoint(p.x,p.y,p.z);
-   var hr=TW()*(0.55+2.5*(1-Math.exp(-p.life*3.2)))*(p.strength||0.8);
+   var hr=TW()*(0.275+1.25*(1-Math.exp(-p.life*3.2)))*(p.strength||0.8); /* half size (15:38) */
    if(p.life<0.30)
     gzSoftGlow(ctx,hp3[0],hp3[1],hr*2.3,hr*1.9,
      "255,252,240",0.95*(1-p.life/0.30));
@@ -9099,8 +9099,8 @@ function gzDrawFireParticle(p){
       -p.life*p.life*30*cam.zoom;
     gzSmokeBlob(hp3[0]+Math.cos(ha)*hd,
      hp3[1]+Math.sin(ha)*hd*0.55-hUp,
-     TW()*(0.30+0.34*gzNoise(seed+hi*9.1)),
-     TW()*(0.24+0.26*gzNoise(seed+hi*11.3)),
+     TW()*(0.15+0.17*gzNoise(seed+hi*9.1)),
+     TW()*(0.12+0.13*gzNoise(seed+hi*11.3)),
      seed+hi*23.7,0.62*hFade,
      hi%3?"255,190,96":(hi%3===1?"238,110,40":"92,82,76"),0.5);
    }
@@ -9134,7 +9134,7 @@ function gzDrawFireParticle(p){
     orx*0.40,seed+43,0.24*oFade,"205,190,158",0.8);
   }else if(p.kind==="disc"){
    var dage=p.life;
-   var dr=(0.45+3.15*(1-Math.exp(-dage*1.9)))*TW()*(p.scale||1);
+   var dr=(0.225+1.575*(1-Math.exp(-dage*1.9)))*TW()*(p.scale||1); /* half size (15:38) */
    var ds=gzFirePoint(p.x,p.y,p.z+18+10*smooth01(dage/2));
    var alpha=0.72*Math.min(1,dage/0.12)*
      Math.max(0,1-Math.max(0,dage-1.8)/1.4);
@@ -9146,7 +9146,7 @@ function gzDrawFireParticle(p){
     var rad=dr*(0.86+0.27*gzNoise(seed+i*3.71));
     var cx=ds[0]+Math.cos(a)*rad;
     var cy=ds[1]+Math.sin(a)*rad*(viewMode==="top"?0.92:0.42);
-    var pr=TW()*(0.11+0.16*gzNoise(seed+i*5.33))*
+    var pr=TW()*(0.055+0.08*gzNoise(seed+i*5.33))*
       (1+Math.min(1,dage)*0.55);
     gzSmokeBlob(cx,cy,pr,pr*0.56,seed+i*17.3,
      alpha*(0.42+0.58*gzNoise(seed+i*7.9)),
@@ -9163,7 +9163,7 @@ function gzDrawFireParticle(p){
     var dd=Math.sqrt(gzNoise(seed+j*4.3))*dr*0.78;
     gzSmokeBlob(ds[0]+Math.cos(aa)*dd,
      ds[1]+Math.sin(aa)*dd*(viewMode==="top"?0.92:0.42),
-     TW()*0.13,TW()*0.075,seed+500+j*23,alpha*0.30,
+     TW()*0.065,TW()*0.0375,seed+500+j*23,alpha*0.30,
      "232,218,192",0.8);
    }
   }else if(p.kind==="ball"){
@@ -9185,8 +9185,8 @@ function gzDrawFireParticle(p){
       no radial-gradient ball. */
    var bage=p.life;
    var bScale=0.72+0.28*(p.scale||1);
-   var br=Math.max(2,(0.90+3.90*(1-Math.exp(-bage*1.15)))*TW()*bScale);
-   var bs=gzFirePoint(p.x,p.y,p.z+16+190*smooth01(bage/3.8));
+   var br=Math.max(2,(0.45+1.95*(1-Math.exp(-bage*1.15)))*TW()*bScale); /* half size (15:38) */
+   var bs=gzFirePoint(p.x,p.y,p.z+8+95*smooth01(bage/3.8));
    var bFade=1-smooth01((bage-3.8)/1.4);
    if(bFade<=0)return;
    var flick=0.92+0.08*Math.sin(bage*37+seed);
@@ -9256,8 +9256,8 @@ function gzDrawFireParticle(p){
    var bot=gzFirePoint(p.ox,p.oy,p.baseZ+2);
    var top=gzFirePoint(p.ox+skyWind.vx*driftS*1.7,
      p.oy+skyWind.vy*driftS*1.7,topZ);
-   var wBot=TW()*(0.72+0.38*smooth01(sage/6))*(p.scale||1);
-   var wTop=TW()*(0.42+0.55*smooth01(sage/6))*(p.scale||1);
+   var wBot=TW()*(0.36+0.19*smooth01(sage/6))*(p.scale||1);
+   var wTop=TW()*(0.21+0.275*smooth01(sage/6))*(p.scale||1);
    var sBase=rgbOf(sage,[[0.7,[168,116,72]],[3,[140,104,70]],
     [7,[116,94,74]],[10,[98,84,72]]]);
    var sDark=rgbOf(sage,[[0.7,[96,66,42]],[3,[84,62,42]],
@@ -9307,7 +9307,7 @@ function gzDrawFireParticle(p){
    var cz=gzCapZ(cage,p.baseZ);
    var cs=gzFirePoint(p.ox+skyWind.vx*driftC*1.7,
      p.oy+skyWind.vy*driftC*1.7,cz);
-   var crx=TW()*(1.05+3.85*grow)*(0.72+0.28*(p.scale||1));
+   var crx=TW()*(0.525+1.925*grow)*(0.72+0.28*(p.scale||1)); /* half size (15:38) */
    var cry=crx*(viewMode==="top"?0.52:0.44); /* domed, not a disc */
    var capStops=[[1,[238,116,38]],[3.5,[205,96,42]],
     [6.5,[150,92,58]],[10.5,[112,88,70]]];
@@ -10516,7 +10516,7 @@ function gzHeliBoom(x,y,alt,big){
   gzFire.push({kind:"flame",x:x,y:y,z:elevAt(x,y)+alt,
    vx:Math.cos(ang)*sp,vy:Math.sin(ang)*sp,
    vz:(14+rnd()*52)*(big?1.35:1),
-   r:0.26+rnd()*0.42,life:0,max:1.1+rnd()*1.6});
+   r:0.13+rnd()*0.21,life:0,max:1.1+rnd()*1.6});
  }
  if(big&&alt<40){
   /* wreck keeps burning where it fell */
@@ -17131,7 +17131,7 @@ function drawCityEnv(w,h,env,order,onScr,lightsMode){
       (scaled by glowNight) takes over. */
    var fire=Math.max(0,1-bt/2.6);
    if(fire>0){
-    var fr=TW()*(3.5+5.5*Math.min(1,bt/0.8));
+    var fr=TW()*(1.75+2.75*Math.min(1,bt/0.8)); /* half size (15:38) */
     cityGlow(ep[0],ep[1],fr,fr*0.55,[
      [0,"rgba(255,236,200,"+
        (0.55*fire*glowNight).toFixed(3)+")"],
@@ -18488,8 +18488,8 @@ function gl3SmokeParticles(){
   if(p.kind==="ball"){
    var bage=p.life;
    var bScale=0.72+0.28*(p.scale||1);
-   var br=(0.70+2.85*(1-Math.exp(-bage*1.15)))*bScale;
-   var bz=(p.z+14+78*smooth01(bage/3.8))*ZS3;
+   var br=(0.35+1.425*(1-Math.exp(-bage*1.15)))*bScale; /* half size (15:38) */
+   var bz=(p.z+7+39*smooth01(bage/3.8))*ZS3;
    var bFade=1-smooth01((bage-3.8)/1.4);
    if(bFade<=0)return;
    var outer=gl3Ramp(bage,[[0,[255,224,140]],
@@ -18532,7 +18532,7 @@ function gl3SmokeParticles(){
    var sBase=gl3Ramp(sage,[[0.7,[168,116,72]],
      [3,[140,104,70]],[7,[116,94,74]],[12,[98,84,72]]]);
    var sDark=[sBase[0]*0.45,sBase[1]*0.45,sBase[2]*0.45];
-   var sr=p.r*(0.75+prog*0.55);
+   var sr=p.r*0.5*(0.75+prog*0.55);
    push(sx2,sy2,sz-sr*0.18,sr*1.05,0.62*sFade,sDark,0,
         seed+19);
    push(sx2,sy2,sz,sr*1.15,0.80*sFade,sBase,
@@ -18543,14 +18543,14 @@ function gl3SmokeParticles(){
   }else if(p.kind==="cap2"){
    var cage=p.life+p.delay;
    var grow=smooth01((cage-0.6)/5.5);
-   var crad=p.rad*(0.48+0.68*grow)*
+   var crad=p.rad*0.5*(0.48+0.68*grow)*
             (0.72+0.28*(p.scale||1));
    var curl=smooth01((cage-3)/4)*Math.pow(p.rad/2.55,2);
    var cz=(gzCapZ(cage,p.baseZ)-curl*22+
            p.zoff*(1-grow*0.4))*ZS3;
    var cx2=p.ox+Math.cos(p.ang)*crad;
    var cy2=p.oy+Math.sin(p.ang)*crad;
-   var cr=p.r*(0.55+0.75*grow)*(0.85+0.15*(p.scale||1));
+   var cr=p.r*0.5*(0.55+0.75*grow)*(0.85+0.15*(p.scale||1));
    var cFade=Math.min(1,p.life/1.5)*
      Math.min(1,Math.max(0,(p.max-p.life)/5.5));
    if(cFade<=0.01)return;
