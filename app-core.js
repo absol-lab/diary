@@ -692,7 +692,12 @@ function actressLockHTML(){
   if(mode === 'set') title = actressLockStep === 0? 'パスワードを設定（数字4桁以上）': 'もう一度入力';
   if(mode === 'change') title = actressLockStep === 0? '今のパスワード': (actressLockStep === 1? '新しいパスワード（数字4桁以上）': 'もう一度入力');
   let body = '';
-  if(actressLockText){
+  /* v7.60 (Shoma 2026-12-17 11:51): the start login is
+     tenkey only -- no text field, no open button, no
+     back-to-tenkey link, and no skip (renderDamplowLockGate).
+     The personal-sections gate keeps its text fallback. */
+  const textMode = actressLockText && !damplowLockIsStart();
+  if(textMode){
     body = '<input id="actlock-pw" type="password" placeholder="パスワード" autocomplete="current-password" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:16px;margin-bottom:10px">'
       + '<button onclick="actressLockSubmitText()" style="width:100%;padding:13px;border-radius:999px;border:none;background:var(--accent);color:#1a1408;font-size:15px;font-weight:700;cursor:pointer">開く</button>'
       + '<button onclick="actressLockText=false;actressLockErr=\'\';actressLockRender()" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">テンキーに戻る</button>';
@@ -742,7 +747,7 @@ function actressLockHTML(){
      so there is no change-password button either. */
   return '<div style="max-width:320px;margin:14px auto 0;text-align:center;padding:0 16px">'
     + body
-    + (has && mode === 'open' && !actressLockText? '<div><button onclick="actressLockText=true;actressLockErr=\'\';actressLockRender()" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">文字で入力</button></div>': '')
+    + (has && mode === 'open' && !textMode && !damplowLockIsStart()? '<div><button onclick="actressLockText=true;actressLockErr=\'\';actressLockRender()" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">文字で入力</button></div>': '')
     + (mode === 'change'? '<div><button onclick="actressLockReset(\'open\')" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">戻る</button></div>': '')
     + '</div>';
 }
@@ -864,7 +869,6 @@ function renderDamplowLockGate(){
   const btnStyle = 'padding:7px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;font-size:14px;cursor:pointer;-webkit-touch-callout:none;user-select:none';
   const topButtons = startMode
     ? '<button onclick="damplowStartUnlockFinish(\'cancel\')" style="' + btnStyle + '">戻る</button>'
-      + (damplowStartUnlockRequired ? '' : '<button onclick="damplowStartUnlockFinish(\'skip\')" style="' + btnStyle + '">そのまま始める</button>')
     : '<button onclick="damplowLockClose()" style="' + btnStyle + '">戻る</button>';
   g.innerHTML = '<div style="max-width:320px;margin:0 auto;padding:0 16px;display:flex;justify-content:space-between;gap:12px">' + topButtons + '</div>'
     + (startMode ? '<div style="max-width:320px;margin:18px auto 0;padding:0 16px;text-align:center;color:#fff;font-size:20px;font-weight:700;letter-spacing:.12em">ログイン</div>' : '')
