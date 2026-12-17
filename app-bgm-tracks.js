@@ -95,4 +95,9 @@ window.DAMPLOW_BGM_TRACKS = [
     license: "none (not stated)",
     file: "damplow-bgm-blue-velvet-main-title.json",
     cacheKey: "damplow.bgmB64.blue-velvet-main-title" },
+  { id: "creepin-towards-the-door", title: "Creepin' Towards the Door",
+    author: "Griffinilla", source: "archive.org",
+    license: "none (not stated)",
+    file: "damplow-bgm-creepin-towards-the-door.json",
+    cacheKey: "damplow.bgmB64.creepin-towards-the-door" },
 ];
