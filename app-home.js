@@ -377,9 +377,9 @@ function renderHome(){
   /* フレーム縦横 (翔万 2026-12-18 04:51): 元の形 / 縦3:4 / 横4:3。
      縦横は写真の中央を切り抜く形で、保存されるPNGもその形になる。 */
   var PM_FRAMES = [
-    { key: 'original', label: '元の形', aspect: 0 },
-    { key: 'portrait', label: '縦', aspect: 3 / 4 },
-    { key: 'landscape', label: '横', aspect: 4 / 3 }
+    { key: 'original', label: '元の形', icon: '□', aspect: 0 },
+    { key: 'portrait', label: '縦', icon: '▯', aspect: 3 / 4 },
+    { key: 'landscape', label: '横', icon: '▭', aspect: 4 / 3 }
   ];
   var pmFrame = 'original';
   try {
@@ -511,7 +511,7 @@ function renderHome(){
         var f = PM_FRAMES.filter(function (x) {
           return x.key === pmFrame;
         })[0];
-        frameBtn.textContent = '▭ ' + f.label;
+        frameBtn.textContent = f.icon + ' ' + f.label;
         frameBtn.setAttribute('aria-label',
           'フレーム: ' + f.label + '。押すと縦横を切り替える');
         pmRenderPhoto();
