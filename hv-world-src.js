@@ -5432,8 +5432,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     function addBathMirrorReflection() {
       var tex = registerReflection(
         new MirrorTexture("bathMirror", 96, scene, true), 2);
+      /* v7.251 (Shoma 2026-12-18 07:46: mirror should
+         reflect): Babylon's clip plane discards fragments
+         with dot(n, p) + d > 0, i.e. it KEEPS the side
+         opposite the plane normal. This mirror hangs on
+         the south wall and the room it must reflect is
+         north of it (smaller z), so the normal has to
+         point south (+z, into the wall) -- the old -z
+         normal clipped the whole room out of the
+         reflection target and the mirror stayed a dark
+         slab even after the v7.248 material fix. Same
+         orientation as the south glass plane. */
       tex.mirrorPlane = mirrorPlaneThrough(
-        0, 0, -1, 0, 0, 14.78 - OZ);
+        0, 0, 1, 0, 0, 14.78 - OZ);
       /* v7.244: fresnel bias 0.25 left 75% near-black diffuse,
          so even a working reflection read as a black slab.
          Reflection now dominates, diffuse/emissive give a
