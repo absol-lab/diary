@@ -11910,6 +11910,45 @@ function gzHeliDraw(h){
  ctx.rotate(_bank*0.85);
  ctx.translate(-cxp,-cyp);
  cyp+=_pitch*s*0.55;
+ /* v7.171 (Shoma 2026-12-17 23:32): only while the
+    heli-view button has armed selection, the rideable
+    machine's whole outline glows so he can find where
+    it is flying and tap it. Wingmen / ambient machines
+    are not rideable, so they never glow. */
+ var heliPickGlow=!!(typeof heliArm!=="undefined"&&heliArm&&h===gzHeli&&h.state==="fly");
+ if(heliPickGlow){
+  var glowA=0.68+0.32*Math.sin(now*6.2);
+  ctx.save();
+  ctx.strokeStyle="rgba(255,224,92,"+glowA.toFixed(3)+")";
+  ctx.shadowColor="rgba(255,214,64,0.95)";
+  ctx.shadowBlur=Math.max(6,tw*0.30);
+  ctx.lineCap="round";ctx.lineJoin="round";
+  ctx.lineWidth=Math.max(2.2,s*0.16);
+  ctx.beginPath();
+  ctx.ellipse(cxp,cyp-s*0.34,s*0.86,s*0.23,
+   Math.atan2(gy2,gx2),0,7);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cxp-gx2*s*0.30,cyp-gy2*s*0.30-s*0.05);
+  ctx.lineTo(cxp-gx2*s*1.08,cyp-gy2*s*1.08-s*0.23);
+  ctx.moveTo(cxp-gx2*s*1.08,cyp-gy2*s*1.08-s*0.37);
+  ctx.lineTo(cxp-gx2*s*1.08,cyp-gy2*s*1.08+s*0.04);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(cxp,cyp,s*0.56,s*0.34,
+   Math.atan2(gy2,gx2),0,7);
+  ctx.stroke();
+  [-1,1].forEach(function(sdGlow){
+   ctx.beginPath();
+   ctx.moveTo(cxp-gx2*s*0.44+px*sdGlow*s*0.21,
+    cyp-gy2*s*0.44+py*sdGlow*s*0.21+s*0.44);
+   ctx.lineTo(cxp+gx2*s*0.48+px*sdGlow*s*0.21,
+    cyp+gy2*s*0.48+py*sdGlow*s*0.21+s*0.44);
+   ctx.stroke();
+  });
+  ctx.shadowBlur=0;
+  ctx.restore();
+ }
  /* rotor disc: a blurred ellipse, strobing faintly */
  ctx.globalAlpha=(h.state==="spin"?0.16:0.30)+0.10*Math.sin(now*(h.state==="spin"?23:47));
  ctx.strokeStyle="rgba(190,205,220,0.85)";
