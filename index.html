@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.136">
+<meta name="app-version" content="7.137">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -551,7 +551,19 @@ try{
     }catch(e){}
     function ensureBootSync(){
       if(startUnlockBlocking()) return; /* v7.54: no sync before password */
-      if(!syncRequired||syncDone||syncStarted||!scripts) return;
+      /* v7.137 (Shoma 2026-12-17 20:51: Loading stuck at 98%
+         同期中…): sync used to start only after ALL essential
+         stages (bgm/sc2000 included) had executed, so the whole
+         relay sync ran after everything else and entry waited
+         on it alone. Its real dependencies are the todo/memo
+         stages; start as soon as those exist and let the sync
+         overlap the remaining stages and the world load. The
+         entry gate and the 99% cap are unchanged. */
+      var syncDepsReady=scripts||
+        (typeof damplowBootSync==='function'&&
+         typeof syncTodo==='function'&&typeof syncMemo==='function');
+      if(!syncRequired||syncDone||syncStarted||!syncDepsReady) return;
+      if(!scripts&&!startRequested) return; /* settings-only open: no early sync */
       if(typeof damplowBootSync!=='function') return;
       syncStarted=true; syncFailed=false;
       if(status&&loading) status.textContent='同期中…';
@@ -640,7 +652,7 @@ try{
        loader, and the lazy copies went stale (799 / 7108
        while the app was 7.125). Order, weights and kinds
        below are unchanged; only the URL spelling is built. */
-    var SHELL_Q='7136';
+    var SHELL_Q='7137';
     var STAGES=[
       ['app.css',195,'css'],['ui.css',192,'css'],
       ['app-core.js',33,'js'],['app-diary.js',51,'js'],
@@ -1306,6 +1318,7 @@ try{
         return loadStageRetry(stage,false,6).then(function(){
           doneWeight+=stage.w; stageIndex++;
           maybeShowStartUnlock();
+          if(startRequested&&startUnlockDone) ensureBootSync(); /* v7.137: overlap sync with remaining stages */
           set(Math.min(85,Math.round(doneWeight/TOTAL*85)));
           /* v7.01: settings needs only the first six stages;
              show it now, the rest keeps loading behind it */

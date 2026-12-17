@@ -493,32 +493,45 @@ async function syncNow(reason){
   syncRunning=true; setSyncStatus('syncing');
   syncPromise=(async()=>{
   try{
-    await migrateInlinePhotos();
-    await uploadPendingPhotos();
-    let file=await findDiaryFile();
-    if(!file){
-      await createDiary(DB);
-    } else {
-      let remote=await downloadDiary(file.id);
-      let merged=mergeData(DB, remote);
-      const rev=await getHeadRevision(file.id);
-      if(rev && file.headRevisionId && rev!==file.headRevisionId){
-        remote=await downloadDiary(file.id);
-        merged=mergeData(DB, remote);
+    /* v7.137 (Shoma 2026-12-17 20:51: Loading stuck at 98%
+       同期中…): the three files used to sync strictly one
+       after another -- diary stat+get+put, then todo stat+get,
+       then memo stat+get -- seven slow Apps Script relay round
+       trips in a row, and the diary was re-uploaded in full
+       every boot even when the merge changed nothing. The
+       files are independent, so run them in parallel; skip the
+       diary upload when merged == remote (todo/memo already
+       did this). Entry still waits for the whole sync. */
+    const syncDiaryFile=async()=>{
+      await migrateInlinePhotos();
+      await uploadPendingPhotos();
+      let file=await findDiaryFile();
+      if(!file){
+        await createDiary(DB);
+      } else {
+        let remote=await downloadDiary(file.id);
+        let merged=mergeData(DB, remote);
+        const rev=await getHeadRevision(file.id);
+        if(rev && file.headRevisionId && rev!==file.headRevisionId){
+          remote=await downloadDiary(file.id);
+          merged=mergeData(DB, remote);
+        }
+        DB=merged; saveDB(); applyAppearance();
+        if(JSON.stringify(merged)!==JSON.stringify(remote))
+          await uploadDiaryUpdate(file.id, DB);
       }
-      DB=merged; saveDB(); applyAppearance();
-      await uploadDiaryUpdate(file.id, DB);
-    }
-    await syncTodo();
-    await syncMemo();
+    };
+    await Promise.all([syncDiaryFile(), syncTodo(), syncMemo()]);
     lastSyncAt=Date.now(); try{ localStorage.setItem('diaryStandalone.lastSyncAt', String(lastSyncAt)); }catch(e){}
     setSyncStatus('synced'); if(reason==='manual') playSound('sync');
-    if(currentView==='list') renderList();
-    if(currentView==='calendar') renderCalendar();
-    if(currentView==='entry') renderEntry();
+    /* v7.137: boot sync may finish before the home/notifications
+       stages exist; guard every render it can race. */
+    if(currentView==='list' && typeof renderList==='function') renderList();
+    if(currentView==='calendar' && typeof renderCalendar==='function') renderCalendar();
+    if(currentView==='entry' && typeof renderEntry==='function') renderEntry();
     if(currentView==='settings') renderSyncStatus();
-    if(currentView==='home') renderHome();
-    updateNavBellBadge();
+    if(currentView==='home' && typeof renderHome==='function') renderHome();
+    if(typeof updateNavBellBadge==='function') updateNavBellBadge();
     return true;
   }catch(e){
     setSyncStatus('error', (e && e.message) ? e.message : String(e));
