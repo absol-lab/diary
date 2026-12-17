@@ -575,15 +575,22 @@ toolsEl.appendChild(northBtn);
    Godzilla / cars / people / street view are stage 2/3, so
    while a kaiju event is running the 2D town draws it and
    3D resumes afterwards. Any load failure falls back to 2D. */
-var city3dOn=true;
-try{city3dOn=localStorage.getItem("hvDampcity3D")!=="0";}catch(e){}
+/* v7.42 (Shoma 2026-12-17 09:15 freeze): 2D is the default
+   again. A fresh key makes the old implicit/explicit 3D choice
+   stop trapping the town on open; the button still opts into 3D
+   and that explicit choice is saved. */
+var city3dOn=false;
+try{city3dOn=localStorage.getItem("hvDampcity3DV742")==="1";}catch(e){}
 var city3dLoading=false,city3dKeyBump=0,city3dGzMsg=false;
+var city3dSlowFrames=0,city3dLastFrameT=0,city3dGraceUntil=0;
 var city3dBtn=document.createElement("button");city3dBtn.type="button";
 city3dBtn.className="sc-tool";
 city3dBtn.addEventListener("click",function(){
  city3dOn=!city3dOn;
- try{localStorage.setItem("hvDampcity3D",city3dOn?"1":"0");}catch(e){}
- if(!city3dOn&&window.DampCity3D)DampCity3D.hide();
+ try{localStorage.setItem("hvDampcity3DV742",city3dOn?"1":"0");}catch(e){}
+ city3dSlowFrames=0;city3dLastFrameT=0;
+ city3dGraceUntil=performance.now()+6000;
+ if(!city3dOn&&window.DampCity3D)DampCity3D.dispose();
  if(city3dOn&&window.DampCity3D&&DampCity3D.resetFailed)DampCity3D.resetFailed();
  syncTools();
  msg=city3dOn?"3Dの街（段階1：静的な街）":"2Dの街";
@@ -593,10 +600,10 @@ function city3dEnsureScript(){
  if(window.DampCity3D||city3dLoading)return;
  city3dLoading=true;
  var sc=document.createElement("script");
- sc.src="city3d.js?v=741";
+ sc.src="city3d.js?v=742";
  sc.onload=function(){city3dLoading=false;};
  sc.onerror=function(){city3dLoading=false;city3dOn=false;
-  try{localStorage.setItem("hvDampcity3D","0");}catch(e){}
+  try{localStorage.setItem("hvDampcity3DV742","0");}catch(e){}
   syncTools();msg="3Dの街を読み込めなかったので2Dの街のまま";
   updateStatus();};
  document.head.appendChild(sc);
@@ -610,6 +617,24 @@ function city3dFrame(dt){
   return false;
  }
  city3dGzMsg=false;
+ /* Freeze watchdog: dt is capped in frameDraw, so measure the
+    real interval here. Three consecutive >250ms frames after the
+    load/build grace period means this device cannot run the 3D
+    town; fall back to 2D instead of leaving Shoma frozen. */
+ var _now=performance.now();
+ if(city3dLastFrameT&&_now>city3dGraceUntil&&
+    window.DampCity3D&&DampCity3D._state&&DampCity3D._state().ready){
+  if(_now-city3dLastFrameT>250)city3dSlowFrames++;
+  else city3dSlowFrames=0;
+  if(city3dSlowFrames>=3){
+   city3dOn=false;city3dSlowFrames=0;city3dLastFrameT=0;
+   try{localStorage.setItem("hvDampcity3DV742","0");}catch(e){}
+   DampCity3D.dispose();syncTools();
+   msg="3Dの街が重いので2Dの街に戻した";updateStatus();
+   return false;
+  }
+ }
+ city3dLastFrameT=_now;
  city3dEnsureScript();
  if(!window.DampCity3D)return false;
  /* the world truth keeps moving under the static 3D town */
@@ -624,7 +649,7 @@ function city3dFrame(dt){
  }catch(e){
   if(window.console)console.warn("city3d",e);
   city3dOn=false;
-  try{localStorage.setItem("hvDampcity3D","0");}catch(e2){}
+  try{localStorage.setItem("hvDampcity3DV742","0");}catch(e2){}
   if(window.DampCity3D)DampCity3D.hide();
   syncTools();msg="3Dの街で問題が出たので2Dの街に戻した";
   updateStatus();

@@ -34,7 +34,8 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
     canvas: null, engine: null, scene: null, cam: null,
     sun: null, hemi: null, shadow: null, sea: null, seaTex: null,
     builtKey: null, meshes: [], mats: [], ready: false,
-    building: false, failed: false, targetW: 280, emaMs: 16,
+    building: false, failed: false, targetW: 280, emaMs: 33,
+    shadowKey: null,
     lastAdapt: 0, host: null, images: null
   };
 
@@ -227,7 +228,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
 
     /* sea: real plane over the bay tiles, sun specular */
     var sea = MeshBuilder.CreateGround("c3seaM",
-      { width: W * TILE * 1.9, height: H * TILE * 1.9, subdivisions: 48 }, S.scene);
+      { width: W * TILE * 1.9, height: H * TILE * 1.9, subdivisions: 1 }, S.scene);
     sea.position.set(W * TILE / 2, 0.35, H * TILE / 2);
     var sm = new StandardMaterial("c3sm", S.scene);
     sm.diffuseColor = new Color3(0.05, 0.22, 0.34);
@@ -401,7 +402,12 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
         "display:block;touch-action:none;image-rendering:pixelated;z-index:1";
       host.stage.appendChild(canvas);
       S.canvas = canvas;
-      var engine = new Engine(canvas, true, { antialias: false, stencil: false });
+      /* Freeze fix (v7.42): adaptToDeviceRatio must be false here.
+         With true, Babylon sized the backing store by the iPhone
+         DPR (about 990x1800) and resize()/hardware scaling was not
+         called before rendering, so the intended 280px-wide PS1
+         framebuffer never applied on device. */
+      var engine = new Engine(canvas, false, { antialias: false, stencil: false });
       S.engine = engine;
       var scene = new Scene(engine);
       S.scene = scene;
@@ -429,10 +435,11 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
       S.sun.autoUpdateExtends = false;
       S.sun.orthoLeft = -1900; S.sun.orthoRight = 1900;
       S.sun.orthoTop = 1900; S.sun.orthoBottom = -1900;
-      S.shadow = new ShadowGenerator(1024, S.sun);
-      S.shadow.usePercentageCloserFiltering = true;
+      S.shadow = new ShadowGenerator(512, S.sun);
+      S.shadow.usePercentageCloserFiltering = false;
       S.shadow.bias = 0.0006;
       S.shadow.darkness = 0.42;
+      resize(); /* apply the 280px target before the first frame */
       buildTown(host);
       S.ready = true;
       S.building = false;
@@ -468,6 +475,16 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
     S.hemi.intensity = 0.34 + day * 0.40;
     S.hemi.diffuse = new Color3(sky[0] * 1.4 + 0.25, sky[1] * 1.4 + 0.25, sky[2] * 1.4 + 0.3);
     S.hemi.groundColor = new Color3(0.30, 0.32, 0.26).scale(0.25 + day * 0.75);
+    /* The town is static: re-render the shadow map only when the
+       sun direction (rounded) or the built town changes, not on
+       every frame. Setting refreshRate=0 renders it once. */
+    var shadowKey = S.builtKey + "|" + Math.round(sx * 20) + "," +
+      Math.round(sy * 20) + "," + Math.round(sz * 20);
+    if (S.shadow && shadowKey !== S.shadowKey) {
+      S.shadowKey = shadowKey;
+      var smap = S.shadow.getShadowMap();
+      if (smap) smap.refreshRate = 0;
+    }
     var emit = night * 0.95;
     S.mats.forEach(function (m) {
       if (m.emissiveTexture) m.emissiveColor.set(emit, emit * 0.92, emit * 0.80);
@@ -478,15 +495,18 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
     }
   }
 
-  function adaptResolution(dtMs) {
-    S.emaMs = S.emaMs * 0.92 + dtMs * 0.08;
+  function adaptResolution(frameMs, renderMs) {
+    /* Measure the real frame interval, not just CPU time inside
+       scene.render(): GPU-bound frames submit quickly and the old
+       check therefore never lowered the resolution on device. */
+    S.emaMs = S.emaMs * 0.90 + frameMs * 0.10;
     var now = performance.now();
-    if (now - S.lastAdapt < 1600) return;
+    if (now - S.lastAdapt < 2000) return;
     var steps = [280, 240, 200, 170];
     var idx = steps.indexOf(S.targetW);
-    if (S.emaMs > 26 && idx < steps.length - 1) {
+    if ((S.emaMs > 44 || renderMs > 30) && idx < steps.length - 1) {
       S.targetW = steps[idx + 1]; S.lastAdapt = now; resize();
-    } else if (S.emaMs < 13.5 && idx > 0) {
+    } else if (S.emaMs < 34.5 && renderMs < 12 && idx > 0) {
       S.targetW = steps[idx - 1]; S.lastAdapt = now; resize();
     }
   }
@@ -514,7 +534,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
       tg.y = clamp(tg.y, 0, 220);
       applyEnv(host.env || {});
       S.scene.render();
-      adaptResolution(Math.max(1, performance.now() - t0) + dt * 0);
+      adaptResolution(Math.max(1, dt * 1000), Math.max(1, performance.now() - t0));
       return true;
     },
     resetFailed: function () { S.failed = false; },
@@ -528,7 +548,7 @@ import { Mesh } from "@babylonjs/core/Meshes/mesh";
       S.canvas = null; S.engine = null; S.scene = null; S.cam = null;
       S.sun = null; S.hemi = null; S.shadow = null; S.sea = null;
       S.meshes = []; S.mats = []; S.ready = false; S.builtKey = null;
-      S.failed = false; S.targetW = 280; S.emaMs = 16;
+      S.failed = false; S.targetW = 280; S.emaMs = 33; S.shadowKey = null;
     },
     _state: function () {
       return { ready: S.ready, failed: S.failed, meshes: S.meshes.length,
