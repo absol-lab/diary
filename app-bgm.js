@@ -321,6 +321,17 @@
   var btn = document.createElement("button");
   btn.type = "button"; btn.className = "hv-kenney-btn win95-btn"; btn.id = "hvBgmBtn";
   btn.innerHTML = '<img alt="" width="24" height="24" style="image-rendering:pixelated;display:block" src="data:image/png;base64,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">';
+  /* v7.222 (Shoma 2026-12-18 05:15): picking a track cuts the
+     old one instantly, but the new one may take seconds to
+     arrive (relay fetch / cache read / decode), and the panel
+     closes on pick -- so the silence looked like nothing had
+     happened. A spinning badge on the music button (plus the
+     row / status line when the panel is open) shows the load
+     until playback actually starts or fails. */
+  btn.insertAdjacentHTML("beforeend",
+    '<span class="hv-bgm-loadspin" aria-hidden="true">' +
+    '<span class="hv-bgm-spinner"></span></span>');
+  var btnSpinEl = btn.querySelector(".hv-bgm-loadspin");
   var panel = document.createElement("div");
   panel.id = "hvBgmPanel";
   panel.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);" +
@@ -360,10 +371,14 @@
     '<button type="button" id="hvBgmOrderPlay" style="padding:6px 8px;font-family:inherit;font-size:13px;cursor:pointer;' +
     'background:#000080;color:#fff;border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;' +
     '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">この順で流す</button></div>' +
+    '<div id="hvBgmLoading" role="status" aria-live="polite" ' +
+    'style="display:none;align-items:center;gap:7px;padding:7px 8px 2px;' +
+    'font-size:13px;line-height:1.35;color:#000"></div>' +
     '<div id="hvBgmList" style="padding:4px"></div>' +
     '<div id="hvBgmNote" style="padding:0 6px 5px;font-size:12px;color:#222;min-height:15px"></div>';
   document.body.appendChild(panel);
   var listEl = panel.querySelector("#hvBgmList");
+  var loadingEl = panel.querySelector("#hvBgmLoading");
   var noteEl = panel.querySelector("#hvBgmNote");
   var searchEl = panel.querySelector("#hvBgmSearch");
   var searchQuery = "";
@@ -431,14 +446,36 @@
 
   function sync() {
     var t = trackOf(currentId());
-    var label = loadingId ? "音楽：読み込み中" :
+    var lt = loadingId ? trackOf(loadingId) : null;
+    var label = lt ? "音楽：「" + lt.title + "」を読み込み中" :
       "音楽：" + t.title + (on ? "" : "（止まってる）") +
       (bgmMode === "shuffle" ? "（シャッフル）" :
        bgmMode === "order" ? "（決めた順番）" : "");
     btn.setAttribute("aria-label", label); btn.title = label;
     btn.classList.toggle("on", on);
+    btn.classList.toggle("hv-bgm-loading", !!lt);
+    btn.setAttribute("aria-busy", lt ? "true" : "false");
+    if (btnSpinEl) btnSpinEl.style.display = lt ? "flex" : "none";
     btn.setAttribute("aria-pressed", listOpen ? "true" : "false");
+    if (loadingEl) {
+      if (lt) {
+        loadingEl.innerHTML =
+          '<span class="hv-bgm-spinner" aria-hidden="true"></span>' +
+          '<span></span>';
+        loadingEl.lastChild.textContent =
+          "「" + lt.title + "」を読み込み中…";
+        loadingEl.style.display = "flex";
+      } else {
+        loadingEl.innerHTML = "";
+        loadingEl.style.display = "none";
+      }
+    }
     renderList();
+    /* settings BGM list mirrors the same spinner; it listens
+       for this instead of polling or re-rendering wholesale */
+    try {
+      document.dispatchEvent(new CustomEvent("damplow-bgm-state"));
+    } catch (e) {}
   }
   function renderList() {
     if (!listOpen) return;
@@ -464,6 +501,7 @@
     groups.forEach(function (g) {
       var artistOpen = bgmArtistOpen(expandedArtists, g.author, searchQuery);
       var hasCurrent = g.tracks.some(function (t) { return t.id === currentId(); });
+      var hasLoading = g.tracks.some(function (t) { return t.id === loadingId; });
       var queuedHere = g.tracks.filter(function (t) {
         return bgmQueue.indexOf(t.id) >= 0;
       }).length;
@@ -475,7 +513,9 @@
         'border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;' +
         '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">' +
         '<span style="flex:1;min-width:0">' + g.author +
-        (hasCurrent && on && !artistOpen ? ' ▶' : '') +
+        (hasLoading && !artistOpen
+          ? ' <span class="hv-bgm-spinner hv-bgm-spinner-light" role="status" aria-label="読み込み中"></span>'
+          : hasCurrent && on && !artistOpen ? ' ▶' : '') +
         ((orderEditing || bgmMode === "order") && queuedHere && !artistOpen
           ? ' <span style="font-size:12px;font-weight:normal">（' + queuedHere + '曲）</span>' : '') +
         '</span><span aria-hidden="true">' + (artistOpen ? '▾' : '▸') + '</span></button>';
@@ -484,11 +524,15 @@
       var cur = t.id === currentId();
       var qIndex = bgmQueue.indexOf(t.id);
       var queued = qIndex >= 0 && (orderEditing || bgmMode === "order");
-      var mark = loadingId === t.id ? "…" :
+      var mark = loadingId === t.id
+        ? '<span class="hv-bgm-spinner' + (cur ? ' hv-bgm-spinner-light' : '') +
+          '" role="status" aria-label="読み込み中"></span>' :
         (orderEditing && qIndex >= 0 ? String(qIndex + 1) :
          cur && on ? "▶" :
          queued ? String(qIndex + 1) : "♪");
-      html += '<button type="button" data-track="' + t.id + '" style="display:flex;align-items:center;gap:8px;width:100%;' +
+      html += '<button type="button" data-track="' + t.id + '"' +
+        (loadingId === t.id ? ' aria-busy="true"' : '') +
+        ' style="display:flex;align-items:center;gap:8px;width:100%;' +
         'text-align:left;padding:7px 8px;margin:0 0 3px;font-family:inherit;font-size:15px;line-height:1.35;cursor:pointer;' +
         ((cur || (orderEditing && qIndex >= 0))
           ? 'background:#000080;color:#fff;border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;'

@@ -215,6 +215,7 @@ function bgmSearchInput(el){
 }
 function bgmListHTML(){
   const st=HVBGM.getState(), tr=HVBGM.getTracks();
+  const loadingTrack=st.loadingId ? tr.find(t=>t.id===st.loadingId) : null;
   const zoneName='away', curId=st.awayTrack, isStopped=st.stopped.away;
   const groups=[], byAuthor={};
   tr.forEach(t=>{
@@ -224,19 +225,26 @@ function bgmListHTML(){
     byAuthor[t.author].push(t);
   });
   let h='<div class="setlabel" style="margin-top:14px">Damphouse以外</div>';
+  /* v7.222 (Shoma 2026-12-18 05:15): show the load, don't leave
+     silence unexplained -- same spinner as the music button */
+  if(loadingTrack) h+='<div role="status" aria-live="polite" style="display:flex;align-items:center;gap:7px;padding:7px 2px 2px;font-size:13px;line-height:1.35">'+
+    '<span class="hv-bgm-spinner" aria-hidden="true"></span><span>「'+esc(loadingTrack.title)+'」を読み込み中…</span></div>';
   if(!groups.length) h+='<div class="note">見つからなかった。</div>';
   groups.forEach(a=>{
     const artistOpen=!!(bgmSearchQuery || bgmExpandedArtists[a]);
     const hasCurrent=byAuthor[a].some(t=>t.id===curId);
-    h+='<button type="button" data-bgm-artist="'+encodeURIComponent(a)+'" aria-expanded="'+(artistOpen?'true':'false')+'" onclick="bgmArtistToggle(this)" style="display:flex;align-items:center;gap:6px;width:100%;text-align:left;margin:10px 0 4px;padding:7px 8px;font-family:inherit;font-size:14px;font-weight:bold;color:#fff;background:linear-gradient(90deg,#000080,#1084d0);cursor:pointer;border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;-webkit-touch-callout:none;user-select:none;touch-action:manipulation"><span style="flex:1;min-width:0">'+esc(a)+(hasCurrent&&!isStopped&&!artistOpen?' ▶':'')+'</span><span aria-hidden="true">'+(artistOpen?'▾':'▸')+'</span></button>';
+    const hasLoading=byAuthor[a].some(t=>t.id===st.loadingId);
+    h+='<button type="button" data-bgm-artist="'+encodeURIComponent(a)+'" aria-expanded="'+(artistOpen?'true':'false')+'" onclick="bgmArtistToggle(this)" style="display:flex;align-items:center;gap:6px;width:100%;text-align:left;margin:10px 0 4px;padding:7px 8px;font-family:inherit;font-size:14px;font-weight:bold;color:#fff;background:linear-gradient(90deg,#000080,#1084d0);cursor:pointer;border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;-webkit-touch-callout:none;user-select:none;touch-action:manipulation"><span style="flex:1;min-width:0">'+esc(a)+(hasLoading&&!artistOpen?' <span class="hv-bgm-spinner hv-bgm-spinner-light" role="status" aria-label="読み込み中"></span>':hasCurrent&&!isStopped&&!artistOpen?' ▶':'')+'</span><span aria-hidden="true">'+(artistOpen?'▾':'▸')+'</span></button>';
     if(!artistOpen) return;
     h+=byAuthor[a].map(t=>{
-      const cur=t.id===curId;
+      const cur=t.id===curId, isLoading=t.id===st.loadingId;
       return '<button class="srow" onclick="bgmPick(\''+zoneName+'\',\''+t.id+'\')"'+
+        (isLoading?' aria-busy="true"':'')+
         (cur?' style="background:#000080;color:#fff"':'')+'>'+
         '<span class="lb">'+esc(t.title)+(t.sub?' ('+esc(t.sub)+')':'')+
         '<br><span style="font-size:13px;opacity:.8">'+esc(t.author)+'</span></span>'+
-        (cur?'<span>'+(isStopped?'止まってる':'\u25b6')+'</span>':'')+
+        (isLoading?'<span style="display:flex;align-items:center;gap:6px"><span class="hv-bgm-spinner'+(cur?' hv-bgm-spinner-light':'')+'" role="status" aria-label="読み込み中"></span><span style="font-size:13px">読み込み中</span></span>'
+          :cur?'<span>'+(isStopped?'止まってる':'\u25b6')+'</span>':'')+
         (t.jacket?'<img alt="" loading="lazy" width="44" height="44" src="'+t.jacket+'" style="flex:0 0 44px;width:44px;height:44px;image-rendering:pixelated;border:1px solid;border-color:#808080 #fff #fff #808080" onerror="this.style.display=\'none\'">':'')+
         '</button>';
     }).join('');
@@ -250,6 +258,17 @@ function bgmListHTML(){
    bounded scroll region that ends above the tab bar, and the
    search field is 16px so iOS does not auto-zoom the page
    (which also displaces fixed bars). */
+/* v7.222: BGM load state changes (start / playing / failed)
+   refresh only the settings track list, so the spinner appears
+   and disappears without rebuilding the panel or losing the
+   search text, focus, or scroll position. */
+document.addEventListener('damplow-bgm-state', ()=>{
+  const w=document.getElementById('bgmListWrap');
+  if(!w || !window.HVBGM) return;
+  const top=w.scrollTop;
+  w.innerHTML=bgmListHTML();
+  w.scrollTop=top;
+});
 function bgmPanelHTML(){
   if(!window.HVBGM) return '<div class="setbox"><div class="note">音楽の読み込みが終わってから開いてほしい。</div></div>';
   bgmSearchQuery='';
