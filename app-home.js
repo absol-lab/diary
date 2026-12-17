@@ -146,3 +146,557 @@ function renderHome(){
   }
   setInterval(()=>{ if(currentView==='home') hvTick(); }, 20000);
 })();
+
+/* ===== フォトモード＋心の声 (v7.207, とびたさんのフィードバック
+   2026-12-18 02:50 / 03:00、翔万「フィードバック全部採用」) =====
+   フォトモード: その瞬間の Damphouse を静止画で止め、その写真
+   の中だけカラーグレーディング（色温度・コントラスト・ホワイト・
+   ブラック・明瞭度・彩度・シャドウ/ミドルトーン/ハイライトの色）
+   を調整して保存できる。通常画面の雰囲気は一切変えない。
+   心の声: キャラをタップすると、その人の今の状態（欲求・感情・
+   活動・喧嘩・部屋・時刻）から作った心の声が吹き出しで出て、
+   数秒ごとに今の状態に合わせて変わる。
+   どちらもシェル側（このファイル）で完結する。hv-world.js の束は
+   容量上限で push できず、束に入れると公開版に届かないため。 */
+(function () {
+  if (window.__damplowPhotoMind) return;
+  window.__damplowPhotoMind = 1;
+  var wrap = document.getElementById('hvRoomTap');
+  if (!wrap) return;
+
+  function pmEl(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  var pmStyle = pmEl('style');
+  pmStyle.textContent =
+    '.pmind-photo{position:absolute;inset:0;z-index:40;background:#111;' +
+    'display:flex;flex-direction:column}' +
+    '.pmind-photo canvas.pmind-shot{flex:1 1 auto;min-height:0;width:100%;' +
+    'image-rendering:pixelated;display:block}' +
+    '.pmind-panel{background:#c0c0c0;color:#111;border-top:2px solid #fff;' +
+    'box-shadow:0 -2px 0 #404040;padding:6px 8px 8px;max-height:58%;' +
+    'overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y}' +
+    '.pmind-panel h3{margin:0 0 2px;font-size:13px}' +
+    '.pmind-note{font-size:11px;margin:0 0 6px;color:#333}' +
+    '.pmind-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}' +
+    '.pmind-row{display:flex;align-items:center;gap:6px;font-size:11px}' +
+    '.pmind-row label{flex:0 0 86px;white-space:nowrap}' +
+    '.pmind-row input{flex:1 1 auto;min-width:0}' +
+    '.pmind-row output{flex:0 0 30px;text-align:right;font-variant-numeric:tabular-nums}' +
+    '.pmind-btns{display:flex;gap:6px;margin-top:8px}' +
+    '.pmind-btns button{flex:1 1 0;height:36px;font-size:13px;' +
+    '-webkit-touch-callout:none;user-select:none}' +
+    '.pmind-bubble{position:absolute;z-index:35;max-width:72%;' +
+    'background:#fffdf4;color:#1a1a1a;border:2px solid #222;border-radius:10px;' +
+    'padding:7px 10px 8px;pointer-events:none;transform:translate(-50%,-100%);' +
+    'box-shadow:3px 3px 0 rgba(0,0,0,.35)}' +
+    '.pmind-bubble .pmind-name{font-size:10px;color:#666;margin-bottom:2px}' +
+    '.pmind-bubble .pmind-voice{font-size:14px;line-height:1.45}' +
+    '.pmind-bubble:after{content:"";position:absolute;left:50%;bottom:-9px;' +
+    'margin-left:-6px;border:6px solid transparent;border-top-color:#222;' +
+    'border-bottom:0}';
+  document.head.appendChild(pmStyle);
+
+  /* ---------- colour grading (pure pixel work) ---------- */
+  var PM_GRADE_DEFAULT = { temp: 0, contrast: 0, whites: 0, blacks: 0,
+    clarity: 0, saturation: 0, shadowHue: 240, shadowDensity: 0,
+    midHue: 30, midDensity: 0, highHue: 30, highDensity: 0 };
+  function pmClampGrade(g) {
+    var out = {}, k;
+    for (k in PM_GRADE_DEFAULT) {
+      var v = g && g[k] != null ? +g[k] : PM_GRADE_DEFAULT[k];
+      if (!isFinite(v)) v = PM_GRADE_DEFAULT[k];
+      out[k] = /Hue$/.test(k) ? Math.max(0, Math.min(360, v))
+        : /Density$/.test(k) ? Math.max(0, Math.min(100, v))
+        : Math.max(-100, Math.min(100, v));
+    }
+    return out;
+  }
+  function pmHueRgb(h) {
+    var x = ((h % 360) + 360) % 360 / 60, i = Math.floor(x), f = x - i;
+    var p = 0, q = 1 - f, t = f;
+    return [[1, t, p], [q, 1, p], [p, 1, t], [p, q, 1],
+            [t, p, 1], [1, p, q]][i % 6];
+  }
+  /* data: Uint8ClampedArray RGBA, edited in place. Identity at
+     defaults, so the untouched photo is the world as it was. */
+  function pmGradePixels(data, grade) {
+    var g = pmClampGrade(grade);
+    var sh = pmHueRgb(g.shadowHue), md = pmHueRgb(g.midHue),
+        hi = pmHueRgb(g.highHue);
+    for (var i = 0; i < data.length; i += 4) {
+      var r = data[i] / 255, gg = data[i + 1] / 255, b = data[i + 2] / 255;
+      /* colour temperature: warm lifts red, cools blue */
+      r *= 1 + g.temp * 0.0016; b *= 1 - g.temp * 0.0016;
+      gg *= 1 + g.temp * 0.0004;
+      var ch = [r, gg, b];
+      for (var c = 0; c < 3; c++) {
+        var v = ch[c];
+        /* blacks: lift/crush the floor; whites: stretch the ceiling */
+        v = v * (1 - g.blacks * 0.0015) + g.blacks * 0.0015;
+        v *= 1 + g.whites * 0.0028;
+        /* contrast around middle grey */
+        v = (v - 0.5) * (1 + g.contrast * 0.006) + 0.5;
+        /* clarity: midtone-only contrast (no sharpening pass) */
+        var d = v - 0.5;
+        v += d * Math.exp(-(d * d) / 0.06) * g.clarity * 0.004;
+        ch[c] = v;
+      }
+      r = ch[0]; gg = ch[1]; b = ch[2];
+      var luma = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
+      var sat = 1 + g.saturation * 0.008;
+      r = luma + (r - luma) * sat;
+      gg = luma + (gg - luma) * sat;
+      b = luma + (b - luma) * sat;
+      /* split toning by zone */
+      var l = Math.max(0, Math.min(1, luma));
+      var wSh = (1 - l) * (1 - l), wHi = l * l,
+          wMd = Math.max(0, 1 - Math.abs(l - 0.5) * 2);
+      var aSh = g.shadowDensity * 0.0022 * wSh,
+          aMd = g.midDensity * 0.0022 * wMd,
+          aHi = g.highDensity * 0.0022 * wHi;
+      r += (sh[0] - 0.5) * aSh + (md[0] - 0.5) * aMd + (hi[0] - 0.5) * aHi;
+      gg += (sh[1] - 0.5) * aSh + (md[1] - 0.5) * aMd + (hi[1] - 0.5) * aHi;
+      b += (sh[2] - 0.5) * aSh + (md[2] - 0.5) * aMd + (hi[2] - 0.5) * aHi;
+      data[i] = Math.max(0, Math.min(255, Math.round(r * 255)));
+      data[i + 1] = Math.max(0, Math.min(255, Math.round(gg * 255)));
+      data[i + 2] = Math.max(0, Math.min(255, Math.round(b * 255)));
+    }
+    return data;
+  }
+
+  /* ---------- photo mode ---------- */
+  var pmGrade = pmClampGrade(null);
+  try {
+    pmGrade = pmClampGrade(JSON.parse(
+      localStorage.getItem('damplow.photoGrade.v1') || 'null'));
+  } catch (e) {}
+  var pmPhoto = null; /* {root, srcCanvas, shot, ctx, btn} */
+  var PM_SLIDERS = [
+    ['temp', '色温度', -100, 100], ['contrast', 'コントラスト', -100, 100],
+    ['whites', 'ホワイト', -100, 100], ['blacks', 'ブラック', -100, 100],
+    ['clarity', '明瞭度', -100, 100], ['saturation', '彩度', -100, 100],
+    ['shadowHue', 'シャドウの色相', 0, 360],
+    ['shadowDensity', 'シャドウの濃さ', 0, 100],
+    ['midHue', 'ミドルトーンの色相', 0, 360],
+    ['midDensity', 'ミドルトーンの濃さ', 0, 100],
+    ['highHue', 'ハイライトの色相', 0, 360],
+    ['highDensity', 'ハイライトの濃さ', 0, 100]
+  ];
+  function pmSaveGrade() {
+    try {
+      localStorage.setItem('damplow.photoGrade.v1', JSON.stringify(pmGrade));
+    } catch (e) {}
+  }
+  function pmRenderPhoto() {
+    if (!pmPhoto) return;
+    var src = pmPhoto.srcCanvas, shot = pmPhoto.shot;
+    var ctx = shot.getContext('2d');
+    ctx.drawImage(src, 0, 0);
+    var img = ctx.getImageData(0, 0, shot.width, shot.height);
+    pmGradePixels(img.data, pmGrade);
+    ctx.putImageData(img, 0, 0);
+  }
+  var pmRenderQueued = false;
+  function pmQueueRender() {
+    if (pmRenderQueued) return;
+    pmRenderQueued = true;
+    requestAnimationFrame(function () {
+      pmRenderQueued = false; pmRenderPhoto();
+    });
+  }
+  /* The world canvas has no preserved drawing buffer, so copy it
+     inside the same frame the world rendered (our rAF is queued
+     after the render loop's). Blank copies are retried. */
+  function pmCapture(cb) {
+    var cv = document.getElementById('hvWorldCanvas');
+    if (!cv || !cv.width) { cb(null); return; }
+    var tries = 0;
+    (function attempt() {
+      tries++;
+      try {
+        var c = document.createElement('canvas');
+        c.width = cv.width; c.height = cv.height;
+        var x = c.getContext('2d');
+        x.drawImage(cv, 0, 0);
+        var d = x.getImageData(0, 0, c.width, c.height).data;
+        var sum = 0, n = 0;
+        for (var i = 0; i < d.length; i += 1604) {
+          sum += d[i] + d[i + 1] + d[i + 2]; n++;
+        }
+        if (sum / Math.max(1, n) > 2 || tries > 40) { cb(c); return; }
+      } catch (e) {
+        if (tries > 40) { cb(null); return; }
+      }
+      requestAnimationFrame(attempt);
+    })();
+  }
+  function pmClosePhoto() {
+    if (!pmPhoto) return;
+    pmPhoto.root.remove();
+    if (pmPhoto.btn) pmPhoto.btn.classList.remove('on');
+    pmPhoto = null;
+  }
+  function pmOpenPhoto(btn) {
+    if (pmPhoto) { pmClosePhoto(); return; }
+    pmCapture(function (srcCanvas) {
+      if (!srcCanvas) {
+        if (window.hvToastMsg) hvToastMsg('写真を撮れなかった。もう一回押してね');
+        return;
+      }
+      var root = pmEl('div', 'pmind-photo');
+      root.setAttribute('aria-label', 'フォトモード');
+      var shot = pmEl('canvas', 'pmind-shot');
+      shot.width = srcCanvas.width; shot.height = srcCanvas.height;
+      root.appendChild(shot);
+      var panel = pmEl('div', 'pmind-panel');
+      panel.appendChild(pmEl('h3', null, 'フォトモード'));
+      panel.appendChild(pmEl('p', 'pmind-note',
+        '止めた写真の中だけ色味を変えられるよ。通常画面の雰囲気はそのまま。'));
+      var grid = pmEl('div', 'pmind-grid');
+      var outputs = {};
+      PM_SLIDERS.forEach(function (s) {
+        var row = pmEl('div', 'pmind-row');
+        var lab = pmEl('label', null, s[1]);
+        var input = pmEl('input');
+        input.type = 'range'; input.min = s[2]; input.max = s[3];
+        input.step = 1; input.value = pmGrade[s[0]];
+        input.setAttribute('aria-label', s[1]);
+        var out = pmEl('output', null, String(pmGrade[s[0]]));
+        outputs[s[0]] = { input: input, out: out };
+        input.addEventListener('input', function () {
+          pmGrade[s[0]] = +input.value;
+          out.textContent = input.value;
+          pmSaveGrade(); pmQueueRender();
+        });
+        row.appendChild(lab); row.appendChild(input); row.appendChild(out);
+        grid.appendChild(row);
+      });
+      panel.appendChild(grid);
+      var btns = pmEl('div', 'pmind-btns');
+      var saveBtn = pmEl('button', 'win95-btn', '写真を保存');
+      saveBtn.type = 'button';
+      saveBtn.addEventListener('click', function () {
+        pmRenderPhoto();
+        var a = document.createElement('a');
+        var d = new Date();
+        function p2(n) { return (n < 10 ? '0' : '') + n; }
+        a.download = 'damplow-photo-' + d.getFullYear() + p2(d.getMonth() + 1) +
+          p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) +
+          p2(d.getSeconds()) + '.png';
+        a.href = shot.toDataURL('image/png');
+        document.body.appendChild(a); a.click(); a.remove();
+      });
+      var resetBtn = pmEl('button', 'win95-btn', '初期値に戻す');
+      resetBtn.type = 'button';
+      resetBtn.addEventListener('click', function () {
+        pmGrade = pmClampGrade(null);
+        PM_SLIDERS.forEach(function (s) {
+          outputs[s[0]].input.value = pmGrade[s[0]];
+          outputs[s[0]].out.textContent = String(pmGrade[s[0]]);
+        });
+        pmSaveGrade(); pmQueueRender();
+      });
+      var closeBtn = pmEl('button', 'win95-btn', '閉じる');
+      closeBtn.type = 'button';
+      closeBtn.addEventListener('click', pmClosePhoto);
+      btns.appendChild(saveBtn); btns.appendChild(resetBtn);
+      btns.appendChild(closeBtn);
+      panel.appendChild(btns);
+      root.appendChild(panel);
+      /* gestures on the photo/panel must not rotate the world */
+      ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove']
+        .forEach(function (t) {
+          root.addEventListener(t, function (e) { e.stopPropagation(); },
+            { passive: true });
+        });
+      wrap.appendChild(root);
+      pmPhoto = { root: root, srcCanvas: srcCanvas, shot: shot, btn: btn };
+      if (btn) btn.classList.add('on');
+      pmRenderPhoto();
+    });
+  }
+  function pmAddPhotoButton() {
+    var bar = document.getElementById('hvCamBar');
+    if (!bar || document.getElementById('pmindPhotoBtn')) return;
+    var b = pmEl('button', 'hv-kenney-btn win95-btn');
+    b.type = 'button'; b.id = 'pmindPhotoBtn';
+    b.setAttribute('aria-label', 'フォトモード');
+    b.title = 'フォトモード';
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<rect x="3" y="7" width="18" height="13" fill="#8a8a8a" stroke="#222"/>' +
+      '<circle cx="12" cy="13.5" r="4" fill="#cfe8f8" stroke="#222"/>' +
+      '<rect x="8" y="4" width="8" height="3" fill="#666" stroke="#222"/></svg>';
+    b.addEventListener('click', function () { pmOpenPhoto(b); });
+    bar.appendChild(b);
+  }
+  pmAddPhotoButton();
+  /* the toolbar/world may rebuild the bar after we run */
+  var pmBtnWatch = setInterval(function () {
+    pmAddPhotoButton();
+    if (typeof currentView !== 'undefined' && currentView !== 'home') {
+      pmClosePhoto(); pmCloseBubble();
+    }
+  }, 1500);
+
+  /* ---------- inner voice ---------- */
+  var PM_NAMES = {
+    dummy: 'コンスタンティン', person2: 'ふらっとした住人',
+    person3: '夜更かしの住人', person4: 'きっちりした住人',
+    person5: '人懐っこい住人', person7: 'パペット',
+    person8: 'ディエゴ', houseTaunt: '煽るコンスタンティン',
+    houseGuitar: 'ギターのコンスタンティン',
+    houseCharleston: '踊るコンスタンティン'
+  };
+  var PM_ROOMS = { living: 'リビング', kitchen: '台所', bath: '風呂場',
+    atelier: 'アトリエ', camp: '焚き火のそば', corridor: '廊下',
+    entrance: '玄関', bridge: '渡り廊下', roomA: '自室', roomB: '自室',
+    roomC: '自室', study: '書斎' };
+  function pmHash(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i); h = Math.imul(h, 16777619);
+    }
+    return Math.abs(h);
+  }
+  /* Build the line from the person's real state. Candidates carry
+     weights; the pick is seeded by person + 20-second bucket, so
+     the murmur changes over time but not on every repaint. */
+  function pmInnerVoice(person, state, nowMs) {
+    var cand = [];
+    function add(w, lines) { if (w > 0) cand.push({ w: w, lines: lines }); }
+    var life = state && state.life && state.life.people
+      ? state.life.people[person.key] : null;
+    var fight = state && state.fight;
+    var inFight = fight && fight.phase === 'brawl' && fight.pair &&
+      fight.pair.indexOf(person.key) >= 0;
+    var hour = new Date(nowMs || Date.now()).getHours();
+    if (inFight) {
+      add(10, ['むしゃくしゃする…！', '負けるかよ…！',
+        'なんでこうなるんだよ…', '頭に血がのぼってる…']);
+    } else if (fight && fight.phase === 'brawl') {
+      add(5, ['うわ、喧嘩してる…巻き込まれたくない',
+        'あの二人、またやってる…', '止めるべきか…いや、無理だ']);
+    }
+    if (life) {
+      var mind = life.mind || {};
+      if (life.hunger > 65) add(6, ['腹減った…何か食うか',
+        'お腹が鳴ってる気がする', '冷蔵庫に何かあったっけ']);
+      if (life.thirst > 65) add(5, ['喉かわいた…水、水',
+        '何か飲みたいな']);
+      if (life.bladder > 65) add(6, ['トイレ…そろそろ限界だ',
+        '我慢できなくなる前に行こう']);
+      if (life.sleepy > 65) add(6, ['眠い…目が重い',
+        'もう寝ようかな…', '布団が呼んでる']);
+      if (life.hygiene > 65) add(5, ['風呂めんどいな…',
+        'そろそろ風呂入らなきゃな…', '髪、べたついてきた']);
+      if (life.boredom > 65) add(5, ['暇だな…何か面白いことないかな',
+        '退屈で死にそう', '誰か遊んでくれないかな']);
+      if (life.social > 65) add(5, ['誰かと話したいな',
+        '一人もいいけど、たまには誰かと…']);
+      if (mind.stress > 55) add(5, ['なんかイライラする…',
+        '落ち着かないな…', '深呼吸、深呼吸']);
+      if (mind.joy > 55) add(4, ['今日はなんか気分がいい',
+        'ふふ、悪くない日だ']);
+      if (mind.mood < -25) add(5, ['今日はダメな日だ…',
+        '何もかも面倒だ…']);
+      var act = life.activity && life.activity.kind;
+      if (act === 'eat') add(6, ['うまい…生き返る', 'もぐもぐ…幸せだ']);
+      if (act === 'drink') add(6, ['ごくごく…生き返る']);
+      if (act === 'sleep') add(8, ['すう…すう…', '夢の中で走ってる…']);
+      if (act === 'wash') add(6, ['風呂、入れば気持ちいいんだよな',
+        'あー、さっぱりする']);
+      if (act === 'toilet') add(6, ['ふう…すっきりした']);
+      if (act === 'paint') add(6, ['この色、もうちょっと…',
+        'うーん、違うな…でも悪くない']);
+      if (act === 'talk') add(5, ['話すの、やっぱり楽しいな']);
+      if (act === 'clean') add(5, ['片付けると気持ちいいな',
+        '埃、たまってたな…']);
+      if (act === 'warm') add(5, ['火って、ずっと見てられるな',
+        'あったかい…']);
+      if (act === 'sit') add(4, ['座ると落ち着くな…']);
+    }
+    if (person.key === 'person8') {
+      add(4, ['この家も、悪くない…', '勝つのは私だ…いや、今は休もう',
+        'コーヒーでも飲むか']);
+    }
+    if (person.key === 'person7') {
+      add(4, ['オルゴールの音が、遠くで鳴ってる…',
+        'みんな、ちゃんと寝てるかな', '糸が見えないのは、自由ってこと？']);
+    }
+    if (person.clip === 'Guitar') add(6, ['このフレーズ、もう一回…',
+      '指が覚えてきた']);
+    if (person.clip === 'Charleston') add(6, ['ステップが決まると気持ちいい',
+      '音楽がなくても踊れる']);
+    if (person.clip === 'Taunt') add(6, ['かかってこいよ…って、誰も来ないか',
+      '煽る相手がいないと暇だな']);
+    if (person.mode === 'sleep' || person.mode === 'sleeping') {
+      add(8, ['すう…すう…']);
+    }
+    if (hour >= 23 || hour < 4) {
+      add(3, ['夜更かししすぎたかな…', '夜の家は静かでいいな']);
+    } else if (hour < 8) {
+      add(3, ['朝か…まだ眠い', '今日も始まるな']);
+    }
+    var roomName = PM_ROOMS[person.room];
+    if (roomName) {
+      add(2, [roomName + '、落ち着くな', roomName + 'の空気、好きだな']);
+    }
+    add(2, ['ふう…', '今日も一日が過ぎていくな',
+      '何か忘れてる気がする…', 'この家、変な人が多いな…自分も含めて']);
+    var total = 0, i;
+    for (i = 0; i < cand.length; i++) total += cand[i].w;
+    var bucket = Math.floor((nowMs || Date.now()) / 20000);
+    var pick = pmHash(person.key + ':' + bucket + ':' +
+      (life ? Math.round(life.hunger + life.sleepy) : 0)) % total;
+    for (i = 0; i < cand.length; i++) {
+      if (pick < cand[i].w) {
+        var lines = cand[i].lines;
+        return lines[pmHash(person.key + ':line:' + bucket) % lines.length];
+      }
+      pick -= cand[i].w;
+    }
+    return cand[0].lines[0];
+  }
+  function pmPeople(state) {
+    var out = [];
+    function push(key, p, extra) {
+      if (!p || p.x == null || p.z == null) return;
+      var e = { key: key, x: p.x, z: p.z, y: p.y || 0,
+        room: p.room, mode: p.mode, clip: p.clip || null };
+      if (extra) for (var k in extra) e[k] = extra[k];
+      out.push(e);
+    }
+    push('dummy', state.dummy);
+    push('person2', state.person2);
+    push('person3', state.person3);
+    push('person4', state.person4);
+    push('person5', state.person5);
+    try {
+      if (window.HVWorld.getPuppet) push('person7', window.HVWorld.getPuppet());
+      if (window.HVWorld.getDiegoAsbr) {
+        push('person8', window.HVWorld.getDiegoAsbr());
+      }
+    } catch (e) {}
+    (state.houseConstantines || []).forEach(function (c) {
+      push(c.key, c, { clip: c.clip });
+    });
+    return out;
+  }
+  /* plan coords -> screen px. World X = 13 - planX, Z = planZ - 9
+     (the world's OX/OZ). Camera from getState; fov 0.8 vertical. */
+  function pmProject(state, planX, y, planZ, w, h) {
+    var cam = state.camera;
+    var tx = 13 - cam.targetPlan.x, tz = cam.targetPlan.z - 9;
+    var beta = cam.betaDeg * Math.PI / 180;
+    var ty = cam.position.y - cam.radius * Math.cos(beta);
+    var cx = cam.position.x, cy = cam.position.y, cz = cam.position.z;
+    var fx = tx - cx, fy = ty - cy, fz = tz - cz;
+    var fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+    /* right = cross(up, forward), up2 = cross(forward, right) */
+    var rx = fz, ry = 0, rz = -fx;
+    var rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; rz /= rl;
+    var ux = fy * rz - fz * ry, uy = fz * rx - fx * rz,
+        uz = fx * ry - fy * rx;
+    var px = (13 - planX) - cx, py = y - cy, pz = (planZ - 9) - cz;
+    var zv = px * fx + py * fy + pz * fz;
+    if (zv <= 0.1) return null;
+    var xv = px * rx + py * ry + pz * rz;
+    var yv = px * ux + py * uy + pz * uz;
+    var t = Math.tan(0.8 / 2), aspect = w / Math.max(1, h);
+    return { x: (xv / (zv * t * aspect) * 0.5 + 0.5) * w,
+             y: (0.5 - yv / (zv * t) * 0.5) * h, depth: zv };
+  }
+  var pmBubble = null; /* {root, key, timer, until} */
+  function pmCloseBubble() {
+    if (!pmBubble) return;
+    clearInterval(pmBubble.timer);
+    pmBubble.root.remove();
+    pmBubble = null;
+  }
+  function pmShowBubble(person, state, sx, sy) {
+    pmCloseBubble();
+    var root = pmEl('div', 'pmind-bubble');
+    var name = pmEl('div', 'pmind-name',
+      (PM_NAMES[person.key] || '住人') + 'の心の声');
+    var voice = pmEl('div', 'pmind-voice',
+      pmInnerVoice(person, state, Date.now()));
+    root.appendChild(name); root.appendChild(voice);
+    wrap.appendChild(root);
+    function place(x, y) {
+      var r = wrap.getBoundingClientRect();
+      root.style.left = Math.max(70, Math.min(r.width - 70, x)) + 'px';
+      root.style.top = Math.max(64, y - 8) + 'px';
+    }
+    place(sx, sy);
+    var until = Date.now() + 14000;
+    var timer = setInterval(function () {
+      if (Date.now() > until || !window.HVWorld) { pmCloseBubble(); return; }
+      try {
+        var st = window.HVWorld.getState();
+        var people = pmPeople(st);
+        var me = null;
+        for (var i = 0; i < people.length; i++) {
+          if (people[i].key === person.key) me = people[i];
+        }
+        if (!me) { pmCloseBubble(); return; }
+        voice.textContent = pmInnerVoice(me, st, Date.now());
+        var r = wrap.getBoundingClientRect();
+        var head = pmProject(st, me.x, (me.y || 0) + 1.8, me.z,
+          r.width, r.height);
+        if (head) place(head.x, head.y);
+      } catch (e) { pmCloseBubble(); }
+    }, 4000);
+    pmBubble = { root: root, key: person.key, timer: timer, until: until };
+  }
+  var pmDown = null;
+  wrap.addEventListener('pointerdown', function (e) {
+    pmDown = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
+  }, true);
+  wrap.addEventListener('pointerup', function (e) {
+    var d = pmDown; pmDown = null;
+    if (!d || d.id !== e.pointerId) return;
+    if (Date.now() - d.t > 400) return;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14) return;
+    if (pmPhoto || !window.HVWorld || !window.HVWorld.getState) return;
+    if (typeof currentView !== 'undefined' && currentView !== 'home') return;
+    var rect = wrap.getBoundingClientRect();
+    var sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+    var state;
+    try { state = window.HVWorld.getState(); } catch (err) { return; }
+    var people = pmPeople(state);
+    var best = null, bestScore = 1e9;
+    people.forEach(function (p) {
+      var head = pmProject(state, p.x, (p.y || 0) + 1.75, p.z,
+        rect.width, rect.height);
+      var feet = pmProject(state, p.x, p.y || 0, p.z,
+        rect.width, rect.height);
+      if (!head || !feet) return;
+      /* distance to the head-feet segment on screen */
+      var vx = feet.x - head.x, vy = feet.y - head.y;
+      var len2 = vx * vx + vy * vy || 1;
+      var tt = Math.max(0, Math.min(1,
+        ((sx - head.x) * vx + (sy - head.y) * vy) / len2));
+      var dx = sx - (head.x + vx * tt), dy = sy - (head.y + vy * tt);
+      var dist = Math.hypot(dx, dy);
+      var heightPx = Math.sqrt(len2);
+      var thresh = Math.max(30, heightPx * 0.5);
+      if (dist > thresh) return;
+      var score = dist + head.depth * 1.5;
+      if (score < bestScore) {
+        bestScore = score; best = { person: p, head: head };
+      }
+    });
+    if (best) pmShowBubble(best.person, state, best.head.x, best.head.y);
+    else pmCloseBubble();
+  }, true);
+
+  window.DamplowPhotoMind = {
+    gradePixels: pmGradePixels, clampGrade: pmClampGrade,
+    innerVoice: pmInnerVoice, project: pmProject,
+    openPhoto: pmOpenPhoto, closePhoto: pmClosePhoto
+  };
+})();
