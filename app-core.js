@@ -818,6 +818,52 @@ async function actressLockTryOpen(){
     actressUnlocked = true; actressLockPin = ''; actressLockErr = ''; actressLockResult(true); actressLockRender();
   }
 }
+/* v7.157 (Shoma 2026-12-17 22:38): one calculator for
+   every passcode -- personal sections, START login and
+   now 開発者モード. The markup below is the existing
+   calculator transplanted verbatim; only the pin value
+   and the key handler differ per gate. */
+function damplowCalculatorHTML(pin, handler){
+const lcd = pin? '●'.repeat(pin.length): '0.';
+let pad = '<style>'
+  + '.fxwrap{perspective:900px;padding:6px 0 18px}'
+  + '.fxcase{max-width:272px;margin:0 auto;transform:rotateX(7deg);transform-origin:50% 100%;background:linear-gradient(160deg,#d6d0ba,#b8b198 55%,#a39c82);border-radius:16px;padding:9px 9px 13px;box-shadow:0 3px 0 #8f8870,0 7px 0 #7c7660,0 11px 0 #6a6450,0 26px 38px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.7),inset 0 -3px 6px rgba(60,55,35,.45);position:relative}'
+  + '.fxcase:before{content:"";position:absolute;inset:0;border-radius:16px;pointer-events:none;opacity:.5;background:radial-gradient(120px 60px at 18% 8%,rgba(90,80,50,.20),transparent 70%),radial-gradient(90px 50px at 85% 92%,rgba(70,60,35,.25),transparent 70%),repeating-linear-gradient(0deg,rgba(0,0,0,.025) 0 1px,transparent 1px 3px)}'
+  + '.fxhead{background:linear-gradient(180deg,#22262a,#101315);border-radius:10px;padding:11px 11px 8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -2px 5px rgba(0,0,0,.7)}'
+  + '.fxlcd{position:relative;background:linear-gradient(180deg,#0b1719,#04090b 70%);border:2px solid #2c3438;border-radius:6px;padding:10px 12px;text-align:right;font-family:ui-monospace,Menlo,monospace;font-size:25px;letter-spacing:5px;color:#3fe6cc;text-shadow:0 0 9px rgba(63,230,204,.85),0 0 2px rgba(63,230,204,.9);min-height:32px;overflow:hidden}'
+  + '.fxlcd:before{content:"8.8.8.8.8.8.";position:absolute;right:12px;top:10px;color:rgba(63,230,204,.10);text-shadow:none}'
+  + '.fxlcd:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.13) 0%,transparent 42%)}'
+  + '.fxplate{background:linear-gradient(180deg,#26292d,#17191c);border-radius:10px;padding:11px 9px 11px;margin-top:8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 -2px 6px rgba(0,0,0,.75)}'
+  + '.fxfnlab{color:#e6e2d4;font-size:10px;text-align:center;margin-bottom:2px;letter-spacing:.4px}'
+  + '.fxkey{border:none;cursor:pointer;-webkit-touch-callout:none;user-select:none;transition:transform .03s}'
+  + '.fxkey:active{transform:translateY(3px)}'
+  + '.fxfn{height:22px;border-radius:6px;background:linear-gradient(180deg,#55666d,#33424a 60%,#26333a);box-shadow:0 2px 0 #10151a,inset 0 1px 0 rgba(255,255,255,.28)}'
+  + '.fxnum{height:42px;border-radius:11px;background:linear-gradient(180deg,#faf6e8,#e7e1cb 65%,#d5cdb0);color:#1c1c1c;font-size:20px;box-shadow:0 5px 0 #8a8468,0 7px 4px rgba(0,0,0,.45),inset 0 1px 0 #fff,inset 0 -3px 4px rgba(120,110,80,.4)}'
+  + '.fxred{height:42px;border-radius:11px;background:linear-gradient(180deg,#f04438,#c81e1e 65%,#a31414);color:#fff;font-size:18px;box-shadow:0 5px 0 #6e1212,0 7px 4px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.45),inset 0 -3px 4px rgba(0,0,0,.35)}'
+  + '.fxop{height:42px;border-radius:11px;background:linear-gradient(180deg,#55666d,#33424a 65%,#26333a);color:#eef2f2;font-size:19px;box-shadow:0 5px 0 #141c22,0 7px 4px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.28),inset 0 -3px 4px rgba(0,0,0,.45)}'
+  + '</style>';
+pad += '<div class="fxwrap"><div class="fxcase"><div class="fxhead">';
+pad += '<div class="fxlcd">' + lcd + '</div>';
+pad += '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:7px"><span style="width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#d8ffb0,#7ac74f 60%,#4a7d2e);box-shadow:0 0 8px rgba(140,220,90,.9);display:inline-block"></span><span style="color:#d8d8d8;font-size:12px;letter-spacing:1px">CASIO <i>fx-10</i> <span style="font-size:8px;letter-spacing:1.5px;color:#9aa0a4">SCIENTIFIC CALCULATOR</span></span></div>';
+pad += '</div><div class="fxplate">';
+pad += '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">';
+['log','ln','eˣ','aⁿ','ˣ√y','°\'"','sin','cos','tan','√'].forEach(k=>{
+  pad += '<div><div class="fxfnlab">' + k + '</div><button onclick="actressLockBeep(880,0.07)" class="fxkey fxfn" style="width:100%"></button></div>';
+});
+pad += '</div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:9px">';
+[['7','fxnum'],['8','fxnum'],['9','fxnum'],['del','fxred'],['C','fxred'],
+ ['4','fxnum'],['5','fxnum'],['6','fxnum'],['×','fxop'],['÷','fxop'],
+ ['1','fxnum'],['2','fxnum'],['3','fxnum'],['+','fxop'],['−','fxop'],
+ ['0','fxnum'],['.','fxnum'],['π','fxnum'],['',null],['=','fxop']].forEach(([k,cls])=>{
+  if(!cls){ pad += '<span></span>'; return; }
+  const label = k === 'del'? 'C': (k === 'C'? 'AC': k);
+  const act = (k === '×' || k === '÷' || k === '+' || k === '−' || k === '.' || k === 'π')
+    ? 'actressLockBeep(1047,0.07)' : handler + '(\'' + k + '\')';
+  pad += '<button onclick="' + act + '" class="fxkey ' + cls + '">' + label + '</button>';
+});
+pad += '</div></div></div></div>';
+  return pad;
+}
 function actressLockHTML(){
   actressLockLoadSounds();
   actressLockLoadShotgun();
@@ -838,45 +884,7 @@ function actressLockHTML(){
       + '<button onclick="actressLockSubmitText()" style="width:100%;padding:13px;border-radius:999px;border:none;background:var(--accent);color:#1a1408;font-size:15px;font-weight:700;cursor:pointer">開く</button>'
       + '<button onclick="actressLockText=false;actressLockErr=\'\';actressLockRender()" style="margin-top:16px;background:none;border:none;color:var(--muted);font-size:13px;cursor:pointer">テンキーに戻る</button>';
   } else {
-    const lcd = actressLockPin? '●'.repeat(actressLockPin.length): '0.';
-    let pad = '<style>'
-      + '.fxwrap{perspective:900px;padding:6px 0 18px}'
-      + '.fxcase{max-width:272px;margin:0 auto;transform:rotateX(7deg);transform-origin:50% 100%;background:linear-gradient(160deg,#d6d0ba,#b8b198 55%,#a39c82);border-radius:16px;padding:9px 9px 13px;box-shadow:0 3px 0 #8f8870,0 7px 0 #7c7660,0 11px 0 #6a6450,0 26px 38px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.7),inset 0 -3px 6px rgba(60,55,35,.45);position:relative}'
-      + '.fxcase:before{content:"";position:absolute;inset:0;border-radius:16px;pointer-events:none;opacity:.5;background:radial-gradient(120px 60px at 18% 8%,rgba(90,80,50,.20),transparent 70%),radial-gradient(90px 50px at 85% 92%,rgba(70,60,35,.25),transparent 70%),repeating-linear-gradient(0deg,rgba(0,0,0,.025) 0 1px,transparent 1px 3px)}'
-      + '.fxhead{background:linear-gradient(180deg,#22262a,#101315);border-radius:10px;padding:11px 11px 8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -2px 5px rgba(0,0,0,.7)}'
-      + '.fxlcd{position:relative;background:linear-gradient(180deg,#0b1719,#04090b 70%);border:2px solid #2c3438;border-radius:6px;padding:10px 12px;text-align:right;font-family:ui-monospace,Menlo,monospace;font-size:25px;letter-spacing:5px;color:#3fe6cc;text-shadow:0 0 9px rgba(63,230,204,.85),0 0 2px rgba(63,230,204,.9);min-height:32px;overflow:hidden}'
-      + '.fxlcd:before{content:"8.8.8.8.8.8.";position:absolute;right:12px;top:10px;color:rgba(63,230,204,.10);text-shadow:none}'
-      + '.fxlcd:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.13) 0%,transparent 42%)}'
-      + '.fxplate{background:linear-gradient(180deg,#26292d,#17191c);border-radius:10px;padding:11px 9px 11px;margin-top:8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 -2px 6px rgba(0,0,0,.75)}'
-      + '.fxfnlab{color:#e6e2d4;font-size:10px;text-align:center;margin-bottom:2px;letter-spacing:.4px}'
-      + '.fxkey{border:none;cursor:pointer;-webkit-touch-callout:none;user-select:none;transition:transform .03s}'
-      + '.fxkey:active{transform:translateY(3px)}'
-      + '.fxfn{height:22px;border-radius:6px;background:linear-gradient(180deg,#55666d,#33424a 60%,#26333a);box-shadow:0 2px 0 #10151a,inset 0 1px 0 rgba(255,255,255,.28)}'
-      + '.fxnum{height:42px;border-radius:11px;background:linear-gradient(180deg,#faf6e8,#e7e1cb 65%,#d5cdb0);color:#1c1c1c;font-size:20px;box-shadow:0 5px 0 #8a8468,0 7px 4px rgba(0,0,0,.45),inset 0 1px 0 #fff,inset 0 -3px 4px rgba(120,110,80,.4)}'
-      + '.fxred{height:42px;border-radius:11px;background:linear-gradient(180deg,#f04438,#c81e1e 65%,#a31414);color:#fff;font-size:18px;box-shadow:0 5px 0 #6e1212,0 7px 4px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.45),inset 0 -3px 4px rgba(0,0,0,.35)}'
-      + '.fxop{height:42px;border-radius:11px;background:linear-gradient(180deg,#55666d,#33424a 65%,#26333a);color:#eef2f2;font-size:19px;box-shadow:0 5px 0 #141c22,0 7px 4px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.28),inset 0 -3px 4px rgba(0,0,0,.45)}'
-      + '</style>';
-    pad += '<div class="fxwrap"><div class="fxcase"><div class="fxhead">';
-    pad += '<div class="fxlcd">' + lcd + '</div>';
-    pad += '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:7px"><span style="width:11px;height:11px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#d8ffb0,#7ac74f 60%,#4a7d2e);box-shadow:0 0 8px rgba(140,220,90,.9);display:inline-block"></span><span style="color:#d8d8d8;font-size:12px;letter-spacing:1px">CASIO <i>fx-10</i> <span style="font-size:8px;letter-spacing:1.5px;color:#9aa0a4">SCIENTIFIC CALCULATOR</span></span></div>';
-    pad += '</div><div class="fxplate">';
-    pad += '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px">';
-    ['log','ln','eˣ','aⁿ','ˣ√y','°\'"','sin','cos','tan','√'].forEach(k=>{
-      pad += '<div><div class="fxfnlab">' + k + '</div><button onclick="actressLockBeep(880,0.07)" class="fxkey fxfn" style="width:100%"></button></div>';
-    });
-    pad += '</div><div style="display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:9px">';
-    [['7','fxnum'],['8','fxnum'],['9','fxnum'],['del','fxred'],['C','fxred'],
-     ['4','fxnum'],['5','fxnum'],['6','fxnum'],['×','fxop'],['÷','fxop'],
-     ['1','fxnum'],['2','fxnum'],['3','fxnum'],['+','fxop'],['−','fxop'],
-     ['0','fxnum'],['.','fxnum'],['π','fxnum'],['',null],['=','fxop']].forEach(([k,cls])=>{
-      if(!cls){ pad += '<span></span>'; return; }
-      const label = k === 'del'? 'C': (k === 'C'? 'AC': k);
-      const act = (k === '×' || k === '÷' || k === '+' || k === '−' || k === '.' || k === 'π')
-        ? 'actressLockBeep(1047,0.07)' : 'actressLockKey(\'' + k + '\')';
-      pad += '<button onclick="' + act + '" class="fxkey ' + cls + '">' + label + '</button>';
-    });
-    pad += '</div></div></div></div>';
-    body = pad; /* v6.99: no text below the calculator */
+    body = damplowCalculatorHTML(actressLockPin, 'actressLockKey');
   }
   /* v6.99: no title above and no message below the calculator;
      a wrong entry is answered by the cat. Password is fixed,

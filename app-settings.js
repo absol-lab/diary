@@ -102,18 +102,32 @@ function setVertexSnapStrengthAdj(val){
    the password is fixed. Normal display hides sync, data,
    diagnostics and every personal section. */
 let damplowDevKeyErr='';
+let damplowDevKeyPin='';
+/* v7.157 (Shoma 2026-12-17 22:38): developer password is
+   entered on the same calculator as the other passcodes.
+   Digits only collect; judgement happens on =, with the
+   same correct/wrong sounds (actressLockResult). */
+function damplowDeveloperCalcKey(k){
+  if(k === 'del'){ actressLockBeep(697, 0.09); damplowDevKeyPin = damplowDevKeyPin.slice(0, -1); }
+  else if(k === 'C'){ actressLockBeep(697, 0.12); damplowDevKeyPin = ''; }
+  else if(k === '='){ actressLockBeep(1209, 0.09); damplowEnterDeveloperMode(); return; }
+  else { actressLockBeep(1209, 0.09); if(damplowDevKeyPin.length < 8) damplowDevKeyPin += k; }
+  damplowDevKeyErr = '';
+  renderSettingsPanel();
+}
 async function damplowEnterDeveloperMode(){
-  const input=$('devkeypin');
-  const pin=input ? input.value.trim() : '';
+  const pin=damplowDevKeyPin;
   if(!(await damplowVerifyDeveloperKey(pin))){
-    damplowDevKeyErr='鍵が違います'; renderSettingsPanel(); return;
+    damplowDevKeyErr='鍵が違います'; damplowDevKeyPin='';
+    actressLockResult(false); renderSettingsPanel(); return;
   }
-  damplowDevKeyErr='';
+  damplowDevKeyErr=''; damplowDevKeyPin='';
+  actressLockResult(true);
   damplowSetAppMode('developer');
   settingsPanel=null; renderSettings();
 }
 function damplowLeaveDeveloperMode(){
-  damplowDevKeyErr='';
+  damplowDevKeyErr=''; damplowDevKeyPin='';
   damplowSetAppMode('normal');
   settingsPanel=null; renderSettings();
 }
@@ -125,7 +139,7 @@ function damplowLeaveDeveloperMode(){
    row reads 公開モード -- it names where pressing it takes
    you (the public display), still with no password. */
 function damplowToggleDeveloperModeRow(){
-  damplowDevKeyErr='';
+  damplowDevKeyErr=''; damplowDevKeyPin='';
   if(damplowDeveloperMode()){ damplowLeaveDeveloperMode(); return; }
   openSettingsPanel('developer');
 }
@@ -407,7 +421,7 @@ function openSettingsPanel(name){
   if(name==='bgm') bgmExpandedArtists={};
   settingsPanel=name; renderSettingsPanel(); window.scrollTo(0,0);
 }
-function closeSettingsPanel(){ settingsPanel=null; renderSettings(); window.scrollTo(0,0); }
+function closeSettingsPanel(){ settingsPanel=null; damplowDevKeyPin=''; damplowDevKeyErr=''; renderSettings(); window.scrollTo(0,0); }
 function panelShell(title, inner){
   return '<div class="panelnav"><button class="back" onclick="closeSettingsPanel()">‹ 戻る</button><div class="pttl">'+esc(title)+'</div><div class="spacer44"></div></div>'+inner;
 }
@@ -422,11 +436,10 @@ function renderSettingsPanel(){
         ? '<div class="syncstat">日記・Todo・メモ・人間的魅力・家計簿・素材図鑑と同期の設定が使えます。選んだ表示は端末に保存され、開き直しても同じ表示から始まります。</div>'+
           '<div class="setrow"><button class="btn" onclick="damplowLeaveDeveloperMode()">通常表示に戻す</button></div>'
         : '<div class="syncstat">通常表示では日記・Todo・メモ・人間的魅力・家計簿・素材図鑑は表示されません。開発者モードにすると全部入りになります。選んだ表示は端末に保存され、開き直しても同じ表示から始まります。</div>'+
-          '<input class="textin" id="devkeypin" type="password" inputmode="numeric" autocomplete="off" placeholder="暗証番号" style="margin-top:8px">'+
-          (damplowDevKeyErr ? '<div class="syncstat err">'+esc(damplowDevKeyErr)+'</div>' : '')+
-          '<div class="setrow"><button class="btn primary" onclick="damplowEnterDeveloperMode()">開発者モードにする</button></div>')+
+          damplowCalculatorHTML(damplowDevKeyPin, 'damplowDeveloperCalcKey')+
+          (damplowDevKeyErr ? '<div class="syncstat err">'+esc(damplowDevKeyErr)+'</div>' : ''))+
       '</div>');
-    const devPin=$('devkeypin'); if(devPin) devPin.focus();
+    if(!damplowDeveloperMode()){ actressLockLoadSounds(); actressLockLoadShotgun(); actressLockLoadRegister(); }
   }
   else if(settingsPanel==='text'){
     p.innerHTML = panelShell('文字設定', '<div class="setbox"><div class="setlabel">大きさ</div><div class="segrow" id="fontsizeseg"></div></div>');
