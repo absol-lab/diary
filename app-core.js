@@ -1132,21 +1132,34 @@ function actressLockRender(){
   if(damplowLockPending){ renderDamplowLockGate(); return; }
   if(typeof renderHumor === 'function') renderHumor();
 }
+/* v7.231 (Shoma 2026-12-18 06:03): no 戻る button at the
+   login screen's top-left any more; tapping anywhere
+   outside the calculator returns to the title. Taps on
+   the calculator case itself (keys included) never
+   cancel. The personal-sections gate is unchanged: it
+   keeps its 戻る button and outside taps do nothing. */
+function damplowStartLockOutsideTap(ev){
+  if(damplowLockPending !== '__start-unlock') return false;
+  const t = ev && ev.target;
+  if(t && t.closest && t.closest('.fxcase')) return false;
+  damplowStartUnlockFinish('cancel');
+  return true;
+}
 function renderDamplowLockGate(){
   let g = document.getElementById('damplow-lock-gate');
   if(!g){
     g = document.createElement('div');
     g.id = 'damplow-lock-gate';
     g.style.cssText = 'position:fixed;inset:0;z-index:10010;overflow-y:auto;background:var(--tex-teal,#008080);padding:calc(18px + env(safe-area-inset-top,0px)) 0 calc(104px + env(safe-area-inset-bottom,0px));box-sizing:border-box';
+    g.addEventListener('click', damplowStartLockOutsideTap);
     document.body.appendChild(g);
   }
   document.body.classList.add('lock-gate-open'); /* v6.97: pill tabs visible under the password screen */
   const startMode = damplowLockPending === '__start-unlock';
   const btnStyle = 'padding:7px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;font-size:14px;cursor:pointer;-webkit-touch-callout:none;user-select:none';
-  const topButtons = startMode
-    ? '<button onclick="damplowStartUnlockFinish(\'cancel\')" style="' + btnStyle + '">戻る</button>'
-    : '<button onclick="damplowLockClose()" style="' + btnStyle + '">戻る</button>';
-  g.innerHTML = '<div style="max-width:320px;margin:0 auto;padding:0 16px;display:flex;justify-content:space-between;gap:12px">' + topButtons + '</div>'
+  const topRow = startMode ? ''
+    : '<div style="max-width:320px;margin:0 auto;padding:0 16px;display:flex;justify-content:space-between;gap:12px"><button onclick="damplowLockClose()" style="' + btnStyle + '">戻る</button></div>';
+  g.innerHTML = topRow
     + (startMode ? '<div style="max-width:320px;margin:18px auto 0;padding:0 16px;text-align:center;color:#fff;font-size:20px;font-weight:700;letter-spacing:.12em">ログイン</div>' : '')
     + actressLockHTML();
 }
