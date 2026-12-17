@@ -710,8 +710,15 @@ function actressLockBeep(freq, dur, delay){
    22:08): the = (enter) key fires the real sampled meme
    shotgun clip instead of the electronic beep. Rights are
    unclear (user upload), so the clip lives only in private
-   storage (damplow-passcode-shotgun.json via relay) and is
-   cached on device; it is never in the public repo. */
+   storage (damplow-passcode-shotgun-v2.json via relay) and is
+   cached on device; it is never in the public repo.
+   v7.152 (Shoma 22:24: the enter sound was not in): the
+   original clip had ~0.89s of near-silence before the
+   shot, so pressing = sounded like nothing and the shot
+   landed under the loading music. The v2 clip is the same
+   recording with the silent head cut (shot at ~0.03s) and
+   level raised; the queue window is longer and a failed
+   load retries instead of stranding the sound. */
 let actressLockShotgunBuf = null;
 let actressLockShotgunLoading = false;
 let actressLockShotgunTriedAt = 0;
@@ -722,7 +729,7 @@ async function actressLockDecodeShotgun(b64){
   const arr = new Uint8Array(bin.length);
   for(let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
   actressLockShotgunBuf = await actressLockACtx().decodeAudioData(arr.buffer);
-  if(actressLockPendingShotgun && Date.now() - actressLockPendingShotgun < 4000){
+  if(actressLockPendingShotgun && Date.now() - actressLockPendingShotgun < 20000){
     actressLockPendingShotgun = 0;
     actressLockShotgunAt = Date.now();
     actressLockPlay(actressLockShotgunBuf, 1, 1, 0);
@@ -735,16 +742,19 @@ async function actressLockLoadShotgun(){
   actressLockShotgunLoading = true;
   try{
     let b64 = null;
-    try{ b64 = localStorage.getItem('damplow.passcodeShotgunB64.v1'); }catch(e){}
+    try{ b64 = localStorage.getItem('damplow.passcodeShotgunB64.v2'); }catch(e){}
     if(!b64){
-      const j = await relayCall('get', 'damplow-passcode-shotgun.json');
+      const j = await relayCall('get', 'damplow-passcode-shotgun-v2.json');
       b64 = (JSON.parse(j.content) || {}).shotgun;
-      if(b64){ try{ localStorage.setItem('damplow.passcodeShotgunB64.v1', b64); }catch(e){} }
+      if(b64){ try{ localStorage.setItem('damplow.passcodeShotgunB64.v2', b64); }catch(e){} }
     }
     if(b64) await actressLockDecodeShotgun(b64);
   }catch(e){
-    /* no relay secret yet: retried on a later calculator
-       open (throttled above); the = key queues meanwhile */
+    /* v7.152: a failed fetch/decode must not strand the
+       sound for the session -- clear any bad cache and let
+       the next key press / render retry at once. */
+    actressLockShotgunTriedAt = 0;
+    try{ localStorage.removeItem('damplow.passcodeShotgunB64.v2'); }catch(e2){}
   } finally{ actressLockShotgunLoading = false; }
 }
 function actressLockPlayShotgun(){
@@ -944,10 +954,9 @@ function damplowGuestMode(){ const c=damplowRelayCfg(); return !!(c && c.guest);
    no start screen. The app opens directly in 通常表示;
    開発者モード lives in settings behind a PIN key Shoma
    sets there. The chosen mode is stored on the device and
-   a reopen starts in the same mode. With no key set yet,
-   entering developer mode is free so the first setup
-   cannot lock him out (the key row then appears in
-   settings). Personal sections additionally require a
+   a reopen starts in the same mode. A default key (hash only)
+   guards entry from the start; it can be changed inside
+   developer mode. Personal sections additionally require a
    verified owner connection: developer mode on a friend
    link / unconfigured device never exposes personal data
    or the relay secret, and normal display syncs no
@@ -963,10 +972,17 @@ function damplowAppMode(){ return damplowAppModeState; }
 function damplowDeveloperMode(){ return damplowAppModeState==='developer'; }
 function damplowDeveloperKeyHash(){ try{ return localStorage.getItem(DAMPLOW_DEVKEY_LS)||''; }catch(e){ return ''; } }
 function damplowDeveloperKeySet(){ return !!damplowDeveloperKeyHash(); }
+/* v7.152 (Shoma 2026-12-17 22:24, same form as Arcanum):
+   a default developer password is baked in as a hash only,
+   so entering 開発者モード asks for the password from the
+   very first time. Changing it in developer mode stores a
+   device hash that takes precedence over the default. */
+const DAMPLOW_DEVKEY_DEFAULT_HASH='9f32b95b67460e416e20212a0a24dfd9b606248615656b62d2637722a2d2a1fc';
 async function damplowHashDeveloperKey(pin){ return damplowHashSalted('damplow-developer-key:', pin); }
 async function damplowVerifyDeveloperKey(pin){
-  if(!damplowDeveloperKeySet()) return true;
-  return await damplowHashDeveloperKey(pin)===damplowDeveloperKeyHash();
+  const stored=damplowDeveloperKeyHash();
+  if(stored) return await damplowHashDeveloperKey(pin)===stored;
+  return await damplowHashSalted('arcanum-owner-key:', pin)===DAMPLOW_DEVKEY_DEFAULT_HASH;
 }
 async function damplowSetDeveloperKey(pin){
   try{ localStorage.setItem(DAMPLOW_DEVKEY_LS, await damplowHashDeveloperKey(pin)); }catch(e){}
