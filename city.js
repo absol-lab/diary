@@ -5687,6 +5687,14 @@ function gzLoadAudio(force){
  if(!force&&gzAudio.lastLoadAt&&Date.now()-gzAudio.lastLoadAt<20000)return;
  gzAudio.lastLoadAt=Date.now();
  gzAudio.loading=true;
+ /* v7.93 (Shoma 2026-12-17 16:35: STILL no footsteps):
+    do not wait for the relay sequence to finish before
+    the walking sounds exist. The embedded CC0 step/crash
+    fallback loads immediately; the real relay clips
+    replace it when they arrive (gzSetRealB64). Waiting
+    for finishLoad meant one slow/hung relay job left
+    every buffer empty and the town silent. */
+ gzFallbackSe();
  /* v6.01 (Shoma 15:29): Godzilla-1.0 Godzilla Suite II
     (arranged by Naoki Sato; original Godzilla theme by
     Akira Ifukube). Free route, rights-ambiguous: the
@@ -5965,6 +5973,13 @@ window.gzRetryAudioAfterRelay=function(){
  if(gz.themeOn&&gzAudio.theme)gzThemeStart();
 };
 function gzDecodeBufs(){
+ if(gzAudio.decoding&&gzAudio.decodingSince&&
+    Date.now()-gzAudio.decodingSince>4000){
+  /* v7.93: decode callback never came back (iOS
+     interrupted/suspended context mid-decode). Unwedge
+     instead of blocking every later buffer forever. */
+  gzAudio.decoding=false;gzAudio.decodingSince=0;
+ }
  if(!gzAudio.ctx||gzAudio.ctx.state!=="running"||gzAudio.decoding)return;
  /* v7.68 (Shoma 2026-12-17 12:17: no footsteps): the
     walking sounds decode FIRST. They used to sit tenth
@@ -5994,14 +6009,14 @@ function gzDecodeBufs(){
          ["swimB64","swimBuf"],["seaB64","seaBuf"]]
   .filter(function(x){return gzAudio[x[0]]&&!gzAudio[x[1]];})[0];
  if(!pr)return;
- gzAudio.decoding=true;
+ gzAudio.decoding=true;gzAudio.decodingSince=Date.now();
  try{
   var bin=atob(gzAudio[pr[0]]),buf=new ArrayBuffer(bin.length),
       u8=new Uint8Array(buf);
   for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
   bin=null;gzAudio[pr[0]]=null; /* free base64 before decode */
   gzAudio.ctx.decodeAudioData(buf,function(b){
-   gzAudio[pr[1]]=b;gzAudio.decoding=false;
+   gzAudio[pr[1]]=b;gzAudio.decoding=false;gzAudio.decodingSince=0;
    if(pr[1]==="tsunamiBuf"&&typeof gzTsunami!=="undefined"&&
       gzTsunami.pending&&gzTsunami.el&&
       gzTsunami.el.style.display!=="none"){
@@ -6037,8 +6052,8 @@ function gzDecodeBufs(){
     seaBuf:"damplow.seaWavesB64"};
    if(keyMap[pr[1]])try{
     localStorage.removeItem(keyMap[pr[1]]);}catch(e){}
-   gzAudio.decoding=false;gzDecodeBufs();});
- }catch(e){gzAudio.decoding=false;}
+   gzAudio.decoding=false;gzAudio.decodingSince=0;gzDecodeBufs();});
+ }catch(e){gzAudio.decoding=false;gzAudio.decodingSince=0;}
 }
 function gzEnsureCtx(){
  /* Called from openSimCity (a tap) so iOS lets it run.
@@ -6699,7 +6714,15 @@ function gzFootPlant(){
     step buffer is not decoded yet, kick loading /
     fallback / decode and let the crash sample carry
     this one plant instead of silence. */
- if(!gzAudio.stepBuf){ gzEnsureCtx(); gzLoadAudio();
+ /* v7.93: wake the context and hold the playback
+    session on EVERY plant, not only while the step
+    buffer is missing -- a context that slipped to
+    interrupted/suspended after the buffers arrived
+    silently ate every footfall while the theme
+    element kept playing. */
+ gzEnsureCtx();
+ if(window.HVHoldAudioSession)HVHoldAudioSession("godzilla",true);
+ if(!gzAudio.stepBuf||!gzAudio.crashBuf){ gzLoadAudio();
   gzFallbackSe(); gzDecodeBufs(); }
  /* The step clip is almost all sub-bass and v7.68 still
     played it pitched down to 0.70, under what a phone
@@ -6714,13 +6737,16 @@ function gzFootPlant(){
  (function playFoot(n){
   var buf=gzAudio.stepBuf||gzAudio.crashBuf;
   if(!buf){
-   if(n<8)setTimeout(function(){playFoot(n+1);},700);
+   if(n<16)setTimeout(function(){playFoot(n+1);},700);
    return;
   }
-  gzPlayBuf(buf,0.95*_footVol,
-   0.90+rnd()*0.05,0,{direct:true,priority:true,attack:0.005});
+  gzPlayBuf(buf,1.0*_footVol,
+   0.95+rnd()*0.05,0,{direct:true,priority:true,attack:0.005});
   if(gzAudio.crashBuf)
-   gzPlayBuf(gzAudio.crashBuf,0.42*_footVol,0.80+rnd()*0.05,0.03,
+   /* v7.93: the crash layer is what a phone speaker
+      actually reproduces; 0.42 at 0.80 rate was still
+      buried under the Suite on the device. */
+   gzPlayBuf(gzAudio.crashBuf,0.85*_footVol,0.90+rnd()*0.05,0.02,
     {direct:true,priority:true,attack:0.005});
  })(0);
  gz.shake=Math.min(1.5,gz.shake+0.55*vol); /* v6.90: footfall tremor, halved */
