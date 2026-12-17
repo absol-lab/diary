@@ -768,6 +768,25 @@ function heliViewOn(){
   typeof gzHeli!=="undefined"&&gzHeli.t>=0&&
   gzHeli.state==="fly");
 }
+/* v7.173 (Shoma 2026-12-17 23:41): the pilot toggle is
+   an icon, not a text label. It shows where pressing it
+   takes you, as the old label did: a stick for manual,
+   circling arrows for auto. The words stay on
+   aria-label/title and in the status line. */
+function heliModeIcon(manual){
+ var head='<svg width="30" height="30" viewBox="0 0 24 24" '+
+  'fill="none" stroke="currentColor" stroke-width="1.8" '+
+  'stroke-linecap="round" stroke-linejoin="round" '+
+  'aria-hidden="true">';
+ return head+(manual?
+  '<path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M18 2.8v4h-4"/>'+
+  '<circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>'
+  :
+  '<path d="M12 13 15.5 5.5"/><circle cx="16.2" cy="4.6" r="2.3" '+
+  'fill="currentColor" stroke="none"/>'+
+  '<path d="M5 20h14l-1.8-5.2a2 2 0 0 0-1.9-1.3H8.7a2 2 0 0 0-1.9 1.3Z"/>')+
+  '</svg>';
+}
 function syncHeliWeapons(){
  var on=!!(streetMode&&streetCam.heli);
  [heliMgBtn,heliMslBtn,heliModeBtn].forEach(
@@ -775,8 +794,11 @@ function syncHeliWeapons(){
  var lev=on&&heliWeapon.manual;
  heliLevL.style.display=lev?"block":"none";
  heliLevR.style.display=lev?"block":"none";
- heliModeBtn.innerHTML=heliWeapon.manual
-  ?"自動操縦へ":"手動操縦へ";
+ heliModeBtn.innerHTML=heliModeIcon(heliWeapon.manual);
+ heliModeBtn.setAttribute("aria-label",heliWeapon.manual?"自動操縦へ":"手動操縦へ");
+ heliModeBtn.setAttribute("aria-pressed",
+  heliWeapon.manual?"true":"false");
+ heliModeBtn.title=heliWeapon.manual?"自動操縦へ":"手動操縦へ";
  heliModeBtn.style.background=heliWeapon.manual
   ?"rgba(120,34,26,0.9)":"rgba(18,22,28,0.82)";
  if(!on){
@@ -823,12 +845,15 @@ var heliMslBtn=heliHoldBtn("ミサイル",
    to manual and two levers appear -- left lever moves
    fore/aft/left/right, right lever climbs and sinks. */
 var heliModeBtn=document.createElement("button");
-heliModeBtn.type="button";heliModeBtn.innerHTML="手動操縦へ";
+heliModeBtn.type="button";
+heliModeBtn.innerHTML=heliModeIcon(false);
+heliModeBtn.setAttribute("aria-label","手動操縦へ");
+heliModeBtn.title="手動操縦へ";
 heliModeBtn.style.cssText="position:absolute;left:10px;"+
- "top:10px;z-index:6;width:92px;height:42px;"+
+ "top:10px;z-index:6;width:48px;height:48px;"+
  "background:rgba(18,22,28,0.82);color:#f2f4f6;"+
  "border:2px solid rgba(200,210,220,0.75);"+
- "border-radius:8px;font-weight:700;font-size:14px;"+
+ "border-radius:8px;padding:0;line-height:0;"+
  "touch-action:none;user-select:none;"+
  "-webkit-user-select:none;-webkit-touch-callout:none;"+
  "display:none";
@@ -3607,7 +3632,13 @@ function drawLabels(){
  var _plate=interior&&interior.b?
   interior.b.name+"（"+({R:"住宅",C:"商業",I:"工業"}[interior.b.kind])+
   " Lv"+interior.b.level+"）":"";
+ /* v7.173 (Shoma 2026-12-17 23:41): no compass rose in
+    the helicopter view -- the cockpit already carries
+    its heading tape. The heli flag is part of the
+    signature so entering/leaving the view repaints the
+    layer instead of leaving the old rose behind. */
  var _sig=viewW+"x"+viewH+"|"+(interior?1:0)+"|"+_plate+"|"+
+  (streetMode&&streetCam.heli?1:0)+"|"+
   Math.round(cam.rot*200)+"|"+Math.round(cam.zoom*200);
  for(var li2=0;li2<pendingLabels.length;li2++){
   var L2=pendingLabels[li2];
@@ -3616,7 +3647,7 @@ function drawLabels(){
  if(!_flash&&drawLabels._sig===_sig)return;
  drawLabels._sig=_flash?null:_sig;
  lctx.clearRect(0,0,viewW,viewH);
- if(!interior)drawCompass();
+ if(!interior&&!(streetMode&&streetCam.heli))drawCompass();
  if(_plate){
   lctx.font="17px DotGothic16,sans-serif";
   lctx.textAlign="left";lctx.textBaseline="top";
