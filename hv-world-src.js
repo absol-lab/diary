@@ -8322,7 +8322,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var D_WALK_NATURAL = 0.85; // same Walking clip as person5
   var DIEGO_SCALE = 1.86 / 1.898;
   var stand = { state: "hidden", t: 0, until: 0, x: person6.x, z: person6.z,
-    dir: person6.dir, y: 0, punchSide: 0, lastStrike: -1 };
+    dir: person6.dir, y: 0, punchSide: 0, lastStrike: -1,
+    owner: null, ownerKey: null };
   standRoot.setEnabled(false);
   function person6PlanToWorld() {
     person6Root.position.set(OX - person6.x,
@@ -8367,7 +8368,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       res.meshes.forEach(function (m) {
         var isStand = /^world/.test(m.name) ||
           (m.skeleton && /^world/i.test(m.skeleton.name || ""));
-        if (isStand) m.parent = standWrap;
+        if (isStand) { m.parent = standWrap;
+          // skinned stand meshes carry stale bounding spheres
+          // while hidden; never let culling swallow the summon
+          m.alwaysSelectAsActiveMesh = true; }
         else if (!m.parent) m.parent = dNode;
         m.isPickable = false; m.receiveShadows = true;
         // v7.14 standing rule: every character, stand included,
@@ -8578,10 +8582,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   loadStandCallBubble(); // prefetch into cache before first fight
   loadStandVoice(); // same for the voice line
-  function summonStand(now, until) {
+  function summonStand(now, until, owner) {
     if (!dReady) return;
-    if (stand.state === "hidden" || stand.state === "vanish") {
+    /* v7.96 (Shoma: The World still does not come out): the stand
+       only ever answered to the Sketchfab Diego (person6). The
+       ASBR Diego (person8) hunts and fights just as often -- he
+       is the one usually seen attacking -- and The World never
+       appeared for him at all. Either Diego can call it out now;
+       it accompanies whichever of them is hunting/fighting. */
+    owner = owner || person6;
+    var ownerKey = owner === person8 ? "diegoAsbr" : "diego";
+    if (stand.state === "hidden" || stand.state === "vanish" ||
+        stand.owner !== owner) {
       stand.state = "appear"; stand.t = 0;
+      stand.owner = owner; stand.ownerKey = ownerKey;
       showStandCall(now);
       // materialise already beside him, never slide in from afar
       // v7.15 fix (Shoma screenshot): 0.55 back / 0.45 side put The
@@ -8591,9 +8605,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // separately from the isometric camera.
       // emerge from directly behind Diego's back, then slide out
       // to his left (target in updateStand) as it materialises
-      stand.x = person6.x - Math.cos(person6.dir) * 0.35;
-      stand.z = person6.z - Math.sin(person6.dir) * 0.35;
-      stand.dir = person6.dir;
+      stand.x = owner.x - Math.cos(owner.dir) * 0.35;
+      stand.z = owner.z - Math.sin(owner.dir) * 0.35;
+      stand.dir = owner.dir;
       standRoot.setEnabled(true);
     }
     stand.until = Math.max(stand.until, until || now + 14000);
@@ -8679,14 +8693,31 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      a stand passes through furniture and people. */
   function updateStand(dt, now) {
     if (!dReady) return;
-    var p = person6;
-    var inFight = typeof fight !== "undefined" && fight.phase !== "none" &&
-      fight.a && fight.b && (fight.a.key === "diego" || fight.b.key === "diego");
-    var huntClose = !!(p._hunt && p._hunt.f &&
-      Math.hypot(p._hunt.f.p.x - p.x, p._hunt.f.p.z - p.z) < 3.2 &&
-      losClear(p, p._hunt.f.p));
-    if ((inFight || huntClose) && stand.state === "hidden")
-      summonStand(now, now + 30000);
+    var fightDiego = (typeof fight !== "undefined" &&
+      fight.phase !== "none" && fight.a && fight.b)
+      ? (fight.a.key === "diego" || fight.a.key === "diegoAsbr"
+          ? fight.a
+          : fight.b.key === "diego" || fight.b.key === "diegoAsbr"
+            ? fight.b : null)
+      : null;
+    var inFight = !!fightDiego;
+    function huntCloseFor(q) {
+      if (!q || !q._hunt || !q._hunt.f) return false;
+      var d = Math.hypot(q._hunt.f.p.x - q.x, q._hunt.f.p.z - q.z);
+      // v7.96: 3.2m + strict line-of-sight flickered at doorways
+      // and the summon window was missed entirely; call it out
+      // from 5m, and point-blank needs no sight line
+      return d < 5 && (d < 2.6 || losClear(q, q._hunt.f.p));
+    }
+    var huntOwner = huntCloseFor(person6) ? person6
+      : huntCloseFor(person8) ? person8 : null;
+    var huntClose = !!huntOwner;
+    var caller = fightDiego ? fightDiego.p : huntOwner;
+    if (caller && (stand.state === "hidden" ||
+        stand.state === "vanish" || stand.owner !== caller))
+      summonStand(now, now + 30000, caller);
+    else if (caller) stand.until = Math.max(stand.until, now + 30000);
+    var p = stand.owner || person6;
     if (standCall) {
       if (now < standCallUntil) {
         // centre lowered with the quarter-size bubble so its
@@ -8702,7 +8733,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (stand.state === "appear" && stand.t > 0.8) {
       stand.state = "accompany"; stand.t = 0;
     }
-    if (stand.state === "accompany" && !inFight && !huntClose) {
+    /* v7.96: stand.until was set on every summon but never read,
+       so one frame of lost line-of-sight / distance flicker sent
+       The World away again before it was ever seen. It now stays
+       out until its time is up (refreshed while hunting/fighting). */
+    if (stand.state === "accompany" && !inFight && !huntClose &&
+        now > stand.until) {
       stand.state = "vanish"; stand.t = 0;
     }
     // The World is a ghost: no wall/body collision at all (Shoma
@@ -8713,10 +8749,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       standRoot.setEnabled(false);
       return;
     }
-    var opp = inFight ? (fight.a.key === "diego" ? fight.b.p : fight.a.p) : null;
+    var opp = inFight ? (fight.a === fightDiego ? fight.b.p : fight.a.p) : null;
     var diegoAttacking = inFight && fight.phase === "brawl" && fight.clip &&
-      ((fight.attacker === 0 && fight.a.key === "diego") ||
-       (fight.attacker === 1 && fight.b.key === "diego"));
+      ((fight.attacker === 0 && fight.a === fightDiego) ||
+       (fight.attacker === 1 && fight.b === fightDiego));
     // target spot: back-left of Diego, or in the opponent's face
     var tx, tz, wantDir;
     if (diegoAttacking && opp) {
@@ -9233,8 +9269,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return false;
     }
     var d = Math.hypot(t.p.x - p.x, t.p.z - p.z);
-    if (d < 3.2 && losClear(p, t.p) && p === person6)
-      summonStand(now, now + 30000); // The World comes out for the kill
+    if (d < 5 && (d < 2.6 || losClear(p, t.p)))
+      summonStand(now, now + 30000, p); // The World comes out for the kill (either Diego)
     if (d < 2.45 && losClear(p, t.p)) {
       // in range with line of sight: face them and press in;
       // updateFight starts the brawl from here (Diego cooldown
@@ -9692,6 +9728,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!axisOk) return false;
     fight.a = fa; fight.b = fb;
     fight.phase = "approach"; fight.t = 0; fight.strikes = 0;
+    // The World comes out the moment either Diego's brawl starts
+    if (fa.key === "diego" || fa.key === "diegoAsbr")
+      summonStand(now, now + 30000, fa.p);
+    else if (fb.key === "diego" || fb.key === "diegoAsbr")
+      summonStand(now, now + 30000, fb.p);
     fight.clip = null; fight.hitClip = null;
     fight.midX = midX; fight.midZ = midZ; fight.axis = axis;
     fight.cirDir = Math.random() < 0.5 ? -1 : 1;
@@ -15271,7 +15312,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ready: dReady, error: dError,
         clips: Object.keys(dClips), standClips: Object.keys(wClips),
         emote: person6._emote ? person6._emote.clip : null,
-        stand: { state: stand.state,
+        stand: { state: stand.state, owner: stand.ownerKey,
           x: +stand.x.toFixed(2), z: +stand.z.toFixed(2),
           enabled: standRoot.isEnabled() },
         people: PEOPLE.map(function (e) { return e.key; }),
