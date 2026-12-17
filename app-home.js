@@ -148,7 +148,8 @@ function renderHome(){
 })();
 
 /* ===== 天候シミュレーション (v7.212, 翔万 2026-12-18 04:54;
-   3x4アイコン選択 v7.214, 同04:59) =====
+   3x4アイコン選択 v7.214, 同04:59; 小さいアイコンだけの盤面を
+   左のボタン群の右に出す形 v7.217, 同05:06) =====
    house と city の両方に天候変更ボタンを置き、どちらで変えても
    もう一方も同じ天候になる。状態は localStorage
    damplow.weatherMode.v1 の1か所だけに持ち、変更は
@@ -198,7 +199,7 @@ function renderHome(){
     tornado: '<path d="M7 8h34M11 16h27M15 24h20M19 32h13M22 40h7M24 40q-2 4 2 5"/>'
   };
   function iconSvg(m) {
-    return '<svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true" ' +
+    return '<svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true" ' +
       'fill="none" stroke="currentColor" stroke-width="3" ' +
       'stroke-linecap="round" stroke-linejoin="round">' +
       (ICONS[m.icon] || ICONS.cloud) + '</svg>';
@@ -261,40 +262,51 @@ function renderHome(){
         : 'inset 2px 2px 0 #fff,inset -2px -2px 0 #606060';
     });
   }
-  function openPicker() {
-    closePicker();
+  /* v7.217 (翔万 2026-12-18 05:06): 選択は大きく中央に出さず、
+     左のボタン群の右ら辺に、小さいアイコンだけの盤面で出す。
+     名前（雷雨など）は見せない。aria-label/title には残す。 */
+  function pickerPos(anchor) {
+    var W = 136, H = 180, left = 90, top = 160;
+    var vw = window.innerWidth || 390;
+    var vh = window.innerHeight || 844;
+    var cluster = null, n = anchor;
+    while (n) {
+      if (n.id === 'hvToolbar' || n.id === 'scTools' ||
+          n.id === 'hvCamBar') { cluster = n; break; }
+      n = n.parentNode;
+    }
+    var cr = cluster && cluster.getBoundingClientRect
+      ? cluster.getBoundingClientRect() : null;
+    var ar = anchor && anchor.getBoundingClientRect
+      ? anchor.getBoundingClientRect() : null;
+    if (cr && cr.right) left = Math.round(cr.right) + 6;
+    else if (ar && ar.right) left = Math.round(ar.right) + 6;
+    if (ar) top = Math.round(ar.top + (ar.height || 0) / 2 - H / 2);
+    left = Math.max(4, Math.min(left, vw - W - 4));
+    top = Math.max(8, Math.min(top, vh - H - 8));
+    return { left: left, top: top };
+  }
+  function openPicker(anchor) {
+    if (pickerEl) { closePicker(); return null; }
+    var pos = pickerPos(anchor);
     var overlay = document.createElement('div');
     overlay.id = 'damplowWeatherPicker';
     overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-label', '天候を選ぶ');
     overlay.style.cssText = 'position:fixed;inset:0;z-index:9000;' +
-      'background:rgba(0,0,0,.45);display:flex;align-items:center;' +
-      'justify-content:center;padding:16px;box-sizing:border-box;' +
+      'background:transparent;box-sizing:border-box;' +
       '-webkit-touch-callout:none;user-select:none';
     var panel = document.createElement('div');
-    panel.style.cssText = 'width:min(92vw,340px);max-height:calc(100dvh - 32px);' +
-      'overflow:auto;background:#c0c0c0;color:#111;padding:4px;box-sizing:border-box;' +
-      'box-shadow:inset 2px 2px 0 #fff,inset -2px -2px 0 #404040,6px 6px 0 rgba(0,0,0,.35)';
-    var head = document.createElement('div');
-    head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;' +
-      'background:#000080;color:#fff;font-weight:700;font-size:15px;' +
-      'padding:7px 8px;margin-bottom:8px';
-    var title = document.createElement('span');
-    title.textContent = '天候を選ぶ';
-    var close = document.createElement('button');
-    close.type = 'button'; close.textContent = '×';
-    close.setAttribute('aria-label', '閉じる');
-    close.style.cssText = 'width:32px;height:28px;font-size:18px;line-height:1;' +
-      'background:#c0c0c0;color:#111;border:0;box-shadow:inset 2px 2px 0 #fff,' +
-      'inset -2px -2px 0 #606060;-webkit-touch-callout:none;user-select:none';
-    close.addEventListener('click', closePicker);
-    head.appendChild(title); head.appendChild(close);
-    panel.appendChild(head);
+    panel.className = 'damplow-weather-panel';
+    panel.style.cssText = 'position:fixed;left:' + pos.left + 'px;' +
+      'top:' + pos.top + 'px;width:136px;height:180px;' +
+      'background:#c0c0c0;color:#111;padding:4px;box-sizing:border-box;' +
+      'box-shadow:inset 2px 2px 0 #fff,inset -2px -2px 0 #404040,' +
+      '4px 4px 0 rgba(0,0,0,.35)';
     var grid = document.createElement('div');
     grid.className = 'damplow-weather-grid';
     grid.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);' +
-      'grid-template-rows:repeat(4,1fr);gap:7px;padding:2px 4px 6px';
+      'grid-template-rows:repeat(4,1fr);gap:4px';
     MODES.forEach(function (m) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'damplow-weather-choice';
@@ -303,12 +315,11 @@ function renderHome(){
       b.title = m.id === 'frog-rain'
         ? 'カエル雨（ファフロツキーズ現象）' : m.label;
       b.innerHTML = '<span style="color:' + m.color + ';display:block;' +
-        'line-height:0">' + iconSvg(m) + '</span>' +
-        '<span style="display:block;margin-top:5px;font-size:13px;' +
-        'font-weight:700;line-height:1.15">' + m.label + '</span>';
-      b.style.cssText = 'min-height:78px;padding:8px 2px 7px;border:0;' +
-        'font:inherit;cursor:pointer;-webkit-touch-callout:none;user-select:none;' +
-        'touch-action:manipulation';
+        'line-height:0">' + iconSvg(m) + '</span>';
+      b.style.cssText = 'width:40px;height:40px;padding:4px;border:0;' +
+        'display:flex;align-items:center;justify-content:center;' +
+        'font:inherit;cursor:pointer;-webkit-touch-callout:none;' +
+        'user-select:none;touch-action:manipulation';
       b.addEventListener('click', function () {
         var chosen = setMode(m.id);
         closePicker();
@@ -353,7 +364,7 @@ function renderHome(){
     b.className = 'hv-kenney-btn win95-btn';
     b.style.cssText = 'font-size:11px;line-height:1.15;min-height:36px;' +
       'padding:2px;-webkit-touch-callout:none;user-select:none';
-    b.addEventListener('click', openPicker);
+    b.addEventListener('click', function () { openPicker(b); });
     bar.appendChild(b);
     syncButton();
   }
@@ -372,7 +383,7 @@ function renderHome(){
       if (!btn) return;
       e.preventDefault(); e.stopPropagation();
       if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-      openPicker();
+      openPicker(btn);
     }, true);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') closePicker();
