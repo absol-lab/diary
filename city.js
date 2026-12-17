@@ -830,13 +830,19 @@ function heliHoldBtn(label,css,onDown,onUp){
   e.preventDefault();});
  stage.appendChild(b);return b;
 }
+/* v7.176 (Shoma 2026-12-17 23:43): the weapons live
+   in the cockpit panel itself, bottom centre between
+   the manual levers, matching the lowered UI -- not
+   floating over the glass above the lip. The stick
+   moved left and the collective right in the panel
+   layout so nothing drawn sits under the buttons. */
 var heliMgBtn=heliHoldBtn("機関銃",
- "right:10px;bottom:calc(26% + 72px);width:70px;height:56px;"+
+ "left:calc(50% - 60px);bottom:10px;width:60px;height:50px;"+
  "font-size:15px",
  function(){heliWeapon.mgHeld=true;},
  function(){heliWeapon.mgHeld=false;});
 var heliMslBtn=heliHoldBtn("ミサイル",
- "right:10px;bottom:calc(26% + 8px);width:70px;height:56px;"+
+ "left:calc(50% + 4px);bottom:10px;width:60px;height:50px;"+
  "font-size:14px",
  function(){if(typeof gzHeliFireMissile==="function")
   gzHeliFireMissile();},
@@ -20478,8 +20484,8 @@ var heliCockpitCache={key:"",cv:null,
    slim, and every gauge / CRT / lamp / switch /
    stick is laid out from one shared layout so the
    static bitmap and the moving parts never drift
-   apart. DOM weapon buttons sit just above the new
-   lip (proportional bottom), manual levers lower. */
+   apart. DOM weapon buttons sit in the panel bottom
+   centre (v7.176), manual levers at the corners. */
 function heliCockpitLayout(w,h){
  var pt=h*0.74,ph=h-pt;
  return {pt:pt,ph:ph,
@@ -20489,9 +20495,9 @@ function heliCockpitLayout(w,h){
   crtX:w*0.475,crtY:pt+ph*0.10,
   crtW:w*0.175,crtH:ph*0.52,
   lampX0:0.705,lampDX:0.062,lampY:pt+ph*0.26,
-  swX:[0.720,0.790,0.860,0.930],swY:pt+ph*0.62,
-  colX:w*0.678,colTop:pt+ph*0.46,colH:ph*0.46,
-  stickX:w*0.425,gripY:pt+ph*0.76};
+  swX:[0.790,0.860,0.930],swY:pt+ph*0.62,
+  colX:w*0.700,colTop:pt+ph*0.46,colH:ph*0.46,
+  stickX:w*0.300,gripY:pt+ph*0.76};
 }
 function heliCockpitStatic(w,h,night){
  var key=Math.round(w)+"x"+Math.round(h)+
@@ -20615,10 +20621,10 @@ function heliCockpitStatic(w,h,night){
   c.beginPath();c.arc(lx,ly,7,0,6.283);c.stroke();
   c.fillStyle=ink;c.fillText(lamps[li],lx,ly+17);}
  /* toggle plates + labels */
- var sws=[[0.720,"MAN"],[0.790,"GUN"],
+ var sws=[[0.790,"GUN"],
   [0.860,"LITE"],[0.930,"SIGHT"]];
  c.font="bold 8px monospace";
- for(var si=0;si<4;si++){
+ for(var si=0;si<3;si++){
   var sx=w*sws[si][0],sy=L.swY;
   c.fillStyle=metal2;
   c.fillRect(sx-9,sy-12,18,30);
@@ -20757,10 +20763,10 @@ function heliCockpitDraw(w,h){
  ctx.font="bold 9px monospace";
  ctx.textAlign="left";
  ctx.fillText("MAP",crtX+4,crtY+12);
- ctx.textAlign="center";
  ctx.font="bold 10px monospace";
  ctx.fillText("GZ "+gdist.toFixed(0),
-  crtX+crtW/2,crtY+crtH-5);
+  crtX+4,crtY+25);
+ ctx.textAlign="center";
  /* scanlines */
  ctx.fillStyle="rgba(0,0,0,0.22)";
  for(var sly=crtY+2;sly<crtY+crtH;sly+=4)
@@ -20788,26 +20794,28 @@ function heliCockpitDraw(w,h){
     ctx.fillStyle=st.col+"33";
     ctx.beginPath();ctx.arc(lx,ly,11,0,6.283);
     ctx.fill();}}}
- /* ---- airframe bar + missile state, under CRT ---- */
- ctx.fillStyle=night>0.5?"#e8e4d2":"#f2f4f6";
- ctx.font="bold 10px monospace";
- ctx.textAlign="left";
- ctx.fillText("HULL "+Math.round(hpK*100),
-  crtX,pt+ph*0.76-3);
- ctx.fillStyle="rgba(0,0,0,0.6)";
- ctx.fillRect(crtX,pt+ph*0.76,crtW,7);
- ctx.fillStyle=hpK>0.45?"#7ac74a":"#e0483a";
- ctx.fillRect(crtX,pt+ph*0.76,crtW*hpK,7);
+ /* ---- airframe bar + missile state, inside the CRT
+    (v7.176: under the CRT is where the weapon buttons
+    now sit, so the readout moved onto the screen) ---- */
+ ctx.font="bold 9px monospace";
+ ctx.textAlign="right";
  ctx.fillStyle=heliWeapon.mslCd>0?
   "#ffb020":"#46e06a";
  ctx.fillText(heliWeapon.mslCd>0
   ?"MSL "+heliWeapon.mslCd.toFixed(1)
-  :"MSL READY",crtX,pt+ph*0.76+19);
+  :"MSL READY",crtX+crtW-4,crtY+12);
+ ctx.textAlign="left";
+ ctx.fillStyle="#7dff9a";
+ ctx.fillText("HULL "+Math.round(hpK*100),
+  crtX+4,crtY+crtH-16);
+ ctx.fillStyle="rgba(0,0,0,0.6)";
+ ctx.fillRect(crtX+4,crtY+crtH-13,crtW-8,7);
+ ctx.fillStyle=hpK>0.45?"#7ac74a":"#e0483a";
+ ctx.fillRect(crtX+4,crtY+crtH-13,(crtW-8)*hpK,7);
  ctx.textAlign="center";
  /* ---- toggle switches: real states ---- */
- var swStates=[!!heliWeapon.manual,
-  !!heliWeapon.mgHeld,night>0.5,true];
- for(var si=0;si<4;si++){
+ var swStates=[!!heliWeapon.mgHeld,night>0.5,true];
+ for(var si=0;si<3;si++){
   var sx=w*L.swX[si],sy=L.swY;
   ctx.strokeStyle="#c8ccc2";ctx.lineWidth=3.2;
   ctx.beginPath();ctx.moveTo(sx,sy+5);
