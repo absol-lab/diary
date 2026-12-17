@@ -1635,13 +1635,13 @@ function damplowWeatherMode(){
   return damplowWeatherSim.get();
  var id="real";
  try{id=localStorage.getItem("damplow.weatherMode.v1")||"real";}catch(e){}
- var map={real:{id:"real",label:"実天候",short:"実",code:null,cover:null,color:"#9db8c8"},
-  clear:{id:"clear",label:"晴れ",short:"晴れ",code:0,cover:5,color:"#f2c14e"},
-  cloudy:{id:"cloudy",label:"曇り",short:"曇り",code:3,cover:90,color:"#9aa3ab"},
-  rain:{id:"rain",label:"雨",short:"雨",code:63,cover:100,color:"#4a6b8a"},
-  thunder:{id:"thunder",label:"雷雨",short:"雷雨",code:95,cover:100,color:"#5a4a7a"},
-  snow:{id:"snow",label:"雪",short:"雪",code:73,cover:95,color:"#eef2f5"},
-  fog:{id:"fog",label:"霧",short:"霧",code:45,cover:100,color:"#c8ccd0"}};
+ var map={real:{id:"real",label:"実天候",short:"実",icon:"real",code:null,cover:null,color:"#9db8c8"},
+  clear:{id:"clear",label:"晴れ",short:"晴れ",icon:"sun",code:0,cover:5,color:"#f2c14e"},
+  cloudy:{id:"cloudy",label:"曇り",short:"曇り",icon:"cloud",code:3,cover:90,color:"#9aa3ab"},
+  rain:{id:"rain",label:"雨",short:"雨",icon:"rain",code:63,cover:100,color:"#4a6b8a"},
+  thunder:{id:"thunder",label:"雷雨",short:"雷雨",icon:"thunder",code:95,cover:100,color:"#5a4a7a"},
+  snow:{id:"snow",label:"雪",short:"雪",icon:"snow",code:73,cover:95,color:"#eef2f5"},
+  fog:{id:"fog",label:"霧",short:"霧",icon:"fog",code:45,cover:100,color:"#c8ccd0"}};
  return map[id]||map.real;
 }
 weatherModeBtn.addEventListener("click",function(){
@@ -1684,8 +1684,23 @@ function syncTools(){
   (_tm2==="morning"?"朝":_tm2==="night"?"夜":"実時刻");
  timeModeBtn.classList.toggle("on",_tm2!=="real");
  var _wx2=damplowWeatherMode();
- weatherModeBtn.innerHTML='<span class="chip" style="background:'+
-  _wx2.color+'"></span>天候<br>'+_wx2.short;
+ /* v7.223 (Shoma 2026-12-18 05:16): left weather button is
+    icon only -- current weather icon, no text. Icon set is
+    shared with Damphouse (damplowWeatherSim.icon); the
+    generic cloud below is only if app-home has not loaded.
+    Redraw only when the weather actually changes. */
+ if(weatherModeBtn.getAttribute("data-weather-id")!==_wx2.id){
+  weatherModeBtn.setAttribute("data-weather-id",_wx2.id);
+  weatherModeBtn.innerHTML=(window.damplowWeatherSim&&
+   damplowWeatherSim.buttonIconHtml)
+   ?damplowWeatherSim.buttonIconHtml(_wx2)
+   :'<span style="color:'+_wx2.color+';display:flex;'+
+    'align-items:center;justify-content:center;line-height:0">'+
+    '<svg viewBox="0 0 48 48" width="24" height="24" '+
+    'aria-hidden="true"><path d="M14 36h22a8 8 0 0 0 1-16 '+
+    '13 13 0 0 0-25 3 7 7 0 0 0 2 13Z" fill="currentColor"/>'+
+    '</svg></span>';
+ }
  weatherModeBtn.classList.toggle("on",_wx2.id!=="real");
  weatherModeBtn.setAttribute("aria-pressed",
   _wx2.id!=="real"?"true":"false");

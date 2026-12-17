@@ -234,19 +234,32 @@ function renderHome(){
     appliedWorld = world; appliedId = m.id;
     return true;
   }
+  /* v7.223 (翔万 2026-12-18 05:16): 左の天候ボタン自体も
+     アイコンだけにする（「天候」「雷雨」などの文字は出さない。
+     現在の天気のアイコンがそのまま出て、名前は aria-label/
+     title にだけ残す）。house と city の両方の左ボタンに効く。
+     同じ天気の間は描き直さない（タップの邪魔をしない）。 */
+  function buttonIconHtml(m) {
+    return '<span style="color:' + m.color + ';display:flex;' +
+      'align-items:center;justify-content:center;line-height:0">' +
+      iconSvg(m) + '</span>';
+  }
   function syncButton() {
-    var b = document.getElementById('damplowWeatherBtn');
-    if (!b) return;
     var m = getMode();
-    b.innerHTML = '天候<br><b>' + m.short + '</b>';
     var label = '天候を選ぶ：現在 ' + m.label + '（houseとcity共通）';
-    b.setAttribute('aria-label', label);
-    b.title = label;
-    b.setAttribute('aria-pressed', m.id !== 'real' ? 'true' : 'false');
-    b.classList.toggle('on', m.id !== 'real');
-    b.setAttribute('aria-haspopup', 'dialog');
-    var cb = document.getElementById('scWeatherBtn');
-    if (cb) cb.setAttribute('aria-haspopup', 'dialog');
+    ['damplowWeatherBtn', 'scWeatherBtn'].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (!b) return;
+      if (b.getAttribute('data-weather-id') !== m.id) {
+        b.innerHTML = buttonIconHtml(m);
+        b.setAttribute('data-weather-id', m.id);
+      }
+      b.setAttribute('aria-label', label);
+      b.title = label;
+      b.setAttribute('aria-pressed', m.id !== 'real' ? 'true' : 'false');
+      if (b.classList) b.classList.toggle('on', m.id !== 'real');
+      b.setAttribute('aria-haspopup', 'dialog');
+    });
   }
 
   var pickerEl = null;
@@ -369,7 +382,8 @@ function renderHome(){
     var b = document.createElement('button');
     b.type = 'button'; b.id = 'damplowWeatherBtn';
     b.className = 'hv-kenney-btn win95-btn';
-    b.style.cssText = 'font-size:11px;line-height:1.15;min-height:36px;' +
+    b.style.cssText = 'display:flex;align-items:center;' +
+      'justify-content:center;line-height:0;min-height:36px;' +
       'padding:2px;-webkit-touch-callout:none;user-select:none';
     b.addEventListener('click', function () { openPicker(b); });
     bar.appendChild(b);
@@ -378,7 +392,8 @@ function renderHome(){
   window.damplowWeatherSim = {
     modes: MODES, get: getMode, set: setMode, cycle: cycleMode,
     applyHouse: applyHouse, syncButton: syncButton, key: KEY,
-    openPicker: openPicker, closePicker: closePicker
+    openPicker: openPicker, closePicker: closePicker,
+    icon: iconSvg, buttonIconHtml: buttonIconHtml
   };
   /* city button opens the same 3x4 picker. Capture here so the
      old city-side cycle handler does not also fire; selection
