@@ -949,13 +949,34 @@ function gzPlaceName(x,y){
  return y>cy+7?"東京湾沖（"+best+"沖）"
   :y>cy+1?best+"沖":best+"付近";
 }
-function gzAnomaly(text,x,y){
+/* v7.88 (Shoma 2026-12-17 16:07): one log entry per
+   abnormal episode, not one per news line. Every omen
+   beat (fish, wreck, silence, rumble...) and every
+   Wadatsumi beat used to register separately, so the
+   compressed omen filled the panel with a dozen entries
+   all stamped the same minute. Callers pass a group id
+   for the episode; later beats update that one entry
+   with the latest report instead of adding another.
+   Discrete events (a helicopter going down) pass no
+   group and stay their own entry. */
+function gzAnomaly(text,x,y,group){
  if(x==null){x=gz.x;y=gz.y;}
  var d=new Date();
  var hh=("0"+d.getHours()).slice(-2),
      mm=("0"+d.getMinutes()).slice(-2);
- gzAnomalies.unshift({text:text,x:x,y:y,
-  time:hh+":"+mm,place:gzPlaceName(x,y),ack:false});
+ if(group){
+  for(var i=0;i<gzAnomalies.length;i++){
+   var a=gzAnomalies[i];
+   if(a.group!==group)continue;
+   a.text=text;a.x=x;a.y=y;a.time=hh+":"+mm;
+   a.place=gzPlaceName(x,y);a.ack=false;
+   a.count=(a.count||1)+1;
+   gzAnomalies.splice(i,1);gzAnomalies.unshift(a);
+   return;
+  }
+ }
+ gzAnomalies.unshift({text:text,x:x,y:y,group:group||null,
+  count:1,time:hh+":"+mm,place:gzPlaceName(x,y),ack:false});
  if(gzAnomalies.length>30)gzAnomalies.length=30;
 }
 function gzAnomalyBlink(){
@@ -981,7 +1002,8 @@ function gzAnomalyRender(){
     'border-radius:4px;padding:7px 8px;margin:0 0 6px;'+
     'font:inherit;cursor:pointer">'+
     '<span style="color:#ffb3ab;font-weight:700">'+
-    a.time+'</span>　'+a.place+'<br>'+a.text+'</button>';
+    a.time+'</span>　'+a.place+'<br>'+a.text+
+    (a.count>1?'<br><span style="opacity:0.65">'+'続報'+a.count+'件（最新を表示）</span>':'')+'</button>';
   }).join("");
  Array.prototype.forEach.call(
   anomalyPanel.querySelectorAll("[data-anomaly]"),
@@ -14781,7 +14803,7 @@ function gzOmenBeat(text,newsTitle){
   }else if(gzFish.length){
    ax=gzFish[0].x;ay=gzFish[0].y;
   }
-  gzAnomaly(text,ax,ay);
+  gzAnomaly(text,ax,ay,"omen"+(gzOmen.episode||0));
  }
 }
 function gzStartLongOmen(route){
@@ -14791,6 +14813,7 @@ function gzStartLongOmen(route){
   HVVideoPlayer.preloadClip("damplow-video-godzilla-beam.json");
  }
  gz.omenT=0;gz.omenStep=0;gz.omenRoute=route||godzillaRoute();
+ gzOmen.episode=(gzOmen.episode||0)+1;
  gz.omenLong=true;gz.mode="omen";
  gz.x=gz.omenRoute.x-gz.omenRoute.hx*6;
  gz.y=gz.omenRoute.y-gz.omenRoute.hy*6;
@@ -14943,7 +14966,7 @@ function gzWadaTarget(){
 function gzWadaBeat(text,newsTitle){
  if(text)gzSayNow(text);
  if(newsTitle)gzNews(newsTitle);
- if(text)gzAnomaly(text,gz.x,gz.y);
+ if(text)gzAnomaly(text,gz.x,gz.y,"wada"+(gzWada.episode||0));
 }
 function gzWadaSpawnVessels(){
  var pt=gzWada.point;
@@ -14961,6 +14984,7 @@ function gzWadaSpawnVessels(){
 function gzWadaStart(){
  var px=gzClamp(gz.x,36,104);
  gzWada.active=true;gzWada.phase="plan";gzWada.t=0;
+ gzWada.episode=(gzWada.episode||0)+1;
  gzWada.beat=0;gzWada.vessels=[];gzWada.shinden=null;
  gzWada.para=null;gzWada.impactDone=false;
  gzWada.point=[px,coastY(Math.floor(px))+20];
