@@ -146,6 +146,10 @@
      track that was playing, and tap-retry has a cooldown. */
   var loadPromise = null, lastFailAt = 0, lastFailId = null;
   var players = {}; /* id -> {audio, gain, routed, level, promise} */
+  /* v7.113 (Shoma 2026-12-17 18:34): the track just switched
+     away from stays resident (one extra player, bounded) so
+     switching back is instant and a failed load can resume it. */
+  var recentId = null;
   var bgmCtx = null, bgmEraInput = null;
   /* v5.71: true once a real tap (START / track pick / any
      pointerdown) has unlocked audio in this session. */
@@ -561,6 +565,7 @@
     var keepSet = {};
     (keep || []).forEach(function (id) { if (id) keepSet[id] = 1; });
     keepSet[homeId] = 1; keepSet[awayId] = 1;
+    if (recentId) keepSet[recentId] = 1;
     Object.keys(players).forEach(function (id) {
       if (!keepSet[id] && !players[id].promise) disposePlayer(id);
     });
@@ -823,6 +828,30 @@
   }
 
   /* ---------- play / switch / stop ---------- */
+  /* v7.113 (Shoma 2026-12-17 18:34: BGM must switch the
+     instant a different track is picked). v7.24 removed the
+     crossfade, but the old track kept sounding until the new
+     one finished loading (relay fetch / cache read / decode:
+     seconds), so the switch still felt late. Cut every other
+     source synchronously at pick time; the chosen track then
+     sounds as soon as it is ready, with no old-track tail.
+     Players are kept (not disposed) so a failed load can
+     resume the previous track. */
+  function cutOthersExcept(id) {
+    fadeGen++;
+    if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+    Object.keys(players).forEach(function (pid) {
+      if (pid === id) return;
+      var p = players[pid];
+      p.level = 0; applyLevel(p);
+      if (p.audio && !p.audio.paused) { try { p.audio.pause(); } catch (e) {} }
+    });
+    var bm = window.__damplowBootMusic;
+    if (bm && !bm.adopted && bm.audio && bm.id !== id && !bm.audio.paused) {
+      if (bm.gain) bm.gain.gain.value = 0;
+      try { bm.audio.pause(); } catch (e) {}
+    }
+  }
   function startTrack(id, fadeMs) {
     ensureCtx(); /* synchronous when called from a tap */
     if (!canPlay()) return Promise.resolve(state());
@@ -912,6 +941,11 @@
     }
     on = true;
     ensureCtx();
+    /* v7.113: cut the old track NOW, in this tap, before the
+       async load -- not when the new track becomes ready. */
+    var wasPlaying = !!(players[prevId] && players[prevId].audio &&
+      !players[prevId].audio.paused);
+    if (id !== prevId) { recentId = prevId; cutOthersExcept(id); }
     sync();
     /* v7.24 (Shoma 2026-12-16): no transition on track change.
        0ms -- the old track stops and the chosen one sounds at
@@ -932,6 +966,12 @@
       on = !!(pp && pp.audio && !pp.audio.paused);
       noteEl.textContent = "再生できなかった：" + ((e && e.message) || e);
       sync();
+      /* v7.113: the old track was cut at pick time; if the new
+         one failed, bring the old one back instead of silence. */
+      if (wasPlaying && prevId !== id && canPlay()) {
+        on = true;
+        startTrack(prevId, 0).catch(function () { sync(); });
+      }
       return state();
     });
   }
@@ -1073,7 +1113,7 @@
        crossfade. Track-list changes also cut instantly (v7.24). */
     if (stopped[zone]) { on = false; fadeTo({}, 0); sync(); return; }
     on = true;
-    if (currentId() !== prevId) fadeTo({}, 0);
+    if (currentId() !== prevId) { recentId = prevId; fadeTo({}, 0); }
     startTrack(currentId(), 0).catch(function () { sync(); });
     sync();
   }
