@@ -5955,13 +5955,20 @@ function gzDecodeBufs(){
     right after step/crash. Ninth in queue, behind the
     alerts and beam clips, it could still be missing
     when the rows popped. */
+ /* 2026-12-17 (Shoma 15:43: no gachan, no beam, no
+    explosion -- fix at the root): the whole beam cue
+    chain decodes together right after step/crash/fin,
+    before the alerts and the big embedded breath, so
+    no cue in the sequence waits behind unrelated
+    clips. */
  var pr=[["stepB64","stepBuf"],["crashB64","crashBuf"],
          ["finB64","finBuf"],["gachanB64","gachanBuf"],
+         ["beamClipB64","beamClipBuf"],
+         ["explosionB64","explosionBuf"],["beamB64","beamBuf"],
+         ["inhaleB64","inhaleBuf"],
          ["eewB64","eewBuf"],["tsunamiB64","tsunamiBuf"],
          ["broadcastB64","broadcastBuf"],
-         ["beamClipB64","beamClipBuf"],
-         ["inhaleB64","inhaleBuf"],["breathB64","breathBuf"],
-         ["explosionB64","explosionBuf"],["beamB64","beamBuf"],
+         ["breathB64","breathBuf"],
          ["swimB64","swimBuf"],["seaB64","seaBuf"]]
   .filter(function(x){return gzAudio[x[0]]&&!gzAudio[x[1]];})[0];
  if(!pr)return;
@@ -6798,10 +6805,24 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
     clipped from Shoma's video, exactly at the blast
     instant (after tail-arrival + stillness); the crash
     sample is only the fallback if the clip is absent. */
+ /* 2026-12-17 (Shoma 15:43: no explosion sound): this
+    was the last beam-chain voice still routed through
+    the era chain as a non-priority source -- the
+    90Hz highpass cuts the blast's low body and the
+    8-source cap could drop it outright amid the beam
+    wake's crashes. Direct, priority, short attack,
+    like the fin/footstep lessons. A missing clip
+    kicks loading/fallback/decode and the crash
+    sample carries this blast instead of silence. */
+ if(big&&!gzAudio.explosionBuf){ gzEnsureCtx();
+  gzLoadAudio(); gzFallbackSe(); gzDecodeBufs(); }
  if(big&&gzAudio.explosionBuf)
-  gzPlayBuf(gzAudio.explosionBuf,1.0*gzScreenVol(x,y),1.0);
+  gzPlayBuf(gzAudio.explosionBuf,1.0*gzScreenVol(x,y),1.0,0,
+   {direct:true,priority:true,attack:0.005});
  else
-  gzPlayBuf(gzAudio.crashBuf,1.0*gzScreenVol(x,y),big?0.62:0.78+rnd()*0.1);
+  gzPlayBuf(gzAudio.crashBuf,1.0*gzScreenVol(x,y),
+   big?0.62:0.78+rnd()*0.1,0,
+   {direct:true,priority:true,attack:0.005});
 }
 /* v6.10 (Shoma 2026-12-15 18:23): while the beam is
    being spat out, the buildings around the shaft are
@@ -8136,7 +8157,8 @@ function gzActUpdate(dt){
       1.0*gzScreenVol(gz.x,gz.y),0.92,0,
       {direct:true,priority:true});
     gzPlayBuf(gzAudio.crashBuf,
-     0.8*gzScreenVol(gz.x,gz.y),1.35,0,{priority:true});
+     0.8*gzScreenVol(gz.x,gz.y),1.35,0,
+     {direct:true,priority:true,attack:0.005});
     /* the amplified shaft gets its own voice */
     if(gz.beamVoice){try{gz.beamVoice.src.stop();}
      catch(e){}gz.beamVoice=null;}
@@ -8233,20 +8255,32 @@ function gzActUpdate(dt){
    }
   }
   if(ph>=GZ_BEAM.fire)gz._finPendingRows=0;
-  if(ph>=GZ_BEAM.fin&&!gz.breathSounded&&
-     (gz._beamFilmAudible||
-      gzAudioReady(gzAudio.inhaleBuf||gzAudio.breathBuf))){
-   gz.breathSounded=true;
+  /* 2026-12-17 (Shoma 15:43: no gachan, no beam, no
+     explosion -- fix at the root): the fin rows were
+     freed from the film-audible gate in v7.84, but
+     the inhale, the gachan and the beam voice were
+     still consumed silently whenever the beam film
+     was judged audible -- and a film that reports
+     unmuted/playing yet reaches the ear silent (iOS
+     session) took the whole cue chain with it, which
+     is exactly the silence Shoma reported. The app
+     clips are clipped from that same film and
+     phase-locked to it, so they now always sound;
+     an audible film only reinforces them. No cue
+     marks itself sounded until a voice really
+     started, and every voice goes direct (the era
+     highpass cuts the low body of all of them). */
+  if(ph>=GZ_BEAM.fin&&ph<GZ_BEAM.fire&&!gz.breathSounded&&
+     gzAudioReady(gzAudio.inhaleBuf||gzAudio.breathBuf)){
    /* v6.40: the deep throat/chest inhale from the
       video, 2.6s, exactly the inhale span; the CC0
       breath stays as fallback. */
-   if(gz._beamFilmAudible){/* film carries the inhale */}
-   else if(gzAudio.inhaleBuf)
-    gzPlayBuf(gzAudio.inhaleBuf,1.0*gzScreenVol(gz.x,gz.y),1.0,0,
-     {priority:true});
-   else
-    gzPlayBuf(gzAudio.breathBuf,0.95*gzScreenVol(gz.x,gz.y),0.92,0,
-     {priority:true});
+   var _inhaleVoice=gzAudio.inhaleBuf
+    ?gzPlayBuf(gzAudio.inhaleBuf,1.0*gzScreenVol(gz.x,gz.y),1.0,0,
+     {direct:true,priority:true,attack:0.01})
+    :gzPlayBuf(gzAudio.breathBuf,0.95*gzScreenVol(gz.x,gz.y),0.92,0,
+     {direct:true,priority:true,attack:0.01});
+   if(_inhaleVoice)gz.breathSounded=true;
   }
   if(ph<GZ_BEAM.hold&&rnd()<dt*2.2){
    var back2=0.6+rnd()*3.4;
@@ -8260,62 +8294,74 @@ function gzActUpdate(dt){
       low impact as every fin slams back at once. The
       layered crash/step stay underneath as weight, and
       as the whole sound if the clip cannot be fetched. */
-   if(!gz._beamFilmAudible){
-    if(gzAudioReady(gzAudio.gachanBuf))
-     gzPlayBuf(gzAudio.gachanBuf,1.0*gzScreenVol(gz.x,gz.y),1.0,0,
-      {priority:true});
-    else gz._gachanPending=true; /* v7.59: retry, never consume */
-   }
+   if(!gzAudio.gachanBuf){ gzEnsureCtx(); gzLoadAudio();
+    gzFallbackSe(); gzDecodeBufs(); }
+   var _gachanVoice=gzAudioReady(gzAudio.gachanBuf)
+    ?gzPlayBuf(gzAudio.gachanBuf,1.0*gzScreenVol(gz.x,gz.y),1.0,0,
+     {direct:true,priority:true,attack:0.005})
+    :null;
+   if(!_gachanVoice)gz._gachanPending=true;
    gzPlayBuf(gzAudio.crashBuf,0.75*gzScreenVol(gz.x,gz.y),1.5,0,
-    {priority:true});
+    {direct:true,priority:true,attack:0.005});
    gzPlayBuf(gzAudio.crashBuf,0.45*gzScreenVol(gz.x,gz.y),2.3,0.02,
-    {priority:true});
+    {direct:true,priority:true,attack:0.005});
    gzPlayBuf(gzAudio.stepBuf,0.70*gzScreenVol(gz.x,gz.y),0.55,0.07,
-    {priority:true});
+    {direct:true,priority:true,attack:0.005});
    /* 2026-12-17: the gachan no longer silences the Suite. */
   }
-  if(ph>=GZ_BEAM.fire&&!gz.beamSounded&&
-     (gz._beamFilmAudible||
-      gzAudioReady(gzAudio.beamClipBuf||gzAudio.beamBuf))){
-   gz.beamSounded=true;
+  if(ph>=GZ_BEAM.fire&&!gz.beamSounded){
    /* v6.13: the arch-to-hunch snap lands in the ground */
    gz.shake=Math.max(gz.shake,0.45*gzScreenVol(gz.x,gz.y));
    /* v6.42: the beam sound clipped from Shoma's video,
       trimmed to the fire->tail span so it runs until
       the last of the stream reaches the target; the old
-      beam sample is the fallback. */
-   gz.beamVoice=gz._beamFilmAudible?null
-    :gzPlayBuf(gzAudio.beamClipBuf||gzAudio.beamBuf,
+      beam sample is the fallback, and if neither has
+      arrived the crash sample carries the shaft --
+      never silence. */
+   if(!gzAudio.beamClipBuf&&!gzAudio.beamBuf){
+    gzEnsureCtx(); gzLoadAudio(); gzFallbackSe();
+    gzDecodeBufs(); }
+   var _beamBuf=gzAudio.beamClipBuf||gzAudio.beamBuf||
+    gzAudio.crashBuf;
+   gz.beamVoice=gzAudioReady(_beamBuf)
+    ?gzPlayBuf(_beamBuf,
     0.92*gzScreenVol(gz.x,gz.y),1.0,0,
-    {priority:true,
+    {priority:true,direct:true,attack:0.005,
      /* v7.43: the clip is trimmed to the short shot;
         a 10s emission loops its body so the shaft
         never goes silent mid-fire. */
-     loop:gz.beamTypeCur!=="normal",
-     direct:!!gzAudio.beamClipBuf});
-   /* v6.07: the theme stays down through impact and the
-      stillness; it returns only with the explosion. */
+     loop:gz.beamTypeCur!=="normal"&&
+      !!(gzAudio.beamClipBuf||gzAudio.beamBuf)})
+    :null;
+   if(gz.beamVoice)gz.beamSounded=true;
+   else gz._beamVoicePending=true;
   }
   /* v7.59: pending beam cues retry every frame until they
      sound; they expire with the emission so no stale voice
      starts after the shaft is gone. */
   if(gz._gachanPending){
-   if(gz._beamFilmAudible||ph>=GZ_BEAM.fire+1.5)
+   if(ph>=GZ_BEAM.fire+1.5)
     gz._gachanPending=false;
    else if(gzAudioReady(gzAudio.gachanBuf)){
-    gz._gachanPending=false;
-    gzPlayBuf(gzAudio.gachanBuf,1.0*gzScreenVol(gz.x,gz.y),1.0,0,
-     {priority:true});
+    var _gv2=gzPlayBuf(gzAudio.gachanBuf,
+     1.0*gzScreenVol(gz.x,gz.y),1.0,0,
+     {direct:true,priority:true,attack:0.005});
+    if(_gv2)gz._gachanPending=false;
    }
   }
   if(gz._beamVoicePending){
    if(ph>=GZ_BEAM.tail)gz._beamVoicePending=false;
-   else if(gzAudioReady(gzAudio.beamClipBuf||gzAudio.beamBuf)){
-    gz._beamVoicePending=false;
-    gz.beamVoice=gzPlayBuf(gzAudio.beamClipBuf||gzAudio.beamBuf,
-     1.0*gzScreenVol(gz.x,gz.y),0.90,0,
-     {priority:true,loop:true,
-      direct:!!gzAudio.beamClipBuf});
+   else{
+    var _beamBuf2=gzAudio.beamClipBuf||gzAudio.beamBuf||
+     gzAudio.crashBuf;
+    if(gzAudioReady(_beamBuf2)){
+     gz.beamVoice=gzPlayBuf(_beamBuf2,
+      1.0*gzScreenVol(gz.x,gz.y),0.90,0,
+      {priority:true,direct:true,attack:0.005,
+       loop:!!(gzAudio.beamClipBuf||gzAudio.beamBuf)});
+     if(gz.beamVoice){gz._beamVoicePending=false;
+      gz.beamSounded=true;}
+    }
    }
   }
   gzBeamWake(ph,dt); /* v6.10: corridor buildings blow away */
@@ -10310,9 +10356,18 @@ function gzUpdate(dt){
       candidate (Shoma 2026-12-16 21:18): rising
       moved 5.6 rows further out, so the music starts
       at 12.8 rows (~640m), just before the back and
-      shoulders surface at ~12.6 rows (~630m). */
+      shoulders surface at ~12.6 rows (~630m).
+      v7.86 (Shoma 2026-12-17 15:38): that still read a
+      bit late -- by 5s after he raises his body and
+      starts walking the theme must already be playing.
+      Simulated with the rise speed cap + sink inertia,
+      12.8 rows is only ~2.6s before full gait, so any
+      device start delay / quiet intro eats the margin.
+      Music now starts at 14.4 rows (~720m), ~7.3s
+      before full gait (~4.7s earlier); the swim-in
+      before that stays quiet. */
    if(!gz.risen&&gz.mode!=="absent"&&gz.mode!=="dead"&&
-      gz.y-coastY(Math.floor(gz.x))<=12.8){
+      gz.y-coastY(Math.floor(gz.x))<=14.4){
     gz.risen=true;gzAppearanceAudio();
    }
    var _lt=tile(Math.floor(gz.x),Math.floor(gz.y));
@@ -10595,8 +10650,10 @@ function gzHeliBoom(x,y,alt,big){
  gz.shake=Math.min(2.6,gz.shake+
   (big?1.35:0.7)*gzScreenVol(x,y));
  if(gzAudio.explosionBuf&&big)
-  gzPlayBuf(gzAudio.explosionBuf,0.9*gzScreenVol(x,y),1.15);
- else gzPlayBuf(gzAudio.crashBuf,1.0*gzScreenVol(x,y),0.72+rnd()*0.12);
+  gzPlayBuf(gzAudio.explosionBuf,0.9*gzScreenVol(x,y),1.15,0,
+   {direct:true,priority:true,attack:0.005});
+ else gzPlayBuf(gzAudio.crashBuf,1.0*gzScreenVol(x,y),
+  0.72+rnd()*0.12,0,{direct:true,priority:true,attack:0.005});
 }
 function gzHeliLose(cause,explodeNow){
  if(gzHeli.t<0||gzHeli.state==="spin"||gzHeli.state==="gone")return;
@@ -15148,9 +15205,11 @@ function gzWadaUpdate(dt){
      z:mouth[2],vx:(rnd()-0.5)*3,vy:(rnd()-0.5)*3,
      vz:20+rnd()*45,life:0,max:1+rnd(),seed:rnd()});
    if(gzAudio.explosionBuf)
-    gzPlayBuf(gzAudio.explosionBuf,0.95,0.9);
+    gzPlayBuf(gzAudio.explosionBuf,0.95,0.9,0,
+     {direct:true,priority:true,attack:0.005});
    else if(gzAudio.crashBuf)
-    gzPlayBuf(gzAudio.crashBuf,1.0,0.6);
+    gzPlayBuf(gzAudio.crashBuf,1.0,0.6,0,
+     {direct:true,priority:true,attack:0.005});
    gzWada.shinden=null;
    gzWada.para={x:mouth[0]+1.5,y:mouth[1]-1,
     z:mouth[2]+70,t:0};
