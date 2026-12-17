@@ -6607,7 +6607,7 @@ function shipHit(x,y,radius,power){
   }
  });
 }
-/* v7.219 (Shoma 2026-12-18 05:07 screenshot: "the ship
+/* v7.220 (Shoma 2026-12-18 05:07 screenshot: "the ship
    is awful too" -- a dark rectangular slab with two
    navigation dots floating on it). The hull was one
    boxRot prism plus a smaller bow box; containers and
