@@ -1281,3 +1281,45 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
 .hv-vp-live iframe{ width:100%; height:100%;
   border:0; display:block; }
 .hv-vp.hv-vp-city{ box-sizing:border-box; }
+
+/* v7.141 (Shoma 2026-12-17 21:06): one press on the
+   Video Player lists up the channels / clips, a double
+   click plays. The press overlay sits over the picture
+   (the YouTube iframe would otherwise swallow the
+   press); side buttons stay above it. The list drops
+   below the player so it reads even at the small city
+   size. A selected row is outlined, the playing row
+   stays navy. */
+.hv-vp-main{ position:relative; }
+.hv-vp-press{ position:absolute; left:0; top:0; bottom:0;
+  right:0; z-index:2; touch-action:manipulation;
+  -webkit-touch-callout:none; user-select:none; }
+.hv-vp-side{ position:relative; z-index:3; }
+.hv-vp-list{ position:absolute; right:0; top:calc(100% + 2px);
+  z-index:210; width:min(78vw,260px); padding:3px;
+  background:var(--tex-face,#c0c0c0);
+  border:1px solid; border-color:#dfdfdf #000 #000 #dfdfdf;
+  box-shadow:inset 1px 1px 0 #fff, inset -1px -1px 0 #808080,
+    4px 4px 0 rgba(0,0,0,.4);
+  font-family:var(--win-font); color:#111;
+  -webkit-touch-callout:none; user-select:none; }
+.hv-vp-list-head{ background:linear-gradient(90deg,#000080,#1084d0);
+  color:#fff; font-size:13px; padding:3px 6px; margin-bottom:3px; }
+.hv-vp-list-row{ display:flex; align-items:center; gap:6px;
+  width:100%; box-sizing:border-box; text-align:left;
+  font-family:inherit; font-size:14px; color:#111;
+  background:#c0c0c0; border:1px solid;
+  border-color:#fff #000 #000 #fff;
+  box-shadow:inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #808080;
+  padding:7px 8px; margin-top:3px; cursor:pointer;
+  touch-action:manipulation; }
+.hv-vp-list-row:active{ border-color:#000 #fff #fff #000;
+  background:#b0b0b0; }
+.hv-vp-list-row.on{ background:#000080; color:#fff; }
+.hv-vp-list-row.sel{ outline:2px dotted #000; outline-offset:-4px; }
+.hv-vp-list-row:disabled{ color:#808080; cursor:default;
+  text-shadow:1px 1px 0 #dfdfdf; }
+.hv-vp-list-kind{ flex:none; font-size:11px; padding:1px 4px;
+  border:1px solid; border-color:#808080 #fff #fff #808080; }
+.hv-vp-list-title{ flex:1; min-width:0; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis; }

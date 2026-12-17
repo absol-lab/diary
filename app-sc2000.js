@@ -115,6 +115,30 @@
     { kind: "clip", name: "damplow-video-godzilla-beam.json",
       title: "ゴジラ-1.0 — 放射熱線の場面" }
   ];
+  /* v7.141 (Shoma 2026-12-17 21:06): one press on the
+     Video Player lists up the channels / clips; a
+     double click plays. On a list row, one press only
+     selects it and a double click plays that source,
+     which then stays (no auto-rotation away from a
+     channel he chose). Emergency keeps the v7.12 rule:
+     news rows only. Outside the city the live rows
+     cannot play, so only film clips pick. */
+  /* vp-list-pure:start */
+  function vpListRows(sources, current, emergency, inCity, selected) {
+    return sources.map(function (src, i) {
+      var live = src.kind !== "clip";
+      return {
+        index: i, title: src.title,
+        kindLabel: live ? "ライブ" : "映画",
+        current: i === current,
+        selected: i === selected,
+        disabled: emergency ? !src.news : (live && !inCity)
+      };
+    });
+  }
+  /* vp-list-pure:end */
+  var vpListEl = null, vpUserPick = false;
+  var vpListSel = 0;
   function vpIdleResolve(idx) {
     var n = VP_IDLE_SOURCES.length;
     idx = ((idx % n) + n) % n;
@@ -591,6 +615,7 @@
           '<video class="hv-vp-video" playsinline preload="auto"></video>' +
           '<div class="hv-vp-live" style="display:none" ' +
             'title="ライブ映像"></div>' +
+          '<div class="hv-vp-press" title="押すと映像リスト、ダブルクリックで再生"></div>' +
           '<div class="hv-vp-side">' +
             '<button type="button" class="hv-vp-sbtn" data-vp="open" aria-label="開く" title="開く">' +
               '<img class="hv-vp-pixicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAkUlEQVR4nGNgGOqAEYn9nwg1ZFvw////BuwKGBsosoSJkAKoxf9JwKgOhJnz4oQDuY5EARIWB5DNZWBBlhQ330+R4S9POmKIsTAgeQubAjLBfwaoL1gYGBgYXpxwYBA3d6CKyS9OwIOJgYGBiEimFIxaMGoB5QCekw9OXEAVAzUsFFD48LKIKqZjmjsKRgEVAACE/yY6ywZ92gAAAABJRU5ErkJggg==" alt=""></button>' +
@@ -616,7 +641,9 @@
           '<button type="button" class="hv-vp-btn" data-vp="next" aria-label="終わりへ">▶|</button>' +
         '</div>' +
         '<div class="hv-vp-note" style="display:none"></div>' +
-      '</div>';
+      '</div>' +
+      '<div class="hv-vp-list" style="display:none" ' +
+        'role="listbox" aria-label="映像リスト"></div>';
     vp.style.display = "none";
     document.body.appendChild(vp);
     vpVideo = vp.querySelector(".hv-vp-video");
@@ -624,6 +651,7 @@
     vpSeek = vp.querySelector(".hv-vp-seek");
     vpTime = vp.querySelector(".hv-vp-time");
     var note = vp.querySelector(".hv-vp-note");
+    vpListEl = vp.querySelector(".hv-vp-list");
     function syncTime() {
       var d = vpVideo.duration || 0, t = vpVideo.currentTime || 0;
       vpTime.textContent = fmtT(t) + " / " + fmtT(d);
@@ -683,7 +711,8 @@
           return;
         }
       }
-      if (vpCity && vpMode === "idle") vpIdleNext();
+      if (vpCity && vpMode === "idle" && vpUserPick) vpPlayIdle();
+      else if (vpCity && vpMode === "idle") vpIdleNext();
       else if (vpCity && vpMode !== "manual") vpPlayIdle();
     });
     vpSeek.addEventListener("pointerdown", function () { vpScrubbing = true; });
@@ -703,7 +732,48 @@
     vpSeek.addEventListener("change", vpSeekDone);
     vpSeek.addEventListener("pointerup", vpSeekDone);
     vpSeek.addEventListener("pointercancel", vpSeekDone);
+    /* one press lists, double click plays; manual timing
+       because iOS double-tap does not reliably deliver
+       dblclick. A row press only selects. */
+    var vpPressTimer = null, vpRowTimer = null, vpRowIdx = -1;
+    function vpPlayCurrent() {
+      vpToggleList(false);
+      if (vpVideo && vpVideo.src) {
+        vpVideo.muted = false; vpVideo.volume = 1;
+        var pr2 = vpVideo.play();
+        if (pr2 && pr2.catch) pr2.catch(function () {});
+      } else vpPickSource(vpIdleIndex);
+    }
     vp.addEventListener("click", function (e) {
+      var pick = e.target.closest ?
+        e.target.closest("[data-vp-pick]") : null;
+      if (pick) {
+        var idx = +pick.getAttribute("data-vp-pick");
+        if (vpRowTimer && vpRowIdx === idx) {
+          clearTimeout(vpRowTimer); vpRowTimer = null;
+          vpPickSource(idx);
+        } else {
+          vpListSel = idx; vpRenderList();
+          vpRowIdx = idx;
+          if (vpRowTimer) clearTimeout(vpRowTimer);
+          vpRowTimer = setTimeout(function () {
+            vpRowTimer = null;
+          }, 350);
+        }
+        return;
+      }
+      if (e.target.classList &&
+          e.target.classList.contains("hv-vp-press")) {
+        if (vpPressTimer) {
+          clearTimeout(vpPressTimer); vpPressTimer = null;
+          vpPlayCurrent();
+        } else {
+          vpPressTimer = setTimeout(function () {
+            vpPressTimer = null; vpToggleList();
+          }, 300);
+        }
+        return;
+      }
       if (e.target.classList &&
           e.target.classList.contains("hv-vp-x")) {
         closeVideoPlayer(); return;
@@ -736,6 +806,11 @@
         note.textContent = vpClipTitle;
       }
     });
+    document.addEventListener("pointerdown", function (e) {
+      if (vpListEl && vpListEl.style.display !== "none" &&
+          !(e.target.closest && e.target.closest(".hv-vp")))
+        vpToggleList(false);
+    });
     /* drag by the title bar */
     var bar = vp.querySelector(".hv-vp-titlebar");
     var drag = null;
@@ -757,6 +832,47 @@
     bar.addEventListener("pointerup", endDrag);
     bar.addEventListener("pointercancel", endDrag);
     return vp;
+  }
+  function vpRenderList() {
+    if (!vpListEl) return;
+    var rows = vpListRows(VP_IDLE_SOURCES, vpIdleIndex,
+      vpEmergency, vpCity, vpListSel);
+    vpListEl.innerHTML =
+      '<div class="hv-vp-list-head">映像リスト' +
+      (vpEmergency ? "（臨時ニュース中）" : "") + "</div>" +
+      rows.map(function (r) {
+        return '<button type="button" class="hv-vp-list-row' +
+          (r.current ? " on" : "") +
+          (r.selected ? " sel" : "") +
+          '" data-vp-pick="' + r.index +
+          '"' + (r.disabled ? " disabled" : "") + ">" +
+          '<span class="hv-vp-list-kind">' + r.kindLabel +
+          '</span><span class="hv-vp-list-title">' + r.title +
+          "</span>" + (r.current ? '<span>▶</span>' : "") +
+          "</button>";
+      }).join("");
+  }
+  function vpToggleList(force) {
+    if (!vpListEl) return;
+    var show = force != null ? force :
+      vpListEl.style.display === "none";
+    if (show) { vpListSel = vpIdleIndex; vpRenderList(); }
+    vpListEl.style.display = show ? "" : "none";
+  }
+  function vpPickSource(i) {
+    var src = VP_IDLE_SOURCES[i];
+    if (!src) return;
+    vpToggleList(false);
+    vpUserPick = true;
+    delete vpIdleBad[i];
+    vpIdleIndex = i;
+    if (vpCity) { vpPlayIdle(); return; }
+    if (src.kind === "clip") {
+      vpMode = "manual";
+      vpStopLive();
+      vpSetClip(src.name, src.title);
+      vpPlayWithSound();
+    }
   }
   function vpAnchorCity() {
     var city = document.getElementById("simCity");
@@ -829,7 +945,7 @@
     var gen = ++vpPlayGen;
     /* rotate live sources so caster and live camera
        both appear; clips rotate on ended */
-    if (src.kind !== "clip")
+    if (src.kind !== "clip" && !vpUserPick)
       vpIdleTimer = setTimeout(function () {
         if (vpCity && vpMode === "idle" && gen === vpPlayGen)
           vpIdleNext();
@@ -945,6 +1061,7 @@
   function vpStopCity() {
     if (!vpCity) return;
     vpCity = false;
+    vpToggleList(false);
     vpResumeOnShow = false;
     vpWatchStop();
     if (vpIdleTimer) { clearTimeout(vpIdleTimer); vpIdleTimer = null; }
@@ -982,6 +1099,7 @@
   function closeVideoPlayer() {
     if (vpCity) return; /* permanent while the city is up */
     if (!vp) return;
+    vpToggleList(false);
     vpResumeOnShow = false;
     vpMode = "manual";
     vpWatchStop();
@@ -1055,6 +1173,7 @@
        the BGM or holds the audio session. */
     newsFlash: function (title, srcIndex) {
       if (!vpCity || vpMode === "event") return false;
+      vpUserPick = false;
       buildVideoPlayer();
       if (title) vpEmergencyTitle = title;
       vpIdleIndex = ((srcIndex == null ? 0 : srcIndex) %
@@ -1074,6 +1193,7 @@
       on = !!on;
       if (on === vpEmergency) return;
       vpEmergency = on;
+      if (on) vpUserPick = false;
       if (!vpCity || vpMode === "event" || !vp) return;
       if (on) {
         vpEmergencyTitle = "臨時ニュース";
