@@ -766,7 +766,7 @@ function renderHome(){
     /* tone curve editor (Photoshop / Lightroom shape): channel
        buttons over a square curve with the photo histogram
        behind it, in the same bevelled window language. */
-    /* v7.292 (feedback とびた 2026-12-18 12:25): the 300px
+    /* v7.295 (feedback とびた 2026-12-18 12:25): the 300px
        square curve plus panel chrome crushed the stage, so
        the output photo itself was barely visible while
        editing the curve. Curve is smaller, channel buttons
@@ -2355,7 +2355,7 @@ function renderHome(){
     'Q16,28 38,26 Z" fill="#fffdf4" stroke="#222" ' +
     'stroke-width="2.5" stroke-linejoin="round" ' +
     'vector-effect="non-scaling-stroke"/></svg>';
-  function pmShowBubble(person, state, sx, sy, kind, durMs, fixedLine, fixedId) {
+  function pmShowBubble(person, state, sx, sy, kind, durMs) {
     pmCloseBubble();
     var speech = kind === 'speech';
     var root = pmEl('div',
@@ -2369,9 +2369,9 @@ function renderHome(){
         (PM_NAMES[person.key] || '住人') + 'の心の声');
       root.appendChild(name);
     }
-    var voice = pmEl('div', 'pmind-voice', fixedLine ||
-      (speech ? pmSpeechLine(person, state, Date.now())
-      : pmInnerVoice(person, state, Date.now())));
+    var voice = pmEl('div', 'pmind-voice', speech
+      ? pmSpeechLine(person, state, Date.now())
+      : pmInnerVoice(person, state, Date.now()));
     root.appendChild(voice);
     wrap.appendChild(root);
     /* Anchor = tail tip at (x, y), just above the head. Clamp by
@@ -2440,8 +2440,7 @@ function renderHome(){
       } catch (e) {}
     }, 4000);
     pmBubble = { root: root, key: person.key, timer: timer,
-      voiceTimer: voiceTimer, until: until,
-      kind: speech ? 'speech' : 'thought', fixedId: fixedId || 0 };
+      voiceTimer: voiceTimer, until: until };
   }
   /* Ambient speech: while residents are actually talking
      (activity 'talk'), one of them occasionally speaks in the
@@ -2449,61 +2448,15 @@ function renderHome(){
      user opened by tapping, and with long cooldowns so the
      house does not chatter constantly. */
   var pmSpeechCool = {}, pmSpeechLastAt = 0;
-  var pmHouseSpeechLastId = 0, pmHouseSpeechPending = null;
-  function pmShowHouseSpeech(speech) {
-    if (!speech || !speech.key || !speech.text) return false;
-    if (speech.id && speech.id <= pmHouseSpeechLastId) return false;
-    if (pmPhoto || !window.HVWorld || !window.HVWorld.getState ||
-        (typeof currentView !== 'undefined' && currentView !== 'home') ||
-        (pmBubble && pmBubble.kind === 'thought')) {
-      pmHouseSpeechPending = { speech: speech,
-        expiresAt: Date.now() + 12000 };
-      return false;
-    }
-    var state;
-    try { state = window.HVWorld.getState(); } catch (e) { return false; }
-    var people = pmPeople(state), person = null;
-    for (var i = 0; i < people.length; i++) {
-      if (people[i].key === speech.key) person = people[i];
-    }
-    if (!person) return false;
-    var r = wrap.getBoundingClientRect();
-    var head = pmProject(state, person.x, (person.y || 0) + 1.8,
-      person.z, r.width, r.height);
-    if (!head || head.x < -24 || head.x > r.width + 24 ||
-        head.y < -24 || head.y > r.height + 24) {
-      pmHouseSpeechPending = { speech: speech,
-        expiresAt: Date.now() + 12000 };
-      return false;
-    }
-    pmHouseSpeechLastId = speech.id || pmHouseSpeechLastId;
-    pmHouseSpeechPending = null;
-    pmSpeechLastAt = Date.now();
-    pmShowBubble(person, state, head.x, head.y, 'speech', 5600,
-      speech.text, speech.id || 0);
-    return true;
-  }
-  window.addEventListener('damplow-house-speech', function (e) {
-    try { pmShowHouseSpeech(e.detail); } catch (err) {}
-  });
   var pmSpeechWatch = setInterval(function () {
     try {
-      if (pmPhoto || !window.HVWorld ||
+      if (pmBubble || pmPhoto || !window.HVWorld ||
           !window.HVWorld.getState) return;
       if (typeof currentView !== 'undefined' &&
           currentView !== 'home') return;
-      if (pmBubble && pmBubble.kind === 'thought') return;
       var now = Date.now();
-      var state = window.HVWorld.getState();
-      var houseSpeech = state && state.houseEvents &&
-        state.houseEvents.speech;
-      if (pmHouseSpeechPending &&
-          now < pmHouseSpeechPending.expiresAt &&
-          pmShowHouseSpeech(pmHouseSpeechPending.speech)) return;
-      if (houseSpeech && Date.now() < houseSpeech.untilEpoch &&
-          pmShowHouseSpeech(houseSpeech)) return;
-      if (pmBubble) return;
       if (now - pmSpeechLastAt < 9000) return;
+      var state = window.HVWorld.getState();
       var life = state && state.life && state.life.people;
       if (!life) return;
       var people = pmPeople(state);
@@ -2577,7 +2530,6 @@ function renderHome(){
   window.DamplowPhotoMind = {
     gradePixels: pmGradePixels, clampGrade: pmClampGrade,
     innerVoice: pmInnerVoice, speechLine: pmSpeechLine,
-    showHouseSpeech: pmShowHouseSpeech,
     personas: PM_PERSONAS, personaKey: pmPersonaKey,
     personaAllows: pmPersonaAllows,
     project: pmProject,
