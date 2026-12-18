@@ -3454,9 +3454,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      stubs so drain / river / secret room can grow later.
      NPC navigation never enters (no nav room, no save or
      sync key); only the playable character descends. */
-  var SEWER = { cx: 11.0, halfW: 2.05, z1: -1.5, z2: 23.0,
+  /* v7.339 (Shoma 2026-12-18 18:06 "地下は新しい家に
+     対応させた？"): re-centred under the Hello Neighbor
+     house (v7.334). cx 10.2 keeps the tunnel clear of the
+     west wing / bay / courtyard hedge (x..5.3) and the
+     greenhouse (x22.05..); the garden hatch at (8.7,17.45)
+     sits on the lawn clear of the porch deck (x..8.48,
+     z..16.9), the orange car (x9.65.., z16.3..18.0), the
+     path and the picket fence (z18.35); the manhole stays
+     on the road. The living-room trapdoor rug (11.6,9.9)
+     drops to the right walkway, joining the house
+     mechanism layer to the sewer. */
+  var SEWER = { cx: 10.2, halfW: 2.05, z1: -1.5, z2: 23.0,
     floorY: -4.2, bedY: -4.78, waterY: -4.5, springY: -2.35,
-    hatch: { x: 9.5, z: 16.7 }, manhole: { x: 12.5, z: 20.7 },
+    hatch: { x: 8.7, z: 17.5 }, manhole: { x: 11.7, z: 20.7 },
+    trap: { x: 11.7, z: 9.9 },
     bridges: [6.0, 14.5] };
   var sewerLights = [], sewerWaterTex = null, sewerFalls = [];
   (function buildSewer() {
@@ -3668,22 +3680,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     branchMouth("sewerBranchEast", cx + hw - 0.06, 9.0,
       -Math.PI / 2, 1.35, 2.15);
     /* ---- shafts, hatch, manhole, ladders ---- */
-    function ladder(name, x, z, ry) {
+    function ladder(name, x, z, ry, topY) {
       var g = new TransformNode(name, scene);
       g.position.set(OX - x, SEWER.floorY, z - OZ);
       g.rotation.y = ry;
+      var railH = (topY == null ? 0.35 : topY) - SEWER.floorY;
       [-0.21, 0.21].forEach(function (off) {
         var rail = MeshBuilder.CreateBox(name + "Rail" + (++seq),
-          { width: 0.055, height: -SEWER.floorY + 0.35,
+          { width: 0.055, height: railH,
             depth: 0.055 }, scene);
-        rail.position.set(off, (-SEWER.floorY + 0.35) / 2, 0);
+        rail.position.set(off, railH / 2, 0);
         rail.material = rustMat; rail.isPickable = false;
         rail.parent = g;
         rail.metadata = { mergeStatic: true, mergeKeep: true,
           neverGhost: true };
         groups["1F"].push(rail);
       });
-      for (var y = 0.32; y < -SEWER.floorY + 0.2; y += 0.33) {
+      for (var y = 0.32; y < railH - 0.12; y += 0.33) {
         var rung = MeshBuilder.CreateBox(name + "Rung" + (++seq),
           { width: 0.46, height: 0.045, depth: 0.045 }, scene);
         rung.position.set(0, y, 0);
@@ -3694,8 +3707,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         groups["1F"].push(rung);
       }
     }
-    function shaft(x, z) {
-      var h = -SEWER.floorY + 0.1, cy = SEWER.floorY + h / 2;
+    function shaft(x, z, topY) {
+      var h = (topY == null ? 0.1 : topY) - SEWER.floorY,
+        cy = SEWER.floorY + h / 2;
       sb("sewerShaft", 1.06, h, 0.1, x, cy, z - 0.53, walkMat);
       sb("sewerShaft", 1.06, h, 0.1, x, cy, z + 0.53, walkMat);
       sb("sewerShaft", 0.1, h, 1.06, x - 0.53, cy, z, walkMat);
@@ -3739,6 +3753,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     cover.metadata = { mergeStatic: true, mergeKeep: true,
       neverGhost: true };
     groups["1F"].push(cover);
+    /* living trapdoor: shaft under the rug hatch (11.6,9.9)
+       down to the right walkway; ladder stops below the
+       floor so nothing pokes through the rug */
+    shaft(SEWER.trap.x, SEWER.trap.z, -0.04);
+    ladder("sewerTrapLadder", SEWER.trap.x + 0.4,
+      SEWER.trap.z, Math.PI / 2, -0.12);
     /* ---- road, curb, drain grate + inflow pipe ---- */
     var asphaltTex = patternTex(function (ctx) {
       ctx.fillStyle = "#26262a"; ctx.fillRect(0, 0, 256, 256);
@@ -3756,10 +3776,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     for (var dx = -0.5; dx <= 22.5; dx += 2.2)
       sb("sewerRoadDash", 1.1, 0.02, 0.14, dx, 0.012, 20.75,
         edgeMat);
-    sb("sewerDrainGrate", 0.72, 0.05, 0.5, 12.62, 0.03, 18.82,
+    sb("sewerDrainGrate", 0.72, 0.05, 0.5, 11.9, 0.03, 18.82,
       darkMat);
     for (var gi = 0; gi < 5; gi++)
-      sb("sewerDrainSlat", 0.66, 0.03, 0.05, 12.62, 0.065,
+      sb("sewerDrainSlat", 0.66, 0.03, 0.05, 11.9, 0.065,
         18.64 + gi * 0.09, ironMat);
     function pipeBetween(name, x1, y1, z1p, x2, y2, z2p, dia) {
       var a = new Vector3(OX - x1, y1, z1p - OZ);
@@ -3776,7 +3796,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       groups["1F"].push(m);
       return m;
     }
-    pipeBetween("sewerDrainPipe", 12.62, -0.15, 18.85,
+    pipeBetween("sewerDrainPipe", 11.9, -0.15, 18.85,
       cx + hw - 0.12, -2.55, 18.9, 0.34);
     pipeBetween("sewerTricklePipe", cx - hw + 0.1, -2.2, 4.0,
       cx - hw + 0.42, -2.85, 4.0, 0.2);
@@ -18193,20 +18213,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           p.z - SEWER.hatch.z) < 1.25) return "up-hatch";
       if (Math.hypot(p.x - SEWER.manhole.x,
           p.z - SEWER.manhole.z) < 1.25) return "up-manhole";
+      if (Math.hypot(p.x - SEWER.trap.x,
+          p.z - SEWER.trap.z) < 1.25) return "up-trap";
       return null;
     }
     if (Math.hypot(p.x - SEWER.hatch.x,
         p.z - SEWER.hatch.z) < 1.35) return "down-hatch";
     if (Math.hypot(p.x - SEWER.manhole.x,
         p.z - SEWER.manhole.z) < 1.35) return "down-manhole";
+    if (Math.hypot(p.x - 11.6, p.z - 9.9) < 1.35)
+      return "down-trap";
     return null;
   }
   function sewerToggle(p) {
     var near = sewerNearPoint(p);
     if (!near || playState.sewerAnim) return false;
     var down = near.indexOf("down") === 0;
-    var pt = near.indexOf("hatch") >= 0
-      ? SEWER.hatch : SEWER.manhole;
+    var pt = near.indexOf("hatch") >= 0 ? SEWER.hatch
+      : near.indexOf("trap") >= 0 ? SEWER.trap
+      : SEWER.manhole;
     playState.sewerAnim = {
       t: 0, dur: 1.7, down: down,
       fromX: p.x, fromZ: p.z,
@@ -18218,7 +18243,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     p.mode = "idle"; p.goal = null; p.path = [];
     p.speedGoal = 0; p.speedCur = 0;
     showPlayHint(down
-      ? "はしごを降りる。下水道は歩道だけ歩ける。"
+      ? (near === "down-trap"
+          ? "絨毯の下の蓋から降りる。下水道は歩道だけ歩ける。"
+          : "はしごを降りる。下水道は歩道だけ歩ける。")
       : "はしごを上がる。");
     return true;
   }
