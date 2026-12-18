@@ -158,6 +158,149 @@ function damplowToggleDeveloperModeRow(){
   if(damplowDeveloperMode()){ damplowLeaveDeveloperMode(); return; }
   openSettingsPanel('developer');
 }
+
+/* v7.299 (Shoma 2026-12-18 13:36-13:37): 設定の「データ」は
+   容量・描画・読み込み・重さ・フリーズ診断をここで全部
+   見られる場所。容量表は app-capacity.js（実寸から生成、
+   手書き数字ではない）。個人データの中身・秘密・取得経路は
+   出さない。端末保存分は分類ごとの合計だけを測る。 */
+function capMB(bytes){
+  const mb=(+bytes||0)/1000000;
+  return (mb>=10?mb.toFixed(2):mb>=1?mb.toFixed(2):mb.toFixed(3))+'MB';
+}
+function capacityManifest(){ return window.DAMPLOW_CAPACITY||null; }
+function capacityTotalLabel(){
+  const m=capacityManifest(); if(!m) return '';
+  return capMB(m.publicBytes+m.privateBytes);
+}
+function capRows(groups){
+  return (groups||[]).map(g=>'<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)"><span>'+esc(g.name)+' <span style="color:var(--muted)">'+g.count+'件</span></span><b style="white-space:nowrap">'+capMB(g.bytes)+'</b></div>').join('');
+}
+function dataCapacityHTML(){
+  const m=capacityManifest();
+  if(!m) return '<div class="setbox"><div class="setlabel">容量</div><div class="syncstat">容量表を読み込めていない。アプリを開き直すと直ることがある。</div></div>';
+  const total=m.publicBytes+m.privateBytes;
+  const largest=(m.largest||[]).map(f=>'<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)"><span style="word-break:break-all">'+esc(f.name)+'<br><span style="color:var(--muted)">'+esc(f.cat)+'／'+(f.where==='public'?'公開されているもの':'非公開置き場から取得するもの')+'</span></span><b style="white-space:nowrap">'+capMB(f.bytes)+'</b></div>').join('');
+  return '<div class="setbox"><div class="setlabel">容量の合計 '+capMB(total)+'</div>'+
+    '<div class="syncstat">v'+esc(m.version)+' 時点、'+esc(m.generatedAt)+' に実寸から数えた表。全部MB表示。'+
+    '公開されているもの '+capMB(m.publicBytes)+'、非公開置き場から取得するもの '+capMB(m.privateBytes)+'。'+
+    '非公開分は全部を最初から端末へ入れるわけではなく、曲・映画・人物などを選んだ時に必要な分だけ取得して端末に残す。</div>'+
+    '<div class="setlabel" style="margin-top:12px">公開されているもの（大きい順）</div>'+capRows(m.publicGroups)+
+    '<div class="setlabel" style="margin-top:12px">非公開置き場から取得するもの（大きい順）</div>'+capRows(m.privateGroups)+
+    '<details style="margin-top:12px"><summary class="setlabel">大きいファイル順に見る</summary><div style="max-height:320px;overflow:auto;margin-top:6px">'+largest+'</div></details>'+
+    '<div class="syncstat" style="margin-top:10px">送信上限に近いもの：Damphouse本体 hv-world.js は '+capMB((m.largest.find(f=>f.name==='hv-world.js')||{}).bytes||0)+' で、上限の目安 5.24MB に近い。ここへ素材を足すと送れなくなるため、重い素材は分けて後から読み込む必要がある。</div>'+
+    '<div class="setlabel" style="margin-top:12px">この端末に保存されている分</div><div id="datadevstorage" class="syncstat">測っている…</div></div>';
+}
+function dataDiagHTML(){
+  return '<div class="setbox"><div class="setlabel">いまの問題</div><div id="dataproblems" class="syncstat">測っている…</div>'+
+    '<div class="setrow" style="margin-top:10px"><button class="btn" onclick="dataDiagRefresh()">診断を更新</button></div></div>'+
+    dataCapacityHTML()+
+    '<div class="setbox" style="margin-top:12px"><div class="setlabel">描画と重さ</div><div id="datarender" class="syncstat">測っている…</div></div>'+
+    '<div class="setbox" style="margin-top:12px"><div class="setlabel">読み込み</div><div id="dataloading" class="syncstat">測っている…</div></div>'+
+    '<div class="setbox" style="margin-top:12px"><div class="setlabel">重さの原因候補</div><div id="datacauses" class="syncstat">測っている…</div></div>'+
+    '<div class="setlabel" style="margin:16px 0 8px">フリーズ診断</div>'+diagPanelHTML();
+}
+function dataViewLabel(){
+  const v=(typeof currentView!=='undefined')?currentView:'';
+  return ({home:'Damphouse',settings:'設定',list:'日記',todo:'Todo',memo:'メモ',charm:'人間的魅力',money:'家計簿',assets:'素材図鑑'})[v]||v||'不明';
+}
+function dataLocalStorageGroups(){
+  const groups={'日記・Todo・メモ・家計簿などの保存データ':0,'設定':0,'音楽・映画の一時保存':0,'その他':0};
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i)||''; const v=localStorage.getItem(k)||'';
+      const bytes=(k.length+v.length)*2;
+      if(/bgm|video|clip|loading|vpB64/i.test(k)) groups['音楽・映画の一時保存']+=bytes;
+      else if(/diary|todo|memo|money|charm|entries/i.test(k)) groups['日記・Todo・メモ・家計簿などの保存データ']+=bytes;
+      else if(/setting|mode|vol|sound|display|legacy|hvRes|font/i.test(k)) groups['設定']+=bytes;
+      else groups['その他']+=bytes;
+    }
+  }catch(e){}
+  return groups;
+}
+async function dataDiagRefresh(){
+  const probEl=$('dataproblems'), renEl=$('datarender'), loadEl=$('dataloading'), causeEl=$('datacauses'), devEl=$('datadevstorage');
+  if(!probEl) return;
+  const problems=[], causes=[];
+  const m=capacityManifest();
+  /* device storage */
+  try{
+    const groups=dataLocalStorageGroups();
+    let html=Object.keys(groups).map(k=>esc(k)+' '+capMB(groups[k])).join('<br>');
+    if(navigator.storage&&navigator.storage.estimate){
+      const est=await navigator.storage.estimate();
+      if(est&&est.usage!=null) html+='<br>端末の一時保存（ブラウザ全体の目安） '+capMB(est.usage)+(est.quota?'／上限の目安 '+capMB(est.quota):'');
+      if(est&&est.quota&&est.usage/est.quota>0.8) problems.push('端末の一時保存が上限に近い。次にすること：使っていない曲や映画の読み込みを増やさず、ブラウザの保存容量を確認する。');
+    }
+    if(window.caches){
+      const keys=await caches.keys(); let count=0;
+      for(const k of keys){ const c=await caches.open(k); count+=(await c.keys()).length; }
+      html+='<br>一時保存の入れ物 '+keys.length+'個、保存済みファイル '+count+'件';
+    }
+    if(devEl) devEl.innerHTML=html;
+  }catch(e){ if(devEl) devEl.textContent='端末保存分を測れなかった。'; }
+  /* rendering */
+  let frameText='描画の速さは測っている…';
+  const ld=window.LegacyDisplay;
+  const ldState=ld&&ld.getState?ld.getState():null;
+  const light=ld&&ld.isLight?ld.isLight():false;
+  const canvases=Array.from(document.querySelectorAll('canvas'));
+  const videos=Array.from(document.querySelectorAll('video'));
+  const playingVideos=videos.filter(v=>!v.paused&&!v.ended).length;
+  const cityOpen=!!window.__damplowCityOpen;
+  let world=null; try{ if(window.HVWorld&&HVWorld.getDiag) world=HVWorld.getDiag(); }catch(e){}
+  if(renEl) renEl.innerHTML=
+    '現在の画面：'+esc(dataViewLabel())+(cityOpen?'／Dampcity表示中':'')+'<br>'+
+    '画面の大きさ：'+window.innerWidth+'×'+window.innerHeight+'、細かさの倍率 '+(window.devicePixelRatio||1)+'<br>'+
+    (ldState?('画面の質感：'+esc(ld.label())+'、内部解像度 UI '+ldState.params.uiRes+'／3D '+ldState.params.worldRes+'／動画 '+ldState.params.videoRes+'<br>'):'')+
+    '重いフィルター：'+(light?'軽量化が働いていて、重いフィルターは切れている':'有効（軽量化はまだ働いていない）')+'<br>'+
+    '描画の面：'+canvases.length+'枚、動画：'+videos.length+'本（再生中 '+playingVideos+'本）<br>'+
+    '<span id="dataframes">'+frameText+'</span>'+
+    (world?('<br>Damphouse：最後の処理 '+esc(world.lastStage||'不明')+'、最後のフレーム '+(world.lastFrameAgeMs==null?'不明':Math.round(world.lastFrameAgeMs)+'ms前')+'、品質段 '+esc(String(world.qualityLevel))):'<br>Damphouse：まだ起動していない');
+  if(light) causes.push('この端末では軽量化が働いている。画面の質感の重いフィルターは切れているので、重さの主因はそこではない可能性が高い。');
+  else if(ldState&&ldState.preset!=='original') causes.push('画面の質感の重いフィルターが有効。重い時は「画面の質感」をOriginalにすると切り分けられる。');
+  if(playingVideos) causes.push('動画が再生中。街や家と同時に動くため重さに重なる。');
+  if(cityOpen) causes.push('Dampcity表示中。建物・車・人・イベントが多いほど重くなる。');
+  if(world&&world.payload&&(world.payload.queued||world.payload.active)) causes.push('Damphouse素材を後から読み込み中。読み込みが終わるまで一時的に重くなることがある。');
+  if(m){ const top=[].concat(m.publicGroups,m.privateGroups).sort((a,b)=>b.bytes-a.bytes)[0]; if(top) causes.push('容量で一番大きいのは「'+top.name+'」'+capMB(top.bytes)+'。ただし非公開分は選んだ分だけ取得する。'); }
+  /* loading + freeze diag collect */
+  let diag=null;
+  try{ if(window.__damplowDiag) diag=await window.__damplowDiag.collect(); }catch(e){}
+  if(loadEl){
+    let resources=0; try{ resources=performance.getEntriesByType('resource').length; }catch(e){}
+    loadEl.innerHTML='読み込み済みの部品：'+resources+'件<br>'+
+      (world&&world.payload?('Damphouse素材：完了 '+world.payload.done+'、実行中 '+world.payload.active+'、待ち '+world.payload.queued+'、エラー '+world.payload.errors+'<br>'):'Damphouse素材：まだ起動していない<br>')+
+      '後から読み込むもの：人物・家具・浴室・キッチン・ドラゴンなどの素材、選んだBGM、映画の場面。最初に全部は入れない。<br>'+
+      (diag?('版の混在：'+(diag.resourceCheck.mismatches.length?esc(diag.resourceCheck.mismatches.join(', ')):'なし')+'<br>同じ部品の重複読み込み：'+(diag.resourceCheck.duplicates.length?esc(diag.resourceCheck.duplicates.join(', ')):'なし')):'版の混在：測れなかった');
+  }
+  if(diag){
+    if(diag.resourceCheck.mismatches.length) problems.push('版の混在がある（'+diag.resourceCheck.mismatches.join(', ')+'）。次にすること：アプリを開き直して新しい版に揃える。');
+    if(diag.resourceCheck.duplicates.length) problems.push('同じ部品を重ねて読み込んでいる（'+diag.resourceCheck.duplicates.join(', ')+'）。');
+    if(diag.beat&&diag.beat.maxGapMs>1500) problems.push('処理が止まった間隔がある（最大 '+diag.beat.maxGapMs+'ms）。下のフリーズ診断で「描画だけ／動きだけ／定期処理なし」を切り替えて原因を分ける。');
+    if(diag.diagLevel) problems.push('フリーズ診断の切替が「'+diagLevelLabel()+'」になっている。通常に戻す時は下で「通常」を押す。');
+  }
+  if(world&&world.payload&&world.payload.errors) problems.push('Damphouse素材の読み込みエラーが '+world.payload.errors+'件ある。開き直しても残る場合は下の診断文をコピーして送る。');
+  if(world&&world.lastFrameAgeMs!=null&&world.lastFrameAgeMs>2500&&dataViewLabel()==='Damphouse') problems.push('Damphouseの描画が止まっている可能性がある（最後のフレーム '+Math.round(world.lastFrameAgeMs)+'ms前）。下のフリーズ診断を見る。');
+  if(causeEl) causeEl.innerHTML=causes.length?causes.map(esc).join('<br>'):'大きな原因候補は見当たらない。';
+  if(probEl) probEl.innerHTML=problems.length?problems.map(esc).join('<br>'):'問題なし。版の混在、読み込みエラー、描画停止は見つかっていない。';
+  const diagOut=$('diagout'); if(diagOut&&diag&&window.__damplowDiag) diagOut.textContent=window.__damplowDiag.text(diag);
+  /* frame sampler, stops when panel closes */
+  try{
+    const frames=[]; let last=0,n=0;
+    const tick=now=>{
+      if(settingsPanel!=='data') return;
+      if(last) frames.push(now-last); last=now;
+      if(++n<70){ requestAnimationFrame(tick); return; }
+      frames.sort((a,b)=>a-b);
+      const med=frames[Math.floor(frames.length/2)]||0, p90=frames[Math.floor(frames.length*0.9)]||0;
+      const el=$('dataframes');
+      if(el) el.textContent='直近の描画：真ん中 '+med.toFixed(1)+'ms、遅い側 '+p90.toFixed(1)+'ms（小さいほど軽い）';
+      if((med>25||p90>40)&&probEl&&probEl.textContent.indexOf('問題なし')===0)
+        probEl.textContent='描画が重い（真ん中 '+med.toFixed(1)+'ms、遅い側 '+p90.toFixed(1)+'ms）。次にすること：動画を止める、画面の質感をOriginalにする、イベントを終わらせる、の順で切り分ける。';
+    };
+    requestAnimationFrame(tick);
+  }catch(e){}
+}
 function renderSettingsMain(){
   $('settingsmain').innerHTML =
     '<div class="groupcard">'+
@@ -169,23 +312,17 @@ function renderSettingsMain(){
       srow(SICON.sound, 'サウンド', 'BGM ' + Math.round(bgmVol * 100) + '%・SE ' + (soundOn ? Math.round(soundVol * 100) + '%' : 'オフ'), "openSettingsPanel('sound')")+
       srow(SICON.sound, 'BGM', bgmZoneVal(), "openSettingsPanel('bgm')")+
     '</div>'+
-    (damplowPersonalVisible() ?
     '<div class="groupcard">'+
-      srow(SICON.db, 'データ', '', "openSettingsPanel('data')")+
-    '</div>' : '')+
-    '<div class="groupcard">'+
-      (damplowDeveloperMode() ? srow(SICON.db, 'フリーズ診断', diagLevelLabel(), "openSettingsPanel('diag')") : '')+
       srow(SICON.sound, 'クレジット', '', "openSettingsPanel('credits')")+
     '</div>'+
     (damplowDeveloperMode() ?
     '<button class="pillrow" onclick="openSettingsPanel(\'drive\')"><span class="ic">'+SICON.cloud+'</span><span class="lb">Google Drive 同期</span><span style="color:var(--muted)">'+esc(driveVal())+'</span><span class="chev">›</span></button>' : '')+
-    /* v7.224 (Shoma 2026-12-18 05:18): the current mode is
-       shown here, just above the 開発者モード / 公開モード
-       row -- not at the top of the app or of settings. */
-    '<div class="groupcard"><div style="padding:10px 0 12px">'+
-      '<div class="setlabel">今のモード：'+esc(damplowModeLabel())+'</div>'+
-      '<div class="syncstat">'+esc(damplowModeDetail())+'</div>'+
-    '</div></div>'+
+    /* v7.299 (Shoma 2026-12-18 13:36): 今のモード panel is
+       gone; データ sits in the same place, just above the
+       開発者モード / 公開モード row. */
+    '<div class="groupcard">'+
+      srow(SICON.db, 'データ', capacityTotalLabel(), "openSettingsPanel('data')")+
+    '</div>'+
     '<button class="pillrow" onclick="damplowToggleDeveloperModeRow()"><span class="ic">'+SICON.db+'</span><span class="lb">'+(damplowDeveloperMode() ? '公開モード' : '開発者モード')+'</span><span style="color:var(--muted)">'+(damplowDeveloperMode() ? '開発者モード中' : '通常表示')+'</span><span class="chev">›</span></button>';
 }
 
@@ -952,17 +1089,21 @@ function renderSettingsPanel(){
       '</div>');
   }
   else if(settingsPanel==='data'){
-    if(!damplowPersonalVisible() || !actressUnlocked){ settingsPanel=null; renderSettings(); return; }
-    p.innerHTML = panelShell('データ',
-      '<div class="setbox">'+
+    const personalOps = damplowPersonalVisible() && actressUnlocked;
+    p.innerHTML = panelShell('データ', dataDiagHTML()+
+      (personalOps ?
+      '<div class="setbox" style="margin-top:12px"><div class="setlabel">個人データの操作</div>'+
       '<div class="setrow"><button class="btn" onclick="document.getElementById(\'importfile\').click()">データを取り込む（JSON）</button><button class="btn" onclick="exportAllText()">全件テキスト出力</button></div>'+
       '<div class="setrow"><div class="setlabel">一部削除（年月を指定）</div><div style="display:flex; gap:8px;"><select class="textin" id="delyear" style="flex:1"></select><select class="textin" id="delmonth" style="flex:1"></select></div><button class="btn danger" onclick="partialDelete()">指定した年月を削除</button></div>'+
       '<div class="setrow"><button class="btn danger" onclick="fullDelete()">全データの削除</button></div>'+
-      '</div>');
-    const years=Array.from(new Set(DB.entries.map(e=>+e.date.slice(0,4)))).sort((a,b)=>b-a);
-    const cy=new Date().getFullYear(); if(!years.includes(cy)) years.unshift(cy);
-    $('delyear').innerHTML = years.map(y=>'<option value="'+y+'">'+y+'年</option>').join('');
-    $('delmonth').innerHTML = Array.from({length:12},(_,i)=>'<option value="'+pad2(i+1)+'">'+(i+1)+'月</option>').join('');
+      '</div>' : ''));
+    if(personalOps){
+      const years=Array.from(new Set(DB.entries.map(e=>+e.date.slice(0,4)))).sort((a,b)=>b-a);
+      const cy=new Date().getFullYear(); if(!years.includes(cy)) years.unshift(cy);
+      $('delyear').innerHTML = years.map(y=>'<option value="'+y+'">'+y+'年</option>').join('');
+      $('delmonth').innerHTML = Array.from({length:12},(_,i)=>'<option value="'+pad2(i+1)+'">'+(i+1)+'月</option>').join('');
+    }
+    dataDiagRefresh();
   }
 }
 function setFontSize(id){ DB.settings.fontSize=id; DB.settingsUpdatedAt=Date.now(); saveDB(); applyAppearance(); renderSettings(); scheduleSync(); }

@@ -1075,7 +1075,7 @@ function damplowSetAppMode(mode){
       if(typeof scheduleSync==='function') scheduleSync();
     }
   }else if(typeof settingsPanel!=='undefined' &&
-      (settingsPanel==='data'||settingsPanel==='drive'||settingsPanel==='diag')){
+      (settingsPanel==='drive'||settingsPanel==='diag') /* v7.299: データ診断は通常表示でも安全。個人操作は描画側で隠れる */){
     settingsPanel=null;
   }
   if(window.HVBGM && HVBGM.refreshMode) HVBGM.refreshMode();
