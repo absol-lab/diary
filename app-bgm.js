@@ -322,6 +322,7 @@
     "seibo-tachi-no-lullaby-instrumental": "https://lh3.googleusercontent.com/d/1qLBp1g97iMObujRdxJZ_WXgRgi9omYrL=w72",
     "guitar-hiki-instrumental": "https://lh3.googleusercontent.com/d/1mV_I2xym4rTLDGRuOqZHiBCH9Ae6NqRg=w72",
     "ai-no-hana-saku-toki-instrumental": "https://lh3.googleusercontent.com/d/1qRVEzqO4PqFZ_da5JTBYnexQT51ADjW3=w72",
+    "leisure-suit-preben": "https://lh3.googleusercontent.com/d/1qEsOApX2yJ_a8KWPOhsE9L0g3wS4PbDJ=w72",
     "betcover-yurei-instrumental": "https://lh3.googleusercontent.com/d/1iA0Y0AyCVNmaUUYhBLMQDIYlE1lsLJ4C=w72",
     "betcover-tooi-tooi-shinseki-instrumental": "https://lh3.googleusercontent.com/d/1iA0Y0AyCVNmaUUYhBLMQDIYlE1lsLJ4C=w72",
     "betcover-bosen-instrumental": "https://lh3.googleusercontent.com/d/1ni9y6Q7wAC_aiZVt0jqvdf4AjOfkFu0X=w72",
