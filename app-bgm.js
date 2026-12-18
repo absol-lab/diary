@@ -352,6 +352,17 @@
     "nirvana-all-apologies-instrumental": "https://lh3.googleusercontent.com/d/16drHlFH5JWXTxsseWMukMIun0xWAz_rf=w72",
     "blood-on-the-rooftops-instrumental": "https://lh3.googleusercontent.com/d/1xjkE7Y61ZnNYXdhgK_PzOgsgQIu9HEwP=w72",
     "something-in-the-way-instrumental": "https://lh3.googleusercontent.com/d/1gwVjkC0z6hEh2SFhXjfN6d0bzQr6y8rI=w72",
+    "fiona-apple-drumset-instrumental": "https://lh3.googleusercontent.com/d/1VO0nViqRgKtDQw1xeBg7D1bXd6EVtwn7=w72",
+    "fiona-apple-get-gone-instrumental": "https://lh3.googleusercontent.com/d/1oieTdedZilJo9Gl_9zeHbs6OwEYmVay-=w72",
+    "fiona-apple-fast-as-you-can-instrumental": "https://lh3.googleusercontent.com/d/1oieTdedZilJo9Gl_9zeHbs6OwEYmVay-=w72",
+    "fiona-apple-a-mistake-instrumental": "https://lh3.googleusercontent.com/d/1oieTdedZilJo9Gl_9zeHbs6OwEYmVay-=w72",
+    "aimee-mann-save-me-instrumental": "https://lh3.googleusercontent.com/d/1znqHwPtFraBCLp2KQ393F9H6Z3mHJp9d=w72",
+    "aimee-mann-momentum-instrumental": "https://lh3.googleusercontent.com/d/1znqHwPtFraBCLp2KQ393F9H6Z3mHJp9d=w72",
+    "aimee-mann-driving-sideways-instrumental": "https://lh3.googleusercontent.com/d/1znqHwPtFraBCLp2KQ393F9H6Z3mHJp9d=w72",
+    "the-police-o-my-god-instrumental": "https://lh3.googleusercontent.com/d/1Q--SEu-JjMciePZRUulM3Mx3NF0ssOqV=w72",
+    "nirvana-lithium-instrumental": "https://lh3.googleusercontent.com/d/1u9DH7teg36xUV2NH7dJH9bqQIs7P8qjQ=w72",
+    "yes-owner-of-a-lonely-heart-instrumental": "https://lh3.googleusercontent.com/d/1-DAdOyMdO7Ir84W2ZBh28muBFCojyDPQ=w72",
+    "yes-south-side-of-the-sky-instrumental": "https://lh3.googleusercontent.com/d/1XER7qHHH9mlLuJV6_8gwJaj4HJpthLNw=w72",
   };
   function jacketOf(t) { return JACKETS[t.id] || ""; }
   function trackOf(id) {
@@ -518,6 +529,48 @@
     'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;' +
     'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;' +
     '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">オフ</button></div>' +
+    /* v7.333 (Shoma 2026-12-18 17:41): the needed parts of
+       settings > sound also live here, where tracks are
+       picked -- EQ (音質調節), sound on/off, manner-mode
+       on/off -- folded away so the track list keeps its
+       room. Every control reads/writes the same shared
+       value as settings (setSoundOn / HVSetMannerMode /
+       HVSetEQBand), so the two places never disagree and
+       no second saved copy exists. */
+    '<div style="padding:0 6px 2px"><button type="button" id="hvBgmSoundToggle" aria-expanded="false" ' +
+    'style="width:100%;padding:6px 8px;font-family:inherit;font-size:14px;text-align:left;cursor:pointer;' +
+    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;' +
+    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;' +
+    '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">音質・サウンド ▸</button></div>' +
+    '<div id="hvBgmSoundBody" style="display:none;padding:2px 6px 6px">' +
+    '<div style="font-size:14px;line-height:1.3;padding:2px 0">イコライザー</div>' +
+    '<div id="hvBgmEqRows"></div>' +
+    '<div style="padding:4px 0 6px"><button type="button" id="hvBgmEqFlat" ' +
+    'style="padding:6px 12px;font-family:inherit;font-size:13px;cursor:pointer;' +
+    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;' +
+    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;' +
+    '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">フラットに戻す</button></div>' +
+    '<div style="display:flex;align-items:center;gap:4px;padding:2px 0">' +
+    '<span style="flex:1;font-size:14px;line-height:1.3">サウンド</span>' +
+    '<button type="button" id="hvBgmSoundOn" aria-pressed="false" style="padding:6px 14px;font-family:inherit;font-size:14px;cursor:pointer;'
+    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;'
+    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;'
+    '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">オン</button>' +
+    '<button type="button" id="hvBgmSoundOff" aria-pressed="false" style="padding:6px 14px;font-family:inherit;font-size:14px;cursor:pointer;'
+    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;'
+    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;'
+    '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">オフ</button></div>' +
+    '<div style="display:flex;align-items:center;gap:4px;padding:2px 0">' +
+    '<span style="flex:1;font-size:14px;line-height:1.3">マナーモードでも音を出す</span>' +
+    '<button type="button" id="hvBgmMannerOn" aria-pressed="false" style="padding:6px 14px;font-family:inherit;font-size:14px;cursor:pointer;'
+    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;'
+    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;'
+    '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">オン</button>' +
+    '<button type="button" id="hvBgmMannerOff" aria-pressed="false" style="padding:6px 14px;font-family:inherit;font-size:14px;cursor:pointer;'
+    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;'
+    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;'
+    '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">オフ</button></div>' +
+    '</div>' +
     '<div style="padding:4px 4px 0"><input id="hvBgmSearch" type="search" placeholder="曲名・アーティストで検索" ' +
     'autocomplete="off" style="width:100%;box-sizing:border-box;padding:6px 8px;font-family:inherit;font-size:16px;' +
     'background:#fff;color:#000;border:1px solid;border-color:#808080 #fff #fff #808080;' +
@@ -604,6 +657,94 @@
     audioUnlocked = true; setBackgroundValue(false);
     noteEl.textContent = "バックグラウンド再生オフ：アプリを離れたらBGMが止まるよ";
   });
+  var soundToggleEl = panel.querySelector("#hvBgmSoundToggle");
+  var soundBodyEl = panel.querySelector("#hvBgmSoundBody");
+  var soundOpen = false;
+  if (soundToggleEl) soundToggleEl.addEventListener("click", function () {
+    soundOpen = !soundOpen;
+    if (soundBodyEl) soundBodyEl.style.display = soundOpen ? "block" : "none";
+    soundToggleEl.setAttribute("aria-expanded", soundOpen ? "true" : "false");
+    soundToggleEl.textContent = soundOpen ? "音質・サウンド ▾" : "音質・サウンド ▸";
+    if (soundOpen) syncSoundSection();
+  });
+  /* EQ rows built from the shared band list so labels and
+     order always match settings. */
+  var eqRowsEl = panel.querySelector("#hvBgmEqRows");
+  var eqSliderEls = [], eqValEls = [];
+  if (eqRowsEl && window.HVEQBands) {
+    window.HVEQBands().forEach(function (b, i) {
+      var row = document.createElement("div");
+      row.innerHTML =
+        '<div style="display:flex;align-items:center;gap:6px;font-size:13px;line-height:1.3">' +
+        '<span style="flex:1"></span><span></span></div>' +
+        '<input type="range" min="-12" max="12" step="1" ' +
+        'style="width:100%;height:24px;margin:0;accent-color:#000080;touch-action:pan-y">';
+      row.firstChild.firstChild.textContent = b.label;
+      var val = row.firstChild.lastChild;
+      var sl = row.querySelector("input");
+      sl.id = "hvEqSlider" + i; val.id = "hvEqVal" + i;
+      sl.setAttribute("aria-label", "イコライザー " + b.label);
+      sl.addEventListener("input", function () {
+        if (window.HVSetEQBand) window.HVSetEQBand(i, sl.value);
+        syncSoundSection();
+      });
+      eqRowsEl.appendChild(row);
+      eqSliderEls.push(sl); eqValEls.push(val);
+    });
+  }
+  var eqFlatEl = panel.querySelector("#hvBgmEqFlat");
+  if (eqFlatEl) eqFlatEl.addEventListener("click", function () {
+    if (window.HVResetEQ) window.HVResetEQ();
+    syncSoundSection();
+    noteEl.textContent = "イコライザーをフラットに戻したよ";
+  });
+  var soundOnEl = panel.querySelector("#hvBgmSoundOn");
+  var soundOffEl = panel.querySelector("#hvBgmSoundOff");
+  if (soundOnEl) soundOnEl.addEventListener("click", function () {
+    if (typeof setSoundOn === "function") setSoundOn(true);
+    syncSoundSection();
+  });
+  if (soundOffEl) soundOffEl.addEventListener("click", function () {
+    if (typeof setSoundOn === "function") setSoundOn(false);
+    syncSoundSection();
+  });
+  var mannerOnEl = panel.querySelector("#hvBgmMannerOn");
+  var mannerOffEl = panel.querySelector("#hvBgmMannerOff");
+  if (mannerOnEl) mannerOnEl.addEventListener("click", function () {
+    if (window.HVSetMannerMode) window.HVSetMannerMode(true);
+    syncSoundSection();
+  });
+  if (mannerOffEl) mannerOffEl.addEventListener("click", function () {
+    if (window.HVSetMannerMode) window.HVSetMannerMode(false);
+    syncSoundSection();
+  });
+  function paintSegBtn(el, pressed) {
+    if (!el) return;
+    el.setAttribute("aria-pressed", pressed ? "true" : "false");
+    el.style.background = pressed ? "#000080" : "#c0c0c0";
+    el.style.color = pressed ? "#fff" : "#000";
+    el.style.borderColor = pressed ? "#000" : "#fff #000 #000 #fff";
+    el.style.boxShadow = pressed
+      ? "inset 1px 1px 0 #1084d0"
+      : "inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080";
+  }
+  function syncSoundSection() {
+    var snd = (typeof soundOn === "undefined") ? true : !!soundOn;
+    paintSegBtn(soundOnEl, snd);
+    paintSegBtn(soundOffEl, !snd);
+    var man = window.HVMannerMode ? !!window.HVMannerMode() : true;
+    paintSegBtn(mannerOnEl, man);
+    paintSegBtn(mannerOffEl, !man);
+    if (window.HVEQGains) {
+      var gains = window.HVEQGains();
+      (eqSliderEls || []).forEach(function (sl, i) {
+        var g = gains[i] || 0;
+        if (document.activeElement !== sl) sl.value = g;
+        if (eqValEls[i])
+          eqValEls[i].textContent = (g > 0 ? "+" : "") + Math.round(g) + "dB";
+      });
+    }
+  }
   var shuffleEl = panel.querySelector("#hvBgmShuffle");
   var orderEl = panel.querySelector("#hvBgmOrder");
   var orderBarEl = panel.querySelector("#hvBgmOrderBar");
@@ -684,6 +825,7 @@
     btn.setAttribute("aria-pressed", listOpen ? "true" : "false");
     syncVolume();
     syncBackground();
+    syncSoundSection();
     if (loadingEl) {
       if (lt) {
         /* v7.239 (Shoma 06:14): the spinning mark itself sits
