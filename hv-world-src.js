@@ -3219,26 +3219,85 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           var key = src.name + (redFrame ? "-redFrame" : "");
           if (!matClones[key]) {
             var c = src.clone(key + "-" + o.id);
+            var isGlass = src.name.indexOf("Glass") === 0;
+            var isScreen = src.name.indexOf("Mesh") === 0;
             c.maxSimultaneousLights = hvLightCap;
-            if ("directIntensity" in c) c.directIntensity = 2.6;
+            /* v7.318 (Shoma 2026-12-18 15:38): the generic
+               imported-model repayment (directIntensity 2.6)
+               turned near-white PVC and clearcoat glass into
+               glowing white boards at house exposure. Windows
+               sit in the wall opening and take daylight, so
+               use window-scale light and warm grey PVC. */
+            if ("directIntensity" in c)
+              c.directIntensity = isGlass ? 0.55 :
+                isScreen ? 0.8 : redFrame ? 1.5 : 1.25;
+            if ("environmentIntensity" in c)
+              c.environmentIntensity = isGlass ? 0.35 : 0.6;
             if ("emissiveIntensity" in c) c.emissiveIntensity = 0;
+            if (c.emissiveColor) c.emissiveColor.set(0, 0, 0);
             if ("metallic" in c && c.metallic > 0.5) {
               c.metallic = 0.25;
               if ("roughness" in c)
                 c.roughness = Math.max(c.roughness, 0.3);
             }
-            if (redFrame && "useVertexColors" in c)
-              c.useVertexColors = true;
+            if (c.albedoColor) {
+              if (isGlass) c.albedoColor.set(0.28, 0.42, 0.5);
+              else if (isScreen) c.albedoColor.set(0.08, 0.09, 0.1);
+              else if (redFrame) c.albedoColor.set(1, 1, 1);
+              else if (src.name.indexOf("PVC_White") === 0)
+                c.albedoColor.set(0.58, 0.56, 0.51);
+              else if (src.name.indexOf("Plastic_White") === 0)
+                c.albedoColor.set(0.5, 0.49, 0.45);
+              else if (src.name.indexOf("Alu_Grey") === 0)
+                c.albedoColor.set(0.42, 0.43, 0.42);
+            }
+            if (isGlass || isScreen) {
+              c.alpha = isGlass ? 0.12 : 0.16;
+              c.transparencyMode =
+                StandardMaterial.MATERIAL_ALPHABLEND;
+              c.disableDepthWrite = true;
+              if ("roughness" in c)
+                c.roughness = isGlass ? 0.12 : 0.8;
+              if ("metallic" in c) c.metallic = 0;
+              if (c.clearCoat) {
+                c.clearCoat.isEnabled = false;
+                c.clearCoat.intensity = 0;
+              }
+            }
+            if ("useVertexColors" in c)
+              c.useVertexColors = !!redFrame;
             c.backFaceCulling = false;
             matClones[key] = c;
           }
           return matClones[key];
+        }
+        function paintWindowFrame(m) {
+          /* The sill ledge is part of the same primitive
+             (local y <= 0.10, projecting to z=0.11) and must
+             stay white, so colour by vertex: outer frame
+             brick red, sill white. Geometry is shared by
+             clones and the values are identical. This must
+             run before multi-material handling: Window_Frame
+             has Dark + PVC_White submaterials, and v7.314
+             returned through that branch before painting,
+             which is why the frame was not red on device. */
+          var pos = m.getVerticesData("position");
+          if (!pos) return;
+          var cols = [];
+          for (var vi = 0; vi < pos.length; vi += 3) {
+            if (pos[vi + 1] > 0.105)
+              cols.push(0.46, 0.035, 0.025, 1);
+            else cols.push(1, 1, 1, 1);
+          }
+          m.setVerticesData("color", cols);
+          m.useVertexColors = true;
         }
         function windowMaterial(m) {
           var src = m.material;
           if (!src) return src;
           var isOuterFrame =
             m.name.indexOf("Window_Frame") === 0;
+          if (isOuterFrame) paintWindowFrame(m);
           if (src.subMaterials) {
             var key = src.name + (isOuterFrame
               ? "-redFrameMulti" : "-multi");
@@ -3255,24 +3314,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           }
           var redFrame = isOuterFrame &&
             src.name.indexOf("PVC_White") === 0;
-          if (redFrame) {
-            /* The sill ledge is part of the same primitive
-               (local y <= 0.10, projecting to z=0.11) and
-               must stay white, so colour by vertex: outer
-               frame #9b2c24, sill white. Geometry is shared
-               by clones and the values are identical. */
-            var pos = m.getVerticesData("position");
-            if (pos) {
-              var cols = [];
-              for (var vi = 0; vi < pos.length; vi += 3) {
-                if (pos[vi + 1] > 0.105)
-                  cols.push(0.34, 0.025, 0.018, 1);
-                else cols.push(1, 1, 1, 1);
-              }
-              m.setVerticesData("color", cols);
-              m.useVertexColors = true;
-            }
-          }
           return cloneMat(src, redFrame);
         }
         for (var ui = 0; ui < nUnit; ui++) {
@@ -3283,23 +3324,44 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             cz + right[1] * off);
           root.rotationQuaternion = null;
           root.rotation.y = sideRot[o.side];
-          root.scaling.set(unitW / 1.68, h / 1.2, -1);
+          /* Model depth is 0.17m; the exterior wall is
+             0.12m. At full depth the unit projected from
+             both faces and read as a board stuck on the
+             wall. 0.72 keeps the judged depth reversal,
+             fits the reveal, and leaves only the sill
+             projecting outdoors. Width/height still match
+             the opening exactly. */
+          root.scaling.set(unitW / 1.68, h / 1.2, -0.72);
           root.setEnabled(true);
           root.getChildMeshes().forEach(function (m) {
             m.isPickable = false;
             m.receiveShadows = true;
             m.metadata = { noReflect: true };
             if (m.material) m.material = windowMaterial(m);
-            if (m.getTotalVertices && m.getTotalVertices() > 0)
-              addCaster(m);
+            /* No shadow caster: sash meshes contain their
+               glass primitive, so casting made a solid pane
+               shadow and blocked the daylight the opening
+               exists to admit. Depth testing still gives
+               correct furniture/person occlusion. */
+            m.renderingGroupId = 1;
             groups[o.group].push(m);
-            var isGlass = m.material &&
-              (m.material.name.indexOf("Glass") === 0 ||
-               m.material.name.indexOf("Mesh") === 0);
-            extWalls.push({ mesh: m, material: m.material,
-              side: o.side, plane: o.plane, axis: o.axis,
-              dir: o.dir, glass: !!isGlass, frame: !isGlass,
-              group: o.group, bld: o.bld });
+            var materials = m.material && m.material.subMaterials
+              ? m.material.subMaterials : [m.material];
+            materials.forEach(function (material) {
+              if (!material) return;
+              var transparent =
+                material.name.indexOf("Glass") === 0 ||
+                material.name.indexOf("Mesh") === 0;
+              var baseAlpha = transparent ? material.alpha : 1;
+              extWalls.push({ mesh: m, material: material,
+                side: o.side, plane: o.plane, axis: o.axis,
+                dir: o.dir, glass: transparent,
+                frame: !transparent, baseAlpha: baseAlpha,
+                ghostAlpha: transparent ? baseAlpha : 0.4,
+                noDepthWrite: transparent,
+                keepRenderGroup: true,
+                group: o.group, bld: o.bld });
+            });
           });
           root.getChildTransformNodes().forEach(function (n) {
             if (/\.Slider$/.test(n.name)) o.sliders.push(n);
@@ -16340,13 +16402,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         // v5.78: window frames/glass ghosted to 0.10 with their
         // wall and vanished -- the window must still read
         w.material.alpha = ghost
-          ? (w.frame ? 0.4 : w.glass ? Math.max(FRONT_ALPHA, glassBaseAlpha) : FRONT_ALPHA)
-          : (w.glass ? glassBaseAlpha : 1);
+          ? (w.ghostAlpha == null
+              ? (w.frame ? 0.4 : w.glass ? Math.max(FRONT_ALPHA, glassBaseAlpha) : FRONT_ALPHA)
+              : w.ghostAlpha)
+          : (w.glass
+              ? (w.baseAlpha == null ? glassBaseAlpha : w.baseAlpha)
+              : 1);
         w.material.transparencyMode = (ghost || w.glass)
           ? StandardMaterial.MATERIAL_ALPHABLEND
           : StandardMaterial.MATERIAL_OPAQUE;
-        w.material.disableDepthWrite = ghost;
-        w.mesh.renderingGroupId = ghost ? 1 : 0;
+        w.material.disableDepthWrite = w.noDepthWrite || ghost;
+        if (!w.keepRenderGroup)
+          w.mesh.renderingGroupId = ghost ? 1 : 0;
       }
     });
     /* v5.75 (Shoma: room walls barely transparent, cannot see
