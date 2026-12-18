@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.268">
+<meta name="app-version" content="7.271">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -535,7 +535,7 @@ try{
     var pct=0, scripts=false, update=false, world=false, done=false,
       essentialError=false, loading=false, generation=0, stageIndex=0, pendingView='home',
       essentialPromise=null, settingsPending=false, entered=false,
-      worldWanted=false, worldWaived=false, worldWaitTimer=null;
+      worldWanted=false, worldWaived=false, worldWaitTimer=null, worldFailedAt=0;
     /* v7.51/v7.53: START-only password prompt, login first
        and Loading second. v7.144 removed it with the start
        screen; v7.148 restored only the screen, so START
@@ -1266,7 +1266,7 @@ try{
       return new Promise(function(resolve,reject){
         var sc=document.createElement('script');
         var settled=false;
-        var timer=setTimeout(function(){ done(new Error('hv-world.js timeout')); },25000);
+        var timer=setTimeout(function(){ done(new Error('hv-world.js timeout')); },60000);
         function done(err){
           if(settled) return; settled=true; clearTimeout(timer);
           if(err){ try{ sc.remove(); }catch(e){} reject(err); }
@@ -1277,7 +1277,7 @@ try{
            serve the broken cached bundle first on every
            device. Releases that do not touch the bundle
            keep the previous URL and its cache. */
-        sc.src='hv-world.js?v='+SHELL_Q+(retry?('&r='+retry+'_'+Date.now()):'');
+        sc.src='hv-world.js?v='+SHELL_Q+(retry>=3?('&r='+retry+'_'+Date.now()):'');
         sc.async=true;
         sc.onload=function(){
           if(window.HVWorld) done(null);
@@ -1290,6 +1290,11 @@ try{
     function startWorldLoad(){
       if(startUnlockBlocking()) return; /* v7.54: world waits for password */
       worldWanted=true;
+      /* v7.269: after a waived failure (entered without the
+         world), a later ensureWorld retries from scratch --
+         but not in a hot loop. */
+      if(worldWaived&&!window.HVWorld&&!worldStarted&&
+         Date.now()-worldFailedAt>10000){ worldTries=0; }
       if(window.HVWorld){
         if(window.HVWorld.setActive) HVWorld.setActive(true);
         worldArrived(); return;
@@ -1314,9 +1319,23 @@ try{
           worldArrived();
         }).catch(function(){
           worldTries++;
-          if(worldTries>=8){
+          if(worldTries>=5){
             worldStarted=false;
-            if(loading&&!entered&&!worldWaived) fail();
+            /* v7.269 (Mac ERROR 85%): essentials were done
+               (85%) and only the 5MB world bundle had failed
+               its retries -- a slow tethered download hit the
+               old 25s timeout, every cache-busting retry
+               restarted it from zero, and fail() trapped the
+               whole app on Loading. The world is one screen,
+               not the app: waive it, enter safely (personal
+               areas stay hidden on an unconnected device),
+               and let ensureWorld retry it in place later. */
+            if(!entered&&scripts&&!worldWaived){
+              worldWaived=true; worldFailedAt=Date.now();
+              world=true; set(98);
+              if(status&&loading) status.textContent='Damphouseは後で読み込みます';
+              maybe();
+            }else if(loading&&!entered&&!worldWaived) fail();
             return;
           }
           setTimeout(attempt,Math.min(15000,700*Math.pow(2,Math.min(worldTries,5))));
@@ -1407,6 +1426,14 @@ try{
       if(window.HVWorld&&HVWorld.setWarmup) HVWorld.setWarmup(false);
       if(window.HVWorld&&HVWorld.setActive) HVWorld.setActive(true);
       if(window.__damplowWarmLazy) __damplowWarmLazy();
+      /* v7.269: deferred house payloads (bath/kitchen/trees/
+         cctv/duck/easels/clones) start only after entry, so a
+         fresh low-memory device reaches the basic screen
+         before those imports compete with first operation. */
+      setTimeout(function(){
+        try{ if(window.HVWorld&&HVWorld.releaseDeferredPayloads)
+          HVWorld.releaseDeferredPayloads(); }catch(e){}
+      },3000);
       scheduleFirstVisitWarm();
     }
     function maybe(){
@@ -1528,12 +1555,19 @@ try{
        boot clip fetch now waits for the loading audio
        (4s cap); and the other rotation tracks are
        prefetched into cache behind the title screen so a
-       rotation cache miss stops paying the relay fetch. */
+       rotation cache miss stops paying the relay fetch.
+       v7.271 (Shoma 2026-12-18 10:39-10:41): the first
+       1.82s of the Hammer file -- near-silence, a
+       notification-like decaying tone, then near-silence
+       again -- is cut from the audio itself. The approved
+       head-cut file starts at the main onset under a new
+       relay file name, so a device cache of the old head
+       cannot survive; rotation order is unchanged. */
     var BOOT_LOADING_AUDIO_TRACKS=[
       {file:'damplow-loading-audio.json',bytes:303744},
       {file:'damplow-loading-audio-bad-boys-64k.json',bytes:1782398,
        title:'Bad Boys'},
-      {file:'damplow-loading-audio-cant-touch-this-loop.json',bytes:974306,
+      {file:'damplow-loading-audio-cant-touch-this-headcut.json',bytes:945467,
        title:"Can't Touch This"}
     ];
     var BOOT_LOADING_AUDIO_CACHE='damplow-loading-audio-v1';
@@ -2281,7 +2315,7 @@ try{
     };
     (function watchWorld(){
       var baseFrames=null, relayWaitSince=null;
-      var proofFrames=null, warmSince=null;
+      var proofFrames=null, warmSince=null, busySince=null;
       function relaySettled(ls){
         function one(state,ready){
           return ready||state==='waiting-relay'||state==='retry-wait';
@@ -2295,7 +2329,7 @@ try{
         return Date.now()-relayWaitSince>10000;
       }
       function tick(){
-        if(world) return;
+        if(world&&!worldWaived) return;
         var cv=document.getElementById('hvWorldCanvas');
         var ready=!!(window.HVWorld&&cv&&cv.width>40&&cv.height>40);
         if(!ready){ baseFrames=null; requestAnimationFrame(tick); return; }
@@ -2314,6 +2348,22 @@ try{
         var ls=(window.HVWorld.getLoadState)
           ? HVWorld.getLoadState() : null;
         if(ls&&ls.busy){
+          /* v7.269: core payloads still finish behind Loading
+             on a normal device, but a slow fresh device must
+             not sit there indefinitely (headless fresh desktop
+             was still draining core jobs at 55s). After 40s,
+             if the house is demonstrably drawing, enter and
+             let the one-at-a-time queue finish in place;
+             deferred fixtures stay behind it. */
+          if(busySince==null) busySince=Date.now();
+          if(Date.now()-busySince>40000&&ls.activeMeshes>40&&
+             ls.drawCalls>20&&loading&&!entered){
+            if(window.HVWorld.setWarmup) HVWorld.setWarmup(false);
+            world=true; worldWaived=false; worldArrived(); set(98);
+            if(status&&loading)
+              status.textContent='Damphouseの残りは後で読み込みます';
+            maybe(); return;
+          }
           baseFrames=null; proofFrames=null; warmSince=null;
           if(window.HVWorld.setWarmup) HVWorld.setWarmup(true);
           var total=Math.max(1,ls.done+ls.queued+ls.active);
@@ -2338,7 +2388,7 @@ try{
         if(window.HVWorld.setWarmup) HVWorld.setWarmup(true);
         var fc=(window.HVWorld.getFrameCount)
           ? HVWorld.getFrameCount() : null;
-        if(fc==null){ world=true; worldArrived(); set(98); maybe(); return; }
+        if(fc==null){ world=true; worldWaived=false; worldArrived(); set(98); maybe(); return; }
         if(baseFrames==null){ baseFrames=fc; warmSince=Date.now(); }
         var drawn=!!(ls&&ls.sceneReady&&ls.activeMeshes>40&&ls.drawCalls>20);
         if(drawn){
@@ -2355,7 +2405,7 @@ try{
           ls.drawCalls>20)||warmMs>60000;
         if((proofFrames!=null&&fc>=proofFrames+3&&fc>=baseFrames+6)||fallback){
           if(window.HVWorld.setWarmup) HVWorld.setWarmup(false);
-          world=true; worldArrived(); set(98);
+          world=true; worldWaived=false; worldArrived(); set(98);
           if(status&&loading) status.textContent='Please wait...';
           maybe(); return;
         }

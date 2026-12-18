@@ -582,7 +582,8 @@ function resetDestruction(){
  if(typeof lokiEvent!=="undefined"){
   lokiEvent.phase="idle";lokiEvent.enemies=[];
   lokiEvent.shots=[];lokiEvent.defenders=[];
-  lokiEvent.hero=null;}
+  lokiEvent.hero=null;lokiEvent.pending=false;
+  lokiEvent.gzPending=false;lokiEvent.gzDelay=0;}
  gzDebris.length=0;gzDust.length=0;gzFire.length=0;gzPrints.length=0;
  cars.length=0;peds.length=0;trainReset();
  [gz,kg,kong,ultra].forEach(function(k){
@@ -17692,6 +17693,118 @@ var GZ_TALK_SCENES=[
   "小学生「もう帰れる？」",
   "母親「確認が終わったらね。今日はよく頑張ったね」"])
 ];
+/* NPC persona dialogue, city side (Shoma 2026-12-18
+   10:39-10:41). Town speakers are archetypes, not named
+   individuals, so each archetype gets a core, a voice and
+   explicit never-say rules. Authored scenes are filtered
+   through those rules at generation time: a line that
+   contradicts its speaker is removed from the candidates,
+   not merely made less likely. Children never use adult or
+   news vocabulary, officials never panic in slang, sea
+   people never talk like office workers, and so on. */
+var GZ_TALK_PERSONAS=[
+ {key:"child",who:/^(小学生|子供)$/,
+  core:"見えたものだけを、短い言葉で言う。怖さは親にくっつく形で出る",
+  voice:"短文、具体物、質問",
+  never:[/咆哮|避難指示|観測装置|封鎖|内陸|特番|浮上|生体反応|航跡|沿岸部|復旧|駆逐艦|海神作戦|フロン|震電|会社|家賃|残業/],
+  neverText:"大人の言葉、ニュース用語、仕事や金の心配"},
+ {key:"parent",who:/^(母親|父親)$/,
+  core:"まず子どもを守る。自分の怖さは後回しにする",
+  voice:"短い指示と安心させる言葉。手をつなぐ、離れない",
+  never:[/どうでもいい|子供を置いていく|置いて逃げ|勝手にしろ|知らない/],
+  neverText:"子どもを見捨てる言い方、投げやりな態度"},
+ {key:"elder",who:/近所のお(ばあ|じい)さん/,
+  core:"長く海のそばで暮らした経験で見る。急がず、体の心配が先",
+  voice:"ゆっくり、昔の話と生活の知恵",
+  never:[/ワクワク|最高|やばい|マジで|バズる/],
+  neverText:"若者言葉、はしゃぐ言い方"},
+ {key:"student",who:/^(高校生|学生|友達)$/,
+  core:"見たものを友達と確かめ合う。不安を冗談でごまかす",
+  voice:"砕けた言い方、短い相づち、スマホと学校の距離感",
+  never:[/了解しました|避難指示に従い|観測装置|作戦本部/],
+  neverText:"公式発表のような言い方"},
+ {key:"worker",who:/^(会社員|同僚|通勤客|客)$/,
+  core:"仕事と帰り道と家族の段取りで考える",
+  voice:"丁寧だが生活の言葉。電車、会社、連絡",
+  never:[/ママ|こわいよ|遊ぼう|作戦本部|駆逐艦/],
+  neverText:"子どもっぽい言い方、軍の言葉"},
+ {key:"shop",who:/^(コンビニ店員|店員|店の人|市場の人)$/,
+  core:"客と店と品物を守る。土地の客の顔を知っている",
+  voice:"接客の丁寧さと、商売の具体性",
+  never:[/勝手にしろ|知らん|どうでもいい|逃げろ/],
+  neverText:"客への乱暴な言い方"},
+ {key:"official",who:/^(警官|駅員|消防団員|海保職員|自衛隊|作戦本部|駆逐艦|震電|速報|漁協の人|漁協|観測所|海保|見張り)$/,
+  core:"役割で話す。事実と指示だけを、落ち着いて伝える",
+  voice:"短い報告、指示、確認。感情は出さない",
+  never:[/怖い|助けて|やばい|マジで|どうでもいい|分からないけど逃げて/],
+  neverText:"パニック、俗語、投げやりな指示"},
+ {key:"sea",who:/^(漁師|船員|船長|機関士|港の作業員|作業員|釣り人|近くの釣り人)$/,
+  core:"海と船と天気で判断する。無理をしない引き際を知っている",
+  voice:"船の言葉、潮と風、短い確認と了解",
+  never:[/会社|残業|電車が遅れ|会議|家賃/],
+  neverText:"陸の仕事の言葉"},
+ {key:"neighbor",who:/^(近所の人|市民|先生)$/,
+  core:"近所の顔と家族を気にかける。助け合いは具体的な手の貸し方で出る",
+  voice:"生活の言葉、声かけ、確認",
+  never:[/作戦本部|駆逐艦|観測装置|どうでもいい/],
+  neverText:"軍や観測の専門用語、投げやりな言い方"}
+];
+function gzTalkPersonaFor(who){
+ for(var i=0;i<GZ_TALK_PERSONAS.length;i++)
+  if(GZ_TALK_PERSONAS[i].who.test(who))return GZ_TALK_PERSONAS[i];
+ return null;
+}
+function gzTalkLineFitsPersona(line){
+ var m=/^([^「]+)「([\s\S]*)」$/.exec(line||"");
+ if(!m)return true; /* narration/news without a speaker */
+ var persona=gzTalkPersonaFor(m[1].trim());
+ if(!persona)return true;
+ return !persona.never.some(function(re){return re.test(m[2]);});
+}
+function gzTalkSceneFitsPersona(scene){
+ return scene.lines.every(gzTalkLineFitsPersona);
+}
+/* Extra archetype scenes for situations the authored pool
+   covered thinly: hunger, boredom, rain, night and meeting
+   somebody, each in that archetype's own voice. */
+GZ_TALK_SCENES.push(
+ gzTalkScene("town","calm","rain",[
+  "小学生「靴の中まで濡れた」",
+  "母親「帰ったらすぐ靴下を替えよう。傘、こっちに寄せて」",
+  "小学生「水たまり、船みたい」"]),
+ gzTalkScene("town","calm","night",[
+  "近所のおじいさん「夜は足元が見えにくいね」",
+  "近所の人「懐中電灯を持ちました。一緒に歩きましょう」",
+  "近所のおじいさん「ありがとう。海の音だけはよく聞こえる」"]),
+ gzTalkScene("town","calm","",[
+  "会社員「昼を食べ損ねた。腹が鳴ってる」",
+  "同僚「駅前の店、まだ開いてるよ。先に行って」",
+  "会社員「助かる。夕方の会議までに戻る」"]),
+ gzTalkScene("town","calm","",[
+  "高校生「暇だな。海しか見るものがない」",
+  "友達「船が通るのを見てるだけで、意外と時間潰れるよ」",
+  "高校生「……今の船、昨日より大きい」"]),
+ gzTalkScene("sea","calm","",[
+  "漁師「腹が減った。沖で食う飯が一番うまい」",
+  "漁師「風が出る前に、網を上げよう」",
+  "漁師「そうだな。無理はしない」"]),
+ gzTalkScene("sea","calm","night",[
+  "船員「夜の湾は、明かりの数だけ船がいますね」",
+  "船長「明かりのない小舟に気をつけろ。目を離すな」",
+  "船員「了解。見張りを続けます」"]),
+ gzTalkScene("town","panic","",[
+  "小学生「お母さん、手が痛いくらい握ってる」",
+  "母親「ごめんね。でも離れないで。もう少しで広い場所だよ」",
+  "小学生「うん。走る」"]),
+ gzTalkScene("town","rampage","night",[
+  "近所のおばあさん「暗くて、家の鍵が見つからないの」",
+  "近所の人「私の明かりで探しましょう。まず避難所へ」",
+  "近所のおばあさん「薬は持ったよ。ありがとう」"]),
+ gzTalkScene("sea","rampage","",[
+  "船員「港の明かりが消えました」",
+  "船長「沖で待機する。家族への連絡は短く済ませろ」",
+  "船員「了解。無線は空けておきます」"])
+);
 var GZ_HARD_WORDS=["咆哮","避難指示","観測装置","封鎖","内陸",
  "特番","浮上","生体反応","航跡","沿岸部","復旧","配置",
  "駆逐艦","海神作戦","フロン","震電"];
@@ -17734,7 +17847,8 @@ function gzTalkRenderScene(scene,facts){
 function gzTalkGenerate(phase,ctxKind){
  var facts=gzTalkFacts(phase,ctxKind);
  var candidates=GZ_TALK_SCENES.filter(function(scene){
-  return gzTalkSceneFits(scene,phase,ctxKind,facts);
+  return gzTalkSceneFits(scene,phase,ctxKind,facts)&&
+   gzTalkSceneFitsPersona(scene);
  });
  if(!candidates.length)return null;
  /* Conditional scenes describe what is visibly happening now,
@@ -17851,6 +17965,10 @@ function gzOmenBeat(text,newsTitle){
  }
 }
 function gzStartLongOmen(route){
+ if(typeof lokiEvent!=="undefined"&&lokiEvent.phase!=="idle"){
+  lokiEvent.gzPending=true;gz.nextIn=Math.max(gz.nextIn||0,5);
+  return;
+ }
  gzEnsureCtx();gzLoadAudio();
  if(window.HVVideoPlayer&&HVVideoPlayer.preloadClip){
   HVVideoPlayer.preloadClip("damplow-video-godzilla-ship-chase.json");
@@ -18542,6 +18660,11 @@ function gzCacheCleanup(){
 }
 
 function gzStartOmen(route,alreadyWarned){
+ if(typeof lokiEvent!=="undefined"&&lokiEvent.phase!=="idle"){
+  lokiEvent.gzPending=true;
+  msg="ロキ襲来が終わったら、ゴジラが来る";updateStatus();
+  return;
+ }
  gzEnsureCtx();gzLoadAudio();
  /* v6.74: fetch both film clips during the omen so
     the ship chase and the beam start on the model's
@@ -18730,6 +18853,7 @@ function summonKaiju(kind){
    update returns immediately while the event is idle, so
    ordinary city operation pays nothing for it. */
 var lokiEvent={phase:"idle",t:0,spawned:0,kills:0,
+ pending:false,gzPending:false,gzDelay:0,
  leviSpawned:false,spawnT:0,pulseT:0,beat:0,
  enemies:[],shots:[],defenders:[],hero:null};
 function lokiPortalPos(){
@@ -18741,8 +18865,22 @@ function lokiSay(text,news){
  if(news&&typeof gzSocietyNews==="function")
   gzSocietyNews(news);
 }
+function lokiGodzillaActive(){
+ return typeof gz!=="undefined"&&gz.mode!=="absent";
+}
 function startLokiEvent(){
  if(lokiEvent.phase!=="idle")return false;
+ /* Shoma 2026-12-18 10:42: never overlap the Godzilla
+    event. If he is anywhere in his arc (omen, approach,
+    ashore, leaving, dead), queue the invasion and start
+    it only once he is fully absent -- anomaly log, talk,
+    sound, helicopters and town reaction never mix. */
+ if(lokiGodzillaActive()){
+  lokiEvent.pending=true;
+  msg="ゴジラの件が終わったら、ロキ襲来が始まる";
+  updateStatus();return false;
+ }
+ lokiEvent.pending=false;
  ensureStarkTower();
  gzEnsureCtx();gzLoadAudio();
  lokiEvent.phase="opening";lokiEvent.t=0;
@@ -18766,6 +18904,7 @@ function startLokiEvent(){
 }
 function lokiEndEvent(){
  lokiEvent.phase="idle";lokiEvent.t=0;
+ if(lokiEvent.gzPending)lokiEvent.gzDelay=3;
  lokiEvent.enemies=[];lokiEvent.shots=[];
  lokiEvent.defenders=[];lokiEvent.hero=null;
  gzAnomaly("光の輪は閉じ、襲来は終わった",
@@ -18822,7 +18961,18 @@ function lokiEnemyImpact(sh){
 }
 function lokiEventUpdate(dt){
  var ev=lokiEvent;
- if(ev.phase==="idle")return;
+ if(ev.phase==="idle"){
+  if(ev.gzDelay>0){
+   ev.gzDelay-=dt;
+   if(ev.gzDelay<=0&&ev.gzPending){
+    ev.gzPending=false;
+    gzStartOmen(godzillaRoute());
+   }
+  }else if(ev.pending&&!lokiGodzillaActive()){
+   startLokiEvent();
+  }
+  return;
+ }
  ev.t+=dt;
  var pp=lokiPortalPos();
  /* scripted beats: city reaction, defenders, hero */
@@ -27945,7 +28095,8 @@ window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_st
   t:+lokiEvent.t.toFixed(2),spawned:lokiEvent.spawned,
   kills:lokiEvent.kills,enemies:lokiEvent.enemies.length,
   defenders:lokiEvent.defenders.length,
-  hero:!!lokiEvent.hero,tower:[STARK_X,STARK_Y]};},
+  hero:!!lokiEvent.hero,pending:lokiEvent.pending,
+  gzPending:lokiEvent.gzPending,tower:[STARK_X,STARK_Y]};},
  getState:function(){var c=counts();var n=torideNowParts();
   return {funds:TORIDE_FUNDS_YEN,fundsLabel:formatYen(TORIDE_FUNDS_YEN),
   year:n.year,month:n.month,day:n.day,date:torideDateLabel(),
