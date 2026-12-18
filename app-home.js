@@ -665,7 +665,7 @@ function renderHome(){
     '.pmind-top .pmind-save{font-weight:700}' +
     '.pmind-photo button:focus-visible,.pmind-bigslider:focus-visible{' +
     'outline:1px dotted #000;outline-offset:-4px}' +
-    '.pmind-stage{flex:1 1 auto;min-height:0;position:relative;' +
+    '.pmind-stage{flex:1 1 auto;min-height:128px;position:relative;' +
     'margin:4px 4px 0;display:flex;align-items:center;' +
     'justify-content:center;background:#000;overflow:hidden;' +
     'border:1px solid;border-color:var(--win-shadow,#808080) ' +
@@ -686,7 +686,8 @@ function renderHome(){
     'var(--win-dark,#000) var(--win-light,#fff);' +
     'box-shadow:inset 1px 1px 0 var(--win-hi,#dfdfdf),' +
     'inset -1px -1px 0 var(--win-shadow,#808080)}' +
-    '.pmind-panel{flex:0 0 auto;margin-top:4px;' +
+    '.pmind-panel{flex:0 1 auto;min-height:0;overflow-y:auto;' +
+    'margin-top:4px;' +
     'background:var(--win-face,#c0c0c0);' +
     'border-top:1px solid var(--win-shadow,#808080);' +
     'box-shadow:inset 0 1px 0 var(--win-light,#fff);' +
@@ -765,20 +766,33 @@ function renderHome(){
     /* tone curve editor (Photoshop / Lightroom shape): channel
        buttons over a square curve with the photo histogram
        behind it, in the same bevelled window language. */
-    '.pmind-curve-wrap{padding:2px 10px 0}' +
-    '.pmind-chanrow{display:flex;gap:4px;justify-content:center;' +
-    'padding-bottom:5px}' +
-    '.pmind-chan{min-width:52px;min-height:26px;padding:3px 10px;' +
-    'font-size:12.5px;user-select:none}' +
+    /* v7.292 (feedback とびた 2026-12-18 12:25): the 300px
+       square curve plus panel chrome crushed the stage, so
+       the output photo itself was barely visible while
+       editing the curve. Curve is smaller, channel buttons
+       stand beside it, the stage keeps a minimum height and
+       the panel scrolls instead of crushing the preview. */
+    '.pmind-curve-wrap{display:flex;flex-wrap:wrap;gap:6px;' +
+    'align-items:flex-start;justify-content:center;' +
+    'padding:2px 10px 0}' +
+    '.pmind-chanrow{display:flex;flex-direction:column;gap:4px;' +
+    'order:2}' +
+    '.pmind-chan{min-width:52px;min-height:30px;padding:3px 10px;' +
+    'font-size:13px;font-weight:700;user-select:none}' +
     '.pmind-chan.on{font-weight:700}' +
-    '.pmind-curve{display:block;width:min(76vw,300px);' +
-    'aspect-ratio:1;margin:0 auto;background:#fff;touch-action:none;' +
+    '.pmind-curve{display:block;order:1;' +
+    'width:min(52vw,204px,30dvh);' +
+    'aspect-ratio:1;margin:0;background:#fff;touch-action:none;' +
     'border:1px solid;border-color:var(--win-shadow,#808080) ' +
     'var(--win-light,#fff) var(--win-light,#fff) ' +
     'var(--win-shadow,#808080);' +
     'box-shadow:inset 1px 1px 0 var(--win-dark,#000)}' +
-    '.pmind-curve-hint{text-align:center;font-size:11px;' +
-    'padding-top:4px;color:var(--win-ink,#000)}' +
+    '.pmind-curve-hint{order:3;flex-basis:100%;text-align:center;' +
+    'font-size:11px;padding-top:2px;color:var(--win-ink,#000)}' +
+    /* curve mode: compact chrome so the photo stays big */
+    '.pmind-curve-mode .pmind-foot{display:none}' +
+    '.pmind-curve-mode .pmind-tool{min-height:52px}' +
+    '.pmind-curve-mode .pmind-ic{height:24px}' +
     /* output resolution picker: segmented scale buttons */
     '.pmind-res-wrap{padding:4px 10px 2px}' +
     '.pmind-resrow{display:flex;gap:4px;justify-content:center}' +
@@ -1422,7 +1436,7 @@ function renderHome(){
       var chanBtns = {};
       PM_CHANS.forEach(function (ch) {
         var b = pmEl('button', 'pmind-chan win95-btn', ch[1]);
-        b.type = 'button';
+        b.type = 'button'; b.style.color = ch[2];
         b.setAttribute('aria-label', 'カーブ: ' + ch[1]);
         b.addEventListener('click', function () {
           curveChan = ch[0]; syncPanel(false);
@@ -1437,7 +1451,7 @@ function renderHome(){
         'トーンカーブ。タップで点を追加、ドラッグで調整');
       curveWrap.appendChild(curveCv);
       curveWrap.appendChild(pmEl('div', 'pmind-curve-hint',
-        'タップで点追加・ドラッグで調整・点をダブルタップで削除'));
+        '横:元の明るさ・縦:出力／タップで点追加・ドラッグで調整・ダブルタップで削除'));
       curveWrap.style.display = 'none';
       panel.appendChild(curveWrap);
 
@@ -1508,7 +1522,7 @@ function renderHome(){
         x.beginPath(); x.moveTo(0, H); x.lineTo(W, 0); x.stroke();
         x.setLineDash([]);
         var lut = pmCurveLut(pmCurves[curveChan]);
-        x.strokeStyle = col; x.lineWidth = 4;
+        x.strokeStyle = col; x.lineWidth = 7;
         x.beginPath();
         for (var v = 0; v < 256; v++) {
           var px = v / 255 * W, py = H - lut[v] / 255 * H;
@@ -1517,10 +1531,10 @@ function renderHome(){
         x.stroke();
         pmCurves[curveChan].forEach(function (p, idx) {
           x.beginPath();
-          x.arc(p[0] * W, H - p[1] * H, idx === dragIdx ? 15 : 11,
+          x.arc(p[0] * W, H - p[1] * H, idx === dragIdx ? 24 : 17,
             0, Math.PI * 2);
           x.fillStyle = '#fff'; x.fill();
-          x.strokeStyle = col; x.lineWidth = 4; x.stroke();
+          x.strokeStyle = col; x.lineWidth = 6; x.stroke();
         });
       }
       var dragIdx = -1;
@@ -1620,6 +1634,7 @@ function renderHome(){
       function syncPanel(scroll) {
         nameEl.textContent = selected[1];
         var isCurve = selected[0] === 'curve';
+        root.classList.toggle('pmind-curve-mode', isCurve);
         var isRes = selected[0] === 'resolution';
         sliderWrap.style.display = (isCurve || isRes) ? 'none' : '';
         curveWrap.style.display = isCurve ? '' : 'none';
@@ -2340,7 +2355,7 @@ function renderHome(){
     'Q16,28 38,26 Z" fill="#fffdf4" stroke="#222" ' +
     'stroke-width="2.5" stroke-linejoin="round" ' +
     'vector-effect="non-scaling-stroke"/></svg>';
-  function pmShowBubble(person, state, sx, sy, kind, durMs) {
+  function pmShowBubble(person, state, sx, sy, kind, durMs, fixedLine, fixedId) {
     pmCloseBubble();
     var speech = kind === 'speech';
     var root = pmEl('div',
@@ -2354,9 +2369,9 @@ function renderHome(){
         (PM_NAMES[person.key] || '住人') + 'の心の声');
       root.appendChild(name);
     }
-    var voice = pmEl('div', 'pmind-voice', speech
-      ? pmSpeechLine(person, state, Date.now())
-      : pmInnerVoice(person, state, Date.now()));
+    var voice = pmEl('div', 'pmind-voice', fixedLine ||
+      (speech ? pmSpeechLine(person, state, Date.now())
+      : pmInnerVoice(person, state, Date.now())));
     root.appendChild(voice);
     wrap.appendChild(root);
     /* Anchor = tail tip at (x, y), just above the head. Clamp by
@@ -2425,7 +2440,8 @@ function renderHome(){
       } catch (e) {}
     }, 4000);
     pmBubble = { root: root, key: person.key, timer: timer,
-      voiceTimer: voiceTimer, until: until };
+      voiceTimer: voiceTimer, until: until,
+      kind: speech ? 'speech' : 'thought', fixedId: fixedId || 0 };
   }
   /* Ambient speech: while residents are actually talking
      (activity 'talk'), one of them occasionally speaks in the
@@ -2433,15 +2449,61 @@ function renderHome(){
      user opened by tapping, and with long cooldowns so the
      house does not chatter constantly. */
   var pmSpeechCool = {}, pmSpeechLastAt = 0;
+  var pmHouseSpeechLastId = 0, pmHouseSpeechPending = null;
+  function pmShowHouseSpeech(speech) {
+    if (!speech || !speech.key || !speech.text) return false;
+    if (speech.id && speech.id <= pmHouseSpeechLastId) return false;
+    if (pmPhoto || !window.HVWorld || !window.HVWorld.getState ||
+        (typeof currentView !== 'undefined' && currentView !== 'home') ||
+        (pmBubble && pmBubble.kind === 'thought')) {
+      pmHouseSpeechPending = { speech: speech,
+        expiresAt: Date.now() + 12000 };
+      return false;
+    }
+    var state;
+    try { state = window.HVWorld.getState(); } catch (e) { return false; }
+    var people = pmPeople(state), person = null;
+    for (var i = 0; i < people.length; i++) {
+      if (people[i].key === speech.key) person = people[i];
+    }
+    if (!person) return false;
+    var r = wrap.getBoundingClientRect();
+    var head = pmProject(state, person.x, (person.y || 0) + 1.8,
+      person.z, r.width, r.height);
+    if (!head || head.x < -24 || head.x > r.width + 24 ||
+        head.y < -24 || head.y > r.height + 24) {
+      pmHouseSpeechPending = { speech: speech,
+        expiresAt: Date.now() + 12000 };
+      return false;
+    }
+    pmHouseSpeechLastId = speech.id || pmHouseSpeechLastId;
+    pmHouseSpeechPending = null;
+    pmSpeechLastAt = Date.now();
+    pmShowBubble(person, state, head.x, head.y, 'speech', 5600,
+      speech.text, speech.id || 0);
+    return true;
+  }
+  window.addEventListener('damplow-house-speech', function (e) {
+    try { pmShowHouseSpeech(e.detail); } catch (err) {}
+  });
   var pmSpeechWatch = setInterval(function () {
     try {
-      if (pmBubble || pmPhoto || !window.HVWorld ||
+      if (pmPhoto || !window.HVWorld ||
           !window.HVWorld.getState) return;
       if (typeof currentView !== 'undefined' &&
           currentView !== 'home') return;
+      if (pmBubble && pmBubble.kind === 'thought') return;
       var now = Date.now();
-      if (now - pmSpeechLastAt < 9000) return;
       var state = window.HVWorld.getState();
+      var houseSpeech = state && state.houseEvents &&
+        state.houseEvents.speech;
+      if (pmHouseSpeechPending &&
+          now < pmHouseSpeechPending.expiresAt &&
+          pmShowHouseSpeech(pmHouseSpeechPending.speech)) return;
+      if (houseSpeech && Date.now() < houseSpeech.untilEpoch &&
+          pmShowHouseSpeech(houseSpeech)) return;
+      if (pmBubble) return;
+      if (now - pmSpeechLastAt < 9000) return;
       var life = state && state.life && state.life.people;
       if (!life) return;
       var people = pmPeople(state);
@@ -2515,6 +2577,7 @@ function renderHome(){
   window.DamplowPhotoMind = {
     gradePixels: pmGradePixels, clampGrade: pmClampGrade,
     innerVoice: pmInnerVoice, speechLine: pmSpeechLine,
+    showHouseSpeech: pmShowHouseSpeech,
     personas: PM_PERSONAS, personaKey: pmPersonaKey,
     personaAllows: pmPersonaAllows,
     project: pmProject,

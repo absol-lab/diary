@@ -767,7 +767,7 @@ window.HVEraContext = function () {
 window.HVSE = (function () {
   var ctx = null, master = null, buffers = {}, loading = false,
       loaded = false, counts = {}, lastAt = {}, vol = soundVol,
-      loops = {};
+      loops = {}, longBuffers = {}, longLoading = {}, longHandles = [];
   function ensure() {
     if (!soundOn) return null;
     if (!ctx) {
@@ -781,7 +781,7 @@ window.HVSE = (function () {
     if (ctx.state !== 'running') ctx.resume();
     if (!loaded && !loading) {
       loading = true;
-      fetch('hv-se-b64.js?v=523').then(function (r) { return r.text(); })
+      fetch('hv-se-b64.js?v=7290').then(function (r) { return r.text(); })
         .then(function (t) {
           (0, eval)(t);
           var sets = window.HV_SE_B64 || {};
@@ -853,13 +853,111 @@ window.HVSE = (function () {
       counts[kind] = (counts[kind] || 0) + 1;
       return true;
     },
-    setWorldVisible: function (vis) {
-      if (!vis) Object.keys(loops).forEach(function (kind) {
-        if (loops[kind]) {
-          var old = loops[kind]; loops[kind] = null;
-          try { old.src.stop(); } catch (e) {}
-        }
+    /* Long real recordings (the Damphouse piano): fetched and
+       decoded only when first needed, played at exact pitch
+       (play() deliberately wobbles rate/gain for short SE),
+       with a stop/fade handle. The decoded buffer is cached;
+       the base64 global is freed after decode. */
+    playLong: function (url, globalName, gain) {
+      var targetGain = Math.max(0, Math.min(1, gain == null ? 0.5 : gain));
+      var handle = { error: null, started: null, _stopped: false,
+        _src: null, _gain: null, _playing: false,
+        setGain: function (v) {
+          targetGain = Math.max(0, Math.min(1, +v || 0));
+          if (handle._playing && handle._gain && ctx) {
+            try { handle._gain.gain.setTargetAtTime(targetGain,
+              ctx.currentTime, 0.35); } catch (e) {}
+          }
+        },
+        stop: function (fadeSec) {
+          if (handle._stopped) return;
+          handle._stopped = true;
+          var i = longHandles.indexOf(handle);
+          if (i >= 0) longHandles.splice(i, 1);
+          if (!handle._src || !ctx) return;
+          var src = handle._src, g = handle._gain;
+          handle._src = null; handle._playing = false;
+          try {
+            var fade = Math.max(0.05, fadeSec == null ? 0.4 : fadeSec);
+            g.gain.cancelScheduledValues(ctx.currentTime);
+            g.gain.setTargetAtTime(0, ctx.currentTime, fade / 3);
+            src.stop(ctx.currentTime + fade + 0.15);
+          } catch (e) { try { src.stop(); } catch (e2) {} }
+        } };
+      handle.started = Promise.resolve(false);
+      if (window.__hvWorldVisible === false || !soundOn || vol <= 0) {
+        handle.error = 'sound-off'; handle._stopped = true;
+        return handle;
+      }
+      var c = ensure();
+      if (!c || c.state !== 'running') {
+        handle.error = 'audio-context'; handle._stopped = true;
+        return handle;
+      }
+      longHandles.push(handle);
+      function loadBuffer() {
+        if (longBuffers[url]) return Promise.resolve(longBuffers[url]);
+        if (longLoading[url]) return longLoading[url];
+        longLoading[url] = fetch(url).then(function (r) {
+          if (!r.ok) throw new Error('long audio ' + r.status);
+          return r.text();
+        }).then(function (t) {
+          (0, eval)(t);
+          var b64 = window[globalName];
+          try { delete window[globalName]; }
+          catch (e) { window[globalName] = null; }
+          if (!b64) throw new Error('long audio payload missing');
+          var bin = atob(b64), arr = new Uint8Array(bin.length);
+          b64 = null;
+          for (var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+          bin = null;
+          return c.decodeAudioData(arr.buffer);
+        }).then(function (buf) {
+          longBuffers[url] = buf;
+          delete longLoading[url];
+          return buf;
+        }).catch(function (err) {
+          delete longLoading[url];
+          throw err;
+        });
+        return longLoading[url];
+      }
+      handle.started = loadBuffer().then(function (buf) {
+        if (handle._stopped) return false;
+        var src = c.createBufferSource(); src.buffer = buf;
+        src.playbackRate.value = 1; /* exact pitch: music */
+        var g = c.createGain(); g.gain.value = 0;
+        src.connect(g); g.connect(master);
+        handle._src = src; handle._gain = g; handle._playing = true;
+        src.onended = function () {
+          handle._playing = false; handle._src = null;
+          var i = longHandles.indexOf(handle);
+          if (i >= 0) longHandles.splice(i, 1);
+        };
+        src.start();
+        g.gain.setTargetAtTime(targetGain, c.currentTime, 0.45);
+        counts[globalName + ':long'] =
+          (counts[globalName + ':long'] || 0) + 1;
+        return true;
+      }).catch(function (err) {
+        handle.error = String((err && err.message) || err);
+        handle._playing = false;
+        var i = longHandles.indexOf(handle);
+        if (i >= 0) longHandles.splice(i, 1);
+        return false;
       });
+      return handle;
+    },
+    setWorldVisible: function (vis) {
+      if (!vis) {
+        Object.keys(loops).forEach(function (kind) {
+          if (loops[kind]) {
+            var old = loops[kind]; loops[kind] = null;
+            try { old.src.stop(); } catch (e) {}
+          }
+        });
+        longHandles.slice().forEach(function (h) { h.stop(0.25); });
+      }
     },
     setLoop: function (kind, on, gain) {
       if (window.__hvWorldVisible === false) on = false;
@@ -911,6 +1009,10 @@ window.HVSE = (function () {
       return { loaded: loaded, loading: loading, vol: vol, on: soundOn,
         ctxState: ctx ? ctx.state : null, counts: counts,
         loops: Object.keys(loops).filter(function (k) { return loops[k]; }),
+        longPlaying: longHandles.filter(function (h) {
+          return h._playing; }).length,
+        longErrors: longHandles.map(function (h) { return h.error; })
+          .filter(Boolean),
         kinds: Object.keys(buffers).map(function (k) {
           return k + ':' + buffers[k].filter(Boolean).length; }) };
     }

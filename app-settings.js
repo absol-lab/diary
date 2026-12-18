@@ -945,6 +945,10 @@ function renderSettingsPanel(){
       cr('キッチンの表面（オーク・天板・ステンレス）：Kitchen — vinish.dev','https://vinish.dev/free-3d-models/kitchen','CC BY 4.0')+
       cr('空の竜：Eastern Dragon／Fire Dragon — vinish.dev','https://vinish.dev/free-3d-models/dragons','CC BY 4.0')+
       cr('赤い竜の動き：afk.ai sample dragon のモーション20本を移植','https://afk.ai/auto-rig/dragon','CC0')+
+      cr('ピアノ：Chopin Étude Op.10 No.1 — Carlos Gardels（Musopen）','https://commons.wikimedia.org/wiki/File:Frederic_Chopin_-_etude_no._1,_op._10_in_c_major.ogg','Musopenの公開ドメイン録音。Wikimedia CommonsでVRT ticket #2008012110017088により確認。冒頭42秒を切り出して使用')+
+      cr('効果音：Kenney sci-fi-sounds','https://kenney.nl/assets/sci-fi-sounds','CC0 1.0。UFO接近音に使用')+
+      cr('効果音：100 CC0 SFX — rubberduck','https://opengameart.org/content/100-cc0-sfx','CC0 1.0。水しぶきに使用')+
+      cr('効果音：Sound Effects Pack — OwlishMedia','https://opengameart.org/content/sound-effects-pack','CC0 1.0。蛇口の水音に使用')+
       '</div>');
   }
   else if(settingsPanel==='data'){
