@@ -886,10 +886,8 @@ function openSettingsPanel(name){
      password there is not needed. Personal sections and
      the data panel keep their lock. */
   if((name==='drive' || name==='diag') && !damplowDeveloperMode()) return;
-  if(name==='data'){
-    if(!damplowPersonalVisible()) return;
-    if(!actressUnlocked){ damplowLockGate('__settings-data'); return; }
-  }
+  /* v7.300: データ診断は通常表示でも開く。個人データ操作は
+     パネル内で本人確認後だけ表示する。 */
   if(name==='bgm') bgmExpandedArtists={};
   settingsPanel=name; renderSettingsPanel(); window.scrollTo(0,0);
 }
@@ -905,7 +903,7 @@ function renderSettingsPanel(){
       '<div onclick="damplowDeveloperOutsideTap(event)" style="position:fixed;inset:0;z-index:10010;overflow-y:auto;background:var(--tex-teal,#008080);padding:calc(18px + env(safe-area-inset-top,0px)) 0 calc(104px + env(safe-area-inset-bottom,0px));box-sizing:border-box">'+
       '<div style="max-width:320px;margin:18px auto 0;padding:0 16px;text-align:center;color:#fff;font-size:20px;font-weight:700;letter-spacing:.12em">開発者モード</div>'+
       (damplowDeveloperMode()
-        ? '<div style="max-width:320px;margin:14px auto 0;padding:0 16px;text-align:center;color:#fff;line-height:1.7">今のモード：'+esc(damplowModeLabel())+'<br>'+esc(damplowModeDetail())+'</div>'+
+        ? ''+
           '<div style="text-align:center;margin-top:18px"><button class="btn" onclick="damplowLeaveDeveloperMode()">通常表示に戻す</button></div>'
         : '<div style="max-width:320px;margin:14px auto 0;text-align:center;padding:0 16px">'+
           damplowCalculatorHTML(damplowDevKeyPin, 'damplowDeveloperCalcKey')+
