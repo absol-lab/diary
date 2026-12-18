@@ -265,6 +265,111 @@ function ensureStarkDowntown(){
  denseVersion=7293;
  return changed;
 }
+/* v7.304 (Shoma 2026-12-18 13:47): the developed
+   downtown ended too abruptly -- blue towers inside
+   one ellipse, red-roofed low houses immediately
+   outside it, so the district read as an island.
+   One-time gradient migration (denseVersion 7304)
+   in six elliptical bands around Stark Tower:
+   core downtown 226/168, inner downtown 168/118,
+   outer downtown 118/82, a midtown ring 82/58,
+   an apartment/commercial ring 74-48, then a
+   low-mid ring 56-32 mixed with untouched houses.
+   Downtown levels 1-2 carry the warmer, less blue
+   palettes, so colour steps down with height.
+   Only existing ordinary/downtown buildings change;
+   empty lots (destroyed or never built), roads,
+   plaza, park, water, shore, track, fixed tiles and
+   special landmarks are preserved, and each kept
+   building retains its seed, rotation and growth.
+   The tower, deck, mark and Loki altitude are not
+   touched, and every surrounding height stays far
+   below the 540 deck line. */
+var DOWNTOWN_GRADIENT_NAMES=["マンション","商業施設",
+ "オフィスビル","複合ビル","ホテル","集合住宅"];
+function ensureDowntownGradient(){
+ if(denseVersion>=7304)return false;
+ ensureStarkTower();
+ var changed=false;
+ for(var dy=-15;dy<=15;dy++)
+ for(var dx=-19;dx<=19;dx++){
+  var qx=STARK_X+dx,qy=STARK_Y+dy;
+  var rn=Math.sqrt((dx/DOWNTOWN_RX)*(dx/DOWNTOWN_RX)+
+   (dy/DOWNTOWN_RY)*(dy/DOWNTOWN_RY));
+  if(rn>1.78||(!dx&&!dy))continue;
+  var a=tile(qx,qy);
+  if(!a||a.fixed||!a.b)continue;
+  if(a.t==="road"||a.t==="plaza"||a.t==="park"||
+     a.t==="sea"||a.t==="water"||a.t==="track"||
+     a.t==="shore"||a.t==="levee")continue;
+  var b=a.b;
+  if(b.special&&b.special!=="downtown")continue;
+  var h1=downtownHash(qx,qy,81),
+      h2=downtownHash(qx,qy,82),
+      h3=downtownHash(qx,qy,83);
+  var kind=b.kind,level=b.level,special=b.special,
+      name=b.name,zone=a.zone;
+  if(rn<=0.55){
+   if(b.special!=="downtown")continue;
+   level=h2<0.68?5:4;
+  }else if(rn<=0.78){
+   if(b.special!=="downtown")continue;
+   level=h2<0.62?4:3;
+  }else if(rn<=1.00){
+   if(b.special!=="downtown")continue;
+   level=h2<0.58?3:2;
+  }else if(rn<=1.24){
+   /* midtown ring: mostly warm mid-rise blocks,
+      some apartment/commercial buildings mixed in */
+   if(h1<0.88){
+    special="downtown";kind=h3<0.58?"C":"R";
+    level=h2<0.52?2:1;
+    name=DOWNTOWN_GRADIENT_NAMES[Math.floor(
+     h3*DOWNTOWN_GRADIENT_NAMES.length)];
+   }else{
+    special=null;kind=h3<0.55?"R":"C";level=4;
+    name=kind==="R"?"マンション":"商業施設";
+   }
+   zone=kind;
+  }else if(rn<=1.50){
+   /* apartment/commercial ring; a few warm midtown
+      blocks near its inner edge, the rest ordinary
+      level 3-4 buildings, some lots left as they are */
+   if(h1>=0.84)continue;
+   if(rn<1.36&&h1<0.12){
+    special="downtown";kind=h3<0.5?"R":"C";level=1;
+    name=DOWNTOWN_GRADIENT_NAMES[Math.floor(
+     h3*DOWNTOWN_GRADIENT_NAMES.length)];
+   }else{
+    special=null;
+    kind=b.kind==="I"?(h3<0.62?"R":"C"):
+     (h3<0.68?"R":"C");
+    level=h2<0.46?4:3;
+    name=kind==="R"?(level===4?"マンション":"集合住宅"):
+     (level===4?"商業施設":"商店");
+   }
+   zone=kind;
+  }else{
+   /* low-mid ring: only part of the lots step up,
+      so ordinary low houses remain between them and
+      the town fabric takes over gradually */
+   if(h1>=0.58)continue;
+   special=null;
+   kind=b.kind==="I"?"I":(h3<0.76?"R":"C");
+   level=h2<0.42?3:2;
+   name=kind==="R"?(level===3?"集合住宅":"アパート"):
+    kind==="C"?(level===3?"商店":"食堂"):"倉庫";
+   zone=kind;
+  }
+  if(b.kind!==kind||b.level!==level||
+     b.special!==special||b.name!==name||a.zone!==zone){
+   b.kind=kind;b.level=level;b.special=special;
+   b.name=name;a.zone=zone;a.tree=0;changed=true;
+  }
+ }
+ denseVersion=7304;
+ return changed;
+}
 function riverY(x){return 38+Math.min(4,Math.floor(x/12));} /* levee row; water below */
 /* Levee cross-section (v7.197, Shoma 2026-12-18 00:34:
    "堤防なら高低差や坂があると思うけど、それは表現しないの？").
@@ -662,6 +767,7 @@ densifyHouses();
 if(ensureStarkTower())save();
 if(ensureStarkDowntown())save();
 if(ensureBuildingAlignment())save();
+if(ensureDowntownGradient())save();
 function counts(){
  var pop=0,jobs=0,buildings=0,roads=0,zoned=0;
  tiles.forEach(function(a){
@@ -3090,7 +3196,7 @@ function gzBuildingHeight(a){
  if(b.special==="temple")baseH=30;
  if(b.special==="kirin")baseH=54;
  if(b.special==="downtown")
-  baseH=[0,0,0,118,168,226][b.level]||168;
+  baseH=[0,58,82,118,168,226][b.level]||168;
  if(b.special==="stark")return STARK_H*(b.grow==null?1:b.grow);
  return baseH*(0.9+((b.seed>>4)%20)/100)*(b.grow==null?1:b.grow);
 }
@@ -5057,17 +5163,29 @@ function drawBuildingRaw(x,y,a){
   C:[["#a8b8c8","#d4e2ee","#3a4a5a"],["#c8a888","#ecd8b8","#6a3a2a"],
      ["#98a8b0","#c8d8de","#8a2e2e"]],
   I:[["#9a8f7d","#c2b8a4","#6a6255"],["#8a9296","#b4bcc0","#555c60"]]};
+ /* downtown colour steps down with the gradient:
+    levels 3-5 are blue glass, level 2 is muted
+    blue-grey mixed with warm concrete, level 1 is
+    warm apartment/commercial tones */
  var pal=b.special==="downtown"
-  ?[["#33566b","#5d87a0","#22333f"],["#4a5a66","#7d939f","#2c363e"],
-    ["#5d5244","#8a7a5f","#3a332a"],["#2e4a5e","#6b96ad","#1e303d"],
-    ["#565e6e","#8d99ab","#343c48"]][s%5]
+  ?(b.level>=3
+   ?[["#33566b","#5d87a0","#22333f"],["#4a5a66","#7d939f","#2c363e"],
+     ["#5d5244","#8a7a5f","#3a332a"],["#2e4a5e","#6b96ad","#1e303d"],
+     ["#565e6e","#8d99ab","#343c48"]][s%5]
+   :b.level===2
+   ?[["#5d707c","#93a7ad","#3d4a50"],["#776b5c","#b3a58f","#55483c"],
+     ["#687684","#a7b4ba","#46525c"],["#7d7264","#c0b096","#5d4f42"],
+     ["#5f6d72","#9db0ae","#414e52"]][s%5]
+   :[["#9a8874","#cdbca2","#6e5847"],["#8d9290","#c3c8c2","#5d6462"],
+     ["#a58a72","#dbc3a4","#75503e"],["#948a7c","#d2c6b2","#675c50"],
+     ["#8b7d72","#c8b8a8","#5f5148"]][s%5])
   :palettes[b.kind][s%palettes[b.kind].length];
  var baseH={R:[0,20,32,48,66,86],C:[0,24,38,56,74,92],I:[0,26,36,48,60,72]}[b.kind][b.level];
  if(b.special==="station")baseH=36;
  if(b.special==="danchi")baseH=88;
  if(b.special==="temple")baseH=30;
  if(b.special==="kirin")baseH=54;
- if(b.special==="downtown")baseH=[0,0,0,118,168,226][b.level]||168;
+ if(b.special==="downtown")baseH=[0,58,82,118,168,226][b.level]||168;
  if(b.special==="dolphin"){drawDolphin(x,y);return;}
  if(b.special==="stark"){drawStarkTower(x,y,a);return;}
  var h=baseH*(0.9+((s>>4)%20)/100)*grow;
@@ -26069,7 +26187,8 @@ function drawStreet(dt,w,h){
      slab. Street buildings stand at real storey heights
      (low houses ~2 storeys over the eye, towers keep
      their dominance) -- town view heights unchanged. */
-  hgt*=b.special==="downtown"?1.0:
+  hgt*=b.special==="downtown"
+   ?(b.level>=3?1.0:b.level===2?1.18:1.38):
    b.level<=2?1.9:b.level===3?1.55:1.28;
   var hit=(typeof gzHit!=="undefined")?gzHit[x+","+y]:null;
   if(hit&&hit.t>=0){
@@ -26091,8 +26210,14 @@ function drawStreet(dt,w,h){
    :["#8a7a68","#7d7468","#94826c","#6e7a72","#a08b74",
      "#857468","#7a6e5e","#90907e"];
   var col=b.special==="downtown"
-   ?["#33566b","#4a5a66","#5d5244","#2e4a5e",
-     "#565e6e","#3d5a6b","#6b5a44","#46586a"][(b.seed>>>3)%8]
+   ?(b.level>=3
+    ?["#33566b","#4a5a66","#5d5244","#2e4a5e",
+      "#565e6e","#3d5a6b","#6b5a44","#46586a"]
+    :b.level===2
+    ?["#5d707c","#776b5c","#687684","#7d7264",
+      "#5f6d72","#6d7d88","#8a7a66","#66727a"]
+    :["#9a8874","#8d9290","#a58a72","#948a7c",
+      "#8b7d72","#a09484","#97826e","#8f948c"])[(b.seed>>>3)%8]
    :_pal[(b.seed>>>3)%8];
   var _roofPal=(b.level>=3||b.kind!=="R")
    ?["#4c4a48","#5a5148","#46525a","#5e4a3e","#4e5a50",
