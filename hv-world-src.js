@@ -301,10 +301,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     "width:100%;height:100%;display:block;border-radius:10px;touch-action:none;outline:none;";
   canvas.setAttribute("aria-label", "部屋（ドラッグで回転）");
   wrap.appendChild(canvas);
-  // v5.00 (Shoma): time + Toride weather moved out of the 3D
-  // view into the Human Voyager card above it (#hvEnvLine)
+  // v7.308 (Shoma 2026-12-18 14:07): the i panel is gone;
+  // Toride weather/temperature/humidity live in the top
+  // strip (#hvEnvLine), date/time beside it via hvTick.
   var envChip = document.getElementById("hvEnvLine");
-  if (envChip) envChip.textContent = "--:--:--　取手 気温・湿度を取得中";
+  if (envChip && !/°C|取得失敗/.test(envChip.textContent))
+    envChip.textContent = "取手 天候を取得中";
 
   /* Freeze guard (Shoma 2026-12-17 09:22, Damphouse v7.41):
      adaptToDeviceRatio stays off, as in Dampcity 3D. The
@@ -1278,12 +1280,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ? (Date.now() - Date.parse(weather.fetchedAt)) / 60000 : null;
     var wStale = weather.status === "cached" ||
       (wAgeMin != null && wAgeMin > 30);
+    /* v7.308: top strip shows weather + temperature +
+       humidity only. Date/time is hvTick's line above it;
+       the electricity cost stayed behind with the deleted
+       i panel and is not shown here. A simulated weather
+       still shows its effective temperature/humidity and
+       says it is an experiment; a failed fetch says so
+       instead of leaving a blank or passing off old
+       values as current (cached values keep 前回値). */
     var weatherText;
     if (weatherOverride) {
-      weatherText = "取手 " + weatherLabel(effW) + "（実験中）";
+      weatherText = "取手 " + weatherLabel(effW) + "（実験中）" +
+        (effW.temperature != null && effW.humidity != null
+          ? " " + effW.temperature.toFixed(1) + "°C・湿度" +
+            Math.round(effW.humidity) + "%" : "");
     } else if (weather.temperature == null) {
       weatherText = weather.status === "unavailable"
-        ? "取手 天候取得失敗（明るさは時刻のみ）"
+        ? "取手 天候取得失敗"
         : "取手 天候を取得中";
     } else {
       weatherText = "取手 " + weatherLabel(weather) + " " +
@@ -1291,9 +1304,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         Math.round(weather.humidity) + "%" +
         (wStale ? "（前回値）" : "");
     }
-    var lifeText = (typeof lifeState !== "undefined" && lifeState)
-      ? "　電気代 今月¥" + Math.round(lifeState.kwhMonth * 31) : "";
-    if (envChip) envChip.textContent = timeText + "　" + weatherText + lifeText;
+    if (envChip) envChip.textContent = weatherText;
     envState = { time: timeText, minutes: +minutes.toFixed(2),
       sunElevationDeg: +(elev * 180 / Math.PI).toFixed(2),
       sunAzimuthDeg: +(azim * 180 / Math.PI).toFixed(2),

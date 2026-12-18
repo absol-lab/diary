@@ -330,7 +330,7 @@ let flashEntryId=null, flashMemoId=null;
   st.textContent =
     '.win95-titlebar,.hv-vp-titlebar,#hvBgmPanel>div:first-child{' +
     'touch-action:none;cursor:grab}' +
-    '#hvSliderBox,#hvPanelInfo{cursor:grab}';
+    '#hvSliderBox{cursor:grab}';
   document.head.appendChild(st);
   function barOf(e) {
     var t = e.target;
@@ -347,7 +347,7 @@ let flashEntryId=null, flashMemoId=null;
     var bgm = document.getElementById('hvBgmPanel');
     if (bgm && bgm.firstElementChild && bgm.firstElementChild.contains(t))
       return { bar: bgm.firstElementChild, win: bgm };
-    var panel = t.closest('#hvSliderBox, #hvPanelInfo');
+    var panel = t.closest('#hvSliderBox');
     if (panel) return { bar: panel, win: panel };
     return null;
   }
@@ -383,7 +383,7 @@ let flashEntryId=null, flashMemoId=null;
   }
   function clampAll() {
     document.querySelectorAll(
-      '.win95-window, .hv-vp, #hvBgmPanel, #hvSliderBox, #hvPanelInfo')
+      '.win95-window, .hv-vp, #hvBgmPanel, #hvSliderBox')
       .forEach(clampWin);
   }
   document.addEventListener('pointerdown', function (e) {

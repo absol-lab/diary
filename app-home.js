@@ -20,7 +20,7 @@ function hvTick(){
   const ampm=h<12?'AM':'PM'; let h12=h%12; if(h12===0) h12=12;
   const dateStr=(now.getMonth()+1)+'月'+now.getDate()+'日';
   const dow=DOW[now.getDay()];
-  const dl=$('hvDateLine'); if(dl) dl.textContent=dateStr+'（'+dow+'）　'+h12+':'+hvPad(m)+' '+ampm;
+  const dl=$('hvDateLine'); if(dl) dl.textContent=dateStr+'（'+dow+'） '+h12+':'+hvPad(m)+' '+ampm;
   const ap=$('hvAmpm'); if(ap) ap.textContent=ampm;
   const ck=$('hvClock'); if(ck) ck.textContent=h12+':'+hvPad(m);
   const cd=$('hvClockDate'); if(cd) cd.textContent=dateStr;
@@ -118,17 +118,12 @@ function hvSpeak(fromBtn){
 function renderHome(){
   hvTick();
   if(!damplowPersonalVisible()){
-    const d0=$('hvDays'); if(d0) d0.textContent='';
-    const t0=$('hvTodayDiary'); if(t0) t0.textContent='';
     hvBuildLines(false, 0);
     hvRenderPlan();
     return;
   }
   const days=hvExamDays();
-  const el=$('hvDays'); if(el) el.textContent=(days>=0 ? days : 0);
   const wrote=visibleEntries().some(e=>e.date===todayStr());
-  const td=$('hvTodayDiary');
-  if(td) td.innerHTML=wrote ? '書いた' : 'まだ';
   hvBuildLines(wrote, days);
   hvRenderPlan();
 }

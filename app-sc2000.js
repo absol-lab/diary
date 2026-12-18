@@ -1148,9 +1148,12 @@
        date only. City keeps date + funds. */
     var date = d.getFullYear() + "年" + (d.getMonth() + 1) + "月";
     els.forEach(function (s) {
-      var house = !!(s.closest && s.closest("#hvWorldStrip"));
-      s.textContent = date +
-        (!house && funds ? "　資金 " + vpFundsJa(funds) : "");
+      /* v7.308 (Shoma 2026-12-18 14:07): the Damphouse
+         strip right side is the moved date/time + weather
+         readout, updated by hvTick / hv-world. Only the
+         city strip keeps year/month + funds here. */
+      if (s.closest && s.closest("#hvWorldStrip")) return;
+      s.textContent = date + (funds ? "　資金 " + vpFundsJa(funds) : "");
     });
   }
   /* v5.79 (Shoma 12:26): Disasters opens a choice --
@@ -1256,7 +1259,12 @@
       '<span class="sc-info-cloud" aria-hidden="true">' +
         '<svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 01-.6-7.95A5.5 5.5 0 0117.3 8.6 4.2 4.2 0 0117 18z" fill="#e8f2f8" stroke="#5a7a8a"/></svg>' +
       '</span>' +
-      '<span class="sc-info-right"></span>';
+      (world
+        ? '<span class="sc-info-right hv-top-env" aria-label="日付と時間、取手の天気・温度・湿度">' +
+            '<span id="hvDateLine"></span>' +
+            '<span id="hvEnvLine">取手 天候を取得中</span>' +
+          '</span>'
+        : '<span class="sc-info-right"></span>');
     wrap.appendChild(menu);
     wrap.appendChild(info);
     return wrap;
@@ -1270,6 +1278,7 @@
     var strip = buildStrip(true);
     strip.id = "hvWorldStrip";
     card.insertBefore(strip, wrap);
+    if (typeof hvTick === "function") hvTick();
     updateInfoStrip();
   }
   function buildMenuStrip() {
@@ -1342,7 +1351,6 @@
        the left toolbar (CSS places them top-right). */
     var card = document.querySelector(".hv-room-card");
     (card || panel).appendChild(box);
-    var info = document.getElementById("hvPanelInfo");
     function mkBarBtn(icon, label, fn) {
       var b = el("button", "hv-kenney-btn win95-btn", icon);
       b.type = "button";
@@ -1363,13 +1371,6 @@
     mkBarBtn(window.DamplowButtonIcons.html("video"), "Video Player", function () {
       window.HVVideoPlayer.toggle();
     });
-    if (info) {
-      var infoBtn = mkBarBtn(window.DamplowButtonIcons.html("info"), "情報", function () {
-        var open = info.style.display === "none";
-        info.style.display = open ? "" : "none";
-        infoBtn.classList.toggle("on", open);
-      });
-    }
   }
 
   window.addEventListener("resize", function () {
@@ -1465,22 +1466,14 @@
   /* v6.81 (Shoma 09:18): the film must NOT vanish when
      the outside is tapped -- he is working the camera
      (focus/free-view, rotation) while it plays. It
-     closes only from its x button. The slider box and
-     info panel keep their outside-tap close. */
+     closes only from its x button. The slider box keeps
+     its outside-tap close. */
   document.addEventListener("pointerdown", function (e) {
     var box = document.getElementById("hvSliderBox");
     if (box && box.style.display !== "none" &&
         !box.contains(e.target) &&
         !(e.target.closest && e.target.closest("[aria-label='Damphouse設定']"))) {
       box.style.display = "none";
-    }
-    var info = document.getElementById("hvPanelInfo");
-    if (info && info.style.display !== "none" &&
-        !info.contains(e.target) &&
-        !(e.target.closest && e.target.closest("[aria-label='情報']"))) {
-      info.style.display = "none";
-      var ib = document.querySelector("[aria-label='情報']");
-      if (ib) ib.classList.remove("on");
     }
   }, true);
 })();
