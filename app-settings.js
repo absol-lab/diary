@@ -321,8 +321,10 @@ function bgmPanelHTML(){
 const FEEDBACK_FILE='damplow-feedback.json';
 const FEEDBACK_OUTBOX='diaryStandalone.feedbackOutbox';
 const FEEDBACK_POSTER='diaryStandalone.feedbackPoster';
+const FEEDBACK_OWNER_KEYS='diaryStandalone.feedbackOwnerKeys';
 const FEEDBACK_POSTERS=['しょまん','とびた','ゆうき'];
 let feedbackSending=false;
+let feedbackLastItems=[];
 function feedbackPoster(){
   try{ let v=localStorage.getItem(FEEDBACK_POSTER)||'';
     if(v==='たくみ'){ v='とびた'; try{ localStorage.setItem(FEEDBACK_POSTER,v); }catch(e){} }
@@ -336,6 +338,7 @@ function feedbackSetPoster(name){
   });
   const st=$('feedbackstat');
   if(st && st.textContent==='投稿主を選んでね。') st.textContent='';
+  if($('feedbacklist')) feedbackLoadList();
 }
 function feedbackOutbox(){
   try{ const a=JSON.parse(localStorage.getItem(FEEDBACK_OUTBOX)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; }
@@ -364,6 +367,7 @@ function feedbackDoneMap(list){
   });
   return done;
 }
+
 function feedbackPanelHTML(){
   const pending=feedbackOutbox().length;
   const poster=feedbackPoster();
@@ -388,6 +392,101 @@ function feedbackPanelHTML(){
     '</div>'+
     '<div class="setbox" style="margin-top:12px"><div class="setlabel">届いた意見</div><div id="feedbacklist" class="syncstat">読み込み中…</div></div>';
 }
+/* v7.280 (Shoma 2026-12-18 11:26): a poster can cancel a
+   mistaken feedback entry. The feedback file stays
+   append-only: cancellation is another record
+   {kind:'cancel', targetId:<feedback id>} appended through
+   the same outbox/relay path, never a physical delete.
+   New posts carry ownerHash = SHA-256 of a random key kept
+   only on the posting device; the cancel record reveals
+   that one-time key as ownerProof so the watcher can verify
+   it against ownerHash. Legacy posts have no ownerHash, so
+   they can be cancelled only while the matching poster tab
+   is selected (the identity model the form already uses). */
+function feedbackOwnerKeys(){
+  try{ const o=JSON.parse(localStorage.getItem(FEEDBACK_OWNER_KEYS)||'{}');
+    return (o && typeof o==='object' && !Array.isArray(o))?o:{}; }catch(e){ return {}; }
+}
+function feedbackSaveOwnerKey(id,key){
+  const o=feedbackOwnerKeys(); o[id]=key;
+  try{ localStorage.setItem(FEEDBACK_OWNER_KEYS, JSON.stringify(o)); }catch(e){}
+}
+function feedbackNewOwnerKey(){
+  try{
+    const a=new Uint8Array(24); crypto.getRandomValues(a);
+    return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');
+  }catch(e){
+    return Date.now().toString(36)+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+  }
+}
+async function feedbackHash(text){
+  try{
+    const buf=await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text||'')));
+    return Array.from(new Uint8Array(buf),b=>b.toString(16).padStart(2,'0')).join('');
+  }catch(e){ return ''; }
+}
+function feedbackCancelValid(target,cancel,proofHash){
+  if(!target || !cancel || cancel.kind!=='cancel') return false;
+  if(!target.id || cancel.targetId!==target.id) return false;
+  if(!target.name || cancel.name!==target.name) return false;
+  if(target.ownerHash) return !!proofHash && proofHash===target.ownerHash;
+  return true;
+}
+async function feedbackCancelledMap(items){
+  const byId={};
+  (items||[]).forEach(x=>{ if(x && x.id && x.kind!=='cancel') byId[x.id]=x; });
+  const cancelled={};
+  for(const x of (items||[])){
+    if(!x || x.kind!=='cancel' || cancelled[x.targetId]) continue;
+    const target=byId[x.targetId];
+    const proofHash=(target && target.ownerHash && x.ownerProof)
+      ? await feedbackHash(x.ownerProof) : '';
+    if(feedbackCancelValid(target,x,proofHash)) cancelled[x.targetId]=x;
+  }
+  return cancelled;
+}
+function feedbackCanCancel(x,cancelled){
+  if(!x || x.kind==='cancel' || !x.id) return false;
+  if(cancelled && cancelled[x.id]) return false;
+  if(feedbackPoster()!==x.name) return false;
+  if(x.ownerHash && !feedbackOwnerKeys()[x.id]) return false;
+  return true;
+}
+async function feedbackCancel(id){
+  const target=feedbackLastItems.find(x=>x && x.id===id && x.kind!=='cancel');
+  const st=$('feedbackstat');
+  if(!target) return;
+  const cancelled=await feedbackCancelledMap(feedbackLastItems.concat(feedbackOutbox()));
+  if(cancelled[id]){ if(st) st.textContent='その意見は取り消し済みだよ。'; feedbackLoadList(); return; }
+  if(!feedbackCanCancel(target,cancelled)){
+    if(st) st.textContent='自分の投稿だけ取り消せるよ。投稿主が合っているか確認してね。';
+    return;
+  }
+  if(!window.confirm('このフィードバックを取り消す？\n取り消すと、対応は中止されるよ。')) return;
+  const box=feedbackOutbox();
+  if(box.some(x=>x && x.kind==='cancel' && x.targetId===id)){
+    if(st) st.textContent='取り消しは送信待ちだよ。';
+    return;
+  }
+  const key=feedbackOwnerKeys()[id]||'';
+  const item={
+    id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),
+    at:Date.now(),
+    name:target.name,
+    text:'',
+    version:(typeof APP_VERSION!=='undefined'?APP_VERSION:''),
+    ua:navigator.userAgent.slice(0,160),
+    kind:'cancel',
+    targetId:id
+  };
+  if(key) item.ownerProof=key;
+  box.push(item); feedbackSaveOutbox(box);
+  if(st) st.textContent='取り消しを送信中…';
+  const ok=await feedbackFlush();
+  if(st) st.textContent=ok ? '取り消したよ。対応は中止するね。'
+    : '今は送れなかった。端末に保存したので、後で自動で送るね。';
+  feedbackLoadList();
+}
 async function feedbackFlush(){
   if(feedbackSending) return false;
   const box=feedbackOutbox();
@@ -404,7 +503,13 @@ async function feedbackFlush(){
       if(!Array.isArray(items)) throw new Error('feedback file shape');
     }
     const ids=new Set(items.map(x=>x&&x.id));
-    box.forEach(x=>{ if(!ids.has(x.id)) items.push(x); });
+    const cancelTargets=new Set(items.filter(x=>x&&x.kind==='cancel').map(x=>x.targetId));
+    box.forEach(x=>{
+      if(!x || ids.has(x.id)) return;
+      if(x.kind==='cancel' && cancelTargets.has(x.targetId)) return;
+      items.push(x);
+      if(x.kind==='cancel') cancelTargets.add(x.targetId);
+    });
     items.sort((a,b)=>(a.at||0)-(b.at||0));
     await relayCall('put', FEEDBACK_FILE, JSON.stringify(items));
     feedbackSaveOutbox([]);
@@ -426,6 +531,9 @@ async function feedbackSend(){
     version:(typeof APP_VERSION!=='undefined'?APP_VERSION:''),
     ua:navigator.userAgent.slice(0,160)
   };
+  const ownerKey=feedbackNewOwnerKey();
+  const ownerHash=await feedbackHash(ownerKey);
+  if(ownerHash){ item.ownerHash=ownerHash; feedbackSaveOwnerKey(item.id,ownerKey); }
   const box=feedbackOutbox(); box.push(item); feedbackSaveOutbox(box);
   if(ta) ta.value='';
   if(btn) btn.disabled=true;
@@ -461,19 +569,28 @@ async function feedbackLoadList(){
     }
     const ids=new Set(items.map(x=>x&&x.id));
     feedbackOutbox().forEach(x=>{ if(!ids.has(x.id)) items.push(Object.assign({},x,{pending:true})); });
-    items=items.slice().sort((a,b)=>(b.at||0)-(a.at||0));
-    if(!items.length){ el.textContent=relayCfg()?'まだ届いてないよ。':'同期の設定をすると、届いた意見がここに溜まっていくよ。'; return; }
+    feedbackLastItems=items.slice();
+    const cancelled=await feedbackCancelledMap(items);
+    const visible=items.filter(x=>x && x.kind!=='cancel')
+      .slice().sort((a,b)=>(b.at||0)-(a.at||0));
+    if(!visible.length){ el.textContent=relayCfg()?'まだ届いてないよ。':'同期の設定をすると、届いた意見がここに溜まっていくよ。'; return; }
     const done=feedbackDoneMap();
-    el.innerHTML=items.map(x=>{
+    el.innerHTML=visible.map(x=>{
       const d=new Date(x.at||0);
       const when=isNaN(d)?'':(d.getFullYear()+'/'+pad2(d.getMonth()+1)+'/'+pad2(d.getDate())+' '+pad2(d.getHours())+':'+pad2(d.getMinutes()));
       const dv=(x.id && done[x.id])||'';
-      const check=dv
-        ? '<span style="font-weight:bold;color:#0a6b0a">［x］対応済み'+(dv?' v'+esc(dv):'')+'</span>　'
-        : '<span style="color:var(--muted)">［ ］</span>　';
+      const isCancelled=!!(x.id && cancelled[x.id]);
+      const check=isCancelled
+        ? '<span style="font-weight:bold;color:#8a1f1f">［x］取り消し済み</span>　'
+        : (dv
+          ? '<span style="font-weight:bold;color:#0a6b0a">［x］対応済み'+(dv?' v'+esc(dv):'')+'</span>　'
+          : '<span style="color:var(--muted)">［ ］</span>　');
+      const cancelBtn=feedbackCanCancel(x,cancelled)
+        ? '<div style="margin-top:6px"><button type="button" class="btn" onclick="feedbackCancel(\''+escA(x.id)+'\')">取り消す</button></div>'
+        : '';
       return '<div style="padding:10px 2px;border-bottom:1px solid var(--line);color:var(--text)">'+
         '<div style="color:var(--muted);font-size:13px">'+check+esc(when)+(x.name?'・'+esc(x.name):'')+(x.version?'・v'+esc(x.version):'')+(x.pending?'・未送信':'')+'</div>'+
-        '<div style="white-space:pre-wrap;line-height:1.6">'+esc(x.text||'')+'</div></div>';
+        '<div style="white-space:pre-wrap;line-height:1.6'+(isCancelled?';opacity:.55;text-decoration:line-through':'')+'">'+esc(x.text||'')+'</div>'+cancelBtn+'</div>';
     }).join('');
   }catch(e){ el.textContent='読み込めなかった。'; }
 }

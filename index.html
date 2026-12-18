@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.279">
+<meta name="app-version" content="7.280">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -346,9 +346,13 @@ body.lock-gate-open #pillnav,body.lock-gate-open.boot-settings-open #pillnav{dis
 body.damplow-start-lock #pillnav{display:none!important}
 /* v6.95 (Shoma 2026-12-16 10:42-10:43): before owner sync is
    configured -- and on a friend's guest link -- personal
-   sections are absent, not merely locked. Home/City/Settings/
-   assets remain; diary/todo/memo/charm/money, the diary FAB,
-   diary count and personal home strip items never render. */
+   sections are absent, not merely locked. Home/City/Settings
+   remain; diary/todo/memo/charm/money, the diary FAB,
+   diary count and personal home strip items never render.
+   v7.281 (Shoma 2026-12-18 11:29): 素材図鑑 is public too.
+   It is only a catalogue of public asset sites plus this
+   device's favourites, so its entry and view stay visible
+   while every personal section below remains hidden. */
 body.personal-hidden #pillnav button[data-nav="list"],
 body.personal-hidden #pillnav button[data-nav="todo"],
 body.personal-hidden #pillnav button[data-nav="memo"],
@@ -361,8 +365,7 @@ body.personal-hidden #view-search,body.personal-hidden #view-entry,
 body.personal-hidden #view-todo,body.personal-hidden #view-memo,
 body.personal-hidden #view-memolist,body.personal-hidden #view-memoedit,
 body.personal-hidden #view-memofolders,body.personal-hidden #view-charm,
-body.personal-hidden #view-money,body.personal-hidden #view-assets,
-body.personal-hidden #navData{display:none!important}
+body.personal-hidden #view-money{display:none!important}
 body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:10001;
   display:block!important;overflow-y:auto;-webkit-overflow-scrolling:touch;
   background:#008080;padding:calc(84px + env(safe-area-inset-top,0px)) 10px calc(18px + env(safe-area-inset-bottom,0px))}
