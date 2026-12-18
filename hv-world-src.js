@@ -2843,6 +2843,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     mesh.setVerticesData("uv", uv);
   }
 
+  /* v7.314 (Shoma 2026-12-18 15:03): every exterior window
+     opening is registered here so the real A sliding-window
+     model (vinish.dev, CC BY 4.0) can replace the old red
+     frame / speckled glass / fixed bars in all rooms. The
+     old frame stays only as a load-failure fallback. */
+  var WINDOW_OPENINGS = [];
   // Wall run along x (fixed z) or along z (fixed x), with openings.
   // openings: [{a: start, b: end, sill: bottom height, top: top height}]
   // side: "N"|"S"|"E"|"W" for exterior (ghostable), null for interior.
@@ -2906,6 +2912,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           axis: axis, dir: dir, glass: !!s.glass, group: group,
           bld: opt.bld || "main" });
         if (s.glass) {
+          var winOpening = { id: "win" + WINDOW_OPENINGS.length,
+            axis: axis, fixed: fixed, a: s.a, b: s.b,
+            lo: s.lo, hi: s.hi, side: side,
+            bld: opt.bld || "main", group: group,
+            plane: plane, dir: dir, fallback: [mesh],
+            sliders: [], open: 0, target: 0 };
+          WINDOW_OPENINGS.push(winOpening);
           // v5.77 window rebuild (Shoma: pick up real material
           // and do it properly): frame in real dark-wood photo
           // texture (Poly Haven CC0 "dark_wood", already embedded
@@ -2927,6 +2940,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               ? box(group, "winBar", wAlong, hVert, depth, along, vert, fixed, fm)
               : box(group, "winBar", depth, hVert, wAlong, fixed, vert, along, fm);
             fmesh.metadata = { noReflect: true };
+            winOpening.fallback.push(fmesh);
             addCaster(fmesh); fmesh.freezeWorldMatrix();
             extWalls.push({ mesh: fmesh, material: fm, side: side, plane: plane,
               axis: axis, dir: dir, glass: false, frame: true, group: group,
@@ -3030,6 +3044,274 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     wall(G, r[0], r[1], r[2], r[3], y, r[4], r[5],
       { bld: r[6], mat: r[7] ? MAT[r[7]] : null, h: r[8] || (r[5] ? WALL_H : 2.55) });
   });
+  /* v7.314: A sliding windows in every room, reversed as
+     Shoma judged from the preview (2026-12-18 15:03): from
+     indoors the LEFT sash sits on the indoor rail and slides
+     RIGHT over the fixed right sash (outdoor rail); the
+     insect screen stays on the outdoor side of the left
+     opening; handle and centre lock face indoors; the sill
+     projects outdoors. Measured on the imported model
+     (Babylon mirrors x in the geometry and flips z on its
+     __root__ node, which a Window_Frame clone loses): the
+     clone as-is has the slider on the indoor viewer's left
+     but on the outdoor rail, screen and sill indoors,
+     handle outdoors. Mirroring the unit in depth only
+     (negative z scale, back-face culling off) gives
+     exactly the judged orientation when local +x is the
+     indoor viewer's right and local +z points indoors:
+     slider left/indoor rail travelling +x over the fixed
+     right/outdoor sash, screen left/outdoors, handle
+     indoors, sill outdoors. The clone's rotationQuaternion
+     must be cleared or rotation.y is ignored entirely. Each opening is tiled with whole units
+     (~1.68m each) so wide atelier glass stays the same
+     window, not one stretched sash. Tap toggles open/close;
+     state persists per opening. */
+  var windowState = { loaded: false, error: null, units: 0,
+    openings: WINDOW_OPENINGS.length };
+  (function restoreWindowState() {
+    var saved = null;
+    try { saved = JSON.parse(
+      localStorage.getItem("damplow.windowOpen1") || "null"); }
+    catch (e) {}
+    if (!saved) return;
+    WINDOW_OPENINGS.forEach(function (o) {
+      if (saved[o.id]) { o.open = 1; o.target = 1; }
+    });
+  })();
+  function saveWindowState() {
+    var out = {};
+    WINDOW_OPENINGS.forEach(function (o) {
+      if (o.target) out[o.id] = 1;
+    });
+    try { localStorage.setItem("damplow.windowOpen1",
+      JSON.stringify(out)); } catch (e) {}
+  }
+  function windowToggle(id) {
+    var o = null;
+    WINDOW_OPENINGS.forEach(function (w) {
+      if (w.id === id) o = w;
+    });
+    if (!o) return;
+    o.target = o.target ? 0 : 1;
+    saveWindowState();
+  }
+  function updateWindows(dt) {
+    var moved = false;
+    WINDOW_OPENINGS.forEach(function (o) {
+      if (o.open === o.target) return;
+      var step = dt / 0.7;
+      o.open = o.target > o.open
+        ? Math.min(o.target, o.open + step)
+        : Math.max(o.target, o.open - step);
+      moved = true;
+      var t = o.open * o.open * (3 - 2 * o.open);
+      o.sliders.forEach(function (n) {
+        n.position.x = t * 0.62;
+      });
+    });
+    return moved;
+  }
+  (function windowPicking() {
+    var hitMat = mat("windowOpenHit", 1, 1, 1);
+    hitMat.alpha = 0; hitMat.disableLighting = true;
+    hitMat.disableDepthWrite = true;
+    hitMat.transparencyMode =
+      StandardMaterial.MATERIAL_ALPHABLEND;
+    WINDOW_OPENINGS.forEach(function (o) {
+      var len = o.b - o.a, h = o.hi - o.lo, mid = (o.a + o.b) / 2;
+      var m = o.axis === "x"
+        ? MeshBuilder.CreateBox("windowHit-" + o.id,
+            { width: len, height: h, depth: 0.3 }, scene)
+        : MeshBuilder.CreateBox("windowHit-" + o.id,
+            { width: 0.3, height: h, depth: len }, scene);
+      if (o.axis === "x")
+        m.position.set(OX - mid, o.lo + h / 2, o.fixed - OZ);
+      else
+        m.position.set(OX - o.fixed, o.lo + h / 2, mid - OZ);
+      m.material = hitMat; m.isPickable = true;
+      m.metadata = { windowOpen: o.id, noReflect: true,
+        neverGhost: true };
+      m.renderingGroupId = 3;
+      groups[o.group].push(m);
+      m.freezeWorldMatrix();
+    });
+    var down = null;
+    wrap.addEventListener("pointerdown", function (e) {
+      down = { x: e.clientX, y: e.clientY,
+        t: performance.now(), id: e.pointerId };
+    }, true);
+    wrap.addEventListener("pointerup", function (e) {
+      var d = down; down = null;
+      if (!d || d.id !== e.pointerId) return;
+      if (performance.now() - d.t > 450) return;
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14)
+        return;
+      if (e.target.closest && e.target.closest(
+          "button,input,a,.hv-room-controls,#hvVideoWin"))
+        return;
+      var rect = canvas.getBoundingClientRect();
+      var hit = scene.pick(e.clientX - rect.left,
+        e.clientY - rect.top, function (m) {
+          return !!(m.metadata && m.metadata.windowOpen &&
+            m.isEnabled());
+        });
+      if (hit && hit.hit && hit.pickedMesh)
+        windowToggle(hit.pickedMesh.metadata.windowOpen);
+    }, true);
+  })();
+  function loadWindows() {
+    function getPart() {
+      return window.HV_WINDOW_B64
+        ? Promise.resolve(window.HV_WINDOW_B64)
+        : fetch("hv-window-b64.js?v=7314").then(function (r) {
+            if (!r.ok) throw new Error("window " + r.status);
+            return r.text();
+          }).then(function (t) {
+            (0, eval)(t); return window.HV_WINDOW_B64;
+          });
+    }
+    return getPart().then(function (b64) {
+      if (!b64) throw new Error("window payload missing");
+      return importPayloadB64(b64, "HV_WINDOW_B64");
+    }).then(function (res) {
+      var template = null;
+      res.transformNodes.forEach(function (n) {
+        if (n.name === "Window_Frame") template = n;
+      });
+      if (!template) throw new Error("window template missing");
+      /* indoor viewer frame per wall side: rotation.y that
+         maps local +z indoors and local +x to the indoor
+         viewer's right; +PI is the judged reversal. */
+      var sideRot = { N: 0, S: Math.PI, W: -Math.PI / 2,
+        E: Math.PI / 2 };
+      var sideRight = { N: [1, 0], S: [-1, 0], W: [0, 1],
+        E: [0, -1] };
+      WINDOW_OPENINGS.forEach(function (o) {
+        var len = o.b - o.a, h = o.hi - o.lo;
+        var nUnit = Math.max(1, Math.round(len / 1.68));
+        var unitW = len / nUnit;
+        var mid = (o.a + o.b) / 2;
+        var cx = o.axis === "x" ? OX - mid : OX - o.fixed;
+        var cz = o.axis === "x" ? o.fixed - OZ : mid - OZ;
+        var right = sideRight[o.side];
+        /* materials cloned per opening so wall ghosting
+           fades this window with its own wall only */
+        var matClones = {};
+        function cloneMat(src, redFrame) {
+          if (!src) return src;
+          /* Shoma 2026-12-18 15:04: only the outer window
+             frame is red. PVC_White is shared with both
+             sashes, so the frame gets its own clone and
+             cache key; sash/glass/screen/lock/sill keep
+             their original colours and texture. */
+          var key = src.name + (redFrame ? "-redFrame" : "");
+          if (!matClones[key]) {
+            var c = src.clone(key + "-" + o.id);
+            c.maxSimultaneousLights = hvLightCap;
+            if ("directIntensity" in c) c.directIntensity = 2.6;
+            if ("emissiveIntensity" in c) c.emissiveIntensity = 0;
+            if ("metallic" in c && c.metallic > 0.5) {
+              c.metallic = 0.25;
+              if ("roughness" in c)
+                c.roughness = Math.max(c.roughness, 0.3);
+            }
+            if (redFrame && "useVertexColors" in c)
+              c.useVertexColors = true;
+            c.backFaceCulling = false;
+            matClones[key] = c;
+          }
+          return matClones[key];
+        }
+        function windowMaterial(m) {
+          var src = m.material;
+          if (!src) return src;
+          var isOuterFrame =
+            m.name.indexOf("Window_Frame") === 0;
+          if (src.subMaterials) {
+            var key = src.name + (isOuterFrame
+              ? "-redFrameMulti" : "-multi");
+            if (!matClones[key]) {
+              var multi = src.clone(key + "-" + o.id);
+              multi.subMaterials = src.subMaterials.map(
+                function (sub) {
+                  return cloneMat(sub, isOuterFrame && sub &&
+                    sub.name.indexOf("PVC_White") === 0);
+                });
+              matClones[key] = multi;
+            }
+            return matClones[key];
+          }
+          var redFrame = isOuterFrame &&
+            src.name.indexOf("PVC_White") === 0;
+          if (redFrame) {
+            /* The sill ledge is part of the same primitive
+               (local y <= 0.10, projecting to z=0.11) and
+               must stay white, so colour by vertex: outer
+               frame #9b2c24, sill white. Geometry is shared
+               by clones and the values are identical. */
+            var pos = m.getVerticesData("position");
+            if (pos) {
+              var cols = [];
+              for (var vi = 0; vi < pos.length; vi += 3) {
+                if (pos[vi + 1] > 0.105)
+                  cols.push(0.34, 0.025, 0.018, 1);
+                else cols.push(1, 1, 1, 1);
+              }
+              m.setVerticesData("color", cols);
+              m.useVertexColors = true;
+            }
+          }
+          return cloneMat(src, redFrame);
+        }
+        for (var ui = 0; ui < nUnit; ui++) {
+          var off = -len / 2 + unitW * (ui + 0.5);
+          var root = template.clone(
+            "slidingWindow-" + o.id + "-" + ui, null);
+          root.position.set(cx + right[0] * off, o.lo,
+            cz + right[1] * off);
+          root.rotationQuaternion = null;
+          root.rotation.y = sideRot[o.side];
+          root.scaling.set(unitW / 1.68, h / 1.2, -1);
+          root.setEnabled(true);
+          root.getChildMeshes().forEach(function (m) {
+            m.isPickable = false;
+            m.receiveShadows = true;
+            m.metadata = { noReflect: true };
+            if (m.material) m.material = windowMaterial(m);
+            if (m.getTotalVertices && m.getTotalVertices() > 0)
+              addCaster(m);
+            groups[o.group].push(m);
+            var isGlass = m.material &&
+              (m.material.name.indexOf("Glass") === 0 ||
+               m.material.name.indexOf("Mesh") === 0);
+            extWalls.push({ mesh: m, material: m.material,
+              side: o.side, plane: o.plane, axis: o.axis,
+              dir: o.dir, glass: !!isGlass, frame: !isGlass,
+              group: o.group, bld: o.bld });
+          });
+          root.getChildTransformNodes().forEach(function (n) {
+            if (/\.Slider$/.test(n.name)) o.sliders.push(n);
+          });
+          windowState.units++;
+        }
+        var t0 = o.open * o.open * (3 - 2 * o.open);
+        o.sliders.forEach(function (n) {
+          n.position.x = t0 * 0.62;
+        });
+        o.fallback.forEach(function (m) { m.setEnabled(false); });
+      });
+      res.meshes.forEach(function (m) { m.setEnabled(false); });
+      res.transformNodes.forEach(function (n) {
+        n.setEnabled(false);
+      });
+      windowState.loaded = true;
+      refreshReflectionLists();
+    }).catch(function (e) {
+      /* payload failed: the old frame/glass fallback stays */
+      windowState.error = String(e && e.message || e);
+    });
+  }
+  queuePayload(loadWindows, { deferred: true });
   // v5.08 floor-plan decisions (the decidable undecided points):
   // atelier ceiling 3.6m, no beams (north window stays
   // the main daylight), secret-room entrance is a sliding
@@ -14854,6 +15136,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (dt <= 0) dt = 0.016;
       if (dt > 0.05) dt = 0.05;
       updateBathOpen(dt);
+      updateWindows(dt);
       updateWind(dt);
       var wv = windVec(1);
       var daylight = envState && envState.daylight != null
@@ -16976,6 +17259,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         scale: { unit: "1m", personHeight: 1.86, site: [34, 18], mainHouse: [11, 13], atelier: [6, 12], camp: [12, 14], wallHeight: WALL_H, interiorWallHeight: 2.55, campWallHeight: CAMP.wallH, atelierCeiling: 3.6 },
         secretDoorOpen: +secretDoor.open.toFixed(2),
         bathFixtures: bathFixtureState,
+        windows: windowState,
         houseEvents: houseEventsState(),
         kitchenFixtures: kitchenFixtureState,
         se: window.HVSE ? window.HVSE.getState() : null,
