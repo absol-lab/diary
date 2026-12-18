@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.274">
+<meta name="app-version" content="7.275">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -376,6 +376,30 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
    The Loading dialog is where loading happens; entry
    waits until the world is actually rendering. */
 #splash.home #bootSettings{background:#c0c0c0;color:#111}
+
+/* v7.275 (Shoma 2026-12-18 10:51): safe connection panel
+   under 設定 on the start screen. Owner and friend routes
+   are separate rows; a friend pastes the friend share link,
+   never the secret. Unconnected devices still press START. */
+#splash.home{overflow-y:auto;touch-action:pan-y}
+#splash.home .boot-window{margin:auto}
+.boot-connect{width:min(330px,88vw);margin:16px auto 2px;padding:10px 12px 11px;box-sizing:border-box;
+  text-align:left;color:#111;background:#c0c0c0;border:2px solid;border-color:#fff #000 #000 #fff;
+  box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080,4px 4px 0 rgba(0,0,0,.35);
+  font-family:"DotGothic16","MS PGothic","Hiragino Kaku Gothic ProN",sans-serif}
+#splash:not(.home) .boot-connect{display:none}
+.boot-connect-title{font-size:16px;letter-spacing:.18em;margin-bottom:4px}
+.boot-connect-status{font-size:13px;line-height:1.45;margin-bottom:8px}
+.boot-connect-label{font-size:14px;margin:8px 0 4px}
+.boot-connect-row{display:flex;gap:7px}
+.boot-connect-row input{flex:1 1 auto;min-width:0;padding:7px 8px;color:#111;background:#fff;
+  border:2px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 2px 2px 0 #000;
+  font:inherit;font-size:14px;-webkit-touch-callout:default;user-select:text;-webkit-user-select:text;touch-action:auto}
+.boot-connect-row button{flex:0 0 auto;padding:7px 14px;color:#111;background:#c0c0c0;font:inherit;font-size:14px;
+  border:2px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080;
+  cursor:pointer;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.boot-connect-row button:active{border-color:#000 #fff #fff #000;box-shadow:inset 2px 2px 0 #808080}
+.boot-connect-note{font-size:12px;line-height:1.45;margin-top:4px}
 #splash.home .boot-btnrow button:active{transform:none;
   border-color:#000 #fff #fff #000;
   box-shadow:inset 2px 2px 0 #808080,2px 2px 0 rgba(0,0,0,.35)}
@@ -496,9 +520,80 @@ try{
         <div class="boot-track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bootTrack"><div id="bootFill" style="width:0%"></div></div>
         <div class="boot-btnrow"><button id="bootStart" type="button">START</button><button id="bootSettings" type="button">設定</button><button id="bootCancel" type="button" hidden>Cancel</button></div>
         <button id="bootReload" type="button" hidden>再読み込み</button>
+        <div class="boot-connect" id="bootConnect">
+          <div class="boot-connect-title">接続</div>
+          <div class="boot-connect-status" id="bootConnectStatus">未接続でもSTARTできます。家と街はそのまま開けます。</div>
+          <div class="boot-connect-label">本人用（翔万だけ）</div>
+          <div class="boot-connect-row"><input id="bootOwnerLink" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="本人用リンクを貼る"><button id="bootOwnerConnect" type="button" onclick="damplowBootConnect('owner')">接続</button></div>
+          <div class="boot-connect-note">本人用リンクは友人に送らないでください。日記など全部に届く鍵です。</div>
+          <div class="boot-connect-label">友人用</div>
+          <div class="boot-connect-row"><input id="bootGuestLink" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="友人用共有リンクを貼る"><button id="bootGuestConnect" type="button" onclick="damplowBootConnect('guest')">接続</button></div>
+          <div class="boot-connect-note">友人は共有リンクだけを使ってください。シークレットは貼らないでください。個人領域は表示されず、音楽・映像の素材取得だけに使われます。</div>
+        </div>
       </div>
     </div>
   </div>
+
+  <script>/* v7.275 safe start-screen connection panel.
+     Each row only accepts its own link kind. The friend row
+     installs guest mode (material only, personal hidden);
+     the owner row installs unverified owner config and the
+     existing relay ping in app-sync verifies it. No secret
+     is embedded here; links are pasted by the person holding
+     them, and the input is cleared immediately. */
+  (function(){
+    var status=document.getElementById('bootConnectStatus');
+    function relay0(){ try{ return JSON.parse(localStorage.getItem('diaryStandalone.relay')||'null'); }catch(e){ return null; } }
+    function showStatus(){
+      if(!status) return;
+      var c=relay0();
+      if(c&&c.secret&&c.guest) status.textContent='友人用接続中です。個人領域は表示されません。未接続でもSTARTできます。';
+      else if(c&&c.secret&&c.verified===false) status.textContent='本人接続の確認待ちです。確認できるまで個人領域は表示されません。';
+      else if(c&&c.secret) status.textContent='本人接続済みです。本人用リンクは友人に送らないでください。';
+      else status.textContent='未接続でもSTARTできます。家と街はそのまま開けます。';
+    }
+    function decodePayload(text){
+      var b64=text.replace(/-/g,'+').replace(/_/g,'/');
+      while(b64.length%4)b64+='=';
+      var bin=atob(b64), bytes=new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      return JSON.parse(new TextDecoder().decode(bytes));
+    }
+    window.damplowBootConnect=function(kind){
+      var input=document.getElementById(kind==='owner'?'bootOwnerLink':'bootGuestLink');
+      var raw=input?input.value.trim():'';
+      if(input)input.value='';
+      var key=kind==='owner'?'damplow-owner':'damplow-guest';
+      var m=raw.match(new RegExp('[#&]'+key+'=([^&\\s]+)'));
+      if(!m){
+        if(status)status.textContent=kind==='owner'
+          ?'本人用リンクを貼ってください。友人用リンクでは本人接続できません。'
+          :'友人用共有リンクを貼ってください。シークレットは貼らないでください。';
+        return;
+      }
+      var payload;
+      try{ payload=decodePayload(decodeURIComponent(m[1])); }catch(e){ payload=null; }
+      var url=payload&&payload.url?String(payload.url):
+        'https://script.google.com/macros/s/AKfycbziV1Wpv7AWSUJJgaKyRzFeBR81Td4CjryGGuq4avt1xAo-e2mbeyS2vBpCuqx4_KI/exec';
+      if(!payload||!payload.secret||!/^https:\/\/script\.google\.com\//.test(url)){
+        if(status)status.textContent='リンクを読み取れませんでした。もう一度コピーして貼ってください。';
+        return;
+      }
+      var before=relay0();
+      if(kind==='guest'&&before&&before.secret&&!before.guest){
+        if(status)status.textContent='この端末は本人接続済みです。友人用には切り替えません。';
+        return;
+      }
+      var cfg={url:url,secret:String(payload.secret),guest:kind==='guest'};
+      if(kind==='owner')cfg.verified=false;
+      try{ localStorage.setItem('diaryStandalone.relay',JSON.stringify(cfg)); }catch(e){}
+      if(status)status.textContent=kind==='owner'
+        ?'本人接続を保存しました。確認のため読み直します。'
+        :'友人用接続を保存しました。読み直します。';
+      setTimeout(function(){ location.reload(); },600);
+    };
+    showStatus();
+  })();</script>
   <script>/* v7.138 (Shoma 2026-12-17 20:51: 幽霊が追加されていない):
      this tag was hand-pinned to ?v=7129, so the service worker
      kept serving the v7.129 track list while the app updated --
