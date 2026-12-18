@@ -1273,7 +1273,7 @@ function showView(v){
       __damplowBoot.ensureWorld();
   }
   if(v==='charm'){ if(typeof renderHumor==='function') renderHumor(); else __damplowLazy('charm').then(()=>{ if(currentView==='charm' && typeof renderHumor==='function') renderHumor(); }).catch(()=>{}); }
-  if(v==='money') renderMoney();
+  if(v==='money') mnEnterMoney();
   if(v==='assets'){ if(typeof azRender==='function') azRender(); else __damplowLazy('assets').then(()=>{ if(currentView==='assets' && typeof azRender==='function') azRender(); }).catch(()=>{}); }
   { const g=$('navGear'); if(g) g.classList.toggle('on', v==='settings'); const dn=$('navData'); if(dn) dn.classList.toggle('on', v==='assets'); }
   document.body.classList.toggle('home-mode', v==='home');

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.309">
+<meta name="app-version" content="7.310">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -2913,10 +2913,10 @@ try{
         <button type="button" id="mnTabFixed" onclick="mnSetTab('fixed')">固定費</button>
         <button type="button" id="mnTabPossibility" onclick="mnSetTab('possibility')" aria-label="可能性"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4a1 1 0 011-1h9v18"/><path d="M15 3l4 1.6V21"/><path d="M3 21h18"/><circle cx="12.6" cy="12" r="1" fill="currentColor" stroke="none"/></svg></button>
       </div>
-      <div id="mnPanePossibility">
+      <div id="mnPanePossibility" style="display:none">
         <div id="mnPossibility"></div>
       </div>
-      <div id="mnPaneRecord" style="display:none">
+      <div id="mnPaneRecord">
         <section class="hv-card" aria-label="今月のまとめ">
           <p class="mn-sum-title" id="mnSumTitle"></p>
           <div class="mn-sum-row"><span>支出</span><b id="mnSumOut"></b></div>

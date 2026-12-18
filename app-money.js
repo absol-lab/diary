@@ -230,13 +230,15 @@ function mnRecordFixed(){
   saveDB(); scheduleSync(); renderMoney();
 }
 
-let mnTab='possibility';
-try{ const t=localStorage.getItem('diaryStandalone.moneyTab.v1'); if(['possibility','record','fixed'].includes(t)) mnTab=t; }catch(e){}
+/* 家計簿トップは「記録」(Shoma 2026-12-18 14:11)。
+   選択は保存せず、家計簿へ入るたび記録へ戻す。画面内での
+   固定費／可能性への切替は、離れるまでそのまま使える。 */
+let mnTab='record';
 function mnSetTab(t){
   mnTab=t;
-  try{ localStorage.setItem('diaryStandalone.moneyTab.v1', t); }catch(e){}
   mnApplyTab();
 }
+function mnEnterMoney(){ mnTab='record'; renderMoney(); }
 function mnApplyTab(){
   [['possibility','mnPanePossibility','mnTabPossibility'],
    ['record','mnPaneRecord','mnTabRecord'],
