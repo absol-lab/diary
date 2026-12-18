@@ -342,6 +342,7 @@
     "nirvana-heart-shaped-box-instrumental": "https://lh3.googleusercontent.com/d/16drHlFH5JWXTxsseWMukMIun0xWAz_rf=w72",
     "nirvana-rape-me-instrumental": "https://lh3.googleusercontent.com/d/16drHlFH5JWXTxsseWMukMIun0xWAz_rf=w72",
     "nirvana-all-apologies-instrumental": "https://lh3.googleusercontent.com/d/16drHlFH5JWXTxsseWMukMIun0xWAz_rf=w72",
+    "blood-on-the-rooftops-instrumental": "https://lh3.googleusercontent.com/d/1xjkE7Y61ZnNYXdhgK_PzOgsgQIu9HEwP=w72",
   };
   function jacketOf(t) { return JACKETS[t.id] || ""; }
   function trackOf(id) {

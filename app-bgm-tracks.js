@@ -215,4 +215,9 @@ window.DAMPLOW_BGM_TRACKS = [
     license: "none (not stated)",
     file: "damplow-bgm-nirvana-all-apologies-instrumental.json",
     cacheKey: "damplow.bgmB64.nirvana-all-apologies-instrumental" },
+  { id: "blood-on-the-rooftops-instrumental", title: "Blood on the Rooftops", sub: "Instrumental",
+    author: "Genesis", source: "youtube instrumental", devOnly: true,
+    license: "none (not stated)",
+    file: "damplow-bgm-blood-on-the-rooftops-instrumental.json",
+    cacheKey: "damplow.bgmB64.blood-on-the-rooftops-instrumental" },
 ];
