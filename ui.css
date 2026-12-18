@@ -1590,13 +1590,29 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .mn-card-price{ font-size:13px; }
 
-  /* ---- 更新履歴 ---- */
+  /* ---- 更新履歴 / 更新予定 / フィードバック ----
+     v7.316: this block never matched before -- the panel
+     had no #bellpanel element (openSheet sheet), so the
+     blue selected tab and rounded cards survived v7.309.
+     app-notifications.js now wraps the panel in
+     #bellpanel; the rules below also override the large
+     min-heights / padding app.css still carries. */
   #bellpanel h3{ font-size:15px; margin:10px 0 8px; }
-  #bellpanel .ntseg{ gap:6px; }
-  #bellpanel .ntseg button{ height:32px; padding:0 12px; font-size:13px; }
+  #bellpanel .ntseg{ gap:6px; margin-bottom:8px; }
+  #bellpanel .ntseg button{ height:32px; min-height:32px; padding:0 12px;
+    font-size:13px; letter-spacing:0; }
   #bellpanel .belldot{ background:var(--fmt-navy); color:#fff; border-radius:0;
     min-width:18px; height:16px; line-height:16px; font-size:11px; }
-  #bellpanel .uprow{ padding:8px 10px; margin-bottom:6px; }
+  #bellpanel .uprow{ min-height:40px; padding:8px 10px; margin-bottom:6px;
+    box-sizing:border-box; }
+  #bellpanel .uprow.tap{ padding-right:10px; }
+  #bellpanel #roadmaplist .uprow{ padding:8px 10px; margin-bottom:6px; }
+  #bellpanel #roadmaplist .upv{ white-space:nowrap; overflow:hidden;
+    text-overflow:ellipsis; }
+  #bellpanel .upnotes{ margin:6px 0 2px; padding-left:18px; }
+  #bellpanel .upnotes li{ margin-top:2px; }
+  #bellpanel #roadmaplist .upnotes{ margin-top:4px; }
+  #bellpanel #roadmaplist .upnotes li{ line-height:1.5; }
   #bellpanel .uphead{ gap:6px; align-items:center; flex-wrap:nowrap; }
   #bellpanel .upv{ font-size:14px; color:var(--fmt-navy); }
   #bellpanel .upat{ font-size:12px; white-space:nowrap; }
@@ -1604,10 +1620,38 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
     border:1px solid var(--fmt-navy); color:var(--fmt-navy); font-size:11px; }
   #bellpanel .newtag{ position:static; background:var(--fmt-navy); color:#fff;
     border-radius:0; font-size:11px; padding:2px 6px; }
-  #bellpanel .seenwrap{ margin-top:6px; }
+  #bellpanel .seenwrap{ margin-top:0; margin-left:auto; }
   #bellpanel .seenbtn{ height:26px; min-height:26px; padding:0 10px; font-size:12px; }
-  #bellpanel .nexp{ position:static; margin-left:auto; }
+  #bellpanel .nexp{ position:static; margin-left:2px; font-size:16px; }
   #bellpanel .upnotes{ font-size:13px; line-height:1.5; }
+  /* feedback tab: same raised/sunken pieces, no rounded box */
+  #bellpanel .setbox{ background:var(--fmt-face); border-radius:0;
+    border:1px solid; border-color:var(--fmt-raised);
+    box-shadow:inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #808080;
+    padding:10px; }
+  #bellpanel .setlabel{ font-size:13px; font-weight:700; color:var(--fmt-navy);
+    margin:10px 0 6px; }
+  #bellpanel .setlabel:first-child{ margin-top:0; }
+  #bellpanel .note{ font-size:13px; line-height:1.5; }
+  #bellpanel .segrow{ gap:6px; }
+  #bellpanel .seg{ height:32px; min-height:32px; padding:0 12px; font-size:13px;
+    background:var(--fmt-face); color:#111; border-radius:0;
+    border:1px solid; border-color:var(--fmt-raised);
+    box-shadow:inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #808080; }
+  #bellpanel .seg.on{ background:var(--fmt-checker); color:var(--fmt-navy);
+    font-weight:700; border-color:var(--fmt-sunken);
+    box-shadow:inset 1px 1px 0 #000000, inset -1px -1px 0 #dfdfdf; }
+  #bellpanel .btn{ height:32px; min-height:32px; padding:0 14px; font-size:13px;
+    background:var(--fmt-face); color:#111; border-radius:0;
+    border:1px solid; border-color:var(--fmt-raised);
+    box-shadow:inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #808080; }
+  #bellpanel .btn.primary{ color:var(--fmt-navy); font-weight:700; }
+  #bellpanel .textin{ border-radius:0; background:#fff;
+    border:1px solid; border-color:var(--fmt-sunken);
+    box-shadow:inset 1px 1px 0 #000000; }
+  #bellpanel .syncstat{ font-size:12px; line-height:1.45; }
+  #bellpanel .sheetbtn{ height:36px; min-height:36px; margin-top:8px;
+    font-size:14px; border-radius:0; }
 
   /* ---- 画面の質感 / クレジット（設定内） ---- */
   #view-settings .segrow{ gap:6px; }
