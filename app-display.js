@@ -99,6 +99,7 @@ function removeNodes(){
  overlay=svg=styleEl=null;
  if(document.documentElement){
    document.documentElement.classList.remove('legacy-display-on');
+   document.documentElement.classList.remove('legacy-display-light');
    document.documentElement.removeAttribute('data-legacy-preset');
  }
 }
@@ -116,6 +117,49 @@ function bayerDataURL(){
  return c.toDataURL();
 }
 var bayerURL=null;
+/* v7.269 safety retreat: the full-screen backdrop-filter plus
+   an SVG filter on every animated canvas measured 83ms median
+   frames at 1440x900 and 33ms on a phone viewport in headless
+   A/B (Original 16.7ms both); removing either one alone still
+   left 33-50ms, removing both restored 16.7ms while the pixel
+   grid / bleed / luminance / dither overlay stayed. Large
+   viewports and low-memory devices therefore start in the
+   light form, and any device whose real frame times stay slow
+   latches into it for the session. The saved preset and every
+   slider value are untouched -- this only drops the two
+   per-frame compositor filters that can white out / crash a
+   weaker GPU, it does not change Shoma's chosen settings. */
+var lightLatched=false, lightMonitorOn=false;
+function lightWanted(){
+ if(lightLatched) return true;
+ try{
+   var area=(window.innerWidth||0)*(window.innerHeight||0);
+   if(area>=1000000) return true;
+   if(navigator.deviceMemory&&navigator.deviceMemory<=4) return true;
+ }catch(e){}
+ return false;
+}
+function monitorFrameCost(){
+ if(lightMonitorOn||lightLatched||typeof requestAnimationFrame!=='function') return;
+ lightMonitorOn=true;
+ var frames=[],last=0,n=0;
+ function tick(now){
+   if(document.hidden){ last=now; requestAnimationFrame(tick); return; }
+   if(last) frames.push(now-last);
+   last=now;
+   if(++n<120){ requestAnimationFrame(tick); return; }
+   lightMonitorOn=false;
+   frames.sort(function(a,b){return a-b;});
+   var median=frames[Math.floor(frames.length/2)]||0;
+   var p90=frames[Math.floor(frames.length*0.9)]||0;
+   if(median>25||p90>40){
+     lightLatched=true;
+     if(document.documentElement)
+       document.documentElement.classList.add('legacy-display-light');
+   }
+ }
+ requestAnimationFrame(tick);
+}
 function apply(){
  var p=state.params;
  if(state.preset==='original'&&isNeutral()){
@@ -127,6 +171,7 @@ function apply(){
  if(!bayerURL) bayerURL=bayerDataURL();
  var root=document.documentElement;
  root.classList.add('legacy-display-on');
+ root.classList.toggle('legacy-display-light',lightWanted());
  root.setAttribute('data-legacy-preset',state.preset);
  /* Pixel pitch: the 360px UI reference divided by the chosen
     UI internal width, times the roughness control. Boundary
@@ -178,8 +223,11 @@ function apply(){
    +'html.legacy-display-on video{filter:url(#legacyDisplayTransfer) blur('+Math.min(0.9,blur+(1-Math.min(1,p.videoRes/720))*0.5).toFixed(2)+'px) contrast('+(1+(p.contrast-100)/400).toFixed(3)+') saturate('+(p.saturation/100).toFixed(3)+');}'
    +'#legacyDisplayOverlay::after{content:"";position:absolute;inset:0;pointer-events:none;'
    +'background-image:var(--legacy-dither);background-size:var(--legacy-dither-size) var(--legacy-dither-size);'
-   +'image-rendering:pixelated;mix-blend-mode:overlay;opacity:var(--legacy-dither-opacity);}';
+   +'image-rendering:pixelated;mix-blend-mode:overlay;opacity:var(--legacy-dither-opacity);}'
+   +'html.legacy-display-light #legacyDisplayOverlay{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}'
+   +'html.legacy-display-light canvas{filter:none!important;}';
  syncWorldRes();
+ monitorFrameCost();
 }
 function syncWorldRes(){
  /* 3D internal resolution drives the existing hvRes control
@@ -240,6 +288,7 @@ window.LegacyDisplay={
  getState:function(){return JSON.parse(JSON.stringify(state));},
  setPreset:setPreset,setParam:setParam,apply:apply,panelHTML:panelHTML,
  label:function(){return state.preset==='custom'?'Custom':PRESETS[state.preset].label;},
+ isLight:function(){return lightWanted();},
  /* City framebuffer scale: existing resize multiplies this
     into its PS1 scale instead of stacking another pass. */
  cityScale:function(){

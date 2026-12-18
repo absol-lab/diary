@@ -1396,7 +1396,8 @@
     if (disasterMenu) { closeDisasterMenu(); return; }
     var menu = el("div", "sc-disaster-menu");
     [["godzilla", "ゴジラ"], ["ghidorah", "キングギドラ"],
-     ["kong", "キングコング"], ["ultraman", "ウルトラマン"]]
+     ["kong", "キングコング"], ["ultraman", "ウルトラマン"],
+     ["loki", "ロキ襲来"]]
     .forEach(function (it) {
       var b = el("button", "sc-disaster-item", it[1]);
       b.type = "button";
@@ -1405,6 +1406,7 @@
         if (window.HVSimCity && HVSimCity.summonKaiju) {
           HVSimCity.summonKaiju(it[0]);
           msg(it[0] === "ultraman" ? "空から何か降りてくる"
+              : it[0] === "loki" ? "スタークタワーの上が光り始めた"
                                    : "遠くで何か聞こえる");
         }
       });

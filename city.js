@@ -62,7 +62,7 @@ function gzResetCasualties(){
 }
 function gzBuildingCasualties(a,source,power,crush){
  var b=a.b;if(!b)return;
- var occ=b.special==="danchi"?60:b.special==="kirin"?90:
+ var occ=b.special==="stark"?420:b.special==="danchi"?60:b.special==="kirin"?90:
   b.kind==="R"?POP[b.level||1]:
   b.kind==="C"?JOBC[b.level||1]:JOBI[b.level||1];
  var lethal=source==="blast"?0.55:source==="beam"?0.48:
@@ -116,6 +116,30 @@ function districtRot(x,y){
  if(y>=31&&x>=27)return -18;         // 台宿 grid tilt
  if(x>=36&&y>=20&&y<31)return 4;     // 井野団地・東側 grid
  return 10;                          // 駅東の街
+}
+/* Stark Tower landmark (Yuuki feedback, approved by Shoma
+   2026-12-18 10:37): one fixed tower in the Ariake-side
+   centre of the bay town, where the opening camera can
+   find it. ensureStarkTower also runs on saved towns, so
+   an old save gains the landmark without a reset; it only
+   ever writes its own tile (and empty grass around it). */
+var STARK_X=82,STARK_Y=47,STARK_H=238;
+function ensureStarkTower(){
+ var a=tile(STARK_X,STARK_Y);if(!a)return false;
+ var changed=false;
+ if(!a.b||a.b.special!=="stark"){
+  a.t="grass";a.zone="C";a.tree=0;a.fixed=true;
+  a.b={kind:"C",level:5,seed:82047047,grow:1,rot:-18,
+   special:"stark",name:"スタークタワー"};
+  changed=true;
+ }
+ for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){
+  if(!dx&&!dy)continue;
+  var q=tile(STARK_X+dx,STARK_Y+dy);
+  if(q&&q.t==="grass"&&!q.b&&!q.fixed){
+   q.t="plaza";q.tree=0;q.zone=null;changed=true;}
+ }
+ return changed;
 }
 function riverY(x){return 38+Math.min(4,Math.floor(x/12));} /* levee row; water below */
 /* Levee cross-section (v7.197, Shoma 2026-12-18 00:34:
@@ -352,6 +376,7 @@ function baseMap(){
    build(px-2,cy2-4,"I",3,null,"港の倉庫",0);
    build(px+2,cy2-4,"I",2,null,"港の倉庫",0);
  });
+ ensureStarkTower();
  funds=TORIDE_FUNDS_YEN;var _now=torideNowParts();year=_now.year;month=_now.month;
 }
 function save(){
@@ -510,6 +535,7 @@ function densifyHouses(){
 }
 if(!load())baseMap();
 densifyHouses();
+if(ensureStarkTower())save();
 function counts(){
  var pop=0,jobs=0,buildings=0,roads=0,zoned=0;
  tiles.forEach(function(a){
@@ -553,6 +579,10 @@ function tickMonth(){
    the Suite and hands the music back to the town. */
 function resetDestruction(){
  gzHit={};gzScorch={};gzRubble={};gzFires={};gzIncidents=[];gzResponders.length=0;gzBlackouts.length=0;
+ if(typeof lokiEvent!=="undefined"){
+  lokiEvent.phase="idle";lokiEvent.enemies=[];
+  lokiEvent.shots=[];lokiEvent.defenders=[];
+  lokiEvent.hero=null;}
  gzDebris.length=0;gzDust.length=0;gzFire.length=0;gzPrints.length=0;
  cars.length=0;peds.length=0;trainReset();
  [gz,kg,kong,ultra].forEach(function(k){
@@ -1828,7 +1858,7 @@ function cityBuildingPick(px,py){
   var b=a.b,bz=elevAt(xx+0.5,yy+0.5);
   var fp={station:[0.95,1.9],danchi:[1.75,0.58],
    kirin:[0.9,1.75],nishitoride:[1.4,0.8],
-   temple:[0.9,0.9]}[b.special]||
+   temple:[0.9,0.9],stark:[1.55,1.25]}[b.special]||
    (b.special?[0.92,0.98]:[0.90,0.78]);
   var h=gzBuildingHeight(a),pts=[];
   [[-fp[0]/2,-fp[1]/2],[fp[0]/2,-fp[1]/2],
@@ -2636,6 +2666,7 @@ function gzBuildingHeight(a){
  if(b.special==="danchi")baseH=88;
  if(b.special==="temple")baseH=30;
  if(b.special==="kirin")baseH=54;
+ if(b.special==="stark")return STARK_H*(b.grow==null?1:b.grow);
  return baseH*(0.9+((b.seed>>4)%20)/100)*(b.grow==null?1:b.grow);
 }
 function gzHitStyle(a,source,crush,power,x,y){
@@ -3694,7 +3725,7 @@ function drawBuildingSegment(x,y,a,base,hPx,f0,f1,tr){
     rectangle is defined after the transform, so it moves
     and rotates with the slice it selects. */
  var halfW=TW()*((a.b.special==="danchi"||a.b.special==="station"||
-  a.b.special==="kirin")?1.12:0.88);
+  a.b.special==="kirin"||a.b.special==="stark")?1.12:0.88);
  var topY=f1>=1?base[1]-hPx-TH()*0.45:base[1]-hPx*f1;
  var botY=f0<=0?base[1]+TH()*0.45:base[1]-hPx*f0;
  var pivotX=tr.pivotX==null?base[0]:tr.pivotX;
@@ -4163,6 +4194,83 @@ function houseTexture(x,y,a,f,h){
   heliSpotOverlay([f.A,f.D,f.D0,f.A0],x+0.5,y+0.5,_bz2,
    -_ax.u[0],-_ax.u[1],0);}
 }
+
+/* Stark Tower: tapered blue-glass shaft, pale metal spine,
+   stepped crown, landing pad and a lit A. Built from the
+   town's own rotated-box faces so sun, night, weather,
+   rotation and depth order all match the buildings around
+   it; no external model or film asset. */
+function drawStarkTower(x,y,a){
+ var b=a.b,z=cam.zoom,grow=b.grow==null?1:b.grow;
+ var bz=elevAt(x+0.5,y+0.5),rot=b.rot||0;
+ var env=cityEnv(),night=env.night||0;
+ var glass=night>0.35?"#315d7d":"#6fa8c8";
+ var glass2=night>0.35?"#24465f":"#4d7fa3";
+ var metal=night>0.35?"#8d939b":"#cfd4d8";
+ var dark=night>0.35?"#3c434b":"#68727c";
+ /* podium and entrance canopy */
+ boxRot(x+0.5,y+0.5,1.55,1.25,rot,16*grow,
+  [dark,metal,dark],bz);
+ var can=localPt(x+0.5,y+0.5,0,0.72,rot);
+ boxRot(can[0],can[1],0.95,0.34,rot,5*grow,
+  [dark,"#9fb4c2",dark],bz+13*grow);
+ /* main shaft in three setbacks, leaning crown to one side */
+ var f1=boxRot(x+0.5,y+0.5,0.98,0.82,rot,118*grow,
+  [glass2,glass,dark],bz+14*grow);
+ var c2=localPt(x+0.5,y+0.5,-0.05,-0.03,rot);
+ var f2=boxRot(c2[0],c2[1],0.84,0.70,rot,64*grow,
+  [glass,glass2,dark],bz+132*grow);
+ var c3=localPt(x+0.5,y+0.5,-0.13,-0.06,rot);
+ var f3=boxRot(c3[0],c3[1],0.66,0.54,rot,30*grow,
+  [glass2,glass,metal],bz+196*grow);
+ /* pale spine running up the back corner */
+ var sp=localPt(x+0.5,y+0.5,-0.52,-0.34,rot);
+ boxRot(sp[0],sp[1],0.20,0.20,rot,205*grow,
+  [dark,metal,metal],bz+10*grow);
+ /* window bands on the visible faces (detail-gated) */
+ if(z>=0.34&&viewMode!=="top"){
+  var ax=rotAxes(rot),vd=viewerDir();
+  var sd=ax.v[0]*vd[0]+ax.v[1]*vd[1],
+      ed=ax.u[0]*vd[0]+ax.u[1]*vd[1];
+  if(sd>0.12){windowsOn(f1.D0,f1.C0,118*grow*z,9,4,b.seed);
+   windowsOn(f2.D0,f2.C0,64*grow*z,5,3,b.seed>>3);}
+  else if(sd<-0.12){windowsOn(f1.A0,f1.B0,118*grow*z,9,4,b.seed);
+   windowsOn(f2.A0,f2.B0,64*grow*z,5,3,b.seed>>3);}
+  if(ed>0.12)windowsOn(f1.C0,f1.B0,118*grow*z,9,3,b.seed>>5);
+  else if(ed<-0.12)windowsOn(f1.A0,f1.D0,118*grow*z,9,3,b.seed>>5);
+ }
+ /* crown fin + landing pad */
+ var fin=localPt(x+0.5,y+0.5,-0.30,-0.10,rot);
+ boxRot(fin[0],fin[1],0.16,0.46,rot,24*grow,
+  [dark,metal,metal],bz+214*grow);
+ var pad=localPt(x+0.5,y+0.5,0.34,0.18,rot);
+ var pp=proj(pad[0],pad[1],bz+STARK_H*grow);
+ var pr=Math.max(4,TW()*0.34);
+ ctx.save();
+ ctx.fillStyle=shade("#59636d",1);
+ ctx.beginPath();ctx.ellipse(pp[0],pp[1],pr,pr*0.42,0,0,7);ctx.fill();
+ ctx.strokeStyle=night>0.2?"rgba(150,220,255,.95)":"rgba(230,240,248,.85)";
+ ctx.lineWidth=Math.max(1,TW()*0.035);
+ ctx.beginPath();ctx.ellipse(pp[0],pp[1],pr*0.72,pr*0.30,0,0,7);ctx.stroke();
+ ctx.restore();
+ /* lit A on the crown, readable from the opening view */
+ var ap=proj(x+0.5,y+0.5,bz+207*grow);
+ var as=Math.max(7,TW()*0.42);
+ ctx.save();
+ if(night>0.12)gzSoftGlow(ctx,ap[0],ap[1],as*1.5,as*1.5,
+  "140,210,255",0.55*night+0.15);
+ ctx.strokeStyle=night>0.12?"#cfeaff":"#eef6fb";
+ ctx.lineWidth=Math.max(1.6,as*0.16);ctx.lineCap="round";
+ ctx.beginPath();
+ ctx.moveTo(ap[0]-as*0.42,ap[1]+as*0.48);
+ ctx.lineTo(ap[0],ap[1]-as*0.52);
+ ctx.lineTo(ap[0]+as*0.42,ap[1]+as*0.48);
+ ctx.moveTo(ap[0]-as*0.24,ap[1]+as*0.12);
+ ctx.lineTo(ap[0]+as*0.24,ap[1]+as*0.12);
+ ctx.stroke();ctx.restore();
+ if(cam.zoom>0.30)
+  drawLabel(x+0.5,y+0.5,bz+STARK_H*grow+16,"スタークタワー");
+}
 function drawBuildingRaw(x,y,a){
  var b=a.b;if(!b)return;
  var z=cam.zoom,grow=b.grow==null?1:b.grow;
@@ -4186,6 +4294,7 @@ function drawBuildingRaw(x,y,a){
  if(b.special==="temple")baseH=30;
  if(b.special==="kirin")baseH=54;
  if(b.special==="dolphin"){drawDolphin(x,y);return;}
+ if(b.special==="stark"){drawStarkTower(x,y,a);return;}
  var h=baseH*(0.9+((s>>4)%20)/100)*grow;
  var bz=elevAt(x+0.5,y+0.5);
  /* footprint + orientation per building (v5.32): station/kirin long sheds,
@@ -18598,6 +18707,7 @@ function summonKaiju(kind){
     gz.mode==="omen"&&gzOmen.eewDone);
   return;
  }
+ if(kind==="loki"){startLokiEvent();return;}
  var k=kind==="ghidorah"?kg:kind==="kong"?kong:ultra;
  if(k.mode!=="absent")return;
  var rt=kaijuRoute();
@@ -18609,6 +18719,411 @@ function summonKaiju(kind){
  k.zOff=kind==="ghidorah"?0.55:kind==="ultraman"?2.4:0;
  gz.shake=Math.min(2.0,gz.shake+0.7);
  gzPlayBuf(gzAudio.crashBuf,0.8,0.7);
+}
+
+/* Loki invasion (Yuuki feedback; Shoma approved the full
+   event 2026-12-18 10:37). No film model, voice or music:
+   the portal, sleds and leviathan are drawn in the town's
+   own painter style, defenders reuse the existing
+   helicopter drawing, and sounds are the existing real
+   crash/explosion samples. Everything is capped and the
+   update returns immediately while the event is idle, so
+   ordinary city operation pays nothing for it. */
+var lokiEvent={phase:"idle",t:0,spawned:0,kills:0,
+ leviSpawned:false,spawnT:0,pulseT:0,beat:0,
+ enemies:[],shots:[],defenders:[],hero:null};
+function lokiPortalPos(){
+ return {x:STARK_X+0.5,y:STARK_Y+0.5,
+  z:elevAt(STARK_X+0.5,STARK_Y+0.5)+342};
+}
+function lokiSay(text,news){
+ msg=text;updateStatus();
+ if(news&&typeof gzSocietyNews==="function")
+  gzSocietyNews(news);
+}
+function startLokiEvent(){
+ if(lokiEvent.phase!=="idle")return false;
+ ensureStarkTower();
+ gzEnsureCtx();gzLoadAudio();
+ lokiEvent.phase="opening";lokiEvent.t=0;
+ lokiEvent.spawned=0;lokiEvent.kills=0;
+ lokiEvent.leviSpawned=false;lokiEvent.spawnT=0;
+ lokiEvent.pulseT=9;lokiEvent.beat=0;
+ lokiEvent.enemies=[];lokiEvent.shots=[];
+ lokiEvent.defenders=[];lokiEvent.hero=null;
+ streetMode=false;streetArm=false;heliArm=false;
+ streetCam.heli=false;streetCam.heliErrorT=0;
+ gzAnomaly("スタークタワー上空に巨大な光の輪が開いた",
+  STARK_X+0.5,STARK_Y+0.5,"loki");
+ lokiSay("速報「有明上空に、正体不明の光の輪が出現しました」",
+  "速報・有明上空に光の輪");
+ if(typeof gzFocusEvent==="function")
+  gzFocusEvent(STARK_X+0.5,STARK_Y+0.5,7);
+ gz.shake=Math.min(2.2,(gz.shake||0)+0.7);
+ gzPlayBuf(gzAudio.crashBuf,0.55,0.62);
+ syncTools();updateStatus();
+ return true;
+}
+function lokiEndEvent(){
+ lokiEvent.phase="idle";lokiEvent.t=0;
+ lokiEvent.enemies=[];lokiEvent.shots=[];
+ lokiEvent.defenders=[];lokiEvent.hero=null;
+ gzAnomaly("光の輪は閉じ、襲来は終わった",
+  STARK_X+0.5,STARK_Y+0.5,"loki");
+ lokiSay("速報「光の輪は閉じました。街は静けさを取り戻しつつあります」",
+  "速報・襲来終わる");
+}
+function lokiSpawnEnemy(kind){
+ var pp=lokiPortalPos();
+ var ang=rnd()*6.283;
+ lokiEvent.enemies.push({
+  kind:kind,x:pp.x+Math.cos(ang)*1.5,
+  y:pp.y+Math.sin(ang)*1.5,alt:330,
+  ang:ang,hp:kind==="levi"?280:34,
+  hpMax:kind==="levi"?280:34,seed:rnd()*100,
+  phase:rnd()*6.283,cool:2+rnd()*3,
+  orbit:kind==="levi"?15:7+rnd()*13,
+  orbitSpd:(kind==="levi"?0.055:0.16+rnd()*0.13)*
+   (rnd()<0.5?-1:1),
+  altT:kind==="levi"?205:145+rnd()*70,dead:false});
+}
+function lokiDamageEnemy(e,dmg){
+ if(e.dead)return;
+ e.hp-=dmg;
+ if(e.hp>0)return;
+ e.dead=true;lokiEvent.kills++;
+ gzHeliBoom(e.x,e.y,e.alt,e.kind==="levi");
+ gzAnomaly(e.kind==="levi"
+  ?"巨大な飛行生物が撃ち落とされた"
+  :"飛行艇が撃ち落とされた",e.x,e.y,"loki");
+}
+function lokiShoot(from,tx,ty,tz,friendly,dmg){
+ if(lokiEvent.shots.length>42)return;
+ var d=Math.hypot(tx-from.x,ty-from.y);
+ lokiEvent.shots.push({x:from.x,y:from.y,z:from.alt,
+  tx:tx,ty:ty,tz:tz,t:0,dur:Math.max(0.22,d/26),
+  friendly:!!friendly,dmg:dmg||10});
+}
+function lokiEnemyImpact(sh){
+ var x=Math.floor(sh.tx),y=Math.floor(sh.ty),a=tile(x,y);
+ gzDisasterAt(sh.tx,sh.ty,1.25,"blast");
+ if(a&&a.b&&a.b.special!=="stark"&&rnd()<0.30)
+  gzAddHit(x,y,a,sh.tx-sh.x,sh.ty-sh.y,
+   {source:"blast",power:0.42});
+ if(typeof vehiclePanic==="function")
+  vehiclePanic(sh.tx,sh.ty,5);
+ peds.forEach(function(pd){
+  if(Math.hypot(pd.x-sh.tx,pd.y-sh.ty)<7)
+   pedPanicStart(pd,sh.tx,sh.ty);});
+ gz.shake=Math.min(2.0,(gz.shake||0)+
+  0.28*gzScreenVol(sh.tx,sh.ty));
+ gzPlayBuf(gzAudio.crashBuf,
+  0.42*gzScreenVol(sh.tx,sh.ty),1.15+rnd()*0.2);
+}
+function lokiEventUpdate(dt){
+ var ev=lokiEvent;
+ if(ev.phase==="idle")return;
+ ev.t+=dt;
+ var pp=lokiPortalPos();
+ /* scripted beats: city reaction, defenders, hero */
+ var beats=[
+  [3.5,"市民「空に穴が開いてる……！」",null],
+  [6,"速報「光の輪から、飛行艇のようなものが次々と出てきました」",
+   "速報・飛行艇が出現"],
+  [11,"自衛隊「防衛ヘリ、スタークタワー上空へ向かう」",
+   "自衛隊、防衛ヘリ展開"],
+  [17,"市民「赤と金の光が飛んでる！　味方だ！」",null],
+  [30,"速報「巨大な飛行生物が姿を現しました」",
+   "速報・巨大飛行生物"],
+  [58,"自衛隊「ポータルのエネルギーが弱まっている」",null]];
+ while(ev.beat<beats.length&&ev.t>=beats[ev.beat][0]){
+  lokiSay(beats[ev.beat][1],beats[ev.beat][2]);ev.beat++;}
+ if(ev.phase==="opening"&&ev.t>=4){
+  ev.phase="invasion";
+  gzAnomaly("飛行艇がポータルから降下している",
+   pp.x,pp.y,"loki");
+ }
+ if(ev.phase==="invasion"){
+  ev.spawnT-=dt;
+  if(ev.spawned<18&&ev.enemies.length<9&&ev.spawnT<=0){
+   lokiSpawnEnemy("sled");ev.spawned++;ev.spawnT=2.1;
+  }
+  if(!ev.leviSpawned&&ev.t>=30){
+   lokiSpawnEnemy("levi");ev.leviSpawned=true;
+  }
+  if(ev.t>=82||(ev.spawned>=18&&ev.leviSpawned&&
+     !ev.enemies.length&&ev.t>36)){
+   ev.phase="closing";ev.t=0;
+   lokiSay("速報「光の輪が縮み始めました」","速報・光の輪が縮小");
+   gzAnomaly("ポータルが閉じ始めている",pp.x,pp.y,"loki");
+  }
+ }
+ /* defenders arrive once, then hold an orbit */
+ if(ev.t>=11&&ev.phase!=="closing"&&!ev.defenders.length){
+  for(var di=0;di<3;di++)ev.defenders.push({
+   t:0,state:"fly",x:pp.x-26+di*4,y:pp.y+18,
+   alt:215+di*18,ang:0,bank:0,pitchF:0.12,
+   aimX:pp.x,aimY:pp.y,aimZ:220,cool:1+di*0.7,
+   phase:di*2.1});
+ }
+ if(ev.t>=17&&ev.phase!=="closing"&&!ev.hero)
+  ev.hero={x:pp.x+16,y:pp.y-10,alt:235,ang:0,
+   phase:0,cool:0.6,trail:[]};
+ /* tower arc-reactor pulse */
+ ev.pulseT-=dt;
+ if(ev.phase==="invasion"&&ev.pulseT<=0){
+  ev.pulseT=11;
+  ev.enemies.slice().forEach(function(e){
+   if(Math.hypot(e.x-pp.x,e.y-pp.y)<13)
+    lokiDamageEnemy(e,20);});
+  gzFire.push({kind:"ring",x:pp.x,y:pp.y,
+   z:elevAt(pp.x,pp.y)+STARK_H,vx:0,vy:0,vz:0,
+   life:0,max:1.4,seed:rnd(),strength:0.8,scale:2.2});
+ }
+ /* enemies */
+ ev.enemies.forEach(function(e){
+  if(ev.phase==="closing"){
+   e.x+=(pp.x-e.x)*Math.min(1,dt*0.55);
+   e.y+=(pp.y-e.y)*Math.min(1,dt*0.55);
+   e.alt+=(338-e.alt)*Math.min(1,dt*0.7);
+   e.ang+=dt*2.4;return;
+  }
+  e.phase+=dt*e.orbitSpd*6;
+  var tx=pp.x+Math.cos(e.phase)*e.orbit;
+  var ty=pp.y+Math.sin(e.phase)*e.orbit*0.82;
+  var dx=tx-e.x,dy=ty-e.y,d=Math.hypot(dx,dy)||1;
+  var spd=e.kind==="levi"?1.15:3.1;
+  var step=Math.min(d,spd*dt);
+  e.x+=dx/d*step;e.y+=dy/d*step;
+  e.ang=Math.atan2(dy,dx);
+  e.alt+=(e.altT+Math.sin(ev.t*0.9+e.seed)*7-e.alt)*
+   Math.min(1,dt*0.55);
+  e.cool-=dt;
+  if(e.cool<=0&&ev.phase==="invasion"){
+   e.cool=e.kind==="levi"?3.4+rnd()*2:2.6+rnd()*2.6;
+   var bx=e.x+(rnd()-0.5)*7,by=e.y+(rnd()-0.5)*7;
+   lokiShoot(e,bx,by,elevAt(bx,by)+8,false,
+    e.kind==="levi"?18:10);
+  }
+ });
+ ev.enemies=ev.enemies.filter(function(e){return !e.dead;});
+ /* defenders + hero */
+ ev.defenders.forEach(function(h){
+  h.t+=dt;h.phase+=dt*0.16;
+  var tx=pp.x+Math.cos(h.phase)*13.5;
+  var ty=pp.y+Math.sin(h.phase)*11;
+  var dx=tx-h.x,dy=ty-h.y,d=Math.hypot(dx,dy)||1;
+  var step=Math.min(d,3.4*dt);
+  h.x+=dx/d*step;h.y+=dy/d*step;h.ang=Math.atan2(dy,dx);
+  h.bank=Math.sin(h.phase)*0.28;
+  var target=null,bd=1e9;
+  ev.enemies.forEach(function(e){
+   var dd=Math.hypot(e.x-h.x,e.y-h.y);
+   if(dd<bd){bd=dd;target=e;}});
+  if(target){h.aimX=target.x;h.aimY=target.y;
+   h.aimZ=target.alt;}
+  h.cool-=dt;
+  if(target&&h.cool<=0&&ev.phase==="invasion"){
+   h.cool=0.85+rnd()*0.7;
+   lokiShoot(h,target.x,target.y,target.alt,true,15);
+  }
+ });
+ if(ev.hero){
+  var hero=ev.hero;hero.phase+=dt*0.55;
+  var hx=pp.x+Math.cos(hero.phase)*8.5;
+  var hy=pp.y+Math.sin(hero.phase)*7;
+  hero.ang=Math.atan2(hy-hero.y,hx-hero.x);
+  hero.x=hx;hero.y=hy;
+  hero.alt=238+Math.sin(ev.t*2.2)*12;
+  hero.trail.push([hero.x,hero.y,hero.alt]);
+  if(hero.trail.length>9)hero.trail.shift();
+  hero.cool-=dt;
+  var ht=null,hd=1e9;
+  ev.enemies.forEach(function(e){
+   var dd=Math.hypot(e.x-hero.x,e.y-hero.y);
+   if(dd<hd){hd=dd;ht=e;}});
+  if(ht&&hero.cool<=0&&ev.phase==="invasion"){
+   hero.cool=0.65;
+   lokiShoot(hero,ht.x,ht.y,ht.alt,true,24);
+  }
+ }
+ /* shots */
+ ev.shots.forEach(function(sh){
+  sh.t+=dt;
+  if(sh.t<sh.dur)return;
+  if(sh.friendly){
+   var hit=null,bd2=2.6;
+   ev.enemies.forEach(function(e){
+    var dd=Math.hypot(e.x-sh.tx,e.y-sh.ty);
+    if(dd<bd2){bd2=dd;hit=e;}});
+   if(hit)lokiDamageEnemy(hit,sh.dmg);
+  }else lokiEnemyImpact(sh);
+ });
+ ev.shots=ev.shots.filter(function(sh){
+  return sh.t<sh.dur;});
+ ev.enemies=ev.enemies.filter(function(e){return !e.dead;});
+ if(ev.phase==="closing"&&ev.t>=6)lokiEndEvent();
+}
+function drawLokiPortal(){
+ var ev=lokiEvent;if(ev.phase==="idle")return;
+ var pp=lokiPortalPos(),p=proj(pp.x,pp.y,pp.z);
+ var open=ev.phase==="opening"?Math.min(1,ev.t/4):
+  ev.phase==="closing"?Math.max(0,1-ev.t/6):1;
+ var r=TW()*(2.1+2.5*open),now=performance.now()/1000;
+ var roof=proj(pp.x,pp.y,elevAt(pp.x,pp.y)+STARK_H);
+ ctx.save();
+ /* energy column from the tower crown */
+ var grad=ctx.createLinearGradient(roof[0],roof[1],p[0],p[1]);
+ grad.addColorStop(0,"rgba(120,205,255,0.05)");
+ grad.addColorStop(1,"rgba(120,205,255,"+(0.34*open)+")");
+ ctx.fillStyle=grad;
+ ctx.beginPath();
+ ctx.moveTo(roof[0]-TW()*0.16,roof[1]);
+ ctx.lineTo(p[0]-r*0.16,p[1]);
+ ctx.lineTo(p[0]+r*0.16,p[1]);
+ ctx.lineTo(roof[0]+TW()*0.16,roof[1]);
+ ctx.closePath();ctx.fill();
+ gzSoftGlow(ctx,p[0],p[1],r*1.25,r*0.62,
+  "105,190,255",0.42*open);
+ ctx.fillStyle="rgba(7,18,38,"+(0.88*open)+")";
+ ctx.beginPath();ctx.ellipse(p[0],p[1],r,r*0.46,0,0,7);ctx.fill();
+ for(var i=0;i<3;i++){
+  ctx.strokeStyle=i===0?"rgba(190,235,255,.96)":
+   i===1?"rgba(80,175,255,.85)":"rgba(35,95,210,.75)";
+  ctx.lineWidth=Math.max(1.4,TW()*(0.10-i*0.025));
+  ctx.setLineDash([TW()*0.55,TW()*0.28]);
+  ctx.lineDashOffset=(i%2?1:-1)*now*TW()*0.9;
+  ctx.beginPath();
+  ctx.ellipse(p[0],p[1],r*(1-i*0.13),
+   r*0.46*(1-i*0.13),0,0,7);ctx.stroke();
+ }
+ ctx.setLineDash([]);
+ /* lightning spokes, deterministic per tenth second */
+ ctx.strokeStyle="rgba(185,230,255,.8)";
+ ctx.lineWidth=Math.max(1,TW()*0.035);
+ for(var j=0;j<7;j++){
+  var a=j/7*6.283+Math.sin(now*3+j)*0.18;
+  var q=gzHash01(Math.floor(now*10)*31+j*17);
+  ctx.beginPath();
+  ctx.moveTo(p[0]+Math.cos(a)*r*0.82,
+   p[1]+Math.sin(a)*r*0.38);
+  ctx.lineTo(p[0]+Math.cos(a+0.22)*r*(1.02+q*0.25),
+   p[1]+Math.sin(a+0.22)*r*0.50);
+  ctx.stroke();
+ }
+ ctx.restore();
+}
+function drawLokiEnemy(e){
+ var p=proj(e.x,e.y,elevAt(e.x,e.y)+e.alt);
+ var tw=TW(),env=cityEnv(),night=env.night||0;
+ var vd=viewerDir();
+ var fx=Math.cos(e.ang),fy=Math.sin(e.ang);
+ /* screen heading from two projected points */
+ var p2=proj(e.x+fx,e.y+fy,elevAt(e.x,e.y)+e.alt);
+ var gx=p2[0]-p[0],gy=p2[1]-p[1],gl=Math.hypot(gx,gy)||1;
+ gx/=gl;gy/=gl;
+ var px=-gy,py=gx;
+ ctx.save();
+ /* ground shadow keeps it in the world, not on the glass */
+ var gp=proj(e.x,e.y,elevAt(e.x,e.y)+2);
+ ctx.fillStyle="rgba(5,10,18,"+(0.20*(1-night*0.6))+")";
+ ctx.beginPath();
+ ctx.ellipse(gp[0],gp[1],tw*(e.kind==="levi"?1.5:0.55),
+  tw*(e.kind==="levi"?0.55:0.22),0,0,7);ctx.fill();
+ function P(a,b,c){
+  return [p[0]+(gx*a+px*b)*tw,p[1]+(gy*a+py*b)*tw-c*tw];
+ }
+ function poly2(pts,fill,stroke){
+  ctx.beginPath();
+  pts.forEach(function(q,i){
+   var s=P(q[0],q[1],q[2]||0);
+   if(i)ctx.lineTo(s[0],s[1]);else ctx.moveTo(s[0],s[1]);});
+  ctx.closePath();
+  if(fill){ctx.fillStyle=fill;ctx.fill();}
+  if(stroke){ctx.strokeStyle=stroke;
+   ctx.lineWidth=Math.max(0.8,tw*0.025);ctx.stroke();}
+ }
+ if(e.kind==="levi"){
+  var now=performance.now()/1000;
+  /* segmented armoured body, undulating head to tail */
+  for(var i=9;i>=0;i--){
+   var u=i/9,a=1.65-u*3.5;
+   var sway=Math.sin(now*1.7-u*4.2+e.seed)*0.22*u;
+   var w=0.62*Math.sin(Math.PI*(0.16+0.72*u))+0.10;
+   var c=P(a,sway,Math.sin(now*1.3-u*3)*0.08);
+   ctx.fillStyle=shade(i%2?"#4c4438":"#665b48",1);
+   ctx.beginPath();
+   ctx.ellipse(c[0],c[1],tw*0.34,tw*w*0.52,
+    Math.atan2(gy,gx),0,7);ctx.fill();
+   ctx.strokeStyle="rgba(20,16,10,.55)";
+   ctx.lineWidth=Math.max(0.8,tw*0.025);ctx.stroke();
+  }
+  /* side fins and jaw */
+  poly2([[0.75,0.35,0],[0.15,1.15,-0.12],[-0.35,0.42,0]],
+   shade("#574c3c",1),"rgba(20,16,10,.5)");
+  poly2([[0.75,-0.35,0],[0.15,-1.15,-0.12],[-0.35,-0.42,0]],
+   shade("#574c3c",1),"rgba(20,16,10,.5)");
+  poly2([[1.95,0.24,-0.05],[2.25,0,-0.18],[1.95,-0.24,-0.05],
+   [1.55,0,0.08]],shade("#7a6a50",1),"rgba(20,16,10,.55)");
+  var eye=P(1.78,0.22,0.12);
+  gzSoftGlow(ctx,eye[0],eye[1],tw*0.28,tw*0.28,
+   "110,200,255",0.75);
+ }else{
+  /* sled: twin prongs, bronze hull, blue drive glow */
+  poly2([[0.85,0.30,0],[0.25,0.16,0.10],[-0.55,0.30,0],
+   [-0.78,0.08,-0.04]],shade("#6d5b3d",1),
+   "rgba(25,18,8,.6)");
+  poly2([[0.85,-0.30,0],[0.25,-0.16,0.10],[-0.55,-0.30,0],
+   [-0.78,-0.08,-0.04]],shade("#59492f",1),
+   "rgba(25,18,8,.6)");
+  poly2([[0.45,0.18,0.10],[-0.25,0.24,0.16],
+   [-0.62,0,0.05],[-0.25,-0.24,0.16],[0.45,-0.18,0.10]],
+   shade("#8a744c",1),"rgba(25,18,8,.55)");
+  var core=P(-0.05,0,0.22);
+  gzSoftGlow(ctx,core[0],core[1],tw*0.34,tw*0.34,
+   "105,195,255",0.8);
+  ctx.fillStyle="#cfeaff";
+  ctx.beginPath();ctx.arc(core[0],core[1],
+   Math.max(1.2,tw*0.055),0,7);ctx.fill();
+ }
+ ctx.restore();
+}
+function drawLokiShot(sh){
+ var u=Math.min(1,sh.t/sh.dur);
+ var x=sh.x+(sh.tx-sh.x)*u,y=sh.y+(sh.ty-sh.y)*u;
+ var z=sh.z+(sh.tz-sh.z)*u;
+ var p=proj(x,y,z);
+ var back=proj(sh.x+(sh.tx-sh.x)*Math.max(0,u-0.16),
+  sh.y+(sh.ty-sh.y)*Math.max(0,u-0.16),
+  sh.z+(sh.tz-sh.z)*Math.max(0,u-0.16));
+ ctx.save();
+ ctx.strokeStyle=sh.friendly?"rgba(255,220,150,.95)":
+  "rgba(125,205,255,.96)";
+ ctx.lineWidth=Math.max(1.2,TW()*0.045);ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(back[0],back[1]);
+ ctx.lineTo(p[0],p[1]);ctx.stroke();
+ gzSoftGlow(ctx,p[0],p[1],TW()*0.22,TW()*0.22,
+  sh.friendly?"255,205,120":"105,195,255",0.75);
+ ctx.restore();
+}
+function drawLokiHero(){
+ var hero=lokiEvent.hero;if(!hero)return;
+ ctx.save();
+ hero.trail.forEach(function(q,i){
+  var p=proj(q[0],q[1],elevAt(q[0],q[1])+q[2]);
+  gzSoftGlow(ctx,p[0],p[1],TW()*0.30,TW()*0.30,
+   "255,170,80",0.10+i*0.055);
+ });
+ var p=proj(hero.x,hero.y,elevAt(hero.x,hero.y)+hero.alt);
+ gzSoftGlow(ctx,p[0],p[1],TW()*0.55,TW()*0.55,
+  "255,190,95",0.85);
+ ctx.fillStyle="#f4c56a";
+ ctx.beginPath();ctx.arc(p[0],p[1],
+  Math.max(1.6,TW()*0.075),0,7);ctx.fill();
+ ctx.fillStyle="#a52b22";
+ ctx.beginPath();ctx.arc(p[0]-TW()*0.08,p[1]+TW()*0.03,
+  Math.max(1.1,TW()*0.05),0,7);ctx.fill();
+ ctx.restore();
 }
 function kaijuSmash(k,radius){
  if(k.x<-1||k.x>W+1||k.y<-1||k.y>H+1)return;
@@ -19449,6 +19964,7 @@ function kaijuDrawBeam(k){
 }
 function updateKaiju(dt){
  gzUpdate(dt);gzHeliUpdate(dt);gzHeliWeaponsUpdate(dt);
+ lokiEventUpdate(dt);
  KAIJU.forEach(function(k){kaijuUpdate(k,dt);});
  var actors=[];
  if(gz.mode!=="absent"&&gz.mode!=="omen")actors.push(gz);
@@ -25297,6 +25813,11 @@ function drawStreet(dt,w,h){
      "#2a2f36","#39424b");
    }
   }
+  else if(it.type==="lokiPortal")drawLokiPortal();
+  else if(it.type==="lokiEnemy")drawLokiEnemy(it.o);
+  else if(it.type==="lokiDefender")gzHeliDraw(it.o);
+  else if(it.type==="lokiShot")drawLokiShot(it.o);
+  else if(it.type==="lokiHero")drawLokiHero();
   else if(it.type==="kaiju"){
    streetActorBasis=actorBasis(it.o.x,it.o.y,
     it.o.hx,it.o.hy);
@@ -25887,6 +26408,22 @@ function drawCity(dt){
  if(gzWada.flesh)items.push({
   d:depthKey(gzWada.flesh.x,gzWada.flesh.y)-0.01,
   type:"flesh",o:gzWada.flesh});
+ if(lokiEvent.phase!=="idle"){
+  items.push({d:depthKey(STARK_X+0.5,STARK_Y+0.5)+0.045,
+   type:"lokiPortal"});
+  lokiEvent.enemies.forEach(function(e){
+   items.push({d:depthKey(e.x,e.y)+0.05,
+    type:"lokiEnemy",o:e});});
+  lokiEvent.defenders.forEach(function(h){
+   items.push({d:depthKey(h.x,h.y)+0.052,
+    type:"lokiDefender",o:h});});
+  lokiEvent.shots.forEach(function(sh){
+   items.push({d:depthKey((sh.x+sh.tx)/2,(sh.y+sh.ty)/2)+0.055,
+    type:"lokiShot",o:sh});});
+  if(lokiEvent.hero)items.push({
+   d:depthKey(lokiEvent.hero.x,lokiEvent.hero.y)+0.056,
+   type:"lokiHero"});
+ }
  items.sort(function(a,b){return a.d-b.d;});
  gzHeliLightDraw(); /* beam behind the actors (v6.65) */
  gzHelis.forEach(function(hh){
@@ -27403,6 +27940,12 @@ window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_st
  summonGhidorah:function(){summonKaiju("ghidorah");},
  summonKong:function(){summonKaiju("kong");},
  summonUltraman:function(){summonKaiju("ultraman");},
+ startLokiEvent:startLokiEvent,
+ _loki:function(){return {phase:lokiEvent.phase,
+  t:+lokiEvent.t.toFixed(2),spawned:lokiEvent.spawned,
+  kills:lokiEvent.kills,enemies:lokiEvent.enemies.length,
+  defenders:lokiEvent.defenders.length,
+  hero:!!lokiEvent.hero,tower:[STARK_X,STARK_Y]};},
  getState:function(){var c=counts();var n=torideNowParts();
   return {funds:TORIDE_FUNDS_YEN,fundsLabel:formatYen(TORIDE_FUNDS_YEN),
   year:n.year,month:n.month,day:n.day,date:torideDateLabel(),

@@ -63,7 +63,47 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      throttled meanwhile (pausing render outright deferred all
      shader compiles to entry: the empty sky, 09:49), instead
      of handing him a world still loading. */
-  var payloadLoad = { queued: 0, active: 0, done: 0, errors: 0 };
+  var payloadLoad = { queued: 0, active: 0, done: 0, errors: 0,
+    deferred: 0 };
+  /* v7.269 (Mac ERROR 85% / iPhone 12 operation crash):
+     entry used to wait for ALL initial payloads -- about
+     15.8MB of base64 text across 12 jobs -- and the imports
+     that did not fit still landed during first operation.
+     Non-core fixtures (bath, kitchen, trees, CCTV, duck,
+     easels, Constantine clones) now register as deferred:
+     they do not block entry, start only after the shell
+     releases them post-entry, run one at a time, and pause
+     between jobs while the city is open or the app hidden.
+     Core structure/people/props/pendants still finish
+     behind Loading, and every deferred fixture keeps its
+     primitive fallback until it lands. */
+  var deferredPayloadJobs = [], deferredPayloadsReleased = false;
+  function payloadWindowOpen() {
+    return !document.hidden && !window.__damplowCityOpen;
+  }
+  function waitPayloadWindow() {
+    if (payloadWindowOpen()) return Promise.resolve();
+    return new Promise(function (resolve) {
+      (function poll() {
+        if (payloadWindowOpen()) resolve();
+        else setTimeout(poll, 1500);
+      })();
+    });
+  }
+  function releaseDeferredPayloads() {
+    if (deferredPayloadsReleased) return;
+    deferredPayloadsReleased = true;
+    var jobs = deferredPayloadJobs;
+    deferredPayloadJobs = [];
+    jobs.reduce(function (chain, entry) {
+      return chain.then(function () {
+        return waitPayloadWindow().then(function () {
+          payloadLoad.deferred--;
+          return queuePayload(entry.job);
+        }).then(entry.resolve, entry.reject);
+      });
+    }, Promise.resolve());
+  }
   /* INC-001 freeze diagnosis (GPT emergency meeting,
      2026-12-17 12:23): stop shedding resolution/shadows and
      find WHERE it stops. diagLevel (localStorage
@@ -121,7 +161,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      compile every frame, which froze Damphouse and dropped
      the people/furniture meshes (Shoma 2026-12-17 09:22). */
   var hvLightCap = 4;
-  function queuePayload(job) {
+  function queuePayload(job, opts) {
+    if (opts && opts.deferred && !deferredPayloadsReleased) {
+      payloadLoad.deferred++;
+      return new Promise(function (resolve, reject) {
+        deferredPayloadJobs.push({ job: job,
+          resolve: resolve, reject: reject });
+      });
+    }
     payloadLoad.queued++;
     var run = payloadQueue.then(function () {
       payloadLoad.queued--; payloadLoad.active++;
@@ -3389,7 +3436,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       segPointDist(d.x, d.z, p, fg));
     return leg < 0.8;
   }
-  function loadPayloadGLB(globalName, file, cb) {
+  function loadPayloadGLB(globalName, file, cb, opts) {
     function get() {
       return window[globalName] ? Promise.resolve(window[globalName])
         : fetch(file + "?v=513").then(function (r) { return r.text(); })
@@ -3399,7 +3446,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         return get().then(function (b64) {
           return importPayloadB64(b64, globalName);
         });
-      })
+      }, opts)
       .then(cb).catch(function (e) {
       doorState.error = String(e && e.message || e);
     });
@@ -3526,7 +3573,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       });
       easelState.loaded = true;
       easelState.count = easelNodes.length;
-    });
+    }, { deferred: true });
   }
   function doorKnobPlan(d) {
     var phi = d.open * 100 * Math.PI / 180;
@@ -5652,7 +5699,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       bathFixtureState.error = String(e && e.message || e);
     });
   }
-  queuePayload(loadBathFixtures);
+  queuePayload(loadBathFixtures, { deferred: true });
   /* v7.266 (Shoma 2026-12-18 08:47: "surface texture only
      would be best"): the kitchen is the openable C units
      (3DAssets Fitted Kitchen + Home Appliances, CC0 --
@@ -5870,7 +5917,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         String(e && e.message || e);
     });
   }
-  queuePayload(loadKitchen);
+  queuePayload(loadKitchen, { deferred: true });
   /* v7.221 (Shoma 2026-12-18 05:08): 空に竜. From the M3
      candidates he picked B Eastern Dragon and C Fire Dragon
      (both vinish.dev, CC BY 4.0; credit in settings). The
@@ -6167,7 +6214,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           if (!r.ok) throw new Error("trees " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_TREES_B64; }); }
-    queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_TREES_B64"); }); }).then(function (res) {
+    queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_TREES_B64"); }); }, { deferred: true }).then(function (res) {
       var XZ = { tree_small_02: 1.0, jacaranda_tree: 0.62, pine_tree_01: 0.92 };
       var bySpecies = {};
       res.transformNodes.forEach(function (n) { bySpecies[n.name] = n; });
@@ -8528,7 +8575,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return chain.then(function () {
         return queuePayload(function () {
           return importPayloadB64(p5PayloadB64, null);
-        })
+        }, { deferred: true })
         .then(function (res) {
           clone.root = new TransformNode(clone.key, scene);
           clone.root.position.set(OX - clone.x, 0, clone.z - OZ);
@@ -13757,7 +13804,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         duckBody.setEnabled(true); duckHead.setEnabled(true);
       });
     }
-    queuePayload(loadDuck);
+    queuePayload(loadDuck, { deferred: true });
     var drip = ball("physDrip", 0.018, 9.5, 1.1, 11.62, waterM, false);
     drip.setEnabled(false);
     // steam wisps (bath + kitchen): atmosphere puffs, no outline
@@ -15701,7 +15748,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           if (!r.ok) throw new Error("cctv " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_CCTV_B64; }); }
-    queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_CCTV_B64"); }); }).then(function (res) {
+    queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_CCTV_B64"); }); }, { deferred: true }).then(function (res) {
       var template = new TransformNode("cctv-template", scene);
       res.meshes.forEach(function (m) { if (!m.parent) m.parent = template; });
       res.transformNodes.forEach(function (n) {
@@ -16432,6 +16479,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       return {
         queued: payloadLoad.queued, active: payloadLoad.active,
+        deferred: payloadLoad.deferred,
         done: payloadLoad.done, errors: payloadLoad.errors,
         busy: busy,
         sceneReady: sceneReady, activeMeshes: activeMeshes,
@@ -16444,6 +16492,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         diegoAsbr: daState.diag.state, diegoAsbrReady: !!daState.ready
       };
     },
+    releaseDeferredPayloads: releaseDeferredPayloads,
     version: "house-atelier-v495",
     engine: "babylon-9.36.0",
     rooms: Object.keys(ROOM_RECTS),
@@ -17887,13 +17936,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (contextRecoveryTimer) clearTimeout(contextRecoveryTimer);
     contextRecoveryTimer = setTimeout(function () {
       contextRecoveryTimer = null;
-      if (!contextLost || document.hidden || window.__damplowCityOpen) return;
+      /* v7.269: every give-up path used to leave the white
+         canvas forever (city open, home inactive, or the
+         60s reload guard). Re-arm instead: recovery happens
+         when the user is actually looking at Damphouse and
+         the guard has expired. */
+      if (!contextLost) return;
+      if (document.hidden || window.__damplowCityOpen) {
+        scheduleContextRecovery(); return;
+      }
       var home = document.getElementById("view-home");
-      if (!home || !home.classList.contains("active")) return;
+      if (!home || !home.classList.contains("active")) {
+        scheduleContextRecovery(); return;
+      }
       var last = 0;
       try { last = +sessionStorage.getItem("damphouseContextRecoveryAt") || 0; }
       catch (e) {}
-      if (Date.now() - last < 60000) return;
+      if (Date.now() - last < 60000) {
+        scheduleContextRecovery(); return;
+      }
       try {
         sessionStorage.setItem("damphouseContextRecoveryAt", String(Date.now()));
         sessionStorage.setItem("damplow.autoStart", "home");
@@ -18315,7 +18376,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     perfStats.totalUpdateMs += perfStats.updateMs;
     perfStats.totalRenderMs += perfStats.renderMs;
   }
-  loadEasels(); /* initial payload: finish behind Loading */
+  loadEasels(); /* v7.269: deferred, lands after entry */
   setWorldActive(true);
   restorePeople(); // v5.77: continue where they were
   resize();
