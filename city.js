@@ -142,6 +142,71 @@ function ensureStarkTower(){
  }
  return changed;
 }
+/* v7.293 (Shoma 2026-12-18 12:53): "the area around
+   Avengers Tower should be more developed -- there
+   would not be ordinary houses like this." One-time
+   deterministic redevelopment of the ellipse around
+   the tower (dx<=10, dy<=8 tiles): ordinary R/I/low-C
+   buildings and empty lots become downtown office /
+   commercial towers (special:"downtown", levels 3-5,
+   heights 118/168/226 -- well under the 540 deck line
+   so the tower still towers), the ring around the
+   tower becomes plaza/park, and the framing avenues
+   (x=78/84, y=44/50) widen by one tile for boulevard
+   sidewalks, signals and car flow. Roads, plaza, park,
+   water, track, shore and fixed/special landmarks are
+   preserved. denseVersion 7293 makes it run once on
+   saved towns too; later bulldozing is not overwritten. */
+var DOWNTOWN_RX=10,DOWNTOWN_RY=8;
+var DOWNTOWN_NAMES=["オフィスビル","商業ビル","ホテル",
+ "銀行本店","百貨店","テレビ局","証券ビル","複合ビル"];
+function downtownHash(x,y,n){var v=Math.sin(x*127.1+
+ y*311.7+n*74.7)*43758.5453;return v-Math.floor(v);}
+function ensureStarkDowntown(){
+ if(denseVersion>=7293)return false;
+ ensureStarkTower();
+ var changed=false;
+ for(var dy=-DOWNTOWN_RY;dy<=DOWNTOWN_RY;dy++)
+ for(var dx=-DOWNTOWN_RX;dx<=DOWNTOWN_RX;dx++){
+  var qx=STARK_X+dx,qy=STARK_Y+dy;
+  var rn=Math.sqrt((dx/DOWNTOWN_RX)*(dx/DOWNTOWN_RX)+
+   (dy/DOWNTOWN_RY)*(dy/DOWNTOWN_RY));
+  if(rn>1)continue;
+  if(!dx&&!dy)continue;
+  var a=tile(qx,qy);if(!a||a.fixed)continue;
+  if(a.b&&a.b.special)continue;
+  var cheb=Math.max(Math.abs(dx),Math.abs(dy));
+  /* widen the framing avenues into boulevards */
+  var boulevard=(qx===77||qx===85)&&qy>=40&&qy<=54||
+   (qy===43||qy===51)&&qx>=74&&qx<=90;
+  if(boulevard&&a.t!=="road"){
+   a.t="road";a.zone=null;a.b=null;a.tree=0;changed=true;
+   continue;}
+  if(a.t==="road"||a.t==="plaza"||a.t==="park"||
+     a.t==="sea"||a.t==="water"||a.t==="track"||
+     a.t==="shore")continue;
+  if(cheb<=1){
+   /* tower forecourt: plaza, park corners with trees */
+   a.t=(dx&&dy)?"park":"plaza";a.zone=null;a.b=null;
+   a.tree=(dx&&dy)?1:0;changed=true;continue;}
+  var h1=downtownHash(qx,qy,71),h2=downtownHash(qx,qy,72);
+  if(h1<0.055&&rn>0.34){
+   a.t=h2<0.5?"plaza":"park";a.zone=null;a.b=null;
+   a.tree=a.t==="park"?1:0;changed=true;continue;}
+  var level=rn<0.42?(h2<0.72?5:4):
+   rn<0.72?(h2<0.45?5:h2<0.88?4:3):
+   (h2<0.30?4:h2<0.82?3:4);
+  a.t="grass";a.zone="C";a.tree=0;
+  a.b={kind:"C",level:level,
+   seed:Math.floor(downtownHash(qx,qy,73)*1e9),grow:1,
+   rot:districtRot(qx,qy),special:"downtown",
+   name:DOWNTOWN_NAMES[Math.floor(
+    downtownHash(qx,qy,74)*DOWNTOWN_NAMES.length)]};
+  changed=true;
+ }
+ denseVersion=7293;
+ return changed;
+}
 function riverY(x){return 38+Math.min(4,Math.floor(x/12));} /* levee row; water below */
 /* Levee cross-section (v7.197, Shoma 2026-12-18 00:34:
    "堤防なら高低差や坂があると思うけど、それは表現しないの？").
@@ -537,6 +602,7 @@ function densifyHouses(){
 if(!load())baseMap();
 densifyHouses();
 if(ensureStarkTower())save();
+if(ensureStarkDowntown())save();
 function counts(){
  var pop=0,jobs=0,buildings=0,roads=0,zoned=0;
  tiles.forEach(function(a){
@@ -1980,7 +2046,8 @@ function cityBuildingPick(px,py){
   var fp={station:[0.95,1.9],danchi:[1.75,0.58],
    kirin:[0.9,1.75],nishitoride:[1.4,0.8],
    temple:[0.9,0.9],stark:[3.2,2.4]}[b.special]||
-   (b.special?[0.92,0.98]:[0.90,0.78]);
+   (b.special==="downtown"?[0.96,0.92]:
+    b.special?[0.92,0.98]:[0.90,0.78]);
   var h=gzBuildingHeight(a),pts=[];
   [[-fp[0]/2,-fp[1]/2],[fp[0]/2,-fp[1]/2],
    [fp[0]/2,fp[1]/2],[-fp[0]/2,fp[1]/2]]
@@ -2787,6 +2854,8 @@ function gzBuildingHeight(a){
  if(b.special==="danchi")baseH=88;
  if(b.special==="temple")baseH=30;
  if(b.special==="kirin")baseH=54;
+ if(b.special==="downtown")
+  baseH=[0,0,0,118,168,226][b.level]||168;
  if(b.special==="stark")return STARK_H*(b.grow==null?1:b.grow);
  return baseH*(0.9+((b.seed>>4)%20)/100)*(b.grow==null?1:b.grow);
 }
@@ -4317,15 +4386,19 @@ function houseTexture(x,y,a,f,h){
  var dl=cityEnv().daylight;
  var alpha=0.62+0.38*dl;
  if(z<0.42)alpha*=0.82;
- var repX=b.special==="danchi"?2.2:1;
+ var repX=b.special==="danchi"?2.2:
+  b.special==="downtown"?1.6:1;
  var repY=b.special==="station"||b.special==="kirin"?2:1;
  /* roof face */
- texFace([f.A,f.B,f.C,f.D],houseTex.roof,repX,repY,s,alpha);
+ texFace([f.A,f.B,f.C,f.D],
+  b.special==="downtown"?houseTex.roofFlat:houseTex.roof,
+  repX,repY,s,alpha);
  heliSpotOverlay([f.A,f.B,f.C,f.D],x+0.5,y+0.5,
   elevAt(x+0.5,y+0.5)+h,0,0,1);
  if(viewMode==="top"||z<0.32)return;
  /* visible walls */
- var wall=(b.kind==="R"&&b.level<=2&&!b.special)
+ var wall=b.special==="downtown"?houseTex.concrete:
+  (b.kind==="R"&&b.level<=2&&!b.special)
   ?houseTex.siding
   :(b.kind==="I"||b.level>=4||(b.kind==="C"&&(s&1)))
   ?houseTex.concrete:houseTex.stucco;
@@ -4749,12 +4822,17 @@ function drawBuildingRaw(x,y,a){
   C:[["#a8b8c8","#d4e2ee","#3a4a5a"],["#c8a888","#ecd8b8","#6a3a2a"],
      ["#98a8b0","#c8d8de","#8a2e2e"]],
   I:[["#9a8f7d","#c2b8a4","#6a6255"],["#8a9296","#b4bcc0","#555c60"]]};
- var pal=palettes[b.kind][s%palettes[b.kind].length];
+ var pal=b.special==="downtown"
+  ?[["#33566b","#5d87a0","#22333f"],["#4a5a66","#7d939f","#2c363e"],
+    ["#5d5244","#8a7a5f","#3a332a"],["#2e4a5e","#6b96ad","#1e303d"],
+    ["#565e6e","#8d99ab","#343c48"]][s%5]
+  :palettes[b.kind][s%palettes[b.kind].length];
  var baseH={R:[0,20,32,48,66,86],C:[0,24,38,56,74,92],I:[0,26,36,48,60,72]}[b.kind][b.level];
  if(b.special==="station")baseH=36;
  if(b.special==="danchi")baseH=88;
  if(b.special==="temple")baseH=30;
  if(b.special==="kirin")baseH=54;
+ if(b.special==="downtown")baseH=[0,0,0,118,168,226][b.level]||168;
  if(b.special==="dolphin"){drawDolphin(x,y);return;}
  if(b.special==="stark"){drawStarkTower(x,y,a);return;}
  var h=baseH*(0.9+((s>>4)%20)/100)*grow;
@@ -4773,7 +4851,8 @@ function drawBuildingRaw(x,y,a){
  houseTexture(x,y,a,f,h);
  var D0=f.D0,C0=f.C0,B0=f.B0;
  var rows=Math.max(1,Math.round(h/15)),
-     cols=b.special==="danchi"?6:(b.special==="station"?2:3);
+     cols=b.special==="downtown"?5:
+      b.special==="danchi"?6:(b.special==="station"?2:3);
  var _ax=rotAxes(b.rot||0),_vd=viewerDir();
  var _sdot=_ax.v[0]*_vd[0]+_ax.v[1]*_vd[1],
      _edot=_ax.u[0]*_vd[0]+_ax.u[1]*_vd[1];
@@ -4784,8 +4863,10 @@ function drawBuildingRaw(x,y,a){
      a dotted line of squashed windows along its edge */
   if(_sdot>0.12)windowsOn(D0,C0,h*z,rows,cols,s);
   else if(_sdot<-0.12)windowsOn(f.A0,B0,h*z,rows,cols,s);
-  if(_edot>0.12)windowsOn(C0,B0,h*z,rows,2,s>>5);
-  else if(_edot<-0.12)windowsOn(f.A0,D0,h*z,rows,2,s>>5);
+  if(_edot>0.12)windowsOn(C0,B0,h*z,rows,
+   b.special==="downtown"?4:2,s>>5);
+  else if(_edot<-0.12)windowsOn(f.A0,D0,h*z,rows,
+   b.special==="downtown"?4:2,s>>5);
  }
  if(detail<2&&viewMode!=="top"&&cityEnv().night>0.04&&grow>0.55){
   /* far night view: a few lit windows with spill so the
@@ -6861,9 +6942,30 @@ function pedCrush(x,y,radius){
  });
  return hit;
 }
+var pedNearCache=null,pedNearKey="";
 function pedSpawn(ctr,rad,ring){
  var list=pedWalkList();
  if(!list.length)return;
+ /* v7.293 (Shoma 2026-12-18 12:55): "no people in the
+    low-angle view." Spawn candidates were drawn from
+    the whole city's walk list and rejected by radius,
+    so a small street-view radius almost never matched
+    in 36 attempts. Filter candidates near the centre
+    first (cached by rounded centre + radius). */
+ if(rad<=22){
+  var nk=pedWalkTiles===tiles?
+   Math.round(ctr[0])+","+Math.round(ctr[1])+","+rad:"";
+  if(nk&&pedNearKey!==nk){
+   pedNearKey=nk;pedNearCache=[];
+   var rr=rad*1.15;
+   for(var li=0;li<list.length;li++){
+    var lx=list[li]%W+0.5,ly=Math.floor(list[li]/W)+0.5;
+    if(Math.hypot(lx-ctr[0],ly-ctr[1])<=rr)
+     pedNearCache.push(list[li]);
+   }
+  }
+  if(pedNearCache&&pedNearCache.length)list=pedNearCache;
+ }
  var coastal=pedGzOffshore()<20&&typeof gz!=="undefined"&&
   gz&&gz.landed===false;
  for(var attempt=0;attempt<(coastal?110:36);attempt++){
@@ -6941,14 +7043,16 @@ function pedChoose(p){
  p.ty=cy+pick[1]+0.5+pick[0]*p.lat;
  return true;
 }
-function updatePeds(dt,w,h){
+function updatePeds(dt,w,h,ctrOverride,radOverride){
  var env=cityEnv();pedRain=env.rain;
- var target=cam.zoom>=0.5?120:cam.zoom>=0.28?95:70;
+ var target=ctrOverride?95:
+  cam.zoom>=0.5?120:cam.zoom>=0.28?95:70;
  target=Math.round(target*(1-0.45*env.night));
  if(pedGzOffshore()<20&&typeof gz!=="undefined"&&gz&&
     gz.landed===false)target+=30;
- var ctr=gl3InverseOld(w/2,h/2);
- var rad=Math.max(7,Math.min(40,10.5/Math.max(0.12,cam.zoom)));
+ var ctr=ctrOverride||gl3InverseOld(w/2,h/2);
+ var rad=radOverride||
+  Math.max(7,Math.min(40,10.5/Math.max(0.12,cam.zoom)));
  var fill=0;
  while(peds.length<target&&fill<8){pedSpawn(ctr,rad,false);fill++;}
  for(var i=peds.length-1;i>=0;i--){
@@ -24897,14 +25001,10 @@ function drawStreet(dt,w,h){
  var env=cityEnv();
  var actors=updateKaiju(dt);
  updateCars(dt);updateTrain(dt);updateShips(dt);
- /* pedestrians spawn around the iso camera centre;
-    centre it on him for the update so the street
-    around the viewpoint is alive, then put it back */
- var _ox=cam.ox,_oy=cam.oy;
- var _cc=proj(gz.x,gz.y,0);
- cam.ox+=w/2-_cc[0];cam.oy+=h/2-_cc[1];
- updatePeds(dt,w,h);
- cam.ox=_ox;cam.oy=_oy;
+ /* v7.293: pedestrians are updated below, centred on
+    the viewpoint itself. They used to spawn around
+    Godzilla, so a low-angle view elsewhere (e.g. at
+    Stark Tower) had nobody in it. */
  var active=gz.mode!=="absent"&&gz.mode!=="omen";
  var tx,ty,tz;
  if(active){tx=gz.x+gz.hx*0.7;ty=gz.y+gz.hy*0.7;
@@ -25164,6 +25264,13 @@ function drawStreet(dt,w,h){
  var u=[f[1]*r[2]-f[2]*r[1],f[2]*r[0]-f[0]*r[2],
         f[0]*r[1]-f[1]*r[0]];
  var focal=h*0.98*(streetCam.fov||1);
+ /* people on the street in front of the eye (heli:
+    the ground ahead/below), same headcount as before */
+ var _pedAhead=streetCam.heli?18:7;
+ updatePeds(dt,w,h,
+  [cx+Math.cos(streetCam.yaw)*_pedAhead,
+   cy+Math.sin(streetCam.yaw)*_pedAhead],
+  streetCam.heli?30:16);
  var tNow=performance.now()/1000;
  /* v7.22 (Shoma 18:14 "moved without me doing anything"):
     the constant sinusoidal sway is gone -- the eye only
@@ -25709,6 +25816,10 @@ function drawStreet(dt,w,h){
  }
  function streetBuilding(x,y,a){
   var b=a.b,e=elevAt(x+0.5,y+0.5);
+  /* v7.293: the tower keeps its real form (fin, scoop,
+     wing deck, mark) in street/heli view too; proj()
+     already routes through the street projection. */
+  if(b.special==="stark"){drawStarkTower(x,y,a);return;}
   var hgt=gzBuildingHeight(a);
   /* v7.22 (Shoma 18:14): houses lower than his eye line,
      as if he were 3m tall. The footprint is ~14m wide
@@ -25716,7 +25827,8 @@ function drawStreet(dt,w,h){
      slab. Street buildings stand at real storey heights
      (low houses ~2 storeys over the eye, towers keep
      their dominance) -- town view heights unchanged. */
-  hgt*=b.level<=2?1.9:b.level===3?1.55:1.28;
+  hgt*=b.special==="downtown"?1.0:
+   b.level<=2?1.9:b.level===3?1.55:1.28;
   var hit=(typeof gzHit!=="undefined")?gzHit[x+","+y]:null;
   if(hit&&hit.t>=0){
    var hp=Math.min(1,hit.t/(hit.dur||1));
@@ -25736,7 +25848,10 @@ function drawStreet(dt,w,h){
      "#98a8bc","#8b93a8","#b0a89a"]
    :["#8a7a68","#7d7468","#94826c","#6e7a72","#a08b74",
      "#857468","#7a6e5e","#90907e"];
-  var col=_pal[(b.seed>>>3)%8];
+  var col=b.special==="downtown"
+   ?["#33566b","#4a5a66","#5d5244","#2e4a5e",
+     "#565e6e","#3d5a6b","#6b5a44","#46586a"][(b.seed>>>3)%8]
+   :_pal[(b.seed>>>3)%8];
   var _roofPal=(b.level>=3||b.kind!=="R")
    ?["#4c4a48","#5a5148","#46525a","#5e4a3e","#4e5a50",
      "#63584c","#3f464e","#6a5546"]
@@ -25748,7 +25863,8 @@ function drawStreet(dt,w,h){
   if(b.special==="temple")col="#6d4a38";
   var sc2=gzScorchStrength(x,y);
   if(sc2>0.1)col=mixHex(col,"#1c1611",Math.min(0.85,sc2));
-  var bx=x+0.5,by=y+0.5,inset=0.44;
+  var bx=x+0.5,by=y+0.5,
+   inset=b.special==="downtown"?0.47:0.44;
   var _facade=b.level>=3||b.kind!=="R";
   var _tex=_facade?"facade"
    :(b.kind==="R"&&b.level<=2&&!b.special)?"siding":"stucco";
@@ -25920,10 +26036,12 @@ function drawStreet(dt,w,h){
  function streetPed(p){
   var e=elevAt(p.x,p.y)+(p.z||0)*55;
   var base=P(p.x,p.y,e);
-  if(!onScrP(base,w*0.25))return;
   var top=P(p.x,p.y,e+7.5);
+  /* looking up, nearby feet leave the bottom of the
+     frame while the body is still in it */
+  if(!onScrP(base,w*0.25)&&!onScrP(top,w*0.25))return;
   var hh=base[1]-top[1];
-  if(hh<2)return;
+  if(hh<1.2)return;
   var lying=p.dead||p.downT>0||p.rot>1;
   ctx.fillStyle="rgba(16,18,24,0.35)";
   ctx.beginPath();
@@ -26173,8 +26291,25 @@ function drawStreet(dt,w,h){
   var bd=distT(bx+0.5,by+0.5);
   if(bd>37)continue;
   if(ba.b){
-   var _bp=P(bx+0.5,by+0.5,elevAt(bx+0.5,by+0.5)+34);
-   if(onScrP(_bp,w*0.55))
+   /* v7.293: test base/mid/deck/crown, not one point
+      34 up -- close to the tower that point leaves the
+      frame while shaft/deck/mark are still visible. */
+   var _bh=gzBuildingHeight(ba),_be=elevAt(bx+0.5,by+0.5);
+   var _visB=false;
+   var _hpts=[0,Math.min(34,_bh),_bh*0.55,_bh];
+   if(ba.b.special==="stark")_hpts.push(STARK_DECK_Z);
+   for(var _hi=0;_hi<_hpts.length&&!_visB;_hi++)
+    _visB=onScrP(P(bx+0.5,by+0.5,_be+_hpts[_hi]),w*0.55);
+   if(!_visB&&ba.b.special==="stark"){
+    var _offs=[[-2.2,0],[2.2,0],[0,-2.2],[0,2.2],
+     [-1.6,-1.6],[1.6,1.6],[-1.6,1.6],[1.6,-1.6]];
+    for(var _oi=0;_oi<_offs.length&&!_visB;_oi++)
+     _visB=onScrP(P(bx+0.5+_offs[_oi][0],
+      by+0.5+_offs[_oi][1],_be+STARK_DECK_Z),w*0.55)||
+      onScrP(P(bx+0.5+_offs[_oi][0],
+      by+0.5+_offs[_oi][1],_be+20),w*0.55);
+   }
+   if(_visB)
     /* depth by the NEAREST face, not the centre: a
        building in front of Godzilla must paint over
        him even when its centre is farther (v7.22) */
@@ -26912,12 +27047,42 @@ function drawCity(dt){
   var q=proj(x+0.5,y+0.5,elevAt(x+0.5,y+0.5));
   return q[0]>-cullM&&q[0]<w+cullM&&q[1]>-cullM*1.6&&q[1]<h+cullM;
  }
+ /* v7.293 (Shoma 2026-12-18 12:54): "Avengers Tower
+    disappears when I approach it." Culling tested only
+    the tile centre at ground level: zooming onto the
+    deck/mark put the base centre below the bottom
+    margin and the whole 640-high tower was culled.
+    Buildings are now tested by base/mid/top (and the
+    tower by its deck extent) -- inclusion only, the
+    depth order is untouched. */
+ function buildingOnScr(x,y,a){
+  if(onScr(x,y))return true;
+  if(!a||!a.b)return false;
+  var bh=gzBuildingHeight(a);if(bh<40)return false;
+  var e=elevAt(x+0.5,y+0.5);
+  var m=cullM+(a.b.special==="stark"?TW()*2.4:TW()*0.6);
+  var pts=[[x+0.5,y+0.5,e+bh*0.5],[x+0.5,y+0.5,e+bh]];
+  if(a.b.special==="stark"){
+   pts.push([x-1.6,y+0.5,e+STARK_DECK_Z],
+    [x+2.6,y+0.5,e+STARK_DECK_Z],
+    [x+0.5,y-1.6,e+STARK_DECK_Z],
+    [x+0.5,y+2.6,e+STARK_DECK_Z],
+    [x+0.5,y+0.5,e+STARK_DECK_Z]);
+  }
+  for(var i=0;i<pts.length;i++){
+   var q=proj(pts[i][0],pts[i][1],pts[i][2]);
+   if(q[0]>-m&&q[0]<w+m&&q[1]>-m&&q[1]<h+m)return true;
+  }
+  return false;
+ }
  /* v6.65: one visibility pass for tiles AND actors --
     onScr (proj+elevAt) ran twice over all 12,880
     tiles every frame before. */
  var vis=[];
  order.forEach(function(o){
-  if(onScr(o[1],o[2])){vis.push(o);drawTile(o[1],o[2]);}});
+  if(onScr(o[1],o[2])||
+     buildingOnScr(o[1],o[2],tile(o[1],o[2])))
+   {vis.push(o);drawTile(o[1],o[2]);}});
  drawSeaSurface(w,h);
  drawCoast2D(w,h);
  /* v6.81 (Shoma 09:14): building/tree shadows were
