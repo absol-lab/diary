@@ -7251,10 +7251,100 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         (gr && roomAt(x, z) === gr);
     };
   }
+  /* Real-house circulation: people do not hug walls or cut
+     through furniture clusters when a central passage exists.
+     These are the house's lived-in spines (corridor centre,
+     living-room cross, entrance/kitchen runs, bridge centre,
+     atelier cross). Routes prefer them; destinations stand
+     clear of door swings and queues. */
+  var NAV_LANES = [
+    [2.6, 5.9, 12.4, 5.9],       // corridor centre
+    [9.0, 6.9, 9.0, 11.1],       // living north-south spine
+    [5.8, 9.0, 12.4, 9.0],       // living east-west spine
+    [7.0, 11.7, 7.0, 14.6],      // entrance run
+    [10.8, 11.7, 10.8, 14.6],    // kitchen run
+    [13.3, 10.5, 15.7, 10.5],    // bridge centre
+    [19.0, 3.6, 19.0, 14.4],     // atelier north-south spine
+    [16.4, 10.5, 21.6, 10.5],    // atelier east-west spine
+    [3.5, 4.8, 3.5, 5.9], [7.17, 4.8, 7.17, 5.9],
+    [10.83, 4.8, 10.83, 5.9]     // bedroom door approaches
+  ];
+  function navLaneDist(x, z) {
+    var best = 1e9;
+    NAV_LANES.forEach(function (l) {
+      best = Math.min(best, segDist(x, z, l).d);
+    });
+    return best;
+  }
+  function doorSwingAt(x, z) {
+    if (typeof doorStates === "undefined" || !doorStates) return null;
+    for (var i = 0; i < doorStates.length; i++) {
+      var d = doorStates[i];
+      var onx = d.nx * d.openSide, onz = d.nz * d.openSide;
+      var rx = x - d.x, rz = z - d.z;
+      var side = rx * onx + rz * onz;
+      var lat = rx * -onz + rz * onx;
+      // Leaf sweep plus the place a waiting person would block
+      // the doorway. The centre passage itself stays usable.
+      if (Math.hypot(rx, rz) < 1.18 && Math.abs(lat) > 0.34 &&
+          side > -0.25) return d;
+    }
+    return null;
+  }
+  function navStandPoint(g) {
+    if (doorSwingAt(g.x, g.z)) { /* fall through to search */ }
+    else if (clearPoint(g.x, g.z, false))
+      return { x: g.x, z: g.z };
+    else {
+      // A designed use point in front of a sink/toilet/counter
+      // can fail generous clearPoint margins while still being
+      // the realistic place to stand. Keep it when the walkable
+      // map itself says the body fits there.
+      var gg = navGrid();
+      var gi = Math.floor((g.x - NAV.x1) / NAV.cell);
+      var gj = Math.floor((g.z - NAV.z1) / NAV.cell);
+      if (gi >= 0 && gj >= 0 && gi < gg.nx && gj < gg.nz &&
+          !gg.blocked[gj * gg.nx + gi])
+        return { x: g.x, z: g.z };
+    }
+    var filter = sameSideFilter(g), best = null, bestScore = 1e9;
+    for (var r = 0.3; r <= 2.4; r += 0.3) {
+      var steps = Math.max(10, Math.round(r * 24));
+      for (var i = 0; i < steps; i++) {
+        var a = i / steps * Math.PI * 2;
+        var px = g.x + Math.cos(a) * r, pz = g.z + Math.sin(a) * r;
+        if (!clearPoint(px, pz, false) || doorSwingAt(px, pz) ||
+            !filter(px, pz)) continue;
+        var score = r * 2 + Math.min(1.2, navLaneDist(px, pz)) * 0.35;
+        if (score < bestScore) {
+          bestScore = score; best = { x: px, z: pz };
+        }
+      }
+      if (best && r >= 0.9) break;
+    }
+    if (best) return best;
+    // Narrow real rooms (bath) may have no point passing the
+    // generous clearPoint margins, yet the walkable map still
+    // has a centre lane. Use the best unblocked map cell on the
+    // same side, outside the door swing.
+    var grid = navGrid();
+    for (var gj = 0; gj < grid.nz; gj++)
+      for (var gi = 0; gi < grid.nx; gi++) {
+        if (grid.blocked[gj * grid.nx + gi]) continue;
+        var gx = NAV.x1 + (gi + 0.5) * NAV.cell;
+        var gz = NAV.z1 + (gj + 0.5) * NAV.cell;
+        var gd = Math.hypot(gx - g.x, gz - g.z);
+        if (gd > 2.4 || doorSwingAt(gx, gz) || !filter(gx, gz))
+          continue;
+        var gScore = gd * 2 + Math.min(1.2, navLaneDist(gx, gz)) * 0.35;
+        if (gScore < bestScore) {
+          bestScore = gScore; best = { x: gx, z: gz };
+        }
+      }
+    return best;
+  }
   function sanitizeGoal(g) {
-    if (clearPoint(g.x, g.z, false)) return { x: g.x, z: g.z };
-    var spot = nearestClearPoint(g.x, g.z, 3.4, sameSideFilter(g));
-    return spot || { x: g.x, z: g.z }; // setPath judges reachability
+    return navStandPoint(g) || { x: g.x, z: g.z };
   }
   /* ===== HIP spatial layer (v7.75) =====
      Temporary avoid cells (a spot somebody just got stuck on),
@@ -7262,6 +7352,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      animation gate. Navigation truth is the grid below; nobody
      walks a straight line at a coordinate any more. */
   var navAvoidUntil = {};   // cellIdx -> worldNow expiry
+  var navAvoidHits = {};    // cellIdx -> repeated blocked count
   var navStuckLog = [];     // newest last, capped
   var navDebugOn = false, navDebugMesh = null, navDebugAt = 0;
   function navCellIdx(x, z) {
@@ -7271,7 +7362,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return j * nx + i;
   }
   function navAvoidSpot(x, z, ms) {
-    navAvoidUntil[navCellIdx(x, z)] = worldNow + (ms || 25000);
+    var idx = navCellIdx(x, z);
+    navAvoidHits[idx] = Math.min(8, (navAvoidHits[idx] || 0) + 1);
+    var base = ms || 25000;
+    navAvoidUntil[idx] = worldNow +
+      Math.min(180000, base * navAvoidHits[idx]);
+  }
+  function navBackstepCandidates(p) {
+    var fx = Math.cos(p.dir), fz = Math.sin(p.dir);
+    var lx = -fz, lz = fx;
+    return [
+      { x: p.x - fx * 0.55 + lx * 0.85, z: p.z - fz * 0.55 + lz * 0.85 },
+      { x: p.x - fx * 0.55 - lx * 0.85, z: p.z - fz * 0.55 - lz * 0.85 },
+      { x: p.x + lx * 1.0, z: p.z + lz * 1.0 },
+      { x: p.x - lx * 1.0, z: p.z - lz * 1.0 },
+      { x: p.x - fx * 0.85, z: p.z - fz * 0.85 }
+    ];
   }
   function navLogStuck(p, reason) {
     navStuckLog.push({ at: Math.round(worldNow),
@@ -7290,10 +7396,26 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return Math.min(want, p._actualSpeed + 0.10);
   }
   var navGridCache = null;
+  function navWalkableSignature() {
+    // The walkable map is only truthful if it follows furniture
+    // that can move. Quantise positions so tiny chair nudges do
+    // not rebuild the whole grid, but a moved chair/edit item
+    // changes the map before the next route is planned.
+    var parts = [COLLIDERS.length];
+    allColliders().forEach(function (c) {
+      if (!c.dyn && !c.edit && !propColliders[c.name]) return;
+      parts.push(c.name + ":" + Math.round(c.x * 10) + "," +
+        Math.round(c.z * 10) + "," + Math.round((c.rot || 0) * 10));
+    });
+    if (typeof OUTDOOR_OBS !== "undefined" && OUTDOOR_OBS)
+      OUTDOOR_OBS.forEach(function (o) {
+        parts.push("o:" + Math.round(o.x * 10) + "," +
+          Math.round(o.z * 10) + "," + Math.round(o.r * 10));
+      });
+    return parts.join("|");
+  }
   function navGrid() {
-    var key = Object.keys(propColliders).length + "|" + COLLIDERS.length +
-      "|" + ((typeof OUTDOOR_OBS !== "undefined" && OUTDOOR_OBS)
-        ? OUTDOOR_OBS.length : 0);
+    var key = navWalkableSignature();
     if (navGridCache && navGridCache.key === key) return navGridCache;
     var cell = NAV.cell;
     var nx = Math.ceil((NAV.x2 - NAV.x1) / cell);
@@ -7320,7 +7442,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       for (var j = zr[0]; j <= zr[1]; j++)
         for (var i = xr[0]; i <= xr[1]; i++) {
           var d = segDist(cellX(i), cellZ(j), s).d;
-          if (d < 0.24) blocked[j * nx + i] = 1;
+          if (d < 0.27) blocked[j * nx + i] = 1;
           else if (d < 0.72) cost[j * nx + i] += (0.72 - d) * 1.6;
         }
     });
@@ -7334,9 +7456,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               blocked[j * nx + i] = 1;
       });
     allColliders().forEach(function (c) {
-      // doors open on approach; clones and pushable/edit furniture
-      // move, so none of them are baked into the static grid
-      if (c.dyn || c.edit || c.name === "doorLeaf" ||
+      // Doors open on approach and people move, so those are not
+      // baked. Pushable/edit furniture IS baked at its current
+      // place; navWalkableSignature rebuilds the map when it moves.
+      if (c.name === "doorLeaf" ||
           c.name === "secretDoor" ||
           c.name.indexOf("houseConstantine:") === 0) return;
       if (c.y1 <= 0.12 || c.y0 >= 1.78) return;
@@ -7345,7 +7468,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       for (var j = zr[0]; j <= zr[1]; j++)
         for (var i = xr[0]; i <= xr[1]; i++) {
           var px = cellX(i), pz = cellZ(j);
-          if (pointInCollider(px, pz, c, 0.08)) blocked[j * nx + i] = 1;
+          if (pointInCollider(px, pz, c, 0.14)) blocked[j * nx + i] = 1;
           else if (pointInCollider(px, pz, c, 0.62))
             cost[j * nx + i] += 0.35;
         }
@@ -7375,10 +7498,24 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       for (var j = zr[0]; j <= zr[1]; j++)
         for (var i = xr[0]; i <= xr[1]; i++) {
           var d = Math.hypot(cellX(i) - o.x, cellZ(j) - o.z);
-          if (d < o.r + 0.32) blocked[j * nx + i] = 1;
+          if (d < o.r + 0.12) blocked[j * nx + i] = 1;
           else if (d < o.r + 0.75) cost[j * nx + i] += (o.r + 0.75 - d) * 0.9;
         }
     });
+    // Prefer central circulation and keep routes out of door
+    // swings/queues. The carved centre lane through each door
+    // remains open; standing/waiting places beside it cost more.
+    for (var lj = 0; lj < nz; lj++)
+      for (var li = 0; li < nx; li++) {
+        var lidx = lj * nx + li;
+        if (blocked[lidx]) continue;
+        var lx = cellX(li), lz = cellZ(lj);
+        var ld = navLaneDist(lx, lz);
+        if (ld < 0.45) cost[lidx] -= 0.18;
+        else if (roomAt(lx, lz) && ld > 1.15) cost[lidx] += 0.12;
+        if (doorSwingAt(lx, lz)) cost[lidx] += 0.65;
+        if (cost[lidx] < -0.25) cost[lidx] = -0.25;
+      }
     // Outdoor apron is walkable but not a shortcut: without a
     // cost, routes between rooms detoured around the buildings
     // and people spent minutes wandering outside.
@@ -7487,16 +7624,48 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // a 1-cell pocket enclosed by furniture margins; seeding
     // every free cell within 1.5m (cost = distance) lets A*
     // leave through whichever seed is actually connected.
-    for (var sj = start[1] - 7; sj <= start[1] + 7; sj++)
-      for (var si = start[0] - 7; si <= start[0] + 7; si++) {
-        if (si < 0 || sj < 0 || si >= nx || sj >= nz) continue;
-        var s2 = sj * nx + si;
-        if (g.blocked[s2]) continue;
-        var sd = Math.hypot(si - start[0], sj - start[1]) * cell;
-        if (sd > 2.1) continue;
-        gScore[s2] = sd;
-        push(s2, sd + Math.hypot(target[0] - si,
-          target[1] - sj) * cell);
+    var seedQueue = [[start[0], start[1], 0]];
+    var seedSeen = {};
+    seedSeen[start[1] * nx + start[0]] = 0;
+    while (seedQueue.length) {
+      var seed = seedQueue.shift();
+      var si = seed[0], sj = seed[1], sd = seed[2];
+      var s2 = sj * nx + si;
+      gScore[s2] = sd;
+      push(s2, sd + Math.hypot(target[0] - si,
+        target[1] - sj) * cell);
+      for (var sdj = -1; sdj <= 1; sdj++)
+        for (var sdi = -1; sdi <= 1; sdi++) {
+          if (!sdi && !sdj) continue;
+          var ni2 = si + sdi, nj2 = sj + sdj;
+          if (ni2 < 0 || nj2 < 0 || ni2 >= nx || nj2 >= nz) continue;
+          var n2 = nj2 * nx + ni2;
+          if (g.blocked[n2] || seedSeen[n2] != null) continue;
+          if (sdi && sdj && g.blocked[sj * nx + ni2] &&
+              g.blocked[nj2 * nx + si]) continue;
+          var nd = sd + cell * Math.hypot(sdi, sdj);
+          if (nd > 2.1) continue;
+          seedSeen[n2] = nd;
+          seedQueue.push([ni2, nj2, nd]);
+        }
+    }
+    // Escape seeds: a body can start inside a ring of furniture
+    // margins (bedroom/bath centres) where no connected seed
+    // leaves the pocket. Nearby free cells the body can see
+    // directly are valid exits; cells across a wall are not.
+    for (var ej = start[1] - 5; ej <= start[1] + 5; ej++)
+      for (var ei = start[0] - 5; ei <= start[0] + 5; ei++) {
+        if (ei < 0 || ej < 0 || ei >= nx || ej >= nz) continue;
+        var eIdx = ej * nx + ei;
+        if (g.blocked[eIdx] || seedSeen[eIdx] != null) continue;
+        var epx = NAV.x1 + (ei + 0.5) * cell;
+        var epz = NAV.z1 + (ej + 0.5) * cell;
+        var ed = Math.hypot(epx - from.x, epz - from.z);
+        if (ed > 1.5 || !losClear(from, { x: epx, z: epz })) continue;
+        seedSeen[eIdx] = ed + 0.4;
+        gScore[eIdx] = ed + 0.4;
+        push(eIdx, ed + 0.4 + Math.hypot(target[0] - ei,
+          target[1] - ej) * cell);
       }
     var found = false, guard = 0;
     while (heap.length && guard++ < total * 6) {
@@ -7532,7 +7701,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           var step = cell * Math.hypot(di, dj) *
             (1 + g.cost[nIdx] + (dynCost ? dynCost[nIdx] : 0) +
              (navAvoidUntil[nIdx] && navAvoidUntil[nIdx] > worldNow
-               ? 3.0 : 0));
+               ? 2.0 + Math.min(8, navAvoidHits[nIdx] || 1) : 0));
           var ng = gScore[cur] + step;
           if (ng < gScore[nIdx]) {
             gScore[nIdx] = ng; came[nIdx] = cur;
@@ -7612,13 +7781,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       inserts.sort(function (a, b) { return a.t - b.t; });
       inserts.forEach(function (ins) {
         var d = ins.d, sgn = ins.bSide > 0 ? 1 : -1;
-        if (Math.abs(ins.aSide) > 0.55)
-          out.push({ x: d.x - d.nx * sgn * 0.8,
-                     z: d.z - d.nz * sgn * 0.8, portal: 'approach' });
+        var approach = { x: d.x - d.nx * sgn * 0.8,
+          z: d.z - d.nz * sgn * 0.8, portal: 'approach' };
+        var exit = { x: d.x + d.nx * sgn * 0.8,
+          z: d.z + d.nz * sgn * 0.8, portal: 'exit' };
+        // A portal point inside furniture is not a place to stand:
+        // omit it and let the grid route use the door centre lane.
+        if (Math.abs(ins.aSide) > 0.55 &&
+            clearPoint(approach.x, approach.z, false) &&
+            losClear(approach, d)) out.push(approach);
         out.push({ x: d.x, z: d.z, portal: 'centre' });
-        if (Math.abs(ins.bSide) > 0.55)
-          out.push({ x: d.x + d.nx * sgn * 0.8,
-                     z: d.z + d.nz * sgn * 0.8, portal: 'exit' });
+        if (Math.abs(ins.bSide) > 0.55 &&
+            clearPoint(exit.x, exit.z, false) &&
+            losClear(d, exit)) out.push(exit);
       });
       out.push(pt);
       anchor = pt;
@@ -7641,9 +7816,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // still get an approach point on the correct side, and the
     // route must exist before anybody starts walking.
     if (!raw) goal = sanitizeGoal(goal);
-    else if (!clearPoint(goal.x, goal.z, false)) {
-      var approach = nearestClearPoint(goal.x, goal.z, 1.6,
-        sameSideFilter(goal));
+    else {
+      var approach = navStandPoint(goal);
       if (approach) goal = approach;
     }
     var prevFinal = p.finalGoal;
@@ -8008,22 +8182,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var fg = p.finalGoal;
       var keepDest = !!p._act || !!p._hunt || !!p._campPending ||
         !!p._houseEvent;
-      if (p._stuckCount === 1 && fg) {
-        // re-route around the avoid cell
-        if (setPath(p, fg, !!p._act || !!p._houseEvent)) return;
-      }
-      if (p._stuckCount === 2 && fg) {
-        // sidestep to provably reachable clear ground, then resume
-        var cands = [1, -1].map(function (side) {
-          return { x: p.x - Math.cos(p.dir) * 0.4 -
-                     Math.sin(p.dir) * 1.0 * side,
-                   z: p.z - Math.sin(p.dir) * 0.4 +
-                     Math.cos(p.dir) * 1.0 * side };
-        });
+      if ((p._stuckCount === 1 || p._stuckCount === 2) && fg) {
+        // Stop pressing, back/sidestep to standable ground that
+        // can be seen directly, then resume the original goal
+        // on a newly planned route around the remembered spot.
+        var cands = navBackstepCandidates(p);
         cands.push(nearestClearPoint(p.x, p.z, 2.2));
         for (var ci2 = 0; ci2 < cands.length; ci2++) {
           var cand = cands[ci2];
-          if (!cand || !clearPoint(cand.x, cand.z, false)) continue;
+          if (!cand || !clearPoint(cand.x, cand.z, false) ||
+              !losClear(p, cand)) continue;
           p._resumeGoal = fg;
           if (setPath(p, cand)) {
             p.modeUntil = now + 600;
@@ -10463,14 +10631,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     var alongF = (p.x - ox0) * dx / d + (p.z - oz0) * dz / d;
     if (step > 0.01 && alongF < step * 0.25) {
-      // direct line is walled: slide tangentially toward the
-      // side that closes on the target instead of grinding
+      // Direct line is walled. Probe both sides for standable
+      // ground; slide only to a side that is actually clear.
+      // If neither side is clear, stop instead of grinding.
       var txv = -dz / d, tzv = dx / d;
-      var sgnF = ((tx - p.x) * txv + (tz - p.z) * tzv) >= 0 ? 1 : -1;
-      p.x += txv * sgnF * step * 0.8;
-      p.z += tzv * sgnF * step * 0.8;
-      collideWalls(p);
-      resolveBodyColliders(p);
+      var sideOpts = [1, -1].map(function (sgnF) {
+        return { sgn: sgnF,
+          x: p.x + txv * sgnF * 0.55, z: p.z + tzv * sgnF * 0.55 };
+      }).filter(function (o) {
+        return clearPoint(o.x, o.z, false) && losClear(p, o);
+      }).sort(function (a, b) {
+        return Math.hypot(tx - a.x, tz - a.z) -
+          Math.hypot(tx - b.x, tz - b.z);
+      });
+      if (sideOpts.length) {
+        p.x += txv * sideOpts[0].sgn * step * 0.8;
+        p.z += tzv * sideOpts[0].sgn * step * 0.8;
+        collideWalls(p);
+        resolveBodyColliders(p);
+      }
     }
     p._groundY = groundYAt(p.x, p.z);
     return Math.hypot(tx - p.x, tz - p.z);
@@ -16999,8 +17178,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // flipped: mx = 5.62 - x. Built south of the original site,
   // hidden until the 間取り図の家 button is pressed.
   var planBtn = null;
+  /* v7.320 (Shoma 2026-12-18 15:56): hide this house and
+     its button for now. One reversible switch: set true
+     to restore the annex and toolbar button together. */
+  var PLAN_HOUSE_ENABLED = false;
   var planHouse = { active: false, root: null, savedCam: null };
   (function buildPlanHouse() {
+    if (!PLAN_HOUSE_ENABLED) return;
     var root = new TransformNode("planHouse", scene);
     root.position.set(0, 0, 19);
     planHouse.root = root;
@@ -17188,6 +17372,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     root.setEnabled(false);
   })();
   function togglePlanHouse() {
+    if (!PLAN_HOUSE_ENABLED) return false;
     planHouse.active = !planHouse.active;
     if (planHouse.root) planHouse.root.setEnabled(planHouse.active);
     (planHouse.shadowGens || []).forEach(function (g) {
@@ -18235,7 +18420,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (labState.active) window.HVWorld.leaveLab();
       else window.HVWorld.goLab();
     }, HV_ICON.lab);
-    planBtn = mkBtn("間取り図の家", function () {
+    if (PLAN_HOUSE_ENABLED) planBtn = mkBtn("間取り図の家", function () {
       window.HVWorld.togglePlanHouse();
     }, HV_ICON.edit);
     syncButtons();
