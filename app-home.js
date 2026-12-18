@@ -2699,13 +2699,20 @@ function renderHome(){
     host.appendChild(ui);
   }
   window.__damplowPlayEnsure = ensure;
-  window.__damplowPlaySync = function (visible, view, seated) {
+  window.__damplowPlaySync = function (visible, view, seated,
+      sewerNear) {
     ensure();
     if (!ui) return;
     ui.style.display = visible ? '' : 'none';
     if (viewBtn) viewBtn.textContent =
       view === 'first' ? '視点:1人称' : '視点:3人称';
-    if (sitBtn) sitBtn.textContent = seated ? '立つ' : '座る';
+    /* Sewer (Shoma 2026-12-18 17:46): at the garden hatch /
+       road manhole the button descends; at the ladder feet
+       underground it climbs back up. */
+    if (sitBtn) sitBtn.textContent =
+      sewerNear && sewerNear.indexOf('down') === 0 ? '降りる'
+      : sewerNear && sewerNear.indexOf('up') === 0 ? '上がる'
+      : seated ? '立つ' : '座る';
   };
   window.__damplowPlayHint = function (text) {
     ensure();
