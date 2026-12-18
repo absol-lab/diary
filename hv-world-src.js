@@ -301,7 +301,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         "FoldArms", "Tired", "Reach"] },
     { key: "housePlayer", clip: "Idle", x: 7.0, z: 13.2,
       dir: -Math.PI / 2, room: "entrance", player: true,
-      repertoire: ["Idle"] }
+      repertoire: ["Idle"] },
+    /* Multiplayer prototype (Shoma 2026-12-18 17:13): two
+       remote bodies, same model tinted, hidden until a peer
+       is in the room. Never NPCs, never saved. */
+    { key: "houseRemote1", clip: "Idle", x: 7.6, z: 13.2,
+      dir: -Math.PI / 2, room: "entrance", remote: true,
+      tint: [0.62, 0.82, 1.18], repertoire: ["Idle"] },
+    { key: "houseRemote2", clip: "Idle", x: 6.4, z: 13.2,
+      dir: -Math.PI / 2, room: "entrance", remote: true,
+      tint: [1.18, 0.86, 0.58], repertoire: ["Idle"] }
   ];
   // SCALE STANDARD (v4.82): 1 world unit = 1 metre. The person is
   // PERSON_H = 1.86m tall and every object is sized in real metres
@@ -311,6 +320,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // room three times the original floor area; objects inside it
   // must NOT be enlarged to fill it.
   var wallMode = "auto";           // "auto" | "none"
+  /* v7.325 (Shoma 2026-12-18 17:02): first-person pitch.
+     Beta PI/2 is horizontal; below looks down, above looks
+     up. The orbit ceiling 1.25 kept first person looking
+     down forever, so play-first gets its own symmetric
+     range (about 47 degrees up and down). */
+  var PLAY_FIRST_BETA_MIN = 0.75;
+  var PLAY_FIRST_BETA_MAX = 2.39;
   var floorMode = "1F";            // "1F" | "2F" | "both"
   var transparentSides = [];
 
@@ -517,8 +533,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           dy = Math.max(-56, Math.min(56, dy));
           var rotStep = camSens.rot * zoomRotFactor(camera.radius) / 700;
           camera.alpha -= dx * rotStep;
-          camera.beta = Math.max(0.18, Math.min(1.25,
-            camera.beta - dy * rotStep));
+          var firstPlay = mode() === "play" &&
+            playState.view === "first";
+          camera.beta = Math.max(
+            firstPlay ? PLAY_FIRST_BETA_MIN : 0.18,
+            Math.min(firstPlay ? PLAY_FIRST_BETA_MAX : 1.25,
+              camera.beta - dy * rotStep));
           killInertia();
         }
         e.preventDefault();
@@ -1745,6 +1765,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       -c.dir, { supportTop: 0.46 });
   });
   HOUSE_CLONES.forEach(function (c) {
+    if (c.remote) return;
     cylC("houseConstantine:" + c.key, c.x, c.z,
       c.colliderR || 0.34, 0, c.height || 1.86);
   });
@@ -2717,6 +2738,42 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ctx.beginPath(); ctx.moveTo(0, i * 64); ctx.lineTo(256, i * 64); ctx.stroke();
     }
   });
+  /* v7.328 (Shoma 2026-12-18 17:16-17:28): Hello Neighbor
+     image, translated not copied. Exterior brick becomes
+     purple horizontal siding (boards with shadow lines and
+     uneven wear, tile = the wall UV metre tile 1.8x0.9m so
+     courses stay aligned across openings). Interior lining
+     panels cover the inside faces as before, so rooms keep
+     their plaster; only the street face changes. Atelier
+     takes the same siding a shade lighter, camp fillers
+     darker, so the volumes read as one house added onto
+     over time rather than three boxes. */
+  var hnSidingTex = patternTex(function (ctx) {
+    var tones = ["#6d5fa8", "#675aa0", "#7263ae", "#63569c",
+      "#6a5da4", "#5f5296"];
+    for (var b = 0; b < 6; b++) {
+      ctx.fillStyle = tones[b];
+      ctx.fillRect(0, b * 43, 256, 43);
+      ctx.fillStyle = "rgba(255,255,255,.16)";
+      ctx.fillRect(0, b * 43, 256, 4);
+      ctx.fillStyle = "rgba(24,16,48,.55)";
+      ctx.fillRect(0, b * 43 + 38, 256, 5);
+    }
+    for (var i = 0; i < 900; i++) { // grain, scuffs, uneven fade
+      ctx.fillStyle = Math.random() < 0.55 ? "#2c2148" : "#cfc4ee";
+      ctx.globalAlpha = 0.03 + Math.random() * 0.08;
+      ctx.fillRect(Math.random() * 256, Math.random() * 256,
+        2 + Math.random() * 22, 1 + Math.random() * 2);
+    }
+    ctx.globalAlpha = 1;
+  });
+  MAT.ext.diffuseTexture = hnSidingTex;
+  MAT.ext.diffuseColor = new Color3(1, 1, 1);
+  MAT.atelierWall.diffuseTexture = hnSidingTex;
+  MAT.atelierWall.diffuseColor = new Color3(1.12, 1.06, 1.18);
+  MAT.campWall.diffuseTexture = hnSidingTex;
+  MAT.campWall.diffuseColor = new Color3(0.72, 0.68, 0.86);
+
   // v5.06 (Shoma): atelier canvases carry real works by favourite
   // artists from the encyclopedia (artists.json). Each work was
   // chosen so its image width/height ratio matches the canvas it
@@ -3050,6 +3107,330 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     wall(G, r[0], r[1], r[2], r[3], y, r[4], r[5],
       { bld: r[6], mat: r[7] ? MAT[r[7]] : null, h: r[8] || (r[5] ? WALL_H : 2.55) });
   });
+  /* ================= HELLO NEIGHBOR HOUSE (v7.328) =================
+     Shoma 2026-12-18 17:16-17:28: build the house in the
+     Hello Neighbor image, translated not copied, on the
+     approved outline -- main house, west wing, bay window,
+     entrance porch, tower-like gable, rear addition,
+     greenhouse eating into the garden, sunken courtyard --
+     so the whole frame is not a tofu rectangle. The daily
+     plan inside is untouched (kitchen and bath fixed,
+     furniture use-spaces, NPC routes, play character,
+     windows, saves and sync all keep their coordinates);
+     what changes is the shell, the garden and the layer
+     of mechanisms behind the ordinary rooms. Roofs ghost
+     away in dollhouse/person views so the interior stays
+     readable, and stay solid in play/surveillance and
+     from the garden, where the house must read as a house.
+     The loft bridge and roof scaffold are the skeleton
+     for the future upward additions; no tower yet. */
+  var hnRoofMats = [];
+  (function helloNeighborHouse() {
+    var hnRoofTex = patternTex(function (ctx) {
+      var tones = ["#6e4a33", "#65432e", "#755036", "#5e3d29"];
+      for (var r = 0; r < 8; r++) {
+        for (var c = 0; c < 8; c++) {
+          ctx.fillStyle = tones[(r + c) % 4];
+          ctx.fillRect(c * 32 + (r % 2) * 16 - 16, r * 32, 32, 32);
+        }
+        ctx.fillStyle = "rgba(30,16,8,.6)";
+        ctx.fillRect(0, r * 32 + 28, 256, 4);
+      }
+      for (var i = 0; i < 700; i++) {
+        ctx.fillStyle = Math.random() < 0.6 ? "#2e1c10" : "#a87c58";
+        ctx.globalAlpha = 0.04 + Math.random() * 0.08;
+        ctx.fillRect(Math.random() * 256, Math.random() * 256,
+          1 + Math.random() * 9, 1 + Math.random() * 3);
+      }
+      ctx.globalAlpha = 1;
+    });
+    function hnMat(name, r, g, b, tex) {
+      var m = mat(name, r, g, b);
+      if (tex) m.diffuseTexture = tex;
+      return m;
+    }
+    var roofMat = hnMat("hnRoof", 1, 1, 1, hnRoofTex);
+    var gableMat = hnMat("hnGable", 0.52, 0.46, 0.78, hnSidingTex);
+    gableMat.backFaceCulling = false;
+    var trimMat = hnMat("hnTrim", 0.94, 0.93, 0.9);
+    var porchMat = hnMat("hnPorch", 0.55, 0.48, 0.8, hnSidingTex);
+    var glassMat = hnMat("hnGlass", 0.62, 0.8, 0.84);
+    glassMat.alpha = 0.34;
+    glassMat.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
+    glassMat.disableDepthWrite = true;
+    var lawnMat = hnMat("hnLawn", 0.34, 0.52, 0.2);
+    var hedgeMat = hnMat("hnHedge", 0.2, 0.38, 0.18);
+    var carMat = hnMat("hnCar", 0.92, 0.42, 0.1);
+    var crateMat = hnMat("hnCrate", 0.62, 0.47, 0.3);
+    hnRoofMats.push(roofMat, gableMat);
+    function hb(name, w, h, d, px, py, pz, material, ry, rz, rx) {
+      var m = box("1F", name, w, h, d, px, py, pz, material);
+      if (ry) m.rotation.y = ry;
+      if (rz) m.rotation.z = rz;
+      if (rx) m.rotation.x = rx;
+      m.metadata = { mergeStatic: true, mergeKeep: true };
+      m.receiveShadows = true;
+      return m;
+    }
+    function solid(name, x, z, hx, hz, y1) {
+      boxC(name, x, z, hx, hz, 0, y1 || 3.2, 0);
+      STATIC_OBS.push({ x: x, z: z, r: Math.max(hx, hz) });
+    }
+    // gable triangle, ridge along z (gable faces north/south)
+    function gableZ(cx, cz, halfW, y0, rise) {
+      var pos = [OX - (cx - halfW), y0, cz - OZ,
+        OX - (cx + halfW), y0, cz - OZ, OX - cx, y0 + rise, cz - OZ];
+      var vd = new VertexData();
+      vd.positions = pos; vd.indices = [0, 1, 2];
+      vd.uvs = [0, 0, 1, 0, 0.5, 1];
+      var n = [];
+      VertexData.ComputeNormals(pos, vd.indices, n);
+      vd.normals = n;
+      var m = new Mesh("hnGable" + (++seq), scene);
+      vd.applyToMesh(m);
+      m.material = gableMat; m.isPickable = false;
+      m.receiveShadows = true;
+      groups["1F"].push(m);
+      return m;
+    }
+    // steep gable roof, ridge along z over x1..x2, z1..z2
+    function roofZ(x1, x2, z1, z2, y0, rise) {
+      var cx = (x1 + x2) / 2, half = (x2 - x1) / 2 + 0.45;
+      var ang = Math.atan2(rise, half);
+      var slope = Math.hypot(half, rise) + 0.15;
+      var len = (z2 - z1) + 0.7, cz = (z1 + z2) / 2;
+      hb("hnRoof", slope, 0.12, len, cx - half / 2, y0 + rise / 2, cz,
+        roofMat, 0, -ang);
+      hb("hnRoof", slope, 0.12, len, cx + half / 2, y0 + rise / 2, cz,
+        roofMat, 0, ang);
+      hb("hnRidge", 0.24, 0.14, len, cx, y0 + rise + 0.05, cz, trimMat);
+      gableZ(cx, z1 + 0.02, (x2 - x1) / 2, y0, rise - 0.05);
+      gableZ(cx, z2 - 0.02, (x2 - x1) / 2, y0, rise - 0.05);
+    }
+    // steep gable roof, ridge along x over x1..x2, z1..z2
+    function roofX(x1, x2, z1, z2, y0, rise) {
+      var cz = (z1 + z2) / 2, half = (z2 - z1) / 2 + 0.45;
+      var ang = Math.atan2(rise, half);
+      var slope = Math.hypot(half, rise) + 0.15;
+      var len = (x2 - x1) + 0.7, cx = (x1 + x2) / 2;
+      hb("hnRoof", len, 0.12, slope, cx, y0 + rise / 2, cz - half / 2,
+        roofMat, 0, 0, -ang);
+      hb("hnRoof", len, 0.12, slope, cx, y0 + rise / 2, cz + half / 2,
+        roofMat, 0, 0, ang);
+      hb("hnRidge", len, 0.14, 0.24, cx, y0 + rise + 0.05, cz, trimMat);
+    }
+    /* ---- roofs: main, tower gable, atelier, bridge ---- */
+    roofZ(2, 13, 2, 15, 3.0, 3.6);            // main house
+    roofZ(5.0, 10.0, 10.6, 15.1, 3.35, 2.9);  // tower-like front gable
+    roofZ(16, 22, 3, 15, 3.6, 3.1);           // atelier
+    roofX(13, 16, 9.8, 11.2, 2.75, 0.85);     // bridge
+    // boarded attic window + round window + roof door (south gable)
+    hb("hnAtticWin", 0.85, 1.05, 0.08, 7.5, 4.35, 15.06, trimMat);
+    hb("hnAtticGlass", 0.68, 0.88, 0.09, 7.5, 4.35, 15.07, glassMat);
+    [0.28, 0, -0.28].forEach(function (dy, i) {
+      hb("hnBoard", 1.15, 0.16, 0.05, 7.5, 4.35 + dy, 15.13,
+        crateMat, 0, (i - 1) * 0.13);
+    });
+    var roundWin = MeshBuilder.CreateCylinder("hnRoundWin" + (++seq),
+      { diameter: 0.62, height: 0.09, tessellation: 20 }, scene);
+    roundWin.position.set(OX - 7.5, 5.85, 15.06 - OZ);
+    roundWin.rotation.x = Math.PI / 2;
+    roundWin.material = trimMat; roundWin.isPickable = false;
+    groups["1F"].push(roundWin);
+    hb("hnRoofDoor", 0.8, 1.5, 0.08, 8.9, 3.95, 15.06, MAT.doorRed);
+    hb("hnRoofDoorKnob", 0.09, 0.09, 0.09, 8.62, 3.95, 15.14, MAT.metal);
+    /* ---- west wing + bay window (eats into the garden) ---- */
+    hb("hnWestWing", 1.7, 2.7, 4.6, 1.15, 1.35, 9.0, porchMat);
+    hb("hnWestWingTrim", 1.82, 0.18, 4.72, 1.15, 2.78, 9.0, trimMat);
+    roofX(0.3, 2.0, 6.7, 11.3, 2.85, 1.55);
+    hb("hnBay", 0.75, 2.1, 2.5, 0.55, 1.25, 13.2, porchMat);
+    hb("hnBayGlass", 0.08, 1.35, 2.1, 0.16, 1.45, 13.2, glassMat);
+    hb("hnBayGlassS", 0.6, 1.35, 0.08, 0.55, 1.45, 14.46, glassMat);
+    hb("hnBayGlassN", 0.6, 1.35, 0.08, 0.55, 1.45, 11.94, glassMat);
+    hb("hnBayRoof", 1.0, 0.12, 2.8, 0.55, 2.42, 13.2, roofMat, 0, -0.32);
+    hb("hnBaySill", 0.9, 0.14, 2.7, 0.55, 0.55, 13.2, trimMat);
+    solid("hnWestWing", 1.15, 9.0, 0.9, 2.35, 2.7);
+    solid("hnBay", 0.55, 13.2, 0.45, 1.3, 2.3);
+    // crates stacked to the wing window (climb route, visual)
+    hb("hnCrate", 0.85, 0.85, 0.85, 0.75, 0.43, 6.1, crateMat, 0.12);
+    hb("hnCrate", 0.85, 0.85, 0.85, 1.65, 0.43, 6.05, crateMat, -0.08);
+    hb("hnCrate", 0.8, 0.8, 0.8, 1.2, 1.26, 6.08, crateMat, 0.2);
+    solid("hnCrates", 1.2, 6.08, 0.95, 0.5, 1.7);
+    /* ---- rear addition (north, lower than the main house) ---- */
+    hb("hnRearAdd", 4.6, 2.45, 1.5, 10.3, 1.22, 1.25, porchMat);
+    roofX(8.0, 12.6, 0.5, 2.0, 2.5, 1.05);
+    hb("hnRearWin", 1.1, 0.95, 0.08, 9.4, 1.5, 0.48, glassMat);
+    hb("hnRearWin", 0.7, 0.7, 0.08, 11.6, 1.85, 0.48, glassMat);
+    hb("hnRearDoor", 0.85, 1.95, 0.08, 12.15, 0.98, 0.48, MAT.doorLeaf);
+    solid("hnRearAdd", 10.3, 1.25, 2.35, 0.8, 2.45);
+    /* ---- entrance porch (front, offset from the tower gable) ---- */
+    hb("hnPorchDeck", 3.1, 0.18, 1.9, 6.93, 0.09, 15.95, MAT.woodMid);
+    hb("hnPorchStep", 1.7, 0.12, 0.55, 6.93, 0.06, 17.05, MAT.concrete);
+    [[5.55, 16.75], [8.31, 16.75]].forEach(function (p) {
+      hb("hnPorchPost", 0.16, 2.5, 0.16, p[0], 1.43, p[1], trimMat);
+      solid("hnPorchPost", p[0], p[1], 0.12, 0.12, 2.6);
+    });
+    roofX(5.35, 8.51, 15.0, 16.95, 2.68, 1.0);
+    hb("hnPorchLamp", 0.18, 0.26, 0.18, 6.05, 2.25, 15.18, MAT.black);
+    /* ---- greenhouse eating into the camp garden (east) ---- */
+    (function greenhouse() {
+      var x1 = 22.05, x2 = 24.85, z1 = 11.0, z2 = 14.8, h = 2.5;
+      hb("hnGreenFloor", x2 - x1, 0.1, z2 - z1, (x1 + x2) / 2, 0.05,
+        (z1 + z2) / 2, MAT.concrete);
+      hb("hnGreenGlassE", 0.06, h, z2 - z1, x2, h / 2, (z1 + z2) / 2, glassMat);
+      hb("hnGreenGlassS", x2 - x1, h, 0.06, (x1 + x2) / 2, h / 2, z2, glassMat);
+      hb("hnGreenGlassN", x2 - x1, h, 0.06, (x1 + x2) / 2, h / 2, z1, glassMat);
+      for (var i = 0; i <= 4; i++) {
+        var px = x1 + (x2 - x1) * i / 4;
+        hb("hnGreenPost", 0.09, h, 0.09, px, h / 2, z1, trimMat);
+        hb("hnGreenPost", 0.09, h, 0.09, px, h / 2, z2, trimMat);
+        var pz = z1 + (z2 - z1) * i / 4;
+        hb("hnGreenPost", 0.09, h, 0.09, x2, h / 2, pz, trimMat);
+      }
+      hb("hnGreenDoor", 0.06, 1.95, 0.85, x2, 0.98, 11.55, trimMat);
+      hb("hnGreenDoorGlass", 0.07, 1.5, 0.65, x2, 1.15, 11.55, glassMat);
+      roofX(x1, x2, z1, z2, h, 1.25);
+      // pots and round shrubs inside
+      [[22.7, 13.9], [23.6, 14.2], [24.3, 13.7], [22.8, 11.7],
+       [24.2, 12.1]].forEach(function (p, i) {
+        hb("hnPot", 0.42, 0.4, 0.42, p[0], 0.3, p[1], crateMat);
+        var s = MeshBuilder.CreateSphere("hnShrub" + (++seq),
+          { diameter: 0.72 + (i % 3) * 0.14, segments: 10 }, scene);
+        s.position.set(OX - p[0], 0.85, p[1] - OZ);
+        s.material = hedgeMat; s.isPickable = false;
+        s.metadata = { mergeStatic: true, mergeKeep: true };
+        groups["1F"].push(s);
+      });
+      solid("hnGreenhouse", (x1 + x2) / 2, (z1 + z2) / 2,
+        (x2 - x1) / 2, (z2 - z1) / 2, h);
+    })();
+    // ladder up the greenhouse side to its roof
+    (function ladder(x, z, h, ry) {
+      var g = new TransformNode("hnLadder" + (++seq), scene);
+      g.position.set(OX - x, 0, z - OZ);
+      g.rotation.y = ry || 0;
+      [-0.21, 0.21].forEach(function (off) {
+        var rail = MeshBuilder.CreateBox("hnLadderRail" + (++seq),
+          { width: 0.06, height: h, depth: 0.06 }, scene);
+        rail.position.set(off, h / 2, 0);
+        rail.material = MAT.woodDark; rail.isPickable = false;
+        rail.parent = g; groups["1F"].push(rail);
+      });
+      for (var y = 0.35; y < h; y += 0.34) {
+        var rung = MeshBuilder.CreateBox("hnLadderRung" + (++seq),
+          { width: 0.48, height: 0.05, depth: 0.05 }, scene);
+        rung.position.set(0, y, 0);
+        rung.material = MAT.woodMid; rung.isPickable = false;
+        rung.parent = g; groups["1F"].push(rung);
+      }
+      g.rotation.x = 0.1;
+    })(25.15, 13.4, 3.9, Math.PI / 2);
+    /* ---- sunken courtyard hedge (south-west notch) ---- */
+    hb("hnHedge", 3.4, 0.95, 0.55, 3.6, 0.48, 16.9, hedgeMat);
+    hb("hnHedge", 0.55, 0.95, 2.0, 1.95, 0.48, 16.0, hedgeMat);
+    hb("hnCourtyardBench", 1.5, 0.12, 0.45, 3.6, 0.45, 16.15, MAT.woodMid);
+    hb("hnCourtyardBenchLeg", 0.12, 0.42, 0.4, 3.0, 0.21, 16.15, MAT.woodDark);
+    hb("hnCourtyardBenchLeg", 0.12, 0.42, 0.4, 4.2, 0.21, 16.15, MAT.woodDark);
+    solid("hnHedge", 3.6, 16.9, 1.75, 0.32, 0.95);
+    solid("hnHedge", 1.95, 16.0, 0.32, 1.05, 0.95);
+    /* ---- lawn, path, picket fence, orange car ---- */
+    hb("hnLawn", 24, 0.05, 3.4, 11, 0.025, 16.9, lawnMat);
+    hb("hnPath", 1.3, 0.06, 1.6, 6.93, 0.055, 17.9, MAT.concrete);
+    (function fence() {
+      for (var fx = -0.4; fx <= 22.4; fx += 0.42) {
+        if (fx > 6.05 && fx < 7.85) continue; // gate gap at the path
+        hb("hnPicket", 0.11, 0.92, 0.045, fx, 0.46, 18.35, trimMat);
+      }
+      hb("hnFenceRail", 6.4, 0.09, 0.05, 2.85, 0.62, 18.38, trimMat);
+      hb("hnFenceRail", 14.4, 0.09, 0.05, 15.1, 0.62, 18.38, trimMat);
+      hb("hnGatePost", 0.16, 1.1, 0.16, 6.05, 0.55, 18.35, trimMat);
+      hb("hnGatePost", 0.16, 1.1, 0.16, 7.85, 0.55, 18.35, trimMat);
+    })();
+    (function car() {
+      var cx = 11.6, cz = 17.15, ry = 0.06;
+      hb("hnCarBody", 3.9, 0.62, 1.72, cx, 0.58, cz, carMat, ry);
+      hb("hnCarCabin", 2.0, 0.58, 1.56, cx - 0.15, 1.16, cz, MAT.black, ry);
+      hb("hnCarGlass", 1.9, 0.42, 1.6, cx - 0.15, 1.2, cz, glassMat, ry);
+      [[-1.3, -0.82], [1.3, -0.82], [-1.3, 0.82], [1.3, 0.82]]
+        .forEach(function (o) {
+          var w = MeshBuilder.CreateCylinder("hnCarWheel" + (++seq),
+            { diameter: 0.66, height: 0.24, tessellation: 16 }, scene);
+          w.position.set(OX - (cx + o[0]), 0.33, cz + o[1] - OZ);
+          w.rotation.x = Math.PI / 2;
+          w.material = MAT.black; w.isPickable = false;
+          w.metadata = { mergeStatic: true, mergeKeep: true };
+          groups["1F"].push(w);
+        });
+      hb("hnCarLight", 0.1, 0.18, 0.4, cx + 1.96, 0.62, cz - 0.5,
+        trimMat, ry);
+      hb("hnCarLight", 0.1, 0.18, 0.4, cx + 1.96, 0.62, cz + 0.5,
+        trimMat, ry);
+      solid("hnCar", cx, cz, 2.0, 0.95, 1.45);
+    })();
+    // grass tufts on the lawn (merged static, uneven)
+    for (var gi = 0; gi < 110; gi++) {
+      var gx = -0.5 + Math.random() * 23;
+      var gz = 15.5 + Math.random() * 2.7;
+      if (Math.abs(gx - 6.93) < 0.85) continue;
+      if (gx > 9.4 && gx < 13.8 && gz > 16.1) continue;
+      hb("hnGrass", 0.05, 0.22 + Math.random() * 0.2, 0.05, gx,
+        0.16, gz, hedgeMat, Math.random() * 3);
+    }
+    /* ---- loft bridge inside the living room (future core) ---- */
+    (function loft() {
+      hb("hnLoftDeck", 7.2, 0.14, 1.25, 9.1, 2.32, 7.32, MAT.woodMid);
+      [[5.65, 7.85], [9.1, 7.85], [12.55, 7.85]].forEach(function (p) {
+        hb("hnLoftPost", 0.14, 2.32, 0.14, p[0], 1.16, p[1], MAT.woodDark);
+        solid("hnLoftPost", p[0], p[1], 0.11, 0.11, 2.32);
+      });
+      hb("hnLoftRail", 7.2, 0.07, 0.07, 9.1, 3.18, 7.9, MAT.woodDark);
+      for (var i = 0; i <= 12; i++)
+        hb("hnLoftBaluster", 0.05, 0.82, 0.05, 5.6 + i * 0.58, 2.78,
+          7.9, MAT.woodDark);
+      // big canvas leaning at the loft's west end (canvas-back route)
+      hb("hnLoftCanvas", 0.09, 2.05, 1.5, 12.72, 1.06, 6.95, MAT.canvas);
+      hb("hnLoftCanvasFrame", 0.12, 0.1, 1.62, 12.72, 2.12, 6.95,
+        MAT.woodDark);
+      SUPPORTS.push({ x1: 5.5, z1: 6.7, x2: 12.7, z2: 7.95, top: 2.39 });
+    })();
+    /* ---- mechanism props behind the ordinary rooms ---- */
+    // door that opens onto a wall (living north wall, under loft)
+    hb("hnFakeDoorFrame", 1.0, 2.12, 0.1, 6.6, 1.06, 6.68, trimMat);
+    hb("hnFakeDoor", 0.86, 2.0, 0.07, 6.6, 1.0, 6.72, MAT.doorRed);
+    hb("hnFakeDoorKnob", 0.09, 0.09, 0.09, 6.28, 1.0, 6.79, MAT.metal);
+    // rug with a trapdoor outline and ring (living centre-west)
+    hb("hnTrapRug", 1.9, 0.035, 1.35, 11.6, 0.03, 9.9, MAT.rugBlue);
+    hb("hnTrapHatch", 0.95, 0.045, 0.95, 11.6, 0.045, 9.9, MAT.woodDark);
+    hb("hnTrapRing", 0.22, 0.05, 0.06, 11.95, 0.08, 9.9, MAT.metal);
+    // coat-rack door in the entrance corner (loop back to the hall)
+    hb("hnCoatDoor", 0.85, 2.0, 0.08, 5.45, 1.0, 14.55, MAT.doorLeaf,
+      Math.PI / 2);
+    hb("hnCoatHooks", 0.7, 0.09, 0.09, 5.52, 1.72, 14.55, MAT.woodDark,
+      Math.PI / 2);
+    // peephole picture on the corridor wall
+    hb("hnPeepholeFrame", 0.72, 0.92, 0.07, 7.8, 1.62, 6.52, MAT.woodDark);
+    hb("hnPeepholeArt", 0.58, 0.78, 0.08, 7.8, 1.62, 6.51, MAT.canvas);
+    hb("hnPeephole", 0.07, 0.07, 0.1, 7.8, 1.78, 6.5, MAT.black);
+    /* ---- roof scaffold: skeleton for future upward growth ---- */
+    (function scaffold() {
+      var sx = 4.6, sz = 4.2;
+      [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]
+        .forEach(function (o) {
+          hb("hnScaffoldPole", 0.09, 3.4, 0.09, sx + o[0], 5.2,
+            sz + o[1], MAT.metal);
+        });
+      [4.35, 5.95].forEach(function (y) {
+        hb("hnScaffoldBar", 1.9, 0.07, 0.07, sx, y, sz - 0.9, MAT.metal);
+        hb("hnScaffoldBar", 1.9, 0.07, 0.07, sx, y, sz + 0.9, MAT.metal);
+        hb("hnScaffoldBar", 0.07, 0.07, 1.9, sx - 0.9, y, sz, MAT.metal);
+        hb("hnScaffoldBar", 0.07, 0.07, 1.9, sx + 0.9, y, sz, MAT.metal);
+      });
+      hb("hnScaffoldPlank", 2.0, 0.08, 0.55, sx, 4.42, sz - 0.45, crateMat);
+      hb("hnScaffoldPlank", 2.0, 0.08, 0.55, sx, 4.42, sz + 0.45, crateMat);
+      hb("hnRoofHutFrame", 1.5, 0.1, 1.5, sx, 6.05, sz, crateMat);
+    })();
+  })();
+
   /* v7.314: A sliding windows in every room, reversed as
      Shoma judged from the preview (2026-12-18 15:03): from
      indoors the LEFT sash sits on the indoor rail and slides
@@ -7883,7 +8264,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (typeof person4 !== "undefined" && person4) list.push(person4);
     if (typeof person5 !== "undefined" && person5) list.push(person5);
     if (typeof houseConstantines !== "undefined" && houseConstantines)
-      houseConstantines.forEach(function (c) { list.push(c); });
+      houseConstantines.forEach(function (c) {
+        if (!c.remote) list.push(c); });
     return list;
   }
   function movePerson(p, dt) {
@@ -8985,7 +9367,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var p5PayloadB64 = null, p5MaterialsByName = {};
   var houseConstantines = HOUSE_CLONES.map(function (c, i) {
     return { key: c.key, _key: c.key, clip: c.clip,
-      player: !!c.player,
+      player: !!c.player, remote: !!c.remote,
+      _mp: null, _mpName: "", _mpAt: 0,
       persona: c.persona || "constantine",
       height: c.height || 1.86, camY: c.camY || 1.25,
       camRadius: c.camRadius || 2.8, scale: c.scale || null,
@@ -9204,6 +9587,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           else clone.node.scaling.set(baseScale, baseScale, baseScale);
           clone.node.rotation.y = 0;
           clone.ready = true;
+          if (clone.remote) {
+            clone.root.setEnabled(false);
+            mpMakeNamePlate(clone);
+          }
           if (typeof FIGHTERS !== "undefined")
             FIGHTERS.forEach(function (f) {
               if (f.p === clone) f.root = clone.root;
@@ -9274,6 +9661,134 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     return setPath(clone, pickDest(clone));
   }
+
+  /* Multiplayer prototype (Shoma 2026-12-18 17:13): remote
+     bodies are driven only by validated peer positions from
+     the shell client. They are not walkers, not fighters,
+     not in the person-camera cycle and never saved. */
+  function mpMakeNamePlate(clone) {
+    try {
+      var tex = new DynamicTexture("mpNamePlate-" + clone.key,
+        { width: 256, height: 72 }, scene, false);
+      tex.hasAlpha = true;
+      var mat = new StandardMaterial("mpNamePlateMat-" + clone.key, scene);
+      mat.diffuseTexture = tex;
+      mat.emissiveTexture = tex;
+      mat.emissiveColor = new Color3(1, 1, 1);
+      mat.disableLighting = true;
+      mat.specularColor = new Color3(0, 0, 0);
+      var plate = MeshBuilder.CreatePlane("mpNamePlate-" + clone.key,
+        { width: 0.72, height: 0.2 }, scene);
+      plate.material = mat;
+      plate.billboardMode = 7;
+      plate.isPickable = false;
+      plate.parent = clone.root;
+      plate.position.set(0, 2.08, 0);
+      clone._mpPlate = plate;
+      clone._mpTex = tex;
+      mpDrawNamePlate(clone, "");
+    } catch (e) { /* name plate is decoration only */ }
+  }
+  function mpDrawNamePlate(clone, name) {
+    if (!clone._mpTex || clone._mpName === name) return;
+    clone._mpName = name;
+    var ctx = clone._mpTex.getContext();
+    ctx.clearRect(0, 0, 256, 72);
+    if (name) {
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(28, 8, 200, 56);
+      ctx.strokeStyle = "rgba(255,255,255,0.85)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(28, 8, 200, 56);
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "bold 34px sans-serif";
+      ctx.fillText(name, 128, 38);
+    }
+    clone._mpTex.update();
+  }
+  function mpRemoteClones() {
+    return houseConstantines.filter(function (c) { return c.remote; });
+  }
+  function mpSetRemotePlayers(list) {
+    var clones = mpRemoteClones();
+    var peers = (Array.isArray(list) ? list : []).slice(0, 2);
+    clones.forEach(function (clone, i) {
+      var peer = peers[i];
+      if (!peer || !isFinite(peer.x) || !isFinite(peer.z) ||
+          peer.x < -12 || peer.x > 42 || peer.z < -12 || peer.z > 32) {
+        clone._mp = null;
+        if (clone.root) clone.root.setEnabled(false);
+        return;
+      }
+      var jump = Math.hypot(peer.x - clone.x, peer.z - clone.z);
+      if (clone._mp && jump > 3.5) return; // reject teleports
+      if (!clone._mp) { clone.x = peer.x; clone.z = peer.z; }
+      clone._mp = {
+        id: peer.id, name: String(peer.name || ""),
+        x: peer.x, z: peer.z,
+        dir: isFinite(peer.dir) ? peer.dir : clone.dir,
+        speed: Math.max(0, Math.min(4, +peer.speed || 0)),
+        seated: !!peer.seated
+      };
+      clone._mpAt = performance.now();
+      mpDrawNamePlate(clone, clone._mp.name);
+      if (clone.root) clone.root.setEnabled(true);
+    });
+  }
+  function mpUpdateRemote(clone, dt, now) {
+    if (!clone._mp || now - clone._mpAt > 6000) {
+      clone._mp = null;
+      if (clone.root) clone.root.setEnabled(false);
+      return;
+    }
+    var t = clone._mp;
+    var k = 1 - Math.exp(-dt * 10);
+    clone.x += (t.x - clone.x) * k;
+    clone.z += (t.z - clone.z) * k;
+    clone.dir += angDiff(t.dir, clone.dir) * k;
+    clone.speedCur = t.speed;
+    clone.speedGoal = t.speed;
+    clone.mode = t.seated ? "idle"
+      : (t.speed > 0.08 ? "walk" : "idle");
+    clone._cur = t.seated && clone.clips.ReadSit ? "ReadSit" : "Idle";
+    var wantBlend = !t.seated && t.speed > 0.08 ? 1 : 0;
+    clone.blend += Math.max(-dt / 0.28,
+      Math.min(dt / 0.28, wantBlend - clone.blend));
+    var walkClip = clone.clips[clone.walkClip] || clone.clips.Walking;
+    if (walkClip) {
+      if (!walkClip.isPlaying) walkClip.start(true, 1.0);
+      walkClip.speedRatio = Math.max(0.05,
+        clone.speedCur / clone.walkNatural);
+    }
+    Object.keys(clone.clips).forEach(function (n) {
+      var w = 0;
+      if (n === clone.walkClip) w = clone.blend;
+      else if (n === clone._cur) w = 1 - clone.blend;
+      clone.clips[n].setWeightForAllAnimatables(w);
+      if (w > 0 && !clone.clips[n].isPlaying)
+        clone.clips[n].start(true, 1.0);
+    });
+    var wantY = t.seated ? -0.34 : 0;
+    clone._rootY = (clone._rootY || 0) +
+      (wantY - (clone._rootY || 0)) * Math.min(1, dt * 6);
+    clone._groundY = (clone._groundY || 0) +
+      (groundYAt(clone.x, clone.z) - (clone._groundY || 0)) *
+      Math.min(1, dt * 8);
+    if (clone.root) {
+      clone.root.setEnabled(true);
+      clone.root.position.set(OX - clone.x,
+        (clone._groundY || 0) + (clone._rootY || 0),
+        clone.z - OZ);
+      clone.root.rotation.x = 0;
+      clone._rotY = Math.atan2(-Math.cos(clone.dir),
+        Math.sin(clone.dir));
+      clone._rotTarget = clone._rotY;
+      clone._baseRotY = clone._rotY;
+      clone.root.rotation.y = clone._rotY;
+    }
+  }
   function updateHouseConstantines(dt, now) {
     // v5.10 (Shoma): nobody loops one clip in one spot forever.
     // Each clone works through a shuffled repertoire with random
@@ -9288,6 +9803,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // same grid routes and collision rules as the main three.
     houseConstantines.forEach(function (clone, ci) {
       if (!clone.ready) {
+        if (clone.remote) return;
         // the playable body can move before its model lands;
         // camera, collision and doors do not wait for the mesh
         if (clone.player)
@@ -9330,6 +9846,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           clone._collider.z = clone.z;
         }
         clone._groundY = groundYAt(clone.x, clone.z);
+        return;
+      }
+      if (clone.remote) {
+        mpUpdateRemote(clone, dt, now);
         return;
       }
       if (clone.player) {
@@ -16346,15 +16866,24 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!isFinite(camera.target.x)) camera.target.x = -3.5;
     if (!isFinite(camera.target.z)) camera.target.z = -0.5;
     if (!isFinite(camera.target.y)) camera.target.y = 0.7;
-    camera.target.x = Math.max(-35, Math.min(25, camera.target.x));
-    camera.target.z = Math.max(-21, Math.min(29, camera.target.z));
-    camera.target.y = Math.max(0.15, Math.min(2.6, camera.target.y));
+    /* v7.325: in first person the target is the look point
+       3m from the eyes; clamping it into the orbit box
+       moved the camera off the eyes and capped looking up.
+       updatePlayCamera owns it every frame. */
+    var playFirst = camMode === "play" &&
+      playState.view === "first";
+    if (!playFirst) {
+      camera.target.x = Math.max(-35, Math.min(25, camera.target.x));
+      camera.target.z = Math.max(-21, Math.min(29, camera.target.z));
+      camera.target.y = Math.max(0.15, Math.min(2.6, camera.target.y));
+    }
     camera.radius = Math.max(
       (camMode === "free" || camMode === "doll") ? 3 : 0.9,
       Math.min(40, camera.radius));
     camera.inertialRadiusOffset = 0; // v5.17: zoom never coasts
-    camera.beta = Math.max(0.18, Math.min(
-      camMode === "play" && playState.view === "first" ? 1.95 : 1.25,
+    camera.beta = Math.max(
+      playFirst ? PLAY_FIRST_BETA_MIN : 0.18, Math.min(
+      playFirst ? PLAY_FIRST_BETA_MAX : 1.25,
       camera.beta)); // v5.15: see upperBetaLimit
     if (!isFinite(camera.alpha)) camera.alpha = 0.8;
     if (!isFinite(camera.beta)) camera.beta = 0.95;
@@ -16466,7 +16995,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var signed = w.dir * (coord - w.plane);
       var beyond = signed > (w.ghost ? -0.4 : 0.4);
       var visible = floorMode === "both" || floorMode === w.group;
+      /* v7.325 (Shoma 17:02): no wall ghosting while
+         playing. Ghosted walls (alpha 0.10) left window
+         units at alpha 0.4 floating/overlapping through
+         the house in both play views. wallMode itself is
+         untouched, so leaving play restores it. */
       var ghost = wallMode === "auto" && camMode !== "surveil" &&
+        camMode !== "play" &&
         (!camInsideAny || camAbove) &&
         (!insideRect(BLD_RECTS[w.bld] || BLD_RECTS.main) || camAbove) &&
         beyond && visible;
@@ -16500,7 +17035,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var rect = BLD_RECTS[w.bld] || BLD_RECTS.main;
       var visible = floorMode === "both" || floorMode === w.group;
       var ghost = false;
-      if (wallMode === "auto" && camMode !== "surveil" && visible) {
+      if (wallMode === "auto" && camMode !== "surveil" &&
+          camMode !== "play" && visible) {
         if (!insideRect(rect) || camAbove) {
           var cxr = (rect[0] + rect[2]) / 2, czr = (rect[1] + rect[3]) / 2;
           // v5.77 hysteresis (see extWalls): near the building
@@ -16535,6 +17071,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           ? StandardMaterial.MATERIAL_ALPHABLEND
           : StandardMaterial.MATERIAL_OPAQUE;
         w.material.disableDepthWrite = ghost;
+      }
+    });
+    /* v7.328: roofs ghost away when the camera is above
+       or inside the house in dollhouse/person views, so
+       the interior stays readable; solid in play and
+       surveillance and from the garden. */
+    var hnRoofGhost = camMode !== "play" && camMode !== "surveil" &&
+      (camAbove || camInsideAny);
+    hnRoofMats.forEach(function (m) {
+      var target = hnRoofGhost ? 0.1 : 1;
+      if (m.alpha !== target) {
+        m.alpha = target;
+        m.transparencyMode = hnRoofGhost
+          ? StandardMaterial.MATERIAL_ALPHABLEND
+          : StandardMaterial.MATERIAL_OPAQUE;
+        m.disableDepthWrite = hnRoofGhost;
       }
     });
     transparentSides = Object.keys(sides).sort();
@@ -16881,6 +17433,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
     return PEOPLE.filter(function (e) {
       var p = e.get();
+      if (p && p.remote) return false;
       if (!p || p.x == null || p.z == null || p.ready === false)
         return false;
       var r = e.root ? e.root() : null;
@@ -17052,10 +17605,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function applyPlayBetaLimits() {
     camera.lowerBetaLimit =
       camMode === "play" && playState.view === "first"
-        ? 0.35 : 0.12;
+        ? PLAY_FIRST_BETA_MIN : 0.12;
     camera.upperBetaLimit =
       camMode === "play" && playState.view === "first"
-        ? 1.95 : 1.25;
+        ? PLAY_FIRST_BETA_MAX : 1.25;
   }
   function enterPlayMode(prevMode, restored) {
     ensurePlayUI();
@@ -17072,7 +17625,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
     } else if (playState.view === "first") {
       camera.radius = 3;
-      camera.beta = Math.max(0.35, Math.min(1.95, camera.beta));
+      camera.beta = Math.max(PLAY_FIRST_BETA_MIN,
+        Math.min(PLAY_FIRST_BETA_MAX, camera.beta));
     } else {
       camera.radius = Math.max(1.6, Math.min(6, camera.radius));
       camera.beta = Math.max(0.35, Math.min(1.25, camera.beta));
@@ -17106,7 +17660,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         Math.max(1.6, Math.min(6, camera.radius));
       playState.view = "first";
       camera.beta = Math.max(1.15,
-        Math.min(1.75, camera.beta + 0.42));
+        Math.min(PLAY_FIRST_BETA_MAX, camera.beta + 0.42));
       camera.radius = 3;
     } else {
       playState.view = "third";
@@ -17286,8 +17840,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     ensurePlayUI();
     if (playState.view === "first") {
       camera.radius = 3;
-      camera.beta = Math.max(0.35,
-        Math.min(1.95, camera.beta));
+      camera.beta = Math.max(PLAY_FIRST_BETA_MIN,
+        Math.min(PLAY_FIRST_BETA_MAX, camera.beta));
       var eyeY = (p._groundY || 0) + (p._dragY || 0) +
         (p._rootY || 0) + 1.62;
       var sb = Math.sin(camera.beta);
@@ -18530,6 +19084,32 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       togglePlaySit();
       return window.HVWorld.getState();
     },
+    getPlayState: function () {
+      var p = playClone();
+      if (!p) return null;
+      return { x: +p.x.toFixed(2), z: +p.z.toFixed(2),
+        dir: +(p.dir || 0).toFixed(3),
+        speed: +(p.speedCur || 0).toFixed(2),
+        seated: !!playState.seated,
+        active: camMode === "play" };
+    },
+    setRemotePlayers: function (list) {
+      mpSetRemotePlayers(list);
+      return window.HVWorld.getRemotePlayers();
+    },
+    clearRemotePlayers: function () {
+      mpSetRemotePlayers([]);
+      return [];
+    },
+    getRemotePlayers: function () {
+      return mpRemoteClones().filter(function (c) {
+        return !!c._mp;
+      }).map(function (c) {
+        return { key: c.key, id: c._mp.id, name: c._mp.name,
+          x: +c.x.toFixed(2), z: +c.z.toFixed(2),
+          seated: c._mp.seated, ready: c.ready };
+      });
+    },
     getCamSens: function () {
       return { rot: camSens.rot, zoom: camSens.zoom, pan: camSens.pan };
     },
@@ -18924,7 +19504,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       { key: "person3", p: person3 }, { key: "person4", p: person4 },
       { key: "person5", p: person5 }];
     houseConstantines.forEach(function (c) {
-      list.push({ key: c.key, p: c });
+      if (!c.remote) list.push({ key: c.key, p: c });
     });
     return list;
   }

@@ -379,6 +379,10 @@ function renderSettingsMain(){
     '<div class="groupcard">'+
       srow(SICON.db, 'データ', capacityTotalLabel(), "openSettingsPanel('data')")+
     '</div>'+
+    ((damplowDeveloperMode() || (window.mpVisible && mpVisible())) ?
+    '<div class="groupcard">'+
+      srow(SICON.db, 'マルチプレイ試作', (window.mpStatus ? mpStatus() : ''), "openSettingsPanel('multiplayer')")+
+    '</div>' : '')+
     '<button class="pillrow" onclick="damplowToggleDeveloperModeRow()"><span class="ic">'+SICON.db+'</span><span class="lb">'+(damplowDeveloperMode() ? '公開モード' : '開発者モード')+'</span><span style="color:var(--muted)">'+(damplowDeveloperMode() ? '開発者モード中' : '通常表示')+'</span><span class="chev">›</span></button>';
 }
 
@@ -942,6 +946,8 @@ function openSettingsPanel(name){
      password there is not needed. Personal sections and
      the data panel keep their lock. */
   if((name==='drive' || name==='diag') && !damplowDeveloperMode()) return;
+  if(name==='multiplayer' && !damplowDeveloperMode() &&
+     !(window.mpVisible && mpVisible())) return;
   /* v7.300: データ診断は通常表示でも開く。個人データ操作は
      パネル内で本人確認後だけ表示する。 */
   if(name==='bgm') bgmExpandedArtists={};
@@ -971,6 +977,10 @@ function renderSettingsPanel(){
   else if(settingsPanel==='text'){ settingsPanel=null; renderSettings(); return; } /* v7.307: 文字の大きさ設定は廃止。保存済みの大きさはそのまま効く */
   else if(settingsPanel==='font'){ settingsPanel=null; renderSettings(); return; }
   else if(settingsPanel==='leading'){ settingsPanel=null; renderSettings(); return; } /* v7.306: 行間設定は廃止。保存済みの行間はそのまま効く */
+  else if(settingsPanel==='multiplayer'){
+    p.innerHTML = panelShell('マルチプレイ試作',
+      window.mpPanelHTML ? mpPanelHTML() : '<div class="setbox">読み込み中</div>');
+  }
   else if(settingsPanel==='display'){
     p.innerHTML = panelShell('画面の質感', window.LegacyDisplay ? LegacyDisplay.panelHTML() : '<div class="setbox">読み込み中</div>');
   }

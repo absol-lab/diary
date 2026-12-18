@@ -2722,3 +2722,214 @@ function renderHome(){
     if (knob) knob.style.transform = 'translate(-50%,-50%)';
   };
 })();
+
+/* Multiplayer prototype client (Shoma 2026-12-18 17:13):
+   3 players in Damphouse. Developer-mode hidden switch;
+   friends join with a join link (code stored per device,
+   then stripped from the address bar) and keep the friend
+   view with personal areas hidden. Only name, position,
+   facing, speed and seated state leave the device. */
+(function () {
+  if (window.DamplowMP) return;
+  var MP_WS = 'wss://damplow-multiplayer.absol-lab.workers.dev/room/';
+  var CODE_KEY = 'damplow.mp.code.v1';
+  var ON_KEY = 'damplow.mp.on.v1';
+  var NAME_KEY = 'damplow.mp.name.v1';
+  var NAMES = ['しょまん', 'とびた', 'ゆうき'];
+  var ws = null, myId = null, peers = {}, status = 'オフ';
+  var sendTimer = 0, retryTimer = 0, retryMs = 2000, lastSent = '';
+  function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function code() {
+    var c = lsGet(CODE_KEY);
+    if (!/^[A-Za-z0-9-]{6,32}$/.test(c)) {
+      c = 'room-' + Math.random().toString(36).slice(2, 10);
+      lsSet(CODE_KEY, c);
+    }
+    return c;
+  }
+  function hasCode() { return /^[A-Za-z0-9-]{6,32}$/.test(lsGet(CODE_KEY)); }
+  function name() {
+    var n = lsGet(NAME_KEY);
+    if (NAMES.indexOf(n) >= 0) return n;
+    if (typeof feedbackPoster === 'function' &&
+        NAMES.indexOf(feedbackPoster()) >= 0) return feedbackPoster();
+    return '';
+  }
+  function isOn() { return lsGet(ON_KEY) === '1'; }
+  function setStatus(s) {
+    status = s;
+    var el = document.getElementById('mpstatus');
+    if (el) el.textContent = s;
+    if (typeof renderSettingsMain === 'function' &&
+        document.getElementById('settingsmain') &&
+        document.getElementById('settingsmain').style.display !== 'none')
+      renderSettingsMain();
+  }
+  function peerList() {
+    return Object.keys(peers).map(function (id) { return peers[id]; })
+      .filter(function (p) { return p && p.name && p.x != null; });
+  }
+  function pushPeers() {
+    if (window.HVWorld && HVWorld.setRemotePlayers)
+      HVWorld.setRemotePlayers(peerList());
+    var names = peerList().map(function (p) { return p.name; });
+    setStatus(isOn()
+      ? (ws && ws.readyState === 1
+          ? '接続中' + (names.length ? '：' + names.join('・') : '（相手待ち）')
+          : '接続中…')
+      : 'オフ');
+  }
+  function sendPos(force) {
+    if (!ws || ws.readyState !== 1 || !window.HVWorld ||
+        !HVWorld.getPlayState) return;
+    var p = HVWorld.getPlayState();
+    if (!p) return;
+    var msg = JSON.stringify({ t: "pos", x: p.x, z: p.z,
+      dir: p.dir, speed: p.speed, seated: p.seated });
+    if (!force && msg === lastSent) return;
+    lastSent = msg;
+    try { ws.send(msg); } catch (e) {}
+  }
+  function connect() {
+    if (!isOn() || ws) return;
+    if (!name()) { setStatus('名前を選んでね'); return; }
+    setStatus('接続中…');
+    try { ws = new WebSocket(MP_WS + code()); }
+    catch (e) { ws = null; scheduleRetry(); return; }
+    ws.onopen = function () {
+      retryMs = 2000;
+      try { ws.send(JSON.stringify({ t: 'hello', name: name() })); } catch (e) {}
+      sendPos(true);
+      pushPeers();
+    };
+    ws.onmessage = function (ev) {
+      var m;
+      try { m = JSON.parse(ev.data); } catch (e) { return; }
+      if (m.t === 'welcome') {
+        myId = m.id;
+        (m.peers || []).forEach(function (p) {
+          if (p.id !== myId && p.last)
+            peers[p.id] = Object.assign({ id: p.id, name: p.name }, p.last);
+        });
+      } else if (m.t === 'roster') {
+        (m.peers || []).forEach(function (p) {
+          if (p.id !== myId && p.last && !peers[p.id])
+            peers[p.id] = Object.assign({ id: p.id, name: p.name }, p.last);
+        });
+      } else if (m.t === 'join') {
+        if (m.id !== myId && !peers[m.id])
+          peers[m.id] = { id: m.id, name: m.name, x: null };
+      } else if (m.t === 'pos') {
+        if (m.id === myId) return;
+        if (!isFinite(m.x) || !isFinite(m.z) ||
+            m.x < -12 || m.x > 42 || m.z < -12 || m.z > 32) return;
+        var prev = peers[m.id];
+        if (prev && prev.x != null &&
+            Math.hypot(m.x - prev.x, m.z - prev.z) > 3.5) return;
+        peers[m.id] = { id: m.id, name: m.name, x: m.x, z: m.z,
+          dir: m.dir, speed: m.speed, seated: !!m.seated };
+      } else if (m.t === 'leave') {
+        delete peers[m.id];
+      } else return;
+      pushPeers();
+    };
+    ws.onclose = function () {
+      ws = null; myId = null; peers = {};
+      if (window.HVWorld && HVWorld.clearRemotePlayers)
+        HVWorld.clearRemotePlayers();
+      if (isOn()) { setStatus('切れた。再接続中…'); scheduleRetry(); }
+      else setStatus('オフ');
+    };
+    ws.onerror = function () {
+      try { ws.close(); } catch (e) {}
+    };
+  }
+  function scheduleRetry() {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(function () {
+      retryMs = Math.min(15000, retryMs * 2);
+      connect();
+    }, retryMs);
+  }
+  function disconnect() {
+    clearTimeout(retryTimer);
+    if (ws) { var w = ws; ws = null; try { w.close(); } catch (e) {} }
+    peers = {}; myId = null;
+    if (window.HVWorld && HVWorld.clearRemotePlayers)
+      HVWorld.clearRemotePlayers();
+    setStatus('オフ');
+  }
+  // Join link: ?mp=CODE stores the code, then leaves the URL.
+  try {
+    var q = new URLSearchParams(location.search);
+    var join = q.get('mp') || '';
+    if (/^[A-Za-z0-9-]{6,32}$/.test(join)) {
+      lsSet(CODE_KEY, join);
+      q.delete('mp');
+      var rest = q.toString();
+      history.replaceState(null, '',
+        location.pathname + (rest ? '?' + rest : '') + location.hash);
+    }
+  } catch (e) {}
+  sendTimer = setInterval(function () {
+    if (isOn()) { connect(); sendPos(false); }
+  }, 100);
+  setInterval(function () { if (isOn()) sendPos(true); }, 1000);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && isOn()) { connect(); sendPos(true); }
+  });
+  window.addEventListener('beforeunload', function () {
+    if (ws) try { ws.close(); } catch (e) {}
+  });
+  window.mpVisible = function () {
+    return (typeof damplowDeveloperMode === 'function' &&
+      damplowDeveloperMode()) || hasCode();
+  };
+  window.mpStatus = function () { return status; };
+  window.mpSetOn = function (on) {
+    lsSet(ON_KEY, on ? '1' : '0');
+    if (on) { code(); connect(); } else disconnect();
+    if (typeof renderSettingsPanel === 'function') renderSettingsPanel();
+  };
+  window.mpSetName = function (n) {
+    if (NAMES.indexOf(n) < 0) return;
+    lsSet(NAME_KEY, n);
+    if (typeof feedbackSetPoster === 'function') feedbackSetPoster(n);
+    if (isOn()) { disconnect(); lsSet(ON_KEY, '1'); connect(); }
+    if (typeof renderSettingsPanel === 'function') renderSettingsPanel();
+  };
+  window.mpCopyJoinLink = function (btn) {
+    var link = location.origin + location.pathname + '?mp=' + code();
+    function done() { if (btn) btn.textContent = 'コピーした'; }
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      navigator.clipboard.writeText(link).then(done, function () {
+        window.prompt('参加リンク', link);
+      });
+    else window.prompt('参加リンク', link);
+  };
+  window.mpPanelHTML = function () {
+    var n = name();
+    return '<div class="setbox">' +
+      '<div class="setlabel">マルチプレイ試作（3人まで）</div>' +
+      '<div class="segrow">' +
+      '<button class="seg' + (isOn() ? ' on' : '') +
+        '" onclick="mpSetOn(true)">オン</button>' +
+      '<button class="seg' + (isOn() ? '' : ' on') +
+        '" onclick="mpSetOn(false)">オフ</button></div>' +
+      '<div class="setlabel" style="margin-top:18px">名前</div>' +
+      '<div class="segrow">' + NAMES.map(function (x) {
+        return '<button class="seg' + (n === x ? ' on' : '') +
+          '" onclick="mpSetName(\'' + x + '\')">' + x + '</button>';
+      }).join('') + '</div>' +
+      '<div class="note" id="mpstatus">' + status + '</div>' +
+      '<div class="setrow" style="margin-top:12px">' +
+      '<button class="btn" onclick="mpCopyJoinLink(this)">参加リンクをコピー</button></div>' +
+      '<div class="note">参加リンクを友人に送って開いてもらう。友人は友人用リンクのまま入れて、個人のものは見えない。家で「操作」を押して自分のキャラを動かすと、相手の体が色違いと名前で見える。住人の動きは3人の画面で一致しない。</div>' +
+      '</div>';
+  };
+  window.DamplowMP = { connect: connect, disconnect: disconnect,
+    status: function () { return status; },
+    peers: peerList, isOn: isOn, name: name };
+  if (isOn()) connect();
+})();
