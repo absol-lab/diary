@@ -33,7 +33,7 @@ var PAYLOADS = [
   ['hv-person5-b64.js','513'],['hv-cctv-b64.js','511'],
   ['hv-door-b64.js','513'],['hv-easel-b64.js','513'],
   ['hv-bgm-b64.js','494'],['hv-se-b64.js','7290'],
-  ['hv-keanu-room-b64.js','661'],['hv-bath-b64.js','7262'],['hv-duck-b64.js','7252'],['hv-kitchen-b64.js','7266'],['hv-piano-b64.js','7290']
+  ['hv-keanu-room-b64.js','661'],['hv-bath-b64.js','7262'],['hv-duck-b64.js','7252'],['hv-kitchen-b64.js','7266'],['hv-piano-b64.js','7290'],['hv-speaker-b64.js','7290']
 ].map(function (p) { return p[0] + '?v=' + p[1]; });
 self.addEventListener('install', function (e) {
   e.waitUntil(self.skipWaiting());
@@ -99,7 +99,7 @@ self.addEventListener('fetch', function (e) {
   if (url.origin !== self.location.origin) return;
   var base = url.pathname.split('/').pop();
   var isShell = /^(app-[a-z0-9-]+\.js|app\.css|ui\.css|charm\.css|city\.js|hv-world\.js)$/.test(base);
-  var isPayload = /^hv-(person5-b64|bgm-b64|constantine-b64|constantine2-b64|quaternius-b64|props-b64|props2-b64|props3-b64|props4-b64|human4-b64|pendant-b64|se-b64|cctv-b64|trees-b64|easel-b64|door-b64|keanu-room-b64|bath-b64|duck-b64|kitchen-b64|piano-b64)\.js$/.test(base);
+  var isPayload = /^hv-(person5-b64|bgm-b64|constantine-b64|constantine2-b64|quaternius-b64|props-b64|props2-b64|props3-b64|props4-b64|human4-b64|pendant-b64|se-b64|cctv-b64|trees-b64|easel-b64|door-b64|keanu-room-b64|bath-b64|duck-b64|kitchen-b64|piano-b64|speaker-b64)\.js$/.test(base);
   if (!isShell && !isPayload) return; // HTML etc: network, untouched
   e.respondWith((async function () {
     var cache = await caches.open(CACHE);
