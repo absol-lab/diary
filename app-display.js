@@ -42,7 +42,14 @@ var PRESETS={
  tft:{label:'Old TFT LCD',p:{uiRes:420,worldRes:280,videoRes:400,pixel:170,edge:30,interp:34,depth:6,colorBleed:10,contrast:98,gamma:108,saturation:88,luminance:26,dither:18,compression:8}},
  dstn:{label:'Old DSTN LCD',p:{uiRes:320,worldRes:200,videoRes:280,pixel:240,edge:46,interp:58,depth:4,colorBleed:30,contrast:92,gamma:118,saturation:72,luminance:38,dither:44,compression:22}},
  crt:{label:'VGA CRT',p:{uiRes:400,worldRes:260,videoRes:360,pixel:200,edge:38,interp:46,depth:7,colorBleed:34,contrast:108,gamma:92,saturation:104,luminance:22,dither:10,compression:6}},
- miles:{label:'Miles Reference',p:{uiRes:360,worldRes:260,videoRes:360,pixel:210,edge:34,interp:38,depth:6,colorBleed:24,contrast:102,gamma:104,saturation:94,luminance:24,dither:28,compression:18}}
+ /* v7.291 (Shoma 2026-12-18 12:53, v7.289 Dampcity photo):
+    the old Miles values (pitch 4.2px, depth 6bit, dither 28,
+    worldRes 260 -> city framebuffer ~0.46x) made the whole
+    city read as sand and crushed the Stark Tower glass and
+    mark. Same old-PC character, roughly half the grain:
+    pitch 2.25px, depth 7bit, dither/luminance/compression
+    halved, internal resolutions raised. Not Original. */
+ miles:{label:'Miles Reference',p:{uiRes:480,worldRes:340,videoRes:480,pixel:150,edge:18,interp:45,depth:7,colorBleed:10,contrast:101,gamma:102,saturation:97,luminance:10,dither:12,compression:6}}
 };
 var state={preset:'miles',params:Object.assign({},PRESETS.miles.p)};
 try{
@@ -54,6 +61,14 @@ try{
        var v=+saved.params[f[0]];
        if(isFinite(v)) state.params[f[0]]=Math.min(f[3],Math.max(f[2],v));
      });
+     /* v7.291: a named preset follows its definition, so a
+        device that saved Miles Reference before the grain
+        was softened picks up the softer values instead of
+        keeping the old params forever. Hand-tuned values
+        live under preset 'custom' (setParam switches to it)
+        and are never overwritten here. */
+     if(state.preset!=='custom'&&PRESETS[state.preset])
+       state.params=Object.assign({},PRESETS[state.preset].p);
    }
  }
 }catch(e){}
