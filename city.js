@@ -76,7 +76,7 @@ function gzBuildingCasualties(a,source,power,crush){
 var TORIDE_FUNDS_YEN=1200000000000; /* Tokyo-scale figures (approx.) */
 var tiles=[],funds=TORIDE_FUNDS_YEN,year=2026,month=12,tool="enter",msg="";
 var denseVersion=0; /* v6.14: densifyHouses runs once per version */
-var cam={ox:0,oy:0,zoom:0.72,rot:0},sel=null,interior=null,roomRot=0,interiorPerson=null,raf=0,lastT=0;
+var cam={ox:0,oy:0,zoom:0.72,rot:0,tilt:1},sel=null,interior=null,roomRot=0,interiorPerson=null,raf=0,lastT=0;
 /* v6.11 (Shoma 2026-12-15 18:31): the map itself can be
    rotated by gesture. cam.rot is radians clockwise (screen sense)
    applied to the ground plane before projection, so the
@@ -852,13 +852,14 @@ toolsEl.appendChild(camFocusBtn);
    no leftover viewpoint greets the next open. */
 var streetMode=false;
 var streetArm=false;
+var ghostArm=false; /* ghost viewpoint placement armed */
 var streetCam={az:null,azOff:0,pitchOff:0,
  dist:13.5,distT:13.5,cz:null,manual:false,
  walkX:0,walkY:0,keys:{},
  /* v7.15 (Shoma 14:39): Minecraft first person -- one
     person's eyes, look all around on your own axis
     (yaw/pitch), walk forward/back/left/right. */
- yaw:null,pitch:0.16,fov:1,heliErrorT:0};
+ yaw:null,pitch:0.16,fov:1,heliErrorT:0,ghost:false};
 var heliArm=false;
 var streetBasis=null,streetActorBasis=null;
 var streetProjectFn=null,streetViewer=null;
@@ -875,11 +876,40 @@ streetBtn.type="button";streetBtn.className="sc-tool";
    the LEFT, stacked above the walk stick. */
 /* v7.16 (Shoma 15:18): street/heli buttons live in the
    left tool column with the rest, not floating. */
-function streetEnter(px,py){
+/* Ghost viewpoint (Shoma feedback mxsfkjqbr2kscb):
+   the street first-person eye, but as a ghost -- NPC
+   eye height, walk anywhere (through walls, over the
+   sea), nothing in the world touches it and it touches
+   nothing. Same stick / drag / pinch hands as the
+   low-angle view; only collision, sea snap-back and
+   ground shake are switched off, and a banner says
+   how to leave. */
+function streetSnapOpen(px,py){
+ /* nearest open-ground tile centre (for leaving the
+    ghost body back into the colliding low-angle view
+    from inside a building or over the sea) */
+ var best=null,bd=1e9;
+ for(var oy=-6;oy<=6;oy++)for(var ox=-6;ox<=6;ox++){
+  var t=tile(Math.floor(px)+ox,Math.floor(py)+oy);
+  if(!t||t.b||t.t==="sea"||t.t==="water")continue;
+  var d=ox*ox+oy*oy;
+  if(d<bd){bd=d;best=[Math.floor(px)+ox+0.5,
+   Math.floor(py)+oy+0.5];}
+ }
+ return best;
+}
+function streetExitNormal(){
+ streetMode=false;streetArm=false;ghostArm=false;
+ heliArm=false;streetCam.heli=false;
+ streetCam.ghost=false;streetCam.heliErrorT=0;
+ streetCam.walkX=0;streetCam.walkY=0;streetCam.keys={};
+}
+function streetEnter(px,py,ghost){
  if(typeof anomalyPanel!=="undefined")
   anomalyPanel.style.display="none";
  streetMode=true;streetArm=false;streetCam.heli=false;
- heliArm=false;
+ heliArm=false;ghostArm=false;
+ streetCam.ghost=!!ghost;
  streetCam.az=null;streetCam.azOff=0;
  streetCam.pitchOff=0;streetCam.cz=null;
  streetCam.yaw=null;streetCam.pitch=0.16;
@@ -893,18 +923,37 @@ function streetEnter(px,py){
   streetCam.manual=false;
  }
  syncTools();
- msg="一人称視点。左下で歩く、ドラッグで見渡す";
+ msg=streetCam.ghost
+  ?"幽霊視点。左下で歩く、ドラッグで見渡す。壁も海も通り抜ける。左の幽霊ボタンで通常へ"
+  :"一人称視点。左下で歩く、ドラッグで見渡す";
  updateStatus();
 }
 streetBtn.addEventListener("click",function(){
  if(camFocusUserOperate()==="blocked")return;
+ if(streetMode&&streetCam.ghost){
+  /* ghost -> low-angle where he stands; if the ghost
+     body is inside a building / over the sea, step to
+     the nearest open ground so collision cannot trap
+     him inside a wall */
+  streetCam.ghost=false;
+  var _snap=streetSnapOpen(streetCam.px,streetCam.py);
+  var _here=tile(Math.floor(streetCam.px),
+   Math.floor(streetCam.py));
+  if((!_here||_here.b||_here.t==="sea"||
+      _here.t==="water")&&_snap){
+   streetCam.px=_snap[0];streetCam.py=_snap[1];
+   streetCam.cz=null;
+  }
+  syncTools();
+  msg="煽り視点。左下で歩く、ドラッグで見渡す";
+  updateStatus();return;
+ }
  if(streetMode){
-  streetMode=false;streetArm=false;streetCam.heli=false;
-  streetCam.walkX=0;streetCam.walkY=0;
+  streetExitNormal();
   syncTools();msg="通常視点";updateStatus();return;
  }
  if(streetArm){streetEnter(null,null);return;}
- streetArm=true;syncTools();
+ streetArm=true;ghostArm=false;heliArm=false;syncTools();
  msg="煽り視点：立つ場所をマップで押して";
  updateStatus();});
 toolsEl.appendChild(streetBtn);
@@ -964,19 +1013,53 @@ function heliPromote(h){
 heliBtn.addEventListener("click",function(){
  if(camFocusUserOperate()==="blocked")return;
  if(streetMode&&streetCam.heli){
-  streetMode=false;streetCam.heli=false;
-  streetCam.heliErrorT=0;
+  streetExitNormal();
   syncTools();msg="通常視点";updateStatus();return;
+ }
+ if(streetMode){
+  /* low-angle / ghost -> heli: leave the street eye
+     first, then arm the tap-a-helicopter pick (the
+     pick only runs in the ordinary town view) */
+  streetExitNormal();
  }
  /* v7.15 (Shoma 14:42-14:43): ride a helicopter that
     is really flying -- press this, then tap the
     flying helicopter itself to choose it. */
  if(heliArm){heliArm=false;syncTools();
   msg="通常視点";updateStatus();return;}
- heliArm=true;streetArm=false;syncTools();
+ heliArm=true;streetArm=false;ghostArm=false;syncTools();
  msg=heliRideables().length?"飛んでるヘリを押して":"いま飛んでるヘリがいない";
  updateStatus();});
 toolsEl.appendChild(heliBtn);
+var ghostBtn=document.createElement("button");
+ghostBtn.type="button";ghostBtn.className="sc-tool";
+ghostBtn.id="scGhostBtn";
+ghostBtn.addEventListener("click",function(){
+ if(camFocusUserOperate()==="blocked")return;
+ if(streetMode&&streetCam.ghost){
+  streetExitNormal();
+  syncTools();msg="通常視点";updateStatus();return;
+ }
+ if(streetMode&&streetCam.heli){
+  /* heli seat -> ghost on the ground below the
+     machine (over the sea is fine: ghosts walk it) */
+  var _hx=gzHeli.x,_hy=gzHeli.y;
+  streetEnter(Math.max(0.5,Math.min(W-0.5,_hx)),
+   Math.max(0.5,Math.min(H-0.5,_hy)),true);
+  return;
+ }
+ if(streetMode){
+  /* low-angle -> ghost where he stands */
+  streetCam.ghost=true;streetCam.cz=null;
+  syncTools();
+  msg="幽霊視点。左下で歩く、ドラッグで見渡す。壁も海も通り抜ける。左の幽霊ボタンで通常へ";
+  updateStatus();return;
+ }
+ if(ghostArm){streetEnter(null,null,true);return;}
+ ghostArm=true;streetArm=false;heliArm=false;syncTools();
+ msg="幽霊視点：立つ場所をマップで押して（建物の中・海の上でも可）";
+ updateStatus();});
+toolsEl.appendChild(ghostBtn);
 /* v7.21 (Shoma 17:58-18:00): from the helicopter's own
    seat the searchlight aims where he is looking, the
    machine can be flown with the stick / WASD, and two
@@ -1003,6 +1086,7 @@ function heliViewOn(){
 function heliViewRelease(){
  if(!(streetMode&&streetCam.heli)&&!heliArm)return false;
  streetMode=false;streetArm=false;heliArm=false;
+ ghostArm=false;streetCam.ghost=false;
  streetCam.heli=false;streetCam.heliErrorT=0;
  streetCam.heliGoneAt=0;
  streetCam.walkX=0;streetCam.walkY=0;streetCam.keys={};
@@ -1350,6 +1434,7 @@ function gzAnomalyRender(){
        handler was refused as "blocked" then and did
        nothing) and glides to the anomaly place. */
     streetMode=false;streetArm=false;heliArm=false;
+    ghostArm=false;streetCam.ghost=false;
     streetCam.heli=false;streetCam.heliErrorT=0;
     camFocusMode="free";camFocusAuto=false;
     gz.focusDone=true;
@@ -1968,7 +2053,8 @@ function syncTools(){
  streetBtn.setAttribute("aria-label",streetArm?"立つ場所を押して":"煽り視点");
  streetBtn.title=streetBtn.getAttribute("aria-label");
  streetBtn.classList.toggle("on",
-  (streetMode&&!streetCam.heli)||streetArm);
+  (streetMode&&!streetCam.heli&&!streetCam.ghost)||
+  streetArm);
  heliBtn.innerHTML='<span style="display:block;opacity:'+
   (heliArm?"0.55":"1")+'">'+
   window.DamplowButtonIcons.html("heli")+'</span>';
@@ -1977,7 +2063,25 @@ function syncTools(){
  heliBtn.classList.toggle("on",
   (streetMode&&streetCam.heli)||heliArm);
  streetBtn.setAttribute("aria-pressed",
-  streetMode?"true":"false");
+  (streetMode&&!streetCam.heli&&!streetCam.ghost)
+  ?"true":"false");
+ heliBtn.setAttribute("aria-pressed",
+  (streetMode&&streetCam.heli)?"true":"false");
+ ghostBtn.innerHTML='<span style="display:block;opacity:'+
+  (ghostArm?"0.55":"1")+'">'+
+  '<svg width="26" height="30" viewBox="0 0 26 30" '+
+  'aria-hidden="true"><path d="M13 2a8 8 0 0 1 8 8v14l-4-3-4 3-4-3-4 3V10a8 8 0 0 1 8-8z" '+
+  'fill="#f4f6f8" stroke="#333" stroke-width="1.6"/>'+
+  '<circle cx="9.5" cy="12" r="1.7" fill="#222"/>'+
+  '<circle cx="16.5" cy="12" r="1.7" fill="#222"/></svg></span>';
+ ghostBtn.setAttribute("aria-label",
+  ghostArm?"立つ場所を押して":
+  (streetMode&&streetCam.ghost)?"通常視点へ戻る":"幽霊視点");
+ ghostBtn.title=ghostBtn.getAttribute("aria-label");
+ ghostBtn.classList.toggle("on",
+  (streetMode&&streetCam.ghost)||ghostArm);
+ ghostBtn.setAttribute("aria-pressed",
+  (streetMode&&streetCam.ghost)?"true":"false");
  if(typeof syncHeliWeapons==="function")
   syncHeliWeapons();
  if(typeof eventBtn!=="undefined"){
@@ -2136,7 +2240,23 @@ function cityBuildingPick(px,py){
 /* ---------- isometric drawing ---------- */
 function TW(){if(streetTWOn&&streetBasis)return streetBasis.tw;
  return viewMode==="top"?56*cam.zoom:64*cam.zoom;}
-function TH(){return viewMode==="top"?56*cam.zoom:32*cam.zoom;}
+/* Normal-view eye height (Shoma feedback
+   mxsfkjqbr2kscb): the painter town used to sit at one
+   fixed overlooking angle -- vertical drag only fed
+   the dormant GL camera, so the eye could never come
+   down. cam.tilt squashes the ground plane: 1 is the
+   old angle, 0.20 is a low aori angle (ground nearly
+   edge-on, buildings tower), 1.35 looks further down.
+   Depth order is untouched (depthKey), so front
+   buildings still occlude everything behind them at
+   every angle; the ground never flips or goes under. */
+function camTilt(){
+ var t=cam.tilt==null?1:cam.tilt;
+ if(!isFinite(t))t=1;
+ return Math.max(0.20,Math.min(1.35,t));
+}
+function TH(){return viewMode==="top"?56*cam.zoom:
+ 32*cam.zoom*camTilt();}
 var MAP_CX=W/2,MAP_CY=H/2;
 /* PS1 pipeline (Shoma 2026-12-17 00:06: Dampcity had
    no PS1 feel at all). Root cause measured in the real
@@ -2226,6 +2346,25 @@ function setMapRot(nr,ax,ay){
  cam.rot=nr;
  try{localStorage.setItem("hvSimCityRot",
   (nr*180/Math.PI).toFixed(1));}catch(e){}
+}
+function setCamTilt(nt,ax,ay){
+ /* tilt about the anchor screen point: the ground
+    under it stays under it (same anchoring as
+    setMapRot), so lowering the eye does not throw
+    the town off screen */
+ nt=Math.max(0.20,Math.min(1.35,nt));
+ if(Math.abs(nt-camTilt())<0.0005){cam.tilt=nt;return;}
+ var pc=[(MAP_CX-MAP_CY)*TW()/2,(MAP_CX+MAP_CY)*TH()/2];
+ var m=projMatrix(cam.rot),det=m[0]*m[3]-m[1]*m[2];
+ cam.tilt=nt;
+ if(Math.abs(det)>1e-9&&ax!=null){
+  var ex=ax-cam.ox-pc[0],ey=ay-cam.oy-pc[1];
+  var wx=(ex*m[3]-ey*m[1])/det,wy=(ey*m[0]-ex*m[2])/det;
+  var pc2=[(MAP_CX-MAP_CY)*TW()/2,(MAP_CX+MAP_CY)*TH()/2];
+  var n=projMatrix(cam.rot);
+  cam.ox=ax-pc2[0]-(n[0]*wx+n[1]*wy);
+  cam.oy=ay-pc2[1]-(n[2]*wx+n[3]*wy);
+ }
 }
 function poly(pts,fill,stroke){
  ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
@@ -19608,6 +19747,7 @@ function startLokiEvent(){
  lokiEvent.enemies=[];lokiEvent.shots=[];
  lokiEvent.defenders=[];lokiEvent.hero=null;
  streetMode=false;streetArm=false;heliArm=false;
+ ghostArm=false;streetCam.ghost=false;
  streetCam.heli=false;streetCam.heliErrorT=0;
  gzAnomaly("スタークタワー上空に巨大な光の輪が開いた",
   STARK_X+0.5,STARK_Y+0.5,"loki");
@@ -24618,6 +24758,7 @@ function camSanity(w,h){
  if(!isFinite(cam.zoom)||cam.zoom<=0)cam.zoom=0.55;
  cam.zoom=Math.max(0.10,Math.min(2.2,cam.zoom));
  if(!isFinite(cam.rot))cam.rot=0;
+ cam.tilt=camTilt();
  while(cam.rot>Math.PI)cam.rot-=Math.PI*2;
  while(cam.rot<=-Math.PI)cam.rot+=Math.PI*2;
  if(!isFinite(cam.ox)||!isFinite(cam.oy)){centerCam();return;}
@@ -25216,7 +25357,7 @@ function drawStreet(dt,w,h){
   if(_best){cx=_best[0];cy=_best[1];}
  }
  if(streetCam.px==null){streetCam.px=cx;streetCam.py=cy;}
- if(!streetCam.heli){
+ if(!streetCam.heli&&!streetCam.ghost){
   var _et=tile(Math.floor(streetCam.px),
    Math.floor(streetCam.py));
   if(_et&&_et.t==="sea")
@@ -25271,8 +25412,15 @@ function drawStreet(dt,w,h){
    }
    return true;
   }
-  if(_openAt(_nx,streetCam.py))streetCam.px=_nx;
-  if(_openAt(streetCam.px,_ny))streetCam.py=_ny;
+  if(streetCam.ghost){
+   /* a ghost is stopped by nothing: walls, cars,
+      people, the sea and the disaster all pass
+      through (map edge only, so he cannot be lost) */
+   streetCam.px=_nx;streetCam.py=_ny;
+  }else{
+   if(_openAt(_nx,streetCam.py))streetCam.px=_nx;
+   if(_openAt(streetCam.px,_ny))streetCam.py=_ny;
+  }
   streetCam.px=Math.max(0.5,Math.min(W-0.5,streetCam.px));
   streetCam.py=Math.max(0.5,Math.min(H-0.5,streetCam.py));
  }else if(!streetCam.manual&&streetCam.px==null){
@@ -25288,7 +25436,9 @@ function drawStreet(dt,w,h){
  cx=streetCam.px;cy=streetCam.py;
  /* eye at a person's eye height against the 7.5-unit
     pedestrians; the old 7 with low houses read 3m tall */
- var cz=elevAt(cx,cy)+6.4;
+ /* ghost eye = NPC eye: pedestrians stand 7.5 units
+    (1.7m), eyes at 7.0 (about 1.6m) */
+ var cz=elevAt(cx,cy)+(streetCam.ghost?7.0:6.4);
  if(streetCam.heli){
   /* v7.15 (Shoma 14:41-14:43): the eye rides the
      helicopter that is really flying, approaching
@@ -25365,8 +25515,10 @@ function drawStreet(dt,w,h){
  /* v7.22 (Shoma 18:14 "moved without me doing anything"):
     the constant sinusoidal sway is gone -- the eye only
     moves when he moves it, plus real ground shake. */
- var swayX=Math.sin(tNow*13.7)*(gz.shake||0)*7;
- var swayY=Math.sin(tNow*17.3)*(gz.shake||0)*5.5;
+ var swayX=streetCam.ghost?0:
+  Math.sin(tNow*13.7)*(gz.shake||0)*7;
+ var swayY=streetCam.ghost?0:
+  Math.sin(tNow*17.3)*(gz.shake||0)*5.5;
  function P(x,y,z){
   var d=[x*64-C[0],y*64-C[1],(z||0)-C[2]];
   var zc=d[0]*f[0]+d[1]*f[1]+d[2]*f[2];
@@ -26843,6 +26995,23 @@ function drawStreet(dt,w,h){
      world behind the glass is untouched. */
   heliCockpitDraw(w,h);
   return;
+ }
+ if(streetCam.ghost){
+  /* always-visible way back, not just the entry
+     message (which the next dialogue overwrites) */
+  var _gb="幽霊視点　左の幽霊ボタンで通常へ";
+  ctx.save();
+  ctx.font="bold 14px sans-serif";
+  var _gw=ctx.measureText(_gb).width+22;
+  ctx.fillStyle="rgba(18,22,28,0.72)";
+  ctx.fillRect((w-_gw)/2,8,_gw,26);
+  ctx.strokeStyle="rgba(220,228,238,0.8)";
+  ctx.lineWidth=1.5;
+  ctx.strokeRect((w-_gw)/2,8,_gw,26);
+  ctx.fillStyle="#f2f4f6";ctx.textAlign="center";
+  ctx.textBaseline="middle";
+  ctx.fillText(_gb,w/2,22);
+  ctx.restore();
  }
  /* walk stick, bottom-left */
  var _jx=62,_jy=h-62;
@@ -28360,6 +28529,7 @@ function closeSimCity(){
  if(typeof resetGesture==="function")resetGesture();
  root.classList.remove("open");document.body.style.overflow="";
  streetMode=false;streetArm=false;heliArm=false;
+ ghostArm=false;streetCam.ghost=false;cam.tilt=1;
  streetCam.heliErrorT=0;streetCam.yaw=null;
  if(typeof anomalyPanel!=="undefined")
   anomalyPanel.style.display="none";
@@ -28478,11 +28648,12 @@ function camDown(id,x,y){
     compass rose (drawn at 46, viewH-46) to put north up,
     replacing the old tool button. No camera gesture
     starts, so the matching camUp is a no-op. */
- if(!interior&&!streetMode&&
-    Object.keys(pointers).length===0){
+ if(!interior&&!streetMode&&!streetArm&&!heliArm&&
+    !ghostArm&&Object.keys(pointers).length===0){
   var _cr=canvas.getBoundingClientRect();
   var _clx=x-_cr.left,_cly=y-_cr.top;
   if(Math.hypot(_clx-46,_cly-(_cr.height-46))<=44){
+   setCamTilt(1,_cr.width/2,_cr.height/2);
    setMapRot(0,_cr.width/2,_cr.height/2);syncTools();
    msg=viewMode==="top"?"北が上":"北は右上";
    updateStatus();return;
@@ -28674,12 +28845,13 @@ function camMove(id,x,y){
   /* 3D world feel: 700px per radian, one move capped
      at 56px so a coalesced jump cannot fling it */
   dxr=Math.max(-56,Math.min(56,dxr));
+  dyr=Math.max(-56,Math.min(56,dyr));
   setMapRot(cam.rot-dxr/700,rr.width/2,rr.height/2);
+  /* drag down lowers the eye toward aori, drag up
+     raises it back over the town (mxsfkjqbr2kscb) */
+  if(dyr)setCamTilt(camTilt()-dyr*0.0022,
+   rr.width/2,rr.height/2);
   camSanity(rr.width,rr.height);
-  if(typeof gl3!=="undefined"&&gl3.on&&gl3.camInit){
-   var el0=gl3.elUser!=null?gl3.elUser:(viewMode==="top"?1.06:0.63);
-   gl3.elUser=Math.max(0.22,Math.min(1.30,el0-dyr*0.003));
-  }
  }
 }
 function camUp(id,x,y,cancelled){
@@ -28714,7 +28886,7 @@ function camUp(id,x,y,cancelled){
  if(Math.hypot(x-g.downX,y-g.downY)>14)return;
  var r=canvas.getBoundingClientRect();
  var px=x-r.left,py=y-r.top;
- if(g.houseOnly||(!heliArm&&!streetArm)){
+ if(g.houseOnly||(!heliArm&&!streetArm&&!ghostArm)){
   /* v7.191: pressing a house enters it, always --
      silhouette picking, no tool selection needed.
      The heli/street one-tap modes keep their meaning
@@ -28737,6 +28909,7 @@ function camUp(id,x,y,cancelled){
     if(typeof anomalyPanel!=="undefined")
      anomalyPanel.style.display="none";
     heliArm=false;streetMode=true;streetArm=false;
+    ghostArm=false;streetCam.ghost=false;
     streetCam.heli=true;streetCam.yaw=null;
     streetCam.pitch=-0.06;streetCam.fov=1;
     streetCam.cz=null;streetCam.heliErrorT=0;
@@ -28762,6 +28935,11 @@ function camUp(id,x,y,cancelled){
   if(d<bd){bd=d;best=[xx,yy];}
  }
  if(best&&bd<(viewMode==="top"?0.85:1.6)){
+  if(ghostArm){
+   /* a ghost stands where tapped, building or sea */
+   streetEnter(best[0]+0.5,best[1]+0.5,true);
+   return;
+  }
   if(streetArm){
    /* stand where he tapped */
    var _bt2=tile(best[0],best[1]);
@@ -28884,6 +29062,11 @@ window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_st
     not screen pixels. */
  _dragonSky:function(){return {proj:proj,zoom:cam.zoom,
   street:!!streetMode,interior:!!interior,viewMode:viewMode};},_gesture:function(){return {mode:gesture.mode,pointers:Object.keys(pointers).length,lamps:(drawCityEnv._lamps||[]).length,glOn:gl3.on,houses:!!gl3.houses};},
+ viewpoint:function(){return {street:streetMode,
+  heli:!!streetCam.heli,ghost:!!streetCam.ghost,
+  ghostArm:ghostArm,streetArm:streetArm,
+  heliArm:heliArm,tilt:+camTilt().toFixed(3),
+  px:streetCam.px,py:streetCam.py};},
  _focus:function(){return {mode:camFocusMode,auto:camFocusAuto,centred:camFocusCentred,focusDone:!!gz.focusDone,eventDur:gzEventFocus.dur,eventT:gzEventFocus.t,eventX:gzEventFocus.x,eventY:gzEventFocus.y,omenLong:GZ_OMEN_LONG,omenFinalAt:GZ_OMEN_FINAL_AT};},_heli:gzHeli,_gl3:gl3,_emergency:gzEmergencyBroadcast,_eew:gzEarthquakeWarning,_tsunami:gzTsunamiWarning,_gzFire:gzFire,_train:trainCars,_trainReset:trainReset,ships:function(){return ships;},spawnShips:function(){for(var i=0;i<4;i++)shipSpawn(true);},crashHeli:function(kind){gzHeliDamage(999,kind||"test",kind==="explode");},
  _cars:cars,_peds:peds,_trainCars:trainCars,_scorch:gzScorch,_rubble:gzRubble,
  summonGodzilla:function(){summonKaiju("godzilla");},
