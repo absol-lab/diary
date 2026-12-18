@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.287">
+<meta name="app-version" content="7.288">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -413,6 +413,74 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
 #splash:not(.home) #bootFeedback{display:none}
 body.boot-feedback-open #overlay{z-index:10003}
 body.boot-feedback-open #pillnav,body.boot-feedback-open #fab{display:none!important}
+/* v7.288 (Shoma 2026-12-18 12:40): four large buttons had
+   pushed the photo up and made the whole title screen feel
+   loose. On phone widths, anchor the window where the old
+   two-button layout centred it (photo height + 24px gap +
+   two 48px buttons and their 13px gap, plus splash padding),
+   then make all four buttons compact so they grow downward
+   instead of moving the photo/logo. PC layout is untouched. */
+@media (max-width:899px){
+  #splash.home{align-items:flex-start}
+  #splash.home .boot-window{
+    margin-top:max(0px,calc((100dvh - min(61.333vw,268px) - 169px)/2));
+    margin-bottom:auto}
+  #splash.home .boot-btnrow{gap:8px;margin-top:16px}
+  #splash.home .boot-btnrow button{width:min(202px,64vw);
+    padding:7px 0;font-size:16px;line-height:1.25;letter-spacing:.18em;
+    box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080,3px 3px 0 rgba(0,0,0,.35)}
+  #splash.home .boot-connect{width:min(330px,88vw);margin-top:10px}
+  /* v7.288 (Shoma 2026-12-18 12:41): connection opens as a
+     bottom sheet like feedback, instead of expanding under
+     the buttons and pushing the photo/buttons around. The
+     title screen stays behind a dark backdrop; link kinds,
+     warnings and safety checks are unchanged. */
+  #splash.home:has(#bootConnect:not([hidden]))::after{
+    content:"";position:fixed;inset:0;z-index:4;
+    background:rgba(0,0,0,.55);pointer-events:auto}
+  #splash.home:has(#bootConnect:not([hidden])) .boot-version{z-index:1}
+  #splash.home #bootConnect:not([hidden]){
+    position:fixed;left:0;right:0;bottom:0;z-index:5;
+    display:flex;flex-direction:column;
+    width:auto;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 24px);
+    margin:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));
+    overflow-y:auto;-webkit-overflow-scrolling:touch;
+    border-left:none;border-right:none;border-bottom:none;
+    box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px 0 0 #808080,0 -4px 0 rgba(0,0,0,.35)}
+  #splash.home .boot-connect-head{margin-bottom:2px}
+  #splash.home .boot-connect-title{font-size:16px}
+  #splash.home .boot-connect-status{font-size:13px;margin-bottom:6px}
+  #splash.home .boot-connect-label{font-size:14px;margin:7px 0 3px}
+  #splash.home .boot-connect-row{gap:6px}
+  #splash.home .boot-connect-row input{padding:6px 8px;font-size:14px}
+  #splash.home .boot-connect-row button{padding:6px 12px;font-size:14px}
+  #splash.home .boot-connect-note{font-size:12px;margin-top:3px}
+  #splash.home .boot-connect-close{align-self:stretch;
+    margin-top:12px;padding:8px 0;font-size:15px}
+  /* v7.288 (Shoma 2026-12-18 12:42): settings opened from
+     the title screen uses the same bottom-sheet form as
+     connection/feedback. Only body.boot-settings-open is
+     restyled; in-app settings keep their existing behaviour. */
+  body.boot-settings-open::before{content:"";position:fixed;inset:0;
+    z-index:10001;background:rgba(0,0,0,.55);pointer-events:auto}
+  body.boot-settings-open #view-settings{
+    top:auto;left:0;right:0;bottom:0;z-index:10002;
+    height:auto;max-height:min(88dvh,calc(100dvh - env(safe-area-inset-top,0px) - 24px));min-height:0;
+    padding:0 10px calc(72px + env(safe-area-inset-bottom,0px));
+    background:#c0c0c0;border-top:2px solid #fff;
+    box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px 0 0 #808080,0 -4px 0 rgba(0,0,0,.35);
+    box-sizing:border-box}
+  body.boot-settings-open #view-settings::before{content:"設定";
+    position:sticky;top:0;z-index:2;display:block;
+    padding:12px 4px 8px;background:#c0c0c0;color:#111;
+    font-family:"DotGothic16","MS PGothic",sans-serif;
+    font-size:16px;letter-spacing:.18em}
+  body.boot-settings-open #view-settings main{padding-top:2px}
+  body.boot-settings-open #bootSettingsBack{
+    left:14px;right:14px;top:auto;
+    bottom:calc(12px + env(safe-area-inset-bottom,0px));
+    z-index:10003;padding:8px 0;font-size:15px}
+}
 .boot-connect[hidden]{display:none}
 .boot-connect-dot{display:inline-block;width:9px;height:9px;margin-left:10px;
   border-radius:50%;background:#008000;box-shadow:inset -1px -1px 0 rgba(0,0,0,.45),inset 1px 1px 0 rgba(255,255,255,.55);
@@ -545,7 +613,7 @@ try{
         <div class="boot-btnrow"><button id="bootStart" type="button">START</button><button id="bootSettings" type="button">設定</button><button id="bootConnectToggle" type="button" aria-expanded="false" aria-controls="bootConnect" onclick="damplowBootConnectToggle()">接続<span class="boot-connect-dot" id="bootConnectDot" hidden></span></button><button id="bootFeedback" type="button">フィードバック</button><button id="bootCancel" type="button" hidden>Cancel</button></div>
         <button id="bootReload" type="button" hidden>再読み込み</button>
         <div class="boot-connect" id="bootConnect" hidden>
-          <div class="boot-connect-head"><div class="boot-connect-title">接続</div><button class="boot-connect-close" id="bootConnectClose" type="button" onclick="damplowBootConnectToggle(false)">閉じる</button></div>
+          <div class="boot-connect-head"><div class="boot-connect-title">接続</div></div>
           <div class="boot-connect-status" id="bootConnectStatus">未接続でもSTARTできます。家と街はそのまま開けます。</div>
           <div class="boot-connect-label">本人用（翔万だけ）</div>
           <div class="boot-connect-row"><input id="bootOwnerLink" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="本人用リンクを貼る"><button id="bootOwnerConnect" type="button" onclick="damplowBootConnect('owner')">接続</button></div>
@@ -553,6 +621,7 @@ try{
           <div class="boot-connect-label">友人用</div>
           <div class="boot-connect-row"><input id="bootGuestLink" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="友人用共有リンクを貼る"><button id="bootGuestConnect" type="button" onclick="damplowBootConnect('guest')">接続</button></div>
           <div class="boot-connect-note">友人は共有リンクだけを使ってください。シークレットは貼らないでください。個人領域は表示されず、音楽・映像の素材取得だけに使われます。</div>
+          <button class="boot-connect-close" id="bootConnectClose" type="button" onclick="damplowBootConnectToggle(false)">閉じる</button>
         </div>
       </div>
     </div>
@@ -2315,7 +2384,7 @@ try{
       if(!document.getElementById('bootSettingsBack')){
         var b=document.createElement('button');
         b.id='bootSettingsBack'; b.type='button';
-        b.textContent='\u2190 \u623b\u308b';
+        b.textContent=(window.matchMedia&&window.matchMedia('(max-width:899px)').matches)?'\u9589\u3058\u308b':'\u2190 \u623b\u308b';
         b.addEventListener('click',closeSettingsOverlay);
         document.body.appendChild(b);
       }
