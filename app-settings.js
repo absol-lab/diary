@@ -996,10 +996,6 @@ function renderSettingsPanel(){
       '<div class="setlabel" style="margin-top:18px">マナーモードでも音を出す</div><div class="segrow">' +
       '<button class="seg' + (window.HVMannerMode && HVMannerMode() ? ' on' : '') + '" onclick="setMannerMode(true)">オン</button>' +
       '<button class="seg' + (window.HVMannerMode && HVMannerMode() ? '' : ' on') + '" onclick="setMannerMode(false)">オフ</button></div>' +
-      '<div class="setlabel" style="margin-top:18px">バックグラウンド再生</div><div class="segrow">' +
-      '<button class="seg' + (bgmBackgroundOn() ? ' on' : '') + '" onclick="setBgmBackground(true)">オン</button>' +
-      '<button class="seg' + (bgmBackgroundOn() ? '' : ' on') + '" onclick="setBgmBackground(false)">オフ</button></div>' +
-      '<div class="note">オン：アプリを離れてもBGMが続く。オフ：離れたら止まる。</div>' +
        '<div class="setlabel" style="margin-top:18px">BGM音量 <span id="bgmvolval">' + bpct + '%</span></div>' +
       '<input type="range" min="0" max="100" step="5" value="' + bpct + '" oninput="setBgmVol(this.value)" style="width:100%; accent-color:var(--accent)">' +
       '<div class="setlabel" style="margin-top:18px">イコライザー</div>' +
