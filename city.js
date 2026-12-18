@@ -4292,11 +4292,14 @@ function texFace(pts,pat,repX,repY,seed,alpha){
  if(Math.abs(ux*vy-uy*vx)<5)return;
  var W=64*repX,H=64*repY;
  ctx.save();
- if(pts.length===3){
-  ctx.beginPath();ctx.moveTo(p0[0],p0[1]);
-  ctx.lineTo(p1[0],p1[1]);ctx.lineTo(p3[0],p3[1]);
-  ctx.closePath();ctx.clip();
- }
+ /* v7.283: clip to the actual face polygon. The affine
+    texture fill is a parallelogram; on a near-clipped
+    trapezoid wall/roof it used to spill far outside the
+    face and paint giant slabs across the sky. */
+ ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
+ for(var _ti=1;_ti<pts.length;_ti++)
+  ctx.lineTo(pts[_ti][0],pts[_ti][1]);
+ ctx.closePath();ctx.clip();
  ctx.transform(ux/W,uy/W,vx/H,vy/H,p0[0],p0[1]);
  var ox=seed%47,oy=(seed>>3)%41;
  ctx.translate(-ox,-oy);
@@ -14223,6 +14226,16 @@ function gzHeliDraw(h){
  if(h.t<0)return;
  var hp=proj(h.x,h.y,
   elevAt(h.x,h.y)+h.alt);
+ /* v7.283 (Shoma 11:52 screenshots): in street/heli view
+    TW() is Godzilla's actor scale, not this machine's.
+    When Godzilla was near/behind the eye that scale blew
+    up and another helicopter filled the sky; a machine
+    behind the eye was also projected through the clamped
+    near depth and drawn in front. Street view now culls
+    by real camera depth and scales by this machine's own
+    depth (rotor ~12.5m = 80 world units across the
+    2.24*s drawing width, so s = focal*36/depth). */
+ if(streetProjOn&&(!isFinite(hp[2])||hp[2]<=34))return;
  var tw=TW(),now=performance.now()/1000;
  /* aim at his chest; the pool of light on him and the
     ground is soft, with no edge anywhere */
@@ -14239,12 +14252,27 @@ function gzHeliDraw(h){
     about 0.62 tile, rotor disc about 1.0 tile, where
     Godzilla stands about 5.7 tiles tall on screen. */
  var s=tw*0.56; /* 13m machine, 12.5m rotor */
+ if(streetProjOn){
+  var _focal=(typeof canvas!=="undefined"?
+   canvas.clientHeight:600)*0.98*
+   ((typeof streetCam!=="undefined"&&streetCam.fov)||1);
+  s=_focal*36/Math.max(34,hp[2]);
+  /* wholly off-screen machines need no paint at all */
+  if(typeof canvas!=="undefined"&&
+   (hp[0]<-s*2.4||hp[0]>canvas.clientWidth+s*2.4||
+    hp[1]<-s*1.6||hp[1]>canvas.clientHeight+s*1.6))return;
+ }
  var bob=Math.sin(now*2.1)*tw*0.03;
  var cxp=hp[0],cyp=hp[1]+bob;
  var vd=viewerDir();
  var fx=vd[0],fy=vd[1];
  /* nose toward Godzilla, in screen terms */
  var gx2=aim[0]-cxp,gy2=aim[1]-cyp;
+ if(streetProjOn&&isFinite(h.ang)){
+  var _nose=proj(h.x+Math.cos(h.ang)*0.8,
+   h.y+Math.sin(h.ang)*0.8,elevAt(h.x,h.y)+h.alt);
+  if(_nose[2]>34){gx2=_nose[0]-cxp;gy2=_nose[1]-cyp;}
+ }
  var gl=Math.hypot(gx2,gy2)||1;gx2/=gl;gy2/=gl;
  if(h.state==="spin"){
   gx2=Math.cos(h.spin);gy2=Math.sin(h.spin)*0.55;
@@ -24902,8 +24930,11 @@ function drawStreet(dt,w,h){
    sideS:[ps[0]-base[0],ps[1]-base[1]],
    upS:[pu[0]-base[0],pu[1]-base[1]],
    viewer:streetViewer,
-   tw:Math.max(4,Math.hypot(pu[0]-base[0],
-    pu[1]-base[1])/0.98)};
+   /* v7.283: cap the actor scale. P() clamps depth at
+      the near plane, so an actor at/behind the eye made
+      tw explode and every TW()-scaled sprite with it. */
+   tw:Math.max(4,Math.min(h*1.05,
+    Math.hypot(pu[0]-base[0],pu[1]-base[1])/0.98))};
  }
  var gzBasis=actorBasis(gz.x,gz.y,gz.hx,gz.hy);
  streetBasis=gzBasis;
