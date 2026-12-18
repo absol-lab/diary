@@ -1330,11 +1330,11 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
 .hv-bgm-spinner{ display:inline-block; flex:0 0 auto; width:14px; height:14px;
   box-sizing:border-box; border-radius:50%; vertical-align:-2px;
   border:2px solid rgba(0,0,0,.25); border-top-color:#000080;
-  animation:hvBgmSpin .75s linear infinite; }
+  animation:hvBgmSpin 1.2s linear 1 forwards; }
 .hv-bgm-spinner-light{ border-color:rgba(255,255,255,.35); border-top-color:#fff; }
 @keyframes hvBgmSpin{ to{ transform:rotate(360deg); } }
 @media (prefers-reduced-motion: reduce){
-  .hv-bgm-spinner{ animation-duration:1.8s; }
+  .hv-bgm-spinner{ animation-duration:1.8s; animation-iteration-count:1; }
 }
 /* v7.239 (Shoma 2026-12-18 06:14): inside the music button's
    list, the spinning mark sits on the album jacket itself --
@@ -1349,6 +1349,43 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
   background:rgba(0,0,0,.45); pointer-events:none; }
 .hv-bgm-jacket-spin .hv-bgm-spinner{ width:22px; height:22px;
   border-width:3px; vertical-align:0; }
+/* v7.366 (Shoma 2026-12-19 06:50): the 通常/インスト switch
+   lives inside each song card, not between cards. One bordered
+   face holds title, author, jacket and the switch row. */
+.hv-bgm-track-card{ display:flex; align-items:center; gap:8px;
+  box-sizing:border-box; width:100%; margin:0 0 6px;
+  padding:7px 8px; background:#c0c0c0; color:#000;
+  border:1px solid; border-color:#fff #000 #000 #fff;
+  box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;
+  font-family:inherit; }
+.hv-bgm-track-card.is-current{ background:#000080; color:#fff;
+  border-color:#000; box-shadow:inset 1px 1px 0 #1084d0; }
+.hv-bgm-track-body{ flex:1; min-width:0; }
+.hv-bgm-track-main{ display:flex; align-items:center; gap:8px;
+  width:100%; box-sizing:border-box; margin:0; padding:0;
+  background:transparent; color:inherit; border:0;
+  text-align:left; font-family:inherit; font-size:15px;
+  line-height:1.35; cursor:pointer;
+  -webkit-touch-callout:none; user-select:none;
+  touch-action:manipulation; }
+.hv-bgm-variant-row{ display:flex; gap:0; margin:5px 0 0 26px; }
+.hv-bgm-variant-row button{ padding:3px 12px; white-space:nowrap;
+  font-family:inherit; font-size:12px; line-height:1.3;
+  cursor:pointer; background:#c0c0c0; color:#000;
+  border:1px solid; border-color:#fff #000 #000 #fff;
+  box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;
+  -webkit-touch-callout:none; user-select:none;
+  touch-action:manipulation; }
+.hv-bgm-variant-row button[aria-pressed="true"]{
+  background:#000080; color:#fff; border-color:#000;
+  box-shadow:inset 1px 1px 0 #1084d0; }
+.hv-bgm-track-card.is-current .hv-bgm-variant-row button{
+  border-color:#dfdfdf #000 #000 #dfdfdf; }
+.hv-bgm-track-card.is-current .hv-bgm-variant-row button[aria-pressed="true"]{
+  background:#1084d0; border-color:#000; }
+.hv-bgm-track-card .srow{ width:100%; box-sizing:border-box;
+  margin:0; padding:0; background:transparent !important;
+  color:inherit !important; border:0; box-shadow:none; }
 
 /* v7.265: Shoma-supplied GPT button icons. The artwork is
    transparent; the existing grey Win95 face stays visible. */

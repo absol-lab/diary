@@ -480,31 +480,29 @@ function bgmListHTML(){
         ? (t.sub && t.sub!=='Instrumental' ? t.sub : '')
         : t.instrumentalOnly ? '元々インスト'
         : (t.variants||[])[0]==='instrumental' ? 'インストのみ' : '通常のみ';
-      return '<div><button class="srow" onclick="bgmPick(\''+zoneName+'\',\''+t.id+'\')"' +
-        (isLoading?' aria-busy="true"':'')+
-        (cur?' style="background:#000080;color:#fff"':'')+'>'+
-        '<span class="lb">'+esc(t.title)+(subLabel?' ('+esc(subLabel)+')':'')+
-        '<br><span style="font-size:13px;opacity:.8">'+esc(t.author)+'</span></span>'+
+      /* v7.366: switch inside the card, same as house panel */
+      return '<div class="hv-bgm-track-card'+(cur?' is-current':'')+'">' +
+        '<div class="hv-bgm-track-body">' +
+        '<button class="srow" onclick="bgmPick(\''+zoneName+'\',\''+t.id+'\')"' +
+        (isLoading?' aria-busy="true"':'')+'>' +
+        '<span class="lb">'+esc(t.title)+(subLabel?' ('+esc(subLabel)+')':'') +
+        '<br><span style="font-size:13px;opacity:.8">'+esc(t.author)+'</span></span>' +
         (isLoading&&!t.jacket?'<span style="display:flex;align-items:center;gap:6px"><span class="hv-bgm-spinner'+(cur?' hv-bgm-spinner-light':'')+'" role="status" aria-label="読み込み中"></span><span style="font-size:13px">読み込み中</span></span>'
-          :cur?'<span>'+(isStopped?'止まってる':'\u25b6')+'</span>':'')+
-        (t.jacket?'<span class="hv-bgm-jacket"><img alt="" loading="lazy" width="44" height="44" src="'+t.jacket+'" onerror="this.style.display=\'none\'">' +
-          (isLoading?'<span class="hv-bgm-jacket-spin" role="status" aria-label="読み込み中"><span class="hv-bgm-spinner hv-bgm-spinner-light" aria-hidden="true"></span></span>':'')+
-          '</span>':'')+
+          :cur?'<span>'+(isStopped?'止まってる':'\u25b6')+'</span>':'') +
         '</button>' +
         (bothKinds
-          ? '<div style="display:flex;gap:0;margin:2px 0 6px 26px" role="group" aria-label="'+esc(t.title)+' の版">' +
+          ? '<div class="hv-bgm-variant-row" role="group" aria-label="'+esc(t.title)+' の版">' +
             ['normal','instrumental'].map(kind=>{
               const active=t.variant===kind;
               return '<button type="button" aria-pressed="'+(active?'true':'false')+'" ' +
-                'onclick="bgmVariantPick(\''+t.id+'\',\''+kind+'\')" ' +
-                'style="padding:4px 12px;font-family:inherit;font-size:12px;line-height:1.3;cursor:pointer;' +
-                (active
-                  ? 'background:#000080;color:#fff;border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;'
-                  : 'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;') +
-                '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">' +
+                'onclick="bgmVariantPick(\''+t.id+'\',\''+kind+'\')">' +
                 (kind==='normal'?'通常':'インスト')+'</button>';
             }).join('') + '</div>'
           : '') +
+        '</div>' +
+        (t.jacket?'<span class="hv-bgm-jacket"><img alt="" loading="lazy" width="44" height="44" src="'+t.jacket+'" onerror="this.style.display=\'none\'">' +
+          (isLoading?'<span class="hv-bgm-jacket-spin" role="status" aria-label="読み込み中"><span class="hv-bgm-spinner hv-bgm-spinner-light" aria-hidden="true"></span></span>':'') +
+          '</span>':'') +
         '</div>';
     }).join('');
   });

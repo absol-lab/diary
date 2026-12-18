@@ -636,7 +636,7 @@
      along a circle. v7.237 (Shoma 06:13): the colour fills
      in gradually, turning round the centre of the speaker
      icon like a pie being coloured slice by slice, until
-     the whole speaker is coloured, then it starts over
+     the whole speaker is coloured in one turn
      (ui.css .hv-bgm-loadshade). */
   btn.insertAdjacentHTML("beforeend",
     '<span class="hv-bgm-loadshade" aria-hidden="true"></span>');
@@ -645,7 +645,7 @@
      same icon image), revealed by a conic sector centred on
      the icon whose filled angle grows while loading: colour
      attaches gradually round the centre axis, a full turn
-     in about 1.2s, then repeats. */
+     in about 1.2s, then stays full while loading. */
   var shadeTimer = null, shadeAngle = 0;
   function paintShade() {
     if (!btnShadeEl) return;
@@ -667,7 +667,7 @@
       paintShade();
       shadeTimer = setInterval(function () {
         if (document.hidden) return;
-        shadeAngle = (shadeAngle + 15) % 375;
+        shadeAngle = Math.min(360, shadeAngle + 15);
         paintShade();
       }, 50);
     } else if (!loading && shadeTimer) {
@@ -1109,20 +1109,29 @@
         : kinds[0] === "instrumental" ? "インストのみ" : "通常のみ";
       if (!bothKinds && t.sub && t.sub !== "Instrumental")
         subLabel = t.sub + "・" + subLabel;
-      html += '<div style="margin:0 0 3px">' +
-        '<button type="button" data-track="' + t.id + '"' +
-        (loadingId === t.id ? ' aria-busy="true"' : '') +
-        ' style="display:flex;align-items:center;gap:8px;width:100%;' +
-        'text-align:left;padding:7px 8px;margin:0;font-family:inherit;font-size:15px;line-height:1.35;cursor:pointer;' +
-        ((cur || (orderEditing && qIndex >= 0))
-          ? 'background:#000080;color:#fff;border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;'
-          : 'background:#c0c0c0;color:#000;' +
-            'border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;') +
-        '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">' +
+      /* v7.366 (Shoma 2026-12-19 06:50): switch inside the card */
+      html += '<div class="hv-bgm-track-card' +
+        ((cur || (orderEditing && qIndex >= 0)) ? ' is-current' : '') + '">' +
+        '<div class="hv-bgm-track-body">' +
+        '<button type="button" class="hv-bgm-track-main" data-track="' + t.id + '"' +
+        (loadingId === t.id ? ' aria-busy="true"' : '') + '>' +
         '<span style="flex:0 0 18px;text-align:center">' + mark + '</span>' +
         '<span style="flex:1;min-width:0">' + t.title +
         (subLabel ? ' <span style="font-size:12px;opacity:.8">(' + subLabel + ')</span>' : '') +
         '<br><span style="font-size:12px;opacity:.8">' + t.author + '</span></span>' +
+        '</button>' +
+        (bothKinds
+          ? '<div class="hv-bgm-variant-row" role="group" aria-label="' +
+            t.title + ' の版">' +
+            ["normal", "instrumental"].map(function (kind) {
+              var active = chosenKind === kind;
+              return '<button type="button" data-variant-track="' + t.id +
+                '" data-variant-kind="' + kind + '" aria-pressed="' +
+                (active ? 'true' : 'false') + '">' +
+                (kind === "normal" ? "通常" : "インスト") + '</button>';
+            }).join("") + '</div>'
+          : '') +
+        '</div>' +
         (jacket ? '<span class="hv-bgm-jacket">' +
           '<img alt="" loading="lazy" width="44" height="44" src="' + jacket + '" ' +
           'onerror="this.style.display=\'none\'">' +
@@ -1131,23 +1140,6 @@
               '<span class="hv-bgm-spinner hv-bgm-spinner-light" aria-hidden="true"></span></span>'
             : '') +
           '</span>' : '') +
-        '</button>' +
-        (bothKinds
-          ? '<div style="display:flex;gap:0;margin:2px 0 0 26px" role="group" aria-label="' +
-            t.title + ' の版">' +
-            ["normal", "instrumental"].map(function (kind) {
-              var active = chosenKind === kind;
-              return '<button type="button" data-variant-track="' + t.id +
-                '" data-variant-kind="' + kind + '" aria-pressed="' +
-                (active ? 'true' : 'false') + '" style="padding:4px 12px;' +
-                'font-family:inherit;font-size:12px;line-height:1.3;cursor:pointer;' +
-                (active
-                  ? 'background:#000080;color:#fff;border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;'
-                  : 'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;') +
-                '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">' +
-                (kind === "normal" ? "通常" : "インスト") + '</button>';
-            }).join("") + '</div>'
-          : '') +
         '</div>';
       });
     });
