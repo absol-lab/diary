@@ -461,7 +461,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var startDist = 0, startRadius = 0, lastCenter = null, lastOne = null;
     var lastPtrAt = 0; // v5.77 stale-pointer guard
     function mode() { return typeof camMode === "undefined" ? "free" : camMode; }
-    function editing() { return typeof editMode !== "undefined" && editMode; }
+    function editing() { return (typeof editMode !== "undefined" && editMode) ||
+      (typeof furnMode !== "undefined" && furnMode); }
     function center() {
       var k = Object.keys(pts); if (k.length < 2) return null;
       var a = pts[k[0]], b = pts[k[1]];
@@ -2985,20 +2986,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     atelierArtMats.push(m);
     return m;
   }
-  // painted canvas faces for the easels (abstract colour fields)
-  function canvasMat(c1, c2, c3) {
-    var m = mat("painting" + (++seq), 1, 1, 1);
-    m.diffuseTexture = patternTex(function (ctx) {
-      ctx.fillStyle = c1; ctx.fillRect(0, 0, 256, 256);
-      ctx.fillStyle = c2; ctx.fillRect(0, 150, 256, 106);
-      ctx.fillStyle = c3;
-      ctx.beginPath(); ctx.ellipse(128, 105, 52, 74, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = 0.25; ctx.fillStyle = "#000";
-      for (var i = 0; i < 40; i++) ctx.fillRect(Math.random() * 256, Math.random() * 256, 26, 3);
-      ctx.globalAlpha = 1;
-    });
-    return m;
-  }
 
   // furniture helpers (plan coords, cast shadow, frozen once placed)
   // GPT review (v5.04): static geometry merges by zone (room scale)
@@ -3706,16 +3693,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           MAT.concrete);
       });
       // utility pole outside the wall + overhead wires
-      var poleMat = hnMat("jpPole", 0.42, 0.4, 0.38);
-      hb("jpUtilityPole", 0.34, 8.6, 0.34, 20.6, 4.3, 18.95,
+      /* v7.355 (Shoma 23:17): the pole read as a black rod
+         from sky to road -- dark material, crossarms parallel
+         to the road so they vanished end-on, standing in the
+         dollhouse foreground. Concrete-grey, crossarms
+         perpendicular to the road (as real ones are), and
+         moved east past the atelier so it frames the site
+         instead of spearing the view. */
+      var poleMat = hnMat("jpPole", 0.55, 0.53, 0.5);
+      hb("jpUtilityPole", 0.34, 8.6, 0.34, 26.8, 4.3, 18.95,
         poleMat);
-      hb("jpPoleCrossarm", 1.7, 0.12, 0.12, 20.6, 8.05, 18.95,
+      hb("jpPoleCrossarm", 0.12, 0.12, 1.7, 26.8, 8.05, 18.95,
         poleMat);
-      hb("jpPoleCrossarm", 1.3, 0.12, 0.12, 20.6, 7.45, 18.95,
+      hb("jpPoleCrossarm", 0.12, 0.12, 1.3, 26.8, 7.45, 18.95,
         poleMat);
-      hb("jpPoleTransformer", 0.62, 0.95, 0.62, 20.15, 7.0, 18.95,
+      hb("jpPoleTransformer", 0.62, 0.95, 0.62, 26.8, 7.0, 18.3,
         aluMat);
-      solid("jpUtilityPole", 20.6, 18.95, 0.22, 0.22, 8.6);
+      solid("jpUtilityPole", 26.8, 18.95, 0.22, 0.22, 8.6);
       function wire(x1, y1, z1, x2, y2, z2) {
         var a = new Vector3(OX - x1, y1, z1 - OZ);
         var b = new Vector3(OX - x2, y2, z2 - OZ);
@@ -3729,12 +3723,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         m.metadata = { mergeStatic: true, mergeKeep: true };
         groups["1F"].push(m);
       }
-      wire(19.8, 8.05, 18.95, -14, 7.6, 18.95);
-      wire(21.4, 8.05, 18.95, 40, 7.6, 18.95);
-      wire(20.0, 7.45, 18.95, -14, 7.1, 18.95);
-      wire(21.2, 7.45, 18.95, 40, 7.1, 18.95);
-      wire(20.6, 7.7, 18.95, 8.2, 5.6, 15.1);   // service drop
-      wire(20.6, 7.3, 18.95, 19.0, 5.4, 15.1);  // to atelier
+      wire(-14, 7.7, 18.2, 40, 7.7, 18.2);
+      wire(-14, 7.7, 19.7, 40, 7.7, 19.7);
+      wire(-14, 7.15, 18.45, 40, 7.15, 18.45);
+      wire(26.8, 7.7, 18.95, 19.0, 5.4, 15.1);  // service drop
+      wire(19.0, 5.4, 15.1, 8.2, 5.6, 15.1);    // along the eaves
       /* ---- interior fittings ---- */
       // oshiire fusuma on the north wall of rooms A and B
       [[2.45, 4.35], [6.1, 8.0]].forEach(function (seg) {
@@ -4601,7 +4594,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
              sashes, so the frame gets its own clone and
              cache key; sash/glass/screen/lock/sill keep
              their original colours and texture. */
-          var key = src.name + (redFrame ? "-redFrame" : "");
+          /* v7.351: per-opening clones. The old cache shared
+             one material across every opening/side while
+             ghost state is per side, so one side ghosting
+             left every window frame at alpha 0.4 and the
+             solid side never rewrote it (leftover state). */
+          var key = src.name + (redFrame ? "-redFrame" : "") +
+            "-" + o.id;
           if (!matClones[key]) {
             var c = src.clone(key + "-" + o.id);
             var isGlass = src.name.indexOf("Glass") === 0;
@@ -4685,7 +4684,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           if (isOuterFrame) paintWindowFrame(m);
           if (src.subMaterials) {
             var key = src.name + (isOuterFrame
-              ? "-redFrameMulti" : "-multi");
+              ? "-redFrameMulti" : "-multi") + "-" + o.id;
             if (!matClones[key]) {
               var multi = src.clone(key + "-" + o.id);
               multi.subMaterials = src.subMaterials.map(
@@ -8519,10 +8518,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     return null;
   }
-  function roomCenter(k) {
-    var r = ROOM_RECTS[k];
-    return { x: (r[0] + r[2]) / 2, z: (r[1] + r[3]) / 2 };
-  }
   function segDist(px, pz, s) {
     var vx = s[2] - s[0], vz = s[3] - s[1];
     var len2 = vx * vx + vz * vz || 1e-9;
@@ -8793,6 +8788,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       parts.push(c.name + ":" + Math.round(c.x * 10) + "," +
         Math.round(c.z * 10) + "," + Math.round((c.rot || 0) * 10));
     });
+    if (typeof furnEntries !== "undefined" && furnEntries)
+      furnEntries.forEach(function (en) {
+        parts.push("f:" + en.id + ":" + Math.round(en.x * 10) + "," +
+          Math.round(en.z * 10) + "," + Math.round(en.rot * 10));
+      });
     if (typeof OUTDOOR_OBS !== "undefined" && OUTDOOR_OBS)
       OUTDOOR_OBS.forEach(function (o) {
         parts.push("o:" + Math.round(o.x * 10) + "," +
@@ -9355,16 +9355,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { key: "livingWin", room: "living", x: 10.8, z: 9.2, w: 3 },
     { key: "dining", room: "living", x: 11.2, z: 7.6, w: 2.5 },
     { key: "kitchen", room: "kitchen", x: 10.6, z: 13.0, w: 3 },
-    { key: "entrance", room: "entrance", x: 7.0, z: 13.2, w: 2 },
+    { key: "entrance", room: "entrance", x: 6.0, z: 14.15, w: 1.2 },
     { key: "study", room: "study", x: 3.6, z: 10.2, w: 2 },
     { key: "roomA", room: "roomA", x: 3.8, z: 3.8, w: 1.2 },
     { key: "roomB", room: "roomB", x: 7.5, z: 3.8, w: 1.2 },
     { key: "roomC", room: "roomC", x: 11.2, z: 3.8, w: 1.2 },
     { key: "bath", room: "bath", x: 4.2, z: 13.2, w: 0.8 },
-    { key: "corridor", room: "corridor", x: 7.5, z: 5.9, w: 1.2 },
     { key: "atelierEasel", room: "atelier", x: 19.0, z: 7.0, w: 5 },
     { key: "atelierWin", room: "atelier", x: 20.6, z: 11.0, w: 3 },
-    { key: "atelierDoor", room: "atelier", x: 17.4, z: 10.5, w: 2 },
     { key: "campFire", room: "camp", x: 28, z: 12.2, w: 4 },
     { key: "campGate", room: "camp", x: 23.4, z: 9.0, w: 2 },
     { key: "campNorth", room: "camp", x: 30.5, z: 4.2, w: 1.6 },
@@ -9424,6 +9422,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var x = pick.x + (Math.random() - 0.5) * 1.1;
       var z = pick.z + (Math.random() - 0.5) * 1.1;
       if (!clearPoint(x, z, false)) continue;
+      if (nearAnyDoor(x, z, 0.95)) continue; // passage, not a place
+      var occupiedSpot = false;
+      allWalkers().forEach(function (q) {
+        if (q !== p && Math.hypot(q.x - x, q.z - z) < 0.95)
+          occupiedSpot = true;
+      });
+      if (occupiedSpot) continue;
       // A destination is only a destination if a route exists
       // from THIS body right now (doors, furniture, avoid cells).
       if (!gridPath(p, { x: x, z: z }, p)) continue;
@@ -9487,6 +9492,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      A waypoint that takes far longer than its distance warrants
      is skipped or re-routed instead of orbited. */
   function checkStuck(now) {
+    if (typeof declusterIdle === "function") declusterIdle(now);
     if (navDebugOn && now - navDebugAt > 500) {
       navDebugAt = now; navDebugDraw();
     }
@@ -10132,6 +10138,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function updatePerson3(dt, now) {
     var p = person3;
+    if (playControlled(p) || playParked(p)) {
+      updatePlayClone(p, dt, now,
+        p.mode === "drag" || p.mode === "perch");
+      return;
+    }
     if (p.mode === "idle") {
       p.speedGoal = 0;
       if (now >= p.modeUntil && !p._act && !p._houseEvent) lifeDecideNext("person3", now);
@@ -10268,6 +10279,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function updatePerson4(dt, now) {
     var p = person4;
+    if (playControlled(p) || playParked(p)) {
+      updatePlayClone(p, dt, now,
+        p.mode === "drag" || p.mode === "perch");
+      return;
+    }
     if (p.mode === "idle") {
       p.speedGoal = 0;
       if (now >= p.modeUntil && !p._act && !p._houseEvent) lifeDecideNext("person4", now);
@@ -10805,7 +10821,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         if (clone.remote) return;
         // the playable body can move before its model lands;
         // camera, collision and doors do not wait for the mesh
-        if (clone.player)
+        if (playControlled(clone) || playParked(clone))
           updatePlayClone(clone, dt, now,
             clone.mode === "drag" || clone.mode === "perch");
         return;
@@ -10851,7 +10867,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         mpUpdateRemote(clone, dt, now);
         return;
       }
-      if (clone.player) {
+      if (playControlled(clone) || playParked(clone)) {
         updatePlayClone(clone, dt, now, heldClone);
         return;
       }
@@ -11226,7 +11242,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // settle onto the sofa, facing north into the room
       p.x += (SOFA_SEAT.x - p.x) * Math.min(1, dt * 1.6);
       p.z += (SOFA_SEAT.z - p.z) * Math.min(1, dt * 1.6);
-      p.dir += angDiff(-Math.PI / 2, p.dir) * Math.min(1, dt * 2.4);
+      p.dir += angDiff(INTERACTION_ANCHORS.sofa.face, p.dir) * Math.min(1, dt * 2.4);
       if (now >= p.nextFlip && now < p.readUntil - 2000) {
         startFlip(now);
         p.nextFlip = now + 4200 + Math.random() * 3200;
@@ -11336,20 +11352,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     flipPages.forEach(function (fp) {
       fp.mesh.setEnabled(ob > 0.55);
     });
-  }
-  function quatFromTo(cur, des) {
-    var axis = Vector3.Cross(cur, des);
-    var sin = axis.length(), cos = Vector3.Dot(cur, des);
-    if (sin < 1e-6) {
-      if (cos > 0) return null;
-      axis = Vector3.Cross(cur, new Vector3(0, 1, 0));
-      if (axis.length() < 1e-6) axis = new Vector3(1, 0, 0);
-      axis.normalize();
-      return Quaternion.RotationAxis(axis, Math.PI);
-    }
-    axis.scaleInPlace(1 / sin);
-    return Quaternion.RotationAxis(axis,
-      Math.acos(Math.max(-1, Math.min(1, cos))));
   }
   function aimBone(node, child, targetPos, weight) {
     if (!node || !child || weight <= 0.001) return;
@@ -11471,6 +11473,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function updatePerson5(dt, now) {
     var p = person5;
+    if (playControlled(p) || playParked(p)) {
+      updatePlayClone(p, dt, now,
+        p.mode === "drag" || p.mode === "perch");
+      return;
+    }
     if (p.readPhase && p.mode !== "fight" && !p._houseEvent &&
         lifeState.people.person5.bladder > 95 && !lifeBathReserved("person5")) {
       cancelReading();
@@ -11696,6 +11703,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function dragPick(e) {
     var best = null;
     allWalkers().forEach(function (p) {
+      if (typeof camMode !== "undefined" &&
+          camMode === "play" &&
+          typeof playState !== "undefined" &&
+          playState.view === "first" &&
+          p === playPerson()) return;
       var root = dragRootOf(p);
       if (!root || !root.isEnabled() || !dragReady(p)) return;
       if (p.mode === "drag" || p._houseEvent) return;
@@ -12011,6 +12023,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (typeof camMode !== "undefined" &&
         (camMode === "surveil" || camMode === "lab")) return;
     if (typeof editMode !== "undefined" && editMode) return;
+    if (typeof furnMode !== "undefined" && furnMode) return;
     // anything inside the world wrap counts (overlays over
     // the canvas included); real controls keep their touch
     if (!wrap.contains(e.target)) return;
@@ -12445,6 +12458,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         if ((fa.key === "houseKid" && fb.key === "housePervert") ||
             (fa.key === "housePervert" && fb.key === "houseKid"))
           return;
+        if (playControlled(fa.p) || playControlled(fb.p)) return;
         if (fa.p.mode === "fight" || fb.p.mode === "fight" ||
             fa.p.mode === "drag" || fb.p.mode === "drag" ||
             fa.p.mode === "perch" || fb.p.mode === "perch" ||
@@ -12944,9 +12958,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     "social", "hygiene"];
   var LIFE_RATES = { hunger: 25, thirst: 35, bladder: 30, boredom: 15,
     social: 11, hygiene: 9 };
-  var LIFE_BEDS = { person3: { room: "roomA", cx: 2.8 },
-                    person4: { room: "roomB", cx: 6.467 },
-                    person5: { room: "roomC", cx: 10.133 } };
+  var LIFE_BEDS = { person3: { room: "roomA", cx: 2.8, cz: 3.35, rot: 0 },
+                    person4: { room: "roomB", cx: 6.467, cz: 3.35, rot: 0 },
+                    person5: { room: "roomC", cx: 10.133, cz: 3.35, rot: 0 } };
   function lifePersonObj(key) {
     return key === "person3" ? person3 : key === "person4" ? person4 : person5;
   }
@@ -13237,7 +13251,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       settle: function () { return { x: 2.7, z: 14.34 }; },
       face: -Math.PI / 2, exception: "wcSeat" },
     sofa: { contact: { x: 6.9, z: 10.52, y: 0.55 },
-      use: function () { return { x: 6.9, z: 9.92 }; },
+      use: function () { return { x: SOFA_FRONT.x, z: SOFA_FRONT.z }; },
       face: -Math.PI / 2, exception: "sofaLiving" },
     shelf: { contact: { x: 4.29, z: 9.4, y: 1.2 },
       use: function () { return { x: 4.62, z: 9.4 }; }, face: Math.PI },
@@ -13246,10 +13260,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   };
   function bedAnchor(key) {
     var bed = LIFE_BEDS[key];
-    return { contact: { x: bed.cx, z: 3.35, y: 0.52 },
-      use: { x: bed.cx + 1.02, z: 3.55 },
-      settle: { x: bed.cx, z: 4.30 },
-      face: Math.PI / 2, exception: "bed:" + key };
+    var rot = bed.rot || 0, c = Math.cos(rot), s2 = Math.sin(rot);
+    function off(dx, dz) {
+      return { x: bed.cx + dx * c - dz * s2,
+               z: bed.cz + dx * s2 + dz * c };
+    }
+    var contact = off(0, 0); contact.y = 0.52;
+    return { contact: contact,
+      use: off(1.02, 0.2),
+      settle: off(0, 0.95),
+      face: Math.PI / 2 + rot, exception: "bed:" + key };
   }
   function lifeStartActivity(key, kind, now, force, opts) {
     var p = lifePersonObj(key);
@@ -13308,7 +13328,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       standGoal: standGoal, goal: goal, retries: 0,
       partner: opts && opts.partner ? opts.partner : null,
       retargetAt: 0,
-      face: LIFE_ACT[kind].face, until: 0, startedAt: now };
+      face: kind === "sleep" ? Math.PI / 2 + (LIFE_BEDS[key].rot || 0)
+        : LIFE_ACT[kind].face, until: 0, startedAt: now };
     var mem0 = lifeState.people[key].mem;
     if (mem0) { mem0.lastKind = kind; mem0.lastAt = Date.now();
       if (room) mem0.visits[room] = (mem0.visits[room] || 0) + 1; }
@@ -17808,6 +17829,749 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     restoreEdit(JSON.stringify({ items: [] }));
     editSave();
   }
+  /* ================= developer furniture moving =================
+     Shoma 2026-12-18 23:26: move the furniture from the
+     developer side. Only a developer-mode owner device can
+     open it (damplowPersonalVisible: developer + verified
+     owner connection); normal / friend / unconnected devices
+     never see the button and the drag handlers refuse.
+     Layout is stored on this device only (hvFurnLayout1) --
+     it is not synced and never reaches a friend device.
+     Moving a piece carries everything that belongs to it:
+     its meshes, its colliders (playable character + residents
+     + physics), its navigation obstacle circles (routes are
+     replanned around the new place), its support surface and
+     its use points (sofa front/seat, bed side, easel front,
+     destination anchors), so nobody keeps using the old spot
+     and nobody is left embedded in the moved piece.
+     Fixed equipment (kitchen counters/fridge/sink/stove,
+     bath/toilet/washer, stairs, secret shelf) is not in the
+     registry and cannot be moved. */
+  var FURN_KEY = "hvFurnLayout1";
+  var furnMode = false, furnSel = null, furnDrag = null;
+  var furnEntries = [], furnById = {};
+  var furnSaved = {};
+  try { furnSaved = JSON.parse(localStorage.getItem(FURN_KEY) || "{}") || {}; }
+  catch (e) { furnSaved = {}; }
+  function furnDevOK() {
+    try {
+      if (typeof damplowPersonalVisible === "function")
+        return !!damplowPersonalVisible();
+    } catch (e) {}
+    return false;
+  }
+  function furnSave() {
+    var out = {};
+    furnEntries.forEach(function (en) {
+      if (Math.abs(en.x - en.hx0) > 0.001 ||
+          Math.abs(en.z - en.hz0) > 0.001 ||
+          Math.abs(en.rot) > 0.001)
+        out[en.id] = { x: +en.x.toFixed(3), z: +en.z.toFixed(3),
+          rot: +en.rot.toFixed(4) };
+    });
+    try { localStorage.setItem(FURN_KEY, JSON.stringify(out)); } catch (e) {}
+  }
+  function furnRotPt(en, px, pz) {
+    var dx = px - en.hx0, dz = pz - en.hz0;
+    var c = Math.cos(en.rot), s = Math.sin(en.rot);
+    return { x: en.x + dx * c - dz * s, z: en.z + dx * s + dz * c };
+  }
+  /* One entry = one movable piece. roots: [{node, kind}] where
+     kind "prop" positions by the place() centre formula,
+     "node" by anchor position + yaw. parts are primitive
+     meshes parented under a fresh anchor node. */
+  function furnAdd(def) {
+    var en = { id: def.id, label: def.label, x: def.x, z: def.z,
+      hx0: def.x, hz0: def.z, rot: 0, hx: def.hx, hz: def.hz,
+      h: def.h || 1, roots: [], colliders: [], obs: [],
+      points: [], faces: [], supports: [], ready: false,
+      dyn: def.dyn || null, propName: def.propName || null };
+    (def.colliders || []).forEach(function (nm) {
+      COLLIDERS.forEach(function (c) {
+        if (c.name === nm)
+          en.colliders.push({ c: c, x0: c.x, z0: c.z, rot0: c.rot || 0 });
+      });
+    });
+    (def.obs || []).forEach(function (o) {
+      en.obs.push({ o: o, x0: o.x, z0: o.z });
+    });
+    (def.points || []).forEach(function (p) {
+      en.points.push({ o: p.o, kx: p.kx || "x", kz: p.kz || "z",
+        x0: p.o[p.kx || "x"], z0: p.o[p.kz || "z"] });
+    });
+    (def.faces || []).forEach(function (f) {
+      en.faces.push({ o: f.o, k: f.k, v0: f.o[f.k] });
+    });
+    (def.supports || []).forEach(function (sp) {
+      en.supports.push({ s: sp, x1: sp.x1, z1: sp.z1, x2: sp.x2, z2: sp.z2 });
+    });
+    furnEntries.push(en); furnById[en.id] = en;
+    return en;
+  }
+  function furnObsAt(list, x, z) {
+    for (var i = 0; i < list.length; i++)
+      if (Math.abs(list[i].x - x) < 0.01 && Math.abs(list[i].z - z) < 0.01)
+        return list[i];
+    return null;
+  }
+  function furnDest(key) {
+    for (var i = 0; i < DEST_ANCHORS.length; i++)
+      if (DEST_ANCHORS[i].key === key) return DEST_ANCHORS[i];
+    return null;
+  }
+  /* ---- primitive furniture: collect parts by name + place,
+     un-merge them and parent them under one anchor node ---- */
+  function furnPrimGroup(en, nameRe, cx, cz, r) {
+    var node = new TransformNode("furn-" + en.id, scene);
+    node.position.set(OX - en.hx0, 0, en.hz0 - OZ);
+    var found = 0;
+    scene.meshes.slice().forEach(function (m) {
+      if (m.parent) return;
+      if (!nameRe.test(m.name)) return;
+      var px = OX - m.position.x, pz = m.position.z + OZ;
+      if (Math.hypot(px - cx, pz - cz) > r) return;
+      if (m.metadata) { delete m.metadata.mergeStatic; delete m.metadata.mergeKeep; }
+      m.unfreezeWorldMatrix();
+      m.setParent(node, true);
+      m.metadata = m.metadata || {};
+      m.metadata.furnId = en.id;
+      found++;
+    });
+    en.roots.push({ node: node, kind: "node", homeRy: 0, homeY: 0 });
+    en.ready = found > 0;
+    return found;
+  }
+  function furnNodeRoot(en, node, homeY) {
+    node.getChildMeshes().forEach(function (m) {
+      if (m.metadata) { delete m.metadata.mergeStatic; delete m.metadata.mergeKeep; }
+      m.metadata = m.metadata || {};
+      m.metadata.furnId = en.id;
+    });
+    en.roots.push({ node: node, kind: "node",
+      homeRy: node.rotation.y, homeY: homeY || 0 });
+    en.ready = true;
+  }
+  /* ---- registry ---- */
+  (function furnBuild() {
+    var rooms = [["A", 2, "person3"], ["B", 5.667, "person4"],
+                 ["C", 9.333, "person5"]];
+    rooms.forEach(function (rm) {
+      var x0 = rm[1], cx = x0 + 0.8;
+      var bed = furnAdd({ id: "bed" + rm[0], label: "ベッド" + rm[0],
+        x: cx, z: 3.35, hx: 0.55, hz: 1.08, h: 0.98,
+        colliders: ["bed:" + rm[2]],
+        obs: [furnObsAt(STATIC_OBS, cx, 3.35)].filter(Boolean),
+        points: [{ o: LIFE_BEDS[rm[2]], kx: "cx", kz: "cz" }],
+        faces: [{ o: LIFE_BEDS[rm[2]], k: "rot" }] });
+      furnPrimGroup(bed, /^(bedFrame|headboard|mattress|pillow|blanket)/,
+        cx, 3.35, 1.25);
+      var desk = furnAdd({ id: "desk" + rm[0], label: "机" + rm[0],
+        x: x0 + 2.95, z: 2.6, hx: 0.57, hz: 0.32, h: 0.76,
+        colliders: ["desk"],
+        obs: [furnObsAt(STATIC_OBS, x0 + 2.95, 2.6)].filter(Boolean) });
+      /* desk colliders share the name "desk": keep only this room's */
+      desk.colliders = desk.colliders.filter(function (cc) {
+        return Math.abs(cc.x0 - (x0 + 2.95)) < 0.01; });
+      furnPrimGroup(desk, /^(deskTop|deskLeg)/, x0 + 2.95, 2.6, 0.75);
+      var chair = furnAdd({ id: "chair" + rm[0], label: "椅子" + rm[0],
+        x: x0 + 2.95, z: 3.3, hx: 0.24, hz: 0.26, h: 0.97,
+        colliders: ["chair"] });
+      chair.colliders = chair.colliders.filter(function (cc) {
+        return Math.abs(cc.x0 - (x0 + 2.95)) < 0.01; });
+      furnPrimGroup(chair, /^(chairSeat|chairBack|chairLeg)/,
+        x0 + 2.95, 3.3, 0.5);
+      var ward = furnAdd({ id: "wardrobe" + rm[0],
+        label: "タンス" + rm[0], x: x0 + 3.35, z: 4.15,
+        hx: 0.28, hz: 0.75, h: 2.05, colliders: ["wardrobe"],
+        obs: [furnObsAt(STATIC_OBS, x0 + 3.35, 4.15)].filter(Boolean) });
+      ward.colliders = ward.colliders.filter(function (cc) {
+        return Math.abs(cc.x0 - (x0 + 3.35)) < 0.01; });
+      furnPrimGroup(ward, /^wardrobe/, x0 + 3.35, 4.15, 0.95);
+    });
+    var piano = furnAdd({ id: "piano", label: "ピアノとスピーカー",
+      x: 12.5, z: 8.2, hx: 0.42, hz: 1.22, h: 1.48,
+      colliders: ["piano", "speaker"],
+      obs: [furnObsAt(STATIC_OBS, 12.6, 8.2)].filter(Boolean) });
+    furnPrimGroup(piano, /^(piano|speaker)/, 12.5, 8.2, 1.45);
+    var shoe = furnAdd({ id: "shoeShelf", label: "下駄箱",
+      x: 8.32, z: 14.2, hx: 0.2, hz: 0.58, h: 0.95,
+      colliders: ["shoeShelf"],
+      obs: [furnObsAt(STATIC_OBS, 8.25, 14.2)].filter(Boolean) });
+    furnPrimGroup(shoe, /^(shoeShelf|shoeBoard)/, 8.32, 14.2, 0.75);
+    var umb = furnAdd({ id: "umbrella", label: "傘立て",
+      x: 8.25, z: 13.35, hx: 0.17, hz: 0.17, h: 0.55,
+      colliders: ["umbrellaStand"] });
+    furnPrimGroup(umb, /^umbrellaStand/, 8.25, 13.35, 0.3);
+    var kt = furnAdd({ id: "kitchenTable", label: "キッチンの丸テーブル",
+      x: 11.0, z: 13.7, hx: 0.55, hz: 0.55, h: 0.77,
+      colliders: ["kitchenTable"],
+      obs: [furnObsAt(STATIC_OBS, 11.0, 13.7)].filter(Boolean) });
+    furnPrimGroup(kt, /^kitchenTable/, 11.0, 13.7, 0.6);
+    [[10.25, 13.15], [11.75, 14.25]].forEach(function (s, i) {
+      var st = furnAdd({ id: "stool" + (i + 1),
+        label: "丸椅子" + (i + 1), x: s[0], z: s[1],
+        hx: 0.19, hz: 0.19, h: 0.49, colliders: ["stool"] });
+      st.colliders = st.colliders.filter(function (cc) {
+        return Math.abs(cc.x0 - s[0]) < 0.01 &&
+               Math.abs(cc.z0 - s[1]) < 0.01; });
+      furnPrimGroup(st, /^stool/, s[0], s[1], 0.3);
+    });
+    [4.6, 6.6, 8.6].forEach(function (ez, i) {
+      var en = furnAdd({ id: "easel" + (i + 1),
+        label: "イーゼル" + (i + 1), x: 17.4, z: ez,
+        hx: 0.58, hz: 0.5, h: 2.1, colliders: ["easel"],
+        obs: [furnObsAt(STATIC_OBS, 17.4, ez)].filter(Boolean),
+        points: i === 1 ? [{ o: smartObj("easel").use },
+                           { o: furnDest("atelierEasel") }] : [] });
+      en.colliders = en.colliders.filter(function (cc) {
+        return Math.abs(cc.z0 - ez) < 0.01; });
+      if (easelNodes[i]) furnNodeRoot(en, easelNodes[i], 0);
+    });
+    var shelf = furnAdd({ id: "atelierShelf", label: "アトリエの棚",
+      x: 21.55, z: 5.4, hx: 0.24, hz: 1.6, h: 2.1,
+      colliders: ["atelierShelf"],
+      obs: [furnObsAt(STATIC_OBS, 21.3, 5.4)].filter(Boolean) });
+    furnPrimGroup(shelf, /^(atelierShelf|paintCan)/, 21.55, 5.4, 1.75);
+    var wt = furnAdd({ id: "workTable", label: "作業机",
+      x: 19.0, z: 10.55, hx: 1.42, hz: 0.67, h: 0.86,
+      colliders: ["workTable"],
+      obs: [furnObsAt(STATIC_OBS, 19.0, 10.55)].filter(Boolean),
+      supports: [SUPPORTS[3]] });
+    furnPrimGroup(wt, /^workTable/, 19.0, 10.55, 1.55);
+    var canv = furnAdd({ id: "storedCanvas", label: "保管キャンバス",
+      x: 16.79, z: 13.95, hx: 0.52, hz: 0.5, h: 1.25,
+      colliders: ["storedCanvas"],
+      obs: [furnObsAt(STATIC_OBS, 17.35, 13.95)].filter(Boolean) });
+    scene.transformNodes.slice().forEach(function (n) {
+      if (/^storedCanvas\d$/.test(n.name)) {
+        n.getChildMeshes().forEach(function (m) {
+          if (m.metadata) {
+            delete m.metadata.mergeStatic;
+            delete m.metadata.mergeKeep;
+          }
+          m.metadata = m.metadata || {};
+          m.metadata.furnId = canv.id;
+        });
+        canv.roots.push({ node: n, kind: "offset",
+          ox: (OX - n.position.x) - canv.hx0,
+          oz: (n.position.z + OZ) - canv.hz0,
+          homeY: n.position.y, homeRy: n.rotation.y,
+          homeRz: n.rotation.z });
+      }
+    });
+    canv.ready = canv.roots.length > 0;
+    /* real-model props (load asynchronously; attached by poll) */
+    furnAdd({ id: "livingTable", label: "リビングのテーブル",
+      x: 10.0, z: 8.6, hx: 1.13, hz: 0.72, h: 0.76,
+      propName: "prop-table", colliders: ["prop-table"],
+      obs: [furnObsAt(PROP_OBS, 10.0, 8.6)].filter(Boolean),
+      supports: [SUPPORTS[0]] });
+    furnAdd({ id: "lounge", label: "ラウンジチェア",
+      x: 11.8, z: 7.4, hx: 0.42, hz: 0.42, h: 0.9,
+      propName: "prop-lounge", dyn: "prop-lounge",
+      obs: [furnObsAt(PROP_OBS, 11.8, 7.4)].filter(Boolean) });
+    furnAdd({ id: "armchair", label: "緑の椅子",
+      x: 6.4, z: 7.35, hx: 0.4, hz: 0.4, h: 0.9,
+      propName: "prop-armchair", dyn: "prop-armchair",
+      obs: [furnObsAt(PROP_OBS, 6.4, 7.35)].filter(Boolean) });
+    furnAdd({ id: "sofa", label: "ソファ",
+      x: 6.9, z: 10.85, hx: 0.93, hz: 0.47, h: 0.92,
+      propName: "prop-sofa", colliders: ["sofaLiving"],
+      obs: [furnObsAt(PROP_OBS, 6.9, 10.85)].filter(Boolean),
+      supports: [SUPPORTS[5]],
+      points: [{ o: SOFA_FRONT }, { o: SOFA_SEAT },
+               { o: smartObj("sofa").use },
+               { o: INTERACTION_ANCHORS.sofa.contact },
+               { o: furnDest("sofa") }],
+      faces: [{ o: smartObj("sofa"), k: "face" },
+              { o: INTERACTION_ANCHORS.sofa, k: "face" }] });
+    furnAdd({ id: "lowTable", label: "ローテーブル",
+      x: 6.9, z: 9.7, hx: 0.68, hz: 0.4, h: 0.45,
+      propName: "prop-lowtable",
+      obs: [furnObsAt(PROP_OBS, 6.9, 9.7)].filter(Boolean) });
+    furnAdd({ id: "tv", label: "テレビ",
+      x: 6.9, z: 8.85, hx: 0.34, hz: 0.3, h: 0.6,
+      propName: "prop-tv",
+      obs: [furnObsAt(PROP_OBS, 6.9, 8.85)].filter(Boolean) });
+    furnAdd({ id: "bookshelf", label: "本棚",
+      x: 10.9, z: 11.05, hx: 0.62, hz: 0.28, h: 1.8,
+      propName: "prop-bookshelf",
+      obs: [furnObsAt(PROP_OBS, 10.9, 11.05)].filter(Boolean) });
+    furnAdd({ id: "daybed", label: "デイベッド",
+      x: 20.85, z: 14.35, hx: 0.97, hz: 0.5, h: 1.0,
+      propName: "prop-daybed", colliders: ["atelierSofa"],
+      obs: [furnObsAt(PROP_OBS, 20.85, 14.35)].filter(Boolean),
+      points: [furnObsAt(STATIC_OBS, 20.85, 14.0)].filter(Boolean).map(function (o) { return { o: o }; }) });
+    furnAdd({ id: "suitcase", label: "スーツケース",
+      x: 5.62, z: 13.9, hx: 0.3, hz: 0.75, h: 0.75,
+      propName: "prop-suitcase", colliders: ["prop-suitcase"],
+      obs: [furnObsAt(PROP_OBS, 5.62, 13.9)].filter(Boolean) });
+    furnAdd({ id: "cardboard", label: "段ボール",
+      x: 2.75, z: 8.45, hx: 0.3, hz: 0.3, h: 1.02,
+      propName: "prop-cardboard", colliders: ["prop-cardboard"],
+      obs: [furnObsAt(PROP_OBS, 2.75, 8.45)].filter(Boolean) });
+    furnAdd({ id: "ladder", label: "はしご",
+      x: 21.6, z: 11.3, hx: 0.3, hz: 0.5, h: 1.9,
+      propName: "prop-ladder", colliders: ["prop-ladder"],
+      obs: [furnObsAt(PROP_OBS, 21.6, 11.3)].filter(Boolean) });
+    furnAdd({ id: "diorama", label: "ジオラマ",
+      x: DIORAMA.x, z: DIORAMA.z, hx: 0.5, hz: 0.5, h: 0.55,
+      propName: "prop-simple", colliders: ["prop-simple"],
+      points: [{ o: DIORAMA }] });
+  })();
+  /* attach async props as they land, then apply saved layout */
+  (function furnAttachProps() {
+    var tries = 0;
+    var iv = setInterval(function () {
+      tries++;
+      var pending = 0;
+      furnEntries.forEach(function (en) {
+        if (!en.propName || en.ready) return;
+        var root = propRoots[en.propName];
+        if (!root) { pending++; return; }
+        if (en.dyn) {
+          var f = null;
+          dynFurn.forEach(function (d) { if (d.name === en.dyn) f = d; });
+          if (!f) { pending++; return; }
+          en.dynRec = f;
+        }
+        root.getChildMeshes().forEach(function (m) {
+          m.unfreezeWorldMatrix();
+          m.metadata = m.metadata || {};
+          m.metadata.furnId = en.id;
+        });
+        en.roots.push({ node: root, kind: "prop",
+          homeRy: root.rotation.y,
+          homeY: root.position.y });
+        if (en.id === "cardboard" && propRoots["prop-cardboard-2"]) {
+          var r2 = propRoots["prop-cardboard-2"];
+          r2.getChildMeshes().forEach(function (m) {
+            m.unfreezeWorldMatrix();
+            m.metadata = m.metadata || {};
+            m.metadata.furnId = en.id;
+          });
+          en.roots.push({ node: r2, kind: "prop",
+            homeRy: r2.rotation.y, homeY: r2.position.y });
+        }
+        if (en.id === "livingTable") {
+          ["prop-cigarette", "prop-lighter"].forEach(function (nm) {
+            var rr = propRoots[nm];
+            if (!rr) return;
+            rr.getChildMeshes().forEach(function (m) {
+              m.unfreezeWorldMatrix();
+              m.metadata = m.metadata || {};
+              m.metadata.furnId = en.id;
+            });
+            en.roots.push({ node: rr, kind: "propOffset",
+              ox: (OX - rr.position.x), oz: (rr.position.z + OZ),
+              homeRy: rr.rotation.y, homeY: rr.position.y });
+          });
+        }
+        en.ready = true;
+        furnApplySaved(en);
+      });
+      if (!pending || tries > 120) clearInterval(iv);
+    }, 500);
+  })();
+  function furnApplySaved(en) {
+    var sv = furnSaved[en.id];
+    if (sv && isFinite(sv.x) && isFinite(sv.z)) {
+      en.x = sv.x; en.z = sv.z; en.rot = sv.rot || 0;
+    }
+    furnApply(en);
+  }
+  /* ---- apply one entry: meshes + colliders + routes + use ---- */
+  function furnApply(en) {
+    en.roots.forEach(function (r) {
+      var node = r.node;
+      if (r.kind === "prop") {
+        var md = node.metadata || {};
+        var cx = md.cx || 0, cz = md.cz || 0;
+        var ry = r.homeRy - en.rot;
+        node.rotation.y = ry;
+        var cos = Math.cos(ry), sin = Math.sin(ry);
+        node.position.set((OX - en.x) - (cx * cos + cz * sin),
+          r.homeY, (en.z - OZ) - (-cx * sin + cz * cos));
+      } else if (r.kind === "propOffset") {
+        /* small items riding on the piece (cigarette/lighter):
+           their stored offset is the plan point of the root
+           origin at home; rotate it around the piece centre */
+        var p = furnRotPt(en, r.ox, r.oz);
+        node.rotation.y = r.homeRy - en.rot;
+        node.position.set(OX - p.x, r.homeY, p.z - OZ);
+      } else if (r.kind === "offset") {
+        var q = furnRotPt(en, en.hx0 + r.ox, en.hz0 + r.oz);
+        node.position.set(OX - q.x, r.homeY, q.z - OZ);
+        node.rotation.y = (r.homeRy || 0) - en.rot;
+        if (r.homeRz != null) node.rotation.z = r.homeRz;
+      } else {
+        node.position.set(OX - en.x, r.homeY || 0, en.z - OZ);
+        node.rotation.y = (r.homeRy || 0) - en.rot;
+      }
+      node.computeWorldMatrix(true);
+    });
+    if (en.dynRec) {
+      var f = en.dynRec, root2 = en.roots[0].node;
+      f.hx = en.x; f.hz = en.z; f.x = en.x; f.z = en.z;
+      f.vx = 0; f.vz = 0; f.vrot = 0;
+      f.rot = root2.rotation.y;
+      f.basePos = root2.position.clone();
+      f.baseRot = root2.rotation.y;
+    }
+    en.colliders.forEach(function (cc) {
+      var p = furnRotPt(en, cc.x0, cc.z0);
+      cc.c.x = p.x; cc.c.z = p.z;
+      cc.c.rot = cc.rot0 + en.rot;
+      cc.c.cos = Math.cos(cc.c.rot); cc.c.sin = Math.sin(cc.c.rot);
+    });
+    if (en.propName && propColliders[en.propName]) {
+      /* measured AABB follows the moved model */
+      registerPropCollider(en.propName, en.roots[0].node);
+      colliderCache = null;
+    }
+    en.obs.forEach(function (oo) {
+      var p = furnRotPt(en, oo.x0, oo.z0);
+      oo.o.x = p.x; oo.o.z = p.z;
+    });
+    en.points.forEach(function (pp) {
+      var p = furnRotPt(en, pp.x0, pp.z0);
+      pp.o[pp.kx] = p.x; pp.o[pp.kz] = p.z;
+    });
+    en.faces.forEach(function (ff) { ff.o[ff.k] = ff.v0 + en.rot; });
+    en.supports.forEach(function (ss) {
+      var corners = [[ss.x1, ss.z1], [ss.x2, ss.z1],
+                     [ss.x1, ss.z2], [ss.x2, ss.z2]].map(function (c) {
+        return furnRotPt(en, c[0], c[1]);
+      });
+      ss.s.x1 = Math.min.apply(null, corners.map(function (c) { return c.x; }));
+      ss.s.x2 = Math.max.apply(null, corners.map(function (c) { return c.x; }));
+      ss.s.z1 = Math.min.apply(null, corners.map(function (c) { return c.z; }));
+      ss.s.z2 = Math.max.apply(null, corners.map(function (c) { return c.z; }));
+    });
+    furnPushPeopleOut(en);
+    if (furnSel === en) furnHiUpdate();
+  }
+  /* nobody stays embedded in a moved piece: anyone standing
+     inside the new footprint steps to the nearest clear point */
+  function furnPushPeopleOut(en) {
+    if (typeof allWalkers !== "function") return;
+    var c = Math.cos(-en.rot), s = Math.sin(-en.rot);
+    allWalkers().forEach(function (p) {
+      if (p._campSit || p._seated || p._sleeping) return;
+      var dx = p.x - en.x, dz = p.z - en.z;
+      var lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (Math.abs(lx) > en.hx + 0.3 || Math.abs(lz) > en.hz + 0.3)
+        return;
+      for (var r = 0.4; r < 3.2; r += 0.3) {
+        for (var a = 0; a < 12; a++) {
+          var nx = p.x + Math.cos(a / 12 * Math.PI * 2) * r;
+          var nz = p.z + Math.sin(a / 12 * Math.PI * 2) * r;
+          if (clearPoint(nx, nz, false) && !nearAnyDoor(nx, nz, 0.6)) {
+            p.x = nx; p.z = nz; p.path = null; p.goal = null;
+            return;
+          }
+        }
+      }
+    });
+  }
+  /* ---- placement validity: never inside a wall or another
+     piece (fixed equipment included via its colliders) ---- */
+  function furnCorners(x, z, hx, hz, rot) {
+    var c = Math.cos(rot), s = Math.sin(rot), out = [];
+    [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]].forEach(function (o) {
+      out.push([x + o[0] * c - o[1] * s, z + o[0] * s + o[1] * c]);
+    });
+    return out;
+  }
+  function furnSegDist(px, pz, ax, az, bx, bz) {
+    var ux = bx - ax, uz = bz - az;
+    var t = Math.max(0, Math.min(1,
+      ((px - ax) * ux + (pz - az) * uz) / (ux * ux + uz * uz || 1)));
+    return Math.hypot(px - (ax + ux * t), pz - (az + uz * t));
+  }
+  function furnValid(en, x, z, rot) {
+    if (x < -3 || x > 34 || z < -2 || z > 20) return false;
+    var corners = furnCorners(x, z, en.hx, en.hz, rot);
+    for (var i = 0; i < WALL_SEGS.length; i++) {
+      var w = WALL_SEGS[i];
+      if (furnSegDist(x, z, w[0], w[1], w[2], w[3]) >
+          Math.hypot(en.hx, en.hz) + 0.2) continue;
+      /* wall segment vs footprint: any corner near the segment,
+         or the segment crossing the footprint, is embedding */
+      for (var j = 0; j < 4; j++)
+        if (furnSegDist(corners[j][0], corners[j][1],
+            w[0], w[1], w[2], w[3]) < 0.03) return false;
+      var c = Math.cos(-rot), s = Math.sin(-rot);
+      var ends = [[w[0], w[1]], [w[2], w[3]]];
+      for (var k = 0; k < 2; k++) {
+        var dx = ends[k][0] - x, dz = ends[k][1] - z;
+        var lx = dx * c - dz * s, lz = dx * s + dz * c;
+        if (Math.abs(lx) < en.hx + 0.05 && Math.abs(lz) < en.hz + 0.05)
+          return false;
+      }
+      /* segment passing through: sample its midpoint band */
+      var mx = (w[0] + w[2]) / 2, mz = (w[1] + w[3]) / 2;
+      var mdx = mx - x, mdz = mz - z;
+      var mlx = mdx * c - mdz * s, mlz = mdx * s + mdz * c;
+      if (Math.abs(mlx) < en.hx && Math.abs(mlz) < en.hz) return false;
+    }
+    for (var e = 0; e < furnEntries.length; e++) {
+      var o = furnEntries[e];
+      if (o === en) continue;
+      if (Math.hypot(o.x - x, o.z - z) >
+          Math.hypot(en.hx, en.hz) + Math.hypot(o.hx, o.hz)) continue;
+      if (furnObbOverlap(x, z, en.hx, en.hz, rot,
+          o.x, o.z, o.hx, o.hz, o.rot)) return false;
+    }
+    /* fixed equipment colliders (kitchen/bath/stairs/...) */
+    var fixed = ["counterN", "counterW", "fridge", "tub", "washer",
+      "sink", "wc", "stairFlightA", "stairLanding", "stairFlightB",
+      "atelierSink", "secretTable", "secretShelf"];
+    for (var f = 0; f < COLLIDERS.length; f++) {
+      var cc = COLLIDERS[f];
+      if (fixed.indexOf(cc.name) < 0) continue;
+      if (furnObbOverlap(x, z, en.hx, en.hz, rot,
+          cc.x, cc.z, cc.hx, cc.hz, cc.rot || 0)) return false;
+    }
+    return true;
+  }
+  function furnObbOverlap(ax, az, ahx, ahz, arot,
+                          bx, bz, bhx, bhz, brot) {
+    var axes = [[Math.cos(arot), Math.sin(arot)],
+                [-Math.sin(arot), Math.cos(arot)],
+                [Math.cos(brot), Math.sin(brot)],
+                [-Math.sin(brot), Math.cos(brot)]];
+    var dx = bx - ax, dz = bz - az;
+    for (var i = 0; i < 4; i++) {
+      var ux = axes[i][0], uz = axes[i][1];
+      var dist = Math.abs(dx * ux + dz * uz);
+      var ra = ahx * Math.abs(ux * Math.cos(arot) + uz * Math.sin(arot)) +
+               ahz * Math.abs(-ux * Math.sin(arot) + uz * Math.cos(arot));
+      var rb = bhx * Math.abs(ux * Math.cos(brot) + uz * Math.sin(brot)) +
+               bhz * Math.abs(-ux * Math.sin(brot) + uz * Math.cos(brot));
+      if (dist > ra + rb - 0.02) return false;
+    }
+    return true;
+  }
+  function furnMoveTo(en, x, z, rot) {
+    x = Math.round(x * 20) / 20; z = Math.round(z * 20) / 20;
+    if (furnValid(en, x, z, rot)) { en.x = x; en.z = z; en.rot = rot; }
+    else if (furnValid(en, x, en.z, rot)) { en.x = x; en.rot = rot; }
+    else if (furnValid(en, en.x, z, rot)) { en.z = z; en.rot = rot; }
+    else return false;
+    furnApply(en);
+    return true;
+  }
+  /* ---- selection highlight ---- */
+  var furnHiMat = mat("furnHi", 1, 0.78, 0.25);
+  furnHiMat.alpha = 0.25;
+  furnHiMat.emissiveColor = new Color3(0.6, 0.42, 0.05);
+  furnHiMat.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
+  furnHiMat.disableDepthWrite = true;
+  var furnHi = MeshBuilder.CreateBox("furnHi",
+    { width: 1, height: 1, depth: 1 }, scene);
+  furnHi.material = furnHiMat; furnHi.isPickable = false;
+  furnHi.setEnabled(false); furnHi.renderingGroupId = 2;
+  furnHi.metadata = { neverGhost: true, noReflect: true };
+  function furnHiUpdate() {
+    if (!furnMode || !furnSel) { furnHi.setEnabled(false); return; }
+    var en = furnSel;
+    furnHi.scaling.set((en.hx + 0.06) * 2, en.h, (en.hz + 0.06) * 2);
+    furnHi.position.set(OX - en.x, en.h / 2, en.z - OZ);
+    furnHi.rotation.y = -en.rot;
+    furnHi.setEnabled(true);
+  }
+  /* ---- panel + toolbar button (developer owner only) ---- */
+  var furnPanel = null, furnLabel = null, furnBtn = null;
+  function furnSyncUI() {
+    if (furnBtn) furnBtn.style.display = furnDevOK() ? "" : "none";
+    if (furnPanel) furnPanel.style.display = furnMode ? "flex" : "none";
+    if (furnLabel)
+      furnLabel.textContent = furnSel
+        ? furnSel.label + "：ドラッグで移動"
+        : "家具をタップして選ぶ";
+    if (furnBtn) furnBtn.classList.toggle("on", furnMode);
+  }
+  function furnSetMode(on) {
+    if (on && !furnDevOK()) on = false;
+    furnMode = !!on;
+    furnEntries.forEach(function (en) {
+      en.roots.forEach(function (r) {
+        r.node.getChildMeshes().forEach(function (m) {
+          m.metadata = m.metadata || {};
+          if (!m.metadata.furnId) m.metadata.furnId = en.id;
+          m.isPickable = furnMode;
+        });
+      });
+    });
+    if (!furnMode) { furnSel = null; furnDrag = null; }
+    furnHiUpdate(); furnSyncUI();
+  }
+  (function furnBuildUI() {
+    var bar = document.getElementById("hvCamBar");
+    if (bar) {
+      furnBtn = document.createElement("button");
+      furnBtn.type = "button";
+      furnBtn.className = "hv-kenney-btn win95-btn hv-furn-btn";
+      furnBtn.style.cssText = "flex:1 1 0;min-width:0;height:36px;" +
+        "padding:2px;display:flex;align-items:center;" +
+        "justify-content:center;font-size:11px;";
+      furnBtn.textContent = "家具";
+      furnBtn.setAttribute("aria-label", "家具を動かす（開発者）");
+      furnBtn.title = "家具を動かす（開発者）";
+      furnBtn.addEventListener("click", function () {
+        furnSetMode(!furnMode);
+      });
+      bar.appendChild(furnBtn);
+    }
+    furnPanel = document.createElement("div");
+    furnPanel.className = "hv-furn-panel";
+    furnPanel.style.cssText = "position:absolute;left:50%;" +
+      "transform:translateX(-50%);bottom:54px;z-index:30;" +
+      "display:none;align-items:center;gap:4px;padding:4px;" +
+      "background:#C0C0C0;border:2px outset #fff;" +
+      "font-size:12px;white-space:nowrap;";
+    furnLabel = document.createElement("span");
+    furnLabel.style.cssText = "padding:0 4px;";
+    furnPanel.appendChild(furnLabel);
+    [["回転", function () {
+        if (furnSel) {
+          furnMoveTo(furnSel, furnSel.x, furnSel.z,
+            furnSel.rot + Math.PI / 4);
+          furnSave();
+        }
+      }],
+     ["元の位置", function () {
+        if (furnSel) {
+          furnSel.x = furnSel.hx0; furnSel.z = furnSel.hz0;
+          furnSel.rot = 0; furnApply(furnSel); furnSave();
+        }
+      }],
+     ["全部戻す", function () {
+        furnEntries.forEach(function (en) {
+          en.x = en.hx0; en.z = en.hz0; en.rot = 0; furnApply(en);
+        });
+        furnSave();
+      }],
+     ["終わる", function () { furnSetMode(false); }]]
+    .forEach(function (pair) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "win95-btn";
+      b.style.cssText = "height:32px;padding:2px 8px;font-size:12px;";
+      b.textContent = pair[0];
+      b.addEventListener("click", pair[1]);
+      furnPanel.appendChild(b);
+    });
+    wrap.appendChild(furnPanel);
+    furnSyncUI();
+    setInterval(furnSyncUI, 1500);
+  })();
+  /* ---- picking + drag (capture phase; camera/person drag
+     handlers stand down while furnMode is on) ---- */
+  function furnPick(e) {
+    var rect = canvas.getBoundingClientRect();
+    var px = e.clientX - rect.left, py = e.clientY - rect.top;
+    var hit = scene.pick(px, py, function (m) {
+      return m.metadata && m.metadata.furnId && m.isEnabled() &&
+        m.isVisible !== false;
+    });
+    var plan = null;
+    var ray = scene.createPickingRay(px, py, Matrix.Identity(), camera);
+    var dist = ray.intersectsPlane(new Plane(0, 1, 0, -0.01));
+    if (dist != null && dist > 0) {
+      var pt = ray.origin.add(ray.direction.scale(dist));
+      plan = { x: OX - pt.x, z: pt.z + OZ };
+    }
+    var id = hit && hit.hit && hit.pickedMesh
+      ? hit.pickedMesh.metadata.furnId : null;
+    if (!id && plan) {
+      /* footprint fallback: tapping the floor area of a piece
+         selects it even where the model is thin */
+      var best = null, bestD = 1e9;
+      furnEntries.forEach(function (en) {
+        if (!en.ready) return;
+        var c = Math.cos(-en.rot), s = Math.sin(-en.rot);
+        var dx = plan.x - en.x, dz = plan.z - en.z;
+        var lx = dx * c - dz * s, lz = dx * s + dz * c;
+        if (Math.abs(lx) <= en.hx + 0.15 &&
+            Math.abs(lz) <= en.hz + 0.15) {
+          var d = Math.hypot(dx, dz);
+          if (d < bestD) { bestD = d; best = en; }
+        }
+      });
+      if (best) id = best.id;
+    }
+    return { id: id, plan: plan };
+  }
+  window.addEventListener("pointerdown", function (e) {
+    if (!furnMode) return;
+    if (!furnDevOK()) { furnSetMode(false); return; }
+    if (!wrap.contains(e.target)) return;
+    if (e.target.closest && e.target.closest(
+        "button,input,a,.hv-room-controls,.win95-window," +
+        "#hvVideoWin,.hv-play-ui,.hv-furn-panel")) return;
+    var hit = furnPick(e);
+    if (hit.id && furnById[hit.id] && hit.plan) {
+      furnSel = furnById[hit.id];
+      furnDrag = { id: hit.id, dx: furnSel.x - hit.plan.x,
+        dz: furnSel.z - hit.plan.z, moved: false };
+      furnHiUpdate(); furnSyncUI();
+    } else {
+      furnSel = null; furnHiUpdate(); furnSyncUI();
+    }
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+  window.addEventListener("pointermove", function (e) {
+    if (!furnMode || !furnDrag) return;
+    var hit = furnPick(e);
+    if (hit.plan && furnSel) {
+      if (furnMoveTo(furnSel, hit.plan.x + furnDrag.dx,
+          hit.plan.z + furnDrag.dz, furnSel.rot))
+        furnDrag.moved = true;
+    }
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+  function furnPointerUp(e) {
+    if (!furnMode || !furnDrag) return;
+    furnDrag = null;
+    furnSave();
+    e.preventDefault(); e.stopPropagation();
+  }
+  window.addEventListener("pointerup", furnPointerUp, true);
+  window.addEventListener("pointercancel", furnPointerUp, true);
+  /* apply saved layout to primitive/node pieces now */
+  furnEntries.forEach(function (en) {
+    if (en.ready) furnApplySaved(en);
+  });
+  window.__hvFurn = {
+    entries: function () {
+      return furnEntries.map(function (en) {
+        return { id: en.id, label: en.label, x: en.x, z: en.z,
+          rot: en.rot, ready: en.ready,
+          home: { x: en.hx0, z: en.hz0 } };
+      });
+    },
+    mode: function () { return furnMode; },
+    setMode: function (on) { furnSetMode(on); return furnMode; },
+    move: function (id, x, z, rot) {
+      var en = furnById[id];
+      if (!en || !furnDevOK()) return false;
+      var ok = furnMoveTo(en, x, z, rot || 0);
+      if (ok) furnSave();
+      return ok;
+    },
+    valid: function (id, x, z, rot) {
+      var en = furnById[id];
+      return !!en && furnValid(en, x, z, rot || 0);
+    },
+    reset: function (id) {
+      var en = furnById[id];
+      if (!en || !furnDevOK()) return false;
+      en.x = en.hx0; en.z = en.hz0; en.rot = 0;
+      furnApply(en); furnSave();
+      return true;
+    }
+  };
   // restore saved edits on load
   (function loadEdits() {
     var raw = null;
@@ -18005,17 +18769,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         (!insideRect(BLD_RECTS[w.bld] || BLD_RECTS.main) || camAbove) &&
         beyond && visible;
       if (ghost) sides[w.side] = true;
-      if (w.ghost !== ghost || (w.glass && !ghost)) {
+      // v5.78: window frames/glass ghosted to 0.10 with their
+      // wall and vanished -- the window must still read
+      var targetAlpha = ghost
+        ? (w.ghostAlpha == null
+            ? (w.frame ? 0.4 : w.glass ? Math.max(FRONT_ALPHA, glassBaseAlpha) : FRONT_ALPHA)
+            : w.ghostAlpha)
+        : (w.glass
+            ? (w.baseAlpha == null ? glassBaseAlpha : w.baseAlpha)
+            : 1);
+      /* v7.351: write on any material/target mismatch, not
+         only on a ghost flip, so leftover transparency from
+         a previous state always heals on the next recompute
+         (toggle off, camera move, mode change). */
+      if (w.ghost !== ghost || w.material.alpha !== targetAlpha) {
         w.ghost = ghost;
-        // v5.78: window frames/glass ghosted to 0.10 with their
-        // wall and vanished -- the window must still read
-        w.material.alpha = ghost
-          ? (w.ghostAlpha == null
-              ? (w.frame ? 0.4 : w.glass ? Math.max(FRONT_ALPHA, glassBaseAlpha) : FRONT_ALPHA)
-              : w.ghostAlpha)
-          : (w.glass
-              ? (w.baseAlpha == null ? glassBaseAlpha : w.baseAlpha)
-              : 1);
+        w.material.alpha = targetAlpha;
         w.material.transparencyMode = (ghost || w.glass)
           ? StandardMaterial.MATERIAL_ALPHABLEND
           : StandardMaterial.MATERIAL_OPAQUE;
@@ -18063,7 +18832,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           }
         }
       }
-      if (w.ghost !== ghost) {
+      if (w.ghost !== ghost ||
+          w.material.alpha !== (ghost ? INT_ALPHA : 1)) {
         w.ghost = ghost;
         w.material.alpha = ghost ? INT_ALPHA : 1;
         w.material.transparencyMode = ghost
@@ -18076,7 +18846,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        or inside the house in dollhouse/person views, so
        the interior stays readable; solid in play and
        surveillance and from the garden. */
-    var hnRoofGhost = camMode !== "play" && camMode !== "surveil" &&
+    /* v7.351 (Shoma 23:15): roof/gable ghosting ignored
+       wallMode, so 壁透過：なし still left roof and gable
+       walls at alpha 0.3. The toggle governs every ghosted
+       surface; auto keeps the 0.3 outline. */
+    var hnRoofGhost = wallMode === "auto" &&
+      camMode !== "play" && camMode !== "surveil" &&
       (camAbove || camInsideAny);
     hnRoofMats.forEach(function (m) {
       var target = hnRoofGhost ? 0.3 : 1;
@@ -18556,12 +19331,111 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      walls, furniture, people and closed doors use the same
      collision/door-hold rules as every resident. */
   var playState = {
+    key: "housePlayer",
     view: "third", thirdRadius: 3.2,
     joyX: 0, joyY: 0, joyId: null, keys: {},
     seated: false, seat: null, seatAnim: null,
     inSewer: false, sewerAnim: null, sewerNear: null
   };
-  function playClone() { return cloneByKey("housePlayer"); }
+  /* Switchable playable character (Shoma 2026-12-18 23:23):
+     press 操作, then tap a resident to fly into that body,
+     like boarding a helicopter in Dampcity. Every walker is
+     eligible; remote multiplayer bodies are not walkers and
+     are refused again in switchPlayCharacter. Control only
+     exists in play mode: leaving it hands the body back to
+     NPC life, and the previous body resumes roaming the
+     moment you switch away. */
+  person3.key = "person3"; person3.height = 1.86;
+  person4.key = "person4"; person4.height = 1.70;
+  person5.key = "person5"; person5.height = 1.86;
+  var PLAY_NAMES = {
+    person3: "コンスタンティン", person4: "きっちりした住人",
+    person5: "コンスタンティン",
+    houseTaunt: "煽るコンスタンティン",
+    houseGuitar: "ギターコンスタンティン",
+    houseCharleston: "踊るコンスタンティン",
+    houseKid: "クソガキコンスタンティン",
+    housePervert: "ど変態コンスタンティン",
+    housePlayer: "操作コンスタンティン"
+  };
+  function playPerson() {
+    if (playState.key === "person3") return person3;
+    if (playState.key === "person4") return person4;
+    if (playState.key === "person5") return person5;
+    return cloneByKey(playState.key) ||
+      cloneByKey("housePlayer");
+  }
+  function playClone() { return playPerson(); }
+  function playControlled(p) {
+    return !!p && camMode === "play" && p === playPerson();
+  }
+  function playParked(p) {
+    // underground body stays parked while not playing, so
+    // NPC logic never pathfinds it through the sewer walls
+    return !!p && p === playPerson() && !!playState.inSewer;
+  }
+  function playNode(p) {
+    if (!p) return null;
+    if (p === person3) return c2Node;
+    if (p === person4) return hNode;
+    if (p === person5) return p5Node;
+    return p.node || null;
+  }
+  function playReleaseNpc(p, now) {
+    if (!p) return;
+    p.speedGoal = 0; p.goal = null; p.path = [];
+    p.finalGoal = null;
+    if (p.mode === "walk" || p.mode === "turn") p.mode = "idle";
+    p.modeUntil = now + 2500;
+    if (p._until != null) p._until = p.modeUntil;
+    var n = playNode(p);
+    if (n) n.setEnabled(true);
+  }
+  function playTakeOver(p) {
+    p._campSit = false; p._campPending = null;
+    p._act = null; p._social = null; p._hunt = null;
+    p._emote = null;
+    if (p === person5 && p.readPhase) cancelReading();
+    p.readPhase = null;
+    p.goal = null; p.path = []; p.finalGoal = null;
+    p.speedGoal = 0; p.mode = "idle";
+    p._rootY = 0; p._dragY = 0;
+  }
+  function switchPlayCharacter(p) {
+    if (!p || p.remote || camMode !== "play") return false;
+    var cur = playPerson();
+    if (p === cur) return false;
+    if (playState.inSewer || playState.sewerAnim) {
+      showPlayHint("下水道から上がってから乗り移れる。");
+      return false;
+    }
+    if (playState.seated || playState.seatAnim) {
+      showPlayHint("立ってから乗り移れる。");
+      return false;
+    }
+    if (p.mode === "drag" || p.mode === "perch" ||
+        p.mode === "fight" || p._houseEvent) {
+      showPlayHint("今はその人に乗り移れない。");
+      return false;
+    }
+    var now = performance.now();
+    playReleaseNpc(cur, now);
+    playState.key = p.key ||
+      (p === person3 ? "person3" : p === person4 ? "person4"
+        : p === person5 ? "person5" : "housePlayer");
+    playTakeOver(p);
+    resetPlayInput();
+    camera.alpha = -p.dir;
+    clearCamInertia();
+    syncPlayUI();
+    updatePlayCamera(0);
+    updateWalls();
+    showPlayHint((PLAY_NAMES[playState.key] || "住人") +
+      "に乗り移った。左スティックで移動、" +
+      "別の人をタップで乗り換え。");
+    savePeople();
+    return true;
+  }
   function playInput() {
     var x = playState.joyX, y = playState.joyY;
     if (playState.keys.left) x -= 1;
@@ -18587,8 +19461,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function syncPlayUI() {
     ensurePlayUI();
     var p = playClone();
-    if (p && p.node)
-      p.node.setEnabled(!(camMode === "play" &&
+    var pn = playNode(p);
+    if (pn)
+      pn.setEnabled(!(camMode === "play" &&
         playState.view === "first"));
     if (window.__damplowPlaySync)
       window.__damplowPlaySync(camMode === "play",
@@ -18616,6 +19491,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     resetPlayInput();
     applyPlayBetaLimits();
     var p = playClone();
+    if (p && !playState.inSewer && !playState.seated)
+      playTakeOver(p);
     if (p && !restored) {
       camera.alpha = -p.dir;
       if (playState.view === "first") {
@@ -18636,17 +19513,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     syncPlayUI();
     if (!restored)
       showPlayHint("左スティックで移動、右側ドラッグで見る。" +
-        "ドアは開いてから通る。");
+        "人をタップするとその人に乗り移れる。");
     updatePlayCamera(0);
   }
   function exitPlayMode() {
     resetPlayInput();
     var p = playClone();
     if (p) {
-      p.speedGoal = 0;
-      if (p.mode === "walk") p.mode = "idle";
-      p.goal = null; p.path = [];
-      if (p.node) p.node.setEnabled(true);
+      if ((playState.seated || playState.seatAnim) &&
+          playState.seat) {
+        p.x = playState.seat.standX;
+        p.z = playState.seat.standZ;
+        p._rootY = 0;
+      }
+      playState.seated = false; playState.seat = null;
+      playState.seatAnim = null;
+      playReleaseNpc(p, performance.now());
     }
     camera.beta = Math.max(0.18, Math.min(1.25, camera.beta));
     camera.lowerBetaLimit = 0.12;
@@ -18779,6 +19661,105 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     playState.seat = best;
     startPlaySeatAnim(p, best, true);
   }
+  /* Resident crowd (Shoma 2026-12-18 23:22: people cluster
+     and the playable character cannot get through). Root
+     cause: movePerson separation only pushes the MOVER back
+     to 0.62m -- an idling resident never moves, so a cluster
+     in the entrance/corridor was a hard wall for the player,
+     and doorway yield only fired within 0.78m of a door
+     centre. Now a resident standing/walking in the player's
+     corridor ahead steps aside to provably clear ground off
+     the player's line (never activity/seated/reading/fight/
+     drag/perch/remote bodies), and idle bodies that ended up
+     stacked separate even when nobody is playing. */
+  function crowdMovable(q) {
+    return q && !playControlled(q) && !q.remote &&
+      q.mode !== "fight" && q.mode !== "drag" &&
+      q.mode !== "perch" && !q._act && !q._campSit &&
+      !q.readPhase && !q._houseEvent && !(q._down > 0) &&
+      !q._air && !(q._getup > 0) && !q._hunt;
+  }
+  function crowdAsideSpot(q, fx, fz, now) {
+    var lx = -fz, lz = fx, best = null, bestScore = -1e9;
+    [1, -1].forEach(function (sn) {
+      [1.05, 1.4].forEach(function (dist) {
+        [0.3, -0.4, 0.85].forEach(function (off) {
+          var cand = { x: q.x + lx * sn * dist + fx * off,
+                       z: q.z + lz * sn * dist + fz * off };
+          if (!clearPoint(cand.x, cand.z, false)) return;
+          if (!losClear(q, cand)) return;
+          if (nearAnyDoor(cand.x, cand.z, 0.92)) return;
+          var minOther = 1e9;
+          allWalkers().forEach(function (o) {
+            if (o !== q) minOther = Math.min(minOther,
+              Math.hypot(o.x - cand.x, o.z - cand.z));
+          });
+          if (minOther < 0.72) return;
+          var score = minOther - dist * 0.4 - Math.abs(off) * 0.2;
+          if (score > bestScore) { bestScore = score; best = cand; }
+        });
+      });
+    });
+    return best;
+  }
+  function yieldToPlayable(p, now) {
+    if (!p || (p.speedGoal <= 0.2 && p.speedCur <= 0.2)) return;
+    if (now < (p._yieldScanAt || 0)) return;
+    p._yieldScanAt = now + 180;
+    var fx = Math.cos(p.dir), fz = Math.sin(p.dir);
+    var lx = -fz, lz = fx;
+    allWalkers().forEach(function (q) {
+      if (q === p || playControlled(q) || q.remote) return;
+      if (q.mode === "fight" || q.mode === "drag" ||
+          q.mode === "perch") return;
+      if (q._act || q._campSit || q.readPhase) return;
+      if (!crowdMovable(q)) return;
+      if (now < (q._yieldUntil || 0)) return;
+      var rx = q.x - p.x, rz = q.z - p.z;
+      var ahead = rx * fx + rz * fz;
+      var lat = rx * lx + rz * lz;
+      if (!(ahead > -0.35 && ahead < 1.75)) return;
+      if (Math.abs(lat) > 0.78) return; // already clear of the line
+      var best = crowdAsideSpot(q, fx, fz, now);
+      if (!best) return;
+      // the aside spot must end clear of the player's line
+      var blat = (best.x - p.x) * lx + (best.z - p.z) * lz;
+      if (Math.abs(blat) < 0.85) return;
+      q._yieldUntil = now + 4500;
+      q._emote = null;
+      if (setPath(q, best)) {
+        if (q._until != null) q._until = now + 7000;
+        if (q.modeUntil != null)
+          q.modeUntil = Math.max(q.modeUntil, now + 7000);
+      }
+    });
+  }
+  var declusterAt = 0;
+  function declusterIdle(now) {
+    if (now < declusterAt) return;
+    declusterAt = now + 1200;
+    var ws = allWalkers().filter(function (q) {
+      return q.mode === "idle" && crowdMovable(q) &&
+        now >= (q._declusterUntil || 0);
+    });
+    for (var i = 0; i < ws.length; i++) {
+      for (var j = i + 1; j < ws.length; j++) {
+        var a = ws[i], b = ws[j];
+        if (Math.hypot(a.x - b.x, a.z - b.z) >= 0.52) continue;
+        var fx = Math.cos(b.dir), fz = Math.sin(b.dir);
+        var spot = crowdAsideSpot(b, fx, fz, now);
+        if (!spot) continue;
+        b._declusterUntil = now + 9000;
+        b._yieldUntil = now + 3000;
+        if (setPath(b, spot)) {
+          if (b._until != null) b._until = now + 8000;
+          if (b.modeUntil != null)
+            b.modeUntil = Math.max(b.modeUntil, now + 8000);
+        }
+        return; // one separation per scan: no crowd stampede
+      }
+    }
+  }
   function updatePlayClone(p, dt, now, held) {
     var input = playInput();
     var controlled = camMode === "play" && !held;
@@ -18826,6 +19807,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (controlled && input.mag > 0.28)
         startPlaySeatAnim(p, playState.seat, false);
     } else if (controlled && input.mag > 0.12) {
+      yieldToPlayable(p, now);
       var fx = Math.cos(camera.alpha);
       var fz = -Math.sin(camera.alpha);
       var rx = -fz, rz = fx;
@@ -18877,16 +19859,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     p.blend += Math.max(-dt / 0.28,
       Math.min(dt / 0.28, wantBlend - p.blend));
     p._fade = 1;
+    if (!p.clips) playAnimPerson(p, dt, now);
     var doorDw = ((p._doorHold ||
       (p._doorPlayUntil && now < p._doorPlayUntil)) &&
-      p.clips.OpenDoor) ? 0.92 : 0;
-    var walkClip = p.clips[p.walkClip] || p.clips.Walking;
+      p.clips && p.clips.OpenDoor) ? 0.92 : 0;
+    var walkClip = p.clips &&
+      (p.clips[p.walkClip] || p.clips.Walking);
     if (walkClip) {
       if (!walkClip.isPlaying) walkClip.start(true, 1.0);
       walkClip.speedRatio = Math.max(0.05,
         p.speedCur / p.walkNatural);
     }
-    Object.keys(p.clips).forEach(function (n) {
+    Object.keys(p.clips || {}).forEach(function (n) {
       var w = 0;
       if (n === "OpenDoor") w = doorDw;
       else if (n === p.walkClip)
@@ -18917,6 +19901,78 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       p._rotY = Math.atan2(-Math.cos(p.dir), Math.sin(p.dir));
       p._rotTarget = p._rotY; p._baseRotY = p._rotY;
       p.root.rotation.y = p._rotY;
+    } else if (p === person3) person3PlanToWorld();
+    else if (p === person4) person4PlanToWorld();
+    else if (p === person5) person5PlanToWorld();
+  }
+  /* Animation weights for the three bespoke residents while
+     controlled: same blends their own update tails use, so
+     walking/idle/sitting read the same as NPC life. */
+  function playAnimPerson(p, dt, now) {
+    if (p === person3) {
+      if (!c2Ready) return;
+      if (c2Walk) {
+        if (!c2Walk.isPlaying) c2Walk.play(true);
+        c2Walk.speedRatio = Math.max(0.05,
+          navAnim(p) / WALK_NATURAL);
+        c2Walk.setWeightForAllAnimatables(p.blend);
+      }
+      if (c2Anim) {
+        if (!c2Anim.isPlaying) c2Anim.play(true);
+        c2Anim.setWeightForAllAnimatables(
+          playState.seated ? 0 : 1 - p.blend);
+      }
+      if (c2IdleClip) {
+        if (!c2IdleClip.isPlaying) c2IdleClip.play(true);
+        c2IdleClip.setWeightForAllAnimatables(
+          playState.seated ? 1 - p.blend : 0);
+      }
+      Object.keys(c2Fight).forEach(function (k) {
+        c2Fight[k].setWeightForAllAnimatables(0);
+      });
+    } else if (p === person4) {
+      p.digBlend = Math.max(0, (p.digBlend || 0) - dt / 0.6);
+      p.readBlend = Math.max(0, (p.readBlend || 0) - dt / 0.7);
+      p.reachBlend = Math.max(0, (p.reachBlend || 0) - dt / 0.5);
+      var wantSit4 = playState.seated ? 1 : 0;
+      p.sitBlend = (p.sitBlend || 0) + Math.max(-dt / 0.8,
+        Math.min(dt / 0.8, wantSit4 - (p.sitBlend || 0)));
+      if (!hReady) return;
+      if (hWalk) {
+        if (!hWalk.isPlaying) hWalk.play(true);
+        hWalk.speedRatio = Math.max(0.05,
+          navAnim(p) / H_WALK_NATURAL);
+        hWalk.setWeightForAllAnimatables(p.blend);
+      }
+      if (hShovel) {
+        if (!hShovel.isPlaying) hShovel.play(true);
+        hShovel.setWeightForAllAnimatables(
+          (1 - p.blend) * p.digBlend);
+      }
+      if (hIdle) {
+        if (!hIdle.isPlaying) hIdle.play(true);
+        hIdle.setWeightForAllAnimatables(
+          (1 - p.blend) * (1 - p.digBlend));
+      }
+      Object.keys(hFight).forEach(function (k) {
+        hFight[k].setWeightForAllAnimatables(0);
+      });
+    } else if (p === person5) {
+      p.guardW = Math.max(0, (p.guardW || 0) - dt * 1.5);
+      p.poseW = Math.max(0, (p.poseW || 0) - dt * 2);
+      p.digBlend = Math.max(0, (p.digBlend || 0) - dt / 0.6);
+      p.readBlend = Math.max(0, (p.readBlend || 0) - dt / 0.7);
+      p.reachBlend = Math.max(0, (p.reachBlend || 0) - dt / 0.5);
+      var wantSit5 = playState.seated ? 1 : 0;
+      p.sitBlend = (p.sitBlend || 0) + Math.max(-dt / 0.8,
+        Math.min(dt / 0.8, wantSit5 - (p.sitBlend || 0)));
+      if (p5Node) {
+        p.phase += dt * (2.2 + p.speedCur * 4.6) * p.blend;
+        p5Node.position.y = -p.sitBlend * 0.38;
+        p5Node.rotation.x = 0; p5Node.rotation.z = 0;
+        setPerson5ClipWeights(now);
+      }
+      updateHeldBook(dt, now);
     }
   }
   function updatePlayCamera(dt) {
@@ -18928,7 +19984,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       camera.beta = Math.max(PLAY_FIRST_BETA_MIN,
         Math.min(PLAY_FIRST_BETA_MAX, camera.beta));
       var eyeY = (p._groundY || 0) + (p._dragY || 0) +
-        (p._rootY || 0) + 1.62;
+        (p._rootY || 0) + (p.height || 1.86) * 0.87;
       var sb = Math.sin(camera.beta);
       camera.target.set(
         OX - p.x - 3 * sb * Math.cos(camera.alpha),
@@ -18941,7 +19997,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         Math.min(1.25, camera.beta));
       var tx = OX - p.x;
       var ty = (p._groundY || 0) + (p._dragY || 0) +
-        (p._rootY || 0) + 1.25;
+        (p._rootY || 0) + (p.camY || 1.25);
       var tz = p.z - OZ;
       var k = dt > 0 ? 1 - Math.exp(-dt * 9) : 1;
       camera.target.x += (tx - camera.target.x) * k;
@@ -18975,6 +20031,33 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     else if (k === "shift") playState.keys.run = false;
   });
   window.addEventListener("blur", resetPlayInput);
+  /* Tap a resident in play mode to fly into that body.
+     A tap is short and nearly still; drags stay camera
+     look, long-press stays the grab. */
+  var playTapDown = null;
+  window.addEventListener("pointerdown", function (e) {
+    playTapDown = null;
+    if (typeof furnMode !== "undefined" && furnMode) return;
+    if (camMode !== "play" || !e.isPrimary) return;
+    if (e.button != null && e.button !== 0) return;
+    if (!wrap.contains(e.target)) return;
+    if (e.target.closest && e.target.closest(
+        "button,input,a,.hv-room-controls,.win95-window," +
+        "#hvVideoWin,.hv-play-ui")) return;
+    playTapDown = { id: e.pointerId, x: e.clientX,
+      y: e.clientY, at: performance.now() };
+  }, true);
+  window.addEventListener("pointerup", function (e) {
+    var d = playTapDown; playTapDown = null;
+    if (!d || e.pointerId !== d.id || camMode !== "play")
+      return;
+    if (dragState) return;
+    if (performance.now() - d.at > 400) return;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14)
+      return;
+    var p = dragPick(e);
+    if (p) switchPlayCharacter(p);
+  }, true);
 
   var savedFreeCam = null;
   function setCamMode(mode) {
@@ -19042,14 +20125,50 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     updateSurveilUI();
     syncButtons(); updateWalls();
   }
+  /* v7.355 (Shoma 2026-12-18 23:15-23:20): floor-layer view.
+     全体 = the house as built, tile roof and all. 1階 = roof
+     and upper parts removed so the ground floor reads and the
+     stair top is not crushed under the roof. 2階 = roof and
+     ground-floor walls/furniture removed; what exists up
+     there today is only the stair landing, the closed red
+     door and the loft bridge -- the second floor itself is
+     not built yet. The roof is the lid of the current top
+     floor, removable per layer, because floors will stack
+     above it later. 本棟とアトリエ棟は最終的に上で連絡通路で
+     つなげる想定で、つながる階は2階とは限らない（もっと上
+     でもよい）。接続位置と高さを固定せず、塞がないこと。 */
+  function floorLayerOf(m) {
+    var n = m.name || "";
+    if (/^(hnRoof|hnRidge|hnGable|hnAttic|hnRoundWin|hnBoard|hnRoofDoor|hnScaffold|jpGutter|jpDownspout|ceilingSlab)/.test(n))
+      return "roof";
+    if (/^(hnLoft|jpStairLanding|jpLanding|jpStairTop|jpLoftLink|stairTopStep|stairStepB)/.test(n))
+      return "upper";
+    if (/^(stairRail|railPost|stairNewel)/.test(n) && m.position.y > 1.7)
+      return "upper";
+    if (/^floor/.test(n)) return "base";
+    if (/^(ground|road|sidewalk|lawn|hnLawn|hnHedge|hnCar|jpUtilityPole|jpPole|jpWire|jpBlockWall|jpGate|jpMailbox|jpNameplate|jpIntercom|jpParking|jpWheel|jpPadJoint|jpGravel|jpStepping|tree|grass|fence|camp|bonfire|sea|sky)/.test(n))
+      return "site";
+    return "lower";
+  }
   function applyFloor() {
-    groups["1F"].forEach(function (m) { m.setEnabled(floorMode !== "2F"); });
-    groups["2F"].forEach(function (m) { m.setEnabled(floorMode !== "1F"); });
+    ["1F", "2F"].forEach(function (g) {
+      groups[g].forEach(function (m) {
+        var fl = m.metadata && m.metadata.fl;
+        if (!fl) return;
+        m.setEnabled(fl === "site" || fl === "base" ||
+          (fl === "roof" ? floorMode === "both"
+            : floorMode === "both" ||
+              (floorMode === "1F" && fl === "lower") ||
+              (floorMode === "2F" && fl === "upper")));
+      });
+    });
     editItems.forEach(placeEditRoot);
     pickPlane.position.y = editFloorY(floorMode === "2F" ? "2F" : "1F") + 0.01;
     updateEditHighlight();
-    camera.target.y = floorMode === "2F" ? FLOOR2_Y + 0.6 : 0.6;
-    camera.target.x = -3.5;
+    if (camMode === "free" || camMode === "doll") {
+      camera.target.y = floorMode === "2F" ? FLOOR2_Y + 0.6 : 0.6;
+      camera.target.x = -3.5;
+    }
     syncButtons();
   }
 
@@ -19092,12 +20211,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var b = MeshBuilder.CreateBox("ph", { width: w, height: h, depth: d }, scene);
       b.position.set((5.62 - (x + w / 2)) - 2.81, y, (z + d / 2) - 4.365);
       b.material = material; b.parent = root;
-      b.receiveShadows = true;
-      return b;
-    }
-    function boxL(cx, cz, w, d, h, y, material) { // local coords
-      var b = MeshBuilder.CreateBox("ph", { width: w, height: h, depth: d }, scene);
-      b.position.set(cx, y, cz); b.material = material; b.parent = root;
       b.receiveShadows = true;
       return b;
     }
@@ -19338,6 +20451,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           inside: planInsideBld(OX - p.x, p.z + OZ, 0.02) },
         wallMode: wallMode, floorMode: floorMode, planHouse: planHouse.active, camMode: camMode, lightOn: lightOn,
         play: (function () { var q = playClone(); return {
+          key: playState.key,
           view: playState.view, seated: playState.seated,
           x: q ? +q.x.toFixed(2) : null,
           z: q ? +q.z.toFixed(2) : null,
@@ -20166,6 +21280,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       playState.joyX = Math.max(-1, Math.min(1, +x || 0));
       playState.joyY = Math.max(-1, Math.min(1, +y || 0));
     },
+    playSwitchTo: function (key) {
+      if (camMode !== "play") setCamMode("play");
+      var target = null;
+      allWalkers().forEach(function (w) {
+        if ((w.key || w._key) === key) target = w;
+      });
+      if (target) switchPlayCharacter(target);
+      return window.HVWorld.getPlayState();
+    },
     playSitToggle: function () {
       if (camMode !== "play") setCamMode("play");
       togglePlaySit();
@@ -20174,7 +21297,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     getPlayState: function () {
       var p = playClone();
       if (!p) return null;
-      return { x: +p.x.toFixed(2), z: +p.z.toFixed(2),
+      return { key: playState.key,
+        name: PLAY_NAMES[playState.key] || null,
+        view: playState.view,
+        x: +p.x.toFixed(2), z: +p.z.toFixed(2),
         dir: +(p.dir || 0).toFixed(3),
         speed: +(p.speedCur || 0).toFixed(2),
         seated: !!playState.seated,
@@ -20293,12 +21419,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   };
   var bar = document.getElementById("hvCamBar");
   var wallBtn = null, floorBtn = null, lightBtn = null, labBtn = null, camBtns = {};
+  var floorSegBtns = {}, floorCaption = null;
   function syncButtons() {
     if (wallBtn) { var wl = "壁透過：" + (wallMode === "auto" ? "自動" : "なし");
       wallBtn.setAttribute("aria-label", wl); wallBtn.title = wl;
       wallBtn.classList.toggle("on", wallMode === "auto"); }
     if (floorBtn) { var fl = "階：" + (floorMode === "both" ? "両方" : floorMode);
       floorBtn.setAttribute("aria-label", fl); floorBtn.title = fl; }
+    Object.keys(floorSegBtns).forEach(function (k) {
+      floorSegBtns[k].classList.toggle("on", k === floorMode);
+      floorSegBtns[k].setAttribute("aria-pressed",
+        k === floorMode ? "true" : "false");
+    });
+    if (floorCaption)
+      floorCaption.style.display = floorMode === "2F" ? "" : "none";
     if (lightBtn) {
       var ll = "ライティング：" + (lightOn ? "ON" : "OFF");
       lightBtn.setAttribute("aria-label", ll); lightBtn.title = ll;
@@ -20349,6 +21483,52 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     wallBtn = mkBtn("壁透過", function () {
       window.HVWorld.setWallMode(wallMode === "auto" ? "none" : "auto");
     }, HV_ICON.wall);
+    /* v7.355 (Shoma 23:15): 全体／1階／2階 segment row, full
+       toolbar width, existing bevel buttons, one-line labels. */
+    (function floorSegment() {
+      var row = document.createElement("div");
+      row.dataset.hvWorldBtn = "1";
+      row.setAttribute("role", "group");
+      row.setAttribute("aria-label", "階層で分けて見る");
+      row.style.cssText = "grid-column:1/-1;display:flex;gap:2px;" +
+        "-webkit-touch-callout:none;user-select:none;" +
+        "-webkit-user-select:none;";
+      [["both", "全体"], ["1F", "1階"], ["2F", "2階"]].forEach(function (pair) {
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "hv-kenney-btn win95-btn";
+        b.textContent = pair[1];
+        b.setAttribute("aria-label",
+          pair[0] === "both" ? "全体を見る"
+            : pair[0] === "1F" ? "1階を見る" : "2階を見る");
+        b.title = b.getAttribute("aria-label");
+        b.style.cssText = "flex:1 1 0;min-width:0;height:30px;" +
+          "padding:1px;white-space:nowrap;" +
+          "-webkit-touch-callout:none;user-select:none;" +
+          "-webkit-user-select:none;";
+        b.addEventListener("click", function () {
+          window.HVWorld.setFloor(pair[0]);
+        });
+        floorSegBtns[pair[0]] = b;
+        row.appendChild(b);
+      });
+      if (barAnchor && barAnchor.parentNode === bar)
+        bar.insertBefore(row, barAnchor);
+      else bar.appendChild(row);
+      var card = bar.closest ? bar.closest(".hv-room-card") : null;
+      if (card && !floorCaption) {
+        floorCaption = document.createElement("div");
+        floorCaption.textContent =
+          "2階はまだ無い — 踊り場・赤い扉・ロフト橋まで";
+        floorCaption.style.cssText = "position:absolute;left:50%;" +
+          "bottom:8px;transform:translateX(-50%);z-index:8;" +
+          "padding:3px 8px;white-space:nowrap;pointer-events:none;" +
+          "background:#c0c0c0;color:#000;font-size:12px;" +
+          "border:1px solid;border-color:#dfdfdf #000 #000 #dfdfdf;" +
+          "box-shadow:inset 1px 1px 0 #fff,inset -1px -1px 0 #808080;" +
+          "-webkit-touch-callout:none;user-select:none;display:none;";
+        card.appendChild(floorCaption);
+      }
+    })();
     mkBtn("視点リセット", function () { window.HVWorld.resetCamera(); }, HV_ICON.reset);
     // v5.78: no light button -- home settings are consolidated
     // in the panel beside the Video Player button
@@ -20441,6 +21621,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      Draw calls were the main cost: 1089 meshes total, each drawn
      in the main pass plus shadow/reflection passes. */
   (function mergeStaticMeshes() {
+    /* v7.355: tag every house mesh with its floor layer
+       BEFORE merging, and keep layers in separate merge
+       groups, or one merged mesh would mix 1F/2F/roof parts
+       and hiding a layer would hide all of them together. */
+    ["1F", "2F"].forEach(function (g) {
+      groups[g].forEach(function (m) {
+        m.metadata = m.metadata || {};
+        if (!m.metadata.fl) m.metadata.fl = floorLayerOf(m);
+      });
+    });
     var byMat = {};
     scene.meshes.slice().forEach(function (m) {
       if (!m.metadata || !m.metadata.mergeStatic || !m.material) return;
@@ -20465,7 +21655,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var keep = !!m.metadata.mergeKeep;
       var zone = Math.floor(m.position.x / 4) + "," +
         Math.floor(m.position.z / 4);
-      var k = m.material.uniqueId + "|" + zone + "|" + (keep ? "k" : "s");
+      var k = m.material.uniqueId + "|" + zone + "|" + (keep ? "k" : "s") +
+        "|" + (m.metadata.fl || "lower");
       (byMat[k] = byMat[k] || []).push(m);
     });
     Object.keys(byMat).forEach(function (k) {
@@ -20504,6 +21695,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         });
         addCaster(merged);
       }
+      merged.metadata.fl = (list[0].metadata && list[0].metadata.fl) || "lower";
       groups["1F"].push(merged);
       merged.freezeWorldMatrix();
     });
@@ -20603,7 +21795,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var q = e.p;
         if (!isFinite(q.x) || !isFinite(q.z)) return;
         var saveX = q.x, saveZ = q.z;
-        if (e.key === "housePlayer" && playState.seated &&
+        if (e.key === playState.key && playState.seated &&
             playState.seat) {
           saveX = playState.seat.standX;
           saveZ = playState.seat.standZ;
@@ -20614,7 +21806,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           mode: q.mode === "fight" ? "idle" : q.mode,
           goal: q.finalGoal ? { x: +q.finalGoal.x.toFixed(2),
             z: +q.finalGoal.z.toFixed(2) } : null,
-          sewer: e.key === "housePlayer" &&
+          sewer: e.key === playState.key &&
             !!playState.inSewer,
           campSit: !!q._campSit,
           campChair: q._campChair == null ? null : q._campChair,
@@ -20635,6 +21827,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           ty: +camera.target.y.toFixed(3),
           tz: +camera.target.z.toFixed(3),
           personKey: pcEntry ? pcEntry.key : null,
+          playKey: playState.key,
           playView: playState.view,
           surveilIdx: surveilIdx, floor: floorMode };
       } catch (camErr) {}
@@ -20647,13 +21840,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       raw = JSON.parse(localStorage.getItem(PEOPLE_SAVE_KEY) || "null");
     } catch (err) {}
     if (!raw || raw.v !== 1 || !raw.people) return false;
+    if (raw.cam && PLAY_NAMES[raw.cam.playKey])
+      playState.key = raw.cam.playKey;
     var now = performance.now(), restored = 0;
     peopleSaveList().forEach(function (e, i) {
       var sv = raw.people[e.key], q = e.p;
       if (!sv || !isFinite(sv.x) || !isFinite(sv.z)) return;
       if (sv.x < NAV.x1 + 0.4 || sv.x > NAV.x2 - 0.4 ||
           sv.z < NAV.z1 + 0.4 || sv.z > NAV.z2 - 0.4) return;
-      var spot = (e.key === "housePlayer" && sv.sewer &&
+      var spot = (e.key === playState.key && sv.sewer &&
           DAMPHOUSE_HEAVY_ON)
         ? { x: sv.x, z: sv.z }
         : clearPoint(sv.x, sv.z, false)
@@ -20662,7 +21857,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       q.x = spot.x; q.z = spot.z;
       if (isFinite(sv.dir)) q.dir = sv.dir;
       q.speedCur = 0; q.speedGoal = 0; q.goal = null; q.path = [];
-      if (e.key === "housePlayer" && sv.sewer &&
+      if (e.key === playState.key && sv.sewer &&
           DAMPHOUSE_HEAVY_ON) {
         playState.inSewer = true;
         clampSewer(q);
@@ -20728,6 +21923,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       pendingPersonCamKey = c.personKey;
     if (c.playView === "first" || c.playView === "third")
       playState.view = c.playView;
+    if (PLAY_NAMES[c.playKey]) playState.key = c.playKey;
     if (camMode === "surveil") applySurveilCam();
     else releaseSurveilCam();
     if (camMode === "play") enterPlayMode("restore", true);

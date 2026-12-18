@@ -1655,7 +1655,13 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
     border:1px solid; border-color:var(--fmt-sunken);
     box-shadow:inset 1px 1px 0 #000000; }
   #bellpanel .syncstat{ font-size:12px; line-height:1.45; }
+  /* v7.353: padding must be overridden too -- app.css
+     .sheetbtn padding:15px inside the fixed 36px height
+     left a ~4px content box and pushed the label onto
+     the bottom edge (Shoma 2026-12-18 23:20). */
   #bellpanel .sheetbtn{ height:36px; min-height:36px; margin-top:8px;
+    padding:0 14px; display:flex; align-items:center;
+    justify-content:center; white-space:nowrap;
     font-size:14px; border-radius:0; }
 
   /* ---- 画面の質感 / クレジット（設定内） ---- */

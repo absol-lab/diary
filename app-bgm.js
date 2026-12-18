@@ -455,6 +455,27 @@
     "guitar-hiki-instrumental": "https://lh3.googleusercontent.com/d/1mV_I2xym4rTLDGRuOqZHiBCH9Ae6NqRg=w72",
     "ai-no-hana-saku-toki-instrumental": "https://lh3.googleusercontent.com/d/1qRVEzqO4PqFZ_da5JTBYnexQT51ADjW3=w72",
     "leisure-suit-preben": "https://lh3.googleusercontent.com/d/1qEsOApX2yJ_a8KWPOhsE9L0g3wS4PbDJ=w72",
+    "jeff-buckley-grace-instrumental": "https://lh3.googleusercontent.com/d/19fkwCMNeJAYF718cdCMtcTvHnIYT2o3J=w72",
+    "second-waltz-telepath-girl-instrumental": "https://lh3.googleusercontent.com/d/1OqLv6Y221fKiRobbjClMOPuk3HbtvSOy=w72",
+    "second-waltz-telepath-2-instrumental": "https://lh3.googleusercontent.com/d/1OqLv6Y221fKiRobbjClMOPuk3HbtvSOy=w72",
+    "second-waltz-yurei-ni-natta-tomodachi-instrumental": "https://lh3.googleusercontent.com/d/1OqLv6Y221fKiRobbjClMOPuk3HbtvSOy=w72",
+    "second-waltz-good-morning-mademoiselle-instrumental": "https://lh3.googleusercontent.com/d/1OqLv6Y221fKiRobbjClMOPuk3HbtvSOy=w72",
+    "second-waltz-hachigatsu-no-koibito-instrumental": "https://lh3.googleusercontent.com/d/1OqLv6Y221fKiRobbjClMOPuk3HbtvSOy=w72",
+    "second-waltz-lily-e-no-kimochi-instrumental": "https://lh3.googleusercontent.com/d/1OqLv6Y221fKiRobbjClMOPuk3HbtvSOy=w72",
+    "second-waltz-city-instrumental": "https://lh3.googleusercontent.com/d/1OqLv6Y221fKiRobbjClMOPuk3HbtvSOy=w72",
+    "second-waltz-tv-instrumental": "https://lh3.googleusercontent.com/d/1OqLv6Y221fKiRobbjClMOPuk3HbtvSOy=w72",
+    "second-waltz-telepath-mirai-instrumental": "https://lh3.googleusercontent.com/d/1OqLv6Y221fKiRobbjClMOPuk3HbtvSOy=w72",
+    "second-waltz-suki-ni-nacchatta-instrumental": "https://lh3.googleusercontent.com/d/1OqLv6Y221fKiRobbjClMOPuk3HbtvSOy=w72",
+    "second-waltz-bokutachi-no-seizon-senryaku-instrumental": "https://lh3.googleusercontent.com/d/1OqLv6Y221fKiRobbjClMOPuk3HbtvSOy=w72",
+    "second-waltz-yume-wa-kanawanai-instrumental": "https://lh3.googleusercontent.com/d/1OqLv6Y221fKiRobbjClMOPuk3HbtvSOy=w72",
+    "murder-by-numbers-instrumental": "https://lh3.googleusercontent.com/d/1ogMLkyiHsmPrW2Mj38idjBjF_7auNqUo=w72",
+    "alex-isley-westside-instrumental": "https://lh3.googleusercontent.com/d/1MRm14JLjUOjSFWgSU3058fvVP_NxhDkb=w72",
+    "boz-scaggs-lowdown-instrumental": "https://lh3.googleusercontent.com/d/1Wa6e4NDCUvQZbyyAIw45ju6GEqKKXjbi=w72",
+    "jodeci-freekn-you-instrumental": "https://lh3.googleusercontent.com/d/1n9OS06DPGS1brSr_4NCWWJceF-WfnfHj=w72",
+    "daniel-caesar-get-you-instrumental": "https://lh3.googleusercontent.com/d/17NLtsy4RCglLoBhAYqgXKRaPn5yhRh1E=w72",
+    "sault-why-why-why-why-why-instrumental": "https://lh3.googleusercontent.com/d/1TCiqZflG-y_uT5Ms1lbiQzO1N9P8rxQ0=w72",
+    "joy-crookes-feet-dont-fail-me-now-instrumental": "https://lh3.googleusercontent.com/d/1DNuATtD4yk6k1-r4_JmjmLcr-NKCoaq4=w72",
+    "nirvana-the-man-who-sold-the-world-instrumental": "https://lh3.googleusercontent.com/d/1xo57ZP484DPO6CEHW-0_vOyjEQrLXTz6=w72",
     "nirvana-come-as-you-are-instrumental": "https://lh3.googleusercontent.com/d/1_Byy3iBprlR0gghR1eCMe10z5sOVIq-X=w72",
     "betcover-yurei-instrumental": "https://lh3.googleusercontent.com/d/1iA0Y0AyCVNmaUUYhBLMQDIYlE1lsLJ4C=w72",
     "betcover-tooi-tooi-shinseki-instrumental": "https://lh3.googleusercontent.com/d/1iA0Y0AyCVNmaUUYhBLMQDIYlE1lsLJ4C=w72",
@@ -498,6 +519,8 @@
     "c418-mellohi": "https://lh3.googleusercontent.com/d/1SB3tZ2FY2l8NW8_5vDRYbQhRrpfffbSN=w72",
     "momoe-yamaguchi-playback-part2-instrumental": "https://lh3.googleusercontent.com/d/16QcJTd0s3_LsOzatYlWy4dJCBlt93boM=w72",
     "the-ultraworld-instrumental": "https://lh3.googleusercontent.com/d/1c_nNFPdNqt_d6lAmemK8s4htM9dKVURv=w72",
+    "jockstrap-acid-instrumental": "https://lh3.googleusercontent.com/d/13DvbKuXI_4Y3bRvMyAgGezVJOreQkEPU=w72",
+    "jockstrap-the-city-instrumental": "https://lh3.googleusercontent.com/d/13DvbKuXI_4Y3bRvMyAgGezVJOreQkEPU=w72",
     "jackie-gleason-you-ve-changed-instrumental": "https://lh3.googleusercontent.com/d/16muqXMQzhOKc2_cz57uqv5e6YdUFk80A=w72",
     "jackie-gleason-coquette-instrumental": "https://lh3.googleusercontent.com/d/16muqXMQzhOKc2_cz57uqv5e6YdUFk80A=w72",
     "jackie-gleason-did-i-remember-instrumental": "https://lh3.googleusercontent.com/d/16muqXMQzhOKc2_cz57uqv5e6YdUFk80A=w72",
@@ -522,6 +545,7 @@
     "jackie-gleason-five-foot-two-eyes-of-blue-has-anybody-seen-my-girl-instrumental": "https://lh3.googleusercontent.com/d/16muqXMQzhOKc2_cz57uqv5e6YdUFk80A=w72",
     "jackie-gleason-september-song-instrumental": "https://lh3.googleusercontent.com/d/16muqXMQzhOKc2_cz57uqv5e6YdUFk80A=w72",
     "jackie-gleason-i-can-t-believe-that-you-re-in-love-with-me-instrumental": "https://lh3.googleusercontent.com/d/16muqXMQzhOKc2_cz57uqv5e6YdUFk80A=w72",
+    "sumireiro-no-namida-instrumental": "https://lh3.googleusercontent.com/d/1nYivGitEtGMdoMLA7FDOdJSVCao3mTdI=w72",
   };
   function jacketOf(t) { return JACKETS[t.id] || ""; }
   function trackOf(id) {
@@ -714,23 +738,23 @@
     '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">フラットに戻す</button></div>' +
     '<div style="display:flex;align-items:center;gap:4px;padding:2px 0">' +
     '<span style="flex:1;font-size:14px;line-height:1.3">サウンド</span>' +
-    '<button type="button" id="hvBgmSoundOn" aria-pressed="false" style="padding:6px 14px;font-family:inherit;font-size:14px;cursor:pointer;'
-    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;'
-    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;'
+    '<button type="button" id="hvBgmSoundOn" aria-pressed="false" style="padding:6px 14px;font-family:inherit;font-size:14px;cursor:pointer;' +
+    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;' +
+    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;' +
     '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">オン</button>' +
-    '<button type="button" id="hvBgmSoundOff" aria-pressed="false" style="padding:6px 14px;font-family:inherit;font-size:14px;cursor:pointer;'
-    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;'
-    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;'
+    '<button type="button" id="hvBgmSoundOff" aria-pressed="false" style="padding:6px 14px;font-family:inherit;font-size:14px;cursor:pointer;' +
+    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;' +
+    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;' +
     '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">オフ</button></div>' +
     '<div style="display:flex;align-items:center;gap:4px;padding:2px 0">' +
     '<span style="flex:1;font-size:14px;line-height:1.3">マナーモードでも音を出す</span>' +
-    '<button type="button" id="hvBgmMannerOn" aria-pressed="false" style="padding:6px 14px;font-family:inherit;font-size:14px;cursor:pointer;'
-    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;'
-    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;'
+    '<button type="button" id="hvBgmMannerOn" aria-pressed="false" style="padding:6px 14px;font-family:inherit;font-size:14px;cursor:pointer;' +
+    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;' +
+    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;' +
     '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">オン</button>' +
-    '<button type="button" id="hvBgmMannerOff" aria-pressed="false" style="padding:6px 14px;font-family:inherit;font-size:14px;cursor:pointer;'
-    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;'
-    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;'
+    '<button type="button" id="hvBgmMannerOff" aria-pressed="false" style="padding:6px 14px;font-family:inherit;font-size:14px;cursor:pointer;' +
+    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;' +
+    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;' +
     '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">オフ</button></div>' +
     '</div>' +
     '<div style="padding:4px 4px 0"><input id="hvBgmSearch" type="search" placeholder="曲名・アーティストで検索" ' +
@@ -792,7 +816,7 @@
     if (volValEl) volValEl.textContent =
       Math.round(vol() * 100) + "%";
   });
-  searchEl.addEventListener("input", function () {
+  if (searchEl) searchEl.addEventListener("input", function () {
     searchQuery = searchEl.value.trim().toLowerCase();
     renderList();
   });
@@ -911,7 +935,7 @@
   var orderEl = panel.querySelector("#hvBgmOrder");
   var orderBarEl = panel.querySelector("#hvBgmOrderBar");
   var orderNoteEl = panel.querySelector("#hvBgmOrderNote");
-  shuffleEl.addEventListener("click", function () {
+  if (shuffleEl) shuffleEl.addEventListener("click", function () {
     audioUnlocked = true;
     orderEditing = false;
     bgmMode = (bgmMode === "shuffle") ? "loop" : "shuffle";
@@ -928,13 +952,14 @@
       if (pick) selectTrack(pick, zone, true);
     }
   });
-  orderEl.addEventListener("click", function () {
+  if (orderEl) orderEl.addEventListener("click", function () {
     audioUnlocked = true;
     orderEditing = !orderEditing;
     if (orderEditing) noteEl.textContent = "";
     sync();
   });
-  panel.querySelector("#hvBgmOrderClear").addEventListener("click", function () {
+  var orderClearEl = panel.querySelector("#hvBgmOrderClear");
+  if (orderClearEl) orderClearEl.addEventListener("click", function () {
     /* clearing in normal display clears only what is
        visible there; hidden devOnly entries stay saved */
     bgmQueue = bgmQueue.filter(function (id) {
@@ -942,7 +967,8 @@
     });
     saveBgmMode(); sync();
   });
-  panel.querySelector("#hvBgmOrderPlay").addEventListener("click", function () {
+  var orderPlayEl = panel.querySelector("#hvBgmOrderPlay");
+  if (orderPlayEl) orderPlayEl.addEventListener("click", function () {
     audioUnlocked = true;
     if (!effectiveQueue().length) {
       noteEl.textContent = "先にアルバムを押して曲を並べてね";
@@ -1169,7 +1195,8 @@
     sync();
   }
   btn.addEventListener("click", function () { setList(!listOpen); });
-  panel.querySelector("#hvBgmClose").addEventListener("click", function () { setList(false); });
+  var closeEl = panel.querySelector("#hvBgmClose");
+  if (closeEl) closeEl.addEventListener("click", function () { setList(false); });
   document.addEventListener("pointerdown", function (e) {
     if (!listOpen) return;
     if (panel.contains(e.target) || btn.contains(e.target)) return;

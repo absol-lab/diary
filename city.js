@@ -1,7 +1,7 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). SimCity (取手駅東口). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 (function(){
   var st=document.createElement('style');
-  st.textContent="#simCity{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:120;display:none;flex-direction:column;overflow:hidden;box-sizing:border-box;padding-bottom:calc(48px + env(safe-area-inset-bottom,0px));background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:flex-start;align-content:flex-start;height:80px;box-sizing:border-box;overflow:hidden;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-titlebar,#simCity #scMenuBar,#simCity .sc-status,#simCity .sc-msg{flex:none}\n#simCity .sc-main{flex:1 1 auto;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:39px;display:flex;flex-direction:column;gap:1px;padding:2px 1px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;box-sizing:border-box;width:100%;min-height:33px;padding:1px 0;font-family:inherit;font-size:9px;line-height:1.1;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:6px;margin:0 3px 1px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1 1 auto;position:relative;min-width:0;min-height:0;background:#5d8a4a}\n#simCity .sc-stage>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:auto}\n#simCity #scCanvas{image-rendering:pixelated}\n#simCity #scLabels{z-index:2;pointer-events:none;image-rendering:auto}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px;font-size:15px;line-height:1.35;height:74px;box-sizing:border-box;overflow:hidden}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n#simCity .sc-rotbtn{position:absolute;top:8px;z-index:3;display:none;width:48px;height:40px;font-family:inherit;font-size:19px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-rotbtn:active{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080)}\n#simCity #scRotL{right:62px}#simCity #scRotR{right:8px}\n#simCity.interior .sc-rotbtn{display:block}\n@media (orientation:landscape) and (max-height:540px){\n#simCity{padding-bottom:calc(42px + env(safe-area-inset-bottom,0px))}\n#simCity .sc-titlebar{padding:2px calc(6px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:14px;line-height:1.15}\n#simCity #scMenuBar{display:flex;align-items:stretch}\n#simCity .sc-menubar{flex:none;height:22px}\n#simCity .sc-infostrip{flex:1 1 auto;min-width:0;height:22px;border-bottom:1px solid #808080}\n#simCity .sc-status{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;height:auto;gap:2px 8px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25}\n#simCity .sc-tools{width:calc(54px + env(safe-area-inset-left,0px));padding:2px 2px 2px calc(2px + env(safe-area-inset-left,0px))}\n#simCity .sc-tool{min-height:38px;font-size:12px}\n#simCity .sc-msg{height:32px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n}\n";
+  st.textContent="#simCity{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:120;display:none;flex-direction:column;overflow:hidden;box-sizing:border-box;padding-bottom:calc(48px + env(safe-area-inset-bottom,0px));background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:flex-start;align-content:flex-start;height:80px;box-sizing:border-box;overflow:hidden;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-titlebar,#simCity #scMenuBar,#simCity .sc-status,#simCity .sc-msg{flex:none}\n#simCity .sc-main{flex:1 1 auto;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:39px;display:flex;flex-direction:column;gap:1px;padding:2px 1px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;box-sizing:border-box;width:100%;min-height:33px;padding:1px 0;font-family:inherit;font-size:9px;line-height:1.1;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:6px;margin:0 3px 1px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1 1 auto;position:relative;min-width:0;min-height:0;background:#5d8a4a}\n#simCity .sc-stage>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:auto}\n#simCity #scCanvas{image-rendering:pixelated}\n#simCity #scLabels{z-index:2;pointer-events:none;image-rendering:auto}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px;font-size:15px;line-height:1.35;height:74px;box-sizing:border-box;overflow:hidden}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n#simCity .sc-rotbtn{position:absolute;top:8px;z-index:3;display:none;width:48px;height:40px;font-family:inherit;font-size:19px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-rotbtn:active{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080)}\n#simCity #scRotL{right:62px}#simCity #scRotR{right:8px}\n#simCity.interior .sc-rotbtn{display:block}\n#simCity.train-interior .sc-rotbtn{display:none}\n@media (orientation:landscape) and (max-height:540px){\n#simCity{padding-bottom:calc(42px + env(safe-area-inset-bottom,0px))}\n#simCity .sc-titlebar{padding:2px calc(6px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:14px;line-height:1.15}\n#simCity #scMenuBar{display:flex;align-items:stretch}\n#simCity .sc-menubar{flex:none;height:22px}\n#simCity .sc-infostrip{flex:1 1 auto;min-width:0;height:22px;border-bottom:1px solid #808080}\n#simCity .sc-status{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;height:auto;gap:2px 8px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25}\n#simCity .sc-tools{width:calc(54px + env(safe-area-inset-left,0px));padding:2px 2px 2px calc(2px + env(safe-area-inset-left,0px))}\n#simCity .sc-tool{min-height:38px;font-size:12px}\n#simCity .sc-msg{height:32px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n}\n";
   document.head.appendChild(st);
   var wrap=document.createElement('div');
   wrap.innerHTML="<div id=\"simCity\" role=\"dialog\" aria-label=\"Dampcity 東京湾岸\">\n  <div class=\"sc-titlebar\"><span class=\"sc-title\">東京湾岸 - Dampcity v"+(typeof APP_VERSION!=='undefined'?APP_VERSION:'')+"</span></div>\n  <div class=\"sc-status\" id=\"scStatus\"></div>\n  <div class=\"sc-main\">\n    <div class=\"sc-tools\" id=\"scTools\"></div>\n    <div class=\"sc-stage\" id=\"scStage\">\n      <canvas id=\"scCanvas\" aria-label=\"取手駅東口の街。指1本のドラッグで回転、指2本で拡大と移動、建物をタップで中へ。中ではドラッグで部屋を回転\"></canvas>\n      <canvas id=\"scLabels\" aria-hidden=\"true\"></canvas>\n      <button type=\"button\" class=\"sc-back\" id=\"scBack\">‹ 街へ戻る</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotL\" aria-label=\"部屋を左へ回転\">↺</button><button type=\"button\" class=\"sc-rotbtn\" id=\"scRotR\" aria-label=\"部屋を右へ回転\">↻</button>\n    </div>\n  </div>\n  <div class=\"sc-msg\" id=\"scMsg\"></div>\n</div>\n";
@@ -836,8 +836,9 @@ var resetBtn=document.createElement("button");resetBtn.type="button";resetBtn.cl
 resetBtn.innerHTML='<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" style="display:block;margin:0 auto;image-rendering:pixelated"><path d="M5 7h4v18H5zM27 7v18L16 16zM17 7v18L6 16z" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="miter"/></svg>';resetBtn.setAttribute("aria-label","最初に戻す");resetBtn.title="最初に戻す";
 resetBtn.addEventListener("click",function(){
  if(window.confirm("東京湾岸の街を最初の姿に戻す？")){baseMap();densifyHouses();
-  resetDestruction();interior=null;
-  root.classList.remove("interior");msg="東京湾岸の街";save();updateStatus();}});
+  resetDestruction();interior=null;trainInterior=null;
+  root.classList.remove("interior");
+  root.classList.remove("train-interior");msg="東京湾岸の街";save();updateStatus();}});
 toolsEl.appendChild(resetBtn);
 var labelsBtn=document.createElement("button");labelsBtn.type="button";
 labelsBtn.className="sc-tool";labelsBtn.setAttribute("aria-pressed","true");
@@ -1166,6 +1167,14 @@ ghostBtn.addEventListener("click",function(){
  msg="幽霊視点：立つ場所をマップで押して（建物の中・海の上でも可）";
  updateStatus();});
 toolsEl.appendChild(ghostBtn);
+/* Tobita feedback 2026-12-18 23:04 / Shoma 23:21:
+   ride the passing train -- one-point Japanese car. */
+var trainBtn=document.createElement("button");trainBtn.type="button";
+trainBtn.className="sc-tool";
+trainBtn.innerHTML='<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" style="display:block;margin:0 auto;image-rendering:pixelated"><rect x="6" y="3" width="20" height="19" fill="#d7dee2" stroke="#222" stroke-width="1.6"/><rect x="9" y="6" width="14" height="7" fill="#24384a"/><rect x="6" y="15" width="20" height="3" fill="#1a7a8c"/><circle cx="11" cy="20" r="1.8" fill="#f2d06b"/><circle cx="21" cy="20" r="1.8" fill="#f2d06b"/><path d="M10 22 L6 29 M22 22 L26 29 M16 22 L16 29" stroke="#222" stroke-width="1.8"/></svg>';
+trainBtn.setAttribute("aria-label","電車に入る");trainBtn.title="電車に入る";
+trainBtn.addEventListener("click",function(){enterTrainInterior();});
+toolsEl.appendChild(trainBtn);
 /* v7.21 (Shoma 17:58-18:00): from the helicopter's own
    seat the searchlight aims where he is looking, the
    machine can be flown with the stick / WASD, and two
@@ -5430,7 +5439,7 @@ function drawLabels(){
  if(!_flash&&drawLabels._sig===_sig)return;
  drawLabels._sig=_flash?null:_sig;
  lctx.clearRect(0,0,viewW,viewH);
- if(!interior&&!(streetMode&&streetCam.heli))drawCompass();
+ if(!interior&&!trainInterior&&!(streetMode&&streetCam.heli))drawCompass();
  if(_plate){
   lctx.font="17px DotGothic16,sans-serif";
   lctx.textAlign="left";lctx.textBaseline="top";
@@ -7716,7 +7725,14 @@ function updateTrain(dt){
   }
  }
  if(trainS>pathLen(JOBAN)+9||trainS<-11){
-  trainCars.length=0;trainWait=7+rnd()*8;trainS=-6;trainSpeed=0;
+  if(typeof trainInterior!=="undefined"&&trainInterior&&
+     trainCars.some(function(tc){return tc.state==="drive";})){
+   /* riding: the line continues, wrap to the start
+      instead of vanishing under the passenger */
+   trainS=-6;
+  }else{
+   trainCars.length=0;trainWait=7+rnd()*8;trainS=-6;trainSpeed=0;
+  }
  }
 }
 
@@ -27899,6 +27915,570 @@ function drawCity(dt){
  ctx.restore();
  drawGrain(w,h);
 }
+/* ---------- train interior ---------- */
+/* Tobita feedback 2026-12-18 23:04, Shoma approved
+   23:21 「電車内画面をやる」; 23:21 「家の内装作った時
+   みたいな感じでいいよ」 -- same build as the house
+   interior: procedural materials with grain, seams,
+   dirt and wear, real-time light, nothing a flat slab.
+   One-point perspective down a Japanese commuter car:
+   ロングシート both sides, 吊り革, poles, 中吊り ads,
+   posters, above-door displays, 優先席 at the ends.
+   Crowd follows the real clock in ten steps from empty
+   to packed; the step number is never shown. Entry is
+   tapping the passing train or the left 電車 tool; the
+   usual 街へ戻る button leaves. No new assets, no new
+   sound (real samples only, and none is bundled for a
+   car interior), BGM keeps playing. */
+var trainInterior=null;
+function trainCrowdLevel(hour,weekend){
+ /* anchors: hour -> step 1 (empty) .. 10 (packed) */
+ var A=[[0,2],[4.5,1],[5.5,3],[6.5,6],[7.5,10],[8.5,9],
+  [9.5,6],[10.5,4],[12,4],[13,4],[15,5],[16.5,6],
+  [17.5,8],[18.5,9],[19.5,8],[20.5,6],[21.5,5],
+  [22.5,4],[23.5,3],[24,2]];
+ var h=((hour%24)+24)%24,v=A[A.length-1][1];
+ for(var i=1;i<A.length;i++){
+  if(h<=A[i][0]){
+   var a=A[i-1],b=A[i];
+   v=a[1]+(b[1]-a[1])*(h-a[0])/(b[0]-a[0]);break;
+  }
+ }
+ if(weekend)v=Math.min(v,2+v*0.45);
+ return Math.max(1,Math.min(10,Math.round(v)));
+}
+function trainCrowdNow(){
+ var n=torideNowParts(),wd="";
+ try{wd=new Intl.DateTimeFormat("en-US",
+  {timeZone:"Asia/Tokyo",weekday:"short"}).format(new Date());
+ }catch(e){}
+ return trainCrowdLevel(n.hour+n.minute/60,
+  wd==="Sat"||wd==="Sun");
+}
+function enterTrainInterior(){
+ var live=trainCars.some(function(tc){
+  return tc.state==="drive"&&tc.x>-90;});
+ if(!live){
+  if(!trainCars.length)trainReset();
+  msg="電車はまだ来ていない。少し待ってからもう一度";
+  updateStatus();return false;
+ }
+ interior=null;interiorPerson=null;
+ trainInterior={lookX:0,lookY:0,t:0,scroll:0,
+  level:trainCrowdNow(),seed:Math.floor(rnd()*1e6)};
+ root.classList.add("interior");
+ root.classList.add("train-interior");
+ msg="電車の中。ドラッグで見回せる";
+ updateStatus();return true;
+}
+function exitTrainInterior(text){
+ trainInterior=null;
+ root.classList.remove("interior");
+ root.classList.remove("train-interior");
+ msg=text||"街に戻った";updateStatus();
+}
+function cityTrainPick(px,py){
+ var best=null,bd=58;
+ trainCars.forEach(function(tc){
+  if(tc.state!=="drive"||tc.x<-90)return;
+  var c=proj(tc.x,tc.y,elevAt(tc.x,tc.y)+8);
+  var d=Math.hypot(px-c[0],py-c[1]);
+  if(d<bd){bd=d;best=tc;}
+ });
+ return best;
+}
+function drawTrainInterior(dt){
+ if(typeof gl3!=="undefined"){gl3.on=false;
+  if(gl3.canvas)gl3.canvas.style.display="none";}
+ var ti=trainInterior;
+ ti.t+=dt;
+ /* the train keeps running under the viewer; if it is
+    wrecked or gone the ride ends back on the street */
+ updateTrain(dt);
+ var live=trainCars.some(function(tc){
+  return tc.state==="drive"&&tc.x>-90;});
+ if(!live){exitTrainInterior("電車が止まった。街へ戻った");return;}
+ ti.level=trainCrowdNow();
+ ti.scroll+=Math.max(0.4,trainSpeed)*dt*2.6;
+ var w=canvas.clientWidth,h=canvas.clientHeight;
+ var env=null;try{env=cityEnv();}catch(e){}
+ var dl=env?env.daylight:0.7,night=env?env.night:0;
+ /* carriage sway: the whole car breathes sideways,
+    straps and hanging ads lag behind it */
+ var sway=Math.sin(ti.t*1.7)*2.2+Math.sin(ti.t*4.3)*0.7;
+ var vx=w/2+ti.lookX+sway,vy=h*0.44+ti.lookY;
+ var unit=Math.min(w*0.46,h*0.40);
+ function P(x,y,z){
+  var f=3.4/(3.4+z);
+  return [vx+x*unit*f,vy-(y-1.52)*unit*f,f];
+ }
+ function poly(pts,fill,stroke){
+  ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);
+  for(var i=1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1]);
+  ctx.closePath();ctx.fillStyle=fill;ctx.fill();
+  if(stroke!==false){ctx.strokeStyle="rgba(20,16,10,.28)";
+   ctx.lineWidth=1;ctx.stroke();}
+ }
+ function seg(a,b,color,width){
+  ctx.strokeStyle=color;ctx.lineWidth=width||1;
+  ctx.lineCap="round";ctx.beginPath();
+  ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+ }
+ function quad(x1,y1,x2,y2,z,fill){
+  poly([P(x1,y1,z),P(x2,y1,z),P(x2,y2,z),P(x1,y2,z)],fill);
+ }
+ function sideQuad(side,y1,y2,z1,z2,fill){
+  poly([P(side*1.45,y1,z1),P(side*1.45,y1,z2),
+   P(side*1.45,y2,z2),P(side*1.45,y2,z1)],fill);
+ }
+ function hash(n){var s=Math.sin(n*127.1+ti.seed)*43758.5453;
+  return s-Math.floor(s);}
+ var Z=20; /* far gangway wall */
+ /* --- shell: ceiling, floor, walls, end wall --- */
+ var ceilG=ctx.createLinearGradient(0,0,0,vy);
+ ceilG.addColorStop(0,"#cfc8b8");ceilG.addColorStop(1,"#efe9da");
+ poly([P(-1.45,2.35,0),P(1.45,2.35,0),P(1.45,2.35,Z),
+  P(-1.45,2.35,Z)],ceilG);
+ var floorG=ctx.createLinearGradient(0,vy,0,h);
+ floorG.addColorStop(0,"#8d8578");floorG.addColorStop(1,"#5d574e");
+ poly([P(-1.45,0,0),P(1.45,0,0),P(1.45,0,Z),P(-1.45,0,Z)],floorG);
+ [-1,1].forEach(function(side){
+  var wg=ctx.createLinearGradient(side<0?0:w,0,vx,0);
+  wg.addColorStop(0,"#b9b2a2");wg.addColorStop(1,"#e6dfcf");
+  sideQuad(side,0,2.35,0,Z,wg);
+ });
+ quad(-1.45,0,1.45,2.35,Z,"#ddd5c2");
+ [-1,1].forEach(function(side){
+  sideQuad(side,0,0.12,0,Z,"rgba(90,80,64,.55)");
+  sideQuad(side,0.92,0.98,0,Z,"rgba(120,108,86,.5)");
+  for(var wz=0.5;wz<Z;wz+=1)
+   seg(P(side*1.45,0.12,wz),P(side*1.45,2.35,wz),
+    "rgba(90,80,64,.22)",1);
+ });
+ /* floor vinyl: seams, speckles, scuffs by the doors */
+ var i,z;
+ for(z=1;z<Z;z+=1)seg(P(-1.45,0.005,z),P(1.45,0.005,z),
+  "rgba(30,26,20,.20)",1);
+ [-0.72,0,0.72].forEach(function(x){
+  seg(P(x,0.005,0),P(x,0.005,Z),"rgba(30,26,20,.16)",1);});
+ for(i=0;i<130;i++){
+  var sx=-1.4+hash(i*3+1)*2.8,sz=hash(i*3+2)*Z;
+  var sp=P(sx,0.006,sz);
+  ctx.fillStyle=hash(i)>0.5?"rgba(255,250,235,.13)":
+   "rgba(25,20,14,.16)";
+  ctx.fillRect(sp[0],sp[1],Math.max(1,3*sp[2]),
+   Math.max(1,2*sp[2]));
+ }
+ /* ceiling panels, light strips, AC louvres */
+ [-0.95,-0.48,0,0.48,0.95].forEach(function(x){
+  seg(P(x,2.345,0),P(x,2.345,Z),"rgba(90,80,60,.25)",1);});
+ [-0.62,0.62].forEach(function(x){
+  poly([P(x-0.14,2.34,0),P(x+0.14,2.34,0),
+   P(x+0.14,2.34,Z),P(x-0.14,2.34,Z)],
+   "rgba(255,248,220,.92)",false);
+  poly([P(x-0.30,2.33,0),P(x+0.30,2.33,0),
+   P(x+0.30,2.33,Z),P(x-0.30,2.33,Z)],
+   "rgba(255,240,195,.16)",false);
+ });
+ for(z=1.2;z<Z;z+=1.6){
+  seg(P(-0.34,2.34,z),P(0.34,2.34,z),
+   "rgba(80,72,55,.4)",Math.max(1,2.4*P(0,2.34,z)[2]));
+ }
+ /* --- bays far to near: windows, doors, ads, seats --- */
+ var doors=[2.2,7.2,12.2,17.2];
+ function isDoor(zc){
+  return doors.some(function(d){return Math.abs(zc-d)<0.85;});
+ }
+ var adTexts=[["取手の朝","一日の始まりに"],["定期券は","スマホで買える"],
+  ["忘れ物に","ご注意ください"],["優先席では","お譲りください"],
+  ["常磐線","取手・柏・上野"],["マナーを守って","快適な車内を"]];
+ var adCols=["#2e6f8e","#b8543e","#3e7a4e","#c9862b","#5a4e8c","#8c3e5a"];
+ function drawWindowBay(side,z1,z2){
+  /* outside: sky by real light, ground and poles rushing */
+  var a=P(side*1.45,1.88,z1),b=P(side*1.45,1.88,z2),
+      c=P(side*1.45,1.04,z2),d=P(side*1.45,1.04,z1);
+  ctx.save();ctx.beginPath();
+  ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);
+  ctx.lineTo(c[0],c[1]);ctx.lineTo(d[0],d[1]);
+  ctx.closePath();ctx.clip();
+  var sky=ctx.createLinearGradient(0,Math.min(a[1],b[1]),0,
+   Math.max(c[1],d[1]));
+  sky.addColorStop(0,night>0.5?"#101826":
+   "rgb("+Math.round(120+90*dl)+","+
+   Math.round(160+60*dl)+","+Math.round(195+40*dl)+")");
+  sky.addColorStop(0.72,night>0.5?"#1c2636":"#cfd8cf");
+  sky.addColorStop(1,night>0.5?"#0c1016":"#7d8a72");
+  ctx.fillStyle=sky;
+  ctx.fillRect(Math.min(a[0],b[0],c[0],d[0])-4,
+   Math.min(a[1],b[1])-4,
+   Math.abs(Math.max(a[0],b[0],c[0],d[0])-
+    Math.min(a[0],b[0],c[0],d[0]))+8,
+   Math.abs(Math.max(c[1],d[1])-Math.min(a[1],b[1]))+8);
+  /* passing houses / poles, streaked by speed */
+  for(var k=0;k<5;k++){
+   var ph=((hash(z1*7+k*13+side)*3+ti.scroll*0.55+k*0.8)%3)/3;
+   var pz=z1+(z2-z1)*ph,pp=P(side*1.45,1.04,pz);
+   var phgt=(26+hash(k+z1)*30)*pp[2];
+   ctx.fillStyle=night>0.5?"rgba(255,205,130,.75)":
+    "rgba(70,80,88,.55)";
+   ctx.fillRect(pp[0]-2*pp[2],pp[1]-phgt,
+    Math.max(1.5,5*pp[2]),phgt);
+  }
+  if(night>0.4){ /* interior reflected in the glass */
+   ctx.fillStyle="rgba(255,240,205,"+(0.10*night)+")";
+   ctx.fillRect(Math.min(a[0],d[0]),Math.min(a[1],b[1]),
+    Math.abs(b[0]-a[0])+8,Math.abs(d[1]-a[1]));
+  }
+  ctx.restore();
+  poly([a,b,c,d],"rgba(0,0,0,0)");
+  /* frame, centre mullion, sill dirt */
+  seg(P(side*1.45,1.46,z1),P(side*1.45,1.46,z2),
+   "rgba(60,55,45,.65)",Math.max(1,2.2*a[2]));
+  var zm=(z1+z2)/2;
+  seg(P(side*1.45,1.04,zm),P(side*1.45,1.88,zm),
+   "rgba(60,55,45,.55)",Math.max(1,2*a[2]));
+  sideQuad(side,0.96,1.04,z1,z2,"rgba(105,95,75,.55)");
+ }
+ function drawDoor(side,zc){
+  var z1=zc-0.72,z2=zc+0.72;
+  sideQuad(side,0.02,2.02,z1,z2,"#c9c2b0");
+  sideQuad(side,0.02,2.02,zc-0.03,zc+0.03,"#4c463c");
+  [zc-0.36,zc+0.36].forEach(function(zz){
+   sideQuad(side,1.02,1.80,zz-0.26,zz+0.26,
+    night>0.5?"#141c28":"#aebfc2");
+   sideQuad(side,0.10,0.92,zz-0.30,zz+0.30,
+    "rgba(120,110,90,.35)");
+  });
+  /* above-door display: next stop, teal Joban band */
+  var da=P(side*1.44,2.02,z1),db=P(side*1.44,2.02,z2),
+      dc=P(side*1.44,2.24,z2),dd=P(side*1.44,2.24,z1);
+  poly([da,db,dc,dd],"#10151c");
+  var fs=Math.max(5,15*da[2]);
+  if(fs>6){
+   ctx.save();
+   ctx.translate((da[0]+db[0])/2,(da[1]+dc[1])/2);
+   ctx.fillStyle="#39d0c4";ctx.font="bold "+fs+"px DotGothic16,sans-serif";
+   ctx.textAlign="center";ctx.textBaseline="middle";
+   ctx.fillText(zc<8?"次は 取手":"まもなく 柏",0,0);
+   ctx.restore();
+  }
+  seg(P(side*1.44,2.26,z1),P(side*1.44,2.26,z2),
+   "#1a7a8c",Math.max(1,3*da[2]));
+ }
+ function drawPoster(side,z1,z2,idx){
+  var a=P(side*1.44,1.94,z1),b=P(side*1.44,1.94,z2),
+      c=P(side*1.44,2.30,z2),d=P(side*1.44,2.30,z1);
+  poly([a,b,c,d],"#f4efe2");
+  var head=P(side*1.44,2.18,(z1+z2)/2);
+  ctx.fillStyle=adCols[idx%adCols.length];
+  ctx.beginPath();
+  ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);
+  ctx.lineTo(P(side*1.44,2.12,z2)[0],P(side*1.44,2.12,z2)[1]);
+  ctx.lineTo(P(side*1.44,2.12,z1)[0],P(side*1.44,2.12,z1)[1]);
+  ctx.closePath();ctx.fill();
+  var fs=Math.max(4,13*a[2]);
+  if(fs>5.5){
+   ctx.save();ctx.translate(head[0],head[1]+fs*0.4);
+   ctx.fillStyle="#33302a";
+   ctx.font=fs+"px DotGothic16,sans-serif";
+   ctx.textAlign="center";ctx.textBaseline="middle";
+   ctx.fillText(adTexts[idx%adTexts.length][0],0,0);
+   ctx.font=Math.max(4,fs*0.72)+"px DotGothic16,sans-serif";
+   ctx.fillStyle="#6a6355";
+   ctx.fillText(adTexts[idx%adTexts.length][1],0,fs*1.05);
+   ctx.restore();
+  }
+ }
+ function drawSeatRun(side,z1,z2,priority){
+  /* ロングシート: moquette with seams and wear, back
+     cushion, end stanchions, heater shadow below */
+  var col=priority?"#7a4e6e":"#2c4c96";
+  var col2=priority?"#96688a":"#3d63b4";
+  /* backrest against the wall */
+  sideQuad(side,0.48,0.98,z1,z2,col);
+  sideQuad(side,0.90,0.98,z1,z2,col2);
+  /* seat cushion top, front face */
+  poly([P(side*0.92,0.46,z1),P(side*0.92,0.46,z2),
+   P(side*1.45,0.50,z2),P(side*1.45,0.50,z1)],col2);
+  poly([P(side*0.92,0.14,z1),P(side*0.92,0.14,z2),
+   P(side*0.92,0.46,z2),P(side*0.92,0.46,z1)],col);
+  /* cushion seams + moquette speckle */
+  for(var zz=z1+0.45;zz<z2-0.1;zz+=0.45){
+   seg(P(side*0.92,0.46,zz),P(side*1.45,0.50,zz),
+    "rgba(10,16,40,.4)",1);
+   seg(P(side*1.44,0.50,zz),P(side*1.44,0.96,zz),
+    "rgba(10,16,40,.35)",1);
+  }
+  for(var k=0;k<26;k++){
+   var pz=z1+hash(k*7+z1*3+side)*(z2-z1);
+   var pp=P(side*(0.98+hash(k+z2)*0.42),0.47,pz);
+   ctx.fillStyle="rgba(220,230,255,.16)";
+   ctx.fillRect(pp[0],pp[1],Math.max(1,2.4*pp[2]),1.4);
+  }
+  /* under-seat shadow / heater grille */
+  poly([P(side*0.94,0.02,z1),P(side*0.94,0.02,z2),
+   P(side*0.94,0.14,z2),P(side*0.94,0.14,z1)],
+   "rgba(40,34,26,.75)");
+  /* end stanchion poles with curved top */
+  [z1,z2].forEach(function(ze){
+   seg(P(side*0.92,0.02,ze),P(side*0.92,1.86,ze),
+    "#b9bec2",Math.max(1.4,4.4*P(side*0.92,1,ze)[2]));
+   seg(P(side*0.92,1.86,ze),P(side*1.30,2.02,ze),
+    "#b9bec2",Math.max(1.2,3.6*P(side*0.92,1,ze)[2]));
+  });
+  if(priority){
+   var pa=P(side*1.44,1.30,(z1+z2)/2);
+   if(pa[2]>0.34){
+    ctx.fillStyle="#f4efe2";
+    var pw=54*pa[2],ph=20*pa[2];
+    ctx.fillRect(pa[0]-pw/2,pa[1]-ph/2,pw,ph);
+    ctx.fillStyle="#7a4e6e";
+    ctx.font=Math.max(6,12*pa[2])+"px DotGothic16,sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText("優先席",pa[0],pa[1]+1);
+   }
+  }
+ }
+ var bay;
+ for(bay=19;bay>=0;bay--){
+  var bz1=bay,bz2=bay+1,zc=bay+0.5;
+  [-1,1].forEach(function(side){
+   if(isDoor(zc)){ if(Math.abs(zc%5-2.2)<0.6)drawDoor(side,
+     doors.reduce(function(p2,d){
+      return Math.abs(d-zc)<Math.abs(p2-zc)?d:p2;},doors[0])); }
+   else{
+    drawWindowBay(side,bz1+0.06,bz2-0.06);
+    if(bay%2===0)drawPoster(side,bz1+0.10,bz2-0.10,
+     bay+(side>0?3:0));
+    drawSeatRun(side,bz1,bz2,bay>=18||bay<=0);
+   }
+  });
+ }
+ /* strap rails + 吊り革, swinging with the sway */
+ [-1,1].forEach(function(side){
+  seg(P(side*0.92,1.98,0),P(side*0.92,1.98,Z),
+   "#9aa0a4",Math.max(1.4,4*P(side*0.92,1.98,2)[2]));
+  for(var zz=0.4;zz<Z-0.4;zz+=0.62){
+   if(isDoor(zz))continue;
+   var top=P(side*0.92,1.98,zz);
+   var swing=Math.sin(ti.t*2.1+zz*0.7+side)*7*top[2]
+    +sway*top[2]*1.6;
+   var ringY=top[1]+34*top[2];
+   seg(top,[top[0]+swing*0.55,ringY-9*top[2]],
+    "rgba(70,66,58,.9)",Math.max(1,2.6*top[2]));
+   ctx.strokeStyle=(zz>17.5||zz<1.6)?"#d97c2b":"#e8e4da";
+   ctx.lineWidth=Math.max(1.4,4.6*top[2]);
+   ctx.beginPath();
+   ctx.ellipse(top[0]+swing,ringY,8.5*top[2],10.5*top[2],
+    swing*0.012,0,7);
+   ctx.stroke();
+  }
+ });
+ /* 中吊り hanging ads down the centre */
+ for(var az=3.4;az<Z-1;az+=4.6){
+  var at=P(0,2.30,az),asw=Math.sin(ti.t*1.9+az)*6*at[2]
+   +sway*at[2];
+  var aw=118*at[2],ah=40*at[2];
+  seg([at[0]-aw*0.32,at[1]],[at[0]-aw*0.32+asw*0.4,at[1]+10*at[2]],
+   "rgba(70,66,58,.8)",1.2);
+  seg([at[0]+aw*0.32,at[1]],[at[0]+aw*0.32+asw*0.4,at[1]+10*at[2]],
+   "rgba(70,66,58,.8)",1.2);
+  ctx.save();ctx.translate(at[0]+asw,at[1]+10*at[2]+ah/2);
+  ctx.rotate(asw*0.0016);
+  ctx.fillStyle="#f6f1e4";ctx.fillRect(-aw/2,-ah/2,aw,ah);
+  ctx.strokeStyle="rgba(20,16,10,.35)";ctx.strokeRect(-aw/2,-ah/2,aw,ah);
+  ctx.fillStyle=adCols[Math.floor(az)%adCols.length];
+  ctx.fillRect(-aw/2,-ah/2,aw,ah*0.34);
+  if(ah>13){
+   ctx.fillStyle="#33302a";
+   ctx.font=Math.max(6,ah*0.34)+"px DotGothic16,sans-serif";
+   ctx.textAlign="center";ctx.textBaseline="middle";
+   ctx.fillText(adTexts[Math.floor(az)%adTexts.length][0],
+    0,ah*0.16);
+  }
+  ctx.restore();
+ }
+ /* far gangway door, route strip, car plate */
+ quad(-0.42,0.02,0.42,2.02,Z-0.01,"#c4bca8");
+ quad(-0.30,1.05,0.30,1.80,Z-0.02,
+  night>0.5?"#121a26":"#9fb4b8");
+ seg(P(0,0.02,Z-0.02),P(0,2.02,Z-0.02),"#4c463c",2);
+ quad(-1.25,2.08,1.25,2.26,Z-0.01,"#f4efe2");
+ seg(P(-1.25,2.17,Z-0.02),P(1.25,2.17,Z-0.02),"#1a7a8c",3);
+ var plate=P(0.95,1.72,Z-0.02);
+ ctx.fillStyle="#33302a";
+ ctx.font="bold "+Math.max(6,17*plate[2])+
+  "px DotGothic16,sans-serif";
+ ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.fillText("3号車",plate[0],plate[1]);
+ /* --- passengers: seeded places, count by crowd step.
+    Seated fill first, then standing in the aisle holding
+    straps and poles; depth-sorted far to near. --- */
+ var level=ti.level;
+ var seatPlaces=[];
+ [-1,1].forEach(function(side){
+  for(var zz=0.55;zz<19.6;zz+=0.62){
+   if(isDoor(zz))continue;
+   seatPlaces.push({side:side,z:zz,
+    r:hash(zz*13+side*7)});
+  }
+ });
+ seatPlaces.sort(function(a,b){return a.r-b.r;});
+ var seatedN=Math.round(level/10*seatPlaces.length*0.92);
+ var standingN=level<=4?0:Math.round((level-4)*8);
+ var people=[];
+ seatPlaces.slice(0,seatedN).forEach(function(s2,i){
+  people.push({kind:"seat",side:s2.side,z:s2.z,seed:i*17+3});
+ });
+ for(i=0;i<standingN;i++){
+  var rz=0.8+hash(i*29+5)*18.4;
+  people.push({kind:"stand",z:rz,
+   x:(i%2?1:-1)*(0.30+hash(i*31+9)*0.48),seed:i*23+11});
+ }
+ people.sort(function(a,b){return b.z-a.z;});
+ var coats=["#2c2f38","#4a4038","#5c4a3a","#33404e","#6e3b3b",
+  "#3e5648","#7a6a52","#26262c","#8a7f72","#44506e"];
+ var skins=["#e8c39a","#dcb088","#c99a72","#f0cfa8"];
+ var hairs=["#1c1a18","#2e241c","#4a3826","#6e6258","#8a8078"];
+ function personHead(cx,cy,u,seed,tilt){
+  ctx.fillStyle=skins[seed%skins.length];
+  ctx.beginPath();
+  ctx.ellipse(cx,cy,0.105*u,0.125*u,tilt||0,0,7);ctx.fill();
+  ctx.fillStyle=hairs[seed%hairs.length];
+  ctx.beginPath();
+  ctx.ellipse(cx,cy-0.045*u,0.11*u,0.085*u,tilt||0,
+   Math.PI*0.95,Math.PI*2.05);ctx.fill();
+  if(seed%3===0){ /* longer hair down the sides */
+   ctx.fillRect(cx-0.115*u,cy-0.05*u,0.045*u,0.24*u);
+   ctx.fillRect(cx+0.07*u,cy-0.05*u,0.045*u,0.24*u);
+  }
+ }
+ people.forEach(function(p2){
+  var bobY=Math.sin(ti.t*3.1+p2.seed)*0.006;
+  if(p2.kind==="seat"){
+   var base=P(p2.side*1.16,0.50,p2.z);
+   var u=unit*base[2]*0.62;
+   var cx=base[0]+Math.sin(ti.t*1.7+p2.seed)*1.4*base[2];
+   var hipY=base[1],shY=hipY-0.52*u;
+   /* legs: thigh toward aisle, shin down, shoes */
+   var kneeX=cx-p2.side*0.34*u,kneeY=hipY+0.05*u;
+   ctx.strokeStyle=coats[(p2.seed+2)%coats.length];
+   ctx.lineWidth=Math.max(2,0.13*u);ctx.lineCap="round";
+   [-0.09,0.09].forEach(function(off){
+    ctx.beginPath();
+    ctx.moveTo(cx+off*u*0.4,hipY);
+    ctx.lineTo(kneeX+off*u,kneeY);
+    ctx.lineTo(kneeX+off*u,hipY+0.44*u);ctx.stroke();
+   });
+   ctx.fillStyle="#22201e";
+   [-0.09,0.09].forEach(function(off){
+    ctx.beginPath();
+    ctx.ellipse(kneeX+off*u-p2.side*0.05*u,hipY+0.47*u,
+     0.10*u,0.04*u,0,0,7);ctx.fill();
+   });
+   /* torso leaning on the backrest */
+   ctx.fillStyle=coats[p2.seed%coats.length];
+   ctx.beginPath();
+   ctx.moveTo(cx-0.21*u,hipY+0.04*u);
+   ctx.lineTo(cx-0.19*u,shY);
+   ctx.quadraticCurveTo(cx,shY-0.10*u,cx+0.19*u,shY);
+   ctx.lineTo(cx+0.21*u,hipY+0.04*u);
+   ctx.closePath();ctx.fill();
+   /* scarf / collar */
+   if(p2.seed%4===0){
+    ctx.fillStyle=["#a33b3b","#c9a13b","#3e6e8c"][p2.seed%3];
+    ctx.fillRect(cx-0.13*u,shY-0.02*u,0.26*u,0.10*u);
+   }
+   var sleep=p2.seed%5===0;
+   personHead(cx+(sleep?p2.side*0.07*u:0),
+    shY-0.20*u+bobY*u,u,p2.seed,sleep?0.35*p2.side:0);
+   if(!sleep&&p2.seed%2===0){ /* phone in both hands */
+    ctx.strokeStyle=coats[p2.seed%coats.length];
+    ctx.lineWidth=Math.max(2,0.09*u);
+    ctx.beginPath();
+    ctx.moveTo(cx-0.18*u,shY+0.08*u);
+    ctx.lineTo(cx-0.07*u,hipY-0.16*u);
+    ctx.moveTo(cx+0.18*u,shY+0.08*u);
+    ctx.lineTo(cx+0.07*u,hipY-0.16*u);ctx.stroke();
+    ctx.fillStyle="#14181e";
+    ctx.fillRect(cx-0.055*u,hipY-0.30*u,0.11*u,0.17*u);
+    ctx.fillStyle="rgba(190,220,255,.85)";
+    ctx.fillRect(cx-0.045*u,hipY-0.285*u,0.09*u,0.14*u);
+   }else if(p2.seed%3===0){ /* bag on the lap */
+    ctx.fillStyle=["#5a4632","#2e2e34","#7a3b3b"][p2.seed%3];
+    ctx.fillRect(cx-0.17*u,hipY-0.20*u,0.34*u,0.24*u);
+    ctx.strokeStyle="rgba(0,0,0,.4)";ctx.lineWidth=1;
+    ctx.strokeRect(cx-0.17*u,hipY-0.20*u,0.34*u,0.24*u);
+   }
+  }else{
+   var feet=P(p2.x,0,p2.z);
+   var u2=unit*feet[2]*0.62;
+   var cx2=feet[0]+Math.sin(ti.t*1.7+p2.seed)*2.2*feet[2];
+   var hipY2=feet[1]-0.88*u2,shY2=feet[1]-1.42*u2;
+   ctx.fillStyle="rgba(0,0,0,.26)";
+   ctx.beginPath();
+   ctx.ellipse(cx2,feet[1]+2,0.26*u2,0.07*u2,0,0,7);ctx.fill();
+   ctx.strokeStyle=coats[(p2.seed+3)%coats.length];
+   ctx.lineWidth=Math.max(2,0.12*u2);ctx.lineCap="round";
+   [-0.10,0.10].forEach(function(off){
+    ctx.beginPath();
+    ctx.moveTo(cx2+off*u2*0.5,hipY2);
+    ctx.lineTo(cx2+off*u2,feet[1]-0.03*u2);ctx.stroke();
+   });
+   ctx.fillStyle="#22201e";
+   [-0.10,0.10].forEach(function(off){
+    ctx.beginPath();
+    ctx.ellipse(cx2+off*u2,feet[1]-0.01*u2,
+     0.10*u2,0.04*u2,0,0,7);ctx.fill();
+   });
+   ctx.fillStyle=coats[p2.seed%coats.length];
+   ctx.beginPath();
+   ctx.moveTo(cx2-0.22*u2,hipY2+0.16*u2);
+   ctx.lineTo(cx2-0.20*u2,shY2);
+   ctx.quadraticCurveTo(cx2,shY2-0.10*u2,cx2+0.20*u2,shY2);
+   ctx.lineTo(cx2+0.22*u2,hipY2+0.16*u2);
+   ctx.closePath();ctx.fill();
+   /* one arm up to a strap, other holds phone or bag */
+   var sideUp=p2.x>=0?1:-1;
+   var hand=P(sideUp*0.92,1.80,p2.z);
+   ctx.strokeStyle=coats[p2.seed%coats.length];
+   ctx.lineWidth=Math.max(1.6,0.075*u2);
+   ctx.beginPath();
+   ctx.moveTo(cx2+sideUp*0.19*u2,shY2+0.06*u2);
+   ctx.lineTo(cx2+sideUp*0.34*u2,shY2-0.34*u2);
+   ctx.lineTo(hand[0],hand[1]);ctx.stroke();
+   ctx.fillStyle=skins[p2.seed%skins.length];
+   ctx.beginPath();ctx.arc(hand[0],hand[1],0.05*u2,0,7);ctx.fill();
+   ctx.strokeStyle=coats[p2.seed%coats.length];
+   ctx.beginPath();
+   ctx.moveTo(cx2-sideUp*0.19*u2,shY2+0.06*u2);
+   ctx.lineTo(cx2-sideUp*0.26*u2,hipY2-0.10*u2);ctx.stroke();
+   if(p2.seed%2===0){
+    ctx.fillStyle="#14181e";
+    ctx.fillRect(cx2-sideUp*0.31*u2,hipY2-0.24*u2,
+     0.10*u2,0.16*u2);
+    ctx.fillStyle="rgba(190,220,255,.8)";
+    ctx.fillRect(cx2-sideUp*0.30*u2,hipY2-0.225*u2,
+     0.08*u2,0.13*u2);
+   }else{
+    ctx.fillStyle=["#5a4632","#2e2e34","#44506e"][p2.seed%3];
+    ctx.fillRect(cx2-sideUp*0.40*u2,hipY2-0.02*u2,
+     0.28*u2,0.34*u2);
+   }
+   if(p2.seed%4===1){
+    ctx.fillStyle=["#a33b3b","#c9a13b","#3e6e8c"][p2.seed%3];
+    ctx.fillRect(cx2-0.13*u2,shY2-0.02*u2,0.26*u2,0.10*u2);
+   }
+   personHead(cx2,shY2-0.20*u2+bobY*u2,u2,p2.seed,0);
+  }
+ });
+ /* fluorescent warmth + vignette, stronger at night */
+ var vg=ctx.createRadialGradient(vx,vy,unit*0.4,vx,vy,
+  Math.max(w,h)*0.78);
+ vg.addColorStop(0,"rgba(255,244,214,.05)");
+ vg.addColorStop(1,"rgba(10,8,6,"+(0.30+0.18*night)+")");
+ ctx.fillStyle=vg;ctx.fillRect(0,0,w,h);
+}
 /* ---------- interior (dollhouse) ---------- */
 /* v6.15 (Shoma 2026-12-15 19:15): a simple interior with
    Keanu walking around it while the house is open. His
@@ -28690,10 +29270,10 @@ function frameDraw(now){
   growActive=_anyGrow;}
  var _sec=Math.floor(now/1000);
  if(_sec!==frameDraw._sec){frameDraw._sec=_sec;
-  if(!interior)updateStatus();}
+  if(!interior&&!trainInterior)updateStatus();}
  syncGodzillaTools();
  pendingLabels=[];
- if(interior){drawInterior(dt);}else{drawCity(dt);}
+ if(trainInterior){drawTrainInterior(dt);}else if(interior){drawInterior(dt);}else{drawCity(dt);}
  ps1Post();drawLabels();
 }
 function centerCam(){
@@ -28817,6 +29397,7 @@ root.addEventListener("touchstart",function(){
  gzBroadcastVoicePrime();gzBroadcastVoiceFlush();},
  {capture:true,passive:true});
 document.getElementById("scBack").addEventListener("click",function(){
+ if(trainInterior){exitTrainInterior();return;}
  interior=null;root.classList.remove("interior");
  msg="街に戻った";updateStatus();});
 document.getElementById("scRotL").addEventListener("click",function(){roomRot-=Math.PI/12;});
@@ -28874,7 +29455,7 @@ function camDown(id,x,y){
      he reaches centre, but pressing a house still
      enters it -- record a house-only tap, no camera
      gesture. Dragging does nothing (camMove). */
-  if(interior||streetMode||heliArm||streetArm)return;
+  if(interior||trainInterior||streetMode||heliArm||streetArm)return;
   var _hr=canvas.getBoundingClientRect();
   if(Math.hypot(x-_hr.left-46,
    y-_hr.top-(_hr.height-46))<=44)return;
@@ -28888,7 +29469,7 @@ function camDown(id,x,y){
     compass rose (drawn at 46, viewH-46) to put north up,
     replacing the old tool button. No camera gesture
     starts, so the matching camUp is a no-op. */
- if(!interior&&!streetMode&&!streetArm&&!heliArm&&
+ if(!interior&&!trainInterior&&!streetMode&&!streetArm&&!heliArm&&
     !ghostArm&&Object.keys(pointers).length===0){
   var _cr=canvas.getBoundingClientRect();
   var _clx=x-_cr.left,_cly=y-_cr.top;
@@ -28947,6 +29528,20 @@ function camMove(id,x,y){
      finger cancels the tap, the camera never moves */
   if(Math.hypot(x-gesture.downX,y-gesture.downY)>14)
    gesture.mode="drag";
+  return;
+ }
+ if(trainInterior){
+  if(gesture.mode==="maybeTap"||gesture.mode==="rebase"){
+   if(Math.hypot(e.clientX-gesture.downX,e.clientY-gesture.downY)<=9)return;
+   gesture.mode="drag";
+  }
+  if(gesture.mode==="drag"){
+   trainInterior.lookX=Math.max(-90,Math.min(90,
+    trainInterior.lookX+(e.clientX-gesture.lastX)*0.55));
+   trainInterior.lookY=Math.max(-60,Math.min(60,
+    trainInterior.lookY+(e.clientY-gesture.lastY)*0.45));
+   gesture.lastX=e.clientX;gesture.lastY=e.clientY;
+  }
   return;
  }
  if(interior){
@@ -29119,7 +29714,7 @@ function camUp(id,x,y,cancelled){
  gesture={mode:"idle",walkId:g.walkId,
   walkOx:g.walkOx,walkOy:g.walkOy};
  if(g.mode==="drag"&&!interior&&typeof syncTools==="function")syncTools();
- if(cancelled||interior||streetMode||g.mode!=="maybeTap")return;
+ if(cancelled||interior||trainInterior||streetMode||g.mode!=="maybeTap")return;
  /* v7.191: a deliberate press held a moment still
     counts; only a long hold is not a tap */
  if(performance.now()-g.t>=2000)return;
@@ -29131,6 +29726,7 @@ function camUp(id,x,y,cancelled){
      silhouette picking, no tool selection needed.
      The heli/street one-tap modes keep their meaning
      while they are armed. */
+  if(cityTrainPick(px,py)){enterTrainInterior();return;}
   var _house=cityBuildingPick(px,py);
   if(_house){applyTool(_house[0],_house[1]);return;}
   if(g.houseOnly)return;
@@ -29280,6 +29876,7 @@ document.addEventListener("visibilitychange",function(){
 canvas.addEventListener("wheel",function(e){
  e.preventDefault();
  if(camFocusUserOperate()==="blocked")return;
+ if(trainInterior)return;
  if(interior){roomRot+=(e.deltaY>0?1:-1)*0.06;return;}
  if(streetMode){streetCam.fov=Math.max(0.7,Math.min(2.4,
   (streetCam.fov||1)*(e.deltaY<0?1.09:0.92)));return;}
@@ -29316,6 +29913,9 @@ window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_st
   window.__damplowCityEnvOverride=o;cityEnvCur=null;
   return cityEnv();},
  getEnv:function(){return cityEnv();},
+ enterTrain:function(){return enterTrainInterior();},
+ trainState:function(){return trainInterior?
+  {level:trainInterior.level}:null;},
  openInteriorAt:function(x,y){
   var a=tile(x,y);if(!a||!a.b)return null;
   interior={x:x,y:y,b:a.b};interiorPerson=null;
