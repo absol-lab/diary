@@ -779,6 +779,11 @@ function actressLockBeep(freq, dur, delay){
    recording with the silent head cut (shot at ~0.03s) and
    level raised; the queue window is longer and a failed
    load retries instead of stranding the sound. */
+/* Shoma 2026-12-18 15:03: the first shotgun blast and
+   the FAH shout in this one clip were a touch loud.
+   Play the whole clip about 2dB lower (gain 0.794);
+   timing, register keys, cat, BGM and other SE unchanged. */
+const ACTRESS_LOCK_SHOTGUN_GAIN = 0.794;
 let actressLockShotgunBuf = null;
 let actressLockShotgunLoading = false;
 let actressLockShotgunTriedAt = 0;
@@ -790,7 +795,7 @@ async function actressLockDecodeShotgun(b64){
   actressLockShotgunBuf = await actressLockACtx().decodeAudioData(arr.buffer);
   if(actressLockPendingShotgun && Date.now() - actressLockPendingShotgun < 20000){
     actressLockPendingShotgun = 0;
-    actressLockPlay(actressLockShotgunBuf, 1, 1, 0);
+    actressLockPlay(actressLockShotgunBuf, 1, ACTRESS_LOCK_SHOTGUN_GAIN, 0);
   }
 }
 async function actressLockLoadShotgun(){
@@ -830,7 +835,7 @@ async function actressLockLoadShotgun(){
 function actressLockPlayShotgun(){
   try{
     actressLockACtx(); /* unlock/resume inside the tap gesture */
-    if(actressLockShotgunBuf){ actressLockPlay(actressLockShotgunBuf, 1, 1, 0); return; }
+    if(actressLockShotgunBuf){ actressLockPlay(actressLockShotgunBuf, 1, ACTRESS_LOCK_SHOTGUN_GAIN, 0); return; }
     actressLockPendingShotgun = Date.now();
     actressLockShotgunTriedAt = 0; /* a real press may retry at once */
     actressLockLoadShotgun();
