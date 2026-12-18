@@ -2,8 +2,75 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.310">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<script>
+/* v7.311 (Shoma 2026-12-18 14:19): the whole page got pinch /
+   double-tap / input-focus zoomed and could not be brought back.
+   Refuse page zoom everywhere except the in-app zoom surfaces
+   (house/city canvas camera, photo mode), and re-assert scale 1
+   on reopen, return, rotation and after leaving an input so a
+   zoom left over from an older version does not survive. */
+(function damplowZoomGuard(){
+  var meta=document.querySelector('meta[name="viewport"]');
+  var CONTENT='width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
+  function intended(t){
+    return !!(t && t.closest && t.closest(
+      'canvas,.hv-room-wrap,#scStage,.pmind-photo,[data-allow-zoom]'));
+  }
+  function reset(){
+    try{
+      if(meta && meta.getAttribute('content')!==CONTENT)
+        meta.setAttribute('content',CONTENT);
+      else if(meta){ /* re-apply so iOS drops a leftover scale */
+        meta.setAttribute('content','width=device-width, initial-scale=1, viewport-fit=cover');
+        meta.setAttribute('content',CONTENT);
+      }
+      if(window.visualViewport && window.visualViewport.scale>1.01)
+        window.scrollTo(0,0);
+    }catch(e){}
+  }
+  ['gesturestart','gesturechange','gestureend'].forEach(function(n){
+    document.addEventListener(n,function(e){
+      if(!intended(e.target)) e.preventDefault();
+    },{passive:false});
+  });
+  document.addEventListener('touchmove',function(e){
+    if(e.touches && e.touches.length>1 && !intended(e.target))
+      e.preventDefault();
+  },{passive:false});
+  var lastTap=0,lastX=0,lastY=0;
+  document.addEventListener('touchend',function(e){
+    if(intended(e.target)) return;
+    var t=e.changedTouches && e.changedTouches[0]; if(!t) return;
+    var now=Date.now();
+    if(now-lastTap<350 && Math.abs(t.clientX-lastX)<40 &&
+       Math.abs(t.clientY-lastY)<40){
+      /* second rapid tap on a plain surface: no double-tap zoom.
+         Buttons keep their click (touch-action already covers
+         them); only non-interactive surfaces are swallowed. */
+      if(!(e.target.closest && e.target.closest(
+        'button,input,textarea,select,a,[contenteditable]')))
+        e.preventDefault();
+      lastTap=0;
+    }else{ lastTap=now; lastX=t.clientX; lastY=t.clientY; }
+  },{passive:false});
+  window.addEventListener('pageshow',reset);
+  window.addEventListener('orientationchange',function(){
+    setTimeout(reset,50); setTimeout(reset,350);
+  });
+  document.addEventListener('visibilitychange',function(){
+    if(!document.hidden) reset();
+  });
+  document.addEventListener('focusout',function(e){
+    var t=e.target;
+    if(t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA'||
+             t.tagName==='SELECT'||t.isContentEditable))
+      setTimeout(reset,60);
+  });
+  reset();
+})();
+</script>
+<meta name="app-version" content="7.311">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -384,7 +451,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
    under 設定 on the start screen. Owner and friend routes
    are separate rows; a friend pastes the friend share link,
    never the secret. Unconnected devices still press START. */
-#splash.home{overflow-y:auto;touch-action:pan-y}
+#splash.home{overflow-y:auto;touch-action:pan-x pan-y}
 #splash.home .boot-window{margin:auto}
 .boot-connect{width:min(330px,88vw);margin:16px auto 2px;padding:10px 12px 11px;box-sizing:border-box;
   text-align:left;color:#111;background:#c0c0c0;border:2px solid;border-color:#fff #000 #000 #fff;
@@ -397,7 +464,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
 .boot-connect-row{display:flex;gap:7px}
 .boot-connect-row input{flex:1 1 auto;min-width:0;padding:7px 8px;color:#111;background:#fff;
   border:2px solid;border-color:#808080 #fff #fff #808080;box-shadow:inset 2px 2px 0 #000;
-  font:inherit;font-size:14px;-webkit-touch-callout:default;user-select:text;-webkit-user-select:text;touch-action:auto}
+  font:inherit;font-size:16px;-webkit-touch-callout:default;user-select:text;-webkit-user-select:text;touch-action:auto}
 .boot-connect-row button{flex:0 0 auto;padding:7px 14px;color:#111;background:#c0c0c0;font:inherit;font-size:14px;
   border:2px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080;
   cursor:pointer;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation}
@@ -452,7 +519,7 @@ body.boot-feedback-open #pillnav,body.boot-feedback-open #fab{display:none!impor
   #splash.home .boot-connect-status{font-size:13px;margin-bottom:6px}
   #splash.home .boot-connect-label{font-size:14px;margin:7px 0 3px}
   #splash.home .boot-connect-row{gap:6px}
-  #splash.home .boot-connect-row input{padding:6px 8px;font-size:14px}
+  #splash.home .boot-connect-row input{padding:6px 8px;font-size:16px}
   #splash.home .boot-connect-row button{padding:6px 12px;font-size:14px}
   #splash.home .boot-connect-note{font-size:12px;margin-top:3px}
   #splash.home .boot-connect-close{align-self:stretch;

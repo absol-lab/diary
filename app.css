@@ -1,6 +1,9 @@
 /* Damplow base styles, split from index.html in v5.23. Load order: app.css, charm.css, ui.css (original order). */
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; padding: 0; touch-action: manipulation; }
+  html, body { margin: 0; padding: 0; touch-action: pan-x pan-y; }
+  /* v7.311: <16px inputs make iOS auto-zoom the page on focus and
+     leave it zoomed. Coarse pointers only, so PC layout is as-is. */
+  @media (pointer:coarse){ input, textarea, select, [contenteditable] { font-size:16px !important; } }
   body {
     --fs: 16px;
     --uifont: "DotGothic16","MS PGothic","Hiragino Kaku Gothic ProN",sans-serif; /* v5.18: all UI text is dot text (Shoma 16:33) */
