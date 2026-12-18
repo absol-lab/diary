@@ -1374,3 +1374,43 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
 #simCity .sc-tool .damplow-btn-state{display:block;font-size:8px;line-height:1.05;white-space:nowrap}
 #simCity .sc-anomaly-icon{width:31px;height:31px;margin:auto}
 #simCity .sc-weapon-icon{width:42px;height:42px;margin:auto}
+
+/* v7.267 (Shoma 2026-12-18 09:38, urgent): PC layout.
+   Same design, functions and models; only the wide-screen
+   arrangement changes. Below 900px nothing here applies,
+   so the iPhone layout is byte-for-byte the old behaviour. */
+@media (min-width:900px){
+  body{ padding-bottom:64px; }
+  :where(body) main{ max-width:1180px; padding:0 28px; }
+  .mn-col{ max-width:1180px; padding-left:28px; padding-right:28px; }
+  header.top .toprow{ max-width:1180px; margin:0 auto; padding-left:28px; padding-right:28px; }
+  /* bottom taskbar: buttons stop stretching across the
+     whole monitor; centred Win95 task buttons instead */
+  nav#pillnav{ justify-content:center; gap:4px; padding:4px 8px; }
+  nav#pillnav button{ flex:0 0 136px; min-height:46px; }
+  nav#pillnav button .pxicon{ width:28px; height:28px; }
+  .boot-window{ width:min(560px,88vw); }
+  .sheet{ max-width:760px; margin-left:auto; margin-right:auto; }
+  #tdmodal .mcard{ max-width:640px; }
+  #tddrawer .panel{ max-width:420px; }
+  .hv-vp{ width:min(540px,92vw); }
+  /* mouse affordances */
+  button, [onclick], summary, label{ cursor:pointer; }
+  button:hover, [onclick]:hover{ filter:brightness(1.06); }
+  button:focus-visible, [onclick]:focus-visible, input:focus-visible,
+  textarea:focus-visible, select:focus-visible{
+    outline:1px dotted #000080; outline-offset:-4px; }
+  ::selection{ background:#000080; color:#fff; }
+  /* reading text can be selected/copied with the mouse;
+     controls keep their no-callout behaviour */
+  .view p, .view li, .view td, .view th{ user-select:text; -webkit-user-select:text; }
+  /* Win95-ish scrollbars */
+  ::-webkit-scrollbar{ width:14px; height:14px; }
+  ::-webkit-scrollbar-track{ background:repeating-conic-gradient(#dfdfdf 0% 25%, #fff 0% 50%) 0 0/2px 2px; }
+  ::-webkit-scrollbar-thumb{ background:#c0c0c0; border:1px solid;
+    border-color:#fff #000 #000 #fff; box-shadow:inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #808080; }
+  textarea{ min-height:180px; }
+}
+@media (min-width:1600px){
+  :where(body) main, .mn-col, header.top .toprow{ max-width:1360px; }
+}

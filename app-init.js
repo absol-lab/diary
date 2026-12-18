@@ -50,3 +50,35 @@
      above consumes the check; without it, run it now */
   if(!window.__damplowBoot) checkForUpdate();
 })();
+
+/* v7.267 (Shoma 2026-12-18 09:38, urgent): PC operation.
+   Number keys 1-7 switch the bottom taskbar tabs (only the
+   visible ones, in order), Esc closes an open sheet. Typing
+   in a field is never hijacked. Nav buttons also get a
+   hover title from their aria-label so a mouse user can
+   tell the icon-only buttons apart. */
+(function(){
+  try{
+    document.querySelectorAll('#pillnav button').forEach(function(b,i){
+      if(!b.title && b.getAttribute('aria-label'))
+        b.title=b.getAttribute('aria-label')+'（キー '+(i+1)+'）';
+    });
+    document.addEventListener('keydown',function(e){
+      var t=e.target;
+      if(t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA'||
+               t.tagName==='SELECT'||t.isContentEditable)) return;
+      if(e.metaKey||e.ctrlKey||e.altKey) return;
+      if(e.key==='Escape'){
+        if(typeof closeSheet==='function') closeSheet();
+        return;
+      }
+      var n=parseInt(e.key,10);
+      if(n>=1&&n<=7){
+        var btns=[].filter.call(
+          document.querySelectorAll('#pillnav button'),
+          function(b){ return b.offsetParent!==null; });
+        if(btns[n-1]) btns[n-1].click();
+      }
+    });
+  }catch(err){}
+})();
