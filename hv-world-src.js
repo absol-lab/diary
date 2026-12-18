@@ -12594,14 +12594,55 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var houseDark = 0, houseDarkTarget = 0, envLightBase;
   var houseSpeech = null, houseSpeechSeq = 0, houseEventSeq = 0;
   var ufoEvent = null, pianoEvent = null, faucetEvent = null;
+  var poleEvent = null, poleCooldownUntil = {}, poleInside = {};
   var houseTimersInit = false, houseNextUfoAt = 0, houseNextPianoAt = 0;
   var houseEventCheckAt = 0, housePianoAudioAt = 0, houseFaucetAudioAt = 0;
-  var houseLastEvent = { ufo: null, piano: null, faucet: null };
+  var houseLastEvent = { ufo: null, piano: null, faucet: null,
+    pole: null };
   var HE_KEYS = ["person3", "person4", "person5"];
   var HE_PIANO = { x: 12.26, z: 8.2, seatX: 11.92, seatZ: 8.2,
     approachX: 11.35, approachZ: 8.2 };
   var HE_SINK = { x: 3.5, z: 14.68, useX: 3.9, useZ: 13.35 };
   var HE_FAUCET_LINE = "ハーッ、まーただしぱっなし、、";
+  /* v7.303 (feedback とびた): early-meme emote set. These are
+     existing real-motion clips only -- Charleston (Mesh2Motion
+     CC0), Dancing / Taunt / Moonwalk (Mixamo, commercial use
+     allowed, no raw redistribution). No Fortnite asset is used,
+     and the switches deliberately do not sync to the classical
+     piano tempo: the mismatch is the joke. */
+  var HE_EMOTES = [
+    { clip: "Charleston", w: 0.34 }, { clip: "Dancing", w: 0.34 },
+    { clip: "Taunt", w: 0.20 }, { clip: "Moonwalk", w: 0.12 }];
+  var HE_POLE = { x: 19.4, z: 12.8, triggerR: 2.2, orbitR: 0.55,
+    chance: 0.12, cooldownMs: 30 * 60 * 1000 };
+  function hePickEmote(prevClip) {
+    var pool = HE_EMOTES.filter(function (e) {
+      return p5Clips[e.clip] && e.clip !== prevClip;
+    });
+    if (!pool.length) pool = HE_EMOTES.filter(function (e) {
+      return p5Clips[e.clip];
+    });
+    if (!pool.length) return "Dancing";
+    var total = pool.reduce(function (a, e) { return a + e.w; }, 0);
+    var roll = Math.random() * total;
+    for (var i = 0; i < pool.length; i++) {
+      roll -= pool[i].w;
+      if (roll <= 0) return pool[i].clip;
+    }
+    return pool[pool.length - 1].clip;
+  }
+  function heStartEmoteDance(holder, key, now, until) {
+    holder.emoteClip = hePickEmote(holder.emoteClip || null);
+    holder.emoteSwitches = (holder.emoteSwitches || 0) + 1;
+    holder.nextEmoteAt = Math.min(until,
+      now + 2600 + Math.random() * 1200);
+    heSetEmote(key, holder.emoteClip, until, true);
+  }
+  function heUpdateEmoteDance(holder, key, now, until) {
+    if (now >= (holder.nextEmoteAt || 0) && now < until - 700)
+      heStartEmoteDance(holder, key, now, until);
+    else heSetEmote(key, holder.emoteClip || "Dancing", until, false);
+  }
 
   function applyHouseDark() {
     if (!envLightBase) return;
@@ -12787,7 +12828,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return ok;
   }
   function heMajorBusy() {
-    return !!(ufoEvent || (pianoEvent && pianoEvent.phase !== "done") ||
+    return !!(ufoEvent || poleEvent ||
+      (pianoEvent && pianoEvent.phase !== "done") ||
       (faucetEvent && faucetEvent.phase !== "running"));
   }
 
@@ -12827,6 +12869,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       });
     boxC("pianoBench", 11.98, 8.2, 0.17, 0.46, 0, 0.48, 0,
       { supportTop: 0.48 });
+
+    /* Pole-dance pole (v7.303, feedback とびた): atelier south
+       centre, clear of the work table, day bed, stored canvases
+       and the floor diorama. Ordinary depth-tested chrome mesh
+       (no overlay / no depth trick), floor-to-ceiling, with a
+       matching thin collider and navigation obstacle so ordinary
+       walkers pass around it instead of through it. */
+    fcyl("poleDancePole", 0.045, 3.55, HE_POLE.x, 1.775, HE_POLE.z,
+      MAT.metal);
+    fcyl("poleDanceBase", 0.34, 0.035, HE_POLE.x, 0.018, HE_POLE.z,
+      MAT.metal);
+    fcyl("poleDanceCeilingMount", 0.24, 0.04, HE_POLE.x, 3.53,
+      HE_POLE.z, MAT.metal);
+    cylC("poleDancePole", HE_POLE.x, HE_POLE.z, 0.035, 0, 3.55);
+    STATIC_OBS.push({ x: HE_POLE.x, z: HE_POLE.z, r: 0.08 });
 
     var hullMat = heMat("houseUfoHull", 0.32, 0.36, 0.42, 1,
       0.05, 0.07, 0.10, false);
@@ -12950,7 +13007,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return spots[0];
   }
   function heStartUfo(now, forcedKey) {
-    if (ufoEvent || pianoEvent ||
+    if (ufoEvent || pianoEvent || poleEvent ||
         (faucetEvent && faucetEvent.phase !== "running")) return false;
     var cands = HE_KEYS.filter(function (key) {
       return (!forcedKey || key === forcedKey) &&
@@ -13174,7 +13231,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       0.62 * fall * Math.pow(0.42, walls)));
   }
   function heStartPiano(now, forcedKey) {
-    if (pianoEvent || ufoEvent) return false;
+    if (pianoEvent || ufoEvent || poleEvent) return false;
     var cands = HE_KEYS.filter(function (key) {
       if (forcedKey && key !== forcedKey) return false;
       if (!heEligible(key, { allowCampSit: true })) return false;
@@ -13226,7 +13283,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       heClaim(key, "piano-audience", now);
       var goal = spots[i] || spots[1];
       var score = heDanceScore(key);
-      var mode = (score > 0.42 || Math.random() < score * 0.45)
+      /* Only person5 carries the real emote clips. Other
+         residents are not given a numeric joint/bounce dance:
+         they watch instead, so no stiff formula motion appears. */
+      var mode = (key === "person5" &&
+        (score > 0.42 || Math.random() < score * 0.45))
         ? "dance" : "watch";
       var part = { key: key, goal: goal, startedAt: now, retries: 0,
         timeout: 95000 };
@@ -13240,8 +13301,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var ap = hePerson(key);
         ap.mode = "idle"; ap.speedGoal = 0; ap.speedCur = 0;
         if (key === "person5" && mode === "dance")
-          heSetEmote(key, Math.random() < 0.35 ? "Charleston"
-            : "Dancing", aud.until, true);
+          heStartEmoteDance(aud, key, now, aud.until);
         if (key === "person5" && mode === "watch")
           heSetEmote(key, "FoldArms", aud.until, true);
       } else if (!heWalkTo(key, goal, now)) {
@@ -13356,8 +13416,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           p.mode = "idle"; p.speedGoal = 0; p.speedCur = 0;
           p.goal = null; p.path = [];
           if (a.key === "person5" && a.mode === "dance")
-            heSetEmote(a.key, Math.random() < 0.35 ? "Charleston"
-              : "Dancing", a.until, true);
+            heStartEmoteDance(a, a.key, now, a.until);
           if (a.key === "person5" && a.mode === "watch")
             heSetEmote(a.key, "FoldArms", a.until, true);
           return;
@@ -13370,8 +13429,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           a.until = now + (a.mode === "dance" ? 10000 : 8500);
           p.mode = "idle"; p.speedGoal = 0;
           if (a.key === "person5" && a.mode === "dance")
-            heSetEmote(a.key, Math.random() < 0.35 ? "Charleston"
-              : "Dancing", a.until, true);
+            heStartEmoteDance(a, a.key, now, a.until);
           if (a.key === "person5" && a.mode === "watch")
             heSetEmote(a.key, "FoldArms", a.until, true);
         }
@@ -13382,16 +13440,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var face = Math.atan2(HE_PIANO.z - p.z, HE_PIANO.x - p.x);
       if (a.mode === "dance") {
         heFace(a.key, face + Math.sin(now / 390 + p.x) * 0.22, dt, 3.2);
-        if (a.key !== "person5") {
-          hePoseIdle(a.key);
-          p._rootY = Math.abs(Math.sin(now / 285 + p.z)) * 0.055;
-          if (node) node.rotation.z =
-            Math.sin(now / 285 + p.z) * 0.14;
-        } else {
-          p._rootY = 0;
-          heSetEmote(a.key, p._emote ? p._emote.clip : "Dancing",
-            a.until, false);
-        }
+        p._rootY = 0;
+        if (node) node.rotation.z = 0;
+        heUpdateEmoteDance(a, a.key, now, a.until);
       } else {
         heFace(a.key, face, dt, 2.4);
         p._rootY = 0;
@@ -13418,6 +13469,99 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (ev.player === "person5") player._emote = null;
       heFinishPiano(now, false);
     }
+  }
+
+  /* ================= pole dance (v7.303) =================
+     Passing within 2.2m rolls exactly 12% once per entry.
+     Only person5 is eligible because only that resident carries
+     the real dance clips; other residents are never given a
+     numeric pole routine. The dance is existing emote clips
+     while the root slowly orbits the pole at 0.55m, facing the
+     tangent. No speech, no witness reaction: afterwards the
+     resident simply leaves as if nothing happened. */
+  function heStartPole(now, forced) {
+    if (poleEvent || ufoEvent || pianoEvent ||
+        (faucetEvent && faucetEvent.phase !== "running")) return false;
+    var key = "person5", p = hePerson(key);
+    if (!forced && now < (poleCooldownUntil[key] || 0)) return false;
+    if (!heEligible(key, { allowCampSit: true })) return false;
+    var ang = Math.atan2(p.z - HE_POLE.z, p.x - HE_POLE.x);
+    if (!isFinite(ang)) ang = 0;
+    var goal = { x: HE_POLE.x + Math.cos(ang) * HE_POLE.orbitR,
+      z: HE_POLE.z + Math.sin(ang) * HE_POLE.orbitR };
+    heClaim(key, "pole", now);
+    poleEvent = { id: ++houseEventSeq, key: key, phase: "go",
+      startedAt: now, phaseAt: now, angle: ang,
+      sign: Math.random() < 0.5 ? -1 : 1,
+      danceUntil: 0, emoteClip: null, emoteSwitches: 0,
+      nextEmoteAt: 0, deadline: now + 90000,
+      part: { key: key, goal: goal, startedAt: now, retries: 0,
+        timeout: 45000, arriveDist: 0.42 } };
+    poleCooldownUntil[key] = now + HE_POLE.cooldownMs;
+    if (!heWalkTo(key, goal, now)) {
+      heRelease(key, now, { delay: 1200 });
+      poleEvent = null;
+      return false;
+    }
+    return true;
+  }
+  function heFinishPole(now, aborted) {
+    if (!poleEvent) return;
+    var ev = poleEvent, key = ev.key, p = hePerson(key);
+    houseLastEvent.pole = { key: key, aborted: !!aborted,
+      emoteSwitches: ev.emoteSwitches || 0, at: Date.now() };
+    poleEvent = null;
+    p._rootY = 0;
+    var node = heNode(key);
+    if (node) { node.rotation.x = 0; node.rotation.z = 0; }
+    if (p._houseEvent) {
+      if (aborted) heRelease(key, now, { delay: 1000 });
+      else heLeave(key, now); /* 何もなかったように去る */
+    }
+  }
+  function heUpdatePole(dt, now) {
+    if (!poleEvent) return;
+    var ev = poleEvent, key = ev.key, p = hePerson(key);
+    if (p.mode === "fight" || p.mode === "drag" ||
+        p.mode === "perch" || now > ev.deadline) {
+      heFinishPole(now, true); return;
+    }
+    if (ev.phase === "go") {
+      var gs = heGoUpdate(ev.part, now);
+      if (gs === "failed") { heFinishPole(now, true); return; }
+      if (gs === "arrived") {
+        ev.phase = "dance"; ev.phaseAt = now;
+        ev.danceUntil = now + 8000 + Math.random() * 4000;
+        ev.angle = Math.atan2(p.z - HE_POLE.z, p.x - HE_POLE.x);
+        p.mode = "idle"; p.speedGoal = 0; p.speedCur = 0;
+        p.goal = null; p.path = [];
+        heStartEmoteDance(ev, key, now, ev.danceUntil);
+      }
+      return;
+    }
+    if (ev.phase !== "dance") return;
+    p.mode = "idle"; p.speedGoal = 0; p.speedCur = 0;
+    p.modeUntil = now + 600000;
+    ev.angle += dt * 0.55 * ev.sign;
+    p.x = HE_POLE.x + Math.cos(ev.angle) * HE_POLE.orbitR;
+    p.z = HE_POLE.z + Math.sin(ev.angle) * HE_POLE.orbitR;
+    p._groundY = 0; p._rootY = 0;
+    p.dir = ev.angle + ev.sign * Math.PI / 2;
+    heUpdateEmoteDance(ev, key, now, ev.danceUntil);
+    if (now >= ev.danceUntil) heFinishPole(now, false);
+  }
+  function heMaybePole(now) {
+    var key = "person5", p = hePerson(key);
+    var inside = Math.hypot(p.x - HE_POLE.x, p.z - HE_POLE.z) <=
+      HE_POLE.triggerR && roomAt(p.x, p.z) === "atelier";
+    var entered = inside && !poleInside[key];
+    poleInside[key] = inside;
+    if (!entered || poleEvent || ufoEvent || pianoEvent ||
+        (faucetEvent && faucetEvent.phase !== "running")) return;
+    if (now < (poleCooldownUntil[key] || 0)) return;
+    if (!heEligible(key, { allowCampSit: true })) return;
+    if (Math.random() >= HE_POLE.chance) return;
+    heStartPole(now, false);
   }
 
   /* ================= faucet overflow ================= */
@@ -13682,15 +13826,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     applyHouseDark();
     heUpdateUfo(dt, now);
     heUpdatePiano(dt, now);
+    heUpdatePole(dt, now);
     heUpdateFaucet(dt, now);
+    heMaybePole(now);
     if (!allowSchedule) return;
     if (now - houseEventCheckAt < 1000) return;
     houseEventCheckAt = now;
-    if (!ufoEvent && !pianoEvent && now >= houseNextUfoAt) {
+    if (!ufoEvent && !pianoEvent && !poleEvent &&
+        now >= houseNextUfoAt) {
       if (!heStartUfo(now)) houseNextUfoAt = now + 30000;
       return;
     }
-    if (!pianoEvent && !ufoEvent && now >= houseNextPianoAt) {
+    if (!pianoEvent && !ufoEvent && !poleEvent &&
+        now >= houseNextPianoAt) {
       if (!heStartPiano(now)) houseNextPianoAt = now + 30000;
     }
   }
@@ -13710,10 +13858,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         player: pianoEvent.player,
         audience: pianoEvent.audience.map(function (a) {
           return { key: a.key, mode: a.mode, phase: a.phase,
+            emoteClip: a.emoteClip || null,
+            emoteSwitches: a.emoteSwitches || 0,
             score: +a.score.toFixed(2) }; }),
         audioError: pianoEvent.audioError,
         music: "Chopin Etude Op.10 No.1 / Carlos Gardels (Musopen, public domain)" }
         : null,
+      pole: poleEvent ? { phase: poleEvent.phase,
+        key: poleEvent.key, x: HE_POLE.x, z: HE_POLE.z,
+        emoteClip: poleEvent.emoteClip || null,
+        emoteSwitches: poleEvent.emoteSwitches || 0,
+        danceLeftSec: poleEvent.danceUntil
+          ? Math.max(0, Math.round(
+              (poleEvent.danceUntil - now) / 1000)) : null } : null,
       faucet: faucetEvent ? { phase: faucetEvent.phase,
         source: faucetEvent.source, npc: faucetEvent.npc,
         delaySec: Math.round(faucetEvent.delaySec),
@@ -13730,6 +13887,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ? houseEventsState() : null;
     if (kind === "piano") return heStartPiano(now, arg || null)
       ? houseEventsState() : null;
+    if (kind === "pole") return heStartPole(now, true)
+      ? houseEventsState() : null;
     if (kind === "faucet" || kind === "faucetOverflow") {
       if (faucetEvent) return houseEventsState();
       bathOpenState.sink = "filling";
@@ -13740,6 +13899,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (kind === "stop") {
       if (ufoEvent) heAbortUfo(now, "debug");
       if (pianoEvent) heFinishPiano(now, true);
+      if (poleEvent) heFinishPole(now, true);
       if (faucetEvent) {
         bathOpenState.sink = "draining";
         heBeginFaucetClear(now, false);
@@ -13747,7 +13907,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       houseDarkTarget = 0;
       return houseEventsState();
     }
-    throw new Error("debugHouseEvent(ufo|piano|faucet|faucetOverflow|stop)");
+    throw new Error("debugHouseEvent(ufo|piano|pole|faucet|faucetOverflow|stop)");
   }
 
   function campTrip(key, goal) {
