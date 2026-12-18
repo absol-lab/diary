@@ -110,12 +110,70 @@ function mkBuilding(kind,level,special,name,rot){
    along the R6/Joban diagonal, Kirin sheds NNW-SSE, Ino danchi slabs
    east-west, Daishuku grid tilted, station-east town near east-west. */
 function districtRot(x,y){
- if(x>=56||y>=46)return (Math.floor(x/6)+Math.floor(y/6))%3===0?-8:4;
- if(x>=39&&y<11)return -12;          // 港の倉庫 NNW-SSE sheds
- if(x<20)return -28;                 // 白山・新町: diagonal streets
- if(y>=31&&x>=27)return -18;         // 台宿 grid tilt
- if(x>=36&&y>=20&&y<31)return 4;     // 井野団地・東側 grid
- return 10;                          // 駅東の街
+ /* v7.297 (Shoma 2026-12-18 13:14): the old district
+    angles (-28/-18/-12/-8/+4/+10) made neighbouring
+    buildings sit at unrelated angles inside the same
+    orthogonal street block -- impossible in a real
+    town. New buildings start square to the grid;
+    ensureBuildingAlignment() then turns each one to
+    face its own street (0 or 90 degrees only). */
+ return 0;
+}
+/* Building orientation follows the street/block grid:
+   a building fronting a north/south street keeps its
+   width axis east-west (rot 0); one fronting an
+   east/west street turns 90 degrees. Interior lots
+   take the orientation of the nearest street, so a
+   whole block reads as one block. Only the station
+   complex, the dolphin statue and the west station
+   keep their track-diagonal angle, because the track
+   itself runs diagonally there. Long slabs (danchi,
+   Kirin sheds) and Stark Tower stay east-west so
+   their footprints never spill across a street. */
+function alignedBuildingRot(x,y,b){
+ if(!b)return 0;
+ if(b.special==="station"||b.special==="dolphin"||
+    b.special==="nishitoride")return b.rot||0;
+ if(b.special==="danchi"||b.special==="kirin"||
+    b.special==="stark")return 0;
+ var horiz=0,vert=0;
+ function frontage(dx,dy,score){
+  var a=tile(x+dx,y+dy);if(!a)return;
+  if(a.t==="road")score+=2;
+  else if(a.t==="plaza")score+=1;
+  else return;
+  if(dy)horiz+=score;else vert+=score;
+ }
+ frontage(0,-1,0);frontage(0,1,0);
+ frontage(-1,0,0);frontage(1,0,0);
+ /* interior lots: nearest street in each direction */
+ var dirs=[[0,-1],[0,1],[-1,0],[1,0]];
+ for(var i=0;i<4;i++){
+  for(var d=2;d<=5;d++){
+   var a=tile(x+dirs[i][0]*d,y+dirs[i][1]*d);
+   if(a&&(a.t==="road"||a.t==="plaza")){
+    var w=Math.max(0,5-d)*0.35;
+    if(dirs[i][1])horiz+=w;else vert+=w;
+    break;
+   }
+  }
+ }
+ return vert>horiz?90:0;
+}
+/* One-time alignment for saved towns: only each
+   building's rot changes. Tiles, building kinds,
+   levels, seeds, names and anything the player
+   bulldozed or rebuilt are left exactly as saved. */
+function ensureBuildingAlignment(){
+ if(denseVersion>=7297)return false;
+ var changed=false;
+ for(var y=0;y<H;y++)for(var x=0;x<W;x++){
+  var a=tile(x,y);if(!a||!a.b)continue;
+  var r=alignedBuildingRot(x,y,a.b);
+  if((a.b.rot||0)!==r){a.b.rot=r;changed=true;}
+ }
+ denseVersion=7297;
+ return changed;
 }
 /* Stark Tower landmark (Yuuki feedback, approved by Shoma
    2026-12-18 10:37): one fixed tower in the Ariake-side
@@ -130,7 +188,7 @@ function ensureStarkTower(){
  var changed=false;
  if(!a.b||a.b.special!=="stark"){
   a.t="grass";a.zone="C";a.tree=0;a.fixed=true;
-  a.b={kind:"C",level:5,seed:82047047,grow:1,rot:-18,
+  a.b={kind:"C",level:5,seed:82047047,grow:1,rot:0,
    special:"stark",name:"スタークタワー"};
   changed=true;
  }
@@ -603,6 +661,7 @@ if(!load())baseMap();
 densifyHouses();
 if(ensureStarkTower())save();
 if(ensureStarkDowntown())save();
+if(ensureBuildingAlignment())save();
 function counts(){
  var pop=0,jobs=0,buildings=0,roads=0,zoned=0;
  tiles.forEach(function(a){
@@ -2519,6 +2578,48 @@ function windowsOn(faceP,faceQ,h,rows,cols,litSeed){
   ctx.fillRect(px-s/2,py-s/2,s,s*1.25);
  }
 }
+/* v7.297 (Shoma 2026-12-18 13:14): "when I pull back
+   the building windows disappear." Full windows only
+   ran at zoom>=0.78 and the far view kept just three
+   night glows, so by day every tower became a plain
+   box. The far facade now keeps a cheap window grid:
+   one stroked path of mullion lines plus a seeded
+   subset of lit/dark panes, capped rows/cols, so the
+   window rhythm and night lights survive zooming out
+   without paying full-detail cost per building. */
+function farWindowsOn(faceP,faceQ,h,rows,cols,seed,detail){
+ if(h<9)return;
+ var fw=Math.hypot(faceQ[0]-faceP[0],faceQ[1]-faceP[1]);
+ if(fw<7)return;
+ rows=Math.max(2,Math.min(rows,detail?10:7));
+ cols=Math.max(2,Math.min(cols,detail?5:4));
+ var night=cityEnv().night;
+ ctx.strokeStyle=night>0.35
+  ?"rgba(255,214,150,0.34)":"rgba(24,40,56,0.52)";
+ ctx.lineWidth=Math.max(0.7,1.05*cam.zoom);
+ ctx.beginPath();
+ for(var c=1;c<cols;c++){
+  var u=c/cols;
+  var bx=faceP[0]+(faceQ[0]-faceP[0])*u;
+  var by=faceP[1]+(faceQ[1]-faceP[1])*u;
+  ctx.moveTo(bx,by);ctx.lineTo(bx,by-h);
+ }
+ for(var r=1;r<rows;r++){
+  var v=r/rows;
+  ctx.moveTo(faceP[0],faceP[1]-h*v);
+  ctx.lineTo(faceQ[0],faceQ[1]-h*v);
+ }
+ ctx.stroke();
+ var ps=Math.max(1.2,(detail?2.1:1.7)*cam.zoom);
+ for(var rr=0;rr<rows;rr++)for(var cc=0;cc<cols;cc++){
+  if(((seed>>(rr*3+cc))&3)!==0)continue;
+  var uu=(cc+0.5)/cols,vv=(rr+0.5)/rows;
+  var px=faceP[0]+(faceQ[0]-faceP[0])*uu;
+  var py=faceP[1]+(faceQ[1]-faceP[1])*uu-h*vv;
+  ctx.fillStyle=night>0.04?"#ffe9b0":"rgba(28,44,60,0.82)";
+  ctx.fillRect(px-ps/2,py-ps/2,ps,ps*1.25);
+ }
+}
 /* v7.170 (Shoma 2026-12-17 23:28): city trees were four
    flat daylight-green circles with raw hex colours, so at
    night they glowed over the dark town like lollipops --
@@ -2813,21 +2914,16 @@ function boxRot(cx,cy,w,d,rot,h,colors,baseZ,simple){
   for(var i=0;i<4;i++){
    var n=normals[i],dot=n[0]*vd[0]+n[1]*vd[1];
    if(dot>bestDot){bestDot=dot;bestI=i;}
-   if(simple||dot<=0.03)continue; /* face away from viewer */
+   if(dot<=0.03)continue; /* face away from viewer */
    var j=(i+1)%4;
    poly([top[i],top[j],bot[j],bot[i]],shade(colors[1],0.44+0.70*dot));
+   if(simple)heliSpotOverlay([top[i],top[j],bot[j],bot[i]],
+    cx,cy,bz+h/2,normals[i][0],normals[i][1],0);
    poly([[top[i][0]+(bot[i][0]-top[i][0])*0.80,
           top[i][1]+(bot[i][1]-top[i][1])*0.80],
          [top[j][0]+(bot[j][0]-top[j][0])*0.80,
           top[j][1]+(bot[j][1]-top[j][1])*0.80],
          bot[j],bot[i]],"rgba(8,10,16,0.36)");
-  }
-  if(simple&&bestI>=0){ /* far view: front face + roof only */
-   var bj=(bestI+1)%4;
-   poly([top[bestI],top[bj],bot[bj],bot[bestI]],
-    shade(colors[1],0.44+0.70*bestDot));
-   heliSpotOverlay([top[bestI],top[bj],bot[bj],bot[bestI]],
-    cx,cy,bz+h/2,normals[bestI][0],normals[bestI][1],0);
   }
   poly(top,shade(colors[2],1.05));
   if(simple)heliSpotOverlay(top,cx,cy,bz+h,0,0,1);
@@ -4868,25 +4964,19 @@ function drawBuildingRaw(x,y,a){
   else if(_edot<-0.12)windowsOn(f.A0,D0,h*z,rows,
    b.special==="downtown"?4:2,s>>5);
  }
- if(detail<2&&viewMode!=="top"&&cityEnv().night>0.04&&grow>0.55){
-  /* far night view: a few lit windows with spill so the
-     town reads inhabited from pulled back */
-  var _nn=cityEnv().night;
-  var _fp=_south?[D0,C0]:[f.A0,B0];
-  for(var _wi=0;_wi<3;_wi++){
-   if(((s>>(_wi*5+2))&3)===3)continue;
-   var _u=0.22+0.28*_wi+((s>>_wi)%10)/90;
-   var _v=0.30+0.24*((s>>(_wi*3+1))%3);
-   var _px=_fp[0][0]+(_fp[1][0]-_fp[0][0])*_u;
-   var _py=_fp[0][1]+(_fp[1][1]-_fp[0][1])*_u-h*z*_v;
-   var _hs=Math.max(3,TW()*0.16);
-   /* v7.268: glow sprite, not a new radial gradient
-      per lit window per draw (~1,460 a draw at night) */
-   gzSoftGlow(ctx,_px,_py,_hs*1.45,_hs*1.45,
-    "255,214,140",0.5*_nn);
-   ctx.fillStyle="#ffe9b0";
-   var _ws=Math.max(1.4,2.4*z);
-   ctx.fillRect(_px-_ws/2,_py-_ws/2,_ws,_ws*1.25);
+ if(detail<2&&grow>0.55&&viewMode!=="top"){
+  /* far/mid view: window grid on the visible faces.
+     At the farthest detail only tall/downtown blocks
+     pay for the side face; the front face always
+     keeps its windows so towers never go blank. */
+  var _sideCols=b.special==="downtown"?4:2;
+  var _bothFaces=detail===1||b.special==="downtown"||
+   b.level>=4||h>=70;
+  if(_sdot>0.12)farWindowsOn(D0,C0,h*z,rows,cols,s,detail);
+  else if(_sdot<-0.12)farWindowsOn(f.A0,B0,h*z,rows,cols,s,detail);
+  if(_bothFaces){
+   if(_edot>0.12)farWindowsOn(C0,B0,h*z,rows,_sideCols,s>>5,detail);
+   else if(_edot<-0.12)farWindowsOn(f.A0,D0,h*z,rows,_sideCols,s>>5,detail);
   }
  }
  if(detail>=1&&b.kind==="R"&&b.level<=2&&!b.special&&viewMode!=="top"){
