@@ -8862,6 +8862,13 @@ var gzAudio={ctx:null,roar:null,theme:null,roarGain:null,themeGain:null,
  finBuf:null,inhaleBuf:null,gachanBuf:null,beamClipBuf:null,
  broadcastBuf:null,broadcastB64:null,
  trafficBuf:null,trafficB64:null,crowdBuf:null,crowdB64:null,
+ nightTrafficBuf:null,nightTrafficB64:null,
+ nightVoicesBuf:null,nightVoicesB64:null,
+ nightAirBuf:null,nightAirB64:null,
+ nightWindBuf:null,nightWindB64:null,
+ shopBuf:null,shopB64:null,policeBuf:null,policeB64:null,
+ ambulanceBuf:null,ambulanceB64:null,fireBuf:null,fireB64:null,
+ crossingBuf:null,crossingB64:null,nightEventVoice:null,
  rotorBuf:null,rotorB64:null,radioBeepBuf:null,radioBeepB64:null,
  radioStaticBuf:null,radioStaticB64:null,
  eewBuf:null,eewB64:null,
@@ -9258,6 +9265,13 @@ function gzDecodeBufs(){
          ["breathB64","breathBuf"],
          ["swimB64","swimBuf"],["seaB64","seaBuf"],
          ["trafficB64","trafficBuf"],["crowdB64","crowdBuf"],
+         ["nightTrafficB64","nightTrafficBuf"],
+         ["nightVoicesB64","nightVoicesBuf"],
+         ["nightAirB64","nightAirBuf"],
+         ["nightWindB64","nightWindBuf"],
+         ["shopB64","shopBuf"],["policeB64","policeBuf"],
+         ["ambulanceB64","ambulanceBuf"],
+         ["fireB64","fireBuf"],["crossingB64","crossingBuf"],
          ["rotorB64","rotorBuf"],["radioBeepB64","radioBeepBuf"],
          ["radioStaticB64","radioStaticBuf"],
          ["thunderB64","thunderBuf"]]
@@ -9448,14 +9462,28 @@ function gzPlayBuf(buf,vol,rate,delay,opts){
    g.gain.linearRampToValueAtTime(Math.min(1,vol),
     _at+opts.attack);
   }else g.gain.value=Math.min(1,vol);
+  if(opts.fadeOut&&buf.duration>opts.fadeOut+0.2){
+   var _ft=gzAudio.ctx.currentTime+(delay||0)+
+    buf.duration/(rate||1)-opts.fadeOut;
+   g.gain.setValueAtTime(Math.min(1,vol),Math.max(_ft,
+    gzAudio.ctx.currentTime));
+   g.gain.linearRampToValueAtTime(0.0001,_ft+opts.fadeOut);
+  }
   src.connect(g);
-  g.connect(opts.direct?gzAudio.ctx.destination
+  var _out=g;
+  if(opts.pan&&gzAudio.ctx.createStereoPanner){
+   var _pan=gzAudio.ctx.createStereoPanner();
+   _pan.pan.value=Math.max(-1,Math.min(1,opts.pan));
+   g.connect(_pan);_out=_pan;
+  }
+  _out.connect(opts.direct?gzAudio.ctx.destination
    :(gzAudio.eraInput||gzAudio.ctx.destination));
   gzAudio.sources.push(src);
   src.onended=function(){src._gzDone=true;
    var i=gzAudio.sources.indexOf(src);
    if(i>=0)gzAudio.sources.splice(i,1);
    try{g.disconnect();}catch(e){}
+   try{if(_out!==g)_out.disconnect();}catch(e){}
    if(opts.onended)opts.onended();};
   src.start(delay?gzAudio.ctx.currentTime+delay:0);
   return {src:src,gain:g};
@@ -9541,6 +9569,61 @@ function cityAmbienceLoad(){
   gzDecodeBufs();
  }).catch(function(){_cityAmbLoadAt=0;});
 }
+/* Night bustle (Shoma 2026-12-18 17:29: the city at night
+   should sound like a city at night -- sirens and all).
+   Real CC0 field recordings only (see the payload header for
+   sources): Tokyo night traffic, Roppongi chatter, midnight
+   Kashiwa air, city night wind and a convenience-store bed
+   crossfade in with env.night, and now and then a distant
+   police car, ambulance, fire truck or the Toride level
+   crossing passes somewhere off-screen. One event at a
+   time, random side and spacing, quieter from far out, in
+   the helicopter and indoors. The payload lazy-loads only
+   when the camera is close and night is falling. BGM and
+   the ambient audio session are untouched: everything rides
+   the existing era chain like traffic/crowd. */
+var _cityNightLoadAt=0,_cityNightLoaded=false;
+var _cityNightEventT=14,_cityNightLastKind="";
+function cityNightLoad(){
+ if(_cityNightLoaded||gzAudio.nightTrafficBuf)return;
+ if(Date.now()-_cityNightLoadAt<20000)return;
+ _cityNightLoadAt=Date.now();
+ var _q=(typeof APP_VERSION!=="undefined"?APP_VERSION:"")
+  .replace(".","");
+ fetch("city-night-ambience-b64.js?v="+_q).then(function(r){
+  if(!r.ok)throw new Error("night ambience "+r.status);
+  return r.text();
+ }).then(function(t){
+  (0,eval)(t);
+  var sets=window.HV_CITY_NIGHT_B64||{};
+  try{delete window.HV_CITY_NIGHT_B64;}
+  catch(e){window.HV_CITY_NIGHT_B64=null;}
+  ["nightTraffic","nightVoices","nightAir","nightWind","shop",
+   "police","ambulance","fire","crossing"].forEach(function(k){
+   if(sets[k]&&!gzAudio[k+"Buf"])gzAudio[k+"B64"]=sets[k];
+  });
+  _cityNightLoaded=!!(gzAudio.nightTrafficB64||
+   gzAudio.nightTrafficBuf);
+  gzDecodeBufs();
+ }).catch(function(){_cityNightLoadAt=0;});
+}
+function cityNightEvent(close,night){
+ var kinds=[["police",0.28,0.20],["ambulance",0.24,0.18],
+  ["fire",0.20,0.17],["crossing",0.28,0.16]];
+ var pool=kinds.filter(function(k){
+  return gzAudio[k[0]+"Buf"]&&k[0]!==_cityNightLastKind;});
+ if(!pool.length)return;
+ var tot=0;pool.forEach(function(k){tot+=k[1];});
+ var r=Math.random()*tot,pick=pool[0];
+ for(var i=0;i<pool.length;i++){r-=pool[i][1];
+  if(r<=0){pick=pool[i];break;}}
+ _cityNightLastKind=pick[0];
+ var vol=pick[2]*close*(0.45+0.55*night);
+ if(vol<0.008)return;
+ var voice=gzPlayBuf(gzAudio[pick[0]+"Buf"],vol,1,0,
+  {attack:0.5,fadeOut:2.5,pan:Math.random()*1.4-0.7});
+ if(voice)gzAudio.nightEventVoice=voice;
+}
 function cityAmbienceUpdate(dt){
  var t=Math.max(0,Math.min(1,(cam.zoom-0.55)/0.90));
  var close=t*t*(3-2*t);
@@ -9549,10 +9632,34 @@ function cityAmbienceUpdate(dt){
  if(interior)close=Math.min(close,0.12);
  if(close>0.03)cityAmbienceLoad();
  var env=cityEnv();
- var dayT=1-0.30*(env.night||0);
- var dayC=1-0.55*(env.night||0);
+ var night=env.night||0;
+ if(close>0.03&&night>0.12)cityNightLoad();
+ var dayT=1-0.30*night;
+ var dayC=1-0.55*night;
  gzLoopVoice("traffic",gzAudio.trafficBuf,0.85*close*dayT,dt);
  gzLoopVoice("crowd",gzAudio.crowdBuf,0.28*close*dayC,dt);
+ gzLoopVoice("nightTraffic",gzAudio.nightTrafficBuf,
+  0.34*close*night,dt);
+ gzLoopVoice("nightVoices",gzAudio.nightVoicesBuf,
+  0.17*close*night,dt);
+ gzLoopVoice("nightAir",gzAudio.nightAirBuf,
+  0.26*close*night,dt);
+ gzLoopVoice("nightWind",gzAudio.nightWindBuf,
+  0.20*close*(0.25+0.75*night),dt);
+ gzLoopVoice("shop",gzAudio.shopBuf,
+  0.09*close*(0.35+0.65*night),dt);
+ /* distant events: frequent enough at night to feel alive,
+    rare by day, never overlapping, never startling */
+ if(close>0.10&&!document.hidden&&
+    (gzAudio.policeBuf||gzAudio.crossingBuf)){
+  _cityNightEventT-=dt;
+  if(_cityNightEventT<=0){
+   cityNightEvent(close,night);
+   _cityNightEventT=night>0.5?16+Math.random()*30
+    :night>0.12?35+Math.random()*45
+    :80+Math.random()*80;
+  }
+ }
 }
 /* v7.186 (Shoma 2026-12-18 00:04): boarding a
    helicopter was silent inside. The cockpit now has
@@ -9612,12 +9719,20 @@ function heliCockpitAudioUpdate(dt){
  if(buf)gzPlayBuf(buf,_heliRadioAlt?0.30:0.35,1,0);
 }
 function gzLoopVoicesStop(){
- ["sea","swim","traffic","crowd","rotor"].forEach(function(kind){
+ ["sea","swim","traffic","crowd","rotor","nightTraffic",
+  "nightVoices","nightAir","nightWind","shop"].forEach(function(kind){
   var v=gzAudio[kind+"Voice"];
   if(v){try{v.src.stop();}catch(e){}
    try{v.src.disconnect();v.gain.disconnect();}catch(e){}
    gzAudio[kind+"Voice"]=null;}
  });
+ if(gzAudio.nightEventVoice){
+  try{gzAudio.nightEventVoice.src.stop();}catch(e){}
+  try{gzAudio.nightEventVoice.src.disconnect();
+   gzAudio.nightEventVoice.gain.disconnect();}catch(e){}
+  gzAudio.nightEventVoice=null;
+ }
+ _cityNightEventT=Math.max(_cityNightEventT,10);
 }
 function gzBgmStop(on){
  /* v7.05: never duck the BGM for a theme/roar that cannot
