@@ -69,8 +69,8 @@ function memoSetFolderFilter(f){ memoFolderFilter=f; renderMemoList(); }
 function memoSetTagFilter(t){ memoTagFilter=(memoTagFilter===t)?'':t; renderMemoList(); }
 /* ===== memo v2.47: folders root + scoped list (Apple Notes style) ===== */
 let memoScope={ kind:'all' }, memoReturnTo='memo', memoLpStamp=0, memoPinOpen=true;
-const MEMO_FOLDER_SVG='<svg viewBox="0 0 24 24" fill="#e8b93c" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 015.5 5h3L10 7h8.5A2.5 2.5 0 0121 9.5v8A2.5 2.5 0 0118.5 20h-13A2.5 2.5 0 013 17.5v-10z"/></svg>';
-const MEMO_TRASH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="#e8b93c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V5.2A1.2 1.2 0 0110.7 4h2.6a1.2 1.2 0 011.2 1.2V7M6.5 7l.9 12.2A1.5 1.5 0 008.9 20.5h6.2a1.5 1.5 0 001.5-1.3L17.5 7"/></svg>';
+const MEMO_FOLDER_SVG='<svg viewBox="0 0 24 24" fill="#c0c0c0" stroke="#000080" stroke-width="1.4" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 015.5 5h3L10 7h8.5A2.5 2.5 0 0121 9.5v8A2.5 2.5 0 0118.5 20h-13A2.5 2.5 0 013 17.5v-10z"/></svg>';
+const MEMO_TRASH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="#000080" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V5.2A1.2 1.2 0 0110.7 4h2.6a1.2 1.2 0 011.2 1.2V7M6.5 7l.9 12.2A1.5 1.5 0 008.9 20.5h6.2a1.5 1.5 0 001.5-1.3L17.5 7"/></svg>';
 const MEMO_FOLDER_SM='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 7.5A2.5 2.5 0 015.5 5h3L10 7h8.5A2.5 2.5 0 0121 9.5v8A2.5 2.5 0 0118.5 20h-13A2.5 2.5 0 013 17.5v-10z"/></svg>';
 function memoRowDate(iso){ if(!iso) return ''; const d=new Date(iso); return d.getFullYear()+'/'+pad2(d.getMonth()+1)+'/'+pad2(d.getDate()); }
 function memoMonthKey(iso){ const d=new Date(iso||0); return d.getFullYear()+'-'+pad2(d.getMonth()+1); }

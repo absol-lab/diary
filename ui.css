@@ -467,7 +467,6 @@ header.top{
 .hv-stat{ flex-wrap:wrap !important; }
 .hv-val{ white-space:normal !important; flex-wrap:wrap !important;
   min-width:0; overflow-wrap:anywhere; }
-#hvEnvLine{ min-width:0; overflow-wrap:anywhere; }
 .hv-name-row{ flex-wrap:wrap !important; }
 
 .hv-strip{ display:flex; flex-wrap:wrap; align-items:center; gap:2px 12px;
@@ -475,11 +474,8 @@ header.top{
   font-size:16px; line-height:1.35; padding:4px 8px; margin-bottom:4px;
   border:1px solid; border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);
   box-shadow:inset 1px 1px 0 var(--win-light), inset -1px -1px 0 var(--win-shadow); }
-.hv-strip #hvDays{ color:var(--win-navy); }
-.hv-strip #hvEnvLine{ flex:1 1 100%; min-width:0; overflow-wrap:anywhere; }
 .hv-strip .hv-calbtn{ margin-left:auto; font-size:16px; padding:2px 8px; }
 
-#hvPanelInfo{ display:flex; margin-bottom:0; border:none; box-shadow:none; }
 
 #view-charm .stcheck{ border-radius:0; background:#fff; color:#000;
   border:1px solid; border-color:var(--win-shadow) var(--win-light) var(--win-light) var(--win-shadow);
@@ -1009,7 +1005,7 @@ header.top .topcount, #pillnav button,
 #hvLabUI{ left:auto !important; right:8px; top:8px;
   width:min(192px,58vw) !important; z-index:9; }
 
-#hvSliderBox, #hvPanelInfo{
+#hvSliderBox{
   position:absolute; right:8px; top:46px; z-index:9;
   max-height:calc(100% - 54px); overflow-y:auto;
   width:min(210px,60vw); box-sizing:border-box;
@@ -1019,7 +1015,6 @@ header.top .topcount, #pillnav button,
   border:2px solid; border-color:#dfdfdf #000 #000 #dfdfdf;
   box-shadow:inset 2px 2px 0 #fff, inset -2px -2px 0 #6f6f6f,
     3px 3px 0 rgba(0,0,0,.42); }
-#hvPanelInfo{ width:min(232px,64vw); font-size:13px; }
 #hvBgmPanel{ left:auto !important; right:8px; transform:none !important;
   width:min(300px,calc(100vw - 96px)) !important; }
 /* v5.52: flat !important fills and inline repeating backgrounds
@@ -1055,7 +1050,7 @@ body{ background:#008080; }
 .hv-room-wrap, .hv-room-controls,
 .hv-scstrip .sc-menubar, .hv-scstrip .sc-infostrip,
 #simCity .sc-menubar, #simCity .sc-infostrip,
-.hv-vp, #hvBgmPanel, #hvSliderBox, #hvPanelInfo,
+.hv-vp, #hvBgmPanel, #hvSliderBox,
 .srow, .groupcard, header.top, .win95-menubar{
   background:#c0c0c0 !important; background-image:none !important; }
 .win95-btn.on, #pillnav button.on, #simCity .sc-tool.on,
@@ -1450,4 +1445,208 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
 }
 @media (min-width:1600px){
   :where(body) main, .mn-col, header.top .toprow{ max-width:1360px; }
+}
+
+/* v7.308 (Shoma 2026-12-18 14:07): i button + info panel
+   deleted. Date/time and Toride weather/temperature/
+   humidity moved into the Damphouse top strip as a sunken
+   two-line field (slight bevel, same family as the other
+   screens). The world info strip grows 22px -> 34px and
+   the left toolbar / settings panel start below it, so
+   nothing overlaps and no empty slot remains. City strip
+   keeps its 22px form. */
+.hv-scstrip .sc-infostrip{ height:34px; padding:2px 4px 2px 6px; gap:5px; }
+.hv-scstrip .sc-info-place{ letter-spacing:.08em; }
+.hv-scstrip .hv-top-env{
+  margin-left:auto; min-width:0; flex:0 1 auto;
+  display:flex; flex-direction:column; justify-content:center;
+  gap:1px; padding:2px 7px; box-sizing:border-box;
+  background:#c0c0c0; color:#111;
+  border:1px solid; border-color:#808080 #ffffff #ffffff #808080;
+  box-shadow:inset 1px 1px 0 #000000, inset -1px -1px 0 #dfdfdf;
+  font-size:11px; line-height:1.25; letter-spacing:0;
+  white-space:nowrap; text-align:right;
+  -webkit-touch-callout:none; user-select:none; }
+.hv-scstrip .hv-top-env #hvDateLine,
+.hv-scstrip .hv-top-env #hvEnvLine{
+  display:block; white-space:nowrap; overflow:hidden; }
+.hv-room-controls{ top:58px; max-height:calc(100% - 66px); }
+#hvSliderBox{ top:58px; max-height:calc(100% - 66px); }
+
+/* v7.309 (Shoma 2026-12-18 14:08): format unification,
+   adopted preview = the earlier P, NOT the strong-bevel P.
+   Eight screens (charm / Todo / memo / money / update
+   history / display texture / credits / Damphouse settings)
+   take the settings-screen form: flat #c0c0c0 face, single
+   integer bevel, no rounded corners, no drop shadows.
+   Selected = sunken bevel + checker + navy text (never a
+   solid blue fill). Navy #000080 only for small tags
+   (NEW / BGM / counts) and headings. Phone widths only;
+   the held PC layout (v7.267) is untouched. */
+@media (max-width:899px){
+  :root{ --fmt-face:#c0c0c0; --fmt-navy:#000080;
+    --fmt-raised:#ffffff #000000 #000000 #ffffff;
+    --fmt-sunken:#808080 #ffffff #ffffff #808080;
+    --fmt-checker:repeating-conic-gradient(#ffffff 0% 25%, #c0c0c0 0% 50%) 0 0/2px 2px; }
+  /* shared raised / sunken pieces */
+  #view-charm .dtabs button, #view-charm .seg button, #view-charm .modebar button,
+  #view-charm .staddbtn, #view-charm .subhead, #view-charm .modelcard,
+  .tdfpill, .tdsub button, .tdlistrow, .tdfab, .tdfabpill,
+  .mcard, .mroundbtn, .mpillbtn, .mcomposebtn,
+  .mn-tabs button, .mn-sort button, .mn-modebar, .mn-card,
+  #bellpanel .ntseg button, #bellpanel .uprow, #bellpanel .seenbtn,
+  #view-settings .seg, #view-settings .btn{
+    background:var(--fmt-face); color:#111; border-radius:0;
+    border:1px solid; border-color:var(--fmt-raised);
+    box-shadow:inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #808080; }
+  #view-charm .dtabs button.on, #view-charm .seg button.on, #view-charm .modebar button.on,
+  .tdfpill.on, .mn-tabs button.on, .mn-sort button.on,
+  #bellpanel .ntseg button.on, #view-settings .seg.on,
+  .mn-modebar button.on{
+    background:var(--fmt-checker); color:var(--fmt-navy); font-weight:700;
+    border-color:var(--fmt-sunken);
+    box-shadow:inset 1px 1px 0 #000000, inset -1px -1px 0 #dfdfdf; }
+
+  /* ---- 人間的魅力 ---- */
+  #view-charm .dtabs{ gap:6px; margin-top:8px; padding:2px; }
+  #view-charm .dtabs button{ min-height:32px; height:32px; padding:0 12px;
+    font-size:13px; letter-spacing:0; }
+  #view-charm .subhead{ display:inline-block; margin:14px 0 8px; padding:4px 10px;
+    font-size:14px; font-weight:700; color:var(--fmt-navy); }
+  #view-charm .modelcard{ padding:10px 12px; margin-bottom:8px; }
+  #view-charm .modelname{ font-size:14px; line-height:1.4;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #view-charm .modelpts li{ font-size:13.5px; line-height:1.5; margin-top:4px; }
+  #view-charm .staddrow{ justify-content:flex-end; margin-top:8px; }
+  #view-charm .staddbtn{ height:28px; min-height:28px; padding:0 12px; font-size:13px; }
+  #view-charm .stinput{ height:34px; border-radius:0; background:#fff;
+    border:1px solid; border-color:var(--fmt-sunken);
+    box-shadow:inset 1px 1px 0 #000000; font-size:13px; }
+  #view-charm .stcheck{ width:22px; height:22px; border-radius:0; }
+  #view-charm .seg button, #view-charm .modebar button{ min-height:32px; height:32px;
+    padding:0 12px; font-size:13px; }
+
+  /* ---- Todo ---- */
+  #view-todo .topbar{ min-height:44px; padding:6px 10px; }
+  #view-todo .ttl{ font-size:14px; }
+  #view-todo .tdiconbtn{ width:36px; height:36px; border-radius:0; }
+  #view-todo #tdsyncbtn{ height:28px; min-height:28px; padding:0 10px; font-size:12.5px; }
+  .tdfolders{ gap:6px; padding:8px 10px 6px; }
+  .tdfpill{ height:32px; padding:0 12px; font-size:13px; font-weight:600; }
+  .tdfpill .tdcnt{ color:var(--fmt-navy); font-size:12px; opacity:1; }
+  .tdsub{ min-height:32px; padding:0 10px 6px; }
+  .tdsub button{ height:28px; padding:0 10px; font-size:12.5px; }
+  .tdsub button svg{ width:16px; height:16px; }
+  .tdlistrow{ min-height:40px; height:40px; margin:0 10px 4px; padding:0 10px;
+    font-size:14px; box-sizing:border-box; }
+  .tdlistrow .nm{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tdlistrow .tdcnt{ font-size:12px; color:var(--fmt-navy); }
+  .tdlistrow .chev{ font-size:16px; }
+  .tdfab{ width:36px; height:36px; bottom:92px; box-shadow:none; }
+  .tdfab.plus{ right:14px; font-size:24px; }
+  .tdfab.trash{ left:14px; }
+  .tdfab.undo{ left:58px; }
+  .tdfabpill{ left:14px; bottom:92px; height:36px; padding:2px; box-sizing:border-box; }
+  .tdfabpill button{ width:32px; height:32px; border-radius:0; }
+  .tdfabpill button svg{ width:20px; height:20px; }
+
+  /* ---- メモ ---- */
+  .mtopbar{ padding:10px 12px 4px; align-items:center; }
+  .mbigtitle{ font-size:18px; }
+  .mroundbtn, .mpillbtn{ height:32px; min-height:32px; padding:0 12px; font-size:13px; }
+  .mroundbtn{ width:36px; padding:0; }
+  #memosyncbar{ font-size:12px; padding:4px 12px; }
+  .mcard{ margin:8px 10px 0; overflow:hidden; }
+  .mfrow2{ min-height:40px; height:40px; padding:0 10px; font-size:14px; box-sizing:border-box; }
+  .mficon{ width:20px; height:20px; }
+  .mflabel{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mfcount{ font-size:12px; color:var(--fmt-navy); }
+  .mfchev{ font-size:16px; }
+  .mbottombar{ bottom:calc(64px + env(safe-area-inset-bottom, 0px));
+    gap:6px; padding:0 10px; }
+  .msearchpill{ height:34px; min-height:34px; padding:0 12px; border-radius:0;
+    background:#fff; border:1px solid; border-color:var(--fmt-sunken);
+    box-shadow:inset 1px 1px 0 #000000; font-size:13px; }
+  .mcomposebtn{ width:36px; height:36px; min-height:36px; }
+  .memosearchrow input{ height:34px; border-radius:0; background:#fff;
+    border:1px solid; border-color:var(--fmt-sunken);
+    box-shadow:inset 1px 1px 0 #000000; font-size:13px; }
+
+  /* ---- 家計簿 ---- */
+  .mn-tabs{ gap:6px; padding:2px 2px 10px; }
+  .mn-tabs button{ height:32px; padding:0 12px; font-size:13px; }
+  .mn-sort{ gap:6px; padding:0 2px 8px; }
+  .mn-sort button{ height:30px; padding:0 12px; font-size:13px; }
+  .mn-modebar{ padding:2px; gap:2px; }
+  .mn-modebar button{ width:36px; height:32px; border-radius:0; }
+  .mn-modebar button.on{ color:var(--fmt-navy); }
+  .mn-fold{ height:32px; font-size:13px; }
+  .mn-genre{ font-size:13px; font-weight:700; color:var(--fmt-navy); padding:10px 2px 4px; }
+  .mn-cards{ gap:8px; }
+  .mn-card{ overflow:hidden; }
+  .mn-card img{ border-bottom:1px solid #808080; }
+  .mn-card-tx{ padding:7px 8px; }
+  .mn-card-title{ font-size:13px; line-height:1.35;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .mn-card-price{ font-size:13px; }
+
+  /* ---- 更新履歴 ---- */
+  #bellpanel h3{ font-size:15px; margin:10px 0 8px; }
+  #bellpanel .ntseg{ gap:6px; }
+  #bellpanel .ntseg button{ height:32px; padding:0 12px; font-size:13px; }
+  #bellpanel .belldot{ background:var(--fmt-navy); color:#fff; border-radius:0;
+    min-width:18px; height:16px; line-height:16px; font-size:11px; }
+  #bellpanel .uprow{ padding:8px 10px; margin-bottom:6px; }
+  #bellpanel .uphead{ gap:6px; align-items:center; flex-wrap:nowrap; }
+  #bellpanel .upv{ font-size:14px; color:var(--fmt-navy); }
+  #bellpanel .upat{ font-size:12px; white-space:nowrap; }
+  #bellpanel .fbchip{ border-radius:0; background:var(--fmt-face);
+    border:1px solid var(--fmt-navy); color:var(--fmt-navy); font-size:11px; }
+  #bellpanel .newtag{ position:static; background:var(--fmt-navy); color:#fff;
+    border-radius:0; font-size:11px; padding:2px 6px; }
+  #bellpanel .seenwrap{ margin-top:6px; }
+  #bellpanel .seenbtn{ height:26px; min-height:26px; padding:0 10px; font-size:12px; }
+  #bellpanel .nexp{ position:static; margin-left:auto; }
+  #bellpanel .upnotes{ font-size:13px; line-height:1.5; }
+
+  /* ---- 画面の質感 / クレジット（設定内） ---- */
+  #view-settings .segrow{ gap:6px; }
+  #view-settings .seg{ height:32px; min-height:32px; padding:0 12px; font-size:13px; }
+  #view-settings .setbox{ padding:10px; }
+  #view-settings .syncstat{ font-size:11.5px; line-height:1.4; }
+  .legacy-slider-row{ display:grid; grid-template-columns:1fr 72px;
+    align-items:center; column-gap:8px; margin-top:10px; }
+  .legacy-slider-row .setlabel{ margin:0; font-size:13px; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; }
+  .legacy-slider-row .legacy-val{ width:72px; height:24px; box-sizing:border-box;
+    display:flex; align-items:center; justify-content:center;
+    background:#fff; border:1px solid; border-color:var(--fmt-sunken);
+    box-shadow:inset 1px 1px 0 #000000; font-size:12.5px; white-space:nowrap; }
+  .legacy-slider-row input[type=range]{ grid-column:1 / -1; width:100%;
+    height:18px; margin:2px 0 0; accent-color:#000080; }
+  .credit-row{ height:38px; box-sizing:border-box; display:flex; align-items:center;
+    gap:8px; padding:0 2px; border-bottom:1px solid #808080;
+    color:#111; text-decoration:none; font-size:13px; }
+  .credit-row .credit-tag{ flex:0 0 auto; background:var(--fmt-navy); color:#fff;
+    font-size:11px; font-weight:700; padding:2px 6px; white-space:nowrap; }
+  .credit-row .credit-title{ flex:1 1 auto; min-width:0; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; }
+  .credit-row .credit-chev{ flex:0 0 auto; font-size:16px; }
+
+  /* ---- Damphouse設定 ---- */
+  #hvSliderBox{ width:min(252px, 64vw); padding:8px 10px; box-sizing:border-box;
+    font-size:13px; }
+  #hvSliderBox .hv-res-row{ display:grid; grid-template-columns:1fr 72px;
+    align-items:center; column-gap:8px; padding:0; }
+  #hvSliderBox .hv-res-row > span:first-child{ font-size:13px; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; }
+  #hvSliderBox .hv-res-val, #hvHomeSettings .win95-val{
+    width:72px; min-width:72px; height:24px; box-sizing:border-box;
+    display:inline-flex; align-items:center; justify-content:center;
+    background:#fff; border:1px solid; border-color:var(--fmt-sunken);
+    box-shadow:inset 1px 1px 0 #000000; font-size:12.5px; white-space:nowrap; }
+  #hvSliderBox .hv-res-row input[type=range]{ grid-column:1 / -1; width:100%;
+    height:18px; margin:2px 0 0; }
+  #hvHomeSettings > div{ margin-top:6px !important; font-size:13px !important; }
+  #hvHomeSettings input[type=range]{ height:18px; }
 }

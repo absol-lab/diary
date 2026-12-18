@@ -308,9 +308,10 @@ function panelHTML(){
  }).join('')
  +'<button class="seg'+(state.preset==='custom'?' on':'')+'" data-legacy-preset="custom" onclick="LegacyDisplay.setPreset(\'custom\')">Custom</button>';
  var sliders=FIELDS.map(function(f){
-   return '<div class="setlabel" style="margin-top:16px">'+f[1]+' <span id="legacyVal-'+f[0]+'">'+Math.round(p[f[0]])+f[5]+'</span></div>'
+   return '<div class="legacy-slider-row"><div class="setlabel">'+f[1]+'</div>'
+     +'<span class="legacy-val" id="legacyVal-'+f[0]+'">'+Math.round(p[f[0]])+f[5]+'</span>'
      +'<input type="range" min="'+f[2]+'" max="'+f[3]+'" step="'+f[4]+'" value="'+p[f[0]]+'" '
-     +'oninput="LegacyDisplay.setParam(\''+f[0]+'\',this.value)" style="width:100%;accent-color:var(--accent)">';
+     +'oninput="LegacyDisplay.setParam(\''+f[0]+'\',this.value)"></div>';
  }).join('');
  return '<div class="setbox"><div class="setlabel">プリセット</div>'
    +'<div class="segrow" id="legacyPresetRow" style="flex-wrap:wrap">'+presets+'</div>'
