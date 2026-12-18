@@ -1769,10 +1769,10 @@ function renderHome(){
     dummy: 'コンスタンティン', person2: 'ふらっとした住人',
     person3: 'コンスタンティン', person4: 'きっちりした住人',
     person5: 'コンスタンティン', houseTaunt: '煽るコンスタンティン',
-    houseGuitar: 'ギターのコンスタンティン',
+    houseGuitar: 'ギターコンスタンティン',
     houseCharleston: '踊るコンスタンティン',
-    houseKid: 'クソガキのコンスタンティン',
-    housePervert: 'ど変態のコンスタンティン'
+    houseKid: 'クソガキコンスタンティン',
+    housePervert: 'ど変態コンスタンティン'
   };
   var PM_ROOMS = { living: 'リビング', kitchen: '台所', bath: '風呂場',
     atelier: 'アトリエ', camp: '焚き火のそば', corridor: '廊下',
@@ -1995,7 +1995,7 @@ function renderHome(){
       }
     },
     kid: {
-      who: 'クソガキのコンスタンティン',
+      who: 'クソガキコンスタンティン',
       core: '小さくて生意気で、煽って逃げるのが得意。大人より知っている顔をして、素直には謝らない',
       voice: '速く、挑発的で、皮肉が先に来る。怖がっても強がる',
       never: [/ごめんなさい/, /すみませんでした/, /おはようございます/,
@@ -2071,7 +2071,7 @@ function renderHome(){
       }
     },
     pervert: {
-      who: 'ど変態のコンスタンティン',
+      who: 'ど変態コンスタンティン',
       core: '細長く猫背で、距離が近い。観察と執着を笑いに寄せ、触れずに見続ける',
       voice: '静かで、間が長く、丁寧なのに気持ち悪い。近づきすぎてから謝る',
       never: [/爽やか/, /好青年/, /みんなで頑張/, /大好きだよ/,
