@@ -3161,13 +3161,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   })();
   function loadWindows() {
     function getPart() {
-      return window.HV_WINDOW_B64
-        ? Promise.resolve(window.HV_WINDOW_B64)
-        : fetch("hv-window-b64.js?v=7314").then(function (r) {
+      if (window.HV_WINDOW_B64)
+        return Promise.resolve(window.HV_WINDOW_B64);
+      /* v7.315: bound the deferred window fetch like every
+         relay call. An unbounded hung fetch would block the
+         one-at-a-time deferred payload queue behind it
+         forever (bath/kitchen/clones never land). */
+      var ctrl = null, timer = null;
+      try { ctrl = new AbortController();
+        timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 30000);
+      } catch (e) {}
+      return fetch("hv-window-b64.js?v=7314", ctrl ? { signal: ctrl.signal } : undefined).then(function (r) {
             if (!r.ok) throw new Error("window " + r.status);
             return r.text();
           }).then(function (t) {
+            if (timer) clearTimeout(timer);
             (0, eval)(t); return window.HV_WINDOW_B64;
+          }).catch(function (e) {
+            if (timer) clearTimeout(timer);
+            throw e;
           });
     }
     return getPart().then(function (b64) {

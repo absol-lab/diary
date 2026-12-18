@@ -70,7 +70,7 @@
   reset();
 })();
 </script>
-<meta name="app-version" content="7.314">
+<meta name="app-version" content="7.316">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -831,7 +831,8 @@ try{
       return startUnlockWanted&&!startUnlockDone&&
         (startRequested||startUnlockShown);
     }
-    var syncRequired=false, syncDone=true, syncStarted=false, syncFailed=false;
+    var syncRequired=false, syncDone=true, syncStarted=false, syncFailed=false,
+      syncWaived=false, syncWaitTimer=null;
     try{
       var relay0=JSON.parse(localStorage.getItem('diaryStandalone.relay')||'null');
       startUnlockWanted=!!(relay0&&relay0.secret&&!relay0.guest);
@@ -860,19 +861,55 @@ try{
       if(typeof damplowBootSync!=='function') return;
       syncStarted=true; syncFailed=false;
       if(status&&loading) status.textContent='同期中…';
+      /* v7.315 (Shoma 2026-12-18 15:24: Loading stuck at
+         99%): the 99% cap is the sync gate. Relay calls are
+         individually time-bounded, but diary/todo/memo run
+         several sequential calls, so a slow relay could hold
+         entry for minutes with only Please wait... showing.
+         Bound the BOOT wait, not the sync itself: after 25s
+         enter with the verified owner's local data and let
+         the same sync finish (and merge) in the background.
+         Personal visibility is unchanged -- syncRequired is
+         only true on an already verified owner device. */
+      if(syncWaitTimer) clearTimeout(syncWaitTimer);
+      syncWaitTimer=setTimeout(function(){
+        syncWaitTimer=null;
+        if(syncDone||entered||!loading) return;
+        syncWaived=true;
+        if(status&&loading)
+          status.textContent='同期は後で続けます';
+        set(100); maybe();
+      },25000);
       damplowBootSync().then(function(ok){
         syncStarted=false;
+        if(syncWaitTimer){ clearTimeout(syncWaitTimer);
+          syncWaitTimer=null; }
         if(ok){
           syncDone=true;
           if(reload) reload.hidden=true;
+          if(syncWaived){
+            /* entered already; the background sync landed */
+            try{ renderSyncStatus(); }catch(e){}
+            return;
+          }
           set(99); maybe();
         }else{
           syncFailed=true;
+          if(syncWaived){
+            try{ renderSyncStatus(); }catch(e){}
+            return;
+          }
           if(status&&loading) status.textContent='同期できませんでした';
           if(reload&&loading){ reload.textContent='同期を再試行'; reload.hidden=false; }
         }
       }).catch(function(){
         syncStarted=false; syncFailed=true;
+        if(syncWaitTimer){ clearTimeout(syncWaitTimer);
+          syncWaitTimer=null; }
+        if(syncWaived){
+          try{ renderSyncStatus(); }catch(e){}
+          return;
+        }
         if(status&&loading) status.textContent='同期できませんでした';
         if(reload&&loading){ reload.textContent='同期を再試行'; reload.hidden=false; }
       });
@@ -1021,7 +1058,7 @@ try{
     function set(p){ if(done) return;
       if(startUnlockBlocking()){ render(); return; } /* v7.54: pct frozen during password */
       if(typeof p==='number'){
-        var cap=(syncRequired&&!syncDone)?99:100; /* v7.53: never 100% before sync completes */
+        var cap=(syncRequired&&!syncDone&&!syncWaived)?99:100; /* v7.53: never 100% before sync completes */
         pct=Math.max(pct,Math.min(cap,Math.round(p)));
       }
       render(); pctChase(); }
@@ -1729,9 +1766,9 @@ try{
          models settled or provably unavailable, then stable
          rendered frames. Cancel remains available. */
       ensureBootSync();
-      if(scripts&&world&&update&&syncRequired&&!syncDone&&!syncFailed&&status&&loading)
+      if(scripts&&world&&update&&syncRequired&&!syncDone&&!syncWaived&&!syncFailed&&status&&loading)
         status.textContent='同期中…';
-      if(done||entered||!scripts||!update||!world||essentialError||!loading||!startUnlockDone||!syncDone) return;
+      if(done||entered||!scripts||!update||!world||essentialError||!loading||!startUnlockDone||(!syncDone&&!syncWaived)) return;
       if(pctShown<100){ set(100); /* count up to 100 first */
         /* v6.85: but never sit at 99% -- if the count-up
            timer is starved by the heavy first render,
@@ -2607,7 +2644,7 @@ try{
       if(syncFailed&&loading&&!entered){
         /* v7.53: sync failed behind Loading -- retry the sync
            in place instead of reloading the whole app */
-        syncFailed=false; reload.hidden=true;
+        syncFailed=false; syncWaived=false; reload.hidden=true;
         if(status) status.textContent='同期中…';
         ensureBootSync();
         return;
@@ -2616,8 +2653,33 @@ try{
       location.reload();
     };
     (function watchWorld(){
-      var baseFrames=null;
+      /* v7.315 root fix: v7.312 removed the old relay-resident
+         wait and accidentally removed these declarations with
+         it. On a cached device whose payload queue had already
+         drained and whose house was already drawn, the first
+         tick read proofFrames before any assignment, threw,
+         and this gate never completed -- Loading sat at 99%
+         Please wait... and Damphouse stayed in throttled
+         warm-up (last frame seconds old in Data diagnostics). */
+      var baseFrames=null, proofFrames=null, warmSince=null, busySince=null;
+      var tickErrors=0;
       function tick(){
+        try{ tickInner(); }catch(e){
+          tickErrors++;
+          if(tickErrors>=3&&loading&&!entered&&!world){
+            /* never trap Loading on a broken gate: enter and
+               let Damphouse finish/recover in place */
+            try{ if(window.HVWorld&&HVWorld.setWarmup)
+              HVWorld.setWarmup(false); }catch(e2){}
+            world=true; worldWaived=true; worldArrived(); set(98);
+            if(status&&loading)
+              status.textContent='Damphouseは後で読み込みます';
+            maybe(); return;
+          }
+          setTimeout(tick,200);
+        }
+      }
+      function tickInner(){
         if(world&&!worldWaived) return;
         var cv=document.getElementById('hvWorldCanvas');
         var ready=!!(window.HVWorld&&cv&&cv.width>40&&cv.height>40);
