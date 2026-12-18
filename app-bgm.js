@@ -99,7 +99,22 @@
     "buckley-hallelujah": "hallelujah-instrumental",
     "funny-how-time-slips-away": "funny-how-time-slips-away-instrumental",
     "forever-little-dippers": "forever-instrumental",
-    "august-10": "august-10-instrumental"
+    "august-10": "august-10-instrumental",
+    /* v7.337: the two songs that used to be listed twice
+       (normal + instrumental) are one track with a
+       normal/instrumental switch now. A saved pick of the
+       old instrumental entry keeps that variant. */
+    "blue-velvet-instrumental": "blue-velvet",
+    "aimee-mann-save-me-instrumental": "aimee-mann-save-me"
+  };
+  var MIGRATED_VARIANT = {
+    "fiona-love": "instrumental", "fiona-criminal": "instrumental",
+    "buckley-soreal": "instrumental", "buckley-hallelujah": "instrumental",
+    "funny-how-time-slips-away": "instrumental",
+    "forever-little-dippers": "instrumental",
+    "august-10": "instrumental",
+    "blue-velvet-instrumental": "instrumental",
+    "aimee-mann-save-me-instrumental": "instrumental"
   };
   function migrateId(id) { return REMOVED_TRACKS[id] || id; }
   var homeId = "danube", awayId = "linda-scott-star";
@@ -175,6 +190,66 @@
     return fallback;
   }
   /* bgm-dev-only-pure:end */
+  /* v7.337 (Shoma 2026-12-18 17:54): every song carries a
+     normal and an instrumental version, chosen per track
+     with a switch inside the one list row -- the same song
+     is never listed twice. Only the chosen version is
+     fetched. A song that is instrumental to begin with
+     says so instead of pretending to have two versions.
+     Pure helpers first so the regression test runs them. */
+  /* bgm-variant-pure:start */
+  function bgmVariantKinds(track) {
+    if (!track) return [];
+    if (track.instrumentalOnly) return ["instrumental"];
+    var kinds = [];
+    if (track.variants) {
+      if (track.variants.normal) kinds.push("normal");
+      if (track.variants.instrumental) kinds.push("instrumental");
+      if (kinds.length) return kinds;
+    }
+    return [track.defaultVariant ||
+      (track.sub === "Instrumental" ? "instrumental" : "normal")];
+  }
+  function bgmVariantVisible(track, kind, developer) {
+    if (!track || bgmVariantKinds(track).indexOf(kind) < 0) return false;
+    if (track.devOnly && !developer) return false;
+    var v = track.variants && track.variants[kind];
+    if (v && v.devOnly && !developer) return false;
+    return true;
+  }
+  function bgmChosenVariant(track, prefs, developer) {
+    var kinds = bgmVariantKinds(track);
+    var pref = prefs && track ? prefs[track.id] : null;
+    if (pref && bgmVariantVisible(track, pref, developer)) return pref;
+    var def = (track && track.defaultVariant) || kinds[0];
+    if (def && bgmVariantVisible(track, def, developer)) return def;
+    for (var i = 0; i < kinds.length; i++)
+      if (bgmVariantVisible(track, kinds[i], developer)) return kinds[i];
+    return kinds[0] || "normal";
+  }
+  function bgmVariantTrack(track, kind) {
+    var out = {}, k;
+    for (k in track) out[k] = track[k];
+    var v = track.variants && track.variants[kind];
+    if (v) for (k in v) out[k] = v[k];
+    out._variant = kind;
+    if (v && v.sub) out.sub = v.sub;
+    else if (kind === "instrumental")
+      out.sub = (track.sub && track.sub !== "Instrumental")
+        ? track.sub : "Instrumental";
+    else out.sub = (track.sub === "Instrumental") ? "" : (track.sub || "");
+    return out;
+  }
+  function bgmPlaybackKey(id, kind) { return id + "::" + kind; }
+  function bgmKeyTrackId(key) {
+    var i = String(key || "").indexOf("::");
+    return i < 0 ? key : String(key).slice(0, i);
+  }
+  function bgmKeyVariant(key) {
+    var i = String(key || "").indexOf("::");
+    return i < 0 ? null : String(key).slice(i + 2);
+  }
+  /* bgm-variant-pure:end */
   function developerMode() {
     try {
       return typeof damplowDeveloperMode === "function"
@@ -182,11 +257,49 @@
         : localStorage.getItem("damplow.appMode.v1") === "developer";
     } catch (e) { return false; }
   }
+  var LS_BGM_VARIANT = "damplow.bgmVariant.v1";
+  var variantPrefs = {};
+  try {
+    var savedVariants = JSON.parse(
+      localStorage.getItem(LS_BGM_VARIANT) || "{}");
+    if (savedVariants && typeof savedVariants === "object")
+      variantPrefs = savedVariants;
+  } catch (e) {}
+  function saveVariantPrefs() {
+    try {
+      localStorage.setItem(LS_BGM_VARIANT, JSON.stringify(variantPrefs));
+    } catch (e) {}
+  }
+  function noteMigratedVariant(id) {
+    var kind = MIGRATED_VARIANT[id];
+    if (!kind) return;
+    var canonical = migrateId(id);
+    if (!variantPrefs[canonical]) {
+      variantPrefs[canonical] = kind;
+      saveVariantPrefs();
+    }
+  }
+  function variantKindFor(track) {
+    return bgmChosenVariant(track, variantPrefs, developerMode());
+  }
+  function playbackKeyFor(id) {
+    var track = null;
+    for (var i = 0; i < TRACKS.length; i++)
+      if (TRACKS[i].id === id) { track = TRACKS[i]; break; }
+    return bgmPlaybackKey(id, track ? variantKindFor(track) : "normal");
+  }
+  function currentKey() { return playbackKeyFor(currentId()); }
   function trackVisible(track) {
-    return bgmTrackVisible(track, developerMode());
+    if (!track) return false;
+    /* a track stays listed while at least one of its
+       versions may be shown; a developer-only version of
+       an ordinary song never leaks into normal display */
+    return bgmVariantKinds(track).some(function (kind) {
+      return bgmVariantVisible(track, kind, developerMode());
+    });
   }
   function visibleTracks() {
-    return bgmVisibleTracks(TRACKS, developerMode());
+    return TRACKS.filter(function (t) { return trackVisible(t); });
   }
   function effectiveId(zoneName) {
     return bgmEffectiveId(zoneName === "home" ? homeId : awayId,
@@ -199,10 +312,14 @@
     });
   }
   try {
-    var saved = migrateId(localStorage.getItem(LS_TRACK));
+    var rawSaved = localStorage.getItem(LS_TRACK);
+    noteMigratedVariant(rawSaved);
+    var saved = migrateId(rawSaved);
     if (saved && validId(saved)) { homeId = saved; localStorage.setItem(LS_TRACK, saved); }
     else if (saved) localStorage.setItem(LS_TRACK, homeId);
-    var savedAway = migrateId(localStorage.getItem(LS_TRACK_AWAY));
+    var rawSavedAway = localStorage.getItem(LS_TRACK_AWAY);
+    noteMigratedVariant(rawSavedAway);
+    var savedAway = migrateId(rawSavedAway);
     if (savedAway && validId(savedAway)) { awayId = savedAway; localStorage.setItem(LS_TRACK_AWAY, savedAway); }
     else if (savedAway) localStorage.setItem(LS_TRACK_AWAY, awayId);
     /* v5.87 (Shoma 13:38: erase a removed track without a
@@ -211,7 +328,13 @@
        Cache Storage entries in purgeStaleTrackCache below.
        Generic on purpose: no removed track is named. */
     var liveCacheKeys = {};
-    TRACKS.forEach(function (t) { if (t.cacheKey) liveCacheKeys[t.cacheKey] = 1; });
+    TRACKS.forEach(function (t) {
+      if (t.cacheKey) liveCacheKeys[t.cacheKey] = 1;
+      if (t.variants) Object.keys(t.variants).forEach(function (kind) {
+        if (t.variants[kind].cacheKey)
+          liveCacheKeys[t.variants[kind].cacheKey] = 1;
+      });
+    });
     Object.keys(localStorage).forEach(function (k) {
       if ((k.indexOf("damplow.bgmB64.") === 0 || k === "damplow.bgmTwinB64") &&
           !liveCacheKeys[k]) localStorage.removeItem(k);
@@ -239,8 +362,10 @@
         savedMode === "loop") bgmMode = savedMode;
     var savedQueue = JSON.parse(localStorage.getItem(LS_BGM_QUEUE) || "[]");
     if (Array.isArray(savedQueue)) {
-      bgmQueue = savedQueue.filter(function (id, i) {
-        return validId(id) && savedQueue.indexOf(id) === i;
+      bgmQueue = savedQueue.map(function (id) {
+        noteMigratedVariant(id); return migrateId(id);
+      }).filter(function (id, i, arr) {
+        return validId(id) && arr.indexOf(id) === i;
       });
     }
     if (bgmMode === "order" && !bgmQueue.length) bgmMode = "loop";
@@ -251,7 +376,7 @@
       localStorage.setItem(LS_BGM_QUEUE, JSON.stringify(bgmQueue));
     } catch (e) {}
   }
-  var on = false, loadingId = null, listOpen = false;
+  var on = false, loadingId = null, loadingKey = null, listOpen = false;
   /* v5.41 (Shoma 2026-12-14 23:42: switching music froze the map
      and every settings control). Root causes, all leftovers:
      the track panel stayed open over the screen until the new
@@ -263,7 +388,8 @@
      closes the moment a track is tapped, decode is async/chunked,
      cache write is deferred, a failed switch reverts to the
      track that was playing, and tap-retry has a cooldown. */
-  var loadPromise = null, lastFailAt = 0, lastFailId = null;
+  var loadPromise = null, lastFailAt = 0, lastFailId = null,
+      lastFailKey = null;
   /* v7.330 (Shoma 2026-12-18 17:31): while the next track is
      loading, the track already sounding keeps playing. It is
      cut only in the same step the new track starts, with no
@@ -323,7 +449,6 @@
     "bathroom-girl-instrumental": "https://lh3.googleusercontent.com/d/1XXzzhLiIn9nTPshtvfHodgJH4dG2n3pq=w72",
     "long-may-you-burn-instrumental": "https://lh3.googleusercontent.com/d/1TfRkyaTJNjMucJgfDdlZDVd1xBPAPPyX=w72",
     "blue-velvet": "https://lh3.googleusercontent.com/d/1NZd54oa8f3BWlfwaGJ9fJGFRrYwSio43=w72",
-    "blue-velvet-instrumental": "https://lh3.googleusercontent.com/d/1NZd54oa8f3BWlfwaGJ9fJGFRrYwSio43=w72",
     "blue-velvet-main-title": "https://lh3.googleusercontent.com/d/1a5KbFn_uHsIPNmeFPKBq0kD9aWa4vRit=w72",
     "creepin-towards-the-door": "https://lh3.googleusercontent.com/d/1RuNvK9-pZMw0wLeQT1VH65YdKqWmW3Ct=w72",
     "seibo-tachi-no-lullaby-instrumental": "https://lh3.googleusercontent.com/d/1qLBp1g97iMObujRdxJZ_WXgRgi9omYrL=w72",
@@ -356,7 +481,6 @@
     "fiona-apple-get-gone-instrumental": "https://lh3.googleusercontent.com/d/1oieTdedZilJo9Gl_9zeHbs6OwEYmVay-=w72",
     "fiona-apple-fast-as-you-can-instrumental": "https://lh3.googleusercontent.com/d/1oieTdedZilJo9Gl_9zeHbs6OwEYmVay-=w72",
     "fiona-apple-a-mistake-instrumental": "https://lh3.googleusercontent.com/d/1oieTdedZilJo9Gl_9zeHbs6OwEYmVay-=w72",
-    "aimee-mann-save-me-instrumental": "https://lh3.googleusercontent.com/d/1znqHwPtFraBCLp2KQ393F9H6Z3mHJp9d=w72",
     "aimee-mann-momentum-instrumental": "https://lh3.googleusercontent.com/d/1znqHwPtFraBCLp2KQ393F9H6Z3mHJp9d=w72",
     "aimee-mann-driving-sideways-instrumental": "https://lh3.googleusercontent.com/d/1znqHwPtFraBCLp2KQ393F9H6Z3mHJp9d=w72",
     "the-police-o-my-god-instrumental": "https://lh3.googleusercontent.com/d/1Q--SEu-JjMciePZRUulM3Mx3NF0ssOqV=w72",
@@ -421,11 +545,14 @@
   function syncMediaSession() {
     try {
       if (!("mediaSession" in navigator)) return;
-      var t = trackOf(currentId());
+      var t = bgmVariantTrack(trackOf(currentId()),
+        variantKindFor(trackOf(currentId())));
       if (window.MediaMetadata) {
         var art = jacketOf(t);
         navigator.mediaSession.metadata = new MediaMetadata({
-          title: t.title || "Damplow", artist: t.author || "Damplow",
+          title: (t.title || "Damplow") +
+            (t.sub ? " (" + t.sub + ")" : ""),
+          artist: t.author || "Damplow",
           album: "Damplow",
           artwork: art ? [{ src: art, sizes: "72x72" }] : [] });
       }
@@ -798,7 +925,7 @@
     bgmMode = "order"; orderEditing = false;
     saveBgmMode(); applyLoopMode();
     var first = effectiveQueue()[0];
-    var fp = players[first];
+    var fp = players[playbackKeyFor(first)];
     if (fp && fp.audio) { try { fp.audio.currentTime = 0; } catch (e) {} }
     selectTrack(first);
   });
@@ -809,7 +936,8 @@
     visibleTracks().forEach(function (t) {
       if (searchQuery &&
           t.title.toLowerCase().indexOf(searchQuery) < 0 &&
-          t.author.toLowerCase().indexOf(searchQuery) < 0) return;
+          t.author.toLowerCase().indexOf(searchQuery) < 0 &&
+          "通常 インスト instrumental".indexOf(searchQuery) < 0) return;
       if (!byAuthor[t.author]) { byAuthor[t.author] = []; groups.push(t.author); }
       byAuthor[t.author].push(t);
     });
@@ -842,7 +970,9 @@
            just the words. */
         loadingEl.innerHTML = '<span></span>';
         loadingEl.lastChild.textContent =
-          "「" + lt.title + "」を読み込み中…";
+          "「" + lt.title + "」" +
+          (bgmKeyVariant(loadingKey) === "instrumental"
+            ? "（インスト）" : "（通常）") + "を読み込み中…";
         loadingEl.style.display = "flex";
       } else {
         loadingEl.innerHTML = "";
@@ -915,10 +1045,23 @@
         (orderEditing && qIndex >= 0 ? String(qIndex + 1) :
          cur && on ? "▶" :
          queued ? String(qIndex + 1) : "♪");
-      html += '<button type="button" data-track="' + t.id + '"' +
+      var kinds = bgmVariantKinds(t);
+      var chosenKind = variantKindFor(t);
+      var bothKinds = kinds.length > 1 &&
+        kinds.every(function (kind) {
+          return bgmVariantVisible(t, kind, developerMode());
+        });
+      var subLabel = bothKinds
+        ? (t.sub && t.sub !== "Instrumental" ? t.sub : "")
+        : t.instrumentalOnly ? "元々インスト"
+        : kinds[0] === "instrumental" ? "インストのみ" : "通常のみ";
+      if (!bothKinds && t.sub && t.sub !== "Instrumental")
+        subLabel = t.sub + "・" + subLabel;
+      html += '<div style="margin:0 0 3px">' +
+        '<button type="button" data-track="' + t.id + '"' +
         (loadingId === t.id ? ' aria-busy="true"' : '') +
         ' style="display:flex;align-items:center;gap:8px;width:100%;' +
-        'text-align:left;padding:7px 8px;margin:0 0 3px;font-family:inherit;font-size:15px;line-height:1.35;cursor:pointer;' +
+        'text-align:left;padding:7px 8px;margin:0;font-family:inherit;font-size:15px;line-height:1.35;cursor:pointer;' +
         ((cur || (orderEditing && qIndex >= 0))
           ? 'background:#000080;color:#fff;border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;'
           : 'background:#c0c0c0;color:#000;' +
@@ -926,7 +1069,7 @@
         '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">' +
         '<span style="flex:0 0 18px;text-align:center">' + mark + '</span>' +
         '<span style="flex:1;min-width:0">' + t.title +
-        (t.sub ? ' <span style="font-size:12px;opacity:.8">(' + t.sub + ')</span>' : '') +
+        (subLabel ? ' <span style="font-size:12px;opacity:.8">(' + subLabel + ')</span>' : '') +
         '<br><span style="font-size:12px;opacity:.8">' + t.author + '</span></span>' +
         (jacket ? '<span class="hv-bgm-jacket">' +
           '<img alt="" loading="lazy" width="44" height="44" src="' + jacket + '" ' +
@@ -936,7 +1079,24 @@
               '<span class="hv-bgm-spinner hv-bgm-spinner-light" aria-hidden="true"></span></span>'
             : '') +
           '</span>' : '') +
-        '</button>';
+        '</button>' +
+        (bothKinds
+          ? '<div style="display:flex;gap:0;margin:2px 0 0 26px" role="group" aria-label="' +
+            t.title + ' の版">' +
+            ["normal", "instrumental"].map(function (kind) {
+              var active = chosenKind === kind;
+              return '<button type="button" data-variant-track="' + t.id +
+                '" data-variant-kind="' + kind + '" aria-pressed="' +
+                (active ? 'true' : 'false') + '" style="padding:4px 12px;' +
+                'font-family:inherit;font-size:12px;line-height:1.3;cursor:pointer;' +
+                (active
+                  ? 'background:#000080;color:#fff;border:1px solid #000;box-shadow:inset 1px 1px 0 #1084d0;'
+                  : 'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;') +
+                '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">' +
+                (kind === "normal" ? "通常" : "インスト") + '</button>';
+            }).join("") + '</div>'
+          : '') +
+        '</div>';
       });
     });
     if (!orderEditing) html += '<button type="button" data-track="__stop" style="display:flex;align-items:center;gap:8px;width:100%;' +
@@ -964,6 +1124,13 @@
         selectTrack(id);
       });
     });
+    Array.prototype.forEach.call(
+      listEl.querySelectorAll("button[data-variant-track]"), function (b) {
+        b.addEventListener("click", function () {
+          setVariant(b.getAttribute("data-variant-track"),
+            b.getAttribute("data-variant-kind"));
+        });
+      });
   }
   function setList(open) {
     listOpen = !!open;
@@ -1204,7 +1371,8 @@
   function prunePlayers(keep) {
     var keepSet = {};
     (keep || []).forEach(function (id) { if (id) keepSet[id] = 1; });
-    keepSet[homeId] = 1; keepSet[awayId] = 1;
+    keepSet[playbackKeyFor(homeId)] = 1;
+    keepSet[playbackKeyFor(awayId)] = 1;
     if (recentId) keepSet[recentId] = 1;
     Object.keys(players).forEach(function (id) {
       if (!keepSet[id] && !players[id].promise) disposePlayer(id);
@@ -1269,7 +1437,12 @@
   (function purgeStaleTrackCache() {
     if (!window.caches) return;
     var liveFiles = {};
-    TRACKS.forEach(function (t) { if (t.file) liveFiles[t.file] = 1; });
+    TRACKS.forEach(function (t) {
+      if (t.file) liveFiles[t.file] = 1;
+      if (t.variants) Object.keys(t.variants).forEach(function (kind) {
+        if (t.variants[kind].file) liveFiles[t.variants[kind].file] = 1;
+      });
+    });
     caches.open(BGM_CACHE).then(function (c) {
       return c.keys().then(function (reqs) {
         return Promise.all(reqs.map(function (r) {
@@ -1379,6 +1552,7 @@
     });
   }
   function advanceBgm(endedId) {
+    /* endedId is a playback key (track::variant) */
     /* The previous track reached its end while its replacement
        is still loading: start it again instead of leaving
        silence until the replacement is ready. */
@@ -1394,13 +1568,13 @@
       return;
     }
     if (bgmMode === "loop" || !on || !canPlay() ||
-        endedId !== currentId()) return;
+        endedId !== currentKey()) return;
     var next = null;
     if (bgmMode === "shuffle") {
-      next = bgmNextShuffleId(endedId,
+      next = bgmNextShuffleId(bgmKeyTrackId(endedId),
         visibleTracks().map(function (t) { return t.id; }), Math.random);
     } else if (bgmMode === "order") {
-      next = bgmNextQueueId(effectiveQueue(), endedId);
+      next = bgmNextQueueId(effectiveQueue(), bgmKeyTrackId(endedId));
     }
     if (!next) {
       /* queue emptied under a playing order: fall back to
@@ -1412,10 +1586,10 @@
       }
       var ep = players[endedId];
       if (ep && ep.audio) { try { ep.audio.currentTime = 0; } catch (e) {} }
-      startTrack(endedId, 0).catch(function () { sync(); });
+      startTrack(bgmKeyTrackId(endedId), 0).catch(function () { sync(); });
       return;
     }
-    if (next === endedId) {
+    if (next === bgmKeyTrackId(endedId)) {
       var sp = players[endedId];
       if (sp && sp.audio) { try { sp.audio.currentTime = 0; } catch (e) {} }
       startTrack(next, 0).catch(function () { sync(); });
@@ -1438,7 +1612,7 @@
        track "on" but broken forever. Rebuild the player
        once (fresh element, same position) instead. */
     a.addEventListener("error", function () {
-      if (players[id] !== p || currentId() !== id || !on) return;
+      if (players[id] !== p || currentKey() !== id || !on) return;
       var now = Date.now();
       if (p.recoveredAt && now - p.recoveredAt < 30000) return;
       var pos = a.currentTime || 0;
@@ -1446,16 +1620,21 @@
       ensurePlayer(id).then(function (np) {
         np.recoveredAt = now;
         try { np.audio.currentTime = pos; } catch (e) {}
-        if (canPlay()) startTrack(id, 400).catch(function () {});
+        if (canPlay()) startTrack(bgmKeyTrackId(id), 400).catch(function () {});
       }).catch(function () {});
     });
   }
   function ensurePlayer(id) {
+    /* id is a playback key: one player per track version,
+       so switching 通常/インスト loads the new version
+       while the old one keeps sounding (v7.330 rule). */
     var p = players[id];
     if (p && p.audio) return Promise.resolve(p);
     if (p && p.promise) return p.promise;
     p = players[id] = { audio: null, gain: null, routed: false, level: 0, promise: null };
-    var track = trackOf(id);
+    var baseId = bgmKeyTrackId(id);
+    var track = bgmVariantTrack(trackOf(baseId),
+      bgmKeyVariant(id) || variantKindFor(trackOf(baseId)));
     function finishWithUrl(url, a) {
       a.src = url;
       a.loop = (bgmMode === "loop"); a.volume = p.routed ? 1 : 0;
@@ -1514,8 +1693,11 @@
       return loadInto(bm.audio);
     }
     if (bm && !bm.invalid && !bm.adopted && bm.audio) {
-      if (bm.id === id && bm.ready) return Promise.resolve(adoptReady());
-      if (bm.id === id && bm.promise && !bm.failed) {
+      var bootKey = bm.key || (bm.id
+        ? bgmPlaybackKey(bm.id, bm.variant ||
+            variantKindFor(trackOf(bm.id))) : null);
+      if (bootKey === id && bm.ready) return Promise.resolve(adoptReady());
+      if (bootKey === id && bm.promise && !bm.failed) {
         p.promise = bm.promise.then(function (ok) {
           if (ok && bm.ready && !bm.adopted) return adoptReady();
           if (!bm.adopted) return stealAndLoad();
@@ -1523,7 +1705,7 @@
         }).catch(function (e) { p.promise = null; throw e; });
         return p.promise;
       }
-      if ((bm.id === id && bm.failed) || !bm.wanted) {
+      if ((bootKey === id && bm.failed) || !bm.wanted) {
         p.promise = stealAndLoad()
           .catch(function (e) { p.promise = null; throw e; });
         return p.promise;
@@ -1548,12 +1730,15 @@
     Object.keys(players).forEach(function (pid) {
       var p = players[pid];
       if (!found && pid !== id && p.audio && !p.audio.paused &&
-          p.level > 0.02) found = pid;
+          p.level > 0.02) found = pid; /* pid is a playback key */
     });
     if (!found) {
       var bm = window.__damplowBootMusic;
-      if (bm && !bm.adopted && bm.audio && bm.id !== id &&
-          !bm.audio.paused) found = bm.id;
+      var bootKey2 = bm && (bm.key || (bm.id
+        ? bgmPlaybackKey(bm.id, bm.variant ||
+            variantKindFor(trackOf(bm.id))) : null));
+      if (bm && !bm.adopted && bm.audio && bootKey2 !== id &&
+          !bm.audio.paused) found = bootKey2;
     }
     return found;
   }
@@ -1570,7 +1755,10 @@
   }
   function cutBootMusicExcept(id) {
     var bm = window.__damplowBootMusic;
-    if (bm && !bm.adopted && bm.audio && bm.id !== id && !bm.audio.paused) {
+    var bootKey = bm && (bm.key || (bm.id
+      ? bgmPlaybackKey(bm.id, bm.variant ||
+          variantKindFor(trackOf(bm.id))) : null));
+    if (bm && !bm.adopted && bm.audio && bootKey !== id && !bm.audio.paused) {
       if (bm.gain) bm.gain.gain.value = 0;
       try { bm.audio.pause(); } catch (e) {}
     }
@@ -1585,7 +1773,10 @@
       if (p.audio && !p.audio.paused) { try { p.audio.pause(); } catch (e) {} }
     });
     var bm = window.__damplowBootMusic;
-    if (bm && !bm.adopted && bm.audio && bm.id !== id && !bm.audio.paused) {
+    var bootKey = bm && (bm.key || (bm.id
+      ? bgmPlaybackKey(bm.id, bm.variant ||
+          variantKindFor(trackOf(bm.id))) : null));
+    if (bm && !bm.adopted && bm.audio && bootKey !== id && !bm.audio.paused) {
       if (bm.gain) bm.gain.gain.value = 0;
       try { bm.audio.pause(); } catch (e) {}
     }
@@ -1593,16 +1784,17 @@
   function startTrack(id, fadeMs) {
     ensureCtx(); /* synchronous when called from a tap */
     if (!canPlay()) return Promise.resolve(state());
-    if (loadingId === id && loadPromise) return loadPromise;
-    loadingId = id; sync();
-    var promise = ensurePlayer(id).then(function (p) {
-      if (loadingId === id) loadingId = null;
+    var key = playbackKeyFor(id);
+    if (loadingKey === key && loadPromise) return loadPromise;
+    loadingId = id; loadingKey = key; sync();
+    var promise = ensurePlayer(key).then(function (p) {
+      if (loadingKey === key) { loadingId = null; loadingKey = null; }
       /* v7.24 leftover guard: while this track was loading the
          user may have picked another track (or crossed zones).
          A stale load must never start sounding over the track
          that replaced it -- that is how two sources overlapped. */
-      if (!canPlay() || id !== currentId()) {
-        if (p.audio && !p.audio.paused && id !== currentId()) {
+      if (!canPlay() || key !== currentKey()) {
+        if (p.audio && !p.audio.paused && key !== currentKey()) {
           p.level = 0; applyLevel(p);
           try { p.audio.pause(); } catch (e) {}
         }
@@ -1622,11 +1814,11 @@
         sync();
         return state();
       }
-      var targets = {}; targets[id] = vol();
+      var targets = {}; targets[key] = vol();
       return p.audio.play().then(function () {
         /* Same stale guard after play() resolves: a switch made
            during the play() call wins, this source stops. */
-        if (id !== currentId() || !canPlay()) {
+        if (key !== currentKey() || !canPlay()) {
           p.level = 0; applyLevel(p);
           try { p.audio.pause(); } catch (e) {}
           sync(); return state();
@@ -1638,24 +1830,24 @@
            change): fadeTo clears any leftover fade timer, sets
            this track to full level and pauses every other
            player in the same step -- no crossfade or overlap. */
-        cutBootMusicExcept(id);
-        clearPendingSwitch(id);
+        cutBootMusicExcept(key);
+        clearPendingSwitch(key);
         lastLoadError = "";
         fadeTo(targets, fadeMs);
         sync();
         return state();
       });
     }).catch(function (e) {
-      if (loadingId === id) loadingId = null;
+      if (loadingKey === key) { loadingId = null; loadingKey = null; }
       /* v5.60: iOS refusing play() without a tap is not a load
          failure. Recording it as one armed the 20s cooldown
          and made the first taps do nothing. */
-      if (id === currentId() && (!e || e.name !== "NotAllowedError")) {
-        lastFailAt = Date.now(); lastFailId = id;
+      if (key === currentKey() && (!e || e.name !== "NotAllowedError")) {
+        lastFailAt = Date.now(); lastFailId = id; lastFailKey = key;
         lastLoadError = "再生できなかった：" +
           ((e && e.message) || e);
       }
-      clearPendingSwitch(id);
+      clearPendingSwitch(key);
       sync();
       throw e;
     });
@@ -1666,6 +1858,7 @@
   }
   function selectTrack(id, forZone, keepList) {
     audioUnlocked = true; /* a tap picked this track */
+    noteMigratedVariant(id);
     id = migrateId(id);
     if (!validId(id) || !trackVisible(trackOf(id)))
       return Promise.resolve(state());
@@ -1679,13 +1872,14 @@
     if (forZone !== zone) { sync(); return Promise.resolve(state()); }
     if (ducked()) { on = true; sync(); return Promise.resolve(state()); }
     lastLoadError = "";
-    if (on && players[id] && players[id].audio && !players[id].audio.paused) {
-      ensureRouted(players[id]);
+    var key = playbackKeyFor(id);
+    if (on && players[key] && players[key].audio && !players[key].audio.paused) {
+      ensureRouted(players[key]);
       /* v7.24: already sounding, but a leftover fade (duck
          restore etc.) may still be ramping it or another
          source. Cut straight to full level, others paused. */
-      cutBootMusicExcept(id); clearPendingSwitch();
-      var now = {}; now[id] = vol(); fadeTo(now, 0);
+      cutBootMusicExcept(key); clearPendingSwitch();
+      var now = {}; now[key] = vol(); fadeTo(now, 0);
       if (!keepList) setList(false); sync();
       return Promise.resolve(state());
     }
@@ -1694,7 +1888,7 @@
     /* v7.330: do not cut the old track in this tap. It keeps
        sounding through the async load; startTrack cuts it only
        after the chosen track's play() has succeeded. */
-    if (id !== prevId) notePendingSwitch(id);
+    if (key !== playbackKeyFor(prevId)) notePendingSwitch(key);
     else clearPendingSwitch();
     var fromId = pendingFromId;
     var wasPlaying = !!fromId;
@@ -1713,10 +1907,10 @@
          leaving the failed id current made every later tap
          retry the whole load. After rapid picks that audible
          track may not be the immediately previous selection. */
-      var revertId = fromId || rawPrevId;
+      var revertId = fromId ? bgmKeyTrackId(fromId) : rawPrevId;
       if (forZone === "home") homeId = revertId; else awayId = revertId;
       try { localStorage.setItem(forZone === "home" ? LS_TRACK : LS_TRACK_AWAY, revertId); } catch (e2) {}
-      var pp = players[revertId];
+      var pp = players[fromId || playbackKeyFor(revertId)];
       on = !!(pp && pp.audio && !pp.audio.paused) ||
         !!audibleIdExcept(id);
       lastLoadError = "再生できなかった：" + ((e && e.message) || e);
@@ -1727,10 +1921,56 @@
          failed load do we bring it back instead of silence. */
       if (wasPlaying && revertId !== id && canPlay() &&
           !(pp && pp.audio && !pp.audio.paused) &&
-          !audibleIdExcept(id)) {
+          !audibleIdExcept(key)) {
         on = true;
         startTrack(revertId, 0).catch(function () { sync(); });
       }
+      return state();
+    });
+  }
+  /* v7.337: switch one song between 通常 and インスト.
+     The panel stays open so the switch is visible; if that
+     song is sounding, the old version keeps playing while
+     the new one loads, then cuts instantly (v7.330/v7.24).
+     A failed load restores the previous choice. */
+  function setVariant(id, kind) {
+    audioUnlocked = true;
+    noteMigratedVariant(id);
+    id = migrateId(id);
+    var track = trackOf(id);
+    if (!validId(id) || !trackVisible(track) ||
+        !bgmVariantVisible(track, kind, developerMode()))
+      return Promise.resolve(state());
+    var prevKind = variantKindFor(track);
+    if (prevKind === kind) { sync(); return Promise.resolve(state()); }
+    variantPrefs[id] = kind;
+    saveVariantPrefs();
+    var isCurrent = id === currentId();
+    if (!isCurrent || stopped[zone] || ducked()) {
+      noteEl.textContent = "「" + track.title + "」は" +
+        (kind === "instrumental" ? "インスト" : "通常") + "で流れるよ";
+      sync();
+      return Promise.resolve(state());
+    }
+    on = true;
+    ensureCtx();
+    notePendingSwitch(playbackKeyFor(id));
+    var fromKey = pendingFromId;
+    lastLoadError = "";
+    sync();
+    return startTrack(id, 0).then(function (st) {
+      noteEl.textContent = "「" + track.title + "」を" +
+        (kind === "instrumental" ? "インスト" : "通常") + "に切り替えたよ";
+      sync();
+      return st;
+    }).catch(function (e) {
+      if (variantPrefs[id] === kind) {
+        variantPrefs[id] = prevKind;
+        saveVariantPrefs();
+      }
+      lastLoadError = "再生できなかった：" + ((e && e.message) || e);
+      noteEl.textContent = lastLoadError;
+      sync();
       return state();
     });
   }
@@ -1745,7 +1985,7 @@
   }
   function startBgm(force) {
     if (!canPlay()) return Promise.resolve(state());
-    var p = players[currentId()];
+    var p = players[currentKey()];
     if (p && p.audio && !p.audio.paused) {
       /* already playing is not enough: if it is playing raw
          (unrouted), pause-capture-resume it (v5.71); if routed
@@ -1754,13 +1994,13 @@
       if (!p.routed) reroutePlayer(p);
       resumeCtx().then(function () {
         if (p.routed) applyLevel(p);
-        if (p.level === 0) fadeTo((function () { var t = {}; t[currentId()] = vol(); return t; })(), 600);
+        if (p.level === 0) fadeTo((function () { var t = {}; t[currentKey()] = vol(); return t; })(), 600);
       });
       sync();
       return Promise.resolve(state());
     }
     if (loadingId) return Promise.resolve(state());
-    if (!force && lastFailId === currentId() && Date.now() - lastFailAt < 20000) {
+    if (!force && lastFailKey === currentKey() && Date.now() - lastFailAt < 20000) {
       return Promise.resolve(state()); /* no refetch freeze on every tap */
     }
     on = true;
@@ -1772,7 +2012,7 @@
   }
   function toggle() {
     audioUnlocked = true;
-    var p = players[currentId()];
+    var p = players[currentKey()];
     if (ducked()) {
       if (on) return stopBgm();
       stopped[zone] = false; on = true; sync();
@@ -1783,13 +2023,20 @@
     return startBgm();
   }
   function state() {
-    var p = players[currentId()];
+    var p = players[currentKey()];
     var t = trackOf(currentId());
     return { on: on,
       loading: !!(loadingId && trackVisible(trackOf(loadingId))),
       loadingId: (loadingId && trackVisible(trackOf(loadingId)))
         ? loadingId : null,
-      pendingFromId: pendingFromId, pendingToId: pendingToId,
+      pendingFromId: pendingFromId ? bgmKeyTrackId(pendingFromId) : null,
+      pendingToId: pendingToId ? bgmKeyTrackId(pendingToId) : null,
+      pendingFromKey: pendingFromId, pendingToKey: pendingToId,
+      variant: variantKindFor(t),
+      variants: bgmVariantKinds(t).filter(function (kind) {
+        return bgmVariantVisible(t, kind, developerMode());
+      }),
+      instrumentalOnly: !!t.instrumentalOnly,
       lastLoadError: lastLoadError,
       track: currentId(), zone: zone,
       homeTrack: effectiveId("home"), awayTrack: effectiveId("away"),
@@ -1810,8 +2057,15 @@
   sync();
   window.HVBGM = { toggle: toggle, getState: state, btn: btn,
     getTracks: function () { return visibleTracks().map(function (t) {
-      return { id: t.id, title: t.title, sub: t.sub || "", author: t.author, jacket: jacketOf(t) }; }); },
-    selectTrack: selectTrack, stopZone: stopBgm,
+      var kinds = bgmVariantKinds(t).filter(function (kind) {
+        return bgmVariantVisible(t, kind, developerMode());
+      });
+      return { id: t.id, title: t.title, sub: t.sub || "",
+        author: t.author, jacket: jacketOf(t),
+        variant: variantKindFor(t), variants: kinds,
+        instrumentalOnly: !!t.instrumentalOnly }; }); },
+    selectTrack: selectTrack, setVariant: setVariant,
+    stopZone: stopBgm,
     /* v7.241: mode switched live (settings row). Cut whatever
        the new mode hides -- a devOnly track playing or loading
        must not keep sounding in normal display -- and start
@@ -1819,11 +2073,12 @@
        developer mode likewise restores the saved selection. */
     refreshMode: function () {
       clearPendingSwitch();
-      cutOthersExcept(currentId());
-      if (loadingId && !trackVisible(trackOf(loadingId)))
-        loadingId = null;
+      cutOthersExcept(currentKey());
+      if (loadingId && !trackVisible(trackOf(loadingId))) {
+        loadingId = null; loadingKey = null;
+      }
       if (on && canPlay()) {
-        var p = players[currentId()];
+        var p = players[currentKey()];
         if (!p || !p.audio || p.audio.paused)
           startTrack(currentId(), 0).catch(function () { sync(); });
       }
@@ -1851,13 +2106,13 @@
        the real selected track now. Respect an intentional
        stop and an active duck (theme/roar/alert). */
     retryAfterRelay: function () {
-      lastFailAt = 0; lastFailId = null;
+      lastFailAt = 0; lastFailId = null; lastFailKey = null;
       audioUnlocked = true;
       ensureCtx();
       if (!on || stopped[zone] || ducked()) return;
-      var p = players[currentId()];
+      var p = players[currentKey()];
       if (p && p.audio && !p.audio.paused && !p.fallback && p.level > 0.02) return;
-      if (p && (p.fallback || !p.audio)) disposePlayer(currentId());
+      if (p && (p.fallback || !p.audio)) disposePlayer(currentKey());
       if (window.__damplowBootMusic && window.__damplowBootMusic.fallback)
         window.__damplowBootMusic.invalid = true;
       /* Secret entered on the title-screen settings: do not
@@ -1897,7 +2152,7 @@
     var next = vis ? "home" : "away";
     if (!vis) setList(false);
     if (next === zone) { resumeBgm(); return; }
-    var prevId = currentId();
+    var prevKey = currentKey();
     zone = next;
     if (ducked()) {
       if (!stopped[zone]) on = true;
@@ -1912,7 +2167,7 @@
     }
     on = true;
     lastLoadError = "";
-    if (currentId() !== prevId) notePendingSwitch(currentId());
+    if (currentKey() !== prevKey) notePendingSwitch(currentKey());
     startTrack(currentId(), 0).catch(function () { sync(); });
     sync();
   }
@@ -1964,13 +2219,13 @@
          here inside the gesture -- going through the async
          load/resume chain first can lose iOS user activation,
          and the cooldown must never swallow a real tap. */
-      var p = players[currentId()];
+      var p = players[currentKey()];
       if (p && p.audio && p.audio.paused && !loadingId) {
         routePlayer(p);
         var pr = p.audio.play();
         if (pr && pr.then) pr.then(function () {
           ensureRouted(p);
-          var t = {}; t[currentId()] = vol();
+          var t = {}; t[currentKey()] = vol();
           fadeTo(t, 600); sync();
         }).catch(function () { startBgm(true); });
         ensureRouted(p);
@@ -2000,7 +2255,7 @@
        never fought: canPlay() gates all of it. */
     if (window.HVApplyAudioSession) window.HVApplyAudioSession();
     if (healing || !on || !canPlay() || loadingId || fadeTimer) return;
-    var p = players[currentId()];
+    var p = players[currentKey()];
     var ctxBad = bgmCtx && bgmCtx.state !== "running";
     var elBad = p && p.audio && p.audio.paused;
     var lvlBad = p && p.audio && !p.audio.paused && p.level < 0.02;
@@ -2014,13 +2269,13 @@
         if (pr && pr.then) pr.then(function () {
           ensureRouted(p);
           if (p.level === 0) {
-            var t = {}; t[currentId()] = vol(); fadeTo(t, 500);
+            var t = {}; t[currentKey()] = vol(); fadeTo(t, 500);
           } else applyLevel(p);
           sync();
         }).catch(function () {});
         ensureRouted(p);
       } else if (lvlBad) {
-        var t2 = {}; t2[currentId()] = vol(); fadeTo(t2, 500);
+        var t2 = {}; t2[currentKey()] = vol(); fadeTo(t2, 500);
       } else if (p && p.routed) applyLevel(p);
     } catch (e) {}
     setTimeout(function () { healing = false; }, 900);

@@ -70,7 +70,7 @@
   reset();
 })();
 </script>
-<meta name="app-version" content="7.339">
+<meta name="app-version" content="7.340">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -2123,7 +2123,9 @@ try{
         'buckley-hallelujah':'hallelujah-instrumental',
         'funny-how-time-slips-away':'funny-how-time-slips-away-instrumental',
         'forever-little-dippers':'forever-instrumental',
-        'august-10':'august-10-instrumental'
+        'august-10':'august-10-instrumental',
+        'blue-velvet-instrumental':'blue-velvet',
+        'aimee-mann-save-me-instrumental':'aimee-mann-save-me'
       };
       var id=null;
       try{
@@ -2137,10 +2139,37 @@ try{
       try{ devMode=localStorage.getItem('damplow.appMode.v1')==='developer'; }catch(e){}
       for(var i=0;i<tracks.length;i++)
         if(tracks[i].id===id && (!tracks[i].devOnly || devMode))
-          return tracks[i];
+          return bootVariantTrack(tracks[i],devMode);
       for(var j=0;j<tracks.length;j++)
         if(tracks[j].id==='danube') return tracks[j];
       return tracks[0];
+    }
+    /* v7.337: prepare only the version chosen for this song
+       (通常/インスト). A developer-only version is never
+       prepared in normal display; the visible version of
+       the same song is used instead. */
+    function bootVariantTrack(track,devMode){
+      if(!track||track.instrumentalOnly||!track.variants) return track;
+      var prefs={};
+      try{
+        prefs=JSON.parse(localStorage.getItem(
+          'damplow.bgmVariant.v1')||'{}')||{};
+      }catch(e){}
+      function visible(kind){
+        var v=track.variants[kind];
+        return !!v&&(!v.devOnly||devMode);
+      }
+      var kind=prefs[track.id];
+      if(!visible(kind)) kind=track.defaultVariant;
+      if(!visible(kind)) kind=visible('normal')?'normal':'instrumental';
+      var v=track.variants[kind];
+      if(!v) return track;
+      var out={},k;
+      for(k in track) out[k]=track[k];
+      for(k in v) out[k]=v[k];
+      out._variant=kind;
+      out.key=track.id+'::'+kind;
+      return out;
     }
     function bootB64ToBlob(b64,mime){
       return new Promise(function(resolve,reject){
@@ -2363,7 +2392,8 @@ try{
         'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==');
       audio.loop=true; audio.volume=0; audio.preload='auto';
       bootMusic={
-        id:track.id,track:track,audio:audio,url:null,ready:false,
+        id:track.id,variant:track._variant||null,
+        key:track.key||null,track:track,audio:audio,url:null,ready:false,
         failed:false,wanted:false,held:false,adopted:false,adoptedId:null,
         invalid:false,ctx:null,era:null,eraInput:null,gain:null,
         srcNode:null,routed:false,eqSpliced:false,eqInput:null,
