@@ -672,8 +672,12 @@ function renderHome(){
     'var(--win-light,#fff) var(--win-light,#fff) ' +
     'var(--win-shadow,#808080);' +
     'box-shadow:inset 1px 1px 0 var(--win-dark,#000)}' +
+    /* Preview = output (feedback とびた 2026-12-18 11:43):
+       the shot canvas IS the saved PNG, shown with the same
+       smooth scaling Photos uses, not pixelated -- the old
+       pixelated preview looked chunkier than the saved file. */
     '.pmind-photo canvas.pmind-shot{width:100%;height:100%;' +
-    'object-fit:contain;image-rendering:pixelated;display:block}' +
+    'object-fit:contain;image-rendering:auto;display:block}' +
     '.pmind-hint{position:absolute;left:50%;bottom:8px;' +
     'transform:translateX(-50%);font-size:11px;white-space:nowrap;' +
     'pointer-events:none;padding:2px 7px;color:var(--win-ink,#000);' +
@@ -758,6 +762,30 @@ function renderHome(){
     '.pmind-foot{display:flex;justify-content:center;padding:5px 8px 0}' +
     '.pmind-foot button{min-height:26px;padding:3px 12px;' +
     'font-size:12.5px;user-select:none}' +
+    /* tone curve editor (Photoshop / Lightroom shape): channel
+       buttons over a square curve with the photo histogram
+       behind it, in the same bevelled window language. */
+    '.pmind-curve-wrap{padding:2px 10px 0}' +
+    '.pmind-chanrow{display:flex;gap:4px;justify-content:center;' +
+    'padding-bottom:5px}' +
+    '.pmind-chan{min-width:52px;min-height:26px;padding:3px 10px;' +
+    'font-size:12.5px;user-select:none}' +
+    '.pmind-chan.on{font-weight:700}' +
+    '.pmind-curve{display:block;width:min(76vw,300px);' +
+    'aspect-ratio:1;margin:0 auto;background:#fff;touch-action:none;' +
+    'border:1px solid;border-color:var(--win-shadow,#808080) ' +
+    'var(--win-light,#fff) var(--win-light,#fff) ' +
+    'var(--win-shadow,#808080);' +
+    'box-shadow:inset 1px 1px 0 var(--win-dark,#000)}' +
+    '.pmind-curve-hint{text-align:center;font-size:11px;' +
+    'padding-top:4px;color:var(--win-ink,#000)}' +
+    /* output resolution picker: segmented scale buttons */
+    '.pmind-res-wrap{padding:4px 10px 2px}' +
+    '.pmind-resrow{display:flex;gap:4px;justify-content:center}' +
+    '.pmind-res{flex:1 1 0;max-width:96px;min-height:40px;' +
+    'padding:4px 2px;font-size:13px;user-select:none}' +
+    '.pmind-res small{display:block;font-size:10.5px;font-weight:400}' +
+    '.pmind-res.on{font-weight:700}' +
     /* Manga bubbles (Shoma 2026-12-18 06:06): inner voice is a
        thought cloud with small trailing circles; spoken words
        are a plain oval speech bubble with a triangular tail.
@@ -930,13 +958,152 @@ function renderHome(){
     return data;
   }
 
+  /* ---------- tone curves (feedback とびた 2026-12-18 11:43) ----------
+     Photoshop / Lightroom shape: one 明暗 (composite RGB) curve
+     plus one curve per channel R / G / B. Points are [x, y] in
+     0..1 with y up; the end points keep x = 0 / 1. A monotone
+     cubic (Fritsch-Carlson) through the points becomes a
+     256-entry LUT per channel, so dragging a point can never
+     fold the curve back on itself. Channel curves apply first,
+     then the composite, like Photoshop. Identity curves leave
+     every pixel untouched. */
+  var PM_CURVE_KEYS = ['rgb', 'r', 'g', 'b'];
+  function pmCurveDefault() { return [[0, 0], [1, 1]]; }
+  function pmClampCurve(pts) {
+    var out = [];
+    if (Array.isArray(pts)) {
+      pts.forEach(function (p) {
+        if (!Array.isArray(p)) return;
+        var x = +p[0], y = +p[1];
+        if (!isFinite(x) || !isFinite(y)) return;
+        out.push([Math.max(0, Math.min(1, x)),
+                  Math.max(0, Math.min(1, y))]);
+      });
+    }
+    out.sort(function (a, b) { return a[0] - b[0]; });
+    /* one point per x, ends pinned to x = 0 / 1 */
+    var dedup = [];
+    out.forEach(function (p) {
+      if (dedup.length && p[0] - dedup[dedup.length - 1][0] < 0.01)
+        dedup[dedup.length - 1] = p;
+      else dedup.push(p);
+    });
+    if (!dedup.length) return pmCurveDefault();
+    if (dedup[0][0] > 0)
+      dedup.unshift([0, dedup[0][1]]);
+    else dedup[0][0] = 0;
+    if (dedup[dedup.length - 1][0] < 1)
+      dedup.push([1, dedup[dedup.length - 1][1]]);
+    else dedup[dedup.length - 1][0] = 1;
+    return dedup.slice(0, 16);
+  }
+  function pmClampCurves(c) {
+    var out = {};
+    PM_CURVE_KEYS.forEach(function (k) {
+      out[k] = pmClampCurve(c && c[k]);
+    });
+    return out;
+  }
+  function pmCurveIsIdentity(pts) {
+    return pts.length === 2 && pts[0][1] === 0 && pts[1][1] === 1;
+  }
+  function pmCurvesModified(curves) {
+    return PM_CURVE_KEYS.some(function (k) {
+      return !pmCurveIsIdentity(curves[k]);
+    });
+  }
+  function pmCurveLut(pts) {
+    var p = pmClampCurve(pts), n = p.length;
+    var lut = new Uint8ClampedArray(256);
+    if (pmCurveIsIdentity(p)) {
+      for (var i0 = 0; i0 < 256; i0++) lut[i0] = i0;
+      return lut;
+    }
+    var dx = [], dy = [], m = [], t = [];
+    for (var i = 0; i < n - 1; i++) {
+      dx.push(p[i + 1][0] - p[i][0]);
+      dy.push(p[i + 1][1] - p[i][1]);
+      m.push(dx[i] > 0 ? dy[i] / dx[i] : 0);
+    }
+    t[0] = m[0]; t[n - 1] = m[n - 2];
+    for (var j = 1; j < n - 1; j++)
+      t[j] = (m[j - 1] * m[j] <= 0) ? 0 : (m[j - 1] + m[j]) / 2;
+    for (var k = 0; k < n - 1; k++) {
+      if (m[k] === 0) { t[k] = 0; t[k + 1] = 0; continue; }
+      var a = t[k] / m[k], b = t[k + 1] / m[k];
+      var s = a * a + b * b;
+      if (s > 9) {
+        var f = 3 / Math.sqrt(s);
+        t[k] = f * a * m[k]; t[k + 1] = f * b * m[k];
+      }
+    }
+    var seg = 0;
+    for (var v = 0; v < 256; v++) {
+      var x = v / 255;
+      while (seg < n - 2 && x > p[seg + 1][0]) seg++;
+      var h = dx[seg] || 1, u = (x - p[seg][0]) / h;
+      var u2 = u * u, u3 = u2 * u;
+      var y = (2 * u3 - 3 * u2 + 1) * p[seg][1] +
+        (u3 - 2 * u2 + u) * h * t[seg] +
+        (-2 * u3 + 3 * u2) * p[seg + 1][1] +
+        (u3 - u2) * h * t[seg + 1];
+      lut[v] = Math.max(0, Math.min(255, Math.round(y * 255)));
+    }
+    return lut;
+  }
+  function pmApplyCurves(data, curves) {
+    if (!curves || !pmCurvesModified(curves)) return data;
+    var master = pmCurveLut(curves.rgb);
+    var lr = pmCurveLut(curves.r), lg = pmCurveLut(curves.g),
+        lb = pmCurveLut(curves.b);
+    for (var i = 0; i < data.length; i += 4) {
+      data[i] = master[lr[data[i]]];
+      data[i + 1] = master[lg[data[i + 1]]];
+      data[i + 2] = master[lb[data[i + 2]]];
+    }
+    return data;
+  }
+
   /* ---------- photo mode ---------- */
   var pmGrade = pmClampGrade(null);
   try {
     pmGrade = pmClampGrade(JSON.parse(
       localStorage.getItem('damplow.photoGrade.v1') || 'null'));
   } catch (e) {}
-  var pmPhoto = null; /* {root, srcCanvas, shot, ctx, btn} */
+  var pmCurves = pmClampCurves(null);
+  try {
+    pmCurves = pmClampCurves(JSON.parse(
+      localStorage.getItem('damplow.photoCurves.v1') || 'null'));
+  } catch (e) {}
+  function pmSaveCurves() {
+    try {
+      localStorage.setItem('damplow.photoCurves.v1',
+        JSON.stringify(pmCurves));
+    } catch (e) {}
+  }
+  /* Output resolution (same feedback): the saved PNG can be
+     half, same, double or triple the captured frame. Larger
+     sizes replicate the dots as-is (nearest neighbour) so the
+     grain the user graded stays; half size averages down.
+     The preview canvas is exactly this output, so what is
+     graded is what is saved. */
+  var PM_SCALES = [0.5, 1, 2, 3];
+  var pmScale = 1;
+  try {
+    var savedScale = parseFloat(
+      localStorage.getItem('damplow.photoScale.v1'));
+    if (PM_SCALES.indexOf(savedScale) >= 0) pmScale = savedScale;
+  } catch (e) {}
+  function pmSaveScale() {
+    try {
+      localStorage.setItem('damplow.photoScale.v1', String(pmScale));
+    } catch (e) {}
+  }
+  function pmOutputSize(r) {
+    return { w: Math.max(1, Math.round(r.w * pmScale)),
+             h: Math.max(1, Math.round(r.h * pmScale)) };
+  }
+  var pmPhoto = null; /* {root, srcCanvas, shot, base, hint, btn} */
   /* [key, 名前, min, max, アイコン列の短い名前, アイコン種別] */
   var PM_SLIDERS = [
     ['temp', '色温度', -100, 100, '色温度', 'temp'],
@@ -964,8 +1131,17 @@ function renderHome(){
     sun: '<circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
     moon: '<path d="M19.5 15.5A8.5 8.5 0 1 1 8.5 4.5a7 7 0 0 0 11 11Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
     clarity: '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
-    drop: '<path d="M12 3.5c3.2 4.2 6 7.8 6 11a6 6 0 1 1-12 0c0-3.2 2.8-6.8 6-11Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'
+    drop: '<path d="M12 3.5c3.2 4.2 6 7.8 6 11a6 6 0 1 1-12 0c0-3.2 2.8-6.8 6-11Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>',
+    curve: '<path d="M4 4v16h16" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4 20C9 20 10 12 13 9c2.4-2.4 4.6-4 7-4" fill="none" stroke="currentColor" stroke-width="1.9"/><circle cx="13" cy="9" r="1.8" fill="currentColor"/>',
+    resolution: '<path d="M4 4h7v7H4Z M13 4h7v7h-7Z M4 13h7v7H4Z M13 13h7v7h-7Z" fill="none" stroke="currentColor" stroke-width="1.7"/>'
   };
+  /* The strip: sliders, with the tone curve after 色相 and the
+     output resolution last. Curve / resolution are not sliders;
+     their key tells syncPanel which editor to show. */
+  var PM_TOOLS = PM_SLIDERS.slice(0, 12).concat(
+    [['curve', 'トーンカーブ', 0, 0, 'トーンカーブ', 'curve']],
+    PM_SLIDERS.slice(12),
+    [['resolution', '解像度', 0, 0, '解像度', 'resolution']]);
   function pmToolIcon(slider) {
     var ic = pmEl('span', 'pmind-ic');
     if (slider[5] === 'hue') {
@@ -1009,11 +1185,32 @@ function renderHome(){
     if (!pmPhoto) return;
     var src = pmPhoto.srcCanvas, shot = pmPhoto.shot;
     var r = pmPhoto.frameRect || { x: 0, y: 0, w: src.width, h: src.height };
-    var ctx = shot.getContext('2d');
-    ctx.drawImage(src, r.x, r.y, r.w, r.h, 0, 0, shot.width, shot.height);
-    var img = ctx.getImageData(0, 0, shot.width, shot.height);
+    /* Grade at the captured size, then scale to the output
+       size. The shot canvas is the exact PNG that saving
+       writes, and the preview shows that same canvas -- no
+       second rendering for the file (11:43 feedback). */
+    var base = pmPhoto.base;
+    if (!base) base = pmPhoto.base = document.createElement('canvas');
+    if (base.width !== r.w || base.height !== r.h) {
+      base.width = r.w; base.height = r.h;
+    }
+    var bctx = base.getContext('2d');
+    bctx.drawImage(src, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+    var img = bctx.getImageData(0, 0, r.w, r.h);
     pmGradePixels(img.data, gradeOverride || pmGrade);
-    ctx.putImageData(img, 0, 0);
+    if (!gradeOverride) pmApplyCurves(img.data, pmCurves);
+    bctx.putImageData(img, 0, 0);
+    var out = pmOutputSize(r);
+    if (shot.width !== out.w || shot.height !== out.h) {
+      shot.width = out.w; shot.height = out.h;
+    }
+    var ctx = shot.getContext('2d');
+    /* larger: replicate dots; smaller: average down */
+    ctx.imageSmoothingEnabled = pmScale < 1;
+    ctx.drawImage(base, 0, 0, out.w, out.h);
+    if (pmPhoto.hint)
+      pmPhoto.hint.textContent = '出力 ' + out.w + '×' + out.h +
+        'px・長押しで元の写真';
   }
   var pmRenderQueued = false;
   function pmQueueRender() {
@@ -1157,7 +1354,8 @@ function renderHome(){
       var shot = pmEl('canvas', 'pmind-shot');
       shot.width = srcCanvas.width; shot.height = srcCanvas.height;
       stage.appendChild(shot);
-      stage.appendChild(pmEl('span', 'pmind-hint', '長押しで元の写真'));
+      var hint = pmEl('span', 'pmind-hint', '長押しで元の写真');
+      stage.appendChild(hint);
       root.appendChild(stage);
       /* 長押しの間だけ無調整の元写真 (写真アプリの比較) */
       var comparing = false;
@@ -1176,8 +1374,7 @@ function renderHome(){
       /* フレーム切替: 元の形→縦→横→元の形。切り抜きは中央。 */
       function applyFrame() {
         var r = pmFrameRect(srcCanvas.width, srcCanvas.height, pmFrame);
-        shot.width = r.w; shot.height = r.h;
-        if (pmPhoto) pmPhoto.frameRect = r;
+        if (pmPhoto) { pmPhoto.frameRect = r; pmPhoto.hist = null; }
         var f = PM_FRAMES.filter(function (x) {
           return x.key === pmFrame;
         })[0];
@@ -1216,6 +1413,187 @@ function renderHome(){
       sliderWrap.appendChild(slider);
       panel.appendChild(sliderWrap);
 
+      /* tone curve editor: channel buttons + square curve */
+      var curveWrap = pmEl('div', 'pmind-curve-wrap');
+      var chanRow = pmEl('div', 'pmind-chanrow');
+      var PM_CHANS = [['rgb', '明暗', '#000080'], ['r', 'R', '#c00000'],
+        ['g', 'G', '#007000'], ['b', 'B', '#0000c0']];
+      var curveChan = 'rgb';
+      var chanBtns = {};
+      PM_CHANS.forEach(function (ch) {
+        var b = pmEl('button', 'pmind-chan win95-btn', ch[1]);
+        b.type = 'button';
+        b.setAttribute('aria-label', 'カーブ: ' + ch[1]);
+        b.addEventListener('click', function () {
+          curveChan = ch[0]; syncPanel(false);
+        });
+        chanBtns[ch[0]] = b;
+        chanRow.appendChild(b);
+      });
+      curveWrap.appendChild(chanRow);
+      var curveCv = pmEl('canvas', 'pmind-curve');
+      curveCv.width = 640; curveCv.height = 640;
+      curveCv.setAttribute('aria-label',
+        'トーンカーブ。タップで点を追加、ドラッグで調整');
+      curveWrap.appendChild(curveCv);
+      curveWrap.appendChild(pmEl('div', 'pmind-curve-hint',
+        'タップで点追加・ドラッグで調整・点をダブルタップで削除'));
+      curveWrap.style.display = 'none';
+      panel.appendChild(curveWrap);
+
+      /* output resolution picker */
+      var resWrap = pmEl('div', 'pmind-res-wrap');
+      var resRow = pmEl('div', 'pmind-resrow');
+      var resBtns = {};
+      PM_SCALES.forEach(function (sc) {
+        var b = pmEl('button', 'pmind-res win95-btn');
+        b.type = 'button';
+        b.innerHTML = (sc === 0.5 ? '0.5' : sc) + '×<small></small>';
+        b.addEventListener('click', function () {
+          pmScale = sc; pmSaveScale(); syncPanel(false);
+          pmRenderPhoto();
+        });
+        resBtns[sc] = b;
+        resRow.appendChild(b);
+      });
+      resWrap.appendChild(resRow);
+      resWrap.style.display = 'none';
+      panel.appendChild(resWrap);
+
+      function pmHistogram() {
+        if (pmPhoto && pmPhoto.hist) return pmPhoto.hist;
+        var r = (pmPhoto && pmPhoto.frameRect) ||
+          { x: 0, y: 0, w: srcCanvas.width, h: srcCanvas.height };
+        var bins = new Array(64).fill(0);
+        try {
+          var c = document.createElement('canvas');
+          c.width = 128;
+          c.height = Math.max(1, Math.round(128 * r.h / r.w));
+          var x = c.getContext('2d');
+          x.drawImage(srcCanvas, r.x, r.y, r.w, r.h,
+            0, 0, c.width, c.height);
+          var d = x.getImageData(0, 0, c.width, c.height).data;
+          for (var i = 0; i < d.length; i += 4) {
+            var l = (0.2126 * d[i] + 0.7152 * d[i + 1] +
+              0.0722 * d[i + 2]) / 255;
+            bins[Math.min(63, Math.floor(l * 64))]++;
+          }
+        } catch (e) {}
+        if (pmPhoto) pmPhoto.hist = bins;
+        return bins;
+      }
+      function drawCurve() {
+        var x = curveCv.getContext('2d');
+        var W = curveCv.width, H = curveCv.height;
+        var col = PM_CHANS.filter(function (ch) {
+          return ch[0] === curveChan;
+        })[0][2];
+        x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+        /* histogram of the captured photo behind the curve */
+        var bins = pmHistogram();
+        var max = Math.max.apply(null, bins.concat([1]));
+        x.fillStyle = 'rgba(128,128,128,.45)';
+        for (var i = 0; i < 64; i++) {
+          var bh = Math.sqrt(bins[i] / max) * H * 0.92;
+          x.fillRect(i * W / 64, H - bh, W / 64 - 1, bh);
+        }
+        x.strokeStyle = '#c8c8c8'; x.lineWidth = 1;
+        for (var g = 1; g < 4; g++) {
+          x.beginPath();
+          x.moveTo(W * g / 4, 0); x.lineTo(W * g / 4, H);
+          x.moveTo(0, H * g / 4); x.lineTo(W, H * g / 4);
+          x.stroke();
+        }
+        x.strokeStyle = '#a0a0a0'; x.setLineDash([6, 6]);
+        x.beginPath(); x.moveTo(0, H); x.lineTo(W, 0); x.stroke();
+        x.setLineDash([]);
+        var lut = pmCurveLut(pmCurves[curveChan]);
+        x.strokeStyle = col; x.lineWidth = 4;
+        x.beginPath();
+        for (var v = 0; v < 256; v++) {
+          var px = v / 255 * W, py = H - lut[v] / 255 * H;
+          if (v === 0) x.moveTo(px, py); else x.lineTo(px, py);
+        }
+        x.stroke();
+        pmCurves[curveChan].forEach(function (p, idx) {
+          x.beginPath();
+          x.arc(p[0] * W, H - p[1] * H, idx === dragIdx ? 15 : 11,
+            0, Math.PI * 2);
+          x.fillStyle = '#fff'; x.fill();
+          x.strokeStyle = col; x.lineWidth = 4; x.stroke();
+        });
+      }
+      var dragIdx = -1;
+      function curvePos(e) {
+        var rect = curveCv.getBoundingClientRect();
+        return { x: Math.max(0, Math.min(1,
+                   (e.clientX - rect.left) / rect.width)),
+                 y: Math.max(0, Math.min(1,
+                   1 - (e.clientY - rect.top) / rect.height)),
+                 rect: rect };
+      }
+      function curveNearest(pos) {
+        var pts = pmCurves[curveChan], best = -1, bestD = 1e9;
+        pts.forEach(function (p, idx) {
+          var d = Math.hypot((p[0] - pos.x) * pos.rect.width,
+                             (p[1] - pos.y) * pos.rect.height);
+          if (d < bestD) { bestD = d; best = idx; }
+        });
+        return bestD <= 28 ? best : -1;
+      }
+      function curveChanged() {
+        pmCurves[curveChan] = pmClampCurve(pmCurves[curveChan]);
+        pmSaveCurves(); drawCurve(); syncPanel(false);
+        pmQueueRender();
+      }
+      curveCv.addEventListener('pointerdown', function (e) {
+        var pos = curvePos(e);
+        dragIdx = curveNearest(pos);
+        if (dragIdx < 0) {
+          var pts = pmCurves[curveChan];
+          if (pts.length >= 12) return;
+          pts.push([pos.x, pos.y]);
+          pts.sort(function (a, b) { return a[0] - b[0]; });
+          dragIdx = pts.findIndex(function (p) {
+            return p[0] === pos.x && p[1] === pos.y;
+          });
+        }
+        try { curveCv.setPointerCapture(e.pointerId); } catch (err) {}
+        curveChanged();
+        e.preventDefault();
+      });
+      curveCv.addEventListener('pointermove', function (e) {
+        if (dragIdx < 0) return;
+        var pos = curvePos(e);
+        var pts = pmCurves[curveChan];
+        var p = pts[dragIdx];
+        if (!p) { dragIdx = -1; return; }
+        if (dragIdx > 0 && dragIdx < pts.length - 1) {
+          var lo = pts[dragIdx - 1][0] + 0.02;
+          var hi = pts[dragIdx + 1][0] - 0.02;
+          p[0] = Math.max(lo, Math.min(hi, pos.x));
+        }
+        p[1] = pos.y;
+        curveChanged();
+        e.preventDefault();
+      });
+      function curveDragEnd() {
+        if (dragIdx < 0) return;
+        dragIdx = -1; drawCurve();
+      }
+      curveCv.addEventListener('pointerup', curveDragEnd);
+      curveCv.addEventListener('pointercancel', curveDragEnd);
+      curveCv.addEventListener('dblclick', function (e) {
+        var idx = curveNearest(curvePos(e));
+        var pts = pmCurves[curveChan];
+        if (idx > 0 && idx < pts.length - 1) {
+          pts.splice(idx, 1);
+          dragIdx = -1;
+          curveChanged();
+        }
+        e.preventDefault();
+      });
+
       var strip = pmEl('div', 'pmind-strip');
       strip.setAttribute('role', 'tablist');
       var tools = {};
@@ -1234,18 +1612,49 @@ function renderHome(){
             pmGrade[hueKey] + ',80%,55%) ' + pct + '%,#ffffff ' + pct + '%)';
         });
       }
+      function toolModified(s2) {
+        if (s2[0] === 'curve') return pmCurvesModified(pmCurves);
+        if (s2[0] === 'resolution') return pmScale !== 1;
+        return pmGrade[s2[0]] !== PM_GRADE_DEFAULT[s2[0]];
+      }
       function syncPanel(scroll) {
         nameEl.textContent = selected[1];
-        valEl.textContent = fmtVal(selected);
-        slider.min = selected[2]; slider.max = selected[3];
-        slider.value = pmGrade[selected[0]];
-        slider.setAttribute('aria-label', selected[1]);
-        zeroMark.style.display = selected[2] < 0 ? '' : 'none';
-        PM_SLIDERS.forEach(function (s2) {
+        var isCurve = selected[0] === 'curve';
+        var isRes = selected[0] === 'resolution';
+        sliderWrap.style.display = (isCurve || isRes) ? 'none' : '';
+        curveWrap.style.display = isCurve ? '' : 'none';
+        resWrap.style.display = isRes ? '' : 'none';
+        if (isCurve) {
+          valEl.textContent = PM_CHANS.filter(function (ch) {
+            return ch[0] === curveChan;
+          })[0][1];
+          PM_CHANS.forEach(function (ch) {
+            chanBtns[ch[0]].classList.toggle('on',
+              ch[0] === curveChan);
+          });
+          drawCurve();
+        } else if (isRes) {
+          var r = (pmPhoto && pmPhoto.frameRect) ||
+            { w: srcCanvas.width, h: srcCanvas.height };
+          var out = pmOutputSize(r);
+          valEl.textContent = out.w + '×' + out.h;
+          PM_SCALES.forEach(function (sc) {
+            resBtns[sc].classList.toggle('on', sc === pmScale);
+            resBtns[sc].querySelector('small').textContent =
+              Math.round(r.w * sc) + '×' + Math.round(r.h * sc);
+          });
+        } else {
+          valEl.textContent = fmtVal(selected);
+          slider.min = selected[2]; slider.max = selected[3];
+          slider.value = pmGrade[selected[0]];
+          slider.setAttribute('aria-label', selected[1]);
+          zeroMark.style.display = selected[2] < 0 ? '' : 'none';
+        }
+        PM_TOOLS.forEach(function (s2) {
           var t = tools[s2[0]];
+          if (!t) return;
           t.btn.classList.toggle('on', s2 === selected);
-          t.btn.classList.toggle('mod',
-            pmGrade[s2[0]] !== PM_GRADE_DEFAULT[s2[0]]);
+          t.btn.classList.toggle('mod', toolModified(s2));
           t.btn.setAttribute('aria-selected', s2 === selected ? 'true' : 'false');
         });
         paintDensityIcons();
@@ -1255,7 +1664,7 @@ function renderHome(){
             (strip.clientWidth - t2.clientWidth) / 2, behavior: 'smooth' });
         }
       }
-      PM_SLIDERS.forEach(function (s2) {
+      PM_TOOLS.forEach(function (s2) {
         var t = pmEl('button', 'pmind-tool win95-btn');
         t.type = 'button';
         t.setAttribute('role', 'tab');
@@ -1286,15 +1695,26 @@ function renderHome(){
         pmSaveGrade(); syncPanel(false); pmQueueRender();
       });
       resetOne.addEventListener('click', function () {
-        pmGrade[selected[0]] = PM_GRADE_DEFAULT[selected[0]];
-        pmSaveGrade(); syncPanel(false); pmQueueRender();
+        if (selected[0] === 'curve') {
+          pmCurves[curveChan] = pmCurveDefault();
+          pmSaveCurves();
+        } else if (selected[0] === 'resolution') {
+          pmScale = 1; pmSaveScale();
+        } else {
+          pmGrade[selected[0]] = PM_GRADE_DEFAULT[selected[0]];
+          pmSaveGrade();
+        }
+        syncPanel(false); pmQueueRender();
       });
       var foot = pmEl('div', 'pmind-foot');
       var resetAll = pmEl('button', 'win95-btn', '全部初期値に戻す');
       resetAll.type = 'button';
       resetAll.addEventListener('click', function () {
         pmGrade = pmClampGrade(null);
-        pmSaveGrade(); syncPanel(false); pmQueueRender();
+        pmCurves = pmClampCurves(null);
+        pmScale = 1;
+        pmSaveGrade(); pmSaveCurves(); pmSaveScale();
+        syncPanel(false); pmQueueRender();
       });
       foot.appendChild(resetAll);
       panel.appendChild(foot);
@@ -1307,7 +1727,8 @@ function renderHome(){
             { passive: true });
         });
       wrap.appendChild(root);
-      pmPhoto = { root: root, srcCanvas: srcCanvas, shot: shot, btn: btn };
+      pmPhoto = { root: root, srcCanvas: srcCanvas, shot: shot,
+        hint: hint, base: null, hist: null, btn: btn };
       if (btn) btn.classList.add('on');
       syncPanel(false);
       applyFrame();
@@ -2099,6 +2520,8 @@ function renderHome(){
     project: pmProject,
     bubbleScale: pmBubbleScale,
     openPhoto: pmOpenPhoto, closePhoto: pmClosePhoto,
-    frameRect: pmFrameRect, frames: PM_FRAMES
+    frameRect: pmFrameRect, frames: PM_FRAMES,
+    curveLut: pmCurveLut, applyCurves: pmApplyCurves,
+    clampCurves: pmClampCurves, outputSize: pmOutputSize
   };
 })();
