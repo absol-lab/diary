@@ -327,7 +327,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      range (about 47 degrees up and down). */
   var PLAY_FIRST_BETA_MIN = 0.75;
   var PLAY_FIRST_BETA_MAX = 2.39;
-  var floorMode = "1F";            // "1F" | "2F" | "both"
+  /* v7.367 (Shoma 06:53-06:54): floorMode defaulted to "1F"
+     from the pre-v7.355 floor toggle, so the new layer view
+     hid the roof by default and old saves kept doing it.
+     Default is the whole house; only versioned saves restore. */
+  var floorMode = "both";          // "1F" | "2F" | "both"
+  var wallGen = 0; // bumped whenever ghost state must re-apply
   var transparentSides = [];
 
   var canvas = document.createElement("canvas");
@@ -3314,6 +3319,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var gableMat = hnMat("hnGable", 0.94, 0.9, 0.82, jpSidingTex);
     gableMat.backFaceCulling = false;
     var trimMat = hnMat("hnTrim", 0.94, 0.93, 0.9);
+    /* v7.367: roof accessories get their own materials so
+       they ghost/restore with the roof instead of floating
+       (trimMat itself is shared with porch/greenhouse/car). */
+    var roofTrimMat = hnMat("hnRoofTrim", 0.94, 0.93, 0.9);
+    var boardMat = hnMat("hnBoardMat", 0.62, 0.47, 0.3);
+    var roofDoorMat = MAT.doorRed.clone("hnRoofDoorMat");
     var porchMat = hnMat("hnPorch", 0.9, 0.86, 0.78, jpSidingTex);
     var glassMat = hnMat("hnGlass", 0.62, 0.8, 0.84);
     glassMat.alpha = 0.34;
@@ -3323,7 +3334,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var hedgeMat = hnMat("hnHedge", 0.2, 0.38, 0.18);
     var carMat = hnMat("hnCar", 0.9, 0.9, 0.88);
     var crateMat = hnMat("hnCrate", 0.62, 0.47, 0.3);
-    hnRoofMats.push(roofMat, gableMat);
+    hnRoofMats.push(roofMat, gableMat, roofTrimMat, boardMat, roofDoorMat);
     function hb(name, w, h, d, px, py, pz, material, ry, rz, rx) {
       var m = box("1F", name, w, h, d, px, py, pz, material);
       if (ry) m.rotation.y = ry;
@@ -3364,7 +3375,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         roofMat, 0, -ang);
       hb("hnRoof", slope, 0.12, len, cx + half / 2, y0 + rise / 2, cz,
         roofMat, 0, ang);
-      hb("hnRidge", 0.24, 0.14, len, cx, y0 + rise + 0.05, cz, trimMat);
+      hb("hnRidge", 0.24, 0.14, len, cx, y0 + rise + 0.05, cz, roofTrimMat);
       gableZ(cx, z1 + 0.02, (x2 - x1) / 2, y0, rise - 0.05);
       gableZ(cx, z2 - 0.02, (x2 - x1) / 2, y0, rise - 0.05);
     }
@@ -3378,7 +3389,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         roofMat, 0, 0, -ang);
       hb("hnRoof", len, 0.12, slope, cx, y0 + rise / 2, cz + half / 2,
         roofMat, 0, 0, ang);
-      hb("hnRidge", len, 0.14, 0.24, cx, y0 + rise + 0.05, cz, trimMat);
+      hb("hnRidge", len, 0.14, 0.24, cx, y0 + rise + 0.05, cz, roofTrimMat);
     }
     /* ---- roofs: main, tower gable, atelier, bridge ---- */
     roofZ(2, 13, 2, 15, 3.0, 3.6);            // main house
@@ -3386,19 +3397,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     roofZ(16, 22, 3, 15, 3.6, 3.1);           // atelier
     roofX(13, 16, 9.8, 11.2, 2.75, 0.85);     // bridge
     // boarded attic window + round window + roof door (south gable)
-    hb("hnAtticWin", 0.85, 1.05, 0.08, 7.5, 4.35, 15.14, trimMat);
+    hb("hnAtticWin", 0.85, 1.05, 0.08, 7.5, 4.35, 15.14, roofTrimMat);
     hb("hnAtticGlass", 0.68, 0.88, 0.09, 7.5, 4.35, 15.15, glassMat);
     [0.28, 0, -0.28].forEach(function (dy, i) {
       hb("hnBoard", 1.15, 0.16, 0.05, 7.5, 4.35 + dy, 15.21,
-        crateMat, 0, (i - 1) * 0.13);
+        boardMat, 0, (i - 1) * 0.13);
     });
     var roundWin = MeshBuilder.CreateCylinder("hnRoundWin" + (++seq),
       { diameter: 0.62, height: 0.09, tessellation: 20 }, scene);
     roundWin.position.set(OX - 7.5, 5.85, 15.14 - OZ);
     roundWin.rotation.x = Math.PI / 2;
-    roundWin.material = trimMat; roundWin.isPickable = false;
+    roundWin.material = roofTrimMat; roundWin.isPickable = false;
     groups["1F"].push(roundWin);
-    hb("hnRoofDoor", 0.8, 1.5, 0.08, 8.55, 3.95, 15.14, MAT.doorRed);
+    hb("hnRoofDoor", 0.8, 1.5, 0.08, 8.55, 3.95, 15.14, roofDoorMat);
     hb("hnRoofDoorKnob", 0.09, 0.09, 0.09, 8.27, 3.95, 15.22, MAT.metal);
     /* ---- west wing + bay window (eats into the garden) ---- */
     hb("hnWestWing", 1.7, 2.7, 4.6, 1.15, 1.35, 9.0, porchMat);
@@ -3627,15 +3638,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        sewer is re-fitted after this house. ---- */
     (function jpDetails() {
       var aluMat = hnMat("jpAlu", 0.62, 0.63, 0.64);
+      var gutterMat = hnMat("jpGutterMat", 0.62, 0.63, 0.64);
+      hnRoofMats.push(gutterMat);
       var creamMat = hnMat("jpCream", 0.93, 0.9, 0.82);
       // gutters along the eaves + downspouts at the corners
       [[1.48, 2, 15], [13.52, 2, 15], [15.48, 3, 15],
        [22.52, 3, 15]].forEach(function (g) {
         hb("jpGutter", 0.16, 0.14, g[2] - g[1], g[0], 2.98,
-          (g[1] + g[2]) / 2, aluMat);
+          (g[1] + g[2]) / 2, gutterMat);
         [g[1] + 0.3, g[2] - 0.3].forEach(function (pz) {
           hb("jpDownspout", 0.09, 2.95, 0.09, g[0], 1.48, pz,
-            aluMat);
+            gutterMat);
           hb("jpDownspoutShoe", 0.12, 0.18, 0.3, g[0], 0.09,
             pz + (pz < 8 ? -0.12 : 0.12), MAT.concrete);
         });
@@ -4720,7 +4733,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           root.getChildMeshes().forEach(function (m) {
             m.isPickable = false;
             m.receiveShadows = true;
-            m.metadata = { noReflect: true };
+            m.metadata = { noReflect: true, fl: "lower" };
             if (m.material) m.material = windowMaterial(m);
             /* No shadow caster: sash meshes contain their
                glass primitive, so casting made a solid pane
@@ -4763,6 +4776,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         n.setEnabled(false);
       });
       windowState.loaded = true;
+      /* v7.367: windows arrive after the first wall/floor
+         apply; without this their ghost/floor state was
+         whatever the clone defaults were until the camera
+         happened to move (floating windows, Shoma 06:53). */
+      applyFloor(); wallGen++; updateWalls(true);
       refreshReflectionLists();
     }).catch(function (e) {
       /* payload failed: the old frame/glass fallback stays */
@@ -18714,7 +18732,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // unused since the v5.11 free camera passes through walls)
   // removed to keep the shipped bundle under the push limit.
   var lastWallKey = "";
-  function updateWalls() {
+  function updateWalls(force) {
     sanitizeCamera();
     // v5.11 (Shoma, 2026-12-14): the free camera passes through
     // walls; no wall collision. Surveillance stays fixed at its
@@ -18729,12 +18747,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        the glass alpha, so identical frames cost one key build,
        and material state is only written on an actual flip. */
     var key = camMode === "surveil"
-      ? "surveil|" + wallMode + "|" + floorMode
-      : [camMode, wallMode, floorMode,
+      ? "surveil|" + wallMode + "|" + floorMode + "|" + wallGen
+      : [camMode, wallMode, floorMode, wallGen,
         Math.round(camPlanX * 10), Math.round(camPlanZ * 10),
         Math.round(cam.y * 10), Math.round(tgtPlanX * 10),
         Math.round(tgtPlanZ * 10), glassBaseAlpha.toFixed(2)].join("|");
-    if (key === lastWallKey) return;
+    if (!force && key === lastWallKey) return;
     lastWallKey = key;
     function insideRect(r) {
       return camPlanX > r[0] && camPlanX < r[2] &&
@@ -18782,15 +18800,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
          only on a ghost flip, so leftover transparency from
          a previous state always heals on the next recompute
          (toggle off, camera move, mode change). */
-      if (w.ghost !== ghost || w.material.alpha !== targetAlpha) {
+      var wantMode = (ghost || w.glass)
+        ? StandardMaterial.MATERIAL_ALPHABLEND
+        : StandardMaterial.MATERIAL_OPAQUE;
+      var wantDepth = !!(w.noDepthWrite || ghost);
+      var wantGroup = w.keepRenderGroup
+        ? w.mesh.renderingGroupId : (ghost ? 1 : 0);
+      if (w.ghost !== ghost || w.material.alpha !== targetAlpha ||
+          w.material.transparencyMode !== wantMode ||
+          w.material.disableDepthWrite !== wantDepth ||
+          w.mesh.renderingGroupId !== wantGroup) {
         w.ghost = ghost;
         w.material.alpha = targetAlpha;
-        w.material.transparencyMode = (ghost || w.glass)
-          ? StandardMaterial.MATERIAL_ALPHABLEND
-          : StandardMaterial.MATERIAL_OPAQUE;
-        w.material.disableDepthWrite = w.noDepthWrite || ghost;
-        if (!w.keepRenderGroup)
-          w.mesh.renderingGroupId = ghost ? 1 : 0;
+        w.material.transparencyMode = wantMode;
+        w.material.disableDepthWrite = wantDepth;
+        w.mesh.renderingGroupId = wantGroup;
       }
     });
     /* v5.75 (Shoma: room walls barely transparent, cannot see
@@ -18832,14 +18856,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           }
         }
       }
+      var wantMode = ghost
+        ? StandardMaterial.MATERIAL_ALPHABLEND
+        : StandardMaterial.MATERIAL_OPAQUE;
+      var wantDepth = ghost;
       if (w.ghost !== ghost ||
-          w.material.alpha !== (ghost ? INT_ALPHA : 1)) {
+          w.material.alpha !== (ghost ? INT_ALPHA : 1) ||
+          w.material.transparencyMode !== wantMode ||
+          w.material.disableDepthWrite !== wantDepth) {
         w.ghost = ghost;
         w.material.alpha = ghost ? INT_ALPHA : 1;
-        w.material.transparencyMode = ghost
-          ? StandardMaterial.MATERIAL_ALPHABLEND
-          : StandardMaterial.MATERIAL_OPAQUE;
-        w.material.disableDepthWrite = ghost;
+        w.material.transparencyMode = wantMode;
+        w.material.disableDepthWrite = wantDepth;
       }
     });
     /* v7.328: roofs ghost away when the camera is above
@@ -18855,12 +18883,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       (camAbove || camInsideAny);
     hnRoofMats.forEach(function (m) {
       var target = hnRoofGhost ? 0.3 : 1;
-      if (m.alpha !== target) {
+      var wantMode = hnRoofGhost
+        ? StandardMaterial.MATERIAL_ALPHABLEND
+        : StandardMaterial.MATERIAL_OPAQUE;
+      var wantDepth = hnRoofGhost;
+      if (m.alpha !== target ||
+          m.transparencyMode !== wantMode ||
+          m.disableDepthWrite !== wantDepth) {
         m.alpha = target;
-        m.transparencyMode = hnRoofGhost
-          ? StandardMaterial.MATERIAL_ALPHABLEND
-          : StandardMaterial.MATERIAL_OPAQUE;
-        m.disableDepthWrite = hnRoofGhost;
+        m.transparencyMode = wantMode;
+        m.disableDepthWrite = wantDepth;
       }
     });
     transparentSides = Object.keys(sides).sort();
@@ -20501,6 +20533,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               ? +g.animatables[0].weight.toFixed(2) : null;
           })() },
         transparentSides: transparentSides.slice(),
+        wallGhost: { ext: extWalls.filter(function (w) { return w.ghost; }).length,
+          int: intWalls.filter(function (w) { return w.ghost; }).length,
+          roofAlpha: hnRoofMats.length ? hnRoofMats[0].alpha : null,
+          gen: wallGen },
         floorAlpha: MAT.floorLiving.alpha,
         physics: physState(), physEvents: physEvents.slice(-12),
         opaqueWallSides: ["N","S","E","W"].filter(function (sd) {
@@ -20558,12 +20594,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     getPlanHouse: function () { return { active: planHouse.active, mirrored: true }; },
     setWallMode: function (mode) {
       if (mode !== "auto" && mode !== "none") throw new Error("wallMode: auto|none");
-      wallMode = mode; updateWalls(); syncButtons();
+      wallMode = mode; wallGen++; updateWalls(true); syncButtons();
       return window.HVWorld.getState();
     },
     setFloor: function (mode) {
       if (["1F", "2F", "both"].indexOf(mode) < 0) throw new Error("floor: 1F|2F|both");
-      floorMode = mode; applyFloor(); updateWalls();
+      floorMode = mode; applyFloor(); wallGen++; updateWalls(true);
       return window.HVWorld.getState();
     },
     getDummy: function () {
@@ -21483,14 +21519,24 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     wallBtn = mkBtn("壁透過", function () {
       window.HVWorld.setWallMode(wallMode === "auto" ? "none" : "auto");
     }, HV_ICON.wall);
-    /* v7.355 (Shoma 23:15): 全体／1階／2階 segment row, full
-       toolbar width, existing bevel buttons, one-line labels. */
-    (function floorSegment() {
+    /* v7.355 (Shoma 23:15): 全体／1階／2階 segment.
+       v7.367 (Shoma 06:54 "家の階層表示ボタンもない"): the
+       row was three squeezed buttons in a 70px toolbar and
+       could not be found on device. Now 全体 is full width
+       and 1階／2階 are halves, labels at readable size, and
+       a watchdog re-adds the row if the toolbar is rebuilt
+       by another script (weather/photo buttons do the same). */
+    var floorSegRow = null;
+    function ensureFloorSeg() {
+      if (!bar || !wallBtn) return;
+      if (floorSegRow && floorSegRow.parentNode === bar) return;
       var row = document.createElement("div");
+      row.id = "hvFloorSeg";
       row.dataset.hvWorldBtn = "1";
       row.setAttribute("role", "group");
       row.setAttribute("aria-label", "階層で分けて見る");
-      row.style.cssText = "grid-column:1/-1;display:flex;gap:2px;" +
+      row.style.cssText = "grid-column:1/-1;display:grid;" +
+        "grid-template-columns:1fr 1fr;gap:2px;" +
         "-webkit-touch-callout:none;user-select:none;" +
         "-webkit-user-select:none;";
       [["both", "全体"], ["1F", "1階"], ["2F", "2階"]].forEach(function (pair) {
@@ -21501,8 +21547,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           pair[0] === "both" ? "全体を見る"
             : pair[0] === "1F" ? "1階を見る" : "2階を見る");
         b.title = b.getAttribute("aria-label");
-        b.style.cssText = "flex:1 1 0;min-width:0;height:30px;" +
-          "padding:1px;white-space:nowrap;" +
+        b.style.cssText = (pair[0] === "both"
+            ? "grid-column:1/-1;" : "") +
+          "min-width:0;height:28px;padding:1px;" +
+          "font-size:12px;white-space:nowrap;" +
           "-webkit-touch-callout:none;user-select:none;" +
           "-webkit-user-select:none;";
         b.addEventListener("click", function () {
@@ -21511,7 +21559,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         floorSegBtns[pair[0]] = b;
         row.appendChild(b);
       });
-      if (barAnchor && barAnchor.parentNode === bar)
+      floorSegRow = row;
+      if (wallBtn.parentNode === bar && wallBtn.nextSibling)
+        bar.insertBefore(row, wallBtn.nextSibling);
+      else if (barAnchor && barAnchor.parentNode === bar)
         bar.insertBefore(row, barAnchor);
       else bar.appendChild(row);
       var card = bar.closest ? bar.closest(".hv-room-card") : null;
@@ -21528,7 +21579,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           "-webkit-touch-callout:none;user-select:none;display:none;";
         card.appendChild(floorCaption);
       }
-    })();
+      syncButtons();
+    }
+    ensureFloorSeg();
+    setInterval(ensureFloorSeg, 1500);
     mkBtn("視点リセット", function () { window.HVWorld.resetCamera(); }, HV_ICON.reset);
     // v5.78: no light button -- home settings are consolidated
     // in the panel beside the Video Player button
@@ -21829,7 +21883,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           personKey: pcEntry ? pcEntry.key : null,
           playKey: playState.key,
           playView: playState.view,
-          surveilIdx: surveilIdx, floor: floorMode };
+          surveilIdx: surveilIdx, floor: floorMode, floorV: 2 };
       } catch (camErr) {}
       localStorage.setItem(PEOPLE_SAVE_KEY, JSON.stringify(out));
     } catch (err) {}
@@ -21895,8 +21949,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     if (raw.cam && typeof raw.cam === "object") {
       pendingCamRestore = raw.cam;
-      if (raw.cam.floor === "1F" || raw.cam.floor === "2F" ||
-          raw.cam.floor === "both") floorMode = raw.cam.floor;
+      /* v7.367: pre-layer saves carry floor:"1F" as the old
+         default, not a choice; restoring it hid the roof.
+         Only floorV>=2 saves restore the layer. */
+      if (raw.cam.floorV >= 2 &&
+          (raw.cam.floor === "1F" || raw.cam.floor === "2F" ||
+           raw.cam.floor === "both")) floorMode = raw.cam.floor;
     }
     return restored > 0;
   }
