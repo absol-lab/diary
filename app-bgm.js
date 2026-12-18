@@ -363,6 +363,14 @@
     "nirvana-lithium-instrumental": "https://lh3.googleusercontent.com/d/1u9DH7teg36xUV2NH7dJH9bqQIs7P8qjQ=w72",
     "yes-owner-of-a-lonely-heart-instrumental": "https://lh3.googleusercontent.com/d/1-DAdOyMdO7Ir84W2ZBh28muBFCojyDPQ=w72",
     "yes-south-side-of-the-sky-instrumental": "https://lh3.googleusercontent.com/d/1XER7qHHH9mlLuJV6_8gwJaj4HJpthLNw=w72",
+    "childish-gambino-sweatpants-instrumental": "https://lh3.googleusercontent.com/d/11dG3OvGDQxy9zAdm96QcXgRFiaUA9aRw=w72",
+    "danny-brown-really-doe-instrumental": "https://lh3.googleusercontent.com/d/1WSks30xvKJGeneXdeSUqcG_QyKZrOz4o=w72",
+    "geordie-greep-as-if-waltz-instrumental": "https://lh3.googleusercontent.com/d/1XObM_CBgtAh2u4TXSrx2_lc59w9dh_JC=w72",
+    "jack-harlow-trade-places-instrumental": "https://lh3.googleusercontent.com/d/1CM4XE2GdXba-8IIXtFOV6wWuhPHnrjQm=w72",
+    "jeff-buckley-lover-you-shouldve-come-over-instrumental": "https://lh3.googleusercontent.com/d/1frr9x_NakVfEperzh8D601xWMfdSr76A=w72",
+    "king-crimson-red-instrumental": "https://lh3.googleusercontent.com/d/18Aq4nzVn12PKXHS2VzbXnls7rrnN43RK=w72",
+    "the-marias-baby-one-more-time-instrumental": "https://lh3.googleusercontent.com/d/11YcbJnpZux4k-n50Z57TPq9cEFsqUeUr=w72",
+    "the-marias-love-you-anyway-instrumental": "https://lh3.googleusercontent.com/d/1KQu6q7ewYX7kLeCsjHoMl_lNgvfMkI9q=w72",
   };
   function jacketOf(t) { return JACKETS[t.id] || ""; }
   function trackOf(id) {
