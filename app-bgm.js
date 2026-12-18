@@ -264,6 +264,13 @@
      cache write is deferred, a failed switch reverts to the
      track that was playing, and tap-retry has a cooldown. */
   var loadPromise = null, lastFailAt = 0, lastFailId = null;
+  /* v7.329 (Shoma 2026-12-18 17:31): while the next track is
+     loading, the track already sounding keeps playing. It is
+     cut only in the same step the new track starts, with no
+     crossfade. pendingFromId is that audible previous track
+     (which may differ from the previous selection after rapid
+     picks); pendingToId is the track being prepared. */
+  var pendingFromId = null, pendingToId = null, lastLoadError = "";
   var players = {}; /* id -> {audio, gain, routed, level, promise} */
   /* v7.113 (Shoma 2026-12-17 18:34): the track just switched
      away from stays resident (one extra player, bounded) so
@@ -323,6 +330,7 @@
     "guitar-hiki-instrumental": "https://lh3.googleusercontent.com/d/1mV_I2xym4rTLDGRuOqZHiBCH9Ae6NqRg=w72",
     "ai-no-hana-saku-toki-instrumental": "https://lh3.googleusercontent.com/d/1qRVEzqO4PqFZ_da5JTBYnexQT51ADjW3=w72",
     "leisure-suit-preben": "https://lh3.googleusercontent.com/d/1qEsOApX2yJ_a8KWPOhsE9L0g3wS4PbDJ=w72",
+    "nirvana-come-as-you-are-instrumental": "https://lh3.googleusercontent.com/d/1_Byy3iBprlR0gghR1eCMe10z5sOVIq-X=w72",
     "betcover-yurei-instrumental": "https://lh3.googleusercontent.com/d/1iA0Y0AyCVNmaUUYhBLMQDIYlE1lsLJ4C=w72",
     "betcover-tooi-tooi-shinseki-instrumental": "https://lh3.googleusercontent.com/d/1iA0Y0AyCVNmaUUYhBLMQDIYlE1lsLJ4C=w72",
     "betcover-bosen-instrumental": "https://lh3.googleusercontent.com/d/1ni9y6Q7wAC_aiZVt0jqvdf4AjOfkFu0X=w72",
@@ -371,6 +379,24 @@
   function bgBackground() {
     try { return localStorage.getItem("damplow.bgmBackground.v1") !== "0"; }
     catch (e) { return true; }
+  }
+  /* v7.330 (Shoma 2026-12-18 17:33): the on/off moved from
+     settings > sound into the music panel itself, where
+     tracks are picked. One setter for the panel buttons and
+     HVBGM.setBackground; same per-device key, so the state
+     chosen before the move carries over unchanged. */
+  function setBackgroundValue(v) {
+    try { localStorage.setItem("damplow.bgmBackground.v1", v ? "1" : "0"); }
+    catch (e) {}
+    if (!v && document.hidden) {
+      if (window.HVHoldAudioSession) HVHoldAudioSession("bgmBackground", false);
+      suspendBgm();
+    }
+    if (v && document.hidden && on && canPlay()) {
+      if (window.HVHoldAudioSession) HVHoldAudioSession("bgmBackground", true);
+      startBgm(true);
+    }
+    syncMediaSession(); sync();
   }
   function syncMediaSession() {
     try {
@@ -482,6 +508,16 @@
     '<input id="hvBgmVol" type="range" min="0" max="100" step="1" ' +
     'aria-label="BGM音量" style="width:100%;height:28px;margin:0;' +
     'accent-color:#000080;touch-action:pan-y"></div>' +
+    '<div id="hvBgmBackground" style="display:flex;align-items:center;gap:4px;padding:2px 6px 4px">' +
+    '<span style="flex:1;font-size:14px;line-height:1.3">バックグラウンド再生</span>' +
+    '<button type="button" id="hvBgmBgOn" aria-pressed="false" style="padding:6px 14px;font-family:inherit;font-size:14px;cursor:pointer;' +
+    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;' +
+    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;' +
+    '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">オン</button>' +
+    '<button type="button" id="hvBgmBgOff" aria-pressed="false" style="padding:6px 14px;font-family:inherit;font-size:14px;cursor:pointer;' +
+    'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;' +
+    'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;' +
+    '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">オフ</button></div>' +
     '<div style="padding:4px 4px 0"><input id="hvBgmSearch" type="search" placeholder="曲名・アーティストで検索" ' +
     'autocomplete="off" style="width:100%;box-sizing:border-box;padding:6px 8px;font-family:inherit;font-size:16px;' +
     'background:#fff;color:#000;border:1px solid;border-color:#808080 #fff #fff #808080;' +
@@ -524,6 +560,29 @@
     if (document.activeElement !== volEl) volEl.value = pct;
     if (volValEl) volValEl.textContent = pct + "%";
   }
+  var bgOnEl = panel.querySelector("#hvBgmBgOn");
+  var bgOffEl = panel.querySelector("#hvBgmBgOff");
+  function syncBackground() {
+    var bgOn = bgBackground();
+    [[bgOnEl, bgOn], [bgOffEl, !bgOn]].forEach(function (pair) {
+      var el = pair[0]; if (!el) return;
+      el.setAttribute("aria-pressed", pair[1] ? "true" : "false");
+      el.style.background = pair[1] ? "#000080" : "#c0c0c0";
+      el.style.color = pair[1] ? "#fff" : "#000";
+      el.style.borderColor = pair[1] ? "#000" : "#fff #000 #000 #fff";
+      el.style.boxShadow = pair[1]
+        ? "inset 1px 1px 0 #1084d0"
+        : "inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080";
+    });
+  }
+  if (bgOnEl) bgOnEl.addEventListener("click", function () {
+    audioUnlocked = true; setBackgroundValue(true);
+    noteEl.textContent = "バックグラウンド再生オン：アプリを離れてもBGMが続くよ";
+  });
+  if (bgOffEl) bgOffEl.addEventListener("click", function () {
+    audioUnlocked = true; setBackgroundValue(false);
+    noteEl.textContent = "バックグラウンド再生オフ：アプリを離れたらBGMが止まるよ";
+  });
   if (volEl) volEl.addEventListener("input", function () {
     /* one shared value: setBgmVol (app-diary.js) saves
        diaryStandalone.bgmVol.v1 and calls HVBGM.setVolume,
@@ -612,6 +671,7 @@
     var lt = (loadingId && trackVisible(trackOf(loadingId)))
       ? trackOf(loadingId) : null;
     var label = lt ? "音楽：「" + lt.title + "」を読み込み中" :
+      lastLoadError ? "音楽：" + lastLoadError :
       "音楽：" + t.title + (on ? "" : "（止まってる）") +
       (bgmMode === "shuffle" ? "（シャッフル）" :
        bgmMode === "order" ? "（決めた順番）" : "");
@@ -623,6 +683,7 @@
     syncShade(!!lt);
     btn.setAttribute("aria-pressed", listOpen ? "true" : "false");
     syncVolume();
+    syncBackground();
     if (loadingEl) {
       if (lt) {
         /* v7.239 (Shoma 06:14): the spinning mark itself sits
@@ -1167,6 +1228,20 @@
     });
   }
   function advanceBgm(endedId) {
+    /* The previous track reached its end while its replacement
+       is still loading: start it again instead of leaving
+       silence until the replacement is ready. */
+    if (pendingFromId === endedId && pendingToId &&
+        pendingToId !== endedId && on && canPlay()) {
+      var pp = players[endedId];
+      if (pp && pp.audio) {
+        try { pp.audio.currentTime = 0; } catch (e) {}
+        pp.level = vol(); applyLevel(pp);
+        var pr = pp.audio.play();
+        if (pr && pr.catch) pr.catch(function () {});
+      }
+      return;
+    }
     if (bgmMode === "loop" || !on || !canPlay() ||
         endedId !== currentId()) return;
     var next = null;
@@ -1309,15 +1384,46 @@
   }
 
   /* ---------- play / switch / stop ---------- */
-  /* v7.113 (Shoma 2026-12-17 18:34: BGM must switch the
-     instant a different track is picked). v7.24 removed the
-     crossfade, but the old track kept sounding until the new
-     one finished loading (relay fetch / cache read / decode:
-     seconds), so the switch still felt late. Cut every other
-     source synchronously at pick time; the chosen track then
-     sounds as soon as it is ready, with no old-track tail.
-     Players are kept (not disposed) so a failed load can
-     resume the previous track. */
+  /* v7.329 (Shoma 2026-12-18 17:31): loading must not be
+     silence. Keep the audible previous track sounding while
+     the next one is fetched/decoded, then cut it in the same
+     step the new track starts. This replaces the v7.113
+     cut-at-pick behaviour; v7.24's no-crossfade rule remains.
+     cutOthersExcept is now only for cases that must silence
+     immediately (for example a developer-only track becoming
+     hidden), not for an ordinary track pick. */
+  function audibleIdExcept(id) {
+    var found = null;
+    Object.keys(players).forEach(function (pid) {
+      var p = players[pid];
+      if (!found && pid !== id && p.audio && !p.audio.paused &&
+          p.level > 0.02) found = pid;
+    });
+    if (!found) {
+      var bm = window.__damplowBootMusic;
+      if (bm && !bm.adopted && bm.audio && bm.id !== id &&
+          !bm.audio.paused) found = bm.id;
+    }
+    return found;
+  }
+  function notePendingSwitch(id) {
+    var from = audibleIdExcept(id);
+    pendingFromId = from;
+    pendingToId = from ? id : null;
+    if (from) recentId = from;
+  }
+  function clearPendingSwitch(id) {
+    if (!id || pendingToId === id) {
+      pendingFromId = null; pendingToId = null;
+    }
+  }
+  function cutBootMusicExcept(id) {
+    var bm = window.__damplowBootMusic;
+    if (bm && !bm.adopted && bm.audio && bm.id !== id && !bm.audio.paused) {
+      if (bm.gain) bm.gain.gain.value = 0;
+      try { bm.audio.pause(); } catch (e) {}
+    }
+  }
   function cutOthersExcept(id) {
     fadeGen++;
     if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
@@ -1376,9 +1482,14 @@
         }
         on = true;
         ensureRouted(p);
-        /* fadeMs 0 (track change): fadeTo clears any leftover
-           fade timer, sets this track to full level and pauses
-           every other player in the same step -- no overlap. */
+        /* The new track is actually playing now. Only at this
+           point cut the previous/boot source. fadeMs 0 (track
+           change): fadeTo clears any leftover fade timer, sets
+           this track to full level and pauses every other
+           player in the same step -- no crossfade or overlap. */
+        cutBootMusicExcept(id);
+        clearPendingSwitch(id);
+        lastLoadError = "";
         fadeTo(targets, fadeMs);
         sync();
         return state();
@@ -1390,7 +1501,10 @@
          and made the first taps do nothing. */
       if (id === currentId() && (!e || e.name !== "NotAllowedError")) {
         lastFailAt = Date.now(); lastFailId = id;
+        lastLoadError = "再生できなかった：" +
+          ((e && e.message) || e);
       }
+      clearPendingSwitch(id);
       sync();
       throw e;
     });
@@ -1413,27 +1527,30 @@
     stopped[forZone] = false;
     if (forZone !== zone) { sync(); return Promise.resolve(state()); }
     if (ducked()) { on = true; sync(); return Promise.resolve(state()); }
+    lastLoadError = "";
     if (on && players[id] && players[id].audio && !players[id].audio.paused) {
       ensureRouted(players[id]);
       /* v7.24: already sounding, but a leftover fade (duck
          restore etc.) may still be ramping it or another
          source. Cut straight to full level, others paused. */
+      cutBootMusicExcept(id); clearPendingSwitch();
       var now = {}; now[id] = vol(); fadeTo(now, 0);
       if (!keepList) setList(false); sync();
       return Promise.resolve(state());
     }
     on = true;
     ensureCtx();
-    /* v7.113: cut the old track NOW, in this tap, before the
-       async load -- not when the new track becomes ready. */
-    var wasPlaying = !!(players[prevId] && players[prevId].audio &&
-      !players[prevId].audio.paused);
-    if (id !== prevId) { recentId = prevId; cutOthersExcept(id); }
+    /* v7.329: do not cut the old track in this tap. It keeps
+       sounding through the async load; startTrack cuts it only
+       after the chosen track's play() has succeeded. */
+    if (id !== prevId) notePendingSwitch(id);
+    else clearPendingSwitch();
+    var fromId = pendingFromId;
+    var wasPlaying = !!fromId;
     sync();
     /* v7.24 (Shoma 2026-12-16): no transition on track change.
-       0ms -- the old track stops and the chosen one sounds at
-       full level in the same step (once loaded; a cached track
-       is effectively immediate). */
+       0ms -- once loaded, the old track stops and the chosen
+       one sounds at full level in the same step. */
     return startTrack(id, 0).then(function (st) {
       noteEl.textContent = "";
       return st;
@@ -1441,19 +1558,27 @@
       /* A newer pick already replaced this one: do not revert
          over it. */
       if ((forZone === "home" ? homeId : awayId) !== id) return state();
-      /* Revert to the track that was playing: leaving the failed
-         id current made every later tap retry the whole load. */
-      if (forZone === "home") homeId = rawPrevId; else awayId = rawPrevId;
-      try { localStorage.setItem(forZone === "home" ? LS_TRACK : LS_TRACK_AWAY, rawPrevId); } catch (e2) {}
-      var pp = players[prevId];
-      on = !!(pp && pp.audio && !pp.audio.paused);
-      noteEl.textContent = "再生できなかった：" + ((e && e.message) || e);
+      /* Revert to the track that kept playing through the load:
+         leaving the failed id current made every later tap
+         retry the whole load. After rapid picks that audible
+         track may not be the immediately previous selection. */
+      var revertId = fromId || rawPrevId;
+      if (forZone === "home") homeId = revertId; else awayId = revertId;
+      try { localStorage.setItem(forZone === "home" ? LS_TRACK : LS_TRACK_AWAY, revertId); } catch (e2) {}
+      var pp = players[revertId];
+      on = !!(pp && pp.audio && !pp.audio.paused) ||
+        !!audibleIdExcept(id);
+      lastLoadError = "再生できなかった：" + ((e && e.message) || e);
+      noteEl.textContent = lastLoadError;
       sync();
-      /* v7.113: the old track was cut at pick time; if the new
-         one failed, bring the old one back instead of silence. */
-      if (wasPlaying && prevId !== id && canPlay()) {
+      /* Normally the previous track never stopped, so there is
+         nothing to restart. Only if it ended/paused during the
+         failed load do we bring it back instead of silence. */
+      if (wasPlaying && revertId !== id && canPlay() &&
+          !(pp && pp.audio && !pp.audio.paused) &&
+          !audibleIdExcept(id)) {
         on = true;
-        startTrack(prevId, 0).catch(function () { sync(); });
+        startTrack(revertId, 0).catch(function () { sync(); });
       }
       return state();
     });
@@ -1461,7 +1586,9 @@
   function stopBgm(forZone) {
     forZone = (forZone === "away" || forZone === "home") ? forZone : zone;
     stopped[forZone] = true;
-    if (forZone === zone) { on = false; fadeTo({}, 700); }
+    if (forZone === zone) {
+      on = false; clearPendingSwitch(); fadeTo({}, 700);
+    }
     sync();
     return Promise.resolve(state());
   }
@@ -1538,6 +1665,7 @@
        the now-effective selection if music was on. Entering
        developer mode likewise restores the saved selection. */
     refreshMode: function () {
+      clearPendingSwitch();
       cutOthersExcept(currentId());
       if (loadingId && !trackVisible(trackOf(loadingId)))
         loadingId = null;
@@ -1586,19 +1714,7 @@
       startBgm(true);
     },
     background: bgBackground,
-    setBackground: function (v) {
-      try { localStorage.setItem("damplow.bgmBackground.v1", v ? "1" : "0"); }
-      catch (e) {}
-      if (!v && document.hidden) {
-        if (window.HVHoldAudioSession) HVHoldAudioSession("bgmBackground", false);
-        suspendBgm();
-      }
-      if (v && document.hidden && on && canPlay()) {
-        if (window.HVHoldAudioSession) HVHoldAudioSession("bgmBackground", true);
-        startBgm(true);
-      }
-      syncMediaSession(); sync();
-    },
+    setBackground: setBackgroundValue,
     setVolume: function (v) {
       var g = Math.min(1, Math.max(0, +v || 0));
       var p = players[currentId()];

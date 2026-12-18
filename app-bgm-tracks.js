@@ -225,4 +225,9 @@ window.DAMPLOW_BGM_TRACKS = [
     license: "none (not stated)",
     file: "damplow-bgm-something-in-the-way-instrumental.json",
     cacheKey: "damplow.bgmB64.something-in-the-way-instrumental" },
+  { id: "nirvana-come-as-you-are-instrumental", title: "Come As You Are", sub: "Instrumental",
+    author: "Nirvana", source: "vocal separation", devOnly: true,
+    license: "none (not stated)",
+    file: "damplow-bgm-nirvana-come-as-you-are-instrumental.json",
+    cacheKey: "damplow.bgmB64.nirvana-come-as-you-are-instrumental" },
 ];
