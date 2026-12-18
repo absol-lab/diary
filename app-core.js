@@ -1252,7 +1252,16 @@ function showView(v){
   if(!DAMPLOW_LOCK_VIEWS[v] && damplowLockPending && damplowLockPending!=='__start-unlock') damplowLockClose(); /* v7.151: start login gate is not closed by init */
   if((currentView==='list' || currentView==='memolist') && v!==currentView){ scrollSave[currentView] = window.scrollY || 0; scrollWanted[currentView] = true; }
   if(currentView==='entry' && v!=='entry' && editing){ saveEdit(); }
-  if(v!=='settings' && typeof settingsPanel!=='undefined') settingsPanel=null;
+  if(v!=='settings' && typeof settingsPanel!=='undefined'){
+    /* Leaving settings by the bottom tabs must also drop the
+       open sub-panel's DOM, not just its name: a leftover BGM
+       list stayed in #settingspanel and could resurrect over
+       the settings main list on the next render. */
+    settingsPanel=null;
+    const _sp=$('settingspanel'), _sm=$('settingsmain');
+    if(_sp){ _sp.style.display='none'; _sp.innerHTML=''; }
+    if(_sm) _sm.style.display='block';
+  }
   if(v!=='entry' && v!=='memoedit' && v!=='memofolders' && v!=='memolist') prevView = (v==='search') ? prevView : v;
   currentView=v;
   ['home','list','calendar','todo','memo','search','entry','memoedit','memofolders','memolist','settings','charm','money','assets'].forEach(x=>{ $('view-'+x).classList.toggle('active', x===v); });

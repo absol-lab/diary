@@ -32,11 +32,28 @@ function driveVal(){ if(!damplowDeveloperMode()) return '通常表示'; if(dampl
 function srow(icon, label, val, onclick, danger){
   return '<button class="srow'+(danger?' danger':'')+'" onclick="'+onclick+'"><span class="ic">'+icon+'</span><span class="lb">'+esc(label)+'</span>'+(val?'<span class="val">'+esc(val)+'</span>':'')+'<span class="chev">›</span></button>';
 }
+/* v7.336 (Shoma 2026-12-18 17:39): the BGM panel could not be
+   left -- back and the bottom tabs did nothing. The panel
+   show/hide was the LAST thing renderSettings did, after
+   rendering the settings main list, so any throw while
+   building that list (or a stale panel resurrecting through
+   renderSettingsPanel with no panel open) stranded the old
+   panel on screen with settingsPanel already null. Leaving
+   a panel must never depend on rendering succeeding: hide
+   and clear the panel FIRST, then render, and keep the
+   toggle even if rendering throws. */
+function hideSettingsPanel(){
+  const p=$('settingspanel'), m=$('settingsmain');
+  if(p){ p.style.display='none'; p.innerHTML=''; }
+  if(m) m.style.display='block';
+}
 function renderSettings(){
-  renderSettingsMain();
+  if(!settingsPanel) hideSettingsPanel();
+  try{ renderSettingsMain(); }
+  catch(e){ try{ window.__damplowErrors.push({t:Date.now(),msg:'renderSettingsMain: '+String(e&&e.message||e).slice(0,120)}); }catch(_){} }
   if(settingsPanel) renderSettingsPanel();
-  else { $('settingspanel').style.display='none'; $('settingsmain').style.display='block'; }
-  renderSyncStatus();
+  else hideSettingsPanel();
+  try{ renderSyncStatus(); }catch(e){}
 }
 function getLightAdj(){
   let level = 1, temp = 0, shadow = 1, bloom = true;
@@ -478,6 +495,9 @@ function bgmListHTML(){
    and disappears without rebuilding the panel or losing the
    search text, focus, or scroll position. */
 document.addEventListener('damplow-bgm-state', ()=>{
+  /* Only while the BGM panel is actually open: a leftover
+     list in a hidden panel must not keep re-rendering. */
+  if(settingsPanel!=='bgm') return;
   const w=document.getElementById('bgmListWrap');
   if(!w || !window.HVBGM) return;
   const top=w.scrollTop;
@@ -953,11 +973,24 @@ function openSettingsPanel(name){
   if(name==='bgm') bgmExpandedArtists={};
   settingsPanel=name; renderSettingsPanel(); window.scrollTo(0,0);
 }
-function closeSettingsPanel(){ settingsPanel=null; damplowDevKeyPin=''; damplowDevKeyErr=''; renderSettings(); window.scrollTo(0,0); }
+function closeSettingsPanel(){
+  settingsPanel=null; damplowDevKeyPin=''; damplowDevKeyErr='';
+  /* Leave first, render second: blur the search field (iOS
+     focus can eat the first tap and displace fixed bars),
+     hide and clear the panel, then rebuild the main list.
+     Even if that rebuild throws, the panel is already gone. */
+  try{ if(document.activeElement && document.activeElement.blur) document.activeElement.blur(); }catch(e){}
+  hideSettingsPanel();
+  renderSettings(); window.scrollTo(0,0);
+}
 function panelShell(title, inner){
-  return '<div class="panelnav"><button class="back" onclick="closeSettingsPanel()">‹ 戻る</button><div class="pttl">'+esc(title)+'</div><div class="spacer44"></div></div>'+inner;
+  return '<div class="panelnav"><button type="button" class="back" onclick="closeSettingsPanel()">‹ 戻る</button><div class="pttl">'+esc(title)+'</div><div class="spacer44"></div></div>'+inner;
 }
 function renderSettingsPanel(){
+  /* Callers like setSoundOn/setMannerMode re-render the panel
+     unconditionally; with no panel open that used to show the
+     previous panel's leftover contents over the main list. */
+  if(!settingsPanel){ hideSettingsPanel(); return; }
   $('settingsmain').style.display='none';
   const p=$('settingspanel'); p.style.display='block';
   if(settingsPanel==='developer'){

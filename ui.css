@@ -1390,8 +1390,13 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
   #view-settings .srow .chev,#view-settings .pillrow .chev{
     flex:0 0 auto;font-size:18px}
   #settingsmain .groupcard>div{padding:6px 0 7px!important}
-  #view-settings .panelnav{margin:2px 0 8px}
-  #view-settings .panelnav .back{min-width:36px;height:34px}
+  /* Back bar sticks under the fixed header so 戻る stays
+     visible and tappable however far the panel is scrolled,
+     with a full-size touch target (was 36x34). */
+  #view-settings .panelnav{margin:2px 0 8px;position:sticky;
+    top:calc(var(--hdrh) + 2px);z-index:30}
+  #view-settings .panelnav .back{min-width:64px;height:44px;
+    padding:0 10px;touch-action:manipulation}
   #view-settings .panelnav .pttl{font-size:15px}
   #view-settings .setbox{padding:10px}
   #view-settings .setlabel{font-size:13px;line-height:1.3;
