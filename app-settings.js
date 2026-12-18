@@ -301,6 +301,61 @@ async function dataDiagRefresh(){
     requestAnimationFrame(tick);
   }catch(e){}
 }
+/* v7.302: one-tap full diagnosis. Runs only on demand; the
+   result text is safe to share (no personal contents, no
+   secrets, no fetch routes). */
+let dataFullDiagText='';
+function dataCheck(list,area,ok,detail,cause,next){ list.push({area:area,ok:!!ok,detail:detail||'',cause:cause||'',next:next||''}); }
+async function dataRunFullDiag(){
+  const out=$('datafulldiag'); if(out) out.innerHTML='<div class="setnote">診断中…</div>';
+  const list=[]; const cap=capacityManifest();
+  const meta=(document.querySelector('meta[name="app-version"]')||{}).content||'';
+  dataCheck(list,'容量',!!cap&&cap.version===meta,cap?('合計 '+capMB(cap.totalBytes)+'／公開 '+capMB(cap.publicBytes)+'／非公開置き場 '+capMB(cap.privateBytes)+'／一番大きいのは '+((cap.publicGroups.concat(cap.privateGroups).sort(function(a,b){return b.bytes-a.bytes;})[0]||{}).name||'')):'容量表が無い','容量表が古いか読み込めていない','アプリを更新してからもう一度診断する');
+  const hvNear=cap&&cap.largest.filter(function(f){return f.bytes>5.1e6;});
+  dataCheck(list,'送信上限に近いファイル',!hvNear||hvNear.length<=1,hvNear?hvNear.map(function(f){return f.name+' '+capMB(f.bytes);}).join('、'):'なし','大きな素材を本体へ足すと送れなくなる','重い素材は分けて後から読み込む');
+  let diag={}; try{ diag=window.__damplowDiag?await __damplowDiag.collect():{}; }catch(e){}
+  const world=diag.world||{};
+  const frames=[]; await new Promise(function(res){ let last=performance.now(),n=0; function step(t){ frames.push(t-last); last=t; if(++n>=45||settingsPanel!=='data')res(); else requestAnimationFrame(step);} requestAnimationFrame(step); });
+  frames.sort(function(a,b){return a-b;}); const med=frames.length?frames[Math.floor(frames.length/2)]:0;
+  const ld=window.LegacyDisplay&&LegacyDisplay.getState?LegacyDisplay.getState():null;
+  dataCheck(list,'描画',med<=25,'画面 '+dataViewLabel()+'／1コマ中央値 '+med.toFixed(1)+'ms'+(ld?'／質感 '+ld.presetName+(ld.lightweight?'／軽量化中':''):'') ,'重いフィルター、動画、街や家の同時表示が原因になりやすい','画面の質感を軽くする、動画やイベントを止めて比べる');
+  const brokenImgs=[].filter.call(document.images,function(i){return i.complete&&i.naturalWidth===0;}).length;
+  const zeroCanvas=[].filter.call(document.querySelectorAll('canvas'),function(c){const r=c.getBoundingClientRect();return r.width>0&&r.height===0;}).length;
+  const ids={}; let dupIds=0; document.querySelectorAll('[id]').forEach(function(e){ if(ids[e.id])dupIds++; ids[e.id]=1; });
+  const overflow=[].filter.call(document.querySelectorAll('button,.pill,.srow'),function(e){const r=e.getBoundingClientRect();return r.width>0&&e.scrollWidth>e.clientWidth+24;}).length;
+  const overlays=[].filter.call(document.body.querySelectorAll('div'),function(e){const s=getComputedStyle(e);const r=e.getBoundingClientRect();return s.position==='fixed'&&s.pointerEvents!=='none'&&s.visibility!=='hidden'&&+s.opacity===0&&r.width>=innerWidth*.9&&r.height>=innerHeight*.9;}).length;
+  dataCheck(list,'表示の不具合',brokenImgs===0&&zeroCanvas===0&&dupIds===0&&overlays===0,'空白・欠けた画像 '+brokenImgs+'／高さ0の描画 '+zeroCanvas+'／同じid '+dupIds+'／透明な覆い '+overlays+'／文字あふれ候補 '+overflow,'画像の読み込み失敗、古い部品の残り、透明な覆いが操作を吸っている可能性','この診断結果をそのまま報告する。画面を閉じて開き直しても残るか見る');
+  dataCheck(list,'フリーズ',!(diag.heartbeat&&diag.heartbeat.maxGapMs>1500)&&!world.contextLost,'心拍の最大空白 '+((diag.heartbeat||{}).maxGapMs||0)+'ms／家の最終描画 '+(world.lastFrameAgeMs==null?'不明':world.lastFrameAgeMs+'ms前')+'／診断レベル '+(diag.level||'通常'),'重い処理が一度に走った、描画が止まった可能性','下のフリーズ診断で描画だけ／動きだけを切り替えて比べる');
+  const payload=diag.payload||{};
+  dataCheck(list,'起動・読み込み',!(payload.errors>0),'読み込み済み素材 '+(performance.getEntriesByType?performance.getEntriesByType('resource').length:'不明')+'件／家の素材 完了 '+(payload.done||0)+'・実行中 '+(payload.active||0)+'・待ち '+(payload.queued||0)+'・失敗 '+(payload.errors||0),'通信や大きな素材の読み込みで止まっている可能性','少し待つ。失敗が残るなら再読み込みして比べる');
+  const mism=(diag.mismatches||[]).length, dups=(diag.duplicates||[]).length;
+  dataCheck(list,'版ずれ',mism===0&&dups===0&&meta===(typeof APP_VERSION!=='undefined'?APP_VERSION:meta),'表示版 v'+meta+'／混ざった版 '+mism+'件／重複読み込み '+dups+'件','古い保存分と新しい版が混ざっている','アプリを閉じて開き直す。直らなければホーム画面の入れ直しを検討する');
+  let sync='未設定'; try{ sync=!relayCfg()?'未設定':(damplowGuestMode()?'友人用リンク':(damplowPersonalVisible()?'本人接続・個人領域表示可':'本人接続・確認待ち')); }catch(e){}
+  dataCheck(list,'同期・接続',sync!=='本人接続・確認待ち',sync+'／表示 '+(damplowDeveloperMode()?'開発者モード':'通常表示'),'接続確認が終わっていない、または友人用リンクで入っている','本人端末なら本人用リンク、友人端末なら友人用リンクで入り直す');
+  let parseBad=0,keyCount=0; try{ keyCount=localStorage.length; for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),v=localStorage.getItem(k); if(v&&(v[0]==='{'||v[0]==='[')){try{JSON.parse(v);}catch(e){parseBad++;}}}}catch(e){}
+  let dupEntry=0; try{ const seen={}; (DB.entries||[]).forEach(function(e){if(seen[e.id])dupEntry++;seen[e.id]=1;}); }catch(e){}
+  dataCheck(list,'保存データ',parseBad===0&&dupEntry===0,'端末保存 '+keyCount+'件／読めない保存 '+parseBad+'件／重複した記録 '+dupEntry+'件','保存途中で止まった、古い保存が残っている可能性','消さずにこの結果を報告する');
+  const vids=[].slice.call(document.querySelectorAll('video')), playing=vids.filter(function(v){return !v.paused&&!v.ended;}).length, verr=vids.filter(function(v){return v.error;}).length;
+  dataCheck(list,'音・動画',verr===0,'動画 '+vids.length+'本（再生中 '+playing+'・エラー '+verr+'）／音声要素 '+document.querySelectorAll('audio').length+'件','動画素材の読み込み失敗、同時再生が重さの原因','動画を止めて重さが変わるか比べる');
+  dataCheck(list,'操作・カメラ',overlays===0,'透明な覆い '+overlays+'／画面 '+innerWidth+'×'+innerHeight+'／現在の画面 '+dataViewLabel(),'透明な覆いや古い操作状態が残っている可能性','画面を閉じて開き直す。残るならこの結果を報告する');
+  dataCheck(list,'イベント状態',true,(window.__damplowCityOpen?'Dampcity表示中':'Dampcity非表示')+'／家の段階 '+(world.lastStage||'不明'),'イベント中は人・火・乗り物が増えて重くなる','イベントが終わってから重さを比べる');
+  dataCheck(list,'人物・街の負荷',!(world.meshes>4000),'家の部品 '+(world.meshes==null?'不明':world.meshes)+'／質感 '+(world.textures==null?'不明':world.textures)+'／明かり '+(world.lights==null?'不明':world.lights),'人物・家具・街の表示物が多い','街と家を同時に開かず、片方で比べる');
+  const errs=window.__damplowErrors||[];
+  dataCheck(list,'エラー記録',errs.length===0,errs.length?errs.slice(-5).map(function(e){return e.msg;}).join(' ／ '):'記録なし','読み込みや描画の途中で失敗した処理がある','この結果をそのまま報告する');
+  const personalShown=[].some.call(document.querySelectorAll('#pillnav button[data-nav="list"],#pillnav button[data-nav="todo"],#pillnav button[data-nav="memo"]'),function(b){return getComputedStyle(b).display!=='none';});
+  const shouldHide=!damplowPersonalVisible();
+  dataCheck(list,'公開・友人表示',!(shouldHide&&personalShown),'個人領域の入口 '+(personalShown?'表示中':'非表示')+'／'+sync,'通常・友人表示で個人領域が開いている可能性','すぐにこの結果を報告し、友人には共有しない');
+  const bad=list.filter(function(x){return !x.ok;});
+  dataFullDiagText='Damplow診断 v'+meta+' '+new Date().toLocaleString('ja-JP')+'\n'+(bad.length?'問題あり（'+bad.length+'件）':'問題なし')+'\n'+list.map(function(x){return (x.ok?'［x］':'［ ］')+' '+x.area+'：'+x.detail+(x.ok?'':'\n  原因候補：'+x.cause+'\n  次にすること：'+x.next);}).join('\n');
+  if(out) out.innerHTML='<div class="setlabel">'+(bad.length?'問題あり（'+bad.length+'件）':'問題なし')+'</div>'+
+    (bad.length?bad.map(function(x){return '<div class="setnote"><b>'+esc(x.area)+'</b>：'+esc(x.detail)+'<br>原因候補：'+esc(x.cause)+'<br>次にすること：'+esc(x.next)+'</div>';}).join(''):'<div class="setnote">容量・描画・表示・読み込み・保存・音動画・操作・公開表示に、目立った問題は見つからなかった。</div>')+
+    '<details><summary>詳しい数字と全部の項目</summary><div class="setnote" style="white-space:pre-wrap">'+esc(dataFullDiagText)+'</div></details>';
+}
+async function dataCopyFullDiag(btn){
+  if(!dataFullDiagText) await dataRunFullDiag();
+  try{ await navigator.clipboard.writeText(dataFullDiagText); if(btn)btn.textContent='コピーした'; }
+  catch(e){ const t=document.createElement('textarea'); t.value=dataFullDiagText; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); if(btn)btn.textContent='コピーした'; }
+}
 function renderSettingsMain(){
   $('settingsmain').innerHTML =
     '<div class="groupcard">'+

@@ -11,6 +11,11 @@
     document.addEventListener(ev,function(e){ e.preventDefault(); },true);
   });
 })();
+/* v7.302: tiny error ring for the data diagnosis (messages
+   only, capped; no personal contents). */
+window.__damplowErrors=[];
+window.addEventListener('error',function(e){ try{ window.__damplowErrors.push({t:Date.now(),msg:String(e.message||'error').slice(0,160)}); if(window.__damplowErrors.length>20)window.__damplowErrors.shift(); }catch(_){} });
+window.addEventListener('unhandledrejection',function(e){ try{ window.__damplowErrors.push({t:Date.now(),msg:String((e.reason&&e.reason.message)||e.reason||'rejection').slice(0,160)}); if(window.__damplowErrors.length>20)window.__damplowErrors.shift(); }catch(_){} });
 /* ================= utilities ================= */
 const $ = (id) => document.getElementById(id);
 const DOW = ['日','月','火','水','木','金','土'];
