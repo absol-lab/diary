@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.276">
+<meta name="app-version" content="7.277">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -400,6 +400,20 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
   cursor:pointer;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 .boot-connect-row button:active{border-color:#000 #fff #fff #000;box-shadow:inset 2px 2px 0 #808080}
 .boot-connect-note{font-size:12px;line-height:1.45;margin-top:4px}
+/* v7.277 (Shoma 2026-12-18 10:58): the panel was too big on
+   the start screen -- one 接続 button only, details inside. */
+#splash:not(.home) #bootConnectToggle{display:none}
+.boot-connect[hidden]{display:none}
+.boot-connect-dot{display:inline-block;width:9px;height:9px;margin-left:10px;
+  border-radius:50%;background:#008000;box-shadow:inset -1px -1px 0 rgba(0,0,0,.45),inset 1px 1px 0 rgba(255,255,255,.55);
+  vertical-align:middle}
+.boot-connect-dot[hidden]{display:none}
+.boot-connect-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.boot-connect-head .boot-connect-title{margin-bottom:0}
+.boot-connect-close{padding:3px 12px;color:#111;background:#c0c0c0;font:inherit;font-size:13px;
+  border:2px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080;
+  cursor:pointer;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.boot-connect-close:active{border-color:#000 #fff #fff #000;box-shadow:inset 2px 2px 0 #808080}
 #splash.home .boot-btnrow button:active{transform:none;
   border-color:#000 #fff #fff #000;
   box-shadow:inset 2px 2px 0 #808080,2px 2px 0 rgba(0,0,0,.35)}
@@ -518,10 +532,10 @@ try{
         <div class="boot-scene" aria-hidden="true"><video class="boot-video" id="bootVideo" muted loop playsinline preload="auto"></video><div class="boot-home-title"><span>D</span><span>a</span><span>m</span><span>p</span><span>l</span><span>o</span><span>w</span></div></div>
         <div class="boot-statusrow"><span id="bootStatus">Please wait...</span><span id="bootPct">0%</span></div>
         <div class="boot-track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bootTrack"><div id="bootFill" style="width:0%"></div></div>
-        <div class="boot-btnrow"><button id="bootStart" type="button">START</button><button id="bootSettings" type="button">設定</button><button id="bootCancel" type="button" hidden>Cancel</button></div>
+        <div class="boot-btnrow"><button id="bootStart" type="button">START</button><button id="bootSettings" type="button">設定</button><button id="bootConnectToggle" type="button" aria-expanded="false" aria-controls="bootConnect" onclick="damplowBootConnectToggle()">接続<span class="boot-connect-dot" id="bootConnectDot" hidden></span></button><button id="bootCancel" type="button" hidden>Cancel</button></div>
         <button id="bootReload" type="button" hidden>再読み込み</button>
-        <div class="boot-connect" id="bootConnect">
-          <div class="boot-connect-title">接続</div>
+        <div class="boot-connect" id="bootConnect" hidden>
+          <div class="boot-connect-head"><div class="boot-connect-title">接続</div><button class="boot-connect-close" id="bootConnectClose" type="button" onclick="damplowBootConnectToggle(false)">閉じる</button></div>
           <div class="boot-connect-status" id="bootConnectStatus">未接続でもSTARTできます。家と街はそのまま開けます。</div>
           <div class="boot-connect-label">本人用（翔万だけ）</div>
           <div class="boot-connect-row"><input id="bootOwnerLink" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="本人用リンクを貼る"><button id="bootOwnerConnect" type="button" onclick="damplowBootConnect('owner')">接続</button></div>
@@ -543,6 +557,16 @@ try{
      them, and the input is cleared immediately. */
   (function(){
     var status=document.getElementById('bootConnectStatus');
+    var panel=document.getElementById('bootConnect');
+    var toggleBtn=document.getElementById('bootConnectToggle');
+    var dot=document.getElementById('bootConnectDot');
+    window.damplowBootConnectToggle=function(open){
+      if(!panel) return;
+      var next=(typeof open==='boolean')?open:panel.hidden;
+      panel.hidden=!next;
+      if(toggleBtn)toggleBtn.setAttribute('aria-expanded',next?'true':'false');
+      if(next&&panel.scrollIntoView)panel.scrollIntoView({block:'nearest'});
+    };
     function relay0(){ try{ return JSON.parse(localStorage.getItem('diaryStandalone.relay')||'null'); }catch(e){ return null; } }
     function showStatus(){
       if(!status) return;
@@ -551,6 +575,8 @@ try{
       else if(c&&c.secret&&c.verified===false) status.textContent='本人接続の確認待ちです。確認できるまで個人領域は表示されません。';
       else if(c&&c.secret) status.textContent='本人接続済みです。本人用リンクは友人に送らないでください。';
       else status.textContent='未接続でもSTARTできます。家と街はそのまま開けます。';
+      if(dot)dot.hidden=!(c&&c.secret);
+      if(toggleBtn)toggleBtn.title=(c&&c.secret)?(c.guest?'友人用接続中':'本人接続済み'):'未接続';
     }
     function decodePayload(text){
       var b64=text.replace(/-/g,'+').replace(/_/g,'/');
