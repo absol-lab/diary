@@ -458,4 +458,10 @@ window.DAMPLOW_BGM_TRACKS = [
     instrumentalOnly: true,
     file: "damplow-bgm-jackie-gleason-i-can-t-believe-that-you-re-in-love-with-me-instrumental.json",
     cacheKey: "damplow.bgmB64.jackie-gleason-i-can-t-believe-that-you-re-in-love-with-me-instrumental" },
+  { id: "the-ultraworld-instrumental", title: "The Ultraworld", sub: "Instrumental",
+    author: "Wendy Eisenberg", source: "vocal separation", devOnly: true,
+    license: "none (not stated)", defaultVariant: "instrumental",
+    file: "damplow-bgm-the-ultraworld-instrumental.json",
+    cacheKey: "damplow.bgmB64.the-ultraworld-instrumental",
+    variants: { normal: { file: "damplow-bgm-the-ultraworld-normal.json", cacheKey: "damplow.bgmB64.the-ultraworld-normal", source: "youtube SLOMGuvHAYg Joyful Noise Recordings official audio; 64kbps mp3" }, instrumental: { file: "damplow-bgm-the-ultraworld-instrumental.json", cacheKey: "damplow.bgmB64.the-ultraworld-instrumental", source: "vocal separation UVR-MDX-NET-Voc_FT" } } },
 ];
