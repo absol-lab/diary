@@ -1585,7 +1585,10 @@
       bar.appendChild(b);
       return b;
     }
-    var sliderBtn = mkBarBtn(window.DamplowButtonIcons.html("settings"), "Damphouse設定", function () {
+    /* v7.282 (Shoma 2026-12-18 11:34): the GPT sheet's
+       settings glyph reads as a house, so this entry is back
+       to the pre-v7.265 sliders glyph. Function unchanged. */
+    var sliderBtn = mkBarBtn(ICONS.sliders, "Damphouse設定", function () {
       var open = box.style.display === "none";
       box.style.display = open ? "" : "none";
       sliderBtn.classList.toggle("on", open);
