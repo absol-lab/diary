@@ -1189,6 +1189,7 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
   padding:9px 10px; background:transparent; color:#111; border:0;
   -webkit-touch-callout:none; user-select:none; }
 .sc-disaster-item:active{ background:#000080; color:#fff; }
+.sc-disaster-item:disabled{ opacity:.45; cursor:not-allowed; }
 
 /* v6.05 landscape (Shoma 2026-12-15 17:41): rotated, the
    portrait bands ate the short height and the content was
@@ -1371,7 +1372,6 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
 .damplow-btn-icon{display:block;object-fit:contain;image-rendering:pixelated;pointer-events:none;-webkit-user-drag:none;user-select:none}
 .hv-cam-bar .hv-kenney-btn .damplow-btn-icon{width:28px;height:28px;margin:auto}
 #simCity .sc-tool .damplow-btn-icon{width:30px;height:30px;margin:0 auto}
-#simCity .sc-tool .damplow-btn-state{display:block;font-size:8px;line-height:1.05;white-space:nowrap}
 #simCity .sc-anomaly-icon{width:31px;height:31px;margin:auto}
 #simCity .sc-weapon-icon{width:42px;height:42px;margin:auto}
 

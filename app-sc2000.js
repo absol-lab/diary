@@ -1401,12 +1401,25 @@
     .forEach(function (it) {
       var b = el("button", "sc-disaster-item", it[1]);
       b.type = "button";
+      var evState = (window.HVSimCity && HVSimCity.eventState)
+        ? HVSimCity.eventState() : null;
+      var blocked = !!(evState && (
+        evState.lokiActive ||
+        (it[0] === "loki" &&
+         (evState.godzillaActive || evState.otherKaijuActive)) ||
+        (it[0] === "godzilla" && evState.godzillaActive)));
+      if (blocked) {
+        b.disabled = true;
+        b.setAttribute("aria-disabled", "true");
+        b.title = "別のイベントの間は始められない";
+      }
       b.addEventListener("click", function () {
         closeDisasterMenu();
         if (window.HVSimCity && HVSimCity.summonKaiju) {
           HVSimCity.summonKaiju(it[0]);
           msg(it[0] === "ultraman" ? "空から何か降りてくる"
               : it[0] === "loki" ? "スタークタワーの上が光り始めた"
+              : it[0] === "godzilla" ? "遠くの海で、何かが起き始めている"
                                    : "遠くで何か聞こえる");
         }
       });

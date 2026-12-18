@@ -601,7 +601,7 @@ function resetDestruction(){
    c.vx=skyWind.vx;c.vy=skyWind.vy;});
 }
 var resetBtn=document.createElement("button");resetBtn.type="button";resetBtn.className="sc-tool";
-resetBtn.innerHTML=window.DamplowButtonIcons.html("start");resetBtn.setAttribute("aria-label","最初に戻す");resetBtn.title="最初に戻す";
+resetBtn.innerHTML='<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" style="display:block;margin:0 auto;image-rendering:pixelated"><path d="M5 7h4v18H5zM27 7v18L16 16zM17 7v18L6 16z" fill="#111" stroke="#fff" stroke-width="1.4" stroke-linejoin="miter"/></svg>';resetBtn.setAttribute("aria-label","最初に戻す");resetBtn.title="最初に戻す";
 resetBtn.addEventListener("click",function(){
  if(window.confirm("東京湾岸の街を最初の姿に戻す？")){baseMap();densifyHouses();
   resetDestruction();interior=null;
@@ -1437,12 +1437,19 @@ function eventPanelRender(){
  var lokiOn=typeof lokiEvent!=="undefined"&&
   lokiEvent.phase!=="idle";
  var gzOn=typeof gz!=="undefined"&&gz.mode!=="absent";
- st.textContent=lokiOn?"ロキ襲来が進行中"+
-   (lokiEvent.gzPending?"（ゴジラは予約済み）":"")
-  :gzOn?"ゴジラの件が進行中"+
-   ((typeof lokiEvent!=="undefined"&&lokiEvent.pending)
-    ?"（ロキ襲来は予約済み）":"")
+ st.textContent=lokiOn?"ロキ襲来が進行中。別のイベントは始められない"
+  :gzOn?"ゴジラの件が進行中。別のイベントは始められない"
   :"どちらも始まっていない。ゴジラは自動では来ない";
+ Array.prototype.forEach.call(
+  eventPanel.querySelectorAll("[data-event]"),function(b){
+   var blocked=lokiOn||gzOn;
+   b.disabled=blocked;
+   b.setAttribute("aria-disabled",blocked?"true":"false");
+   b.style.opacity=blocked?"0.45":"1";
+   b.style.cursor=blocked?"not-allowed":"pointer";
+   b.style.borderColor=blocked?"#808080 #fff #fff #808080"
+    :"#fff #000 #000 #fff";
+  });
 }
 eventBtn.addEventListener("click",function(){
  var open=eventPanel.style.display!=="none";
@@ -1760,23 +1767,24 @@ window.addEventListener("storage",function(e){
 function syncTools(){
  Array.prototype.forEach.call(toolsEl.querySelectorAll(".sc-tool"),function(b){
   if(b.dataset.tool)b.classList.toggle("on",b.dataset.tool===tool);});
- labelsBtn.innerHTML=window.DamplowButtonIcons.html("labels")+
-  '<span class="damplow-btn-state">'+(labelsOn?"地名表示":"地名なし")+'</span>';
+ labelsBtn.innerHTML='<span style="display:block;opacity:'+
+  (labelsOn?"1":"0.38")+';filter:'+(labelsOn?"none":"grayscale(1)")+'">'+
+  window.DamplowButtonIcons.html("labels")+'</span>';
  labelsBtn.setAttribute("aria-label",labelsOn?"地名を非表示":"地名を表示");
  labelsBtn.title=labelsOn?"地名を非表示":"地名を表示";
  labelsBtn.classList.toggle("on",labelsOn);
  labelsBtn.setAttribute("aria-pressed",labelsOn?"true":"false");
- camFocusBtn.innerHTML=window.DamplowButtonIcons.html("focus")+
-  '<span class="damplow-btn-state">'+
-  (camFocusMode==="godzilla"?"ゴジラ焦点":"自由視点")+'</span>';
+ camFocusBtn.innerHTML='<span style="display:block;opacity:'+
+  (camFocusMode==="godzilla"?"1":"0.55")+'">'+
+  window.DamplowButtonIcons.html("focus")+'</span>';
  camFocusBtn.setAttribute("aria-label",
   camFocusMode==="godzilla"?"自由視点":"ゴジラ焦点");
  camFocusBtn.title=camFocusMode==="godzilla"?"自由視点":"ゴジラ焦点";
  camFocusBtn.classList.toggle("on",camFocusMode==="godzilla");
  var _tm2=damplowTimeMode();
- timeModeBtn.innerHTML=window.DamplowButtonIcons.html("time")+
-  '<span class="damplow-btn-state">'+
-  (_tm2==="morning"?"朝":_tm2==="night"?"夜":"実時刻")+'</span>';
+ timeModeBtn.innerHTML='<span aria-hidden="true" style="display:block;'+
+  'height:30px;line-height:30px;font-size:21px;text-align:center">'+
+  (_tm2==="morning"?"☀":_tm2==="night"?"☾":"◷")+'</span>';
  timeModeBtn.setAttribute("aria-label","時間帯："+
   (_tm2==="morning"?"朝":_tm2==="night"?"夜":"実時刻"));
  timeModeBtn.title=timeModeBtn.getAttribute("aria-label");
@@ -1802,16 +1810,16 @@ function syncTools(){
  weatherModeBtn.title="天候変更：現在 "+_wx2.label+"（houseとcity共通）";
  camFocusBtn.setAttribute("aria-pressed",
   camFocusMode==="godzilla"?"true":"false");
- streetBtn.innerHTML=window.DamplowButtonIcons.html("low")+
-  '<span class="damplow-btn-state">'+
-  (streetArm?"場所を押して":"煽り視点")+'</span>';
+ streetBtn.innerHTML='<span style="display:block;opacity:'+
+  (streetArm?"0.55":"1")+'">'+
+  window.DamplowButtonIcons.html("low")+'</span>';
  streetBtn.setAttribute("aria-label",streetArm?"立つ場所を押して":"煽り視点");
  streetBtn.title=streetBtn.getAttribute("aria-label");
  streetBtn.classList.toggle("on",
   (streetMode&&!streetCam.heli)||streetArm);
- heliBtn.innerHTML=window.DamplowButtonIcons.html("heli")+
-  '<span class="damplow-btn-state">'+
-  (heliArm?"ヘリを押して":"ヘリ視点")+'</span>';
+ heliBtn.innerHTML='<span style="display:block;opacity:'+
+  (heliArm?"0.55":"1")+'">'+
+  window.DamplowButtonIcons.html("heli")+'</span>';
  heliBtn.setAttribute("aria-label",heliArm?"飛んでるヘリを押して":"ヘリ視点");
  heliBtn.title=heliBtn.getAttribute("aria-label");
  heliBtn.classList.toggle("on",
@@ -1824,14 +1832,16 @@ function syncTools(){
   var _lokiOn=typeof lokiEvent!=="undefined"&&
    lokiEvent.phase!=="idle";
   var _gzOn=typeof gz!=="undefined"&&gz.mode!=="absent";
-  var _queued=typeof lokiEvent!=="undefined"&&
-   (lokiEvent.pending||lokiEvent.gzPending);
-  eventBtn.innerHTML='<span style="display:block;font-size:15px;'+
-   'line-height:1.1">!</span>'+
-   '<span class="damplow-btn-state">'+
-   (_queued?"イベント予約中":(_lokiOn||_gzOn)
-    ?"イベント中":"イベント")+'</span>';
-  eventBtn.classList.toggle("on",_lokiOn||_gzOn||_queued);
+  eventBtn.innerHTML='<span style="position:relative;display:block;'+
+   'height:30px;line-height:30px;font-size:21px;font-weight:700;'+
+   'text-align:center">!'+((_lokiOn||_gzOn)
+    ?'<span style="position:absolute;right:3px;top:3px;width:7px;'+
+     'height:7px;border-radius:50%;background:#d40000;'+
+     'border:1px solid #fff"></span>':"")+'</span>';
+  eventBtn.classList.toggle("on",_lokiOn||_gzOn);
+  eventBtn.setAttribute("aria-label",(_lokiOn||_gzOn)
+   ?"イベント進行中":"イベント");
+  eventBtn.title=eventBtn.getAttribute("aria-label");
   if(eventPanel.style.display!=="none")eventPanelRender();
  }
 }
@@ -18051,8 +18061,8 @@ function gzOmenBeat(text,newsTitle){
 }
 function gzStartLongOmen(route){
  if(typeof lokiEvent!=="undefined"&&lokiEvent.phase!=="idle"){
-  lokiEvent.gzPending=true;gz.nextIn=Math.max(gz.nextIn||0,5);
-  return;
+  msg="ロキ襲来の間は、別のイベントを始められない";
+  updateStatus();return false;
  }
  gzEnsureCtx();gzLoadAudio();
  if(window.HVVideoPlayer&&HVVideoPlayer.preloadClip){
@@ -18746,9 +18756,8 @@ function gzCacheCleanup(){
 
 function gzStartOmen(route,alreadyWarned){
  if(typeof lokiEvent!=="undefined"&&lokiEvent.phase!=="idle"){
-  lokiEvent.gzPending=true;
-  msg="ロキ襲来が終わったら、ゴジラが来る";updateStatus();
-  return;
+  msg="ロキ襲来の間は、別のイベントを始められない";
+  updateStatus();return false;
  }
  gzEnsureCtx();gzLoadAudio();
  /* v6.74: fetch both film clips during the omen so
@@ -18869,6 +18878,10 @@ function gzSpawnGodzilla(route){
     (gzHeliUpdate), not the spawn. */
 }
 function gzTestSummon(){
+ if(typeof lokiEvent!=="undefined"&&lokiEvent.phase!=="idle"){
+  msg="ロキ襲来の間は、別のイベントを始められない";
+  updateStatus();return false;
+ }
  gzEnsureCtx();gzLoadAudio();gzResetCasualties();
  if(gz.mode==="omen"){
   /* press again during the long omen to skip to the
@@ -18886,6 +18899,11 @@ function gzTestSummon(){
  updateStatus();
 }
 function gzTestBeam(){
+ if(typeof lokiEvent!=="undefined"&&lokiEvent.phase!=="idle"&&
+    (gz.mode==="absent"||gz.mode==="leave"||gz.mode==="dead")){
+  msg="ロキ襲来の間は、別のイベントを始められない";
+  updateStatus();return false;
+ }
  gzEnsureCtx();gzLoadAudio();
  if(window.HVVideoPlayer&&HVVideoPlayer.preloadClip)
   HVVideoPlayer.preloadClip("damplow-video-godzilla-beam.json");
@@ -18908,8 +18926,7 @@ function gzTestBeam(){
 function startGodzillaEvent(){
  gzEnsureCtx();gzLoadAudio();
  if(typeof lokiEvent!=="undefined"&&lokiEvent.phase!=="idle"){
-  lokiEvent.gzPending=true;
-  msg="ロキ襲来が終わったら、ゴジラが来る";
+  msg="ロキ襲来の間は、別のイベントを始められない";
   updateStatus();syncTools();return false;
  }
  if(gz.mode==="absent"||gz.mode==="leave"||gz.mode==="dead"){
@@ -18933,6 +18950,10 @@ function summonKaiju(kind){
   return;
  }
  if(kind==="loki"){startLokiEvent();return;}
+ if(typeof lokiEvent!=="undefined"&&lokiEvent.phase!=="idle"){
+  msg="ロキ襲来の間は、別のイベントを始められない";
+  updateStatus();return false;
+ }
  var k=kind==="ghidorah"?kg:kind==="kong"?kong:ultra;
  if(k.mode!=="absent")return;
  var rt=kaijuRoute();
@@ -18968,21 +18989,23 @@ function lokiSay(text,news){
   gzSocietyNews(news);
 }
 function lokiGodzillaActive(){
- return typeof gz!=="undefined"&&gz.mode!=="absent";
+ return (typeof gz!=="undefined"&&gz.mode!=="absent")||
+  (typeof kg!=="undefined"&&kg.mode!=="absent")||
+  (typeof kong!=="undefined"&&kong.mode!=="absent")||
+  (typeof ultra!=="undefined"&&ultra.mode!=="absent");
 }
 function startLokiEvent(){
  if(lokiEvent.phase!=="idle")return false;
- /* Shoma 2026-12-18 10:42: never overlap the Godzilla
-    event. If he is anywhere in his arc (omen, approach,
-    ashore, leaving, dead), queue the invasion and start
-    it only once he is fully absent -- anomaly log, talk,
-    sound, helicopters and town reaction never mix. */
+ /* Shoma 2026-12-18 10:42-10:46: never overlap events,
+    and do not queue the other one either. While an event
+    is running the other simply cannot start; after it
+    ends nothing starts by itself. */
  if(lokiGodzillaActive()){
-  lokiEvent.pending=true;
-  msg="ゴジラの件が終わったら、ロキ襲来が始まる";
-  updateStatus();return false;
+  msg="別のイベントの間は、ロキ襲来を始められない";
+  updateStatus();syncTools();return false;
  }
- lokiEvent.pending=false;
+ lokiEvent.pending=false;lokiEvent.gzPending=false;
+ lokiEvent.gzDelay=0;
  ensureStarkTower();
  gzEnsureCtx();gzLoadAudio();
  lokiEvent.phase="opening";lokiEvent.t=0;
@@ -19006,7 +19029,8 @@ function startLokiEvent(){
 }
 function lokiEndEvent(){
  lokiEvent.phase="idle";lokiEvent.t=0;
- if(lokiEvent.gzPending)lokiEvent.gzDelay=3;
+ lokiEvent.pending=false;lokiEvent.gzPending=false;
+ lokiEvent.gzDelay=0;
  lokiEvent.enemies=[];lokiEvent.shots=[];
  lokiEvent.defenders=[];lokiEvent.hero=null;
  gzAnomaly("光の輪は閉じ、襲来は終わった",
@@ -19063,18 +19087,7 @@ function lokiEnemyImpact(sh){
 }
 function lokiEventUpdate(dt){
  var ev=lokiEvent;
- if(ev.phase==="idle"){
-  if(ev.gzDelay>0){
-   ev.gzDelay-=dt;
-   if(ev.gzDelay<=0&&ev.gzPending){
-    ev.gzPending=false;
-    gzStartOmen(godzillaRoute());
-   }
-  }else if(ev.pending&&!lokiGodzillaActive()){
-   startLokiEvent();
-  }
-  return;
- }
+ if(ev.phase==="idle")return; /* no queued event starts itself */
  ev.t+=dt;
  var pp=lokiPortalPos();
  /* scripted beats: city reaction, defenders, hero */
@@ -28194,6 +28207,11 @@ window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_st
  summonUltraman:function(){summonKaiju("ultraman");},
  startLokiEvent:startLokiEvent,
  startGodzillaEvent:startGodzillaEvent,
+ eventState:function(){return {
+  godzillaActive:gz.mode!=="absent",
+  lokiActive:lokiEvent.phase!=="idle",
+  otherKaijuActive:kg.mode!=="absent"||kong.mode!=="absent"||
+   ultra.mode!=="absent"};},
  _loki:function(){return {phase:lokiEvent.phase,
   t:+lokiEvent.t.toFixed(2),spawned:lokiEvent.spawned,
   kills:lokiEvent.kills,enemies:lokiEvent.enemies.length,
