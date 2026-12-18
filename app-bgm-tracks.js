@@ -220,4 +220,9 @@ window.DAMPLOW_BGM_TRACKS = [
     license: "none (not stated)",
     file: "damplow-bgm-blood-on-the-rooftops-instrumental.json",
     cacheKey: "damplow.bgmB64.blood-on-the-rooftops-instrumental" },
+  { id: "something-in-the-way-instrumental", title: "Something in the Way", sub: "Instrumental",
+    author: "Nirvana", source: "youtube instrumental", devOnly: true,
+    license: "none (not stated)",
+    file: "damplow-bgm-something-in-the-way-instrumental.json",
+    cacheKey: "damplow.bgmB64.something-in-the-way-instrumental" },
 ];
