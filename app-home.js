@@ -1284,8 +1284,8 @@ function renderHome(){
   /* ---------- inner voice ---------- */
   var PM_NAMES = {
     dummy: 'コンスタンティン', person2: 'ふらっとした住人',
-    person3: '夜更かしの住人', person4: 'きっちりした住人',
-    person5: '人懐っこい住人', person7: 'パペット',
+    person3: 'コンスタンティン', person4: 'きっちりした住人',
+    person5: 'コンスタンティン', person7: 'パペット',
     person8: 'ディエゴ', houseTaunt: '煽るコンスタンティン',
     houseGuitar: 'ギターのコンスタンティン',
     houseCharleston: '踊るコンスタンティン'
@@ -1293,7 +1293,7 @@ function renderHome(){
   var PM_ROOMS = { living: 'リビング', kitchen: '台所', bath: '風呂場',
     atelier: 'アトリエ', camp: '焚き火のそば', corridor: '廊下',
     entrance: '玄関', bridge: '渡り廊下', roomA: '自室', roomB: '自室',
-    roomC: '自室', study: '書斎' };
+    roomC: '自室', study: '書斎', secret: '秘密の部屋' };
   function pmHash(s) {
     var h = 2166136261;
     for (var i = 0; i < s.length; i++) {
@@ -1301,150 +1301,492 @@ function renderHome(){
     }
     return Math.abs(h);
   }
-  /* Build the line from the person's real state. Candidates carry
-     weights; the pick is seeded by person + 20-second bucket, so
-     the murmur changes over time but not on every repaint. */
-  function pmInnerVoice(person, state, nowMs) {
-    var cand = [];
-    function add(w, lines) { if (w > 0) cand.push({ w: w, lines: lines }); }
+
+  /* NPC persona dialogue (Shoma 2026-12-18 10:39-10:41):
+     Damphouse first. A persona is not a label pasted over the
+     old generic pool: each person has a core, a way of speaking,
+     and explicit never-say rules. Candidates are authored per
+     persona and per situation, then passed through the never
+     filter, so a line that contradicts the person cannot be
+     picked even if a future pool is edited carelessly.
+     Constantine variants share one core (the house holds several
+     models of the same man); their HIP traits only tilt which
+     situations surface. The Puppet and Diego have no needs
+     machine, so hunger/toilet/bath lines are never invented
+     for them. */
+  var PM_PERSONAS = {
+    constantine: {
+      who: 'ジョン・コンスタンティン',
+      core: '疲れ切ったオカルト屋。皮肉と自嘲で距離を取り、助ける時も素直に言わない',
+      voice: '短く、乾いて、ぶっきらぼう。感情は言い切らず、冗談の裏に置く',
+      never: [/みんなで頑張/, /大好き/, /幸せだ/, /癒され/, /ワクワク/,
+        /かわいい/, /ありがとう.*嬉しい/, /信じれば/, /夢は叶う/,
+        /今日も最高/, /元気いっぱい/, /一緒に遊ぼう/],
+      neverText: '素直な励まし、かわいい言い方、幸せの宣言、みんなで頑張ろう式の前向きさ',
+      thought: {
+        fight: ['むしゃくしゃする…。上等だ、来いよ',
+          '負けるかよ…。痛いのは慣れてる',
+          '頭に血がのぼってる。ろくな結果にならないな'],
+        watchFight: ['ああ、また殴り合いか。止める義理はない…たぶん',
+          '巻き込まれる前に、距離を取ろう',
+          '誰か骨を折る前に終わってくれ'],
+        hunger: ['腹が減った。冷蔵庫に呪われてない物はあるか',
+          '何か食わないと、悪魔より先に倒れる',
+          '腹の音が一番うるさい怪異だな'],
+        thirst: ['喉が渇いた。水か、濃いコーヒーか',
+          '飲み物が要る。酒じゃないだけ進歩だ'],
+        bladder: ['トイレだ。地獄の門より急ぐ',
+          '我慢は美徳じゃない。行く'],
+        sleepy: ['眠い。夢の方が現実よりましだといいが',
+          '目が重い。今夜は悪夢も休んでくれ',
+          '寝るか。起きたら何か起きてるんだろうけど'],
+        hygiene: ['風呂か…面倒だが、髪が限界だ',
+          'そろそろ洗わないと、悪霊より先に人が避ける'],
+        boredom: ['暇だ。静かすぎると、逆に何か来る気がする',
+          '退屈は悪くない。死なないからな',
+          '何も起きない夜は、それだけで上等だ'],
+        social: ['誰かと話すか…。いや、面倒になるだけか',
+          '一人は楽だ。楽すぎるのも問題だが'],
+        stress: ['落ち着け。怒っても相手の思うつぼだ',
+          'イライラする。煙草でもあれば…いや、やめとく'],
+        joy: ['悪くない。長くは続かないだろうが',
+          'ふん、今日は少しだけましだ'],
+        low: ['今日は駄目だ。そういう日もある',
+          '何もかも面倒だ。だが、まだ終わってない'],
+        eat: ['うまい。生きてるうちは食える',
+          '悪くない。呪いの味もしない'],
+        drink: ['水が一番まともだな',
+          '喉が通った。少し人間らしくなった'],
+        sleep: ['……夢の中でまで追いかけてくるなよ',
+          'すう…。今夜だけは静かにしてくれ'],
+        wash: ['風呂は入れば悪くない。入るまでが戦争だ',
+          'ああ、さっぱりする。罪まで落ちればいいが'],
+        toilet: ['ふう。生きてる証拠だな'],
+        paint: ['この色か…。何か見えてる気がする',
+          '絵は嘘をつかない。描く側はつくが'],
+        talk: ['話すのは悪くない。深く聞かれなければな',
+          '相手の話を聞く方が、自分の話より楽だ'],
+        clean: ['片付けか。埃の下に何か出てこなきゃいいが',
+          '掃除くらいはする。聖水なしでな'],
+        warm: ['火はいい。嘘をつかずに燃える',
+          '暖かい。地獄の火とは大違いだ'],
+        sit: ['座るか。立ってるだけで疲れる歳だ'],
+        rain: ['雨か。窓の向こうが洗われていく',
+          '雨音はいい。余計な声が聞こえなくなる'],
+        night: ['夜は正直だ。化け物も人も、隠すのが下手になる',
+          '夜更かしは得意だ。褒められたことじゃないが'],
+        morning: ['朝か。まだ生きてるな',
+          '光が眩しい。夜の方が正直だ'],
+        room: ['{room}か。落ち着く、と言えば嘘になるが悪くない',
+          '{room}の静けさは、たまに必要だ'],
+        partner: ['{partner}か。面倒ごとの匂いがする',
+          '{partner}の近くは、退屈だけはしないな'],
+        guitar: ['このフレーズだ。指が先に覚えてる',
+          '音は悪くない。言葉より嘘が少ない'],
+        dance: ['踊るか。誰も見てない時だけだ',
+          'ステップが決まれば、少しはましだ'],
+        taunt: ['かかってこい、と言いたいところだが相手がいない',
+          '煽る相手がいないと、ただの独り言だ'],
+        idle: ['ふう…。静かなのは、嵐の前じゃなきゃいいが',
+          'この家は変だ。自分も含めてな',
+          '何か忘れてる気がする。だいたい悪いことだ']
+      },
+      speech: {
+        morning: ['おはよう、とは言ったが、まだ眠い',
+          '朝だな。コーヒーはあるか'],
+        day: ['何だ、面倒ごとじゃないだろうな',
+          '昼か。静かなうちに済ませよう'],
+        evening: ['夕方か。何か食うか',
+          '今日も何とか終わりそうだな'],
+        night: ['夜更かしはほどほどにしろ。俺が言うのも何だが',
+          '静かだな。何も起きなきゃいいが'],
+        kitchen: ['冷蔵庫に何かあるか。呪われてないやつで',
+          '食うなら今だ。後で何が起きるか分からない'],
+        living: ['座れ。話が長いならコーヒーが要る',
+          'ここは落ち着く。油断はしないが'],
+        camp: ['火のそばはいい。近づきすぎるなよ',
+          '星か。願いごとは聞かない'],
+        atelier: ['絵か。何か見えてるなら、無理に言葉にするな',
+          '色は悪くない。嘘が少ない'],
+        bath: ['風呂は空いてるか。長く入るなよ'],
+        bedroom: ['寝るなら寝ろ。夢で呼ばれても返事をするな'],
+        hunger: ['腹が減った。何か食うか'],
+        sleepy: ['眠そうだな。倒れる前に寝ろ'],
+        joy: ['今日は少しだけましだな'],
+        stress: ['落ち着け。怒鳴っても解決しない'],
+        rain: ['雨だな。外の声が遠くなる'],
+        partner: ['{partner}、面倒ごとは持ち込むなよ',
+          '{partner}か。何か起きる前に言ってくれ'],
+        idle: ['何だ、用があるなら言え',
+          '静かだな。嫌な静けさじゃない',
+          '話すなら短く頼む']
+      }
+    },
+    resident: {
+      who: 'きっちりした住人',
+      core: '生活を整えることで安心する。段取り、清潔、約束を大事にする',
+      voice: '丁寧で具体的。時間、場所、手順を口にする',
+      never: [/どうでもいい/, /放っておけ/, /呪い/, /悪魔/, /運命/,
+        /適当に/, /まあいいや/, /汚くても/],
+      neverText: '投げやりな言い方、オカルト話、適当で済ませる態度',
+      thought: {
+        fight: ['止めないと、家具も人も傷つく…！',
+          '落ち着いて。まず距離を取って'],
+        watchFight: ['喧嘩はやめてほしい。片付けも大変になる',
+          '止めるなら、声をかけるのが先だ'],
+        hunger: ['お腹が空いた。食事の時間を決めよう',
+          '冷蔵庫の中身を確認してから作ろう'],
+        thirst: ['喉が渇いた。まず水を飲もう',
+          '飲み物を用意しておけばよかった'],
+        bladder: ['トイレに行こう。我慢はよくない'],
+        sleepy: ['眠い。明日のために、そろそろ寝よう',
+          '睡眠不足は判断を鈍らせる'],
+        hygiene: ['お風呂に入って、きちんと休もう',
+          '髪も洗って、すっきりしたい'],
+        boredom: ['暇なら、片付けか買い物リストを作ろう',
+          '何か一つ終わらせると落ち着く'],
+        social: ['誰かと話したい。お茶でも淹れようか',
+          '一人で抱えるより、声をかけた方がいい'],
+        stress: ['深呼吸して、順番に片付けよう',
+          '焦るとミスが増える。一つずつだ'],
+        joy: ['今日はうまく回っている。いい日だ',
+          '部屋が整うと、気持ちも整う'],
+        low: ['今日は調子が悪い。無理をしないでおこう',
+          'まず休んで、それから考えよう'],
+        eat: ['温かい食事は大事だ。よく噛もう',
+          '食べ終わったら、すぐ洗い物をしよう'],
+        drink: ['水を飲むと落ち着く',
+          'こまめに水分を取らないと'],
+        sleep: ['すう…。明日もきちんと起きよう'],
+        wash: ['お風呂は気持ちいい。上がったら保湿しよう',
+          'さっぱりした。洗濯物も出しておこう'],
+        toilet: ['ふう。手を洗って戻ろう'],
+        paint: ['色の置き方に、ちゃんと理由がある',
+          '道具が揃っていると作業が進む'],
+        talk: ['話すと気持ちが整理できる',
+          '相手の話を最後まで聞こう'],
+        clean: ['埃がたまっていた。拭き掃除をしよう',
+          '片付くと、部屋が広く見える'],
+        warm: ['火のそばは暖かい。火の元には気をつけよう'],
+        sit: ['座って、少し休もう'],
+        rain: ['雨だ。洗濯物は中に入れておこう',
+          '足元が濡れるから、玄関を拭こう'],
+        night: ['夜は静かだ。明日の準備をして寝よう'],
+        morning: ['朝だ。まず換気をして、水を飲もう'],
+        room: ['{room}は整っていると落ち着く',
+          '{room}の物を、元の場所に戻そう'],
+        partner: ['{partner}と話せば、段取りが決まるかもしれない',
+          '{partner}の様子も見ておこう'],
+        idle: ['今日の予定を確認しよう',
+          '部屋が整っていると安心する',
+          '何か一つ、終わらせておこう']
+      },
+      speech: {
+        morning: ['おはようございます。よく眠れましたか',
+          '朝ごはんの前に、水を飲みましょう'],
+        day: ['お昼はどうしますか。冷蔵庫を見てみますね',
+          '今日の予定を確認しましょう'],
+        evening: ['夕ごはんの支度をしましょうか',
+          'お茶を淹れますね'],
+        night: ['そろそろ寝る準備をしましょう',
+          '明日のために、早めに休みましょう'],
+        kitchen: ['何か作りましょうか。材料を確認しますね',
+          '洗い物は先に済ませておきましょう'],
+        living: ['座ってください。お茶を用意します',
+          'ここは片付いていると落ち着きますね'],
+        camp: ['火のそばは暖かいですね。火の元に気をつけましょう'],
+        atelier: ['道具が揃っていますね。絵、見てもいいですか'],
+        bath: ['お風呂の順番を決めましょうか'],
+        bedroom: ['寝る前に、明日の服を出しておきましょう'],
+        hunger: ['お腹が空きましたね。何か食べましょう'],
+        sleepy: ['眠そうですね。無理をしないでください'],
+        joy: ['今日はうまく回っていますね'],
+        stress: ['一つずつ片付けましょう。手伝います'],
+        rain: ['雨ですね。洗濯物は中に入れましたか'],
+        partner: ['{partner}さん、少し話せますか',
+          '{partner}さん、手伝いましょうか'],
+        idle: ['何か手伝えることはありますか',
+          '部屋が整うと落ち着きますね',
+          '予定を確認しておきましょう']
+      }
+    },
+    puppet: {
+      who: 'パペット',
+      core: '子どもの魂を守る見張り。静かで、よく見ていて、置いていかれることに敏感',
+      voice: '短く、静かで、少し古い言い方。説明せず、見ていることだけを言う',
+      never: [/お腹/, /腹が減/, /トイレ/, /風呂/, /眠い/, /遊ぼう/,
+        /楽しいね/, /おはようございます/, /ありがとうございます/,
+        /頑張ろう/, /かわいい/],
+      neverText: '大人の日常会話、食欲やトイレの話、明るくはしゃぐ言い方',
+      thought: {
+        fight: ['争いは、止めなければならない',
+          '傷つく子を、増やしてはいけない'],
+        watchFight: ['見ている。誰かが傷つく前に',
+          '音が大きい。静かにしてほしい'],
+        boredom: ['オルゴールは、まだ鳴っているか',
+          '待つのは慣れている。置いていかれるのは違う'],
+        social: ['みんな、ちゃんとここにいるか',
+          '名前を呼べば、振り向いてくれるか'],
+        stress: ['糸が張っている。切れてはいけない',
+          '目を離してはいけない'],
+        joy: ['音楽が続いている。それでいい',
+          'みんなが眠っている。守れている'],
+        low: ['暗い。でも、見ている',
+          '誰も来ない夜は、長い'],
+        sleep: ['眠らない。見張っている'],
+        warm: ['火は遠くで見る。近づきすぎてはいけない'],
+        sit: ['ここから、よく見える'],
+        rain: ['雨の音で、足音が消える。気をつけなければ',
+          '濡れた子は、冷えてしまう'],
+        night: ['夜は私の時間。みんなを起こしてはいけない',
+          '暗い廊下も、覚えている'],
+        morning: ['朝が来た。みんな、無事か'],
+        room: ['{room}を見ている。誰も置いていかない',
+          '{room}は静かだ。音が止まっていないか聞いている'],
+        partner: ['{partner}を見ている。傷つけないで',
+          '{partner}は、まだここにいる'],
+        idle: ['オルゴールの音が、遠くで鳴っている',
+          '糸が見えないのは、自由ということか',
+          'みんな、ちゃんと寝ているか']
+      },
+      speech: {
+        morning: ['朝だ。みんな、無事か'],
+        day: ['見ているよ。静かにね'],
+        evening: ['そろそろ、眠る時間だよ'],
+        night: ['夜は静かに。起こしてはいけない',
+          '音楽が止まらないように'],
+        kitchen: ['ここは、子どもの場所じゃない'],
+        living: ['みんなの顔が見える。ここがいい'],
+        camp: ['火から離れて。危ないよ'],
+        atelier: ['絵の中の子も、置いていかないで'],
+        bath: ['水の音がする。気をつけて'],
+        bedroom: ['眠っていいよ。見張っているから'],
+        joy: ['音楽が続いているね'],
+        stress: ['近づかないで。守らなければならない'],
+        rain: ['雨だね。濡れないで'],
+        partner: ['{partner}、傷つけないで',
+          '{partner}は、置いていかない'],
+        idle: ['見ているよ',
+          '音楽を止めないで',
+          'みんな、ここにいるか']
+      }
+    },
+    diego: {
+      who: 'ディエゴ・ブランドー',
+      core: '貧しさと屈辱から這い上がる飢え。誇り高く、人を値踏みし、勝つことでしか安心しない',
+      voice: '表向きは滑らかで上品、内側は冷たい断定。弱さは認めず、相手を下に置く',
+      never: [/ごめんなさい/, /助けて/, /私なんて/, /みんなのおかげ/,
+        /一緒に頑張ろう/, /負けてもいい/, /怖い/, /不安だ/,
+        /ありがとう.*嬉しい/, /落ち着くね/],
+      neverText: '謝罪、助けを求める言い方、謙遜、負けを認める言葉、対等な仲間意識',
+      thought: {
+        fight: ['来い。私を止められるものか',
+          '勝つのは私だ。最初から決まっている',
+          '牙を剥く相手ほど、踏み台にしやすい'],
+        watchFight: ['争いか。勝つ側に付く価値があるか見よう',
+          '弱い者同士の争いは、見ていて退屈だ'],
+        hunger: ['腹が減った。飢えは私を鈍らせない、研ぎ澄ます',
+          '食う。次の勝負に備えるためだ'],
+        thirst: ['喉が渇いた。水を持ってこい、と言いたいところだ'],
+        sleepy: ['眠いが、弱さを見せるわけにはいかない',
+          '休む。倒れるためではなく、勝つためだ'],
+        boredom: ['退屈だ。獲物も、競う相手もいない',
+          'この家は静かすぎる。私の居場所ではない'],
+        social: ['人と話すなら、利用価値を見極める',
+          '群れるつもりはない。頂点は一人でいい'],
+        stress: ['苛立つ。だが、顔に出すのは負けだ',
+          '私を侮る者は、後で思い知る'],
+        joy: ['いい気分だ。勝ちに近づいている',
+          'この調子だ。誰も私に追いつけない'],
+        low: ['調子が悪い。だが、言い訳はしない',
+          '弱さは隠す。見せれば付け込まれる'],
+        eat: ['食う。力は奪ってこそ身につく',
+          '味などどうでもいい。燃料だ'],
+        drink: ['水か。渇きを制する者が、最後に残る'],
+        sleep: ['眠る。夢の中でも、私は先を行く'],
+        wash: ['身を清める。勝者は汚れた姿を見せない'],
+        warm: ['火はいい。近づく者を選ぶ'],
+        sit: ['座る。だが、油断はしない'],
+        rain: ['雨か。馬場が荒れるほど、私の読みが活きる',
+          '雨音は、観客のざわめきに似ている'],
+        night: ['夜は、弱い者が隠れる時間だ',
+          '暗闇でも、私は進む道を見ている'],
+        morning: ['朝だ。今日も、私が先に行く'],
+        room: ['{room}か。私にふさわしい場所ではないが、利用はできる',
+          '{room}の空気は緩い。勝負の匂いがしない'],
+        partner: ['{partner}か。利用できるか、邪魔か',
+          '{partner}の弱さは、もう見えている'],
+        idle: ['飢えは消えない。だから、私は進める',
+          '誰も私を見下せない。もう二度と',
+          '頂点は、奪うものだ']
+      },
+      speech: {
+        morning: ['朝だな。今日も私が先に行く'],
+        day: ['何だ。用があるなら、手短に言え'],
+        evening: ['夕方か。勝負はまだ終わっていない'],
+        night: ['夜更かしは弱さだ。私は違うがな'],
+        kitchen: ['食事か。勝つための燃料だ'],
+        living: ['座れ。ただし、私の前に立つな'],
+        camp: ['火のそばはいい。近づきすぎるな'],
+        atelier: ['絵か。価値があるかどうかは、私が決める'],
+        bath: ['身を清める。勝者は姿を乱さない'],
+        bedroom: ['眠る。起こすな'],
+        hunger: ['腹が減った。食事を用意しろ'],
+        sleepy: ['眠そうだな。弱さを見せるな'],
+        joy: ['いい調子だ。誰も追いつけない'],
+        stress: ['苛立つな。顔に出せば付け込まれる'],
+        rain: ['雨か。荒れるほど、私に有利だ'],
+        partner: ['{partner}、私の邪魔をするな',
+          '{partner}、利用価値があるなら付いてこい'],
+        idle: ['私を見下すな',
+          '勝つのは私だ',
+          '退屈だ。競う相手はいないのか']
+      }
+    }
+  };
+  function pmPersonaKey(person) {
+    if (!person) return 'resident';
+    if (person.key === 'person7') return 'puppet';
+    if (person.key === 'person8') return 'diego';
+    if (person.key === 'person4' || person.key === 'person2') return 'resident';
+    return 'constantine';
+  }
+  function pmPersona(person) {
+    return PM_PERSONAS[pmPersonaKey(person)] || PM_PERSONAS.resident;
+  }
+  function pmPersonaAllows(person, line) {
+    var p = pmPersona(person);
+    return !(p.never || []).some(function (re) { return re.test(line); });
+  }
+  function pmNearbyPartner(person, state) {
+    if (!person || !state) return null;
+    var people = [];
+    ['person3', 'person4', 'person5'].forEach(function (k) {
+      if (state[k]) people.push({ key: k, x: state[k].x, z: state[k].z,
+        room: state[k].room });
+    });
+    (state.houseConstantines || []).forEach(function (c) {
+      people.push({ key: c.key, x: c.x, z: c.z, room: c.room });
+    });
+    var best = null, bd = 1e9;
+    people.forEach(function (q) {
+      if (q.key === person.key || q.x == null || person.x == null) return;
+      var d = Math.hypot(q.x - person.x, q.z - person.z);
+      if ((person.room && q.room === person.room && d < 4.5) || d < 2.2) {
+        if (d < bd) { bd = d; best = q; }
+      }
+    });
+    return best;
+  }
+  function pmSituation(person, state, nowMs) {
     var life = state && state.life && state.life.people
       ? state.life.people[person.key] : null;
     var fight = state && state.fight;
-    var inFight = fight && fight.phase === 'brawl' && fight.pair &&
-      fight.pair.indexOf(person.key) >= 0;
+    var env = state && state.environment ? state.environment : {};
     var hour = new Date(nowMs || Date.now()).getHours();
-    if (inFight) {
-      add(10, ['むしゃくしゃする…！', '負けるかよ…！',
-        'なんでこうなるんだよ…', '頭に血がのぼってる…']);
-    } else if (fight && fight.phase === 'brawl') {
-      add(5, ['うわ、喧嘩してる…巻き込まれたくない',
-        'あの二人、またやってる…', '止めるべきか…いや、無理だ']);
+    var partner = pmNearbyPartner(person, state);
+    return {
+      life: life, mind: life && life.mind ? life.mind : {},
+      act: life && life.activity ? life.activity.kind : null,
+      inFight: !!(fight && fight.phase === 'brawl' && fight.pair &&
+        fight.pair.indexOf(person.key) >= 0),
+      watchFight: !!(fight && fight.phase === 'brawl' &&
+        !(fight.pair && fight.pair.indexOf(person.key) >= 0)),
+      hour: hour, rain: (env.rain || 0) > 0.2,
+      partner: partner,
+      partnerName: partner ? (PM_NAMES[partner.key] || '住人') : null,
+      roomName: PM_ROOMS[person.room] || null
+    };
+  }
+  function pmPickPersonaLine(person, state, nowMs, kind) {
+    var persona = pmPersona(person);
+    var pool = kind === 'speech' ? persona.speech : persona.thought;
+    var sit = pmSituation(person, state, nowMs);
+    var cand = [];
+    function add(w, cat) {
+      if (w > 0 && pool[cat] && pool[cat].length)
+        cand.push({ w: w, cat: cat, lines: pool[cat] });
     }
-    if (life) {
-      var mind = life.mind || {};
-      if (life.hunger > 65) add(6, ['腹減った…何か食うか',
-        'お腹が鳴ってる気がする', '冷蔵庫に何かあったっけ']);
-      if (life.thirst > 65) add(5, ['喉かわいた…水、水',
-        '何か飲みたいな']);
-      if (life.bladder > 65) add(6, ['トイレ…そろそろ限界だ',
-        '我慢できなくなる前に行こう']);
-      if (life.sleepy > 65) add(6, ['眠い…目が重い',
-        'もう寝ようかな…', '布団が呼んでる']);
-      if (life.hygiene > 65) add(5, ['風呂めんどいな…',
-        'そろそろ風呂入らなきゃな…', '髪、べたついてきた']);
-      if (life.boredom > 65) add(5, ['暇だな…何か面白いことないかな',
-        '退屈で死にそう', '誰か遊んでくれないかな']);
-      if (life.social > 65) add(5, ['誰かと話したいな',
-        '一人もいいけど、たまには誰かと…']);
-      if (mind.stress > 55) add(5, ['なんかイライラする…',
-        '落ち着かないな…', '深呼吸、深呼吸']);
-      if (mind.joy > 55) add(4, ['今日はなんか気分がいい',
-        'ふふ、悪くない日だ']);
-      if (mind.mood < -25) add(5, ['今日はダメな日だ…',
-        '何もかも面倒だ…']);
-      var act = life.activity && life.activity.kind;
-      if (act === 'eat') add(6, ['うまい…生き返る', 'もぐもぐ…幸せだ']);
-      if (act === 'drink') add(6, ['ごくごく…生き返る']);
-      if (act === 'sleep') add(8, ['すう…すう…', '夢の中で走ってる…']);
-      if (act === 'wash') add(6, ['風呂、入れば気持ちいいんだよな',
-        'あー、さっぱりする']);
-      if (act === 'toilet') add(6, ['ふう…すっきりした']);
-      if (act === 'paint') add(6, ['この色、もうちょっと…',
-        'うーん、違うな…でも悪くない']);
-      if (act === 'talk') add(5, ['話すの、やっぱり楽しいな']);
-      if (act === 'clean') add(5, ['片付けると気持ちいいな',
-        '埃、たまってたな…']);
-      if (act === 'warm') add(5, ['火って、ずっと見てられるな',
-        'あったかい…']);
-      if (act === 'sit') add(4, ['座ると落ち着くな…']);
+    if (kind === 'thought') {
+      if (sit.inFight) add(12, 'fight');
+      else if (sit.watchFight) add(6, 'watchFight');
+      if (person.clip === 'Guitar') add(8, 'guitar');
+      if (person.clip === 'Charleston') add(8, 'dance');
+      if (person.clip === 'Taunt') add(8, 'taunt');
+      if (sit.life) {
+        var l = sit.life;
+        if (l.hunger > 65) add(7, 'hunger');
+        if (l.thirst > 65) add(6, 'thirst');
+        if (l.bladder > 65) add(7, 'bladder');
+        if (l.sleepy > 65) add(7, 'sleepy');
+        if (l.hygiene > 65) add(6, 'hygiene');
+        if (l.boredom > 65) add(6, 'boredom');
+        if (l.social > 65) add(5, 'social');
+        if (sit.mind.stress > 55) add(6, 'stress');
+        if (sit.mind.joy > 55) add(5, 'joy');
+        if (sit.mind.mood < -25) add(6, 'low');
+        if (sit.act) add(8, sit.act);
+        if (sit.act === 'talk') add(6, 'talk');
+      }
+      if (person.mode === 'sleep' || person.mode === 'sleeping')
+        add(9, 'sleep');
+      if (sit.partner) add(4, 'partner');
+      if (sit.rain) add(4, 'rain');
+      if (sit.hour >= 23 || sit.hour < 4) add(4, 'night');
+      else if (sit.hour < 8) add(3, 'morning');
+      if (sit.roomName) add(3, 'room');
+      add(3, 'idle');
+    } else {
+      if (sit.hour >= 5 && sit.hour < 10) add(5, 'morning');
+      else if (sit.hour >= 10 && sit.hour < 15) add(4, 'day');
+      else if (sit.hour >= 15 && sit.hour < 19) add(4, 'evening');
+      else if (sit.hour >= 19 && sit.hour < 23) add(4, 'night');
+      else add(5, 'night');
+      if (person.room === 'kitchen') add(6, 'kitchen');
+      if (person.room === 'living') add(5, 'living');
+      if (person.room === 'camp') add(6, 'camp');
+      if (person.room === 'atelier') add(5, 'atelier');
+      if (person.room === 'bath') add(5, 'bath');
+      if (/^room/.test(person.room || '')) add(5, 'bedroom');
+      if (sit.life && sit.life.hunger > 65) add(5, 'hunger');
+      if (sit.life && sit.life.sleepy > 65) add(4, 'sleepy');
+      if (sit.mind.joy > 55) add(4, 'joy');
+      if (sit.mind.stress > 55) add(4, 'stress');
+      if (sit.rain) add(4, 'rain');
+      if (sit.partner) add(6, 'partner');
+      add(4, 'idle');
     }
-    if (person.key === 'person8') {
-      add(4, ['この家も、悪くない…', '勝つのは私だ…いや、今は休もう',
-        'コーヒーでも飲むか']);
-    }
-    if (person.key === 'person7') {
-      add(4, ['オルゴールの音が、遠くで鳴ってる…',
-        'みんな、ちゃんと寝てるかな', '糸が見えないのは、自由ってこと？']);
-    }
-    if (person.clip === 'Guitar') add(6, ['このフレーズ、もう一回…',
-      '指が覚えてきた']);
-    if (person.clip === 'Charleston') add(6, ['ステップが決まると気持ちいい',
-      '音楽がなくても踊れる']);
-    if (person.clip === 'Taunt') add(6, ['かかってこいよ…って、誰も来ないか',
-      '煽る相手がいないと暇だな']);
-    if (person.mode === 'sleep' || person.mode === 'sleeping') {
-      add(8, ['すう…すう…']);
-    }
-    if (hour >= 23 || hour < 4) {
-      add(3, ['夜更かししすぎたかな…', '夜の家は静かでいいな']);
-    } else if (hour < 8) {
-      add(3, ['朝か…まだ眠い', '今日も始まるな']);
-    }
-    var roomName = PM_ROOMS[person.room];
-    if (roomName) {
-      add(2, [roomName + '、落ち着くな', roomName + 'の空気、好きだな']);
-    }
-    add(2, ['ふう…', '今日も一日が過ぎていくな',
-      '何か忘れてる気がする…', 'この家、変な人が多いな…自分も含めて']);
+    /* never-say filter: a contradicting line is removed from
+       the candidates, not merely made less likely. */
+    cand = cand.map(function (c) {
+      return { w: c.w, cat: c.cat, lines: c.lines.filter(function (line) {
+        return pmPersonaAllows(person, line);
+      }) };
+    }).filter(function (c) { return c.lines.length; });
+    if (!cand.length) return pool.idle[0];
     var total = 0, i;
     for (i = 0; i < cand.length; i++) total += cand[i].w;
-    var bucket = Math.floor((nowMs || Date.now()) / 20000);
-    var pick = pmHash(person.key + ':' + bucket + ':' +
-      (life ? Math.round(life.hunger + life.sleepy) : 0)) % total;
+    var bucket = Math.floor((nowMs || Date.now()) /
+      (kind === 'speech' ? 15000 : 20000));
+    var pick = pmHash(person.key + ':' + kind + ':' + bucket + ':' +
+      (sit.life ? Math.round(sit.life.hunger + sit.life.sleepy) : 0)) % total;
     for (i = 0; i < cand.length; i++) {
       if (pick < cand[i].w) {
         var lines = cand[i].lines;
-        return lines[pmHash(person.key + ':line:' + bucket) % lines.length];
+        var line = lines[pmHash(person.key + ':' + kind + ':line:' +
+          bucket + ':' + cand[i].cat) % lines.length];
+        return line.replace('{room}', sit.roomName || 'ここ')
+          .replace('{partner}', sit.partnerName || 'あいつ');
       }
       pick -= cand[i].w;
     }
     return cand[0].lines[0];
   }
-  /* Spoken words (not inner voice): short lines a resident
-     actually says while talking with someone, from the hour,
-     the room and their state. Shown in the plain manga speech
-     bubble; the thought cloud stays for inner voice only. */
+  function pmInnerVoice(person, state, nowMs) {
+    return pmPickPersonaLine(person, state, nowMs, 'thought');
+  }
   function pmSpeechLine(person, state, nowMs) {
-    var cand = [];
-    function add(w, lines) { if (w > 0) cand.push({ w: w, lines: lines }); }
-    var life = state && state.life && state.life.people
-      ? state.life.people[person.key] : null;
-    var hour = new Date(nowMs || Date.now()).getHours();
-    if (hour >= 5 && hour < 10) {
-      add(4, ['おはよう、よく眠れた？', '朝ごはん、食べた？']);
-    } else if (hour >= 10 && hour < 15) {
-      add(3, ['お昼、どうする？', '今日はいい天気だね']);
-    } else if (hour >= 15 && hour < 19) {
-      add(3, ['夕ごはん、何にしようか', 'お茶でも飲む？']);
-    } else if (hour >= 19 && hour < 23) {
-      add(3, ['今日も一日お疲れさま', 'ゆっくりしていってね']);
-    } else {
-      add(3, ['そろそろ寝ようか', '夜更かししすぎだよ']);
-    }
-    if (person.room === 'kitchen') add(4, ['何か作ろうか', '冷蔵庫、見てみるね']);
-    if (person.room === 'living') add(3, ['コーヒー淹れるね', '座って座って']);
-    if (person.room === 'camp') add(4, ['火、あったかいね', '星が見えるね']);
-    if (person.room === 'atelier') add(3, ['絵、見ていい？', 'いい色だね']);
-    if (life && life.hunger > 65) add(4, ['お腹すいたね、何か食べよう']);
-    if (life && life.sleepy > 65) add(3, ['眠そうだね、無理しないで']);
-    if (life && life.mind && life.mind.joy > 55) {
-      add(3, ['今日はなんか楽しいね']);
-    }
-    add(4, ['ねえ、聞いてる？', 'うんうん、それで？',
-      'そういえばさ、', 'この家、落ち着くよね']);
-    var total = 0, i;
-    for (i = 0; i < cand.length; i++) total += cand[i].w;
-    var bucket = Math.floor((nowMs || Date.now()) / 15000);
-    var pick = pmHash(person.key + ':say:' + bucket) % total;
-    for (i = 0; i < cand.length; i++) {
-      if (pick < cand[i].w) {
-        var lines = cand[i].lines;
-        return lines[pmHash(person.key + ':sayline:' + bucket) %
-          lines.length];
-      }
-      pick -= cand[i].w;
-    }
-    return cand[0].lines[0];
+    return pmPickPersonaLine(person, state, nowMs, 'speech');
   }
   function pmPeople(state) {
     var out = [];
@@ -1633,7 +1975,14 @@ function renderHome(){
       for (var i = 0; i < people.length; i++) {
         var p = people[i];
         var l = life[p.key];
-        if (!l || !l.activity || l.activity.kind !== 'talk') continue;
+        var talking = l && l.activity && l.activity.kind === 'talk';
+        /* Puppet/Diego have no needs machine or talk activity.
+           They still get a voice, but rarely and only with
+           somebody near, in their own persona lines. */
+        var personaVoice = (p.key === 'person7' || p.key === 'person8') &&
+          pmNearbyPartner(p, state) &&
+          pmHash(p.key + ':ambient:' + Math.floor(now / 90000)) % 3 === 0;
+        if (!talking && !personaVoice) continue;
         if (now - (pmSpeechCool[p.key] || 0) < 30000) continue;
         var r = wrap.getBoundingClientRect();
         var head = pmProject(state, p.x, (p.y || 0) + 1.8, p.z,
@@ -1693,6 +2042,8 @@ function renderHome(){
   window.DamplowPhotoMind = {
     gradePixels: pmGradePixels, clampGrade: pmClampGrade,
     innerVoice: pmInnerVoice, speechLine: pmSpeechLine,
+    personas: PM_PERSONAS, personaKey: pmPersonaKey,
+    personaAllows: pmPersonaAllows,
     project: pmProject,
     bubbleScale: pmBubbleScale,
     openPhoto: pmOpenPhoto, closePhoto: pmClosePhoto,
