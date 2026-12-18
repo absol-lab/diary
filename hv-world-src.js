@@ -2703,7 +2703,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   MAT.floorChecker = mat("floorChecker", 1, 1, 1);
   MAT.floorChecker.diffuseTexture = patternTex(function (ctx) {
-    var tones = ["#e8e2d4", "#ded4c2", "#262626", "#1d1d1f"];
+    var tones = ["#ddd6c4", "#d5cdb8", "#cfc6ae", "#d9d1bc"];
     ctx.fillStyle = tones[0]; ctx.fillRect(0, 0, 128, 128);
     ctx.fillStyle = tones[1]; ctx.fillRect(128, 128, 128, 128);
     ctx.fillStyle = tones[2]; ctx.fillRect(128, 0, 128, 128);
@@ -2719,9 +2719,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   });
   MAT.floorBath = mat("floorBath", 1, 1, 1);
   MAT.floorBath.diffuseTexture = patternTex(function (ctx) {
-    ctx.fillStyle = "#b9c8c4"; ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = "#c3cfd2"; ctx.fillRect(0, 0, 256, 256);
     for (var ty = 0; ty < 4; ty++) for (var tx = 0; tx < 4; tx++) {
-      ctx.fillStyle = ["#b9c8c4", "#aec0ba", "#c2d0ca", "#a7bab2"]
+      ctx.fillStyle = ["#c3cfd2", "#b8c6ca", "#ccd6d8", "#b0bfc4"]
         [Math.floor(Math.random() * 4)];
       ctx.fillRect(tx * 64, ty * 64, 64, 64);
     }
@@ -2738,19 +2738,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ctx.beginPath(); ctx.moveTo(0, i * 64); ctx.lineTo(256, i * 64); ctx.stroke();
     }
   });
-  /* ROLLBACK (Shoma 2026-12-18 18:27-18:31, "heavy, put the
-     public version back -- the house change"): the Hello
-     Neighbor house shell (v7.334) and the sewer under the
-     house (v7.337/v7.339) are switched OFF in the public
-     build. This is not a hide: with the flag off, the siding
-     texture is never generated, helloNeighborHouse() and the
-     sewer part of buildSewer() return before creating any
-     mesh, material, texture or light, the sewer entry points
-     never trigger, and updateSewer() never runs. The road
-     (kept at Shoma's word) is still built, on its own.
+  /* PLAN R Japanese house, first shipment (Shoma
+     2026-12-18 18:48 "ship the Japanese house as the first
+     part"): the house shell is back ON as a present-day
+     Japanese house (siding, kawara/slate roof, block wall,
+     wallpaper and floors ima-koko, stair top landing with
+     a closed red door; the 2F itself is not built). The
+     sewer under the house stays OFF in this shipment --
+     with the flag off the sewer part of buildSewer()
+     returns before creating any tunnel mesh, material,
+     texture or light, the sewer entry points never
+     trigger, and updateSewer() never runs; only the plain
+     road to the world edges is built. The sewer is
+     re-fitted to this house in the second shipment.
      Interior plan, furniture, residents and saves are
      untouched; a player saved underground is restored on
-     the surface. Re-enable by flipping this one flag. */
+     the surface. */
   var DAMPHOUSE_HEAVY_ON = false;
   /* v7.328 (Shoma 2026-12-18 17:16-17:28): Hello Neighbor
      image, translated not copied. Exterior brick becomes
@@ -2762,34 +2765,183 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      takes the same siding a shade lighter, camp fillers
      darker, so the volumes read as one house added onto
      over time rather than three boxes. */
-  var hnSidingTex = !DAMPHOUSE_HEAVY_ON ? null
-    : patternTex(function (ctx) {
-    var tones = ["#6d5fa8", "#675aa0", "#7263ae", "#63569c",
-      "#6a5da4", "#5f5296"];
+  var jpSidingTex = patternTex(function (ctx) {
+    var tones = ["#b3aa99", "#ada48f", "#b8b09e", "#a89f8b",
+      "#b0a793", "#a29a86"];
     for (var b = 0; b < 6; b++) {
       ctx.fillStyle = tones[b];
       ctx.fillRect(0, b * 43, 256, 43);
-      ctx.fillStyle = "rgba(255,255,255,.16)";
-      ctx.fillRect(0, b * 43, 256, 4);
-      ctx.fillStyle = "rgba(24,16,48,.55)";
-      ctx.fillRect(0, b * 43 + 38, 256, 5);
+      ctx.fillStyle = "rgba(255,255,255,.20)";
+      ctx.fillRect(0, b * 43, 256, 3);
+      ctx.fillStyle = "rgba(58,50,38,.45)";
+      ctx.fillRect(0, b * 43 + 39, 256, 4);
+      // staggered vertical joints between siding boards
+      var jx = (b % 2) * 128 + 40;
+      ctx.fillStyle = "rgba(58,50,38,.5)";
+      ctx.fillRect(jx, b * 43, 3, 43);
+      ctx.fillRect((jx + 170) % 256, b * 43, 3, 43);
     }
-    for (var i = 0; i < 900; i++) { // grain, scuffs, uneven fade
-      ctx.fillStyle = Math.random() < 0.55 ? "#2c2148" : "#cfc4ee";
-      ctx.globalAlpha = 0.03 + Math.random() * 0.08;
+    for (var i = 0; i < 800; i++) { // dust, fade, scuffs
+      ctx.fillStyle = Math.random() < 0.55 ? "#6d6350" : "#e6dfcd";
+      ctx.globalAlpha = 0.03 + Math.random() * 0.07;
       ctx.fillRect(Math.random() * 256, Math.random() * 256,
-        2 + Math.random() * 22, 1 + Math.random() * 2);
+        2 + Math.random() * 20, 1 + Math.random() * 2);
+    }
+    for (var r2 = 0; r2 < 14; r2++) { // rain streaks under joints
+      ctx.fillStyle = "#574d3c";
+      ctx.globalAlpha = 0.08 + Math.random() * 0.12;
+      ctx.fillRect(Math.random() * 256, Math.random() * 90,
+        2 + Math.random() * 4, 50 + Math.random() * 150);
     }
     ctx.globalAlpha = 1;
   });
-  if (DAMPHOUSE_HEAVY_ON) {
-    MAT.ext.diffuseTexture = hnSidingTex;
-    MAT.ext.diffuseColor = new Color3(1, 1, 1);
-    MAT.atelierWall.diffuseTexture = hnSidingTex;
-    MAT.atelierWall.diffuseColor = new Color3(1.12, 1.06, 1.18);
-    MAT.campWall.diffuseTexture = hnSidingTex;
-    MAT.campWall.diffuseColor = new Color3(0.72, 0.68, 0.86);
-  }
+  MAT.ext.diffuseTexture = jpSidingTex;
+  MAT.ext.diffuseColor = new Color3(1, 1, 1);
+  MAT.atelierWall.diffuseTexture = jpSidingTex;
+  MAT.atelierWall.diffuseColor = new Color3(1.08, 1.05, 0.98);
+  MAT.campWall.diffuseTexture = jpSidingTex;
+  MAT.campWall.diffuseColor = new Color3(0.8, 0.78, 0.72);
+
+  /* PLAN R ima-koko interior (Shoma 2026-12-18 18:23-18:24
+     "wallpaper and floors to Japan, ima koko"): the floor
+     plan does not move. What changes is the material of
+     daily life -- vinyl wallpaper with seams and slight
+     yellowing, wood flooring with plank joints and wear,
+     tatami with heri edges in room A, doma tile in the
+     genkan, cushion floor in the kitchen, unit-bath tile,
+     mortar with paint stains in the atelier. Not symbols:
+     the surfaces of a present-day house in Toride. */
+  var jpWallpaperTex = patternTex(function (ctx) {
+    ctx.fillStyle = "#e9e4d6"; ctx.fillRect(0, 0, 256, 256);
+    for (var i = 0; i < 2600; i++) { // embossed vinyl grain
+      ctx.fillStyle = Math.random() < 0.5 ? "#ddd5c2" : "#f4efe2";
+      ctx.globalAlpha = 0.10 + Math.random() * 0.16;
+      ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
+    }
+    for (var s2 = 0; s2 < 10; s2++) { // faint stains, scuffs
+      ctx.fillStyle = "#b8ab8e";
+      ctx.globalAlpha = 0.05 + Math.random() * 0.08;
+      ctx.beginPath();
+      ctx.ellipse(Math.random() * 256, Math.random() * 256,
+        14 + Math.random() * 44, 8 + Math.random() * 22,
+        Math.random() * 3, 0, 7);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // wallpaper seams (tile = 1.8m, seam every 0.92m)
+    ctx.fillStyle = "rgba(120,108,84,.55)";
+    ctx.fillRect(0, 0, 2, 256); ctx.fillRect(131, 0, 2, 256);
+    ctx.fillStyle = "rgba(255,255,255,.5)";
+    ctx.fillRect(2, 0, 1, 256); ctx.fillRect(133, 0, 1, 256);
+  });
+  MAT.int.diffuseTexture = jpWallpaperTex;
+  MAT.int.diffuseColor = new Color3(1, 0.99, 0.96);
+  var jpFlooringTex = patternTex(function (ctx) {
+    var tones = ["#c8a878", "#bf9f6e", "#cfae80", "#b99868",
+      "#c4a271", "#bda06f"];
+    for (var b = 0; b < 6; b++) { // flooring planks
+      ctx.fillStyle = tones[b];
+      ctx.fillRect(0, b * 43, 256, 43);
+      for (var g = 0; g < 26; g++) { // wood grain
+        ctx.fillStyle = Math.random() < 0.5 ? "#9a7a4c" : "#e0c491";
+        ctx.globalAlpha = 0.10 + Math.random() * 0.16;
+        ctx.fillRect(Math.random() * 200, b * 43 + Math.random() * 40,
+          24 + Math.random() * 60, 1);
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "rgba(90,64,34,.65)";
+      ctx.fillRect(0, b * 43 + 41, 256, 2);
+      var jx = (b % 3) * 85 + 30; // plank end joints
+      ctx.fillRect(jx, b * 43, 2, 43);
+    }
+    for (var i = 0; i < 260; i++) { // wear, small scratches
+      ctx.fillStyle = Math.random() < 0.5 ? "#7d5f36" : "#eed9ae";
+      ctx.globalAlpha = 0.04 + Math.random() * 0.08;
+      ctx.fillRect(Math.random() * 256, Math.random() * 256,
+        2 + Math.random() * 14, 1);
+    }
+    ctx.globalAlpha = 1;
+  });
+  [MAT.floorLiving, MAT.floorRoom, MAT.floorBridge].forEach(
+    function (m) {
+      m.diffuseTexture = jpFlooringTex;
+      m.diffuseColor = new Color3(1, 1, 1);
+    });
+  MAT.floorRed.diffuseTexture = jpFlooringTex; // corridor
+  MAT.floorRed.diffuseColor = new Color3(0.72, 0.6, 0.5);
+  MAT.floorSecret.diffuseTexture = jpFlooringTex;
+  MAT.floorSecret.diffuseColor = new Color3(0.52, 0.46, 0.42);
+  MAT.floorAtelier.diffuseTexture = patternTex(function (ctx) {
+    ctx.fillStyle = "#a9a49a"; ctx.fillRect(0, 0, 256, 256);
+    for (var i = 0; i < 1500; i++) { // mortar grain
+      ctx.fillStyle = Math.random() < 0.5 ? "#969186" : "#bab4a8";
+      ctx.globalAlpha = 0.08 + Math.random() * 0.14;
+      ctx.fillRect(Math.random() * 256, Math.random() * 256,
+        1 + Math.random() * 6, 1 + Math.random() * 3);
+    }
+    var paints = ["#7a4a3a", "#4a5a6a", "#8a7a4a", "#5a6a52",
+      "#a8a29a", "#6a4a5a"];
+    for (var p2 = 0; p2 < 46; p2++) { // years of paint
+      ctx.fillStyle = paints[Math.floor(Math.random() * 6)];
+      ctx.globalAlpha = 0.12 + Math.random() * 0.3;
+      ctx.beginPath();
+      ctx.ellipse(Math.random() * 256, Math.random() * 256,
+        3 + Math.random() * 20, 2 + Math.random() * 9,
+        Math.random() * 3, 0, 7);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = "rgba(70,66,58,.6)"; ctx.lineWidth = 3;
+    ctx.strokeRect(0, 0, 256, 256);
+  });
+  MAT.floorAtelier.diffuseColor = new Color3(1, 1, 1);
+  MAT.floorTatami = mat("floorTatami", 1, 1, 1);
+  MAT.floorTatami.diffuseTexture = patternTex(function (ctx) {
+    // one tile = 2m: tatami 0.9x1.8m with heri cloth edges
+    ctx.fillStyle = "#b9b183"; ctx.fillRect(0, 0, 256, 256);
+    for (var i = 0; i < 3200; i++) { // igusa weave
+      ctx.fillStyle = Math.random() < 0.5 ? "#a8a272" : "#cbc294";
+      ctx.globalAlpha = 0.12 + Math.random() * 0.2;
+      ctx.fillRect(Math.random() * 256, Math.random() * 256,
+        1, 3 + Math.random() * 6);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#4c5548"; // heri
+    ctx.fillRect(0, 0, 256, 7); ctx.fillRect(0, 249, 256, 7);
+    ctx.fillRect(0, 121, 256, 7);
+    ctx.fillStyle = "rgba(70,66,44,.8)";
+    ctx.fillRect(126, 0, 3, 256);
+    for (var s3 = 0; s3 < 8; s3++) { // sun-fade patches
+      ctx.fillStyle = "#d6cf9e";
+      ctx.globalAlpha = 0.10 + Math.random() * 0.12;
+      ctx.fillRect(Math.random() * 200, Math.random() * 200,
+        30 + Math.random() * 70, 20 + Math.random() * 50);
+    }
+    ctx.globalAlpha = 1;
+  });
+  MAT.floorGenkan = mat("floorGenkan", 1, 1, 1);
+  MAT.floorGenkan.diffuseTexture = patternTex(function (ctx) {
+    ctx.fillStyle = "#5c5a56"; ctx.fillRect(0, 0, 256, 256);
+    for (var ty = 0; ty < 4; ty++) for (var tx = 0; tx < 4; tx++) {
+      ctx.fillStyle = ["#605e58", "#565450", "#66635c", "#524f4b"]
+        [Math.floor(Math.random() * 4)];
+      ctx.fillRect(tx * 64, ty * 64, 64, 64);
+    }
+    for (var i = 0; i < 900; i++) { // grit tracked in
+      ctx.fillStyle = Math.random() < 0.6 ? "#3a3835" : "#8a867e";
+      ctx.globalAlpha = 0.06 + Math.random() * 0.14;
+      ctx.fillRect(Math.random() * 256, Math.random() * 256,
+        1 + Math.random() * 5, 1 + Math.random() * 3);
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = "rgba(30,29,27,.75)"; ctx.lineWidth = 4;
+    for (var k = 0; k <= 4; k++) {
+      ctx.beginPath(); ctx.moveTo(k * 64, 0);
+      ctx.lineTo(k * 64, 256); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, k * 64);
+      ctx.lineTo(256, k * 64); ctx.stroke();
+    }
+  });
 
   // v5.06 (Shoma): atelier canvases carry real works by favourite
   // artists from the encyclopedia (artists.json). Each work was
@@ -3076,7 +3228,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   /* ================= HOUSE & ATELIER (v4.95) ================= */
   var G = "1F", y = 0;
   // floors per room (never ghosted)
-  roomFloor(2, 2, 5.667, 5.2, MAT.floorRoom, 2);
+  roomFloor(2, 2, 5.667, 5.2, MAT.floorTatami, 2);
   roomFloor(5.667, 2, 9.333, 5.2, MAT.floorRoom, 2);
   roomFloor(9.333, 2, 13, 5.2, MAT.floorRoom, 2);
   roomFloor(2, 5.2, 13, 6.6, MAT.floorRed, 2);            // red corridor
@@ -3084,7 +3236,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   roomFloor(2, 9.0, 5.2, 11.4, MAT.floorRoom, 2);         // study
   roomFloor(2, 11.4, 5.2, 15, MAT.floorBath, 1);          // bath tile
   roomFloor(5.2, 6.6, 13, 11.4, MAT.floorLiving, 2);      // living
-  roomFloor(5.2, 11.4, 8.6, 15, MAT.floorRoom, 2);        // entrance
+  roomFloor(5.2, 11.4, 8.6, 15, MAT.floorGenkan, 1);      // genkan doma
   roomFloor(8.6, 11.4, 13, 15, MAT.floorChecker, 1);      // checker kitchen
   roomFloor(13, 9.8, 16, 11.2, MAT.floorBridge, 2);       // bridge
   roomFloor(16, 3, 22, 15, MAT.floorAtelier, 2);          // atelier
@@ -3143,22 +3295,26 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      for the future upward additions; no tower yet. */
   var hnRoofMats = [];
   (function helloNeighborHouse() {
-    if (!DAMPHOUSE_HEAVY_ON) return; // rollback: no meshes at all
-    var hnRoofTex = patternTex(function (ctx) {
-      var tones = ["#6e4a33", "#65432e", "#755036", "#5e3d29"];
+    var jpRoofTex = patternTex(function (ctx) {
+      // dark slate / kawara rows with vertical grooves
+      var tones = ["#3d4046", "#36393f", "#43464d", "#31343a"];
       for (var r = 0; r < 8; r++) {
         for (var c = 0; c < 8; c++) {
           ctx.fillStyle = tones[(r + c) % 4];
-          ctx.fillRect(c * 32 + (r % 2) * 16 - 16, r * 32, 32, 32);
+          ctx.fillRect(c * 32, r * 32, 32, 32);
+          ctx.fillStyle = "rgba(12,13,16,.55)";
+          ctx.fillRect(c * 32, r * 32, 3, 32);
+          ctx.fillStyle = "rgba(210,216,224,.14)";
+          ctx.fillRect(c * 32 + 5, r * 32, 4, 32);
         }
-        ctx.fillStyle = "rgba(30,16,8,.6)";
-        ctx.fillRect(0, r * 32 + 28, 256, 4);
+        ctx.fillStyle = "rgba(10,11,14,.65)";
+        ctx.fillRect(0, r * 32 + 27, 256, 5);
       }
-      for (var i = 0; i < 700; i++) {
-        ctx.fillStyle = Math.random() < 0.6 ? "#2e1c10" : "#a87c58";
-        ctx.globalAlpha = 0.04 + Math.random() * 0.08;
+      for (var i = 0; i < 600; i++) { // moss, dust, wear
+        ctx.fillStyle = Math.random() < 0.35 ? "#4c5a44" : "#202227";
+        ctx.globalAlpha = 0.04 + Math.random() * 0.09;
         ctx.fillRect(Math.random() * 256, Math.random() * 256,
-          1 + Math.random() * 9, 1 + Math.random() * 3);
+          1 + Math.random() * 8, 1 + Math.random() * 3);
       }
       ctx.globalAlpha = 1;
     });
@@ -3167,18 +3323,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (tex) m.diffuseTexture = tex;
       return m;
     }
-    var roofMat = hnMat("hnRoof", 1, 1, 1, hnRoofTex);
-    var gableMat = hnMat("hnGable", 0.52, 0.46, 0.78, hnSidingTex);
+    var roofMat = hnMat("hnRoof", 1, 1, 1, jpRoofTex);
+    var gableMat = hnMat("hnGable", 0.94, 0.9, 0.82, jpSidingTex);
     gableMat.backFaceCulling = false;
     var trimMat = hnMat("hnTrim", 0.94, 0.93, 0.9);
-    var porchMat = hnMat("hnPorch", 0.55, 0.48, 0.8, hnSidingTex);
+    var porchMat = hnMat("hnPorch", 0.9, 0.86, 0.78, jpSidingTex);
     var glassMat = hnMat("hnGlass", 0.62, 0.8, 0.84);
     glassMat.alpha = 0.34;
     glassMat.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
     glassMat.disableDepthWrite = true;
     var lawnMat = hnMat("hnLawn", 0.34, 0.52, 0.2);
     var hedgeMat = hnMat("hnHedge", 0.2, 0.38, 0.18);
-    var carMat = hnMat("hnCar", 0.92, 0.42, 0.1);
+    var carMat = hnMat("hnCar", 0.9, 0.9, 0.88);
     var crateMat = hnMat("hnCrate", 0.62, 0.47, 0.3);
     hnRoofMats.push(roofMat, gableMat);
     function hb(name, w, h, d, px, py, pz, material, ry, rz, rx) {
@@ -3355,14 +3511,54 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     hb("hnLawn", 24, 0.05, 3.4, 11, 0.025, 16.9, lawnMat);
     hb("hnPath", 1.3, 0.06, 1.6, 6.93, 0.055, 17.9, MAT.concrete);
     (function fence() {
-      for (var fx = -0.4; fx <= 22.4; fx += 0.42) {
-        if (fx > 6.05 && fx < 7.85) continue; // gate gap at the path
-        hb("hnPicket", 0.11, 0.92, 0.045, fx, 0.46, 18.35, trimMat);
-      }
-      hb("hnFenceRail", 6.4, 0.09, 0.05, 2.85, 0.62, 18.38, trimMat);
-      hb("hnFenceRail", 14.4, 0.09, 0.05, 15.1, 0.62, 18.38, trimMat);
-      hb("hnGatePost", 0.16, 1.1, 0.16, 6.05, 0.55, 18.35, trimMat);
-      hb("hnGatePost", 0.16, 1.1, 0.16, 7.85, 0.55, 18.35, trimMat);
+      // concrete block wall (burakku-bei) with a cap, gate
+      // pillars, mailbox, nameplate and intercom: the street
+      // edge of a present-day house, not a picket fence.
+      var blockMat = hnMat("jpBlock", 0.72, 0.7, 0.66);
+      blockMat.diffuseTexture = patternTex(function (ctx) {
+        ctx.fillStyle = "#b0aca2"; ctx.fillRect(0, 0, 256, 256);
+        for (var r = 0; r < 4; r++) for (var c = -1; c < 3; c++) {
+          ctx.fillStyle = ["#b5b1a6", "#aaa69b", "#bab6aa"]
+            [(r + c + 4) % 3];
+          ctx.fillRect(c * 128 + (r % 2) * 64 + 3, r * 64 + 3,
+            122, 58);
+        }
+        for (var i = 0; i < 900; i++) {
+          ctx.fillStyle = Math.random() < 0.5 ? "#7e7a6e" : "#cfccc0";
+          ctx.globalAlpha = 0.05 + Math.random() * 0.12;
+          ctx.fillRect(Math.random() * 256, Math.random() * 256,
+            1 + Math.random() * 6, 1 + Math.random() * 3);
+        }
+        for (var s4 = 0; s4 < 12; s4++) { // rain / moss streaks
+          ctx.fillStyle = "#5c6650";
+          ctx.globalAlpha = 0.08 + Math.random() * 0.14;
+          ctx.fillRect(Math.random() * 256, Math.random() * 120,
+            3 + Math.random() * 7, 60 + Math.random() * 180);
+        }
+        ctx.globalAlpha = 1;
+      });
+      [[-0.4, 6.05], [7.85, 22.4]].forEach(function (seg) {
+        var len = seg[1] - seg[0], cx = (seg[0] + seg[1]) / 2;
+        hb("jpBlockWall", len, 1.08, 0.14, cx, 0.54, 18.35, blockMat);
+        hb("jpBlockCap", len, 0.07, 0.22, cx, 1.12, 18.35,
+          MAT.concrete);
+        solid("jpBlockWall", cx, 18.35, len / 2, 0.12, 1.15);
+      });
+      [6.05, 7.85].forEach(function (px) {
+        hb("jpGatePillar", 0.34, 1.42, 0.34, px, 0.71, 18.35,
+          blockMat);
+        hb("jpGatePillarCap", 0.44, 0.08, 0.44, px, 1.46, 18.35,
+          MAT.concrete);
+        solid("jpGatePillar", px, 18.35, 0.2, 0.2, 1.5);
+      });
+      // mailbox, nameplate, intercom on the east pillar
+      hb("jpMailbox", 0.42, 0.3, 0.16, 7.85, 1.02, 18.58, MAT.metal);
+      hb("jpMailboxSlot", 0.34, 0.04, 0.03, 7.85, 1.12, 18.67,
+        MAT.black);
+      hb("jpNameplate", 0.3, 0.42, 0.04, 6.05, 1.05, 18.55,
+        MAT.woodDark);
+      hb("jpIntercom", 0.13, 0.2, 0.05, 7.62, 1.32, 18.55, MAT.white);
+      hb("jpGateLamp", 0.16, 0.2, 0.16, 6.05, 1.62, 18.35, MAT.black);
     })();
     (function car() {
       var cx = 11.6, cz = 17.15, ry = 0.06;
@@ -3396,20 +3592,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     /* ---- loft bridge inside the living room (future core) ---- */
     (function loft() {
-      hb("hnLoftDeck", 7.2, 0.14, 1.25, 9.1, 2.32, 7.32, MAT.woodMid);
+      hb("hnLoftDeck", 7.2, 0.14, 1.25, 9.1, 2.93, 7.32, MAT.woodMid);
       [[5.65, 7.85], [9.1, 7.85], [12.55, 7.85]].forEach(function (p) {
-        hb("hnLoftPost", 0.14, 2.32, 0.14, p[0], 1.16, p[1], MAT.woodDark);
-        solid("hnLoftPost", p[0], p[1], 0.11, 0.11, 2.32);
+        hb("hnLoftPost", 0.14, 2.93, 0.14, p[0], 1.46, p[1], MAT.woodDark);
+        solid("hnLoftPost", p[0], p[1], 0.11, 0.11, 2.93);
       });
-      hb("hnLoftRail", 7.2, 0.07, 0.07, 9.1, 2.92, 7.9, MAT.woodDark);
+      hb("hnLoftRail", 7.2, 0.07, 0.07, 9.1, 3.53, 7.9, MAT.woodDark);
       for (var i = 0; i <= 12; i++)
-        hb("hnLoftBaluster", 0.05, 0.52, 0.05, 5.6 + i * 0.58, 2.65,
+        hb("hnLoftBaluster", 0.05, 0.52, 0.05, 5.6 + i * 0.58, 3.26,
           7.9, MAT.woodDark);
       // big canvas leaning at the loft's west end (canvas-back route)
       hb("hnLoftCanvas", 0.09, 2.05, 1.5, 12.72, 1.06, 6.95, MAT.canvas);
       hb("hnLoftCanvasFrame", 0.12, 0.1, 1.62, 12.72, 2.12, 6.95,
         MAT.woodDark);
-      SUPPORTS.push({ x1: 5.5, z1: 6.7, x2: 12.7, z2: 7.95, top: 2.39 });
+      SUPPORTS.push({ x1: 5.5, z1: 6.7, x2: 12.7, z2: 7.95, top: 3.0 });
     })();
     /* ---- mechanism props behind the ordinary rooms ---- */
     // door that opens onto a wall (living north wall, under loft)
@@ -3429,6 +3625,263 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     hb("hnPeepholeFrame", 0.72, 0.92, 0.07, 7.8, 1.62, 6.52, MAT.woodDark);
     hb("hnPeepholeArt", 0.58, 0.78, 0.08, 7.8, 1.62, 6.51, MAT.canvas);
     hb("hnPeephole", 0.07, 0.07, 0.1, 7.8, 1.78, 6.5, MAT.black);
+    /* ---- PLAN R ima-koko details (Shoma 2026-12-18
+       18:23-18:24): the plan does not move; the small
+       things become a present-day house in Toride.
+       Gutters and downspouts, meter box, outdoor unit,
+       water heater, laundry, utility pole and wires,
+       oshiire, shoji, skirting, kamoi, outlets, switches,
+       ceiling lights, curtains, genkan step. And the
+       PLAN R skeleton: the west switchback stair now ends
+       on a top landing at 3.0m with a closed red door
+       (the 2F itself is not built), linked north to the
+       loft bridge, whose deck top is also 3.0m. Daily,
+       secret and underground routes stay separate; the
+       sewer is re-fitted after this house. ---- */
+    (function jpDetails() {
+      var aluMat = hnMat("jpAlu", 0.62, 0.63, 0.64);
+      var creamMat = hnMat("jpCream", 0.93, 0.9, 0.82);
+      // gutters along the eaves + downspouts at the corners
+      [[1.48, 2, 15], [13.52, 2, 15], [15.48, 3, 15],
+       [22.52, 3, 15]].forEach(function (g) {
+        hb("jpGutter", 0.16, 0.14, g[2] - g[1], g[0], 2.98,
+          (g[1] + g[2]) / 2, aluMat);
+        [g[1] + 0.3, g[2] - 0.3].forEach(function (pz) {
+          hb("jpDownspout", 0.09, 2.95, 0.09, g[0], 1.48, pz,
+            aluMat);
+          hb("jpDownspoutShoe", 0.12, 0.18, 0.3, g[0], 0.09,
+            pz + (pz < 8 ? -0.12 : 0.12), MAT.concrete);
+        });
+      });
+      // meter box + conduit on the south wall by the genkan
+      hb("jpMeterBox", 0.42, 0.56, 0.16, 5.55, 1.72, 15.14, aluMat);
+      hb("jpMeterGlass", 0.24, 0.24, 0.03, 5.55, 1.8, 15.23,
+        MAT.black);
+      hb("jpConduit", 0.06, 1.5, 0.06, 5.32, 2.6, 15.12, aluMat);
+      // air-conditioner outdoor unit + pipes (living south wall)
+      hb("jpOutdoorUnit", 0.86, 0.62, 0.32, 11.9, 0.36, 15.42,
+        creamMat);
+      var fan = MeshBuilder.CreateCylinder("jpOutdoorFan" + (++seq),
+        { diameter: 0.46, height: 0.04, tessellation: 18 }, scene);
+      fan.position.set(OX - 11.72, 0.38, 15.6 - OZ);
+      fan.rotation.x = Math.PI / 2;
+      fan.material = MAT.black; fan.isPickable = false;
+      fan.metadata = { mergeStatic: true, mergeKeep: true };
+      groups["1F"].push(fan);
+      hb("jpAcPipe", 0.07, 1.9, 0.07, 12.42, 1.35, 15.16, creamMat);
+      solid("jpOutdoorUnit", 11.9, 15.42, 0.48, 0.2, 0.7);
+      // water heater on the kitchen south wall
+      hb("jpWaterHeater", 0.46, 0.72, 0.24, 9.05, 1.35, 15.16,
+        creamMat);
+      hb("jpHeaterVent", 0.3, 0.12, 0.26, 9.05, 1.78, 15.16,
+        aluMat);
+      // laundry pole in front of the atelier south wall
+      [[17.6, 15.75], [20.9, 15.75]].forEach(function (p) {
+        hb("jpLaundryPost", 0.07, 1.85, 0.07, p[0], 0.92, p[1],
+          aluMat);
+        solid("jpLaundryPost", p[0], p[1], 0.08, 0.08, 1.85);
+      });
+      hb("jpLaundryPole", 3.5, 0.05, 0.05, 19.25, 1.82, 15.75,
+        aluMat);
+      [[18.15, 0.62, creamMat], [18.85, 0.78, MAT.white],
+       [19.6, 0.55, hnMat("jpLaundryBlue", 0.55, 0.65, 0.78)],
+       [20.3, 0.7, creamMat]].forEach(function (w) {
+        hb("jpLaundry", 0.56, w[1], 0.03, w[0], 1.82 - w[1] / 2,
+          15.75, w[2]);
+      });
+      // gravel strip along the south wall, stepping stones,
+      // concrete parking pad with wheel stoppers under the car
+      hb("jpGravel", 11.4, 0.04, 0.85, 7.5, 0.03, 15.62,
+        hnMat("jpGravelMat", 0.66, 0.62, 0.55));
+      [16.25, 16.95, 17.65].forEach(function (pz) {
+        hb("jpSteppingStone", 0.85, 0.07, 0.55, 6.93, 0.05, pz,
+          MAT.concrete);
+      });
+      hb("jpParkingPad", 4.6, 0.06, 2.3, 11.6, 0.03, 17.15,
+        MAT.concrete);
+      hb("jpPadJoint", 4.6, 0.065, 0.05, 11.6, 0.035, 17.15,
+        MAT.black);
+      [10.3, 12.9].forEach(function (px) {
+        hb("jpWheelStopper", 0.55, 0.14, 0.16, px, 0.1, 18.05,
+          MAT.concrete);
+      });
+      // utility pole outside the wall + overhead wires
+      var poleMat = hnMat("jpPole", 0.42, 0.4, 0.38);
+      hb("jpUtilityPole", 0.34, 8.6, 0.34, 20.6, 4.3, 18.95,
+        poleMat);
+      hb("jpPoleCrossarm", 1.7, 0.12, 0.12, 20.6, 8.05, 18.95,
+        poleMat);
+      hb("jpPoleCrossarm", 1.3, 0.12, 0.12, 20.6, 7.45, 18.95,
+        poleMat);
+      hb("jpPoleTransformer", 0.62, 0.95, 0.62, 20.15, 7.0, 18.95,
+        aluMat);
+      solid("jpUtilityPole", 20.6, 18.95, 0.22, 0.22, 8.6);
+      function wire(x1, y1, z1, x2, y2, z2) {
+        var a = new Vector3(OX - x1, y1, z1 - OZ);
+        var b = new Vector3(OX - x2, y2, z2 - OZ);
+        var d = b.subtract(a), len = d.length();
+        var m = MeshBuilder.CreateCylinder("jpWire" + (++seq),
+          { diameter: 0.035, height: len, tessellation: 6 }, scene);
+        m.position.copyFrom(a.add(b).scale(0.5));
+        m.quaternion = Quaternion.FromUnitVectorsToRef(
+          new Vector3(0, 1, 0), d.normalize(), new Quaternion());
+        m.material = MAT.black; m.isPickable = false;
+        m.metadata = { mergeStatic: true, mergeKeep: true };
+        groups["1F"].push(m);
+      }
+      wire(19.8, 8.05, 18.95, -14, 7.6, 18.95);
+      wire(21.4, 8.05, 18.95, 40, 7.6, 18.95);
+      wire(20.0, 7.45, 18.95, -14, 7.1, 18.95);
+      wire(21.2, 7.45, 18.95, 40, 7.1, 18.95);
+      wire(20.6, 7.7, 18.95, 8.2, 5.6, 15.1);   // service drop
+      wire(20.6, 7.3, 18.95, 19.0, 5.4, 15.1);  // to atelier
+      /* ---- interior fittings ---- */
+      // oshiire fusuma on the north wall of rooms A and B
+      [[2.45, 4.35], [6.1, 8.0]].forEach(function (seg) {
+        var cx = (seg[0] + seg[1]) / 2, w = seg[1] - seg[0];
+        hb("jpOshiire", w, 1.82, 0.07, cx, 1.14, 2.14, creamMat);
+        hb("jpOshiireFrame", w + 0.08, 0.09, 0.1, cx, 2.09, 2.14,
+          MAT.woodDark);
+        hb("jpOshiireFrame", w + 0.08, 0.09, 0.1, cx, 0.2, 2.14,
+          MAT.woodDark);
+        hb("jpOshiireSeam", 0.05, 1.82, 0.09, cx, 1.14, 2.14,
+          MAT.woodDark);
+        hb("jpOshiirePull", 0.09, 0.09, 0.05, cx - 0.14, 1.1, 2.2,
+          MAT.black);
+        hb("jpOshiirePull", 0.09, 0.09, 0.05, cx + 0.14, 1.1, 2.2,
+          MAT.black);
+      });
+      // shoji lattice panel beside the living-genkan opening
+      (function shoji() {
+        var shojiMat = hnMat("jpShojiPaper", 0.96, 0.93, 0.85);
+        hb("jpShoji", 0.78, 1.95, 0.05, 7.32, 1.02, 11.3, shojiMat);
+        for (var i = 0; i <= 3; i++)
+          hb("jpShojiBar", 0.045, 1.95, 0.07, 6.96 + i * 0.24,
+            1.02, 11.3, MAT.woodDark);
+        for (var j = 0; j <= 5; j++)
+          hb("jpShojiBar", 0.78, 0.045, 0.07, 7.32,
+            0.12 + j * 0.36, 11.3, MAT.woodDark);
+      })();
+      // kamoi lintels + thresholds at every interior door
+      DOORS.forEach(function (d) {
+        if (d.nz === 1) {
+          hb("jpKamoi", 1.02, 0.11, 0.14, d.x, 2.06, d.z,
+            MAT.woodDark);
+          hb("jpThreshold", 0.9, 0.035, 0.16, d.x, 0.02, d.z,
+            MAT.woodMid);
+        } else {
+          hb("jpKamoi", 0.14, 0.11, 1.02, d.x, 2.06, d.z,
+            MAT.woodDark);
+          hb("jpThreshold", 0.16, 0.035, 0.9, d.x, 0.02, d.z,
+            MAT.woodMid);
+        }
+      });
+      // skirting boards along the main interior walls
+      [[7.5, 6.52, 10.6, 0], [7.5, 11.32, 5.4, 0],
+       [9.35, 11.32, 2.2, 0], [7.5, 5.28, 10.6, 0]].forEach(
+        function (r) {
+          hb("jpSkirting", r[2], 0.09, 0.035, r[0], 0.045, r[1],
+            MAT.woodDark);
+        });
+      [[12.92, 8.9, 4.4], [5.28, 7.6, 2.2], [8.68, 13.2, 3.2]]
+        .forEach(function (r) {
+          hb("jpSkirting", 0.035, 0.09, r[2], r[0], 0.045, r[1],
+            MAT.woodDark);
+        });
+      // outlets low on the walls, switches by the doors
+      [[6.4, 11.31, 0], [11.8, 11.31, 0], [4.6, 5.29, 0],
+       [8.2, 5.29, 0], [12.0, 5.29, 0], [7.0, 14.9, 0]]
+        .forEach(function (o) {
+          hb("jpOutlet", 0.13, 0.13, 0.04, o[0], 0.32, o[1],
+            MAT.white);
+        });
+      [[12.92, 7.2], [5.28, 12.8]].forEach(function (o) {
+        hb("jpOutlet", 0.04, 0.13, 0.13, o[0], 0.32, o[1],
+          MAT.white);
+      });
+      [[9.55, 6.52], [8.75, 11.32], [3.95, 5.28], [7.62, 5.28],
+       [11.28, 5.28]].forEach(function (o) {
+        hb("jpSwitch", 0.11, 0.15, 0.04, o[0], 1.18, o[1],
+          MAT.white);
+      });
+      // ceiling lights (shade only; pendants keep the light)
+      [[3.83, 3.6], [7.5, 3.6], [11.17, 3.6], [9.1, 8.9],
+       [10.8, 13.2], [7.0, 13.2], [19.0, 9.0]].forEach(
+        function (p) {
+          var shade = MeshBuilder.CreateCylinder(
+            "jpCeilingLight" + (++seq),
+            { diameter: 0.52, height: 0.09, tessellation: 18 },
+            scene);
+          shade.position.set(OX - p[0], 2.5, p[1] - OZ);
+          shade.material = creamMat; shade.isPickable = false;
+          shade.metadata = { mergeStatic: true, mergeKeep: true };
+          groups["1F"].push(shade);
+        });
+      // curtains at the living south window
+      [[9.72, 0], [12.08, 0]].forEach(function (p) {
+        hb("jpCurtain", 0.34, 1.72, 0.07, p[0], 1.42, 14.86,
+          creamMat);
+      });
+      hb("jpCurtainRail", 2.9, 0.05, 0.05, 10.9, 2.36, 14.86,
+        aluMat);
+      // genkan step (agari-kamachi) on the shoe side, clear
+      // of the walking line through the door
+      hb("jpGenkanStep", 1.25, 0.17, 1.15, 5.95, 0.085, 14.35,
+        MAT.woodMid);
+      hb("jpGenkanStepEdge", 1.25, 0.05, 0.09, 5.95, 0.19, 13.82,
+        MAT.woodDark);
+      // kitchen backsplash tile + bath wall panels
+      hb("jpBacksplash", 2.7, 0.62, 0.04, 10.0, 1.22, 11.46,
+        hnMat("jpTilePale", 0.85, 0.87, 0.84));
+      hb("jpBathPanel", 3.1, 2.1, 0.05, 3.6, 1.15, 14.9,
+        hnMat("jpBathPale", 0.8, 0.86, 0.87));
+      hb("jpBathPanel", 0.05, 2.1, 3.5, 2.14, 1.15, 13.2,
+        hnMat("jpBathPale2", 0.78, 0.84, 0.85));
+      /* ---- PLAN R stair top: landing + closed red door
+         + link north to the 3.0m loft bridge. The 2F is
+         not built; the door is the reserved connection. */
+      (function stairTop() {
+        // landing deck east of the top step (x5.2..6.7)
+        hb("jpStairLanding", 1.5, 0.14, 1.0, 5.95, 2.93, 9.58,
+          MAT.woodMid);
+        boxC("jpStairLanding", 5.95, 9.58, 0.75, 0.5, 2.86, 3.05, 0);
+        [[6.58, 9.2], [6.58, 9.96]].forEach(function (p) {
+          hb("jpLandingPost", 0.13, 2.93, 0.13, p[0], 1.46, p[1],
+            MAT.woodDark);
+          solid("jpLandingPost", p[0], p[1], 0.1, 0.1, 2.93);
+        });
+        // railing along the south edge of the landing
+        hb("jpLandingRail", 1.5, 0.06, 0.06, 5.95, 3.52, 10.04,
+          MAT.woodDark);
+        for (var i = 0; i <= 4; i++)
+          hb("jpLandingBaluster", 0.045, 0.5, 0.045,
+            5.28 + i * 0.34, 3.26, 10.04, MAT.woodDark);
+        // wall panel + closed red door at the east end
+        hb("jpStairTopWall", 0.12, 2.15, 1.24, 6.76, 4.05, 9.58,
+          creamMat);
+        hb("jpStairTopDoor", 0.07, 1.92, 0.86, 6.68, 3.98, 9.58,
+          MAT.doorRed);
+        hb("jpStairTopDoorFrame", 0.09, 0.1, 1.0, 6.68, 4.98, 9.58,
+          MAT.woodDark);
+        hb("jpStairTopKnob", 0.09, 0.09, 0.09, 6.6, 3.95, 9.28,
+          MAT.metal);
+        boxC("jpStairTopWall", 6.76, 9.58, 0.08, 0.62, 3.0, 5.1, 0);
+        // connector north from the landing to the loft bridge
+        hb("jpLoftLink", 0.82, 0.14, 1.16, 6.3, 2.93, 8.5,
+          MAT.woodMid);
+        boxC("jpLoftLink", 6.3, 8.5, 0.41, 0.58, 2.86, 3.05, 0);
+        hb("jpLoftLinkPost", 0.13, 2.93, 0.13, 6.62, 1.46, 8.02,
+          MAT.woodDark);
+        solid("jpLoftLinkPost", 6.62, 8.02, 0.1, 0.1, 2.93);
+        hb("jpLoftLinkRail", 0.06, 0.06, 1.16, 6.68, 3.52, 8.5,
+          MAT.woodDark);
+        for (var j = 0; j <= 3; j++)
+          hb("jpLoftLinkBaluster", 0.045, 0.5, 0.045, 6.68, 3.26,
+            8.02 + j * 0.32, MAT.woodDark);
+        SUPPORTS.push({ x1: 5.2, z1: 7.95, x2: 6.7, z2: 10.08,
+          top: 3.0 });
+      })();
+    })();
     /* ---- roof scaffold: skeleton for future upward growth ---- */
     (function scaffold() {
       var sx = 4.6, sz = 4.2;
@@ -17626,7 +18079,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var hnRoofGhost = camMode !== "play" && camMode !== "surveil" &&
       (camAbove || camInsideAny);
     hnRoofMats.forEach(function (m) {
-      var target = hnRoofGhost ? 0.1 : 1;
+      var target = hnRoofGhost ? 0.3 : 1;
       if (m.alpha !== target) {
         m.alpha = target;
         m.transparencyMode = hnRoofGhost
