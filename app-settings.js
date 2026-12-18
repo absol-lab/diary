@@ -21,6 +21,12 @@ const SICON = {
 };
 let settingsPanel=null;
 function setMannerMode(on){ if(window.HVSetMannerMode) HVSetMannerMode(on); renderSettingsPanel(); }
+function bgmBackgroundOn(){ try{ return localStorage.getItem('damplow.bgmBackground.v1')!=='0'; }catch(e){ return true; } }
+function setBgmBackground(on){
+  if(window.HVBGM && HVBGM.setBackground) HVBGM.setBackground(on);
+  else { try{ localStorage.setItem('damplow.bgmBackground.v1', on?'1':'0'); }catch(e){} }
+  renderSettingsPanel(); renderSettingsMain();
+}
 function famName(){ return fontFamById(DB.settings.fontFamily).name; }
 function driveVal(){ if(!damplowDeveloperMode()) return '通常表示'; if(damplowGuestMode()) return '友人用'; if(!relayCfg()) return '未設定'; if(!damplowPersonalVisible()) return '接続確認待ち'; return syncStatus==='synced' ? '同期済み' : (syncStatus==='syncing' ? '同期中…' : (syncStatus==='error' ? '同期エラー' : '未接続')); }
 function srow(icon, label, val, onclick, danger){
@@ -980,6 +986,10 @@ function renderSettingsPanel(){
       '<div class="setlabel" style="margin-top:18px">マナーモードでも音を出す</div><div class="segrow">' +
       '<button class="seg' + (window.HVMannerMode && HVMannerMode() ? ' on' : '') + '" onclick="setMannerMode(true)">オン</button>' +
       '<button class="seg' + (window.HVMannerMode && HVMannerMode() ? '' : ' on') + '" onclick="setMannerMode(false)">オフ</button></div>' +
+      '<div class="setlabel" style="margin-top:18px">バックグラウンド再生</div><div class="segrow">' +
+      '<button class="seg' + (bgmBackgroundOn() ? ' on' : '') + '" onclick="setBgmBackground(true)">オン</button>' +
+      '<button class="seg' + (bgmBackgroundOn() ? '' : ' on') + '" onclick="setBgmBackground(false)">オフ</button></div>' +
+      '<div class="note">オン：アプリを離れてもBGMが続く。オフ：離れたら止まる。</div>' +
        '<div class="setlabel" style="margin-top:18px">BGM音量 <span id="bgmvolval">' + bpct + '%</span></div>' +
       '<input type="range" min="0" max="100" step="5" value="' + bpct + '" oninput="setBgmVol(this.value)" style="width:100%; accent-color:var(--accent)">' +
       '<div class="setlabel" style="margin-top:18px">イコライザー</div>' +

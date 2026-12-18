@@ -339,6 +339,9 @@
     "betcover-h-instrumental": "https://lh3.googleusercontent.com/d/1ni9y6Q7wAC_aiZVt0jqvdf4AjOfkFu0X=w72",
     "betcover-iseijin-instrumental": "https://lh3.googleusercontent.com/d/1NaOLTglPWhZgQYfVg1zkMc2rp2tJ9EK2=w72",
     "betcover-summerland-instrumental": "https://lh3.googleusercontent.com/d/1v89S3XN9QJGa35woKh9G730ya6uHI7uE=w72",
+    "nirvana-heart-shaped-box-instrumental": "https://lh3.googleusercontent.com/d/16drHlFH5JWXTxsseWMukMIun0xWAz_rf=w72",
+    "nirvana-rape-me-instrumental": "https://lh3.googleusercontent.com/d/16drHlFH5JWXTxsseWMukMIun0xWAz_rf=w72",
+    "nirvana-all-apologies-instrumental": "https://lh3.googleusercontent.com/d/16drHlFH5JWXTxsseWMukMIun0xWAz_rf=w72",
   };
   function jacketOf(t) { return JACKETS[t.id] || ""; }
   function trackOf(id) {
@@ -358,11 +361,39 @@
     for (var k in duckSources) if (duckSources[k]) return true;
     return false;
   }
+  /* v7.322 (Shoma 2026-12-18 16:49): background playback
+     on/off, saved per device, default ON. ON: leaving the
+     app keeps the BGM playing (audio-session hold +
+     mediaSession so iOS treats it as real playback).
+     OFF: leaving stops it, as before. */
+  function bgBackground() {
+    try { return localStorage.getItem("damplow.bgmBackground.v1") !== "0"; }
+    catch (e) { return true; }
+  }
+  function syncMediaSession() {
+    try {
+      if (!("mediaSession" in navigator)) return;
+      var t = trackOf(currentId());
+      if (window.MediaMetadata) {
+        var art = jacketOf(t);
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: t.title || "Damplow", artist: t.author || "Damplow",
+          album: "Damplow",
+          artwork: art ? [{ src: art, sizes: "72x72" }] : [] });
+      }
+      navigator.mediaSession.playbackState =
+        (on && !stopped[zone] && !ducked()) ? "playing" : "paused";
+      navigator.mediaSession.setActionHandler("play", function () {
+        on = true; if (canPlay()) startBgm(true); sync(); });
+      navigator.mediaSession.setActionHandler("pause", function () {
+        on = false; suspendBgm(); syncMediaSession(); sync(); });
+    } catch (e) {}
+  }
   function canPlay() {
     /* v6.28: Cancel on the Loading screen holds the boot
        music; nothing (watchdog included) restarts it until
        START is pressed again. */
-    return !stopped[zone] && !document.hidden && !ducked() &&
+    return !stopped[zone] && (!document.hidden || bgBackground()) && !ducked() &&
       !window.__damplowBootMusicHeld;
   }
 
@@ -787,7 +818,7 @@
             /* v6.93: the context is shared with the theme,
                roar and alerts -- bring it back even while
                the BGM itself is ducked under them. */
-            if (!document.hidden) {
+            if (!document.hidden || bgBackground()) {
               try { var _rp = bgmCtx.resume();
                 if (_rp && _rp.catch) _rp.catch(function () {}); }
               catch (e) {}
@@ -1491,7 +1522,7 @@
       ctxState: bgmCtx ? bgmCtx.state : null,
       routed: p ? p.routed : null, routeFailed: p ? !!p.routeFailed : null,
       audioUnlocked: audioUnlocked, listOpen: listOpen, ducked: ducked(),
-      bgmMode: bgmMode, bgmQueue: effectiveQueue(),
+      bgmMode: bgmMode, bgmQueue: effectiveQueue(), background: bgBackground(),
       orderEditing: orderEditing };
   }
   sync();
@@ -1552,6 +1583,20 @@
       if (window.__damplowBoot && !__damplowBoot.isDone()) return;
       startBgm(true);
     },
+    background: bgBackground,
+    setBackground: function (v) {
+      try { localStorage.setItem("damplow.bgmBackground.v1", v ? "1" : "0"); }
+      catch (e) {}
+      if (!v && document.hidden) {
+        if (window.HVHoldAudioSession) HVHoldAudioSession("bgmBackground", false);
+        suspendBgm();
+      }
+      if (v && document.hidden && on && canPlay()) {
+        if (window.HVHoldAudioSession) HVHoldAudioSession("bgmBackground", true);
+        startBgm(true);
+      }
+      syncMediaSession(); sync();
+    },
     setVolume: function (v) {
       var g = Math.min(1, Math.max(0, +v || 0));
       var p = players[currentId()];
@@ -1590,9 +1635,26 @@
     sync();
   }
   document.addEventListener("visibilitychange", function () {
-    if (document.hidden) suspendBgm(); else resumeBgm();
+    if (document.hidden) {
+      if (bgBackground() && on && !stopped[zone] && !ducked()) {
+        /* keep playing: hold the playback session only while
+           hidden, so foreground UI sounds stay ambient/manner */
+        if (window.HVHoldAudioSession) HVHoldAudioSession("bgmBackground", true);
+        syncMediaSession();
+        if (bgmCtx && bgmCtx.state !== "running") {
+          try { var _bp = bgmCtx.resume(); if (_bp && _bp.catch) _bp.catch(function () {}); }
+          catch (e) {}
+        }
+      } else suspendBgm();
+    } else {
+      if (window.HVHoldAudioSession) HVHoldAudioSession("bgmBackground", false);
+      syncMediaSession();
+      resumeBgm();
+    }
   });
-  window.addEventListener("pagehide", suspendBgm);
+  window.addEventListener("pagehide", function () {
+    if (!bgBackground()) suspendBgm();
+  });
   window.addEventListener("pageshow", resumeBgm);
   on = true; /* autoplay + loop on open (Shoma 2026-12-13) */
   /* v5.86 (stability first): essential scripts execute
