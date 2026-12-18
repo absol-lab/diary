@@ -1990,10 +1990,12 @@ function shade(hex,f){
   r=(n>>16)&255;g=(n>>8)&255;b=n&255;}
  else{var m=hex.match(/\d+/g);r=+m[0];g=+m[1];b=+m[2];}
  var ff=1+(f-1)*(1-cl*0.55)*(0.45+0.55*dl);
- var amb=0.21+0.79*dl; /* v6.61: night is night (23:30) */
+ var amb=0.36+0.64*dl; /* v7.268: night floor raised --
+    0.21 under the night film crushed every surface
+    to the same few 15-bit steps (yuuki feedback) */
  r*=ff*amb*(1+0.16*tw)*(1-0.10*rn);
  g*=ff*amb*(1+0.03*tw)*(1-0.08*rn);
- b*=ff*(0.34+0.66*dl)*(1-0.22*tw)*(1-0.04*rn);
+ b*=ff*(0.50+0.50*dl)*(1-0.22*tw)*(1-0.04*rn);
  function q15(v){v=Math.max(0,Math.min(255,v));
   return Math.round(Math.round(v/255*31)/31*255);}
  var out="rgb("+q15(r)+","+q15(g)+","+q15(b)+")";
@@ -2024,14 +2026,29 @@ function heliSpotAt(x,y,z,nx,ny,nz){
   var ax=h.aimX==null?gz.x:h.aimX,
       ay=h.aimY==null?gz.y:h.aimY;
   if(Math.abs(x-ax)>17||Math.abs(y-ay)>17)return;
-  var lx=h.x,ly=h.y,lz=elevAt(h.x,h.y)+(h.alt||0);
-  var az=elevAt(gz.x,gz.y)+(h.aimZ==null?205:h.aimZ);
+  /* v7.268: lamp geometry cached on the helicopter,
+     keyed by exact positions -- per-face calls used to
+     re-derive it (elevAt at uncached coordinates,
+     terrain gaussians and all) thousands of times a
+     draw once the fleet is up */
+  var _ck=h.x+"|"+h.y+"|"+(h.alt||0)+"|"+ax+"|"+ay+
+   "|"+(h.aimZ==null?205:h.aimZ)+"|"+gz.x+"|"+gz.y;
+  var _cg=h._spotGeo;
+  if(!_cg||_cg.k!==_ck){
+   var _lz=elevAt(h.x,h.y)+(h.alt||0);
+   var _az=elevAt(gz.x,gz.y)+(h.aimZ==null?205:h.aimZ);
+   var _vx=(ax-h.x)*64,_vy=(ay-h.y)*64,_vz=_az-_lz;
+   _cg=h._spotGeo={k:_ck,lx:h.x,ly:h.y,lz:_lz,
+    vx:_vx,vy:_vy,vz:_vz,
+    vl:Math.hypot(_vx,_vy,_vz)||1};
+  }
+  var lx=_cg.lx,ly=_cg.ly,lz=_cg.lz;
   var dx=(lx-x)*64,dy=(ly-y)*64,dz=lz-z;
   var d=Math.hypot(dx,dy,dz)||1;
   var nd=(nx*dx+ny*dy+nz*dz)/d;
   if(nd<=0)return;
-  var vx=(ax-lx)*64,vy=(ay-ly)*64,vz=az-lz;
-  var vl=Math.hypot(vx,vy,vz)||1;
+  var vx=_cg.vx,vy=_cg.vy,vz=_cg.vz;
+  var vl=_cg.vl;
   var cosC=(-dx*vx-dy*vy-dz*vz)/(d*vl);
   var cone=smooth01((cosC-0.905)/0.08);
   if(cone<=0)return;
@@ -2274,12 +2291,11 @@ function windowsOn(faceP,faceQ,h,rows,cols,litSeed){
   if(lit&&_night>0.04){
    /* light leaking out of the window, halo then core */
    var hs=s*(1.9+0.9*_night);
-   var hg=ctx.createRadialGradient(px,py,0,px,py,hs);
-   hg.addColorStop(0,"rgba(255,214,140,"+
-    (0.42*_night).toFixed(3)+")");
-   hg.addColorStop(1,"rgba(255,190,100,0)");
-   ctx.fillStyle=hg;ctx.beginPath();
-   ctx.arc(px,py,hs,0,7);ctx.fill();
+   /* v7.268: glow sprite, not a new radial gradient
+      per lit window -- at Godzilla-focus zoom this was
+      ~1,200 gradients a draw */
+   gzSoftGlow(ctx,px,py,hs*1.45,hs*1.45,
+    "255,214,140",0.42*_night);
    ctx.fillStyle="#ffe9b0";
   }else ctx.fillStyle=lit?"#ffd98a":"#2c3e50";
   ctx.fillRect(px-s/2,py-s/2,s,s*1.25);
@@ -4212,12 +4228,10 @@ function drawBuildingRaw(x,y,a){
    var _px=_fp[0][0]+(_fp[1][0]-_fp[0][0])*_u;
    var _py=_fp[0][1]+(_fp[1][1]-_fp[0][1])*_u-h*z*_v;
    var _hs=Math.max(3,TW()*0.16);
-   var _hg=ctx.createRadialGradient(_px,_py,0,_px,_py,_hs);
-   _hg.addColorStop(0,"rgba(255,214,140,"+
-    (0.5*_nn).toFixed(3)+")");
-   _hg.addColorStop(1,"rgba(255,190,100,0)");
-   ctx.fillStyle=_hg;ctx.beginPath();
-   ctx.arc(_px,_py,_hs,0,7);ctx.fill();
+   /* v7.268: glow sprite, not a new radial gradient
+      per lit window per draw (~1,460 a draw at night) */
+   gzSoftGlow(ctx,_px,_py,_hs*1.45,_hs*1.45,
+    "255,214,140",0.5*_nn);
    ctx.fillStyle="#ffe9b0";
    var _ws=Math.max(1.4,2.4*z);
    ctx.fillRect(_px-_ws/2,_py-_ws/2,_ws,_ws*1.25);
@@ -15254,7 +15268,9 @@ function gzDrawBody(beamFn){
       rgb=new Float32Array(n*3);
   var dl=_envL.daylight,tw=_envL.twilight,cl=_envL.cloud;
   var sunI=dl*(1-cl*0.62)*(0.55+0.45*Math.min(1,_envL.sunUp*2.2));
-  var amb=0.055+0.24*dl+0.04*cl*dl; /* v6.81: much darker shading (Shoma 09:14) */
+  var amb=0.22+0.075*dl+0.04*cl*dl; /* v7.268: night
+     ambient floor -- 0.055 rendered him rgb 2-4, a
+     black silhouette; daylight total unchanged */
   /* sun direction in model space (x fwd, y side, z up) */
   var lx=hd[0]*_envL.sunEast+hd[1]*(-_envL.sunNorth);
   var ly=sd[0]*_envL.sunEast+sd[1]*(-_envL.sunNorth);
@@ -20159,6 +20175,14 @@ function cityLightningDraw(strike,scale){
    first ~0.22s after the boom, then easing out by ~0.8s
    while the fireball glow (drawCityEnv) takes over. */
 function gzFlashDaylight(){
+ /* v7.268: memoised for 12ms -- cityEnv() asks per
+    face and this scanned every fire particle each
+    time, which is exactly the post-appearance load */
+ var _nowF=performance.now();
+ if(gzFlashDaylight._at!=null&&
+    _nowF-gzFlashDaylight._at<12)
+  return gzFlashDaylight._v;
+ gzFlashDaylight._at=_nowF;
  function ageStrength(t){
   if(t<0)return 0;
   if(t<0.22)return 1;
@@ -20174,6 +20198,7 @@ function gzFlashDaylight(){
    if(p.kind==="flash"&&p.life>=0)
     s=Math.max(s,ageStrength(p.life));
   }
+ gzFlashDaylight._v=s;
  return s;
 }
 /* The flash as daylight, not as a white overlay: night,
@@ -20210,6 +20235,14 @@ function cityEnvWithFlash(base,blast){
 function cityEnv(){
  var flash=gzFlashDaylight();
  var nowMs=Date.now();
+ /* v7.268 (yuuki: heavy after Godzilla appears):
+    shade() asks cityEnv() per face, tens of thousands
+    of times per draw, and the cache check itself read
+    localStorage twice each time. A fresh cache answers
+    without touching storage at all. */
+ if(cityEnvCur&&nowMs-cityEnvAt<1000&&
+    !window.__damplowCityEnvOverride)
+  return cityEnvWithFlash(cityEnvCur,flash);
  var _tmKey=null;
  try{_tmKey=localStorage.getItem("damplow.timeMode");}catch(e){}
  var _wxKey=damplowWeatherMode().id;
@@ -20616,7 +20649,10 @@ function drawCityEnv(w,h,env,order,onScr,lightsMode){
     flat grade films would only double-darken it. */
  var _glGrade=typeof gl3!=="undefined"&&gl3.on;
  if(!_glGrade&&env.night>0.02){
-  ctx.fillStyle="rgba(6,9,28,"+(0.45*env.night).toFixed(3)+")";
+  ctx.fillStyle="rgba(6,9,28,"+(0.30*env.night).toFixed(3)+")";
+  /* v7.268: same film as the street eye (0.30); the
+     town-only 0.45 on top of shade() night ambient
+     made night unreadable, Godzilla included */
   ctx.fillRect(0,0,w,h);
  }
  if(!_glGrade&&env.twilight>0.02&&env.daylight<0.85){
@@ -25807,7 +25843,7 @@ function drawCity(dt){
     machine itself is occluded when behind him. */
  var _envIt=cityEnv();
  if(_envIt.night>0.04){
-  var _boost=1/Math.max(0.2,1-0.45*_envIt.night);
+  var _boost=1/Math.max(0.2,1-0.30*_envIt.night); /* v7.268: matches the 0.30 film, lamp brightness unchanged */
   var _lampBudget=260,_lamps2=nightLampTiles(order);
   for(var _li2=0;_li2<_lamps2.length&&_lampBudget>0;_li2++){
    var _ox=_lamps2[_li2][0],_oy=_lamps2[_li2][1];
