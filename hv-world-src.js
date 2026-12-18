@@ -2738,6 +2738,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ctx.beginPath(); ctx.moveTo(0, i * 64); ctx.lineTo(256, i * 64); ctx.stroke();
     }
   });
+  /* ROLLBACK (Shoma 2026-12-18 18:27-18:31, "heavy, put the
+     public version back -- the house change"): the Hello
+     Neighbor house shell (v7.334) and the sewer under the
+     house (v7.337/v7.339) are switched OFF in the public
+     build. This is not a hide: with the flag off, the siding
+     texture is never generated, helloNeighborHouse() and the
+     sewer part of buildSewer() return before creating any
+     mesh, material, texture or light, the sewer entry points
+     never trigger, and updateSewer() never runs. The road
+     (kept at Shoma's word) is still built, on its own.
+     Interior plan, furniture, residents and saves are
+     untouched; a player saved underground is restored on
+     the surface. Re-enable by flipping this one flag. */
+  var DAMPHOUSE_HEAVY_ON = false;
   /* v7.328 (Shoma 2026-12-18 17:16-17:28): Hello Neighbor
      image, translated not copied. Exterior brick becomes
      purple horizontal siding (boards with shadow lines and
@@ -2748,7 +2762,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      takes the same siding a shade lighter, camp fillers
      darker, so the volumes read as one house added onto
      over time rather than three boxes. */
-  var hnSidingTex = patternTex(function (ctx) {
+  var hnSidingTex = !DAMPHOUSE_HEAVY_ON ? null
+    : patternTex(function (ctx) {
     var tones = ["#6d5fa8", "#675aa0", "#7263ae", "#63569c",
       "#6a5da4", "#5f5296"];
     for (var b = 0; b < 6; b++) {
@@ -2767,12 +2782,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     ctx.globalAlpha = 1;
   });
-  MAT.ext.diffuseTexture = hnSidingTex;
-  MAT.ext.diffuseColor = new Color3(1, 1, 1);
-  MAT.atelierWall.diffuseTexture = hnSidingTex;
-  MAT.atelierWall.diffuseColor = new Color3(1.12, 1.06, 1.18);
-  MAT.campWall.diffuseTexture = hnSidingTex;
-  MAT.campWall.diffuseColor = new Color3(0.72, 0.68, 0.86);
+  if (DAMPHOUSE_HEAVY_ON) {
+    MAT.ext.diffuseTexture = hnSidingTex;
+    MAT.ext.diffuseColor = new Color3(1, 1, 1);
+    MAT.atelierWall.diffuseTexture = hnSidingTex;
+    MAT.atelierWall.diffuseColor = new Color3(1.12, 1.06, 1.18);
+    MAT.campWall.diffuseTexture = hnSidingTex;
+    MAT.campWall.diffuseColor = new Color3(0.72, 0.68, 0.86);
+  }
 
   // v5.06 (Shoma): atelier canvases carry real works by favourite
   // artists from the encyclopedia (artists.json). Each work was
@@ -3126,6 +3143,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      for the future upward additions; no tower yet. */
   var hnRoofMats = [];
   (function helloNeighborHouse() {
+    if (!DAMPHOUSE_HEAVY_ON) return; // rollback: no meshes at all
     var hnRoofTex = patternTex(function (ctx) {
       var tones = ["#6e4a33", "#65432e", "#755036", "#5e3d29"];
       for (var r = 0; r < 8; r++) {
@@ -3472,6 +3490,29 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     bridges: [6.0, 14.5] };
   var sewerLights = [], sewerWaterTex = null, sewerFalls = [];
   (function buildSewer() {
+    if (!DAMPHOUSE_HEAVY_ON) {
+      /* Rollback: the sewer itself is not built -- no tunnel
+         meshes, no brick/algae/water textures, no lamp
+         lights. Only the surface road stays (Shoma
+         2026-12-18 18:16: the road alone runs to the world
+         edges), built plainly without the sewer materials. */
+      var roadMat = mat("roadAsphalt", 0.16, 0.16, 0.17);
+      var curbMat = mat("roadCurb", 0.42, 0.41, 0.38);
+      var dashMat = mat("roadDash", 0.75, 0.72, 0.6);
+      function rb(name, w, h, d, px, py, pz, material) {
+        var m = box("1F", name, w, h, d, px, py, pz, material);
+        m.metadata = { mergeStatic: true, mergeKeep: true,
+          neverGhost: true };
+        m.receiveShadows = true;
+        return m;
+      }
+      rb("road", 86, 0.08, 4.3, 13, -0.04, 20.75, roadMat);
+      rb("roadCurb", 86, 0.14, 0.24, 13, 0.0, 18.52, curbMat);
+      for (var rdx = -29.5; rdx <= 55.5; rdx += 2.2)
+        rb("roadDash", 1.1, 0.02, 0.14, rdx, 0.012, 20.75,
+          dashMat);
+      return;
+    }
     var cx = SEWER.cx, hw = SEWER.halfW;
     var z1 = SEWER.z1, z2 = SEWER.z2, len = z2 - z1, cz = (z1 + z2) / 2;
     function brickTex(algae) {
@@ -3770,10 +3811,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       ctx.globalAlpha = 1;
     });
+    /* v7.342 (Shoma 2026-12-18 18:16 "道路だけはワールドの
+       端まで伸ばして"): the road alone runs to both edges
+       of the ground apron (86m wide, world x -43..43 =
+       plan x -30..56, centred plan x=13). House, garden,
+       fence, car, manhole (11.7,20.7) and drain (11.9,
+       18.82) keep their places; the sewer below is
+       re-fitted to the rebuilt house later, in that order. */
+    asphaltTex.uScale = 86 / 25; // keep the asphalt grain scale
     var asphaltMat = sMat("sewerRoad", asphaltTex);
-    sb("sewerRoad", 25, 0.08, 4.3, 11, -0.04, 20.75, asphaltMat);
-    sb("sewerCurb", 25, 0.14, 0.24, 11, 0.0, 18.52, walkMat);
-    for (var dx = -0.5; dx <= 22.5; dx += 2.2)
+    sb("sewerRoad", 86, 0.08, 4.3, 13, -0.04, 20.75, asphaltMat);
+    sb("sewerCurb", 86, 0.14, 0.24, 13, 0.0, 18.52, walkMat);
+    for (var dx = -29.5; dx <= 55.5; dx += 2.2)
       sb("sewerRoadDash", 1.1, 0.02, 0.14, dx, 0.012, 20.75,
         edgeMat);
     sb("sewerDrainGrate", 0.72, 0.05, 0.5, 11.9, 0.03, 18.82,
@@ -3896,6 +3945,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   })();
   var sewerTickT = 0;
   function updateSewer(dt, now) {
+    if (!DAMPHOUSE_HEAVY_ON) return; // rollback: no per-frame work
     sewerTickT += dt;
     var under = camera.position.y < 0.3;
     sewerLights.forEach(function (pl, i) {
@@ -5555,7 +5605,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       [23, 17], [19, 17.1], [14.5, 17.1], [10, 17.1], [5.5, 17.1],
       [1, 16.5], [0.9, 12], [0.9, 8], [0.9, 4], [14.5, 4],
       [-2.5, 4], [-2.5, 12], [37.5, 5], [37.5, 13], [6, -2.8], [18, -2.8],
-      [7, 20.8], [19, 20.8]];
+      [7, 24.3], [19, 24.3]]; // v7.342: south of the road, not on it
     var treeSpecies = ["tree_small_02", "pine_tree_01", "tree_small_02",
       "pine_tree_01", "tree_small_02", "pine_tree_01", "jacaranda_tree",
       "pine_tree_01", "jacaranda_tree", "tree_small_02", "pine_tree_01",
@@ -5605,7 +5655,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     for (i = 0; i < 14; i++) {
       var s2 = i % 4, u2 = rnd();
       if (s2 === 0) rock(u2 * 28 - 1, -1.6 - rnd() * 2, 0.65 + rnd() * 0.75);
-      else if (s2 === 1) rock(u2 * 28 - 1, 19.6 + rnd() * 2, 0.65 + rnd() * 0.75);
+      else if (s2 === 1) rock(u2 * 28 - 1, 23.7 + rnd() * 0.9, 0.65 + rnd() * 0.75); // v7.342: clear of the road
       else if (s2 === 2) rock(-2 - rnd() * 2, u2 * 20 - 1, 0.65 + rnd() * 0.75);
       else rock(36 + rnd() * 2, u2 * 20 - 1, 0.65 + rnd() * 0.75);
     }
@@ -5627,6 +5677,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (gx > 15.2 && gx < 22.8 && gz > 2.2 && gz < 15.8) continue;
       if (gx > 12.2 && gx < 16.8 && gz > 9 && gz < 12) continue;
       if (gx > 21.2 && gx < 34.8 && gz > 1.2 && gz < 16.8) continue; // camp lot
+      if (gz > 18.4 && gz < 23.1) continue; // v7.342: not on the road
       var tuft = MeshBuilder.CreateCylinder("surTuft" + (++seq),
         { height: 0.18, diameterTop: 0.015, diameterBottom: 0.18, tessellation: 6 }, scene);
       add(tuft, grass2, gx, 0.05, gz); surroundCount++;
@@ -18207,6 +18258,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      The climb is one eased animation down the shaft;
      underground movement is clamped to the walkways. */
   function sewerNearPoint(p) {
+    if (!DAMPHOUSE_HEAVY_ON) return null; // rollback: no entry
     if (!p) return null;
     if (playState.inSewer) {
       if (Math.hypot(p.x - SEWER.hatch.x,
@@ -20148,7 +20200,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (!sv || !isFinite(sv.x) || !isFinite(sv.z)) return;
       if (sv.x < NAV.x1 + 0.4 || sv.x > NAV.x2 - 0.4 ||
           sv.z < NAV.z1 + 0.4 || sv.z > NAV.z2 - 0.4) return;
-      var spot = (e.key === "housePlayer" && sv.sewer)
+      var spot = (e.key === "housePlayer" && sv.sewer &&
+          DAMPHOUSE_HEAVY_ON)
         ? { x: sv.x, z: sv.z }
         : clearPoint(sv.x, sv.z, false)
         ? { x: sv.x, z: sv.z } : nearestClearPoint(sv.x, sv.z, 2.6);
@@ -20156,7 +20209,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       q.x = spot.x; q.z = spot.z;
       if (isFinite(sv.dir)) q.dir = sv.dir;
       q.speedCur = 0; q.speedGoal = 0; q.goal = null; q.path = [];
-      if (e.key === "housePlayer" && sv.sewer) {
+      if (e.key === "housePlayer" && sv.sewer &&
+          DAMPHOUSE_HEAVY_ON) {
         playState.inSewer = true;
         clampSewer(q);
         q._groundY = SEWER.floorY;
