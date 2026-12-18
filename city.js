@@ -1387,8 +1387,77 @@ msgEl.addEventListener("click",function(){
    too. */
 var beamBtn=document.createElement("button");beamBtn.type="button";
 beamBtn.className="sc-tool";
+
 beamBtn.innerHTML=window.DamplowButtonIcons.html("beam");beamBtn.setAttribute("aria-label","ビーム撃つ");beamBtn.title="ビーム撃つ";
 toolsEl.appendChild(beamBtn);
+/* Left event button (Shoma 2026-12-18 10:43): Godzilla
+   no longer occurs automatically. Both events start
+   from this one panel -- Godzilla with his full omen
+   process, and the Loki invasion -- and they never
+   overlap (the loser queues until the other ends). */
+var eventBtn=document.createElement("button");
+eventBtn.type="button";eventBtn.className="sc-tool";
+eventBtn.id="scEventBtn";
+eventBtn.setAttribute("aria-label","イベント");
+eventBtn.title="イベント";
+toolsEl.appendChild(eventBtn);
+var eventPanel=document.createElement("div");
+eventPanel.setAttribute("role","dialog");
+eventPanel.setAttribute("aria-label","イベント");
+eventPanel.style.cssText="position:absolute;left:6px;top:6px;"+
+ "z-index:7;display:none;flex-direction:column;gap:6px;"+
+ "background:#c0c0c0;color:#111;border:2px solid;"+
+ "border-color:#fff #000 #000 #fff;"+
+ "box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080;"+
+ "padding:8px;font-size:14px;min-width:190px";
+eventPanel.innerHTML=
+ '<div style="font-weight:700">イベント</div>'+
+ '<button type="button" data-event="godzilla" style="'+
+ 'font:inherit;padding:8px 10px;text-align:left;cursor:pointer;'+
+ 'background:#c0c0c0;border:2px solid;'+
+ 'border-color:#fff #000 #000 #fff;'+
+ '-webkit-touch-callout:none;user-select:none">'+
+ 'ゴジラ発生<span style="display:block;font-size:11px;opacity:.75">'+
+ '前兆から上陸まで全工程</span></button>'+
+ '<button type="button" data-event="loki" style="'+
+ 'font:inherit;padding:8px 10px;text-align:left;cursor:pointer;'+
+ 'background:#c0c0c0;border:2px solid;'+
+ 'border-color:#fff #000 #000 #fff;'+
+ '-webkit-touch-callout:none;user-select:none">'+
+ 'ロキ襲来<span style="display:block;font-size:11px;opacity:.75">'+
+ 'スタークタワー上空のポータル</span></button>'+
+ '<div data-event-status="1" style="font-size:11px;opacity:.8"></div>';
+stage.appendChild(eventPanel);
+["touchstart","touchmove","touchend"].forEach(function(n){
+ eventPanel.addEventListener(n,function(e){
+  e.stopPropagation();},{passive:true});});
+function eventPanelRender(){
+ var st=eventPanel.querySelector("[data-event-status]");
+ if(!st)return;
+ var lokiOn=typeof lokiEvent!=="undefined"&&
+  lokiEvent.phase!=="idle";
+ var gzOn=typeof gz!=="undefined"&&gz.mode!=="absent";
+ st.textContent=lokiOn?"ロキ襲来が進行中"+
+   (lokiEvent.gzPending?"（ゴジラは予約済み）":"")
+  :gzOn?"ゴジラの件が進行中"+
+   ((typeof lokiEvent!=="undefined"&&lokiEvent.pending)
+    ?"（ロキ襲来は予約済み）":"")
+  :"どちらも始まっていない。ゴジラは自動では来ない";
+}
+eventBtn.addEventListener("click",function(){
+ var open=eventPanel.style.display!=="none";
+ eventPanel.style.display=open?"none":"flex";
+ if(!open)eventPanelRender();
+});
+Array.prototype.forEach.call(
+ eventPanel.querySelectorAll("[data-event]"),
+ function(b){b.addEventListener("click",function(){
+  eventPanel.style.display="none";
+  if(b.dataset.event==="godzilla")startGodzillaEvent();
+  else startLokiEvent();
+  syncTools();
+ });});
+
 /* v7.29 (Shoma 2026-12-16 21:34): pressing the beam
    button opens the beam-type choice first -- normal /
    a bit longer / long + two-stage. The choice is
@@ -1751,6 +1820,20 @@ function syncTools(){
   streetMode?"true":"false");
  if(typeof syncHeliWeapons==="function")
   syncHeliWeapons();
+ if(typeof eventBtn!=="undefined"){
+  var _lokiOn=typeof lokiEvent!=="undefined"&&
+   lokiEvent.phase!=="idle";
+  var _gzOn=typeof gz!=="undefined"&&gz.mode!=="absent";
+  var _queued=typeof lokiEvent!=="undefined"&&
+   (lokiEvent.pending||lokiEvent.gzPending);
+  eventBtn.innerHTML='<span style="display:block;font-size:15px;'+
+   'line-height:1.1">!</span>'+
+   '<span class="damplow-btn-state">'+
+   (_queued?"イベント予約中":(_lokiOn||_gzOn)
+    ?"イベント中":"イベント")+'</span>';
+  eventBtn.classList.toggle("on",_lokiOn||_gzOn||_queued);
+  if(eventPanel.style.display!=="none")eventPanelRender();
+ }
 }
 function rciBar(v,color){
  var h=4+Math.max(0,v)/100*13;
@@ -12507,8 +12590,10 @@ function gzUpdate(dt){
   }
  }
  if(gz.mode==="absent"){
-  gz.nextIn-=dt;
-  if(gz.nextIn<=0)gzStartLongOmen(godzillaRoute());
+  /* Shoma 2026-12-18 10:43: automatic Godzilla
+     occurrence is OFF for now. He starts only from
+     the left event button (full omen process), and
+     never overlaps the Loki event. */
   return;
  }
  if(gz.mode==="omen"){
@@ -18820,14 +18905,31 @@ function gzTestBeam(){
  }
  updateStatus();
 }
+function startGodzillaEvent(){
+ gzEnsureCtx();gzLoadAudio();
+ if(typeof lokiEvent!=="undefined"&&lokiEvent.phase!=="idle"){
+  lokiEvent.gzPending=true;
+  msg="ロキ襲来が終わったら、ゴジラが来る";
+  updateStatus();syncTools();return false;
+ }
+ if(gz.mode==="absent"||gz.mode==="leave"||gz.mode==="dead"){
+  gzResetCasualties();
+  gzStartLongOmen(godzillaRoute());
+  msg="遠くの海で、何かが起き始めている";
+ }else if(gz.mode==="omen"&&gz.omenLong){
+  gzStartOmen(gz.omenRoute,gzOmen.eewDone);
+  msg="地鳴りが近づいてくる";
+ }else{
+  msg="ゴジラの件はもう進行中";
+ }
+ updateStatus();syncTools();return true;
+}
 function summonKaiju(kind){
  gzEnsureCtx();gzLoadAudio();gzResetCasualties();
  if(kind==="godzilla"){
-  /* explicit summon: straight to the rumble, no omen
-     wait; natural appearances keep the omen */
-  if(gz.mode==="absent"||(gz.mode==="omen"&&gz.omenLong))
-   gzStartOmen(godzillaRoute(),
-    gz.mode==="omen"&&gzOmen.eewDone);
+  /* full process from the long omen, same as the
+     left event button; automatic occurrence is off */
+  startGodzillaEvent();
   return;
  }
  if(kind==="loki"){startLokiEvent();return;}
@@ -28091,6 +28193,7 @@ window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_st
  summonKong:function(){summonKaiju("kong");},
  summonUltraman:function(){summonKaiju("ultraman");},
  startLokiEvent:startLokiEvent,
+ startGodzillaEvent:startGodzillaEvent,
  _loki:function(){return {phase:lokiEvent.phase,
   t:+lokiEvent.t.toFixed(2),spawned:lokiEvent.spawned,
   kills:lokiEvent.kills,enemies:lokiEvent.enemies.length,
