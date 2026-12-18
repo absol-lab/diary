@@ -3225,20 +3225,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     roofZ(16, 22, 3, 15, 3.6, 3.1);           // atelier
     roofX(13, 16, 9.8, 11.2, 2.75, 0.85);     // bridge
     // boarded attic window + round window + roof door (south gable)
-    hb("hnAtticWin", 0.85, 1.05, 0.08, 7.5, 4.35, 15.06, trimMat);
-    hb("hnAtticGlass", 0.68, 0.88, 0.09, 7.5, 4.35, 15.07, glassMat);
+    hb("hnAtticWin", 0.85, 1.05, 0.08, 7.5, 4.35, 15.14, trimMat);
+    hb("hnAtticGlass", 0.68, 0.88, 0.09, 7.5, 4.35, 15.15, glassMat);
     [0.28, 0, -0.28].forEach(function (dy, i) {
-      hb("hnBoard", 1.15, 0.16, 0.05, 7.5, 4.35 + dy, 15.13,
+      hb("hnBoard", 1.15, 0.16, 0.05, 7.5, 4.35 + dy, 15.21,
         crateMat, 0, (i - 1) * 0.13);
     });
     var roundWin = MeshBuilder.CreateCylinder("hnRoundWin" + (++seq),
       { diameter: 0.62, height: 0.09, tessellation: 20 }, scene);
-    roundWin.position.set(OX - 7.5, 5.85, 15.06 - OZ);
+    roundWin.position.set(OX - 7.5, 5.85, 15.14 - OZ);
     roundWin.rotation.x = Math.PI / 2;
     roundWin.material = trimMat; roundWin.isPickable = false;
     groups["1F"].push(roundWin);
-    hb("hnRoofDoor", 0.8, 1.5, 0.08, 8.9, 3.95, 15.06, MAT.doorRed);
-    hb("hnRoofDoorKnob", 0.09, 0.09, 0.09, 8.62, 3.95, 15.14, MAT.metal);
+    hb("hnRoofDoor", 0.8, 1.5, 0.08, 8.55, 3.95, 15.14, MAT.doorRed);
+    hb("hnRoofDoorKnob", 0.09, 0.09, 0.09, 8.27, 3.95, 15.22, MAT.metal);
     /* ---- west wing + bay window (eats into the garden) ---- */
     hb("hnWestWing", 1.7, 2.7, 4.6, 1.15, 1.35, 9.0, porchMat);
     hb("hnWestWingTrim", 1.82, 0.18, 4.72, 1.15, 2.78, 9.0, trimMat);
@@ -3383,9 +3383,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         hb("hnLoftPost", 0.14, 2.32, 0.14, p[0], 1.16, p[1], MAT.woodDark);
         solid("hnLoftPost", p[0], p[1], 0.11, 0.11, 2.32);
       });
-      hb("hnLoftRail", 7.2, 0.07, 0.07, 9.1, 3.18, 7.9, MAT.woodDark);
+      hb("hnLoftRail", 7.2, 0.07, 0.07, 9.1, 2.92, 7.9, MAT.woodDark);
       for (var i = 0; i <= 12; i++)
-        hb("hnLoftBaluster", 0.05, 0.82, 0.05, 5.6 + i * 0.58, 2.78,
+        hb("hnLoftBaluster", 0.05, 0.52, 0.05, 5.6 + i * 0.58, 2.65,
           7.9, MAT.woodDark);
       // big canvas leaning at the loft's west end (canvas-back route)
       hb("hnLoftCanvas", 0.09, 2.05, 1.5, 12.72, 1.06, 6.95, MAT.canvas);
@@ -3430,6 +3430,481 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       hb("hnRoofHutFrame", 1.5, 0.1, 1.5, sx, 6.05, sz, crateMat);
     })();
   })();
+
+  /* ================= SEWER UNDER THE HOUSE =================
+     Shoma 2026-12-18 16:11 (image, "家の下にこれ追加
+     したい。イメージはitで、道路の排水溝とかにも
+     繋がってるみたいな"), 16:31 "A中心で進める",
+     16:51 "もっと暗く汚してP", 17:46 "ええやん"
+     "この暗く汚した下水道で実装する".
+     A = Sewers / Elbolilloduro (CC0 model; some source
+     textures via texturelib.com / texturer.com, whose
+     terms allow use inside a product but not standalone
+     redistribution). So nothing from the pack is shipped:
+     the tunnel is rebuilt here with procedural damp-brick
+     textures in the approved dark/dirty P's proportions
+     (4.1m wide arch, black sewage channel in the middle,
+     walkways on both sides only). Credit: Elbolilloduro,
+     texturelib.com, texturer.com (reference only).
+     The main runs north-south under the main house, the
+     garden and the road. Garden hatch + ladder drops to
+     the left walkway; the roadside drain falls into the
+     channel; the road manhole climbs out on the right
+     walkway. North/south/east branch mouths are barred
+     stubs so drain / river / secret room can grow later.
+     NPC navigation never enters (no nav room, no save or
+     sync key); only the playable character descends. */
+  var SEWER = { cx: 11.0, halfW: 2.05, z1: -1.5, z2: 23.0,
+    floorY: -4.2, bedY: -4.78, waterY: -4.5, springY: -2.35,
+    hatch: { x: 9.5, z: 16.7 }, manhole: { x: 12.5, z: 20.7 },
+    bridges: [6.0, 14.5] };
+  var sewerLights = [], sewerWaterTex = null, sewerFalls = [];
+  (function buildSewer() {
+    var cx = SEWER.cx, hw = SEWER.halfW;
+    var z1 = SEWER.z1, z2 = SEWER.z2, len = z2 - z1, cz = (z1 + z2) / 2;
+    function brickTex(algae) {
+      return patternTex(function (ctx) {
+        ctx.fillStyle = algae ? "#241d16" : "#2e2118";
+        ctx.fillRect(0, 0, 256, 256);
+        var tones = algae
+          ? ["#3a2c1e", "#33271b", "#2c3a26", "#24301f", "#3d2f20"]
+          : ["#4a3524", "#43301f", "#513a28", "#3e2c1e", "#483422"];
+        var bh = 32, bw = 64;
+        for (var r = 0; r < 8; r++) {
+          for (var c = -1; c < 5; c++) {
+            ctx.fillStyle = tones[Math.floor(Math.random() * tones.length)];
+            ctx.fillRect(c * bw + (r % 2) * 32 + 2, r * bh + 2, bw - 4, bh - 4);
+          }
+        }
+        for (var i = 0; i < 900; i++) {
+          ctx.fillStyle = Math.random() < (algae ? 0.55 : 0.25)
+            ? "#16241a" : "#0d0a07";
+          ctx.globalAlpha = 0.05 + Math.random() * 0.16;
+          ctx.fillRect(Math.random() * 256, Math.random() * 256,
+            2 + Math.random() * 22, 2 + Math.random() * 9);
+        }
+        // vertical damp streaks running down the courses
+        for (var s = 0; s < 26; s++) {
+          ctx.fillStyle = "#100c08";
+          ctx.globalAlpha = 0.10 + Math.random() * 0.20;
+          ctx.fillRect(Math.random() * 256, Math.random() * 120,
+            2 + Math.random() * 5, 60 + Math.random() * 190);
+        }
+        ctx.globalAlpha = 1;
+      });
+    }
+    var sewerBrickTex = brickTex(false);
+    var sewerAlgaeTex = brickTex(true);
+    function sMat(name, tex, r, g, b) {
+      var m = mat(name, r == null ? 1 : r, g == null ? 1 : g,
+        b == null ? 1 : b);
+      if (tex) m.diffuseTexture = tex;
+      return m;
+    }
+    var brickMat = sMat("sewerBrick", sewerBrickTex);
+    brickMat.backFaceCulling = false;
+    var algaeMat = sMat("sewerAlgae", sewerAlgaeTex);
+    var concreteTex = patternTex(function (ctx) {
+      ctx.fillStyle = "#3c3a36"; ctx.fillRect(0, 0, 256, 256);
+      for (var i = 0; i < 1400; i++) {
+        ctx.fillStyle = Math.random() < 0.5 ? "#2c2a26" : "#4c4a44";
+        ctx.globalAlpha = 0.05 + Math.random() * 0.14;
+        ctx.fillRect(Math.random() * 256, Math.random() * 256,
+          1 + Math.random() * 8, 1 + Math.random() * 4);
+      }
+      for (var s = 0; s < 20; s++) {
+        ctx.fillStyle = "#17150f";
+        ctx.globalAlpha = 0.12 + Math.random() * 0.2;
+        ctx.beginPath();
+        ctx.ellipse(Math.random() * 256, Math.random() * 256,
+          12 + Math.random() * 42, 6 + Math.random() * 18,
+          Math.random() * 3, 0, 7);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "rgba(10,10,8,.7)"; ctx.lineWidth = 3;
+      ctx.strokeRect(0, 0, 256, 256);
+      ctx.beginPath(); ctx.moveTo(128, 0); ctx.lineTo(128, 256); ctx.stroke();
+    });
+    var walkMat = sMat("sewerWalk", concreteTex);
+    var darkMat = sMat("sewerDark", null, 0.05, 0.045, 0.04);
+    var ironMat = sMat("sewerIron", null, 0.16, 0.15, 0.14);
+    var rustMat = sMat("sewerRust", null, 0.32, 0.18, 0.1);
+    var woodMat = sMat("sewerWood", null, 0.3, 0.22, 0.14);
+    var bagMat = sMat("sewerBag", null, 0.07, 0.08, 0.07);
+    var edgeMat = sMat("sewerEdge", null, 0.42, 0.34, 0.12);
+    function sb(name, w, h, d, px, py, pz, material, ry, rz, rx) {
+      var m = box("1F", name, w, h, d, px, py, pz, material);
+      if (ry) m.rotation.y = ry;
+      if (rz) m.rotation.z = rz;
+      if (rx) m.rotation.x = rx;
+      m.metadata = { mergeStatic: true, mergeKeep: true,
+        neverGhost: true };
+      m.receiveShadows = true;
+      return m;
+    }
+    /* ---- arch shell: profile ribbon extruded along z ---- */
+    (function shell() {
+      var prof = [[-hw, -3.3], [-hw, SEWER.springY]];
+      for (var i = 1; i < 12; i++) {
+        var a = Math.PI - i * Math.PI / 12;
+        prof.push([Math.cos(a) * hw,
+          SEWER.springY + Math.sin(a) * hw]);
+      }
+      prof.push([hw, SEWER.springY], [hw, -3.3]);
+      var pos = [], idx = [], uvs = [], u = 0;
+      prof.forEach(function (p, pi) {
+        if (pi > 0) u += Math.hypot(p[0] - prof[pi - 1][0],
+          p[1] - prof[pi - 1][1]);
+        pos.push(OX - (cx + p[0]), p[1], z1 - OZ);
+        pos.push(OX - (cx + p[0]), p[1], z2 - OZ);
+        uvs.push(u / 1.8, 0, u / 1.8, len / 1.8);
+        if (pi > 0) {
+          var b = (pi - 1) * 2;
+          idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+        }
+      });
+      var vd = new VertexData();
+      vd.positions = pos; vd.indices = idx; vd.uvs = uvs;
+      var n = [];
+      VertexData.ComputeNormals(pos, idx, n);
+      vd.normals = n;
+      var m = new Mesh("sewerShell", scene);
+      vd.applyToMesh(m);
+      m.material = brickMat; m.isPickable = false;
+      m.receiveShadows = true;
+      m.metadata = { mergeStatic: true, mergeKeep: true,
+        neverGhost: true };
+      groups["1F"].push(m);
+    })();
+    // algae band on the low walls, both sides
+    sb("sewerAlgaeWall", 0.1, 1.55, len, cx - hw + 0.03,
+      (SEWER.bedY + -3.25) / 2, cz, algaeMat);
+    sb("sewerAlgaeWall", 0.1, 1.55, len, cx + hw - 0.03,
+      (SEWER.bedY + -3.25) / 2, cz, algaeMat);
+    /* ---- walkways, channel, black water ---- */
+    [-1, 1].forEach(function (side) {
+      var wx = cx + side * 1.5;
+      sb("sewerWalkway", 1.1, 0.58, len, wx,
+        SEWER.floorY - 0.29, cz, walkMat);
+      sb("sewerEdgeLine", 0.09, 0.03, len, cx + side * 1.0,
+        SEWER.floorY + 0.015, cz, edgeMat);
+    });
+    sb("sewerChannelBed", 1.9, 0.1, len, cx, SEWER.bedY - 0.05,
+      cz, darkMat);
+    sewerWaterTex = patternTex(function (ctx) {
+      ctx.fillStyle = "#07090a"; ctx.fillRect(0, 0, 256, 256);
+      for (var i = 0; i < 130; i++) {
+        ctx.fillStyle = Math.random() < 0.6 ? "#131a1c" : "#1d2622";
+        ctx.globalAlpha = 0.10 + Math.random() * 0.22;
+        ctx.fillRect(Math.random() * 256, Math.random() * 256,
+          14 + Math.random() * 70, 1 + Math.random() * 3);
+      }
+      for (var j = 0; j < 40; j++) {
+        ctx.fillStyle = "#2a2c22";
+        ctx.globalAlpha = 0.08 + Math.random() * 0.14;
+        ctx.beginPath();
+        ctx.ellipse(Math.random() * 256, Math.random() * 256,
+          6 + Math.random() * 26, 3 + Math.random() * 8, 0, 0, 7);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    });
+    var waterMat = sMat("sewerWater", sewerWaterTex);
+    waterMat.specularColor = new Color3(0.35, 0.4, 0.38);
+    waterMat.specularPower = 48;
+    var water = box("1F", "sewerWater", 1.86, 0.04, len, cx,
+      SEWER.waterY, cz, waterMat);
+    water.isPickable = false;
+    water.metadata = { neverGhost: true, noReflect: true };
+    // plank bridges across the channel
+    SEWER.bridges.forEach(function (bz) {
+      [-0.34, 0, 0.34].forEach(function (off, i) {
+        sb("sewerPlank", 2.3, 0.07, 0.3, cx,
+          SEWER.floorY + 0.035 + (i === 1 ? 0.012 : 0),
+          bz + off, woodMat, (i - 1) * 0.02);
+      });
+    });
+    /* ---- end caps + barred branch mouths (future growth) ---- */
+    function branchMouth(name, x, z, ry, w, h) {
+      var g = new TransformNode(name, scene);
+      g.position.set(OX - x, SEWER.floorY, z - OZ);
+      g.rotation.y = ry;
+      var dark = MeshBuilder.CreateBox(name + "Dark" + (++seq),
+        { width: w, height: h, depth: 0.08 }, scene);
+      dark.position.set(0, h / 2, 0);
+      dark.material = darkMat; dark.isPickable = false;
+      dark.parent = g;
+      dark.metadata = { mergeStatic: true, mergeKeep: true,
+        neverGhost: true };
+      groups["1F"].push(dark);
+      var arch = MeshBuilder.CreateTorus(name + "Arch" + (++seq),
+        { diameter: w + 0.24, thickness: 0.13, tessellation: 18 },
+        scene);
+      arch.position.set(0, h - w / 2, 0.02);
+      arch.material = brickMat; arch.isPickable = false;
+      arch.parent = g;
+      arch.metadata = { mergeStatic: true, mergeKeep: true,
+        neverGhost: true };
+      groups["1F"].push(arch);
+      for (var i = -2; i <= 2; i++) {
+        var bar = MeshBuilder.CreateCylinder(name + "Bar" + (++seq),
+          { diameter: 0.045, height: h, tessellation: 8 }, scene);
+        bar.position.set(i * w / 5.2, h / 2, 0.09);
+        bar.material = rustMat; bar.isPickable = false;
+        bar.parent = g;
+        bar.metadata = { mergeStatic: true, mergeKeep: true,
+          neverGhost: true };
+        groups["1F"].push(bar);
+      }
+      return g;
+    }
+    sb("sewerEndCap", hw * 2 + 0.4, 4.6, 0.3, cx, -2.55, z1 - 0.12,
+      brickMat);
+    sb("sewerEndCap", hw * 2 + 0.4, 4.6, 0.3, cx, -2.55, z2 + 0.12,
+      brickMat);
+    branchMouth("sewerBranchNorth", cx, z1 + 0.06, 0, 1.7, 2.5);
+    branchMouth("sewerBranchSouth", cx, z2 - 0.06, Math.PI, 1.7, 2.5);
+    branchMouth("sewerBranchEast", cx + hw - 0.06, 9.0,
+      -Math.PI / 2, 1.35, 2.15);
+    /* ---- shafts, hatch, manhole, ladders ---- */
+    function ladder(name, x, z, ry) {
+      var g = new TransformNode(name, scene);
+      g.position.set(OX - x, SEWER.floorY, z - OZ);
+      g.rotation.y = ry;
+      [-0.21, 0.21].forEach(function (off) {
+        var rail = MeshBuilder.CreateBox(name + "Rail" + (++seq),
+          { width: 0.055, height: -SEWER.floorY + 0.35,
+            depth: 0.055 }, scene);
+        rail.position.set(off, (-SEWER.floorY + 0.35) / 2, 0);
+        rail.material = rustMat; rail.isPickable = false;
+        rail.parent = g;
+        rail.metadata = { mergeStatic: true, mergeKeep: true,
+          neverGhost: true };
+        groups["1F"].push(rail);
+      });
+      for (var y = 0.32; y < -SEWER.floorY + 0.2; y += 0.33) {
+        var rung = MeshBuilder.CreateBox(name + "Rung" + (++seq),
+          { width: 0.46, height: 0.045, depth: 0.045 }, scene);
+        rung.position.set(0, y, 0);
+        rung.material = ironMat; rung.isPickable = false;
+        rung.parent = g;
+        rung.metadata = { mergeStatic: true, mergeKeep: true,
+          neverGhost: true };
+        groups["1F"].push(rung);
+      }
+    }
+    function shaft(x, z) {
+      var h = -SEWER.floorY + 0.1, cy = SEWER.floorY + h / 2;
+      sb("sewerShaft", 1.06, h, 0.1, x, cy, z - 0.53, walkMat);
+      sb("sewerShaft", 1.06, h, 0.1, x, cy, z + 0.53, walkMat);
+      sb("sewerShaft", 0.1, h, 1.06, x - 0.53, cy, z, walkMat);
+      sb("sewerShaft", 0.1, h, 1.06, x + 0.53, cy, z, walkMat);
+    }
+    shaft(SEWER.hatch.x, SEWER.hatch.z);
+    ladder("sewerLadderHatch", SEWER.hatch.x - 0.4,
+      SEWER.hatch.z, Math.PI / 2);
+    // garden hatch: iron frame, cover thrown open beside it
+    sb("sewerHatchFrame", 1.16, 0.09, 0.12, SEWER.hatch.x, 0.06,
+      SEWER.hatch.z - 0.56, ironMat);
+    sb("sewerHatchFrame", 1.16, 0.09, 0.12, SEWER.hatch.x, 0.06,
+      SEWER.hatch.z + 0.56, ironMat);
+    sb("sewerHatchFrame", 0.12, 0.09, 1.16, SEWER.hatch.x - 0.56,
+      0.06, SEWER.hatch.z, ironMat);
+    sb("sewerHatchFrame", 0.12, 0.09, 1.16, SEWER.hatch.x + 0.56,
+      0.06, SEWER.hatch.z, ironMat);
+    var hatchCover = sb("sewerHatch", 1.02, 0.07, 1.02,
+      SEWER.hatch.x - 0.18, 0.42, SEWER.hatch.z - 0.78, rustMat);
+    hatchCover.rotation.x = -1.15;
+    sb("sewerHatchHandle", 0.3, 0.05, 0.06, SEWER.hatch.x - 0.18,
+      0.78, SEWER.hatch.z - 0.98, ironMat);
+    shaft(SEWER.manhole.x, SEWER.manhole.z);
+    ladder("sewerLadderManhole", SEWER.manhole.x + 0.4,
+      SEWER.manhole.z, Math.PI / 2);
+    var ring = MeshBuilder.CreateTorus("sewerManholeRing" + (++seq),
+      { diameter: 0.92, thickness: 0.09, tessellation: 24 }, scene);
+    ring.position.set(OX - SEWER.manhole.x, 0.03,
+      SEWER.manhole.z - OZ);
+    ring.rotation.x = Math.PI / 2;
+    ring.material = ironMat; ring.isPickable = false;
+    ring.metadata = { mergeStatic: true, mergeKeep: true,
+      neverGhost: true };
+    groups["1F"].push(ring);
+    var cover = MeshBuilder.CreateCylinder("sewerManhole" + (++seq),
+      { diameter: 0.88, height: 0.07, tessellation: 24 }, scene);
+    cover.position.set(OX - (SEWER.manhole.x + 0.62), 0.3,
+      SEWER.manhole.z - 0.42 - OZ);
+    cover.rotation.z = 1.05; cover.rotation.x = 0.2;
+    cover.material = ironMat; cover.isPickable = false;
+    cover.metadata = { mergeStatic: true, mergeKeep: true,
+      neverGhost: true };
+    groups["1F"].push(cover);
+    /* ---- road, curb, drain grate + inflow pipe ---- */
+    var asphaltTex = patternTex(function (ctx) {
+      ctx.fillStyle = "#26262a"; ctx.fillRect(0, 0, 256, 256);
+      for (var i = 0; i < 2200; i++) {
+        ctx.fillStyle = Math.random() < 0.5 ? "#1c1c20" : "#34343a";
+        ctx.globalAlpha = 0.08 + Math.random() * 0.16;
+        ctx.fillRect(Math.random() * 256, Math.random() * 256,
+          1 + Math.random() * 4, 1 + Math.random() * 3);
+      }
+      ctx.globalAlpha = 1;
+    });
+    var asphaltMat = sMat("sewerRoad", asphaltTex);
+    sb("sewerRoad", 25, 0.08, 4.3, 11, -0.04, 20.75, asphaltMat);
+    sb("sewerCurb", 25, 0.14, 0.24, 11, 0.0, 18.52, walkMat);
+    for (var dx = -0.5; dx <= 22.5; dx += 2.2)
+      sb("sewerRoadDash", 1.1, 0.02, 0.14, dx, 0.012, 20.75,
+        edgeMat);
+    sb("sewerDrainGrate", 0.72, 0.05, 0.5, 12.62, 0.03, 18.82,
+      darkMat);
+    for (var gi = 0; gi < 5; gi++)
+      sb("sewerDrainSlat", 0.66, 0.03, 0.05, 12.62, 0.065,
+        18.64 + gi * 0.09, ironMat);
+    function pipeBetween(name, x1, y1, z1p, x2, y2, z2p, dia) {
+      var a = new Vector3(OX - x1, y1, z1p - OZ);
+      var b = new Vector3(OX - x2, y2, z2p - OZ);
+      var d = b.subtract(a), lenP = d.length();
+      var m = MeshBuilder.CreateCylinder(name + (++seq),
+        { diameter: dia, height: lenP, tessellation: 14 }, scene);
+      m.position.copyFrom(a.add(b).scale(0.5));
+      m.quaternion = Quaternion.FromUnitVectorsToRef(
+        new Vector3(0, 1, 0), d.normalize(), new Quaternion());
+      m.material = rustMat; m.isPickable = false;
+      m.metadata = { mergeStatic: true, mergeKeep: true,
+        neverGhost: true };
+      groups["1F"].push(m);
+      return m;
+    }
+    pipeBetween("sewerDrainPipe", 12.62, -0.15, 18.85,
+      cx + hw - 0.12, -2.55, 18.9, 0.34);
+    pipeBetween("sewerTricklePipe", cx - hw + 0.1, -2.2, 4.0,
+      cx - hw + 0.42, -2.85, 4.0, 0.2);
+    function fallingWater(x, z, topY, dia) {
+      var fm = sMat("sewerFall", null, 0.55, 0.65, 0.62);
+      fm.alpha = 0.34;
+      fm.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
+      fm.disableDepthWrite = true;
+      var m = MeshBuilder.CreateCylinder("sewerFall" + (++seq),
+        { diameter: dia, height: topY - SEWER.waterY,
+          tessellation: 10 }, scene);
+      m.position.set(OX - x, (topY + SEWER.waterY) / 2, z - OZ);
+      m.material = fm; m.isPickable = false;
+      m.metadata = { neverGhost: true, noReflect: true };
+      groups["1F"].push(m);
+      sewerFalls.push(m);
+      // splash ring where it hits the channel
+      var sp = MeshBuilder.CreateTorus("sewerSplash" + (++seq),
+        { diameter: dia * 2.6, thickness: 0.025, tessellation: 16 },
+        scene);
+      sp.position.set(OX - x, SEWER.waterY + 0.04, z - OZ);
+      sp.rotation.x = Math.PI / 2;
+      sp.material = fm; sp.isPickable = false;
+      sp.metadata = { neverGhost: true, noReflect: true };
+      groups["1F"].push(sp);
+      sewerFalls.push(sp);
+    }
+    fallingWater(cx + hw - 0.34, 18.9, -2.62, 0.17);
+    fallingWater(cx - hw + 0.45, 4.0, -2.9, 0.09);
+    /* ---- props: tyre, bags, crates, rubble, barrel ---- */
+    var tyre = MeshBuilder.CreateTorus("sewerTyre" + (++seq),
+      { diameter: 0.62, thickness: 0.21, tessellation: 20 }, scene);
+    tyre.position.set(OX - (cx + 1.72), SEWER.floorY + 0.34,
+      12.5 - OZ);
+    tyre.rotation.y = Math.PI / 2; tyre.rotation.x = 0.16;
+    tyre.material = darkMat; tyre.isPickable = false;
+    tyre.metadata = { mergeStatic: true, mergeKeep: true,
+      neverGhost: true };
+    groups["1F"].push(tyre);
+    [[cx - 1.68, 7.8, 0.55], [cx - 1.55, 8.25, 0.42],
+     [cx + 1.7, 15.9, 0.5], [cx + 1.62, 1.4, 0.46]
+    ].forEach(function (p) {
+      var bag = MeshBuilder.CreateSphere("sewerBag" + (++seq),
+        { diameter: p[2] * 2, segments: 10 }, scene);
+      bag.position.set(OX - p[0], SEWER.floorY + p[2] * 0.62,
+        p[1] - OZ);
+      bag.scaling.set(1, 0.72, 0.9);
+      bag.material = bagMat; bag.isPickable = false;
+      bag.metadata = { mergeStatic: true, mergeKeep: true,
+        neverGhost: true };
+      groups["1F"].push(bag);
+      sb("sewerBagKnot", 0.12, 0.16, 0.12, p[0],
+        SEWER.floorY + p[2] * 1.32, p[1], bagMat, 0.4);
+    });
+    sb("sewerCrate", 0.72, 0.72, 0.72, cx + 1.62,
+      SEWER.floorY + 0.36, 5.2, woodMat, 0.1);
+    sb("sewerCrate", 0.62, 0.62, 0.62, cx + 1.66,
+      SEWER.floorY + 1.03, 5.28, woodMat, -0.16);
+    sb("sewerCrate", 0.66, 0.66, 0.66, cx - 1.64,
+      SEWER.floorY + 0.33, 21.6, woodMat, 0.22);
+    [[cx - 1.7, 11.0], [cx + 1.75, 2.3], [cx - 1.66, 19.8]
+    ].forEach(function (p) {
+      for (var i = 0; i < 9; i++) {
+        var s = 0.1 + Math.random() * 0.22;
+        sb("sewerRubble", s, s * 0.7, s,
+          p[0] + (Math.random() - 0.5) * 0.55,
+          SEWER.floorY + s * 0.3,
+          p[1] + (Math.random() - 0.5) * 0.8,
+          walkMat, Math.random() * 3, Math.random() * 0.6);
+      }
+    });
+    var barrel = MeshBuilder.CreateCylinder("sewerBarrel" + (++seq),
+      { diameter: 0.58, height: 0.88, tessellation: 16 }, scene);
+    barrel.position.set(OX - (cx - 1.66), SEWER.floorY + 0.44,
+      13.1 - OZ);
+    barrel.material = rustMat; barrel.isPickable = false;
+    barrel.metadata = { mergeStatic: true, mergeKeep: true,
+      neverGhost: true };
+    groups["1F"].push(barrel);
+    /* ---- dim caged lamps; lights only burn underground ---- */
+    var lampGlow = sMat("sewerLampGlow", null, 0.9, 0.62, 0.3);
+    lampGlow.emissiveColor = new Color3(0.85, 0.5, 0.2);
+    [2.0, 8.0, 14.0, 20.0].forEach(function (lz, i) {
+      var side = i % 2 ? 1 : -1;
+      var lx = cx + side * (hw - 0.16);
+      sb("sewerLamp", 0.14, 0.22, 0.14, lx, -2.0, lz, lampGlow);
+      sb("sewerLampCage", 0.2, 0.04, 0.2, lx, -1.86, lz, ironMat);
+      sb("sewerLampCage", 0.2, 0.04, 0.2, lx, -2.14, lz, ironMat);
+    });
+    [5.0, 11.5, 18.0].forEach(function (lz, i) {
+      var pl = new PointLight("sewerLampLight" + i,
+        new Vector3(OX - cx, -1.9, lz - OZ), scene);
+      pl.diffuse = new Color3(1.0, 0.72, 0.42);
+      pl.intensity = 0; pl.range = 11;
+      sewerLights.push(pl);
+    });
+  })();
+  var sewerTickT = 0;
+  function updateSewer(dt, now) {
+    sewerTickT += dt;
+    var under = camera.position.y < 0.3;
+    sewerLights.forEach(function (pl, i) {
+      pl.intensity = under
+        ? 0.62 + Math.sin(now / 90 + i * 2.4) * 0.05 +
+          (Math.random() < 0.012 ? -0.3 : 0)
+        : 0;
+    });
+    if (under && sewerWaterTex)
+      sewerWaterTex.vOffset -= dt * 0.045;
+    if (under) sewerFalls.forEach(function (m, i) {
+      var s = 1 + Math.sin(now / 130 + i * 1.7) * 0.13;
+      m.scaling.x = s; m.scaling.z = s;
+    });
+  }
+  function clampSewer(p) {
+    p.z = Math.max(SEWER.z1 + 0.55, Math.min(SEWER.z2 - 0.55, p.z));
+    var onBridge = SEWER.bridges.some(function (bz) {
+      return Math.abs(p.z - bz) < 0.62;
+    });
+    var lo = SEWER.cx - 1.72, hi = SEWER.cx + 1.72;
+    if (onBridge) {
+      p.x = Math.max(lo, Math.min(hi, p.x));
+    } else if (p.x < SEWER.cx) {
+      p.x = Math.max(lo, Math.min(SEWER.cx - 1.14, p.x));
+    } else {
+      p.x = Math.max(SEWER.cx + 1.14, Math.min(hi, p.x));
+    }
+  }
 
   /* v7.314: A sliding windows in every room, reversed as
      Shoma judged from the preview (2026-12-18 15:03): from
@@ -17559,7 +18034,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var playState = {
     view: "third", thirdRadius: 3.2,
     joyX: 0, joyY: 0, joyId: null, keys: {},
-    seated: false, seat: null, seatAnim: null
+    seated: false, seat: null, seatAnim: null,
+    inSewer: false, sewerAnim: null, sewerNear: null
   };
   function playClone() { return cloneByKey("housePlayer"); }
   function playInput() {
@@ -17592,7 +18068,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         playState.view === "first"));
     if (window.__damplowPlaySync)
       window.__damplowPlaySync(camMode === "play",
-        playState.view, playState.seated);
+        playState.view, playState.seated,
+        playState.sewerNear);
   }
   /* The stick/buttons DOM lives in app-home.js (shell side):
      the world bundle is at the push size limit, and the shell
@@ -17704,9 +18181,51 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     p.mode = "idle"; p.goal = null; p.path = [];
     p.speedGoal = 0; p.speedCur = 0;
   }
+  /* Sewer entry/exit (Shoma 2026-12-18 17:46): the sit
+     button becomes 降りる at the garden hatch / road
+     manhole and 上がる at the ladder feet underground.
+     The climb is one eased animation down the shaft;
+     underground movement is clamped to the walkways. */
+  function sewerNearPoint(p) {
+    if (!p) return null;
+    if (playState.inSewer) {
+      if (Math.hypot(p.x - SEWER.hatch.x,
+          p.z - SEWER.hatch.z) < 1.25) return "up-hatch";
+      if (Math.hypot(p.x - SEWER.manhole.x,
+          p.z - SEWER.manhole.z) < 1.25) return "up-manhole";
+      return null;
+    }
+    if (Math.hypot(p.x - SEWER.hatch.x,
+        p.z - SEWER.hatch.z) < 1.35) return "down-hatch";
+    if (Math.hypot(p.x - SEWER.manhole.x,
+        p.z - SEWER.manhole.z) < 1.35) return "down-manhole";
+    return null;
+  }
+  function sewerToggle(p) {
+    var near = sewerNearPoint(p);
+    if (!near || playState.sewerAnim) return false;
+    var down = near.indexOf("down") === 0;
+    var pt = near.indexOf("hatch") >= 0
+      ? SEWER.hatch : SEWER.manhole;
+    playState.sewerAnim = {
+      t: 0, dur: 1.7, down: down,
+      fromX: p.x, fromZ: p.z,
+      fromY: p._groundY || 0,
+      toX: pt.x, toZ: pt.z,
+      toY: down ? SEWER.floorY : groundYAt(pt.x, pt.z)
+    };
+    if (down) playState.inSewer = true;
+    p.mode = "idle"; p.goal = null; p.path = [];
+    p.speedGoal = 0; p.speedCur = 0;
+    showPlayHint(down
+      ? "はしごを降りる。下水道は歩道だけ歩ける。"
+      : "はしごを上がる。");
+    return true;
+  }
   function togglePlaySit() {
     var p = playClone();
-    if (!p || playState.seatAnim) return;
+    if (!p || playState.seatAnim || playState.sewerAnim) return;
+    if (sewerToggle(p)) return;
     if (p.mode === "drag" || p.mode === "perch") {
       showPlayHint("降りてから座れる。");
       return;
@@ -17735,7 +18254,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       playState.seated = false; playState.seat = null;
       playState.seatAnim = null; p._rootY = 0;
     }
-    if (playState.seatAnim && !held) {
+    if (playState.sewerAnim && !held) {
+      var sa = playState.sewerAnim;
+      sa.t += dt;
+      var sk = Math.max(0, Math.min(1, sa.t / sa.dur));
+      var se = sk * sk * (3 - 2 * sk);
+      p.x = sa.fromX + (sa.toX - sa.fromX) * se;
+      p.z = sa.fromZ + (sa.toZ - sa.fromZ) * se;
+      p._groundY = sa.fromY + (sa.toY - sa.fromY) * se;
+      p.mode = "idle"; p.speedGoal = 0; p.speedCur = 0;
+      p._cur = "Idle";
+      if (sk >= 1) {
+        playState.inSewer = sa.down;
+        playState.sewerAnim = null;
+        if (sa.down) clampSewer(p);
+        syncPlayUI();
+      }
+    } else if (playState.seatAnim && !held) {
       var a = playState.seatAnim;
       a.t += dt;
       var k = Math.max(0, Math.min(1, a.t / a.dur));
@@ -17771,13 +18306,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       p.dir += Math.max(-maxTurn,
         Math.min(maxTurn, angDiff(wantDir, p.dir)));
       p.mode = "walk";
+      p._sewerMove = { x: mx, z: mz };
       p.goal = { x: p.x + mx * 2.2, z: p.z + mz * 2.2 };
       p.path = []; p.finalGoal = null;
       var baseSpeed = input.run || input.mag > 0.86
         ? 2.35 : 1.35;
       p.speedGoal = baseSpeed *
         Math.max(0.25, Math.min(1, input.mag));
-      if (p._doorHold) p.speedGoal = 0;
+      if (p._doorHold && !playState.inSewer) p.speedGoal = 0;
       p._cur = "Idle";
     } else {
       p.speedGoal = 0;
@@ -17791,8 +18327,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       Math.min(accel * dt, p.speedGoal - p.speedCur));
     if (p.speedCur < 0.001 && p.speedGoal === 0)
       p.speedCur = 0;
-    if (!playState.seatAnim && !playState.seated)
-      movePerson(p, dt);
+    if (!playState.seatAnim && !playState.seated &&
+        !playState.sewerAnim) {
+      if (playState.inSewer) {
+        if (p.mode === "walk" && p._sewerMove &&
+            p.speedCur > 0.001) {
+          p.x += p._sewerMove.x * p.speedCur * dt;
+          p.z += p._sewerMove.z * p.speedCur * dt;
+          clampSewer(p);
+        }
+      } else if (!playState.inSewer) {
+        movePerson(p, dt);
+      }
+    }
     var walking = p.mode === "walk" && p.speedCur > 0.04;
     var wantBlend = walking ? 1 : 0;
     p.blend += Math.max(-dt / 0.28,
@@ -17821,8 +18368,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (p._collider) {
       p._collider.x = p.x; p._collider.z = p.z;
     }
-    p._groundY = (p._groundY || 0) +
-      (groundYAt(p.x, p.z) - (p._groundY || 0)) *
+    var nearNow = sewerNearPoint(p);
+    if (nearNow !== playState.sewerNear) {
+      playState.sewerNear = nearNow;
+      syncPlayUI();
+    }
+    if (!playState.sewerAnim) p._groundY = (p._groundY || 0) +
+      ((playState.inSewer ? SEWER.floorY
+        : groundYAt(p.x, p.z)) - (p._groundY || 0)) *
       Math.min(1, dt * 8);
     if (p.root) {
       p.root.position.set(OX - p.x,
@@ -17851,7 +18404,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         p.z - OZ - 3 * sb * Math.sin(camera.alpha));
     } else {
       camera.radius = Math.max(1.6,
-        Math.min(6, camera.radius));
+        Math.min(playState.inSewer ? 2.6 : 6, camera.radius));
       camera.beta = Math.max(0.35,
         Math.min(1.25, camera.beta));
       var tx = OX - p.x;
@@ -18258,7 +18811,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           z: q ? +q.z.toFixed(2) : null,
           dir: q ? +q.dir.toFixed(3) : null,
           speed: q ? +q.speedCur.toFixed(2) : null,
-          doorHold: !!(q && q._doorHold) }; })(),
+          doorHold: !!(q && q._doorHold),
+          inSewer: !!playState.inSewer,
+          sewerNear: playState.sewerNear }; })(),
         environment: envState,
         reflections: { textures: reflectionTextures.length,
           mirror: true, glassSides: Object.keys(glassReflection) },
@@ -19091,6 +19646,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         dir: +(p.dir || 0).toFixed(3),
         speed: +(p.speedCur || 0).toFixed(2),
         seated: !!playState.seated,
+        inSewer: !!playState.inSewer,
         active: camMode === "play" };
     },
     setRemotePlayers: function (list) {
@@ -19526,6 +20082,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           mode: q.mode === "fight" ? "idle" : q.mode,
           goal: q.finalGoal ? { x: +q.finalGoal.x.toFixed(2),
             z: +q.finalGoal.z.toFixed(2) } : null,
+          sewer: e.key === "housePlayer" &&
+            !!playState.inSewer,
           campSit: !!q._campSit,
           campChair: q._campChair == null ? null : q._campChair,
           act: q._act ? q._act.kind : null
@@ -19563,13 +20121,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (!sv || !isFinite(sv.x) || !isFinite(sv.z)) return;
       if (sv.x < NAV.x1 + 0.4 || sv.x > NAV.x2 - 0.4 ||
           sv.z < NAV.z1 + 0.4 || sv.z > NAV.z2 - 0.4) return;
-      var spot = clearPoint(sv.x, sv.z, false)
+      var spot = (e.key === "housePlayer" && sv.sewer)
+        ? { x: sv.x, z: sv.z }
+        : clearPoint(sv.x, sv.z, false)
         ? { x: sv.x, z: sv.z } : nearestClearPoint(sv.x, sv.z, 2.6);
       if (!spot) return;
       q.x = spot.x; q.z = spot.z;
       if (isFinite(sv.dir)) q.dir = sv.dir;
       q.speedCur = 0; q.speedGoal = 0; q.goal = null; q.path = [];
-      q._groundY = groundYAt(q.x, q.z);
+      if (e.key === "housePlayer" && sv.sewer) {
+        playState.inSewer = true;
+        clampSewer(q);
+        q._groundY = SEWER.floorY;
+      } else {
+        q._groundY = groundYAt(q.x, q.z);
+      }
       q._campSit = false; q._campPending = null;
       if (sv.act && LIFE_ACT[sv.act] &&
           (e.key === "person3" || e.key === "person4" ||
@@ -19979,6 +20545,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       diagEnd("fight");
       diagStage("misc");
       updateRain(dt);
+      updateSewer(dt, now);
       updateLab(dt, now);
       checkStuck(now);
       houseEventsUpdate(dt, now, true);
