@@ -1370,6 +1370,9 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
 /* v7.265: Shoma-supplied GPT button icons. The artwork is
    transparent; the existing grey Win95 face stays visible. */
 .damplow-btn-icon{display:block;object-fit:contain;image-rendering:pixelated;pointer-events:none;-webkit-user-drag:none;user-select:none}
+/* v7.276: control icons must stay readable on iPhone 12; the
+   Legacy Display transfer filter is for picture surfaces. */
+img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filter:none!important;opacity:1!important;visibility:visible!important}
 .hv-cam-bar .hv-kenney-btn .damplow-btn-icon{width:28px;height:28px;margin:auto}
 #simCity .sc-tool .damplow-btn-icon{width:30px;height:30px;margin:0 auto}
 #simCity .sc-anomaly-icon{width:31px;height:31px;margin:auto}

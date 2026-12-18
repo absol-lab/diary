@@ -224,8 +224,20 @@ function apply(){
    +'#legacyDisplayOverlay::after{content:"";position:absolute;inset:0;pointer-events:none;'
    +'background-image:var(--legacy-dither);background-size:var(--legacy-dither-size) var(--legacy-dither-size);'
    +'image-rendering:pixelated;mix-blend-mode:overlay;opacity:var(--legacy-dither-opacity);}'
+   /* v7.276 (iPhone 12 photo): UI icons are PNG <img> elements,
+      while the weather button is inline SVG. The SVG transfer
+      filter stayed on every img even in the light retreat, and
+      on the weaker GPU the house toolbar / bottom-tab icons
+      rasterised as faint fragments while the inline-SVG weather
+      icon stayed clear. Icons are controls, not picture content:
+      never put the transfer filter on them. The light retreat
+      now drops the filter from video and images too, not only
+      canvas, so a slow device cannot keep the costly path. */
+   +'html.legacy-display-on img.pxicon,html.legacy-display-on img.damplow-btn-icon,'
+   +'html.legacy-display-on #pillnav img,html.legacy-display-on .hv-cam-bar img,'
+   +'html.legacy-display-on header.top img{filter:none!important;opacity:1!important;visibility:visible!important;}'
    +'html.legacy-display-light #legacyDisplayOverlay{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;}'
-   +'html.legacy-display-light canvas{filter:none!important;}';
+   +'html.legacy-display-light canvas,html.legacy-display-light video,html.legacy-display-light img{filter:none!important;}';
  syncWorldRes();
  monitorFrameCost();
 }
