@@ -29,11 +29,7 @@
      the info strip and cannot be dragged or closed
      while the city is up; leaving the city stops it. */
   var vpMode = "manual"; /* idle | event | manual */
-  var vpLive = null; /* live iframe container (idle only) */
-  var vpYtPlayer = null, vpYtApiPromise = null;
   var vpIdleBad = {}; /* sources proven dead this session */
-  var vpIdleWatchTimer = null;
-  var vpIdleKind = null; /* hls | yt | clip */
   /* v6.92 (Shoma 10:16): the film was not moving -- a
      still frame for the whole charge. Causes stacked:
      pixelated scaling took the element off Safari's
@@ -53,12 +49,11 @@
      in the background after leaving the app. The v7.15
      pause-on-hide existed, but every restart path
      (watchdog, sync loop, canplay, ended->next scene,
-     idle rotation timers, YouTube onReady) ignored the
+     idle rotation timers) ignored the
      hidden state, so the watchdog simply pressed play
      again within 700ms. One central gate now: nothing
      in this player may start playback while the app is
-     hidden, and hiding pauses every source (video
-     element and YouTube iframe alike). */
+     hidden, and hiding pauses the video element. */
   var vpAppHidden = false;
   var vpResumeOnShow = false;
   var vpOtherVideosPaused = []; /* e.g. muted boot movie */
@@ -67,49 +62,24 @@
   }
   var vpIdleTimer = null, vpIdleLast = null, vpIdleFails = 0;
   var vpIdleIndex = 0;
-  /* v6.93 (Shoma 10:26: the top-right picture was
-     unrelated and strange; "a news caster actually
-     speaking, or a town live camera"): idle is real
-     live material -- news caster, NHK World caster,
-     Tokyo Bay live camera -- with the Godzilla film
-     scenes as fallback. No unrelated film scenes.
-     Live streams are referenced, never copied into
-     the public repository. Idle stays muted and never
-     ducks the BGM or holds the audio session.
-     v7.03 (Shoma 11:10 screenshot, "why put in a video
-     that cannot be used / it says cannot play"): the
-     v6.93 URLs were taken from search results without
-     ever checking playback. The NEWS24 HLS address
-     does not resolve, and the Tokyo Bay YouTube ID
-     was an already-ended live stream, so the window
-     sat on YouTube's "cannot play" error for the
-     whole 50s rotation -- the iframe had no error
-     detection at all. Now: sources verified live on
-     2026-12-16 (ANN 24h news, running since 2019;
-     NHK master playlist answering; the current Tokyo
-     Bay camera, embedded on third-party pages), the
-     YouTube player stays hidden until it is actually
-     playing, and any source that errors or never
-     starts is marked dead for the session and skipped
-     at once instead of showing an error screen. */
-  /* v7.12 (Shoma 13:30): once Godzilla has appeared,
-     every channel is emergency news. vpEmergency
-     restricts idle rotation to the news casters
-     (news:true); the leisurely Tokyo Bay camera
-     never shows until he is gone, and the window
-     title stays on the emergency headline. The film
-     scenes remain only as last-resort fallback if
-     both news streams are dead, under the same
-     emergency title. */
-  var vpEmergency = false;
-  var vpEmergencyTitle = "臨時ニュース";
+  /* v7.296 (Shoma 2026-12-18 13:10): news and live
+     material are out. Idle is film scenes only: The
+     Shining, Blue Velvet and Forrest Gump join the
+     Godzilla ship-chase / beam scenes. The first three
+     already lived in the private Drive relay as the
+     Loading-movie clips; they are now listed and rotated
+     here too. Rights-ambiguous film material stays only
+     in that non-public relay, never in the public
+     repository (the fetch path is traceable from code).
+     Clips load lazily, one at a time, when picked or
+     rotated to; idle stays muted and never ducks BGM. */
   var VP_IDLE_SOURCES = [
-    { kind: "yt", title: "テレ朝NEWS24 ライブ", news: true,
-      videoId: "coYw-eVU0Ks" },
-    { kind: "hls", title: "NHK WORLD-JAPAN ライブ", news: true,
-      url: "https://media-tyo.hls.nhkworld.jp/hls/w/live/master.m3u8" },
-    { kind: "yt", title: "東京湾ライブカメラ",
-      videoId: "beGhDI8tJ0Y" },
+    { kind: "clip", name: "damplow-video-shining-car.json",
+      title: "シャイニング — 車の場面" },
+    { kind: "clip", name: "damplow-video-blue-velvet-opening.json",
+      title: "ブルーベルベット — 冒頭" },
+    { kind: "clip", name: "damplow-video-forrest-gump-running.json",
+      title: "フォレスト・ガンプ — 走る場面" },
     { kind: "clip", name: "damplow-video-godzilla-ship-chase.json",
       title: "ゴジラ-1.0 — 船を追う場面" },
     { kind: "clip", name: "damplow-video-godzilla-beam.json",
@@ -125,20 +95,19 @@
      used to disable every non-news row, so during
      Godzilla -- most of the city time -- three of the
      five sources could not be selected at all. An
-     explicit pick now wins over the emergency rule;
-     auto-rotation still stays on the news. Outside
-     the city the live rows cannot play, so only film
-     clips pick. */
+     explicit pick stays until another scene is picked;
+     auto-rotation moves through the film scenes.
+     Every row is a film clip, so every row picks
+     inside and outside the city. */
   /* vp-list-pure:start */
   function vpListRows(sources, current, emergency, inCity, selected) {
     return sources.map(function (src, i) {
-      var live = src.kind !== "clip";
       return {
         index: i, title: src.title,
-        kindLabel: live ? "ライブ" : "映画",
+        kindLabel: "映画",
         current: i === current,
         selected: i === selected,
-        disabled: live && !inCity
+        disabled: false
       };
     });
   }
@@ -155,23 +124,7 @@
   function vpIdleResolve(idx) {
     var n = VP_IDLE_SOURCES.length;
     idx = ((idx % n) + n) % n;
-    /* v7.203: a source he picked himself is never
-       resolved away to the news, emergency or not. */
     if (vpUserPick && !vpIdleBad[idx]) return idx;
-    if (vpEmergency) {
-      /* news casters first, film fallback last,
-         live camera never */
-      var order = [idx, 0, 1, 3, 4];
-      for (var a = 0; a < order.length; a++) {
-        var j = order[a];
-        if (j === 2 || vpIdleBad[j]) continue;
-        if (!VP_IDLE_SOURCES[j].news &&
-            (!vpIdleBad[0] || !vpIdleBad[1])) continue;
-        return j;
-      }
-      vpIdleBad = {}; /* everything failed once: retry */
-      return VP_IDLE_SOURCES[idx].news ? idx : 0;
-    }
     for (var i = 0; i < n; i++) {
       var k = (idx + i) % n;
       if (!vpIdleBad[k]) return k;
@@ -184,22 +137,6 @@
     vpIdleBad[idx] = true;
     if (vpCity && vpMode === "idle" && gen === vpPlayGen)
       vpIdleNext();
-  }
-  function vpLoadYtApi() {
-    if (window.YT && YT.Player) return Promise.resolve();
-    if (vpYtApiPromise) return vpYtApiPromise;
-    vpYtApiPromise = new Promise(function (resolve, reject) {
-      var prev = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = function () {
-        if (prev) { try { prev(); } catch (e) {} }
-        resolve();
-      };
-      var s = document.createElement("script");
-      s.src = "https://www.youtube.com/iframe_api";
-      s.onerror = function () { vpYtApiPromise = null; reject(new Error("yt api")); };
-      document.head.appendChild(s);
-    });
-    return vpYtApiPromise;
   }
   /* v6.74 (Shoma 08:17): the film and the model were out
      of sync. Root causes: the clip only started loading
@@ -232,22 +169,6 @@
     if (on === vpDucked) return;
     vpDucked = on;
     if (window.HVBGM && HVBGM.duckForGodzilla) HVBGM.duckForGodzilla(on, "video");
-  }
-  function vpStopLive() {
-    if (vpIdleWatchTimer) {
-      clearTimeout(vpIdleWatchTimer); vpIdleWatchTimer = null;
-    }
-    if (vpYtPlayer) {
-      try { vpYtPlayer.destroy(); } catch (e) {}
-      vpYtPlayer = null;
-    }
-    if (vpLive) {
-      vpLive.style.display = "none";
-      vpLive.style.visibility = "";
-      vpLive.innerHTML = "";
-    }
-    if (vpVideo) vpVideo.style.display = "";
-    vpIdleKind = null;
   }
   var vpLoadPromise = null;
   /* v6.68 (Shoma 07:31): "here the video player finally
@@ -464,8 +385,7 @@
       if (vpSeekWait) return; /* v7.98: do not play/nudge
          a film whose event seek has not landed yet */
       if (!vpCanPlay() || !vpCity || !vpVideo || !vpVideo.src ||
-          vpMode === "manual" || vpVideo.ended ||
-          (vpMode === "idle" && vpIdleKind === "yt")) return;
+          vpMode === "manual" || vpVideo.ended) return;
       var t = vpVideo.currentTime || 0, nowMs = Date.now();
       if (Math.abs(t - vpWatchT) > 0.05) {
         vpWatchT = t; vpWatchAt = nowMs; vpWatchStage = 0;
@@ -481,11 +401,6 @@
             (vpVideo.duration || t + 1) - 0.05, t + 0.04);
         } catch (e) {}
         vpPlayAttemptAt = 0; vpTryPlay(vpPlayGen);
-      } else if (still > 5000 && vpMode === "idle" &&
-                 vpIdleKind === "hls") {
-        /* a dead live stream hands to the next source */
-        vpWatchStage = 2; vpWatchAt = nowMs;
-        vpIdleNext();
       } else if (still > 5000 && vpWatchStage === 1) {
         /* reload the same blob at the same time: a wedged
            decode does not recover by asking again */
@@ -629,8 +544,6 @@
       '<div class="hv-vp-body">' +
         '<div class="hv-vp-main">' +
           '<video class="hv-vp-video" playsinline preload="auto"></video>' +
-          '<div class="hv-vp-live" style="display:none" ' +
-            'title="ライブ映像"></div>' +
           '<div class="hv-vp-side">' +
             '<button type="button" class="hv-vp-sbtn" data-vp="open" aria-label="開く" title="開く">' +
               '<img class="hv-vp-pixicon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAkUlEQVR4nGNgGOqAEYn9nwg1ZFvw////BuwKGBsosoSJkAKoxf9JwKgOhJnz4oQDuY5EARIWB5DNZWBBlhQ330+R4S9POmKIsTAgeQubAjLBfwaoL1gYGBgYXpxwYBA3d6CKyS9OwIOJgYGBiEimFIxaMGoB5QCekw9OXEAVAzUsFFD48LKIKqZjmjsKRgEVAACE/yY6ywZ92gAAAABJRU5ErkJggg==" alt=""></button>' +
@@ -662,7 +575,6 @@
     vp.style.display = "none";
     document.body.appendChild(vp);
     vpVideo = vp.querySelector(".hv-vp-video");
-    vpLive = vp.querySelector(".hv-vp-live");
     vpSeek = vp.querySelector(".hv-vp-seek");
     vpTime = vp.querySelector(".hv-vp-time");
     var note = vp.querySelector(".hv-vp-note");
@@ -687,11 +599,7 @@
     vpVideo.addEventListener("error", function () {
       vpDuck(false);
       if (!vpCanPlay() || !vpCity || vpMode !== "idle") return;
-      var src = VP_IDLE_SOURCES[vpIdleIndex];
-      if (src && src.kind === "hls") {
-        if (vpVideo.src.indexOf(src.url) < 0) return;
-        vpIdleBad[vpIdleIndex] = true;
-      }
+      vpIdleBad[vpIdleIndex] = true;
       vpIdleNext();
     }, true);
     vpVideo.addEventListener("ended", function () {
@@ -704,7 +612,7 @@
       /* v7.98: an event clip that ends while its scene
          is still running (long chase past the 50s clip)
          restarts on the scene clock instead of cutting
-         to the news caster mid-scene. */
+         to another scene mid-scene. */
       if (vpCity && vpMode === "event" && vpSync &&
           vpSync.getTime && vpVideo.duration) {
         var want = null;
@@ -908,10 +816,9 @@
   function vpRenderList() {
     if (!vpListEl) return;
     var rows = vpListRows(VP_IDLE_SOURCES, vpIdleIndex,
-      vpEmergency, vpCity, vpListSel);
+      false, vpCity, vpListSel);
     vpListEl.innerHTML =
-      '<div class="hv-vp-list-head">映像リスト' +
-      (vpEmergency ? "（臨時ニュース中）" : "") + "</div>" +
+      '<div class="hv-vp-list-head">映画リスト</div>' +
       rows.map(function (r) {
         return '<button type="button" class="hv-vp-list-row' +
           (r.current ? " on" : "") +
@@ -949,8 +856,7 @@
     if (vpCity) { vpPlayIdle(); return; }
     if (src.kind === "clip") {
       vpMode = "manual";
-      vpStopLive();
-      vpSetClip(src.name, src.title);
+            vpSetClip(src.name, src.title);
       vpPlayWithSound();
     }
   }
@@ -1005,10 +911,7 @@
   }
   function vpIdleNext() {
     if (!vpCanPlay()) { vpResumeOnShow = true; return; }
-    if (vpEmergency)
-      vpIdleIndex = vpIdleIndex === 0 ? 1 : 0;
-    else
-      vpIdleIndex = (vpIdleIndex + 1) % VP_IDLE_SOURCES.length;
+    vpIdleIndex = (vpIdleIndex + 1) % VP_IDLE_SOURCES.length;
     vpPlayIdle();
   }
   function vpPlayIdle() {
@@ -1022,100 +925,13 @@
     vpIdleIndex = vpIdleResolve(vpIdleIndex);
     var idx = vpIdleIndex;
     var src = VP_IDLE_SOURCES[idx];
-    vpIdleKind = src.kind;
-    vpClipTitle = vpEmergency ? vpEmergencyTitle : src.title;
+    vpClipTitle = src.title;
     var _t = vp.querySelector(".hv-vp-title");
-    if (_t) _t.textContent =
-      vpEmergency ? vpEmergencyTitle : "Video Player";
+    if (_t) _t.textContent = "Video Player";
     vp.classList.add("hv-vp-city");
     vp.style.display = "";
     vpAnchorCity();
     var gen = ++vpPlayGen;
-    /* rotate live sources so caster and live camera
-       both appear; clips rotate on ended */
-    if (src.kind !== "clip" && !vpUserPick)
-      vpIdleTimer = setTimeout(function () {
-        if (vpCity && vpMode === "idle" && gen === vpPlayGen)
-          vpIdleNext();
-      }, 50000);
-    if (src.kind === "yt") {
-      vpVideo.pause(); vpDuck(false);
-      vpVideo.style.display = "none";
-      vpStopLive(); vpIdleKind = "yt";
-      if (vpLive) {
-        vpLive.style.display = "";
-        /* hidden until actually playing: an ended or
-           embed-blocked stream must never show its
-           "cannot play" screen (v7.03) */
-        vpLive.style.visibility = "hidden";
-      }
-      vpAnchorCity();
-      var playing = false;
-      vpIdleWatchTimer = setTimeout(function () {
-        vpIdleWatchTimer = null;
-        if (!playing) vpIdleFail(gen, idx);
-      }, 12000);
-      vpLoadYtApi().then(function () {
-        if (!vpCity || vpMode !== "idle" || gen !== vpPlayGen ||
-            !vpLive) return;
-        var host = document.createElement("div");
-        vpLive.appendChild(host);
-        vpYtPlayer = new YT.Player(host, {
-          videoId: src.videoId,
-          playerVars: { autoplay: 1, mute: 1, playsinline: 1,
-            controls: 0, rel: 0, modestbranding: 1 },
-          events: {
-            onReady: function (e) {
-              try {
-                e.target.mute();
-                if (vpCanPlay()) e.target.playVideo();
-                else vpResumeOnShow = true;
-              } catch (err) {}
-            },
-            onStateChange: function (e) {
-              if (e.data === 1 && !vpCanPlay()) {
-                /* started off-screen: stop it at once */
-                vpResumeOnShow = true;
-                try { e.target.pauseVideo(); } catch (err) {}
-                return;
-              }
-              if (e.data === 1) { /* PLAYING */
-                playing = true;
-                if (vpIdleWatchTimer) {
-                  clearTimeout(vpIdleWatchTimer);
-                  vpIdleWatchTimer = null;
-                }
-                if (gen === vpPlayGen && vpLive)
-                  vpLive.style.visibility = "";
-              }
-            },
-            onError: function () { vpIdleFail(gen, idx); }
-          }
-        });
-      }).catch(function () { vpIdleFail(gen, idx); });
-      return;
-    }
-    vpStopLive(); vpIdleKind = src.kind;
-    if (src.kind === "hls") {
-      vpClip = "live:" + src.url; vpLoaded = true;
-      vpLoading = false;
-      vpVideo.muted = true;
-      if (vpVideo.src !== src.url) {
-        vpVideo.src = src.url;
-        try { vpVideo.load(); } catch (e) {}
-      }
-      vpPlayAttemptAt = 0;
-      vpTryPlay(gen);
-      /* if the stream never starts, hand over */
-      setTimeout(function () {
-        if (vpCity && vpMode === "idle" && gen === vpPlayGen &&
-            vpIdleKind === "hls" &&
-            (vpVideo.paused || vpVideo.readyState < 2))
-          vpIdleFail(gen, idx);
-      }, 9000);
-      return;
-    }
-    /* fallback: Godzilla film scene, muted */
     vpIdleLast = src.name;
     vpSetClip(src.name, src.title);
     vpAnchorCity();
@@ -1127,6 +943,7 @@
     if (vpLoaded && vpVideo.src) play();
     else vpLoad().then(play).catch(function () {
       if (!vpCity || vpMode !== "idle" || gen !== vpPlayGen) return;
+      vpIdleBad[idx] = true;
       vpIdleFails++;
       vpIdleTimer = setTimeout(vpIdleNext,
         vpIdleFails >= VP_IDLE_SOURCES.length ? 30000 : 1200);
@@ -1157,8 +974,7 @@
     if (vpSync && vpSync.timer) clearInterval(vpSync.timer);
     if (vpVideo) vpVideo.pause();
     vpDuck(false);
-    vpStopLive();
-    if (vp) {
+        if (vp) {
       vp.style.display = "none";
       vp.classList.remove("hv-vp-city");
     }
@@ -1201,8 +1017,7 @@
       try { vpVideo.currentTime = 0; } catch (e) {}
     }
     vpDuck(false);
-    vpStopLive();
-    vp.style.display = "none";
+        vp.style.display = "none";
     /* v6.74: the loaded clip stays in the per-clip cache
        so the next scene starts on the model's clock
        instead of after a reload. Only the element lets
@@ -1224,8 +1039,7 @@
          event clip; do not steal the picture back. */
       if (vpPickOverEvent === name) return;
       buildVideoPlayer();
-      vpStopLive();
-      vpMode = "event";
+            vpMode = "event";
       if (vpIdleTimer) { clearTimeout(vpIdleTimer); vpIdleTimer = null; }
       vpSetClip(name, title);
       vpStopSync();
@@ -1253,60 +1067,13 @@
       if (vpCity) vpPlayIdle();
       else closeVideoPlayer();
     },
-    /* v6.94 (Shoma 10:37): post-landfall society
-       uses the player too -- each beat (emergency
-       broadcast, evacuation, traffic regulation,
-       government announcement, JSDF deployment and
-       attack, the news carrying it, citizens
-       reacting) cuts the picture to the news caster
-       or the live camera with the beat as the window
-       title. Muted idle only: it never interrupts a
-       beam / ship-chase event clip and never ducks
-       the BGM or holds the audio session. */
-    newsFlash: function (title, srcIndex) {
-      if (!vpCity || vpMode === "event") return false;
-      /* v7.203: society beats used to cut away from a
-         channel he had just picked, so the selection
-         looked broken. His pick stays until he picks
-         another or the emergency state flips. */
-      if (vpUserPick) return false;
-      buildVideoPlayer();
-      if (title) vpEmergencyTitle = title;
-      vpIdleIndex = ((srcIndex == null ? 0 : srcIndex) %
-        VP_IDLE_SOURCES.length + VP_IDLE_SOURCES.length) %
-        VP_IDLE_SOURCES.length;
-      vpPlayIdle();
-      var t = vp.querySelector(".hv-vp-title");
-      if (t && title) t.textContent = title;
-      vpClipTitle = title || vpClipTitle;
-      return true;
-    },
-    /* v7.12: all channels emergency news while he is
-       here. Switching on cuts away from the live
-       camera / film fallback at once; switching off
-       restores the normal rotation title. */
-    setEmergency: function (on) {
-      on = !!on;
-      if (on === vpEmergency) return;
-      vpEmergency = on;
-      if (on) vpUserPick = false;
-      if (!vpCity || vpMode === "event" || !vp) return;
-      if (on) {
-        vpEmergencyTitle = "臨時ニュース";
-        if (!VP_IDLE_SOURCES[vpIdleIndex] ||
-            !VP_IDLE_SOURCES[vpIdleIndex].news) {
-          vpIdleIndex = 0;
-          vpPlayIdle();
-          return;
-        }
-        var t = vp.querySelector(".hv-vp-title");
-        if (t) t.textContent = vpEmergencyTitle;
-        vpClipTitle = vpEmergencyTitle;
-      } else {
-        var t2 = vp.querySelector(".hv-vp-title");
-        if (t2) t2.textContent = "Video Player";
-      }
-    },
+    /* v7.296: news/live beats no longer cut the picture
+       away. These entry points stay as no-ops so city
+       event code keeps its calls; film scenes and the
+       Godzilla event clips are never interrupted by a
+       news caster or live camera. */
+    newsFlash: function () { return false; },
+    setEmergency: function () {},
     /* v7.12: the film's own clock, for the model to
        slave its phase to (beam sync). */
     eventTime: function (name) {
@@ -1620,17 +1387,9 @@
     /* rotation / fail timers must not fire off-screen;
        idle restarts fresh on return instead */
     if (vpIdleTimer) { clearTimeout(vpIdleTimer); vpIdleTimer = null; }
-    if (vpIdleWatchTimer) {
-      clearTimeout(vpIdleWatchTimer); vpIdleWatchTimer = null;
-    }
     if (vpVideo && !vpVideo.paused && !vpVideo.ended) {
       vpResumeOnShow = true;
       try { vpVideo.pause(); } catch (e) {}
-    }
-    if (vpYtPlayer) {
-      /* the YouTube iframe was never paused on hide */
-      vpResumeOnShow = true;
-      try { vpYtPlayer.pauseVideo(); } catch (e) {}
     }
     vpDuck(false);
     /* same-type sweep: any other <video> in the app
