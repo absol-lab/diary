@@ -1107,7 +1107,7 @@ function damplowApplyPersonalVisibility(){
     if(damplowLockPending!=='__start-unlock') damplowLockClose(); /* v7.151: login gate stays up in normal display too */
     const fab=document.getElementById('fab'); if(fab) fab.style.display='none';
     const tc=document.getElementById('topcount'); if(tc) tc.textContent='';
-    if(DAMPLOW_LOCK_VIEWS[currentView] || currentView==='assets') showView('home');
+    if(DAMPLOW_LOCK_VIEWS[currentView]) showView('home'); /* v7.281: assets stays public */
   }
   return visible;
 }
@@ -1216,7 +1216,7 @@ function showView(v){
      tapping one leaves the city (no top-right x any more).
      Locked tabs close it too, then the password gate opens. */
   if(window.__damplowCityOpen && window.HVSimCity && HVSimCity.close) HVSimCity.close();
-  if((DAMPLOW_LOCK_VIEWS[v] || v==='assets') && !damplowPersonalVisible()){
+  if(DAMPLOW_LOCK_VIEWS[v] && !damplowPersonalVisible()){ /* v7.281: assets is public */
     damplowApplyPersonalVisibility();
     if(!DAMPLOW_LOCK_VIEWS[currentView]) return;
     v='home';
