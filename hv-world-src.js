@@ -298,7 +298,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       scale: [0.274, 0.304, 0.274], tint: [1.0, 0.72, 0.68],
       colliderR: 0.30, walkClip: "DrunkWalk", walkNatural: 0.8,
       repertoire: ["Tired", "FoldArms", "Reach", "Idle",
-        "FoldArms", "Tired", "Reach"] }
+        "FoldArms", "Tired", "Reach"] },
+    { key: "housePlayer", clip: "Idle", x: 7.0, z: 13.2,
+      dir: -Math.PI / 2, room: "entrance", player: true,
+      repertoire: ["Idle"] }
   ];
   // SCALE STANDARD (v4.82): 1 world unit = 1 metre. The person is
   // PERSON_H = 1.86m tall and every object is sized in real metres
@@ -454,6 +457,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return Math.hypot(a.x - b.x, a.y - b.y);
     }
     function clampR(r) {
+      if (mode() === "play")
+        return playState.view === "first" ? 3 :
+          Math.max(1.6, Math.min(6, r));
       var lo = mode() === "person" ? 1.2 : 3;
       return Math.max(lo, Math.min(40, r));
     }
@@ -469,7 +475,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     wrap.addEventListener("pointerdown", function (e) {
       if (mode() === "surveil" || editing()) return;
       if (e.target.closest && e.target.closest(
-          "button,input,a,.hv-room-controls,#hvVideoWin")) return;
+          "button,input,a,.hv-room-controls,#hvVideoWin,.hv-play-ui")) return;
       // v6.00: a primary pointerdown while points are still
       // tracked can only mean the old gesture's pointerup was
       // swallowed (iOS system gesture / notification / app
@@ -3147,7 +3153,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14)
         return;
       if (e.target.closest && e.target.closest(
-          "button,input,a,.hv-room-controls,#hvVideoWin"))
+          "button,input,a,.hv-room-controls,#hvVideoWin,.hv-play-ui"))
         return;
       var rect = canvas.getBoundingClientRect();
       var hit = scene.pick(e.clientX - rect.left,
@@ -5888,7 +5894,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (performance.now() - d.t > 450) return;
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14) return;
       if (e.target.closest && e.target.closest(
-          "button,input,a,.hv-room-controls,#hvVideoWin")) return;
+          "button,input,a,.hv-room-controls,#hvVideoWin,.hv-play-ui")) return;
       var rect = canvas.getBoundingClientRect();
       var hit = scene.pick(e.clientX - rect.left,
         e.clientY - rect.top, function (m) {
@@ -6184,7 +6190,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         if (Math.hypot(e.clientX - d.x,
             e.clientY - d.y) > 14) return;
         if (e.target.closest && e.target.closest(
-            "button,input,a,.hv-room-controls,#hvVideoWin"))
+            "button,input,a,.hv-room-controls,#hvVideoWin,.hv-play-ui"))
           return;
         var rect = canvas.getBoundingClientRect();
         var hit = scene.pick(e.clientX - rect.left,
@@ -8979,6 +8985,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var p5PayloadB64 = null, p5MaterialsByName = {};
   var houseConstantines = HOUSE_CLONES.map(function (c, i) {
     return { key: c.key, _key: c.key, clip: c.clip,
+      player: !!c.player,
       persona: c.persona || "constantine",
       height: c.height || 1.86, camY: c.camY || 1.25,
       camRadius: c.camRadius || 2.8, scale: c.scale || null,
@@ -9280,7 +9287,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // (another room, the camp, outside), through doors, on the
     // same grid routes and collision rules as the main three.
     houseConstantines.forEach(function (clone, ci) {
-      if (!clone.ready) return;
+      if (!clone.ready) {
+        // the playable body can move before its model lands;
+        // camera, collision and doors do not wait for the mesh
+        if (clone.player)
+          updatePlayClone(clone, dt, now,
+            clone.mode === "drag" || clone.mode === "perch");
+        return;
+      }
       if (!clone._rep) {
         clone._rep = (clone.repertoire || [clone.clip, "Idle",
           "FoldArms", "Taunt", "Guitar", "Charleston", "Dancing",
@@ -9316,6 +9330,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           clone._collider.z = clone.z;
         }
         clone._groundY = groundYAt(clone.x, clone.z);
+        return;
+      }
+      if (clone.player) {
+        updatePlayClone(clone, dt, now, heldClone);
         return;
       }
       // The pervert always keeps a clear distance from the brat.
@@ -10479,7 +10497,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!wrap.contains(e.target)) return;
     if (e.target.closest && e.target.closest(
         "button,input,a,.hv-room-controls,.win95-window," +
-        "#hvVideoWin")) return;
+        "#hvVideoWin,.hv-play-ui")) return;
     var p = dragPick(e);
     if (!p) return; // empty ground: camera keeps the gesture
     dragPending = { p: p, id: e.pointerId,
@@ -16335,7 +16353,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       (camMode === "free" || camMode === "doll") ? 3 : 0.9,
       Math.min(40, camera.radius));
     camera.inertialRadiusOffset = 0; // v5.17: zoom never coasts
-    camera.beta = Math.max(0.18, Math.min(1.25, camera.beta)); // v5.15: see upperBetaLimit
+    camera.beta = Math.max(0.18, Math.min(
+      camMode === "play" && playState.view === "first" ? 1.95 : 1.25,
+      camera.beta)); // v5.15: see upperBetaLimit
     if (!isFinite(camera.alpha)) camera.alpha = 0.8;
     if (!isFinite(camera.beta)) camera.beta = 0.95;
     if (!isFinite(camera.radius)) camera.radius = 37;
@@ -16398,134 +16418,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         pz > r[1] - pad && pz < r[3] + pad;
     });
   }
-  // Swept-circle slide: substep the move (max 4cm/step, so no
-  // drag speed can tunnel) and push out of every wall segment;
-  // the tangential remainder keeps sliding along the wall.
-  // Push-out keeps the side the move started on, so a camera
-  // that entered by zooming is not ejected through the wall.
-  function slidePlan(from, to, segs, M) {
-    var dx = to[0] - from[0], dz = to[1] - from[1];
-    var dist = Math.hypot(dx, dz);
-    var steps = Math.max(1, Math.min(240, Math.ceil(dist / 0.04)));
-    var px = from[0], pz = from[1];
-    for (var st = 0; st < steps; st++) {
-      px += dx / steps; pz += dz / steps;
-      for (var iter = 0; iter < 3; iter++) {
-        for (var i = 0; i < segs.length; i++) {
-          var sg = segs[i].seg;
-          var vx = sg[2] - sg[0], vz = sg[3] - sg[1];
-          var len2 = vx * vx + vz * vz || 1;
-          var tt = Math.max(0, Math.min(1,
-            ((px - sg[0]) * vx + (pz - sg[1]) * vz) / len2));
-          var cx2 = sg[0] + vx * tt, cz2 = sg[1] + vz * tt;
-          var ox = px - cx2, oz = pz - cz2;
-          var d = Math.hypot(ox, oz);
-          if (d >= M) continue;
-          if (tt > 0.001 && tt < 0.999) {
-            // wall body: stay on the side we came from
-            var vl = Math.sqrt(len2);
-            var nx = -vz / vl, nz = vx / vl;
-            var sideFrom = (from[0] - cx2) * nx + (from[1] - cz2) * nz;
-            if (sideFrom < 0) { nx = -nx; nz = -nz; }
-            px = cx2 + nx * M; pz = cz2 + nz * M;
-          } else if (d > 0.0001) {
-            px = cx2 + ox / d * M; pz = cz2 + oz / d * M;
-          } else {
-            var vl2 = Math.sqrt(len2);
-            px = cx2 - vz / vl2 * M; pz = cz2 + vx / vl2 * M;
-          }
-        }
-      }
-    }
-    return [px, pz];
-  }
-  function collideCamera() {
-    var pos = camPos();
-    var px = OX - pos.x, pz = pos.z + OZ;
-    var tx = OX - camera.target.x, tz = camera.target.z + OZ;
-    if (!prevCamPlan) {
-      prevCamPlan = [px, pz]; prevCamTargetPlan = [tx, tz];
-      prevCamRadius = camera.radius; prevCamY = pos.y;
-      return;
-    }
-    var jump = Math.hypot(px - prevCamPlan[0], pz - prevCamPlan[1]);
-    var tJump = Math.hypot(tx - prevCamTargetPlan[0],
-      tz - prevCamTargetPlan[1]);
-    if (jump > 6 || tJump > 6) { // mode switch / teleport: free
-      prevCamPlan = [px, pz]; prevCamTargetPlan = [tx, tz];
-      prevCamRadius = camera.radius; prevCamY = pos.y;
-      return;
-    }
-    var camWasIn = planInsideBld(prevCamPlan[0], prevCamPlan[1], 0.02);
-    var camIn = planInsideBld(px, pz, 0.02);
-    var zoomOut = camera.radius > prevCamRadius + 0.02;
-    var zoomIn = camera.radius < prevCamRadius - 0.02;
-    // Exterior walls block orbiting/panning from inside (and
-    // entering by orbit/pan from outside), but pinch zoom may
-    // pass them: dollhouse zoom-through stays as before.
-    // Interior walls always block while the camera is inside.
-    function pickSegs(y) {
-      var out = [];
-      for (var i = 0; i < WALL_SEGS_CAM.length; i++) {
-        var s2 = WALL_SEGS_CAM[i];
-        if (y > s2.h + 0.05 && prevCamY > s2.h + 0.05) continue;
-        if (s2.ext) {
-          if (camWasIn && !zoomOut) out.push(s2);
-          else if (!camWasIn && camIn && !zoomIn && !zoomOut) out.push(s2);
-        } else if (camWasIn || camIn) out.push(s2);
-      }
-      return out;
-    }
-    // target: panning inside must not drag the look point
-    // through a wall either (doors are gaps, so it can pass)
-    var tgtWasIn = planInsideBld(prevCamTargetPlan[0],
-      prevCamTargetPlan[1], 0.02);
-    // v5.11: in person mode the target IS a person; it must be
-    // allowed to cross walls/doors or the follow gets stuck at
-    // the first wall and that person is never reached
-    if (camMode !== "person" && tgtWasIn && camWasIn && tJump > 0.0001) {
-      var tSegs = pickSegs(camera.target.y);
-      if (tSegs.length) {
-        var nt = slidePlan(prevCamTargetPlan, [tx, tz], tSegs, 0.06);
-        if (Math.hypot(nt[0] - tx, nt[1] - tz) > 0.001) {
-          camera.target.x = OX - nt[0];
-          camera.target.z = nt[1] - OZ;
-          tx = nt[0]; tz = nt[1];
-          pos = camPos(); px = OX - pos.x; pz = pos.z + OZ;
-          camIn = planInsideBld(px, pz, 0.02);
-        }
-      }
-    }
-    var segs = pickSegs(pos.y);
-    var moved = false;
-    if (segs.length && jump > 0.0001) {
-      var np = slidePlan(prevCamPlan, [px, pz], segs, 0.18);
-      if (Math.hypot(np[0] - px, np[1] - pz) > 0.001) {
-        px = np[0]; pz = np[1]; moved = true;
-      }
-    } else if (segs.length && camIn) {
-      // standing still inside a wall margin (mode switch landing):
-      // ease out to the nearest side once
-      var np2 = slidePlan([px, pz], [px, pz], segs, 0.18);
-      if (Math.hypot(np2[0] - px, np2[1] - pz) > 0.001) {
-        px = np2[0]; pz = np2[1]; moved = true;
-      }
-    }
-    if (moved) {
-      var wx = OX - px, wz = pz - OZ;
-      var ox2 = wx - camera.target.x, oy = pos.y - camera.target.y,
-          oz2 = wz - camera.target.z;
-      var r = Math.hypot(ox2, oy, oz2);
-      if (r >= 0.2) {
-        camera.radius = r;
-        camera.alpha = Math.atan2(oz2, ox2);
-        camera.beta = Math.acos(Math.max(-1, Math.min(1, oy / r)));
-        pos = camPos(); px = OX - pos.x; pz = pos.z + OZ;
-      }
-    }
-    prevCamPlan = [px, pz]; prevCamTargetPlan = [tx, tz];
-    prevCamRadius = camera.radius; prevCamY = pos.y;
-  }
+  // v7.321: dead camera-collision code (slidePlan/collideCamera,
+  // unused since the v5.11 free camera passes through walls)
+  // removed to keep the shipped bundle under the push limit.
   var lastWallKey = "";
   function updateWalls() {
     sanitizeCamera();
@@ -16644,7 +16539,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
     transparentSides = Object.keys(sides).sort();
   }
-  var camMode = "free"; // free | person | doll | surveil
+  var camMode = "free"; // free | person | doll | surveil | play
   var surveilIdx = 0;
   // Fixed mounts at ceiling corners (plan x/z + height y) with a
   // fixed look direction (tx/ty/tz). The camera sits AT the mount
@@ -17099,9 +16994,355 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     camera.alpha = Math.atan2(Math.sin(best.ang), -Math.cos(best.ang));
     prevCamPlan = null; // teleport: next frame starts fresh
   }
+
+  /* Playable house character (Shoma 2026-12-18 16:11):
+     one extra Constantine clone (existing person5 payload,
+     no new model/download) driven by a left thumb stick.
+     Right-side drag keeps the house camera gesture for look;
+     the view button switches third/first person without
+     moving the body. Movement goes through movePerson(), so
+     walls, furniture, people and closed doors use the same
+     collision/door-hold rules as every resident. */
+  var playState = {
+    view: "third", thirdRadius: 3.2,
+    joyX: 0, joyY: 0, joyId: null, keys: {},
+    seated: false, seat: null, seatAnim: null
+  };
+  function playClone() { return cloneByKey("housePlayer"); }
+  function playInput() {
+    var x = playState.joyX, y = playState.joyY;
+    if (playState.keys.left) x -= 1;
+    if (playState.keys.right) x += 1;
+    if (playState.keys.up) y -= 1;
+    if (playState.keys.down) y += 1;
+    var m = Math.hypot(x, y);
+    if (m > 1) { x /= m; y /= m; m = 1; }
+    return { x: x, y: y, mag: m,
+      run: !!playState.keys.run };
+  }
+  function resetPlayInput() {
+    playState.joyX = 0; playState.joyY = 0;
+    playState.joyId = null; playState.keys = {};
+    if (window.__damplowPlayResetKnob)
+      window.__damplowPlayResetKnob();
+  }
+  function showPlayHint(text) {
+    ensurePlayUI();
+    if (window.__damplowPlayHint)
+      window.__damplowPlayHint(text);
+  }
+  function syncPlayUI() {
+    ensurePlayUI();
+    var p = playClone();
+    if (p && p.node)
+      p.node.setEnabled(!(camMode === "play" &&
+        playState.view === "first"));
+    if (window.__damplowPlaySync)
+      window.__damplowPlaySync(camMode === "play",
+        playState.view, playState.seated);
+  }
+  /* The stick/buttons DOM lives in app-home.js (shell side):
+     the world bundle is at the push size limit, and the shell
+     already owns overlays like photo mode. Hooks:
+     __damplowPlayEnsure/Sync/Hint/ResetKnob. */
+  function ensurePlayUI() {
+    if (window.__damplowPlayEnsure)
+      window.__damplowPlayEnsure();
+  }
+  function applyPlayBetaLimits() {
+    camera.lowerBetaLimit =
+      camMode === "play" && playState.view === "first"
+        ? 0.35 : 0.12;
+    camera.upperBetaLimit =
+      camMode === "play" && playState.view === "first"
+        ? 1.95 : 1.25;
+  }
+  function enterPlayMode(prevMode, restored) {
+    ensurePlayUI();
+    resetPlayInput();
+    applyPlayBetaLimits();
+    var p = playClone();
+    if (p && !restored) {
+      camera.alpha = -p.dir;
+      if (playState.view === "first") {
+        camera.beta = 1.50; camera.radius = 3;
+      } else {
+        camera.beta = 1.05;
+        camera.radius = playState.thirdRadius || 3.2;
+      }
+    } else if (playState.view === "first") {
+      camera.radius = 3;
+      camera.beta = Math.max(0.35, Math.min(1.95, camera.beta));
+    } else {
+      camera.radius = Math.max(1.6, Math.min(6, camera.radius));
+      camera.beta = Math.max(0.35, Math.min(1.25, camera.beta));
+    }
+    clearCamInertia();
+    syncPlayUI();
+    if (!restored)
+      showPlayHint("左スティックで移動、右側ドラッグで見る。" +
+        "ドアは開いてから通る。");
+    updatePlayCamera(0);
+  }
+  function exitPlayMode() {
+    resetPlayInput();
+    var p = playClone();
+    if (p) {
+      p.speedGoal = 0;
+      if (p.mode === "walk") p.mode = "idle";
+      p.goal = null; p.path = [];
+      if (p.node) p.node.setEnabled(true);
+    }
+    camera.beta = Math.max(0.18, Math.min(1.25, camera.beta));
+    camera.lowerBetaLimit = 0.12;
+    camera.upperBetaLimit = 1.25;
+    if (window.__damplowPlaySync)
+      window.__damplowPlaySync(false,
+        playState.view, playState.seated);
+  }
+  function togglePlayView() {
+    if (playState.view === "third") {
+      playState.thirdRadius =
+        Math.max(1.6, Math.min(6, camera.radius));
+      playState.view = "first";
+      camera.beta = Math.max(1.15,
+        Math.min(1.75, camera.beta + 0.42));
+      camera.radius = 3;
+    } else {
+      playState.view = "third";
+      camera.beta = Math.max(0.55,
+        Math.min(1.20, camera.beta - 0.42));
+      camera.radius = playState.thirdRadius || 3.2;
+    }
+    applyPlayBetaLimits();
+    clearCamInertia();
+    syncPlayUI();
+    updatePlayCamera(0);
+    showPlayHint(playState.view === "first"
+      ? "1人称。右側ドラッグで見回す。"
+      : "3人称。右側ドラッグで回り込む。");
+  }
+  function playSeats() {
+    var seats = [{
+      name: "ソファ", x: 6.9, z: 10.52, dir: Math.PI / 2,
+      standX: 6.9, standZ: 9.92, rootY: -0.34
+    }];
+    CAMP_CHAIRS.forEach(function (c, i) {
+      seats.push({
+        name: "焚き火の椅子", x: c.x, z: c.z, dir: c.dir,
+        standX: c.x - Math.cos(c.dir) * 0.62,
+        standZ: c.z - Math.sin(c.dir) * 0.62,
+        rootY: -0.34, chair: i
+      });
+    });
+    return seats;
+  }
+  function startPlaySeatAnim(p, seat, sitting) {
+    playState.seatAnim = {
+      t: 0, dur: 0.65, sitting: sitting, seat: seat,
+      fromX: p.x, fromZ: p.z, fromDir: p.dir,
+      fromY: p._rootY || 0,
+      toX: sitting ? seat.x : seat.standX,
+      toZ: sitting ? seat.z : seat.standZ,
+      toDir: seat.dir,
+      toY: sitting ? seat.rootY : 0
+    };
+    p.mode = "idle"; p.goal = null; p.path = [];
+    p.speedGoal = 0; p.speedCur = 0;
+  }
+  function togglePlaySit() {
+    var p = playClone();
+    if (!p || playState.seatAnim) return;
+    if (p.mode === "drag" || p.mode === "perch") {
+      showPlayHint("降りてから座れる。");
+      return;
+    }
+    if (playState.seated && playState.seat) {
+      startPlaySeatAnim(p, playState.seat, false);
+      return;
+    }
+    var best = null, bd = 1e9;
+    playSeats().forEach(function (seat) {
+      var d = Math.hypot(seat.standX - p.x,
+        seat.standZ - p.z);
+      if (d < bd) { bd = d; best = seat; }
+    });
+    if (!best || bd > 1.35) {
+      showPlayHint("ソファか焚き火の椅子の前に立つと座れる。");
+      return;
+    }
+    playState.seat = best;
+    startPlaySeatAnim(p, best, true);
+  }
+  function updatePlayClone(p, dt, now, held) {
+    var input = playInput();
+    var controlled = camMode === "play" && !held;
+    if (held) {
+      playState.seated = false; playState.seat = null;
+      playState.seatAnim = null; p._rootY = 0;
+    }
+    if (playState.seatAnim && !held) {
+      var a = playState.seatAnim;
+      a.t += dt;
+      var k = Math.max(0, Math.min(1, a.t / a.dur));
+      var e = k * k * (3 - 2 * k);
+      p.x = a.fromX + (a.toX - a.fromX) * e;
+      p.z = a.fromZ + (a.toZ - a.fromZ) * e;
+      p.dir = a.fromDir + angDiff(a.toDir, a.fromDir) * e;
+      p._rootY = a.fromY + (a.toY - a.fromY) * e;
+      p.mode = "idle"; p.speedGoal = 0; p.speedCur = 0;
+      p._cur = a.sitting && k > 0.45 && p.clips.ReadSit
+        ? "ReadSit" : "Idle";
+      if (k >= 1) {
+        playState.seated = a.sitting;
+        if (!a.sitting) playState.seat = null;
+        playState.seatAnim = null;
+        syncPlayUI();
+      }
+    } else if (playState.seated && !held) {
+      p.mode = "idle"; p.speedGoal = 0; p.speedCur = 0;
+      p._cur = p.clips.ReadSit ? "ReadSit" : "Idle";
+      if (controlled && input.mag > 0.28)
+        startPlaySeatAnim(p, playState.seat, false);
+    } else if (controlled && input.mag > 0.12) {
+      var fx = Math.cos(camera.alpha);
+      var fz = -Math.sin(camera.alpha);
+      var rx = -fz, rz = fx;
+      var mx = fx * -input.y + rx * input.x;
+      var mz = fz * -input.y + rz * input.x;
+      var mm = Math.hypot(mx, mz) || 1;
+      mx /= mm; mz /= mm;
+      var wantDir = Math.atan2(mz, mx);
+      var maxTurn = 7.5 * dt;
+      p.dir += Math.max(-maxTurn,
+        Math.min(maxTurn, angDiff(wantDir, p.dir)));
+      p.mode = "walk";
+      p.goal = { x: p.x + mx * 2.2, z: p.z + mz * 2.2 };
+      p.path = []; p.finalGoal = null;
+      var baseSpeed = input.run || input.mag > 0.86
+        ? 2.35 : 1.35;
+      p.speedGoal = baseSpeed *
+        Math.max(0.25, Math.min(1, input.mag));
+      if (p._doorHold) p.speedGoal = 0;
+      p._cur = "Idle";
+    } else {
+      p.speedGoal = 0;
+      if (p.mode === "walk" && p.speedCur < 0.04) {
+        p.mode = "idle"; p.goal = null; p.path = [];
+      }
+      if (!held) p._cur = "Idle";
+    }
+    var accel = p.speedGoal > p.speedCur ? 3.2 : 4.5;
+    p.speedCur += Math.max(-accel * dt,
+      Math.min(accel * dt, p.speedGoal - p.speedCur));
+    if (p.speedCur < 0.001 && p.speedGoal === 0)
+      p.speedCur = 0;
+    if (!playState.seatAnim && !playState.seated)
+      movePerson(p, dt);
+    var walking = p.mode === "walk" && p.speedCur > 0.04;
+    var wantBlend = walking ? 1 : 0;
+    p.blend += Math.max(-dt / 0.28,
+      Math.min(dt / 0.28, wantBlend - p.blend));
+    p._fade = 1;
+    var doorDw = ((p._doorHold ||
+      (p._doorPlayUntil && now < p._doorPlayUntil)) &&
+      p.clips.OpenDoor) ? 0.92 : 0;
+    var walkClip = p.clips[p.walkClip] || p.clips.Walking;
+    if (walkClip) {
+      if (!walkClip.isPlaying) walkClip.start(true, 1.0);
+      walkClip.speedRatio = Math.max(0.05,
+        p.speedCur / p.walkNatural);
+    }
+    Object.keys(p.clips).forEach(function (n) {
+      var w = 0;
+      if (n === "OpenDoor") w = doorDw;
+      else if (n === p.walkClip)
+        w = p.blend * (1 - doorDw);
+      else if (n === p._cur)
+        w = (1 - p.blend) * (1 - doorDw);
+      p.clips[n].setWeightForAllAnimatables(w);
+      if (w > 0 && !p.clips[n].isPlaying)
+        p.clips[n].start(true, 1.0);
+    });
+    if (p._collider) {
+      p._collider.x = p.x; p._collider.z = p.z;
+    }
+    p._groundY = (p._groundY || 0) +
+      (groundYAt(p.x, p.z) - (p._groundY || 0)) *
+      Math.min(1, dt * 8);
+    if (p.root) {
+      p.root.position.set(OX - p.x,
+        (p._groundY || 0) + (p._dragY || 0) +
+        (p._rootY || 0), p.z - OZ);
+      p.root.rotation.x = 0;
+      p._rotY = Math.atan2(-Math.cos(p.dir), Math.sin(p.dir));
+      p._rotTarget = p._rotY; p._baseRotY = p._rotY;
+      p.root.rotation.y = p._rotY;
+    }
+  }
+  function updatePlayCamera(dt) {
+    var p = playClone();
+    if (!p) return;
+    ensurePlayUI();
+    if (playState.view === "first") {
+      camera.radius = 3;
+      camera.beta = Math.max(0.35,
+        Math.min(1.95, camera.beta));
+      var eyeY = (p._groundY || 0) + (p._dragY || 0) +
+        (p._rootY || 0) + 1.62;
+      var sb = Math.sin(camera.beta);
+      camera.target.set(
+        OX - p.x - 3 * sb * Math.cos(camera.alpha),
+        eyeY - 3 * Math.cos(camera.beta),
+        p.z - OZ - 3 * sb * Math.sin(camera.alpha));
+    } else {
+      camera.radius = Math.max(1.6,
+        Math.min(6, camera.radius));
+      camera.beta = Math.max(0.35,
+        Math.min(1.25, camera.beta));
+      var tx = OX - p.x;
+      var ty = (p._groundY || 0) + (p._dragY || 0) +
+        (p._rootY || 0) + 1.25;
+      var tz = p.z - OZ;
+      var k = dt > 0 ? 1 - Math.exp(-dt * 9) : 1;
+      camera.target.x += (tx - camera.target.x) * k;
+      camera.target.y += (ty - camera.target.y) * k;
+      camera.target.z += (tz - camera.target.z) * k;
+    }
+    syncPlayUI();
+  }
+  document.addEventListener("keydown", function (e) {
+    if (camMode !== "play") return;
+    var t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" ||
+        t.isContentEditable)) return;
+    var k = (e.key || "").toLowerCase();
+    if (k === "w" || k === "arrowup") playState.keys.up = true;
+    else if (k === "s" || k === "arrowdown") playState.keys.down = true;
+    else if (k === "a" || k === "arrowleft") playState.keys.left = true;
+    else if (k === "d" || k === "arrowright") playState.keys.right = true;
+    else if (k === "shift") playState.keys.run = true;
+    else if (k === "v") { togglePlayView(); return; }
+    else if (k === "e") { togglePlaySit(); return; }
+    else return;
+    e.preventDefault();
+  });
+  document.addEventListener("keyup", function (e) {
+    var k = (e.key || "").toLowerCase();
+    if (k === "w" || k === "arrowup") playState.keys.up = false;
+    else if (k === "s" || k === "arrowdown") playState.keys.down = false;
+    else if (k === "a" || k === "arrowleft") playState.keys.left = false;
+    else if (k === "d" || k === "arrowright") playState.keys.right = false;
+    else if (k === "shift") playState.keys.run = false;
+  });
+  window.addEventListener("blur", resetPlayInput);
+
   var savedFreeCam = null;
   function setCamMode(mode) {
-    if (mode === "lab") { goLab(); return; }
+    if (mode === "lab") {
+      if (camMode === "play") exitPlayMode();
+      goLab(); syncButtons(); return;
+    }
     // v5.14 (Shoma video): zooming in left the free camera in a
     // degenerate close-up (white wall / sky / fog filling the
     // frame); surveillance looked fine but returning to free
@@ -17109,6 +17350,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // when leaving it, restore it on return, and pull back out
     // of any extreme close-up so the world is always in frame.
     var prevMode = camMode;
+    if (mode === "play" && camMode === "play") {
+      togglePlayView(); syncButtons(); updateWalls(); return;
+    }
+    if (prevMode === "play" && mode !== "play") exitPlayMode();
     // v5.15: only a sane view is worth restoring. Saving a
     // degenerate white close-up and restoring it on return
     // was one path that kept the world white.
@@ -17131,6 +17376,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       setFloorMode("both");
       camera.alpha = 0.8; camera.beta = 0.7; camera.radius = 38;
       camera.target.set(-3.5, 0.9, -0.5);
+    } else if (mode === "play") {
+      enterPlayMode(prevMode);
     } else if (mode === "person") {
       snapPersonCam();
     } else if (mode === "surveil") {
@@ -17451,6 +17698,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             z: +(camera.target.z + OZ).toFixed(2) },
           inside: planInsideBld(OX - p.x, p.z + OZ, 0.02) },
         wallMode: wallMode, floorMode: floorMode, planHouse: planHouse.active, camMode: camMode, lightOn: lightOn,
+        play: (function () { var q = playClone(); return {
+          view: playState.view, seated: playState.seated,
+          x: q ? +q.x.toFixed(2) : null,
+          z: q ? +q.z.toFixed(2) : null,
+          dir: q ? +q.dir.toFixed(3) : null,
+          speed: q ? +q.speedCur.toFixed(2) : null,
+          doorHold: !!(q && q._doorHold) }; })(),
         environment: envState,
         reflections: { textures: reflectionTextures.length,
           mirror: true, glassSides: Object.keys(glassReflection) },
@@ -18258,9 +18512,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return personCamList().map(function (e) { return e.key; });
     },
     setCamMode: function (mode) {
-      if (["free", "person", "doll", "surveil", "lab"].indexOf(mode) < 0) throw new Error("camMode");
+      if (["free", "person", "doll", "surveil", "play", "lab"].indexOf(mode) < 0) throw new Error("camMode");
       if (mode === "surveil" && camMode === "surveil") surveilIdx++;
       setCamMode(mode); return window.HVWorld.getState();
+    },
+    togglePlayView: function () {
+      if (camMode !== "play") setCamMode("play");
+      else togglePlayView();
+      return window.HVWorld.getState();
+    },
+    setPlayInput: function (x, y) {
+      playState.joyX = Math.max(-1, Math.min(1, +x || 0));
+      playState.joyY = Math.max(-1, Math.min(1, +y || 0));
+    },
+    playSitToggle: function () {
+      if (camMode !== "play") setCamMode("play");
+      togglePlaySit();
+      return window.HVWorld.getState();
     },
     getCamSens: function () {
       return { rot: camSens.rot, zoom: camSens.zoom, pan: camSens.pan };
@@ -18407,7 +18675,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       else bar.appendChild(b);
       return b;
     }
-    [["person", "人物"], ["doll", "ドールハウス"], ["surveil", "監視カメラ"], ["free", "自由"]].forEach(function (pair) {
+    [["play", "操作"], ["person", "人物"], ["doll", "ドールハウス"], ["surveil", "監視カメラ"], ["free", "自由"]].forEach(function (pair) {
       camBtns[pair[0]] = mkBtn(pair[1], function () { window.HVWorld.setCamMode(pair[0]); }, HV_ICON[pair[0]]);
     });
     wallBtn = mkBtn("壁透過", function () {
@@ -18666,8 +18934,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       peopleSaveList().forEach(function (e) {
         var q = e.p;
         if (!isFinite(q.x) || !isFinite(q.z)) return;
+        var saveX = q.x, saveZ = q.z;
+        if (e.key === "housePlayer" && playState.seated &&
+            playState.seat) {
+          saveX = playState.seat.standX;
+          saveZ = playState.seat.standZ;
+        }
         out.people[e.key] = {
-          x: +q.x.toFixed(2), z: +q.z.toFixed(2),
+          x: +saveX.toFixed(2), z: +saveZ.toFixed(2),
           dir: +(q.dir || 0).toFixed(3),
           mode: q.mode === "fight" ? "idle" : q.mode,
           goal: q.finalGoal ? { x: +q.finalGoal.x.toFixed(2),
@@ -18691,6 +18965,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           ty: +camera.target.y.toFixed(3),
           tz: +camera.target.z.toFixed(3),
           personKey: pcEntry ? pcEntry.key : null,
+          playView: playState.view,
           surveilIdx: surveilIdx, floor: floorMode };
       } catch (camErr) {}
       localStorage.setItem(PEOPLE_SAVE_KEY, JSON.stringify(out));
@@ -18761,7 +19036,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!c || !isFinite(c.alpha) || !isFinite(c.beta) ||
         !isFinite(c.radius) || !isFinite(c.tx) ||
         !isFinite(c.ty) || !isFinite(c.tz)) return false;
-    var modes = ["free", "person", "doll", "surveil"];
+    var modes = ["free", "person", "doll", "surveil", "play"];
     camMode = modes.indexOf(c.mode) >= 0 ? c.mode : "free";
     if (isFinite(c.surveilIdx)) surveilIdx = c.surveilIdx | 0;
     camera.alpha = c.alpha; camera.beta = c.beta;
@@ -18771,8 +19046,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     prevCamPlan = null;
     if (camMode === "person" && c.personKey)
       pendingPersonCamKey = c.personKey;
+    if (c.playView === "first" || c.playView === "third")
+      playState.view = c.playView;
     if (camMode === "surveil") applySurveilCam();
     else releaseSurveilCam();
+    if (camMode === "play") enterPlayMode("restore", true);
     sanitizeCamera();
     updateSurveilUI(); syncButtons(); updateWalls();
     return true;
@@ -19184,6 +19462,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       camera.target.y += (ty - camera.target.y) * k;
       camera.target.z += (tz - camera.target.z) * k;
     }
+    if (camMode === "play") updatePlayCamera(dt);
     updateWalls();
     updateGlassReflectionPlanes();
     if (diagLevel !== 3 && (frameNo % 240) === 0) {

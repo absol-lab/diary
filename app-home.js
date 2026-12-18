@@ -61,6 +61,8 @@ function hvBuildLines(wrote, days){
   const el=$('hvHitokoto'); if(el) el.innerHTML=hvLines[hvLineIdx];
 }
 function hvNextLine(){
+  var playUi=document.querySelector('.hv-play-ui');
+  if(playUi && playUi.style.display!=='none') return;
   if(!hvLines.length) return;
   hvLineIdx=(hvLineIdx+1)%hvLines.length;
   const hk=$('hvHitokoto'); if(hk) hk.innerHTML=hvLines[hvLineIdx]; /* v5.08: element was removed from the card; tap threw */
@@ -1772,7 +1774,8 @@ function renderHome(){
     houseGuitar: 'ギターコンスタンティン',
     houseCharleston: '踊るコンスタンティン',
     houseKid: 'クソガキコンスタンティン',
-    housePervert: 'ど変態コンスタンティン'
+    housePervert: 'ど変態コンスタンティン',
+    housePlayer: '操作コンスタンティン'
   };
   var PM_ROOMS = { living: 'リビング', kitchen: '台所', bath: '風呂場',
     atelier: 'アトリエ', camp: '焚き火のそば', corridor: '廊下',
@@ -2598,5 +2601,124 @@ function renderHome(){
     frameRect: pmFrameRect, frames: PM_FRAMES,
     curveLut: pmCurveLut, applyCurves: pmApplyCurves,
     clampCurves: pmClampCurves, outputSize: pmOutputSize
+  };
+})();
+
+/* Playable character UI (Shoma 2026-12-18 16:11): the stick
+   and buttons live shell-side because the world bundle is at
+   the push size limit. hv-world owns the body, camera and
+   collision; this only draws controls and forwards input
+   through HVWorld.setPlayInput / togglePlayView /
+   playSitToggle. */
+(function () {
+  if (window.__damplowPlayEnsure) return;
+  var ui = null, knob = null, viewBtn = null, sitBtn = null,
+      hint = null, hintTimer = 0, joyId = null;
+  function ensure() {
+    if (ui) return;
+    var host = document.getElementById('hvRoomTap');
+    if (!host) return;
+    ui = document.createElement('div');
+    ui.className = 'hv-play-ui';
+    ui.style.cssText = 'position:absolute;inset:0;' +
+      'pointer-events:none;z-index:30;display:none;' +
+      '-webkit-touch-callout:none;user-select:none;' +
+      '-webkit-user-select:none';
+    hint = document.createElement('div');
+    hint.style.cssText = 'position:absolute;left:50%;' +
+      'bottom:172px;transform:translateX(-50%);' +
+      'max-width:82%;padding:5px 9px;background:#c0c0c0;' +
+      'color:#000;border:2px outset #fff;font-size:12px;' +
+      'line-height:1.35;text-align:center;opacity:0;' +
+      'transition:opacity .25s;pointer-events:none';
+    ui.appendChild(hint);
+    var stick = document.createElement('div');
+    stick.setAttribute('aria-label', '移動スティック');
+    stick.style.cssText = 'position:absolute;left:18px;' +
+      'bottom:64px;width:112px;height:112px;border-radius:50%;' +
+      'background:rgba(192,192,192,.58);' +
+      'border:2px solid rgba(255,255,255,.85);' +
+      'box-shadow:inset 0 0 0 2px rgba(0,0,0,.35);' +
+      'pointer-events:auto;touch-action:none';
+    knob = document.createElement('div');
+    knob.style.cssText = 'position:absolute;left:50%;top:50%;' +
+      'width:48px;height:48px;border-radius:50%;' +
+      'background:#c0c0c0;border:2px outset #fff;' +
+      'transform:translate(-50%,-50%);pointer-events:none';
+    stick.appendChild(knob);
+    ui.appendChild(stick);
+    function mkBtn(label, bottom, fn) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = label;
+      b.className = 'hv-kenney-btn win95-btn';
+      b.style.cssText = 'position:absolute;right:18px;' +
+        'bottom:' + bottom + 'px;width:104px;height:44px;' +
+        'font-size:14px;pointer-events:auto;touch-action:none';
+      b.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation(); fn();
+      });
+      ui.appendChild(b);
+      return b;
+    }
+    viewBtn = mkBtn('視点:3人称', 120, function () {
+      if (window.HVWorld) HVWorld.togglePlayView();
+    });
+    sitBtn = mkBtn('座る', 64, function () {
+      if (window.HVWorld) HVWorld.playSitToggle();
+    });
+    function point(e) {
+      var r = stick.getBoundingClientRect();
+      var dx = e.clientX - (r.left + r.width / 2);
+      var dy = e.clientY - (r.top + r.height / 2);
+      var max = 38, m = Math.hypot(dx, dy);
+      if (m > max) { dx = dx / m * max; dy = dy / m * max; }
+      knob.style.transform = 'translate(calc(-50% + ' +
+        dx + 'px),calc(-50% + ' + dy + 'px))';
+      if (window.HVWorld)
+        HVWorld.setPlayInput(dx / max, dy / max);
+    }
+    stick.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      joyId = e.pointerId;
+      try { stick.setPointerCapture(e.pointerId); } catch (err) {}
+      point(e);
+    });
+    stick.addEventListener('pointermove', function (e) {
+      if (joyId !== e.pointerId) return;
+      e.preventDefault(); e.stopPropagation(); point(e);
+    });
+    function end(e) {
+      if (joyId !== e.pointerId) return;
+      e.preventDefault(); e.stopPropagation();
+      joyId = null;
+      knob.style.transform = 'translate(-50%,-50%)';
+      if (window.HVWorld) HVWorld.setPlayInput(0, 0);
+    }
+    stick.addEventListener('pointerup', end);
+    stick.addEventListener('pointercancel', end);
+    host.appendChild(ui);
+  }
+  window.__damplowPlayEnsure = ensure;
+  window.__damplowPlaySync = function (visible, view, seated) {
+    ensure();
+    if (!ui) return;
+    ui.style.display = visible ? '' : 'none';
+    if (viewBtn) viewBtn.textContent =
+      view === 'first' ? '視点:1人称' : '視点:3人称';
+    if (sitBtn) sitBtn.textContent = seated ? '立つ' : '座る';
+  };
+  window.__damplowPlayHint = function (text) {
+    ensure();
+    if (!hint) return;
+    hint.textContent = text;
+    hint.style.opacity = '1';
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(function () {
+      hint.style.opacity = '0';
+    }, 2600);
+  };
+  window.__damplowPlayResetKnob = function () {
+    joyId = null;
+    if (knob) knob.style.transform = 'translate(-50%,-50%)';
   };
 })();
