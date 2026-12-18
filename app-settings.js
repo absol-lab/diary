@@ -325,6 +325,16 @@ const FEEDBACK_OWNER_KEYS='diaryStandalone.feedbackOwnerKeys';
 const FEEDBACK_POSTERS=['しょまん','とびた','ゆうき'];
 let feedbackSending=false;
 let feedbackLastItems=[];
+/* v7.284 (Shoma 2026-12-18 11:54): feedback can carry one
+   photo. The image is re-encoded on the device as JPEG
+   (which also drops EXIF/location data), capped at 1280px
+   on the long side and about 0.18MB, then stored inline as
+   item.photo so the append-only feedback file and watcher
+   stay light. */
+const FEEDBACK_PHOTO_MAX_BYTES=180000;
+const FEEDBACK_PHOTO_MAX_DIM=1280;
+let feedbackPhotoDraft=null;
+let feedbackPhotoBusy=false;
 function feedbackPoster(){
   try{ let v=localStorage.getItem(FEEDBACK_POSTER)||'';
     if(v==='たくみ'){ v='とびた'; try{ localStorage.setItem(FEEDBACK_POSTER,v); }catch(e){} }
@@ -346,6 +356,131 @@ function feedbackOutbox(){
 function feedbackSaveOutbox(a){
   try{ localStorage.setItem(FEEDBACK_OUTBOX, JSON.stringify(a)); }catch(e){}
 }
+
+function feedbackPhotoValid(photo){
+  return !!(photo && typeof photo==='object' &&
+    typeof photo.data==='string' &&
+    /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(photo.data) &&
+    photo.data.length<=280000 &&
+    Number(photo.w)>0 && Number(photo.h)>0 &&
+    Number(photo.w)<=FEEDBACK_PHOTO_MAX_DIM &&
+    Number(photo.h)<=FEEDBACK_PHOTO_MAX_DIM);
+}
+function feedbackPhotoBytes(data){
+  const body=String(data||'').split(',')[1]||'';
+  return Math.floor(body.length*3/4);
+}
+function feedbackPhotoDraftHTML(){
+  if(!feedbackPhotoDraft) return '';
+  const mb=(feedbackPhotoBytes(feedbackPhotoDraft.data)/1000000).toFixed(2);
+  return '<div style="margin-top:10px"><img src="'+feedbackPhotoDraft.data+'" alt="添付する写真" '+
+    'style="display:block;max-width:220px;max-height:220px;width:auto;height:auto;border:1px solid var(--line);object-fit:contain;background:#fff">'+
+    '<div class="syncstat" style="margin-top:6px">写真を添付するよ（約'+mb+'MB）。位置情報は送らない。</div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+
+    '<button type="button" class="btn" onclick="feedbackPhotoChoose()">差し替える</button>'+
+    '<button type="button" class="btn" onclick="feedbackPhotoClear()">写真を外す</button></div></div>';
+}
+function feedbackPhotoRenderDraft(){
+  const el=$('feedbackphotodraft');
+  if(el) el.innerHTML=feedbackPhotoDraftHTML();
+  const btn=$('feedbackphotobtn');
+  if(btn) btn.textContent=feedbackPhotoDraft?'写真を差し替える':'写真を選ぶ';
+}
+function feedbackPhotoChoose(){
+  const input=$('feedbackphotoinput');
+  if(input) input.click();
+}
+function feedbackPhotoClear(){
+  feedbackPhotoDraft=null;
+  const input=$('feedbackphotoinput');
+  if(input) input.value='';
+  feedbackPhotoRenderDraft();
+  const st=$('feedbackstat');
+  if(st) st.textContent='写真を外したよ。';
+}
+async function feedbackPhotoLoadBitmap(file){
+  if(window.createImageBitmap){
+    try{ return await createImageBitmap(file,{imageOrientation:'from-image'}); }catch(e){}
+    try{ return await createImageBitmap(file); }catch(e){}
+  }
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((resolve,reject)=>{
+      const im=new Image();
+      im.onload=()=>resolve(im);
+      im.onerror=()=>reject(new Error('image load'));
+      im.src=url;
+    });
+    return img;
+  }finally{
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+}
+async function feedbackPhotoPick(input){
+  const file=input && input.files && input.files[0];
+  const st=$('feedbackstat');
+  if(!file) return;
+  if(feedbackPhotoBusy) return;
+  if(file.size>25*1000000){
+    if(st) st.textContent='写真が大きすぎるよ。25MB以下の写真を選んでね。';
+    input.value=''; return;
+  }
+  if(file.type && file.type.indexOf('image/')!==0){
+    if(st) st.textContent='写真ファイルを選んでね。';
+    input.value=''; return;
+  }
+  feedbackPhotoBusy=true;
+  if(st) st.textContent='写真を小さくしているよ…';
+  try{
+    const bmp=await feedbackPhotoLoadBitmap(file);
+    const srcW=bmp.width||bmp.naturalWidth, srcH=bmp.height||bmp.naturalHeight;
+    if(!srcW || !srcH) throw new Error('image size');
+    let scale=Math.min(1,FEEDBACK_PHOTO_MAX_DIM/Math.max(srcW,srcH));
+    let data='', w=0, h=0;
+    for(let attempt=0; attempt<8; attempt++){
+      w=Math.max(1,Math.round(srcW*scale));
+      h=Math.max(1,Math.round(srcH*scale));
+      const canvas=document.createElement('canvas');
+      canvas.width=w; canvas.height=h;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#fff'; ctx.fillRect(0,0,w,h);
+      ctx.drawImage(bmp,0,0,w,h);
+      const quality=Math.max(.42,.82-attempt*.07);
+      data=canvas.toDataURL('image/jpeg',quality);
+      if(feedbackPhotoBytes(data)<=FEEDBACK_PHOTO_MAX_BYTES) break;
+      scale*=.78;
+    }
+    if(bmp.close) bmp.close();
+    if(feedbackPhotoBytes(data)>FEEDBACK_PHOTO_MAX_BYTES) throw new Error('image too large after compression');
+    feedbackPhotoDraft={data:data,w:w,h:h,bytes:feedbackPhotoBytes(data)};
+    feedbackPhotoRenderDraft();
+    if(st) st.textContent='写真を付けたよ。送る前に差し替えや取り消しもできる。';
+  }catch(e){
+    if(st) st.textContent='この写真は読み込めなかった。別の写真を選んでね。';
+  }finally{
+    feedbackPhotoBusy=false;
+    input.value='';
+  }
+}
+function feedbackPhotoOpen(id){
+  const item=feedbackLastItems.find(x=>x && x.id===id && feedbackPhotoValid(x.photo));
+  if(!item) return;
+  feedbackPhotoClose();
+  const wrap=document.createElement('div');
+  wrap.id='feedbackphotooverlay';
+  wrap.setAttribute('role','dialog');
+  wrap.setAttribute('aria-label','フィードバック写真');
+  wrap.style.cssText='position:fixed;inset:0;z-index:10030;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(18px + env(safe-area-inset-top,0px)) 14px calc(18px + env(safe-area-inset-bottom,0px));box-sizing:border-box';
+  wrap.innerHTML='<img src="'+item.photo.data+'" alt="フィードバック写真" style="max-width:100%;max-height:calc(100dvh - 120px);object-fit:contain;background:#fff">'+
+    '<button type="button" class="btn" style="margin-top:14px" onclick="feedbackPhotoClose()">閉じる</button>';
+  wrap.addEventListener('click',e=>{ if(e.target===wrap) feedbackPhotoClose(); });
+  document.body.appendChild(wrap);
+}
+function feedbackPhotoClose(){
+  const el=$('feedbackphotooverlay');
+  if(el) el.remove();
+}
+
 /* v7.205 (Shoma 2026-12-18 04:39): feedback that an update
    has dealt with gets its check automatically in the log.
    The link lives in the changelog, not in the feedback file
@@ -387,6 +522,11 @@ function feedbackPanelHTML(){
     '<div class="segrow" style="margin-bottom:12px">'+FEEDBACK_POSTERS.map(n=>'<button type="button" class="seg feedbackposter'+(poster===n?' on':'')+'" data-poster="'+n+'" onclick="feedbackSetPoster(\''+n+'\')">'+n+'</button>').join('')+'</div>'+
     '<div class="setlabel">意見・気づいたこと</div>'+
     '<textarea class="textin" id="feedbacktext" rows="6" maxlength="2000" placeholder="自由に書いてね" style="width:100%;box-sizing:border-box;resize:vertical;font-size:16px;line-height:1.5"></textarea>'+
+    '<div class="setlabel" style="margin-top:14px">写真（任意）</div>'+
+    '<input type="file" id="feedbackphotoinput" accept="image/*" style="display:none" onchange="feedbackPhotoPick(this)">'+
+    '<div class="setrow" style="margin-top:8px"><button type="button" class="btn" id="feedbackphotobtn" onclick="feedbackPhotoChoose()">写真を選ぶ</button></div>'+
+    '<div class="syncstat">写真は端末側で自動で小さくしてから送るよ。位置情報は送らない。</div>'+
+    '<div id="feedbackphotodraft">'+feedbackPhotoDraftHTML()+'</div>'+
     '<div class="setrow" style="margin-top:12px"><button class="btn primary" id="feedbacksend" onclick="feedbackSend()">送る</button></div>'+
     '<div class="syncstat" id="feedbackstat">'+(pending?('未送信が'+pending+'件あるよ。送れるようになったら自動で送るね。'):'')+'</div>'+
     '</div>'+
@@ -522,7 +662,8 @@ async function feedbackSend(){
   const poster=feedbackPoster();
   if(!poster){ if(st) st.textContent='投稿主を選んでね。'; return; }
   const text=(ta?ta.value:'').trim();
-  if(!text){ if(st) st.textContent='何か書いてから送ってね。'; return; }
+  if(feedbackPhotoBusy){ if(st) st.textContent='写真の準備が終わってから送ってね。'; return; }
+  if(!text && !feedbackPhotoDraft){ if(st) st.textContent='何か書くか、写真を選んでから送ってね。'; return; }
   const item={
     id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),
     at:Date.now(),
@@ -531,11 +672,13 @@ async function feedbackSend(){
     version:(typeof APP_VERSION!=='undefined'?APP_VERSION:''),
     ua:navigator.userAgent.slice(0,160)
   };
+  if(feedbackPhotoDraft && feedbackPhotoValid(feedbackPhotoDraft)) item.photo=Object.assign({},feedbackPhotoDraft);
   const ownerKey=feedbackNewOwnerKey();
   const ownerHash=await feedbackHash(ownerKey);
   if(ownerHash){ item.ownerHash=ownerHash; feedbackSaveOwnerKey(item.id,ownerKey); }
   const box=feedbackOutbox(); box.push(item); feedbackSaveOutbox(box);
   if(ta) ta.value='';
+  feedbackPhotoDraft=null; feedbackPhotoRenderDraft();
   if(btn) btn.disabled=true;
   if(st) st.textContent='送信中…';
   const ok=await feedbackFlush();
@@ -585,12 +728,15 @@ async function feedbackLoadList(){
         : (dv
           ? '<span style="font-weight:bold;color:#0a6b0a">［x］対応済み'+(dv?' v'+esc(dv):'')+'</span>　'
           : '<span style="color:var(--muted)">［ ］</span>　');
+      const photoBtn=feedbackPhotoValid(x.photo)
+        ? '<div style="margin-top:8px"><button type="button" aria-label="写真を大きく見る" onclick="feedbackPhotoOpen(\''+escA(x.id)+'\')" style="padding:0;border:1px solid var(--line);background:#fff;cursor:pointer'+(isCancelled?';opacity:.45':'')+'"><img src="'+x.photo.data+'" alt="フィードバック写真" loading="lazy" style="display:block;width:160px;height:120px;object-fit:cover"></button><div class="syncstat">写真をタップすると大きく見られるよ。</div></div>'
+        : '';
       const cancelBtn=feedbackCanCancel(x,cancelled)
         ? '<div style="margin-top:6px"><button type="button" class="btn" onclick="feedbackCancel(\''+escA(x.id)+'\')">取り消す</button></div>'
         : '';
       return '<div style="padding:10px 2px;border-bottom:1px solid var(--line);color:var(--text)">'+
         '<div style="color:var(--muted);font-size:13px">'+check+esc(when)+(x.name?'・'+esc(x.name):'')+(x.version?'・v'+esc(x.version):'')+(x.pending?'・未送信':'')+'</div>'+
-        '<div style="white-space:pre-wrap;line-height:1.6'+(isCancelled?';opacity:.55;text-decoration:line-through':'')+'">'+esc(x.text||'')+'</div>'+cancelBtn+'</div>';
+        '<div style="white-space:pre-wrap;line-height:1.6'+(isCancelled?';opacity:.55;text-decoration:line-through':'')+'">'+esc(x.text||(feedbackPhotoValid(x.photo)?'（写真）':''))+'</div>'+photoBtn+cancelBtn+'</div>';
     }).join('');
   }catch(e){ el.textContent='読み込めなかった。'; }
 }
