@@ -225,8 +225,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var mat = m.material;
     mat.maxSimultaneousLights = hvLightCap;
     /* v7.108 (Shoma 2026-12-17 17:17, v7.102 screenshot:
-       nobody is affected by the lighting, The World looks
-       awful -- dark silhouettes beside a white table).
+       nobody is affected by the lighting -- dark silhouettes
+       beside a white table).
        Imported characters are PBRMaterial, the house shell
        is StandardMaterial, and there is no environment
        texture, so PBR direct response keeps the 1/pi
@@ -274,15 +274,31 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   var campFlames = [];
   var bonfireBaseIntensity = 2.6;
-  // Three newest Constantines stay in the house, each performing a
-  // different new clip (Taunt_Gesture + Mesh2Motion 113 library).
+  // House Constantines reuse the person5 payload (no extra
+  // download). v7.312 (Shoma 2026-12-18 14:32): the brat is
+  // 1.12m with a large coat/head read; the pervert is 1.90m,
+  // thin, hunched and close. Scale is per clone, never shared.
   var HOUSE_CLONES = [
     { key: "houseTaunt", clip: "Taunt", x: 8.7, z: 8.1,
       dir: -Math.PI / 2, room: "living" },
     { key: "houseGuitar", clip: "Guitar", x: 19.2, z: 7.2,
       dir: Math.PI, room: "atelier" },
     { key: "houseCharleston", clip: "Charleston", x: 9.95, z: 14.3,
-      dir: -Math.PI / 2, room: "kitchen" }
+      dir: -Math.PI / 2, room: "kitchen" },
+    { key: "houseKid", clip: "Taunt", x: 17.8, z: 10.6,
+      dir: Math.PI, room: "atelier", persona: "kid",
+      height: 1.12, camY: 0.72, camRadius: 2.2, cruise: 1.05,
+      scale: [0.210, 0.1795, 0.210], tint: [0.78, 0.88, 1.0],
+      colliderR: 0.26, walkClip: "Walking", walkNatural: 0.62,
+      repertoire: ["Taunt", "FoldArms", "Charleston", "Dancing",
+        "Taunt", "PickUp", "Throw", "Idle", "Moonwalk"] },
+    { key: "housePervert", clip: "Tired", x: 11.7, z: 8.15,
+      dir: Math.PI, room: "living", persona: "pervert",
+      height: 1.90, camY: 1.25, camRadius: 2.8, cruise: 0.55,
+      scale: [0.274, 0.304, 0.274], tint: [1.0, 0.72, 0.68],
+      colliderR: 0.30, walkClip: "DrunkWalk", walkNatural: 0.8,
+      repertoire: ["Tired", "FoldArms", "Reach", "Idle",
+        "FoldArms", "Tired", "Reach"] }
   ];
   // SCALE STANDARD (v4.82): 1 world unit = 1 metre. The person is
   // PERSON_H = 1.86m tall and every object is sized in real metres
@@ -1723,7 +1739,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       -c.dir, { supportTop: 0.46 });
   });
   HOUSE_CLONES.forEach(function (c) {
-    cylC("houseConstantine:" + c.key, c.x, c.z, 0.34, 0, 1.86);
+    cylC("houseConstantine:" + c.key, c.x, c.z,
+      c.colliderR || 0.34, 0, c.height || 1.86);
   });
   // corridor portraits + living mirror (proud of the wall face)
   [4.6, 6.4, 11.6].forEach(function (px) {
@@ -2021,29 +2038,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ["footL", "mixamorig:LeftFoot", "mixamorig:LeftToeBase", 0.075],
       ["thighR", "mixamorig:RightUpLeg", "mixamorig:RightLeg", 0.11],
       ["calfR", "mixamorig:RightLeg", "mixamorig:RightFoot", 0.09],
-      ["footR", "mixamorig:RightFoot", "mixamorig:RightToeBase", 0.075]],
-    person7: [["head", "Head_jnt_040", "Mask_jnt_041", 0.14],
-      ["upperArmL", "L_Shoulder_jnt_042", "L_Shoulder_jnt6_048", 0.06],
-      ["forearmL", "L_Shoulder_jnt6_048", "L_Hand_jnt_055", 0.05],
-      ["upperArmR", "R_Shoulder_jnt_071", "R_Shoulder_jnt6_077", 0.06],
-      ["forearmR", "R_Shoulder_jnt6_077", "R_Hand_jnt_084", 0.05],
-      ["thighL", "L_UpperLeg_jnt_02", "L_UpperLeg_jnt12_014", 0.08],
-      ["calfL", "L_UpperLeg_jnt12_014", "L_UpperLeg_jnt22_024", 0.06],
-      ["footL", "L_UpperLeg_jnt22_024", "L_UpperLeg_jnt24_026", 0.05],
-      ["thighR", "R_UpperLeg_jnt_0100", "R_UpperLeg_jnt12_0112", 0.08],
-      ["calfR", "R_UpperLeg_jnt12_0112", "R_UpperLeg_jnt22_0122", 0.06],
-      ["footR", "R_UpperLeg_jnt22_0122", "R_UpperLeg_jnt24_0124", 0.05]],
-    person8: [["head", "\u9996", "\u982d", 0.14],
-      ["upperArmL", "\u8155.L", "\u3072\u3058.L", 0.08],
-      ["forearmL", "\u3072\u3058.L", "\u624b\u9996.L", 0.07],
-      ["upperArmR", "\u8155.R", "\u3072\u3058.R", 0.08],
-      ["forearmR", "\u3072\u3058.R", "\u624b\u9996.R", 0.07],
-      ["thighL", "\u8db3.L", "\u3072\u3056.L", 0.11],
-      ["calfL", "\u3072\u3056.L", "\u8db3\u9996.L", 0.09],
-      ["footL", "\u8db3\u9996.L", "\u3064\u307e\u5148.L", 0.075],
-      ["thighR", "\u8db3.R", "\u3072\u3056.R", 0.11],
-      ["calfR", "\u3072\u3056.R", "\u8db3\u9996.R", 0.09],
-      ["footR", "\u8db3\u9996.R", "\u3064\u307e\u5148.R", 0.075]]
+      ["footR", "mixamorig:RightFoot", "mixamorig:RightToeBase", 0.075]]
   };
   /* v5.89: collision entries / segments / exceptions are
      pooled and refilled in place. resolveCollisions runs
@@ -2068,10 +2063,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       p._down > 0 || (p.mode === "fight" && (p._pitch || 0) > 0.85);
     var seg = out || {};
     seg.name = "body";
+    var bodyH = p.height || 1.86;
     if (lying) {
       seg.ax = cx + fx * 0.12; seg.az = cz + fz * 0.12;
-      seg.bx = cx - fx * 1.58; seg.bz = cz - fz * 1.58;
-      seg.y0 = rootY + 0.08; seg.y1 = rootY + 0.62; seg.r = 0.29;
+      seg.bx = cx - fx * bodyH * 0.85;
+      seg.bz = cz - fz * bodyH * 0.85;
+      seg.y0 = rootY + 0.08;
+      seg.y1 = rootY + Math.min(0.62, bodyH * 0.42);
+      seg.r = bodyH < 1.4 ? 0.21 : 0.29;
       return seg;
     }
     var sitting = (p._act && p._act.kind === "toilet" &&
@@ -2079,9 +2078,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       p.readPhase === "campRead" || p._campSit;
     seg.ax = cx - lx * 0.16; seg.az = cz - lz * 0.16;
     seg.bx = cx + lx * 0.16; seg.bz = cz + lz * 0.16;
-    seg.y0 = rootY + (sitting ? 0.05 : 0.14);
-    seg.y1 = rootY + (sitting ? 1.38 : 1.70);
-    seg.r = sitting ? 0.20 : 0.175;
+    seg.y0 = rootY + (sitting ? 0.05 : Math.min(0.14, bodyH * 0.1));
+    seg.y1 = rootY + (sitting ? Math.min(1.38, bodyH * 0.78)
+      : bodyH * 0.91);
+    seg.r = sitting ? 0.20 : (bodyH < 1.4 ? 0.14 : 0.175);
     return seg;
   }
   function personExceptions(key, p, out) {
@@ -2139,21 +2139,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       (typeof hBones !== "undefined" && hBones) || _emptyBones, false);
     addDef("person5", person5, person5Root,
       (typeof p5Bones !== "undefined" && p5Bones) || _emptyBones, false);
-    if (typeof person7 !== "undefined" && person7 &&
-        typeof ppReady !== "undefined" && ppReady)
-      addDef("person7", person7, person7Root,
-        (typeof ppBones !== "undefined" && ppBones) || _emptyBones, false);
-    if (typeof person8 !== "undefined" && person8 &&
-        typeof daReady !== "undefined" && daReady)
-      addDef("person8", person8, person8Root,
-        (typeof daBones !== "undefined" && daBones) || _emptyBones, false);
     /* v5.88: clones join the solver too -- wall/floor
        correction and person separation apply to them,
        not only to the main three. */
     if (typeof houseConstantines !== "undefined" && houseConstantines)
       houseConstantines.forEach(function (c) {
         if (c.ready && c.root)
-          addDef(c.key, c, c.root, _emptyBones, true);
+          addDef(c.key, c, c.root, c.bones || _emptyBones, true);
       });
     /* a held cushion is part of the holder's silhouette: it
        must not be carried through a wall or furniture either */
@@ -2161,8 +2153,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var holderKey = cit && cit.held
       ? (cit.thrownBy === "constantine2" ? "person3"
         : cit.thrownBy === "human4" ? "person4"
-        : cit.thrownBy === "puppet" ? "person7"
-        : cit.thrownBy === "diegoAsbr" ? "person8" : "person5") : null;
+        : cit.thrownBy || "person5") : null;
     _entriesOut.length = 0;
     for (var di = 0; di < n; di++) {
       var d = defs[di];
@@ -2177,7 +2168,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (d.clone) /* synthetic foot: floor correction target */
         nextSegment(entry, "footClone", d.p.x, d.p.z, d.p.x, d.p.z,
           (d.p._groundY || 0) + 0.035, (d.p._groundY || 0) + 0.09, 0.09);
-      (LIMB_DEFS[d.key] || _emptyArr).forEach(function (ld) {
+      (LIMB_DEFS[d.clone ? "person5" : d.key] || _emptyArr).forEach(function (ld) {
         var a = d.bones[ld[1]], b = d.bones[ld[2]];
         if (!a || !b) return;
         var pa = bonePlan(a, _boneA), pb = bonePlan(b, _boneB);
@@ -3319,17 +3310,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         collider: boxC("doorLeaf", d[0], d[1], 0.375, 0.025, 0, 2.0, 0) });
     });
   })();
-  /* Door traffic (Shoma 2026-12-16: nobody can get out, Diego
-     and the others jam in the doorway). Root cause: a doorway
+  /* Door traffic (Shoma 2026-12-16: nobody can get out,
+     people jam in the doorway). Root cause: a doorway
      is 0.85m wide and the body radius against walls is 0.34m,
      so a walker's centre can only pass within +-0.085m of the
      door centre -- but movePerson hard-projects walkers to
      0.62m apart. Two people meeting head-on in a doorway can
      therefore NEVER pass each other (max lateral offset 0.17m
      << 0.62m): they push each other back forever, and everyone
-     behind them queues into the jam. With the Puppet, the
-     second Diego and both Diegos hunting people across rooms,
-     head-on meetings at doors became constant. Fix: a doorway
+     behind them queues into the jam. With several residents
+     crossing rooms, head-on meetings at doors became constant. Fix: a doorway
      is single-occupancy -- the walker closest to crossing goes
      through, everyone else heading for the same door waits
      clear of it; someone idling IN a doorway steps aside when
@@ -3695,7 +3685,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // hold the approaching walker until the door is open
       // enough; he faces the door and plays the open motion
       /* v7.16 fix (Shoma: someone keeps doing the door motion /
-         Diego cannot get through): the hold used to require
+         a resident cannot get through): the hold used to require
          speedGoal > 0.01, but holding sets speedGoal to 0 in
          the person's own update later the same frame -- so the
          next frame the hold released, speedGoal came back, the
@@ -7356,10 +7346,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (typeof person3 !== "undefined" && person3) list.push(person3);
     if (typeof person4 !== "undefined" && person4) list.push(person4);
     if (typeof person5 !== "undefined" && person5) list.push(person5);
-    if (typeof person7 !== "undefined" && person7 &&
-        typeof ppReady !== "undefined" && ppReady) list.push(person7);
-    if (typeof person8 !== "undefined" && person8 &&
-        typeof daReady !== "undefined" && daReady) list.push(person8);
     if (typeof houseConstantines !== "undefined" && houseConstantines)
       houseConstantines.forEach(function (c) { list.push(c); });
     return list;
@@ -8469,13 +8455,29 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var p5PayloadB64 = null, p5MaterialsByName = {};
   var houseConstantines = HOUSE_CLONES.map(function (c, i) {
     return { key: c.key, _key: c.key, clip: c.clip,
+      persona: c.persona || "constantine",
+      height: c.height || 1.86, camY: c.camY || 1.25,
+      camRadius: c.camRadius || 2.8, scale: c.scale || null,
+      tint: c.tint || null, repertoire: c.repertoire || null,
+      walkClip: c.walkClip || "Walking",
+      walkNatural: c.walkNatural || 0.85,
+      cruiseBase: c.cruise || 0.8,
       x: c.x, z: c.z, dir: c.dir,
       room: c.room, ready: false, error: null, root: null, node: null,
-      clips: {}, weight: 0, dropWeight: 0, dropUntil: 0,
+      bones: {}, clips: {}, weight: 0, dropWeight: 0, dropUntil: 0,
       mode: "idle", goal: null, path: [], finalGoal: null,
-      speedCur: 0, speedGoal: 0, cruise: 0.8, blend: 0,
+      speedCur: 0, speedGoal: 0, cruise: c.cruise || 0.8, blend: 0,
+      _social: null, _socialUntil: 0, _avoidKidUntil: 0,
       nextDrop: performance.now() + 9000 + i * 5200 };
   });
+  function clonePlanToWorld(clone) {
+    if (!clone.root) return;
+    clone.root.position.set(OX - clone.x,
+      (clone._groundY || 0) + (clone._dragY || 0) +
+      (clone._rootY || 0), clone.z - OZ);
+    clone.root.rotation.y = Math.atan2(-Math.cos(clone.dir),
+      Math.sin(clone.dir));
+  }
   var p5Clips = {}; var P5_WALK_NATURAL = 0.85; // m/s, measured from clip foot travel
   function person5PlanToWorld() {
     person5Root.position.set(OX - person5.x,
@@ -8602,9 +8604,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }).catch(function (e) { p5Error = String(e && e.message || e); });
   }
   loadPerson5();
-  // House Constantines: same newest payload imported three more
-  // times (no extra download; materials shared with person5 where
-  // names match). Each has every clip; one new clip is primary.
+  // House Constantines: same newest payload imported for each
+  // clone (no extra download). Untinted clones share person5
+  // materials; tinted clones clone materials first so the brat
+  // and pervert colours never leak onto everybody else. Each
+  // clone receives every clip; one clip is primary.
   function loadHouseConstantines() {
     if (!p5PayloadB64) return;
     /* v5.84: clones import one at a time through the payload
@@ -8621,7 +8625,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             Math.atan2(-Math.cos(clone.dir), Math.sin(clone.dir));
           clone.node = new TransformNode(clone.key + "Model", scene);
           clone.node.parent = clone.root;
-          var scale = 1.86 / 6.238;
+          var baseScale = 1.86 / 6.238;
+          var tintMats = {};
           res.meshes.forEach(function (m) {
             if (!m.parent) m.parent = clone.node;
             m.isPickable = false; m.receiveShadows = true;
@@ -8629,10 +8634,28 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               addCaster(m);
             if (m.material && p5MaterialsByName[m.material.name])
               m.material = p5MaterialsByName[m.material.name];
-            else litPersonMesh(m, true);
+            if (clone.tint && m.material) {
+              var matName = m.material.name || "material";
+              if (!tintMats[matName]) {
+                var tm = m.material.clone(clone.key + "-" + matName);
+                ["albedoColor", "diffuseColor"].forEach(function (prop) {
+                  if (tm[prop]) {
+                    tm[prop] = tm[prop].clone();
+                    tm[prop].r *= clone.tint[0];
+                    tm[prop].g *= clone.tint[1];
+                    tm[prop].b *= clone.tint[2];
+                  }
+                });
+                tintMats[matName] = tm;
+              }
+              m.material = tintMats[matName];
+            }
+            litPersonMesh(m, true);
           });
+          clone.bones = {};
           res.transformNodes.forEach(function (n) {
             if (!n.parent) n.parent = clone.node;
+            clone.bones[n.name] = n;
           });
           (res.animationGroups || []).forEach(function (g) {
             clone.clips[g.name] = g;
@@ -8644,15 +8667,81 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             primary.setWeightForAllAnimatables(1);
             clone.weight = 1;
           }
-          clone.node.scaling.set(scale, scale, scale);
+          if (clone.scale)
+            clone.node.scaling.set(clone.scale[0], clone.scale[1],
+              clone.scale[2]);
+          else clone.node.scaling.set(baseScale, baseScale, baseScale);
           clone.node.rotation.y = 0;
           clone.ready = true;
+          if (typeof FIGHTERS !== "undefined")
+            FIGHTERS.forEach(function (f) {
+              if (f.p === clone) f.root = clone.root;
+            });
           refreshReflectionLists();
         }).catch(function (e) {
           clone.error = String(e && e.message || e);
         });
       });
     }, Promise.resolve()).then(function () { p5PayloadB64 = null; });
+  }
+
+  function cloneByKey(key) {
+    for (var i = 0; i < houseConstantines.length; i++)
+      if (houseConstantines[i].key === key) return houseConstantines[i];
+    return null;
+  }
+  function cloneSocialTarget(clone) {
+    var pool = allWalkers().filter(function (q) {
+      return q !== clone && q.key !== "houseKid" &&
+        q.key !== "housePervert" && q.mode !== "drag" &&
+        q.mode !== "perch" && q.mode !== "fight" && !q._houseEvent;
+    });
+    if (!pool.length) return null;
+    pool.sort(function (a, b) {
+      return Math.hypot(a.x - clone.x, a.z - clone.z) -
+        Math.hypot(b.x - clone.x, b.z - clone.z);
+    });
+    return pool[Math.floor(Math.random() *
+      Math.min(3, pool.length))];
+  }
+  function clonePointNear(clone, target, dist) {
+    var base = Math.atan2(clone.z - target.z, clone.x - target.x);
+    for (var i = 0; i < 12; i++) {
+      var a = base + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.45;
+      var x = target.x + Math.cos(a) * dist;
+      var z = target.z + Math.sin(a) * dist;
+      if (clearPoint(x, z, false) &&
+          Math.hypot(x - clone.x, z - clone.z) > 0.55)
+        return { x: x, z: z };
+    }
+    return null;
+  }
+  function cloneStartSocial(clone, now) {
+    var target = cloneSocialTarget(clone);
+    if (!target) return false;
+    var kind = clone.key === "houseKid" ? "tease" : "observe";
+    var goal = clonePointNear(clone, target,
+      kind === "tease" ? 1.18 : 2.05);
+    if (!goal || !setPath(clone, goal)) return false;
+    clone.cruise = clone.cruiseBase;
+    clone._social = { kind: kind, target: target, phase: "go" };
+    clone._socialUntil = now + 16000;
+    return true;
+  }
+  function cloneFleeFrom(clone, from, now) {
+    var a = Math.atan2(clone.z - from.z, clone.x - from.x);
+    for (var d = 3.2; d >= 1.6; d -= 0.4) {
+      var goal = { x: clone.x + Math.cos(a) * d,
+        z: clone.z + Math.sin(a) * d };
+      if (clearPoint(goal.x, goal.z, false) &&
+          setPath(clone, goal)) {
+        clone.cruise = clone.key === "houseKid" ? 1.18 : 0.72;
+        clone._social = { kind: "flee", target: from, phase: "go" };
+        clone._socialUntil = now + 12000;
+        return true;
+      }
+    }
+    return setPath(clone, pickDest(clone));
   }
   function updateHouseConstantines(dt, now) {
     // v5.10 (Shoma): nobody loops one clip in one spot forever.
@@ -8669,9 +8758,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     houseConstantines.forEach(function (clone, ci) {
       if (!clone.ready) return;
       if (!clone._rep) {
-        clone._rep = [clone.clip, "Idle", "FoldArms", "Taunt",
-          "Guitar", "Charleston", "Dancing", "Idle"]
-          .filter(function (n) { return clone.clips[n]; });
+        clone._rep = (clone.repertoire || [clone.clip, "Idle",
+          "FoldArms", "Taunt", "Guitar", "Charleston", "Dancing",
+          "Idle"]).filter(function (n) { return clone.clips[n]; });
         clone._cur = clone.clip; clone._prev = null;
         clone._until = now + 1500 + ci * 2200 + Math.random() * 2500; // v5.77 roam at once
         clone._fade = 1;
@@ -8695,8 +8784,62 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         clone._rotTarget = clone._rotY;
         clone._baseRotY = clone._rotY;
       }
+      if (clone.mode === "fight") {
+        clone.speedGoal = 0;
+        clone._social = null;
+        if (clone._collider) {
+          clone._collider.x = clone.x;
+          clone._collider.z = clone.z;
+        }
+        clone._groundY = groundYAt(clone.x, clone.z);
+        return;
+      }
+      // The pervert always keeps a clear distance from the brat.
+      var kidClone = cloneByKey("houseKid");
+      if (clone.key === "housePervert" && kidClone &&
+          !heldClone && now >= clone._avoidKidUntil &&
+          Math.hypot(kidClone.x - clone.x,
+            kidClone.z - clone.z) < 2.35) {
+        clone._avoidKidUntil = now + 5000;
+        clone._social = null;
+        if (cloneFleeFrom(clone, kidClone, now)) walking = true;
+      }
+      // Adults pull away when the pervert gets too close.
+      var pervertClone = cloneByKey("housePervert");
+      if (pervertClone && clone.key !== "housePervert" &&
+          clone.key !== "houseKid" && !heldClone &&
+          clone.mode === "idle" &&
+          Math.hypot(pervertClone.x - clone.x,
+            pervertClone.z - clone.z) < 1.22 &&
+          now >= (clone._pullAwayUntil || 0)) {
+        clone._pullAwayUntil = now + 9000;
+        if (cloneFleeFrom(clone, pervertClone, now)) walking = true;
+      }
+      if (clone._social && now > clone._socialUntil)
+        clone._social = null;
       if (!walking && !heldClone && now >= clone._until) {
-        if (Math.random() < 0.55) { // purposeful trips, longer rests
+        var social = clone._social;
+        if (social && social.phase === "taunt") {
+          clone._social = null;
+          if (cloneFleeFrom(clone, social.target, now))
+            walking = true;
+        } else if (social && social.phase === "observe") {
+          var creep = clonePointNear(clone, social.target, 1.38);
+          social.phase = "creep";
+          clone._socialUntil = now + 12000;
+          if (creep && setPath(clone, creep)) walking = true;
+          else clone._social = null;
+        } else if (social && social.phase === "creeped") {
+          clone._social = null;
+          if (cloneFleeFrom(clone, social.target, now))
+            walking = true;
+        } else if ((clone.key === "houseKid" ||
+            clone.key === "housePervert") &&
+            Math.random() < (clone.key === "houseKid" ? 0.52 : 0.62) &&
+            cloneStartSocial(clone, now)) {
+          walking = true;
+        } else if (Math.random() < 0.55) { // purposeful trips
+          clone.cruise = clone.cruiseBase;
           setPath(clone, pickDest(clone));
           walking = true;
         } else {
@@ -8747,9 +8890,49 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             if (!advanceWaypoint(clone)) {
               clone.goal = null; clone.mode = "idle";
               clone.speedGoal = 0;
-              clone._prev = "Walking";
-              clone._cur = clone._rep[
-                Math.floor(Math.random() * clone._rep.length)];
+              clone._prev = clone.walkClip;
+              var arrivedSocial = clone._social;
+              if (arrivedSocial && arrivedSocial.kind === "tease" &&
+                  arrivedSocial.phase === "go") {
+                arrivedSocial.phase = "taunt";
+                clone._cur = "Taunt";
+                clone.dir = Math.atan2(
+                  arrivedSocial.target.z - clone.z,
+                  arrivedSocial.target.x - clone.x);
+                clone._rotY = Math.atan2(-Math.cos(clone.dir),
+                  Math.sin(clone.dir));
+                clone._rotTarget = clone._rotY;
+                clone._baseRotY = clone._rotY;
+              } else if (arrivedSocial &&
+                  arrivedSocial.kind === "observe" &&
+                  arrivedSocial.phase === "go") {
+                arrivedSocial.phase = "observe";
+                clone._cur = Math.random() < 0.5 ? "FoldArms" : "Reach";
+                clone.dir = Math.atan2(
+                  arrivedSocial.target.z - clone.z,
+                  arrivedSocial.target.x - clone.x);
+                clone._rotY = Math.atan2(-Math.cos(clone.dir),
+                  Math.sin(clone.dir));
+                clone._rotTarget = clone._rotY;
+                clone._baseRotY = clone._rotY;
+              } else if (arrivedSocial &&
+                  arrivedSocial.kind === "observe" &&
+                  arrivedSocial.phase === "creep") {
+                arrivedSocial.phase = "creeped";
+                clone._cur = "Reach";
+                clone.dir = Math.atan2(
+                  arrivedSocial.target.z - clone.z,
+                  arrivedSocial.target.x - clone.x);
+                clone._rotY = Math.atan2(-Math.cos(clone.dir),
+                  Math.sin(clone.dir));
+                clone._rotTarget = clone._rotY;
+                clone._baseRotY = clone._rotY;
+              } else {
+                if (arrivedSocial && arrivedSocial.kind === "flee")
+                  clone._social = null;
+                clone._cur = clone._rep[
+                  Math.floor(Math.random() * clone._rep.length)];
+              }
               clone._fade = 0;
               var g2 = clone.clips[clone._cur];
               if (g2) {
@@ -8758,10 +8941,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
                   g2.from + Math.random() * (g2.to - g2.from) * 0.4,
                   g2.to);
               }
-              clone._until = now + 4000 + Math.random() * 8000; // v5.77
-              clone._baseRotY = Math.atan2(-Math.cos(clone.dir),
-                Math.sin(clone.dir));
-              clone._rotTarget = clone._baseRotY;
+              clone._until = now + (clone._social &&
+                clone._social.phase === "taunt" ? 2100
+                : clone._social && clone._social.phase === "observe"
+                ? 5200 : clone._social &&
+                clone._social.phase === "creeped" ? 3600
+                : 4000 + Math.random() * 8000);
+              if (!clone._social || clone._social.phase === "flee") {
+                clone._baseRotY = Math.atan2(-Math.cos(clone.dir),
+                  Math.sin(clone.dir));
+                clone._rotTarget = clone._baseRotY;
+              }
             }
           }
         }
@@ -8786,17 +8976,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var dw = Math.max(0, Math.min(1, clone.dropWeight));
       var doorDw = (clone._doorPlayUntil && now < clone._doorPlayUntil &&
         clone.clips.OpenDoor) ? 0.92 : 0;
-      if (clone.clips.Walking) {
-        if (!clone.clips.Walking.isPlaying)
-          clone.clips.Walking.start(true, 1.0);
-        clone.clips.Walking.speedRatio =
-          Math.max(0.05, clone.speedCur / 0.85);
+      var walkClip = clone.clips[clone.walkClip] ||
+        clone.clips.Walking;
+      if (walkClip) {
+        if (!walkClip.isPlaying) walkClip.start(true, 1.0);
+        walkClip.speedRatio = Math.max(0.05,
+          clone.speedCur / clone.walkNatural);
       }
       Object.keys(clone.clips).forEach(function (n) {
         var w = 0;
         if (n === "OpenDoor") w = doorDw;
         else if (walking || clone.blend > 0.02) {
-          if (n === "Walking") w = clone.blend * (1 - doorDw);
+          if (n === clone.walkClip) w = clone.blend * (1 - doorDw);
           else if (n === clone._cur)
             w = (1 - clone.blend) * clone._fade * (1 - doorDw);
           else if (n === clone._prev)
@@ -8820,7 +9011,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         Math.min(1, dt * 6);
       if (clone.root) {
         clone.root.position.set(OX - clone.x,
-          (clone._groundY || 0) + (clone._dragY || 0), clone.z - OZ);
+          (clone._groundY || 0) + (clone._dragY || 0) +
+          (clone._rootY || 0), clone.z - OZ);
         clone.root.rotation.x = 0;
         if (walking) {
           clone._rotY = Math.atan2(-Math.cos(clone.dir),
@@ -9299,1150 +9491,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   person5PlanToWorld();
 
 
-  /* The bad Diego (Sketchfab, person6) was deleted (Shoma
-     2026-12-17 19:09: the bad one may go), together with his
-     Sketchfab The World. Only the ASBR Diego (person8, below)
-     and his ASBR The World remain. hv-diego-b64.js is no
-     longer loaded at all. No time stop yet (Shoma: addition
-     first, confirm on device, then The World's time stop). */
-  var standRoot = new TransformNode("theWorld", scene);
-  var stand = { state: "hidden", t: 0, until: 0, x: 0, z: 0,
-    dir: 0, y: 0, punchSide: 0, lastStrike: -1,
-    owner: null, ownerKey: null, shownAsbr: false };
-  /* ASBR The World (Shoma 2026-12-17 17:02: the ASBR one's model
-     does not move properly): until now the ASBR Diego summoned
-     the Sketchfab Diego's stand, whose retargeted clips are not
-     his. The ASBR model + its 19 native clips existed locally
-     (theworld-asbr-opt.glb, loose-parts fixed) but were never
-     integrated. It now loads through the relay like ASBR Diego
-     (rights-ambiguous, not in this public repository; the fetch
-     route is traceable, so not fully private) and is the stand
-     shown for the ASBR Diego, moving on bas_s_nut / atk_5m /
-     atk_5h_0. The Sketchfab stand was deleted 2026-12-17
-     19:09; until the ASBR model arrives there is no stand
-     at all (no fallback), and Diego attacks himself. */
-  var waNode = null, waReady = false, waClips = {};
-  /* v7.113 (Shoma 2026-12-17 18:26: The World's joints are
-     broken in the app, clean in the M3 preview). ASBR clips
-     animate different bone subsets: bas_s_nut never touches
-     r clavicle bone / l arm bone02 / r arm bone01 (helper
-     bones carrying heavy skin weight), which the punches do
-     move. Driving clips by weight alone left those helpers
-     frozen in the last punch pose forever -- the shoulder
-     gap / twisted arm in his screenshot. Fix: only the
-     wanted clip plays (others are stopped, not weighted 0),
-     and every clip switch first restores the captured rest
-     pose, so bones the new clip does not animate return to
-     rest instead of keeping the previous clip's pose. */
-  var waRest = null;
-  function restoreWaRest() {
-    if (!waRest) return;
-    waRest.forEach(function (r) {
-      r.n.position.copyFrom(r.p);
-      if (r.q) {
-        if (!r.n.rotationQuaternion)
-          r.n.rotationQuaternion = r.q.clone();
-        else r.n.rotationQuaternion.copyFrom(r.q);
-      } else if (r.n.rotationQuaternion) {
-        r.n.rotationQuaternion = null;
-        r.n.rotation.copyFrom(r.r);
-      } else r.n.rotation.copyFrom(r.r);
-      r.n.scaling.copyFrom(r.s);
-    });
-  }
-  var WA_SCALE = 1.95 / 2.024; // model height -> stand height
-  var waState = { ready: false, loading: false,
-    diag: { state: "idle", attempts: 0, error: null,
-      source: null, lastTry: 0 } };
-  standRoot.setEnabled(false);
-  var standCall = null, standCallUntil = 0, standCallTex = null;
-  var standCallBubbleTried = false;
-  function drawStandCallFallback() {
-    // Drawn fallback with the same line, used until (or unless)
-    // the manga bubble arrives from the private relay.
-    var ctx = standCallTex.getContext();
-    ctx.clearRect(0, 0, 648, 561);
-    ctx.fillStyle = "rgba(255,255,255,0.97)";
-    ctx.strokeStyle = "#111"; ctx.lineWidth = 9;
-    ctx.beginPath();
-    ctx.ellipse(324, 270, 300, 245, 0, 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-    ctx.fillStyle = "#111"; ctx.textAlign = "center";
-    ctx.font = "bold 96px sans-serif";
-    ctx.fillText("\u300eTHE", 324, 190);
-    ctx.fillText("WORLD\u300f", 324, 300);
-    ctx.font = "bold 72px sans-serif";
-    ctx.fillText("\u30aa\u30ec\u3060\u3051\u306e", 324, 405);
-    ctx.fillText("\u6642\u9593\u3060\u305c", 324, 490);
-    standCallTex.update();
-  }
-  function applyStandCallBubble(b64) {
-    var img = new Image();
-    img.onload = function () {
-      if (!standCallTex) return;
-      var ctx = standCallTex.getContext();
-      ctx.clearRect(0, 0, 648, 561);
-      ctx.drawImage(img, 0, 0, 648, 561);
-      standCallTex.update();
-    };
-    img.src = "data:image/png;base64," + b64;
-  }
-  function loadStandCallBubble() {
-    /* The speech bubble itself is cropped from the SBR manga
-       (vol. 23, "\u300eTHE WORLD\u300f \u30aa\u30ec\u3060\u3051\u306e\u6642\u9593\u3060\u305c"): rights-ambiguous, so
-       it lives only in the non-public Drive relay file
-       damplow-diego-stand-call.json, never in this public
-       repository (standing rule). The fetch route is traceable
-       from this code, so it is not fully private. Devices
-       without the relay keep the drawn fallback above. */
-    var cached = null;
-    try { cached = localStorage.getItem("damplow.diegoStandCallB64"); }
-    catch (e) {}
-    if (cached) { applyStandCallBubble(cached); return; }
-    if (standCallBubbleTried) return;
-    if (typeof window.relayCall !== "function" ||
-        typeof window.relayReady !== "function" || !window.relayReady())
-      return; // relay not up yet: retry on first summon
-    standCallBubbleTried = true;
-    window.relayCall("get", "damplow-diego-stand-call.json")
-      .then(function (got) {
-        var b64 = null;
-        try { b64 = JSON.parse(got.content || "").b64; } catch (e) {}
-        if (!b64) return;
-        try {
-          localStorage.setItem("damplow.diegoStandCallB64", b64);
-        } catch (e) {}
-        applyStandCallBubble(b64);
-      }).catch(function () {});
-  }
-  /* Diego's voice line (Shoma 2026-12-16 15:32): the real
-     game voice (Takehito Koyasu, ASBR Alternate World Diego
-     reveal trailer, vocals separated from the BGM), never
-     synthesised. Rights-ambiguous, so it lives only in the
-     non-public Drive relay file damplow-diego-stand-voice.json,
-     never in this public repository (standing rule). The
-     fetch route is traceable from this code, so it is not
-     fully private. Devices without the relay stay silent. */
-  var standVoiceBuf = null, standVoiceTried = false,
-      standVoiceLoading = false;
-  function loadStandVoice() {
-    if (standVoiceBuf || standVoiceLoading) return;
-    var cached = null;
-    try { cached = localStorage.getItem("damplow.diegoStandVoiceB64"); }
-    catch (e) {}
-    if (cached) { decodeStandVoice(cached); return; }
-    if (standVoiceTried) return;
-    if (typeof window.relayCall !== "function" ||
-        typeof window.relayReady !== "function" || !window.relayReady())
-      return; // relay not up yet: retry on first summon
-    standVoiceTried = true; standVoiceLoading = true;
-    window.relayCall("get", "damplow-diego-stand-voice.json")
-      .then(function (got) {
-        standVoiceLoading = false;
-        var b64 = null;
-        try { b64 = JSON.parse(got.content || "").b64; } catch (e) {}
-        if (!b64) return;
-        try {
-          localStorage.setItem("damplow.diegoStandVoiceB64", b64);
-        } catch (e) {}
-        decodeStandVoice(b64);
-      }).catch(function () { standVoiceLoading = false; });
-  }
-  function decodeStandVoice(b64) {
-    if (standVoiceBuf || typeof window.HVEraContext !== "function")
-      return;
-    try {
-      var ctx = window.HVEraContext();
-      var bin = atob(b64), buf = new ArrayBuffer(bin.length),
-          u8 = new Uint8Array(buf);
-      for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-      ctx.decodeAudioData(buf, function (b) { standVoiceBuf = b; },
-        function () {
-          try {
-            localStorage.removeItem("damplow.diegoStandVoiceB64");
-          } catch (e) {}
-        });
-    } catch (e) {}
-  }
-  /* Distance attenuation (Shoma 2026-12-17 19:09): the call
-     was fixed at full volume wherever the camera was -- too
-     loud. It is only really heard up close now: full within
-     3.5m of Diego, falling off quadratically to silence at
-     14m. The gain keeps tracking while the line plays, so
-     approaching mid-line brings it up and retreating fades
-     it out. */
-  function standVoiceGainForDistance(d) {
-    if (!(d >= 0)) return 0;
-    if (d <= 3.5) return 0.9;
-    if (d >= 14) return 0;
-    var t = (14 - d) / 10.5;
-    return 0.9 * t * t;
-  }
-  function standVoiceDistance(owner) {
-    var p = owner || stand.owner || person8;
-    var cp = camera.position;
-    return Math.hypot(cp.x - (OX - p.x),
-      cp.y - (1.7 + (p._groundY || 0)), cp.z - (p.z - OZ));
-  }
-  var standVoiceSrc = null, standVoiceGain = null,
-      standVoiceOwner = null;
-  /* App leave (Shoma 2026-12-17 19:10): Diego's call kept
-     sounding after leaving the app. BGM pauses its media
-     elements on hide, but this voice is a BufferSource wired
-     straight to the shared context destination, and that
-     context keeps running under the ambient audio session --
-     so the line played on in the background. Stop and
-     disconnect it the moment the app leaves the screen or
-     loses focus, and never start it while hidden. */
-  function stopStandVoice() {
-    var src = standVoiceSrc, gain = standVoiceGain;
-    standVoiceSrc = null; standVoiceGain = null;
-    standVoiceOwner = null;
-    if (src) {
-      src.onended = null;
-      try { src.stop(); } catch (e) {}
-      try { src.disconnect(); } catch (e) {}
-    }
-    if (gain) {
-      try { gain.disconnect(); } catch (e) {}
-    }
-  }
-  document.addEventListener("visibilitychange", function () {
-    if (document.hidden) stopStandVoice();
-  });
-  window.addEventListener("pagehide", stopStandVoice);
-  window.addEventListener("blur", stopStandVoice);
-  function updateStandVoiceGain() {
-    if (!standVoiceGain || typeof window.HVEraContext !== "function")
-      return;
-    try {
-      var ctx = window.HVEraContext();
-      var g = standVoiceGainForDistance(
-        standVoiceDistance(standVoiceOwner));
-      standVoiceGain.gain.setTargetAtTime(g, ctx.currentTime, 0.08);
-    } catch (e) {}
-  }
-  function playStandVoice(owner, now) {
-    if (document.hidden) return;
-    /* Single-flight + cooldown (Shoma 2026-12-17 19:11: the
-       line shouted ~100 times overlapping). Both Diegos hunt-
-       tick every frame and ownership of the one shared stand
-       flipped between them, so this ran every frame and
-       restarted the line each time. A line already playing is
-       never stopped or restarted, and no new shout may start
-       within 9s of the last one -- the timestamp lives on
-       window so even a duplicated world instance cannot
-       double-shout. */
-    if (standVoiceSrc) {
-      standVoiceOwner = owner || standVoiceOwner;
-      updateStandVoiceGain();
-      return;
-    }
-    var t = now == null ? performance.now() : now;
-    if (t - (window.__damplowStandVoiceAt || 0) < 9000) return;
-    loadStandVoice();
-    if (!standVoiceBuf || typeof window.HVEraContext !== "function")
-      return;
-    try {
-      var ctx = window.HVEraContext();
-      if (ctx.state !== "running") ctx.resume();
-      var src = ctx.createBufferSource();
-      src.buffer = standVoiceBuf;
-      var gain = ctx.createGain();
-      standVoiceOwner = owner || stand.owner || person8;
-      gain.gain.value = standVoiceGainForDistance(
-        standVoiceDistance(standVoiceOwner));
-      src.connect(gain); gain.connect(ctx.destination);
-      standVoiceSrc = src; standVoiceGain = gain;
-      window.__damplowStandVoiceAt = t;
-      src.onended = function () {
-        if (standVoiceSrc === src) stopStandVoice();
-      };
-      src.start();
-    } catch (e) {}
-  }
-  function showStandCall(now, owner) {
-    // Diego's call as The World emerges from behind him: the
-    // actual SBR manga speech bubble over his head.
-    if (!standCall) {
-      standCallTex = new DynamicTexture("standCallTex",
-        { width: 648, height: 561 }, scene, false);
-      standCallTex.hasAlpha = true;
-      drawStandCallFallback();
-      var mat = new StandardMaterial("standCallMat", scene);
-      mat.diffuseTexture = standCallTex;
-      mat.emissiveTexture = standCallTex;
-      mat.diffuseColor = new Color3(1, 1, 1);
-      mat.emissiveColor = new Color3(1, 1, 1);
-      mat.disableLighting = true; mat.backFaceCulling = false;
-      mat.useAlphaFromDiffuseTexture = true;
-      // Quarter size (Shoma 2026-12-16: bubble far too big,
-      // make it one quarter): 1.5x1.3m -> 0.375x0.325m.
-      standCall = MeshBuilder.CreatePlane("standCall",
-        { width: 0.375, height: 0.325 }, scene);
-      standCall.material = mat;
-      standCall.billboardMode = 7;
-      standCall.isPickable = false;
-    }
-    loadStandCallBubble();
-    playStandVoice(owner, now);
-    standCall.setEnabled(true);
-    standCallUntil = now + 3900; // matches the 3.8s voice line
-  }
-  loadStandCallBubble(); // prefetch into cache before first fight
-  loadStandVoice(); // same for the voice line
-  function summonStand(now, until, owner, force) {
-    /* Only the ASBR The World exists (Sketchfab one deleted
-       2026-12-17 19:09), so only the ASBR Diego can call it,
-       and only once its model has actually arrived -- before
-       that there is no stand and no call, rather than the
-       deleted model standing in. */
-    owner = owner || person8;
-    if (owner !== person8 || !waReady) return;
-    var ownerKey = "diegoAsbr";
-    /* Ownership lock (Shoma 2026-12-17 19:11): both Diegos
-       hunt-tick every frame; without this, each tick stole the
-       one shared stand from the other, re-ran the appear
-       transition and re-shouted the call every frame (~100
-       overlapping shouts). Whoever called it out first keeps
-       it until it vanishes; only a brawl start (force) may
-       take it over, exactly once. */
-    if ((stand.state === "appear" || stand.state === "accompany") &&
-        stand.owner !== owner && !force) {
-      stand.until = Math.max(stand.until, until || now + 14000);
-      return;
-    }
-    if (stand.state === "hidden" || stand.state === "vanish" ||
-        stand.owner !== owner) {
-      stand.state = "appear"; stand.t = 0;
-      stand.owner = owner; stand.ownerKey = ownerKey;
-      showStandCall(now, owner);
-      // Materialise at Diego's right-rear diagonal (Shoma
-      // 2026-12-17 17:03): 0.65m behind him and 0.75m to his
-      // right, about a metre away in total, so both bodies read
-      // separately and it is already in place when it appears.
-      // (The old spot was a full metre to his left, only slightly
-      // behind.) updateStand keeps the same target while it
-      // accompanies him.
-      stand.x = owner.x - Math.cos(owner.dir) * 0.65 +
-        Math.sin(owner.dir) * 0.75;
-      stand.z = owner.z - Math.sin(owner.dir) * 0.65 -
-        Math.cos(owner.dir) * 0.75;
-      stand.dir = owner.dir;
-      standRoot.setEnabled(true);
-    }
-    stand.until = Math.max(stand.until, until || now + 14000);
-  }
-  /* v7.106 (Shoma 2026-12-17 17:03): while the stand is out,
-     The World attacks -- not Diego. Diego poses behind it and
-     never swings, kicks, dropkicks, throws or lunges himself;
-     the stand's punch barrage in updateStand is the attack.
-     Only the owning Diego counts, and only while the stand is
-     actually out (appear/accompany, not vanishing/hidden). */
-  function standAttacksFor(f) {
-    return !!(f && waReady &&
-      f.key === "diegoAsbr" &&
-      stand.owner === f.p &&
-      (stand.state === "appear" || stand.state === "accompany"));
-  }
-  /* The World: Diego's stand. Accompanies him floating at his
-     right-rear diagonal, faces where he faces; in a brawl it stays out the
-     whole time and lunges at the opponent with alternating
-     punches whenever Diego's side attacks -- the stand IS the
-     attacker (v7.106); Diego only poses. The hit itself is
-     still resolved by the fight controller. It has no collider:
-     a stand passes through furniture and people. */
-  function updateStand(dt, now) {
-    updateStandVoiceGain();
-    // only the ASBR Diego has a stand now (Sketchfab The World
-    // deleted 2026-12-17 19:09); no dReady gate -- the stand
-    // no longer depends on the Sketchfab Diego model loading
-    var fightDiego = (typeof fight !== "undefined" &&
-      fight.phase !== "none" && fight.a && fight.b)
-      ? (fight.a.key === "diegoAsbr" ? fight.a
-          : fight.b.key === "diegoAsbr" ? fight.b : null)
-      : null;
-    var inFight = !!fightDiego;
-    function huntCloseFor(q) {
-      if (!q || !q._hunt || !q._hunt.f) return false;
-      var d = Math.hypot(q._hunt.f.p.x - q.x, q._hunt.f.p.z - q.z);
-      // v7.96: 3.2m + strict line-of-sight flickered at doorways
-      // and the summon window was missed entirely; call it out
-      // from 5m, and point-blank needs no sight line
-      return d < 5 && (d < 2.6 || losClear(q, q._hunt.f.p));
-    }
-    var huntOwner = huntCloseFor(person8) ? person8 : null;
-    var huntClose = !!huntOwner;
-    var caller = fightDiego ? fightDiego.p : huntOwner;
-    if (caller && (stand.state === "hidden" ||
-        stand.state === "vanish" || stand.owner !== caller))
-      summonStand(now, now + 30000, caller);
-    else if (caller) stand.until = Math.max(stand.until, now + 30000);
-    var p = stand.owner || person8;
-    if (standCall) {
-      if (now < standCallUntil) {
-        // centre lowered with the quarter-size bubble so its
-        // bottom stays just above Diego's head
-        standCall.position.set(OX - p.x, 2.23 + (p._groundY || 0),
-          p.z - OZ);
-        var ck = Math.min(1, (standCallUntil - now) / 350);
-        standCall.scaling.set(0.7 + 0.3 * ck, 0.7 + 0.3 * ck, 1);
-      } else standCall.setEnabled(false);
-    }
-    if (stand.state === "hidden") return;
-    stand.t += dt;
-    if (stand.state === "appear" && stand.t > 0.8) {
-      stand.state = "accompany"; stand.t = 0;
-    }
-    /* v7.96: stand.until was set on every summon but never read,
-       so one frame of lost line-of-sight / distance flicker sent
-       The World away again before it was ever seen. It now stays
-       out until its time is up (refreshed while hunting/fighting). */
-    if (stand.state === "accompany" && !inFight && !huntClose &&
-        now > stand.until) {
-      stand.state = "vanish"; stand.t = 0;
-    }
-    // The World is a ghost: no wall/body collision at all (Shoma
-    // 2026-12-16). It never blocks Diego at a door; it simply
-    // passes through walls beside him.
-    if (stand.state === "vanish" && stand.t > 0.35) {
-      stand.state = "hidden";
-      standRoot.setEnabled(false);
-      return;
-    }
-    var opp = inFight ? (fight.a === fightDiego ? fight.b.p : fight.a.p) : null;
-    var standAttacking = inFight && fight.phase === "brawl" && fight.clip &&
-      stand.owner === fightDiego.p &&
-      ((fight.attacker === 0 && fight.a === fightDiego) ||
-       (fight.attacker === 1 && fight.b === fightDiego));
-    // target spot: Diego's right-rear diagonal (0.65m behind,
-    // 0.75m to his right; Shoma 2026-12-17 17:03), or in the
-    // opponent's face while Diego attacks
-    var tx, tz, wantDir;
-    if (standAttacking && opp) {
-      var od = Math.atan2(opp.z - p.z, opp.x - p.x);
-      tx = opp.x - Math.cos(od) * 0.62;
-      tz = opp.z - Math.sin(od) * 0.62;
-      wantDir = od;
-    } else {
-      tx = p.x - Math.cos(p.dir) * 0.65 + Math.sin(p.dir) * 0.75;
-      tz = p.z - Math.sin(p.dir) * 0.65 - Math.cos(p.dir) * 0.75;
-      wantDir = opp ? Math.atan2(opp.z - stand.z, opp.x - stand.x) : p.dir;
-    }
-    var rate = standAttacking ? 9 : 5;
-    var k = Math.min(1, dt * rate);
-    stand.x += (tx - stand.x) * k;
-    stand.z += (tz - stand.z) * k;
-    // hard floor on separation: turning lag must never slide The
-    // World back into Diego's body (the merged-figure screenshot)
-    if (!standAttacking &&
-        Math.hypot(stand.x - p.x, stand.z - p.z) < 0.8) {
-      stand.x = tx; stand.z = tz;
-    }
-    stand.dir += angDiff(wantDir, stand.dir) * Math.min(1, dt * 6);
-    var appearK = stand.state === "appear"
-      ? Math.min(1, stand.t / 0.8)
-      : stand.state === "vanish" ? Math.max(0, 1 - stand.t / 0.35) : 1;
-    var ease = appearK * appearK * (3 - 2 * appearK);
-    var bob = Math.sin(now * 0.0016) * 0.045;
-    stand.y = (p._groundY || 0) + 0.28 + bob - (1 - ease) * 0.25;
-    standRoot.position.set(OX - stand.x, stand.y, stand.z - OZ);
-    standRoot.rotation.y =
-      Math.atan2(-Math.cos(stand.dir), Math.sin(stand.dir));
-    // the ASBR model is the only stand there is
-    var useAsbr = waReady;
-    if (useAsbr !== stand.shownAsbr) {
-      stand.shownAsbr = useAsbr;
-      if (waNode) waNode.setEnabled(useAsbr);
-      if (!useAsbr) {
-        // ASBR stand leaves: stop its clips outright and put
-        // every bone back to rest (see waRest note above)
-        Object.keys(waClips).forEach(function (n) {
-          if (waClips[n].isPlaying) waClips[n].stop();
-        });
-        stand._waClipName = null;
-        restoreWaRest();
-      }
-    }
-    if (waNode) {
-      var ws = WA_SCALE * (0.55 + 0.45 * ease);
-      waNode.scaling.set(ws, ws, ws);
-    }
-    // clips: punch barrage while the stand attacks, floating
-    // idle/guard otherwise; alternate the punching arm per hit
-    if (standAttacking && fight.strikes !== stand.lastStrike) {
-      stand.lastStrike = fight.strikes;
-      stand.punchSide = 1 - stand.punchSide;
-    }
-    if (useAsbr) {
-      // native ASBR motions only: bas_s_nut float/idle (also the
-      // guard), atk_5m / atk_5h_0 alternating punches
-      var waWant = standAttacking
-        ? (stand.punchSide ? "atk_5h_0" : "atk_5m") : "bas_s_nut";
-      if (standAttacking && fight.strikes !== stand._waStrike) {
-        stand._waStrike = fight.strikes;
-        var wg = waClips[waWant];
-        if (wg) { wg.stop(); restoreWaRest();
-          wg.start(true, 1.5, wg.from, wg.to); }
-      }
-      if (stand._waClipName !== waWant) {
-        stand._waClipName = waWant;
-        restoreWaRest();
-      }
-      Object.keys(waClips).forEach(function (n) {
-        var g = waClips[n];
-        if (n === waWant) {
-          if (!g.isPlaying) g.start(true, standAttacking ? 1.5 : 1.0);
-          g.setWeightForAllAnimatables(1);
-        } else if (g.isPlaying) {
-          g.stop();
-        }
-      });
-    }
-  }
-
-  /* Relay-model loader shared by the Puppet and ASBR Diego
-     (v7.25 fix, Shoma 2026-12-16 "puppet is not there"): the old
-     per-person loaders gave up permanently -- relay-not-ready
-     after ~2 minutes, fetch failure after 3 retries -- so one
-     slow or unlucky boot left the person absent for the whole
-     session with no visible reason. This loader never gives up
-     while the app runs: it waits for the relay indefinitely,
-     retries failures with backoff, caches the fetched file in
-     Cache Storage so later boots need no relay at all, and
-     records state/attempts/error/source in a diag object that
-     getPuppet/getDiegoAsbr expose. The network fetch starts
-     immediately (not behind the payload queue, which held the
-     Puppet back ~1 minute in headless); only the GLB import
-     goes through queuePayload like every other model. Cache
-     key carries a version: bump it when a model file changes,
-     and the expected byte size guards against partial writes. */
-  var RELAY_ASSET_CACHE = "damplow-relay-assets-v1";
-  function relayAssetCacheGet(key) {
-    if (!window.caches) return Promise.resolve(null);
-    return caches.open(RELAY_ASSET_CACHE).then(function (c) {
-      return c.match(key).then(function (r) {
-        return r ? r.text() : null;
-      });
-    }).catch(function () { return null; });
-  }
-  function relayAssetCachePut(key, content) {
-    if (!window.caches || !content) return;
-    caches.open(RELAY_ASSET_CACHE).then(function (c) {
-      return c.put(key, new Response(content,
-        { headers: { "Content-Type": "application/json" } }));
-    }).catch(function () {});
-  }
-  function relayAssetCacheDel(key) {
-    if (!window.caches) return;
-    caches.open(RELAY_ASSET_CACHE).then(function (c) {
-      return c.delete(key);
-    }).catch(function () {});
-  }
-  function relayModelB64(content, expectBytes, name) {
-    if (!content) throw new Error(name + " data empty");
-    if (expectBytes && content.length !== expectBytes)
-      throw new Error(name + " size mismatch " + content.length +
-        " != " + expectBytes);
-    var b64 = null;
-    try { b64 = JSON.parse(content).b64; } catch (e) {}
-    if (!b64) throw new Error(name + " data empty");
-    return b64;
-  }
-  /* state: {ready, loading, diag:{state,attempts,error,source,
-     lastTry}} mutated in place; onRes(importResult) builds the
-     person and must set state.ready. Retries are unbounded. */
-  function loadRelayModel(state, name, expectBytes, cacheVer, onRes) {
-    if (state.ready || state.loading) return;
-    var diag = state.diag;
-    var key = name + "?v=" + cacheVer;
-    state.loading = true;
-    diag.lastTry = Date.now();
-    function fail(e) {
-      state.loading = false;
-      diag.attempts++;
-      diag.state = "retry-wait";
-      diag.error = String(e && e.message || e);
-      if (window.console && console.warn)
-        console.warn("[relay-model] " + name + " attempt " +
-          diag.attempts + " failed: " + diag.error);
-      var wait = Math.min(60000, 5000 * Math.pow(2,
-        Math.min(4, diag.attempts - 1)));
-      setTimeout(function () {
-        loadRelayModel(state, name, expectBytes, cacheVer, onRes);
-      }, wait);
-    }
-    function importFrom(content, source) {
-      var b64;
-      try {
-        b64 = relayModelB64(content, expectBytes, name);
-      } catch (e) {
-        if (source === "cache") relayAssetCacheDel(key);
-        fail(e);
-        return;
-      }
-      diag.state = "importing";
-      diag.source = source;
-      queuePayload(function () {
-        return importPayloadB64(b64, null);
-      }).then(function (res) {
-        state.loading = false;
-        diag.state = "ready";
-        diag.error = null;
-        onRes(res);
-      }).catch(function (e) {
-        if (source === "cache") relayAssetCacheDel(key);
-        fail(e);
-      });
-    }
-    diag.state = "cache-check";
-    relayAssetCacheGet(key).then(function (cached) {
-      if (cached) { importFrom(cached, "cache"); return; }
-      if (typeof window.relayCall !== "function" ||
-          typeof window.relayReady !== "function" ||
-          !window.relayReady()) {
-        // relay secret may be entered minutes after boot (or
-        // sync may finish late): keep waiting, never absent
-        state.loading = false;
-        diag.state = "waiting-relay";
-        diag.error = "relay not ready";
-        setTimeout(function () {
-          loadRelayModel(state, name, expectBytes, cacheVer, onRes);
-        }, 3000);
-        return;
-      }
-      diag.state = "fetching";
-      window.relayCall("get", name).then(function (got) {
-        var content = (got && got.content) || "";
-        // validate before caching so a bad copy never sticks
-        relayModelB64(content, expectBytes, name);
-        relayAssetCachePut(key, content);
-        importFrom(content, "relay");
-      }).catch(fail);
-    }).catch(fail);
-  }
-
-  /* Seventh person (v7.19): FNAF Puppet / Marionette (Sketchfab
-     model "Puppet" by RockoFoxy, CC-BY-4.0; credit text lives in
-     the relay file and puppet-profile.json). Shoma approved the
-     M3 preview set 2026-12-16 16:50. Rights-ambiguous material:
-     the model is NOT in this public repository; it lives only in
-     the non-public Drive relay file damplow-fnaf-puppet.json and
-     is fetched through the relay like Diego's voice/bubble. The
-     fetch route is traceable from this code, so it is not fully
-     private. No bundled animations: 22 clips from the existing
-     person5 library (Mixamo Walking mocap + library clips) were
-     retargeted offline onto the 126-bone chain rig with bends
-     distributed over segments (profile: puppet-profile.json).
-     Contact clips (Dig/ReadSit/Sleep/Consume/PickUp/Slip/
-     WalkCarry/DrunkWalk/Reach/SitEnter/SitExit) are excluded:
-     no soles, floating character. Height 6.80m model -> 1.94m,
-     texture 4096 -> 1024. Floats: gentle bob, legs trail in the
-     baked clips, lowers at doors so the mask clears the lintel. */
-  var person7Root = new TransformNode("person7", scene);
-  var person7 = {
-    x: CAMP_CHAIRS[2].x + (CAMP_CHAIRS[2].x - CAMP.cx) * 0.35,
-    z: CAMP_CHAIRS[2].z + (CAMP_CHAIRS[2].z - CAMP.cz) * 0.35,
-    dir: CAMP_CHAIRS[2].dir,
-    mode: "idle", modeUntil: performance.now() + 7000, goal: null, path: [],
-    speedCur: 0, speedGoal: 0, cruise: 0.8, blend: 0,
-    _emote: null, _emoteW: 0, _rootY: 0, _floatY: 0.08
-  };
-  var ppNode = null, ppReady = false, ppError = null;
-  var ppClips = {}, ppBones = {}, ppHand = null;
-  var PP_WALK_NATURAL = 0.8;
-  var PUPPET_SCALE = 1.94 / 6.80;
-  var ppState = { ready: false, loading: false,
-    diag: { state: "idle", attempts: 0, error: null,
-      source: null, lastTry: 0 } };
-  person7Root.setEnabled(false); // no invisible person/camera target
-  function person7PlanToWorld() {
-    person7Root.position.set(OX - person7.x,
-      (person7._rootY || 0) + (person7._groundY || 0) +
-      (person7._floatY || 0) +
-      (person7._air ? person7._air.y : 0) +
-      (person7._dragY || 0), person7.z - OZ);
-    person7Root.rotation.y =
-      Math.atan2(-Math.cos(person7.dir), Math.sin(person7.dir));
-    if (ppNode) ppNode.rotation.x = person7._pitch || 0;
-  }
-  function loadPuppet() {
-    loadRelayModel(ppState, "damplow-fnaf-puppet.json", 2183244, 1,
-      function (res) {
-      ppNode = new TransformNode("puppetModel", scene);
-      ppNode.parent = person7Root;
-      // 126 chain bones as vertex uniforms can exceed the
-      // iPhone GPU limit and silently drop the mesh (the ASBR
-      // Diego fix); store bone matrices in a texture instead
-      (res.skeletons || []).forEach(function (sk) {
-        sk.useTextureToStoreBoneMatrices = true;
-      });
-      res.meshes.forEach(function (m) {
-        if (!m.parent || m.name === "__root__") m.parent = ppNode;
-        m.isPickable = false; m.receiveShadows = true;
-        litPersonMesh(m);
-        // 126 chain bones already consume a large bone uniform
-        // block; 9 simultaneous lights overflowed the vertex
-        // uniform-buffer limit in headless WebGL. Four lights
-        // keep room lighting without breaking the shader.
-        if (m.material) {
-          m.material.maxSimultaneousLights = 4;
-          m.material.metadata = m.material.metadata || {};
-          m.material.metadata.hvLightCap = 4;
-        }
-        if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
-      });
-      res.transformNodes.forEach(function (n) {
-        if (!n.parent) n.parent = ppNode;
-        ppBones[n.name] = n;
-        if (n.name === "R_Hand_jnt_084") ppHand = n;
-      });
-      ppNode.scaling.set(PUPPET_SCALE, PUPPET_SCALE, PUPPET_SCALE);
-      ppNode.rotation.y = 0; // faces +Z like the others
-      (res.animationGroups || []).forEach(function (g) {
-        ppClips[g.name] = g;
-        g.start(true, 1.0);
-        g.setWeightForAllAnimatables(g.name === "Idle" ? 1 : 0);
-      });
-      ppReady = true;
-      ppState.ready = true;
-      ppError = null;
-      person7Root.setEnabled(true);
-      person7.modeUntil = Math.max(person7.modeUntil,
-        performance.now() + 2500);
-      refreshReflectionLists();
-    });
-  }
-  loadPuppet();
-  function startTrip7(goal, raw) {
-    person7.cruise = 0.72 + Math.random() * 0.28;
-    return     setPath(person7, goal, raw);
-  }
-  var PUPPET_EMOTES = ["Taunt", "FoldArms", "Angry", "Guard",
-    "Charleston", "Guitar", "Dancing", "Scared", "Moonwalk", "Idle"];
-  function puppetDecide(now) {
-    var p = person7;
-    var roll = Math.random();
-    if (roll < 0.42) {
-      var pool = PUPPET_EMOTES.filter(function (n) { return ppClips[n]; });
-      if (pool.length) {
-        var clip = pool[Math.floor(Math.random() * pool.length)];
-        p._emote = { clip: clip, until: now + 5000 + Math.random() * 6000 };
-        var g = ppClips[clip];
-        if (g) { g.stop(); g.start(true, 0.92 + Math.random() * 0.16, g.from, g.to); }
-        p.mode = "idle"; p.goal = null; p.speedGoal = 0;
-        p.modeUntil = p._emote.until + 1200;
-        return;
-      }
-    }
-    p._emote = null;
-    startTrip7(pickDest(p));
-  }
-  function updatePerson7(dt, now) {
-    var p = person7;
-    if (!ppReady) {
-      p.speedGoal = 0; p.speedCur = 0;
-      person7PlanToWorld();
-      return;
-    }
-    if (p.mode === "idle") {
-      p.speedGoal = 0;
-      if (now >= p.modeUntil && !p._act) puppetDecide(now);
-    } else if (p.mode === "turn") {
-      p.speedGoal = 0;
-      var wantT = Math.atan2(p.goal.z - p.z, p.goal.x - p.x);
-      var dd = angDiff(wantT, p.dir);
-      p.dir += Math.max(-1.0 * dt, Math.min(1.0 * dt, dd));
-      if (Math.abs(dd) < 0.04 && p.speedCur < 0.05) p.mode = "walk";
-    } else if (p.mode === "walk" && p.goal) {
-      var gx = p.goal.x - p.x, gz = p.goal.z - p.z;
-      var distGoal = Math.hypot(gx, gz);
-      var want = Math.atan2(gz, gx);
-      var maxTurn = (0.95 - 0.45 * Math.min(1, p.speedCur / PP_WALK_NATURAL)) * dt;
-      p.dir += Math.max(-maxTurn, Math.min(maxTurn, angDiff(want, p.dir)));
-      steerAvoid(p, want, dt);
-      var stopDist = p.speedCur * p.speedCur / (2 * 0.75) + 0.12;
-      p.speedGoal = distGoal < stopDist
-        ? Math.max(p.path.length ? 0.36 : 0, p.cruise * distGoal / stopDist)
-        : p.cruise;
-      p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) *
-        (p._doorHold ? 0 : 1);
-      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.30) : 0.45)) {
-        if (!advanceWaypoint(p)) {
-          p.goal = null; p.mode = "idle"; p.speedGoal = 0;
-          p.modeUntil = now + 7000 + Math.pow(Math.random(), 1.3) * 9000;
-        }
-      }
-    }
-    var accel = p.speedGoal > p.speedCur ? 0.5 : 0.8;
-    p.speedCur += Math.max(-accel * dt, Math.min(accel * dt, p.speedGoal - p.speedCur));
-    if (p.speedCur < 0.001 && p.speedGoal === 0) p.speedCur = 0;
-    movePerson(p, dt);
-    // floating: gentle bob, lower at doors so the mask (1.94m)
-    // clears the 2.0m lintel instead of clipping through it
-    var floatTarget = (p._doorHold || (p._doorClipUntil &&
-      now < p._doorClipUntil)) ? 0.01
-      : 0.085 + Math.sin(now * 0.0011) * 0.035 +
-        Math.min(1, p.speedCur) * 0.03;
-    p._floatY += (floatTarget - p._floatY) * Math.min(1, dt * 2.5);
-    person7PlanToWorld();
-    if (p.mode === "fight") return; // fight controller sets anim weights
-    var wantBlend = navAnim(p) > 0.04 ? 1 : 0;
-    p.blend += Math.max(-dt / 0.5, Math.min(dt / 0.5, wantBlend - p.blend));
-    var wantEmote = (p._emote && now < p._emote.until &&
-      p.mode === "idle") ? 1 : 0;
-    p._emoteW += Math.max(-dt / 0.5, Math.min(dt / 0.5, wantEmote - p._emoteW));
-    if (ppReady) {
-      var doorW = (p._doorHold || (p._doorClipUntil &&
-        now < p._doorClipUntil)) && ppClips.OpenDoor ? 0.92 : 0;
-      var rest = (1 - p.blend) * (1 - p._emoteW) * (1 - doorW);
-      if (ppClips.OpenDoor) {
-        if (!ppClips.OpenDoor.isPlaying) ppClips.OpenDoor.play(true);
-        ppClips.OpenDoor.setWeightForAllAnimatables(doorW);
-      }
-      if (ppClips.Walking) {
-        if (!ppClips.Walking.isPlaying) ppClips.Walking.play(true);
-        ppClips.Walking.speedRatio =
-          Math.max(0.05, p.speedCur / PP_WALK_NATURAL);
-        ppClips.Walking.setWeightForAllAnimatables(p.blend * (1 - doorW));
-      }
-      if (ppClips.Idle) {
-        if (!ppClips.Idle.isPlaying) ppClips.Idle.play(true);
-        ppClips.Idle.setWeightForAllAnimatables(rest);
-      }
-      PUPPET_EMOTES.forEach(function (n) {
-        if (n === "Idle" || !ppClips[n]) return;
-        var w = (p._emote && p._emote.clip === n)
-          ? (1 - p.blend) * p._emoteW : 0;
-        if (w > 0 && !ppClips[n].isPlaying) ppClips[n].play(true);
-        ppClips[n].setWeightForAllAnimatables(w);
-      });
-    }
-  }
-  person7PlanToWorld();
-
-  /* Eighth person: ASBR Diego (the "sugoi" one), added as a
-     separate individual from the Sketchfab Diego above
-     (Shoma 2026-12-16: add him separately, only his own
-     animations). Model + 22 native clips extracted from the
-     ASBR-derived MOD (175 bones); rights-ambiguous, so the
-     model is NOT in this public repository -- it lives only
-     in the non-public Drive relay file
-     damplow-diego-asbr.json, fetched through the relay like
-     the Puppet. The fetch route is traceable from this code,
-     so it is not fully private. No generic-library clips are
-     transplanted onto him: idle/walk/emotes/fight all use his
-     native ASBR motions (bas_nut, bas_walk_front, appeal,
-     atk_*, spa_*, dmg_nut_gl). He has no door-opening clip;
-     he waits at the door while it opens, then walks through.
-     Height 1.899m model -> 1.86m like the other Diego. Both
-     Diegos are aggressive (Shoma 2026-12-16): they hunt other
-     characters down and attack them (see diegoHunt* below). */
-  var person8Root = new TransformNode("person8", scene);
-  var person8 = {
-    x: CAMP_CHAIRS[5].x + (CAMP_CHAIRS[5].x - CAMP.cx) * 0.35,
-    z: CAMP_CHAIRS[5].z + (CAMP_CHAIRS[5].z - CAMP.cz) * 0.35,
-    dir: CAMP_CHAIRS[5].dir,
-    mode: "idle", modeUntil: performance.now() + 5000, goal: null, path: [],
-    speedCur: 0, speedGoal: 0, cruise: 1.15, blend: 0,
-    _emote: null, _emoteW: 0, _rootY: 0, _hunt: null
-  };
-  var daNode = null, daReady = false, daError = null;
-  var daClips = {}, daBones = {}, daHand = null;
-  var DA_WALK_NATURAL = 1.35; // bas_walk_front stride ~0.98m / 1.4s loop
-  var DA_SCALE = 1.86 / 1.899;
-  var daState = { ready: false, loading: false,
-    diag: { state: "idle", attempts: 0, error: null,
-      source: null, lastTry: 0 } };
-  person8Root.setEnabled(false); // no invisible person/camera target
-  function person8PlanToWorld() {
-    person8Root.position.set(OX - person8.x,
-      (person8._rootY || 0) + (person8._groundY || 0) +
-      (person8._air ? person8._air.y : 0) +
-      (person8._dragY || 0), person8.z - OZ);
-    person8Root.rotation.y =
-      Math.atan2(-Math.cos(person8.dir), Math.sin(person8.dir));
-    if (daNode) daNode.rotation.x = person8._pitch || 0;
-  }
-  function loadDiegoAsbr() {
-    loadRelayModel(daState, "damplow-diego-asbr.json", 4073639, 1,
-      function (res) {
-      daNode = new TransformNode("diegoAsbrModel", scene);
-      daNode.parent = person8Root;
-      // 176 bones as vertex uniforms can exceed the iPhone GPU
-      // limit and silently drop the mesh: store bone matrices
-      // in a texture instead
-      (res.skeletons || []).forEach(function (sk) {
-        sk.useTextureToStoreBoneMatrices = true;
-      });
-      res.meshes.forEach(function (m) {
-        if (!m.parent || m.name === "__root__") m.parent = daNode;
-        m.isPickable = false; m.receiveShadows = true;
-        litPersonMesh(m);
-        if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
-      });
-      res.transformNodes.forEach(function (n) {
-        if (!n.parent) n.parent = daNode;
-        daBones[n.name] = n;
-        if (n.name === "\u624b\u9996.R") daHand = n;
-      });
-      daNode.scaling.set(DA_SCALE, DA_SCALE, DA_SCALE);
-      daNode.rotation.y = 0; // faces +Z like the others
-      (res.animationGroups || []).forEach(function (g) {
-        daClips[g.name] = g;
-        g.start(true, 1.0);
-        g.setWeightForAllAnimatables(g.name === "bas_nut" ? 1 : 0);
-      });
-      daReady = true;
-      daState.ready = true;
-      daError = null;
-      person8Root.setEnabled(true);
-      person8.modeUntil = Math.max(person8.modeUntil,
-        performance.now() + 2000);
-      refreshReflectionLists();
-    });
-  }
-  loadDiegoAsbr();
-  function loadWorldAsbr() {
-    loadRelayModel(waState, "damplow-theworld-asbr.json", 2769699, 1,
-      function (res) {
-      waNode = new TransformNode("worldAsbrModel", scene);
-      waNode.parent = standRoot;
-      // 152 joints as vertex uniforms can exceed the iPhone GPU
-      // limit (the ASBR Diego fix); bone matrices in a texture
-      (res.skeletons || []).forEach(function (sk) {
-        sk.useTextureToStoreBoneMatrices = true;
-      });
-      res.meshes.forEach(function (m) {
-        if (!m.parent || m.name === "__root__") m.parent = waNode;
-        m.isPickable = false; m.receiveShadows = true;
-        m.alwaysSelectAsActiveMesh = true;
-        litPersonMesh(m);
-        if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
-      });
-      res.transformNodes.forEach(function (n) {
-        if (!n.parent) n.parent = waNode;
-      });
-      waNode.scaling.set(WA_SCALE, WA_SCALE, WA_SCALE);
-      waNode.rotation.y = 0; // faces +Z like ASBR Diego
-      // capture the rest pose before any clip plays; clip
-      // switches restore it (see waRest note above). Only the
-      // idle clip starts -- the rest stay stopped until wanted.
-      waRest = res.transformNodes.map(function (n) {
-        return { n: n, p: n.position.clone(),
-          q: n.rotationQuaternion ? n.rotationQuaternion.clone() : null,
-          r: n.rotation.clone(), s: n.scaling.clone() };
-      });
-      (res.animationGroups || []).forEach(function (g) {
-        waClips[g.name] = g;
-        if (g.name === "bas_s_nut") {
-          g.start(true, 1.0);
-          g.setWeightForAllAnimatables(1);
-        }
-      });
-      stand._waClipName = "bas_s_nut";
-      waReady = true;
-      waState.ready = true;
-      waNode.setEnabled(false); // shown by updateStand for ASBR Diego
-      stand.shownAsbr = false;
-      refreshReflectionLists();
-    });
-  }
-  loadWorldAsbr();
-  function startTrip8(goal, raw) {
-    person8.cruise = 1.05 + Math.random() * 0.3;
-    return     setPath(person8, goal, raw);
-  }
-  /* Aggressive Diego (Shoma 2026-12-16): the ASBR Diego chases
-     other characters and attack them. A hunt picks a ready
-     fighter, re-paths to their moving position, and closes in;
-     the fight system itself starts the brawl once they are
-     near with line of sight (Diego pairs get a short cooldown
-     in updateFight, so the chase actually ends in an attack
-     instead of a polite stand-off). */
-  function diegoHuntTarget(self) {
-    if (typeof FIGHTERS === "undefined") return null;
-    var pool = FIGHTERS.filter(function (f) {
-      // v7.76 (Shoma: Diego is not aggressive at all): the pool
-      // used to exclude anyone seated, reading or in a life
-      // activity -- which is nearly everybody nearly all the
-      // time, so hunts almost never even started. Diego attacks
-      // people sitting by the fire or reading; only settled
-      // sleep/toilet, down/air and an ongoing fight are spared.
-      var settled = f.p._act && f.p._act.phase !== "go" &&
-        (f.p._act.kind === "sleep" || f.p._act.kind === "toilet");
-      return f.p !== self && f.ready() && f.p.mode !== "fight" &&
-        f.p.mode !== "drag" && f.p.mode !== "perch" &&
-        !f.p._houseEvent &&
-        !settled && !(f.p._down > 0) && !f.p._air;
-    });
-    if (!pool.length) return null;
-    // prefer the nearest, with some randomness so it is not
-    // always the same victim
-    pool.sort(function (a, b) {
-      return Math.hypot(a.p.x - self.x, a.p.z - self.z) -
-        Math.hypot(b.p.x - self.x, b.p.z - self.z);
-    });
-    var pick = pool[Math.floor(Math.pow(Math.random(), 1.6) *
-      Math.min(3, pool.length))];
-    return pick;
-  }
-  function diegoStartHunt(p, tripFn, now) {
-    var target = diegoHuntTarget(p);
-    if (!target) return false;
-    p._hunt = { f: target, until: now + 60000, repathAt: 0 };
-    p._emote = null;
-    tripFn({ x: target.p.x, z: target.p.z });
-    p.cruise = Math.max(p.cruise, 1.3);
-    return true;
-  }
-  function diegoHuntTick(p, tripFn, now) {
-    // returns true while the hunt owns this person's movement
-    if (!p._hunt) return false;
-    var t = p._hunt.f;
-    var preySettled = t.p._act && t.p._act.phase !== "go" &&
-      (t.p._act.kind === "sleep" || t.p._act.kind === "toilet");
-    if (now > p._hunt.until || !t.ready() || t.p.mode === "fight" ||
-        t.p.mode === "drag" || t.p.mode === "perch" || t.p._houseEvent ||
-        p.mode === "drag" || p.mode === "perch" ||
-        preySettled || p.mode === "fight") {
-      p._hunt = null;
-      return false;
-    }
-    var d = Math.hypot(t.p.x - p.x, t.p.z - p.z);
-    if (d < 5 && (d < 2.6 || losClear(p, t.p)))
-      summonStand(now, now + 30000, p); // The World comes out for the kill
-    if (d < 2.45 && losClear(p, t.p)) {
-      // in range with line of sight: face them and press in;
-      // updateFight starts the brawl from here (Diego cooldown
-      // is short). Without line of sight this used to press
-      // straight into the wall between them until the 60s hunt
-      // expired -- fall through to grid re-pathing instead.
-      p.dir += Math.max(-0.09, Math.min(0.09,
-        angDiff(Math.atan2(t.p.z - p.z, t.p.x - p.x), p.dir)));
-      if (d > 1.15 && p.mode !== "walk") {
-        tripFn({ x: t.p.x, z: t.p.z });
-        p.cruise = Math.max(p.cruise, 1.3);
-      }
-      return true;
-    }
-    if (now >= p._hunt.repathAt &&
-        (p.mode !== "walk" || !p.goal || !p.finalGoal ||
-         Math.hypot(p.finalGoal.x - t.p.x,
-           p.finalGoal.z - t.p.z) > 1.6)) {
-      p._hunt.repathAt = now + 1300;
-      tripFn({ x: t.p.x, z: t.p.z });
-      p.cruise = Math.max(p.cruise, 1.3);
-    }
-    return true;
-  }
-  var DA_EMOTES = ["dem_appeal_01_lp", "atk_5l", "atk_5m_0", "atk_5h",
-    "spa_01", "spa_03", "spa_04", "bas_jump", "bas_nut"];
-  function diegoAsbrDecide(now) {
-    var p = person8;
-    if (Math.random() < 0.92 && diegoStartHunt(p, startTrip8, now))
-      return;
-    if (Math.random() < 0.55) {
-      var pool = DA_EMOTES.filter(function (n) { return daClips[n]; });
-      // v7.106: while The World is out it attacks, not Diego --
-      // no attack/special emote clips from Diego himself
-      if (standAttacksFor({ key: "diegoAsbr", p: person8 })) {
-        var calmPool = pool.filter(function (n) {
-          return !/^(atk_|spa_)/.test(n); });
-        if (calmPool.length) pool = calmPool;
-      }
-      if (pool.length) {
-        var clip = pool[Math.floor(Math.random() * pool.length)];
-        var g = daClips[clip];
-        // attack/special clips are short one-shots: play them a
-        // couple of times, not looped for eight seconds
-        var durMs = g ? (g.to - g.from) / 60 * 1000 : 2000;
-        p._emote = { clip: clip, until: now + (clip === "dem_appeal_01_lp" ||
-          clip === "bas_nut" ? 4000 + Math.random() * 4000
-          : durMs * 2 + 600) };
-        if (g) { g.stop(); g.start(true, 0.95 + Math.random() * 0.1, g.from, g.to); }
-        p.mode = "idle"; p.goal = null; p.speedGoal = 0;
-        p.modeUntil = p._emote.until + 1000;
-        return;
-      }
-    }
-    p._emote = null;
-    startTrip8(pickDest(p));
-  }
-  function updatePerson8(dt, now) {
-    var p = person8;
-    if (!daReady) {
-      p.speedGoal = 0; p.speedCur = 0;
-      person8PlanToWorld();
-      return;
-    }
-    var hunting = diegoHuntTick(p, startTrip8, now);
-    if (p.mode === "idle") {
-      p.speedGoal = 0;
-      if (!hunting && now >= p.modeUntil && !p._act) diegoAsbrDecide(now);
-    } else if (p.mode === "turn") {
-      p.speedGoal = 0;
-      var wantT = Math.atan2(p.goal.z - p.z, p.goal.x - p.x);
-      var dd = angDiff(wantT, p.dir);
-      p.dir += Math.max(-1.3 * dt, Math.min(1.3 * dt, dd));
-      if (Math.abs(dd) < 0.04 && p.speedCur < 0.05) p.mode = "walk";
-    } else if (p.mode === "walk" && p.goal) {
-      var gx = p.goal.x - p.x, gz = p.goal.z - p.z;
-      var distGoal = Math.hypot(gx, gz);
-      var want = Math.atan2(gz, gx);
-      var maxTurn = (1.2 - 0.5 * Math.min(1, p.speedCur / DA_WALK_NATURAL)) * dt;
-      p.dir += Math.max(-maxTurn, Math.min(maxTurn, angDiff(want, p.dir)));
-      steerAvoid(p, want, dt);
-      var stopDist = p.speedCur * p.speedCur / (2 * 0.85) + 0.12;
-      p.speedGoal = distGoal < stopDist
-        ? Math.max(p.path.length || hunting ? 0.5 : 0,
-            p.cruise * distGoal / stopDist)
-        : p.cruise;
-      p.speedGoal *= (p._avoidSlow == null ? 1 : p._avoidSlow) *
-        (p._doorHold ? 0 : 1);
-      if (distGoal < (p.path.length ? (p.goal.portal === 'centre' ? 0.09 : 0.30) : 0.45)) {
-        if (!advanceWaypoint(p)) {
-          p.goal = null; p.mode = "idle"; p.speedGoal = 0;
-          p.modeUntil = now + (hunting ? 400
-            : 2000 + Math.pow(Math.random(), 1.3) * 4500);
-        }
-      }
-    }
-    var accel = p.speedGoal > p.speedCur ? 0.8 : 1.1;
-    p.speedCur += Math.max(-accel * dt, Math.min(accel * dt, p.speedGoal - p.speedCur));
-    if (p.speedCur < 0.001 && p.speedGoal === 0) p.speedCur = 0;
-    movePerson(p, dt);
-    person8PlanToWorld();
-    if (p.mode === "fight") return; // fight controller sets anim weights
-    var wantBlend = navAnim(p) > 0.04 ? 1 : 0;
-    p.blend += Math.max(-dt / 0.4, Math.min(dt / 0.4, wantBlend - p.blend));
-    var wantEmote = (p._emote && now < p._emote.until &&
-      p.mode === "idle") ? 1 : 0;
-    p._emoteW += Math.max(-dt / 0.45, Math.min(dt / 0.45, wantEmote - p._emoteW));
-    if (daReady) {
-      // no door clip in his native set: he stands at the door
-      // (idle) while it opens, then walks through
-      var rest = (1 - p.blend) * (1 - p._emoteW);
-      if (daClips.bas_walk_front) {
-        if (!daClips.bas_walk_front.isPlaying) daClips.bas_walk_front.play(true);
-        daClips.bas_walk_front.speedRatio =
-          Math.max(0.05, p.speedCur / DA_WALK_NATURAL);
-        daClips.bas_walk_front.setWeightForAllAnimatables(p.blend);
-      }
-      if (daClips.bas_nut) {
-        if (!daClips.bas_nut.isPlaying) daClips.bas_nut.play(true);
-        daClips.bas_nut.setWeightForAllAnimatables(rest);
-      }
-      DA_EMOTES.forEach(function (n) {
-        if (n === "bas_nut" || !daClips[n]) return;
-        var w = (p._emote && p._emote.clip === n)
-          ? (1 - p.blend) * p._emoteW : 0;
-        if (w > 0 && !daClips[n].isPlaying) daClips[n].play(true);
-        daClips[n].setWeightForAllAnimatables(w);
-      });
-    }
-  }
-  person8PlanToWorld();
+  /* v7.312: the former relay-only residents, their stand and
+     voice were removed at Shoma's direction. Their non-public
+     files remain in storage; this app no longer fetches them. */
 
   /* Fight (v4.88, generalised v4.92): any two of the three people
      who come within 4.6m of each other (cooldown passed) square up,
@@ -10453,6 +9504,40 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      hack for Constantine is gone). Periodically one person is sent
      toward another so approaches actually happen (they otherwise
      avoid each other forever -- the v4.88/v4.90 bug reports). */
+  function cloneFighter(key) {
+    var c = cloneByKey(key);
+    return { key: key, p: c, root: c.root,
+      sync: function () { clonePlanToWorld(c); },
+      node: function () { return c.node; },
+      hand: function () {
+        return c.bones && c.bones["mixamorig:RightHand"]; },
+      ready: function () { return !!c.ready; },
+      clips: function () { return {
+        Punch_Left: c.clips.Punch_Left,
+        Punch_Right: c.clips.Punch_Right,
+        Kick_Right: c.clips.Kick_Right,
+        HitRecieve: c.clips.HitRecieve,
+        HitRecieve_2: c.clips.HitRecieve_2,
+        Guard: c.clips.Guard, DropKick: c.clips.DropKick,
+        Throw: c.clips.Throw, PickUp: c.clips.PickUp,
+        Angry: c.clips.Angry, HeadHit: c.clips.HeadHit,
+        HitKnockback: c.clips.HitKnockback }; },
+      idle: function () { return c.clips.Idle || null; },
+      walk: function () {
+        return c.clips[c.walkClip] || c.clips.Walking || null; },
+      walkNatural: c.walkNatural,
+      baseOff: function () {
+        Object.keys(c.clips).forEach(function (n) {
+          if (["Punch_Left", "Punch_Right", "Kick_Right",
+              "HitRecieve", "HitRecieve_2", "Guard", "DropKick",
+              "Throw", "PickUp", "Angry", "HeadHit",
+              "HitKnockback"].indexOf(n) < 0)
+            c.clips[n].setWeightForAllAnimatables(0);
+        });
+      },
+      trip: function (goal) {
+        c.cruise = c.cruiseBase; setPath(c, goal); } };
+  }
   var FIGHTERS = [
     { key: "constantine2", p: person3, root: person3Root, sync: person3PlanToWorld,
       node: function () { return c2Node; },
@@ -10492,49 +9577,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         });
       },
       trip: function (goal) { startTrip5(goal); } },
-    { key: "puppet", p: person7, root: person7Root, sync: person7PlanToWorld,
-      node: function () { return ppNode; },
-      hand: function () { return ppHand; },
-      ready: function () { return ppReady; },
-      clips: function () { return { Punch_Left: ppClips.Punch_Left,
-        Punch_Right: ppClips.Punch_Right, Kick_Right: ppClips.Kick_Right,
-        HitRecieve: ppClips.HitRecieve, HitRecieve_2: ppClips.HitRecieve_2,
-        Guard: ppClips.Guard, DropKick: ppClips.DropKick,
-        Throw: ppClips.Throw, Angry: ppClips.Angry,
-        HeadHit: ppClips.HeadHit, HitKnockback: ppClips.HitKnockback }; },
-      idle: function () { return ppClips.Idle || null; },
-      walk: function () { return ppClips.Walking || null; },
-      walkNatural: PP_WALK_NATURAL,
-      baseOff: function () {
-        PUPPET_EMOTES.forEach(function (n) {
-          if (n !== "Idle" && ppClips[n])
-            ppClips[n].setWeightForAllAnimatables(0);
-        });
-        person7._emote = null; person7._emoteW = 0;
-      },
-      trip: function (goal) { startTrip7(goal); } },
-    { key: "diegoAsbr", p: person8, root: person8Root, sync: person8PlanToWorld,
-      node: function () { return daNode; },
-      hand: function () { return daHand; },
-      ready: function () { return daReady; },
-      // only his native ASBR motions, mapped to fight roles
-      clips: function () { return { Punch_Left: daClips.atk_5l,
-        Punch_Right: daClips.atk_5m_0, Kick_Right: daClips.atk_5h,
-        HitRecieve: daClips.dmg_nut_gl, HitRecieve_2: daClips.dmg_nut_gl,
-        Guard: daClips.bas_nut, DropKick: daClips.bas_jump,
-        Throw: daClips.spa_01, Angry: daClips.dem_appeal_01_lp,
-        HeadHit: daClips.dmg_nut_gl, HitKnockback: daClips.dmg_nut_gl }; },
-      idle: function () { return daClips.bas_nut || null; },
-      walk: function () { return daClips.bas_walk_front || null; },
-      walkNatural: DA_WALK_NATURAL,
-      baseOff: function () {
-        DA_EMOTES.forEach(function (n) {
-          if (n !== "bas_nut" && daClips[n])
-            daClips[n].setWeightForAllAnimatables(0);
-        });
-        person8._emote = null; person8._emoteW = 0;
-      },
-      trip: function (goal) { startTrip8(goal); } }
+    cloneFighter("houseKid"),
+    cloneFighter("housePervert")
   ];
 
   /* Person drag & drop (Shoma 2026-12-16 21:42, height/free
@@ -10597,7 +9641,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var gy = (p._groundY || 0) + (p._dragY || 0) +
         (p._floatY || 0) + (p._rootY || 0);
       var feet = dragProject(p.x, gy, p.z);
-      var head = dragProject(p.x, gy + 1.85, p.z);
+      var head = dragProject(p.x, gy + (p.height || 1.86), p.z);
       if (!feet || !head) return;
       var vx = head.x - feet.x, vy = head.y - feet.y;
       var len2 = vx * vx + vy * vy || 1;
@@ -10749,7 +9793,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           // finger's height travel is amplified x1.3 so a
           // normal upward drag really lifts him into the sky
           // (strict plane geometry rose too slowly)
-          var liftHead = dragState.grabY - 1.78 -
+          var liftHead = dragState.grabY -
+            Math.max(0.95, (p.height || 1.86) - 0.08) -
             groundYAt(dragState.tx, dragState.tz) -
             (p._floatY || 0) - (p._rootY || 0) +
             (pt.y - dragState.grabY) * 1.3;
@@ -10829,17 +9874,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // the finger moves his whole 3D position on it
     var gy = (p._groundY || 0) + (p._dragY || 0) +
       (p._floatY || 0) + (p._rootY || 0);
-    var centre = new Vector3(OX - p.x, gy + 0.95, p.z - OZ);
+    var centre = new Vector3(OX - p.x,
+      gy + (p.height || 1.86) * 0.51, p.z - OZ);
     var fwd = camera.target.subtract(camera.position);
     fwd.normalize();
     var plane = new Plane(fwd.x, fwd.y, fwd.z,
       -Vector3.Dot(fwd, centre));
     var pt = dragPlanePoint(e.clientX, e.clientY, plane);
-    var baseLift = Math.max(p === person7 ? 0.38 : 0.55,
+    var baseLift = Math.max((p.height || 1.86) < 1.4 ? 0.34 : 0.55,
       p._dragY || 0);
     dragState = { p: p, id: e.pointerId, plane: plane,
       offX: pt ? p.x - pt.x : 0, offZ: pt ? p.z - pt.z : 0,
-      grabY: pt ? pt.y : gy + 0.95,
+      grabY: pt ? pt.y : gy + (p.height || 1.86) * 0.51,
       origX: p.x, origZ: p.z, tx: p.x, tz: p.z, vx: 0, vz: 0,
       baseLift: baseLift, lift: baseLift, dropping: false,
       fallVy: 0, landLift: 0, bounced: false, hang: 0,
@@ -10984,7 +10030,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var gy = (p._groundY || 0) + (p._dragY || 0) +
         (p._floatY || 0) + (p._rootY || 0);
       var feet = dragProject(p.x, gy, p.z);
-      var head = dragProject(p.x, gy + 1.85, p.z);
+      var head = dragProject(p.x, gy + (p.height || 1.86), p.z);
       if (!feet || !head) return null;
       return { x: (feet.x + head.x) / 2, y: (feet.y + head.y) / 2,
         px: p.x, pz: p.z, mode: p.mode };
@@ -11214,11 +10260,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!axisOk) return false;
     fight.a = fa; fight.b = fb;
     fight.phase = "approach"; fight.t = 0; fight.strikes = 0;
-    // The World comes out the moment the ASBR Diego's brawl starts
-    if (fa.key === "diegoAsbr")
-      summonStand(now, now + 30000, fa.p, true);
-    else if (fb.key === "diegoAsbr")
-      summonStand(now, now + 30000, fb.p, true);
     fight.clip = null; fight.hitClip = null;
     fight.midX = midX; fight.midZ = midZ; fight.axis = axis;
     fight.cirDir = Math.random() < 0.5 ? -1 : 1;
@@ -11226,12 +10267,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     [fa, fb].forEach(function (f) {
       f.p.mode = "fight"; f.p.goal = null; f.p.speedGoal = 0;
       f.p._campSit = false; f.p._campPending = null; f.p._rootY = 0;
-      // Diego drags seated/reading/busy people into the brawl:
-      // drop the interrupted activity so its controller cannot
+      // Drop the interrupted activity so its controller cannot
       // steer the body mid-fight (life re-decides afterwards)
       f.p._act = null; f.p.readPhase = null; f.p._hunt = null;
       if (f.key === "person5") person5.sitBlend = 0;
-      f.p._hp = 100; f.p._kb = null; f.p._air = null;
+      f.p._hp = f.key === "houseKid" ? 70
+        : f.key === "housePervert" ? 90 : 100;
+      f.p._kb = null; f.p._air = null;
       f.p._down = 0; f.p._getup = 0; f.p._pitch = 0;
       f.p._lungeX = 0; f.p._lungeZ = 0; f.p._visualY = 0;
       f.root.rotation.x = 0;
@@ -11267,7 +10309,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var fa = fight.a, fb = fight.b;
     fight.phase = "none"; fight.a = null; fight.b = null;
     fight.cooldownUntil = now + 60000 + Math.random() * 30000;
-    fight._diegoCdUntil = now + 9000 + Math.random() * 6000;
     fight.seekAt = now + 30000;
     person5.poseName = null; person5.poseW = 0; person5.guardW = 0;
     [fa, fb].forEach(function (f) {
@@ -11302,44 +10343,48 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         x: f.p.x + Math.cos(away) * 4 * sign,
         z: f.p.z + Math.sin(away) * 4 * sign });
     }
-    if (!(p5f === fa && person5._emote)) fa.trip(breakGoal(fa, 1));
-    if (!(p5f === fb && person5._emote)) fb.trip(breakGoal(fb, -1));
+    var kidF = fa.key === "houseKid" ? fa
+      : fb.key === "houseKid" ? fb : null;
+    var kidWon = kidF && (kidF.p._hp || 0) >=
+      (((kidF === fa ? fb : fa).p._hp) || 0);
+    if (kidWon) {
+      kidF.p.mode = "idle"; kidF.p.goal = null;
+      kidF.p._cur = "Taunt"; kidF.p._prev = null;
+      kidF.p._fade = 0; kidF.p._until = now + 2600;
+      kidF.p.modeUntil = now + 2600;
+    }
+    if (!(p5f === fa && person5._emote) &&
+        !(kidWon && kidF === fa)) fa.trip(breakGoal(fa, 1));
+    if (!(p5f === fb && person5._emote) &&
+        !(kidWon && kidF === fb)) fb.trip(breakGoal(fb, -1));
   }
   function updateFight(dt, now) {
     if (fight._hold) return; // verification freeze-frame
     if (fight.phase === "none") {
-      var pairs = []; // v7.19: all fighter pairs (Puppet joins)
+      var pairs = [];
       for (var pi = 0; pi < FIGHTERS.length; pi++)
         for (var pj = pi + 1; pj < FIGHTERS.length; pj++)
           pairs.push([pi, pj]);
-      // v7.76: candidates are judged per pair. The old code kept
-      // only the single nearest pair and applied the general
-      // 60-90s cooldown to it, so a nearby non-Diego pair (or the
-      // cooldown itself) silently vetoed Diego standing right
-      // next to his prey -- no fight, and The World never came
-      // out. Diego pairs go first on their own short cooldown;
-      // seated/reading/busy prey is fair game for them; the
-      // bladder/sleepy gate reads each fighter's own life state
-      // (Diego/Puppet/ASBR have none, not person5's by default).
       var cands = [];
       pairs.forEach(function (pr) {
         var fa = FIGHTERS[pr[0]], fb = FIGHTERS[pr[1]];
         if (!fa.ready() || !fb.ready()) return;
+        // The pervert never closes on the brat, including fights.
+        if ((fa.key === "houseKid" && fb.key === "housePervert") ||
+            (fa.key === "housePervert" && fb.key === "houseKid"))
+          return;
         if (fa.p.mode === "fight" || fb.p.mode === "fight" ||
             fa.p.mode === "drag" || fb.p.mode === "drag" ||
             fa.p.mode === "perch" || fb.p.mode === "perch" ||
             fa.p._houseEvent || fb.p._houseEvent) return;
-        var diegoPair = fa.key === "diegoAsbr" || fb.key === "diegoAsbr";
         function settled(f) {
           return f.p._act && f.p._act.phase !== "go" &&
             (f.p._act.kind === "sleep" || f.p._act.kind === "toilet");
         }
         if (settled(fa) || settled(fb)) return;
-        if (!diegoPair) {
-          if (fa.p._act || fb.p._act) return;
-          if (fa.p._campSit || fb.p._campSit) return;
-          if (fa.p.readPhase || fb.p.readPhase) return;
-        }
+        if (fa.p._act || fb.p._act) return;
+        if (fa.p._campSit || fb.p._campSit) return;
+        if (fa.p.readPhase || fb.p.readPhase) return;
         function needs(f) {
           var k = f.key === "constantine2" ? "person3"
             : f.key === "human4" ? "person4"
@@ -11347,21 +10392,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           return k ? lifeState.people[k] : null;
         }
         var na = needs(fa), nb = needs(fb);
-        if (!diegoPair && ((na && (na.bladder > 90 || na.sleepy > 92)) ||
-            (nb && (nb.bladder > 90 || nb.sleepy > 92)))) return;
+        if ((na && (na.bladder > 90 || na.sleepy > 92)) ||
+            (nb && (nb.bladder > 90 || nb.sleepy > 92))) return;
         var d = fighterDist(fa, fb);
         if (d >= 2.6 || !losClear(fa.p, fb.p)) return;
         var irrit = Math.max(na ? Math.max(na.hunger, na.sleepy) : 0,
                              nb ? Math.max(nb.hunger, nb.sleepy) : 0);
-        var cdOk = diegoPair
-          ? now >= (fight._diegoCdUntil || 0)
-          : now >= fight.cooldownUntil ||
-            (irrit > 70 && now >= fight.cooldownUntil - 9000);
-        if (cdOk) cands.push({ fa: fa, fb: fb, d: d, diego: diegoPair });
+        var cdOk = now >= fight.cooldownUntil ||
+          (irrit > 70 && now >= fight.cooldownUntil - 9000);
+        if (cdOk) cands.push({ fa: fa, fb: fb, d: d });
       });
-      cands.sort(function (a, b) {
-        return (b.diego - a.diego) || (a.d - b.d);
-      });
+      cands.sort(function (a, b) { return a.d - b.d; });
       if (cands.length) startFight(now, cands[0].fa, cands[0].fb);
       // v5.11: nobody is sent hunting for a fight any more; a
       // brawl only starts when two people actually come near
@@ -11429,19 +10470,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
                fight.phase === "return") {
       var fatk = fight.fetchIdx === 0 ? A : B;
       var fdef = fight.fetchIdx === 0 ? B : A;
-      if (standAttacksFor(fatk)) {
-        // v7.106: the stand came out mid-fetch; Diego does not
-        // fetch/throw while The World attacks. Drop the cushion
-        // where it is and walk back to the fighting spots.
-        var citDrop = cushionItem();
-        if (citDrop && citDrop.held && citDrop.thrownBy === fatk.key) {
-          citDrop.held = false; citDrop.thrownBy = null;
-          citDrop.vx = 0; citDrop.vy = 0; citDrop.vz = 0;
-          citDrop.rest = false; citDrop.resetAt = now + 6000;
-        }
-        fight.phase = "approach"; fight.t = 0;
-        fight.clip = null; fight.hitDone = true;
-      }
       var citF = cushionItem();
       fight.fetchT += dt;
       integrateKnock(A, dt); integrateKnock(B, dt);
@@ -11581,26 +10609,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         // In the camp lot the cushion stays in the house, so the
         // throw slot becomes another dropkick instead of a fetch
         // trip indoors.
-        var standAtkStrike = standAttacksFor(atk);
-        // v7.106: stand out -> The World punches (alternating,
-        // matching updateStand's barrage side); no Diego kick /
-        // dropkick / cushion throw on his side at all
-        fight.clip = standAtkStrike
-          ? ((1 - stand.punchSide) ? "Punch_Left" : "Punch_Right")
-          : (fight.strikes % 11 === 0) ? "Throw"
+        fight.clip = (fight.strikes % 11 === 0) ? "Throw"
           : (fight.strikes % 5 === 0) ? "DropKick"
           : (fight.strikes % 4 === 0) ? "Kick_Right"
           : (Math.random() < 0.5 ? "Punch_Left" : "Punch_Right");
-        if (standAtkStrike) {
-          // a cushion Diego was already holding is not his
-          // weapon while the stand attacks: drop it
-          var citHeld = cushionItem();
-          if (citHeld && citHeld.held && citHeld.thrownBy === atk.key) {
-            citHeld.held = false; citHeld.thrownBy = null;
-            citHeld.vx = 0; citHeld.vy = 0; citHeld.vz = 0;
-            citHeld.rest = false; citHeld.resetAt = now + 6000;
-          }
-        }
         if (fight.clip === "Throw" &&
             Math.hypot(atk.p.x - CAMP.cx, atk.p.z - CAMP.cz) < 4.2)
           fight.clip = "DropKick";
@@ -11628,12 +10640,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             fight.strikes--; fight.clip = null;
             fight.nextStrike = fight.t + 999;
             cit0.resetAt = 0;
-          } else if (!standAtkStrike) {
+          } else {
             fighterRestart(atk, fight.clip);
           }
-        } else if (!standAtkStrike) {
-          // v7.106: Diego does not swing; updateStand restarts
-          // The World's punch clip for this strike instead
+        } else {
           fighterRestart(atk, fight.clip);
         }
       }
@@ -11771,11 +10781,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (fight.hitT < fight.staggerDur)
         pwD = Math.sin(Math.PI * Math.min(1, fight.hitT / fight.staggerDur));
       fight.pw = pwA;
-      if (standAttacksFor(atk))
-        // v7.106: Diego poses behind The World while it attacks
-        fighterClipWeight(atk, "Angry", 0.92);
-      else
-        fighterClipWeight(atk, pwA > 0.01 ? fight.clip : null, pwA);
+      fighterClipWeight(atk, pwA > 0.01 ? fight.clip : null, pwA);
       if (fighterBusy(def))
         fighterClipWeight(def, fight.hitClip || "HitRecieve", 1);
       else
@@ -11786,8 +10792,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         def.p._pitch = 0.30 * Math.min(2, fight.hitPower / 9) * pwD;
       if (!fighterBusy(atk) && fight.clip !== "DropKick")
         atk.p._pitch = 0;
-      var lungeAtk = standAttacksFor(atk) ? 0
-        : fight.strikeT < 0.6
+      var lungeAtk = fight.strikeT < 0.6
         ? Math.sin(Math.PI * fight.strikeT / 0.6) *
           (fight.clip === "DropKick" ? 0.08 : 0.16) : 0;
       if (fight.attacker === 0) { lungeA = lungeAtk; }
@@ -14241,9 +13246,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     startTrip4(pickDest(p));
   }
   function lifeOnHit(p, power) {
-    if ((typeof person7 !== "undefined" && p === person7) ||
-        (typeof person8 !== "undefined" && p === person8)) {
-      // Diego / Puppet have no life needs; only dust counts
+    if (p !== person3 && p !== person4 && p !== person5) {
+      // House clones have no life needs; only dust counts
       var room6 = lifeRoomOf(p);
       if (room6 && lifeState.rooms[room6])
         lifeState.rooms[room6].dust = Math.min(100,
@@ -17441,23 +16445,32 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
     return PEOPLE.filter(function (e) {
       var p = e.get();
-      if (!p || p.x == null || p.z == null) return false;
+      if (!p || p.x == null || p.z == null || p.ready === false)
+        return false;
       var r = e.root ? e.root() : null;
-      return !r || r.isEnabled();
+      return !!r && r.isEnabled();
     });
   }
   function personCamEntry() {
     var list = personCamList();
     if (!list.length) return null;
-    /* v7.182: restored person camera waits for its person
-       (Puppet/Diego arrive via relay after startup) instead
-       of silently landing on whoever the index points at. */
+    /* A restored key for a removed person falls back to the
+       first current person instead of waiting forever. A valid
+       clone that is still loading keeps its pending key. */
     if (typeof pendingPersonCamKey !== "undefined" &&
         pendingPersonCamKey) {
-      for (var pi = 0; pi < list.length; pi++) {
-        if (list[pi].key === pendingPersonCamKey) {
-          personCamIdx = pi; pendingPersonCamKey = null;
-          break;
+      var known = PEOPLE.some(function (e) {
+        return e.key === pendingPersonCamKey;
+      });
+      if (!known) {
+        pendingPersonCamKey = null;
+        personCamIdx = 0;
+      } else {
+        for (var pi = 0; pi < list.length; pi++) {
+          if (list[pi].key === pendingPersonCamKey) {
+            personCamIdx = pi; pendingPersonCamKey = null;
+            break;
+          }
         }
       }
     }
@@ -17465,10 +16478,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function personCamTarget() {
     var e = personCamEntry();
-    if (!e) return { key: null, x: 13, y: 1.25, z: 9 };
+    if (!e) return { key: null, x: 13, y: 1.25, z: 9,
+      camRadius: 2.8 };
     var p = e.get();
-    return { key: e.key, x: p.x, y: (p.y || 0) + 1.25, z: p.z,
-      dir: p.dir };
+    return { key: e.key, x: p.x,
+      y: (p.y || 0) + (p._groundY || 0) + (p._dragY || 0) +
+        (p.camY || 1.25),
+      z: p.z, dir: p.dir, camRadius: p.camRadius || 2.8,
+      height: p.height || 1.86 };
   }
   function segCross(ax, az, bx, bz, cx, cz, dx, dz) {
     function cr(ox, oz, px, pz, qx, qz) {
@@ -17493,7 +16510,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     for (var i = 0; i < 24; i++) {
       var ang = i * Math.PI * 2 / 24; // plan-space offset angle
       for (var ri = 0; ri < 4; ri++) {
-        var radius = [2.8, 3.4, 2.2, 4.2][ri];
+        var baseR = t.camRadius || 2.8;
+        var radius = [baseR, baseR + 0.6,
+          Math.max(1.4, baseR - 0.6), baseR + 1.4][ri];
         var cxp = t.x + Math.cos(ang) * radius * sb;
         var czp = t.z + Math.sin(ang) * radius * sb;
         var score = ri * 2;
@@ -17562,6 +16581,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // target through all people in order; v5.11: the cycle is
     // the PEOPLE registry, so it always covers everyone
     if (mode === "person" && camMode === "person") {
+      pendingPersonCamKey = null;
       var n = Math.max(1, personCamList().length);
       personCamIdx = (personCamIdx + 1) % n;
     }
@@ -17865,9 +16885,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
            a cumulative total stays >20 forever after the
            first drawn frame and proves nothing. */
         drawCalls: (typeof perfStats !== "undefined" && perfStats)
-          ? perfStats.lastDrawCalls : 0,
-        puppet: ppState.diag.state, puppetReady: !!ppState.ready,
-        diegoAsbr: daState.diag.state, diegoAsbrReady: !!daState.ready
+          ? perfStats.lastDrawCalls : 0
       };
     },
     releaseDeferredPayloads: releaseDeferredPayloads,
@@ -18170,9 +17188,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         people: allWalkers().map(function (q) {
           return { key: q._key || q.key ||
               (q === person3 ? "person3" : q === person4
-                ? "person4" : q === person5 ? "person5"
-                : q === person7
-                ? "person7" : q === person8 ? "person8" : "?"),
+                ? "person4" : "person5"),
             x: +q.x.toFixed(2), z: +q.z.toFixed(2),
             room: roomAt(q.x, q.z), mode: q.mode,
             dirDeg: Math.round(q.dir * 180 / Math.PI),
@@ -18231,7 +17247,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return houseConstantines.map(function (c) {
         var primary = c.clips[c.clip];
         var drop = c.clips.DropKick;
-        return { key: c.key, clip: c.clip, x: +c.x.toFixed(2),
+        return { key: c.key, clip: c.clip,
+          currentClip: c._cur || c.clip, persona: c.persona,
+          height: c.height, camY: c.camY, camRadius: c.camRadius,
+          scale: c.scale, cruise: c.cruise,
+          x: +c.x.toFixed(2),
           z: +c.z.toFixed(2), mode: c.mode,
           room: roomAt(c.x, c.z), ready: c.ready, error: c.error,
           clips: Object.keys(c.clips),
@@ -18422,95 +17442,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           } : null;
         }) };
     },
-    getDiego: function () {
-      // the bad Diego is deleted; this now reports the stand
-      return { removed: true,
-        stand: { state: stand.state, owner: stand.ownerKey,
-          x: +stand.x.toFixed(2), z: +stand.z.toFixed(2),
-          enabled: standRoot.isEnabled(),
-          shownAsbr: stand.shownAsbr, asbrReady: waReady,
-          asbrDiag: waState.diag.state,
-          asbrClips: Object.keys(waClips) },
-        people: PEOPLE.map(function (e) { return e.key; }),
-        fighters: FIGHTERS.map(function (f) { return f.key; }) };
-    },
-    debugDiego: function (o) {
-      o = o || {};
-      if (o.summon) summonStand(performance.now(),
-        performance.now() + (o.ms || 20000), person8, true);
-      return window.HVWorld.getDiego();
-    },
-    getPuppet: function () {
-      return { x: +person7.x.toFixed(2), z: +person7.z.toFixed(2),
-        room: roomAt(person7.x, person7.z), mode: person7.mode,
-        ready: ppReady, error: ppState.diag.error || ppError,
-        diag: { state: ppState.diag.state,
-          attempts: ppState.diag.attempts,
-          source: ppState.diag.source,
-          lastTryAgoSec: ppState.diag.lastTry ?
-            Math.round((Date.now() - ppState.diag.lastTry) / 1000) : null },
-        clips: Object.keys(ppClips),
-        emote: person7._emote ? person7._emote.clip : null,
-        floatY: +(person7._floatY || 0).toFixed(3),
-        speed: +person7.speedCur.toFixed(2),
-        people: PEOPLE.map(function (e) { return e.key; }),
-        fighters: FIGHTERS.map(function (f) { return f.key; }) };
-    },
-    debugPuppet: function (o) {
-      o = o || {};
-      if (o.x != null) person7.x = o.x;
-      if (o.z != null) person7.z = o.z;
-      if (o.dir != null) person7.dir = o.dir;
-      if (o.emote && ppClips[o.emote]) {
-        person7._emote = { clip: o.emote,
-          until: performance.now() + (o.ms || 8000) };
-        person7.mode = "idle"; person7.goal = null;
-        person7.speedGoal = 0;
-        person7.modeUntil = person7._emote.until + 1200;
-        var g = ppClips[o.emote];
-        g.stop(); g.start(true, 1.0, g.from, g.to);
-      }
-      if (o.goalX != null && o.goalZ != null)
-        startTrip7({ x: o.goalX, z: o.goalZ });
-      person7PlanToWorld();
-      return window.HVWorld.getPuppet();
-    },
-    getDiegoAsbr: function () {
-      return { x: +person8.x.toFixed(2), z: +person8.z.toFixed(2),
-        room: roomAt(person8.x, person8.z), mode: person8.mode,
-        ready: daReady, error: daState.diag.error || daError,
-        diag: { state: daState.diag.state,
-          attempts: daState.diag.attempts,
-          source: daState.diag.source,
-          lastTryAgoSec: daState.diag.lastTry ?
-            Math.round((Date.now() - daState.diag.lastTry) / 1000) : null },
-        clips: Object.keys(daClips),
-        emote: person8._emote ? person8._emote.clip : null,
-        hunt: person8._hunt ? person8._hunt.f.key : null,
-        speed: +person8.speedCur.toFixed(2),
-        people: PEOPLE.map(function (e) { return e.key; }),
-        fighters: FIGHTERS.map(function (f) { return f.key; }) };
-    },
-    debugDiegoAsbr: function (o) {
-      o = o || {};
-      if (o.x != null) person8.x = o.x;
-      if (o.z != null) person8.z = o.z;
-      if (o.dir != null) person8.dir = o.dir;
-      if (o.emote && daClips[o.emote]) {
-        person8._emote = { clip: o.emote,
-          until: performance.now() + (o.ms || 8000) };
-        person8.mode = "idle"; person8.goal = null;
-        person8.speedGoal = 0;
-        person8.modeUntil = person8._emote.until + 1200;
-        var g = daClips[o.emote];
-        g.stop(); g.start(true, 1.0, g.from, g.to);
-      }
-      if (o.hunt) diegoStartHunt(person8, startTrip8, performance.now());
-      if (o.goalX != null && o.goalZ != null)
-        startTrip8({ x: o.goalX, z: o.goalZ });
-      person8PlanToWorld();
-      return window.HVWorld.getDiegoAsbr();
-    },
     debugHoldFight: function (on) { fight._hold = !!on; return fight._hold; },
     debugStrike: function (clip) {
       // verification: force the next strike type, start it now
@@ -18660,8 +17591,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         worldNow = t;
         updateDoors(dt, t);
         updatePerson3(dt, t); updatePerson4(dt, t); updatePerson5(dt, t);
-        updateStand(dt, t); updatePerson7(dt, t);
-        updatePerson8(dt, t);
         lifeUpdateActivities(dt, t);
         updateDynFurn(dt); updatePhysics(dt, t); updateFight(dt, t);
         updateHouseConstantines(dt, t);
@@ -18687,8 +17616,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var dt = Math.min(1 / 30, left);
         t += dt * 1000; left -= dt;
         updatePerson3(dt, t); updatePerson4(dt, t); updatePerson5(dt, t);
-        updateStand(dt, t); updatePerson7(dt, t);
-        updatePerson8(dt, t);
         lifeUpdateActivities(dt, t);
         updateDynFurn(dt); updatePhysics(dt, t); updateFight(dt, t);
         updateHouseConstantines(dt, t);
@@ -19167,9 +18094,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     resolveCollisions();
   });
 
-  /* v5.77 (Shoma): people continue where they were. v7.182:
-     that now covers the Puppet and Diego too, plus the
-     camera (mode/angle/zoom/target/floor). Positions,
+  /* v5.77 (Shoma): people continue where they were, plus
+     the camera (mode/angle/zoom/target/floor). Positions,
      facing, destination, camp seat and activity are saved to
      localStorage every 2s and on hide/close; on load everyone
      is put back and resumes (walking re-routes to the same
@@ -19180,14 +18106,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function peopleSaveList() {
     var list = [
       { key: "person3", p: person3 }, { key: "person4", p: person4 },
-      { key: "person5", p: person5 },
-      /* v7.182 (Shoma 2026-12-17 23:55: Damphouse resets every
-         launch): the Puppet and Diego were never in the save
-         list, so they restarted at the campfire every open
-         while everyone else continued. They are saved and
-         restored like the rest now; their plan position is
-         valid before the relay model arrives. */
-      { key: "person7", p: person7 }, { key: "person8", p: person8 }];
+      { key: "person5", p: person5 }];
     houseConstantines.forEach(function (c) {
       list.push({ key: c.key, p: c });
     });
@@ -19274,7 +18193,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
     if (restored) {
       person3PlanToWorld(); person4PlanToWorld(); person5PlanToWorld();
-      person7PlanToWorld(); person8PlanToWorld();
+      houseConstantines.forEach(clonePlanToWorld);
     }
     if (raw.cam && typeof raw.cam === "object") {
       pendingCamRestore = raw.cam;
@@ -19638,9 +18557,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       updatePerson3(dt, now);
       updatePerson4(dt, now);
       updatePerson5(dt, now);
-      updateStand(dt, now);
-      updatePerson7(dt, now);
-      updatePerson8(dt, now);
       diagEnd("persons");
       diagStage("life");
       lifeUpdateActivities(dt, now);
