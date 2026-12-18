@@ -1,7 +1,7 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= self update ================= */
-const APP_VERSION='7.286';
+const APP_VERSION='7.287';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v5.39: bottom-right version badge removed (Shoma 2026-12-14).
    Header version (verbadge) and SimCity title-bar version remain. */
@@ -47,7 +47,7 @@ function checkForUpdate(){
      the essentials (and this check) while the user may be
      typing; never reload under them. Closing settings back
      to the title re-checks there (index.html boot). */
-  if(document.body && document.body.classList.contains('boot-settings-open')){ splashGo(); return; }
+  if(document.body && (document.body.classList.contains('boot-settings-open') || document.body.classList.contains('boot-feedback-open'))){ splashGo(); return; }
   try{
     /* v5.89: the boot-time fetch promise is consumed once.
        Reusing it forever meant later checks never actually

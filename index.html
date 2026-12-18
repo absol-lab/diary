@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="app-version" content="7.286">
+<meta name="app-version" content="7.287">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -406,6 +406,13 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
 /* v7.277 (Shoma 2026-12-18 10:58): the panel was too big on
    the start screen -- one 接続 button only, details inside. */
 #splash:not(.home) #bootConnectToggle{display:none}
+/* v7.287 (Shoma 2026-12-18 12:35): feedback button under
+   接続 on the start screen. It opens the existing bell
+   feedback panel unchanged; the sheet must sit above the
+   splash (z-index 10000) while it is open from the title. */
+#splash:not(.home) #bootFeedback{display:none}
+body.boot-feedback-open #overlay{z-index:10003}
+body.boot-feedback-open #pillnav,body.boot-feedback-open #fab{display:none!important}
 .boot-connect[hidden]{display:none}
 .boot-connect-dot{display:inline-block;width:9px;height:9px;margin-left:10px;
   border-radius:50%;background:#008000;box-shadow:inset -1px -1px 0 rgba(0,0,0,.45),inset 1px 1px 0 rgba(255,255,255,.55);
@@ -535,7 +542,7 @@ try{
         <div class="boot-scene" aria-hidden="true"><video class="boot-video" id="bootVideo" muted loop playsinline preload="auto"></video><div class="boot-home-title"><span>D</span><span>a</span><span>m</span><span>p</span><span>l</span><span>o</span><span>w</span></div></div>
         <div class="boot-statusrow"><span id="bootStatus">Please wait...</span><span id="bootPct">0%</span></div>
         <div class="boot-track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bootTrack"><div id="bootFill" style="width:0%"></div></div>
-        <div class="boot-btnrow"><button id="bootStart" type="button">START</button><button id="bootSettings" type="button">設定</button><button id="bootConnectToggle" type="button" aria-expanded="false" aria-controls="bootConnect" onclick="damplowBootConnectToggle()">接続<span class="boot-connect-dot" id="bootConnectDot" hidden></span></button><button id="bootCancel" type="button" hidden>Cancel</button></div>
+        <div class="boot-btnrow"><button id="bootStart" type="button">START</button><button id="bootSettings" type="button">設定</button><button id="bootConnectToggle" type="button" aria-expanded="false" aria-controls="bootConnect" onclick="damplowBootConnectToggle()">接続<span class="boot-connect-dot" id="bootConnectDot" hidden></span></button><button id="bootFeedback" type="button">フィードバック</button><button id="bootCancel" type="button" hidden>Cancel</button></div>
         <button id="bootReload" type="button" hidden>再読み込み</button>
         <div class="boot-connect" id="bootConnect" hidden>
           <div class="boot-connect-head"><div class="boot-connect-title">接続</div><button class="boot-connect-close" id="bootConnectClose" type="button" onclick="damplowBootConnectToggle(false)">閉じる</button></div>
@@ -649,7 +656,8 @@ try{
       pctEl=document.getElementById('bootPct'), fill=document.getElementById('bootFill'),
       track=document.getElementById('bootTrack'), title=document.getElementById('bootTitle'),
       reload=document.getElementById('bootReload'), cancelBtn=document.getElementById('bootCancel'),
-      startBtn=document.getElementById('bootStart'), settingsBtn=document.getElementById('bootSettings');
+      startBtn=document.getElementById('bootStart'), settingsBtn=document.getElementById('bootSettings'),
+      feedbackBtn=document.getElementById('bootFeedback');
     var versionEl=document.getElementById('bootVersion');
     var currentVersion=null;
     try{ var vm=document.querySelector('meta[name="app-version"]');
@@ -658,7 +666,7 @@ try{
 }catch(e){}
     var pct=0, scripts=false, update=false, world=false, done=false,
       essentialError=false, loading=false, generation=0, stageIndex=0, pendingView='home',
-      essentialPromise=null, settingsPending=false, entered=false,
+      essentialPromise=null, settingsPending=false, feedbackPending=false, entered=false,
       worldWanted=false, worldWaived=false, worldWaitTimer=null, worldFailedAt=0;
     /* v7.51/v7.53: START-only password prompt, login first
        and Loading second. v7.144 removed it with the start
@@ -1161,7 +1169,8 @@ try{
     var updateLatest=null, updateFetchSettled=false, updateReloading=false;
     function titleUpdateReload(){
       if(updateReloading||entered||loading) return false;
-      if(document.body&&document.body.classList.contains('boot-settings-open')) return false;
+      if(document.body&&(document.body.classList.contains('boot-settings-open')||
+        document.body.classList.contains('boot-feedback-open'))) return false;
       if(location.hash&&location.hash.indexOf('access_token')>=0) return false;
       try{ if(typeof editing!=='undefined'&&editing) return false; }catch(e){}
       if(!updateLatest||!currentVersion) return false;
@@ -1215,7 +1224,8 @@ try{
     startUpdateFetch();
     function titleUpdateRecheck(){
       if(entered||loading) return;
-      if(document.body&&document.body.classList.contains('boot-settings-open')) return;
+      if(document.body&&(document.body.classList.contains('boot-settings-open')||
+        document.body.classList.contains('boot-feedback-open'))) return;
       if(titleUpdateReload()) return;
       startUpdateFetch(true); /* settled -> fresh check; pending -> no-op */
     }
@@ -1484,7 +1494,7 @@ try{
            finishes. Settings opened from the title is the
            explicit exception: it needs the essentials. */
         if(stageIndex>=3&&startUnlockWanted&&!startUnlockDone&&
-           startUnlockShown&&!settingsPending)
+           startUnlockShown&&!settingsPending&&!feedbackPending)
           return waitStartUnlock().then(loop);
         if(stageIndex>=STAGES.length){
           scripts=true; set(85);
@@ -2341,6 +2351,37 @@ try{
         });
       })();
     }
+    /* v7.287: start-screen feedback opens the existing bell
+       panel with its feedback tab selected -- same posting,
+       photo, cancel, poster tabs and received list. It does
+       not enter the app, start the world/BGM, or open any
+       personal section; closing returns to the title. */
+    window.__damplowBootFeedbackClosed=function(){
+      feedbackPending=false;
+      titleUpdateRecheck();
+    };
+    function openFeedback(){
+      if(entered||loading) return;
+      document.body.classList.add('boot-feedback-open');
+      startUpdateFetch(true);
+      essentialError=false;
+      if(scripts){
+        if(typeof window.openFeedback==='function') window.openFeedback();
+        return;
+      }
+      feedbackPending=true;
+      notifyStartUnlock(); /* essentials are explicitly needed */
+      (function retryEssential(){
+        ensureEssential().then(function(){
+          if(feedbackPending&&document.body.classList.contains('boot-feedback-open')){
+            feedbackPending=false;
+            if(typeof window.openFeedback==='function') window.openFeedback();
+          }
+        }).catch(function(){
+          if(feedbackPending) setTimeout(retryEssential,4000);
+        });
+      })();
+    }
     function startLoading(view){
       if(entered||loading) return;
       if(view==='settings'){ openSettings(); return; }
@@ -2406,6 +2447,7 @@ try{
     }
     if(startBtn) startBtn.addEventListener('click',function(){ startLoading('home'); });
     if(settingsBtn) settingsBtn.addEventListener('click',function(){ openSettings(); });
+    if(feedbackBtn) feedbackBtn.addEventListener('click',function(){ openFeedback(); });
     if(cancelBtn) cancelBtn.addEventListener('click',function(){
       if(entered||!loading) return;
       generation++;

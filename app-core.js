@@ -263,6 +263,12 @@ function openSheet(html){
 }
 function closeSheet(){
   const ov = $('overlay'); if (!ov.classList.contains('open')) return;
+  /* v7.287: feedback opened from the start screen returns
+     to the title; drop the above-splash sheet state. */
+  if(document.body.classList.contains('boot-feedback-open')){
+    document.body.classList.remove('boot-feedback-open');
+    try{ if(window.__damplowBootFeedbackClosed) window.__damplowBootFeedbackClosed(); }catch(e){}
+  }
   /* v7.63 (Shoma 2026-12-17 11:48): sheets pause the Damphouse
      render loop (see openNotices placeholder); closing hands
      the main thread back to the world if home is showing. */
@@ -490,6 +496,17 @@ window.openNotices=function(){
   });
 };
 window.updateNavBellBadge=function(){};
+/* v7.287: start-screen feedback entry. Placeholder until the
+   notifications module arrives, then replaced by the real
+   opener there; either way the content is the existing bell
+   panel with the feedback tab selected, nothing simplified. */
+window.openFeedback=function(){
+  try{ if(window.HVWorld && HVWorld.setActive) HVWorld.setActive(false); }catch(e){}
+  try{ openSheet('<h3>更新履歴</h3><p class="mn-empty">読み込み中…</p>'); }catch(e){}
+  return __damplowLazy('notifications').then(()=>openFeedback()).catch(()=>{
+    try{ openSheet('<h3>更新履歴</h3><p class="mn-empty">読み込めなかった。もう一度押してほしい</p><button class="sheetbtn" onclick="closeSheet()">閉じる</button>'); }catch(e){}
+  });
+};
 /* City placeholder: app-sc2000 wraps this function, so remember
    that wrapper and restore it after city.js overwrites
    window.openSimCity with the real opener. Kaiju summons made
