@@ -435,6 +435,19 @@
     '<button type="button" id="hvBgmClose" aria-label="閉じる" style="width:20px;height:18px;padding:0;' +
     'font-family:inherit;font-size:12px;line-height:1;background:#c0c0c0;color:#000;cursor:pointer;' +
     'border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080">×</button></div>' +
+    /* v7.285 (Shoma 2026-12-18 11:56): BGM volume bar at
+       the very top of the house music panel, above search
+       and the track list. It shares the one bgmVol value
+       with settings > サウンド (setBgmVol saves it on the
+       device and applies it at once); SE volume is separate
+       and untouched. */
+    '<div style="padding:6px 6px 2px">' +
+    '<div style="display:flex;align-items:center;gap:6px;font-size:14px;line-height:1.3">' +
+    '<span style="flex:1">BGM音量</span>' +
+    '<span id="hvBgmVolVal"></span></div>' +
+    '<input id="hvBgmVol" type="range" min="0" max="100" step="1" ' +
+    'aria-label="BGM音量" style="width:100%;height:28px;margin:0;' +
+    'accent-color:#000080;touch-action:pan-y"></div>' +
     '<div style="padding:4px 4px 0"><input id="hvBgmSearch" type="search" placeholder="曲名・アーティストで検索" ' +
     'autocomplete="off" style="width:100%;box-sizing:border-box;padding:6px 8px;font-family:inherit;font-size:16px;' +
     'background:#fff;color:#000;border:1px solid;border-color:#808080 #fff #fff #808080;' +
@@ -469,6 +482,31 @@
   var searchEl = panel.querySelector("#hvBgmSearch");
   var searchQuery = "";
   var expandedArtists = {};
+  var volEl = panel.querySelector("#hvBgmVol");
+  var volValEl = panel.querySelector("#hvBgmVolVal");
+  function syncVolume() {
+    if (!volEl) return;
+    var pct = Math.round(vol() * 100);
+    if (document.activeElement !== volEl) volEl.value = pct;
+    if (volValEl) volValEl.textContent = pct + "%";
+  }
+  if (volEl) volEl.addEventListener("input", function () {
+    /* one shared value: setBgmVol (app-diary.js) saves
+       diaryStandalone.bgmVol.v1 and calls HVBGM.setVolume,
+       so playback changes at once and survives reload;
+       the settings slider reads the same bgmVol. Changing
+       volume never starts/stops a track by itself. */
+    if (typeof setBgmVol === "function") setBgmVol(volEl.value);
+    else {
+      var v = Math.min(100, Math.max(0, +volEl.value || 0)) / 100;
+      try { localStorage.setItem("diaryStandalone.bgmVol.v1",
+        String(v)); } catch (e) {}
+      if (window.HVBGM && window.HVBGM.setVolume)
+        window.HVBGM.setVolume(v);
+    }
+    if (volValEl) volValEl.textContent =
+      Math.round(vol() * 100) + "%";
+  });
   searchEl.addEventListener("input", function () {
     searchQuery = searchEl.value.trim().toLowerCase();
     renderList();
@@ -550,6 +588,7 @@
     if (btnShadeEl) btnShadeEl.style.display = lt ? "block" : "none";
     syncShade(!!lt);
     btn.setAttribute("aria-pressed", listOpen ? "true" : "false");
+    syncVolume();
     if (loadingEl) {
       if (lt) {
         /* v7.239 (Shoma 06:14): the spinning mark itself sits
