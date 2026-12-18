@@ -1768,10 +1768,11 @@ function renderHome(){
   var PM_NAMES = {
     dummy: 'コンスタンティン', person2: 'ふらっとした住人',
     person3: 'コンスタンティン', person4: 'きっちりした住人',
-    person5: 'コンスタンティン', person7: 'パペット',
-    person8: 'ディエゴ', houseTaunt: '煽るコンスタンティン',
+    person5: 'コンスタンティン', houseTaunt: '煽るコンスタンティン',
     houseGuitar: 'ギターのコンスタンティン',
-    houseCharleston: '踊るコンスタンティン'
+    houseCharleston: '踊るコンスタンティン',
+    houseKid: 'クソガキのコンスタンティン',
+    housePervert: 'ど変態のコンスタンティン'
   };
   var PM_ROOMS = { living: 'リビング', kitchen: '台所', bath: '風呂場',
     atelier: 'アトリエ', camp: '焚き火のそば', corridor: '廊下',
@@ -1794,9 +1795,9 @@ function renderHome(){
      picked even if a future pool is edited carelessly.
      Constantine variants share one core (the house holds several
      models of the same man); their HIP traits only tilt which
-     situations surface. The Puppet and Diego have no needs
-     machine, so hunger/toilet/bath lines are never invented
-     for them. */
+     situations surface. The brat and pervert have their own
+     cores and never rules; the pervert is never given a line
+     aimed at the brat. */
   var PM_PERSONAS = {
     constantine: {
       who: 'ジョン・コンスタンティン',
@@ -1993,144 +1994,157 @@ function renderHome(){
           '予定を確認しておきましょう']
       }
     },
-    puppet: {
-      who: 'パペット',
-      core: '子どもの魂を守る見張り。静かで、よく見ていて、置いていかれることに敏感',
-      voice: '短く、静かで、少し古い言い方。説明せず、見ていることだけを言う',
-      never: [/お腹/, /腹が減/, /トイレ/, /風呂/, /眠い/, /遊ぼう/,
-        /楽しいね/, /おはようございます/, /ありがとうございます/,
-        /頑張ろう/, /かわいい/],
-      neverText: '大人の日常会話、食欲やトイレの話、明るくはしゃぐ言い方',
+    kid: {
+      who: 'クソガキのコンスタンティン',
+      core: '小さくて生意気で、煽って逃げるのが得意。大人より知っている顔をして、素直には謝らない',
+      voice: '速く、挑発的で、皮肉が先に来る。怖がっても強がる',
+      never: [/ごめんなさい/, /すみませんでした/, /おはようございます/,
+        /みんな仲良く/, /一緒に遊ぼう/, /ありがとう.*嬉しい/,
+        /先生/, /いい子/, /ワクワク/, /かわいい/],
+      neverText: '素直な謝罪、優等生な挨拶、みんな仲良く式の台詞、無邪気だけの感嘆',
       thought: {
-        fight: ['争いは、止めなければならない',
-          '傷つく子を、増やしてはいけない'],
-        watchFight: ['見ている。誰かが傷つく前に',
-          '音が大きい。静かにしてほしい'],
-        boredom: ['オルゴールは、まだ鳴っているか',
-          '待つのは慣れている。置いていかれるのは違う'],
-        social: ['みんな、ちゃんとここにいるか',
-          '名前を呼べば、振り向いてくれるか'],
-        stress: ['糸が張っている。切れてはいけない',
-          '目を離してはいけない'],
-        joy: ['音楽が続いている。それでいい',
-          'みんなが眠っている。守れている'],
-        low: ['暗い。でも、見ている',
-          '誰も来ない夜は、長い'],
-        sleep: ['眠らない。見張っている'],
-        warm: ['火は遠くで見る。近づきすぎてはいけない'],
-        sit: ['ここから、よく見える'],
-        rain: ['雨の音で、足音が消える。気をつけなければ',
-          '濡れた子は、冷えてしまう'],
-        night: ['夜は私の時間。みんなを起こしてはいけない',
-          '暗い廊下も、覚えている'],
-        morning: ['朝が来た。みんな、無事か'],
-        room: ['{room}を見ている。誰も置いていかない',
-          '{room}は静かだ。音が止まっていないか聞いている'],
-        partner: ['{partner}を見ている。傷つけないで',
-          '{partner}は、まだここにいる'],
-        idle: ['オルゴールの音が、遠くで鳴っている',
-          '糸が見えないのは、自由ということか',
-          'みんな、ちゃんと寝ているか']
+        fight: ['へっ、来いよ。届くかな、その拳',
+          '痛いのは嫌だ。でも負けるのはもっと嫌だ',
+          '勝ったら煽る。負けたら逃げる。完璧だ'],
+        watchFight: ['おっ、殴り合い。いい席で見よう',
+          '大人はすぐ熱くなるな。面白いけど'],
+        hunger: ['腹減った。冷蔵庫のプリン、もう俺のだ',
+          '何か食わせろ。育ち盛りってやつだ'],
+        thirst: ['喉渇いた。水、早く'],
+        sleepy: ['眠くない。…目が勝手に閉じるだけだ'],
+        boredom: ['暇だ。誰か煽ってこよう',
+          '退屈な家だな。地獄の方がまだ騒がしい'],
+        social: ['誰か構えよ。反応が薄いとつまらない',
+          '大人の顔、見るだけで面白い時がある'],
+        stress: ['うるさいな。耳が腐る',
+          '怒ってる顔、鏡で見た方がいいぜ'],
+        joy: ['へっ、勝った。やっぱ俺だな',
+          'いい気分だ。誰か悔しがれ'],
+        low: ['ちっ、今日は調子悪いだけだ',
+          '泣いてない。目に埃が入った'],
+        eat: ['うまい。もっと寄こせ',
+          'これは俺の分。文句ある？'],
+        drink: ['水か。まあ、悪くない'],
+        sleep: ['……寝てない。目を閉じて考えてる'],
+        warm: ['火はいい。近づきすぎると眉毛が消える'],
+        sit: ['足が届かない椅子は、椅子の方が悪い'],
+        rain: ['雨か。窓に顔でも描くか',
+          '雨音うるさい。悪魔の足音かと思った'],
+        night: ['夜は俺の時間だ。大人は寝てろ',
+          '暗い廊下、平気だ。たぶん'],
+        morning: ['朝か。眩しい。世界が生意気だ'],
+        room: ['{room}か。隠れる場所、だいたい覚えた',
+          '{room}、退屈。何か仕掛けるか'],
+        partner: ['{partner}、その顔で大丈夫か',
+          '{partner}は反応がいい。煽り甲斐がある'],
+        dance: ['見ろ、ステップ完璧だろ',
+          '踊れる大人、だいたい嘘つきだ'],
+        taunt: ['へっ、大人はすぐビビるな',
+          'その顔、呪われてるぜ。…嘘だよ、半分'],
+        idle: ['俺の方が知ってる。地獄の裏口とか',
+          '触るな。…いや、触ってみろよ、どうなるか見たい',
+          '小さいって言うな。密度が高いんだ']
       },
       speech: {
-        morning: ['朝だ。みんな、無事か'],
-        day: ['見ているよ。静かにね'],
-        evening: ['そろそろ、眠る時間だよ'],
-        night: ['夜は静かに。起こしてはいけない',
-          '音楽が止まらないように'],
-        kitchen: ['ここは、子どもの場所じゃない'],
-        living: ['みんなの顔が見える。ここがいい'],
-        camp: ['火から離れて。危ないよ'],
-        atelier: ['絵の中の子も、置いていかないで'],
-        bath: ['水の音がする。気をつけて'],
-        bedroom: ['眠っていいよ。見張っているから'],
-        joy: ['音楽が続いているね'],
-        stress: ['近づかないで。守らなければならない'],
-        rain: ['雨だね。濡れないで'],
-        partner: ['{partner}、傷つけないで',
-          '{partner}は、置いていかない'],
-        idle: ['見ているよ',
-          '音楽を止めないで',
-          'みんな、ここにいるか']
+        morning: ['おはよう、とは言わない。朝が悪い'],
+        day: ['何だよ。俺に用か、大人'],
+        evening: ['腹減った。夕飯はまだか'],
+        night: ['寝ない。夜の方が面白い'],
+        kitchen: ['冷蔵庫のプリン、もう俺のだ',
+          '何か食う。文句は聞かない'],
+        living: ['その席、俺が座る。どけとは言わないけど'],
+        camp: ['火のそば、俺の場所。熱いのは我慢する'],
+        atelier: ['絵か。俺の方が上手いかもな'],
+        bath: ['風呂は後でいい。今は忙しい'],
+        bedroom: ['寝ない。まだ遊ぶ'],
+        hunger: ['腹減った。何か寄こせ'],
+        sleepy: ['眠くないって言ってるだろ'],
+        joy: ['へっ、勝ったな'],
+        stress: ['うるさい。耳、塞ぐぞ'],
+        rain: ['雨だな。外に出たら負けだ'],
+        partner: ['{partner}、へっ、大人はすぐビビるな',
+          '{partner}、その顔、呪われてるぜ。…嘘だよ、半分',
+          '{partner}、俺の方が知ってる。地獄の裏口とか'],
+        idle: ['何見てんだよ',
+          '小さいって言うな。密度が高いんだ',
+          '暇なら俺を追いかけてみろ']
       }
     },
-    diego: {
-      who: 'ディエゴ・ブランドー',
-      core: '貧しさと屈辱から這い上がる飢え。誇り高く、人を値踏みし、勝つことでしか安心しない',
-      voice: '表向きは滑らかで上品、内側は冷たい断定。弱さは認めず、相手を下に置く',
-      never: [/ごめんなさい/, /助けて/, /私なんて/, /みんなのおかげ/,
-        /一緒に頑張ろう/, /負けてもいい/, /怖い/, /不安だ/,
-        /ありがとう.*嬉しい/, /落ち着くね/],
-      neverText: '謝罪、助けを求める言い方、謙遜、負けを認める言葉、対等な仲間意識',
+    pervert: {
+      who: 'ど変態のコンスタンティン',
+      core: '細長く猫背で、距離が近い。観察と執着を笑いに寄せ、触れずに見続ける',
+      voice: '静かで、間が長く、丁寧なのに気持ち悪い。近づきすぎてから謝る',
+      never: [/爽やか/, /好青年/, /みんなで頑張/, /大好きだよ/,
+        /触らせて/, /抱きしめたい/, /キス/, /裸/, /下着/,
+        /子ども.*いい匂い/, /クソガキ.*見ている/],
+      neverText: '露骨な性的発言、同意のない接触の肯定、未成年への性的・執着的な言動、爽やかな好青年台詞',
       thought: {
-        fight: ['来い。私を止められるものか',
-          '勝つのは私だ。最初から決まっている',
-          '牙を剥く相手ほど、踏み台にしやすい'],
-        watchFight: ['争いか。勝つ側に付く価値があるか見よう',
-          '弱い者同士の争いは、見ていて退屈だ'],
-        hunger: ['腹が減った。飢えは私を鈍らせない、研ぎ澄ます',
-          '食う。次の勝負に備えるためだ'],
-        thirst: ['喉が渇いた。水を持ってこい、と言いたいところだ'],
-        sleepy: ['眠いが、弱さを見せるわけにはいかない',
-          '休む。倒れるためではなく、勝つためだ'],
-        boredom: ['退屈だ。獲物も、競う相手もいない',
-          'この家は静かすぎる。私の居場所ではない'],
-        social: ['人と話すなら、利用価値を見極める',
-          '群れるつもりはない。頂点は一人でいい'],
-        stress: ['苛立つ。だが、顔に出すのは負けだ',
-          '私を侮る者は、後で思い知る'],
-        joy: ['いい気分だ。勝ちに近づいている',
-          'この調子だ。誰も私に追いつけない'],
-        low: ['調子が悪い。だが、言い訳はしない',
-          '弱さは隠す。見せれば付け込まれる'],
-        eat: ['食う。力は奪ってこそ身につく',
-          '味などどうでもいい。燃料だ'],
-        drink: ['水か。渇きを制する者が、最後に残る'],
-        sleep: ['眠る。夢の中でも、私は先を行く'],
-        wash: ['身を清める。勝者は汚れた姿を見せない'],
-        warm: ['火はいい。近づく者を選ぶ'],
-        sit: ['座る。だが、油断はしない'],
-        rain: ['雨か。馬場が荒れるほど、私の読みが活きる',
-          '雨音は、観客のざわめきに似ている'],
-        night: ['夜は、弱い者が隠れる時間だ',
-          '暗闇でも、私は進む道を見ている'],
-        morning: ['朝だ。今日も、私が先に行く'],
-        room: ['{room}か。私にふさわしい場所ではないが、利用はできる',
-          '{room}の空気は緩い。勝負の匂いがしない'],
-        partner: ['{partner}か。利用できるか、邪魔か',
-          '{partner}の弱さは、もう見えている'],
-        idle: ['飢えは消えない。だから、私は進める',
-          '誰も私を見下せない。もう二度と',
-          '頂点は、奪うものだ']
+        fight: ['近い。拳より、距離の方が気になる',
+          '殴るなら、せめて顔は避けてくれ。見ていたい'],
+        watchFight: ['争いの距離感は、実に興味深い',
+          '近づきすぎている。私も、彼らも'],
+        hunger: ['腹が減った。だが、席の跡が気になる',
+          '食う前に、座っていた場所を確かめたい'],
+        thirst: ['喉が渇いた。コップの置き方にも癖が出る'],
+        sleepy: ['眠い。だが、寝息の間隔が気になる'],
+        boredom: ['誰もいない場所は、痕跡だけが残る',
+          '退屈だ。誰かの影でも見ていたい'],
+        social: ['話しかけるか。あと少し近づいてから',
+          '距離を詰める理由が、欲しい'],
+        stress: ['近づきすぎたか。すまない。あと十センチだけ',
+          '引かれるのは慣れている。慣れたくないが'],
+        joy: ['……いい匂いだ。石鹸と、少しの後悔',
+          '今日は距離が近い。実にいい'],
+        low: ['見ているだけでは、足りない日もある',
+          '影が遠い。私も遠い'],
+        eat: ['食う。だが、箸の持ち方が気になる'],
+        drink: ['水か。唇の跡まで見るな、私'],
+        sleep: ['……寝息は、数えない。数えないはずだ'],
+        warm: ['火のそばは、人の輪郭がよく見える'],
+        sit: ['この座り方、実に……記録しておこう',
+          '膝を抱えると、世界が少し近くなる'],
+        rain: ['雨で匂いが濃くなる。困るな',
+          '濡れた足跡は、嘘をつかない'],
+        night: ['夜は距離が曖昧になる。だから好きだ',
+          '暗いと、視線だけが残る'],
+        morning: ['朝か。寝起きの顔は、まだ見ていない'],
+        room: ['{room}の空気は、誰かの後で変わる',
+          '{room}、座った跡を確かめよう'],
+        partner: ['{partner}の影の形が、今日は特に……',
+          '{partner}、近づきすぎたか。すまない。あと十センチだけ'],
+        idle: ['触れない。触れないが、見ている',
+          '……いい匂いだ。石鹸と、少しの後悔',
+          'その座り方、実に……記録しておこう']
       },
       speech: {
-        morning: ['朝だな。今日も私が先に行く'],
-        day: ['何だ。用があるなら、手短に言え'],
-        evening: ['夕方か。勝負はまだ終わっていない'],
-        night: ['夜更かしは弱さだ。私は違うがな'],
-        kitchen: ['食事か。勝つための燃料だ'],
-        living: ['座れ。ただし、私の前に立つな'],
-        camp: ['火のそばはいい。近づきすぎるな'],
-        atelier: ['絵か。価値があるかどうかは、私が決める'],
-        bath: ['身を清める。勝者は姿を乱さない'],
-        bedroom: ['眠る。起こすな'],
-        hunger: ['腹が減った。食事を用意しろ'],
-        sleepy: ['眠そうだな。弱さを見せるな'],
-        joy: ['いい調子だ。誰も追いつけない'],
-        stress: ['苛立つな。顔に出せば付け込まれる'],
-        rain: ['雨か。荒れるほど、私に有利だ'],
-        partner: ['{partner}、私の邪魔をするな',
-          '{partner}、利用価値があるなら付いてこい'],
-        idle: ['私を見下すな',
-          '勝つのは私だ',
-          '退屈だ。競う相手はいないのか']
+        morning: ['おはよう。寝起きの距離感だね'],
+        day: ['……近いか。すまない。あと十センチだけ'],
+        evening: ['夕方は、影が長くて実にいい'],
+        night: ['夜は静かだ。視線がよく届く'],
+        kitchen: ['冷蔵庫の開け方にも、癖が出るね'],
+        living: ['その座り方、実に……記録しておこう'],
+        camp: ['火のそばは、輪郭がよく見える'],
+        atelier: ['絵を見る目線が、実にいい'],
+        bath: ['風呂の順番は、守る。そこは守る'],
+        bedroom: ['寝るなら寝てくれ。見ない。たぶん'],
+        hunger: ['腹が減った。だが、先に席を確かめたい'],
+        sleepy: ['眠そうだね。寝息は数えない'],
+        joy: ['……いい匂いだ。石鹸と、少しの後悔'],
+        stress: ['近づきすぎたか。すまない'],
+        rain: ['雨で匂いが濃くなる。困るな'],
+        partner: ['{partner}、触れない。触れないが、見ている',
+          '{partner}、近づきすぎたか。すまない。あと十センチだけ',
+          '{partner}の影の形が、今日は特に……'],
+        idle: ['……見ているだけだよ',
+          '近いか。すまない。あと十センチだけ',
+          'その置き方、実にいい']
       }
     }
   };
   function pmPersonaKey(person) {
     if (!person) return 'resident';
-    if (person.key === 'person7') return 'puppet';
-    if (person.key === 'person8') return 'diego';
+    if (person.key === 'houseKid') return 'kid';
+    if (person.key === 'housePervert') return 'pervert';
     if (person.key === 'person4' || person.key === 'person2') return 'resident';
     return 'constantine';
   }
@@ -2150,6 +2164,13 @@ function renderHome(){
     });
     (state.houseConstantines || []).forEach(function (c) {
       people.push({ key: c.key, x: c.x, z: c.z, room: c.room });
+    });
+    // Neither the pervert nor the brat is given the other as a
+    // conversational target.
+    people = people.filter(function (q) {
+      return !((person.key === 'housePervert' &&
+        q.key === 'houseKid') ||
+        (person.key === 'houseKid' && q.key === 'housePervert'));
     });
     var best = null, bd = 1e9;
     people.forEach(function (q) {
@@ -2285,14 +2306,9 @@ function renderHome(){
     push('person3', state.person3);
     push('person4', state.person4);
     push('person5', state.person5);
-    try {
-      if (window.HVWorld.getPuppet) push('person7', window.HVWorld.getPuppet());
-      if (window.HVWorld.getDiegoAsbr) {
-        push('person8', window.HVWorld.getDiegoAsbr());
-      }
-    } catch (e) {}
     (state.houseConstantines || []).forEach(function (c) {
-      push(c.key, c, { clip: c.clip });
+      push(c.key, c, { clip: c.currentClip || c.clip,
+        height: c.height || 1.86 });
     });
     return out;
   }
@@ -2463,7 +2479,7 @@ function renderHome(){
     }
     if (!person) return false;
     var r = wrap.getBoundingClientRect();
-    var head = pmProject(state, person.x, (person.y || 0) + 1.8,
+    var head = pmProject(state, person.x, (person.y || 0) + (person.height || 1.86),
       person.z, r.width, r.height);
     if (!head || head.x < -24 || head.x > r.width + 24 ||
         head.y < -24 || head.y > r.height + 24) {
@@ -2506,16 +2522,17 @@ function renderHome(){
         var p = people[i];
         var l = life[p.key];
         var talking = l && l.activity && l.activity.kind === 'talk';
-        /* Puppet/Diego have no needs machine or talk activity.
-           They still get a voice, but rarely and only with
-           somebody near, in their own persona lines. */
-        var personaVoice = (p.key === 'person7' || p.key === 'person8') &&
+        /* The brat and pervert have no needs machine. They
+           still speak near somebody, in their own persona. */
+        var personaVoice = (p.key === 'houseKid' ||
+            p.key === 'housePervert') &&
           pmNearbyPartner(p, state) &&
-          pmHash(p.key + ':ambient:' + Math.floor(now / 90000)) % 3 === 0;
+          pmHash(p.key + ':ambient:' + Math.floor(now / 60000)) %
+            (p.key === 'houseKid' ? 2 : 3) === 0;
         if (!talking && !personaVoice) continue;
         if (now - (pmSpeechCool[p.key] || 0) < 30000) continue;
         var r = wrap.getBoundingClientRect();
-        var head = pmProject(state, p.x, (p.y || 0) + 1.8, p.z,
+        var head = pmProject(state, p.x, (p.y || 0) + (p.height || 1.86), p.z,
           r.width, r.height);
         if (!head) continue;
         if (head.x < 0 || head.x > r.width ||
@@ -2545,7 +2562,7 @@ function renderHome(){
     var people = pmPeople(state);
     var best = null, bestScore = 1e9;
     people.forEach(function (p) {
-      var head = pmProject(state, p.x, (p.y || 0) + 1.75, p.z,
+      var head = pmProject(state, p.x, (p.y || 0) + (p.height || 1.86) * 0.97, p.z,
         rect.width, rect.height);
       var feet = pmProject(state, p.x, p.y || 0, p.z,
         rect.width, rect.height);

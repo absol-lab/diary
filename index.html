@@ -70,7 +70,7 @@
   reset();
 })();
 </script>
-<meta name="app-version" content="7.311">
+<meta name="app-version" content="7.312">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -2616,20 +2616,7 @@ try{
       location.reload();
     };
     (function watchWorld(){
-      var baseFrames=null, relayWaitSince=null;
-      var proofFrames=null, warmSince=null, busySince=null;
-      function relaySettled(ls){
-        function one(state,ready){
-          return ready||state==='waiting-relay'||state==='retry-wait';
-        }
-        if(one(ls.puppet,ls.puppetReady)&&
-           one(ls.diegoAsbr,ls.diegoAsbrReady)) return true;
-        /* A relay fetch/import in flight is worth waiting for,
-           but never forever: after 10s enter and let that one
-           model arrive late rather than trap Loading. */
-        if(relayWaitSince==null) relayWaitSince=Date.now();
-        return Date.now()-relayWaitSince>10000;
-      }
+      var baseFrames=null;
       function tick(){
         if(world&&!worldWaived) return;
         var cv=document.getElementById('hvWorldCanvas');
@@ -2673,14 +2660,6 @@ try{
           if(status&&loading) status.textContent=
             'Damphouseをロード中… 残り'+(ls.queued+ls.active);
           setTimeout(tick,120); return;
-        }
-        if(ls&&!relaySettled(ls)){
-          baseFrames=null; proofFrames=null; warmSince=null;
-          if(window.HVWorld.setWarmup) HVWorld.setWarmup(true);
-          set(97);
-          if(status&&loading) status.textContent=
-            'Damphouseをロード中… 人物';
-          setTimeout(tick,200); return;
         }
         if(!loading&&!entered){
           if(window.HVWorld.setWarmup) HVWorld.setWarmup(false);
