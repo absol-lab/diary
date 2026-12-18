@@ -325,4 +325,9 @@ window.DAMPLOW_BGM_TRACKS = [
     license: "none (not stated)",
     file: "damplow-bgm-geordie-greep-as-if-waltz-instrumental.json",
     cacheKey: "damplow.bgmB64.geordie-greep-as-if-waltz-instrumental" },
+  { id: "c418-mellohi", title: "Mellohi",
+    author: "C418", source: "Drive (private)", devOnly: true,
+    license: "none (not stated)",
+    file: "damplow-bgm-c418-mellohi.json",
+    cacheKey: "damplow.bgmB64.c418-mellohi" },
 ];

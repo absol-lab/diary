@@ -371,6 +371,7 @@
     "king-crimson-red-instrumental": "https://lh3.googleusercontent.com/d/18Aq4nzVn12PKXHS2VzbXnls7rrnN43RK=w72",
     "the-marias-baby-one-more-time-instrumental": "https://lh3.googleusercontent.com/d/11YcbJnpZux4k-n50Z57TPq9cEFsqUeUr=w72",
     "the-marias-love-you-anyway-instrumental": "https://lh3.googleusercontent.com/d/1KQu6q7ewYX7kLeCsjHoMl_lNgvfMkI9q=w72",
+    "c418-mellohi": "https://lh3.googleusercontent.com/d/1SB3tZ2FY2l8NW8_5vDRYbQhRrpfffbSN=w72",
   };
   function jacketOf(t) { return JACKETS[t.id] || ""; }
   function trackOf(id) {
