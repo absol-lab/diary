@@ -24,7 +24,6 @@ let settingsPanel=null;
 function setMannerMode(on){ if(window.HVSetMannerMode) HVSetMannerMode(on); renderSettingsPanel(); }
 function sizeName(){ return ({small:'小',standard:'標準',large:'大',xlarge:'特大'})[DB.settings.fontSize]||'標準'; }
 function famName(){ return fontFamById(DB.settings.fontFamily).name; }
-function lhName(){ return lineHeightById(DB.settings.lineHeight).name; }
 function driveVal(){ if(!damplowDeveloperMode()) return '通常表示'; if(damplowGuestMode()) return '友人用'; if(!relayCfg()) return '未設定'; if(!damplowPersonalVisible()) return '接続確認待ち'; return syncStatus==='synced' ? '同期済み' : (syncStatus==='syncing' ? '同期中…' : (syncStatus==='error' ? '同期エラー' : '未接続')); }
 function srow(icon, label, val, onclick, danger){
   return '<button class="srow'+(danger?' danger':'')+'" onclick="'+onclick+'"><span class="ic">'+icon+'</span><span class="lb">'+esc(label)+'</span>'+(val?'<span class="val">'+esc(val)+'</span>':'')+'<span class="chev">›</span></button>';
@@ -360,7 +359,6 @@ function renderSettingsMain(){
   $('settingsmain').innerHTML =
     '<div class="groupcard">'+
       srow(SICON.aaBig, '文字設定', sizeName(), "openSettingsPanel('text')")+
-      srow(SICON.leading, '行間', lhName(), "openSettingsPanel('leading')")+
       srow(SICON.db, '画面の質感', (window.LegacyDisplay?LegacyDisplay.label():''), "openSettingsPanel('display')")+
     '</div>'+
     '<div class="groupcard">'+
@@ -973,10 +971,7 @@ function renderSettingsPanel(){
     $('fontsizeseg').innerHTML = sizes.map(s=>'<button class="seg'+(DB.settings.fontSize===s[0]?' on':'')+'" onclick="setFontSize(\''+s[0]+'\')">'+s[1]+'</button>').join('');
   }
   else if(settingsPanel==='font'){ settingsPanel=null; renderSettings(); return; }
-  else if(settingsPanel==='leading'){
-    p.innerHTML = panelShell('行間', '<div class="setbox"><div class="setlabel">本文の行間</div><div class="segrow" id="lhseg"></div></div>');
-    $('lhseg').innerHTML = LINEHEIGHTS.map(l=>'<button class="seg'+(DB.settings.lineHeight===l.id?' on':'')+'" onclick="setLineHeight(\''+l.id+'\')">'+l.name+'</button>').join('');
-  }
+  else if(settingsPanel==='leading'){ settingsPanel=null; renderSettings(); return; } /* v7.306: 行間設定は廃止。保存済みの行間はそのまま効く */
   else if(settingsPanel==='display'){
     p.innerHTML = panelShell('画面の質感', window.LegacyDisplay ? LegacyDisplay.panelHTML() : '<div class="setbox">読み込み中</div>');
   }
@@ -1161,7 +1156,6 @@ function renderSettingsPanel(){
 }
 function setFontSize(id){ DB.settings.fontSize=id; DB.settingsUpdatedAt=Date.now(); saveDB(); applyAppearance(); renderSettings(); scheduleSync(); }
 function setFontFamily(id){ DB.settings.fontFamily=id; DB.settingsUpdatedAt=Date.now(); saveDB(); applyAppearance(); renderSettings(); scheduleSync(); }
-function setLineHeight(id){ DB.settings.lineHeight=id; DB.settingsUpdatedAt=Date.now(); saveDB(); applyAppearance(); renderSettings(); scheduleSync(); }
 
 /* ---------- import / export ---------- */
 function onImportFile(input){
