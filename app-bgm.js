@@ -496,6 +496,7 @@
     "the-marias-baby-one-more-time-instrumental": "https://lh3.googleusercontent.com/d/11YcbJnpZux4k-n50Z57TPq9cEFsqUeUr=w72",
     "the-marias-love-you-anyway-instrumental": "https://lh3.googleusercontent.com/d/1KQu6q7ewYX7kLeCsjHoMl_lNgvfMkI9q=w72",
     "c418-mellohi": "https://lh3.googleusercontent.com/d/1SB3tZ2FY2l8NW8_5vDRYbQhRrpfffbSN=w72",
+    "momoe-yamaguchi-playback-part2-instrumental": "https://lh3.googleusercontent.com/d/16QcJTd0s3_LsOzatYlWy4dJCBlt93boM=w72",
   };
   function jacketOf(t) { return JACKETS[t.id] || ""; }
   function trackOf(id) {

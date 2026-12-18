@@ -281,4 +281,9 @@ window.DAMPLOW_BGM_TRACKS = [
   { id: "c418-mellohi", title: "Mellohi", author: "C418", source: "Drive (private)", devOnly: true,
     license: "none (not stated)", defaultVariant: "instrumental", instrumentalOnly: true,
     file: "damplow-bgm-c418-mellohi.json", cacheKey: "damplow.bgmB64.c418-mellohi" },
+  { id: "momoe-yamaguchi-playback-part2-instrumental", title: "プレイバックPart2", sub: "Instrumental", author: "山口百恵",
+    source: "youtube original karaoke", devOnly: true, license: "none (not stated)", defaultVariant: "instrumental",
+    file: "damplow-bgm-momoe-yamaguchi-playback-part2-instrumental.json",
+    cacheKey: "damplow.bgmB64.momoe-yamaguchi-playback-part2-instrumental",
+    variants: { normal: { file: "damplow-bgm-momoe-yamaguchi-playback-part2-normal.json", cacheKey: "damplow.bgmB64.momoe-yamaguchi-playback-part2-normal", devOnly: true, source: "youtube" }, instrumental: { file: "damplow-bgm-momoe-yamaguchi-playback-part2-instrumental.json", cacheKey: "damplow.bgmB64.momoe-yamaguchi-playback-part2-instrumental", devOnly: true, source: "youtube original karaoke" } } },
 ];
