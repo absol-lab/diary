@@ -123,7 +123,8 @@ function districtRot(x,y){
    find it. ensureStarkTower also runs on saved towns, so
    an old save gains the landmark without a reset; it only
    ever writes its own tile (and empty grass around it). */
-var STARK_X=82,STARK_Y=47,STARK_H=238;
+var STARK_X=82,STARK_Y=47,STARK_H=640,STARK_DECK_Z=540,
+ STARK_PORTAL_Z=755;
 function ensureStarkTower(){
  var a=tile(STARK_X,STARK_Y);if(!a)return false;
  var changed=false;
@@ -1978,7 +1979,7 @@ function cityBuildingPick(px,py){
   var b=a.b,bz=elevAt(xx+0.5,yy+0.5);
   var fp={station:[0.95,1.9],danchi:[1.75,0.58],
    kirin:[0.9,1.75],nishitoride:[1.4,0.8],
-   temple:[0.9,0.9],stark:[1.55,1.25]}[b.special]||
+   temple:[0.9,0.9],stark:[3.2,2.4]}[b.special]||
    (b.special?[0.92,0.98]:[0.90,0.78]);
   var h=gzBuildingHeight(a),pts=[];
   [[-fp[0]/2,-fp[1]/2],[fp[0]/2,-fp[1]/2],
@@ -3872,8 +3873,9 @@ function drawBuildingSegment(x,y,a,base,hPx,f0,f1,tr){
     (0=ground, 1=roof), under its own transform. The clip
     rectangle is defined after the transform, so it moves
     and rotates with the slice it selects. */
- var halfW=TW()*((a.b.special==="danchi"||a.b.special==="station"||
-  a.b.special==="kirin"||a.b.special==="stark")?1.12:0.88);
+ var halfW=TW()*(a.b.special==="stark"?1.85:
+  (a.b.special==="danchi"||a.b.special==="station"||
+  a.b.special==="kirin")?1.12:0.88);
  var topY=f1>=1?base[1]-hPx-TH()*0.45:base[1]-hPx*f1;
  var botY=f0<=0?base[1]+TH()*0.45:base[1]-hPx*f0;
  var pivotX=tr.pivotX==null?base[0]:tr.pivotX;
@@ -4346,79 +4348,388 @@ function houseTexture(x,y,a,f,h){
    -_ax.u[0],-_ax.u[1],0);}
 }
 
-/* Stark Tower: tapered blue-glass shaft, pale metal spine,
-   stepped crown, landing pad and a lit A. Built from the
-   town's own rotated-box faces so sun, night, weather,
-   rotation and depth order all match the buildings around
-   it; no external model or film asset. */
-function drawStarkTower(x,y,a){
- var b=a.b,z=cam.zoom,grow=b.grow==null?1:b.grow;
- var bz=elevAt(x+0.5,y+0.5),rot=b.rot||0;
- var env=cityEnv(),night=env.night||0;
- var glass=night>0.35?"#315d7d":"#6fa8c8";
- var glass2=night>0.35?"#24465f":"#4d7fa3";
- var metal=night>0.35?"#8d939b":"#cfd4d8";
- var dark=night>0.35?"#3c434b":"#68727c";
- /* podium and entrance canopy */
- boxRot(x+0.5,y+0.5,1.55,1.25,rot,16*grow,
-  [dark,metal,dark],bz);
- var can=localPt(x+0.5,y+0.5,0,0.72,rot);
- boxRot(can[0],can[1],0.95,0.34,rot,5*grow,
-  [dark,"#9fb4c2",dark],bz+13*grow);
- /* main shaft in three setbacks, leaning crown to one side */
- var f1=boxRot(x+0.5,y+0.5,0.98,0.82,rot,118*grow,
-  [glass2,glass,dark],bz+14*grow);
- var c2=localPt(x+0.5,y+0.5,-0.05,-0.03,rot);
- var f2=boxRot(c2[0],c2[1],0.84,0.70,rot,64*grow,
-  [glass,glass2,dark],bz+132*grow);
- var c3=localPt(x+0.5,y+0.5,-0.13,-0.06,rot);
- var f3=boxRot(c3[0],c3[1],0.66,0.54,rot,30*grow,
-  [glass2,glass,metal],bz+196*grow);
- /* pale spine running up the back corner */
- var sp=localPt(x+0.5,y+0.5,-0.52,-0.34,rot);
- boxRot(sp[0],sp[1],0.20,0.20,rot,205*grow,
-  [dark,metal,metal],bz+10*grow);
- /* window bands on the visible faces (detail-gated) */
- if(z>=0.34&&viewMode!=="top"){
-  var ax=rotAxes(rot),vd=viewerDir();
-  var sd=ax.v[0]*vd[0]+ax.v[1]*vd[1],
-      ed=ax.u[0]*vd[0]+ax.u[1]*vd[1];
-  if(sd>0.12){windowsOn(f1.D0,f1.C0,118*grow*z,9,4,b.seed);
-   windowsOn(f2.D0,f2.C0,64*grow*z,5,3,b.seed>>3);}
-  else if(sd<-0.12){windowsOn(f1.A0,f1.B0,118*grow*z,9,4,b.seed);
-   windowsOn(f2.A0,f2.B0,64*grow*z,5,3,b.seed>>3);}
-  if(ed>0.12)windowsOn(f1.C0,f1.B0,118*grow*z,9,3,b.seed>>5);
-  else if(ed<-0.12)windowsOn(f1.A0,f1.D0,118*grow*z,9,3,b.seed>>5);
+/* Stark Tower (Shoma approved 2026-12-18 12:39, photo
+   reference redesign): asymmetric sail -- dark fin on one
+   side, concave scoop under a long cantilever wing deck,
+   curved dark blue-green glass with bronze ribs, and the
+   Avengers mark redrawn from Shoma's underdrawing (the
+   photograph itself is not pasted). Total height 640,
+   deck line at 540 (about 84% up), so the shaft below
+   the deck is very long. Drawn as a contour sweep in the
+   tower's local axes through proj(), so rotation, day /
+   night, weather, street / heli projection and the town
+   depth list all treat it like the buildings around it.
+   Detail (ribs, bands, reflections, windows, railing) is
+   gated by on-screen tile width; the far view keeps only
+   the sail silhouette, wing deck and mark. */
+var starkMarkCache={};
+function starkMarkSprite(night){
+ var key=night?"n":"d";
+ if(starkMarkCache[key])return starkMarkCache[key];
+ var W=358,H=400,c=document.createElement("canvas");
+ c.width=W;c.height=H;
+ var g=c.getContext("2d");
+ function P(seq){return seq.map(function(q){return [q[0]*W,q[1]*H];});}
+ function path(seq){var q=P(seq);g.beginPath();
+  q.forEach(function(pt,i){if(i)g.lineTo(pt[0],pt[1]);
+   else g.moveTo(pt[0],pt[1]);});g.closePath();}
+ /* traced contour (normalised, aspect 0.894) */
+ var ringL=[[.463,.116],[.466,.134],[.421,.212],[.353,.233],
+  [.246,.291],[.185,.349],[.139,.419],[.117,.488],[.110,.573],
+  [.126,.657],[.152,.712],[.100,.805],[.091,.808],[.062,.773],
+  [.026,.704],[0,.599],[.007,.471],[.045,.366],[.110,.276],
+  [.204,.198],[.304,.148],[.375,.128]];
+ var ringR=[[.757,.180],[.835,.230],[.903,.294],[.935,.337],
+  [.984,.439],[1,.509],[1,.616],[.981,.695],[.948,.767],
+  [.871,.863],[.816,.901],[.744,.945],[.657,.977],[.563,.994],
+  [.447,.994],[.363,.980],[.275,.948],[.272,.936],[.311,.863],
+  [.340,.869],[.392,.895],[.495,.907],[.586,.898],[.663,.875],
+  [.728,.846],[.764,.820],[.841,.733],[.871,.677],[.887,.625],
+  [.893,.581],[.890,.509],[.867,.433],[.845,.390],[.796,.326],
+  [.754,.291]];
+ var aOuter=[[.570,0],[.725,0],[.738,.012],[.738,.677],
+  [.566,.767],[.566,.706],[.359,.706],[.350,.724],[.214,1],
+  [.032,1],[.036,.980],[.227,.613],[.495,.122]];
+ var wedge=[[.578,.788],[.738,.702],[.738,.802],[.573,.802]];
+ var counter=[[.557,.337],[.566,.576],[.440,.573]];
+ function metal(seq,dark,mid,bright){
+  path(seq);
+  var gr=g.createLinearGradient(0,0,W,H);
+  gr.addColorStop(0,bright);gr.addColorStop(0.38,mid);
+  gr.addColorStop(0.72,mid);gr.addColorStop(1,dark);
+  g.fillStyle=gr;g.fill();
  }
- /* crown fin + landing pad */
- var fin=localPt(x+0.5,y+0.5,-0.30,-0.10,rot);
- boxRot(fin[0],fin[1],0.16,0.46,rot,24*grow,
-  [dark,metal,metal],bz+214*grow);
- var pad=localPt(x+0.5,y+0.5,0.34,0.18,rot);
- var pp=proj(pad[0],pad[1],bz+STARK_H*grow);
- var pr=Math.max(4,TW()*0.34);
- ctx.save();
- ctx.fillStyle=shade("#59636d",1);
- ctx.beginPath();ctx.ellipse(pp[0],pp[1],pr,pr*0.42,0,0,7);ctx.fill();
- ctx.strokeStyle=night>0.2?"rgba(150,220,255,.95)":"rgba(230,240,248,.85)";
- ctx.lineWidth=Math.max(1,TW()*0.035);
- ctx.beginPath();ctx.ellipse(pp[0],pp[1],pr*0.72,pr*0.30,0,0,7);ctx.stroke();
- ctx.restore();
- /* lit A on the crown, readable from the opening view */
- var ap=proj(x+0.5,y+0.5,bz+207*grow);
- var as=Math.max(7,TW()*0.42);
- ctx.save();
- if(night>0.12)gzSoftGlow(ctx,ap[0],ap[1],as*1.5,as*1.5,
-  "140,210,255",0.55*night+0.15);
- ctx.strokeStyle=night>0.12?"#cfeaff":"#eef6fb";
- ctx.lineWidth=Math.max(1.6,as*0.16);ctx.lineCap="round";
- ctx.beginPath();
- ctx.moveTo(ap[0]-as*0.42,ap[1]+as*0.48);
- ctx.lineTo(ap[0],ap[1]-as*0.52);
- ctx.lineTo(ap[0]+as*0.42,ap[1]+as*0.48);
- ctx.moveTo(ap[0]-as*0.24,ap[1]+as*0.12);
- ctx.lineTo(ap[0]+as*0.24,ap[1]+as*0.12);
- ctx.stroke();ctx.restore();
+ function brush(seq,seed){
+  g.save();path(seq);g.clip();
+  var sd=seed;
+  function rr(){sd=(sd*1103515245+12345)%2147483648;
+   return sd/2147483648;}
+  for(var i=0;i<340;i++){
+   var yy=rr()*H,xx=rr()*W*0.95- W*0.03,ln=W*(0.04+rr()*0.30);
+   g.strokeStyle=rr()<0.55?
+    (night?"rgba(190,220,232,0.10)":"rgba(235,245,245,0.13)"):
+    "rgba(5,12,18,0.16)";
+   g.lineWidth=1;g.beginPath();g.moveTo(xx,yy);
+   g.lineTo(xx+ln,yy+(rr()-0.5)*1.6);g.stroke();
+  }
+  g.restore();
+ }
+ /* extruded plate thickness, offset lower-right */
+ g.save();g.translate(W*0.007,H*0.008);
+ [ringL,ringR,aOuter,wedge].forEach(function(seq){
+  path(seq);g.fillStyle=night?"#08131d":"#101c24";g.fill();});
+ g.restore();
+ /* ring behind the A, a step darker */
+ var rd=night?"#0b1622":"#18242c",rm=night?"#2a4254":"#586c70",
+     rb=night?"#688ca0":"#acbebc";
+ metal(ringL,rd,rm,rb);metal(ringR,rd,rm,rb);
+ brush(ringL,7);brush(ringR,11);
+ /* A facets: bright diagonal, darker right leg, lit arrow */
+ var ad=night?"#0e1b29":"#1e2a32",am=night?"#365264":"#708284",
+     ab=night?"#8ab0c2":"#d6e2dc";
+ metal(aOuter,ad,am,ab);metal(wedge,ad,am,ab);
+ g.save();path(aOuter);g.clip();
+ var leg=g.createLinearGradient(W*0.55,0,W*0.74,0);
+ leg.addColorStop(0,"rgba(10,20,30,0)");
+ leg.addColorStop(1,night?"rgba(8,18,30,0.42)":
+  "rgba(16,30,40,0.34)");
+ g.fillStyle=leg;g.fillRect(W*0.55,0,W*0.19,H);
+ var sheen=g.createRadialGradient(W*0.44,H*0.32,4,
+  W*0.44,H*0.32,W*0.42);
+ sheen.addColorStop(0,night?"rgba(170,210,228,0.30)":
+  "rgba(240,248,246,0.34)");
+ sheen.addColorStop(1,"rgba(240,248,246,0)");
+ g.fillStyle=sheen;g.fillRect(0,0,W,H);
+ g.restore();
+ brush(aOuter,18);brush(wedge,23);
+ /* triangular counter: facade shows through */
+ g.save();g.globalCompositeOperation="destination-out";
+ path(counter);g.fill();g.restore();
+ /* bevels: bright cut edges top/left, dark returns */
+ var hi=night?"rgba(164,202,218,0.9)":"rgba(236,246,244,0.92)",
+     hi2=night?"rgba(118,158,178,0.75)":"rgba(196,216,214,0.72)",
+     lo="rgba(5,11,17,0.92)";
+ function line(seq,col,w){var q=P(seq);g.strokeStyle=col;
+  g.lineWidth=w;g.lineJoin="round";g.beginPath();
+  q.forEach(function(pt,i){if(i)g.lineTo(pt[0],pt[1]);
+   else g.moveTo(pt[0],pt[1]);});g.stroke();}
+ line([[.570,0],[.725,0]],hi,2.4);
+ line([[.036,.980],[.495,.122],[.570,0]],hi,2.4);
+ line([[.075,.940],[.500,.150]],hi2,1.4);
+ line([[.725,0],[.738,.012],[.738,.677]],lo,2.4);
+ line([[.738,.677],[.566,.767],[.566,.706],[.359,.706],
+  [.350,.724],[.214,1],[.032,1]],lo,2.4);
+ line([[.566,.576],[.738,.677]],hi,2.2);
+ line([[.578,.788],[.738,.702]],hi,2.2);
+ line([[.440,.573],[.557,.337]],hi,1.8);
+ line([[.557,.337],[.566,.576],[.440,.573]],lo,1.6);
+ line([[.573,.802],[.738,.802],[.738,.702]],lo,1.6);
+ line(ringL.slice(0,12),hi2,1.6);
+ line(ringR.slice(0,13),hi2,1.6);
+ line(ringR.slice(18),lo,1.6);
+ line(ringL.slice(12),lo,1.6);
+ starkMarkCache[key]=c;
+ return c;
+}
+function drawStarkTower(x,y,a){
+ var b=a.b,grow=b.grow==null?1:b.grow;
+ var bz=elevAt(x+0.5,y+0.5),rot=b.rot||0;
+ var env=cityEnv(),night=env.night||0,tw=TW();
+ var detail=tw>=30?2:tw>=22?1:0;
+ var glass=night>0.35?"#16303f":"#1d465c";
+ var glassHi=night>0.35?"#2c5268":"#38667e";
+ var bronze=night>0.35?"#4c3e2a":"#6f5a3d";
+ var metal=night>0.35?"#39434c":"#5c686f";
+ var dark=night>0.35?"#1c242c":"#333e46";
+ function LP(lu,lv,z){
+  var w=localPt(x+0.5,y+0.5,lu,lv,rot);
+  return proj(w[0],w[1],bz+z*grow);
+ }
+ if(viewMode==="top"){
+  boxRot(x+0.5,y+0.5,3.2,2.4,rot,20*grow,[dark,metal,dark],bz);
+  var dTop=[LP(-0.9,-0.7,544),LP(3.15,-0.42,544),
+   LP(3.15,0.42,544),LP(-0.9,0.7,544)];
+  poly(dTop,shade(metal,1.02),"rgba(0,0,0,.35)");
+  boxRot(x+0.5,y+0.5,1.9,1.35,rot,612*grow,
+   [glass,glassHi,metal],bz);
+  return;
+ }
+ /* podium, entrance canopy and glass entrance */
+ boxRot(x+0.5,y+0.5,3.2,2.4,rot,20*grow,[dark,metal,dark],bz);
+ var can=localPt(x+0.5,y+0.5,0,1.32,rot);
+ boxRot(can[0],can[1],2.1,0.5,rot,5*grow,
+  [dark,bronze,dark],bz+16*grow);
+ /* contour sweep: octagonal plan, centre drifting toward
+    the fin as it rises; deck line 540 of 640 (84%) */
+ var levels=[
+  [0,1.58,1.02,0],[90,1.46,0.95,-0.03],[210,1.32,0.87,-0.07],
+  [340,1.18,0.79,-0.12],[450,1.06,0.72,-0.16],
+  [540,0.96,0.66,-0.20],[575,0.88,0.62,-0.24],
+  [612,0.80,0.57,-0.28]];
+ function ringPts(L){
+  var z=L[0],hw=L[1],hd=L[2],cu=L[3];
+  return [[cu-hw,-hd*0.72],[cu-hw*0.72,-hd],[cu+hw*0.55,-hd],
+   [cu+hw,-hd*0.55],[cu+hw,hd*0.45],[cu+hw*0.62,hd],
+   [cu-hw*0.68,hd],[cu-hw,hd*0.55]].map(function(q){
+    return {lu:q[0],lv:q[1],p:LP(q[0],q[1],z)};});
+ }
+ var ax=rotAxes(rot),vd=viewerDir(),faces=[];
+ for(var li=0;li<levels.length-1;li++){
+  var lo2=ringPts(levels[li]),hi3=ringPts(levels[li+1]);
+  for(var ei=0;ei<8;ei++){
+   var ej=(ei+1)%8;
+   var eLu=lo2[ej].lu-lo2[ei].lu,eLv=lo2[ej].lv-lo2[ei].lv;
+   var nl=Math.hypot(eLu,eLv)||1;
+   var nu=eLv/nl,nv=-eLu/nl; /* outward, clockwise plan */
+   var nw=[nu*ax.u[0]+nv*ax.v[0],nu*ax.u[1]+nv*ax.v[1]];
+   var dot=nw[0]*vd[0]+nw[1]*vd[1];
+   if(dot<=0.02)continue;
+   var kind=ei===5?"front":(ei===2||ei===3)?"scoop":
+    (ei===6||ei===7)?"fin":"back";
+   faces.push({quad:[lo2[ei].p,lo2[ej].p,hi3[ej].p,hi3[ei].p],
+    dot:dot,kind:kind,z0:levels[li][0],z1:levels[li+1][0],
+    ei:ei,li:li});
+  }
+ }
+ faces.sort(function(p,q){return p.dot-q.dot;});
+ function lerpPt(p,q,t){return [p[0]+(q[0]-p[0])*t,
+  p[1]+(q[1]-p[1])*t];}
+ faces.forEach(function(f){
+  var base=f.kind==="front"?glass:f.kind==="scoop"?glassHi:
+   f.kind==="fin"?dark:glass;
+  poly(f.quad,shade(base,0.52+0.62*f.dot));
+  if(detail===0)return;
+  ctx.save();
+  ctx.beginPath();
+  f.quad.forEach(function(pt,i){if(i)ctx.lineTo(pt[0],pt[1]);
+   else ctx.moveTo(pt[0],pt[1]);});
+  ctx.closePath();ctx.clip();
+  /* glass reflection: broad sky band + fine streaks,
+     stronger on the scoop and crown, never a pale slab */
+  if(f.kind==="front"||f.kind==="scoop"){
+   var xs=f.quad.map(function(pt){return pt[0];}),
+       ys=f.quad.map(function(pt){return pt[1];});
+   var x0=Math.min.apply(null,xs),x1=Math.max.apply(null,xs),
+       y0=Math.min.apply(null,ys),y1=Math.max.apply(null,ys);
+   var refl=(f.kind==="scoop"?0.30:0.20)*
+    (night>0.35?0.55:1)*(0.45+0.55*f.dot);
+   var gr=ctx.createLinearGradient(x0,y1,x1,y0);
+   gr.addColorStop(0,"rgba(150,205,228,0)");
+   gr.addColorStop(0.42,"rgba(170,220,240,"+refl+")");
+   gr.addColorStop(0.58,"rgba(225,245,250,"+(refl*1.25)+")");
+   gr.addColorStop(0.74,"rgba(150,205,228,0)");
+   ctx.fillStyle=gr;ctx.fillRect(x0,y0,x1-x0,y1-y0);
+   if(detail===2){
+    ctx.strokeStyle="rgba(210,238,248,"+(refl*0.8)+")";
+    ctx.lineWidth=1;
+    for(var si=0;si<3;si++){
+     var sx=x0+(x1-x0)*(0.22+si*0.24);
+     ctx.beginPath();ctx.moveTo(sx,y1);
+     ctx.lineTo(sx+(x1-x0)*0.30,y0);ctx.stroke();
+    }
+   }
+  }
+  /* mechanical panel work: bronze ribs + horizontal bands */
+  var ribs=f.kind==="front"?9:5;
+  ctx.strokeStyle=shade(bronze,0.75+0.45*f.dot);
+  ctx.globalAlpha=0.42;ctx.lineWidth=Math.max(1,tw*0.020);
+  ctx.beginPath();
+  for(var ri=1;ri<ribs;ri++){
+   var t=ri/ribs;
+   var bp=lerpPt(f.quad[0],f.quad[1],t),
+       tp=lerpPt(f.quad[3],f.quad[2],t);
+   ctx.moveTo(bp[0],bp[1]);ctx.lineTo(tp[0],tp[1]);
+  }
+  ctx.stroke();
+  ctx.strokeStyle=shade(metal,0.8+0.4*f.dot);
+  var bands=Math.max(1,Math.round((f.z1-f.z0)/64));
+  ctx.beginPath();
+  for(var bi=1;bi<=bands;bi++){
+   var bt=bi/(bands+1);
+   var lp=lerpPt(f.quad[0],f.quad[3],bt),
+       rp=lerpPt(f.quad[1],f.quad[2],bt);
+   ctx.moveTo(lp[0],lp[1]);ctx.lineTo(rp[0],rp[1]);
+  }
+  ctx.stroke();
+  ctx.globalAlpha=1;
+  /* sparse lit windows at night */
+  if(detail===2&&night>0.25&&
+     (f.kind==="front"||f.kind==="scoop")){
+   for(var wi=0;wi<14;wi++){
+    var hsh=((b.seed>>((wi+f.li*3)%20))+wi*37+f.ei*101)%17;
+    if(hsh>2)continue;
+    var wu=((wi*29+f.ei*7)%90+5)/100,
+        wv=((wi*43+f.li*11)%86+7)/100;
+    var wp=lerpPt(lerpPt(f.quad[0],f.quad[1],wu),
+     lerpPt(f.quad[3],f.quad[2],wu),wv);
+    var ws=Math.max(1.4,tw*0.045);
+    ctx.fillStyle="rgba(255,214,140,"+(0.75*night)+")";
+    ctx.fillRect(wp[0]-ws/2,wp[1]-ws/2,ws,ws*1.3);
+   }
+  }
+  ctx.restore();
+  /* bright cut edge on the fin side */
+  if(f.kind==="fin"){
+   ctx.strokeStyle=shade("#9fb4bc",0.7+0.5*f.dot);
+   ctx.lineWidth=Math.max(1,tw*0.03);
+   ctx.beginPath();ctx.moveTo(f.quad[0][0],f.quad[0][1]);
+   ctx.lineTo(f.quad[3][0],f.quad[3][1]);ctx.stroke();
+  }
+ });
+ /* fin: dark blade rising past the crown to 640 */
+ var finC=localPt(x+0.5,y+0.5,-1.08,0,rot);
+ boxRot(finC[0],finC[1],0.34,0.95,rot,150*grow,
+  [dark,dark,metal],bz+490*grow);
+ /* wing deck: thick root, thin tip, curved underside
+    sweeping back to the shaft (the scoop) */
+ var deckSegs=6,deckFaces=[];
+ for(var di=0;di<deckSegs;di++){
+  var u0=-0.90+(3.15+0.90)*di/deckSegs,
+      u1=-0.90+(3.15+0.90)*(di+1)/deckSegs;
+  function deckHalf(u){return 0.70-0.28*Math.max(0,(u+0.90)/4.05);}
+  function deckBot(u){
+   var t=Math.max(0,Math.min(1,(u+0.90)/4.05));
+   return 506+30*t*t;
+  }
+  var h0=deckHalf(u0),h1=deckHalf(u1);
+  var T0a=LP(u0,-h0,544),T0b=LP(u0,h0,544),
+      T1a=LP(u1,-h1,544),T1b=LP(u1,h1,544),
+      B0a=LP(u0,-h0,deckBot(u0)),B0b=LP(u0,h0,deckBot(u0)),
+      B1a=LP(u1,-h1,deckBot(u1)),B1b=LP(u1,h1,deckBot(u1));
+  deckFaces.push({q:[T0a,T1a,T1b,T0b],n:[0,0,1],top:true});
+  deckFaces.push({q:[B0b,B1b,B1a,B0a],n:[0,0,-1],under:true,
+   u0:u0,u1:u1});
+  deckFaces.push({q:[T0b,T1b,B1b,B0b],
+   n:[ax.v[0],ax.v[1],0],edge:true});
+  deckFaces.push({q:[T1a,T0a,B0a,B1a],
+   n:[-ax.v[0],-ax.v[1],0],edge:true});
+  if(di===deckSegs-1)
+   deckFaces.push({q:[T1b,T1a,B1a,B1b],
+    n:[ax.u[0],ax.u[1],0],edge:true});
+ }
+ deckFaces.forEach(function(f){
+  f.dot=f.top?0.9:f.under?-0.9:f.n[0]*vd[0]+f.n[1]*vd[1];
+ });
+ deckFaces.sort(function(p,q){return p.dot-q.dot;});
+ deckFaces.forEach(function(f){
+  if(!f.top&&!f.under&&f.dot<=0.02)return;
+  var col=f.top?metal:f.under?dark:metal;
+  poly(f.q,shade(col,f.top?0.82:f.under?0.55:
+   0.55+0.6*f.dot));
+  if(detail===0)return;
+  ctx.save();
+  ctx.beginPath();
+  f.q.forEach(function(pt,i){if(i)ctx.lineTo(pt[0],pt[1]);
+   else ctx.moveTo(pt[0],pt[1]);});
+  ctx.closePath();ctx.clip();
+  ctx.strokeStyle=shade(f.under?bronze:metal,0.9);
+  ctx.lineWidth=Math.max(1,tw*0.026);
+  if(f.under){
+   /* underside beams and ribs */
+   for(var bi2=0;bi2<=3;bi2++){
+    var bt2=bi2/3;
+    var bp2=lerpPt(f.q[0],f.q[3],bt2),
+        tp2=lerpPt(f.q[1],f.q[2],bt2);
+    ctx.beginPath();ctx.moveTo(bp2[0],bp2[1]);
+    ctx.lineTo(tp2[0],tp2[1]);ctx.stroke();
+   }
+   var mp=lerpPt(f.q[0],f.q[1],0.5),
+       mq=lerpPt(f.q[3],f.q[2],0.5);
+   ctx.beginPath();ctx.moveTo(mp[0],mp[1]);
+   ctx.lineTo(mq[0],mq[1]);ctx.stroke();
+  }else if(f.top){
+   var cp=lerpPt(f.q[0],f.q[3],0.5),
+       cq=lerpPt(f.q[1],f.q[2],0.5);
+   ctx.beginPath();ctx.moveTo(cp[0],cp[1]);
+   ctx.lineTo(cq[0],cq[1]);ctx.stroke();
+  }
+  ctx.restore();
+ });
+ /* deck railing + edge light */
+ if(detail>=1){
+  [-1,1].forEach(function(side){
+   var railN=side>0?ax.v:[-ax.v[0],-ax.v[1]];
+   if(railN[0]*vd[0]+railN[1]*vd[1]<=0.05)return;
+   ctx.strokeStyle=night>0.25?"rgba(150,220,255,.85)":
+    shade("#8fa2aa",0.9);
+   ctx.lineWidth=Math.max(1,tw*0.028);
+   ctx.beginPath();
+   for(var ri2=0;ri2<=10;ri2++){
+    var ru=-0.80+(3.15+0.80)*ri2/10;
+    var rh=0.70-0.28*Math.max(0,(ru+0.90)/4.05);
+    var rp2=LP(ru,side*rh,556);
+    if(ri2)ctx.lineTo(rp2[0],rp2[1]);
+    else ctx.moveTo(rp2[0],rp2[1]);
+    if(detail===2){
+     var bp3=LP(ru,side*rh,544);
+     ctx.moveTo(bp3[0],bp3[1]);ctx.lineTo(rp2[0],rp2[1]);
+     ctx.moveTo(rp2[0],rp2[1]);
+    }
+   }
+   ctx.stroke();
+  });
+ }
+ /* Avengers mark at the deck root, front face only;
+    redrawn metal sprite mapped onto the facade plane */
+ var frontDot=ax.v[0]*vd[0]+ax.v[1]*vd[1];
+ if(frontDot>0.18){
+  var mCu=-0.25,mW=2.3,mH=104,mTop=560,mV=0.82;
+  var tl=LP(mCu-mW/2,mV,mTop),tr=LP(mCu+mW/2,mV,mTop),
+      bl=LP(mCu-mW/2,mV,mTop-mH);
+  var centre=LP(mCu,mV,mTop-mH/2);
+  if(night>0.15)
+   gzSoftGlow(ctx,centre[0],centre[1],tw*0.85,tw*0.85,
+    "120,200,240",0.34*night);
+  var spr=starkMarkSprite(night>0.35);
+  ctx.save();
+  ctx.globalAlpha=Math.min(1,0.35+0.85*frontDot);
+  ctx.transform((tr[0]-tl[0])/spr.width,
+   (tr[1]-tl[1])/spr.width,
+   (bl[0]-tl[0])/spr.height,
+   (bl[1]-tl[1])/spr.height,tl[0],tl[1]);
+  ctx.drawImage(spr,0,0);
+  ctx.restore();
+ }
  if(cam.zoom>0.30)
   drawLabel(x+0.5,y+0.5,bz+STARK_H*grow+16,"スタークタワー");
 }
@@ -19069,7 +19380,7 @@ var lokiEvent={phase:"idle",t:0,spawned:0,kills:0,
  enemies:[],shots:[],defenders:[],hero:null};
 function lokiPortalPos(){
  return {x:STARK_X+0.5,y:STARK_Y+0.5,
-  z:elevAt(STARK_X+0.5,STARK_Y+0.5)+342};
+  z:elevAt(STARK_X+0.5,STARK_Y+0.5)+STARK_PORTAL_Z};
 }
 function lokiSay(text,news){
  msg=text;updateStatus();
@@ -19131,14 +19442,14 @@ function lokiSpawnEnemy(kind){
  var ang=rnd()*6.283;
  lokiEvent.enemies.push({
   kind:kind,x:pp.x+Math.cos(ang)*1.5,
-  y:pp.y+Math.sin(ang)*1.5,alt:330,
+  y:pp.y+Math.sin(ang)*1.5,alt:STARK_PORTAL_Z-12,
   ang:ang,hp:kind==="levi"?280:34,
   hpMax:kind==="levi"?280:34,seed:rnd()*100,
   phase:rnd()*6.283,cool:2+rnd()*3,
   orbit:kind==="levi"?15:7+rnd()*13,
   orbitSpd:(kind==="levi"?0.055:0.16+rnd()*0.13)*
    (rnd()<0.5?-1:1),
-  altT:kind==="levi"?205:145+rnd()*70,dead:false});
+  altT:kind==="levi"?622:562+rnd()*70,dead:false});
 }
 function lokiDamageEnemy(e,dmg){
  if(e.dead)return;
@@ -19215,12 +19526,12 @@ function lokiEventUpdate(dt){
  if(ev.t>=11&&ev.phase!=="closing"&&!ev.defenders.length){
   for(var di=0;di<3;di++)ev.defenders.push({
    t:0,state:"fly",x:pp.x-26+di*4,y:pp.y+18,
-   alt:215+di*18,ang:0,bank:0,pitchF:0.12,
-   aimX:pp.x,aimY:pp.y,aimZ:220,cool:1+di*0.7,
+   alt:612+di*22,ang:0,bank:0,pitchF:0.12,
+   aimX:pp.x,aimY:pp.y,aimZ:640,cool:1+di*0.7,
    phase:di*2.1});
  }
  if(ev.t>=17&&ev.phase!=="closing"&&!ev.hero)
-  ev.hero={x:pp.x+16,y:pp.y-10,alt:235,ang:0,
+  ev.hero={x:pp.x+16,y:pp.y-10,alt:652,ang:0,
    phase:0,cool:0.6,trail:[]};
  /* tower arc-reactor pulse */
  ev.pulseT-=dt;
@@ -19238,7 +19549,7 @@ function lokiEventUpdate(dt){
   if(ev.phase==="closing"){
    e.x+=(pp.x-e.x)*Math.min(1,dt*0.55);
    e.y+=(pp.y-e.y)*Math.min(1,dt*0.55);
-   e.alt+=(338-e.alt)*Math.min(1,dt*0.7);
+   e.alt+=((STARK_PORTAL_Z-7)-e.alt)*Math.min(1,dt*0.7);
    e.ang+=dt*2.4;return;
   }
   e.phase+=dt*e.orbitSpd*6;
@@ -19287,7 +19598,7 @@ function lokiEventUpdate(dt){
   var hy=pp.y+Math.sin(hero.phase)*7;
   hero.ang=Math.atan2(hy-hero.y,hx-hero.x);
   hero.x=hx;hero.y=hy;
-  hero.alt=238+Math.sin(ev.t*2.2)*12;
+  hero.alt=652+Math.sin(ev.t*2.2)*12;
   hero.trail.push([hero.x,hero.y,hero.alt]);
   if(hero.trail.length>9)hero.trail.shift();
   hero.cool-=dt;
