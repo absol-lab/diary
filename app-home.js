@@ -817,15 +817,18 @@ function renderHome(){
   document.head.appendChild(pmStyle);
 
   /* ---------- colour grading (pure pixel work) ---------- */
-  var PM_GRADE_DEFAULT = { temp: 0, contrast: 0, whites: 0, blacks: 0,
-    clarity: 0, saturation: 0, shadowHue: 240, shadowDensity: 0,
+  var PM_GRADE_DEFAULT = { temp: 0, tint: 0, exposure: 0,
+    contrast: 0, highlights: 0, shadows: 0, whites: 0, blacks: 0,
+    clarity: 0, vibrance: 0, saturation: 0, hue: 0,
+    shadowHue: 240, shadowDensity: 0,
     midHue: 30, midDensity: 0, highHue: 30, highDensity: 0 };
   function pmClampGrade(g) {
     var out = {}, k;
     for (k in PM_GRADE_DEFAULT) {
       var v = g && g[k] != null ? +g[k] : PM_GRADE_DEFAULT[k];
       if (!isFinite(v)) v = PM_GRADE_DEFAULT[k];
-      out[k] = /Hue$/.test(k) ? Math.max(0, Math.min(360, v))
+      out[k] = k === 'hue' ? Math.max(-180, Math.min(180, v))
+        : /Hue$/.test(k) ? Math.max(0, Math.min(360, v))
         : /Density$/.test(k) ? Math.max(0, Math.min(100, v))
         : Math.max(-100, Math.min(100, v));
     }
@@ -843,11 +846,35 @@ function renderHome(){
     var g = pmClampGrade(grade);
     var sh = pmHueRgb(g.shadowHue), md = pmHueRgb(g.midHue),
         hi = pmHueRgb(g.highHue);
+    /* v7.279 (feedback とびた 2026-12-18 11:02): DaVinci /
+       Premiere / Lightroom-style primary controls added --
+       tint, exposure, highlights, shadows, vibrance and hue
+       rotation beside the existing temperature / contrast /
+       whites / blacks / clarity / saturation / split tones.
+       This runs only on the captured photo preview and the
+       saved PNG, never on the live house or city frame. */
+    var exposureF = Math.pow(2, g.exposure * 0.015);
+    var hueCos = Math.cos(g.hue * Math.PI / 180);
+    var hueSin = Math.sin(g.hue * Math.PI / 180);
     for (var i = 0; i < data.length; i += 4) {
       var r = data[i] / 255, gg = data[i + 1] / 255, b = data[i + 2] / 255;
       /* colour temperature: warm lifts red, cools blue */
       r *= 1 + g.temp * 0.0016; b *= 1 - g.temp * 0.0016;
       gg *= 1 + g.temp * 0.0004;
+      /* tint: positive is magenta, negative is green */
+      r *= 1 + g.tint * 0.0007; b *= 1 + g.tint * 0.0007;
+      gg *= 1 - g.tint * 0.0012;
+      r *= exposureF; gg *= exposureF; b *= exposureF;
+      /* Zone weights come from the pre-tone luminance, so
+         highlights and shadows move the whole colour together
+         instead of inventing a colour cast channel by channel. */
+      var zoneLuma = Math.max(0, Math.min(1,
+        0.2126 * r + 0.7152 * gg + 0.0722 * b));
+      var highlightDelta = g.highlights * 0.0025 *
+        zoneLuma * zoneLuma * (1.3 - 0.7 * zoneLuma);
+      var shadowWeight = (1 - zoneLuma) * (1 - zoneLuma);
+      var shadowDelta = g.shadows * 0.0025 * shadowWeight *
+        (0.3 + 0.7 * zoneLuma);
       var ch = [r, gg, b];
       for (var c = 0; c < 3; c++) {
         var v = ch[c];
@@ -859,14 +886,33 @@ function renderHome(){
         /* clarity: midtone-only contrast (no sharpening pass) */
         var d = v - 0.5;
         v += d * Math.exp(-(d * d) / 0.06) * g.clarity * 0.004;
+        v += highlightDelta + shadowDelta;
         ch[c] = v;
       }
       r = ch[0]; gg = ch[1]; b = ch[2];
       var luma = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
-      var sat = 1 + g.saturation * 0.008;
+      /* Vibrance protects colours that are already strong:
+         muted colours move most, saturated colours move least. */
+      var chroma = Math.max(r, gg, b) - Math.min(r, gg, b);
+      var sat = 1 + g.saturation * 0.008 +
+        g.vibrance * 0.008 *
+        Math.pow(Math.max(0, 1 - chroma), 2);
       r = luma + (r - luma) * sat;
       gg = luma + (gg - luma) * sat;
       b = luma + (b - luma) * sat;
+      if (g.hue) {
+        var hr = (0.213 + hueCos * 0.787 - hueSin * 0.213) * r +
+          (0.715 - hueCos * 0.715 - hueSin * 0.715) * gg +
+          (0.072 - hueCos * 0.072 + hueSin * 0.928) * b;
+        var hg = (0.213 - hueCos * 0.213 + hueSin * 0.143) * r +
+          (0.715 + hueCos * 0.285 + hueSin * 0.140) * gg +
+          (0.072 - hueCos * 0.072 - hueSin * 0.283) * b;
+        var hb = (0.213 - hueCos * 0.213 - hueSin * 0.787) * r +
+          (0.715 - hueCos * 0.715 + hueSin * 0.715) * gg +
+          (0.072 + hueCos * 0.928 + hueSin * 0.072) * b;
+        r = hr; gg = hg; b = hb;
+        luma = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
+      }
       /* split toning by zone */
       var l = Math.max(0, Math.min(1, luma));
       var wSh = (1 - l) * (1 - l), wHi = l * l,
@@ -894,11 +940,17 @@ function renderHome(){
   /* [key, 名前, min, max, アイコン列の短い名前, アイコン種別] */
   var PM_SLIDERS = [
     ['temp', '色温度', -100, 100, '色温度', 'temp'],
+    ['tint', '色かぶり', -100, 100, '色かぶり', 'drop'],
+    ['exposure', '露出', -100, 100, '露出', 'sun'],
     ['contrast', 'コントラスト', -100, 100, 'コントラスト', 'contrast'],
+    ['highlights', 'ハイライト', -100, 100, 'ハイライト', 'sun'],
+    ['shadows', 'シャドウ', -100, 100, 'シャドウ', 'moon'],
     ['whites', 'ホワイト', -100, 100, 'ホワイト', 'sun'],
     ['blacks', 'ブラック', -100, 100, 'ブラック', 'moon'],
     ['clarity', '明瞭度', -100, 100, '明瞭度', 'clarity'],
+    ['vibrance', '鮮やかさ', -100, 100, '鮮やかさ', 'drop'],
     ['saturation', '彩度', -100, 100, '彩度', 'drop'],
+    ['hue', '色相', -180, 180, '色相', 'hue'],
     ['shadowHue', 'シャドウの色相', 0, 360, 'シャドウ色', 'hue'],
     ['shadowDensity', 'シャドウの濃さ', 0, 100, 'シャドウ濃さ', 'density'],
     ['midHue', 'ミドルトーンの色相', 0, 360, 'ミドル色', 'hue'],
