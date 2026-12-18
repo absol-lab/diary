@@ -578,7 +578,7 @@ function tickMonth(){
    clears that layer too, sends every kaiju away, stops
    the Suite and hands the music back to the town. */
 function resetDestruction(){
- gzHit={};gzScorch={};gzRubble={};gzFires={};gzIncidents=[];gzResponders.length=0;gzBlackouts.length=0;
+ gzHit={};gzScorch={};gzRubble={};gzFires={};gzFireN=0;gzIncidents=[];gzResponders.length=0;gzBlackouts.length=0;
  if(typeof lokiEvent!=="undefined"){
   lokiEvent.phase="idle";lokiEvent.enemies=[];
   lokiEvent.shots=[];lokiEvent.defenders=[];
@@ -707,6 +707,7 @@ function camFocusUserOperate(){
 }
 var camFocusBtn=document.createElement("button");
 camFocusBtn.type="button";camFocusBtn.className="sc-tool";
+camFocusBtn.id="scGzFocusBtn";camFocusBtn.dataset.gzOnly="1";
 camFocusBtn.addEventListener("click",function(){
  if(camFocusUserOperate())return; /* auto -> free view */
  camFocusAuto=false; /* manual choice: never auto-released */
@@ -1386,7 +1387,8 @@ msgEl.addEventListener("click",function(){
    Disasters menu, so his left-column button is gone
    too. */
 var beamBtn=document.createElement("button");beamBtn.type="button";
-beamBtn.className="sc-tool";
+beamBtn.className="sc-tool";beamBtn.id="scBeamBtn";
+beamBtn.dataset.gzOnly="1";
 
 beamBtn.innerHTML=window.DamplowButtonIcons.html("beam");beamBtn.setAttribute("aria-label","ビーム撃つ");beamBtn.title="ビーム撃つ";
 toolsEl.appendChild(beamBtn);
@@ -1764,7 +1766,31 @@ window.addEventListener("damplow-weather-mode",function(){
 window.addEventListener("storage",function(e){
  if(e&&e.key==="damplow.weatherMode.v1"){
   cityEnvCur=null;cityEnvAt=0;syncTools();}});
+/* v7.278 (Shoma 2026-12-18 11:02): Godzilla-only left
+   buttons (beam, Godzilla focus) exist only while the
+   Godzilla event is running -- hidden in normal times
+   and during the Loki invasion. The event button, the
+   low-angle view and the heli view stay always. Hiding
+   is display:none so the column closes up with no dead
+   gap. Cheap enough to call every frame; it only touches
+   the DOM when the state actually flips. */
+function godzillaEventActive(){
+ return typeof gz!=="undefined"&&gz.mode!=="absent"&&
+  !(typeof lokiEvent!=="undefined"&&lokiEvent.phase!=="idle");
+}
+function syncGodzillaTools(){
+ var on=godzillaEventActive();
+ if(syncGodzillaTools._on===on)return;
+ syncGodzillaTools._on=on;
+ [beamBtn,camFocusBtn].forEach(function(b){
+  b.style.display=on?"":"none";
+  b.setAttribute("aria-hidden",on?"false":"true");
+  b.tabIndex=on?0:-1;
+ });
+ if(!on&&typeof gzBeamTypeHide==="function")gzBeamTypeHide();
+}
 function syncTools(){
+ syncGodzillaTools();
  Array.prototype.forEach.call(toolsEl.querySelectorAll(".sc-tool"),function(b){
   if(b.dataset.tool)b.classList.toggle("on",b.dataset.tool===tool);});
  labelsBtn.innerHTML='<span style="display:block;opacity:'+
@@ -2804,10 +2830,10 @@ function gzIgnite(x,y,strength,delay){
  var key=x+","+y;
  if(gzFires[key]){gzFires[key].strength=Math.max(
    gzFires[key].strength,strength||1);return;}
- if(Object.keys(gzFires).length>90)return;
+ if(gzFireN>90)return; /* v7.278: counter, not Object.keys per ignite */
  gzFires[key]={x:x,y:y,t:-(delay||0),
   max:26+rnd()*38,strength:strength||1,
-  seed:rnd()*100,spread:2+rnd()*3.5};
+  seed:rnd()*100,spread:2+rnd()*3.5};gzFireN++;
 }
 function gzIncident(x,y,kind){
  if(gzIncidents.length>26)return;
@@ -2835,7 +2861,7 @@ function gzDisasterAt(x,y,radius,cause){
  }
  /* evacuee wave: people pour out of the damaged
     blocks and run away from it */
- for(var ei=0;ei<26;ei++){
+ for(var ei=0;ei<26&&peds.length<165;ei++){ /* v7.278: updatePeds truncates past target+40 (<=160) every frame; spawning to 240 was pure churn */
   var ea=rnd()*6.283,er=radius*(0.7+rnd()*0.9);
   var ex=x+Math.cos(ea)*er,ey=y+Math.sin(ea)*er;
   var et=tile(Math.floor(ex),Math.floor(ey));
@@ -2851,7 +2877,7 @@ function gzDisasterAt(x,y,radius,cause){
    notice:0,air:0,z:0,vx:0,vy:0,vz:0,rot:0,vr:0,dead:0,
    crushed:0,downT:0,burn:0,fleeX:x,fleeY:y});
  }
- if(peds.length>240)peds.splice(0,peds.length-240);
+ if(peds.length>190)peds.splice(0,peds.length-190);
 }
 /* v6.82 (Shoma 09:32): gas cylinders in the town
    explode too. Sprite: "Fuel Barrel Explosion" by
@@ -3412,7 +3438,7 @@ function gzDisasterUpdate(dt){
      gzIncident(nx,ny,rnd()<0.6?"water":"gas");
    }
   }
-  if(f.t>f.max||f.strength<=0.05)delete gzFires[key];
+  if(f.t>f.max||f.strength<=0.05){delete gzFires[key];gzFireN--;}
  });
  for(var ii=gzIncidents.length-1;ii>=0;ii--){
   var inc=gzIncidents[ii];inc.t+=dt;
@@ -3430,8 +3456,8 @@ function gzDisasterUpdate(dt){
  }
  /* fire trucks and ambulances race to the fires,
     on roads only (v6.84) */
- var fireKeys=Object.keys(gzFires);
- if(fireKeys.length>=2&&gzResponders.length<4&&rnd()<dt*0.25){
+ if(gzFireN>=2&&gzResponders.length<4&&rnd()<dt*0.25){
+  var fireKeys=Object.keys(gzFires);
   var fk=gzFires[fireKeys[Math.floor(rnd()*fireKeys.length)]];
   var route=gzResponderRoute(fk,null,null);
   if(route)gzResponders.push({
@@ -3460,16 +3486,25 @@ function gzDisasterUpdate(dt){
   }
   if(r.arrived){
    r.spray+=dt;
-   if(r.kind==="firetruck"){
-    var bestF=null,bestD=4.5;
-    Object.keys(gzFires).forEach(function(k2){
-     var f2=gzFires[k2];
-     var d2=Math.hypot(f2.x+0.5-r.x,f2.y+0.5-r.y);
-     if(d2<bestD){bestD=d2;bestF=f2;}
-    });
-    if(bestF){bestF.strength-=dt*0.16;
+    if(r.kind==="firetruck"){
+    /* v7.278: nearest-fire scan 4x/s, not every frame;
+       the spray target is cached between scans */
+    r.sprayScanT=(r.sprayScanT||0)-dt;
+    if(r.sprayScanT<=0){
+     r.sprayScanT=0.25;
+     var bestF=null,bestD=4.5;
+     Object.keys(gzFires).forEach(function(k2){
+      var f2=gzFires[k2];
+      var d2=Math.hypot(f2.x+0.5-r.x,f2.y+0.5-r.y);
+      if(d2<bestD){bestD=d2;bestF=f2;}
+     });
+     r.sprayFire=bestF;
+    }
+    var bestF=r.sprayFire;
+    if(bestF&&gzFires[Math.floor(bestF.x)+","+Math.floor(bestF.y)]===bestF){
+     bestF.strength-=dt*0.16;
      r.tx=bestF.x+0.5;r.ty=bestF.y+0.5;}
-    else if(!Object.keys(gzFires).length&&
+    else if(!gzFireN&&
             !gzResponderLeave(r)){
      gzResponders.splice(ri,1);continue;
     }
@@ -3530,10 +3565,24 @@ function gzDisasterUpdate(dt){
    now and join the same depth list as buildings and
    kaiju, so anything behind him is occluded by him
    and anything in front occludes him. */
+/* v7.278 (Shoma 2026-12-18 11:02 "a bit too heavy" during
+   the Loki invasion): disaster painters drew every fire,
+   incident, blackout and spray in the whole town every
+   frame, on screen or not -- up to 90 building fires x
+   (glow + 7 wall-fire slices + 5 smoke blobs) plus 26
+   incidents x 15 glows, wherever the camera sat. Cull by
+   the projected base point with a generous margin (smoke
+   columns rise well above the base, so the top margin is
+   the tall one). Depth order is untouched: an off-screen
+   item occludes nothing on screen. */
+function gzOffScr(px,py,mx,mTop,mBot){
+ return px<-mx||px>viewW+mx||py<-mTop||py>viewH+mBot;
+}
 function gzDrawBlackout(b){
  var tw=TW();
  /* blackout: a darkened district, lights out */
   var bp=proj(b.x,b.y,elevAt(b.x,b.y));
+  if(gzOffScr(bp[0],bp[1],b.r*tw,b.r*tw,b.r*tw))return;
   var fade=Math.min(1,b.t/2)*(1-Math.max(0,(b.t-b.max+8)/8));
   gzSoftGlow(ctx,bp[0],bp[1],b.r*tw,b.r*tw*0.5,
    "8,10,22",0.42*fade);
@@ -3583,7 +3632,7 @@ function gzDrawWallFire(cx,baseY,w,h,seed,alpha){
  }else{
   /* single preview frame: vertical slices sway and
      breathe at different rates so the wall moves */
-  var slices=7,sw=img.naturalWidth/slices;
+  var slices=w<30?4:7,sw=img.naturalWidth/slices; /* v7.278: zoomed-out fires are ~20px wide; 4 slices read the same */
   for(var i=0;i<slices;i++){
    var u=i/(slices-1);
    var sway=Math.sin(now*6.3+seed*11+i*1.7)*w*0.018*u+
@@ -3623,6 +3672,7 @@ function gzDrawBuildingFire(f){
   var a=tile(f.x,f.y);
   var lvl=a&&a.b?(a.b.level||1):1;
   var base=proj(f.x+0.5,f.y+0.5,elevAt(f.x+0.5,f.y+0.5));
+  if(gzOffScr(base[0],base[1],tw*2.5,tw*11,tw*2))return;
   var hPx=Math.max(10,lvl*tw*0.42)*grow;
   var inten=Math.min(1.6,f.strength)*grow;
   gzSoftGlow(ctx,base[0],base[1]-hPx*0.5,tw*0.85*inten,
@@ -3635,8 +3685,9 @@ function gzDrawBuildingFire(f){
    gzFlameTongues(base[0],base[1]+tw*0.10,tw*0.30*inten,
     Math.max(hPx*1.35,tw*1.15*inten),f.seed*13.7,
     0.95*inten,5);
-  for(var si=0;si<5;si++){
-   var st=si/4;
+  var _smokeN=tw<20?3:5; /* v7.278: small on screen, fewer blobs */
+  for(var si=0;si<_smokeN;si++){
+   var st=_smokeN>1?si/(_smokeN-1):0;
    gzSmokeBlob(base[0]+Math.sin(now*0.7+f.seed+st*5)*tw*0.16
      +skyWind.vx*st*tw*1.5,
     base[1]-hPx*(0.8+st*1.7),
@@ -3649,10 +3700,11 @@ function gzDrawIncident(inc){
  var tw=TW(),now=performance.now()/1000;
  /* burst water main / gas leak jets */
   var base=proj(inc.x+0.5,inc.y+0.5,elevAt(inc.x+0.5,inc.y+0.5));
+  if(gzOffScr(base[0],base[1],tw*2,tw*3,tw*2))return;
   var fade=Math.min(1,inc.t/1.5)*
    (1-Math.max(0,(inc.t-inc.max+4)/4));
   if(inc.kind==="water"){
-   for(var wi=0;wi<14;wi++){
+   for(var wi=0;wi<(tw<20?8:14);wi++){
     var wp=((now*1.7+gzNoise(inc.seed+wi*3.1))%1);
     var wa=gzNoise(inc.seed+wi*7.7)*6.283;
     var wr=tw*0.42*wp;
@@ -3680,7 +3732,9 @@ function gzDrawResponderSpray(r){
  if(r.kind!=="firetruck"||!r.arrived||r.spray<=0)return;
   var base=proj(r.x,r.y,elevAt(r.x,r.y));
   var tp=proj(r.tx,r.ty,elevAt(r.tx,r.ty));
-  for(var wi2=0;wi2<12;wi2++){
+  if(gzOffScr(base[0],base[1],TW()*4,TW()*4,TW()*4)&&
+     gzOffScr(tp[0],tp[1],TW()*4,TW()*4,TW()*4))return;
+  for(var wi2=0;wi2<(TW()<20?8:12);wi2++){
    var wp2=((now*2.1+wi2/12)%1);
    var wx=base[0]+(tp[0]-base[0])*wp2;
    var wy=base[1]-TW()*0.22+(tp[1]-base[1]+TW()*0.22)*wp2
@@ -6180,6 +6234,7 @@ function drawCar(car){
  var spec=carSpecFor(car);
  var baseZ=elevAt(car.x,car.y)+0.8+(car.z||0);
  var centre=proj(car.x,car.y,baseZ+3);
+ if(gzOffScr(centre[0],centre[1],TW()*2.2,TW()*2.2,TW()*2.2))return;
  if(viewMode==="top")centre[1]-=(car.z||0)*cam.zoom;
  ctx.save();
  if(car.state==="air"){
@@ -6663,8 +6718,9 @@ function updatePeds(dt,w,h){
     /* panic is contagious: runners streaming past */
     for(var j=0;j<peds.length;j++){
      var o=peds[j];
+     var cdx=o.x-p.x,cdy=o.y-p.y;
      if(o!==p&&o.panic&&!o.dead&&!o.air&&
-        Math.hypot(o.x-p.x,o.y-p.y)<2.4){
+        cdx*cdx+cdy*cdy<5.76){
       pedNotice(p,o.fleeX,o.fleeY,0.12+rnd()*0.45);
       break;
      }
@@ -6695,6 +6751,7 @@ function updatePeds(dt,w,h){
 }
 function drawPed(p){
  var base=proj(p.x,p.y,elevAt(p.x,p.y)+0.6);
+ if(gzOffScr(base[0],base[1],28,40,28))return;
  var z=cam.zoom;
  var hh=Math.max(2.0,7.5*z);
  var airY=(p.z||0)*TW()*0.92;
@@ -7772,7 +7829,8 @@ function drawTrain(dt){
 function vehiclePanic(x,y,radius){
  cars.forEach(function(car){
   if(car.state!=="drive")return;
-  if(Math.hypot(car.x-x,car.y-y)<radius){
+  var vdx=car.x-x,vdy=car.y-y;
+  if(vdx*vdx+vdy*vdy<radius*radius){
    car.panic=Math.max(car.panic,3.2);
    car.fleeX=x;car.fleeY=y;
   }
@@ -8026,7 +8084,7 @@ function kaijuRoute(curved){
  return {x:ex,y:ey,way:way,hx:tx/td,hy:ty/td};
 }
 var gzHit={},gzScorch={},gzRubble={},gzDebris=[],gzDust=[],gzPrints=[],gzFire=[];
-var gzFires={},gzIncidents=[],gzResponders=[],gzBlackouts=[];
+var gzFires={},gzFireN=0,gzIncidents=[],gzResponders=[],gzBlackouts=[];
 /* v5.93: inhale sound. Real sample, not synthesised:
    "100 CC0 SFX #2" by rubberduck (CC0 1.0,
    opengameart.org/content/100-cc0-sfx-2), air whoosh
@@ -16853,6 +16911,7 @@ function gzDrawPrints(){
 }
 function gzDrawDebrisPiece(p){
   var s=proj(p.x,p.y,p.z),sz=Math.max(1.5,p.s*TW());
+  if(gzOffScr(s[0],s[1],40,40,40))return;
   ctx.save();ctx.translate(s[0],s[1]);ctx.rotate(p.rot);
   ctx.fillStyle=p.c;
   ctx.fillRect(-sz/2,-sz/2,sz,sz*0.78);
@@ -16864,6 +16923,7 @@ function gzDrawDebrisPiece(p){
 }
 function gzDrawDustPuff(p){
   var s=proj(p.x,p.y,p.z);
+  if(gzOffScr(s[0],s[1],TW()*2,TW()*2,TW()*2))return;
   var a=0.16*(1-p.life/p.max);
   gzSmokeBlob(s[0],s[1],p.r*TW(),p.r*TW()*0.72,
    p.x*41+p.y*23,a,"196,184,158",0);
@@ -19077,9 +19137,9 @@ function lokiEnemyImpact(sh){
    {source:"blast",power:0.42});
  if(typeof vehiclePanic==="function")
   vehiclePanic(sh.tx,sh.ty,5);
- peds.forEach(function(pd){
-  if(Math.hypot(pd.x-sh.tx,pd.y-sh.ty)<7)
-   pedPanicStart(pd,sh.tx,sh.ty);});
+ for(var pi=0;pi<peds.length;pi++){
+  var pd=peds[pi],pdx=pd.x-sh.tx,pdy=pd.y-sh.ty;
+  if(pdx*pdx+pdy*pdy<49)pedPanicStart(pd,sh.tx,sh.ty);}
  gz.shake=Math.min(2.0,(gz.shake||0)+
   0.28*gzScreenVol(sh.tx,sh.ty));
  gzPlayBuf(gzAudio.crashBuf,
@@ -19232,6 +19292,7 @@ function lokiEventUpdate(dt){
 function drawLokiPortal(){
  var ev=lokiEvent;if(ev.phase==="idle")return;
  var pp=lokiPortalPos(),p=proj(pp.x,pp.y,pp.z);
+ if(gzOffScr(p[0],p[1],TW()*8,TW()*8,TW()*8))return;
  var open=ev.phase==="opening"?Math.min(1,ev.t/4):
   ev.phase==="closing"?Math.max(0,1-ev.t/6):1;
  var r=TW()*(2.1+2.5*open),now=performance.now()/1000;
@@ -19280,6 +19341,7 @@ function drawLokiPortal(){
 }
 function drawLokiEnemy(e){
  var p=proj(e.x,e.y,elevAt(e.x,e.y)+e.alt);
+ if(gzOffScr(p[0],p[1],TW()*4,TW()*4,TW()*4))return;
  var tw=TW(),env=cityEnv(),night=env.night||0;
  var vd=viewerDir();
  var fx=Math.cos(e.ang),fy=Math.sin(e.ang);
@@ -19358,6 +19420,7 @@ function drawLokiShot(sh){
  var x=sh.x+(sh.tx-sh.x)*u,y=sh.y+(sh.ty-sh.y)*u;
  var z=sh.z+(sh.tz-sh.z)*u;
  var p=proj(x,y,z);
+ if(gzOffScr(p[0],p[1],TW()*3,TW()*3,TW()*3))return;
  var back=proj(sh.x+(sh.tx-sh.x)*Math.max(0,u-0.16),
   sh.y+(sh.ty-sh.y)*Math.max(0,u-0.16),
   sh.z+(sh.tz-sh.z)*Math.max(0,u-0.16));
@@ -19375,6 +19438,7 @@ function drawLokiHero(){
  var hero=lokiEvent.hero;if(!hero)return;
  ctx.save();
  hero.trail.forEach(function(q,i){
+  if(i%2)return; /* v7.278: every other trail glow */
   var p=proj(q[0],q[1],elevAt(q[0],q[1])+q[2]);
   gzSoftGlow(ctx,p[0],p[1],TW()*0.30,TW()*0.30,
    "255,170,80",0.10+i*0.055);
@@ -26539,7 +26603,8 @@ function drawCity(dt){
  });
  items.push({d:depthKey(28.3,28.0),type:"station"});
  cars.forEach(function(car){
-  items.push({d:depthKey(car.x,car.y),type:"car",o:car});
+  if(onScr(car.x-0.5,car.y-0.5))
+   items.push({d:depthKey(car.x,car.y),type:"car",o:car});
  });
  gzResponders.forEach(function(r){
   items.push({d:depthKey(r.x,r.y),type:"responder",o:r});
@@ -26555,7 +26620,8 @@ function drawCity(dt){
    type:"heliShot",o:sh});
  });
  peds.forEach(function(p){
-  items.push({d:depthKey(p.x,p.y),type:"ped",o:p});
+  if(onScr(p.x-0.5,p.y-0.5))
+   items.push({d:depthKey(p.x,p.y),type:"ped",o:p});
  });
  trainCars.forEach(function(tc){
   if(tc.x>-90)items.push({d:depthKey(tc.x,tc.y),
@@ -26573,7 +26639,8 @@ function drawCity(dt){
     whole scene afterwards. Behind Godzilla means
     occluded by Godzilla. */
  gzBlackouts.forEach(function(b){
-  items.push({d:depthKey(b.x,b.y)-0.02,type:"blackout",o:b});
+  if(onScr(b.x-0.5,b.y-0.5))
+   items.push({d:depthKey(b.x,b.y)-0.02,type:"blackout",o:b});
  });
  cityLightning.strikes.forEach(function(st){
   items.push({d:depthKey(st.x,st.y)+0.005,
@@ -26581,28 +26648,43 @@ function drawCity(dt){
  });
  Object.keys(gzFires).forEach(function(key){
   var f=gzFires[key];
-  if(f.t>=0)items.push({d:depthKey(f.x+0.5,f.y+0.5)+0.01,
-   type:"buildingFire",o:f});
+  if(f.t>=0&&onScr(f.x,f.y))
+   items.push({d:depthKey(f.x+0.5,f.y+0.5)+0.01,
+    type:"buildingFire",o:f});
  });
  /* v6.93: lingering Wall-of-Fire flames on a
     deterministic subset of strong, recent scorch
     (burnt ruins still burning), depth-ordered like
     everything else -- never the whole burnt area
     ablaze forever, and capped for the phone. */
+ /* v7.278: the lingering-flame subset is deterministic;
+    rebuild the candidate list once a second instead of
+    scanning up to 1,300 scorch keys every frame. Age and
+    strength are still checked live per candidate. */
+ if(!drawCity._scCache||performance.now()-drawCity._scCacheAt>1000){
+  drawCity._scCacheAt=performance.now();
+  drawCity._scCache=[];
+  Object.keys(gzScorch).forEach(function(key){
+   var sc0=gzScorch[key];
+   if(!sc0||gzHash01(sc0.seed+777)>0.16)return;
+   var xy0=key.split(",");
+   drawCity._scCache.push([+xy0[0],+xy0[1],key]);
+  });
+ }
  var _scN=0;
- Object.keys(gzScorch).forEach(function(key){
-  if(_scN>=90)return;
-  var sc=gzScorch[key];
-  if(!sc||sc.s<0.55||sc.age>48||gzFires[key])return;
-  if(gzHash01(sc.seed+777)>0.16)return;
-  var xy=key.split(","),sx=+xy[0],sy=+xy[1];
+ for(var _sci=0;_sci<drawCity._scCache.length&&_scN<90;_sci++){
+  var _scc=drawCity._scCache[_sci];
+  var sc=gzScorch[_scc[2]];
+  if(!sc||sc.s<0.55||sc.age>48||gzFires[_scc[2]])continue;
+  if(!onScr(_scc[0],_scc[1]))continue;
   _scN++;
-  items.push({d:depthKey(sx+0.5,sy+0.5)+0.008,
-   type:"scorchFire",o:{x:sx,y:sy,sc:sc}});
- });
+  items.push({d:depthKey(_scc[0]+0.5,_scc[1]+0.5)+0.008,
+   type:"scorchFire",o:{x:_scc[0],y:_scc[1],sc:sc}});
+ }
  gzIncidents.forEach(function(inc){
-  items.push({d:depthKey(inc.x+0.5,inc.y+0.5)+0.01,
-   type:"incident",o:inc});
+  if(onScr(inc.x,inc.y))
+   items.push({d:depthKey(inc.x+0.5,inc.y+0.5)+0.01,
+    type:"incident",o:inc});
  });
  gzResponders.forEach(function(r){
   if(r.kind==="firetruck"&&r.arrived&&r.spray>0)
@@ -26618,10 +26700,12 @@ function drawCity(dt){
    type:"fireP",o:p});
  });
  gzDebris.forEach(function(p){
-  items.push({d:depthKey(p.x,p.y)+0.015,type:"debris",o:p});
+  if(onScr(p.x-0.5,p.y-0.5))
+   items.push({d:depthKey(p.x,p.y)+0.015,type:"debris",o:p});
  });
  gzDust.forEach(function(p){
-  items.push({d:depthKey(p.x,p.y)+0.012,type:"dust",o:p});
+  if(onScr(p.x-0.5,p.y-0.5))
+   items.push({d:depthKey(p.x,p.y)+0.012,type:"dust",o:p});
  });
  /* v7.12: night world lights + the helicopter body
     join the depth list (see drawNightLamp). The
@@ -26760,6 +26844,11 @@ function drawCity(dt){
    drawTrainNightLights(it.o,it.env,it.boost);
   else if(it.type==="heliWing")gzHeliDraw(it.o);
   else if(it.type==="heli")gzHeliDraw();
+  else if(it.type==="lokiPortal")drawLokiPortal();
+  else if(it.type==="lokiEnemy")drawLokiEnemy(it.o);
+  else if(it.type==="lokiDefender")gzHeliDraw(it.o);
+  else if(it.type==="lokiShot")drawLokiShot(it.o);
+  else if(it.type==="lokiHero")drawLokiHero();
   else if(it.type==="kaiju"){
    if(it.o.kind==="godzilla"){
     /* v7.56: no screen-axis foam ellipses here -- the
@@ -27549,20 +27638,30 @@ if(window.visualViewport)
    small framebuffer only; the label layer is separate
    and stays sharp. */
 var PS1_BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+/* v7.278: quantise through a 16x256 lookup table (Bayer
+   level x channel value) instead of three Math.round
+   divisions per pixel; identical output. */
+var PS1_LUT=null;
 function ps1Post(){
  var w=canvas.width,h=canvas.height;
  if(!w||!h||w>512||h>640)return;
  var img;
  try{img=ctx.getImageData(0,0,w,h);}catch(e){return;}
  var d=img.data,step=255/31;
+ if(!PS1_LUT){
+  PS1_LUT=[];
+  for(var bi=0;bi<16;bi++){
+   var t0=(PS1_BAYER[bi]/16-0.5)*step,row=new Uint8Array(256);
+   for(var v=0;v<256;v++)
+    row[v]=Math.max(0,Math.min(255,Math.round((v+t0)/step)*step));
+   PS1_LUT.push(row);
+  }
+ }
  for(var y=0;y<h;y++){
   var brow=(y&3)*4,base=y*w*4;
   for(var x=0;x<w;x++){
-   var i=base+x*4;
-   var t=(PS1_BAYER[brow+(x&3)]/16-0.5)*step;
-   d[i]=Math.round((d[i]+t)/step)*step;
-   d[i+1]=Math.round((d[i+1]+t)/step)*step;
-   d[i+2]=Math.round((d[i+2]+t)/step)*step;
+   var i=base+x*4,lut=PS1_LUT[brow+(x&3)];
+   d[i]=lut[d[i]];d[i+1]=lut[d[i+1]];d[i+2]=lut[d[i+2]];
   }
  }
  ctx.save();ctx.setTransform(1,0,0,1,0,0);
@@ -27586,6 +27685,7 @@ function frameDraw(now){
  var _sec=Math.floor(now/1000);
  if(_sec!==frameDraw._sec){frameDraw._sec=_sec;
   if(!interior)updateStatus();}
+ syncGodzillaTools();
  pendingLabels=[];
  if(interior){drawInterior(dt);}else{drawCity(dt);}
  ps1Post();drawLabels();

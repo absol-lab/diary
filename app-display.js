@@ -156,7 +156,16 @@ function monitorFrameCost(){
      lightLatched=true;
      if(document.documentElement)
        document.documentElement.classList.add('legacy-display-light');
+     return;
    }
+   /* v7.278: keep watching in later windows too. The old
+      monitor ran once at page load, so a fast home screen
+      latched nothing and the heavy combination that came
+      later (Dampcity + Video Player + Loki fires) kept the
+      backdrop/SVG filters all session. Re-check every few
+      seconds until it latches; the saved preset is still
+      untouched, only the costly filters drop. */
+   setTimeout(monitorFrameCost,4000);
  }
  requestAnimationFrame(tick);
 }
