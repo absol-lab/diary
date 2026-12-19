@@ -20265,9 +20265,12 @@ function lokiEventUpdate(dt){
  ev.pulseT-=dt;
  if(ev.phase==="invasion"&&ev.pulseT<=0){
   ev.pulseT=11;
-  ev.enemies.slice().forEach(function(e){
-   if(Math.hypot(e.x-pp.x,e.y-pp.y)<13)
-    lokiDamageEnemy(e,20);});
+  /* The tower pulse is a visible shockwave only. It used
+     to deal 20 damage to everything within 13 tiles every
+     11s, so a 34hp sled near the portal exploded after two
+     pulses with nothing visibly hitting it (Shoma
+     2026-12-19 11:01). Damage now comes only from shots
+     the player can see: defenders and the hero. */
   gzFire.push({kind:"ring",x:pp.x,y:pp.y,
    z:elevAt(pp.x,pp.y)+STARK_H,vx:0,vy:0,vz:0,
    life:0,max:1.4,seed:rnd(),strength:0.8,scale:2.2});
@@ -20362,47 +20365,123 @@ function drawLokiPortal(){
  if(gzOffScr(p[0],p[1],TW()*8,TW()*8,TW()*8))return;
  var open=ev.phase==="opening"?Math.min(1,ev.t/4):
   ev.phase==="closing"?Math.max(0,1-ev.t/6):1;
+ if(open<=0.01)return;
  var r=TW()*(2.1+2.5*open),now=performance.now()/1000;
  var roof=proj(pp.x,pp.y,elevAt(pp.x,pp.y)+STARK_H);
  ctx.save();
- /* energy column from the tower crown */
- var grad=ctx.createLinearGradient(roof[0],roof[1],p[0],p[1]);
- grad.addColorStop(0,"rgba(120,205,255,0.05)");
- grad.addColorStop(1,"rgba(120,205,255,"+(0.34*open)+")");
- ctx.fillStyle=grad;
- ctx.beginPath();
- ctx.moveTo(roof[0]-TW()*0.16,roof[1]);
- ctx.lineTo(p[0]-r*0.16,p[1]);
- ctx.lineTo(p[0]+r*0.16,p[1]);
- ctx.lineTo(roof[0]+TW()*0.16,roof[1]);
- ctx.closePath();ctx.fill();
- gzSoftGlow(ctx,p[0],p[1],r*1.25,r*0.62,
-  "105,190,255",0.42*open);
- ctx.fillStyle="rgba(7,18,38,"+(0.88*open)+")";
+ /* energy column from the tower crown: a narrow core
+    inside a wider, fainter sheath */
+ [[0.30,0.10],[0.15,0.22],[0.06,0.40]].forEach(function(col){
+  var grad=ctx.createLinearGradient(roof[0],roof[1],p[0],p[1]);
+  grad.addColorStop(0,"rgba(120,205,255,0.02)");
+  grad.addColorStop(1,"rgba(140,215,255,"+(col[1]*open)+")");
+  ctx.fillStyle=grad;
+  ctx.beginPath();
+  ctx.moveTo(roof[0]-TW()*col[0]*0.5,roof[1]);
+  ctx.lineTo(p[0]-r*col[0],p[1]);
+  ctx.lineTo(p[0]+r*col[0],p[1]);
+  ctx.lineTo(roof[0]+TW()*col[0]*0.5,roof[1]);
+  ctx.closePath();ctx.fill();
+ });
+ gzSoftGlow(ctx,p[0],p[1],r*1.30,r*0.66,
+  "105,190,255",0.40*open);
+ /* the far side: a deep disc, darkest off-centre so the
+    hole reads as depth, not a flat sticker. The rim
+    light spills inward from the lower edge. */
+ var disc=ctx.createRadialGradient(
+  p[0]-r*0.18,p[1]-r*0.10,r*0.05,
+  p[0],p[1],r*1.02);
+ disc.addColorStop(0,"rgba(2,6,18,"+(0.97*open)+")");
+ disc.addColorStop(0.55,"rgba(5,16,38,"+(0.96*open)+")");
+ disc.addColorStop(0.82,"rgba(12,42,84,"+(0.94*open)+")");
+ disc.addColorStop(0.96,"rgba(38,110,180,"+(0.90*open)+")");
+ disc.addColorStop(1,"rgba(120,205,255,"+(0.85*open)+")");
+ ctx.fillStyle=disc;
  ctx.beginPath();ctx.ellipse(p[0],p[1],r,r*0.46,0,0,7);ctx.fill();
- for(var i=0;i<3;i++){
-  ctx.strokeStyle=i===0?"rgba(190,235,255,.96)":
-   i===1?"rgba(80,175,255,.85)":"rgba(35,95,210,.75)";
-  ctx.lineWidth=Math.max(1.4,TW()*(0.10-i*0.025));
-  ctx.setLineDash([TW()*0.55,TW()*0.28]);
-  ctx.lineDashOffset=(i%2?1:-1)*now*TW()*0.9;
+ /* stars / debris on the far side, drifting slowly */
+ for(var si=0;si<26;si++){
+  var sa=gzHash01(si*37+11)*6.283+now*0.015;
+  var sr=Math.sqrt(gzHash01(si*53+7))*0.86;
+  var sx=p[0]+Math.cos(sa)*r*sr;
+  var sy=p[1]+Math.sin(sa)*r*0.46*sr;
+  ctx.fillStyle="rgba(190,225,255,"+
+   ((0.25+0.55*gzHash01(si*71+3))*open)+")";
   ctx.beginPath();
-  ctx.ellipse(p[0],p[1],r*(1-i*0.13),
-   r*0.46*(1-i*0.13),0,0,7);ctx.stroke();
+  ctx.arc(sx,sy,Math.max(0.7,TW()*0.016),0,7);ctx.fill();
  }
- ctx.setLineDash([]);
- /* lightning spokes, deterministic per tenth second */
- ctx.strokeStyle="rgba(185,230,255,.8)";
- ctx.lineWidth=Math.max(1,TW()*0.035);
- for(var j=0;j<7;j++){
-  var a=j/7*6.283+Math.sin(now*3+j)*0.18;
-  var q=gzHash01(Math.floor(now*10)*31+j*17);
+ /* swirl: five thick spiral arms winding into the
+    centre, each a filled tapered band -- the surface of
+    the hole turning, not rings drawn on it */
+ for(var arm=0;arm<5;arm++){
+  var base=arm/5*6.283+now*0.35;
+  var pts=[];
+  for(var st=0;st<=16;st++){
+   var tt=st/16;
+   var ang=base+tt*2.6;
+   var rad=r*(0.97-tt*0.78);
+   pts.push([p[0]+Math.cos(ang)*rad,
+    p[1]+Math.sin(ang)*rad*0.46,tt]);
+  }
+  for(var pass=0;pass<2;pass++){
+   ctx.beginPath();
+   pts.forEach(function(q,i2){
+    var wdt=r*(pass?0.020:0.052)*(1-q[2]*0.75);
+    var nx=q[0]-p[0],ny=(q[1]-p[1])/0.46;
+    var nl=Math.hypot(nx,ny)||1;
+    var ox=nx/nl*wdt,oy=ny/nl*wdt*0.46;
+    if(i2)ctx.lineTo(q[0]+ox,q[1]+oy);
+    else ctx.moveTo(q[0]+ox,q[1]+oy);
+   });
+   for(var i3=pts.length-1;i3>=0;i3--){
+    var q2=pts[i3];
+    var wdt2=r*(pass?0.020:0.052)*(1-q2[2]*0.75);
+    var nx2=q2[0]-p[0],ny2=(q2[1]-p[1])/0.46;
+    var nl2=Math.hypot(nx2,ny2)||1;
+    ctx.lineTo(q2[0]-nx2/nl2*wdt2,q2[1]-ny2/nl2*wdt2*0.46);
+   }
+   ctx.closePath();
+   ctx.fillStyle=pass?
+    "rgba(200,238,255,"+(0.34*open)+")":
+    "rgba(70,150,235,"+(0.30*open)+")";
+   ctx.fill();
+  }
+ }
+ /* bright throat at the centre where they come through */
+ gzSoftGlow(ctx,p[0],p[1],r*0.30,r*0.15,
+  "150,215,255",0.55*open);
+ /* rim: layered irregular edge, hot core inside a soft
+    halo, with the brightness travelling around it */
+ for(var k=0;k<3;k++){
+  ctx.strokeStyle=k===0?"rgba(225,248,255,"+(0.95*open)+")":
+   k===1?"rgba(120,205,255,"+(0.55*open)+")":
+   "rgba(55,130,225,"+(0.30*open)+")";
+  ctx.lineWidth=Math.max(1.2,TW()*(0.045+k*0.055));
   ctx.beginPath();
-  ctx.moveTo(p[0]+Math.cos(a)*r*0.82,
-   p[1]+Math.sin(a)*r*0.38);
-  ctx.lineTo(p[0]+Math.cos(a+0.22)*r*(1.02+q*0.25),
-   p[1]+Math.sin(a+0.22)*r*0.50);
-  ctx.stroke();
+  for(var j=0;j<=44;j++){
+   var aa=j/44*6.283;
+   var wob=1+0.018*Math.sin(aa*5-now*2.2)+
+    0.012*Math.sin(aa*9+now*3.1);
+   var ex=p[0]+Math.cos(aa)*r*wob;
+   var ey=p[1]+Math.sin(aa)*r*0.46*wob;
+   if(j)ctx.lineTo(ex,ey);else ctx.moveTo(ex,ey);
+  }
+  ctx.closePath();ctx.stroke();
+ }
+ /* energy tendrils curling off the rim */
+ ctx.lineCap="round";
+ for(var t2=0;t2<9;t2++){
+  var ta=t2/9*6.283+Math.sin(now*0.7+t2)*0.22;
+  var q=gzHash01(Math.floor(now*6)*31+t2*17);
+  var x0=p[0]+Math.cos(ta)*r*0.98;
+  var y0=p[1]+Math.sin(ta)*r*0.45;
+  var x1=p[0]+Math.cos(ta+0.30)*r*(1.10+q*0.22);
+  var y1=p[1]+Math.sin(ta+0.30)*r*0.52;
+  var x2=p[0]+Math.cos(ta+0.62)*r*(1.16+q*0.30);
+  var y2=p[1]+Math.sin(ta+0.62)*r*0.55;
+  ctx.strokeStyle="rgba(170,228,255,"+((0.25+0.5*q)*open)+")";
+  ctx.lineWidth=Math.max(1,TW()*0.030);
+  ctx.beginPath();ctx.moveTo(x0,y0);
+  ctx.quadraticCurveTo(x1,y1,x2,y2);ctx.stroke();
  }
  ctx.restore();
 }
@@ -20425,8 +20504,10 @@ function drawLokiEnemy(e){
  ctx.ellipse(gp[0],gp[1],tw*(e.kind==="levi"?2.35:0.82),
   tw*(e.kind==="levi"?0.72:0.28),Math.atan2(gy,gx),0,7);
  ctx.fill();
+ var bodyK=e.kind==="sled"?1.30:1;
  function P(a,b,c){
-  return [p[0]+(gx*a+px*b)*tw,p[1]+(gy*a+py*b)*tw-(c||0)*tw];
+  return [p[0]+(gx*a+px*b)*tw*bodyK,
+   p[1]+(gy*a+py*b)*tw*bodyK-(c||0)*tw];
  }
  function path(pts,fill,stroke,lw){
   ctx.beginPath();
@@ -20509,8 +20590,8 @@ function drawLokiEnemy(e){
    }
   }
   var flap=Math.sin(now*2.05+e.seed)*0.13;
-  fin(-1,0.24,1.08,0.58,-flap,shade("#4b4132",0.82));
-  fin(-1,0.58,0.78,0.42,flap*0.7,shade("#443a2d",0.78));
+  fin(-1,0.24,1.08,0.58,-flap,shade("#403a31",0.82));
+  fin(-1,0.58,0.78,0.42,flap*0.7,shade("#38322a",0.78));
   /* tail fluke behind the body */
   var tail=sp[N];
   path([
@@ -20523,7 +20604,7 @@ function drawLokiEnemy(e){
     tail.a-0.86,tail.b+0.88,tail.c+0.02],
    ["Q",tail.a-0.42,tail.b+0.72,tail.c+0.28,
     tail.a+0.28,tail.b,tail.c+0.05]
-  ],shade("#554832",0.9),ink,0.03);
+  ],shade("#474034",0.9),ink,0.03);
   /* continuous body silhouette */
   var body=[];
   sp.forEach(function(q){body.push(spPt(q,-1,0.16));});
@@ -20532,9 +20613,9 @@ function drawLokiEnemy(e){
       tailS=P(sp[N].a,sp[N].b,sp[N].c);
   var grad=ctx.createLinearGradient(headS[0],headS[1]-tw,
    tailS[0],tailS[1]+tw*0.7);
-  grad.addColorStop(0,shade("#7b6a4e",1.08));
-  grad.addColorStop(0.42,shade("#5d5040",0.96));
-  grad.addColorStop(1,shade("#332b22",0.82));
+  grad.addColorStop(0,shade("#6a5f4c",1.08));
+  grad.addColorStop(0.42,shade("#4e463a",0.96));
+  grad.addColorStop(1,shade("#2b2721",0.82));
   path(body,grad,ink,0.034);
   /* belly: paler segmented underside */
   var belly=[];
@@ -20544,7 +20625,7 @@ function drawLokiEnemy(e){
    var bq=sp[bj];
    belly.push([bq.a,bq.b-bq.w*0.18,bq.c-0.34]);
   }
-  path(belly,shade("#8a7a5c",0.82),"rgba(25,19,11,.42)",0.02);
+  path(belly,shade("#776c58",0.82),"rgba(25,19,11,.42)",0.02);
   /* overlapping armour plates. Each plate overlaps the
      one behind it; seams curve across the body and the
      top edge catches a separate highlight. */
@@ -20559,7 +20640,7 @@ function drawLokiEnemy(e){
     ["Q",q1.a+0.02,q1.b-q1.w*0.72,q1.c-0.12,
      q0.a+0.10,q0.b-q0.w*0.96,q0.c+0.18]
    ];
-   path(plate,shade(si%2?"#675741":"#75634a",
+   path(plate,shade(si%2?"#574d3e":"#655741",
     si%3===0?1.04:0.94),ink2,0.024);
    line([
     [q0.a+0.08,q0.b-q0.w*0.82,q0.c+0.22],
@@ -20577,7 +20658,7 @@ function drawLokiEnemy(e){
   /* dorsal armour blades, tallest over the shoulders */
   for(var di=2;di<N-1;di+=2){
    var dq=sp[di],du=dq.u;
-   var dh=0.20+0.34*Math.sin(Math.PI*Math.min(1,du*1.25));
+   var dh=0.26+0.52*Math.sin(Math.PI*Math.min(1,du*1.25));
    if(du>0.72)dh*=1-(du-0.72)*1.7;
    path([
     [dq.a+0.24,dq.b-dq.w*0.10,dq.c+0.30],
@@ -20587,14 +20668,14 @@ function drawLokiEnemy(e){
      dq.a-0.30,dq.b+dq.w*0.20,dq.c+0.12],
     ["Q",dq.a,dq.b+dq.w*0.10,dq.c+0.24,
      dq.a+0.24,dq.b-dq.w*0.10,dq.c+0.30]
-   ],shade(di%4===0?"#7d6b4d":"#5f513d",0.98),ink,0.026);
+   ],shade(di%4===0?"#6b5d46":"#504638",0.98),ink,0.026);
    line([[dq.a+0.10,dq.b,dq.c+0.34],
     ["Q",dq.a-0.05,dq.b,dq.c+0.34+dh*0.72,
      dq.a-0.30,dq.b+dq.w*0.08,dq.c+0.28+dh*0.62]],
     "rgba(232,211,168,.45)",0.022);
   }
-  fin(1,0.24,1.16,0.62,flap,shade("#66563f",1.0));
-  fin(1,0.58,0.82,0.44,-flap*0.7,shade("#594b37",0.94));
+  fin(1,0.24,1.30,0.44,flap,shade("#574c3b",1.0));
+  fin(1,0.58,0.95,0.32,-flap*0.7,shade("#4b4234",0.94));
   /* skull: blunt armoured head, brow, jaw and teeth */
   var h=sp[0],jawOpen=0.10+Math.max(0,
    Math.sin(now*0.85+e.seed))*0.08;
@@ -20610,7 +20691,7 @@ function drawLokiEnemy(e){
     h.a+0.62,h.b+0.18,h.c-0.02],
    ["Q",h.a+0.78,h.b,h.c+0.05,
     h.a+0.62,h.b-0.18,h.c+0.10]
-  ],shade("#7a684c",1.05),ink,0.034);
+  ],shade("#685a46",1.05),ink,0.034);
   path([
    [h.a+0.42,h.b-0.48,h.c+0.28],
    ["Q",h.a+0.05,h.b-0.10,h.c+0.52,
@@ -20619,7 +20700,7 @@ function drawLokiEnemy(e){
     h.a+0.42,h.b+0.42,h.c+0.10],
    ["Q",h.a+0.58,h.b,h.c+0.18,
     h.a+0.42,h.b-0.48,h.c+0.28]
-  ],shade("#8a7552",1.08),ink2,0.024);
+  ],shade("#77664c",1.08),ink2,0.024);
   /* lower jaw */
   path([
    [h.a+0.58,h.b-0.14,h.c-0.16-jawOpen],
@@ -20631,7 +20712,7 @@ function drawLokiEnemy(e){
     h.a+0.58,h.b+0.16,h.c-0.18-jawOpen],
    ["Q",h.a+0.72,h.b,h.c-0.20-jawOpen,
     h.a+0.58,h.b-0.14,h.c-0.16-jawOpen]
-  ],shade("#574832",0.92),ink,0.03);
+  ],shade("#4a4033",0.92),ink,0.03);
   /* teeth along both jaws */
   ctx.fillStyle=shade("#d8c9a4",1.0);
   for(var ti=0;ti<5;ti++){
@@ -20658,38 +20739,37 @@ function drawLokiEnemy(e){
      riders stand in tandem, pilot forward, gunner aft. */
   var bank=Math.sin(now*2.3+e.seed)*0.045;
   function wing(side,fill,rib){
-   path([
-    [0.62,side*0.16,0.16+bank*side],
-    ["Q",0.24,side*0.62,0.30+bank*side,
-     -0.38,side*0.88,0.26+bank*side],
-    ["Q",-0.74,side*0.94,0.20+bank*side,
-     -1.04,side*0.74,0.08+bank*side],
-    ["Q",-0.78,side*0.60,0.0,
-     -0.92,side*0.46,-0.05],
-    ["Q",-0.58,side*0.48,-0.02,
-     -0.70,side*0.30,-0.08],
-    ["Q",-0.30,side*0.18,-0.04,
-     0.10,side*0.16,0.02],
-    ["Q",0.42,side*0.14,0.08,
-     0.62,side*0.16,0.16+bank*side]
-   ],fill,ink,0.03);
-   for(var r=0;r<5;r++){
-    var t=r/4;
-    line([
-     [0.42-t*0.92,side*(0.20+0.18*t),0.10-t*0.08+bank*side],
-     ["Q",0.10-t*0.72,side*(0.52+0.24*t),
-      0.24-t*0.08+bank*side,
-      -0.48-t*0.42,side*(0.84-0.14*t),
-      0.20-t*0.10+bank*side]
-    ],rib,0.02);
+   /* one narrow swept blade per side, built from three
+      overlapping armour plates with a bright leading
+      edge -- not a broad leaf (Shoma 2026-12-19 11:01) */
+   for(var pl=0;pl<3;pl++){
+    var t0=pl/3,t1=(pl+1)/3;
+    function wp(t,back){
+     var aa=0.68-t*1.74-(back?0.52:0);
+     var bb=side*(0.13+Math.sin(t*2.35)*0.63);
+     var cc=0.20-t*0.20+bank*side-(back?0.10:0);
+     return [aa,bb,cc];
+    }
+    path([wp(t0,false),
+     ["Q"].concat(wp((t0+t1)/2,false),wp(t1,false)),
+     ["Q"].concat(wp((t0+t1)/2,true),wp(t0,true))],
+     shade(pl%2?"#4c4438":"#5d5140",side>0?1.02:0.82),
+     ink,0.028);
    }
-   line([
-    [0.52,side*0.20,0.18+bank*side],
-    ["Q",0.02,side*0.64,0.34+bank*side,
-     -0.62,side*0.90,0.24+bank*side]
-   ],"rgba(238,211,156,.55)",0.026);
+   /* leading-edge highlight + plate seams */
+   line([[0.62,side*0.16,0.22+bank*side],
+    ["Q",-0.05,side*0.72,0.16+bank*side,
+     -1.04,side*0.64,0.02+bank*side]],
+    "rgba(240,220,175,.65)",0.030);
+   for(var r=0;r<4;r++){
+    var t=r/3;
+    line([[0.50-t*1.45,side*(0.17+Math.sin(t*2.35)*0.58),
+      0.20-t*0.18+bank*side],
+     [0.16-t*1.45,side*(0.15+Math.sin(t*2.35)*0.55),
+      0.10-t*0.18+bank*side]],rib,0.022);
+   }
   }
-  wing(-1,shade("#5d4c31",0.84),"rgba(24,17,8,.5)");
+  wing(-1,shade("#4c4438",0.84),"rgba(16,14,10,.55)");
   /* rear thruster glow under the tail */
   glow(-0.92,0,-0.08,0.48,"90,190,255",0.62);
   path([
@@ -20706,7 +20786,7 @@ function drawLokiEnemy(e){
     ["Q",a0+0.04,0,0.30,a0+0.16,w2,0.08],
     ["Q",a0-0.10,w2*0.72,-0.08,a0-0.16,0,-0.12],
     ["Q",a0-0.10,-w2*0.72,-0.08,a0+0.16,-w2,0.10]
-   ],shade(si2%2?"#7a633d":"#8d7447",si2%3?1:1.07),
+   ],shade(si2%2?"#5a4f3c":"#6d5f47",si2%3?1:1.07),
     ink2,0.024);
   }
   /* split front prongs, curving up like claws */
@@ -20716,7 +20796,7 @@ function drawLokiEnemy(e){
     ["Q",1.18,side*0.30,0.24,1.48,side*0.38,0.42],
     ["Q",1.30,side*0.20,0.22,1.02,side*0.10,0.08],
     ["Q",0.88,side*0.04,0.04,0.78,side*0.15,0.12]
-   ],shade(side>0?"#93794b":"#6f5836",1.02),ink,0.026);
+   ],shade(side>0?"#77664a":"#574a37",1.02),ink,0.026);
   });
   /* riders: elongated heads, dark armour, bent limbs */
   function rider(a0,lean,gunner,scale){
@@ -20726,12 +20806,21 @@ function drawLokiEnemy(e){
    var head=[a0+lean*1.45,0,base+0.88*s];
    /* legs */
    line([[a0+0.10,0.10*s,base],[a0+0.03,0.13*s,base+0.20*s],hip],
-    shade("#2f332d",0.9),0.075*s);
+    shade("#2f332d",0.9),0.115*s);
    line([[a0-0.16,-0.10*s,base],[a0-0.10,-0.13*s,base+0.20*s],hip],
-    shade("#242822",0.85),0.075*s);
+    shade("#242822",0.85),0.115*s);
    /* torso armour */
+   /* shoulder pads */
+   [-1,1].forEach(function(sd){
+    path([[chest[0]-0.05*s,sd*0.10*s,chest[2]+0.12*s],
+     ["Q",chest[0]+0.10*s,sd*0.24*s,chest[2]+0.10*s,
+      chest[0]+0.06*s,sd*0.26*s,chest[2]-0.02*s],
+     ["Q",chest[0]-0.10*s,sd*0.20*s,chest[2]-0.04*s,
+      chest[0]-0.05*s,sd*0.10*s,chest[2]+0.12*s]],
+     shade("#3f443b",0.98),ink,0.022);
+   });
    path([
-    [hip[0]-0.13*s,-0.13*s,hip[2]],
+    [hip[0]-0.16*s,-0.16*s,hip[2]],
     ["Q",chest[0]-0.16*s,-0.17*s,chest[2],
      chest[0]+0.05*s,-0.10*s,chest[2]+0.10*s],
     ["Q",chest[0]+0.18*s,0,chest[2]+0.08*s,
@@ -20751,11 +20840,11 @@ function drawLokiEnemy(e){
     line([[chest[0],0.13*s,chest[2]+0.04*s],
      [chest[0]+0.24*s,0.20*s,chest[2]-0.08*s],
      [chest[0]+0.42*s,0.10*s,chest[2]-0.02*s]],
-     shade("#3a3e36",0.95),0.062*s);
+     shade("#3a3e36",0.95),0.095*s);
     line([[chest[0],-0.13*s,chest[2]+0.04*s],
      [chest[0]+0.18*s,-0.20*s,chest[2]-0.14*s],
      [chest[0]+0.36*s,-0.06*s,chest[2]-0.04*s]],
-     shade("#2c302a",0.9),0.062*s);
+     shade("#2c302a",0.9),0.095*s);
     line([[chest[0]+0.18*s,-0.16*s,chest[2]-0.10*s],
      [chest[0]+0.58*s,0.08*s,chest[2]+0.02*s]],
      shade("#6d5a39",1.0),0.055*s);
@@ -20765,11 +20854,11 @@ function drawLokiEnemy(e){
     line([[chest[0],0.13*s,chest[2]+0.04*s],
      [chest[0]+0.28*s,0.18*s,chest[2]-0.16*s],
      [chest[0]+0.48*s,0.12*s,chest[2]-0.30*s]],
-     shade("#3d4138",0.95),0.062*s);
+     shade("#3d4138",0.95),0.095*s);
     line([[chest[0],-0.13*s,chest[2]+0.04*s],
      [chest[0]+0.24*s,-0.18*s,chest[2]-0.18*s],
      [chest[0]+0.44*s,-0.12*s,chest[2]-0.30*s]],
-     shade("#2e322c",0.9),0.062*s);
+     shade("#2e322c",0.9),0.095*s);
    }
    /* elongated skull with brow and glowing eyes */
    path([
@@ -20788,7 +20877,7 @@ function drawLokiEnemy(e){
    glow(head[0]+0.13*s,0.07*s,head[2]+0.06*s,0.13,
     "110,210,255",0.8);
   }
-  wing(1,shade("#7d653d",1.02),"rgba(28,20,9,.52)");
+  wing(1,shade("#5d5140",1.02),"rgba(20,17,11,.55)");
   rider(-0.42,-0.05,true,1.02);
   rider(0.34,0.16,false,1.08);
   /* drive core between the riders' feet */
@@ -20841,9 +20930,13 @@ function drawLokiHero(){
  gx/=gl;gy/=gl;
  var px=-gy,py=gx;
  var bob=Math.sin(now*3.1)*0.035;
+ /* Shoma 2026-12-19 11:02: far too big against the town.
+    The whole figure is drawn at 0.58 of the old size;
+    orbit, speed and shots are unchanged. */
+ var HS=0.58;
  function P(a,b,c){
-  return [p[0]+(gx*a+px*b)*tw,
-   p[1]+(gy*a+py*b)*tw-((c||0)+bob)*tw];
+  return [p[0]+(gx*a+px*b)*tw*HS,
+   p[1]+(gy*a+py*b)*tw*HS-((c||0)+bob)*tw*HS];
  }
  function path(pts,fill,stroke,lw){
   ctx.beginPath();
@@ -20877,7 +20970,7 @@ function drawLokiHero(){
  }
  function glow(a,b,c,r,rgb,alpha){
   var s=P(a,b,c);
-  gzSoftGlow(ctx,s[0],s[1],tw*r,tw*r,rgb,alpha);
+  gzSoftGlow(ctx,s[0],s[1],tw*r*HS,tw*r*HS,rgb,alpha);
  }
  var ink="rgba(45,8,6,.72)";
  var red=shade("#a51f1c",1.05),redD=shade("#71120f",0.92),
@@ -20922,13 +21015,25 @@ function drawLokiHero(){
  ],shade("#bd2a22",1.08),ink,0.022);
  limb([[0.14,-0.22,0.16],["Q",0.02,0,0.20,0.14,0.22,0.16]],
   gold,0.035);
+ /* segmented abdominal armour: stacked plates, not one
+    flat red surface with a gold line on it */
+ for(var ab=0;ab<3;ab++){
+  var ax=0.02-ab*0.15,aw=0.24-ab*0.035;
+  path([[ax+0.07,-aw,0.10-ab*0.02],
+   ["Q",ax+0.10,0,0.15-ab*0.02,ax+0.07,aw,0.10-ab*0.02],
+   ["Q",ax-0.05,aw*0.8,0.04-ab*0.02,ax-0.06,0,0.03-ab*0.02],
+   ["Q",ax-0.05,-aw*0.8,0.04-ab*0.02,ax+0.07,-aw,0.10-ab*0.02]],
+   shade(ab%2?"#8f1a16":"#a51f1c",1.0),ink,0.020);
+ }
+ limb([[0.46,-0.26,0.16],["Q",0.30,0,0.22,0.46,0.26,0.16]],
+  "rgba(255,190,150,.55)",0.026);
  limb([[-0.18,-0.20,0.05],["Q",-0.28,0,0.08,-0.18,0.20,0.05]],
   goldD,0.04);
  /* arc reactor */
  glow(0.34,0,0.20,0.34,"150,225,255",0.9);
  var reactor=P(0.34,0,0.20);
  ctx.fillStyle="#eaf9ff";ctx.beginPath();
- ctx.arc(reactor[0],reactor[1],Math.max(1.6,tw*0.075),0,7);
+ ctx.arc(reactor[0],reactor[1],Math.max(1.4,tw*0.075*HS),0,7);
  ctx.fill();
  ctx.strokeStyle="rgba(120,205,255,.9)";
  ctx.lineWidth=Math.max(1,tw*0.03);ctx.stroke();
@@ -20958,7 +21063,7 @@ function drawLokiHero(){
  glow(-0.40,0.48,-0.06,0.30,"140,220,255",0.82);
  var palm=P(-0.40,0.48,-0.06);
  ctx.fillStyle="#eaf9ff";ctx.beginPath();
- ctx.arc(palm[0],palm[1],Math.max(1.3,tw*0.055),0,7);ctx.fill();
+ ctx.arc(palm[0],palm[1],Math.max(1.2,tw*0.055*HS),0,7);ctx.fill();
  glow(-0.40,-0.44,-0.08,0.24,"140,220,255",0.62);
  /* helmet: red shell, gold faceplate, glowing eyes */
  path([
@@ -28917,12 +29022,27 @@ function drawTrainInterior(dt){
  /* affine map onto a perspective quad: draw in a
     200x100 virtual face, text tilts/shrinks with the
     car instead of floating flat (LCD/poster/route) */
- function quadFace(a,b,c,d,draw){
-  var ux=(b[0]-a[0])/200,uy=(b[1]-a[1])/200;
-  var vx2=(d[0]-a[0])/100,vy2=(d[1]-a[1])/100;
+ function quadFace(a,b,c,d,draw,vw,vh){
+  vw=vw||200;vh=vh||100;
+  /* callers pass a/b = bottom edge, d/c = top edge.
+     Virtual face is 200x100 with y DOWN, so the origin
+     is the top-left corner d and v runs d->a (downward);
+     using a as origin flipped every glyph upside down.
+     ctx.transform (not setTransform) keeps the PS1
+     backing-store scale: setTransform wiped it, so text
+     was drawn ~1.5x too big and displaced off its face,
+     floating translucent-looking over seats and walls.
+     A negative determinant (right-hand wall) would mirror
+     the glyphs, so flip u to keep reading left-to-right. */
+  var ux=(b[0]-a[0])/vw,uy=(b[1]-a[1])/vw;
+  var vx2=(a[0]-d[0])/vh,vy2=(a[1]-d[1])/vh;
+  var ox=d[0],oy=d[1];
   if(Math.abs(ux*vy2-uy*vx2)<1e-7)return;
+  if(ux*vy2-uy*vx2<0){ox=c[0];oy=c[1];
+   ux=(d[0]-c[0])/vw;uy=(d[1]-c[1])/vw;
+   vx2=(b[0]-c[0])/vh;vy2=(b[1]-c[1])/vh;}
   ctx.save();
-  ctx.setTransform(ux,uy,vx2,vy2,a[0],a[1]);
+  ctx.transform(ux,uy,vx2,vy2,ox,oy);
   draw();
   ctx.restore();
  }
@@ -29341,18 +29461,18 @@ function drawTrainInterior(dt){
    var sub=zc<8?"Next Toride":"Arriving Kashiwa";
    quadFace(da,db,dc,dd,function(){
     ctx.fillStyle="#39d0c4";
-    ctx.font="bold 44px DotGothic16,sans-serif";
+    ctx.font="bold 30px DotGothic16,sans-serif";
     ctx.textAlign="left";ctx.textBaseline="middle";
-    ctx.fillText(label,14,42);
+    ctx.fillText(label,16,22);
     ctx.fillStyle="#bfe8e2";
-    ctx.font="25px DotGothic16,sans-serif";
-    ctx.fillText(sub,14,78);
+    ctx.font="17px DotGothic16,sans-serif";
+    ctx.fillText(sub,16,48);
     /* door-side arrow */
     ctx.fillStyle="#e8c33a";
     ctx.beginPath();
-    ctx.moveTo(168,30);ctx.lineTo(190,50);ctx.lineTo(168,70);
+    ctx.moveTo(352,12);ctx.lineTo(384,32);ctx.lineTo(352,52);
     ctx.closePath();ctx.fill();
-   });
+   },400,64);
   }
  }
  function drawPoster(side,z1,z2,idx){
@@ -29438,16 +29558,26 @@ function drawTrainInterior(dt){
   /* under-seat heater grille + shadow */
   poly([P(side*0.94,0.02,z1),P(side*0.94,0.02,z2),
    P(side*0.94,0.16,z2),P(side*0.94,0.16,z1)],
-   "rgba(36,30,24,.85)");
+   "#241e18");
   for(var hz=z1+0.12;hz<z2;hz+=0.25)
    seg(P(side*0.935,0.04,hz),P(side*0.935,0.14,hz),
     "rgba(140,128,105,.35)",1);
   /* 袖仕切り end panels + stanchion poles */
   [z1,z2].forEach(function(ze){
    var ep=P(side*0.92,1,ze);
-   if(endPanel)poly([P(side*0.90,0.16,ze),P(side*1.45,0.16,ze),
-    P(side*1.45,1.02,ze),P(side*0.90,1.02,ze)],
-    "rgba(196,202,206,.22)");
+   if(endPanel){
+    /* 袖仕切り: solid panel below the armrest line,
+       glass only above it. The old single .22-alpha
+       sheet made the whole seat side see-through. */
+    poly([P(side*0.90,0.02,ze),P(side*1.45,0.02,ze),
+     P(side*1.45,0.62,ze),P(side*0.90,0.62,ze)],
+     priority?"#6e465f":"#2a447e");
+    poly([P(side*0.90,0.62,ze),P(side*1.45,0.62,ze),
+     P(side*1.45,1.02,ze),P(side*0.90,1.02,ze)],
+     "rgba(196,202,206,.30)");
+    seg(P(side*0.90,0.62,ze),P(side*1.45,0.62,ze),
+     "#aeb4ba",Math.max(1,2.6*ep[2]));
+   }
    seg(P(side*0.90,1.02,ze),P(side*1.45,1.02,ze),
     "#aeb4ba",Math.max(1.2,3.4*ep[2]));
    seg(P(side*0.92,0.02,ze),P(side*0.92,1.86,ze),
@@ -29464,10 +29594,10 @@ function drawTrainInterior(dt){
     poly([pa,pb,pc,pd],"#f4efe2");
     quadFace(pa,pb,pc,pd,function(){
      ctx.fillStyle="#7a4e6e";
-     ctx.font="bold 46px DotGothic16,sans-serif";
+     ctx.font="bold 34px DotGothic16,sans-serif";
      ctx.textAlign="center";ctx.textBaseline="middle";
-     ctx.fillText("優先席",100,50);
-    });
+     ctx.fillText("優先席",100,28);
+    },200,56);
    }
   }
  }
@@ -29560,7 +29690,7 @@ function drawTrainInterior(dt){
  }
  /* far end: 貫通扉 with window into next car, 路線図
     strip with station dots, 号車 plate, intercom */
- quad(-1.45,0,1.45,2.35,Z,"rgba(90,80,64,.18)");
+ quad(-1.45,0,1.45,2.35,Z,"#cfc6ae");
  quad(-0.44,0.02,0.44,2.04,Z-0.01,"#c9c0aa");
  quad(-0.44,0.02,0.44,2.04,Z-0.015,"rgba(0,0,0,0)");
  seg(P(-0.44,0.02,Z-0.02),P(-0.44,2.04,Z-0.02),"#6a6252",2);
@@ -29580,26 +29710,26 @@ function drawTrainInterior(dt){
      rc=P(1.28,2.28,Z-0.01),rd=P(-1.28,2.28,Z-0.01);
  poly([ra,rb,rc,rd],"#f4efe2");
  quadFace(ra,rb,rc,rd,function(){
-  ctx.fillStyle="#1a7a8c";ctx.fillRect(0,44,200,7);
+  ctx.fillStyle="#1a7a8c";ctx.fillRect(0,30,600,4);
   var stations=["上野","日暮里","北千住","松戸","柏","我孫子","取手"];
   ctx.textAlign="center";ctx.textBaseline="middle";
   stations.forEach(function(s2,si){
-   var sx=14+si*28.5;
+   var sx=46+si*85;
    ctx.fillStyle=si===6?"#c23a2e":"#fff";
    ctx.strokeStyle="#1a7a8c";ctx.lineWidth=2.4;
-   ctx.beginPath();ctx.arc(sx,47.5,si===6?8:6,0,7);
+   ctx.beginPath();ctx.arc(sx,32,si===6?7:5,0,7);
    ctx.fill();ctx.stroke();
    ctx.fillStyle="#2e2b24";
-   ctx.font=(si===6?"bold ":"")+"15px DotGothic16,sans-serif";
-   ctx.fillText(s2,sx,22);
+   ctx.font=(si===6?"bold ":"")+"17px DotGothic16,sans-serif";
+   ctx.fillText(s2,sx,14);
   });
   ctx.fillStyle="#6a6355";
-  ctx.font="13px DotGothic16,sans-serif";
+  ctx.font="14px DotGothic16,sans-serif";
   ctx.textAlign="left";
-  ctx.fillText("常磐線",6,82);
+  ctx.fillText("常磐線",8,46);
   ctx.textAlign="right";
-  ctx.fillText("取手ゆき",194,82);
- });
+  ctx.fillText("取手ゆき",592,46);
+ },600,52);
  /* car plate + emergency intercom */
  var plate=P(0.98,1.74,Z-0.02);
  ctx.fillStyle="#2e2b24";

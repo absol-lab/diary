@@ -2402,6 +2402,70 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
     return maxPen;
   }
+
+  /* ===== floor invariant (Shoma 2026-12-19 11:04) =====
+     "Is there no way that structurally cannot bury him in
+     the floor?" Height used to be a sum of independent
+     mutable offsets (_groundY lerped toward the floor,
+     _rootY seat offset, _dragY, _floatY, node sitBlend,
+     animation hip), each written by different systems and
+     recovered only on some update paths; the floor lift in
+     the solver then only applied for 0.015<pen<0.45, was
+     skipped during any activity, and was overwritten next
+     frame for person3/4/5. Buried past 0.45m meant buried
+     forever. The structural form: ONE support surface and
+     ONE support mode per person, decided here; canonical
+     state is snapped to it every frame after animations
+     (the pose about to be drawn), stale seat offsets are
+     cleared in floor mode, and the rendered root is lifted
+     by the exact foot deficit with no upper cap. Sitting /
+     sleeping / toilet own their support; drag / perch /
+     air / house events own their height; everything else
+     stands on supportSurfaceY, always. */
+  function supportSurfaceY(x, z, currentY) {
+    var best = groundYAt(x, z);
+    // elevated walkable surfaces (loft bridge, stair-top
+    // landing): only when the body is already up there, so
+    // nobody is lifted through a floor from below
+    for (var i = 0; i < SUPPORTS.length; i++) {
+      var s = SUPPORTS[i];
+      if (s.top >= 1.5 && x >= s.x1 && x <= s.x2 &&
+          z >= s.z1 && z <= s.z2 &&
+          currentY >= s.top - 0.6 && s.top > best)
+        best = s.top;
+    }
+    // switchback stair: flight A (south, climbs west),
+    // half landing, flight B (north, climbs east)
+    var riser = 3.0 / 16, tread = 0.24, top = null;
+    if (z >= 10.32 && z <= 11.32 && x >= 3.15 && x <= 5.07)
+      top = Math.max(riser, Math.min(7 * riser,
+        Math.ceil((5.07 - x) / tread) * riser));
+    else if (x >= 2.05 && x <= 3.27 && z >= 9.08 && z <= 11.32)
+      top = 1.5;
+    else if (z >= 9.08 && z <= 10.08 && x >= 3.27 && x <= 5.2)
+      top = Math.min(3.0, 1.5 +
+        Math.ceil((x - 3.27) / tread) * riser);
+    if (top != null && currentY >= top - 0.55 && top > best)
+      best = top;
+    return best;
+  }
+  function personSupportMode(p) {
+    if (p.mode === "drag" || p.mode === "perch") return "held";
+    if (p._air) return "air";
+    if (p._houseEvent) return "event";
+    if (typeof playState !== "undefined" && playState &&
+        (playState.seated || playState.seatAnim) &&
+        typeof playPerson === "function" && p === playPerson())
+      return "seat";
+    if (p._campSit) return "seat";
+    if (p.readPhase === "read" || p.readPhase === "campRead" ||
+        p.readPhase === "labRead") return "seat";
+    if (p.remote && (p._rootY || 0) < -0.1) return "seat";
+    if (p._act && p._act.phase !== "go" &&
+        (p._act.kind === "sleep" || p._act.kind === "toilet"))
+      return "support";
+    return "floor";
+  }
   function resolveCollisions() {
     if (typeof person3 === "undefined" || !person3Root) return;
     var t0 = performance.now();
@@ -2492,32 +2556,49 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }
       if (maxPen <= 0.0012) break;
     }
-    // feet must not sink through the floor (animation overshoot):
-    // lift the whole person by the overshoot, except when sitting /
-    // lying on a support where the pose owns the height
+    // floor invariant: in floor mode the canonical state is
+    // snapped to the one support surface (no lerp lag, no
+    // stale seat offset), then the rendered root is lifted
+    // by the exact foot/limb deficit, however deep. Seat /
+    // support / held / air / event modes own their height.
     var floorPen = 0;
     entries.forEach(function (e) {
       var p = e.p;
-      // intended supports (bed / WC / sofa / camp chair) own the
-      // height; everything else -- including knocked down, getting
-      // up, staggering, drop-kicking -- must stay out of the floor
-      if (p._act || p.readPhase === "read" || p.readPhase === "campRead" || p._campSit) return;
+      if (personSupportMode(p) !== "floor") return;
+      var inSewer = typeof playState !== "undefined" &&
+        playState && playState.inSewer &&
+        typeof playPerson === "function" && p === playPerson();
+      var supportY = inSewer ? SEWER.floorY
+        : supportSurfaceY(p.x + e.dx, p.z + e.dz,
+            e.root ? e.root.position.y : (p._groundY || 0));
+      p._groundY = supportY;
+      if ((p._rootY || 0) < 0) p._rootY = 0;
+      if ((p._dragY || 0) < 0) p._dragY = 0;
+      if ((p._floatY || 0) < 0) p._floatY = 0;
+      // root base the update paths will write next frame;
+      // align this frame's root to it before measuring feet,
+      // so a stale offset cannot hide below the floor
+      var baseY = supportY + Math.max(0, p._rootY || 0) +
+        Math.max(0, p._dragY || 0) + Math.max(0, p._floatY || 0) +
+        (p._visualY || 0);
+      var rootShift = e.root ? baseY - e.root.position.y : 0;
+      if (e.root && Math.abs(rootShift) > 0.001)
+        e.root.position.y = baseY;
       var worst = 0;
-      var gy = (typeof groundYAt === "function")
-        ? groundYAt(p.x, p.z) : 0;
       e.segments.forEach(function (s) {
         if (s.name === "body" || s.name === "heldCushion") return;
+        var y0 = s.y0 + rootShift;
         if (s.name.indexOf("foot") === 0) {
           // foot bone centre sits ~3.5cm above the sole
-          worst = Math.max(worst, gy + 0.035 - s.y0);
+          worst = Math.max(worst, supportY + 0.035 - y0);
         } else {
           // limb capsule underside: a pitched-down body rotates
           // around the feet, so head / thigh / calf capsules are
           // what actually sink through the floorboards
-          worst = Math.max(worst, gy + s.r - s.y0);
+          worst = Math.max(worst, supportY + s.r - y0);
         }
       });
-      if (worst > 0.015 && worst < 0.45) {
+      if (worst > 0.004) {
         e.dy = worst;
         floorPen = Math.max(floorPen, worst);
       }
@@ -2532,7 +2613,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         e.root.position.x -= e.dx;
         e.root.position.z += e.dz;
         e.root.position.y += e.dy;
-        if (e.isClone && e.dy) e.p._groundY = (e.p._groundY || 0) + e.dy;
         var fwd = e.dx * Math.cos(e.p.dir) + e.dz * Math.sin(e.p.dir);
         if (e.p.mode === "walk" && fwd < -0.018) e.p.speedCur *= 0.62;
       }
@@ -2560,14 +2640,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       });
       e._ownPen = penHere;
       var nowMs = performance.now();
-      if (penHere > 0.04 && nowMs > (p._escapeCd || 0)) {
-        var spot = nearestClearPoint(p.x, p.z, 2.6);
+      var isPlay = typeof playControlled === "function" &&
+        playControlled(p);
+      if (penHere > 0.02 &&
+          (isPlay || nowMs > (p._escapeCd || 0))) {
+        var spot = nearestClearPoint(p.x, p.z, 2.6) ||
+          nearestClearPoint(p.x, p.z, 6);
         if (spot) {
-          p._escapeCd = nowMs + 2500;
+          p._escapeCd = nowMs + 400;
           collisionStats.escapes = (collisionStats.escapes || 0) + 1;
           e.root.position.x -= spot.x - p.x;
           e.root.position.z += spot.z - p.z;
           p.x = spot.x; p.z = spot.z;
+          if (personSupportMode(p) === "floor") {
+            p._groundY = supportSurfaceY(p.x, p.z, 0);
+            if ((p._rootY || 0) < 0) p._rootY = 0;
+            if (e.root) e.root.position.y = p._groundY;
+          }
           p._safeX = spot.x; p._safeZ = spot.z; e._ownPen = 0;
           p.speedCur = Math.min(p.speedCur || 0, 0.2);
           if (p.mode === "walk" && p.finalGoal &&
