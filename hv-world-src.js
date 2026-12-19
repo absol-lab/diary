@@ -1945,9 +1945,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var floorTex = new DynamicTexture("lotFlooringTex",
       { width: 512, height: 512 }, scene, true);
     (function drawPlanks() {
-      var ctx = floorTex.getContext(), rows = 16, rh = 512 / rows;
-      var tones = ["#b98a5a", "#c19363", "#ad7f52", "#bb8c5e",
-        "#b28455", "#c69a6b"];
+      var ctx = floorTex.getContext(), rows = 8, rh = 512 / rows;
+      var tones = ["#d9b47e", "#e2c08a", "#d2a96f", "#dec08a",
+        "#d6ae76", "#e6c892"];
       for (var r = 0; r < rows; r++) {
         ctx.fillStyle = tones[r % tones.length];
         ctx.fillRect(0, r * rh, 512, rh);
@@ -1969,7 +1969,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       floorTex.update();
     })();
-    floorTex.uScale = W / 3.6; floorTex.vScale = D / 2.16;
+    floorTex.uScale = W / 4.8; floorTex.vScale = D / 1.44;
     floorTex.updateSamplingMode(Texture.NEAREST_NEAREST_MIPLINEAR);
     var flooring = new StandardMaterial("lotFlooring", scene);
     flooring.diffuseTexture = floorTex;
@@ -2021,6 +2021,132 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     leaf.rotation.y = 0.95; // standing open, into the lot
     lotBox("lotGateStep", 1.5, 0.09, 0.6, LOT.gateX, 0.045, LOT.z2 + 0.42, stone, true);
     lotBox("lotNameplate", 0.09, 0.42, 0.03, g2 + 0.1, 1.45, LOT.z2 + 0.19, gateWood);
+  })();
+
+
+  /* v7.407 garden rebuild (Shoma 2026-12-19 16:10-16:12):
+     wires/pole/laundry/leafy carpet/grass tufts/duplicate
+     south block wall/windows/steam are gone in lot mode;
+     the surroundings are a tidy garden instead -- real
+     Poly Haven CC0 photo textures (leafy_grass lawn,
+     cobblestone path, gravel strips, garden-tex-b64.js
+     lazy payload), flower beds along the walls, shrubs,
+     benches. Heights are all distinct (lawn top -0.09,
+     gravel -0.03, cobble -0.01, lot flooring 0) so no
+     two ground sheets z-fight. */
+  if (LOT_MODE) (function buildGarden() {
+    function gMat(name, r, g, b) {
+      var m = new StandardMaterial(name, scene);
+      m.diffuseColor = new Color3(r, g, b);
+      m.specularColor = new Color3(0.03, 0.03, 0.03);
+      return m;
+    }
+    var soilM = gMat("gardenSoil", 0.3, 0.22, 0.15);
+    var shrubM = [gMat("gardenShrub1", 0.2, 0.4, 0.18),
+      gMat("gardenShrub2", 0.27, 0.47, 0.2),
+      gMat("gardenShrub3", 0.16, 0.33, 0.17)];
+    var flowerM = [gMat("gardenFlower1", 0.85, 0.45, 0.5),
+      gMat("gardenFlower2", 0.92, 0.8, 0.45),
+      gMat("gardenFlower3", 0.75, 0.55, 0.8),
+      gMat("gardenFlower4", 0.95, 0.92, 0.88)];
+    var benchM = gMat("gardenBench", 0.5, 0.36, 0.22);
+    var stoneM = gMat("gardenStone", 0.58, 0.57, 0.53);
+    var texMats = {};
+    function texMat(key, r, g, b, us, vs) {
+      var m = gMat("gardenTex_" + key, r, g, b);
+      m.metadata = { gardenTex: key, uScale: us, vScale: vs };
+      texMats[key] = m;
+      return m;
+    }
+    var gravelM = texMat("gravel", 0.72, 0.64, 0.5, 6, 1);
+    var cobbleM = texMat("cobble", 0.66, 0.64, 0.6, 1, 3);
+    function gBox(name, w, h, d, px, py, pz, material, cast) {
+      var m = box("1F", name, w, h, d, px, py, pz, material);
+      m.metadata = { fl: "site", garden: true, neverGhost: true,
+        mergeStatic: true };
+      if (cast) addCaster(m);
+      m.freezeWorldMatrix();
+      return m;
+    }
+    // gravel apron strips hugging the lot walls (outside)
+    gBox("gardenGravelN", 23.4, 0.06, 1.5, 12, -0.06, 1.05, gravelM);
+    gBox("gardenGravelW", 1.5, 0.06, 14.4, 1.05, -0.06, 8.5, gravelM);
+    gBox("gardenGravelE", 1.5, 0.06, 14.4, 22.95, -0.06, 8.5, gravelM);
+    gBox("gardenGravelS", 23.4, 0.06, 1.1, 12, -0.06, 15.85, gravelM);
+    // cobblestone path: gate -> road
+    gBox("gardenPath", 1.7, 0.07, 3.4, LOT.gateX, -0.045, 16.95, cobbleM);
+    // flower beds along south + north walls (outside the lot)
+    var seed = 987654;
+    function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+    function bed(x1, x2, z) {
+      gBox("gardenBed", x2 - x1, 0.22, 0.85, (x1 + x2) / 2, 0.02, z, soilM, true);
+      for (var x = x1 + 0.45; x < x2 - 0.2; x += 0.85 + rnd() * 0.5) {
+        var sh = MeshBuilder.CreateSphere("gardenShrub" + (++seq),
+          { diameter: 0.55 + rnd() * 0.35, segments: 9 }, scene);
+        sh.scaling.y = 0.72;
+        sh.position.set(OX - x, 0.34, z - OZ + (rnd() - 0.5) * 0.25);
+        sh.material = shrubM[seq % 3]; sh.isPickable = false;
+        sh.receiveShadows = true;
+        sh.metadata = { fl: "site", garden: true, neverGhost: true,
+          mergeStatic: true };
+        addCaster(sh); groups["1F"].push(sh); sh.freezeWorldMatrix();
+        for (var f = 0; f < 4; f++) {
+          var fl = MeshBuilder.CreateSphere("gardenFlower" + (++seq),
+            { diameter: 0.09 + rnd() * 0.05, segments: 6 }, scene);
+          fl.position.set(OX - (x + (rnd() - 0.5) * 0.55),
+            0.52 + rnd() * 0.22, z - OZ + (rnd() - 0.5) * 0.55);
+          fl.material = flowerM[seq % 4]; fl.isPickable = false;
+          fl.metadata = { fl: "site", garden: true, neverGhost: true,
+            mergeStatic: true };
+          groups["1F"].push(fl); fl.freezeWorldMatrix();
+        }
+      }
+    }
+    bed(2.6, 5.6, 15.95); bed(8.6, 21.4, 15.95);   // south, gate kept clear
+    bed(3.0, 21.0, 0.95);                          // north
+    // two benches facing the lot, south garden
+    [[4.2, 17.3], [16.5, 17.3]].forEach(function (p) {
+      gBox("gardenBenchSeat", 1.7, 0.09, 0.45, p[0], 0.45, p[1], benchM, true);
+      gBox("gardenBenchBack", 1.7, 0.42, 0.07, p[0], 0.78, p[1] + 0.24, benchM, true);
+      gBox("gardenBenchLeg", 0.09, 0.45, 0.4, p[0] - 0.72, 0.22, p[1], stoneM, true);
+      gBox("gardenBenchLeg", 0.09, 0.45, 0.4, p[0] + 0.72, 0.22, p[1], stoneM, true);
+    });
+    // a few garden rocks on the lawn corners
+    [[0.2, 16.9, 0.8], [23.9, 16.6, 1.0], [23.7, 0.2, 0.7],
+     [0.1, 0.3, 0.9], [24.6, 8.5, 0.75]].forEach(function (p) {
+      var r = MeshBuilder.CreateSphere("gardenRock" + (++seq),
+        { diameter: 0.55 * p[2], segments: 8 }, scene);
+      r.scaling.set(1.3, 0.62, 0.95); r.rotation.y = rnd() * 3;
+      r.position.set(OX - p[0], 0.1 * p[2], p[1] - OZ);
+      r.material = stoneM; r.isPickable = false; r.receiveShadows = true;
+      r.metadata = { fl: "site", garden: true, neverGhost: true,
+        mergeStatic: true };
+      addCaster(r); groups["1F"].push(r); r.freezeWorldMatrix();
+    });
+    // real photo textures, lazy: lawn replaces the mottled
+    // ground blend, gravel/cobble dress the strips/path.
+    fetch("garden-tex-b64.js?v=7407").then(function (r) {
+      if (!r.ok) throw new Error("garden tex " + r.status);
+      return r.text();
+    }).then(function (t) {
+      (0, eval)(t);
+      var T = window.HV_GARDEN_TEX || {};
+      function apply(m, b64, us, vs) {
+        if (!m || !b64) return;
+        var tex = new Texture("data:image/jpeg;base64," + b64, scene);
+        tex.uScale = us; tex.vScale = vs;
+        tex.updateSamplingMode(Texture.NEAREST_NEAREST_MIPLINEAR);
+        m.diffuseTexture = tex; m.diffuseColor = new Color3(1, 1, 1);
+      }
+      if (typeof surGroundMesh !== "undefined" && surGroundMesh) {
+        var lawn = gMat("gardenLawn", 1, 1, 1);
+        apply(lawn, T.grass, 30, 22);
+        surGroundMesh.material = lawn;
+      }
+      apply(texMats.gravel, T.gravel, 8, 1.2);
+      apply(texMats.cobble, T.cobble, 1.1, 2.4);
+      window.HV_GARDEN_TEX = null;
+    }).catch(function () { /* plain colours stay */ });
   })();
 
   // v5.02 (Shoma): floor room-name labels removed
@@ -4150,9 +4276,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     solid("hnHedge", 3.6, 16.9, 1.75, 0.32, 0.95);
     solid("hnHedge", 1.95, 16.0, 0.32, 1.05, 0.95);
     /* ---- lawn, path, picket fence, orange car ---- */
-    hb("hnLawn", 24, 0.05, 3.4, 11, 0.025, 16.9, lawnMat);
-    hb("hnPath", 1.3, 0.06, 1.6, 6.93, 0.055, 17.9, MAT.concrete);
-    (function fence() {
+    if (!LOT_MODE) {
+      hb("hnLawn", 24, 0.05, 3.4, 11, 0.025, 16.9, lawnMat);
+      hb("hnPath", 1.3, 0.06, 1.6, 6.93, 0.055, 17.9, MAT.concrete);
+    }
+    if (!LOT_MODE) (function fence() {
       // concrete block wall (burakku-bei) with a cap, gate
       // pillars, mailbox, nameplate and intercom: the street
       // edge of a present-day house, not a picket fence.
@@ -4202,7 +4330,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       hb("jpIntercom", 0.13, 0.2, 0.05, 7.62, 1.32, 18.55, MAT.white);
       hb("jpGateLamp", 0.16, 0.2, 0.16, 6.05, 1.62, 18.35, MAT.black);
     })();
-    (function car() {
+    if (!LOT_MODE) (function car() {
       var cx = 11.6, cz = 17.15, ry = 0.06;
       hb("hnCarBody", 3.9, 0.62, 1.72, cx, 0.58, cz, carMat, ry);
       hb("hnCarCabin", 2.0, 0.58, 1.56, cx - 0.15, 1.16, cz, MAT.black, ry);
@@ -4224,7 +4352,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       solid("hnCar", cx, cz, 2.0, 0.95, 1.45);
     })();
     // grass tufts on the lawn (merged static, uneven)
-    for (var gi = 0; gi < 110; gi++) {
+    for (var gi = 0; gi < (LOT_MODE ? 0 : 110); gi++) {
       var gx = -0.5 + Math.random() * 23;
       var gz = 15.5 + Math.random() * 2.7;
       if (Math.abs(gx - 6.93) < 0.85) continue;
@@ -4319,6 +4447,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       hb("jpHeaterVent", 0.3, 0.12, 0.26, 9.05, 1.78, 15.16,
         aluMat);
       // laundry pole in front of the atelier south wall
+      if (!LOT_MODE) {
       [[17.6, 15.75], [20.9, 15.75]].forEach(function (p) {
         hb("jpLaundryPost", 0.07, 1.85, 0.07, p[0], 0.92, p[1],
           aluMat);
@@ -4332,6 +4461,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         hb("jpLaundry", 0.56, w[1], 0.03, w[0], 1.82 - w[1] / 2,
           15.75, w[2]);
       });
+      }
       // gravel strip along the south wall, stepping stones,
       // concrete parking pad with wheel stoppers under the car
       hb("jpGravel", 11.4, 0.04, 0.85, 7.5, 0.03, 15.62,
@@ -4356,6 +4486,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
          perpendicular to the road (as real ones are), and
          moved east past the atelier so it frames the site
          instead of spearing the view. */
+      if (!LOT_MODE) {
       var poleMat = hnMat("jpPole", 0.55, 0.53, 0.5);
       hb("jpUtilityPole", 0.34, 8.6, 0.34, 26.8, 4.3, 18.95,
         poleMat);
@@ -4388,6 +4519,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       wire(-14, 7.15, 18.45, 40, 7.15, 18.45);
       wire(26.8, 7.7, 18.95, 19.0, 5.4, 15.1);  // service drop
       wire(19.0, 5.4, 15.1, 8.2, 5.6, 15.1);    // along the eaves
+      }
       /* ---- interior fittings ---- */
       // oshiire fusuma on the north wall of rooms A and B
       [[2.45, 4.35], [6.1, 8.0]].forEach(function (seg) {
@@ -7031,7 +7163,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       surroundCount++;
     }
     // scattered grass tufts on the apron, outside the buildings
-    for (i = 0; i < 60; i++) {
+    for (i = 0; i < (LOT_MODE ? 0 : 60); i++) {
       var gx = -6 + rnd() * 38, gz = -5 + rnd() * 28;
       if (gx > 1.2 && gx < 13.8 && gz > 1.2 && gz < 15.8) continue;
       if (gx > 15.2 && gx < 22.8 && gz > 2.2 && gz < 15.8) continue;
@@ -7872,6 +8004,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     var jobs = [
       { key: "ground", run: function (b64) {
+          if (LOT_MODE) return null; // v7.407 garden lawn instead
           if (!surGroundMesh) return null;
           // v5.62: mottled ground (Leafy Grass / Forest Ground
           // 01 / Forest Leaves 02, Poly Haven CC0 1K diffuse
@@ -7924,6 +8057,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       { key: "ladder", run: placeJob(
           ["ladder", 0.96, 21.6, 11.3, Math.PI / 2, 0]) },
       { key: "leafy", run: function (b64) {
+          if (LOT_MODE) return null; // v7.407 grass carpet gone
           // Leafy Floor tiles around the outside (never inside
           // the walls). The placed template root is cloned whole
           // (geometry shared), each clone centred with the same
@@ -17277,6 +17411,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       roomA: sash("sashRoomA", 0.85, 1.4, 3.15, 1.57, 2.1, "x", 0.8)
     };
     Object.keys(sashes).forEach(function (r) { sashes[r].room = r; });
+    if (LOT_MODE) Object.keys(sashes).forEach(function (r) {
+      sashes[r].node.setEnabled(false); // v7.407 no windows left
+    });
     // candle on the kitchen table: wax shrinks, flame flickers
     var candleMesh = MeshBuilder.CreateCylinder("physCandle",
       { height: 0.16, diameter: 0.055, tessellation: 10 }, scene);
@@ -18288,7 +18425,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             (daylight * 0.4 + 0.6),
           sm.flow * (0.4 + wv[0] * 0.5), -sm.flow * 0.55,
           (1 - u) * S.fuel * 0.5);
-        sm.mesh.setEnabled(S.fuel > 0.1);
+        sm.mesh.setEnabled(!LOT_MODE && S.fuel > 0.1);
       });
       // ---- atmosphere: mist level from humidity x cold x dark,
       // fog density follows, mist sheets drift and wrap
@@ -18447,7 +18584,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         setAtmo(st.mesh, sc2 * 0.9, sc2 * 1.25, st.rot,
           Math.sin(Math.PI * clamp(u2, 0, 1)) * strength * 0.27,
           st.flow * 0.4, -st.flow * 0.7, 0);
-        st.mesh.setEnabled(strength > 0.3);
+        st.mesh.setEnabled(!LOT_MODE && strength > 0.3);
       });
       // ---- droplet runners on the condensation glass
       Object.keys(sashes).forEach(function (r) {
@@ -21507,10 +21644,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ["1F", "2F"].forEach(function (g) {
         groups[g].forEach(function (m) {
           var fl = m.metadata && m.metadata.fl;
-          var want = fl === "site" ||
+          var want = (fl === "site" ||
             !!(m.metadata && (m.metadata.lot ||
-              m.metadata.outdoorTree)) ||
-            /^prop-leafy/.test(m.name || "");
+              m.metadata.outdoorTree))) &&
+            !/^(winBar|sash|prop-leafy)/.test(m.name || "");
           if (m.isEnabled() !== want) m.setEnabled(want);
         });
       });
