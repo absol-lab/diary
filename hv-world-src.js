@@ -3733,7 +3733,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var m = MeshBuilder.CreateCylinder("jpWire" + (++seq),
           { diameter: 0.035, height: len, tessellation: 6 }, scene);
         m.position.copyFrom(a.add(b).scale(0.5));
-        m.quaternion = Quaternion.FromUnitVectorsToRef(
+        /* v7.377 (Shoma 10:52): Babylon rotates via
+           rotationQuaternion; m.quaternion was a no-op, so
+           these 54m wire cylinders stayed vertical and
+           speared the sky as black rods. */
+        m.rotationQuaternion = Quaternion.FromUnitVectorsToRef(
           new Vector3(0, 1, 0), d.normalize(), new Quaternion());
         m.material = MAT.black; m.isPickable = false;
         m.metadata = { mergeStatic: true, mergeKeep: true };
@@ -4299,7 +4303,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var m = MeshBuilder.CreateCylinder(name + (++seq),
         { diameter: dia, height: lenP, tessellation: 14 }, scene);
       m.position.copyFrom(a.add(b).scale(0.5));
-      m.quaternion = Quaternion.FromUnitVectorsToRef(
+      m.rotationQuaternion = Quaternion.FromUnitVectorsToRef(
         new Vector3(0, 1, 0), d.normalize(), new Quaternion());
       m.material = rustMat; m.isPickable = false;
       m.metadata = { mergeStatic: true, mergeKeep: true,
