@@ -4816,10 +4816,53 @@ function texFace(pts,pat,repX,repY,seed,alpha){
   ctx.lineTo(pts[_ti][0],pts[_ti][1]);
  ctx.closePath();ctx.clip();
  ctx.transform(ux/W,uy/W,vx/H,vy/H,p0[0],p0[1]);
- var ox=seed%47,oy=(seed>>3)%41;
+ /* offsets on the 48px pattern grid, so horizontal
+    rows (siding/roof 12px, concrete 48px) line up
+    where two faces meet at a corner */
+ var ox=(seed%2)*48,oy=((seed>>3)%2)*48;
  ctx.translate(-ox,-oy);
  ctx.globalAlpha=alpha;ctx.fillStyle=pat;
  ctx.fillRect(ox,oy,W,H);
+ ctx.restore();
+}
+/* Texture one screen triangle with explicit UVs (pattern
+   pixels). An affine map is exact for a triangle, so a
+   perspective trapezoid subdivided into triangles keeps
+   its texture glued to the face: rows converge with the
+   wall instead of shearing across it. */
+function texFaceTri(pts,pat,uv,alpha){
+ if(!pat||alpha<=0.02)return;
+ var du1=uv[1][0]-uv[0][0],dv1=uv[1][1]-uv[0][1];
+ var du2=uv[2][0]-uv[0][0],dv2=uv[2][1]-uv[0][1];
+ var det=du1*dv2-du2*dv1;
+ if(Math.abs(det)<1)return;
+ var ex1=pts[1][0]-pts[0][0],ey1=pts[1][1]-pts[0][1];
+ var ex2=pts[2][0]-pts[0][0],ey2=pts[2][1]-pts[0][1];
+ var a=(ex1*dv2-ex2*dv1)/det,b=(ey1*dv2-ey2*dv1)/det;
+ var c=(ex2*du1-ex1*du2)/det,d=(ey2*du1-ey1*du2)/det;
+ if(Math.abs(a*d-b*c)<1e-9)return;
+ var minU=Math.min(uv[0][0],uv[1][0],uv[2][0]);
+ var maxU=Math.max(uv[0][0],uv[1][0],uv[2][0]);
+ var minV=Math.min(uv[0][1],uv[1][1],uv[2][1]);
+ var maxV=Math.max(uv[0][1],uv[1][1],uv[2][1]);
+ ctx.save();
+ /* clip a hair outside the triangle so neighbouring
+    cells share an edge instead of leaving a seam line */
+ var gx=(pts[0][0]+pts[1][0]+pts[2][0])/3;
+ var gy=(pts[0][1]+pts[1][1]+pts[2][1])/3;
+ ctx.beginPath();
+ for(var i=0;i<3;i++){
+  var dx=pts[i][0]-gx,dy=pts[i][1]-gy;
+  var dl=Math.hypot(dx,dy)||1;
+  var px=pts[i][0]+dx/dl*0.7,py=pts[i][1]+dy/dl*0.7;
+  if(i)ctx.lineTo(px,py);else ctx.moveTo(px,py);
+ }
+ ctx.closePath();ctx.clip();
+ ctx.transform(a,b,c,d,
+  pts[0][0]-a*uv[0][0]-c*uv[0][1],
+  pts[0][1]-b*uv[0][0]-d*uv[0][1]);
+ ctx.globalAlpha=alpha;ctx.fillStyle=pat;
+ ctx.fillRect(minU-1,minV-1,maxU-minU+2,maxV-minV+2);
  ctx.restore();
 }
 function houseTexture(x,y,a,f,h){
@@ -26973,6 +27016,73 @@ function drawStreet(dt,w,h){
  });
  /* ---- shared box / building painters ---- */
  var winBudget={n:2600};
+ /* Paint a world quad (corners in order, UV u along
+    corner0->1, v down corner3->0) with a pattern of
+    U x V pattern pixels, offset by (uOff,vOff). The quad
+    is subdivided in world space -- more cells the larger
+    it is on screen -- and each cell is near-clipped with
+    its UVs interpolated, then drawn as triangles. That
+    is what keeps the texture on the wall in the low /
+    ghost view: a single affine map of the whole face
+    only fits a parallelogram, and a perspective wall is
+    a trapezoid, so windows sheared and were cut where
+    the parallelogram spilled past the corner. */
+ function streetTexFace(wq,pat,U,V,uOff,vOff,alpha,fp){
+  if(!pat||alpha<=0.02||!fp||fp.length<3)return;
+  var minX=1e9,maxX=-1e9,minY=1e9,maxY=-1e9;
+  fp.forEach(function(q){
+   if(q[0]<minX)minX=q[0];if(q[0]>maxX)maxX=q[0];
+   if(q[1]<minY)minY=q[1];if(q[1]>maxY)maxY=q[1];});
+  var fw=maxX-minX,fh=maxY-minY;
+  if(fw<2||fh<2)return;
+  if(maxX<-40||minX>w+40||maxY<-40||minY>h+40)return;
+  function cells(px){
+   return px>520?8:px>340?6:px>210?4:px>120?3:px>64?2:1;}
+  var nx=cells(fw),ny=cells(fh);
+  while(nx*ny>48){if(nx>=ny)nx--;else ny--;}
+  var NEAR=11;
+  for(var iy=0;iy<ny;iy++)for(var ix=0;ix<nx;ix++){
+   /* cell corners: [u01,v01] with v01=0 at corner3/2
+      (top of a wall) and 1 at corner0/1 (bottom) */
+   var poly=[];
+   [[ix/nx,iy/ny],[(ix+1)/nx,iy/ny],
+    [(ix+1)/nx,(iy+1)/ny],[ix/nx,(iy+1)/ny]
+   ].forEach(function(uv01){
+    var u=uv01[0],v=uv01[1];
+    /* bilinear on the quad: bottom edge wq0->wq1,
+       top edge wq3->wq2 */
+    var bx=wq[0][0]+(wq[1][0]-wq[0][0])*u;
+    var by=wq[0][1]+(wq[1][1]-wq[0][1])*u;
+    var bz=wq[0][2]+(wq[1][2]-wq[0][2])*u;
+    var tx=wq[3][0]+(wq[2][0]-wq[3][0])*u;
+    var ty=wq[3][1]+(wq[2][1]-wq[3][1])*u;
+    var tz=wq[3][2]+(wq[2][2]-wq[3][2])*u;
+    poly.push({w:[tx+(bx-tx)*v,ty+(by-ty)*v,tz+(bz-tz)*v],
+     uv:[uOff+U*u,vOff+V*v]});
+   });
+   /* near-plane clip, UVs carried through */
+   var out=[];
+   for(var i=0;i<poly.length;i++){
+    var a=poly[i],b=poly[(i+1)%poly.length];
+    var za=camZ(a.w[0],a.w[1],a.w[2]);
+    var zb=camZ(b.w[0],b.w[1],b.w[2]);
+    if(za>=NEAR)out.push(a);
+    if((za>=NEAR)!==(zb>=NEAR)){
+     var t=(NEAR-za)/(zb-za);
+     out.push({w:[a.w[0]+(b.w[0]-a.w[0])*t,
+       a.w[1]+(b.w[1]-a.w[1])*t,
+       a.w[2]+(b.w[2]-a.w[2])*t],
+      uv:[a.uv[0]+(b.uv[0]-a.uv[0])*t,
+       a.uv[1]+(b.uv[1]-a.uv[1])*t]});
+    }
+   }
+   if(out.length<3)continue;
+   var scr=out.map(function(q){return P(q.w[0],q.w[1],q.w[2]);});
+   for(var k=1;k+1<out.length;k++)
+    texFaceTri([scr[0],scr[k],scr[k+1]],pat,
+     [out[0].uv,out[k].uv,out[k+1].uv],alpha);
+  }
+ }
  function streetBox(bx,by,hw,hd,ang,z0,z1,color,roof,tex,seed,opts){
   var ca=Math.cos(ang),sa=Math.sin(ang);
   var local=[[-hw,-hd],[hw,-hd],[hw,hd],[-hw,hd]];
@@ -26998,17 +27108,36 @@ function drawStreet(dt,w,h){
       had no texture at all -- flat boxes. The same
       face-local house texture as the town view now
       rides every visible wall. */
-   if(tex&&_fp.length===4){
+   if(tex){
     if(!houseTex)makeHouseTex();
     /* v7.229: mid/high buildings wear the baked facade
-       (day/night twins); low houses keep siding/stucco */
+       (day/night twins); low houses keep siding/stucco.
+       v7.381 (Shoma 11:06, ghost low angle): one affine
+       map sheared the texture across the perspective
+       trapezoid, a 64px window on the 96px facade tile
+       showed 2.66 bays and 2/3 of the floors, and the
+       random seed offset cut windows at the corner and
+       shifted floors between faces. The face is now
+       subdivided in world space (streetTexFace), the
+       facade maps whole 96px tiles (4 bays across,
+       48px per floor), and offsets are whole-bay /
+       whole-floor so windows start at the corner and
+       floors line up around it. */
     var _tn=tex==="facade"
      ?(env.night>0.35?"facadeNight":"facadeDay"):tex;
-    texFace(_fp,houseTex[_tn],
-     opts&&opts.repX?opts.repX:1,
-     opts&&opts.repY?opts.repY
-      :Math.max(0.7,Math.min(3.4,(z1-z0)/26)),
-     (seed||0)+fi*17,tex==="facade"?0.97:0.92);
+    if(tex==="facade")
+     streetTexFace([botW[fi],botW[j],topW[j],topW[fi]],
+      houseTex[_tn],
+      96*(opts&&opts.repX?opts.repX:1),
+      96*(opts&&opts.repY?opts.repY:1),
+      (((seed||0)+fi)%4)*24,(((seed||0)>>5)%2)*48,0.97,_fp);
+    else
+     streetTexFace([botW[fi],botW[j],topW[j],topW[fi]],
+      houseTex[_tn],
+      64*(opts&&opts.repX?opts.repX:1),
+      64*(opts&&opts.repY?opts.repY
+       :Math.max(0.7,Math.min(3.4,(z1-z0)/26))),
+      ((seed||0)%2)*48,(((seed||0)>>3)%2)*48,0.92,_fp);
    }
    heliSpotOverlay(_fp,bx,by,(z0+z1)/2,nx,ny,0);
   }
@@ -27016,14 +27145,17 @@ function drawStreet(dt,w,h){
    ctx.fillStyle=fogMix(shade(roof||color,0.72),_bd);
    var _rp=clipPoly(topW);
    if(fillPoly(_rp)){
-    if(tex&&_rp.length===4){
+    if(tex){
      if(!houseTex)makeHouseTex();
      /* flat roofs get seams/patches/gravel, pitched
-        house roofs keep the tile rows */
+        house roofs keep the tile rows; subdivided like
+        the walls so the pattern follows the roof plane */
      if(tex==="facade")
-      texFace(_rp,houseTex.roofFlat,1.5,1.5,seed||0,0.96);
+      streetTexFace(topW,houseTex.roofFlat,96,96,
+       ((seed||0)%2)*48,(((seed||0)>>3)%2)*48,0.96,_rp);
      else
-      texFace(_rp,houseTex.roof,1,1,seed||0,0.92);
+      streetTexFace(topW,houseTex.roof,64,64,
+       ((seed||0)%2)*48,(((seed||0)>>3)%2)*48,0.92,_rp);
      /* parapet inner edge catches the light so the
         roofline reads from the seat */
      ctx.strokeStyle="rgba(255,246,230,"+
