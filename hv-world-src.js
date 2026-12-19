@@ -182,6 +182,34 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     payloadQueue = run.catch(function () {});
     return run;
   }
+  /* v7.417 (Shoma 2026-12-19 16:35): entered the world and
+     no Constantines were displayed. All 47 person5 clones
+     were deferred payloads: released only 3s after entry
+     (never, if the world bundle landed after that one-shot
+     timer -- likely with boot screens off), queued behind
+     trees/CCTV, pyramid bodies 14th in line. The people
+     ARE the world now, so clones import on their own
+     sequential queue the moment person5 lands, behind
+     Loading or behind entry, whichever is current. This
+     queue never blocks the entry gate (busy counts only
+     the core queue); at most one clone import runs beside
+     one core import. Pyramid/giants load first. */
+  var peoplePayloadQueue = Promise.resolve();
+  payloadLoad.people = 0;
+  function queuePeoplePayload(job) {
+    payloadLoad.people++;
+    var run = peoplePayloadQueue.then(function () {
+      return waitPayloadWindow();
+    }).then(function () {
+      return Promise.resolve().then(job);
+    });
+    peoplePayloadQueue = run.catch(function () {});
+    return run.then(function (v) {
+      payloadLoad.people--; return v;
+    }, function (e) {
+      payloadLoad.people--; throw e;
+    });
+  }
   function importPayloadB64(b64, globalName) {
     /* v5.86 (stability first): decode in slices, yielding
        between them. Whole-file atob held the base64 text,
@@ -379,6 +407,24 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         root.rotation.x = 0; root.rotation.y = 0;
       }
     });
+    /* v7.4xx (Shoma 2026-12-19 16:43-16:44): the kid on
+       top is himself a strong light source, shining in
+       every direction, with real shadows from that light.
+       The point light + glow follow his body (possessed
+       or pinned), so the source is the kid, not a fixed
+       lamp over the pyramid. */
+    if (typeof apexLight !== "undefined" && apexLight &&
+        typeof houseConstantines !== "undefined" &&
+        houseConstantines) {
+      houseConstantines.forEach(function (c) {
+        if (c.key === "houseKid" && c.root) {
+          apexLight.position.set(c.root.position.x,
+            c.root.position.y + 0.75, c.root.position.z);
+          if (typeof apexGlow !== "undefined" && apexGlow)
+            apexGlow.position.copyFrom(apexLight.position);
+        }
+      });
+    }
   }
 
   /* v7.402 (Shoma 2026-12-19 15:36-15:37): human-pyramid
@@ -1573,6 +1619,45 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   /* v5.89: cube shadow map (6 faces) every 2nd frame; the
      fire flicker is slow enough that this is invisible */
   bonfireGen.getShadowMap().refreshRate = 2;
+  /* v7.4xx (Shoma 2026-12-19 16:43-16:44): the kid on
+     top of the pyramid is a strong light source shining
+     in every direction ("こいつは全方位に光を放つ"),
+     and its shadows are drawn properly ("光源からの影も
+     ちゃんと描写してね"). One PointLight (omni) at his
+     chest with a cube shadow map (512/face, every 2nd
+     frame like the bonfire) so the pyramid bodies, the
+     lot and the garden throw shadows outward from him.
+     Only one extra light + one cube map: the pendants and
+     bonfire are off in lot mode, so the per-material
+     4-light cap still holds (hemi + sun + apex). The
+     small emissive sphere is the visible source; it is
+     not pickable and casts no shadow itself. Position
+     follows the kid in applyPyramidPin. */
+  var apexLight = new PointLight("apexKidLight",
+    new Vector3(OX - 12, 2.73, 8.5 - OZ), scene);
+  apexLight.diffuse = new Color3(1, 0.92, 0.78);
+  apexLight.specular = new Color3(0, 0, 0);
+  apexLight.range = 26;
+  apexLight.intensity = LOT_MODE ? 6.5 : 0;
+  apexLight.shadowMinZ = 0.25; apexLight.shadowMaxZ = 26;
+  var apexGen = makeSpotShadow(apexLight, 512);
+  apexGen.bias = 0.0002; apexGen.normalBias = 0.01;
+  apexGen.getShadowMap().refreshRate = 2;
+  var apexGlow = null;
+  if (LOT_MODE) {
+    apexGlow = MeshBuilder.CreateSphere("apexKidGlow",
+      { diameter: 0.22, segments: 10 }, scene);
+    var apexGlowMat = new StandardMaterial("apexKidGlowMat", scene);
+    apexGlowMat.emissiveColor = new Color3(1, 0.9, 0.72);
+    apexGlowMat.diffuseColor = new Color3(0, 0, 0);
+    apexGlowMat.specularColor = new Color3(0, 0, 0);
+    apexGlowMat.disableLighting = true;
+    apexGlow.material = apexGlowMat;
+    apexGlow.position.copyFrom(apexLight.position);
+    apexGlow.isPickable = false;
+    apexGlow.receiveShadows = false;
+    apexGlow.metadata = { fl: "site", neverGhost: true };
+  }
   function applyLightAdjust() {
     function tint(base) {
       var cool = [0.7, 0.84, 1], warm = [1, 0.6, 0.36], t = lightTemp;
@@ -11798,7 +11883,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           if (!r.ok) throw new Error("person5 " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_PERSON5_B64; }); }
-    return queuePayload(function () { return getB64().then(function (b64) { p5PayloadB64 = b64; return importPayloadB64(b64, "HV_PERSON5_B64"); }); }).then(function (res) {
+    /* v7.417: person5 itself on the people queue, so the
+       pyramid does not wait behind props/person3/person4 */
+    return queuePeoplePayload(function () { return getB64().then(function (b64) { p5PayloadB64 = b64; return importPayloadB64(b64, "HV_PERSON5_B64"); }); }).then(function (res) {
       p5Node = new TransformNode("person5model", scene);
       p5Node.parent = person5Root;
       var scale = 1.86 / 6.238; // Miles joined model height 6.238 -> 1.86m
@@ -11841,15 +11928,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // materials; tinted clones clone materials first so the brat
   // and pervert colours never leak onto everybody else. Each
   // clone receives every clip; one clip is primary.
+  function cloneLoadRank(c) {
+    if (/^pyr/.test(c.key)) return 0;
+    if (c.key === "houseKid") return 1;
+    if (c.key === "houseGiant" || c.key === "houseGiant2")
+      return 2;
+    if (/^houseRoad/.test(c.key)) return 3;
+    if (/^skyFlyer/.test(c.key)) return 4;
+    if (c.remote) return 6;
+    return 5;
+  }
   function loadHouseConstantines() {
     if (!p5PayloadB64) return;
-    /* v5.84: clones import one at a time through the payload
-       queue, then the retained base64 is freed */
-    houseConstantines.reduce(function (chain, clone) {
+    /* v7.417: one at a time on the people queue (not
+       deferred), pyramid first; base64 freed at the end */
+    houseConstantines.slice().sort(function (a, b) {
+      return cloneLoadRank(a) - cloneLoadRank(b);
+    }).reduce(function (chain, clone) {
       return chain.then(function () {
-        return queuePayload(function () {
+        return queuePeoplePayload(function () {
           return importPayloadB64(p5PayloadB64, null);
-        }, { deferred: true })
+        })
         .then(function (res) {
           clone.root = new TransformNode(clone.key, scene);
           clone.root.position.set(OX - clone.x, 0, clone.z - OZ);
@@ -22111,6 +22210,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return {
         queued: payloadLoad.queued, active: payloadLoad.active,
         deferred: payloadLoad.deferred,
+        people: payloadLoad.people || 0,
         done: payloadLoad.done, errors: payloadLoad.errors,
         busy: busy,
         sceneReady: sceneReady, activeMeshes: activeMeshes,
