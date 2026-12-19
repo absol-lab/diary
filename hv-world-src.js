@@ -680,12 +680,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      2026-12-19 18:16: height and distance from the
      centre 1.5x (body 7.5m up on a radius-7.5m circle),
      half the Superman size (scale 0.29817, 1.86m, hips
-     1.46m above the root, so rootY 6.04), and thirty
-     bodies offset by half a step. Same direction and
+     1.46m above the root, so rootY 6.04). Reduced from
+     thirty to twenty bodies 2026-12-19 20:39, evenly
+     spaced with a half-step offset. Same direction and
      same angular rate as before (speed 3.75 at r7.5),
      same pose, lights and shadows. */
   var FLYER_LOWER_ORBIT = { cx: 12, cz: 8.5, r: 7.5, y: 7.5,
-    rootY: 6.04, speed: 3.75, count: 30, dirSign: 1 };
+    rootY: 6.04, speed: 3.75, count: 20, dirSign: 1 };
   function isSkyFlyer(p) {
     return !!p && typeof p.key === "string" &&
       p.key.indexOf("skyFlyer") === 0;
@@ -951,7 +952,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     shadowMat.disableLighting = true;
     shadowMat.disableDepthWrite = true;
     shadowMat.backFaceCulling = false;
-    /* lower ring (30 bodies, pools overlapping): dimmer
+    /* lower ring (20 bodies, pools overlapping): dimmer
        so additive pools/cones/shadows do not stack into
        a white/black band */
     var shadowMatLower = new StandardMaterial("flyerLightShadowMatLower", scene);
@@ -1343,14 +1344,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       walkClip: "FlyingForwardSuper", walkNatural: 5.0,
       repertoire: ["FlyingForwardSuper"] });
   }
-  /* v7.423 lower ring, resized 2026-12-19 18:16:
-     skyFlyer11..40, radius 7.5m, body 7.5m up, half
-     the Superman size, half-step offset, opposite
-     direction. */
-  for (var skyFlyerLowerI = 0; skyFlyerLowerI < 30;
+  /* v7.423 lower ring, resized 2026-12-19 18:16 and
+     reduced 30 -> 20 on 2026-12-19 20:39:
+     skyFlyer11..30, radius 7.5m, body 7.5m up, half
+     the Superman size, evenly spaced with a half-step
+     offset, opposite direction. */
+  for (var skyFlyerLowerI = 0; skyFlyerLowerI < 20;
        skyFlyerLowerI++) {
-    var skyFlyerLowerA = Math.PI / 30 +
-      skyFlyerLowerI * Math.PI * 2 / 30;
+    var skyFlyerLowerA = Math.PI / 20 +
+      skyFlyerLowerI * Math.PI * 2 / 20;
     HOUSE_CLONES.push({
       key: "skyFlyer" + (skyFlyerLowerI + 11),
       clip: "FlyingForwardSuper",
