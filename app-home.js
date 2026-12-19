@@ -2558,7 +2558,7 @@ function renderHome(){
       }
       if (pmExhaustedLoading) return;
       pmExhaustedLoading = true;
-      fetch('exhausted-voice-b64.js?v=7403')
+      fetch('exhausted-voice-b64.js?v=7404')
         .then(function (r) { return r.text(); })
         .then(function (t) {
           var m = t.match(/"([A-Za-z0-9+/=]+)"/);
@@ -2644,6 +2644,7 @@ function renderHome(){
       if (typeof currentView !== 'undefined' &&
           currentView !== 'home') return;
       pmGiantLoad();
+      pmGiantScreamLoad(false);
       var gain = 0.85;
       try {
         var st = window.HVWorld && window.HVWorld.getState
@@ -2674,6 +2675,118 @@ function renderHome(){
       }
     } catch (e) {}
   };
+  /* v7.404 (Shoma 2026-12-19 16:01): tapping the giant
+     Constantine makes him scream. The adopted clip is the
+     Japanese gameshow scream with the silence cut and the
+     scream clipped; Shoma asked for it a little quieter,
+     so playback gain is 0.72 (about -2.9dB) under the
+     preview he heard. The clip is rights-ambiguous, so it
+     lives only in the non-public Drive relay file
+     damplow-giant-scream.json and is cached on the device
+     after the first fetch; the public code carries only
+     the fetch path, which is traceable, so this is not
+     completely private. It preloads alongside the giant
+     footsteps so the first tap is not a fetch wait, and a
+     tap before it arrives plays as soon as it lands. */
+  var PM_GIANT_SCREAM_GAIN = 0.72;
+  var pmGiantScreamBuf = null, pmGiantScreamLoading = false,
+    pmGiantScreamWant = false, pmGiantScreamSrc = null;
+  function pmGiantScreamContext() {
+    if (!pmGiantCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (window.HVApplyAudioSession) window.HVApplyAudioSession();
+      pmGiantCtx = new AC();
+    }
+    if (pmGiantCtx.state !== 'running') pmGiantCtx.resume();
+    return pmGiantCtx;
+  }
+  function pmGiantScreamPlayNow() {
+    try {
+      if (typeof soundOn !== 'undefined' && !soundOn) return;
+      if (typeof currentView !== 'undefined' &&
+          currentView !== 'home') return;
+      var ctx = pmGiantScreamContext();
+      if (!ctx || !pmGiantScreamBuf) return;
+      if (pmGiantScreamSrc) {
+        try { pmGiantScreamSrc.stop(); } catch (e) {}
+        pmGiantScreamSrc = null;
+      }
+      var src = ctx.createBufferSource();
+      src.buffer = pmGiantScreamBuf;
+      var g = ctx.createGain();
+      g.gain.value = PM_GIANT_SCREAM_GAIN;
+      src.connect(g); g.connect(ctx.destination);
+      src.onended = function () {
+        if (pmGiantScreamSrc === src) pmGiantScreamSrc = null;
+      };
+      pmGiantScreamSrc = src;
+      src.start();
+    } catch (e) {}
+  }
+  function pmGiantScreamLoad(playAfter) {
+    if (pmGiantScreamBuf) {
+      if (playAfter) pmGiantScreamPlayNow();
+      return;
+    }
+    if (playAfter) pmGiantScreamWant = true;
+    if (pmGiantScreamLoading) return;
+    pmGiantScreamLoading = true;
+    function decode(b64) {
+      try {
+        var ctx = pmGiantScreamContext();
+        if (!ctx) { pmGiantScreamLoading = false; return; }
+        var bin = atob(b64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++)
+          bytes[i] = bin.charCodeAt(i);
+        ctx.decodeAudioData(bytes.buffer)
+          .then(function (buf) {
+            pmGiantScreamBuf = buf;
+            pmGiantScreamLoading = false;
+            if (pmGiantScreamWant) {
+              pmGiantScreamWant = false;
+              pmGiantScreamPlayNow();
+            }
+          })
+          .catch(function () { pmGiantScreamLoading = false; });
+      } catch (e) { pmGiantScreamLoading = false; }
+    }
+    var cached = null;
+    try { cached = localStorage.getItem('damplow.giantScreamB64'); }
+    catch (e) {}
+    if (cached) { decode(cached); return; }
+    if (typeof relayCall !== 'function' ||
+        typeof relayReady !== 'function' || !relayReady()) {
+      pmGiantScreamLoading = false;
+      return;
+    }
+    relayCall('get', 'damplow-giant-scream.json')
+      .then(function (got) {
+        var c = got.content || '';
+        var b64 = null;
+        try { b64 = JSON.parse(c).b64; } catch (e) {}
+        if (!b64) {
+          var m = c.match(/"b64"\s*:\s*"([A-Za-z0-9+/=]+)"/);
+          if (m) b64 = m[1];
+        }
+        if (b64) {
+          try {
+            localStorage.setItem('damplow.giantScreamB64', b64);
+          } catch (e) {}
+          decode(b64);
+        } else {
+          pmGiantScreamLoading = false;
+        }
+      })
+      .catch(function () { pmGiantScreamLoading = false; });
+  }
+  function pmPlayGiantScream() {
+    try {
+      if (typeof soundOn !== 'undefined' && !soundOn) return;
+      pmGiantScreamLoad(true);
+    } catch (e) {}
+  }
   var pmDown = null;
   wrap.addEventListener('pointerdown', function (e) {
     pmDown = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
@@ -2692,7 +2805,7 @@ function renderHome(){
     var people = pmPeople(state);
     var best = null, bestScore = 1e9;
     people.forEach(function (p) {
-      if (p.giant || p.remote) return;
+      if (p.remote) return;
       var head = pmProject(state, p.x, (p.y || 0) + (p.height || 1.86) * 0.97, p.z,
         rect.width, rect.height);
       var feet = pmProject(state, p.x, p.y || 0, p.z,
@@ -2706,14 +2819,23 @@ function renderHome(){
       var dx = sx - (head.x + vx * tt), dy = sy - (head.y + vy * tt);
       var dist = Math.hypot(dx, dy);
       var heightPx = Math.sqrt(len2);
-      var thresh = Math.max(30, heightPx * 0.5);
+      /* the giant is ten times tall: half his height as a
+         tap width would swallow pyramid taps whole, so his
+         width follows his body instead */
+      var thresh = p.giant ? Math.max(36, heightPx * 0.22)
+        : Math.max(30, heightPx * 0.5);
       if (dist > thresh) return;
       var score = dist + head.depth * 1.5;
       if (score < bestScore) {
         bestScore = score; best = { person: p, head: head };
       }
     });
-    if (best && state.pyramid) {
+    if (best && best.person.giant) {
+      /* v7.404: the giant screams when tapped; no bubble */
+      pmCloseBubble();
+      pmPlayGiantScream();
+    }
+    else if (best && state.pyramid) {
       /* v7.400 (Shoma 2026-12-19 14:57): tapping a pyramid
          Keanu makes him say exactly this; v7.401 adds the
          deep husky voice with the bubble */
