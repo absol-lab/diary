@@ -132,6 +132,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     diag.stageAt = performance.now();
     diag._t = diag.stageAt;
   }
+  /* v7.424: each render-frame update stage is isolated.
+     A throw in one stage used to abort renderFrameInner
+     before scene.render(), so the whole picture froze
+     (giants included) and retried every 500ms. The error
+     is recorded in diag, not swallowed. */
+  function runStage(name, fn) {
+    diagStage(name);
+    try { fn(); }
+    catch (e) {
+      diag.errors++;
+      diag.lastError = name + ": " +
+        String((e && e.message) || e).slice(0, 200);
+    }
+    diagEnd(name);
+  }
   function diagEnd(name) {
     var ms = performance.now() - diag._t;
     var s = diag.stages[name] ||
@@ -593,28 +608,39 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (clone._collider) {
       clone._collider.x = clone.x; clone._collider.z = clone.z;
     }
-    Object.keys(clone.clips).forEach(function (n) {
-      var g = clone.clips[n];
-      if (n === "LevitateEntrance") {
-        if (!g.isPlaying) g.start(true, 1.0);
-        g.speedRatio = 1.0;
-        g.setWeightForAllAnimatables(1);
-      } else g.setWeightForAllAnimatables(0);
-    });
-    clone.weight = 1;
-    /* The tap scream used to preload alongside the
-       footsteps; with no footsteps it gets its own
-       one-time preload hook. */
-    if (typeof window !== "undefined" && window.HVGiantPreload &&
-        !clone._screamPreloaded) {
-      clone._screamPreloaded = true;
-      window.HVGiantPreload();
-    }
+    /* v7.424 (Shoma 2026-12-19 17:43: the giant stopped
+       progressing): the visible root moves FIRST. It used
+       to be written after the clip loop, so one throwing
+       animation group froze the body in place while the
+       logical orbit kept moving. Clip work is guarded for
+       the same reason; a broken clip must not stop the
+       orbit. */
     if (clone.root) {
       clone.root.position.set(OX - clone.x, 0, clone.z - OZ);
       clone.root.rotation.x = 0;
       clone.root.rotation.y =
         Math.atan2(-Math.cos(clone.dir), Math.sin(clone.dir));
+    }
+    try {
+      Object.keys(clone.clips).forEach(function (n) {
+        var g = clone.clips[n];
+        if (n === "LevitateEntrance") {
+          if (!g.isPlaying) g.start(true, 1.0);
+          g.speedRatio = 1.0;
+          g.setWeightForAllAnimatables(1);
+        } else g.setWeightForAllAnimatables(0);
+      });
+      clone.weight = 1;
+      /* The tap scream used to preload alongside the
+         footsteps; with no footsteps it gets its own
+         one-time preload hook. */
+      if (typeof window !== "undefined" && window.HVGiantPreload &&
+          !clone._screamPreloaded) {
+        clone._screamPreloaded = true;
+        window.HVGiantPreload();
+      }
+    } catch (e) {
+      clone._orbitErr = String((e && e.message) || e);
     }
   }
   /* v7.409 (Shoma 2026-12-19 16:18-16:19): ten sky flyers.
@@ -673,22 +699,28 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (clone._collider) {
       clone._collider.x = clone.x; clone._collider.z = clone.z;
     }
-    Object.keys(clone.clips).forEach(function (n) {
-      var g = clone.clips[n];
-      if (n === "FlyingForwardSuper") {
-        if (!g.isPlaying) g.start(true, 0.75);
-        g.speedRatio = 0.75;
-        g.setWeightForAllAnimatables(1);
-      } else g.setWeightForAllAnimatables(0);
-    });
-    clone.weight = 1;
-    updateFlyerLight(clone);
+    /* v7.424: root first, clip/light guarded -- same
+       freeze weakness as the giant orbit above. */
     if (clone.root) {
       clone.root.position.set(OX - clone.x,
         orbit.rootY, clone.z - OZ);
       clone.root.rotation.x = 0;
       clone.root.rotation.y =
         Math.atan2(-Math.cos(clone.dir), Math.sin(clone.dir));
+    }
+    try {
+      Object.keys(clone.clips).forEach(function (n) {
+        var g = clone.clips[n];
+        if (n === "FlyingForwardSuper") {
+          if (!g.isPlaying) g.start(true, 0.75);
+          g.speedRatio = 0.75;
+          g.setWeightForAllAnimatables(1);
+        } else g.setWeightForAllAnimatables(0);
+      });
+      clone.weight = 1;
+      updateFlyerLight(clone);
+    } catch (e) {
+      clone._orbitErr = String((e && e.message) || e);
     }
   }
   /* v7.419 (Shoma 2026-12-19 16:42): every Superman
@@ -12372,6 +12404,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           try { buildHouseClone(list[i]); }
           catch (e) {
             list[i].error = String(e && e.message || e);
+            /* v7.424: a half-built body stayed visible at
+               its build spot forever (ready never set, the
+               update skipped it) -- the static giant.
+               Dispose the partial body and retry once at
+               the end of the queue; if that also fails,
+               hide it rather than leave a statue. */
+            if (!list[i].ready && !list[i]._buildRetried) {
+              list[i]._buildRetried = true;
+              if (list[i].root) {
+                try { list[i].root.dispose(); } catch (e2) {}
+                list[i].root = null; list[i].node = null;
+              }
+              list.push(list[i]);
+            } else if (list[i].root && !list[i].ready &&
+                !isGiant(list[i]) && !isSkyFlyer(list[i])) {
+              list[i].root.setEnabled(false);
+            }
           }
         }
         if (i < list.length) { setTimeout(step, 0); return; }
@@ -12669,6 +12718,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // (another room, the camp, outside), through doors, on the
     // same grid routes and collision rules as the main three.
     houseConstantines.forEach(function (clone, ci) {
+      /* v7.424: one broken clone must not stop the rest
+         (the giants sit in this same loop). */
+      try { updateHouseClone(clone, ci, dt, now); }
+      catch (e) {
+        clone._updErr = String((e && e.message) || e);
+      }
+    });
+  }
+  function updateHouseClone(clone, ci, dt, now) {
+      /* v7.424: giants/flyers orbit from their root alone,
+         even if building them threw halfway (ready never
+         set). Otherwise the half-built body stands at its
+         build spot forever while its pair orbits. */
+      if (isGiant(clone)) {
+        if (clone.root) updateGiantOrbit(clone, dt, now);
+        return;
+      }
+      if (isSkyFlyer(clone)) {
+        if (clone.root) updateFlyerOrbit(clone, dt, now);
+        return;
+      }
       if (!clone.ready) {
         if (clone.remote) return;
         // the playable body can move before its model lands;
@@ -12984,7 +13054,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }
         clone.root.rotation.y = clone._rotY;
       }
-    });
   }
   // v5.03 clip weight partition. Walking is Shoma's Mixamo clip;
   // the rest are baked from the old procedural pose formulas.
@@ -24579,35 +24648,35 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     // v5.00: dummy/person2 removed, not updated
     if (diagLevel !== 1) {
-      updateDragons(dt, now);
-      diagStage("doors");
-      updateDoors(dt, now); // v5.13 before walkers move
-      diagEnd("doors");
-      diagStage("persons");
-      updatePerson3(dt, now);
-      updatePerson4(dt, now);
-      updatePerson5(dt, now);
-      diagEnd("persons");
-      diagStage("life");
-      lifeUpdateActivities(dt, now);
-      updateDynFurn(dt);
-      updateSecretDoor(dt);
-      updateFootsteps(dt);
-      diagEnd("life");
-      diagStage("physics");
-      updatePhysics(dt, now);
-      diagEnd("physics");
-      diagStage("fight");
-      updateFight(dt, now);
-      updateHouseConstantines(dt, now);
-      diagEnd("fight");
-      diagStage("misc");
-      updateRain(dt);
-      updateSewer(dt, now);
-      updateLab(dt, now);
-      checkStuck(now);
-      houseEventsUpdate(dt, now, true);
-      diagEnd("misc");
+      runStage("doors", function () {
+        updateDragons(dt, now);
+        updateDoors(dt, now); // v5.13 before walkers move
+      });
+      runStage("persons", function () {
+        updatePerson3(dt, now);
+        updatePerson4(dt, now);
+        updatePerson5(dt, now);
+      });
+      runStage("life", function () {
+        lifeUpdateActivities(dt, now);
+        updateDynFurn(dt);
+        updateSecretDoor(dt);
+        updateFootsteps(dt);
+      });
+      runStage("physics", function () {
+        updatePhysics(dt, now);
+      });
+      runStage("fight", function () {
+        updateFight(dt, now);
+        updateHouseConstantines(dt, now);
+      });
+      runStage("misc", function () {
+        updateRain(dt);
+        updateSewer(dt, now);
+        updateLab(dt, now);
+        checkStuck(now);
+        houseEventsUpdate(dt, now, true);
+      });
     }
     if (bonfirePoint) {
       // v5.10: flame flicker is OU noise per flame, rotation
