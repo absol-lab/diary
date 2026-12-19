@@ -27893,6 +27893,32 @@ function drawStreet(dt,w,h){
  if(gzWada.flesh)items.push({
   d:distT(gzWada.flesh.x,gzWada.flesh.y),
   type:"flesh",o:gzWada.flesh});
+ /* v7.385 (Shoma 2026-12-19 11:11): the Loki invasion
+    was only collected into the town view's item list.
+    The street/heli/ghost dispatch below already knew
+    every loki type, but nothing ever pushed them, so
+    from the helicopter seat the tower stood there with
+    debris and fires and no portal, sleds, leviathan,
+    defenders, shots or hero. They join this list at
+    their real distance, so a building in front still
+    paints over an attacker behind it. */
+ if(typeof lokiEvent!=="undefined"&&
+    lokiEvent.phase!=="idle"){
+  items.push({d:distT(STARK_X+0.5,STARK_Y+0.5),
+   type:"lokiPortal"});
+  lokiEvent.enemies.forEach(function(e){
+   items.push({d:distT(e.x,e.y),
+    type:"lokiEnemy",o:e});});
+  lokiEvent.defenders.forEach(function(h){
+   items.push({d:distT(h.x,h.y),
+    type:"lokiDefender",o:h});});
+  lokiEvent.shots.forEach(function(sh){
+   items.push({d:distT((sh.x+sh.tx)/2,(sh.y+sh.ty)/2),
+    type:"lokiShot",o:sh});});
+  if(lokiEvent.hero)items.push({
+   d:distT(lokiEvent.hero.x,lokiEvent.hero.y),
+   type:"lokiHero"});
+ }
  items.sort(function(a,b){return b.d-a.d;});
  /* heli spotlight behind the actors, as in the town */
  streetProjOn=true;streetTWOn=true;
@@ -27948,6 +27974,24 @@ function drawStreet(dt,w,h){
    gzSoftGlow(ctx,aim0[0],aim0[1],
     Math.max(26,lw*1.5),Math.max(18,lw*1.05),
     "255,246,220",_poolA0*0.35);
+ }
+ /* v7.385: TW() in this view is Godzilla's actor scale.
+    With Godzilla absent that scale belongs to wherever
+    he last stood, so an attacker over Stark Tower would
+    be sized by an unrelated distance (and one behind
+    the eye projected through the clamped near depth).
+    Airborne and fire painters therefore run with a
+    basis from their own camera depth: one tile is
+    focal*64/depth px, floored so a distant sled,
+    leviathan, portal or explosion still reads, capped
+    so a close pass does not fill the sky. */
+ function streetScaled(x,y,z,draw){
+  var p=P(x,y,z);
+  if(!isFinite(p[2])||p[2]<=34)return;
+  var oldBasis=streetBasis;
+  streetBasis={tw:Math.max(13,
+   Math.min(190,focal*64/p[2]))};
+  try{draw();}finally{streetBasis=oldBasis;}
  }
  items.forEach(function(it){
   /* v7.22: no near fade -- it made walls translucent
@@ -28088,11 +28132,23 @@ function drawStreet(dt,w,h){
      "#2a2f36","#39424b");
    }
   }
-  else if(it.type==="lokiPortal")drawLokiPortal();
-  else if(it.type==="lokiEnemy")drawLokiEnemy(it.o);
+  else if(it.type==="lokiPortal")
+   streetScaled(STARK_X+0.5,STARK_Y+0.5,
+    elevAt(STARK_X+0.5,STARK_Y+0.5)+STARK_PORTAL_Z,
+    drawLokiPortal);
+  else if(it.type==="lokiEnemy")
+   streetScaled(it.o.x,it.o.y,
+    elevAt(it.o.x,it.o.y)+it.o.alt,
+    function(){drawLokiEnemy(it.o);});
   else if(it.type==="lokiDefender")gzHeliDraw(it.o);
-  else if(it.type==="lokiShot")drawLokiShot(it.o);
-  else if(it.type==="lokiHero")drawLokiHero();
+  else if(it.type==="lokiShot")
+   streetScaled((it.o.x+it.o.tx)/2,(it.o.y+it.o.ty)/2,
+    (it.o.z+it.o.tz)/2,
+    function(){drawLokiShot(it.o);});
+  else if(it.type==="lokiHero"&&lokiEvent.hero)
+   streetScaled(lokiEvent.hero.x,lokiEvent.hero.y,
+    elevAt(lokiEvent.hero.x,lokiEvent.hero.y)+
+     lokiEvent.hero.alt,drawLokiHero);
   else if(it.type==="kaiju"){
    streetActorBasis=actorBasis(it.o.x,it.o.y,
     it.o.hx,it.o.hy);
@@ -28103,11 +28159,23 @@ function drawStreet(dt,w,h){
   else if(it.type==="lightning")
    cityLightningDraw(it.o,
     Math.max(0.55,Math.min(2.4,16/Math.max(4,it.d))));
-  else if(it.type==="buildingFire")gzDrawBuildingFire(it.o);
-  else if(it.type==="scorchFire")gzDrawScorchFire(it.o);
-  else if(it.type==="incident")gzDrawIncident(it.o);
+  else if(it.type==="buildingFire")
+   streetScaled(it.o.x+0.5,it.o.y+0.5,
+    elevAt(it.o.x+0.5,it.o.y+0.5),
+    function(){gzDrawBuildingFire(it.o);});
+  else if(it.type==="scorchFire")
+   streetScaled(it.o.x+0.5,it.o.y+0.5,
+    elevAt(it.o.x+0.5,it.o.y+0.5),
+    function(){gzDrawScorchFire(it.o);});
+  else if(it.type==="incident")
+   streetScaled(it.o.x+0.5,it.o.y+0.5,
+    elevAt(it.o.x+0.5,it.o.y+0.5),
+    function(){gzDrawIncident(it.o);});
   else if(it.type==="blackout")gzDrawBlackout(it.o);
-  else if(it.type==="fireP")gzDrawFireParticle(it.o);
+  else if(it.type==="fireP")
+   streetScaled(it.o.x!=null?it.o.x:(it.o.ox||0),
+    it.o.y!=null?it.o.y:(it.o.oy||0),it.o.z||0,
+    function(){gzDrawFireParticle(it.o);});
   else if(it.type==="debris")gzDrawDebrisPiece(it.o);
   else if(it.type==="dust")gzDrawDustPuff(it.o);
   else if(it.type==="shell")gzDrawShell(it.o);
