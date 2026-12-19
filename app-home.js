@@ -2595,7 +2595,8 @@ function renderHome(){
   };
   /* v7.404 (Shoma 2026-12-19 16:01): tapping the giant
      Constantine makes him scream. The adopted clip is the
-     Japanese gameshow scream with the silence cut and the
+     Japanese gameshow scream with the silence and the
+     opening pinpon chime cut (2026-12-19 16:19) and the
      scream clipped; Shoma asked for it a little quieter,
      so playback gain is 0.72 (about -2.9dB) under the
      preview he heard. The clip is rights-ambiguous, so it
@@ -2671,7 +2672,9 @@ function renderHome(){
       } catch (e) { pmGiantScreamLoading = false; }
     }
     var cached = null;
-    try { cached = localStorage.getItem('damplow.giantScreamB64'); }
+    try { localStorage.removeItem('damplow.giantScreamB64'); }
+    catch (e) {}
+    try { cached = localStorage.getItem('damplow.giantScreamB64.v2'); }
     catch (e) {}
     if (cached) { decode(cached); return; }
     if (typeof relayCall !== 'function' ||
@@ -2690,7 +2693,7 @@ function renderHome(){
         }
         if (b64) {
           try {
-            localStorage.setItem('damplow.giantScreamB64', b64);
+            localStorage.setItem('damplow.giantScreamB64.v2', b64);
           } catch (e) {}
           decode(b64);
         } else {
