@@ -274,7 +274,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      v7.401 (Shoma 2026-12-19 15:19-15:20): make it a solid
      pyramid, not a card tower -- bottom layer 4x4, then
      3x3, then 2x2, and the kid alone on top (30 bodies).
-     The giant's orbit radius is 20m. The 21 extra bodies
+     The giant's orbit radius is 20m.
+     v7.406 (Shoma 2026-12-19 16:05): flying clip #6
+     Levitate Entrance adopted for the orbit -- he
+     floats around the pyramid instead of moonwalking,
+     so the Godzilla footsteps stop (his feet never
+     touch the ground). The 21 extra bodies
      are light clones (light:true): same 1-mesh model, but
      only their primary/Idle/Walking clips are kept, they
      cast no shadow, and their imported materials are
@@ -472,10 +477,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     clone.x = GIANT_ORBIT.cx + Math.cos(a) * GIANT_ORBIT.r;
     clone.z = GIANT_ORBIT.cz + Math.sin(a) * GIANT_ORBIT.r;
     clone.dir = Math.atan2(Math.cos(a), -Math.sin(a));
-    clone.mode = "walk";
+    /* v7.406 (Shoma 2026-12-19 16:05): Levitate Entrance
+       (flying clip #6) adopted for the orbit. He floats
+       around the pyramid at radius 20m; the clip's hips
+       lift his feet about 3.4m at 10x scale (measured by
+       FK on the payload), so the root stays at y=0 and
+       _groundY reports the float base for tap/state.
+       Mode is "levitate" and personSupportMode returns
+       "air": no walking, no ground snap, no footsteps. */
+    clone.mode = "levitate";
     clone.speedCur = GIANT_ORBIT.speed;
     clone.speedGoal = GIANT_ORBIT.speed;
-    clone.blend = 1; clone._groundY = 0;
+    clone.blend = 1; clone._groundY = 3.4;
     clone._rootY = 0; clone._dragY = 0; clone.goal = null;
     clone.path = []; clone.finalGoal = null; clone._social = null;
     clone._safeX = clone.x; clone._safeZ = clone.z;
@@ -484,48 +497,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     Object.keys(clone.clips).forEach(function (n) {
       var g = clone.clips[n];
-      if (n === "Moonwalk") {
+      if (n === "LevitateEntrance") {
         if (!g.isPlaying) g.start(true, 1.0);
-        /* v7.402 (Shoma 2026-12-19 15:38): the giant
-           moonwalks around the pyramid. Foot travel
-           matches the ground: measuring the Moonwalk
-           clip's planted foot in the payload, it slides
-           back ~0.455m per half cycle at normal scale,
-           ~3.19m/s at ratio 1 for a 10x body, so the
-           3.0m/s orbit needs ratio 3/3.19 */
-        g.speedRatio = GIANT_ORBIT.speed / 3.19;
+        g.speedRatio = 1.0;
         g.setWeightForAllAnimatables(1);
       } else g.setWeightForAllAnimatables(0);
     });
     clone.weight = 1;
-    /* v7.401 (Shoma 2026-12-19 15:21-15:22): Godzilla
-       footsteps, timed to the giant's actual stride.
-       v7.402: the clip is Moonwalk (1.067s); measuring
-       the foot bones in the payload, the left foot is
-       lowest / planted at phase ~0.45 and the right at
-       ~0.85. At speedRatio 3/3.19 the cycle lasts
-       ~1.13s, so a step lands every ~0.57s / ~1.7m of
-       orbit -- the sound follows the clip phase itself,
-       never a separate timer, so it cannot drift from
-       the feet. The shell plays the real Godzilla step
-       clip (relay) with a CC0 heavy impact fallback. */
-    var wg = clone.clips.Moonwalk;
-    if (wg && wg.animatables && wg.animatables[0] &&
-        wg.to > wg.from) {
-      var phase = (wg.animatables[0].masterFrame - wg.from) /
-        (wg.to - wg.from);
-      phase = phase - Math.floor(phase);
-      if (clone._stepPhase != null &&
-          typeof window !== "undefined" && window.HVGiantStep) {
-        var prevPhase = clone._stepPhase;
-        [0.45, 0.85].forEach(function (cp) {
-          var crossed = prevPhase < cp && phase >= cp ||
-            (phase < prevPhase &&
-              (cp > prevPhase || cp <= phase));
-          if (crossed) window.HVGiantStep(clone.x, clone.z);
-        });
-      }
-      clone._stepPhase = phase;
+    /* The tap scream used to preload alongside the
+       footsteps; with no footsteps it gets its own
+       one-time preload hook. */
+    if (typeof window !== "undefined" && window.HVGiantPreload &&
+        !clone._screamPreloaded) {
+      clone._screamPreloaded = true;
+      window.HVGiantPreload();
     }
     if (clone.root) {
       clone.root.position.set(OX - clone.x, 0, clone.z - OZ);
@@ -593,12 +578,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { key: "housePlayer", clip: "Idle", x: 7.0, z: 13.2,
       dir: -Math.PI / 2, room: "entrance", player: true,
       repertoire: ["Idle"] },
-    { key: "houseGiant", clip: "Moonwalk", x: 16.6, z: 8.5,
+    { key: "houseGiant", clip: "LevitateEntrance", x: 16.6, z: 8.5,
       dir: Math.PI / 2, room: "living", persona: "giant",
       height: 18.6, camY: 12.5, camRadius: 28, cruise: 3.0,
       scale: [2.9817, 2.9817, 2.9817], colliderR: 1.7,
-      walkClip: "Moonwalk", walkNatural: 3.19,
-      repertoire: ["Moonwalk"] },
+      walkClip: "LevitateEntrance", walkNatural: 3.0,
+      repertoire: ["LevitateEntrance"] },
     /* Multiplayer prototype (Shoma 2026-12-18 17:13): two
        remote bodies, same model tinted, hidden until a peer
        is in the room. Never NPCs, never saved. */
@@ -2996,6 +2981,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return best;
   }
   function personSupportMode(p) {
+    if (p.key === "houseGiant") return "air";
     if (pyramidPinned(p)) return "support";
     if (p.mode === "drag" || p.mode === "perch") return "held";
     if (p._air) return "air";
@@ -11502,7 +11488,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function loadPerson5() {
     function getB64() { return window.HV_PERSON5_B64 ? Promise.resolve(window.HV_PERSON5_B64)
-      : fetch("hv-person5-b64.js?v=513").then(function (r) {
+      : fetch("hv-person5-b64.js?v=7406").then(function (r) {
           if (!r.ok) throw new Error("person5 " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_PERSON5_B64; }); }
@@ -18678,6 +18664,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     DrunkWalk: { start: "walk", end: "walk", rootMotion: "removed (detrended, ~8.7m travel stripped)", contact: null, interruptible: true, source: "Mixamo Drunk Walk, 91f, keys /3", note: "sleepy > 82" },
     Dancing: { start: "stand", end: "stand", rootMotion: "removed (detrended)", contact: null, interruptible: true, source: "Mixamo Dancing, trimmed 126f, keys /6", note: "boredom > 82, rare" },
     Moonwalk: { start: "stand", end: "stand", rootMotion: "removed (detrended)", contact: null, interruptible: true, source: "Mixamo Moonwalk, 32f, keys /3", note: "boredom > 82, rare" },
+    LevitateEntrance: { start: "float", end: "float", rootMotion: "hip kept (bobbing float)", contact: null, interruptible: true, source: "Mesh2Motion Levitate_Entrance_RT, CC0, local-rotation copy", note: "giant orbit only (v7.406)" },
     Angry: { start: "stand", end: "stand", rootMotion: "removed (detrended)", contact: null, interruptible: true, source: "Mixamo Angry Gesture, trimmed 96f, keys /6", note: "fight approach" },
     HeadHit: { start: "stand", end: "stagger", rootMotion: "removed (detrended)", contact: "strike contact", interruptible: false, source: "Mixamo Head Hit, 47f, keys /3" },
     Sleep: { start: "lying", end: "lying", rootMotion: "detrended", contact: "bed anchor", interruptible: false, source: "Mesh2Motion Sleeping, keys /2", note: "replaces pitch-back hack for person5" },

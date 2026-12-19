@@ -2583,104 +2583,15 @@ function renderHome(){
         .then(function () { pmExhaustedLoading[slot] = false; });
     } catch (e) {}
   }
-  /* v7.401 (Shoma 2026-12-19 15:21-15:22): the giant
-     Constantine walks with Godzilla's footsteps, timed
-     by the world to his stride (clip foot-strike phases).
-     The real step clip lives in the non-public relay
-     (damplow-godzilla-step.json, same clip Dampcity
-     uses; cached under the same localStorage key). Until
-     it arrives -- or on a device with no connection --
-     the CC0 heavy-impact sample stands in, so the steps
-     are never silent and never synthesized. Volume falls
-     with the giant's distance from the camera. */
-  var pmGiantCtx = null, pmGiantBuf = null,
-    pmGiantLoading = false;
-  function pmGiantLoad() {
-    if (pmGiantBuf || pmGiantLoading) return;
-    pmGiantLoading = true;
-    function decode(b64) {
-      try {
-        if (!pmGiantCtx) {
-          var AC = window.AudioContext ||
-            window.webkitAudioContext;
-          if (!AC) return;
-          if (window.HVApplyAudioSession)
-            window.HVApplyAudioSession();
-          pmGiantCtx = new AC();
-        }
-        var bin = atob(b64);
-        var bytes = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++)
-          bytes[i] = bin.charCodeAt(i);
-        pmGiantCtx.decodeAudioData(bytes.buffer)
-          .then(function (buf) { pmGiantBuf = buf; })
-          .catch(function () {});
-      } catch (e) {}
-    }
-    var cached = null;
-    try { cached = localStorage.getItem('damplow.gzStepB64'); }
-    catch (e) {}
-    if (cached) { decode(cached); pmGiantLoading = false; return; }
-    if (typeof relayCall !== 'function' ||
-        typeof relayReady !== 'function' || !relayReady()) {
-      pmGiantLoading = false;
-      return;
-    }
-    relayCall('get', 'damplow-godzilla-step.json')
-      .then(function (got) {
-        var c = got.content || '';
-        var b64 = null;
-        try { b64 = JSON.parse(c).b64; } catch (e) {}
-        if (!b64) {
-          var m = c.match(/"b64"\s*:\s*"([A-Za-z0-9+/=]+)"/);
-          if (m) b64 = m[1];
-        }
-        if (b64) {
-          try {
-            localStorage.setItem('damplow.gzStepB64', b64);
-          } catch (e) {}
-          decode(b64);
-        }
-      })
-      .catch(function () {})
-      .then(function () { pmGiantLoading = false; });
-  }
-  window.HVGiantStep = function (gx, gz) {
-    try {
-      if (typeof soundOn !== 'undefined' && !soundOn) return;
-      if (typeof currentView !== 'undefined' &&
-          currentView !== 'home') return;
-      pmGiantLoad();
-      pmGiantScreamLoad(false);
-      var gain = 0.85;
-      try {
-        var st = window.HVWorld && window.HVWorld.getState
-          ? window.HVWorld.getState() : null;
-        if (st && st.camera && st.camera.targetPlan) {
-          var d = Math.hypot(gx - st.camera.targetPlan.x,
-            gz - st.camera.targetPlan.z) +
-            (st.camera.radius || 10) * 0.6;
-          gain = Math.max(0.12, Math.min(0.95, 16 / Math.max(d, 8)));
-        }
-      } catch (e) {}
-      if (pmGiantBuf && pmGiantCtx) {
-        if (pmGiantCtx.state !== 'running')
-          pmGiantCtx.resume();
-        var src = pmGiantCtx.createBufferSource();
-        src.buffer = pmGiantBuf;
-        src.playbackRate.value = 0.94 + Math.random() * 0.08;
-        var g = pmGiantCtx.createGain();
-        g.gain.value = gain;
-        var lp = pmGiantCtx.createBiquadFilter();
-        lp.type = 'lowpass'; lp.frequency.value = 520;
-        lp.Q.value = 0.5;
-        src.connect(g); g.connect(lp);
-        lp.connect(pmGiantCtx.destination);
-        src.start();
-      } else if (window.HVSE) {
-        window.HVSE.play('hitHeavy', gain, 0, 520);
-      }
-    } catch (e) {}
+  /* v7.406 (Shoma 2026-12-19 16:05): the giant levitates
+     around the pyramid (Levitate Entrance), so the
+     Godzilla footsteps are gone -- his feet never touch
+     the ground. The scream preload that used to ride on
+     the footsteps is its own hook now, called once by
+     the world when the giant starts orbiting. */
+  var pmGiantCtx = null;
+  window.HVGiantPreload = function () {
+    try { pmGiantScreamLoad(false); } catch (e) {}
   };
   /* v7.404 (Shoma 2026-12-19 16:01): tapping the giant
      Constantine makes him scream. The adopted clip is the
@@ -2692,8 +2603,8 @@ function renderHome(){
      damplow-giant-scream.json and is cached on the device
      after the first fetch; the public code carries only
      the fetch path, which is traceable, so this is not
-     completely private. It preloads alongside the giant
-     footsteps so the first tap is not a fetch wait, and a
+     completely private. It preloads via HVGiantPreload
+     so the first tap is not a fetch wait, and a
      tap before it arrives plays as soon as it lands. */
   var PM_GIANT_SCREAM_GAIN = 0.72;
   var pmGiantScreamBuf = null, pmGiantScreamLoading = false,
