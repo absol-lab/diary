@@ -546,6 +546,11 @@
     "jackie-gleason-september-song-instrumental": "https://lh3.googleusercontent.com/d/16muqXMQzhOKc2_cz57uqv5e6YdUFk80A=w72",
     "jackie-gleason-i-can-t-believe-that-you-re-in-love-with-me-instrumental": "https://lh3.googleusercontent.com/d/16muqXMQzhOKc2_cz57uqv5e6YdUFk80A=w72",
     "sumireiro-no-namida-instrumental": "https://lh3.googleusercontent.com/d/1nYivGitEtGMdoMLA7FDOdJSVCao3mTdI=w72",
+    "kruder-dorfmeister-swallowed-the-moon": "https://lh3.googleusercontent.com/d/143xIvCOnkpsDy_76P9Xxnno1S-qACR56=w72",
+    "roy-budd-main-theme-carter-takes-a-train": "https://lh3.googleusercontent.com/d/18vGZ2pOqNhsSoJp-CpxP4WBdtgKIm7JE=w72",
+    "tosca-suzuki": "https://lh3.googleusercontent.com/d/14lsPV76uB8wIWDGeutDYFDCn1bu0YKNr=w72",
+    "tosca-ocean-beat": "https://lh3.googleusercontent.com/d/1AAZT0FUUnnOf-2voz-U_xNofAPuovEmf=w72",
+    "portishead-all-mine": "https://lh3.googleusercontent.com/d/11jezfTguhtq2WiLSadpBNiUkPKdvbypB=w72",
   };
   function jacketOf(t) { return JACKETS[t.id] || ""; }
   function trackOf(id) {
@@ -646,7 +651,7 @@
      the icon whose filled angle grows while loading: colour
      attaches gradually round the centre axis, a full turn
      in about 1.2s, then stays full while loading. */
-  var shadeTimer = null, shadeAngle = 0;
+  var shadeTimer = null, shadeAngle = 0, shadeDone = false;
   function paintShade() {
     if (!btnShadeEl) return;
     var img = btn.querySelector("img");
@@ -662,16 +667,24 @@
     btnShadeEl.style.maskImage = m;
   }
   function syncShade(loading) {
-    if (loading && !shadeTimer) {
+    if (loading && !shadeTimer && !shadeDone) {
       shadeAngle = 0;
       paintShade();
       shadeTimer = setInterval(function () {
         if (document.hidden) return;
         shadeAngle = Math.min(360, shadeAngle + 15);
         paintShade();
+        /* v7.368: one turn means the timer stops too. It used
+           to repaint the full mask every 50ms for as long as
+           loading lasted, next to the house render loop. */
+        if (shadeAngle >= 360) {
+          clearInterval(shadeTimer); shadeTimer = null;
+          shadeDone = true;
+        }
       }, 50);
-    } else if (!loading && shadeTimer) {
-      clearInterval(shadeTimer); shadeTimer = null;
+    } else if (!loading) {
+      if (shadeTimer) clearInterval(shadeTimer);
+      shadeTimer = null; shadeDone = false;
       shadeAngle = 0;
     }
   }
