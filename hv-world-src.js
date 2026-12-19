@@ -675,16 +675,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var FLYER_ORBIT = { cx: 12, cz: 8.5, r: 10, y: 10,
     rootY: 7.08, speed: 5.0, count: 10, dirSign: -1 };
   /* v7.423 (Shoma 2026-12-19 17:44): a lower Superman
-     ring midway between the pyramid and the upper ring
-     in both height and distance from the centre: body
-     5m up (root 2.08, hips 2.92 above root as above) on
-     a radius-5m circle, ten bodies offset by half a
-     step, circling opposite the upper ring. Same
-     tangential pace per radian as the upper ring
-     (speed 2.5 at r5 = the same angular rate), same
-     pose, size, lights and shadows. */
-  var FLYER_LOWER_ORBIT = { cx: 12, cz: 8.5, r: 5, y: 5,
-    rootY: 2.08, speed: 2.5, count: 10, dirSign: 1 };
+     ring midway between the pyramid and the upper ring,
+     circling opposite the upper ring. Resized
+     2026-12-19 18:16: height and distance from the
+     centre 1.5x (body 7.5m up on a radius-7.5m circle),
+     half the Superman size (scale 0.29817, 1.86m, hips
+     1.46m above the root, so rootY 6.04), and thirty
+     bodies offset by half a step. Same direction and
+     same angular rate as before (speed 3.75 at r7.5),
+     same pose, lights and shadows. */
+  var FLYER_LOWER_ORBIT = { cx: 12, cz: 8.5, r: 7.5, y: 7.5,
+    rootY: 6.04, speed: 3.75, count: 30, dirSign: 1 };
   function isSkyFlyer(p) {
     return !!p && typeof p.key === "string" &&
       p.key.indexOf("skyFlyer") === 0;
@@ -978,6 +979,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     shadowMat.disableLighting = true;
     shadowMat.disableDepthWrite = true;
     shadowMat.backFaceCulling = false;
+    /* lower ring (30 bodies, pools overlapping): dimmer
+       so additive pools/cones/shadows do not stack into
+       a white/black band; rainbow colours are per flyer */
+    var shadowMatLower = new StandardMaterial("flyerLightShadowMatLower", scene);
+    shadowMatLower.diffuseTexture = tex;
+    shadowMatLower.diffuseColor = new Color3(0.02, 0.02, 0.03);
+    shadowMatLower.emissiveColor = new Color3(0, 0, 0);
+    shadowMatLower.alpha = 0.36;
+    shadowMatLower.disableLighting = true;
+    shadowMatLower.disableDepthWrite = true;
+    shadowMatLower.backFaceCulling = false;
     flyerLightMeshes = [];
     for (var i = 0;
          i < FLYER_ORBIT.count + FLYER_LOWER_ORBIT.count;
@@ -985,18 +997,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var lowerLight = i >= FLYER_ORBIT.count;
       var poolMat = new StandardMaterial("flyerLightPoolMat" + i, scene);
       poolMat.diffuseTexture = tex;
+      poolMat.alpha = lowerLight ? 0.42 : 1;
       poolMat.disableLighting = true;
       poolMat.alphaMode = 1; // ALPHA_ADD
       poolMat.disableDepthWrite = true;
       poolMat.backFaceCulling = false;
       var coneMat = new StandardMaterial("flyerLightConeMat" + i, scene);
-      coneMat.alpha = 0.13;
+      coneMat.alpha = lowerLight ? 0.07 : 0.13;
       coneMat.disableLighting = true;
       coneMat.alphaMode = 1; // ALPHA_ADD
       coneMat.disableDepthWrite = true;
       coneMat.backFaceCulling = false;
       var pool = MeshBuilder.CreateDisc("flyerLightPool" + i,
-        { radius: lowerLight ? 1.8 : 3.6,
+        { radius: lowerLight ? 2.7 : 3.6,
           tessellation: 36 }, scene);
       pool.rotation.x = Math.PI / 2;
       pool.material = poolMat;
@@ -1007,8 +1020,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       pool.alphaIndex = 10;
       var cone = MeshBuilder.CreateCylinder("flyerLightCone" + i,
         lowerLight
-          ? { diameterTop: 0.55, diameterBottom: 3.2,
-              height: 4.6, tessellation: 24, openEnded: true }
+          ? { diameterTop: 0.28, diameterBottom: 4.8,
+              height: 7.1, tessellation: 24, openEnded: true }
           : { diameterTop: 1.1, diameterBottom: 6.4,
               height: 9.5, tessellation: 24, openEnded: true },
         scene);
@@ -1028,7 +1041,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           "flyerLightShadow" + i + "_" + j,
           { radius: 0.5, tessellation: 24 }, scene);
         streak.rotation.x = Math.PI / 2;
-        streak.material = shadowMat;
+        streak.material = lowerLight ? shadowMatLower : shadowMat;
         streak.isPickable = false;
         streak.receiveShadows = false;
         streak.metadata = { neverGhost: true, noReflect: true,
@@ -1075,10 +1088,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     /* pool just above the highest ground surface
        (flooring y=0; lawn/gravel/stone sit lower) */
     L.pool.position.set(wx, 0.06, wz);
-    /* cone from the body to the ground (upper body y
-       about 9.6, lower about 4.7) */
+    /* cone from the body to the ground, centred by the
+       flyer's own height (upper 10, lower 7.5) */
     var lightY = clone._groundY || 10;
-    L.cone.position.set(wx, lightY > 7 ? 4.85 : 2.4, wz);
+    var poolR = (clone._flyIdx || 0) >= FLYER_ORBIT.count ? 2.7 : 3.6;
+    L.cone.position.set(wx, lightY * 0.485, wz);
     /* rainbow transition, neighbour-shifted (above) */
     var rb = flyerRainbowColor(clone._flyIdx || 0, performance.now());
     L.hue = rb[3];
@@ -1103,7 +1117,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (h >= lightY - 0.5) return;
       var dx = ox - clone.x, dz = oz - clone.z;
       var d = Math.hypot(dx, dz);
-      if (d < 0.25 || d > (lightY > 7 ? 4.3 : 2.4)) return;
+      if (d < 0.25 || d > poolR + 0.7) return;
       cand.push({ x: ox, z: oz, h: h, w: w, d: d,
         ux: dx / d, uz: dz / d });
     }
@@ -1128,7 +1142,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     L.streaks.forEach(function (streak, i) {
       if (i >= cand.length) { streak.setEnabled(false); return; }
       var o = cand[i];
-      var len = Math.min(lightY > 7 ? 4.6 : 2.6,
+      var len = Math.min(lightY * 0.48,
         0.55 + o.h * o.d / (lightY - o.h));
       var wid = o.w * (1 + o.d * 0.10);
       var cx = o.x + o.ux * (len / 2 - 0.25);
@@ -1147,7 +1161,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       poolZ: +(L.pool.position.z + OZ).toFixed(2),
       poolY: +L.pool.position.y.toFixed(2),
       coneY: +L.cone.position.y.toFixed(2),
-      poolRadius: (clone._flyIdx || 0) >= 10 ? 1.8 : 3.6,
+      poolRadius: (clone._flyIdx || 0) >= 10 ? 2.7 : 3.6,
       coneAlpha: 0.13,
       shadows: L.shadowCount || 0,
       hue: +(L.hue || 0).toFixed(3) };
@@ -1364,23 +1378,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       walkClip: "FlyingForwardSuper", walkNatural: 5.0,
       repertoire: ["FlyingForwardSuper"] });
   }
-  /* v7.423: the lower ring, skyFlyer11..20, radius 5m,
-     body 5m up, half-step offset, opposite direction. */
-  for (var skyFlyerLowerI = 0; skyFlyerLowerI < 10;
+  /* v7.423 lower ring, resized 2026-12-19 18:16:
+     skyFlyer11..40, radius 7.5m, body 7.5m up, half
+     the Superman size, half-step offset, opposite
+     direction. */
+  for (var skyFlyerLowerI = 0; skyFlyerLowerI < 30;
        skyFlyerLowerI++) {
-    var skyFlyerLowerA = Math.PI / 10 +
-      skyFlyerLowerI * Math.PI * 2 / 10;
+    var skyFlyerLowerA = Math.PI / 30 +
+      skyFlyerLowerI * Math.PI * 2 / 30;
     HOUSE_CLONES.push({
       key: "skyFlyer" + (skyFlyerLowerI + 11),
       clip: "FlyingForwardSuper",
-      x: 12 + Math.cos(skyFlyerLowerA) * 5,
-      z: 8.5 + Math.sin(skyFlyerLowerA) * 5,
+      x: 12 + Math.cos(skyFlyerLowerA) * 7.5,
+      z: 8.5 + Math.sin(skyFlyerLowerA) * 7.5,
       dir: Math.atan2(Math.cos(skyFlyerLowerA),
         -Math.sin(skyFlyerLowerA)),
       room: "living", persona: "flyer", light: true,
-      height: 3.72, camY: 5, camRadius: 9, cruise: 2.5,
-      scale: [0.59634, 0.59634, 0.59634], colliderR: 0.5,
-      walkClip: "FlyingForwardSuper", walkNatural: 2.5,
+      height: 1.86, camY: 7.5, camRadius: 9, cruise: 3.75,
+      scale: [0.29817, 0.29817, 0.29817], colliderR: 0.25,
+      walkClip: "FlyingForwardSuper", walkNatural: 3.75,
       repertoire: ["FlyingForwardSuper"] });
   }
   /* v7.426: the minis (five since 2026-12-19 18:27).
