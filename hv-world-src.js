@@ -1245,10 +1245,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // ambient / reflected fill: always wraps into shadow so
       // forms stay readable there (never crushed black), while
       // the pendants carry the modelling and contact shadows
-      hemi.intensity = (0.15 + daylight * (0.36 - cloud * 0.11)) * levelF;
-      hemi.diffuse = mix3(new Color3(0.34, 0.42, 0.66),
+      hemi.intensity = (0.32 + daylight * (0.19 - cloud * 0.11)) * levelF;
+      hemi.diffuse = mix3(new Color3(0.46, 0.56, 0.80),
         new Color3(1, 0.96, 0.88), daylight);
-      hemi.groundColor = mix3(new Color3(0.34, 0.27, 0.2),
+      hemi.groundColor = mix3(new Color3(0.42, 0.36, 0.28),
         new Color3(0.58, 0.48, 0.36), daylight); // warm bounce off floors/walls
       // interior lights: always on while lighting is ON, stronger
       // as daylight falls; slider scales all. Total budget kept at
@@ -1305,7 +1305,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         m.emissiveColor = new Color3(glow, glow * 0.66, glow * 0.34);
       });
     }
-    var sky = mix3(new Color3(0.025, 0.04, 0.09),
+    var sky = mix3(new Color3(0.075, 0.105, 0.175),
       new Color3(0.34, 0.48, 0.64), daylight); // v5.15: capped so a sky-filled frame is blue-grey, never white
     sky = mix3(sky, new Color3(0.98, 0.48, 0.24), twilight * 0.42);
     sky = mix3(sky, new Color3(0.40, 0.44, 0.48), cloud * daylight * 0.38);
@@ -3143,6 +3143,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             plane: plane, dir: dir, fallback: [mesh],
             sliders: [], open: 0, target: 0 };
           WINDOW_OPENINGS.push(winOpening);
+          // v7.373 (Shoma 2026-12-19 10:43): frame bars are
+          // neverGhost -- window frames stay opaque in every
+          // wall mode/view; only the wall and glass ghost.
           // v5.77 window rebuild (Shoma: pick up real material
           // and do it properly): frame in real dark-wood photo
           // texture (Poly Haven CC0 "dark_wood", already embedded
@@ -3167,7 +3170,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             winOpening.fallback.push(fmesh);
             addCaster(fmesh); fmesh.freezeWorldMatrix();
             extWalls.push({ mesh: fmesh, material: fm, side: side, plane: plane,
-              axis: axis, dir: dir, glass: false, frame: true, group: group,
+              axis: axis, dir: dir, glass: false, frame: true, neverGhost: true, group: group,
               bld: opt.bld || "main" });
           }
           var cy = y + s.lo + h / 2;
@@ -4757,8 +4760,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               extWalls.push({ mesh: m, material: material,
                 side: o.side, plane: o.plane, axis: o.axis,
                 dir: o.dir, glass: transparent,
-                frame: !transparent, baseAlpha: baseAlpha,
-                ghostAlpha: transparent ? baseAlpha : 0.4,
+                frame: !transparent, neverGhost: !transparent, baseAlpha: baseAlpha,
+                ghostAlpha: transparent ? baseAlpha : null,
                 noDepthWrite: transparent,
                 keepRenderGroup: true,
                 group: o.group, bld: o.bld });
@@ -18821,17 +18824,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
          units at alpha 0.4 floating/overlapping through
          the house in both play views. wallMode itself is
          untouched, so leaving play restores it. */
-      var ghost = wallMode === "auto" && camMode !== "surveil" &&
+      /* v7.373 (Shoma 2026-12-19 10:43): window frames
+         (frame/sash/sill/lock, fallback bars) are excluded
+         from wall ghosting and stay opaque in wall
+         auto/off, every floor layer and every camera
+         (doll/person/free/play/surveil). Glass/screen keep
+         their base transparency below. */
+      var ghost = !w.neverGhost && wallMode === "auto" && camMode !== "surveil" &&
         camMode !== "play" &&
         (!camInsideAny || camAbove) &&
         (!insideRect(BLD_RECTS[w.bld] || BLD_RECTS.main) || camAbove) &&
         beyond && visible;
       if (ghost) sides[w.side] = true;
-      // v5.78: window frames/glass ghosted to 0.10 with their
-      // wall and vanished -- the window must still read
-      var targetAlpha = ghost
+      // v5.78: window glass ghosted to 0.10 with its wall
+      // and vanished -- the window must still read.
+      // v7.373: frames never take a ghost alpha at all.
+      var targetAlpha = w.neverGhost ? 1
+        : ghost
         ? (w.ghostAlpha == null
-            ? (w.frame ? 0.4 : w.glass ? Math.max(FRONT_ALPHA, glassBaseAlpha) : FRONT_ALPHA)
+            ? (w.glass ? Math.max(FRONT_ALPHA, glassBaseAlpha) : FRONT_ALPHA)
             : w.ghostAlpha)
         : (w.glass
             ? (w.baseAlpha == null ? glassBaseAlpha : w.baseAlpha)
