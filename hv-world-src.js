@@ -279,15 +279,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      Levitate Entrance adopted for the orbit -- he
      floats around the pyramid instead of moonwalking,
      so the Godzilla footsteps stop (his feet never
-     touch the ground). The 21 extra bodies
+     touch the ground).
+     v7.409 (Shoma 2026-12-19 16:18-16:19): ten more
+     Constantines, each one fifth the giant's size
+     (3.72m), circle the pyramid the opposite way at
+     radius 10m (halfway between centre and the giant)
+     with their bodies 10m up, evenly spaced, in the
+     Superman flight pose (face forward).
+     v7.412 (Shoma 2026-12-19 16:28): a second giant on the
+     opposite side of the orbit, always half a turn away
+     from the first. Both levitate and both scream when
+     tapped. The 21 extra bodies
      are light clones (light:true): same 1-mesh model, but
      only their primary/Idle/Walking clips are kept, they
      cast no shadow, and their imported materials are
      disposed in favour of the shared ones. */
   var PYRAMID_KEYS = [
-    "pyr01", "pyr02", "pyr03", "pyr04", "pyr05", "pyr06", "pyr07", "pyr08", "pyr09", "pyr10", "pyr11", "pyr12", "person3", "housePlayer", "person5", "housePervert",
+    "pyr01", "pyr02", "pyr03", "pyr04", "pyr05", "pyr06", "pyr07", "pyr08", "pyr09", "pyr10", "pyr11", "pyr12", "pyr22", "housePlayer", "person5", "pyr24",
     "pyr13", "pyr14", "pyr15", "pyr16", "pyr17", "pyr18", "houseTaunt", "houseGuitar", "houseCharleston",
-    "pyr19", "pyr20", "pyr21", "person4",
+    "pyr19", "pyr20", "pyr21", "pyr23",
     "houseKid"
   ];
   var PYRAMID = {};
@@ -305,6 +315,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   })();
   var GIANT_ORBIT = { cx: 12, cz: 8.5, r: 20, speed: 3.0 };
+  /* v7.412: two giants, opposite each other on the orbit */
+  function isGiant(p) {
+    return !!p && (p.key === "houseGiant" ||
+      p.key === "houseGiant2");
+  }
   function pyramidKeyOf(p) {
     if (!p) return null;
     if (p.key) return p.key;
@@ -471,9 +486,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   }
   function updateGiantOrbit(clone, dt, now) {
-    if (clone._orbitA == null) clone._orbitA = 0;
-    clone._orbitA += dt * GIANT_ORBIT.speed / GIANT_ORBIT.r;
-    var a = clone._orbitA;
+    /* Angle comes from the clock, not integration: the
+       second giant loads after the first, and integrating
+       from each load moment would drift the pair away
+       from exactly opposite (half a turn apart). */
+    var a = now * 0.001 * GIANT_ORBIT.speed / GIANT_ORBIT.r +
+      (clone.key === "houseGiant2" ? Math.PI : 0);
+    clone._orbitA = a;
     clone.x = GIANT_ORBIT.cx + Math.cos(a) * GIANT_ORBIT.r;
     clone.z = GIANT_ORBIT.cz + Math.sin(a) * GIANT_ORBIT.r;
     clone.dir = Math.atan2(Math.cos(a), -Math.sin(a));
@@ -519,14 +538,76 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         Math.atan2(-Math.cos(clone.dir), Math.sin(clone.dir));
     }
   }
+  /* v7.409 (Shoma 2026-12-19 16:18-16:19): ten sky flyers.
+     Each is one fifth the giant (scale 0.59634, 3.72m),
+     evenly spaced on a radius-10m circle (halfway
+     between the pyramid centre and the giant's 20m),
+     bodies 10m up, circling opposite the giant in the
+     Superman flight pose. The clip's hips sit about
+     2.92m above the root at this scale (FK measured on
+     the payload), so the root rides at y=7.08 and the
+     body itself is at 10m; _groundY reports 10 for
+     state. Mode is "fly" and personSupportMode returns
+     "air": no walking, no ground snap, no footsteps.
+     They are not walkers, not saved, not collided with
+     and not tap targets. */
+  var FLYER_ORBIT = { cx: 12, cz: 8.5, r: 10, y: 10,
+    rootY: 7.08, speed: 5.0, count: 10 };
+  function isSkyFlyer(p) {
+    return !!p && typeof p.key === "string" &&
+      p.key.indexOf("skyFlyer") === 0;
+  }
+  function updateFlyerOrbit(clone, dt, now) {
+    /* Angle comes from the clock, not integration: the
+       ten models load one after another, and integrating
+       from each load moment would break the even spacing
+       by exactly the load stagger. */
+    var a = (clone._flyIdx || 0) * Math.PI * 2 /
+      FLYER_ORBIT.count -
+      now * 0.001 * FLYER_ORBIT.speed / FLYER_ORBIT.r;
+    clone._flyA = a;
+    clone.x = FLYER_ORBIT.cx + Math.cos(a) * FLYER_ORBIT.r;
+    clone.z = FLYER_ORBIT.cz + Math.sin(a) * FLYER_ORBIT.r;
+    clone.dir = Math.atan2(-Math.cos(a), Math.sin(a));
+    clone.mode = "fly";
+    clone.speedCur = FLYER_ORBIT.speed;
+    clone.speedGoal = FLYER_ORBIT.speed;
+    clone.blend = 1; clone._groundY = FLYER_ORBIT.y;
+    clone._rootY = 0; clone._dragY = 0; clone.goal = null;
+    clone.path = []; clone.finalGoal = null; clone._social = null;
+    clone._safeX = clone.x; clone._safeZ = clone.z;
+    if (clone._collider) {
+      clone._collider.x = clone.x; clone._collider.z = clone.z;
+    }
+    Object.keys(clone.clips).forEach(function (n) {
+      var g = clone.clips[n];
+      if (n === "FlyingForwardSuper") {
+        if (!g.isPlaying) g.start(true, 0.75);
+        g.speedRatio = 0.75;
+        g.setWeightForAllAnimatables(1);
+      } else g.setWeightForAllAnimatables(0);
+    });
+    clone.weight = 1;
+    if (clone.root) {
+      clone.root.position.set(OX - clone.x,
+        FLYER_ORBIT.rootY, clone.z - OZ);
+      clone.root.rotation.x = 0;
+      clone.root.rotation.y =
+        Math.atan2(-Math.cos(clone.dir), Math.sin(clone.dir));
+    }
+  }
   function lotInside(x, z, pad) {
     pad = pad || 0;
     return x >= LOT.x1 + pad && x <= LOT.x2 - pad &&
       z >= LOT.z1 + pad && z <= LOT.z2 - pad;
   }
   function lotSouthOutside(x, z) {
-    return x >= LOT.x1 + 0.4 && x <= LOT.x2 - 0.4 &&
-      z > LOT.z2 && z <= 19.6;
+    /* south apron, plus the road and the far side in front
+       of the gate (x2.4..9.4, z to 26.2) where the three
+       road Constantines live (Shoma 2026-12-19 16:12) */
+    return (x >= LOT.x1 + 0.4 && x <= LOT.x2 - 0.4 &&
+      z > LOT.z2 && z <= 19.6) ||
+      (x >= LOT.x1 + 0.4 && x <= 9.4 && z > 19.6 && z <= 26.2);
   }
   // v5.05 camp (Shoma 2026-12-13): vacant lot east of the
   // atelier, bright bonfire in the middle, 10 chairs radially
@@ -568,7 +649,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       colliderR: 0.26, walkClip: "Walking", walkNatural: 0.62,
       repertoire: ["Taunt", "FoldArms", "Charleston", "Dancing",
         "Taunt", "PickUp", "Throw", "Idle", "Moonwalk"] },
-    { key: "housePervert", clip: "Tired", x: 11.7, z: 8.15,
+    { key: "housePervert", clip: "Tired", x: 18.6, z: 4.2,
       dir: Math.PI, room: "living", persona: "pervert",
       height: 1.90, camY: 1.25, camRadius: 2.8, cruise: 0.55,
       scale: [0.274, 0.304, 0.274], tint: [1.0, 0.72, 0.68],
@@ -584,6 +665,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       scale: [2.9817, 2.9817, 2.9817], colliderR: 1.7,
       walkClip: "LevitateEntrance", walkNatural: 3.0,
       repertoire: ["LevitateEntrance"] },
+    { key: "houseGiant2", clip: "LevitateEntrance", x: -8, z: 8.5,
+      dir: -Math.PI / 2, room: "living", persona: "giant",
+      height: 18.6, camY: 12.5, camRadius: 28, cruise: 3.0,
+      scale: [2.9817, 2.9817, 2.9817], colliderR: 1.7,
+      walkClip: "LevitateEntrance", walkNatural: 3.0,
+      repertoire: ["LevitateEntrance"] },
     /* Multiplayer prototype (Shoma 2026-12-18 17:13): two
        remote bodies, same model tinted, hidden until a peer
        is in the room. Never NPCs, never saved. */
@@ -593,6 +680,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { key: "houseRemote2", clip: "Idle", x: 6.4, z: 13.2,
       dir: -Math.PI / 2, room: "entrance", remote: true,
       tint: [1.18, 0.86, 0.58], repertoire: ["Idle"] },
+    /* Road Constantines (Shoma 2026-12-19 16:12-16:13):
+       three bodies across the road in front of the gate,
+       for Shoma and friends to possess. Not pinned: when
+       nobody is operating them they free-roam the far side
+       (pickDest roadHome branch); possession is the normal
+       play-button search + tap. */
+    { key: "houseRoad1", clip: "Idle", x: 5.6, z: 24.1,
+      dir: -Math.PI / 2, room: "outside", light: true,
+      roadHome: true,
+      repertoire: ["Idle", "FoldArms", "Taunt", "Charleston",
+        "Idle"] },
+    { key: "houseRoad2", clip: "Idle", x: 7.0, z: 24.5,
+      dir: -Math.PI / 2, room: "outside", light: true,
+      roadHome: true,
+      repertoire: ["FoldArms", "Idle", "Taunt", "Idle"] },
+    { key: "houseRoad3", clip: "Idle", x: 8.4, z: 24.1,
+      dir: -Math.PI / 2, room: "outside", light: true,
+      roadHome: true,
+      repertoire: ["Taunt", "Idle", "Charleston", "FoldArms"] },
     { key: "pyr01", clip: "Idle", x: 10.575, z: 7.075,
       dir: Math.PI / 2, room: "living", light: true,
       repertoire: ["Idle", "Idle"] },
@@ -655,8 +761,41 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       repertoire: ["Taunt", "Idle"] },
     { key: "pyr21", clip: "Idle", x: 11.525, z: 8.975,
       dir: Math.PI / 2, room: "living", light: true,
-      repertoire: ["Idle", "Idle"] }
+      repertoire: ["Idle", "Idle"] },
+    /* v7.4xx (Shoma 2026-12-19 16:14): below the kid, every
+       pyramid body is a normal Constantine. pyr22/23/24 take
+       the slots person3 (first-generation), person4 (blue
+       clothes / bug) and housePervert (thin variant) held;
+       those three are placed separately and roam free. */
+    { key: "pyr22", clip: "Taunt", x: 10.575, z: 9.925,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Taunt", "Idle"] },
+    { key: "pyr23", clip: "Idle", x: 12.475, z: 8.975,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Idle", "Idle"] },
+    { key: "pyr24", clip: "FoldArms", x: 13.425, z: 9.925,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["FoldArms", "Idle"] }
   ];
+  /* v7.409: the ten sky flyers join as light clones (only
+     the flight clip / Idle / Walking kept, no shadow,
+     shared materials), evenly spaced to start. */
+  for (var skyFlyerI = 0; skyFlyerI < 10; skyFlyerI++) {
+    var skyFlyerA = skyFlyerI * Math.PI * 2 / 10;
+    HOUSE_CLONES.push({
+      key: "skyFlyer" + (skyFlyerI < 9 ? "0" : "") +
+        (skyFlyerI + 1),
+      clip: "FlyingForwardSuper",
+      x: 12 + Math.cos(skyFlyerA) * 10,
+      z: 8.5 + Math.sin(skyFlyerA) * 10,
+      dir: Math.atan2(-Math.cos(skyFlyerA),
+        Math.sin(skyFlyerA)),
+      room: "living", persona: "flyer", light: true,
+      height: 3.72, camY: 10, camRadius: 9, cruise: 5.0,
+      scale: [0.59634, 0.59634, 0.59634], colliderR: 0.5,
+      walkClip: "FlyingForwardSuper", walkNatural: 5.0,
+      repertoire: ["FlyingForwardSuper"] });
+  }
   // SCALE STANDARD (v4.82): 1 world unit = 1 metre. The person is
   // PERSON_H = 1.86m tall and every object is sized in real metres
   // against that height (sketchbook 0.32m, mug 0.095m, chair seat
@@ -2839,8 +2978,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        not only to the main three. */
     if (typeof houseConstantines !== "undefined" && houseConstantines)
       houseConstantines.forEach(function (c) {
-        if (c.ready && c.root && c.key !== "houseGiant" &&
-            !pyramidPinned(c))
+        if (c.ready && c.root && !isGiant(c) &&
+            !isSkyFlyer(c) && !pyramidPinned(c))
           addDef(c.key, c, c.root, c.bones || _emptyBones, true);
       });
     /* a held cushion is part of the holder's silhouette: it
@@ -3107,7 +3246,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return best;
   }
   function personSupportMode(p) {
-    if (p.key === "houseGiant") return "air";
+    if (isGiant(p) || isSkyFlyer(p)) return "air";
     if (pyramidPinned(p)) return "support";
     if (p.mode === "drag" || p.mode === "perch") return "held";
     if (p._air) return "air";
@@ -9599,8 +9738,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       /* inside the lot, or out through the gate to the south
          apron; never through a wall, never lost outside */
       if (!lotInside(p.x, p.z, 0.34) && !lotSouthOutside(p.x, p.z)) {
-        p.x = Math.max(LOT.x1 + 0.34, Math.min(LOT.x2 - 0.34, p.x));
-        p.z = Math.max(LOT.z1 + 0.34, Math.min(LOT.z2 - 0.34, p.z));
+        if (p.z > LOT.z2) {
+          /* south of the lot: stay south (apron / road / far
+             side), clamped to that region's own bounds */
+          p.z = Math.min(p.z, 26.2);
+          var southMaxX = p.z > 19.6 ? 9.4 : LOT.x2 - 0.4;
+          p.x = Math.max(LOT.x1 + 0.4, Math.min(southMaxX, p.x));
+        } else {
+          p.x = Math.max(LOT.x1 + 0.4, Math.min(LOT.x2 - 0.4, p.x));
+          p.z = Math.max(LOT.z1 + 0.34, Math.min(LOT.z2 - 0.34, p.z));
+        }
       }
       return;
     }
@@ -10369,7 +10516,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (typeof person5 !== "undefined" && person5) list.push(person5);
     if (typeof houseConstantines !== "undefined" && houseConstantines)
       houseConstantines.forEach(function (c) {
-        if (!c.remote && c.key !== "houseGiant") list.push(c); });
+        if (!c.remote && !isGiant(c) &&
+            !isSkyFlyer(c)) list.push(c); });
     return list;
   }
   function movePerson(p, dt) {
@@ -10498,6 +10646,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { key: "lotCornerSE", room: "atelier", x: 20, z: 13, w: 1.2 }
   ];
   function pickDest(p) {
+    if (p.roadHome) {
+      /* free action stays on the far side of the road in
+         front of the gate, so the three stay findable */
+      for (var rt = 0; rt < 40; rt++) {
+        var rx = 3.2 + Math.random() * 5.8;
+        var rz = 23.4 + Math.random() * 2.2;
+        if (Math.hypot(rx - p.x, rz - p.z) < 1.2) continue;
+        if (!clearPoint(rx, rz, false)) continue;
+        var rOcc = false;
+        allWalkers().forEach(function (q) {
+          if (q !== p && Math.hypot(q.x - rx, q.z - rz) < 0.95)
+            rOcc = true;
+        });
+        if (rOcc) continue;
+        if (!routePts(p, { x: rx, z: rz })) continue;
+        return { x: rx, z: rz, room: "outside",
+          label: "roadFar" };
+      }
+      return { x: 7.0, z: 24.3, room: "outside",
+        label: "roadFar" };
+    }
     var cur = roomAt(p.x, p.z);
     function odorFactor(k) {
       if (typeof lifeState === "undefined" || !lifeState) return 1;
@@ -11181,7 +11350,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      again. Height 1.0 model units -> 1.86m, faces +Z like v1. */
   var person3Root = new TransformNode("person3", scene);
   var person3 = {
-    x: LOT_MODE ? 6 : CAMP_CHAIRS[0].x, z: LOT_MODE ? 7 : CAMP_CHAIRS[0].z, dir: CAMP_CHAIRS[0].dir,
+    x: LOT_MODE ? 4.6 : CAMP_CHAIRS[0].x, z: LOT_MODE ? 12.8 : CAMP_CHAIRS[0].z, dir: CAMP_CHAIRS[0].dir,
     mode: "idle", modeUntil: performance.now() + 1200, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.72, blend: 0,
     _camp: !LOT_MODE, _campChair: 0, _campSit: !LOT_MODE, _campPending: null,
@@ -11346,7 +11515,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var H_WALK_NATURAL = 1.25;
   var person4Root = new TransformNode("person4", scene);
   var person4 = {
-    x: LOT_MODE ? 12 : CAMP_CHAIRS[3].x, z: LOT_MODE ? 9 : CAMP_CHAIRS[3].z, dir: CAMP_CHAIRS[3].dir,
+    x: LOT_MODE ? 19.4 : CAMP_CHAIRS[3].x, z: LOT_MODE ? 12.8 : CAMP_CHAIRS[3].z, dir: CAMP_CHAIRS[3].dir,
     mode: "idle", modeUntil: performance.now() + 3000, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.85, blend: 0,
     digBlend: 0, digUntil: 0,
@@ -11516,6 +11685,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       player: !!c.player, remote: !!c.remote,
       _mp: null, _mpName: "", _mpAt: 0,
       persona: c.persona || "constantine", light: !!c.light,
+      roadHome: !!c.roadHome,
       height: c.height || 1.86, camY: c.camY || 1.25,
       camRadius: c.camRadius || 2.8, scale: c.scale || null,
       tint: c.tint || null, repertoire: c.repertoire || null,
@@ -11528,6 +11698,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       mode: "idle", goal: null, path: [], finalGoal: null,
       speedCur: 0, speedGoal: 0, cruise: c.cruise || 0.8, blend: 0,
       _social: null, _socialUntil: 0, _avoidKidUntil: 0,
+      _flyIdx: c.key.indexOf("skyFlyer") === 0
+        ? parseInt(c.key.slice(8), 10) - 1 : 0,
       nextDrop: performance.now() + 9000 + i * 5200 };
   });
   function clonePlanToWorld(clone) {
@@ -11622,7 +11794,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function loadPerson5() {
     function getB64() { return window.HV_PERSON5_B64 ? Promise.resolve(window.HV_PERSON5_B64)
-      : fetch("hv-person5-b64.js?v=7406").then(function (r) {
+      : fetch("hv-person5-b64.js?v=7411").then(function (r) {
           if (!r.ok) throw new Error("person5 " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_PERSON5_B64; }); }
@@ -11738,7 +11910,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
                30 bodies cheap */
             Object.keys(clone.clips).forEach(function (n) {
               if (n !== clone.clip && n !== "Idle" &&
-                  n !== "Walking") {
+                  n !== "Walking" &&
+                  !(clone.repertoire &&
+                    clone.repertoire.indexOf(n) >= 0)) {
                 try { clone.clips[n].dispose(); } catch (e) {}
                 delete clone.clips[n];
               }
@@ -12119,8 +12293,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         updatePlayClone(clone, dt, now, heldClone);
         return;
       }
-      if (clone.key === "houseGiant") {
+      if (isGiant(clone)) {
         updateGiantOrbit(clone, dt, now);
+        return;
+      }
+      if (isSkyFlyer(clone)) {
+        updateFlyerOrbit(clone, dt, now);
         return;
       }
       var pyrPinned = pyramidPinned(clone);
@@ -18802,6 +18980,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     Dancing: { start: "stand", end: "stand", rootMotion: "removed (detrended)", contact: null, interruptible: true, source: "Mixamo Dancing, trimmed 126f, keys /6", note: "boredom > 82, rare" },
     Moonwalk: { start: "stand", end: "stand", rootMotion: "removed (detrended)", contact: null, interruptible: true, source: "Mixamo Moonwalk, 32f, keys /3", note: "boredom > 82, rare" },
     LevitateEntrance: { start: "float", end: "float", rootMotion: "hip kept (bobbing float)", contact: null, interruptible: true, source: "Mesh2Motion Levitate_Entrance_RT, CC0, local-rotation copy", note: "giant orbit only (v7.406)" },
+    FlyingForwardSuper: { start: "fly", end: "fly", rootMotion: "hip kept (prone flight)", contact: null, interruptible: true, source: "Mesh2Motion Flying_Forward_Super_RT, CC0, local-rotation copy, neck/head pitched so the face points forward", note: "sky flyers only (v7.409)" },
     Angry: { start: "stand", end: "stand", rootMotion: "removed (detrended)", contact: null, interruptible: true, source: "Mixamo Angry Gesture, trimmed 96f, keys /6", note: "fight approach" },
     HeadHit: { start: "stand", end: "stagger", rootMotion: "removed (detrended)", contact: "strike contact", interruptible: false, source: "Mixamo Head Hit, 47f, keys /3" },
     Sleep: { start: "lying", end: "lying", rootMotion: "detrended", contact: "bed anchor", interruptible: false, source: "Mesh2Motion Sleeping, keys /2", note: "replaces pitch-back hack for person5" },
@@ -20813,11 +20992,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     person3: 1, person4: 1, person5: 1, houseTaunt: 1,
     houseGuitar: 1, houseCharleston: 1, houseKid: 1,
     housePervert: 1, housePlayer: 1,
+    houseRoad1: 1, houseRoad2: 1, houseRoad3: 1,
     pyr01: 1, pyr02: 1, pyr03: 1, pyr04: 1, pyr05: 1,
     pyr06: 1, pyr07: 1, pyr08: 1, pyr09: 1, pyr10: 1,
     pyr11: 1, pyr12: 1, pyr13: 1, pyr14: 1, pyr15: 1,
     pyr16: 1, pyr17: 1, pyr18: 1, pyr19: 1, pyr20: 1,
-    pyr21: 1
+    pyr21: 1, pyr22: 1, pyr23: 1, pyr24: 1
   };
   var PLAY_NAMES = {
     person4: "きっちりした住人"
@@ -22322,7 +22502,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           scale: c.scale, cruise: c.cruise,
           x: +c.x.toFixed(2),
           z: +c.z.toFixed(2), y: +(c._groundY || 0).toFixed(2),
-          remote: !!c.remote, giant: c.key === "houseGiant",
+          remote: !!c.remote, giant: isGiant(c),
+          flyer: isSkyFlyer(c),
           mode: c.mode,
           room: roomAt(c.x, c.z), ready: c.ready, error: c.error,
           clips: Object.keys(c.clips),
@@ -23464,7 +23645,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       { key: "person3", p: person3 }, { key: "person4", p: person4 },
       { key: "person5", p: person5 }];
     houseConstantines.forEach(function (c) {
-      if (!c.remote && c.key !== "houseGiant")
+      if (!c.remote && !isGiant(c) &&
+          !isSkyFlyer(c))
         list.push({ key: c.key, p: c });
     });
     return list;
