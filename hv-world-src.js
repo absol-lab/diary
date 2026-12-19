@@ -21668,7 +21668,70 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         textures: scene.textures ? scene.textures.length : null,
         materials: scene.materials.length,
         lights: scene.lights.length,
-        qualityLevel: qualityLevel, frameIntervalMs: frameIntervalMs };
+        qualityLevel: qualityLevel, frameIntervalMs: frameIntervalMs,
+        /* v7.391 (Shoma 2026-12-19 13:34「診断の性能に全て
+           かかってるよ」): raw audit facts for the settings
+           diagnosis. Depth order is checked numerically here:
+           whether the depth buffer survives rendering groups
+           1-3 (window/tub penetration, BUG-320), how many
+           visible meshes sit in each group, how many
+           transparent materials skip depth writing, and
+           whether every floor-tagged mesh's enabled state
+           matches the floor mode (roof left on in 1F/2F,
+           BUG-321). Read-only; runs only when asked. */
+        audit: (function () {
+          var g = [0, 0, 0, 0];
+          var fl = { roof: 0, roofOn: 0, lower: 0, lowerOn: 0,
+            upper: 0, upperOn: 0 };
+          var flBad = 0;
+          scene.meshes.forEach(function (m) {
+            var on = !m.isEnabled || m.isEnabled();
+            if (on && m.isVisible !== false) {
+              var id = m.renderingGroupId || 0;
+              if (id >= 0 && id < 4) g[id]++;
+            }
+            var f = m.metadata && m.metadata.fl;
+            if (f && fl[f] != null) {
+              fl[f]++; if (on) fl[f + "On"]++;
+              var want = f === "roof" ? floorMode === "both"
+                : (floorMode === "both" ||
+                   (floorMode === "1F" && f === "lower") ||
+                   (floorMode === "2F" && f === "upper"));
+              if (on !== want) flBad++;
+            }
+          });
+          var dc = [1, 2, 3].map(function (i) {
+            try {
+              var s = scene.getAutoClearDepthStencilSetup
+                ? scene.getAutoClearDepthStencilSetup(i)
+                : (scene._renderingManager &&
+                   scene._renderingManager
+                     .getAutoClearDepthStencilSetup
+                   ? scene._renderingManager
+                       .getAutoClearDepthStencilSetup(i)
+                   : null);
+              return s ? !!s.autoClear : null;
+            } catch (e) { return null; }
+          });
+          var tn = 0, tnd = 0;
+          scene.materials.forEach(function (m) {
+            if (m.alpha != null && m.alpha < 0.99) {
+              tn++; if (m.depthWrite === false) tnd++;
+            }
+          });
+          var am = 0;
+          try { am = scene.getActiveMeshes().length; } catch (e) {}
+          return { groups: g, depthClear: dc,
+            transparentMats: tn, transparentNoDepth: tnd,
+            floor: fl, floorMismatch: flBad,
+            floorMode: floorMode, wallMode: wallMode,
+            windows: { loaded: !!windowState.loaded,
+              units: windowState.units || 0,
+              error: windowState.error || null },
+            roofAlpha: hnRoofMats.length
+              ? hnRoofMats[0].alpha : null,
+            activeMeshes: am };
+        })() };
     },
     debugStepWorldFast: function (seconds, renderEvery) {
       // verification: same stepping as debugStepWorld, rendering

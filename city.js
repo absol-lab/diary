@@ -30937,6 +30937,17 @@ var pillPrevNav=null; /* v7.14 (Shoma 14:17): pill tabs live
    current while open, and closing hands the mark back to
    the tab he came from. Leaving is the pill tabs now --
    the top-right x is gone. */
+/* v7.391 (Shoma 2026-12-19 13:34): read-only city facts for
+   the settings diagnosis -- which view is active, whether
+   helicopters are flying and boardable-state is sane,
+   whether the train interior is up. Numbers only. */
+window.__damplowCityDiag=function(){
+ var flying=0;try{flying=gzHelis.filter(function(h){return h.state&&h.state!=="off";}).length;}catch(e){}
+ return {open:!!window.__damplowCityOpen,viewMode:viewMode,
+  streetMode:!!streetMode,heliView:!!(streetCam&&streetCam.heli),
+  heliArm:!!heliArm,helisFlying:flying,
+  trainInterior:!!trainInterior,interior:!!interior};
+};
 window.openSimCity=function(){
  window.__damplowCityOpen=true; /* v5.84: pause 3D world behind city */
  document.body.classList.add("city-open");

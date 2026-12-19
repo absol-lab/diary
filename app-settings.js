@@ -314,6 +314,7 @@ async function dataDiagRefresh(){
   else if(world&&!world.frames&&!world.warmup) problems.push('家は起動したが、まだ1コマも描けていない。次にすること：少し待って診断を更新する。残るなら結果をコピーして送る。');
   const furnBtns=document.querySelectorAll('.hv-furn-btn').length;
   if(furnBtns>1) problems.push('「家具」ボタンが'+furnBtns+'個に増えている（読み込みのやり直しで残り物が積み重なった形）。次にすること：アプリを開き直して1個に戻るか見る。');
+  if(bootDone&&!window.HVBGM) problems.push('音楽の仕組みが起動していない（音楽ボタンが消えている可能性がある）。次にすること：「まとめて診断」の結果をコピーして送る。');
   const recErrs=window.__damplowErrors||[];
   if(recErrs.length) problems.push('エラー記録が'+recErrs.length+'件ある（最後：'+String(recErrs[recErrs.length-1].msg||'').slice(0,120)+'）。次にすること：「まとめて診断」の結果をコピーして送る。');
   if(causeEl) causeEl.innerHTML=causes.length?causes.map(esc).join('<br>'):'大きな原因候補は見当たらない。';
@@ -407,8 +408,79 @@ async function dataRunFullDiag(){
     dataCheck(list,'住人の埋まり',buried.length===0,
       '確認した住人 '+people.length+'人／床より下にいる住人 '+buried.length+'人'+(buried.length?'（'+buried.map(function(p){return p[0]+' 高さ'+p[1].y;}).join('、')+'）':''),
       '高さの決め方が崩れて床に埋まっている可能性','この結果をそのまま報告する。誰がどこで埋まっているかも伝える');
+    /* v7.391 (Shoma 2026-12-19 13:34「診断の性能に全て
+       かかってるよ」): audit the invariants behind today's
+       bugs numerically, so a broken state names itself
+       instead of reading as fine. Depth order (BUG-320):
+       the depth buffer must survive rendering groups 1-3,
+       or windows/tub water draw over the roof. Floor mode
+       (BUG-321): every floor-tagged mesh's enabled state
+       must match the mode. Play character (v7.384): the
+       body being controlled must be the saved choice.
+       Buttons (BUG-319/286): no duplicated toolbar
+       buttons, music button present. City: view/heli/train
+       state readable. */
+    const audit=(diag.world&&diag.world.audit)||null;
+    if(audit){
+      const dcBad=(audit.depthClear||[]).filter(function(v){return v===true;}).length;
+      const dcUnknown=(audit.depthClear||[]).filter(function(v){return v==null;}).length;
+      dataCheck(list,'前後関係（奥行き）',dcBad===0,
+        '描画の層ごとの部品数 '+(audit.groups||[]).join('/')+'／層の切替で奥行きが消える層 '+(dcBad?dcBad+'つ（窓や湯船が屋根を貫通して見える形）':'なし')+(dcUnknown?'／確認できない層 '+dcUnknown+'つ':'')+'／透明な素材 '+(audit.transparentMats||0)+'（奥行きを書かないもの '+(audit.transparentNoDepth||0)+'）／描画中の部品 '+(audit.activeMeshes||0),
+        '層が切り替わる時に奥行きの記録が消えると、後ろの窓や湯船が手前の屋根・壁に隠れなくなる',
+        'この結果をそのまま報告する。全体表示で屋根の上に窓や湯船が見えるかも伝える');
+      const fl=audit.floor||{};
+      dataCheck(list,'階層表示の整合',(audit.floorMismatch||0)===0,
+        '階層 '+(audit.floorMode||'不明')+'／屋根 '+(fl.roofOn||0)+'/'+(fl.roof||0)+' 表示中／1階 '+(fl.lowerOn||0)+'/'+(fl.lower||0)+'／2階 '+(fl.upperOn||0)+'/'+(fl.upper||0)+'／合っていない部品 '+(audit.floorMismatch||0)+'個',
+        '1階・2階表示で屋根が残っている、全体表示で消えている部品がある、などの残り物',
+        '全体／1階／2階を切り替えて見え方が追随するか見る。残るならこの結果を報告する');
+      const win=audit.windows||{};
+      dataCheck(list,'窓',!win.error&&(win.loaded||(payload.active||0)>0||(payload.queued||0)>0),
+        win.loaded?('読み込み済み／窓の部品 '+(win.units||0)+'個'):('まだ読み込めていない'+(win.error?'（'+String(win.error).slice(0,80)+'）':'（読み込み待ち）')),
+        '窓の素材が読み込めていないと、窓が浮いたり消えたりする',
+        '少し待って診断を更新する。残るならこの結果を報告する');
+    }else if(window.HVWorld){
+      dataCheck(list,'前後関係（奥行き）',false,'家の監査情報を読めなかった（古い部品が混ざっている可能性）','版の混在で診断の材料が揃っていない','アプリを開き直して版を揃える');
+    }
+    const play=houseState.play||{};
+    let savedPlay=null; try{ savedPlay=localStorage.getItem('hvPlayKey1'); }catch(e){}
+    dataCheck(list,'操作キャラ',!savedPlay||!play.key||savedPlay===play.key,
+      'いま操作している体 '+(play.key||'不明')+'／保存されている選択 '+(savedPlay||'なし')+'／視点 '+(play.view||'不明'),
+      '選んだキャラではなく別の体に戻っている形（タップが今の体に吸われた、古い保存で上書きされた）',
+      '「操作」を押して住人をタップし、乗り移れるか見る。戻るならこの結果を報告する');
   }else if(window.HVWorld){
     dataCheck(list,'壁・階層の表示',false,'家の状態を読めなかった'+(stateErr?'（'+stateErr+'）':''),'家の初期化が途中で止まっている可能性','アプリを開き直す。直らなければこの結果をそのまま報告する');
+  }
+  /* v7.391: leftover buttons and the music button. On
+     2026-12-19 the furniture button stacked 6x (BUG-319)
+     and earlier the music button vanished entirely
+     (BUG-286); both are plain DOM facts. */
+  const btnLabels={};
+  document.querySelectorAll('button').forEach(function(b){
+    const t=(b.textContent||'').trim();
+    if(['家具','操作','全体','1階','2階'].indexOf(t)>=0) btnLabels[t]=(btnLabels[t]||0)+1;
+  });
+  const dupBtns=Object.keys(btnLabels).filter(function(k){return btnLabels[k]>1;});
+  const furnN=document.querySelectorAll('.hv-furn-btn').length;
+  dataCheck(list,'ボタンの残り物',dupBtns.length===0&&furnN<=1,
+    '左道具欄のボタン '+Object.keys(btnLabels).map(function(k){return k+'×'+btnLabels[k];}).join('、')+'／「家具」ボタン '+furnN+'個',
+    '読み込みのやり直しでボタンが積み重なっている形',
+    'アプリを開き直して1個に戻るか見る。残るならこの結果を報告する');
+  let bgmTracks=null,bgmBtnInDom=false;
+  try{
+    if(window.HVBGM){
+      bgmBtnInDom=!!(HVBGM.btn&&document.contains(HVBGM.btn));
+      if(HVBGM.getTracks) bgmTracks=HVBGM.getTracks().length;
+    }
+  }catch(e){}
+  dataCheck(list,'音楽ボタン',!!window.HVBGM&&bgmBtnInDom&&(bgmTracks==null||bgmTracks>0),
+    window.HVBGM?('音楽の仕組み あり／ボタン '+(bgmBtnInDom?'画面にある':'画面に無い')+'／見えている曲 '+(bgmTracks==null?'不明':bgmTracks+'曲')):'音楽の仕組みが起動していない',
+    '音楽パネルの組み立てが途中で止まると、ボタンごと消える',
+    '家を開いて左道具欄に音楽ボタンがあるか見る。無いならこの結果を報告する');
+  let cityDiag=null; try{ if(window.__damplowCityDiag) cityDiag=__damplowCityDiag(); }catch(e){}
+  if(cityDiag){
+    dataCheck(list,'街（Dampcity）',true,
+      (cityDiag.open?'表示中':'非表示')+'／視点 '+(cityDiag.heliView?'ヘリ':cityDiag.streetMode?'街・幽霊':cityDiag.viewMode)+'／飛んでいるヘリ '+cityDiag.helisFlying+'機'+(cityDiag.heliArm?'／ヘリ選択待ち':'')+'／電車内 '+(cityDiag.trainInterior?'表示中':'なし'),
+      '','');
   }
   const errs=window.__damplowErrors||[];
   const worldErrs=(world.errors||0)+(world.lastError?1:0);
