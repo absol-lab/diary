@@ -501,6 +501,47 @@ async function dataCopyFullDiag(btn){
   try{ await navigator.clipboard.writeText(dataFullDiagText); if(btn)btn.textContent='コピーした'; }
   catch(e){ const t=document.createElement('textarea'); t.value=dataFullDiagText; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); if(btn)btn.textContent='コピーした'; }
 }
+/* v7.444 (Shoma 2026-12-20 08:24): a device that lost its owner
+   connection (shortcut re-add / storage reset) or entered on
+   the friend link had no in-app way back: the drive panel only
+   offered a raw secret field, or for guests only disconnect.
+   Paste the owner link here, same validation as the start
+   screen row; it installs unverified and the relay ping in
+   app-sync verifies it before personal sections return. */
+function damplowOwnerLinkBoxHTML(){
+  return '<div class="setbox" style="margin-top:12px">'+
+    '<div class="setlabel">本人用リンクを接続</div>'+
+    '<div class="syncstat">日記・Todo・メモ・人間的魅力・家計簿は消えていません。本人接続が切れている間だけ隠れています。本人用リンクを貼って接続すると戻ります。</div>'+
+    '<input class="textin" id="ownerlinkpaste" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="本人用リンクを貼る" style="margin-top:8px">'+
+    '<div class="setrow"><button class="btn primary" onclick="damplowOwnerLinkConnect()">本人用リンクで接続</button></div>'+
+    '<div class="syncstat" id="ownerlinkpastestat"></div>'+
+    '</div>';
+}
+function damplowOwnerLinkConnect(){
+  const input=document.getElementById('ownerlinkpaste');
+  const stat=document.getElementById('ownerlinkpastestat');
+  const raw=input?input.value.trim():'';
+  if(input) input.value='';
+  const m=raw.match(/[#&]damplow-owner=([^&\s]+)/);
+  if(!m){ if(stat) stat.textContent='本人用リンクを貼ってください。友人用リンクでは本人接続できません。'; return; }
+  let payload=null;
+  try{
+    let b64=decodeURIComponent(m[1]).replace(/-/g,'+').replace(/_/g,'/');
+    while(b64.length%4) b64+='=';
+    const bin=atob(b64), bytes=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+    payload=JSON.parse(new TextDecoder().decode(bytes));
+  }catch(e){ payload=null; }
+  const url=payload&&payload.url?String(payload.url):RELAY_URL_DEFAULT;
+  if(!payload||!payload.secret||!/^https:\/\/script\.google\.com\//.test(url)){
+    if(stat) stat.textContent='リンクを読み取れませんでした。もう一度コピーして貼ってください。';
+    return;
+  }
+  try{ localStorage.setItem('diaryStandalone.relay',
+    JSON.stringify({url:url,secret:String(payload.secret),verified:false})); }catch(e){}
+  if(stat) stat.textContent='本人接続を保存しました。確認のため読み直します。';
+  setTimeout(function(){ location.reload(); },600);
+}
 function renderSettingsMain(){
   $('settingsmain').innerHTML =
     '<div class="groupcard">'+
@@ -1426,7 +1467,7 @@ function renderSettingsPanel(){
         '<div class="syncstat">音楽・映像などの素材取得だけに使う形です。日記・Todo・メモ・人間的魅力・家計簿はこの端末に表示されません。</div>'+
         '<div class="setrow"><button class="btn" onclick="relayClear()">友人用接続を解除</button></div>'+
         '<div class="syncstat" id="relaystat"></div>'+
-        '</div>');
+        '</div>'+damplowOwnerLinkBoxHTML());
       renderSyncStatus();
       return;
     }
@@ -1443,6 +1484,7 @@ function renderSettingsPanel(){
       '<div class="setrow"><button class="btn primary" onclick="relaySaveAndTest()">保存して接続テスト</button>'+(relayCfg() ? '<button class="btn" onclick="relayClear()">中継を解除</button>' : '')+'</div>'+
       '<div class="syncstat" id="relaystat">'+(relayCfg() ? (damplowPersonalVisible() ? '設定済み' : '接続確認待ち') : '未設定')+'</div>'+
       '</div>'+
+      (damplowPersonalVisible() ? '' : damplowOwnerLinkBoxHTML())+
       (damplowPersonalVisible() ?
       '<div class="setbox" style="margin-top:12px">'+
       '<div class="setlabel">友人用共有</div>'+

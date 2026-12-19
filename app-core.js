@@ -1075,8 +1075,28 @@ function damplowModeDetail(){
     ? '日記・Todo・メモ・人間的魅力・家計簿が見える状態です。'
     : '日記・Todo・メモ・人間的魅力・家計簿は見えない状態です。';
 }
+/* v7.444: developer mode without a verified owner connection
+   (shortcut re-add / storage reset / friend link) hides the
+   personal sections by design. Say so on screen and route to
+   the owner-link paste instead of silently vanishing them.
+   The visibility rule itself is unchanged. */
+function damplowOpenOwnerConnect(){
+  if(typeof showView==='function') showView('settings');
+  if(typeof openSettingsPanel==='function') openSettingsPanel('drive');
+}
 function damplowApplyPersonalVisibility(){
   const visible=damplowPersonalVisible();
+  const notice=document.getElementById('damplowOwnerNotice');
+  if(notice){
+    const show=damplowDeveloperMode() && !visible;
+    notice.hidden=!show;
+    if(show){
+      const t=document.getElementById('damplowOwnerNoticeText');
+      if(t) t.textContent=damplowGuestMode()
+        ? '今は友人用リンクで入っているため、日記・Todo・メモ・人間的魅力・家計簿を隠しています。本人用リンクを接続すると戻ります。START後のパスワードも本人接続の時だけ出ます。'
+        : 'この端末の本人接続が切れているため、日記・Todo・メモ・人間的魅力・家計簿を隠しています。本人用リンクを接続すると戻ります。START後のパスワードも本人接続の時だけ出ます。';
+    }
+  }
   document.body.classList.toggle('personal-hidden', !visible);
   document.body.classList.toggle('damplow-guest', damplowGuestMode());
   document.body.classList.toggle('damplow-developer', damplowDeveloperMode());
