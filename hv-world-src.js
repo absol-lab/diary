@@ -391,10 +391,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       z >= zone.z1 && z <= zone.z2;
   }
   var GIANT_ORBIT = { cx: 12, cz: 8.5, r: 20, speed: 3.0 };
-  /* v7.412: two giants, opposite each other on the orbit */
+  /* Four giants, evenly spaced by quarter turns on the
+     orbit (Shoma 2026-12-19 18:16). The phase comes from
+     this table and the angle from the clock, so load order
+     cannot drift the spacing. */
+  var GIANT_PHASES = { houseGiant: 0,
+    houseGiant2: Math.PI / 2, houseGiant3: Math.PI,
+    houseGiant4: Math.PI * 3 / 2 };
   function isGiant(p) {
-    return !!p && (p.key === "houseGiant" ||
-      p.key === "houseGiant2");
+    return !!p && GIANT_PHASES[p.key] !== undefined;
+  }
+  /* v7.426 (Shoma 2026-12-19 18:02): ten mini
+     Constantines, half the kid's size (0.56m), released
+     inside the lot. Very fast (cruise 4.3-5.02m/s),
+     lot-only destinations, immediate restart on arrival,
+     and a proximity Siuuu shout (adopted clip 18:03). */
+  function isMini(p) {
+    return !!p && !!p.miniHome;
   }
   function pyramidKeyOf(p) {
     if (!p) return null;
@@ -581,11 +594,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function updateGiantOrbit(clone, dt, now) {
     /* Angle comes from the clock, not integration: the
-       second giant loads after the first, and integrating
-       from each load moment would drift the pair away
-       from exactly opposite (half a turn apart). */
+       giants load one after another, and integrating from
+       each load moment would drift them away from their
+       quarter-turn spacing. */
     var a = now * 0.001 * GIANT_ORBIT.speed / GIANT_ORBIT.r +
-      (clone.key === "houseGiant2" ? Math.PI : 0);
+      (GIANT_PHASES[clone.key] || 0);
     clone._orbitA = a;
     clone.x = GIANT_ORBIT.cx + Math.cos(a) * GIANT_ORBIT.r;
     clone.z = GIANT_ORBIT.cz + Math.sin(a) * GIANT_ORBIT.r;
@@ -998,8 +1011,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       scale: [2.9817, 2.9817, 2.9817], colliderR: 1.7,
       walkClip: "LevitateEntrance", walkNatural: 3.0,
       repertoire: ["LevitateEntrance"] },
-    { key: "houseGiant2", clip: "LevitateEntrance", x: -8, z: 8.5,
+    { key: "houseGiant2", clip: "LevitateEntrance", x: 12, z: 28.5,
+      dir: Math.PI, room: "living", persona: "giant",
+      height: 18.6, camY: 12.5, camRadius: 28, cruise: 3.0,
+      scale: [2.9817, 2.9817, 2.9817], colliderR: 1.7,
+      walkClip: "LevitateEntrance", walkNatural: 3.0,
+      repertoire: ["LevitateEntrance"] },
+    { key: "houseGiant3", clip: "LevitateEntrance", x: -8, z: 8.5,
       dir: -Math.PI / 2, room: "living", persona: "giant",
+      height: 18.6, camY: 12.5, camRadius: 28, cruise: 3.0,
+      scale: [2.9817, 2.9817, 2.9817], colliderR: 1.7,
+      walkClip: "LevitateEntrance", walkNatural: 3.0,
+      repertoire: ["LevitateEntrance"] },
+    { key: "houseGiant4", clip: "LevitateEntrance", x: 12, z: -11.5,
+      dir: 0, room: "living", persona: "giant",
       height: 18.6, camY: 12.5, camRadius: 28, cruise: 3.0,
       scale: [2.9817, 2.9817, 2.9817], colliderR: 1.7,
       walkClip: "LevitateEntrance", walkNatural: 3.0,
@@ -1147,6 +1172,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       scale: [0.59634, 0.59634, 0.59634], colliderR: 0.5,
       walkClip: "FlyingForwardSuper", walkNatural: 2.5,
       repertoire: ["FlyingForwardSuper"] });
+  }
+  /* v7.426: the ten minis. Half the kid in every measure
+     (height 1.12->0.56, scale halved, collider halved),
+     same tint, light clones, scattered on a ring around
+     the pyramid inside the lot. */
+  for (var miniI = 0; miniI < 10; miniI++) {
+    var miniA = miniI * Math.PI * 2 / 10 + 0.31;
+    HOUSE_CLONES.push({
+      key: "mini" + (miniI < 9 ? "0" : "") + (miniI + 1),
+      clip: "Walking",
+      x: 12 + Math.cos(miniA) * 6.5,
+      z: 8.5 + Math.sin(miniA) * 4.2,
+      dir: miniA + Math.PI / 2,
+      room: "living", persona: "mini", light: true,
+      miniHome: true,
+      height: 0.56, camY: 0.36, camRadius: 1.1,
+      cruise: 4.3 + (miniI % 5) * 0.18,
+      scale: [0.105, 0.08975, 0.105],
+      tint: [0.78, 0.88, 1.0], colliderR: 0.13,
+      walkClip: "Walking", walkNatural: 1.35,
+      repertoire: ["Walking", "Idle"] });
   }
   // SCALE STANDARD (v4.82): 1 world unit = 1 metre. The person is
   // PERSON_H = 1.86m tall and every object is sized in real metres
@@ -2546,9 +2592,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var canopy = lotBox("lotGateCanopy", 2.3, 0.07, 0.95,
       LOT.gateX, 2.44, LOT.z2, cap, true);
     canopy.rotation.x = 0.1;
-    var leaf = lotBox("lotGateLeaf", 1.05, 1.5, 0.05,
-      g1 + 0.28, 0.82, LOT.z2 - 0.42, gateWood, true);
-    leaf.rotation.y = 0.95; // standing open, into the lot
+    /* v7.425 (Shoma 2026-12-19 18:02): the entrance leaf was
+       a plain board standing open ("入口のドアバグってるよ。
+       最初の家にあったドアにして"). The board is gone; the
+       original house door (hv-door payload, frame + leaf +
+       handle) is cloned into this gate by loadDoors and
+       swings on its hinge via updateLotGateDoor. Until the
+       payload lands the gap is simply open, never a board. */
     lotBox("lotGateStep", 1.5, 0.09, 0.6, LOT.gateX, 0.045, LOT.z2 + 0.42, stone, true);
     lotBox("lotNameplate", 0.09, 0.42, 0.03, g2 + 0.1, 1.45, LOT.z2 + 0.19, gateWood);
   })();
@@ -6594,6 +6644,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var doorStates = [];
   var doorState = { loaded: false, error: null, count: 0 };
   var easelState = { loaded: false, error: null, count: 0 };
+  /* v7.425: the lot entrance door is the original house door
+     (same payload/template/hinge as the house doors), kept
+     OUT of doorStates so house-door traffic, pockets and
+     colliders never run in the lot. It opens into the lot
+     (openSide -1, like the old exterior entrance door at
+     6.93,15) when somebody approaches, and closes behind
+     them. No collider: the gate gap stays passable exactly
+     as before, so routes in/out cannot be sealed by it. */
+  var lotGateDoor = LOT_MODE ? {
+    x: LOT.gateX, z: LOT.z2, nx: 0, nz: 1, openSide: -1,
+    open: 0, target: 0, hinge: null, swingSign: 1,
+    hingePlan: null, wrap: null, _leaf: null, _handle: null,
+    loaded: false } : null;
   (function buildDoorStates() {
     DOORS.forEach(function (d) {
       if (d.a === "secret") return; // bookshelf door stays
@@ -6799,7 +6862,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return { root: root, min: min, max: max };
   }
   (function loadDoors() {
-    if (LOT_MODE) return; // v7.398 no house doors in the lot
+    /* v7.425: in the lot only the entrance gate door is
+       cloned from this payload (see lotGateDoor); the house
+       doors themselves stay unbuilt until house restoration. */
     loadPayloadGLB("HV_DOOR_B64", "hv-door-b64.js", function (res) {
       var t = templateRoot(res, "Worn Doorframe_004.001_Doors_0");
       var height = t.max.y - t.min.y, k = 2.0 / height;
@@ -6826,16 +6891,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       t.root.position.set(-cx, -t.min.y, -cz);
       template.scaling.setAll(k);
       template.setEnabled(false);
-      doorStates.forEach(function (d, di) {
-        var wrap = template.clone("doorWrap" + di, null);
+      (LOT_MODE && lotGateDoor ? [lotGateDoor] : doorStates)
+        .forEach(function (d, di) {
+        var wrap = template.clone(
+          LOT_MODE ? "lotGateDoorWrap" : "doorWrap" + di, null);
         wrap.setEnabled(true);
-        wrap.scaling.setAll(k);
+        // gate lintel is 2.28m: scale the house door up a
+        // little in the lot so no sky gap shows above it
+        wrap.scaling.setAll(LOT_MODE ? k * 1.12 : k);
         wrap.position.set(OX - d.x, 0, d.z - OZ);
         var wn = { x: -d.nx, z: d.nz }; // plan normal -> world
         wrap.rotation.y = Math.atan2(wn.x * frontSign, wn.z * frontSign);
         wrap.getChildMeshes().forEach(function (m) {
           m.isPickable = false; m.receiveShadows = true;
-          m.metadata = { neverGhost: true };
+          m.metadata = LOT_MODE ?
+            { fl: "site", lot: true, neverGhost: true } :
+            { neverGhost: true };
           groups["1F"].push(m); addCaster(m);
         });
         if (di === 0) doorState.wrapNames = wrap.getDescendants().map(function (n) { return n.name; });
@@ -6852,7 +6923,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         d._leaf = leaf; d._handle = handle; d.wrap = wrap;
       });
       doorState.loaded = true;
-      doorState.count = doorStates.length;
+      doorState.count = LOT_MODE ? 1 : doorStates.length;
+      if (lotGateDoor) lotGateDoor.loaded = true;
       doorState.pendingHinge = 2;
     });
   })();
@@ -6911,13 +6983,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       z: d.hingePlan.z + dir.z * 0.72, y: d.handleY || 1.0 };
   }
   function setupDoorHinges() {
-    doorStates.forEach(function (d, di) {
+    var hingeList = (LOT_MODE && lotGateDoor) ?
+      [lotGateDoor] : doorStates;
+    hingeList.forEach(function (d, di) {
       var leaf = d._leaf, handle = d._handle, wrap = d.wrap;
       if (!leaf || !wrap) return;
       wrap.computeWorldMatrix(true);
       leaf.computeWorldMatrix(true);
       var leafAbs = leaf.getAbsolutePosition().clone();
-      var hinge = new TransformNode("doorHinge" + di, scene);
+      var hinge = new TransformNode(
+        LOT_MODE ? "lotGateDoorHinge" : "doorHinge" + di, scene);
       hinge.parent = wrap;
       hinge.position.copyFrom(Vector3.TransformCoordinates(leafAbs,
         wrap.getWorldMatrix().clone().invert()));
@@ -6934,8 +7009,44 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
     });
   }
+  /* v7.425: lot entrance door. Opens into the lot when
+     anybody (residents, road bodies, the operated body)
+     comes within 1.7m -- early enough that even a running
+     operated body meets an open leaf -- and closes behind
+     them with the same real door samples as the house
+     doors. The leaf pauses instead of sweeping through a
+     person standing in its arc. */
+  function updateLotGateDoor(dt, now) {
+    if (!lotGateDoor) return;
+    if (doorState.pendingHinge > 0 &&
+        --doorState.pendingHinge === 0) setupDoorHinges();
+    var walkers = allWalkers();
+    var nearDist = 1e9;
+    walkers.forEach(function (p) {
+      var dist = Math.hypot(p.x - lotGateDoor.x,
+        p.z - lotGateDoor.z);
+      if (dist < nearDist) nearDist = dist;
+    });
+    var want = nearDist < 1.7 ? 1 : 0;
+    if (want !== lotGateDoor.target) {
+      lotGateDoor.target = want;
+      sePlay(want ? "doorOpen" : "doorClose",
+        lotGateDoor.x, lotGateDoor.z, 0.5, 300);
+    }
+    var rate = lotGateDoor.target > lotGateDoor.open ? 2.2 : 1.1;
+    var nextOpen = lotGateDoor.open + Math.max(-rate * dt,
+      Math.min(rate * dt, lotGateDoor.target - lotGateDoor.open));
+    nextOpen = Math.max(0, Math.min(1, nextOpen));
+    if (doorSweepBlocker(lotGateDoor, lotGateDoor.open, nextOpen, walkers))
+      nextOpen = lotGateDoor.open;
+    lotGateDoor.open = nextOpen;
+    if (lotGateDoor.hinge)
+      lotGateDoor.hinge.rotation.y =
+        lotGateDoor.swingSign * lotGateDoor.open *
+      100 * Math.PI / 180;
+  }
   function updateDoors(dt, now) {
-    if (LOT_MODE) return; // v7.398 no doors/easels in the lot
+    if (LOT_MODE) { updateLotGateDoor(dt, now); return; }
     loadEasels();
     if (doorState.pendingHinge > 0 &&
         --doorState.pendingHinge === 0) setupDoorHinges();
@@ -10943,7 +11054,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var d = Math.hypot(dx, dz);
         // squeeze past each other at doorways instead of the
         // full 0.62m projection (see DOOR_POINTS note)
-        var minD = (pAtDoor || nearAnyDoor(q.x, q.z, 1.0))
+        var minD = (p.miniHome || q.miniHome) ? 0.34
+          : (pAtDoor || nearAnyDoor(q.x, q.z, 1.0))
           ? 0.4 : 0.62;
         if (d > 0.001 && d < minD) {
           p.x = q.x + dx / d * minD;
@@ -11042,6 +11154,31 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { key: "lotCornerSE", room: "atelier", x: 20, z: 13, w: 1.2 }
   ];
   function pickDest(p) {
+    if (p.miniHome) {
+      /* free running stays inside the lot walls, long
+         legs across the lot so the speed reads */
+      for (var mt = 0; mt < 60; mt++) {
+        var mx = LOT.x1 + 0.7 + Math.random() *
+          (LOT.x2 - LOT.x1 - 1.4);
+        var mz = LOT.z1 + 0.7 + Math.random() *
+          (LOT.z2 - LOT.z1 - 1.4);
+        if (!lotInside(mx, mz, 0.55)) continue;
+        if (Math.hypot(mx - p.x, mz - p.z) < 5) continue;
+        if (Math.hypot(mx - 12, mz - 8.5) < 2.6) continue;
+        if (!clearPoint(mx, mz, false)) continue;
+        var mOcc = false;
+        allWalkers().forEach(function (q) {
+          if (q !== p && Math.hypot(q.x - mx, q.z - mz) < 0.7)
+            mOcc = true;
+        });
+        if (mOcc) continue;
+        if (!routePts(p, { x: mx, z: mz })) continue;
+        return { x: mx, z: mz, room: "living",
+          label: "miniLot" };
+      }
+      return { x: p.homeX || 5.5, z: p.homeZ || 4.3,
+        room: "living", label: "miniLot" };
+    }
     if (p.roadHome) {
       /* free action stays on the far side of the road in
          front of the gate, so the three stay findable */
@@ -12105,7 +12242,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       player: !!c.player, remote: !!c.remote,
       _mp: null, _mpName: "", _mpAt: 0,
       persona: c.persona || "constantine", light: !!c.light,
-      roadHome: !!c.roadHome,
+      roadHome: !!c.roadHome, miniHome: !!c.miniHome,
+      homeX: c.x, homeZ: c.z,
       height: c.height || 1.86, camY: c.camY || 1.25,
       camRadius: c.camRadius || 2.8, scale: c.scale || null,
       tint: c.tint || null, repertoire: c.repertoire || null,
@@ -12280,10 +12418,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function cloneLoadRank(c) {
     if (/^pyr/.test(c.key)) return 0;
     if (c.key === "houseKid") return 1;
-    if (c.key === "houseGiant" || c.key === "houseGiant2")
-      return 2;
+    if (isGiant(c)) return 2;
     if (/^houseRoad/.test(c.key)) return 3;
     if (/^skyFlyer/.test(c.key)) return 4;
+    if (c.miniHome) return 4.5;
     if (c.remote) return 6;
     return 5;
   }
@@ -12437,7 +12575,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function cloneSocialTarget(clone) {
     var pool = allWalkers().filter(function (q) {
-      return q !== clone && q.key !== "houseKid" &&
+      return q !== clone && !q.miniHome &&
+        q.key !== "houseKid" &&
         q.key !== "housePervert" && q.mode !== "drag" &&
         q.mode !== "perch" && q.mode !== "fight" && !q._houseEvent;
     });
@@ -12704,6 +12843,46 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       clone.root.rotation.y = clone._rotY;
     }
   }
+  /* v7.426: approaching a mini makes it shout Siuuu
+     (the soccer player's celebration; clip adopted by
+     Shoma 2026-12-19 18:03). Approach means the operated
+     body, or the viewpoint target when zoomed close.
+     Per-mini and global cooldowns keep ten fast bodies
+     from stacking the shout continuously. The voice
+     itself lives shell-side (HVMiniSiuuu). */
+  var MINI_SIUUU_DIST = 1.8;
+  var MINI_SIUUU_EACH_MS = 5000;
+  var MINI_SIUUU_GLOBAL_MS = 1400;
+  var miniSiuuuLastAt = 0;
+  function updateMiniProximity(now) {
+    if (!LOT_MODE) return;
+    if (typeof window === "undefined" ||
+        !window.HVMiniSiuuu) return;
+    var sx = null, sz = null;
+    if (typeof camMode !== "undefined" && camMode === "play" &&
+        typeof playPerson === "function") {
+      var pp = playPerson();
+      if (pp) { sx = pp.x; sz = pp.z; }
+    } else if (typeof camera !== "undefined" && camera &&
+        camera.radius <= 7) {
+      sx = OX - camera.target.x; sz = camera.target.z + OZ;
+    }
+    if (sx == null) return;
+    if (now - miniSiuuuLastAt < MINI_SIUUU_GLOBAL_MS) return;
+    for (var i = 0; i < houseConstantines.length; i++) {
+      var clone = houseConstantines[i];
+      if (!clone.miniHome || !clone.ready) continue;
+      if (now - (clone._siuuuAt || 0) < MINI_SIUUU_EACH_MS)
+        continue;
+      if (Math.hypot(clone.x - sx, clone.z - sz) <
+          MINI_SIUUU_DIST) {
+        clone._siuuuAt = now;
+        miniSiuuuLastAt = now;
+        try { window.HVMiniSiuuu(clone.key); } catch (e) {}
+        return;
+      }
+    }
+  }
   function updateHouseConstantines(dt, now) {
     mpUpdateOwnPlate();
     // v5.10 (Shoma): nobody loops one clip in one spot forever.
@@ -12725,6 +12904,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         clone._updErr = String((e && e.message) || e);
       }
     });
+    try { updateMiniProximity(now); } catch (e) {}
   }
   function updateHouseClone(clone, ci, dt, now) {
       /* v7.424: giants/flyers orbit from their root alone,
@@ -12753,7 +12933,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           "FoldArms", "Taunt", "Guitar", "Charleston", "Dancing",
           "Idle"]).filter(function (n) { return clone.clips[n]; });
         clone._cur = clone.clip; clone._prev = null;
-        clone._until = now + 1500 + ci * 2200 + Math.random() * 2500; // v5.77 roam at once
+        clone._until = clone.miniHome ? now
+          : now + 1500 + ci * 2200 + Math.random() * 2500; // v5.77 roam at once
         clone._fade = 1;
         clone._baseRotY = clone.root ? clone.root.rotation.y : 0;
         clone._rotY = clone._baseRotY; clone._rotTarget = clone._rotY;
@@ -12835,7 +13016,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // Adults pull away when the pervert gets too close.
       var pervertClone = cloneByKey("housePervert");
       if (pervertClone && clone.key !== "housePervert" &&
-          clone.key !== "houseKid" && !heldClone &&
+          clone.key !== "houseKid" && !clone.miniHome &&
+          !heldClone &&
           clone.mode === "idle" &&
           Math.hypot(pervertClone.x - clone.x,
             pervertClone.z - clone.z) < 1.22 &&
@@ -12861,6 +13043,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           clone._social = null;
           if (cloneFleeFrom(clone, social.target, now))
             walking = true;
+        } else if (clone.miniHome) {
+          clone.cruise = clone.cruiseBase;
+          setPath(clone, pickDest(clone));
+          walking = true;
         } else if (!pyrPinned && (clone.key === "houseKid" ||
             clone.key === "housePervert") &&
             Math.random() < (clone.key === "houseKid" ? 0.52 : 0.62) &&
@@ -12898,18 +13084,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         if (clone.mode === "turn") {
           clone.speedGoal = 0;
           var dd = angDiff(want, clone.dir);
-          clone.dir += Math.max(-1.15 * dt, Math.min(1.15 * dt, dd));
-          if (Math.abs(dd) < 0.04 && clone.speedCur < 0.05)
+          var miniTurn = clone.miniHome ? 5 : 1.15;
+          clone.dir += Math.max(-miniTurn * dt,
+            Math.min(miniTurn * dt, dd));
+          if (Math.abs(dd) < 0.04 &&
+              clone.speedCur < (clone.miniHome ? 0.6 : 0.05))
             clone.mode = "walk";
         } else {
-          var maxTurn = (1.05 - 0.5 *
+          var maxTurn = (clone.miniHome ? 3.4 : 1.05 - 0.5 *
             Math.min(1, clone.speedCur / 0.85)) * dt;
           clone.dir += Math.max(-maxTurn,
             Math.min(maxTurn, angDiff(want, clone.dir)));
           steerAvoid(clone, want, dt);
-          var stopDist = clone.speedCur * clone.speedCur / (2 * 0.75) + 0.12;
+          var stopDist = clone.speedCur * clone.speedCur /
+            (clone.miniHome ? 14 : 1.5) + 0.12;
           clone.speedGoal = distGoal < stopDist
-            ? Math.max(clone.path.length ? 0.38 : 0,
+            ? Math.max(clone.path.length
+                ? (clone.miniHome ? 2.2 : 0.38) : 0,
                 clone.cruise * distGoal / stopDist)
             : clone.cruise;
           clone.speedGoal *= (clone._avoidSlow == null
@@ -12958,7 +13149,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               } else {
                 if (arrivedSocial && arrivedSocial.kind === "flee")
                   clone._social = null;
-                clone._cur = clone._rep[
+                clone._cur = clone.miniHome ? "Idle"
+                  : clone._rep[
                   Math.floor(Math.random() * clone._rep.length)];
               }
               clone._fade = 0;
@@ -12969,7 +13161,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
                   g2.from + Math.random() * (g2.to - g2.from) * 0.4,
                   g2.to);
               }
-              clone._until = now + (clone._social &&
+              clone._until = clone.miniHome ? now
+                : now + (clone._social &&
                 clone._social.phase === "taunt" ? 2100
                 : clone._social && clone._social.phase === "observe"
                 ? 5200 : clone._social &&
@@ -12988,7 +13181,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         clone.dir = Math.atan2(Math.cos(clone._rotY),
           -Math.sin(clone._rotY));
       }
-      var accel = clone.speedGoal > clone.speedCur ? 0.55 : 0.85;
+      var accel = clone.speedGoal > clone.speedCur
+        ? (clone.miniHome ? 7 : 0.55)
+        : (clone.miniHome ? 9 : 0.85);
       clone.speedCur += Math.max(-accel * dt,
         Math.min(accel * dt, clone.speedGoal - clone.speedCur));
       if (clone.speedCur < 0.001 && clone.speedGoal === 0)
@@ -21416,7 +21611,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var playPick = false;
   var playPickRings = [];
   function playPickEligible(p) {
-    if (!p || p.remote) return false;
+    if (!p || p.remote || p.miniHome) return false;
     if (p.mode === "drag" || p.mode === "perch" ||
         p.mode === "fight" || p._houseEvent) return false;
     var root = dragRootOf(p);
@@ -22911,6 +23106,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     getDoors: function () {
       return { loaded: doorState.loaded, error: doorState.error,
         count: doorState.count, frontSign: doorState.frontSign, names: doorState.names, debug: doorState.debug,
+        lotGate: lotGateDoor ? {
+          x: lotGateDoor.x, z: lotGateDoor.z,
+          open: +lotGateDoor.open.toFixed(3),
+          target: lotGateDoor.target,
+          loaded: !!lotGateDoor.loaded,
+          hinge: lotGateDoor.hingePlan || null,
+          wrap: lotGateDoor.wrap ? lotGateDoor.wrap.name : null
+        } : null,
         doors: doorStates.map(function (d) {
           return { a: d.a, b: d.b, x: d.x, z: d.z, open: +d.open.toFixed(3),
             target: d.target, openSide: d.openSide,
@@ -23015,7 +23218,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           x: +c.x.toFixed(2),
           z: +c.z.toFixed(2), y: +(c._groundY || 0).toFixed(2),
           remote: !!c.remote, giant: isGiant(c),
-          flyer: isSkyFlyer(c),
+          flyer: isSkyFlyer(c), mini: isMini(c),
+          speed: +c.speedCur.toFixed(2),
+          dir: +c.dir.toFixed(3),
+          goal: c.goal ? { x: +c.goal.x.toFixed(2),
+            z: +c.goal.z.toFixed(2) } : null,
           flyerLight: isSkyFlyer(c) ? flyerLightInfo(c) : null,
           mode: c.mode,
           room: roomAt(c.x, c.z), ready: c.ready, error: c.error,
@@ -24240,6 +24447,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (spot && farZone &&
           !farRoamInside(farZone, spot.x, spot.z))
         spot = { x: farZone.homeX, z: farZone.homeZ };
+      if (q.miniHome && spot &&
+          !lotInside(spot.x, spot.z, 0.45))
+        spot = { x: q.homeX, z: q.homeZ };
+      if (q.miniHome && sv.goal && isFinite(sv.goal.x) &&
+          isFinite(sv.goal.z) &&
+          !lotInside(sv.goal.x, sv.goal.z, 0.45))
+        sv.goal = null;
       if (farZone && sv.goal && isFinite(sv.goal.x) &&
           isFinite(sv.goal.z) &&
           !farRoamInside(farZone, sv.goal.x, sv.goal.z))
@@ -24275,7 +24489,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         setPath(q, { x: sv.goal.x, z: sv.goal.z }, !!sv.act);
       } else {
         q.mode = "idle";
-        q.modeUntil = now + 1200 + i * 1800 + Math.random() * 2500;
+        q.modeUntil = q.miniHome ? now + 100 + i * 30
+          : now + 1200 + i * 1800 + Math.random() * 2500;
         if (q._until != null) q._until = q.modeUntil;
       }
       restored++;
@@ -24590,7 +24805,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var q = e.p;
         if (q.mode === "idle" && !q._act && !q._campSit &&
             !q.readPhase) {
-          q.modeUntil = now + 600 + i * 1400 + Math.random() * 1200;
+          q.modeUntil = q.miniHome ? now + 100 + i * 30
+            : now + 600 + i * 1400 + Math.random() * 1200;
           if (q._until != null) q._until = q.modeUntil;
         }
       });
