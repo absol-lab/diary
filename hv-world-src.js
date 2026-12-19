@@ -11851,10 +11851,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function dragPick(e) {
     var best = null;
     allWalkers().forEach(function (p) {
+      /* v7.384 (Shoma 2026-12-19 11:05 "勝手にきあぬに
+         なる"): the controlled body is centred and large in
+         third person too, and its generous pick threshold
+         stole taps meant for the resident behind/near it;
+         switchPlayCharacter then saw p === cur and silently
+         did nothing, so control stayed on Keanu. In play
+         mode the body you already are is never a pick
+         target (tap-to-switch and long-press grab alike). */
       if (typeof camMode !== "undefined" &&
           camMode === "play" &&
           typeof playState !== "undefined" &&
-          playState.view === "first" &&
           p === playPerson()) return;
       var root = dragRootOf(p);
       if (!root || !root.isEnabled() || !dragReady(p)) return;
@@ -19601,6 +19608,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     p.speedGoal = 0; p.mode = "idle";
     p._rootY = 0; p._dragY = 0;
   }
+  /* The chosen body also lives in its own storage slot,
+     written the moment you switch and preferred on
+     restore, so reopening can never fall back to the
+     default housePlayer (Keanu) through an older camera
+     save. */
+  function storedPlayKey() {
+    try {
+      var k = localStorage.getItem("hvPlayKey1");
+      return PLAY_NAMES[k] ? k : null;
+    } catch (e) { return null; }
+  }
   function switchPlayCharacter(p) {
     if (!p || p.remote || camMode !== "play") return false;
     var cur = playPerson();
@@ -19623,6 +19641,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     playState.key = p.key ||
       (p === person3 ? "person3" : p === person4 ? "person4"
         : p === person5 ? "person5" : "housePlayer");
+    try { localStorage.setItem("hvPlayKey1", playState.key); }
+    catch (e) {}
     playTakeOver(p);
     resetPlayInput();
     camera.alpha = -p.dir;
@@ -22116,9 +22136,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     try {
       raw = JSON.parse(localStorage.getItem(PEOPLE_SAVE_KEY) || "null");
     } catch (err) {}
-    if (!raw || raw.v !== 1 || !raw.people) return false;
+    if (!raw || raw.v !== 1 || !raw.people) {
+      var onlyKey = storedPlayKey();
+      if (onlyKey) playState.key = onlyKey;
+      return false;
+    }
     if (raw.cam && PLAY_NAMES[raw.cam.playKey])
       playState.key = raw.cam.playKey;
+    var chosenKey = storedPlayKey();
+    if (chosenKey) playState.key = chosenKey;
     var now = performance.now(), restored = 0;
     peopleSaveList().forEach(function (e, i) {
       var sv = raw.people[e.key], q = e.p;
@@ -22205,6 +22231,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (c.playView === "first" || c.playView === "third")
       playState.view = c.playView;
     if (PLAY_NAMES[c.playKey]) playState.key = c.playKey;
+    var chosenKey2 = storedPlayKey();
+    if (chosenKey2) playState.key = chosenKey2;
     if (camMode === "surveil") applySurveilCam();
     else releaseSurveilCam();
     if (camMode === "play") enterPlayMode("restore", true);
