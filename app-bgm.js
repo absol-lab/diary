@@ -1456,7 +1456,9 @@
       try { p.audio.pause(); } catch (e) {}
       try { p.audio.removeAttribute("src"); p.audio.load(); } catch (e) {}
     }
-    if (p.url) { try { URL.revokeObjectURL(p.url); } catch (e) {} }
+    if (p.url && p.url.indexOf("blob:") === 0) {
+      try { URL.revokeObjectURL(p.url); } catch (e) {}
+    }
   }
   function prunePlayers(keep) {
     var keepSet = {};
@@ -1494,7 +1496,62 @@
   function b64ToUrl(b64) {
     return b64ToBlob(b64).then(function (b) { return URL.createObjectURL(b); });
   }
-  function loadDanube() {
+  /* v7.440 (Shoma 2026-12-19 23:29, Musilabo chat): BGM streams.
+     Press a track and it starts at once: audio lives as mp3 files
+     in a private R2 bucket behind the damplow-bgm-stream Worker,
+     which honours Range requests, so playback begins while the
+     rest downloads. Developer-only tracks need a signed URL:
+     HMAC-SHA256 over "<name>.<exp>" keyed with the relay secret
+     this device already holds -- the secret itself never travels
+     in a URL. Public (friend-visible) tracks stream unsigned,
+     the same exposure musilabo-public already gives those files.
+     The old base64-JSON relay load stays only as a fallback if
+     streaming fails. New tracks are added as mp3 files the same
+     way (standing rule; see app-bgm-tracks.js header). */
+  var BGM_STREAM_BASE = "https://damplow-bgm-stream.absol-lab.workers.dev/bgm/";
+  function streamNameFor(track) {
+    if (!track) return null;
+    if (track.id === "danube") return "damplow-bgm-danube.mp3";
+    if (!track.file) return null;
+    return track.file.replace(/\.json$/, ".mp3");
+  }
+  function streamSecret() {
+    try {
+      if (typeof relayCfg === "function") {
+        var c = relayCfg();
+        if (c && c.secret) return c.secret;
+      }
+      var r = JSON.parse(localStorage.getItem("diaryStandalone.relay") || "null");
+      if (r && r.secret) return r.secret;
+    } catch (e) {}
+    return null;
+  }
+  function signStreamUrl(name, secret) {
+    var exp = Math.floor(Date.now() / 1000) + 7 * 86400;
+    var enc = new TextEncoder();
+    return crypto.subtle.importKey("raw", enc.encode(secret),
+      { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
+      .then(function (key) {
+        return crypto.subtle.sign("HMAC", key, enc.encode(name + "." + exp));
+      }).then(function (sig) {
+        var hex = Array.prototype.map.call(new Uint8Array(sig),
+          function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+        return BGM_STREAM_BASE + name + "?exp=" + exp + "&sig=" + hex;
+      });
+  }
+  /* Resolves a stream URL, or null when this device cannot stream
+     the track (developer-only track, no relay secret, no WebCrypto)
+     -- the caller then uses the legacy load / embedded fallback. */
+  function streamUrlFor(track) {
+    var name = streamNameFor(track);
+    if (!name) return Promise.resolve(null);
+    var secret = streamSecret();
+    if (secret && window.crypto && crypto.subtle)
+      return signStreamUrl(name, secret).catch(function () { return null; });
+    if (!track.devOnly) return Promise.resolve(BGM_STREAM_BASE + name);
+    return Promise.resolve(null);
+  }
+  function loadDanubeEmbedded() {
     return (window.HV_BGM_B64
       ? Promise.resolve()
       : fetch("hv-bgm-b64.js?v=494").then(function (r) {
@@ -1507,6 +1564,12 @@
       try { delete window.HV_BGM_B64; } catch (e) { window.HV_BGM_B64 = null; }
       return b64ToUrl(b64);
     });
+  }
+  function loadDanube() {
+    /* Danube is the one track already embedded in the public app,
+       so its mp3 streams unsigned; embedded copy is the fallback
+       if the stream itself fails (see recoverLegacyPlayer). */
+    return Promise.resolve(BGM_STREAM_BASE + "damplow-bgm-danube.mp3");
   }
   /* v5.60 (Shoma 2026-12-15 07:57: no sound for the first
      while after opening, BGM and Video Player both). Root
@@ -1572,7 +1635,10 @@
   function loadRelayTrack(track) {
     return cacheGetTrack(track).then(function (blob) {
       if (blob) return URL.createObjectURL(blob);
-      return loadRelayTrackUncached(track);
+      return streamUrlFor(track).then(function (url) {
+        if (url) return url;
+        return loadRelayTrackUncached(track);
+      });
     }).catch(function () {
       /* v7.05 (Shoma 2026-12-16 11:21: no app sound on the
          friend's phone): a device without the relay secret
@@ -1697,12 +1763,39 @@
       advanceBgm(id);
     });
   }
+  /* Streaming failed (Worker down, expired signature, network):
+     fall back to the old whole-file load for this one player so
+     the track still sounds. Only ever a fallback -- the normal
+     path is the mp3 stream. */
+  function recoverLegacyPlayer(p) {
+    if (!p || p.legacyTried || !p.track) return Promise.reject(new Error("no legacy"));
+    p.legacyTried = true;
+    var track = p.track;
+    return (track.file ? loadRelayTrackUncached(track)
+                       : loadDanubeEmbedded()).then(function (url) {
+      p.url = url; p.stream = false; p.fallback = !!track._fallbackUsed;
+      track._fallbackUsed = false;
+      try { p.audio.removeAttribute("crossorigin"); } catch (e) {}
+      p.audio.src = url;
+      try { p.audio.load(); } catch (e) {}
+      return p;
+    });
+  }
   function attachPlayerError(p, id, a) {
     /* v5.76: a decode error mid-play used to leave the
        track "on" but broken forever. Rebuild the player
        once (fresh element, same position) instead. */
     a.addEventListener("error", function () {
       if (players[id] !== p || currentKey() !== id || !on) return;
+      if (p.stream && !p.legacyTried) {
+        var pos0 = a.currentTime || 0;
+        recoverLegacyPlayer(p).then(function (np) {
+          if (players[id] !== np || currentKey() !== id) return;
+          try { np.audio.currentTime = pos0; } catch (e) {}
+          if (canPlay()) startTrack(bgmKeyTrackId(id), 0).catch(function () {});
+        }).catch(function () {});
+        return;
+      }
       var now = Date.now();
       if (p.recoveredAt && now - p.recoveredAt < 30000) return;
       var pos = a.currentTime || 0;
@@ -1726,11 +1819,18 @@
     var track = bgmVariantTrack(trackOf(baseId),
       bgmKeyVariant(id) || variantKindFor(trackOf(baseId)));
     function finishWithUrl(url, a) {
+      /* CORS mode before src: the muffle chain routes the element
+         through WebAudio, and a cross-origin stream without CORS
+         would be silenced by the browser. The Worker sends
+         Access-Control-Allow-Origin: *. */
+      if (/^https:/.test(url)) a.crossOrigin = "anonymous";
+      else try { a.removeAttribute("crossorigin"); } catch (e) {}
       a.src = url;
       a.loop = (bgmMode === "loop"); a.volume = p.routed ? 1 : 0;
-      a.preload = (track.bytes && track.bytes > 8000000)
-        ? "metadata" : "auto";
+      a.preload = "auto";
       p.audio = a; p.promise = null; p.url = url;
+      p.stream = /^https:/.test(url); p.track = track;
+      p.legacyTried = false;
       p.fallback = !!track._fallbackUsed; track._fallbackUsed = false;
       attachPlayerError(p, id, a);
       attachPlayerEnded(p, id, a);
@@ -1767,6 +1867,7 @@
       p.routed = !!bm.gain;
       p.level = bm.gain ? bm.gain.gain.value : bm.audio.volume;
       p.url = bm.url; p.promise = null; p.fallback = !!bm.fallback;
+      p.stream = !!bm.stream; p.track = track; p.legacyTried = false;
       bm.audio.loop = (bgmMode === "loop");
       attachPlayerError(p, id, bm.audio);
       attachPlayerEnded(p, id, bm.audio);
@@ -1878,12 +1979,16 @@
     if (loadingKey === key && loadPromise) return loadPromise;
     loadingId = id; loadingKey = key; sync();
     var promise = ensurePlayer(key).then(function (p) {
-      if (loadingKey === key) { loadingId = null; loadingKey = null; }
+      /* v7.440: loading spinner stays until play() actually
+         starts -- with streaming the player resolves at once
+         and the first sound arrives a moment later. The
+         previous track keeps sounding until then (v7.330). */
       /* v7.24 leftover guard: while this track was loading the
          user may have picked another track (or crossed zones).
          A stale load must never start sounding over the track
          that replaced it -- that is how two sources overlapped. */
       if (!canPlay() || key !== currentKey()) {
+        if (loadingKey === key) { loadingId = null; loadingKey = null; }
         if (p.audio && !p.audio.paused && key !== currentKey()) {
           p.level = 0; applyLevel(p);
           try { p.audio.pause(); } catch (e) {}
@@ -1901,11 +2006,13 @@
       if (!p.audio.paused && !p.routed) reroutePlayer(p);
       else routePlayer(p);
       if (!audioUnlocked && bgmCtx && bgmCtx.state !== "running") {
+        if (loadingKey === key) { loadingId = null; loadingKey = null; }
         sync();
         return state();
       }
       var targets = {}; targets[key] = vol();
-      return p.audio.play().then(function () {
+      function onPlaying() {
+        if (loadingKey === key) { loadingId = null; loadingKey = null; }
         /* Same stale guard after play() resolves: a switch made
            during the play() call wins, this source stops. */
         if (key !== currentKey() || !canPlay()) {
@@ -1926,6 +2033,16 @@
         fadeTo(targets, fadeMs);
         sync();
         return state();
+      }
+      return p.audio.play().then(onPlaying, function (e) {
+        /* Stream could not start: one legacy whole-file attempt
+           before giving up and reverting to the previous track. */
+        if (p.stream && !p.legacyTried && key === currentKey() &&
+            (!e || e.name !== "NotAllowedError"))
+          return recoverLegacyPlayer(p).then(function () {
+            return p.audio.play().then(onPlaying);
+          });
+        throw e;
       });
     }).catch(function (e) {
       if (loadingKey === key) { loadingId = null; loadingKey = null; }

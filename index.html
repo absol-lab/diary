@@ -70,7 +70,7 @@
   reset();
 })();
 </script>
-<meta name="app-version" content="7.439">
+<meta name="app-version" content="7.440">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -2419,6 +2419,47 @@ try{
         return bootB64ToBlob(b64);
       });
     }
+    /* v7.440: BGM streams as mp3 (see app-bgm.js streamUrlFor;
+       keep the signing scheme in sync). Title-screen preparation
+       sets the stream URL at once and the element buffers while
+       the user looks at the start screen, instead of downloading
+       the whole base64 JSON first. Legacy load stays as fallback. */
+    var BOOT_BGM_STREAM_BASE=
+      'https://damplow-bgm-stream.absol-lab.workers.dev/bgm/';
+    function bootStreamUrl(track){
+      var name=!track?null:(track.id==='danube'
+        ?'damplow-bgm-danube.mp3'
+        :(track.file?track.file.replace(/\.json$/,'.mp3'):null));
+      if(!name) return Promise.resolve(null);
+      var cfg=bootRelayCfg();
+      if(cfg&&cfg.secret&&window.crypto&&crypto.subtle){
+        var exp=Math.floor(Date.now()/1000)+7*86400;
+        var enc=new TextEncoder();
+        return crypto.subtle.importKey('raw',enc.encode(cfg.secret),
+          {name:'HMAC',hash:'SHA-256'},false,['sign'])
+          .then(function(key){
+            return crypto.subtle.sign('HMAC',key,
+              enc.encode(name+'.'+exp));
+          }).then(function(sig){
+            var hex=Array.prototype.map.call(new Uint8Array(sig),
+              function(b){return ('0'+b.toString(16)).slice(-2);}).join('');
+            return BOOT_BGM_STREAM_BASE+name+'?exp='+exp+'&sig='+hex;
+          }).catch(function(){ return null; });
+      }
+      if(!track.devOnly) return Promise.resolve(BOOT_BGM_STREAM_BASE+name);
+      return Promise.resolve(null);
+    }
+    function bootLoadTrackUrl(track){
+      return bootCacheGet(track).then(function(blob){
+        if(blob) return URL.createObjectURL(blob);
+        return bootStreamUrl(track).then(function(url){
+          if(url) return url;
+          return bootLoadTrackBlob(track).then(function(b){
+            return URL.createObjectURL(b);
+          });
+        });
+      });
+    }
     function bootLoadTrackBlob(track,attempt){
       attempt=attempt||0;
       if(!track.file) return bootEmbeddedBlob();
@@ -2582,24 +2623,26 @@ try{
       var audio=new Audio(
         'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==');
       audio.loop=true; audio.volume=0; audio.preload='auto';
+      audio.crossOrigin='anonymous';
       bootMusic={
         id:track.id,variant:track._variant||null,
         key:track.key||null,track:track,audio:audio,url:null,ready:false,
         failed:false,wanted:false,held:false,adopted:false,adoptedId:null,
         invalid:false,ctx:null,era:null,eraInput:null,gain:null,
         srcNode:null,routed:false,eqSpliced:false,eqInput:null,
-        ensureGraph:ensureBootMusicGraph,promise:null
+        ensureGraph:ensureBootMusicGraph,promise:null,stream:false,legacyTried:false
       };
       window.__damplowBootMusic=bootMusic;
       var bootTrackLoad=firstVisit
         ? new Promise(function(resolve){
-            firstVisitWarm.push(function(){ resolve(bootLoadTrackBlob(track)); });
+            firstVisitWarm.push(function(){ resolve(bootLoadTrackUrl(track)); });
           })
-        : bootLoadTrackBlob(track);
-      bootMusic.promise=bootTrackLoad.then(function(blob){
+        : bootLoadTrackUrl(track);
+      function applyBootUrl(url){
         var bm=bootMusic;
         if(!bm||bm.invalid||bm.adopted) return false;
-        bm.url=URL.createObjectURL(blob);
+        bm.url=url;
+        bm.stream=/^https:/.test(url);
         try{ bm.audio.pause(); }catch(e){}
         bm.audio.src=bm.url;
         bm.audio.loop=true;
@@ -2623,7 +2666,16 @@ try{
           }catch(e){}
         }
         return true;
-      }).catch(function(){
+      }
+      audio.addEventListener('error',function(){
+        var bm=bootMusic;
+        if(!bm||bm.invalid||bm.adopted||!bm.stream||bm.legacyTried) return;
+        bm.legacyTried=true; bm.stream=false;
+        bootLoadTrackBlob(track).then(function(blob){
+          applyBootUrl(URL.createObjectURL(blob));
+        }).catch(function(){ if(bootMusic) bootMusic.failed=true; });
+      });
+      bootMusic.promise=bootTrackLoad.then(applyBootUrl).catch(function(){
         if(bootMusic) bootMusic.failed=true;
         return false;
       });

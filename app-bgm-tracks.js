@@ -9,7 +9,22 @@
    older readers. `instrumentalOnly` marks a song that is
    instrumental to begin with. Only the chosen version is
    fetched; the Drive fetch path is traceable from this code,
-   so the private store is not completely private. */
+   so the private store is not completely private.
+   v7.440 (Shoma 2026-12-19 23:29, standing rule): BGM is
+   ストリーミング再生. Audio lives as mp3 files in the private
+   R2 bucket behind damplow-bgm-stream (Range streaming, signed
+   URLs for developer-only tracks), so a pressed track starts
+   at once while the rest downloads. The `file` names below stay
+   the track-version identity (damplow-bgm-*.json -> the mp3 of
+   the same name); the base64 JSON in Drive is only the legacy
+   fallback source now. NEW tracks must be added the same way:
+   upload the mp3 file itself with
+   ~/workspace/damplow-bgm-stream/tools/upload-mp3.py -- never
+   add new audio as base64 JSON. If a new track is public
+   (friend-visible), also regenerate the Worker's PUBLIC list
+   and redeploy (tools/deploy.py; see damplow-bgm-stream
+   README). Rights-ambiguous audio never goes in the public
+   repo, mp3 or otherwise. */
 window.DAMPLOW_BGM_TRACKS = [
   { id: "danube", title: "Danube Incident", author: "Le 4 Mains", source: "audio.com", license: "none (not stated)",
     defaultVariant: "instrumental", instrumentalOnly: true },
