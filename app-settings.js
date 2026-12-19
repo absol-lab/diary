@@ -214,6 +214,11 @@ function dataCapacityHTML(){
 function dataDiagHTML(){
   return '<div class="setbox"><div class="setlabel">いまの問題</div><div id="dataproblems" class="syncstat">測っている…</div>'+
     '<div class="setrow" style="margin-top:10px"><button class="btn" onclick="dataDiagRefresh()">診断を更新</button></div></div>'+
+    '<div class="setbox" style="margin-top:12px"><div class="setlabel">まとめて診断</div>'+
+    '<div class="syncstat">容量・描画・表示・家・壁と階層・住人・読み込み・保存・音動画・操作・公開表示をまとめて確認する。結果はそのままコピーして送れる（個人の中身や秘密は入らない）。</div>'+
+    '<div class="setrow" style="margin-top:10px"><button class="btn" onclick="dataRunFullDiag()">診断する</button>'+
+    '<button class="btn" onclick="dataCopyFullDiag(this)">結果をコピー</button></div>'+
+    '<div id="datafulldiag" style="margin-top:10px"></div></div>'+
     dataCapacityHTML()+
     '<div class="setbox" style="margin-top:12px"><div class="setlabel">描画と重さ</div><div id="datarender" class="syncstat">測っている…</div></div>'+
     '<div class="setbox" style="margin-top:12px"><div class="setlabel">読み込み</div><div id="dataloading" class="syncstat">測っている…</div></div>'+
@@ -301,6 +306,16 @@ async function dataDiagRefresh(){
   }
   if(world&&world.payload&&world.payload.errors) problems.push('Damphouse素材の読み込みエラーが '+world.payload.errors+'件ある。開き直しても残る場合は下の診断文をコピーして送る。');
   if(world&&world.lastFrameAgeMs!=null&&world.lastFrameAgeMs>2500&&dataViewLabel()==='Damphouse') problems.push('Damphouseの描画が止まっている可能性がある（最後のフレーム '+Math.round(world.lastFrameAgeMs)+'ms前）。下のフリーズ診断を見る。');
+  /* v7.389: fail closed. A house that never started used to read
+     as "no problem" everywhere because every check treated the
+     missing world as empty/zero. */
+  let bootDone=false; try{ bootDone=!!(window.__damplowBoot&&__damplowBoot.isDone()); }catch(e){}
+  if(bootDone&&!window.HVWorld) problems.push('家が起動していない（読み込みの途中で止まった可能性がある）。次にすること：アプリを開き直す。直らなければ「まとめて診断」の結果をコピーして送る。');
+  else if(world&&!world.frames&&!world.warmup) problems.push('家は起動したが、まだ1コマも描けていない。次にすること：少し待って診断を更新する。残るなら結果をコピーして送る。');
+  const furnBtns=document.querySelectorAll('.hv-furn-btn').length;
+  if(furnBtns>1) problems.push('「家具」ボタンが'+furnBtns+'個に増えている（読み込みのやり直しで残り物が積み重なった形）。次にすること：アプリを開き直して1個に戻るか見る。');
+  const recErrs=window.__damplowErrors||[];
+  if(recErrs.length) problems.push('エラー記録が'+recErrs.length+'件ある（最後：'+String(recErrs[recErrs.length-1].msg||'').slice(0,120)+'）。次にすること：「まとめて診断」の結果をコピーして送る。');
   if(causeEl) causeEl.innerHTML=causes.length?causes.map(esc).join('<br>'):'大きな原因候補は見当たらない。';
   if(probEl) probEl.innerHTML=problems.length?problems.map(esc).join('<br>'):'問題なし。版の混在、読み込みエラー、描画停止は見つかっていない。';
   const diagOut=$('diagout'); if(diagOut&&diag&&window.__damplowDiag) diagOut.textContent=window.__damplowDiag.text(diag);
@@ -344,11 +359,17 @@ async function dataRunFullDiag(){
   const ids={}; let dupIds=0; document.querySelectorAll('[id]').forEach(function(e){ if(ids[e.id])dupIds++; ids[e.id]=1; });
   const overflow=[].filter.call(document.querySelectorAll('button,.pill,.srow'),function(e){const r=e.getBoundingClientRect();return r.width>0&&e.scrollWidth>e.clientWidth+24;}).length;
   const overlays=[].filter.call(document.body.querySelectorAll('div'),function(e){const s=getComputedStyle(e);const r=e.getBoundingClientRect();return s.position==='fixed'&&s.pointerEvents!=='none'&&s.visibility!=='hidden'&&+s.opacity===0&&r.width>=innerWidth*.9&&r.height>=innerHeight*.9;}).length;
-  dataCheck(list,'表示の不具合',brokenImgs===0&&zeroCanvas===0&&dupIds===0&&overlays===0,'空白・欠けた画像 '+brokenImgs+'／高さ0の描画 '+zeroCanvas+'／同じid '+dupIds+'／透明な覆い '+overlays+'／文字あふれ候補 '+overflow,'画像の読み込み失敗、古い部品の残り、透明な覆いが操作を吸っている可能性','この診断結果をそのまま報告する。画面を閉じて開き直しても残るか見る');
-  dataCheck(list,'フリーズ',!(diag.heartbeat&&diag.heartbeat.maxGapMs>1500)&&!world.contextLost,'心拍の最大空白 '+((diag.heartbeat||{}).maxGapMs||0)+'ms／家の最終描画 '+(world.lastFrameAgeMs==null?'不明':world.lastFrameAgeMs+'ms前')+'／診断レベル '+(diag.level||'通常'),'重い処理が一度に走った、描画が止まった可能性','下のフリーズ診断で描画だけ／動きだけを切り替えて比べる');
-  const payload=diag.payload||{};
+  dataCheck(list,'表示の不具合',brokenImgs===0&&zeroCanvas===0&&dupIds===0&&overlays===0&&overflow===0,'空白・欠けた画像 '+brokenImgs+'／高さ0の描画 '+zeroCanvas+'／同じid '+dupIds+'／透明な覆い '+overlays+'／文字あふれ候補 '+overflow,'画像の読み込み失敗、古い部品の残り、透明な覆いが操作を吸っている可能性','この診断結果をそのまま報告する。画面を閉じて開き直しても残るか見る');
+  /* v7.389: collect() returns beat / resourceCheck / diagLevel and
+     the payload lives on world. This function used to read field
+     names that never exist, so freeze, loading and version-mix
+     always read as fine. */
+  const beat=diag.beat||{};
+  dataCheck(list,'フリーズ',!(beat.maxGapMs>1500)&&!world.contextLost,'心拍の最大空白 '+(beat.maxGapMs||0)+'ms／家の最終描画 '+(world.lastFrameAgeMs==null?'不明':world.lastFrameAgeMs+'ms前')+'／診断レベル '+(diag.diagLevel?diagLevelLabel():'通常'),'重い処理が一度に走った、描画が止まった可能性','下のフリーズ診断で描画だけ／動きだけを切り替えて比べる');
+  const payload=world.payload||{};
   dataCheck(list,'起動・読み込み',!(payload.errors>0),'読み込み済み素材 '+(performance.getEntriesByType?performance.getEntriesByType('resource').length:'不明')+'件／家の素材 完了 '+(payload.done||0)+'・実行中 '+(payload.active||0)+'・待ち '+(payload.queued||0)+'・失敗 '+(payload.errors||0),'通信や大きな素材の読み込みで止まっている可能性','少し待つ。失敗が残るなら再読み込みして比べる');
-  const mism=(diag.mismatches||[]).length, dups=(diag.duplicates||[]).length;
+  const rc=diag.resourceCheck||{};
+  const mism=(rc.mismatches||[]).length, dups=(rc.duplicates||[]).length;
   dataCheck(list,'版ずれ',mism===0&&dups===0&&meta===(typeof APP_VERSION!=='undefined'?APP_VERSION:meta),'表示版 v'+meta+'／混ざった版 '+mism+'件／重複読み込み '+dups+'件','古い保存分と新しい版が混ざっている','アプリを閉じて開き直す。直らなければホーム画面の入れ直しを検討する');
   let sync='未設定'; try{ sync=!relayCfg()?'未設定':(damplowGuestMode()?'友人用リンク':(damplowPersonalVisible()?'本人接続・個人領域表示可':'本人接続・確認待ち')); }catch(e){}
   dataCheck(list,'同期・接続',sync!=='本人接続・確認待ち',sync+'／表示 '+(damplowDeveloperMode()?'開発者モード':'通常表示'),'接続確認が終わっていない、または友人用リンクで入っている','本人端末なら本人用リンク、友人端末なら友人用リンクで入り直す');
@@ -358,10 +379,42 @@ async function dataRunFullDiag(){
   const vids=[].slice.call(document.querySelectorAll('video')), playing=vids.filter(function(v){return !v.paused&&!v.ended;}).length, verr=vids.filter(function(v){return v.error;}).length;
   dataCheck(list,'音・動画',verr===0,'動画 '+vids.length+'本（再生中 '+playing+'・エラー '+verr+'）／音声要素 '+document.querySelectorAll('audio').length+'件','動画素材の読み込み失敗、同時再生が重さの原因','動画を止めて重さが変わるか比べる');
   dataCheck(list,'操作・カメラ',overlays===0,'透明な覆い '+overlays+'／画面 '+innerWidth+'×'+innerHeight+'／現在の画面 '+dataViewLabel(),'透明な覆いや古い操作状態が残っている可能性','画面を閉じて開き直す。残るならこの結果を報告する');
-  dataCheck(list,'イベント状態',true,(window.__damplowCityOpen?'Dampcity表示中':'Dampcity非表示')+'／家の段階 '+(world.lastStage||'不明'),'イベント中は人・火・乗り物が増えて重くなる','イベントが終わってから重さを比べる');
+  dataCheck(list,'イベント状態',!!window.HVWorld||!window.__damplowCityOpen,(window.__damplowCityOpen?'Dampcity表示中':'Dampcity非表示')+'／家の段階 '+(world.lastStage||'不明'),'イベント中は人・火・乗り物が増えて重くなる','イベントが終わってから重さを比べる');
   dataCheck(list,'人物・街の負荷',!(world.meshes>4000),'家の部品 '+(world.meshes==null?'不明':world.meshes)+'／質感 '+(world.textures==null?'不明':world.textures)+'／明かり '+(world.lights==null?'不明':world.lights),'人物・家具・街の表示物が多い','街と家を同時に開かず、片方で比べる');
+  /* v7.389: fail-closed house checks. On 2026-12-19 the house
+     never started (init error, HVWorld unpublished, furniture
+     button stacked 6x) and every check above still read fine,
+     because a missing world was treated as empty/zero. */
+  let bootDone=false; try{ bootDone=!!(window.__damplowBoot&&__damplowBoot.isDone()); }catch(e){}
+  const furnBtns=document.querySelectorAll('.hv-furn-btn').length;
+  const houseOk=window.HVWorld?!!(world.frames||world.warmup):!bootDone;
+  dataCheck(list,'家（Damphouse）',houseOk&&furnBtns<=1,
+    (window.HVWorld?('起動済み／描いたコマ '+(world.frames||0)+'／最後の処理 '+(world.lastStage||'不明')):(bootDone?'起動していない':'まだ起動の途中'))+'／「家具」ボタン '+furnBtns+'個',
+    '読み込みの途中で止まった、やり直しのたびにボタンが積み重なった可能性','アプリを開き直す。直らなければこの結果をそのまま報告する');
+  let houseState=null,stateErr='';
+  try{ if(window.HVWorld&&HVWorld.getState) houseState=HVWorld.getState(); }catch(e){ stateErr=String(e&&e.message||e); }
+  if(houseState){
+    const ghost=houseState.wallGhost||{};
+    const ghostN=(ghost.ext||0)+(ghost.int||0);
+    const sides=(houseState.transparentSides||[]).length;
+    const wallOn=houseState.wallMode==='none';
+    dataCheck(list,'壁・階層の表示',!(wallOn&&(ghostN>0||sides>0)),
+      '壁表示 '+(wallOn?'オン':'オフ')+'／階層 '+(houseState.floorMode||'不明')+'／透けている壁 '+ghostN+'／透けている面 '+sides+'／屋根の透明度 '+(ghost.roofAlpha==null?'不明':(+ghost.roofAlpha).toFixed(2)),
+      '壁表示オンなのに手前の壁が透けている、階層を戻した時に透けた残り物がある可能性','壁表示と全体／1階／2階を切り替えて、見え方が追随するか見る');
+    const people=[['dummy',houseState.dummy],['person3',houseState.person3],['person4',houseState.person4],['person5',houseState.person5]]
+      .filter(function(p){ return p[1]&&p[1].visible!==false&&!p[1].houseEvent; });
+    const buried=people.filter(function(p){ return p[1].y!=null&&p[1].y<-0.2; });
+    dataCheck(list,'住人の埋まり',buried.length===0,
+      '確認した住人 '+people.length+'人／床より下にいる住人 '+buried.length+'人'+(buried.length?'（'+buried.map(function(p){return p[0]+' 高さ'+p[1].y;}).join('、')+'）':''),
+      '高さの決め方が崩れて床に埋まっている可能性','この結果をそのまま報告する。誰がどこで埋まっているかも伝える');
+  }else if(window.HVWorld){
+    dataCheck(list,'壁・階層の表示',false,'家の状態を読めなかった'+(stateErr?'（'+stateErr+'）':''),'家の初期化が途中で止まっている可能性','アプリを開き直す。直らなければこの結果をそのまま報告する');
+  }
   const errs=window.__damplowErrors||[];
-  dataCheck(list,'エラー記録',errs.length===0,errs.length?errs.slice(-5).map(function(e){return e.msg;}).join(' ／ '):'記録なし','読み込みや描画の途中で失敗した処理がある','この結果をそのまま報告する');
+  const worldErrs=(world.errors||0)+(world.lastError?1:0);
+  dataCheck(list,'エラー記録',errs.length===0&&!worldErrs,
+    (errs.length?errs.slice(-5).map(function(e){return e.msg;}).join(' ／ '):'画面側の記録なし')+'／家側のエラー '+(world.errors||0)+'件'+(world.lastError?'（最後：'+String(world.lastError).slice(0,120)+'）':''),
+    '読み込みや描画の途中で失敗した処理がある','この結果をそのまま報告する');
   const personalShown=[].some.call(document.querySelectorAll('#pillnav button[data-nav="list"],#pillnav button[data-nav="todo"],#pillnav button[data-nav="memo"]'),function(b){return getComputedStyle(b).display!=='none';});
   const shouldHide=!damplowPersonalVisible();
   dataCheck(list,'公開・友人表示',!(shouldHide&&personalShown),'個人領域の入口 '+(personalShown?'表示中':'非表示')+'／'+sync,'通常・友人表示で個人領域が開いている可能性','すぐにこの結果を報告し、友人には共有しない');
