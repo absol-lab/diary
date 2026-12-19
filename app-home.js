@@ -2644,7 +2644,8 @@ function renderHome(){
 (function () {
   if (window.__damplowPlayEnsure) return;
   var ui = null, knob = null, viewBtn = null, sitBtn = null,
-      hint = null, hintTimer = 0, joyId = null;
+      hint = null, hintTimer = 0, joyId = null, stickEl = null,
+      picking = false;
   function ensure() {
     if (ui) return;
     var host = document.getElementById('hvRoomTap');
@@ -2676,6 +2677,7 @@ function renderHome(){
       'width:48px;height:48px;border-radius:50%;' +
       'background:#c0c0c0;border:2px outset #fff;' +
       'transform:translate(-50%,-50%);pointer-events:none';
+    stickEl = stick;
     stick.appendChild(knob);
     ui.appendChild(stick);
     function mkBtn(label, bottom, fn) {
@@ -2731,10 +2733,25 @@ function renderHome(){
   }
   window.__damplowPlayEnsure = ensure;
   window.__damplowPlaySync = function (visible, view, seated,
-      sewerNear) {
+      sewerNear, pick) {
     ensure();
     if (!ui) return;
-    ui.style.display = visible ? '' : 'none';
+    picking = !!pick && !visible;
+    ui.style.display = (visible || picking) ? '' : 'none';
+    /* Searching for a body to possess (Shoma 2026-12-19
+       13:45): keep the current viewpoint, show only the
+       guide line -- no stick/buttons until possessed. */
+    if (stickEl) stickEl.style.display = picking ? 'none' : '';
+    if (viewBtn) viewBtn.style.display = picking ? 'none' : '';
+    if (sitBtn) sitBtn.style.display = picking ? 'none' : '';
+    if (picking && hint) {
+      clearTimeout(hintTimer);
+      hint.textContent =
+        '乗り移る人をタップ。操作ボタンでもう一度押すとやめる。';
+      hint.style.opacity = '1';
+    } else if (hint && !visible) {
+      hint.style.opacity = '0';
+    }
     if (viewBtn) viewBtn.textContent =
       view === 'first' ? '視点:1人称' : '視点:3人称';
     /* Sewer (Shoma 2026-12-18 17:46): at the garden hatch /
@@ -2808,7 +2825,63 @@ function renderHome(){
     return Object.keys(peers).map(function (id) { return peers[id]; })
       .filter(function (p) { return p && p.name && p.x != null; });
   }
+  /* Online indicator (Shoma 2026-12-19 13:49): while
+     multiplayer is on, the top strip carries a green dot
+     and the names of everyone online (self + peers).
+     Connecting shows a yellow dot; off removes it. */
+  var onlineEl = null;
+  function syncOnlineLine() {
+    var strip = document.querySelector(
+      '.hv-scstrip .sc-infostrip');
+    if (!isOn()) {
+      if (onlineEl) onlineEl.style.display = 'none';
+      return;
+    }
+    if (!strip) return;
+    if (!onlineEl || !onlineEl.isConnected) {
+      onlineEl = document.createElement('span');
+      onlineEl.id = 'mpOnlineLine';
+      onlineEl.style.cssText = 'margin-left:auto;flex:none;' +
+        'display:flex;align-items:center;gap:5px;' +
+        'padding:2px 7px;box-sizing:border-box;' +
+        'background:#c0c0c0;color:#111;' +
+        'border:1px solid;border-color:#808080 #fff #fff #808080;' +
+        'box-shadow:inset 1px 1px 0 #000,inset -1px -1px 0 #dfdfdf;' +
+        'font-size:11px;line-height:1.25;white-space:nowrap;' +
+        '-webkit-touch-callout:none;user-select:none;' +
+        '-webkit-user-select:none;pointer-events:none';
+      var env = strip.querySelector('.hv-top-env');
+      if (env) env.style.marginLeft = '0';
+      strip.insertBefore(onlineEl, env || null);
+    }
+    var connected = !!(ws && ws.readyState === 1);
+    var names = [];
+    if (name()) names.push(name());
+    Object.keys(peers).forEach(function (id) {
+      var p = peers[id];
+      if (p && p.name && names.indexOf(p.name) < 0)
+        names.push(p.name);
+    });
+    onlineEl.style.display = 'flex';
+    onlineEl.innerHTML =
+      '<span style="flex:none;width:9px;height:9px;' +
+      'border-radius:50%;background:' +
+      (connected ? '#2ecc40' : '#e6c200') +
+      ';box-shadow:inset -1px -1px 0 rgba(0,0,0,.35),' +
+      'inset 1px 1px 0 rgba(255,255,255,.7)"></span>' +
+      '<span>' + (connected
+        ? 'オンライン' + (names.length
+            ? '：' + names.join('・') : '')
+        : 'オンライン接続中…') + '</span>';
+  }
+  function syncOwnTag() {
+    syncOnlineLine();
+    if (window.HVWorld && HVWorld.setLocalPlayerTag)
+      HVWorld.setLocalPlayerTag(name(),
+        isOn() && !!(ws && ws.readyState === 1));
+  }
   function pushPeers() {
+    syncOwnTag();
     if (window.HVWorld && HVWorld.setRemotePlayers)
       HVWorld.setRemotePlayers(peerList());
     var names = peerList().map(function (p) { return p.name; });
@@ -2896,6 +2969,7 @@ function renderHome(){
     peers = {}; myId = null;
     if (window.HVWorld && HVWorld.clearRemotePlayers)
       HVWorld.clearRemotePlayers();
+    syncOwnTag();
     setStatus('オフ');
   }
   // Join link: ?mp=CODE stores the code, then leaves the URL.
@@ -2913,7 +2987,10 @@ function renderHome(){
   sendTimer = setInterval(function () {
     if (isOn()) { connect(); sendPos(false); }
   }, 100);
-  setInterval(function () { if (isOn()) sendPos(true); }, 1000);
+  setInterval(function () {
+    if (isOn()) sendPos(true);
+    syncOwnTag();
+  }, 1000);
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden && isOn()) { connect(); sendPos(true); }
   });
@@ -2963,7 +3040,7 @@ function renderHome(){
       '<div class="note" id="mpstatus">' + status + '</div>' +
       '<div class="setrow" style="margin-top:12px">' +
       '<button class="btn" onclick="mpCopyJoinLink(this)">参加リンクをコピー</button></div>' +
-      '<div class="note">参加リンクを友人に送って開いてもらう。友人は友人用リンクのまま入れて、個人のものは見えない。家で「操作」を押して自分のキャラを動かすと、相手の体が色違いと名前で見える。住人の動きは3人の画面で一致しない。</div>' +
+      '<div class="note">参加リンクを友人に送って開いてもらう。友人は友人用リンクのまま入れて、個人のものは見えない。家で「操作」を押してキャラに乗り移ると、自分のキャラの上にも相手の体にも、その人の名前が付く。住人の動きは3人の画面で一致しない。</div>' +
       '</div>';
   };
   window.DamplowMP = { connect: connect, disconnect: disconnect,

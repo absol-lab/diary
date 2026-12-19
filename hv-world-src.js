@@ -252,6 +252,26 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // Plan coordinates: site x east 0..26, z south 0..18 (2D plan 02).
   // World: centred on the site, north = -z, plan east = world -x.
   var OX = 13, OZ = 9, WALL_H = 3.0, FLOOR2_Y = 3.0;
+  /* v7.393 (Shoma 2026-12-19 13:43): "複雑にしすぎた。一回家
+     なくそう。で代わりに今の家とアトリエを含んだトータルの
+     広さの空き地を作ろう。壁に囲まれた" + 13:44 "外に出られる
+     玄関みたいなのだけ作っといて". The house/atelier code and
+     every save stay in place (one flag restores them); in lot
+     mode the buildings, furniture, stairs, roof and windows are
+     not shown, not collided with and not routed to. The lot is
+     the house+bridge+atelier footprint (plan x2..22, z2..15),
+     walled, with one entrance-like gate in the south wall. */
+  var LOT_MODE = true;
+  var LOT = { x1: 2, z1: 2, x2: 22, z2: 15, gateX: 7.0, gateHalf: 0.6 };
+  function lotInside(x, z, pad) {
+    pad = pad || 0;
+    return x >= LOT.x1 + pad && x <= LOT.x2 - pad &&
+      z >= LOT.z1 + pad && z <= LOT.z2 - pad;
+  }
+  function lotSouthOutside(x, z) {
+    return x >= LOT.x1 + 0.4 && x <= LOT.x2 - 0.4 &&
+      z > LOT.z2 && z <= 19.6;
+  }
   // v5.05 camp (Shoma 2026-12-13): vacant lot east of the
   // atelier, bright bonfire in the middle, 10 chairs radially
   // around it facing the fire. Plan coords, metres. The lot
@@ -1021,6 +1041,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ceilY: d[5], bulbY: bulbY, scale: d[6], watts: d[8],
       radius: diag / 2 + 1.6, light: light, gen: gen, root: null };
   });
+  if (LOT_MODE) pendants.forEach(function (p) {
+    p.light.setEnabled(false);
+  });
   var pendantByRoom = {};
   pendants.forEach(function (p) { pendantByRoom[p.room] = p; });
   // Assign each mesh to the pendants of the room(s) it sits in
@@ -1029,6 +1052,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // boundary cost one resync, not a full rebuild.
   var pendantAssignSig = "";
   function assignRoomLights() {
+    if (LOT_MODE) return false;
     var sets = pendants.map(function () { return []; });
     scene.meshes.forEach(function (m) {
       if (!m.getTotalVertices || !m.getTotalVertices()) return;
@@ -1562,6 +1586,109 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return box(group, "floor", x2 - x1, 0.08, z2 - z1,
       (x1 + x2) / 2, y - 0.04, (z1 + z2) / 2, material);
   }
+  /* v7.393 vacant lot: dirt ground, concrete-block perimeter
+     wall with cap and pillars, and the entrance-like gate in
+     the south wall (pillars, lintel, small canopy, open leaf,
+     step stone). Tagged fl:"site" + metadata.lot so applyFloor
+     keeps exactly these and hides the house layers. */
+  if (LOT_MODE) (function buildVacantLot() {
+    function lotMat(name, r, g, b) {
+      var m = new StandardMaterial(name, scene);
+      m.diffuseColor = new Color3(r, g, b);
+      m.specularColor = new Color3(0.04, 0.04, 0.04);
+      return m;
+    }
+    var dirt = lotMat("lotDirt", 0.46, 0.38, 0.28);
+    var dirt2 = lotMat("lotDirt2", 0.52, 0.44, 0.33);
+    var gravel = lotMat("lotGravel", 0.58, 0.56, 0.5);
+    var block = lotMat("lotBlock", 0.72, 0.7, 0.66);
+    var blockDark = lotMat("lotBlockDark", 0.6, 0.58, 0.54);
+    var cap = lotMat("lotCap", 0.5, 0.5, 0.48);
+    var gateWood = lotMat("lotGate", 0.32, 0.22, 0.15);
+    var weed = lotMat("lotWeed", 0.3, 0.44, 0.2);
+    var stone = lotMat("lotStone", 0.55, 0.54, 0.5);
+    function lotBox(name, w, h, d, px, py, pz, material, cast) {
+      var m = box("1F", name, w, h, d, px, py, pz, material);
+      m.metadata = { fl: "site", lot: true, neverGhost: true };
+      if (cast) addCaster(m);
+      m.freezeWorldMatrix();
+      return m;
+    }
+    var cx = (LOT.x1 + LOT.x2) / 2, cz = (LOT.z1 + LOT.z2) / 2;
+    var W = LOT.x2 - LOT.x1, D = LOT.z2 - LOT.z1;
+    lotBox("lotGround", W, 0.08, D, cx, -0.04, cz, dirt);
+    // worn patches / gravel so the ground reads as a vacant lot
+    var seed = 7;
+    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+    for (var i = 0; i < 26; i++) {
+      var pw = 1.2 + rnd() * 3.2, pd = 0.9 + rnd() * 2.4;
+      lotBox("lotPatch", pw, 0.012, pd,
+        LOT.x1 + 0.8 + rnd() * (W - 1.6), 0.006,
+        LOT.z1 + 0.8 + rnd() * (D - 1.6),
+        i % 3 === 0 ? gravel : dirt2);
+    }
+    // path from the gate into the lot
+    lotBox("lotPath", 1.3, 0.014, 4.6, LOT.gateX, 0.007, LOT.z2 - 2.3, gravel);
+    for (var wi = 0; wi < 46; wi++) {
+      var wx = LOT.x1 + 0.35 + rnd() * (W - 0.7);
+      var wz = LOT.z1 + 0.35 + rnd() * (D - 0.7);
+      if (Math.abs(wx - LOT.gateX) < 0.9 && wz > LOT.z2 - 4.8) continue;
+      lotBox("lotWeed", 0.16 + rnd() * 0.2, 0.14 + rnd() * 0.22,
+        0.16 + rnd() * 0.2, wx, 0.1, wz, weed);
+    }
+    for (var si = 0; si < 10; si++)
+      lotBox("lotStone", 0.22 + rnd() * 0.3, 0.12, 0.2 + rnd() * 0.26,
+        LOT.x1 + 0.6 + rnd() * (W - 1.2), 0.06,
+        LOT.z1 + 0.6 + rnd() * (D - 1.2), stone, true);
+    var wallH = 1.8, t = 0.18;
+    // north / west / east walls (full runs)
+    lotBox("lotWallN", W + t, wallH, t, cx, wallH / 2, LOT.z1, block, true);
+    lotBox("lotWallW", t, wallH, D + t, LOT.x1, wallH / 2, cz, block, true);
+    lotBox("lotWallE", t, wallH, D + t, LOT.x2, wallH / 2, cz, block, true);
+    // south wall in two runs, gate gap between them
+    var g1 = LOT.gateX - LOT.gateHalf, g2 = LOT.gateX + LOT.gateHalf;
+    lotBox("lotWallS1", g1 - LOT.x1 + t, wallH, t,
+      (LOT.x1 + g1) / 2, wallH / 2, LOT.z2, block, true);
+    lotBox("lotWallS2", LOT.x2 - g2 + t, wallH, t,
+      (g2 + LOT.x2) / 2, wallH / 2, LOT.z2, block, true);
+    // caps
+    lotBox("lotCapN", W + 0.3, 0.09, 0.3, cx, wallH + 0.045, LOT.z1, cap, true);
+    lotBox("lotCapW", 0.3, 0.09, D + 0.3, LOT.x1, wallH + 0.045, cz, cap, true);
+    lotBox("lotCapE", 0.3, 0.09, D + 0.3, LOT.x2, wallH + 0.045, cz, cap, true);
+    lotBox("lotCapS1", g1 - LOT.x1 + 0.3, 0.09, 0.3,
+      (LOT.x1 + g1) / 2, wallH + 0.045, LOT.z2, cap, true);
+    lotBox("lotCapS2", LOT.x2 - g2 + 0.3, 0.09, 0.3,
+      (g2 + LOT.x2) / 2, wallH + 0.045, LOT.z2, cap, true);
+    // pillars along the walls
+    for (var px2 = LOT.x1; px2 <= LOT.x2 + 0.01; px2 += 4) {
+      if (Math.abs(px2 - LOT.gateX) > 1.1)
+        lotBox("lotPillar", 0.3, wallH + 0.14, 0.3, px2,
+          (wallH + 0.14) / 2, LOT.z2, blockDark, true);
+      lotBox("lotPillar", 0.3, wallH + 0.14, 0.3, px2,
+        (wallH + 0.14) / 2, LOT.z1, blockDark, true);
+    }
+    for (var pz2 = LOT.z1 + 3.25; pz2 < LOT.z2; pz2 += 3.25) {
+      lotBox("lotPillar", 0.3, wallH + 0.14, 0.3, LOT.x1,
+        (wallH + 0.14) / 2, pz2, blockDark, true);
+      lotBox("lotPillar", 0.3, wallH + 0.14, 0.3, LOT.x2,
+        (wallH + 0.14) / 2, pz2, blockDark, true);
+    }
+    /* entrance-like gate: taller pillars, lintel, small canopy,
+       open wooden leaf, step stone, nameplate */
+    lotBox("lotGatePillar", 0.34, 2.3, 0.34, g1 - 0.1, 1.15, LOT.z2, blockDark, true);
+    lotBox("lotGatePillar", 0.34, 2.3, 0.34, g2 + 0.1, 1.15, LOT.z2, blockDark, true);
+    lotBox("lotGateLintel", 2.1, 0.16, 0.4, LOT.gateX, 2.28, LOT.z2, gateWood, true);
+    var canopy = lotBox("lotGateCanopy", 2.3, 0.07, 0.95,
+      LOT.gateX, 2.44, LOT.z2, cap, true);
+    canopy.rotation.x = 0.1;
+    var leaf = lotBox("lotGateLeaf", 1.05, 1.5, 0.05,
+      g1 + 0.28, 0.82, LOT.z2 - 0.42, gateWood, true);
+    leaf.rotation.y = 0.95; // standing open, into the lot
+    lotBox("lotGateStep", 1.5, 0.09, 0.6, LOT.gateX, 0.045, LOT.z2 + 0.42, stone, true);
+    lotBox("lotGateStepIn", 1.5, 0.07, 0.5, LOT.gateX, 0.035, LOT.z2 - 0.4, stone, true);
+    lotBox("lotNameplate", 0.09, 0.42, 0.03, g2 + 0.1, 1.45, LOT.z2 + 0.19, gateWood);
+  })();
+
   // v5.02 (Shoma): floor room-name labels removed
 
 
@@ -1705,6 +1832,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (cur < a2) WALL_SEGS_CAM.push({ seg: axis === "x"
       ? [cur, fixed, a2, fixed] : [fixed, cur, fixed, a2], ext: ext, h: h });
   });
+  if (LOT_MODE) {
+    var lotSegs = [
+      [LOT.x1, LOT.z1, LOT.x2, LOT.z1],
+      [LOT.x1, LOT.z1, LOT.x1, LOT.z2],
+      [LOT.x2, LOT.z1, LOT.x2, LOT.z2],
+      [LOT.x1, LOT.z2, LOT.gateX - LOT.gateHalf, LOT.z2],
+      [LOT.gateX + LOT.gateHalf, LOT.z2, LOT.x2, LOT.z2]
+    ];
+    WALL_SEGS = lotSegs;
+    WALL_SEGS_INT = [];
+    WALL_SEGS_CAM = lotSegs.map(function (sg) {
+      return { seg: sg, ext: true, h: 1.8 };
+    });
+  }
   // static furniture obstacle circles (plan coords) people walk around
   var STATIC_OBS = [
     { x: 2.8, z: 3.35, r: 0.8 }, { x: 4.95, z: 2.6, r: 0.55 }, { x: 5.35, z: 4.15, r: 0.5 },
@@ -1732,6 +1873,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     STATIC_OBS.push({ x: c.x, z: c.z, r: 0.34 });
   });
   // physics support surfaces (table tops etc): rect + top height
+  // lot: house obstacles stay registered (furniture init reads
+  // them) but navigation ignores them; see navObsAll/obstacles
   var SUPPORTS = [
     { x1: 8.9, z1: 7.9, x2: 11.1, z2: 9.3, top: 0.76 },   // living table
     { x1: 8.7, z1: 11.45, x2: 11.3, z2: 12.05, top: 0.9 }, // kitchen counter N
@@ -1740,6 +1883,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { x1: 3.05, z1: 6.95, x2: 4.15, z2: 7.65, top: 0.74 }, // secret table
     { x1: 6.2, z1: 10.1, x2: 7.6, z2: 11.0, top: 0.55 }  // living sofa seat
   ];
+  // lot: supports stay registered; supportSurfaceY returns dirt
   /* ================= zero-penetration collision (v5.04, Shoma) =================
      Acceptance standard: visible embedding is zero (within 2mm proxy
      tolerance) in normal walking, fixed-position activities, throwing
@@ -2051,13 +2195,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!colliderCache || key !== colliderCacheKey) {
       colliderCacheKey = key;
       colliderCache = COLLIDERS.filter(function (c) {
-        return !propColliders[c.name];
+        if (propColliders[c.name]) return false;
+        /* v7.393: in the lot only the perimeter wall collides;
+           house/furniture colliders stay registered for restore */
+        return !LOT_MODE || c.name === "wall";
       });
       Object.keys(propColliders).forEach(function (k) {
         colliderCache.push(propColliders[k]);
       });
-      dyn.forEach(function (f) { colliderCache.push(dynamicCollider(f)); });
-      edits.forEach(function (r) {
+      if (!LOT_MODE) dyn.forEach(function (f) { colliderCache.push(dynamicCollider(f)); });
+      if (!LOT_MODE) edits.forEach(function (r) {
         if (r.floor !== "1F") return;
         var sz = (typeof EDIT_SIZE !== "undefined" && EDIT_SIZE[r.type]) ||
           [0.8, 0.8, 1.0];
@@ -2452,6 +2599,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      air / house events own their height; everything else
      stands on supportSurfaceY, always. */
   function supportSurfaceY(x, z, currentY) {
+    if (LOT_MODE) return lotInside(x, z) ? 0 : groundYAt(x, z);
     var best = groundYAt(x, z);
     // elevated walkable surfaces (loft bridge, stair-top
     // landing): only when the body is already up there, so
@@ -5164,7 +5312,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       windowState.error = String(e && e.message || e);
     });
   }
-  queuePayload(loadWindows, { deferred: true });
+  if (!LOT_MODE) queuePayload(loadWindows, { deferred: true });
   // v5.08 floor-plan decisions (the decidable undecided points):
   // atelier ceiling 3.6m, no beams (north window stays
   // the main daylight), secret-room entrance is a sliding
@@ -7337,6 +7485,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         (py || 0) - min.y * sc,
         (pz - OZ) - (-cx * sin + cz * cos));
       propRoots[name] = root;
+      /* v7.393: furniture props inside the lot are not shown
+         (camp/ground props outside it still are) */
+      if (LOT_MODE && lotInside(px, pz)) root.setEnabled(false);
       registerPropCollider(name, root);
       propsState.loaded.push({ name: name, w: +(w * sc).toFixed(3),
         h: +((max.y - min.y) * sc).toFixed(3) });
@@ -7865,7 +8016,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       bathFixtureState.error = String(e && e.message || e);
     });
   }
-  queuePayload(loadBathFixtures, { deferred: true });
+  if (!LOT_MODE) queuePayload(loadBathFixtures, { deferred: true });
   /* v7.266 (Shoma 2026-12-18 08:47: "surface texture only
      would be best"): the kitchen is the openable C units
      (3DAssets Fitted Kitchen + Home Appliances, CC0 --
@@ -8083,7 +8234,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         String(e && e.message || e);
     });
   }
-  queuePayload(loadKitchen, { deferred: true });
+  if (!LOT_MODE) queuePayload(loadKitchen, { deferred: true });
   /* v7.221 (Shoma 2026-12-18 05:08): 空に竜. From the M3
      candidates he picked B Eastern Dragon and C Fire Dragon
      (both vinish.dev, CC BY 4.0; credit in settings). The
@@ -8938,6 +9089,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         p.x += r;
       }
     }
+    if (LOT_MODE) {
+      /* inside the lot, or out through the gate to the south
+         apron; never through a wall, never lost outside */
+      if (!lotInside(p.x, p.z, 0.34) && !lotSouthOutside(p.x, p.z)) {
+        p.x = Math.max(LOT.x1 + 0.34, Math.min(LOT.x2 - 0.34, p.x));
+        p.z = Math.max(LOT.z1 + 0.34, Math.min(LOT.z2 - 0.34, p.z));
+      }
+      return;
+    }
     p.x = Math.max(-16, Math.min(48, p.x));
     p.z = Math.max(-12, Math.min(34, p.z));
   }
@@ -8967,16 +9127,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var worldNow = performance.now(); // world clock
   var ANNEX_RECT = [9.9, 23.4, 16.1, 32.6]; // plan house, no colliders of its own
   function groundYAt(x, z) {
+    if (LOT_MODE && lotInside(x, z)) return 0; // vacant-lot dirt
     if (roomAt(x, z)) return 0; // house / atelier / bridge / camp floors
     if (x >= 5 && x <= 23 && z >= 25 && z <= 33) return 0.03; // lab platform
     return -0.09; // outdoor apron top
   }
   function navObsAll() {
+    if (LOT_MODE) return ((typeof OUTDOOR_OBS !== "undefined" &&
+      OUTDOOR_OBS) || [])
+      .concat([{ x: DIORAMA.x, z: DIORAMA.z, r: DIORAMA.r }]);
     return STATIC_OBS.concat(PROP_OBS).concat(
       (typeof OUTDOOR_OBS !== "undefined" && OUTDOOR_OBS) || [])
       .concat([{ x: DIORAMA.x, z: DIORAMA.z, r: DIORAMA.r }]);
   }
   function clearPoint(x, z, strict) {
+    if (LOT_MODE && !lotInside(x, z, 0.42) && !lotSouthOutside(x, z))
+      return false;
     if (x < NAV.x1 + 0.4 || x > NAV.x2 - 0.4 ||
         z < NAV.z1 + 0.4 || z > NAV.z2 - 0.4) return false;
     if (x > ANNEX_RECT[0] - 0.35 && x < ANNEX_RECT[2] + 0.35 &&
@@ -9609,6 +9775,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { x: 7.3, z: 9.58 }
   ];
   function routePts(p, goal) {
+    if (LOT_MODE) return gridPath(p, goal, p);
     var cur2 = (p._groundY || 0) >= 2.4;
     var goal2 = (goal.floor || 1) === 2;
     if (cur2 === goal2) {
@@ -9813,6 +9980,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { key: "bedroom2F", room: "kitchen", x: 10.6, z: 13.2, w: 1.4, floor: 2 },
     { key: "wash2F", room: "bath", x: 3.7, z: 13.4, w: 0.7, floor: 2 }
   ];
+  if (LOT_MODE) DEST_ANCHORS = [
+    { key: "lotCentre", room: "living", x: 12, z: 8.5, w: 4 },
+    { key: "lotWest", room: "living", x: 5, z: 6, w: 2.5 },
+    { key: "lotEast", room: "atelier", x: 19, z: 8, w: 2.5 },
+    { key: "lotNorth", room: "living", x: 12, z: 4, w: 2 },
+    { key: "lotGateIn", room: "entrance", x: LOT.gateX, z: 12.6, w: 2 },
+    { key: "lotGateOut", room: "outside", x: LOT.gateX, z: 17.6, w: 2.2 },
+    { key: "lotSouth", room: "outside", x: 12, z: 18.4, w: 1.4 },
+    { key: "lotCornerNW", room: "living", x: 4, z: 4, w: 1.2 },
+    { key: "lotCornerSE", room: "atelier", x: 20, z: 13, w: 1.2 }
+  ];
   function pickDest(p) {
     var cur = roomAt(p.x, p.z);
     function odorFactor(k) {
@@ -9878,7 +10056,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return { x: x, z: z, room: pick.room, label: pick.key,
         floor: pick.floor || 1 };
     }
-    return { x: 9.1, z: 9.0, room: "living", label: "livingCentre" };
+    return LOT_MODE
+      ? { x: 12, z: 8.5, room: "living", label: "lotCentre" }
+      : { x: 9.1, z: 9.0, room: "living", label: "livingCentre" };
   }
   /* Smart Objects: furniture is a place with a purpose, an
      approach/use position, a facing and ONE user at a time --
@@ -10168,12 +10348,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ? OUTDOOR_OBS.length : 0;
     if (!NAV_OBS || NAV_OBS._outdoorN !== outdoorN) {
       NAV_OBS = [{ x: DIORAMA.x, z: DIORAMA.z, r: DIORAMA.r + BODY_R }];
-      PROP_OBS.forEach(function (o) {
-        NAV_OBS.push({ x: o.x, z: o.z, r: o.r + BODY_R });
-      });
-      STATIC_OBS.forEach(function (o) {
-        NAV_OBS.push({ x: o.x, z: o.z, r: o.r + BODY_R });
-      });
+      if (!LOT_MODE) {
+        PROP_OBS.forEach(function (o) {
+          NAV_OBS.push({ x: o.x, z: o.z, r: o.r + BODY_R });
+        });
+        STATIC_OBS.forEach(function (o) {
+          NAV_OBS.push({ x: o.x, z: o.z, r: o.r + BODY_R });
+        });
+      }
       if (typeof OUTDOOR_OBS !== "undefined" && OUTDOOR_OBS)
         OUTDOOR_OBS.forEach(function (o) {
           NAV_OBS.push({ x: o.x, z: o.z, r: o.r + 0.18 });
@@ -11158,13 +11340,101 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       ctx.strokeStyle = "rgba(255,255,255,0.85)";
       ctx.lineWidth = 3;
       ctx.strokeRect(28, 8, 200, 56);
+      ctx.fillStyle = "#2ecc40";
+      ctx.beginPath();
+      ctx.arc(52, 36, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.9)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
       ctx.fillStyle = "#ffffff";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.font = "bold 34px sans-serif";
-      ctx.fillText(name, 128, 38);
+      ctx.fillText(name, 142, 38);
     }
     clone._mpTex.update();
+  }
+  /* Own name tag (Shoma 2026-12-19 13:47): while playing
+     multiplayer and possessing a character, the operator's
+     own name rides above that body, same plate as the remote
+     bodies. It follows possession switches, hides in first
+     person (own body hidden), outside play mode, and whenever
+     multiplayer is off or disconnected. Residents nobody is
+     controlling never get a tag. */
+  var mpOwnTag = { name: "", active: false, plate: null,
+    tex: null, drawn: null };
+  function mpMakeOwnPlate() {
+    if (mpOwnTag.plate) return;
+    try {
+      var tex = new DynamicTexture("mpOwnNamePlate",
+        { width: 256, height: 72 }, scene, false);
+      tex.hasAlpha = true;
+      var mat = new StandardMaterial("mpOwnNamePlateMat", scene);
+      mat.diffuseTexture = tex;
+      mat.emissiveTexture = tex;
+      mat.emissiveColor = new Color3(1, 1, 1);
+      mat.disableLighting = true;
+      mat.specularColor = new Color3(0, 0, 0);
+      var plate = MeshBuilder.CreatePlane("mpOwnNamePlate",
+        { width: 0.72, height: 0.2 }, scene);
+      plate.material = mat;
+      plate.billboardMode = 7;
+      plate.isPickable = false;
+      plate.setEnabled(false);
+      mpOwnTag.plate = plate;
+      mpOwnTag.tex = tex;
+      mpOwnTag.drawn = null;
+    } catch (e) { /* name tag is decoration only */ }
+  }
+  function mpDrawOwnPlate(name) {
+    if (!mpOwnTag.tex || mpOwnTag.drawn === name) return;
+    mpOwnTag.drawn = name;
+    var ctx = mpOwnTag.tex.getContext();
+    ctx.clearRect(0, 0, 256, 72);
+    if (name) {
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(28, 8, 200, 56);
+      ctx.strokeStyle = "rgba(255,255,255,0.85)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(28, 8, 200, 56);
+      ctx.fillStyle = "#2ecc40";
+      ctx.beginPath();
+      ctx.arc(52, 36, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.9)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "bold 34px sans-serif";
+      ctx.fillText(name, 142, 38);
+    }
+    mpOwnTag.tex.update();
+  }
+  function mpSetLocalPlayerTag(name, active) {
+    mpOwnTag.name = String(name || "");
+    mpOwnTag.active = !!active && !!mpOwnTag.name;
+    if (mpOwnTag.active) mpMakeOwnPlate();
+    mpDrawOwnPlate(mpOwnTag.active ? mpOwnTag.name : "");
+    if (!mpOwnTag.active && mpOwnTag.plate)
+      mpOwnTag.plate.setEnabled(false);
+    return { name: mpOwnTag.name, active: mpOwnTag.active };
+  }
+  function mpUpdateOwnPlate() {
+    if (!mpOwnTag.plate) return;
+    var show = mpOwnTag.active && camMode === "play" &&
+      typeof playState !== "undefined" &&
+      playState.view !== "first" &&
+      (typeof playPick === "undefined" || !playPick);
+    var p = show ? playPerson() : null;
+    if (!p) { mpOwnTag.plate.setEnabled(false); return; }
+    mpOwnTag.plate.setEnabled(true);
+    mpOwnTag.plate.position.set(OX - p.x,
+      (p._groundY || 0) + (p._rootY || 0) +
+        (p.height || 1.86) + 0.22,
+      p.z - OZ);
   }
   function mpRemoteClones() {
     return houseConstantines.filter(function (c) { return c.remote; });
@@ -11248,6 +11518,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
   }
   function updateHouseConstantines(dt, now) {
+    mpUpdateOwnPlate();
     // v5.10 (Shoma): nobody loops one clip in one spot forever.
     // Each clone works through a shuffled repertoire with random
     // durations and speeds, rests in Idle/FoldArms, and turns to a
@@ -11590,8 +11861,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     p._doorW = doorW;
     var walkW = p.blend * (1 - doorW);
     // sleepiness at the limit: the walk itself goes drunk/stumbling
-    var drunkW = (lifeState.people.person5.sleepy > 82 && p5Clips.DrunkWalk)
-      ? walkW : 0;
+    // v7.394 (Shoma 2026-12-19 13:47): DrunkWalk swings both
+    // arms inward across the torso (left arm horizontal across
+    // the body at t=1.36-1.52s, measured from the payload).
+    // A controlled body never plays it; NPC stumbling stays.
+    var drunkW = (lifeState.people.person5.sleepy > 82 && p5Clips.DrunkWalk &&
+      !playControlled(p)) ? walkW : 0;
     walkW -= drunkW;
     var rest = Math.max(0, 1 - walkW - drunkW - doorW);
     // v5.11 root fix (Shoma: "not even holding a book"): sitting
@@ -11641,6 +11916,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var SOFA_FRONT = { x: 6.9, z: 9.92 };
   var SOFA_SEAT = { x: 6.9, z: 10.52 };
   function startReading(now) {
+    if (LOT_MODE) return; // no shelf/sofa in the lot
     var p = person5;
     p.readPhase = "toShelf"; p.digUntil = 0;
     startTrip5({ x: SHELF_FRONT.x, z: SHELF_FRONT.z });
@@ -12472,6 +12748,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!e.isPrimary || (e.button != null && e.button !== 0)) return;
     if (typeof camMode !== "undefined" &&
         (camMode === "surveil" || camMode === "lab")) return;
+    if (typeof playPick !== "undefined" && playPick) return;
     if (typeof editMode !== "undefined" && editMode) return;
     if (typeof furnMode !== "undefined" && furnMode) return;
     // anything inside the world wrap counts (overlays over
@@ -13722,6 +13999,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       face: Math.PI / 2 + rot, exception: "bed:" + key };
   }
   function lifeStartActivity(key, kind, now, force, opts) {
+    /* v7.393: no beds/kitchen/bath in the vacant lot; talk and
+       clean (wandering the lot) are the life that remains */
+    if (LOT_MODE && kind !== "talk" && kind !== "clean") return false;
     var p = lifePersonObj(key);
     if (p._houseEvent) return false; /* house event owns this person */
     // v5.72: needs pull people indoors from anywhere -- camp,
@@ -15372,6 +15652,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
 
   function houseEventsUpdate(dt, now, allowSchedule) {
+    if (LOT_MODE) return; // no house, no house events
     if (!houseTimersInit) {
       houseTimersInit = true;
       houseNextUfoAt = now + 75000 + Math.random() * 90000;
@@ -15489,6 +15770,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
   }
   function campDecide(key, now) {
+    if (LOT_MODE) { // camp is outside the lot wall now
+      var lp = lifePersonObj(key);
+      lp._camp = false; lp._campSit = false; lp._campPending = null;
+      setPath(lp, pickDest(lp));
+      return;
+    }
     var p = lifePersonObj(key), needs = lifeState.people[key];
     // v5.72: camp is one choice among many, reachable from
     // anywhere. Needs are no longer capped here -- if somebody
@@ -16727,7 +17014,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         duckBody.setEnabled(true); duckHead.setEnabled(true);
       });
     }
-    queuePayload(loadDuck, { deferred: true });
+    if (!LOT_MODE) queuePayload(loadDuck, { deferred: true });
     var drip = ball("physDrip", 0.018, 9.5, 1.1, 11.62, waterM, false);
     drip.setEnabled(false);
     // steam wisps (bath + kitchen): atmosphere puffs, no outline
@@ -18079,7 +18366,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function placeEditRoot(rec) {
     rec.root.position.set(OX - rec.x, editFloorY(rec.floor), rec.z - OZ);
     rec.root.rotation.y = rec.rot;
-    rec.root.setEnabled(floorMode === "both" || floorMode === rec.floor);
+    rec.root.setEnabled(!LOT_MODE &&
+      (floorMode === "both" || floorMode === rec.floor));
     var tex = rec.root.metadata && rec.root.metadata.mirrorTex;
     if (tex) {
       var nx = Math.sin(rec.rot), nz = Math.cos(rec.rot);
@@ -18343,9 +18631,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       });
     });
     (def.obs || []).forEach(function (o) {
+      if (!o) return;
       en.obs.push({ o: o, x0: o.x, z0: o.z });
     });
     (def.points || []).forEach(function (p) {
+      if (!p.o) return; // lot mode: house anchors are gone
       en.points.push({ o: p.o, kx: p.kx || "x", kz: p.kz || "z",
         x0: p.o[p.kx || "x"], z0: p.o[p.kz || "z"] });
     });
@@ -18834,7 +19124,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   /* ---- panel + toolbar button (developer owner only) ---- */
   var furnPanel = null, furnLabel = null, furnBtn = null;
   function furnSyncUI() {
-    if (furnBtn) furnBtn.style.display = furnDevOK() ? "" : "none";
+    if (furnBtn) furnBtn.style.display =
+      (!LOT_MODE && furnDevOK()) ? "" : "none";
     /* v7.380: pick up developer/public mode flips for the
        lab + time toolbar buttons without a new timer. */
     if (furnSyncUI._dev !== hvDevMode()) {
@@ -18857,7 +19148,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (furnBtn) furnBtn.classList.toggle("on", furnMode);
   }
   function furnSetMode(on) {
-    if (on && !furnDevOK()) on = false;
+    if (on && (LOT_MODE || !furnDevOK())) on = false;
     furnMode = !!on;
     furnEntries.forEach(function (en) {
       en.roots.forEach(function (r) {
@@ -19855,6 +20146,85 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     seated: false, seat: null, seatAnim: null,
     inSewer: false, sewerAnim: null, sewerNear: null
   };
+  /* Pick-to-possess (Shoma 2026-12-19 13:45): pressing the
+     play button no longer jumps straight into a body. It
+     keeps the current viewpoint and enters a search state:
+     eligible residents get a yellow ring at their feet, a
+     tap on one possesses it, pressing the button again (or
+     another camera button) cancels. 13:49: while already in
+     a character viewpoint, tapping another character does
+     NOT transfer -- possessing happens only from search. */
+  var playPick = false;
+  var playPickRings = [];
+  function playPickEligible(p) {
+    if (!p || p.remote) return false;
+    if (p.mode === "drag" || p.mode === "perch" ||
+        p.mode === "fight" || p._houseEvent) return false;
+    var root = dragRootOf(p);
+    return !!root && root.isEnabled() && dragReady(p);
+  }
+  function playPickRing(i) {
+    if (playPickRings[i]) return playPickRings[i];
+    var m = MeshBuilder.CreateTorus("playPickRing" + i,
+      { diameter: 0.85, thickness: 0.07, tessellation: 24 }, scene);
+    var mat = new StandardMaterial("playPickRingMat" + i, scene);
+    mat.emissiveColor = new Color3(1, 0.78, 0.1);
+    mat.diffuseColor = new Color3(0, 0, 0);
+    mat.disableLighting = true;
+    m.material = mat;
+    m.rotation.x = Math.PI / 2;
+    m.isPickable = false;
+    m.setEnabled(false);
+    playPickRings[i] = m;
+    return m;
+  }
+  function updatePlayPickRings(now) {
+    var list = playPick ? allWalkers().filter(playPickEligible) : [];
+    var pulse = 1 + 0.12 * Math.sin(now * 0.006);
+    for (var i = 0; i < Math.max(list.length, playPickRings.length); i++) {
+      var ring = playPickRing(i);
+      if (i >= list.length) { ring.setEnabled(false); continue; }
+      var p = list[i];
+      var gy = (p._groundY || 0) + (p._dragY || 0) +
+        (p._floatY || 0) + (p._rootY || 0);
+      ring.position.set(OX - p.x, gy + 0.04, p.z - OZ);
+      ring.scaling.set(pulse, pulse, 1);
+      ring.setEnabled(true);
+    }
+  }
+  function setPlayPick(on) {
+    playPick = !!on;
+    if (!playPick) updatePlayPickRings(0);
+    syncPlayUI();
+    syncButtons();
+  }
+  function togglePlayPick() {
+    if (camMode === "play") { togglePlayView(); syncButtons(); return; }
+    if (playPick) { setPlayPick(false); return; }
+    if (playState.inSewer || playState.sewerAnim) {
+      showPlayHint("下水道から上がってから乗り移れる。");
+      return;
+    }
+    ensurePlayUI();
+    setPlayPick(true);
+    showPlayHint("乗り移る人をタップ。もう一度押すとやめる。");
+  }
+  function pickPlayCharacter(p) {
+    if (!playPick || !p || p.remote) return false;
+    if (!playPickEligible(p)) {
+      showPlayHint("今はその人に乗り移れない。");
+      return false;
+    }
+    playState.key = p.key ||
+      (p === person3 ? "person3" : p === person4 ? "person4"
+        : p === person5 ? "person5" : "housePlayer");
+    try { localStorage.setItem("hvPlayKey1", playState.key); }
+    catch (e) {}
+    playPick = false;
+    updatePlayPickRings(0);
+    setCamMode("play");
+    return true;
+  }
   /* Switchable playable character (Shoma 2026-12-18 23:23):
      press 操作, then tap a resident to fly into that body,
      like boarding a helicopter in Dampcity. Every walker is
@@ -19966,7 +20336,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     showPlayHint((PLAY_NAMES[playState.key]
       ? PLAY_NAMES[playState.key] + "に乗り移った。"
       : "乗り移った。") +
-      "左スティックで移動、別の人をタップで乗り換え。");
+      "左スティックで移動。");
     savePeople();
     return true;
   }
@@ -20002,7 +20372,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (window.__damplowPlaySync)
       window.__damplowPlaySync(camMode === "play",
         playState.view, playState.seated,
-        playState.sewerNear);
+        playState.sewerNear, playPick);
   }
   /* The stick/buttons DOM lives in app-home.js (shell side):
      the world bundle is at the push size limit, and the shell
@@ -20046,8 +20416,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     clearCamInertia();
     syncPlayUI();
     if (!restored)
-      showPlayHint("左スティックで移動、右側ドラッグで見る。" +
-        "人をタップするとその人に乗り移れる。");
+      showPlayHint("左スティックで移動、右側ドラッグで見る。");
     updatePlayCamera(0);
   }
   function exitPlayMode() {
@@ -20397,17 +20766,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var doorDw = ((p._doorHold ||
       (p._doorPlayUntil && now < p._doorPlayUntil)) &&
       p.clips && p.clips.OpenDoor) ? 0.92 : 0;
+    // v7.394: same DrunkWalk arm-cross as person5 -- the
+    // pervert clone's walkClip is DrunkWalk, so controlling
+    // him walked with one arm straight across the body.
+    // Controlled clones walk with Walking instead.
+    var playWalkClip = p.walkClip === "DrunkWalk" ? "Walking" : p.walkClip;
     var walkClip = p.clips &&
-      (p.clips[p.walkClip] || p.clips.Walking);
+      (p.clips[playWalkClip] || p.clips.Walking);
     if (walkClip) {
       if (!walkClip.isPlaying) walkClip.start(true, 1.0);
       walkClip.speedRatio = Math.max(0.05,
-        p.speedCur / p.walkNatural);
+        p.speedCur / (playWalkClip === p.walkClip ? p.walkNatural : 0.85));
     }
     Object.keys(p.clips || {}).forEach(function (n) {
       var w = 0;
       if (n === "OpenDoor") w = doorDw;
-      else if (n === p.walkClip)
+      else if (n === playWalkClip)
         w = p.blend * (1 - doorDw);
       else if (n === p._cur)
         w = (1 - p.blend) * (1 - doorDw);
@@ -20572,7 +20946,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   window.addEventListener("pointerdown", function (e) {
     playTapDown = null;
     if (typeof furnMode !== "undefined" && furnMode) return;
-    if (camMode !== "play" || !e.isPrimary) return;
+    if (!playPick || !e.isPrimary) return;
     if (e.button != null && e.button !== 0) return;
     if (!wrap.contains(e.target)) return;
     if (e.target.closest && e.target.closest(
@@ -20583,18 +20957,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }, true);
   window.addEventListener("pointerup", function (e) {
     var d = playTapDown; playTapDown = null;
-    if (!d || e.pointerId !== d.id || camMode !== "play")
-      return;
+    if (!d || e.pointerId !== d.id || !playPick) return;
     if (dragState) return;
     if (performance.now() - d.at > 400) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14)
       return;
     var p = dragPick(e);
-    if (p) switchPlayCharacter(p);
+    if (p) pickPlayCharacter(p);
   }, true);
 
   var savedFreeCam = null;
   function setCamMode(mode) {
+    if (mode !== "play" && playPick) setPlayPick(false);
     if (mode === "lab") {
       if (camMode === "play") exitPlayMode();
       goLab(); syncButtons(); return;
@@ -20633,6 +21007,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       camera.alpha = 0.8; camera.beta = 0.7; camera.radius = 38;
       camera.target.set(-3.5, 0.9, -0.5);
     } else if (mode === "play") {
+      playPick = false; updatePlayPickRings(0);
       enterPlayMode(prevMode);
     } else if (mode === "person") {
       snapPersonCam();
@@ -20685,6 +21060,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return "lower";
   }
   function applyFloor() {
+    if (LOT_MODE) {
+      /* house/atelier layers hidden; site + lot remain. Async
+         props inside the lot were disabled at place() time. */
+      ["1F", "2F"].forEach(function (g) {
+        groups[g].forEach(function (m) {
+          var fl = m.metadata && m.metadata.fl;
+          var want = fl === "site" ||
+            !!(m.metadata && m.metadata.lot);
+          if (m.isEnabled() !== want) m.setEnabled(want);
+        });
+      });
+      editItems.forEach(placeEditRoot);
+      if (camMode === "free" || camMode === "doll")
+        camera.target.y = 0.6;
+      syncButtons();
+      return;
+    }
     ["1F", "2F"].forEach(function (g) {
       groups[g].forEach(function (m) {
         var fl = m.metadata && m.metadata.fl;
@@ -21045,6 +21437,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         opaqueWallSides: ["N","S","E","W"].filter(function (sd) {
           return transparentSides.indexOf(sd) < 0; }),
         life: lifeGetState(),
+        lotMode: LOT_MODE, lot: LOT,
         camp: window.HVWorld.getCamp(),
         houseConstantines: window.HVWorld.getHouseConstantines(),
         meshCount: scene.meshes.length,
@@ -21873,6 +22266,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (mode === "surveil" && camMode === "surveil") surveilIdx++;
       setCamMode(mode); return window.HVWorld.getState();
     },
+    togglePlayPick: function () {
+      togglePlayPick(); return window.HVWorld.getPlayState();
+    },
     togglePlayView: function () {
       if (camMode !== "play") setCamMode("play");
       else togglePlayView();
@@ -21907,6 +22303,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         speed: +(p.speedCur || 0).toFixed(2),
         seated: !!playState.seated,
         inSewer: !!playState.inSewer,
+        picking: !!playPick,
         active: camMode === "play" };
     },
     setRemotePlayers: function (list) {
@@ -21916,6 +22313,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     clearRemotePlayers: function () {
       mpSetRemotePlayers([]);
       return [];
+    },
+    setLocalPlayerTag: function (name, active) {
+      return mpSetLocalPlayerTag(name, active);
+    },
+    getLocalPlayerTag: function () {
+      return { name: mpOwnTag.name, active: mpOwnTag.active,
+        visible: !!(mpOwnTag.plate &&
+          mpOwnTag.plate.isEnabled()) };
     },
     getRemotePlayers: function () {
       return mpRemoteClones().filter(function (c) {
@@ -22009,6 +22414,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return '<img class="pxicon" src="' + uri + '" alt="" aria-hidden="true">';
   }
   var HV_ICON = {
+    play: hvIcon("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYBAMAAAASWSDLAAAAHlBMVEUAAACvr7QUFBjIHiM3Nz7/8PAAAAAAAAAAAAAAAADGr8AgAAAACHRSTlMA//////8AAGvsRs0AAABkSURBVHjalc3BDYAwCAVQwgbV9I64gcQNuoBp3H8VaaWKRg/9p//SAgDvMPPdRaQJ16yiE/OuXRZD9hAHrKCPbc87gIk6oeOJbQcHiwrDFQKMW22jDPoSg0P7VABTUwGyheA/B+STEjEo9W2nAAAAAElFTkSuQmCC"),
     person: hvIcon("data:image/png;base64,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"),
     doll: hvIcon("data:image/png;base64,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"),
     surveil: hvIcon("data:image/png;base64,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"),
@@ -22023,6 +22429,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var wallBtn = null, floorBtn = null, lightBtn = null, labBtn = null, timeBtn = null, camBtns = {};
   var floorSegBtns = {}, floorCaption = null;
   function syncButtons() {
+    if (wallBtn && LOT_MODE) wallBtn.style.display = "none";
     if (wallBtn) { var wl = "壁表示：" + (wallMode === "none" ? "オン" : "オフ");
       wallBtn.setAttribute("aria-label", wl); wallBtn.title = wl;
       wallBtn.classList.toggle("on", wallMode === "none"); }
@@ -22042,8 +22449,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       lightBtn.classList.toggle("on", lightOn);
     }
     Object.keys(camBtns || {}).forEach(function (k) {
-      camBtns[k].classList.toggle("on", k === camMode);
+      camBtns[k].classList.toggle("on",
+        k === camMode || (k === "play" && playPick));
     });
+    if (camBtns && camBtns.play) {
+      var _pl = playPick ? "操作：乗り移る人を探している（もう一度押すとやめる）"
+        : camMode === "play" ? "操作：1人称／3人称の切り替え"
+        : "操作：乗り移る人を探す";
+      camBtns.play.setAttribute("aria-label", _pl);
+      camBtns.play.title = _pl;
+      camBtns.play.setAttribute("aria-pressed",
+        (playPick || camMode === "play") ? "true" : "false");
+    }
     if (labBtn) labBtn.classList.toggle("on", labState.active);
     /* v7.380: lab + time-of-day toolbar buttons are
        developer-mode only; public display never shows
@@ -22113,7 +22530,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return b;
     }
     [["play", "操作"], ["person", "人物"], ["doll", "ドールハウス"], ["surveil", "監視カメラ"], ["free", "自由"]].forEach(function (pair) {
-      camBtns[pair[0]] = mkBtn(pair[1], function () { window.HVWorld.setCamMode(pair[0]); }, HV_ICON[pair[0]]);
+      camBtns[pair[0]] = mkBtn(pair[1], pair[0] === "play"
+        ? function () { togglePlayPick(); }
+        : function () { window.HVWorld.setCamMode(pair[0]); },
+        HV_ICON[pair[0]]);
     });
     wallBtn = mkBtn("壁表示", function () {
       window.HVWorld.setWallMode(wallMode === "auto" ? "none" : "auto");
@@ -22127,6 +22547,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        by another script (weather/photo buttons do the same). */
     var floorSegRow = null;
     function ensureFloorSeg() {
+      if (LOT_MODE) return; // no floors in the vacant lot
       if (!bar || !wallBtn) return;
       if (floorSegRow && floorSegRow.parentNode === bar) return;
       var row = document.createElement("div");
@@ -23026,6 +23447,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       camera.target.z += (tz - camera.target.z) * k;
     }
     if (camMode === "play") updatePlayCamera(dt);
+    if (playPick) updatePlayPickRings(now);
     updateWalls();
     updateGlassReflectionPlanes();
     if (diagLevel !== 3 && (frameNo % 240) === 0) {
@@ -23080,7 +23502,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     perfStats.totalUpdateMs += perfStats.updateMs;
     perfStats.totalRenderMs += perfStats.renderMs;
   }
-  loadEasels(); /* v7.269: deferred, lands after entry */
+  if (!LOT_MODE) loadEasels(); /* v7.269: deferred, lands after entry */
   setWorldActive(true);
   restorePeople(); // v5.77: continue where they were
   resize();
