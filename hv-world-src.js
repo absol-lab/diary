@@ -927,34 +927,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      two shared materials and no shadow maps. Depth test
      stays on and depth write off, so walls and people in
      front still occlude the light (depth order rule). */
-  /* Rainbow light (Shoma 2026-12-19 18:24-18:25): the
-     Superman light transitions through the rainbow by
-     gradient -- red, yellow, green, cyan, blue, magenta
-     and back -- one full cycle in 7s. Neighbours in a
-     ring are shifted by one ring step of phase (lower
-     ring half a step more), so adjacent flyers always
-     differ slightly and the ring moves as a rainbow.
-     A little white is mixed in so blue/violet pools do
-     not go dim on the ground. Returns [r, g, b, hue]. */
-  function flyerRainbowColor(idx, nowMs) {
-    var up = idx < FLYER_ORBIT.count;
-    var cnt = up ? FLYER_ORBIT.count
-      : FLYER_LOWER_ORBIT.count;
-    var pos = up ? idx : idx - FLYER_ORBIT.count;
-    var hue = (nowMs / 7000 +
-      (pos + (up ? 0 : 0.5)) / cnt) % 1;
-    if (hue < 0) hue += 1;
-    var h = hue * 6, x = 1 - Math.abs(h % 2 - 1);
-    var r = 0, g = 0, b = 0;
-    if (h < 1) { r = 1; g = x; }
-    else if (h < 2) { r = x; g = 1; }
-    else if (h < 3) { g = 1; b = x; }
-    else if (h < 4) { g = x; b = 1; }
-    else if (h < 5) { r = x; b = 1; }
-    else { r = 1; b = x; }
-    return [0.18 + 0.82 * r, 0.18 + 0.82 * g,
-      0.18 + 0.82 * b, hue];
-  }
   var flyerLightMeshes = null;
   function ensureFlyerLights() {
     if (flyerLightMeshes) return flyerLightMeshes;
@@ -963,10 +935,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       { width: 128, height: 128 }, scene, false);
     var ctx = tex.getContext();
     var grad = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
-    grad.addColorStop(0, "rgba(255,255,255,0.95)");
-    grad.addColorStop(0.35, "rgba(255,255,255,0.74)");
-    grad.addColorStop(0.7, "rgba(255,255,255,0.30)");
-    grad.addColorStop(1, "rgba(255,255,255,0)");
+    grad.addColorStop(0, "rgba(255,246,220,0.95)");
+    grad.addColorStop(0.35, "rgba(255,234,192,0.74)");
+    grad.addColorStop(0.7, "rgba(255,222,172,0.30)");
+    grad.addColorStop(1, "rgba(255,214,160,0)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 128, 128);
     tex.update();
@@ -981,7 +953,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     shadowMat.backFaceCulling = false;
     /* lower ring (30 bodies, pools overlapping): dimmer
        so additive pools/cones/shadows do not stack into
-       a white/black band; rainbow colours are per flyer */
+       a white/black band */
     var shadowMatLower = new StandardMaterial("flyerLightShadowMatLower", scene);
     shadowMatLower.diffuseTexture = tex;
     shadowMatLower.diffuseColor = new Color3(0.02, 0.02, 0.03);
@@ -997,12 +969,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var lowerLight = i >= FLYER_ORBIT.count;
       var poolMat = new StandardMaterial("flyerLightPoolMat" + i, scene);
       poolMat.diffuseTexture = tex;
+      poolMat.emissiveColor = new Color3(1, 0.94, 0.80);
       poolMat.alpha = lowerLight ? 0.42 : 1;
       poolMat.disableLighting = true;
       poolMat.alphaMode = 1; // ALPHA_ADD
       poolMat.disableDepthWrite = true;
       poolMat.backFaceCulling = false;
       var coneMat = new StandardMaterial("flyerLightConeMat" + i, scene);
+      coneMat.diffuseColor = new Color3(1, 0.91, 0.72);
+      coneMat.emissiveColor = new Color3(1, 0.89, 0.68);
       coneMat.alpha = lowerLight ? 0.07 : 0.13;
       coneMat.disableLighting = true;
       coneMat.alphaMode = 1; // ALPHA_ADD
@@ -1051,8 +1026,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         streaks.push(streak);
       }
       flyerLightMeshes.push({ pool: pool, cone: cone,
-        streaks: streaks, poolMat: poolMat,
-        coneMat: coneMat, hue: 0 });
+        streaks: streaks });
     }
     return flyerLightMeshes;
   }
@@ -1093,14 +1067,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var lightY = clone._groundY || 10;
     var poolR = (clone._flyIdx || 0) >= FLYER_ORBIT.count ? 2.7 : 3.6;
     L.cone.position.set(wx, lightY * 0.485, wz);
-    /* rainbow transition, neighbour-shifted (above) */
-    var rb = flyerRainbowColor(clone._flyIdx || 0, performance.now());
-    L.hue = rb[3];
-    if (L.poolMat) {
-      L.poolMat.diffuseColor.set(rb[0], rb[1], rb[2]);
-      L.poolMat.emissiveColor.set(
-        rb[0] * 0.62, rb[1] * 0.62, rb[2] * 0.62);
-    }
     if (L.coneMat) {
       L.coneMat.diffuseColor.set(rb[0], rb[1], rb[2]);
       L.coneMat.emissiveColor.set(
@@ -1163,8 +1129,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       coneY: +L.cone.position.y.toFixed(2),
       poolRadius: (clone._flyIdx || 0) >= 10 ? 2.7 : 3.6,
       coneAlpha: 0.13,
-      shadows: L.shadowCount || 0,
-      hue: +(L.hue || 0).toFixed(3) };
+      shadows: L.shadowCount || 0 };
   }
   function lotInside(x, z, pad) {
     pad = pad || 0;
