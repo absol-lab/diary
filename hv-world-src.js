@@ -95,6 +95,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     deferredPayloadsReleased = true;
     var jobs = deferredPayloadJobs;
     deferredPayloadJobs = [];
+    /* v7.421: people before fixtures after entry */
+    jobs.sort(function (a, b) {
+      return (a.rank || 0) - (b.rank || 0);
+    });
     jobs.reduce(function (chain, entry) {
       return chain.then(function () {
         return waitPayloadWindow().then(function () {
@@ -166,6 +170,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       payloadLoad.deferred++;
       return new Promise(function (resolve, reject) {
         deferredPayloadJobs.push({ job: job,
+          rank: opts.rank || 0,
           resolve: resolve, reject: reject });
       });
     }
@@ -197,7 +202,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var peoplePayloadQueue = Promise.resolve();
   payloadLoad.people = 0;
   function queuePeoplePayload(job) {
-    payloadLoad.people++;
+    /* bundle order: loadPerson5 can call this before the
+       var assignment above has run (function hoisting);
+       initialise lazily so the queue never throws */
+    if (!peoplePayloadQueue) peoplePayloadQueue = Promise.resolve();
+    payloadLoad.people = (payloadLoad.people || 0) + 1;
     var run = peoplePayloadQueue.then(function () {
       return waitPayloadWindow();
     }).then(function () {
@@ -342,6 +351,30 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }
     });
   })();
+  /* v7.418 (Shoma 2026-12-19 16:42): the blue-clothes body
+     (person4) and the bug Constantine (person3) live far
+     from the pyramid -- person3 in the west strip, person4
+     in the east strip -- and free-roam only there. Their
+     pyramid slots already hold normal Constantines
+     (pyr22/pyr24, v7.413); the two kept coming back because
+     free-roam destinations, talk/clean activities and the
+     saved-position restore all pulled them to the centre. */
+  var FAR_ROAM = {
+    person3: { x1: 3.0, x2: 6.2, z1: 3.0, z2: 14.0,
+      homeX: 4.6, homeZ: 12.8, label: "farWest" },
+    person4: { x1: 17.8, x2: 21.0, z1: 3.0, z2: 14.0,
+      homeX: 19.4, homeZ: 12.8, label: "farEast" }
+  };
+  function farRoamZone(p) {
+    if (!LOT_MODE || !p) return null;
+    if (p.key === "person3" || p.key === "person4")
+      return FAR_ROAM[p.key];
+    return null;
+  }
+  function farRoamInside(zone, x, z) {
+    return x >= zone.x1 && x <= zone.x2 &&
+      z >= zone.z1 && z <= zone.z2;
+  }
   var GIANT_ORBIT = { cx: 12, cz: 8.5, r: 20, speed: 3.0 };
   /* v7.412: two giants, opposite each other on the orbit */
   function isGiant(p) {
@@ -407,7 +440,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         root.rotation.x = 0; root.rotation.y = 0;
       }
     });
-    /* v7.4xx (Shoma 2026-12-19 16:43-16:44): the kid on
+    /* v7.420 (Shoma 2026-12-19 16:43-16:44): the kid on
        top is himself a strong light source, shining in
        every direction, with real shadows from that light.
        The point light + glow follow his body (possessed
@@ -634,6 +667,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       } else g.setWeightForAllAnimatables(0);
     });
     clone.weight = 1;
+    updateFlyerLight(clone);
     if (clone.root) {
       clone.root.position.set(OX - clone.x,
         FLYER_ORBIT.rootY, clone.z - OZ);
@@ -641,6 +675,200 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       clone.root.rotation.y =
         Math.atan2(-Math.cos(clone.dir), Math.sin(clone.dir));
     }
+  }
+  /* v7.419 (Shoma 2026-12-19 16:42): every Superman
+     Constantine is a downward light source and lights
+     the ground strongly. Ten real SpotLights cannot do
+     this: materials cap at hvLightCap (4) simultaneous
+     lights (the uniform-buffer freeze, BUG-032), so most
+     of the ten would never reach the ground shader, and
+     ten shadow maps would hitch the phone. Instead each
+     flyer carries a strong additive ground pool (radial
+     gradient disc, radius 3.6m, centre alpha 0.95) plus
+     a faint additive cone from the body to the ground,
+     both following the flyer every frame. Shadows are
+     drawn too (Shoma 16:44): people, the lot wall,
+     benches and trees inside a flyer's cone throw a
+     soft dark streak on the ground away from that
+     flyer, length from the light geometry
+     h*d/(10-h). All ten pools
+     always land, day and night, at 20 cheap draws with
+     two shared materials and no shadow maps. Depth test
+     stays on and depth write off, so walls and people in
+     front still occlude the light (depth order rule). */
+  var flyerLightMeshes = null;
+  function ensureFlyerLights() {
+    if (flyerLightMeshes) return flyerLightMeshes;
+    if (typeof scene === "undefined" || !scene) return null;
+    var tex = new DynamicTexture("flyerLightPoolTex",
+      { width: 128, height: 128 }, scene, false);
+    var ctx = tex.getContext();
+    var grad = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+    grad.addColorStop(0, "rgba(255,246,220,0.95)");
+    grad.addColorStop(0.35, "rgba(255,234,192,0.74)");
+    grad.addColorStop(0.7, "rgba(255,222,172,0.30)");
+    grad.addColorStop(1, "rgba(255,214,160,0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    tex.update();
+    tex.hasAlpha = true;
+    var poolMat = new StandardMaterial("flyerLightPoolMat", scene);
+    poolMat.diffuseTexture = tex;
+    poolMat.emissiveColor = new Color3(1, 0.94, 0.80);
+    poolMat.disableLighting = true;
+    poolMat.alphaMode = 1; // ALPHA_ADD
+    poolMat.disableDepthWrite = true;
+    poolMat.backFaceCulling = false;
+    var coneMat = new StandardMaterial("flyerLightConeMat", scene);
+    coneMat.diffuseColor = new Color3(1, 0.91, 0.72);
+    coneMat.emissiveColor = new Color3(1, 0.89, 0.68);
+    coneMat.alpha = 0.13;
+    coneMat.disableLighting = true;
+    coneMat.alphaMode = 1; // ALPHA_ADD
+    coneMat.disableDepthWrite = true;
+    coneMat.backFaceCulling = false;
+    var shadowMat = new StandardMaterial("flyerLightShadowMat", scene);
+    shadowMat.diffuseTexture = tex;
+    shadowMat.diffuseColor = new Color3(0.02, 0.02, 0.03);
+    shadowMat.emissiveColor = new Color3(0, 0, 0);
+    shadowMat.alpha = 0.52;
+    shadowMat.disableLighting = true;
+    shadowMat.disableDepthWrite = true;
+    shadowMat.backFaceCulling = false;
+    flyerLightMeshes = [];
+    for (var i = 0; i < FLYER_ORBIT.count; i++) {
+      var pool = MeshBuilder.CreateDisc("flyerLightPool" + i,
+        { radius: 3.6, tessellation: 36 }, scene);
+      pool.rotation.x = Math.PI / 2;
+      pool.material = poolMat;
+      pool.isPickable = false;
+      pool.receiveShadows = false;
+      pool.metadata = { neverGhost: true, noReflect: true,
+        flyerLight: true };
+      pool.alphaIndex = 10;
+      var cone = MeshBuilder.CreateCylinder("flyerLightCone" + i,
+        { diameterTop: 1.1, diameterBottom: 6.4, height: 9.5,
+          tessellation: 24, openEnded: true }, scene);
+      cone.material = coneMat;
+      cone.isPickable = false;
+      cone.receiveShadows = false;
+      cone.metadata = { neverGhost: true, noReflect: true,
+        flyerLight: true };
+      cone.alphaIndex = 20;
+      /* shadow streaks: soft ellipses (same radial
+         texture, black) laid on the ground pointing
+         away from this flyer, assigned each frame to
+         the nearest occluders inside the cone */
+      var streaks = [];
+      for (var j = 0; j < 5; j++) {
+        var streak = MeshBuilder.CreateDisc(
+          "flyerLightShadow" + i + "_" + j,
+          { radius: 0.5, tessellation: 24 }, scene);
+        streak.rotation.x = Math.PI / 2;
+        streak.material = shadowMat;
+        streak.isPickable = false;
+        streak.receiveShadows = false;
+        streak.metadata = { neverGhost: true, noReflect: true,
+          flyerLight: true };
+        streak.alphaIndex = 30;
+        streak.setEnabled(false);
+        streaks.push(streak);
+      }
+      flyerLightMeshes.push({ pool: pool, cone: cone,
+        streaks: streaks });
+    }
+    return flyerLightMeshes;
+  }
+  /* static occluders for flyer-light shadows: lot wall
+     (height 1.8) sampled along its perimeter, garden
+     benches, and the trees around the lot */
+  var flyerShadowStatics = null;
+  function buildFlyerShadowStatics() {
+    var list = [];
+    var x, z;
+    for (x = LOT.x1; x <= LOT.x2; x += 1.6) {
+      list.push([x, LOT.z1, 1.8, 1.7]);
+      list.push([x, LOT.z2, 1.8, 1.7]);
+    }
+    for (z = LOT.z1 + 1.6; z < LOT.z2; z += 1.6) {
+      list.push([LOT.x1, z, 1.8, 1.7]);
+      list.push([LOT.x2, z, 1.8, 1.7]);
+    }
+    list.push([4.2, 17.3, 1.0, 1.8]);
+    list.push([16.5, 17.3, 1.0, 1.8]);
+    [[4, 0.9], [7.5, 0.9], [11, 0.9], [14.5, 0.9], [19, 0.9],
+     [5.5, 17.1], [10, 17.1], [14.5, 17.1], [19, 17.1],
+     [0.9, 4], [0.9, 8], [0.9, 12], [23, 0.9], [23, 17]
+    ].forEach(function (t) { list.push([t[0], t[1], 5.0, 2.4]); });
+    return list;
+  }
+  function updateFlyerLight(clone) {
+    var lights = ensureFlyerLights();
+    if (!lights) return;
+    var L = lights[clone._flyIdx || 0];
+    if (!L) return;
+    var wx = OX - clone.x, wz = clone.z - OZ;
+    /* pool just above the highest ground surface
+       (flooring y=0; lawn/gravel/stone sit lower) */
+    L.pool.position.set(wx, 0.06, wz);
+    /* cone from the body (y about 9.6) to the ground */
+    L.cone.position.set(wx, 4.85, wz);
+    /* shadows: occluders inside this flyer's cone throw
+       a streak away from the flyer. Light at height 10,
+       occluder top h at ground distance d: the shadow
+       reaches h*d/(10-h) past the occluder base. */
+    if (!flyerShadowStatics)
+      flyerShadowStatics = buildFlyerShadowStatics();
+    var cand = [];
+    function consider(ox, oz, h, w) {
+      if (h >= 9.5) return;
+      var dx = ox - clone.x, dz = oz - clone.z;
+      var d = Math.hypot(dx, dz);
+      if (d < 0.25 || d > 4.3) return;
+      cand.push({ x: ox, z: oz, h: h, w: w, d: d,
+        ux: dx / d, uz: dz / d });
+    }
+    flyerShadowStatics.forEach(function (o) {
+      consider(o[0], o[1], o[2], o[3]);
+    });
+    if (typeof houseConstantines !== "undefined" &&
+        houseConstantines) {
+      houseConstantines.forEach(function (c) {
+        if (c === clone || isSkyFlyer(c)) return;
+        consider(c.x, c.z, c.height || 1.86, 0.62);
+      });
+    }
+    [typeof person3 !== "undefined" ? person3 : null,
+     typeof person4 !== "undefined" ? person4 : null,
+     typeof person5 !== "undefined" ? person5 : null
+    ].forEach(function (pp) {
+      if (pp && pp.x != null) consider(pp.x, pp.z, 1.86, 0.62);
+    });
+    cand.sort(function (a, b) { return a.d - b.d; });
+    L.shadowCount = Math.min(cand.length, L.streaks.length);
+    L.streaks.forEach(function (streak, i) {
+      if (i >= cand.length) { streak.setEnabled(false); return; }
+      var o = cand[i];
+      var len = Math.min(4.6, 0.55 + o.h * o.d / (10 - o.h));
+      var wid = o.w * (1 + o.d * 0.10);
+      var cx = o.x + o.ux * (len / 2 - 0.25);
+      var cz = o.z + o.uz * (len / 2 - 0.25);
+      streak.position.set(OX - cx, 0.075, cz - OZ);
+      streak.rotation.y = Math.atan2(-o.ux, o.uz);
+      streak.scaling.set(wid, len, 1);
+      streak.setEnabled(true);
+    });
+  }
+  function flyerLightInfo(clone) {
+    if (!flyerLightMeshes) return null;
+    var L = flyerLightMeshes[clone._flyIdx || 0];
+    if (!L) return null;
+    return { poolX: +(OX - L.pool.position.x).toFixed(2),
+      poolZ: +(L.pool.position.z + OZ).toFixed(2),
+      poolY: +L.pool.position.y.toFixed(2),
+      coneY: +L.cone.position.y.toFixed(2),
+      poolRadius: 3.6, coneAlpha: 0.13,
+      shadows: L.shadowCount || 0 };
   }
   function lotInside(x, z, pad) {
     pad = pad || 0;
@@ -1619,7 +1847,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   /* v5.89: cube shadow map (6 faces) every 2nd frame; the
      fire flicker is slow enough that this is invisible */
   bonfireGen.getShadowMap().refreshRate = 2;
-  /* v7.4xx (Shoma 2026-12-19 16:43-16:44): the kid on
+  /* v7.420 (Shoma 2026-12-19 16:43-16:44): the kid on
      top of the pyramid is a strong light source shining
      in every direction ("こいつは全方位に光を放つ"),
      and its shadows are drawn properly ("光源からの影も
@@ -8431,7 +8659,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
     return chain.then(function () { refreshReflectionLists(); });
   }
-  queuePayload(loadProps);
+  /* v7.421: in the lot every prop is hidden inside it
+     (camp/ground/leafy already skipped), so the 6.9MB
+     of furniture payloads are not fetched at all.
+     House restoration (LOT_MODE=false) loads them. */
+  if (!LOT_MODE) queuePayload(loadProps);
   /* v7.216 (Shoma 2026-12-18 05:01): real bathroom fixtures,
      picked from previews -- clawfoot bath B and front-load
      washer A (Mint, CC0), toilet B and vanity C plus mirror
@@ -9184,6 +9416,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // diameter 0.36m, total height 0.9m) and hung from the ceiling.
   var pendantState = { loaded: 0, error: null };
   (function loadPendants() {
+    if (LOT_MODE) return; /* v7.421: no house, no fixtures */
     function getB64() { return window.HV_PENDANT_B64 ? Promise.resolve(window.HV_PENDANT_B64)
       : fetch("hv-pendant-b64.js?v=511").then(function (r) {
           if (!r.ok) throw new Error("pendant " + r.status);
@@ -10752,6 +10985,30 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return { x: 7.0, z: 24.3, room: "outside",
         label: "roadFar" };
     }
+    var farZone = farRoamZone(p);
+    if (farZone) {
+      /* free action stays in the far strip, so the blue
+         body and the bug never drift back into the pyramid */
+      for (var ft = 0; ft < 40; ft++) {
+        var fx = farZone.x1 + Math.random() *
+          (farZone.x2 - farZone.x1);
+        var fz = farZone.z1 + Math.random() *
+          (farZone.z2 - farZone.z1);
+        if (Math.hypot(fx - p.x, fz - p.z) < 1.2) continue;
+        if (!clearPoint(fx, fz, false)) continue;
+        var fOcc = false;
+        allWalkers().forEach(function (q) {
+          if (q !== p && Math.hypot(q.x - fx, q.z - fz) < 0.95)
+            fOcc = true;
+        });
+        if (fOcc) continue;
+        if (!routePts(p, { x: fx, z: fz })) continue;
+        return { x: fx, z: fz, room: "living",
+          label: farZone.label };
+      }
+      return { x: farZone.homeX, z: farZone.homeZ,
+        room: "living", label: farZone.label };
+    }
     var cur = roomAt(p.x, p.z);
     function odorFactor(k) {
       if (typeof lifeState === "undefined" || !lifeState) return 1;
@@ -11457,7 +11714,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           if (!r.ok) throw new Error("constantine2 " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_CONSTANTINE2_B64; }); }
-    return queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_CONSTANTINE2_B64"); }); }).then(function (res) {
+    return queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_CONSTANTINE2_B64"); }); }, { deferred: true, rank: -1 }).then(function (res) {
       c2Node = new TransformNode("constantine2", scene);
       c2Node.parent = person3Root;
       var scale = 1.86; // model height 1.0 units -> 1.86m
@@ -11621,7 +11878,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           if (!r.ok) throw new Error("human4 " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_HUMAN4_B64; }); }
-    return queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_HUMAN4_B64"); }); }).then(function (res) {
+    return queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_HUMAN4_B64"); }); }, { deferred: true, rank: -1 }).then(function (res) {
       hNode = new TransformNode("human4", scene);
       hNode.parent = person4Root;
       var scale = 1.70 / 1.658; // model height 1.658m -> 1.70m
@@ -11877,57 +12134,71 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
     person5._flipPage = null; person5._flipTheta = -0.34;
   }
+  var p5TransformNodes = [], p5Skeleton = null;
   function loadPerson5() {
     function getB64() { return window.HV_PERSON5_B64 ? Promise.resolve(window.HV_PERSON5_B64)
       : fetch("hv-person5-b64.js?v=7411").then(function (r) {
           if (!r.ok) throw new Error("person5 " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_PERSON5_B64; }); }
-    /* v7.417: person5 itself on the people queue, so the
-       pyramid does not wait behind props/person3/person4 */
-    return queuePeoplePayload(function () { return getB64().then(function (b64) { p5PayloadB64 = b64; return importPayloadB64(b64, "HV_PERSON5_B64"); }); }).then(function (res) {
-      p5Node = new TransformNode("person5model", scene);
-      p5Node.parent = person5Root;
-      var scale = 1.86 / 6.238; // Miles joined model height 6.238 -> 1.86m
-      res.meshes.forEach(function (m) {
-        if (!m.parent) m.parent = p5Node;
-        m.isPickable = false; m.receiveShadows = true;
-        if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
-        // Miles photo textures keep nearest sampling, but
-        // the material is lit like everyone else (v7.14)
-        litPersonMesh(m, true);
+    /* v7.421 (Shoma 2026-12-19 16:36: Loading within 5s,
+       then restore the start/Loading screens; entered and
+       no Constantines visible, 16:35): person5 is the one
+       core payload left in lot mode (props/pendants/CCTV
+       skipped, person3/person4 deferred), and all 47
+       clones are built inside this same core job, so the
+       Loading gate cannot open before the pyramid, giants,
+       sky flyers and road bodies exist. */
+    return queuePayload(function () {
+      return getB64().then(function (b64) {
+        return importPayloadB64(b64, "HV_PERSON5_B64");
+      }).then(function (res) {
+        p5Node = new TransformNode("person5model", scene);
+        p5Node.parent = person5Root;
+        var scale = 1.86 / 6.238; // Miles joined model height 6.238 -> 1.86m
+        res.meshes.forEach(function (m) {
+          if (!m.parent) m.parent = p5Node;
+          m.isPickable = false; m.receiveShadows = true;
+          if (m.getTotalVertices && m.getTotalVertices() > 0) addCaster(m);
+          litPersonMesh(m, true);
+        });
+        p5TransformNodes = res.transformNodes;
+        res.transformNodes.forEach(function (n) {
+          if (!n.parent) n.parent = p5Node;
+          p5Bones[n.name] = n;
+          if (/RightHand/i.test(n.name)) p5Hand = n;
+        });
+        p5Mesh = res.meshes.filter(function (m) { return m.skeleton; })[0] || res.meshes[0];
+        p5Skeleton = p5Mesh && p5Mesh.skeleton ? p5Mesh.skeleton : null;
+        (res.animationGroups || []).forEach(function (g) {
+          p5Clips[g.name] = g;
+          g.start(true, 1.0);
+          g.setWeightForAllAnimatables(g.name === "Idle" ? 1 : 0);
+        });
+        p5Node.scaling.set(scale, scale, scale);
+        p5Node.rotation.y = 0; // Miles model front is +Z like the others
+        res.meshes.forEach(function (m) {
+          if (m.material && m.material.name)
+            p5MaterialsByName[m.material.name] = m.material;
+        });
+        p5Ready = true;
+        refreshReflectionLists();
+        return loadHouseConstantines();
       });
-      res.transformNodes.forEach(function (n) {
-        if (!n.parent) n.parent = p5Node;
-        p5Bones[n.name] = n;
-        if (/RightHand/i.test(n.name)) p5Hand = n;
-      });
-      p5Mesh = res.meshes.filter(function (m) { return m.skeleton; })[0] || res.meshes[0];
-      // v5.03: clip-driven (Shoma's Walking + baked pose clips).
-      // Bones stay linked to their transform nodes; animation
-      // groups drive them. All clips loop at weight 0 except Idle.
-      (res.animationGroups || []).forEach(function (g) {
-        p5Clips[g.name] = g;
-        g.start(true, 1.0);
-        g.setWeightForAllAnimatables(g.name === "Idle" ? 1 : 0);
-      });
-      p5Node.scaling.set(scale, scale, scale);
-      p5Node.rotation.y = 0; // Miles model front is +Z like the others
-      res.meshes.forEach(function (m) {
-        if (m.material && m.material.name)
-          p5MaterialsByName[m.material.name] = m.material;
-      });
-      p5Ready = true;
-      refreshReflectionLists();
-      loadHouseConstantines();
     }).catch(function (e) { p5Error = String(e && e.message || e); });
   }
   loadPerson5();
-  // House Constantines: same newest payload imported for each
-  // clone (no extra download). Untinted clones share person5
-  // materials; tinted clones clone materials first so the brat
-  // and pervert colours never leak onto everybody else. Each
-  // clone receives every clip; one clip is primary.
+  // House Constantines (v7.421): built by cloning person5's
+  // hierarchy in Babylon instead of importing the same GLB
+  // 47 times. Geometry and materials are shared; each body
+  // gets its own skeleton relinked to its own nodes
+  // (instantiateHierarchy alone shares the source skeleton,
+  // so every body would wear person5's pose) and its own
+  // animation groups retargeted to its own nodes (the
+  // Animation objects themselves are shared). Untinted
+  // clones share person5 materials; tinted clones clone
+  // materials first. Light clones keep only the clips they
+  // can play plus Walking, as before.
   function cloneLoadRank(c) {
     if (/^pyr/.test(c.key)) return 0;
     if (c.key === "houseKid") return 1;
@@ -11938,116 +12209,130 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (c.remote) return 6;
     return 5;
   }
-  function loadHouseConstantines() {
-    if (!p5PayloadB64) return;
-    /* v7.417: one at a time on the people queue (not
-       deferred), pyramid first; base64 freed at the end */
-    houseConstantines.slice().sort(function (a, b) {
-      return cloneLoadRank(a) - cloneLoadRank(b);
-    }).reduce(function (chain, clone) {
-      return chain.then(function () {
-        return queuePeoplePayload(function () {
-          return importPayloadB64(p5PayloadB64, null);
-        })
-        .then(function (res) {
-          clone.root = new TransformNode(clone.key, scene);
-          clone.root.position.set(OX - clone.x, 0, clone.z - OZ);
-          clone.root.rotation.y =
-            Math.atan2(-Math.cos(clone.dir), Math.sin(clone.dir));
-          clone.node = new TransformNode(clone.key + "Model", scene);
-          clone.node.parent = clone.root;
-          var baseScale = 1.86 / 6.238;
-          var tintMats = {};
-          var oldMats = [];
-          res.meshes.forEach(function (m) {
-            if (!m.parent) m.parent = clone.node;
-            m.isPickable = false; m.receiveShadows = true;
-            if (!clone.light && m.getTotalVertices &&
-                m.getTotalVertices() > 0)
-              addCaster(m);
-            if (m.material && p5MaterialsByName[m.material.name]) {
-              if (clone.light &&
-                  m.material !== p5MaterialsByName[m.material.name] &&
-                  oldMats.indexOf(m.material) < 0)
-                oldMats.push(m.material);
-              m.material = p5MaterialsByName[m.material.name];
-            }
-            if (clone.tint && m.material) {
-              var matName = m.material.name || "material";
-              if (!tintMats[matName]) {
-                var tm = m.material.clone(clone.key + "-" + matName);
-                ["albedoColor", "diffuseColor"].forEach(function (prop) {
-                  if (tm[prop]) {
-                    tm[prop] = tm[prop].clone();
-                    tm[prop].r *= clone.tint[0];
-                    tm[prop].g *= clone.tint[1];
-                    tm[prop].b *= clone.tint[2];
-                  }
-                });
-                tintMats[matName] = tm;
-              }
-              m.material = tintMats[matName];
-            }
-            litPersonMesh(m, true);
-          });
-          oldMats.forEach(function (om) {
-            try { om.dispose(true, true); } catch (e) {}
-          });
-          clone.bones = {};
-          res.transformNodes.forEach(function (n) {
-            if (!n.parent) n.parent = clone.node;
-            clone.bones[n.name] = n;
-          });
-          (res.animationGroups || []).forEach(function (g) {
-            clone.clips[g.name] = g;
-            g.setWeightForAllAnimatables(0);
-          });
-          if (clone.light) {
-            /* pyramid filler: keep only the clips it can
-               play in place plus Walking for possession;
-               disposing the other ~30 groups is what keeps
-               30 bodies cheap */
-            Object.keys(clone.clips).forEach(function (n) {
-              if (n !== clone.clip && n !== "Idle" &&
-                  n !== "Walking" &&
-                  !(clone.repertoire &&
-                    clone.repertoire.indexOf(n) >= 0)) {
-                try { clone.clips[n].dispose(); } catch (e) {}
-                delete clone.clips[n];
-              }
-            });
-          }
-          var primary = clone.clips[clone.clip];
-          if (primary) {
-            if (clone.light)
-              primary.start(true, 0.9 + Math.random() * 0.18,
-                primary.from + Math.random() *
-                  (primary.to - primary.from) * 0.7, primary.to);
-            else
-              primary.start(true, 1.0, primary.from, primary.to);
-            primary.setWeightForAllAnimatables(1);
-            clone.weight = 1;
-          }
-          if (clone.scale)
-            clone.node.scaling.set(clone.scale[0], clone.scale[1],
-              clone.scale[2]);
-          else clone.node.scaling.set(baseScale, baseScale, baseScale);
-          clone.node.rotation.y = 0;
-          clone.ready = true;
-          if (clone.remote) {
-            clone.root.setEnabled(false);
-            mpMakeNamePlate(clone);
-          }
-          if (typeof FIGHTERS !== "undefined")
-            FIGHTERS.forEach(function (f) {
-              if (f.p === clone) f.root = clone.root;
-            });
-          refreshReflectionLists();
-        }).catch(function (e) {
-          clone.error = String(e && e.message || e);
-        });
+  function buildHouseClone(clone) {
+    clone.root = new TransformNode(clone.key, scene);
+    clone.root.position.set(OX - clone.x, 0, clone.z - OZ);
+    clone.root.rotation.y =
+      Math.atan2(-Math.cos(clone.dir), Math.sin(clone.dir));
+    clone.node = new TransformNode(clone.key + "Model", scene);
+    clone.node.parent = clone.root;
+    var baseScale = 1.86 / 6.238;
+    var map = new Map();
+    var inst = p5Node.instantiateHierarchy(clone.node,
+      { doNotInstantiate: true },
+      function (src, cl) { map.set(src, cl); cl.name = src.name; });
+    if (inst) {
+      inst.position.set(0, 0, 0);
+      inst.rotation.set(0, 0, 0);
+      inst.scaling.set(1, 1, 1);
+    }
+    if (p5Skeleton) {
+      var skel = p5Skeleton.clone(clone.key + "Skeleton");
+      skel.bones.forEach(function (bone, bi) {
+        var srcNode = p5Skeleton.bones[bi].getTransformNode();
+        var cn = srcNode && map.get(srcNode);
+        if (cn) bone.linkTransformNode(cn);
       });
-    }, Promise.resolve()).then(function () { p5PayloadB64 = null; });
+      clone.node.getChildMeshes().forEach(function (m) {
+        if (m.skeleton) m.skeleton = skel;
+      });
+    }
+    var tintMats = {};
+    clone.node.getChildMeshes().forEach(function (m) {
+      m.isPickable = false; m.receiveShadows = true;
+      if (!clone.light && m.getTotalVertices &&
+          m.getTotalVertices() > 0)
+        addCaster(m);
+      if (clone.tint && m.material) {
+        var matName = m.material.name || "material";
+        if (!tintMats[matName]) {
+          var tm = m.material.clone(clone.key + "-" + matName);
+          ["albedoColor", "diffuseColor"].forEach(function (prop) {
+            if (tm[prop]) {
+              tm[prop] = tm[prop].clone();
+              tm[prop].r *= clone.tint[0];
+              tm[prop].g *= clone.tint[1];
+              tm[prop].b *= clone.tint[2];
+            }
+          });
+          tintMats[matName] = tm;
+        }
+        m.material = tintMats[matName];
+      }
+      litPersonMesh(m, true);
+    });
+    clone.bones = {};
+    p5TransformNodes.forEach(function (n) {
+      var cn = map.get(n);
+      if (cn) clone.bones[n.name] = cn;
+    });
+    clone.clips = {};
+    var wanted;
+    if (clone.light) {
+      wanted = [];
+      [clone.clip, "Idle", "Walking"].concat(
+        clone.repertoire || []).forEach(function (n) {
+          if (wanted.indexOf(n) < 0) wanted.push(n);
+        });
+    } else wanted = Object.keys(p5Clips);
+    wanted.forEach(function (name) {
+      var g = p5Clips[name];
+      if (!g) return;
+      var cg = g.clone(name, function (old) {
+        return map.get(old) || old;
+      }, false, false);
+      clone.clips[name] = cg;
+      cg.setWeightForAllAnimatables(0);
+    });
+    var primary = clone.clips[clone.clip];
+    if (primary) {
+      if (clone.light)
+        primary.start(true, 0.9 + Math.random() * 0.18,
+          primary.from + Math.random() *
+            (primary.to - primary.from) * 0.7, primary.to);
+      else
+        primary.start(true, 1.0, primary.from, primary.to);
+      primary.setWeightForAllAnimatables(1);
+      clone.weight = 1;
+    }
+    if (clone.scale)
+      clone.node.scaling.set(clone.scale[0], clone.scale[1],
+        clone.scale[2]);
+    else clone.node.scaling.set(baseScale, baseScale, baseScale);
+    clone.node.rotation.y = 0;
+    clone.ready = true;
+    if (clone.remote) {
+      clone.root.setEnabled(false);
+      mpMakeNamePlate(clone);
+    }
+    if (typeof FIGHTERS !== "undefined")
+      FIGHTERS.forEach(function (f) {
+        if (f.p === clone) f.root = clone.root;
+      });
+  }
+  function loadHouseConstantines() {
+    if (!p5Node || !p5Skeleton) return Promise.resolve();
+    /* Chunked so the Loading movie keeps painting; the
+       core queue job (and therefore entry) waits for all
+       47, pyramid first. */
+    var list = houseConstantines.slice().sort(function (a, b) {
+      return cloneLoadRank(a) - cloneLoadRank(b);
+    });
+    var i = 0;
+    return new Promise(function (resolve) {
+      (function step() {
+        var end = Math.min(list.length, i + 6);
+        for (; i < end; i++) {
+          try { buildHouseClone(list[i]); }
+          catch (e) {
+            list[i].error = String(e && e.message || e);
+          }
+        }
+        if (i < list.length) { setTimeout(step, 0); return; }
+        refreshReflectionLists();
+        resolve();
+      })();
+    });
   }
 
   function cloneByKey(key) {
@@ -14890,6 +15175,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           Math.random() * Math.max(0.2, rc2[2] - rc2[0] - 1.4),
         z: rc2[1] + 0.7 +
           Math.random() * Math.max(0.2, rc2[3] - rc2[1] - 1.4) });
+    }
+    var farZone = LOT_MODE ? FAR_ROAM[key] : null;
+    if (kind === "clean" && farZone)
+      goal = { x: farZone.x1 + Math.random() *
+          (farZone.x2 - farZone.x1),
+        z: farZone.z1 + Math.random() *
+          (farZone.z2 - farZone.z1) };
+    if (kind === "talk" &&
+        farZone && !farRoamInside(farZone, goal.x, goal.z)) {
+      /* talking must not pull them back to the pyramid */
+      p.modeUntil = now + 4000;
+      return false;
     }
     p._act = { kind: kind, phase: "go", room: room, settle: settle,
       smartKey: smartKey,
@@ -20548,7 +20845,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           if (!r.ok) throw new Error("cctv " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_CCTV_B64; }); }
-    queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_CCTV_B64"); }); }, { deferred: true }).then(function (res) {
+    if (!LOT_MODE) queuePayload(function () { return getB64().then(function (b64) { return importPayloadB64(b64, "HV_CCTV_B64"); }); }, { deferred: true }).then(function (res) {
       var template = new TransformNode("cctv-template", scene);
       res.meshes.forEach(function (m) { if (!m.parent) m.parent = template; });
       res.transformNodes.forEach(function (n) {
@@ -22604,6 +22901,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           z: +c.z.toFixed(2), y: +(c._groundY || 0).toFixed(2),
           remote: !!c.remote, giant: isGiant(c),
           flyer: isSkyFlyer(c),
+          flyerLight: isSkyFlyer(c) ? flyerLightInfo(c) : null,
           mode: c.mode,
           room: roomAt(c.x, c.z), ready: c.ready, error: c.error,
           clips: Object.keys(c.clips),
@@ -23822,6 +24120,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ? { x: sv.x, z: sv.z }
         : clearPoint(sv.x, sv.z, false)
         ? { x: sv.x, z: sv.z } : nearestClearPoint(sv.x, sv.z, 2.6);
+      var farZone = LOT_MODE && e.key !== playState.key
+        ? FAR_ROAM[e.key] : null;
+      if (spot && farZone &&
+          !farRoamInside(farZone, spot.x, spot.z))
+        spot = { x: farZone.homeX, z: farZone.homeZ };
+      if (farZone && sv.goal && isFinite(sv.goal.x) &&
+          isFinite(sv.goal.z) &&
+          !farRoamInside(farZone, sv.goal.x, sv.goal.z))
+        sv.goal = null;
       if (!spot) return;
       q.x = spot.x; q.z = spot.z;
       if (isFinite(sv.dir)) q.dir = sv.dir;

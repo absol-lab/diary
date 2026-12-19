@@ -70,7 +70,7 @@
   reset();
 })();
 </script>
-<meta name="app-version" content="7.417">
+<meta name="app-version" content="7.421">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -604,7 +604,10 @@ body.boot-feedback-open #pillnav,body.boot-feedback-open #fab{display:none!impor
    finish in the background. The personal-sections
    password and the friend/unconnected personal-hidden
    form are unchanged. */
-window.DAMPLOW_BOOT_SCREENS_OFF=true;
+/* v7.421: Loading is fast again (lot payloads cut,
+   clones built in the core job), so both screens are
+   back (Shoma 2026-12-19 16:36). */
+window.DAMPLOW_BOOT_SCREENS_OFF=false;
 if(window.DAMPLOW_BOOT_SCREENS_OFF)document.body.classList.add('damplow-boot-screens-off');</script>
 <script>try{var r=localStorage.getItem('diaryStandalone.data.v1');if(r){var s=(JSON.parse(r)||{}).settings;if(s){document.body.dataset.theme='sumi';if(s.fontSize)document.body.dataset.fontsize=s.fontSize;if(s.fontFamily)document.body.dataset.fontfamily=s.fontFamily;}}}catch(e){}
 try{
@@ -997,7 +1000,9 @@ try{
         if(status&&loading)
           status.textContent='同期は後で続けます';
         set(100); maybe();
-      },25000);
+      },4000); /* v7.421: boot sync wait cap 25s -> 4s;
+         sync itself continues in the background and merges,
+         personal visibility unchanged (verified owner only) */
       damplowBootSync().then(function(ok){
         syncStarted=false;
         if(syncWaitTimer){ clearTimeout(syncWaitTimer);
@@ -1061,7 +1066,7 @@ try{
           showLoading();
           playLoadingAudio();
           startUpdateFetch(true);
-          if(!firstVisit||scripts) startWorldLoad();
+          startWorldLoad(); /* v7.421: world in parallel even on first visit */
         }
         ensureBootSync();
         maybe();
@@ -1166,7 +1171,7 @@ try{
       pctTimer=setInterval(function(){
         if(pctShown<pct){
           pctShown=Math.min(pct,pctShown+
-            Math.max(1,Math.min(3,Math.ceil((pct-pctShown)/10))));
+            Math.max(2,Math.min(6,Math.ceil((pct-pctShown)/6)))); /* v7.421: faster count-up, still counts */
           render();
         }
         if(pctShown>=pct){ clearInterval(pctTimer); pctTimer=null;
@@ -1870,7 +1875,8 @@ try{
             HVWorld.releaseDeferredPayloads(); return; } }catch(e){}
           if(++tries<240) setTimeout(rel,500);
         })();
-      },3000);
+      },0); /* v7.421: deferred payloads (trees, person3/4)
+         start at entry, not 3s after it */
       scheduleFirstVisitWarm();
     }
     function maybe(){
@@ -2754,22 +2760,16 @@ try{
         if(gen!==generation||(!loading&&!startRequested)||entered) return;
         if(startUnlockDone) startUpdateFetch(true); /* v7.54: deferred until password done */
         watchdog(0);
-        if(firstVisit||!startUnlockDone){
-          /* v7.02: essentials alone first (they are the light
-             part); the world bundle starts only after they
-             land, so nothing competes with entry.
-             v7.53: while the login screen is up, essentials
-             load (the gate lives there) but the world waits
-             until login completes and Loading begins. */
-          ensureEssential().then(function(){
-            if((loading||entered)&&startUnlockDone) startWorldLoad();
-            ensureBootSync();
-          }).catch(function(){ if(loading||startRequested) fail(); });
-        }else{
-          startWorldLoad();
-          ensureEssential().then(function(){ ensureBootSync(); })
-            .catch(function(){ if(loading) fail(); });
-        }
+        /* v7.421: world bundle and essentials in parallel
+           even on first visit (entry waits for both anyway).
+           The password gate still blocks both: startWorldLoad
+           and ensureEssential pause behind it (v7.54), and
+           the unlock handler starts the world. */
+        startWorldLoad();
+        ensureEssential().then(function(){
+          if((loading||entered)&&startUnlockDone) startWorldLoad();
+          ensureBootSync();
+        }).catch(function(){ if(loading||startRequested) fail(); });
         maybe();
       }
       requestAnimationFrame(function(){ requestAnimationFrame(kick); });
@@ -2781,7 +2781,7 @@ try{
         setTimeout(function(){
           if(gen!==generation||(!loading&&!startRequested)||entered) return;
           if(!scripts) ensureEssential().catch(function(){ if(loading) fail(); });
-          if(!window.HVWorld&&!worldStarted&&startUnlockDone&&(!firstVisit||scripts)) startWorldLoad();
+          if(!window.HVWorld&&!worldStarted&&startUnlockDone) startWorldLoad();
           ensureBootSync();
           if(scripts&&world&&!update){ update=true; }
           maybeShowStartUnlock();
