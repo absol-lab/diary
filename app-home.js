@@ -2547,18 +2547,25 @@ function renderHome(){
      once (exhausted-voice-b64.js) and replayed from the
      start on every tap; the tap itself is the user
      gesture iOS needs for playback. */
-  var pmExhaustedAudio = null, pmExhaustedLoading = false;
-  function pmPlayExhausted() {
+  /* v7.405 (Shoma 2026-12-19 16:07): the kid on top of
+     the pyramid says it in Japanese -- plain voice, the
+     same voice doubled 30ms apart, clipped -- while the
+     other tiers keep the English deep husky line. */
+  var pmExhaustedAudio = { en: null, ja: null },
+    pmExhaustedLoading = { en: false, ja: false };
+  function pmPlayExhausted(ja) {
+    var slot = ja ? 'ja' : 'en';
     try {
-      if (pmExhaustedAudio) {
-        pmExhaustedAudio.currentTime = 0;
-        var pr = pmExhaustedAudio.play();
+      if (pmExhaustedAudio[slot]) {
+        pmExhaustedAudio[slot].currentTime = 0;
+        var pr = pmExhaustedAudio[slot].play();
         if (pr && pr.catch) pr.catch(function () {});
         return;
       }
-      if (pmExhaustedLoading) return;
-      pmExhaustedLoading = true;
-      fetch('exhausted-voice-b64.js?v=7404')
+      if (pmExhaustedLoading[slot]) return;
+      pmExhaustedLoading[slot] = true;
+      fetch((ja ? 'exhausted-voice-ja-b64.js'
+        : 'exhausted-voice-b64.js') + '?v=7405')
         .then(function (r) { return r.text(); })
         .then(function (t) {
           var m = t.match(/"([A-Za-z0-9+/=]+)"/);
@@ -2567,13 +2574,13 @@ function renderHome(){
           var bytes = new Uint8Array(bin.length);
           for (var i = 0; i < bin.length; i++)
             bytes[i] = bin.charCodeAt(i);
-          pmExhaustedAudio = new Audio(URL.createObjectURL(
+          pmExhaustedAudio[slot] = new Audio(URL.createObjectURL(
             new Blob([bytes], { type: 'audio/mpeg' })));
-          var pr2 = pmExhaustedAudio.play();
+          var pr2 = pmExhaustedAudio[slot].play();
           if (pr2 && pr2.catch) pr2.catch(function () {});
         })
         .catch(function () {})
-        .then(function () { pmExhaustedLoading = false; });
+        .then(function () { pmExhaustedLoading[slot] = false; });
     } catch (e) {}
   }
   /* v7.401 (Shoma 2026-12-19 15:21-15:22): the giant
@@ -2839,9 +2846,11 @@ function renderHome(){
       /* v7.400 (Shoma 2026-12-19 14:57): tapping a pyramid
          Keanu makes him say exactly this; v7.401 adds the
          deep husky voice with the bubble */
+      var kidJa = best.person.key === 'houseKid';
       pmShowBubble(best.person, state, best.head.x, best.head.y,
-        'speech', 6000, "I'm completely exhausted.");
-      pmPlayExhausted();
+        'speech', 6000, kidJa ? 'もう完全に疲れ切った。'
+          : "I'm completely exhausted.");
+      pmPlayExhausted(kidJa);
     }
     else if (best) pmShowBubble(best.person, state, best.head.x, best.head.y);
     else pmCloseBubble();
