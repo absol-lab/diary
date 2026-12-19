@@ -2498,6 +2498,12 @@ function renderHome(){
   var pmSpeechCool = {}, pmSpeechLastAt = 0;
   var pmHouseSpeechLastId = 0, pmHouseSpeechPending = null;
   function pmShowHouseSpeech(speech) {
+    /* v7.403 (Shoma 2026-12-19 15:54-15:55): residents do
+       not speak on their own -- no ambient speech, no house
+       event speech, no bubble unless tapped. The tap path
+       below (pyramid line + voice, thought bubble) is the
+       only way a bubble appears. */
+    return false;
     if (!speech || !speech.key || !speech.text) return false;
     if (speech.id && speech.id <= pmHouseSpeechLastId) return false;
     if (pmPhoto || !window.HVWorld || !window.HVWorld.getState ||
@@ -2533,53 +2539,8 @@ function renderHome(){
   window.addEventListener('damplow-house-speech', function (e) {
     try { pmShowHouseSpeech(e.detail); } catch (err) {}
   });
-  var pmSpeechWatch = setInterval(function () {
-    try {
-      if (pmPhoto || !window.HVWorld ||
-          !window.HVWorld.getState) return;
-      if (typeof currentView !== 'undefined' &&
-          currentView !== 'home') return;
-      if (pmBubble && pmBubble.kind === 'thought') return;
-      var now = Date.now();
-      var state = window.HVWorld.getState();
-      var houseSpeech = state && state.houseEvents &&
-        state.houseEvents.speech;
-      if (pmHouseSpeechPending &&
-          now < pmHouseSpeechPending.expiresAt &&
-          pmShowHouseSpeech(pmHouseSpeechPending.speech)) return;
-      if (houseSpeech && Date.now() < houseSpeech.untilEpoch &&
-          pmShowHouseSpeech(houseSpeech)) return;
-      if (pmBubble) return;
-      if (now - pmSpeechLastAt < 9000) return;
-      var life = state && state.life && state.life.people;
-      if (!life) return;
-      var people = pmPeople(state);
-      for (var i = 0; i < people.length; i++) {
-        var p = people[i];
-        var l = life[p.key];
-        var talking = l && l.activity && l.activity.kind === 'talk';
-        /* The brat and pervert have no needs machine. They
-           still speak near somebody, in their own persona. */
-        var personaVoice = (p.key === 'houseKid' ||
-            p.key === 'housePervert') &&
-          pmNearbyPartner(p, state) &&
-          pmHash(p.key + ':ambient:' + Math.floor(now / 60000)) %
-            (p.key === 'houseKid' ? 2 : 3) === 0;
-        if (!talking && !personaVoice) continue;
-        if (now - (pmSpeechCool[p.key] || 0) < 30000) continue;
-        var r = wrap.getBoundingClientRect();
-        var head = pmProject(state, p.x, (p.y || 0) + (p.height || 1.86), p.z,
-          r.width, r.height);
-        if (!head) continue;
-        if (head.x < 0 || head.x > r.width ||
-            head.y < 0 || head.y > r.height) continue;
-        pmSpeechCool[p.key] = now;
-        pmSpeechLastAt = now;
-        pmShowBubble(p, state, head.x, head.y, 'speech', 5200);
-        return;
-      }
-    } catch (e) {}
-  }, 2000);
+  /* v7.403: ambient speech watch removed (see above).
+     Residents speak only when tapped. */
   /* v7.401 (Shoma 2026-12-19 15:20-15:21): tapping a
      pyramid Keanu also plays the line aloud, in a deep
      husky generated reading. The audio is lazy-fetched
@@ -2597,7 +2558,7 @@ function renderHome(){
       }
       if (pmExhaustedLoading) return;
       pmExhaustedLoading = true;
-      fetch('exhausted-voice-b64.js?v=7402')
+      fetch('exhausted-voice-b64.js?v=7403')
         .then(function (r) { return r.text(); })
         .then(function (t) {
           var m = t.match(/"([A-Za-z0-9+/=]+)"/);

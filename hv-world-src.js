@@ -317,9 +317,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return true;
   }
   function pyramidRootOf(p, key) {
-    if (key === "person3") return person3Root;
-    if (key === "person4") return person4Root;
-    if (key === "person5") return person5Root;
+    /* v7.403: roots are declared far below; before they exist
+       (warm-up render) return null instead of throwing --
+       one throw in onAfterAnimations killed every frame and
+       Damphouse stayed grey (v7.402, Shoma 2026-12-19 15:54). */
+    if (key === "person3")
+      return typeof person3Root !== "undefined" ? person3Root : null;
+    if (key === "person4")
+      return typeof person4Root !== "undefined" ? person4Root : null;
+    if (key === "person5")
+      return typeof person5Root !== "undefined" ? person5Root : null;
     return p.root || null;
   }
   function applyPyramidPin(now) {
@@ -14944,8 +14951,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function hePerson(key) { return lifePersonObj(key); }
   function heRoot(key) {
-    return key === "person3" ? person3Root
-      : key === "person4" ? person4Root : person5Root;
+    return key === "person3"
+      ? (typeof person3Root !== "undefined" ? person3Root : null)
+      : key === "person4"
+      ? (typeof person4Root !== "undefined" ? person4Root : null)
+      : (typeof person5Root !== "undefined" ? person5Root : null);
   }
   function heNode(key) {
     return key === "person3" ? c2Node : key === "person4" ? hNode : p5Node;
