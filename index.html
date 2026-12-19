@@ -70,7 +70,7 @@
   reset();
 })();
 </script>
-<meta name="app-version" content="7.437">
+<meta name="app-version" content="7.438">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -497,16 +497,18 @@ body.boot-feedback-open #overlay{z-index:10003}
 body.boot-feedback-open #pillnav,body.boot-feedback-open #fab{display:none!important}
 /* v7.288 (Shoma 2026-12-18 12:40): four large buttons had
    pushed the photo up and made the whole title screen feel
-   loose. On phone widths, anchor the window where the old
-   two-button layout centred it (photo height + 24px gap +
-   two 48px buttons and their 13px gap, plus splash padding),
-   then make all four buttons compact so they grow downward
-   instead of moving the photo/logo. PC layout is untouched. */
+   loose, so on phone widths all four buttons are compact.
+   v7.438 (Shoma 2026-12-19 22:06): the v7.288 anchor centred
+   the OLD two-button layout and let the four buttons (and,
+   from v7.432, the rest notice above the photo) grow
+   downward, so the whole block sat below centre. The anchor
+   is gone: the current block -- rest notice, photo, START /
+   settings / connect / feedback -- centres as one through
+   the splash flex centring plus the window's auto margins.
+   Auto margins collapse to zero when the block is taller
+   than the screen, so the top stays reachable by scrolling
+   instead of being clipped. PC layout is untouched. */
 @media (max-width:899px){
-  #splash.home{align-items:flex-start}
-  #splash.home .boot-window{
-    margin-top:max(0px,calc((100dvh - min(61.333vw,268px) - 169px)/2));
-    margin-bottom:auto}
   #splash.home .boot-btnrow{gap:8px;margin-top:16px}
   #splash.home .boot-btnrow button{width:min(202px,64vw);
     padding:7px 0;font-size:16px;line-height:1.25;letter-spacing:.18em;
