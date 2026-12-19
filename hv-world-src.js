@@ -18544,7 +18544,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        lab + time toolbar buttons without a new timer. */
     if (furnSyncUI._dev !== hvDevMode()) {
       furnSyncUI._dev = hvDevMode();
-      if (typeof syncButtons === "function") syncButtons();
+      /* v7.386: furnBuildUI runs long before the toolbar
+         block below assigns camBtns/floorSegBtns; calling
+         syncButtons here threw on Object.keys(undefined),
+         aborted bundle init before the toolbar/render loop,
+         and every loader retry appended another 家具 button
+         to a blank house. Toolbar build syncs on its own. */
+      if (typeof camBtns !== "undefined" && camBtns &&
+          typeof syncButtons === "function") syncButtons();
       if (typeof refreshLightPanel === "function") refreshLightPanel();
     }
     if (furnPanel) furnPanel.style.display = furnMode ? "flex" : "none";
@@ -18570,6 +18577,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     furnHiUpdate(); furnSyncUI();
   }
   (function furnBuildUI() {
+    /* v7.386 leftover check: a retried bundle execution must
+       never stack a second 家具 button / panel. */
+    document.querySelectorAll(".hv-furn-btn,.hv-furn-panel")
+      .forEach(function (n) { try { n.remove(); } catch (e) {} });
     var bar = document.getElementById("hvCamBar");
     if (bar) {
       furnBtn = document.createElement("button");
@@ -21651,7 +21662,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       wallBtn.classList.toggle("on", wallMode === "auto"); }
     if (floorBtn) { var fl = "階：" + (floorMode === "both" ? "両方" : floorMode);
       floorBtn.setAttribute("aria-label", fl); floorBtn.title = fl; }
-    Object.keys(floorSegBtns).forEach(function (k) {
+    Object.keys(floorSegBtns || {}).forEach(function (k) {
       floorSegBtns[k].classList.toggle("on", k === floorMode);
       floorSegBtns[k].setAttribute("aria-pressed",
         k === floorMode ? "true" : "false");
@@ -21664,7 +21675,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       lightBtn.setAttribute("aria-pressed", lightOn ? "true" : "false");
       lightBtn.classList.toggle("on", lightOn);
     }
-    Object.keys(camBtns).forEach(function (k) {
+    Object.keys(camBtns || {}).forEach(function (k) {
       camBtns[k].classList.toggle("on", k === camMode);
     });
     if (labBtn) labBtn.classList.toggle("on", labState.active);
