@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- Dampcity standalone (Shoma 2026-12-19 14:29): city only,
+     split out as its own app. The shared city code lives one
+     level up (../city.js, ../app-sc2000.js) so this app and
+     Damplow never drift apart; <base> makes city.js's own
+     relative asset fetches (ambience / thunder / heli audio)
+     resolve to the parent folder. Personal areas (diary /
+     Todo / memo / household / charm) and the house are not
+     loaded here at all. Rights-ambiguous material (film
+     clips, Godzilla audio) stays in the non-public relay
+     and is fetched material-only; it is never in this repo. -->
+<base href="../">
+<meta name="app-version" content="7.397">
+<title>Dampcity</title>
+<meta name="application-name" content="Dampcity">
+<meta name="apple-mobile-web-app-title" content="Dampcity">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#008080">
+<link rel="manifest" href="city/manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAD0klEQVR42u3bP2tTURjH8f7xBeQliHZQUFARh4ogDhWKoGTo4CiliIhzBlErCnkBIiLq6NAhKEjBDiKIRURUUNChilBwlI4dHRwMGprk5Obec879fLe0zTmnybfPc359yOTE4o0JoBdTXgKQA+QAOUAOVMmuiWkvAlQOkAPkADlADkgrUDmQSeVA4mzdav7/xcbVDjk40ee7o1iirWRoRthPkqNeZozoh7SSmhnLzTCfGteH7i8qR/5mBD+XHLUwI2wFctTFjIB1yAFyQFrJs6dcaxa52nKzcXOg5KJygBwgB8gBckBaSYW5D+/Hseza4SNl/yaDvekqRwI0bncqWY0cIAfIobMUuA45auTHsCtIKxEw8FvQaHe2WoFzlka7M+x7rXKkVj/andKe5aMJ4Ty/s7v74enLP0rzY6j6EWaGypF//Qg2Q+XIwY+eVWQUJ8hR91tIpGll9tXbcSy7fuJY9mmlZNw5QA64c5RJadlV5QA5kFJbyWa2Mu3kKgdcSP/w+v5M98PjSxvxnK2q2YrKAXKAHJBW3PmlFWgrEGWjJqrs+g/Zz1YM3iLiwNMXxS74+ewpbQXSirRS7soqB4a/c+xbWSt2p68LcwHPMlsRZUEOkAPSSmRpIru08unxoe6HB89/lFagrSDdKBsJZisJyPFl5Wj3w/0L7/xhaSuQVqSV+NJK5Ssb2cdLSHat1YU0YLay59GzYs/w/cKZnl83W4ELKRDcVmRXaUVaiejkZitw50DGd46qMFtJQI50Zyvfnsx2P9x7bn3w72orgLRSs5Nvb2/PPFwNfvrG0rzZSryYrfTB51bcOUAOZBll052t7JxOZVdpJcmTFzBbGe1U2grcOZBflDVbSUAOsxVtBZBWanLy0U5lthIvZit9MFtx5wA5kGWUNVuRVqSViE5utgJ3DmR856gKs5UE5DBb0VYAaaUmJx/tVGYr8WK20gezFXcOkANZRlmzFWlFWono5GYrcOdAxneOqjBbSUAOsxVtBSAHBmorm2VttZns+hWdvOLZyqbZygiYrcCdAwiOsmYrKgdADpADZdw5qsJsReUAOZBWW2m8/FXOTuPeaHzr/115KslXJvhUk42TV/yJQFsBOUAOkAPkADlADuTAZOvNz51/4l6rXdRmF9steyW0l8oBciCgrYT9+1zRrsNeKge0FZTWVqBygBwAOUAOkAPkADlADpADGdDjs7LzlxZ3fs7q3QdFbW+vmPdSOUAODE9hgzdFO7+9VA5oK6iwrUDlADkAcoAcIAfIAXKAHCAHyAFygBwgB0AOkAPkwHj5Da8nN3aet9doAAAAAElFTkSuQmCC">
+<link rel="icon" type="image/png" sizes="180x180" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAD0klEQVR42u3bP2tTURjH8f7xBeQliHZQUFARh4ogDhWKoGTo4CiliIhzBlErCnkBIiLq6NAhKEjBDiKIRURUUNChilBwlI4dHRwMGprk5Obec879fLe0zTmnybfPc359yOTE4o0JoBdTXgKQA+QAOUAOVMmuiWkvAlQOkAPkADlADkgrUDmQSeVA4mzdav7/xcbVDjk40ee7o1iirWRoRthPkqNeZozoh7SSmhnLzTCfGteH7i8qR/5mBD+XHLUwI2wFctTFjIB1yAFyQFrJs6dcaxa52nKzcXOg5KJygBwgB8gBckBaSYW5D+/Hseza4SNl/yaDvekqRwI0bncqWY0cIAfIobMUuA45auTHsCtIKxEw8FvQaHe2WoFzlka7M+x7rXKkVj/andKe5aMJ4Ty/s7v74enLP0rzY6j6EWaGypF//Qg2Q+XIwY+eVWQUJ8hR91tIpGll9tXbcSy7fuJY9mmlZNw5QA64c5RJadlV5QA5kFJbyWa2Mu3kKgdcSP/w+v5M98PjSxvxnK2q2YrKAXKAHJBW3PmlFWgrEGWjJqrs+g/Zz1YM3iLiwNMXxS74+ewpbQXSirRS7soqB4a/c+xbWSt2p68LcwHPMlsRZUEOkAPSSmRpIru08unxoe6HB89/lFagrSDdKBsJZisJyPFl5Wj3w/0L7/xhaSuQVqSV+NJK5Ssb2cdLSHat1YU0YLay59GzYs/w/cKZnl83W4ELKRDcVmRXaUVaiejkZitw50DGd46qMFtJQI50Zyvfnsx2P9x7bn3w72orgLRSs5Nvb2/PPFwNfvrG0rzZSryYrfTB51bcOUAOZBll052t7JxOZVdpJcmTFzBbGe1U2grcOZBflDVbSUAOsxVtBZBWanLy0U5lthIvZit9MFtx5wA5kGWUNVuRVqSViE5utgJ3DmR856gKs5UE5DBb0VYAaaUmJx/tVGYr8WK20gezFXcOkANZRlmzFWlFWono5GYrcOdAxneOqjBbSUAOsxVtBSAHBmorm2VttZns+hWdvOLZyqbZygiYrcCdAwiOsmYrKgdADpADZdw5qsJsReUAOZBWW2m8/FXOTuPeaHzr/115KslXJvhUk42TV/yJQFsBOUAOkAPkADlADuTAZOvNz51/4l6rXdRmF9steyW0l8oBciCgrYT9+1zRrsNeKge0FZTWVqBygBwAOUAOkAPkADlADpADGdDjs7LzlxZ3fs7q3QdFbW+vmPdSOUAODE9hgzdFO7+9VA5oK6iwrUDlADkAcoAcIAfIAXKAHCAHyAFygBwgB0AOkAPkwHj5Da8nN3aet9doAAAAAElFTkSuQmCC">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css?v=7397">
+<style>
+  html,body{margin:0;padding:0;height:100%;background:#008080;overflow:hidden;
+    font-family:"W95FA","PixelMplus12","DotGothic16","MS PGothic",sans-serif;
+    -webkit-touch-callout:none}
+  /* no pill tabs in the standalone app: the city fills the
+     whole screen instead of leaving the 48px tab strip */
+  body.dampcity-standalone #simCity{
+    padding-bottom:env(safe-area-inset-bottom,0px)}
+  #dampcityBoot{position:fixed;inset:0;z-index:90;display:flex;
+    align-items:center;justify-content:center;background:#008080;color:#111}
+  #dampcityBoot .win{width:min(88vw,330px);background:#c0c0c0;
+    border:2px solid;border-color:#fff #000 #000 #fff;
+    box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080,4px 4px 0 rgba(0,0,0,.35)}
+  #dampcityBoot .bar{background:#000080;color:#fff;padding:4px 8px;font-size:16px}
+  #dampcityBoot .body{padding:14px 12px;font-size:15px;line-height:1.5}
+  #dampcityConnect{position:fixed;inset:0;z-index:200;display:none;
+    align-items:center;justify-content:center;background:rgba(0,64,64,.55)}
+  #dampcityConnect.open{display:flex}
+  #dampcityConnect .win{width:min(92vw,360px);background:#c0c0c0;color:#111;
+    border:2px solid;border-color:#fff #000 #000 #fff;
+    box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080,4px 4px 0 rgba(0,0,0,.35)}
+  #dampcityConnect .bar{background:#000080;color:#fff;padding:4px 8px;font-size:16px;
+    display:flex;justify-content:space-between;align-items:center}
+  #dampcityConnect .body{padding:12px;font-size:14px;line-height:1.55}
+  #dampcityConnect input{width:100%;box-sizing:border-box;padding:9px 8px;
+    font-family:inherit;font-size:14px;border:2px solid;
+    border-color:#808080 #fff #fff #808080;background:#fff;color:#111}
+  #dampcityConnect button{font-family:inherit;font-size:14px;padding:7px 16px;
+    background:#c0c0c0;color:#111;border:2px solid;
+    border-color:#fff #000 #000 #fff;cursor:pointer;
+    -webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+  #dampcityConnect button:active{border-color:#000 #fff #fff #000}
+  #dampcityConnect .row{display:flex;gap:8px;margin-top:10px;justify-content:flex-end}
+  #dampcityConnect .note{color:#333;font-size:13px}
+</style>
+<script>
+/* Dampcity standalone shell globals. Only what city.js and
+   app-sc2000.js actually reach for: version, developer-mode
+   read (time/weather/lab buttons stay developer-only), the
+   audio-session holds + era muffle chain, and a material-only
+   relay getter. No personal sync code is loaded, and the
+   relay getter below can only read damplow-*.json material
+   files -- it has no write path at all. */
+var APP_VERSION='7.397';
+window.__damplowCityStandalone=true;
+function damplowDeveloperMode(){
+  try{ return localStorage.getItem('damplow.appMode.v1')==='developer'; }
+  catch(e){ return false; }
+}
+/* --- relay: material-only read (film clips / Godzilla audio) --- */
+var DAMPCITY_RELAY_URL='https://script.google.com/macros/s/AKfycbziV1Wpv7AWSUJJgaKyRzFeBR81Td4CjryGGuq4avt1xAo-e2mbeyS2vBpCuqx4_KI/exec';
+function dampcityRelayCfg(){
+  try{
+    var r=JSON.parse(localStorage.getItem('diaryStandalone.relay')||'null');
+    return (r&&r.secret)?{url:r.url||DAMPCITY_RELAY_URL,secret:r.secret,guest:!!r.guest,verified:r.verified}:null;
+  }catch(e){ return null; }
+}
+function relayReady(){ return !!dampcityRelayCfg(); }
+function relayCall(op,name){
+  var c=dampcityRelayCfg();
+  if(!c) return Promise.reject(new Error('relay'));
+  var asset=/^damplow-[a-z0-9._-]+\.json$/i.test(name||'')
+    && !/^damplow-(feedback|bgm-|start-photo|loading-audio|diary|todo|memo|household)/i.test(name||'');
+  if(!(op==='ping'||((op==='get'||op==='stat')&&asset)))
+    return Promise.reject(new Error('material only'));
+  var ctrl=null,timer=null;
+  try{ ctrl=new AbortController();
+    timer=setTimeout(function(){ try{ctrl.abort();}catch(e){} },30000);
+  }catch(e){}
+  return fetch(c.url,{method:'POST',
+    headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body:JSON.stringify({secret:c.secret,op:op,name:name}),
+    signal:ctrl?ctrl.signal:undefined})
+  .then(function(res){
+    if(timer)clearTimeout(timer);
+    if(!res.ok) throw new Error('relay HTTP '+res.status);
+    return res.text();
+  }).then(function(t){
+    var j=JSON.parse(t);
+    if(!j||!j.ok) throw new Error('relay '+(j&&j.error||'error'));
+    return j;
+  },function(e){ if(timer)clearTimeout(timer); throw e; });
+}
+/* install a guest / owner link from the URL fragment, same
+   rules as Damplow: an owner config is never downgraded by a
+   guest link, the owner hash is stripped at once, the guest
+   hash stays so Add-to-Home-Screen carries it. */
+(function(){
+  function decode(text){
+    var b64=text.replace(/-/g,'+').replace(/_/g,'/');
+    while(b64.length%4)b64+='=';
+    var bin=atob(b64),bytes=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  window.__dampcityDecodeLink=decode;
+  try{
+    var before=dampcityRelayCfg();
+    var owner=location.hash.match(/[#&]damplow-owner=([^&]+)/);
+    if(owner){
+      try{
+        var op=decode(owner[1]);
+        if(op&&op.secret){
+          var ourl=op.url||DAMPCITY_RELAY_URL;
+          var same=!!(before&&!before.guest&&before.secret===op.secret&&(before.url||ourl)===ourl);
+          localStorage.setItem('diaryStandalone.relay',JSON.stringify(
+            {url:ourl,secret:op.secret,verified:same?before.verified:false}));
+        }
+      }catch(e){}
+      history.replaceState(null,'',location.pathname+location.search);
+      return;
+    }
+    var guest=location.hash.match(/[#&]damplow-guest=([^&]+)/);
+    if(guest){
+      if(before&&before.secret&&!before.guest){
+        history.replaceState(null,'',location.pathname+location.search);
+      }else{
+        try{
+          var gp=decode(guest[1]);
+          if(gp&&gp.secret)
+            localStorage.setItem('diaryStandalone.relay',JSON.stringify(
+              {url:gp.url||DAMPCITY_RELAY_URL,secret:gp.secret,guest:true}));
+        }catch(e){}
+      }
+    }
+  }catch(e){}
+})();
+/* --- audio session + era muffle (same values as Damplow) --- */
+window.HVMannerMode=function(){
+  try{ return localStorage.getItem('damplow.mannerMode.v1')!=='0'; }
+  catch(e){ return true; }
+};
+window.__damplowAudioHolds=window.__damplowAudioHolds||{};
+window.HVHoldAudioSession=function(name,on){
+  if(!name)return;
+  if(on)window.__damplowAudioHolds[name]=true;
+  else delete window.__damplowAudioHolds[name];
+  window.HVApplyAudioSession();
+};
+window.HVApplyAudioSession=function(){
+  try{
+    if(navigator.audioSession){
+      var held=false;
+      for(var k in window.__damplowAudioHolds)
+        if(window.__damplowAudioHolds[k]){held=true;break;}
+      navigator.audioSession.type=
+        (held||window.HVMannerMode())?'playback':'ambient';
+    }
+  }catch(e){}
+};
+try{
+  if(navigator.audioSession&&navigator.audioSession.addEventListener){
+    navigator.audioSession.addEventListener('statechange',function(){
+      window.HVApplyAudioSession();
+      if(navigator.audioSession.state==='interrupted')return;
+      try{
+        var ctx=window.__damplowBootAudioCtx;
+        if(ctx&&ctx.state!=='running'&&ctx.state!=='closed'){
+          var pr=ctx.resume(); if(pr&&pr.catch)pr.catch(function(){});
+        }
+      }catch(e){}
+      try{ if(window.gzRetryAudioAfterRelay)gzRetryAudioAfterRelay(); }catch(e){}
+    });
+  }
+}catch(e){}
+window.HVEraContext=function(){
+  var boot=window.__damplowBootAudioCtx;
+  if(boot&&boot.state!=='closed')return boot;
+  var AC=window.AudioContext||window.webkitAudioContext;
+  var ctx=new AC();
+  window.__damplowBootAudioCtx=ctx;
+  return ctx;
+};
+window.HVEraAudio=function(ctx){
+  var quality=50;
+  try{
+    var q=parseFloat(localStorage.getItem('damplow.eraQuality.v1'));
+    if(q>=0&&q<=100)quality=q;
+  }catch(e){}
+  var t=(quality-50)/50;
+  var lpF=t>=0?3600*Math.pow(900/3600,t):3600*Math.pow(9000/3600,-t);
+  var hpF=90+70*t, drive=1.15+0.35*t;
+  var input=ctx.createGain(); input.gain.value=1.0;
+  var shaper=ctx.createWaveShaper();
+  var n=1024,curve=new Float32Array(n),steps=512;
+  for(var i=0;i<n;i++){
+    var x=i/(n-1)*2-1;
+    curve[i]=Math.round(Math.tanh(drive*x)/Math.tanh(drive)*steps)/steps;
+  }
+  shaper.curve=curve; shaper.oversample='2x';
+  var lp=ctx.createBiquadFilter(); lp.type='lowpass';
+  lp.frequency.value=lpF; lp.Q.value=0.3;
+  var hp=ctx.createBiquadFilter(); hp.type='highpass';
+  hp.frequency.value=hpF; hp.Q.value=0.4;
+  var out=ctx.createGain(); out.gain.value=0.92;
+  input.connect(shaper); shaper.connect(lp); lp.connect(hp); hp.connect(out);
+  return {input:input,output:out};
+};
+window.HVApplyAudioSession();
+</script>
+</head>
+<body class="dampcity-standalone">
+<div id="dampcityBoot" role="status" aria-label="Dampcity">
+  <div class="win">
+    <div class="bar">Dampcity</div>
+    <div class="body">東京湾岸を読み込んでいます…</div>
+  </div>
+</div>
+<div id="dampcityConnect" role="dialog" aria-label="接続">
+  <div class="win">
+    <div class="bar"><span>接続</span><button type="button" id="dampcityConnectX" aria-label="閉じる">×</button></div>
+    <div class="body">
+      <div id="dampcityConnectStatus"></div>
+      <p class="note">未接続でも街は開けます。接続すると映画の場面とゴジラの音が取れるようになります。日記などの個人領域はこのアプリには入っていません。</p>
+      <input id="dampcityLink" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="友人用共有リンク（または本人用リンク）を貼る">
+      <div class="row">
+        <button type="button" id="dampcityConnectClose">閉じる</button>
+        <button type="button" id="dampcityConnectGo">接続する</button>
+      </div>
+      <p class="note">リンク自体が鍵です。友人には友人用共有リンクだけを渡してください。本人用リンクは友人に送らないでください。</p>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var panel=document.getElementById('dampcityConnect');
+  var status=document.getElementById('dampcityConnectStatus');
+  var input=document.getElementById('dampcityLink');
+  function showStatus(){
+    var c=dampcityRelayCfg();
+    status.textContent=!c?'未接続です。'
+      :c.guest?'友人用接続中です。素材取得だけに使われます。'
+      :c.verified===false?'本人接続の確認待ちです。'
+      :'本人接続済みです。';
+  }
+  window.__dampcityOpenConnect=function(){
+    showStatus(); panel.classList.add('open');
+  };
+  function close(){ panel.classList.remove('open'); if(input)input.value=''; }
+  document.getElementById('dampcityConnectClose').addEventListener('click',close);
+  document.getElementById('dampcityConnectX').addEventListener('click',close);
+  panel.addEventListener('click',function(e){ if(e.target===panel)close(); });
+  document.getElementById('dampcityConnectGo').addEventListener('click',function(){
+    var raw=input?input.value.trim():'';
+    if(input)input.value='';
+    var m=raw.match(/[#&](damplow-guest|damplow-owner)=([^&\s]+)/);
+    if(!m){ status.textContent='リンクを貼ってください。シークレットそのものは貼らないでください。'; return; }
+    var payload=null;
+    try{ payload=window.__dampcityDecodeLink(decodeURIComponent(m[2])); }catch(e){}
+    var url=payload&&payload.url?String(payload.url):DAMPCITY_RELAY_URL;
+    if(!payload||!payload.secret||!/^https:\/\/script\.google\.com\//.test(url)){
+      status.textContent='リンクを読み取れませんでした。もう一度コピーして貼ってください。'; return;
+    }
+    var guest=m[1]==='damplow-guest';
+    var before=dampcityRelayCfg();
+    if(guest&&before&&before.secret&&!before.guest){
+      status.textContent='この端末は本人接続済みです。友人用には切り替えません。'; return;
+    }
+    var cfg={url:url,secret:String(payload.secret),guest:guest};
+    if(!guest)cfg.verified=!!(before&&!before.guest&&before.secret===cfg.secret&&before.verified);
+    try{ localStorage.setItem('diaryStandalone.relay',JSON.stringify(cfg)); }catch(e){}
+    status.textContent='接続しました。読み直します…';
+    setTimeout(function(){ location.reload(); },350);
+  });
+})();
+</script>
+<script src="app-button-icons.js?v=7397"></script>
+<script src="app-display.js?v=7397"></script>
+<script src="city.js?v=7397"></script>
+<script src="app-sc2000.js?v=7397"></script>
+<script>
+(function(){
+  var boot=document.getElementById('dampcityBoot');
+  try{
+    if(window.__damplowBuildScMenu)window.__damplowBuildScMenu();
+    window.openSimCity();
+    if(boot)boot.remove();
+  }catch(e){
+    if(boot)boot.querySelector('.body').textContent=
+      '街を開けませんでした。通信環境を確認して、もう一度開いてください。';
+  }
+  if('serviceWorker' in navigator){
+    try{ navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(function(){}); }
+    catch(e){}
+  }
+})();
+</script>
+</body>
+</html>

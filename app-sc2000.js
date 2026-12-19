@@ -1211,8 +1211,20 @@
       closeDisasterMenu();
   });
   function menuItems(world) {
+    /* v7.397 (Shoma 2026-12-19 14:29): Dampcity standalone.
+       The city-only app has no diary sync, no settings view
+       and no notices to leave to, so File reports the
+       connection state, Options opens the connection panel
+       and Newspaper stays in the city. Damplow is unchanged. */
+    var standalone = !!window.__damplowCityStandalone;
     return [
       ["File", function () {
+        if (standalone) {
+          msg(typeof relayReady === "function" && relayReady()
+            ? "接続済み。映画とゴジラの音が取れる"
+            : "未接続。Optionsから接続できる");
+          return;
+        }
         if (typeof syncNow === "function") { syncNow("manual"); msg("同期してる"); }
         else msg("同期の準備ができていない");
       }],
@@ -1225,6 +1237,10 @@
         updateInfoStrip();
       }],
       ["Options", function () {
+        if (standalone) {
+          if (window.__dampcityOpenConnect) window.__dampcityOpenConnect();
+          return;
+        }
         vpStopCity();
         if (window.HVSimCity) HVSimCity.close();
         if (typeof showView === "function") showView("settings");
@@ -1235,6 +1251,7 @@
       }],
       ["Windows", function () { window.HVVideoPlayer.toggle(); }],
       ["Newspaper", function () {
+        if (standalone) { msg("新聞はこのアプリには無い"); return; }
         vpStopCity();
         if (window.HVSimCity) HVSimCity.close();
         if (typeof openNotices === "function") openNotices();

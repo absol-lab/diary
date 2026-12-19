@@ -1,0 +1,20 @@
+{
+  "name": "Dampcity",
+  "short_name": "Dampcity",
+  "description": "東京湾岸の街。ゴジラ、ヘリ、電車内、Video Player。",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#008080",
+  "theme_color": "#008080",
+  "icons": [
+    {
+      "src": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAD0klEQVR42u3bP2tTURjH8f7xBeQliHZQUFARh4ogDhWKoGTo4CiliIhzBlErCnkBIiLq6NAhKEjBDiKIRURUUNChilBwlI4dHRwMGprk5Obec879fLe0zTmnybfPc359yOTE4o0JoBdTXgKQA+QAOUAOVMmuiWkvAlQOkAPkADlADkgrUDmQSeVA4mzdav7/xcbVDjk40ee7o1iirWRoRthPkqNeZozoh7SSmhnLzTCfGteH7i8qR/5mBD+XHLUwI2wFctTFjIB1yAFyQFrJs6dcaxa52nKzcXOg5KJygBwgB8gBckBaSYW5D+/Hseza4SNl/yaDvekqRwI0bncqWY0cIAfIobMUuA45auTHsCtIKxEw8FvQaHe2WoFzlka7M+x7rXKkVj/andKe5aMJ4Ty/s7v74enLP0rzY6j6EWaGypF//Qg2Q+XIwY+eVWQUJ8hR91tIpGll9tXbcSy7fuJY9mmlZNw5QA64c5RJadlV5QA5kFJbyWa2Mu3kKgdcSP/w+v5M98PjSxvxnK2q2YrKAXKAHJBW3PmlFWgrEGWjJqrs+g/Zz1YM3iLiwNMXxS74+ewpbQXSirRS7soqB4a/c+xbWSt2p68LcwHPMlsRZUEOkAPSSmRpIru08unxoe6HB89/lFagrSDdKBsJZisJyPFl5Wj3w/0L7/xhaSuQVqSV+NJK5Ssb2cdLSHat1YU0YLay59GzYs/w/cKZnl83W4ELKRDcVmRXaUVaiejkZitw50DGd46qMFtJQI50Zyvfnsx2P9x7bn3w72orgLRSs5Nvb2/PPFwNfvrG0rzZSryYrfTB51bcOUAOZBll052t7JxOZVdpJcmTFzBbGe1U2grcOZBflDVbSUAOsxVtBZBWanLy0U5lthIvZit9MFtx5wA5kGWUNVuRVqSViE5utgJ3DmR856gKs5UE5DBb0VYAaaUmJx/tVGYr8WK20gezFXcOkANZRlmzFWlFWono5GYrcOdAxneOqjBbSUAOsxVtBSAHBmorm2VttZns+hWdvOLZyqbZygiYrcCdAwiOsmYrKgdADpADZdw5qsJsReUAOZBWW2m8/FXOTuPeaHzr/115KslXJvhUk42TV/yJQFsBOUAOkAPkADlADuTAZOvNz51/4l6rXdRmF9steyW0l8oBciCgrYT9+1zRrsNeKge0FZTWVqBygBwAOUAOkAPkADlADpADGdDjs7LzlxZ3fs7q3QdFbW+vmPdSOUAODE9hgzdFO7+9VA5oK6iwrUDlADkAcoAcIAfIAXKAHCAHyAFygBwgB0AOkAPkwHj5Da8nN3aet9doAAAAAElFTkSuQmCC",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
