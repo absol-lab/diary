@@ -2593,6 +2593,7 @@ function renderHome(){
     try { pmGiantScreamLoad(false); } catch (e) {}
     try { pmKenkaLoad(false); } catch (e) {}
     try { pmExhaustedTierLoad(false); } catch (e) {}
+    try { pmMiniSiuuuLoad(false); } catch (e) {}
   };
   /* v7.404 (Shoma 2026-12-19 16:01): tapping the giant
      Constantine makes him scream. The adopted clip is the
@@ -2901,6 +2902,106 @@ function renderHome(){
       pmExhaustedTierLoad(true);
     } catch (e) {}
   }
+  /* v7.426 (Shoma 2026-12-19 18:02-18:03): approaching
+     a mini Constantine makes it shout Siuuu -- the
+     soccer player's celebration. Adopted clip:
+     Siuuuuu Ronaldo G.O.A.T (MyInstants). Rights are
+     ambiguous, so it lives only in the non-public Drive
+     relay file damplow-mini-siuuu.json and is cached on
+     the device after the first fetch; the public code
+     carries only the fetch path, which is traceable, so
+     this is not completely private. No bubble. Sound
+     on/off respected; only on the home view. */
+  var PM_MINI_SIUUU_GAIN = 0.62;
+  var pmMiniSiuuuBuf = null, pmMiniSiuuuLoading = false,
+    pmMiniSiuuuWant = false, pmMiniSiuuuSrc = null;
+  function pmMiniSiuuuPlayNow() {
+    try {
+      if (typeof soundOn !== 'undefined' && !soundOn) return;
+      if (typeof currentView !== 'undefined' &&
+          currentView !== 'home') return;
+      var ctx = pmGiantScreamContext();
+      if (!ctx || !pmMiniSiuuuBuf) return;
+      if (pmMiniSiuuuSrc) {
+        try { pmMiniSiuuuSrc.stop(); } catch (e) {}
+        pmMiniSiuuuSrc = null;
+      }
+      var src = ctx.createBufferSource();
+      src.buffer = pmMiniSiuuuBuf;
+      src.playbackRate.value = 0.97 + Math.random() * 0.08;
+      var g = ctx.createGain();
+      g.gain.value = PM_MINI_SIUUU_GAIN;
+      src.connect(g); g.connect(ctx.destination);
+      src.onended = function () {
+        if (pmMiniSiuuuSrc === src) pmMiniSiuuuSrc = null;
+      };
+      pmMiniSiuuuSrc = src;
+      src.start();
+    } catch (e) {}
+  }
+  function pmMiniSiuuuLoad(playAfter) {
+    if (pmMiniSiuuuBuf) {
+      if (playAfter) pmMiniSiuuuPlayNow();
+      return;
+    }
+    if (playAfter) pmMiniSiuuuWant = true;
+    if (pmMiniSiuuuLoading) return;
+    pmMiniSiuuuLoading = true;
+    function decode(b64) {
+      try {
+        var ctx = pmGiantScreamContext();
+        if (!ctx) { pmMiniSiuuuLoading = false; return; }
+        var bin = atob(b64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++)
+          bytes[i] = bin.charCodeAt(i);
+        ctx.decodeAudioData(bytes.buffer)
+          .then(function (buf) {
+            pmMiniSiuuuBuf = buf;
+            pmMiniSiuuuLoading = false;
+            if (pmMiniSiuuuWant) {
+              pmMiniSiuuuWant = false;
+              pmMiniSiuuuPlayNow();
+            }
+          })
+          .catch(function () { pmMiniSiuuuLoading = false; });
+      } catch (e) { pmMiniSiuuuLoading = false; }
+    }
+    var cached = null;
+    try { cached = localStorage.getItem('damplow.miniSiuuu.v1'); }
+    catch (e) {}
+    if (cached) { decode(cached); return; }
+    if (typeof relayCall !== 'function' ||
+        typeof relayReady !== 'function' || !relayReady()) {
+      pmMiniSiuuuLoading = false;
+      return;
+    }
+    relayCall('get', 'damplow-mini-siuuu.json')
+      .then(function (got) {
+        var c = got.content || '';
+        var b64 = null;
+        try { b64 = JSON.parse(c).b64; } catch (e) {}
+        if (!b64) {
+          var m = c.match(/"b64"\s*:\s*"([A-Za-z0-9+/=]+)"/);
+          if (m) b64 = m[1];
+        }
+        if (b64) {
+          try {
+            localStorage.setItem('damplow.miniSiuuu.v1', b64);
+          } catch (e) {}
+          decode(b64);
+        } else {
+          pmMiniSiuuuLoading = false;
+        }
+      })
+      .catch(function () { pmMiniSiuuuLoading = false; });
+  }
+  window.HVMiniSiuuu = function (key) {
+    try {
+      if (typeof soundOn !== 'undefined' && !soundOn) return;
+      pmMiniSiuuuLoad(true);
+    } catch (e) {}
+  };
   var pmDown = null;
   wrap.addEventListener('pointerdown', function (e) {
     pmDown = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
