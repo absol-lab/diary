@@ -705,6 +705,17 @@ const FEEDBACK_PHOTO_MAX_BYTES=180000;
 const FEEDBACK_PHOTO_MAX_DIM=1280;
 let feedbackPhotoDraft=null;
 let feedbackPhotoBusy=false;
+/* v7.441 (Shoma 2026-12-19 23:57): "ここで写真の比率自由に
+   いじれたりできない？" The shrunk full photo is kept as
+   the source and the draft is the cropped result, so the
+   frame can be widened again after narrowing it. Crop is
+   normalized {x,y,w,h} over the source; re-encoding the
+   crop as JPEG keeps the same size caps and still drops
+   EXIF/location data. */
+let feedbackPhotoSource=null;
+let feedbackPhotoCrop=null;
+let feedbackPhotoCropImg=null;
+let feedbackPhotoCropSeq=0;
 function feedbackPoster(){
   try{ let v=localStorage.getItem(FEEDBACK_POSTER)||'';
     if(v==='たくみ'){ v='とびた'; try{ localStorage.setItem(FEEDBACK_POSTER,v); }catch(e){} }
@@ -740,19 +751,188 @@ function feedbackPhotoBytes(data){
   const body=String(data||'').split(',')[1]||'';
   return Math.floor(body.length*3/4);
 }
+function feedbackPhotoCropText(){
+  if(!feedbackPhotoSource || !feedbackPhotoCrop) return '';
+  const w=Math.max(1,Math.round(feedbackPhotoCrop.w*feedbackPhotoSource.w));
+  const h=Math.max(1,Math.round(feedbackPhotoCrop.h*feedbackPhotoSource.h));
+  const ratio=w>=h ? (w/h).toFixed(2)+' : 1' : '1 : '+(h/w).toFixed(2);
+  return '比率 '+ratio+'（'+w+'×'+h+'）';
+}
+function feedbackPhotoCropBoxStyle(){
+  const c=feedbackPhotoCrop||{x:0,y:0,w:1,h:1};
+  return 'left:'+(c.x*100)+'%;top:'+(c.y*100)+'%;width:'+(c.w*100)+'%;height:'+(c.h*100)+'%';
+}
 function feedbackPhotoDraftHTML(){
-  if(!feedbackPhotoDraft) return '';
+  if(!feedbackPhotoDraft || !feedbackPhotoSource || !feedbackPhotoCrop) return '';
   const mb=(feedbackPhotoBytes(feedbackPhotoDraft.data)/1000000).toFixed(2);
-  return '<div style="margin-top:10px"><img src="'+feedbackPhotoDraft.data+'" alt="添付する写真" '+
-    'style="display:block;max-width:220px;max-height:220px;width:auto;height:auto;border:1px solid var(--line);object-fit:contain;background:#fff">'+
-    '<div class="syncstat" style="margin-top:6px">写真を添付するよ（約'+mb+'MB）。位置情報は送らない。</div>'+
+  const sw=feedbackPhotoSource.w, sh=feedbackPhotoSource.h;
+  const handles=['nw','n','ne','e','se','s','sw','w'].map(hd=>{
+    const pos={nw:'left:-14px;top:-14px;cursor:nwse-resize',n:'left:calc(50% - 14px);top:-14px;cursor:ns-resize',
+      ne:'right:-14px;top:-14px;cursor:nesw-resize',e:'right:-14px;top:calc(50% - 14px);cursor:ew-resize',
+      se:'right:-14px;bottom:-14px;cursor:nwse-resize',s:'left:calc(50% - 14px);bottom:-14px;cursor:ns-resize',
+      sw:'left:-14px;bottom:-14px;cursor:nesw-resize',w:'left:-14px;top:calc(50% - 14px);cursor:ew-resize'}[hd];
+    return '<div data-fb-handle="'+hd+'" aria-hidden="true" style="position:absolute;width:28px;height:28px;'+pos+';touch-action:none">'+
+      '<div style="position:absolute;left:7px;top:7px;width:12px;height:12px;background:#fff;border:2px solid #111;box-sizing:border-box;pointer-events:none"></div></div>';
+  }).join('');
+  return '<div style="margin-top:10px">'+
+    '<div id="feedbackphotocrop" role="group" aria-label="写真の切り抜き枠" '+
+    'style="position:relative;width:min(100%,340px,calc(420px * '+(sw/sh)+'));aspect-ratio:'+sw+' / '+sh+';'+
+    'border:1px solid var(--line);background:#fff;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none">'+
+    '<img src="'+feedbackPhotoSource.data+'" alt="添付する写真" draggable="false" '+
+    'style="display:block;width:100%;height:100%;object-fit:fill;pointer-events:none">'+
+    '<div id="feedbackphotocropbox" style="position:absolute;box-sizing:border-box;border:2px solid #fff;'+
+    'outline:1px solid rgba(0,0,0,.65);box-shadow:0 0 0 9999px rgba(0,0,0,.45);cursor:move;touch-action:none;'+
+    feedbackPhotoCropBoxStyle()+'">'+handles+'</div></div>'+
+    '<div class="syncstat" style="margin-top:6px">枠の角や辺をドラッグすると比率を自由に変えられるよ。枠の中をドラッグで位置、2本指ピンチで枠の大きさも変えられる。</div>'+
+    '<div class="syncstat" id="feedbackphotoratio" style="margin-top:2px">'+feedbackPhotoCropText()+'</div>'+
+    '<div class="syncstat" id="feedbackphotom" style="margin-top:2px">写真を添付するよ（約'+mb+'MB）。位置情報は送らない。</div>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+
+    '<button type="button" class="btn" onclick="feedbackPhotoCropReset()">全体に戻す</button>'+
     '<button type="button" class="btn" onclick="feedbackPhotoChoose()">差し替える</button>'+
     '<button type="button" class="btn" onclick="feedbackPhotoClear()">写真を外す</button></div></div>';
 }
+function feedbackPhotoCropPaint(){
+  const box=$('feedbackphotocropbox');
+  if(box) box.style.cssText='position:absolute;box-sizing:border-box;border:2px solid #fff;'+
+    'outline:1px solid rgba(0,0,0,.65);box-shadow:0 0 0 9999px rgba(0,0,0,.45);cursor:move;touch-action:none;'+
+    feedbackPhotoCropBoxStyle();
+  const rt=$('feedbackphotoratio');
+  if(rt) rt.textContent=feedbackPhotoCropText();
+}
+async function feedbackPhotoApplyCrop(){
+  if(!feedbackPhotoSource || !feedbackPhotoCrop) return;
+  const seq=++feedbackPhotoCropSeq;
+  feedbackPhotoBusy=true;
+  try{
+    if(!feedbackPhotoCropImg || feedbackPhotoCropImg.src!==feedbackPhotoSource.data){
+      const img=new Image();
+      await new Promise((resolve,reject)=>{ img.onload=resolve; img.onerror=reject; img.src=feedbackPhotoSource.data; });
+      if(seq!==feedbackPhotoCropSeq) return;
+      feedbackPhotoCropImg=img;
+    }
+    const img=feedbackPhotoCropImg;
+    const sx=Math.min(feedbackPhotoSource.w-1,Math.max(0,Math.round(feedbackPhotoCrop.x*feedbackPhotoSource.w)));
+    const sy=Math.min(feedbackPhotoSource.h-1,Math.max(0,Math.round(feedbackPhotoCrop.y*feedbackPhotoSource.h)));
+    const sw=Math.max(1,Math.min(feedbackPhotoSource.w-sx,Math.round(feedbackPhotoCrop.w*feedbackPhotoSource.w)));
+    const sh=Math.max(1,Math.min(feedbackPhotoSource.h-sy,Math.round(feedbackPhotoCrop.h*feedbackPhotoSource.h)));
+    let scale=1, data='', w=sw, h=sh;
+    for(let attempt=0; attempt<8; attempt++){
+      w=Math.max(1,Math.round(sw*scale));
+      h=Math.max(1,Math.round(sh*scale));
+      const canvas=document.createElement('canvas');
+      canvas.width=w; canvas.height=h;
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#fff'; ctx.fillRect(0,0,w,h);
+      ctx.drawImage(img,sx,sy,sw,sh,0,0,w,h);
+      const quality=Math.max(.42,.85-attempt*.07);
+      data=canvas.toDataURL('image/jpeg',quality);
+      if(feedbackPhotoBytes(data)<=FEEDBACK_PHOTO_MAX_BYTES) break;
+      scale*=.78;
+    }
+    if(seq!==feedbackPhotoCropSeq) return;
+    if(feedbackPhotoBytes(data)>FEEDBACK_PHOTO_MAX_BYTES) throw new Error('image too large after compression');
+    feedbackPhotoDraft={data:data,w:w,h:h,bytes:feedbackPhotoBytes(data)};
+    const mbEl=$('feedbackphotom');
+    if(mbEl) mbEl.textContent='写真を添付するよ（約'+(feedbackPhotoBytes(data)/1000000).toFixed(2)+'MB）。位置情報は送らない。';
+  }catch(e){
+    const st=$('feedbackstat');
+    if(st && seq===feedbackPhotoCropSeq) st.textContent='切り抜きを反映できなかった。もう一度枠を動かしてね。';
+  }finally{
+    if(seq===feedbackPhotoCropSeq) feedbackPhotoBusy=false;
+  }
+}
+function feedbackPhotoCropReset(){
+  if(!feedbackPhotoSource) return;
+  feedbackPhotoCrop={x:0,y:0,w:1,h:1};
+  feedbackPhotoCropPaint();
+  feedbackPhotoApplyCrop();
+}
+function feedbackPhotoBindCrop(){
+  const stage=$('feedbackphotocrop');
+  if(!stage || stage.dataset.fbBound) return;
+  stage.dataset.fbBound='1';
+  const pointers=new Map();
+  let mode='', startCrop=null, startPinch=0, startCenter=null;
+  const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+  function minW(){ return Math.min(1,48/Math.max(1,feedbackPhotoSource.w)); }
+  function minH(){ return Math.min(1,48/Math.max(1,feedbackPhotoSource.h)); }
+  function setCrop(c){
+    c.w=clamp(c.w,minW(),1); c.h=clamp(c.h,minH(),1);
+    c.x=clamp(c.x,0,1-c.w); c.y=clamp(c.y,0,1-c.h);
+    feedbackPhotoCrop=c; feedbackPhotoCropPaint();
+  }
+  stage.addEventListener('pointerdown',e=>{
+    if(!feedbackPhotoSource || !feedbackPhotoCrop) return;
+    e.preventDefault();
+    try{ stage.setPointerCapture(e.pointerId); }catch(err){}
+    const rect=stage.getBoundingClientRect();
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pointers.size===2){
+      const pts=Array.from(pointers.values());
+      startPinch=Math.max(1,Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y));
+      startCrop=Object.assign({},feedbackPhotoCrop);
+      startCenter={x:startCrop.x+startCrop.w/2,y:startCrop.y+startCrop.h/2};
+      mode='pinch';
+    }else if(pointers.size===1){
+      const hd=e.target && e.target.dataset ? e.target.dataset.fbHandle : '';
+      mode=hd||'move';
+      startCrop=Object.assign({},feedbackPhotoCrop);
+      stage.dataset.fbStartX=String(e.clientX); stage.dataset.fbStartY=String(e.clientY);
+      stage.dataset.fbRectW=String(Math.max(1,rect.width)); stage.dataset.fbRectH=String(Math.max(1,rect.height));
+    }
+  });
+  stage.addEventListener('pointermove',e=>{
+    if(!pointers.has(e.pointerId) || !startCrop) return;
+    e.preventDefault();
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(mode==='pinch' && pointers.size>=2){
+      const pts=Array.from(pointers.values()).slice(0,2);
+      const dist=Math.max(1,Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y));
+      const k=dist/startPinch;
+      const w=clamp(startCrop.w*k,minW(),1), h=clamp(startCrop.h*k,minH(),1);
+      setCrop({x:startCenter.x-w/2,y:startCenter.y-h/2,w:w,h:h});
+      return;
+    }
+    if(pointers.size!==1) return;
+    const dx=(e.clientX-Number(stage.dataset.fbStartX||e.clientX))/Number(stage.dataset.fbRectW||1);
+    const dy=(e.clientY-Number(stage.dataset.fbStartY||e.clientY))/Number(stage.dataset.fbRectH||1);
+    const c=Object.assign({},startCrop);
+    if(mode==='move'){ c.x=startCrop.x+dx; c.y=startCrop.y+dy; }
+    else{
+      if(mode.indexOf('e')>=0) c.w=startCrop.w+dx;
+      if(mode.indexOf('s')>=0) c.h=startCrop.h+dy;
+      if(mode.indexOf('w')>=0){ c.x=startCrop.x+dx; c.w=startCrop.w-dx; }
+      if(mode.indexOf('n')>=0){ c.y=startCrop.y+dy; c.h=startCrop.h-dy; }
+      /* keep the opposite edge fixed while clamping */
+      if(c.w<minW()){ if(mode.indexOf('w')>=0) c.x=startCrop.x+startCrop.w-minW(); c.w=minW(); }
+      if(c.h<minH()){ if(mode.indexOf('n')>=0) c.y=startCrop.y+startCrop.h-minH(); c.h=minH(); }
+      if(c.x<0){ c.w+=c.x; c.x=0; }
+      if(c.y<0){ c.h+=c.y; c.y=0; }
+      if(c.x+c.w>1) c.w=1-c.x;
+      if(c.y+c.h>1) c.h=1-c.y;
+    }
+    setCrop(c);
+  });
+  function endPointer(e){
+    if(!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if(pointers.size===1){
+      /* pinch -> one finger: restart as move from here */
+      const pt=Array.from(pointers.values())[0];
+      mode='move'; startCrop=Object.assign({},feedbackPhotoCrop);
+      const rect=stage.getBoundingClientRect();
+      stage.dataset.fbStartX=String(pt.x); stage.dataset.fbStartY=String(pt.y);
+      stage.dataset.fbRectW=String(Math.max(1,rect.width)); stage.dataset.fbRectH=String(Math.max(1,rect.height));
+      return;
+    }
+    if(pointers.size===0){ mode=''; startCrop=null; feedbackPhotoApplyCrop(); }
+  }
+  stage.addEventListener('pointerup',endPointer);
+  stage.addEventListener('pointercancel',endPointer);
+}
 function feedbackPhotoRenderDraft(){
   const el=$('feedbackphotodraft');
-  if(el) el.innerHTML=feedbackPhotoDraftHTML();
+  if(el){ el.innerHTML=feedbackPhotoDraftHTML(); feedbackPhotoBindCrop(); }
   const btn=$('feedbackphotobtn');
   if(btn) btn.textContent=feedbackPhotoDraft?'写真を差し替える':'写真を選ぶ';
 }
@@ -762,6 +942,7 @@ function feedbackPhotoChoose(){
 }
 function feedbackPhotoClear(){
   feedbackPhotoDraft=null;
+  feedbackPhotoSource=null; feedbackPhotoCrop=null; feedbackPhotoCropImg=null;
   const input=$('feedbackphotoinput');
   if(input) input.value='';
   feedbackPhotoRenderDraft();
@@ -823,6 +1004,9 @@ async function feedbackPhotoPick(input){
     if(bmp.close) bmp.close();
     if(feedbackPhotoBytes(data)>FEEDBACK_PHOTO_MAX_BYTES) throw new Error('image too large after compression');
     feedbackPhotoDraft={data:data,w:w,h:h,bytes:feedbackPhotoBytes(data)};
+    feedbackPhotoSource={data:data,w:w,h:h,bytes:feedbackPhotoBytes(data)};
+    feedbackPhotoCrop={x:0,y:0,w:1,h:1};
+    feedbackPhotoCropImg=null;
     feedbackPhotoRenderDraft();
     if(st) st.textContent='写真を付けたよ。送る前に差し替えや取り消しもできる。';
   }catch(e){
@@ -1048,7 +1232,9 @@ async function feedbackSend(){
   if(ownerHash){ item.ownerHash=ownerHash; feedbackSaveOwnerKey(item.id,ownerKey); }
   const box=feedbackOutbox(); box.push(item); feedbackSaveOutbox(box);
   if(ta) ta.value='';
-  feedbackPhotoDraft=null; feedbackPhotoRenderDraft();
+  feedbackPhotoDraft=null;
+  feedbackPhotoSource=null; feedbackPhotoCrop=null; feedbackPhotoCropImg=null;
+  feedbackPhotoRenderDraft();
   if(btn) btn.disabled=true;
   if(st) st.textContent='送信中…';
   const ok=await feedbackFlush();
@@ -1059,6 +1245,7 @@ async function feedbackSend(){
   feedbackLoadList();
 }
 function feedbackPanelInit(){
+  feedbackPhotoBindCrop();
   if(feedbackOutbox().length){
     feedbackFlush().then(ok=>{
       const st=$('feedbackstat');
@@ -1099,7 +1286,7 @@ async function feedbackLoadList(){
           ? '<span style="font-weight:bold;color:#0a6b0a">［x］対応済み'+(dv?' v'+esc(dv):'')+'</span>　'
           : '<span style="color:var(--muted)">［ ］</span>　');
       const photoBtn=feedbackPhotoValid(x.photo)
-        ? '<div style="margin-top:8px"><button type="button" aria-label="写真を大きく見る" onclick="feedbackPhotoOpen(\''+escA(x.id)+'\')" style="padding:0;border:1px solid var(--line);background:#fff;cursor:pointer'+(isCancelled?';opacity:.45':'')+'"><img src="'+x.photo.data+'" alt="フィードバック写真" loading="lazy" style="display:block;width:160px;height:120px;object-fit:cover"></button><div class="syncstat">写真をタップすると大きく見られるよ。</div></div>'
+        ? '<div style="margin-top:8px"><button type="button" aria-label="写真を大きく見る" onclick="feedbackPhotoOpen(\''+escA(x.id)+'\')" style="padding:0;border:1px solid var(--line);background:#fff;cursor:pointer'+(isCancelled?';opacity:.45':'')+'"><img src="'+x.photo.data+'" alt="フィードバック写真" loading="lazy" style="display:block;max-width:160px;max-height:120px;width:auto;height:auto;object-fit:contain"></button><div class="syncstat">写真をタップすると大きく見られるよ。</div></div>'
         : '';
       const cancelBtn=feedbackCanCancel(x,cancelled)
         ? '<div style="margin-top:6px"><button type="button" class="btn" onclick="feedbackCancel(\''+escA(x.id)+'\')">取り消す</button></div>'
