@@ -70,7 +70,7 @@
   reset();
 })();
 </script>
-<meta name="app-version" content="7.398">
+<meta name="app-version" content="7.399">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -694,6 +694,103 @@ try{
     </div>
   </div>
 
+  <script>/* v7.399 (Shoma 2026-12-19 14:54: start photo
+     shows late). Root causes: prepareStartPhoto() ran at
+     the END of the huge boot IIFE, after the synchronous
+     app-bgm-tracks.js tag, and every service-worker update
+     deleted the damplow-start-photo-v2 cache (it was not in
+     the activate keep-list), so after each shipment the
+     photo was fetched from the relay all over again.
+     Fix: this tiny script runs immediately after the splash
+     markup, before everything else. The photo saved on the
+     device (localStorage data URL, ~95KB) is shown
+     synchronously; Cache Storage is the second choice and
+     migrates into localStorage; the relay fetch happens
+     only on a true miss, in the background, and saves to
+     both stores. The photo itself stays only in the
+     private Drive relay (damplow-start-photo-v3.json),
+     never in the public repository; the fetch path is
+     traceable from this code, so it is not completely
+     private. Bump the LS key together with the file name
+     when the photo changes, so an old saved photo can
+     never show. */
+  (function(){
+    var FILE='damplow-start-photo-v3.json';
+    var CACHE='damplow-start-photo-v2';
+    var LS='damplow.startPhoto.v3';
+    var scene=document.querySelector('#splash .boot-scene');
+    if(!scene) return;
+    function show(src){
+      scene.style.backgroundImage='url("'+src+'")';
+      scene.style.backgroundSize='cover';
+      scene.style.backgroundPosition='center';
+      scene.style.backgroundRepeat='no-repeat';
+    }
+    try{
+      var saved=localStorage.getItem(LS);
+      if(saved&&saved.indexOf('data:image/')===0){ show(saved); return; }
+    }catch(e){}
+    function saveDataUrl(u){ try{ localStorage.setItem(LS,u); }catch(e){} }
+    function showBlob(blob){
+      try{ show(URL.createObjectURL(blob)); }catch(e){}
+      try{
+        var r=new FileReader();
+        r.onload=function(){ if(typeof r.result==='string') saveDataUrl(r.result); };
+        r.readAsDataURL(blob);
+      }catch(e){}
+    }
+    function relay(){
+      var cfg=null;
+      try{
+        var x=JSON.parse(localStorage.getItem('diaryStandalone.relay')||'null');
+        if(x&&x.secret) cfg={url:x.url||
+          'https://script.google.com/macros/s/AKfycbziV1Wpv7AWSUJJgaKyRzFeBR81Td4CjryGGuq4avt1xAo-e2mbeyS2vBpCuqx4_KI/exec',
+          secret:x.secret};
+      }catch(e){}
+      if(!cfg) return;
+      var ctrl=null,timer=null;
+      try{ ctrl=new AbortController();
+        timer=setTimeout(function(){ try{ctrl.abort();}catch(e){} },25000);
+      }catch(e){}
+      fetch(cfg.url,{method:'POST',
+        headers:{'Content-Type':'text/plain;charset=utf-8'},
+        body:JSON.stringify({secret:cfg.secret,op:'get',name:FILE}),
+        signal:ctrl?ctrl.signal:undefined
+      }).then(function(res){
+        if(timer)clearTimeout(timer);
+        if(!res.ok) throw new Error('relay HTTP '+res.status);
+        return res.text();
+      }).then(function(text){
+        var j=JSON.parse(text);
+        if(!j||!j.ok) throw new Error('relay error');
+        var c=j.content||'',m=c.indexOf('"b64"');
+        var q1=m>=0?c.indexOf('"',c.indexOf(':',m)+1):-1;
+        var q2=q1>=0?c.indexOf('"',q1+1):-1;
+        var b64=(q1>=0&&q2>q1)?c.slice(q1+1,q2):null;
+        if(!b64){ try{ b64=JSON.parse(c).b64; }catch(e){} }
+        if(!b64) throw new Error('photo empty');
+        var dataUrl='data:image/webp;base64,'+b64;
+        show(dataUrl); saveDataUrl(dataUrl);
+        if(window.caches){
+          fetch(dataUrl).then(function(r){ return r.blob(); })
+            .then(function(blob){
+              return caches.open(CACHE).then(function(c2){
+                return c2.put(FILE,new Response(blob,
+                  {headers:{'Content-Type':'image/webp'}}));
+              });
+            }).catch(function(){});
+        }
+      }).catch(function(){});
+    }
+    if(window.caches){
+      caches.delete('damplow-start-photo-v1').catch(function(){});
+      caches.open(CACHE)
+        .then(function(c){ return c.match(FILE); })
+        .then(function(r){ if(!r) throw new Error('nocache'); return r.blob(); })
+        .then(showBlob)
+        .catch(relay);
+    }else relay();
+  })();</script>
   <script>/* v7.275 safe start-screen connection panel.
      Each row only accepts its own link kind. The friend row
      installs guest mode (material only, personal hidden);
@@ -2824,85 +2921,9 @@ try{
     else setTimeout(prefetch,50);
     /* v6.28: prepare the home track immediately behind the
        title screen so START can play it in the same tap. */
-    /* v7.392 (Shoma 2026-12-19 13:36): start-screen photo
-       replaced again -- same three waving Keanus, the
-       rightmost unchanged, the left and centre smiles made
-       natural. Rights-ambiguous material: the photo itself
-       lives only in the private Drive relay
-       (damplow-start-photo-v3.json, {b64,mime}), never in
-       the public repository; the fetch path is traceable
-       from this code, so it is not completely private.
-       The file name and the device cache name both changed
-       and the old cache is deleted, so a photo saved on
-       the device by an earlier version never remains or
-       shows. It is prepared behind the title screen and
-       cached on the device, so later starts show it at
-       once. A device with no relay connection keeps the
-       plain ground with the rainbow logo and buttons
-       until it connects (connecting reloads). */
-    var START_PHOTO_FILE='damplow-start-photo-v3.json';
-    var START_PHOTO_CACHE='damplow-start-photo-v2';
-    var startPhotoDone=false;
-    function prepareStartPhoto(){
-      if(startPhotoDone) return; startPhotoDone=true;
-      if(window.caches) caches.delete('damplow-start-photo-v1').catch(function(){});
-      var scene=sp.querySelector('.boot-scene');
-      if(!scene) return;
-      function show(blob){
-        try{
-          var url=URL.createObjectURL(blob);
-          scene.style.backgroundImage='url("'+url+'")';
-          scene.style.backgroundSize='cover';
-          scene.style.backgroundPosition='center';
-          scene.style.backgroundRepeat='no-repeat';
-        }catch(e){}
-      }
-      function fromCache(){
-        if(!window.caches) return Promise.reject(new Error('nocache'));
-        return caches.open(START_PHOTO_CACHE)
-          .then(function(c){ return c.match(START_PHOTO_FILE); })
-          .then(function(r){
-            if(!r) throw new Error('nocache');
-            return r.blob();
-          });
-      }
-      fromCache().then(show).catch(function(){
-        var cfg=bootRelayCfg();
-        if(!cfg) return;
-        var ctrl=null,timer=null;
-        try{ ctrl=new AbortController();
-          timer=setTimeout(function(){ try{ctrl.abort();}catch(e){} },25000);
-        }catch(e){}
-        fetch(cfg.url,{method:'POST',
-          headers:{'Content-Type':'text/plain;charset=utf-8'},
-          body:JSON.stringify({secret:cfg.secret,op:'get',name:START_PHOTO_FILE}),
-          signal:ctrl?ctrl.signal:undefined
-        }).then(function(res){
-          if(timer)clearTimeout(timer);
-          if(!res.ok) throw new Error('relay HTTP '+res.status);
-          return res.text();
-        }).then(function(text){
-          var j=JSON.parse(text);
-          if(!j||!j.ok) throw new Error('relay error');
-          var c=j.content||'',m=c.indexOf('"b64"');
-          var q1=m>=0?c.indexOf('"',c.indexOf(':',m)+1):-1;
-          var q2=q1>=0?c.indexOf('"',q1+1):-1;
-          var b64=(q1>=0&&q2>q1)?c.slice(q1+1,q2):null;
-          if(!b64){ try{ b64=JSON.parse(c).b64; }catch(e){} }
-          if(!b64) throw new Error('photo empty');
-          return bootB64ToBlob(b64,'image/webp');
-        }).then(function(blob){
-          if(window.caches){
-            caches.open(START_PHOTO_CACHE).then(function(c){
-              return c.put(START_PHOTO_FILE,new Response(blob,
-                {headers:{'Content-Type':'image/webp'}}));
-            }).catch(function(){});
-          }
-          show(blob);
-        }).catch(function(){});
-      });
-    }
-    prepareStartPhoto();
+    /* v7.399: the start photo is shown by the tiny early
+       script right after the splash markup (see there);
+       the old late prepareStartPhoto() is gone. */
     prepareLoadingAudio(); /* v7.150: loading track first */
     prepareBootMusic();
     showHome(); render();

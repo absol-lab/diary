@@ -1,4 +1,4 @@
-// Damplow service worker v7.398
+// Damplow service worker v7.399
 // Root fix for slow boots: the old worker changed cache name
 // every release, precached ~15MB of payloads with cache:'reload'
 // on install, then deleted the previous cache -- so every
@@ -14,7 +14,7 @@ var CACHE = 'damplow-assets-v1';
    the old hand-written arrays (app-charm.js exempt). A
    missing comma in this hand-written list broke sw.js
    once (v7.122); names-only rows cannot do that. */
-var SHELL_Q = '7398';
+var SHELL_Q = '7399';
 var SHELL = [
   'app.css','ui.css','charm.css','app-core.js','app-diary.js','app-display.js',
   'app-capacity.js','app-settings.js','app-sync.js','app-memo.js','app-update.js','app-button-icons.js',
@@ -52,6 +52,7 @@ self.addEventListener('activate', function (e) {
          else (old per-release caches included) goes. */
       if (k !== CACHE && k !== 'damplow-clips-v1' &&
           k !== 'damplow-bgm-v1' &&
+          k !== 'damplow-start-photo-v2' &&
           k !== 'damplow-loading-audio-v1' &&
           k.indexOf('hv-assets-') !== 0) {
         await caches.delete(k); continue;
