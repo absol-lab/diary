@@ -70,7 +70,7 @@
   reset();
 })();
 </script>
-<meta name="app-version" content="7.428">
+<meta name="app-version" content="7.432">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -385,11 +385,12 @@ body.damplow-boot-screens-off #splash.boot{display:none!important}
 .boot-home-title span:nth-child(5){color:#00a7c7;transform:rotate(-4deg) translateY(2px)}
 .boot-home-title span:nth-child(6){color:#0a6cff;transform:rotate(3deg) translateY(-3px)}
 .boot-home-title span:nth-child(7){color:#af52de;transform:rotate(-5deg) translateY(1px)}
-/* Shoma 2026-12-19 18:22: rest notice over
-   the start-screen photo. Start screen only; hidden in
+/* Shoma 2026-12-19 18:26: rest notice ABOVE the photo
+   in y-coordinate (normal flow before .boot-scene), not
+   overlaid on the photo. Start screen only; hidden in
    Loading so the loading movie stays clean. */
-.boot-rest-notice{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:4;
-  max-width:calc(100% - 24px);padding:7px 16px;border-radius:999px;pointer-events:none;
+.boot-rest-notice{display:block;width:fit-content;max-width:calc(100% - 24px);
+  margin:0 auto 8px;padding:7px 16px;border-radius:999px;pointer-events:none;
   background:rgba(0,0,0,.62);color:#fff;font-size:clamp(17px,5vw,22px);font-weight:700;
   line-height:1.3;letter-spacing:.04em;text-align:center;white-space:nowrap;
   text-shadow:1px 1px 0 rgba(0,0,0,.55);box-shadow:0 2px 8px rgba(0,0,0,.28)}
@@ -703,7 +704,7 @@ try{
     <div class="boot-window">
       <div class="boot-titlebar"><span class="boot-appicon" aria-hidden="true"></span><span class="boot-title" id="bootTitle">Damplow</span><span class="boot-winbtns" aria-hidden="true"><span>_</span><span>□</span></span></div>
       <div class="boot-body">
-        <div class="boot-scene"><video class="boot-video" id="bootVideo" muted loop playsinline preload="auto" aria-hidden="true"></video><div class="boot-rest-notice">AI疲れしたので休止中</div><div class="boot-home-title"><span>D</span><span>a</span><span>m</span><span>p</span><span>l</span><span>o</span><span>w</span></div></div>
+        <div class="boot-rest-notice">AI疲れしたので休止中</div><div class="boot-scene"><video class="boot-video" id="bootVideo" muted loop playsinline preload="auto" aria-hidden="true"></video><div class="boot-home-title"><span>D</span><span>a</span><span>m</span><span>p</span><span>l</span><span>o</span><span>w</span></div></div>
         <div class="boot-statusrow"><span id="bootStatus">Please wait...</span><span id="bootPct">0%</span></div>
         <div class="boot-track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bootTrack"><div id="bootFill" style="width:0%"></div></div>
         <div class="boot-btnrow"><button id="bootStart" type="button">START</button><button id="bootSettings" type="button">設定</button><button id="bootConnectToggle" type="button" aria-expanded="false" aria-controls="bootConnect" onclick="damplowBootConnectToggle()">接続<span class="boot-connect-dot" id="bootConnectDot" hidden></span></button><button id="bootFeedback" type="button">フィードバック</button><button id="bootCancel" type="button" hidden>Cancel</button></div>
