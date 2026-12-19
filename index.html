@@ -70,7 +70,7 @@
   reset();
 })();
 </script>
-<meta name="app-version" content="7.421">
+<meta name="app-version" content="7.422">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -922,7 +922,8 @@ try{
     var pct=0, scripts=false, update=false, world=false, done=false,
       essentialError=false, loading=false, generation=0, stageIndex=0, pendingView='home',
       essentialPromise=null, settingsPending=false, feedbackPending=false, entered=false,
-      worldWanted=false, worldWaived=false, worldWaitTimer=null, worldFailedAt=0;
+      worldWanted=false, worldWaived=false, worldWaitTimer=null, worldFailedAt=0,
+      loadingSince=0, deadlineTimer=null;
     /* v7.51/v7.53: START-only password prompt, login first
        and Loading second. v7.144 removed it with the start
        screen; v7.148 restored only the screen, so START
@@ -999,7 +1000,7 @@ try{
         syncWaived=true;
         if(status&&loading)
           status.textContent='同期は後で続けます';
-        set(100); maybe();
+        set(99); maybe();
       },4000); /* v7.421: boot sync wait cap 25s -> 4s;
          sync itself continues in the background and merges,
          personal visibility unchanged (verified owner only) */
@@ -1178,15 +1179,38 @@ try{
           if(pctShown>=100) maybe(); }
       },40);
     }
+    /* v7.422 (Shoma 2026-12-19 17:41: 100%になっても
+       ロードおわらない): the sync waiver set 100 while the
+       world queue was still draining, so 100% sat there
+       waiting on 20-60s world fallbacks. 100% now means
+       every entry gate is ready, and a 4.2s Loading
+       deadline waives the remaining non-personal gates
+       (world proof, update check, sync wait) so entry
+       lands within 5s; queue and sync finish in place.
+       The password gate is never waived. */
+    function entryReady(){
+      return scripts&&world&&update&&startUnlockDone&&
+        (syncDone||syncWaived)&&!essentialError;
+    }
+    function applyEntryDeadline(){
+      if(!loading||entered||!scripts||!startUnlockDone||
+         !loadingSince) return;
+      if(Date.now()-loadingSince>=4200){
+        if(!world){ world=true; worldWaived=true; }
+        update=true;
+        if(syncRequired&&!syncDone) syncWaived=true;
+      }
+    }
     function set(p){ if(done) return;
       if(startUnlockBlocking()){ render(); return; } /* v7.54: pct frozen during password */
       if(typeof p==='number'){
-        var cap=(syncRequired&&!syncDone&&!syncWaived)?99:100; /* v7.53: never 100% before sync completes */
+        var cap=entryReady()?100:99; /* v7.422: never 100% before entry is possible */
         pct=Math.max(pct,Math.min(cap,Math.round(p)));
       }
       render(); pctChase(); }
     function showHome(){
-      loading=false;
+      loading=false; loadingSince=0;
+      if(deadlineTimer){ clearTimeout(deadlineTimer); deadlineTimer=null; }
       bootVideoStop(); bootClipPick();
       if(!bootScreensOff) bootClipLoad(bootClip).catch(function(){});
       if(sp){ sp.classList.remove('loading'); sp.classList.add('home');
@@ -1199,6 +1223,12 @@ try{
     }
     function showLoading(){
       loading=true;
+      loadingSince=Date.now();
+      if(deadlineTimer) clearTimeout(deadlineTimer);
+      deadlineTimer=setTimeout(function(){
+        deadlineTimer=null;
+        if(loading&&!entered){ applyEntryDeadline(); maybe(); }
+      },4200); /* v7.422: entry deadline, Loading within 5s */
       if(sp){ sp.classList.remove('home'); sp.classList.add('loading');
         sp.setAttribute('aria-label','Loading'); }
       if(title) title.textContent='Loading';
@@ -1915,6 +1945,7 @@ try{
       }
       if(scripts&&world&&update&&syncRequired&&!syncDone&&!syncWaived&&!syncFailed&&status&&loading)
         status.textContent='同期中…';
+      applyEntryDeadline();
       if(done||entered||!scripts||!update||!world||essentialError||!loading||!startUnlockDone||(!syncDone&&!syncWaived)) return;
       if(pctShown<100){ set(100); /* count up to 100 first */
         /* v6.85: but never sit at 99% -- if the count-up
