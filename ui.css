@@ -1368,21 +1368,39 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
   line-height:1.35; cursor:pointer;
   -webkit-touch-callout:none; user-select:none;
   touch-action:manipulation; }
-.hv-bgm-variant-row{ display:flex; gap:0; margin:5px 0 0 26px; }
-.hv-bgm-variant-row button{ padding:3px 12px; white-space:nowrap;
-  font-family:inherit; font-size:12px; line-height:1.3;
-  cursor:pointer; background:#c0c0c0; color:#000;
+/* Shoma 2026-12-19 10:55: one "Vo." button left of the
+   jacket toggles vocal on/off. On = navy face, pressed in.
+   Off = grey face, muted letters, a slash through them. */
+.hv-bgm-vo-btn{ position:relative; flex:0 0 auto;
+  min-width:40px; height:44px; padding:0 6px;
+  white-space:nowrap; font-family:inherit; font-size:14px;
+  font-weight:bold; line-height:1; cursor:pointer;
+  background:#c0c0c0; color:#000;
   border:1px solid; border-color:#fff #000 #000 #fff;
   box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;
   -webkit-touch-callout:none; user-select:none;
   touch-action:manipulation; }
-.hv-bgm-variant-row button[aria-pressed="true"]{
+.hv-bgm-vo-btn[aria-pressed="true"]{
   background:#000080; color:#fff; border-color:#000;
-  box-shadow:inset 1px 1px 0 #1084d0; }
-.hv-bgm-track-card.is-current .hv-bgm-variant-row button{
+  box-shadow:inset 1px 1px 0 #1084d0,inset -1px -1px 0 #000040; }
+.hv-bgm-vo-btn[aria-pressed="false"]{
+  background:#a8a8a8; color:#5a5a5a;
+  border-color:#808080 #fff #fff #808080;
+  box-shadow:inset 1px 1px 0 #808080; }
+.hv-bgm-vo-btn[aria-pressed="false"]::after{
+  content:""; position:absolute; left:5px; right:5px; top:50%;
+  height:2px; margin-top:-1px; background:#5a5a5a;
+  transform:rotate(-24deg); pointer-events:none; }
+.hv-bgm-track-card.is-current .hv-bgm-vo-btn{
   border-color:#dfdfdf #000 #000 #dfdfdf; }
-.hv-bgm-track-card.is-current .hv-bgm-variant-row button[aria-pressed="true"]{
-  background:#1084d0; border-color:#000; }
+.hv-bgm-track-card.is-current .hv-bgm-vo-btn[aria-pressed="true"]{
+  background:#1084d0; color:#fff; border-color:#000; }
+.hv-bgm-track-card.is-current .hv-bgm-vo-btn[aria-pressed="false"]{
+  background:#000040; color:#9db8d8;
+  border-color:#000 #1084d0 #1084d0 #000;
+  box-shadow:inset 1px 1px 0 #000; }
+.hv-bgm-track-card.is-current .hv-bgm-vo-btn[aria-pressed="false"]::after{
+  background:#9db8d8; }
 .hv-bgm-track-card .srow{ width:100%; box-sizing:border-box;
   margin:0; padding:0; background:transparent !important;
   color:inherit !important; border:0; box-shadow:none; }

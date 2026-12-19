@@ -480,7 +480,10 @@ function bgmListHTML(){
         ? (t.sub && t.sub!=='Instrumental' ? t.sub : '')
         : t.instrumentalOnly ? '元々インスト'
         : (t.variants||[])[0]==='instrumental' ? 'インストのみ' : '通常のみ';
-      /* v7.366: switch inside the card, same as house panel */
+      /* v7.366: switch inside the card, same as house panel.
+         Shoma 2026-12-19 10:55: one "Vo." button left of the
+         jacket toggles vocal on (normal) / off
+         (instrumental), same as the house panel. */
       return '<div class="hv-bgm-track-card'+(cur?' is-current':'')+'">' +
         '<div class="hv-bgm-track-body">' +
         '<button class="srow" onclick="bgmPick(\''+zoneName+'\',\''+t.id+'\')"' +
@@ -490,16 +493,16 @@ function bgmListHTML(){
         (isLoading&&!t.jacket?'<span style="display:flex;align-items:center;gap:6px"><span class="hv-bgm-spinner'+(cur?' hv-bgm-spinner-light':'')+'" role="status" aria-label="読み込み中"></span><span style="font-size:13px">読み込み中</span></span>'
           :cur?'<span>'+(isStopped?'止まってる':'\u25b6')+'</span>':'') +
         '</button>' +
-        (bothKinds
-          ? '<div class="hv-bgm-variant-row" role="group" aria-label="'+esc(t.title)+' の版">' +
-            ['normal','instrumental'].map(kind=>{
-              const active=t.variant===kind;
-              return '<button type="button" aria-pressed="'+(active?'true':'false')+'" ' +
-                'onclick="bgmVariantPick(\''+t.id+'\',\''+kind+'\')">' +
-                (kind==='normal'?'通常':'インスト')+'</button>';
-            }).join('') + '</div>'
-          : '') +
         '</div>' +
+        (bothKinds
+          ? '<button type="button" class="hv-bgm-vo-btn" aria-pressed="'+
+            (t.variant==='normal'?'true':'false')+'" ' +
+            'aria-label="'+esc(t.title)+' のボーカル'+
+            (t.variant==='normal'?'有り。押すと無しになる':'無し。押すと有りになる')+'" ' +
+            'title="ボーカル有り／無し" ' +
+            'onclick="bgmVariantPick(\''+t.id+'\',\''+
+            (t.variant==='normal'?'instrumental':'normal')+'\')">Vo.</button>'
+          : '') +
         (t.jacket?'<span class="hv-bgm-jacket"><img alt="" loading="lazy" width="44" height="44" src="'+t.jacket+'" onerror="this.style.display=\'none\'">' +
           (isLoading?'<span class="hv-bgm-jacket-spin" role="status" aria-label="読み込み中"><span class="hv-bgm-spinner hv-bgm-spinner-light" aria-hidden="true"></span></span>':'') +
           '</span>':'') +

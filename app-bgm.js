@@ -1149,7 +1149,12 @@
         : kinds[0] === "instrumental" ? "インストのみ" : "通常のみ";
       if (!bothKinds && t.sub && t.sub !== "Instrumental")
         subLabel = t.sub + "・" + subLabel;
-      /* v7.366 (Shoma 2026-12-19 06:50): switch inside the card */
+      /* v7.366 (Shoma 2026-12-19 06:50): switch inside the card.
+         Shoma 2026-12-19 10:55: the two-button 通常/インスト
+         switch becomes one "Vo." button left of the jacket;
+         pressing toggles vocal on (normal) / off
+         (instrumental). Pressed + navy = vocal on, muted +
+         slash = vocal off. */
       html += '<div class="hv-bgm-track-card' +
         ((cur || (orderEditing && qIndex >= 0)) ? ' is-current' : '') + '">' +
         '<div class="hv-bgm-track-body">' +
@@ -1160,18 +1165,18 @@
         (subLabel ? ' <span style="font-size:12px;opacity:.8">(' + subLabel + ')</span>' : '') +
         '<br><span style="font-size:12px;opacity:.8">' + t.author + '</span></span>' +
         '</button>' +
-        (bothKinds
-          ? '<div class="hv-bgm-variant-row" role="group" aria-label="' +
-            t.title + ' の版">' +
-            ["normal", "instrumental"].map(function (kind) {
-              var active = chosenKind === kind;
-              return '<button type="button" data-variant-track="' + t.id +
-                '" data-variant-kind="' + kind + '" aria-pressed="' +
-                (active ? 'true' : 'false') + '">' +
-                (kind === "normal" ? "通常" : "インスト") + '</button>';
-            }).join("") + '</div>'
-          : '') +
         '</div>' +
+        (bothKinds
+          ? '<button type="button" class="hv-bgm-vo-btn" data-variant-track="' +
+            t.id + '" data-variant-kind="' +
+            (chosenKind === "normal" ? "instrumental" : "normal") +
+            '" aria-pressed="' +
+            (chosenKind === "normal" ? 'true' : 'false') +
+            '" aria-label="' + t.title + ' のボーカル' +
+            (chosenKind === "normal" ? '有り。押すと無しになる' :
+              '無し。押すと有りになる') +
+            '" title="ボーカル有り／無し">Vo.</button>'
+          : '') +
         (jacket ? '<span class="hv-bgm-jacket">' +
           '<img alt="" loading="lazy" width="44" height="44" src="' + jacket + '" ' +
           'onerror="this.style.display=\'none\'">' +
