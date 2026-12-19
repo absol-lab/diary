@@ -213,7 +213,20 @@ function renderHome(){
       if (MODES[i].id === id) return MODES[i];
     return MODES[0];
   }
+  /* v7.380 (Shoma 2026-12-19 11:00): weather changing is
+     developer-mode only. Public display shows no weather
+     button and ignores any stored override (real weather
+     always); the stored choice returns in developer mode. */
+  function devMode() {
+    try {
+      if (typeof damplowDeveloperMode === 'function')
+        return !!damplowDeveloperMode();
+    } catch (e) {}
+    return !!(document.body && document.body.classList &&
+      document.body.classList.contains('damplow-developer'));
+  }
   function getMode() {
+    if (!devMode()) return MODES[0];
     try { return modeById(localStorage.getItem(KEY) || 'real'); }
     catch (e) { return MODES[0]; }
   }
@@ -243,6 +256,15 @@ function renderHome(){
   }
   function syncButton() {
     var m = getMode();
+    var dev = devMode();
+    ['damplowWeatherBtn', 'scWeatherBtn'].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (!b) return;
+      b.style.display = dev ? '' : 'none';
+      b.setAttribute('aria-hidden', dev ? 'false' : 'true');
+      b.tabIndex = dev ? 0 : -1;
+    });
+    if (!dev) closePicker();
     var label = '天候を選ぶ：現在 ' + m.label + '（houseとcity共通）';
     ['damplowWeatherBtn', 'scWeatherBtn'].forEach(function (id) {
       var b = document.getElementById(id);
@@ -304,6 +326,7 @@ function renderHome(){
     return { left: left, top: top };
   }
   function openPicker(anchor) {
+    if (!devMode()) return null;
     if (pickerEl) { closePicker(); return null; }
     var pos = pickerPos(anchor);
     var overlay = document.createElement('div');
@@ -455,7 +478,16 @@ function renderHome(){
     var im = new Image(); im.src = d.src; return im;
   });
   var cv = null, ctx = null, raf = 0, running = false, epoch = 0;
+  function devMode2() {
+    try {
+      if (typeof damplowDeveloperMode === 'function')
+        return !!damplowDeveloperMode();
+    } catch (e) {}
+    return !!(document.body && document.body.classList &&
+      document.body.classList.contains('damplow-developer'));
+  }
   function modeId() {
+    if (!devMode2()) return 'real';
     try { return localStorage.getItem('damplow.weatherMode.v1') || 'real'; }
     catch (e) { return 'real'; }
   }
@@ -478,7 +510,9 @@ function renderHome(){
   }
   function daylight() {
     var tm = null;
-    try { tm = localStorage.getItem('damplow.timeMode'); } catch (e) {}
+    if (devMode2()) {
+      try { tm = localStorage.getItem('damplow.timeMode'); } catch (e) {}
+    }
     if (tm === 'morning') return 1;
     if (tm === 'night') return 0;
     var h = new Date().getHours() + new Date().getMinutes() / 60;

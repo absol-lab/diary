@@ -2079,13 +2079,30 @@ beamBtn.addEventListener("click",function(){
    real time / morning / night, shared with the 3D
    world (localStorage damplow.timeMode). */
 window.__damplowCityEnvOverride=null;
+/* v7.380 (Shoma 2026-12-19 10:59-11:00): time-of-day,
+   weather and lab controls are developer-mode only. In
+   public display (normal / friend / unconnected) the
+   buttons are not shown and any stored override is
+   ignored, so a public device always follows real time
+   and real weather. The stored choice itself is kept:
+   back in developer mode it applies again. */
+function cityDevMode(){
+ try{
+  if(typeof damplowDeveloperMode==="function")
+   return !!damplowDeveloperMode();
+ }catch(e){}
+ return !!(document.body&&document.body.classList&&
+  document.body.classList.contains("damplow-developer"));
+}
 var timeModeBtn=document.createElement("button");
 timeModeBtn.type="button";timeModeBtn.className="sc-tool";
 function damplowTimeMode(){
+ if(!cityDevMode())return "real";
  try{return localStorage.getItem("damplow.timeMode")||"real";}
  catch(e){return "real";}
 }
 timeModeBtn.addEventListener("click",function(){
+ if(!cityDevMode())return;
  var cur=damplowTimeMode();
  var next=cur==="real"?"morning":cur==="morning"?"night":"real";
  try{localStorage.setItem("damplow.timeMode",next);}catch(e){}
@@ -2104,6 +2121,9 @@ var weatherModeBtn=document.createElement("button");
 weatherModeBtn.type="button";weatherModeBtn.className="sc-tool";
 weatherModeBtn.id="scWeatherBtn";
 function damplowWeatherMode(){
+ if(!cityDevMode())
+  return {id:"real",label:"実天候",short:"実",icon:"real",
+   code:null,cover:null,color:"#9db8c8"};
  if(window.damplowWeatherSim&&damplowWeatherSim.get)
   return damplowWeatherSim.get();
  var id="real";
@@ -2118,6 +2138,7 @@ function damplowWeatherMode(){
  return map[id]||map.real;
 }
 weatherModeBtn.addEventListener("click",function(){
+ if(!cityDevMode())return;
  var m=null;
  if(window.damplowWeatherSim&&damplowWeatherSim.cycle)
   m=damplowWeatherSim.cycle();
@@ -2151,7 +2172,19 @@ function godzillaEventActive(){
  return typeof gz!=="undefined"&&gz.mode!=="absent"&&
   !(typeof lokiEvent!=="undefined"&&lokiEvent.phase!=="idle");
 }
+function syncDevTools(){
+ var dev=cityDevMode();
+ if(syncDevTools._dev===dev)return;
+ syncDevTools._dev=dev;
+ [timeModeBtn,weatherModeBtn].forEach(function(b){
+  b.style.display=dev?"":"none";
+  b.setAttribute("aria-hidden",dev?"false":"true");
+  b.tabIndex=dev?0:-1;
+ });
+ cityEnvCur=null;cityEnvAt=0;
+}
 function syncGodzillaTools(){
+ syncDevTools();
  var on=godzillaEventActive();
  if(syncGodzillaTools._on===on)return;
  syncGodzillaTools._on=on;
@@ -2871,13 +2904,13 @@ function winQuad(faceP,faceQ,px,py,w,hh){
  ctx.lineTo(px+hx,py+hy+hh/2);ctx.lineTo(px-hx,py-hy+hh/2);
  ctx.closePath();ctx.fill();
 }
-function windowsOn(faceP,faceQ,h,rows,cols,litSeed){
+function windowsOn(faceP,faceQ,h,rows,cols,litSeed,litDen){
  // faceP->faceQ: bottom edge endpoints (screen), h: height px
  for(var r=0;r<rows;r++)for(var c=0;c<cols;c++){
   var u=(c+0.5)/cols,v=(r+0.5)/rows;
   var px=faceP[0]+(faceQ[0]-faceP[0])*u;
   var py=faceP[1]+(faceQ[1]-faceP[1])*u-h*v;
-  var lit=((litSeed>>(r*cols+c))&3)===0;
+  var lit=((litSeed>>(r*cols+c))%(litDen||4))===0;
   var s=Math.max(2,3.2*cam.zoom);
   var _night=cityEnv().night;
   if(lit&&_night>0.04){
@@ -2902,7 +2935,7 @@ function windowsOn(faceP,faceQ,h,rows,cols,litSeed){
    subset of lit/dark panes, capped rows/cols, so the
    window rhythm and night lights survive zooming out
    without paying full-detail cost per building. */
-function farWindowsOn(faceP,faceQ,h,rows,cols,seed,detail){
+function farWindowsOn(faceP,faceQ,h,rows,cols,seed,detail,litDen){
  if(h<9)return;
  var fw=Math.hypot(faceQ[0]-faceP[0],faceQ[1]-faceP[1]);
  if(fw<7)return;
@@ -2927,7 +2960,7 @@ function farWindowsOn(faceP,faceQ,h,rows,cols,seed,detail){
  ctx.stroke();
  var ps=Math.max(1.2,(detail?2.1:1.7)*cam.zoom);
  for(var rr=0;rr<rows;rr++)for(var cc=0;cc<cols;cc++){
-  if(((seed>>(rr*3+cc))&3)!==0)continue;
+  if(((seed>>(rr*3+cc))%(litDen||4))!==0)continue;
   var uu=(cc+0.5)/cols,vv=(rr+0.5)/rows;
   var px=faceP[0]+(faceQ[0]-faceP[0])*uu;
   var py=faceP[1]+(faceQ[1]-faceP[1])*uu-h*vv;
@@ -5280,16 +5313,17 @@ function drawBuildingRaw(x,y,a){
  var _sdot=_ax.v[0]*_vd[0]+_ax.v[1]*_vd[1],
      _edot=_ax.u[0]*_vd[0]+_ax.u[1]*_vd[1];
  var _south=_sdot>0,_east=_edot>0;
+ var _litDen=b.kind==="C"?2:(b.kind==="R"?3:4);
  if(detail===2&&grow>0.55&&viewMode!=="top"){
   /* v6.11: windows on the faces the viewer can see;
      a face edge-on to the viewer gets none, instead of
      a dotted line of squashed windows along its edge */
-  if(_sdot>0.12)windowsOn(D0,C0,h*z,rows,cols,s);
-  else if(_sdot<-0.12)windowsOn(f.A0,B0,h*z,rows,cols,s);
+  if(_sdot>0.12)windowsOn(D0,C0,h*z,rows,cols,s,_litDen);
+  else if(_sdot<-0.12)windowsOn(f.A0,B0,h*z,rows,cols,s,_litDen);
   if(_edot>0.12)windowsOn(C0,B0,h*z,rows,
-   b.special==="downtown"?4:2,s>>5);
+   b.special==="downtown"?4:2,s>>5,_litDen);
   else if(_edot<-0.12)windowsOn(f.A0,D0,h*z,rows,
-   b.special==="downtown"?4:2,s>>5);
+   b.special==="downtown"?4:2,s>>5,_litDen);
  }
  if(detail<2&&grow>0.55&&viewMode!=="top"){
   /* far/mid view: window grid on the visible faces.
@@ -5299,13 +5333,14 @@ function drawBuildingRaw(x,y,a){
   var _sideCols=b.special==="downtown"?4:2;
   var _bothFaces=detail===1||b.special==="downtown"||
    b.level>=4||h>=70;
-  if(_sdot>0.12)farWindowsOn(D0,C0,h*z,rows,cols,s,detail);
-  else if(_sdot<-0.12)farWindowsOn(f.A0,B0,h*z,rows,cols,s,detail);
+  if(_sdot>0.12)farWindowsOn(D0,C0,h*z,rows,cols,s,detail,_litDen);
+  else if(_sdot<-0.12)farWindowsOn(f.A0,B0,h*z,rows,cols,s,detail,_litDen);
   if(_bothFaces){
-   if(_edot>0.12)farWindowsOn(C0,B0,h*z,rows,_sideCols,s>>5,detail);
-   else if(_edot<-0.12)farWindowsOn(f.A0,D0,h*z,rows,_sideCols,s>>5,detail);
+   if(_edot>0.12)farWindowsOn(C0,B0,h*z,rows,_sideCols,s>>5,detail,_litDen);
+   else if(_edot<-0.12)farWindowsOn(f.A0,D0,h*z,rows,_sideCols,s>>5,detail,_litDen);
   }
  }
+ drawShopfrontNight(x,y,a,f,h,bz,detail);
  if(detail>=1&&b.kind==="R"&&b.level<=2&&!b.special&&viewMode!=="top"){
   // gable roof
   var rp1=localPt(x+0.5,y+0.5,-0.37,0,b.rot||0),
@@ -22543,8 +22578,7 @@ function cityEnv(){
  if(cityEnvCur&&nowMs-cityEnvAt<1000&&
     !window.__damplowCityEnvOverride)
   return cityEnvWithFlash(cityEnvCur,flash);
- var _tmKey=null;
- try{_tmKey=localStorage.getItem("damplow.timeMode");}catch(e){}
+ var _tmKey=damplowTimeMode();
  var _wxKey=damplowWeatherMode().id;
  if(cityEnvCur&&nowMs-cityEnvAt<1000&&
     cityEnvCur._tmKey===_tmKey&&cityEnvCur._wxKey===_wxKey&&
@@ -22554,8 +22588,7 @@ function cityEnv(){
  /* v6.80 (Shoma 09:05): time-of-day switch restored --
     real time / morning / night, shared with the 3D world
     through localStorage damplow.timeMode. */
- var _tm=null;
- try{_tm=localStorage.getItem("damplow.timeMode");}catch(e){}
+ var _tm=damplowTimeMode();
  var minutes=_tm==="morning"?480:_tm==="night"?1320
   :(n.hour%24)*60+n.minute+n.second/60;
  var doy=Math.floor((Date.UTC(n.year,n.month-1,n.day)-
@@ -22648,6 +22681,174 @@ var NIGHT_STATION_LIGHTS=[[28.3,26.2,1.5,"255,214,150"],
  [27.2,27.4,1.1,"210,230,255"],[29.4,27.6,1.1,"255,214,150"],
  [28.3,28.6,1.3,"255,226,180"],[26.6,25.6,0.9,"255,200,130"],
  [30.0,25.8,0.9,"210,230,255"]];
+/* v7.380 (Shoma 2026-12-19 10:57: "cityの夜、暗すぎ問題。
+   画面全体を明るくしろってことじゃなくて、夜とはいえもっと
+   人がいる場所は明るいはず"). Night was one uniform grade:
+   shade() ambient 0.36 everywhere plus a 0.30 film over the
+   whole screen, so a shopping street and an empty field sat
+   at the same darkness and only window dots and sparse lamp
+   pools said anyone was awake. The grade stays exactly as it
+   is; instead every tile now carries an activity value --
+   how much human light that place throws at night (downtown
+   and station highest, shops and plaza next, houses low,
+   industry lower, park/fields near zero, sea/water/shore/
+   levee exactly zero) -- blurred over its neighbours so a
+   district glows as a district and light falls off into the
+   dark around it. drawNightActivity lays that field down as
+   warm ground pools over the tiles and under the buildings
+   and kaiju (depth order untouched: a pool behind him is
+   covered by him, a pool in front never washes his body),
+   matching the night bustle sound: where voices and traffic
+   are, the street is lit; the bay and the fields stay dark.
+   Blackouts and burnt ground kill their own light. */
+function nightActivitySource(a){
+ if(!a)return 0;
+ if(a.t==="sea"||a.t==="water"||a.t==="shore"||
+    a.t==="levee")return 0;
+ var b=a.b;
+ if(b){
+  if(b.special==="stark")return 1.05;
+  if(b.special==="station"||b.special==="nishitoride")
+   return 0.95;
+  if(b.special==="downtown")return 0.55+0.11*b.level;
+  if(b.kind==="C")
+   return 0.34+0.13*b.level+(b.special?0.25:0);
+  if(b.kind==="R")return 0.10+0.045*b.level;
+  return 0.08+0.03*b.level;
+ }
+ if(a.t==="plaza")return 0.55;
+ if(a.t==="road")return 0.16;
+ if(a.t==="track")return 0.10;
+ if(a.t==="park")return 0.05;
+ if(a.zone==="C")return 0.20;
+ if(a.zone==="R")return 0.08;
+ if(a.zone==="I")return 0.06;
+ return 0.02;
+}
+function nightActivityBuild(list,w,h){
+ var src=new Array(w*h),out=new Array(w*h),i,x,y,dx,dy;
+ for(i=0;i<w*h;i++)src[i]=nightActivitySource(list[i]);
+ for(y=0;y<h;y++)for(x=0;x<w;x++){
+  var a=list[y*w+x];
+  if(!a||a.t==="sea"||a.t==="water"||a.t==="shore"||
+     a.t==="levee"){out[y*w+x]=0;continue;}
+  var sum=0;
+  for(dy=-2;dy<=2;dy++)for(dx=-2;dx<=2;dx++){
+   var nx=x+dx,ny=y+dy;
+   if(nx<0||ny<0||nx>=w||ny>=h)continue;
+   sum+=src[ny*w+nx]*Math.exp(-(dx*dx+dy*dy)/2.2);
+  }
+  var v=1-Math.exp(-sum/2.2);
+  if(a.t==="park")v*=0.30;
+  out[y*w+x]=v;
+ }
+ return out;
+}
+var _nightActCache={src:null,field:null,at:0};
+function nightActivityField(){
+ var now=performance.now();
+ if(_nightActCache.src!==tiles||
+    now-_nightActCache.at>4000){
+  _nightActCache.src=tiles;_nightActCache.at=now;
+  _nightActCache.field=nightActivityBuild(tiles,W,H);
+ }
+ return _nightActCache.field;
+}
+function nightLightDim(x,y){
+ var dim=1-Math.min(0.85,gzScorchStrength(x,y));
+ for(var i=0;i<gzBlackouts.length;i++){
+  var b=gzBlackouts[i];
+  var d=Math.hypot(x+0.5-b.x,y+0.5-b.y);
+  if(d<b.r){
+   var fade=Math.min(1,b.t/2)*
+    (1-Math.max(0,(b.t-b.max+8)/8));
+   dim*=Math.max(0.06,1-0.94*(1-d/b.r)*fade);
+  }
+ }
+ return dim;
+}
+function drawNightActivity(vis,env){
+ if(!env||env.night<=0.04||viewMode==="top")return;
+ var field=nightActivityField(),tw=TW();
+ var far=cam.zoom<0.42;
+ var thresh=far?0.34:0.16,budget=far?420:650;
+ var cand=[];
+ for(var i=0;i<vis.length;i++){
+  var x=vis[i][1],y=vis[i][2];
+  var act=field[y*W+x];
+  if(act<thresh)continue;
+  if(far&&((x+y)&1)&&act<0.62)continue;
+  cand.push([x,y,act]);
+ }
+ if(cand.length>budget){
+  cand.sort(function(p,q){return q[2]-p[2];});
+  cand.length=budget;
+ }
+ var rainBoost=1+env.rain*0.25;
+ for(var j=0;j<cand.length;j++){
+  var cx=cand[j][0],cy=cand[j][1],ca=cand[j][2];
+  var dim=nightLightDim(cx,cy);
+  if(dim<=0.03)continue;
+  var p=proj(cx+0.5,cy+0.5,elevAt(cx+0.5,cy+0.5)+0.6);
+  var rx=tw*(0.95+0.85*ca)*(far?1.30:1);
+  gzSoftGlow(ctx,p[0],p[1],rx,rx*0.46,
+   ca>0.62?"255,214,160":"255,196,120",
+   env.night*(0.05+0.20*ca)*dim*rainBoost);
+ }
+}
+/* lit shopfront: the ground floor of a commercial building
+   is glass and sign light spilling onto the pavement, not
+   the same dark wall as the floors above. Colour follows
+   the shop (conveni white-blue, izakaya warm, bank cool). */
+function drawShopfrontNight(x,y,a,f,h,bz,detail){
+ var b=a.b;
+ if(!b||b.kind!=="C"||detail<1||viewMode==="top")return;
+ var env=cityEnv();
+ if(env.night<=0.04)return;
+ var dim=nightLightDim(x,y);
+ if(dim<=0.03)return;
+ var z=cam.zoom,bandH=Math.min(13,h*0.42)*z;
+ if(bandH<3)return;
+ var col={conveni:"210,232,255",izakaya:"255,170,90",
+  matsuya:"255,214,110",hidakaya:"255,180,100",
+  bamiyan:"255,196,150",bank:"200,225,255",
+  mosh:"190,240,220",echigoya:"255,190,110"}[b.special]||
+  (b.special==="downtown"?"255,220,170":"255,206,140");
+ var ax=rotAxes(b.rot||0),vd=viewerDir();
+ var faces=[[f.D0,f.C0,ax.v],[f.C0,f.B0,ax.u],
+  [f.A0,f.B0,[-ax.v[0],-ax.v[1]]],
+  [f.A0,f.D0,[-ax.u[0],-ax.u[1]]]];
+ ctx.save();ctx.globalCompositeOperation="lighter";
+ faces.forEach(function(fc){
+  var dot=fc[2][0]*vd[0]+fc[2][1]*vd[1];
+  if(dot<=0.12)return;
+  var P=fc[0],Q=fc[1];
+  function lp(u,up){return [P[0]+(Q[0]-P[0])*u,
+   P[1]+(Q[1]-P[1])*u-up];}
+  var g0=lp(0.07,0),g1=lp(0.93,0),
+      g2=lp(0.93,bandH),g3=lp(0.07,bandH);
+  poly([g0,g1,g2,g3],"rgba("+col+","+
+   (0.30*env.night*dim).toFixed(3)+")");
+  /* sign strip above the glass */
+  var sH=Math.max(2,3.5*z);
+  poly([g3,g2,lp(0.93,bandH+sH),lp(0.07,bandH+sH)],
+   "rgba("+col+","+(0.42*env.night*dim).toFixed(3)+")");
+  /* mullions: the glass is divided, not one flat slab */
+  ctx.strokeStyle="rgba(24,18,12,"+
+   (0.35*env.night*dim).toFixed(3)+")";
+  ctx.lineWidth=Math.max(0.7,1.1*z);
+  ctx.beginPath();
+  for(var mi=1;mi<4;mi++){
+   var m0=lp(0.07+0.86*mi/4,0),m1=lp(0.07+0.86*mi/4,bandH);
+   ctx.moveTo(m0[0],m0[1]);ctx.lineTo(m1[0],m1[1]);
+  }
+  ctx.stroke();
+  var mid=lp(0.5,0);
+  gzSoftGlow(ctx,mid[0],mid[1],TW()*0.72,TW()*0.33,col,
+   0.15*env.night*dim);
+ });
+ ctx.restore();
+}
 function nightLampTiles(order){
  if(drawCityEnv._lampSrc!==tiles){
   drawCityEnv._lampSrc=tiles;drawCityEnv._lamps=[];
@@ -22664,12 +22865,12 @@ function drawNightLamp(ox,oy,env,boost){
  var night=env.night;
  ctx.save();ctx.globalCompositeOperation="lighter";
  var lp=proj(ox+0.5,oy+0.5,elevAt(ox+0.5,oy+0.5));
- var lr=Math.max(7,TW()*0.55);
+ var lr=Math.max(7,TW()*0.82);
  cityGlow(lp[0],lp[1],lr*(1+env.rain*0.5),
   lr*(0.42-env.rain*0.14),[
   [0,"rgba(255,196,110,"+Math.min(1,
-   0.30*night*(1+env.rain*0.5)*boost).toFixed(3)+")"],
-  [0.45,"rgba(255,170,80,"+(0.13*night).toFixed(3)+")"],
+   0.36*night*(1+env.rain*0.5)*boost).toFixed(3)+")"],
+  [0.45,"rgba(255,170,80,"+(0.16*night).toFixed(3)+")"],
   [1,"rgba(255,150,60,0)"]]);
  ctx.fillStyle="rgba(255,226,170,"+
   Math.min(1,0.95*night*boost).toFixed(3)+")";
@@ -22684,7 +22885,7 @@ function drawNightStation(sp,env,boost){
  var rr=TW()*sp[2];
  cityGlow(pp[0],pp[1],rr,rr*0.45,[
   [0,"rgba("+sp[3]+","+Math.min(1,
-   0.34*env.night*boost).toFixed(3)+")"],
+   0.42*env.night*boost).toFixed(3)+")"],
   [1,"rgba("+sp[3]+",0)"]]);
  ctx.restore();
 }
@@ -28145,6 +28346,7 @@ function drawCity(dt){
     ("のっぺり"). The pass is live now, over the
     tiles and under the actors, and much darker. */
  drawTownShadows(vis);
+ drawNightActivity(vis,_envBg);
  /* v5.99 (Shoma 15:06): one merged depth list. Buildings,
     trees, station detail, cars, train cars and kaiju all
     draw back-to-front, so a foreground building occludes

@@ -1138,9 +1138,28 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var glassBaseAlpha = 0.35;
   /* v6.80 (Shoma 09:05): time-of-day switch restored --
      real / morning / night, shared with the city. */
+  /* v7.380 (Shoma 2026-12-19 10:59-11:00): time-of-day,
+     weather and lab controls are developer-mode only.
+     Public display shows none of those buttons and
+     ignores stored overrides (real time / real weather);
+     the stored choices return in developer mode. */
+  function hvDevMode() {
+    try {
+      if (typeof damplowDeveloperMode === "function")
+        return !!damplowDeveloperMode();
+    } catch (e) {}
+    return !!(document.body && document.body.classList &&
+      document.body.classList.contains("damplow-developer"));
+  }
+  function hvStoredTimeMode() {
+    if (!hvDevMode()) return "real";
+    try {
+      return localStorage.getItem("damplow.timeMode") || "real";
+    } catch (e) { return "real"; }
+  }
   var envOverrideMinutes = null;
   try {
-    var _tm0 = localStorage.getItem("damplow.timeMode");
+    var _tm0 = hvStoredTimeMode();
     if (_tm0 === "morning") envOverrideMinutes = 480;
     else if (_tm0 === "night") envOverrideMinutes = 1320;
   } catch (e) {}
@@ -6795,6 +6814,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       vVertex.textContent = v + "%";
     });
     var bTime = toggle("時間帯", function () {
+      if (!hvDevMode()) return;
       var cur = null;
       try { cur = localStorage.getItem("damplow.timeMode"); } catch (e) {}
       var next = cur === "morning" ? "night"
@@ -6809,6 +6829,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       window.HVWorld.setLighting(!lightOn); refreshLightPanel();
     });
     var bLab = toggle("実験場", function () {
+      if (!hvDevMode()) return;
       if (labState.active) window.HVWorld.leaveLab();
       else window.HVWorld.goLab();
       refreshLightPanel();
@@ -6861,12 +6882,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     u.vVertex.textContent = Math.round(vertexSnapStrength * 100) + "%";
     u.bLight.textContent = "ライティング：" + (lightOn ? "オン" : "オフ");
     if (u.bTime) {
-      var _tm1 = null;
-      try { _tm1 = localStorage.getItem("damplow.timeMode"); } catch (e) {}
+      var _tm1 = hvStoredTimeMode();
+      u.bTime.style.display = hvDevMode() ? "" : "none";
       u.bTime.textContent = "時間帯：" +
         (_tm1 === "morning" ? "朝" : _tm1 === "night" ? "夜" : "実際の時刻");
     }
     u.bLab.textContent = labState.active ? "実験場から家へ戻る" : "実験場へ行く";
+    u.bLab.style.display = hvDevMode() ? "" : "none";
   }
   function setLightPanel(open) {
     buildLightPanel();
@@ -7756,6 +7778,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var dragonState = { wanted: false, loading: false,
     loaded: [], error: null, dragons: [] };
   function dragonModeOn() {
+    if (!hvDevMode()) return false;
     try {
       return localStorage.getItem("damplow.weatherMode.v1") === "dragon";
     } catch (e) { return false; }
@@ -18421,6 +18444,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var furnPanel = null, furnLabel = null, furnBtn = null;
   function furnSyncUI() {
     if (furnBtn) furnBtn.style.display = furnDevOK() ? "" : "none";
+    /* v7.380: pick up developer/public mode flips for the
+       lab + time toolbar buttons without a new timer. */
+    if (furnSyncUI._dev !== hvDevMode()) {
+      furnSyncUI._dev = hvDevMode();
+      if (typeof syncButtons === "function") syncButtons();
+      if (typeof refreshLightPanel === "function") refreshLightPanel();
+    }
     if (furnPanel) furnPanel.style.display = furnMode ? "flex" : "none";
     if (furnLabel)
       furnLabel.textContent = furnSel
@@ -21504,7 +21534,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     edit: hvIcon("data:image/png;base64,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")
   };
   var bar = document.getElementById("hvCamBar");
-  var wallBtn = null, floorBtn = null, lightBtn = null, labBtn = null, camBtns = {};
+  var wallBtn = null, floorBtn = null, lightBtn = null, labBtn = null, timeBtn = null, camBtns = {};
   var floorSegBtns = {}, floorCaption = null;
   function syncButtons() {
     if (wallBtn) { var wl = "壁透過：" + (wallMode === "auto" ? "自動" : "なし");
@@ -21529,6 +21559,39 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       camBtns[k].classList.toggle("on", k === camMode);
     });
     if (labBtn) labBtn.classList.toggle("on", labState.active);
+    /* v7.380: lab + time-of-day toolbar buttons are
+       developer-mode only; public display never shows
+       them, and leaving developer mode inside the lab
+       returns to the house. */
+    var _dev = hvDevMode();
+    if (labBtn) {
+      labBtn.style.display = _dev ? "" : "none";
+      labBtn.setAttribute("aria-hidden", _dev ? "false" : "true");
+      labBtn.tabIndex = _dev ? 0 : -1;
+    }
+    if (timeBtn) {
+      var _tm3 = hvStoredTimeMode();
+      timeBtn.style.display = _dev ? "" : "none";
+      timeBtn.setAttribute("aria-hidden", _dev ? "false" : "true");
+      timeBtn.tabIndex = _dev ? 0 : -1;
+      timeBtn.innerHTML = '<span aria-hidden="true" style="display:block;' +
+        'height:30px;line-height:30px;font-size:21px;text-align:center">' +
+        (_tm3 === "morning" ? "☀" : _tm3 === "night" ? "☾" : "◷") + '</span>';
+      var _tl = "時間帯：" + (_tm3 === "morning" ? "朝"
+        : _tm3 === "night" ? "夜" : "実時刻") + "（cityと共通）";
+      timeBtn.setAttribute("aria-label", _tl);
+      timeBtn.title = _tl;
+      timeBtn.classList.toggle("on", _tm3 !== "real");
+    }
+    if (!_dev && labState.active && !syncButtons._leavingLab) {
+      syncButtons._leavingLab = true;
+      try { leaveLab(); } catch (e) {}
+      syncButtons._leavingLab = false;
+    }
+    if (!_dev && envOverrideMinutes != null) {
+      envOverrideMinutes = null;
+      updateEnvironment(); updateWalls();
+    }
     if (planBtn) { planBtn.classList.toggle("on", planHouse.active);
       var pl2 = planHouse.active ? "元の家に戻る" : "間取り図の家（取手井野3K+SF・反転タイプ）";
       planBtn.setAttribute("aria-label", pl2); planBtn.title = pl2; }
@@ -21640,9 +21703,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     // v5.78: no light button -- home settings are consolidated
     // in the panel beside the Video Player button
     labBtn = mkBtn("実験場", function () {
+      if (!hvDevMode()) return;
       if (labState.active) window.HVWorld.leaveLab();
       else window.HVWorld.goLab();
     }, HV_ICON.lab);
+    /* v7.380 (Shoma 2026-12-19 10:59 "開発者版のhouseにも
+       時間帯変えるやつつけて"): developer house gets the
+       same time-of-day button as the city left toolbar,
+       sharing damplow.timeMode so house and city always
+       show the same time of day. Public display: hidden
+       by syncButtons. */
+    timeBtn = mkBtn("時間帯", function () {
+      if (!hvDevMode()) return;
+      var cur = hvStoredTimeMode();
+      var next = cur === "real" ? "morning"
+        : cur === "morning" ? "night" : "real";
+      try { localStorage.setItem("damplow.timeMode", next); } catch (e) {}
+      envOverrideMinutes = next === "morning" ? 480
+        : next === "night" ? 1320 : null;
+      updateEnvironment(); updateWalls();
+      refreshLightPanel(); syncButtons();
+    });
     if (PLAN_HOUSE_ENABLED) planBtn = mkBtn("間取り図の家", function () {
       window.HVWorld.togglePlanHouse();
     }, HV_ICON.edit);
