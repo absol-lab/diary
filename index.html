@@ -1858,9 +1858,18 @@ try{
          cctv/duck/easels/clones) start only after entry, so a
          fresh low-memory device reaches the basic screen
          before those imports compete with first operation. */
-      setTimeout(function(){
-        try{ if(window.HVWorld&&HVWorld.releaseDeferredPayloads)
-          HVWorld.releaseDeferredPayloads(); }catch(e){}
+      /* v7.417: one-shot release 3s after entry missed
+         entirely when the world bundle arrived later
+         (boot screens off enters before the world), so
+         deferred fixtures never loaded. Retry until the
+         world exists (up to 2 minutes). */
+      setTimeout(function releaseDeferredWhenReady(){
+        var tries=0;
+        (function rel(){
+          try{ if(window.HVWorld&&HVWorld.releaseDeferredPayloads){
+            HVWorld.releaseDeferredPayloads(); return; } }catch(e){}
+          if(++tries<240) setTimeout(rel,500);
+        })();
       },3000);
       scheduleFirstVisitWarm();
     }
