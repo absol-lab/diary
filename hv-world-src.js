@@ -319,7 +319,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // The room itself stays 24m x 13.5m because Shoma asked for a
   // room three times the original floor area; objects inside it
   // must NOT be enlarged to fill it.
-  var wallMode = "auto";           // "auto" | "none"
+  /* v7.387 (Shoma 2026-12-19 13:08): the toggle reads as
+     壁表示 オン/オフ. オン ("none") shows every wall and
+     the roof, front included, in 全体/1階/2階 alike;
+     オフ ("auto") ghosts only what is in front (near wall,
+     and the roof from above) so the shown floor reads.
+     In 1階/2階 the roof layer is hidden either way and the
+     toggle governs that floor's walls. */
+  var wallMode = "auto";           // "auto"=壁表示オフ | "none"=壁表示オン
   /* v7.325 (Shoma 2026-12-18 17:02): first-person pitch.
      Beta PI/2 is horizontal; below looks down, above looks
      up. The orbit ceiling 1.25 kept first person looking
@@ -364,6 +371,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   if (hvUboLimit) hvLightCap = Math.max(4, Math.min(4, hvUboLimit - 10));
   var scene = new Scene(engine);
   scene.clearColor = new Color4(0.09, 0.075, 0.06, 1);
+  /* v7.387 (Shoma 2026-12-19 13:04): windows seen through
+     the roof and walls. Babylon clears the depth buffer
+     between rendering groups by default, so anything in
+     group 1+ (the async window units, ghost walls, rain,
+     smoke, tub water, highlights) was drawn after the
+     house with an empty depth buffer and nothing in front
+     of it could occlude it -- far-side window frames
+     floated on the roof. Depth order is absolute: keep the
+     depth buffer across every group so what is behind the
+     roof/walls is hidden by them in every view. */
+  scene.setRenderingAutoClearDepthStencil(1, false);
+  scene.setRenderingAutoClearDepthStencil(2, false);
+  scene.setRenderingAutoClearDepthStencil(3, false);
   // v4.94 (Shoma approved trial): ACES tone mapping. Exposure up a
   // little to offset ACES darkening.
   scene.imageProcessingConfiguration.toneMappingEnabled = true;
@@ -2153,6 +2173,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         p.readPhase === "stand")) ex.sofaLiving = true;
     if (p._campSit && p._campChair != null)
       ex["campChair:" + p._campChair] = true;
+    /* v7.388: the stair mass is what you stand ON while
+       climbing; its colliders must not shove the climber
+       sideways. Only inside the stair hall / landing. */
+    if (p.x > 1.9 && p.x < 6.9 && p.z > 8.9 && p.z < 11.5 &&
+        (p._groundY || 0) > 0.05) {
+      ex.stairFlightA = true; ex.stairFlightB = true;
+      ex.stairLanding = true; ex.jpStairLanding = true;
+      ex.jpLoftLink = true;
+    }
     return ex;
   }
   var _entryPool = [], _entriesOut = [];
@@ -2653,7 +2682,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           e.root.position.z += spot.z - p.z;
           p.x = spot.x; p.z = spot.z;
           if (personSupportMode(p) === "floor") {
-            p._groundY = supportSurfaceY(p.x, p.z, 0);
+            p._groundY = supportSurfaceY(p.x, p.z, p._groundY || 0);
             if ((p._rootY || 0) < 0) p._rootY = 0;
             if (e.root) e.root.position.y = p._groundY;
           }
@@ -3246,7 +3275,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         if (s.glass) {
           var winOpening = { id: "win" + WINDOW_OPENINGS.length,
             axis: axis, fixed: fixed, a: s.a, b: s.b,
-            lo: s.lo, hi: s.hi, side: side,
+            lo: s.lo, hi: s.hi, y: y, side: side,
             bld: opt.bld || "main", group: group,
             plane: plane, dir: dir, fallback: [mesh],
             sliders: [], open: 0, target: 0 };
@@ -3360,7 +3389,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var cm = new StandardMaterial("ceilingShadowOnly", scene);
     cm.disableColorWrite = true;
     cm.disableDepthWrite = true;
-    [[7.5, 8.5, 11.2, 13.2, 3.02],      // main house
+    [[7.5, 8.5, 11.2, 13.2, 6.02],      // main house (2F ceiling)
      [14.5, 10.5, 3.2, 1.6, 3.02],      // bridge
      [19, 9, 6.2, 12.2, 3.62]].forEach(function (c, i) {  // atelier
       var slab = MeshBuilder.CreateBox("ceilingSlab" + i,
@@ -3503,25 +3532,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       hb("hnRidge", len, 0.14, 0.24, cx, y0 + rise + 0.05, cz, roofTrimMat);
     }
     /* ---- roofs: main, tower gable, atelier, bridge ---- */
-    roofZ(2, 13, 2, 15, 3.0, 3.6);            // main house
-    roofZ(5.0, 10.0, 10.6, 15.1, 3.35, 2.9);  // tower-like front gable
+    roofZ(2, 13, 2, 15, 6.0, 3.6);            // main house (over 2F)
+    roofZ(5.0, 10.0, 10.6, 15.1, 6.35, 2.9);  // tower-like front gable
     roofZ(16, 22, 3, 15, 3.6, 3.1);           // atelier
     roofX(13, 16, 9.8, 11.2, 2.75, 0.85);     // bridge
     // boarded attic window + round window + roof door (south gable)
-    hb("hnAtticWin", 0.85, 1.05, 0.08, 7.5, 4.35, 15.14, roofTrimMat);
-    hb("hnAtticGlass", 0.68, 0.88, 0.09, 7.5, 4.35, 15.15, glassMat);
+    hb("hnAtticWin", 0.85, 1.05, 0.08, 7.5, 7.35, 15.14, roofTrimMat);
+    hb("hnAtticGlass", 0.68, 0.88, 0.09, 7.5, 7.35, 15.15, glassMat);
     [0.28, 0, -0.28].forEach(function (dy, i) {
-      hb("hnBoard", 1.15, 0.16, 0.05, 7.5, 4.35 + dy, 15.21,
+      hb("hnBoard", 1.15, 0.16, 0.05, 7.5, 7.35 + dy, 15.21,
         boardMat, 0, (i - 1) * 0.13);
     });
     var roundWin = MeshBuilder.CreateCylinder("hnRoundWin" + (++seq),
       { diameter: 0.62, height: 0.09, tessellation: 20 }, scene);
-    roundWin.position.set(OX - 7.5, 5.85, 15.14 - OZ);
+    roundWin.position.set(OX - 7.5, 8.85, 15.14 - OZ);
     roundWin.rotation.x = Math.PI / 2;
     roundWin.material = roofTrimMat; roundWin.isPickable = false;
     groups["1F"].push(roundWin);
-    hb("hnRoofDoor", 0.8, 1.5, 0.08, 8.55, 3.95, 15.14, roofDoorMat);
-    hb("hnRoofDoorKnob", 0.09, 0.09, 0.09, 8.27, 3.95, 15.22, MAT.metal);
+    hb("hnRoofDoor", 0.8, 1.5, 0.08, 8.55, 6.95, 15.14, roofDoorMat);
+    hb("hnRoofDoorKnob", 0.09, 0.09, 0.09, 8.27, 6.95, 15.22, MAT.metal);
     /* ---- west wing + bay window (eats into the garden) ---- */
     hb("hnWestWing", 1.7, 2.7, 4.6, 1.15, 1.35, 9.0, porchMat);
     hb("hnWestWingTrim", 1.82, 0.18, 4.72, 1.15, 2.78, 9.0, trimMat);
@@ -3706,10 +3735,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         hb("hnLoftPost", 0.14, 2.93, 0.14, p[0], 1.46, p[1], MAT.woodDark);
         solid("hnLoftPost", p[0], p[1], 0.11, 0.11, 2.93);
       });
-      hb("hnLoftRail", 7.2, 0.07, 0.07, 9.1, 3.53, 7.9, MAT.woodDark);
-      for (var i = 0; i <= 12; i++)
-        hb("hnLoftBaluster", 0.05, 0.52, 0.05, 5.6 + i * 0.58, 3.26,
-          7.9, MAT.woodDark);
+      /* v7.388: no rail on the bridge south edge -- the 2F
+         hall floor continues there now. */
       // big canvas leaning at the loft's west end (canvas-back route)
       hb("hnLoftCanvas", 0.09, 2.05, 1.5, 12.72, 1.06, 6.95, MAT.canvas);
       hb("hnLoftCanvasFrame", 0.12, 0.1, 1.62, 12.72, 2.12, 6.95,
@@ -3753,13 +3780,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       hnRoofMats.push(gutterMat);
       var creamMat = hnMat("jpCream", 0.93, 0.9, 0.82);
       // gutters along the eaves + downspouts at the corners
-      [[1.48, 2, 15], [13.52, 2, 15], [15.48, 3, 15],
-       [22.52, 3, 15]].forEach(function (g) {
-        hb("jpGutter", 0.16, 0.14, g[2] - g[1], g[0], 2.98,
+      [[1.48, 2, 15, 5.98], [13.52, 2, 15, 5.98],
+       [15.48, 3, 15, 2.98], [22.52, 3, 15, 2.98]
+      ].forEach(function (g) {
+        hb("jpGutter", 0.16, 0.14, g[2] - g[1], g[0], g[3],
           (g[1] + g[2]) / 2, gutterMat);
         [g[1] + 0.3, g[2] - 0.3].forEach(function (pz) {
-          hb("jpDownspout", 0.09, 2.95, 0.09, g[0], 1.48, pz,
-            gutterMat);
+          hb("jpDownspout", 0.09, g[3] - 0.03, 0.09, g[0],
+            (g[3] - 0.03) / 2, pz, gutterMat);
           hb("jpDownspoutShoe", 0.12, 0.18, 0.3, g[0], 0.09,
             pz + (pz < 8 ? -0.12 : 0.12), MAT.concrete);
         });
@@ -3971,22 +3999,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             MAT.woodDark);
           solid("jpLandingPost", p[0], p[1], 0.1, 0.1, 2.93);
         });
-        // railing along the south edge of the landing
-        hb("jpLandingRail", 1.5, 0.06, 0.06, 5.95, 3.52, 10.04,
-          MAT.woodDark);
-        for (var i = 0; i <= 4; i++)
-          hb("jpLandingBaluster", 0.045, 0.5, 0.045,
-            5.28 + i * 0.34, 3.26, 10.04, MAT.woodDark);
-        // wall panel + closed red door at the east end
-        hb("jpStairTopWall", 0.12, 2.15, 1.24, 6.76, 4.05, 9.58,
+        /* v7.388: the red door opens into the 2F hall now.
+           Wall stubs flank the 0.86m opening; the leaf rests
+           open against the north edge of the landing. */
+        hb("jpStairTopWall", 0.12, 2.15, 0.19, 6.76, 4.05, 9.055,
           creamMat);
-        hb("jpStairTopDoor", 0.07, 1.92, 0.86, 6.68, 3.98, 9.58,
+        hb("jpStairTopWall", 0.12, 2.15, 0.19, 6.76, 4.05, 10.105,
+          creamMat);
+        hb("jpStairTopWall", 0.12, 0.17, 1.24, 6.76, 5.04, 9.58,
+          creamMat);
+        hb("jpStairTopDoor", 0.86, 1.92, 0.07, 6.3, 3.98, 9.08,
           MAT.doorRed);
         hb("jpStairTopDoorFrame", 0.09, 0.1, 1.0, 6.68, 4.98, 9.58,
           MAT.woodDark);
-        hb("jpStairTopKnob", 0.09, 0.09, 0.09, 6.6, 3.95, 9.28,
+        hb("jpStairTopKnob", 0.09, 0.09, 0.09, 5.95, 3.95, 9.16,
           MAT.metal);
-        boxC("jpStairTopWall", 6.76, 9.58, 0.08, 0.62, 3.0, 5.1, 0);
         // connector north from the landing to the loft bridge
         hb("jpLoftLink", 0.82, 0.14, 1.16, 6.3, 2.93, 8.5,
           MAT.woodMid);
@@ -3994,13 +4021,231 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         hb("jpLoftLinkPost", 0.13, 2.93, 0.13, 6.62, 1.46, 8.02,
           MAT.woodDark);
         solid("jpLoftLinkPost", 6.62, 8.02, 0.1, 0.1, 2.93);
-        hb("jpLoftLinkRail", 0.06, 0.06, 1.16, 6.68, 3.52, 8.5,
-          MAT.woodDark);
-        for (var j = 0; j <= 3; j++)
-          hb("jpLoftLinkBaluster", 0.045, 0.5, 0.045, 6.68, 3.26,
-            8.02 + j * 0.32, MAT.woodDark);
         SUPPORTS.push({ x1: 5.2, z1: 7.95, x2: 6.7, z2: 10.08,
           top: 3.0 });
+      })();
+      /* ---- v7.388 SECOND FLOOR (Shoma 2026-12-19 13:06
+         "build the second-floor plan with the house,
+         consistent with the first floor and the stairs").
+         The plan does not move: partitions and doors sit on
+         the 1F wall lines, so the existing 2D wall collision
+         serves both floors. North D/E/F over A/B/C, corridor
+         over corridor, west tatami/storage over the secret
+         room, stairwell left open, hall over the living room
+         (the loft bridge becomes its north gallery edge),
+         washroom over the bath, study + bedroom over
+         entrance/kitchen. The red door opens from the stair
+         landing into the hall. East wall keeps a window, not
+         a door: the future upper link to the atelier is not
+         fixed at this floor or this height. ---- */
+      (function secondFloor() {
+        var Y = 3.0;
+        function slab(x1, z1, x2, z2, material) {
+          hb("jp2FSlab", x2 - x1, 0.14, z2 - z1, (x1 + x2) / 2,
+            Y - 0.07, (z1 + z2) / 2, material);
+          SUPPORTS.push({ x1: x1, z1: z1, x2: x2, z2: z2, top: Y });
+        }
+        slab(2, 2, 5.667, 5.2, MAT.floorTatami);       // D tatami
+        slab(5.667, 2, 9.333, 5.2, MAT.floorRoom);     // E
+        slab(9.333, 2, 13, 5.2, MAT.floorRoom);        // F
+        slab(2, 5.2, 13, 6.6, MAT.floorRoom);          // corridor
+        slab(2, 6.6, 5.2, 9.0, MAT.floorTatami);       // west tatami
+        slab(2, 11.4, 5.2, 15, MAT.floorBath);         // washroom
+        slab(5.2, 11.4, 8.6, 15, MAT.floorRoom);       // study
+        slab(8.6, 11.4, 13, 15, MAT.floorRoom);        // bedroom
+        // hall pieces around the existing bridge/link/landing decks
+        slab(5.2, 6.6, 13, 6.7, MAT.floorLiving);
+        slab(5.2, 6.7, 5.5, 7.95, MAT.floorLiving);
+        slab(12.7, 6.7, 13, 7.95, MAT.floorLiving);
+        slab(5.2, 7.95, 5.89, 11.4, MAT.floorLiving);
+        slab(6.71, 7.95, 13, 11.4, MAT.floorLiving);
+        slab(5.89, 10.08, 6.71, 11.4, MAT.floorLiving);
+        // walls on the 1F lines; exterior door gaps become windows
+        var runs = [
+          ["x", 2, 2, 13, [win(2.7, 4.4, 0.85, 2.3),
+            win(6.37, 8.07, 0.85, 2.3), win(10.03, 11.73, 0.85, 2.3)], "N"],
+          ["x", 15, 2, 13, [win(5.9, 7.9, 0.85, 2.3),
+            win(9.6, 12.2, 0.85, 2.3)], "S"],
+          ["z", 2, 2, 15, [win(7.2, 8.4, 1.0, 2.1),
+            win(12.2, 13.6, 1.0, 2.1)], "W"],
+          ["z", 13, 2, 15, [win(7.4, 9.2, 0.7, 2.4),
+            win(10.0, 11.0, 0.9, 2.2), win(12.4, 14.2, 0.9, 2.2)], "E"],
+          ["x", 5.2, 2, 13, [doorOp(3.5), doorOp(7.17),
+            doorOp(10.83)], null],
+          ["z", 5.667, 2, 5.2, [], null],
+          ["z", 9.333, 2, 5.2, [], null],
+          ["x", 6.6, 2, 13, [doorOp(9.0)], null],
+          ["z", 5.2, 6.6, 9.0, [doorOp(8.0)], null],
+          ["z", 5.2, 11.4, 15, [doorOp(12.0)], null],
+          ["x", 9.0, 2, 5.2, [], null],
+          ["x", 11.4, 2, 13, [doorOp(8.2)], null],
+          ["z", 8.6, 11.4, 15, [doorOp(12.6)], null]
+        ];
+        runs.forEach(function (r) {
+          wall("2F", r[0], r[1], r[2], r[3], Y, r[4], r[5],
+            { bld: "main", h: r[5] ? WALL_H : 2.55 });
+        });
+        // blockers where 1F collision has exterior door gaps
+        boxC("wall", 6.93, 15, 0.425, 0.065, Y, Y + 3.2, 0);
+        boxC("wall", 13, 10.5, 0.065, 0.425, Y, Y + 3.2, 0);
+        // west tatami south wall over the stairwell (no 1F wall)
+        boxC("wall", 3.6, 9.0, 1.6, 0.065, Y, Y + 2.55, 0);
+        // door lintels upstairs
+        [[3.5, 5.2, 1], [7.17, 5.2, 1], [10.83, 5.2, 1],
+         [9.0, 6.6, 1], [8.2, 11.4, 1], [5.2, 8.0, 0],
+         [5.2, 12.0, 0], [8.6, 12.6, 0]].forEach(function (d) {
+          if (d[2]) boxC("doorLintel", d[0], d[1], 0.425, 0.065,
+            Y + 2.0, Y + 3.2, 0);
+          else boxC("doorLintel", d[0], d[1], 0.065, 0.425,
+            Y + 2.0, Y + 3.2, 0);
+          // kamoi + threshold, same detail as 1F
+          if (d[2]) {
+            hb("jp2FKamoi", 1.02, 0.11, 0.14, d[0], Y + 2.06, d[1],
+              MAT.woodDark);
+            hb("jp2FThreshold", 0.9, 0.035, 0.16, d[0], Y + 0.02,
+              d[1], MAT.woodMid);
+          } else {
+            hb("jp2FKamoi", 0.14, 0.11, 1.02, d[0], Y + 2.06, d[1],
+              MAT.woodDark);
+            hb("jp2FThreshold", 0.16, 0.035, 0.9, d[0], Y + 0.02,
+              d[1], MAT.woodMid);
+          }
+        });
+        // open door leaves resting against the wall beside each door
+        [[4.35, 5.05, 0], [8.02, 5.05, 0], [11.68, 5.05, 0],
+         [9.85, 6.45, 0], [9.05, 11.25, 0]].forEach(function (d) {
+          hb("jp2FDoor", 0.8, 1.98, 0.04, d[0], Y + 0.99, d[1],
+            MAT.doorLeaf);
+        });
+        [[5.05, 8.85], [5.05, 12.85], [8.45, 13.45]
+        ].forEach(function (d) {
+          hb("jp2FDoor", 0.04, 1.98, 0.8, d[0], Y + 0.99, d[1],
+            MAT.doorLeaf);
+        });
+        // stairwell guard: east edge railing south of the landing
+        hb("jp2FRail", 0.06, 0.06, 1.32, 5.2, Y + 1.02, 10.74,
+          MAT.woodDark);
+        for (var i = 0; i <= 3; i++)
+          hb("jp2FBaluster", 0.045, 1.0, 0.045, 5.2, Y + 0.5,
+            10.14 + i * 0.4, MAT.woodDark);
+        boxC("jp2FRail", 5.2, 10.74, 0.05, 0.66, Y, Y + 1.05, 0);
+        // furniture: every piece grounded on the slab, collider
+        // at its real height, use-space left in front of it
+        function furn(name, w, h, d, x, z, material) {
+          hb("jp2F" + name, w, h, d, x, Y + h / 2, z, material);
+          boxC("jp2F" + name, x, z, w / 2, d / 2, Y, Y + h, 0);
+        }
+        function bed(x, z, w) {
+          furn("Bed", w, 0.42, 2.0, x, z, MAT.white);
+          hb("jp2FBlanket", w - 0.08, 0.1, 1.25, x, Y + 0.47,
+            z + 0.3, MAT.rugBlue);
+          hb("jp2FPillow", w - 0.3, 0.13, 0.42, x, Y + 0.48,
+            z - 0.72, creamMat);
+          hb("jp2FHeadboard", w, 0.75, 0.07, x, Y + 0.55,
+            z - 1.03, MAT.woodMid);
+        }
+        function desk(x, z, flip) {
+          var cz = flip ? -1 : 1;
+          furn("Desk", 1.25, 0.72, 0.62, x, z, MAT.woodPale);
+          hb("jp2FDeskTop", 1.32, 0.05, 0.68, x, Y + 0.745, z,
+            MAT.woodMid);
+          hb("jp2FChairSeat", 0.44, 0.06, 0.42, x, Y + 0.45,
+            z + cz * 0.62, MAT.woodDark);
+          hb("jp2FChairBack", 0.44, 0.5, 0.05, x, Y + 0.72,
+            z + cz * 0.82, MAT.woodDark);
+          [[-0.19, 0.45 * cz], [0.19, 0.45 * cz], [-0.19, 0.79 * cz], [0.19, 0.79 * cz]
+          ].forEach(function (o) {
+            hb("jp2FChairLeg", 0.045, 0.45, 0.045, x + o[0],
+              Y + 0.225, z + o[1], MAT.woodDark);
+          });
+        }
+        function shelf(x, z, alongZ) {
+          if (alongZ) furn("Shelf", 0.34, 1.7, 1.5, x, z, MAT.woodMid);
+          else furn("Shelf", 1.5, 1.7, 0.34, x, z, MAT.woodMid);
+          for (var i = 0; i < 3; i++)
+            hb("jp2FBooks", alongZ ? 0.3 : 1.34, 0.3,
+              alongZ ? 1.34 : 0.3, x, Y + 0.42 + i * 0.5, z,
+              [MAT.rugRed, MAT.fabricGreen, MAT.rugBlue][i]);
+        }
+        // D tatami: low table, folded futon, oshiire
+        furn("LowTable", 1.2, 0.34, 0.72, 3.83, 3.7, MAT.woodMid);
+        furn("Futon", 0.95, 0.36, 0.95, 2.75, 2.75, creamMat);
+        hb("jp2FOshiire", 1.9, 1.82, 0.07, 4.55, Y + 1.14, 2.14,
+          creamMat);
+        hb("jp2FOshiireFrame", 1.98, 0.09, 0.1, 4.55, Y + 2.09,
+          2.14, MAT.woodDark);
+        // E / F bedrooms
+        bed(6.55, 3.45, 1.0); desk(8.55, 2.55); shelf(6.05, 4.85);
+        bed(12.15, 3.45, 1.0); desk(10.15, 2.55); shelf(12.15, 4.85);
+        // west tatami / storage
+        furn("Tansu", 1.25, 1.08, 0.46, 2.95, 7.35, MAT.woodDark);
+        furn("Futon", 0.95, 0.36, 0.95, 4.55, 8.35, creamMat);
+        furn("LowTable", 1.05, 0.34, 0.65, 3.6, 8.15, MAT.woodMid);
+        // hall: sofa + table + rug, shelf, TV stand
+        hb("jp2FRug", 2.7, 0.03, 1.9, 10.5, Y + 0.015, 9.15,
+          MAT.rugBlue);
+        furn("Sofa", 2.05, 0.62, 0.88, 10.5, 10.05, MAT.fabricGreen);
+        hb("jp2FSofaBack", 2.05, 0.42, 0.18, 10.5, Y + 0.8, 10.4,
+          MAT.fabricGreen);
+        furn("LowTable", 1.15, 0.36, 0.6, 10.5, 8.95, MAT.woodMid);
+        shelf(12.72, 7.55, true);
+        furn("TvStand", 1.45, 0.42, 0.4, 10.5, 6.98, MAT.woodDark);
+        hb("jp2FTv", 1.3, 0.74, 0.05, 10.5, Y + 0.82, 6.9, MAT.black);
+        // study + bedroom over entrance/kitchen
+        desk(6.25, 14.45, true); shelf(5.45, 13.1, true);
+        bed(7.55, 12.95, 0.95);
+        bed(12.15, 13.7, 1.4);
+        furn("Dresser", 1.25, 0.82, 0.46, 9.35, 14.62, MAT.woodPale);
+        desk(10.7, 11.85);
+        // washroom over the bath: washstand, toilet, basket
+        furn("Washstand", 1.1, 0.78, 0.55, 2.95, 14.62, MAT.ceramic);
+        hb("jp2FBasin", 0.62, 0.1, 0.4, 2.95, Y + 0.8, 14.58,
+          MAT.white);
+        hb("jp2FMirror", 0.85, 0.95, 0.04, 2.95, Y + 1.55, 14.9,
+          MAT.metal);
+        furn("ToiletTank", 0.46, 0.72, 0.2, 4.65, 14.78, MAT.ceramic);
+        hb("jp2FToiletSeat", 0.44, 0.42, 0.58, 4.65, Y + 0.21, 14.38,
+          MAT.ceramic);
+        boxC("jp2FToilet", 4.65, 14.45, 0.24, 0.42, Y, Y + 0.45, 0);
+        furn("LaundryBasket", 0.52, 0.55, 0.4, 3.95, 14.6, creamMat);
+        shelf(2.45, 12.3, true);
+        // ceiling-light shades, skirting, outlets, switches, curtains
+        [[3.83, 3.6], [7.5, 3.6], [11.17, 3.6], [3.6, 7.8],
+         [9.4, 9.0], [7.0, 13.2], [10.8, 13.2], [3.6, 13.2]
+        ].forEach(function (pt) {
+          var shade = MeshBuilder.CreateCylinder(
+            "jp2FLight" + (++seq),
+            { diameter: 0.52, height: 0.09, tessellation: 18 },
+            scene);
+          shade.position.set(OX - pt[0], Y + 2.5, pt[1] - OZ);
+          shade.material = creamMat; shade.isPickable = false;
+          shade.metadata = { mergeStatic: true, mergeKeep: true };
+          groups["1F"].push(shade);
+        });
+        [[7.5, 6.52, 10.6], [7.5, 11.32, 5.4], [7.5, 5.28, 10.6]
+        ].forEach(function (r) {
+          hb("jp2FSkirting", r[2], 0.09, 0.035, r[0], Y + 0.045,
+            r[1], MAT.woodDark);
+        });
+        [[6.4, 11.31], [11.8, 11.31], [4.6, 5.29], [12.0, 5.29]
+        ].forEach(function (o) {
+          hb("jp2FOutlet", 0.13, 0.13, 0.04, o[0], Y + 0.32, o[1],
+            MAT.white);
+        });
+        [[9.55, 6.52], [3.95, 5.28], [7.62, 5.28], [11.28, 5.28]
+        ].forEach(function (o) {
+          hb("jp2FSwitch", 0.11, 0.15, 0.04, o[0], Y + 1.18, o[1],
+            MAT.white);
+        });
+        [[5.72, 14.86], [8.08, 14.86], [9.42, 14.86], [12.38, 14.86]
+        ].forEach(function (pt) {
+          hb("jp2FCurtain", 0.34, 1.72, 0.07, pt[0], Y + 1.42,
+            pt[1], creamMat);
+        });
+        hb("jp2FCurtainRail", 2.5, 0.05, 0.05, 6.9, Y + 2.36, 14.86,
+          aluMat);
+        hb("jp2FCurtainRail", 3.1, 0.05, 0.05, 10.9, Y + 2.36, 14.86,
+          aluMat);
       })();
     })();
     /* ---- roof scaffold: skeleton for future upward growth ---- */
@@ -4008,18 +4253,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var sx = 4.6, sz = 4.2;
       [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]
         .forEach(function (o) {
-          hb("hnScaffoldPole", 0.09, 3.4, 0.09, sx + o[0], 5.2,
+          hb("hnScaffoldPole", 0.09, 3.4, 0.09, sx + o[0], 8.2,
             sz + o[1], MAT.metal);
         });
-      [4.35, 5.95].forEach(function (y) {
+      [7.35, 8.95].forEach(function (y) {
         hb("hnScaffoldBar", 1.9, 0.07, 0.07, sx, y, sz - 0.9, MAT.metal);
         hb("hnScaffoldBar", 1.9, 0.07, 0.07, sx, y, sz + 0.9, MAT.metal);
         hb("hnScaffoldBar", 0.07, 0.07, 1.9, sx - 0.9, y, sz, MAT.metal);
         hb("hnScaffoldBar", 0.07, 0.07, 1.9, sx + 0.9, y, sz, MAT.metal);
       });
-      hb("hnScaffoldPlank", 2.0, 0.08, 0.55, sx, 4.42, sz - 0.45, crateMat);
-      hb("hnScaffoldPlank", 2.0, 0.08, 0.55, sx, 4.42, sz + 0.45, crateMat);
-      hb("hnRoofHutFrame", 1.5, 0.1, 1.5, sx, 6.05, sz, crateMat);
+      hb("hnScaffoldPlank", 2.0, 0.08, 0.55, sx, 7.42, sz - 0.45, crateMat);
+      hb("hnScaffoldPlank", 2.0, 0.08, 0.55, sx, 7.42, sz + 0.45, crateMat);
+      hb("hnRoofHutFrame", 1.5, 0.1, 1.5, sx, 9.05, sz, crateMat);
     })();
   })();
 
@@ -4631,9 +4876,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         : MeshBuilder.CreateBox("windowHit-" + o.id,
             { width: 0.3, height: h, depth: len }, scene);
       if (o.axis === "x")
-        m.position.set(OX - mid, o.lo + h / 2, o.fixed - OZ);
+        m.position.set(OX - mid, (o.y || 0) + o.lo + h / 2, o.fixed - OZ);
       else
-        m.position.set(OX - o.fixed, o.lo + h / 2, mid - OZ);
+        m.position.set(OX - o.fixed, (o.y || 0) + o.lo + h / 2, mid - OZ);
       m.material = hitMat; m.isPickable = true;
       m.metadata = { windowOpen: o.id, noReflect: true,
         neverGhost: true };
@@ -4832,7 +5077,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           var off = -len / 2 + unitW * (ui + 0.5);
           var root = template.clone(
             "slidingWindow-" + o.id + "-" + ui, null);
-          root.position.set(cx + right[0] * off, o.lo,
+          root.position.set(cx + right[0] * off, (o.y || 0) + o.lo,
             cz + right[1] * off);
           root.rotationQuaternion = null;
           root.rotation.y = sideRot[o.side];
@@ -4848,18 +5093,24 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           root.getChildMeshes().forEach(function (m) {
             m.isPickable = false;
             m.receiveShadows = true;
-            m.metadata = { noReflect: true, fl: "lower" };
+            m.metadata = { noReflect: true, fl: o.group === "2F" ? "upper" : "lower" };
             /* v7.368: floor visibility is set here, at
                registration, instead of rescanning every
                grouped mesh after the payload lands. */
-            m.setEnabled(floorMode !== "2F");
+            m.setEnabled(floorMode === "both" || floorMode === o.group);
             if (m.material) m.material = windowMaterial(m);
             /* No shadow caster: sash meshes contain their
                glass primitive, so casting made a solid pane
                shadow and blocked the daylight the opening
                exists to admit. Depth testing still gives
-               correct furniture/person occlusion. */
-            m.renderingGroupId = 1;
+               correct furniture/person occlusion.
+               v7.387: group 0 with the house, not group 1 --
+               in group 1 the frames were drawn after the
+               roof/walls and showed through them (depth is
+               now kept across groups, and in group 0 the
+               transparent roof/ghost walls also blend over
+               the windows behind them). */
+            m.renderingGroupId = 0;
             groups[o.group].push(m);
             var materials = m.material && m.material.subMaterials
               ? m.material.subMaterials : [m.material];
@@ -6741,7 +6992,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       d.z += rainWz * dt * 0.55;
       // v5.12: rain hits the (invisible) roof and respawns --
       // it never falls inside a room
-      var roofY = (d.x > 2 && d.x < 13 && d.z > 2 && d.z < 15) ? 3.05
+      var roofY = (d.x > 2 && d.x < 13 && d.z > 2 && d.z < 15) ? 6.05
         : (d.x >= 13 && d.x < 16 && d.z > 9.8 && d.z < 11.2) ? 3.05
         : (d.x >= 16 && d.x < 22 && d.z > 3 && d.z < 15) ? 3.65 : 0;
       if (d.y < roofY) {
@@ -9344,16 +9595,48 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (p._hunt.fails >= 3) p._hunt = null; // give up the chase
     }
   }
+  /* v7.388: floor-aware routing. The grid is one plan; the
+     stair is an explicit itinerary between the study hall
+     (flight A foot) and the 2F hall through the red door.
+     Same-floor upstairs routes use the grid (partitions sit
+     on the 1F lines), with the hall centre as a fallback
+     waypoint when 1F furniture blocks a cell upstairs. */
+  var STAIR_WP = [
+    { x: 5.75, z: 10.82 }, { x: 4.7, z: 10.82 },
+    { x: 3.7, z: 10.82 }, { x: 2.66, z: 10.82 },
+    { x: 2.66, z: 9.58 }, { x: 3.7, z: 9.58 },
+    { x: 4.7, z: 9.58 }, { x: 5.95, z: 9.58 },
+    { x: 7.3, z: 9.58 }
+  ];
+  function routePts(p, goal) {
+    var cur2 = (p._groundY || 0) >= 2.4;
+    var goal2 = (goal.floor || 1) === 2;
+    if (cur2 === goal2) {
+      var direct = gridPath(p, goal, p);
+      if (direct || !goal2) return direct;
+      var centre = { x: 9.4, z: 9.0 };
+      var a = gridPath(p, centre, p), b = gridPath(centre, goal, p);
+      return a && b ? a.concat(b) : null;
+    }
+    var wp = goal2 ? STAIR_WP : STAIR_WP.slice().reverse();
+    var head = gridPath(p, wp[0], p);
+    if (!head) return null;
+    var tail = gridPath(wp[wp.length - 1], goal, p);
+    if (!tail) return null;
+    return head.concat(wp.slice(1), tail);
+  }
   function setPath(p, goal, raw) {
     // raw goals are activity anchors (bed side, sink, WC front,
     // chair front) that sit close to furniture by design; they
     // still get an approach point on the correct side, and the
     // route must exist before anybody starts walking.
+    var goalFloor = goal.floor || 1;
     if (!raw) goal = sanitizeGoal(goal);
     else {
       var approach = navStandPoint(goal);
       if (approach) goal = approach;
     }
+    goal.floor = goalFloor;
     var prevFinal = p.finalGoal;
     p.finalGoal = goal;
     var goalChanged = !prevFinal || Math.hypot(prevFinal.x - goal.x,
@@ -9365,7 +9648,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (p._stuckX != null &&
         Math.hypot(p.x - p._stuckX, p.z - p._stuckZ) > 1.2)
       p._stuckCount = 0;
-    var pts = gridPath(p, goal, p);
+    var pts = routePts(p, goal);
     if (!pts || !pts.length) {
       // Unreachable is an ANSWER, not a straight line through
       // the wall (the old fallback). Stop, remember, let the
@@ -9395,7 +9678,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function navReachable(p, goal, raw) {
     var g2 = raw ? goal : sanitizeGoal(goal);
-    return !!gridPath(p, g2, p);
+    g2.floor = goal.floor || 1;
+    return !!routePts(p, g2);
   }
   /* One movement integrator for everybody who walks (v5.72).
      The old per-person blocks moved the root first and only let
@@ -9475,7 +9759,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         p._speedCap = null; p._capUntil = 0;
       }
     }
-    var gy = groundYAt(p.x, p.z);
+    var gy = supportSurfaceY(p.x, p.z, p._groundY || 0);
     p._groundY = (p._groundY || 0) +
       (gy - (p._groundY || 0)) * Math.min(1, dt * 6);
   }
@@ -9517,7 +9801,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { key: "southApron", room: "outside", x: 7.0, z: 18.6, w: 1.6 },
     { key: "atelierSouth", room: "outside", x: 19.0, z: 18.2, w: 1.6 },
     { key: "betweenNorth", room: "outside", x: 14.5, z: 5.0, w: 1.2 },
-    { key: "westApron", room: "outside", x: -1.5, z: 9.0, w: 1.0 }
+    { key: "westApron", room: "outside", x: -1.5, z: 9.0, w: 1.0 },
+    /* v7.388: second-floor destinations (floor: 2 routes via
+       the switchback stair and the red door) */
+    { key: "hall2F", room: "living", x: 8.6, z: 9.0, w: 3.2, floor: 2 },
+    { key: "roomD", room: "roomA", x: 3.8, z: 4.1, w: 1.1, floor: 2 },
+    { key: "roomE", room: "roomB", x: 7.6, z: 4.0, w: 1.1, floor: 2 },
+    { key: "roomF", room: "roomC", x: 11.0, z: 4.0, w: 1.1, floor: 2 },
+    { key: "westTatami", room: "secret", x: 3.9, z: 7.5, w: 0.9, floor: 2 },
+    { key: "study2F", room: "entrance", x: 6.6, z: 13.0, w: 1.4, floor: 2 },
+    { key: "bedroom2F", room: "kitchen", x: 10.6, z: 13.2, w: 1.4, floor: 2 },
+    { key: "wash2F", room: "bath", x: 3.7, z: 13.4, w: 0.7, floor: 2 }
   ];
   function pickDest(p) {
     var cur = roomAt(p.x, p.z);
@@ -9579,9 +9873,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (occupiedSpot) continue;
       // A destination is only a destination if a route exists
       // from THIS body right now (doors, furniture, avoid cells).
-      if (!gridPath(p, { x: x, z: z }, p)) continue;
+      if (!routePts(p, { x: x, z: z, floor: pick.floor || 1 })) continue;
       p._destMemory = [pick.key].concat(recent).slice(0, 2);
-      return { x: x, z: z, room: pick.room, label: pick.key };
+      return { x: x, z: z, room: pick.room, label: pick.key,
+        floor: pick.floor || 1 };
     }
     return { x: 9.1, z: 9.0, room: "living", label: "livingCentre" };
   }
@@ -10937,7 +11232,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     clone._rootY = (clone._rootY || 0) +
       (wantY - (clone._rootY || 0)) * Math.min(1, dt * 6);
     clone._groundY = (clone._groundY || 0) +
-      (groundYAt(clone.x, clone.z) - (clone._groundY || 0)) *
+      (supportSurfaceY(clone.x, clone.z, clone._groundY || 0) - (clone._groundY || 0)) *
       Math.min(1, dt * 8);
     if (clone.root) {
       clone.root.setEnabled(true);
@@ -11232,7 +11527,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       /* v5.88: ground height tracked every frame, not only
          while walking -- idle clones sank through the floor */
       clone._groundY = (clone._groundY || 0) +
-        (groundYAt(clone.x, clone.z) - (clone._groundY || 0)) *
+        (supportSurfaceY(clone.x, clone.z, clone._groundY || 0) - (clone._groundY || 0)) *
         Math.min(1, dt * 6);
       if (clone.root) {
         clone.root.position.set(OX - clone.x,
@@ -11900,7 +12195,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // fromY: ground, roofs, furniture/support tops
   function dragSurfaceY(x, z, fromY) {
     var y = groundYAt(x, z);
-    var roof = (x > 2 && x < 13 && z > 2 && z < 15) ? 3.05
+    var roof = (x > 2 && x < 13 && z > 2 && z < 15) ? 6.05
       : (x >= 13 && x < 16 && z > 9.8 && z < 11.2) ? 3.05
       : (x >= 16 && x < 22 && z > 3 && z < 15) ? 3.65 : 0;
     if (roof && fromY >= roof - 0.05 && roof > y) y = roof;
@@ -18943,7 +19238,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
     // above the roof the plan position is "inside" but the
     // dollhouse view still needs the near walls ghosted
-    var camAbove = cam.y > 3.2;
+    var camAbove = cam.y > (camera.target.y > 2.2 ? 6.2 : 3.2);
     var sides = {};
     extWalls.forEach(function (w) {
       var coord = w.axis === "x" ? cam.z : cam.x;
@@ -19056,13 +19351,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        the interior stays readable; solid in play and
        surveillance and from the garden. */
     /* v7.351 (Shoma 23:15): roof/gable ghosting ignored
-       wallMode, so 壁透過：なし still left roof and gable
+       wallMode, so walls-shown still left roof and gable
        walls at alpha 0.3. The toggle governs every ghosted
        surface; auto keeps the 0.3 outline. */
     var hnRoofGhost = wallMode === "auto" &&
       camMode !== "play" && camMode !== "surveil" &&
       (camAbove || camInsideAny);
-    if (force || floorMode === "both") {
+    /* v7.387: always rewrite the roof materials, in every
+       floor mode. Skipping 1階/2階 left a ghost-alpha roof
+       behind, and returning to 全体 could keep it. The roof
+       meshes themselves are hidden outside 全体 by
+       applyFloor, so this only keeps their state honest. */
+    {
       hnRoofMats.forEach(function (m) {
         var target = hnRoofGhost ? 0.3 : 1;
         var wantMode = hnRoofGhost
@@ -19566,15 +19866,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   person3.key = "person3"; person3.height = 1.86;
   person4.key = "person4"; person4.height = 1.70;
   person5.key = "person5"; person5.height = 1.86;
+  /* Shoma 2026-12-19 13:09: the Constantines have no name
+     at all -- not a hidden label, no name concept. Keys stay
+     as internal identity (saved data, restore, switching);
+     only the resident who is not one of them keeps a name. */
+  var PLAY_KEYS = {
+    person3: 1, person4: 1, person5: 1, houseTaunt: 1,
+    houseGuitar: 1, houseCharleston: 1, houseKid: 1,
+    housePervert: 1, housePlayer: 1
+  };
   var PLAY_NAMES = {
-    person3: "コンスタンティン", person4: "きっちりした住人",
-    person5: "コンスタンティン",
-    houseTaunt: "煽るコンスタンティン",
-    houseGuitar: "ギターコンスタンティン",
-    houseCharleston: "踊るコンスタンティン",
-    houseKid: "クソガキコンスタンティン",
-    housePervert: "ど変態コンスタンティン",
-    housePlayer: "操作コンスタンティン"
+    person4: "きっちりした住人"
   };
   function playPerson() {
     if (playState.key === "person3") return person3;
@@ -19627,7 +19929,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function storedPlayKey() {
     try {
       var k = localStorage.getItem("hvPlayKey1");
-      return PLAY_NAMES[k] ? k : null;
+      return PLAY_KEYS[k] ? k : null;
     } catch (e) { return null; }
   }
   function switchPlayCharacter(p) {
@@ -19661,9 +19963,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     syncPlayUI();
     updatePlayCamera(0);
     updateWalls();
-    showPlayHint((PLAY_NAMES[playState.key] || "住人") +
-      "に乗り移った。左スティックで移動、" +
-      "別の人をタップで乗り換え。");
+    showPlayHint((PLAY_NAMES[playState.key]
+      ? PLAY_NAMES[playState.key] + "に乗り移った。"
+      : "乗り移った。") +
+      "左スティックで移動、別の人をタップで乗り換え。");
     savePeople();
     return true;
   }
@@ -20122,7 +20425,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     if (!playState.sewerAnim) p._groundY = (p._groundY || 0) +
       ((playState.inSewer ? SEWER.floorY
-        : groundYAt(p.x, p.z)) - (p._groundY || 0)) *
+        : supportSurfaceY(p.x, p.z, p._groundY || 0)) - (p._groundY || 0)) *
       Math.min(1, dt * 8);
     if (p.root) {
       p.root.position.set(OX - p.x,
@@ -20370,9 +20673,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      でもよい）。接続位置と高さを固定せず、塞がないこと。 */
   function floorLayerOf(m) {
     var n = m.name || "";
-    if (/^(hnRoof|hnRidge|hnGable|hnAttic|hnRoundWin|hnBoard|hnRoofDoor|hnScaffold|jpGutter|jpDownspout|ceilingSlab)/.test(n))
+    if (/^(hnRoof|hnBayRoof|hnRidge|hnGable|hnAttic|hnRoundWin|hnBoard|hnRoofDoor|hnScaffold|jpGutter|jpDownspout|ceilingSlab)/.test(n))
       return "roof";
-    if (/^(hnLoft|jpStairLanding|jpLanding|jpStairTop|jpLoftLink|stairTopStep|stairStepB)/.test(n))
+    if (/^(hnLoft|jpStairLanding|jpLanding|jpStairTop|jpLoftLink|jp2F|stairTopStep|stairStepB)/.test(n))
       return "upper";
     if (/^(stairRail|railPost|stairNewel)/.test(n) && m.position.y > 1.7)
       return "upper";
@@ -21657,9 +21960,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var wallBtn = null, floorBtn = null, lightBtn = null, labBtn = null, timeBtn = null, camBtns = {};
   var floorSegBtns = {}, floorCaption = null;
   function syncButtons() {
-    if (wallBtn) { var wl = "壁透過：" + (wallMode === "auto" ? "自動" : "なし");
+    if (wallBtn) { var wl = "壁表示：" + (wallMode === "none" ? "オン" : "オフ");
       wallBtn.setAttribute("aria-label", wl); wallBtn.title = wl;
-      wallBtn.classList.toggle("on", wallMode === "auto"); }
+      wallBtn.classList.toggle("on", wallMode === "none"); }
     if (floorBtn) { var fl = "階：" + (floorMode === "both" ? "両方" : floorMode);
       floorBtn.setAttribute("aria-label", fl); floorBtn.title = fl; }
     Object.keys(floorSegBtns || {}).forEach(function (k) {
@@ -21749,7 +22052,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     [["play", "操作"], ["person", "人物"], ["doll", "ドールハウス"], ["surveil", "監視カメラ"], ["free", "自由"]].forEach(function (pair) {
       camBtns[pair[0]] = mkBtn(pair[1], function () { window.HVWorld.setCamMode(pair[0]); }, HV_ICON[pair[0]]);
     });
-    wallBtn = mkBtn("壁透過", function () {
+    wallBtn = mkBtn("壁表示", function () {
       window.HVWorld.setWallMode(wallMode === "auto" ? "none" : "auto");
     }, HV_ICON.wall);
     /* v7.355 (Shoma 23:15): 全体／1階／2階 segment.
@@ -21802,7 +22105,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (card && !floorCaption) {
         floorCaption = document.createElement("div");
         floorCaption.textContent =
-          "2階はまだ無い — 踊り場・赤い扉・ロフト橋まで";
+          "2階 — 階段・赤い扉からホールと各部屋へ";
         floorCaption.style.cssText = "position:absolute;left:50%;" +
           "bottom:8px;transform:translateX(-50%);z-index:8;" +
           "padding:3px 8px;white-space:nowrap;pointer-events:none;" +
@@ -22152,7 +22455,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (onlyKey) playState.key = onlyKey;
       return false;
     }
-    if (raw.cam && PLAY_NAMES[raw.cam.playKey])
+    if (raw.cam && PLAY_KEYS[raw.cam.playKey])
       playState.key = raw.cam.playKey;
     var chosenKey = storedPlayKey();
     if (chosenKey) playState.key = chosenKey;
@@ -22241,7 +22544,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       pendingPersonCamKey = c.personKey;
     if (c.playView === "first" || c.playView === "third")
       playState.view = c.playView;
-    if (PLAY_NAMES[c.playKey]) playState.key = c.playKey;
+    if (PLAY_KEYS[c.playKey]) playState.key = c.playKey;
     var chosenKey2 = storedPlayKey();
     if (chosenKey2) playState.key = chosenKey2;
     if (camMode === "surveil") applySurveilCam();

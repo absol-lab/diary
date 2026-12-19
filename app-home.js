@@ -1801,15 +1801,14 @@ function renderHome(){
   }, 1500);
 
   /* ---------- inner voice ---------- */
+  /* Shoma 2026-12-19 13:09: the Constantines have no name
+     at all -- not a hidden label, no name concept. Only the
+     two residents who are not Constantine keep a name here.
+     Keys are internal identity and stay, so saved data,
+     camera and bubbles keep working. */
   var PM_NAMES = {
-    dummy: 'コンスタンティン', person2: 'ふらっとした住人',
-    person3: 'コンスタンティン', person4: 'きっちりした住人',
-    person5: 'コンスタンティン', houseTaunt: '煽るコンスタンティン',
-    houseGuitar: 'ギターコンスタンティン',
-    houseCharleston: '踊るコンスタンティン',
-    houseKid: 'クソガキコンスタンティン',
-    housePervert: 'ど変態コンスタンティン',
-    housePlayer: '操作コンスタンティン'
+    person2: 'ふらっとした住人',
+    person4: 'きっちりした住人'
   };
   var PM_ROOMS = { living: 'リビング', kitchen: '台所', bath: '風呂場',
     atelier: 'アトリエ', camp: '焚き火のそば', corridor: '廊下',
@@ -1837,7 +1836,6 @@ function renderHome(){
      aimed at the brat. */
   var PM_PERSONAS = {
     constantine: {
-      who: 'ジョン・コンスタンティン',
       core: '疲れ切ったオカルト屋。皮肉と自嘲で距離を取り、助ける時も素直に言わない',
       voice: '短く、乾いて、ぶっきらぼう。感情は言い切らず、冗談の裏に置く',
       never: [/みんなで頑張/, /大好き/, /幸せだ/, /癒され/, /ワクワク/,
@@ -1900,8 +1898,8 @@ function renderHome(){
           '光が眩しい。夜の方が正直だ'],
         room: ['{room}か。落ち着く、と言えば嘘になるが悪くない',
           '{room}の静けさは、たまに必要だ'],
-        partner: ['{partner}か。面倒ごとの匂いがする',
-          '{partner}の近くは、退屈だけはしないな'],
+        partner: ['誰かいるな。面倒ごとの匂いがする',
+          '近くに誰かいる。退屈だけはしないな'],
         guitar: ['このフレーズだ。指が先に覚えてる',
           '音は悪くない。言葉より嘘が少ない'],
         dance: ['踊るか。誰も見てない時だけだ',
@@ -1936,8 +1934,8 @@ function renderHome(){
         joy: ['今日は少しだけましだな'],
         stress: ['落ち着け。怒鳴っても解決しない'],
         rain: ['雨だな。外の声が遠くなる'],
-        partner: ['{partner}、面倒ごとは持ち込むなよ',
-          '{partner}か。何か起きる前に言ってくれ'],
+        partner: ['面倒ごとは持ち込むなよ',
+          '何か起きる前に言ってくれ'],
         idle: ['何だ、用があるなら言え',
           '静かだな。嫌な静けさじゃない',
           '話すなら短く頼む']
@@ -1996,8 +1994,8 @@ function renderHome(){
         morning: ['朝だ。まず換気をして、水を飲もう'],
         room: ['{room}は整っていると落ち着く',
           '{room}の物を、元の場所に戻そう'],
-        partner: ['{partner}と話せば、段取りが決まるかもしれない',
-          '{partner}の様子も見ておこう'],
+        partner: ['話せば、段取りが決まるかもしれない',
+          '様子も見ておこう'],
         idle: ['今日の予定を確認しよう',
           '部屋が整っていると安心する',
           '何か一つ、終わらせておこう']
@@ -2024,15 +2022,14 @@ function renderHome(){
         joy: ['今日はうまく回っていますね'],
         stress: ['一つずつ片付けましょう。手伝います'],
         rain: ['雨ですね。洗濯物は中に入れましたか'],
-        partner: ['{partner}さん、少し話せますか',
-          '{partner}さん、手伝いましょうか'],
+        partner: ['少し話せますか',
+          '手伝いましょうか'],
         idle: ['何か手伝えることはありますか',
           '部屋が整うと落ち着きますね',
           '予定を確認しておきましょう']
       }
     },
     kid: {
-      who: 'クソガキコンスタンティン',
       core: '小さくて生意気で、煽って逃げるのが得意。大人より知っている顔をして、素直には謝らない',
       voice: '速く、挑発的で、皮肉が先に来る。怖がっても強がる',
       never: [/ごめんなさい/, /すみませんでした/, /おはようございます/,
@@ -2072,8 +2069,8 @@ function renderHome(){
         morning: ['朝か。眩しい。世界が生意気だ'],
         room: ['{room}か。隠れる場所、だいたい覚えた',
           '{room}、退屈。何か仕掛けるか'],
-        partner: ['{partner}、その顔で大丈夫か',
-          '{partner}は反応がいい。煽り甲斐がある'],
+        partner: ['その顔で大丈夫か',
+          '反応がいい。煽り甲斐がある'],
         dance: ['見ろ、ステップ完璧だろ',
           '踊れる大人、だいたい嘘つきだ'],
         taunt: ['へっ、大人はすぐビビるな',
@@ -2099,21 +2096,20 @@ function renderHome(){
         joy: ['へっ、勝ったな'],
         stress: ['うるさい。耳、塞ぐぞ'],
         rain: ['雨だな。外に出たら負けだ'],
-        partner: ['{partner}、へっ、大人はすぐビビるな',
-          '{partner}、その顔、呪われてるぜ。…嘘だよ、半分',
-          '{partner}、俺の方が知ってる。地獄の裏口とか'],
+        partner: ['へっ、大人はすぐビビるな',
+          'その顔、呪われてるぜ。…嘘だよ、半分',
+          '俺の方が知ってる。地獄の裏口とか'],
         idle: ['何見てんだよ',
           '小さいって言うな。密度が高いんだ',
           '暇なら俺を追いかけてみろ']
       }
     },
     pervert: {
-      who: 'ど変態コンスタンティン',
       core: '細長く猫背で、距離が近い。観察と執着を笑いに寄せ、触れずに見続ける',
       voice: '静かで、間が長く、丁寧なのに気持ち悪い。近づきすぎてから謝る',
       never: [/爽やか/, /好青年/, /みんなで頑張/, /大好きだよ/,
         /触らせて/, /抱きしめたい/, /キス/, /裸/, /下着/,
-        /子ども.*いい匂い/, /クソガキ.*見ている/],
+        /子ども.*いい匂い/, /子ども.*見ている/],
       neverText: '露骨な性的発言、同意のない接触の肯定、未成年への性的・執着的な言動、爽やかな好青年台詞',
       thought: {
         fight: ['近い。拳より、距離の方が気になる',
@@ -2147,8 +2143,8 @@ function renderHome(){
         morning: ['朝か。寝起きの顔は、まだ見ていない'],
         room: ['{room}の空気は、誰かの後で変わる',
           '{room}、座った跡を確かめよう'],
-        partner: ['{partner}の影の形が、今日は特に……',
-          '{partner}、近づきすぎたか。すまない。あと十センチだけ'],
+        partner: ['影の形が、今日は特に……',
+          '近づきすぎたか。すまない。あと十センチだけ'],
         idle: ['触れない。触れないが、見ている',
           '……いい匂いだ。石鹸と、少しの後悔',
           'その座り方、実に……記録しておこう']
@@ -2169,9 +2165,9 @@ function renderHome(){
         joy: ['……いい匂いだ。石鹸と、少しの後悔'],
         stress: ['近づきすぎたか。すまない'],
         rain: ['雨で匂いが濃くなる。困るな'],
-        partner: ['{partner}、触れない。触れないが、見ている',
-          '{partner}、近づきすぎたか。すまない。あと十センチだけ',
-          '{partner}の影の形が、今日は特に……'],
+        partner: ['触れない。触れないが、見ている',
+          '近づきすぎたか。すまない。あと十センチだけ',
+          '影の形が、今日は特に……'],
         idle: ['……見ているだけだよ',
           '近いか。すまない。あと十センチだけ',
           'その置き方、実にいい']
@@ -2235,7 +2231,6 @@ function renderHome(){
         !(fight.pair && fight.pair.indexOf(person.key) >= 0)),
       hour: hour, rain: (env.rain || 0) > 0.2,
       partner: partner,
-      partnerName: partner ? (PM_NAMES[partner.key] || '住人') : null,
       roomName: PM_ROOMS[person.room] || null
     };
   }
@@ -2316,8 +2311,7 @@ function renderHome(){
         var lines = cand[i].lines;
         var line = lines[pmHash(person.key + ':' + kind + ':line:' +
           bucket + ':' + cand[i].cat) % lines.length];
-        return line.replace('{room}', sit.roomName || 'ここ')
-          .replace('{partner}', sit.partnerName || 'あいつ');
+        return line.replace('{room}', sit.roomName || 'ここ');
       }
       pick -= cand[i].w;
     }
@@ -2413,9 +2407,12 @@ function renderHome(){
       var dot1 = pmEl('span', 'pmind-dot pmind-dot1');
       var dot2 = pmEl('span', 'pmind-dot pmind-dot2');
       root.appendChild(dot1); root.appendChild(dot2);
-      var name = pmEl('div', 'pmind-name',
-        (PM_NAMES[person.key] || '住人') + 'の心の声');
-      root.appendChild(name);
+      /* nameless people get no name header at all */
+      if (PM_NAMES[person.key]) {
+        var name = pmEl('div', 'pmind-name',
+          PM_NAMES[person.key] + 'の心の声');
+        root.appendChild(name);
+      }
     }
     var voice = pmEl('div', 'pmind-voice', fixedLine ||
       (speech ? pmSpeechLine(person, state, Date.now())
