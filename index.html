@@ -70,7 +70,7 @@
   reset();
 })();
 </script>
-<meta name="app-version" content="7.391">
+<meta name="app-version" content="7.392">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -2824,21 +2824,28 @@ try{
     else setTimeout(prefetch,50);
     /* v6.28: prepare the home track immediately behind the
        title screen so START can play it in the same tap. */
-    /* v7.390 (Shoma 2026-12-19 13:31): start-screen photo
-       replaced with the three waving Keanus. Rights-
-       ambiguous material: the photo itself lives only in
-       the private Drive relay (damplow-start-photo-v2.json,
-       {b64,mime}), never in the public repository; the
-       fetch path is traceable from this code, so it is not
-       completely private. It is prepared behind the title
-       screen and cached on the device, so later starts
-       show it at once. A device with no relay connection
-       keeps the plain ground with the rainbow logo and
-       buttons until it connects (connecting reloads). */
-    var START_PHOTO_FILE='damplow-start-photo-v2.json';
+    /* v7.392 (Shoma 2026-12-19 13:36): start-screen photo
+       replaced again -- same three waving Keanus, the
+       rightmost unchanged, the left and centre smiles made
+       natural. Rights-ambiguous material: the photo itself
+       lives only in the private Drive relay
+       (damplow-start-photo-v3.json, {b64,mime}), never in
+       the public repository; the fetch path is traceable
+       from this code, so it is not completely private.
+       The file name and the device cache name both changed
+       and the old cache is deleted, so a photo saved on
+       the device by an earlier version never remains or
+       shows. It is prepared behind the title screen and
+       cached on the device, so later starts show it at
+       once. A device with no relay connection keeps the
+       plain ground with the rainbow logo and buttons
+       until it connects (connecting reloads). */
+    var START_PHOTO_FILE='damplow-start-photo-v3.json';
+    var START_PHOTO_CACHE='damplow-start-photo-v2';
     var startPhotoDone=false;
     function prepareStartPhoto(){
       if(startPhotoDone) return; startPhotoDone=true;
+      if(window.caches) caches.delete('damplow-start-photo-v1').catch(function(){});
       var scene=sp.querySelector('.boot-scene');
       if(!scene) return;
       function show(blob){
@@ -2852,7 +2859,7 @@ try{
       }
       function fromCache(){
         if(!window.caches) return Promise.reject(new Error('nocache'));
-        return caches.open('damplow-start-photo-v1')
+        return caches.open(START_PHOTO_CACHE)
           .then(function(c){ return c.match(START_PHOTO_FILE); })
           .then(function(r){
             if(!r) throw new Error('nocache');
@@ -2886,7 +2893,7 @@ try{
           return bootB64ToBlob(b64,'image/webp');
         }).then(function(blob){
           if(window.caches){
-            caches.open('damplow-start-photo-v1').then(function(c){
+            caches.open(START_PHOTO_CACHE).then(function(c){
               return c.put(START_PHOTO_FILE,new Response(blob,
                 {headers:{'Content-Type':'image/webp'}}));
             }).catch(function(){});
