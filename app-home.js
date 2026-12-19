@@ -2339,7 +2339,8 @@ function renderHome(){
     push('person5', state.person5);
     (state.houseConstantines || []).forEach(function (c) {
       push(c.key, c, { clip: c.currentClip || c.clip,
-        height: c.height || 1.86 });
+        height: c.height || 1.86, remote: !!c.remote,
+        giant: !!c.giant });
     });
     return out;
   }
@@ -2436,7 +2437,8 @@ function renderHome(){
     }
     function follow(st, me) {
       var r = wrap.getBoundingClientRect();
-      var head = pmProject(st, me.x, (me.y || 0) + 1.8, me.z,
+      var head = pmProject(st, me.x,
+        (me.y || 0) + (me.height || 1.86) * 0.97, me.z,
         r.width, r.height);
       var feet = pmProject(st, me.x, me.y || 0, me.z,
         r.width, r.height);
@@ -2596,6 +2598,7 @@ function renderHome(){
     var people = pmPeople(state);
     var best = null, bestScore = 1e9;
     people.forEach(function (p) {
+      if (p.giant || p.remote) return;
       var head = pmProject(state, p.x, (p.y || 0) + (p.height || 1.86) * 0.97, p.z,
         rect.width, rect.height);
       var feet = pmProject(state, p.x, p.y || 0, p.z,
@@ -2616,7 +2619,12 @@ function renderHome(){
         bestScore = score; best = { person: p, head: head };
       }
     });
-    if (best) pmShowBubble(best.person, state, best.head.x, best.head.y);
+    if (best && state.pyramid)
+      /* v7.400 (Shoma 2026-12-19 14:57): tapping a pyramid
+         Keanu makes him say exactly this */
+      pmShowBubble(best.person, state, best.head.x, best.head.y,
+        'speech', 6000, "I'm completely exhausted.");
+    else if (best) pmShowBubble(best.person, state, best.head.x, best.head.y);
     else pmCloseBubble();
   }, true);
 
