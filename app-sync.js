@@ -26,6 +26,10 @@ function canSync(){ return damplowPersonalVisible(); } /* v6.95: guest/pre-sync 
 function renderSyncDot(){
   const hd=$('syncdot');
   if(hd){
+    /* v7.439 (Shoma 2026-12-19 22:53): 公開用（通常表示）では
+       同期の緑のマークを出さない。開発者モードでは従来通り。
+       表示だけの変更で、同期そのものは変えない。 */
+    hd.style.display=damplowDeveloperMode()?'':'none';
     if(syncStatus==='syncing'){ hd.style.background='#e5484d'; hd.classList.add('pulsing'); }
     else { hd.classList.remove('pulsing'); hd.style.background=(syncStatus==='synced' && !todoDirty) ? '#46a758' : '#e5484d'; }
   }
