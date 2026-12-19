@@ -631,7 +631,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      They are not walkers, not saved, not collided with
      and not tap targets. */
   var FLYER_ORBIT = { cx: 12, cz: 8.5, r: 10, y: 10,
-    rootY: 7.08, speed: 5.0, count: 10 };
+    rootY: 7.08, speed: 5.0, count: 10, dirSign: -1 };
+  /* v7.423 (Shoma 2026-12-19 17:44): a lower Superman
+     ring midway between the pyramid and the upper ring
+     in both height and distance from the centre: body
+     5m up (root 2.08, hips 2.92 above root as above) on
+     a radius-5m circle, ten bodies offset by half a
+     step, circling opposite the upper ring. Same
+     tangential pace per radian as the upper ring
+     (speed 2.5 at r5 = the same angular rate), same
+     pose, size, lights and shadows. */
+  var FLYER_LOWER_ORBIT = { cx: 12, cz: 8.5, r: 5, y: 5,
+    rootY: 2.08, speed: 2.5, count: 10, dirSign: 1 };
   function isSkyFlyer(p) {
     return !!p && typeof p.key === "string" &&
       p.key.indexOf("skyFlyer") === 0;
@@ -641,17 +652,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        ten models load one after another, and integrating
        from each load moment would break the even spacing
        by exactly the load stagger. */
-    var a = (clone._flyIdx || 0) * Math.PI * 2 /
-      FLYER_ORBIT.count -
-      now * 0.001 * FLYER_ORBIT.speed / FLYER_ORBIT.r;
+    var lower = (clone._flyIdx || 0) >= FLYER_ORBIT.count;
+    var orbit = lower ? FLYER_LOWER_ORBIT : FLYER_ORBIT;
+    var a = ((clone._flyIdx || 0) % orbit.count) *
+      Math.PI * 2 / orbit.count +
+      (lower ? Math.PI / orbit.count : 0) +
+      orbit.dirSign * now * 0.001 * orbit.speed / orbit.r;
     clone._flyA = a;
-    clone.x = FLYER_ORBIT.cx + Math.cos(a) * FLYER_ORBIT.r;
-    clone.z = FLYER_ORBIT.cz + Math.sin(a) * FLYER_ORBIT.r;
-    clone.dir = Math.atan2(-Math.cos(a), Math.sin(a));
+    clone.x = orbit.cx + Math.cos(a) * orbit.r;
+    clone.z = orbit.cz + Math.sin(a) * orbit.r;
+    clone.dir = lower ? Math.atan2(Math.cos(a), -Math.sin(a))
+      : Math.atan2(-Math.cos(a), Math.sin(a));
     clone.mode = "fly";
-    clone.speedCur = FLYER_ORBIT.speed;
-    clone.speedGoal = FLYER_ORBIT.speed;
-    clone.blend = 1; clone._groundY = FLYER_ORBIT.y;
+    clone.speedCur = orbit.speed;
+    clone.speedGoal = orbit.speed;
+    clone.blend = 1; clone._groundY = orbit.y;
     clone._rootY = 0; clone._dragY = 0; clone.goal = null;
     clone.path = []; clone.finalGoal = null; clone._social = null;
     clone._safeX = clone.x; clone._safeZ = clone.z;
@@ -670,7 +685,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     updateFlyerLight(clone);
     if (clone.root) {
       clone.root.position.set(OX - clone.x,
-        FLYER_ORBIT.rootY, clone.z - OZ);
+        orbit.rootY, clone.z - OZ);
       clone.root.rotation.x = 0;
       clone.root.rotation.y =
         Math.atan2(-Math.cos(clone.dir), Math.sin(clone.dir));
@@ -736,9 +751,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     shadowMat.disableDepthWrite = true;
     shadowMat.backFaceCulling = false;
     flyerLightMeshes = [];
-    for (var i = 0; i < FLYER_ORBIT.count; i++) {
+    for (var i = 0;
+         i < FLYER_ORBIT.count + FLYER_LOWER_ORBIT.count;
+         i++) {
+      var lowerLight = i >= FLYER_ORBIT.count;
       var pool = MeshBuilder.CreateDisc("flyerLightPool" + i,
-        { radius: 3.6, tessellation: 36 }, scene);
+        { radius: lowerLight ? 1.8 : 3.6,
+          tessellation: 36 }, scene);
       pool.rotation.x = Math.PI / 2;
       pool.material = poolMat;
       pool.isPickable = false;
@@ -747,8 +766,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         flyerLight: true };
       pool.alphaIndex = 10;
       var cone = MeshBuilder.CreateCylinder("flyerLightCone" + i,
-        { diameterTop: 1.1, diameterBottom: 6.4, height: 9.5,
-          tessellation: 24, openEnded: true }, scene);
+        lowerLight
+          ? { diameterTop: 0.55, diameterBottom: 3.2,
+              height: 4.6, tessellation: 24, openEnded: true }
+          : { diameterTop: 1.1, diameterBottom: 6.4,
+              height: 9.5, tessellation: 24, openEnded: true },
+        scene);
       cone.material = coneMat;
       cone.isPickable = false;
       cone.receiveShadows = false;
@@ -811,20 +834,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     /* pool just above the highest ground surface
        (flooring y=0; lawn/gravel/stone sit lower) */
     L.pool.position.set(wx, 0.06, wz);
-    /* cone from the body (y about 9.6) to the ground */
-    L.cone.position.set(wx, 4.85, wz);
+    /* cone from the body to the ground (upper body y
+       about 9.6, lower about 4.7) */
+    var lightY = clone._groundY || 10;
+    L.cone.position.set(wx, lightY > 7 ? 4.85 : 2.4, wz);
     /* shadows: occluders inside this flyer's cone throw
-       a streak away from the flyer. Light at height 10,
-       occluder top h at ground distance d: the shadow
-       reaches h*d/(10-h) past the occluder base. */
+       a streak away from the flyer. Light at height
+       lightY, occluder top h at ground distance d: the
+       shadow reaches h*d/(lightY-h) past the base. */
     if (!flyerShadowStatics)
       flyerShadowStatics = buildFlyerShadowStatics();
     var cand = [];
     function consider(ox, oz, h, w) {
-      if (h >= 9.5) return;
+      if (h >= lightY - 0.5) return;
       var dx = ox - clone.x, dz = oz - clone.z;
       var d = Math.hypot(dx, dz);
-      if (d < 0.25 || d > 4.3) return;
+      if (d < 0.25 || d > (lightY > 7 ? 4.3 : 2.4)) return;
       cand.push({ x: ox, z: oz, h: h, w: w, d: d,
         ux: dx / d, uz: dz / d });
     }
@@ -849,7 +874,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     L.streaks.forEach(function (streak, i) {
       if (i >= cand.length) { streak.setEnabled(false); return; }
       var o = cand[i];
-      var len = Math.min(4.6, 0.55 + o.h * o.d / (10 - o.h));
+      var len = Math.min(lightY > 7 ? 4.6 : 2.6,
+        0.55 + o.h * o.d / (lightY - o.h));
       var wid = o.w * (1 + o.d * 0.10);
       var cx = o.x + o.ux * (len / 2 - 0.25);
       var cz = o.z + o.uz * (len / 2 - 0.25);
@@ -867,7 +893,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       poolZ: +(L.pool.position.z + OZ).toFixed(2),
       poolY: +L.pool.position.y.toFixed(2),
       coneY: +L.cone.position.y.toFixed(2),
-      poolRadius: 3.6, coneAlpha: 0.13,
+      poolRadius: (clone._flyIdx || 0) >= 10 ? 1.8 : 3.6,
+      coneAlpha: 0.13,
       shadows: L.shadowCount || 0 };
   }
   function lotInside(x, z, pad) {
@@ -1068,6 +1095,25 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       height: 3.72, camY: 10, camRadius: 9, cruise: 5.0,
       scale: [0.59634, 0.59634, 0.59634], colliderR: 0.5,
       walkClip: "FlyingForwardSuper", walkNatural: 5.0,
+      repertoire: ["FlyingForwardSuper"] });
+  }
+  /* v7.423: the lower ring, skyFlyer11..20, radius 5m,
+     body 5m up, half-step offset, opposite direction. */
+  for (var skyFlyerLowerI = 0; skyFlyerLowerI < 10;
+       skyFlyerLowerI++) {
+    var skyFlyerLowerA = Math.PI / 10 +
+      skyFlyerLowerI * Math.PI * 2 / 10;
+    HOUSE_CLONES.push({
+      key: "skyFlyer" + (skyFlyerLowerI + 11),
+      clip: "FlyingForwardSuper",
+      x: 12 + Math.cos(skyFlyerLowerA) * 5,
+      z: 8.5 + Math.sin(skyFlyerLowerA) * 5,
+      dir: Math.atan2(Math.cos(skyFlyerLowerA),
+        -Math.sin(skyFlyerLowerA)),
+      room: "living", persona: "flyer", light: true,
+      height: 3.72, camY: 5, camRadius: 9, cruise: 2.5,
+      scale: [0.59634, 0.59634, 0.59634], colliderR: 0.5,
+      walkClip: "FlyingForwardSuper", walkNatural: 2.5,
       repertoire: ["FlyingForwardSuper"] });
   }
   // SCALE STANDARD (v4.82): 1 world unit = 1 metre. The person is
