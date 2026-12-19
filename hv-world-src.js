@@ -401,11 +401,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function isGiant(p) {
     return !!p && GIANT_PHASES[p.key] !== undefined;
   }
-  /* v7.426 (Shoma 2026-12-19 18:02): ten mini
-     Constantines, half the kid's size (0.56m), released
-     inside the lot. Very fast (cruise 4.3-5.02m/s),
-     lot-only destinations, immediate restart on arrival,
-     and a proximity Siuuu shout (adopted clip 18:03). */
+  /* v7.426 (Shoma 2026-12-19 18:02): mini Constantines,
+     half the kid's size (0.56m), released inside the lot.
+     Very fast (cruise 4.3-5.02m/s), lot-only destinations,
+     immediate restart on arrival, and a proximity Siuuu
+     shout (adopted clip 18:03). Halved from ten to five
+     (Shoma 2026-12-19 18:27); speed and shout unchanged. */
   function isMini(p) {
     return !!p && !!p.miniHome;
   }
@@ -628,8 +629,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        logical orbit kept moving. Clip work is guarded for
        the same reason; a broken clip must not stop the
        orbit. */
+    var giantRootY = applyOrbitReturn(clone, now, 0);
     if (clone.root) {
-      clone.root.position.set(OX - clone.x, 0, clone.z - OZ);
+      clone.root.position.set(OX - clone.x, giantRootY,
+        clone.z - OZ);
       clone.root.rotation.x = 0;
       clone.root.rotation.y =
         Math.atan2(-Math.cos(clone.dir), Math.sin(clone.dir));
@@ -686,6 +689,171 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return !!p && typeof p.key === "string" &&
       p.key.indexOf("skyFlyer") === 0;
   }
+
+  /* Flying-body possession (Shoma 2026-12-19 18:20:
+     "キャラ選択飛んでるやつとかも選択できるようにして").
+     Giants and Superman flyers join character selection
+     without joining allWalkers(): collision, crowd, drag
+     and resident AI keep their ground-only list. While
+     possessed the body keeps its orbit altitude, pose and
+     light and is steered horizontally with the stick;
+     releasing it glides back to its clock-driven orbit
+     slot instead of teleporting or leaving a stopped
+     copy. The selected key persists (PLAY_KEYS below);
+     the orbit position itself is never saved as a ground
+     resident, so reopening restores the body on its ring. */
+  function isAirBody(p) {
+    return isGiant(p) || isSkyFlyer(p);
+  }
+  function airOrbitConfig(clone) {
+    if (isGiant(clone))
+      return { y: 3.4, rootY: 0, speed: GIANT_ORBIT.speed,
+        mode: "levitate", clip: "LevitateEntrance" };
+    var lower = (clone._flyIdx || 0) >= FLYER_ORBIT.count;
+    var orbit = lower ? FLYER_LOWER_ORBIT : FLYER_ORBIT;
+    return { y: orbit.y, rootY: orbit.rootY,
+      speed: orbit.speed, mode: "fly",
+      clip: "FlyingForwardSuper" };
+  }
+  function playAirRadius(p) {
+    return (playState.airRadius &&
+      playState.airRadius[p.key]) || p.camRadius || 9;
+  }
+  function airTargetY(p) {
+    /* camY on a giant is an absolute target height; on a
+       flyer _groundY already is the body altitude. The
+       ordinary _groundY + camY formula put the flyer
+       camera a whole altitude above the body. */
+    if (isGiant(p)) return p.camY || 12.5;
+    return p._groundY || 0;
+  }
+  function applyOrbitReturn(clone, now, slotRootY) {
+    var r = clone._orbitReturn;
+    if (!r) return slotRootY;
+    var k = Math.max(0, Math.min(1,
+      (now - r.at) / r.dur));
+    var e = k * k * (3 - 2 * k);
+    clone.x = r.x + (clone.x - r.x) * e;
+    clone.z = r.z + (clone.z - r.z) * e;
+    clone.dir = r.dir + angDiff(clone.dir, r.dir) * e;
+    clone._groundY = r.y + (clone._groundY - r.y) * e;
+    clone._safeX = clone.x; clone._safeZ = clone.z;
+    if (clone._collider) {
+      clone._collider.x = clone.x;
+      clone._collider.z = clone.z;
+    }
+    if (k >= 1) clone._orbitReturn = null;
+    return r.rootY + (slotRootY - r.rootY) * e;
+  }
+  function beginOrbitReturn(p, now) {
+    if (!isAirBody(p) || !p._playAir) return;
+    p._orbitReturn = { x: p.x, z: p.z, dir: p.dir,
+      y: p._groundY || 0, rootY: p._playAir.rootY,
+      at: now, dur: 1400 };
+    p._playAir = null;
+  }
+  function capturePlayAir(p, now) {
+    /* Sync to the current orbit slot first, so possession
+       starts exactly where the body visibly is even when
+       it was still loading or gliding back. */
+    if (isGiant(p)) updateGiantOrbit(p, 0, now);
+    else if (isSkyFlyer(p)) updateFlyerOrbit(p, 0, now);
+    var cfg = airOrbitConfig(p);
+    p._orbitReturn = null;
+    p._playAir = { y: p._groundY || cfg.y,
+      rootY: p.root ? p.root.position.y : cfg.rootY };
+    p.mode = cfg.mode;
+    p.speedCur = cfg.speed;
+    p.speedGoal = 0;
+    p.blend = 1;
+    p.goal = null; p.path = []; p.finalGoal = null;
+    p._social = null;
+  }
+  function updatePlayAirClone(p, dt, now) {
+    if (!p._playAir) capturePlayAir(p, now);
+    var cfg = airOrbitConfig(p);
+    var input = (typeof playInput === "function")
+      ? playInput() : { x: 0, y: 0, mag: 0, run: false };
+    var base = Math.max(p.cruise || 0, cfg.speed);
+    if (input.mag > 0.12) {
+      var fx = Math.cos(camera.alpha);
+      var fz = -Math.sin(camera.alpha);
+      var rx = -fz, rz = fx;
+      var mx = fx * -input.y + rx * input.x;
+      var mz = fz * -input.y + rz * input.x;
+      var mm = Math.hypot(mx, mz) || 1;
+      var wantDir = Math.atan2(mz / mm, mx / mm);
+      var maxTurn = (isGiant(p) ? 1.15 : 2.6) * dt;
+      p.dir += Math.max(-maxTurn,
+        Math.min(maxTurn, angDiff(wantDir, p.dir)));
+      p.speedGoal = base * (input.run ? 1.65 : 1) *
+        (0.3 + 0.7 * Math.min(1, input.mag));
+    } else {
+      p.speedGoal = 0;
+    }
+    var accel = isGiant(p) ? 2.2 : 4.5;
+    p.speedCur += Math.max(-accel * dt,
+      Math.min(accel * dt, p.speedGoal - p.speedCur));
+    if (p.speedCur < 0.001 && p.speedGoal === 0)
+      p.speedCur = 0;
+    p.x += Math.cos(p.dir) * p.speedCur * dt;
+    p.z += Math.sin(p.dir) * p.speedCur * dt;
+    var clampedX = Math.max(-11, Math.min(35, p.x));
+    var clampedZ = Math.max(-11, Math.min(31, p.z));
+    if (clampedX !== p.x || clampedZ !== p.z) {
+      p.x = clampedX; p.z = clampedZ;
+      p.speedCur *= 0.6;
+    }
+    p.mode = cfg.mode;
+    p.blend = 1;
+    p.goal = null; p.path = []; p.finalGoal = null;
+    p._social = null;
+    p._groundY = p._playAir.y;
+    p._rootY = 0; p._dragY = 0;
+    p._safeX = p.x; p._safeZ = p.z;
+    if (p._collider) {
+      p._collider.x = p.x; p._collider.z = p.z;
+    }
+    if (typeof playState !== "undefined")
+      playState.sewerNear = null;
+    /* Root first, clip/light guarded: the same freeze
+       lesson as the orbit updates (v7.424). */
+    if (p.root) {
+      p.root.setEnabled(true);
+      p.root.position.set(OX - p.x, p._playAir.rootY,
+        p.z - OZ);
+      p.root.rotation.x = 0;
+      p._rotY = Math.atan2(-Math.cos(p.dir),
+        Math.sin(p.dir));
+      p._rotTarget = p._rotY; p._baseRotY = p._rotY;
+      p.root.rotation.y = p._rotY;
+    }
+    try {
+      Object.keys(p.clips || {}).forEach(function (n) {
+        var g = p.clips[n];
+        if (n === cfg.clip) {
+          if (!g.isPlaying) g.start(true, 1.0);
+          g.speedRatio = isGiant(p) ? 1.0
+            : Math.max(0.55, Math.min(1.1,
+                0.55 + 0.45 * p.speedCur / base));
+          g.setWeightForAllAnimatables(1);
+        } else g.setWeightForAllAnimatables(0);
+      });
+      p.weight = 1;
+      if (isSkyFlyer(p)) updateFlyerLight(p);
+    } catch (e) {
+      p._orbitErr = String((e && e.message) || e);
+    }
+  }
+  function playPickPeople() {
+    var list = allWalkers();
+    if (typeof houseConstantines !== "undefined" &&
+        houseConstantines)
+      houseConstantines.forEach(function (c) {
+        if (!c.remote && isAirBody(c)) list.push(c);
+      });
+    return list;
+  }
   function updateFlyerOrbit(clone, dt, now) {
     /* Angle comes from the clock, not integration: the
        ten models load one after another, and integrating
@@ -714,9 +882,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     /* v7.424: root first, clip/light guarded -- same
        freeze weakness as the giant orbit above. */
+    var flyerRootY = applyOrbitReturn(clone, now,
+      orbit.rootY);
     if (clone.root) {
       clone.root.position.set(OX - clone.x,
-        orbit.rootY, clone.z - OZ);
+        flyerRootY, clone.z - OZ);
       clone.root.rotation.x = 0;
       clone.root.rotation.y =
         Math.atan2(-Math.cos(clone.dir), Math.sin(clone.dir));
@@ -756,6 +926,34 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      two shared materials and no shadow maps. Depth test
      stays on and depth write off, so walls and people in
      front still occlude the light (depth order rule). */
+  /* Rainbow light (Shoma 2026-12-19 18:24-18:25): the
+     Superman light transitions through the rainbow by
+     gradient -- red, yellow, green, cyan, blue, magenta
+     and back -- one full cycle in 7s. Neighbours in a
+     ring are shifted by one ring step of phase (lower
+     ring half a step more), so adjacent flyers always
+     differ slightly and the ring moves as a rainbow.
+     A little white is mixed in so blue/violet pools do
+     not go dim on the ground. Returns [r, g, b, hue]. */
+  function flyerRainbowColor(idx, nowMs) {
+    var up = idx < FLYER_ORBIT.count;
+    var cnt = up ? FLYER_ORBIT.count
+      : FLYER_LOWER_ORBIT.count;
+    var pos = up ? idx : idx - FLYER_ORBIT.count;
+    var hue = (nowMs / 7000 +
+      (pos + (up ? 0 : 0.5)) / cnt) % 1;
+    if (hue < 0) hue += 1;
+    var h = hue * 6, x = 1 - Math.abs(h % 2 - 1);
+    var r = 0, g = 0, b = 0;
+    if (h < 1) { r = 1; g = x; }
+    else if (h < 2) { r = x; g = 1; }
+    else if (h < 3) { g = 1; b = x; }
+    else if (h < 4) { g = x; b = 1; }
+    else if (h < 5) { r = x; b = 1; }
+    else { r = 1; b = x; }
+    return [0.18 + 0.82 * r, 0.18 + 0.82 * g,
+      0.18 + 0.82 * b, hue];
+  }
   var flyerLightMeshes = null;
   function ensureFlyerLights() {
     if (flyerLightMeshes) return flyerLightMeshes;
@@ -764,29 +962,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       { width: 128, height: 128 }, scene, false);
     var ctx = tex.getContext();
     var grad = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
-    grad.addColorStop(0, "rgba(255,246,220,0.95)");
-    grad.addColorStop(0.35, "rgba(255,234,192,0.74)");
-    grad.addColorStop(0.7, "rgba(255,222,172,0.30)");
-    grad.addColorStop(1, "rgba(255,214,160,0)");
+    grad.addColorStop(0, "rgba(255,255,255,0.95)");
+    grad.addColorStop(0.35, "rgba(255,255,255,0.74)");
+    grad.addColorStop(0.7, "rgba(255,255,255,0.30)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 128, 128);
     tex.update();
     tex.hasAlpha = true;
-    var poolMat = new StandardMaterial("flyerLightPoolMat", scene);
-    poolMat.diffuseTexture = tex;
-    poolMat.emissiveColor = new Color3(1, 0.94, 0.80);
-    poolMat.disableLighting = true;
-    poolMat.alphaMode = 1; // ALPHA_ADD
-    poolMat.disableDepthWrite = true;
-    poolMat.backFaceCulling = false;
-    var coneMat = new StandardMaterial("flyerLightConeMat", scene);
-    coneMat.diffuseColor = new Color3(1, 0.91, 0.72);
-    coneMat.emissiveColor = new Color3(1, 0.89, 0.68);
-    coneMat.alpha = 0.13;
-    coneMat.disableLighting = true;
-    coneMat.alphaMode = 1; // ALPHA_ADD
-    coneMat.disableDepthWrite = true;
-    coneMat.backFaceCulling = false;
     var shadowMat = new StandardMaterial("flyerLightShadowMat", scene);
     shadowMat.diffuseTexture = tex;
     shadowMat.diffuseColor = new Color3(0.02, 0.02, 0.03);
@@ -800,6 +983,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
          i < FLYER_ORBIT.count + FLYER_LOWER_ORBIT.count;
          i++) {
       var lowerLight = i >= FLYER_ORBIT.count;
+      var poolMat = new StandardMaterial("flyerLightPoolMat" + i, scene);
+      poolMat.diffuseTexture = tex;
+      poolMat.disableLighting = true;
+      poolMat.alphaMode = 1; // ALPHA_ADD
+      poolMat.disableDepthWrite = true;
+      poolMat.backFaceCulling = false;
+      var coneMat = new StandardMaterial("flyerLightConeMat" + i, scene);
+      coneMat.alpha = 0.13;
+      coneMat.disableLighting = true;
+      coneMat.alphaMode = 1; // ALPHA_ADD
+      coneMat.disableDepthWrite = true;
+      coneMat.backFaceCulling = false;
       var pool = MeshBuilder.CreateDisc("flyerLightPool" + i,
         { radius: lowerLight ? 1.8 : 3.6,
           tessellation: 36 }, scene);
@@ -843,7 +1038,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         streaks.push(streak);
       }
       flyerLightMeshes.push({ pool: pool, cone: cone,
-        streaks: streaks });
+        streaks: streaks, poolMat: poolMat,
+        coneMat: coneMat, hue: 0 });
     }
     return flyerLightMeshes;
   }
@@ -883,6 +1079,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        about 9.6, lower about 4.7) */
     var lightY = clone._groundY || 10;
     L.cone.position.set(wx, lightY > 7 ? 4.85 : 2.4, wz);
+    /* rainbow transition, neighbour-shifted (above) */
+    var rb = flyerRainbowColor(clone._flyIdx || 0, performance.now());
+    L.hue = rb[3];
+    if (L.poolMat) {
+      L.poolMat.diffuseColor.set(rb[0], rb[1], rb[2]);
+      L.poolMat.emissiveColor.set(
+        rb[0] * 0.62, rb[1] * 0.62, rb[2] * 0.62);
+    }
+    if (L.coneMat) {
+      L.coneMat.diffuseColor.set(rb[0], rb[1], rb[2]);
+      L.coneMat.emissiveColor.set(
+        rb[0] * 0.9, rb[1] * 0.9, rb[2] * 0.9);
+    }
     /* shadows: occluders inside this flyer's cone throw
        a streak away from the flyer. Light at height
        lightY, occluder top h at ground distance d: the
@@ -940,7 +1149,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       coneY: +L.cone.position.y.toFixed(2),
       poolRadius: (clone._flyIdx || 0) >= 10 ? 1.8 : 3.6,
       coneAlpha: 0.13,
-      shadows: L.shadowCount || 0 };
+      shadows: L.shadowCount || 0,
+      hue: +(L.hue || 0).toFixed(3) };
   }
   function lotInside(x, z, pad) {
     pad = pad || 0;
@@ -1173,12 +1383,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       walkClip: "FlyingForwardSuper", walkNatural: 2.5,
       repertoire: ["FlyingForwardSuper"] });
   }
-  /* v7.426: the ten minis. Half the kid in every measure
+  /* v7.426: the minis (five since 2026-12-19 18:27).
+     Half the kid in every measure
      (height 1.12->0.56, scale halved, collider halved),
      same tint, light clones, scattered on a ring around
      the pyramid inside the lot. */
-  for (var miniI = 0; miniI < 10; miniI++) {
-    var miniA = miniI * Math.PI * 2 / 10 + 0.31;
+  for (var miniI = 0; miniI < 5; miniI++) {
+    var miniA = miniI * Math.PI * 2 / 5 + 0.31;
     HOUSE_CLONES.push({
       key: "mini" + (miniI < 9 ? "0" : "") + (miniI + 1),
       clip: "Walking",
@@ -1275,11 +1486,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
 
   var camera = new ArcRotateCamera("cam", 0.8, 0.78, 45, new Vector3(-3.5, 0.7, -0.5), scene);
   camera.lowerRadiusLimit = 3; // v5.17: 0.9 let a pinch dive to the floor (Shoma 16:10)
-  camera.upperRadiusLimit = 40; // v5.13: 55 let pinch+inertia blow out to fog/sky whiteout
+  camera.upperRadiusLimit = 75; // Shoma 2026-12-19 18:23: pull back much further; pinch is proportional with no inertia now, so the v5.13 whiteout path is gone
   camera.lowerBetaLimit = 0.18;
   camera.upperBetaLimit = 1.25; // v5.15: 1.38 still let sky/fog fill the frame on device (Shoma 15:22 white world); 1.25 keeps ground in frame
   camera.minZ = 0.08; // v5.78: 0.03/140 starved depth precision -> lining/floor z-fight flicker
-  camera.maxZ = 90;
+  camera.maxZ = 200; // at 75m pull-back the far side sits past the old 90m far plane and would clip away
   camera.panningSensibility = 900; // v5.14: 450 panned the target into empty corners too easily (higher = slower)
   // v5.18 (Shoma 2026-12-14 16:27): finger right = the
   // furniture moves right. Measured sign: alpha increasing
@@ -1303,7 +1514,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      tens of metres and inertia kept spending after release.
      Ours is proportional and boring by design: radius follows
      finger spacing ratio from where the gesture started,
-     hard-clamped 3..40m, no inertia, and two-finger events
+     hard-clamped 3..75m, no inertia, and two-finger events
      never reach Babylon (no pinch-pan target drift). */
   /* v5.75 camera controls, rebuilt whole (Shoma 2026-12-15
      video: view flew off, a strange axis appeared and the view
@@ -1385,7 +1596,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         return playState.view === "first" ? 3 :
           Math.max(1.6, Math.min(6, r));
       var lo = mode() === "person" ? 1.2 : 3;
-      return Math.max(lo, Math.min(40, r));
+      return Math.max(lo, Math.min(75, r));
     }
     function killInertia() {
       camera.inertialAlphaOffset = 0; camera.inertialBetaOffset = 0;
@@ -2248,7 +2459,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
          and is refreshed every ~10s (sun moves slowly), so
          shadows stay correct without a per-frame pass. */
       var qL = window.__hvQualityLevel == null ? 3 : window.__hvQualityLevel;
-      var sunRate = daylight <= 0.02 ? 0 : qL >= 3 ? 0 : qL === 2 ? 3 : qL === 1 ? 2 : 1;
+      /* v7.433: in lot mode the sun map must keep up with
+         the orbiting giants even at the safe level --
+         render-once froze their shadow as a stopped copy
+         up to 30m from the body. Pendant/bonfire maps are
+         off in lot mode, so one map every 2nd frame is
+         the whole shadow budget. */
+      var sunRate = daylight <= 0.02 ? 0 : qL >= 3 ? (LOT_MODE ? 2 : 0) : qL === 2 ? 3 : qL === 1 ? 2 : 1;
       var sunMap = shadows.getShadowMap();
       if (sunMap.refreshRate !== sunRate) sunMap.refreshRate = sunRate;
       if (qL >= 3 && daylight > 0.02) {
@@ -12425,11 +12642,76 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (c.remote) return 6;
     return 5;
   }
+  /* v7.433 (Shoma 2026-12-19 18:14: a moving body and a
+     stopped copy of it both out, v7.424 video): the build
+     retry disposed only the root node, so a half-built
+     body could survive as a statue next to the rebuilt
+     moving one. Deep-dispose instead: stop/dispose the
+     clips, take every descendant mesh out of the shadow
+     casters and shadow render lists, dispose descendants,
+     skeleton and root. Nothing of the failed body stays
+     in the scene, in a shadow map, or in an animation. */
+  function disposeCloneBody(clone) {
+    if (clone.clips) {
+      Object.keys(clone.clips).forEach(function (n) {
+        var g = clone.clips[n];
+        try { g.stop(); } catch (e) {}
+        try { g.dispose(); } catch (e) {}
+      });
+      clone.clips = {};
+    }
+    var root = clone.root;
+    clone.root = null; clone.node = null;
+    clone.bones = {}; clone.ready = false;
+    if (clone._skeleton) {
+      try { clone._skeleton.dispose(); } catch (e) {}
+      clone._skeleton = null;
+    }
+    if (!root) return;
+    try { root.setEnabled(false); } catch (e) {}
+    var meshes = [];
+    try {
+      meshes = root.getChildMeshes ? root.getChildMeshes() : [];
+    } catch (e) {}
+    meshes.forEach(function (m) {
+      var ci = shadowCasters.indexOf(m);
+      if (ci >= 0) shadowCasters.splice(ci, 1);
+      shadowGens.forEach(function (g) {
+        try {
+          if (g.removeShadowCaster) g.removeShadowCaster(m);
+        } catch (e) {}
+        try {
+          var rl = g.getShadowMap() &&
+            g.getShadowMap().renderList;
+          if (rl) {
+            var ri = rl.indexOf(m);
+            if (ri >= 0) rl.splice(ri, 1);
+          }
+        } catch (e) {}
+      });
+      try { m.dispose(); } catch (e) {}
+    });
+    var nodes = [];
+    try {
+      nodes = root.getDescendants ? root.getDescendants() : [];
+    } catch (e) {}
+    nodes.reverse().forEach(function (n) {
+      try { n.dispose(); } catch (e) {}
+    });
+    try { root.dispose(); } catch (e) {}
+  }
   function buildHouseClone(clone) {
+    /* one body per clone: never build a second copy
+       over a live root, and build hidden so a body
+       that throws halfway is never seen standing
+       at its build spot (v7.433) */
+    if (clone.ready && clone.root) return;
+    if (clone.root) disposeCloneBody(clone);
     clone.root = new TransformNode(clone.key, scene);
     clone.root.position.set(OX - clone.x, 0, clone.z - OZ);
     clone.root.rotation.y =
       Math.atan2(-Math.cos(clone.dir), Math.sin(clone.dir));
+    clone.root.setEnabled(false);
     clone.node = new TransformNode(clone.key + "Model", scene);
     clone.node.parent = clone.root;
     var baseScale = 1.86 / 6.238;
@@ -12449,6 +12731,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         var cn = srcNode && map.get(srcNode);
         if (cn) bone.linkTransformNode(cn);
       });
+      clone._skeleton = skel;
       clone.node.getChildMeshes().forEach(function (m) {
         if (m.skeleton) m.skeleton = skel;
       });
@@ -12517,6 +12800,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     else clone.node.scaling.set(baseScale, baseScale, baseScale);
     clone.node.rotation.y = 0;
     clone.ready = true;
+    if (!clone.remote) clone.root.setEnabled(true);
     if (clone.remote) {
       clone.root.setEnabled(false);
       mpMakeNamePlate(clone);
@@ -12526,7 +12810,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         if (f.p === clone) f.root = clone.root;
       });
   }
+  var houseClonesLoadPromise = null;
   function loadHouseConstantines() {
+    /* idempotent: a second pass would build a second
+       copy of every body over the first (v7.433) */
+    if (houseClonesLoadPromise) return houseClonesLoadPromise;
     if (!p5Node || !p5Skeleton) return Promise.resolve();
     /* Chunked so the Loading movie keeps painting; the
        core queue job (and therefore entry) waits for all
@@ -12535,7 +12823,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       return cloneLoadRank(a) - cloneLoadRank(b);
     });
     var i = 0;
-    return new Promise(function (resolve) {
+    houseClonesLoadPromise = new Promise(function (resolve) {
       (function step() {
         var end = Math.min(list.length, i + 6);
         for (; i < end; i++) {
@@ -12550,14 +12838,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
                hide it rather than leave a statue. */
             if (!list[i].ready && !list[i]._buildRetried) {
               list[i]._buildRetried = true;
-              if (list[i].root) {
-                try { list[i].root.dispose(); } catch (e2) {}
-                list[i].root = null; list[i].node = null;
-              }
+              disposeCloneBody(list[i]);
               list.push(list[i]);
-            } else if (list[i].root && !list[i].ready &&
-                !isGiant(list[i]) && !isSkyFlyer(list[i])) {
-              list[i].root.setEnabled(false);
+            } else if (list[i].root && !list[i].ready) {
+              /* second failure: no statue. Giants/flyers
+                 keep their (hidden) root so the orbit
+                 continues; everyone else is disposed
+                 outright (v7.433) */
+              if (isGiant(list[i]) || isSkyFlyer(list[i]))
+                list[i].root.setEnabled(false);
+              else disposeCloneBody(list[i]);
             }
           }
         }
@@ -12566,6 +12856,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         resolve();
       })();
     });
+    return houseClonesLoadPromise;
   }
 
   function cloneByKey(key) {
@@ -12758,8 +13049,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (!p) { mpOwnTag.plate.setEnabled(false); return; }
     mpOwnTag.plate.setEnabled(true);
     mpOwnTag.plate.position.set(OX - p.x,
-      (p._groundY || 0) + (p._rootY || 0) +
-        (p.height || 1.86) + 0.22,
+      isSkyFlyer(p)
+        ? (p._groundY || 0) + (p.height || 1.86) * 0.35 + 0.22
+        : (p._groundY || 0) + (p._rootY || 0) +
+            (p.height || 1.86) + 0.22,
       p.z - OZ);
   }
   function mpRemoteClones() {
@@ -12911,6 +13204,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
          even if building them threw halfway (ready never
          set). Otherwise the half-built body stands at its
          build spot forever while its pair orbits. */
+      if (isAirBody(clone) &&
+          typeof playControlled === "function" &&
+          playControlled(clone)) {
+        updatePlayAirClone(clone, dt, now);
+        return;
+      }
       if (isGiant(clone)) {
         if (clone.root) updateGiantOrbit(clone, dt, now);
         return;
@@ -13851,9 +14150,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return { x: rect.left + v.x / rw * rect.width,
              y: rect.top + v.y / rh * rect.height, depth: v.z };
   }
-  function dragPick(e) {
+  function dragPick(e, forPlayPick) {
     var best = null;
-    allWalkers().forEach(function (p) {
+    (forPlayPick ? playPickPeople() : allWalkers())
+      .forEach(function (p) {
       /* v7.384 (Shoma 2026-12-19 11:05 "勝手にきあぬに
          なる"): the controlled body is centred and large in
          third person too, and its generous pick threshold
@@ -13871,8 +14171,21 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (p.mode === "drag" || p._houseEvent) return;
       var gy = (p._groundY || 0) + (p._dragY || 0) +
         (p._floatY || 0) + (p._rootY || 0);
-      var feet = dragProject(p.x, gy, p.z);
-      var head = dragProject(p.x, gy + (p.height || 1.86), p.z);
+      var feet, head;
+      if (isSkyFlyer(p)) {
+        /* Prone Superman body: the pick segment runs
+           tail-to-head along the flight direction at body
+           altitude, not feet-to-head standing up. */
+        var halfLen = (p.height || 1.86) * 0.42;
+        var fdx = Math.cos(p.dir), fdz = Math.sin(p.dir);
+        feet = dragProject(p.x - fdx * halfLen, gy,
+          p.z - fdz * halfLen);
+        head = dragProject(p.x + fdx * halfLen, gy,
+          p.z + fdz * halfLen);
+      } else {
+        feet = dragProject(p.x, gy, p.z);
+        head = dragProject(p.x, gy + (p.height || 1.86), p.z);
+      }
       if (!feet || !head) return;
       var vx = head.x - feet.x, vy = head.y - feet.y;
       var len2 = vx * vx + vy * vy || 1;
@@ -13882,8 +14195,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
                          e.clientY - (feet.y + vy * t));
       // finger-sized target, generous for a real thumb on a
       // small on-screen person (v7.30's 36px was too strict
-      // at normal camera distance -- Shoma could not grab)
-      var thresh = Math.max(52, Math.sqrt(len2) * 0.42);
+      // at normal camera distance -- Shoma could not grab).
+      // A giant's segment is ten times tall: the ordinary
+      // 0.42 ratio would swallow every nearby tap, so his
+      // width follows his body instead (same rule as the
+      // shell-side giant tap).
+      var segLen = Math.sqrt(len2);
+      var thresh = isGiant(p)
+        ? Math.max(52, Math.min(110, segLen * 0.16))
+        : isSkyFlyer(p)
+          ? Math.max(48, Math.min(90, segLen * 0.34))
+          : Math.max(52, segLen * 0.42);
       if (d > thresh) return;
       var score = d - (1 - feet.depth) * 6; // nearer wins ties
       if (!best || score < best.score) best = { p: p, score: score };
@@ -20848,14 +21170,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        updatePlayCamera owns it every frame. */
     var playFirst = camMode === "play" &&
       playState.view === "first";
+    var playAir = camMode === "play" &&
+      typeof playState !== "undefined" &&
+      isAirBody(playClone());
     if (!playFirst) {
       camera.target.x = Math.max(-35, Math.min(25, camera.target.x));
       camera.target.z = Math.max(-21, Math.min(29, camera.target.z));
-      camera.target.y = Math.max(0.15, Math.min(2.6, camera.target.y));
+      camera.target.y = Math.max(0.15,
+        Math.min(playAir ? 24 : 2.6, camera.target.y));
     }
     camera.radius = Math.max(
       (camMode === "free" || camMode === "doll") ? 3 : 0.9,
-      Math.min(40, camera.radius));
+      Math.min(75, camera.radius));
     camera.inertialRadiusOffset = 0; // v5.17: zoom never coasts
     camera.beta = Math.max(
       playFirst ? PLAY_FIRST_BETA_MIN : 0.18, Math.min(
@@ -20898,7 +21224,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function viewIsSane() {
     var tx = OX - camera.target.x, tz = camera.target.z + OZ;
-    return camera.radius >= 5 && camera.radius <= 40 &&
+    return camera.radius >= 5 && camera.radius <= 75 &&
       camera.beta <= 1.2 && tx > -14 && tx < 50 && tz > -14 && tz < 40;
   }
   function camPos() {
@@ -21508,8 +21834,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       camRadius: 2.8 };
     var p = e.get();
     return { key: e.key, x: p.x,
-      y: (p.y || 0) + (p._groundY || 0) + (p._dragY || 0) +
-        (p.camY || 1.25),
+      y: isAirBody(p) ? airTargetY(p)
+        : (p.y || 0) + (p._groundY || 0) + (p._dragY || 0) +
+            (p.camY || 1.25),
       z: p.z, dir: p.dir, camRadius: p.camRadius || 2.8,
       height: p.height || 1.86 };
   }
@@ -21633,7 +21960,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return m;
   }
   function updatePlayPickRings(now) {
-    var list = playPick ? allWalkers().filter(playPickEligible) : [];
+    var list = playPick
+      ? playPickPeople().filter(playPickEligible) : [];
     var pulse = 1 + 0.12 * Math.sin(now * 0.006);
     for (var i = 0; i < Math.max(list.length, playPickRings.length); i++) {
       var ring = playPickRing(i);
@@ -21641,8 +21969,17 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var p = list[i];
       var gy = (p._groundY || 0) + (p._dragY || 0) +
         (p._floatY || 0) + (p._rootY || 0);
-      ring.position.set(OX - p.x, gy + 0.04, p.z - OZ);
-      ring.scaling.set(pulse, pulse, 1);
+      /* The 0.85m ring is invisible on an 18.6m giant and
+         lost under a prone flyer: scale it to the body
+         and ride it at the body's own height. */
+      var ringScale = isGiant(p) ? 7
+        : isSkyFlyer(p)
+          ? Math.max(1.6, (p.height || 1.86) * 0.75 / 0.85)
+          : 1;
+      var ringY = isSkyFlyer(p) ? gy - 0.25 : gy + 0.04;
+      ring.position.set(OX - p.x, ringY, p.z - OZ);
+      ring.scaling.set(ringScale * pulse,
+        ringScale * pulse, Math.max(1, ringScale * 0.55));
       ring.setEnabled(true);
     }
   }
@@ -21677,6 +22014,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     playPick = false;
     updatePlayPickRings(0);
     setCamMode("play");
+    savePeople();
     return true;
   }
   /* Switchable playable character (Shoma 2026-12-18 23:23):
@@ -21705,6 +22043,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     pyr16: 1, pyr17: 1, pyr18: 1, pyr19: 1, pyr20: 1,
     pyr21: 1, pyr22: 1, pyr23: 1, pyr24: 1
   };
+  /* Flying bodies are possessable too (Shoma 2026-12-19
+     18:20): register every giant/flyer definition, so a
+     ring that grows later keeps its saved selection. */
+  HOUSE_CLONES.forEach(function (c) {
+    if (/^houseGiant[0-9]*$/.test(c.key) ||
+        /^skyFlyer[0-9]+$/.test(c.key))
+      PLAY_KEYS[c.key] = 1;
+  });
   var PLAY_NAMES = {
     person4: "きっちりした住人"
   };
@@ -21733,6 +22079,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function playReleaseNpc(p, now) {
     if (!p) return;
+    if (isAirBody(p)) {
+      beginOrbitReturn(p, now);
+      var cfg = airOrbitConfig(p);
+      p.mode = cfg.mode;
+      p.speedGoal = cfg.speed;
+      p.goal = null; p.path = []; p.finalGoal = null;
+      var an = playNode(p);
+      if (an) an.setEnabled(true);
+      return;
+    }
     p.speedGoal = 0; p.goal = null; p.path = [];
     p.finalGoal = null;
     if (p.mode === "walk" || p.mode === "turn") p.mode = "idle";
@@ -21748,6 +22104,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (p === person5 && p.readPhase) cancelReading();
     p.readPhase = null;
     p.goal = null; p.path = []; p.finalGoal = null;
+    if (isAirBody(p)) {
+      /* Keep altitude/pose/light: capture the orbit slot
+         instead of dropping the body to the ground. */
+      p._rootY = 0; p._dragY = 0;
+      capturePlayAir(p, performance.now());
+      return;
+    }
     p.speedGoal = 0; p.mode = "idle";
     p._rootY = 0; p._dragY = 0;
   }
@@ -21789,6 +22152,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     playTakeOver(p);
     resetPlayInput();
     camera.alpha = -p.dir;
+    if (isAirBody(p) && playState.view !== "first") {
+      camera.beta = Math.max(0.55,
+        Math.min(1.20, camera.beta));
+      camera.radius = playAirRadius(p);
+    }
     clearCamInertia();
     syncPlayUI();
     updatePlayCamera(0);
@@ -21863,12 +22231,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         camera.beta = 1.50; camera.radius = 3;
       } else {
         camera.beta = 1.05;
-        camera.radius = playState.thirdRadius || 3.2;
+        camera.radius = p && isAirBody(p)
+          ? playAirRadius(p)
+          : (playState.thirdRadius || 3.2);
       }
     } else if (playState.view === "first") {
       camera.radius = 3;
       camera.beta = Math.max(PLAY_FIRST_BETA_MIN,
         Math.min(PLAY_FIRST_BETA_MAX, camera.beta));
+    } else if (p && isAirBody(p)) {
+      var airR = p.camRadius || 9;
+      camera.radius = camera.radius < airR * 0.55
+        ? playAirRadius(p)
+        : Math.max(1.6, Math.min(40, camera.radius));
+      camera.beta = Math.max(0.35, Math.min(1.25, camera.beta));
     } else {
       camera.radius = Math.max(1.6, Math.min(6, camera.radius));
       camera.beta = Math.max(0.35, Math.min(1.25, camera.beta));
@@ -21901,9 +22277,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         playState.view, playState.seated);
   }
   function togglePlayView() {
+    var curBody = playClone();
     if (playState.view === "third") {
-      playState.thirdRadius =
-        Math.max(1.6, Math.min(6, camera.radius));
+      if (curBody && isAirBody(curBody)) {
+        if (!playState.airRadius) playState.airRadius = {};
+        playState.airRadius[playState.key] =
+          Math.max(1.6, Math.min(40, camera.radius));
+      }
+      else
+        playState.thirdRadius =
+          Math.max(1.6, Math.min(6, camera.radius));
       playState.view = "first";
       camera.beta = Math.max(1.15,
         Math.min(PLAY_FIRST_BETA_MAX, camera.beta + 0.42));
@@ -21912,7 +22295,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       playState.view = "third";
       camera.beta = Math.max(0.55,
         Math.min(1.20, camera.beta - 0.42));
-      camera.radius = playState.thirdRadius || 3.2;
+      camera.radius = curBody && isAirBody(curBody)
+        ? playAirRadius(curBody)
+        : (playState.thirdRadius || 3.2);
     }
     applyPlayBetaLimits();
     clearCamInertia();
@@ -22003,6 +22388,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function togglePlaySit() {
     var p = playClone();
     if (!p || playState.seatAnim || playState.sewerAnim) return;
+    if (isAirBody(p)) {
+      showPlayHint("飛んでいる間は座れない。");
+      return;
+    }
     if (sewerToggle(p)) return;
     if (p.mode === "drag" || p.mode === "perch") {
       showPlayHint("降りてから座れる。");
@@ -22352,21 +22741,35 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       camera.radius = 3;
       camera.beta = Math.max(PLAY_FIRST_BETA_MIN,
         Math.min(PLAY_FIRST_BETA_MAX, camera.beta));
-      var eyeY = (p._groundY || 0) + (p._dragY || 0) +
-        (p._rootY || 0) + (p.height || 1.86) * 0.87;
+      var eyeX = p.x, eyeZ = p.z, eyeY;
+      if (isSkyFlyer(p)) {
+        /* Prone body: eyes at the head, a little above
+           the flight line, not a standing height over it. */
+        var headOff = (p.height || 1.86) * 0.38;
+        eyeX += Math.cos(p.dir) * headOff;
+        eyeZ += Math.sin(p.dir) * headOff;
+        eyeY = (p._groundY || 0) + 0.25;
+      } else {
+        eyeY = (p._groundY || 0) + (p._dragY || 0) +
+          (p._rootY || 0) + (p.height || 1.86) * 0.87;
+      }
       var sb = Math.sin(camera.beta);
       camera.target.set(
-        OX - p.x - 3 * sb * Math.cos(camera.alpha),
+        OX - eyeX - 3 * sb * Math.cos(camera.alpha),
         eyeY - 3 * Math.cos(camera.beta),
-        p.z - OZ - 3 * sb * Math.sin(camera.alpha));
+        eyeZ - OZ - 3 * sb * Math.sin(camera.alpha));
     } else {
       camera.radius = Math.max(1.6,
-        Math.min(playState.inSewer ? 2.6 : 6, camera.radius));
+        Math.min(playState.inSewer ? 2.6
+          : isAirBody(p)
+            ? Math.max(12, (p.camRadius || 9) * 1.45)
+            : 6, camera.radius));
       camera.beta = Math.max(0.35,
         Math.min(1.25, camera.beta));
       var tx = OX - p.x;
-      var ty = (p._groundY || 0) + (p._dragY || 0) +
-        (p._rootY || 0) + (p.camY || 1.25);
+      var ty = isAirBody(p) ? airTargetY(p)
+        : (p._groundY || 0) + (p._dragY || 0) +
+            (p._rootY || 0) + (p.camY || 1.25);
       var tz = p.z - OZ;
       var k = dt > 0 ? 1 - Math.exp(-dt * 9) : 1;
       camera.target.x += (tx - camera.target.x) * k;
@@ -22423,7 +22826,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (performance.now() - d.at > 400) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14)
       return;
-    var p = dragPick(e);
+    var p = dragPick(e, true);
     if (p) pickPlayCharacter(p);
   }, true);
 
@@ -23764,7 +24167,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     playSwitchTo: function (key) {
       if (camMode !== "play") setCamMode("play");
       var target = null;
-      allWalkers().forEach(function (w) {
+      playPickPeople().forEach(function (w) {
         if ((w.key || w._key) === key) target = w;
       });
       if (target) switchPlayCharacter(target);
@@ -23784,6 +24187,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         x: +p.x.toFixed(2), z: +p.z.toFixed(2),
         dir: +(p.dir || 0).toFixed(3),
         speed: +(p.speedCur || 0).toFixed(2),
+        y: +(p._groundY || 0).toFixed(2),
+        air: isAirBody(p), mode: p.mode,
         seated: !!playState.seated,
         inSewer: !!playState.inSewer,
         picking: !!playPick,
@@ -24694,7 +25099,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (L >= 3 && bonfireGen.getShadowMap().resetRefreshCounter)
         bonfireGen.getShadowMap().resetRefreshCounter();
     }
-    shadows.getShadowMap().refreshRate = L >= 3 ? 0 : L === 2 ? 3 : L === 1 ? 2 : 1; /* v7.67: safe level = render once, 10s refresh in updateEnvironment */
+    shadows.getShadowMap().refreshRate = L >= 3 ? (LOT_MODE ? 2 : 0) : L === 2 ? 3 : L === 1 ? 2 : 1; /* v7.67 safe level render-once; v7.433 lot mode keeps the sun map moving with the giants */
     if (L >= 3 && shadows.getShadowMap().resetRefreshCounter) shadows.getShadowMap().resetRefreshCounter();
     reflectionTextures.forEach(function (t) {
       /* v7.124: never 0 -- refreshRate 0 renders once and

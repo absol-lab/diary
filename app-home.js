@@ -3004,11 +3004,22 @@ function renderHome(){
   };
   var pmDown = null;
   wrap.addEventListener('pointerdown', function (e) {
-    pmDown = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
+    var picking = false;
+    try {
+      picking = !!(window.HVWorld && window.HVWorld.getPlayState &&
+        window.HVWorld.getPlayState().picking);
+    } catch (err) {}
+    pmDown = { x: e.clientX, y: e.clientY, t: Date.now(),
+      id: e.pointerId, picking: picking };
   }, true);
   wrap.addEventListener('pointerup', function (e) {
     var d = pmDown; pmDown = null;
     if (!d || d.id !== e.pointerId) return;
+    /* Character-search tap: selection only. Without this
+       the same tap also screamed (giant) or started the
+       pyramid chorus; the picking flag is captured on
+       pointerdown because possession clears it on up. */
+    if (d.picking) return;
     if (Date.now() - d.t > 400) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14) return;
     if (pmPhoto || !window.HVWorld || !window.HVWorld.getState) return;
