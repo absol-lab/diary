@@ -2340,7 +2340,7 @@ function renderHome(){
     (state.houseConstantines || []).forEach(function (c) {
       push(c.key, c, { clip: c.currentClip || c.clip,
         height: c.height || 1.86, remote: !!c.remote,
-        giant: !!c.giant });
+        giant: !!c.giant, flyer: !!c.flyer });
     });
     return out;
   }
@@ -2500,9 +2500,8 @@ function renderHome(){
   function pmShowHouseSpeech(speech) {
     /* v7.403 (Shoma 2026-12-19 15:54-15:55): residents do
        not speak on their own -- no ambient speech, no house
-       event speech, no bubble unless tapped. The tap path
-       below (pyramid line + voice, thought bubble) is the
-       only way a bubble appears. */
+       event speech, no bubble at all (v7.410 pyramid, v7.414 everyone).
+       Tapping plays voices only. */
     return false;
     if (!speech || !speech.key || !speech.text) return false;
     if (speech.id && speech.id <= pmHouseSpeechLastId) return false;
@@ -2592,6 +2591,7 @@ function renderHome(){
   var pmGiantCtx = null;
   window.HVGiantPreload = function () {
     try { pmGiantScreamLoad(false); } catch (e) {}
+    try { pmKenkaLoad(false); } catch (e) {}
   };
   /* v7.404 (Shoma 2026-12-19 16:01): tapping the giant
      Constantine makes him scream. The adopted clip is the
@@ -2708,6 +2708,119 @@ function renderHome(){
       pmGiantScreamLoad(true);
     } catch (e) {}
   }
+
+  /* v7.410 (Shoma 2026-12-19 16:13, 16:26): tapping any
+     pyramid Constantine makes everybody speak over each
+     other. The kid on top keeps his Japanese
+     exhausted line; the other 29 each shout one of five
+     fighting-tone clips at random (chosen 2026-12-19
+     16:25-16:26), staggered a little so they pile up
+     instead of landing as one voice. The clips are
+     rights-ambiguous MyInstants uploads, so they live
+     only in the non-public Drive relay file
+     damplow-kenka-voices.json and are cached on the
+     device after the first fetch; the public code
+     carries only the fetch path, which is traceable, so
+     this is not completely private. Repeated taps stop
+     the previous chorus and start again. */
+  var pmKenkaBufs = null, pmKenkaLoading = false,
+    pmKenkaWant = false, pmKenkaSrcs = [];
+  function pmKenkaPlayNow() {
+    try {
+      if (typeof soundOn !== 'undefined' && !soundOn) return;
+      if (typeof currentView !== 'undefined' &&
+          currentView !== 'home') return;
+      var ctx = pmGiantScreamContext();
+      if (!ctx || !pmKenkaBufs || !pmKenkaBufs.length) return;
+      pmKenkaSrcs.forEach(function (src) {
+        try { src.stop(); } catch (e) {}
+      });
+      pmKenkaSrcs = [];
+      var voices = 29; /* pyramid 30 minus the kid on top */
+      for (var i = 0; i < voices; i++) {
+        var buf = pmKenkaBufs[Math.floor(
+          Math.random() * pmKenkaBufs.length)];
+        var src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.playbackRate.value = 0.94 + Math.random() * 0.12;
+        var g = ctx.createGain();
+        g.gain.value = 0.34;
+        src.connect(g); g.connect(ctx.destination);
+        (function (s2) {
+          s2.onended = function () {
+            var at = pmKenkaSrcs.indexOf(s2);
+            if (at >= 0) pmKenkaSrcs.splice(at, 1);
+          };
+        })(src);
+        pmKenkaSrcs.push(src);
+        src.start(ctx.currentTime + Math.random() * 0.55);
+      }
+    } catch (e) {}
+  }
+  function pmKenkaLoad(playAfter) {
+    if (pmKenkaBufs) {
+      if (playAfter) pmKenkaPlayNow();
+      return;
+    }
+    if (playAfter) pmKenkaWant = true;
+    if (pmKenkaLoading) return;
+    pmKenkaLoading = true;
+    function decodeAll(text) {
+      try {
+        var clips = JSON.parse(text).clips || [];
+        var ctx = pmGiantScreamContext();
+        if (!ctx || !clips.length) {
+          pmKenkaLoading = false; return;
+        }
+        var jobs = clips.map(function (clip) {
+          var bin = atob(clip.b64);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++)
+            bytes[i] = bin.charCodeAt(i);
+          return ctx.decodeAudioData(bytes.buffer);
+        });
+        Promise.all(jobs).then(function (bufs) {
+          pmKenkaBufs = bufs;
+          pmKenkaLoading = false;
+          if (pmKenkaWant) {
+            pmKenkaWant = false;
+            pmKenkaPlayNow();
+          }
+        }).catch(function () { pmKenkaLoading = false; });
+      } catch (e) { pmKenkaLoading = false; }
+    }
+    var cached = null;
+    try { cached = localStorage.getItem('damplow.kenkaVoices.v1'); }
+    catch (e) {}
+    if (cached) { decodeAll(cached); return; }
+    if (typeof relayCall !== 'function' ||
+        typeof relayReady !== 'function' || !relayReady()) {
+      pmKenkaLoading = false;
+      return;
+    }
+    relayCall('get', 'damplow-kenka-voices.json')
+      .then(function (got) {
+        var c = got.content || '';
+        var ok = false;
+        try { ok = !!(JSON.parse(c).clips || []).length; }
+        catch (e) {}
+        if (ok) {
+          try {
+            localStorage.setItem('damplow.kenkaVoices.v1', c);
+          } catch (e) {}
+          decodeAll(c);
+        } else {
+          pmKenkaLoading = false;
+        }
+      })
+      .catch(function () { pmKenkaLoading = false; });
+  }
+  function pmPlayKenkaChorus() {
+    try {
+      if (typeof soundOn !== 'undefined' && !soundOn) return;
+      pmKenkaLoad(true);
+    } catch (e) {}
+  }
   var pmDown = null;
   wrap.addEventListener('pointerdown', function (e) {
     pmDown = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
@@ -2726,7 +2839,7 @@ function renderHome(){
     var people = pmPeople(state);
     var best = null, bestScore = 1e9;
     people.forEach(function (p) {
-      if (p.remote) return;
+      if (p.remote || p.flyer) return;
       var head = pmProject(state, p.x, (p.y || 0) + (p.height || 1.86) * 0.97, p.z,
         rect.width, rect.height);
       var feet = pmProject(state, p.x, p.y || 0, p.z,
@@ -2757,16 +2870,17 @@ function renderHome(){
       pmPlayGiantScream();
     }
     else if (best && state.pyramid) {
-      /* v7.400 (Shoma 2026-12-19 14:57): tapping a pyramid
-         Keanu makes him say exactly this; v7.401 adds the
-         deep husky voice with the bubble */
-      var kidJa = best.person.key === 'houseKid';
-      pmShowBubble(best.person, state, best.head.x, best.head.y,
-        'speech', 6000, kidJa ? 'もう完全に疲れ切った。'
-          : "I'm completely exhausted.");
-      pmPlayExhausted(kidJa);
+      /* v7.410 (Shoma 2026-12-19 16:09, 16:13, 16:26):
+         no speech bubble; whoever is tapped, everybody
+         speaks over each other -- the kid on top in
+         Japanese, the other 29 shouting fighting-tone
+         clips at random */
+      pmCloseBubble();
+      pmPlayExhausted(true);
+      pmPlayKenkaChorus();
     }
-    else if (best) pmShowBubble(best.person, state, best.head.x, best.head.y);
+    /* v7.414 (Shoma 2026-12-19 16:09): no bubble at all --
+       tapping anyone else shows nothing; voices only */
     else pmCloseBubble();
   }, true);
 

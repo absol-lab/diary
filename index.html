@@ -70,7 +70,7 @@
   reset();
 })();
 </script>
-<meta name="app-version" content="7.408">
+<meta name="app-version" content="7.414">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -277,6 +277,11 @@ body.city-open:not(.lock-gate-open):not(.boot-settings-open) #pillnav{display:fl
     #008080;
   -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none}
 #splash.boot.hide{opacity:0;pointer-events:none}
+/* temporary (Shoma 2026-12-19 16:27): start screen
+   and Loading off for now, restore later. The switch is
+   window.DAMPLOW_BOOT_SCREENS_OFF right after <body>;
+   setting it false brings both screens back unchanged. */
+body.damplow-boot-screens-off #splash.boot{display:none!important}
 #splash.boot.hide .boot-scene,#splash.boot.hide .boot-home-title{display:none!important}
 .boot-window{flex:0 1 auto;width:min(88vw,368px);max-width:100%;box-sizing:border-box;padding:3px;
   border:2px solid;border-color:#dfdfdf #000 #000 #dfdfdf;
@@ -589,6 +594,18 @@ body.boot-feedback-open #pillnav,body.boot-feedback-open #fab{display:none!impor
 </style>
 </head>
 <body data-theme="sumi" data-fontsize="standard" data-fontfamily="mincho">
+<script>/* temporary boot-screens-off (Shoma
+   2026-12-19 16:27: start screen and Loading off for
+   now, restore later). Flip this one switch to false
+   to restore both screens exactly as they were; no
+   markup or boot code is removed. While it is on the
+   app auto-starts, enters as soon as the essential
+   scripts land, and the world / sync / update check
+   finish in the background. The personal-sections
+   password and the friend/unconnected personal-hidden
+   form are unchanged. */
+window.DAMPLOW_BOOT_SCREENS_OFF=true;
+if(window.DAMPLOW_BOOT_SCREENS_OFF)document.body.classList.add('damplow-boot-screens-off');</script>
 <script>try{var r=localStorage.getItem('diaryStandalone.data.v1');if(r){var s=(JSON.parse(r)||{}).settings;if(s){document.body.dataset.theme='sumi';if(s.fontSize)document.body.dataset.fontsize=s.fontSize;if(s.fontFamily)document.body.dataset.fontfamily=s.fontFamily;}}}catch(e){}
 try{
   /* v6.95 guest share link: #damplow-guest=<base64url JSON>.
@@ -715,6 +732,7 @@ try{
      when the photo changes, so an old saved photo can
      never show. */
   (function(){
+    if(window.DAMPLOW_BOOT_SCREENS_OFF) return; /* no start screen, no photo fetch */
     var FILE='damplow-start-photo-v3.json';
     var CACHE='damplow-start-photo-v2';
     var LS='damplow.startPhoto.v3';
@@ -891,6 +909,7 @@ try{
       reload=document.getElementById('bootReload'), cancelBtn=document.getElementById('bootCancel'),
       startBtn=document.getElementById('bootStart'), settingsBtn=document.getElementById('bootSettings'),
       feedbackBtn=document.getElementById('bootFeedback');
+    var bootScreensOff=!!window.DAMPLOW_BOOT_SCREENS_OFF; /* temporary */
     var versionEl=document.getElementById('bootVersion');
     var currentVersion=null;
     try{ var vm=document.querySelector('meta[name="app-version"]');
@@ -940,6 +959,8 @@ try{
         !!(relay0&&relay0.secret&&!relay0.guest);
       syncDone=!syncRequired;
     }catch(e){}
+    if(bootScreensOff){ startUnlockWanted=false;
+      startUnlockDone=true; firstLoginRequired=false; }
     function ensureBootSync(){
       if(startUnlockBlocking()) return; /* v7.54: no sync before password */
       /* v7.137 (Shoma 2026-12-17 20:51: Loading stuck at 98%
@@ -1162,7 +1183,7 @@ try{
     function showHome(){
       loading=false;
       bootVideoStop(); bootClipPick();
-      bootClipLoad(bootClip).catch(function(){});
+      if(!bootScreensOff) bootClipLoad(bootClip).catch(function(){});
       if(sp){ sp.classList.remove('loading'); sp.classList.add('home');
         sp.setAttribute('aria-label','Damplow'); }
       if(title) title.textContent='Damplow';
@@ -1182,7 +1203,7 @@ try{
       if(cancelBtn) cancelBtn.hidden=false;
       if(reload) reload.hidden=true;
       render();
-      bootVideoPlay();
+      if(!bootScreensOff) bootVideoPlay(); /* no loading movie */
     }
     /* v6.80 (Shoma 09:00-09:01): loading movie restored.
        A random scene each time -- The Shining car scene
@@ -1404,6 +1425,7 @@ try{
        land (4s cap so the clip is never held hostage). */
     bootClipPick();
     (function(){
+      if(bootScreensOff) return; /* no loading clip fetch */
       var started=false;
       function go(){
         if(started) return; started=true;
@@ -1809,6 +1831,8 @@ try{
     }
     function fail(){
       essentialError=true; loading=false;
+      if(bootScreensOff){ document.body.classList.remove('damplow-boot-screens-off');
+        if(sp){ sp.classList.remove('home','hide'); sp.classList.add('loading'); } }
       stopLoadingAudio(); holdBootMusic();
       if(status) status.textContent='ERROR';
       if(cancelBtn) cancelBtn.hidden=true;
@@ -1863,6 +1887,17 @@ try{
          models settled or provably unavailable, then stable
          rendered frames. Cancel remains available. */
       ensureBootSync();
+      if(bootScreensOff&&scripts&&!done&&!entered&&!essentialError){
+        if(syncRequired&&!syncDone) syncWaived=true;
+        done=true;
+        stopLoadingAudio();
+        window.__damplowBootMusicHeld=false;
+        if(bootMusic){ bootMusic.wanted=true; bootMusic.held=false;
+          if(bootMusic.ready){ try{ bootMusic.audio.currentTime=0; }catch(e){} } }
+        try{ if(window.HVBGM&&HVBGM.startGesture) HVBGM.startGesture(); }catch(e){}
+        hideSplash();
+        return;
+      }
       if(scripts&&world&&update&&syncRequired&&!syncDone&&!syncWaived&&!syncFailed&&status&&loading)
         status.textContent='同期中…';
       if(done||entered||!scripts||!update||!world||essentialError||!loading||!startUnlockDone||(!syncDone&&!syncWaived)) return;
@@ -2033,6 +2068,7 @@ try{
       if(!entered&&bootMusic){ try{ bootMusic.audio.pause(); }catch(e){} }
     }
     function playLoadingAudio(){
+      if(bootScreensOff) return false; /* no loading sound */
       var la=bootLoadingAudio; if(!la) return false;
       la.wanted=true;
       if(document.hidden) return false;
@@ -2807,6 +2843,8 @@ try{
         }
       }
       function tickInner(){
+        if(entered){ if(window.HVWorld&&HVWorld.setWarmup)
+          HVWorld.setWarmup(false); world=true; return; }
         if(world&&!worldWaived) return;
         var cv=document.getElementById('hvWorldCanvas');
         var ready=!!(window.HVWorld&&cv&&cv.width>40&&cv.height>40);
@@ -2924,7 +2962,7 @@ try{
     /* v7.399: the start photo is shown by the tiny early
        script right after the splash markup (see there);
        the old late prepareStartPhoto() is gone. */
-    prepareLoadingAudio(); /* v7.150: loading track first */
+    if(!bootScreensOff) prepareLoadingAudio(); /* v7.150: loading track first; off with Loading */
     prepareBootMusic();
     showHome(); render();
     /* v7.148 (Shoma 2026-12-17 22:12): start screen back.
@@ -2935,7 +2973,12 @@ try{
        of parking on the title again. */
     try{
       var auto=sessionStorage.getItem('damplow.autoStart');
-      if(auto){
+      if(bootScreensOff&&auto!=='settings'){
+        /* temporary: straight in, no START tap. An
+           ERROR-reload into settings still lands there. */
+        if(auto) sessionStorage.removeItem('damplow.autoStart');
+        setTimeout(function(){ startLoading('home'); },0);
+      }else if(auto){
         sessionStorage.removeItem('damplow.autoStart');
         setTimeout(function(){
           if(auto==='settings') openSettings();
