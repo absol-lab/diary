@@ -2592,6 +2592,7 @@ function renderHome(){
   window.HVGiantPreload = function () {
     try { pmGiantScreamLoad(false); } catch (e) {}
     try { pmKenkaLoad(false); } catch (e) {}
+    try { pmExhaustedTierLoad(false); } catch (e) {}
   };
   /* v7.404 (Shoma 2026-12-19 16:01): tapping the giant
      Constantine makes him scream. The adopted clip is the
@@ -2712,7 +2713,8 @@ function renderHome(){
   /* v7.410 (Shoma 2026-12-19 16:13, 16:26): tapping any
      pyramid Constantine makes everybody speak over each
      other. The kid on top keeps his Japanese
-     exhausted line; the other 29 each shout one of five
+     exhausted line, the second tier (2x2) says it too
+     (v7.416), and the other 25 each shout one of five
      fighting-tone clips at random (chosen 2026-12-19
      16:25-16:26), staggered a little so they pile up
      instead of landing as one voice. The clips are
@@ -2736,7 +2738,7 @@ function renderHome(){
         try { src.stop(); } catch (e) {}
       });
       pmKenkaSrcs = [];
-      var voices = 29; /* pyramid 30 minus the kid on top */
+      var voices = 25; /* pyramid 30 minus kid and second tier 4 */
       for (var i = 0; i < voices; i++) {
         var buf = pmKenkaBufs[Math.floor(
           Math.random() * pmKenkaBufs.length)];
@@ -2821,6 +2823,84 @@ function renderHome(){
       pmKenkaLoad(true);
     } catch (e) {}
   }
+  /* v7.416 (Shoma 2026-12-19 16:37): the second tier
+     from the top (the 2x2 = 4 bodies under the kid)
+     also says the Japanese exhausted line. Same adopted
+     clip as the kid, played four times staggered a
+     little with slight pitch variation so the four pile
+     up as a chorus; the remaining 25 (3x3 + 4x4) keep
+     the fighting-tone shouts. Repeated taps stop the
+     previous four and start again. */
+  var pmExhaustedTierBuf = null, pmExhaustedTierLoading = false,
+    pmExhaustedTierWant = false, pmExhaustedTierSrcs = [];
+  function pmExhaustedTierPlayNow() {
+    try {
+      if (typeof soundOn !== 'undefined' && !soundOn) return;
+      if (typeof currentView !== 'undefined' &&
+          currentView !== 'home') return;
+      var ctx = pmGiantScreamContext();
+      if (!ctx || !pmExhaustedTierBuf) return;
+      pmExhaustedTierSrcs.forEach(function (src) {
+        try { src.stop(); } catch (e) {}
+      });
+      pmExhaustedTierSrcs = [];
+      var voices = 4; /* second tier: 2x2 under the kid */
+      for (var i = 0; i < voices; i++) {
+        var src = ctx.createBufferSource();
+        src.buffer = pmExhaustedTierBuf;
+        src.playbackRate.value = 0.97 + i * 0.02;
+        var g = ctx.createGain();
+        g.gain.value = 0.42;
+        src.connect(g); g.connect(ctx.destination);
+        (function (s2) {
+          s2.onended = function () {
+            var at = pmExhaustedTierSrcs.indexOf(s2);
+            if (at >= 0) pmExhaustedTierSrcs.splice(at, 1);
+          };
+        })(src);
+        pmExhaustedTierSrcs.push(src);
+        src.start(ctx.currentTime + i * 0.09);
+      }
+    } catch (e) {}
+  }
+  function pmExhaustedTierLoad(playAfter) {
+    if (pmExhaustedTierBuf) {
+      if (playAfter) pmExhaustedTierPlayNow();
+      return;
+    }
+    if (playAfter) pmExhaustedTierWant = true;
+    if (pmExhaustedTierLoading) return;
+    pmExhaustedTierLoading = true;
+    fetch('exhausted-voice-ja-b64.js?v=7405')
+      .then(function (r) { return r.text(); })
+      .then(function (t) {
+        var m = t.match(/"([A-Za-z0-9+/=]+)"/);
+        var ctx = pmGiantScreamContext();
+        if (!m || !ctx) {
+          pmExhaustedTierLoading = false; return;
+        }
+        var bin = atob(m[1]);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++)
+          bytes[i] = bin.charCodeAt(i);
+        return ctx.decodeAudioData(bytes.buffer)
+          .then(function (buf) {
+            pmExhaustedTierBuf = buf;
+            pmExhaustedTierLoading = false;
+            if (pmExhaustedTierWant) {
+              pmExhaustedTierWant = false;
+              pmExhaustedTierPlayNow();
+            }
+          });
+      })
+      .catch(function () { pmExhaustedTierLoading = false; });
+  }
+  function pmPlayExhaustedSecondTier() {
+    try {
+      if (typeof soundOn !== 'undefined' && !soundOn) return;
+      pmExhaustedTierLoad(true);
+    } catch (e) {}
+  }
   var pmDown = null;
   wrap.addEventListener('pointerdown', function (e) {
     pmDown = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
@@ -2873,10 +2953,12 @@ function renderHome(){
       /* v7.410 (Shoma 2026-12-19 16:09, 16:13, 16:26):
          no speech bubble; whoever is tapped, everybody
          speaks over each other -- the kid on top in
-         Japanese, the other 29 shouting fighting-tone
+         Japanese, the second tier under him saying it
+         too, and the other 25 shouting fighting-tone
          clips at random */
       pmCloseBubble();
       pmPlayExhausted(true);
+      pmPlayExhaustedSecondTier();
       pmPlayKenkaChorus();
     }
     /* v7.414 (Shoma 2026-12-19 16:09): no bubble at all --
