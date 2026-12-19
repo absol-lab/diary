@@ -293,8 +293,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         for (var ix = 0; ix < n; ix++) {
           PYRAMID[PYRAMID_KEYS[idx++]] = {
             x: 12 + (ix - (n - 1) / 2) * 0.95,
-            z: 8.5 + (iz - (n - 1) / 2) * 0.95,
-            y: li * 1.48
+            z: 8.5 + (iz - (n - 1) / 2) * 1.02,
+            y: li * 0.66, layer: li
           };
         }
     });
@@ -344,16 +344,117 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (p._until != null && p._until < now) p._until = now;
       p._safeX = slot.x; p._safeZ = slot.z;
       p._rotY = 0; p._rotTarget = 0; p._baseRotY = 0;
-      if ((key === "person4" || key === "person5") &&
-          now > (p._pyrNextDig || 0)) {
-        p.digUntil = now + 6000 + Math.random() * 6000;
-        p._pyrNextDig = p.digUntil + 8000 + Math.random() * 8000;
-      }
+      if (p.digUntil) p.digUntil = 0; // supporting, not digging
       if (p._collider) { p._collider.x = slot.x; p._collider.z = slot.z; }
       var root = pyramidRootOf(p, key);
       if (root) {
         root.position.set(OX - slot.x, slot.y, slot.z - OZ);
         root.rotation.x = 0; root.rotation.y = 0;
+      }
+    });
+  }
+
+  /* v7.402 (Shoma 2026-12-19 15:36-15:37): human-pyramid
+     posture from his reference photo -- lower tiers on
+     all fours supporting, upper tiers on the backs below,
+     the kid standing on top with arms raised. No model
+     here has a crawl / all-fours clip (person5, person3
+     and person4 payloads checked 2026-12-19), so the pose
+     is a bone overlay on top of the Idle sway, applied
+     after animations like applyDropKickPose: hips pitch
+     the torso horizontal, thighs counter-pitch so knees
+     drop under the hips, calves fold back along the
+     surface, upper arms counter-pitch to vertical so
+     hands plant under the shoulders. A small tremble
+     runs through the supporting bodies. Possessed /
+     dragged bodies are not pinned, so they stand and
+     move normally; release returns the body to its slot
+     and posture. Tier step is 0.66m (back height; hands/knees
+     measured touching at root offset -0.58). */
+  var PYR_BONES = {
+    person3: { hips: "Hip", spine: "Waist", spine2: "Spine02",
+      neck: "NeckTwist01", head: "Head",
+      uaL: "L_Upperarm", faL: "L_Forearm",
+      uaR: "R_Upperarm", faR: "R_Forearm",
+      thL: "L_Thigh", caL: "L_Calf",
+      thR: "R_Thigh", caR: "R_Calf" },
+    person4: { hips: "pelvis", spine: "spine_01",
+      spine2: "spine_03", neck: "neck_01", head: "head",
+      uaL: "upperarm_l", faL: "lowerarm_l",
+      uaR: "upperarm_r", faR: "lowerarm_r",
+      thL: "thigh_l", caL: "calf_l",
+      thR: "thigh_r", caR: "calf_r" }
+  };
+  var PYR_BONES_P5 = { hips: "mixamorig:Hips",
+    spine: "mixamorig:Spine", spine2: "mixamorig:Spine2",
+    neck: "mixamorig:Neck", head: "mixamorig:Head",
+    uaL: "mixamorig:LeftArm", faL: "mixamorig:LeftForeArm",
+    uaR: "mixamorig:RightArm", faR: "mixamorig:RightForeArm",
+    thL: "mixamorig:LeftUpLeg", caL: "mixamorig:LeftLeg",
+    thR: "mixamorig:RightUpLeg", caR: "mixamorig:RightLeg" };
+  function pyramidBonesOf(p, key) {
+    if (key === "person3")
+      return { map: PYR_BONES.person3,
+        bones: typeof c2Bones !== "undefined" ? c2Bones : null };
+    if (key === "person4")
+      return { map: PYR_BONES.person4,
+        bones: typeof hBones !== "undefined" ? hBones : null };
+    if (key === "person5")
+      return { map: PYR_BONES_P5,
+        bones: typeof p5Bones !== "undefined" ? p5Bones : null };
+    return { map: PYR_BONES_P5, bones: p.bones || null };
+  }
+  function applyPyramidPose(now) {
+    if (!LOT_MODE) return;
+    var list = [];
+    if (typeof person3 !== "undefined") list.push(person3);
+    if (typeof person4 !== "undefined") list.push(person4);
+    if (typeof person5 !== "undefined") list.push(person5);
+    if (typeof houseConstantines !== "undefined" && houseConstantines)
+      houseConstantines.forEach(function (c) { list.push(c); });
+    var axisX = new Vector3(1, 0, 0);
+    var axisZ = new Vector3(0, 0, 1);
+    list.forEach(function (p) {
+      if (!pyramidPinned(p)) return;
+      var key = pyramidKeyOf(p), slot = PYRAMID[key];
+      var got = pyramidBonesOf(p, key);
+      if (!got.bones) return;
+      var B = got.bones, M = got.map;
+      function rot(name, axis, angle) {
+        var node = B[M[name]];
+        if (node) node.rotate(axis, angle, Space.WORLD);
+      }
+      var phase = 0;
+      for (var i = 0; i < key.length; i++)
+        phase += key.charCodeAt(i);
+      if (slot.layer >= 3) {
+        /* apex: standing, both arms raised in a V */
+        rot("uaL", axisZ, 2.55);
+        rot("uaR", axisZ, -2.55);
+        rot("faL", axisZ, 0.25);
+        rot("faR", axisZ, -0.25);
+        rot("head", axisX, -0.18);
+        return;
+      }
+      var tremble = Math.sin(now * 0.021 + phase) * 0.012 +
+        Math.sin(now * 0.047 + phase * 2.3) * 0.006;
+      rot("hips", axisX, 1.30 + tremble);
+      rot("spine", axisX, 0.10);
+      rot("spine2", axisX, 0.06);
+      rot("neck", axisX, -0.55);
+      rot("head", axisX, -0.15);
+      rot("thL", axisX, -1.02);
+      rot("thR", axisX, -1.02);
+      rot("caL", axisX, 1.30);
+      rot("caR", axisX, 1.30);
+      rot("uaL", axisX, -1.42 - tremble);
+      rot("uaR", axisX, -1.42 - tremble);
+      rot("faL", axisX, 0.22);
+      rot("faR", axisX, 0.22);
+      var root = pyramidRootOf(p, key);
+      if (root) {
+        root.position.y = slot.y - 0.58;
+        root.position.z = slot.z - OZ - 0.18;
       }
     });
   }
@@ -376,27 +477,32 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     Object.keys(clone.clips).forEach(function (n) {
       var g = clone.clips[n];
-      if (n === "Walking") {
+      if (n === "Moonwalk") {
         if (!g.isPlaying) g.start(true, 1.0);
-        /* foot travel matches the ground: 8.5m/s at ratio 1
-           for a 10x body, so 3.0m/s needs ratio 3/8.5 */
-        g.speedRatio = GIANT_ORBIT.speed / 8.5;
+        /* v7.402 (Shoma 2026-12-19 15:38): the giant
+           moonwalks around the pyramid. Foot travel
+           matches the ground: measuring the Moonwalk
+           clip's planted foot in the payload, it slides
+           back ~0.455m per half cycle at normal scale,
+           ~3.19m/s at ratio 1 for a 10x body, so the
+           3.0m/s orbit needs ratio 3/3.19 */
+        g.speedRatio = GIANT_ORBIT.speed / 3.19;
         g.setWeightForAllAnimatables(1);
       } else g.setWeightForAllAnimatables(0);
     });
     clone.weight = 1;
     /* v7.401 (Shoma 2026-12-19 15:21-15:22): Godzilla
-       footsteps, timed to the giant's actual stride. The
-       Walking clip is 1.067s; measuring the foot bones in
-       the payload, the left foot strikes at phase ~0.37
-       and the right at ~0.85 of the cycle. At speedRatio
-       3/8.5 the cycle lasts ~3.02s, so a step lands every
-       ~1.51s / ~4.53m of orbit -- the sound follows the
-       clip phase itself, never a separate timer, so it
-       cannot drift from the feet. The shell plays the
-       real Godzilla step clip (relay) with a CC0 heavy
-       impact fallback. */
-    var wg = clone.clips.Walking;
+       footsteps, timed to the giant's actual stride.
+       v7.402: the clip is Moonwalk (1.067s); measuring
+       the foot bones in the payload, the left foot is
+       lowest / planted at phase ~0.45 and the right at
+       ~0.85. At speedRatio 3/3.19 the cycle lasts
+       ~1.13s, so a step lands every ~0.57s / ~1.7m of
+       orbit -- the sound follows the clip phase itself,
+       never a separate timer, so it cannot drift from
+       the feet. The shell plays the real Godzilla step
+       clip (relay) with a CC0 heavy impact fallback. */
+    var wg = clone.clips.Moonwalk;
     if (wg && wg.animatables && wg.animatables[0] &&
         wg.to > wg.from) {
       var phase = (wg.animatables[0].masterFrame - wg.from) /
@@ -405,7 +511,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (clone._stepPhase != null &&
           typeof window !== "undefined" && window.HVGiantStep) {
         var prevPhase = clone._stepPhase;
-        [0.37, 0.85].forEach(function (cp) {
+        [0.45, 0.85].forEach(function (cp) {
           var crossed = prevPhase < cp && phase >= cp ||
             (phase < prevPhase &&
               (cp > prevPhase || cp <= phase));
@@ -480,12 +586,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { key: "housePlayer", clip: "Idle", x: 7.0, z: 13.2,
       dir: -Math.PI / 2, room: "entrance", player: true,
       repertoire: ["Idle"] },
-    { key: "houseGiant", clip: "Walking", x: 16.6, z: 8.5,
+    { key: "houseGiant", clip: "Moonwalk", x: 16.6, z: 8.5,
       dir: Math.PI / 2, room: "living", persona: "giant",
       height: 18.6, camY: 12.5, camRadius: 28, cruise: 3.0,
       scale: [2.9817, 2.9817, 2.9817], colliderR: 1.7,
-      walkClip: "Walking", walkNatural: 8.5,
-      repertoire: ["Walking"] },
+      walkClip: "Moonwalk", walkNatural: 3.19,
+      repertoire: ["Moonwalk"] },
     /* Multiplayer prototype (Shoma 2026-12-18 17:13): two
        remote bodies, same model tinted, hidden until a peer
        is in the room. Never NPCs, never saved. */
@@ -11897,6 +12003,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         clone.speedGoal = 0; clone.speedCur = 0; clone.blend = 0;
         if (clone.mode === "walk" || clone.mode === "turn")
           clone.mode = "idle";
+        /* v7.402: supporting / apex bodies hold the
+           human-pyramid posture; Idle sway underneath,
+           no repertoire cycling */
+        if (clone._cur !== "Idle" && clone.clips.Idle) {
+          clone._prev = clone._cur; clone._cur = "Idle";
+          clone._fade = 0;
+          var ig = clone.clips.Idle;
+          ig.stop();
+          ig.start(true, 0.9 + Math.random() * 0.18,
+            ig.from + Math.random() * (ig.to - ig.from) * 0.4,
+            ig.to);
+        }
+        clone._until = now + 4000;
       }
       // The pervert always keeps a clear distance from the brat.
       var kidClone = cloneByKey("houseKid");
@@ -23194,6 +23313,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     applyReadingIK();
     resolveCollisions();
     applyPyramidPin(performance.now());
+    applyPyramidPose(performance.now());
   });
 
   /* v5.77 (Shoma): people continue where they were, plus
