@@ -1463,7 +1463,7 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
   #view-settings .setrow{margin-top:8px}
   #view-settings .btn{padding:7px 12px;font-size:13px;line-height:1.25;
     margin:2px 4px 2px 0;white-space:nowrap}
-  #view-settings .textin{padding:8px 10px;font-size:14px}
+  #view-settings .textin{padding:8px 10px;font-size:16px}
   #view-settings .syncstat{font-size:13px;line-height:1.4}
 }
 
@@ -1630,7 +1630,7 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
   .mcomposebtn{ width:36px; height:36px; min-height:36px; }
   .memosearchrow input{ height:34px; border-radius:0; background:#fff;
     border:1px solid; border-color:var(--fmt-sunken);
-    box-shadow:inset 1px 1px 0 #000000; font-size:13px; }
+    box-shadow:inset 1px 1px 0 #000000; font-size:16px; }
 
   /* ---- 家計簿 ---- */
   .mn-tabs{ gap:6px; padding:2px 2px 10px; }

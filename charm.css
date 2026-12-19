@@ -229,7 +229,7 @@
 #view-charm .diagfoot { margin:22px 0 12px; }
 #view-charm .diagbtn { display:block; width:100%; min-height:52px; background:var(--accent); color:var(--bg); border:none; border-radius:12px; font-size:15px; font-weight:700; letter-spacing:.06em; cursor:pointer; font-family: inherit; }
 #view-charm .diagmsg { font-size:12.5px; line-height:1.6; color:var(--text); margin-top:10px; text-align:center; }
-#view-charm .diagstr { width:100%; box-sizing:border-box; margin-top:10px; min-height:64px; background:var(--bg2); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:9px 11px; font-size:12px; font-family: inherit; }
+#view-charm .diagstr { width:100%; box-sizing:border-box; margin-top:10px; min-height:64px; background:var(--bg2); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:9px 11px; font-size:16px; font-family: inherit; }
 #view-charm .stmain { border:1px solid var(--accent); }
 #view-charm .stquest { display:flex; align-items:center; gap:10px; padding:9px 4px; border-bottom:1px solid var(--line); }
 #view-charm .stcheck { flex:0 0 auto; width:24px; height:24px; border-radius:50%; border:1.5px solid var(--muted); background:none; color:var(--bg); cursor:pointer; font-size:13px; line-height:1; padding:0; -webkit-touch-callout:none; user-select:none; }

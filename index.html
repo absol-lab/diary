@@ -2,75 +2,17 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>
-/* v7.311 (Shoma 2026-12-18 14:19): the whole page got pinch /
-   double-tap / input-focus zoomed and could not be brought back.
-   Refuse page zoom everywhere except the in-app zoom surfaces
-   (house/city canvas camera, photo mode), and re-assert scale 1
-   on reopen, return, rotation and after leaving an input so a
-   zoom left over from an older version does not survive. */
-(function damplowZoomGuard(){
-  var meta=document.querySelector('meta[name="viewport"]');
-  var CONTENT='width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
-  function intended(t){
-    return !!(t && t.closest && t.closest(
-      'canvas,.hv-room-wrap,#scStage,.pmind-photo,[data-allow-zoom]'));
-  }
-  function reset(){
-    try{
-      if(meta && meta.getAttribute('content')!==CONTENT)
-        meta.setAttribute('content',CONTENT);
-      else if(meta){ /* re-apply so iOS drops a leftover scale */
-        meta.setAttribute('content','width=device-width, initial-scale=1, viewport-fit=cover');
-        meta.setAttribute('content',CONTENT);
-      }
-      if(window.visualViewport && window.visualViewport.scale>1.01)
-        window.scrollTo(0,0);
-    }catch(e){}
-  }
-  ['gesturestart','gesturechange','gestureend'].forEach(function(n){
-    document.addEventListener(n,function(e){
-      if(!intended(e.target)) e.preventDefault();
-    },{passive:false});
-  });
-  document.addEventListener('touchmove',function(e){
-    if(e.touches && e.touches.length>1 && !intended(e.target))
-      e.preventDefault();
-  },{passive:false});
-  var lastTap=0,lastX=0,lastY=0;
-  document.addEventListener('touchend',function(e){
-    if(intended(e.target)) return;
-    var t=e.changedTouches && e.changedTouches[0]; if(!t) return;
-    var now=Date.now();
-    if(now-lastTap<350 && Math.abs(t.clientX-lastX)<40 &&
-       Math.abs(t.clientY-lastY)<40){
-      /* second rapid tap on a plain surface: no double-tap zoom.
-         Buttons keep their click (touch-action already covers
-         them); only non-interactive surfaces are swallowed. */
-      if(!(e.target.closest && e.target.closest(
-        'button,input,textarea,select,a,[contenteditable]')))
-        e.preventDefault();
-      lastTap=0;
-    }else{ lastTap=now; lastX=t.clientX; lastY=t.clientY; }
-  },{passive:false});
-  window.addEventListener('pageshow',reset);
-  window.addEventListener('orientationchange',function(){
-    setTimeout(reset,50); setTimeout(reset,350);
-  });
-  document.addEventListener('visibilitychange',function(){
-    if(!document.hidden) reset();
-  });
-  document.addEventListener('focusout',function(e){
-    var t=e.target;
-    if(t && (t.tagName==='INPUT'||t.tagName==='TEXTAREA'||
-             t.tagName==='SELECT'||t.isContentEditable))
-      setTimeout(reset,60);
-  });
-  reset();
-})();
+/* v7.443 (Shoma 2026-12-20): the v7.311 zoom guard sealed page
+   zoom with viewport maximum-scale / user-scalable=no plus
+   gesture prevention. That method is retired: pinch zoom
+   stays, and the input-focus auto-zoom it was fighting is
+   prevented at the root by keeping every input/textarea/
+   select at 16px or more (floor rule in boot-critical CSS
+   below and in app.css). */
 </script>
-<meta name="app-version" content="7.442">
+<meta name="app-version" content="7.443">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -258,6 +200,9 @@ try{ localStorage.removeItem('damplow.startDafoeB64'); }catch(e){}
 html,body,body *{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important;-webkit-user-drag:none}
 /* v6.99 (Shoma 2026-12-16 10:54-10:55): long-press text selection OFF everywhere, editing surfaces included */
 input,textarea,select,[contenteditable="true"],[contenteditable=""]{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important}
+/* v7.443: inputs >=16px or iOS auto-zooms on focus and stays zoomed.
+   Floor only -- larger inputs keep their size; pinch zoom stays. */
+input,textarea,select,[contenteditable]{font-size:max(16px,1em)}
 img,a{-webkit-touch-callout:none!important}
 /* v6.97 (Shoma 2026-12-16 10:46): the pill tabs stay visible
    under the password (calculator) screen too. */

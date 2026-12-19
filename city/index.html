@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- Dampcity standalone (Shoma 2026-12-19 14:29): city only,
      split out as its own app. The shared city code lives one
      level up (../city.js, ../app-sc2000.js) so this app and
@@ -14,7 +14,7 @@
      clips, Godzilla audio) stays in the non-public relay
      and is fetched material-only; it is never in this repo. -->
 <base href="../">
-<meta name="app-version" content="7.442">
+<meta name="app-version" content="7.443">
 <title>Dampcity</title>
 <meta name="application-name" content="Dampcity">
 <meta name="apple-mobile-web-app-title" content="Dampcity">
@@ -33,6 +33,8 @@
   html,body{margin:0;padding:0;height:100%;background:#008080;overflow:hidden;
     font-family:"W95FA","PixelMplus12","DotGothic16","MS PGothic",sans-serif;
     -webkit-touch-callout:none}
+  /* v7.443: inputs >=16px or iOS auto-zooms on focus; pinch stays. */
+  input,textarea,select,[contenteditable]{font-size:max(16px,1em)}
   /* no pill tabs in the standalone app: the city fills the
      whole screen instead of leaving the 48px tab strip */
   body.dampcity-standalone #simCity{
@@ -54,7 +56,7 @@
     display:flex;justify-content:space-between;align-items:center}
   #dampcityConnect .body{padding:12px;font-size:14px;line-height:1.55}
   #dampcityConnect input{width:100%;box-sizing:border-box;padding:9px 8px;
-    font-family:inherit;font-size:14px;border:2px solid;
+    font-family:inherit;font-size:16px;border:2px solid;
     border-color:#808080 #fff #fff #808080;background:#fff;color:#111}
   #dampcityConnect button{font-family:inherit;font-size:14px;padding:7px 16px;
     background:#c0c0c0;color:#111;border:2px solid;
@@ -72,7 +74,7 @@
    relay getter. No personal sync code is loaded, and the
    relay getter below can only read damplow-*.json material
    files -- it has no write path at all. */
-var APP_VERSION='7.442';
+var APP_VERSION='7.443';
 window.__damplowCityStandalone=true;
 function damplowDeveloperMode(){
   try{ return localStorage.getItem('damplow.appMode.v1')==='developer'; }
