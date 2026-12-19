@@ -4734,6 +4734,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             m.isPickable = false;
             m.receiveShadows = true;
             m.metadata = { noReflect: true, fl: "lower" };
+            /* v7.368: floor visibility is set here, at
+               registration, instead of rescanning every
+               grouped mesh after the payload lands. */
+            m.setEnabled(floorMode !== "2F");
             if (m.material) m.material = windowMaterial(m);
             /* No shadow caster: sash meshes contain their
                glass primitive, so casting made a solid pane
@@ -4779,9 +4783,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       /* v7.367: windows arrive after the first wall/floor
          apply; without this their ghost/floor state was
          whatever the clone defaults were until the camera
-         happened to move (floating windows, Shoma 06:53). */
-      applyFloor(); wallGen++; updateWalls(true);
-      refreshReflectionLists();
+         happened to move (floating windows, Shoma 06:53).
+         v7.368 (house freeze): do not run the full floor
+         scan + forced wall rewrite + reflection-list rebuild
+         synchronously in the payload callback while the
+         house is on screen. Floor visibility was set per
+         mesh above; bumping the generation makes the next
+         render frame recompute ghost state once, and the
+         periodic mesh-count signature refreshes reflection
+         lists. */
+      wallGen++;
     }).catch(function (e) {
       /* payload failed: the old frame/glass fallback stays */
       windowState.error = String(e && e.message || e);
@@ -18732,6 +18743,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // unused since the v5.11 free camera passes through walls)
   // removed to keep the shipped bundle under the push limit.
   var lastWallKey = "";
+  var lastWallAt = 0;
   function updateWalls(force) {
     sanitizeCamera();
     // v5.11 (Shoma, 2026-12-14): the free camera passes through
@@ -18743,17 +18755,41 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var tgtPlanX = OX - camera.target.x, tgtPlanZ = camera.target.z + OZ;
     /* v5.75 lightweight: this used to rewrite every wall
        material every frame. Ghost state only depends on where
-       the camera/target are (5cm granularity), the mode and
-       the glass alpha, so identical frames cost one key build,
-       and material state is only written on an actual flip. */
+       the camera/target are, the mode and the glass alpha, so
+       identical frames cost one key build, and material state
+       is only written on an actual flip.
+       v7.368 (house freeze, Shoma 07:23): the key used 0.1m
+       camera/target granularity, so a drifting person camera
+       or any camera move recomputed every wall/window/roof
+       entry on most frames; shared window materials could
+       then be rewritten pass after pass, dirtying Babylon
+       materials/effects continuously. Ghost planes already
+       have 0.4m hysteresis, so 0.25m camera / 0.5m target
+       granularity plus a 120ms non-force throttle loses no
+       visible state. Toggles/floor changes still force. */
     var key = camMode === "surveil"
       ? "surveil|" + wallMode + "|" + floorMode + "|" + wallGen
       : [camMode, wallMode, floorMode, wallGen,
-        Math.round(camPlanX * 10), Math.round(camPlanZ * 10),
-        Math.round(cam.y * 10), Math.round(tgtPlanX * 10),
-        Math.round(tgtPlanZ * 10), glassBaseAlpha.toFixed(2)].join("|");
+        Math.round(camPlanX * 4), Math.round(camPlanZ * 4),
+        Math.round(cam.y * 4), Math.round(tgtPlanX * 2),
+        Math.round(tgtPlanZ * 2), glassBaseAlpha.toFixed(2)].join("|");
     if (!force && key === lastWallKey) return;
+    var wallNow = performance.now();
+    if (!force && wallNow - lastWallAt < 120) return;
+    lastWallAt = wallNow;
     lastWallKey = key;
+    /* Desired material state is collected first and applied
+       once per material at the end. A material shared by
+       several entries (window units/submaterials) therefore
+       receives exactly one resolved write per pass instead
+       of flipping between entry targets. */
+    var wallMatWant = {}, wallMatOrder = [];
+    function queueWallMat(mat, alpha, mode, depth) {
+      if (!mat) return;
+      var id = mat.uniqueId;
+      if (!wallMatWant[id]) wallMatOrder.push(mat);
+      wallMatWant[id] = { alpha: alpha, mode: mode, depth: depth };
+    }
     function insideRect(r) {
       return camPlanX > r[0] && camPlanX < r[2] &&
         camPlanZ > r[1] && camPlanZ < r[3];
@@ -18776,6 +18812,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var signed = w.dir * (coord - w.plane);
       var beyond = signed > (w.ghost ? -0.4 : 0.4);
       var visible = floorMode === "both" || floorMode === w.group;
+      /* Disabled fallback units and floor-hidden entries do
+         not need material writes until a forced reapply. */
+      if (!force && (!visible ||
+          (w.mesh.isEnabled && !w.mesh.isEnabled()))) return;
       /* v7.325 (Shoma 17:02): no wall ghosting while
          playing. Ghosted walls (alpha 0.10) left window
          units at alpha 0.4 floating/overlapping through
@@ -18806,16 +18846,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var wantDepth = !!(w.noDepthWrite || ghost);
       var wantGroup = w.keepRenderGroup
         ? w.mesh.renderingGroupId : (ghost ? 1 : 0);
-      if (w.ghost !== ghost || w.material.alpha !== targetAlpha ||
-          w.material.transparencyMode !== wantMode ||
-          w.material.disableDepthWrite !== wantDepth ||
-          w.mesh.renderingGroupId !== wantGroup) {
-        w.ghost = ghost;
-        w.material.alpha = targetAlpha;
-        w.material.transparencyMode = wantMode;
-        w.material.disableDepthWrite = wantDepth;
+      w.ghost = ghost;
+      queueWallMat(w.material, targetAlpha, wantMode, wantDepth);
+      if (w.mesh.renderingGroupId !== wantGroup)
         w.mesh.renderingGroupId = wantGroup;
-      }
     });
     /* v5.75 (Shoma: room walls barely transparent, cannot see
        in): interior walls ghost too, but only the ones between
@@ -18826,6 +18860,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     intWalls.forEach(function (w) {
       var rect = BLD_RECTS[w.bld] || BLD_RECTS.main;
       var visible = floorMode === "both" || floorMode === w.group;
+      if (!force && !visible) return;
       var ghost = false;
       if (wallMode === "auto" && camMode !== "surveil" &&
           camMode !== "play" && visible) {
@@ -18860,15 +18895,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ? StandardMaterial.MATERIAL_ALPHABLEND
         : StandardMaterial.MATERIAL_OPAQUE;
       var wantDepth = ghost;
-      if (w.ghost !== ghost ||
-          w.material.alpha !== (ghost ? INT_ALPHA : 1) ||
-          w.material.transparencyMode !== wantMode ||
-          w.material.disableDepthWrite !== wantDepth) {
-        w.ghost = ghost;
-        w.material.alpha = ghost ? INT_ALPHA : 1;
-        w.material.transparencyMode = wantMode;
-        w.material.disableDepthWrite = wantDepth;
-      }
+      w.ghost = ghost;
+      queueWallMat(w.material, ghost ? INT_ALPHA : 1,
+        wantMode, wantDepth);
     });
     /* v7.328: roofs ghost away when the camera is above
        or inside the house in dollhouse/person views, so
@@ -18881,18 +18910,23 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var hnRoofGhost = wallMode === "auto" &&
       camMode !== "play" && camMode !== "surveil" &&
       (camAbove || camInsideAny);
-    hnRoofMats.forEach(function (m) {
-      var target = hnRoofGhost ? 0.3 : 1;
-      var wantMode = hnRoofGhost
-        ? StandardMaterial.MATERIAL_ALPHABLEND
-        : StandardMaterial.MATERIAL_OPAQUE;
-      var wantDepth = hnRoofGhost;
-      if (m.alpha !== target ||
-          m.transparencyMode !== wantMode ||
-          m.disableDepthWrite !== wantDepth) {
-        m.alpha = target;
-        m.transparencyMode = wantMode;
-        m.disableDepthWrite = wantDepth;
+    if (force || floorMode === "both") {
+      hnRoofMats.forEach(function (m) {
+        var target = hnRoofGhost ? 0.3 : 1;
+        var wantMode = hnRoofGhost
+          ? StandardMaterial.MATERIAL_ALPHABLEND
+          : StandardMaterial.MATERIAL_OPAQUE;
+        queueWallMat(m, target, wantMode, hnRoofGhost);
+      });
+    }
+    wallMatOrder.forEach(function (m) {
+      var want = wallMatWant[m.uniqueId];
+      if (m.alpha !== want.alpha ||
+          m.transparencyMode !== want.mode ||
+          m.disableDepthWrite !== want.depth) {
+        m.alpha = want.alpha;
+        m.transparencyMode = want.mode;
+        m.disableDepthWrite = want.depth;
       }
     });
     transparentSides = Object.keys(sides).sort();
@@ -20187,11 +20221,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       groups[g].forEach(function (m) {
         var fl = m.metadata && m.metadata.fl;
         if (!fl) return;
-        m.setEnabled(fl === "site" || fl === "base" ||
+        var wantEnabled = fl === "site" || fl === "base" ||
           (fl === "roof" ? floorMode === "both"
             : floorMode === "both" ||
               (floorMode === "1F" && fl === "lower") ||
-              (floorMode === "2F" && fl === "upper")));
+              (floorMode === "2F" && fl === "upper"));
+        if (m.isEnabled() !== wantEnabled) m.setEnabled(wantEnabled);
       });
     });
     editItems.forEach(placeEditRoot);
@@ -21582,7 +21617,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       syncButtons();
     }
     ensureFloorSeg();
-    setInterval(ensureFloorSeg, 1500);
+    /* v7.368: no 1.5s watchdog interval. The toolbar is built
+       once here (own buttons are removed/rebuilt above, other
+       scripts only append), so a perpetual timer only added
+       wake-ups next to the render loop. */
     mkBtn("視点リセット", function () { window.HVWorld.resetCamera(); }, HV_ICON.reset);
     // v5.78: no light button -- home settings are consolidated
     // in the panel beside the Video Player button
