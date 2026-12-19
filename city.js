@@ -2810,6 +2810,20 @@ function boxIso(x,y,w,d,h,colors,inset,baseZ){
  heliSpotOverlay([A,B,C,D],x+w/2,y+d/2,bz+h,0,0,1);
  return {A:A,B:B,C:C,D:D};
 }
+/* v7.374: window pane as a parallelogram lying in the
+   wall plane: top/bottom edges run along the face's
+   bottom-edge direction (the iso slope), sides stay
+   vertical. fillRect panes stayed screen-axis-aligned
+   while walls slope, so windows floated off the facade. */
+function winQuad(faceP,faceQ,px,py,w,hh){
+ var ex=faceQ[0]-faceP[0],ey=faceQ[1]-faceP[1];
+ var el=Math.hypot(ex,ey)||1;ex/=el;ey/=el;
+ var hx=ex*w/2,hy=ey*w/2;
+ ctx.beginPath();
+ ctx.moveTo(px-hx,py-hy-hh/2);ctx.lineTo(px+hx,py+hy-hh/2);
+ ctx.lineTo(px+hx,py+hy+hh/2);ctx.lineTo(px-hx,py-hy+hh/2);
+ ctx.closePath();ctx.fill();
+}
 function windowsOn(faceP,faceQ,h,rows,cols,litSeed){
  // faceP->faceQ: bottom edge endpoints (screen), h: height px
  for(var r=0;r<rows;r++)for(var c=0;c<cols;c++){
@@ -2829,7 +2843,7 @@ function windowsOn(faceP,faceQ,h,rows,cols,litSeed){
     "255,214,140",0.42*_night);
    ctx.fillStyle="#ffe9b0";
   }else ctx.fillStyle=lit?"#ffd98a":"#2c3e50";
-  ctx.fillRect(px-s/2,py-s/2,s,s*1.25);
+  winQuad(faceP,faceQ,px,py,s,s*1.25);
  }
 }
 /* v7.297 (Shoma 2026-12-18 13:14): "when I pull back
@@ -2871,7 +2885,7 @@ function farWindowsOn(faceP,faceQ,h,rows,cols,seed,detail){
   var px=faceP[0]+(faceQ[0]-faceP[0])*uu;
   var py=faceP[1]+(faceQ[1]-faceP[1])*uu-h*vv;
   ctx.fillStyle=night>0.04?"#ffe9b0":"rgba(28,44,60,0.82)";
-  ctx.fillRect(px-ps/2,py-ps/2,ps,ps*1.25);
+  winQuad(faceP,faceQ,px,py,ps,ps*1.25);
  }
 }
 /* v7.170 (Shoma 2026-12-17 23:28): city trees were four
@@ -5027,7 +5041,7 @@ function drawStarkTower(x,y,a){
      lerpPt(f.quad[3],f.quad[2],wu),wv);
     var ws=Math.max(1.4,tw*0.045);
     ctx.fillStyle="rgba(255,214,140,"+(0.75*night)+")";
-    ctx.fillRect(wp[0]-ws/2,wp[1]-ws/2,ws,ws*1.3);
+    winQuad(f.quad[0],f.quad[1],wp[0],wp[1],ws,ws*1.3);
    }
   }
   ctx.restore();
