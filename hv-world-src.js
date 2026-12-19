@@ -263,6 +263,164 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      walled, with one entrance-like gate in the south wall. */
   var LOT_MODE = true;
   var LOT = { x1: 2, z1: 2, x2: 22, z2: 15, gateX: 7.0, gateHalf: 0.6 };
+  /* v7.400 (Shoma 2026-12-19 14:55-14:59): the Keanus are
+     stacked like a card tower on the lot flooring. They do
+     not move position; only their animation plays in place.
+     Possessing one is the only way that body moves, and it
+     returns to its slot when released. Around the tower,
+     ONE giant Constantine ten times normal height (18.6m)
+     walks a continuous orbit centred on the pyramid; he
+     alone walks.
+     v7.401 (Shoma 2026-12-19 15:19-15:20): make it a solid
+     pyramid, not a card tower -- bottom layer 4x4, then
+     3x3, then 2x2, and the kid alone on top (30 bodies).
+     The giant's orbit radius is 20m. The 21 extra bodies
+     are light clones (light:true): same 1-mesh model, but
+     only their primary/Idle/Walking clips are kept, they
+     cast no shadow, and their imported materials are
+     disposed in favour of the shared ones. */
+  var PYRAMID_KEYS = [
+    "pyr01", "pyr02", "pyr03", "pyr04", "pyr05", "pyr06", "pyr07", "pyr08", "pyr09", "pyr10", "pyr11", "pyr12", "person3", "housePlayer", "person5", "housePervert",
+    "pyr13", "pyr14", "pyr15", "pyr16", "pyr17", "pyr18", "houseTaunt", "houseGuitar", "houseCharleston",
+    "pyr19", "pyr20", "pyr21", "person4",
+    "houseKid"
+  ];
+  var PYRAMID = {};
+  (function () {
+    var layers = [4, 3, 2, 1], idx = 0;
+    layers.forEach(function (n, li) {
+      for (var iz = 0; iz < n; iz++)
+        for (var ix = 0; ix < n; ix++) {
+          PYRAMID[PYRAMID_KEYS[idx++]] = {
+            x: 12 + (ix - (n - 1) / 2) * 0.95,
+            z: 8.5 + (iz - (n - 1) / 2) * 0.95,
+            y: li * 1.48
+          };
+        }
+    });
+  })();
+  var GIANT_ORBIT = { cx: 12, cz: 8.5, r: 20, speed: 3.0 };
+  function pyramidKeyOf(p) {
+    if (!p) return null;
+    if (p.key) return p.key;
+    if (typeof person3 !== "undefined" && p === person3) return "person3";
+    if (typeof person4 !== "undefined" && p === person4) return "person4";
+    if (typeof person5 !== "undefined" && p === person5) return "person5";
+    return null;
+  }
+  function pyramidPinned(p) {
+    if (!LOT_MODE || !p || p.remote) return false;
+    if (!PYRAMID[pyramidKeyOf(p)]) return false;
+    if (p.mode === "drag" || p.mode === "perch") return false;
+    if (typeof playControlled === "function" && playControlled(p))
+      return false;
+    return true;
+  }
+  function pyramidRootOf(p, key) {
+    if (key === "person3") return person3Root;
+    if (key === "person4") return person4Root;
+    if (key === "person5") return person5Root;
+    return p.root || null;
+  }
+  function applyPyramidPin(now) {
+    if (!LOT_MODE) return;
+    var list = [];
+    if (typeof person3 !== "undefined") list.push(person3);
+    if (typeof person4 !== "undefined") list.push(person4);
+    if (typeof person5 !== "undefined") list.push(person5);
+    if (typeof houseConstantines !== "undefined" && houseConstantines)
+      houseConstantines.forEach(function (c) { list.push(c); });
+    list.forEach(function (p) {
+      if (!pyramidPinned(p)) return;
+      var key = pyramidKeyOf(p), slot = PYRAMID[key];
+      p.x = slot.x; p.z = slot.z; p.dir = Math.PI / 2;
+      p._groundY = slot.y; p._rootY = 0; p._dragY = 0; p._floatY = 0;
+      p.speedCur = 0; p.speedGoal = 0; p.blend = 0;
+      p.goal = null; p.path = []; p.finalGoal = null;
+      p._social = null; p._act = null; p._campSit = false;
+      p._campPending = null; p.readPhase = null;
+      if (p.mode !== "idle") p.mode = "idle";
+      p.modeUntil = now + 4000;
+      if (p._until != null && p._until < now) p._until = now;
+      p._safeX = slot.x; p._safeZ = slot.z;
+      p._rotY = 0; p._rotTarget = 0; p._baseRotY = 0;
+      if ((key === "person4" || key === "person5") &&
+          now > (p._pyrNextDig || 0)) {
+        p.digUntil = now + 6000 + Math.random() * 6000;
+        p._pyrNextDig = p.digUntil + 8000 + Math.random() * 8000;
+      }
+      if (p._collider) { p._collider.x = slot.x; p._collider.z = slot.z; }
+      var root = pyramidRootOf(p, key);
+      if (root) {
+        root.position.set(OX - slot.x, slot.y, slot.z - OZ);
+        root.rotation.x = 0; root.rotation.y = 0;
+      }
+    });
+  }
+  function updateGiantOrbit(clone, dt, now) {
+    if (clone._orbitA == null) clone._orbitA = 0;
+    clone._orbitA += dt * GIANT_ORBIT.speed / GIANT_ORBIT.r;
+    var a = clone._orbitA;
+    clone.x = GIANT_ORBIT.cx + Math.cos(a) * GIANT_ORBIT.r;
+    clone.z = GIANT_ORBIT.cz + Math.sin(a) * GIANT_ORBIT.r;
+    clone.dir = Math.atan2(Math.cos(a), -Math.sin(a));
+    clone.mode = "walk";
+    clone.speedCur = GIANT_ORBIT.speed;
+    clone.speedGoal = GIANT_ORBIT.speed;
+    clone.blend = 1; clone._groundY = 0;
+    clone._rootY = 0; clone._dragY = 0; clone.goal = null;
+    clone.path = []; clone.finalGoal = null; clone._social = null;
+    clone._safeX = clone.x; clone._safeZ = clone.z;
+    if (clone._collider) {
+      clone._collider.x = clone.x; clone._collider.z = clone.z;
+    }
+    Object.keys(clone.clips).forEach(function (n) {
+      var g = clone.clips[n];
+      if (n === "Walking") {
+        if (!g.isPlaying) g.start(true, 1.0);
+        /* foot travel matches the ground: 8.5m/s at ratio 1
+           for a 10x body, so 3.0m/s needs ratio 3/8.5 */
+        g.speedRatio = GIANT_ORBIT.speed / 8.5;
+        g.setWeightForAllAnimatables(1);
+      } else g.setWeightForAllAnimatables(0);
+    });
+    clone.weight = 1;
+    /* v7.401 (Shoma 2026-12-19 15:21-15:22): Godzilla
+       footsteps, timed to the giant's actual stride. The
+       Walking clip is 1.067s; measuring the foot bones in
+       the payload, the left foot strikes at phase ~0.37
+       and the right at ~0.85 of the cycle. At speedRatio
+       3/8.5 the cycle lasts ~3.02s, so a step lands every
+       ~1.51s / ~4.53m of orbit -- the sound follows the
+       clip phase itself, never a separate timer, so it
+       cannot drift from the feet. The shell plays the
+       real Godzilla step clip (relay) with a CC0 heavy
+       impact fallback. */
+    var wg = clone.clips.Walking;
+    if (wg && wg.animatables && wg.animatables[0] &&
+        wg.to > wg.from) {
+      var phase = (wg.animatables[0].masterFrame - wg.from) /
+        (wg.to - wg.from);
+      phase = phase - Math.floor(phase);
+      if (clone._stepPhase != null &&
+          typeof window !== "undefined" && window.HVGiantStep) {
+        var prevPhase = clone._stepPhase;
+        [0.37, 0.85].forEach(function (cp) {
+          var crossed = prevPhase < cp && phase >= cp ||
+            (phase < prevPhase &&
+              (cp > prevPhase || cp <= phase));
+          if (crossed) window.HVGiantStep(clone.x, clone.z);
+        });
+      }
+      clone._stepPhase = phase;
+    }
+    if (clone.root) {
+      clone.root.position.set(OX - clone.x, 0, clone.z - OZ);
+      clone.root.rotation.x = 0;
+      clone.root.rotation.y =
+        Math.atan2(-Math.cos(clone.dir), Math.sin(clone.dir));
+    }
+  }
   function lotInside(x, z, pad) {
     pad = pad || 0;
     return x >= LOT.x1 + pad && x <= LOT.x2 - pad &&
@@ -322,6 +480,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { key: "housePlayer", clip: "Idle", x: 7.0, z: 13.2,
       dir: -Math.PI / 2, room: "entrance", player: true,
       repertoire: ["Idle"] },
+    { key: "houseGiant", clip: "Walking", x: 16.6, z: 8.5,
+      dir: Math.PI / 2, room: "living", persona: "giant",
+      height: 18.6, camY: 12.5, camRadius: 28, cruise: 3.0,
+      scale: [2.9817, 2.9817, 2.9817], colliderR: 1.7,
+      walkClip: "Walking", walkNatural: 8.5,
+      repertoire: ["Walking"] },
     /* Multiplayer prototype (Shoma 2026-12-18 17:13): two
        remote bodies, same model tinted, hidden until a peer
        is in the room. Never NPCs, never saved. */
@@ -330,7 +494,70 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       tint: [0.62, 0.82, 1.18], repertoire: ["Idle"] },
     { key: "houseRemote2", clip: "Idle", x: 6.4, z: 13.2,
       dir: -Math.PI / 2, room: "entrance", remote: true,
-      tint: [1.18, 0.86, 0.58], repertoire: ["Idle"] }
+      tint: [1.18, 0.86, 0.58], repertoire: ["Idle"] },
+    { key: "pyr01", clip: "Idle", x: 10.575, z: 7.075,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Idle", "Idle"] },
+    { key: "pyr02", clip: "FoldArms", x: 11.525, z: 7.075,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["FoldArms", "Idle"] },
+    { key: "pyr03", clip: "Taunt", x: 12.475, z: 7.075,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Taunt", "Idle"] },
+    { key: "pyr04", clip: "Charleston", x: 13.425, z: 7.075,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Charleston", "Idle"] },
+    { key: "pyr05", clip: "Dancing", x: 10.575, z: 8.025,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Dancing", "Idle"] },
+    { key: "pyr06", clip: "Idle", x: 11.525, z: 8.025,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Idle", "Idle"] },
+    { key: "pyr07", clip: "Guitar", x: 12.475, z: 8.025,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Guitar", "Idle"] },
+    { key: "pyr08", clip: "FoldArms", x: 13.425, z: 8.025,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["FoldArms", "Idle"] },
+    { key: "pyr09", clip: "Reach", x: 10.575, z: 8.975,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Reach", "Idle"] },
+    { key: "pyr10", clip: "Taunt", x: 11.525, z: 8.975,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Taunt", "Idle"] },
+    { key: "pyr11", clip: "Idle", x: 12.475, z: 8.975,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Idle", "Idle"] },
+    { key: "pyr12", clip: "Dancing", x: 13.425, z: 8.975,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Dancing", "Idle"] },
+    { key: "pyr13", clip: "FoldArms", x: 11.050, z: 7.550,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["FoldArms", "Idle"] },
+    { key: "pyr14", clip: "Idle", x: 12.000, z: 7.550,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Idle", "Idle"] },
+    { key: "pyr15", clip: "Taunt", x: 12.950, z: 7.550,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Taunt", "Idle"] },
+    { key: "pyr16", clip: "Charleston", x: 11.050, z: 8.500,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Charleston", "Idle"] },
+    { key: "pyr17", clip: "Dancing", x: 12.000, z: 8.500,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Dancing", "Idle"] },
+    { key: "pyr18", clip: "Idle", x: 12.950, z: 8.500,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Idle", "Idle"] },
+    { key: "pyr19", clip: "FoldArms", x: 11.525, z: 8.025,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["FoldArms", "Idle"] },
+    { key: "pyr20", clip: "Taunt", x: 12.475, z: 8.025,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Taunt", "Idle"] },
+    { key: "pyr21", clip: "Idle", x: 11.525, z: 8.975,
+      dir: Math.PI / 2, room: "living", light: true,
+      repertoire: ["Idle", "Idle"] }
   ];
   // SCALE STANDARD (v4.82): 1 world unit = 1 metre. The person is
   // PERSON_H = 1.86m tall and every object is sized in real metres
@@ -2374,10 +2601,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       d.bones = bones; d.clone = !!clone;
       n++;
     }
+    if (!pyramidPinned(person3))
     addDef("person3", person3, person3Root,
       (typeof c2Bones !== "undefined" && c2Bones) || _emptyBones, false);
+    if (!pyramidPinned(person4))
     addDef("person4", person4, person4Root,
       (typeof hBones !== "undefined" && hBones) || _emptyBones, false);
+    if (!pyramidPinned(person5))
     addDef("person5", person5, person5Root,
       (typeof p5Bones !== "undefined" && p5Bones) || _emptyBones, false);
     /* v5.88: clones join the solver too -- wall/floor
@@ -2385,7 +2615,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        not only to the main three. */
     if (typeof houseConstantines !== "undefined" && houseConstantines)
       houseConstantines.forEach(function (c) {
-        if (c.ready && c.root)
+        if (c.ready && c.root && c.key !== "houseGiant" &&
+            !pyramidPinned(c))
           addDef(c.key, c, c.root, c.bones || _emptyBones, true);
       });
     /* a held cushion is part of the holder's silhouette: it
@@ -2612,7 +2843,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      air / house events own their height; everything else
      stands on supportSurfaceY, always. */
   function supportSurfaceY(x, z, currentY) {
-    if (LOT_MODE) return lotInside(x, z) ? 0 : groundYAt(x, z);
+    if (LOT_MODE) {
+      /* pyramid tiers are standable only from above, so a
+         possessed upper body stays on its tier until it
+         walks off the edge, and nobody is lifted from below */
+      var bestLot = lotInside(x, z) ? 0 : groundYAt(x, z);
+      Object.keys(PYRAMID).forEach(function (k) {
+        var slot = PYRAMID[k];
+        if (slot.y > bestLot && Math.abs(x - slot.x) < 0.55 &&
+            Math.abs(z - slot.z) < 0.55 &&
+            currentY >= slot.y - 0.6) bestLot = slot.y;
+      });
+      return bestLot;
+    }
     var best = groundYAt(x, z);
     // elevated walkable surfaces (loft bridge, stair-top
     // landing): only when the body is already up there, so
@@ -2640,6 +2883,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return best;
   }
   function personSupportMode(p) {
+    if (pyramidPinned(p)) return "support";
     if (p.mode === "drag" || p.mode === "perch") return "held";
     if (p._air) return "air";
     if (p._houseEvent) return "event";
@@ -9892,7 +10136,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (typeof person5 !== "undefined" && person5) list.push(person5);
     if (typeof houseConstantines !== "undefined" && houseConstantines)
       houseConstantines.forEach(function (c) {
-        if (!c.remote) list.push(c); });
+        if (!c.remote && c.key !== "houseGiant") list.push(c); });
     return list;
   }
   function movePerson(p, dt) {
@@ -11038,7 +11282,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return { key: c.key, _key: c.key, clip: c.clip,
       player: !!c.player, remote: !!c.remote,
       _mp: null, _mpName: "", _mpAt: 0,
-      persona: c.persona || "constantine",
+      persona: c.persona || "constantine", light: !!c.light,
       height: c.height || 1.86, camY: c.camY || 1.25,
       camRadius: c.camRadius || 2.8, scale: c.scale || null,
       tint: c.tint || null, repertoire: c.repertoire || null,
@@ -11210,13 +11454,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           clone.node.parent = clone.root;
           var baseScale = 1.86 / 6.238;
           var tintMats = {};
+          var oldMats = [];
           res.meshes.forEach(function (m) {
             if (!m.parent) m.parent = clone.node;
             m.isPickable = false; m.receiveShadows = true;
-            if (m.getTotalVertices && m.getTotalVertices() > 0)
+            if (!clone.light && m.getTotalVertices &&
+                m.getTotalVertices() > 0)
               addCaster(m);
-            if (m.material && p5MaterialsByName[m.material.name])
+            if (m.material && p5MaterialsByName[m.material.name]) {
+              if (clone.light &&
+                  m.material !== p5MaterialsByName[m.material.name] &&
+                  oldMats.indexOf(m.material) < 0)
+                oldMats.push(m.material);
               m.material = p5MaterialsByName[m.material.name];
+            }
             if (clone.tint && m.material) {
               var matName = m.material.name || "material";
               if (!tintMats[matName]) {
@@ -11235,6 +11486,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             }
             litPersonMesh(m, true);
           });
+          oldMats.forEach(function (om) {
+            try { om.dispose(true, true); } catch (e) {}
+          });
           clone.bones = {};
           res.transformNodes.forEach(function (n) {
             if (!n.parent) n.parent = clone.node;
@@ -11244,9 +11498,27 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             clone.clips[g.name] = g;
             g.setWeightForAllAnimatables(0);
           });
+          if (clone.light) {
+            /* pyramid filler: keep only the clips it can
+               play in place plus Walking for possession;
+               disposing the other ~30 groups is what keeps
+               30 bodies cheap */
+            Object.keys(clone.clips).forEach(function (n) {
+              if (n !== clone.clip && n !== "Idle" &&
+                  n !== "Walking") {
+                try { clone.clips[n].dispose(); } catch (e) {}
+                delete clone.clips[n];
+              }
+            });
+          }
           var primary = clone.clips[clone.clip];
           if (primary) {
-            primary.start(true, 1.0, primary.from, primary.to);
+            if (clone.light)
+              primary.start(true, 0.9 + Math.random() * 0.18,
+                primary.from + Math.random() *
+                  (primary.to - primary.from) * 0.7, primary.to);
+            else
+              primary.start(true, 1.0, primary.from, primary.to);
             primary.setWeightForAllAnimatables(1);
             clone.weight = 1;
           }
@@ -11614,6 +11886,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         updatePlayClone(clone, dt, now, heldClone);
         return;
       }
+      if (clone.key === "houseGiant") {
+        updateGiantOrbit(clone, dt, now);
+        return;
+      }
+      var pyrPinned = pyramidPinned(clone);
+      if (pyrPinned) {
+        walking = false; clone.goal = null; clone.path = [];
+        clone.finalGoal = null; clone._social = null;
+        clone.speedGoal = 0; clone.speedCur = 0; clone.blend = 0;
+        if (clone.mode === "walk" || clone.mode === "turn")
+          clone.mode = "idle";
+      }
       // The pervert always keeps a clear distance from the brat.
       var kidClone = cloneByKey("houseKid");
       if (clone.key === "housePervert" && kidClone &&
@@ -11653,12 +11937,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           clone._social = null;
           if (cloneFleeFrom(clone, social.target, now))
             walking = true;
-        } else if ((clone.key === "houseKid" ||
+        } else if (!pyrPinned && (clone.key === "houseKid" ||
             clone.key === "housePervert") &&
             Math.random() < (clone.key === "houseKid" ? 0.52 : 0.62) &&
             cloneStartSocial(clone, now)) {
           walking = true;
-        } else if (Math.random() < 0.55) { // purposeful trips
+        } else if (!pyrPinned && Math.random() < 0.55) { // purposeful trips
           clone.cruise = clone.cruiseBase;
           setPath(clone, pickDest(clone));
           walking = true;
@@ -11678,7 +11962,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           var rest = clone._cur === "Idle" || clone._cur === "FoldArms";
           clone._until = now + (rest ? 3000 + Math.random() * 5000
             : 6000 + Math.random() * 9000); // v5.77
-          if (rest)
+          if (rest && !pyrPinned)
             clone._rotTarget = clone._baseRotY +
               (Math.random() - 0.5) * 1.5;
         }
@@ -11826,7 +12110,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       /* v5.88: ground height tracked every frame, not only
          while walking -- idle clones sank through the floor */
-      clone._groundY = (clone._groundY || 0) +
+      if (pyrPinned) clone._groundY = PYRAMID[clone.key].y;
+      else clone._groundY = (clone._groundY || 0) +
         (supportSurfaceY(clone.x, clone.z, clone._groundY || 0) - (clone._groundY || 0)) *
         Math.min(1, dt * 6);
       if (clone.root) {
@@ -13215,6 +13500,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             (fa.key === "housePervert" && fb.key === "houseKid"))
           return;
         if (playControlled(fa.p) || playControlled(fb.p)) return;
+        if (pyramidPinned(fa.p) || pyramidPinned(fb.p)) return;
         if (fa.p.mode === "fight" || fb.p.mode === "fight" ||
             fa.p.mode === "drag" || fb.p.mode === "drag" ||
             fa.p.mode === "perch" || fb.p.mode === "perch" ||
@@ -15973,6 +16259,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   function lifeDecideNext(key, now) {
     var p = lifePersonObj(key), needs = lifeState.people[key];
+    if (pyramidPinned(p)) { p.modeUntil = now + 4000; return; }
     if (p._houseEvent) { p.modeUntil = now + 4000; return; }
     if (p._act) { p.modeUntil = now + 4000; return; }
     p._traits = needs.traits || null;
@@ -20272,7 +20559,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var PLAY_KEYS = {
     person3: 1, person4: 1, person5: 1, houseTaunt: 1,
     houseGuitar: 1, houseCharleston: 1, houseKid: 1,
-    housePervert: 1, housePlayer: 1
+    housePervert: 1, housePlayer: 1,
+    pyr01: 1, pyr02: 1, pyr03: 1, pyr04: 1, pyr05: 1,
+    pyr06: 1, pyr07: 1, pyr08: 1, pyr09: 1, pyr10: 1,
+    pyr11: 1, pyr12: 1, pyr13: 1, pyr14: 1, pyr15: 1,
+    pyr16: 1, pyr17: 1, pyr18: 1, pyr19: 1, pyr20: 1,
+    pyr21: 1
   };
   var PLAY_NAMES = {
     person4: "きっちりした住人"
@@ -21472,7 +21764,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         opaqueWallSides: ["N","S","E","W"].filter(function (sd) {
           return transparentSides.indexOf(sd) < 0; }),
         life: lifeGetState(),
-        lotMode: LOT_MODE, lot: LOT,
+        lotMode: LOT_MODE, lot: LOT, pyramid: LOT_MODE,
         camp: window.HVWorld.getCamp(),
         houseConstantines: window.HVWorld.getHouseConstantines(),
         meshCount: scene.meshes.length,
@@ -21776,7 +22068,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           height: c.height, camY: c.camY, camRadius: c.camRadius,
           scale: c.scale, cruise: c.cruise,
           x: +c.x.toFixed(2),
-          z: +c.z.toFixed(2), mode: c.mode,
+          z: +c.z.toFixed(2), y: +(c._groundY || 0).toFixed(2),
+          remote: !!c.remote, giant: c.key === "houseGiant",
+          mode: c.mode,
           room: roomAt(c.x, c.z), ready: c.ready, error: c.error,
           clips: Object.keys(c.clips),
           clipWeight: primary && primary.animatables[0]
@@ -22895,9 +23189,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   }
   scene.onAfterAnimationsObservable.add(function () {
+    applyPyramidPin(performance.now());
     applyDropKickPose();
     applyReadingIK();
     resolveCollisions();
+    applyPyramidPin(performance.now());
   });
 
   /* v5.77 (Shoma): people continue where they were, plus
@@ -22914,7 +23210,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       { key: "person3", p: person3 }, { key: "person4", p: person4 },
       { key: "person5", p: person5 }];
     houseConstantines.forEach(function (c) {
-      if (!c.remote) list.push({ key: c.key, p: c });
+      if (!c.remote && c.key !== "houseGiant")
+        list.push({ key: c.key, p: c });
     });
     return list;
   }

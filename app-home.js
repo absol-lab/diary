@@ -2580,6 +2580,139 @@ function renderHome(){
       }
     } catch (e) {}
   }, 2000);
+  /* v7.401 (Shoma 2026-12-19 15:20-15:21): tapping a
+     pyramid Keanu also plays the line aloud, in a deep
+     husky generated reading. The audio is lazy-fetched
+     once (exhausted-voice-b64.js) and replayed from the
+     start on every tap; the tap itself is the user
+     gesture iOS needs for playback. */
+  var pmExhaustedAudio = null, pmExhaustedLoading = false;
+  function pmPlayExhausted() {
+    try {
+      if (pmExhaustedAudio) {
+        pmExhaustedAudio.currentTime = 0;
+        var pr = pmExhaustedAudio.play();
+        if (pr && pr.catch) pr.catch(function () {});
+        return;
+      }
+      if (pmExhaustedLoading) return;
+      pmExhaustedLoading = true;
+      fetch('exhausted-voice-b64.js?v=7401')
+        .then(function (r) { return r.text(); })
+        .then(function (t) {
+          var m = t.match(/"([A-Za-z0-9+/=]+)"/);
+          if (!m) return;
+          var bin = atob(m[1]);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++)
+            bytes[i] = bin.charCodeAt(i);
+          pmExhaustedAudio = new Audio(URL.createObjectURL(
+            new Blob([bytes], { type: 'audio/mpeg' })));
+          var pr2 = pmExhaustedAudio.play();
+          if (pr2 && pr2.catch) pr2.catch(function () {});
+        })
+        .catch(function () {})
+        .then(function () { pmExhaustedLoading = false; });
+    } catch (e) {}
+  }
+  /* v7.401 (Shoma 2026-12-19 15:21-15:22): the giant
+     Constantine walks with Godzilla's footsteps, timed
+     by the world to his stride (clip foot-strike phases).
+     The real step clip lives in the non-public relay
+     (damplow-godzilla-step.json, same clip Dampcity
+     uses; cached under the same localStorage key). Until
+     it arrives -- or on a device with no connection --
+     the CC0 heavy-impact sample stands in, so the steps
+     are never silent and never synthesized. Volume falls
+     with the giant's distance from the camera. */
+  var pmGiantCtx = null, pmGiantBuf = null,
+    pmGiantLoading = false;
+  function pmGiantLoad() {
+    if (pmGiantBuf || pmGiantLoading) return;
+    pmGiantLoading = true;
+    function decode(b64) {
+      try {
+        if (!pmGiantCtx) {
+          var AC = window.AudioContext ||
+            window.webkitAudioContext;
+          if (!AC) return;
+          if (window.HVApplyAudioSession)
+            window.HVApplyAudioSession();
+          pmGiantCtx = new AC();
+        }
+        var bin = atob(b64);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++)
+          bytes[i] = bin.charCodeAt(i);
+        pmGiantCtx.decodeAudioData(bytes.buffer)
+          .then(function (buf) { pmGiantBuf = buf; })
+          .catch(function () {});
+      } catch (e) {}
+    }
+    var cached = null;
+    try { cached = localStorage.getItem('damplow.gzStepB64'); }
+    catch (e) {}
+    if (cached) { decode(cached); pmGiantLoading = false; return; }
+    if (typeof relayCall !== 'function' ||
+        typeof relayReady !== 'function' || !relayReady()) {
+      pmGiantLoading = false;
+      return;
+    }
+    relayCall('get', 'damplow-godzilla-step.json')
+      .then(function (got) {
+        var c = got.content || '';
+        var b64 = null;
+        try { b64 = JSON.parse(c).b64; } catch (e) {}
+        if (!b64) {
+          var m = c.match(/"b64"\s*:\s*"([A-Za-z0-9+/=]+)"/);
+          if (m) b64 = m[1];
+        }
+        if (b64) {
+          try {
+            localStorage.setItem('damplow.gzStepB64', b64);
+          } catch (e) {}
+          decode(b64);
+        }
+      })
+      .catch(function () {})
+      .then(function () { pmGiantLoading = false; });
+  }
+  window.HVGiantStep = function (gx, gz) {
+    try {
+      if (typeof soundOn !== 'undefined' && !soundOn) return;
+      if (typeof currentView !== 'undefined' &&
+          currentView !== 'home') return;
+      pmGiantLoad();
+      var gain = 0.85;
+      try {
+        var st = window.HVWorld && window.HVWorld.getState
+          ? window.HVWorld.getState() : null;
+        if (st && st.camera && st.camera.targetPlan) {
+          var d = Math.hypot(gx - st.camera.targetPlan.x,
+            gz - st.camera.targetPlan.z) +
+            (st.camera.radius || 10) * 0.6;
+          gain = Math.max(0.12, Math.min(0.95, 16 / Math.max(d, 8)));
+        }
+      } catch (e) {}
+      if (pmGiantBuf && pmGiantCtx) {
+        if (pmGiantCtx.state !== 'running')
+          pmGiantCtx.resume();
+        var src = pmGiantCtx.createBufferSource();
+        src.buffer = pmGiantBuf;
+        src.playbackRate.value = 0.94 + Math.random() * 0.08;
+        var g = pmGiantCtx.createGain();
+        g.gain.value = gain;
+        var lp = pmGiantCtx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 520;
+        lp.Q.value = 0.5;
+        src.connect(g); g.connect(lp);
+        lp.connect(pmGiantCtx.destination);
+        src.start();
+      } else if (window.HVSE) {
+        window.HVSE.play('hitHeavy', gain, 0, 520);
+      }
+    } catch (e) {}
+  };
   var pmDown = null;
   wrap.addEventListener('pointerdown', function (e) {
     pmDown = { x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId };
@@ -2619,11 +2752,14 @@ function renderHome(){
         bestScore = score; best = { person: p, head: head };
       }
     });
-    if (best && state.pyramid)
+    if (best && state.pyramid) {
       /* v7.400 (Shoma 2026-12-19 14:57): tapping a pyramid
-         Keanu makes him say exactly this */
+         Keanu makes him say exactly this; v7.401 adds the
+         deep husky voice with the bubble */
       pmShowBubble(best.person, state, best.head.x, best.head.y,
         'speech', 6000, "I'm completely exhausted.");
+      pmPlayExhausted();
+    }
     else if (best) pmShowBubble(best.person, state, best.head.x, best.head.y);
     else pmCloseBubble();
   }, true);
