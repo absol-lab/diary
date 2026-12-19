@@ -1116,6 +1116,53 @@ function heliPromote(h){
  h.t=-1;h.state="gone";h.beam=0;
  h.wait=h.route?45:-60;
 }
+/* v7.378 (Shoma 2026-12-19 10:49): tapping a flying
+   helicopter did nothing unless the heli button had
+   armed selection first -- the ordinary tap went to
+   train/building picking and never reached the
+   machines. Picking is shared now: the ordinary town
+   tap checks the machines first, and the armed pick
+   keeps its generous radius. Distance is measured to
+   the nose-to-tail segment as drawn (nose +0.72s,
+   tail -1.62s, s=TW()*0.56), not only the centre,
+   so a tap on the tail boom counts. */
+function heliPickAt(px,py,armed){
+ var rides=heliRideables();
+ if(!rides.length)return null;
+ var tw=TW(),sc=tw*0.56;
+ var radius=armed?120:Math.max(34,Math.min(64,tw*0.8));
+ var pick=null,pickD=radius;
+ rides.forEach(function(h){
+  var c=proj(h.x,h.y,elevAt(h.x,h.y)+h.alt);
+  var nose=proj(h.x+Math.cos(h.ang||0)*0.8,
+   h.y+Math.sin(h.ang||0)*0.8,elevAt(h.x,h.y)+h.alt);
+  var dx=nose[0]-c[0],dy=nose[1]-c[1];
+  var dl=Math.hypot(dx,dy);
+  if(dl<0.5){dx=1;dy=0;}else{dx/=dl;dy/=dl;}
+  var ax=c[0]+dx*0.72*sc,ay=c[1]+dy*0.72*sc;
+  var bx=c[0]-dx*1.62*sc,by=c[1]-dy*1.62*sc;
+  var vx=bx-ax,vy=by-ay;
+  var tt=((px-ax)*vx+(py-ay)*vy)/((vx*vx+vy*vy)||1);
+  tt=Math.max(0,Math.min(1,tt));
+  var d=Math.hypot(px-(ax+vx*tt),py-(ay+vy*tt));
+  if(d<pickD){pickD=d;pick=h;}
+ });
+ return pick;
+}
+function heliEnter(h){
+ heliPromote(h);
+ if(typeof anomalyPanel!=="undefined")
+  anomalyPanel.style.display="none";
+ heliArm=false;streetMode=true;streetArm=false;
+ ghostArm=false;streetCam.ghost=false;
+ streetCam.heli=true;streetCam.yaw=null;
+ streetCam.pitch=-0.06;streetCam.fov=1;
+ streetCam.cz=null;streetCam.heliErrorT=0;
+ streetCam.walkX=0;streetCam.walkY=0;
+ syncTools();
+ msg="ヘリの中からの視点。ドラッグで見渡せる。操縦桿と昇降レバーは掴んで動かせる";
+ updateStatus();
+}
 
 heliBtn.addEventListener("click",function(){
  if(camFocusUserOperate()==="blocked")return;
@@ -1555,7 +1602,7 @@ function gzAnomalyRender(){
     gz.focusDone=true;
     try{localStorage.setItem("hvSimCityCamFocus","free");}
     catch(e){}
-    gzFocusEvent(a.x,a.y,6);
+    gzFocusEvent(a.x,a.y,6,a.group==="loki"?STARK_H*0.38:0);
     syncTools();msg=a.place+"にフォーカスした";
     updateStatus();
    });
@@ -18012,7 +18059,7 @@ var gzOmen={beat:0,wreck:null,wreckFound:false,
  fishFound:false,attackAt:GZ_OMEN_SHIP_ATTACK_AT,
  checkT:0,attackedAt:-1,
  eewRumbleDone:false,eewDone:false};
-var gzEventFocus={x:0,y:0,t:0,dur:0,vx:0,vy:0};
+var gzEventFocus={x:0,y:0,z:0,t:0,dur:0,vx:0,vy:0};
 var gzTalk={q:[],next:7,scriptAt:-99,cur:"",checkT:0,
  used:null,panicKind:""};
 var gzWada={active:false,phase:"",t:0,beat:0,vessels:[],
@@ -18042,9 +18089,15 @@ function gzSayNow(text,urgent){
    Fast glide that outranks Godzilla focus while it runs;
    a finger on the screen cancels it. Nothing calls this
    automatically (Shoma 2026-12-17 23:15). ---- */
-function gzFocusEvent(x,y,dur){
+function gzFocusEvent(x,y,dur,z){
  if(streetMode)return;
- gzEventFocus.x=x;gzEventFocus.y=y;
+ /* v7.378 (Shoma 2026-12-19 10:50): the focus sat too
+    low. The anchor was the ground point, so a tall
+    subject (the tower, the portal above it) stood
+    above the frame centre and the foreground filled
+    the bottom. z lifts the focused point to the
+    subject's mid-height; ground events keep z=0. */
+ gzEventFocus.x=x;gzEventFocus.y=y;gzEventFocus.z=z||0;
  gzEventFocus.t=0;gzEventFocus.dur=dur||8;
  gzEventFocus.vx=0;gzEventFocus.vy=0;
  /* Godzilla tracking resumes from rest after the event,
@@ -20017,7 +20070,7 @@ function startLokiEvent(){
  lokiSay("速報「有明上空に、正体不明の光の輪が出現しました」",
   "速報・有明上空に光の輪");
  if(typeof gzFocusEvent==="function")
-  gzFocusEvent(STARK_X+0.5,STARK_Y+0.5,7);
+  gzFocusEvent(STARK_X+0.5,STARK_Y+0.5,7,STARK_H*0.38);
  gz.shake=Math.min(2.2,(gz.shake||0)+0.7);
  gzPlayBuf(gzAudio.crashBuf,0.55,0.62);
  syncTools();updateStatus();
@@ -27831,10 +27884,16 @@ function drawCity(dt){
     gzEventFocus.dur<=0&&
     (camFocusAuto||typeof gesture==="undefined"||
      gesture.mode==="idle")){
-  var _fx=null,_fy=null;
+  var _fx=null,_fy=null,_fz=0;
   if(gz.mode==="approach"||gz.mode==="walk"||
      gz.mode==="leave"||gz.mode==="dead"){
    _fx=gz.x;_fy=gz.y;
+   /* v7.378 (Shoma 2026-12-19 10:50): focus the body's
+      middle, not the feet. Anchoring the ground point
+      at 46% of the canvas left him standing above the
+      centre with the foreground filling the bottom.
+      Swimming fins stay low; standing, mid-body. */
+   _fz=gz.landed?95:35;
   }else if(gz.mode==="omen"&&gz.omenRoute){
    _fx=gz.omenRoute.x;_fy=gz.omenRoute.y;
   }
@@ -27850,7 +27909,7 @@ function drawCity(dt){
        manual focus, and auto focus zoom stops once
        arrived). Once close, ordinary tracking. */
     var _fdt=Math.min(0.05,dt||0.016);
-    var _fp=proj(_fx,_fy,0);
+    var _fp=proj(_fx,_fy,_fz);
     var _dx=w/2-_fp[0],_dy=h*0.46-_fp[1];
     var _dist=Math.hypot(_dx,_dy);
     /* Centre reached: from here the next screen
@@ -27897,7 +27956,7 @@ function drawCity(dt){
          leaves closing speed beyond his own speed. */
       if(camFocusPrevFx!=null&&
          camFocusPrevMode===gz.mode){
-       var _pp=proj(camFocusPrevFx,camFocusPrevFy,0);
+       var _pp=proj(camFocusPrevFx,camFocusPrevFy,_fz);
        var _rvx=(_fp[0]-_pp[0])/_fdt;
        var _rvy=(_fp[1]-_pp[1])/_fdt;
        var _rvl=Math.hypot(_rvx,_rvy);
@@ -27965,7 +28024,7 @@ function drawCity(dt){
   }else{
    gzEventFocus.t+=dt;
    var _efdt=Math.min(0.05,dt||0.016);
-   var _efp=proj(gzEventFocus.x,gzEventFocus.y,0);
+   var _efp=proj(gzEventFocus.x,gzEventFocus.y,gzEventFocus.z);
    var _edx=w/2-_efp[0],_edy=h*0.46-_efp[1];
    var _edist=Math.hypot(_edx,_edy);
    var _emaxV=Math.min(w,h)*2.4;
@@ -30762,6 +30821,15 @@ function camUp(id,x,y,cancelled){
  if(Math.hypot(x-g.downX,y-g.downY)>14)return;
  var r=canvas.getBoundingClientRect();
  var px=x-r.left,py=y-r.top;
+ /* v7.378: a direct tap on a flying helicopter enters
+    its viewpoint, no button first. Only the ordinary
+    town view: the focus-lock house-only tap and the
+    street/ghost arms keep their meanings, and this is
+    still a short tap (drag/pinch never reach here). */
+ if(!g.houseOnly&&!heliArm&&!streetArm&&!ghostArm){
+  var _directHeli=heliPickAt(px,py,false);
+  if(_directHeli){heliEnter(_directHeli);return;}
+ }
  if(g.houseOnly||(!heliArm&&!streetArm&&!ghostArm)){
   /* v7.191: pressing a house enters it, always --
      silhouette picking, no tool selection needed.
@@ -30773,28 +30841,9 @@ function camUp(id,x,y,cancelled){
   if(g.houseOnly)return;
  }
  if(heliArm){
-  var _rides=heliRideables();
-  if(_rides.length){
-   var _pick=null,_pickD=120;
-   _rides.forEach(function(h){
-    var _hp=proj(h.x,h.y,elevAt(h.x,h.y)+h.alt);
-    var _hd3=Math.hypot(px-_hp[0],py-_hp[1]);
-    if(_hd3<_pickD){_pickD=_hd3;_pick=h;}
-   });
-   if(_pick){
-    heliPromote(_pick);
-    if(typeof anomalyPanel!=="undefined")
-     anomalyPanel.style.display="none";
-    heliArm=false;streetMode=true;streetArm=false;
-    ghostArm=false;streetCam.ghost=false;
-    streetCam.heli=true;streetCam.yaw=null;
-    streetCam.pitch=-0.06;streetCam.fov=1;
-    streetCam.cz=null;streetCam.heliErrorT=0;
-    streetCam.walkX=0;streetCam.walkY=0;
-    syncTools();
-    msg="ヘリの中からの視点。ドラッグで見渡せる。操縦桿と昇降レバーは掴んで動かせる";
-    updateStatus();return;
-   }
+  if(heliRideables().length){
+   var _pick=heliPickAt(px,py,true);
+   if(_pick){heliEnter(_pick);return;}
    msg="飛んでるヘリを押して";updateStatus();return;
   }
   msg="いま飛んでるヘリがいない";updateStatus();return;
