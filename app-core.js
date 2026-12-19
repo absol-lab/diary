@@ -461,25 +461,6 @@ function __damplowLazy(name){
   if(name==='assets') p=__damplowLoadScript(__damplowShellUrl('app-assets.js'));
   else if(name==='notifications') p=__damplowLoadScript(__damplowShellUrl('app-notifications.js')).then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
   else if(name==='charm') p=Promise.all([__damplowLoadCss(__damplowShellUrl('charm.css')),__damplowLoadScript(__damplowShellUrl('app-charm.js'))]);
-  else if(name==='city') p=__damplowLoadScript(__damplowShellUrl('city.js')).then(()=>{
-    if(window.HVSimCity && !HVSimCity.__damplowStub && HVSimCity.open)
-      window.__damplowCityRealOpen=HVSimCity.open;
-    const real=window.__damplowCityRealOpen;
-    if(real){
-      window.openSimCity=window.__damplowCityWrappedOpen||real;
-      if(window.HVSimCity) HVSimCity.open=window.openSimCity;
-    }
-    /* v5.81: #simCity exists only now; build its menu strip
-       (Disasters) immediately, not whenever. */
-    try{ if(window.__damplowBuildScMenu) __damplowBuildScMenu(); }catch(e){}
-    const q=window.__damplowCityQueue||[]; window.__damplowCityQueue=[];
-    q.forEach(fn=>{ try{ fn(); }catch(e){} });
-    try{
-      const funds=window.HVSimCity&&HVSimCity.getState?HVSimCity.getState().funds:0;
-      const d=new Date(), months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      document.querySelectorAll('.sc-info-right').forEach(el=>{ el.textContent=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+(funds?'　資金 '+(funds>=1e12?Math.floor(funds/1e12)+'兆'+(Math.round((funds%1e12)/1e8)?Math.round((funds%1e12)/1e8).toLocaleString('ja-JP')+'億':'')+'円':funds.toLocaleString('ja-JP')+'円'):''); });
-    }catch(e){}
-  });
   else p=Promise.reject(new Error(name));
   __damplowLazyState[name]=p.catch(e=>{ delete __damplowLazyState[name]; throw e; });
   return __damplowLazyState[name];
@@ -512,42 +493,13 @@ window.openFeedback=function(){
     try{ openSheet('<h3>更新履歴</h3><p class="mn-empty">読み込めなかった。もう一度押してほしい</p><button class="sheetbtn" onclick="closeSheet()">閉じる</button>'); }catch(e){}
   });
 };
-/* City placeholder: app-sc2000 wraps this function, so remember
-   that wrapper and restore it after city.js overwrites
-   window.openSimCity with the real opener. Kaiju summons made
-   while city.js is still arriving are queued, not dropped. */
-window.__damplowCityQueue=[];
-window.openSimCity=function(){
-  /* v7.63 (Shoma 2026-12-17 11:48): same dead-tap cause as the
-     bell -- city.js (~1.5MB) parsed behind the saturated
-     Damphouse loop. Stop the world before the lazy load; the
-     real opener keeps it stopped, closeSimCity resumes it.
-     On load failure, hand the world back. */
-  try{ if(window.HVWorld && HVWorld.setActive) HVWorld.setActive(false); }catch(e){}
-  if(window.__damplowCityRealOpen){ window.__damplowCityRealOpen(); return; }
-  if(window.openSimCity&&window.openSimCity._sc2000) window.__damplowCityWrappedOpen=window.openSimCity;
-  __damplowLazy('city').then(()=>{
-    if(!window.__damplowCityRealOpen && window.HVSimCity && HVSimCity.open) window.__damplowCityRealOpen=HVSimCity.open;
-    if(window.__damplowCityRealOpen) window.__damplowCityRealOpen();
-  }).catch(()=>{
-    try{
-      const home=document.getElementById('view-home');
-      if(home && home.classList.contains('active') && window.HVWorld && HVWorld.setActive)
-        HVWorld.setActive(true);
-    }catch(e){}
-  });
-};
-/* Capture the real opener as soon as city.js defines it. The
-   script assigns window.openSimCity directly; the loader above
-   runs after it and records HVSimCity.open, so no polling. */
-window.HVSimCity={
-  __damplowStub:true,
-  open:function(){ window.openSimCity(); },
-  close:function(){},
-  getState:function(){ return {funds:0}; },
-  summonKaiju:function(kind){ window.__damplowCityQueue.push(()=>{ if(window.HVSimCity&&HVSimCity.summonKaiju) HVSimCity.summonKaiju(kind); }); __damplowLazy('city').catch(()=>{}); },
-  summonGodzilla:function(){ window.HVSimCity.summonKaiju('godzilla'); }
-};
+/* v7.398: city removed from Damplow main (Dampcity is the
+   standalone app at city/). No-op guards only, so a stale
+   cached shell can never fetch city code or assets here. */
+window.openSimCity=function(){};
+window.HVSimCity={__damplowStub:true,open:function(){},close:function(){},
+  getState:function(){return {funds:0};},summonKaiju:function(){},
+  summonGodzilla:function(){}};
 function __damplowWarmLazy(){
   /* v5.86 (Shoma 13:27: crashing / thrown back to start,
      unusable -- stability first, big changes staged):

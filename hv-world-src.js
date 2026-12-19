@@ -1098,7 +1098,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     new Vector3(OX - CAMP.cx, 1.3, CAMP.cz - OZ), scene);
   bonfirePoint.diffuse = new Color3(1, 0.58, 0.3);
   bonfirePoint.specular = new Color3(0, 0, 0);
-  bonfirePoint.range = 19; bonfirePoint.intensity = bonfireBaseIntensity;
+  bonfirePoint.range = 19; bonfirePoint.intensity = LOT_MODE ? 0 : bonfireBaseIntensity;
   bonfirePoint.shadowMinZ = 0.25; bonfirePoint.shadowMaxZ = 19;
   var bonfireGen = makeSpotShadow(bonfirePoint, 512);
   // v5.77 (Shoma: no shadow from the fire): the generator
@@ -1333,7 +1333,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // flat orange face at light 195%)
       bonfireBaseIntensity = (0.5 + (1 - daylight) * 2.1) *
         Math.min(1.15, Math.max(0.35, lightLevel));
-      bonfirePoint.intensity = bonfireBaseIntensity;
+      bonfirePoint.intensity = LOT_MODE ? 0 : bonfireBaseIntensity;
       scene.shadowsEnabled = true; // contact shadows day and night
       /* v5.89: at night the sun has no intensity, so its
          1024px shadow map need not re-render every frame */
@@ -1360,7 +1360,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       hemi.groundColor = new Color3(0.55, 0.5, 0.45);
       sun.intensity = 0; scene.shadowsEnabled = false;
       pendants.forEach(function (p) { p.light.intensity = 0; });
-      bonfireBaseIntensity = 1.6; bonfirePoint.intensity = 1.6;
+      bonfireBaseIntensity = 1.6; bonfirePoint.intensity = LOT_MODE ? 0 : 1.6;
     }
     var glow = lightOn ? clamp01(0.45 + (1 - daylight) * 0.75 + twilight * 0.35) * Math.min(1.4, lightLevel) : 0;
     if (pendantMats.length) {
@@ -1598,14 +1598,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       m.specularColor = new Color3(0.04, 0.04, 0.04);
       return m;
     }
-    var dirt = lotMat("lotDirt", 0.46, 0.38, 0.28);
-    var dirt2 = lotMat("lotDirt2", 0.52, 0.44, 0.33);
-    var gravel = lotMat("lotGravel", 0.58, 0.56, 0.5);
     var block = lotMat("lotBlock", 0.72, 0.7, 0.66);
     var blockDark = lotMat("lotBlockDark", 0.6, 0.58, 0.54);
     var cap = lotMat("lotCap", 0.5, 0.5, 0.48);
     var gateWood = lotMat("lotGate", 0.32, 0.22, 0.15);
-    var weed = lotMat("lotWeed", 0.3, 0.44, 0.2);
     var stone = lotMat("lotStone", 0.55, 0.54, 0.5);
     function lotBox(name, w, h, d, px, py, pz, material, cast) {
       var m = box("1F", name, w, h, d, px, py, pz, material);
@@ -1616,30 +1612,44 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     var cx = (LOT.x1 + LOT.x2) / 2, cz = (LOT.z1 + LOT.z2) / 2;
     var W = LOT.x2 - LOT.x1, D = LOT.z2 - LOT.z1;
-    lotBox("lotGround", W, 0.08, D, cx, -0.04, cz, dirt);
-    // worn patches / gravel so the ground reads as a vacant lot
-    var seed = 7;
-    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-    for (var i = 0; i < 26; i++) {
-      var pw = 1.2 + rnd() * 3.2, pd = 0.9 + rnd() * 2.4;
-      lotBox("lotPatch", pw, 0.012, pd,
-        LOT.x1 + 0.8 + rnd() * (W - 1.6), 0.006,
-        LOT.z1 + 0.8 + rnd() * (D - 1.6),
-        i % 3 === 0 ? gravel : dirt2);
-    }
-    // path from the gate into the lot
-    lotBox("lotPath", 1.3, 0.014, 4.6, LOT.gateX, 0.007, LOT.z2 - 2.3, gravel);
-    for (var wi = 0; wi < 46; wi++) {
-      var wx = LOT.x1 + 0.35 + rnd() * (W - 0.7);
-      var wz = LOT.z1 + 0.35 + rnd() * (D - 0.7);
-      if (Math.abs(wx - LOT.gateX) < 0.9 && wz > LOT.z2 - 4.8) continue;
-      lotBox("lotWeed", 0.16 + rnd() * 0.2, 0.14 + rnd() * 0.22,
-        0.16 + rnd() * 0.2, wx, 0.1, wz, weed);
-    }
-    for (var si = 0; si < 10; si++)
-      lotBox("lotStone", 0.22 + rnd() * 0.3, 0.12, 0.2 + rnd() * 0.26,
-        LOT.x1 + 0.6 + rnd() * (W - 1.2), 0.06,
-        LOT.z1 + 0.6 + rnd() * (D - 1.2), stone, true);
+    /* v7.398 (Shoma 2026-12-19 14:43-14:45): ordinary wood
+       plank flooring, ONE sheet only. The dirt, worn patches,
+       gravel path, weeds and stones are gone, and nothing else
+       lies at this height inside the lot, so there is no
+       z-fighting. Top stays at y=0 for support/gate steps. */
+    var floorTex = new DynamicTexture("lotFlooringTex",
+      { width: 512, height: 512 }, scene, true);
+    (function drawPlanks() {
+      var ctx = floorTex.getContext(), rows = 16, rh = 512 / rows;
+      var tones = ["#b98a5a", "#c19363", "#ad7f52", "#bb8c5e",
+        "#b28455", "#c69a6b"];
+      for (var r = 0; r < rows; r++) {
+        ctx.fillStyle = tones[r % tones.length];
+        ctx.fillRect(0, r * rh, 512, rh);
+        for (var g = 0; g < 26; g++) { // grain streaks
+          ctx.strokeStyle = g % 3 ? "rgba(120,80,45,0.18)"
+            : "rgba(230,195,150,0.16)";
+          ctx.lineWidth = 1;
+          var gy = r * rh + 2 + ((g * 37 + r * 11) % (rh - 4));
+          ctx.beginPath(); ctx.moveTo(0, gy);
+          ctx.bezierCurveTo(170, gy + ((g % 5) - 2), 340,
+            gy - ((g % 3) - 1), 512, gy);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "rgba(70,45,25,0.85)"; // long joint
+        ctx.fillRect(0, r * rh, 512, 2);
+        var jx = (r % 4) * 128 + 64; // staggered butt joint
+        ctx.fillRect(jx, r * rh, 2, rh);
+        ctx.fillRect((jx + 256) % 512, r * rh, 2, rh);
+      }
+      floorTex.update();
+    })();
+    floorTex.uScale = W / 3.6; floorTex.vScale = D / 2.16;
+    floorTex.updateSamplingMode(Texture.NEAREST_NEAREST_MIPLINEAR);
+    var flooring = new StandardMaterial("lotFlooring", scene);
+    flooring.diffuseTexture = floorTex;
+    flooring.specularColor = new Color3(0.05, 0.05, 0.05);
+    lotBox("lotGround", W, 0.08, D, cx, -0.04, cz, flooring);
     var wallH = 1.8, t = 0.18;
     // north / west / east walls (full runs)
     lotBox("lotWallN", W + t, wallH, t, cx, wallH / 2, LOT.z1, block, true);
@@ -1685,7 +1695,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       g1 + 0.28, 0.82, LOT.z2 - 0.42, gateWood, true);
     leaf.rotation.y = 0.95; // standing open, into the lot
     lotBox("lotGateStep", 1.5, 0.09, 0.6, LOT.gateX, 0.045, LOT.z2 + 0.42, stone, true);
-    lotBox("lotGateStepIn", 1.5, 0.07, 0.5, LOT.gateX, 0.035, LOT.z2 - 0.4, stone, true);
     lotBox("lotNameplate", 0.09, 0.42, 0.03, g2 + 0.1, 1.45, LOT.z2 + 0.19, gateWood);
   })();
 
@@ -1868,10 +1877,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { x: 17.35, z: 13.95, r: 0.8 }, { x: 20.85, z: 14.0, r: 0.8 }
   ];
   var OUTDOOR_OBS = []; // trees/bushes/rocks, filled by surroundings
-  STATIC_OBS.push({ x: CAMP.cx, z: CAMP.cz, r: 0.85 }); // bonfire
-  CAMP_CHAIRS.forEach(function (c) {
-    STATIC_OBS.push({ x: c.x, z: c.z, r: 0.34 });
-  });
+  if (!LOT_MODE) { // v7.398 camp deleted: no obstacles
+    STATIC_OBS.push({ x: CAMP.cx, z: CAMP.cz, r: 0.85 });
+    CAMP_CHAIRS.forEach(function (c) {
+      STATIC_OBS.push({ x: c.x, z: c.z, r: 0.34 });
+    });
+  }
   // physics support surfaces (table tops etc): rect + top height
   // lot: house obstacles stay registered (furniture init reads
   // them) but navigation ignores them; see navObsAll/obstacles
@@ -1948,11 +1959,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   });
   // v5.13: exterior doors are real opening leaves now; their
   // colliders are the dynamic doorLeaf colliders in doorStates
-  cylC("bonfire", CAMP.cx, CAMP.cz, 0.82, 0, 1.05, { supportTop: 0.18 });
-  CAMP_CHAIRS.forEach(function (c) {
-    boxC("campChair:" + c.index, c.x, c.z, 0.25, 0.25, 0, 0.98,
-      -c.dir, { supportTop: 0.46 });
-  });
+  if (!LOT_MODE) { // v7.398 camp deleted: no colliders
+    cylC("bonfire", CAMP.cx, CAMP.cz, 0.82, 0, 1.05, { supportTop: 0.18 });
+    CAMP_CHAIRS.forEach(function (c) {
+      boxC("campChair:" + c.index, c.x, c.z, 0.25, 0.25, 0, 0.98,
+        -c.dir, { supportTop: 0.46 });
+    });
+  }
   HOUSE_CLONES.forEach(function (c) {
     if (c.remote) return;
     cylC("houseConstantine:" + c.key, c.x, c.z,
@@ -5471,6 +5484,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   // Camp lot ground, bonfire and 10 radial chairs (v5.05).
   (function buildCamp() {
+    if (LOT_MODE) return; // v7.398 campfire/chairs deleted
     var dirtM = mat("campDirt", 1, 1, 1);
     dirtM.diffuseTexture = patternTex(function (ctx) {
       ctx.fillStyle = "#6d5b43"; ctx.fillRect(0, 0, 256, 256);
@@ -5780,6 +5794,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return { root: root, min: min, max: max };
   }
   (function loadDoors() {
+    if (LOT_MODE) return; // v7.398 no house doors in the lot
     loadPayloadGLB("HV_DOOR_B64", "hv-door-b64.js", function (res) {
       var t = templateRoot(res, "Worn Doorframe_004.001_Doors_0");
       var height = t.max.y - t.min.y, k = 2.0 / height;
@@ -5915,6 +5930,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   }
   function updateDoors(dt, now) {
+    if (LOT_MODE) return; // v7.398 no doors/easels in the lot
     loadEasels();
     if (doorState.pendingHinge > 0 &&
         --doorState.pendingHinge === 0) setupDoorHinges();
@@ -6540,6 +6556,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   (function buildSurroundingsAndDiorama() {
     function P(px, pz) { return [OX - px, pz - OZ]; } // plan -> world xz
     function add(mesh, material, px, py, pz) {
+      if (LOT_MODE && px > LOT.x1 + 0.3 && px < LOT.x2 - 0.3 &&
+          pz > LOT.z1 + 0.3 && pz < LOT.z2 - 0.3) {
+        mesh.setEnabled(false); return mesh;
+      }
       var w = P(px, pz); mesh.position.set(w[0], py, w[1]);
       mesh.material = material; mesh.isPickable = false;
       mesh.receiveShadows = true;
@@ -6610,6 +6630,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       "jacaranda_tree", "tree_small_02", "pine_tree_01", "jacaranda_tree",
       "tree_small_02", "pine_tree_01"];
     treeSpots.forEach(function (tp, ti) {
+      if (LOT_MODE && tp[0] > LOT.x1 && tp[0] < LOT.x2 &&
+          tp[1] > LOT.z1 && tp[1] < LOT.z2) return;
       var sp = treeSpecies[ti % treeSpecies.length];
       var h = sp === "jacaranda_tree" ? 5.8 + rnd() * 2.2
         : sp === "pine_tree_01" ? 5.2 + rnd() * 2.6
@@ -7488,6 +7510,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       /* v7.393: furniture props inside the lot are not shown
          (camp/ground props outside it still are) */
       if (LOT_MODE && lotInside(px, pz)) root.setEnabled(false);
+      if (LOT_MODE) { try { applyFloor(); } catch (e) {} }
       registerPropCollider(name, root);
       propsState.loaded.push({ name: name, w: +(w * sc).toFixed(3),
         h: +((max.y - min.y) * sc).toFixed(3) });
@@ -7594,6 +7617,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               });
             });
             propsState.leafyTiles = roots.length;
+            if (LOT_MODE) applyFloor();
             surroundCount += propsState.leafyTiles;
           });
         } },
@@ -7684,6 +7708,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           var inner = Promise.resolve();
           jobs.forEach(function (job) {
             if (!(job.key in part)) return;
+            /* v7.398 camp deleted: never place fire/chairs/flame */
+            if (LOT_MODE && (job.key === "firepit" ||
+                job.key === "campchair1" || job.key === "campchair2" ||
+                job.key === "flame")) { delete part[job.key]; return; }
             inner = inner.then(function () {
               var b64 = part[job.key];
               delete part[job.key]; /* freed after this job */
@@ -8601,6 +8629,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       });
       refreshShadowCasterLists();
       refreshReflectionLists();
+      if (LOT_MODE) { try { applyFloor(); } catch (e) {} }
     }).catch(function (e) { treeState.error = String(e && e.message || e); });
   })();
   // register pushable furniture once props arrive (poll briefly)
@@ -10675,10 +10704,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      again. Height 1.0 model units -> 1.86m, faces +Z like v1. */
   var person3Root = new TransformNode("person3", scene);
   var person3 = {
-    x: CAMP_CHAIRS[0].x, z: CAMP_CHAIRS[0].z, dir: CAMP_CHAIRS[0].dir,
+    x: LOT_MODE ? 6 : CAMP_CHAIRS[0].x, z: LOT_MODE ? 7 : CAMP_CHAIRS[0].z, dir: CAMP_CHAIRS[0].dir,
     mode: "idle", modeUntil: performance.now() + 1200, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.72, blend: 0,
-    _camp: true, _campChair: 0, _campSit: true, _campPending: null,
+    _camp: !LOT_MODE, _campChair: 0, _campSit: !LOT_MODE, _campPending: null,
     _rootY: -0.34
   };
   var c2Node = null, c2Anim = null, c2Ready = false, c2Error = null;
@@ -10840,11 +10869,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var H_WALK_NATURAL = 1.25;
   var person4Root = new TransformNode("person4", scene);
   var person4 = {
-    x: CAMP_CHAIRS[3].x, z: CAMP_CHAIRS[3].z, dir: CAMP_CHAIRS[3].dir,
+    x: LOT_MODE ? 12 : CAMP_CHAIRS[3].x, z: LOT_MODE ? 9 : CAMP_CHAIRS[3].z, dir: CAMP_CHAIRS[3].dir,
     mode: "idle", modeUntil: performance.now() + 3000, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.85, blend: 0,
     digBlend: 0, digUntil: 0,
-    _camp: true, _campChair: 3, _campSit: true, _campPending: null,
+    _camp: !LOT_MODE, _campChair: 3, _campSit: !LOT_MODE, _campPending: null,
     _rootY: -0.34
   };
   var hNode = null, hWalk = null, hIdle = null, hShovel = null, hFight = {};
@@ -10993,14 +11022,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      like the other fighters. Payload hv-person5-b64.js. */
   var person5Root = new TransformNode("person5", scene);
   var person5 = {
-    x: CAMP_CHAIRS[6].x, z: CAMP_CHAIRS[6].z, dir: CAMP_CHAIRS[6].dir,
+    x: LOT_MODE ? 18 : CAMP_CHAIRS[6].x, z: LOT_MODE ? 7 : CAMP_CHAIRS[6].z, dir: CAMP_CHAIRS[6].dir,
     mode: "idle", modeUntil: performance.now() + 5000, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.85, blend: 0,
     digBlend: 0, digUntil: 0, phase: 0,
     poseName: null, poseW: 0, guardW: 0,
     readPhase: null, readUntil: 0, readBlend: 0, sitBlend: 1,
     reachBlend: 0, flipStart: 0, nextFlip: 0, flips: 0,
-    _camp: true, _campChair: 6, _campSit: true, _campPending: null,
+    _camp: !LOT_MODE, _campChair: 6, _campSit: !LOT_MODE, _campPending: null,
     _rootY: 0
   };
   var p5Node = null, p5Ready = false, p5Error = null, p5Mesh = null;
@@ -14498,7 +14527,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           p.light.intensity = envLightBase.pendants[i] * f;
       });
     if (typeof bonfirePoint !== "undefined" && bonfirePoint)
-      bonfirePoint.intensity = envLightBase.bonfire * f;
+      bonfirePoint.intensity = LOT_MODE ? 0 : envLightBase.bonfire * f;
     if (typeof pendantMats !== "undefined" && pendantMats)
       pendantMats.forEach(function (m) {
         var g = envLightBase.glow * f;
@@ -20467,6 +20496,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       name: "ソファ", x: 6.9, z: 10.52, dir: Math.PI / 2,
       standX: 6.9, standZ: 9.92, rootY: -0.34
     }];
+    if (LOT_MODE) return []; // v7.398 no camp chairs, no sofa
     CAMP_CHAIRS.forEach(function (c, i) {
       seats.push({
         name: "焚き火の椅子", x: c.x, z: c.z, dir: c.dir,
@@ -20558,7 +20588,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (d < bd) { bd = d; best = seat; }
     });
     if (!best || bd > 1.35) {
-      showPlayHint("ソファか焚き火の椅子の前に立つと座れる。");
+      showPlayHint(LOT_MODE ? "ここでは座れる場所が無い。" : "ソファか焚き火の椅子の前に立つと座れる。");
       return;
     }
     playState.seat = best;
@@ -21055,7 +21085,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (/^(stairRail|railPost|stairNewel)/.test(n) && m.position.y > 1.7)
       return "upper";
     if (/^floor/.test(n)) return "base";
-    if (/^(ground|road|sidewalk|lawn|hnLawn|hnHedge|hnCar|jpUtilityPole|jpPole|jpWire|jpBlockWall|jpGate|jpMailbox|jpNameplate|jpIntercom|jpParking|jpWheel|jpPadJoint|jpGravel|jpStepping|tree|grass|fence|camp|bonfire|sea|sky)/.test(n))
+    /* v7.398 surroundings restored (ground/road/trees/bushes/
+       rocks/tufts/leafy/pole/wires/hedge/lawn/block wall);
+       car, old gate furniture, parking and camp stay out. */
+    if (/^(sur|road|sidewalk|hnLawn|hnHedge|hnPath|jpUtilityPole|jpPole|jpWire|jpBlockWall|jpBlockCap|jpStepping|tree|grass|fence|sea|sky)/.test(n))
       return "site";
     return "lower";
   }
@@ -21067,7 +21100,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         groups[g].forEach(function (m) {
           var fl = m.metadata && m.metadata.fl;
           var want = fl === "site" ||
-            !!(m.metadata && m.metadata.lot);
+            !!(m.metadata && (m.metadata.lot ||
+              m.metadata.outdoorTree)) ||
+            /^prop-leafy/.test(m.name || "");
           if (m.isEnabled() !== want) m.setEnabled(want);
         });
       });
@@ -22971,7 +23006,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           (e.key === "person3" || e.key === "person4" ||
            e.key === "person5")) {
         lifeStartActivity(e.key, sv.act, now, true);
-      } else if (sv.campSit && sv.campChair != null &&
+      } else if (!LOT_MODE && sv.campSit && sv.campChair != null &&
           CAMP_CHAIRS[sv.campChair] &&
           Math.hypot(q.x - CAMP_CHAIRS[sv.campChair].x,
             q.z - CAMP_CHAIRS[sv.campChair].z) < 1.2) {
@@ -23398,7 +23433,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       window.__hvFlick += (0.95 - window.__hvFlick) *
         (1 - Math.exp(-dt / 0.16)) + 0.34 * Math.sqrt(dt) * gaussF();
       window.__hvFlick = Math.max(0.72, Math.min(1.22, window.__hvFlick));
-      bonfirePoint.intensity = bonfireBaseIntensity * window.__hvFlick *
+      bonfirePoint.intensity = LOT_MODE ? 0 :
+        bonfireBaseIntensity * window.__hvFlick *
         (1 - 0.97 * (typeof houseDark === "number" ? houseDark : 0));
       campFlames.forEach(function (f) {
         if (f._ou == null) { f._ou = 0.95; f._rotV = 0.3; }

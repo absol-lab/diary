@@ -1217,7 +1217,7 @@
        connection state, Options opens the connection panel
        and Newspaper stays in the city. Damplow is unchanged. */
     var standalone = !!window.__damplowCityStandalone;
-    return [
+    var items = [
       ["File", function () {
         if (standalone) {
           msg(typeof relayReady === "function" && relayReady()
@@ -1257,6 +1257,12 @@
         if (typeof openNotices === "function") openNotices();
       }]
     ];
+    /* v7.398: city left the main app; the house strip keeps
+       File/Options/Windows/Newspaper only. Standalone
+       Dampcity keeps Speed/Disasters. */
+    return world ? items.filter(function (it) {
+      return it[0] !== "Speed" && it[0] !== "Disasters";
+    }) : items;
   }
   function buildStrip(world) {
     var wrap = el("div", world ? "hv-scstrip" : "");
