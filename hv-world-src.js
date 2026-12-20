@@ -25542,6 +25542,47 @@ function updateGiantOrbit(clone, dt, now) {
       '-webkit-touch-callout:none;user-select:none;' +
       '-webkit-user-select:none;-webkit-user-drag:none">';
   }
+  /* v7.455 (Shoma 2026-12-21 08:26: "自由視点の右の空欄何？
+     もし詰めれるなら詰めてカオスボタンを一番下に移動して
+     欲しい"). The blank right of the free-view button was an
+     unused cell of the 2-column grid: 5 camera buttons (odd),
+     then the full-width plaza button on the next row. Pack it:
+     the plaza photo button is ordered last (very bottom of the
+     toolbar, whatever order other scripts append their buttons
+     in), and when the visible half-width buttons before it come
+     to an odd count, the last one spans the full row so no cell
+     is left blank. Hidden buttons (wall in the lot, lab/time in
+     public display) occupy no cell. Button sizes and functions
+     are unchanged; the spanned button only gets wider. */
+  function packToolbar() {
+    if (!bar || !chaosBtn || chaosBtn.parentNode !== bar) return;
+    chaosBtn.style.order = "999";
+    var col = 0, lastHalf = null, kids = bar.children;
+    for (var i = 0; i < kids.length; i++) {
+      var n = kids[i];
+      if (n === chaosBtn) continue;
+      if (getComputedStyle(n).display === "none") continue;
+      var packed = n.dataset && n.dataset.hvPacked === "1";
+      if (n.id === "hvFloorSeg" ||
+          (!packed && n.style && n.style.gridColumn === "1 / -1")) {
+        col = 0; lastHalf = null; continue;
+      }
+      col = col ? 0 : 1;
+      lastHalf = col ? n : null;
+    }
+    for (var j = 0; j < kids.length; j++) {
+      var m = kids[j];
+      if (m !== chaosBtn && m.dataset && m.dataset.hvPacked &&
+          !(col && m === lastHalf)) {
+        m.style.gridColumn = "";
+        delete m.dataset.hvPacked;
+      }
+    }
+    if (col && lastHalf) {
+      lastHalf.style.gridColumn = "1 / -1";
+      lastHalf.dataset.hvPacked = "1";
+    }
+  }
   function syncButtons() {
     if (wallBtn && LOT_MODE) wallBtn.style.display = "none";
     if (chaosBtn) {
@@ -25629,6 +25670,7 @@ function updateGiantOrbit(clone, dt, now) {
       var pl2 = planHouse.active ? "元の家に戻る" : "間取り図の家（取手井野3K+SF・反転タイプ）";
       planBtn.setAttribute("aria-label", pl2); planBtn.title = pl2; }
     if (lightBtn) lightBtn.classList.toggle("on", lightPanelOpen);
+    packToolbar();
   }
   if (bar) {
     /* v6.02 (Shoma 2026-12-15 15:52, iPhone 12): the world
@@ -25668,6 +25710,7 @@ function updateGiantOrbit(clone, dt, now) {
     chaosBtn = mkBtn(chaosPlaza ? "普通の広場" : "カオス広場",
       function () { setChaosPlaza(!chaosPlaza); });
     chaosBtn.style.gridColumn = "1 / -1";
+    chaosBtn.style.order = "999";
     chaosBtn.style.padding = "2px";
     chaosBtn.style.overflow = "hidden";
     loadPlazaPhotos();
@@ -25774,6 +25817,14 @@ function updateGiantOrbit(clone, dt, now) {
       window.HVWorld.togglePlanHouse();
     }, HV_ICON.edit);
     syncButtons();
+    /* buttons other scripts append later (weather, photo, BGM,
+       sliders, Video Player) re-pack the toolbar when they land */
+    if (window.MutationObserver && !bar.dataset.hvPackWatch) {
+      bar.dataset.hvPackWatch = "1";
+      new MutationObserver(function () { packToolbar(); })
+        .observe(bar, { childList: true });
+    }
+    packToolbar();
   // ---- building edit panel ----
   var editBtn = null, editPanel = null, editStatus = null, editToolBtns = {};
   syncEditPanel = function () {
