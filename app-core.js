@@ -1003,7 +1003,7 @@ function damplowGuestMode(){ const c=damplowRelayCfg(); return !!(c && c.guest);
    personal data at all (relayCall stays material-only). */
 const DAMPLOW_MODE_LS='damplow.appMode.v1';
 const DAMPLOW_DEVKEY_LS='damplow.developerKey.v1';
-let damplowAppModeState='normal';
+let damplowAppModeState='normal'; /* v7.446: first open is public display */
 try{
   damplowAppModeState=localStorage.getItem(DAMPLOW_MODE_LS)==='developer'?'developer':'normal';
   localStorage.setItem(DAMPLOW_MODE_LS,damplowAppModeState);
@@ -1077,26 +1077,15 @@ function damplowModeDetail(){
 }
 /* v7.444: developer mode without a verified owner connection
    (shortcut re-add / storage reset / friend link) hides the
-   personal sections by design. Say so on screen and route to
-   the owner-link paste instead of silently vanishing them.
-   The visibility rule itself is unchanged. */
+   personal sections by design; settings says so and routes
+   to the owner-link paste (v7.446: inside settings, not a
+   fixed bottom bar). The visibility rule is unchanged. */
 function damplowOpenOwnerConnect(){
   if(typeof showView==='function') showView('settings');
   if(typeof openSettingsPanel==='function') openSettingsPanel('drive');
 }
 function damplowApplyPersonalVisibility(){
   const visible=damplowPersonalVisible();
-  const notice=document.getElementById('damplowOwnerNotice');
-  if(notice){
-    const show=damplowDeveloperMode() && !visible;
-    notice.hidden=!show;
-    if(show){
-      const t=document.getElementById('damplowOwnerNoticeText');
-      if(t) t.textContent=damplowGuestMode()
-        ? '今は友人用リンクで入っているため、日記・Todo・メモ・人間的魅力・家計簿を隠しています。本人用リンクを接続すると戻ります。START後のパスワードも本人接続の時だけ出ます。'
-        : 'この端末の本人接続が切れているため、日記・Todo・メモ・人間的魅力・家計簿を隠しています。本人用リンクを接続すると戻ります。START後のパスワードも本人接続の時だけ出ます。';
-    }
-  }
   document.body.classList.toggle('personal-hidden', !visible);
   document.body.classList.toggle('damplow-guest', damplowGuestMode());
   document.body.classList.toggle('damplow-developer', damplowDeveloperMode());
@@ -1175,11 +1164,15 @@ function damplowLockGate(v){
    charm / money, and their password is unchanged.
    v7.151 (22:16): restored after v7.144 removed it with
    the start screen and v7.148 brought back only the
-   screen. Owner devices see it in either display mode;
-   guest / pre-sync devices never do. */
+   screen.
+   v7.446 (Shoma 2026-12-20 13:33: no password after
+   START without sync -- show it): every device sees it
+   now, owner / guest / unconnected alike. Personal
+   sections keep their own rule (developer mode +
+   verified owner connection), so passing START on a
+   friend's device still shows nothing personal. */
 function damplowStartUnlockGate(cb, required){
-  const relay = damplowRelayCfg();
-  if(damplowStartPassed || !relay || relay.guest){
+  if(damplowStartPassed){
     if(cb) cb('unlocked');
     return;
   }

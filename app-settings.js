@@ -544,6 +544,19 @@ function damplowOwnerLinkConnect(){
 }
 function renderSettingsMain(){
   $('settingsmain').innerHTML =
+    /* v7.446 (Shoma 2026-12-20 13:34: put it inside settings,
+       not at the bottom of the screen): developer mode without
+       a verified owner connection hides the personal sections;
+       say the data is not gone here, at the top of settings,
+       and route to the owner-link paste. */
+    ((damplowDeveloperMode() && !damplowPersonalVisible()) ?
+    '<div class="setbox" id="damplowOwnerNotice" role="status" style="margin-bottom:12px">'+
+      '<div class="setlabel">日記などは消えていません</div>'+
+      '<div class="syncstat">'+(damplowGuestMode()
+        ? '今は友人用リンクで入っているため、日記・Todo・メモ・人間的魅力・家計簿を隠しています。本人用リンクを接続すると戻ります。'
+        : 'この端末の本人接続が切れているため、日記・Todo・メモ・人間的魅力・家計簿を隠しています。本人用リンクを接続すると戻ります。')+'</div>'+
+      '<div class="setrow"><button class="btn primary" onclick="damplowOpenOwnerConnect()">本人用リンクを接続する</button></div>'+
+    '</div>' : '')+
     '<div class="groupcard">'+
       srow(SICON.db, '画面の質感', (window.LegacyDisplay?LegacyDisplay.label():''), "openSettingsPanel('display')")+
     '</div>'+
