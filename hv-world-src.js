@@ -25492,11 +25492,67 @@ function updateGiantOrbit(clone, dt, now) {
   var bar = document.getElementById("hvCamBar");
   var wallBtn = null, floorBtn = null, lightBtn = null, labBtn = null, timeBtn = null, camBtns = {};
   var floorSegBtns = {}, floorCaption = null;
+  /* v7.454 (Shoma 2026-12-21 08:12: the normal / chaos
+     plaza switch should be a photo, not words; 08:18:
+     force-fit these two photos to the current button's
+     ratio, no words on the button). The photos are
+     Shoma-supplied GTA-style screenshots, stretched
+     (not cropped) to the button's 66:30 ratio. Rights
+     are ambiguous, so they live only in the non-public
+     relay file damplow-plaza-photos.json, served as a
+     common asset with no sync connection and cached on
+     the device; the fetch path is traceable from this
+     code, so it is not completely private. The button
+     shows the destination plaza: in the normal plaza
+     the chaos photo (black SUV convoy and police), in
+     the chaos plaza the normal photo (pickup and van).
+     Until the photos arrive the button face is blank;
+     the words live only in aria-label/title. */
+  var PLAZA_PHOTOS = null, plazaPhotosLoading = false;
+  function loadPlazaPhotos() {
+    if (PLAZA_PHOTOS || plazaPhotosLoading) return;
+    plazaPhotosLoading = true;
+    try {
+      var cached = localStorage.getItem("damplow.plazaPhotos1");
+      if (cached) {
+        PLAZA_PHOTOS = JSON.parse(cached);
+        plazaPhotosLoading = false;
+        return;
+      }
+    } catch (e) {}
+    fetch("https://damplow-bgm-stream.absol-lab.workers.dev" +
+        "/asset/damplow-plaza-photos.json")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        PLAZA_PHOTOS = d;
+        try {
+          localStorage.setItem("damplow.plazaPhotos1",
+            JSON.stringify(d));
+        } catch (e) {}
+        syncButtons();
+      })
+      .catch(function () { plazaPhotosLoading = false; });
+  }
+  function plazaPhotoHTML(dest) {
+    if (!PLAZA_PHOTOS || !PLAZA_PHOTOS[dest]) return "";
+    return '<img src="data:image/jpeg;base64,' +
+      PLAZA_PHOTOS[dest] + '" alt="" aria-hidden="true"' +
+      ' draggable="false" style="display:block;width:100%;' +
+      'height:100%;object-fit:fill;pointer-events:none;' +
+      '-webkit-touch-callout:none;user-select:none;' +
+      '-webkit-user-select:none;-webkit-user-drag:none">';
+  }
   function syncButtons() {
     if (wallBtn && LOT_MODE) wallBtn.style.display = "none";
     if (chaosBtn) {
-      var _cl = chaosPlaza ? "普通の広場" : "カオス広場";
-      chaosBtn.textContent = _cl;
+      loadPlazaPhotos();
+      var _dest = chaosPlaza ? "normal" : "chaos";
+      var _pk = _dest + (PLAZA_PHOTOS && PLAZA_PHOTOS[_dest]
+        ? ":ready" : ":wait");
+      if (chaosBtn.dataset.plazaPhoto !== _pk) {
+        chaosBtn.dataset.plazaPhoto = _pk;
+        chaosBtn.innerHTML = plazaPhotoHTML(_dest);
+      }
       chaosBtn.setAttribute("aria-label",
         chaosPlaza ? "普通の広場に戻す" : "カオス広場を表示する");
       chaosBtn.title = chaosBtn.getAttribute("aria-label");
@@ -25612,8 +25668,9 @@ function updateGiantOrbit(clone, dt, now) {
     chaosBtn = mkBtn(chaosPlaza ? "普通の広場" : "カオス広場",
       function () { setChaosPlaza(!chaosPlaza); });
     chaosBtn.style.gridColumn = "1 / -1";
-    chaosBtn.style.fontSize = "12px";
-    chaosBtn.style.whiteSpace = "nowrap";
+    chaosBtn.style.padding = "2px";
+    chaosBtn.style.overflow = "hidden";
+    loadPlazaPhotos();
     chaosBtn.style.webkitTouchCallout = "none";
     chaosBtn.style.userSelect = "none";
     chaosBtn.style.webkitUserSelect = "none";
