@@ -15,11 +15,25 @@ function hvExamDays(){
   return Math.round((Date.UTC(2027,0,16)-Date.UTC(y,mo-1,da))/86400000);
 }
 function hvTick(){
-  const now=new Date();
-  const h=now.getHours(), m=now.getMinutes();
+  /* v7.447: the clock line is Toride time (Asia/Tokyo), same as
+     the world clock -- device-local time could disagree with
+     the sky. Falls back to device time if Intl is unavailable. */
+  let h, m, mo, da, dowIdx;
+  try{
+    const parts=new Intl.DateTimeFormat('en-GB',{ timeZone:'Asia/Tokyo',
+      year:'numeric', month:'numeric', day:'numeric', hour:'numeric',
+      minute:'numeric', hour12:false }).formatToParts(new Date());
+    const o={}; parts.forEach(p=>{ o[p.type]=+p.value; });
+    h=o.hour%24; m=o.minute; mo=o.month; da=o.day;
+    dowIdx=new Date(Date.UTC(o.year,o.month-1,o.day)).getUTCDay();
+  }catch(e){
+    const now=new Date();
+    h=now.getHours(); m=now.getMinutes();
+    mo=now.getMonth()+1; da=now.getDate(); dowIdx=now.getDay();
+  }
   const ampm=h<12?'AM':'PM'; let h12=h%12; if(h12===0) h12=12;
-  const dateStr=(now.getMonth()+1)+'月'+now.getDate()+'日';
-  const dow=DOW[now.getDay()];
+  const dateStr=mo+'月'+da+'日';
+  const dow=DOW[dowIdx];
   const dl=$('hvDateLine'); if(dl) dl.textContent=dateStr+'（'+dow+'） '+h12+':'+hvPad(m)+' '+ampm;
   const ap=$('hvAmpm'); if(ap) ap.textContent=ampm;
   const ck=$('hvClock'); if(ck) ck.textContent=h12+':'+hvPad(m);
@@ -141,7 +155,10 @@ function renderHome(){
     const pos=$('hvPos');
     if(pos) pos.addEventListener('animationend', ()=>{ pos.classList.remove('react'); });
   }
-  setInterval(()=>{ if(currentView==='home') hvTick(); }, 20000);
+  setInterval(()=>{ if(currentView==='home') hvTick(); }, 5000);
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden && currentView==='home') hvTick();
+  });
 })();
 
 /* ===== 天候シミュレーション (v7.212, 翔万 2026-12-18 04:54;
@@ -2340,7 +2357,8 @@ function renderHome(){
     (state.houseConstantines || []).forEach(function (c) {
       push(c.key, c, { clip: c.currentClip || c.clip,
         height: c.height || 1.86, remote: !!c.remote,
-        giant: !!c.giant, flyer: !!c.flyer });
+        giant: !!c.giant, flyer: !!c.flyer,
+        chaosOnly: !!c.chaosOnly });
     });
     return out;
   }
@@ -3029,6 +3047,9 @@ function renderHome(){
     var best = null, bestScore = 1e9;
     people.forEach(function (p) {
       if (p.remote || p.flyer) return;
+      /* normal plaza: hidden chaos bodies are not tap
+         targets and never scream or chorus */
+      if (!state.chaosPlaza && p.chaosOnly) return;
       var head = pmProject(state, p.x, (p.y || 0) + (p.height || 1.86) * 0.97, p.z,
         rect.width, rect.height);
       var feet = pmProject(state, p.x, p.y || 0, p.z,
@@ -3053,7 +3074,7 @@ function renderHome(){
         bestScore = score; best = { person: p, head: head };
       }
     });
-    if (best && best.person.giant) {
+    if (best && best.person.giant && state.chaosPlaza) {
       /* v7.404: the giant screams when tapped; no bubble */
       pmCloseBubble();
       pmPlayGiantScream();
