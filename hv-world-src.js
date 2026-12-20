@@ -315,6 +315,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      walled, with one entrance-like gate in the south wall. */
   var LOT_MODE = true;
   var LOT = { x1: 2, z1: 2, x2: 22, z2: 15, gateX: 7.0, gateHalf: 0.6 };
+  /* Chaos plaza toggle (Shoma 2026-12-20 16:00): the plaza
+     goes back to the slightly-earlier form (walled lot,
+     garden, free residents) and the chaos form (pyramid,
+     giants, Superman rings, minis, their lights and voices)
+     is shown only while the toolbar button says so. Default
+     is the normal plaza on every device; the choice is
+     remembered per device. Nothing is deleted. */
+  var chaosPlaza = false;
+  try {
+    chaosPlaza = localStorage.getItem("damplow.chaosPlaza1") === "1";
+  } catch (e) { chaosPlaza = false; }
+  var chaosBtn = null;
   /* v7.400 (Shoma 2026-12-19 14:55-14:59): the Keanus are
      stacked like a card tower on the lot flooring. They do
      not move position; only their animation plays in place.
@@ -381,6 +393,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       homeX: 19.4, homeZ: 12.8, label: "farEast" }
   };
   function farRoamZone(p) {
+    if (!chaosPlaza) return null;
     if (!LOT_MODE || !p) return null;
     if (p.key === "person3" || p.key === "person4")
       return FAR_ROAM[p.key];
@@ -410,6 +423,135 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function isMini(p) {
     return !!p && !!p.miniHome;
   }
+  function isChaosOnlyKey(key) {
+    return typeof key === "string" &&
+      (/^pyr[0-9]+$/.test(key) ||
+       /^houseGiant[0-9]*$/.test(key) ||
+       /^skyFlyer[0-9]+$/.test(key) ||
+       /^mini[0-9]+$/.test(key));
+  }
+  function isChaosOnly(p) {
+    if (!p) return false;
+    if (isGiant(p) || isSkyFlyer(p) || isMini(p)) return true;
+    return isChaosOnlyKey(p.key);
+  }
+  /* Where the pyramid residents stand in the normal plaza:
+     spread over the lot instead of stacked at the centre. */
+  var NORMAL_SPOTS = {
+    housePlayer: [7.0, 13.2], person5: [18.0, 7.0],
+    houseTaunt: [8.7, 8.1], houseGuitar: [16.0, 6.0],
+    houseCharleston: [9.95, 14.3], houseKid: [17.8, 10.6]
+  };
+  function scatterNormalResidents(force) {
+    if (chaosPlaza) return;
+    var now = performance.now();
+    function place(p, key) {
+      var spot = NORMAL_SPOTS[key];
+      if (!p || !spot) return;
+      if (typeof playControlled === "function" &&
+          playControlled(p)) {
+        p._groundY = 0; p._rootY = 0; p._dragY = 0;
+        return;
+      }
+      var slot = PYRAMID[key];
+      var atSlot = slot &&
+        Math.hypot(p.x - slot.x, p.z - slot.z) < 0.7;
+      if (!force && !atSlot) return;
+      p.x = spot[0]; p.z = spot[1];
+      p._groundY = 0; p._rootY = 0; p._dragY = 0; p._floatY = 0;
+      p.speedCur = 0; p.speedGoal = 0; p.blend = 0;
+      p.goal = null; p.path = []; p.finalGoal = null;
+      p._social = null; p._act = null; p._campSit = false;
+      p._campPending = null; p.readPhase = null;
+      p.mode = "idle"; p.modeUntil = now + 2500;
+      if (p._until != null) p._until = p.modeUntil;
+      p._safeX = p.x; p._safeZ = p.z;
+      p._rotY = 0; p._rotTarget = 0; p._baseRotY = 0;
+      if (p._collider) { p._collider.x = p.x; p._collider.z = p.z; }
+      var root = pyramidRootOf(p, key);
+      if (root) {
+        root.position.set(OX - p.x, 0, p.z - OZ);
+        root.rotation.x = 0;
+      }
+    }
+    if (typeof person5 !== "undefined") place(person5, "person5");
+    if (typeof houseConstantines !== "undefined" &&
+        houseConstantines)
+      houseConstantines.forEach(function (c) { place(c, c.key); });
+  }
+  function hideFlyerLights() {
+    if (typeof flyerLightMeshes === "undefined" ||
+        !flyerLightMeshes) return;
+    flyerLightMeshes.forEach(function (L) {
+      if (L.pool) L.pool.setEnabled(false);
+      if (L.cone) L.cone.setEnabled(false);
+      (L.streaks || []).forEach(function (st) {
+        st.setEnabled(false);
+      });
+    });
+  }
+  function applyChaosPlaza() {
+    if (typeof houseConstantines !== "undefined" &&
+        houseConstantines)
+      houseConstantines.forEach(function (c) {
+        if (c.remote || !c.root) return;
+        if (isChaosOnly(c)) {
+          c.root.setEnabled(chaosPlaza);
+          if (!chaosPlaza) {
+            c.speedCur = 0; c.speedGoal = 0;
+            c.goal = null; c.path = []; c.finalGoal = null;
+            c._social = null;
+          }
+        }
+      });
+    if (typeof apexLight !== "undefined" && apexLight)
+      apexLight.intensity = (LOT_MODE && chaosPlaza) ? 6.5 : 0;
+    if (typeof apexGlow !== "undefined" && apexGlow)
+      apexGlow.setEnabled(!!(LOT_MODE && chaosPlaza));
+    if (chaosPlaza) {
+      if (typeof flyerLightMeshes !== "undefined" &&
+          flyerLightMeshes)
+        flyerLightMeshes.forEach(function (L) {
+          if (L.pool) L.pool.setEnabled(true);
+          if (L.cone) L.cone.setEnabled(true);
+        });
+    } else {
+      hideFlyerLights();
+      scatterNormalResidents(true);
+    }
+    if (typeof syncButtons === "function") syncButtons();
+  }
+  function setChaosPlaza(on) {
+    on = !!on;
+    if (!on && typeof playState !== "undefined" && playState &&
+        isChaosOnlyKey(playState.key)) {
+      /* never leave the camera inside a body that is about
+         to disappear: hand over to the ordinary playable
+         body first */
+      var handed = false;
+      if (typeof camMode !== "undefined" && camMode === "play" &&
+          typeof switchPlayCharacter === "function" &&
+          typeof cloneByKey === "function") {
+        var hp = cloneByKey("housePlayer");
+        if (hp) handed = switchPlayCharacter(hp);
+      }
+      if (!handed) {
+        playState.key = "housePlayer";
+        try { localStorage.setItem("hvPlayKey1", "housePlayer"); }
+        catch (e) {}
+        if (typeof camera !== "undefined" && camera &&
+            camera.radius > 6) camera.radius = 3.2;
+      }
+    }
+    chaosPlaza = on;
+    try {
+      localStorage.setItem("damplow.chaosPlaza1", on ? "1" : "0");
+    } catch (e) {}
+    if (typeof playPick !== "undefined" && playPick &&
+        typeof setPlayPick === "function") setPlayPick(false);
+    applyChaosPlaza();
+    return chaosPlaza;
+  }
   function pyramidKeyOf(p) {
     if (!p) return null;
     if (p.key) return p.key;
@@ -419,6 +561,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return null;
   }
   function pyramidPinned(p) {
+    if (!chaosPlaza) return false;
     if (!LOT_MODE || !p || p.remote) return false;
     if (!PYRAMID[pyramidKeyOf(p)]) return false;
     if (p.mode === "drag" || p.mode === "perch") return false;
@@ -852,7 +995,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (typeof houseConstantines !== "undefined" &&
         houseConstantines)
       houseConstantines.forEach(function (c) {
-        if (!c.remote && isAirBody(c)) list.push(c);
+        if (!c.remote && chaosPlaza && isAirBody(c)) list.push(c);
       });
     return list;
   }
@@ -1055,6 +1198,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return list;
   }
   function updateFlyerLight(clone) {
+    if (!chaosPlaza) { hideFlyerLights(); return; }
     var lights = ensureFlyerLights();
     if (!lights) return;
     var L = lights[clone._flyIdx || 0];
@@ -2184,7 +2328,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   apexLight.diffuse = new Color3(1, 0.92, 0.78);
   apexLight.specular = new Color3(0, 0, 0);
   apexLight.range = 26;
-  apexLight.intensity = LOT_MODE ? 6.5 : 0;
+  apexLight.intensity = (LOT_MODE && chaosPlaza) ? 6.5 : 0;
   apexLight.shadowMinZ = 0.25; apexLight.shadowMaxZ = 26;
   var apexGen = makeSpotShadow(apexLight, 512);
   apexGen.bias = 0.0002; apexGen.normalBias = 0.01;
@@ -2200,6 +2344,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     apexGlowMat.disableLighting = true;
     apexGlow.material = apexGlowMat;
     apexGlow.position.copyFrom(apexLight.position);
+    apexGlow.setEnabled(chaosPlaza);
     apexGlow.isPickable = false;
     apexGlow.receiveShadows = false;
     apexGlow.metadata = { fl: "site", neverGhost: true };
@@ -2245,19 +2390,145 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var labGlowMats = [], labSmoke = [], labFog = [], labUI = null;
   var weatherOverride = null; // verification / lab rain forcing
   var rainMesh = null, rainDrops = [], rainIntensity = 0;
-  function effectiveWeather() {
-    return weatherOverride || weather;
+  /* v7.447 (Shoma 2026-12-20 15:58-15:59): time/weather must
+     really reflect, and the coming days' weather movement is
+     built from the forecast -- snow included. Before, only the
+     current values were fetched every 10 minutes, nothing moved
+     between fetches, and a snow code only changed the label in
+     the lot (no snow fell, nothing accumulated). Now the hourly
+     forecast for seven days is kept (snowfall cross-checked
+     across best_match / ECMWF / GFS, because tonight's
+     precipitation in Toride sits on the rain/snow borderline:
+     best_match says rain at 1.7C, ECMWF/GFS say snow mix), the
+     effective weather interpolates it minute by minute, and
+     rain / mizore / snow intensities follow the amounts. */
+  function weatherSnowIntensity(w) {
+    if (!w) return 0;
+    var c = w.weatherCode, s = 0;
+    if (c === 71 || c === 85) s = 0.45;
+    else if (c === 73) s = 0.7;
+    else if (c === 75 || c === 86) s = 1;
+    else if (c === 77) s = 0.5;
+    if (w.snowfallCm != null) s = Math.max(s, clamp01(w.snowfallCm / 1.0));
+    if (w.snowMix != null && w.precipitation > 0) {
+      var cold = w.temperature == null ? 0.5
+        : clamp01((3.2 - w.temperature) / 2.4); // 3.2C -> 0, 0.8C -> 1
+      s = Math.max(s, clamp01(w.snowMix / 0.8) * cold);
+    }
+    return clamp01(s);
   }
   function weatherRainIntensity(w) {
-    var c = w && w.weatherCode;
-    if (c == null) return 0;
-    if (c >= 51 && c <= 55) return 0.35;          // drizzle
-    if (c === 56 || c === 57) return 0.45;        // freezing drizzle
-    if (c === 61 || c === 66 || c === 80) return 0.6;
-    if (c === 63 || c === 81) return 0.8;
-    if (c === 65 || c === 67 || c === 82) return 1;
-    if (c >= 95) return 1;                        // thunderstorm
-    return 0;
+    if (!w) return 0;
+    var c = w.weatherCode, r = 0;
+    if (c != null) {
+      if (c >= 51 && c <= 55) r = 0.35;          // drizzle
+      else if (c === 56 || c === 57) r = 0.45;   // freezing drizzle
+      else if (c === 61 || c === 66 || c === 80) r = 0.6;
+      else if (c === 63 || c === 81) r = 0.8;
+      else if (c === 65 || c === 67 || c === 82) r = 1;
+      else if (c >= 95) r = 1;                   // thunderstorm
+    }
+    if (w.rainMm != null) r = Math.max(r, clamp01(w.rainMm / 2.5));
+    var s = weatherSnowIntensity(w);
+    if (s > 0 && c != null && ((c >= 71 && c <= 77) || c === 85 || c === 86))
+      r = Math.min(r, w.rainMm != null ? clamp01(w.rainMm / 2.5) : 0.15);
+    else if (s > 0.25) r *= (1 - s * 0.55); // mizore: snow takes its share
+    return clamp01(r);
+  }
+  function forecastAt(nowMs) {
+    var f = weather && weather.forecast;
+    if (!f || !f.length) return null;
+    if (nowMs < f[0].t - 3600000 || nowMs > f[f.length - 1].t + 3600000)
+      return null;
+    var i = 0;
+    while (i < f.length - 2 && f[i + 1].t <= nowMs) i++;
+    var a = f[i], b = f[Math.min(i + 1, f.length - 1)];
+    var span = Math.max(1, b.t - a.t);
+    var u = Math.max(0, Math.min(1, (nowMs - a.t) / span));
+    function mix(x, y) {
+      if (x == null) return y; if (y == null) return x;
+      return x + (y - x) * u;
+    }
+    var near = u < 0.5 ? a : b;
+    return { t: a.t, temp: mix(a.temp, b.temp), hum: mix(a.hum, b.hum),
+      cloud: mix(a.cloud, b.cloud), code: near.code,
+      precip: mix(a.precip, b.precip), rain: mix(a.rain, b.rain),
+      snow: mix(a.snow, b.snow), snowMix: mix(a.snowMix, b.snowMix),
+      prob: mix(a.prob, b.prob), wind: mix(a.wind, b.wind),
+      windDir: near.windDir };
+  }
+  var effCache = { key: null, val: null };
+  function effectiveWeather() {
+    if (weatherOverride) return weatherOverride;
+    var now = Date.now();
+    var key = Math.floor(now / 20000) + "|" +
+      (weather.fetchedAt || "") + "|" + weather.status;
+    if (effCache.key === key) return effCache.val;
+    var out = {}, k;
+    for (k in weather) if (k !== "forecast") out[k] = weather[k];
+    var fc = forecastAt(now);
+    if (fc) {
+      /* the forecast drives the movement; a fresh observation
+         anchors temperature/humidity, then hands over */
+      var ageMin = weather.fetchedAt
+        ? (now - Date.parse(weather.fetchedAt)) / 60000 : 999;
+      var wFc = ageMin < 20 ? 0.35 : ageMin < 60 ? 0.65 : 1;
+      if (fc.temp != null)
+        out.temperature = out.temperature == null ? fc.temp
+          : out.temperature * (1 - wFc) + fc.temp * wFc;
+      if (fc.hum != null)
+        out.humidity = out.humidity == null ? fc.hum
+          : out.humidity * (1 - wFc) + fc.hum * wFc;
+      if (fc.cloud != null) out.cloudCover = fc.cloud;
+      if (fc.code != null && (wFc >= 0.65 || fc.precip > 0.05 ||
+          out.weatherCode == null)) out.weatherCode = fc.code;
+      out.precipitation = fc.precip; out.rainMm = fc.rain;
+      out.snowfallCm = fc.snow; out.snowMix = fc.snowMix;
+      out.precipProb = fc.prob;
+      if (fc.wind != null) out.windSpeed = fc.wind;
+      if (fc.windDir != null) out.windDir = fc.windDir;
+      out.forecastAt = fc.t;
+    }
+    out.rainIntensity = weatherRainIntensity(out);
+    out.snowIntensity = weatherSnowIntensity(out);
+    effCache = { key: key, val: out };
+    return out;
+  }
+  function nextSnowInfo(nowMs) {
+    var f = weather && weather.forecast;
+    if (!f) return null;
+    for (var i = 0; i < f.length; i++) {
+      var e = f[i];
+      if (e.t < nowMs - 1800000) continue;
+      if (e.t > nowMs + 72 * 3600000) break;
+      var snowy = (e.snowMix != null && e.snowMix >= 0.12) ||
+        (e.snow != null && e.snow >= 0.1) ||
+        (e.code != null && ((e.code >= 71 && e.code <= 77) ||
+          e.code === 85 || e.code === 86));
+      if (snowy && (e.precip == null || e.precip > 0.05)) return e;
+    }
+    return null;
+  }
+  function nextSnowLabel(e, nowMs) {
+    function parts(ms) {
+      try {
+        var ps = new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Tokyo", month: "numeric", day: "numeric",
+          hour: "numeric", hour12: false }).formatToParts(new Date(ms));
+        var o = {}; ps.forEach(function (p) { o[p.type] = +p.value; });
+        return o;
+      } catch (err) {
+        var d = new Date(ms);
+        return { month: d.getMonth() + 1, day: d.getDate(),
+          hour: d.getHours() };
+      }
+    }
+    var a = parts(nowMs), b = parts(e.t);
+    var dayDiff = Math.floor((e.t + 9 * 3600000) / 86400000) -
+      Math.floor((nowMs + 9 * 3600000) / 86400000);
+    var day = dayDiff <= 0 ? "今日" : dayDiff === 1 ? "明日"
+      : dayDiff === 2 ? "明後日" : (b.month + "月" + b.day + "日");
+    return day + (b.hour % 24) + "時頃から雪予報";
   }
   function weatherLabel(w) {
     var c = w && w.weatherCode;
@@ -2303,7 +2574,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     else if (_tm0 === "night") envOverrideMinutes = 1320;
   } catch (e) {}
   var weather = { status: "loading", temperature: null, humidity: null,
-    cloudCover: null, weatherCode: null, observedAt: null, fetchedAt: null };
+    cloudCover: null, weatherCode: null, observedAt: null, fetchedAt: null,
+    precipitation: null, rainMm: null, snowfallCm: null, snowMix: null,
+    forecast: null };
   try {
     var cachedWeather = JSON.parse(localStorage.getItem("hvWeather1") || "null");
     if (cachedWeather && cachedWeather.temperature != null) {
@@ -2378,7 +2651,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var effW = effectiveWeather();
     var cloud = effW.cloudCover == null ? 0.35 : clamp01(effW.cloudCover / 100);
     rainIntensity = labState.rainForce ? 0.85 : weatherRainIntensity(effW);
-    if (rainIntensity > 0) cloud = Math.max(cloud, 0.75);
+    snowIntensity = labState.rainForce ? 0 : weatherSnowIntensity(effW);
+    if (rainIntensity > 0 || snowIntensity > 0) cloud = Math.max(cloud, 0.75);
     var east = Math.sin(azim) * Math.cos(elev);
     var north = Math.cos(azim) * Math.cos(elev);
     var up = Math.max(0.04, Math.sin(elev));
@@ -2397,7 +2671,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // and dims the sun but morning stays morning.
       var levelF = 0.35 + 0.65 * lightLevel;
       sun.intensity = daylight * (1.3 - cloud * 0.55) *
-        (rainIntensity > 0 ? 0.72 : 1) * levelF;
+        (rainIntensity > 0 ? 0.72 : snowIntensity > 0 ? 0.82 : 1) * levelF;
       sun.diffuse = mix3(new Color3(1, 0.48, 0.22), new Color3(1, 0.96, 0.88),
         smoothstep(0, 28, elev * 180 / Math.PI));
       // ambient / reflected fill: always wraps into shadow so
@@ -2501,21 +2775,30 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        instead of leaving a blank or passing off old
        values as current (cached values keep 前回値). */
     var weatherText;
+    var effLabel = (snowIntensity >= 0.12 && rainIntensity >= 0.12)
+      ? "みぞれ" : snowIntensity >= 0.12 ? "雪" : weatherLabel(effW);
     if (weatherOverride) {
-      weatherText = "取手 " + weatherLabel(effW) + "（実験中）" +
+      weatherText = "取手 " + effLabel + "（実験中）" +
         (effW.temperature != null && effW.humidity != null
           ? " " + effW.temperature.toFixed(1) + "°C・湿度" +
             Math.round(effW.humidity) + "%" : "");
-    } else if (weather.temperature == null) {
+    } else if (effW.temperature == null) {
       weatherText = weather.status === "unavailable"
         ? "取手 天候取得失敗"
         : "取手 天候を取得中";
     } else {
-      weatherText = "取手 " + weatherLabel(weather) + " " +
-        weather.temperature.toFixed(1) + "°C・湿度" +
-        Math.round(weather.humidity) + "%" +
+      weatherText = "取手 " + effLabel + " " +
+        effW.temperature.toFixed(1) + "°C・湿度" +
+        Math.round(effW.humidity) + "%" +
         (wStale ? "（前回値）" : "");
+      var ns = snowIntensity < 0.12 ? nextSnowInfo(Date.now()) : null;
+      if (ns) weatherText += "・" + nextSnowLabel(ns, Date.now());
     }
+    /* v7.447: the strip element can be rebuilt after the world
+       captured it; re-query a detached chip or the weather line
+       stays on "取得中" forever. */
+    if (!envChip || !envChip.isConnected)
+      envChip = document.getElementById("hvEnvLine");
     if (envChip) envChip.textContent = weatherText;
     envState = { time: timeText, minutes: +minutes.toFixed(2),
       sunElevationDeg: +(elev * 180 / Math.PI).toFixed(2),
@@ -2523,7 +2806,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       daylight: +daylight.toFixed(3), twilight: +twilight.toFixed(3),
       cloudCover: effW.cloudCover, glassAlpha: +glassBaseAlpha.toFixed(3),
       rain: +rainIntensity.toFixed(2), raining: rainIntensity > 0,
-      weatherLabel: weatherLabel(effW),
+      snow: +snowIntensity.toFixed(2), snowing: snowIntensity > 0,
+      snowAccum: +snowAccum.toFixed(3),
+      forecastHours: weather.forecast ? weather.forecast.length : 0,
+      nextSnowAt: (function () { var e = nextSnowInfo(Date.now());
+        return e ? new Date(e.t).toISOString() : null; })(),
+      weatherLabel: effLabel,
       sunIntensity: +sun.intensity.toFixed(3),
       hemiIntensity: +hemi.intensity.toFixed(3),
       lightOn: lightOn, weather: weather };
@@ -2541,12 +2829,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     try { place = JSON.parse(localStorage.getItem("hvWindPlace1") || "null"); } catch (e) {}
     var lat = place && place.lat != null ? place.lat : 35.895;
     var lon = place && place.lon != null ? place.lon : 140.064;
+    /* v7.447: hourly forecast for seven days too, snowfall
+       cross-checked across three models (rain/snow borderline),
+       and a 12s timeout -- a hung fetch used to leave
+       weatherFetchBusy=true and the weather never moved again. */
     var url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat +
       "&longitude=" + lon +
       "&current=temperature_2m,relative_humidity_2m,cloud_cover,weather_code,is_day," +
-      "wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
+      "wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,rain,snowfall" +
+      "&hourly=temperature_2m,relative_humidity_2m,cloud_cover,weather_code,precipitation,rain,snowfall,precipitation_probability,wind_speed_10m,wind_direction_10m" +
+      "&models=best_match,ecmwf_ifs025,gfs_seamless&forecast_days=7" +
       "&wind_speed_unit=ms&timezone=Asia%2FTokyo";
-    return fetch(url).then(function (res) {
+    var ctrl = typeof AbortController !== "undefined"
+      ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 12000) : null;
+    return fetch(url, ctrl ? { signal: ctrl.signal } : undefined)
+      .then(function (res) {
       if (!res.ok) throw new Error("weather " + res.status);
       return res.json();
     }).then(function (data) {
@@ -2562,6 +2860,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         windSpeed: c.wind_speed_10m == null ? null : +c.wind_speed_10m,
         windDir: c.wind_direction_10m == null ? null : +c.wind_direction_10m,
         windGust: c.wind_gusts_10m == null ? null : +c.wind_gusts_10m,
+        precipitation: c.precipitation == null ? null : +c.precipitation,
+        rainMm: c.rain == null ? null : +c.rain,
+        snowfallCm: c.snowfall == null ? null : +c.snowfall,
+        forecast: parseForecast(data),
         observedAt: c.time || null, fetchedAt: new Date().toISOString(),
         place: "取手", source: "Open-Meteo" };
       try { localStorage.setItem("hvWeather1", JSON.stringify(weather)); } catch (e) {}
@@ -2572,8 +2874,55 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       else weather.status = "cached";
       updateEnvironment();
       return weather;
-    }).then(function (w) { weatherFetchBusy = false; return w; });
+    }).then(function (w) {
+      if (timer) clearTimeout(timer);
+      weatherFetchBusy = false; return w;
+    });
   }
+  function parseForecast(data) {
+    var h = data && data.hourly;
+    if (!h || !h.time || !h.time.length) return null;
+    function col(name) {
+      return h[name + "_best_match"] || h[name] || null;
+    }
+    var temp = col("temperature_2m"), hum = col("relative_humidity_2m"),
+      cloud = col("cloud_cover"), code = col("weather_code"),
+      precip = col("precipitation"), rain = col("rain"),
+      snow = col("snowfall"), prob = col("precipitation_probability"),
+      wind = col("wind_speed_10m"), windDir = col("wind_direction_10m");
+    var snowE = h["snowfall_ecmwf_ifs025"], snowG = h["snowfall_gfs_seamless"];
+    function num(a, i) { return a && a[i] != null ? +a[i] : null; }
+    var out = [];
+    for (var i = 0; i < h.time.length; i++) {
+      var t = Date.parse(h.time[i] + ":00+09:00");
+      if (!isFinite(t)) continue;
+      var mixes = [];
+      [num(snow, i), num(snowE, i), num(snowG, i)].forEach(function (v) {
+        if (v != null) mixes.push(v);
+      });
+      out.push({ t: t, temp: num(temp, i), hum: num(hum, i),
+        cloud: num(cloud, i), code: num(code, i),
+        precip: num(precip, i), rain: num(rain, i),
+        snow: num(snow, i),
+        snowMix: mixes.length
+          ? mixes.reduce(function (a, b) { return a + b; }, 0) / mixes.length
+          : null,
+        prob: num(prob, i), wind: num(wind, i),
+        windDir: num(windDir, i) });
+    }
+    return out.length ? out : null;
+  }
+  /* v7.447: coming back to the app / back online must not leave
+     a stale sky -- refetch if the last fetch is over 10 minutes
+     old, and repaint the environment immediately. */
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) return;
+    try { updateEnvironment(); } catch (e) {}
+    var wAge = weather.fetchedAt
+      ? Date.now() - Date.parse(weather.fetchedAt) : Infinity;
+    if (wAge > 10 * 60 * 1000) fetchWeather();
+  });
+  window.addEventListener("online", function () { fetchWeather(); });
   // Lighting ON/OFF restored from the old room: ON = sun + shadows +
   // warm ambient (dramatic), OFF = flat bright ambient, no shadows.
   var lightOn = true;
@@ -3620,7 +3969,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (typeof houseConstantines !== "undefined" && houseConstantines)
       houseConstantines.forEach(function (c) {
         if (c.ready && c.root && !isGiant(c) &&
-            !isSkyFlyer(c) && !pyramidPinned(c))
+            !isSkyFlyer(c) && !pyramidPinned(c) &&
+            (chaosPlaza || !isChaosOnly(c)))
           addDef(c.key, c, c.root, c.bones || _emptyBones, true);
       });
     /* a held cushion is part of the holder's silhouette: it
@@ -3852,7 +4202,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
          possessed upper body stays on its tier until it
          walks off the edge, and nobody is lifted from below */
       var bestLot = lotInside(x, z) ? 0 : groundYAt(x, z);
-      Object.keys(PYRAMID).forEach(function (k) {
+      if (chaosPlaza) Object.keys(PYRAMID).forEach(function (k) {
         var slot = PYRAMID[k];
         if (slot.y > bestLot && Math.abs(x - slot.x) < 0.55 &&
             Math.abs(z - slot.z) < 0.55 &&
@@ -8493,6 +8843,125 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     rainMesh.thinInstanceBufferUpdated("matrix");
   }
+  /* v7.447: snow actually falls in the lot and accumulates.
+     Flakes are one thin-instanced mesh like the rain, falling
+     slowly with a sway and the real wind; the ground cover is a
+     translucent white sheet over the lot flooring whose opacity
+     grows while it snows and melts in warmth / rain. The amount
+     persists (hvSnowAccum1) so reopening keeps the snow that
+     fell, decaying over about a day away. */
+  var snowMesh = null, snowFlakes = [], snowIntensity = 0;
+  var snowCoverMesh = null, snowCoverMat = null;
+  var snowAccum = 0, snowSaveTick = 0;
+  try {
+    var _sa = JSON.parse(localStorage.getItem("hvSnowAccum1") || "null");
+    if (_sa && _sa.v != null) {
+      snowAccum = clamp01(+_sa.v || 0);
+      var _awayH = _sa.at ? (Date.now() - _sa.at) / 3600000 : 0;
+      if (_awayH > 1) snowAccum *= Math.exp(-_awayH / 30);
+    }
+  } catch (e) {}
+  function buildSnow() {
+    if (snowMesh) return;
+    var m = new StandardMaterial("snowFlake", scene);
+    m.diffuseColor = new Color3(0.96, 0.98, 1);
+    m.emissiveColor = new Color3(0.55, 0.58, 0.62);
+    m.alpha = 0.9; m.specularColor = new Color3(0, 0, 0);
+    m.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
+    m.disableDepthWrite = true;
+    snowMesh = MeshBuilder.CreateBox("snowFlakes",
+      { width: 0.045, height: 0.045, depth: 0.045 }, scene);
+    snowMesh.material = m; snowMesh.isPickable = false;
+    snowMesh.alwaysSelectAsActiveMesh = true;
+    snowMesh.renderingGroupId = 1;
+    for (var i = 0; i < 900; i++) {
+      snowFlakes.push({
+        x: -2 + Math.random() * 42, z: -2 + Math.random() * 38,
+        y: Math.random() * 10, v: 0.55 + Math.random() * 0.8,
+        ph: Math.random() * 6.283, size: 0.7 + Math.random() * 0.9 });
+      snowMesh.thinInstanceAdd(Matrix.Identity());
+    }
+    snowMesh.thinInstanceCount = 0;
+    snowMesh.setEnabled(false);
+  }
+  function ensureSnowCover() {
+    if (snowCoverMesh || !LOT_MODE) return;
+    snowCoverMat = new StandardMaterial("snowCover", scene);
+    snowCoverMat.diffuseColor = new Color3(0.94, 0.96, 0.99);
+    snowCoverMat.emissiveColor = new Color3(0.30, 0.32, 0.36);
+    snowCoverMat.alpha = 0; snowCoverMat.specularColor = new Color3(0, 0, 0);
+    snowCoverMat.transparencyMode = StandardMaterial.MATERIAL_ALPHABLEND;
+    snowCoverMat.disableDepthWrite = true;
+    snowCoverMesh = MeshBuilder.CreateBox("snowCover",
+      { width: LOT.x2 - LOT.x1, height: 0.02, depth: LOT.z2 - LOT.z1 },
+      scene);
+    snowCoverMesh.position.set(OX - (LOT.x1 + LOT.x2) / 2, 0.012,
+      (LOT.z1 + LOT.z2) / 2 - OZ);
+    snowCoverMesh.material = snowCoverMat;
+    snowCoverMesh.isPickable = false;
+    snowCoverMesh.renderingGroupId = 1;
+    snowCoverMesh.receiveShadows = true;
+    snowCoverMesh.setEnabled(false);
+  }
+  var snowScale = new Vector3(1, 1, 1), snowPos = new Vector3(),
+    snowQuat = new Quaternion(), snowMat4 = new Matrix();
+  function updateSnow(dt) {
+    var eff = effectiveWeather();
+    snowIntensity = labState.rainForce ? 0 : weatherSnowIntensity(eff);
+    var temp = eff.temperature;
+    if (snowIntensity > 0.03)
+      snowAccum = Math.min(1, snowAccum + snowIntensity * dt / 720);
+    else if (temp != null && temp > 2)
+      snowAccum = Math.max(0, snowAccum -
+        dt * (0.00008 + (temp - 2) * 0.00005) -
+        weatherRainIntensity(eff) * dt * 0.0004);
+    if (++snowSaveTick >= 600) { // about every 10s at 60fps
+      snowSaveTick = 0;
+      try {
+        localStorage.setItem("hvSnowAccum1",
+          JSON.stringify({ v: +snowAccum.toFixed(3), at: Date.now() }));
+      } catch (e) {}
+    }
+    ensureSnowCover();
+    if (snowCoverMesh) {
+      snowCoverMat.alpha = snowAccum * 0.72;
+      snowCoverMesh.setEnabled(snowCoverMat.alpha > 0.02);
+    }
+    if (snowIntensity <= 0.02) {
+      if (snowMesh) snowMesh.setEnabled(false);
+      return;
+    }
+    buildSnow();
+    snowMesh.setEnabled(true);
+    var active = Math.floor(900 * snowIntensity);
+    snowMesh.thinInstanceCount = active;
+    var wx = 0, wz = 0;
+    if (eff.windSpeed != null && eff.windDir != null) {
+      var th = eff.windDir * Math.PI / 180;
+      var sp = Math.min(1.6, eff.windSpeed * 0.22);
+      wx = -Math.sin(th) * sp; wz = Math.cos(th) * sp;
+    }
+    var nowS = performance.now() / 1000;
+    for (var i = 0; i < active; i++) {
+      var d = snowFlakes[i];
+      d.y -= d.v * dt * (0.7 + snowIntensity * 0.5);
+      d.x += (wx + Math.sin(nowS * 1.7 + d.ph) * 0.35) * dt;
+      d.z += (wz + Math.cos(nowS * 1.3 + d.ph) * 0.25) * dt;
+      var roofY = (d.x > 2 && d.x < 13 && d.z > 2 && d.z < 15) ? 6.05
+        : (d.x >= 13 && d.x < 16 && d.z > 9.8 && d.z < 11.2) ? 3.05
+        : (d.x >= 16 && d.x < 22 && d.z > 3 && d.z < 15) ? 3.65 : 0;
+      if (d.y < roofY || d.x < -3 || d.x > 41 || d.z < -3 || d.z > 37) {
+        d.y = 7 + Math.random() * 4;
+        d.x = -2 + Math.random() * 42;
+        d.z = -2 + Math.random() * 38;
+      }
+      snowScale.set(d.size, d.size, d.size);
+      snowPos.set(OX - d.x, d.y, d.z - OZ);
+      Matrix.ComposeToRef(snowScale, snowQuat, snowPos, snowMat4);
+      snowMesh.thinInstanceSetMatrixAt(i, snowMat4, false);
+    }
+    snowMesh.thinInstanceBufferUpdated("matrix");
+  }
   function updateLab(dt, now) {
     if (!labState.active) return;
     var atmo = labState.atmoForce;
@@ -11224,7 +11693,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (typeof houseConstantines !== "undefined" && houseConstantines)
       houseConstantines.forEach(function (c) {
         if (!c.remote && !isGiant(c) &&
-            !isSkyFlyer(c)) list.push(c); });
+            !isSkyFlyer(c) &&
+            (chaosPlaza || !isChaosOnly(c))) list.push(c); });
     return list;
   }
   function movePerson(p, dt) {
@@ -12783,7 +13253,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     else clone.node.scaling.set(baseScale, baseScale, baseScale);
     clone.node.rotation.y = 0;
     clone.ready = true;
-    if (!clone.remote) clone.root.setEnabled(true);
+    if (!clone.remote)
+      clone.root.setEnabled(chaosPlaza || !isChaosOnly(clone));
     if (clone.remote) {
       clone.root.setEnabled(false);
       mpMakeNamePlate(clone);
@@ -13131,7 +13602,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var MINI_SIUUU_GLOBAL_MS = 1400;
   var miniSiuuuLastAt = 0;
   function updateMiniProximity(now) {
-    if (!LOT_MODE) return;
+    if (!LOT_MODE || !chaosPlaza) return;
     if (typeof window === "undefined" ||
         !window.HVMiniSiuuu) return;
     var sx = null, sz = null;
@@ -13183,6 +13654,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     try { updateMiniProximity(now); } catch (e) {}
   }
   function updateHouseClone(clone, ci, dt, now) {
+    if (!chaosPlaza && isChaosOnly(clone)) {
+      if (clone.root && clone.root.isEnabled())
+        clone.root.setEnabled(false);
+      clone.speedCur = 0; clone.speedGoal = 0;
+      return;
+    }
       /* v7.424: giants/flyers orbit from their root alone,
          even if building them threw halfway (ready never
          set). Otherwise the half-built body stands at its
@@ -21922,6 +22399,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var playPickRings = [];
   function playPickEligible(p) {
     if (!p || p.remote || p.miniHome) return false;
+    if (!chaosPlaza && isChaosOnly(p)) return false;
     if (p.mode === "drag" || p.mode === "perch" ||
         p.mode === "fight" || p._houseEvent) return false;
     var root = dragRootOf(p);
@@ -22105,6 +22583,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function storedPlayKey() {
     try {
       var k = localStorage.getItem("hvPlayKey1");
+      if (!chaosPlaza && isChaosOnlyKey(k)) return null;
       return PLAY_KEYS[k] ? k : null;
     } catch (e) { return null; }
   }
@@ -23215,6 +23694,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       };
     },
     releaseDeferredPayloads: releaseDeferredPayloads,
+    setChaosPlaza: function (on) { return setChaosPlaza(on); },
+    getChaosPlaza: function () { return chaosPlaza; },
     version: "house-atelier-v495",
     engine: "babylon-9.36.0",
     rooms: Object.keys(ROOM_RECTS),
@@ -23290,7 +23771,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         opaqueWallSides: ["N","S","E","W"].filter(function (sd) {
           return transparentSides.indexOf(sd) < 0; }),
         life: lifeGetState(),
-        lotMode: LOT_MODE, lot: LOT, pyramid: LOT_MODE,
+        lotMode: LOT_MODE, lot: LOT,
+        pyramid: LOT_MODE && chaosPlaza,
+        chaosPlaza: chaosPlaza,
         camp: window.HVWorld.getCamp(),
         houseConstantines: window.HVWorld.getHouseConstantines(),
         meshCount: scene.meshes.length,
@@ -23605,6 +24088,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           z: +c.z.toFixed(2), y: +(c._groundY || 0).toFixed(2),
           remote: !!c.remote, giant: isGiant(c),
           flyer: isSkyFlyer(c), mini: isMini(c),
+          chaosOnly: isChaosOnly(c),
+          visible: !!(c.root && c.root.isEnabled()),
           speed: +c.speedCur.toFixed(2),
           dir: +c.dir.toFixed(3),
           goal: c.goal ? { x: +c.goal.x.toFixed(2),
@@ -24234,7 +24719,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     getRain: function () {
       return { intensity: +rainIntensity.toFixed(2),
         active: rainMesh ? rainMesh.thinInstanceCount : 0,
-        enabled: rainMesh ? rainMesh.isEnabled() : false };
+        enabled: rainMesh ? rainMesh.isEnabled() : false,
+        snowIntensity: +snowIntensity.toFixed(2),
+        snowAccum: +snowAccum.toFixed(3) };
+    },
+    getSnow: function () {
+      return { intensity: +snowIntensity.toFixed(2),
+        active: snowMesh ? snowMesh.thinInstanceCount : 0,
+        enabled: snowMesh ? snowMesh.isEnabled() : false,
+        accum: +snowAccum.toFixed(3),
+        coverAlpha: snowCoverMat ? +snowCoverMat.alpha.toFixed(3) : 0,
+        forecastHours: weather.forecast ? weather.forecast.length : 0,
+        nextSnowAt: (function () { var e = nextSnowInfo(Date.now());
+          return e ? new Date(e.t).toISOString() : null; })() };
     },
     resetCamera: function () {
       camera.alpha = HOME_CAM.alpha; camera.beta = HOME_CAM.beta; camera.radius = HOME_CAM.radius;
@@ -24301,6 +24798,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   var floorSegBtns = {}, floorCaption = null;
   function syncButtons() {
     if (wallBtn && LOT_MODE) wallBtn.style.display = "none";
+    if (chaosBtn) {
+      var _cl = chaosPlaza ? "普通の広場" : "カオス広場";
+      chaosBtn.textContent = _cl;
+      chaosBtn.setAttribute("aria-label",
+        chaosPlaza ? "普通の広場に戻す" : "カオス広場を表示する");
+      chaosBtn.title = chaosBtn.getAttribute("aria-label");
+      chaosBtn.setAttribute("aria-pressed",
+        chaosPlaza ? "true" : "false");
+      chaosBtn.classList.toggle("on", chaosPlaza);
+    }
     if (wallBtn) { var wl = "壁表示：" + (wallMode === "none" ? "オン" : "オフ");
       wallBtn.setAttribute("aria-label", wl); wallBtn.title = wl;
       wallBtn.classList.toggle("on", wallMode === "none"); }
@@ -24406,6 +24913,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         : function () { window.HVWorld.setCamMode(pair[0]); },
         HV_ICON[pair[0]]);
     });
+    chaosBtn = mkBtn(chaosPlaza ? "普通の広場" : "カオス広場",
+      function () { setChaosPlaza(!chaosPlaza); });
+    chaosBtn.style.gridColumn = "1 / -1";
+    chaosBtn.style.fontSize = "12px";
+    chaosBtn.style.whiteSpace = "nowrap";
+    chaosBtn.style.webkitTouchCallout = "none";
+    chaosBtn.style.userSelect = "none";
+    chaosBtn.style.webkitUserSelect = "none";
     wallBtn = mkBtn("壁表示", function () {
       window.HVWorld.setWallMode(wallMode === "auto" ? "none" : "auto");
     }, HV_ICON.wall);
@@ -24815,7 +25330,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (onlyKey) playState.key = onlyKey;
       return false;
     }
-    if (raw.cam && PLAY_KEYS[raw.cam.playKey])
+    if (raw.cam && PLAY_KEYS[raw.cam.playKey] &&
+        (chaosPlaza || !isChaosOnlyKey(raw.cam.playKey)))
       playState.key = raw.cam.playKey;
     var chosenKey = storedPlayKey();
     if (chosenKey) playState.key = chosenKey;
@@ -24830,8 +25346,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ? { x: sv.x, z: sv.z }
         : clearPoint(sv.x, sv.z, false)
         ? { x: sv.x, z: sv.z } : nearestClearPoint(sv.x, sv.z, 2.6);
-      var farZone = LOT_MODE && e.key !== playState.key
-        ? FAR_ROAM[e.key] : null;
+      var farZone = LOT_MODE && chaosPlaza &&
+        e.key !== playState.key ? FAR_ROAM[e.key] : null;
       if (spot && farZone &&
           !farRoamInside(farZone, spot.x, spot.z))
         spot = { x: farZone.homeX, z: farZone.homeZ };
@@ -24883,6 +25399,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       restored++;
     });
+    if (!chaosPlaza) scatterNormalResidents(false);
     if (restored) {
       person3PlanToWorld(); person4PlanToWorld(); person5PlanToWorld();
       houseConstantines.forEach(clonePlanToWorld);
@@ -24921,7 +25438,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       pendingPersonCamKey = c.personKey;
     if (c.playView === "first" || c.playView === "third")
       playState.view = c.playView;
-    if (PLAY_KEYS[c.playKey]) playState.key = c.playKey;
+    if (PLAY_KEYS[c.playKey] &&
+        (chaosPlaza || !isChaosOnlyKey(c.playKey)))
+      playState.key = c.playKey;
     var chosenKey2 = storedPlayKey();
     if (chosenKey2) playState.key = chosenKey2;
     if (camMode === "surveil") applySurveilCam();
@@ -25276,6 +25795,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       });
       runStage("misc", function () {
         updateRain(dt);
+        updateSnow(dt);
         updateSewer(dt, now);
         updateLab(dt, now);
         checkStuck(now);

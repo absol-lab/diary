@@ -22092,7 +22092,7 @@ function skyWindFetch(lat,lon){
  skyWind.fetching=true;
  var url="https://api.open-meteo.com/v1/forecast?latitude="+lat+
   "&longitude="+lon+"&current=wind_speed_10m,wind_direction_10m,"+
-  "wind_gusts_10m,cloud_cover,weather_code,is_day,precipitation"+
+  "wind_gusts_10m,cloud_cover,weather_code,is_day,precipitation,rain,snowfall"+
    "&wind_speed_unit=ms&timezone=Asia%2FTokyo";
  fetch(url).then(function(r){if(!r.ok)throw new Error(r.status);
   return r.json();}).then(function(d){
@@ -22105,6 +22105,9 @@ function skyWindFetch(lat,lon){
    cu.weather_code==null?null:+cu.weather_code,
    cu.is_day==null?null:!!cu.is_day,
    cu.precipitation==null?null:+cu.precipitation);
+  skyWind.snowfall=cu.snowfall==null?null:+cu.snowfall;
+  skyWind.rainMm=cu.rain==null?null:+cu.rain;
+  try{localStorage.setItem("hvCityWind1",JSON.stringify(skyWind));}catch(e){}
  }).catch(function(){}).then(function(){skyWind.fetching=false;});
 }
 function refreshSkyWind(){
@@ -22779,6 +22782,37 @@ function cityEnv(){
  }catch(e){}
  var cloud=cover==null?0.35:Math.max(0,Math.min(1,cover/100));
  var rain=0,snow=0,fog=0;
+ /* v7.447: shared hourly forecast (hvWeather1.forecast, seven
+    days, snowfall cross-checked across three models) drives
+    the city's rain/snow movement between fetches, including
+    mizore on the rain/snow borderline -- not the code alone. */
+ var snowIntensity=0,rainIntensityF=0;
+ try{
+  var hw2=JSON.parse(localStorage.getItem("hvWeather1")||"null");
+  var fc=hw2&&hw2.forecast;
+  if(_wxSim.id==="real"&&fc&&fc.length){
+   var nowMs2=Date.now(),fi=0;
+   while(fi<fc.length-2&&fc[fi+1].t<=nowMs2)fi++;
+   var fa=fc[fi],fb=fc[Math.min(fi+1,fc.length-1)];
+   var fu=Math.max(0,Math.min(1,(nowMs2-fa.t)/Math.max(1,fb.t-fa.t)));
+   function fmix(x,y){return x==null?y:y==null?x:x+(y-x)*fu;}
+   var fTemp=fmix(fa.temp,fb.temp),fPrecip=fmix(fa.precip,fb.precip);
+   var fRain=fmix(fa.rain,fb.rain),fSnowMix=fmix(fa.snowMix,fb.snowMix);
+   var fSnow=fmix(fa.snow,fb.snow);
+   if(fSnow!=null)snowIntensity=Math.max(snowIntensity,
+     Math.max(0,Math.min(1,fSnow/1.0)));
+   if(fSnowMix!=null&&fPrecip>0){
+    var cold=fTemp==null?0.5:Math.max(0,Math.min(1,(3.2-fTemp)/2.4));
+    snowIntensity=Math.max(snowIntensity,
+     Math.max(0,Math.min(1,fSnowMix/0.8))*cold);
+   }
+   if(fRain!=null)rainIntensityF=Math.max(rainIntensityF,
+     Math.max(0,Math.min(1,fRain/2.5)));
+   if(snowIntensity>0.25)rainIntensityF*=(1-snowIntensity*0.55);
+  }
+ }catch(e){}
+ if(skyWind.snowfall!=null)snowIntensity=Math.max(snowIntensity,
+  Math.max(0,Math.min(1,skyWind.snowfall/1.0)));
  if(code!=null){
   if(code>=51&&code<=55)rain=0.35;
   else if(code===56||code===57)rain=0.45;
@@ -22788,7 +22822,9 @@ function cityEnv(){
   if((code>=71&&code<=77)||code===85||code===86)snow=0.8;
   if(code===45||code===48)fog=1;
  }
- if(rain>0)cloud=Math.max(cloud,0.75);
+ rain=Math.max(rain,rainIntensityF);
+ snow=Math.max(snow,snowIntensity);
+ if(rain>0||snow>0)cloud=Math.max(cloud,0.75);
  var azim=Math.atan2(Math.sin(ha),
   Math.cos(ha)*Math.sin(lat)-Math.tan(dec)*Math.cos(lat))+Math.PI;
  var elevRad=elevDeg*Math.PI/180;
