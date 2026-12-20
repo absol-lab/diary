@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JARVIS 試作</title>
+<style>
+  * { box-sizing: border-box; -webkit-touch-callout: none; }
+  body { margin:0; font-family:-apple-system,"Hiragino Sans",sans-serif; background:#0b0e13; color:#e8ecf1;
+         padding: max(12px, env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); }
+  h1 { font-size:18px; margin:2px 0 2px; letter-spacing:.08em; }
+  .sub { font-size:12px; color:#c9a86a; margin-bottom:10px; }
+  #videoWrap { position:relative; border-radius:14px; overflow:hidden; background:#000; aspect-ratio:3/4; max-height:52vh; margin:0 auto; }
+  video { width:100%; height:100%; object-fit:cover; display:block; }
+  #status { position:absolute; left:10px; top:10px; background:rgba(0,0,0,.55); padding:5px 12px;
+            border-radius:999px; font-size:13px; user-select:none; }
+  #dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#888; margin-right:7px; vertical-align:1px; }
+  #dot.on { background:#3ddc84; } #dot.talk { background:#c9a86a; } #dot.err { background:#e5484d; }
+  .row { display:flex; gap:10px; margin:12px 0; }
+  button { flex:1; font-size:17px; padding:15px 0; border-radius:999px; border:1px solid #2a3342;
+           background:#161c26; color:#e8ecf1; user-select:none; -webkit-user-select:none; touch-action:manipulation; }
+  button.primary { background:#c9a86a; color:#14100a; border-color:#c9a86a; font-weight:700; }
+  button:disabled { opacity:.4; }
+  #log { background:#11161f; border:1px solid #232c3b; border-radius:12px; padding:10px 12px;
+         height:24vh; overflow-y:auto; font-size:15px; line-height:1.55; }
+  #log .me { color:#9fc3ff; } #log .ai { color:#e8ecf1; } #log .sys { color:#8a94a6; font-size:13px; }
+  .note { font-size:12.5px; color:#8a94a6; line-height:1.6; margin-top:10px; }
+  input { font-size:16px; }
+</style>
+</head>
+<body>
+<h1>JARVIS</h1>
+<div class="sub">試作 v0.1 ｜ 見て、聞いて、話す</div>
+
+<div id="videoWrap">
+  <video id="cam" autoplay playsinline muted></video>
+  <div id="status"><span id="dot"></span><span id="statusText">未接続</span></div>
+</div>
+
+<div class="row">
+  <button id="startBtn" class="primary">開始</button>
+  <button id="flipBtn">カメラ切替</button>
+  <button id="stopBtn" disabled>終了</button>
+</div>
+
+<div id="log"></div>
+
+<p class="note">
+試作段階のため、記憶とは接続していない。個人情報や日記の中身は話さないでほしい
+（無料枠の会話はGoogleの製品改善に使われる扱い）。
+無料枠は1日20回程度まで。映像付きの会話は長く続くと一度切れることがある
+（圧縮を有効にしてあるので、通常は数分以上話せる想定）。
+リンクの有効期限は発行から30分、開始できるのは発行から10分以内・1回だけ。
+切れたらClaudeに新しいリンクを頼んでほしい。
+</p>
+
+<script>
+const SETUP = {
+  model: "models/gemini-live-1",
+  generationConfig: {
+    responseModalities: ["AUDIO"],
+    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Charon" } } }
+  },
+  systemInstruction: { parts: [{ text:
+    "あなたはHuman Voyager。翔万の分身として、日本語で短く自然に話す。" +
+    "カメラに見えているものを踏まえて答える。個人情報は聞かない。" +
+    "落ち着いた口調で、1回の返答は2〜3文まで。" }] },
+  inputAudioTranscription: {},
+  outputAudioTranscription: {},
+  contextWindowCompression: { slidingWindow: {} },
+  sessionResumption: {}
+};
+
+const $ = id => document.getElementById(id);
+const logEl = $("log");
+let ws = null, stream = null, audioCtx = null, micNode = null, micSource = null;
+let facing = "user", videoTimer = null, playAt = 0, playSources = [];
+let curMe = null, curAi = null;
+
+function setStatus(text, cls) {
+  $("statusText").textContent = text;
+  $("dot").className = cls || "";
+}
+function addLine(cls, text) {
+  const d = document.createElement("div");
+  d.className = cls; d.textContent = text;
+  logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
+  return d;
+}
+function appendTo(line, cls, prefix, text) {
+  if (!line) line = addLine(cls, prefix);
+  line.textContent += text;
+  logEl.scrollTop = logEl.scrollHeight;
+  return line;
+}
+const b64 = buf => { let s = ""; const b = new Uint8Array(buf);
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(s); };
+
+function tokenFromFragment() {
+  const m = location.hash.match(/[#&]t=([^&]+)/);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
+async function start() {
+  const token = tokenFromFragment();
+  if (!token) { addLine("sys", "リンクにトークンが無い。Claudeに新しいリンクを頼んでほしい。"); return; }
+  $("startBtn").disabled = true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: facing, width: { ideal: 640 } },
+      audio: { echoCancellation: true, noiseSuppression: true }
+    });
+  } catch (e) {
+    addLine("sys", "カメラ／マイクが許可されなかった: " + e.name);
+    $("startBtn").disabled = false; return;
+  }
+  $("cam").srcObject = stream;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  await audioCtx.resume();
+  playAt = audioCtx.currentTime;
+
+  setStatus("接続中…", "");
+  const url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=" + encodeURIComponent(token);
+  ws = new WebSocket(url);
+  ws.onopen = () => ws.send(JSON.stringify({ setup: SETUP }));
+  ws.onerror = () => { setStatus("接続エラー", "err"); };
+  ws.onclose = ev => {
+    setStatus("切断", "err");
+    addLine("sys", "接続が切れた（code " + ev.code + "）。新しいリンクで再開できる。");
+    cleanup(false);
+  };
+  ws.onmessage = async ev => {
+    const text = typeof ev.data === "string" ? ev.data : await ev.data.text();
+    let msg; try { msg = JSON.parse(text); } catch { return; }
+    if (msg.setupComplete) {
+      setStatus("聞いてる", "on");
+      $("stopBtn").disabled = false;
+      addLine("sys", "接続した。話しかけてみて。");
+      startMic(); startVideo();
+      ws.send(JSON.stringify({ realtimeInput: { text: "接続したよ。一言だけ挨拶して。" } }));
+    }
+    const sc = msg.serverContent;
+    if (sc) {
+      if (sc.interrupted) { stopPlayback(); }
+      if (sc.inputTranscription?.text) curMe = appendTo(curMe, "me", "君：", sc.inputTranscription.text);
+      if (sc.outputTranscription?.text) {
+        setStatus("話してる", "talk");
+        curAi = appendTo(curAi, "ai", "HV：", sc.outputTranscription.text);
+      }
+      for (const p of sc.modelTurn?.parts || []) {
+        if (p.inlineData?.data) playPcm24(p.inlineData.data);
+      }
+      if (sc.turnComplete) { curMe = null; curAi = null; setStatus("聞いてる", "on"); }
+    }
+    if (msg.goAway) addLine("sys", "まもなく切断される（" + (msg.goAway.timeLeft || "") + "）。");
+    if (msg.error) addLine("sys", "エラー: " + JSON.stringify(msg.error).slice(0, 200));
+  };
+}
+
+function startMic() {
+  micSource = audioCtx.createMediaStreamSource(stream);
+  micNode = audioCtx.createScriptProcessor(4096, 1, 1);
+  const inRate = audioCtx.sampleRate;
+  micNode.onaudioprocess = e => {
+    if (!ws || ws.readyState !== 1) return;
+    const input = e.inputBuffer.getChannelData(0);
+    const ratio = inRate / 16000, outLen = Math.floor(input.length / ratio);
+    const pcm = new Int16Array(outLen);
+    for (let i = 0; i < outLen; i++) {
+      const v = Math.max(-1, Math.min(1, input[Math.floor(i * ratio)]));
+      pcm[i] = v * 0x7fff;
+    }
+    ws.send(JSON.stringify({ realtimeInput: { audio:
+      { data: b64(pcm.buffer), mimeType: "audio/pcm;rate=16000" } } }));
+  };
+  micSource.connect(micNode); micNode.connect(audioCtx.destination);
+}
+
+function startVideo() {
+  const canvas = document.createElement("canvas");
+  const send = () => {
+    if (!ws || ws.readyState !== 1) return;
+    const v = $("cam");
+    if (!v.videoWidth) return;
+    canvas.width = 640; canvas.height = Math.round(640 * v.videoHeight / v.videoWidth);
+    canvas.getContext("2d").drawImage(v, 0, 0, canvas.width, canvas.height);
+    const data = canvas.toDataURL("image/jpeg", 0.6).split(",")[1];
+    ws.send(JSON.stringify({ realtimeInput: { video: { data, mimeType: "image/jpeg" } } }));
+  };
+  send();
+  videoTimer = setInterval(send, 1000);
+}
+
+function playPcm24(b64data) {
+  const raw = atob(b64data), n = raw.length / 2;
+  const buf = audioCtx.createBuffer(1, n, 24000);
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) {
+    let v = raw.charCodeAt(i * 2) | (raw.charCodeAt(i * 2 + 1) << 8);
+    if (v > 32767) v -= 65536;
+    ch[i] = v / 32768;
+  }
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf; src.connect(audioCtx.destination);
+  playAt = Math.max(playAt, audioCtx.currentTime + 0.05);
+  src.start(playAt); playAt += buf.duration;
+  playSources.push(src);
+  src.onended = () => { playSources = playSources.filter(s => s !== src); };
+}
+function stopPlayback() {
+  for (const s of playSources) { try { s.stop(); } catch {} }
+  playSources = []; playAt = audioCtx ? audioCtx.currentTime : 0;
+}
+
+function cleanup(closeWs = true) {
+  if (videoTimer) clearInterval(videoTimer), videoTimer = null;
+  if (micNode) micNode.disconnect(), micNode = null;
+  if (micSource) micSource.disconnect(), micSource = null;
+  stopPlayback();
+  if (stream) stream.getTracks().forEach(t => t.stop()), stream = null;
+  if (closeWs && ws) { ws.onclose = null; ws.close(); }
+  ws = null;
+  $("startBtn").disabled = false; $("stopBtn").disabled = true;
+}
+
+$("startBtn").onclick = start;
+$("stopBtn").onclick = () => { cleanup(true); setStatus("終了", ""); addLine("sys", "終了した。"); };
+$("flipBtn").onclick = async () => {
+  facing = facing === "user" ? "environment" : "user";
+  if (!stream) return;
+  const old = stream.getVideoTracks()[0];
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 640 } } });
+    const track = s.getVideoTracks()[0];
+    stream.removeTrack(old); old.stop(); stream.addTrack(track);
+    $("cam").srcObject = stream;
+  } catch (e) { addLine("sys", "カメラ切替に失敗: " + e.name); }
+};
+if (!tokenFromFragment()) addLine("sys", "このリンクにはトークンが付いていない。Claudeに新しいリンクを頼んでほしい。");
+</script>
+</body>
+</html>
