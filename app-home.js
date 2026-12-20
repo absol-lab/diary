@@ -2369,7 +2369,7 @@ function renderHome(){
       push(c.key, c, { clip: c.currentClip || c.clip,
         height: c.height || 1.86, remote: !!c.remote,
         giant: !!c.giant, flyer: !!c.flyer,
-        chaosOnly: !!c.chaosOnly });
+        chaosOnly: !!c.chaosOnly, laugh: !!c.laugh });
     });
     return out;
   }
@@ -2623,6 +2623,10 @@ function renderHome(){
     try { pmKenkaLoad(false); } catch (e) {}
     try { pmExhaustedTierLoad(false); } catch (e) {}
     try { pmMiniSiuuuLoad(false); } catch (e) {}
+    try { pmLaughLoad(); } catch (e) {}
+  };
+  window.HVLaughPreload = function () {
+    try { pmLaughLoad(); } catch (e) {}
   };
   /* v7.404 (Shoma 2026-12-19 16:01): tapping the giant
      Constantine makes him scream. The adopted clip is the
@@ -2731,6 +2735,128 @@ function renderHome(){
         }
       })
       .catch(function () { pmGiantScreamLoading = false; });
+  }
+
+  /* v7.451 (Shoma 2026-12-20 23:14, sync 23:21): tapping the
+     1.5x Constantine in the normal plaza plays the SAM-trial
+     laugh voice and motion on ONE timeline. Both the audio
+     buffer and the motion data are loaded first (preloaded,
+     so normally instant), then the audio start is scheduled
+     on the AudioContext clock and the motion start is given
+     the same instant on the performance clock, plus the
+     output latency so what is heard lines up with what is
+     seen frame-for-frame. The voice is a screen-recording
+     laugh, rights-ambiguous, so it lives only in the
+     non-public relay file damplow-laugh-voice.json and the
+     device cache; the fetch path is traceable from this
+     code, so it is not completely private. Repeated taps
+     restart voice and motion together from the top. */
+  var pmLaughBuf = null, pmLaughPromise = null,
+    pmLaughSrc = null, pmLaughToken = 0;
+  function pmLaughLoad() {
+    if (pmLaughBuf) return Promise.resolve(pmLaughBuf);
+    if (pmLaughPromise) return pmLaughPromise;
+    pmLaughPromise = new Promise(function (resolve) {
+      function decode(b64) {
+        try {
+          var ctx = pmGiantScreamContext();
+          if (!ctx || !b64) { resolve(null); return; }
+          var bin = atob(b64);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++)
+            bytes[i] = bin.charCodeAt(i);
+          ctx.decodeAudioData(bytes.buffer)
+            .then(function (buf) {
+              pmLaughBuf = buf; resolve(buf);
+            })
+            .catch(function () { resolve(null); });
+        } catch (e) { resolve(null); }
+      }
+      var cached = null;
+      try { cached = localStorage.getItem('damplow.laughVoiceB64.v1'); }
+      catch (e) {}
+      if (cached) { decode(cached); return; }
+      if (typeof relayCall !== 'function') { resolve(null); return; }
+      relayCall('get', 'damplow-laugh-voice.json')
+        .then(function (got) {
+          var c = got.content || '';
+          var b64 = null;
+          try { b64 = JSON.parse(c).b64; } catch (e) {}
+          if (!b64) {
+            var m = c.match(/"b64"\s*:\s*"([A-Za-z0-9+/=]+)"/);
+            if (m) b64 = m[1];
+          }
+          if (b64) {
+            try {
+              localStorage.setItem('damplow.laughVoiceB64.v1', b64);
+            } catch (e) {}
+          }
+          decode(b64);
+        })
+        .catch(function () { resolve(null); });
+    }).then(function (buf) {
+      if (!buf) pmLaughPromise = null;
+      return buf;
+    });
+    return pmLaughPromise;
+  }
+  function pmStopLaughAudio() {
+    pmLaughToken++;
+    if (pmLaughSrc) {
+      try { pmLaughSrc.stop(); } catch (e) {}
+      pmLaughSrc = null;
+    }
+  }
+  window.HVLaughStopAudio = pmStopLaughAudio;
+  function pmPlayLaugh() {
+    try {
+      var token = ++pmLaughToken;
+      if (pmLaughSrc) {
+        try { pmLaughSrc.stop(); } catch (e) {}
+        pmLaughSrc = null;
+      }
+      if (window.HVWorld && window.HVWorld.stopLaugh)
+        window.HVWorld.stopLaugh();
+      /* stopLaugh bumps the token via HVLaughStopAudio;
+         re-claim it for this play */
+      token = ++pmLaughToken;
+      var motionP = (window.HVWorld && window.HVWorld.preloadLaugh)
+        ? window.HVWorld.preloadLaugh()
+        : Promise.resolve(null);
+      Promise.all([pmLaughLoad(), motionP])
+        .then(function (got) {
+          if (token !== pmLaughToken) return;
+          if (typeof currentView !== 'undefined' &&
+              currentView !== 'home') return;
+          if (window.HVWorld && window.HVWorld.getChaosPlaza &&
+              window.HVWorld.getChaosPlaza()) return;
+          var buf = got[0], motion = got[1];
+          var ctx = pmGiantScreamContext();
+          var delay = 0.06;
+          var perfNow = performance.now();
+          var ctxNow = ctx ? ctx.currentTime : 0;
+          var latency = 0;
+          if (ctx) {
+            latency = ctx.outputLatency || ctx.baseLatency || 0;
+            if (!(latency > 0) || latency > 0.1) latency = 0;
+          }
+          if (motion && window.HVWorld && window.HVWorld.playLaugh)
+            window.HVWorld.playLaugh(
+              perfNow + (delay + latency) * 1000);
+          var sound = !(typeof soundOn !== 'undefined' && !soundOn);
+          if (buf && ctx && sound) {
+            var src = ctx.createBufferSource();
+            src.buffer = buf;
+            src.connect(ctx.destination);
+            src.onended = function () {
+              if (pmLaughSrc === src) pmLaughSrc = null;
+            };
+            pmLaughSrc = src;
+            src.start(ctxNow + delay);
+          }
+        })
+        .catch(function () {});
+    } catch (e) {}
   }
   function pmPlayGiantScream() {
     try {
@@ -3061,6 +3187,7 @@ function renderHome(){
       /* normal plaza: hidden chaos bodies are not tap
          targets and never scream or chorus */
       if (!state.chaosPlaza && p.chaosOnly) return;
+      if (state.chaosPlaza && p.laugh) return;
       var head = pmProject(state, p.x, (p.y || 0) + (p.height || 1.86) * 0.97, p.z,
         rect.width, rect.height);
       var feet = pmProject(state, p.x, p.y || 0, p.z,
@@ -3085,7 +3212,12 @@ function renderHome(){
         bestScore = score; best = { person: p, head: head };
       }
     });
-    if (best && best.person.giant && state.chaosPlaza) {
+    if (best && best.person.laugh && !state.chaosPlaza) {
+      /* v7.451: 1.5x laugh Constantine, voice + motion synced */
+      pmCloseBubble();
+      pmPlayLaugh();
+    }
+    else if (best && best.person.giant && state.chaosPlaza) {
       /* v7.404: the giant screams when tapped; no bubble */
       pmCloseBubble();
       pmPlayGiantScream();

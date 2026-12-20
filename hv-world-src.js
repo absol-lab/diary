@@ -495,6 +495,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         houseConstantines)
       houseConstantines.forEach(function (c) {
         if (c.remote || !c.root) return;
+        if (c.laughHome) {
+          c.root.setEnabled(!chaosPlaza);
+          if (chaosPlaza && typeof stopLaughMotion === "function")
+            stopLaughMotion();
+          if (typeof COLLIDERS !== "undefined")
+            COLLIDERS.forEach(function (col) {
+              if (col.name === "houseConstantine:" + c.key) {
+                col.x = chaosPlaza ? -100 : c.x;
+                col.z = chaosPlaza ? -100 : c.z;
+              }
+            });
+          return;
+        }
         if (isChaosOnly(c)) {
           c.root.setEnabled(chaosPlaza);
           if (!chaosPlaza) {
@@ -748,6 +761,232 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         root.position.z = slot.z - OZ - 0.18;
       }
     });
+  }
+
+  /* v7.451 (Shoma 2026-12-20 23:14): one 1.5x Constantine in
+     the NORMAL plaza; tapping him plays the SAM-trial laugh
+     motion (big laugh, fold, head back, hands to head, light
+     jump, shuwa) with its voice (app-home). Pose keypoints
+     live in hv-laugh-motion.js (187 frames, 15fps, 18 points,
+     centimetre Int16); the voice stays in the non-public
+     relay, never in this repository. He is pinned at his
+     spot, Idle until tapped, hidden in chaos plaza, never
+     possessed, never saved. */
+  var laughMotion = null, laughMotionPromise = null;
+  var laughPlay = null;
+  function laughDecode() {
+    var m = window.HV_LAUGH_MOTION;
+    if (!m || !m.data) return null;
+    function i16(b64) {
+      var bin = atob(b64), buf = new ArrayBuffer(bin.length);
+      var u8 = new Uint8Array(buf);
+      for (var i = 0; i < bin.length; i++)
+        u8[i] = bin.charCodeAt(i);
+      return new Int16Array(buf);
+    }
+    return { fps: m.fps, frames: m.frames, pts: m.pts,
+      data: i16(m.data), root: i16(m.root) };
+  }
+  function loadLaughMotion() {
+    if (laughMotion) return Promise.resolve(laughMotion);
+    if (laughMotionPromise) return laughMotionPromise;
+    laughMotionPromise = fetch("hv-laugh-motion.js?v=7451")
+      .then(function (r) {
+        if (!r.ok) throw new Error("laugh motion " + r.status);
+        return r.text();
+      }).then(function (text) {
+        (0, eval)(text);
+        laughMotion = laughDecode();
+        return laughMotion;
+      }).catch(function () {
+        laughMotionPromise = null;
+        return null;
+      });
+    return laughMotionPromise;
+  }
+  function laughBody() {
+    if (typeof houseConstantines === "undefined" ||
+        !houseConstantines) return null;
+    for (var i = 0; i < houseConstantines.length; i++)
+      if (houseConstantines[i].laughHome)
+        return houseConstantines[i];
+    return null;
+  }
+  function playLaughMotion(startAt) {
+    if (chaosPlaza) return Promise.resolve(false);
+    var body = laughBody();
+    if (!body || !body.ready || !body.root)
+      return Promise.resolve(false);
+    return loadLaughMotion().then(function (m) {
+      if (!m || chaosPlaza) return false;
+      /* startAt is a performance.now() timestamp chosen by
+         app-home on the same clock as the scheduled audio
+         start, so voice and motion share one timeline
+         frame-for-frame (Shoma 2026-12-20 23:21) */
+      laughPlay = { start: startAt || performance.now(),
+        dur: m.frames / m.fps * 1000 };
+      return true;
+    });
+  }
+  function stopLaughMotion() {
+    laughPlay = null;
+    try {
+      if (window.HVLaughStopAudio) window.HVLaughStopAudio();
+    } catch (e) {}
+  }
+  function applyLaughPose(now) {
+    if (!laughPlay || chaosPlaza) return;
+    var body = laughBody(), m = laughMotion;
+    if (!body || !body.ready || !body.root || !m) return;
+    var t = (now - laughPlay.start) / 1000;
+    var dur = laughPlay.dur / 1000;
+    if (t < 0) return; /* scheduled start not reached yet */
+    if (t >= dur) { laughPlay = null; return; }
+    var blend = Math.min(1, t / 0.3, (dur - t) / 0.4);
+    if (blend <= 0) return;
+    var f = Math.min(m.frames - 1.001, t * m.fps);
+    var i0 = Math.floor(f), fr = f - i0;
+    function pt(idx) {
+      var a = (i0 * m.pts + idx) * 3;
+      var b = ((i0 + 1) * m.pts + idx) * 3;
+      return [ (m.data[a] + (m.data[b] - m.data[a]) * fr) / 100,
+        (m.data[a + 1] + (m.data[b + 1] - m.data[a + 1]) * fr) / 100,
+        (m.data[a + 2] + (m.data[b + 2] - m.data[a + 2]) * fr) / 100 ];
+    }
+    /* points: 0 nose 1 lsh 2 rsh 3 lel 4 rel 5 lhip 6 rhip
+       7 lknee 8 rknee 9 lank 10 rank 11 ltoe 12 rtoe
+       13 wristL 14 wristR 15 neck 16 fingL 17 fingR.
+       SAM x right-of-her-left, y depth (she faces -y), z up.
+       Clone local: front +Z, up +Y, left +X, so a SAM
+       direction (dx,dy,dz) maps to local (-dx,dz,-dy). */
+    var P = [];
+    for (var pi = 0; pi < m.pts; pi++) P.push(pt(pi));
+    var pelvis = [ (P[5][0] + P[6][0]) / 2,
+      (P[5][1] + P[6][1]) / 2, (P[5][2] + P[6][2]) / 2 ];
+    var rotY = body.root.rotation.y;
+    var cosR = Math.cos(rotY), sinR = Math.sin(rotY);
+    function worldDir(a, b) {
+      var lx = -(b[0] - a[0]), ly = b[2] - a[2],
+        lz = -(b[1] - a[1]);
+      var wx = lx * cosR + lz * sinR;
+      var wz = -lx * sinR + lz * cosR;
+      var len = Math.hypot(wx, ly, wz) || 1;
+      return new Vector3(wx / len, ly / len, wz / len);
+    }
+    var B = body.bones || {};
+    function boneDir(node) {
+      node.computeWorldMatrix(true);
+      var mm = node.getWorldMatrix().m;
+      var v = new Vector3(mm[4], mm[5], mm[6]);
+      var len = v.length() || 1;
+      return v.scale(1 / len);
+    }
+    function aim(name, a, b, cap) {
+      var node = B["mixamorig:" + name];
+      if (!node) return;
+      var cur = boneDir(node), tgt = worldDir(a, b);
+      var dot = Math.max(-1, Math.min(1,
+        cur.x * tgt.x + cur.y * tgt.y + cur.z * tgt.z));
+      var angle = Math.acos(dot);
+      if (angle < 0.001) return;
+      var axis = new Vector3(
+        cur.y * tgt.z - cur.z * tgt.y,
+        cur.z * tgt.x - cur.x * tgt.z,
+        cur.x * tgt.y - cur.y * tgt.x);
+      var alen = axis.length();
+      if (alen < 0.0001) return;
+      axis = axis.scale(1 / alen);
+      node.rotate(axis,
+        Math.min(angle, cap || angle) * blend, Space.WORLD);
+      node.computeWorldMatrix(true);
+    }
+    aim("Spine", pelvis, P[15]);
+    aim("Spine1", pelvis, P[15]);
+    aim("Neck", P[15], P[0]);
+    aim("Head", P[15], P[0]);
+    aim("LeftArm", P[1], P[3]);
+    aim("LeftForeArm", P[3], P[13]);
+    aim("LeftHand", P[13], P[16]);
+    aim("RightArm", P[2], P[4]);
+    aim("RightForeArm", P[4], P[14]);
+    aim("RightHand", P[14], P[17]);
+    aim("LeftUpLeg", P[5], P[7]);
+    aim("LeftLeg", P[7], P[9]);
+    aim("LeftFoot", P[9], P[11]);
+    aim("RightUpLeg", P[6], P[8]);
+    aim("RightLeg", P[8], P[10]);
+    aim("RightFoot", P[10], P[12]);
+    /* leg CCD to ground-relative ankle targets (like the
+       Blender ground fix): FK alone floats/sinks on landing */
+    function legCCD(upName, legName, footName, ankle) {
+      var up = B["mixamorig:" + upName];
+      var leg = B["mixamorig:" + legName];
+      var foot = B["mixamorig:" + footName];
+      if (!up || !leg || !foot) return;
+      var lx = -(ankle[0] - pelvis[0]) * 1.59;
+      var lz = -(ankle[1] - pelvis[1]) * 1.59;
+      var tx = body.root.position.x + lx * cosR + lz * sinR;
+      var tz = body.root.position.z - lx * sinR + lz * cosR;
+      var ty = Math.max(0.02, ankle[2] * 1.5);
+      for (var it = 0; it < 4; it++) {
+        [leg, up].forEach(function (node) {
+          node.computeWorldMatrix(true);
+          foot.computeWorldMatrix(true);
+          var hp = node.getAbsolutePosition();
+          var fp = foot.getAbsolutePosition();
+          var cur = fp.subtract(hp);
+          var tgt = new Vector3(tx - hp.x, ty - hp.y,
+            tz - hp.z);
+          var cl = cur.length() || 1, tl = tgt.length() || 1;
+          cur = cur.scale(1 / cl); tgt = tgt.scale(1 / tl);
+          var dot = Math.max(-1, Math.min(1,
+            cur.x * tgt.x + cur.y * tgt.y + cur.z * tgt.z));
+          var angle = Math.acos(dot);
+          if (angle < 0.001) return;
+          var axis = new Vector3(
+            cur.y * tgt.z - cur.z * tgt.y,
+            cur.z * tgt.x - cur.x * tgt.z,
+            cur.x * tgt.y - cur.y * tgt.x);
+          var alen = axis.length();
+          if (alen < 0.0001) return;
+          node.rotate(axis.scale(1 / alen),
+            Math.min(angle, 0.44) * blend, Space.WORLD);
+          node.computeWorldMatrix(true);
+        });
+      }
+    }
+    legCCD("LeftUpLeg", "LeftLeg", "LeftFoot", P[9]);
+    legCCD("RightUpLeg", "RightLeg", "RightFoot", P[10]);
+    var r0 = m.root[i0], r1 = m.root[i0 + 1];
+    body.root.position.y =
+      (r0 + (r1 - r0) * fr) / 1000 * 1.5 * blend;
+    /* boneDir() force-updates world matrices, which clears
+       the dirty flags the skeleton checks; without this the
+       skinned mesh renders the un-posed Idle frame */
+    if (body._skeleton && body._skeleton.markAsDirty)
+      body._skeleton.markAsDirty();
+    body._laughT = t;
+    try {
+      var dbg = {};
+      ["LeftArm","LeftForeArm","RightArm","RightForeArm",
+       "Head","Spine"].forEach(function (n) {
+        var node = B["mixamorig:" + n];
+        if (node) { var d = boneDir(node);
+          dbg[n] = [+d.x.toFixed(2), +d.y.toFixed(2),
+            +d.z.toFixed(2)]; }
+      });
+      ["LeftHand","RightHand","Head","Hips"].forEach(function (n) {
+        var node = B["mixamorig:" + n];
+        if (node) { node.computeWorldMatrix(true);
+          var ap = node.getAbsolutePosition();
+          dbg[n + "Pos"] = [+ap.x.toFixed(2), +ap.y.toFixed(2),
+            +ap.z.toFixed(2)]; }
+      });
+      dbg.rootPos = [+body.root.position.x.toFixed(2),
+        +body.root.position.y.toFixed(2),
+        +body.root.position.z.toFixed(2)];
+      body._laughDirs = dbg;
+    } catch (e) {}
   }
   function updateGiantOrbit(clone, dt, now) {
     /* Angle comes from the clock, not integration: the
@@ -1372,6 +1611,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         "FoldArms", "Tired", "Reach"] },
     { key: "housePlayer", clip: "Idle", x: 7.0, z: 13.2,
       dir: -Math.PI / 2, room: "entrance", player: true,
+      repertoire: ["Idle"] },
+    /* v7.451: 1.5x laughing Constantine, normal plaza only,
+       pinned north-west of the campfire facing it; tap plays
+       voice + SAM laugh motion. */
+    { key: "houseLaugh", clip: "Idle", x: 8.6, z: 5.0,
+      dir: 0.80, room: "living", laughHome: true,
+      height: 2.79, camY: 1.9, camRadius: 4.2, cruise: 0,
+      scale: [0.447255, 0.447255, 0.447255], colliderR: 0.45,
       repertoire: ["Idle"] },
     { key: "houseGiant", clip: "LevitateEntrance", x: 16.6, z: 8.5,
       dir: Math.PI / 2, room: "living", persona: "giant",
@@ -11764,7 +12011,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (typeof person5 !== "undefined" && person5) list.push(person5);
     if (typeof houseConstantines !== "undefined" && houseConstantines)
       houseConstantines.forEach(function (c) {
-        if (!c.remote && !isGiant(c) &&
+        if (!c.remote && !c.laughHome && !isGiant(c) &&
             !isSkyFlyer(c) &&
             (chaosPlaza || !isChaosOnly(c))) list.push(c); });
     return list;
@@ -12985,6 +13232,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       _mp: null, _mpName: "", _mpAt: 0,
       persona: c.persona || "constantine", light: !!c.light,
       roadHome: !!c.roadHome, miniHome: !!c.miniHome,
+      laughHome: !!c.laughHome,
       homeX: c.x, homeZ: c.z,
       height: c.height || 1.86, camY: c.camY || 1.25,
       camRadius: c.camRadius || 2.8, scale: c.scale || null,
@@ -13326,7 +13574,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     clone.node.rotation.y = 0;
     clone.ready = true;
     if (!clone.remote)
-      clone.root.setEnabled(chaosPlaza || !isChaosOnly(clone));
+      clone.root.setEnabled(clone.laughHome ? !chaosPlaza
+        : (chaosPlaza || !isChaosOnly(clone)));
     if (clone.remote) {
       clone.root.setEnabled(false);
       mpMakeNamePlate(clone);
@@ -13726,6 +13975,30 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     try { updateMiniProximity(now); } catch (e) {}
   }
   function updateHouseClone(clone, ci, dt, now) {
+    if (clone.laughHome) {
+      if (clone.root)
+        clone.root.setEnabled(!chaosPlaza);
+      clone.speedCur = 0; clone.speedGoal = 0;
+      clone.x = clone.homeX; clone.z = clone.homeZ;
+      clone.dir = 0.80; clone.mode = "idle";
+      clone.goal = null; clone.path = []; clone.finalGoal = null;
+      clone._social = null; clone._groundY = 0;
+      if (!clone._laughPreloaded && !chaosPlaza) {
+        clone._laughPreloaded = true;
+        loadLaughMotion();
+        try {
+          if (window.HVLaughPreload) window.HVLaughPreload();
+        } catch (e) {}
+      }
+      if (clone.root && !chaosPlaza) {
+        clone.root.position.x = OX - clone.x;
+        clone.root.position.z = clone.z - OZ;
+        if (!laughPlay) clone.root.position.y = 0;
+        clone.root.rotation.y =
+          Math.atan2(-Math.cos(clone.dir), Math.sin(clone.dir));
+      }
+      return;
+    }
     if (!chaosPlaza && isChaosOnly(clone)) {
       if (clone.root && clone.root.isEnabled())
         clone.root.setEnabled(false);
@@ -23769,6 +24042,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     releaseDeferredPayloads: releaseDeferredPayloads,
     setChaosPlaza: function (on) { return setChaosPlaza(on); },
     getChaosPlaza: function () { return chaosPlaza; },
+    playLaugh: function (startAt) {
+      return playLaughMotion(startAt); },
+    stopLaugh: function () { stopLaughMotion(); },
+    preloadLaugh: function () { return loadLaughMotion(); },
     version: "house-atelier-v495",
     engine: "babylon-9.36.0",
     rooms: Object.keys(ROOM_RECTS),
@@ -24168,7 +24445,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           z: +c.z.toFixed(2), y: +(c._groundY || 0).toFixed(2),
           remote: !!c.remote, giant: isGiant(c),
           flyer: isSkyFlyer(c), mini: isMini(c),
-          chaosOnly: isChaosOnly(c),
+          chaosOnly: isChaosOnly(c), laugh: !!c.laughHome,
+          laughPlaying: !!(c.laughHome && laughPlay), laughT: c.laughHome && c._laughT != null ? +c._laughT.toFixed(2) : null, laughDirs: c.laughHome ? (c._laughDirs || null) : null,
           visible: !!(c.root && c.root.isEnabled()),
           speed: +c.speedCur.toFixed(2),
           dir: +c.dir.toFixed(3),
@@ -25332,6 +25610,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     resolveCollisions();
     applyPyramidPin(performance.now());
     applyPyramidPose(performance.now());
+    try { applyLaughPose(performance.now()); } catch (e) {}
   });
 
   /* v5.77 (Shoma): people continue where they were, plus
@@ -25348,7 +25627,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       { key: "person3", p: person3 }, { key: "person4", p: person4 },
       { key: "person5", p: person5 }];
     houseConstantines.forEach(function (c) {
-      if (!c.remote && !isGiant(c) &&
+      if (!c.remote && !c.laughHome && !isGiant(c) &&
           !isSkyFlyer(c))
         list.push({ key: c.key, p: c });
     });
