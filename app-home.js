@@ -109,15 +109,26 @@ function hvSetSpeaking(on){
   const b=$('hvSpeakBtn'); if(b) b.classList.toggle('on', !!on);
 }
 function hvSpeak(fromBtn){
-  const ss=window.speechSynthesis;
-  if(!ss || typeof SpeechSynthesisUtterance==='undefined'){
-    if(fromBtn) hvToastMsg('この端末では読み上げが使えないみたい');
-    return;
-  }
   const el=$('hvHitokoto'); if(!el) return;
   const text=el.textContent.replace(/\s+/g,' ').trim();
   if(!text) return;
   const seq=++hvSpeakSeq;
+  /* v7.450: chibi-tts first (same voice on every device);
+     speechSynthesis stays as the fallback if the model
+     cannot load. The button state follows the real end. */
+  if(window.ChibiVoice && ChibiVoice.state!=='failed'){
+    hvSetSpeaking(true);
+    const ok=ChibiVoice.speak(text,{voice:'mio',speed:0.98,
+      onend:()=>{ if(seq===hvSpeakSeq) hvSetSpeaking(false); },
+      onerror:()=>{ if(seq===hvSpeakSeq){ hvSetSpeaking(false); hvSpeakFallback(text,seq); } }});
+    if(ok) return;
+    hvSetSpeaking(false);
+  }
+  hvSpeakFallback(text,seq);
+}
+function hvSpeakFallback(text,seq){
+  const ss=window.speechSynthesis;
+  if(!ss || typeof SpeechSynthesisUtterance==='undefined') return;
   if(ss.speaking || ss.pending) ss.cancel(); /* 前の発話は必ず止めてから話す */
   const u=new SpeechSynthesisUtterance(text);
   u.lang='ja-JP'; u.rate=0.98; u.pitch=1.0;

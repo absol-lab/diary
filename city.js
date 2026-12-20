@@ -1662,6 +1662,59 @@ function gzTalkLogRecord(text){
  if(typeof gzTalkLogPanel!=="undefined"&&
     gzTalkLogPanel.style.display!=="none")
   gzTalkLogRender();
+ gzChibiVoiceLine(text,cat);
+}
+/* v7.450 (Shoma 2026-12-20 18:13-18:15): chibi-tts voices.
+   Conversation-log lines are spoken in sync with the log:
+   sea/force lines through a radio filter (audible anywhere,
+   like a real radio), press lines as a plain announcement.
+   Civil lines stay text-only until their speakers have
+   positions. Station announcements are spatial: they are
+   only audible near the station, fading with distance from
+   the view centre. Everything is fire-and-forget through
+   ChibiVoice, which no-ops silently on any failure and
+   downloads its ~10MB model only on first use. */
+var gzChibiStationTimer=0;
+function gzChibiListener(){
+ try{
+  var cv=document.getElementById("scCanvas");
+  if(!cv||typeof cam==="undefined")return null;
+  var cx=cv.clientWidth/2,cy=cv.clientHeight/2;
+  var a=(cx-cam.ox)/(TW()/2),b=(cy-cam.oy)/(TH()/2);
+  return {x:(a+b)/2-projOX,y:(b-a)/2-projOY};
+ }catch(e){return null;}
+}
+function gzChibiVoiceLine(text,cat){
+ try{
+  if(!window.ChibiVoice)return;
+  if(cat!=="sea"&&cat!=="force"&&cat!=="press")return;
+  var m=/「([^」]{2,120})」/.exec(text||"");
+  if(!m)return;
+  var who=(/^([^「]{1,24})「/.exec(text)||[])[1]||"";
+  var female=/キャスター|母親|女性|看護/.test(who);
+  ChibiVoice.speak(m[1],{
+   voice:female?"mio":"yamato",
+   pitch:cat==="sea"?0.94:(cat==="force"?0.88:1.0),
+   speed:cat==="press"?1.02:0.98,
+   radio:cat!=="press",
+   volume:0.95});
+ }catch(e){}
+}
+function gzChibiStationAnnounce(){
+ try{
+  if(!window.ChibiVoice)return;
+  ChibiVoice.setListenerProvider(gzChibiListener);
+  var lines=[
+   "まもなく、一番線に、常磐線、品川行きがまいります。黄色い線の内側までお下がりください。",
+   "お忘れ物にご注意ください。列車とホームの間が広く空いているところがあります。",
+   "次は、我孫子、我孫子です。お出口は、左側です。"];
+  ChibiVoice.speak(lines[Math.floor(Math.random()*lines.length)],{
+   voice:"mio",speed:0.96,volume:0.9,
+   spatial:{x:24,y:25,ref:3,max:16}});
+ }catch(e){}
+}
+if(typeof setInterval!=="undefined"&&!gzChibiStationTimer){
+ gzChibiStationTimer=setInterval(gzChibiStationAnnounce,75000);
 }
 var gzTalkLogTabs=[["all","すべて"],["sea","船・漁師"],
  ["force","自衛隊・海保"],["civil","民間人"],
@@ -25610,6 +25663,11 @@ function gzEarthquakeWarning(){
    "震源地 東京湾、推定震度6強",gz.x,gz.y,null,
    {noFocus:true,place:"東京湾"});
  gzEew.el.style.display="block";
+ try{
+  if(window.ChibiVoice&&!eewAlready)
+   ChibiVoice.speak("緊急地震速報です。強い揺れに警戒してください。震源地、東京湾。推定震度、六強。",
+    {voice:"mio",speed:1.0,priority:true,hold:"eew",volume:1});
+ }catch(e){}
  clearTimeout(gzEew.timer);
  gzEew.timer=setTimeout(gzEewEnd,9000);
  gzBroadcastAudioSession(true,"eew");
