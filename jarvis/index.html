@@ -30,7 +30,7 @@
 </head>
 <body>
 <h1>JARVIS</h1>
-<div class="sub">試作 v0.1 ｜ 見て、聞いて、話す</div>
+<div class="sub">試作 v0.2 ｜ 見て、聞いて、話す</div>
 
 <div id="videoWrap">
   <video id="cam" autoplay playsinline muted></video>
@@ -76,6 +76,8 @@ const logEl = $("log");
 let ws = null, stream = null, audioCtx = null, micNode = null, micSource = null;
 let facing = "user", videoTimer = null, playAt = 0, playSources = [];
 let curMe = null, curAi = null;
+// トークンは1回限り。使い始めたら二度と再試行しない（期限切れの繰り返し防止）。
+let tokenSpent = false, sessionLive = false;
 
 function setStatus(text, cls) {
   $("statusText").textContent = text;
@@ -102,38 +104,87 @@ function tokenFromFragment() {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
-async function start() {
-  const token = tokenFromFragment();
-  if (!token) { addLine("sys", "リンクにトークンが無い。Claudeに新しいリンクを頼んでほしい。"); return; }
-  $("startBtn").disabled = true;
+function cameraErrorText(e) {
+  switch (e && e.name) {
+    case "NotAllowedError":
+    case "SecurityError":
+      return "カメラ／マイクの許可が出ていない。ブラウザの許可をオンにしてから、もう一度開始を押してほしい。";
+    case "NotFoundError":
+    case "OverconstrainedError":
+      return "使えるカメラ／マイクが見つからなかった。";
+    case "NotReadableError":
+    case "AbortError":
+      return "カメラ／マイクを他のアプリが使っているか、開けなかった。他のアプリを閉じてから試してほしい。";
+    default:
+      return "カメラ／マイクを開けなかった（" + ((e && e.name) || "不明なエラー") + "）。";
+  }
+}
+
+// カメラの寿命は接続と分離する。切断してもプレビューは映り続け、
+// 開始のたびに生きているトラックか確認して、死んでいれば取り直す。
+async function ensureCamera() {
+  const live = t => t && t.readyState === "live";
+  if (stream && live(stream.getVideoTracks()[0]) && live(stream.getAudioTracks()[0])) {
+    if ($("cam").srcObject !== stream) $("cam").srcObject = stream;
+    try { await $("cam").play(); } catch {}
+    return true;
+  }
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: facing, width: { ideal: 640 } },
       audio: { echoCancellation: true, noiseSuppression: true }
     });
   } catch (e) {
-    addLine("sys", "カメラ／マイクが許可されなかった: " + e.name);
-    $("startBtn").disabled = false; return;
+    addLine("sys", cameraErrorText(e));
+    setStatus("カメラが開けない", "err");
+    return false;
   }
   $("cam").srcObject = stream;
-  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  try { await $("cam").play(); } catch {}
+  return true;
+}
+
+function markTokenSpent() {
+  tokenSpent = true;
+  $("startBtn").disabled = true;
+  $("startBtn").textContent = "新しいリンクが必要";
+}
+
+async function start() {
+  if (tokenSpent) {
+    addLine("sys", "このリンクは使い終わっている。Claudeに新しいリンクを頼んでほしい。");
+    return;
+  }
+  const token = tokenFromFragment();
+  if (!token) { addLine("sys", "リンクにトークンが無い。Claudeに新しいリンクを頼んでほしい。"); return; }
+  $("startBtn").disabled = true;
+  if (!await ensureCamera()) { $("startBtn").disabled = false; return; }
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   await audioCtx.resume();
   playAt = audioCtx.currentTime;
 
   setStatus("接続中…", "");
+  tokenSpent = true; // 接続を試みた時点で1回限りトークンは消費扱い
   const url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=" + encodeURIComponent(token);
   ws = new WebSocket(url);
   ws.onopen = () => ws.send(JSON.stringify({ setup: SETUP }));
   ws.onerror = () => { setStatus("接続エラー", "err"); };
   ws.onclose = ev => {
+    const wasLive = sessionLive;
+    sessionLive = false;
     setStatus("切断", "err");
-    addLine("sys", "接続が切れた（code " + ev.code + "）。新しいリンクで再開できる。");
-    cleanup(false);
+    addLine("sys", wasLive
+      ? "接続が切れた（code " + ev.code + "）。カメラは映ったまま。再開には新しいリンクが必要。"
+      : "接続できなかった（code " + ev.code + "）。リンクの期限切れの可能性が高い。Claudeに新しいリンクを頼んでほしい。");
+    cleanupConnection();
+    markTokenSpent();
   };
   ws.onmessage = async ev => {
     const text = typeof ev.data === "string" ? ev.data : await ev.data.text();
     let msg; try { msg = JSON.parse(text); } catch { return; }
     if (msg.setupComplete) {
+      sessionLive = true;
       setStatus("聞いてる", "on");
       $("stopBtn").disabled = false;
       addLine("sys", "接続した。話しかけてみて。");
@@ -178,6 +229,7 @@ function startMic() {
 }
 
 function startVideo() {
+  if (videoTimer) clearInterval(videoTimer);
   const canvas = document.createElement("canvas");
   const send = () => {
     if (!ws || ws.readyState !== 1) return;
@@ -213,30 +265,48 @@ function stopPlayback() {
   playSources = []; playAt = audioCtx ? audioCtx.currentTime : 0;
 }
 
-function cleanup(closeWs = true) {
+// 接続だけを片付ける。カメラのトラックは止めない（プレビューを残す）。
+function cleanupConnection(closeWs = false) {
   if (videoTimer) clearInterval(videoTimer), videoTimer = null;
   if (micNode) micNode.disconnect(), micNode = null;
   if (micSource) micSource.disconnect(), micSource = null;
   stopPlayback();
-  if (stream) stream.getTracks().forEach(t => t.stop()), stream = null;
-  if (closeWs && ws) { ws.onclose = null; ws.close(); }
+  if (closeWs && ws) { ws.onclose = null; try { ws.close(); } catch {} }
   ws = null;
-  $("startBtn").disabled = false; $("stopBtn").disabled = true;
+  $("stopBtn").disabled = true;
 }
 
 $("startBtn").onclick = start;
-$("stopBtn").onclick = () => { cleanup(true); setStatus("終了", ""); addLine("sys", "終了した。"); };
+$("stopBtn").onclick = () => {
+  sessionLive = false;
+  cleanupConnection(true);
+  setStatus("終了（カメラは表示中）", "");
+  addLine("sys", "終了した。カメラは映ったまま。再開には新しいリンクが必要。");
+  markTokenSpent();
+};
 $("flipBtn").onclick = async () => {
   facing = facing === "user" ? "environment" : "user";
-  if (!stream) return;
+  if (!stream || !stream.getVideoTracks()[0] || stream.getVideoTracks()[0].readyState !== "live") {
+    await ensureCamera(); return;
+  }
   const old = stream.getVideoTracks()[0];
   try {
     const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 640 } } });
     const track = s.getVideoTracks()[0];
     stream.removeTrack(old); old.stop(); stream.addTrack(track);
     $("cam").srcObject = stream;
-  } catch (e) { addLine("sys", "カメラ切替に失敗: " + e.name); }
+    try { await $("cam").play(); } catch {}
+  } catch (e) { addLine("sys", "カメラ切替に失敗した。" + cameraErrorText(e)); }
 };
+// 新しいリンクが貼られたら、使い終わり状態を解除する。
+window.addEventListener("hashchange", () => {
+  if (tokenFromFragment() && !sessionLive) {
+    tokenSpent = false;
+    $("startBtn").disabled = false;
+    $("startBtn").textContent = "開始";
+    setStatus("未接続", "");
+  }
+});
 if (!tokenFromFragment()) addLine("sys", "このリンクにはトークンが付いていない。Claudeに新しいリンクを頼んでほしい。");
 </script>
 </body>
