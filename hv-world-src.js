@@ -275,6 +275,33 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function litPersonMesh(m, nearest) {
     if (!m || !m.material) return;
     var mat = m.material;
+    /* v7.453 (Shoma 2026-12-21 07:53: characters look
+       transparent / invisible). The imported person models
+       are front/back shells (person5 BodyFront/BodyBack):
+       from the side the body is hollow unless the inner
+       shell faces draw, and nothing in the import path
+       pinned the material opaque -- alpha, transparency
+       mode, depth write and face culling were whatever
+       the GLB loader left, shared by every clone. A person
+       is a solid body, so pin all of it here, the one
+       door every character mesh passes through (residents,
+       clones, giants, flyers, minis, dragons): fully
+       opaque, double-sided so shell interiors fill the
+       side view, depth-writing, in the opaque render
+       group, mesh visibility 1. Chairs/furniture do not
+       pass through here and are untouched. */
+    mat.alpha = 1;
+    if ("transparencyMode" in mat) mat.transparencyMode = 0;
+    if ("useAlphaFromAlbedoTexture" in mat)
+      mat.useAlphaFromAlbedoTexture = false;
+    if ("useAlphaFromDiffuseTexture" in mat)
+      mat.useAlphaFromDiffuseTexture = false;
+    mat.backFaceCulling = false;
+    if ("disableDepthWrite" in mat) mat.disableDepthWrite = false;
+    if (mat.albedoTexture) mat.albedoTexture.hasAlpha = false;
+    if (mat.diffuseTexture) mat.diffuseTexture.hasAlpha = false;
+    m.visibility = 1;
+    m.renderingGroupId = 0;
     mat.maxSimultaneousLights = hvLightCap;
     /* v7.108 (Shoma 2026-12-17 17:17, v7.102 screenshot:
        nobody is affected by the lighting -- dark silhouettes
@@ -773,7 +800,97 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      spot, Idle until tapped, hidden in chaos plaza, never
      possessed, never saved. */
   var laughMotion = null, laughMotionPromise = null;
+  /* v7.453 (Shoma 2026-12-21 07:54: shuwa for everyone,
+     on tap). One play per body, keyed by character key,
+     so several bodies can laugh at once and re-tapping a
+     body restarts only that body. laughPlay stays as the
+     1.5x body's play for the existing state readouts. */
+  var laughPlays = {};
   var laughPlay = null;
+  var LAUGH_BONE_MAPS = {
+    mixamo: null, /* filled below: canonical -> mixamorig: */
+    c2: { Hips: "Hip", Spine: "Waist", Spine1: "Spine01",
+      Spine2: "Spine02", Neck: "NeckTwist01", Head: "Head",
+      LeftArm: "L_Upperarm", LeftForeArm: "L_Forearm",
+      LeftHand: "L_Hand", RightArm: "R_Upperarm",
+      RightForeArm: "R_Forearm", RightHand: "R_Hand",
+      LeftUpLeg: "L_Thigh", LeftLeg: "L_Calf",
+      LeftFoot: "L_Foot", LeftToeBase: "L_ToeBase",
+      RightUpLeg: "R_Thigh", RightLeg: "R_Calf",
+      RightFoot: "R_Foot", RightToeBase: "R_ToeBase" },
+    human: { Hips: "pelvis", Spine: "spine_01",
+      Spine1: "spine_02", Spine2: "spine_03",
+      Neck: "neck_01", Head: "head",
+      LeftArm: "upperarm_l", LeftForeArm: "lowerarm_l",
+      LeftHand: "hand_l", RightArm: "upperarm_r",
+      RightForeArm: "lowerarm_r", RightHand: "hand_r",
+      LeftUpLeg: "thigh_l", LeftLeg: "calf_l",
+      LeftFoot: "foot_l", LeftToeBase: "ball_l",
+      RightUpLeg: "thigh_r", RightLeg: "calf_r",
+      RightFoot: "foot_r", RightToeBase: "ball_r" }
+  };
+  (function () {
+    var names = ["Hips","Spine","Spine1","Spine2","Neck",
+      "Head","LeftArm","LeftForeArm","LeftHand","RightArm",
+      "RightForeArm","RightHand","LeftUpLeg","LeftLeg",
+      "LeftFoot","LeftToeBase","RightUpLeg","RightLeg",
+      "RightFoot","RightToeBase"];
+    var map = {};
+    names.forEach(function (n) { map[n] = "mixamorig:" + n; });
+    LAUGH_BONE_MAPS.mixamo = map;
+  })();
+  /* segment each canonical bone aims along (joint -> next
+     joint), so the aim does not depend on a rig's local
+     bone axis (mixamo Y, UE-style human X, Tripo c2) */
+  var LAUGH_NEXT = { Spine: "Spine2", Spine2: "Neck",
+    Neck: "Head", LeftArm: "LeftForeArm",
+    LeftForeArm: "LeftHand", RightArm: "RightForeArm",
+    RightForeArm: "RightHand", LeftUpLeg: "LeftLeg",
+    LeftLeg: "LeftFoot", LeftFoot: "LeftToeBase",
+    RightUpLeg: "RightLeg", RightLeg: "RightFoot",
+    RightFoot: "RightToeBase" };
+  function laughAdapter(key) {
+    if (!key) key = "houseLaugh";
+    if (key === "person3" || key === "person4" ||
+        key === "person5") {
+      var p = key === "person3" ? person3
+        : key === "person4" ? person4 : person5;
+      var root = key === "person3" ? person3Root
+        : key === "person4" ? person4Root : person5Root;
+      var bones = key === "person3" ? c2Bones
+        : key === "person4" ? hBones : p5Bones;
+      var map = key === "person3" ? LAUGH_BONE_MAPS.c2
+        : key === "person4" ? LAUGH_BONE_MAPS.human
+        : LAUGH_BONE_MAPS.mixamo;
+      if (!root || !bones || !Object.keys(bones).length)
+        return null;
+      return { key: key, body: p, root: root, bones: bones,
+        map: map, height: key === "person4" ? 1.70 : 1.86,
+        ready: true };
+    }
+    if (typeof houseConstantines === "undefined" ||
+        !houseConstantines) return null;
+    for (var i = 0; i < houseConstantines.length; i++) {
+      var c = houseConstantines[i];
+      if (c.key === key) {
+        if (c.remote || !c.ready || !c.root) return null;
+        return { key: key, body: c, root: c.root,
+          bones: c.bones || {}, map: LAUGH_BONE_MAPS.mixamo,
+          height: c.height || 1.86, ready: true };
+      }
+    }
+    return null;
+  }
+  function laughHolding(key, now) {
+    var play = laughPlays[key];
+    if (!play) return false;
+    if (now != null && now >= play.start + play.dur) {
+      delete laughPlays[key];
+      if (key === "houseLaugh") laughPlay = null;
+      return false;
+    }
+    return true;
+  }
   function laughDecode() {
     var m = window.HV_LAUGH_MOTION;
     if (!m || !m.data) return null;
@@ -790,7 +907,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function loadLaughMotion() {
     if (laughMotion) return Promise.resolve(laughMotion);
     if (laughMotionPromise) return laughMotionPromise;
-    laughMotionPromise = fetch("hv-laugh-motion.js?v=7452")
+    laughMotionPromise = fetch("hv-laugh-motion.js?v=7453")
       .then(function (r) {
         if (!r.ok) throw new Error("laugh motion " + r.status);
         return r.text();
@@ -812,40 +929,71 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         return houseConstantines[i];
     return null;
   }
-  function playLaughMotion(startAt) {
-    if (chaosPlaza) return Promise.resolve(false);
-    var body = laughBody();
-    if (!body || !body.ready || !body.root)
+  function playLaughMotion(startAt, key) {
+    key = key || "houseLaugh";
+    /* the 1.5x body only exists in the normal plaza; every
+       other body laughs in whichever plaza it is in */
+    if (key === "houseLaugh" && chaosPlaza)
       return Promise.resolve(false);
+    var ad = laughAdapter(key);
+    if (!ad) return Promise.resolve(false);
     return loadLaughMotion().then(function (m) {
-      if (!m || chaosPlaza) return false;
+      if (!m) return false;
+      if (key === "houseLaugh" && chaosPlaza) return false;
       /* startAt is a performance.now() timestamp chosen by
          app-home on the same clock as the scheduled audio
          start, so voice and motion share one timeline
          frame-for-frame (Shoma 2026-12-20 23:21). The
          motion itself is ~12.5s; the final shuwa pose is
          then held for 3s before fading back to Idle
-         (Shoma 2026-12-21 06:33). The voice is unchanged
-         and ends with the motion, before the hold. */
-      laughPlay = { start: startAt || performance.now(),
-        dur: m.frames / m.fps * 1000 + 3000 };
+         (Shoma 2026-12-21 06:33, for everyone 07:54).
+         The voice is unchanged and ends with the motion,
+         before the hold. baseY is where this body stands
+         (pyramid slot, flyer altitude, giant orbit), so
+         the jump and ankle targets ride on it. */
+      var play = { start: startAt || performance.now(),
+        dur: m.frames / m.fps * 1000 + 3000,
+        baseY: ad.root.position.y };
+      laughPlays[key] = play;
+      if (key === "houseLaugh") laughPlay = play;
       return true;
     });
   }
   function stopLaughMotion() {
+    /* plaza switch: the 1.5x body hides, so his play stops;
+       other bodies keep laughing across the switch */
+    delete laughPlays.houseLaugh;
     laughPlay = null;
     try {
       if (window.HVLaughStopAudio) window.HVLaughStopAudio();
     } catch (e) {}
   }
   function applyLaughPose(now) {
-    if (!laughPlay || chaosPlaza) return;
-    var body = laughBody(), m = laughMotion;
-    if (!body || !body.ready || !body.root || !m) return;
-    var t = (now - laughPlay.start) / 1000;
-    var dur = laughPlay.dur / 1000;
+    var m = laughMotion;
+    if (!m) return;
+    Object.keys(laughPlays).forEach(function (key) {
+      try { applyLaughPoseOne(now, key, m); } catch (e) { try { window.__laughErr = key + ':' + (e && e.stack || e); } catch (e2) {} }
+    });
+  }
+  function applyLaughPoseOne(now, key, m) {
+    var play = laughPlays[key];
+    if (!play) return;
+    if (key === "houseLaugh" && chaosPlaza) {
+      delete laughPlays[key]; laughPlay = null; return;
+    }
+    var ad = laughAdapter(key);
+    if (!ad) { delete laughPlays[key]; return; }
+    var body = ad.body;
+    var t = (now - play.start) / 1000;
+    var dur = play.dur / 1000;
     if (t < 0) return; /* scheduled start not reached yet */
-    if (t >= dur) { laughPlay = null; return; }
+    if (t >= dur) {
+      delete laughPlays[key];
+      if (key === "houseLaugh") laughPlay = null;
+      if (ad.root) ad.root.position.y = play.baseY;
+      return;
+    }
+    var ratio = (ad.height || 1.86) / 1.86;
     /* fade in over 0.3s, full pose through the 3s final
        hold, fade out over the last 0.4s */
     var blend = Math.min(1, t / 0.3, (dur - t) / 0.4);
@@ -880,7 +1028,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var earMid = m.pts > 19 ?
       [ (P[18][0] + P[19][0]) / 2, (P[18][1] + P[19][1]) / 2,
         (P[18][2] + P[19][2]) / 2 ] : P[0];
-    var rotY = body.root.rotation.y;
+    var rotY = ad.root.rotation.y;
     var cosR = Math.cos(rotY), sinR = Math.sin(rotY);
     function worldDir(a, b) {
       var lx = -(b[0] - a[0]), ly = b[2] - a[2],
@@ -890,12 +1038,30 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var len = Math.hypot(wx, ly, wz) || 1;
       return new Vector3(wx / len, ly / len, wz / len);
     }
-    var B = body.bones || {};
+    var B = ad.bones || {};
     function boneDir(node) {
       node.computeWorldMatrix(true);
       var mm = node.getWorldMatrix().m;
       var v = new Vector3(mm[4], mm[5], mm[6]);
       var len = v.length() || 1;
+      return v.scale(1 / len);
+    }
+    /* current direction of a canonical segment, joint to
+       next joint; falls back to the bone's local Y for
+       Head/Hand, which have no canonical child */
+    function segDir(name) {
+      var node = B[ad.map[name]];
+      if (!node) return null;
+      var nextName = LAUGH_NEXT[name];
+      var next = nextName ? B[ad.map[nextName]] : null;
+      if (!next) return boneDir(node);
+      node.computeWorldMatrix(true);
+      next.computeWorldMatrix(true);
+      var a = node.getAbsolutePosition();
+      var b = next.getAbsolutePosition();
+      var v = b.subtract(a);
+      var len = v.length();
+      if (!(len > 0.0001)) return boneDir(node);
       return v.scale(1 / len);
     }
     function rotateWorld(node, axis, angle) {
@@ -904,9 +1070,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       node.computeWorldMatrix(true);
     }
     function aim(name, a, b, cap) {
-      var node = B["mixamorig:" + name];
+      var node = B[ad.map[name]];
       if (!node) return;
-      var cur = boneDir(node), tgt = worldDir(a, b);
+      var cur = segDir(name), tgt = worldDir(a, b);
+      if (!cur) return;
       var dot = Math.max(-1, Math.min(1,
         cur.x * tgt.x + cur.y * tgt.y + cur.z * tgt.z));
       var angle = Math.acos(dot);
@@ -936,7 +1103,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     /* pelvis yaw first: hips (and the leg roots with them)
        turn as one; limb aims below are world directions and
        compensate on their own */
-    rotateWorld(B["mixamorig:Hips"],
+    rotateWorld(B[ad.map.Hips],
       new Vector3(0, 1, 0), pelvisYaw);
     aim("Spine", pelvis, P[15]);
     /* trunk twist: shoulders turned relative to the pelvis,
@@ -944,7 +1111,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var twist = shoulderYaw - pelvisYaw;
     while (twist > Math.PI) twist -= Math.PI * 2;
     while (twist < -Math.PI) twist += Math.PI * 2;
-    rotateWorld(B["mixamorig:Spine2"] || B["mixamorig:Spine1"],
+    rotateWorld(B[ad.map.Spine2] || B[ad.map.Spine1],
       worldDir(pelvis, P[15]), twist);
     /* head axis is neck->ear midpoint, not neck->nose (the
        face direction bowed the head ~50-90 degrees) */
@@ -969,15 +1136,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        at 1.5x) plus the source ankle's rise above standing,
        so the target stays within leg reach. */
     function legCCD(upName, legName, footName, ankle) {
-      var up = B["mixamorig:" + upName];
-      var leg = B["mixamorig:" + legName];
-      var foot = B["mixamorig:" + footName];
+      var up = B[ad.map[upName]];
+      var leg = B[ad.map[legName]];
+      var foot = B[ad.map[footName]];
       if (!up || !leg || !foot) return;
-      var lx = -(ankle[0] - pelvis[0]) * 1.59;
-      var lz = -(ankle[1] - pelvis[1]) * 1.59;
-      var tx = body.root.position.x + lx * cosR + lz * sinR;
-      var tz = body.root.position.z - lx * sinR + lz * cosR;
-      var ty = 0.20 + Math.max(0, ankle[2] - 0.05) * 1.5;
+      /* 1.59 / 0.20 / 1.5 were the 1.5x body's numbers;
+         they scale with this body's height ratio, and the
+         ankle target rides on the body's standing height */
+      var lx = -(ankle[0] - pelvis[0]) * 1.06 * ratio;
+      var lz = -(ankle[1] - pelvis[1]) * 1.06 * ratio;
+      var tx = ad.root.position.x + lx * cosR + lz * sinR;
+      var tz = ad.root.position.z - lx * sinR + lz * cosR;
+      var ty = play.baseY + 0.133 * ratio +
+        Math.max(0, ankle[2] - 0.05) * ratio;
       for (var it = 0; it < 4; it++) {
         [leg, up].forEach(function (node) {
           node.computeWorldMatrix(true);
@@ -1007,21 +1178,26 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     legCCD("LeftUpLeg", "LeftLeg", "LeftFoot", P[10]);
     legCCD("RightUpLeg", "RightLeg", "RightFoot", P[9]);
     var r0 = m.root[i0], r1 = m.root[i0 + 1];
-    body.root.position.y =
-      (r0 + (r1 - r0) * fr) / 1000 * 1.5 * blend;
+    ad.root.position.y = play.baseY +
+      (r0 + (r1 - r0) * fr) / 1000 * ratio * blend;
     /* boneDir() force-updates world matrices, which clears
        the dirty flags the skeleton checks; without this the
        skinned mesh renders the un-posed Idle frame */
     if (body._skeleton && body._skeleton.markAsDirty)
       body._skeleton.markAsDirty();
+    if (ad.root && ad.root.getChildMeshes)
+      ad.root.getChildMeshes().forEach(function (mesh) {
+        if (mesh.skeleton && mesh.skeleton.markAsDirty)
+          mesh.skeleton.markAsDirty();
+      });
     body._laughT = t;
     try {
       var dbg = {};
       ["LeftArm","LeftForeArm","RightArm","RightForeArm",
        "Head","Spine","Neck","LeftUpLeg","LeftLeg","LeftFoot",
        "RightUpLeg","RightLeg","RightFoot","Hips"].forEach(function (n) {
-        var node = B["mixamorig:" + n];
-        if (node) { var d = boneDir(node);
+        var node = B[ad.map[n]];
+        if (node) { var d = segDir(n) || boneDir(node);
           dbg[n] = [+d.x.toFixed(2), +d.y.toFixed(2),
             +d.z.toFixed(2)]; }
       });
@@ -1030,15 +1206,15 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        "RightShoulder","RightArm","RightForeArm","LeftUpLeg",
        "LeftLeg","LeftFoot","LeftToeBase","RightUpLeg",
        "RightLeg","RightFoot","RightToeBase"].forEach(function (n) {
-        var node = B["mixamorig:" + n];
+        var node = B[ad.map[n]];
         if (node) { node.computeWorldMatrix(true);
           var ap = node.getAbsolutePosition();
           dbg[n + "Pos"] = [+ap.x.toFixed(2), +ap.y.toFixed(2),
             +ap.z.toFixed(2)]; }
       });
-      dbg.rootPos = [+body.root.position.x.toFixed(2),
-        +body.root.position.y.toFixed(2),
-        +body.root.position.z.toFixed(2)];
+      dbg.rootPos = [+ad.root.position.x.toFixed(2),
+        +ad.root.position.y.toFixed(2),
+        +ad.root.position.z.toFixed(2)];
       body._laughDirs = dbg;
     } catch (e) {}
   }
@@ -13038,6 +13214,21 @@ function updateGiantOrbit(clone, dt, now) {
   }
   function updatePerson3(dt, now) {
     var p = person3;
+    if (laughHolding("person3", now)) {
+      p.speedCur = 0; p.speedGoal = 0;
+      p.goal = null; p.path = [];
+      if (p.mode === "walk" || p.mode === "turn")
+        p.mode = "idle";
+      p.blend = Math.max(0, p.blend - dt / 0.45);
+      person3PlanToWorld();
+      if (c2Walk) c2Walk.setWeightForAllAnimatables(0);
+      if (c2Anim) c2Anim.setWeightForAllAnimatables(0);
+      if (c2IdleClip) {
+        if (!c2IdleClip.isPlaying) c2IdleClip.play(true);
+        c2IdleClip.setWeightForAllAnimatables(1);
+      }
+      return;
+    }
     if (playControlled(p) || playParked(p)) {
       updatePlayClone(p, dt, now,
         p.mode === "drag" || p.mode === "perch");
@@ -13179,6 +13370,22 @@ function updateGiantOrbit(clone, dt, now) {
   }
   function updatePerson4(dt, now) {
     var p = person4;
+    if (laughHolding("person4", now)) {
+      p.speedCur = 0; p.speedGoal = 0;
+      p.goal = null; p.path = [];
+      if (p.mode === "walk" || p.mode === "turn")
+        p.mode = "idle";
+      p.blend = Math.max(0, p.blend - dt / 0.45);
+      p.digBlend = 0;
+      person4PlanToWorld();
+      if (hWalk) hWalk.setWeightForAllAnimatables(0);
+      if (hShovel) hShovel.setWeightForAllAnimatables(0);
+      if (hIdle) {
+        if (!hIdle.isPlaying) hIdle.play(true);
+        hIdle.setWeightForAllAnimatables(1);
+      }
+      return;
+    }
     if (playControlled(p) || playParked(p)) {
       updatePlayClone(p, dt, now,
         p.mode === "drag" || p.mode === "perch");
@@ -14059,6 +14266,28 @@ function updateGiantOrbit(clone, dt, now) {
       clone.speedCur = 0; clone.speedGoal = 0;
       return;
     }
+    /* v7.453: a tapped body laughs in place -- movement,
+       repertoire and orbit hold until the shuwa hold ends,
+       then normal behaviour resumes from the same spot.
+       Pyramid bodies are already pinned; their posture is
+       overridden by the laugh pose after animations. */
+    if (laughHolding(clone.key, now) &&
+        !pyramidPinned(clone)) {
+      clone.speedCur = 0; clone.speedGoal = 0;
+      clone.goal = null; clone.path = [];
+      clone.finalGoal = null; clone._social = null;
+      if (clone.mode === "walk" || clone.mode === "turn")
+        clone.mode = "idle";
+      if (clone.clips && clone.clips.Idle) {
+        Object.keys(clone.clips).forEach(function (n) {
+          clone.clips[n].setWeightForAllAnimatables(
+            n === "Idle" ? 1 : 0);
+        });
+        if (!clone.clips.Idle.isPlaying)
+          clone.clips.Idle.start(true, 1.0);
+      }
+      return;
+    }
       /* v7.424: giants/flyers orbit from their root alone,
          even if building them threw halfway (ready never
          set). Otherwise the half-built body stands at its
@@ -14782,6 +15011,16 @@ function updateGiantOrbit(clone, dt, now) {
   }
   function updatePerson5(dt, now) {
     var p = person5;
+    if (laughHolding("person5", now)) {
+      p.speedCur = 0; p.speedGoal = 0;
+      p.goal = null; p.path = [];
+      if (p.mode === "walk" || p.mode === "turn")
+        p.mode = "idle";
+      p.blend = Math.max(0, p.blend - dt / 0.45);
+      person5PlanToWorld();
+      if (p5Node) setPerson5ClipWeights(now);
+      return;
+    }
     if (playControlled(p) || playParked(p)) {
       updatePlayClone(p, dt, now,
         p.mode === "drag" || p.mode === "perch");
@@ -24096,8 +24335,8 @@ function updateGiantOrbit(clone, dt, now) {
     releaseDeferredPayloads: releaseDeferredPayloads,
     setChaosPlaza: function (on) { return setChaosPlaza(on); },
     getChaosPlaza: function () { return chaosPlaza; },
-    playLaugh: function (startAt) {
-      return playLaughMotion(startAt); },
+    playLaugh: function (startAt, key) {
+      return playLaughMotion(startAt, key); },
     stopLaugh: function () { stopLaughMotion(); },
     preloadLaugh: function () { return loadLaughMotion(); },
     version: "house-atelier-v495",
@@ -24487,6 +24726,51 @@ function updateGiantOrbit(clone, dt, now) {
         return { x: +pt.x.toFixed(2), z: +pt.z.toFixed(2) };
       }) : null;
     },
+    /* v7.453: every character's meshes, checked for the
+       transparency Shoma reported -- alpha, transparency
+       mode, face culling, depth write, visibility and
+       render group, per body. Diagnostics and the
+       regression probe read this; empty means no body. */
+    getPersonOpacity: function () {
+      var out = [];
+      function audit(key, root) {
+        if (!root || !root.getChildMeshes) return;
+        var meshes = root.getChildMeshes().filter(
+          function (mesh) {
+            return mesh.getTotalVertices &&
+              mesh.getTotalVertices() > 0 &&
+              !/^book|^mpNamePlate/.test(mesh.name);
+          });
+        var bad = [];
+        meshes.forEach(function (mesh) {
+          var mat = mesh.material;
+          if (!mat) { bad.push(mesh.name + ":nomat"); return; }
+          if (mat.alpha !== 1) bad.push(mesh.name + ":alpha");
+          if ("transparencyMode" in mat &&
+              mat.transparencyMode !== 0)
+            bad.push(mesh.name + ":tmode");
+          if (mat.backFaceCulling !== false)
+            bad.push(mesh.name + ":cull");
+          if ("disableDepthWrite" in mat &&
+              mat.disableDepthWrite)
+            bad.push(mesh.name + ":depth");
+          if (mesh.visibility !== 1)
+            bad.push(mesh.name + ":vis");
+          if (mesh.renderingGroupId !== 0)
+            bad.push(mesh.name + ":group");
+        });
+        out.push({ key: key, meshes: meshes.length,
+          bad: bad,
+          visible: root.isEnabled ? root.isEnabled() : true });
+      }
+      audit("person3", person3Root);
+      audit("person4", person4Root);
+      audit("person5", person5Root);
+      houseConstantines.forEach(function (c) {
+        audit(c.key, c.root);
+      });
+      return out;
+    },
     getHouseConstantines: function () {
       return houseConstantines.map(function (c) {
         var primary = c.clips[c.clip];
@@ -24496,11 +24780,11 @@ function updateGiantOrbit(clone, dt, now) {
           height: c.height, camY: c.camY, camRadius: c.camRadius,
           scale: c.scale, cruise: c.cruise,
           x: +c.x.toFixed(2),
-          z: +c.z.toFixed(2), y: +(c._groundY || 0).toFixed(2),
+          z: +c.z.toFixed(2), y: +(c.root ? c.root.position.y : (c._groundY || 0)).toFixed(2),
           remote: !!c.remote, giant: isGiant(c),
           flyer: isSkyFlyer(c), mini: isMini(c),
           chaosOnly: isChaosOnly(c), laugh: !!c.laughHome,
-          laughPlaying: !!(c.laughHome && laughPlay), laughT: c.laughHome && c._laughT != null ? +c._laughT.toFixed(2) : null, laughDirs: c.laughHome ? (c._laughDirs || null) : null,
+          laughPlaying: laughHolding(c.key), laughT: c._laughT != null ? +c._laughT.toFixed(2) : null, laughDirs: c._laughDirs || null,
           visible: !!(c.root && c.root.isEnabled()),
           speed: +c.speedCur.toFixed(2),
           dir: +c.dir.toFixed(3),

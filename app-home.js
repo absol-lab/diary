@@ -2351,6 +2351,15 @@ function renderHome(){
   function pmSpeechLine(person, state, nowMs) {
     return pmPickPersonaLine(person, state, nowMs, 'speech');
   }
+  /* human-pyramid members (hv-world PYRAMID_KEYS): tapping
+     one in chaos plaza keeps the established all-speak
+     chorus; the tapped body also does the shuwa motion */
+  var PM_PYRAMID_KEYS = ['pyr01','pyr02','pyr03','pyr04',
+    'pyr05','pyr06','pyr07','pyr08','pyr09','pyr10','pyr11',
+    'pyr12','pyr22','housePlayer','person5','pyr24','pyr13',
+    'pyr14','pyr15','pyr16','pyr17','pyr18','houseTaunt',
+    'houseGuitar','houseCharleston','pyr19','pyr20','pyr21',
+    'pyr23','houseKid'];
   function pmPeople(state) {
     var out = [];
     function push(key, p, extra) {
@@ -2364,12 +2373,14 @@ function renderHome(){
     push('person2', state.person2);
     push('person3', state.person3);
     push('person4', state.person4);
-    push('person5', state.person5);
+    push('person5', state.person5,
+      { pyramid: true, height: 1.86 });
     (state.houseConstantines || []).forEach(function (c) {
       push(c.key, c, { clip: c.currentClip || c.clip,
         height: c.height || 1.86, remote: !!c.remote,
         giant: !!c.giant, flyer: !!c.flyer,
-        chaosOnly: !!c.chaosOnly, laugh: !!c.laugh });
+        chaosOnly: !!c.chaosOnly, laugh: !!c.laugh,
+        pyramid: PM_PYRAMID_KEYS.indexOf(c.key) >= 0 });
     });
     return out;
   }
@@ -2808,28 +2819,28 @@ function renderHome(){
     }
   }
   window.HVLaughStopAudio = pmStopLaughAudio;
-  function pmPlayLaugh() {
+  /* v7.453 (Shoma 2026-12-21 07:54): shuwa for everyone.
+     key = the tapped character; withVoice=false when an
+     established press voice owns the sound (giant scream,
+     pyramid chorus) -- the motion still plays, the laugh
+     voice does not pile on top. Other bodies already
+     laughing keep going; only the voice restarts. */
+  function pmPlayLaugh(key, withVoice) {
     try {
       var token = ++pmLaughToken;
       if (pmLaughSrc) {
         try { pmLaughSrc.stop(); } catch (e) {}
         pmLaughSrc = null;
       }
-      if (window.HVWorld && window.HVWorld.stopLaugh)
-        window.HVWorld.stopLaugh();
-      /* stopLaugh bumps the token via HVLaughStopAudio;
-         re-claim it for this play */
-      token = ++pmLaughToken;
       var motionP = (window.HVWorld && window.HVWorld.preloadLaugh)
         ? window.HVWorld.preloadLaugh()
         : Promise.resolve(null);
-      Promise.all([pmLaughLoad(), motionP])
+      Promise.all([withVoice === false
+          ? Promise.resolve(null) : pmLaughLoad(), motionP])
         .then(function (got) {
           if (token !== pmLaughToken) return;
           if (typeof currentView !== 'undefined' &&
               currentView !== 'home') return;
-          if (window.HVWorld && window.HVWorld.getChaosPlaza &&
-              window.HVWorld.getChaosPlaza()) return;
           var buf = got[0], motion = got[1];
           var ctx = pmGiantScreamContext();
           var delay = 0.06;
@@ -2842,7 +2853,7 @@ function renderHome(){
           }
           if (motion && window.HVWorld && window.HVWorld.playLaugh)
             window.HVWorld.playLaugh(
-              perfNow + (delay + latency) * 1000);
+              perfNow + (delay + latency) * 1000, key);
           var sound = !(typeof soundOn !== 'undefined' && !soundOn);
           if (buf && ctx && sound) {
             var src = ctx.createBufferSource();
@@ -3183,7 +3194,7 @@ function renderHome(){
     var people = pmPeople(state);
     var best = null, bestScore = 1e9;
     people.forEach(function (p) {
-      if (p.remote || p.flyer) return;
+      if (p.remote) return; /* flyers tap too (v7.453) */
       /* normal plaza: hidden chaos bodies are not tap
          targets and never scream or chorus */
       if (!state.chaosPlaza && p.chaosOnly) return;
@@ -3212,17 +3223,15 @@ function renderHome(){
         bestScore = score; best = { person: p, head: head };
       }
     });
-    if (best && best.person.laugh && !state.chaosPlaza) {
-      /* v7.451: 1.5x laugh Constantine, voice + motion synced */
-      pmCloseBubble();
-      pmPlayLaugh();
-    }
-    else if (best && best.person.giant && state.chaosPlaza) {
-      /* v7.404: the giant screams when tapped; no bubble */
+    if (best && best.person.giant && state.chaosPlaza) {
+      /* v7.404: the giant screams when tapped; no bubble.
+         v7.453: he also does the shuwa motion (motion
+         only -- the scream owns the sound) */
       pmCloseBubble();
       pmPlayGiantScream();
+      pmPlayLaugh(best.person.key, false);
     }
-    else if (best && state.pyramid) {
+    else if (best && state.pyramid && best.person.pyramid) {
       /* v7.410 (Shoma 2026-12-19 16:09, 16:13, 16:26):
          no speech bubble; whoever is tapped, everybody
          speaks over each other -- the kid on top in
@@ -3233,9 +3242,19 @@ function renderHome(){
       pmPlayExhausted(true);
       pmPlayExhaustedSecondTier();
       pmPlayKenkaChorus();
+      /* v7.453: the tapped pyramid body also does the
+         shuwa motion; the chorus owns the sound */
+      pmPlayLaugh(best.person.key, false);
     }
-    /* v7.414 (Shoma 2026-12-19 16:09): no bubble at all --
-       tapping anyone else shows nothing; voices only */
+    else if (best) {
+      /* v7.453 (Shoma 2026-12-21 07:54): every character,
+         tapped, plays the laugh voice + shuwa motion on
+         one timeline, final pose held 3s -- residents,
+         road three, minis, flyers, chaos bodies alike.
+         Mini proximity Siuuu is separate and unchanged. */
+      pmCloseBubble();
+      pmPlayLaugh(best.person.key, true);
+    }
     else pmCloseBubble();
   }, true);
 
