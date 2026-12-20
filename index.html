@@ -44,7 +44,7 @@
   },{passive:false});
 })();
 </script>
-<meta name="app-version" content="7.449">
+<meta name="app-version" content="7.450">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -921,6 +921,12 @@ try{
      query from the app-version meta so it can never go stale.
      document.write keeps the original synchronous order. */
   document.write('<script src="app-bgm-tracks.js?v='+
+    document.querySelector('meta[name="app-version"]').content.replace('.','')+
+    '"><\/script>');</script>
+  <script>/* v7.450: chibi-tts voice module. Small shell only;
+     the ~10MB model downloads inside a worker on first speak,
+     never at boot. Failure leaves every voice path untouched. */
+  document.write('<script src="chibi-voice.js?v='+
     document.querySelector('meta[name="app-version"]').content.replace('.','')+
     '"><\/script>');</script>
   <script>
@@ -2492,26 +2498,18 @@ try{
     var BOOT_BGM_STREAM_BASE=
       'https://damplow-bgm-stream.absol-lab.workers.dev/bgm/';
     function bootStreamUrl(track){
+      /* registered-device session only (see app-bgm.js); the
+         token is shared with 33RPM via localStorage (same
+         origin). Owner devices auto-register in app-bgm.js;
+         at boot, an unregistered device falls back to the
+         legacy load / embedded copy as before. */
       var name=!track?null:(track.id==='danube'
         ?'damplow-bgm-danube.mp3'
         :(track.file?track.file.replace(/\.json$/,'.mp3'):null));
       if(!name) return Promise.resolve(null);
-      var cfg=bootRelayCfg();
-      if(cfg&&cfg.secret&&window.crypto&&crypto.subtle){
-        var exp=Math.floor(Date.now()/1000)+7*86400;
-        var enc=new TextEncoder();
-        return crypto.subtle.importKey('raw',enc.encode(cfg.secret),
-          {name:'HMAC',hash:'SHA-256'},false,['sign'])
-          .then(function(key){
-            return crypto.subtle.sign('HMAC',key,
-              enc.encode(name+'.'+exp));
-          }).then(function(sig){
-            var hex=Array.prototype.map.call(new Uint8Array(sig),
-              function(b){return ('0'+b.toString(16)).slice(-2);}).join('');
-            return BOOT_BGM_STREAM_BASE+name+'?exp='+exp+'&sig='+hex;
-          }).catch(function(){ return null; });
-      }
-      if(!track.devOnly) return Promise.resolve(BOOT_BGM_STREAM_BASE+name);
+      var st='';
+      try{ st=localStorage.getItem('audio.session.v1')||''; }catch(e){}
+      if(st) return Promise.resolve(BOOT_BGM_STREAM_BASE+name+'?st='+st);
       return Promise.resolve(null);
     }
     function bootLoadTrackUrl(track){
