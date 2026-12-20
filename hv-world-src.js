@@ -508,6 +508,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       apexLight.intensity = (LOT_MODE && chaosPlaza) ? 6.5 : 0;
     if (typeof apexGlow !== "undefined" && apexGlow)
       apexGlow.setEnabled(!!(LOT_MODE && chaosPlaza));
+    if (typeof applyCampfireVisibility === "function")
+      applyCampfireVisibility();
+    if (chaosPlaza && typeof playState !== "undefined" &&
+        playState && playState.seated && playState.seat &&
+        playState.seat.chair != null) {
+      /* the chair is about to hide under the pyramid:
+         never leave the player seated on nothing */
+      playState.seated = false; playState.seat = null;
+      playState.seatAnim = null;
+      var seatedBody = (typeof playClone === "function")
+        ? playClone() : null;
+      if (seatedBody) seatedBody._rootY = 0;
+    }
     if (chaosPlaza) {
       if (typeof flyerLightMeshes !== "undefined" &&
           flyerLightMeshes)
@@ -1294,8 +1307,29 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // around it facing the fire. Plan coords, metres. The lot
   // walls on three sides were removed in v7.133 (Shoma
   // 2026-12-17 20:05); only the atelier side remains.
-  var CAMP = { x1: 22, z1: 2, x2: 34, z2: 16, cx: 28, cz: 9,
-    chairR: 2.6, wallH: 2.2 };
+  /* v7.449 (Shoma 2026-12-20 17:30-17:31): the previous
+     campfire and its ten chairs come back, in the middle of
+     the lot (too dark without it), the campfire itself 10%
+     smaller, chairs exactly as before. In the chaos plaza
+     the pyramid stands on this spot, so the campfire hides
+     there and the apex light carries the scene instead --
+     flame through all-fours bodies would be embedding. */
+  var CAMP = LOT_MODE
+    ? { x1: 2, z1: 2, x2: 22, z2: 15, cx: 12, cz: 8.5,
+        chairR: 2.6, wallH: 2.2 }
+    : { x1: 22, z1: 2, x2: 34, z2: 16, cx: 28, cz: 9,
+        chairR: 2.6, wallH: 2.2 };
+  var CAMPFIRE_SCALE = LOT_MODE ? 0.9 : 1;
+  var campfireRoots = [];
+  function campfireOn() { return !LOT_MODE || !chaosPlaza; }
+  function applyCampfireVisibility() {
+    var on = campfireOn();
+    campfireRoots.forEach(function (r) {
+      if (r && r.setEnabled) r.setEnabled(on);
+    });
+    if (typeof bonfirePoint !== "undefined" && bonfirePoint && !on)
+      bonfirePoint.intensity = 0;
+  }
   var CAMP_CHAIRS = [];
   for (var campChairI = 0; campChairI < 10; campChairI++) {
     // radial as asked, but placed by hand, not by compass: angle,
@@ -2295,10 +2329,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // and log around the fire throws a shadow outward. Range is
   // long so the falloff never cuts in a visible circle.
   var bonfirePoint = new PointLight("bonfirePoint",
-    new Vector3(OX - CAMP.cx, 1.3, CAMP.cz - OZ), scene);
+    new Vector3(OX - CAMP.cx, 1.3 * CAMPFIRE_SCALE,
+      CAMP.cz - OZ), scene);
   bonfirePoint.diffuse = new Color3(1, 0.58, 0.3);
   bonfirePoint.specular = new Color3(0, 0, 0);
-  bonfirePoint.range = 19; bonfirePoint.intensity = LOT_MODE ? 0 : bonfireBaseIntensity;
+  bonfirePoint.range = 19;
+  bonfirePoint.intensity = campfireOn() ? bonfireBaseIntensity : 0;
   bonfirePoint.shadowMinZ = 0.25; bonfirePoint.shadowMaxZ = 19;
   var bonfireGen = makeSpotShadow(bonfirePoint, 512);
   // v5.77 (Shoma: no shadow from the fire): the generator
@@ -2702,7 +2738,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // flat orange face at light 195%)
       bonfireBaseIntensity = (0.5 + (1 - daylight) * 2.1) *
         Math.min(1.15, Math.max(0.35, lightLevel));
-      bonfirePoint.intensity = LOT_MODE ? 0 : bonfireBaseIntensity;
+      bonfirePoint.intensity = campfireOn() ? bonfireBaseIntensity : 0;
       scene.shadowsEnabled = true; // contact shadows day and night
       /* v5.89: at night the sun has no intensity, so its
          1024px shadow map need not re-render every frame */
@@ -2735,7 +2771,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       hemi.groundColor = new Color3(0.55, 0.5, 0.45);
       sun.intensity = 0; scene.shadowsEnabled = false;
       pendants.forEach(function (p) { p.light.intensity = 0; });
-      bonfireBaseIntensity = 1.6; bonfirePoint.intensity = LOT_MODE ? 0 : 1.6;
+      bonfireBaseIntensity = 1.6; bonfirePoint.intensity = campfireOn() ? 1.6 : 0;
     }
     var glow = lightOn ? clamp01(0.45 + (1 - daylight) * 0.75 + twilight * 0.35) * Math.min(1.4, lightLevel) : 0;
     if (pendantMats.length) {
@@ -3457,12 +3493,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     { x: 17.35, z: 13.95, r: 0.8 }, { x: 20.85, z: 14.0, r: 0.8 }
   ];
   var OUTDOOR_OBS = []; // trees/bushes/rocks, filled by surroundings
-  if (!LOT_MODE) { // v7.398 camp deleted: no obstacles
-    STATIC_OBS.push({ x: CAMP.cx, z: CAMP.cz, r: 0.85 });
-    CAMP_CHAIRS.forEach(function (c) {
-      STATIC_OBS.push({ x: c.x, z: c.z, r: 0.34 });
-    });
-  }
+  var CAMP_OBS = [{ x: CAMP.cx, z: CAMP.cz,
+    r: 0.85 * CAMPFIRE_SCALE }];
+  CAMP_CHAIRS.forEach(function (c) {
+    CAMP_OBS.push({ x: c.x, z: c.z, r: 0.34 });
+  });
+  CAMP_OBS.forEach(function (o) { STATIC_OBS.push(o); });
   // physics support surfaces (table tops etc): rect + top height
   // lot: house obstacles stay registered (furniture init reads
   // them) but navigation ignores them; see navObsAll/obstacles
@@ -3539,8 +3575,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   });
   // v5.13: exterior doors are real opening leaves now; their
   // colliders are the dynamic doorLeaf colliders in doorStates
-  if (!LOT_MODE) { // v7.398 camp deleted: no colliders
-    cylC("bonfire", CAMP.cx, CAMP.cz, 0.82, 0, 1.05, { supportTop: 0.18 });
+  { // v7.449 campfire back (10% smaller in the lot)
+    cylC("bonfire", CAMP.cx, CAMP.cz, 0.82 * CAMPFIRE_SCALE,
+      0, 1.05 * CAMPFIRE_SCALE, { supportTop: 0.18 });
     CAMP_CHAIRS.forEach(function (c) {
       boxC("campChair:" + c.index, c.x, c.z, 0.25, 0.25, 0, 0.98,
         -c.dir, { supportTop: 0.46 });
@@ -3784,14 +3821,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var dyn = (typeof dynFurn !== "undefined" && dynFurn) ? dynFurn : [];
     var edits = (typeof editItems !== "undefined" && editItems) ? editItems : [];
     var key = Object.keys(propColliders).length + "|" + dyn.length +
-      "|" + edits.length;
+      "|" + edits.length + "|" + (chaosPlaza ? 1 : 0);
     if (!colliderCache || key !== colliderCacheKey) {
       colliderCacheKey = key;
       colliderCache = COLLIDERS.filter(function (c) {
         if (propColliders[c.name]) return false;
         /* v7.393: in the lot only the perimeter wall collides;
-           house/furniture colliders stay registered for restore */
-        return !LOT_MODE || c.name === "wall";
+           house/furniture colliders stay registered for restore.
+           v7.449: the campfire and its chairs collide while
+           the campfire is lit (normal plaza). */
+        return !LOT_MODE || c.name === "wall" ||
+          (campfireOn() && (c.name === "bonfire" ||
+            c.name.indexOf("campChair:") === 0));
       });
       Object.keys(propColliders).forEach(function (k) {
         colliderCache.push(propColliders[k]);
@@ -7089,7 +7130,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   // Camp lot ground, bonfire and 10 radial chairs (v5.05).
   (function buildCamp() {
-    if (LOT_MODE) return; // v7.398 campfire/chairs deleted
+    /* v7.449: campfire back at the lot centre. The lot keeps
+       its wooden flooring (no dirt sheet over it, no
+       z-fighting); only the gravel/ash discs return, 10%
+       smaller like the fire itself. */
     var dirtM = mat("campDirt", 1, 1, 1);
     dirtM.diffuseTexture = patternTex(function (ctx) {
       ctx.fillStyle = "#6d5b43"; ctx.fillRect(0, 0, 256, 256);
@@ -7111,7 +7155,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       }
       ctx.globalAlpha = 1;
     });
-    roomFloor(CAMP.x1, CAMP.z1, CAMP.x2, CAMP.z2, dirtM, 2);
+    if (!LOT_MODE) roomFloor(CAMP.x1, CAMP.z1, CAMP.x2, CAMP.z2, dirtM, 2);
     var ashM = mat("campAsh", 0.36, 0.33, 0.3);
     var stoneM = mat("campStone", 0.52, 0.5, 0.46);
     var logM = mat("campLog", 0.3, 0.19, 0.11);
@@ -7140,12 +7184,16 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       p.position.set(OX - CAMP.cx, y, CAMP.cz - OZ);
       p.material = material; p.isPickable = false;
       p.receiveShadows = true;
-      p.metadata = { neverGhost: true, noReflect: true };
+      /* fl:"site" keeps applyFloor from hiding the campfire
+         in lot mode (it hides every 1F mesh that is not site) */
+      p.metadata = { fl: "site", neverGhost: true, noReflect: true };
       groups["1F"].push(p); p.freezeWorldMatrix();
+      campfireRoots.push(p);
+      p.setEnabled(campfireOn());
       return p;
     }
-    ashDisc("campGravel", 5.4, 0.02, ashM, 1.7);
-    ashDisc("campAshPit", 2.5, 0.035, charM, 4.2);
+    ashDisc("campGravel", 5.4 * CAMPFIRE_SCALE, 0.02, ashM, 1.7);
+    ashDisc("campAshPit", 2.5 * CAMPFIRE_SCALE, 0.035, charM, 4.2);
     // v5.77 (Shoma): primitive stones/logs/flame-cones/chairs
     // removed. The fire pit and the ten chairs are real models
     // (Poly Haven CC0 stone_fire_pit / painted_wooden_chair_01+02)
@@ -9293,8 +9341,19 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         (pz - OZ) - (-cx * sin + cz * cos));
       propRoots[name] = root;
       /* v7.393: furniture props inside the lot are not shown
-         (camp/ground props outside it still are) */
-      if (LOT_MODE && lotInside(px, pz)) root.setEnabled(false);
+         (camp/ground props outside it still are).
+         v7.449: the campfire and its chairs are the exception
+         -- shown at the lot centre while the campfire is lit. */
+      var isCampProp = name === "prop-firepit" ||
+        name.indexOf("prop-campchair") === 0;
+      if (isCampProp) {
+        root.getChildMeshes().forEach(function (m) {
+          m.metadata = Object.assign({}, m.metadata,
+            { fl: "site", neverGhost: true });
+        });
+        campfireRoots.push(root);
+        root.setEnabled(campfireOn());
+      } else if (LOT_MODE && lotInside(px, pz)) root.setEnabled(false);
       if (LOT_MODE) { try { applyFloor(); } catch (e) {} }
       registerPropCollider(name, root);
       propsState.loaded.push({ name: name, w: +(w * sc).toFixed(3),
@@ -9411,7 +9470,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       // v5.77 camp: real fire pit + chairs + flame photo
       { key: "firepit", run: function (b64) {
           return importOne(b64).then(function (res) {
-            place(res, "prop-firepit", 1.9, CAMP.cx, CAMP.cz, 0.4, 0);
+            place(res, "prop-firepit", 1.9 * CAMPFIRE_SCALE, CAMP.cx, CAMP.cz, 0.4, 0);
           });
         } },
       { key: "campchair1", run: campChairJob(0) },
@@ -9430,13 +9489,20 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           fmat.disableDepthWrite = true;
           for (var fi = 0; fi < 3; fi++) {
             var fp = MeshBuilder.CreatePlane("campFlamePhoto" + fi,
-              { width: 1.05, height: 1.25 }, scene);
-            fp.position.set(OX - CAMP.cx, 0.72, CAMP.cz - OZ);
+              { width: 1.05 * CAMPFIRE_SCALE,
+                height: 1.25 * CAMPFIRE_SCALE }, scene);
+            fp.position.set(OX - CAMP.cx,
+              0.72 * CAMPFIRE_SCALE, CAMP.cz - OZ);
             fp.rotation.y = fi * Math.PI / 3;
             fp.material = fmat; fp.isPickable = false;
-            fp.metadata = { neverGhost: true, noReflect: true };
+            fp.metadata = { fl: "site", neverGhost: true,
+              noReflect: true };
             groups["1F"].push(fp);
-            campFlames.push({ mesh: fp, baseY: 0.72, baseH: 1.25,
+            campfireRoots.push(fp);
+            fp.setEnabled(campfireOn());
+            campFlames.push({ mesh: fp,
+              baseY: 0.72 * CAMPFIRE_SCALE,
+              baseH: 1.25 * CAMPFIRE_SCALE,
               phase: fi * 1.7 });
           }
           return null;
@@ -9465,9 +9531,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
               (c.z - OZ) - (-md.cx * sin + md.cz * cos));
             root.getChildMeshes().forEach(function (m) {
               m.isPickable = false; m.receiveShadows = true;
+              m.metadata = Object.assign({}, m.metadata,
+                { fl: "site", neverGhost: true });
               groups["1F"].push(m); addCaster(m);
               m.freezeWorldMatrix();
             });
+            campfireRoots.push(root);
+            root.setEnabled(campfireOn());
           });
         });
       };
@@ -9475,7 +9545,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     /* payload query = content version: bump only when that
        file's content changes (props2 lost the unused lamp in
        v5.89, props4 was repaired in v5.88) */
-    var files = [
+    /* v7.449: in the lot only props4 is fetched -- it holds
+       exactly the firepit, the two chair models and the flame
+       photograph (613KB), so the 6.9MB of house furniture
+       stays unfetched as v7.421 arranged. */
+    var files = LOT_MODE
+      ? [["hv-props4-b64.js?v=588", "HV_PROPS4_B64"]]
+      : [
       ["hv-props-b64.js?v=562", "HV_PROPS_B64"],
       ["hv-props2-b64.js?v=589", "HV_PROPS2_B64"],
       ["hv-props3-b64.js?v=562", "HV_PROPS3_B64"],
@@ -9495,10 +9571,6 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           var inner = Promise.resolve();
           jobs.forEach(function (job) {
             if (!(job.key in part)) return;
-            /* v7.398 camp deleted: never place fire/chairs/flame */
-            if (LOT_MODE && (job.key === "firepit" ||
-                job.key === "campchair1" || job.key === "campchair2" ||
-                job.key === "flame")) { delete part[job.key]; return; }
             inner = inner.then(function () {
               var b64 = part[job.key];
               delete part[job.key]; /* freed after this job */
@@ -9517,11 +9589,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
     return chain.then(function () { refreshReflectionLists(); });
   }
-  /* v7.421: in the lot every prop is hidden inside it
-     (camp/ground/leafy already skipped), so the 6.9MB
-     of furniture payloads are not fetched at all.
-     House restoration (LOT_MODE=false) loads them. */
-  if (!LOT_MODE) queuePayload(loadProps);
+  /* v7.421: in the lot the 6.9MB of furniture payloads are
+     not fetched. v7.449: loadProps itself fetches only
+     props4 (campfire/chairs/flame) in lot mode. */
+  queuePayload(loadProps);
   /* v7.216 (Shoma 2026-12-18 05:01): real bathroom fixtures,
      picked from previews -- clawfoot bath B and front-load
      washer A (Mint, CC0), toilet B and vanity C plus mirror
@@ -10964,6 +11035,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function navObsAll() {
     if (LOT_MODE) return ((typeof OUTDOOR_OBS !== "undefined" &&
       OUTDOOR_OBS) || [])
+      .concat(campfireOn() ? CAMP_OBS : [])
       .concat([{ x: DIORAMA.x, z: DIORAMA.z, r: DIORAMA.r }]);
     return STATIC_OBS.concat(PROP_OBS).concat(
       (typeof OUTDOOR_OBS !== "undefined" && OUTDOOR_OBS) || [])
@@ -16725,7 +16797,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           p.light.intensity = envLightBase.pendants[i] * f;
       });
     if (typeof bonfirePoint !== "undefined" && bonfirePoint)
-      bonfirePoint.intensity = LOT_MODE ? 0 : envLightBase.bonfire * f;
+      bonfirePoint.intensity = campfireOn() ? envLightBase.bonfire * f : 0;
     if (typeof pendantMats !== "undefined" && pendantMats)
       pendantMats.forEach(function (m) {
         var g = envLightBase.glow * f;
@@ -20091,7 +20163,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             (daylight * 0.4 + 0.6),
           sm.flow * (0.4 + wv[0] * 0.5), -sm.flow * 0.55,
           (1 - u) * S.fuel * 0.5);
-        sm.mesh.setEnabled(!LOT_MODE && S.fuel > 0.1);
+        sm.mesh.setEnabled(campfireOn() && S.fuel > 0.1);
       });
       // ---- atmosphere: mist level from humidity x cold x dark,
       // fog density follows, mist sheets drift and wrap
@@ -20153,7 +20225,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         setAtmo(hz.mesh, 0.75 + hu * 0.7, 1.15 + hu * 0.9,
           gauss() * 0.01, Math.sin(Math.PI * hu) * 0.055 * S.fuel,
           hz.flow * 0.3, -hz.flow, 0.12);
-        hz.mesh.setEnabled(S.fuel > 0.15);
+        hz.mesh.setEnabled(campfireOn() && S.fuel > 0.15);
       });
       // ---- embers: ballistic, drag, wind, random lifetimes
       embers.forEach(function (em) {
@@ -20167,7 +20239,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         em.x += em.vx * dt; em.y += em.vy * dt; em.z += em.vz * dt;
         if (em.y < 0.45) { em.y = 0.45; em.age = em.life; }
         em.mesh.position.set(OX - em.x, em.y, em.z - OZ);
-        em.mesh.setEnabled(S.fuel > 0.15 &&
+        em.mesh.setEnabled(campfireOn() && S.fuel > 0.15 &&
           Math.random() > dt * 2.2); // guttering, not steady
       });
       // ---- ash: updraft, then flutter down on the wind
@@ -20186,7 +20258,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         ash.rz += ash.avz * dt;
         ash.mesh.position.set(OX - ash.x, Math.max(0.03, ash.y), ash.z - OZ);
         ash.mesh.rotation.set(ash.rx, ash.ry, ash.rz);
-        ash.mesh.setEnabled(S.fuel > 0.12);
+        ash.mesh.setEnabled(campfireOn() && S.fuel > 0.12);
       });
       // ---- dust motes: Brownian drift + slow settling in light
       moteM.alpha = 0.1 + daylight * 0.5;
@@ -22774,7 +22846,8 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       name: "ソファ", x: 6.9, z: 10.52, dir: Math.PI / 2,
       standX: 6.9, standZ: 9.92, rootY: -0.34
     }];
-    if (LOT_MODE) return []; // v7.398 no camp chairs, no sofa
+    if (LOT_MODE && !campfireOn()) return [];
+    if (LOT_MODE) seats = [];
     CAMP_CHAIRS.forEach(function (c, i) {
       seats.push({
         name: "焚き火の椅子", x: c.x, z: c.z, dir: c.dir,
@@ -22870,7 +22943,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       if (d < bd) { bd = d; best = seat; }
     });
     if (!best || bd > 1.35) {
-      showPlayHint(LOT_MODE ? "ここでは座れる場所が無い。" : "ソファか焚き火の椅子の前に立つと座れる。");
+      showPlayHint(campfireOn() ? "焚き火の椅子の前に立つと座れる。" : "ここでは座れる場所が無い。");
       return;
     }
     playState.seat = best;
@@ -23942,7 +24015,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             distToFire: +Math.hypot(c.x - CAMP.cx, c.z - CAMP.cz).toFixed(2) };
         }),
         bonfire: { x: CAMP.cx, z: CAMP.cz,
+          on: campfireOn(), scale: CAMPFIRE_SCALE,
           lightIntensity: +bonfirePoint.intensity.toFixed(2),
+          lightY: +bonfirePoint.position.y.toFixed(2),
+          shadowRefresh: bonfireGen.getShadowMap().refreshRate,
+          shadowDarkness: bonfireGen.darkness,
+          visibleRoots: campfireRoots.filter(function (r) {
+            return r.isEnabled(); }).length,
+          totalRoots: campfireRoots.length,
           flameCount: campFlames.length },
         people: ["person3", "person4", "person5"].map(function (key) {
           var p = lifePersonObj(key);
@@ -25597,7 +25677,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         pd.gen.getShadowMap().resetRefreshCounter();
     });
     if (bonfireGen) {
-      bonfireGen.getShadowMap().refreshRate = L >= 3 ? 0 : L === 2 ? 8 : L === 1 ? 4 : 2;
+      /* v7.449: in the lot the bonfire is the main light, so
+         its cube shadow map updates every 2nd frame like the
+         apex light, even at the safe quality level -- a frozen
+         map would leave stopped shadows beside moving people. */
+      bonfireGen.getShadowMap().refreshRate = LOT_MODE ? 2 :
+        L >= 3 ? 0 : L === 2 ? 8 : L === 1 ? 4 : 2;
       if (L >= 3 && bonfireGen.getShadowMap().resetRefreshCounter)
         bonfireGen.getShadowMap().resetRefreshCounter();
     }
@@ -25812,9 +25897,9 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       window.__hvFlick += (0.95 - window.__hvFlick) *
         (1 - Math.exp(-dt / 0.16)) + 0.34 * Math.sqrt(dt) * gaussF();
       window.__hvFlick = Math.max(0.72, Math.min(1.22, window.__hvFlick));
-      bonfirePoint.intensity = LOT_MODE ? 0 :
+      bonfirePoint.intensity = campfireOn() ?
         bonfireBaseIntensity * window.__hvFlick *
-        (1 - 0.97 * (typeof houseDark === "number" ? houseDark : 0));
+        (1 - 0.97 * (typeof houseDark === "number" ? houseDark : 0)) : 0;
       campFlames.forEach(function (f) {
         if (f._ou == null) { f._ou = 0.95; f._rotV = 0.3; }
         f._ou += (0.95 - f._ou) * (1 - Math.exp(-dt / 0.2)) +
