@@ -790,7 +790,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function loadLaughMotion() {
     if (laughMotion) return Promise.resolve(laughMotion);
     if (laughMotionPromise) return laughMotionPromise;
-    laughMotionPromise = fetch("hv-laugh-motion.js?v=7451")
+    laughMotionPromise = fetch("hv-laugh-motion.js?v=7452")
       .then(function (r) {
         if (!r.ok) throw new Error("laugh motion " + r.status);
         return r.text();
@@ -822,9 +822,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       /* startAt is a performance.now() timestamp chosen by
          app-home on the same clock as the scheduled audio
          start, so voice and motion share one timeline
-         frame-for-frame (Shoma 2026-12-20 23:21) */
+         frame-for-frame (Shoma 2026-12-20 23:21). The
+         motion itself is ~12.5s; the final shuwa pose is
+         then held for 3s before fading back to Idle
+         (Shoma 2026-12-21 06:33). The voice is unchanged
+         and ends with the motion, before the hold. */
       laughPlay = { start: startAt || performance.now(),
-        dur: m.frames / m.fps * 1000 };
+        dur: m.frames / m.fps * 1000 + 3000 };
       return true;
     });
   }
@@ -842,9 +846,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     var dur = laughPlay.dur / 1000;
     if (t < 0) return; /* scheduled start not reached yet */
     if (t >= dur) { laughPlay = null; return; }
+    /* fade in over 0.3s, full pose through the 3s final
+       hold, fade out over the last 0.4s */
     var blend = Math.min(1, t / 0.3, (dur - t) / 0.4);
     if (blend <= 0) return;
-    var f = Math.min(m.frames - 1.001, t * m.fps);
+    var mt = Math.min(t, m.frames / m.fps);
+    var f = Math.min(m.frames - 1.001, mt * m.fps);
     var i0 = Math.floor(f), fr = f - i0;
     function pt(idx) {
       var a = (i0 * m.pts + idx) * 3;
@@ -855,14 +862,24 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     /* points: 0 nose 1 lsh 2 rsh 3 lel 4 rel 5 lhip 6 rhip
        7 lknee 8 rknee 9 lank 10 rank 11 ltoe 12 rtoe
-       13 wristL 14 wristR 15 neck 16 fingL 17 fingR.
-       SAM x right-of-her-left, y depth (she faces -y), z up.
-       Clone local: front +Z, up +Y, left +X, so a SAM
-       direction (dx,dy,dz) maps to local (-dx,dz,-dy). */
+       13 wristL 14 wristR 15 neck 16 fingL 17 fingR
+       18 lear 19 rear.
+       SAM labels are IMAGE left/right: she faces the camera
+       (-y), so the "l" chain is her anatomical RIGHT side
+       and the "r" chain her anatomical LEFT (the Blender M3
+       retarget swaps them the same way). Clone local:
+       right +X, left -X, up +Y, front +Z, so a SAM
+       direction (dx,dy,dz) maps to local (-dx,dz,-dy) and
+       the clone's Left bones take the SAM "r" chain, Right
+       bones the SAM "l" chain. v7.451 used same-name chains
+       and the feet crossed to opposite sides. */
     var P = [];
     for (var pi = 0; pi < m.pts; pi++) P.push(pt(pi));
     var pelvis = [ (P[5][0] + P[6][0]) / 2,
       (P[5][1] + P[6][1]) / 2, (P[5][2] + P[6][2]) / 2 ];
+    var earMid = m.pts > 19 ?
+      [ (P[18][0] + P[19][0]) / 2, (P[18][1] + P[19][1]) / 2,
+        (P[18][2] + P[19][2]) / 2 ] : P[0];
     var rotY = body.root.rotation.y;
     var cosR = Math.cos(rotY), sinR = Math.sin(rotY);
     function worldDir(a, b) {
@@ -881,6 +898,11 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var len = v.length() || 1;
       return v.scale(1 / len);
     }
+    function rotateWorld(node, axis, angle) {
+      if (!node || Math.abs(angle) < 0.0005) return;
+      node.rotate(axis, angle * blend, Space.WORLD);
+      node.computeWorldMatrix(true);
+    }
     function aim(name, a, b, cap) {
       var node = B["mixamorig:" + name];
       if (!node) return;
@@ -896,28 +918,56 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var alen = axis.length();
       if (alen < 0.0001) return;
       axis = axis.scale(1 / alen);
-      node.rotate(axis,
-        Math.min(angle, cap || angle) * blend, Space.WORLD);
-      node.computeWorldMatrix(true);
+      rotateWorld(node, axis, Math.min(angle, cap || angle));
     }
+    /* yaw of an anatomical-left direction (SAM a->b where b
+       is the anatomical left joint) in clone local space:
+       0 when square to the front, positive when turned
+       toward the clone's right */
+    function leftYaw(a, b) {
+      var lx = -(b[0] - a[0]), lz = -(b[1] - a[1]);
+      var d = Math.atan2(lx, lz) + Math.PI / 2;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    }
+    var pelvisYaw = leftYaw(P[5], P[6]);
+    var shoulderYaw = leftYaw(P[1], P[2]);
+    /* pelvis yaw first: hips (and the leg roots with them)
+       turn as one; limb aims below are world directions and
+       compensate on their own */
+    rotateWorld(B["mixamorig:Hips"],
+      new Vector3(0, 1, 0), pelvisYaw);
     aim("Spine", pelvis, P[15]);
-    aim("Spine1", pelvis, P[15]);
-    aim("Neck", P[15], P[0]);
-    aim("Head", P[15], P[0]);
-    aim("LeftArm", P[1], P[3]);
-    aim("LeftForeArm", P[3], P[13]);
-    aim("LeftHand", P[13], P[16]);
-    aim("RightArm", P[2], P[4]);
-    aim("RightForeArm", P[4], P[14]);
-    aim("RightHand", P[14], P[17]);
-    aim("LeftUpLeg", P[5], P[7]);
-    aim("LeftLeg", P[7], P[9]);
-    aim("LeftFoot", P[9], P[11]);
-    aim("RightUpLeg", P[6], P[8]);
-    aim("RightLeg", P[8], P[10]);
-    aim("RightFoot", P[10], P[12]);
+    /* trunk twist: shoulders turned relative to the pelvis,
+       applied around the trunk axis */
+    var twist = shoulderYaw - pelvisYaw;
+    while (twist > Math.PI) twist -= Math.PI * 2;
+    while (twist < -Math.PI) twist += Math.PI * 2;
+    rotateWorld(B["mixamorig:Spine2"] || B["mixamorig:Spine1"],
+      worldDir(pelvis, P[15]), twist);
+    /* head axis is neck->ear midpoint, not neck->nose (the
+       face direction bowed the head ~50-90 degrees) */
+    aim("Neck", P[15], earMid);
+    aim("Head", P[15], earMid);
+    /* anatomical left = SAM "r" chain, right = SAM "l" */
+    aim("LeftArm", P[2], P[4]);
+    aim("LeftForeArm", P[4], P[14]);
+    aim("LeftHand", P[14], P[17]);
+    aim("RightArm", P[1], P[3]);
+    aim("RightForeArm", P[3], P[13]);
+    aim("RightHand", P[13], P[16]);
+    aim("LeftUpLeg", P[6], P[8]);
+    aim("LeftLeg", P[8], P[10]);
+    aim("LeftFoot", P[10], P[12]);
+    aim("RightUpLeg", P[5], P[7]);
+    aim("RightLeg", P[7], P[9]);
+    aim("RightFoot", P[9], P[11]);
     /* leg CCD to ground-relative ankle targets (like the
-       Blender ground fix): FK alone floats/sinks on landing */
+       Blender ground fix): FK alone floats/sinks on landing.
+       Target height is the clone's own ankle height (0.20m
+       at 1.5x) plus the source ankle's rise above standing,
+       so the target stays within leg reach. */
     function legCCD(upName, legName, footName, ankle) {
       var up = B["mixamorig:" + upName];
       var leg = B["mixamorig:" + legName];
@@ -927,7 +977,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       var lz = -(ankle[1] - pelvis[1]) * 1.59;
       var tx = body.root.position.x + lx * cosR + lz * sinR;
       var tz = body.root.position.z - lx * sinR + lz * cosR;
-      var ty = Math.max(0.02, ankle[2] * 1.5);
+      var ty = 0.20 + Math.max(0, ankle[2] - 0.05) * 1.5;
       for (var it = 0; it < 4; it++) {
         [leg, up].forEach(function (node) {
           node.computeWorldMatrix(true);
@@ -949,14 +999,13 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
             cur.x * tgt.y - cur.y * tgt.x);
           var alen = axis.length();
           if (alen < 0.0001) return;
-          node.rotate(axis.scale(1 / alen),
-            Math.min(angle, 0.44) * blend, Space.WORLD);
-          node.computeWorldMatrix(true);
+          rotateWorld(node, axis.scale(1 / alen),
+            Math.min(angle, 0.44));
         });
       }
     }
-    legCCD("LeftUpLeg", "LeftLeg", "LeftFoot", P[9]);
-    legCCD("RightUpLeg", "RightLeg", "RightFoot", P[10]);
+    legCCD("LeftUpLeg", "LeftLeg", "LeftFoot", P[10]);
+    legCCD("RightUpLeg", "RightLeg", "RightFoot", P[9]);
     var r0 = m.root[i0], r1 = m.root[i0 + 1];
     body.root.position.y =
       (r0 + (r1 - r0) * fr) / 1000 * 1.5 * blend;
@@ -969,13 +1018,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     try {
       var dbg = {};
       ["LeftArm","LeftForeArm","RightArm","RightForeArm",
-       "Head","Spine"].forEach(function (n) {
+       "Head","Spine","Neck","LeftUpLeg","LeftLeg","LeftFoot",
+       "RightUpLeg","RightLeg","RightFoot","Hips"].forEach(function (n) {
         var node = B["mixamorig:" + n];
         if (node) { var d = boneDir(node);
           dbg[n] = [+d.x.toFixed(2), +d.y.toFixed(2),
             +d.z.toFixed(2)]; }
       });
-      ["LeftHand","RightHand","Head","Hips"].forEach(function (n) {
+      ["LeftHand","RightHand","Head","Hips","Spine","Spine1",
+       "Spine2","Neck","LeftShoulder","LeftArm","LeftForeArm",
+       "RightShoulder","RightArm","RightForeArm","LeftUpLeg",
+       "LeftLeg","LeftFoot","LeftToeBase","RightUpLeg",
+       "RightLeg","RightFoot","RightToeBase"].forEach(function (n) {
         var node = B["mixamorig:" + n];
         if (node) { node.computeWorldMatrix(true);
           var ap = node.getAbsolutePosition();
@@ -988,7 +1042,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       body._laughDirs = dbg;
     } catch (e) {}
   }
-  function updateGiantOrbit(clone, dt, now) {
+function updateGiantOrbit(clone, dt, now) {
     /* Angle comes from the clock, not integration: the
        giants load one after another, and integrating from
        each load moment would drift them away from their
