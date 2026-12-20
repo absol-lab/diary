@@ -2679,8 +2679,7 @@ function renderHome(){
     try { cached = localStorage.getItem('damplow.giantScreamB64.v2'); }
     catch (e) {}
     if (cached) { decode(cached); return; }
-    if (typeof relayCall !== 'function' ||
-        typeof relayReady !== 'function' || !relayReady()) {
+    if (typeof relayCall !== 'function') {
       pmGiantScreamLoading = false;
       return;
     }
@@ -2796,8 +2795,7 @@ function renderHome(){
     try { cached = localStorage.getItem('damplow.kenkaVoices.v1'); }
     catch (e) {}
     if (cached) { decodeAll(cached); return; }
-    if (typeof relayCall !== 'function' ||
-        typeof relayReady !== 'function' || !relayReady()) {
+    if (typeof relayCall !== 'function') {
       pmKenkaLoading = false;
       return;
     }
@@ -2971,8 +2969,7 @@ function renderHome(){
     try { cached = localStorage.getItem('damplow.miniSiuuu.v1'); }
     catch (e) {}
     if (cached) { decode(cached); return; }
-    if (typeof relayCall !== 'function' ||
-        typeof relayReady !== 'function' || !relayReady()) {
+    if (typeof relayCall !== 'function') {
       pmMiniSiuuuLoading = false;
       return;
     }

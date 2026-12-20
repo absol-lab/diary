@@ -1226,7 +1226,25 @@ async function feedbackFlush(){
   if(feedbackSending) return false;
   const box=feedbackOutbox();
   if(!box.length) return true;
-  if(!relayCfg()) return false;
+  if(!relayCfg()){
+    /* v7.445 (Shoma 2026-12-20 13:29): common public
+       functions work with no sync connection. Feedback
+       submission goes to the stream Worker's append-only
+       /feedback route, which merges server-side; reading
+       the list still needs a connection. */
+    feedbackSending=true;
+    try{
+      const res=await fetch(
+        'https://damplow-bgm-stream.absol-lab.workers.dev/feedback',
+        {method:'POST',headers:{'Content-Type':'application/json'},
+         body:JSON.stringify({items:box})});
+      const j=await res.json().catch(()=>null);
+      if(!res.ok||!j||!j.ok) return false;
+      feedbackSaveOutbox([]);
+      return true;
+    }catch(e){ return false; }
+    finally{ feedbackSending=false; }
+  }
   feedbackSending=true;
   try{
     let items=[];
@@ -1282,7 +1300,7 @@ async function feedbackSend(){
   if(btn) btn.disabled=false;
   if(st) st.textContent=ok ? '送れたよ。ありがとう。'
     : (relayCfg() ? '今は送れなかった。端末に保存したので、後で自動で送るね。'
-                  : '同期の設定がまだなので、端末に保存したよ。設定後に自動で送るね。');
+                  : '今は送れなかった。端末に保存したので、後で自動で送るね。');
   feedbackLoadList();
 }
 function feedbackPanelInit(){

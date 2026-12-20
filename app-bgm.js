@@ -1664,7 +1664,7 @@
        localStorage copy is only a last-resort fallback
        when the relay itself is unavailable, and is
        deleted after use. */
-    if (typeof relayCall !== "function" || !relayReady()) {
+    if (typeof relayCall !== "function" || (!relayReady() && track.devOnly)) {
       var cached = null;
       try { cached = localStorage.getItem(track.cacheKey); } catch (e) {}
       if (!cached)

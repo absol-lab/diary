@@ -44,7 +44,7 @@
   },{passive:false});
 })();
 </script>
-<meta name="app-version" content="7.444">
+<meta name="app-version" content="7.445">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -742,7 +742,16 @@ try{
      private Drive relay (damplow-start-photo-v3.json),
      never in the public repository; the fetch path is
      traceable from this code, so it is not completely
-     private. Bump the LS key together with the file name
+     private.
+     v7.445 (Shoma 2026-12-20 13:27: the new-icon shortcut
+     showed a blank title photo while the old shortcut was
+     fine). A fresh shortcut holds no connection secret and
+     no saved photo, so the relay fetch gave up silently and
+     the title stayed white. The photo is shown to anyone who
+     opens the app, so it now comes from the stream Worker,
+     which holds the secret server-side and serves it
+     unsigned; the relay stays as fallback. Bump the LS key
+     together with the file name
      when the photo changes, so an old saved photo can
      never show. */
   (function(){
@@ -750,6 +759,7 @@ try{
     var FILE='damplow-start-photo-v3.json';
     var CACHE='damplow-start-photo-v2';
     var LS='damplow.startPhoto.v3';
+    var PHOTO_URL='https://damplow-bgm-stream.absol-lab.workers.dev/start-photo-v3.webp';
     var scene=document.querySelector('#splash .boot-scene');
     if(!scene) return;
     function show(src){
@@ -770,6 +780,22 @@ try{
         r.onload=function(){ if(typeof r.result==='string') saveDataUrl(r.result); };
         r.readAsDataURL(blob);
       }catch(e){}
+    }
+    function cacheBlob(blob){
+      if(!window.caches) return;
+      caches.open(CACHE).then(function(c2){
+        return c2.put(FILE,new Response(blob,
+          {headers:{'Content-Type':'image/webp'}}));
+      }).catch(function(){});
+    }
+    function stream(){
+      fetch(PHOTO_URL).then(function(res){
+        if(!res.ok) throw new Error('photo HTTP '+res.status);
+        return res.blob();
+      }).then(function(blob){
+        if(!blob||!blob.size) throw new Error('photo empty');
+        showBlob(blob); cacheBlob(blob);
+      }).catch(relay);
     }
     function relay(){
       var cfg=null;
@@ -820,8 +846,8 @@ try{
         .then(function(c){ return c.match(FILE); })
         .then(function(r){ if(!r) throw new Error('nocache'); return r.blob(); })
         .then(showBlob)
-        .catch(relay);
-    }else relay();
+        .catch(stream);
+    }else stream();
   })();</script>
   <script>/* v7.275 safe start-screen connection panel.
      Each row only accepts its own link kind. The friend row
@@ -1386,6 +1412,17 @@ try{
           try{ cached=localStorage.getItem('damplow.vpB64.'+name); }
           catch(e){}
           if(cached) return fromB64(cached);
+          return bootAssetContent(name).then(function(c){
+            var m=c.indexOf('"b64"');
+            var q1=m>=0?c.indexOf('"',c.indexOf(':',m)+1):-1;
+            var q2=q1>=0?c.indexOf('"',q1+1):-1;
+            var b64=(q1>=0&&q2>q1)?c.slice(q1+1,q2):null;
+            if(!b64){ try{ b64=JSON.parse(c).b64; }catch(e){} }
+            if(!b64) throw new Error('clip empty');
+            return fromB64(b64);
+          }).catch(function(){ return bootClipRelay(name,fromB64); });
+        }
+        function bootClipRelay(name,fromB64){
           var cfg=bootRelayCfg();
           if(!cfg) return Promise.reject(new Error('relay'));
           return fetch(cfg.url,{method:'POST',
@@ -2154,6 +2191,31 @@ try{
       }
       return fromCache().then(function(blob){
         if(blob) return blob;
+        return bootAssetContent(track.file).then(function(c){
+          var m=c.indexOf('"b64"');
+          var q1=m>=0?c.indexOf('"',c.indexOf(':',m)+1):-1;
+          var q2=q1>=0?c.indexOf('"',q1+1):-1;
+          var b64=(q1>=0&&q2>q1)?c.slice(q1+1,q2):null;
+          if(!b64){ try{ b64=JSON.parse(c).b64; }catch(e){} }
+          if(!b64) throw new Error('loading audio empty');
+          return bootB64ToBlob(b64,'audio/mpeg');
+        }).then(function(b){
+          if(b.size!==track.bytes)
+            throw new Error('loading audio truncated');
+          if(window.caches){
+            caches.open(BOOT_LOADING_AUDIO_CACHE).then(function(c){
+              return c.put(track.file,new Response(b,
+                {headers:{'Content-Type':'audio/mpeg'}}));
+            }).catch(function(){});
+          }
+          return b;
+        }).catch(function(){ return bootLoadingAudioRelay(track); });
+      }).catch(function(e){
+        if(attempt<1) return bootLoadingAudioBlob(attempt+1,track);
+        throw e;
+      });
+    }
+    function bootLoadingAudioRelay(track){
         var cfg=bootRelayCfg();
         if(!cfg) throw new Error('relay not configured');
         var ctrl=null,timer=null;
@@ -2190,10 +2252,6 @@ try{
           }
           return b;
         });
-      }).catch(function(e){
-        if(attempt<1) return bootLoadingAudioBlob(attempt+1,track);
-        throw e;
-      });
     }
     function bootLoadingAudioChoice(track){
       var start=BOOT_LOADING_AUDIO_TRACKS.indexOf(track);
@@ -2394,6 +2452,18 @@ try{
         return c.put(track.file,new Response(blob,
           {headers:{'Content-Type':'audio/mpeg'}}));
       }).catch(function(){});
+    }
+    /* v7.445 (Shoma 2026-12-20 13:29): common public
+       material works with no sync connection. Boot clips
+       and loading audio come from the stream Worker's
+       unsigned /asset route first; the relay stays as
+       fallback for a connected device. */
+    function bootAssetContent(name){
+      return fetch('https://damplow-bgm-stream.absol-lab.workers.dev/asset/'
+        +encodeURIComponent(name)).then(function(res){
+        if(!res.ok) throw new Error('asset HTTP '+res.status);
+        return res.text();
+      });
     }
     function bootRelayCfg(){
       try{

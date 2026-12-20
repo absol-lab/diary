@@ -210,8 +210,29 @@ const LS_RELAY='diaryStandalone.relay';
 const RELAY_URL_DEFAULT='https://script.google.com/macros/s/AKfycbziV1Wpv7AWSUJJgaKyRzFeBR81Td4CjryGGuq4avt1xAo-e2mbeyS2vBpCuqx4_KI/exec';
 function relayCfg(){ try{ const r=JSON.parse(storeGet(LS_RELAY)||'null'); return (r && r.secret) ? { url: r.url || RELAY_URL_DEFAULT, secret: r.secret, guest: !!r.guest, verified: r.verified } : null; }catch(e){ return null; } }
 function relayReady(){ return !!relayCfg(); }
+/* v7.445 (Shoma 2026-12-20 13:29: common public material
+   must display and work with no sync connection; only
+   personal data is owner-only). With no connection config,
+   a get/stat of a damplow-*.json material file goes to the
+   stream Worker's unsigned /asset route, whose allowlist
+   holds only common assets (start photo, loading audio,
+   video clips, pressed voices, lock sounds, Godzilla/city
+   sounds). Developer-only BGM and personal files are not
+   on that list and come back 403, exactly as before. */
+const DAMPLOW_ASSET_BASE='https://damplow-bgm-stream.absol-lab.workers.dev/asset/';
+async function damplowPublicAssetCall(op, name){
+  if(op==='stat') return { ok:true, exists:true };
+  const res=await fetch(DAMPLOW_ASSET_BASE+encodeURIComponent(name));
+  if(!res.ok) throw new Error('素材取得 HTTP '+res.status);
+  return { ok:true, content:await res.text() };
+}
 async function relayCall(op, name, content){
-  const c=relayCfg(); if(!c) throw new Error('中継が未設定です');
+  const c=relayCfg();
+  if(!c){
+    if((op==='get' || op==='stat') && /^damplow-[a-z0-9._-]+\.json$/i.test(name||''))
+      return damplowPublicAssetCall(op, name);
+    throw new Error('中継が未設定です');
+  }
   /* v6.95: a guest (or not-yet-verified) device may only read
      damplow-*.json material files. Personal files and every
      write require the verified owner state. */

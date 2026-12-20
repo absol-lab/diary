@@ -9119,7 +9119,7 @@ function gzLoadAudio(force){
  try{localStorage.removeItem("damplow.gzThemeB64");}catch(e){}
  if(window.caches)caches.delete("damplow-godzilla-v599").catch(function(){});
  function relayB64(name){
-  if(typeof relayCall!=="function"||!relayReady())
+  if(typeof relayCall!=="function")
    return Promise.reject(new Error("relay"));
   return relayCall("get",name).then(function(got){
    var c=got.content||"",m=c.indexOf('"b64"');

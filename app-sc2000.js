@@ -216,7 +216,7 @@
       var cached = null;
       try { cached = localStorage.getItem("damplow.vpB64." + name); } catch (e) {}
       var got = cached ? Promise.resolve(cached)
-        : (typeof relayCall === "function" && relayReady()
+        : (typeof relayCall === "function"
             ? relayCall("get", name).then(function (g) {
                 var c = g.content || "", m = c.indexOf('"b64"');
                 var q1 = m >= 0 ? c.indexOf('"', c.indexOf(":", m) + 1) : -1;
