@@ -10,7 +10,7 @@
          padding: max(12px, env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); }
   h1 { font-size:18px; margin:2px 0 2px; letter-spacing:.08em; }
   .sub { font-size:12px; color:#c9a86a; margin-bottom:10px; }
-  #videoWrap { position:relative; border-radius:14px; overflow:hidden; background:#000; aspect-ratio:3/4; max-height:52vh; margin:0 auto; }
+  #videoWrap { position:relative; border-radius:14px; overflow:hidden; background:#000; aspect-ratio:3/4; max-height:46vh; margin:0 auto; }
   video { width:100%; height:100%; object-fit:cover; display:block; }
   #status { position:absolute; left:10px; top:10px; background:rgba(0,0,0,.55); padding:5px 12px;
             border-radius:999px; font-size:13px; user-select:none; }
@@ -21,8 +21,18 @@
            background:#161c26; color:#e8ecf1; user-select:none; -webkit-user-select:none; touch-action:manipulation; }
   button.primary { background:#c9a86a; color:#14100a; border-color:#c9a86a; font-weight:700; }
   button:disabled { opacity:.4; }
+  #jobs { display:none; margin:0 0 10px; }
+  #jobs.show { display:block; }
+  .job { display:flex; align-items:center; gap:8px; background:#11161f; border:1px solid #232c3b;
+         border-radius:10px; padding:7px 10px; margin-bottom:6px; font-size:13px; }
+  .job .pill { flex:none; font-size:11px; font-weight:700; padding:2px 9px; border-radius:999px; }
+  .job .pill.accepted { background:#2a3342; color:#c9d4e4; }
+  .job .pill.running { background:#c9a86a; color:#14100a; }
+  .job .pill.done { background:#1d3a2a; color:#3ddc84; }
+  .job .pill.failed { background:#3a1d1f; color:#ff8a8e; }
+  .job .meta { color:#8a94a6; font-size:11.5px; margin-left:auto; flex:none; }
   #log { background:#11161f; border:1px solid #232c3b; border-radius:12px; padding:10px 12px;
-         height:24vh; overflow-y:auto; font-size:15px; line-height:1.55; }
+         height:22vh; overflow-y:auto; font-size:15px; line-height:1.55; }
   #log .me { color:#9fc3ff; } #log .ai { color:#e8ecf1; } #log .sys { color:#8a94a6; font-size:13px; }
   .note { font-size:12.5px; color:#8a94a6; line-height:1.6; margin-top:10px; }
   input { font-size:16px; }
@@ -30,7 +40,7 @@
 </head>
 <body>
 <h1>JARVIS</h1>
-<div class="sub">試作 v0.2 ｜ 見て、聞いて、話す</div>
+<div class="sub">試作 v0.3 ｜ 段階1：軽い道具つき</div>
 
 <div id="videoWrap">
   <video id="cam" autoplay playsinline muted></video>
@@ -43,41 +53,410 @@
   <button id="stopBtn" disabled>終了</button>
 </div>
 
+<div id="jobs" aria-live="polite"></div>
 <div id="log"></div>
 
 <p class="note">
-試作段階のため、記憶とは接続していない。個人情報や日記の中身は話さないでほしい
+段階1の試作。使える道具は現在時刻、計算、Wikipedia検索、試験メモ（この端末内だけ）まで。
+記憶・日記・アカウントとは接続していない。個人情報や日記の中身は話さないでほしい
 （無料枠の会話はGoogleの製品改善に使われる扱い）。
-無料枠は1日20回程度まで。映像付きの会話は長く続くと一度切れることがある
-（圧縮を有効にしてあるので、通常は数分以上話せる想定）。
-リンクの有効期限は発行から30分、開始できるのは発行から10分以内・1回だけ。
+無料枠は1日20回程度まで。リンクの有効期限は発行から30分、開始できるのは発行から10分以内・1回だけ。
 切れたらClaudeに新しいリンクを頼んでほしい。
 </p>
 
 <script>
-const SETUP = {
-  model: "models/gemini-live-1",
-  generationConfig: {
-    responseModalities: ["AUDIO"],
-    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Charon" } } }
+"use strict";
+/* ============================================================
+   JARVIS 段階1 アーキテクチャ
+   ------------------------------------------------------------
+   [音声AIに依存しない層]  ← 付け替え時にそのまま残る
+     TOOL_DEFS        : 道具の定義（中立なJSON Schema形式）
+     calculateExpr()  : 安全な計算パーサ（eval不使用）
+     ToolRuntime      : 道具の実行＋処理状態（受付/実行中/完了/失敗）管理
+   [音声AIアダプタ層]      ← 付け替え時にここだけ書き替える
+     GeminiAdapter    : 接続・音声/映像送信・文字起こし・toolCall受信・
+                        toolResponse返却を、上の層の言葉に翻訳する
+   アダプタの契約:
+     new Adapter(handlers)  handlers = { onReady, onClose, onError,
+       onTranscript(who,text), onAudio(base64pcm24k), onInterrupted,
+       onToolCalls([{id,name,args}]) -> Promise<[{id,name,response}]>,
+       onToolCancel([id]) }
+     adapter.connect(token) / sendAudio(b64) / sendVideo(b64jpeg)
+     / sendText(text) / close()
+   GPT-Live等へ替える時は、この契約を満たすアダプタを1つ書いて
+   start() 内の生成箇所を差し替える。TOOL_DEFS と ToolRuntime は不変。
+   ============================================================ */
+
+/*TOOLS_START*/
+// ---- 道具の定義（音声モデル中立） ----
+const TOOL_DEFS = [
+  { name: "get_current_time", label: "現在時刻",
+    description: "現在の日時を取得する。時刻や日付を聞かれたら必ず使う。",
+    parameters: { type: "object", properties: {
+      timezone: { type: "string", description: "IANAタイムゾーン。省略時はAsia/Tokyo" } } } },
+  { name: "calculate", label: "計算",
+    description: "数式を正確に計算する。四則演算、括弧、べき乗、剰余に対応。",
+    parameters: { type: "object", properties: {
+      expression: { type: "string", description: "計算式。例: (123+456)*2" } },
+      required: ["expression"] } },
+  { name: "search_wikipedia", label: "Wikipedia検索",
+    description: "Wikipediaで公開情報を検索する。一般のWeb検索ではない。",
+    parameters: { type: "object", properties: {
+      query: { type: "string", description: "検索語" },
+      lang: { type: "string", description: "ja または en。省略時はja" } },
+      required: ["query"] } },
+  { name: "save_test_memo", label: "試験メモ保存",
+    description: "個人情報を含まない試験メモをこの端末内にだけ保存する。",
+    parameters: { type: "object", properties: {
+      text: { type: "string", description: "保存する短いメモ。個人情報は入れない" } },
+      required: ["text"] } },
+  { name: "list_test_memos", label: "試験メモ一覧",
+    description: "この端末内に保存した試験メモの一覧を取得する。",
+    parameters: { type: "object", properties: {} } },
+];
+const toolLabel = name => (TOOL_DEFS.find(t => t.name === name) || {}).label || name;
+
+// ---- 安全な計算パーサ（再帰下降、eval不使用） ----
+// 対応: + - * / % ^ 括弧 単項マイナス 小数 定数 pi / e
+function calculateExpr(src) {
+  if (typeof src !== "string" || !src.trim()) throw new Error("計算式が空");
+  if (src.length > 200) throw new Error("計算式が長すぎる");
+  const s = src.replace(/×/g, "*").replace(/÷/g, "/").replace(/[−ー]/g, "-")
+               .replace(/，/g, ",").replace(/,/g, "").replace(/\s+/g, "");
+  let i = 0;
+  const peek = () => s[i];
+  function parseExpr() {           // 加減
+    let v = parseTerm();
+    while (peek() === "+" || peek() === "-") { const op = s[i++]; const r = parseTerm();
+      v = op === "+" ? v + r : v - r; }
+    return v;
+  }
+  function parseTerm() {           // 乗除・剰余
+    let v = parsePower();
+    while (peek() === "*" || peek() === "/" || peek() === "%") { const op = s[i++]; const r = parsePower();
+      if ((op === "/" || op === "%") && r === 0) throw new Error("0では割れない");
+      v = op === "*" ? v * r : op === "/" ? v / r : v % r; }
+    return v;
+  }
+  function parsePower() {          // べき乗（右結合）
+    const base = parseUnary();
+    if (peek() === "^") { i++; return Math.pow(base, parsePower()); }
+    return base;
+  }
+  function parseUnary() {
+    if (peek() === "-") { i++; return -parseUnary(); }
+    if (peek() === "+") { i++; return parseUnary(); }
+    return parseAtom();
+  }
+  function parseAtom() {
+    if (peek() === "(") { i++; const v = parseExpr();
+      if (peek() !== ")") throw new Error("括弧が閉じていない"); i++; return v; }
+    if (s.startsWith("pi", i)) { i += 2; return Math.PI; }
+    if (peek() === "e" && !/[0-9]/.test(s[i + 1] || "")) { i++; return Math.E; }
+    const m = /^[0-9]*\.?[0-9]+/.exec(s.slice(i));
+    if (!m) throw new Error("計算式を読み取れない: " + src);
+    i += m[0].length;
+    return parseFloat(m[0]);
+  }
+  const v = parseExpr();
+  if (i !== s.length) throw new Error("計算式の末尾が不正: " + src);
+  if (!Number.isFinite(v)) throw new Error("計算結果が有限でない");
+  return Math.round(v * 1e12) / 1e12;
+}
+
+// ---- 道具の実行と処理状態の管理（音声モデル中立） ----
+// 状態: accepted（受付）→ running（実行中）→ done（完了）/ failed（失敗）
+class ToolRuntime {
+  constructor({ storage, fetchFn, nowFn, onJob } = {}) {
+    this.storage = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+    this.fetchFn = fetchFn || ((...a) => fetch(...a));
+    this.nowFn = nowFn || (() => Date.now());
+    this.onJob = onJob || (() => {});
+    this.jobs = new Map();       // callId -> job
+    this.controllers = new Map(); // callId -> AbortController
+  }
+  async execute(call) {
+    const job = { id: call.id, name: call.name, label: toolLabel(call.name),
+                  status: "accepted", startedAt: this.nowFn(), durationMs: null };
+    this.jobs.set(call.id, job);
+    this.onJob({ ...job });
+    job.status = "running";
+    this.onJob({ ...job });
+    try {
+      const result = await this.dispatch(call);
+      job.status = "done";
+      job.durationMs = this.nowFn() - job.startedAt;
+      this.onJob({ ...job });
+      return { id: call.id, name: call.name, response: { ok: true, result } };
+    } catch (e) {
+      job.status = "failed";
+      job.durationMs = this.nowFn() - job.startedAt;
+      job.error = String((e && e.message) || e);
+      this.onJob({ ...job });
+      return { id: call.id, name: call.name,
+               response: { ok: false, error: job.error } };
+    } finally {
+      this.controllers.delete(call.id);
+    }
+  }
+  cancel(ids) {
+    for (const id of ids || []) {
+      const c = this.controllers.get(id);
+      if (c) c.abort();
+    }
+  }
+  async dispatch({ id, name, args }) {
+    args = args || {};
+    switch (name) {
+      case "get_current_time": return this.currentTime(args);
+      case "calculate": {
+        const value = calculateExpr(args.expression);
+        return { expression: args.expression, value };
+      }
+      case "search_wikipedia": return this.searchWikipedia(id, args);
+      case "save_test_memo": return this.saveMemo(args);
+      case "list_test_memos": return { memos: this.readMemos() };
+      default: throw new Error("知らない道具: " + name);
+    }
+  }
+  currentTime({ timezone } = {}) {
+    const tz = timezone || "Asia/Tokyo";
+    const now = new Date(this.nowFn());
+    let text;
+    try {
+      text = new Intl.DateTimeFormat("ja-JP", { timeZone: tz, dateStyle: "full",
+        timeStyle: "medium" }).format(now);
+    } catch { throw new Error("タイムゾーンが不正: " + tz); }
+    return { timezone: tz, now: text, iso: now.toISOString() };
+  }
+  async searchWikipedia(id, { query, lang } = {}) {
+    if (!query || !String(query).trim()) throw new Error("検索語が空");
+    const l = lang === "en" ? "en" : "ja";
+    const url = "https://" + l + ".wikipedia.org/w/api.php?action=query&list=search" +
+      "&format=json&origin=*&srlimit=3&srsearch=" + encodeURIComponent(query);
+    const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    if (ctl) this.controllers.set(id, ctl);
+    const timer = ctl ? setTimeout(() => ctl.abort(), 8000) : null;
+    let data;
+    try {
+      const res = await this.fetchFn(url, ctl ? { signal: ctl.signal } : {});
+      if (!res.ok) throw new Error("Wikipedia検索に失敗（HTTP " + res.status + "）");
+      data = await res.json();
+    } catch (e) {
+      if (e && e.name === "AbortError") throw new Error("Wikipedia検索が時間切れか中止された");
+      throw e;
+    } finally { if (timer) clearTimeout(timer); }
+    const hits = ((data.query || {}).search || []).map(h => ({
+      title: h.title,
+      snippet: String(h.snippet || "").replace(/<[^>]*>/g, ""),
+      url: "https://" + l + ".wikipedia.org/wiki/" + encodeURIComponent(h.title.replace(/ /g, "_")),
+    }));
+    return { source: "Wikipedia (" + l + ")", query, hits,
+             note: hits.length ? undefined : "Wikipediaでは見つからなかった" };
+  }
+  readMemos() {
+    if (!this.storage) return [];
+    try { return JSON.parse(this.storage.getItem("jarvis_stage1_memos_v1") || "[]"); }
+    catch { return []; }
+  }
+  saveMemo({ text } = {}) {
+    const t = String(text || "").trim();
+    if (!t) throw new Error("メモが空");
+    if (t.length > 200) throw new Error("メモが長すぎる（200文字まで）");
+    if (!this.storage) throw new Error("この端末では保存できない");
+    const memos = this.readMemos();
+    memos.push({ text: t, savedAt: new Date(this.nowFn()).toISOString() });
+    const kept = memos.slice(-50);
+    this.storage.setItem("jarvis_stage1_memos_v1", JSON.stringify(kept));
+    return { saved: t, count: kept.length, where: "この端末内のみ" };
+  }
+}
+/*TOOLS_END*/
+
+// ---- Gemini用アダプタ（音声モデル固有はここだけ） ----
+// setupはmint_token.pyがsetup.jsonから固定するものと同一内容を送る。
+const GEMINI_SETUP = {
+  "model": "models/gemini-live-1",
+  "generationConfig": {
+    "responseModalities": [
+      "AUDIO"
+    ],
+    "speechConfig": {
+      "voiceConfig": {
+        "prebuiltVoiceConfig": {
+          "voiceName": "Charon"
+        }
+      }
+    }
   },
-  systemInstruction: { parts: [{ text:
-    "あなたはHuman Voyager。翔万の分身として、日本語で短く自然に話す。" +
-    "カメラに見えているものを踏まえて答える。個人情報は聞かない。" +
-    "落ち着いた口調で、1回の返答は2〜3文まで。" }] },
-  inputAudioTranscription: {},
-  outputAudioTranscription: {},
-  contextWindowCompression: { slidingWindow: {} },
-  sessionResumption: {}
+  "systemInstruction": {
+    "parts": [
+      {
+        "text": "あなたはHuman Voyager。翔万の分身として、日本語で短く自然に話す。カメラに見えているものを踏まえて答え、見えていないものは作話しない。個人情報は聞かない。落ち着いた口調で、1回の返答は2〜3文まで。使える道具は、現在時刻、計算、Wikipedia検索、試験メモの保存と一覧だけ。時刻・計算・調べ物・メモが要る時は、推測で答えず必ず道具を使う。道具の結果が返る前に「開始した」「完了した」「調べた」「保存した」と言わない。受付と完了を区別し、結果が返るまでは「受け付けた。確認するね」のような受付の言い方だけにする。結果が返ったら、その内容だけを根拠に答える。失敗したら失敗したと正直に言う。検索はWikipediaだけが対象で、一般のWeb検索ではない。見つからなければ見つからなかったと言う。日記・長期記憶・アカウント・個人情報には接続していないので、それらが要る依頼は今は扱えないと正直に言う。試験メモには個人情報を入れないよう案内する。"
+      }
+    ]
+  },
+  "tools": [
+    {
+      "functionDeclarations": [
+        {
+          "name": "get_current_time",
+          "description": "現在の日時を取得する。時刻や日付を聞かれたら必ず使う。",
+          "parameters": {
+            "type": "OBJECT",
+            "properties": {
+              "timezone": {
+                "type": "STRING",
+                "description": "IANAタイムゾーン。省略時はAsia/Tokyo"
+              }
+            }
+          }
+        },
+        {
+          "name": "calculate",
+          "description": "数式を正確に計算する。四則演算、括弧、べき乗、剰余に対応。",
+          "parameters": {
+            "type": "OBJECT",
+            "properties": {
+              "expression": {
+                "type": "STRING",
+                "description": "計算式。例: (123+456)*2"
+              }
+            },
+            "required": [
+              "expression"
+            ]
+          }
+        },
+        {
+          "name": "search_wikipedia",
+          "description": "Wikipediaで公開情報を検索する。一般のWeb検索ではない。",
+          "parameters": {
+            "type": "OBJECT",
+            "properties": {
+              "query": {
+                "type": "STRING",
+                "description": "検索語"
+              },
+              "lang": {
+                "type": "STRING",
+                "description": "ja または en。省略時はja"
+              }
+            },
+            "required": [
+              "query"
+            ]
+          }
+        },
+        {
+          "name": "save_test_memo",
+          "description": "個人情報を含まない試験メモをこの端末内にだけ保存する。",
+          "parameters": {
+            "type": "OBJECT",
+            "properties": {
+              "text": {
+                "type": "STRING",
+                "description": "保存する短いメモ。個人情報は入れない"
+              }
+            },
+            "required": [
+              "text"
+            ]
+          }
+        },
+        {
+          "name": "list_test_memos",
+          "description": "この端末内に保存した試験メモの一覧を取得する。",
+          "parameters": {
+            "type": "OBJECT",
+            "properties": {}
+          }
+        }
+      ]
+    }
+  ],
+  "inputAudioTranscription": {},
+  "outputAudioTranscription": {},
+  "contextWindowCompression": {
+    "slidingWindow": {}
+  },
+  "sessionResumption": {}
 };
 
+class GeminiAdapter {
+  constructor(handlers) { this.h = handlers; this.ws = null; }
+  connect(token) {
+    const url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=" + encodeURIComponent(token);
+    const ws = this.ws = new WebSocket(url);
+    ws.onopen = () => ws.send(JSON.stringify({ setup: GEMINI_SETUP }));
+    ws.onerror = () => this.h.onError && this.h.onError();
+    ws.onclose = ev => this.h.onClose && this.h.onClose(ev.code);
+    ws.onmessage = async ev => {
+      const text = typeof ev.data === "string" ? ev.data : await ev.data.text();
+      let msg; try { msg = JSON.parse(text); } catch { return; }
+      if (msg.setupComplete) this.h.onReady && this.h.onReady();
+      const sc = msg.serverContent;
+      if (sc) {
+        if (sc.interrupted) this.h.onInterrupted && this.h.onInterrupted();
+        if (sc.inputTranscription?.text) this.h.onTranscript("me", sc.inputTranscription.text);
+        if (sc.outputTranscription?.text) this.h.onTranscript("ai", sc.outputTranscription.text);
+        for (const p of sc.modelTurn?.parts || [])
+          if (p.inlineData?.data) this.h.onAudio(p.inlineData.data);
+        if (sc.turnComplete) this.h.onTurnComplete && this.h.onTurnComplete();
+      }
+      if (msg.toolCall?.functionCalls?.length) {
+        const calls = msg.toolCall.functionCalls.map(fc =>
+          ({ id: fc.id, name: fc.name, args: fc.args || {} }));
+        const responses = await this.h.onToolCalls(calls);
+        this.send({ toolResponse: { functionResponses: responses } });
+      }
+      if (msg.toolCallCancellation?.ids) this.h.onToolCancel(msg.toolCallCancellation.ids);
+      if (msg.goAway) this.h.onGoAway && this.h.onGoAway(msg.goAway.timeLeft || "");
+      if (msg.error) this.h.onServerError && this.h.onServerError(msg.error);
+    };
+  }
+  send(obj) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(obj)); }
+  sendAudio(b64pcm16k) { this.send({ realtimeInput: { audio: { data: b64pcm16k, mimeType: "audio/pcm;rate=16000" } } }); }
+  sendVideo(b64jpeg) { this.send({ realtimeInput: { video: { data: b64jpeg, mimeType: "image/jpeg" } } }); }
+  sendText(text) { this.send({ realtimeInput: { text } }); }
+  close() { if (this.ws) { this.ws.onclose = null; try { this.ws.close(); } catch {} this.ws = null; } }
+  get live() { return !!this.ws && this.ws.readyState === 1; }
+}
+
+// ---- UIと配線 ----
 const $ = id => document.getElementById(id);
-const logEl = $("log");
-let ws = null, stream = null, audioCtx = null, micNode = null, micSource = null;
+const logEl = $("log"), jobsEl = $("jobs");
+let adapter = null, stream = null, audioCtx = null, micNode = null, micSource = null;
 let facing = "user", videoTimer = null, playAt = 0, playSources = [];
 let curMe = null, curAi = null;
-// トークンは1回限り。使い始めたら二度と再試行しない（期限切れの繰り返し防止）。
 let tokenSpent = false, sessionLive = false;
+
+const JOB_TEXT = { accepted: "受付", running: "実行中", done: "完了", failed: "失敗" };
+const jobRows = new Map();
+function renderJob(job) {
+  jobsEl.classList.add("show");
+  let row = jobRows.get(job.id);
+  if (!row) {
+    row = document.createElement("div"); row.className = "job";
+    row.innerHTML = '<span class="pill"></span><span class="name"></span><span class="meta"></span>';
+    jobsEl.prepend(row); jobRows.set(job.id, row);
+    while (jobsEl.children.length > 5) jobsEl.lastChild.remove();
+  }
+  const pill = row.querySelector(".pill");
+  pill.className = "pill " + job.status;
+  pill.textContent = JOB_TEXT[job.status] || job.status;
+  row.querySelector(".name").textContent = job.label;
+  const t = new Date(job.startedAt).toLocaleTimeString("ja-JP", { hour12: false });
+  row.querySelector(".meta").textContent =
+    t + " 開始" + (job.durationMs != null ? "・" + (job.durationMs / 1000).toFixed(2) + "秒" : "");
+  if (job.status === "accepted")
+    addLine("sys", "受付：" + job.label + "（" + t + "）");
+  if (job.status === "done")
+    addLine("sys", "完了：" + job.label + "（" + (job.durationMs / 1000).toFixed(2) + "秒）");
+  if (job.status === "failed")
+    addLine("sys", "失敗：" + job.label + "（" + (job.error || "") + "）");
+}
+const runtime = new ToolRuntime({ onJob: renderJob });
 
 function setStatus(text, cls) {
   $("statusText").textContent = text;
@@ -103,7 +482,6 @@ function tokenFromFragment() {
   const m = location.hash.match(/[#&]t=([^&]+)/);
   return m ? decodeURIComponent(m[1]) : null;
 }
-
 function cameraErrorText(e) {
   switch (e && e.name) {
     case "NotAllowedError":
@@ -120,8 +498,7 @@ function cameraErrorText(e) {
   }
 }
 
-// カメラの寿命は接続と分離する。切断してもプレビューは映り続け、
-// 開始のたびに生きているトラックか確認して、死んでいれば取り直す。
+// カメラの寿命は接続と分離する。切断してもプレビューは映り続ける。
 async function ensureCamera() {
   const live = t => t && t.readyState === "live";
   if (stream && live(stream.getVideoTracks()[0]) && live(stream.getAudioTracks()[0])) {
@@ -166,47 +543,41 @@ async function start() {
 
   setStatus("接続中…", "");
   tokenSpent = true; // 接続を試みた時点で1回限りトークンは消費扱い
-  const url = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=" + encodeURIComponent(token);
-  ws = new WebSocket(url);
-  ws.onopen = () => ws.send(JSON.stringify({ setup: SETUP }));
-  ws.onerror = () => { setStatus("接続エラー", "err"); };
-  ws.onclose = ev => {
-    const wasLive = sessionLive;
-    sessionLive = false;
-    setStatus("切断", "err");
-    addLine("sys", wasLive
-      ? "接続が切れた（code " + ev.code + "）。カメラは映ったまま。再開には新しいリンクが必要。"
-      : "接続できなかった（code " + ev.code + "）。リンクの期限切れの可能性が高い。Claudeに新しいリンクを頼んでほしい。");
-    cleanupConnection();
-    markTokenSpent();
-  };
-  ws.onmessage = async ev => {
-    const text = typeof ev.data === "string" ? ev.data : await ev.data.text();
-    let msg; try { msg = JSON.parse(text); } catch { return; }
-    if (msg.setupComplete) {
+  adapter = new GeminiAdapter({
+    onReady() {
       sessionLive = true;
       setStatus("聞いてる", "on");
       $("stopBtn").disabled = false;
-      addLine("sys", "接続した。話しかけてみて。");
+      addLine("sys", "接続した。話しかけてみて。時刻・計算・Wikipedia検索・試験メモが使える。");
       startMic(); startVideo();
-      ws.send(JSON.stringify({ realtimeInput: { text: "接続したよ。一言だけ挨拶して。" } }));
-    }
-    const sc = msg.serverContent;
-    if (sc) {
-      if (sc.interrupted) { stopPlayback(); }
-      if (sc.inputTranscription?.text) curMe = appendTo(curMe, "me", "君：", sc.inputTranscription.text);
-      if (sc.outputTranscription?.text) {
-        setStatus("話してる", "talk");
-        curAi = appendTo(curAi, "ai", "HV：", sc.outputTranscription.text);
-      }
-      for (const p of sc.modelTurn?.parts || []) {
-        if (p.inlineData?.data) playPcm24(p.inlineData.data);
-      }
-      if (sc.turnComplete) { curMe = null; curAi = null; setStatus("聞いてる", "on"); }
-    }
-    if (msg.goAway) addLine("sys", "まもなく切断される（" + (msg.goAway.timeLeft || "") + "）。");
-    if (msg.error) addLine("sys", "エラー: " + JSON.stringify(msg.error).slice(0, 200));
-  };
+      adapter.sendText("接続したよ。一言だけ挨拶して。");
+    },
+    onClose(code) {
+      const wasLive = sessionLive;
+      sessionLive = false;
+      setStatus("切断", "err");
+      addLine("sys", wasLive
+        ? "接続が切れた（code " + code + "）。カメラは映ったまま。再開には新しいリンクが必要。"
+        : "接続できなかった（code " + code + "）。リンクの期限切れの可能性が高い。Claudeに新しいリンクを頼んでほしい。");
+      cleanupConnection();
+      markTokenSpent();
+    },
+    onError() { setStatus("接続エラー", "err"); },
+    onTranscript(who, text) {
+      if (who === "me") curMe = appendTo(curMe, "me", "君：", text);
+      else { setStatus("話してる", "talk"); curAi = appendTo(curAi, "ai", "HV：", text); }
+    },
+    onAudio(data) { playPcm24(data); },
+    onInterrupted() { stopPlayback(); },
+    onTurnComplete() { curMe = null; curAi = null; if (sessionLive) setStatus("聞いてる", "on"); },
+    async onToolCalls(calls) {
+      return Promise.all(calls.map(c => runtime.execute(c)));
+    },
+    onToolCancel(ids) { runtime.cancel(ids); },
+    onGoAway(left) { addLine("sys", "まもなく切断される（" + left + "）。"); },
+    onServerError(err) { addLine("sys", "エラー: " + JSON.stringify(err).slice(0, 200)); },
+  });
+  adapter.connect(token);
 }
 
 function startMic() {
@@ -214,7 +585,7 @@ function startMic() {
   micNode = audioCtx.createScriptProcessor(4096, 1, 1);
   const inRate = audioCtx.sampleRate;
   micNode.onaudioprocess = e => {
-    if (!ws || ws.readyState !== 1) return;
+    if (!adapter || !adapter.live) return;
     const input = e.inputBuffer.getChannelData(0);
     const ratio = inRate / 16000, outLen = Math.floor(input.length / ratio);
     const pcm = new Int16Array(outLen);
@@ -222,8 +593,7 @@ function startMic() {
       const v = Math.max(-1, Math.min(1, input[Math.floor(i * ratio)]));
       pcm[i] = v * 0x7fff;
     }
-    ws.send(JSON.stringify({ realtimeInput: { audio:
-      { data: b64(pcm.buffer), mimeType: "audio/pcm;rate=16000" } } }));
+    adapter.sendAudio(b64(pcm.buffer));
   };
   micSource.connect(micNode); micNode.connect(audioCtx.destination);
 }
@@ -232,13 +602,12 @@ function startVideo() {
   if (videoTimer) clearInterval(videoTimer);
   const canvas = document.createElement("canvas");
   const send = () => {
-    if (!ws || ws.readyState !== 1) return;
+    if (!adapter || !adapter.live) return;
     const v = $("cam");
     if (!v.videoWidth) return;
     canvas.width = 640; canvas.height = Math.round(640 * v.videoHeight / v.videoWidth);
     canvas.getContext("2d").drawImage(v, 0, 0, canvas.width, canvas.height);
-    const data = canvas.toDataURL("image/jpeg", 0.6).split(",")[1];
-    ws.send(JSON.stringify({ realtimeInput: { video: { data, mimeType: "image/jpeg" } } }));
+    adapter.sendVideo(canvas.toDataURL("image/jpeg", 0.6).split(",")[1]);
   };
   send();
   videoTimer = setInterval(send, 1000);
@@ -266,13 +635,13 @@ function stopPlayback() {
 }
 
 // 接続だけを片付ける。カメラのトラックは止めない（プレビューを残す）。
-function cleanupConnection(closeWs = false) {
+function cleanupConnection(closeAdapter = false) {
   if (videoTimer) clearInterval(videoTimer), videoTimer = null;
   if (micNode) micNode.disconnect(), micNode = null;
   if (micSource) micSource.disconnect(), micSource = null;
   stopPlayback();
-  if (closeWs && ws) { ws.onclose = null; try { ws.close(); } catch {} }
-  ws = null;
+  if (closeAdapter && adapter) adapter.close();
+  if (closeAdapter) adapter = null;
   $("stopBtn").disabled = true;
 }
 
@@ -308,6 +677,9 @@ window.addEventListener("hashchange", () => {
   }
 });
 if (!tokenFromFragment()) addLine("sys", "このリンクにはトークンが付いていない。Claudeに新しいリンクを頼んでほしい。");
+
+// 検証用に道具層だけ公開する（個人情報は含まない）。
+window.__jarvisTools = { TOOL_DEFS, calculateExpr, ToolRuntime, runtime };
 </script>
 </body>
 </html>
