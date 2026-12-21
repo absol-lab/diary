@@ -8,10 +8,12 @@ function applyAppearance(){
   document.body.style.fontFamily='"DotGothic16","MS PGothic","Hiragino Kaku Gothic ProN",sans-serif'; /* v5.18: dot everywhere (Shoma 16:33); font picker previews keep their own faces */
   document.body.style.setProperty('--lh', lineHeightById(DB.settings.lineHeight).val);
   const tc=document.querySelector('meta[name="theme-color"]');
-  if(tc) tc.setAttribute('content', damplowGoldBrown() ? '#3a2612' : '#008080');
+  if(tc) tc.setAttribute('content', damplowGoldBrown() ? '#241610' : '#008080');
   document.body.classList.toggle('gbmode', damplowGoldBrown());
 }
 /* v7.465: gold-and-brown mode trial (Shoma 2026-12-21 17:38).
+   v7.466: recoloured to a Van Dyke brown dark-brown base
+   (Shoma 17:46: v7.465 looked yellowed); gold is only an accent.
    Colour only; form and sizes unchanged. Default off. */
 function damplowGoldBrown(){ try{ return localStorage.getItem('damplow.goldBrown.v1')==='1'; }catch(e){ return false; } }
 function damplowToggleGoldBrown(){
