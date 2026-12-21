@@ -2,7 +2,6 @@
 'use strict';
 /* ================= settings ================= */
 function applyAppearance(){
-  damplowGoldBrownDefaultsMigrate();
   document.body.dataset.theme='sumi'; /* v5.40: theme-colour change removed (Shoma 22:51); fixed */
   document.body.dataset.fontsize=DB.settings.fontSize;
   document.body.dataset.fontfamily='dot'; /* v5.45: font fixed (Shoma 00:42); saved value ignored */
@@ -11,157 +10,29 @@ function applyAppearance(){
   const tc=document.querySelector('meta[name="theme-color"]');
   if(tc) tc.setAttribute('content', damplowGoldBrown() ? '#241610' : '#008080');
   document.body.classList.toggle('gbmode', damplowGoldBrown());
-  document.body.dataset.gbText=damplowGoldBrownText();
-  damplowApplyGoldBrownLattice(damplowGoldBrownLatticeAB==='A' ? 100 : damplowGoldBrownLattice());
+  /* v7.476: lattice none and Damplow-cream text are fixed;
+     saved test values are no longer read. */
 }
 /* v7.465: gold-and-brown mode trial (Shoma 2026-12-21 17:38).
    v7.466: recoloured to a Van Dyke brown dark-brown base
    (Shoma 17:46: v7.465 looked yellowed); gold is only an accent.
    Colour only; form and sizes unchanged. Default off. */
 function damplowGoldBrown(){ try{ return localStorage.getItem('damplow.goldBrown.v1')==='1'; }catch(e){ return false; } }
-function damplowToggleGoldBrown(){
-  try{ localStorage.setItem('damplow.goldBrown.v1', damplowGoldBrown() ? '0' : '1'); }catch(e){}
-  applyAppearance(); renderSettingsMain();
+/* v7.476 (Shoma 2026-12-21 21:33-21:34): only on/off is
+   left, inside 画面の質感. The lattice bar, presets, A/B and
+   the text-colour toggle are gone; lattice none and the
+   DAMPLOW-header cream text are fixed in ui.css, and saved
+   test values are ignored. */
+function damplowSetGoldBrown(on){
+  try{ localStorage.setItem('damplow.goldBrown.v1', on ? '1' : '0'); }catch(e){}
+  applyAppearance(); renderSettings();
 }
-/* v7.469: lattice amount adjustment, directly under the toggle.
-   v7.470 (Shoma 18:15): finer than before and the bar is
-   reversed. The saved number keeps its meaning: 0 = none,
-   100 = the v7.468 amount, 400 = finest. On the bar, left
-   is the maximum (finest) and the right end is 0 (none),
-   so the slider element value is 400 minus the amount.
-   The chosen number is saved on this device and shown in the
-   panel, so it can later become the production default. */
-let damplowGoldBrownLatticeAB='B';
-/* v7.472 (Shoma 2026-12-21 19:06-19:07): lattice none is
-   fine, and Damplow-cream text is fine. The defaults become
-   lattice 0 and text 'damplow'. A one-time migration resets
-   values left on a device from testing, so the new defaults
-   actually show; the bar and text toggle stay, and choices
-   made after the migration are never reset again. */
-function damplowGoldBrownDefaultsMigrate(){
-  try{
-    if(localStorage.getItem('damplow.goldBrownDefaults.v7472')==='1') return;
-    localStorage.setItem('damplow.goldBrownLattice.v1','0');
-    localStorage.setItem('damplow.goldBrownText.v1','damplow');
-    localStorage.setItem('damplow.goldBrownDefaults.v7472','1');
-  }catch(e){}
-}
-function damplowGoldBrownLatticeClamp(v){ v=Math.round(Number(v)/5)*5; return isFinite(v) ? Math.max(0,Math.min(400,v)) : 0; }
-function damplowGoldBrownLattice(){
-  damplowGoldBrownDefaultsMigrate();
-  try{ const v=localStorage.getItem('damplow.goldBrownLattice.v1'); return v===null ? 0 : damplowGoldBrownLatticeClamp(v); }catch(e){ return 0; }
-}
-function damplowGoldBrownLatticePreset(){
-  try{ const v=localStorage.getItem('damplow.goldBrownLatticePreset.v1'); return v===null ? null : damplowGoldBrownLatticeClamp(v); }catch(e){ return null; }
-}
-function damplowApplyGoldBrownLattice(v){
-  v=damplowGoldBrownLatticeClamp(v);
-  const b=document.body; if(!b) return v;
-  b.dataset.gbLattice=String(v);
-  if(v>0){
-    const density=v/100;
-    b.style.setProperty('--gb-lattice-x', Math.max(8,Math.round(58/density))+'px');
-    b.style.setProperty('--gb-lattice-y', Math.max(6,Math.round(42/density))+'px');
-    const strength=Math.min(1.35,Math.max(.35,density));
-    b.style.setProperty('--gb-groove','rgba(12,6,3,'+(.6*strength).toFixed(3)+')');
-    b.style.setProperty('--gb-lip','rgba(125,95,63,'+(.28*strength).toFixed(3)+')');
-    b.style.setProperty('--gb-groove-soft','rgba(23,13,7,'+(.42*strength).toFixed(3)+')');
-    b.style.setProperty('--gb-lip-soft','rgba(125,95,63,'+(.3*strength).toFixed(3)+')');
-  }
-  return v;
-}
-function damplowGoldBrownLatticeRefresh(){
-  const chosen=damplowGoldBrownLattice();
-  const shown=damplowGoldBrownLatticeAB==='A' ? 100 : chosen;
-  const range=document.getElementById('gbLatticeRange'); if(range) range.value=String(400-chosen); /* v7.470: bar reversed */
-  const val=document.getElementById('gbLatticeValue'); if(val) val.textContent=String(shown);
-  const bval=document.getElementById('gbLatticeBValue'); if(bval) bval.textContent=String(chosen);
-  const preset=damplowGoldBrownLatticePreset();
-  const pval=document.getElementById('gbLatticePresetValue'); if(pval) pval.textContent=preset===null ? '未保存' : String(preset);
-  document.querySelectorAll('[data-gb-lattice-preset]').forEach(function(el){
-    el.classList.toggle('on', damplowGoldBrownLatticeAB==='B' && Number(el.dataset.gbLatticePreset)===chosen);
-  });
-  document.querySelectorAll('[data-gb-lattice-ab]').forEach(function(el){
-    el.classList.toggle('on', el.dataset.gbLatticeAb===damplowGoldBrownLatticeAB);
-  });
-}
-function damplowGoldBrownLatticeEnable(){
-  if(!damplowGoldBrown()){
-    try{ localStorage.setItem('damplow.goldBrown.v1','1'); }catch(e){}
-    applyAppearance();
-    const rows=document.querySelectorAll('#settingsmain .srow');
-    rows.forEach(function(r){ if(r.textContent.includes('金と茶色モード')){ const v=r.querySelector('.val'); if(v) v.textContent='オン'; } });
-  }
-}
-function damplowSetGoldBrownLattice(v){
-  v=damplowGoldBrownLatticeClamp(v);
-  try{ localStorage.setItem('damplow.goldBrownLattice.v1',String(v)); }catch(e){}
-  damplowGoldBrownLatticeAB='B';
-  damplowGoldBrownLatticeEnable();
-  damplowApplyGoldBrownLattice(v);
-  damplowGoldBrownLatticeRefresh();
-}
-function damplowGoldBrownLatticeABSet(side){
-  damplowGoldBrownLatticeAB=side==='A' ? 'A' : 'B';
-  damplowGoldBrownLatticeEnable();
-  document.body.dataset.gbText=damplowGoldBrownText();
-  damplowApplyGoldBrownLattice(damplowGoldBrownLatticeAB==='A' ? 100 : damplowGoldBrownLattice());
-  damplowGoldBrownLatticeRefresh();
-}
-function damplowSaveGoldBrownLatticePreset(){
-  try{ localStorage.setItem('damplow.goldBrownLatticePreset.v1',String(damplowGoldBrownLattice())); }catch(e){}
-  damplowGoldBrownLatticeRefresh();
-}
-function damplowLoadGoldBrownLatticePreset(){
-  const v=damplowGoldBrownLatticePreset(); if(v!==null) damplowSetGoldBrownLattice(v);
-}
-function damplowCopyGoldBrownLattice(btn){
-  const text='格子の量 '+damplowGoldBrownLattice();
-  const done=function(){ if(btn) btn.textContent='コピーした '+damplowGoldBrownLattice(); };
-  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(done);
-  else done();
-}
-function damplowGoldBrownLatticePanel(){
-  const v=damplowGoldBrownLattice(), preset=damplowGoldBrownLatticePreset();
-  const presetBtn=function(n,label){ return '<button type="button" class="btn'+(damplowGoldBrownLatticeAB==='B'&&v===n?' on':'')+'" data-gb-lattice-preset="'+n+'" onclick="damplowSetGoldBrownLattice('+n+')">'+label+' '+n+'</button>'; };
-  return '<div class="gb-lattice-panel" id="gbLatticePanel">'+
-    '<div class="gb-lattice-head"><span>格子の量</span><span class="gb-lattice-value"><span id="gbLatticeValue">'+(damplowGoldBrownLatticeAB==='A'?100:v)+'</span></span></div>'+
-    '<div class="gb-lattice-note">既定は格子なし。左へ動かすほど格子が細かくなる。右端0で格子なし、100が前の量、左端400が最大。動かすと金と茶色モードがオンになる。</div>'+
-    '<input class="gb-lattice-range" id="gbLatticeRange" type="range" min="0" max="400" step="5" value="'+(400-v)+'" aria-label="格子の量" oninput="damplowSetGoldBrownLattice(400-this.value)">'+
-    '<div class="gb-lattice-scale"><span>最大 400</span><span>前の量 100</span><span>なし 0（既定）</span></div>'+
-    '<div class="gb-lattice-buttons">'+presetBtn(0,'なし')+presetBtn(50,'控えめ')+presetBtn(100,'前の量')+presetBtn(200,'多め')+presetBtn(300,'細かめ')+presetBtn(400,'最大')+'</div>'+
-    '<div class="gb-lattice-buttons">'+
-      '<button type="button" class="btn'+(damplowGoldBrownLatticeAB==='A'?' on':'')+'" data-gb-lattice-ab="A" onclick="damplowGoldBrownLatticeABSet(\'A\')">A 変更前 100</button>'+
-      '<button type="button" class="btn'+(damplowGoldBrownLatticeAB==='B'?' on':'')+'" data-gb-lattice-ab="B" onclick="damplowGoldBrownLatticeABSet(\'B\')">B 変更後 <span id="gbLatticeBValue">'+v+'</span></button>'+
-    '</div>'+
-    '<div class="gb-lattice-buttons">'+
-      '<button type="button" class="btn" onclick="damplowSaveGoldBrownLatticePreset()">プリセット保存</button>'+
-      '<button type="button" class="btn" onclick="damplowLoadGoldBrownLatticePreset()">保存値 <span id="gbLatticePresetValue">'+(preset===null?'未保存':preset)+'</span></button>'+
-      '<button type="button" class="btn" onclick="damplowCopyGoldBrownLattice(this)">値をコピー</button>'+
-    '</div></div>';
-}
-
-/* v7.471 (Shoma 2026-12-21 18:59): text colour choice beside
-   the other gold-and-brown test settings. Kinari (muted warm
-   off-white) or the brighter cream of the DAMPLOW header. */
-function damplowGoldBrownText(){
-  damplowGoldBrownDefaultsMigrate();
-  try{ return localStorage.getItem('damplow.goldBrownText.v1')==='kinari' ? 'kinari' : 'damplow'; }catch(e){ return 'damplow'; }
-}
-function damplowSetGoldBrownText(v){
-  try{ localStorage.setItem('damplow.goldBrownText.v1', v==='damplow' ? 'damplow' : 'kinari'); }catch(e){}
-  damplowGoldBrownLatticeEnable();
-  applyAppearance(); renderSettingsMain();
-  const p=document.getElementById('gbTextPanel'); if(p) p.scrollIntoView({block:'center'});
-}
-function damplowGoldBrownTextPanel(){
-  const v=damplowGoldBrownText();
-  return '<div class="gb-lattice-panel" id="gbTextPanel">'+
-    '<div class="gb-lattice-head"><span>文字の色</span><span class="gb-lattice-value">'+(v==='damplow'?'DAMPLOWの文字くらい':'生成り')+'</span></div>'+
-    '<div class="gb-lattice-note">既定はヘッダーのDAMPLOW文字くらいの明るいクリーム。純白ではなく、生成り色にも切り替えられる。選ぶと金と茶色モードがオンになる。</div>'+
-    '<div class="gb-lattice-buttons">'+
-      '<button type="button" class="btn'+(v==='kinari'?' on':'')+'" data-gb-text-choice="kinari" onclick="damplowSetGoldBrownText(\'kinari\')">生成り</button>'+
-      '<button type="button" class="btn'+(v==='damplow'?' on':'')+'" data-gb-text-choice="damplow" onclick="damplowSetGoldBrownText(\'damplow\')">DAMPLOWの文字くらい</button>'+
+function damplowGoldBrownPanelHTML(){
+  const on=damplowGoldBrown();
+  return '<div class="setbox"><div class="setlabel">金と茶色モード</div>'+
+    '<div class="segrow">'+
+    '<button class="seg'+(on?' on':'')+'" onclick="damplowSetGoldBrown(true)">オン</button>'+
+    '<button class="seg'+(on?'':' on')+'" onclick="damplowSetGoldBrown(false)">オフ</button>'+
     '</div></div>';
 }
 const SICON = {
@@ -714,9 +585,6 @@ function renderSettingsMain(){
     '</div>' : '')+
     '<div class="groupcard">'+
       srow(SICON.db, '画面の質感', (window.LegacyDisplay?LegacyDisplay.label():''), "openSettingsPanel('display')")+
-      srow(SICON.palette, '金と茶色モード', damplowGoldBrown() ? 'オン' : 'オフ', "damplowToggleGoldBrown()")+
-      damplowGoldBrownLatticePanel()+
-      damplowGoldBrownTextPanel()+
     '</div>'+
     '<div class="groupcard">'+
       srow(SICON.sound, 'サウンド', 'BGM ' + Math.round(bgmVol * 100) + '%・SE ' + (soundOn ? Math.round(soundVol * 100) + '%' : 'オフ'), "openSettingsPanel('sound')")+
@@ -1585,7 +1453,7 @@ function renderSettingsPanel(){
       window.mpPanelHTML ? mpPanelHTML() : '<div class="setbox">読み込み中</div>');
   }
   else if(settingsPanel==='display'){
-    p.innerHTML = panelShell('画面の質感', window.LegacyDisplay ? LegacyDisplay.panelHTML() : '<div class="setbox">読み込み中</div>');
+    p.innerHTML = panelShell('画面の質感', damplowGoldBrownPanelHTML() + (window.LegacyDisplay ? LegacyDisplay.panelHTML() : '<div class="setbox">読み込み中</div>'));
   }
   else if(settingsPanel==='bgm'){
     p.innerHTML = panelShell('BGM', bgmPanelHTML());

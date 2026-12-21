@@ -1761,18 +1761,6 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
   #hvHomeSettings input[type=range]{ height:18px; }
 }
 
-/* v7.469: lattice adjustment panel, directly under the
-   gold-and-brown toggle in settings. */
-.gb-lattice-panel{ padding:10px 12px 12px; border-top:1px solid var(--line,#808080); }
-.gb-lattice-head{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
-.gb-lattice-value{ font-weight:700; white-space:nowrap; }
-.gb-lattice-note{ opacity:.78; margin:2px 0 8px; }
-.gb-lattice-range{ width:100%; height:32px; margin:0; accent-color:#7d5f3f; }
-.gb-lattice-scale{ display:flex; justify-content:space-between; opacity:.78; margin-top:-2px; }
-.gb-lattice-buttons{ display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
-.gb-lattice-buttons .btn{ min-height:34px; }
-.gb-lattice-buttons .btn.on{ outline:2px solid #b08d57; outline-offset:-2px; }
-
 /* v7.465 (Shoma 2026-12-21 17:38, via Arcanum chat): gold-and-brown
    mode trial. Arcanum's Windows-style gold/brown was judged
    terrible (glaring gold title bar, oversized parts, overflowing
@@ -1946,23 +1934,14 @@ body.gbmode #splash.home .boot-btnrow button:active{ border-color:#170d07 #7d5f3
 body.gbmode [style*="outset"]{
   border-color:#7d5f3f #170d07 #170d07 #7d5f3f !important; }
 body.gbmode{
-  --gb-lattice-x:58px; --gb-lattice-y:42px;
-  --gb-groove:rgba(12,6,3,.6); --gb-lip:rgba(125,95,63,.28);
-  --gb-groove-soft:rgba(23,13,7,.42); --gb-lip-soft:rgba(125,95,63,.3);
   background-color:#241610;
-  background-image:
-    repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 calc(var(--gb-lattice-x) - 4px), var(--gb-groove) calc(var(--gb-lattice-x) - 4px) calc(var(--gb-lattice-x) - 1px), var(--gb-lip) calc(var(--gb-lattice-x) - 1px) var(--gb-lattice-x)),
-    repeating-linear-gradient(0deg, rgba(0,0,0,0) 0 calc(var(--gb-lattice-y) - 4px), var(--gb-groove) calc(var(--gb-lattice-y) - 4px) calc(var(--gb-lattice-y) - 1px), var(--gb-lip) calc(var(--gb-lattice-y) - 1px) var(--gb-lattice-y)),
-    linear-gradient(180deg,#2e1f13,#241610) !important; }
+  background-image:linear-gradient(180deg,#2e1f13,#241610) !important; }
 body.gbmode header.top, body.gbmode #pillnav, body.gbmode .groupcard,
 body.gbmode .card, body.gbmode .panel, body.gbmode .setbox,
 body.gbmode .sheet, body.gbmode .win95-window, body.gbmode .hv-card,
 body.gbmode .win95-menubar, body.gbmode .hv-strip, body.gbmode .pillrow{
   background-color:#4a3421 !important;
-  background-image:
-    linear-gradient(180deg, rgba(255,235,210,.06), rgba(0,0,0,0) 38%, rgba(0,0,0,.14)),
-    repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 calc(var(--gb-lattice-x) - 4px), var(--gb-groove-soft) calc(var(--gb-lattice-x) - 4px) calc(var(--gb-lattice-x) - 1px), var(--gb-lip-soft) calc(var(--gb-lattice-x) - 1px) var(--gb-lattice-x)),
-    repeating-linear-gradient(0deg, rgba(0,0,0,0) 0 calc(var(--gb-lattice-y) - 4px), var(--gb-groove-soft) calc(var(--gb-lattice-y) - 4px) calc(var(--gb-lattice-y) - 1px), var(--gb-lip-soft) calc(var(--gb-lattice-y) - 1px) var(--gb-lattice-y)) !important; }
+  background-image:linear-gradient(180deg, rgba(255,235,210,.06), rgba(0,0,0,0) 38%, rgba(0,0,0,.14)) !important; }
 body.gbmode .win95-btn, body.gbmode .win95-tbtn, body.gbmode .hv-calbtn,
 body.gbmode #navData, body.gbmode #navBell, body.gbmode #navGear,
 body.gbmode #pillnav button, body.gbmode .btn, body.gbmode .seg,
@@ -1986,42 +1965,19 @@ body.gbmode .packingcheck{ border-color:#7d5f3f !important; }
 body.gbmode .hv-scstrip .hv-top-env{
   background:#3d2a1a !important; background-image:none !important;
   color:#efe3d0 !important; }
-body.gbmode[data-gb-lattice="0"]{
-  background-image:linear-gradient(180deg,#2e1f13,#241610) !important; }
-body.gbmode[data-gb-lattice="0"] header.top,
-body.gbmode[data-gb-lattice="0"] #pillnav,
-body.gbmode[data-gb-lattice="0"] .groupcard,
-body.gbmode[data-gb-lattice="0"] .card,
-body.gbmode[data-gb-lattice="0"] .panel,
-body.gbmode[data-gb-lattice="0"] .setbox,
-body.gbmode[data-gb-lattice="0"] .sheet,
-body.gbmode[data-gb-lattice="0"] .win95-window,
-body.gbmode[data-gb-lattice="0"] .hv-card,
-body.gbmode[data-gb-lattice="0"] .win95-menubar,
-body.gbmode[data-gb-lattice="0"] .hv-strip,
-body.gbmode[data-gb-lattice="0"] .pillrow{
-  background-image:linear-gradient(180deg, rgba(255,235,210,.06), rgba(0,0,0,0) 38%, rgba(0,0,0,.14)) !important; }
-
 /* v7.471 opaque surfaces (Shoma 2026-12-21 18:58-18:59):
    diary cards looked translucent with the lattice showing
    through; Todo's opaque rows are the standard. The lattice
    stays on the desktop ground only. Cards, rows and parts are
    opaque brown with no lattice across text. Black text is
-   replaced by kinari (muted warm off-white, not pure white),
-   switchable in settings to the brighter cream of the
-   DAMPLOW header letters. Test settings stay together:
-   mode toggle, lattice bar, then text colour. */
+   replaced by the brighter cream of the DAMPLOW header
+   letters. v7.476: lattice none and this cream are fixed;
+   settings keep only the mode on/off, inside 画面の質感. */
 body.gbmode{
   --gb-kinari:#f6ead2; --gb-kinari-muted:#e2d0ae;
   --text:var(--gb-kinari); --win-ink:var(--gb-kinari);
   --muted:var(--gb-kinari-muted); --ink:var(--gb-kinari);
   --ink35:#d8c29c; color:var(--gb-kinari);
-}
-body.gbmode[data-gb-text="damplow"]{
-  --gb-kinari:#f6ead2; --gb-kinari-muted:#e2d0ae; --ink35:#d8c29c;
-}
-body.gbmode[data-gb-text="kinari"]{
-  --gb-kinari:#e9dcc2; --gb-kinari-muted:#d3bf9f; --ink35:#c3ad8a;
 }
 body.gbmode header.top, body.gbmode #pillnav, body.gbmode .groupcard,
 body.gbmode .card, body.gbmode .panel, body.gbmode .setbox,
@@ -2036,8 +1992,7 @@ body.gbmode .noticecard, body.gbmode .modelcard, body.gbmode .calcell,
 body.gbmode .tdcalcell, body.gbmode .hv-bgm-track-card,
 body.gbmode .hv-vp, body.gbmode .hv-vp-list, body.gbmode .hv-vp-list-row,
 body.gbmode #hvBgmPanel, body.gbmode #hvSliderBox, body.gbmode .boot-window,
-body.gbmode .boot-connect, body.gbmode #memotoast, body.gbmode #charmtoast,
-body.gbmode .gb-lattice-panel{
+body.gbmode .boot-connect, body.gbmode #memotoast, body.gbmode #charmtoast{
   background-color:#4a3421 !important;
   background-image:linear-gradient(180deg, rgba(255,235,210,.06), rgba(0,0,0,0) 38%, rgba(0,0,0,.14)) !important;
   color:var(--gb-kinari) !important;
@@ -2057,7 +2012,7 @@ body.gbmode #sheet, body.gbmode #tdmodal .mcard, body.gbmode #tddrawer .panel,
 body.gbmode #modelsheet, body.gbmode #memotoast, body.gbmode #charmtoast,
 body.gbmode .noticecard, body.gbmode .upcard, body.gbmode .az-card,
 body.gbmode .calcell, body.gbmode .sheetbtn, body.gbmode .yearitem,
-body.gbmode .swatches button, body.gbmode .panelnav .back,
+body.gbmode .swatches button, body.gbmode .panelnav .back, body.gbmode .panelnav .pttl,
 body.gbmode .qabtn, body.gbmode .fab, body.gbmode #fab,
 body.gbmode .tdfpill, body.gbmode .tdfab, body.gbmode .tdfabpill,
 body.gbmode .tdfabpill button, body.gbmode .tdseg button,
