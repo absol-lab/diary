@@ -3767,7 +3767,11 @@ function renderCharmCulture(){
    charm and money. actressUnlocked / actressLockHTML /
    actressLockLoadSounds live there; renderHumor below uses them. */
 function actressBackHTML(){
-  return '<div style="display:flex;margin-bottom:8px"><button onclick="actressBack()" style="padding:7px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:14px;cursor:pointer;-webkit-touch-callout:none;user-select:none">‹ 戻る</button></div>';
+  /* v7.497 (Shoma 2026-12-22 00:06 戻るかぶってる): the back row
+     sticks under the fixed header (same form as the settings
+     panelnav) instead of scrolling underneath it on the
+     calculator screen. */
+  return '<div style="display:flex;margin-bottom:8px;position:sticky;top:calc(var(--hdrh) + 2px);z-index:30;background:var(--tex-teal,#008080)"><button onclick="actressBack()" style="padding:7px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:14px;cursor:pointer;-webkit-touch-callout:none;user-select:none">‹ 戻る</button></div>';
 }
 function renderHumor(){
   const v = $('viewHumor'); if(!v) return;

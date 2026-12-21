@@ -44,7 +44,7 @@
   },{passive:false});
 })();
 </script>
-<meta name="app-version" content="7.495">
+<meta name="app-version" content="7.498">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -1817,6 +1817,21 @@ try{
        retries. It now retries with backoff and a fresh URL up
        to 10 times, clearing any half-built canvas between
        attempts, and only then shows ERROR. */
+    /* v7.496 (Shoma 2026-12-22 00:04: BGM panel back button,
+       gear, bell and assets all dead): the bundle finishing its
+       download after entry started the plaza render loop without
+       looking at the current view. Navigating to settings/BGM
+       while the 5MB bundle was still loading left the full scene
+       rendering + payloads importing behind that screen, which
+       saturated the main thread and ate every tap. The loop may
+       only run while the plaza (home view) is actually showing;
+       before entry the Loading warm-up proof still needs it. */
+    function worldShouldRun(){
+      if(!entered) return true;
+      var home=document.getElementById('view-home');
+      return !!(home&&home.classList.contains('active')&&
+        !window.__damplowCityOpen);
+    }
     function worldArrived(){
       /* bundle executed and HVWorld exists; first stable
          frames (watchWorld) are the remaining real work */
@@ -1883,7 +1898,7 @@ try{
       if(worldWaived&&!window.HVWorld&&!worldStarted&&
          Date.now()-worldFailedAt>10000){ worldTries=0; }
       if(window.HVWorld){
-        if(window.HVWorld.setActive) HVWorld.setActive(true);
+        if(window.HVWorld.setActive) HVWorld.setActive(worldShouldRun());
         worldArrived(); return;
       }
       set(60); /* world bundle load/execute is the long pole */
@@ -1901,7 +1916,7 @@ try{
           worldStarted=false; worldTries=0;
           if(window.HVWorld&&HVWorld.setActive){
             if(!worldWanted) HVWorld.setActive(false);
-            else if(entered) HVWorld.setActive(!window.__damplowCityOpen);
+            else if(entered) HVWorld.setActive(worldShouldRun());
           }
           worldArrived();
         }).catch(function(){
@@ -2014,7 +2029,7 @@ try{
         sp.setAttribute('aria-hidden','true');
         setTimeout(function(){ try{ sp.remove(); }catch(e){} },560); }
       if(window.HVWorld&&HVWorld.setWarmup) HVWorld.setWarmup(false);
-      if(window.HVWorld&&HVWorld.setActive) HVWorld.setActive(true);
+      if(window.HVWorld&&HVWorld.setActive) HVWorld.setActive(worldShouldRun());
       if(window.__damplowWarmLazy) __damplowWarmLazy();
       /* v7.269: deferred house payloads (bath/kitchen/trees/
          cctv/duck/easels/clones) start only after entry, so a
@@ -3100,7 +3115,10 @@ try{
       }
       function tickInner(){
         if(entered){ if(window.HVWorld&&HVWorld.setWarmup)
-          HVWorld.setWarmup(false); world=true;
+          HVWorld.setWarmup(false);
+          if(window.HVWorld&&HVWorld.setActive)
+            HVWorld.setActive(worldShouldRun());
+          world=true;
           var cv0=document.getElementById('hvWorldCanvas');
           if(cv0&&cv0.width>40&&cv0.height>40) bootWaitDone();
           return; }
