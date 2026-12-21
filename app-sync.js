@@ -326,7 +326,7 @@ function relaySaveAndTest(){
   const before=relayCfg();
   const url=(u ? u.value : '').trim() || RELAY_URL_DEFAULT;
   const secret=(s ? s.value : '').trim() || (before && !before.guest ? before.secret : '');
-  if(!secret){ if(st) st.textContent='シークレットを入力してください（URLは入力済みです）'; return; }
+  if(!secret){ if(st) st.textContent='シークレットを入力してください'; return; }
   const unchanged=!!(before && !before.guest && before.url===url && before.secret===secret);
   storeSet(LS_RELAY, JSON.stringify({ url:url, secret:secret, verified:unchanged ? before.verified : false }));
   damplowApplyPersonalVisibility();
@@ -339,7 +339,7 @@ function relaySaveAndTest(){
     if(typeof TodoDB!=='undefined' && !TodoDB && typeof loadTodo==='function') loadTodo();
     if(currentView==='settings' && typeof renderSettings==='function') renderSettings();
     const st2=$('relaystat');
-    if(st2) st2.textContent='接続OK — この端末では Google ログインなしで同期します。';
+    if(st2) st2.textContent='接続OK — 中継で同期します。';
     renderSyncStatus();
     /* v7.06: the secret may have been entered AFTER boot had
        already tried (and failed / fallen back) to load the
@@ -366,7 +366,7 @@ function relayClear(){
   storeDel(LS_RELAY);
   damplowApplyPersonalVisibility();
   if(currentView==='settings' && typeof renderSettings==='function') renderSettings();
-  const st=$('relaystat'); if(st) st.textContent='未設定です。';
+  const st=$('relaystat'); if(st) st.textContent='未設定です（この間は端末内に保存されます）。';
   renderSyncStatus();
 }
 /* v6.95 friend share: the link carries the relay secret in the

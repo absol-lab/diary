@@ -1510,10 +1510,11 @@ function renderSettingsPanel(){
       '</div>' : '')+
       '<div class="setbox" style="margin-top:12px">'+
       '<div class="setlabel">中継（Apps Script）</div>'+
-      '<input class="textin" id="relayurl" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="中継の URL（https://script.google.com/macros/s/…）" value="'+escA(relayCfg() ? relayCfg().url : RELAY_URL_DEFAULT)+'">'+
-      '<input class="textin" id="relaysecret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="シークレット" value="'+escA(relayCfg() && !relayCfg().guest ? relayCfg().secret : '')+'" style="margin-top:8px">'+
+      '<div class="syncstat">URL は初期値のまま、シークレットだけ貼ってください。</div>'+
+      '<input class="textin" id="relayurl" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="中継の URL" value="'+escA(relayCfg() ? relayCfg().url : RELAY_URL_DEFAULT)+'">'+
+      '<input class="textin" id="relaysecret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="シークレット" value="" style="margin-top:8px">'+
       '<div class="setrow"><button class="btn primary" onclick="relaySaveAndTest()">保存して接続テスト</button>'+(relayCfg() ? '<button class="btn" onclick="relayClear()">中継を解除</button>' : '')+'</div>'+
-      '<div class="syncstat" id="relaystat">'+(relayCfg() ? (damplowPersonalVisible() ? '設定済み' : '接続確認待ち') : '未設定')+'</div>'+
+      '<div class="syncstat" id="relaystat">'+(relayCfg() ? (damplowPersonalVisible() ? '設定済みです。' : '設定済みです（接続確認待ち）。') : '未設定です（この間は端末内に保存されます）。')+'</div>'+
       '</div>'+
       (damplowPersonalVisible() ? '' : damplowOwnerLinkBoxHTML())+
       (damplowPersonalVisible() ?
