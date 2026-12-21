@@ -2107,3 +2107,37 @@ body.gbmode .textin, body.gbmode .win95-val, body.gbmode .hv-res-val{
 }
 /* v7.469 end lattice slider brown edge */
 /* v7.466 end gold-brown mode */
+
+/* v7.475 frameless standalone operation icons (Shoma
+   2026-12-21 21:28, diary header screenshot): when an icon
+   stands alone in whitespace and reads as an object by
+   itself (diary year-switch / magnifier in the header, the
+   new-entry paper-and-pencil floating at bottom right,
+   header back chevrons, Todo header menu / search / back),
+   the square frame is extra parts and noisy, so it goes.
+   Tab groups and adjacent button groups keep their frames:
+   the frame there shows selection / grouping (bottom pill nav,
+   header box/bell/gear trio, memo folder-add + edit,
+   memo search + compose, entry edit + menu, memo pin +
+   delete, Damphouse left toolbar). Tap areas and icon
+   sizes are unchanged; only frame, face and shadow go.
+   Applies in normal and gold-and-brown mode alike. */
+.roundbtn, #fab, .backbtn, .tdback,
+#view-todo .tdiconbtn, .tdbackbar .tdiconbtn,
+body.gbmode .roundbtn, body.gbmode #fab, body.gbmode .backbtn,
+body.gbmode .tdback, body.gbmode #view-todo .tdiconbtn,
+body.gbmode .tdbackbar .tdiconbtn{
+  background:transparent !important;
+  background-image:none !important;
+  border:0 !important;
+  box-shadow:none !important;
+  color:var(--text) !important;
+}
+.roundbtn:active, #fab:active, .backbtn:active, .tdback:active,
+#view-todo .tdiconbtn:active, .tdbackbar .tdiconbtn:active{
+  background:transparent !important;
+  background-image:none !important;
+  border:0 !important;
+  box-shadow:none !important;
+  opacity:.65;
+}
