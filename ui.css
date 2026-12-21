@@ -1760,3 +1760,50 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
   #hvHomeSettings > div{ margin-top:6px !important; font-size:13px !important; }
   #hvHomeSettings input[type=range]{ height:18px; }
 }
+
+/* v7.465 (Shoma 2026-12-21 17:38, via Arcanum chat): gold-and-brown
+   mode trial. Arcanum's Windows-style gold/brown was judged
+   terrible (glaring gold title bar, oversized parts, overflowing
+   text), so here only the colours change: Damplow's existing
+   Win95 form, sizes and dot icons stay exactly as they are.
+   Muted gold face, dark brown desktop, cream paper. Default off;
+   toggled in settings (body.gbmode). Photos/images untouched. */
+body.gbmode{
+  --win-face:#b99b62; --win-light:#f3e2b8; --win-hi:#e3c98f;
+  --win-shadow:#7a5a2e; --win-dark:#2e1d0a; --win-navy:#6e4f1d;
+  --win-navy2:#8a6a2f; --win-teal:#3a2612; --win-ink:#2a1a08;
+  --tex-face:#b99b62; --tex-face-on:#a8894f; --tex-paper:#f7ecd2;
+  --tex-navy:#6e4f1d; --tex-teal:#3a2612;
+  --fmt-face:#b99b62; --fmt-navy:#4a3312;
+  --fmt-raised:#f3e2b8 #2e1d0a #2e1d0a #f3e2b8;
+  --fmt-sunken:#7a5a2e #f3e2b8 #f3e2b8 #7a5a2e;
+  --fmt-checker:repeating-conic-gradient(#e3c98f 0% 25%, #b99b62 0% 50%) 0 0/2px 2px;
+  --bg:#3a2612; --bg2:#4a3312; --card:#b99b62; --card2:#a8894f;
+  --text:#2a1a08; --muted:#5c421c; --accent:#8a6a2f; --line:#7a5a2e;
+  --nav:#b99b62; --fab:#8a6a2f; --fabink:#f7ecd2; --tag:#6e4f1d;
+  background:#3a2612;
+}
+body.gbmode header.top, body.gbmode .groupcard, body.gbmode .win95-menubar{
+  background:#b99b62 !important; background-image:none !important; }
+body.gbmode .win95-titlebar, body.gbmode #simCity .sc-titlebar,
+body.gbmode .hv-vp-titlebar{
+  background:linear-gradient(90deg,#6e4f1d,#4a3312) !important;
+  background-image:linear-gradient(90deg,#6e4f1d,#4a3312) !important;
+  color:#f7ecd2 !important; }
+body.gbmode #pillnav{ background:#b99b62 !important; }
+body.gbmode #pillnav button.on, body.gbmode .win95-btn:active,
+body.gbmode .win95-tbtn:active, body.gbmode #pillnav button:active,
+body.gbmode #navData:active, body.gbmode #navBell:active,
+body.gbmode #navGear:active, body.gbmode .hv-calbtn:active{
+  background:#a8894f !important; background-image:none !important; }
+body.gbmode .textin, body.gbmode input[type="text"],
+body.gbmode input[type="search"], body.gbmode textarea,
+body.gbmode select{ background:#f7ecd2; color:#2a1a08; }
+body.gbmode .srow, body.gbmode .pillrow, body.gbmode .setbox,
+body.gbmode .card, body.gbmode .panel, body.gbmode .hv-card,
+body.gbmode .win95-window, body.gbmode .sheet, body.gbmode .win95-menubar,
+body.gbmode .hv-strip, body.gbmode .btn, body.gbmode .seg{
+  background:#b99b62 !important; background-image:none !important;
+  color:#2a1a08 !important; }
+body.gbmode .seg.on{ background:#8a6a2f !important; color:#f7ecd2 !important; }
+/* v7.465 end gold-brown mode */

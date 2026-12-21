@@ -1204,6 +1204,9 @@ function damplowLockClose(){
 }
 
 function showView(v){
+  /* v7.465: gold-brown mode class can be wiped by the world
+     builder resetting body.className; re-apply on every view. */
+  try{ document.body.classList.toggle('gbmode', localStorage.getItem('damplow.goldBrown.v1')==='1'); }catch(e){}
   /* v7.14 (Shoma 14:17): pill tabs show on the city screen;
      tapping one leaves the city (no top-right x any more).
      Locked tabs close it too, then the password gate opens. */
