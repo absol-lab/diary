@@ -10,6 +10,7 @@ function applyAppearance(){
   const tc=document.querySelector('meta[name="theme-color"]');
   if(tc) tc.setAttribute('content', damplowGoldBrown() ? '#241610' : '#008080');
   document.body.classList.toggle('gbmode', damplowGoldBrown());
+  damplowApplyGoldBrownLattice(damplowGoldBrownLatticeAB==='A' ? 100 : damplowGoldBrownLattice());
 }
 /* v7.465: gold-and-brown mode trial (Shoma 2026-12-21 17:38).
    v7.466: recoloured to a Van Dyke brown dark-brown base
@@ -19,6 +20,103 @@ function damplowGoldBrown(){ try{ return localStorage.getItem('damplow.goldBrown
 function damplowToggleGoldBrown(){
   try{ localStorage.setItem('damplow.goldBrown.v1', damplowGoldBrown() ? '0' : '1'); }catch(e){}
   applyAppearance(); renderSettingsMain();
+}
+/* v7.469: lattice amount adjustment, directly under the toggle.
+   0 = none, 100 = the v7.468 amount, 200 = denser/stronger.
+   The chosen number is saved on this device and shown in the
+   panel, so it can later become the production default. */
+let damplowGoldBrownLatticeAB='B';
+function damplowGoldBrownLatticeClamp(v){ v=Math.round(Number(v)/5)*5; return isFinite(v) ? Math.max(0,Math.min(200,v)) : 100; }
+function damplowGoldBrownLattice(){
+  try{ const v=localStorage.getItem('damplow.goldBrownLattice.v1'); return v===null ? 100 : damplowGoldBrownLatticeClamp(v); }catch(e){ return 100; }
+}
+function damplowGoldBrownLatticePreset(){
+  try{ const v=localStorage.getItem('damplow.goldBrownLatticePreset.v1'); return v===null ? null : damplowGoldBrownLatticeClamp(v); }catch(e){ return null; }
+}
+function damplowApplyGoldBrownLattice(v){
+  v=damplowGoldBrownLatticeClamp(v);
+  const b=document.body; if(!b) return v;
+  b.dataset.gbLattice=String(v);
+  if(v>0){
+    const density=v/100;
+    b.style.setProperty('--gb-lattice-x', Math.max(18,Math.round(58/density))+'px');
+    b.style.setProperty('--gb-lattice-y', Math.max(14,Math.round(42/density))+'px');
+    const strength=Math.min(1.35,Math.max(.35,density));
+    b.style.setProperty('--gb-groove','rgba(12,6,3,'+(.6*strength).toFixed(3)+')');
+    b.style.setProperty('--gb-lip','rgba(125,95,63,'+(.28*strength).toFixed(3)+')');
+    b.style.setProperty('--gb-groove-soft','rgba(23,13,7,'+(.42*strength).toFixed(3)+')');
+    b.style.setProperty('--gb-lip-soft','rgba(125,95,63,'+(.3*strength).toFixed(3)+')');
+  }
+  return v;
+}
+function damplowGoldBrownLatticeRefresh(){
+  const chosen=damplowGoldBrownLattice();
+  const shown=damplowGoldBrownLatticeAB==='A' ? 100 : chosen;
+  const range=document.getElementById('gbLatticeRange'); if(range) range.value=String(chosen);
+  const val=document.getElementById('gbLatticeValue'); if(val) val.textContent=String(shown);
+  const bval=document.getElementById('gbLatticeBValue'); if(bval) bval.textContent=String(chosen);
+  const preset=damplowGoldBrownLatticePreset();
+  const pval=document.getElementById('gbLatticePresetValue'); if(pval) pval.textContent=preset===null ? '未保存' : String(preset);
+  document.querySelectorAll('[data-gb-lattice-preset]').forEach(function(el){
+    el.classList.toggle('on', damplowGoldBrownLatticeAB==='B' && Number(el.dataset.gbLatticePreset)===chosen);
+  });
+  document.querySelectorAll('[data-gb-lattice-ab]').forEach(function(el){
+    el.classList.toggle('on', el.dataset.gbLatticeAb===damplowGoldBrownLatticeAB);
+  });
+}
+function damplowGoldBrownLatticeEnable(){
+  if(!damplowGoldBrown()){
+    try{ localStorage.setItem('damplow.goldBrown.v1','1'); }catch(e){}
+    applyAppearance();
+    const rows=document.querySelectorAll('#settingsmain .srow');
+    rows.forEach(function(r){ if(r.textContent.includes('金と茶色モード')){ const v=r.querySelector('.val'); if(v) v.textContent='オン'; } });
+  }
+}
+function damplowSetGoldBrownLattice(v){
+  v=damplowGoldBrownLatticeClamp(v);
+  try{ localStorage.setItem('damplow.goldBrownLattice.v1',String(v)); }catch(e){}
+  damplowGoldBrownLatticeAB='B';
+  damplowGoldBrownLatticeEnable();
+  damplowApplyGoldBrownLattice(v);
+  damplowGoldBrownLatticeRefresh();
+}
+function damplowGoldBrownLatticeABSet(side){
+  damplowGoldBrownLatticeAB=side==='A' ? 'A' : 'B';
+  damplowGoldBrownLatticeEnable();
+  damplowApplyGoldBrownLattice(damplowGoldBrownLatticeAB==='A' ? 100 : damplowGoldBrownLattice());
+  damplowGoldBrownLatticeRefresh();
+}
+function damplowSaveGoldBrownLatticePreset(){
+  try{ localStorage.setItem('damplow.goldBrownLatticePreset.v1',String(damplowGoldBrownLattice())); }catch(e){}
+  damplowGoldBrownLatticeRefresh();
+}
+function damplowLoadGoldBrownLatticePreset(){
+  const v=damplowGoldBrownLatticePreset(); if(v!==null) damplowSetGoldBrownLattice(v);
+}
+function damplowCopyGoldBrownLattice(btn){
+  const text='格子の量 '+damplowGoldBrownLattice();
+  const done=function(){ if(btn) btn.textContent='コピーした '+damplowGoldBrownLattice(); };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(done);
+  else done();
+}
+function damplowGoldBrownLatticePanel(){
+  const v=damplowGoldBrownLattice(), preset=damplowGoldBrownLatticePreset();
+  const presetBtn=function(n,label){ return '<button type="button" class="btn'+(damplowGoldBrownLatticeAB==='B'&&v===n?' on':'')+'" data-gb-lattice-preset="'+n+'" onclick="damplowSetGoldBrownLattice('+n+')">'+label+' '+n+'</button>'; };
+  return '<div class="gb-lattice-panel" id="gbLatticePanel">'+
+    '<div class="gb-lattice-head"><span>格子の量</span><span class="gb-lattice-value"><span id="gbLatticeValue">'+(damplowGoldBrownLatticeAB==='A'?100:v)+'</span></span></div>'+
+    '<div class="gb-lattice-note">0で格子なし、100が今まで、200で格子が増える。動かすと金と茶色モードがオンになる。</div>'+
+    '<input class="gb-lattice-range" id="gbLatticeRange" type="range" min="0" max="200" step="5" value="'+v+'" aria-label="格子の量" oninput="damplowSetGoldBrownLattice(this.value)">'+
+    '<div class="gb-lattice-scale"><span>なし 0</span><span>今まで 100</span><span>最大 200</span></div>'+
+    '<div class="gb-lattice-buttons">'+presetBtn(0,'なし')+presetBtn(50,'控えめ')+presetBtn(100,'今まで')+presetBtn(150,'多め')+presetBtn(200,'最大')+'</div>'+
+    '<div class="gb-lattice-buttons">'+
+      '<button type="button" class="btn'+(damplowGoldBrownLatticeAB==='A'?' on':'')+'" data-gb-lattice-ab="A" onclick="damplowGoldBrownLatticeABSet(\'A\')">A 変更前 100</button>'+
+      '<button type="button" class="btn'+(damplowGoldBrownLatticeAB==='B'?' on':'')+'" data-gb-lattice-ab="B" onclick="damplowGoldBrownLatticeABSet(\'B\')">B 変更後 <span id="gbLatticeBValue">'+v+'</span></button>'+
+    '</div>'+
+    '<div class="gb-lattice-buttons">'+
+      '<button type="button" class="btn" onclick="damplowSaveGoldBrownLatticePreset()">プリセット保存</button>'+
+      '<button type="button" class="btn" onclick="damplowLoadGoldBrownLatticePreset()">保存値 <span id="gbLatticePresetValue">'+(preset===null?'未保存':preset)+'</span></button>'+
+      '<button type="button" class="btn" onclick="damplowCopyGoldBrownLattice(this)">値をコピー</button>'+
+    '</div></div>';
 }
 const SICON = {
   cloud: '<img class="pxicon" style="width:26px;height:26px" src="data:image/png;base64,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" alt="" aria-hidden="true">',
@@ -571,6 +669,7 @@ function renderSettingsMain(){
     '<div class="groupcard">'+
       srow(SICON.db, '画面の質感', (window.LegacyDisplay?LegacyDisplay.label():''), "openSettingsPanel('display')")+
       srow(SICON.palette, '金と茶色モード', damplowGoldBrown() ? 'オン' : 'オフ', "damplowToggleGoldBrown()")+
+      damplowGoldBrownLatticePanel()+
     '</div>'+
     '<div class="groupcard">'+
       srow(SICON.sound, 'サウンド', 'BGM ' + Math.round(bgmVol * 100) + '%・SE ' + (soundOn ? Math.round(soundVol * 100) + '%' : 'オフ'), "openSettingsPanel('sound')")+
