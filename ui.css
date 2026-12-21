@@ -2066,29 +2066,33 @@ body.gbmode .textin, body.gbmode .win95-val, body.gbmode .hv-res-val{
 /* v7.469 end lattice slider brown edge */
 /* v7.466 end gold-brown mode */
 
-/* v7.479 (Shoma 2026-12-21 21:37 adopted all 17 toolbar/memo
-   icons; Video Player looked like it protruded in gold-and-brown
-   mode): adopted icons carry ~12px transparent margins in their
-   147px material, so at 28px the artwork matches the excluded
-   person/surveillance/weather icons instead of reading a size
-   smaller. Toolbar buttons clip to their frame, so no icon --
-   Video Player included -- can paint outside its button in
-   either mode. Memo icons 26px (search 24px in its pill). */
+/* v7.479 adopted all 17 toolbar/memo icons; v7.481 (Shoma
+   2026-12-21 21:57 "the control one and such look tiny in the
+   preview, why?"): the 147px material carried 12-22px of
+   transparent margin, so the artwork itself was only about
+   22x23px in the app. The material is now trimmed to the
+   artwork (126x126, artwork fills 97% of the frame, pixels
+   unchanged) and shown at 24px -- the same box as the
+   excluded person/surveillance/weather icons -- so the
+   artwork reads the same size as its neighbours instead of
+   a size smaller. Toolbar buttons clip to their frame, so
+   no icon can paint outside its button in either mode.
+   Memo icons 24px (search 22px in its pill). */
 .hv-cam-bar .hv-kenney-btn{ overflow:hidden; }
 .hv-cam-bar .pxicon.tb17, .hv-cam-bar .damplow-btn-icon.tb17{
-  width:28px; height:28px; }
-.hv-bgm-loadshade{ -webkit-mask-size:28px 28px,100% 100%;
-  mask-size:28px 28px,100% 100%; }
-.mfrow2 .mficon{ width:26px; height:26px; flex:0 0 26px;
+  width:24px; height:24px; }
+.hv-bgm-loadshade{ -webkit-mask-size:24px 24px,100% 100%;
+  mask-size:24px 24px,100% 100%; }
+.mfrow2 .mficon{ width:24px; height:24px; flex:0 0 24px;
   align-items:center; justify-content:center; }
-.mfrow2 + .mfrow2::before{ left:46px; }
+.mfrow2 + .mfrow2::before{ left:44px; }
 img.memo17{ display:block; object-fit:contain;
   image-rendering:pixelated; pointer-events:none;
   -webkit-user-drag:none; user-select:none; }
-.mficon img.memo17{ width:26px; height:26px; }
+.mficon img.memo17{ width:24px; height:24px; }
 .mroundbtn img.memo17, .mcomposebtn img.memo17{
-  width:26px; height:26px; margin:auto; }
-.msearchpill img.memo17{ width:24px; height:24px; flex:0 0 auto; }
+  width:24px; height:24px; margin:auto; }
+.msearchpill img.memo17{ width:22px; height:22px; flex:0 0 auto; }
 .mroundbtn, .mcomposebtn{ overflow:hidden; }
 
 /* v7.475 frameless standalone operation icons (Shoma
