@@ -44,7 +44,7 @@
   },{passive:false});
 })();
 </script>
-<meta name="app-version" content="7.460">
+<meta name="app-version" content="7.461">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -589,20 +589,23 @@ body.boot-feedback-open #pillnav,body.boot-feedback-open #fab{display:none!impor
 </style>
 </head>
 <body data-theme="sumi" data-fontsize="standard" data-fontfamily="mincho">
-<script>/* temporary boot-screens-off (Shoma
-   2026-12-19 16:27: start screen and Loading off for
-   now, restore later). Flip this one switch to false
-   to restore both screens exactly as they were; no
-   markup or boot code is removed. While it is on the
-   app auto-starts, enters as soon as the essential
-   scripts land, and the world / sync / update check
-   finish in the background. The personal-sections
-   password and the friend/unconnected personal-hidden
-   form are unchanged. */
-/* v7.421: Loading is fast again (lot payloads cut,
-   clones built in the core job), so both screens are
-   back (Shoma 2026-12-19 16:36). */
-window.DAMPLOW_BOOT_SCREENS_OFF=false;
+<script>/* v7.461 (Shoma 2026-12-21 16:08): developer devices
+   skip the opening -- no start screen, no Loading
+   screen, straight in. Public / friend devices keep
+   both screens exactly as they were. The skip reuses
+   the boot-screens-off path (auto-start, enter as soon
+   as the essential scripts land, world / sync / update
+   check finish in the background), but the START
+   password still shows and the personal-sections rule
+   (developer mode + verified owner connection) is
+   unchanged, so skipping the screens exposes nothing.
+   Decided here, before first paint, from the stored
+   mode only; a first-open device is public display
+   (v7.446) and never skips. */
+window.DAMPLOW_DEV_BOOT_SKIP=false;
+try{ window.DAMPLOW_DEV_BOOT_SKIP=
+  localStorage.getItem('damplow.appMode.v1')==='developer'; }catch(e){}
+window.DAMPLOW_BOOT_SCREENS_OFF=window.DAMPLOW_DEV_BOOT_SKIP;
 if(window.DAMPLOW_BOOT_SCREENS_OFF)document.body.classList.add('damplow-boot-screens-off');</script>
 <script>try{var r=localStorage.getItem('diaryStandalone.data.v1');if(r){var s=(JSON.parse(r)||{}).settings;if(s){document.body.dataset.theme='sumi';if(s.fontSize)document.body.dataset.fontsize=s.fontSize;if(s.fontFamily)document.body.dataset.fontfamily=s.fontFamily;}}}catch(e){}
 try{
@@ -948,7 +951,10 @@ try{
       reload=document.getElementById('bootReload'), cancelBtn=document.getElementById('bootCancel'),
       startBtn=document.getElementById('bootStart'), settingsBtn=document.getElementById('bootSettings'),
       feedbackBtn=document.getElementById('bootFeedback');
-    var bootScreensOff=!!window.DAMPLOW_BOOT_SCREENS_OFF; /* temporary */
+    var bootScreensOff=!!window.DAMPLOW_BOOT_SCREENS_OFF;
+    /* v7.461: developer skip (see the early script). The
+       screens are skipped, the START password is not. */
+    var devBootSkip=!!window.DAMPLOW_DEV_BOOT_SKIP;
     var versionEl=document.getElementById('bootVersion');
     var currentVersion=null;
     try{ var vm=document.querySelector('meta[name="app-version"]');
@@ -1002,8 +1008,9 @@ try{
         !!(relay0&&relay0.secret&&!relay0.guest);
       syncDone=!syncRequired;
     }catch(e){}
-    if(bootScreensOff){ startUnlockWanted=false;
-      startUnlockDone=true; firstLoginRequired=false; }
+    /* v7.461: even on the developer skip path the START
+       password stays (startUnlockWanted remains true);
+       only the start / Loading screens are skipped. */
     function ensureBootSync(){
       if(startUnlockBlocking()) return; /* v7.54: no sync before password */
       /* v7.137 (Shoma 2026-12-17 20:51: Loading stuck at 98%
@@ -1092,6 +1099,16 @@ try{
           startUnlockShown=false; startUnlockDone=!startUnlockWanted;
           startRequested=false;
           notifyStartUnlock();
+          /* v7.461: on the developer skip path there is no
+             title screen to return to; cancelling the
+             password brings the title screen back for this
+             visit instead of stranding the device on a
+             half-entered home screen. */
+          if(devBootSkip){
+            devBootSkip=false; bootScreensOff=false;
+            window.DAMPLOW_BOOT_SCREENS_OFF=false;
+            document.body.classList.remove('damplow-boot-screens-off');
+          }
           showHome();
           return;
         }

@@ -598,13 +598,17 @@
     return false;
   }
   /* v7.322 (Shoma 2026-12-18 16:49): background playback
-     on/off, saved per device, default ON. ON: leaving the
-     app keeps the BGM playing (audio-session hold +
-     mediaSession so iOS treats it as real playback).
-     OFF: leaving stops it, as before. */
+     on/off, saved per device. ON: leaving the app keeps
+     the BGM playing (audio-session hold + mediaSession
+     so iOS treats it as real playback). OFF: leaving
+     stops it, as before.
+     v7.461 (Shoma 2026-12-21 16:09): default OFF, both
+     developer and public. Only a saved "1" is on, so a
+     device that already chose keeps its choice and an
+     unset device starts off. */
   function bgBackground() {
-    try { return localStorage.getItem("damplow.bgmBackground.v1") !== "0"; }
-    catch (e) { return true; }
+    try { return localStorage.getItem("damplow.bgmBackground.v1") === "1"; }
+    catch (e) { return false; }
   }
   /* v7.330 (Shoma 2026-12-18 17:33): the on/off moved from
      settings > sound into the music panel itself, where
@@ -1526,30 +1530,73 @@
     } catch (e) {}
     return null;
   }
-  function signStreamUrl(name, secret) {
-    var exp = Math.floor(Date.now() / 1000) + 7 * 86400;
-    var enc = new TextEncoder();
-    return crypto.subtle.importKey("raw", enc.encode(secret),
-      { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
-      .then(function (key) {
-        return crypto.subtle.sign("HMAC", key, enc.encode(name + "." + exp));
-      }).then(function (sig) {
-        var hex = Array.prototype.map.call(new Uint8Array(sig),
-          function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
-        return BGM_STREAM_BASE + name + "?exp=" + exp + "&sig=" + hex;
-      });
+  /* Audio session (Shoma 2026-12-20): every track needs a
+     registered-device session token issued by musilabo-public
+     (only Shoma and Shuta devices can register; registration UI
+     lives in 33RPM その他 > 音源の端末登録). Same origin, so the
+     token in localStorage is shared between the two apps. A
+     device holding the relay secret auto-registers as owner.
+     No session = no stream (legacy relay load still needs the
+     secret, so friend devices get no BGM audio). */
+  var AUDIO_SESSION_KEY = "audio.session.v1";
+  function audioSessionToken() {
+    try { return localStorage.getItem(AUDIO_SESSION_KEY) || ""; }
+    catch (e) { return ""; }
   }
-  /* Resolves a stream URL, or null when this device cannot stream
-     the track (developer-only track, no relay secret, no WebCrypto)
-     -- the caller then uses the legacy load / embedded fallback. */
+  function hexOf(buf) {
+    return Array.prototype.map.call(new Uint8Array(buf),
+      function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+  }
+  var enrollPromise = null;
+  function ensureAudioSession() {
+    if (audioSessionToken()) return Promise.resolve(true);
+    if (enrollPromise) return enrollPromise;
+    var secret = streamSecret();
+    if (!secret || !window.crypto || !crypto.subtle)
+      return Promise.resolve(false);
+    enrollPromise = (function () {
+      var bytes = new Uint8Array(32); crypto.getRandomValues(bytes);
+      var token = hexOf(bytes);
+      var enc = new TextEncoder();
+      return crypto.subtle.digest("SHA-256", enc.encode(token))
+        .then(function (hashBuf) {
+          var tokenHash = hexOf(hashBuf);
+          return crypto.subtle.importKey("raw", enc.encode(secret),
+            { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
+            .then(function (key) {
+              return crypto.subtle.sign("HMAC", key,
+                enc.encode("enroll-owner." + tokenHash));
+            }).then(function (mac) {
+              return fetch("https://musilabo-public.absol-lab.workers.dev/auth/enroll-owner", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ tokenHash: tokenHash,
+                  proof: hexOf(mac), label: "Damplow" })
+              });
+            });
+        }).then(function (res) {
+          return res.json().then(function (j) {
+            if (!res.ok || !j || !j.ok) throw new Error("enroll");
+            try {
+              localStorage.setItem(AUDIO_SESSION_KEY, token);
+              localStorage.setItem("audio.session.user.v1", j.user || "shoma");
+            } catch (e) {}
+            return true;
+          });
+        }).catch(function () { return false; })
+        .then(function (ok) { enrollPromise = null; return ok; });
+    })();
+    return enrollPromise;
+  }
   function streamUrlFor(track) {
     var name = streamNameFor(track);
     if (!name) return Promise.resolve(null);
-    var secret = streamSecret();
-    if (secret && window.crypto && crypto.subtle)
-      return signStreamUrl(name, secret).catch(function () { return null; });
-    if (!track.devOnly) return Promise.resolve(BGM_STREAM_BASE + name);
-    return Promise.resolve(null);
+    var st = audioSessionToken();
+    if (st) return Promise.resolve(BGM_STREAM_BASE + name + "?st=" + st);
+    return ensureAudioSession().then(function (ok) {
+      var t = audioSessionToken();
+      return (ok && t) ? BGM_STREAM_BASE + name + "?st=" + t : null;
+    });
   }
   function loadDanubeEmbedded() {
     return (window.HV_BGM_B64
@@ -1569,7 +1616,15 @@
     /* Danube is the one track already embedded in the public app,
        so its mp3 streams unsigned; embedded copy is the fallback
        if the stream itself fails (see recoverLegacyPlayer). */
-    return Promise.resolve(BGM_STREAM_BASE + "damplow-bgm-danube.mp3");
+    var st = audioSessionToken();
+    if (st) return Promise.resolve(BGM_STREAM_BASE + "damplow-bgm-danube.mp3?st=" + st);
+    return ensureAudioSession().then(function () {
+      var t = audioSessionToken();
+      /* no session: the already-embedded copy is the fallback
+         (it has shipped in the public app all along) */
+      return t ? BGM_STREAM_BASE + "damplow-bgm-danube.mp3?st=" + t
+               : loadDanubeEmbedded();
+    });
   }
   /* v5.60 (Shoma 2026-12-15 07:57: no sound for the first
      while after opening, BGM and Video Player both). Root
@@ -1585,6 +1640,12 @@
      refusal is not a load failure, and a tap plays the
      element synchronously inside the gesture. */
   var BGM_CACHE = "damplow-bgm-v1";
+  try {
+    if (localStorage.getItem("audio.cache.purged.damplow.v1") !== "1") {
+      localStorage.setItem("audio.cache.purged.damplow.v1", "1");
+      if (window.caches) caches.delete(BGM_CACHE).catch(function () {});
+    }
+  } catch (e) {}
   /* v5.87: delete Cache Storage entries for tracks no
      longer in the list (removed track, no trace left). */
   (function purgeStaleTrackCache() {

@@ -21,7 +21,8 @@ const SICON = {
 };
 let settingsPanel=null;
 function setMannerMode(on){ if(window.HVSetMannerMode) HVSetMannerMode(on); renderSettingsPanel(); }
-function bgmBackgroundOn(){ try{ return localStorage.getItem('damplow.bgmBackground.v1')!=='0'; }catch(e){ return true; } }
+/* v7.461: default OFF both modes; only a saved '1' is on. */
+function bgmBackgroundOn(){ try{ return localStorage.getItem('damplow.bgmBackground.v1')==='1'; }catch(e){ return false; } }
 function setBgmBackground(on){
   if(window.HVBGM && HVBGM.setBackground) HVBGM.setBackground(on);
   else { try{ localStorage.setItem('damplow.bgmBackground.v1', on?'1':'0'); }catch(e){} }
