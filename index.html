@@ -44,7 +44,7 @@
   },{passive:false});
 })();
 </script>
-<meta name="app-version" content="7.457">
+<meta name="app-version" content="7.458">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -2461,8 +2461,12 @@ try{
        unsigned /asset route first; the relay stays as
        fallback for a connected device. */
     function bootAssetContent(name){
+      /* v7.458: sound/video assets need the registered-device
+         session (shared with 33RPM, same origin). */
+      var st='';
+      try{ st=localStorage.getItem('audio.session.v1')||''; }catch(e){}
       return fetch('https://damplow-bgm-stream.absol-lab.workers.dev/asset/'
-        +encodeURIComponent(name)).then(function(res){
+        +encodeURIComponent(name)+(st?('?st='+encodeURIComponent(st)):'')).then(function(res){
         if(!res.ok) throw new Error('asset HTTP '+res.status);
         return res.text();
       });

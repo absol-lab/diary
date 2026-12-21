@@ -91,7 +91,22 @@ function dampcityRelayCfg(){
 function relayReady(){ return !!dampcityRelayCfg(); }
 function relayCall(op,name){
   var c=dampcityRelayCfg();
-  if(!c) return Promise.reject(new Error('relay'));
+  /* v7.458: registered-device session asset route (33RPM form);
+     used with no relay config, and as fallback when the relay
+     refuses (e.g. pre-rotation secret still on the device). */
+  function assetCall(){
+    var st='';
+    try{ st=localStorage.getItem('audio.session.v1')||''; }catch(e){}
+    if(op!=='get'||!/^damplow-[a-z0-9._-]+\.json$/i.test(name||''))
+      return Promise.reject(new Error('relay'));
+    return fetch('https://damplow-bgm-stream.absol-lab.workers.dev/asset/'
+      +encodeURIComponent(name)+(st?('?st='+encodeURIComponent(st)):''))
+      .then(function(res){
+        if(!res.ok) throw new Error('asset HTTP '+res.status);
+        return res.text();
+      }).then(function(t){ return {ok:true,content:t}; });
+  }
+  if(!c) return assetCall();
   var asset=/^damplow-[a-z0-9._-]+\.json$/i.test(name||'')
     && !/^damplow-(feedback|bgm-|start-photo|loading-audio|diary|todo|memo|household)/i.test(name||'');
   if(!(op==='ping'||((op==='get'||op==='stat')&&asset)))
@@ -112,7 +127,8 @@ function relayCall(op,name){
     var j=JSON.parse(t);
     if(!j||!j.ok) throw new Error('relay '+(j&&j.error||'error'));
     return j;
-  },function(e){ if(timer)clearTimeout(timer); throw e; });
+  },function(e){ if(timer)clearTimeout(timer); throw e; })
+  .catch(function(e){ return assetCall().catch(function(){ throw e; }); });
 }
 /* install a guest / owner link from the URL fragment, same
    rules as Damplow: an owner config is never downgraded by a

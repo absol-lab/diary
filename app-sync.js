@@ -220,9 +220,18 @@ function relayReady(){ return !!relayCfg(); }
    sounds). Developer-only BGM and personal files are not
    on that list and come back 403, exactly as before. */
 const DAMPLOW_ASSET_BASE='https://damplow-bgm-stream.absol-lab.workers.dev/asset/';
+/* v7.458 (Shoma 2026-12-21 14:38): sound/video assets require a
+   registered-device session (33RPM form, anonymous 401). The
+   token is shared with 33RPM via localStorage (same origin);
+   start/plaza photos stay public on the Worker side. */
+function damplowAssetUrl(name){
+  let st='';
+  try{ st=localStorage.getItem('audio.session.v1')||''; }catch(e){}
+  return DAMPLOW_ASSET_BASE+encodeURIComponent(name)+(st?('?st='+encodeURIComponent(st)):'');
+}
 async function damplowPublicAssetCall(op, name){
   if(op==='stat') return { ok:true, exists:true };
-  const res=await fetch(DAMPLOW_ASSET_BASE+encodeURIComponent(name));
+  const res=await fetch(damplowAssetUrl(name));
   if(!res.ok) throw new Error('素材取得 HTTP '+res.status);
   return { ok:true, content:await res.text() };
 }
@@ -260,9 +269,25 @@ async function relayCall(op, name, content){
   try{
     res=await fetch(c.url, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body: JSON.stringify({ secret:c.secret, op:op, name:name, content:content }), signal: ctrl ? ctrl.signal : undefined });
   } finally { if(timer) clearTimeout(timer); }
-  if(!res.ok) throw new Error('中継 HTTP '+res.status);
+  /* v7.458: if the relay refuses (e.g. the device still holds
+     the pre-rotation secret), a registered device can still
+     read allowlisted sound/video assets with its session. */
+  const assetFallback=async()=>{
+    if(op==='get' && /^damplow-[a-z0-9._-]+\.json$/i.test(name||''))
+      return damplowPublicAssetCall(op, name);
+    return null;
+  };
+  if(!res.ok){
+    const fb=await assetFallback().catch(()=>null);
+    if(fb) return fb;
+    throw new Error('中継 HTTP '+res.status);
+  }
   const j=JSON.parse(await res.text());
-  if(!j || !j.ok) throw new Error('中継エラー：'+((j && j.error) || 'unknown'));
+  if(!j || !j.ok){
+    const fb=await assetFallback().catch(()=>null);
+    if(fb) return fb;
+    throw new Error('中継エラー：'+((j && j.error) || 'unknown'));
+  }
   return j;
 }
 function relayFakeRes(jsonObj, text){
