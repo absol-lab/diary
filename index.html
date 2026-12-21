@@ -44,7 +44,7 @@
   },{passive:false});
 })();
 </script>
-<meta name="app-version" content="7.499">
+<meta name="app-version" content="7.500">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -292,6 +292,19 @@ body.damplow-boot-screens-off #splash.boot{display:none!important}
 #hvBootWait{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;gap:8px;pointer-events:none;font-family:var(--win-font,'DotGothic16',sans-serif);font-size:16px;color:#222;text-align:center}
 body.gbmode #hvBootWait{color:#f6ead2}
 body.damplow-booting #hvToolbar,body.damplow-booting #fab{display:none!important}
+/* v7.500 (Shoma 2026-12-22 00:42: start screen collapsed --
+   giant icons, every view stacked): app.css/ui.css arrive as
+   boot stages, and the developer skip hides the splash, so
+   the raw unstyled shell was on screen until both sheets
+   landed (worst right after a shipment, when the ?v= change
+   forces a fresh CSS download). The shell stays hidden --
+   splash excepted -- until both sheets provably apply
+   (cssApplied sentinel in the stage loader). */
+body.damplow-css-pending{background:#008080}
+body.damplow-css-pending.gbmode{background:#241610}
+body.damplow-css-pending>*:not(#splash):not(script){visibility:hidden!important}
+body.damplow-css-pending.damplow-boot-screens-off::after{content:"広場を読み込み中…";position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-family:"DotGothic16","MS PGothic",sans-serif;font-size:16px;color:#fff;pointer-events:none}
+body.damplow-css-pending.gbmode.damplow-boot-screens-off::after{color:#f6ead2}
 #splash.boot.hide .boot-scene,#splash.boot.hide .boot-home-title{display:none!important}
 .boot-window{flex:0 1 auto;width:min(88vw,368px);max-width:100%;box-sizing:border-box;padding:3px;
   border:2px solid;border-color:#dfdfdf #000 #000 #dfdfdf;
@@ -622,7 +635,7 @@ body.boot-feedback-open #pillnav,body.boot-feedback-open #fab{display:none!impor
 #bootCancel{padding:5px 22px;font-size:15px;letter-spacing:.04em}
 </style>
 </head>
-<body data-theme="sumi" data-fontsize="standard" data-fontfamily="mincho">
+<body class="damplow-css-pending" data-theme="sumi" data-fontsize="standard" data-fontfamily="mincho">
 <script>/* v7.461 (Shoma 2026-12-21 16:08): developer devices
    skip the opening -- no start screen, no Loading
    screen, straight in. Public / friend devices keep
@@ -1734,6 +1747,11 @@ try{
       try{ if(probe) probe.remove(); }catch(e){}
       return applied;
     }
+    function cssReveal(){
+      /* v7.500: unhide the shell only once BOTH sheets apply */
+      if(cssApplied('app.css')&&cssApplied('ui.css')&&document.body)
+        document.body.classList.remove('damplow-css-pending');
+    }
     function loadStage(stage,parallel,retry){
       var url=stage.css||stage.js;
       if(!retry&&warmMap[url])
@@ -1769,10 +1787,10 @@ try{
              the link and reject, so the retry goes out with
              a cache-busting URL and repairs the SW entry. */
           l.onload=function(){
-            if(cssApplied(stage.css)){ stage.applied=true; ok(); return; }
+            if(cssApplied(stage.css)){ stage.applied=true; cssReveal(); ok(); return; }
             setTimeout(function(){
               if(settled) return;
-              if(cssApplied(stage.css)){ stage.applied=true; ok(); return; }
+              if(cssApplied(stage.css)){ stage.applied=true; cssReveal(); ok(); return; }
               try{ l.remove(); }catch(e){}
               ng(new Error(stage.css+' not applied'));
             },250);
@@ -3120,7 +3138,11 @@ try{
             HVWorld.setActive(worldShouldRun());
           world=true;
           var cv0=document.getElementById('hvWorldCanvas');
+          /* v7.500: entered before the canvas existed used to
+             stop watching here, so the loading text stayed
+             over the drawn plaza forever. Keep ticking. */
           if(cv0&&cv0.width>40&&cv0.height>40) bootWaitDone();
+          else setTimeout(tick,200);
           return; }
         if(world&&!worldWaived) return;
         var cv=document.getElementById('hvWorldCanvas');
