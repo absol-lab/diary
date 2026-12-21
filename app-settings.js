@@ -1594,7 +1594,7 @@ function renderSettingsPanel(){
       '</div>');
   }
   else if(settingsPanel==='data'){
-    const personalOps = damplowPersonalVisible() && actressUnlocked;
+    const personalOps = damplowPersonalVisible(); /* v7.462: no calculator gate on personal sections */
     p.innerHTML = panelShell('データ', dataDiagHTML()+
       (personalOps ?
       '<div class="setbox" style="margin-top:12px"><div class="setlabel">個人データの操作</div>'+

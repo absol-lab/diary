@@ -579,7 +579,8 @@ async function syncNow(reason){
           await uploadDiaryUpdate(file.id, DB);
       }
     };
-    await Promise.all([syncDiaryFile(), syncTodo(), syncMemo()]);
+    await Promise.all([syncDiaryFile(), syncTodo(), syncMemo(),
+      (typeof syncPacking==='function' ? syncPacking() : Promise.resolve(true))]);
     lastSyncAt=Date.now(); try{ localStorage.setItem('diaryStandalone.lastSyncAt', String(lastSyncAt)); }catch(e){}
     setSyncStatus('synced'); if(reason==='manual') playSound('sync');
     /* v7.137: boot sync may finish before the home/notifications

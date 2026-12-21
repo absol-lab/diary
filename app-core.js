@@ -975,7 +975,7 @@ async function actressLockSubmit(){
    is remembered and opened on unlock; 戻る cancels back to the
    current view untouched. One unlock covers all gated views for
    the session, same as the actress tab always behaved. */
-const DAMPLOW_LOCK_VIEWS = { list:1, calendar:1, search:1, entry:1, todo:1, memo:1, memolist:1, memoedit:1, memofolders:1, charm:1, money:1 };
+const DAMPLOW_LOCK_VIEWS = { list:1, calendar:1, search:1, entry:1, todo:1, memo:1, memolist:1, memoedit:1, memofolders:1, charm:1, money:1, packing:1 };
 let damplowLockPending = null;
 let damplowStartUnlockCallback = null;
 let damplowStartUnlockRequired = false; /* v7.53: first-launch login has no skip */
@@ -1072,8 +1072,8 @@ function damplowModeLabel(){
 }
 function damplowModeDetail(){
   return damplowPersonalVisible()
-    ? '日記・Todo・メモ・人間的魅力・家計簿が見える状態です。'
-    : '日記・Todo・メモ・人間的魅力・家計簿は見えない状態です。';
+    ? '日記・Todo・メモ・人間的魅力・家計簿・持ち物が見える状態です。'
+    : '日記・Todo・メモ・人間的魅力・家計簿・持ち物は見えない状態です。';
 }
 /* v7.444: developer mode without a verified owner connection
    (shortcut re-add / storage reset / friend link) hides the
@@ -1213,7 +1213,11 @@ function showView(v){
     if(!DAMPLOW_LOCK_VIEWS[currentView]) return;
     v='home';
   }
-  if(DAMPLOW_LOCK_VIEWS[v] && !actressUnlocked){ damplowLockGate(v); return; }
+  /* v7.462 (Shoma 2026-12-21 17:01): personal sections only
+     exist in developer mode with a verified owner connection,
+     so the calculator password in front of them is gone. The
+     visibility rule above is unchanged; the START password and
+     the Secret tab inside charm keep their own gates. */
   if(!DAMPLOW_LOCK_VIEWS[v] && damplowLockPending && damplowLockPending!=='__start-unlock') damplowLockClose(); /* v7.151: start login gate is not closed by init */
   if((currentView==='list' || currentView==='memolist') && v!==currentView){ scrollSave[currentView] = window.scrollY || 0; scrollWanted[currentView] = true; }
   if(currentView==='entry' && v!=='entry' && editing){ saveEdit(); }
@@ -1229,10 +1233,10 @@ function showView(v){
   }
   if(v!=='entry' && v!=='memoedit' && v!=='memofolders' && v!=='memolist') prevView = (v==='search') ? prevView : v;
   currentView=v;
-  ['home','list','calendar','todo','memo','search','entry','memoedit','memofolders','memolist','settings','charm','money','assets'].forEach(x=>{ $('view-'+x).classList.toggle('active', x===v); });
+  ['home','list','calendar','todo','memo','search','entry','memoedit','memofolders','memolist','settings','charm','money','packing','assets'].forEach(x=>{ $('view-'+x).classList.toggle('active', x===v); });
   const _pn=$('pillnav');
   if(_pn){
-    _pn.style.display = (['home','list','calendar','todo','memo','charm','money','settings','assets'].includes(v)) ? 'flex' : 'none';
+    _pn.style.display = (['home','list','calendar','todo','memo','charm','money','packing','settings','assets'].includes(v)) ? 'flex' : 'none';
     _pn.querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.nav===v));
   }
   $('fab').style.display = (damplowPersonalVisible() && (v==='list'||v==='calendar')) ? 'flex' : 'none';
@@ -1253,6 +1257,7 @@ function showView(v){
   }
   if(v==='charm'){ if(typeof renderHumor==='function') renderHumor(); else __damplowLazy('charm').then(()=>{ if(currentView==='charm' && typeof renderHumor==='function') renderHumor(); }).catch(()=>{}); }
   if(v==='money') mnEnterMoney();
+  if(v==='packing' && typeof renderPacking==='function') renderPacking();
   if(v==='assets'){ if(typeof azRender==='function') azRender(); else __damplowLazy('assets').then(()=>{ if(currentView==='assets' && typeof azRender==='function') azRender(); }).catch(()=>{}); }
   { const g=$('navGear'); if(g) g.classList.toggle('on', v==='settings'); const dn=$('navData'); if(dn) dn.classList.toggle('on', v==='assets'); }
   document.body.classList.toggle('home-mode', v==='home');
