@@ -40,7 +40,7 @@
 </head>
 <body>
 <h1>JARVIS</h1>
-<div class="sub">試作 v0.3 ｜ 段階1：軽い道具つき</div>
+<div class="sub">試作 v0.3.1 ｜ 段階1：軽い道具つき</div>
 
 <div id="videoWrap">
   <video id="cam" autoplay playsinline muted></video>
@@ -52,6 +52,9 @@
   <button id="flipBtn">カメラ切替</button>
   <button id="stopBtn" disabled>終了</button>
 </div>
+<div class="row" id="pipRow" hidden>
+  <button id="pipBtn">小窓表示（ピクチャ・イン・ピクチャ）を試す</button>
+</div>
 
 <div id="jobs" aria-live="polite"></div>
 <div id="log"></div>
@@ -62,6 +65,10 @@
 （無料枠の会話はGoogleの製品改善に使われる扱い）。
 無料枠は1日20回程度まで。リンクの有効期限は発行から30分、開始できるのは発行から10分以内・1回だけ。
 切れたらClaudeに新しいリンクを頼んでほしい。
+会話中は画面が自動で消えないようにする（対応端末のみ）。ただし画面ロックや
+他アプリへの切替では、iPhoneの仕様でマイクとこのページの処理が止まる。
+戻ってくれば再開を試みるが、真のバックグラウンド会話にはネイティブアプリが要る。
+小窓表示が使える端末では、他アプリを見ながら小窓を残せるか試せる（会話が続く保証はない）。
 </p>
 
 <script>
@@ -430,6 +437,7 @@ let adapter = null, stream = null, audioCtx = null, micNode = null, micSource = 
 let facing = "user", videoTimer = null, playAt = 0, playSources = [];
 let curMe = null, curAi = null;
 let tokenSpent = false, sessionLive = false;
+let wakeLock = null, wakeLockWarned = false;
 
 const JOB_TEXT = { accepted: "受付", running: "実行中", done: "完了", failed: "失敗" };
 const jobRows = new Map();
@@ -528,6 +536,110 @@ function markTokenSpent() {
   $("startBtn").textContent = "新しいリンクが必要";
 }
 
+// ---- バックグラウンド近似策（v0.3.1） ----
+// iOS Safari/PWAでは画面ロック・他アプリ切替でマイクとJSが止まるのが
+// OS仕様で、Webページ側では真のバックグラウンド音声会話はできない。
+// ここでやるのは近似まで: 画面を消えにくくする、小窓を試す、
+// 戻ってきたら正直に状態を出して再開を試みる。
+async function acquireWakeLock() {
+  if (!sessionLive || document.hidden || wakeLock) return;
+  if (!("wakeLock" in navigator)) {
+    if (!wakeLockWarned) {
+      wakeLockWarned = true;
+      addLine("sys", "この端末では画面を消えにくくする機能（Wake Lock）が使えない。自動ロックで画面が消えると会話は一時停止する。");
+    }
+    return;
+  }
+  try {
+    wakeLock = await navigator.wakeLock.request("screen");
+    wakeLock.addEventListener("release", () => { wakeLock = null; });
+    addLine("sys", "画面が自動で消えないようにした（会話中のみ）。");
+  } catch (e) {
+    wakeLock = null;
+    addLine("sys", "画面を消えにくくできなかった（" + ((e && e.name) || "不明なエラー") + "）。自動ロックで画面が消えると会話は一時停止する。");
+  }
+}
+async function releaseWakeLock() {
+  if (!wakeLock) return;
+  const lock = wakeLock; wakeLock = null;
+  try { await lock.release(); } catch {}
+}
+function pipActive() {
+  const v = $("cam");
+  return document.pictureInPictureElement === v ||
+    v.webkitPresentationMode === "picture-in-picture";
+}
+function pipSupported() {
+  const v = $("cam");
+  return (document.pictureInPictureEnabled && typeof v.requestPictureInPicture === "function") ||
+    (v.webkitSupportsPresentationMode &&
+     typeof v.webkitSupportsPresentationMode === "function" &&
+     v.webkitSupportsPresentationMode("picture-in-picture") &&
+     typeof v.webkitSetPresentationMode === "function");
+}
+async function togglePip() {
+  const v = $("cam");
+  try {
+    if (pipActive()) {
+      if (document.pictureInPictureElement) await document.exitPictureInPicture();
+      else v.webkitSetPresentationMode("inline");
+      addLine("sys", "小窓表示を閉じた。");
+      return;
+    }
+    if (!stream) { addLine("sys", "小窓表示は、開始してカメラが映ってから試してほしい。"); return; }
+    if (document.pictureInPictureEnabled && typeof v.requestPictureInPicture === "function")
+      await v.requestPictureInPicture();
+    else if (typeof v.webkitSetPresentationMode === "function")
+      v.webkitSetPresentationMode("picture-in-picture");
+    else throw new Error("この端末では小窓表示が使えない");
+    addLine("sys", "小窓表示を試みた。他アプリへ移っても会話が続くかは端末次第で、保証はない。止まったらこのページに戻ってきてほしい。");
+  } catch (e) {
+    addLine("sys", "小窓表示に失敗した（" + ((e && e.name) || (e && e.message) || "不明なエラー") + "）。この端末では使えない可能性がある。");
+  }
+}
+function stopVideo() {
+  if (videoTimer) clearInterval(videoTimer), videoTimer = null;
+}
+document.addEventListener("visibilitychange", async () => {
+  if (!sessionLive) return;
+  if (document.hidden) {
+    if (pipActive()) {
+      addLine("sys", "小窓表示のまま他アプリへ移った。送信の継続を試みるが、止まる可能性がある。");
+      return;
+    }
+    stopVideo();
+    setStatus("一時停止中（バックグラウンド）", "err");
+    addLine("sys", "バックグラウンドでは一時停止する（iPhoneの仕様）。映像送信を止めた。戻ると再開を試みる。");
+    return;
+  }
+  // 前面復帰
+  addLine("sys", "戻ってきた。再開を試みる。");
+  if (!adapter || !adapter.live) {
+    sessionLive = false;
+    setStatus("切断", "err");
+    addLine("sys", "バックグラウンド中に接続が切れていた。再開には新しいリンクが必要。Claudeに頼んでほしい。");
+    cleanupConnection();
+    markTokenSpent();
+    return;
+  }
+  try { if (audioCtx) await audioCtx.resume(); } catch {}
+  const oldStream = stream;
+  const camOk = await ensureCamera();
+  if (camOk && stream !== oldStream) {
+    // トラックが死んでいて取り直した場合はマイク配線も張り直す
+    if (micNode) micNode.disconnect(), micNode = null;
+    if (micSource) micSource.disconnect(), micSource = null;
+    startMic();
+    addLine("sys", "カメラ／マイクを取り直した。");
+  }
+  startVideo();
+  await acquireWakeLock();
+  setStatus("聞いてる", "on");
+  addLine("sys", camOk
+    ? "再開した。話しかけてみて。"
+    : "接続は生きているがカメラ／マイクを開けなかった。許可を確認してほしい。");
+});
+
 async function start() {
   if (tokenSpent) {
     addLine("sys", "このリンクは使い終わっている。Claudeに新しいリンクを頼んでほしい。");
@@ -550,6 +662,7 @@ async function start() {
       $("stopBtn").disabled = false;
       addLine("sys", "接続した。話しかけてみて。時刻・計算・Wikipedia検索・試験メモが使える。");
       startMic(); startVideo();
+      acquireWakeLock();
       adapter.sendText("接続したよ。一言だけ挨拶して。");
     },
     onClose(code) {
@@ -586,6 +699,7 @@ function startMic() {
   const inRate = audioCtx.sampleRate;
   micNode.onaudioprocess = e => {
     if (!adapter || !adapter.live) return;
+    if (document.hidden && !pipActive()) return; // 背面では無駄送信しない
     const input = e.inputBuffer.getChannelData(0);
     const ratio = inRate / 16000, outLen = Math.floor(input.length / ratio);
     const pcm = new Int16Array(outLen);
@@ -603,6 +717,7 @@ function startVideo() {
   const canvas = document.createElement("canvas");
   const send = () => {
     if (!adapter || !adapter.live) return;
+    if (document.hidden && !pipActive()) return; // 背面では無駄送信しない
     const v = $("cam");
     if (!v.videoWidth) return;
     canvas.width = 640; canvas.height = Math.round(640 * v.videoHeight / v.videoWidth);
@@ -636,7 +751,8 @@ function stopPlayback() {
 
 // 接続だけを片付ける。カメラのトラックは止めない（プレビューを残す）。
 function cleanupConnection(closeAdapter = false) {
-  if (videoTimer) clearInterval(videoTimer), videoTimer = null;
+  stopVideo();
+  releaseWakeLock();
   if (micNode) micNode.disconnect(), micNode = null;
   if (micSource) micSource.disconnect(), micSource = null;
   stopPlayback();
@@ -646,6 +762,11 @@ function cleanupConnection(closeAdapter = false) {
 }
 
 $("startBtn").onclick = start;
+// 小窓表示が使える端末でだけボタンを出す（使えない端末では出さない）。
+if (pipSupported()) {
+  $("pipRow").hidden = false;
+  $("pipBtn").onclick = togglePip;
+}
 $("stopBtn").onclick = () => {
   sessionLive = false;
   cleanupConnection(true);
