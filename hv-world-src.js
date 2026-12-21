@@ -13642,6 +13642,55 @@ function updateGiantOrbit(clone, dt, now) {
      are baked into clips on the Mixamo skeleton (build script:
      hv-blender/shoma-rig/build_glb.py) and blended by weight
      like the other fighters. Payload hv-person5-b64.js. */
+  /* v7.464 (Shoma 2026-12-21 17:34): everybody walks and
+     runs with a random gait. Candidates from the M3 comparison
+     (Mesh2Motion CC0, damplow-gait-m3): walks Walking /
+     GaitWalk / GaitWalkRelaxed / GaitWalkFormal, runs GaitJog /
+     GaitRunFemale / GaitRunAnime / GaitSprint, all merged into
+     the person5 payload with hip lifts baked in (Jog +4.5cm,
+     RunAnime +6cm, Sprint +3cm floor-penetration correction).
+     Each ground body is dealt one walk and one run at load
+     (personality), and each trip rolls walk vs run. Clip
+     speedRatio is always body speed / natural foot speed, so
+     the planted foot does not slip; run cruise is capped
+     below the clip natural speed for the lot size. */
+  var GAIT_WALKS = [["Walking", 0.85], ["GaitWalk", 0.73],
+    ["GaitWalkRelaxed", 0.88], ["GaitWalkFormal", 0.73]];
+  var GAIT_RUNS = [["GaitJog", 4.54], ["GaitRunFemale", 3.99],
+    ["GaitRunAnime", 5.02], ["GaitSprint", 7.12]];
+  function gaitPick(list) {
+    return list[Math.floor(Math.random() * list.length)];
+  }
+  function gaitGround(c) {
+    return !c.laughHome && c.persona !== "giant" &&
+      c.persona !== "flyer";
+  }
+  function gaitHeightScale(p) {
+    return Math.min(1, (p.height || 1.86) / 1.86);
+  }
+  /* Put a body into walk or run gait for the coming trip:
+     sets the clip, its natural foot speed at this body size,
+     and the cruise speed the trip will aim for. */
+  function gaitSet(p, run) {
+    if (!p.gaitWalk) return;
+    var g = run ? p.gaitRun : p.gaitWalk;
+    p.gaitMode = run ? "run" : "walk";
+    if (!(p.key === "housePervert" && !run)) {
+      p.walkClip = g[0];
+      p.walkNatural = g[1] * gaitHeightScale(p);
+    }
+    if (run) {
+      p.cruise = p.miniHome ? p.cruiseBase
+        : Math.min(4.6, g[1] * 0.78) *
+          (p.key === "houseKid" ? 0.62 : 1);
+    } else if (p.cruiseBase) p.cruise = p.cruiseBase;
+  }
+  function gaitRoll(p) {
+    var runP = p.miniHome ? 1
+      : p.key === "houseKid" ? 0.45
+      : p.key === "housePervert" ? 0.2 : 0.3;
+    gaitSet(p, Math.random() < runP);
+  }
   var person5Root = new TransformNode("person5", scene);
   var person5 = {
     x: LOT_MODE ? 18 : CAMP_CHAIRS[6].x, z: LOT_MODE ? 7 : CAMP_CHAIRS[6].z, dir: CAMP_CHAIRS[6].dir,
@@ -13652,12 +13701,20 @@ function updateGiantOrbit(clone, dt, now) {
     readPhase: null, readUntil: 0, readBlend: 0, sitBlend: 1,
     reachBlend: 0, flipStart: 0, nextFlip: 0, flips: 0,
     _camp: !LOT_MODE, _campChair: 6, _campSit: !LOT_MODE, _campPending: null,
-    _rootY: 0
+    _rootY: 0, key: "person5", height: 1.86,
+    gaitWalk: gaitPick(GAIT_WALKS), gaitRun: gaitPick(GAIT_RUNS),
+    gaitMode: "walk", walkClip: "Walking", walkNatural: 0.85
   };
+  person5.walkClip = person5.gaitWalk[0];
+  person5.walkNatural = person5.gaitWalk[1];
   var p5Node = null, p5Ready = false, p5Error = null, p5Mesh = null;
   var p5PayloadB64 = null, p5MaterialsByName = {};
   var houseConstantines = HOUSE_CLONES.map(function (c, i) {
+    var gaitWalk = gaitGround(c) ? gaitPick(GAIT_WALKS) : null;
+    var gaitRun = gaitGround(c) ? gaitPick(GAIT_RUNS) : null;
+    var gaitScale = Math.min(1, (c.height || 1.86) / 1.86);
     return { key: c.key, _key: c.key, clip: c.clip,
+      gaitWalk: gaitWalk, gaitRun: gaitRun, gaitMode: "walk",
       player: !!c.player, remote: !!c.remote,
       _mp: null, _mpName: "", _mpAt: 0,
       persona: c.persona || "constantine", light: !!c.light,
@@ -13667,8 +13724,10 @@ function updateGiantOrbit(clone, dt, now) {
       height: c.height || 1.86, camY: c.camY || 1.25,
       camRadius: c.camRadius || 2.8, scale: c.scale || null,
       tint: c.tint || null, repertoire: c.repertoire || null,
-      walkClip: c.walkClip || "Walking",
-      walkNatural: c.walkNatural || 0.85,
+      walkClip: gaitWalk && c.key !== "housePervert"
+        ? gaitWalk[0] : (c.walkClip || "Walking"),
+      walkNatural: gaitWalk && c.key !== "housePervert"
+        ? gaitWalk[1] * gaitScale : (c.walkNatural || 0.85),
       cruiseBase: c.cruise || 0.8,
       x: c.x, z: c.z, dir: c.dir,
       room: c.room, ready: false, error: null, root: null, node: null,
@@ -13773,7 +13832,7 @@ function updateGiantOrbit(clone, dt, now) {
   var p5TransformNodes = [], p5Skeleton = null;
   function loadPerson5() {
     function getB64() { return window.HV_PERSON5_B64 ? Promise.resolve(window.HV_PERSON5_B64)
-      : fetch("hv-person5-b64.js?v=7411").then(function (r) {
+      : fetch("hv-person5-b64.js?v=7464").then(function (r) {
           if (!r.ok) throw new Error("person5 " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_PERSON5_B64; }); }
@@ -13972,7 +14031,9 @@ function updateGiantOrbit(clone, dt, now) {
     var wanted;
     if (clone.light) {
       wanted = [];
-      [clone.clip, "Idle", "Walking"].concat(
+      [clone.clip, "Idle", "Walking",
+        clone.gaitWalk && clone.gaitWalk[0],
+        clone.gaitRun && clone.gaitRun[0]].concat(
         clone.repertoire || []).forEach(function (n) {
           if (wanted.indexOf(n) < 0) wanted.push(n);
         });
@@ -14103,7 +14164,7 @@ function updateGiantOrbit(clone, dt, now) {
     var goal = clonePointNear(clone, target,
       kind === "tease" ? 1.18 : 2.05);
     if (!goal || !setPath(clone, goal)) return false;
-    clone.cruise = clone.cruiseBase;
+    gaitSet(clone, false);
     clone._social = { kind: kind, target: target, phase: "go" };
     clone._socialUntil = now + 16000;
     return true;
@@ -14115,7 +14176,8 @@ function updateGiantOrbit(clone, dt, now) {
         z: clone.z + Math.sin(a) * d };
       if (clearPoint(goal.x, goal.z, false) &&
           setPath(clone, goal)) {
-        clone.cruise = clone.key === "houseKid" ? 1.18 : 0.72;
+        gaitSet(clone, true);
+        clone.cruise *= 0.8;
         clone._social = { kind: "flee", target: from, phase: "go" };
         clone._socialUntil = now + 12000;
         return true;
@@ -14601,7 +14663,7 @@ function updateGiantOrbit(clone, dt, now) {
           if (cloneFleeFrom(clone, social.target, now))
             walking = true;
         } else if (clone.miniHome) {
-          clone.cruise = clone.cruiseBase;
+          gaitSet(clone, true);
           setPath(clone, pickDest(clone));
           walking = true;
         } else if (!pyrPinned && (clone.key === "houseKid" ||
@@ -14610,7 +14672,7 @@ function updateGiantOrbit(clone, dt, now) {
             cloneStartSocial(clone, now)) {
           walking = true;
         } else if (!pyrPinned && Math.random() < 0.55) { // purposeful trips
-          clone.cruise = clone.cruiseBase;
+          gaitRoll(clone);
           setPath(clone, pickDest(clone));
           walking = true;
         } else {
@@ -14654,7 +14716,8 @@ function updateGiantOrbit(clone, dt, now) {
             Math.min(maxTurn, angDiff(want, clone.dir)));
           steerAvoid(clone, want, dt);
           var stopDist = clone.speedCur * clone.speedCur /
-            (clone.miniHome ? 14 : 1.5) + 0.12;
+            (clone.miniHome ? 14
+              : clone.gaitMode === "run" ? 6 : 1.5) + 0.12;
           clone.speedGoal = distGoal < stopDist
             ? Math.max(clone.path.length
                 ? (clone.miniHome ? 2.2 : 0.38) : 0,
@@ -14739,8 +14802,10 @@ function updateGiantOrbit(clone, dt, now) {
           -Math.sin(clone._rotY));
       }
       var accel = clone.speedGoal > clone.speedCur
-        ? (clone.miniHome ? 7 : 0.55)
-        : (clone.miniHome ? 9 : 0.85);
+        ? (clone.miniHome ? 7
+          : clone.gaitMode === "run" ? 2.2 : 0.55)
+        : (clone.miniHome ? 9
+          : clone.gaitMode === "run" ? 3.0 : 0.85);
       clone.speedCur += Math.max(-accel * dt,
         Math.min(accel * dt, clone.speedGoal - clone.speedCur));
       if (clone.speedCur < 0.001 && clone.speedGoal === 0)
@@ -14872,7 +14937,7 @@ function updateGiantOrbit(clone, dt, now) {
     var idleW = Math.max(0, rest - readSitW - reachW - digW);
     var tiredW = (lifeState.people.person5.sleepy > 75 && p5Clips.Tired)
       ? idleW : 0;
-    var W = { Walking: walkW, Idle: idleW - tiredW, Dig: digW,
+    var W = { Idle: idleW - tiredW, Dig: digW,
       ReadSit: readSitW,
       Reach: reachW, Guard: 0, Punch_Left: 0, Punch_Right: 0,
       Kick_Right: 0, HitRecieve: 0, HitRecieve_2: 0,
@@ -14881,20 +14946,24 @@ function updateGiantOrbit(clone, dt, now) {
       Sleep: 0, Consume: 0, WalkCarry: 0, Tired: tiredW,
       FoldArms: 0, HitKnockback: 0, SitEnter: 0, SitExit: 0, OpenDoor: doorW,
       Taunt: 0, Guitar: 0, Charleston: 0 };
+    W[p.walkClip || "Walking"] = walkW;
     Object.keys(W).forEach(function (k) {
       var g = p5Clips[k];
       if (!g) return;
       if (!g.isPlaying) g.start(true, 1.0);
       g.setWeightForAllAnimatables(W[k]);
     });
-    if (p5Clips.Walking)
-      p5Clips.Walking.speedRatio = Math.max(0.05, navAnim(p) / P5_WALK_NATURAL);
+    if (p5Clips[p.walkClip])
+      p5Clips[p.walkClip].speedRatio = Math.max(0.05,
+        navAnim(p) / (p.walkNatural || P5_WALK_NATURAL));
     if (p5Clips.DrunkWalk)
       p5Clips.DrunkWalk.speedRatio = Math.max(0.05, navAnim(p) / 0.8);
     p._clipWeights = W;
   }
   function startTrip5(goal, raw) {
-    person5.cruise = 0.74 + Math.random() * 0.32;
+    gaitRoll(person5);
+    if (person5.gaitMode !== "run")
+      person5.cruise = 0.74 + Math.random() * 0.32;
     return     setPath(person5, goal, raw);
   }
   // v5.00 reading behaviour: walk to the study bookshelf, take a
@@ -15322,7 +15391,7 @@ function updateGiantOrbit(clone, dt, now) {
         });
       },
       trip: function (goal) {
-        c.cruise = c.cruiseBase; setPath(c, goal); } };
+        gaitRoll(c); setPath(c, goal); } };
   }
   var FIGHTERS = [
     { key: "constantine2", p: person3, root: person3Root, sync: person3PlanToWorld,
@@ -23887,6 +23956,15 @@ function updateGiantOrbit(clone, dt, now) {
     var doorDw = ((p._doorHold ||
       (p._doorPlayUntil && now < p._doorPlayUntil)) &&
       p.clips && p.clips.OpenDoor) ? 0.92 : 0;
+    /* v7.464: a possessed ground body switches to its dealt
+       run gait once it is actually moving at run speed, and
+       back to its walk gait when it slows (hysteresis). */
+    if (p.gaitWalk && !isGiant(p) && !isSkyFlyer(p)) {
+      if (p.gaitMode !== "run" && p.speedCur > 1.7)
+        gaitSet(p, true);
+      else if (p.gaitMode === "run" && p.speedCur < 1.2)
+        gaitSet(p, false);
+    }
     // v7.394: same DrunkWalk arm-cross as person5 -- the
     // pervert clone's walkClip is DrunkWalk, so controlling
     // him walked with one arm straight across the body.
@@ -24730,6 +24808,9 @@ function updateGiantOrbit(clone, dt, now) {
         speed: +person5.speedCur.toFixed(2), ready: p5Ready, error: p5Error,
         pose: person5.poseName, poseW: +person5.poseW.toFixed(2),
         clips: Object.keys(p5Clips), clipWeights: person5._clipWeights || null,
+        gaitWalk: person5.gaitWalk ? person5.gaitWalk[0] : null,
+        gaitRun: person5.gaitRun ? person5.gaitRun[0] : null,
+        gaitMode: person5.gaitMode || null, walkClip: person5.walkClip,
         armL: person5._armL != null ? +person5._armL.toFixed(2) : null,
         armR: person5._armR != null ? +person5._armR.toFixed(2) : null,
         legL: person5._legL != null ? +person5._legL.toFixed(2) : null,
@@ -24949,6 +25030,9 @@ function updateGiantOrbit(clone, dt, now) {
         var primary = c.clips[c.clip];
         var drop = c.clips.DropKick;
         return { key: c.key, clip: c.clip,
+          gaitWalk: c.gaitWalk ? c.gaitWalk[0] : null,
+          gaitRun: c.gaitRun ? c.gaitRun[0] : null,
+          gaitMode: c.gaitMode || null, walkClip: c.walkClip,
           currentClip: c._cur || c.clip, persona: c.persona,
           height: c.height, camY: c.camY, camRadius: c.camRadius,
           scale: c.scale, cruise: c.cruise,
