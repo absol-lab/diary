@@ -2284,8 +2284,8 @@ function syncTools(){
   weatherModeBtn.setAttribute("data-weather-id",_wx2.id);
   weatherModeBtn.innerHTML=(window.damplowWeatherSim&&
    damplowWeatherSim.buttonIconHtml)
-   ?damplowWeatherSim.buttonIconHtml(_wx2)
-   :'<span data-weather-icon="cloud" style="display:block;width:32px;height:32px"></span>';
+   ?damplowWeatherSim.buttonIconHtml(_wx2,30)
+   :'<span data-weather-icon="cloud" style="display:block;width:30px;height:30px"></span>';
  }
  weatherModeBtn.classList.toggle("on",_wx2.id!=="real");
  weatherModeBtn.setAttribute("aria-pressed",
