@@ -1965,6 +1965,44 @@ body.gbmode .packing-title{ color:#efe3d0 !important; }
    left edge in the same dark groove colour, check border
    stays the brighter muted cream instead of dull brown. */
 body.gbmode #view-packing .packingrow::after{ background:#241610; }
+/* v7.499 normal-mode packing rows are ordinary grey (Shoma
+   2026-12-22 00:07: gold-brown rows read well, normal teal rows
+   sink; "普通に灰色でええんちゃうかな", adopted 00:25).
+   Rows were transparent on teal; now opaque Win95 grey faces
+   with black names, dark-grey check/x, mid-grey divider.
+   Gold-brown mode is not touched (body:not(.gbmode) only). */
+body:not(.gbmode) #view-packing .packing-title,
+body:not(.gbmode) #view-packing .packingcat{
+  color:#000 !important;
+}
+body:not(.gbmode) #view-packing .packing-count{
+  color:#202020 !important;
+}
+body:not(.gbmode) #view-packing .packingrow{
+  background:#c0c0c0 !important;
+  background-image:none !important;
+  color:#000 !important;
+}
+body:not(.gbmode) #view-packing .packingrow::after{
+  background:#808080 !important;
+}
+body:not(.gbmode) #view-packing .packingname{
+  color:#000 !important;
+}
+body:not(.gbmode) #view-packing .packingrow.done .packingname{
+  color:#404040 !important;
+}
+body:not(.gbmode) #view-packing .packingcheck{
+  border-color:#404040 !important;
+}
+body:not(.gbmode) #view-packing .packingdel{
+  color:#404040 !important;
+}
+body:not(.gbmode) #view-packing .packingreset{
+  background:#c0c0c0 !important;
+  border-color:#808080 !important;
+  color:#000 !important;
+}
 body.gbmode .hv-scstrip .hv-top-env{
   background:#3d2a1a !important; background-image:none !important;
   color:#efe3d0 !important; }
