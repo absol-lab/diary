@@ -2012,13 +2012,16 @@ body.gbmode[data-gb-lattice="0"] .pillrow{
    DAMPLOW header letters. Test settings stay together:
    mode toggle, lattice bar, then text colour. */
 body.gbmode{
-  --gb-kinari:#e9dcc2; --gb-kinari-muted:#d3bf9f;
+  --gb-kinari:#f6ead2; --gb-kinari-muted:#e2d0ae;
   --text:var(--gb-kinari); --win-ink:var(--gb-kinari);
   --muted:var(--gb-kinari-muted); --ink:var(--gb-kinari);
-  --ink35:#c3ad8a; color:var(--gb-kinari);
+  --ink35:#d8c29c; color:var(--gb-kinari);
 }
 body.gbmode[data-gb-text="damplow"]{
   --gb-kinari:#f6ead2; --gb-kinari-muted:#e2d0ae; --ink35:#d8c29c;
+}
+body.gbmode[data-gb-text="kinari"]{
+  --gb-kinari:#e9dcc2; --gb-kinari-muted:#d3bf9f; --ink35:#c3ad8a;
 }
 body.gbmode header.top, body.gbmode #pillnav, body.gbmode .groupcard,
 body.gbmode .card, body.gbmode .panel, body.gbmode .setbox,
