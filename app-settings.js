@@ -22,11 +22,15 @@ function damplowToggleGoldBrown(){
   applyAppearance(); renderSettingsMain();
 }
 /* v7.469: lattice amount adjustment, directly under the toggle.
-   0 = none, 100 = the v7.468 amount, 200 = denser/stronger.
+   v7.470 (Shoma 18:15): finer than before and the bar is
+   reversed. The saved number keeps its meaning: 0 = none,
+   100 = the v7.468 amount, 400 = finest. On the bar, left
+   is the maximum (finest) and the right end is 0 (none),
+   so the slider element value is 400 minus the amount.
    The chosen number is saved on this device and shown in the
    panel, so it can later become the production default. */
 let damplowGoldBrownLatticeAB='B';
-function damplowGoldBrownLatticeClamp(v){ v=Math.round(Number(v)/5)*5; return isFinite(v) ? Math.max(0,Math.min(200,v)) : 100; }
+function damplowGoldBrownLatticeClamp(v){ v=Math.round(Number(v)/5)*5; return isFinite(v) ? Math.max(0,Math.min(400,v)) : 100; }
 function damplowGoldBrownLattice(){
   try{ const v=localStorage.getItem('damplow.goldBrownLattice.v1'); return v===null ? 100 : damplowGoldBrownLatticeClamp(v); }catch(e){ return 100; }
 }
@@ -39,8 +43,8 @@ function damplowApplyGoldBrownLattice(v){
   b.dataset.gbLattice=String(v);
   if(v>0){
     const density=v/100;
-    b.style.setProperty('--gb-lattice-x', Math.max(18,Math.round(58/density))+'px');
-    b.style.setProperty('--gb-lattice-y', Math.max(14,Math.round(42/density))+'px');
+    b.style.setProperty('--gb-lattice-x', Math.max(8,Math.round(58/density))+'px');
+    b.style.setProperty('--gb-lattice-y', Math.max(6,Math.round(42/density))+'px');
     const strength=Math.min(1.35,Math.max(.35,density));
     b.style.setProperty('--gb-groove','rgba(12,6,3,'+(.6*strength).toFixed(3)+')');
     b.style.setProperty('--gb-lip','rgba(125,95,63,'+(.28*strength).toFixed(3)+')');
@@ -52,7 +56,7 @@ function damplowApplyGoldBrownLattice(v){
 function damplowGoldBrownLatticeRefresh(){
   const chosen=damplowGoldBrownLattice();
   const shown=damplowGoldBrownLatticeAB==='A' ? 100 : chosen;
-  const range=document.getElementById('gbLatticeRange'); if(range) range.value=String(chosen);
+  const range=document.getElementById('gbLatticeRange'); if(range) range.value=String(400-chosen); /* v7.470: bar reversed */
   const val=document.getElementById('gbLatticeValue'); if(val) val.textContent=String(shown);
   const bval=document.getElementById('gbLatticeBValue'); if(bval) bval.textContent=String(chosen);
   const preset=damplowGoldBrownLatticePreset();
@@ -104,10 +108,10 @@ function damplowGoldBrownLatticePanel(){
   const presetBtn=function(n,label){ return '<button type="button" class="btn'+(damplowGoldBrownLatticeAB==='B'&&v===n?' on':'')+'" data-gb-lattice-preset="'+n+'" onclick="damplowSetGoldBrownLattice('+n+')">'+label+' '+n+'</button>'; };
   return '<div class="gb-lattice-panel" id="gbLatticePanel">'+
     '<div class="gb-lattice-head"><span>格子の量</span><span class="gb-lattice-value"><span id="gbLatticeValue">'+(damplowGoldBrownLatticeAB==='A'?100:v)+'</span></span></div>'+
-    '<div class="gb-lattice-note">0で格子なし、100が今まで、200で格子が増える。動かすと金と茶色モードがオンになる。</div>'+
-    '<input class="gb-lattice-range" id="gbLatticeRange" type="range" min="0" max="200" step="5" value="'+v+'" aria-label="格子の量" oninput="damplowSetGoldBrownLattice(this.value)">'+
-    '<div class="gb-lattice-scale"><span>なし 0</span><span>今まで 100</span><span>最大 200</span></div>'+
-    '<div class="gb-lattice-buttons">'+presetBtn(0,'なし')+presetBtn(50,'控えめ')+presetBtn(100,'今まで')+presetBtn(150,'多め')+presetBtn(200,'最大')+'</div>'+
+    '<div class="gb-lattice-note">左へ動かすほど格子が細かくなる。右端0で格子なし、100が今まで、左端400が最大。動かすと金と茶色モードがオンになる。</div>'+
+    '<input class="gb-lattice-range" id="gbLatticeRange" type="range" min="0" max="400" step="5" value="'+(400-v)+'" aria-label="格子の量" oninput="damplowSetGoldBrownLattice(400-this.value)">'+
+    '<div class="gb-lattice-scale"><span>最大 400</span><span>今まで 100</span><span>なし 0</span></div>'+
+    '<div class="gb-lattice-buttons">'+presetBtn(0,'なし')+presetBtn(50,'控えめ')+presetBtn(100,'今まで')+presetBtn(200,'多め')+presetBtn(300,'細かめ')+presetBtn(400,'最大')+'</div>'+
     '<div class="gb-lattice-buttons">'+
       '<button type="button" class="btn'+(damplowGoldBrownLatticeAB==='A'?' on':'')+'" data-gb-lattice-ab="A" onclick="damplowGoldBrownLatticeABSet(\'A\')">A 変更前 100</button>'+
       '<button type="button" class="btn'+(damplowGoldBrownLatticeAB==='B'?' on':'')+'" data-gb-lattice-ab="B" onclick="damplowGoldBrownLatticeABSet(\'B\')">B 変更後 <span id="gbLatticeBValue">'+v+'</span></button>'+
