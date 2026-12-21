@@ -272,8 +272,48 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      litPersonMesh, so no emissive / unlit / lighting-off
      material survives the import. Photo textures keep
      their nearest sampling when asked. */
+  /* v7.494 (Shoma 2026-12-21 23:49: a person's upper body
+     was transparent, legs only). The v7.453 pin ran once
+     at import; anything that later touched a shared person
+     material (ghost/floor passes walk scene materials)
+     could undo it for every clone at once and nothing
+     restored it. Every person mesh is registered here and
+     re-pinned opaque about once a second in the render
+     loop, so a person can never stay transparent. */
+  var personMeshRegistry = [];
+  var personRepinAt = 0;
+  function pinPersonOpaque(m) {
+    if (!m || !m.material) return;
+    var mat = m.material;
+    mat.alpha = 1;
+    if ("transparencyMode" in mat) mat.transparencyMode = 0;
+    if ("useAlphaFromAlbedoTexture" in mat)
+      mat.useAlphaFromAlbedoTexture = false;
+    if ("useAlphaFromDiffuseTexture" in mat)
+      mat.useAlphaFromDiffuseTexture = false;
+    mat.backFaceCulling = false;
+    if ("disableDepthWrite" in mat) mat.disableDepthWrite = false;
+    if (mat.albedoTexture) mat.albedoTexture.hasAlpha = false;
+    if (mat.diffuseTexture) mat.diffuseTexture.hasAlpha = false;
+    m.visibility = 1;
+    m.isVisible = true;
+    m.renderingGroupId = 0;
+  }
+  function repinPeopleOpaque(now) {
+    if (now < personRepinAt) return;
+    personRepinAt = now + 1000;
+    for (var i = personMeshRegistry.length - 1; i >= 0; i--) {
+      var m = personMeshRegistry[i];
+      if (!m || m.isDisposed && m.isDisposed()) {
+        personMeshRegistry.splice(i, 1); continue;
+      }
+      pinPersonOpaque(m);
+    }
+  }
   function litPersonMesh(m, nearest) {
     if (!m || !m.material) return;
+    if (personMeshRegistry.indexOf(m) < 0)
+      personMeshRegistry.push(m);
     var mat = m.material;
     /* v7.453 (Shoma 2026-12-21 07:53: characters look
        transparent / invisible). The imported person models
@@ -7845,6 +7885,76 @@ function updateGiantOrbit(clone, dt, now) {
     // (Poly Haven CC0 stone_fire_pit / painted_wooden_chair_01+02)
     // and the flame is a real fire photograph (CGHEVEN CC0),
     // all placed by loadProps from hv-props4-b64.js.
+    /* v7.494 (Shoma 2026-12-21 23:49: the campfire logs are
+       transparent). They were not transparent -- they did
+       not exist. The stone_fire_pit model is stones and ash
+       only (parsed: one mesh, centre vertices are the low
+       ash interior, no log geometry), and the v5.77 removal
+       took the old primitive logs away on the assumption
+       the model had its own. So the pit centre showed the
+       black ash disc. Put real crossed logs back inside
+       the stone ring, above the ash disc and under the
+       flame, opaque and depth-writing so the front/back
+       order against ash, stones and flame is exact. */
+    logM.alpha = 1;
+    if ("transparencyMode" in logM) logM.transparencyMode = 0;
+    logM.backFaceCulling = false;
+    if ("disableDepthWrite" in logM) logM.disableDepthWrite = false;
+    logM.diffuseTexture = patternTex(function (ctx) {
+      ctx.fillStyle = "#4a3220"; ctx.fillRect(0, 0, 256, 256);
+      for (var i = 0; i < 90; i++) { // bark ridges along length
+        ctx.fillStyle = ["#5b4028", "#38251a", "#6b4c2e",
+          "#2c1c12"][i % 4];
+        ctx.globalAlpha = 0.35 + Math.random() * 0.5;
+        var x = Math.random() * 256;
+        ctx.fillRect(x, 0, 2 + Math.random() * 6, 256);
+      }
+      for (var j = 0; j < 260; j++) { // char flecks
+        ctx.fillStyle = ["#1d130c", "#7a5a38"][j % 2];
+        ctx.globalAlpha = 0.25 + Math.random() * 0.5;
+        ctx.fillRect(Math.random() * 256,
+          Math.random() * 256, 2 + Math.random() * 7,
+          1 + Math.random() * 3);
+      }
+      ctx.globalAlpha = 1;
+    });
+    logM.diffuseTexture.hasAlpha = false;
+    var logCx = OX - CAMP.cx, logCz = CAMP.cz - OZ;
+    var logSpecs = [
+      // yaw, tilt, length, diameter, height, offset
+      [0.3, 0.16, 1.12, 0.17, 0.20, 0.05],
+      [1.35, -0.13, 1.05, 0.15, 0.24, -0.04],
+      [2.45, 0.20, 1.0, 0.16, 0.18, 0.03],
+      [3.55, -0.18, 1.08, 0.14, 0.27, -0.02],
+      [4.7, 0.12, 0.95, 0.15, 0.22, 0.06],
+      [5.8, -0.10, 1.02, 0.13, 0.30, 0.0],
+      [0.95, 0.05, 0.88, 0.12, 0.34, -0.05]
+    ];
+    logSpecs.forEach(function (sp, li) {
+      var log = MeshBuilder.CreateCylinder(
+        "campLog" + li + "_" + (++seq),
+        { height: sp[2] * CAMPFIRE_SCALE,
+          diameterTop: sp[3] * 0.82 * CAMPFIRE_SCALE,
+          diameterBottom: sp[3] * CAMPFIRE_SCALE,
+          tessellation: 9 }, scene);
+      log.rotation.z = Math.PI / 2 + sp[1];
+      log.rotation.y = sp[0];
+      log.position.set(
+        logCx + Math.cos(sp[0]) * sp[5],
+        sp[4] * CAMPFIRE_SCALE,
+        logCz + Math.sin(sp[0]) * sp[5]);
+      log.material = logM;
+      log.isPickable = false;
+      log.receiveShadows = true;
+      log.visibility = 1;
+      log.renderingGroupId = 0;
+      log.metadata = { fl: "site", neverGhost: true,
+        noReflect: true };
+      groups["1F"].push(log);
+      campfireRoots.push(log);
+      log.setEnabled(campfireOn());
+      log.freezeWorldMatrix();
+    });
   })();
   // red corridor lining: red panels on both long sides + ends, with
   // gaps at the doors, black skirting. The rooms behind stay normal.
@@ -26723,6 +26833,7 @@ function updateGiantOrbit(clone, dt, now) {
     if (window.__damplowCityOpen) { lastT = performance.now(); return; }
     if (home && !home.classList.contains("active")) return;
     var now = performance.now();
+    repinPeopleOpaque(now);
     /* Warm-up behind Loading. Render only -- people/physics/
        collision updates are the expensive part and nobody is
        watching yet; running them here would starve the very
