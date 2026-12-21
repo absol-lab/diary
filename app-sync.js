@@ -30,6 +30,7 @@ function renderSyncDot(){
        同期の緑のマークを出さない。開発者モードでは従来通り。
        表示だけの変更で、同期そのものは変えない。 */
     hd.style.display=damplowDeveloperMode()?'':'none';
+    hd.dataset.known='1'; /* v7.488: boot placeholder grey ends here */
     if(syncStatus==='syncing'){ hd.style.background='#e5484d'; hd.classList.add('pulsing'); }
     else { hd.classList.remove('pulsing'); hd.style.background=(syncStatus==='synced' && !todoDirty) ? '#46a758' : '#e5484d'; }
   }
