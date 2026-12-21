@@ -587,7 +587,7 @@ function renderSettingsMain(){
       srow(SICON.db, '画面の質感', (window.LegacyDisplay?LegacyDisplay.label():''), "openSettingsPanel('display')")+
     '</div>'+
     '<div class="groupcard">'+
-      srow(SICON.sound, 'サウンド', 'BGM ' + Math.round(bgmVol * 100) + '%・SE ' + (soundOn ? 'オン' : 'オフ'), "openSettingsPanel('sound')")+
+      srow(SICON.sound, 'サウンド', 'BGM ' + Math.round(bgmVol * 100) + '%・クリック ' + (soundOn ? Math.round(soundVol * 100) + '%' : 'オフ'), "openSettingsPanel('sound')")+
       srow(SICON.sound, 'BGM', bgmZoneVal(), "openSettingsPanel('bgm')")+
     '</div>'+
     '<div class="groupcard">'+
@@ -1459,7 +1459,7 @@ function renderSettingsPanel(){
     p.innerHTML = panelShell('BGM', bgmPanelHTML());
   }
   else if(settingsPanel==='sound'){
-    const bpct = Math.round(bgmVol * 100);
+    const bpct = Math.round(bgmVol * 100); const cpct = Math.round(soundVol * 100);
     p.innerHTML = panelShell('サウンド',
       '<div class="setbox"><div class="setlabel">サウンド</div><div class="segrow">' +
       '<button class="seg' + (soundOn ? ' on' : '') + '" onclick="setSoundOn(true)">オン</button>' +
@@ -1469,6 +1469,8 @@ function renderSettingsPanel(){
       '<button class="seg' + (window.HVMannerMode && HVMannerMode() ? '' : ' on') + '" onclick="setMannerMode(false)">オフ</button></div>' +
        '<div class="setlabel" style="margin-top:18px">BGM音量 <span id="bgmvolval">' + bpct + '%</span></div>' +
       '<input type="range" min="0" max="100" step="5" value="' + bpct + '" oninput="setBgmVol(this.value)" style="width:100%; accent-color:var(--accent)">' +
+      '<div class="setlabel" style="margin-top:18px">クリック音量 <span id="clickvolval">' + cpct + '%</span></div>' +
+      '<input type="range" min="0" max="100" step="5" value="' + cpct + '" oninput="setClickVol(this.value, false)" onchange="setClickVol(this.value, true)" style="width:100%; accent-color:var(--accent)"' + (soundOn ? '' : ' disabled') + '>' +
       '<div class="setlabel" style="margin-top:18px">イコライザー</div>' +
       (window.HVEQBands ? window.HVEQBands().map(function (b, i) {
         var g = window.HVEQGains()[i];
