@@ -1,4 +1,4 @@
-// Damplow service worker v7.491
+// Damplow service worker v7.492
 // Root fix for slow boots: the old worker changed cache name
 // every release, precached ~15MB of payloads with cache:'reload'
 // on install, then deleted the previous cache -- so every
@@ -14,7 +14,7 @@ var CACHE = 'damplow-assets-v1';
    the old hand-written arrays (app-charm.js exempt). A
    missing comma in this hand-written list broke sw.js
    once (v7.122); names-only rows cannot do that. */
-var SHELL_Q = '7491';
+var SHELL_Q = '7492';
 /* v7.486: world bundle pinned to its own version (see index.html
    WORLD_Q); bump both only when hv-world.js itself changes. */
 var WORLD_Q = '7481';
