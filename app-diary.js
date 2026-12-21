@@ -321,6 +321,7 @@ let soundVol = 1; try { const sv = parseFloat(localStorage.getItem('diaryStandal
 let AC = null;
 function audioCtx() {
   if (SOUND_MASTER_MUTE || !soundOn) return null;
+  if (window.__damplowAudioAllowed && !window.__damplowAudioAllowed()) return null;
   if (!AC) {
     window.HVApplyAudioSession();
     try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; }
@@ -709,6 +710,7 @@ window.HVHoldAudioSession = function (name, on) {
   window.HVApplyAudioSession();
 };
 window.HVApplyAudioSession = function () {
+  if (window.__damplowAudioAllowed && !window.__damplowAudioAllowed()) return;
   try {
     if (navigator.audioSession) {
       var held = false;
@@ -732,6 +734,7 @@ window.HVSetMannerMode = function (on) {
 try{
   if(navigator.audioSession && navigator.audioSession.addEventListener){
     navigator.audioSession.addEventListener('statechange', function(){
+      if (window.__damplowAudioAllowed && !window.__damplowAudioAllowed()) return;
       window.HVApplyAudioSession();
       if(navigator.audioSession.state==='interrupted') return;
       try{
@@ -758,6 +761,7 @@ window.HVEraContext = function () {
      shared pointer so all holders heal together. */
   var boot = window.__damplowBootAudioCtx;
   if (boot && boot.state !== 'closed') return boot;
+  if (window.__damplowAudioAllowed && !window.__damplowAudioAllowed()) return null;
   var AC = window.AudioContext || window.webkitAudioContext;
   var ctx;
   try { ctx = new AC({ sampleRate: 22050 }); }
@@ -772,6 +776,7 @@ window.HVSE = (function () {
       loops = {}, longBuffers = {}, longLoading = {}, longHandles = [];
   function ensure() {
     if (!soundOn) return null;
+    if (window.__damplowAudioAllowed && !window.__damplowAudioAllowed()) return null;
     if (!ctx) {
       window.HVApplyAudioSession();
       try { ctx = window.HVEraContext(); }

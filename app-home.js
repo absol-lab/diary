@@ -2659,6 +2659,7 @@ function renderHome(){
   var pmGiantScreamBuf = null, pmGiantScreamLoading = false,
     pmGiantScreamWant = false, pmGiantScreamSrc = null;
   function pmGiantScreamContext() {
+    if (window.__damplowAudioAllowed && !window.__damplowAudioAllowed()) return null;
     if (!pmGiantCtx) {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;

@@ -625,6 +625,7 @@ function actressLockSetCat(b64){
   }catch(e){}
 }
 async function actressLockLoadSounds(){
+  if(window.__damplowAudioAllowed && !window.__damplowAudioAllowed()) return;
   actressLockPreloadCat(); /* keyless devices get the cat too */
   if(actressLockLoading) return;
   if(actressLockBufs && actressLockBufs.beep && actressLockCat) return;
@@ -689,6 +690,7 @@ function actressLockPlay(buf, rate, gainV, delay){
    since v7.155 (the shotgun is success-only). */
 const ACTRESS_LOCK_REGISTER_B64 = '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';
 async function actressLockLoadRegister(){
+  if(window.__damplowAudioAllowed && !window.__damplowAudioAllowed()) return;
   if(actressLockRegisterBuf || actressLockRegisterLoading) return;
   actressLockRegisterLoading = true;
   try{
@@ -751,6 +753,7 @@ async function actressLockDecodeShotgun(b64){
   }
 }
 async function actressLockLoadShotgun(){
+  if(window.__damplowAudioAllowed && !window.__damplowAudioAllowed()) return;
   if(actressLockShotgunBuf || actressLockShotgunLoading) return;
   if(Date.now() - actressLockShotgunTriedAt < 15000) return;
   actressLockShotgunTriedAt = Date.now();

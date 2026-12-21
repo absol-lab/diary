@@ -44,7 +44,7 @@
   },{passive:false});
 })();
 </script>
-<meta name="app-version" content="7.466">
+<meta name="app-version" content="7.467">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -58,6 +58,24 @@
    2026-12-16 19:50). Remove the Dafoe cache left on
    devices so it cannot interfere with the display. */
 try{ localStorage.removeItem('damplow.startDafoeB64'); }catch(e){}
+</script>
+<script>
+/* v7.467 (Shoma 2026-12-21 17:47: Apple Music still stops
+   at the very beginning): one audio gate for the whole app.
+   Merely opening Damplow must touch no audio at all -- no
+   AudioContext, no audio-session claim, no media element
+   play -- because automatic claims (world footsteps/rain,
+   laugh/giant preload decode, boot music preparation) were
+   stopping Apple Music before any tap. The first real
+   pointerdown/keydown unlocks; BGM still starts only on
+   the music button / a track tap (developer straight-in),
+   and the public START tap unlocks loading audio as before.
+   Registered first in <head> so the click sound below sees
+   the same tap as unlocked. */
+window.__damplowAudioGesture=false;
+window.__damplowAudioAllowed=function(){ return !!window.__damplowAudioGesture; };
+document.addEventListener('pointerdown',function(){ window.__damplowAudioGesture=true; },true);
+document.addEventListener('keydown',function(){ window.__damplowAudioGesture=true; },true);
 </script>
 <script>
 /* v6.98 (Shoma 2026-12-16 10:50): press sound on every
@@ -1360,14 +1378,10 @@ try{
             v.currentTime=Math.min(v.duration*0.18,4);
         }catch(e){}
         if(loading){ bootVideoShow(v); }
-        else{
-          /* decode a real frame, then hold it */
-          var pp=v.play();
-          if(pp&&pp.then) pp.then(function(){
-            if(!loading){ try{ v.pause(); }catch(e){} }
-          }).catch(function(){});
-          else if(!loading){ try{ v.pause(); }catch(e){} }
-        }
+        /* v7.467: no muted prime play behind the title --
+           opening the app must not touch media playback at
+           all (Apple Music). The seek above still holds a
+           decoded frame; START plays it. */
       });
     }
     function bootVideoShow(v){
@@ -2926,7 +2940,9 @@ try{
          create/resume an AudioContext or play the muted boot
          element -- that claimed the playback session on open
          and stopped Apple Music. A real START tap still does. */
-      if(!auto) initAudioGesture();
+      if(!auto){ prepareLoadingAudio(); prepareBootMusic();
+        if(bootMusic){ bootMusic.wanted=true; bootMusic.held=true; }
+        initAudioGesture(); }
       startRequested=true;
       /* v7.53/v7.151: login screen first; Loading begins
          after login. Devices without a login go straight
@@ -3156,8 +3172,11 @@ try{
     /* v7.399: the start photo is shown by the tiny early
        script right after the splash markup (see there);
        the old late prepareStartPhoto() is gone. */
-    if(!bootScreensOff) prepareLoadingAudio(); /* v7.150: loading track first; off with Loading */
-    prepareBootMusic();
+    /* v7.467: loading audio and boot music are prepared
+       inside the START tap (startLoading), not on open --
+       creating/loading audio elements behind the title (and
+       on developer straight-in) touched audio before any
+       tap and stopped Apple Music. */
     showHome(); render();
     /* v7.148 (Shoma 2026-12-17 22:12): start screen back.
        The app parks on the title; START begins Loading

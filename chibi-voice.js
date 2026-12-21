@@ -208,6 +208,7 @@
   }
 
   function speak(text, opts) {
+    if (window.__damplowAudioAllowed && !window.__damplowAudioAllowed()) return false;
     opts = opts || {};
     text = String(text || "").replace(/\s+/g, " ").trim();
     if (!text || state === "failed") return false;
