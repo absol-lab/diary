@@ -1,4 +1,4 @@
-// Damplow service worker v7.485
+// Damplow service worker v7.488
 // Root fix for slow boots: the old worker changed cache name
 // every release, precached ~15MB of payloads with cache:'reload'
 // on install, then deleted the previous cache -- so every
@@ -14,7 +14,10 @@ var CACHE = 'damplow-assets-v1';
    the old hand-written arrays (app-charm.js exempt). A
    missing comma in this hand-written list broke sw.js
    once (v7.122); names-only rows cannot do that. */
-var SHELL_Q = '7485';
+var SHELL_Q = '7488';
+/* v7.486: world bundle pinned to its own version (see index.html
+   WORLD_Q); bump both only when hv-world.js itself changes. */
+var WORLD_Q = '7481';
 var SHELL = [
   'app.css','ui.css','charm.css','app-core.js','app-diary.js','app-display.js',
   'app-capacity.js','app-settings.js','app-sync.js','app-memo.js','app-update.js','app-button-icons.js',
@@ -22,7 +25,8 @@ var SHELL = [
   'hv-world.js','app-bgm.js','app-sc2000.js','app-assets.js',
   'app-bgm-tracks.js','app-notifications.js','app-charm.js'
 ].map(function (n) {
-  return n + '?v=' + (n === 'app-charm.js' ? '5528' : SHELL_Q);
+  return n + '?v=' + (n === 'app-charm.js' ? '5528'
+    : n === 'hv-world.js' ? WORLD_Q : SHELL_Q);
 });
 var PAYLOADS = [
   ['hv-props-b64.js','562'],['hv-props2-b64.js','589'],

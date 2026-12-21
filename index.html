@@ -44,7 +44,7 @@
   },{passive:false});
 })();
 </script>
-<meta name="app-version" content="7.485">
+<meta name="app-version" content="7.488">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -277,6 +277,13 @@ body.city-open:not(.lock-gate-open):not(.boot-settings-open) #pillnav{display:fl
    window.DAMPLOW_BOOT_SCREENS_OFF right after <body>;
    setting it false brings both screens back unchanged. */
 body.damplow-boot-screens-off #splash.boot{display:none!important}
+/* v7.486: developer-skip boot must not expose the half-built grey
+   shell. The world frame says it is loading (with progress) and
+   the toolbar / new-entry button stay hidden until the world
+   is actually rendering. No title screen, no movie, no audio. */
+#hvBootWait{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;gap:8px;pointer-events:none;font-family:var(--win-font,'DotGothic16',sans-serif);font-size:16px;color:#222;text-align:center}
+body.gbmode #hvBootWait{color:#f6ead2}
+body.damplow-booting #hvToolbar,body.damplow-booting #fab{visibility:hidden!important}
 #splash.boot.hide .boot-scene,#splash.boot.hide .boot-home-title{display:none!important}
 .boot-window{flex:0 1 auto;width:min(88vw,368px);max-width:100%;box-sizing:border-box;padding:3px;
   border:2px solid;border-color:#dfdfdf #000 #000 #dfdfdf;
@@ -712,6 +719,11 @@ try{
   document.body.classList.toggle('damplow-guest',!!(relayCfg0&&relayCfg0.guest));
   document.body.classList.toggle('damplow-developer',damplowMode0==='developer');
   document.body.classList.toggle('damplow-normal',damplowMode0!=='developer');
+  /* v7.486 (Shoma 2026-12-21 22:19 grey shell): gold-brown was only
+     applied by app-settings, so the developer-skip boot showed a
+     grey half-built shell until essentials landed. Apply it here. */
+  document.body.classList.toggle('gbmode',localStorage.getItem('damplow.goldBrown.v1')==='1');
+  if(damplowMode0==='developer')document.body.classList.add('damplow-booting');
 }catch(e){document.body.classList.add('personal-hidden');document.body.classList.add('damplow-normal');}</script>
 
   <!-- ======= STARTUP / LOADING (v5.35) ======= -->
@@ -979,6 +991,13 @@ try{
     try{ var vm=document.querySelector('meta[name="app-version"]');
       if(vm&&vm.content) currentVersion=vm.content;
       if(versionEl&&currentVersion) versionEl.textContent='v'+currentVersion;
+    /* v7.486: header version and sync dot must not wait for the
+       essential scripts -- an empty badge and the CSS-default red
+       dot read as a broken, unsynced app during boot. */
+    try{ var vb0=document.getElementById('verbadge');
+      if(vb0&&currentVersion) vb0.textContent='v'+currentVersion;
+      var sd0=document.getElementById('syncdot');
+      if(sd0) sd0.style.background='#808080'; }catch(e){}
 }catch(e){}
     var pct=0, scripts=false, update=false, world=false, done=false,
       essentialError=false, loading=false, generation=0, stageIndex=0, pendingView='home',
@@ -1181,7 +1200,13 @@ try{
        loader, and the lazy copies went stale (799 / 7108
        while the app was 7.125). Order, weights and kinds
        below are unchanged; only the URL spelling is built. */
-    var SHELL_Q=(currentVersion||'7.152').replace('.',''); /* v7.148: derived from the meta -- the hand-pinned copy sat at 7144 through v7.145-v7.147 */
+    var SHELL_Q=(currentVersion||'7.152').replace('.','');
+    /* v7.486: the 5.1MB world bundle URL is pinned to the bundle's
+       own version, not the release. SHELL_Q changes every shipment,
+       so every reopen re-downloaded the whole bundle and the grey
+       shell sat there. Bump WORLD_Q (here and sw.js) only when
+       hv-world.js itself changes. */
+    var WORLD_Q='7481'; /* v7.148: derived from the meta -- the hand-pinned copy sat at 7144 through v7.145-v7.147 */
     var STAGES=[
       ['app.css',195,'css'],['ui.css',192,'css'],
       ['app-core.js',33,'js'],['app-diary.js',51,'js'],
@@ -1238,7 +1263,19 @@ try{
        progress at a capped rate -- fast loading still
        counts up through the numbers, never jumps. */
     var pctShown=0,pctTimer=null,pctForceTimer=null;
+    function bootWaitDone(){
+      var w=document.getElementById('hvBootWait');
+      if(w) w.remove();
+      document.body.classList.remove('damplow-booting');
+    }
     function render(){ if(fill) fill.style.width=pctShown+'%';
+      var bw=document.getElementById('hvBootWaitPct');
+      if(bw) bw.textContent=pctShown>0?pctShown+'%':'';
+      var vb1=document.getElementById('verbadge');
+      if(vb1&&!vb1.textContent&&currentVersion)
+        vb1.textContent='v'+currentVersion;
+      var sd1=document.getElementById('syncdot');
+      if(sd1&&!sd1.dataset.known) sd1.style.background='#808080';
       if(pctEl) pctEl.textContent=pctShown+'%';
       if(track) track.setAttribute('aria-valuenow',String(pctShown)); }
     function pctChase(){
@@ -1819,7 +1856,7 @@ try{
            serve the broken cached bundle first on every
            device. Releases that do not touch the bundle
            keep the previous URL and its cache. */
-        sc.src='hv-world.js?v='+SHELL_Q+(retry>=3?('&r='+retry+'_'+Date.now()):'');
+        sc.src='hv-world.js?v='+WORLD_Q+(retry>=3?('&r='+retry+'_'+Date.now()):'');
         sc.async=true;
         sc.onload=function(){
           if(window.HVWorld) done(null);
@@ -1873,7 +1910,7 @@ try{
                areas stay hidden on an unconnected device),
                and let ensureWorld retry it in place later. */
             if(!entered&&scripts&&!worldWaived){
-              worldWaived=true; worldFailedAt=Date.now();
+              worldWaived=true; worldFailedAt=Date.now(); bootWaitDone();
               world=true; set(98);
               if(status&&loading) status.textContent='Damphouseは後で読み込みます';
               maybe();
@@ -1946,7 +1983,7 @@ try{
       return essentialPromise;
     }
     function fail(){
-      essentialError=true; loading=false;
+      essentialError=true; loading=false; bootWaitDone();
       if(bootScreensOff){ document.body.classList.remove('damplow-boot-screens-off');
         if(sp){ sp.classList.remove('home','hide'); sp.classList.add('loading'); } }
       stopLoadingAudio(); holdBootMusic();
@@ -1956,6 +1993,7 @@ try{
     }
     function hideSplash(){
       entered=true; loading=false;
+      if(!bootScreensOff||world) bootWaitDone();
       bootVideoStop();
       /* v6.61 (Shoma 23:30 video): removing 'loading' here
          dropped the splash back to its base styles for the
@@ -3044,7 +3082,7 @@ try{
                let Damphouse finish/recover in place */
             try{ if(window.HVWorld&&HVWorld.setWarmup)
               HVWorld.setWarmup(false); }catch(e2){}
-            world=true; worldWaived=true; worldArrived(); set(98);
+            world=true; worldWaived=true; bootWaitDone(); worldArrived(); set(98);
             if(status&&loading)
               status.textContent='Damphouseは後で読み込みます';
             maybe(); return;
@@ -3054,7 +3092,10 @@ try{
       }
       function tickInner(){
         if(entered){ if(window.HVWorld&&HVWorld.setWarmup)
-          HVWorld.setWarmup(false); world=true; return; }
+          HVWorld.setWarmup(false); world=true;
+          var cv0=document.getElementById('hvWorldCanvas');
+          if(cv0&&cv0.width>40&&cv0.height>40) bootWaitDone();
+          return; }
         if(world&&!worldWaived) return;
         var cv=document.getElementById('hvWorldCanvas');
         var ready=!!(window.HVWorld&&cv&&cv.width>40&&cv.height>40);
@@ -3230,6 +3271,7 @@ try{
       <section class="hv-card hv-room-card" aria-label="Damphouse">
         <div class="hv-world-title win95-titlebar" aria-hidden="true">Damphouse</div>
         <div class="hv-room-wrap" id="hvRoomTap" role="button" aria-label="Human Voyager に話しかける" tabindex="0">
+          <div id="hvBootWait" role="status">広場を読み込み中…<span id="hvBootWaitPct"></span></div>
         </div>
         <!-- v5.65 (Shoma 2026-12-15 09:01): the old bottom panel
              (camera/info lower tabs under the world) is gone for
