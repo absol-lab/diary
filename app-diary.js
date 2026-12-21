@@ -317,6 +317,8 @@ function toggleEdit(force){
 /* ---------- sound (Web Audio synthesized feedback; small, short, quiet) ---------- */
 const SOUND_MASTER_MUTE = true; /* 2026-11-13: mute all sounds for now (Shoma's all-apps instruction). Settings UI + saved on/off + volume are kept; set this back to false to re-enable. */
 let soundOn = true; try { soundOn = localStorage.getItem('diaryStandalone.sound.v1') !== '0'; } catch (e) {}
+/* v7.504 (Shoma 2026-12-22 01:04): SE volume setting abolished;
+   the click (and SE) stay fixed at the current saved value. */
 let soundVol = 1; try { const sv = parseFloat(localStorage.getItem('diaryStandalone.soundVol.v1')); if (isFinite(sv) && sv >= 0 && sv <= 1) soundVol = sv; } catch (e) {} let bgmVol = 0.55; try { const bv = parseFloat(localStorage.getItem('diaryStandalone.bgmVol.v1')); if (isFinite(bv) && bv >= 0 && bv <= 1) bgmVol = bv; } catch (e) {} function setBgmVol(v) { bgmVol = Math.min(100, Math.max(0, +v || 0)) / 100; try { localStorage.setItem('diaryStandalone.bgmVol.v1', String(bgmVol)); } catch (e) {} const el = document.getElementById('bgmvolval'); if (el) el.textContent = Math.round(bgmVol * 100) + '%'; if (window.HVBGM && window.HVBGM.setVolume) window.HVBGM.setVolume(bgmVol); }
 let AC = null;
 function audioCtx() {
@@ -369,15 +371,9 @@ function setSoundOn(onOff) {
   renderSettingsPanel();
   if (soundOn && window.HVSE) window.HVSE.play('soft', 0.7);
 }
-function setSoundVol(v, preview) {
-  soundVol = Math.min(100, Math.max(0, +v || 0)) / 100;
-  try { localStorage.setItem('diaryStandalone.soundVol.v1', String(soundVol)); } catch (e) {}
-  const el = document.getElementById('sndvolval'); if (el) el.textContent = Math.round(soundVol * 100) + '%';
-  if (window.HVSE) window.HVSE.setVolume(soundVol);
-  if (preview && window.HVSE) window.HVSE.play('soft', 0.7);
-}
 /* ---- world SE (v5.08): footsteps + collision, real CC0 samples
-   only (hv-se-b64.js, lazy). Volume/on-off are the settings SE bar.
+   only (hv-se-b64.js, lazy). Volume is fixed at the saved
+   current value (v7.504); on/off is the settings sound switch.
    Autoplay policy: the AudioContext resumes on first tap; before
    that, play() is a no-op. Distance gain is computed by the world. */
 

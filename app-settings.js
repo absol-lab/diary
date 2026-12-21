@@ -587,7 +587,7 @@ function renderSettingsMain(){
       srow(SICON.db, '画面の質感', (window.LegacyDisplay?LegacyDisplay.label():''), "openSettingsPanel('display')")+
     '</div>'+
     '<div class="groupcard">'+
-      srow(SICON.sound, 'サウンド', 'BGM ' + Math.round(bgmVol * 100) + '%・SE ' + (soundOn ? Math.round(soundVol * 100) + '%' : 'オフ'), "openSettingsPanel('sound')")+
+      srow(SICON.sound, 'サウンド', 'BGM ' + Math.round(bgmVol * 100) + '%・SE ' + (soundOn ? 'オン' : 'オフ'), "openSettingsPanel('sound')")+
       srow(SICON.sound, 'BGM', bgmZoneVal(), "openSettingsPanel('bgm')")+
     '</div>'+
     '<div class="groupcard">'+
@@ -1459,7 +1459,7 @@ function renderSettingsPanel(){
     p.innerHTML = panelShell('BGM', bgmPanelHTML());
   }
   else if(settingsPanel==='sound'){
-    const pct = Math.round(soundVol * 100); const bpct = Math.round(bgmVol * 100);
+    const bpct = Math.round(bgmVol * 100);
     p.innerHTML = panelShell('サウンド',
       '<div class="setbox"><div class="setlabel">サウンド</div><div class="segrow">' +
       '<button class="seg' + (soundOn ? ' on' : '') + '" onclick="setSoundOn(true)">オン</button>' +
@@ -1488,8 +1488,6 @@ function renderSettingsPanel(){
           p.label + '</button>';
       }).join('') : '') +
       '</div>' +
-      '<div class="setlabel" style="margin-top:18px">SE音量 <span id="sndvolval">' + pct + '%</span></div>' +
-      '<input type="range" min="0" max="100" step="5" value="' + pct + '" oninput="setSoundVol(this.value, false)" onchange="setSoundVol(this.value, true)" style="width:100%; accent-color:var(--accent)"' + (soundOn ? '' : ' disabled') + '>' +
       '</div>');
   }
   else if(settingsPanel==='light'){
