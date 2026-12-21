@@ -1047,6 +1047,8 @@
   .packing-head { display: flex; align-items: baseline; gap: 10px; margin: 4px 2px 12px; }
   .packing-title { font-size: calc(var(--fs) * 1.25); font-weight: 700; letter-spacing: .06em; font-family: var(--uifont); }
   .packing-count { color: var(--muted); font-size: calc(var(--fs) * .92); }
+  .packingcat { font-family: var(--uifont); font-weight: 700; font-size: calc(var(--fs) * .95); color: var(--muted); letter-spacing: .04em; padding: 16px 2px 4px; }
+  .packingcat:first-child { padding-top: 6px; }
   .packingrow { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 2px; border-bottom: 1px solid var(--line); }
   .packingrow:last-child { border-bottom: none; }
   .packingcheck { flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--muted); background: transparent; color: var(--bg); display: flex; align-items: center; justify-content: center; padding: 0; -webkit-touch-callout: none; user-select: none; }

@@ -620,7 +620,7 @@
     catch (e) {}
     if (!v && document.hidden) {
       if (window.HVHoldAudioSession) HVHoldAudioSession("bgmBackground", false);
-      suspendBgm();
+      suspendBgm(true);
     }
     if (v && document.hidden && on && canPlay()) {
       if (window.HVHoldAudioSession) HVHoldAudioSession("bgmBackground", true);
@@ -2403,7 +2403,13 @@
     } };
   /* Pause when the app leaves the screen or the world tab is left;
      resume on return only if it was on (v4.96 / v5.13 / v5.17). */
-  function suspendBgm() {
+  function suspendBgm(turnOff) {
+    /* v7.463: background playback OFF means leaving turns
+       BGM off, so returning does not auto-resume over
+       Apple Music the user started meanwhile. An explicit
+       music tap restarts it. Saved background ON is
+       respected above and never reaches here on hide. */
+    if (turnOff) on = false;
     clearPendingSwitch();
     if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; fadeGen++; }
     Object.keys(players).forEach(function (id) {
@@ -2450,7 +2456,7 @@
           try { var _bp = bgmCtx.resume(); if (_bp && _bp.catch) _bp.catch(function () {}); }
           catch (e) {}
         }
-      } else suspendBgm();
+      } else suspendBgm(true);
     } else {
       if (window.HVHoldAudioSession) HVHoldAudioSession("bgmBackground", false);
       syncMediaSession();
@@ -2458,10 +2464,15 @@
     }
   });
   window.addEventListener("pagehide", function () {
-    if (!bgBackground()) suspendBgm();
+    if (!bgBackground()) suspendBgm(true);
   });
   window.addEventListener("pageshow", resumeBgm);
-  on = true; /* autoplay + loop on open (Shoma 2026-12-13) */
+  /* v7.463 (Shoma 2026-12-21 17:20): opening the app must
+     not stop Apple Music (2026-12-11/12 rule). On the
+     developer straight-in path there is no START tap, so
+     BGM starts OFF and only an explicit music tap starts
+     it. The public START path keeps autoplay at entry. */
+  on = !window.DAMPLOW_BOOT_SCREENS_OFF;
   /* v5.86 (stability first): essential scripts execute
      behind the title screen, so this used to fetch +
      decode the home track before START was even pressed,
@@ -2480,8 +2491,12 @@
          stopped right now -- later starts then never need a
          raw interim. */
       audioUnlocked = true;
-      ensureCtx(); /* synchronous, inside the gesture */
+      /* v7.463: an ordinary tap while BGM is off must not
+         create/resume the context or claim the playback
+         session (that stops Apple Music). The music tap
+         itself creates it inside its own gesture. */
       if (!on || !canPlay()) return;
+      ensureCtx(); /* synchronous, inside the gesture */
       if (e && e.target && panel.contains(e.target)) return;
       /* v5.60: if the element already exists, play() it right
          here inside the gesture -- going through the async
@@ -2521,7 +2536,7 @@
        session (holds included) every pass. Intentional
        stop / duck / hidden / Loading Cancel are still
        never fought: canPlay() gates all of it. */
-    if (window.HVApplyAudioSession) window.HVApplyAudioSession();
+    if (on && window.HVApplyAudioSession) window.HVApplyAudioSession();
     if (healing || !on || !canPlay() || loadingId || fadeTimer) return;
     var p = players[currentKey()];
     var ctxBad = bgmCtx && bgmCtx.state !== "running";

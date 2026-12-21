@@ -5,18 +5,66 @@
    which is the guest-readable material pattern in relayCall. */
 'use strict';
 const PACKING_LS = 'diaryStandalone.packing.v1';
-const PACKING_SEED = ['財布', '鍵', 'スマホ', 'イヤホン', 'モバイルバッテリー', 'ハンカチ', 'ティッシュ'];
+/* v7.463 (Shoma 2026-12-21 17:24): the paper going-out list,
+   as initial items in its 6 categories. Items that overlapped
+   the first seed (wallet / phone / battery / earphones /
+   handkerchief) appear once; key and tissue from the first
+   seed stay in the everyday category. The reflector/mirror
+   was on the paper twice (creative + measuring) and is kept
+   once, in creative. */
+const PACKING_CATEGORIES = [
+  { id: 'creative', title: '創作・観察用アイテム', items: ['スケッチブック', 'ペン', '資料・雑誌・本', '小型デジカメ', '小型双眼鏡', '虫眼鏡', '反射板・ミラー', 'コンパス', 'ブックライト'] },
+  { id: 'daily', title: '携帯必需品（生活・移動用）', items: ['スマホ', '財布', '鍵', 'モバイルバッテリー', 'イヤホン', 'ハンカチ', 'ティッシュ', 'ウェットティッシュ', '折りたたみ傘'] },
+  { id: 'safety', title: '快適さと安全（サバイバル・応急処置）', items: ['小型サバイバルキット', '折りたたみナイフ', '小型ツールキット', 'ピンセット', '小型磁石'] },
+  { id: 'measure', title: '計測・環境調整', items: ['小型温度計・湿度計'] },
+  { id: 'spirit', title: '精神的・創造的なアイテム', items: ['万華鏡', 'ラムネ', 'コーヒー豆の入った小瓶'] },
+  { id: 'tools', title: '道具・材料', items: ['カッター', 'ハサミ', '香水', '小さな缶ケース'] }
+];
+const PACKING_SEED_VERSION = 2;
+function packingSeedItems() {
+  const out = [];
+  PACKING_CATEGORIES.forEach(function (cat) {
+    cat.items.forEach(function (name, i) {
+      out.push({ id: 'seed-' + cat.id + '-' + i, name: name, cat: cat.id,
+        done: false, updatedAt: 1, order: out.length });
+    });
+  });
+  return out;
+}
 let PackingDB = null;
 let packingDirty = false, packingEditSeq = 0, packingSyncTimer = null;
 
 function packingSeedDB() {
   return {
     updatedAt: 0,
-    items: PACKING_SEED.map(function (name, i) {
-      return { id: 'seed' + i, name: name, done: false, updatedAt: 1, order: i };
-    }),
+    seedVersion: PACKING_SEED_VERSION,
+    items: packingSeedItems(),
     deleted: {}
   };
+}
+/* A device that already has the first 7-item seed gets the
+   paper list added once. An item the user deleted (tombstone)
+   or already has under any id is never re-added. */
+function packingEnsureSeed() {
+  if (!PackingDB || (PackingDB.seedVersion || 0) >= PACKING_SEED_VERSION) return;
+  const haveName = {}, haveId = {};
+  PackingDB.items.forEach(function (it) { haveName[it.name] = it; haveId[it.id] = it; });
+  const now = Date.now();
+  let added = 0;
+  packingSeedItems().forEach(function (seed) {
+    const existing = haveName[seed.name];
+    if (existing) {
+      if (!existing.cat) existing.cat = seed.cat;
+      return;
+    }
+    if (haveId[seed.id] || PackingDB.deleted[seed.id]) return;
+    seed.updatedAt = now;
+    PackingDB.items.push(seed);
+    added++;
+  });
+  PackingDB.seedVersion = PACKING_SEED_VERSION;
+  if (added) { PackingDB.updatedAt = now; packingDirty = true; }
+  savePackingLocal();
 }
 function packingNormalize(d) {
   if (!d || typeof d !== 'object') return null;
@@ -25,6 +73,7 @@ function packingNormalize(d) {
     .map(function (it, i) {
       return {
         id: String(it.id), name: it.name, done: !!it.done,
+        cat: (typeof it.cat === 'string') ? it.cat : '',
         updatedAt: +it.updatedAt || 0,
         order: (typeof it.order === 'number' && isFinite(it.order)) ? it.order : i
       };
@@ -33,14 +82,14 @@ function packingNormalize(d) {
   if (d.deleted && typeof d.deleted === 'object') {
     Object.keys(d.deleted).forEach(function (k) { deleted[k] = +d.deleted[k] || 0; });
   }
-  return { updatedAt: +d.updatedAt || 0, items: items, deleted: deleted };
+  return { updatedAt: +d.updatedAt || 0, seedVersion: +d.seedVersion || 0, items: items, deleted: deleted };
 }
 function loadPacking() {
   try {
     const raw = localStorage.getItem(PACKING_LS);
     if (raw) {
       const d = packingNormalize(JSON.parse(raw));
-      if (d) { PackingDB = d; return; }
+      if (d) { PackingDB = d; packingEnsureSeed(); return; }
     }
   } catch (e) {}
   PackingDB = packingSeedDB();
@@ -117,7 +166,7 @@ function renderPacking() {
   if (!items.length) {
     html += '<div class="packingempty">持ち物がまだないよ。下から追加してね。</div>';
   } else {
-    html += items.map(function (it) {
+    const rowHTML = function (it) {
       const id = esc(it.id);
       return '<div class="packingrow' + (it.done ? ' done' : '') + '">'
         + '<button type="button" class="packingcheck" onclick="packingToggle(\'' + id + '\')" aria-label="' + esc(it.name) + 'を持った" aria-pressed="' + (it.done ? 'true' : 'false') + '">'
@@ -129,7 +178,22 @@ function renderPacking() {
         + '<button type="button" class="packingdel" onclick="packingDelete(\'' + id + '\')" aria-label="' + esc(it.name) + 'を削除">'
         + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
         + '</button></div>';
-    }).join('');
+    };
+    const grouped = {};
+    items.forEach(function (it) {
+      const key = PACKING_CATEGORIES.some(function (c) { return c.id === it.cat; }) ? it.cat : '';
+      (grouped[key] = grouped[key] || []).push(it);
+    });
+    PACKING_CATEGORIES.forEach(function (cat) {
+      if (!grouped[cat.id] || !grouped[cat.id].length) return;
+      html += '<div class="packingcat">' + esc(cat.title) + '</div>';
+      html += grouped[cat.id].map(rowHTML).join('');
+    });
+    if (grouped[''] && grouped[''].length) {
+      if (items.some(function (it) { return it.cat; }))
+        html += '<div class="packingcat">その他</div>';
+      html += grouped[''].map(rowHTML).join('');
+    }
   }
   if (items.length && doneCount === items.length) {
     html += '<div class="packingall">全部そろった。行ってらっしゃい。</div>';
@@ -163,6 +227,7 @@ function mergePackingData(local, remote) {
     .filter(function (it) { return !(deleted[it.id] && deleted[it.id] >= (+it.updatedAt || 0)); });
   return {
     updatedAt: Math.max(+((local || {}).updatedAt) || 0, +((remote || {}).updatedAt) || 0),
+    seedVersion: Math.max(+((local || {}).seedVersion) || 0, +((remote || {}).seedVersion) || 0),
     items: items,
     deleted: deleted
   };

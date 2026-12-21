@@ -746,7 +746,9 @@ try{
   }
 }catch(e){}
 };
-window.HVApplyAudioSession();
+/* v7.463: do not claim the playback audio session at
+   load -- opening the app stopped Apple Music. Every
+   real audio start applies the session itself. */
 window.HVEraContext = function () {
   /* v5.80: reuse the context created/resumed in the START tap.
      2026-12-17 (Shoma 15:42: no fin sound): a closed boot
