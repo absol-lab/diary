@@ -44,7 +44,7 @@
   },{passive:false});
 })();
 </script>
-<meta name="app-version" content="7.500">
+<meta name="app-version" content="7.501">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -280,11 +280,14 @@ body.city-open:not(.lock-gate-open):not(.boot-settings-open) #pillnav{display:fl
     #008080;
   -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none}
 #splash.boot.hide{opacity:0;pointer-events:none}
-/* temporary (Shoma 2026-12-19 16:27): start screen
-   and Loading off for now, restore later. The switch is
-   window.DAMPLOW_BOOT_SCREENS_OFF right after <body>;
-   setting it false brings both screens back unchanged. */
-body.damplow-boot-screens-off #splash.boot{display:none!important}
+/* v7.461 developer skip: no start (title) screen.
+   v7.501 (Shoma 2026-12-22 00:48: 最初ローディングするなら
+   ロード画面出して): if it is loading at the start, show the
+   Loading screen -- so only the title form is hidden and the
+   existing Loading dialog shows while the developer path
+   loads. No loading movie / loading audio / BGM auto-start
+   on this path (Apple Music rule, v7.467). */
+body.damplow-boot-screens-off #splash.boot.home{display:none!important}
 /* v7.486: developer-skip boot must not expose the half-built grey
    shell. The world frame says it is loading (with progress) and
    the toolbar / new-entry button stay hidden until the world
@@ -303,8 +306,8 @@ body.damplow-booting #hvToolbar,body.damplow-booting #fab{display:none!important
 body.damplow-css-pending{background:#008080}
 body.damplow-css-pending.gbmode{background:#241610}
 body.damplow-css-pending>*:not(#splash):not(script){visibility:hidden!important}
-body.damplow-css-pending.damplow-boot-screens-off::after{content:"広場を読み込み中…";position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-family:"DotGothic16","MS PGothic",sans-serif;font-size:16px;color:#fff;pointer-events:none}
-body.damplow-css-pending.gbmode.damplow-boot-screens-off::after{color:#f6ead2}
+/* v7.501: the Loading dialog itself covers the css-pending
+   wait on the developer path; no plain loading text. */
 #splash.boot.hide .boot-scene,#splash.boot.hide .boot-home-title{display:none!important}
 .boot-window{flex:0 1 auto;width:min(88vw,368px);max-width:100%;box-sizing:border-box;padding:3px;
   border:2px solid;border-color:#dfdfdf #000 #000 #dfdfdf;
@@ -803,7 +806,22 @@ try{
      when the photo changes, so an old saved photo can
      never show. */
   (function(){
-    if(window.DAMPLOW_BOOT_SCREENS_OFF) return; /* no start screen, no photo fetch */
+    if(window.DAMPLOW_BOOT_SCREENS_OFF){
+      /* v7.501: developer straight-in shows the existing
+         Loading screen from the first paint (title form
+         never flashes); no start photo fetch, no movie. */
+      var sp0=document.getElementById('splash');
+      if(sp0){ sp0.classList.remove('home');
+        sp0.classList.add('loading');
+        sp0.setAttribute('aria-label','Loading'); }
+      var t0=document.getElementById('bootTitle');
+      if(t0) t0.textContent='Loading';
+      ['bootStart','bootSettings','bootConnectToggle',
+       'bootFeedback','bootCancel'].forEach(function(id){
+        var b=document.getElementById(id);
+        if(b) b.hidden=true; });
+      return;
+    }
     var FILE='damplow-start-photo-v3.json';
     var CACHE='damplow-start-photo-v2';
     var LS='damplow.startPhoto.v3';
@@ -1367,7 +1385,8 @@ try{
       if(status) status.textContent='Please wait...';
       if(startBtn) startBtn.hidden=true;
       if(settingsBtn) settingsBtn.hidden=true;
-      if(cancelBtn) cancelBtn.hidden=false;
+      /* v7.501: developer loading has no title to cancel to */
+      if(cancelBtn) cancelBtn.hidden=!!bootScreensOff;
       if(reload) reload.hidden=true;
       render();
       if(!bootScreensOff) bootVideoPlay(); /* no loading movie */
@@ -2092,19 +2111,10 @@ try{
          models settled or provably unavailable, then stable
          rendered frames. Cancel remains available. */
       ensureBootSync();
-      if(bootScreensOff&&scripts&&!done&&!entered&&!essentialError){
-        if(syncRequired&&!syncDone) syncWaived=true;
-        done=true;
-        stopLoadingAudio();
-        /* v7.463 (Shoma 17:20: opening the app stops Apple
-           Music): developer straight-in must not claim audio
-           at all -- no muted boot element, no BGM auto-start.
-           BGM starts only on an explicit music tap. */
-        window.__damplowBootMusicHeld=true;
-        if(bootMusic){ bootMusic.wanted=false; bootMusic.held=true; }
-        hideSplash();
-        return;
-      }
+      /* v7.501: developer straight-in now waits behind the
+         Loading screen for the same entry gate as everyone
+         (scripts + world proof + update + sync, 4.2s deadline
+         waiver below) instead of entering half-loaded. */
       if(scripts&&world&&update&&syncRequired&&!syncDone&&!syncWaived&&!syncFailed&&status&&loading)
         status.textContent='同期中…';
       applyEntryDeadline();
@@ -2126,10 +2136,19 @@ try{
            cuts the instant loading ends and the BGM starts
            at that same moment, from the head of the track. */
         stopLoadingAudio();
-        window.__damplowBootMusicHeld=false;
-        if(bootMusic){ bootMusic.wanted=true; bootMusic.held=false;
-          if(bootMusic.ready){ try{ bootMusic.audio.currentTime=0; }catch(e){} } }
-        try{ if(window.HVBGM&&HVBGM.startGesture) HVBGM.startGesture(); }catch(e){}
+        /* v7.501/v7.467: developer auto-entry must not claim
+           audio or auto-start BGM (Apple Music); BGM starts
+           only on an explicit music tap. Public START entry
+           keeps the old behaviour. */
+        window.__damplowBootMusicHeld=!!bootScreensOff;
+        if(bootMusic){ bootMusic.wanted=!bootScreensOff;
+          bootMusic.held=!!bootScreensOff;
+          if(!bootScreensOff&&bootMusic.ready){
+            try{ bootMusic.audio.currentTime=0; }catch(e){} } }
+        if(!bootScreensOff){
+          try{ if(window.HVBGM&&HVBGM.startGesture)
+            HVBGM.startGesture(); }catch(e){}
+        }
         hideSplash();
       },120);
     }
@@ -3087,7 +3106,7 @@ try{
       showHome();
     });
     document.addEventListener('pointerdown',function(){
-      if(loading&&!entered&&startUnlockDone){ initAudioGesture(); playLoadingAudio(); }
+      if(loading&&!entered&&startUnlockDone&&!bootScreensOff){ initAudioGesture(); playLoadingAudio(); }
     },{passive:true});
     /* v5.82 (Shoma 12:53): reload must make progress, not drop
        back to the title screen. Remember the intent and
@@ -3266,7 +3285,7 @@ try{
        creating/loading audio elements behind the title (and
        on developer straight-in) touched audio before any
        tap and stopped Apple Music. */
-    showHome(); render();
+    if(!bootScreensOff) showHome(); render();
     /* v7.148 (Shoma 2026-12-17 22:12): start screen back.
        The app parks on the title; START begins Loading
        (通常表示, or the stored 開発者モード) and the tap
