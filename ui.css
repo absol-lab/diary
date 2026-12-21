@@ -2001,5 +2001,106 @@ body.gbmode[data-gb-lattice="0"] .win95-menubar,
 body.gbmode[data-gb-lattice="0"] .hv-strip,
 body.gbmode[data-gb-lattice="0"] .pillrow{
   background-image:linear-gradient(180deg, rgba(255,235,210,.06), rgba(0,0,0,0) 38%, rgba(0,0,0,.14)) !important; }
+
+/* v7.471 opaque surfaces (Shoma 2026-12-21 18:58-18:59):
+   diary cards looked translucent with the lattice showing
+   through; Todo's opaque rows are the standard. The lattice
+   stays on the desktop ground only. Cards, rows and parts are
+   opaque brown with no lattice across text. Black text is
+   replaced by kinari (muted warm off-white, not pure white),
+   switchable in settings to the brighter cream of the
+   DAMPLOW header letters. Test settings stay together:
+   mode toggle, lattice bar, then text colour. */
+body.gbmode{
+  --gb-kinari:#e9dcc2; --gb-kinari-muted:#d3bf9f;
+  --text:var(--gb-kinari); --win-ink:var(--gb-kinari);
+  --muted:var(--gb-kinari-muted); --ink:var(--gb-kinari);
+  --ink35:#c3ad8a; color:var(--gb-kinari);
+}
+body.gbmode[data-gb-text="damplow"]{
+  --gb-kinari:#f6ead2; --gb-kinari-muted:#e2d0ae; --ink35:#d8c29c;
+}
+body.gbmode header.top, body.gbmode #pillnav, body.gbmode .groupcard,
+body.gbmode .card, body.gbmode .panel, body.gbmode .setbox,
+body.gbmode .sheet, body.gbmode .win95-window, body.gbmode .hv-card,
+body.gbmode .win95-menubar, body.gbmode .hv-strip, body.gbmode .pillrow,
+body.gbmode .srow, body.gbmode .tdlistrow, body.gbmode .tdrow,
+body.gbmode .tdfcard, body.gbmode .mrow, body.gbmode .mnote,
+body.gbmode .mfrow2, body.gbmode .mn-row, body.gbmode .mn-card,
+body.gbmode .mn-wallet, body.gbmode .packingrow, body.gbmode .uprow,
+body.gbmode .az-card, body.gbmode .tscard, body.gbmode .upcard,
+body.gbmode .noticecard, body.gbmode .modelcard, body.gbmode .calcell,
+body.gbmode .tdcalcell, body.gbmode .hv-bgm-track-card,
+body.gbmode .hv-vp, body.gbmode .hv-vp-list, body.gbmode .hv-vp-list-row,
+body.gbmode #hvBgmPanel, body.gbmode #hvSliderBox, body.gbmode .boot-window,
+body.gbmode .boot-connect, body.gbmode #memotoast, body.gbmode #charmtoast,
+body.gbmode .gb-lattice-panel{
+  background-color:#4a3421 !important;
+  background-image:linear-gradient(180deg, rgba(255,235,210,.06), rgba(0,0,0,0) 38%, rgba(0,0,0,.14)) !important;
+  color:var(--gb-kinari) !important;
+}
+body.gbmode .view, body.gbmode .topbar, body.gbmode .mtopbar,
+body.gbmode .mbigtitle, body.gbmode .ttl, body.gbmode .mlistsub,
+body.gbmode .monthhead, body.gbmode .card, body.gbmode .card .title,
+body.gbmode .card .when .day, body.gbmode .groupcard, body.gbmode .srow,
+body.gbmode .panel, body.gbmode .setbox, body.gbmode .tscard,
+body.gbmode .mn-wallet, body.gbmode .tdsheet, body.gbmode .mroundbtn,
+body.gbmode .mpillbtn, body.gbmode .mbarpill, body.gbmode .mebarpill,
+body.gbmode .msearchpill, body.gbmode .mcomposebtn, body.gbmode .txtbtn,
+body.gbmode .mbottombar button, body.gbmode .mtopbtns button,
+body.gbmode .mn-tabs button, body.gbmode .mn-cats button,
+body.gbmode .seg button, body.gbmode .chip, body.gbmode .pill,
+body.gbmode #sheet, body.gbmode #tdmodal .mcard, body.gbmode #tddrawer .panel,
+body.gbmode #modelsheet, body.gbmode #memotoast, body.gbmode #charmtoast,
+body.gbmode .noticecard, body.gbmode .upcard, body.gbmode .az-card,
+body.gbmode .calcell, body.gbmode .sheetbtn, body.gbmode .yearitem,
+body.gbmode .swatches button, body.gbmode .panelnav .back,
+body.gbmode .qabtn, body.gbmode .fab, body.gbmode #fab,
+body.gbmode .tdfpill, body.gbmode .tdfab, body.gbmode .tdfabpill,
+body.gbmode .tdfabpill button, body.gbmode .tdseg button,
+body.gbmode .tdfopt, body.gbmode .tdfok, body.gbmode .tdfx,
+body.gbmode .tdback, body.gbmode .tdghost, body.gbmode .tdpagenew,
+body.gbmode .tdfcard, body.gbmode .tdlistrow, body.gbmode .tdrow,
+body.gbmode .tdmain, body.gbmode #view-charm .stcheck,
+body.gbmode #simCity .sc-menu-item, body.gbmode #simCity .sc-infostrip,
+body.gbmode .hv-vp-x, body.gbmode .hv-vp-tbtn, body.gbmode .hv-vp-btn,
+body.gbmode .hv-scstrip .sc-menu-item, body.gbmode .hv-scstrip .sc-infostrip,
+body.gbmode .sc-disaster-item, body.gbmode .hv-vp-list-row,
+body.gbmode .hv-bgm-track-card, body.gbmode .hv-bgm-vo-btn,
+body.gbmode .hv-scstrip .hv-top-env, body.gbmode .credit-row,
+body.gbmode #bellpanel .seg, body.gbmode #bellpanel .btn,
+body.gbmode .boot-winbtns span, body.gbmode #bootStart,
+body.gbmode #bootReload, body.gbmode .boot-btnrow button,
+body.gbmode #bootSettingsBack, body.gbmode .boot-connect,
+body.gbmode .boot-connect-row button, body.gbmode .boot-connect-close,
+body.gbmode header.top .appsub, body.gbmode header.top .topcount,
+body.gbmode #verbadge, body.gbmode .packing-title, body.gbmode .packingname{
+  color:var(--gb-kinari) !important;
+}
+body.gbmode .card .when, body.gbmode .card .preview,
+body.gbmode .card .photomark, body.gbmode .card .tagline,
+body.gbmode .tdlistrow .tdcnt, body.gbmode .tdlistrow .chev,
+body.gbmode .mrow .msnip, body.gbmode .mrow .mmeta,
+body.gbmode .mnote .mline2, body.gbmode .mnote .mline3,
+body.gbmode .empty, body.gbmode #syncbar, body.gbmode .syncstat{
+  color:var(--gb-kinari-muted) !important;
+}
+body.gbmode .tdfpill.on, body.gbmode .mfchip.on, body.gbmode .mtchip.on,
+body.gbmode .qachip.on, body.gbmode .qalistchip.on, body.gbmode .seg.on,
+body.gbmode .mn-cat.on, body.gbmode .az-chip.on, body.gbmode .az-size-btn.on,
+body.gbmode .az-genre-item.on, body.gbmode .diagopt.on{
+  background-color:#6f5236 !important; background-image:none !important;
+  color:var(--gb-kinari) !important; border-color:#7d5f3f !important;
+}
+body.gbmode .tdrow.sel, body.gbmode .tdcalcell.sel, body.gbmode .yearitem.on{
+  background-color:#3d2a1a !important; background-image:none !important;
+  color:var(--gb-kinari) !important;
+}
+body.gbmode input[type="text"], body.gbmode input[type="search"],
+body.gbmode input[type="date"], body.gbmode textarea, body.gbmode select,
+body.gbmode .textin, body.gbmode .win95-val, body.gbmode .hv-res-val{
+  background-color:#e9dfcd !important; background-image:none !important;
+  color:#2a1b10 !important;
+}
 /* v7.469 end lattice slider brown edge */
 /* v7.466 end gold-brown mode */

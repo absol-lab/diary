@@ -10,6 +10,7 @@ function applyAppearance(){
   const tc=document.querySelector('meta[name="theme-color"]');
   if(tc) tc.setAttribute('content', damplowGoldBrown() ? '#241610' : '#008080');
   document.body.classList.toggle('gbmode', damplowGoldBrown());
+  document.body.dataset.gbText=damplowGoldBrownText();
   damplowApplyGoldBrownLattice(damplowGoldBrownLatticeAB==='A' ? 100 : damplowGoldBrownLattice());
 }
 /* v7.465: gold-and-brown mode trial (Shoma 2026-12-21 17:38).
@@ -87,6 +88,7 @@ function damplowSetGoldBrownLattice(v){
 function damplowGoldBrownLatticeABSet(side){
   damplowGoldBrownLatticeAB=side==='A' ? 'A' : 'B';
   damplowGoldBrownLatticeEnable();
+  document.body.dataset.gbText=damplowGoldBrownText();
   damplowApplyGoldBrownLattice(damplowGoldBrownLatticeAB==='A' ? 100 : damplowGoldBrownLattice());
   damplowGoldBrownLatticeRefresh();
 }
@@ -120,6 +122,29 @@ function damplowGoldBrownLatticePanel(){
       '<button type="button" class="btn" onclick="damplowSaveGoldBrownLatticePreset()">プリセット保存</button>'+
       '<button type="button" class="btn" onclick="damplowLoadGoldBrownLatticePreset()">保存値 <span id="gbLatticePresetValue">'+(preset===null?'未保存':preset)+'</span></button>'+
       '<button type="button" class="btn" onclick="damplowCopyGoldBrownLattice(this)">値をコピー</button>'+
+    '</div></div>';
+}
+
+/* v7.471 (Shoma 2026-12-21 18:59): text colour choice beside
+   the other gold-and-brown test settings. Kinari (muted warm
+   off-white) or the brighter cream of the DAMPLOW header. */
+function damplowGoldBrownText(){
+  try{ return localStorage.getItem('damplow.goldBrownText.v1')==='damplow' ? 'damplow' : 'kinari'; }catch(e){ return 'kinari'; }
+}
+function damplowSetGoldBrownText(v){
+  try{ localStorage.setItem('damplow.goldBrownText.v1', v==='damplow' ? 'damplow' : 'kinari'); }catch(e){}
+  damplowGoldBrownLatticeEnable();
+  applyAppearance(); renderSettingsMain();
+  const p=document.getElementById('gbTextPanel'); if(p) p.scrollIntoView({block:'center'});
+}
+function damplowGoldBrownTextPanel(){
+  const v=damplowGoldBrownText();
+  return '<div class="gb-lattice-panel" id="gbTextPanel">'+
+    '<div class="gb-lattice-head"><span>文字の色</span><span class="gb-lattice-value">'+(v==='damplow'?'DAMPLOWの文字くらい':'生成り')+'</span></div>'+
+    '<div class="gb-lattice-note">純白ではなく、生成り色か、ヘッダーのDAMPLOW文字くらいの明るいクリーム。選ぶと金と茶色モードがオンになる。</div>'+
+    '<div class="gb-lattice-buttons">'+
+      '<button type="button" class="btn'+(v==='kinari'?' on':'')+'" data-gb-text-choice="kinari" onclick="damplowSetGoldBrownText(\'kinari\')">生成り</button>'+
+      '<button type="button" class="btn'+(v==='damplow'?' on':'')+'" data-gb-text-choice="damplow" onclick="damplowSetGoldBrownText(\'damplow\')">DAMPLOWの文字くらい</button>'+
     '</div></div>';
 }
 const SICON = {
@@ -674,6 +699,7 @@ function renderSettingsMain(){
       srow(SICON.db, '画面の質感', (window.LegacyDisplay?LegacyDisplay.label():''), "openSettingsPanel('display')")+
       srow(SICON.palette, '金と茶色モード', damplowGoldBrown() ? 'オン' : 'オフ', "damplowToggleGoldBrown()")+
       damplowGoldBrownLatticePanel()+
+      damplowGoldBrownTextPanel()+
     '</div>'+
     '<div class="groupcard">'+
       srow(SICON.sound, 'サウンド', 'BGM ' + Math.round(bgmVol * 100) + '%・SE ' + (soundOn ? Math.round(soundVol * 100) + '%' : 'オフ'), "openSettingsPanel('sound')")+
