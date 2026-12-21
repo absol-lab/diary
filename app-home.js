@@ -2635,9 +2635,11 @@ function renderHome(){
     try { pmExhaustedTierLoad(false); } catch (e) {}
     try { pmMiniSiuuuLoad(false); } catch (e) {}
     try { pmLaughLoad(); } catch (e) {}
+    try { pmDanceLoad(); } catch (e) {}
   };
   window.HVLaughPreload = function () {
     try { pmLaughLoad(); } catch (e) {}
+    try { pmDanceLoad(); } catch (e) {}
   };
   /* v7.404 (Shoma 2026-12-19 16:01): tapping the giant
      Constantine makes him scream. The adopted clip is the
@@ -2868,6 +2870,126 @@ function renderHome(){
         })
         .catch(function () {});
     } catch (e) {}
+  }
+  /* v7.457 (Shoma 2026-12-21 10:59): the YouTube dance
+     joins the tap repertoire; tapping a character plays
+     laugh-shuwa or the dance at random. Motion + audio
+     live only in the non-public relay package
+     damplow-dance.json (common asset, no sync needed,
+     device cached, shared with hv-world's motion load);
+     the fetch path is traceable from this code, so it is
+     not completely private. Same one-timeline sync and
+     shared voice source as the laugh, so re-tapping
+     restarts cleanly and the two voices never pile up. */
+  var pmDanceBuf = null, pmDancePromise = null;
+  function pmDanceLoad() {
+    if (pmDanceBuf) return Promise.resolve(pmDanceBuf);
+    if (pmDancePromise) return pmDancePromise;
+    pmDancePromise = new Promise(function (resolve) {
+      function decode(b64) {
+        try {
+          var ctx = pmGiantScreamContext();
+          if (!ctx || !b64) { resolve(null); return; }
+          var bin = atob(b64);
+          var bytes = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++)
+            bytes[i] = bin.charCodeAt(i);
+          ctx.decodeAudioData(bytes.buffer)
+            .then(function (buf) {
+              pmDanceBuf = buf; resolve(buf);
+            })
+            .catch(function () { resolve(null); });
+        } catch (e) { resolve(null); }
+      }
+      var cached = null;
+      try { cached = localStorage.getItem('damplow.dance1'); }
+      catch (e) {}
+      if (cached) {
+        try { decode(JSON.parse(cached).audioB64); return; }
+        catch (e) {}
+      }
+      if (typeof relayCall !== 'function') { resolve(null); return; }
+      relayCall('get', 'damplow-dance.json')
+        .then(function (got) {
+          var pkg = null;
+          try { pkg = JSON.parse(got.content || ''); } catch (e) {}
+          if (pkg) {
+            try {
+              localStorage.setItem('damplow.dance1',
+                JSON.stringify(pkg));
+            } catch (e) {}
+            decode(pkg.audioB64);
+          } else resolve(null);
+        })
+        .catch(function () { resolve(null); });
+    }).then(function (buf) {
+      if (!buf) pmDancePromise = null;
+      return buf;
+    });
+    return pmDancePromise;
+  }
+  window.HVDanceStopAudio = pmStopLaughAudio;
+  function pmPlayDance(key, withVoice) {
+    try {
+      var token = ++pmLaughToken;
+      if (pmLaughSrc) {
+        try { pmLaughSrc.stop(); } catch (e) {}
+        pmLaughSrc = null;
+      }
+      var motionP = (window.HVWorld && window.HVWorld.preloadDance)
+        ? window.HVWorld.preloadDance()
+        : Promise.resolve(null);
+      Promise.all([withVoice === false
+          ? Promise.resolve(null) : pmDanceLoad(), motionP])
+        .then(function (got) {
+          if (token !== pmLaughToken) return;
+          if (typeof currentView !== 'undefined' &&
+              currentView !== 'home') return;
+          var buf = got[0], motion = got[1];
+          var ctx = pmGiantScreamContext();
+          var delay = 0.06;
+          var perfNow = performance.now();
+          var ctxNow = ctx ? ctx.currentTime : 0;
+          var latency = 0;
+          if (ctx) {
+            latency = ctx.outputLatency || ctx.baseLatency || 0;
+            if (!(latency > 0) || latency > 0.1) latency = 0;
+          }
+          if (motion && window.HVWorld && window.HVWorld.playDance)
+            window.HVWorld.playDance(
+              perfNow + (delay + latency) * 1000, key);
+          var sound = !(typeof soundOn !== 'undefined' && !soundOn);
+          if (buf && ctx && sound) {
+            var src = ctx.createBufferSource();
+            src.buffer = buf;
+            src.connect(ctx.destination);
+            src.onended = function () {
+              if (pmLaughSrc === src) pmLaughSrc = null;
+            };
+            pmLaughSrc = src;
+            src.start(ctxNow + delay);
+          }
+        })
+        .catch(function () {});
+    } catch (e) {}
+  }
+  /* 50/50 per tap, per body; the same kind never comes
+     three times in a row for one body */
+  var pmTapMotionLast = {};
+  function pmPickTapMotion(key) {
+    var last = pmTapMotionLast[key];
+    var kind = Math.random() < 0.5 ? 'laugh' : 'dance';
+    if (last && last.kind === kind && last.streak >= 2)
+      kind = kind === 'laugh' ? 'dance' : 'laugh';
+    pmTapMotionLast[key] = { kind: kind,
+      streak: last && last.kind === kind ? last.streak + 1 : 1 };
+    return kind;
+  }
+  function pmPlayTapMotion(key, withVoice) {
+    if (pmPickTapMotion(key) === 'dance')
+      pmPlayDance(key, withVoice);
+    else
+      pmPlayLaugh(key, withVoice);
   }
   function pmPlayGiantScream() {
     try {
@@ -3229,7 +3351,9 @@ function renderHome(){
          only -- the scream owns the sound) */
       pmCloseBubble();
       pmPlayGiantScream();
-      pmPlayLaugh(best.person.key, false);
+      /* v7.457: random laugh/dance motion; the scream
+         still owns the sound either way */
+      pmPlayTapMotion(best.person.key, false);
     }
     else if (best && state.pyramid && best.person.pyramid) {
       /* v7.410 (Shoma 2026-12-19 16:09, 16:13, 16:26):
@@ -3243,8 +3367,9 @@ function renderHome(){
       pmPlayExhaustedSecondTier();
       pmPlayKenkaChorus();
       /* v7.453: the tapped pyramid body also does the
-         shuwa motion; the chorus owns the sound */
-      pmPlayLaugh(best.person.key, false);
+         shuwa motion; the chorus owns the sound.
+         v7.457: the motion is random laugh/dance */
+      pmPlayTapMotion(best.person.key, false);
     }
     else if (best) {
       /* v7.453 (Shoma 2026-12-21 07:54): every character,
@@ -3253,7 +3378,9 @@ function renderHome(){
          road three, minis, flyers, chaos bodies alike.
          Mini proximity Siuuu is separate and unchanged. */
       pmCloseBubble();
-      pmPlayLaugh(best.person.key, true);
+      /* v7.457: random laugh-shuwa or dance, voice and
+         motion on one timeline either way */
+      pmPlayTapMotion(best.person.key, true);
     }
     else pmCloseBubble();
   }, true);

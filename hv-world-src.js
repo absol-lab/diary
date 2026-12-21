@@ -807,6 +807,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      1.5x body's play for the existing state readouts. */
   var laughPlays = {};
   var laughPlay = null;
+  /* v7.457: dance motion (YouTube "Freestyle Dance Teacher"
+     3.84-9.21s, SAM v2 after GPT consultation). Same play
+     table as the laugh, kind tells them apart. */
+  var danceMotion = null, danceMotionPromise = null;
   var LAUGH_BONE_MAPS = {
     mixamo: null, /* filled below: canonical -> mixamorig: */
     c2: { Hips: "Hip", Spine: "Waist", Spine1: "Spine01",
@@ -907,7 +911,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function loadLaughMotion() {
     if (laughMotion) return Promise.resolve(laughMotion);
     if (laughMotionPromise) return laughMotionPromise;
-    laughMotionPromise = fetch("hv-laugh-motion.js?v=7456")
+    laughMotionPromise = fetch("hv-laugh-motion.js?v=7457")
       .then(function (r) {
         if (!r.ok) throw new Error("laugh motion " + r.status);
         return r.text();
@@ -920,6 +924,56 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         return null;
       });
     return laughMotionPromise;
+  }
+  function danceDecode(pkg) {
+    if (!pkg || !pkg.data) return null;
+    function i16(b64) {
+      var bin = atob(b64), buf = new ArrayBuffer(bin.length);
+      var u8 = new Uint8Array(buf);
+      for (var i = 0; i < bin.length; i++)
+        u8[i] = bin.charCodeAt(i);
+      return new Int16Array(buf);
+    }
+    return { fps: pkg.fps, frames: pkg.frames, pts: pkg.pts,
+      data: i16(pkg.data), root: i16(pkg.root) };
+  }
+  /* The dance package (motion points + audio) is
+     rights-ambiguous, so it lives only in the non-public
+     relay file damplow-dance.json, served as a common asset
+     with no sync connection and cached on the device; the
+     fetch path is traceable from this code, so it is not
+     completely private. app-home reads the same package
+     for the audio and shares the device cache. */
+  function loadDanceMotion() {
+    if (danceMotion) return Promise.resolve(danceMotion);
+    if (danceMotionPromise) return danceMotionPromise;
+    danceMotionPromise = new Promise(function (resolve) {
+      try {
+        var cached = localStorage.getItem("damplow.dance1");
+        if (cached) {
+          danceMotion = danceDecode(JSON.parse(cached));
+          resolve(danceMotion);
+          return;
+        }
+      } catch (e) {}
+      fetch("https://damplow-bgm-stream.absol-lab.workers.dev" +
+          "/asset/damplow-dance.json")
+        .then(function (r) {
+          if (!r.ok) throw new Error("dance " + r.status);
+          return r.json();
+        }).then(function (pkg) {
+          try {
+            localStorage.setItem("damplow.dance1",
+              JSON.stringify(pkg));
+          } catch (e) {}
+          danceMotion = danceDecode(pkg);
+          resolve(danceMotion);
+        }).catch(function () { resolve(null); });
+    }).then(function (m) {
+      if (!m) danceMotionPromise = null;
+      return m;
+    });
+    return danceMotionPromise;
   }
   function laughBody() {
     if (typeof houseConstantines === "undefined" ||
@@ -952,8 +1006,33 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
          (pyramid slot, flyer altitude, giant orbit), so
          the jump and ankle targets ride on it. */
       var play = { start: startAt || performance.now(),
-        dur: m.frames / m.fps * 1000 + 3000,
-        baseY: ad.root.position.y };
+        dur: m.frames / m.fps * 1000 + 3000, kind: "laugh",
+        baseX: ad.root.position.x, baseY: ad.root.position.y,
+        baseZ: ad.root.position.z };
+      laughPlays[key] = play;
+      if (key === "houseLaugh") laughPlay = play;
+      return true;
+    });
+  }
+  function playDanceMotion(startAt, key) {
+    key = key || "houseLaugh";
+    if (key === "houseLaugh" && chaosPlaza)
+      return Promise.resolve(false);
+    var ad = laughAdapter(key);
+    if (!ad) return Promise.resolve(false);
+    return loadDanceMotion().then(function (m) {
+      if (!m) return false;
+      if (key === "houseLaugh" && chaosPlaza) return false;
+      /* same one-timeline contract as the laugh: app-home
+         schedules the audio and hands the same instant
+         here. The dance itself runs at source speed
+         (134 frames, 25fps, 5.36s) with a 0.3s blend in
+         from Idle and a 0.35s blend back out; no loop,
+         no final hold. */
+      var play = { start: startAt || performance.now(),
+        dur: m.frames / m.fps * 1000 + 350, kind: "dance",
+        baseX: ad.root.position.x, baseY: ad.root.position.y,
+        baseZ: ad.root.position.z };
       laughPlays[key] = play;
       if (key === "houseLaugh") laughPlay = play;
       return true;
@@ -966,12 +1045,14 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     laughPlay = null;
     try {
       if (window.HVLaughStopAudio) window.HVLaughStopAudio();
+      if (window.HVDanceStopAudio) window.HVDanceStopAudio();
     } catch (e) {}
   }
   function applyLaughPose(now) {
-    var m = laughMotion;
-    if (!m) return;
     Object.keys(laughPlays).forEach(function (key) {
+      var play = laughPlays[key];
+      var m = play && play.kind === "dance" ? danceMotion : laughMotion;
+      if (!m) return;
       try { applyLaughPoseOne(now, key, m); } catch (e) { try { window.__laughErr = key + ':' + (e && e.stack || e); } catch (e2) {} }
     });
   }
@@ -990,13 +1071,18 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (t >= dur) {
       delete laughPlays[key];
       if (key === "houseLaugh") laughPlay = null;
-      if (ad.root) ad.root.position.y = play.baseY;
+      if (ad.root) {
+        ad.root.position.x = play.baseX;
+        ad.root.position.y = play.baseY;
+        ad.root.position.z = play.baseZ;
+      }
       return;
     }
     var ratio = (ad.height || 1.86) / 1.86;
     /* fade in over 0.3s, full pose through the 3s final
        hold, fade out over the last 0.4s */
-    var blend = Math.min(1, t / 0.3, (dur - t) / 0.4);
+    var blend = Math.min(1, t / 0.3,
+      (dur - t) / (play.kind === "dance" ? 0.35 : 0.4));
     if (blend <= 0) return;
     var mt = Math.min(t, m.frames / m.fps);
     var f = Math.min(m.frames - 1.001, mt * m.fps);
@@ -1122,6 +1208,63 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        face direction bowed the head ~50-90 degrees) */
     aim("Neck", P[15], earMid);
     aim("Head", P[15], earMid);
+    if (play.kind === "dance") {
+      /* v2 frame correction (GPT consultation): aiming
+         segment directions alone lost the trunk/head roll
+         and pitch. Align each frame's left and up axes
+         (hips, chest, head) to the source frame, iterated
+         twice with the same aim convention, before the
+         limb aims below compensate in world space. */
+      function jointPos(name) {
+        var node = B[ad.map[name]];
+        if (!node) return null;
+        node.computeWorldMatrix(true);
+        return node.getAbsolutePosition();
+      }
+      function aimVec(node, cur, tgt) {
+        if (!node || !cur || !tgt) return;
+        var cl = cur.length() || 1, tl = tgt.length() || 1;
+        cur = cur.scale(1 / cl); tgt = tgt.scale(1 / tl);
+        var dot = Math.max(-1, Math.min(1,
+          cur.x * tgt.x + cur.y * tgt.y + cur.z * tgt.z));
+        var angle = Math.acos(dot);
+        if (angle < 0.001) return;
+        var axis = cur.clone();
+        axis.x = cur.y * tgt.z - cur.z * tgt.y;
+        axis.y = cur.z * tgt.x - cur.x * tgt.z;
+        axis.z = cur.x * tgt.y - cur.y * tgt.x;
+        var alen = axis.length();
+        if (alen < 0.0001) return;
+        rotateWorld(node, axis.scale(1 / alen), angle);
+      }
+      function frameAim(node, curLeft, curUp, tgtLeft, tgtUp) {
+        if (!node) return;
+        for (var it = 0; it < 2; it++) {
+          aimVec(node, curUp(), tgtUp);
+          aimVec(node, curLeft(), tgtLeft);
+        }
+      }
+      function leftOf(a, b) {
+        var pa = jointPos(a), pb = jointPos(b);
+        return pa && pb ? pb.subtract(pa) : null;
+      }
+      var shMid = [ (P[1][0] + P[2][0]) / 2,
+        (P[1][1] + P[2][1]) / 2, (P[1][2] + P[2][2]) / 2 ];
+      frameAim(B[ad.map.Hips],
+        function () { return leftOf("RightUpLeg", "LeftUpLeg"); },
+        function () { return leftOf("Hips", "Spine1") ||
+          leftOf("Hips", "Spine"); },
+        worldDir(P[6], P[5]), worldDir(pelvis, P[15]));
+      frameAim(B[ad.map.Spine2] || B[ad.map.Spine1],
+        function () { return leftOf("RightArm", "LeftArm"); },
+        function () { return leftOf("Spine2", "Neck") ||
+          leftOf("Spine1", "Neck"); },
+        worldDir(P[2], P[1]), worldDir(shMid, P[15]));
+      frameAim(B[ad.map.Head],
+        function () { return leftOf("RightArm", "LeftArm"); },
+        function () { return segDir("Head"); },
+        worldDir(P[19], P[18]), worldDir(P[15], earMid));
+    }
     /* anatomical left = SAM "l" chain, right = SAM "r"
        (x mirrored, see above) */
     aim("LeftArm", P[1], P[3]);
@@ -1183,9 +1326,26 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
     legCCD("LeftUpLeg", "LeftLeg", "LeftFoot", P[9]);
     legCCD("RightUpLeg", "RightLeg", "RightFoot", P[10]);
-    var r0 = m.root[i0], r1 = m.root[i0 + 1];
-    ad.root.position.y = play.baseY +
-      (r0 + (r1 - r0) * fr) / 1000 * ratio * blend;
+    if (play.kind === "dance") {
+      /* root shift xyz (clone-local mm): the weight travel
+         from pred_cam_t, restored by the v2 fix */
+      var ra = i0 * 3, rb = (i0 + 1) * 3;
+      var lx = (m.root[ra] + (m.root[rb] - m.root[ra]) * fr) /
+        1000 * ratio * blend;
+      var ly = (m.root[ra + 1] +
+        (m.root[rb + 1] - m.root[ra + 1]) * fr) /
+        1000 * ratio * blend;
+      var lz = (m.root[ra + 2] +
+        (m.root[rb + 2] - m.root[ra + 2]) * fr) /
+        1000 * ratio * blend;
+      ad.root.position.x = play.baseX + lx * cosR + lz * sinR;
+      ad.root.position.y = play.baseY + ly;
+      ad.root.position.z = play.baseZ - lx * sinR + lz * cosR;
+    } else {
+      var r0 = m.root[i0], r1 = m.root[i0 + 1];
+      ad.root.position.y = play.baseY +
+        (r0 + (r1 - r0) * fr) / 1000 * ratio * blend;
+    }
     /* boneDir() force-updates world matrices, which clears
        the dirty flags the skeleton checks; without this the
        skinned mesh renders the un-posed Idle frame */
@@ -1197,6 +1357,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
           mesh.skeleton.markAsDirty();
       });
     body._laughT = t;
+    body._laughKind = play.kind;
     try {
       var dbg = {};
       ["LeftArm","LeftForeArm","RightArm","RightForeArm",
@@ -14253,6 +14414,7 @@ function updateGiantOrbit(clone, dt, now) {
       if (!clone._laughPreloaded && !chaosPlaza) {
         clone._laughPreloaded = true;
         loadLaughMotion();
+        loadDanceMotion();
         try {
           if (window.HVLaughPreload) window.HVLaughPreload();
         } catch (e) {}
@@ -24343,8 +24505,11 @@ function updateGiantOrbit(clone, dt, now) {
     getChaosPlaza: function () { return chaosPlaza; },
     playLaugh: function (startAt, key) {
       return playLaughMotion(startAt, key); },
+    playDance: function (startAt, key) {
+      return playDanceMotion(startAt, key); },
     stopLaugh: function () { stopLaughMotion(); },
     preloadLaugh: function () { return loadLaughMotion(); },
+    preloadDance: function () { return loadDanceMotion(); },
     version: "house-atelier-v495",
     engine: "babylon-9.36.0",
     rooms: Object.keys(ROOM_RECTS),
@@ -24790,7 +24955,7 @@ function updateGiantOrbit(clone, dt, now) {
           remote: !!c.remote, giant: isGiant(c),
           flyer: isSkyFlyer(c), mini: isMini(c),
           chaosOnly: isChaosOnly(c), laugh: !!c.laughHome,
-          laughPlaying: laughHolding(c.key), laughT: c._laughT != null ? +c._laughT.toFixed(2) : null, laughDirs: c._laughDirs || null,
+          laughPlaying: laughHolding(c.key), laughKind: c._laughKind || null, laughT: c._laughT != null ? +c._laughT.toFixed(2) : null, laughDirs: c._laughDirs || null,
           visible: !!(c.root && c.root.isEnabled()),
           speed: +c.speedCur.toFixed(2),
           dir: +c.dir.toFixed(3),
