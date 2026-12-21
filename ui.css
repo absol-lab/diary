@@ -1957,11 +1957,14 @@ body.gbmode #navGear:active, body.gbmode .seg.on{
   background-color:#3d2a1a !important;
   background-image:linear-gradient(180deg,#332416,#3d2a1a 55%,#46321f) !important;
   box-shadow:inset 2px 2px 0 #2a1b10, inset -2px -2px 0 #7d5f3f !important; }
-body.gbmode .srow, body.gbmode .packingrow{
+body.gbmode .srow{
   border-bottom:1px solid #241610 !important;
   box-shadow:inset 0 -2px 0 rgba(125,95,63,.35) !important; }
 body.gbmode .packing-title{ color:#efe3d0 !important; }
-body.gbmode .packingcheck{ border-color:#7d5f3f !important; }
+/* v7.477 packing rows follow Todo: divider from the name's
+   left edge in the same dark groove colour, check border
+   stays the brighter muted cream instead of dull brown. */
+body.gbmode #view-packing .packingrow::after{ background:#241610; }
 body.gbmode .hv-scstrip .hv-top-env{
   background:#3d2a1a !important; background-image:none !important;
   color:#efe3d0 !important; }
