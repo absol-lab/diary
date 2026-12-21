@@ -23020,7 +23020,9 @@ indexOut[i]=select(f32(params.vertexCount),f32(vals[i]),i<params.activeCount);}
         }
       } catch (e) {}
       fetch("https://damplow-bgm-stream.absol-lab.workers.dev" +
-          "/asset/damplow-dance.json")
+          "/asset/damplow-dance.json" +
+          (function(){ try{ var st=localStorage.getItem("audio.session.v1")||"";
+            return st?("?st="+encodeURIComponent(st)):""; }catch(e){ return ""; } })())
         .then(function (r) {
           if (!r.ok) throw new Error("dance " + r.status);
           return r.json();
