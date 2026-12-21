@@ -22970,7 +22970,7 @@ indexOut[i]=select(f32(params.vertexCount),f32(vals[i]),i<params.activeCount);}
   function loadLaughMotion() {
     if (laughMotion) return Promise.resolve(laughMotion);
     if (laughMotionPromise) return laughMotionPromise;
-    laughMotionPromise = fetch("hv-laugh-motion.js?v=7453")
+    laughMotionPromise = fetch("hv-laugh-motion.js?v=7456")
       .then(function (r) {
         if (!r.ok) throw new Error("laugh motion " + r.status);
         return r.text();
@@ -23075,15 +23075,20 @@ indexOut[i]=select(f32(params.vertexCount),f32(vals[i]),i<params.activeCount);}
        7 lknee 8 rknee 9 lank 10 rank 11 ltoe 12 rtoe
        13 wristL 14 wristR 15 neck 16 fingL 17 fingR
        18 lear 19 rear.
-       SAM labels are IMAGE left/right: she faces the camera
-       (-y), so the "l" chain is her anatomical RIGHT side
-       and the "r" chain her anatomical LEFT (the Blender M3
-       retarget swaps them the same way). Clone local:
-       right +X, left -X, up +Y, front +Z, so a SAM
-       direction (dx,dy,dz) maps to local (-dx,dz,-dy) and
-       the clone's Left bones take the SAM "r" chain, Right
-       bones the SAM "l" chain. v7.451 used same-name chains
-       and the feet crossed to opposite sides. */
+       SAM x is MIRRORED against the original video
+       (v7.456, Shoma 2026-12-21 08:27 "動画と反転してない？"):
+       at the shuwa (t=12.07s) her raised hand is on the
+       screen RIGHT in the original, but the SAM "l" chain
+       that raises sits at negative x, and both the Blender
+       M3 preview and the app raised the screen-LEFT hand.
+       So the "l" chain is her anatomical LEFT and "r" her
+       RIGHT, with x sign flipped. Clone local: right +X,
+       left -X, up +Y, front +Z, so a SAM direction
+       (dx,dy,dz) maps to local (dx,dz,-dy) and the clone's
+       Left bones take the SAM "l" chain, Right bones the
+       "r" chain. v7.452 used the Blender mapping (chains
+       swapped, lx=-dx), which uncrossed the legs but kept
+       the whole motion mirrored. */
     var P = [];
     for (var pi = 0; pi < m.pts; pi++) P.push(pt(pi));
     var pelvis = [ (P[5][0] + P[6][0]) / 2,
@@ -23094,7 +23099,7 @@ indexOut[i]=select(f32(params.vertexCount),f32(vals[i]),i<params.activeCount);}
     var rotY = ad.root.rotation.y;
     var cosR = Math.cos(rotY), sinR = Math.sin(rotY);
     function worldDir(a, b) {
-      var lx = -(b[0] - a[0]), ly = b[2] - a[2],
+      var lx = (b[0] - a[0]), ly = b[2] - a[2],
         lz = -(b[1] - a[1]);
       var wx = lx * cosR + lz * sinR;
       var wz = -lx * sinR + lz * cosR;
@@ -23155,14 +23160,14 @@ indexOut[i]=select(f32(params.vertexCount),f32(vals[i]),i<params.activeCount);}
        0 when square to the front, positive when turned
        toward the clone's right */
     function leftYaw(a, b) {
-      var lx = -(b[0] - a[0]), lz = -(b[1] - a[1]);
+      var lx = (b[0] - a[0]), lz = -(b[1] - a[1]);
       var d = Math.atan2(lx, lz) + Math.PI / 2;
       while (d > Math.PI) d -= Math.PI * 2;
       while (d < -Math.PI) d += Math.PI * 2;
       return d;
     }
-    var pelvisYaw = leftYaw(P[5], P[6]);
-    var shoulderYaw = leftYaw(P[1], P[2]);
+    var pelvisYaw = leftYaw(P[6], P[5]);
+    var shoulderYaw = leftYaw(P[2], P[1]);
     /* pelvis yaw first: hips (and the leg roots with them)
        turn as one; limb aims below are world directions and
        compensate on their own */
@@ -23180,19 +23185,20 @@ indexOut[i]=select(f32(params.vertexCount),f32(vals[i]),i<params.activeCount);}
        face direction bowed the head ~50-90 degrees) */
     aim("Neck", P[15], earMid);
     aim("Head", P[15], earMid);
-    /* anatomical left = SAM "r" chain, right = SAM "l" */
-    aim("LeftArm", P[2], P[4]);
-    aim("LeftForeArm", P[4], P[14]);
-    aim("LeftHand", P[14], P[17]);
-    aim("RightArm", P[1], P[3]);
-    aim("RightForeArm", P[3], P[13]);
-    aim("RightHand", P[13], P[16]);
-    aim("LeftUpLeg", P[6], P[8]);
-    aim("LeftLeg", P[8], P[10]);
-    aim("LeftFoot", P[10], P[12]);
-    aim("RightUpLeg", P[5], P[7]);
-    aim("RightLeg", P[7], P[9]);
-    aim("RightFoot", P[9], P[11]);
+    /* anatomical left = SAM "l" chain, right = SAM "r"
+       (x mirrored, see above) */
+    aim("LeftArm", P[1], P[3]);
+    aim("LeftForeArm", P[3], P[13]);
+    aim("LeftHand", P[13], P[16]);
+    aim("RightArm", P[2], P[4]);
+    aim("RightForeArm", P[4], P[14]);
+    aim("RightHand", P[14], P[17]);
+    aim("LeftUpLeg", P[5], P[7]);
+    aim("LeftLeg", P[7], P[9]);
+    aim("LeftFoot", P[9], P[11]);
+    aim("RightUpLeg", P[6], P[8]);
+    aim("RightLeg", P[8], P[10]);
+    aim("RightFoot", P[10], P[12]);
     /* leg CCD to ground-relative ankle targets (like the
        Blender ground fix): FK alone floats/sinks on landing.
        Target height is the clone's own ankle height (0.20m
@@ -23206,7 +23212,7 @@ indexOut[i]=select(f32(params.vertexCount),f32(vals[i]),i<params.activeCount);}
       /* 1.59 / 0.20 / 1.5 were the 1.5x body's numbers;
          they scale with this body's height ratio, and the
          ankle target rides on the body's standing height */
-      var lx = -(ankle[0] - pelvis[0]) * 1.06 * ratio;
+      var lx = (ankle[0] - pelvis[0]) * 1.06 * ratio;
       var lz = -(ankle[1] - pelvis[1]) * 1.06 * ratio;
       var tx = ad.root.position.x + lx * cosR + lz * sinR;
       var tz = ad.root.position.z - lx * sinR + lz * cosR;
@@ -23238,8 +23244,8 @@ indexOut[i]=select(f32(params.vertexCount),f32(vals[i]),i<params.activeCount);}
         });
       }
     }
-    legCCD("LeftUpLeg", "LeftLeg", "LeftFoot", P[10]);
-    legCCD("RightUpLeg", "RightLeg", "RightFoot", P[9]);
+    legCCD("LeftUpLeg", "LeftLeg", "LeftFoot", P[9]);
+    legCCD("RightUpLeg", "RightLeg", "RightFoot", P[10]);
     var r0 = m.root[i0], r1 = m.root[i0 + 1];
     ad.root.position.y = play.baseY +
       (r0 + (r1 - r0) * fr) / 1000 * ratio * blend;
