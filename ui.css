@@ -1530,6 +1530,13 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
 .hv-scstrip .hv-top-env #hvDateLine,
 .hv-scstrip .hv-top-env #hvEnvLine{
   display:block; white-space:nowrap; overflow:hidden; }
+/* v7.502 (Shoma 2026-12-22 00:48): weather cloud beside
+   Damphouse stayed at the slim-strip size (22x16, glyph
+   15px) after the world strip grew to 34px in v7.308.
+   Box 32x28, glyph 24px = left-toolbar icon size.
+   City strip keeps its slim form. */
+.hv-scstrip .sc-info-cloud{ width:32px; height:28px; }
+.hv-scstrip .sc-info-cloud svg{ width:24px; height:24px; }
 .hv-room-controls{ top:58px; max-height:calc(100% - 66px); }
 #hvSliderBox{ top:58px; max-height:calc(100% - 66px); }
 
