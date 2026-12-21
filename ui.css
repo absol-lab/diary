@@ -2066,6 +2066,31 @@ body.gbmode .textin, body.gbmode .win95-val, body.gbmode .hv-res-val{
 /* v7.469 end lattice slider brown edge */
 /* v7.466 end gold-brown mode */
 
+/* v7.479 (Shoma 2026-12-21 21:37 adopted all 17 toolbar/memo
+   icons; Video Player looked like it protruded in gold-and-brown
+   mode): adopted icons carry ~12px transparent margins in their
+   147px material, so at 28px the artwork matches the excluded
+   person/surveillance/weather icons instead of reading a size
+   smaller. Toolbar buttons clip to their frame, so no icon --
+   Video Player included -- can paint outside its button in
+   either mode. Memo icons 26px (search 24px in its pill). */
+.hv-cam-bar .hv-kenney-btn{ overflow:hidden; }
+.hv-cam-bar .pxicon.tb17, .hv-cam-bar .damplow-btn-icon.tb17{
+  width:28px; height:28px; }
+.hv-bgm-loadshade{ -webkit-mask-size:28px 28px,100% 100%;
+  mask-size:28px 28px,100% 100%; }
+.mfrow2 .mficon{ width:26px; height:26px; flex:0 0 26px;
+  align-items:center; justify-content:center; }
+.mfrow2 + .mfrow2::before{ left:46px; }
+img.memo17{ display:block; object-fit:contain;
+  image-rendering:pixelated; pointer-events:none;
+  -webkit-user-drag:none; user-select:none; }
+.mficon img.memo17{ width:26px; height:26px; }
+.mroundbtn img.memo17, .mcomposebtn img.memo17{
+  width:26px; height:26px; margin:auto; }
+.msearchpill img.memo17{ width:24px; height:24px; flex:0 0 auto; }
+.mroundbtn, .mcomposebtn{ overflow:hidden; }
+
 /* v7.475 frameless standalone operation icons (Shoma
    2026-12-21 21:28, diary header screenshot): when an icon
    stands alone in whitespace and reads as an object by
