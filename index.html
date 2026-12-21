@@ -44,7 +44,7 @@
   },{passive:false});
 })();
 </script>
-<meta name="app-version" content="7.494">
+<meta name="app-version" content="7.495">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -173,14 +173,19 @@ document.addEventListener('keydown',function(){ window.__damplowAudioGesture=tru
     }catch(e){ decoding=false; }
   }
   /* v7.01: classify the press. 'press' = a real button-like
-     control, sounds at once. 'tap' = a tap-action surface
-     ([onclick] / role=button rows, cards, the 3D room) --
-     sounds only if the pointer comes back up near where it
-     went down, so camera drags, pinches, scrolls and swipes
-     that merely start on such a surface stay silent. The
-     old cursor:pointer fallback is gone: it caught drag
+     control. 'tap' = a tap-action surface ([onclick] /
+     role=button rows, cards, the 3D room). The old
+     cursor:pointer fallback is gone: it caught drag
      surfaces wholesale. Sliders and zoomable figures are
-     screen operation, never a button press. */
+     screen operation, never a button press.
+     v7.495 (Shoma 2026-12-22 00:01: stop the click sound
+     while scrolling, sound only on a real press): neither
+     kind sounds on pointerdown any more. A scroll that
+     starts on a button was clicking at once, before the
+     finger had moved. Both kinds now wait for the pointer
+     to come back up near where it went down, on the same
+     control; moving away, a second finger, or the browser
+     taking the gesture over (pointercancel) cancels it. */
   function pressKind(t){
     if(!t||!t.closest) return null;
     if(t.closest('.fxkey')) return null;
@@ -207,14 +212,17 @@ document.addEventListener('keydown',function(){ window.__damplowAudioGesture=tru
     if(pendingTap){ pendingTap=null; return; } /* second finger: pinch/camera */
     var p=pressKind(e.target);
     if(!p) return;
-    if(p.kind==='press'){ play(); return; }
-    pendingTap={id:e.pointerId,x:e.clientX,y:e.clientY,
-      t:Date.now(),el:p.el};
+    pendingTap={id:e.pointerId,x:e.clientX,y:e.clientY,el:p.el};
+  },true);
+  document.addEventListener('pointermove',function(e){
+    var p=pendingTap;
+    if(!p||e.pointerId!==p.id) return;
+    var dx=e.clientX-p.x,dy=e.clientY-p.y;
+    if(dx*dx+dy*dy>144) pendingTap=null; /* moved: scroll/drag */
   },true);
   document.addEventListener('pointerup',function(e){
     var p=pendingTap; pendingTap=null;
     if(!p||e.pointerId!==p.id) return;
-    if(Date.now()-p.t>600) return;
     var dx=e.clientX-p.x,dy=e.clientY-p.y;
     if(dx*dx+dy*dy>144) return; /* moved: drag/camera/scroll */
     if(p.el.contains&&!p.el.contains(e.target)) return;
