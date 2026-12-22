@@ -1573,10 +1573,12 @@ function actressPrivateMerge(){
   if(!actressPrivatePending || !guideData) return;
   Object.keys(actressPrivatePending).forEach(k=>{ if(k.indexOf('actress') === 0) guideData[k] = actressPrivatePending[k]; });
 }
-function actressPrivateEnsure(){
-  if(actressPrivateState === 'loading' || actressPrivateState === 'ready') return;
-  actressPrivateState = 'loading';
-  relayCall('get', 'zukan-private-data.json').then(got=>{
+function actressPrivateEnsure(force){
+  if(actressPrivateState === 'loading') return Promise.resolve(false);
+  if(actressPrivateState === 'ready' && !force) return Promise.resolve(true);
+  const wasReady = actressPrivateState === 'ready';
+  if(!wasReady) actressPrivateState = 'loading';
+  return relayCall('get', 'zukan-private-data.json').then(got=>{
     const j = JSON.parse((got && got.content) || '{}');
     ACTRESS_BATCHES = Array.isArray(j.actressBatches)? j.actressBatches: [];
     ACTRESS_POOL_SEED = Array.isArray(j.actressPoolSeed)? j.actressPoolSeed: [];
@@ -1585,8 +1587,10 @@ function actressPrivateEnsure(){
     actressPrivateMerge();
     actressPrivateState = 'ready';
     if(currentView === 'charm' && charmTab === 'actress') renderHumor();
-  }).catch(()=>{ actressPrivateState = 'error';
-    if(currentView === 'charm' && charmTab === 'actress') renderHumor(); });
+    return true;
+  }).catch(()=>{ if(!wasReady) actressPrivateState = 'error';
+    if(currentView === 'charm' && charmTab === 'actress') renderHumor();
+    return false; });
 }
 function actressChecksGet(){
   /* defaults first (the missav favourites + batch 1's picks),
@@ -2051,26 +2055,43 @@ let actressPoolSeenVer = -1;
 let actressById = {};
 function actressPoolCacheGet(){ try{ const p = JSON.parse(localStorage.getItem('actressPool') || 'null'); return (p && Array.isArray(p.items) && p.items.length)? p: null; }catch(e){ return null; } }
 function actressGradsGet(){ try{ const g = JSON.parse(localStorage.getItem('actressGrads') || '[]'); return Array.isArray(g)? g: []; }catch(e){ return []; } }
-function actressPoolGet(){
+function actressPoolAdopt(remote){
+  /* Flush the current pool: checked members graduate to like
+     (full records on-device), unchecked are discarded, and the
+     next batch takes their place. */
   let cur = actressPoolCacheGet() || { version: 0, items: ACTRESS_POOL_SEED };
-  const remote = (guideData && guideData.actressPool && Array.isArray(guideData.actressPool.items) && guideData.actressPool.items.length)? guideData.actressPool: null;
-  if(remote && remote.version > cur.version){
-    const checks = actressChecksGet();
-    const grads = actressGradsGet();
-    const have = new Set(grads.map(g=> g.id));
-    cur.items.forEach(m=>{ if(checks[m.id] && !have.has(m.id)){ grads.push(m); have.add(m.id); } });
-    try{ localStorage.setItem('actressGrads', JSON.stringify(grads)); }catch(e){}
-    cur = { version: remote.version, items: remote.items };
-    try{ localStorage.setItem('actressPool', JSON.stringify(cur)); }catch(e){}
-  }
+  if(!remote || !Array.isArray(remote.items) || !remote.items.length || !(remote.version > cur.version)) return cur;
+  const checks = actressChecksGet();
+  const grads = actressGradsGet();
+  const have = new Set(grads.map(g=> g.id));
+  cur.items.forEach(m=>{ if(checks[m.id] && !have.has(m.id)){ grads.push(m); have.add(m.id); } });
+  try{ localStorage.setItem('actressGrads', JSON.stringify(grads)); }catch(e){}
+  cur = { version: remote.version, items: remote.items };
+  try{ localStorage.setItem('actressPool', JSON.stringify(cur)); }catch(e){}
   return cur;
 }
+function actressPoolGet(){
+  const remote = (guideData && guideData.actressPool && Array.isArray(guideData.actressPool.items) && guideData.actressPool.items.length)? guideData.actressPool: null;
+  return actressPoolAdopt(remote);
+}
 function actressRefreshPool(){
+  /* The pool now rides the private relay file, not the public
+     guide data — re-fetch that file (force) and let
+     actressPoolGet adopt a newer version (graduating checked
+     members as before). */
   actressPoolPending = true;
   actressPoolMsg = '新しいリストを確認しています…';
-  guideData = null; guideError = false;
-  guideEnsure();
+  const seenVer = actressPoolGet().version;
   renderHumor();
+  actressPrivateEnsure(true).then(ok=>{
+    actressPoolPending = false;
+    /* The next batch waits in the private file as
+       actressPoolNext; only this button advances to it. */
+    const next = (actressPrivatePending && actressPrivatePending.actressPoolNext)? actressPrivatePending.actressPoolNext: null;
+    const pool = ok? actressPoolAdopt(next): actressPoolGet();
+    actressPoolMsg = !ok? '新しいリストを確認できませんでした（通信エラー）': (pool.version > seenVer? '新しいリスト（' + pool.items.length + '人）に入れ替わりました。チェックした人は like に移っています。': '新しいリストはまだ届いていません');
+    if(currentView === 'charm' && charmTab === 'actress') renderHumor();
+  });
 }
 function renderCharmActress(){
   const checks = actressChecksGet();
@@ -2078,10 +2099,6 @@ function renderCharmActress(){
   const actNames = [];
   const actMembers = [];
   const pool = actressPoolGet();
-  if(actressPoolPending && (guideData || guideError)){
-    actressPoolPending = false;
-    actressPoolMsg = guideError? '新しいリストを確認できませんでした（通信エラー）': (pool.version > actressPoolSeenVer? '新しいリスト（' + pool.items.length + '人）に入れ替わりました。チェックした人は like に移っています。': '新しいリストはまだ届いていません');
-  }
   actressPoolSeenVer = pool.version;
   const likeItems = (ACTRESS_BATCHES.find(b=> b.label === 'like') || { items: [] }).items.slice();
   const likeIds = new Set(likeItems.map(m=> m.id));
