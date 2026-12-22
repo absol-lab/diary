@@ -44,7 +44,7 @@
   },{passive:false});
 })();
 </script>
-<meta name="app-version" content="7.506">
+<meta name="app-version" content="7.507">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -86,8 +86,10 @@ document.addEventListener('keydown',function(){ window.__damplowAudioGesture=tru
    Slightly quiet: gain 0.4 x the SE volume.
    v7.504 (Shoma 2026-12-22 01:04): SE volume setting
    abolished. v7.506 (Shoma 2026-12-22 05:28): click-volume
-   bar back in settings; gain stays 0.2 x soundVol
-   (saved value carries over, default 0.2, 0 = silent).
+   bar back in settings; gain was 0.2 x soundVol.
+   v7.507 (Shoma 2026-12-22 10:57: 33RPM at 2% is best,
+   all apps this way, bar removed): click gain fixed at
+   0.02 whatever saved click/SE volume value remains.
    v7.01 (Shoma 2026-12-16 11:04): no click for screen
    operation -- camera drags, pinches, swipes, sliders.
    Only button-press actions sound, and quieter (0.2).
@@ -104,14 +106,7 @@ document.addEventListener('keydown',function(){ window.__damplowAudioGesture=tru
     try{ return localStorage.getItem('diaryStandalone.sound.v1')!=='0'; }
     catch(e){ return true; }
   }
-  function vol(){
-    var v=1;
-    try{
-      var s=parseFloat(localStorage.getItem('diaryStandalone.soundVol.v1'));
-      if(isFinite(s)&&s>=0&&s<=1) v=s;
-    }catch(e){}
-    return 0.2*v;
-  }
+  function vol(){ return 0.02; } /* v7.507: fixed 2% */
   function applySession(){
     if(window.HVApplyAudioSession){ window.HVApplyAudioSession(); return; }
     try{
