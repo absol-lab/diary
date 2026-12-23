@@ -584,6 +584,10 @@ async function syncNow(reason){
       (typeof syncPacking==='function' ? syncPacking() : Promise.resolve(true))]);
     lastSyncAt=Date.now(); try{ localStorage.setItem('diaryStandalone.lastSyncAt', String(lastSyncAt)); }catch(e){}
     setSyncStatus('synced'); if(reason==='manual') playSound('sync');
+    /* v7.511: Human Voyager presence rides on sync -- the
+       plaza re-reads damplow-hv-state.json here instead of
+       polling on its own clock. */
+    try{ if(window.HVPresenceRefresh) window.HVPresenceRefresh(); }catch(e){}
     /* v7.137: boot sync may finish before the home/notifications
        stages exist; guard every render it can race. */
     if(currentView==='list' && typeof renderList==='function') renderList();
