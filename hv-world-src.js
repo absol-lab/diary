@@ -14573,6 +14573,8 @@ function updateGiantOrbit(clone, dt, now) {
       tex.hasAlpha = true;
       var mat = new StandardMaterial("mpNamePlateMat-" + clone.key, scene);
       mat.diffuseTexture = tex;
+    mat.emissiveTexture = tex;
+    mat.emissiveColor = new Color3(0.22, 0.18, 0.14);
       mat.emissiveTexture = tex;
       mat.emissiveColor = new Color3(1, 1, 1);
       mat.disableLighting = true;
@@ -14632,6 +14634,8 @@ function updateGiantOrbit(clone, dt, now) {
       tex.hasAlpha = true;
       var mat = new StandardMaterial("mpOwnNamePlateMat", scene);
       mat.diffuseTexture = tex;
+    mat.emissiveTexture = tex;
+    mat.emissiveColor = new Color3(0.22, 0.18, 0.14);
       mat.emissiveTexture = tex;
       mat.emissiveColor = new Color3(1, 1, 1);
       mat.disableLighting = true;
@@ -14971,6 +14975,8 @@ function updateGiantOrbit(clone, dt, now) {
       tex.hasAlpha = true;
       var mat = new StandardMaterial("hvLabelMat", scene);
       mat.diffuseTexture = tex;
+    mat.emissiveTexture = tex;
+    mat.emissiveColor = new Color3(0.22, 0.18, 0.14);
       mat.emissiveTexture = tex;
       mat.emissiveColor = new Color3(1, 1, 1);
       mat.disableLighting = true;
@@ -15218,6 +15224,205 @@ function updateGiantOrbit(clone, dt, now) {
           ? hvPresence.note : "");
     }
   }
+  /* ===== v7.512 ActionMeshV2 kangaroo (Shoma 2026-12-23
+     22:18 "とりあえず入れて" "そのあと修正", 22:19
+     "軽量化してね") =====
+     The generated GLB was 1,026 nodes / 2,048 animation
+     channels / 1,025 skin joints (3.5MB) -- far too heavy
+     to skin on the phone. It is baked offline to vertex
+     frames (46 frames x 4,010 verts, delta-quantised),
+     texture 1024px -> 512px JPEG, and stored ONLY in the
+     non-public relay file damplow-kangaroo.json (902KB):
+     ActionMesh is a noncommercial-research licence, so the
+     asset never enters the public repository and is not on
+     the public Worker allowlist. Display is developer-mode
+     normal plaza only -- the kangaroo is an animal, not a
+     resident, so it is the one exception to the v7.511
+     developer-solo cast (Constantine + Human Voyager +
+     kangaroo); public/friend display is unchanged and the
+     chaos plaza hides it with the campfire cast.
+     Motion: adopted A plan (lift 0, weak decel -- ground
+     speed dips to 78% in contact, from stats.json). The
+     46-frame clip is not a loop (frame45->0 mean vertex
+     jump 0.43 units), so the last 6 frame-times crossfade
+     back to frame 0 instead of snapping. */
+  var KANGAROO_FILE = "damplow-kangaroo.json";
+  var kangaroo = { state: "idle", mesh: null, frames: null,
+    speed: null, phase: 0, ang: 0.6, error: "", tries: 0,
+    nextTryAt: 0 };
+  function kangarooVisible() {
+    return LOT_MODE && !chaosPlaza && hvDevMode();
+  }
+  function kangarooB64Bytes(s) {
+    var bin = atob(s), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++)
+      out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function kangarooBuild(obj) {
+    var F = obj.frames, V = obj.verts;
+    var baseB = kangarooB64Bytes(obj.base);
+    var base = new Int16Array(baseB.buffer, 0, V * 3);
+    var delta = new Int8Array(
+      kangarooB64Bytes(obj.delta).buffer);
+    var frames = new Float32Array(F * V * 3);
+    var i, k;
+    for (k = 0; k < V * 3; k++)
+      frames[k] = base[k] / obj.baseScale;
+    for (i = 1; i < F; i++)
+      for (k = 0; k < V * 3; k++)
+        frames[i * V * 3 + k] = frames[(i - 1) * V * 3 + k] +
+          delta[(i - 1) * V * 3 + k] / obj.deltaScale;
+    var norB = new Int8Array(
+      kangarooB64Bytes(obj.normals).buffer);
+    var normals = new Float32Array(V * 3);
+    for (k = 0; k < V * 3; k++) normals[k] = norB[k] / 127;
+    var uvB = kangarooB64Bytes(obj.uv);
+    var uvQ = new Uint16Array(uvB.buffer, 0, V * 2);
+    var uvs = new Float32Array(V * 2);
+    for (k = 0; k < V * 2; k++) uvs[k] = uvQ[k] / 65535;
+    var idxB = kangarooB64Bytes(obj.idx);
+    var idx = new Uint16Array(idxB.buffer);
+    var vd = new VertexData();
+    vd.positions = frames.slice(0, V * 3);
+    vd.normals = normals;
+    vd.uvs = uvs;
+    vd.indices = idx;
+    var mesh = new Mesh("kangaroo", scene);
+    vd.applyToMesh(mesh, true);
+    var mat = new StandardMaterial("kangarooMat", scene);
+    var tex = new Texture(
+      "data:image/jpeg;base64," + obj.tex, scene);
+    mat.diffuseTexture = tex;
+    mat.emissiveTexture = tex;
+    mat.emissiveColor = new Color3(0.22, 0.18, 0.14);
+    mat.specularColor = new Color3(0, 0, 0);
+    mat.backFaceCulling = false;
+    mesh.material = mat;
+    mesh.isPickable = false;
+    mesh.receiveShadows = true;
+    try { addCaster(mesh); } catch (e) {}
+    kangaroo.mesh = mesh;
+    kangaroo.frames = frames;
+    kangaroo.speed = obj.speed;
+    kangaroo.groundOffset = obj.groundOffset || 0.64;
+    kangaroo.state = "ready";
+  }
+  function kangarooLoad(now) {
+    if (kangaroo.state === "loading" ||
+        kangaroo.state === "ready") return;
+    if (now < kangaroo.nextTryAt) return;
+    if (typeof relayCall !== "function") return;
+    kangaroo.state = "loading";
+    kangaroo.tries++;
+    relayCall("get", KANGAROO_FILE).then(function (res) {
+      var content = res && (res.content != null ? res.content
+        : res.data != null ? res.data : null);
+      var obj = typeof content === "string"
+        ? JSON.parse(content) : content;
+      if (!obj || obj.kind !== "damplow-kangaroo-v1")
+        throw new Error("bad kangaroo payload");
+      kangarooBuild(obj);
+    }).catch(function (e) {
+      kangaroo.state = "error";
+      kangaroo.error = String((e && e.message) || e)
+        .slice(0, 80);
+      kangaroo.nextTryAt = Date.now() + 60000;
+    });
+  }
+  window.__kangarooInfo = function () {
+    return { state: kangaroo.state, error: kangaroo.error,
+      tries: kangaroo.tries, phase: kangaroo.phase,
+      visible: !!(kangaroo.mesh &&
+        kangaroo.mesh.isEnabled()),
+      devVisible: kangarooVisible() };
+  };
+  function updateKangaroo(dt, now) {
+    if (!kangarooVisible()) {
+      if (kangaroo.mesh && kangaroo.mesh.isEnabled())
+        kangaroo.mesh.setEnabled(false);
+      return;
+    }
+    if (kangaroo.state !== "ready") {
+      kangarooLoad(now);
+      return;
+    }
+    var mesh = kangaroo.mesh;
+    if (!mesh.isEnabled()) mesh.setEnabled(true);
+    /* 12fps clip, 46 frames + 6-frame crossfade back to
+       frame 0 (the clip itself does not loop). */
+    var CYCLE = 49;
+    /* critique round: he sometimes stops and looks around
+       instead of circling forever like a mechanism */
+    kangaroo.clock = (kangaroo.clock || 0) + dt;
+    var paused = (kangaroo.clock % 19.5) > 16;
+    if (!paused)
+      kangaroo.phase = (kangaroo.phase + dt * 12) % CYCLE;
+    var ph = kangaroo.phase;
+    var fi = Math.floor(ph) % 46;
+    var frac = ph - Math.floor(ph);
+    var fj = (fi + 1) % 46;
+    var seam = ph >= 46 ? (ph - 46) / 3 : 0;
+    var F = kangaroo.frames, V = F.length / 46 / 3;
+    var pos = mesh.getVerticesData("position");
+    if (pos) {
+      var a = fi * V * 3, b = fj * V * 3, k;
+      if (seam > 0) {
+        var last = 45 * V * 3;
+        for (k = 0; k < V * 3; k++)
+          pos[k] = F[last + k] * (1 - seam) + F[k] * seam;
+      } else {
+        for (k = 0; k < V * 3; k++)
+          pos[k] = F[a + k] * (1 - frac) + F[b + k] * frac;
+      }
+      mesh.updateVerticesData("position", pos);
+    }
+    /* A plan ground speed: per-frame units at 12fps,
+       scaled with the body. Ellipse around the campfire,
+       clear of the chairs (r2.6) and the east furniture. */
+    var SCALE = 0.95;
+    var spd = paused ? 0 : (kangaroo.speed[fi] || 0.075) * 12 * SCALE * 1.7 * (seam > 0 ? 0.4 : 1);
+    var rx = 6.0, rz = 3.6;
+    var dAng = spd * dt /
+      Math.max(1.5, Math.hypot(rx * Math.sin(kangaroo.ang),
+        rz * Math.cos(kangaroo.ang)));
+    kangaroo.ang += dAng;
+    var x = CAMP.cx + Math.cos(kangaroo.ang) * rx;
+    var z = CAMP.cz + Math.sin(kangaroo.ang) * rz;
+    var vx = -Math.sin(kangaroo.ang) * rx;
+    var vz = Math.cos(kangaroo.ang) * rz;
+    var dir = Math.atan2(vz, vx);
+    /* root lift from the baked clearance: airborne frames
+       rise a little more so the hop reads as weight, not
+       gliding (critique: lift 0 alone looked like skating) */
+    if (!kangaroo.lift) {
+      kangaroo.lift = [];
+      for (var lf = 0; lf < 46; lf++) {
+        var mn = 1e9;
+        for (var lv = 1; lv < V * 3; lv += 3)
+          if (F[lf * V * 3 + lv] < mn) mn = F[lf * V * 3 + lv];
+        kangaroo.lift.push(Math.max(0, mn + 0.64) * 0.9);
+      }
+    }
+    var liftY = paused ? 0 : kangaroo.lift[fi] * SCALE;
+    mesh.scaling.set(SCALE, SCALE, SCALE);
+    mesh.position.set(OX - x,
+      kangaroo.groundOffset * SCALE + liftY, z - OZ);
+    mesh.rotation.y =
+      Math.atan2(-Math.cos(dir), Math.sin(dir));
+    mesh.rotation.z = paused ? 0 : 0.07;
+    /* normals follow the pose every other frame (they were
+       frozen at frame 0, so shading never tracked) */
+    kangaroo._nf = (kangaroo._nf || 0) + 1;
+    if (pos && kangaroo._nf % 2 === 0) {
+      var idxArr = mesh.getIndices();
+      var norArr = mesh.getVerticesData("normal");
+      if (idxArr && norArr) {
+        VertexData.ComputeNormals(pos, idxArr, norArr);
+        mesh.updateVerticesData("normal", norArr);
+      }
+    }
+  }
   function updateHouseConstantines(dt, now) {
     if (hvDevSolo() && typeof playState !== "undefined" &&
         playState && hvHiddenKey(playState.key)) {
@@ -15229,6 +15434,9 @@ function updateGiantOrbit(clone, dt, now) {
       catch (e) {}
     }
     mpUpdateOwnPlate();
+    try { updateKangaroo(dt, now); } catch (e) {
+      kangaroo.error = String((e && e.message) || e).slice(0, 80);
+    }
     // v5.10 (Shoma): nobody loops one clip in one spot forever.
     // Each clone works through a shuffled repertoire with random
     // durations and speeds, rests in Idle/FoldArms, and turns to a
