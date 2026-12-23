@@ -1656,7 +1656,7 @@ function setActressMode(m){
 let actressTab = storeGet('zukan.actresstab.v2') || 'new';
 if(actressTab !== 'like' && actressTab !== 'new' && actressTab !== 'all') actressTab = 'new';
 let actressSubTab = storeGet('zukan.actresssubtab') || 'list';
-if(actressSubTab !== 'list' && actressSubTab !== 'playlists' && actressSubTab !== 'genres') actressSubTab = 'list';
+if(actressSubTab !== 'list' && actressSubTab !== 'playlists' && actressSubTab !== 'genres' && actressSubTab !== 'today') actressSubTab = 'list';
 function setActressSubTab(t){
   actressSubTab = t; storeSet('zukan.actresssubtab', t);
   actressDetailId = null;
@@ -2118,10 +2118,12 @@ function renderCharmActress(){
   likeItems.forEach(m=>{ actressById[m.id] = m; });
   newItems.forEach(m=>{ actressById[m.id] = m; });
   const subSeg = '<div class="wrrow"><div class="seg mini" role="group" aria-label="Secret切替">'
+    + '<button class="' + (actressSubTab === 'today'? 'on': '') + '" onclick="setActressSubTab(\'today\')">今日のおすすめ</button>'
     + '<button class="' + (actressSubTab === 'list'? 'on': '') + '" onclick="setActressSubTab(\'list\')">女優リスト</button>'
     + '<button class="' + (actressSubTab === 'playlists'? 'on': '') + '" onclick="setActressSubTab(\'playlists\')">プレイリスト</button>'
     + '<button class="' + (actressSubTab === 'genres'? 'on': '') + '" onclick="setActressSubTab(\'genres\')">ジャンル別</button>'
     + '</div></div>';
+  if(actressSubTab === 'today') return renderActressToday(subSeg);
   if(actressSubTab === 'playlists') return renderActressPlaylists(subSeg);
   if(actressSubTab === 'genres') return renderActressGenres(subSeg);
   if(actressDetailId && actressById[actressDetailId]) return renderActressDetail(actressById[actressDetailId], subSeg, checks);
@@ -2412,6 +2414,42 @@ function renderActressGenres(subSeg){
   html += '</div>';
   return { html, wiring: [], actWiring, actNames, actMembers, actImgs };
 }
+function renderActressToday(subSeg){
+  /* 今日のおすすめ: date-seeded daily picks from the rec bench
+     (his favourite genres), excluding anything already owned
+     (playlists / shelves) or passed over. Stable within the day. */
+  const actWiring = [], actNames = [], actMembers = [], actUrls = [], actPlItemIdx = [], actPlRecIdx = [], actPlCodes = [];
+  const owned = new Set();
+  actressPlaylistsAll().forEach(pl=> actressPlaylistEffective(pl).items.forEach(it=> owned.add(it.code)));
+  const gw = (guideData && guideData.actressGenreWorks) || {};
+  Object.keys(gw).forEach(name=> (gw[name] || []).forEach(g=> (g.items || []).forEach(it=> owned.add(it.code))));
+  const burnAll = recBurnGet();
+  const recsAll = (guideData && guideData.actressPlaylistRecs) || {};
+  const now = new Date();
+  const dayKey = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate();
+  let seed = 0; for(let i = 0; i < dayKey.length; i++) seed = (seed * 31 + dayKey.charCodeAt(i)) >>> 0;
+  const rnd = ()=>{ seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  let html = subSeg + '<div class="small" style="margin:2px 4px 10px">' + esc(dayKey) + ' のおすすめ（好きなジャンルから、まだ持っていないもの）</div>';
+  let any = false;
+  Object.keys(recsAll).forEach(genre=>{
+    const burn = new Set(burnAll[genre] || []);
+    const avail = (recsAll[genre] || []).filter(it=> !owned.has(it.code) && !burn.has(it.code));
+    for(let i = avail.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); const t = avail[i]; avail[i] = avail[j]; avail[j] = t; }
+    const picks = avail.slice(0, 2);
+    if(!picks.length) return;
+    any = true;
+    html += '<h3 class="dname" style="font-size:17px;margin:14px 4px 8px">' + esc(genre) + '</h3><div class="grid ' + actressMode + ' actgrid">';
+    picks.forEach(it=>{
+      if(it.img){ const w = keyWork(it.img, it.title || it.code || ''); actWiring.push(w); actNames.push(it.title || ''); actMembers.push(null); actUrls.push(it.url || null); actPlItemIdx.push(null); actPlRecIdx.push(null); actPlCodes.push(it.code); }
+      const who = (guideData && guideData.actressCasts && it.code && Array.isArray(guideData.actressCasts[it.code]))? guideData.actressCasts[it.code].map(c=> c.name).filter(Boolean).join('、'): '';
+      html += '<figure class="work actcard"><div class="ph">' + (it.img? imgHTML(keyWork(it.img, it.title || ''), IMG_SIZE.thumb): noPhotoHTML()) + '</div><figcaption>' + (it.title? '<div class="sub">' + esc(it.title) + '</div>': '') + (who? '<div class="plwho">' + esc(who) + '</div>': '') + '<div class="plrow"><span class="plcode">' + esc(it.code || '') + '</span>' + actressSampleBtn(it.code) + '</div></figcaption></figure>';
+    });
+    html += '</div>';
+  });
+  if(!any) html += '<div class="small" style="margin:4px">おすすめの在庫がまだ届いていません。</div>';
+  return { html, wiring: [], actWiring, actNames, actMembers, actUrls, actPlItemIdx, actPlRecIdx, actPlCodes };
+}
+
 function renderActressPlaylists(subSeg){
   const pls = actressPlaylistsAll();
   const actWiring = [], actNames = [], actMembers = [], actUrls = [], actPlItemIdx = [], actPlRecIdx = [], actPlCodes = [];
