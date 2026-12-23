@@ -125,6 +125,8 @@
   button, .popitem, .mfolderrow, .mrow, .memofolderrow, .mtagchip, .tdrow, .tdlistrow { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   /* ポップアップ統一B（2026-12-23）：全画面は右スライド enterR .28s（Popcorn型）。タブ画面は従来のフェードのまま */
   #view-entry.active, #view-memoedit.active { animation: enterR .28s cubic-bezier(.3,.9,.3,1); }
+  /* v7.517: left swipe goes back one screen; vertical scroll native */
+  #view-entry, #view-memoedit, #stockreader { touch-action: pan-y; }
   @keyframes enterR { from { transform: translateX(56px); opacity: 0; } to { transform: none; opacity: 1; } }
   /* 押下の手応え（丸ボタン系） */
   #fab, .backbtn, .mroundbtn, .mcomposebtn, .qaadd { transition: transform .13s ease-out; }

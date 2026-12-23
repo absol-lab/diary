@@ -1477,3 +1477,153 @@ window.__damplowDiag = (function () {
   }
   return { collect: collect, text: text, beat: beat };
 })();
+
+/* v7.517 (Shoma 2026-12-24): screens that enter with the right
+   slide (popup B fullscreen type) go back one screen on a left
+   swipe. Each target reuses its existing back button function,
+   so saving / empty-entry cleanup / audio stop stay identical.
+   Editing fields (while focused), controls and horizontal
+   scrollers never start the gesture; vertical scroll stays
+   native via touch-action: pan-y. */
+(function(){
+  var TARGETS = {
+    'view-entry': 'backFromEntry',
+    'view-memoedit': 'closeMemoEditor',
+    'stockreader': 'closeStockReader'
+  };
+  function reduceMotion(){
+    try{ return window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; }
+  }
+  function isOpen(el){
+    if(el.id === 'stockreader') return !el.classList.contains('hidden');
+    return el.classList.contains('active');
+  }
+  function inHScroller(node, root){
+    for(var n = node; n && n !== root; n = n.parentElement){
+      if(n.scrollWidth > n.clientWidth + 4){
+        var ox = '';
+        try{ ox = getComputedStyle(n).overflowX; }catch(e){}
+        if(ox === 'auto' || ox === 'scroll') return true;
+      }
+    }
+    return false;
+  }
+  Object.keys(TARGETS).forEach(function(id){
+    var el = document.getElementById(id);
+    if(!el || el.__swipeBack) return;
+    el.__swipeBack = true;
+    var st = null, suppressClick = false, suppressTimer = 0, committing = false;
+    /* memoedit's bottom bar is position:fixed; transforming the
+       section would re-anchor it to the (tall) section and throw
+       it off-screen. Transform the children instead, bar included
+       as its own fixed element. Other screens move as a whole. */
+    function fxEls(){
+      if(id !== 'view-memoedit') return [el];
+      return Array.prototype.filter.call(el.children, function(c){
+        return c.tagName !== 'INPUT';
+      });
+    }
+    function setFx(transform, opacity, transition){
+      fxEls().forEach(function(c){
+        c.style.transition = transition;
+        c.style.transform = transform;
+        c.style.opacity = opacity;
+      });
+    }
+    function clearFx(){ setFx('', '', ''); }
+    el.addEventListener('click', function(e){
+      if(suppressClick){ suppressClick = false; e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    el.addEventListener('pointerdown', function(e){
+      if(committing || !e.isPrimary) return;
+      if(e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
+      if(st){ /* second finger: pinch intent, abandon the swipe */
+        st = null; clearFx(); return;
+      }
+      if(!isOpen(el)) return;
+      var t = e.target;
+      if(t && t.closest){
+        if(t.closest('select,button,a,audio,video,[data-noswipe]')) return;
+        var ed = t.closest('textarea,input,[contenteditable="true"]');
+        if(ed && document.activeElement === ed) return;
+      }
+      if(t && inHScroller(t, el)) return;
+      try{ el.setPointerCapture(e.pointerId); }catch(err){}
+      st = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(),
+             locked: false, hist: [{ x: e.clientX, t: performance.now() }] };
+    });
+    el.addEventListener('pointermove', function(e){
+      if(!st || e.pointerId !== st.id) return;
+      var dx = e.clientX - st.x0, dy = e.clientY - st.y0;
+      var now = performance.now();
+      st.hist.push({ x: e.clientX, t: now });
+      while(st.hist.length > 2 && now - st.hist[0].t > 120) st.hist.shift();
+      if(!st.locked){
+        if(dx < -12 && Math.abs(dx) > Math.abs(dy) * 1.4){
+          st.locked = true;
+          /* entrance animation would override the follow transform */
+          try{ el.getAnimations().forEach(function(a){ a.cancel(); }); }catch(err){}
+        }
+        else if(Math.abs(dy) > 14 && Math.abs(dy) >= Math.abs(dx)){ st = null; return; }
+        else return;
+      }
+      if(Math.abs(dy) > 48 && Math.abs(dy) > Math.abs(dx)){
+        st = null; clearFx(); return;
+      }
+      e.preventDefault();
+      if(!reduceMotion()){
+        var follow = Math.max(Math.min(dx, 0), -120);
+        setFx('translateX(' + follow + 'px)',
+              String(Math.max(.55, 1 + follow / 360)), 'none');
+      }
+    }, { passive: false });
+    function finish(e, cancelled){
+      if(!st || e.pointerId !== st.id) return;
+      var dx = e.clientX - st.x0;
+      var locked = st.locked, hist = st.hist;
+      st = null;
+      if(!locked){ clearFx(); return; }
+      if(!cancelled && dx < -25){
+        suppressClick = true;
+        clearTimeout(suppressTimer);
+        suppressTimer = setTimeout(function(){ suppressClick = false; }, 350);
+      }
+      var vel = 0;
+      if(hist.length > 1){
+        var a = hist[0], b = hist[hist.length - 1];
+        if(b.t > a.t) vel = (b.x - a.x) / (b.t - a.t);
+      }
+      var commit = !cancelled && isOpen(el) &&
+        (dx < -80 || (dx < -45 && vel < -0.5));
+      if(commit){
+        var back = window[TARGETS[id]];
+        /* persist edits now, not after the exit animation */
+        try{
+          if(id === 'view-entry' && window.editing && typeof window.saveEdit === 'function') window.saveEdit();
+          if(id === 'view-memoedit' && typeof window.memoEditorChanged === 'function') window.memoEditorChanged();
+        }catch(err){}
+        if(reduceMotion()){ clearFx(); if(typeof back === 'function') back(); return; }
+        committing = true;
+        el.style.pointerEvents = 'none';
+        setFx('translateX(-140px)', '0',
+              'transform .18s ease-in, opacity .18s ease-in');
+        setTimeout(function(){
+          committing = false;
+          el.style.pointerEvents = '';
+          clearFx();
+          if(!isOpen(el)) return;
+          if(typeof back === 'function') back();
+          else if(id === 'stockreader') el.classList.add('hidden');
+        }, 185);
+      } else if(reduceMotion()){
+        clearFx();
+      } else {
+        setFx('', '', 'transform .18s ease-out, opacity .18s ease-out');
+        setTimeout(clearFx, 200);
+      }
+    }
+    el.addEventListener('pointerup', function(e){ finish(e, false); });
+    el.addEventListener('pointercancel', function(e){ finish(e, true); });
+    el.addEventListener('lostpointercapture', function(e){ finish(e, true); });
+  });
+})();
