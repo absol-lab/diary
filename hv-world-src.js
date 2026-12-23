@@ -2051,6 +2051,35 @@ function updateGiantOrbit(clone, dt, now) {
     { key: "housePlayer", clip: "Idle", x: 7.0, z: 13.2,
       dir: -Math.PI / 2, room: "entrance", player: true,
       repertoire: ["Idle"] },
+    /* v7.511 (Shoma 2026-12-23 14:31-14:33): Human Voyager
+       resident in the plaza. Teal tint + gold scarf so he is
+       told apart from the Constantines at a glance. His place
+       and pose follow the real work state file
+       (damplow-hv-state.json); see updateHvClone. The three
+       bunshin are light clones, shown only while that many
+       parallel agents are actually running. */
+    { key: "hvVoyager", clip: "Idle", x: 14.85, z: 10.55,
+      dir: -2.52, room: "living", hvHome: true,
+      tint: [0.38, 0.92, 0.88], cruise: 1.25,
+      repertoire: ["Idle"] },
+    { key: "hvClone1", clip: "Idle", x: 15.8, z: 3.35,
+      dir: -Math.PI / 2, room: "living", hvHome: true,
+      hvBunshin: 1, light: true, cruise: 1.25,
+      scale: [0.268, 0.268, 0.268],
+      tint: [0.55, 1.0, 0.97],
+      repertoire: ["Idle", "ReadSit", "Walking"] },
+    { key: "hvClone2", clip: "Idle", x: 17.6, z: 3.35,
+      dir: -Math.PI / 2, room: "living", hvHome: true,
+      hvBunshin: 2, light: true, cruise: 1.25,
+      scale: [0.268, 0.268, 0.268],
+      tint: [0.55, 1.0, 0.97],
+      repertoire: ["Idle", "ReadSit", "Walking"] },
+    { key: "hvClone3", clip: "Idle", x: 19.4, z: 3.35,
+      dir: -Math.PI / 2, room: "living", hvHome: true,
+      hvBunshin: 3, light: true, cruise: 1.25,
+      scale: [0.268, 0.268, 0.268],
+      tint: [0.55, 1.0, 0.97],
+      repertoire: ["Idle", "ReadSit", "Walking"] },
     /* v7.451: 1.5x laughing Constantine, normal plaza only,
        pinned north-west of the campfire facing it; tap plays
        voice + SAM laugh motion. */
@@ -4274,6 +4303,181 @@ function updateGiantOrbit(clone, dt, now) {
     cylC("houseConstantine:" + c.key, c.x, c.z,
       c.colliderR || 0.34, 0, c.height || 1.86);
   });
+  /* v7.511: Human Voyager stations. The plaza is remodelled
+     around five places (Shoma 2026-12-23 14:33): work desk
+     east-north, bookshelf east-south, campfire stump,
+     Bug corner north-west, gate side. No zone label text
+     anywhere -- the furniture itself says what the place is.
+     Visible in every mode (public included); campfire and
+     its ten chairs are untouched. */
+  var HV_STATIONS = {
+    work:     { x: 19.85, z: 4.8,  dir: 0,
+      clip: "ReadSit", sit: -0.34 },
+    research: { x: 20.5, z: 11.8, dir: 0,
+      clip: "ReadSit", sit: -0.34 },
+    rest:     { x: 15.35, z: 10.9, dir: -2.52,
+      clip: "ReadSit", sit: -0.30 },
+    error:    { x: 4.7,  z: 4.5,  dir: -2.55,
+      clip: "FoldArms", sit: 0 },
+    wait:     { x: 8.45, z: 13.75, dir: Math.PI / 2,
+      clip: "Idle", sit: 0 },
+    unknown:  { x: 15.35, z: 10.9, dir: -2.52,
+      clip: "ReadSit", sit: -0.30 }
+  };
+  var HV_BUNSHIN_SPOTS = [
+    { x: 15.8, z: 3.35, dir: -Math.PI / 2,
+      clip: "ReadSit", sit: -0.34 },
+    { x: 17.6, z: 3.35, dir: -Math.PI / 2,
+      clip: "ReadSit", sit: -0.34 },
+    { x: 19.4, z: 3.35, dir: -Math.PI / 2,
+      clip: "ReadSit", sit: -0.34 }
+  ];
+  var HV_OBS = [
+    { x: 20.75, z: 4.8, r: 0.62 },  // work desk
+    { x: 21.6, z: 11.8, r: 0.6 },   // bookshelf
+    { x: 3.4, z: 3.6, r: 0.9 },     // bug bench/crates
+    { x: 15.8, z: 2.62, r: 0.42 }, { x: 17.6, z: 2.62, r: 0.42 },
+    { x: 19.4, z: 2.62, r: 0.42 }   // bunshin desks
+  ];
+  if (LOT_MODE) (function buildHvStations() {
+    function hvMat(name, r, g, b) {
+      var m = new StandardMaterial(name, scene);
+      m.diffuseColor = new Color3(r, g, b);
+      m.specularColor = new Color3(0.04, 0.04, 0.04);
+      return m;
+    }
+    var wood = hvMat("hvWood", 0.42, 0.30, 0.19);
+    var woodDark = hvMat("hvWoodDark", 0.30, 0.21, 0.13);
+    var paper = hvMat("hvPaper", 0.92, 0.89, 0.80);
+    var screenM = hvMat("hvScreen", 0.10, 0.16, 0.18);
+    screenM.emissiveColor = new Color3(0.10, 0.30, 0.32);
+    var bugScreenM = hvMat("hvBugScreen", 0.18, 0.08, 0.08);
+    bugScreenM.emissiveColor = new Color3(0.42, 0.10, 0.08);
+    var teal = hvMat("hvTeal", 0.05, 0.42, 0.42);
+    var gold = hvMat("hvGold", 0.85, 0.62, 0.18);
+    function hvBox(name, w, h, d, px, py, pz, material) {
+      var m = box("1F", name, w, h, d, px, py, pz, material);
+      m.metadata = { fl: "site", lot: true, neverGhost: true };
+      addCaster(m);
+      m.freezeWorldMatrix();
+      return m;
+    }
+    /* work desk: top, legs, monitor, keyboard, stool, lamp */
+    hvBox("hvDeskTop", 0.8, 0.06, 1.9, 20.6, 0.74, 4.8, wood);
+    [[20.28, 3.98], [20.92, 3.98], [20.28, 5.62], [20.92, 5.62]]
+      .forEach(function (l) {
+        hvBox("hvDeskLeg", 0.07, 0.72, 0.07, l[0], 0.36, l[1],
+          woodDark);
+      });
+    hvBox("hvMonitor", 0.05, 0.42, 0.68, 20.82, 1.05, 4.8,
+      screenM);
+    hvBox("hvMonitorStand", 0.16, 0.26, 0.08, 20.82, 0.88, 4.8,
+      woodDark);
+    hvBox("hvKeyboard", 0.34, 0.03, 0.72, 20.42, 0.79, 4.8,
+      paper);
+    hvBox("hvDeskStool", 0.42, 0.08, 0.42, 19.85, 0.46, 4.8,
+      woodDark);
+    hvBox("hvDeskStoolLeg", 0.08, 0.44, 0.08, 19.85, 0.22, 4.8,
+      woodDark);
+    hvBox("hvDeskLampArm", 0.04, 0.5, 0.04, 20.88, 1.0, 4.05,
+      gold);
+    hvBox("hvDeskLampHead", 0.16, 0.1, 0.16, 20.8, 1.27, 4.05,
+      gold);
+    boxC("hvStation:desk", 20.6, 4.8, 0.42, 0.97, 0, 0.78, 0,
+      { supportTop: 0.77 });
+    /* bookshelf on the east wall, books as coloured spines */
+    hvBox("hvShelfSide", 0.42, 1.9, 0.06, 21.55, 0.95, 10.63,
+      woodDark);
+    hvBox("hvShelfSide", 0.42, 1.9, 0.06, 21.55, 0.95, 12.97,
+      woodDark);
+    hvBox("hvShelfBack", 0.05, 1.9, 2.4, 21.74, 0.95, 11.8,
+      wood);
+    var spineCols = [[0.55, 0.22, 0.18], [0.16, 0.32, 0.42],
+      [0.72, 0.58, 0.30], [0.28, 0.42, 0.26], [0.62, 0.62, 0.58],
+      [0.38, 0.24, 0.42], [0.80, 0.70, 0.52]];
+    var spineMats = spineCols.map(function (c, i) {
+      return hvMat("hvSpine" + i, c[0], c[1], c[2]);
+    });
+    for (var sh = 0; sh < 4; sh++) {
+      var sy = 0.18 + sh * 0.46;
+      hvBox("hvShelfBoard", 0.42, 0.05, 2.34, 21.55, sy, 11.8,
+        wood);
+      var bz = 10.78;
+      var bi = sh * 7;
+      while (bz < 12.72) {
+        var bw = 0.05 + ((bi * 37) % 5) * 0.016;
+        if ((bi * 13) % 11 !== 4)
+          hvBox("hvBook", 0.26, 0.34, bw, 21.52, sy + 0.2,
+            bz + bw / 2, spineMats[bi % spineMats.length]);
+        bz += bw + 0.012; bi++;
+      }
+    }
+    hvBox("hvShelfStool", 0.42, 0.08, 0.42, 20.5, 0.46, 11.8,
+      woodDark);
+    hvBox("hvShelfStoolLeg", 0.08, 0.44, 0.08, 20.5, 0.22,
+      11.8, woodDark);
+    boxC("hvStation:shelf", 21.55, 11.8, 0.24, 1.22, 0, 1.92, 0,
+      { supportTop: 1.92 });
+    /* campfire stump (rest / unknown seat) */
+    var stump = MeshBuilder.CreateCylinder("hvStump",
+      { diameterTop: 0.62, diameterBottom: 0.74, height: 0.44,
+        tessellation: 14 }, scene);
+    stump.position.set(OX - 14.85, 0.22, 10.55 - OZ);
+    stump.material = wood;
+    stump.isPickable = false;
+    stump.metadata = { fl: "site", lot: true, neverGhost: true };
+    addCaster(stump);
+    stump.freezeWorldMatrix();
+    var stumpTop = MeshBuilder.CreateCylinder("hvStumpTop",
+      { diameter: 0.58, height: 0.03, tessellation: 14 }, scene);
+    stumpTop.position.set(OX - 14.85, 0.455, 10.55 - OZ);
+    stumpTop.material = paper;
+    stumpTop.isPickable = false;
+    stumpTop.metadata = { fl: "site", lot: true,
+      neverGhost: true };
+    stumpTop.freezeWorldMatrix();
+    cylC("hvStation:stump", 14.85, 10.55, 0.36, 0, 0.47,
+      { supportTop: 0.47 });
+    /* Bug corner: bench, broken monitor, crates, red lamp */
+    hvBox("hvBugBench", 1.5, 0.08, 0.7, 3.4, 0.72, 3.55, wood);
+    [[2.75, 3.3], [4.05, 3.3], [2.75, 3.8], [4.05, 3.8]]
+      .forEach(function (l) {
+        hvBox("hvBugBenchLeg", 0.07, 0.7, 0.07, l[0], 0.35, l[1],
+          woodDark);
+      });
+    var bugMon = hvBox("hvBugMonitor", 0.62, 0.42, 0.05, 3.35,
+      1.02, 3.42, bugScreenM);
+    bugMon.unfreezeWorldMatrix();
+    bugMon.rotation.z = 0.06;
+    bugMon.freezeWorldMatrix();
+    hvBox("hvBugCrate", 0.55, 0.55, 0.55, 4.35, 0.28, 3.35,
+      woodDark);
+    hvBox("hvBugCrate", 0.45, 0.45, 0.45, 4.3, 0.78, 3.4, wood);
+    hvBox("hvBugCrate", 0.5, 0.5, 0.5, 2.6, 0.25, 4.35, wood);
+    hvBox("hvBugLamp", 0.14, 0.14, 0.14, 3.95, 0.86, 3.5,
+      bugScreenM);
+    boxC("hvStation:bug", 3.4, 3.6, 0.85, 0.5, 0, 0.8, 0,
+      { supportTop: 0.76 });
+    /* gate side: a small standing mat + post box, no sign */
+    hvBox("hvGateMat", 0.9, 0.03, 0.9, 8.45, 0.015, 13.75, teal);
+    hvBox("hvGatePost", 0.09, 1.05, 0.09, 8.95, 0.53, 13.35,
+      woodDark);
+    hvBox("hvGateBox", 0.34, 0.26, 0.24, 8.95, 1.12, 13.35,
+      gold);
+    /* bunshin mini desks along the north wall */
+    HV_BUNSHIN_SPOTS.forEach(function (s) {
+      hvBox("hvBunshinDesk", 1.15, 0.06, 0.55, s.x, 0.74, 2.62,
+        wood);
+      hvBox("hvBunshinMonitor", 0.52, 0.34, 0.05, s.x, 1.0, 2.48,
+        screenM);
+      hvBox("hvBunshinStool", 0.4, 0.08, 0.4, s.x, 0.46, s.z,
+        woodDark);
+      hvBox("hvBunshinStoolLeg", 0.08, 0.44, 0.08, s.x, 0.22,
+        s.z, woodDark);
+      boxC("hvStation:bunshin" + s.x, s.x, 2.62, 0.6, 0.3, 0,
+        0.78, 0, { supportTop: 0.77 });
+    });
+  })();
   // corridor portraits + living mirror (proud of the wall face)
   [4.6, 6.4, 11.6].forEach(function (px) {
     boxC("portrait", px, 6.5, 0.31, 0.035, 1.21, 2.03, 0);
@@ -4517,6 +4721,7 @@ function updateGiantOrbit(clone, dt, now) {
            v7.449: the campfire and its chairs collide while
            the campfire is lit (normal plaza). */
         return !LOT_MODE || c.name === "wall" ||
+          c.name.indexOf("hvStation:") === 0 ||
           (campfireOn() && (c.name === "bonfire" ||
             c.name.indexOf("campChair:") === 0));
       });
@@ -4640,6 +4845,14 @@ function updateGiantOrbit(clone, dt, now) {
         p.readPhase === "stand")) ex.sofaLiving = true;
     if (p._campSit && p._campChair != null)
       ex["campChair:" + p._campChair] = true;
+    /* v7.511: Human Voyager sits ON the stump / at the desk;
+       station colliders must not shove the seated body. */
+    if (p.hvHome) {
+      ex["hvStation:stump"] = true;
+      ex["hvStation:desk"] = true;
+      ex["hvStation:shelf"] = true;
+      ex["hvStation:bug"] = true;
+    }
     /* v7.388: the stair mass is what you stand ON while
        climbing; its colliders must not shove the climber
        sideways. Only inside the stair hall / landing. */
@@ -4681,13 +4894,13 @@ function updateGiantOrbit(clone, dt, now) {
       d.bones = bones; d.clone = !!clone;
       n++;
     }
-    if (!pyramidPinned(person3))
+    if (!pyramidPinned(person3) && !hvHiddenKey("person3"))
     addDef("person3", person3, person3Root,
       (typeof c2Bones !== "undefined" && c2Bones) || _emptyBones, false);
-    if (!pyramidPinned(person4))
+    if (!pyramidPinned(person4) && !hvHiddenKey("person4"))
     addDef("person4", person4, person4Root,
       (typeof hBones !== "undefined" && hBones) || _emptyBones, false);
-    if (!pyramidPinned(person5))
+    if (!pyramidPinned(person5) && !hvHiddenKey("person5"))
     addDef("person5", person5, person5Root,
       (typeof p5Bones !== "undefined" && p5Bones) || _emptyBones, false);
     /* v5.88: clones join the solver too -- wall/floor
@@ -4695,8 +4908,10 @@ function updateGiantOrbit(clone, dt, now) {
        not only to the main three. */
     if (typeof houseConstantines !== "undefined" && houseConstantines)
       houseConstantines.forEach(function (c) {
-        if (c.ready && c.root && !isGiant(c) &&
+        if (c.ready && c.root && c.root.isEnabled() &&
+            !isGiant(c) &&
             !isSkyFlyer(c) && !pyramidPinned(c) &&
+            !hvHiddenKey(c.key) &&
             (chaosPlaza || !isChaosOnly(c)))
           addDef(c.key, c, c.root, c.bones || _emptyBones, true);
       });
@@ -7791,6 +8006,7 @@ function updateGiantOrbit(clone, dt, now) {
       folks.push(["person5", person5]);
     folks.forEach(function (e) {
       var key = e[0], p = e[1];
+      if (hvHiddenKey(key)) return;
       var st = seStepAcc[key] || (seStepAcc[key] =
         { x: p.x, z: p.z, acc: 0 });
       var moved = Math.hypot(p.x - st.x, p.z - st.z);
@@ -9606,7 +9822,7 @@ function updateGiantOrbit(clone, dt, now) {
      somebody is actually seated there. */
   var campLaughIn = 25 + Math.random() * 25;
   function updateCampLaugh(dt) {
-    if (!LOT_MODE || chaosPlaza) return;
+    if (!LOT_MODE || chaosPlaza || hvDevSolo()) return;
     campLaughIn -= dt;
     if (campLaughIn > 0) return;
     campLaughIn = 60 + Math.random() * 60;
@@ -11830,6 +12046,7 @@ function updateGiantOrbit(clone, dt, now) {
   function navObsAll() {
     if (LOT_MODE) return ((typeof OUTDOOR_OBS !== "undefined" &&
       OUTDOOR_OBS) || [])
+      .concat(typeof HV_OBS !== "undefined" ? HV_OBS : [])
       .concat(campfireOn() ? CAMP_OBS : [])
       .concat([{ x: DIORAMA.x, z: DIORAMA.z, r: DIORAMA.r }]);
     return STATIC_OBS.concat(PROP_OBS).concat(
@@ -12554,13 +12771,16 @@ function updateGiantOrbit(clone, dt, now) {
      the next sub-step. Embedding cannot accumulate. */
   function allWalkers() {
     var list = [];
-    if (typeof person3 !== "undefined" && person3) list.push(person3);
-    if (typeof person4 !== "undefined" && person4) list.push(person4);
-    if (typeof person5 !== "undefined" && person5) list.push(person5);
+    if (typeof person3 !== "undefined" && person3 &&
+        !hvHiddenKey("person3")) list.push(person3);
+    if (typeof person4 !== "undefined" && person4 &&
+        !hvHiddenKey("person4")) list.push(person4);
+    if (typeof person5 !== "undefined" && person5 &&
+        !hvHiddenKey("person5")) list.push(person5);
     if (typeof houseConstantines !== "undefined" && houseConstantines)
       houseConstantines.forEach(function (c) {
         if (!c.remote && !c.laughHome && !isGiant(c) &&
-            !isSkyFlyer(c) &&
+            !isSkyFlyer(c) && !hvHiddenKey(c.key) &&
             (chaosPlaza || !isChaosOnly(c))) list.push(c); });
     return list;
   }
@@ -13532,6 +13752,9 @@ function updateGiantOrbit(clone, dt, now) {
   }
   function updatePerson3(dt, now) {
     var p = person3;
+    if (hvGuardPerson(p,
+        typeof person3Root !== "undefined" ? person3Root : null,
+        "person3", now)) return;
     if (laughHolding("person3", now)) {
       p.speedCur = 0; p.speedGoal = 0;
       p.goal = null; p.path = [];
@@ -13688,6 +13911,9 @@ function updateGiantOrbit(clone, dt, now) {
   }
   function updatePerson4(dt, now) {
     var p = person4;
+    if (hvGuardPerson(p,
+        typeof person4Root !== "undefined" ? person4Root : null,
+        "person4", now)) return;
     if (laughHolding("person4", now)) {
       p.speedCur = 0; p.speedGoal = 0;
       p.goal = null; p.path = [];
@@ -13869,6 +14095,7 @@ function updateGiantOrbit(clone, dt, now) {
       persona: c.persona || "constantine", light: !!c.light,
       roadHome: !!c.roadHome, miniHome: !!c.miniHome,
       laughHome: !!c.laughHome,
+      hvHome: !!c.hvHome, hvBunshin: c.hvBunshin || 0,
       homeX: c.x, homeZ: c.z,
       height: c.height || 1.86, camY: c.camY || 1.25,
       camRadius: c.camRadius || 2.8, scale: c.scale || null,
@@ -14281,7 +14508,7 @@ function updateGiantOrbit(clone, dt, now) {
   }
   function cloneSocialTarget(clone) {
     var pool = allWalkers().filter(function (q) {
-      return q !== clone && !q.miniHome &&
+      return q !== clone && !q.miniHome && !q.hvHome &&
         q.key !== "houseKid" &&
         q.key !== "housePervert" && q.mode !== "drag" &&
         q.mode !== "perch" && q.mode !== "fight" && !q._houseEvent;
@@ -14592,7 +14819,415 @@ function updateGiantOrbit(clone, dt, now) {
       }
     }
   }
+  /* ===== v7.511 Human Voyager presence + developer solo =====
+     Shoma 2026-12-23 14:31-14:33: "なんで2d" / "いれていいよ"
+     / "開発モードの方だけコンスタンティン1人残して全部消そう"
+     / "広場も今回のに合わせて作り替えていいよ".
+     - Human Voyager lives in the 3D plaza. Place and pose
+       follow damplow-hv-state.json, written by the agent at
+       work milestones (write-hv-state.py). The app reads it
+       on boot, piggybacking on sync, and at most every 120s
+       while the plaza is open -- never high-frequency.
+     - Stale (>15min), missing or unreadable state is shown
+       as 状態不明 sitting at the campfire stump. The display
+       never invents a state, and the overhead label switches
+       only after he has actually arrived at the place.
+     - Friend/public display shows the state word only. The
+       one-line work note shows only on the verified owner
+       device (damplowPersonalVisible).
+     - Developer mode, normal plaza: residents are the one
+       playable Constantine (housePlayer) plus Human Voyager.
+       Everybody else is hidden reversibly -- root disabled,
+       excluded from walkers/physics/footsteps/tap/social --
+       with no asset, data or save deleted. The chaos plaza
+       keeps its full cast by toggle (the existing fun is not
+       broken); the reduction applies to the normal plaza. */
+  var HV_STATE_FILE = "damplow-hv-state.json";
+  var HV_STALE_MS = 15 * 60 * 1000;
+  var hvPresence = { state: "unknown", note: "", parallel: 0,
+    updatedAt: 0, fetchedAt: 0, fetching: false, error: "" };
+  var HV_STATE_WORDS = { work: "作業中", research: "調べ物中",
+    rest: "休憩中", error: "詰まり中", wait: "判断待ち",
+    unknown: "状態不明" };
+  function hvEffectiveState() {
+    var s = hvPresence.state;
+    if (!HV_STATIONS[s]) return "unknown";
+    if (!hvPresence.updatedAt ||
+        Date.now() - hvPresence.updatedAt > HV_STALE_MS)
+      return "unknown";
+    return s;
+  }
+  function hvFetchState(force) {
+    var nowMs = Date.now();
+    if (hvPresence.fetching) return;
+    if (!force && nowMs - hvPresence.fetchedAt < 20000) return;
+    if (typeof relayCall !== "function") return;
+    hvPresence.fetching = true;
+    hvPresence.fetchedAt = nowMs;
+    relayCall("get", HV_STATE_FILE).then(function (res) {
+      hvPresence.fetching = false;
+      var content = res && (res.content != null ? res.content
+        : res.data != null ? res.data : null);
+      if (content == null && res && res.exists === false) {
+        hvPresence.error = "no-file";
+        return;
+      }
+      var obj = typeof content === "string"
+        ? JSON.parse(content) : content;
+      if (!obj || typeof obj !== "object") {
+        hvPresence.error = "bad-json";
+        return;
+      }
+      hvPresence.state = HV_STATIONS[obj.state]
+        ? obj.state : "unknown";
+      hvPresence.note = String(obj.note || "").slice(0, 60);
+      hvPresence.parallel = Math.max(0, Math.min(3,
+        parseInt(obj.parallel, 10) || 0));
+      var t = Date.parse(obj.updated_at || "");
+      hvPresence.updatedAt = isFinite(t) ? t : 0;
+      hvPresence.error = "";
+    }).catch(function (e) {
+      hvPresence.fetching = false;
+      hvPresence.error = String((e && e.message) || e)
+        .slice(0, 80);
+    });
+  }
+  window.HVPresenceRefresh = function () { hvFetchState(false); };
+  window.__hvPresenceSet = function (state, note, parallel) {
+    hvPresence.state = state;
+    hvPresence.note = String(note || "");
+    hvPresence.parallel = parallel || 0;
+    hvPresence.updatedAt = Date.now();
+    hvPresence.fetchedAt = Date.now();
+  };
+  window.__hvPresenceTeleport = function (state) {
+    /* probe/debug only: place him at the state's station */
+    window.__hvPresenceSet(state, hvPresence.note,
+      hvPresence.parallel);
+    if (typeof houseConstantines === "undefined") return;
+    houseConstantines.forEach(function (c) {
+      if (!c.hvHome) return;
+      var st = c.hvBunshin
+        ? HV_BUNSHIN_SPOTS[c.hvBunshin - 1]
+        : HV_STATIONS[state] || HV_STATIONS.unknown;
+      c.x = st.x; c.z = st.z; c.dir = st.dir;
+      c.goal = null; c.path = []; c.mode = "idle";
+      c.speedCur = 0; c.speedGoal = 0;
+      c._hvStationKey = null; c._hvArrived = true;
+      c._rootY = st.sit || 0;
+      if (!c.hvBunshin) c._hvArrivedState = state;
+    });
+  };
+  window.__hvPresenceInfo = function () {
+    return { state: hvPresence.state,
+      effective: hvEffectiveState(),
+      note: hvPresence.note, parallel: hvPresence.parallel,
+      updatedAt: hvPresence.updatedAt,
+      ageSec: hvPresence.updatedAt
+        ? Math.round((Date.now() - hvPresence.updatedAt) / 1000)
+        : null,
+      error: hvPresence.error, devSolo: hvDevSolo() };
+  };
+  function hvDevSolo() {
+    return LOT_MODE && !chaosPlaza && hvDevMode();
+  }
+  function hvHiddenKey(key) {
+    if (!hvDevSolo()) return false;
+    if (key === "housePlayer" || key === "hvVoyager" ||
+        /^hvClone[0-9]+$/.test(key || "")) return false;
+    return true;
+  }
+  function hvGuardPerson(p, root, key, now) {
+    if (hvHiddenKey(key)) {
+      if (root && root.isEnabled()) root.setEnabled(false);
+      p.speedCur = 0; p.speedGoal = 0;
+      p.goal = null; p.path = []; p.finalGoal = null;
+      p._social = null; p._campSit = false;
+      p._campPending = null;
+      if (p.mode === "walk" || p.mode === "turn")
+        p.mode = "idle";
+      p._hvHidden = true;
+      return true;
+    }
+    if (p._hvHidden) {
+      p._hvHidden = false;
+      if (root && !root.isEnabled()) root.setEnabled(true);
+      p.mode = "idle";
+      p.modeUntil = now + 1500;
+    }
+    return false;
+  }
+  function hvOwnerNoteVisible() {
+    try {
+      if (typeof damplowPersonalVisible === "function")
+        return !!damplowPersonalVisible();
+    } catch (e) {}
+    return false;
+  }
+  function hvMakeLabel(clone) {
+    try {
+      var tex = new DynamicTexture("hvLabelTex",
+        { width: 640, height: 160 }, scene, false);
+      tex.hasAlpha = true;
+      var mat = new StandardMaterial("hvLabelMat", scene);
+      mat.diffuseTexture = tex;
+      mat.emissiveTexture = tex;
+      mat.emissiveColor = new Color3(1, 1, 1);
+      mat.disableLighting = true;
+      mat.specularColor = new Color3(0, 0, 0);
+      mat.backFaceCulling = false;
+      var plate = MeshBuilder.CreatePlane("hvLabel",
+        { width: 1.6, height: 0.4 }, scene);
+      mat.alpha = 1;
+      plate.material = mat;
+      plate.billboardMode = 7;
+      plate.isPickable = false;
+      plate.parent = clone.root;
+      plate.position.set(0, 2.22, 0);
+      clone._hvLabel = plate;
+      clone._hvLabelTex = tex;
+      clone._hvLabelText = null;
+    } catch (e) { /* label is decoration only */ }
+  }
+  function hvDrawLabel(clone, stateWord, note) {
+    if (!clone._hvLabelTex) return;
+    var text = stateWord + "\n" + (note || "");
+    if (clone._hvLabelText === text) return;
+    clone._hvLabelText = text;
+    var ctx = clone._hvLabelTex.getContext();
+    ctx.clearRect(0, 0, 640, 160);
+    ctx.fillStyle = "rgba(8,32,34,0.72)";
+    ctx.fillRect(70, note ? 18 : 44, 500, note ? 124 : 72);
+    ctx.strokeStyle = "rgba(212,175,55,0.9)";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(70, note ? 18 : 44, 500, note ? 124 : 72);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 44px sans-serif";
+    ctx.fillText(stateWord, 320, note ? 56 : 80);
+    if (note) {
+      ctx.font = "30px sans-serif";
+      ctx.fillStyle = "#ffe9a8";
+      var n = note;
+      while (n.length > 4 && ctx.measureText(n).width > 470)
+        n = n.slice(0, -1);
+      ctx.fillText(n, 320, 112);
+    }
+    clone._hvLabelTex.update();
+  }
+  function hvSetupBody(clone) {
+    if (clone._hvSetup || !clone.ready || !clone.root) return;
+    clone._hvSetup = true;
+    clone._hvArrivedState = "unknown";
+    clone._hvStationKey = null;
+    if (!clone.hvBunshin) hvMakeLabel(clone);
+    /* The suit is near-black, so a multiplicative tint never
+       shows: paint the body shells teal directly (face kept).
+       Bunshin are pale and half-transparent -- exempted from
+       the v7.494 opaque watchdog, which exists for accidental
+       transparency, not for a deliberate ghost copy. */
+    try {
+      clone.node.getChildMeshes().forEach(function (m) {
+        if (!m.material) return;
+        var nm = m.material.name || "";
+        if (/face/i.test(nm)) return;
+        if ("albedoTexture" in m.material)
+          m.material.albedoTexture = null;
+        if ("diffuseTexture" in m.material)
+          m.material.diffuseTexture = null;
+        if ("emissiveIntensity" in m.material)
+          m.material.emissiveIntensity = 1;
+        if (m.material.albedoColor)
+          m.material.albedoColor = clone.hvBunshin
+            ? new Color3(0.10, 0.30, 0.30)
+            : new Color3(0.01, 0.14, 0.15);
+        if (m.material.diffuseColor)
+          m.material.diffuseColor = clone.hvBunshin
+            ? new Color3(0.10, 0.30, 0.30)
+            : new Color3(0.01, 0.14, 0.15);
+        /* the suit texture is near-black: albedo alone never
+           shows, so a teal emissive carries the identity */
+        if (m.material.emissiveColor)
+          m.material.emissiveColor = clone.hvBunshin
+            ? new Color3(0.03, 0.12, 0.12)
+            : new Color3(0.0, 0.07, 0.07);
+        /* exempt from the opaque watchdog: it zeroes emissive
+           every second, which would erase the teal identity */
+        var ri = personMeshRegistry.indexOf(m);
+        if (ri >= 0) personMeshRegistry.splice(ri, 1);
+        if (clone.hvBunshin) {
+          m.material.alpha = 0.55;
+          m.material.transparencyMode =
+            StandardMaterial.MATERIAL_ALPHABLEND;
+        }
+      });
+    } catch (e) {}
+  }
+  function updateHvClone(clone, dt, now) {
+    if (!clone.ready || !clone.root) return;
+    hvSetupBody(clone);
+    var eff = hvEffectiveState();
+    var station, stationKey;
+    if (clone.hvBunshin) {
+      var show = eff !== "unknown" &&
+        hvPresence.parallel >= clone.hvBunshin;
+      if (!show) {
+        if (clone.root.isEnabled()) clone.root.setEnabled(false);
+        clone.speedCur = 0; clone.speedGoal = 0;
+        clone._hvStationKey = null;
+        return;
+      }
+      station = HV_BUNSHIN_SPOTS[clone.hvBunshin - 1];
+      stationKey = "bunshin" + clone.hvBunshin;
+    } else {
+      station = HV_STATIONS[eff];
+      stationKey = eff;
+      if (Date.now() - hvPresence.fetchedAt > 120000)
+        hvFetchState(false);
+    }
+    if (!clone.root.isEnabled()) clone.root.setEnabled(true);
+    var distStation = Math.hypot(station.x - clone.x,
+      station.z - clone.z);
+    if (clone._hvStationKey !== stationKey) {
+      clone._hvStationKey = stationKey;
+      clone._hvArrived = false;
+      if (distStation > 0.45) {
+        if (!setPath(clone, { x: station.x, z: station.z },
+            true)) {
+          /* unreachable this frame: stay, retry shortly;
+             never straight-line through furniture */
+          clone._hvStationKey = null;
+          clone._hvRetryAt = now + 1500;
+        }
+      }
+    }
+    var arrived = distStation < 0.45 ||
+      (clone._hvArrived && distStation < 0.9);
+    if (!arrived && clone.mode !== "walk" &&
+        clone.mode !== "turn" && distStation >= 0.45 &&
+        now > (clone._hvRetryAt || 0)) {
+      if (!setPath(clone, { x: station.x, z: station.z },
+          true))
+        clone._hvRetryAt = now + 1500;
+    }
+    if ((clone.mode === "walk" || clone.mode === "turn") &&
+        clone.goal) {
+      var want = Math.atan2(clone.goal.z - clone.z,
+        clone.goal.x - clone.x);
+      var maxTurn = 2.4 * dt;
+      clone.dir += Math.max(-maxTurn,
+        Math.min(maxTurn, angDiff(want, clone.dir)));
+      clone.cruise = 1.25;
+      clone.speedGoal = distStation < 0.8
+        ? Math.max(0.35, 1.25 * distStation / 0.8) : 1.25;
+      var distGoal = Math.hypot(clone.goal.x - clone.x,
+        clone.goal.z - clone.z);
+      if (distGoal < 0.32 && !advanceWaypoint(clone)) {
+        clone.goal = null; clone.mode = "idle";
+        clone.speedGoal = 0;
+      }
+      if (distStation < 0.45) {
+        clone.goal = null; clone.path = []; clone.mode = "idle";
+        clone.speedGoal = 0;
+      }
+    } else {
+      clone.speedGoal = 0;
+    }
+    var accel = clone.speedGoal > clone.speedCur ? 1.6 : 2.4;
+    clone.speedCur += Math.max(-accel * dt,
+      Math.min(accel * dt, clone.speedGoal - clone.speedCur));
+    if (clone.speedCur < 0.001 && clone.speedGoal === 0)
+      clone.speedCur = 0;
+    if (clone.mode === "walk" || clone.mode === "turn")
+      movePerson(clone, dt);
+    arrived = Math.hypot(station.x - clone.x,
+      station.z - clone.z) < 0.5;
+    if (arrived && stationKey === "error" &&
+        !clone.hvBunshin) {
+      /* stuck: pace the bug corner, arms folded */
+      clone._hvArrived = true;
+      clone._hvArrivedState = eff;
+      var paceT = (now / 2600) % 2;
+      var paceX = paceT < 1 ? 4.3 + paceT * 1.1
+        : 5.4 - (paceT - 1) * 1.1;
+      var paceDir = paceT < 1 ? 0 : Math.PI;
+      clone.dir += angDiff(paceDir, clone.dir) *
+        Math.min(1, dt * 3.0);
+      clone.x += (paceX - clone.x) * Math.min(1, dt * 1.4);
+      clone.z += (4.6 - clone.z) * Math.min(1, dt * 1.4);
+      clone.speedCur = 0.55;
+    } else if (arrived) {
+      clone._hvArrived = true;
+      /* final approach: ease onto the exact seat/stand point */
+      var k = Math.min(1, dt * 3.2);
+      clone.x += (station.x - clone.x) * k;
+      clone.z += (station.z - clone.z) * k;
+      clone.dir += angDiff(station.dir, clone.dir) *
+        Math.min(1, dt * 3.0);
+      if (!clone.hvBunshin)
+        clone._hvArrivedState = eff;
+    }
+    var rootYTarget = arrived ? (station.sit || 0) : 0;
+    clone._rootY = (clone._rootY || 0) +
+      (rootYTarget - (clone._rootY || 0)) *
+      Math.min(1, dt * 5.0);
+    clone._groundY = 0;
+    clone._dragY = 0; clone._floatY = 0;
+    clone._social = null; clone._act = null;
+    clone._campSit = false; clone._campPending = null;
+    var walking = clone.speedCur > 0.08;
+    clone.blend += Math.max(-dt / 0.25,
+      Math.min(dt / 0.25, (walking ? 1 : 0) - clone.blend));
+    var walkClip = clone.clips[clone.walkClip] ||
+      clone.clips.Walking;
+    if (walkClip) {
+      if (!walkClip.isPlaying) walkClip.start(true, 1.0);
+      walkClip.speedRatio = Math.max(0.05,
+        clone.speedCur / (clone.walkNatural || 0.85));
+    }
+    var poseClip = arrived ? station.clip : "Idle";
+    Object.keys(clone.clips).forEach(function (n) {
+      var w = 0;
+      if (n === clone.walkClip || n === "Walking")
+        w = clone.blend;
+      else if (n === poseClip) w = 1 - clone.blend;
+      clone.clips[n].setWeightForAllAnimatables(w);
+      if (w > 0.01 && !clone.clips[n].isPlaying)
+        clone.clips[n].start(true, 1.0);
+    });
+    if (clone._collider == null) {
+      COLLIDERS.forEach(function (c) {
+        if (c.name === "houseConstantine:" + clone.key)
+          clone._collider = c;
+      });
+    }
+    if (clone._collider) {
+      clone._collider.x = clone.x;
+      clone._collider.z = clone.z;
+    }
+    clone.root.position.set(OX - clone.x, clone._rootY || 0,
+      clone.z - OZ);
+    clone.root.rotation.x = 0;
+    clone.root.rotation.y =
+      Math.atan2(-Math.cos(clone.dir), Math.sin(clone.dir));
+    if (!clone.hvBunshin) {
+      var shown = clone._hvArrivedState || "unknown";
+      hvDrawLabel(clone, HV_STATE_WORDS[shown] || "状態不明",
+        hvOwnerNoteVisible() && shown === eff
+          ? hvPresence.note : "");
+    }
+  }
   function updateHouseConstantines(dt, now) {
+    if (hvDevSolo() && typeof playState !== "undefined" &&
+        playState && hvHiddenKey(playState.key)) {
+      /* the body being operated just left the developer
+         plaza: hand control to the one remaining
+         Constantine instead of an invisible body */
+      playState.key = "housePlayer";
+      try { localStorage.setItem("hvPlayKey1", "housePlayer"); }
+      catch (e) {}
+    }
     mpUpdateOwnPlate();
     // v5.10 (Shoma): nobody loops one clip in one spot forever.
     // Each clone works through a shuffled repertoire with random
@@ -14616,6 +15251,35 @@ function updateGiantOrbit(clone, dt, now) {
     try { updateMiniProximity(now); } catch (e) {}
   }
   function updateHouseClone(clone, ci, dt, now) {
+    if (clone.hvHome) { updateHvClone(clone, dt, now); return; }
+    if (hvHiddenKey(clone.key)) {
+      /* developer solo: hidden reversibly, no voice, no
+         shadow, no tap target, collider parked far away */
+      if (clone.root && clone.root.isEnabled())
+        clone.root.setEnabled(false);
+      clone.speedCur = 0; clone.speedGoal = 0;
+      clone.goal = null; clone.path = []; clone.finalGoal = null;
+      clone._social = null;
+      if (clone._collider) {
+        clone._collider.x = -100; clone._collider.z = -100;
+      }
+      clone._hvHidden = true;
+      return;
+    }
+    if (clone._hvHidden) {
+      clone._hvHidden = false;
+      if (clone.root && !clone.remote &&
+          (clone.laughHome ? !chaosPlaza
+            : (chaosPlaza || !isChaosOnly(clone))))
+        clone.root.setEnabled(true);
+      if (clone._collider) {
+        clone._collider.x = clone.x;
+        clone._collider.z = clone.z;
+      }
+      clone.mode = "idle";
+      clone.modeUntil = now + 1500;
+      if (clone._until != null) clone._until = clone.modeUntil;
+    }
     if (clone.laughHome) {
       if (clone.root)
         clone.root.setEnabled(!chaosPlaza);
@@ -15399,6 +16063,9 @@ function updateGiantOrbit(clone, dt, now) {
   }
   function updatePerson5(dt, now) {
     var p = person5;
+    if (hvGuardPerson(p,
+        typeof person5Root !== "undefined" ? person5Root : null,
+        "person5", now)) return;
     if (laughHolding("person5", now)) {
       p.speedCur = 0; p.speedGoal = 0;
       p.goal = null; p.path = [];
@@ -15648,6 +16315,7 @@ function updateGiantOrbit(clone, dt, now) {
          did nothing, so control stayed on Keanu. In play
          mode the body you already are is never a pick
          target (tap-to-switch and long-press grab alike). */
+      if (p.hvHome) return; /* Human Voyager is not a tap toy */
       if (typeof camMode !== "undefined" &&
           camMode === "play" &&
           typeof playState !== "undefined" &&
@@ -19114,6 +19782,7 @@ function updateGiantOrbit(clone, dt, now) {
   }
   function campUpdate(dt, now) {
     ["person3", "person4", "person5"].forEach(function (key) {
+      if (hvHiddenKey(key)) return;
       var p = lifePersonObj(key);
       if (p.mode === "fight" || p._act || p._houseEvent) return;
       if (p._campPending && p.mode === "idle" && p.speedCur < 0.06) {
@@ -23424,7 +24093,7 @@ function updateGiantOrbit(clone, dt, now) {
   var playPick = false;
   var playPickRings = [];
   function playPickEligible(p) {
-    if (!p || p.remote || p.miniHome) return false;
+    if (!p || p.remote || p.miniHome || p.hvHome) return false;
     if (!chaosPlaza && isChaosOnly(p)) return false;
     if (p.mode === "drag" || p.mode === "perch" ||
         p.mode === "fight" || p._houseEvent) return false;
@@ -23915,7 +24584,7 @@ function updateGiantOrbit(clone, dt, now) {
      drag/perch/remote bodies), and idle bodies that ended up
      stacked separate even when nobody is playing. */
   function crowdMovable(q) {
-    return q && !playControlled(q) && !q.remote &&
+    return q && !q.hvHome && !playControlled(q) && !q.remote &&
       q.mode !== "fight" && q.mode !== "drag" &&
       q.mode !== "perch" && !q._act && !q._campSit &&
       !q.readPhase && !q._houseEvent && !(q._down > 0) &&
@@ -24818,6 +25487,8 @@ function updateGiantOrbit(clone, dt, now) {
         pyramid: LOT_MODE && chaosPlaza,
         chaosPlaza: chaosPlaza,
         camp: window.HVWorld.getCamp(),
+        hvPresence: window.__hvPresenceInfo
+          ? window.__hvPresenceInfo() : null,
         houseConstantines: window.HVWorld.getHouseConstantines(),
         meshCount: scene.meshes.length,
         personCam: personCamTarget().key,
@@ -26479,7 +27150,7 @@ function updateGiantOrbit(clone, dt, now) {
       { key: "person3", p: person3 }, { key: "person4", p: person4 },
       { key: "person5", p: person5 }];
     houseConstantines.forEach(function (c) {
-      if (!c.remote && !c.laughHome && !isGiant(c) &&
+      if (!c.remote && !c.laughHome && !c.hvHome && !isGiant(c) &&
           !isSkyFlyer(c))
         list.push({ key: c.key, p: c });
     });
