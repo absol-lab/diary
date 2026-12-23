@@ -2212,3 +2212,27 @@ header.top .appsub{ color:#6b4e00; }
 #navData::after, #navBell::after, #navGear::after{
   content:''; position:absolute; inset:-4px -2px; }
 body.gbmode header.top{ border-bottom-color:#2a1b10; }
+
+/* v7.518 header sharpness (Shoma 2026-12-24 05:53 via 33RPM:
+   header not improved, version hard to read, probably other
+   apps too): the small header text was set in the pixel
+   win-font at 11/10/9px, so LIFE ATLAS / diary count /
+   version rendered mushy (count glyphs broke up) unlike
+   Arcanum's smooth header text. Small header text now uses
+   the smooth system sans (Arcanum form), version is 12px
+   bold dark opaque, gold-brown header loses its text-shadow
+   (a blur source), header itself carries no filter or
+   backdrop. Damplow wordmark stays pixel 16px (crisp,
+   identity), buttons stay 32x28, icons 20px (v7.510 form). */
+header.top{ filter:none; -webkit-backdrop-filter:none; backdrop-filter:none; }
+header.top .appsub, header.top .topcount, #verbadge{
+  font-family:-apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  -webkit-font-smoothing:antialiased; text-shadow:none; }
+header.top .appsub{ font-size:11px; font-weight:800; letter-spacing:.08em; }
+header.top .topcount{ font-size:11px; font-weight:500; color:#555; opacity:1; }
+#verbadge{ font-size:11px; font-weight:600; letter-spacing:.02em; color:#444; opacity:1;
+  align-self:center; margin-bottom:0; }
+body.gbmode header.top .appsub, body.gbmode header.top .topcount, body.gbmode #verbadge{
+  text-shadow:none !important; }
+body.gbmode header.top .topcount, body.gbmode #verbadge{ color:#efe3d0; }
+body.gbmode header.top .appsub{ color:#d8b25c !important; }

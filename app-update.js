@@ -1,7 +1,7 @@
 /* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= self update ================= */
-const APP_VERSION='7.517';
+const APP_VERSION='7.518';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v5.39: bottom-right version badge removed (Shoma 2026-12-14).
    Header version (verbadge) and SimCity title-bar version remain. */
@@ -41,6 +41,40 @@ function warmNewVersionShell(latest){
   }
   next(); next(); next(); /* three at a time, gentle */
 }
+
+/* v7.518 open-reload guards (see checkForUpdate) */
+const updBootAt=Date.now();
+let updUserTouched=false;
+['pointerdown','keydown','touchstart','wheel'].forEach(t=>
+  document.addEventListener(t, ()=>{ updUserTouched=true; }, {capture:true, passive:true}));
+function updAnyAudioPlaying(){
+  try{
+    if(navigator.mediaSession && navigator.mediaSession.playbackState==='playing') return true;
+    const be=window.__damplowBootAudioEl;
+    if(be && !be.paused && !be.ended) return true;
+    const ctx=window.__damplowBootAudioCtx;
+    if(ctx && ctx.state==='running' && window.__damplowAudioHolds &&
+       Object.keys(window.__damplowAudioHolds).length) return true;
+    return Array.from(document.querySelectorAll('audio,video'))
+      .some(m=>m && !m.paused && !m.ended);
+  }catch(e){ return true; } /* fail-closed */
+}
+function updBusy(){
+  if(editing || updUserTouched || updAnyAudioPlaying()) return true;
+  try{
+    if(document.querySelector('.tdmodal.open, .sheet.open, dialog[open]')) return true;
+    const ae=document.activeElement;
+    if(ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return true;
+  }catch(e){ return true; }
+  return false;
+}
+function updCanOpenReload(latest){
+  if(document.hidden || updBusy()) return false;
+  if(Date.now()-updBootAt > 5000) return false;
+  try{ if(sessionStorage.getItem('damplow.updOnce')===latest) return false; }
+  catch(e){ return false; } /* fail-closed: no storage, no reload */
+  return true;
+}
 function checkForUpdate(){
   if(location.hash && location.hash.indexOf('access_token')>=0){ splashGo(); return; } /* 認証戻りの時は触らない */
   /* v7.04: settings opened from the title screen executes
@@ -65,12 +99,32 @@ function checkForUpdate(){
           splashGo(); return;
         }
         /* v7.05: entered = never reload, but warm the new
-           shell so the next restart is instant (see above) */
+           shell so the next restart is instant (see above).
+           v7.518 (Shoma 2026-12-24): on open, if a newer
+           version is confirmed, reload exactly once -- but
+           only in the first seconds after open, before any
+           touch/key, never while audio/video is playing or
+           editing. Later checks (1min / foreground) only
+           warm, as before. sessionStorage damplow.updOnce
+           pins it to one reload per version per session, so
+           a stale cache can never loop. */
         if(window.__damplowBoot && __damplowBoot.isDone()){
+          if(updCanOpenReload(latest)){
+            try{ sessionStorage.setItem('damplow.updOnce', latest); }catch(e){}
+            try{ if(__damplowBoot.isLoading())
+              sessionStorage.setItem('damplow.autoStart','home'); }catch(e){}
+            location.replace(location.pathname+'?u='+Date.now()+location.hash);
+            return;
+          }
           if(!document.hidden) warmNewVersionShell(latest);
           splashGo(); return;
         }
         if(editing){ splashGo(); return; } /* 編集中は再読み込みしない（次の定期確認で拾う） */
+        /* v7.518: same guards on the pre-entry path, one
+           counter for both paths (damplow.updOnce) */
+        if(updBusy()){ if(!document.hidden) warmNewVersionShell(latest); splashGo(); return; }
+        try{ if(sessionStorage.getItem('damplow.updOnce')===latest){ splashGo(); return; } }
+        catch(e){ splashGo(); return; }
         /* v5.86 (Shoma 13:27: repeatedly dropped back to the
            start screen): once entered, NEVER auto-reload for
            an update. Shipments land many times a day; the
@@ -85,7 +139,9 @@ function checkForUpdate(){
         let to=null, tries=0;
         try{ to=sessionStorage.getItem('diary.updTo'); tries=parseInt(sessionStorage.getItem('diary.updTry')||'0',10)||0; }catch(e){}
         if(to===latest && tries>=3){ splashGo(); return; }
-        try{ sessionStorage.setItem('diary.updTo', latest); sessionStorage.setItem('diary.updTry', String(to===latest ? tries+1 : 1)); }catch(e){}
+        try{ sessionStorage.setItem('damplow.updOnce', latest);
+             sessionStorage.setItem('diary.updTo', latest); sessionStorage.setItem('diary.updTry', String(to===latest ? tries+1 : 1)); }
+        catch(e){ splashGo(); return; } /* fail-closed */
         /* v7.04: reloading mid-Loading (START already
            pressed) resumes loading on the new version
            instead of dropping back to the title screen */
