@@ -3428,10 +3428,21 @@ function updateGiantOrbit(clone, dt, now) {
       // ambient / reflected fill: always wraps into shadow so
       // forms stay readable there (never crushed black), while
       // the pendants carry the modelling and contact shadows
-      hemi.intensity = (0.32 + daylight * (0.19 - cloud * 0.11)) * levelF;
-      hemi.diffuse = mix3(new Color3(0.46, 0.56, 0.80),
+      /* v7.519 (Shoma 2026-12-24 06:12 screenshot, foggy
+         dawn): the plaza away from the fire was pitch
+         black while the sky band was grey-purple. Night
+         ambient floor 0.32 over dark ground albedo, under
+         ACES, crushed to black; twilight and rain added
+         nothing. Raise the floor and let twilight / wet
+         overcast lift it, so ground, people and furniture
+         stay readable at night and dawn. Real time and
+         weather still drive everything. */
+      hemi.intensity = (0.44 + twilight * 0.55 +
+        (rainIntensity > 0 ? 0.08 : 0) +
+        daylight * (0.10 - cloud * 0.06)) * levelF;
+      hemi.diffuse = mix3(new Color3(0.52, 0.60, 0.82),
         new Color3(1, 0.96, 0.88), daylight);
-      hemi.groundColor = mix3(new Color3(0.42, 0.36, 0.28),
+      hemi.groundColor = mix3(new Color3(0.50, 0.42, 0.32),
         new Color3(0.58, 0.48, 0.36), daylight); // warm bounce off floors/walls
       // interior lights: always on while lighting is ON, stronger
       // as daylight falls; slider scales all. Total budget kept at
@@ -3451,7 +3462,7 @@ function updateGiantOrbit(clone, dt, now) {
       // daytime fire is a small warm accent, not an orange flood
       // (Shoma's 09:01 screenshot: the whole camp ground was one
       // flat orange face at light 195%)
-      bonfireBaseIntensity = (0.5 + (1 - daylight) * 2.1) *
+      bonfireBaseIntensity = (0.5 + (1 - daylight) * 1.75) *
         Math.min(1.15, Math.max(0.35, lightLevel));
       bonfirePoint.intensity = campfireOn() ? bonfireBaseIntensity : 0;
       scene.shadowsEnabled = true; // contact shadows day and night
@@ -3496,7 +3507,8 @@ function updateGiantOrbit(clone, dt, now) {
     }
     var sky = mix3(new Color3(0.075, 0.105, 0.175),
       new Color3(0.34, 0.48, 0.64), daylight); // v5.15: capped so a sky-filled frame is blue-grey, never white
-    sky = mix3(sky, new Color3(0.98, 0.48, 0.24), twilight * 0.42);
+    sky = mix3(sky, new Color3(0.52, 0.50, 0.62), twilight * 0.55);
+    sky = mix3(sky, new Color3(0.98, 0.48, 0.24), twilight * 0.30);
     sky = mix3(sky, new Color3(0.40, 0.44, 0.48), cloud * daylight * 0.38);
     scene.clearColor = new Color4(sky.r, sky.g, sky.b, 1);
     /* v7.287 UFO darkening: keep the untouched environment
@@ -22506,9 +22518,15 @@ function updateGiantOrbit(clone, dt, now) {
       // outdoor wisps below, interiors are not fogged
       scene.fogDensity = Math.min(0.0045, 0.0016 + mistLevel * 0.0045 +
         (isRaining() ? 0.0018 : 0)); // v5.14 cap: fog must not white out the frame
+      /* v7.519: fog colour follows the sky at dawn too;
+         daylight-only fog was near-black under a grey
+         twilight sky and swallowed the far ground. */
+      var twF = envState && envState.twilight != null
+        ? envState.twilight : 0;
       scene.fogColor.set(
-        0.05 + daylight * 0.38, 0.06 + daylight * 0.42,
-        0.09 + daylight * 0.46); // v5.15: fog cap below white
+        0.10 + daylight * 0.33 + twF * 0.10,
+        0.11 + daylight * 0.37 + twF * 0.08,
+        0.15 + daylight * 0.40 + twF * 0.08); // v5.15: fog cap below white
       mists.forEach(function (mi) {
         mi.age += dt;
         if (mi.age >= mi.life) mistSpawn(mi, false);
