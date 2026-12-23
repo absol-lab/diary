@@ -124,12 +124,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   catch (e) {}
   if (diagLevel < 0 || diagLevel > 3) diagLevel = 0;
   var diag = { level: diagLevel, lastStage: "boot",
-    stageAt: performance.now(), lastFrameAt: 0, frames: 0,
+    stageAt: Date.now(), lastFrameAt: 0, frames: 0,
     stages: {}, longFrames: [], _t: 0,
     errors: 0, lastError: null, loopRestarts: 0 };
   function diagStage(name) {
     diag.lastStage = name;
-    diag.stageAt = performance.now();
+    diag.stageAt = Date.now();
     diag._t = diag.stageAt;
   }
   /* v7.424: each render-frame update stage is isolated.
@@ -148,7 +148,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     diagEnd(name);
   }
   function diagEnd(name) {
-    var ms = performance.now() - diag._t;
+    var ms = Date.now() - diag._t;
     var s = diag.stages[name] ||
       (diag.stages[name] = { n: 0, total: 0, max: 0, last: 0 });
     s.n++; s.total += ms; s.last = ms;
@@ -511,7 +511,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   };
   function scatterNormalResidents(force) {
     if (chaosPlaza) return;
-    var now = performance.now();
+    var now = Date.now();
     function place(p, key) {
       var spot = NORMAL_SPOTS[key];
       if (!p || !spot) return;
@@ -1036,7 +1036,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     return loadLaughMotion().then(function (m) {
       if (!m) return false;
       if (key === "houseLaugh" && chaosPlaza) return false;
-      /* startAt is a performance.now() timestamp chosen by
+      /* startAt is a Date.now() timestamp chosen by
          app-home on the same clock as the scheduled audio
          start, so voice and motion share one timeline
          frame-for-frame (Shoma 2026-12-20 23:21). The
@@ -1047,7 +1047,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
          before the hold. baseY is where this body stands
          (pyramid slot, flyer altitude, giant orbit), so
          the jump and ankle targets ride on it. */
-      var play = { start: startAt || performance.now(),
+      var play = { start: startAt || Date.now(),
         dur: m.frames / m.fps * 1000 + 3000, kind: "laugh",
         baseX: ad.root.position.x, baseY: ad.root.position.y,
         baseZ: ad.root.position.z };
@@ -1071,7 +1071,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
          (134 frames, 25fps, 5.36s) with a 0.3s blend in
          from Idle and a 0.35s blend back out; no loop,
          no final hold. */
-      var play = { start: startAt || performance.now(),
+      var play = { start: startAt || Date.now(),
         dur: m.frames / m.fps * 1000 + 350, kind: "dance",
         baseX: ad.root.position.x, baseY: ad.root.position.y,
         baseZ: ad.root.position.z };
@@ -2496,7 +2496,7 @@ function updateGiantOrbit(clone, dt, now) {
       // the camera is dead) kept the phantom pinch alive
       // forever. Heal unconditionally.
       if (e.isPrimary && Object.keys(pts).length) resetGesture();
-      lastPtrAt = performance.now();
+      lastPtrAt = Date.now();
       try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
       pts[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (Object.keys(pts).length === 2 && !pinching) {
@@ -2516,7 +2516,7 @@ function updateGiantOrbit(clone, dt, now) {
       // surfacing late; end the gesture instead of dragging
       // from a stale point
       if (e.buttons === 0) { end(e); return; }
-      lastPtrAt = performance.now();
+      lastPtrAt = Date.now();
       pts[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (!pinching) {
         if (pinchLock) { e.preventDefault(); return; }
@@ -2596,7 +2596,7 @@ function updateGiantOrbit(clone, dt, now) {
       killInertia();
     }, true);
     function end(e) {
-      lastPtrAt = performance.now();
+      lastPtrAt = Date.now();
       if (!pts[e.pointerId]) return;
       delete pts[e.pointerId];
       var rest = Object.keys(pts);
@@ -5199,7 +5199,7 @@ function updateGiantOrbit(clone, dt, now) {
   }
   function resolveCollisions() {
     if (typeof person3 === "undefined" || !person3Root) return;
-    var t0 = performance.now();
+    var t0 = Date.now();
     var entries = personEntries();
     var colliders = allColliders();
     entries.forEach(function (e) {
@@ -5370,7 +5370,7 @@ function updateGiantOrbit(clone, dt, now) {
         });
       });
       e._ownPen = penHere;
-      var nowMs = performance.now();
+      var nowMs = Date.now();
       var isPlay = typeof playControlled === "function" &&
         playControlled(p);
       if (penHere > 0.02 &&
@@ -5421,7 +5421,7 @@ function updateGiantOrbit(clone, dt, now) {
       return n + e.segments.length;
     }, 0);
     collisionStats.lastColliders = colliders.length;
-    collisionStats.lastSolveMs = performance.now() - t0;
+    collisionStats.lastSolveMs = Date.now() - t0;
     collisionStats.totalSolveMs += collisionStats.lastSolveMs;
   }
   // body-only resolution for sub-stepped knockback / launch / fetch
@@ -7597,12 +7597,12 @@ function updateGiantOrbit(clone, dt, now) {
     var down = null;
     wrap.addEventListener("pointerdown", function (e) {
       down = { x: e.clientX, y: e.clientY,
-        t: performance.now(), id: e.pointerId };
+        t: Date.now(), id: e.pointerId };
     }, true);
     wrap.addEventListener("pointerup", function (e) {
       var d = down; down = null;
       if (!d || d.id !== e.pointerId) return;
-      if (performance.now() - d.t > 450) return;
+      if (Date.now() - d.t > 450) return;
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14)
         return;
       if (e.target.closest && e.target.closest(
@@ -9751,7 +9751,7 @@ function updateGiantOrbit(clone, dt, now) {
   }
   function labRead() {
     buildLab();
-    var p = person5, now = performance.now();
+    var p = person5, now = Date.now();
     if (p.mode === "fight") return false;
     p._act = null; p._emote = null; p._camp = false; p._campSit = false;
     p.x = LAB_READ.x; p.z = LAB_READ.z; p.dir = LAB_READ.dir;
@@ -9766,7 +9766,7 @@ function updateGiantOrbit(clone, dt, now) {
   }
   function labDropKick() {
     buildLab();
-    var p = person5, now = performance.now();
+    var p = person5, now = Date.now();
     if (p.mode === "fight" || !p5Ready || !p5Clips.DropKick) return false;
     cancelReading();
     p._act = null; p._camp = true; p._campSit = false;
@@ -10000,7 +10000,7 @@ function updateGiantOrbit(clone, dt, now) {
       var sp = Math.min(1.6, eff.windSpeed * 0.22);
       wx = -Math.sin(th) * sp; wz = Math.cos(th) * sp;
     }
-    var nowS = performance.now() / 1000;
+    var nowS = Date.now() / 1000;
     for (var i = 0; i < active; i++) {
       var d = snowFlakes[i];
       d.y -= d.v * dt * (0.7 + snowIntensity * 0.5);
@@ -10654,7 +10654,7 @@ function updateGiantOrbit(clone, dt, now) {
         : "filling";
       if (typeof houseFaucetManualToggle === "function")
         houseFaucetManualToggle(prevSink, bathOpenState.sink,
-          performance.now());
+          Date.now());
     }
     return bathOpenState;
   }
@@ -10714,13 +10714,13 @@ function updateGiantOrbit(clone, dt, now) {
     });
     var down = null;
     wrap.addEventListener("pointerdown", function (e) {
-      down = { x: e.clientX, y: e.clientY, t: performance.now(),
+      down = { x: e.clientX, y: e.clientY, t: Date.now(),
         id: e.pointerId };
     }, true);
     wrap.addEventListener("pointerup", function (e) {
       var d = down; down = null;
       if (!d || d.id !== e.pointerId) return;
-      if (performance.now() - d.t > 450) return;
+      if (Date.now() - d.t > 450) return;
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14) return;
       if (e.target.closest && e.target.closest(
           "button,input,a,.hv-room-controls,#hvVideoWin,.hv-play-ui")) return;
@@ -11010,12 +11010,12 @@ function updateGiantOrbit(clone, dt, now) {
       var down = null;
       wrap.addEventListener("pointerdown", function (e) {
         down = { x: e.clientX, y: e.clientY,
-          t: performance.now(), id: e.pointerId };
+          t: Date.now(), id: e.pointerId };
       }, true);
       wrap.addEventListener("pointerup", function (e) {
         var d = down; down = null;
         if (!d || d.id !== e.pointerId) return;
-        if (performance.now() - d.t > 450) return;
+        if (Date.now() - d.t > 450) return;
         if (Math.hypot(e.clientX - d.x,
             e.clientY - d.y) > 14) return;
         if (e.target.closest && e.target.closest(
@@ -11603,7 +11603,7 @@ function updateGiantOrbit(clone, dt, now) {
   var physItems = [];
   var physEvents = [];
   function physLog(type, name) {
-    physEvents.push({ t: Math.round(performance.now()), type: type, item: name });
+    physEvents.push({ t: Math.round(Date.now()), type: type, item: name });
     if (physEvents.length > 60) physEvents.shift();
   }
   function addPhysItem(name, mesh, x, y, z, r, halfH, kind) {
@@ -11686,7 +11686,7 @@ function updateGiantOrbit(clone, dt, now) {
     }
     return top;
   }
-  var haunted = { nextAt: performance.now() + 20000, phase: "waiting", resetAt: 0 };
+  var haunted = { nextAt: Date.now() + 20000, phase: "waiting", resetAt: 0 };
   function updatePhysics(dt, now) {
     var people = [];
     if (typeof person3 !== "undefined" && person3) people.push(person3);
@@ -12035,7 +12035,7 @@ function updateGiantOrbit(clone, dt, now) {
      between door waypoints clipped furniture and wedged people
      into corners (the embedding Shoma kept seeing). */
   var NAV = { x1: -18, z1: -14, x2: 50, z2: 36, cell: 0.3 };
-  var worldNow = performance.now(); // world clock
+  var worldNow = Date.now(); // world clock
   var ANNEX_RECT = [9.9, 23.4, 16.1, 32.6]; // plan house, no colliders of its own
   function groundYAt(x, z) {
     if (LOT_MODE && lotInside(x, z)) return 0; // vacant-lot dirt
@@ -12752,7 +12752,7 @@ function updateGiantOrbit(clone, dt, now) {
     p._wpAt = worldNow;
     p._wpKey = p.goal.x.toFixed(2) + "," + p.goal.z.toFixed(2);
     if (!p.stuckAt) {
-      p.stuckAt = performance.now(); p.stuckX = p.x; p.stuckZ = p.z;
+      p.stuckAt = Date.now(); p.stuckX = p.x; p.stuckZ = p.z;
     }
     return true;
   }
@@ -13428,7 +13428,7 @@ function updateGiantOrbit(clone, dt, now) {
       var rect = ROOM_RECTS[forceRoom];
       dummy.targetRoom = forceRoom;
       var inset = Math.min(0.6, (rect[2] - rect[0]) / 3, (rect[3] - rect[1]) / 3);
-      startTrip(performance.now(), {
+      startTrip(Date.now(), {
         x: rect[0] + inset + Math.random() * Math.max(0.1, rect[2] - rect[0] - inset * 2),
         z: rect[1] + inset + Math.random() * Math.max(0.1, rect[3] - rect[1] - inset * 2) });
     }
@@ -13533,7 +13533,7 @@ function updateGiantOrbit(clone, dt, now) {
       dummyBody.rotation.x = 0.03 * dummy.blend;
     }
   }
-  dummy.modeUntil = performance.now() + 1800;
+  dummy.modeUntil = Date.now() + 1800;
   dummyPlanToWorld();
 
   /* Second person (v4.86): Quaternius "Casual Character"
@@ -13552,7 +13552,7 @@ function updateGiantOrbit(clone, dt, now) {
   var person2Root = new TransformNode("person2", scene);
   var person2 = {
     x: 7.5, z: 5.9, dir: Math.random() * Math.PI * 2,
-    mode: "idle", modeUntil: performance.now() + 3500, goal: null, path: [],
+    mode: "idle", modeUntil: Date.now() + 3500, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.9, blend: 0
   };
   var qNode = null, qWalk = null, qIdle = null, qFight = {};
@@ -13665,7 +13665,7 @@ function updateGiantOrbit(clone, dt, now) {
   var person3Root = new TransformNode("person3", scene);
   var person3 = {
     x: LOT_MODE ? 4.6 : CAMP_CHAIRS[0].x, z: LOT_MODE ? 12.8 : CAMP_CHAIRS[0].z, dir: CAMP_CHAIRS[0].dir,
-    mode: "idle", modeUntil: performance.now() + 1200, goal: null, path: [],
+    mode: "idle", modeUntil: Date.now() + 1200, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.72, blend: 0,
     _camp: !LOT_MODE, _campChair: 0, _campSit: !LOT_MODE, _campPending: null,
     _rootY: -0.34
@@ -13848,7 +13848,7 @@ function updateGiantOrbit(clone, dt, now) {
   var person4Root = new TransformNode("person4", scene);
   var person4 = {
     x: LOT_MODE ? 19.4 : CAMP_CHAIRS[3].x, z: LOT_MODE ? 12.8 : CAMP_CHAIRS[3].z, dir: CAMP_CHAIRS[3].dir,
-    mode: "idle", modeUntil: performance.now() + 3000, goal: null, path: [],
+    mode: "idle", modeUntil: Date.now() + 3000, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.85, blend: 0,
     digBlend: 0, digUntil: 0,
     _camp: !LOT_MODE, _campChair: 3, _campSit: !LOT_MODE, _campPending: null,
@@ -14069,7 +14069,7 @@ function updateGiantOrbit(clone, dt, now) {
   var person5Root = new TransformNode("person5", scene);
   var person5 = {
     x: LOT_MODE ? 18 : CAMP_CHAIRS[6].x, z: LOT_MODE ? 7 : CAMP_CHAIRS[6].z, dir: CAMP_CHAIRS[6].dir,
-    mode: "idle", modeUntil: performance.now() + 5000, goal: null, path: [],
+    mode: "idle", modeUntil: Date.now() + 5000, goal: null, path: [],
     speedCur: 0, speedGoal: 0, cruise: 0.85, blend: 0,
     digBlend: 0, digUntil: 0, phase: 0,
     poseName: null, poseW: 0, guardW: 0,
@@ -14113,7 +14113,7 @@ function updateGiantOrbit(clone, dt, now) {
       _social: null, _socialUntil: 0, _avoidKidUntil: 0,
       _flyIdx: c.key.indexOf("skyFlyer") === 0
         ? parseInt(c.key.slice(8), 10) - 1 : 0,
-      nextDrop: performance.now() + 9000 + i * 5200 };
+      nextDrop: Date.now() + 9000 + i * 5200 };
   });
   function clonePlanToWorld(clone) {
     if (!clone.root) return;
@@ -14241,7 +14241,19 @@ function updateGiantOrbit(clone, dt, now) {
         });
         p5Mesh = res.meshes.filter(function (m) { return m.skeleton; })[0] || res.meshes[0];
         p5Skeleton = p5Mesh && p5Mesh.skeleton ? p5Mesh.skeleton : null;
-        (res.animationGroups || []).forEach(function (g) {
+        a.headNode = null; a.headBone = null;
+      (res.transformNodes || []).concat(res.meshes || [])
+        .forEach(function (n) {
+          if (!a.headNode && n.name === "head")
+            a.headNode = n;
+        });
+      (res.skeletons || []).forEach(function (sk) {
+        (sk.bones || []).forEach(function (bn) {
+          if (!a.headBone && bn.name === "head")
+            a.headBone = bn;
+        });
+      });
+      (res.animationGroups || []).forEach(function (g) {
           p5Clips[g.name] = g;
           g.start(true, 1.0);
           g.setWeightForAllAnimatables(g.name === "Idle" ? 1 : 0);
@@ -14726,7 +14738,7 @@ function updateGiantOrbit(clone, dt, now) {
         speed: Math.max(0, Math.min(4, +peer.speed || 0)),
         seated: !!peer.seated
       };
-      clone._mpAt = performance.now();
+      clone._mpAt = Date.now();
       mpDrawNamePlate(clone, clone._mp.name);
       if (clone.root) clone.root.setEnabled(true);
     });
@@ -15479,6 +15491,433 @@ function updateGiantOrbit(clone, dt, now) {
       }
     }
   }
+  /* ===== v7.515 Maine Coon + dachshund (Shoma 2026-12-23
+     23:39 "cat and dachshund", "can they only walk?",
+     "make them do everything at random", "the cat runs
+     away when approached") =====
+     Realistic rigged models (Grab3D, stated CC0; the
+     catalogue is generated, so the assets still live ONLY
+     in the non-public relay file, never the public repo).
+     Lightened offline: 300k tris -> ~29.6k/27.9k, texture
+     2048 -> 512 basecolor only, normal/uv/weights
+     quantised, animation keys halved/thirded, gzip.
+     Every clip is kept and the behaviour is a random
+     state machine: walk / run / idle / sleep / act-cute
+     (cat), walk / run / idle / eat / wag-tail (dachshund),
+     random durations, never the same action forever.
+     Fleeing outranks everything for the cat. Developer
+     normal plaza only, like the kangaroo. */
+  var ANIMALS_FILE = "damplow-cat-dachshund.json";
+  var animals = { state: "idle", error: "", tries: 0,
+    nextTryAt: 0, list: [], playerDist: Infinity,
+    playerX: 0, playerZ: 0 };
+  function animalsVisible() {
+    return LOT_MODE && !chaosPlaza && hvDevMode();
+  }
+  function animalB64Bytes(s) {
+    var bin = atob(s), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++)
+      out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function animalGunzip(bytes) {
+    if (typeof DecompressionStream === "undefined")
+      return Promise.reject(new Error("no gunzip"));
+    var stream = new Blob([bytes]).stream()
+      .pipeThrough(new DecompressionStream("gzip"));
+    return new Response(stream).arrayBuffer();
+  }
+  function animalMake(key, cfg) {
+    return { key: key, cfg: cfg, root: null, groups: {},
+      action: "", until: 0, x: cfg.x, z: cfg.z,
+      dir: cfg.dir, tx: cfg.x, tz: cfg.z, fleeUntil: 0,
+      calmUntil: 0, blend: null };
+  }
+  function animalPlay(a, name, speed) {
+    if (a.action === name) {
+      var cur = a.groups[name];
+      if (cur) try { cur.speedRatio = speed || 1; } catch (e) {}
+      return;
+    }
+    if (a.blend) {
+      try { a.blend.prev.stop(); } catch (e) {}
+      a.blend = null;
+    }
+    var next = a.groups[name];
+    if (!next) return;
+    var prev = a.groups[a.action];
+    a.action = name;
+    try {
+      next.stop();
+      next.start(true, speed || 1);
+      if (prev && prev !== next) {
+        /* short crossfade so clips do not snap */
+        var t0 = Date.now();
+        a.blend = { prev: prev, next: next, t0: t0 };
+        try {
+          next.setWeightForAllAnimatables(0);
+          prev.setWeightForAllAnimatables(1);
+        } catch (e) { prev.stop(); a.blend = null; }
+      }
+    } catch (e) {}
+  }
+  function animalPick(a, now) {
+    /* v7.516 (Shoma 2026-12-24 05:32 "do not act cute
+       where nobody is"): act-cute is only in the draw
+       while a person is near but not so near she flees
+       (flee < 2.3m, cute 2.3-5.0m). Nobody near, no cute. */
+    var acts = a.cfg.actions.filter(function (x) {
+      return x.name !== "act-cute" ||
+        (animals.playerDist >= 2.3 &&
+         animals.playerDist <= 5.0);
+    }), total = 0, i;
+    for (i = 0; i < acts.length; i++) total += acts[i].w;
+    var r = Math.random() * total, pick = acts[0];
+    for (i = 0; i < acts.length; i++) {
+      r -= acts[i].w;
+      if (r <= 0) { pick = acts[i]; break; }
+    }
+    if (pick.name === a.action && acts.length > 1 &&
+        Math.random() < 0.7) return animalPick(a, now);
+    a.until = now + (pick.min +
+      Math.random() * (pick.max - pick.min)) * 1000;
+    if (pick.move) {
+      /* v7.516 critique: a target across the whole lot
+         with a 5-10s attention span meant turning away
+         mid-route every time ("moving in a weird
+         direction"). Draw the target within the distance
+         this bout can actually cover. */
+      var reach = pick.move *
+        ((a.until - now) / 1000) * 0.85;
+      for (var t = 0; t < 12; t++) {
+        var wang = Math.random() * Math.PI * 2;
+        var wdist = reach * (0.45 + Math.random() * 0.55);
+        a.tx = Math.max(3.2, Math.min(20.0,
+          a.x + Math.cos(wang) * wdist));
+        a.tz = Math.max(3.0, Math.min(14.0,
+          a.z + Math.sin(wang) * wdist));
+        var bad = Math.hypot(a.tx - CAMP.cx,
+          a.tz - CAMP.cz) <= 3.4;
+        if (!bad && typeof CAMP_OBS !== "undefined")
+          for (var oi = 0; oi < CAMP_OBS.length; oi++)
+            if (Math.hypot(a.tx - CAMP_OBS[oi].x,
+                a.tz - CAMP_OBS[oi].z) <
+                (CAMP_OBS[oi].r || 0.3) + 0.7) bad = true;
+        if (!bad) break;
+      }
+    }
+    animalPlay(a, pick.name, pick.speed || 1);
+    a.moveSpeed = pick.move ? pick.move : 0;
+  }
+  function animalSteer(a, dt, speed) {
+    var dx = a.tx - a.x, dz = a.tz - a.z;
+    var dist = Math.hypot(dx, dz);
+    if (dist < 0.25) return true;
+    var want = Math.atan2(dz, dx);
+    var diff = want - a.dir;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    var turn = Math.max(-1.5 * dt, Math.min(1.5 * dt, diff));
+    a.dir += turn;
+    var step = Math.min(dist, speed * dt *
+      (Math.abs(diff) > 1.2 ? 0.02 : Math.abs(diff) > 0.6 ? 0.15 : 1));
+    var nx = a.x + Math.cos(a.dir) * step;
+    var nz = a.z + Math.sin(a.dir) * step;
+    /* walls, campfire ring and chairs: slide, never embed */
+    nx = Math.max(2.7, Math.min(21.2, nx));
+    nz = Math.max(2.7, Math.min(14.3, nz));
+    var cd = Math.hypot(nx - CAMP.cx, nz - CAMP.cz);
+    if (cd < 3.15 && cd > 0.001) {
+      nx = CAMP.cx + (nx - CAMP.cx) / cd * 3.15;
+      nz = CAMP.cz + (nz - CAMP.cz) / cd * 3.15;
+    }
+    /* chairs and static obstacles: push out, slide around */
+    var obs = (typeof CAMP_OBS !== "undefined") ? CAMP_OBS : [];
+    for (var oi = 0; oi < obs.length; oi++) {
+      var od = Math.hypot(nx - obs[oi].x, nz - obs[oi].z);
+      var orad = (obs[oi].r || 0.3) + 0.42;
+      if (od < orad && od > 0.001) {
+        var push2 = Math.min(orad - od, 0.3 * dt);
+        nx += (nx - obs[oi].x) / od * push2;
+        nz += (nz - obs[oi].z) / od * push2;
+      }
+    }
+    a.x = nx; a.z = nz;
+    return dist < 0.4;
+  }
+  function animalBuild(key, cfg, buf) {
+    var url = URL.createObjectURL(new Blob([buf],
+      { type: "model/gltf-binary" }));
+    return SceneLoader.ImportMeshAsync("", "", url, scene,
+      null, ".glb").then(function (res) {
+      URL.revokeObjectURL(url);
+      var a = animalMake(key, cfg);
+      a.root = res.meshes[0];
+      res.meshes.forEach(function (m) {
+        m.isPickable = false;
+        m.receiveShadows = true;
+        if (m.material && m.material.emissiveColor)
+          m.material.emissiveColor.set(0.10, 0.075, 0.05);
+        try { addCaster(m); } catch (e) {}
+      });
+      (res.animationGroups || []).forEach(function (g) {
+        g.stop();
+        a.groups[g.name] = g;
+      });
+      if (a.root) a.root.scaling.setAll(cfg.scale);
+      animals.list.push(a);
+      animalPick(a, Date.now());
+      return a;
+    }, function (err) {
+      URL.revokeObjectURL(url);
+      throw err;
+    });
+  }
+  function animalsLoad(now) {
+    if (animals.state === "loading" ||
+        animals.state === "ready") return;
+    if (now < animals.nextTryAt) return;
+    if (typeof relayCall !== "function") return;
+    animals.state = "loading";
+    animals.tries++;
+    relayCall("get", ANIMALS_FILE).then(function (res) {
+      var content = res && (res.content != null ? res.content
+        : res.data != null ? res.data : null);
+      var obj = typeof content === "string"
+        ? JSON.parse(content) : content;
+      if (!obj || obj.kind !== "damplow-cat-dachshund-v1")
+        throw new Error("bad animals payload");
+      return Promise.all([
+        animalGunzip(animalB64Bytes(obj.cat)),
+        animalGunzip(animalB64Bytes(obj.dachshund))
+      ]).then(function (bufs) {
+        return animalBuild("cat", {
+          x: 8.2, z: 11.6, dir: 0.6, scale: 1.0, flee: true,
+          actions: [
+            /* v7.516: walk clip cycle 0.667s at speed 1
+               read as hurrying (Shoma "both walk too
+               fast"); playback and travel scale together
+               so the feet do not slide: 0.62x, cycle
+               1.08s, 0.55 -> 0.34 m/s. Run likewise
+               0.85x, 2.0 -> 1.7 m/s. */
+            { name: "walk", w: 34, min: 5, max: 10,
+              move: 0.34, speed: 0.62 },
+            { name: "run", w: 12, min: 3, max: 6,
+              move: 1.7, speed: 0.85 },
+            { name: "idle", w: 18, min: 3, max: 7 },
+            { name: "sleep", w: 16, min: 9, max: 20 },
+            { name: "act-cute", w: 20, min: 5, max: 11 }
+          ] }, bufs[0]).then(function () {
+          return animalBuild("dachshund", {
+            x: 15.8, z: 5.6, dir: 2.4, scale: 1.0,
+            actions: [
+              /* v7.516: dachshund walk 0.58x (cycle
+                 0.667 -> 1.15s, 0.45 -> 0.26 m/s),
+                 run 0.8x (1.5 -> 1.2 m/s). */
+              { name: "walk", w: 34, min: 5, max: 10,
+                move: 0.26, speed: 0.58 },
+              { name: "run", w: 14, min: 3, max: 6,
+                move: 1.2, speed: 0.8 },
+              { name: "idle", w: 18, min: 3, max: 7 },
+              { name: "eat", w: 17, min: 5, max: 10 },
+              { name: "wag-tail", w: 17, min: 4, max: 9 }
+            ] }, bufs[1]);
+        });
+      });
+    }).then(function () {
+      animals.state = "ready";
+    }).catch(function (e) {
+      animals.state = "error";
+      animals.error = String((e && e.message) || e)
+        .slice(0, 80);
+      animals.nextTryAt = Date.now() + 60000;
+    });
+  }
+  window.__animalsInfo = function () {
+    return { state: animals.state, error: animals.error,
+      tries: animals.tries,
+      devVisible: animalsVisible(),
+      list: animals.list.map(function (a) {
+        var hp = null;
+        try {
+          if (a.headBone && a.root) {
+            var hv = a.headBone.getAbsolutePosition(a.root);
+            hp = [Math.round(hv.x * 100) / 100,
+              Math.round(hv.z * 100) / 100];
+          } else if (a.headNode) {
+            var hv = a.headNode.getAbsolutePosition();
+            hp = [Math.round(hv.x * 100) / 100,
+              Math.round(hv.z * 100) / 100];
+          }
+        } catch (e) {}
+        return { key: a.key, action: a.action,
+          dir: Math.round(a.dir * 100) / 100,
+          moveSpeed: a.moveSpeed || 0,
+          playerDist: Math.round(
+            animals.playerDist * 100) / 100,
+          head: hp,
+          rootPos: a.root ? [
+            Math.round(a.root.position.x * 100) / 100,
+            Math.round(a.root.position.z * 100) / 100]
+            : null,
+          x: Math.round(a.x * 100) / 100,
+          z: Math.round(a.z * 100) / 100,
+          fleeing: Date.now() < a.fleeUntil,
+          clips: Object.keys(a.groups),
+          visible: !!(a.root && a.root.isEnabled()) };
+      }) };
+  };
+  /* test hook: force an action (probe / device check) */
+  window.__animalForce = function (key, name) {
+    var a = animals.list.filter(function (x) {
+      return x.key === key; })[0];
+    if (!a) return false;
+    a.until = Date.now() + 600000;
+    a.calmUntil = Date.now() + 600000;
+    var cfgAct = a.cfg.actions.filter(function (x) {
+      return x.name === name; })[0];
+    a.moveSpeed = cfgAct && cfgAct.move ? cfgAct.move : 0;
+    if (a.moveSpeed) { a.tx = a.x + 4; a.tz = a.z; }
+    animalPlay(a, name,
+      cfgAct && cfgAct.speed ? cfgAct.speed : 1);
+    return true;
+  };
+  function updateAnimals(dt, now) {
+    if (!animalsVisible()) {
+      animals.list.forEach(function (a) {
+        if (a.root && a.root.isEnabled())
+          a.root.setEnabled(false);
+      });
+      return;
+    }
+    if (animals.state !== "ready") {
+      animalsLoad(now);
+      return;
+    }
+    var player = (typeof cloneByKey === "function")
+      ? cloneByKey("housePlayer") : null;
+    animals.playerDist = Infinity;
+    if (player && typeof player.x === "number") {
+      animals.playerX = player.x;
+      animals.playerZ = player.z;
+      var cat0 = animals.list.filter(function (x) {
+        return x.key === "cat"; })[0];
+      if (cat0) animals.playerDist = Math.hypot(
+        cat0.x - player.x, cat0.z - player.z);
+    }
+    animals.list.forEach(function (a) {
+      if (!a.root) return;
+      if (!a.root.isEnabled()) a.root.setEnabled(true);
+      /* crossfade progress */
+      if (a.blend) {
+        var k = Math.min(1,
+          (now - a.blend.t0) / 280);
+        try {
+          a.blend.next.setWeightForAllAnimatables(k);
+          a.blend.prev.setWeightForAllAnimatables(1 - k);
+        } catch (e) {}
+        if (k >= 1) {
+          try { a.blend.prev.stop(); } catch (e) {}
+          a.blend = null;
+        }
+      }
+      /* cat flee: top priority over the random repertoire */
+      if (a.cfg.flee && player &&
+          typeof player.x === "number") {
+        var pd = Math.hypot(a.x - player.x,
+          a.z - player.z);
+        if (pd < 2.3 && now > a.calmUntil) {
+          var stuck = a._fleePos &&
+            Math.hypot(a.x - a._fleePos[0],
+              a.z - a._fleePos[1]) < 0.12 &&
+            now - a._fleePos[2] > 700;
+          if (now >= a.fleeUntil || stuck ||
+              now - (a._fleeRetarget || 0) > 1600) {
+            a._fleeRetarget = now;
+            a._fleePos = [a.x, a.z, now];
+            var away = Math.atan2(a.z - player.z,
+              a.x - player.x);
+            /* flee target: away, bent sideways near walls
+               so she runs along the lot, not into it */
+            for (var t = 0; t < 8; t++) {
+              var ang = away + (t % 2 ? 1 : -1) *
+                Math.floor(t / 2) * 0.55;
+              a.tx = a.x + Math.cos(ang) * 6.5;
+              a.tz = a.z + Math.sin(ang) * 6.5;
+              if (a.tx > 3.2 && a.tx < 20.6 &&
+                  a.tz > 3.2 && a.tz < 13.8 &&
+                  Math.hypot(a.tx - CAMP.cx,
+                    a.tz - CAMP.cz) > 3.4) break;
+            }
+            a.tx = Math.max(3.0, Math.min(20.8, a.tx));
+            a.tz = Math.max(3.0, Math.min(14.0, a.tz));
+          }
+          a.fleeUntil = now + 1400;
+          a.until = a.fleeUntil + 2500;
+          a.moveSpeed = 2.2;
+          animalPlay(a, "run", 1.1);
+        }
+      }
+      if (now < a.fleeUntil) {
+        if (animalSteer(a, dt, 2.2) && player &&
+            Math.hypot(a.x - player.x,
+              a.z - player.z) > 3.6) {
+          a.fleeUntil = 0;
+          a.calmUntil = now + 4000;
+          animalPick(a, now);
+        }
+      } else if (a.action === "act-cute") {
+        if (!player || animals.playerDist > 5.5 ||
+            animals.playerDist < 2.3) {
+          animalPick(a, now);
+        } else {
+          /* face the person she is being cute for */
+          var wantC = Math.atan2(
+            animals.playerZ - a.z,
+            animals.playerX - a.x);
+          var diffC = wantC - a.dir;
+          while (diffC > Math.PI) diffC -= Math.PI * 2;
+          while (diffC < -Math.PI) diffC += Math.PI * 2;
+          a.dir += Math.max(-0.5 * dt,
+            Math.min(0.5 * dt, diffC));
+          if (now > a.until) animalPick(a, now);
+        }
+      } else if (a.moveSpeed) {
+        if (animalSteer(a, dt, a.moveSpeed) ||
+            now > a.until) animalPick(a, now);
+      } else if (now > a.until) {
+        animalPick(a, now);
+      }
+      /* bodies do not interpenetrate: other animal,
+         kangaroo and the player push out gently */
+      var others = animals.list.filter(function (o) {
+        return o !== a; }).map(function (o) {
+        return [o.x, o.z, 0.55]; });
+      if (typeof kangaroo !== "undefined" && kangaroo.mesh &&
+          kangaroo.mesh.isEnabled())
+        others.push([CAMP.cx + Math.cos(kangaroo.ang) * 6.0,
+          CAMP.cz + Math.sin(kangaroo.ang) * 3.6, 0.95]);
+      if (player && typeof player.x === "number" &&
+          !a.cfg.flee)
+        others.push([player.x, player.z, 0.5]);
+      others.forEach(function (o) {
+        /* v7.516: cap the push-out per frame. Snapping
+           straight to the rim teleported the animal
+           sideways when the kangaroo passed (Shoma:
+           "moving in a weird direction"). */
+        var od = Math.hypot(a.x - o[0], a.z - o[1]);
+        if (od < o[2] && od > 0.001) {
+          var push = Math.min(o[2] - od, 0.3 * dt);
+          a.x += (a.x - o[0]) / od * push;
+          a.z += (a.z - o[1]) / od * push;
+        }
+      });
+      a.root.position.set(OX - a.x, 0, a.z - OZ);
+      a.root.rotation.y =
+        Math.atan2(-Math.cos(a.dir), Math.sin(a.dir)) +
+        (a.cfg.rotOffset || 0);
+    });
+  }
   function updateHouseConstantines(dt, now) {
     if (hvDevSolo() && typeof playState !== "undefined" &&
         playState && hvHiddenKey(playState.key)) {
@@ -15492,6 +15931,9 @@ function updateGiantOrbit(clone, dt, now) {
     mpUpdateOwnPlate();
     try { updateKangaroo(dt, now); } catch (e) {
       kangaroo.error = String((e && e.message) || e).slice(0, 80);
+    }
+    try { updateAnimals(dt, now); } catch (e) {
+      animals.error = String((e && e.message) || e).slice(0, 80);
     }
     // v5.10 (Shoma): nobody loops one clip in one spot forever.
     // Each clone works through a shuffled repertoire with random
@@ -16308,7 +16750,7 @@ function updateGiantOrbit(clone, dt, now) {
           new Vector3(0.16, 1.34, 0.42), person5Root.getWorldMatrix());
     }
     if (p.flipStart && p._flipPage) {
-      var t = (performance.now() - p.flipStart) / FLIP_MS;
+      var t = (Date.now() - p.flipStart) / FLIP_MS;
       var th = p._flipTheta != null ? p._flipTheta : -0.34;
       var lx = 0.16, lz = p._flipPage.z;
       var pageCorner = Vector3.TransformCoordinates(new Vector3(
@@ -16690,7 +17132,7 @@ function updateGiantOrbit(clone, dt, now) {
   }
   var dragRaf = 0, dragLastT = 0;
   function dragLand() {
-    var p = dragState.p, now = performance.now();
+    var p = dragState.p, now = Date.now();
     var root = dragRootOf(p);
     if (root) root.rotation.z = 0;
     p._groundY = groundYAt(p.x, p.z);
@@ -16822,12 +17264,12 @@ function updateGiantOrbit(clone, dt, now) {
   }
   function dragStartLoop() {
     if (!dragRaf) {
-      dragLastT = performance.now();
+      dragLastT = Date.now();
       dragRaf = requestAnimationFrame(dragTick);
     }
   }
   function dragGrab(e, p) {
-    var now = performance.now();
+    var now = Date.now();
     perchList = perchList.filter(function (q) { return q.p !== p; });
     // hand the person over cleanly from whatever he was doing
     if (typeof fight !== "undefined" && fight.phase !== "none" &&
@@ -17014,8 +17456,8 @@ function updateGiantOrbit(clone, dt, now) {
     }
   };
 
-  var fight = { phase: "none", t: 0, dur: 0, cooldownUntil: performance.now() + 90000,
-    seekAt: performance.now() + 20000, seekIdx: 0, a: null, b: null,
+  var fight = { phase: "none", t: 0, dur: 0, cooldownUntil: Date.now() + 90000,
+    seekAt: Date.now() + 20000, seekIdx: 0, a: null, b: null,
     midX: 0, midZ: 0, axis: 0, cirDir: 1, strikeT: 9, nextStrike: 0,
     attacker: 0, clip: null, hitClip: null, hitDone: true, hitT: 9,
     strikes: 0, bob: 0, pw: 0, hitPower: 0, staggerDur: 0.5 };
@@ -19871,7 +20313,7 @@ function updateGiantOrbit(clone, dt, now) {
     }
   }
   function houseEventsState() {
-    var now = performance.now();
+    var now = Date.now();
     return {
       dark: +houseDark.toFixed(3),
       speech: houseSpeech && Date.now() < houseSpeech.untilEpoch
@@ -19910,7 +20352,7 @@ function updateGiantOrbit(clone, dt, now) {
     };
   }
   function debugHouseEvent(kind, arg) {
-    var now = performance.now();
+    var now = Date.now();
     if (kind === "ufo") return heStartUfo(now, arg || null)
       ? houseEventsState() : null;
     if (kind === "piano") return heStartPiano(now, arg || null)
@@ -20337,7 +20779,7 @@ function updateGiantOrbit(clone, dt, now) {
     Object.keys(LIFE_BEDS).forEach(function (k) {
       var p = lifePersonObj(k), n = lifeState.people[k];
       var engaged = (k === "person5" && p.readPhase === "read") ||
-        (p.digUntil && performance.now() < p.digUntil) ||
+        (p.digUntil && Date.now() < p.digUntil) ||
         (k === "person3" && p.mode === "idle" && !p._act);
       if (engaged) n.boredom = Math.max(0, n.boredom - 1.1 * dtReal);
     });
@@ -21678,7 +22120,7 @@ function updateGiantOrbit(clone, dt, now) {
           S.staticCharge[k] = 0; S.sparks++;
           spark.position.copyFrom(P(p.x, 1.0, p.z));
           spark.setEnabled(true);
-          sparkUntil = performance.now() + 140;
+          sparkUntil = Date.now() + 140;
           if (typeof sePlay === "function")
             sePlay("generic", p.x, p.z, 0.25, 160);
         }
@@ -23703,7 +24145,7 @@ function updateGiantOrbit(clone, dt, now) {
         Math.round(cam.y * 4), Math.round(tgtPlanX * 2),
         Math.round(tgtPlanZ * 2), glassBaseAlpha.toFixed(2)].join("|");
     if (!force && key === lastWallKey) return;
-    var wallNow = performance.now();
+    var wallNow = Date.now();
     if (!force && wallNow - lastWallAt < 120) return;
     lastWallAt = wallNow;
     lastWallKey = key;
@@ -24009,7 +24451,7 @@ function updateGiantOrbit(clone, dt, now) {
       st.dragging = false;
       st.center = st.offset;   // resume around where the finger left it
       st.t = 0;                // sin(0)=0, so no jump on resume
-      st.pauseUntil = performance.now() + 4000; // hold, then pan again
+      st.pauseUntil = Date.now() + 4000; // hold, then pan again
     }
     canvas.addEventListener("pointerup", endDrag);
     canvas.addEventListener("pointercancel", endDrag);
@@ -24017,7 +24459,7 @@ function updateGiantOrbit(clone, dt, now) {
   function applySurveilCam() {
     var c = SURVEIL[surveilIdx % SURVEIL.length];
     var st = surveilPanState();
-    var now = performance.now();
+    var now = Date.now();
     var dt = surveilLastNow ? Math.min(0.1, (now - surveilLastNow) / 1000) : 0;
     surveilLastNow = now;
     if (!st.dragging && now >= st.pauseUntil) {
@@ -24528,7 +24970,7 @@ function updateGiantOrbit(clone, dt, now) {
       /* Keep altitude/pose/light: capture the orbit slot
          instead of dropping the body to the ground. */
       p._rootY = 0; p._dragY = 0;
-      capturePlayAir(p, performance.now());
+      capturePlayAir(p, Date.now());
       return;
     }
     p.speedGoal = 0; p.mode = "idle";
@@ -24563,7 +25005,7 @@ function updateGiantOrbit(clone, dt, now) {
       showPlayHint("今はその人に乗り移れない。");
       return false;
     }
-    var now = performance.now();
+    var now = Date.now();
     playReleaseNpc(cur, now);
     playState.key = p.key ||
       (p === person3 ? "person3" : p === person4 ? "person4"
@@ -24688,7 +25130,7 @@ function updateGiantOrbit(clone, dt, now) {
       }
       playState.seated = false; playState.seat = null;
       playState.seatAnim = null;
-      playReleaseNpc(p, performance.now());
+      playReleaseNpc(p, Date.now());
     }
     camera.beta = Math.max(0.18, Math.min(1.25, camera.beta));
     camera.lowerBetaLimit = 0.12;
@@ -25248,13 +25690,13 @@ function updateGiantOrbit(clone, dt, now) {
         "button,input,a,.hv-room-controls,.win95-window," +
         "#hvVideoWin,.hv-play-ui")) return;
     playTapDown = { id: e.pointerId, x: e.clientX,
-      y: e.clientY, at: performance.now() };
+      y: e.clientY, at: Date.now() };
   }, true);
   window.addEventListener("pointerup", function (e) {
     var d = playTapDown; playTapDown = null;
     if (!d || e.pointerId !== d.id || !playPick) return;
     if (dragState) return;
-    if (performance.now() - d.at > 400) return;
+    if (Date.now() - d.at > 400) return;
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 14)
       return;
     var p = dragPick(e, true);
@@ -25764,7 +26206,7 @@ function updateGiantOrbit(clone, dt, now) {
             ? (surveilIsIR() ? "ir" : "analog") : null,
           panDeg: +(surveilPanState().offset * 180 / Math.PI).toFixed(1),
           panCenterDeg: +(surveilPanState().center * 180 / Math.PI).toFixed(1),
-          panPaused: performance.now() < surveilPanState().pauseUntil ||
+          panPaused: Date.now() < surveilPanState().pauseUntil ||
             surveilPanState().dragging,
           mount: (function () {
             var c = SURVEIL[surveilIdx % SURVEIL.length];
@@ -25866,7 +26308,7 @@ function updateGiantOrbit(clone, dt, now) {
       person3.speedCur = 0;
       if (o.goalX != null && o.goalZ != null) startTrip3({ x: o.goalX, z: o.goalZ });
       else if (o.idle) { person3.mode = "idle"; person3.goal = null;
-        person3.modeUntil = performance.now() + (o.idleMs || 30000); }
+        person3.modeUntil = Date.now() + (o.idleMs || 30000); }
       person3PlanToWorld();
       return window.HVWorld.getPerson3();
     },
@@ -26149,16 +26591,16 @@ function updateGiantOrbit(clone, dt, now) {
       person4.speedCur = 0;
       if (o.goalX != null && o.goalZ != null) startTrip4({ x: o.goalX, z: o.goalZ });
       else if (o.dig) { person4.mode = "idle"; person4.goal = null;
-        person4.digUntil = performance.now() + (o.digMs || 20000);
+        person4.digUntil = Date.now() + (o.digMs || 20000);
         person4.modeUntil = person4.digUntil + 1000; }
       else if (o.idle) { person4.mode = "idle"; person4.goal = null; person4.digUntil = 0;
-        person4.modeUntil = performance.now() + (o.idleMs || 30000); }
+        person4.modeUntil = Date.now() + (o.idleMs || 30000); }
       person4PlanToWorld();
       return window.HVWorld.getPerson4();
     },
     debugPerson5: function (o) {
       o = o || {};
-      if (o.clearFight && fight.phase !== "none") endFight(performance.now());
+      if (o.clearFight && fight.phase !== "none") endFight(Date.now());
       if (o.x != null) person5.x = o.x;
       if (o.z != null) person5.z = o.z;
       if (o.dirDeg != null) person5.dir = rad(o.dirDeg);
@@ -26166,10 +26608,10 @@ function updateGiantOrbit(clone, dt, now) {
       if (o.clip !== undefined) person5._debugClip = o.clip;
       if (o.goalX != null && o.goalZ != null) startTrip5({ x: o.goalX, z: o.goalZ });
       else if (o.dig) { person5.mode = "idle"; person5.goal = null;
-        person5.digUntil = performance.now() + (o.digMs || 20000);
+        person5.digUntil = Date.now() + (o.digMs || 20000);
         person5.modeUntil = person5.digUntil + 1000; }
       else if (o.idle) { person5.mode = "idle"; person5.goal = null; person5.digUntil = 0;
-        person5.modeUntil = performance.now() + (o.idleMs || 30000); }
+        person5.modeUntil = Date.now() + (o.idleMs || 30000); }
       person5PlanToWorld();
       return window.HVWorld.getPerson5();
     },
@@ -26191,15 +26633,15 @@ function updateGiantOrbit(clone, dt, now) {
         person5.dir = -Math.PI / 2; person5.mode = "idle";
         person5.goal = null; person5.speedCur = 0; person5.digUntil = 0;
         person5.readPhase = "read";
-        person5.readUntil = performance.now() + (o.ms || 60000);
-        person5.nextFlip = performance.now() + 800; person5.flips = 0;
+        person5.readUntil = Date.now() + (o.ms || 60000);
+        person5.nextFlip = Date.now() + 800; person5.flips = 0;
         person5.modeUntil = person5.readUntil + 60000;
         person5.readBlend = 1; person5.sitBlend = 1;
         bookOpenBlend = 1; holdBlend = 1;
         resetFlipPages();
         bookNode.setEnabled(true);
         person5PlanToWorld();
-      } else startReading(performance.now());
+      } else startReading(Date.now());
       return window.HVWorld.getPerson5();
     },
     getAtelierArt: function () {
@@ -26276,7 +26718,7 @@ function updateGiantOrbit(clone, dt, now) {
       person2.speedCur = 0;
       if (o.goalX != null && o.goalZ != null) startTrip2({ x: o.goalX, z: o.goalZ });
       else if (o.idle) { person2.mode = "idle"; person2.goal = null;
-        person2.modeUntil = performance.now() + (o.idleMs || 30000); }
+        person2.modeUntil = Date.now() + (o.idleMs || 30000); }
       person2PlanToWorld();
       return window.HVWorld.getPerson2();
     },
@@ -26291,8 +26733,8 @@ function updateGiantOrbit(clone, dt, now) {
       if (o.z != null) dummy.z = o.z;
       if (o.dirDeg != null) dummy.dir = rad(o.dirDeg);
       dummy.speedCur = 0;
-      if (o.goalX != null && o.goalZ != null) startTrip(performance.now(), { x: o.goalX, z: o.goalZ });
-      else if (o.idle) { dummy.mode = "idle"; dummy.goal = null; dummy.modeUntil = performance.now() + (o.idleMs || 30000); }
+      if (o.goalX != null && o.goalZ != null) startTrip(Date.now(), { x: o.goalX, z: o.goalZ });
+      else if (o.idle) { dummy.mode = "idle"; dummy.goal = null; dummy.modeUntil = Date.now() + (o.idleMs || 30000); }
       dummyPlanToWorld();
       return window.HVWorld.getDummy();
     },
@@ -26339,7 +26781,7 @@ function updateGiantOrbit(clone, dt, now) {
         var fb = FIGHTERS.filter(function (f) { return f.key === bKey; })[0];
         if (fa && fb && fa.ready() && fb.ready()) {
           fight.phase = "none"; fight.a = null; fight.b = null;
-          startFight(performance.now(), fa, fb, true);
+          startFight(Date.now(), fa, fb, true);
         }
       }
       return window.HVWorld.getState().fight;
@@ -26436,10 +26878,10 @@ function updateGiantOrbit(clone, dt, now) {
           maxMs: +s.max.toFixed(1), lastMs: +s.last.toFixed(1) };
       });
       return { level: diag.level, lastStage: diag.lastStage,
-        stageAgeMs: Math.round(performance.now() - diag.stageAt),
+        stageAgeMs: Math.round(Date.now() - diag.stageAt),
         frames: diag.frames,
         lastFrameAgeMs: diag.lastFrameAt
-          ? Math.round(performance.now() - diag.lastFrameAt) : null,
+          ? Math.round(Date.now() - diag.lastFrameAt) : null,
         stages: stages, longFrames: diag.longFrames.slice(-8),
         payload: { queued: payloadLoad.queued,
           active: payloadLoad.active, done: payloadLoad.done,
@@ -26525,7 +26967,7 @@ function updateGiantOrbit(clone, dt, now) {
       // The simulation clock persists across calls: resetting it
       // to real time each call made every timer (idle, stuck,
       // door hold) lie.
-      var t = Math.max(performance.now(), window.__hvSimT || 0);
+      var t = Math.max(Date.now(), window.__hvSimT || 0);
       var left = Math.max(0, +seconds || 0), n = 0;
       var renderStep = Math.max(1, Math.round((renderEvery || 2) * 30));
       while (left > 0) {
@@ -26546,7 +26988,7 @@ function updateGiantOrbit(clone, dt, now) {
         }
       }
       window.__hvSimT = t;
-      lastT = performance.now();
+      lastT = Date.now();
       return window.HVWorld.getNav();
     },
     debugStepWorld: function (seconds) {
@@ -26554,7 +26996,7 @@ function updateGiantOrbit(clone, dt, now) {
       // time without rendering (headless SwiftShader frames are too
       // slow to walk anywhere). Pose/collision still verify on real
       // frames afterwards.
-      var t = performance.now(), left = Math.max(0, +seconds || 0), n = 0;
+      var t = Date.now(), left = Math.max(0, +seconds || 0), n = 0;
       while (left > 0) {
         var dt = Math.min(1 / 30, left);
         t += dt * 1000; left -= dt;
@@ -26569,13 +27011,13 @@ function updateGiantOrbit(clone, dt, now) {
         // solver run on the stepped state
         if (++n % 30 === 0 || left <= 0) scene.render();
       }
-      lastT = performance.now();
+      lastT = Date.now();
       return window.HVWorld.getState();
     },
     debugLifeStep: function (seconds) {
       // verification: advance activity logic in physical-time steps
       // without waiting for headless frames (dt capped per step)
-      var t = performance.now(), left = Math.max(0, +seconds || 0);
+      var t = Date.now(), left = Math.max(0, +seconds || 0);
       while (left > 0) {
         var dt = Math.min(0.05, left);
         t += dt * 1000; left -= dt;
@@ -26594,7 +27036,7 @@ function updateGiantOrbit(clone, dt, now) {
         person4: "person4", human4: "person4", person5: "person5" };
       var k = map[String(person)];
       if (!k || !LIFE_ACT[kind]) throw new Error("debugActivity(person, kind)");
-      lifeStartActivity(k, kind, performance.now(), true);
+      lifeStartActivity(k, kind, Date.now(), true);
       return lifeGetState();
     },
     debugProp: function (name, o) {
@@ -27357,7 +27799,7 @@ function updateGiantOrbit(clone, dt, now) {
   }
   refreshShadowCasterLists();
 
-  var lastT = performance.now();
+  var lastT = Date.now();
   var frameNo = 0;
   var lastMatCount = -1, lastListSig = "", lastRoomSig = "";
   var perfStats = { frames: 0, updateMs: 0, renderMs: 0, frameMs: 0,
@@ -27391,13 +27833,13 @@ function updateGiantOrbit(clone, dt, now) {
     });
   }
   scene.onAfterAnimationsObservable.add(function () {
-    applyPyramidPin(performance.now());
+    applyPyramidPin(Date.now());
     applyDropKickPose();
     applyReadingIK();
     resolveCollisions();
-    applyPyramidPin(performance.now());
-    applyPyramidPose(performance.now());
-    try { applyLaughPose(performance.now()); } catch (e) {}
+    applyPyramidPin(Date.now());
+    applyPyramidPose(Date.now());
+    try { applyLaughPose(Date.now()); } catch (e) {}
   });
 
   /* v5.77 (Shoma): people continue where they were, plus
@@ -27481,7 +27923,7 @@ function updateGiantOrbit(clone, dt, now) {
       playState.key = raw.cam.playKey;
     var chosenKey = storedPlayKey();
     if (chosenKey) playState.key = chosenKey;
-    var now = performance.now(), restored = 0;
+    var now = Date.now(), restored = 0;
     peopleSaveList().forEach(function (e, i) {
       var sv = raw.people[e.key], q = e.p;
       if (!sv || !isFinite(sv.x) || !isFinite(sv.z)) return;
@@ -27687,7 +28129,7 @@ function updateGiantOrbit(clone, dt, now) {
     if (on && contextLost) scheduleContextRecovery();
     if (on && !worldLoopOn) {
       worldLoopOn = true;
-      lastT = performance.now(); /* no dt jump on return */
+      lastT = Date.now(); /* no dt jump on return */
       engine.runRenderLoop(renderFrame);
       /* v5.89: weather was not fetched while away */
       var wAge = weather.fetchedAt
@@ -27740,7 +28182,7 @@ function updateGiantOrbit(clone, dt, now) {
      headroom; shedding is never blocked by cooldown. */
   var frameIntervalMs = 33; /* v7.67: 30fps, drops to 50 (20fps) under sustained slow frames */
   var qualityLevel = 3; /* v7.62 root revert (Shoma 2026-12-17 11:53, still frozen): start at the safe level and stay there. v7.56 raised the start to level 1 for picture quality and auto-recovery climbed back up, re-entering the freeze. No automatic step-up at all now; shedding only. */
-  var qualityCooldownUntil = performance.now() + 8000;
+  var qualityCooldownUntil = Date.now() + 8000;
   function applyQualityLevel() {
     var L = qualityLevel;
     window.__hvQualityLevel = L; /* updateEnvironment reads this */
@@ -27798,7 +28240,7 @@ function updateGiantOrbit(clone, dt, now) {
       diag.lastError = diag.lastStage + ": " +
         String((e && e.message) || e).slice(0, 200);
       diag.lastStage = "frameError";
-      var nowE = performance.now();
+      var nowE = Date.now();
       lastT = nowE + 500; /* throttle the retry, no error spin */
       lastWarmRender = nowE + 2000;
       diagSnapshot();
@@ -27811,9 +28253,9 @@ function updateGiantOrbit(clone, dt, now) {
        home stayed "active" and Babylon kept rendering the
        whole 3D world behind the city -- with a kaiju on top
        that crashed Safari. Pause the world while city is open. */
-    if (window.__damplowCityOpen) { lastT = performance.now(); return; }
+    if (window.__damplowCityOpen) { lastT = Date.now(); return; }
     if (home && !home.classList.contains("active")) return;
-    var now = performance.now();
+    var now = Date.now();
     repinPeopleOpaque(now);
     /* Warm-up behind Loading. Render only -- people/physics/
        collision updates are the expensive part and nobody is
@@ -27839,7 +28281,7 @@ function updateGiantOrbit(clone, dt, now) {
       scene.render();
       diagEnd("warmupRender");
       diag.frames++;
-      diag.lastFrameAt = performance.now();
+      diag.lastFrameAt = Date.now();
       diag.lastStage = "warmupDone";
       perfStats.frames++;
       if (engine._drawCalls) {
@@ -28042,11 +28484,11 @@ function updateGiantOrbit(clone, dt, now) {
         assignRoomLights();
       }
     }
-    var renderStart = performance.now();
+    var renderStart = Date.now();
     diagStage("render");
     if (diagLevel !== 2) scene.render();
     diagEnd("render");
-    var renderEnd = performance.now();
+    var renderEnd = Date.now();
     diag.frames++;
     diag.lastFrameAt = renderEnd;
     diag.lastStage = "frameDone";
@@ -28104,7 +28546,7 @@ function updateGiantOrbit(clone, dt, now) {
     if (document.hidden || window.__damplowCityOpen) return;
     var home = document.getElementById("view-home");
     if (!home || !home.classList.contains("active")) return;
-    var now = performance.now();
+    var now = Date.now();
     if (!diag.lastFrameAt || now - diag.lastFrameAt < 2500) return;
     if (now - lastLoopRestart < 5000) return;
     lastLoopRestart = now;
