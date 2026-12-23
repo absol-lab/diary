@@ -790,7 +790,7 @@ window.HVSE = (function () {
     if (ctx.state !== 'running') ctx.resume();
     if (!loaded && !loading) {
       loading = true;
-      fetch('hv-se-b64.js?v=7290').then(function (r) { return r.text(); })
+      fetch('hv-se-b64.js?v=7509').then(function (r) { return r.text(); })
         .then(function (t) {
           (0, eval)(t);
           var sets = window.HV_SE_B64 || {};
@@ -831,7 +831,7 @@ window.HVSE = (function () {
     ensure();
   }, true);
   return {
-    play: function (kind, gain, minGapMs, cutoffHz) {
+    play: function (kind, gain, minGapMs, cutoffHz, exact) {
       if (window.__hvWorldVisible === false) return false;
       if (!soundOn || vol <= 0) return false;
       var c = ensure(); if (!c || c.state !== 'running') return false;
@@ -846,10 +846,16 @@ window.HVSE = (function () {
       lastAt[kind + ':i'] = bi;
       var buf = list[bi];
       var src = c.createBufferSource(); src.buffer = buf;
-      src.playbackRate.value = 0.94 + Math.random() * 0.12;
+      /* v7.509: exact = real voice (laughGeneric); the rate
+         wobble that keeps short SE from sounding stamped
+         would bend a voice's pitch, so exact plays at 1.0
+         with no gain wobble either. */
+      src.playbackRate.value = exact ? 1
+        : 0.94 + Math.random() * 0.12;
       var g = c.createGain();
       g.gain.value = Math.max(0, Math.min(1,
-        (gain == null ? 0.6 : gain) * (0.82 + Math.random() * 0.36)));
+        (gain == null ? 0.6 : gain) *
+        (exact ? 1 : 0.82 + Math.random() * 0.36)));
       src.connect(g);
       if (cutoffHz) {
         // v5.21: wall/distance muffle -- one lowpass per hit,

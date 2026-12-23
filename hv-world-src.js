@@ -7753,7 +7753,7 @@ function updateGiantOrbit(clone, dt, now) {
     }
     return n;
   }
-  function sePlay(kind, px, pz, base, minGapMs) {
+  function sePlay(kind, px, pz, base, minGapMs, exact) {
     if (!window.HVSE) return;
     // ear at the camera position, in plan coords + height
     var sb = Math.sin(camera.beta);
@@ -7780,7 +7780,7 @@ function updateGiantOrbit(clone, dt, now) {
       var air = d > 12 ? 1800 : 2800;
       cutoff = cutoff ? Math.min(cutoff, air) : air;
     }
-    window.HVSE.play(kind, gain, minGapMs || 0, cutoff);
+    window.HVSE.play(kind, gain, minGapMs || 0, cutoff, exact);
   }
   var seStepAcc = {};
   function updateFootsteps(dt) {
@@ -9597,12 +9597,51 @@ function updateGiantOrbit(clone, dt, now) {
   var rainScale = new Vector3(1, 1, 1), rainPos = new Vector3(),
     rainQuat = new Quaternion(), rainMat = new Matrix(),
     rainAxis = new Vector3(0, 0, 1);
+  /* v7.509: generic resident laugh (tadiyan CC0 "man laugh").
+     Separate from the Constantine laugh-shuwa voice/motion on
+     tap: this is only an occasional ambient reaction from a
+     resident seated at the campfire in the normal plaza, at
+     exact pitch (no rate wobble on a voice). Rare on purpose
+     -- first after 25-50s, then every 60-120s, and only if
+     somebody is actually seated there. */
+  var campLaughIn = 25 + Math.random() * 25;
+  function updateCampLaugh(dt) {
+    if (!LOT_MODE || chaosPlaza) return;
+    campLaughIn -= dt;
+    if (campLaughIn > 0) return;
+    campLaughIn = 60 + Math.random() * 60;
+    var seated = [["person3", person3], ["person4", person4],
+      ["person5", person5]].filter(function (e) {
+      /* never a second voice over the tap laugh-shuwa */
+      return e[1] && e[1]._campSit && !laughHolding(e[0]);
+    });
+    if (!seated.length) return;
+    var p = seated[Math.floor(Math.random() * seated.length)][1];
+    sePlay("laughGeneric", p.x, p.z, 0.4, 8000, true);
+  }
   function updateRain(dt) {
     var inten = labState.rainForce ? 0.85
       : weatherRainIntensity(effectiveWeather());
     rainIntensity = inten;
-    if (window.HVSE && window.HVSE.setLoop)
+    if (window.HVSE && window.HVSE.setLoop) {
       window.HVSE.setLoop("rain", inten > 0, 0.16 * inten);
+      /* v7.509: night crickets (OwlStorm CC0). Thin loop only
+         when it is actually night and not raining -- rain
+         takes the ambience over. Daylight is the same value
+         that drives the sun/lamps, so dusk fades them in.
+         setLoop itself respects sound on/off, world
+         visibility and the first-tap audio gate. */
+      var dl = envState && envState.daylight;
+      var night = dl == null ? 0
+        : Math.max(0, Math.min(1, (0.18 - dl) / 0.18));
+      /* yield in proportion to the rain: a barely-there
+         drizzle should not silence the night into a gap */
+      var cricketGain = 0.34 * night *
+        Math.max(0, 1 - inten * 2) *
+        (snowIntensity > 0 ? 0.3 : 1);
+      window.HVSE.setLoop("nightCrickets", cricketGain > 0.01,
+        cricketGain);
+    }
     if (inten <= 0) {
       if (rainMesh) rainMesh.setEnabled(false);
       return;
@@ -26722,6 +26761,13 @@ function updateGiantOrbit(clone, dt, now) {
     } else if (!on && worldLoopOn) {
       worldLoopOn = false;
       savePeople();
+      /* v7.509: ambience loops are only driven from the render
+         loop, so stopping it (sheet, background) must stop
+         them here or they ring on behind other screens */
+      if (window.HVSE && window.HVSE.setLoop) {
+        window.HVSE.setLoop("rain", false);
+        window.HVSE.setLoop("nightCrickets", false);
+      }
       engine.stopRenderLoop(renderFrame);
     }
   }
@@ -26973,6 +27019,7 @@ function updateGiantOrbit(clone, dt, now) {
       });
       runStage("misc", function () {
         updateRain(dt);
+        updateCampLaugh(dt);
         updateSnow(dt);
         updateSewer(dt, now);
         updateLab(dt, now);

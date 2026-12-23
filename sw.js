@@ -1,4 +1,4 @@
-// Damplow service worker v7.508
+// Damplow service worker v7.509
 // Root fix for slow boots: the old worker changed cache name
 // every release, precached ~15MB of payloads with cache:'reload'
 // on install, then deleted the previous cache -- so every
@@ -14,10 +14,10 @@ var CACHE = 'damplow-assets-v1';
    the old hand-written arrays (app-charm.js exempt). A
    missing comma in this hand-written list broke sw.js
    once (v7.122); names-only rows cannot do that. */
-var SHELL_Q = '7508';
+var SHELL_Q = '7509';
 /* v7.486: world bundle pinned to its own version (see index.html
    WORLD_Q); bump both only when hv-world.js itself changes. */
-var WORLD_Q = '7494';
+var WORLD_Q = '7509';
 var SHELL = [
   'app.css','ui.css','charm.css','app-core.js','app-diary.js','app-display.js',
   'app-capacity.js','app-settings.js','app-sync.js','app-memo.js','app-update.js','app-button-icons.js',
@@ -36,7 +36,7 @@ var PAYLOADS = [
   ['hv-quaternius-b64.js','488'],['hv-human4-b64.js','493'],
   ['hv-person5-b64.js','7464'],['hv-cctv-b64.js','511'],
   ['hv-door-b64.js','513'],['hv-easel-b64.js','513'],
-  ['hv-bgm-b64.js','494'],['hv-se-b64.js','7290'],
+  ['hv-bgm-b64.js','494'],['hv-se-b64.js','7509'],
   ['hv-keanu-room-b64.js','661'],['hv-bath-b64.js','7262'],['hv-duck-b64.js','7252'],['hv-kitchen-b64.js','7266'],['hv-piano-b64.js','7290'],['hv-speaker-b64.js','7290'],['hv-window-b64.js','7314'],['garden-tex-b64.js','7407'],['hv-laugh-motion.js','7452']
 ].map(function (p) { return p[0] + '?v=' + p[1]; });
 self.addEventListener('install', function (e) {
