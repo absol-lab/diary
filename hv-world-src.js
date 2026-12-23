@@ -15291,16 +15291,42 @@ function updateGiantOrbit(clone, dt, now) {
     var mesh = new Mesh("kangaroo", scene);
     vd.applyToMesh(mesh, true);
     var mat = new StandardMaterial("kangarooMat", scene);
+    /* v7.513 texture fix (Shoma 2026-12-23 22:35 device
+       screenshot: white/black mottling). glTF UVs have a
+       top-left origin, but Babylon Texture defaults to
+       invertY=true, so every vertex sampled the vertically
+       flipped atlas -- 15.5% of verts landed on the black
+       background between fur islands (0.4% with the correct
+       orientation, measured offline). invertY=false is what
+       the glTF loader itself uses. */
     var tex = new Texture(
-      "data:image/jpeg;base64," + obj.tex, scene);
+      "data:image/jpeg;base64," + obj.tex, scene, false, false);
     mat.diffuseTexture = tex;
     mat.emissiveTexture = tex;
-    mat.emissiveColor = new Color3(0.22, 0.18, 0.14);
+    mat.emissiveColor = new Color3(0.30, 0.25, 0.19);
     mat.specularColor = new Color3(0, 0, 0);
     mat.backFaceCulling = false;
     mesh.material = mat;
     mesh.isPickable = false;
-    mesh.receiveShadows = true;
+    /* no self-shadow receive: shadow acne on the moving
+       baked mesh read as extra black patches at night;
+       it still casts onto the ground via addCaster */
+    mesh.receiveShadows = false;
+    /* critique round: a soft contact shadow under the body
+       so landing reads at night (the long campfire shadow
+       alone left it looking pasted on) */
+    var blob = MeshBuilder.CreateDisc("kangarooBlob",
+      { radius: 0.62, tessellation: 24 }, scene);
+    blob.rotation.x = Math.PI / 2;
+    var blobMat = new StandardMaterial("kangarooBlobMat", scene);
+    blobMat.diffuseColor = new Color3(0, 0, 0);
+    blobMat.emissiveColor = new Color3(0, 0, 0);
+    blobMat.specularColor = new Color3(0, 0, 0);
+    blobMat.alpha = 0.34;
+    blobMat.disableLighting = true;
+    blob.material = blobMat;
+    blob.isPickable = false;
+    kangaroo.blob = blob;
     try { addCaster(mesh); } catch (e) {}
     kangaroo.mesh = mesh;
     kangaroo.frames = frames;
@@ -15335,12 +15361,17 @@ function updateGiantOrbit(clone, dt, now) {
       tries: kangaroo.tries, phase: kangaroo.phase,
       visible: !!(kangaroo.mesh &&
         kangaroo.mesh.isEnabled()),
+      pos: kangaroo.mesh ? { x: kangaroo.mesh.position.x,
+        y: kangaroo.mesh.position.y,
+        z: kangaroo.mesh.position.z } : null,
       devVisible: kangarooVisible() };
   };
   function updateKangaroo(dt, now) {
     if (!kangarooVisible()) {
       if (kangaroo.mesh && kangaroo.mesh.isEnabled())
         kangaroo.mesh.setEnabled(false);
+      if (kangaroo.blob && kangaroo.blob.isEnabled())
+        kangaroo.blob.setEnabled(false);
       return;
     }
     if (kangaroo.state !== "ready") {
@@ -15356,8 +15387,19 @@ function updateGiantOrbit(clone, dt, now) {
        instead of circling forever like a mechanism */
     kangaroo.clock = (kangaroo.clock || 0) + dt;
     var paused = (kangaroo.clock % 19.5) > 16;
+    /* v7.513 tempo/gravity (Shoma 2026-12-23 22:37
+       "slow" + "not Earth gravity"): the clip holds two
+       hops in 46 frames, so at 12fps one hop took 1.92s --
+       lunar. Uniform tempo x2.6 keeps the motion itself
+       (Shoma: "super good") untouched while one hop takes
+       0.74s and the fall is 2.6x faster. Ground speed
+       follows the same tempo; the old extra x1.7 ground
+       multiplier (stride 2.78m/hop, sliding) drops to
+       x1.15 (1.89m/hop), so mean speed still rises
+       1.45 -> 2.56 m/s without skating. */
+    var TEMPO = 2.6;
     if (!paused)
-      kangaroo.phase = (kangaroo.phase + dt * 12) % CYCLE;
+      kangaroo.phase = (kangaroo.phase + dt * 12 * TEMPO) % CYCLE;
     var ph = kangaroo.phase;
     var fi = Math.floor(ph) % 46;
     var frac = ph - Math.floor(ph);
@@ -15381,7 +15423,7 @@ function updateGiantOrbit(clone, dt, now) {
        scaled with the body. Ellipse around the campfire,
        clear of the chairs (r2.6) and the east furniture. */
     var SCALE = 0.95;
-    var spd = paused ? 0 : (kangaroo.speed[fi] || 0.075) * 12 * SCALE * 1.7 * (seam > 0 ? 0.4 : 1);
+    var spd = paused ? 0 : (kangaroo.speed[fi] || 0.075) * 12 * TEMPO * SCALE * 1.15 * (seam > 0 ? 0.4 : 1);
     var rx = 6.0, rz = 3.6;
     var dAng = spd * dt /
       Math.max(1.5, Math.hypot(rx * Math.sin(kangaroo.ang),
@@ -15396,18 +15438,32 @@ function updateGiantOrbit(clone, dt, now) {
        rise a little more so the hop reads as weight, not
        gliding (critique: lift 0 alone looked like skating) */
     if (!kangaroo.lift) {
-      kangaroo.lift = [];
+      kangaroo.lift = []; kangaroo.sink = [];
       for (var lf = 0; lf < 46; lf++) {
         var mn = 1e9;
         for (var lv = 1; lv < V * 3; lv += 3)
           if (F[lf * V * 3 + lv] < mn) mn = F[lf * V * 3 + lv];
-        kangaroo.lift.push(Math.max(0, mn + 0.64) * 0.9);
+        /* v7.513: lift x0.55 (was x0.9, max ~8.6cm of extra
+           float) and a contact sink of up to 3.5cm when the
+           lowest point presses deepest, so landing reads as
+           weight arriving, not hovering */
+        kangaroo.lift.push(Math.max(0, mn + 0.64) * 0.55);
+        kangaroo.sink.push(Math.min(1, Math.max(0,
+          (-mn - 0.60) / 0.04)) * 0.035);
       }
     }
     var liftY = paused ? 0 : kangaroo.lift[fi] * SCALE;
+    var sinkY = paused ? 0 : kangaroo.sink[fi] * SCALE;
     mesh.scaling.set(SCALE, SCALE, SCALE);
     mesh.position.set(OX - x,
-      kangaroo.groundOffset * SCALE + liftY, z - OZ);
+      kangaroo.groundOffset * SCALE + liftY - sinkY, z - OZ);
+    if (kangaroo.blob) {
+      if (!kangaroo.blob.isEnabled())
+        kangaroo.blob.setEnabled(true);
+      kangaroo.blob.position.set(OX - x, 0.02, z - OZ);
+      var bs = 1 - Math.min(0.35, liftY * 2.2);
+      kangaroo.blob.scaling.set(bs, bs, 1);
+    }
     mesh.rotation.y =
       Math.atan2(-Math.cos(dir), Math.sin(dir));
     mesh.rotation.z = paused ? 0 : 0.07;
