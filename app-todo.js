@@ -661,7 +661,7 @@ function tdClose() {
   const ov = $('tdoverlay'); if (!ov) return;
   const gen = tdGen;
   ov.classList.remove('show');
-  setTimeout(function () { if (gen === tdGen) { ov.classList.remove('open'); $('tdsheet').innerHTML = ''; } }, 345);
+  setTimeout(function () { if (gen === tdGen) { ov.classList.remove('open'); $('tdsheet').innerHTML = ''; } }, 260);
 }
 function tdOkClick() { if (TDOK) TDOK(); }
 function tdHead(title, withOk, backFn) {

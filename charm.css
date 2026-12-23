@@ -111,7 +111,7 @@
 #view-charm .pfv { min-width:0; overflow-wrap:anywhere; }
 #view-charm h3.subhead { font-family: inherit; font-size:13px; font-weight:600; letter-spacing:.14em; color:var(--muted); margin:22px 4px 0; scroll-margin-top:calc(var(--hdrh, 56px) + 56px); }
 #view-charm h3.subhead:first-child { margin-top:8px; }
-#stockreader { position:fixed; inset:0; z-index:700; background:var(--bg); display:flex; flex-direction:column; }
+#stockreader { position:fixed; inset:0; z-index:700; background:var(--bg); display:flex; flex-direction:column; animation:enterR .28s cubic-bezier(.3,.9,.3,1); }
 #stockreader.hidden { display:none; }
 #stockreader .irhead { flex:none; padding:calc(10px + env(safe-area-inset-top)) 14px 8px; display:flex; align-items:center; }
 #stockreader .irbody { flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:6px 16px calc(22px + env(safe-area-inset-bottom)); }
@@ -275,7 +275,7 @@
 #view-charm .grid.compact .modelhook, #view-charm .grid.mini .modelhook, #view-charm .grid.micro .modelhook { display:none; }
 #modelsheet { position:fixed; inset:0; z-index:80; display:flex; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.45); overscroll-behavior:contain; }
 #modelsheet.hidden { display:none; }
-#modelsheet .tscard { animation:modelSheetUp .26s ease-out; }
+#modelsheet .tscard { animation:recpickup .24s ease-out; }
 @media (prefers-reduced-motion: reduce) {
 #modelsheet .tscard { animation:none; }
 }
@@ -317,14 +317,15 @@
 #view-charm .figtable th { background:var(--bg2); font-family: inherit; }
 #view-charm .figzoomhint { font-size:11px; color:var(--muted); text-align:right; margin-top:4px; }
 #view-charm .figsvg.zoomable, #view-charm .figtablewrap.zoomable { cursor:zoom-in; }
-#figzoom { position:fixed; inset:0; z-index:700; background:var(--bg); display:flex; flex-direction:column; }
+#figzoom { position:fixed; inset:0; z-index:700; background:var(--bg); display:flex; flex-direction:column; animation:lbFade .25s ease; }
 #figzoom.hidden { display:none; }
 #figzoom .fzhead { flex:none; padding:calc(10px + env(safe-area-inset-top)) 14px 8px; display:flex; align-items:center; }
 #figzoom .fzstage { flex:1 1 auto; overflow:auto; padding:10px 14px calc(18px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling:touch; }
 #figzoom .fzstage .figsvg { background:var(--bg2); border:1px solid var(--line); border-radius:14px; padding:14px 12px; display:inline-block; }
 #figzoom .fzstage .figtable { font-size:16.5px; background:var(--bg2); }
 #figzoom .fzstage .figtable th, #figzoom .fzstage .figtable td { padding:10px 11px; }
-@keyframes modelSheetUp { from{transform:translateY(34px); opacity:.35;} to{transform:translateY(0); opacity:1;} }
+/* keyframes recpickup/enterR/lbFade are defined once in app.css (always loaded first) */
+@media (prefers-reduced-motion: reduce) { #stockreader, #figzoom, #charmviewer, #charmtoast { animation:none; transition:none; } }
 
   /* ===== 人間的魅力（v2.64–2.65 移植）: 図鑑の色変数を生活のテーマ変数へ写す ===== */
   #view-charm { --ink: var(--text); --mut: var(--muted); --sub: var(--muted); --gold: var(--accent);
@@ -337,9 +338,9 @@
   #view-charm audio { width: 100%; }
   #view-charm .dtabs, #view-charm .gsecrow { scrollbar-width: none; }
   #view-charm .dtabs::-webkit-scrollbar, #view-charm .gsecrow::-webkit-scrollbar { display: none; }
-  #charmtoast { position: fixed; left: 50%; transform: translate(-50%, 16px); bottom: 112px; background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.35); padding: 9px 18px; font-size: calc(var(--fs) * .9); opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; max-width: 88vw; text-align: center; z-index: 80; }
+  #charmtoast { position: fixed; left: 50%; transform: translate(-50%, 8px); bottom: calc(env(safe-area-inset-bottom, 0px) + 112px); background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.35); padding: 9px 18px; font-size: calc(var(--fs) * .9); opacity: 0; pointer-events: none; transition: opacity .2s cubic-bezier(.22,.9,.28,1), transform .2s cubic-bezier(.22,.9,.28,1); max-width: 88vw; text-align: center; z-index: 200; }
   #charmtoast.show { opacity: 1; transform: translate(-50%, 0); }
-  #charmviewer { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px); }
+  #charmviewer { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.92); animation:lbFade .25s ease; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px); }
   #charmviewer.hidden { display: none; }
   #charmviewer img { max-width: 100%; max-height: 82dvh; object-fit: contain; border-radius: 10px; }
   #charmviewer .cvclose { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 14px; width: 42px; height: 42px; border-radius: 50%; background: var(--card2); color: var(--text); font-size: 20px; display: flex; align-items: center; justify-content: center; }

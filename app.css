@@ -123,9 +123,9 @@
   .backbtn:active { background: var(--card); }
   /* 操作系の要素はテキスト選択・コピー吹き出しを出さない（全アプリ共通ルール 2026-11-30）。読み物と入力・編集の面は対象外 */
   button, .popitem, .mfolderrow, .mrow, .memofolderrow, .mtagchip, .tdrow, .tdlistrow { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-  /* モーション（v2.52）：署名は「日を開く」ページリフト（日記とメモの編集画面だけ）。タブ画面は従来のフェードのまま */
-  #view-entry.active, #view-memoedit.active { animation: pagein .34s cubic-bezier(.22,.9,.26,1); }
-  @keyframes pagein { from { opacity: 0; transform: translateY(56px); } }
+  /* ポップアップ統一B（2026-12-23）：全画面は右スライド enterR .28s（Popcorn型）。タブ画面は従来のフェードのまま */
+  #view-entry.active, #view-memoedit.active { animation: enterR .28s cubic-bezier(.3,.9,.3,1); }
+  @keyframes enterR { from { transform: translateX(56px); opacity: 0; } to { transform: none; opacity: 1; } }
   /* 押下の手応え（丸ボタン系） */
   #fab, .backbtn, .mroundbtn, .mcomposebtn, .qaadd { transition: transform .13s ease-out; }
   .backbtn:active, .mroundbtn:active, .mcomposebtn:active { transform: scale(.90); }
@@ -134,7 +134,8 @@
   .cardwrap.flash .card, .mnote.flash { animation: cardflash 1.15s ease-out; }
   @keyframes cardflash { from { background: var(--card2); } }
   @media (prefers-reduced-motion: reduce) {
-    .view.active, #view-entry.active, #view-memoedit.active, .cardwrap.flash .card, .mnote.flash { animation: none !important; }
+    .view.active, #view-entry.active, #view-memoedit.active, .cardwrap.flash .card, .mnote.flash, .overlay.open, .overlay.open .sheet, .overlay.closing, .overlay.closing .sheet, #tdpop .popcard, #tdmodal .mcard, #tdimgview.show .ivcard, #tdimgview.show .ivscrim, #memotoast.on { animation: none !important; }
+    #tdsheet, .qacard, #tddrawer .panel, #tddrawer .scrim { transition: none !important; }
     #fab, .backbtn, .mroundbtn, .mcomposebtn, .qaadd { transition: none; }
   }
   .iconbtn:active { background: var(--card); }
@@ -211,8 +212,8 @@
   .mfrow button { font-family: var(--uifont); font-size: 12.5px; color: var(--text); background: var(--card2); border-radius: 8px; padding: 8px 10px; }
   .mfrow button.fdel { color: var(--danger); }
   .mfrow .fnameedit { flex: 1; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; color: var(--text); font-size: 16px; padding: 8px 10px; outline: none; min-width: 0; }
-  #memotoast { position: fixed; left: 0; right: 0; margin-left: auto; margin-right: auto; width: fit-content; max-width: calc(100vw - 40px); bottom: 86px; z-index: 65; display: none; align-items: center; gap: 14px; background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 10px 18px; font-family: var(--uifont); font-size: 13.5px; box-shadow: 0 10px 28px rgba(0,0,0,.4); }
-  #memotoast.on { display: flex; }
+  #memotoast { position: fixed; left: 50%; transform: translateX(-50%); width: fit-content; max-width: calc(100vw - 40px); bottom: calc(env(safe-area-inset-bottom, 0px) + 112px); z-index: 200; display: none; align-items: center; gap: 14px; background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 10px 18px; font-family: var(--uifont); font-size: 13.5px; box-shadow: 0 10px 28px rgba(0,0,0,.4); }
+  #memotoast.on { display: flex; animation: toastIn .2s cubic-bezier(.22,.9,.28,1); }
   #memotoast button { color: var(--accent, #d9a13b); font-weight: 700; font-family: var(--uifont); font-size: 13.5px; }
   /* ===== memo v2.47: Apple Notes style ===== */
   .mtopbar { display: flex; align-items: flex-end; justify-content: space-between; padding: 16px 16px 4px; }
@@ -389,8 +390,10 @@
   .tdimgph { flex: 0 0 34px; width: 34px; }
   #tdimgview { position: fixed; inset: 0; z-index: 120; display: none; align-items: center; justify-content: center; }
   #tdimgview.show { display: flex; }
-  #tdimgview .ivscrim { position: absolute; inset: 0; background: rgba(0,0,0,.88); opacity: 0; transition: opacity .18s ease; }
+  #tdimgview .ivscrim { position: absolute; inset: 0; background: rgba(0,0,0,.9); }
+  #tdimgview.show .ivscrim { animation: lbScrim .25s ease; }
   #tdimgview.show .ivscrim { opacity: 1; }
+  #tdimgview.show .ivcard { animation: lbFade .25s ease; }
   #tdimgview .ivcard { position: relative; width: min(88vw, 420px); max-height: 86dvh; overflow-y: auto; background: var(--card); border-radius: 16px; }
   #tdimgview .ivimg { width: 100%; max-height: 52dvh; object-fit: contain; background: #fff; display: block; }
   #tdimgview .ivmeta { padding: 13px 15px 15px; font-family: var(--uifont); }
@@ -448,8 +451,8 @@
   #tdoverlay { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.45); display: none; flex-direction: column; }
   #tdsheet { background: var(--bg2); border-radius: 24px 24px 0 0; margin-top: calc(env(safe-area-inset-top, 0px) + 4px); overflow: hidden; }
   #tdoverlay.open { display: flex; }
-  #tdsheet { transform: translateY(103%); transition: transform .37s cubic-bezier(.32,.72,.28,1); }
-  #tdoverlay.show #tdsheet { transform: translateY(0); }
+  #tdsheet { transform: translateY(46px); opacity: 0; transition: transform .24s ease-out, opacity .24s ease-out; }
+  #tdoverlay.show #tdsheet { transform: none; opacity: 1; }
   .tdfhead { display: flex; align-items: center; padding: 26px 14px 10px; }
   .tdfx { width: 40px; height: 40px; border-radius: 50%; background: var(--card2); color: var(--text); font-size: 17px; display: flex; align-items: center; justify-content: center; flex: 0 0 auto; }
   .tdfttl { flex: 1; text-align: center; font-size: 16px; font-weight: 700; font-family: var(--uifont); }
@@ -460,11 +463,11 @@
   textarea.tdfinput { min-height: 180px; resize: vertical; line-height: 1.7; border-radius: 18px; }
   .tdfinput:focus { outline: none; }
   /* ---- quick add popup (v2.42): 下から出るカード＋連続入力（参考アプリ式） ---- */
-  #tdquick { position: fixed; inset: 0; z-index: 97; visibility: hidden; transition: visibility 0s linear .38s; }
+  #tdquick { position: fixed; inset: 0; z-index: 97; visibility: hidden; transition: visibility 0s linear .24s; }
   #tdquick.open { visibility: visible; transition: none; }
   #tdquick .qascrim { position: absolute; inset: 0; }
-  .qacard { position: absolute; left: 10px; right: 10px; bottom: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 14px 14px 12px; box-shadow: 0 18px 50px rgba(0,0,0,.5); transform: translateY(115%); transition: transform .34s cubic-bezier(.32,.72,.28,1); font-family: var(--uifont); }
-  #tdquick.open .qacard { transform: none; }
+  .qacard { position: absolute; left: 10px; right: 10px; bottom: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 14px 14px 12px; box-shadow: 0 18px 50px rgba(0,0,0,.5); transform: translateY(46px); opacity: 0; transition: transform .24s ease-out, opacity .24s ease-out; font-family: var(--uifont); }
+  #tdquick.open .qacard { transform: none; opacity: 1; }
   .qainput { width: 100%; box-sizing: border-box; background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; font-size: 16px; color: var(--text); font-family: var(--uifont); outline: none; }
   .qacolors { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
   .qacolor { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; color: #fff; border: 2px solid transparent; }
@@ -535,7 +538,7 @@
   #tddrawer { position: fixed; inset: 0; z-index: 60; display: none; }
   #tddrawer.open { display: block; }
   #tddrawer .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.5); opacity: 0; transition: opacity .28s; }
-  #tddrawer .panel { position: absolute; top: 0; bottom: 0; left: 0; width: 86%; max-width: 350px; background: var(--bg2); transform: translateX(-103%); transition: transform .3s cubic-bezier(.32,.72,.28,1); display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top, 0px) + 18px) 20px calc(env(safe-area-inset-bottom, 0px) + 18px); box-sizing: border-box; overflow-y: auto; }
+  #tddrawer .panel { position: absolute; top: 0; bottom: 0; left: 0; width: 86%; max-width: 350px; background: var(--bg2); transform: translateX(-103%); transition: transform .28s cubic-bezier(.3,.9,.3,1); display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top, 0px) + 18px) 20px calc(env(safe-area-inset-bottom, 0px) + 18px); box-sizing: border-box; overflow-y: auto; }
   #tddrawer.show .scrim { opacity: 1; }
   #tddrawer.show .panel { transform: translateX(0); }
   .tddr-title { font-size: 17px; font-weight: 700; margin-bottom: 16px; }
@@ -557,8 +560,8 @@
   #tdpop { position: fixed; z-index: 96; display: none; }
   #tdpop.open { display: block; }
   #tdpop .popscrim { position: fixed; inset: 0; }
-  #tdpop .popcard { position: fixed; width: 250px; max-height: calc(100dvh - 110px); overflow-y: auto; background: rgba(44,44,48,.96); border-radius: 16px; padding: 6px 0; box-shadow: 0 14px 40px rgba(0,0,0,.5); animation: popin .15s ease-out; }
-  @keyframes popin { from { opacity: 0; } to { opacity: 1; } }
+  #tdpop .popcard { position: fixed; width: 250px; max-height: calc(100dvh - 110px); overflow-y: auto; background: rgba(44,44,48,.96); border-radius: 16px; padding: 6px 0; box-shadow: 0 14px 40px rgba(0,0,0,.5); animation: popIn .2s cubic-bezier(.22,.9,.28,1); }
+  @keyframes popIn { from { opacity: 0; transform: translateY(6px) scale(.97); } to { opacity: 1; transform: none; } }
   .popitem { display: block; width: 100%; text-align: left; padding: 7px 16px; font-size: 15px; line-height: 1.3; color: #f2f2f4; font-family: var(--uifont); }
   .popitem.danger { color: #ff6b6b; }
   .popitem .chev { float: right; color: #9c9ca4; }
@@ -568,7 +571,7 @@
   #tdmodal { position: fixed; inset: 0; z-index: 80; display: none; align-items: flex-start; justify-content: center; }
   #tdmodal.open { display: flex; }
   #tdmodal .mscrim { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
-  #tdmodal .mcard { position: relative; width: calc(100% - 36px); max-width: 430px; margin-top: calc(env(safe-area-inset-top, 0px) + 64px); background: var(--bg2); border-radius: 22px; padding: 14px 16px 20px; max-height: 72vh; overflow-y: auto; animation: popin .18s cubic-bezier(.25,1,.3,1); }
+  #tdmodal .mcard { position: relative; width: calc(100% - 36px); max-width: 430px; margin-top: calc(env(safe-area-inset-top, 0px) + 64px); background: var(--bg2); border-radius: 22px; padding: 14px 16px 20px; max-height: 72vh; overflow-y: auto; transform-origin: 50% 0; animation: popIn .2s cubic-bezier(.22,.9,.28,1); }
   .tmhead { display: flex; align-items: center; margin-bottom: 8px; }
   .tmhead .x { width: 34px; height: 34px; border-radius: 50%; background: var(--card2); color: var(--text); font-size: 14px; display: flex; align-items: center; justify-content: center; }
   .tmhead .t { flex: 1; text-align: center; font-size: 15.5px; font-weight: 700; }
@@ -734,13 +737,16 @@
     display: none; align-items: flex-end; justify-content: center;
   }
   .overlay.open { display: flex; animation: ovfade .25s ease-out; }
-  .overlay.open .sheet { animation: sheetup .36s cubic-bezier(.32,.72,.28,1); }
+  .overlay.open .sheet { animation: recpickup .24s ease-out; }
   .overlay.closing { animation: ovfadeout .24s ease-in forwards; }
-  .overlay.closing .sheet { animation: sheetdown .26s cubic-bezier(.5,0,.75,0) forwards; }
+  .overlay.closing .sheet { animation: recpickdown .24s ease-in forwards; }
   @keyframes ovfade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes ovfadeout { from { opacity: 1; } to { opacity: 0; } }
-  @keyframes sheetup { from { transform: translateY(100%); } to { transform: translateY(0); } }
-  @keyframes sheetdown { from { transform: translateY(0); } to { transform: translateY(100%); } }
+  @keyframes recpickup { from { transform: translateY(46px); opacity: .4; } to { transform: none; opacity: 1; } }
+  @keyframes recpickdown { from { transform: none; opacity: 1; } to { transform: translateY(46px); opacity: .4; } }
+  @keyframes toastIn { from { opacity: 0; transform: translate(-50%,8px); } to { opacity: 1; transform: translate(-50%,0); } }
+  @keyframes lbFade { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+  @keyframes lbScrim { from { opacity: 0; } to { opacity: 1; } }
   .sheet {
     width: 100%; max-width: 720px; max-height: 82vh; overflow-y: auto;
     background: var(--bg2); border-top: 1px solid var(--line);
@@ -895,7 +901,7 @@
   .hv-ds { color: var(--muted); font-size: calc(var(--fs) * .78); line-height: 1.5; margin-top: 2px; display: block; }
   .hv-ds b { color: var(--text); font-weight: 600; }
   .hv-soon .hv-mnm { color: var(--muted); }
-  .hv-toast { position: fixed; left: 50%; transform: translate(-50%, 16px); bottom: 112px; background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.35); padding: 9px 18px; font-size: calc(var(--fs) * .9); letter-spacing: .03em; opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; max-width: 88vw; text-align: center; z-index: 60; }
+  .hv-toast { position: fixed; left: 50%; transform: translate(-50%, 8px); bottom: calc(env(safe-area-inset-bottom, 0px) + 112px); background: var(--card2); color: var(--text); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,.35); padding: 9px 18px; font-size: calc(var(--fs) * .9); letter-spacing: .03em; opacity: 0; pointer-events: none; transition: opacity .2s cubic-bezier(.22,.9,.28,1), transform .2s cubic-bezier(.22,.9,.28,1); max-width: 88vw; text-align: center; z-index: 200; }
   .hv-toast.show { opacity: 1; transform: translate(-50%, 0); }
   @media (prefers-reduced-motion: reduce){ .hv-toast { transition: none; } }
   /* ---------- 家計簿 (v2.67) ---------- */

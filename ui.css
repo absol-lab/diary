@@ -39,7 +39,13 @@ body{ padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
 .hv-cam-bar .hv-kenney-btn svg{ width:20px; height:20px; display:block; }
 .hv-res-row{ padding:2px 2px 0; gap:8px; font-size:12px; }
 .hv-res-val{ min-width:42px; }
-.hv-toast{ bottom:66px; }
+.hv-toast{ bottom:calc(env(safe-area-inset-bottom, 0px) + 112px); }
+/* popup B: plaza small menus popIn .2s; BGM panel keeps its -50% centring */
+#hvBgmPanel{ animation:popInC .2s cubic-bezier(.22,.9,.28,1); }
+@keyframes popInC{ from{ opacity:0; transform:translate(-50%,6px) scale(.97); } to{ opacity:1; transform:translate(-50%,0); } }
+.damplow-weather-panel{ animation:popIn .2s cubic-bezier(.22,.9,.28,1); }
+#feedbackphotooverlay{ animation:lbFade .25s ease; }
+@media (prefers-reduced-motion: reduce){ #hvBgmPanel, .damplow-weather-panel, #feedbackphotooverlay, .sc-disaster-menu{ animation:none; } }
 
 /* v4.77 素材図鑑（サイトカード層） */
 .az-wrap{padding:2px 8px 18px}
@@ -1172,7 +1178,7 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
   background:#000; image-rendering:pixelated; }
 
 /* v5.79: Disasters choice menu (Godzilla/Ghidorah/Kong/Ultraman) */
-.sc-disaster-menu{ position:fixed; z-index:420; min-width:168px;
+.sc-disaster-menu{ position:fixed; z-index:420; animation:popIn .2s cubic-bezier(.22,.9,.28,1); min-width:168px;
   background:var(--win-face,#c0c0c0); padding:3px;
   border:2px solid; border-color:var(--win-light,#fff) var(--win-dark,#000)
     var(--win-dark,#000) var(--win-light,#fff);
