@@ -2173,3 +2173,36 @@ body.gbmode .tdbackbar .tdiconbtn{
   box-shadow:none !important;
   opacity:.65;
 }
+
+/* v7.510 (Shoma 2026-12-23 14:02, via 33RPM chat: bell etc.
+   smaller, align to Arcanum; other apps too): header form
+   transplanted from Arcanum source (zukan artists/index.html
+   v5.82.370 win form): toprow padding safe+2/7/2 gap4,
+   appname 16px ls.04em, appsub 11px gold ls.1em, topcount
+   11px, header buttons 32x28, header icons 20px, version
+   9px at the right. Damplow keeps: satop*1.58 scaling for
+   the old install (v5.16 Liquid Glass), sync dot hidden in
+   public, bell=notices, gear=settings, gbmode cream text. */
+:root{ --hdrh: calc(var(--satop) * 1.58 + 32px); }
+.toprow{ padding: max(2px, calc(var(--satop) * 1.58 - 1px)) 7px 2px; gap: 4px; }
+h1.appname{ font-family:var(--win-font); font-size:16px; font-weight:700; letter-spacing:.04em; line-height:1.2; margin:0; white-space:nowrap; flex:none; color:var(--text); }
+header.top .appsub{ font-family:var(--win-font); font-size:11px; font-weight:700; letter-spacing:.1em; color:#7a5a00; white-space:nowrap; flex:none; }
+header.top .topcount{ font-family:var(--win-font); font-size:11px; font-weight:400; color:var(--muted); white-space:nowrap; flex:none; }
+#verbadge{ position:static; transform:none; font-family:var(--win-font); font-size:9px; font-weight:400; letter-spacing:.03em; color:var(--muted); opacity:.7; white-space:nowrap; flex:none; align-self:flex-end; margin-bottom:2px; pointer-events:none; }
+#navData, #navBell, #navGear{ width:32px; height:28px; min-height:28px; }
+header.top .pxicon{ width:20px; height:20px; }
+.navbellbadge{ top:-4px; right:-4px; min-width:15px; height:15px; padding:0 3px; font-size:9.5px; line-height:15px; }
+@media (orientation:landscape) and (max-height:540px){
+  .toprow{ padding-left:calc(7px + env(safe-area-inset-left, 0px)); padding-right:calc(7px + env(safe-area-inset-right, 0px)); }
+}
+/* v7.510 round 2 (harsh critique): count drops a rank,
+   public sync-dot space is reserved so the row does not
+   jump, gold darkens for contrast, version stays readable,
+   hit areas grow invisibly beyond the 32x28 faces. */
+header.top .topcount{ font-size:10px; opacity:.75; margin-left:2px; }
+body.damplow-normal #syncdot{ display:inline-block; visibility:hidden; }
+header.top .appsub{ color:#6b4e00; }
+#verbadge{ opacity:.85; }
+#navData::after, #navBell::after, #navGear::after{
+  content:''; position:absolute; inset:-4px -2px; }
+body.gbmode header.top{ border-bottom-color:#2a1b10; }
