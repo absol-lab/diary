@@ -1978,10 +1978,11 @@ function actressForeignVideosHTML(m){
   const vids = Array.isArray(m.videos)? m.videos: [];
   if(!vids.length) return '';
   let h = '<div class="small" style="margin:4px 4px 8px;font-weight:700">作品（' + vids.length + '）</div><div class="grid ' + actressMode + ' actgrid">';
-  vids.forEach(v=>{
-    h += '<figure class="work actcard"><div class="ph" onclick="actressForeignVideoOpen(\'' + esc(v.url || '') + '\')">'
+  vids.forEach((v, vi)=>{
+    h += '<figure class="work actcard"><div class="ph" style="position:relative" onclick="actressForeignPlay(' + vi + ')">'
       + (v.img? '<img src="https://lh3.googleusercontent.com/d/' + encodeURIComponent(v.img) + '=w400" loading="lazy" style="width:100%;height:100%;object-fit:cover" alt="">': noPhotoHTML())
-      + '</div><figcaption><div class="sub" style="white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical" onclick="actressForeignVideoOpen(\'' + esc(v.url || '') + '\')">' + esc(v.title || '') + '</div>'
+      + '<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none"><span style="width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;padding-left:3px">▶</span></span>'
+      + '</div><figcaption><div class="sub" style="white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical" onclick="actressForeignPlay(' + vi + ')">' + esc(v.title || '') + '</div>'
       + '<div class="plrow"><span class="plcode">' + esc(v.site || '') + (v.dur? ' ' + esc(v.dur): '') + '</span></div></figcaption></figure>';
   });
   return h + '</div>';
@@ -2391,6 +2392,57 @@ function actressProfileZoom(){
   document.body.appendChild(pop);
 }
 function closeActressProfileZoom(){ const p = document.getElementById('actzoompop'); if(p) p.remove(); }
+function actressForeignPlay(vi){
+  const m = actressDetailMember; if(!m || !m.videos || !m.videos[vi]) return;
+  const v = m.videos[vi];
+  if(!v.stream && !v.embed){ actressForeignVideoOpen(v.url || ''); return; }
+  closeActressForeignPlay();
+  const pop = document.createElement('div'); pop.id = 'actplaypop';
+  pop.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;box-sizing:border-box';
+  const title = document.createElement('div');
+  title.style.cssText = 'color:#fff;font-size:13px;margin:0 0 10px;max-width:100%;text-align:center;line-height:1.4';
+  title.textContent = v.title || '';
+  const box = document.createElement('div');
+  box.style.cssText = 'position:relative;width:100%;max-width:960px;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden';
+  if(v.img){ const im = document.createElement('img'); im.src = 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(v.img) + '=w800'; im.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover'; box.appendChild(im); }
+  const btn = document.createElement('button');
+  btn.textContent = '▶';
+  btn.setAttribute('aria-label', '再生');
+  btn.style.cssText = 'position:absolute;inset:0;margin:auto;width:76px;height:76px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:32px;padding-left:6px;cursor:pointer';
+  btn.addEventListener('click', ev=>{
+    ev.stopPropagation();
+    box.innerHTML = '';
+    if(v.stream){
+      const vid = document.createElement('video');
+      vid.src = v.stream; vid.controls = true; vid.playsInline = true; vid.autoplay = true;
+      vid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+      box.appendChild(vid);
+      const pr = vid.play(); if(pr && pr.catch) pr.catch(()=>{});
+    } else {
+      const fr = document.createElement('iframe');
+      fr.src = v.embed + (v.embed.indexOf('?') >= 0? '&': '?') + 'autoplay=1';
+      fr.allow = 'autoplay; fullscreen; encrypted-media'; fr.allowFullscreen = true;
+      fr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
+      box.appendChild(fr);
+    }
+  });
+  box.appendChild(btn);
+  const bar = document.createElement('div');
+  bar.style.cssText = 'display:flex;gap:10px;margin-top:14px';
+  const brave = document.createElement('button');
+  brave.textContent = 'Braveで開く';
+  brave.style.cssText = 'padding:10px 18px;border-radius:8px;border:1px solid #555;background:#222;color:#fff;font-size:14px;cursor:pointer';
+  brave.addEventListener('click', ev=>{ ev.stopPropagation(); actressForeignVideoOpen(v.url || ''); });
+  const close = document.createElement('button');
+  close.textContent = '閉じる';
+  close.style.cssText = brave.style.cssText;
+  close.addEventListener('click', ev=>{ ev.stopPropagation(); closeActressForeignPlay(); });
+  bar.appendChild(brave); bar.appendChild(close);
+  pop.appendChild(title); pop.appendChild(box); pop.appendChild(bar);
+  pop.addEventListener('click', closeActressForeignPlay);
+  document.body.appendChild(pop);
+}
+function closeActressForeignPlay(){ const p = document.getElementById('actplaypop'); if(p) p.remove(); }
 function actressForeignVideoOpen(url){
   if(!url) return;
   location.href = 'brave://open-url?url=' + encodeURIComponent(url) + '&private=true';
