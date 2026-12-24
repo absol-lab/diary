@@ -1684,7 +1684,7 @@ function actressForeignMembers(){
     if(guideData && guideData.actressMeta && !guideData.actressMeta[m.name]){
       guideData.actressMeta[m.name] = { birth: m.birth || '', debut: m.debut || '', height: m.height || '', kana: m.kana || '' };
     }
-    return { id: 'fr-' + String(m.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: m.name, img: m.img || '', memo: m.note || '', foreign: true };
+    return { id: 'fr-' + String(m.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: m.name, img: m.img || '', memo: m.note || '', foreign: true, photos: Array.isArray(m.photos)? m.photos: [], videos: Array.isArray(m.videos)? m.videos: [] };
   });
 }
 function actressForeignEmpty(subSeg, msg){
@@ -1973,20 +1973,32 @@ function actressSortedList(list){
   }
   return list;
 }
+function actressForeignVideosHTML(m){
+  const vids = Array.isArray(m.videos)? m.videos: [];
+  if(!vids.length) return '';
+  let h = '<div class="small" style="margin:4px 4px 8px;font-weight:700">作品（' + vids.length + '）</div><div class="grid ' + actressMode + ' actgrid">';
+  vids.forEach(v=>{
+    h += '<figure class="work actcard"><div class="ph" onclick="actressForeignVideoOpen(\'' + esc(v.url || '') + '\')">'
+      + (v.img? '<img src="https://lh3.googleusercontent.com/d/' + encodeURIComponent(v.img) + '=w400" loading="lazy" style="width:100%;height:100%;object-fit:cover" alt="">': noPhotoHTML())
+      + '</div><figcaption><div class="sub" onclick="actressForeignVideoOpen(\'' + esc(v.url || '') + '\')">' + esc(v.title || '') + '</div>'
+      + '<div class="plrow"><span class="plcode">' + esc(v.site || '') + (v.dur? ' ' + esc(v.dur): '') + '</span></div></figcaption></figure>';
+  });
+  return h + '</div>';
+}
 function actressDetailSection(m, all, mainImg, activeTab){
   const actWiring = [], actNames = [], actMembers = [], actImgs = [];
   let html = '';
   if(activeTab === 'photo'){
-    html += '<div class="actressmainph actmainph">' + imgHTML(keyWork(mainImg, m.name), IMG_SIZE.plate) + '</div>'
+    html += (m.foreign? '': '<div class="actressmainph actmainph">' + imgHTML(keyWork(mainImg, m.name), IMG_SIZE.plate) + '</div>')
       + (m.foreign
-        ? '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 4px 16px">' + [['pornhub','Pornhub'],['xvideos','XVideos'],['xhamster','xHamster'],['spankbang','SpankBang'],['eporner','Eporner']].map(s2=> '<button class="actrefresh" style="flex:1 1 30%" onclick="actressForeignOpen(\'' + m.id + '\',\'' + s2[0] + '\')">' + s2[1] + '</button>').join('') + '</div>'
+        ? '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 4px 16px">' + [['pornhub','Pornhub'],['xvideos','XVideos'],['xhamster','xHamster'],['spankbang','SpankBang'],['eporner','Eporner']].map(s2=> '<button class="actrefresh" style="flex:1 1 30%" onclick="actressForeignOpen(\'' + m.id + '\',\'' + s2[0] + '\')">' + s2[1] + '</button>').join('') + '</div>' + actressForeignVideosHTML(m)
         : '<div style="margin:12px 4px 16px"><button class="actrefresh" onclick="actressMissavOpenById(\'' + m.id + '\')">missav で開く（Brave）</button></div>')
-      + '<div class="grid ' + actressMode + ' actgrid">';
-    all.filter(g=> g !== mainImg).forEach(g=>{
+      + (m.foreign? '': '<div class="grid ' + actressMode + ' actgrid">');
+    (m.foreign? []: all.filter(g=> g !== mainImg)).forEach(g=>{
       const w = keyWork(g, m.name); actWiring.push(w); actNames.push(m.name); actMembers.push(m); actImgs.push(g);
       html += '<figure class="work actcard"><div class="ph">' + imgHTML(w, IMG_SIZE.thumb) + '</div></figure>';
     });
-    html += '</div>';
+    if(!m.foreign) html += '</div>';
   } else {
     const gw = actressGwFor(m.name);
     const g = gw[activeTab];
@@ -2032,8 +2044,9 @@ function setActressGenreTab(t){
   const eff = (t === 'photo' || (typeof t === 'number' && gw[t]))? t: (gw.length? 0: 'photo');
   const strip = document.querySelector('#viewHumor .detailhead .dtabs');
   if(strip){ const btns = strip.querySelectorAll('button'); btns.forEach((b, i)=>{ const on = (eff === 'photo')? (i === btns.length - 1): (i === eff); b.classList.toggle('on', !!on); }); if(strip._fadeUpd) strip._fadeUpd(); }
-  const gal = (guideData && guideData.actressGallery && Array.isArray(guideData.actressGallery[m.name]))? guideData.actressGallery[m.name]: [];
+  const gal = m.foreign? (m.photos || []): ((guideData && guideData.actressGallery && Array.isArray(guideData.actressGallery[m.name]))? guideData.actressGallery[m.name]: []);
   const all = [m.img].concat(gal.filter((g, i)=> g && g !== m.img && gal.indexOf(g) === i));
+  actressDetailAllImgs = all;
   const mainImg = (actressDetailImg && all.indexOf(actressDetailImg) >= 0)? actressDetailImg: m.img;
   const sec = actressDetailSection(m, all, mainImg, eff);
   body.innerHTML = sec.html;
@@ -2350,11 +2363,43 @@ function actressMissavOpenById(id){
    the selected photo large (whole photo, contain — the old
    sheet's cover crop was 「アップすぎ」) and the photo grid.
    Tapping a grid photo makes it the large one. */
+let actressDetailMainImg = null;
+let actressDetailAllImgs = [];
+function actressProfileZoom(){
+  const m = actressDetailMember; if(!m) return;
+  const all = (actressDetailAllImgs && actressDetailAllImgs.length)? actressDetailAllImgs: [m.img];
+  let cur = actressDetailMainImg || m.img;
+  if(all.indexOf(cur) < 0) cur = all[0];
+  closeActressProfileZoom();
+  const pop = document.createElement('div'); pop.id = 'actzoompop';
+  pop.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;box-sizing:border-box';
+  const big = document.createElement('img');
+  big.style.cssText = 'max-width:100%;max-height:72vh;object-fit:contain;border-radius:10px';
+  big.src = 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(cur) + '=w1200';
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;gap:8px;overflow-x:auto;max-width:100%;margin-top:14px;padding:4px';
+  all.forEach(g=>{
+    const t = document.createElement('img');
+    t.src = 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(g) + '=w200';
+    t.style.cssText = 'width:64px;height:64px;object-fit:cover;border-radius:8px;flex:0 0 auto;cursor:pointer;border:2px solid ' + (g === cur? '#fff': 'transparent');
+    t.addEventListener('click', ev=>{ ev.stopPropagation(); cur = g; big.src = 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(g) + '=w1200'; row.querySelectorAll('img').forEach(x=> x.style.borderColor = 'transparent'); t.style.borderColor = '#fff'; });
+    row.appendChild(t);
+  });
+  pop.appendChild(big); pop.appendChild(row);
+  pop.addEventListener('click', closeActressProfileZoom);
+  document.body.appendChild(pop);
+}
+function closeActressProfileZoom(){ const p = document.getElementById('actzoompop'); if(p) p.remove(); }
+function actressForeignVideoOpen(url){
+  if(!url) return;
+  location.href = 'brave://open-url?url=' + encodeURIComponent(url) + '&private=true';
+}
 function renderActressDetail(m, subSeg, checks){
   actressDetailMember = m;
   const gal = (guideData && guideData.actressGallery && Array.isArray(guideData.actressGallery[m.name]))? guideData.actressGallery[m.name]: [];
   const all = [m.img].concat(gal.filter((g, i)=> g && g !== m.img && gal.indexOf(g) === i));
   const mainImg = (actressDetailImg && all.indexOf(actressDetailImg) >= 0)? actressDetailImg: m.img;
+  actressDetailMainImg = mainImg;
   const meta = (guideData && guideData.actressMeta && guideData.actressMeta[m.name]) || {};
   const rows = [];
   const age = actressAge(meta.birth);
@@ -2370,11 +2415,11 @@ function renderActressDetail(m, subSeg, checks){
   let html = subSeg
     + '<div class="detailhead"><div class="dhbar"><button class="backbtn" onclick="closeActressDetail()">‹ 一覧へ戻る</button><div style="float:right"><button class="favbtn" style="' + (on? 'color:var(--accent)': '') + '" onclick="toggleActressCheck(\'' + m.id + '\')" aria-label="好き">' + (on? '★': '☆') + '</button></div></div>'
     + '<h2 class="dname">' + esc(m.name) + '</h2>'
-    + '<div class="profband"><div class="pfthumb"><span class="ph actmainph">' + imgHTML(keyWork(mainImg, m.name), IMG_SIZE.thumb) + '</span></div>'
+    + '<div class="profband"><div class="pfthumb"><span class="ph actmainph" style="cursor:pointer" onclick="actressProfileZoom()" title="拡大">' + imgHTML(keyWork(mainImg, m.name), IMG_SIZE.thumb) + '</span></div>'
     + (rows.length? '<div class="pfrows">' + rows.map(r=> '<span class="pfk">' + r[0] + '</span><span class="pfv">' + esc(r[1]) + '</span>').join('') + '</div>': '')
     + '</div>'
     + (m.memo? '<div class="small" style="margin:6px 4px 0">' + esc(m.memo) + '</div>': '')
-    + '<div class="dtabs">' + gw.map((g, gi)=> '<button class="' + (activeTab === gi? 'on': '') + '" onclick="setActressGenreTab(' + gi + ')">' + esc(g.genre) + '（' + (g.items || []).length + '）</button>').join('') + '<button class="' + (activeTab === 'photo'? 'on': '') + '" onclick="setActressGenreTab(\'photo\')">写真（' + all.length + '）</button></div></div>';
+    + (m.foreign? '': '<div class="dtabs">' + gw.map((g, gi)=> '<button class="' + (activeTab === gi? 'on': '') + '" onclick="setActressGenreTab(' + gi + ')">' + esc(g.genre) + '（' + (g.items || []).length + '）</button>').join('') + '<button class="' + (activeTab === 'photo'? 'on': '') + '" onclick="setActressGenreTab(\'photo\')">写真（' + all.length + '）</button></div>') + '</div>';
   const sec = actressDetailSection(m, all, mainImg, activeTab);
   html += '<div id="actsecbody">' + sec.html + '</div>';
   return { html, wiring: [], actWiring: sec.actWiring, actNames: sec.actNames, actMembers: sec.actMembers, actImgs: sec.actImgs, actDetailMode: true, actMainWork: sec.actMainWork };
