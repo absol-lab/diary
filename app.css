@@ -1077,3 +1077,10 @@
   .packingadd input { flex: 1; min-width: 0; font-size: 16px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card2); color: var(--text); font-family: var(--uifont); }
   .packingadd button { flex: 0 0 auto; padding: 0 20px; border-radius: 12px; border: none; background: var(--accent); color: var(--bg); font-family: var(--uifont); font-size: var(--fs); font-weight: 700; -webkit-touch-callout: none; user-select: none; }
   .packingreset { width: 100%; margin-top: 12px; padding: 12px 0; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-family: var(--uifont); font-size: calc(var(--fs) * .95); -webkit-touch-callout: none; user-select: none; }
+
+/* memo organize v7.536 */
+.mebtnwide{width:auto;padding:0 14px;font-size:14px}
+.orgsec{font-family:var(--uifont);font-size:12.5px;color:var(--muted);margin:16px 2px 2px}
+.orgnote{font-family:var(--uifont);font-size:12.5px;line-height:1.55;color:var(--muted);margin:6px 2px}
+.orgpre{white-space:pre-wrap;word-break:break-word;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;font-family:var(--uifont);font-size:14px;line-height:1.6;margin:8px 0}
+.orgdue{margin-bottom:12px}

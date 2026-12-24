@@ -101,10 +101,12 @@ function renderMemoRoot(){
   const row=(icon,label,n,onclick)=>'<button class="mfrow2" onclick="'+onclick+'"><span class="mficon">'+icon+'</span><span class="mflabel">'+esc(label)+'</span><span class="mfcount">'+n+'</span><span class="mfchev">›</span></button>';
   let html='<div class="mcard">';
   html+=row(memoIcon17('memofolder',MEMO_FOLDER_SVG),'すべてのメモ',MemoDB.memos.length,"openMemoList('all')");
-  (MemoDB.folders||[]).slice().sort((a,b)=> (a.createdAt||'').localeCompare(b.createdAt||'')).forEach(f=>{ html+=row(memoIcon17('memofolder',MEMO_FOLDER_SVG), f.name, counts[f.id]||0, "openMemoList('folder','"+f.id+"')"); });
+  (MemoDB.folders||[]).slice().sort((a,b)=> (a.createdAt||'').localeCompare(b.createdAt||'')).forEach(f=>{ html+=row(memoIcon17('memofolder',MEMO_FOLDER_SVG), f.name+(f.aiHidden?'（AIに見せない）':''), counts[f.id]||0, "openMemoList('folder','"+f.id+"')"); });
   html+=row(memoIcon17('memofolder',MEMO_FOLDER_SVG),'未分類',counts.none,"openMemoList('none')");
   html+=row(memoIcon17('memotrash',MEMO_TRASH_SVG),'最近削除した項目',MemoDB.trash.length,"openMemoList('trash')");
   html+='</div>';
+  const due=MemoDB.memos.filter(m=>m.remindAt && new Date(m.remindAt)<=new Date()).sort((a,b)=>a.remindAt.localeCompare(b.remindAt));
+  if(due.length) html='<div class="mcard orgdue">'+due.map(m=>'<button class="mfrow2" onclick="openMemo(\''+m.id+'\')"><span class="mflabel">期限：'+esc(memoTitleOf(m.body))+'</span><span class="mfcount">'+esc(memoFmtDate(m.remindAt))+'</span></button>').join('')+'</div>'+html;
   box.innerHTML=html;
   const tsec=$('memotagsec');
   if(tsec){
@@ -142,7 +144,8 @@ function memoNoteRow(m, showFolder, isTrash){
   const t=memoTitleOf(m.body), s=memoSnippetOf(m.body);
   const date=memoRowDate(isTrash ? m.deletedAt : m.updatedAt);
   const ef=memoEffFolderId(m), f=ef ? memoFolderById(ef) : null;
-  return '<button class="mnote" data-id="'+m.id+'" onclick="memoNoteTap(\''+m.id+'\')"><div class="mtitle">'+esc(t)+'</div><div class="mline2">'+date+(s ? '　'+esc(s) : '　追加テキストなし')+'</div>'+(showFolder ? '<div class="mline3">'+MEMO_FOLDER_SM+'<span>'+esc(f ? f.name : '未分類')+'</span></div>' : '')+'</button>';
+  const org=(m.remindAt ? '<div class="mline3"><span>期限 '+esc(memoFmtDate(m.remindAt))+'</span></div>' : '')+(memoAiHidden(m) ? '<div class="mline3"><span>AIに見せない</span></div>' : '');
+  return '<button class="mnote" data-id="'+m.id+'" onclick="memoNoteTap(\''+m.id+'\')"><div class="mtitle">'+esc(t)+'</div><div class="mline2">'+date+(s ? '　'+esc(s) : '　追加テキストなし')+'</div>'+org+(showFolder ? '<div class="mline3">'+MEMO_FOLDER_SM+'<span>'+esc(f ? f.name : '未分類')+'</span></div>' : '')+'</button>';
 }
 function memoNoteTap(id){
   if(Date.now()-memoLpStamp<600) return;
@@ -505,14 +508,15 @@ function undoMemoDelete(){
   if(currentView==='memo') renderMemoRoot();
   hideMemoToast();
 }
-function showMemoToast(msg){
+let memoToastMode='delete';
+function showMemoToast(msg){ memoToastMode='delete'; const b=document.querySelector('#memotoast button'); if(b) b.style.display='';
   $('memotoastmsg').textContent=msg;
   $('memotoast').classList.add('on');
   if(memoToastTimer) clearTimeout(memoToastTimer);
   memoToastTimer=setTimeout(hideMemoToast, 5000);
 }
 function hideMemoToast(){ $('memotoast').classList.remove('on'); if(memoToastTimer) clearTimeout(memoToastTimer); }
-function memoToastAction(){ if(memoLastDeletedFolder) undoMemoFolderDelete(); else undoMemoDelete(); }
+function memoToastAction(){ if(memoToastMode==='organize'){ memoOrgUndo(); return; } if(memoLastDeletedFolder) undoMemoFolderDelete(); else undoMemoDelete(); }
 function openMemoFolders(){ memoEditingFolderId=null; renderMemoFolderList(); showView('memofolders'); }
 function closeMemoFolders(){ memoEditingFolderId=null; showView('memo'); }
 function renderMemoFolderList(){
@@ -522,7 +526,7 @@ function renderMemoFolderList(){
   box.innerHTML=list.map(f=>{
     const n=MemoDB.memos.filter(m=> memoEffFolderId(m)===f.id).length;
     if(memoEditingFolderId===f.id) return '<div class="mfrow"><input class="fnameedit" id="memofnameedit" value="'+esc(f.name)+'"><button onclick="memoSaveFolderRename(\''+esc(f.id)+'\')">保存</button><button onclick="memoCancelFolderRename()">取消</button></div>';
-    return '<div class="mfrow"><span class="fname">'+esc(f.name)+'</span><span class="fcount">'+n+'件</span><button onclick="memoRenameFolder(\''+esc(f.id)+'\')">名前変更</button><button class="fdel" onclick="memoDeleteFolder(\''+esc(f.id)+'\')">削除</button></div>';
+    return '<div class="mfrow"><span class="fname">'+esc(f.name)+(f.aiHidden?'（AIに見せない）':'')+'</span><span class="fcount">'+n+'件</span><button onclick="memoOrgToggleFolderAiHidden(\''+esc(f.id)+'\')">'+(f.aiHidden?'見せる':'見せない')+'</button><button onclick="memoRenameFolder(\''+esc(f.id)+'\')">名前変更</button><button class="fdel" onclick="memoDeleteFolder(\''+esc(f.id)+'\')">削除</button></div>';
   }).join('');
   if(memoEditingFolderId){ const inp=$('memofnameedit'); if(inp){ try{ inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }catch(e){} } }
 }
@@ -623,3 +627,246 @@ if(window.visualViewport){ visualViewport.addEventListener('resize', memoBarFit)
 $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
+
+/* ===== memo organize v7.536 (Shoma 2026-12-24 23:58): Memoroの良い機能だけ適用。
+   画面・名前・ロゴは写さず、Damplowの部品で作る。判定は端末内の規則で、
+   外部AIへは送らない。提案は確認してから入れ、整える前へいつでも戻せる。
+   「AIに見せない」メモ／フォルダは候補の材料にも行き先にも出さない。 */
+function memoOrgNorm(s){ return String(s||'').toLowerCase().replace(/[\s　、。,.・:：;；!！?？「」『』()（）\[\]【】]/g,''); }
+function memoOrgTokens(s){
+  const t=memoOrgNorm(s), out=new Set();
+  (t.match(/[a-z0-9]{2,}|[ァ-ヶー]{2,}|[一-龯]{2,}/g)||[]).forEach(w=>out.add(w));
+  (t.match(/[一-龯]/g)||[]).forEach(w=>out.add(w));
+  for(let i=0;i+1<t.length;i++){ const b=t.slice(i,i+2); if(!/^[ぁ-ん]{2}$/.test(b)) out.add(b); }
+  return out;
+}
+function memoOrgScore(a,b){
+  const A=memoOrgTokens(a), B=memoOrgTokens(b); let n=0;
+  A.forEach(w=>{ if(B.has(w)) n+= w.length>2?3:1; });
+  return n;
+}
+function memoFolderAiHidden(f){ return !!(f && f.aiHidden); }
+function memoAiHidden(m){
+  if(!m) return false;
+  if(m.aiHidden) return true;
+  const f=m.folderId ? memoFolderById(m.folderId) : null;
+  return memoFolderAiHidden(f);
+}
+function memoOrgListItems(body){
+  let text=String(body||'').trim();
+  text=text.replace(/(を)?(買って|買う|用意して|準備して|お願い)[。．.]?$/,'');
+  let parts=text.split(/\n+/).flatMap(l=>l.split(/[、,・\/]/));
+  parts=parts.flatMap(l=>{
+    const seg=l.split('と');
+    return (seg.length>1 && seg.every(x=>x.trim().length<=8 && !/(て|する|ます|した|ある|いる)$/.test(x.trim()))) ? seg : [l];
+  });
+  return parts.map(s=>s.replace(/^[-・\s☐□✓✔]+/,'').replace(/(を)?(買って|買う)$/,'').trim()).filter(Boolean);
+}
+function memoOrgTitle(body){
+  const t=String(body||'');
+  if(/買|ヨーグルト|牛乳|卵|食パン|洗剤/.test(t)) return '買うもの';
+  if(/旅行|宿|京都|飛行機|ホテル/.test(t)) return '旅行メモ';
+  if(/病院|薬|健康|運動|歩/.test(t)) return '健康メモ';
+  if(/絵|画材|キャンバス|油絵|デッサン/.test(t)) return '制作メモ';
+  if(/仕事|バイト|シフト|給料/.test(t)) return '仕事メモ';
+  const first=t.split('\n').map(s=>s.trim()).filter(Boolean)[0]||'メモ';
+  return first.length>18 ? first.slice(0,18)+'…' : first;
+}
+function memoOrgParseRemind(body, now){
+  const t=String(body||''); const base=now?new Date(now):new Date();
+  if(/昨日|だった|でした/.test(t) && !/明日|明後日/.test(t)) return null;
+  const after=t.match(/(\d{1,2})時間後/);
+  if(after){ const d=new Date(base); d.setHours(d.getHours()+ +after[1]); return d.toISOString(); }
+  let d=null;
+  const md=t.match(/(\d{1,2})月(\d{1,2})日/);
+  const hm=t.match(/(午前|午後)?\s*(\d{1,2})時(?:(\d{1,2})分)?/);
+  if(md){ if(+md[1]<1||+md[1]>12||+md[2]<1||+md[2]>31) return null; d=new Date(base.getFullYear(), +md[1]-1, +md[2]); if(d.getMonth()!==+md[1]-1) return null; if(d<new Date(base.getFullYear(),base.getMonth(),base.getDate())) d.setFullYear(d.getFullYear()+1); }
+  else if(/明後日/.test(t)){ d=new Date(base); d.setDate(d.getDate()+2); }
+  else if(/明日/.test(t)){ d=new Date(base); d.setDate(d.getDate()+1); }
+  else if(/来週/.test(t)){ d=new Date(base); d.setDate(d.getDate()+7); }
+  else if(/今日|今夜/.test(t)){ d=new Date(base); }
+  else if(hm){ d=new Date(base); }
+  else return null;
+  let hh=9, mm=0;
+  if(hm){ if(+hm[2]>23||(hm[3]&&+hm[3]>59)) return null; hh=+hm[2]; mm=hm[3]?+hm[3]:0; if(hm[1]==='午後'&&hh<12) hh+=12; if(hm[1]==='午前'&&hh===12) hh=0; }
+  else if(/朝/.test(t)) hh=9; else if(/昼/.test(t)) hh=12; else if(/夜|今夜/.test(t)) hh=20;
+  d.setHours(hh,mm,0,0);
+  if(!md && !/明日|明後日|来週/.test(t) && d<=base) d.setDate(d.getDate()+1);
+  return d.toISOString();
+}
+function memoOrgFix(body, instr){
+  const t=String(body||''), q=String(instr||'').trim();
+  if(!q) return null;
+  let m=q.match(/^(.+?)を(.+?)に(?:直して|変えて|置き換えて|して)$/);
+  if(m && t.includes(m[1])) return { text:t.split(m[1]).join(m[2]), note:'「'+m[1]+'」を「'+m[2]+'」に置き換えた' };
+  if(/リスト|箇条書き|チェック/.test(q)){
+    const items=memoOrgListItems(t);
+    if(items.length>1) return { text:items.map(i=>'☐ '+i).join('\n'), note:items.length+'件のリストにした' };
+  }
+  if(/タイトル|題名|見出し/.test(q)) return { text:memoOrgTitle(t)+'\n'+t, note:'タイトルを付けた' };
+  if(/短く|要約|削って/.test(q)){
+    const seen=new Set();
+    const lines=t.split('\n').map(s=>s.trim()).filter(s=>s&&!seen.has(s)&&seen.add(s));
+    return { text:lines.join('\n'), note:'空行と重複を削った（意味の要約は端末内ではしない）' };
+  }
+  if(/丁寧|ですます/.test(q)) return { text:t.replace(/だ。/g,'です。').replace(/である。/g,'です。').replace(/する。/g,'します。'), note:'語尾を丁寧にした' };
+  if(/改行|整えて|きれいに/.test(q)) return { text:t.split('\n').map(s=>s.trim()).filter(Boolean).join('\n'), note:'空行を詰めた' };
+  return null;
+}
+function memoOrgProposals(m){
+  const body=m.body||'';
+  const folders=(MemoDB.folders||[]).filter(f=>!memoFolderAiHidden(f) && f.id!==memoEffFolderId(m)).map(f=>{
+    let score=memoOrgScore(body,f.name)*4;
+    MemoDB.memos.filter(x=>x.id!==m.id && memoEffFolderId(x)===f.id && !memoAiHidden(x)).slice(0,30)
+      .forEach(x=>{ score+=Math.min(memoOrgScore(body,x.body),12); });
+    return { id:f.id, name:f.name, score };
+  }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,3);
+  const related=MemoDB.memos.filter(x=>x.id!==m.id && !memoAiHidden(x))
+    .map(x=>({ id:x.id, title:memoTitleOf(x.body), date:memoRowDate(x.updatedAt), folder:(memoEffFolderId(x)?memoFolderById(memoEffFolderId(x)).name:'未分類'), score:memoOrgScore(body,x.body)+((memoOrgTitle(body)===memoOrgTitle(x.body)&&/メモ$|もの$/.test(memoOrgTitle(body)))?4:0) }))
+    .filter(x=>x.score>=4).sort((a,b)=>b.score-a.score).slice(0,3);
+  return { folders, related, items:memoOrgListItems(body), title:memoOrgTitle(body), remind:memoOrgParseRemind(body) };
+}
+function memoOrgToast(msg){
+  showMemoToast(msg); memoToastMode='organize';
+  const b=document.querySelector('#memotoast button'); if(b) b.style.display='';
+}
+function memoOrgSnapshot(m, extra){
+  if(!Array.isArray(m.organizeUndoStack)) m.organizeUndoStack=m.organizeUndo?[m.organizeUndo]:[];
+  m.organizeUndoStack.push(Object.assign({ body:m.body||'', html:m.html||'', folderId:m.folderId||null,
+    tags:memoTagsOf(m).slice(), remindAt:m.remindAt||null, aiHidden:!!m.aiHidden, at:memoNowISO() }, extra||{}));
+  m.organizeUndoStack=m.organizeUndoStack.slice(-5);
+  m.organizeUndo=m.organizeUndoStack[m.organizeUndoStack.length-1];
+}
+function memoOrgAfter(m){
+  m.updatedAt=memoNowISO(); touchMemo();
+  if(memoEditId===m.id){
+    const ed=$('memoeditor'); if(ed) ed.innerHTML=m.html?memoSanitizeHtml(m.html):memoTextToHtml(m.body);
+    fillMemoEditorControls(m);
+    $('memometa').textContent=memoFmtDate(m.updatedAt)+' ・ '+(m.body||'').length+'文字'+(m.remindAt?' ・ 期限 '+memoFmtDate(m.remindAt):'')+(memoAiHidden(m)?' ・ AIに見せない':'');
+  }
+  if(currentView==='memolist') renderMemoList();
+  if(currentView==='memo') renderMemoRoot();
+}
+function memoOrgApplyFolder(fid){
+  const m=memoById(memoEditId); if(!m) return;
+  memoOrgSnapshot(m); m.folderId=fid; memoOrgAfter(m); closeSheet(); memoOrgToast('フォルダへ入れた');
+}
+function memoOrgApplyAppend(targetId){
+  const src=memoById(memoEditId), dst=memoById(targetId); if(!src||!dst||src.id===dst.id) return;
+  memoOrgSnapshot(dst,{ source:Object.assign({},src) });
+  dst.body=(dst.body||'').replace(/\s+$/,'')+'\n'+(src.body||'').trim();
+  dst.html=(dst.html||memoTextToHtml(dst.body))+(src.html||memoTextToHtml(src.body)); dst.updatedAt=memoNowISO();
+  MemoDB.memos=MemoDB.memos.filter(x=>x.id!==src.id);
+  if(!Array.isArray(MemoDB.trash)) MemoDB.trash=[];
+  MemoDB.trash=MemoDB.trash.filter(x=>x.id!==src.id);
+  MemoDB.trash.push(Object.assign({},src,{ deletedAt:memoNowISO() }));
+  memoEditId=dst.id; memoEditIsNew=false;
+  touchMemo(); closeSheet(); openMemo(dst.id); memoOrgToast('関連メモの末尾へ追記した');
+}
+function memoOrgApplyList(){
+  const m=memoById(memoEditId); if(!m) return;
+  const items=memoOrgListItems(m.body); if(items.length<2) return;
+  memoOrgSnapshot(m);
+  m.body=items.map(i=>'☐ '+i).join('\n');
+  m.html=items.map(i=>'<div class="mchk" data-done="0">'+esc(i)+'</div>').join('');
+  memoOrgAfter(m); closeSheet(); memoOrgToast('リストにした');
+}
+function memoOrgApplyTitle(){
+  const m=memoById(memoEditId); if(!m) return;
+  memoOrgSnapshot(m);
+  const title=memoOrgTitle(m.body);
+  m.body=title+'\n'+(m.body||'');
+  m.html='<h1>'+esc(title)+'</h1>'+(m.html||memoTextToHtml(m.body.split('\n').slice(1).join('\n')));
+  memoOrgAfter(m); closeSheet(); memoOrgToast('タイトルを付けた');
+}
+function memoOrgApplyRemind(){
+  const m=memoById(memoEditId); if(!m) return;
+  const r=memoOrgParseRemind(m.body); if(!r) return;
+  memoOrgSnapshot(m); m.remindAt=r; memoOrgAfter(m); closeSheet(); memoOrgToast('期限を付けた');
+}
+let memoOrgFixDraft=null;
+function memoOrgPreviewFix(){
+  const m=memoById(memoEditId); const inp=$('memoorgfix'); const out=$('memoorgfixout');
+  if(!m||!inp||!out) return;
+  const r=memoOrgFix(m.body, inp.value);
+  memoOrgFixDraft=r;
+  if(!r){ out.innerHTML='<div class="orgnote">その直し方は端末内ではできない。例：「牛乳を豆乳に直して」「リストにして」「短くして」「丁寧にして」</div>'; return; }
+  out.innerHTML='<div class="orgnote">'+esc(r.note)+'</div><pre class="orgpre">'+esc(r.text)+'</pre>'+
+    '<button class="sheetbtn primary" onclick="memoOrgApplyFix()">この修正を適用する</button>';
+}
+function memoOrgApplyFix(){
+  const m=memoById(memoEditId); if(!m||!memoOrgFixDraft) return;
+  memoOrgSnapshot(m); m.body=memoOrgFixDraft.text; m.html=memoTextToHtml(m.body);
+  memoOrgFixDraft=null; memoOrgAfter(m); closeSheet(); memoOrgToast('修正した');
+}
+function memoOrgUndo(){
+  const m=memoById(memoEditId); if(!m||!m.organizeUndo) return;
+  const stack=Array.isArray(m.organizeUndoStack)?m.organizeUndoStack:[m.organizeUndo];
+  const u=stack.pop();
+  m.body=u.body; m.html=u.html; m.folderId=u.folderId; m.tags=u.tags||[]; m.remindAt=u.remindAt; m.aiHidden=!!u.aiHidden;
+  m.organizeUndoStack=stack; m.organizeUndo=stack.length?stack[stack.length-1]:null;
+  if(!m.organizeUndo) delete m.organizeUndo;
+  if(u.source){
+    const src=u.source;
+    if(Array.isArray(MemoDB.trash)) MemoDB.trash=MemoDB.trash.filter(x=>x.id!==src.id);
+    if(!memoById(src.id)) MemoDB.memos.push(src);
+  }
+  memoOrgAfter(m); closeSheet(); showMemoToast('整える前に戻した'); const b=document.querySelector('#memotoast button'); if(b) b.style.display='none';
+}
+function memoOrgToggleAiHidden(){
+  const m=memoById(memoEditId); if(!m) return;
+  m.aiHidden=!m.aiHidden; memoOrgAfter(m); openMemoOrganize();
+}
+function memoOrgToggleFolderAiHidden(fid){
+  const f=memoFolderById(fid); if(!f) return;
+  f.aiHidden=!f.aiHidden; f.updatedAt=memoNowISO(); touchMemo(); renderMemoFolderList(); renderMemoRoot();
+}
+function memoOrgVoice(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){ sheetInfo('音声入力', 'この端末・ブラウザでは音声認識が使えない。キーボードのマイクで話す入力はそのまま使える。'); return; }
+  closeSheet();
+  const rec=new SR(); rec.lang='ja-JP'; rec.interimResults=false;
+  rec.onresult=(e)=>{
+    let text=''; for(let i=0;i<e.results.length;i++) text+=e.results[i][0].transcript;
+    const ed=$('memoeditor'); const m=memoEditId?memoById(memoEditId):null; if(m) memoOrgSnapshot(m); if(ed&&text){ ed.innerHTML+=(ed.innerText.trim()?'<div><br></div>':'')+'<div>'+esc(text)+'</div>'; memoEditorChanged(); }
+    memoOrgToast('話した内容を足した');
+  };
+  rec.onerror=()=>showMemoToast('音声入力が使えなかった');
+  try{ rec.start(); showMemoToast('話して…'); }catch(e){ showMemoToast('音声入力が使えなかった'); }
+}
+function openMemoOrganize(){
+  memoEditorChanged();
+  const m=memoEditId?memoById(memoEditId):null;
+  if(!m||!(m.body||'').trim()){ sheetInfo('整える', '先にメモを書いてほしい。書いた内容から、行き先・関連メモ・リスト化・タイトル・知らせる日時を提案する。'); return; }
+  const p=memoOrgProposals(m);
+  let html='<h3>整える</h3><div class="orgnote">提案はこの端末の中で作る。外部AIへは送らない（音声入力だけ、端末によっては外部で認識されることがある）。確認して押したものだけ入る。期限は通知ではなく、メモを開いた時に目立たせるだけ。</div>';
+  if(memoAiHidden(m)){
+    const byFolder=!m.aiHidden;
+    html+='<div class="orgnote">このメモは「AIに見せない」'+(byFolder?'フォルダに入っている':'設定')+'ため、整理の提案は出さない。</div>'+
+      '<button class="sheetbtn" onclick="memoOrgToggleAiHidden()">AIに見せない（メモ単体）：'+(m.aiHidden?'オン（押すとオフ）':'オフ（押すとオン）')+'</button>'+
+      (byFolder?'<div class="orgnote">フォルダ側で隠れているので、メモ単体をオフにしても隠れたまま。フォルダ管理で切り替える。</div>':'')+
+      '<button class="sheetbtn" onclick="closeSheet()">閉じる</button>';
+    openSheet(html); return;
+  }
+  html+='<div class="orgsec">行き先の提案（近い順）</div>';
+  html+= p.folders.length ? p.folders.map(f=>'<button class="sheetbtn" onclick="memoOrgApplyFolder(\''+f.id+'\')">'+esc(f.name)+'へ入れる</button>').join('')
+    : '<div class="orgnote">近いフォルダは見つからなかった</div>';
+  html+='<div class="orgsec">関連メモへ追記</div>';
+  html+= p.related.length ? p.related.map(r=>'<button class="sheetbtn" onclick="memoOrgApplyAppend(\''+r.id+'\')">「'+esc(r.title)+'」（'+esc(r.date)+'・'+esc(r.folder)+'）の末尾へ追記して、このメモはゴミ箱へ</button>').join('')
+    : '<div class="orgnote">関連メモは見つからなかった</div>';
+  html+='<div class="orgsec">形を整える</div>';
+  const hasImg=/<img/i.test(m.html||'');
+  if(p.items.length>1) html+='<div class="orgnote">リスト化すると：'+p.items.map(i=>'☐ '+esc(i)).join('　')+(hasImg?'（写真と書式は消える）':'')+'</div><button class="sheetbtn" onclick="memoOrgApplyList()">リストにして（'+p.items.length+'件）</button>';
+  if(memoTitleOf(m.body)!==p.title) html+='<button class="sheetbtn" onclick="memoOrgApplyTitle()">タイトルを付ける「'+esc(p.title)+'」</button>';
+  if(p.remind) html+='<button class="sheetbtn" onclick="memoOrgApplyRemind()">期限を付ける（'+esc(memoFmtDate(p.remind))+'）</button>';
+  html+='<button class="sheetbtn" onclick="memoOrgVoice()">話して足す</button>';
+  html+='<div class="orgsec">言葉で直す</div>'+
+    '<div class="memosearchrow" style="padding:4px 0 2px"><input id="memoorgfix" type="text" placeholder="例：牛乳を豆乳に直して／リストにして" autocomplete="off"></div>'+
+    '<button class="sheetbtn" onclick="memoOrgPreviewFix()">修正案を見る</button><div id="memoorgfixout"></div>';
+  html+='<div class="orgsec">見せない</div>'+
+    '<button class="sheetbtn" onclick="memoOrgToggleAiHidden()">AIに見せない：'+(m.aiHidden?'オン（押すとオフ）':'オフ（押すとオン）')+'</button>'+
+    '<div class="orgnote">オンのメモと、そのフォルダ全体は、整理の候補にも材料にも出ない。</div>';
+  if(m.organizeUndo) html+='<button class="sheetbtn" onclick="memoOrgUndo()">整える前に戻す</button>';
+  html+='<button class="sheetbtn" onclick="closeSheet()">閉じる</button>';
+  openSheet(html);
+}
