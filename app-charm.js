@@ -1677,26 +1677,19 @@ function actressRegionSeg(){
     + '<button class="' + (actressRegion === 'foreign'? 'on': '') + '" onclick="setActressRegion(\'foreign\')">海外</button>'
     + '</div>';
 }
-function renderActressForeign(){
+function actressForeignMembers(){
   const list = (guideData && Array.isArray(guideData.actressForeign))? guideData.actressForeign: [];
-  let html = '';
-  if(!list.length) html += '<div class="small" style="margin:4px">海外リストはまだ届いていません。</div>';
-  html += '<div class="grid ' + actressMode + ' actgrid">';
-  list.forEach(m=>{
-    const q = encodeURIComponent(m.name || '');
-    const miss = 'https://missav.ws/ja/search/' + q;
-    const ph = 'https://www.pornhub.com/video/search?search=' + encodeURIComponent((m.name || '').toLowerCase().replace(/ /g, '+'));
-    html += '<figure class="work actcard"><div class="ph">' + (m.img? imgHTML(keyWork(m.img, m.name), IMG_SIZE.thumb): noPhotoHTML()) + '</div>'
-      + '<figcaption><div class="actnmrow"><div class="nm">' + esc(m.name) + '</div></div>'
-      + (m.kana? '<div class="sub">' + esc(m.kana) + '</div>': '')
-      + (m.note? '<div class="sub">' + esc(m.note) + '</div>': '')
-      + '<div style="display:flex;gap:6px;margin-top:6px">'
-      + '<a class="actrefresh" style="flex:1;text-align:center;text-decoration:none;padding:8px 2px;font-size:12px" href="' + miss + '" target="_blank" rel="noopener">missav</a>'
-      + '<a class="actrefresh" style="flex:1;text-align:center;text-decoration:none;padding:8px 2px;font-size:12px" href="' + ph + '" target="_blank" rel="noopener">Pornhub</a>'
-      + '</div></figcaption></figure>';
+  if(guideData && !guideData.actressMeta) guideData.actressMeta = {};
+  return list.map(m=>{
+    if(guideData && guideData.actressMeta && !guideData.actressMeta[m.name]){
+      guideData.actressMeta[m.name] = { birth: m.birth || '', debut: m.debut || '', height: m.height || '', kana: m.kana || '' };
+    }
+    return { id: 'fr-' + String(m.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: m.name, img: m.img || '', foreign: true };
   });
-  html += '</div>';
-  return { html, wiring: [], actWiring: [], actNames: [], actMembers: [] };
+}
+function actressForeignEmpty(subSeg, msg){
+  const modebar = '<div class="modebar">' + MODES.map(mo=> '<button data-m="' + mo + '"' + (actressMode===mo? ' class="on"': '') + ' onclick="setActressMode(\'' + mo + '\')" aria-label="' + modeLabel(mo) + '">' + modeIcon(mo) + '</button>').join('') + '</div>';
+  return { html: modebar + subSeg + '<div class="small" style="margin:4px">' + msg + '</div>', wiring: [], actWiring: [], actNames: [], actMembers: [] };
 }
 let actressDetailId = null;
 let actressDetailImg = null;
@@ -1985,7 +1978,9 @@ function actressDetailSection(m, all, mainImg, activeTab){
   let html = '';
   if(activeTab === 'photo'){
     html += '<div class="actressmainph actmainph">' + imgHTML(keyWork(mainImg, m.name), IMG_SIZE.plate) + '</div>'
-      + '<div style="margin:12px 4px 16px"><button class="actrefresh" onclick="actressMissavOpenById(\'' + m.id + '\')">missav で開く（Brave）</button></div>'
+      + (m.foreign
+        ? '<div style="margin:12px 4px 16px"><a class="actrefresh" style="display:block;text-align:center;text-decoration:none" href="https://www.pornhub.com/video/search?search=' + encodeURIComponent(String(m.name).toLowerCase().replace(/ /g, '+')) + '" target="_blank" rel="noopener">Pornhub で検索</a></div>'
+        : '<div style="margin:12px 4px 16px"><button class="actrefresh" onclick="actressMissavOpenById(\'' + m.id + '\')">missav で開く（Brave）</button></div>')
       + '<div class="grid ' + actressMode + ' actgrid">';
     all.filter(g=> g !== mainImg).forEach(g=>{
       const w = keyWork(g, m.name); actWiring.push(w); actNames.push(m.name); actMembers.push(m); actImgs.push(g);
@@ -2133,32 +2128,39 @@ function renderCharmActress(){
   const actWiring = [];
   const actNames = [];
   const actMembers = [];
-  const pool = actressPoolGet();
+  const actUrls = [];
+  const foreign = actressRegion === 'foreign';
+  const pool = foreign? { version: 0, items: [] }: actressPoolGet();
   actressPoolSeenVer = pool.version;
-  const likeItems = (ACTRESS_BATCHES.find(b=> b.label === 'like') || { items: [] }).items.slice();
+  const likeItems = foreign? []: (ACTRESS_BATCHES.find(b=> b.label === 'like') || { items: [] }).items.slice();
   const likeIds = new Set(likeItems.map(m=> m.id));
   /* v5.82.143: dedupe by name as well as id — the same person
      can arrive under a pool id and a like id (his duplicate
      report: pool 4's member vs the like copy added later). */
   const likeNames = new Set(likeItems.map(m=> m.name));
-  actressGradsGet().forEach(m=>{ if(!likeIds.has(m.id) && !likeNames.has(m.name)){ likeItems.push(m); likeIds.add(m.id); likeNames.add(m.name); } });
+  if(!foreign) actressGradsGet().forEach(m=>{ if(!likeIds.has(m.id) && !likeNames.has(m.name)){ likeItems.push(m); likeIds.add(m.id); likeNames.add(m.name); } });
   /* v5.82.108: checked pool members already belong to the
      like list (his call) — 未登録 shows only the unchecked. */
   pool.items.forEach(m=>{ if(checks[m.id] && !likeIds.has(m.id) && !likeNames.has(m.name)){ likeItems.push(m); likeIds.add(m.id); likeNames.add(m.name); } });
-  actressFavsGet().forEach(f=>{ if(!likeNames.has(f.name)){ const fm = { id: 'fav-' + f.name, name: f.name, img: f.img || '' }; likeItems.push(fm); likeIds.add(fm.id); likeNames.add(f.name); } });
-  const newItems = pool.items.filter(m=> !checks[m.id]);
+  if(!foreign) actressFavsGet().forEach(f=>{ if(!likeNames.has(f.name)){ const fm = { id: 'fav-' + f.name, name: f.name, img: f.img || '' }; likeItems.push(fm); likeIds.add(fm.id); likeNames.add(f.name); } });
+  let newItems = pool.items.filter(m=> !checks[m.id]);
+  if(foreign){
+    actressForeignMembers().forEach(m=>{ if(checks[m.id]){ likeItems.push(m); likeIds.add(m.id); likeNames.add(m.name); } else newItems.push(m); });
+  }
   for(let i = 0; i < likeItems.length; i++) likeItems[i] = actressApplyMain(likeItems[i]);
   for(let i = 0; i < newItems.length; i++) newItems[i] = actressApplyMain(newItems[i]);
   actressById = {};
   likeItems.forEach(m=>{ actressById[m.id] = m; });
   newItems.forEach(m=>{ actressById[m.id] = m; });
-  if(actressRegion === 'foreign') return renderActressForeign();
   const subSeg = '<div class="wrrow"><div class="seg mini" role="group" aria-label="Secret切替">'
     + '<button class="' + (actressSubTab === 'today'? 'on': '') + '" onclick="setActressSubTab(\'today\')">今日のおすすめ</button>'
     + '<button class="' + (actressSubTab === 'list'? 'on': '') + '" onclick="setActressSubTab(\'list\')">女優リスト</button>'
     + '<button class="' + (actressSubTab === 'playlists'? 'on': '') + '" onclick="setActressSubTab(\'playlists\')">プレイリスト</button>'
     + '<button class="' + (actressSubTab === 'genres'? 'on': '') + '" onclick="setActressSubTab(\'genres\')">ジャンル別</button>'
     + '</div></div>';
+  if(foreign && actressSubTab === 'today') return actressForeignEmpty(subSeg, '海外のおすすめはまだ届いていません。');
+  if(foreign && actressSubTab === 'playlists') return actressForeignEmpty(subSeg, '海外のプレイリストはまだ届いていません。');
+  if(foreign && actressSubTab === 'genres') return actressForeignEmpty(subSeg, '海外のジャンルは指定待ちです。');
   if(actressSubTab === 'today') return renderActressToday(subSeg);
   if(actressSubTab === 'playlists') return renderActressPlaylists(subSeg);
   if(actressSubTab === 'genres') return renderActressGenres(subSeg);
@@ -2191,18 +2193,18 @@ function renderCharmActress(){
     const gwNone = !(guideData && guideData.actressGenreWorks && Array.isArray(guideData.actressGenreWorks[m.name]) && guideData.actressGenreWorks[m.name].length);
     const ahide = actressQuery && !(()=>{ const fs = [normSearch(m.name), normSearch(kana)].filter(Boolean); return actressQuery.split(/\s+/).map(normSearch).filter(Boolean).every(t=> fs.some(x=> x.indexOf(t) >= 0) || romajiToKanaVariants(t).some(kv=>{ const nk = normSearch(kv); return nk && fs.some(x=> x.indexOf(nk) >= 0); })); })();
     if(!m.img){ html += '<figure class="work actcard' + (on? ' on': '') + (gwNone? ' gwnone': '') + '" data-aname="' + esc(m.name) + '" data-akana="' + esc(kana) + '" data-aord="' + mord + '"' + (ahide? ' style="display:none"': '') + '><div class="ph noplate">' + noPhotoHTML() + star + '</div>' + cap + '</figure>'; return; }
-    const w = keyWork(m.img, m.name); actWiring.push(w); actNames.push(m.name); actMembers.push(m);
+    const w = keyWork(m.img, m.name); actWiring.push(w); actNames.push(m.name); actMembers.push(m); actUrls.push(m.foreign? 'https://www.pornhub.com/video/search?search=' + encodeURIComponent(String(m.name).toLowerCase().replace(/ /g, '+')): null);
     html += '<figure class="work actcard' + (on? ' on': '') + (gwNone? ' gwnone': '') + '" data-aname="' + esc(m.name) + '" data-akana="' + esc(kana) + '" data-aord="' + mord + '"' + (ahide? ' style="display:none"': '') + '><div class="ph">' + imgHTML(w, IMG_SIZE.thumb) + star + '</div>' + cap + '</figure>';
   });
   html += '</div>';
   html += '<div class="actrefreshwrap"><button class="actrefresh" onclick="toggleActressReqForm()">女優をリクエスト</button>'
     + (actressReqFormOpen? '<div style="display:flex; gap:8px; margin-top:10px"><input id="actressreqname" type="text" placeholder="女優の名前" style="flex:1; min-width:0; font-size:16px; padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--ink)"><button class="actrefresh" onclick="submitActressRequest()">送る</button></div>': '')
     + '</div>';
-  if(actressTab === 'new'){
+  if(actressTab === 'new' && !foreign){
     html += '<div class="actrefreshwrap"><button class="actrefresh" onclick="actressRefreshPool()">リストを更新する</button>'
       + (actressPoolMsg? '<div class="actpoolmsg">' + esc(actressPoolMsg) + '</div>': '') + '</div>';
   }
-  return { html, wiring: [], actWiring, actNames, actMembers };
+  return { html, wiring: [], actWiring, actNames, actMembers, actUrls };
 }
 /* v5.82.109: name tap opens a detail sheet — big photo, the
    person's other photos (production.json's actressGallery,
