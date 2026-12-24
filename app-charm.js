@@ -1684,7 +1684,7 @@ function actressForeignMembers(){
     if(guideData && guideData.actressMeta && !guideData.actressMeta[m.name]){
       guideData.actressMeta[m.name] = { birth: m.birth || '', debut: m.debut || '', height: m.height || '', kana: m.kana || '' };
     }
-    return { id: 'fr-' + String(m.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: m.name, img: m.img || '', foreign: true };
+    return { id: 'fr-' + String(m.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: m.name, img: m.img || '', memo: m.note || '', foreign: true };
   });
 }
 function actressForeignEmpty(subSeg, msg){
@@ -1979,7 +1979,7 @@ function actressDetailSection(m, all, mainImg, activeTab){
   if(activeTab === 'photo'){
     html += '<div class="actressmainph actmainph">' + imgHTML(keyWork(mainImg, m.name), IMG_SIZE.plate) + '</div>'
       + (m.foreign
-        ? '<div style="margin:12px 4px 16px"><button class="actrefresh" onclick="actressForeignOpen(\'' + m.id + '\')">Pornhub で検索（Brave）</button></div>'
+        ? '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 4px 16px">' + [['pornhub','Pornhub'],['xvideos','XVideos'],['xhamster','xHamster'],['spankbang','SpankBang'],['eporner','Eporner']].map(s2=> '<button class="actrefresh" style="flex:1 1 30%" onclick="actressForeignOpen(\'' + m.id + '\',\'' + s2[0] + '\')">' + s2[1] + '</button>').join('') + '</div>'
         : '<div style="margin:12px 4px 16px"><button class="actrefresh" onclick="actressMissavOpenById(\'' + m.id + '\')">missav で開く（Brave）</button></div>')
       + '<div class="grid ' + actressMode + ' actgrid">';
     all.filter(g=> g !== mainImg).forEach(g=>{
@@ -2323,9 +2323,17 @@ function closeActressSample(){
   const v = p.querySelector('video'); if(v){ try{ v.pause(); }catch(e){} v.removeAttribute('src'); try{ v.load(); }catch(e){} }
   p.remove();
 }
-function actressForeignOpen(id){
+function actressForeignOpen(id, site){
   const m = actressById[id]; if(!m) return;
-  const target = 'https://www.pornhub.com/video/search?search=' + encodeURIComponent(String(m.name).toLowerCase().replace(/ /g, '+'));
+  const q = encodeURIComponent(String(m.name).toLowerCase().replace(/ /g, '+'));
+  const targets = {
+    pornhub: 'https://www.pornhub.com/video/search?search=' + q,
+    xvideos: 'https://www.xvideos.com/?k=' + q,
+    xhamster: 'https://xhamster.com/search/' + q,
+    spankbang: 'https://spankbang.com/s/' + q + '/',
+    eporner: 'https://www.eporner.com/search/' + q + '/'
+  };
+  const target = targets[site] || targets.pornhub;
   location.href = 'brave://open-url?url=' + encodeURIComponent(target) + '&private=true';
 }
 function actressMissavOpenById(id){
