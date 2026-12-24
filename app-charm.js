@@ -2006,7 +2006,8 @@ function actressForeignVideosHTML(m){
   const counts = { all: vids.length, solo: 0, partner: 0 };
   vids.forEach(v=> counts[actressForeignVideoKind(v)]++);
   const shown = vids.map((v, vi)=> [v, vi]).filter(p=> actressForeignKind === 'all' || actressForeignVideoKind(p[0]) === actressForeignKind);
-  let h = '<div class="small" style="margin:4px 4px 8px;font-weight:700">作品（' + shown.length + '）</div>' + actressForeignKindHTML(counts) + '<div class="grid ' + actressMode + ' actgrid">';
+  let h = '<div class="modebar">' + MODES.map(mo=> '<button data-m="' + mo + '"' + (actressMode===mo? ' class="on"': '') + ' onclick="setActressMode(\'' + mo + '\')" aria-label="' + modeLabel(mo) + '">' + modeIcon(mo) + '</button>').join('') + '</div>'
+    + '<div class="small" style="margin:4px 4px 8px;font-weight:700">作品（' + shown.length + '）</div>' + actressForeignKindHTML(counts) + '<div class="grid ' + actressMode + ' actgrid">';
   shown.forEach(p=>{ const v = p[0], vi = p[1];
     h += '<figure class="work actcard"><div class="ph" style="position:relative" onclick="actressForeignPlay(' + vi + ')">'
       + (v.img? '<img src="https://lh3.googleusercontent.com/d/' + encodeURIComponent(v.img) + '=w400" loading="lazy" style="width:100%;height:100%;object-fit:cover" alt="">': noPhotoHTML())
