@@ -2180,7 +2180,7 @@ function renderCharmActress(){
     + '<button class="' + (actressSubTab === 'playlists'? 'on': '') + '" onclick="setActressSubTab(\'playlists\')">プレイリスト</button>'
     + '<button class="' + (actressSubTab === 'genres'? 'on': '') + '" onclick="setActressSubTab(\'genres\')">ジャンル別</button>'
     + '</div></div>';
-  if(foreign && actressSubTab === 'today') return actressForeignEmpty(subSeg, '海外のおすすめはまだ届いていません。');
+  if(foreign && actressSubTab === 'today') return renderActressForeignToday(subSeg);
   if(foreign && actressSubTab === 'playlists') return actressForeignEmpty(subSeg, '海外のプレイリストはまだ届いていません。');
   if(foreign && actressSubTab === 'genres') return actressForeignEmpty(subSeg, '海外のジャンルは指定待ちです。');
   if(actressSubTab === 'today') return renderActressToday(subSeg);
@@ -2399,6 +2399,45 @@ function actressProfileZoom(){
   document.body.appendChild(pop);
 }
 function closeActressProfileZoom(){ const p = document.getElementById('actzoompop'); if(p) p.remove(); }
+let actressForeignTodayPicks = [];
+function renderActressForeignToday(subSeg){
+  /* 海外 今日のおすすめ: date-seeded daily picks (32) across all
+     foreign works, personal-creator members weighted first by
+     simply pooling everyone with videos. Stable within the day. */
+  const members = actressForeignMembers().filter(m=> (m.videos || []).length);
+  const pool = [];
+  members.forEach(m=> m.videos.forEach((v, vi)=> pool.push({ m, v, vi })));
+  const now = new Date();
+  const dayKey = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate();
+  let seed = 7; const sk = 'foreign-' + dayKey;
+  for(let i = 0; i < sk.length; i++) seed = (seed * 31 + sk.charCodeAt(i)) >>> 0;
+  const rnd = ()=>{ seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for(let i = pool.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); const t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+  /* spread across people: cap 6 per person in the first pass */
+  const picks = [], per = {};
+  pool.forEach(p=>{ if(picks.length < 32 && (per[p.m.name] || 0) < 6){ picks.push(p); per[p.m.name] = (per[p.m.name] || 0) + 1; } });
+  if(picks.length < 32) pool.forEach(p=>{ if(picks.length < 32 && picks.indexOf(p) < 0) picks.push(p); });
+  actressForeignTodayPicks = picks;
+  let html = subSeg + '<div class="small" style="margin:2px 4px 10px">' + esc(dayKey) + ' のおすすめ（海外・' + picks.length + '本）</div>';
+  if(!picks.length) html += '<div class="small" style="margin:4px">海外のおすすめはまだ届いていません。</div>';
+  html += '<div class="grid ' + actressMode + ' actgrid">';
+  picks.forEach((p, pi)=>{
+    const v = p.v;
+    html += '<figure class="work actcard"><div class="ph" style="position:relative" onclick="actressForeignTodayPlay(' + pi + ')">'
+      + (v.img? '<img src="https://lh3.googleusercontent.com/d/' + encodeURIComponent(v.img) + '=w400" loading="lazy" style="width:100%;height:100%;object-fit:cover" alt="">': noPhotoHTML())
+      + '<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none"><span style="width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;padding-left:3px">▶</span></span>'
+      + '</div><figcaption><div class="sub" style="white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical" onclick="actressForeignTodayPlay(' + pi + ')">' + esc(v.title || '') + '</div>'
+      + '<div class="plwho">' + esc(p.m.name) + '</div>'
+      + '<div class="plrow"><span class="plcode">' + esc(v.site || '') + (v.dur? ' ' + esc(v.dur): '') + '</span></div></figcaption></figure>';
+  });
+  html += '</div>';
+  return { html, wiring: [], actWiring: [], actNames: [], actMembers: [], actUrls: [] };
+}
+function actressForeignTodayPlay(pi){
+  const p = actressForeignTodayPicks[pi]; if(!p) return;
+  actressDetailMember = p.m;
+  actressForeignPlay(p.vi);
+}
 function actressForeignPlay(vi){
   const m = actressDetailMember; if(!m || !m.videos || !m.videos[vi]) return;
   const v = m.videos[vi];
