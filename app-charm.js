@@ -2490,7 +2490,7 @@ async function actressForeignResolveStream(v){
   if(v.stream) return v.stream;
   const embed=v.embed||'';
   if(embed.indexOf('thotplay.com/e/')>=0){
-    const html=await (await fetch(embed)).text();
+    const html=await (await fetch(embed,{referrerPolicy:'no-referrer'})).text(); /* thotplay serves its ad landing page when Referer is github.io; no-referrer gets the real player page (2026-12-24 device bug: resolve failed -> Brave) */
     const enc=(html.match(/videoURL = '([^']+)'/)||[])[1];
     const key=(html.match(/decryptLink\(videoURL, '([^']+)'\)/)||[])[1];
     if(!enc||!key) throw new Error('resolve');
@@ -2498,7 +2498,7 @@ async function actressForeignResolveStream(v){
   }
   if(embed.indexOf('vidara.to/e/')>=0){
     const code=embed.split('/e/')[1].split(/[?#]/)[0];
-    const res=await fetch('https://vidara.to/api/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({filecode:code,device:'mobile',codecs:[]})});
+    const res=await fetch('https://vidara.to/api/stream',{method:'POST',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({filecode:code,device:'mobile',codecs:[]})});
     const j=await res.json();
     if(!j.streaming_url) throw new Error('resolve');
     return j.streaming_url;
@@ -2530,7 +2530,7 @@ function actressForeignPlay(vi){
     if(!stream){ actressForeignVideoOpen(v.url || v.embed || ''); return; }
     box.innerHTML = '';
     const vid = document.createElement('video');
-    vid.src = stream; vid.controls = true; vid.playsInline = true; vid.autoplay = true;
+    vid.referrerPolicy = 'no-referrer'; vid.src = stream; vid.controls = true; vid.playsInline = true; vid.autoplay = true;
     vid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
     box.appendChild(vid);
     const pr = vid.play(); if(pr && pr.catch) pr.catch(()=>{});
