@@ -2438,6 +2438,69 @@ function actressForeignTodayPlay(pi){
   actressDetailMember = p.m;
   actressForeignPlay(p.vi);
 }
+/* Direct-stream resolvers: embed iframes (ThotPlay etc.) show an
+   advertising landing page on his device, so resolve the real
+   HLS/mp4 at play time and use native <video>. */
+function actMd5(bytes){
+  const S=[7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  const K=[]; for(let i=0;i<64;i++) K[i]=Math.floor(Math.abs(Math.sin(i+1))*4294967296);
+  const msg=Array.from(bytes); const bitLen=msg.length*8;
+  msg.push(0x80); while(msg.length%64!==56) msg.push(0);
+  for(let i=0;i<8;i++) msg.push(Math.floor(bitLen/Math.pow(2,8*i))%256);
+  let a0=0x67452301,b0=0xefcdab89,c0=0x98badcfe,d0=0x10325476;
+  const rot=(x,c)=>(x<<c)|(x>>>(32-c));
+  for(let off=0;off<msg.length;off+=64){
+    const M=[]; for(let i=0;i<16;i++) M[i]=msg[off+i*4]|(msg[off+i*4+1]<<8)|(msg[off+i*4+2]<<16)|(msg[off+i*4+3]<<24);
+    let A=a0,B=b0,C=c0,D=d0;
+    for(let i=0;i<64;i++){
+      let F,g;
+      if(i<16){ F=(B&C)|(~B&D); g=i; }
+      else if(i<32){ F=(D&B)|(~D&C); g=(5*i+1)%16; }
+      else if(i<48){ F=B^C^D; g=(3*i+5)%16; }
+      else { F=C^(B|~D); g=(7*i)%16; }
+      const tmp=D; D=C; C=B;
+      B=(B+rot((A+F+K[i]+M[g])|0,S[i]))|0; A=tmp;
+    }
+    a0=(a0+A)|0; b0=(b0+B)|0; c0=(c0+C)|0; d0=(d0+D)|0;
+  }
+  const out=[]; [a0,b0,c0,d0].forEach(x=>{ for(let i=0;i<4;i++) out.push((x>>(8*i))&255); });
+  return new Uint8Array(out);
+}
+async function actDecryptCryptoJS(encB64, passphrase){
+  const raw=Uint8Array.from(atob(encB64), c=>c.charCodeAt(0));
+  const salt=raw.subarray(8,16), data=raw.subarray(16);
+  const pw=new TextEncoder().encode(passphrase);
+  let derived=new Uint8Array(0), prev=new Uint8Array(0);
+  while(derived.length<48){
+    const buf=new Uint8Array(prev.length+pw.length+salt.length);
+    buf.set(prev,0); buf.set(pw,prev.length); buf.set(salt,prev.length+pw.length);
+    prev=actMd5(buf);
+    const nd=new Uint8Array(derived.length+prev.length);
+    nd.set(derived,0); nd.set(prev,derived.length); derived=nd;
+  }
+  const key=await crypto.subtle.importKey('raw',derived.subarray(0,32),{name:'AES-CBC'},false,['decrypt']);
+  const pt=await crypto.subtle.decrypt({name:'AES-CBC',iv:derived.subarray(32,48)},key,data);
+  return new TextDecoder().decode(pt);
+}
+async function actressForeignResolveStream(v){
+  if(v.stream) return v.stream;
+  const embed=v.embed||'';
+  if(embed.indexOf('thotplay.com/e/')>=0){
+    const html=await (await fetch(embed)).text();
+    const enc=(html.match(/videoURL = '([^']+)'/)||[])[1];
+    const key=(html.match(/decryptLink\(videoURL, '([^']+)'\)/)||[])[1];
+    if(!enc||!key) throw new Error('resolve');
+    return await actDecryptCryptoJS(enc,key);
+  }
+  if(embed.indexOf('vidara.to/e/')>=0){
+    const code=embed.split('/e/')[1].split(/[?#]/)[0];
+    const res=await fetch('https://vidara.to/api/stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({filecode:code,device:'mobile',codecs:[]})});
+    const j=await res.json();
+    if(!j.streaming_url) throw new Error('resolve');
+    return j.streaming_url;
+  }
+  return null;
+}
 function actressForeignPlay(vi){
   const m = actressDetailMember; if(!m || !m.videos || !m.videos[vi]) return;
   const v = m.videos[vi];
@@ -2455,22 +2518,18 @@ function actressForeignPlay(vi){
   btn.textContent = '▶';
   btn.setAttribute('aria-label', '再生');
   btn.style.cssText = 'position:absolute;inset:0;margin:auto;width:76px;height:76px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:32px;padding-left:6px;cursor:pointer';
-  btn.addEventListener('click', ev=>{
+  btn.addEventListener('click', async ev=>{
     ev.stopPropagation();
+    btn.textContent = '…';
+    let stream = null;
+    try { stream = await actressForeignResolveStream(v); } catch(e) { stream = null; }
+    if(!stream){ actressForeignVideoOpen(v.url || v.embed || ''); return; }
     box.innerHTML = '';
-    if(v.stream){
-      const vid = document.createElement('video');
-      vid.src = v.stream; vid.controls = true; vid.playsInline = true; vid.autoplay = true;
-      vid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
-      box.appendChild(vid);
-      const pr = vid.play(); if(pr && pr.catch) pr.catch(()=>{});
-    } else {
-      const fr = document.createElement('iframe');
-      fr.src = v.embed + (v.embed.indexOf('?') >= 0? '&': '?') + 'autoplay=1';
-      fr.allow = 'autoplay; fullscreen; encrypted-media'; fr.allowFullscreen = true;
-      fr.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
-      box.appendChild(fr);
-    }
+    const vid = document.createElement('video');
+    vid.src = stream; vid.controls = true; vid.playsInline = true; vid.autoplay = true;
+    vid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    box.appendChild(vid);
+    const pr = vid.play(); if(pr && pr.catch) pr.catch(()=>{});
   });
   box.appendChild(btn);
   const bar = document.createElement('div');
