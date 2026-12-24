@@ -2381,20 +2381,24 @@ function actressProfileZoom(){
   if(all.indexOf(cur) < 0) cur = all[0];
   closeActressProfileZoom();
   const pop = document.createElement('div'); pop.id = 'actzoompop';
-  pop.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;box-sizing:border-box';
+  pop.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.94);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);box-sizing:border-box';
   const big = document.createElement('img');
-  big.style.cssText = 'max-width:100%;max-height:72vh;object-fit:contain;border-radius:10px';
+  big.style.cssText = 'max-width:100%;height:calc(100dvh - 190px);max-height:calc(100dvh - 190px);object-fit:contain;border-radius:10px;flex:0 1 auto;min-height:0';
   big.src = 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(cur) + '=w1200';
   const row = document.createElement('div');
-  row.style.cssText = 'display:flex;gap:8px;overflow-x:auto;max-width:100%;margin-top:14px;padding:4px';
+  row.style.cssText = 'display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;width:100%;max-width:100%;margin-top:10px;padding:6px 2px;box-sizing:border-box;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;flex:0 0 auto';
   all.forEach(g=>{
     const t = document.createElement('img');
     t.src = 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(g) + '=w200';
     t.style.cssText = 'width:64px;height:64px;object-fit:cover;border-radius:8px;flex:0 0 auto;cursor:pointer;border:2px solid ' + (g === cur? '#fff': 'transparent');
-    t.addEventListener('click', ev=>{ ev.stopPropagation(); cur = g; big.src = 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(g) + '=w1200'; row.querySelectorAll('img').forEach(x=> x.style.borderColor = 'transparent'); t.style.borderColor = '#fff'; });
+    t.addEventListener('click', ev=>{ ev.stopPropagation(); cur = g; big.src = 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(g) + '=w1200'; row.querySelectorAll('img').forEach(x=> x.style.borderColor = 'transparent'); t.style.borderColor = '#fff'; counter.textContent = (all.indexOf(g) + 1) + ' / ' + all.length; });
     row.appendChild(t);
   });
-  pop.appendChild(big); pop.appendChild(row);
+  const counter = document.createElement('div');
+  counter.style.cssText = 'color:#fff;font-size:13px;margin-top:8px;flex:0 0 auto';
+  counter.textContent = (all.indexOf(cur) + 1) + ' / ' + all.length;
+  pop.appendChild(big); pop.appendChild(counter); pop.appendChild(row);
+  const sel = row.children[all.indexOf(cur)]; if(sel) setTimeout(()=> sel.scrollIntoView({ inline: 'center', block: 'nearest' }), 50);
   pop.addEventListener('click', closeActressProfileZoom);
   document.body.appendChild(pop);
 }
@@ -2554,10 +2558,11 @@ function actressForeignVideoOpen(url){
 }
 function renderActressDetail(m, subSeg, checks){
   actressDetailMember = m;
-  const gal = (guideData && guideData.actressGallery && Array.isArray(guideData.actressGallery[m.name]))? guideData.actressGallery[m.name]: [];
+  const gal = m.foreign? (m.photos || []): ((guideData && guideData.actressGallery && Array.isArray(guideData.actressGallery[m.name]))? guideData.actressGallery[m.name]: []);
   const all = [m.img].concat(gal.filter((g, i)=> g && g !== m.img && gal.indexOf(g) === i));
   const mainImg = (actressDetailImg && all.indexOf(actressDetailImg) >= 0)? actressDetailImg: m.img;
   actressDetailMainImg = mainImg;
+  actressDetailAllImgs = all;
   const meta = (guideData && guideData.actressMeta && guideData.actressMeta[m.name]) || {};
   const rows = [];
   const age = actressAge(meta.birth);
