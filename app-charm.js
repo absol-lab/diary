@@ -1981,11 +1981,33 @@ function actressForeignSnsHTML(m){
   if(!sns.length) return '';
   return '<div style="display:flex;gap:10px;margin:12px 4px 0;align-items:center">' + sns.map(s=> '<button class="actrefresh" style="width:48px;height:48px;padding:5px;display:flex;align-items:center;justify-content:center" title="' + esc(ACTRESS_SNS_NAMES[s.site] || s.site) + '" aria-label="' + esc(ACTRESS_SNS_NAMES[s.site] || s.site) + '" onclick="actressForeignVideoOpen(\'' + esc(s.url || '') + '\')"><img src="' + (ACTRESS_SNS_ICONS[s.site] || '') + '" alt="' + esc(ACTRESS_SNS_NAMES[s.site] || s.site) + '" style="width:34px;height:34px;object-fit:contain;border-radius:6px;pointer-events:none"></button>').join('') + '</div>';
 }
+
+/* 1人 / 対戦 switch (his correction 2026-12-24: not genres,
+   solo vs with-partner). Classified from the work title. */
+let actressForeignKind = storeGet('zukan.actressforeignkind') || 'all';
+if(['all','solo','partner'].indexOf(actressForeignKind) < 0) actressForeignKind = 'all';
+function setActressForeignKind(k){
+  actressForeignKind = k; storeSet('zukan.actressforeignkind', k);
+  const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
+}
+const ACTRESS_PARTNER_RE = /blow ?job|deepthroat|cock|dick|\bfuck|sex|creampie|bwc|bbc|boyfriend|husband|partner|threesome|gang ?bang|\banal\b|cowgirl|doggy|missionary|hand ?job|tit ?job|swallow|facial|bukkake|orgy|lesbian|girl.?girl|riding|rides|pounding|railed|drilled|backshots|face ?fuck|throat|gagging|choking|spitroast|double penetration|\bdp\b|creampied|filled|stretch/i;
+function actressForeignVideoKind(v){ return ACTRESS_PARTNER_RE.test(String((v && v.title) || ''))? 'partner': 'solo'; }
+function actressForeignKindHTML(counts){
+  return '<div style="display:flex;gap:8px;margin:10px 4px 4px">'
+    + [['all','全て'],['solo','1人'],['partner','対戦']].map(o=>{
+        const on = actressForeignKind === o[0];
+        return '<button class="actrefresh" style="flex:1;padding:9px 0;font-weight:' + (on? '700': '400') + ';' + (on? 'outline:2px solid #c9a227;outline-offset:-2px;': '') + '" onclick="setActressForeignKind(\'' + o[0] + '\')">' + o[1] + (counts && counts[o[0]] != null? '（' + counts[o[0]] + '）': '') + '</button>';
+      }).join('')
+    + '</div>';
+}
 function actressForeignVideosHTML(m){
   const vids = Array.isArray(m.videos)? m.videos: [];
   if(!vids.length) return '';
-  let h = '<div class="small" style="margin:4px 4px 8px;font-weight:700">作品（' + vids.length + '）</div><div class="grid ' + actressMode + ' actgrid">';
-  vids.forEach((v, vi)=>{
+  const counts = { all: vids.length, solo: 0, partner: 0 };
+  vids.forEach(v=> counts[actressForeignVideoKind(v)]++);
+  const shown = vids.map((v, vi)=> [v, vi]).filter(p=> actressForeignKind === 'all' || actressForeignVideoKind(p[0]) === actressForeignKind);
+  let h = '<div class="small" style="margin:4px 4px 8px;font-weight:700">作品（' + shown.length + '）</div>' + actressForeignKindHTML(counts) + '<div class="grid ' + actressMode + ' actgrid">';
+  shown.forEach(p=>{ const v = p[0], vi = p[1];
     h += '<figure class="work actcard"><div class="ph" style="position:relative" onclick="actressForeignPlay(' + vi + ')">'
       + (v.img? '<img src="https://lh3.googleusercontent.com/d/' + encodeURIComponent(v.img) + '=w400" loading="lazy" style="width:100%;height:100%;object-fit:cover" alt="">': noPhotoHTML())
       + '<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none"><span style="width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;padding-left:3px">▶</span></span>'
@@ -2410,7 +2432,7 @@ function renderActressForeignToday(subSeg){
      simply pooling everyone with videos. Stable within the day. */
   const members = actressForeignMembers().filter(m=> (m.videos || []).length);
   const pool = [];
-  members.forEach(m=> m.videos.forEach((v, vi)=> pool.push({ m, v, vi })));
+  members.forEach(m=> m.videos.forEach((v, vi)=>{ if(actressForeignKind === 'all' || actressForeignVideoKind(v) === actressForeignKind) pool.push({ m, v, vi }); }));
   const now = new Date();
   const dayKey = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate();
   let seed = 7; const sk = 'foreign-' + dayKey;
@@ -2422,7 +2444,7 @@ function renderActressForeignToday(subSeg){
   pool.forEach(p=>{ if(picks.length < 32 && (per[p.m.name] || 0) < 6){ picks.push(p); per[p.m.name] = (per[p.m.name] || 0) + 1; } });
   if(picks.length < 32) pool.forEach(p=>{ if(picks.length < 32 && picks.indexOf(p) < 0) picks.push(p); });
   actressForeignTodayPicks = picks;
-  let html = subSeg + '<div class="small" style="margin:2px 4px 10px">' + esc(dayKey) + ' のおすすめ（海外・' + picks.length + '本）</div>';
+  let html = subSeg + actressForeignKindHTML(null) + '<div class="small" style="margin:2px 4px 10px">' + esc(dayKey) + ' のおすすめ（海外・' + picks.length + '本）</div>';
   if(!picks.length) html += '<div class="small" style="margin:4px">海外のおすすめはまだ届いていません。</div>';
   html += '<div class="grid ' + actressMode + ' actgrid">';
   picks.forEach((p, pi)=>{

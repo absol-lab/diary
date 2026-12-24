@@ -433,7 +433,7 @@ const __damplowLazyState={};
    INC-001 gate caught it). app-charm.js alone stays on
    its exempt query, matching the diagnostic collector. */
 function __damplowShellUrl(file){
-  if(file==='app-charm.js') return file+'?v=7532';
+  if(file==='app-charm.js') return file+'?v=7533';
   const m=document.querySelector('meta[name="app-version"]');
   return file+'?v='+(m?m.content.replace('.',''):'7132');
 }
@@ -1353,7 +1353,7 @@ window.__damplowDiag = (function () {
         v: u.searchParams.get('v'), sameOrigin: u.origin === location.origin };
     } catch (e) { return { file: url, v: null, sameOrigin: false }; }
   }
-  var EXEMPT = { 'app-charm.js': '7532', 'GLTFLoader.js': '1' };
+  var EXEMPT = { 'app-charm.js': '7533', 'GLTFLoader.js': '1' };
   function isShell(f) {
     return /^(app-[a-z0-9-]+\.js|app\.css|ui\.css|charm\.css|city\.js|hv-world\.js)$/.test(f);
   }
