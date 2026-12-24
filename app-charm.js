@@ -1979,7 +1979,7 @@ function actressDetailSection(m, all, mainImg, activeTab){
   if(activeTab === 'photo'){
     html += '<div class="actressmainph actmainph">' + imgHTML(keyWork(mainImg, m.name), IMG_SIZE.plate) + '</div>'
       + (m.foreign
-        ? '<div style="margin:12px 4px 16px"><a class="actrefresh" style="display:block;text-align:center;text-decoration:none" href="https://www.pornhub.com/video/search?search=' + encodeURIComponent(String(m.name).toLowerCase().replace(/ /g, '+')) + '" target="_blank" rel="noopener">Pornhub で検索</a></div>'
+        ? '<div style="margin:12px 4px 16px"><button class="actrefresh" onclick="actressForeignOpen(\'' + m.id + '\')">Pornhub で検索（Brave）</button></div>'
         : '<div style="margin:12px 4px 16px"><button class="actrefresh" onclick="actressMissavOpenById(\'' + m.id + '\')">missav で開く（Brave）</button></div>')
       + '<div class="grid ' + actressMode + ' actgrid">';
     all.filter(g=> g !== mainImg).forEach(g=>{
@@ -2322,6 +2322,12 @@ function closeActressSample(){
   const p = document.getElementById('samplepop'); if(!p) return;
   const v = p.querySelector('video'); if(v){ try{ v.pause(); }catch(e){} v.removeAttribute('src'); try{ v.load(); }catch(e){} }
   p.remove();
+}
+function actressForeignOpen(id){
+  const m = actressById[id]; if(!m) return;
+  const target = 'https://www.pornhub.com/video/search?search=' + encodeURIComponent(String(m.name).toLowerCase().replace(/ /g, '+'));
+  location.href = 'brave://open-url?url=' + encodeURIComponent(target) + '&private=true';
+  setTimeout(()=>{ if(document.visibilityState === 'visible') window.open(target, '_blank'); }, 1200);
 }
 function actressMissavOpenById(id){
   const m = actressById[id]; if(!m) return;
