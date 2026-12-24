@@ -1663,6 +1663,41 @@ function setActressSubTab(t){
   actressPlaylistDetail = null;
   const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
 }
+let actressRegion = storeGet('zukan.actressregion') || 'jp';
+if(actressRegion !== 'jp' && actressRegion !== 'foreign') actressRegion = 'jp';
+function setActressRegion(r){
+  actressRegion = r; storeSet('zukan.actressregion', r);
+  actressDetailId = null;
+  actressPlaylistDetail = null;
+  const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
+}
+function actressRegionSeg(){
+  return '<div class="seg mini" role="group" aria-label="地域切替" style="margin-left:auto">'
+    + '<button class="' + (actressRegion === 'jp'? 'on': '') + '" onclick="setActressRegion(\'jp\')">日本</button>'
+    + '<button class="' + (actressRegion === 'foreign'? 'on': '') + '" onclick="setActressRegion(\'foreign\')">海外</button>'
+    + '</div>';
+}
+function renderActressForeign(){
+  const list = (guideData && Array.isArray(guideData.actressForeign))? guideData.actressForeign: [];
+  let html = '';
+  if(!list.length) html += '<div class="small" style="margin:4px">海外リストはまだ届いていません。</div>';
+  html += '<div class="grid ' + actressMode + ' actgrid">';
+  list.forEach(m=>{
+    const q = encodeURIComponent(m.name || '');
+    const miss = 'https://missav.ws/ja/search/' + q;
+    const ph = 'https://www.pornhub.com/video/search?search=' + encodeURIComponent((m.name || '').toLowerCase().replace(/ /g, '+'));
+    html += '<figure class="work actcard"><div class="ph">' + (m.img? imgHTML(keyWork(m.img, m.name), IMG_SIZE.thumb): noPhotoHTML()) + '</div>'
+      + '<figcaption><div class="actnmrow"><div class="nm">' + esc(m.name) + '</div></div>'
+      + (m.kana? '<div class="sub">' + esc(m.kana) + '</div>': '')
+      + (m.note? '<div class="sub">' + esc(m.note) + '</div>': '')
+      + '<div style="display:flex;gap:6px;margin-top:6px">'
+      + '<a class="actrefresh" style="flex:1;text-align:center;text-decoration:none;padding:8px 2px;font-size:12px" href="' + miss + '" target="_blank" rel="noopener">missav</a>'
+      + '<a class="actrefresh" style="flex:1;text-align:center;text-decoration:none;padding:8px 2px;font-size:12px" href="' + ph + '" target="_blank" rel="noopener">Pornhub</a>'
+      + '</div></figcaption></figure>';
+  });
+  html += '</div>';
+  return { html, wiring: [], actWiring: [], actNames: [], actMembers: [] };
+}
 let actressDetailId = null;
 let actressDetailImg = null;
 let actressGenreTab = null;
@@ -2117,6 +2152,7 @@ function renderCharmActress(){
   actressById = {};
   likeItems.forEach(m=>{ actressById[m.id] = m; });
   newItems.forEach(m=>{ actressById[m.id] = m; });
+  if(actressRegion === 'foreign') return renderActressForeign();
   const subSeg = '<div class="wrrow"><div class="seg mini" role="group" aria-label="Secret切替">'
     + '<button class="' + (actressSubTab === 'today'? 'on': '') + '" onclick="setActressSubTab(\'today\')">今日のおすすめ</button>'
     + '<button class="' + (actressSubTab === 'list'? 'on': '') + '" onclick="setActressSubTab(\'list\')">女優リスト</button>'
@@ -3842,7 +3878,7 @@ function actressBackHTML(){
      sticks under the fixed header (same form as the settings
      panelnav) instead of scrolling underneath it on the
      calculator screen. */
-  return '<div style="display:flex;margin-bottom:8px;position:sticky;top:calc(var(--hdrh) + 2px);z-index:30;background:var(--tex-teal,#008080)"><button onclick="actressBack()" style="padding:7px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:14px;cursor:pointer;-webkit-touch-callout:none;user-select:none">‹ 戻る</button></div>';
+  return '<div style="display:flex;align-items:center;margin-bottom:8px;position:sticky;top:calc(var(--hdrh) + 2px);z-index:30;background:var(--tex-teal,#008080)"><button onclick="actressBack()" style="padding:7px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:14px;cursor:pointer;-webkit-touch-callout:none;user-select:none">‹ 戻る</button>' + ((typeof actressUnlocked !== 'undefined' && actressUnlocked && typeof actressRegionSeg === 'function')? actressRegionSeg(): '') + '</div>';
 }
 function renderHumor(){
   const v = $('viewHumor'); if(!v) return;
