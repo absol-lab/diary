@@ -1994,7 +1994,7 @@ const ACTRESS_PARTNER_RE = /blow ?job|deepthroat|cock|dick|\bfuck|sex|creampie|b
 function actressForeignVideoKind(v){ return ACTRESS_PARTNER_RE.test(String((v && v.title) || ''))? 'partner': 'solo'; }
 function actressForeignKindHTML(counts){
   return '<div style="display:flex;gap:8px;margin:10px 4px 4px">'
-    + [['all','全て'],['solo','1人'],['partner','対戦']].map(o=>{
+    + [['all','全て'],['solo','ソロ'],['partner','デュオ']].map(o=>{
         const on = actressForeignKind === o[0];
         return '<button class="actrefresh" style="flex:1;padding:9px 0;font-weight:' + (on? '700': '400') + ';' + (on? 'outline:2px solid #c9a227;outline-offset:-2px;': '') + '" onclick="setActressForeignKind(\'' + o[0] + '\')">' + o[1] + (counts && counts[o[0]] != null? '（' + counts[o[0]] + '）': '') + '</button>';
       }).join('')
