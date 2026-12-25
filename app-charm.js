@@ -22,7 +22,8 @@ let imgSeq = 0;
 function imgFileId(work){
 if(!work || !work.img) return '';
 if(work.img.fileId) return String(work.img.fileId);
-const m = /[?&]id=([^&]+)/.exec(String(work.img.url || ''));
+const u = String(work.img.url || '');
+const m = /[?&]id=([^&]+)/.exec(u) || /lh3\.googleusercontent\.com\/d\/([^=/?&]+)/.exec(u);
 if(!m) return '';
 try{ return decodeURIComponent(m[1]); }catch(e){ return m[1]; }
 }
@@ -32,10 +33,20 @@ if(!id) return '';
 return 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(id) + '=w' + (w || 1200);
 }
 function sizedThumbUrl(url, w){
+/* v7.537: a stored lh3 URL kept its baked-in =w1200 in grids
+   (only drive-thumbnail URLs were resized), so list cards
+   downloaded viewer-size images. Rewrite the size on lh3
+   URLs too, and turn drive-thumbnail URLs into the lh3
+   direct form (the thumbnail redirect fails in the
+   home-screen app). */
 const s = String(url||'');
-if(!w || !/^https:\/\/drive\.google\.com\/thumbnail\?/.test(s)) return s;
-if(/([?&])sz=[^&]*/.test(s)) return s.replace(/([?&])sz=[^&]*/, '$1sz=w'+w);
-return s+'&sz=w'+w;
+if(!w) return s;
+const lh = /^(https:\/\/lh3\.googleusercontent\.com\/d\/[^=/?&]+)(?:=w\d+)?/.exec(s);
+if(lh) return lh[1] + '=w' + w;
+const th = /^https:\/\/drive\.google\.com\/thumbnail\?[^#]*[?&]id=([^&]+)/.exec(s)
+  || /^https:\/\/drive\.google\.com\/thumbnail\?id=([^&]+)/.exec(s);
+if(th){ try{ return 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(decodeURIComponent(th[1])) + '=w' + w; }catch(e){ return 'https://lh3.googleusercontent.com/d/' + th[1] + '=w' + w; } }
+return s;
 }
 function workImgKey(work){
 if(!work) return 'c:';
@@ -63,17 +74,42 @@ function imgHTML(work, size){
 const id = 'im'+(++imgSeq);
 const cap = work? (work.caption||''): '';
 const cands = imgCandidates(work, size || 0);
-const img = cands.length? '<img src="'+escA(cands[0].u)+'" alt="" loading="lazy" decoding="async" data-wkey="'+escA(workImgKey(work))+'">': '';
+/* v7.537: the holder is born WITHOUT src. Native loading=lazy
+   still started 54 of 240 grid images before any scroll
+   (measured), and they competed with the visible cards.
+   data-src + the IntersectionObserver below is the gate:
+   nothing off-screen is fetched. The registry + rAF lookup
+   makes every holder self-wiring, so a call site that
+   forgets the pairing loop still loads on approach. */
+const img = cands.length? '<img data-src="'+escA(cands[0].u)+'" alt="" loading="lazy" decoding="async" data-wkey="'+escA(workImgKey(work))+'">': '';
+if(cands.length && work){
+  imgWorkRegistry[id] = work;
+  requestAnimationFrame(()=>{
+    const el = document.getElementById(id);
+    if(!el){ delete imgWorkRegistry[id]; return; }
+    if(!el._work) el._work = imgWorkRegistry[id];
+    if(imgObserver) imgObserver.observe(el); else hydrateImg(el, el._work);
+  });
+}
 return '<span class="imgholder" id="'+id+'" data-cap="'+escA(cap)+'"'+(size? ' data-size="'+size+'"': '')+'">'+img+'<span class="imgload">読み込んでいます…</span></span>';
 }
+const imgWorkRegistry = {};
 const imgObserver = ('IntersectionObserver' in window)? new IntersectionObserver(entries=>{
 entries.forEach(en=>{
 if(en.isIntersecting){
 const el = en.target; imgObserver.unobserve(el);
-hydrateImg(el, el._work);
+if(el.tagName === 'IMG'){ if(el.dataset.src && !el.getAttribute('src')){ try{ el.fetchPriority = (el.getBoundingClientRect().top > window.innerHeight)? 'low': 'auto'; }catch(e){} el.src = el.dataset.src; } }
+else hydrateImg(el, el._work);
 }
 });
-}, { rootMargin:'800px'}): null;
+}, { rootMargin:'600px'}): null;
+function wireLazyThumbs(root){
+  if(!root) return;
+  root.querySelectorAll('img.lazythumb[data-src]').forEach(img=>{
+    if(imgObserver) imgObserver.observe(img);
+    else if(!img.getAttribute('src')) img.src = img.dataset.src;
+  });
+}
 function wireDTabs(v){
 const bar = v.querySelector('.dtabs'); if(!bar) return;
 const upd = ()=>{ bar.classList.toggle('more', bar.scrollWidth - bar.clientWidth - bar.scrollLeft > 4); };
@@ -886,20 +922,18 @@ return out;
 function imgCandidates(work, sz){
 const attempts = [];
 const push = (u)=>{ if(u && !attempts.some(a=> a.u === u)) attempts.push({ t:'url', u }); };
+/* v7.537: short ladder. The old one queued w1200 and the
+   drive-thumbnail redirect behind every thumb; on any error
+   the card walked them one by one (the redirect is known to
+   fail in the home-screen app), so a bad image stayed in
+   "loading" through three doomed fetches. Sized lh3 direct,
+   then the stored URL resized, then one retry. */
 const lhSized = directThumbUrl(work, sz || 1200);
 push(lhSized);
-push(directThumbUrl(work, 1200));
 let primaryUrl = '';
 if(work && work.img && work.img.url){
-primaryUrl = sizedThumbUrl(String(work.img.url), sz);
+primaryUrl = sizedThumbUrl(String(work.img.url), sz || 1200);
 push(primaryUrl);
-push(sizedThumbUrl(String(work.img.url), 1200));
-}
-if(work && work.img && work.img.fileId){
-const du = 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(work.img.fileId) + '&sz=w' + (sz || 1200);
-push(du);
-attempts.push({ t:'drive', fid: work.img.fileId });
-if(!primaryUrl) primaryUrl = du;
 }
 const primary = lhSized || primaryUrl;
 if(primary) push(primary + (primary.indexOf('?') >= 0? '&': '?') + 'retry=1');
@@ -913,12 +947,16 @@ function keyWork(key, caption, plItem){
 }
 
 function hydrateImg(span, work){
-  if(!span) return;
+  if(!span || span._hydrated) return;
+  span._hydrated = true;
+  if(span.id) delete imgWorkRegistry[span.id];
   const cands = imgCandidates(work, +(span.dataset.size || 0) || 0).filter(c=> c.t === 'url');
   let img = span.querySelector('img');
   if(!cands.length){ span.innerHTML = noPhotoHTML(); return; }
   if(!img){ img = document.createElement('img'); img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; span.insertBefore(img, span.firstChild); }
-  let i = Math.max(0, cands.findIndex(c=> c.u === img.getAttribute('src')));
+  if((+(span.dataset.size || 0)) >= 800) img.fetchPriority = 'high';
+  else { try{ img.fetchPriority = (span.getBoundingClientRect().top > window.innerHeight)? 'low': 'auto'; }catch(e){} }
+  let i = Math.max(0, cands.findIndex(c=> c.u === (img.getAttribute('src') || img.dataset.src)));
   const settle = ()=>{ const l = span.querySelector('.imgload'); if(l) l.remove(); img.classList.add('imgok'); };
   img.onload = settle;
   img.onerror = ()=>{ i++; if(i < cands.length){ img.src = cands[i].u; } else { span.innerHTML = noPhotoHTML(); } };
@@ -2010,7 +2048,7 @@ function actressForeignVideosHTML(m){
     + '<div class="small" style="margin:4px 4px 8px;font-weight:700">作品（' + shown.length + '）</div>' + actressForeignKindHTML(counts) + '<div class="grid ' + actressMode + ' actgrid">';
   shown.forEach(p=>{ const v = p[0], vi = p[1];
     h += '<figure class="work actcard"><div class="ph" style="position:relative" onclick="actressForeignPlay(' + vi + ')">'
-      + (v.img? '<img src="https://lh3.googleusercontent.com/d/' + encodeURIComponent(v.img) + '=w400" loading="lazy" style="width:100%;height:100%;object-fit:cover" alt="">': noPhotoHTML())
+      + (v.img? '<img class="lazythumb" data-src="https://lh3.googleusercontent.com/d/' + encodeURIComponent(v.img) + '=w400" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" alt="">': noPhotoHTML())
       + '<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none"><span style="width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;padding-left:3px">▶</span></span>'
       + '</div><figcaption><div class="sub" style="white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical" onclick="actressForeignPlay(' + vi + ')">' + esc(v.title || '') + '</div>'
       + '<div class="plrow"><span class="plcode">' + esc(v.site || '') + (v.dur? ' ' + esc(v.dur): '') + '</span></div></figcaption></figure>';
@@ -2083,6 +2121,7 @@ function setActressGenreTab(t){
   const sec = actressDetailSection(m, all, mainImg, eff);
   body.innerHTML = sec.html;
   wireActressSection(body, sec);
+  wireLazyThumbs(body);
   if(typeof mqScan === 'function') mqScan();
 }
 
@@ -2407,12 +2446,14 @@ function actressProfileZoom(){
   pop.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.94);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);box-sizing:border-box';
   const big = document.createElement('img');
   big.style.cssText = 'max-width:100%;height:calc(100dvh - 190px);max-height:calc(100dvh - 190px);object-fit:contain;border-radius:10px;flex:0 1 auto;min-height:0';
+  big.fetchPriority = 'high';
   big.src = 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(cur) + '=w1200';
   const row = document.createElement('div');
   row.style.cssText = 'display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;width:100%;max-width:100%;margin-top:10px;padding:6px 2px;box-sizing:border-box;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;flex:0 0 auto';
   all.forEach(g=>{
     const t = document.createElement('img');
-    t.src = 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(g) + '=w200';
+    t.className = 'lazythumb'; t.loading = 'lazy'; t.decoding = 'async';
+    t.dataset.src = 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(g) + '=w200';
     t.style.cssText = 'width:64px;height:64px;object-fit:cover;border-radius:8px;flex:0 0 auto;cursor:pointer;border:2px solid ' + (g === cur? '#fff': 'transparent');
     t.addEventListener('click', ev=>{ ev.stopPropagation(); cur = g; big.src = 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(g) + '=w1200'; row.querySelectorAll('img').forEach(x=> x.style.borderColor = 'transparent'); t.style.borderColor = '#fff'; counter.textContent = (all.indexOf(g) + 1) + ' / ' + all.length; });
     row.appendChild(t);
@@ -2421,6 +2462,7 @@ function actressProfileZoom(){
   counter.style.cssText = 'color:#fff;font-size:13px;margin-top:8px;flex:0 0 auto';
   counter.textContent = (all.indexOf(cur) + 1) + ' / ' + all.length;
   pop.appendChild(big); pop.appendChild(counter); pop.appendChild(row);
+  wireLazyThumbs(row);
   const sel = row.children[all.indexOf(cur)]; if(sel) setTimeout(()=> sel.scrollIntoView({ inline: 'center', block: 'nearest' }), 50);
   pop.addEventListener('click', closeActressProfileZoom);
   document.body.appendChild(pop);
@@ -2451,7 +2493,7 @@ function renderActressForeignToday(subSeg){
   picks.forEach((p, pi)=>{
     const v = p.v;
     html += '<figure class="work actcard"><div class="ph" style="position:relative" onclick="actressForeignTodayPlay(' + pi + ')">'
-      + (v.img? '<img src="https://lh3.googleusercontent.com/d/' + encodeURIComponent(v.img) + '=w400" loading="lazy" style="width:100%;height:100%;object-fit:cover" alt="">': noPhotoHTML())
+      + (v.img? '<img class="lazythumb" data-src="https://lh3.googleusercontent.com/d/' + encodeURIComponent(v.img) + '=w400" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" alt="">': noPhotoHTML())
       + '<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none"><span style="width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;padding-left:3px">▶</span></span>'
       + '</div><figcaption><div class="sub" style="white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical" onclick="actressForeignTodayPlay(' + pi + ')">' + esc(v.title || '') + '</div>'
       + '<div class="plwho">' + esc(p.m.name) + '</div>'
@@ -4188,6 +4230,7 @@ function renderHumor(){
   /* v5.82.33: the reading tabs carry guide figures — wire their
      tap-to-enlarge the same way the guide and biz views do. */
   wireBizFigs(v);
+  wireLazyThumbs(v);
 }
 /* v5.82.145: the 時代 page opens with a portrait of the era
    itself (his call — renamed from 時事， opening line his).
