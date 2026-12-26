@@ -700,7 +700,7 @@ function renderListForm() {
     + '<button class="tdfopt" onclick="lfSortScreen()"><span class="lb">ToDoの並び順</span><span class="vl">' + SORT_LABEL[lf.sort] + '</span><span class="chev">›</span></button>'
     + '</div></div>');
   const inp = $('lfname'); inp.addEventListener('input', function () { lf.name = inp.value; });
-  setTimeout(function () { inp.focus(); }, 80);
+  if(!lf.noFocus) setTimeout(function () { inp.focus(); }, 80); lf.noFocus=false;
 }
 function lfPosToggle() { lf.pos = lf.pos === 'first' ? 'last' : 'first'; renderListForm(); }
 function lfFolderScreen() {
@@ -717,11 +717,10 @@ function lfFolderScreen() {
 }
 function lfPickFolder(id) { lf.folderId = id; renderListForm(); }
 function lfSortScreen() {
-  TDOK = null;
-  const opt = function (key, sub) { return '<button class="tdfopt" onclick="lfPickSort(\'' + key + '\')"><span class="lb">' + SORT_LABEL[key] + (sub ? '<span class="tdfsub">' + sub + '</span>' : '') + '</span>' + (lf.sort === key ? '<span class="chk">✓</span>' : '') + '</button>'; };
-  tdOpen(tdHead('並び順の選択', false, 'renderListForm()') + '<div class="tdfbody"><div class="tdfcard">'
-    + opt('custom', '手動で並び替え') + opt('dueDesc', '') + opt('dueAsc', '') + opt('color', '') + opt('priceDesc', '') + opt('priceAsc', '') + opt('priceKnown', '') + opt('createdDesc', '') + opt('createdAsc', '')
-    + '</div></div>');
+  const keys=['custom','dueDesc','dueAsc','color','priceDesc','priceAsc','priceKnown','createdDesc','createdAsc'];
+  openWheelSheet({ title:'並び順の選択', current:lf.sort,
+    items:keys.map(k=>({ value:k, label:SORT_LABEL[k], sub:(k==='custom'?'手動で並び替え':'') })),
+    onDone:function(k){ lf.sort=k; lf.noFocus=true; renderListForm(); } });
 }
 function lfPickSort(key) { lf.sort = key; renderListForm(); }
 function saveListForm() {
@@ -763,10 +762,10 @@ function openTodoAddForm() {
   renderTodoForm();
 }
 function tfListScreen() {
-  TDOK = null;
-  tdOpen(tdHead('入れるリスト', false, 'renderTodoForm()') + '<div class="tdfbody"><div class="tdfcard">'
-    + listsInFolder(tf.folderId).map(function (l) { return '<button class="tdfopt" onclick="tfPickList(' + l.id + ')"><span class="lb">' + esc(l.name) + '</span>' + (tf.listId === l.id ? '<span class="chk">✓</span>' : '') + '</button>'; }).join('')
-    + '</div></div>');
+  const lists=listsInFolder(tf.folderId); if(!lists.length) return;
+  openWheelSheet({ title:'入れるリスト', current:tf.listId,
+    items:lists.map(function (l) { return { value:l.id, label:l.name }; }),
+    onDone:function(id){ tf.listId=id; renderTodoForm(); } });
 }
 function tfPickList(id) { tf.listId = id; renderTodoForm(); }
 function openTodoEditForm(id) {
@@ -934,42 +933,41 @@ function undoOnceSort() {
   todoSortUndo = null; try { localStorage.removeItem('diaryStandalone.sortUndo.v1'); } catch (e) {}
   touchTodo(); renderTodo();
 }
-function sortPageItems() {
-  const c = curContainer(); if (!c) return [];
-  const fix = function (mode) { return function () { c.obj.sort = mode; touchTodo(); renderTodo(); }; };
-  const once = function (mode) { return function () { todoSortUndo = { listId: c.obj.id, ids: c.items.map(function (t) { return t.id; }) }; try { localStorage.setItem('diaryStandalone.sortUndo.v1', JSON.stringify(todoSortUndo)); } catch (e) {} reorderGlobal(sortTodos(c.items, mode)); touchTodo(); renderTodo(); }; };
-  const cur = c.obj.sort;
-  const items = [
-    { title: '並び順を固定' },
-    { label: SORT_LABEL.dueDesc, check: cur === 'dueDesc', fn: fix('dueDesc') },
-    { label: SORT_LABEL.dueAsc, check: cur === 'dueAsc', fn: fix('dueAsc') },
-    { label: '色別', check: cur === 'color', fn: fix('color') },
-    { label: SORT_LABEL.priceDesc, check: cur === 'priceDesc', fn: fix('priceDesc') },
-    { label: SORT_LABEL.priceAsc, check: cur === 'priceAsc', fn: fix('priceAsc') },
-    { label: SORT_LABEL.priceKnown, check: cur === 'priceKnown', fn: fix('priceKnown') },
-    { label: SORT_LABEL.createdDesc, check: cur === 'createdDesc', fn: fix('createdDesc') },
-    { label: SORT_LABEL.createdAsc, check: cur === 'createdAsc', fn: fix('createdAsc') },
-    { label: 'カスタム', check: cur === 'custom', fn: fix('custom') },
-    { title: '一度だけ並び替え' },
-    { label: SORT_LABEL.dueDesc, fn: once('dueDesc') },
-    { label: SORT_LABEL.dueAsc, fn: once('dueAsc') },
-    { label: '色別', fn: once('color') },
-    { label: SORT_LABEL.priceDesc, fn: once('priceDesc') },
-    { label: SORT_LABEL.priceAsc, fn: once('priceAsc') },
-    { label: SORT_LABEL.priceKnown, fn: once('priceKnown') },
-    { label: SORT_LABEL.createdDesc, fn: once('createdDesc') },
-    { label: SORT_LABEL.createdAsc, fn: once('createdAsc') }
-  ];
-  if (todoSortUndo && todoSortUndo.listId === c.obj.id) items.unshift({ label: '並び替えを元に戻す', fn: undoOnceSort });
-  return items;
+let tdSortMode='fix';
+function tdSortModeSet(m){ tdSortMode=m; document.querySelectorAll('.dpwheel-seg button').forEach(b=>b.classList.toggle('on',b.dataset.m===m)); }
+function openSortPop(anchor) {
+  const c=curContainer(); if(!c) return;
+  tdSortMode='fix';
+  const keys=['dueDesc','dueAsc','color','priceDesc','priceAsc','priceKnown','createdDesc','createdAsc','custom'];
+  const extra='<div class="dpwheel-seg" role="group" aria-label="並び替えの効き方">'
+    +'<button type="button" data-m="fix" class="on" onclick="tdSortModeSet(\'fix\')">並び順を固定</button>'
+    +'<button type="button" data-m="once" onclick="tdSortModeSet(\'once\')">一度だけ</button></div>'
+    +((todoSortUndo && todoSortUndo.listId===c.obj.id)
+      ? '<button type="button" class="dpwheel-extra-btn" onclick="closeSheet();undoOnceSort()">並び替えを元に戻す</button>' : '');
+  openWheelSheet({ title:'並び替え', current:c.obj.sort, extraHTML:extra,
+    items:keys.map(k=>({ value:k, label:SORT_LABEL[k] })),
+    onDone:function(mode){
+      const cc=curContainer(); if(!cc) return;
+      if(tdSortMode==='once'){
+        if(mode==='custom') return; /* once+custom = no reorder, not a fixed save */
+        const sorted=sortTodos(cc.items, mode);
+        if(sorted.every(function(t,i){ return t.id===cc.items[i].id; })) return;
+        todoSortUndo={ listId:cc.obj.id, ids:cc.items.map(function(t){return t.id;}) };
+        try{ localStorage.setItem('diaryStandalone.sortUndo.v1', JSON.stringify(todoSortUndo)); }catch(e){}
+        reorderGlobal(sorted);
+      } else {
+        if(cc.obj.sort===mode) return;
+        cc.obj.sort=mode;
+      }
+      touchTodo(); renderTodo();
+    } });
 }
-function openSortPop(anchor) { tdPopShow(anchor, sortPageItems()); }
 function listPopItems(l) {
   const items = [];
   if (isPriceFolder(folderById(l.folderId)) || isPriceList(l)) items.push({ label: '全件再チェック', fn: function () { requestPriceCheck(); } });
   items.push(
     { label: 'リスト名を編集', fn: function () { openRename('list', l.id); } },
-    { label: '並び替え', chev: true, fn: function () { tdPopShow(null, sortPageItems()); } },
+    { label: '並び替え', chev: true, fn: function () { openSortPop(null); } },
     { label: '全てを完了済みに', fn: function () { setAllDone(true); } },
     { label: '全てを未完了に', fn: function () { setAllDone(false); } },
     { label: 'Todoをまとめて登録', fn: openBulkRegister },
@@ -1107,17 +1105,19 @@ function bulkColor() {
 function bulkColorPick(col) { selTodos().forEach(function (t) { t.color = col; }); touchTodo(); tdClose(); renderTodo(); }
 function bulkMove() {
   if (!todoSel.size) return;
-  TDOK = null;
-  let rows = TodoDB.folders.map(function (f) {
-    return listsInFolder(f.id).map(function (l) { return '<button class="tdfopt" onclick="bulkMoveTo(\'list\',' + l.id + ')"><span class="lb">' + esc(l.name) + '<span class="tdfsub">' + esc(f.name) + '</span></span></button>'; }).join('');
-  }).join('');
-  rows += topLists().map(function (l) { return '<button class="tdfopt" onclick="bulkMoveTo(\'list\',' + l.id + ')"><span class="lb">' + esc(l.name) + '<span class="tdfsub">最上位</span></span></button>'; }).join('');
-  tdOpen(tdHead('移動先を選択', false) + '<div class="tdfbody"><div class="tdfcard">' + rows + '</div></div>');
+  const items=[];
+  TodoDB.folders.forEach(function (f) {
+    listsInFolder(f.id).forEach(function (l) { items.push({ value:l.id, label:l.name, sub:f.name }); });
+  });
+  topLists().forEach(function (l) { items.push({ value:l.id, label:l.name, sub:'最上位' }); });
+  if(!items.length) return;
+  openWheelSheet({ title:'移動先を選択', current:items[0].value, items:items,
+    onDone:function(id){ bulkMoveTo('list', id); } });
 }
 function bulkMoveTo(kind, id) {
   const l = listById(id); if (!l) return;
   selTodos().forEach(function (t) { t.listId = id; t.folderId = l.folderId; });
-  touchTodo(); tdClose(); exitEdit();
+  touchTodo(); tdClose(); exitEdit(); renderTodo();
 }
 function bulkDup() {
   if (!todoSel.size) return;

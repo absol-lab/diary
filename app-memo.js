@@ -198,10 +198,11 @@ function openMemoNoteMenu(id){
     '<button class="sheetbtn" onclick="closeSheet()">キャンセル</button>');
 }
 function openMemoMoveMenu(id){
-  let html='<h3>移動先のフォルダ</h3><button class="sheetbtn" onclick="memoMoveMemo(\''+id+'\',null)">未分類</button>';
-  (MemoDB.folders||[]).slice().sort((a,b)=> (a.createdAt||'').localeCompare(b.createdAt||'')).forEach(f=>{ html+='<button class="sheetbtn" onclick="memoMoveMemo(\''+id+'\',\''+f.id+'\')">'+esc(f.name)+'</button>'; });
-  html+='<button class="sheetbtn" onclick="closeSheet()">キャンセル</button>';
-  openSheet(html);
+  const m=memoById(id);
+  const folders=(MemoDB.folders||[]).slice().sort((a,b)=> (a.createdAt||'').localeCompare(b.createdAt||''));
+  openWheelSheet({ title:'移動先のフォルダ', current:(m?memoEffFolderId(m):null)||'',
+    items:[{ value:'', label:'未分類' }].concat(folders.map(f=>({ value:f.id, label:f.name }))),
+    onDone:fid=>memoMoveMemo(id, fid||null) });
 }
 function memoTogglePin(id){ const m=memoById(id); if(!m) return; m.pinned=!m.pinned; touchMemo(); }
 function memoMoveMemo(id, fid){

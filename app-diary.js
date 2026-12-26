@@ -5,12 +5,12 @@ let selectedYear = (()=>{ const ys=visibleEntries().map(e=>+e.date.slice(0,4)); 
 function openYearSheet(){
   const years=Array.from(new Set(visibleEntries().map(e=>+e.date.slice(0,4)))).sort((a,b)=>b-a);
   const cy=new Date().getFullYear(); if(!years.includes(cy)) years.unshift(cy);
-  let html='<h3>年を選ぶ</h3>';
-  years.forEach(y=>{ html+='<button class="yearitem'+(y===selectedYear?' on':'')+'" onclick="pickYear('+y+')">'+y+'年</button>'; });
-  html+='<button class="sheetbtn" onclick="closeSheet()">閉じる</button>';
-  openSheet(html);
+  const counts={}; visibleEntries().forEach(e=>{ const y=+e.date.slice(0,4); counts[y]=(counts[y]||0)+1; });
+  openWheelSheet({ title:'年を選ぶ', current:selectedYear,
+    items:years.map(y=>({ value:y, label:y+'年', sub:(counts[y]||0)+'件' })),
+    onDone:y=>pickYear(+y) });
 }
-function pickYear(y){ selectedYear=y; closeSheet(); renderList(); }
+function pickYear(y){ selectedYear=y; renderList(); }
 function entryCardHTML(e){
   const d=parseDateStr(e.date); const dow=d?DOW[d.getDay()]:'';
   const dowCls = d ? (d.getDay()===6?'sat':(d.getDay()===0?'sun':'')) : '';

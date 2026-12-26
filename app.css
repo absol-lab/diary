@@ -740,12 +740,12 @@
   }
   .overlay.open { display: flex; animation: ovfade .25s ease-out; }
   .overlay.open .sheet { animation: recpickup .24s ease-out; }
-  .overlay.closing { animation: ovfadeout .24s ease-in forwards; }
+  .overlay.closing { animation: ovfadeout .24s ease-in forwards; pointer-events:none; }
   .overlay.closing .sheet { animation: recpickdown .24s ease-in forwards; }
   @keyframes ovfade { from { opacity: 0; } to { opacity: 1; } }
   @keyframes ovfadeout { from { opacity: 1; } to { opacity: 0; } }
-  @keyframes recpickup { from { transform: translateY(46px); opacity: .4; } to { transform: none; opacity: 1; } }
-  @keyframes recpickdown { from { transform: none; opacity: 1; } to { transform: translateY(46px); opacity: .4; } }
+  @keyframes recpickup { from { transform: translateY(46px); } to { transform: none; } }
+  @keyframes recpickdown { from { transform: none; } to { transform: translateY(46px); } }
   @keyframes toastIn { from { opacity: 0; transform: translate(-50%,8px); } to { opacity: 1; transform: translate(-50%,0); } }
   @keyframes lbFade { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
   @keyframes lbScrim { from { opacity: 0; } to { opacity: 1; } }
@@ -764,6 +764,28 @@
   .sheetbtn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
   .yearitem { display: block; width: 100%; text-align: center; padding: 14px; font-size: calc(var(--fs) * 1.05); border-radius: 12px; }
   .yearitem.on { background: var(--card); font-weight: 700; }
+
+  /* v7.539 wheel picker: Popcorn .recpick dimensions transplanted
+     (180/36/72, gold band), Damplow colours (生成り + gold-brown). */
+  #sheet.dpwheel-sheet { background:#ECE0CC !important; color:#2B2118 !important; border:none; border-top:3px solid #D99A16; border-radius:18px 18px 0 0 !important; box-shadow:none; font-family:var(--uifont); padding:8px 14px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .dpwheel-grab { width:40px; height:4px; border-radius:999px; background:#D99A16; margin:2px auto 6px; }
+  .dpwheel-head { display:flex; align-items:center; justify-content:space-between; }
+  .dpwheel-head h3 { margin:2px 0 4px; font-size:14px; text-align:left; color:#2B2118; }
+  .dpwheel-done { background:none; border:none; font:inherit; font-size:15px; font-weight:800; color:#8A5E00; cursor:pointer; padding:10px 6px 10px 18px; margin:-6px -6px -6px 0; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+  .dpwheel-wrap { position:relative; margin-top:2px; }
+  .dpwheel-band { position:absolute; left:0; right:0; top:72px; height:36px; border-top:1.5px solid #D99A16; border-bottom:1.5px solid #D99A16; pointer-events:none; }
+  .dpwheel { height:180px; overflow-y:auto; overscroll-behavior:contain; scroll-snap-type:y mandatory; padding:72px 0; box-sizing:border-box; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .dpwheel::-webkit-scrollbar { display:none; }
+  .dpwheel-item { height:36px; color:rgba(43,33,24,.72); scroll-snap-align:center; display:flex; align-items:center; justify-content:center; gap:6px; font-size:14px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; padding:0 8px; box-sizing:border-box; }
+  .dpwheel-item .dpwheel-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dpwheel-item.on { font-size:15px; font-weight:800; color:#8A5E00; }
+  .dpwheel-sub { opacity:.55; font-size:.82em; font-weight:400; flex:none; }
+  .dpwheel-seg { display:flex; gap:6px; padding:4px 0 2px; }
+  .dpwheel-seg button { flex:1; border-radius:999px !important; background:#FFF8EA; color:#2B2118; border:1.5px solid rgba(43,33,24,.35); border-radius:999px; font:inherit; font-size:12.5px; font-weight:700; padding:6px 11px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+  .dpwheel-seg button.on { background:#D99A16; border-color:#D99A16; color:#190A05; }
+  .dpwheel-extra-btn { display:block; width:100%; text-align:center; padding:10px; margin-top:6px; background:#FFF8EA; border:1px solid rgba(43,33,24,.3); border-radius:12px; font:inherit; font-size:13.5px; color:#2B2118; cursor:pointer; }
+  .dpwheel-open-btn { display:inline-flex; align-items:center; gap:6px; }
+
   /* ---------- home (生活ハブの玄関, v2.56) ----------
      v2.58: ホームだけ独自フォーマット（ドット文字・四角い硬い影のカード・
      テーマ無視の固定パレット）で浮いていたので、他画面と同じ型に揃えた。

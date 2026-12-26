@@ -263,8 +263,8 @@ function openSheet(html){
      responsive; closeSheet resumes it. */
   try{ if(window.HVWorld && HVWorld.setActive) HVWorld.setActive(false); }catch(e){}
   if (sheetCloseTimer) { clearTimeout(sheetCloseTimer); sheetCloseTimer = null; }
-  const ov = $('overlay'); ov.classList.remove('closing');
-  $('sheet').innerHTML = html; ov.classList.add('open');
+  const ov = $('overlay'); ov.classList.remove('closing'); ov.style.zIndex='';
+  const sh=$('sheet'); sh.classList.remove('dpwheel-sheet'); sh.innerHTML = html; ov.classList.add('open');
 }
 function closeSheet(){
   const ov = $('overlay'); if (!ov.classList.contains('open')) return;
@@ -283,10 +283,70 @@ function closeSheet(){
        window.HVWorld && HVWorld.setActive) HVWorld.setActive(true);
   }catch(e){}
   if (sheetPendingResolve) { const r = sheetPendingResolve; sheetPendingResolve = null; r(false); }
+  dpWheelState=null; ov.style.zIndex='';
   ov.classList.add('closing');
   if (sheetCloseTimer) clearTimeout(sheetCloseTimer);
-  sheetCloseTimer = setTimeout(function () { ov.classList.remove('open'); ov.classList.remove('closing'); $('sheet').innerHTML = ''; sheetCloseTimer = null; }, 250);
+  sheetCloseTimer = setTimeout(function () { ov.classList.remove('open'); ov.classList.remove('closing'); const sh=$('sheet'); sh.innerHTML=''; sh.classList.remove('dpwheel-sheet'); sheetCloseTimer = null; }, 250);
 }
+
+/* v7.539 (Shoma 2026-12-26): bottom-sheet wheel picker,
+   transplanted from Popcorn's sort sheet source (.recpick:
+   180px drum, 36px rows, 72px padding, gold band, grab,
+   title left / 完了 right, backdrop tap cancels) -- not a
+   screenshot imitation. Form is the reference; colours are
+   Damplow's (生成り sheet, gold-brown accent). Centre row
+   between the gold lines is the selection; 完了 confirms,
+   backdrop tap cancels without applying. */
+let dpWheelState=null;
+function openWheelSheet(opts){
+  let items=(opts.items||[]).slice(); if(!items.length) return;
+  let idx=items.findIndex(it=>String(it.value)===String(opts.current));
+  if(idx<0){ /* unknown saved value: keep it as an item so 開いて完了 changes nothing */
+    items.unshift({ value:opts.current, label:String(opts.currentLabel||opts.current) }); idx=0; }
+  const drumH=Math.min(180,Math.max(108,items.length*36)), pad=(drumH-36)/2;
+  dpWheelState={ items:items, sel:idx, onDone:opts.onDone||null, lockUntil:0 };
+  const html='<div class="dpwheel-grab"></div>'
+    +'<div class="dpwheel-head"><h3>'+esc(opts.title||'選ぶ')+'</h3>'
+    +'<button type="button" class="dpwheel-done" onclick="dpWheelDone()">完了</button></div>'
+    +(opts.extraHTML||'')
+    +'<div class="dpwheel-wrap"><div class="dpwheel-band" style="top:'+pad+'px"></div>'
+    +'<div class="dpwheel" id="dpwheel" role="listbox" aria-label="'+escA(opts.title||'選ぶ')+'" style="height:'+drumH+'px;padding:'+pad+'px 0">'
+    +items.map((it,i)=>'<div class="dpwheel-item'+(i===idx?' on':'')+'" role="option" aria-selected="'+(i===idx)+'" data-i="'+i+'" onclick="dpWheelTap('+i+')"><span class="dpwheel-label">'+esc(it.label)+'</span>'+(it.sub?'<span class="dpwheel-sub">'+esc(it.sub)+'</span>':'')+'</div>').join('')
+    +'</div></div>';
+  openSheet(html);
+  const ov=$('overlay'); ov.style.zIndex='130'; /* above todo form overlay too */
+  $('sheet').classList.add('dpwheel-sheet');
+  const w=$('dpwheel'); if(!w) return;
+  w.scrollTop=idx*36;
+  w.addEventListener('scroll',()=>{
+    if(!dpWheelState || Date.now()<dpWheelState.lockUntil) return;
+    const i2=Math.max(0,Math.min(dpWheelState.items.length-1,Math.round(w.scrollTop/36)));
+    if(i2===dpWheelState.sel) return;
+    dpWheelState.sel=i2;
+    w.querySelectorAll('.dpwheel-item').forEach(el=>{
+      const on=+el.dataset.i===i2; el.classList.toggle('on',on); el.setAttribute('aria-selected',on);
+    });
+  },{passive:true});
+}
+function dpWheelTap(i){
+  const w=$('dpwheel'); if(!w||!dpWheelState) return;
+  dpWheelState.sel=i; dpWheelState.lockUntil=Date.now()+650;
+  w.querySelectorAll('.dpwheel-item').forEach(el=>{
+    const on=+el.dataset.i===i; el.classList.toggle('on',on); el.setAttribute('aria-selected',on);
+  });
+  w.scrollTo({top:i*36,behavior:'smooth'});
+}
+function dpWheelDone(){
+  if(!dpWheelState) { closeSheet(); return; }
+  const st=dpWheelState, w=$('dpwheel');
+  /* flick-then-done: centre row at press time wins, unless a tap is animating */
+  const idx=(w && Date.now()>=st.lockUntil)
+    ? Math.max(0,Math.min(st.items.length-1,Math.round(w.scrollTop/36))) : st.sel;
+  const it=st.items[idx];
+  closeSheet();
+  if(it && st.onDone) st.onDone(it.value);
+}
+
 function sheetConfirm(title, msg, okLabel, danger){
   return new Promise((resolve)=>{
     sheetPendingResolve = resolve;
