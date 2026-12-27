@@ -195,6 +195,21 @@
 #view-charm .witname { font-family: inherit; font-size:15.5px; color:var(--text); }
 #view-charm .witline { font-size:13px; line-height:1.6; color:var(--muted); margin-top:4px; }
 #view-charm .witex { font-size:12.5px; line-height:1.55; color:var(--muted); margin-top:5px; }
+/* v7.541: 海鮮丼の図。色はDamplowの変数だけ（生成り・金の線のコピーなし） */
+#view-charm .kaisfig { margin:10px 0; padding:12px 14px; background:var(--bg2); border-radius:10px; }
+#view-charm .kaisgrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+#view-charm .kaiscard { border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+#view-charm .kaiscard.hot { border-color:var(--accent); background:var(--card2); }
+#view-charm .kaisart { display:block; width:100%; height:auto; margin:2px 0 6px; }
+#view-charm .kaist { font-size:16px; font-weight:700; color:var(--text); margin-bottom:6px; }
+#view-charm .kaistag { font-size:10.5px; font-weight:700; color:var(--bg); background:var(--accent); border-radius:999px; padding:1px 8px; margin-left:8px; vertical-align:2px; }
+#view-charm .kaiscard ul { margin:0; padding-left:18px; font-size:13px; line-height:1.65; color:var(--text); }
+#view-charm .kaisflow { display:flex; flex-direction:column; align-items:stretch; gap:2px; margin-top:12px; text-align:center; }
+#view-charm .kaisflow span { border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:13px; color:var(--text); }
+#view-charm .kaisflow b { color:var(--accent); }
+#view-charm .kaisssrc { font-size:12.5px; color:var(--muted); }
+#view-charm .kaisssrc a { color:var(--accent); }
+@media (max-width:360px){ #view-charm .kaisgrid { grid-template-columns:1fr; } }
 #view-charm .nrvfig { margin:10px 0; padding:12px 14px; background:var(--bg2); border-radius:10px; }
 #view-charm .nrvfig svg { display:block; width:100%; height:auto; }
 #view-charm .nrvfig svg text { font-family: inherit; fill:var(--text); }

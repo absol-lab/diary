@@ -1218,8 +1218,9 @@ function charmSetSec(tabKey, i){
   if(row) row.querySelectorAll('.gsec').forEach(b=> b.classList.toggle('on', +b.dataset.csec === i));
   const host = $('charmsecbody');
   if(host){ host.innerHTML = items[i].build(); wireBizFigs(host); }
+  const onBtn = document.querySelector('.charmsecrow .gsec.on'); if(onBtn && onBtn.scrollIntoView) onBtn.scrollIntoView({ block:'nearest', inline:'center' });
 }
-function charmChapterNavHTML(ch, tabKey, skip){
+function charmChapterNavHTML(ch, tabKey, skip, extraItems){
   let h = '';
   if(ch.lead) h += '<p class="bodytext">' + guideLinkHTML(ch.lead) + '</p>';
   if(ch.leadFigs) h += bizFigsHTML(ch.leadFigs);
@@ -1228,6 +1229,7 @@ function charmChapterNavHTML(ch, tabKey, skip){
     if(sk) return { label: charmSecLabel(sec.h), build: ()=> '<button class="charmxref" onclick="setCharmTab(\'' + sk.tab + '\')">' + esc(sec.h || '') + '<span class="charmxrefgo">「' + sk.label + '」タブで読む ›</span></button>' };
     return { label: charmSecLabel(sec.h), build: ()=> charmSecHTML(sec) };
   });
+  if(Array.isArray(extraItems)) items.push.apply(items, extraItems);
   if(items.length) h += charmSubNavHTML(tabKey, items);
   return h;
 }
@@ -1378,11 +1380,35 @@ function renderCharmCultivation(){
    2026-12-01) — the premises he acts on, reached in Social Labo:
    決める／自分を守る／見る／振る舞う, 12 items as 型+根拠.
    Data: production.json charmChapters guide-ch-mindset. */
+/* v7.541 (Shoma 2026-12-27 11:06: 「マインドセットかな」):
+   海鮮丼 note の節をマインドセットの最後に足す。章データ本体は
+   production.json 側なので、ここでは節を1枚だけ差し込む。
+   著者の実績主張は未検証なので事実として書かない。 */
+function mindsetKaisendonHTML(){
+  let h = '<h3 class="subhead">海鮮丼——素材を盛る勝ち筋</h3>';
+  h += '<p class="bodytext bizp kaisssrc">出典は下のリンク。著者の実績の主張は未検証なので、ここでは物差しとしてだけ置く。</p>';
+  h += '<p class="bodytext bizp">「真面目な凡人は寿司を握ろうとし、狡い強者は海鮮丼を売る」。絵でも同じで、型と理論に神経をすり減らす前に、自分から溢れている素材——毎日描く手、目、集める量、作る速度——を盛る丼を先に決める。量が質を作り、寿司は後から付いてくる。</p>';
+  const sushiSvg = '<svg class="kaisart" viewBox="0 0 120 54" aria-hidden="true"><ellipse cx="34" cy="40" rx="26" ry="10" fill="var(--card2)" stroke="var(--line)"/><rect x="12" y="22" width="44" height="14" rx="7" fill="var(--accent)" opacity=".55"/><ellipse cx="86" cy="40" rx="26" ry="10" fill="var(--card2)" stroke="var(--line)"/><rect x="64" y="22" width="44" height="14" rx="7" fill="var(--accent)" opacity=".8"/></svg>';
+  const bowlSvg = '<svg class="kaisart" viewBox="0 0 120 54" aria-hidden="true"><path d="M18 24h84c-3 16-18 26-42 26S21 40 18 24z" fill="var(--card2)" stroke="var(--accent)" stroke-width="2"/><circle cx="38" cy="20" r="10" fill="var(--accent)"/><circle cx="60" cy="14" r="11" fill="var(--accent)" opacity=".7"/><circle cx="82" cy="20" r="10" fill="var(--accent)" opacity=".45"/><circle cx="50" cy="24" r="7" fill="var(--text)" opacity=".35"/><circle cx="72" cy="24" r="7" fill="var(--text)" opacity=".2"/></svg>';
+  h += '<div class="kaisfig">'
+    + '<div class="kaisgrid">'
+    + '<div class="kaiscard"><div class="kaist">寿司</div>' + sushiSvg + '<ul><li>技術勝負</li><li>神経がすり減る</li><li>毎日100%が要る</li></ul></div>'
+    + '<div class="kaiscard hot"><div class="kaist">海鮮丼<span class="kaistag">勝ち筋</span></div>' + bowlSvg + '<ul><li>素材を盛れば完成</li><li>大変な日でも出せる</li><li>盛るほど人が集まる</li></ul></div>'
+    + '</div>'
+    + '<div class="kaisflow"><span>溢れている素材</span><b>↓</b><span>苦痛のない形で擦り続ける</span><b>↓</b><span>量が質を作る</span><b>↓</b><span>寿司も握れる</span></div>'
+    + '</div>';
+  h += '<p class="bodytext bizp">理論は要らないのではない。量を出す方向を建設的にするためのものだ。勝負の主体は海鮮丼で、寿司はここぞという時に握る。</p>';
+  h += '<div class="nrvmemo"><div class="nrvmt">最後の問い</div><div class="nrvml">自分にとっての海鮮丼は何か。簡単に作れる丼はなんだろうか。</div></div>';
+  h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://note.com/nutridr/n/ncc2b48ba9a47" target="_blank" rel="noopener">nutridr「真面目な凡人は寿司を握ろうとし、狡い強者は海鮮丼を売る」</a>（2026-12-22）↗</p>';
+  return h;
+}
 function renderCharmMindset(){
   const ch = charmChapterById('guide-ch-mindset');
   if(!ch) return { html: charmLoadingHTML(), wiring: [] };
   bizFigStore = [];
-  return { html: charmChapterNavHTML(ch, 'mindset', null), wiring: [] };
+  const hasKais = (ch.sections || []).some(sec=> String(sec.h || '').includes('海鮮丼'));
+  const extra = hasKais? []: [{ label:'素材を盛る', build: mindsetKaisendonHTML }];
+  return { html: charmChapterNavHTML(ch, 'mindset', null, extra), wiring: [] };
 }
 /* v5.82.204 (his call via Social Labo, 2026-12-05): the Dan Koe
    full text leaves the mindset stock and becomes its own tab,
