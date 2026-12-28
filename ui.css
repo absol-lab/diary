@@ -1974,6 +1974,9 @@ body.gbmode .srow{
   border-bottom:1px solid #241610 !important;
   box-shadow:inset 0 -2px 0 rgba(125,95,63,.35) !important; }
 body.gbmode .packing-title{ color:#efe3d0 !important; }
+body.gbmode #view-packing .packingname{ background:#3d2a1a !important; color:#efe3d0 !important; }
+body.gbmode #view-packing .packingcat{ color:#e2d0ae !important; }
+body.gbmode #view-packing .packingrow.done .packingname{ color:#b89a72 !important; }
 /* v7.477 packing rows follow Todo: divider from the name's
    left edge in the same dark groove colour, check border
    stays the brighter muted cream instead of dull brown. */
@@ -1992,9 +1995,12 @@ body:not(.gbmode) #view-packing .packing-count{
   color:#202020 !important;
 }
 body:not(.gbmode) #view-packing .packingrow{
-  background:#c0c0c0 !important;
+  background:var(--tex-paper) !important;
   background-image:none !important;
   color:#000 !important;
+}
+body:not(.gbmode) #view-packing .packingname{
+  background:#c0c0c0 !important;
 }
 body:not(.gbmode) #view-packing .packingrow::after{
   background:#808080 !important;
@@ -2005,7 +2011,7 @@ body:not(.gbmode) #view-packing .packingname{
 body:not(.gbmode) #view-packing .packingrow.done .packingname{
   color:#404040 !important;
 }
-body:not(.gbmode) #view-packing .packingcheck{
+body:not(.gbmode) #view-packing .packingcheck::before{
   border-color:#404040 !important;
 }
 body:not(.gbmode) #view-packing .packingdel{

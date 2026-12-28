@@ -161,7 +161,7 @@ function renderPacking() {
   const items = packingItems();
   const doneCount = items.filter(function (it) { return it.done; }).length;
   const count = $('packingcount');
-  if (count) count.textContent = items.length ? (doneCount + ' / ' + items.length) : '';
+  if (count) count.textContent = items.length ? (doneCount + ' / ' + items.length + (doneCount === items.length ? ' 全部そろった。行ってらっしゃい。' : '')) : '';
   let html = '';
   if (!items.length) {
     html += '<div class="packingempty">持ち物がまだないよ。下から追加してね。</div>';
@@ -174,7 +174,7 @@ function renderPacking() {
           ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 6.5"/></svg>'
           : '')
         + '</button>'
-        + '<button type="button" class="packingname" onclick="packingToggle(\'' + id + '\')">' + esc(it.name) + '</button>'
+        + '<button type="button" class="packingname" title="' + esc(it.name) + '" onclick="packingToggle(\'' + id + '\')">' + esc(it.name) + '</button>'
         + '<button type="button" class="packingdel" onclick="packingDelete(\'' + id + '\')" aria-label="' + esc(it.name) + 'を削除">'
         + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
         + '</button></div>';
@@ -194,9 +194,6 @@ function renderPacking() {
         html += '<div class="packingcat">その他</div>';
       html += grouped[''].map(rowHTML).join('');
     }
-  }
-  if (items.length && doneCount === items.length) {
-    html += '<div class="packingall">全部そろった。行ってらっしゃい。</div>';
   }
   wrap.innerHTML = html;
   const reset = $('packingreset');
