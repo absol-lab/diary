@@ -752,27 +752,8 @@ function guideLinkIndex(){
 /* v7.546 (Shoma 2026-12-28 16:17 「あとルビふってね」): ruby on
    hard-to-read words only, display-side; source text unchanged. */
 const CHARM_RUBY = [
-  ['優先順位','ゆうせんじゅんい'],['共通認識','きょうつうにんしき'],['国民的','こくみんてき'],
-  ['未検証','みけんしょう'],['建設的','けんせつてき'],['句読点','くとうてん'],
-  ['土地勘','とちかん'],['同世代','どうせだい'],['説明役','せつめいやく'],
-  ['芸術家','げいじゅつか'],['社会性','しゃかいせい'],['変えられない資本','かえられないしほん'],
-  ['抱負','ほうふ'],['馬鹿','ばか'],['規律','きりつ'],['説得','せっとく'],['辛口','からくち'],
-  ['傾向','けいこう'],['達成','たっせい'],['賢い','かしこい'],['威厳','いげん'],['神秘','しんぴ'],
-  ['魅力','みりょく'],['性的','せいてき'],['口説','くど'],['資本','しほん'],['緊張','きんちょう'],
-  ['抱える','かかえる'],['嘘','うそ'],['教養','きょうよう'],['世間','せけん'],['社交','しゃこう'],
-  ['小物','こもの'],['大物','おおもの'],['検閲','けんえつ'],['機知','きち'],['違反','いはん'],
-  ['許容','きょよう'],['地位','ちい'],['退屈','たいくつ'],['発火','はっか'],['在庫','ざいこ'],
-  ['余裕','よゆう'],['観察','かんさつ'],['文法','ぶんぽう'],['切れ目','きれめ'],['位置','いち'],
-  ['技術','ぎじゅつ'],['優先','ゆうせん'],['頻度','ひんど'],['専門','せんもん'],['前提','ぜんてい'],
-  ['質問','しつもん'],['場面','ばめん'],['圧倒','あっとう'],['素材','そざい'],['理論','りろん'],
-  ['勝負','しょうぶ'],['主体','しゅたい'],['出典','しゅってん'],['著者','ちょしゃ'],['実績','じっせき'],
-  ['主張','しゅちょう'],['物差し','ものさし'],['溢れ','あふれ'],['擦る','こする'],['握る','にぎる'],
-  ['熟成','じゅくせい'],['神経','しんけい'],['凡人','ぼんじん'],['狡い','ずるい'],['強者','きょうしゃ'],
-  ['見栄','みえ'],['根本','こんぽん'],['条件','じょうけん'],['生産的','せいさんてき'],['見下す','みくだす'],
-  ['失敗','しっぱい'],['事実','じじつ'],['振り返る','ふりかえる'],['飛び出す','とびだす'],
-  ['才能','さいのう'],['緩める','ゆるめる'],['積','せき'],['発言','はつげん'],['恐れる','おそれる'],
-  ['成分','せいぶん'],['安全','あんぜん'],['逆に','ぎゃくに'],['安定','あんてい'],['自由','じゆう'],
-  ['丼','どんぶり'],['寿司','すし'],['海鮮','かいせん']
+  /* v7.547 (Shoma 2026-12-28 16:43 「わかる言葉にルビが振ってある。なかなか出てこない言葉とかにルビ振ってね」「常用漢字がいらないよ」): only rare / non-joyo words. */
+  ['疎遠','そえん'], ['愚痴','ぐち'], ['話術','わじゅつ'], ['威厳','いげん'], ['神秘','しんぴ'], ['検閲','けんえつ'], ['機知','きち'], ['狡い','ずるい'], ['溢れ','あふれ'], ['擦る','こする'], ['嘘','うそ'], ['丼','どんぶり'], ['寿司','すし'], ['海鮮','かいせん'], ['物差し','ものさし'], ['見栄','みえ'], ['口説','くど'], ['辛口','からくち'], ['抱負','ほうふ'], ['規律','きりつ'], ['熟成','じゅくせい'], ['凡人','ぼんじん'], ['強者','きょうしゃ'], ['土地勘','とちかん'], ['句読点','くとうてん'], ['未検証','みけんしょう']
 ];
 function charmRubyHTML(t){
   const s = String(t == null? '': t);
@@ -1011,9 +992,9 @@ function guideEnsure(){
   fetch(ZUKAN_BASE + 'production.json', { cache: 'no-cache' })
     .then(r=>{ if(!r.ok) throw new Error('production.json'); return r.json(); })
     .then(j=>{ guideLoading = false; guideRetryN = 0; if(guideRetryTimer){ clearTimeout(guideRetryTimer); guideRetryTimer = null; } guideData = j; guideLinkIdx = null; if(typeof actressPrivateMerge === 'function') actressPrivateMerge();
-      if(currentView === 'charm') renderHumor(); })
+      if(currentView === 'charm' && charmTab !== 'humor') renderHumor(); })
     .catch(()=>{ guideLoading = false; guideError = true;
-      if(currentView === 'charm') renderHumor();
+      if(currentView === 'charm' && charmTab !== 'humor') renderHumor();
       if(guideRetryN < 5 && !guideRetryTimer){ const delays = [3000, 8000, 20000, 45000, 90000]; const d = delays[Math.min(guideRetryN, delays.length - 1)]; guideRetryN++; guideRetryTimer = setTimeout(()=>{ guideRetryTimer = null; if(!guideData){ guideError = false; guideEnsure(); } }, d); } });
 }
 
@@ -1277,7 +1258,7 @@ const CHARM_SECTIONS = [
   { key:'status', label:'ステータス', hasData: ()=> true, render: renderCharmStatus },
   { key:'dankoe', label:'Dan Koe', hasData: ()=> true, render: renderCharmDanKoe },
   { key:'humor', label:'ユーモア',
-    hasData: ()=> CHARM_QUOTES.length > 0,
+    hasData: ()=> true,
     render: renderCharmHumor },
   { key:'wit', label:'ウィット', hasData: ()=> true, render: renderCharmWit },
   { key:'culture', label:'教養', hasData: ()=> true, render: renderCharmCulture },
@@ -1289,6 +1270,7 @@ const CHARM_SECTIONS = [
   { key:'selfproduce', label:'セルフプロデュース', hasData: ()=> true, render: renderCharmSelfProduce },
   { key:'dignity', label:'威厳と神秘', hasData: ()=> true, render: renderCharmDignity },
   { key:'stature', label:'小物と大物', hasData: ()=> true, render: renderCharmStature },
+  { key:'survival', label:'内向型の生存戦略', hasData: ()=> true, render: renderCharmSurvival },
   { key:'allure', label:'性的魅力', hasData: ()=> true, render: renderCharmAllure },
   { key:'courtship', label:'女の口説き方', hasData: ()=> true, render: renderCharmCourtship },
   { key:'sex', label:'セックスについて', hasData: ()=> true, render: renderCharmSex },
@@ -1332,40 +1314,101 @@ function charmQuoteCardHTML(q){
     + '</div>';
 }
 function renderCharmHumor(){
-  /* v5.82.40: the tab's centre is now the quotes collection
-     (CHARM_QUOTES) — actual lines by actual people, quote-led
-     cards. The artist-group layout is gone from this page:
-     Duchamp is excluded entirely (his call), and Bacon's path
-     runs through his quote cards' speaker link to his artist
-     page ユーモア tab, plus the closing row below. The reading
-     section 「切れ味とユーモア」 stays but no longer leads —
-     it sits under the collection. */
-  if(!guideData && !guideError) guideEnsure();
-  /* v5.82.53: the speaker groups lead as a card grid — the same
-     components as the artist list / ロールモデル / インスタ grids
-     (figure.work + .modebar size switch). A speaker's photo comes
-     from the ロールモデル cards when one exists; speakers with no
-     photo in the app get the shared no-photo mark, exactly like a
-     photo-less artist card. Tap = land on that speaker's first
-     quote card below (the quotes stay the hero). */
-  const spkWiring = [];
-  const spkCounts = {}; CHARM_QUOTES.forEach(q=>{ spkCounts[q.who] = (spkCounts[q.who] || 0) + 1; });
-  let html = '<div class="modebar">' + MODES.map(mo=> '<button data-m="' + mo + '"' + (spkMode===mo? ' class="on"': '') + ' onclick="setSpkMode(\'' + mo + '\')" aria-label="' + modeLabel(mo) + '">' + modeIcon(mo) + '</button>').join('') + '</div>';
-  html += '<div class="grid ' + spkMode + ' spkgrid">';
-  Object.keys(charmSpkIndex()).forEach(who=>{
-    const mm = CHARM_MODELS.find(m=> m.name === who);
-    let fig;
-    if(mm){ const w = keyWork(mm.img, who); spkWiring.push(w); fig = '<div class="ph">' + imgHTML(w, IMG_SIZE.thumb) + '</div>'; }
-    else fig = '<div class="ph noplate">' + noPhotoHTML() + '</div>';
-    html += '<figure class="work" onclick="openSpeakerQuotes(' + charmSpkIndex()[who] + ')">' + fig
-      + '<figcaption><div class="nm">' + esc(who) + '</div><div class="sub">発言 ' + spkCounts[who] + '件</div></figcaption></figure>';
+  /* v7.547 (Shoma 2026-12-28 16:40 「ここのユーモアのタブいったん
+     中身空っぽにして」「代わりに話術ってのを中に作って
+     https://youtu.be/jKRj7Kopllo これいれといて」): the quote
+     collection is emptied for now (backup kept outside the public
+     repo) and the tab holds one 話術 video. Embed is www.youtube.com
+     (not nocookie) with no autoplay, so the in-app YouTube sign-in /
+     Premium route keeps working and the first play is his tap. */
+  let html = '<h3 class="subhead">話術</h3>';
+  html += '<div class="talkvideo"><iframe src="https://www.youtube.com/embed/jKRj7Kopllo?rel=0&playsinline=1" title="話術一本で数百万稼ぐ俺が面白い話し方教えてやるよ" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>';
+  html += '<p class="bodytext bizp kaisssrc">出典：<a href="https://www.youtube.com/watch?v=jKRj7Kopllo" target="_blank" rel="noopener">YouTube「話術一本で数百万稼ぐ俺が面白い話し方教えてやるよ」</a> ↗。タイトルの実績の主張は未検証。</p>';
+  return { html, wiring: [] };
+}
+
+/* v7.547 (Shoma 2026-12-28 16:39 「秘伝書に登録して出荷して」
+   「全部入れていいよ」): 内向型の生存戦略55個を秘伝書「人との
+   関わり」へ。要約形＋出典リンクで、写真は公開側に置かない。 */
+const CHARM_SURVIVAL = [
+  ['人間関係（1〜12）', [
+    '会う人数は3人まで。4人を超えると会話が早い者勝ちになる',
+    '飲み会は「1次会で帰ります」と先に言っておく',
+    '集まりには早めに着く。人が少ないうちなら1対1で話せる',
+    '誘いの返事は翌日にする',
+    '会う店は自分から提案する。落ち着ける店を3軒知っておく',
+    '雑談のネタではなく質問を3つ用意する',
+    '前に会ったときの会話をメモしておく',
+    '年に1回しか会わない友人を疎遠だと思わない',
+    '大人数の場で話せなかった相手には、翌日に1通だけ連絡する',
+    '愚痴を聞く時間に上限を決める。30分を過ぎたら付き合い残業',
+    '会話の沈黙を自分のせいにしない。責任は半分',
+    '苦手な人とは、嫌いになる前に会う回数を減らす'
+  ]],
+  ['仕事（13〜24）', [
+    '会議の議題は事前にもらい、意見を1つ書いてから出席する',
+    '会議では最初の5分で1回発言しておく',
+    '「確認して明日お返事します」を口ぐせにする',
+    '言えなかった意見は当日中にメールで送る',
+    '込み入った用件は電話より文章で伝える',
+    '成果は数字と日付で記録する。記録に代弁してもらう',
+    '目立つ役より「いないと困る役」をねらう',
+    '議事録係に手を挙げる',
+    '打ち合わせを連続で入れない。間に30分空ける',
+    '1人で昼食をとる日を決めておく',
+    '頼みごとは早めに文章で送る',
+    '得意な仕事を1つだけ周囲に覚えてもらう'
+  ]],
+  ['疲れと回復（25〜34）', [
+    '人と会った翌日の午前は空けておく',
+    '疲れ切ってからではなく、疲れる予定の前に休む',
+    '自分が何時間で人疲れするか知っておく',
+    '外出先で1人になれる場所を見つけておく',
+    '1人の時間にSNSを見続けない',
+    'イヤホンを持ち歩く。音を減らすだけで残る体力が変わる',
+    '通知は基本オフ、返信の時間を1日2回に決める',
+    '「楽しかったのに疲れた」を矛盾だと思わない',
+    '家族や恋人には元気なうちに説明しておく',
+    '眠い日に人生を考えない'
+  ]],
+  ['思考と学び（35〜44）', [
+    '考えごとは紙に書く',
+    '反省は1回15分まで。それ以上は自分いじめ',
+    '気になった違和感をメモに残す',
+    '行きづまったら散歩に出る',
+    '流行の本を10冊より、好きな本を3回読む',
+    '1つのテーマを3年追いかける',
+    'わからないことを、わからないまま抱えておく',
+    '本屋には目的を決めずに行く',
+    '人に会うのがつらい時期は本の著者に会う',
+    '学んだことは誰か1人に説明するつもりで書いてみる'
+  ]],
+  ['発信とお金（45〜50）', [
+    '話すのが苦手なら書く。文章なら3日かけて直せる',
+    '顔も本名も出さずに始める',
+    '全員に好かれる文章を目指さない。100人いれば十分',
+    '欠点だと思っていることをネタにする',
+    '人脈づくりの代わりに作品を増やす',
+    '生活費の半年分を貯めておく。断れるかどうかは貯金で決まる'
+  ]],
+  ['考え方（51〜55）', [
+    '外向的になろうとしない。必要な場面で2時間だけ演じる',
+    '「暗い」と言われたら「落ち着いている」と読みかえる',
+    '明るい人と自分を比べない。比べるなら去年の自分',
+    '変わる努力の前に、いる場所を変えてみる',
+    '1人が好きなことを、誰にも謝らない'
+  ]]
+];
+function renderCharmSurvival(){
+  let h = '<h3 class="subhead">内向型の生存戦略55個</h3>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('芯は「性格を変えるな、消耗を減らして回復を増やせ」。外向型向けのやり方をそのままやると、成果の前に消耗する。場面ごとの小さい型を55個並べたものとして置く。') + '</p>';
+  let n = 0;
+  CHARM_SURVIVAL.forEach(([head, items])=>{
+    h += '<h3 class="subhead">' + esc(head) + '</h3>';
+    h += '<div class="survlist">' + items.map(it=>{ n += 1; return '<div class="survrow"><span class="survnum">' + n + '</span><span class="survtext">' + charmRubyHTML(it) + '</span></div>'; }).join('') + '</div>';
   });
-  html += '</div>';
-  html += CHARM_QUOTES.map(charmQuoteCardHTML).join('');
-  const sp = charmChapterById('guide-ch-self-produce');
-  const hsec = charmSecByHead(sp, '切れ味とユーモア');
-  if(hsec){ bizFigStore = []; html += '<h3 class="subhead">読み物</h3>' + charmSecHTML(hsec); }
-  return { html, wiring: [], spkWiring };
+  h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/notetetsugaku/status/2137363951012938032" target="_blank" rel="noopener">内向哲学（@notetetsugaku）2026-12-28</a>／<a href="https://note.com/yumaevo/n/nfe9088376dad" target="_blank" rel="noopener">note「内向型の生存戦略（完全版17000字）」</a> ↗。ここでは要約形で置く。著者の実績の主張は未検証。</p>';
+  return { html: h, wiring: [] };
 }
 function renderCharmAura(){
   const sp = charmChapterById('guide-ch-self-produce');
@@ -1533,7 +1576,7 @@ function renderCharmSelfProduce(){
   if(!ch) return { html: charmLoadingHTML(), wiring: [] };
   bizFigStore = [];
   const skip = [];
-  const hs = charmSecByHead(ch, '切れ味とユーモア'); if(hs) skip.push({ sec: hs, tab: 'humor', label: 'ユーモア' });
+  /* v7.547: ユーモア emptied, so 切れ味とユーモア reads here again */
   const as = charmSecByHead(ch, 'オーラは揃えるもの'); if(as) skip.push({ sec: as, tab: 'aura', label: 'オーラを稼ぐ' });
   return { html: charmChapterNavHTML(ch, 'selfproduce', skip), wiring: [] };
 }
@@ -3076,67 +3119,7 @@ function modelSheetTouchMove(e){
    Duchamp is excluded from this page entirely (his call,
    2026-11-26: 「デュシャンのユーモアいらない」) — his artist-page
    ユーモア tab and canonical humor data are untouched. */
-const CHARM_QUOTES = [
-  /* ---- ビートルズ：記者会見の返し（1964年 JFK空港ほか、Beatles Interviews Database） ---- */
-  { q:'僕らは狂った連中が好きなんだ。健全なことだよ', orig:'We like lunatics. It’s healthy.', who:'ジョン・レノン', scene:'記者「あなた方の巻き起こす狂騒に、少しは困惑していますか？」への返し。1964年、JFK空港の記者会見' },
-  { q:'英語じゃない。リバプール訛りだよ', orig:'It’s not English. It’s Liverpudlian, you see.', who:'ジョージ・ハリスン', scene:'記者「それはイギリスのアクセントですか？」への返し。1964年、JFK空港' },
-  { q:'アイルランドの首都だよ', orig:'It’s the capital of Ireland.', who:'リンゴ・スター', scene:'記者「リバプールというのは…」への即答。1964年、JFK空港' },
-  { q:'こっちは「デトロイトを追い出せ」キャンペーンを始めるよ', orig:'We’re bringing out a Stamp Out Detroit campaign.', who:'ポール・マッカートニー', scene:'記者「デトロイトでは『ビートルズを追い出せ』のステッカーが配られています」への返し。1964年、JFK空港' },
-  { q:'その医者、目が見えてないんだろ', orig:'He must be blind.', who:'ジョン・レノン', scene:'精神科医が「ビートルズはイギリス版エルヴィス・プレスリーの集まりだ」と評したことへの返し。1964年、JFK空港' },
-  { q:'ダメ。まず金が必要だ', orig:'No, we need money first.', who:'ジョン・レノン', scene:'記者会見で「何か歌って！」と言われて。1964年、JFK空港' },
-  { q:'半クラウンくらいかな', orig:'About half a crown.', who:'ジョン・レノン', scene:'記者「この国からいくら持ち出すつもりですか？」への返し。半クラウンは当時の少額硬貨。1964年、JFK空港' },
-  { q:'全員だよ。——僕は禿げてる。——耳も聞こえないし、口も利けない', orig:'All of us. — I’m bald. — And deaf and dumb, too.', who:'リンゴ・スター／ポール・マッカートニー／ジョン・レノン', scene:'記者「そのかつらの下は、皆さん禿げているのでは？」への三連の返し。1964年、JFK空港' },
-  { q:'手っ取り早く稼ぐ方法、くらいかな。それは良い手本だと思うけど', orig:'Only how to make money quickly, which is a good example, I think.', who:'ジョン・レノン', scene:'「手本になっているとしたら？」と重ねて聞かれて。1964年、モントリオールの記者会見' },
-  { q:'安い席の方は拍手を。それ以外の方々は、宝石をカチャカチャ鳴らしていただければ', orig:'The people in the cheaper seats clap your hands. And the rest of you, if you’d just rattle your jewellery.', who:'ジョン・レノン', scene:'1963年、ロイヤル・バラエティ・パフォーマンス（王室御前公演）。最後の曲の前の言葉' },
-  { q:'自分の頭が膨らみ始めたと感じたら、リンゴを見れば、僕らがスーパーマンじゃないことくらいよく分かる', orig:'When I feel my head start to swell, I look at Ringo and know perfectly well we’re not Superman.', who:'ジョン・レノン', scene:'人気への自意識について、当時のインタビューから' },
-  { q:'彼は泥棒じゃない。それに、トラベリング・ウィルベリーズのオーディションを受けに来たのでも、断じてない', orig:'He wasn’t a burglar, and he certainly wasn’t auditioning for the Traveling Wilburys.', who:'ジョージ・ハリスン', scene:'1999年、自宅に侵入した男に刺され重傷を負った直後、警察に犯人について聞かれて' },
-  { q:'なんでこういうことはローリング・ストーンズには起きないんだ？', orig:'Why doesn’t this kind of thing happen to The Rolling Stones?', who:'ジョージ・ハリスン', scene:'同じ襲撃事件の後。友人エリック・アイドルの自伝に記録された発言', den:true },
-  /* ---- フランシス・ベーコン（シルヴェスターとの対談） ---- */
-  { q:'破壊的な批判こそ、特に他の芸術家によるものは、間違いなく最も役に立つ批判だと思う', orig:'I think that destructive criticism, especially by other artists, is certainly the most helpful criticism.', who:'フランシス・ベーコン', scene:'シルヴェスター「破壊的な批判から得たものはありますか？」への答え。『インタビュー』第2回', aid:76 },
-  { q:'舗道の犬の糞を見ていて、ふと悟った。あれだ——人生とはこういうものだ、と', orig:'I remember looking at dog-shit on the pavement and suddenly I realised, there it is – this is what life is like.', who:'フランシス・ベーコン', scene:'1975年、シルヴェスターとの対談', aid:76 },
-  { q:'自分の暮らしは「金箔の貧窮」だ', orig:'a gilded squalor', who:'フランシス・ベーコン', scene:'自分の暮らしぶりを呼んだ言葉。贅沢な場所に住むのは嫌いだが、行ってサービスを楽しむのは好きだ、と。シルヴェスターとの対談', aid:76 },
-  { q:'楽しんだよ', orig:'', who:'フランシス・ベーコン', scene:'1930年代にあまり絵を描かなかった理由を聞かれて。シルヴェスターとの対談', aid:76 },
-  { q:'十分ありうる。でも彼女はそれを不道徳だと思ってやらないだろう', orig:'', who:'フランシス・ベーコン', scene:'絵具を投げる作業を掃除婦に頼めるかと聞かれて。シルヴェスターとの対談', aid:76 },
-  { q:'幸福な社会を誰が覚えているか。何百年か後、人々が思うのはその社会が何を残したかだ', orig:'', who:'フランシス・ベーコン', scene:'シルヴェスターとの対談', aid:76 },
-  { q:'休暇が嫌いだ', orig:'', who:'フランシス・ベーコン', scene:'休みなど誰も必要ない、と。シルヴェスターとの対談', aid:76 },
-  { q:'埃は永遠に残る唯一のもののように思える', orig:'', who:'フランシス・ベーコン', scene:'床の埃を絵具の上に置く描き方について。シルヴェスターとの対談', aid:76 },
-  /* ---- オスカー・ワイルド（戯曲の台詞として原典確認済み） ---- */
-  { q:'私は誘惑以外のすべてに抵抗できる', orig:'I can resist everything except temptation.', who:'オスカー・ワイルド', scene:'『ウィンダミア夫人の扇』（1892）、ダーリントン卿の台詞' },
-  { q:'人を善人と悪人に分けるのは馬鹿げている。人には、魅力的な人と退屈な人しかいない', orig:'It is absurd to divide people into good and bad. People are either charming or tedious.', who:'オスカー・ワイルド', scene:'『ウィンダミア夫人の扇』第1幕' },
-  { q:'人生はあまりに重要なものだから、それについて真面目に語ることなど決してできない', orig:'Life is far too important a thing ever to talk seriously about it.', who:'オスカー・ワイルド', scene:'『ウィンダミア夫人の扇』第1幕' },
-  { q:'我々はみな泥溝の中にいる。だがその中の何人かは、星を見上げている', orig:'We are all in the gutter, but some of us are looking at the stars.', who:'オスカー・ワイルド', scene:'『ウィンダミア夫人の扇』' },
-  { q:'あらゆるものの値段を知っていて、あらゆるものの価値を知らない男だ', orig:'A man who knows the price of everything and the value of nothing.', who:'オスカー・ワイルド', scene:'「冷笑家（シニック）とは何か？」への定義。『ウィンダミア夫人の扇』' },
-  { q:'経験とは、誰もが自分の失敗につける名前のことだ', orig:'Experience is the name every one gives to their mistakes.', who:'オスカー・ワイルド', scene:'『ウィンダミア夫人の扇』' },
-  { q:'この世で噂されることより悪いことが一つだけある。噂されないことだ', orig:'There is only one thing in the world worse than being talked about, and that is not being talked about.', who:'オスカー・ワイルド', scene:'『ドリアン・グレイの肖像』（1890）' },
-  /* ---- ジャン・コクトー ---- */
-  { q:'ルーヴルは死体安置所のようなものだ。友人たちの身元を確認しに行く場所である', orig:'The Louvre is like the morgue; one goes there to identify one’s friends.', who:'ジャン・コクトー', scene:'『Le Secret Professionnel』（1922）' },
-  { q:'私は、常に真実を語る嘘である', orig:'I am a lie who always speaks the truth.', who:'ジャン・コクトー', scene:'アフォリズム' },
-  { q:'運を信じなければならない。でなければ、嫌いな奴らの成功をどう説明できる？', orig:'We must believe in luck. For how else can we explain the success of those we don’t like?', who:'ジャン・コクトー', scene:'コクトーへの帰属が広く流布する警句。一次資料の特定は弱い', den:true },
-  /* ---- サルバドール・ダリ ---- */
-  { q:'私と狂人の唯一の違いは、私が狂っていないということだ', orig:'The only difference between me and a madman is that I am not mad.', who:'サルバドール・ダリ', scene:'1934年のアメリカ訪問時、複数の新聞が同時期に報道' },
-  { q:'私はドラッグをやらない。私自身がドラッグだ', orig:'I do not take drugs. I am drugs.', who:'サルバドール・ダリ', scene:'1982年、マドリードでのインタビュー' },
-  { q:'毎朝目覚めるたびに、私は至上の喜びを味わう。サルバドール・ダリであるという喜びを', orig:'Every morning upon awakening, I experience a supreme pleasure: that of being Salvador Dalí.', who:'サルバドール・ダリ', scene:'Smithsonian誌の引用として伝わる', den:true },
-  /* ---- モハメド・アリ ---- */
-  { q:'蝶のように舞い、蜂のように刺す', orig:'Float like a butterfly, sting like a bee.', who:'モハメド・アリ', scene:'1964年、ソニー・リストン戦の前。自分のスタイルの自己定義' },
-  { q:'俺は意地が悪すぎて、薬まで病気にする', orig:'I’m so mean, I make medicine sick.', who:'モハメド・アリ', scene:'自己宣伝の韻文から' },
-  { q:'俺ほど偉大だと、謙虚でいるのは難しい', orig:'It’s hard to be humble when you’re as great as I am.', who:'モハメド・アリ', scene:'' },
-  { q:'夢の中で俺を倒したとしても、目を覚まして謝った方がいい', orig:'If you even dream of beating me you’d better wake up and apologize.', who:'モハメド・アリ', scene:'' },
-  { q:'良い答えが思いつかない時、沈黙は金だ', orig:'Silence is golden when you can’t think of a good answer.', who:'モハメド・アリ', scene:'' },
-  /* ---- ドロシー・パーカー ---- */
-  { q:'園芸は連れて行けるが、考えさせることはできない', orig:'You can lead a horticulture, but you can’t make her think.', who:'ドロシー・パーカー', scene:'単語を使った文章を作るゲームで「horticulture」を出題された時の即答。「馬を水辺に連れては行けるが、水は飲ませられない」の諺のもじり。伝記経由の記録', den:true },
-  { q:'古いドグマに新しい芸は教えられない', orig:'You can’t teach an old dogma new tricks.', who:'ドロシー・パーカー', scene:'「古い犬に新しい芸は教えられない」のもじり。帰属は死後の編纂による' },
-  /* ---- グルーチョ・マルクス ---- */
-  { q:'私を会員として受け入れてくれるようなクラブには、入りたくない', orig:'I don’t want to belong to any club that will accept me as a member.', who:'グルーチョ・マルクス', scene:'クラブへの辞退の手紙に由来するとされる。文面の細部には諸説ある', den:true },
-  { q:'あなたの本を手に取った瞬間から置く瞬間まで、私は笑いで痙攣し続けました。いつか読むつもりです', orig:'From the moment I picked up your book until I laid it down, I was convulsed with laughter. Some day I intend reading it.', who:'グルーチョ・マルクス', scene:'書評として帰属される一文', den:true },
-  /* ---- ウィンストン・チャーチル ---- */
-  { q:'ベッシー、君は醜い。しかも不愉快なほど醜い。だが私は明日には醒める。君は明日も不愉快なほど醜いままだろう', orig:'Bessie, my dear, you are ugly, and what’s more, you are disgustingly ugly. But tomorrow I shall be sober and you will still be disgustingly ugly.', who:'ウィンストン・チャーチル', scene:'ベッシー・ブラドック議員に「あなたは酔っている」と言われて。1946年。護衛の証言で確認されるが、「明日は醒める」型自体は古いジョークの型でもある', den:true },
-  /* ---- マーク・トウェイン（原典テキストで照合済み） ---- */
-  { q:'人間は、顔を赤らめる唯一の動物である。いや、赤らめる必要がある唯一の動物である', orig:'Man is the only animal that blushes. Or needs to.', who:'マーク・トウェイン', scene:'『赤道に沿って』（1897）の格言' },
-  { q:'怒ったら4つ数えろ。激しく怒ったら、罵れ', orig:'When angry, count four; when very angry, swear.', who:'マーク・トウェイン', scene:'『水たまり頭ウィルソン』（1894）の格言' },
-  /* ---- ビートたけし ---- */
-  { q:'自分しか持ってない個性とか、誰にでも特別な才能があるんだとか、あれウソだよね。ない奴はないもん', orig:'', who:'ビートたけし', scene:'TBS『サワコの朝』（2013）' },
-  { q:'引退はお客が決めることで、お客さんが「たけしもう見たくない」ってなれば自然に視聴率もなくなるでしょ。そしたら辞めていく', orig:'', who:'ビートたけし', scene:'TBS『サワコの朝』（2013）' }
-];
+const CHARM_QUOTES = []; /* v7.547: emptied at his call; backup: ~/workspace/damplow-humor-backup-20261228/ (outside public repo) */
 const CHARM_LIE = [
   { h:'なぜ下手か', paras:[
     '嘘が下手なのは、嘘の内容が悪いのではない。反応が先に出るからだ。驚き、罪悪感、訂正したさが、言葉より先に顔と声に出る。漏れているのは嘘そのものではなく、「今、嘘をついている」という自分の反応の方だ。',
@@ -3496,7 +3479,7 @@ const CHARM_COURTSHIP = [
     '研究の結論は非対称だ。女性は「ユーモアを生み出す」男性を好み、男性は「自分のユーモアに笑ってくれる」女性を好む（Bressler、Martin & Balshine、2006年。2015年の再現研究でも同じパターン）。口説きの場では、生む側に回ることが求められる。',
     '生む力は、知性と創造性の信号として働く。抽象的推論と言語知能がユーモアの産出を予測し、それが交際の成功を予測した（Greengross & Miller、2011年、大学生400名）。ごまかしの利きにくい能力だからこそ、信号として信頼される。逆に言えば、付け焼き刃の台詞では作れない。観察と語彙の蓄積が、そのまま材料になる。',
     '実務は三つ。相手の言葉を拾って返す——聞く力がそのまま笑いの材料になる。自分を小さく笑う——ただし効くのは余裕のある者の欠点笑いだけで、好かれるための自虐は逆効果になる（Hoption ほか、2013年）。そして、滑ることを恐れて黙らない。一つの成功したジョークは自信と能力の評価を押し上げ、リーダーに選ばれる確率を上げるが、滑ったジョークは逆に地位を損なう（Bitterly ほかの実験群）。高リスク・高リターンが、研究側の整理だ。',
-    '機制の分解と使える在庫は「ウィット」タブに、実際の発言の収集は「ユーモア」タブにある。ここでは口説きへの接続だけを置く。'
+    '機制の分解と使える在庫は「ウィット」タブに、話術の動画は「ユーモア」タブにある。ここでは口説きへの接続だけを置く。'
   ], figs:[
     { type:'table', title:'ユーモアと魅力——研究の知見', head:['研究', '示したこと'], rows:[
       ['Bressler ほか（2006年）', '女性はユーモアを「生む」男性を好む。生む側と笑う側は、別の能力として評価される'],
@@ -3874,7 +3857,7 @@ function witSecConditions(){
 function witSecTypes(){
   let h = '<h3 class="subhead">型——分解の索引</h3>';
   h += CHARM_WIT_TYPES.map(t=> '<div class="witcard"><div class="witname">' + esc(t.n) + '</div><div class="witline">' + esc(t.d) + '</div><div class="witex">例：' + esc(t.ex) + '</div></div>').join('');
-  h += '<button class="charmxref" onclick="setCharmTab(\'humor\')">実例はユーモアタブの引用集で読む<span class="charmxrefgo">「ユーモア」タブへ ›</span></button>';
+  h += '<button class="charmxref" onclick="setCharmTab(\'humor\')">話術の動画はユーモアタブで見る<span class="charmxrefgo">「ユーモア」タブへ ›</span></button>';
   return h;
 }
 function witSecBot(){
@@ -4464,7 +4447,7 @@ function renderHumor(){
     v.innerHTML = actressBackHTML() + '<div class="empty" style="margin-top:26px">' + (actressPrivateState === 'error'? '読み込めませんでした。同期できている端末で開き直してください。': '読み込んでいます…') + '</div>';
     return;
   }
-  if(!guideData && !guideError) guideEnsure();
+  if(!guideData && !guideError && charmTab !== 'humor' && charmTab !== 'survival') guideEnsure(); /* v7.547: no re-render killing the talk video iframe */
   let html = '<div style="display:flex;justify-content:flex-end;margin-bottom:2px"><button onclick="setCharmTab(\'actress\')" aria-label="Secret" style="width:38px;height:38px;border:none;outline:none;box-shadow:none;background:transparent;color:' + (charmTab === 'actress'? 'var(--accent)': 'var(--muted)') + ';display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent"><img aria-hidden="true" alt="" src="data:image/png;base64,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" style="width:28px;height:28px;image-rendering:pixelated;display:block"></button></div>';
   const secs = CHARM_SECTIONS.filter(s=>{ try{ return s.hasData(); }catch(e){ return false; } });
   if(!secs.length){
@@ -4495,7 +4478,7 @@ function renderHumor(){
      抱える問題は心の型へ。未知の項目は押し込まず「その他」。 */
   const HIDEN_GENRES = [
     ['心の型', ['dankoe','mindset','capital','nerves','problems']],
-    ['人との関わり', ['sociality','society','artistsocial','stature']],
+    ['人との関わり', ['sociality','society','artistsocial','stature','survival']],
     ['見せ方', ['humor','wit','culture','cultivation','aura','selfproduce','dignity','character','models','lie']],
     ['男女', ['allure','courtship','sex']]
   ];
