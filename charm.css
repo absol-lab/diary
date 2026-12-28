@@ -422,3 +422,16 @@
 #view-charm .stprofdel { color:var(--muted); }
 #view-charm .stprofdev { margin-top:8px; font-size:11.5px; color:var(--muted); }
 #view-charm .modelpts li { overflow-wrap:anywhere; }
+
+/* v7.546 (Shoma 2026-12-28 16:15 「青緑地に黒は若干見にくい」):
+   long reading text sits on a paper surface, not the teal ground.
+   Normal mode paper is white, gold-brown mode kinari; ink stays
+   dark in both. Ruby for hard kanji rides on the same text. */
+#view-charm .bodytext.bizp, #view-charm .drp, #view-charm .drquote {
+  background:var(--tex-paper, #ffffff); color:#16130d;
+  border:1px solid var(--line); border-radius:0;
+  padding:14px 16px; margin:0 0 12px;
+}
+#view-charm .drquote { border-left:3px solid var(--accent); }
+#view-charm .casebox .bodytext { background:var(--tex-paper, #ffffff); color:#16130d; }
+#view-charm ruby rt { font-size:.55em; color:#5a5142; }

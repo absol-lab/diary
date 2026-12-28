@@ -748,11 +748,49 @@ function guideLinkIndex(){
   guideLinkIdx = pairs;
   return pairs;
 }
+
+/* v7.546 (Shoma 2026-12-28 16:17 「あとルビふってね」): ruby on
+   hard-to-read words only, display-side; source text unchanged. */
+const CHARM_RUBY = [
+  ['優先順位','ゆうせんじゅんい'],['共通認識','きょうつうにんしき'],['国民的','こくみんてき'],
+  ['未検証','みけんしょう'],['建設的','けんせつてき'],['句読点','くとうてん'],
+  ['土地勘','とちかん'],['同世代','どうせだい'],['説明役','せつめいやく'],
+  ['芸術家','げいじゅつか'],['社会性','しゃかいせい'],['変えられない資本','かえられないしほん'],
+  ['抱負','ほうふ'],['馬鹿','ばか'],['規律','きりつ'],['説得','せっとく'],['辛口','からくち'],
+  ['傾向','けいこう'],['達成','たっせい'],['賢い','かしこい'],['威厳','いげん'],['神秘','しんぴ'],
+  ['魅力','みりょく'],['性的','せいてき'],['口説','くど'],['資本','しほん'],['緊張','きんちょう'],
+  ['抱える','かかえる'],['嘘','うそ'],['教養','きょうよう'],['世間','せけん'],['社交','しゃこう'],
+  ['小物','こもの'],['大物','おおもの'],['検閲','けんえつ'],['機知','きち'],['違反','いはん'],
+  ['許容','きょよう'],['地位','ちい'],['退屈','たいくつ'],['発火','はっか'],['在庫','ざいこ'],
+  ['余裕','よゆう'],['観察','かんさつ'],['文法','ぶんぽう'],['切れ目','きれめ'],['位置','いち'],
+  ['技術','ぎじゅつ'],['優先','ゆうせん'],['頻度','ひんど'],['専門','せんもん'],['前提','ぜんてい'],
+  ['質問','しつもん'],['場面','ばめん'],['圧倒','あっとう'],['素材','そざい'],['理論','りろん'],
+  ['勝負','しょうぶ'],['主体','しゅたい'],['出典','しゅってん'],['著者','ちょしゃ'],['実績','じっせき'],
+  ['主張','しゅちょう'],['物差し','ものさし'],['溢れ','あふれ'],['擦る','こする'],['握る','にぎる'],
+  ['熟成','じゅくせい'],['神経','しんけい'],['凡人','ぼんじん'],['狡い','ずるい'],['強者','きょうしゃ'],
+  ['見栄','みえ'],['根本','こんぽん'],['条件','じょうけん'],['生産的','せいさんてき'],['見下す','みくだす'],
+  ['失敗','しっぱい'],['事実','じじつ'],['振り返る','ふりかえる'],['飛び出す','とびだす'],
+  ['才能','さいのう'],['緩める','ゆるめる'],['積','せき'],['発言','はつげん'],['恐れる','おそれる'],
+  ['成分','せいぶん'],['安全','あんぜん'],['逆に','ぎゃくに'],['安定','あんてい'],['自由','じゆう'],
+  ['丼','どんぶり'],['寿司','すし'],['海鮮','かいせん']
+];
+function charmRubyHTML(t){
+  const s = String(t == null? '': t);
+  let out = '', i = 0;
+  while(i < s.length){
+    let hit = null;
+    for(const [w, r] of CHARM_RUBY){ if(s.startsWith(w, i)){ hit = [w, r]; break; } }
+    if(hit){ out += '<ruby>' + esc(hit[0]) + '<rt>' + esc(hit[1]) + '</rt></ruby>'; i += hit[0].length; }
+    else { out += esc(s[i]); i += 1; }
+  }
+  return out;
+}
 function guideTermLinkHTML(t){
   const s = String(t == null? '': t);
   const idx = guideLinkIndex();
-  if(!idx.length) return esc(s);
-  let out = '', i = 0;
+  if(!idx.length) return charmRubyHTML(s);
+  let out = '', i = 0, plain = '';
+  const flush = ()=>{ if(plain){ out += charmRubyHTML(plain); plain = ''; } };
   while(i < s.length){
     let hit = null;
     for(let k = 0; k < idx.length; k++){
@@ -760,13 +798,15 @@ function guideTermLinkHTML(t){
       if(surf.length && s.startsWith(surf, i)){ hit = idx[k]; break; }
     }
     if(hit){
-      out += '<a class="gtermlink" data-gterm="' + escA(hit[1]) + '">' + esc(hit[0]) + '</a>';
+      flush();
+      out += '<a class="gtermlink" data-gterm="' + escA(hit[1]) + '">' + charmRubyHTML(hit[0]) + '</a>';
       i += hit[0].length;
     } else {
-      out += esc(s[i]);
+      plain += s[i];
       i += 1;
     }
   }
+  flush();
   return out;
 }
 function guideLinkHTML(t){
@@ -823,7 +863,7 @@ function openStockReader(src){
         hi++;
         return s + '<h3 class="drh">' + esc(b.text) + '</h3>';
       }
-      if(b.t === 'q') return '<blockquote class="drquote">' + esc(b.text).replace(/\n/g, '<br>') + '</blockquote>';
+      if(b.t === 'q') return '<blockquote class="drquote">' + charmRubyHTML(b.text).replace(/\n/g, '<br>') + '</blockquote>';
       return '<p class="drp">' + esc(b.text).replace(/\n/g, '<br>') + '</p>';
     }).join('');
     body.innerHTML = h;
@@ -1473,13 +1513,13 @@ const DK_Q_BLOCKS = [
 function dkAnswers(){ try{ return JSON.parse(storeGet('zukan.dkAnswers') || '{}'); }catch(e){ return {}; } }
 function dkSave(el){ const a = dkAnswers(); a[el.dataset.dk] = el.value; storeSet('zukan.dkAnswers', JSON.stringify(a)); }
 function dkBlockHTML(b){
-  if(b.t === 'q') return '<blockquote class="drquote">' + esc(b.text).replace(/\n/g, '<br>') + '</blockquote>';
+  if(b.t === 'q') return '<blockquote class="drquote">' + charmRubyHTML(b.text).replace(/\n/g, '<br>') + '</blockquote>';
   const spec = DK_Q_BLOCKS.find(q=> (b.text || '').indexOf(q.match) >= 0);
-  if(!spec) return '<p class="drp">' + esc(b.text).replace(/\n/g, '<br>') + '</p>';
+  if(!spec) return '<p class="drp">' + charmRubyHTML(b.text).replace(/\n/g, '<br>') + '</p>';
   const ans = dkAnswers();
   let qi = 0;
   return (b.text || '').split('\n').map(ln=>{
-    let x = '<p class="drp">' + esc(ln) + '</p>';
+    let x = '<p class="drp">' + charmRubyHTML(ln) + '</p>';
     if(/^\d+\.\s/.test(ln) && qi < spec.ids.length){
       const id = spec.ids[qi++];
       x += '<textarea class="textin dkta" rows="4" data-dk="' + id + '" oninput="dkSave(this)">' + esc(ans[id] || '') + '</textarea>';
@@ -3281,7 +3321,7 @@ function charmLieSecHTML(sec){
   if(sec.types){
     html += '<div class="modelcard"><div class="modelname">嘘の4つの型</div><ul class="modelpts">' + sec.types.map(t=> '<li>' + esc(t) + '</li>').join('') + '</ul></div>';
   }
-  (sec.paras || []).forEach(p=>{ html += '<p class="bodytext bizp">' + esc(p) + '</p>'; });
+  (sec.paras || []).forEach(p=>{ html += '<p class="bodytext bizp">' + charmRubyHTML(p) + '</p>'; });
   if(sec.fig){
     html += '<div class="witfig"><div class="witfigrow"><div class="witbox">観察だけで判定した正答率<strong>54%</strong></div><div class="witop">vs</div><div class="witbox">偶然で当たる確率<strong>50%</strong></div></div><div class="witfigcap">しかも内訳は偏っている。本当の話は61%当てられるのに、嘘は47%しか当てられない。人は相手を正直だと仮定して聞く（真実バイアス）からで、嘘の判定は偶然以下に沈む。警察官・裁判官・税関職員でも、素人と成績は変わらない。</div></div>';
   }
@@ -3295,7 +3335,7 @@ function charmLieSecHTML(sec){
       html += '<div class="witcard"><div class="witname">' + esc(d.n) + '</div>' + d.lines.map(l=> '<div class="witline">' + esc(l) + '</div>').join('') + '</div>';
     });
   }
-  (sec.tail || []).forEach(p=>{ html += '<p class="bodytext bizp">' + esc(p) + '</p>'; });
+  (sec.tail || []).forEach(p=>{ html += '<p class="bodytext bizp">' + charmRubyHTML(p) + '</p>'; });
   return html;
 }
 function renderCharmLie(){
@@ -3349,7 +3389,7 @@ const CHARM_ALLURE = [
   ]}
 ];
 function renderCharmAllure(){
-  const items = CHARM_ALLURE.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> '<h3 class="subhead">' + esc(sec.h) + '</h3>' + sec.paras.map(p=> '<p class="bodytext bizp">' + esc(p) + '</p>').join('') }));
+  const items = CHARM_ALLURE.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> '<h3 class="subhead">' + esc(sec.h) + '</h3>' + sec.paras.map(p=> '<p class="bodytext bizp">' + charmRubyHTML(p) + '</p>').join('') }));
   return { html: charmSubNavHTML('allure', items), wiring: [] };
 }
 /* v5.82.75: 女の口説き方 tab — content REWORKED the same
@@ -3646,9 +3686,9 @@ function renderCharmSex(){
 }
 function charmStaticSecHTML(sec){
   let html = '<h3 class="subhead">' + esc(sec.h) + '</h3>';
-  (sec.paras || []).forEach(p=>{ html += '<p class="bodytext bizp">' + esc(p) + '</p>'; });
+  (sec.paras || []).forEach(p=>{ html += '<p class="bodytext bizp">' + charmRubyHTML(p) + '</p>'; });
   if(sec.cards) sec.cards.forEach(c=>{ html += '<div class="modelcard"><div class="modelname">' + esc(c.name) + '</div><ul class="modelpts">' + c.pts.map(p=> '<li>' + esc(p) + '</li>').join('') + '</ul></div>'; });
-  (sec.tail || []).forEach(p=>{ html += '<p class="bodytext bizp">' + esc(p) + '</p>'; });
+  (sec.tail || []).forEach(p=>{ html += '<p class="bodytext bizp">' + charmRubyHTML(p) + '</p>'; });
   return html;
 }
 const CHARM_DIGNITY = [
@@ -3744,7 +3784,7 @@ const CHARM_CHARACTER = [
   ]}
 ];
 function renderCharmCharacter(){
-  const items2 = CHARM_CHARACTER.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> '<h3 class="subhead">' + esc(sec.h) + '</h3>' + sec.paras.map(p=> '<p class="bodytext bizp">' + esc(p) + '</p>').join('') }));
+  const items2 = CHARM_CHARACTER.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> '<h3 class="subhead">' + esc(sec.h) + '</h3>' + sec.paras.map(p=> '<p class="bodytext bizp">' + charmRubyHTML(p) + '</p>').join('') }));
   let html = charmSubNavHTML('character', items2);
   html += '<button class="charmxref" onclick="setCharmTab(\'selfproduce\')">セルフプロデュース——見た目・振る舞い・オーラの手入れ<span class="charmxrefgo">「セルフプロデュース」タブで読む ›</span></button>';
   return { html, wiring: [] };
@@ -3780,7 +3820,7 @@ const CHARM_CAPITAL = [
   ]}
 ];
 function renderCharmCapital(){
-  const items = CHARM_CAPITAL.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> '<h3 class="subhead">' + esc(sec.h) + '</h3>' + sec.paras.map(p=> '<p class="bodytext bizp">' + esc(p) + '</p>').join('') }));
+  const items = CHARM_CAPITAL.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> '<h3 class="subhead">' + esc(sec.h) + '</h3>' + sec.paras.map(p=> '<p class="bodytext bizp">' + charmRubyHTML(p) + '</p>').join('') }));
   return { html: charmSubNavHTML('capital', items), wiring: [] };
 }
 /* v5.82.42: ウィット tab (his call, 2026-11-27: 「ウィット」).
@@ -4095,11 +4135,19 @@ function stCancelText(){ stEditField = null; stRerender(); }
 function stSaveText(field){
   const inp = $('stTextIn'); if(!inp) return;
   const key = { vision: 'zukan.stVision', anti: 'zukan.stAnti',
-    career: 'zukan.stCareer', profileFree: 'zukan.stProfileFree' }[field];
-  if(key && !storeSet(key, inp.value.trim())){
+    profileText: 'zukan.stProfileText' }[field];
+  if(!key){
+    if(typeof sheetInfo === 'function') sheetInfo('保存', '保存先が分からなかったので、書いた内容はそのまま残してある。');
+    return;
+  }
+  if(!storeSet(key, inp.value.trim())){
     if(typeof sheetInfo === 'function') sheetInfo('保存', '端末の保存容量がいっぱいで、保存できませんでした。書いた内容はそのまま残してある。');
     return;
   }
+  /* Explicit save of the merged profile field completes the
+     migration: drop the old 経歴/自由欄 copies so text he
+     deleted does not linger on-device. */
+  if(field === 'profileText'){ storeDel('zukan.stCareer'); storeDel('zukan.stProfileFree'); }
   stEditField = null; stRerender();
 }
 function stTextCard(field, label, val, rows){
@@ -4118,6 +4166,35 @@ function stTextCard(field, label, val, rows){
    free field. Everything lives in on-device keys (zukan.st*),
    inside the personal area that personal-hidden already hides
    from friend/public; nothing is uploaded or put in the repo. */
+/* v7.546 (Shoma 2026-12-28 16:07 「プロフィール経歴、自由らん
+   全部統合して」): 経歴と自由欄を一つの欄へ。既に書かれた分は
+   空行を挟んで統合後の欄へ引き継ぎ、旧キーは消さずに残す
+   （統合後のキーがあればそちらが正。空に保存しても旧内容が
+   復活しないよう、キーの有無で判定する）。 */
+let stProfileMergeTried = false;
+function stProfileTextVal(){
+  const v = storeGet('zukan.stProfileText');
+  if(v !== null && v !== undefined) return v;
+  const parts = [storeGet('zukan.stCareer'), storeGet('zukan.stProfileFree')]
+    .map(x=> String(x || '').trim()).filter(Boolean);
+  const merged = parts.join('\n\n');
+  /* Persist once per session; if storage is full the old keys
+     stay as the source and explicit save will surface it. */
+  if(merged && !stProfileMergeTried){ stProfileMergeTried = true; storeSet('zukan.stProfileText', merged); }
+  return merged;
+}
+/* Merged profile text is prose, not a bullet item: no ・ marker,
+   paragraphs keep their line breaks. */
+function stProfileTextCard(){
+  const val = stProfileTextVal();
+  if(stEditField === 'profileText'){
+    return '<div class="modelcard"><div class="modelname">経歴・自由欄</div><textarea id="stTextIn" class="stinput sttext" rows="8">' + esc(val) + '</textarea><div class="staddrow"><button class="staddbtn" onclick="stSaveText(\'profileText\')">保存</button><button class="staddbtn" onclick="stCancelText()">やめる</button></div></div>';
+  }
+  const body = String(val || '').trim()
+    ? esc(val).replace(/\n/g, '<br>')
+    : '<span class="stempty">（まだ書かれていない）</span>';
+  return '<div class="modelcard"><div class="modelname">経歴・自由欄</div><p class="bodytext bizp">' + body + '</p><div class="staddrow"><button class="staddbtn" onclick="stEditText(\'profileText\')">編集</button></div></div>';
+}
 function stProfilePhotoVal(){
   const v = storeGet('zukan.stProfilePhoto');
   return (v && v.indexOf('data:image/') === 0)? v: '';
@@ -4193,8 +4270,7 @@ function renderCharmStatus(){
   let h = '';
   h += '<h3 class="subhead">プロフィール</h3>';
   h += stProfileCard();
-  h += stTextCard('career', '経歴', stTextVal('zukan.stCareer', ''), 5);
-  h += stTextCard('profileFree', '自由欄', stTextVal('zukan.stProfileFree', ''), 5);
+  h += stProfileTextCard();
   h += '<h3 class="subhead">ビジョン／アンチビジョン</h3>';
   h += stTextCard('vision', 'ビジョン', stTextVal('zukan.stVision', '21世紀で最も重要な画家になる'));
   h += stTextCard('anti', 'アンチビジョン', stTextVal('zukan.stAnti', '貯金も努力もせず、なんとなく大丈夫だろとダラダラして、気づかぬうちに理想から遠のいていく'));
@@ -4362,7 +4438,7 @@ function setStockCat(i){
   if(host) host.innerHTML = CHARM_STOCK.filter(it=> it.c === i).map(cultureStockCardHTML).join('');
 }
 function renderCharmCulture(){
-  const items = CHARM_CULTURE.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> '<h3 class="subhead">' + esc(sec.h) + '</h3>' + sec.paras.map(p=> '<p class="bodytext bizp">' + esc(p) + '</p>').join('') }));
+  const items = CHARM_CULTURE.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> '<h3 class="subhead">' + esc(sec.h) + '</h3>' + sec.paras.map(p=> '<p class="bodytext bizp">' + charmRubyHTML(p) + '</p>').join('') }));
   items.push({ label:'在庫', build: cultureStockHTML });
   let html = charmSubNavHTML('culture', items);
   html += '<button class="charmxref" onclick="setCharmTab(\'sociality\')">社会の仕組みの作法は「社会性」タブで読む<span class="charmxrefgo">「社会性」タブへ ›</span></button>';
@@ -4413,7 +4489,21 @@ function renderHumor(){
      秘伝書 only. Everything that used to sit beside ステータス
      lives inside 秘伝書 — a card list to enter, then the same
      pill row to move between them. Secret stays on its lock. */
-  const hidenSecs = secs.filter(s=> s.key !== 'actress' && s.key !== 'status' && s.key !== 'diag');
+  /* v7.546 (Shoma 2026-12-28 16:15 「大きくジャンル分けしよう」
+     → 4ジャンル提案 →「一旦そうしてみよう」): 秘伝書の中身を
+     心の型／人との関わり／見せ方／男女に大きく分ける。
+     抱える問題は心の型へ。未知の項目は押し込まず「その他」。 */
+  const HIDEN_GENRES = [
+    ['心の型', ['dankoe','mindset','capital','nerves','problems']],
+    ['人との関わり', ['sociality','society','artistsocial','stature']],
+    ['見せ方', ['humor','wit','culture','cultivation','aura','selfproduce','dignity','character','models','lie']],
+    ['男女', ['allure','courtship','sex']]
+  ];
+  const hidenAll = secs.filter(s=> s.key !== 'actress' && s.key !== 'status' && s.key !== 'diag');
+  const hidenGrouped = HIDEN_GENRES.map(([g, keys])=> [g, keys.map(k=> hidenAll.find(s=> s.key === k)).filter(Boolean)]).filter(([, items])=> items.length);
+  const hidenRest = hidenAll.filter(s=> !HIDEN_GENRES.some(([, keys])=> keys.includes(s.key)));
+  if(hidenRest.length) hidenGrouped.push(['その他', hidenRest]);
+  const hidenSecs = hidenGrouped.flatMap(([, items])=> items);
   const inHiden = charmTab === 'hiden' || hidenSecs.some(s=> s.key === charmTab);
   if(charmTab === 'actress') html = actressBackHTML();
   else{
@@ -4427,7 +4517,7 @@ function renderHumor(){
   }
   const sec = secs.find(s=>s.key===charmTab);
   const out = (charmTab === 'hiden')
-    ? { html: '<div class="hidengrid">' + hidenSecs.map(s=> '<button class="hidencard" onclick="setCharmTab(\'' + s.key + '\')"><span class="hidenname">' + s.label + '</span></button>').join('') + '</div>', wiring: [] }
+    ? { html: hidenGrouped.map(([g, items])=> '<h3 class="subhead">' + g + '</h3><div class="hidengrid">' + items.map(s=> '<button class="hidencard" onclick="setCharmTab(\'' + s.key + '\')"><span class="hidenname">' + s.label + '</span></button>').join('') + '</div>').join(''), wiring: [] }
     : sec.render();
   html += out.html;
   v.innerHTML = html;
