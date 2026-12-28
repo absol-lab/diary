@@ -44,7 +44,7 @@
   },{passive:false});
 })();
 </script>
-<meta name="app-version" content="7.547">
+<meta name="app-version" content="7.548">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -3558,7 +3558,7 @@ try{
 
   <section id="view-charm" class="view">
     <main><div id="viewHumor"></div></main>
-    <div id="modelsheet" class="hidden" role="dialog" onclick="if(event.target===this) closeModelSheet()"><div class="tscard" ontouchstart="modelSheetTouchStart(event)" ontouchmove="modelSheetTouchMove(event)"><div id="modelSheetBody"></div><button class="tsclose" onclick="closeModelSheet()">閉じる</button></div></div>
+    <div id="modelsheet" class="hidden" role="dialog" onclick="if(event.target===this) closeModelSheet()"><div class="tscard" ontouchstart="modelSheetTouchStart(event)" ontouchmove="modelSheetTouchMove(event)"><div class="sheet-grab" aria-hidden="true"></div><div id="modelSheetBody"></div></div></div>
     <div id="figzoom" class="hidden" role="dialog" aria-label="図の拡大表示">
       <div class="fzhead"><button class="backbtn" onclick="closeFigZoom()">‹ 戻る</button></div>
       <div class="fzstage" id="fzstage"></div>
@@ -3618,7 +3618,7 @@ try{
     <div class="sheet" id="sheet"></div>
   </div>
 
-  <div id="tdoverlay">
+  <div id="tdoverlay" onclick="if(event.target===this) tdClose()">
     <div id="tdsheet" style="display:flex;flex-direction:column;flex:1;min-height:0"></div>
   </div>
 
@@ -3628,7 +3628,7 @@ try{
 
   <div id="tdmodal"><div class="mscrim" onclick="tdModalClose()"></div><div class="mcard" id="tdmcard"></div></div>
 
-  <div id="tdquick"><div class="qascrim" onclick="qaClose()"></div><div class="qacard" id="qacard">
+  <div id="tdquick"><div class="qascrim" onclick="qaClose()"></div><div class="qacard" id="qacard"><div class="sheet-grab qagrab" aria-hidden="true"></div>
     <form onsubmit="return qaSubmit(event)">
       <div class="qarow2" id="qalistrow" style="display:none"><span class="qalab">入れるリスト</span><span class="qalistchips" id="qalistchips"></span></div>
       <input id="qatitle" class="qainput" placeholder="ToDoを入力" autocomplete="off" enterkeyhint="done">
@@ -3640,7 +3640,6 @@ try{
         <input type="date" id="qadue" class="qadue" style="display:none" onchange="qaDateChanged()">
       </div>
       <div class="qarow"><span class="qahint" id="qahint"></span><span class="qabtns">
-        <button type="button" class="qaclose" onclick="qaClose()">閉じる</button>
         <button type="submit" class="qaadd">追加</button>
       </span></div>
     </form>

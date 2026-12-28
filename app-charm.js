@@ -3085,6 +3085,7 @@ function openModelSheet(i){
     + '<div class="modelwho">' + esc(m.who) + '</div>'
     + '<ul class="modelpts">' + m.pts.map(p=> '<li>' + esc(p) + '</li>').join('') + '</ul>';
   $('modelsheet').classList.remove('hidden'); sheetLockSync();
+  const tsc=document.querySelector('#modelsheet .tscard'); if(tsc){ tsc.style.transform=''; if(typeof attachSheetDrag==='function') attachSheetDrag(tsc, closeModelSheet); }
   const holder = $('modelSheetBody').querySelector('.imgholder');
   if(holder){ holder._work = w; if(imgObserver) imgObserver.observe(holder); else hydrateImg(holder, w); }
   $('modelSheetBody').scrollTop = 0;

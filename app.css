@@ -788,6 +788,22 @@
   .dpwheel-extra-btn { display:block; width:100%; text-align:center; padding:10px; margin-top:6px; background:var(--win-hi); border:1px solid var(--line); border-radius:12px; font:inherit; font-size:13.5px; color:var(--win-ink); cursor:pointer; }
   body.gbmode .dpwheel-seg button.on { background:#6f5236; border-color:#6f5236; color:#efe3d0; }
   .dpwheel-open-btn { display:inline-flex; align-items:center; gap:6px; }
+  /* v7.548: pull-down-to-close grab + plain pick list (non-ordered choices) */
+  .sheet-grab { position:relative; width:120px; height:24px; margin:-6px auto 2px; touch-action:none; flex:none; cursor:grab; }
+  .sheet-grab::after { content:''; position:absolute; left:50%; top:9px; width:44px; height:5px; margin-left:-22px; border-radius:999px; background:var(--accent); opacity:.6; }
+  #sheet .sheet-grab { position:sticky; top:0; z-index:6; }
+  .dpwheel-head, .tdfhead, .tmhead, #sheet > h3 { touch-action:none; }
+  #modelsheet .sheet-grab { position:relative; z-index:3; margin-top:-10px; }
+  #modelsheet .sheet-grab::after { background:#fff; opacity:.85; box-shadow:0 1px 4px rgba(0,0,0,.45); }
+  #sheet.dppick-sheet { background:var(--win-face) !important; color:var(--win-ink) !important; border:none; border-top:3px solid var(--accent); border-radius:18px 18px 0 0 !important; box-shadow:none; font-family:var(--uifont); padding:8px 14px calc(12px + env(safe-area-inset-bottom, 0px)); }
+  .dplist { max-height:52vh; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; margin-top:4px; }
+  .dplist-item { display:flex; align-items:center; gap:8px; width:100%; text-align:left; padding:12px 10px; background:var(--win-hi); color:var(--win-ink); border:1px solid var(--line); border-radius:12px; font:inherit; font-size:14.5px; cursor:pointer; margin-top:6px; box-sizing:border-box; -webkit-touch-callout:none; user-select:none; -webkit-user-select:none; }
+  .dplist-item.on { border-color:var(--accent); font-weight:800; color:var(--accent); }
+  .dplist-label { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .dplist-sub { opacity:.75; font-size:.85em; font-weight:400; flex:none; }
+  .dplist-check { flex:none; font-weight:800; }
+  body.gbmode .dplist-item.on { color:#6f5236; border-color:#6f5236; }
+
 
   /* ---------- home (生活ハブの玄関, v2.56) ----------
      v2.58: ホームだけ独自フォーマット（ドット文字・四角い硬い影のカード・

@@ -200,7 +200,7 @@ function openMemoNoteMenu(id){
 function openMemoMoveMenu(id){
   const m=memoById(id);
   const folders=(MemoDB.folders||[]).slice().sort((a,b)=> (a.createdAt||'').localeCompare(b.createdAt||''));
-  openWheelSheet({ title:'移動先のフォルダ', current:(m?memoEffFolderId(m):null)||'',
+  openPickSheet({ title:'移動先のフォルダ', current:(m?memoEffFolderId(m):null)||'',
     items:[{ value:'', label:'未分類' }].concat(folders.map(f=>({ value:f.id, label:f.name }))),
     onDone:fid=>memoMoveMemo(id, fid||null) });
 }
@@ -408,7 +408,7 @@ function openMemoFmt(){
     '<div class="fmtrow">'+
     '<button class="fmtbtn" onpointerdown="event.preventDefault()" onclick="memoFmtCmd(\'outdent\')">インデント減</button>'+
     '<button class="fmtbtn" onpointerdown="event.preventDefault()" onclick="memoFmtCmd(\'indent\')">インデント増</button></div>'+
-    '<button class="sheetbtn" onclick="closeSheet()">閉じる</button></div>');
+    '</div>');
   memoFmtRefresh();
 }
 function memoPhotoPick(){ memoSaveSel(); const f=$('memofile'); if(f){ f.value=''; f.click(); } }
@@ -846,7 +846,7 @@ function openMemoOrganize(){
     html+='<div class="orgnote">このメモは「AIに見せない」'+(byFolder?'フォルダに入っている':'設定')+'ため、整理の提案は出さない。</div>'+
       '<button class="sheetbtn" onclick="memoOrgToggleAiHidden()">AIに見せない（メモ単体）：'+(m.aiHidden?'オン（押すとオフ）':'オフ（押すとオン）')+'</button>'+
       (byFolder?'<div class="orgnote">フォルダ側で隠れているので、メモ単体をオフにしても隠れたまま。フォルダ管理で切り替える。</div>':'')+
-      '<button class="sheetbtn" onclick="closeSheet()">閉じる</button>';
+      '';
     openSheet(html); return;
   }
   html+='<div class="orgsec">行き先の提案（近い順）</div>';
@@ -868,6 +868,6 @@ function openMemoOrganize(){
     '<button class="sheetbtn" onclick="memoOrgToggleAiHidden()">AIに見せない：'+(m.aiHidden?'オン（押すとオフ）':'オフ（押すとオン）')+'</button>'+
     '<div class="orgnote">オンのメモと、そのフォルダ全体は、整理の候補にも材料にも出ない。</div>';
   if(m.organizeUndo) html+='<button class="sheetbtn" onclick="memoOrgUndo()">整える前に戻す</button>';
-  html+='<button class="sheetbtn" onclick="closeSheet()">閉じる</button>';
+  html+='';
   openSheet(html);
 }

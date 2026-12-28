@@ -650,7 +650,7 @@ function tdOpen(html) {
   tdGen++;
   const ov = $('tdoverlay');
   const already = ov.classList.contains('open') && ov.classList.contains('show');
-  $('tdsheet').innerHTML = html;
+  $('tdsheet').innerHTML = html; $('tdsheet').style.transform=''; if(typeof attachSheetDrag==='function') attachSheetDrag($('tdsheet'), tdClose, {headOnly:true});
   if (already) return;
   ov.classList.add('open');
   requestAnimationFrame(function () { requestAnimationFrame(function () { ov.classList.add('show'); }); });
@@ -665,7 +665,7 @@ function tdClose() {
 }
 function tdOkClick() { if (TDOK) TDOK(); }
 function tdHead(title, withOk, backFn) {
-  return '<div class="tdfhead">' + (backFn ? '<button class="tdfx" onclick="' + backFn + '">‹</button>' : '<button class="tdfx" onclick="tdClose()">✕</button>')
+  return '<div class="sheet-grab" aria-hidden="true"></div><div class="tdfhead">' + (backFn ? '<button class="tdfx" onclick="' + backFn + '">‹</button>' : '<span style="width:40px"></span>')
     + '<div class="tdfttl">' + esc(title) + '</div>' + (withOk ? '<button class="tdfok" onclick="tdOkClick()">✓</button>' : '<span style="width:40px"></span>') + '</div>';
 }
 function tdConfirm(title, msg, okLabel, fn) {
@@ -763,7 +763,7 @@ function openTodoAddForm() {
 }
 function tfListScreen() {
   const lists=listsInFolder(tf.folderId); if(!lists.length) return;
-  openWheelSheet({ title:'入れるリスト', current:tf.listId,
+  openPickSheet({ title:'入れるリスト', current:tf.listId,
     items:lists.map(function (l) { return { value:l.id, label:l.name }; }),
     onDone:function(id){ tf.listId=id; renderTodoForm(); } });
 }
@@ -841,7 +841,7 @@ function openQuickAdd(c) {
   const di = $('qadue'); di.value = ''; di.style.display = 'none';
   $('qahint').textContent = '';
   qaChipsRender();
-  $('tdquick').classList.add('open');
+  $('qacard').style.transform=''; $('tdquick').classList.add('open'); if(typeof attachSheetDrag==='function') attachSheetDrag($('qacard'), qaClose);
   qaFit();
   setTimeout(function () { const i = $('qatitle'); if (i) i.focus(); }, 300);
 }
@@ -1011,7 +1011,7 @@ function copyListById(lid) {
 function shareList() {
   const c = curContainer(); if (!c) return;
   const text = c.obj.name + '\n' + sortTodos(c.items, c.obj.sort).map(function (t) { return (t.done ? '✓ ' : '・') + t.title; }).join('\n');
-  const done = function () { openSheet('<h3>コピーしました</h3><p class="msg">リストの内容をテキストでコピーしました。貼り付けて送れます。</p><button class="sheetbtn primary" onclick="closeSheet()">閉じる</button>'); };
+  const done = function () { openSheet('<h3>コピーしました</h3><p class="msg">リストの内容をテキストでコピーしました。貼り付けて送れます。</p>'); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
   else { fallbackCopy(text); done(); }
 }
@@ -1054,7 +1054,7 @@ function clearCompleted() {
   const c = curContainer(); if (!c) return;
   const scope = c.kind === 'folder' ? folderAllTodos(c.obj.id) : c.items;
   const done = scope.filter(function (t) { return t.done; });
-  if (!done.length) { openSheet('<h3>完了済みはありません</h3><button class="sheetbtn primary" onclick="closeSheet()">閉じる</button>'); return; }
+  if (!done.length) { openSheet('<h3>完了済みはありません</h3>'); return; }
   openSheet('<h3>完了済みを削除</h3><p class="msg">完了済みのToDo ' + done.length + '件を削除します。</p>'
     + '<button class="sheetbtn danger" onclick="doClearCompleted()">削除する</button>'
     + '<button class="sheetbtn" onclick="closeSheet()">キャンセル</button>');
@@ -1111,7 +1111,7 @@ function bulkMove() {
   });
   topLists().forEach(function (l) { items.push({ value:l.id, label:l.name, sub:'最上位' }); });
   if(!items.length) return;
-  openWheelSheet({ title:'移動先を選択', current:items[0].value, items:items,
+  openPickSheet({ title:'移動先を選択', current:null, items:items,
     onDone:function(id){ bulkMoveTo('list', id); } });
 }
 function bulkMoveTo(kind, id) {
@@ -1283,10 +1283,10 @@ function renderDrawer() {
   $('tdpanel').innerHTML = h;
 }
 /* ---- admin modal （リストの並び替え・編集） ---- */
-function tdModalOpen(html) { $('tdmcard').innerHTML = html; $('tdmodal').classList.add('open'); }
+function tdModalOpen(html) { const c=$('tdmcard'); c.innerHTML = html; c.style.transform=''; $('tdmodal').classList.add('open'); if(typeof attachSheetDrag==='function') attachSheetDrag(c, tdModalClose, {headOnly:true}); }
 function tdModalClose() { $('tdmodal').classList.remove('open'); $('tdmcard').innerHTML = ''; }
 function tmHead(title, backFn) {
-  return '<div class="tmhead">' + (backFn ? '<button class="x" onclick="' + backFn + '">‹</button>' : '<button class="x" onclick="tdModalClose()">✕</button>')
+  return '<div class="sheet-grab" aria-hidden="true"></div><div class="tmhead">' + (backFn ? '<button class="x" onclick="' + backFn + '">‹</button>' : '<span class="sp"></span>')
     + '<div class="t">' + esc(title) + '</div><span class="sp"></span></div>';
 }
 function openAdminRoot() { closeDrawer(); renderAdminRoot(); }

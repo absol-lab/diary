@@ -40,7 +40,7 @@ function mnRowTap(id){
   openSheet('<h3>'+esc(m.cat)+'　'+(m.kind==='in'?'+':'−')+mnYen(m.amount)+'</h3>'
     +'<div class="msg">'+esc(m.date)+(m.memo?'　'+esc(m.memo):'')+'</div>'
     +'<button class="sheetbtn danger" onclick="mnDelete(\''+m.id+'\')">この記録を消す</button>'
-    +'<button class="sheetbtn" onclick="closeSheet()">閉じる</button>');
+    );
 }
 
 /* 所持金と「今ならできること」(v2.68)。
@@ -100,9 +100,9 @@ function mnWishItems(){
 }
 let mnSort='high', mnShowAll=false, mnGenreFilter='すべて', mnCardCols=2, mnGenreCounts={}, mnGenreOrder=[];
 try{ mnCardCols=+localStorage.getItem('diaryStandalone.moneyCols.v1')||2; }catch(e){}
-function mnOpenGenreWheel(){
+function mnOpenGenrePick(){
   const order=['すべて'].concat(mnGenreOrder);
-  openWheelSheet({ title:'ジャンルを選ぶ', current:mnGenreFilter,
+  openPickSheet({ title:'ジャンルを選ぶ', current:mnGenreFilter,
     items:order.map(g=>({ value:g, label:g, sub:(g==='すべて'?'':(mnGenreCounts[g]||0)+'件') })),
     onDone:g=>mnSetGenre(g) });
 }
@@ -134,7 +134,7 @@ function mnGenreCards(items, bal){
     +'<div class="mn-modebar">'
     +'<button type="button" class="'+(mnCardCols===1? 'on':'')+'" onclick="mnSetCols(1)" aria-label="表示サイズ1列"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.0" y="3.0" width="18.0" height="18.0" rx="1"/></svg></button>'+'<button type="button" class="'+(mnCardCols===2? 'on':'')+'" onclick="mnSetCols(2)" aria-label="表示サイズ2列"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.0" y="3.0" width="8.2" height="8.2" rx="1"/><rect x="12.8" y="3.0" width="8.2" height="8.2" rx="1"/><rect x="3.0" y="12.8" width="8.2" height="8.2" rx="1"/><rect x="12.8" y="12.8" width="8.2" height="8.2" rx="1"/></svg></button>'+'<button type="button" class="'+(mnCardCols===3? 'on':'')+'" onclick="mnSetCols(3)" aria-label="表示サイズ3列"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.0" y="3.0" width="4.9" height="4.9" rx="1"/><rect x="9.5" y="3.0" width="4.9" height="4.9" rx="1"/><rect x="16.1" y="3.0" width="4.9" height="4.9" rx="1"/><rect x="3.0" y="9.5" width="4.9" height="4.9" rx="1"/><rect x="9.5" y="9.5" width="4.9" height="4.9" rx="1"/><rect x="16.1" y="9.5" width="4.9" height="4.9" rx="1"/><rect x="3.0" y="16.1" width="4.9" height="4.9" rx="1"/><rect x="9.5" y="16.1" width="4.9" height="4.9" rx="1"/><rect x="16.1" y="16.1" width="4.9" height="4.9" rx="1"/></svg></button>'+'<button type="button" class="'+(mnCardCols===4? 'on':'')+'" onclick="mnSetCols(4)" aria-label="表示サイズ4列"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.0" y="3.0" width="3.3" height="3.3" rx="1"/><rect x="7.9" y="3.0" width="3.3" height="3.3" rx="1"/><rect x="12.8" y="3.0" width="3.3" height="3.3" rx="1"/><rect x="17.7" y="3.0" width="3.3" height="3.3" rx="1"/><rect x="3.0" y="7.9" width="3.3" height="3.3" rx="1"/><rect x="7.9" y="7.9" width="3.3" height="3.3" rx="1"/><rect x="12.8" y="7.9" width="3.3" height="3.3" rx="1"/><rect x="17.7" y="7.9" width="3.3" height="3.3" rx="1"/><rect x="3.0" y="12.8" width="3.3" height="3.3" rx="1"/><rect x="7.9" y="12.8" width="3.3" height="3.3" rx="1"/><rect x="12.8" y="12.8" width="3.3" height="3.3" rx="1"/><rect x="17.7" y="12.8" width="3.3" height="3.3" rx="1"/><rect x="3.0" y="17.7" width="3.3" height="3.3" rx="1"/><rect x="7.9" y="17.7" width="3.3" height="3.3" rx="1"/><rect x="12.8" y="17.7" width="3.3" height="3.3" rx="1"/><rect x="17.7" y="17.7" width="3.3" height="3.3" rx="1"/></svg></button>'+'<button type="button" class="'+(mnCardCols===5? 'on':'')+'" onclick="mnSetCols(5)" aria-label="表示サイズ5列"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.0" y="3.0" width="2.3" height="2.3" rx="1"/><rect x="6.9" y="3.0" width="2.3" height="2.3" rx="1"/><rect x="10.8" y="3.0" width="2.3" height="2.3" rx="1"/><rect x="14.8" y="3.0" width="2.3" height="2.3" rx="1"/><rect x="18.7" y="3.0" width="2.3" height="2.3" rx="1"/><rect x="3.0" y="6.9" width="2.3" height="2.3" rx="1"/><rect x="6.9" y="6.9" width="2.3" height="2.3" rx="1"/><rect x="10.8" y="6.9" width="2.3" height="2.3" rx="1"/><rect x="14.8" y="6.9" width="2.3" height="2.3" rx="1"/><rect x="18.7" y="6.9" width="2.3" height="2.3" rx="1"/><rect x="3.0" y="10.8" width="2.3" height="2.3" rx="1"/><rect x="6.9" y="10.8" width="2.3" height="2.3" rx="1"/><rect x="10.8" y="10.8" width="2.3" height="2.3" rx="1"/><rect x="14.8" y="10.8" width="2.3" height="2.3" rx="1"/><rect x="18.7" y="10.8" width="2.3" height="2.3" rx="1"/><rect x="3.0" y="14.8" width="2.3" height="2.3" rx="1"/><rect x="6.9" y="14.8" width="2.3" height="2.3" rx="1"/><rect x="10.8" y="14.8" width="2.3" height="2.3" rx="1"/><rect x="14.8" y="14.8" width="2.3" height="2.3" rx="1"/><rect x="18.7" y="14.8" width="2.3" height="2.3" rx="1"/><rect x="3.0" y="18.7" width="2.3" height="2.3" rx="1"/><rect x="6.9" y="18.7" width="2.3" height="2.3" rx="1"/><rect x="10.8" y="18.7" width="2.3" height="2.3" rx="1"/><rect x="14.8" y="18.7" width="2.3" height="2.3" rx="1"/><rect x="18.7" y="18.7" width="2.3" height="2.3" rx="1"/></svg></button>'+''
     +'</div>'
-    +'<button type="button" class="mn-fold dpwheel-open-btn" style="margin-left:auto" onclick="mnOpenGenreWheel()" aria-label="ジャンルを選ぶ">'+esc(mnGenreFilter)+' ⌄</button>'
+    +'<button type="button" class="mn-fold dpwheel-open-btn" style="margin-left:auto" onclick="mnOpenGenrePick()" aria-label="ジャンルを選ぶ">'+esc(mnGenreFilter)+' ⌄</button>'
     +'</div>';
   order.filter(g=>mnGenreFilter==='すべて' || mnGenreFilter===g).forEach(g=>{
     const its=groups[g].slice().sort((a,b)=>b.price-a.price);

@@ -264,7 +264,7 @@ function openSheet(html){
   try{ if(window.HVWorld && HVWorld.setActive) HVWorld.setActive(false); }catch(e){}
   if (sheetCloseTimer) { clearTimeout(sheetCloseTimer); sheetCloseTimer = null; }
   const ov = $('overlay'); ov.classList.remove('closing'); ov.style.zIndex='';
-  const sh=$('sheet'); sh.classList.remove('dpwheel-sheet'); sh.innerHTML = html; ov.classList.add('open');
+  const sh=$('sheet'); sh.classList.remove('dpwheel-sheet'); sh.classList.remove('dppick-sheet'); sh.style.transform=''; sh.innerHTML = '<div class="sheet-grab" aria-hidden="true"></div>' + html; ov.classList.add('open'); attachSheetDrag(sh, closeSheet);
 }
 function closeSheet(){
   const ov = $('overlay'); if (!ov.classList.contains('open')) return;
@@ -283,10 +283,10 @@ function closeSheet(){
        window.HVWorld && HVWorld.setActive) HVWorld.setActive(true);
   }catch(e){}
   if (sheetPendingResolve) { const r = sheetPendingResolve; sheetPendingResolve = null; r(false); }
-  dpWheelState=null; ov.style.zIndex='';
+  dpWheelState=null; dpPickState=null; ov.style.zIndex='';
   ov.classList.add('closing');
   if (sheetCloseTimer) clearTimeout(sheetCloseTimer);
-  sheetCloseTimer = setTimeout(function () { ov.classList.remove('open'); ov.classList.remove('closing'); const sh=$('sheet'); sh.innerHTML=''; sh.classList.remove('dpwheel-sheet'); sheetCloseTimer = null; }, 250);
+  sheetCloseTimer = setTimeout(function () { ov.classList.remove('open'); ov.classList.remove('closing'); const sh=$('sheet'); sh.innerHTML=''; sh.classList.remove('dpwheel-sheet'); sh.classList.remove('dppick-sheet'); sh.style.transform=''; sheetCloseTimer = null; }, 250);
 }
 
 /* v7.539 (Shoma 2026-12-26): bottom-sheet wheel picker,
@@ -297,6 +297,89 @@ function closeSheet(){
    Damplow's (生成り sheet, gold-brown accent). Centre row
    between the gold lines is the selection; 完了 confirms,
    backdrop tap cancels without applying. */
+
+/* v7.548 (Shoma 2026-12-28, all-apps audit): every bottom sheet
+   closes by pulling it down; there is no 閉じる button (backdrop
+   tap + pull-down are enough). Drag starts from the grab bar /
+   header zone, or from non-interactive areas while the sheet is
+   scrolled to its top, so buttons, inputs and inner scrollers
+   (wheel drum, pick list) keep their own gestures. */
+function attachSheetDrag(el, closeFn, opts){
+  if(!el || el.dataset.dragClose) return; el.dataset.dragClose='1';
+  opts=opts||{};
+  let startY=null, startT=0, dy=0, dragging=false, pid=null;
+  el.addEventListener('pointerdown', function(e){
+    if(startY!=null) return;
+    if(e.pointerType==='mouse' && e.button!==0) return;
+    const grab=e.target.closest && e.target.closest('.sheet-grab,.tdfhead,.tmhead,.dpwheel-head');
+    const inner=e.target.closest && e.target.closest('.dplist,.dpwheel');
+    const interactive=e.target.closest && e.target.closest('button,input,textarea,select,a,[contenteditable]');
+    if(opts.headOnly && !grab) return;
+    if(!grab && inner && inner.scrollTop>0) return; /* inner list scrolls first; at its top the pull hands over */
+    if(!grab && !inner && interactive) return;
+    if(!grab && !inner && el.scrollTop>0) return;
+    startY=e.clientY; startT=Date.now(); dy=0; dragging=false; pid=e.pointerId;
+  }, {passive:true});
+  el.addEventListener('pointermove', function(e){
+    if(startY==null || e.pointerId!==pid) return;
+    dy=e.clientY-startY;
+    if(dy>6 && el.scrollTop<=0){
+      dragging=true;
+      el.style.transition='none';
+      el.style.transform='translateY('+Math.min(dy,340)+'px)';
+    }
+  }, {passive:true});
+  function end(e){
+    if(startY==null || (e && e.pointerId!==pid)) return;
+    const fast=dy>36 && (Date.now()-startT)<240;
+    const wasDrag=dragging;
+    startY=null; pid=null; dragging=false;
+    if(wasDrag){
+      const suppress=function(ev){ ev.stopPropagation(); ev.preventDefault(); };
+      el.addEventListener('click', suppress, {capture:true, once:true});
+      setTimeout(function(){ el.removeEventListener('click', suppress, {capture:true}); },350);
+    }
+    if(wasDrag && (dy>80 || fast)){
+      el.style.transition='transform .22s ease-out';
+      el.style.transform='translateY('+Math.max(dy,120)+'px)'; /* keep going down, no jump back */
+      closeFn();
+    } else {
+      el.style.transition='transform .22s ease-out';
+      el.style.transform='';
+      setTimeout(function(){ el.style.transition=''; },240);
+    }
+    dy=0;
+  }
+  el.addEventListener('pointerup', end, {passive:true});
+  el.addEventListener('pointercancel', end, {passive:true});
+}
+/* v7.548: wheel picker is only for choices with an inherent
+   order (year, sort order). Names with no meaningful order
+   (genre, folder, list) use this plain list sheet instead:
+   tap a row to apply at once, pull down / backdrop to cancel. */
+let dpPickState=null;
+function openPickSheet(opts){
+  let items=(opts.items||[]).slice(); if(!items.length) return;
+  if(!items.some(it=>String(it.value)===String(opts.current)) && opts.current!=null && opts.current!=='')
+    items.unshift({ value:opts.current, label:String(opts.currentLabel||opts.current) });
+  dpPickState={ items:items, onDone:opts.onDone||null };
+  const html='<div class="dpwheel-head"><h3>'+esc(opts.title||'選ぶ')+'</h3></div>'
+    +'<div class="dplist" role="listbox" aria-label="'+escA(opts.title||'選ぶ')+'">'
+    +items.map((it,i)=>'<button type="button" class="dplist-item'+(String(it.value)===String(opts.current)?' on':'')+'" role="option" aria-selected="'+(String(it.value)===String(opts.current))+'" onclick="dpPickTap('+i+')"><span class="dplist-label">'+esc(it.label)+'</span>'+(it.sub?'<span class="dplist-sub">'+esc(it.sub)+'</span>':'')+(String(it.value)===String(opts.current)?'<span class="dplist-check">✓</span>':'')+'</button>').join('')
+    +'</div>';
+  openSheet(html);
+  const ov=$('overlay'); ov.style.zIndex='130';
+  $('sheet').classList.add('dppick-sheet');
+  const on=$('sheet').querySelector('.dplist-item.on');
+  if(on) on.scrollIntoView({block:'center'});
+}
+function dpPickTap(i){
+  if(!dpPickState) { closeSheet(); return; }
+  const st=dpPickState; dpPickState=null;
+  const it=st.items[i];
+  closeSheet();
+  if(it && st.onDone) st.onDone(it.value);
+}
 let dpWheelState=null;
 function openWheelSheet(opts){
   let items=(opts.items||[]).slice(); if(!items.length) return;
@@ -305,8 +388,7 @@ function openWheelSheet(opts){
     items.unshift({ value:opts.current, label:String(opts.currentLabel||opts.current) }); idx=0; }
   const drumH=Math.min(180,Math.max(108,items.length*36)), pad=(drumH-36)/2;
   dpWheelState={ items:items, sel:idx, onDone:opts.onDone||null, lockUntil:0 };
-  const html='<div class="dpwheel-grab"></div>'
-    +'<div class="dpwheel-head"><h3>'+esc(opts.title||'選ぶ')+'</h3>'
+  const html='<div class="dpwheel-head"><h3>'+esc(opts.title||'選ぶ')+'</h3>'
     +'<button type="button" class="dpwheel-done" onclick="dpWheelDone()">完了</button></div>'
     +(opts.extraHTML||'')
     +'<div class="dpwheel-wrap"><div class="dpwheel-band" style="top:'+pad+'px"></div>'
@@ -360,8 +442,7 @@ function sheetConfirm(title, msg, okLabel, danger){
 function sheetInfo(title, msg){
   return new Promise((resolve)=>{
     sheetPendingResolve = resolve;
-    openSheet('<h3>'+esc(title)+'</h3><div class="msg">'+esc(msg)+'</div><button class="sheetbtn primary" id="sh-ok">閉じる</button>');
-    $('sh-ok').onclick=()=>{ sheetPendingResolve=null; closeSheet(); resolve(); };
+    openSheet('<h3>'+esc(title)+'</h3><div class="msg">'+esc(msg)+'</div>'); /* v7.548: no 閉じる button; pull down / backdrop resolves via closeSheet */
   });
 }
 
@@ -493,7 +574,7 @@ const __damplowLazyState={};
    INC-001 gate caught it). app-charm.js alone stays on
    its exempt query, matching the diagnostic collector. */
 function __damplowShellUrl(file){
-  if(file==='app-charm.js') return file+'?v=7547';
+  if(file==='app-charm.js') return file+'?v=7548';
   const m=document.querySelector('meta[name="app-version"]');
   return file+'?v='+(m?m.content.replace('.',''):'7132');
 }
@@ -538,7 +619,7 @@ window.openNotices=function(){
   try{ if(window.HVWorld && HVWorld.setActive) HVWorld.setActive(false); }catch(e){}
   try{ openSheet('<h3>更新履歴</h3><p class="mn-empty">読み込み中…</p>'); }catch(e){}
   return __damplowLazy('notifications').then(()=>openNotices()).catch(()=>{
-    try{ openSheet('<h3>更新履歴</h3><p class="mn-empty">読み込めなかった。もう一度押してほしい</p><button class="sheetbtn" onclick="closeSheet()">閉じる</button>'); }catch(e){}
+    try{ openSheet('<h3>更新履歴</h3><p class="mn-empty">読み込めなかった。もう一度押してほしい</p>'); }catch(e){}
   });
 };
 window.updateNavBellBadge=function(){};
@@ -550,7 +631,7 @@ window.openFeedback=function(){
   try{ if(window.HVWorld && HVWorld.setActive) HVWorld.setActive(false); }catch(e){}
   try{ openSheet('<h3>更新履歴</h3><p class="mn-empty">読み込み中…</p>'); }catch(e){}
   return __damplowLazy('notifications').then(()=>openFeedback()).catch(()=>{
-    try{ openSheet('<h3>更新履歴</h3><p class="mn-empty">読み込めなかった。もう一度押してほしい</p><button class="sheetbtn" onclick="closeSheet()">閉じる</button>'); }catch(e){}
+    try{ openSheet('<h3>更新履歴</h3><p class="mn-empty">読み込めなかった。もう一度押してほしい</p>'); }catch(e){}
   });
 };
 /* v7.398: city removed from Damplow main (Dampcity is the
@@ -1413,7 +1494,7 @@ window.__damplowDiag = (function () {
         v: u.searchParams.get('v'), sameOrigin: u.origin === location.origin };
     } catch (e) { return { file: url, v: null, sameOrigin: false }; }
   }
-  var EXEMPT = { 'app-charm.js': '7547', 'GLTFLoader.js': '1' };
+  var EXEMPT = { 'app-charm.js': '7548', 'GLTFLoader.js': '1' };
   function isShell(f) {
     return /^(app-[a-z0-9-]+\.js|app\.css|ui\.css|charm\.css|city\.js|hv-world\.js)$/.test(f);
   }

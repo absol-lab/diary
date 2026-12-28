@@ -54,11 +54,11 @@ function azShot(u){ return AZ_IMG[u]||('https://image.thum.io/get/width/480/'+u)
 function azShotFallback(el){ var t='https://image.thum.io/get/width/480/'+el.dataset.u; if(el.src!==t){ el.src=t; } else { el.remove(); } }
 function azSetCat(c){ azCat=c; azRender(); }
 function azPool(){ return azKind==='★'?AZ_SITES.filter(x=>azIsFav(x.u)):AZ_SITES.filter(x=>azKind==='全部'||azKindOf(x)===azKind); }
-function azOpenGenreWheel(){
+function azOpenGenrePick(){
   const pool=azPool();
   const cats=['全部'].concat(Array.from(new Set(pool.map(x=>x.c))));
   const counts={}; pool.forEach(x=>{counts[x.c]=(counts[x.c]||0)+1;});
-  openWheelSheet({ title:'ジャンルを選ぶ', current:azCat,
+  openPickSheet({ title:'ジャンルを選ぶ', current:azCat,
     items:cats.map(c=>({ value:c, label:c, sub:(c==='全部'?pool.length:(counts[c]||0))+'件' })),
     onDone:c=>azSetCat(c) });
 }
@@ -77,7 +77,7 @@ function azRender(){
     +kinds.map(k=>'<button type="button" role="tab" aria-label="'+(k==='★'?'お気に入りリスト':k)+'" class="'+(azKind===k?'on':'')+'" onclick="azSetKind(\''+k+'\')">'+(k==='★'?'★ '+azFavs.length:k)+'</button>').join('')
     +'</div>';
   const azSizeRow=$('azSizeRow');
-  if(azSizeRow) azSizeRow.innerHTML='<button type="button" class="az-cur dpwheel-open-btn" onclick="azOpenGenreWheel()" aria-label="ジャンルを選ぶ">'+(azKind==='★'&&azCat==='全部'?'お気に入りリスト':azCat==='全部'?'一覧':esc(azCat))+' ⌄</button>'
+  if(azSizeRow) azSizeRow.innerHTML='<button type="button" class="az-cur dpwheel-open-btn" onclick="azOpenGenrePick()" aria-label="ジャンルを選ぶ">'+(azKind==='★'&&azCat==='全部'?'お気に入りリスト':azCat==='全部'?'一覧':esc(azCat))+' ⌄</button>'
     +'<button type="button" class="az-chip'+(azCC0?' on':'')+'" onclick="azToggleCC0()">CC0のみ</button>'
     +['小','中','大'].map(z=>'<button type="button" class="az-size-btn'+(azSize===z?' on':'')+'" aria-label="大きさ '+z+'" aria-pressed="'+(azSize===z)+'" title="'+z+'" onclick="azSetSize(\''+z+'\')">'+azSizeIcons[z]+'</button>').join('');
   grid.className='az-grid'+(azSize==='大'?' az-lg':azSize==='小'?' az-sm':'');
