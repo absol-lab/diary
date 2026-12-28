@@ -4088,19 +4088,89 @@ function stEditCancel(){ stEditRow = null; stRerender(); }
    in the app's own storage keys (zukan.st*) and survives updates. */
 let stEditField = null;
 function stTextVal(key, def){ const v = storeGet(key); return (v === null || v === undefined || v === '')? def: v; }
-function stEditText(field){ stEditField = field; stRerender(); }
+function stEditText(field){ stEditField = field; stRerender();
+  setTimeout(()=>{ const i = $(field === 'profileName'? 'stProfileNameIn': 'stTextIn');
+    if(i) try{ i.focus({ preventScroll:true }); }catch(e){} }, 60); }
 function stCancelText(){ stEditField = null; stRerender(); }
 function stSaveText(field){
   const inp = $('stTextIn'); if(!inp) return;
-  const key = { vision: 'zukan.stVision', anti: 'zukan.stAnti' }[field];
-  if(key) storeSet(key, inp.value);
+  const key = { vision: 'zukan.stVision', anti: 'zukan.stAnti',
+    career: 'zukan.stCareer', profileFree: 'zukan.stProfileFree' }[field];
+  if(key && !storeSet(key, inp.value.trim())){
+    if(typeof sheetInfo === 'function') sheetInfo('保存', '端末の保存容量がいっぱいで、保存できませんでした。書いた内容はそのまま残してある。');
+    return;
+  }
   stEditField = null; stRerender();
 }
-function stTextCard(field, label, val){
+function stTextCard(field, label, val, rows){
   if(stEditField === field){
-    return '<div class="modelcard"><div class="modelname">' + label + '</div><textarea id="stTextIn" class="stinput sttext" rows="3">' + esc(val) + '</textarea><div class="staddrow"><button class="staddbtn" onclick="stSaveText(\'' + field + '\')">保存</button><button class="staddbtn" onclick="stCancelText()">やめる</button></div></div>';
+    return '<div class="modelcard"><div class="modelname">' + label + '</div><textarea id="stTextIn" class="stinput sttext" rows="' + (rows || 3) + '">' + esc(val) + '</textarea><div class="staddrow"><button class="staddbtn" onclick="stSaveText(\'' + field + '\')">保存</button><button class="staddbtn" onclick="stCancelText()">やめる</button></div></div>';
   }
-  return '<div class="modelcard"><div class="modelname">' + label + '</div><ul class="modelpts"><li>' + esc(val) + '</li></ul><div class="staddrow"><button class="staddbtn" onclick="stEditText(\'' + field + '\')">編集</button></div></div>';
+  const body = String(val || '').trim()
+    ? esc(val).replace(/\n/g, '<br>')
+    : '<span class="stempty">（まだ書かれていない）</span>';
+  return '<div class="modelcard"><div class="modelname">' + label + '</div><ul class="modelpts"><li>' + body + '</li></ul><div class="staddrow"><button class="staddbtn" onclick="stEditText(\'' + field + '\')">編集</button></div></div>';
+}
+/* v7.544 (Shoma 2026-12-28 12:15 「ここに自分の写真とか経歴とか
+   色々プロフィール書く欄 ほしい」): profile at the head of
+   ステータス — photo picked from the device (existing photo
+   pipeline: processPhotoFile + downscale), name, 経歴 and a
+   free field. Everything lives in on-device keys (zukan.st*),
+   inside the personal area that personal-hidden already hides
+   from friend/public; nothing is uploaded or put in the repo. */
+function stProfilePhotoVal(){
+  const v = storeGet('zukan.stProfilePhoto');
+  return (v && v.indexOf('data:image/') === 0)? v: '';
+}
+function stProfilePick(){
+  const f = $('stProfileFile'); if(f){ f.value = ''; f.click(); }
+}
+async function stProfilePhotoChosen(input){
+  const file = input && input.files && input.files[0];
+  if(input) input.value = '';
+  if(!file) return;
+  try{
+    let dataUrl = await processPhotoFile(file);
+    if(typeof downscaleDataUrl === 'function') dataUrl = await downscaleDataUrl(dataUrl, 384, 0.78);
+    if(!storeSet('zukan.stProfilePhoto', dataUrl)
+       && !(typeof downscaleDataUrl === 'function'
+            && storeSet('zukan.stProfilePhoto', await downscaleDataUrl(dataUrl, 192, 0.7)))){
+      if(typeof sheetInfo === 'function') sheetInfo('写真', '端末の保存容量がいっぱいで、写真を保存できませんでした。');
+      return;
+    }
+    stRerender();
+  }catch(e){
+    if(typeof sheetInfo === 'function') sheetInfo('写真', '写真を読み込めませんでした。');
+  }
+}
+function stProfilePhotoDel(){ if(!confirm('プロフィール写真を消す？')) return; storeDel('zukan.stProfilePhoto'); stRerender(); }
+function stSaveProfileName(){
+  const inp = $('stProfileNameIn'); if(!inp) return;
+  if(!storeSet('zukan.stProfileName', inp.value.trim())){
+    if(typeof sheetInfo === 'function') sheetInfo('保存', '端末の保存容量がいっぱいで、保存できませんでした。');
+    return;
+  }
+  stEditField = null; stRerender();
+}
+function stProfileCard(){
+  const photo = stProfilePhotoVal();
+  const name = stTextVal('zukan.stProfileName', '');
+  const photoHTML = photo
+    ? '<button class="stprofph" onclick="stProfilePick()" aria-label="プロフィール写真を変える"><img src="' + photo + '" alt="自分の写真"></button>'
+    : '<button class="stprofph stprofempty" onclick="stProfilePick()" aria-label="プロフィール写真を選ぶ"><span>写真を選ぶ</span></button>';
+  let right;
+  if(stEditField === 'profileName'){
+    right = '<input id="stProfileNameIn" class="stinput" type="text" value="' + escA(name) + '" placeholder="名前">'
+      + '<div class="staddrow"><button class="staddbtn" onclick="stSaveProfileName()">保存</button><button class="staddbtn" onclick="stCancelText()">やめる</button></div>';
+  }else{
+    right = '<div class="modelname stprofname">' + (name? esc(name): '<span class="stempty">（名前）</span>') + '</div>'
+      + '<div class="staddrow stprofbtns"><button class="staddbtn" onclick="stEditText(\'profileName\')">名前を編集</button>'
+      + (photo? '<button class="staddbtn stprofdel" onclick="stProfilePhotoDel()">写真を消す</button>': '')
+      + '</div><div class="stprofdev">写真も文章もこの端末だけに保存</div>';
+  }
+  return '<div class="modelcard stprofile">' + photoHTML
+    + '<div class="stprofmain">' + right + '</div>'
+    + '<input type="file" id="stProfileFile" accept="image/*" style="display:none" onchange="stProfilePhotoChosen(this)"></div>';
 }
 function stSaveMain(){
   const t = $('stMainTIn'), s = $('stMainSIn');
@@ -4121,6 +4191,10 @@ function stAddRow(kind){
 }
 function renderCharmStatus(){
   let h = '';
+  h += '<h3 class="subhead">プロフィール</h3>';
+  h += stProfileCard();
+  h += stTextCard('career', '経歴', stTextVal('zukan.stCareer', ''), 5);
+  h += stTextCard('profileFree', '自由欄', stTextVal('zukan.stProfileFree', ''), 5);
   h += '<h3 class="subhead">ビジョン／アンチビジョン</h3>';
   h += stTextCard('vision', 'ビジョン', stTextVal('zukan.stVision', '21世紀で最も重要な画家になる'));
   h += stTextCard('anti', 'アンチビジョン', stTextVal('zukan.stAnti', '貯金も努力もせず、なんとなく大丈夫だろとダラダラして、気づかぬうちに理想から遠のいていく'));
@@ -4322,7 +4396,7 @@ function renderHumor(){
     v.innerHTML = html;
     return;
   }
-  if(!secs.some(s=>s.key===charmTab)) charmTab = secs[0].key;
+  if(charmTab !== 'hiden' && !secs.some(s=>s.key===charmTab)) charmTab = secs[0].key;
   /* v5.82.35: the tab bar is the artist page's own .dtabs — compact
      pills that hug their labels (padding 5px 12px, min-height 32px,
      12.5px), NOT the .bizpills chunky ovals (9px 16px, 48px,
@@ -4335,10 +4409,26 @@ function renderHumor(){
      the segment drags and the swipe-back arming by name — so the
      row scrolls sideways with the same right-edge fade (.more,
      wired by wireDTabs) as the artist page's tab bar. */
+  /* v7.544 (Shoma 2026-12-28 12:20): top row is ステータス and
+     秘伝書 only. Everything that used to sit beside ステータス
+     lives inside 秘伝書 — a card list to enter, then the same
+     pill row to move between them. Secret stays on its lock. */
+  const hidenSecs = secs.filter(s=> s.key !== 'actress' && s.key !== 'status' && s.key !== 'diag');
+  const inHiden = charmTab === 'hiden' || hidenSecs.some(s=> s.key === charmTab);
   if(charmTab === 'actress') html = actressBackHTML();
-  else html += '<div class="dtabs">' + secs.filter(s=> s.key !== 'actress').map(s=> '<button class="'+(charmTab===s.key? 'on': '')+'" onclick="setCharmTab(\''+s.key+'\')">'+s.label+'</button>').join('') + '</div>';
+  else{
+    html += '<div class="dtabs">'
+      + '<button class="' + (charmTab === 'status'? 'on': '') + '" onclick="setCharmTab(\'status\')">ステータス</button>'
+      + '<button class="' + (inHiden? 'on': '') + '" onclick="setCharmTab(\'hiden\')">秘伝書</button>'
+      + '<button class="' + (charmTab === 'diag'? 'on': '') + '" onclick="setCharmTab(\'diag\')">診断</button></div>';
+    if(inHiden && charmTab !== 'hiden'){
+      html += '<div class="dtabs hidensub">' + hidenSecs.map(s=> '<button class="' + (charmTab === s.key? 'on': '') + '" onclick="setCharmTab(\'' + s.key + '\')">' + s.label + '</button>').join('') + '</div>';
+    }
+  }
   const sec = secs.find(s=>s.key===charmTab);
-  const out = sec.render();
+  const out = (charmTab === 'hiden')
+    ? { html: '<div class="hidengrid">' + hidenSecs.map(s=> '<button class="hidencard" onclick="setCharmTab(\'' + s.key + '\')"><span class="hidenname">' + s.label + '</span></button>').join('') + '</div>', wiring: [] }
+    : sec.render();
   html += out.html;
   v.innerHTML = html;
   /* the era view's wiring pattern: pair each header portrait

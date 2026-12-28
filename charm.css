@@ -245,11 +245,11 @@
 #view-charm .diagqt { font-size:13px; line-height:1.6; color:var(--text); }
 #view-charm .diagnum { display:inline-block; font-family: inherit; font-weight:700; color:var(--accent); margin-right:7px; font-size:12.5px; }
 #view-charm .diagopts { display:flex; gap:5px; margin-top:9px; }
-#view-charm .diagopt { flex:1 1 0; min-width:0; min-height:52px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; background:var(--bg); border:1px solid var(--line); border-radius:9px; color:var(--muted); cursor:pointer; padding:5px 1px; font-family: inherit; }
-#view-charm .diagopt b { font-size:15px; line-height:1.1; color:var(--text); }
+#view-charm .diagopt { flex:1 1 0; min-width:0; min-height:52px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; background:#c0c0c0; border:1px solid; border-color:#ffffff #000000 #000000 #ffffff; box-shadow:inset 1px 1px 0 #dfdfdf, inset -1px -1px 0 #808080; border-radius:0; color:#333; cursor:pointer; padding:5px 1px; font-family: inherit; -webkit-touch-callout:none; user-select:none; }
+#view-charm .diagopt b { font-size:15px; line-height:1.1; color:#111; }
 #view-charm .diagopt span { font-size:9.5px; line-height:1.25; text-align:center; }
-#view-charm .diagopt.on { background:var(--accent); border-color:var(--accent); color:var(--bg); font-weight:600; }
-#view-charm .diagopt.on b { color:var(--bg); }
+#view-charm .diagopt.on { background:repeating-conic-gradient(#ffffff 0% 25%, #c0c0c0 0% 50%) 0 0/2px 2px; border-color:#808080 #ffffff #ffffff #808080; box-shadow:inset 1px 1px 0 #000000, inset -1px -1px 0 #dfdfdf; color:#000080; font-weight:700; }
+#view-charm .diagopt.on b { color:#000080; }
 #view-charm .diagfoot { margin:22px 0 12px; }
 #view-charm .diagbtn { display:block; width:100%; min-height:52px; background:var(--accent); color:var(--bg); border:none; border-radius:12px; font-size:15px; font-weight:700; letter-spacing:.06em; cursor:pointer; font-family: inherit; }
 #view-charm .diagmsg { font-size:12.5px; line-height:1.6; color:var(--text); margin-top:10px; text-align:center; }
@@ -401,3 +401,24 @@
 #view-charm figure.work.actcard .ph img { object-fit:cover; }
 #view-charm .witbox { font-size:13.5px; line-height:1.45; padding:7px 2px; }
 #view-charm .bodytext { line-height:1.8; }
+/* v7.544: profile card at the head of ステータス */
+#view-charm .stprofile { display:flex; gap:12px; align-items:flex-start; }
+#view-charm .stprofph { flex:0 0 auto; width:96px; height:96px; padding:0; border:1px solid var(--line); background:var(--bg2); cursor:pointer; overflow:hidden; }
+#view-charm .stprofph img { width:100%; height:100%; object-fit:cover; display:block; }
+#view-charm .stprofempty { display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:12.5px; font-family:inherit; }
+#view-charm .stprofmain { flex:1; min-width:0; }
+#view-charm .stprofname { white-space:normal; }
+#view-charm .stprofbtns { justify-content:flex-start; flex-wrap:wrap; }
+#view-charm .stempty { color:var(--muted); }
+#view-charm textarea.sttext { height:auto; min-height:76px; }
+/* v7.544: 秘伝書 — card list of the sections inside it */
+#view-charm .hidengrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+#view-charm .hidencard { min-height:56px; padding:10px 12px; text-align:left; cursor:pointer; font-family:inherit; background:var(--bg2); border:1px solid var(--line); color:var(--text); }
+#view-charm .hidenname { font-size:14.5px; font-weight:600; line-height:1.4; }
+#view-charm .hidensub { margin-top:6px; }
+#view-charm .stprofph { -webkit-touch-callout:none; user-select:none; }
+#view-charm .stprofph img { object-position:50% 20%; }
+#view-charm .stprofname { font-size:19px; overflow-wrap:anywhere; }
+#view-charm .stprofdel { color:var(--muted); }
+#view-charm .stprofdev { margin-top:8px; font-size:11.5px; color:var(--muted); }
+#view-charm .modelpts li { overflow-wrap:anywhere; }
