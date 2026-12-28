@@ -1650,6 +1650,7 @@ function actressPrivateEnsure(force){
     actressPrivatePending = j;
     actressPrivateMerge();
     actressPrivateState = 'ready';
+    actressUserMemoEnsure();
     if(currentView === 'charm' && charmTab === 'actress') renderHumor();
     return true;
   }).catch(()=>{ if(!wasReady) actressPrivateState = 'error';
@@ -1668,6 +1669,115 @@ function actressChecksGet(){
     if(j && typeof j === 'object' && !Array.isArray(j)) Object.keys(j).forEach(id=>{ c[id] = !!j[id]; });
   }catch(e){}
   return c;
+}
+/* v7.542: a memo the owner can paste into the profile card
+   itself (his 2026-12-28 call). Stored per person on-device
+   first, then synced through the relay in its own small file
+   (never by rewriting the big private data file, so a memo
+   save cannot clobber other records). Merge is per person by
+   updated_at; an emptied memo stays as a tombstone entry so
+   the deletion syncs instead of resurrecting. */
+const LS_ACTRESS_USERMEMO = 'zukan.actressusermemo.v1';
+let actressMemoEditId = null;
+let actressMemoSyncP = null, actressMemoSyncAgain = false, actressMemoLoaded = false;
+function actressUserMemosGet(){
+  try{ const j = JSON.parse(localStorage.getItem(LS_ACTRESS_USERMEMO) || 'null');
+    if(j && typeof j === 'object' && !Array.isArray(j)){
+      const o = {};
+      Object.keys(j).forEach(id=>{ const e = j[id];
+        if(e && typeof e === 'object') o[id] = { t: String(e.t || ''), u: String(e.u || '') };
+        else if(typeof e === 'string') o[id] = { t: e, u: '' };
+      });
+      return o;
+    }
+  }catch(e){}
+  return {};
+}
+function actressUserMemosSet(o){
+  try{ localStorage.setItem(LS_ACTRESS_USERMEMO, JSON.stringify(o)); }catch(e){}
+}
+function actressUserMemoMergeInto(base, incoming){
+  let changed = false;
+  Object.keys(incoming || {}).forEach(id=>{
+    const inc = incoming[id]; if(!inc || typeof inc !== 'object') return;
+    const cur = base[id];
+    if(!cur || String(inc.u || '') > String(cur.u || '')){
+      base[id] = { t: String(inc.t || ''), u: String(inc.u || '') };
+      changed = true;
+    }
+  });
+  return changed;
+}
+async function actressUserMemoSync(){
+  if(actressMemoSyncP){ actressMemoSyncAgain = true; return actressMemoSyncP; }
+  actressMemoSyncP = (async()=>{
+    do{ actressMemoSyncAgain = false;
+      try{
+        if(!relayReady()) break;
+        let remote = {};
+        try{
+          const got = await relayCall('get', 'zukan-private-memos.json');
+          const j = JSON.parse((got && got.content) || '{}');
+          if(j && j.memos && typeof j.memos === 'object') remote = j.memos;
+        }catch(e){ /* first save: the file may not exist yet */ }
+        const merged = {};
+        actressUserMemoMergeInto(merged, remote);
+        const localChanged = actressUserMemoMergeInto(merged, actressUserMemosGet());
+        const remoteChanged = actressUserMemoMergeInto({}, merged) &&
+          JSON.stringify(merged) !== JSON.stringify(remote);
+        if(localChanged) actressUserMemosSet(merged);
+        if(remoteChanged || !Object.keys(remote).length){
+          await relayCall('put', 'zukan-private-memos.json',
+            JSON.stringify({ memos: merged, updatedAt: new Date().toISOString() }));
+        }
+        actressMemoLoaded = true;
+      }catch(e){ /* device copy remains the fallback */ }
+    }while(actressMemoSyncAgain);
+  })();
+  try{ await actressMemoSyncP; }catch(e){}
+  actressMemoSyncP = null;
+}
+function actressUserMemoEnsure(){
+  if(actressMemoLoaded || actressMemoSyncP) return;
+  actressUserMemoSync().then(()=>{
+    if(currentView === 'charm' && charmTab === 'actress' && actressDetailId && !actressMemoEditId){
+      const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
+    }
+  });
+}
+function actressMemoHTML(m){
+  const entry = actressUserMemosGet()[m.id];
+  const text = entry? entry.t: '';
+  if(actressMemoEditId === m.id){
+    return '<div class="pfmemoedit"><textarea id="actressmemoin" class="pfmemoin" rows="4" maxlength="4000" placeholder="メモを貼り付け・入力">' + esc(text) + '</textarea>'
+      + '<div class="pfmemorow"><button class="pfmemobtn on" onclick="actressMemoSave(\'' + m.id + '\')">保存</button>'
+      + '<button class="pfmemobtn" onclick="actressMemoCancel()">やめる</button></div></div>';
+  }
+  if(text){
+    return '<button class="pfmemo" onclick="actressMemoEdit(\'' + m.id + '\')" aria-label="メモを編集">' + esc(text) + '</button>';
+  }
+  return '<button class="pfmemo empty" onclick="actressMemoEdit(\'' + m.id + '\')">＋ メモを追加</button>';
+}
+function actressMemoEdit(id){
+  actressMemoEditId = id;
+  const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
+  const inp = document.getElementById('actressmemoin');
+  if(inp){ try{ inp.focus({ preventScroll: true }); }catch(e){ try{ inp.focus(); }catch(e2){} }
+    try{ inp.setSelectionRange(inp.value.length, inp.value.length); }catch(e){} }
+}
+function actressMemoCancel(){
+  actressMemoEditId = null;
+  const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
+}
+function actressMemoSave(id){
+  const inp = document.getElementById('actressmemoin');
+  const text = String((inp && inp.value) || '').slice(0, 4000);
+  const o = actressUserMemosGet();
+  o[id] = { t: text, u: new Date().toISOString() };
+  actressUserMemosSet(o);
+  actressMemoEditId = null;
+  const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
+  actressUserMemoSync();
 }
 let actressQuery = '';
 function onActressSearch(q){
@@ -2175,7 +2285,7 @@ function setActressMain(id, img){
   const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
 }
 function closeActressDetail(){
-  actressDetailId = null; actressDetailImg = null; actressDetailMember = null;
+  actressDetailId = null; actressDetailImg = null; actressDetailMember = null; actressMemoEditId = null;
   renderHumor(); window.scrollTo(0, actressListScrollY || 0);
 }
 function setActressTab(t){
@@ -2670,8 +2780,10 @@ function renderActressDetail(m, subSeg, checks){
     + '<div class="detailhead"><div class="dhbar"><button class="backbtn" onclick="closeActressDetail()">‹ 一覧へ戻る</button><div style="float:right"><button class="favbtn" style="' + (on? 'color:var(--accent)': '') + '" onclick="toggleActressCheck(\'' + m.id + '\')" aria-label="好き">' + (on? '★': '☆') + '</button></div></div>'
     + '<h2 class="dname">' + esc(m.name) + '</h2>'
     + '<div class="profband"><div class="pfthumb"><span class="ph actmainph" style="cursor:pointer" onclick="actressProfileZoom()" title="拡大">' + imgHTML(keyWork(mainImg, m.name), IMG_SIZE.thumb) + '</span></div>'
+    + '<div class="pfside">'
     + (rows.length? '<div class="pfrows">' + rows.map(r=> '<span class="pfk">' + r[0] + '</span><span class="pfv">' + esc(r[1]) + '</span>').join('') + '</div>': '')
-    + '</div>'
+    + actressMemoHTML(m)
+    + '</div></div>'
     + (m.memo? '<div class="small" style="margin:6px 4px 0">' + esc(m.memo) + '</div>': '')
     + (m.foreign? '': '<div class="dtabs">' + gw.map((g, gi)=> '<button class="' + (activeTab === gi? 'on': '') + '" onclick="setActressGenreTab(' + gi + ')">' + esc(g.genre) + '（' + (g.items || []).length + '）</button>').join('') + '<button class="' + (activeTab === 'photo'? 'on': '') + '" onclick="setActressGenreTab(\'photo\')">写真（' + all.length + '）</button></div>') + '</div>';
   const sec = actressDetailSection(m, all, mainImg, activeTab);
