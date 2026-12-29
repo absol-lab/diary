@@ -1753,24 +1753,49 @@ function actressChecksGet(){
   }catch(e){}
   return c;
 }
-/* v7.542: a memo the owner can paste into the profile card
-   itself (his 2026-12-28 call). Stored per person on-device
-   first, then synced through the relay in its own small file
-   (never by rewriting the big private data file, so a memo
-   save cannot clobber other records). Merge is per person by
-   updated_at; an emptied memo stays as a tombstone entry so
-   the deletion syncs instead of resurrecting. */
+/* v7.542: a memo the owner can paste on a person detail.
+   v7.549: it lives in its own tab (right of the work filter
+   tabs) as a stack of thin bands -- type in the band under
+   the tabs, Enter saves one entry, entries pile up old to
+   new. Stored per person on-device first, then synced
+   through the relay in its own small file (never by
+   rewriting the big private data file, so a memo save
+   cannot clobber other records).
+   Data: { personId: { items: [{id,t,c,u,del?}], u } }.
+   The v7.542 form { t, u } (one memo per person) and the
+   even older plain-string form migrate to a single
+   'legacy' item, so every device derives the same item id
+   and the merge dedupes instead of doubling. Merge is per
+   item by updated_at; a deleted item stays as a tombstone
+   so the deletion syncs instead of resurrecting. */
 const LS_ACTRESS_USERMEMO = 'zukan.actressusermemo.v1';
-let actressMemoEditId = null;
+let actressMemoEditId = null, actressMemoEditItem = null, actressMemoDelArm = null;
 let actressMemoSyncP = null, actressMemoSyncAgain = false, actressMemoLoaded = false;
+function actressMemoNormEntry(e){
+  let items = [];
+  if(typeof e === 'string'){
+    if(e) items = [{ id: 'legacy', t: e, c: '', u: '' }];
+  } else if(e && typeof e === 'object'){
+    if(Array.isArray(e.items)){
+      items = e.items.filter(it=> it && typeof it === 'object' && it.id).map(it=>({
+        id: String(it.id), t: String(it.t || ''), c: String(it.c || it.u || ''),
+        u: String(it.u || ''), del: it.del? 1: 0
+      }));
+    } else if(typeof e.t === 'string'){
+      /* v7.542 single memo (t may be '' = its tombstone) */
+      items = [{ id: 'legacy', t: e.t, c: String(e.u || ''), u: String(e.u || ''),
+                 del: e.t? 0: 1 }];
+    }
+  }
+  items.sort((a, b)=> a.c < b.c? -1: a.c > b.c? 1: (a.id < b.id? -1: a.id > b.id? 1: 0));
+  const u = items.reduce((mx, it)=> it.u > mx? it.u: mx, '');
+  return { items, u };
+}
 function actressUserMemosGet(){
   try{ const j = JSON.parse(localStorage.getItem(LS_ACTRESS_USERMEMO) || 'null');
     if(j && typeof j === 'object' && !Array.isArray(j)){
       const o = {};
-      Object.keys(j).forEach(id=>{ const e = j[id];
-        if(e && typeof e === 'object') o[id] = { t: String(e.t || ''), u: String(e.u || '') };
-        else if(typeof e === 'string') o[id] = { t: e, u: '' };
-      });
+      Object.keys(j).forEach(id=>{ o[id] = actressMemoNormEntry(j[id]); });
       return o;
     }
   }catch(e){}
@@ -1782,12 +1807,16 @@ function actressUserMemosSet(o){
 function actressUserMemoMergeInto(base, incoming){
   let changed = false;
   Object.keys(incoming || {}).forEach(id=>{
-    const inc = incoming[id]; if(!inc || typeof inc !== 'object') return;
-    const cur = base[id];
-    if(!cur || String(inc.u || '') > String(cur.u || '')){
-      base[id] = { t: String(inc.t || ''), u: String(inc.u || '') };
-      changed = true;
-    }
+    const inc = actressMemoNormEntry(incoming[id]);
+    if(!inc.items.length) return;
+    if(!base[id]) base[id] = { items: [], u: '' };
+    const byId = {};
+    base[id].items.forEach(it=>{ byId[it.id] = it; });
+    inc.items.forEach(it=>{
+      const cur = byId[it.id];
+      if(!cur || it.u > cur.u){ byId[it.id] = it; changed = true; }
+    });
+    base[id] = actressMemoNormEntry({ items: Object.keys(byId).map(k=> byId[k]) });
   });
   return changed;
 }
@@ -1806,8 +1835,9 @@ async function actressUserMemoSync(){
         const merged = {};
         actressUserMemoMergeInto(merged, remote);
         const localChanged = actressUserMemoMergeInto(merged, actressUserMemosGet());
-        const remoteChanged = actressUserMemoMergeInto({}, merged) &&
-          JSON.stringify(merged) !== JSON.stringify(remote);
+        const remoteNorm = {};
+        actressUserMemoMergeInto(remoteNorm, remote);
+        const remoteChanged = JSON.stringify(merged) !== JSON.stringify(remoteNorm);
         if(localChanged) actressUserMemosSet(merged);
         if(remoteChanged || !Object.keys(remote).length){
           await relayCall('put', 'zukan-private-memos.json',
@@ -1828,38 +1858,147 @@ function actressUserMemoEnsure(){
     }
   });
 }
-function actressMemoHTML(m){
-  const entry = actressUserMemosGet()[m.id];
-  const text = entry? entry.t: '';
-  if(actressMemoEditId === m.id){
-    return '<div class="pfmemoedit"><textarea id="actressmemoin" class="pfmemoin" rows="4" maxlength="4000" placeholder="メモを貼り付け・入力">' + esc(text) + '</textarea>'
-      + '<div class="pfmemorow"><button class="pfmemobtn on" onclick="actressMemoSave(\'' + m.id + '\')">保存</button>'
-      + '<button class="pfmemobtn" onclick="actressMemoCancel()">やめる</button></div></div>';
+/* Display mode linkifies http/https (and already-brave://)
+   URLs only -- the text is tokenised on the raw string and
+   every piece is escaped, so memo text can never inject
+   markup; editing always shows the raw text. A link tap
+   opens Brave's private tab through its open-url scheme
+   (the same route the work links already use; the private
+   query arg is handled by Brave iOS itself), with a timed
+   fallback to the plain URL when Brave is absent. */
+function actressMemoLinkify(text){
+  const re = /(?:https?:\/\/|brave:\/\/)[^\s<>"']+/g;
+  let out = '', last = 0, mm;
+  while((mm = re.exec(text))){
+    let url = mm[0];
+    const trail = url.match(/[.,;:!?\u3001\u3002\u30fb\uff09\u3011\u300d\u300f]+$/);
+    if(trail) url = url.slice(0, url.length - trail[0].length);
+    if(!url) continue;
+    out += esc(text.slice(last, mm.index));
+    out += '<a class="pfmemolink" href="' + esc(url) + '" onclick="return actressMemoLinkOpen(this)">' + esc(url) + '</a>';
+    last = mm.index + url.length;
+    re.lastIndex = last;
   }
-  if(text){
-    return '<button class="pfmemo" onclick="actressMemoEdit(\'' + m.id + '\')" aria-label="メモを編集">' + esc(text) + '</button>';
-  }
-  return '<button class="pfmemo empty" onclick="actressMemoEdit(\'' + m.id + '\')">＋ メモを追加</button>';
+  out += esc(text.slice(last));
+  return out;
 }
-function actressMemoEdit(id){
-  actressMemoEditId = id;
-  const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
-  const inp = document.getElementById('actressmemoin');
+function actressMemoLinkOpen(a){
+  const url = a && a.href? String(a.href): '';
+  const isBrave = /^brave:\/\//i.test(url);
+  if(!isBrave && !/^https?:\/\//i.test(url)) return false;
+  /* already in brave:// form: open as-is, never wrap it again.
+     The plain address inside it (if any) is the fallback.
+     Fallback shape matches the existing playlist route: if the
+     page is still visible shortly after, open the plain URL. */
+  let fallback = isBrave? '': url;
+  if(isBrave){
+    const mm = url.match(/[?&]url=([^&]+)/);
+    if(mm){ try{ fallback = decodeURIComponent(mm[1]); }catch(e){ fallback = ''; } }
+    if(!/^https?:\/\//i.test(fallback)) fallback = '';
+  }
+  if(fallback) setTimeout(()=>{
+    if(document.visibilityState === 'visible') window.open(fallback, '_blank');
+  }, 1200);
+  location.href = isBrave? url
+    : 'brave://open-url?url=' + encodeURIComponent(url) + '&private=true';
+  return false;
+}
+function actressMemoItemsOf(m){
+  const entry = actressUserMemosGet()[m.id];
+  return entry? entry.items.filter(it=> !it.del && it.t): [];
+}
+function actressMemoHTML(m){
+  const items = actressMemoItemsOf(m);
+  let h = '<div class="pfmemopanel">'
+    + '<div class="pfmemobandrow"><textarea id="actressmemonew" class="pfmemoband" rows="1" maxlength="4000" placeholder="メモを貼り付け・入力" onkeydown="actressMemoBandKey(event,\'' + m.id + '\',null)"></textarea>'
+    + '<button class="pfmemobtn pfmemobandbtn" onclick="actressMemoAdd(\'' + m.id + '\')">追加</button></div>';
+  if(!items.length){
+    h += '<div class="pfmemotext pfmemoempty" style="margin-top:8px">メモはまだありません</div>';
+  }
+  items.forEach(it=>{
+    if(actressMemoEditId === m.id && actressMemoEditItem === it.id){
+      h += '<div class="pfmemoitem editing"><textarea id="actressmemoin" class="pfmemoband" rows="2" maxlength="4000" onkeydown="actressMemoBandKey(event,\'' + m.id + '\',\'' + it.id + '\')">' + esc(it.t) + '</textarea>'
+        + '<div class="pfmemorow"><button class="pfmemobtn on" onclick="actressMemoSave(\'' + m.id + '\',\'' + it.id + '\')">保存</button>'
+        + '<button class="pfmemobtn" onclick="actressMemoCancel()">やめる</button>'
+        + '<button id="pfmemodelbtn" class="pfmemobtn pfmemodelbtn" onclick="actressMemoDelete(\'' + m.id + '\',\'' + it.id + '\')">' + (actressMemoDelArm === it.id? '本当に削除': '削除') + '</button></div></div>';
+    } else {
+      h += '<div class="pfmemoitem"><div class="pfmemotext">' + actressMemoLinkify(it.t) + '</div>'
+        + '<button class="pfmemobtn pfmemoeditbtn" onclick="actressMemoEdit(\'' + m.id + '\',\'' + it.id + '\')">編集</button></div>';
+    }
+  });
+  return h + '</div>';
+}
+function actressMemoFocus(id){
+  const inp = document.getElementById(id);
   if(inp){ try{ inp.focus({ preventScroll: true }); }catch(e){ try{ inp.focus(); }catch(e2){} }
     try{ inp.setSelectionRange(inp.value.length, inp.value.length); }catch(e){} }
 }
-function actressMemoCancel(){
-  actressMemoEditId = null;
+function actressMemoRerender(focusId){
   const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
+  if(focusId) actressMemoFocus(focusId);
 }
-function actressMemoSave(id){
+function actressMemoEditReset(){
+  actressMemoEditId = null; actressMemoEditItem = null; actressMemoDelArm = null;
+}
+function actressMemoEdit(id, itemId){
+  actressMemoEditId = id; actressMemoEditItem = itemId; actressMemoDelArm = null;
+  actressMemoRerender('actressmemoin');
+}
+function actressMemoCancel(){
+  actressMemoEditReset();
+  actressMemoRerender(null);
+}
+function actressMemoBandKey(ev, id, itemId){
+  /* Enter saves; Shift+Enter is a newline, and an IME
+     composition-confirm Enter must not save. */
+  if(ev.key !== 'Enter' || ev.shiftKey || ev.isComposing || ev.keyCode === 229) return;
+  ev.preventDefault();
+  if(itemId) actressMemoSave(id, itemId); else actressMemoAdd(id);
+}
+function actressMemoAdd(id){
+  const inp = document.getElementById('actressmemonew');
+  const text = String((inp && inp.value) || '').slice(0, 4000);
+  if(!text.trim()) return;
+  const now = new Date().toISOString();
+  const o = actressUserMemosGet();
+  if(!o[id]) o[id] = { items: [], u: '' };
+  o[id].items.push({ id: 'm' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36),
+                     t: text, c: now, u: now, del: 0 });
+  o[id] = actressMemoNormEntry(o[id]);
+  actressUserMemosSet(o);
+  actressMemoRerender('actressmemonew');
+  actressUserMemoSync();
+}
+function actressMemoSave(id, itemId){
   const inp = document.getElementById('actressmemoin');
   const text = String((inp && inp.value) || '').slice(0, 4000);
   const o = actressUserMemosGet();
-  o[id] = { t: text, u: new Date().toISOString() };
+  const entry = o[id]; if(!entry) return;
+  const it = entry.items.find(x=> x.id === itemId); if(!it) return;
+  it.t = text; it.u = new Date().toISOString(); it.del = text.trim()? 0: 1;
+  o[id] = actressMemoNormEntry(entry);
   actressUserMemosSet(o);
-  actressMemoEditId = null;
-  const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
+  actressMemoEditReset();
+  actressMemoRerender(null);
+  actressUserMemoSync();
+}
+function actressMemoDelete(id, itemId){
+  /* two-step: first tap arms, second tap deletes, so a
+     stray tap in edit mode cannot erase an entry. */
+  if(actressMemoDelArm !== itemId){
+    actressMemoDelArm = itemId;
+    const btn = document.getElementById('pfmemodelbtn');
+    if(btn) btn.textContent = '本当に削除';
+    return;
+  }
+  const o = actressUserMemosGet();
+  const entry = o[id]; if(!entry) return;
+  const it = entry.items.find(x=> x.id === itemId); if(!it) return;
+  it.t = ''; it.u = new Date().toISOString(); it.del = 1;
+  o[id] = actressMemoNormEntry(entry);
+  actressUserMemosSet(o);
+  actressMemoEditReset();
+  actressMemoRerender(null);
   actressUserMemoSync();
 }
 let actressQuery = '';
@@ -2242,29 +2381,35 @@ function actressForeignSnsHTML(m){
 /* 1人 / 対戦 switch (his correction 2026-12-24: not genres,
    solo vs with-partner). Classified from the work title. */
 let actressForeignKind = storeGet('zukan.actressforeignkind') || 'all';
-if(['all','solo','partner'].indexOf(actressForeignKind) < 0) actressForeignKind = 'all';
+if(['all','solo','partner','memo'].indexOf(actressForeignKind) < 0) actressForeignKind = 'all';
 function setActressForeignKind(k){
+  if(k !== 'memo') actressMemoEditReset();
   actressForeignKind = k; storeSet('zukan.actressforeignkind', k);
   const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
 }
 const ACTRESS_PARTNER_RE = /blow ?job|deepthroat|cock|dick|\bfuck|sex|creampie|bwc|bbc|boyfriend|husband|partner|threesome|gang ?bang|\banal\b|cowgirl|doggy|missionary|hand ?job|tit ?job|swallow|facial|bukkake|orgy|lesbian|girl.?girl|riding|rides|pounding|railed|drilled|backshots|face ?fuck|throat|gagging|choking|spitroast|double penetration|\bdp\b|creampied|filled|stretch/i;
 function actressForeignVideoKind(v){ return ACTRESS_PARTNER_RE.test(String((v && v.title) || ''))? 'partner': 'solo'; }
-function actressForeignKindHTML(counts){
-  return '<div style="display:flex;gap:8px;margin:10px 4px 4px">'
-    + [['all','全て'],['solo','ソロ'],['partner','デュオ']].map(o=>{
+function actressForeignKindHTML(counts, withMemo){
+  const tabs = [['all','全て'],['solo','ソロ'],['partner','デュオ']];
+  if(withMemo) tabs.push(['memo','メモ']);
+  return '<div style="display:flex;gap:6px;margin:10px 4px 4px">'
+    + tabs.map(o=>{
         const on = actressForeignKind === o[0];
-        return '<button class="actrefresh" style="flex:1;padding:9px 0;font-weight:' + (on? '700': '400') + ';' + (on? 'outline:2px solid #c9a227;outline-offset:-2px;': '') + '" onclick="setActressForeignKind(\'' + o[0] + '\')">' + o[1] + (counts && counts[o[0]] != null? '（' + counts[o[0]] + '）': '') + '</button>';
+        return '<button class="actrefresh" style="flex:1;min-width:0;padding:9px 0;white-space:nowrap;font-size:13px;letter-spacing:0;font-weight:' + (on? '700': '400') + ';' + (on? 'outline:2px solid #c9a227;outline-offset:-2px;': '') + '" onclick="setActressForeignKind(\'' + o[0] + '\')">' + o[1] + (counts && counts[o[0]] != null? '（' + counts[o[0]] + '）': '') + '</button>';
       }).join('')
     + '</div>';
 }
 function actressForeignVideosHTML(m){
   const vids = Array.isArray(m.videos)? m.videos: [];
-  if(!vids.length) return '';
   const counts = { all: vids.length, solo: 0, partner: 0 };
   vids.forEach(v=> counts[actressForeignVideoKind(v)]++);
+  if(actressForeignKind === 'memo'){
+    return '<div class="small" style="margin:4px 4px 8px;font-weight:700">メモ</div>'
+      + actressForeignKindHTML(counts, true) + actressMemoHTML(m);
+  }
   const shown = vids.map((v, vi)=> [v, vi]).filter(p=> actressForeignKind === 'all' || actressForeignVideoKind(p[0]) === actressForeignKind);
   let h = '<div class="modebar">' + MODES.map(mo=> '<button data-m="' + mo + '"' + (actressMode===mo? ' class="on"': '') + ' onclick="setActressMode(\'' + mo + '\')" aria-label="' + modeLabel(mo) + '">' + modeIcon(mo) + '</button>').join('') + '</div>'
-    + '<div class="small" style="margin:4px 4px 8px;font-weight:700">作品（' + shown.length + '）</div>' + actressForeignKindHTML(counts) + '<div class="grid ' + actressMode + ' actgrid">';
+    + '<div class="small" style="margin:4px 4px 8px;font-weight:700">作品（' + shown.length + '）</div>' + actressForeignKindHTML(counts, true) + '<div class="grid ' + actressMode + ' actgrid">';
   shown.forEach(p=>{ const v = p[0], vi = p[1];
     h += '<figure class="work actcard"><div class="ph" style="position:relative" onclick="actressForeignPlay(' + vi + ')">'
       + (v.img? '<img class="lazythumb" data-src="https://lh3.googleusercontent.com/d/' + encodeURIComponent(v.img) + '=w400" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" alt="">': noPhotoHTML())
@@ -2277,6 +2422,9 @@ function actressForeignVideosHTML(m){
 function actressDetailSection(m, all, mainImg, activeTab){
   const actWiring = [], actNames = [], actMembers = [], actImgs = [];
   let html = '';
+  if(activeTab === 'memo'){
+    return { html: actressMemoHTML(m), actWiring, actNames, actMembers, actImgs, actMainWork: keyWork(mainImg, m.name) };
+  }
   if(activeTab === 'photo'){
     html += (m.foreign? '': '<div class="actressmainph actmainph">' + imgHTML(keyWork(mainImg, m.name), IMG_SIZE.plate) + '</div>')
       + (m.foreign
@@ -2325,14 +2473,15 @@ function setActressGenreTab(t){
      can no longer reset either (the v5.82.169 capture/restore is
      unnecessary now). Falls back to a full render when the
      section container is absent. */
+  if(t !== 'memo') actressMemoEditReset();
   actressGenreTab = t;
   const body = document.getElementById('actsecbody');
   const m = actressDetailMember;
   if(!body || !m){ renderHumor(); return; }
   const gw = actressGwFor(m.name);
-  const eff = (t === 'photo' || (typeof t === 'number' && gw[t]))? t: (gw.length? 0: 'photo');
+  const eff = (t === 'photo' || t === 'memo' || (typeof t === 'number' && gw[t]))? t: (gw.length? 0: 'photo');
   const strip = document.querySelector('#viewHumor .detailhead .dtabs');
-  if(strip){ const btns = strip.querySelectorAll('button'); btns.forEach((b, i)=>{ const on = (eff === 'photo')? (i === btns.length - 1): (i === eff); b.classList.toggle('on', !!on); }); if(strip._fadeUpd) strip._fadeUpd(); }
+  if(strip){ const btns = strip.querySelectorAll('button'); btns.forEach((b, i)=>{ const on = (eff === 'memo')? (i === btns.length - 1): (eff === 'photo')? (i === btns.length - 2): (i === eff); b.classList.toggle('on', !!on); }); if(strip._fadeUpd) strip._fadeUpd(); }
   const gal = m.foreign? (m.photos || []): ((guideData && guideData.actressGallery && Array.isArray(guideData.actressGallery[m.name]))? guideData.actressGallery[m.name]: []);
   const all = [m.img].concat(gal.filter((g, i)=> g && g !== m.img && gal.indexOf(g) === i));
   actressDetailAllImgs = all;
@@ -2347,7 +2496,7 @@ function setActressGenreTab(t){
 function openActressDetail(id, imgSel){
   if(actressDetailId !== id) actressListScrollY = window.scrollY;
   actressDetailId = id; actressDetailImg = imgSel || null;
-  actressGenreTab = null;
+  actressGenreTab = null; actressMemoEditReset();
   renderHumor(); window.scrollTo(0, 0);
 }
 /* His call (2026-11-30): tapping a photo in the detail grid makes it
@@ -2368,7 +2517,7 @@ function setActressMain(id, img){
   const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
 }
 function closeActressDetail(){
-  actressDetailId = null; actressDetailImg = null; actressDetailMember = null; actressMemoEditId = null;
+  actressDetailId = null; actressDetailImg = null; actressDetailMember = null; actressMemoEditReset();
   renderHumor(); window.scrollTo(0, actressListScrollY || 0);
 }
 function setActressTab(t){
@@ -2694,7 +2843,7 @@ function renderActressForeignToday(subSeg){
      simply pooling everyone with videos. Stable within the day. */
   const members = actressForeignMembers().filter(m=> (m.videos || []).length);
   const pool = [];
-  members.forEach(m=> m.videos.forEach((v, vi)=>{ if(actressForeignKind === 'all' || actressForeignVideoKind(v) === actressForeignKind) pool.push({ m, v, vi }); }));
+  members.forEach(m=> m.videos.forEach((v, vi)=>{ if(actressForeignKind === 'all' || actressForeignKind === 'memo' || actressForeignVideoKind(v) === actressForeignKind) pool.push({ m, v, vi }); }));
   const now = new Date();
   const dayKey = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate();
   let seed = 7; const sk = 'foreign-' + dayKey;
@@ -2858,17 +3007,17 @@ function renderActressDetail(m, subSeg, checks){
   const actWiring = [], actNames = [], actMembers = [], actImgs = [];
   const gw = actressGwFor(m.name);
   let activeTab = 'photo';
-  if(gw.length){ activeTab = (actressGenreTab === 'photo' || (typeof actressGenreTab === 'number' && gw[actressGenreTab]))? actressGenreTab: 0; }
+  if(actressGenreTab === 'memo') activeTab = 'memo';
+  else if(gw.length){ activeTab = (actressGenreTab === 'photo' || (typeof actressGenreTab === 'number' && gw[actressGenreTab]))? actressGenreTab: 0; }
   let html = subSeg
     + '<div class="detailhead"><div class="dhbar"><button class="backbtn" onclick="closeActressDetail()">‹ 一覧へ戻る</button><div style="float:right"><button class="favbtn" style="' + (on? 'color:var(--accent)': '') + '" onclick="toggleActressCheck(\'' + m.id + '\')" aria-label="好き">' + (on? '★': '☆') + '</button></div></div>'
     + '<h2 class="dname">' + esc(m.name) + '</h2>'
     + '<div class="profband"><div class="pfthumb"><span class="ph actmainph" style="cursor:pointer" onclick="actressProfileZoom()" title="拡大">' + imgHTML(keyWork(mainImg, m.name), IMG_SIZE.thumb) + '</span></div>'
     + '<div class="pfside">'
     + (rows.length? '<div class="pfrows">' + rows.map(r=> '<span class="pfk">' + r[0] + '</span><span class="pfv">' + esc(r[1]) + '</span>').join('') + '</div>': '')
-    + actressMemoHTML(m)
     + '</div></div>'
     + (m.memo? '<div class="small" style="margin:6px 4px 0">' + esc(m.memo) + '</div>': '')
-    + (m.foreign? '': '<div class="dtabs">' + gw.map((g, gi)=> '<button class="' + (activeTab === gi? 'on': '') + '" onclick="setActressGenreTab(' + gi + ')">' + esc(g.genre) + '（' + (g.items || []).length + '）</button>').join('') + '<button class="' + (activeTab === 'photo'? 'on': '') + '" onclick="setActressGenreTab(\'photo\')">写真（' + all.length + '）</button></div>') + '</div>';
+    + (m.foreign? '': '<div class="dtabs">' + gw.map((g, gi)=> '<button class="' + (activeTab === gi? 'on': '') + '" onclick="setActressGenreTab(' + gi + ')">' + esc(g.genre) + '（' + (g.items || []).length + '）</button>').join('') + '<button class="' + (activeTab === 'photo'? 'on': '') + '" onclick="setActressGenreTab(\'photo\')">写真（' + all.length + '）</button><button class="' + (activeTab === 'memo'? 'on': '') + '" onclick="setActressGenreTab(\'memo\')">メモ</button></div>') + '</div>';
   const sec = actressDetailSection(m, all, mainImg, activeTab);
   html += '<div id="actsecbody">' + sec.html + '</div>';
   return { html, wiring: [], actWiring: sec.actWiring, actNames: sec.actNames, actMembers: sec.actMembers, actImgs: sec.actImgs, actDetailMode: true, actMainWork: sec.actMainWork };
