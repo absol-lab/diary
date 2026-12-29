@@ -2411,8 +2411,33 @@ function setActressForeignKind(k){
   actressForeignKind = k; storeSet('zukan.actressforeignkind', k);
   const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
 }
+/* v7.554: rejudged with more signals + solo veto (precision
+   first: ambiguous stays hidden). The data side carries the
+   judged kind/kindWhy per work; this title classifier is the
+   fallback for works without a judged kind yet. */
 const ACTRESS_PARTNER_RE = /blow ?job|deepthroat|cock|dick|\bfuck|sex|creampie|bwc|bbc|boyfriend|husband|partner|threesome|gang ?bang|\banal\b|cowgirl|doggy|missionary|hand ?job|tit ?job|swallow|facial|bukkake|orgy|lesbian|girl.?girl|riding|rides|pounding|railed|drilled|backshots|face ?fuck|throat|gagging|choking|spitroast|double penetration|\bdp\b|creampied|filled|stretch/i;
-function actressForeignVideoKind(v){ return ACTRESS_PARTNER_RE.test(String((v && v.title) || ''))? 'partner': 'solo'; }
+const ACTRESS_STRONG_RE = /\bgg\b|threeway|foursome|\bbbg\b|\bbgg\b|scissoring|strap ?-?on|eat each other|penetrate each other|girl on girl|share a dildo|double dildo|\bbj\b|blow ?job|rimjob|footjob|double ended dildo|slammed|pounded|pounds her|rammed|plowed|destroyed by|dominated by|banged|bangs .* by|\bcim\b|load on her .*face|who sucks better|hardcore collaboration|hard hookup|hookup with|make \w+ cum|cum in her|made his .* pregnant|used like a .* by|lose control under|broke her bed|masturbation with her friends|make their .* squirt|filled (by|with .*cum)|got filled|stretched by|filled her .* by/i;
+const ACTRESS_CO_RE = /\b(?:[Aa]nd|[Ww]ith)\s+(?!Dildo\b|Vibrator\b|Her\b|Huge\b|Sex\b|Uses\b|Rides\b|Riding\b|Squirting\b|Teases\b|Blows\b|Oils\b|Sucks\b|Sucking\b|Hot\b|Wet\b|Red\b|Nude\b|Sloppy\b|Anal\b|Pink\b|Wall\b|Deep\b|Fuck\b|Joi\b|JOI\b|Girl\b|Girls\b|Pool\b|Shower\b|Bed\b)([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?|[A-Z][a-z]*\d|Littlepolishangel|Maddison Twins|her friends|her roommate)/;
+const ACTRESS_CO_ACT_RE = /lesbian|threesome|foursome|gg\b|scissoring|strap|nuru|massage|dildo|masturbat|squirt|joi|submissive|dominated|penetrat|eat .* out|make out|collab/i;
+const ACTRESS_SOLO_VETO_RE = /\bsolo\b|sex toys?|sex machine|\bjoi\b|jerk off instruction|masturbat|(dildo|vibrator).{0,30}(fuck|riding|rides|suck|stretch|play|masturbat|use|session)|(fuck|riding|rides|suck|stretch|anal|creampie).{0,30}(dildo|vibrator)|dildo (fuck|play|riding|masturbation|session|stretching|suck)|stretching (tight|her)|pussy stretching|controls your|for gooners|try not to cum|when you cum|worship you|let me worship/i;
+const ACTRESS_WEAK_OLD_RE = /blow ?job|deepthroat|cock|dick|\bfuck|sex|creampie|bwc|bbc|boyfriend|husband|partner|threesome|gang ?bang|anal|cowgirl|doggy|missionary|hand ?job|tit ?job|swallow|facial|bukkake|orgy|lesbian|girl.?girl|pounding|railed|drilled|backshots|face ?fuck|gagging|choking|spitroast|double penetration|\bdp\b|creampied/i;
+function actressForeignVideoKind(v){
+  if(v && (v.kind === 'partner' || v.kind === 'solo')) return v.kind;
+  const t = String((v && v.title) || '');
+  const co = ACTRESS_CO_RE.test(t);
+  if(ACTRESS_STRONG_RE.test(t)){
+    if(/dildo (blowjob|footjob)|(blowjob|footjob) dildo|dildo a .*footjob/i.test(t) && !co) return 'solo';
+    return 'partner';
+  }
+  if(ACTRESS_PARTNER_RE.test(t)){
+    const veto = ACTRESS_SOLO_VETO_RE.test(t);
+    const coAct = co && ACTRESS_CO_ACT_RE.test(t) && !/\bsolo\b/i.test(t);
+    if(veto && !coAct) return 'solo';
+    if(!ACTRESS_WEAK_OLD_RE.test(t) && !co) return 'solo';
+    return 'partner';
+  }
+  return 'solo';
+}
 function actressForeignKindHTML(counts, withMemo){
   const tabs = [['partner','デュオ']];
   if(withMemo) tabs.push(['memo','メモ']);
