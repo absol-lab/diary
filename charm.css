@@ -468,3 +468,5 @@ div.stprofph { cursor:default; }
 #view-charm .steditbar { position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom, 0px) + 84px); z-index:60; display:flex; gap:10px; }
 #view-charm .steditbar .staddbtn { flex:1; min-height:48px; background:#c0c0c0; color:#000080; font-size:15px; font-weight:700; }
 #view-charm .steditbar .stsavebtn { background:var(--accent); color:#ffffff; }
+.machiph { margin:10px 0 12px; }
+.machiph img { display:block; width:min(100%,340px); margin:0 auto; border:1px solid var(--line); border-radius:14px; }
