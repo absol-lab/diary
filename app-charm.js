@@ -1265,6 +1265,7 @@ const CHARM_SECTIONS = [
   { key:'machiavelli', label:'マキャベリ', hasData: ()=> true, render: renderCharmMachiavelli },
   { key:'williamjames', label:'ウィリアム・ジェームズ', hasData: ()=> true, render: renderCharmWilliamJames },
   { key:'himmel', label:'ヒンメル戦法', hasData: ()=> true, render: renderCharmHimmel },
+  { key:'neuroplasticity', label:'神経可塑性', hasData: ()=> true, render: renderCharmNeuro },
   { key:'allure', label:'性的魅力', hasData: ()=> true, render: renderCharmAllure },
   { key:'courtship', label:'女の口説き方', hasData: ()=> true, render: renderCharmCourtship },
   { key:'sex', label:'セックスについて', hasData: ()=> true, render: renderCharmSex },
@@ -1468,6 +1469,27 @@ function renderCharmHimmel(){
   h += '<div class="survlist">' + CHARM_HIMMEL.map(([head, body], i)=> '<div class="survrow"><span class="survnum">' + (i + 1) + '</span><span class="survtext"><b>' + esc(head) + '</b><br>' + charmRubyHTML(body) + '</span></div>').join('') + '</div>';
   h += '<p class="bodytext bizp">' + charmRubyHTML('正直な注記。「誘惑を感じる回数」の研究と、「問えば集中が上がる」は別の主張で、後者の根拠は投稿者の体験談だけだ。3と4は君向けの当てはめ。試すなら、迷ったら問い、座れた日だけを一週間数える。効かなければ、戦法が合わないだけだ。') + '</p>';
   h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/awawa_adhd/status/2137836780191891527" target="_blank" rel="noopener">@awawa_adhd 2026-12-29</a> ↗</p>';
+  return { html: h, wiring: [] };
+}
+/* v7.559 (Shoma 2026-12-30 07:29 X投稿を貼付「なにこれ」):
+   @_tomakarentoma が引用した @corleoneYC の神経可塑性スレッドと
+   X記事「Neuroplasticidade: por que voce sempre volta para o mesmo lugar」。
+   ポルトガル語原文を読み、要約形＋出典リンクで秘伝書「心の型」へ。
+   末尾の書籍販売部分は入れていない。 */
+const CHARM_NEURO = [
+  ['脳は繰り返しを自動化する','脳はエネルギーを節約するため、繰り返される行動をひとまとめにして自動で回す。良い習慣も悪い習慣も同じ仕組みで固まる。脳が見ているのは善悪ではなく頻度だ。'],
+  ['道は通るほど太くなる','神経のつながりは、一緒に使われるほど強くなる。藪の中の道と同じで、最初は鉈が要るが、千回通れば舗装道路になる。疲れた時ほど古い太い道を通る。意志は鉈であって、一日中振り回すものではない。'],
+  ['古い道は消えない','新しい習慣を作っても、古い習慣の学習は消えず、上に新しい学習が乗るだけだ。環境が変わる、時間が経つ、昔の報酬に触れる、で古い道は戻ってくる。戻るのは性格の失敗ではなく、予測できる現象だ。'],
+  ['頻度が強度に勝つ','毎日20分は、日曜の英雄的な一日より道を作る。悪い日は量を減らしてよい。大事なのは「起きたこと」そのものだ。自動化の目安は平均66日で、1日欠けても崩れない。'],
+  ['自分より地形を変える','古い習慣は環境に住んでいる。携帯を寝室の外へ、本を枕の上へ、机に向かう形を先に作る。古い道に小さな障害を、新しい道に小さな近道を置く方が、明日の自分に約束するより安い。'],
+  ['崩れた翌日の型を決めておく','崩れることは前提にして、翌日に何をするかを先に書いておく。1回の滑りはデータで、2回続くと古い道が太り始める。翌日に戻れば、新しい道も消えていないので、開拓し直しにはならない。']
+];
+function renderCharmNeuro(){
+  let h = '<h3 class="subhead">神経可塑性（なぜ同じ場所に戻るのか）</h3>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('変われないのは性格のせいではない。脳は繰り返したことを自動化し、古い道は消えずに残る。だから崩れるのは予測できることで、責める材料ではない。新しい道を太くし、古い道を通りにくくするのが仕事だ。') + '</p>';
+  h += '<div class="survlist">' + CHARM_NEURO.map(([head, body], i)=> '<div class="survrow"><span class="survnum">' + (i + 1) + '</span><span class="survtext"><b>' + esc(head) + '</b><br>' + charmRubyHTML(body) + '</span></div>').join('') + '</div>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('正直な注記。研究の引用（ロンドンのタクシー運転手、ジャグリング、平均66日）は実在の研究に根があるが、この記事自体は最後に自分の本を売るための文章だ。売り文句の部分は切り、仕組みの部分だけを残した。') + '</p>';
+  h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/corleoneYC/status/2130437311183921494" target="_blank" rel="noopener">@corleoneYC 2026-12-08</a> ↗</p>';
   return { html: h, wiring: [] };
 }
 function renderCharmAura(){
@@ -4794,7 +4816,7 @@ function renderHumor(){
      心の型／人との関わり／見せ方／男女に大きく分ける。
      抱える問題は心の型へ。未知の項目は押し込まず「その他」。 */
   const HIDEN_GENRES = [
-    ['心の型', ['dankoe','mindset','capital','nerves','problems','machiavelli','williamjames','himmel']],
+    ['心の型', ['dankoe','mindset','capital','nerves','problems','machiavelli','williamjames','himmel','neuroplasticity']],
     ['人との関わり', ['sociality','society','artistsocial','stature','survival']],
     ['見せ方', ['humor','wit','culture','cultivation','aura','selfproduce','dignity','character','models','lie']],
     ['男女', ['allure','courtship','sex']]
