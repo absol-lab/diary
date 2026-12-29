@@ -1285,7 +1285,7 @@ const CHARM_SECTIONS = [
   ,{ key:'actress', label:'Secret', hasData: ()=> true, render: renderCharmActress }
 ];
 let charmPrevTab = 'status';
-function setCharmTab(k){
+function setCharmTab(k){ if(typeof stCaptureDraft === 'function') stCaptureDraft();
   if(k === 'actress' && charmTab !== 'actress') charmPrevTab = charmTab;
   if(k !== 'actress' && charmTab === 'actress') actressUnlocked = false; /* leaving Secret relocks it */
   charmTab = k; renderHumor(); window.scrollTo(0, 0);
@@ -4227,76 +4227,140 @@ function stDailyList(){
 function stArr(kind){ return kind === 'daily'? stDailyList(): stList('zukan.stSub', ST_SUB_DEF); }
 function stKey(kind){ return kind === 'daily'? 'zukan.stDaily': 'zukan.stSub'; }
 function stRerender(){ const y = window.scrollY; renderHumor(); window.scrollTo(0, y); }
+/* v7.551 (Shoma 2026-12-29 10:42 「編集ボタン右上に一つにして」):
+   one edit button at the top right of ステータス. Pressing it
+   turns the whole page editable (profile photo/name, 経歴・自由欄,
+   vision, anti-vision, main mission, sub/daily rows + add);
+   保存 writes every field at once, やめる discards. Drafts are
+   captured before any in-edit rerender (photo pick/delete, row
+   add/delete/toggle) so unsaved typing is never lost. */
+let stEditing = false;
+let stDraft = null;
+let stDraftInit = null;
+function stDraftFromSaved(){
+  return {
+    profileName: stTextVal('zukan.stProfileName', ''),
+    profileText: stProfileTextVal(),
+    vision: stTextVal('zukan.stVision', '21世紀で最も重要な画家になる'),
+    anti: stTextVal('zukan.stAnti', '貯金も努力もせず、なんとなく大丈夫だろとダラダラして、気づかぬうちに理想から遠のいていく'),
+    mainT: stTextVal('zukan.stMainT', '東京藝術大学 油画 合格'),
+    mainS: stTextVal('zukan.stMainSub', '共通テストは1月、二次は2〜3月／今年が最後の年'),
+    photo: stProfilePhotoVal(),
+    sub: stList('zukan.stSub', ST_SUB_DEF).map(x=> ({ t: x.t, done: !!x.done })),
+    daily: stDailyList().map(x=> ({ t: x.t, done: !!x.done }))
+  };
+}
+function stCaptureDraft(){
+  if(!stEditing || !stDraft) return;
+  const grab = (id, key)=>{ const el = $(id); if(el) stDraft[key] = el.value; };
+  grab('stProfileNameIn', 'profileName');
+  grab('stProfileTextIn', 'profileText');
+  grab('stVisionIn', 'vision');
+  grab('stAntiIn', 'anti');
+  grab('stMainTIn', 'mainT');
+  grab('stMainSIn', 'mainS');
+  grab('stInSub', 'addSub');
+  grab('stInDaily', 'addDaily');
+  ['sub', 'daily'].forEach(kind=>{
+    stDraft[kind].forEach((q, i)=>{ const el = $('stRow-' + kind + '-' + i); if(el) q.t = el.value; });
+  });
+}
+function stStartEdit(){ stDraft = stDraftFromSaved(); stDraft.addSub=''; stDraft.addDaily=''; stDraftInit = JSON.stringify(stDraft); stEditing = true; stRerender(); }
+function stDraftChanged(){ stCaptureDraft(); return !!stDraft && JSON.stringify(stDraft) !== stDraftInit; }
+function stCancelEdit(){
+  if(stDraftChanged() && !confirm('保存していない変更を捨てる？')) return;
+  stEditing = false; stDraft = null; stDraftInit = null; stRerender();
+}
+function stSaveAll(){
+  stCaptureDraft();
+  if(!stDraft) return;
+  const init = stDraftInit? JSON.parse(stDraftInit): {};
+  const clean = arr=> arr.map(x=> ({ t: String(x.t || '').trim(), done: !!x.done })).filter(x=> x.t);
+  const fields = [
+    ['profileName', 'zukan.stProfileName', stDraft.profileName.trim()],
+    ['profileText', 'zukan.stProfileText', stDraft.profileText.trim()],
+    ['vision', 'zukan.stVision', stDraft.vision.trim()],
+    ['anti', 'zukan.stAnti', stDraft.anti.trim()],
+    ['mainT', 'zukan.stMainT', stDraft.mainT.trim()],
+    ['mainS', 'zukan.stMainSub', stDraft.mainS.trim()],
+    ['sub', 'zukan.stSub', JSON.stringify(clean(stDraft.sub))],
+    ['daily', 'zukan.stDaily', JSON.stringify(clean(stDraft.daily))]
+  ];
+  /* Only fields he actually touched are written, so untouched
+     defaults (career/vision/main) never freeze into saved data. */
+  const writes = fields.filter(([f, key, val])=>{
+    const before = (f === 'sub' || f === 'daily')? JSON.stringify(clean(init[f] || [])): String(init[f] || '').trim();
+    return val !== before;
+  }).map(([, key, val])=> [key, val]);
+  const photoChanged = stDraft.photo !== (init.photo || '');
+  const old = {};
+  writes.forEach(([key])=>{ old[key] = storeGet(key); });
+  if(photoChanged) old['zukan.stProfilePhoto'] = storeGet('zukan.stProfilePhoto');
+  const rollback = ()=>{ Object.keys(old).forEach(key=>{ if(old[key] === null || old[key] === undefined) storeDel(key); else storeSet(key, old[key]); }); };
+  for(const [key, val] of writes){
+    if(!storeSet(key, val)){
+      rollback();
+      if(typeof sheetInfo === 'function') sheetInfo('保存', '端末の保存容量がいっぱいで、保存できませんでした。元の内容に戻してある。書いた内容はそのまま残してある。');
+      return;
+    }
+  }
+  if(photoChanged){
+    const ok = stDraft.photo? storeSet('zukan.stProfilePhoto', stDraft.photo): (storeDel('zukan.stProfilePhoto'), true);
+    if(!ok){ rollback(); if(typeof sheetInfo === 'function') sheetInfo('保存', '写真を保存できませんでした。元の内容に戻してある。'); return; }
+  }
+  if(writes.some(([key])=> key === 'zukan.stProfileText')){ storeDel('zukan.stCareer'); storeDel('zukan.stProfileFree'); }
+  stEditing = false; stDraft = null; stDraftInit = null; stRerender();
+}
 function stToggle(kind, i){
+  if(stEditing){
+    stCaptureDraft();
+    if(!stDraft || !stDraft[kind][i]) return;
+    stDraft[kind][i].done = !stDraft[kind][i].done;
+    stRerender(); return;
+  }
   const arr = stArr(kind); if(!arr[i]) return;
   arr[i].done = !arr[i].done;
   storeSet(stKey(kind), JSON.stringify(arr)); stRerender();
 }
 function stDel(kind, i){
-  const arr = stArr(kind); if(!arr[i]) return;
-  arr.splice(i, 1);
-  storeSet(stKey(kind), JSON.stringify(arr)); stRerender();
+  if(!stEditing) return;
+  stCaptureDraft();
+  if(!stDraft || !stDraft[kind][i]) return;
+  stDraft[kind].splice(i, 1);
+  stRerender();
 }
 function stAdd(kind){
+  if(!stEditing) return;
   const inp = $(kind === 'daily'? 'stInDaily': 'stInSub'); if(!inp) return;
   const t = inp.value.trim(); if(!t) return;
-  const arr = stArr(kind); arr.push({ t: t, done: false });
-  storeSet(stKey(kind), JSON.stringify(arr)); stRerender();
+  stCaptureDraft();
+  stDraft[kind].push({ t: t, done: false });
+  if(kind === 'daily') stDraft.addDaily = ''; else stDraft.addSub = '';
+  stRerender();
 }
 function stQuestRows(kind, arr){
   if(!arr.length) return '<p class="bodytext bizp">（いまは何も置かれていない）</p>';
   return arr.map((q, i)=> {
-    if(stEditRow && stEditRow.kind === kind && stEditRow.i === i){
-      return '<div class="stquest"><input id="stRowIn" class="stinput" type="text" value="' + escA(q.t) + '"><button class="staddbtn" onclick="stEditSave(\'' + kind + '\',' + i + ')">保存</button><button class="staddbtn" onclick="stEditCancel()">やめる</button></div>';
+    if(stEditing){
+      return '<div class="stquest"><button class="stcheck' + (q.done? ' on': '') + '" onclick="stToggle(\'' + kind + '\',' + i + ')">' + (q.done? '✓': '') + '</button><input id="stRow-' + kind + '-' + i + '" class="stinput" type="text" value="' + escA(q.t) + '"><button class="stdel" onclick="stDel(\'' + kind + '\',' + i + ')" aria-label="消す">×</button></div>';
     }
-    return '<div class="stquest"><button class="stcheck' + (q.done? ' on': '') + '" onclick="stToggle(\'' + kind + '\',' + i + ')">' + (q.done? '✓': '') + '</button><span class="stqtxt' + (q.done? ' done': '') + '">' + esc(q.t) + '</span>' + (q.done? '<span class="sttag">済み</span>': '') + '<button class="stedit" onclick="stEdit(\'' + kind + '\',' + i + ')">編集</button><button class="stdel" onclick="stDel(\'' + kind + '\',' + i + ')">×</button></div>';
+    return '<div class="stquest"><button class="stcheck' + (q.done? ' on': '') + '" onclick="stToggle(\'' + kind + '\',' + i + ')">' + (q.done? '✓': '') + '</button><span class="stqtxt' + (q.done? ' done': '') + '">' + esc(q.t) + '</span>' + (q.done? '<span class="sttag">済み</span>': '') + '</div>';
   }).join('');
 }
-let stEditRow = null;
-function stEdit(kind, i){ stEditRow = { kind: kind, i: i }; stRerender(); }
-function stEditSave(kind, i){
-  const inp = $('stRowIn'); if(!inp) return;
-  const arr = stArr(kind); if(!arr[i]) return;
-  const t = inp.value.trim(); if(t) arr[i].t = t;
-  storeSet(stKey(kind), JSON.stringify(arr)); stEditRow = null; stRerender();
-}
-function stEditCancel(){ stEditRow = null; stRerender(); }
 /* Text fields (vision / anti-vision / main mission) — his own words,
    editable in-app (his call via Social Labo, 2026-12-04 17:21).
    Defaults are drafts only; whatever he writes is kept on-device
    in the app's own storage keys (zukan.st*) and survives updates. */
-let stEditField = null;
-function stTextVal(key, def){ const v = storeGet(key); return (v === null || v === undefined || v === '')? def: v; }
-function stEditText(field){ stEditField = field; stRerender();
-  setTimeout(()=>{ const i = $(field === 'profileName'? 'stProfileNameIn': 'stTextIn');
-    if(i) try{ i.focus({ preventScroll:true }); }catch(e){} }, 60); }
-function stCancelText(){ stEditField = null; stRerender(); }
-function stSaveText(field){
-  const inp = $('stTextIn'); if(!inp) return;
-  const key = { vision: 'zukan.stVision', anti: 'zukan.stAnti',
-    profileText: 'zukan.stProfileText' }[field];
-  if(!key){
-    if(typeof sheetInfo === 'function') sheetInfo('保存', '保存先が分からなかったので、書いた内容はそのまま残してある。');
-    return;
-  }
-  if(!storeSet(key, inp.value.trim())){
-    if(typeof sheetInfo === 'function') sheetInfo('保存', '端末の保存容量がいっぱいで、保存できませんでした。書いた内容はそのまま残してある。');
-    return;
-  }
-  /* Explicit save of the merged profile field completes the
-     migration: drop the old 経歴/自由欄 copies so text he
-     deleted does not linger on-device. */
-  if(field === 'profileText'){ storeDel('zukan.stCareer'); storeDel('zukan.stProfileFree'); }
-  stEditField = null; stRerender();
-}
+function stTextVal(key, def){ const v = storeGet(key); return (v === null || v === undefined)? def: v; }
 function stTextCard(field, label, val, rows){
-  if(stEditField === field){
-    return '<div class="modelcard"><div class="modelname">' + label + '</div><textarea id="stTextIn" class="stinput sttext" rows="' + (rows || 3) + '">' + esc(val) + '</textarea><div class="staddrow"><button class="staddbtn" onclick="stSaveText(\'' + field + '\')">保存</button><button class="staddbtn" onclick="stCancelText()">やめる</button></div></div>';
+  if(stEditing){
+    const id = field === 'vision'? 'stVisionIn': 'stAntiIn';
+    return '<div class="modelcard"><div class="modelname">' + label + '</div><textarea id="' + id + '" class="stinput sttext" rows="' + (rows || 3) + '">' + esc(val) + '</textarea></div>';
   }
   const body = String(val || '').trim()
     ? esc(val).replace(/\n/g, '<br>')
     : '<span class="stempty">（まだ書かれていない）</span>';
-  return '<div class="modelcard"><div class="modelname">' + label + '</div><ul class="modelpts"><li>' + body + '</li></ul><div class="staddrow"><button class="staddbtn" onclick="stEditText(\'' + field + '\')">編集</button></div></div>';
+  return '<div class="modelcard"><div class="modelname">' + label + '</div><ul class="modelpts"><li>' + body + '</li></ul></div>';
 }
 /* v7.544 (Shoma 2026-12-28 12:15 「ここに自分の写真とか経歴とか
    色々プロフィール書く欄 ほしい」): profile at the head of
@@ -4311,6 +4375,11 @@ function stTextCard(field, label, val, rows){
    （統合後のキーがあればそちらが正。空に保存しても旧内容が
    復活しないよう、キーの有無で判定する）。 */
 let stProfileMergeTried = false;
+/* v7.551 (Shoma 2026-12-29 10:43 「俺の経歴は君が入力しといて」
+   「わかる範囲で」): career default shown only while nothing is
+   saved. His own saved text (even emptied) always wins; the
+   default never overwrites it. Personal area only, as before. */
+const ST_PROFILE_TEXT_DEF = '大野翔万。2004年5月8日生まれ、22歳。愛知出身、茨城・取手在住。\n\n学歴：清正幼稚園、稲葉地小学校（2011年入学）、豊正中学校（2017年入学）、名古屋市立工芸高校（2020年入学、2023年卒業）。年は生年月日からの計算。卒業後は浪人し、2023年度1浪、2024年度2浪、2025年度3浪目。\n\n美術大学受験3浪目。予備校には通わず独学で、第一志望は東京藝術大学油画。ほかに多摩美術大学と愛知県立芸術大学を受ける。過去に池袋のすいどーばた美術学院に通った。\n\n取手の団地5階のサービスフィールドをアトリエにして制作している。居酒屋でバイトをしている（2027年1月3日が最後の勤務日）。\n\n目標は、21世紀で最も重要な画家になること。';
 function stProfileTextVal(){
   const v = storeGet('zukan.stProfileText');
   if(v !== null && v !== undefined) return v;
@@ -4320,19 +4389,19 @@ function stProfileTextVal(){
   /* Persist once per session; if storage is full the old keys
      stay as the source and explicit save will surface it. */
   if(merged && !stProfileMergeTried){ stProfileMergeTried = true; storeSet('zukan.stProfileText', merged); }
-  return merged;
+  return merged || ST_PROFILE_TEXT_DEF;
 }
 /* Merged profile text is prose, not a bullet item: no ・ marker,
    paragraphs keep their line breaks. */
 function stProfileTextCard(){
-  const val = stProfileTextVal();
-  if(stEditField === 'profileText'){
-    return '<div class="modelcard"><div class="modelname">経歴・自由欄</div><textarea id="stTextIn" class="stinput sttext" rows="8">' + esc(val) + '</textarea><div class="staddrow"><button class="staddbtn" onclick="stSaveText(\'profileText\')">保存</button><button class="staddbtn" onclick="stCancelText()">やめる</button></div></div>';
+  const val = stEditing && stDraft? stDraft.profileText: stProfileTextVal();
+  if(stEditing){
+    return '<div class="modelcard"><div class="modelname">経歴・自由欄</div><textarea id="stProfileTextIn" class="stinput sttext" rows="14">' + esc(val) + '</textarea></div>';
   }
   const body = String(val || '').trim()
     ? esc(val).replace(/\n/g, '<br>')
     : '<span class="stempty">（まだ書かれていない）</span>';
-  return '<div class="modelcard"><div class="modelname">経歴・自由欄</div><p class="bodytext bizp">' + body + '</p><div class="staddrow"><button class="staddbtn" onclick="stEditText(\'profileText\')">編集</button></div></div>';
+  return '<div class="modelcard"><div class="modelname">経歴・自由欄</div><p class="bodytext bizp">' + body + '</p></div>';
 }
 function stProfilePhotoVal(){
   const v = storeGet('zukan.stProfilePhoto');
@@ -4348,6 +4417,10 @@ async function stProfilePhotoChosen(input){
   try{
     let dataUrl = await processPhotoFile(file);
     if(typeof downscaleDataUrl === 'function') dataUrl = await downscaleDataUrl(dataUrl, 384, 0.78);
+    if(stEditing && stDraft){
+      /* staged: only written on 保存, やめる keeps the old photo */
+      stCaptureDraft(); stDraft.photo = dataUrl; stRerender(); return;
+    }
     if(!storeSet('zukan.stProfilePhoto', dataUrl)
        && !(typeof downscaleDataUrl === 'function'
             && storeSet('zukan.stProfilePhoto', await downscaleDataUrl(dataUrl, 192, 0.7)))){
@@ -4359,64 +4432,61 @@ async function stProfilePhotoChosen(input){
     if(typeof sheetInfo === 'function') sheetInfo('写真', '写真を読み込めませんでした。');
   }
 }
-function stProfilePhotoDel(){ if(!confirm('プロフィール写真を消す？')) return; storeDel('zukan.stProfilePhoto'); stRerender(); }
-function stSaveProfileName(){
-  const inp = $('stProfileNameIn'); if(!inp) return;
-  if(!storeSet('zukan.stProfileName', inp.value.trim())){
-    if(typeof sheetInfo === 'function') sheetInfo('保存', '端末の保存容量がいっぱいで、保存できませんでした。');
-    return;
-  }
-  stEditField = null; stRerender();
-}
+function stProfilePhotoDel(){ if(!confirm('プロフィール写真を消す？')) return; stCaptureDraft(); if(stEditing && stDraft){ stDraft.photo = ''; stRerender(); return; } storeDel('zukan.stProfilePhoto'); stRerender(); }
 function stProfileCard(){
-  const photo = stProfilePhotoVal();
-  const name = stTextVal('zukan.stProfileName', '');
-  const photoHTML = photo
-    ? '<button class="stprofph" onclick="stProfilePick()" aria-label="プロフィール写真を変える"><img src="' + photo + '" alt="自分の写真"></button>'
-    : '<button class="stprofph stprofempty" onclick="stProfilePick()" aria-label="プロフィール写真を選ぶ"><span>写真を選ぶ</span></button>';
+  const photo = stEditing && stDraft? stDraft.photo: stProfilePhotoVal();
+  const name = stEditing && stDraft? stDraft.profileName: stTextVal('zukan.stProfileName', '');
+  /* Photo picking lives inside edit mode only; outside it the
+     photo is a plain picture, not a button. */
+  const photoHTML = stEditing
+    ? (photo
+      ? '<button class="stprofph" onclick="stProfilePick()" aria-label="プロフィール写真を変える"><img src="' + photo + '" alt="自分の写真"></button>'
+      : '<button class="stprofph stprofempty" onclick="stProfilePick()" aria-label="プロフィール写真を選ぶ"><span>写真を選ぶ</span></button>')
+    : (photo
+      ? '<div class="stprofph"><img src="' + photo + '" alt="自分の写真"></div>'
+      : '<div class="stprofph stprofempty"><span>写真</span></div>');
   let right;
-  if(stEditField === 'profileName'){
+  if(stEditing){
     right = '<input id="stProfileNameIn" class="stinput" type="text" value="' + escA(name) + '" placeholder="名前">'
-      + '<div class="staddrow"><button class="staddbtn" onclick="stSaveProfileName()">保存</button><button class="staddbtn" onclick="stCancelText()">やめる</button></div>';
+      + (photo? '<div class="staddrow stprofbtns"><button class="staddbtn stprofdel" onclick="stProfilePhotoDel()">写真を消す</button></div>': '')
+      + '<div class="stprofdev">写真も文章もこの端末だけに保存</div>';
   }else{
     right = '<div class="modelname stprofname">' + (name? esc(name): '<span class="stempty">（名前）</span>') + '</div>'
-      + '<div class="staddrow stprofbtns"><button class="staddbtn" onclick="stEditText(\'profileName\')">名前を編集</button>'
-      + (photo? '<button class="staddbtn stprofdel" onclick="stProfilePhotoDel()">写真を消す</button>': '')
-      + '</div><div class="stprofdev">写真も文章もこの端末だけに保存</div>';
+      + '<div class="stprofdev">写真も文章もこの端末だけに保存</div>';
   }
   return '<div class="modelcard stprofile">' + photoHTML
     + '<div class="stprofmain">' + right + '</div>'
     + '<input type="file" id="stProfileFile" accept="image/*" style="display:none" onchange="stProfilePhotoChosen(this)"></div>';
 }
-function stSaveMain(){
-  const t = $('stMainTIn'), s = $('stMainSIn');
-  if(t) storeSet('zukan.stMainT', t.value);
-  if(s) storeSet('zukan.stMainSub', s.value);
-  stEditField = null; stRerender();
-}
 function stMainCard(){
-  const t = stTextVal('zukan.stMainT', '東京藝術大学 油画 合格');
-  const s = stTextVal('zukan.stMainSub', '共通テストは1月、二次は2〜3月／今年が最後の年');
-  if(stEditField === 'main'){
-    return '<div class="modelcard stmain"><div class="modelname">メインミッション</div><input id="stMainTIn" class="stinput" type="text" value="' + escA(t) + '"><input id="stMainSIn" class="stinput" type="text" value="' + escA(s) + '" style="margin-top:8px"><div class="staddrow"><button class="staddbtn" onclick="stSaveMain()">保存</button><button class="staddbtn" onclick="stCancelText()">やめる</button></div></div>';
+  const t = stEditing && stDraft? stDraft.mainT: stTextVal('zukan.stMainT', '東京藝術大学 油画 合格');
+  const sub = stEditing && stDraft? stDraft.mainS: stTextVal('zukan.stMainSub', '共通テストは1月、二次は2〜3月／今年が最後の年');
+  if(stEditing){
+    return '<div class="modelcard stmain"><div class="modelname">メインミッション</div><input id="stMainTIn" class="stinput" type="text" value="' + escA(t) + '"><input id="stMainSIn" class="stinput" type="text" value="' + escA(sub) + '" style="margin-top:8px"></div>';
   }
-  return '<div class="modelcard stmain"><div class="modelname">' + esc(t) + '</div><ul class="modelpts"><li>' + esc(s) + '</li></ul><div class="staddrow"><button class="staddbtn" onclick="stEditText(\'main\')">編集</button></div></div>';
+  return '<div class="modelcard stmain"><div class="modelname">' + esc(t) + '</div><ul class="modelpts"><li>' + esc(sub) + '</li></ul></div>';
 }
 function stAddRow(kind){
-  return '<div class="staddrow"><input id="' + (kind === 'daily'? 'stInDaily': 'stInSub') + '" class="stinput" type="text" placeholder="' + (kind === 'daily'? 'デイリークエストを追加': 'サブミッションを追加') + '"><button class="staddbtn" onclick="stAdd(\'' + kind + '\')">追加</button></div>';
+  const val = stDraft? (kind === 'daily'? stDraft.addDaily: stDraft.addSub) || '': '';
+  return '<div class="staddrow"><input id="' + (kind === 'daily'? 'stInDaily': 'stInSub') + '" class="stinput" type="text" value="' + escA(val) + '" placeholder="' + (kind === 'daily'? 'デイリークエストを追加': 'サブミッションを追加') + '" onkeydown="if(event.key===\'Enter\')stAdd(\'' + kind + '\')"><button class="staddbtn" onclick="stAdd(\'' + kind + '\')">追加</button></div>';
 }
 function renderCharmStatus(){
   let h = '';
-  h += '<h3 class="subhead">プロフィール</h3>';
+  h += '<div class="sthead"><h3 class="subhead">プロフィール</h3>'
+    + (stEditing
+      ? '<div class="stheadbtns"><button class="staddbtn" onclick="stCancelEdit()">やめる</button><button class="staddbtn stsavebtn" onclick="stSaveAll()">保存</button></div>'
+      : '<button class="staddbtn steditbtn" onclick="stStartEdit()">編集</button>')
+    + '</div>';
   h += stProfileCard();
   h += stProfileTextCard();
   h += '<h3 class="subhead">ビジョン／アンチビジョン</h3>';
-  h += stTextCard('vision', 'ビジョン', stTextVal('zukan.stVision', '21世紀で最も重要な画家になる'));
-  h += stTextCard('anti', 'アンチビジョン', stTextVal('zukan.stAnti', '貯金も努力もせず、なんとなく大丈夫だろとダラダラして、気づかぬうちに理想から遠のいていく'));
+  h += stTextCard('vision', 'ビジョン', stEditing && stDraft? stDraft.vision: stTextVal('zukan.stVision', '21世紀で最も重要な画家になる'));
+  h += stTextCard('anti', 'アンチビジョン', stEditing && stDraft? stDraft.anti: stTextVal('zukan.stAnti', '貯金も努力もせず、なんとなく大丈夫だろとダラダラして、気づかぬうちに理想から遠のいていく'));
   h += '<h3 class="subhead">メインミッション——1年のレンズ</h3>';
   h += stMainCard();
-  h += '<h3 class="subhead">サブミッション——進行中の課題</h3>' + stQuestRows('sub', stList('zukan.stSub', ST_SUB_DEF)) + stAddRow('sub');
-  h += '<h3 class="subhead">デイリークエスト——毎日のレバー</h3>' + stQuestRows('daily', stDailyList()) + stAddRow('daily');
+  h += '<h3 class="subhead">サブミッション——進行中の課題</h3>' + stQuestRows('sub', stEditing && stDraft? stDraft.sub: stList('zukan.stSub', ST_SUB_DEF)) + (stEditing? stAddRow('sub'): '');
+  h += '<h3 class="subhead">デイリークエスト——毎日のレバー</h3>' + stQuestRows('daily', stEditing && stDraft? stDraft.daily: stDailyList()) + (stEditing? stAddRow('daily'): '');
+  if(stEditing) h += '<div class="steditbar"><button class="staddbtn" onclick="stCancelEdit()">やめる</button><button class="staddbtn stsavebtn" onclick="stSaveAll()">保存</button></div>';
   h += '<p class="bodytext bizp">デイリークエストの済み印は、日付が変わると自動で外れる。書き換えた内容はこの端末の中に保存され、アプリの更新で消えることはない。</p>';
   return { html: h, wiring: [] };
 }
@@ -4596,6 +4666,7 @@ function actressBackHTML(){
   return '<div style="display:flex;align-items:center;margin-bottom:8px;position:sticky;top:calc(var(--hdrh) + 2px);z-index:30;background:var(--tex-teal,#008080)"><button onclick="actressBack()" style="padding:7px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:14px;cursor:pointer;-webkit-touch-callout:none;user-select:none">‹ 戻る</button>' + ((typeof actressUnlocked !== 'undefined' && actressUnlocked && typeof actressRegionSeg === 'function')? actressRegionSeg(): '') + '</div>';
 }
 function renderHumor(){
+  if(typeof stCaptureDraft === 'function') stCaptureDraft();
   const v = $('viewHumor'); if(!v) return;
   if(charmTab === 'actress' && !actressUnlocked){ actressLockLoadSounds(); v.innerHTML = actressBackHTML() + actressLockHTML(); return; }
   if(charmTab === 'actress' && actressPrivateState !== 'ready'){
