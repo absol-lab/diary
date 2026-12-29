@@ -2379,10 +2379,15 @@ function actressForeignSnsHTML(m){
 }
 
 /* 1人 / 対戦 switch (his correction 2026-12-24: not genres,
-   solo vs with-partner). Classified from the work title. */
-let actressForeignKind = storeGet('zukan.actressforeignkind') || 'all';
-if(['all','solo','partner','memo'].indexOf(actressForeignKind) < 0) actressForeignKind = 'all';
+   solo vs with-partner). Classified from the work title.
+   v7.550 (his word 2026-12-29): only with-partner works are
+   shown, in the daily picks and on each person's page alike.
+   Solo works stay in the data, just never displayed; the old
+   全て / ソロ tabs are gone and stored values migrate. */
+let actressForeignKind = storeGet('zukan.actressforeignkind') || 'partner';
+if(['partner','memo'].indexOf(actressForeignKind) < 0) actressForeignKind = 'partner';
 function setActressForeignKind(k){
+  if(k !== 'partner' && k !== 'memo') k = 'partner';
   if(k !== 'memo') actressMemoEditReset();
   actressForeignKind = k; storeSet('zukan.actressforeignkind', k);
   const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
@@ -2390,11 +2395,11 @@ function setActressForeignKind(k){
 const ACTRESS_PARTNER_RE = /blow ?job|deepthroat|cock|dick|\bfuck|sex|creampie|bwc|bbc|boyfriend|husband|partner|threesome|gang ?bang|\banal\b|cowgirl|doggy|missionary|hand ?job|tit ?job|swallow|facial|bukkake|orgy|lesbian|girl.?girl|riding|rides|pounding|railed|drilled|backshots|face ?fuck|throat|gagging|choking|spitroast|double penetration|\bdp\b|creampied|filled|stretch/i;
 function actressForeignVideoKind(v){ return ACTRESS_PARTNER_RE.test(String((v && v.title) || ''))? 'partner': 'solo'; }
 function actressForeignKindHTML(counts, withMemo){
-  const tabs = [['all','全て'],['solo','ソロ'],['partner','デュオ']];
+  const tabs = [['partner','デュオ']];
   if(withMemo) tabs.push(['memo','メモ']);
   return '<div style="display:flex;gap:6px;margin:10px 4px 4px">'
     + tabs.map(o=>{
-        const on = actressForeignKind === o[0];
+        const on = withMemo? actressForeignKind === o[0]: o[0] === 'partner';
         return '<button class="actrefresh" style="flex:1;min-width:0;padding:9px 0;white-space:nowrap;font-size:13px;letter-spacing:0;font-weight:' + (on? '700': '400') + ';' + (on? 'outline:2px solid #c9a227;outline-offset:-2px;': '') + '" onclick="setActressForeignKind(\'' + o[0] + '\')">' + o[1] + (counts && counts[o[0]] != null? '（' + counts[o[0]] + '）': '') + '</button>';
       }).join('')
     + '</div>';
@@ -2407,9 +2412,11 @@ function actressForeignVideosHTML(m){
     return '<div class="small" style="margin:4px 4px 8px;font-weight:700">メモ</div>'
       + actressForeignKindHTML(counts, true) + actressMemoHTML(m);
   }
-  const shown = vids.map((v, vi)=> [v, vi]).filter(p=> actressForeignKind === 'all' || actressForeignVideoKind(p[0]) === actressForeignKind);
+  const shown = vids.map((v, vi)=> [v, vi]).filter(p=> actressForeignVideoKind(p[0]) === 'partner');
   let h = '<div class="modebar">' + MODES.map(mo=> '<button data-m="' + mo + '"' + (actressMode===mo? ' class="on"': '') + ' onclick="setActressMode(\'' + mo + '\')" aria-label="' + modeLabel(mo) + '">' + modeIcon(mo) + '</button>').join('') + '</div>'
-    + '<div class="small" style="margin:4px 4px 8px;font-weight:700">作品（' + shown.length + '）</div>' + actressForeignKindHTML(counts, true) + '<div class="grid ' + actressMode + ' actgrid">';
+    + '<div class="small" style="margin:4px 4px 8px;font-weight:700">作品（' + shown.length + '）</div>' + actressForeignKindHTML(counts, true)
+    + (shown.length? '': '<div class="small" style="margin:8px 4px">該当する作品はまだありません。</div>')
+    + '<div class="grid ' + actressMode + ' actgrid">';
   shown.forEach(p=>{ const v = p[0], vi = p[1];
     h += '<figure class="work actcard"><div class="ph" style="position:relative" onclick="actressForeignPlay(' + vi + ')">'
       + (v.img? '<img class="lazythumb" data-src="https://lh3.googleusercontent.com/d/' + encodeURIComponent(v.img) + '=w400" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" alt="">': noPhotoHTML())
@@ -2839,11 +2846,10 @@ function closeActressProfileZoom(){ const p = document.getElementById('actzoompo
 let actressForeignTodayPicks = [];
 function renderActressForeignToday(subSeg){
   /* 海外 今日のおすすめ: date-seeded daily picks (32) across all
-     foreign works, personal-creator members weighted first by
-     simply pooling everyone with videos. Stable within the day. */
+     foreign with-partner works only (v7.550). Stable within the day. */
   const members = actressForeignMembers().filter(m=> (m.videos || []).length);
   const pool = [];
-  members.forEach(m=> m.videos.forEach((v, vi)=>{ if(actressForeignKind === 'all' || actressForeignKind === 'memo' || actressForeignVideoKind(v) === actressForeignKind) pool.push({ m, v, vi }); }));
+  members.forEach(m=> m.videos.forEach((v, vi)=>{ if(actressForeignVideoKind(v) === 'partner') pool.push({ m, v, vi }); }));
   const now = new Date();
   const dayKey = now.getFullYear() + '-' + (now.getMonth() + 1) + '-' + now.getDate();
   let seed = 7; const sk = 'foreign-' + dayKey;
