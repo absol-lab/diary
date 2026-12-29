@@ -1283,6 +1283,11 @@
         '<svg viewBox="0 0 24 24"><path d="M7 18a4 4 0 01-.6-7.95A5.5 5.5 0 0117.3 8.6 4.2 4.2 0 0117 18z" fill="#e8f2f8" stroke="#5a7a8a"/></svg>' +
       '</span>' +
       (world
+        ? '<button type="button" class="sc-info-hvbtn" aria-label="Human Voyagerのページ" title="Human Voyagerのページ" onclick="showView(\'hvpage\')">' +
+            '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="6" r="3.4" fill="#222" stroke="#000"/><path d="M12 10v6M6 13l6-1 6 1M12 16l-4 6M12 16l4 6" fill="none" stroke="#222" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.6" fill="#c0392b"/></svg>' +
+            '<span>Voyager</span></button>'
+        : '') +
+      (world
         ? '<span class="sc-info-right hv-top-env" aria-label="日付と時間、取手の天気・温度・湿度">' +
             '<span id="hvDateLine"></span>' +
             '<span id="hvEnvLine">取手 天候を取得中</span>' +

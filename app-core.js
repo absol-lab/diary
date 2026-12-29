@@ -574,7 +574,7 @@ const __damplowLazyState={};
    INC-001 gate caught it). app-charm.js alone stays on
    its exempt query, matching the diagnostic collector. */
 function __damplowShellUrl(file){
-  if(file==='app-charm.js') return file+'?v=7552';
+  if(file==='app-charm.js') return file+'?v=7555';
   const m=document.querySelector('meta[name="app-version"]');
   return file+'?v='+(m?m.content.replace('.',''):'7132');
 }
@@ -602,6 +602,7 @@ function __damplowLazy(name){
   if(name==='assets') p=__damplowLoadScript(__damplowShellUrl('app-assets.js'));
   else if(name==='notifications') p=__damplowLoadScript(__damplowShellUrl('app-notifications.js')).then(()=>{ try{ updateNavBellBadge(); }catch(e){} });
   else if(name==='charm') p=Promise.all([__damplowLoadCss(__damplowShellUrl('charm.css')),__damplowLoadScript(__damplowShellUrl('app-charm.js'))]);
+  else if(name==='hvpage') p=Promise.all([__damplowLoadCss(__damplowShellUrl('hvpage.css')),__damplowLoadScript(__damplowShellUrl('app-hvpage.js'))]);
   else p=Promise.reject(new Error(name));
   __damplowLazyState[name]=p.catch(e=>{ delete __damplowLazyState[name]; throw e; });
   return __damplowLazyState[name];
@@ -1347,6 +1348,15 @@ function damplowLockClose(){
   const g = document.getElementById('damplow-lock-gate'); if(g) g.remove();
 }
 
+/* v7.555: Human Voyager page back. The lazy module replaces
+   __hvPageBackInner with its one-level-up walk (timeline
+   detail -> genre list -> page top); until it loads, and at
+   the top, back leaves to Damphouse. The left-swipe target
+   table above reuses this same function. */
+window.hvPageBack=function(){
+  if(window.__hvPageBackInner && window.__hvPageBackInner()) return;
+  showView('home');
+};
 function showView(v){
   /* v7.465: gold-brown mode class can be wiped by the world
      builder resetting body.className; re-apply on every view. */
@@ -1380,11 +1390,11 @@ function showView(v){
   }
   if(v!=='entry' && v!=='memoedit' && v!=='memofolders' && v!=='memolist') prevView = (v==='search') ? prevView : v;
   currentView=v;
-  ['home','list','calendar','todo','memo','search','entry','memoedit','memofolders','memolist','settings','charm','money','packing','assets'].forEach(x=>{ $('view-'+x).classList.toggle('active', x===v); });
+  ['home','list','calendar','todo','memo','search','entry','memoedit','memofolders','memolist','settings','charm','money','packing','assets','hvpage'].forEach(x=>{ $('view-'+x).classList.toggle('active', x===v); });
   const _pn=$('pillnav');
   if(_pn){
-    _pn.style.display = (['home','list','calendar','todo','memo','charm','money','packing','settings','assets'].includes(v)) ? 'flex' : 'none';
-    _pn.querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.nav===v));
+    _pn.style.display = (['home','list','calendar','todo','memo','charm','money','packing','settings','assets','hvpage'].includes(v)) ? 'flex' : 'none';
+    _pn.querySelectorAll('button').forEach(b=> b.classList.toggle('on', b.dataset.nav===v || (v==='hvpage' && b.dataset.nav==='home')));
   }
   $('fab').style.display = (damplowPersonalVisible() && (v==='list'||v==='calendar')) ? 'flex' : 'none';
   if(v==='list') renderList();
@@ -1403,6 +1413,7 @@ function showView(v){
       __damplowBoot.ensureWorld();
   }
   if(v==='charm'){ if(typeof renderHumor==='function') renderHumor(); else __damplowLazy('charm').then(()=>{ if(currentView==='charm' && typeof renderHumor==='function') renderHumor(); }).catch(()=>{}); }
+  if(v==='hvpage'){ if(typeof renderHvPage==='function') renderHvPage(); else __damplowLazy('hvpage').then(()=>{ if(currentView==='hvpage' && typeof renderHvPage==='function') renderHvPage(); }).catch(()=>{}); }
   if(v==='money') mnEnterMoney();
   if(v==='packing' && typeof renderPacking==='function') renderPacking();
   if(v==='assets'){ if(typeof azRender==='function') azRender(); else __damplowLazy('assets').then(()=>{ if(currentView==='assets' && typeof azRender==='function') azRender(); }).catch(()=>{}); }
@@ -1494,7 +1505,7 @@ window.__damplowDiag = (function () {
         v: u.searchParams.get('v'), sameOrigin: u.origin === location.origin };
     } catch (e) { return { file: url, v: null, sameOrigin: false }; }
   }
-  var EXEMPT = { 'app-charm.js': '7552', 'GLTFLoader.js': '1' };
+  var EXEMPT = { 'app-charm.js': '7555', 'GLTFLoader.js': '1' };
   function isShell(f) {
     return /^(app-[a-z0-9-]+\.js|app\.css|ui\.css|charm\.css|city\.js|hv-world\.js)$/.test(f);
   }
@@ -1629,6 +1640,7 @@ window.__damplowDiag = (function () {
 (function(){
   var TARGETS = {
     'view-entry': 'backFromEntry',
+    'view-hvpage': 'hvPageBack',
     'view-memoedit': 'closeMemoEditor',
     'stockreader': 'closeStockReader'
   };

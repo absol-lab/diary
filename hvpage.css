@@ -1,0 +1,157 @@
+/* Human Voyager page (v7.555, Shoma 2026-12-29
+   「damphouseの中に君のページ作ればいいと思う」).
+   Lazy-loaded with app-hvpage.js on first entry, like charm.
+   Design language is Damphouse's own: win95 grey faces, bevels,
+   navy accent, square corners, DotGothic. The status pane
+   copies the 人間的魅力 ステータス type (modelcard / 96px
+   profile photo / resume lines, app-charm.js + charm.css)
+   and the timeline copies the N.A.G.I. 年表 type
+   (apps-mothership/jarvis .tl-*), colours moved to Damphouse
+   variables only. */
+#view-hvpage .hvp-main{padding:10px 12px 24px;max-width:640px;margin:0 auto;box-sizing:border-box}
+#view-hvpage .hvp-hide{display:none!important}
+#view-hvpage .hvp-card{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;
+  text-align:left;cursor:pointer;font-family:inherit;color:#000;background:var(--win-face);
+  border:1px solid;border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);
+  box-shadow:inset 1px 1px 0 var(--win-light),inset -1px -1px 0 var(--win-shadow);
+  padding:12px;margin:0 0 12px;-webkit-touch-callout:none;user-select:none}
+#view-hvpage .hvp-card:active{border-color:var(--win-dark) var(--win-hi) var(--win-hi) var(--win-dark);
+  box-shadow:inset 1px 1px 0 var(--win-shadow)}
+#view-hvpage .hvp-fig{flex:0 0 auto;width:84px;height:84px;display:flex;align-items:center;justify-content:center;
+  background:#008080;border:1px solid;border-color:var(--win-shadow) var(--win-light) var(--win-light) var(--win-shadow);
+  overflow:hidden}
+#view-hvpage .hvp-fig img{width:100%;height:100%;object-fit:cover;display:block}
+#view-hvpage .hvp-fig svg{width:58px;height:58px}
+#view-hvpage .hvp-cardmain{flex:1;min-width:0}
+#view-hvpage .hvp-cardname{font-size:20px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+#view-hvpage .hvp-cardmeta{font-size:12.5px;color:#404040;margin-top:4px;line-height:1.5}
+#view-hvpage .hvp-chev{flex:0 0 auto;font-size:22px;color:#404040}
+#view-hvpage .hvp-subhead{font-size:15px;font-weight:700;margin:18px 2px 8px;color:#fff;
+  text-shadow:1px 1px 0 rgba(0,0,0,.45);letter-spacing:.06em}
+#view-hvpage .hvp-subhead:first-child{margin-top:2px}
+/* status type, from charm ステータス (modelcard/stprofile) */
+#view-hvpage .modelcard{background:var(--win-face);color:#000;border:1px solid;
+  border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);
+  box-shadow:inset 1px 1px 0 var(--win-light),inset -1px -1px 0 var(--win-shadow);
+  padding:14px;margin:0 0 12px;box-sizing:border-box}
+#view-hvpage .modelname{font-size:16.5px;font-weight:700;line-height:1.45;overflow-wrap:anywhere}
+#view-hvpage .modelpts{margin:8px 0 0;padding-left:20px;font-size:14px;line-height:1.75}
+#view-hvpage .stprofile{display:flex;gap:12px;align-items:flex-start}
+#view-hvpage .stprofph{flex:0 0 auto;width:96px;height:96px;padding:0;overflow:hidden;background:#c0c0c0;
+  border:1px solid;border-color:var(--win-shadow) var(--win-light) var(--win-light) var(--win-shadow)}
+#view-hvpage .stprofph img{width:100%;height:100%;object-fit:cover;object-position:50% 20%;display:block}
+#view-hvpage .stprofmain{flex:1;min-width:0}
+#view-hvpage .stprofname{font-size:19px;white-space:normal}
+#view-hvpage .stprofdev{margin-top:8px;font-size:11.5px;color:#404040;line-height:1.6}
+#view-hvpage .stprofiletext{font-size:14px;line-height:1.75;margin:8px 0 0;overflow-wrap:anywhere}
+#view-hvpage .stmain{outline:2px solid #000080;outline-offset:-5px}
+#view-hvpage .stquest{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid #808080}
+#view-hvpage .stquest:last-child{border-bottom:none}
+#view-hvpage .stcheck{flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:1.5px solid #404040;
+  display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1;color:#000080}
+#view-hvpage .stqtxt{flex:1;font-size:14.5px;line-height:1.5}
+#view-hvpage .sttag{flex:0 0 auto;font-size:11px;color:#000080;letter-spacing:.08em}
+/* weapons */
+#view-hvpage .hvp-wgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+#view-hvpage .hvp-wcard{box-sizing:border-box;text-align:left;cursor:pointer;font-family:inherit;color:#000;
+  background:var(--win-face);border:1px solid;
+  border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);
+  box-shadow:inset 1px 1px 0 var(--win-light),inset -1px -1px 0 var(--win-shadow);
+  padding:12px;-webkit-touch-callout:none;user-select:none;min-width:0}
+#view-hvpage .hvp-wcard:active{border-color:var(--win-dark) var(--win-hi) var(--win-hi) var(--win-dark)}
+#view-hvpage .hvp-wicon{width:44px;height:44px;display:flex;align-items:center;justify-content:center;
+  background:#008080;border:1px solid;
+  border-color:var(--win-shadow) var(--win-light) var(--win-light) var(--win-shadow);margin-bottom:9px}
+#view-hvpage .hvp-wicon svg{width:30px;height:30px}
+#view-hvpage .hvp-wname{font-size:15.5px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+#view-hvpage .hvp-wmeta{font-size:11.5px;color:#404040;margin-top:4px;line-height:1.55}
+#view-hvpage .hvp-wstate{display:inline-block;margin-top:8px;font-size:11px;padding:2px 8px;
+  border:1px solid #404040;color:#000080;background:#dfdfdf}
+#view-hvpage .hvp-wstate.weak{color:#8a2a1a}
+/* weapon detail sheet (existing openSheet: drag-close, no close button) */
+.hvp-sheet h3{margin:2px 0 4px;font-size:19px}
+.hvp-sheet .hvp-sheetmeta{font-size:12px;color:#404040;margin-bottom:10px}
+.hvp-sheet .hvp-sheetsec{font-size:12px;font-weight:700;color:#000080;letter-spacing:.14em;margin:14px 0 4px}
+.hvp-sheet .hvp-sheetbody{font-size:14.5px;line-height:1.8;overflow-wrap:anywhere}
+/* timeline type, transplanted from N.A.G.I. 年表 (.tl-* in
+   apps-mothership/jarvis/index.html); layout/dimensions kept,
+   colours and corners moved to Damphouse win95. */
+#view-hvpage .tl-lead{color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.45);font-size:13px;line-height:1.8;margin:2px 2px 12px}
+#view-hvpage .tl-lead b{color:#ffd97a}
+#view-hvpage .tl-search{width:100%;box-sizing:border-box;font-size:16px;padding:12px 14px;border-radius:0;
+  border:1px solid;border-color:var(--win-shadow) var(--win-light) var(--win-light) var(--win-shadow);
+  background:#fff;color:#000;outline:none;font-family:inherit}
+#view-hvpage .tl-search:focus{outline:2px solid #000080;outline-offset:-2px}
+#view-hvpage .tl-seg{display:flex;margin:12px 0;background:var(--win-face);border:1px solid;
+  border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);overflow:hidden;width:max-content;touch-action:pan-y}
+#view-hvpage .tl-seg button{flex:0 0 40px;width:40px;background:none;border:none;border-left:1px solid #808080;
+  padding:9px 0;font-size:12.5px;color:#404040;font-family:inherit;min-height:48px;cursor:pointer;
+  -webkit-touch-callout:none;user-select:none;box-shadow:none}
+#view-hvpage .tl-seg button svg{width:19px;height:19px;display:block;margin:0 auto}
+#view-hvpage .tl-seg button:first-child{border-left:none}
+#view-hvpage .tl-seg button.on{color:#000;font-weight:700;box-shadow:inset 0 -3px 0 #000080;background:#dfdfdf}
+#view-hvpage .tl-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#view-hvpage .tl-grid>*{min-width:0}
+#view-hvpage .tl-gcard{background:var(--win-face);border:1px solid;
+  border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);
+  box-shadow:inset 1px 1px 0 var(--win-light),inset -1px -1px 0 var(--win-shadow);
+  border-radius:0;padding:16px 14px 14px;cursor:pointer;text-align:left;color:#000;width:100%;
+  -webkit-touch-callout:none;user-select:none;font-family:inherit}
+#view-hvpage .tl-gcard:active{border-color:var(--win-dark) var(--win-hi) var(--win-hi) var(--win-dark)}
+#view-hvpage .tl-gcard .ring{width:52px;height:52px;margin-bottom:10px}
+#view-hvpage .tl-gcard h2{font-size:clamp(14px,4.4vw,18px);margin:0 0 4px;font-weight:700;overflow-wrap:anywhere;line-height:1.35}
+#view-hvpage .tl-gcard .desc{color:#404040;font-size:12px;line-height:1.6;min-height:38px}
+#view-hvpage .tl-gcard .meta{overflow-wrap:anywhere;margin-top:10px;border-top:1px solid #808080;
+  padding-top:9px;font-size:11px;color:#404040;line-height:1.7}
+#view-hvpage .tl-gcard .front{color:#000080;font-weight:700}
+#view-hvpage .sz-s .tl-grid{grid-template-columns:1fr 1fr 1fr;gap:8px}
+#view-hvpage .sz-s .tl-gcard{padding:10px}
+#view-hvpage .sz-s .tl-gcard .desc{display:none}
+#view-hvpage .sz-s .tl-gcard h2{font-size:14px}
+#view-hvpage .sz-s .tl-gcard .ring{width:34px;height:34px}
+#view-hvpage .sz-l .tl-grid{grid-template-columns:1fr}
+#view-hvpage .sz-l .tl-gcard h2{font-size:22px}
+#view-hvpage .tl-back{border:1px solid;border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);
+  background:var(--win-face);color:#000;border-radius:0;padding:8px 18px;font-size:14px;cursor:pointer;
+  -webkit-touch-callout:none;user-select:none;margin-bottom:14px;font-family:inherit;min-height:44px}
+#view-hvpage .tl-dtitle{font-size:27px;margin:0;font-weight:700;color:#fff;text-shadow:1px 1px 0 rgba(0,0,0,.45)}
+#view-hvpage .tl-ddesc{color:#e8f2f8;text-shadow:1px 1px 0 rgba(0,0,0,.45);font-size:13px;margin:6px 0 4px;line-height:1.7}
+#view-hvpage .tl-pills{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+#view-hvpage .tl-pills::-webkit-scrollbar{display:none}
+#view-hvpage .tl-pill{flex:none;border:1px solid;border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);
+  background:var(--win-face);color:#404040;border-radius:0;padding:7px 15px;font-size:13px;cursor:pointer;
+  -webkit-touch-callout:none;user-select:none;font-family:inherit;min-height:40px}
+#view-hvpage .tl-pill.on{background:#000080;color:#fff;font-weight:700}
+#view-hvpage .tl-fhead{color:#ffd97a;text-shadow:1px 1px 0 rgba(0,0,0,.5);font-size:11px;letter-spacing:.3em;margin:20px 2px 10px}
+#view-hvpage .tl-tl{position:relative;margin-left:8px;padding-left:22px;border-left:2px solid #dfdfdf}
+#view-hvpage .tl-card{position:relative;background:var(--win-face);color:#000;border:1px solid;
+  border-color:var(--win-hi) var(--win-dark) var(--win-dark) var(--win-hi);
+  box-shadow:inset 1px 1px 0 var(--win-light),inset -1px -1px 0 var(--win-shadow);
+  border-radius:0;padding:14px 16px;margin-bottom:12px;box-sizing:border-box}
+#view-hvpage .tl-card::before{content:"";position:absolute;left:-29px;top:20px;width:12px;height:12px;
+  border-radius:50%;background:#008080;border:2px solid #dfdfdf}
+#view-hvpage .tl-card.frontier{outline:2px solid #d9a441;outline-offset:-4px}
+#view-hvpage .tl-card.frontier::before{background:#d9a441;border-color:#d9a441;box-shadow:0 0 12px #d9a441}
+#view-hvpage .tl-date{color:#404040;font-size:12px;letter-spacing:.08em}
+#view-hvpage .tl-card h3{font-size:19px;margin:3px 0 2px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+#view-hvpage .tl-maker{color:#000080;font-size:12px;margin-bottom:7px}
+#view-hvpage .tl-what{font-size:14px;line-height:1.75}
+#view-hvpage .tl-shoma{font-size:12.5px;color:#404040;line-height:1.7;margin-top:8px;
+  border-top:1px dashed #808080;padding-top:8px}
+#view-hvpage .tl-shoma b{color:#000;font-weight:600}
+#view-hvpage .tl-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+#view-hvpage .tl-chip{font-size:11px;border-radius:0;padding:3px 10px;border:1px solid #808080;color:#404040;background:#dfdfdf}
+#view-hvpage .tl-chip.frontier{background:#d9a441;color:#191204;border-color:#8a6414;font-weight:700}
+#view-hvpage .tl-chip.free{color:#1d6b1d}
+#view-hvpage .tl-chip.local{color:#1d4e89}
+#view-hvpage .tl-chip.ended{color:#b02a1a}
+#view-hvpage .tl-year{color:#ffd97a;text-shadow:1px 1px 0 rgba(0,0,0,.5);font-size:20px;
+  margin:22px 0 12px -22px;padding-left:22px;position:relative;font-weight:700}
+#view-hvpage .tl-plan{background:var(--win-face);color:#000;border:1px dashed #000080;border-radius:0;padding:16px;margin-top:26px}
+#view-hvpage .tl-plan h2{font-size:17px;margin:0 0 10px;color:#000080}
+#view-hvpage .tl-plan li{font-size:13.5px;line-height:1.9}
+#view-hvpage .tl-plan ul{margin:0;padding-left:20px}
+#view-hvpage .tl-src{margin-top:26px;color:#e8f2f8;text-shadow:1px 1px 0 rgba(0,0,0,.45);font-size:12px;line-height:2;overflow-wrap:anywhere}
+#view-hvpage .tl-src a{color:#ffd97a;text-decoration:none}
+#view-hvpage .tl-empty{color:#fff;text-align:center;padding:40px 0;font-size:14px}
+#view-hvpage .tl-hide{display:none}

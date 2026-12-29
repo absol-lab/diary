@@ -2242,3 +2242,12 @@ body.gbmode header.top .appsub, body.gbmode header.top .topcount, body.gbmode #v
   text-shadow:none !important; }
 body.gbmode header.top .topcount, body.gbmode #verbadge{ color:#efe3d0; }
 body.gbmode header.top .appsub{ color:#d8b25c !important; }
+/* Damphouse strip entry button (right of the cloud mark) */
+.hv-scstrip .sc-info-hvbtn{flex:none;display:inline-flex;align-items:center;gap:5px;min-height:30px;
+  padding:2px 8px 2px 4px;font-family:var(--win-font);font-size:12px;color:#000;cursor:pointer;
+  background:var(--win-face);border:1px solid;
+  border-color:var(--win-light) var(--win-dark) var(--win-dark) var(--win-light);
+  box-shadow:inset 1px 1px 0 var(--win-hi),inset -1px -1px 0 var(--win-shadow);
+  -webkit-touch-callout:none;user-select:none;white-space:nowrap}
+.hv-scstrip .sc-info-hvbtn:active{border-color:var(--win-dark) var(--win-light) var(--win-light) var(--win-dark)}
+.hv-scstrip .sc-info-hvbtn img{width:22px;height:22px;object-fit:cover;display:block}
