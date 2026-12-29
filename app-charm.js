@@ -753,7 +753,7 @@ function guideLinkIndex(){
    hard-to-read words only, display-side; source text unchanged. */
 const CHARM_RUBY = [
   /* v7.547 (Shoma 2026-12-28 16:43 「わかる言葉にルビが振ってある。なかなか出てこない言葉とかにルビ振ってね」「常用漢字がいらないよ」): only rare / non-joyo words. */
-  ['疎遠','そえん'], ['愚痴','ぐち'], ['話術','わじゅつ'], ['威厳','いげん'], ['神秘','しんぴ'], ['検閲','けんえつ'], ['機知','きち'], ['狡い','ずるい'], ['溢れ','あふれ'], ['擦る','こする'], ['嘘','うそ'], ['丼','どんぶり'], ['寿司','すし'], ['海鮮','かいせん'], ['物差し','ものさし'], ['見栄','みえ'], ['口説','くど'], ['辛口','からくち'], ['抱負','ほうふ'], ['規律','きりつ'], ['熟成','じゅくせい'], ['凡人','ぼんじん'], ['強者','きょうしゃ'], ['土地勘','とちかん'], ['句読点','くとうてん'], ['未検証','みけんしょう']
+  ['疎遠','そえん'], ['愚痴','ぐち'], ['話術','わじゅつ'], ['威厳','いげん'], ['神秘','しんぴ'], ['検閲','けんえつ'], ['機知','きち'], ['狡い','ずるい'], ['溢れ','あふれ'], ['擦る','こする'], ['嘘','うそ'], ['丼','どんぶり'], ['寿司','すし'], ['海鮮','かいせん'], ['物差し','ものさし'], ['見栄','みえ'], ['口説','くど'], ['辛口','からくち'], ['抱負','ほうふ'], ['規律','きりつ'], ['熟成','じゅくせい'], ['凡人','ぼんじん'], ['強者','きょうしゃ'], ['土地勘','とちかん'], ['句読点','くとうてん'], ['未検証','みけんしょう'], ['憧れ','あこがれ']
 ];
 function charmRubyHTML(t){
   const s = String(t == null? '': t);
@@ -1264,6 +1264,7 @@ const CHARM_SECTIONS = [
   { key:'survival', label:'内向型の生存戦略', hasData: ()=> true, render: renderCharmSurvival },
   { key:'machiavelli', label:'マキャベリ', hasData: ()=> true, render: renderCharmMachiavelli },
   { key:'williamjames', label:'ウィリアム・ジェームズ', hasData: ()=> true, render: renderCharmWilliamJames },
+  { key:'himmel', label:'ヒンメル戦法', hasData: ()=> true, render: renderCharmHimmel },
   { key:'allure', label:'性的魅力', hasData: ()=> true, render: renderCharmAllure },
   { key:'courtship', label:'女の口説き方', hasData: ()=> true, render: renderCharmCourtship },
   { key:'sex', label:'セックスについて', hasData: ()=> true, render: renderCharmSex },
@@ -1449,6 +1450,24 @@ function renderCharmWilliamJames(){
   h += '<div class="survlist">' + CHARM_WILLIAMJAMES.map(([head, body], i)=> '<div class="survrow"><span class="survnum">' + (i + 1) + '</span><span class="survtext"><b>' + esc(head) + '</b><br>' + charmRubyHTML(body) + '</span></div>').join('') + '</div>';
   h += '<p class="bodytext bizp">' + charmRubyHTML('正直な注記。「10日やれば変なことが起きる」は投稿側の煽りで、自動化の目安は中央値66日、幅は18日から254日という研究もある。出典は最後に自分のサイトへ誘導する集客アカウントで、学者の言葉ではない。目標は受験校や締切を決めるために要るし、質の点検がなければ悪い癖まで自動化する。使える芯は一つだけ。毎朝の交渉を取り除き、開始を自動にすること。') + '</p>';
   h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/valormental/status/2137617126122787258" target="_blank" rel="noopener">@valormental 2026-12-28</a> ↗</p>';
+  return { html: h, wiring: [] };
+}
+/* v7.558 (Shoma 2026-12-30 00:49 X投稿を貼付):
+   @awawa_adhd「ヒンメル戦法」。自己返信なし、写真なし。
+   リンク先noteは有料メンバーシップで本文未読のため、投稿と引用3件の
+   範囲だけを要約形＋出典リンクで秘伝書「心の型」へ。 */
+const CHARM_HIMMEL = [
+  ['先延ばしは、自制心の弱さではない','先延ばし癖のある人は自制心が弱いのではなく、誘惑を感じる回数が多いだけだ、という研究があると投稿は言う。問題は意志の量ではなく、誘惑に触れる回数だという主張だ。'],
+  ['「○○さんならどうするか」と一回だけ問う','迷った瞬間に、憧れの人ならどうするかと一回だけ問う。『葬送のフリーレン』の勇者ヒンメルならどうするか、という形だ。答えは座るか座らないかの二択で、考えたら即座る。長く考えると空想や比較に化ける。'],
+  ['使うのは「始める」判断だけ','その人ならどう描くか、までは借りない。借りるのは机に座るかどうかだけだ。比べるな、借りるだけ。生存戦略の「明るい人と自分を比べない」とも、ここで両立する。'],
+  ['自分のヒンメルを一人決める','実在の人でも物語の人でもいい。迷った時に思い浮かぶ顔を一人決めておく。規模の大きすぎる人を選ぶと潰れるので、日常の判断を借りられる人を選ぶ。']
+];
+function renderCharmHimmel(){
+  let h = '<h3 class="subhead">ヒンメル戦法（なりたい人の基準で動く）</h3>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('これはADHD向け発信者の主張で、研究の出典は示されていない。リンク先は有料noteへの案内で、本文は読めていない。ジェームズが始める前の設計なら、こちらは迷った瞬間の割り込みだ。') + '</p>';
+  h += '<div class="survlist">' + CHARM_HIMMEL.map(([head, body], i)=> '<div class="survrow"><span class="survnum">' + (i + 1) + '</span><span class="survtext"><b>' + esc(head) + '</b><br>' + charmRubyHTML(body) + '</span></div>').join('') + '</div>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('正直な注記。「誘惑を感じる回数」の研究と、「問えば集中が上がる」は別の主張で、後者の根拠は投稿者の体験談だけだ。3と4は君向けの当てはめ。試すなら、迷ったら問い、座れた日だけを一週間数える。効かなければ、戦法が合わないだけだ。') + '</p>';
+  h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/awawa_adhd/status/2137836780191891527" target="_blank" rel="noopener">@awawa_adhd 2026-12-29</a> ↗</p>';
   return { html: h, wiring: [] };
 }
 function renderCharmAura(){
@@ -4775,7 +4794,7 @@ function renderHumor(){
      心の型／人との関わり／見せ方／男女に大きく分ける。
      抱える問題は心の型へ。未知の項目は押し込まず「その他」。 */
   const HIDEN_GENRES = [
-    ['心の型', ['dankoe','mindset','capital','nerves','problems','machiavelli','williamjames']],
+    ['心の型', ['dankoe','mindset','capital','nerves','problems','machiavelli','williamjames','himmel']],
     ['人との関わり', ['sociality','society','artistsocial','stature','survival']],
     ['見せ方', ['humor','wit','culture','cultivation','aura','selfproduce','dignity','character','models','lie']],
     ['男女', ['allure','courtship','sex']]
