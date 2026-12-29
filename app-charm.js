@@ -826,23 +826,15 @@ function guideSectionBodyHTML(sec){
   return h;
 }
 let stockData = null, stockLoading = null;
-function stockAudioPlay(el){
-  document.querySelectorAll('#srbody audio').forEach(a=>{ if(a !== el) a.pause(); });
-}
 function openStockReader(src){
   const render = ()=>{
     if(!stockData) return;
     const body = $('srbody'); if(!body) return;
     let h = '<div class="srtitle">' + esc(stockData.title) + '</div>';
     if(stockData.meta) h += '<div class="srmeta">' + esc(stockData.meta) + '</div>';
-    let hi = 0;
     h += (stockData.blocks || []).map(b=>{
       if(b.t === 'h'){
-        let s = '';
-        const au = (stockData.audio || [])[hi];
-        if(au) s += '<div class="draudio"><div class="draudiolab">朗読（' + esc(au.dur || '') + '）</div><audio controls preload="none" src="' + escA(au.src) + '" onplay="stockAudioPlay(this)"></audio></div>';
-        hi++;
-        return s + '<h3 class="drh">' + esc(b.text) + '</h3>';
+        return '<h3 class="drh">' + esc(b.text) + '</h3>';
       }
       if(b.t === 'q') return '<blockquote class="drquote">' + charmRubyHTML(b.text).replace(/\n/g, '<br>') + '</blockquote>';
       return '<p class="drp">' + esc(b.text).replace(/\n/g, '<br>') + '</p>';
@@ -856,7 +848,6 @@ function openStockReader(src){
   stockLoading.then(render);
 }
 function closeStockReader(){
-  document.querySelectorAll('#srbody audio').forEach(a=>{ a.pause(); });
   const ov = $('stockreader'); if(ov) ov.classList.add('hidden');
 }
 const KANJI_VARIANTS = { '會':'会','齋':'斎','斉':'斎','櫻':'桜','邊':'辺','髙':'高','淸':'清','瀨':'瀬','澤':'沢','廣':'広','德':'徳','眞':'真','龍':'竜','龜':'亀','亞':'亜','國':'国','圓':'円','繪':'絵','絲':'糸','黑':'黒','﨑':'崎','嶋':'島','嶌':'島','藝':'芸','檜':'桧','冨':'富','瀧':'滝',
@@ -1499,7 +1490,7 @@ function renderCharmMindset(){
    unchanged — the same dankoe-fulltext.json the stock reader
    fetched — split at its chapter headings into the charm tabs'
    usual section pills, the full heading kept at the head of
-   each section and the narration at the top of its chapter.
+   each section at the top of its chapter.
    Pill labels are shortened from the headings; the headings
    themselves stay whole in the body. */
 let dankoeData = null, dankoeLoading = null;
@@ -1510,6 +1501,9 @@ function dankoeEnsure(){
     .catch(()=>{ dankoeData = { title: '読み込めませんでした', meta: '', blocks: [] }; if(charmTab === 'dankoe') renderHumor(); });
 }
 const DAN_KOE_LABELS = ['はじめに', 'I 人間になっていない', 'II いたくない', 'III 怖い', 'IV 心のレベル', 'V 知性とは', 'VI 新しい人生へ発進', 'VII ビデオゲームに変えよ'];
+/* v7.552 (Shoma 2026-12-29 12:04 「朗読いらないかな」): narration
+   players removed from the screen (Dan Koe + stock reader).
+   Audio files themselves are untouched. */
 function renderCharmDanKoe(){
   if(!dankoeData){ dankoeEnsure(); return { html: '<div class="empty" style="margin-top:26px">読み込み中…</div>', wiring: [] }; }
   const d = dankoeData;
@@ -1520,10 +1514,8 @@ function renderCharmDanKoe(){
     if(b.t === 'h') secs.push({ head: b.text, blocks: [] });
     else secs[secs.length - 1].blocks.push(b);
   });
-  const au = d.audio || [];
   const items = secs.map((s, i)=> ({ label: DAN_KOE_LABELS[i] || charmSecLabel(s.head), build: ()=>{
     let x = '';
-    if(i > 0 && au[i - 1]) x += '<div class="draudio"><div class="draudiolab">朗読（' + esc(au[i - 1].dur || '') + '）</div><audio controls preload="none" src="' + escA(au[i - 1].src) + '" onplay="stockAudioPlay(this)"></audio></div>';
     if(s.head) x += '<h3 class="drh">' + esc(s.head) + '</h3>';
     x += s.blocks.map(b=> dkBlockHTML(b)).join('');
     return x;
@@ -4375,11 +4367,15 @@ function stTextCard(field, label, val, rows){
    （統合後のキーがあればそちらが正。空に保存しても旧内容が
    復活しないよう、キーの有無で判定する）。 */
 let stProfileMergeTried = false;
+/* v7.552 (Shoma 2026-12-29 12:00 「読みにくすぎる。履歴書みたいに
+   書いていいよ」): prose wall rewritten as a resume — year and
+   event one per line, sections headed. Same facts, same rule:
+   shown only while nothing is saved. */
 /* v7.551 (Shoma 2026-12-29 10:43 「俺の経歴は君が入力しといて」
    「わかる範囲で」): career default shown only while nothing is
    saved. His own saved text (even emptied) always wins; the
    default never overwrites it. Personal area only, as before. */
-const ST_PROFILE_TEXT_DEF = '大野翔万。2004年5月8日生まれ、22歳。愛知出身、茨城・取手在住。\n\n学歴：清正幼稚園、稲葉地小学校（2011年入学）、豊正中学校（2017年入学）、名古屋市立工芸高校（2020年入学、2023年卒業）。年は生年月日からの計算。卒業後は浪人し、2023年度1浪、2024年度2浪、2025年度3浪目。\n\n美術大学受験3浪目。予備校には通わず独学で、第一志望は東京藝術大学油画。ほかに多摩美術大学と愛知県立芸術大学を受ける。過去に池袋のすいどーばた美術学院に通った。\n\n取手の団地5階のサービスフィールドをアトリエにして制作している。居酒屋でバイトをしている（2027年1月3日が最後の勤務日）。\n\n目標は、21世紀で最も重要な画家になること。';
+const ST_PROFILE_TEXT_DEF = '大野翔万（22歳）\n2004年5月8日生まれ、愛知出身\n現在　茨城・取手在住\n\n【学歴】\n清正幼稚園\n2011年　稲葉地小学校 入学\n2017年　豊正中学校 入学\n2020年　名古屋市立工芸高校 入学\n2023年　同校 卒業\n（年は生年月日からの計算）\n\n【受験】\n2023年度　1浪\n2024年度　2浪\n2025年度　3浪目\n予備校なし、独学\n第一志望　東京藝術大学 油画\nほか　多摩美術大学／愛知県立芸術大学\nすいどーばた美術学院（池袋）に通学\n\n【現在】\n取手の団地5階をアトリエにして制作\n居酒屋バイト（2027年1月3日が最後）\n\n【目標】\n21世紀で最も重要な画家になること';
 function stProfileTextVal(){
   const v = storeGet('zukan.stProfileText');
   if(v !== null && v !== undefined) return v;
@@ -4399,9 +4395,9 @@ function stProfileTextCard(){
     return '<div class="modelcard"><div class="modelname">経歴・自由欄</div><textarea id="stProfileTextIn" class="stinput sttext" rows="14">' + esc(val) + '</textarea></div>';
   }
   const body = String(val || '').trim()
-    ? esc(val).replace(/\n/g, '<br>')
+    ? esc(val).replace(/^【[^】\n]+】$/gm, m=> '<strong>' + m + '</strong>').replace(/\n/g, '<br>')
     : '<span class="stempty">（まだ書かれていない）</span>';
-  return '<div class="modelcard"><div class="modelname">経歴・自由欄</div><p class="bodytext bizp">' + body + '</p></div>';
+  return '<div class="modelcard"><div class="modelname">経歴・自由欄</div><p class="bodytext bizp stprofiletext">' + body + '</p></div>';
 }
 function stProfilePhotoVal(){
   const v = storeGet('zukan.stProfilePhoto');
@@ -4721,15 +4717,33 @@ function renderHumor(){
       + '<button class="' + (charmTab === 'status'? 'on': '') + '" onclick="setCharmTab(\'status\')">ステータス</button>'
       + '<button class="' + (inHiden? 'on': '') + '" onclick="setCharmTab(\'hiden\')">秘伝書</button>'
       + '<button class="' + (charmTab === 'diag'? 'on': '') + '" onclick="setCharmTab(\'diag\')">診断</button></div>';
-    if(inHiden && charmTab !== 'hiden'){
-      html += '<div class="dtabs hidensub">' + hidenSecs.map(s=> '<button class="' + (charmTab === s.key? 'on': '') + '" onclick="setCharmTab(\'' + s.key + '\')">' + s.label + '</button>').join('') + '</div>';
-    }
+    /* v7.552 (Shoma 2026-12-29 12:02 「ここマインドセットとかの
+       タブがあるところ消してここに章の中身のタブを持ってきて」
+       「で一番左は前に戻るボタンね」): the item pill row is gone
+       from a 秘伝書 detail screen. The chapter tab row that used
+       to sit just above the body moves up into its place, with a
+       back button (to the 秘伝書 card list) at its far left.
+       Switching items goes through the card list. */
   }
   const sec = secs.find(s=>s.key===charmTab);
   const out = (charmTab === 'hiden')
     ? { html: hidenGrouped.map(([g, items])=> '<h3 class="subhead">' + g + '</h3><div class="hidengrid">' + items.map(s=> '<button class="hidencard" onclick="setCharmTab(\'' + s.key + '\')"><span class="hidenname">' + s.label + '</span></button>').join('') + '</div>').join(''), wiring: [] }
     : sec.render();
-  html += out.html;
+  if(inHiden && charmTab !== 'hiden'){
+    const backBtn = '<button class="gsec hidenback" onclick="setCharmTab(\'hiden\')">‹ 戻る</button>';
+    /* The row holds buttons only (charmSubNavHTML); if a nested
+       div ever enters it this match must be revisited. Back sits
+       outside the scrolling row so chapter scrolling can never
+       carry it off screen (harsh critique, v7.552). */
+    const rowM = out.html.match(/<div class="gsecrow charmsecrow"[^>]*>[\s\S]*?<\/div>/);
+    if(rowM){
+      html += '<div class="hidenchapwrap">' + backBtn + rowM[0] + '</div>' + out.html.replace(rowM[0], '');
+    }else{
+      html += '<div class="hidenchapwrap">' + backBtn + '</div>' + out.html;
+    }
+  }else{
+    html += out.html;
+  }
   v.innerHTML = html;
   /* the era view's wiring pattern: pair each header portrait
      holder with its work so the observer can hydrate it on
