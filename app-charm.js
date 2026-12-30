@@ -1271,6 +1271,7 @@ const CHARM_SECTIONS = [
   { key:'jikan', label:'20代の時間と貯金', hasData: ()=> true, render: renderCharmJikan },
   { key:'tairyoku', label:'体力お化け', hasData: ()=> true, render: renderCharmTairyoku },
   { key:'shitto', label:'三木清・嫉妬', hasData: ()=> true, render: renderCharmShitto },
+  { key:'junansei', label:'両方持てる幅', hasData: ()=> true, render: renderCharmJunansei },
   { key:'allure', label:'性的魅力', hasData: ()=> true, render: renderCharmAllure },
   { key:'courtship', label:'女の口説き方', hasData: ()=> true, render: renderCharmCourtship },
   { key:'sex', label:'セックスについて', hasData: ()=> true, render: renderCharmSex },
@@ -1595,6 +1596,28 @@ function renderCharmShitto(){
   h += '<div class="survlist">' + CHARM_SHITTO.map(([head, body], i)=> '<div class="survrow"><span class="survnum">' + (i + 1) + '</span><span class="survtext"><b>' + esc(head) + '</b><br>' + charmRubyHTML(body) + '</span></div>').join('') + '</div>';
   h += '<p class="bodytext bizp">' + charmRubyHTML('正直な注記。1・2・4の前半は三木清の要約（2の幸福と成功は次章「成功について」から）。3・5の前半は投稿者の指摘と批判。各項目の締めは私たちの当てはめ。') + '</p>';
   h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://www.aozora.gr.jp/cards/000218/files/1914_63525.html#midashi10" target="_blank" rel="noopener">三木清『人生論ノート』「嫉妬について」青空文庫</a>／紹介投稿 <a href="https://x.com/hasegawafusao2/status/2138071943098364083" target="_blank" rel="noopener">@hasegawafusao2 2026-12-30</a> ↗。要約形。</p>';
+  return { html: h, wiring: [] };
+}
+
+/* v7.567 (Shoma 2026-12-31 05:06 X投稿を貼付):
+   @ainochameleon が引用元 @123firstdream の「相反する性質」
+   列挙に、心理的柔軟性・知的謙虚さの枠付けを付けた投稿。
+   自己返信なし・写真なし。辛口批評を受け、未熟/成熟の採点と
+   性格診断を本文から外し、柔軟性に「踏みとどまる」を戻し、
+   八方美人との線引きを具体例で書いた。要約形＋出典リンク。 */
+const CHARM_JUNANSEI = [
+  ['両面が見える人','品格があるのに堅苦しくない。自信があるのに偉そうじゃない。真面目なのに冗談が通じる。どちらか一方の印象に固定されないから意外性がある、というのが引用元の列挙だ。同時に両方を演じる話ではない。場面ごとに違う面が出せる、という話だ。'],
+  ['心理的柔軟性','投稿者は、状況や目的に応じて考え方や振る舞いを切り替えられる能力と説明する。意見は持っているけど間違いを認める。堂々としているけど、知らないことは素直に教わる。ただし、ここに当てはめを足す。柔軟性には、大事なもののために曲げずに踏みとどまることも含まれる。合わせることだけが柔軟なのではない。'],
+  ['決めつけが選択肢を奪う','「謝る＝負け」「ふざける＝軽い人間」「知らない＝恥」と決めつけると、その場で必要な振る舞いができなくなる。性格そのものが悪いわけではなく、等式が固まっているだけだ。等式を緩めれば、性格はそのままでも動けるようになる。'],
+  ['知的謙虚さ','自分が正しいとは限らないと分かっている姿勢のこと。他人の意見を全部受け入れることではなく、検討できることだ。強い意見を持つこととは両立する。正しさや自分のキャラを守るのに必死でない分、守るものが減って余裕が生まれる。'],
+  ['幅は八方美人ではない','ここは私たちの当てはめ。不当な扱いに笑って流す、間違っていないのに謝る、意見を隠して場を収める。これは柔軟性ではなく、自分を小さくすることだ。謝るのは行為についてで、存在を下げることではない。「自分はこういう人間だから」は、変化を避ける言い訳にも、自分の前提を守る境界にもなる。どちらに使っているかで意味が変わる。']
+];
+function renderCharmJunansei(){
+  let h = '<h3 class="subhead">両方持てる幅（心理的柔軟性と知的謙虚さ）</h3>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('芯はこれだ。魅力は一つのキャラに固定されることではなく、場面で出し方を選べる幅。ただし、媚びて合わせることではない。幅の利益は見る側ではなく本人の側にある。選べるから、固まらずに済む。') + '</p>';
+  h += '<div class="survlist">' + CHARM_JUNANSEI.map(([head, body], i)=> '<div class="survrow"><span class="survnum">' + (i + 1) + '</span><span class="survtext"><b>' + esc(head) + '</b><br>' + charmRubyHTML(body) + '</span></div>').join('') + '</div>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('正直な注記。両面の列挙は引用元、心理用語の枠付けは投稿者の借用で、研究の出典は示されていない。項目2の後半・3・5は私たちの当てはめ。投稿にあった「未熟／成熟」の採点は、根拠がないため本文から外した。') + '</p>';
+  h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/ainochameleon/status/2138217531517329752" target="_blank" rel="noopener">@ainochameleon 2026-12-30</a>／引用元 <a href="https://x.com/123firstdream/status/2137888737447285195" target="_blank" rel="noopener">@123firstdream</a> ↗。要約形。</p>';
   return { html: h, wiring: [] };
 }
 function renderCharmAura(){
@@ -4921,7 +4944,7 @@ function renderHumor(){
      心の型／人との関わり／見せ方／男女に大きく分ける。
      抱える問題は心の型へ。未知の項目は押し込まず「その他」。 */
   const HIDEN_GENRES = [
-    ['心の型', ['dankoe','mindset','capital','nerves','problems','shitto','machiavelli','williamjames','himmel','neuroplasticity','jikan','tairyoku']],
+    ['心の型', ['dankoe','mindset','capital','nerves','problems','shitto','junansei','machiavelli','williamjames','himmel','neuroplasticity','jikan','tairyoku']],
     ['人との関わり', ['sociality','society','artistsocial','stature','survival','tachiba','nigemichi']],
     ['見せ方', ['humor','wit','culture','cultivation','aura','selfproduce','dignity','character','models','lie']],
     ['男女', ['allure','courtship','sex']]
