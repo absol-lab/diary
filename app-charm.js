@@ -1269,6 +1269,7 @@ const CHARM_SECTIONS = [
   { key:'himmel', label:'ヒンメル戦法', hasData: ()=> true, render: renderCharmHimmel },
   { key:'neuroplasticity', label:'神経可塑性', hasData: ()=> true, render: renderCharmNeuro },
   { key:'jikan', label:'20代の時間と貯金', hasData: ()=> true, render: renderCharmJikan },
+  { key:'tairyoku', label:'体力お化け', hasData: ()=> true, render: renderCharmTairyoku },
   { key:'allure', label:'性的魅力', hasData: ()=> true, render: renderCharmAllure },
   { key:'courtship', label:'女の口説き方', hasData: ()=> true, render: renderCharmCourtship },
   { key:'sex', label:'セックスについて', hasData: ()=> true, render: renderCharmSex },
@@ -1551,6 +1552,26 @@ function renderCharmJikan(){
   h += '<div class="survlist">' + CHARM_JIKAN.map(([head, body], i)=> '<div class="survrow"><span class="survnum">' + (i + 1) + '</span><span class="survtext"><b>' + esc(head) + '</b><br>' + charmRubyHTML(body) + '</span></div>').join('') + '</div>';
   h += '<p class="bodytext bizp">' + charmRubyHTML('正直な注記。投稿は「20代でしか買えない時間を老後の金に替える」の一文だけ。目的のある貯金については投稿は何も言っておらず、2〜4の線引きは私たちが付けたもので、投稿者が言ったことではない。引用先の記事は未読。') + '</p>';
   h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/sorewakkaru/status/2103324921388810719" target="_blank" rel="noopener">@sorewakkaru 2026-09-25</a>／<a href="https://x.com/i/article/2102163175697473537" target="_blank" rel="noopener">引用先の記事（未読）</a> ↗。要約形。</p>';
+  return { html: h, wiring: [] };
+}
+/* v7.565 (Shoma 2026-12-31 04:03 X投稿を貼付):
+   @nanyasann「Muse行き」の写真が指す有枕 @rmkra5 のnote
+   「今から『体力お化け』になるには」(2026-12-27)。
+   自己返信なし、写真1枚、引用1件。note本文を読み、
+   要約形＋出典リンクで秘伝書「心の型」へ。 */
+const CHARM_TAIRYOKU = [
+  ['まず睡眠7時間を1週間試す','運動より先に睡眠。7時間以上を最低1週間試す所がスタートライン。必要な睡眠量には個人差がある。受験期は起きる時刻を揃える方が効く。試験直前に大きく変えず、できなかった日を負債として数えて責めない。'],
+  ['次に食事。欠食しない、減らさない','著者は消費分に少し多めに摂ると言うが、それは運動を始めてからの話。受験期は欠食しない、減らさない程度でいい。記録は負担ならやめていい。'],
+  ['運動は3番目。有酸素から','土台が安定してから運動を始める。最初から運動に手を出すと体調を崩して「自分には向いていない」と勘違いしやすい。有酸素はウォーキングでいい。少なくとも2週間は同じ量に留めて、徐々に増やす。焦らない。'],
+  ['筋トレは余力ができてから','有酸素に慣れて落ち着いたら筋トレ。著者はBIG3（スクワット・ベンチプレス・デッドリフト）を週1回から週2回へ、1回1時間で十分だと言う。フォームを習うのが先で、痛みが出たら止める。具体策は受験が終わってから別途決める。'],
+  ['順番が本体だ','睡眠→食事→有酸素→筋トレ。受験期は睡眠と食事まで。普段歩いている分はそのままで、新しい運動を足さないだけ。運動を始めるのは受験が全部終わってからで遅くない。']
+];
+function renderCharmTairyoku(){
+  let h = '<h3 class="subhead">体力お化け（睡眠→食事→運動の順）</h3>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('芯はこれだ。体力お化けとは「最大体力が大きい」と「回復が早い」の両方。作る順番は運動からではなく、睡眠、食事、それから運動だ。著者本人の経験談で、想定は運動経験のない30代。受験期の君は1と2だけ読めばいい。3と4は受験後の地図だ。') + '</p>';
+  h += '<div class="survlist">' + CHARM_TAIRYOKU.map(([head, body], i)=> '<div class="survrow"><span class="survnum">' + (i + 1) + '</span><span class="survtext"><b>' + esc(head) + '</b><br>' + charmRubyHTML(body) + '</span></div>').join('') + '</div>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('正直な注記。1〜4は著者の要約、冒頭の受験期向け一文と5は私たちの当てはめ。根拠の研究は示されておらず、段階を進める基準も示されていない。食事の細かい数字は個人差が大きいので省いた。持続する不眠、強い眠気、食事が摂れない状態があれば、この型より受診が先だ。') + '</p>';
+  h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://note.com/rmkra5/n/n6a2fee292346" target="_blank" rel="noopener">有枕「今から『体力お化け』になるには」note 2026-12-27</a>／紹介投稿 <a href="https://x.com/nanyasann/status/2138278798986813745" target="_blank" rel="noopener">@nanyasann 2026-12-30</a> ↗。要約形。</p>';
   return { html: h, wiring: [] };
 }
 function renderCharmAura(){
@@ -4877,7 +4898,7 @@ function renderHumor(){
      心の型／人との関わり／見せ方／男女に大きく分ける。
      抱える問題は心の型へ。未知の項目は押し込まず「その他」。 */
   const HIDEN_GENRES = [
-    ['心の型', ['dankoe','mindset','capital','nerves','problems','machiavelli','williamjames','himmel','neuroplasticity','jikan']],
+    ['心の型', ['dankoe','mindset','capital','nerves','problems','machiavelli','williamjames','himmel','neuroplasticity','jikan','tairyoku']],
     ['人との関わり', ['sociality','society','artistsocial','stature','survival','tachiba','nigemichi']],
     ['見せ方', ['humor','wit','culture','cultivation','aura','selfproduce','dignity','character','models','lie']],
     ['男女', ['allure','courtship','sex']]
