@@ -244,7 +244,8 @@ function mnEnterMoney(){ mnTab='record'; renderMoney(); }
 function mnApplyTab(){
   [['possibility','mnPanePossibility','mnTabPossibility'],
    ['record','mnPaneRecord','mnTabRecord'],
-   ['fixed','mnPaneFixed','mnTabFixed']].forEach(([k,pane,btn])=>{
+   ['fixed','mnPaneFixed','mnTabFixed'],
+   ['future','mnPaneFuture','mnTabFuture']].forEach(([k,pane,btn])=>{
     const p=$(pane), b=$(btn);
     if(p) p.style.display = mnTab===k ? '' : 'none';
     if(b) b.classList.toggle('on', mnTab===k);
@@ -280,6 +281,110 @@ function todoBoughtDone(id){
   closeSheet(); renderTodo();
 }
 
+
+/* 未来のお金マップ (v7.561, Shoma 2026-12-30 09:16「未来のお金マップ作って」)。
+   背景は本人の気づき: 貯金を考えておらず、未来にどんな場面で
+   どれだけ大金が必要か分からないため今際限なく使ってしまう。
+   決めた場所は家計簿の新しいタブ「未来」。理由は、記録・固定費・
+   可能性(今買える物)が全部「今」の話で、未来の場面は今と並べて
+   見比べる場所が要るから。一覧はカード式、押したら下シートで
+   細かいこと。確定額と推定は混ぜず、確度バッジで分ける。
+   学費の負担者は未確認のまま明記し、決めつけない。 */
+const MN_FUTURE_SNAPSHOT={ date:'2026-12-28', balance:57491, bank:53275, wallet:4216, janEnd:25000, free:32500 };
+const MN_FUTURE=[
+ { id:'baito', when:'2027年1月3日', title:'バイト最後の日', amount:null, amountLabel:'最後の給料 未確認', cert:'未確認',
+   note:'収入が止まる日。最後の給料の額と入る日は未確認。',
+   detail:['居酒屋バイトの最後の勤務日は2027年1月3日。','最後の給料がいくらで、いつ入るかは未確認。分かったらここが最初の確定数字になる。','1〜3月は、この給料と今の残高で回す期間になる。'] },
+ { id:'janrent', when:'2027年1月末', title:'家賃・光熱', amount:25000, amountLabel:'約 ¥25,000', cert:'推定',
+   note:'家賃分19,000円＋光熱折半。10月分の実績は合計26,801円。',
+   detail:['家賃は総額60,000円のうち本人の分が19,000円/月。','電気・ガス・5階の電気・水道は秀太と折半。','2026年10月分の実績は合計26,801円だった。1月末分は約25,000円と見ておく。','今の残高57,491円から引くと、自由に使えるのは約32,500円。'] },
+ { id:'febmar', when:'2027年2月末・3月末', title:'家賃・光熱（2か月分）', amount:50000, amountMin:50000, amountMax:54000, amountLabel:'約 ¥50,000', cert:'推定',
+   note:'1月末と合わせて3か月で約75,000円。今の残高だけでは足りず、最後の給料が要る。',
+   detail:['家賃分19,000円/月＋光熱折半が、2月末と3月末にも来る。','1月末分と合わせると3か月で約75,000円。','今の残高57,491円だけでは足りない。最後の給料の額と日が、ここを埋めるかどうかを決める。'] },
+ { id:'exam', when:'2027年2〜3月', title:'受験の移動・滞在', amount:null, amountLabel:'金額 未確認', cert:'未確認',
+   note:'藝大・多摩美・愛知県立芸大への移動。日数と宿で変わる。',
+   detail:['試験日程と会場が決まると、電車代と宿代が確定する。','愛知は移動距離が大きく、宿が要る可能性が高い。','金額は未確認。決まったら家計簿に記録して、ここも更新する。'] },
+ { id:'geidai', when:'2027年3月', title:'藝大油画 入学手続', amount:813060, amountLabel:'入学前 約 ¥813,060', cert:'公表額', branch:true,
+   note:'入学前に払う額。手続時613,060円＋教材費200,000円（教材費の支払時期は未確認）。初年度合計は約1,456,020円。',
+   detail:['入学手続時支払金613,060円（入学料338,400円を含む）。','教材費（油画）200,000円が別にかかる。','授業料まで入れた初年度合計は約1,456,020円。','数字は2026年度入学生の公表額。2027年度は合格時の書類で確認する。','学費の負担者は未確認（上の「次に確認すること」参照）。'],
+   src:'https://www.geidai.ac.jp/life/entrance_fee/fine_arts', srcLabel:'東京藝術大学 入学料等' },
+ { id:'tamabi', when:'2027年3月', title:'多摩美油画 入学手続', amount:1117500, amountLabel:'前期 ¥1,117,500', cert:'公表額', branch:true,
+   note:'入学手続で払う前期分。初年度1,960,000円（前期＋後期842,500円）。',
+   detail:['2027年入学・油画の初年度は1,960,000円。','前期1,117,500円、後期842,500円に分かれる。','入学金230,000円・授業料1,247,000円・施設費350,000円などを含む。','学費の負担者は未確認（上の「次に確認すること」参照）。'],
+   src:'https://www.tamabi.ac.jp/for-students/school-fees/', srcLabel:'多摩美術大学 学費早見表' },
+ { id:'aichi', when:'2027年3月', title:'愛知県立芸大油画 入学手続', amount:447000, amountLabel:'入学料＋教材 ¥447,000', cert:'公表額', branch:true,
+   note:'入学料＋教材費等（古美術研究旅行10万円の支払時期は未確認）。授業料は年535,800円、初年度は約982,800円。',
+   detail:['入学料282,000円、授業料は年額535,800円。','教材費等165,000円（古美術研究旅行100,000円＋基礎実技実習費65,000円）。','入学料・教材費・授業料を合わせた初年度は約982,800円。','学費の負担者は未確認（上の「次に確認すること」参照）。'],
+   src:'https://www.aichi-fam-u.ac.jp/guide/support/05.html', srcLabel:'愛知県立芸術大学 学費' },
+ { id:'move', when:'2027年4月', title:'引っ越し（多摩美・愛知なら）', amount:400000, amountMin:300000, amountMax:500000, amountLabel:'30〜50万円級', cert:'推定',
+   note:'敷金・礼金・家具・引っ越し代。藝大なら取手から通学も選択肢。',
+   detail:['多摩美は八王子で取手からは遠く、愛知は引っ越し自体が要る。','敷金・礼金・家具・引っ越し代を合わせると30〜50万円級という推定。確定額ではない。','藝大なら取手から通えるため、この場面は小さくなる。'] },
+ { id:'make', when:'在学中〜卒業', title:'制作費・卒業制作・展示', amount:200000, amountMin:100000, amountMax:300000, amountLabel:'数十万円級', cert:'推定',
+   note:'大きいキャンバス、絵具、額装、展示。作品の規模で変わる。',
+   detail:['個人の画材・材料は自己負担が基本。','卒業制作や展示は、規模によって数十万円級になることがあるという推定。確定額ではない。','ここは「いい絵を描く自由」を金で買う部分。削る場所ではなく、備える場所。'] },
+ { id:'accident', when:'いつでも', title:'事故の予備', amount:200000, amountMin:100000, amountMax:300000, amountLabel:'10〜30万円', cert:'推定',
+   note:'最初の目標は10万円。iPhoneやMacの故障、病気、急な帰省で借りずに済むための金。',
+   detail:['壊れる・体調を崩す・急に帰る、は時期を選ばない。','10〜30万円あると、借りずに済むという推定。確定額ではない。','貯金の最初の目標として置くのに向いた場面。'] },
+];
+function mnFutureBar(x){
+  if(!x.amount) return '';
+  const pct=v=>Math.max(3, Math.min(100, (Math.log10(v)-4)/(Math.log10(1960000)-4)*100));
+  if(x.amountMin && x.amountMax){
+    return '<span class="mn-future-bar"><i style="width:'+pct(x.amountMin).toFixed(1)+'%"></i><i class="range" style="left:'+pct(x.amountMin).toFixed(1)+'%;width:'+(pct(x.amountMax)-pct(x.amountMin)).toFixed(1)+'%"></i></span>';
+  }
+  return '<span class="mn-future-bar"><i style="width:'+pct(x.amount).toFixed(1)+'%"></i></span>';
+}
+function mnFutureCard(x){
+  return '<button type="button" class="mn-future-card'+(x.branch?' branch':'')+'" onclick="mnFutureOpen(\''+x.id+'\')">'
+    +'<span class="mn-future-when">'+esc(x.when)+(x.branch?'　分岐・どれか1つ':'')+'<em class="mn-cert cert-'+esc(x.cert)+'">'+esc(x.cert)+'</em></span><span class="mn-future-chev" aria-hidden="true">›</span>'
+    +'<span class="mn-future-title">'+esc(x.title)+'</span>'
+    +'<span class="mn-future-amount">'+esc(x.amountLabel)+'</span>'
+    +mnFutureBar(x)
+    +'<span class="mn-future-note">'+esc(x.note)+'</span></button>';
+}
+function mnRenderFuture(){
+  const box=$('mnFuture');
+  if(!box) return;
+  const s=MN_FUTURE_SNAPSHOT;
+  const live=mnBalance();
+  const bal=(live===null ? s.balance : live);
+  const afterJan=bal-s.janEnd;
+  const janPct=Math.max(0,Math.min(100,s.janEnd/Math.max(bal,1)*100));
+  let h='<section class="hv-card mn-future-now" aria-label="今の残高と1月末">'
+    +'<div class="mn-future-now-top"><span>今の残高'+(live===null?'（'+s.date+'時点）':'')+'</span><b>'+mnYen(bal)+'</b></div>'
+    +'<div class="mn-future-stack" role="img" aria-label="残高のうち1月末の家賃・光熱約25,000円、払った後の残り約'+afterJan.toLocaleString('ja-JP')+'円">'
+    +'<i class="jan" style="width:'+janPct.toFixed(1)+'%"></i><i class="free" style="width:'+(100-janPct).toFixed(1)+'%"></i></div>'
+    +'<div class="mn-future-legend"><span><i class="dot jan"></i>1月末 家賃・光熱 約¥25,000</span><span><i class="dot free"></i>払った後の残り 約'+mnYen(afterJan)+'</span></div>'
+    +'<p class="mn-future-sub">残りは自由分ではない。2月・3月の家賃と生活費はまだ引いていない。'+s.date+'時点は銀行'+mnYen(s.bank)+'＋財布'+mnYen(s.wallet)+'＝'+mnYen(s.balance)+'。1月末分は実績26,801円（10月分）より低めの見積もりで、冬の光熱で上がる可能性がある。</p>'
+    +'<div class="mn-future-unknown"><b>次に確認すること</b><ul>'
+    +'<li>最後の給料の額と入る日（未確認）</li>'
+    +'<li>未確認：学費の負担者</li>'
+    +'<li>奨学金・入学料免除・授業料減免の申請期限</li></ul></div></section>';
+  h+='<p class="mn-future-scale">棒は金額の桁を見る図。左から1万円・10万円・100万円の位置で、長さそのままの比例ではない。斜線は推定の幅。</p>';
+  h+='<div class="mn-future-rail">';
+  let branchOpen=false;
+  MN_FUTURE.forEach(x=>{
+    if(x.branch && !branchOpen){
+      branchOpen=true;
+      h+='<div class="mn-future-branch"><div class="mn-future-branch-head">2027年3月　合格したら進む先（どれか1つ。合計しない）</div>';
+    }
+    if(!x.branch && branchOpen){ branchOpen=false; h+='</div>'; }
+    h+=mnFutureCard(x);
+  });
+  if(branchOpen) h+='</div>';
+  h+='</div>';
+  box.innerHTML=h;
+}
+function mnFutureOpen(id){
+  const x=MN_FUTURE.find(v=>v.id===id);
+  if(!x) return;
+  let h='<h3>'+esc(x.title)+'</h3>'
+    +'<div class="msg">'+esc(x.when)+'　'+esc(x.amountLabel)+'　確度：'+esc(x.cert)+'</div>'
+    +x.detail.map(d=>'<div class="msg">'+esc(d)+'</div>').join('');
+  if(x.src) h+='<div class="msg">出典：<a href="'+escA(x.src)+'" target="_blank" rel="noopener">'+esc(x.srcLabel)+'</a></div>';
+  openSheet(h);
+}
+
 /* renderMoney は家計簿モジュール側に置く (v7.33, BUG-025)。
    以前は遅延読み込みの app-notifications.js 側にあり、通知ベルを
    開く前に家計簿へ行くと renderMoney 未定義で画面が空白になった。
@@ -296,6 +401,7 @@ function renderMoney(){
   }
   mnRenderPossibility(bal);
   mnRenderFixed();
+  mnRenderFuture();
   mnApplyTab();
   const now=new Date();
   const mk=now.getFullYear()+'-'+pad2(now.getMonth()+1);
