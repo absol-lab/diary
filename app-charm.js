@@ -1262,10 +1262,13 @@ const CHARM_SECTIONS = [
   { key:'dignity', label:'威厳と神秘', hasData: ()=> true, render: renderCharmDignity },
   { key:'stature', label:'小物と大物', hasData: ()=> true, render: renderCharmStature },
   { key:'survival', label:'内向型の生存戦略', hasData: ()=> true, render: renderCharmSurvival },
+  { key:'tachiba', label:'余計な敵を作らない', hasData: ()=> true, render: renderCharmTachiba },
+  { key:'nigemichi', label:'謝りやすい負け方', hasData: ()=> true, render: renderCharmNigemichi },
   { key:'machiavelli', label:'マキャベリ', hasData: ()=> true, render: renderCharmMachiavelli },
   { key:'williamjames', label:'ウィリアム・ジェームズ', hasData: ()=> true, render: renderCharmWilliamJames },
   { key:'himmel', label:'ヒンメル戦法', hasData: ()=> true, render: renderCharmHimmel },
   { key:'neuroplasticity', label:'神経可塑性', hasData: ()=> true, render: renderCharmNeuro },
+  { key:'jikan', label:'20代の時間と貯金', hasData: ()=> true, render: renderCharmJikan },
   { key:'allure', label:'性的魅力', hasData: ()=> true, render: renderCharmAllure },
   { key:'courtship', label:'女の口説き方', hasData: ()=> true, render: renderCharmCourtship },
   { key:'sex', label:'セックスについて', hasData: ()=> true, render: renderCharmSex },
@@ -1490,6 +1493,64 @@ function renderCharmNeuro(){
   h += '<div class="survlist">' + CHARM_NEURO.map(([head, body], i)=> '<div class="survrow"><span class="survnum">' + (i + 1) + '</span><span class="survtext"><b>' + esc(head) + '</b><br>' + charmRubyHTML(body) + '</span></div>').join('') + '</div>';
   h += '<p class="bodytext bizp">' + charmRubyHTML('正直な注記。研究の引用（ロンドンのタクシー運転手、ジャグリング、平均66日）は実在の研究に根があるが、この記事自体は最後に自分の本を売るための文章だ。売り文句の部分は切り、仕組みの部分だけを残した。') + '</p>';
   h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/corleoneYC/status/2130437311183921494" target="_blank" rel="noopener">@corleoneYC 2026-12-08</a> ↗</p>';
+  return { html: h, wiring: [] };
+}
+/* v7.562 (Shoma 2026-12-31 02:01 X投稿を貼付):
+   @sorewakkaru「地頭のいい人が世渡りまで上手い理由 第一位」。
+   自己返信なし、写真なし、引用1件（@think_hacking）。
+   要約形＋出典リンクで秘伝書「人との関わり」へ。 */
+const CHARM_TACHIBA = [
+  ['評価されるか、だけ見ない','何をすれば自分が評価されるかだけ考えると、正しいことを言ったはずなのに敵が増える。評価の計算は、自分の得しか見ていないからだ。'],
+  ['誰の立場が悪くなるか想像する','その一言、その提案、その正しさで、誰の顔が潰れるか。誰が「自分の仕事が否定された」と感じるか。そこまで想像できると、言い方と順番を変えられる。内容は変えなくていい。'],
+  ['物事を立体的に捉える','引用先の主張も同じ向きだ。地頭のよさは頭の回転の速さではなく、物事を奥行きのあるものとして捉える癖だという。目の前の出来事だけでなく、まだ起きていないことまで見える。'],
+  ['余計な敵を作らずに進める','敵を作らないのは、媚びることではない。全員に好かれようとすることでもない。勝たなくていい場面で勝たない、潰さなくていい立場を潰さない、というだけだ。'],
+  ['立場を読みすぎて萎縮しない','逆の罠もある。誰かの立場が悪くなるかばかり考えると、何も言えなくなる。読むのは言い方と順番を決めるためで、言うかどうかを決めるためではない。']
+];
+function renderCharmTachiba(){
+  let h = '<h3 class="subhead">余計な敵を作らない（誰の立場が悪くなるか）</h3>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('芯はこれだ。何をすれば評価されるかだけでなく、何をすると誰の立場が悪くなるのかまで想像できる人は、余計な敵を作らずに物事を進められる。') + '</p>';
+  h += '<div class="survlist">' + CHARM_TACHIBA.map(([head, body], i)=> '<div class="survrow"><span class="survnum">' + (i + 1) + '</span><span class="survtext"><b>' + esc(head) + '</b><br>' + charmRubyHTML(body) + '</span></div>').join('') + '</div>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('正直な注記。「第一位」とあるが続きは投稿されておらず、根拠も示されていない単発の主張だ。地頭のよさと世渡りの上手さが結びつくかは未検証で、ここでは使える読み方としてだけ置く。') + '</p>';
+  h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/sorewakkaru/status/2138197660314329102" target="_blank" rel="noopener">@sorewakkaru 2026-12-30</a>／<a href="https://x.com/think_hacking/status/2138191107276369989" target="_blank" rel="noopener">引用先 @think_hacking</a> ↗。要約形。</p>';
+  return { html: h, wiring: [] };
+}
+/* v7.563 (Shoma 2026-12-31 02:02 X投稿を貼付「なかなかいいヒント。
+   人間的魅力にとりあえず追加しといて。後で整理する」):
+   @sorewakkaru「頭のいい人間が喧嘩するときにすること 第一位」。
+   自己返信なし、写真なし、引用1件（@think_hacking）。
+   要約形＋出典リンクで秘伝書「人との関わり」へ。
+   同アカウント別投稿の「余計な敵を作らない」の隣に置く。 */
+const CHARM_NIGEMICHI = [
+  ['矛盾を全部並べると、相手は守りに入る','相手の矛盾を全部指摘してしまうと、相手は自分の非を認めることよりも、自尊心を守ることに必死になる。論点は「何が正しいか」から「自分が潰されるかどうか」にすり替わり、謝る余地が消える。'],
+  ['謝りやすい程度の負け方をさせる','勝ち切るのではなく、相手が謝れる大きさの負けを用意する。逃げ道を残すと、相手は士気を落として降りられる。完全包囲は、窮鼠猫を噛むで反撃を強くするだけだ。'],
+  ['正しくても、言わない知性','引用先の主張も同じ向きだ。正しいけど言ってはいけないことを言わずにいられるか。正論を振りかざす人は、相手のためと言いながら、自分が正しいことを証明したいだけのことがある。知性は、正しさを見せびらかしたい欲望に勝てることだという。'],
+  ['目的は勝つことではなく、終わらせること','喧嘩の目的を「相手を言い負かす」から「関係と用事を前に進める」に置き直す。指摘は一番効く一つに絞り、残りは言わない。言わなかった矛盾は、負けではなく手札を残しただけだ。'],
+  ['ただし、線は引く','逃げ道を用意するのは、媚びることでも、理不尽を飲むことでもない。安全や約束や大事な事実が関わる場面では、はっきり言う。相手の自尊心を守るのは言い方の設計であって、結論を曲げることではない。']
+];
+function renderCharmNigemichi(){
+  let h = '<h3 class="subhead">謝りやすい負け方（逃げ道を残す）</h3>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('芯はこれだ。相手の矛盾を全部指摘すると、相手は非を認めるより自尊心を守ることに必死になる。だから、あえて謝りやすい程度の負け方をさせる。') + '</p>';
+  h += '<div class="survlist">' + CHARM_NIGEMICHI.map(([head, body], i)=> '<div class="survrow"><span class="survnum">' + (i + 1) + '</span><span class="survtext"><b>' + esc(head) + '</b><br>' + charmRubyHTML(body) + '</span></div>').join('') + '</div>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('正直な注記。「第一位」とあるが続きは投稿されておらず、根拠も示されていない単発の主張だ。3は引用先の主張、4と5は君向けの当てはめ。後で整理する前提で、とりあえず「余計な敵を作らない」の隣に置いた。') + '</p>';
+  h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/sorewakkaru/status/2137906090662924499" target="_blank" rel="noopener">@sorewakkaru 2026-12-29</a>／<a href="https://x.com/think_hacking/status/2137843818875769286" target="_blank" rel="noopener">引用先 @think_hacking</a> ↗。要約形。</p>';
+  return { html: h, wiring: [] };
+}
+/* v7.563 (Shoma 2026-12-31 02:02「この人のポスト他にもいいの探しといて」。並行便と統合):
+   @sorewakkaru「人生で一番もったいない貯金 第1位」。
+   自己返信なし、写真なし、引用1件（@think_hackingの記事リンク）。
+   要約形＋出典リンクで秘伝書「心の型」へ。 */
+const CHARM_JIKAN = [
+  ['20代でしか買えない時間がある','若いうちの散歩、飲み、旅行、出会い。許される失言、助言される機会、それを吸収できる素直さ。金で後から買い戻せないものが、20代にはある。'],
+  ['目的のない貯金は、時間を替えている','何のためか決まっていない貯金は、今しか買えない時間を老後の金に替えているだけかもしれない。貯めること自体が目的になると、使える頃には買いたいものが変わっている。'],
+  ['目的のある貯金は別だ','家賃、入学手続、引っ越し。いつ・何に・いくら要るか決まっている金は、未来の選択肢を残す金だ。これは老後への両替ではない。未来のお金マップに載っている分は、まず確保する。'],
+  ['両方に名前を付ける','今の経験に使う金と、未来に残す金。どちらか一方に全振りしない。名前が付いていれば、使う時も貯める時も罪悪感が減る。']
+];
+function renderCharmJikan(){
+  let h = '<h3 class="subhead">20代の時間と貯金（もったいない貯金）</h3>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('芯はこれだ。人生で一番もったいない貯金は、20代でしか買えない時間を老後の金に替えることだ、とこの投稿は言う。') + '</p>';
+  h += '<div class="survlist">' + CHARM_JIKAN.map(([head, body], i)=> '<div class="survrow"><span class="survnum">' + (i + 1) + '</span><span class="survtext"><b>' + esc(head) + '</b><br>' + charmRubyHTML(body) + '</span></div>').join('') + '</div>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('正直な注記。これは際限なく使っていいという話ではない。目的のない貯金への警告であって、目的のある貯金まで否定していない。根拠も示されていない単発の主張だ。') + '</p>';
+  h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/sorewakkaru/status/2103324921388810719" target="_blank" rel="noopener">@sorewakkaru 2026-09-25</a> ↗。要約形。</p>';
   return { html: h, wiring: [] };
 }
 function renderCharmAura(){
@@ -4816,8 +4877,8 @@ function renderHumor(){
      心の型／人との関わり／見せ方／男女に大きく分ける。
      抱える問題は心の型へ。未知の項目は押し込まず「その他」。 */
   const HIDEN_GENRES = [
-    ['心の型', ['dankoe','mindset','capital','nerves','problems','machiavelli','williamjames','himmel','neuroplasticity']],
-    ['人との関わり', ['sociality','society','artistsocial','stature','survival']],
+    ['心の型', ['dankoe','mindset','capital','nerves','problems','machiavelli','williamjames','himmel','neuroplasticity','jikan']],
+    ['人との関わり', ['sociality','society','artistsocial','stature','survival','tachiba','nigemichi']],
     ['見せ方', ['humor','wit','culture','cultivation','aura','selfproduce','dignity','character','models','lie']],
     ['男女', ['allure','courtship','sex']]
   ];
