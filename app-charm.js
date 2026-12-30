@@ -1270,6 +1270,7 @@ const CHARM_SECTIONS = [
   { key:'neuroplasticity', label:'神経可塑性', hasData: ()=> true, render: renderCharmNeuro },
   { key:'jikan', label:'20代の時間と貯金', hasData: ()=> true, render: renderCharmJikan },
   { key:'tairyoku', label:'体力お化け', hasData: ()=> true, render: renderCharmTairyoku },
+  { key:'shitto', label:'三木清・嫉妬', hasData: ()=> true, render: renderCharmShitto },
   { key:'allure', label:'性的魅力', hasData: ()=> true, render: renderCharmAllure },
   { key:'courtship', label:'女の口説き方', hasData: ()=> true, render: renderCharmCourtship },
   { key:'sex', label:'セックスについて', hasData: ()=> true, render: renderCharmSex },
@@ -1572,6 +1573,28 @@ function renderCharmTairyoku(){
   h += '<div class="survlist">' + CHARM_TAIRYOKU.map(([head, body], i)=> '<div class="survrow"><span class="survnum">' + (i + 1) + '</span><span class="survtext"><b>' + esc(head) + '</b><br>' + charmRubyHTML(body) + '</span></div>').join('') + '</div>';
   h += '<p class="bodytext bizp">' + charmRubyHTML('正直な注記。1〜4は著者の要約、冒頭の受験期向け一文と5は私たちの当てはめ。根拠の研究は示されておらず、段階を進める基準も示されていない。食事の細かい数字は個人差が大きいので省いた。持続する不眠、強い眠気、食事が摂れない状態があれば、この型より受診が先だ。') + '</p>';
   h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://note.com/rmkra5/n/n6a2fee292346" target="_blank" rel="noopener">有枕「今から『体力お化け』になるには」note 2026-12-27</a>／紹介投稿 <a href="https://x.com/nanyasann/status/2138278798986813745" target="_blank" rel="noopener">@nanyasann 2026-12-30</a> ↗。要約形。</p>';
+  return { html: h, wiring: [] };
+}
+
+/* v7.566 (Shoma 2026-12-31 04:07 X投稿を貼付):
+   @hasegawafusao2 が三木清『人生論ノート』「嫉妬について」
+   （青空文庫で無料）を紹介した自己返信3件＋引用2件。
+   原文を読み、要約形＋出典リンクで秘伝書「心の型」へ。
+   envy/jealous の整理は投稿者の紹介で三木の言葉ではなく、
+   英語の通常の使い分けともずれるため、事実として書かない。 */
+const CHARM_SHITTO = [
+  ['嫉妬は近い相手に起きる','三木清は言う。嫉妬は自分より高い所にいる者へ起きるが、その差が絶対的ではなく「自分もああなれる」と思えることが要る。全く異質な相手には起きない。遠い世界の成功に何も感じないのに、近い同世代の合格や評価に刺さるのは、そのためだ。'],
+  ['向きは上ではなく平均へ','嫉妬は相手の位置まで自分を高めるのではなく、相手を自分の位置まで低めようとする、と三木は言う。対象は個性ではなく量で測れるもの——順位、数字、成功。幸福は各人のものだが、成功は量で比べられるので嫉妬を呼びやすい。'],
+  ['道徳の顔をして来る','投稿者の指摘。嫉妬は道徳の言葉の形を取ることがあり、自分が不幸になっても相手を道連れにしようとする所まで行くと恐ろしい。だから「正義の話か、嫉妬の話か、両方か」と分けて見る。本物の不公平への怒りまで嫉妬にしない。'],
+  ['作ることで自信が生まれる','三木の結論。自信は、自分で物を作ることによって生まれる。嫉妬からは何も作られない。人間は物を作ることで自己を作り、個性になる。ただし三木は、合格を目指す競争心や功名心は嫉妬とは別だとも言う。競うこと自体は病気ではない。嫉妬した日が「個性がない」という判定になるわけでもない。'],
+  ['ただし個性は万能薬ではない','投稿者は、三木の考えは個人の生き方としては同意しつつ、個性や質の差をすぐ搾取して平均化してしまう資本主義の末期には牧歌的だとも言う。AIで「生産的であること」が難しくなった、とも。ここから当てはめ。だから「作る」は市場で売れる生産性でなくていい。小さくても自分の手で作った物が一つ増えることが、ここで言う作るだ。']
+];
+function renderCharmShitto(){
+  let h = '<h3 class="subhead">三木清・嫉妬（作ることで個性になる）</h3>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('芯はこれだ。嫉妬は近い相手に起き、相手を低めて平均化しようとする。抜け方は、自分で物を作って個性になることだ。受験期の読み方として、合格を目指す競争心は嫉妬とは分けて読むこと。合格作品や他作家を見る勉強は、見る勉強でいい。三木清『人生論ノート』の「嫉妬について」は青空文庫で無料で読める。原文はこのカードよりずっと辛口だ。') + '</p>';
+  h += '<div class="survlist">' + CHARM_SHITTO.map(([head, body], i)=> '<div class="survrow"><span class="survnum">' + (i + 1) + '</span><span class="survtext"><b>' + esc(head) + '</b><br>' + charmRubyHTML(body) + '</span></div>').join('') + '</div>';
+  h += '<p class="bodytext bizp">' + charmRubyHTML('正直な注記。1・2・4の前半は三木清の要約（2の幸福と成功は次章「成功について」から）。3・5の前半は投稿者の指摘と批判。各項目の締めは私たちの当てはめ。') + '</p>';
+  h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://www.aozora.gr.jp/cards/000218/files/1914_63525.html#midashi10" target="_blank" rel="noopener">三木清『人生論ノート』「嫉妬について」青空文庫</a>／紹介投稿 <a href="https://x.com/hasegawafusao2/status/2138071943098364083" target="_blank" rel="noopener">@hasegawafusao2 2026-12-30</a> ↗。要約形。</p>';
   return { html: h, wiring: [] };
 }
 function renderCharmAura(){
@@ -4898,7 +4921,7 @@ function renderHumor(){
      心の型／人との関わり／見せ方／男女に大きく分ける。
      抱える問題は心の型へ。未知の項目は押し込まず「その他」。 */
   const HIDEN_GENRES = [
-    ['心の型', ['dankoe','mindset','capital','nerves','problems','machiavelli','williamjames','himmel','neuroplasticity','jikan','tairyoku']],
+    ['心の型', ['dankoe','mindset','capital','nerves','problems','shitto','machiavelli','williamjames','himmel','neuroplasticity','jikan','tairyoku']],
     ['人との関わり', ['sociality','society','artistsocial','stature','survival','tachiba','nigemichi']],
     ['見せ方', ['humor','wit','culture','cultivation','aura','selfproduce','dignity','character','models','lie']],
     ['男女', ['allure','courtship','sex']]
