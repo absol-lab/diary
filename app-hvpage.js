@@ -21,6 +21,7 @@
   var ring = function (c, size) {
     return '<svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="' + c + '" stroke-width="4" opacity=".5"/><circle cx="50" cy="50" r="35" fill="none" stroke="' + c + '" stroke-width="8" stroke-dasharray="13 8"/><circle cx="50" cy="50" r="15" fill="' + c + '"/></svg>';
   };
+  var mountainFig = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M4 52 26 14l8 12 6-8 20 34z" fill="#e8eef4" stroke="#000" stroke-width="2"/><path d="M26 14l5 8-5 3-5-4z" fill="#fff" stroke="#000" stroke-width="1.5"/><circle cx="50" cy="12" r="5" fill="#ffd97a" stroke="#000" stroke-width="1.5"/><path d="M10 58h44" stroke="#7fa8cf" stroke-width="3"/></svg>';
   var toolboxFig = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="24" width="52" height="30" fill="#c0c0c0" stroke="#000" stroke-width="2"/><rect x="6" y="24" width="52" height="8" fill="#000080"/><path d="M24 24v-6a4 4 0 014-4h8a4 4 0 014 4v6" fill="none" stroke="#000" stroke-width="3"/><rect x="27" y="36" width="10" height="8" fill="#ffd97a" stroke="#000" stroke-width="2"/></svg>';
 
   /* ---------- weapons: what is actually in hand, honestly ---------- */
@@ -74,6 +75,11 @@
       + '<span class="hvp-fig">' + ring('#d9a441') + '</span>'
       + '<span class="hvp-cardmain"><span class="hvp-cardname">モデルタイムライン</span>'
       + '<span class="hvp-cardmeta" style="display:block">AIモデル ' + TL_DATA.models.length + '件 ・ ' + esc(TL_DATA.updated) + '時点</span></span>'
+      + '<span class="hvp-chev">›</span></button>'
+      + '<button type="button" class="hvp-card" data-hvp="words12">'
+      + '<span class="hvp-fig">' + mountainFig + '</span>'
+      + '<span class="hvp-cardmain"><span class="hvp-cardname">12の言葉</span>'
+      + '<span class="hvp-cardmeta" style="display:block">AIの雪山が本物になる描画技法 12件</span></span>'
       + '<span class="hvp-chev">›</span></button>';
   }
 
@@ -283,7 +289,426 @@
     });
   }
 
-  var TITLES = { top: 'Human Voyager', status: 'ステータス', weapons: '武器', timeline: 'モデルタイムライン' };
+
+  /* ---------- 12の言葉 (v7.568, Shoma 2026-12-31 05:46
+     「いや、これはdamphouseね」): Instagram @shibarobo_ai
+     「AIの雪山が、本物になる12の言葉」の12技法を、damphouse
+     の中に専用カードとして全部入れる。芯は「リアルにして、
+     だけでは変わらない。技法の名前を1つずつ足すと変わる」。
+     雪山の絵（2D canvas）に12技法を1つずつ足して見比べられ、
+     AIに言う言葉もそのままコピーできる。2Dで文字通りには
+     できない技法（HDRI・ノーマルマップ・SSS等）は見た目の
+     効果が同じになる近似で描き、近似と明記する。
+     出典: https://www.instagram.com/reel/DhjjNDwPiCL/ */
+  var W12 = [
+    { k: 'noise', n: 'プロシージャルノイズ', say: 'プロシージャルノイズで、雪の付き方と足跡をまばらでよれよれに散らして',
+      what: '決まった模様ではなく、計算で散らすむら。木に雪がまばらに付き、道に足跡が残る。均一だと嘘になる。', real: '本物（計算で散らしたむら）' },
+    { k: 'normal', n: 'ノーマルマップ', say: 'ノーマルマップで、雪面と岩肌のでこぼこに光の当たり方を付けて',
+      what: '面の向きを画素ごとに偽って、平らな面にでこぼこの陰影を出す。形は増やさず質感だけ増える。', real: '近似（陰影の描き分けで再現）' },
+    { k: 'rough', n: 'ラフネス', say: 'ラフネスを場所で変えて、踏み固めた雪はつるつる光り、新雪はさらさらにして',
+      what: '表面の粗さ。つるつるは光を鋭く返し、さらさらは散らす。踏んだ雪が光るのはこれ。', real: '近似（光沢の強弱で再現）' },
+    { k: 'ao', n: 'アンビエントオクルージョン', say: 'アンビエントオクルージョンで、木の根元や岩のすきまの暗さを入れて',
+      what: 'すきまや隅に光が届かない暗さ。物が地面に接地して見えるのは、だいたいこれのおかげ。', real: '近似（接地部の暗がりで再現）' },
+    { k: 'hdri', n: 'HDRI', say: 'HDRIで、空全体の光が雪山全部を照らすようにして',
+      what: '空の明るさをそのまま光源にする。影の中も空の色でほんのり照らされ、全体が一つの空の下にいる感じになる。', real: '近似（空のグラデーション照明で再現）' },
+    { k: 'softshadow', n: 'ソフトシャドウ', say: 'ソフトシャドウで、影の縁をやわらかくぼかして',
+      what: '影の縁が硬いと切り絵になる。光源が大きいほど、遠いほど、縁はやわらかく溶ける。', real: '本物（影のぼかし）' },
+    { k: 'planar', n: 'プラナーリフレクション', say: 'プラナーリフレクションで、氷の湖に山と空をうつりこませて',
+      what: '平らな面への映り込み。氷や水が景色を返すと、一気に「そこにある」感じが出る。', real: '近似（反転描画で再現）' },
+    { k: 'sss', n: 'サブサーフェス・スキャタリング', say: 'サブサーフェス・スキャタリングで、雪が中を通る光で内側から光るようにして',
+      what: '光が表面で跳ね返らず、中に入って散らばって出てくる。雪や肌が内側から光るのはこれ。', real: '近似（内側の発光で再現）' },
+    { k: 'particle', n: 'パーティクル', say: 'パーティクルで、舞う雪と雪けむりを足して',
+      what: '小さな粒を大量に動かす。降る雪、舞い上がる雪けむり。空気に厚みが出る。', real: '本物（粒子の描画）' },
+    { k: 'volumetric', n: 'ボリューメトリックライト', say: 'ボリューメトリックライトで、木々の間に光のすじを通して',
+      what: '光そのものが見える状態。霧や雪けむりの中を光のすじが通ると、空間の奥行きが読める。', real: '近似（光のすじの描画で再現）' },
+    { k: 'motionblur', n: 'モーションブラー', say: 'モーションブラーで、速く動くものに残像の流れを付けて',
+      what: '速い動きの残像。静止画でも速さが伝わり、パラパラした感じが消える。', real: '近似（残像の重ね描きで再現）' },
+    { k: 'grade', n: 'カラーグレーディング', say: 'カラーグレーディングで、全体の色を寒い青と夕日の暖かさにそろえて',
+      what: '最後に全体の色をそろえる仕上げ。ばらばらだった要素が一枚の絵になる。', real: '本物（全体の色調整）' }
+  ];
+  var w12State = { values: {}, preset: '全部入り', ab: 'after', saved: null };
+  W12.forEach(function (w) { w12State.values[w.k] = 60; });
+  w12State.values.motionblur = 35;
+  try {
+    var w12Saved = JSON.parse(localStorage.getItem('damplow.12words') || 'null');
+    if (w12Saved && w12Saved.values) {
+      W12.forEach(function (w) {
+        var v = +w12Saved.values[w.k];
+        if (v >= 0 && v <= 100) w12State.values[w.k] = v;
+      });
+      if (w12Saved.preset) w12State.preset = w12Saved.preset;
+      if (w12Saved.saved) w12State.saved = w12Saved.saved;
+    }
+  } catch (e) {}
+  function w12Save() {
+    try {
+      localStorage.setItem('damplow.12words', JSON.stringify({
+        values: w12State.values, preset: w12State.preset, saved: w12State.saved }));
+    } catch (e) {}
+  }
+  function w12Val(k) { return w12State.ab === 'before' ? 0 : w12State.values[k] / 100; }
+  var w12Seed = 20261231;
+  function w12Rnd() {
+    w12Seed = (w12Seed * 1103515245 + 12345) & 0x7fffffff;
+    return w12Seed / 0x7fffffff;
+  }
+  /* the snow mountain, drawn fresh each frame; every one of
+     the 12 words changes exactly one layer of it */
+  function w12Draw(cv, t) {
+    var ctx = cv.getContext('2d');
+    var W = cv.width, H = cv.height;
+    w12Seed = 20261231;
+    var v = {};
+    W12.forEach(function (w) { v[w.k] = w12Val(w.k); });
+    /* 5 HDRI: the whole sky is the light */
+    var sky = ctx.createLinearGradient(0, 0, 0, H * 0.72);
+    if (v.hdri > 0.01) {
+      sky.addColorStop(0, '#7fa8cf'); sky.addColorStop(0.55, '#c9d9e8');
+      sky.addColorStop(1, '#f2ddba');
+    } else {
+      sky.addColorStop(0, '#9aa4ac'); sky.addColorStop(1, '#c8c8c4');
+    }
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    /* sun + 8 SSS glow behind the ridge */
+    var sunX = W * 0.72, sunY = H * 0.20;
+    if (v.sss > 0.01) {
+      var sg = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, W * 0.34);
+      sg.addColorStop(0, 'rgba(255,214,150,' + (0.75 * v.sss) + ')');
+      sg.addColorStop(1, 'rgba(255,190,110,0)');
+      ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H * 0.7);
+    }
+    ctx.fillStyle = '#fff3d6';
+    ctx.beginPath(); ctx.arc(sunX, sunY, W * 0.035, 0, 6.29); ctx.fill();
+    /* far ridge */
+    function ridge(base, amp, col, seedOff) {
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, H);
+      for (var x = 0; x <= W; x += 8) {
+        var y = base - Math.abs(Math.sin(x * 0.011 + seedOff)) * amp
+          - Math.sin(x * 0.031 + seedOff * 2) * amp * 0.22;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    }
+    ridge(H * 0.52, H * 0.20, v.hdri > 0.01 ? '#a9bfd4' : '#a8adb2', 1.3);
+    /* main mountain */
+    var peakX = W * 0.42, peakY = H * 0.16;
+    ctx.fillStyle = v.hdri > 0.01 ? '#e8eef4' : '#dcdcdc';
+    ctx.beginPath();
+    ctx.moveTo(-W * 0.05, H * 0.74); ctx.lineTo(peakX, peakY);
+    ctx.lineTo(W * 0.88, H * 0.74); ctx.closePath(); ctx.fill();
+    /* 2 normal map: facet shading on the slope */
+    if (v.normal > 0.01) {
+      for (var i = 0; i < 46; i++) {
+        var fx = peakX + (w12Rnd() - 0.5) * W * 0.62;
+        var fy = peakY + w12Rnd() * H * 0.5;
+        var fw = 14 + w12Rnd() * 46, fh = 6 + w12Rnd() * 16;
+        ctx.fillStyle = w12Rnd() < 0.5
+          ? 'rgba(120,150,185,' + (0.20 * v.normal) + ')'
+          : 'rgba(255,255,255,' + (0.28 * v.normal) + ')';
+        ctx.beginPath();
+        ctx.moveTo(fx, fy); ctx.lineTo(fx + fw, fy + fh * 0.4);
+        ctx.lineTo(fx + fw * 0.4, fy + fh); ctx.closePath(); ctx.fill();
+      }
+    }
+    /* 8 SSS: snow lit from inside near the sun side */
+    if (v.sss > 0.01) {
+      var ig = ctx.createRadialGradient(W * 0.58, H * 0.34, 4, W * 0.58, H * 0.34, W * 0.30);
+      ig.addColorStop(0, 'rgba(255,226,180,' + (0.55 * v.sss) + ')');
+      ig.addColorStop(1, 'rgba(255,226,180,0)');
+      ctx.fillStyle = ig; ctx.fillRect(0, 0, W, H * 0.75);
+    }
+    /* snowfield */
+    ctx.fillStyle = v.hdri > 0.01 ? '#eef3f8' : '#e2e2e2';
+    ctx.fillRect(0, H * 0.72, W, H * 0.28);
+    /* 7 planar reflection: ice lake mirrors mountain + sky */
+    var lakeY = H * 0.80, lakeH = H * 0.15;
+    ctx.fillStyle = '#b9d2e4';
+    ctx.beginPath(); ctx.ellipse(W * 0.5, lakeY + lakeH / 2, W * 0.34, lakeH / 2, 0, 0, 6.29); ctx.fill();
+    if (v.planar > 0.01) {
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(W * 0.5, lakeY + lakeH / 2, W * 0.34, lakeH / 2, 0, 0, 6.29); ctx.clip();
+      ctx.globalAlpha = 0.22 + 0.72 * v.planar;
+      ctx.translate(0, lakeY * 2 + lakeH * 0.4); ctx.scale(1, -0.42);
+      ctx.fillStyle = '#dfe9f2';
+      ctx.beginPath();
+      ctx.moveTo(-W * 0.05, H * 0.74); ctx.lineTo(peakX, peakY);
+      ctx.lineTo(W * 0.88, H * 0.74); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffe9bd';
+      ctx.beginPath(); ctx.arc(sunX, sunY, W * 0.03, 0, 6.29); ctx.fill();
+      ctx.restore(); ctx.globalAlpha = 1;
+    }
+    /* 3 roughness: trodden path glints, fresh snow matte */
+    if (v.rough > 0.01) {
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.35 + 0.55 * v.rough) + ')';
+      ctx.lineWidth = 3 + 7 * v.rough; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(W * 0.16, H * 0.99);
+      ctx.quadraticCurveTo(W * 0.34, H * 0.86, W * 0.46, H * 0.76);
+      ctx.stroke();
+      for (var gI = 0; gI < 40 * v.rough; gI++) {
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.4 + w12Rnd() * 0.6) + ')';
+        ctx.fillRect(W * 0.1 + w12Rnd() * W * 0.7, H * 0.74 + w12Rnd() * H * 0.24, 2, 2);
+      }
+    }
+    /* trees with 1 noise snow, 4 AO roots, 6 soft shadows */
+    var trees = [];
+    for (var ti = 0; ti < 15; ti++) {
+      trees.push({ x: W * (0.04 + w12Rnd() * 0.92), y: H * (0.70 + w12Rnd() * 0.16), s: 0.6 + w12Rnd() * 0.9 });
+    }
+    trees.sort(function (a, b) { return a.y - b.y; });
+    trees.forEach(function (tr) {
+      var th = H * 0.13 * tr.s, tw = th * 0.42;
+      if (v.ao > 0.01) {
+        var ao = ctx.createRadialGradient(tr.x, tr.y, 1, tr.x, tr.y, tw * 1.5);
+        ao.addColorStop(0, 'rgba(30,42,58,' + (0.5 * v.ao) + ')');
+        ao.addColorStop(1, 'rgba(30,42,58,0)');
+        ctx.fillStyle = ao;
+        ctx.beginPath(); ctx.ellipse(tr.x, tr.y, tw * 1.5, tw * 0.42, 0, 0, 6.29); ctx.fill();
+      }
+      /* shadow: hard edge without the word, soft with it */
+      ctx.save();
+      ctx.fillStyle = 'rgba(70,95,125,' + (0.34 + 0.2 * v.softshadow) + ')';
+      if (v.softshadow > 0.01 && 'filter' in ctx)
+        ctx.filter = 'blur(' + (1 + 7 * v.softshadow) + 'px)';
+      ctx.beginPath();
+      ctx.moveTo(tr.x, tr.y);
+      ctx.lineTo(tr.x - tw * 2.6, tr.y + th * 0.20);
+      ctx.lineTo(tr.x - tw * 2.2, tr.y + th * 0.30);
+      ctx.lineTo(tr.x + tw * 0.3, tr.y + th * 0.06);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#4a3826';
+      ctx.fillRect(tr.x - 2, tr.y - th * 0.16, 4, th * 0.16);
+      for (var layer = 0; layer < 3; layer++) {
+        var ly = tr.y - th * (0.14 + layer * 0.27);
+        var lw = tw * (1 - layer * 0.26);
+        ctx.fillStyle = layer % 2 ? '#2e5546' : '#356350';
+        ctx.beginPath();
+        ctx.moveTo(tr.x - lw, ly); ctx.lineTo(tr.x, ly - th * 0.34);
+        ctx.lineTo(tr.x + lw, ly); ctx.closePath(); ctx.fill();
+        /* 1 procedural noise: sparse wobbly snow on branches */
+        if (v.noise > 0.01) {
+          var dots = Math.floor(26 * v.noise);
+          for (var d = 0; d < dots; d++) {
+            var dx = tr.x + (w12Rnd() - 0.5) * lw * 1.7;
+            var dy = ly - w12Rnd() * th * 0.26;
+            ctx.fillStyle = 'rgba(248,251,255,' + (0.35 + w12Rnd() * 0.6) + ')';
+            ctx.beginPath();
+            ctx.ellipse(dx, dy, 2 + w12Rnd() * 5, 1.4 + w12Rnd() * 2.4, w12Rnd() - 0.5, 0, 6.29);
+            ctx.fill();
+          }
+        }
+      }
+    });
+    /* 1 noise: footprints wandering on the snowfield */
+    if (v.noise > 0.01) {
+      var px = W * 0.14, py = H * 0.98, dir = -0.9;
+      for (var st = 0; st < 22; st++) {
+        dir += (w12Rnd() - 0.5) * 0.35;
+        px += Math.cos(dir) * W * 0.016; py += Math.sin(dir) * H * 0.011;
+        ctx.fillStyle = 'rgba(120,145,175,' + (0.30 * v.noise + 0.15) + ')';
+        ctx.beginPath();
+        ctx.ellipse(px + (st % 2 ? 4 : -4), py, 3.4, 5.2, dir + 1.57, 0, 6.29);
+        ctx.fill();
+      }
+      /* sparse dither speckle: two close colours, never uniform */
+      for (var sp = 0; sp < 700 * v.noise; sp++) {
+        ctx.fillStyle = w12Rnd() < 0.5 ? 'rgba(140,165,195,0.16)' : 'rgba(255,255,255,0.20)';
+        ctx.fillRect(w12Rnd() * W, H * 0.4 + w12Rnd() * H * 0.6, 1.8, 1.8);
+      }
+    }
+    /* 10 volumetric light shafts */
+    if (v.volumetric > 0.01) {
+      for (var sh = 0; sh < 4; sh++) {
+        var sx = W * (0.52 + sh * 0.11);
+        var grad = ctx.createLinearGradient(sx, 0, sx - W * 0.16, H * 0.8);
+        grad.addColorStop(0, 'rgba(255,232,190,' + (0.30 * v.volumetric) + ')');
+        grad.addColorStop(1, 'rgba(255,232,190,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(sx, 0); ctx.lineTo(sx + W * 0.045, 0);
+        ctx.lineTo(sx - W * 0.10, H * 0.8); ctx.lineTo(sx - W * 0.19, H * 0.8);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+    /* skier + 11 motion blur trail */
+    var skiT = (t / 4200) % 1;
+    var skiX = W * (0.18 + skiT * 0.6);
+    var skiY = H * (0.60 + skiT * 0.16) + Math.sin(skiT * 12) * 3;
+    function skier(x, y, alpha) {
+      ctx.save(); ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#22303e'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 5, y - 13); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + 5, y - 13); ctx.lineTo(x + 13, y - 7); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 7, y + 2); ctx.stroke();
+      ctx.strokeStyle = '#c93a26'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(x - 13, y + 4); ctx.lineTo(x + 15, y + 1); ctx.stroke();
+      ctx.fillStyle = '#22303e';
+      ctx.beginPath(); ctx.arc(x + 7, y - 17, 4, 0, 6.29); ctx.fill();
+      ctx.restore();
+    }
+    if (v.motionblur > 0.01) {
+      for (var mb = 5; mb >= 1; mb--)
+        skier(skiX - mb * 9 * v.motionblur, skiY - mb * 2.4 * v.motionblur,
+          0.10 * v.motionblur * (6 - mb));
+    }
+    skier(skiX, skiY, 1);
+    /* 9 particles: falling snow + snow smoke, capped */
+    if (v.particle > 0.01) {
+      var count = Math.floor(30 + 130 * v.particle);
+      for (var p = 0; p < count; p++) {
+        var seedX = w12Rnd(), seedY = w12Rnd(), seedS = w12Rnd();
+        var fall = (seedY + t / (5200 + seedS * 3800)) % 1;
+        var fx2 = (seedX + Math.sin(t / 900 + seedS * 9) * 0.012) * W;
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.35 + seedS * 0.6) + ')';
+        ctx.beginPath();
+        ctx.arc(fx2, fall * H, 1 + seedS * 2.6, 0, 6.29); ctx.fill();
+      }
+      /* snow smoke drifting off the ridge */
+      for (var sm = 0; sm < 12 * v.particle; sm++) {
+        var smx = peakX + ((t / 60 + sm * 37) % 130);
+        var smy = peakY + 6 + Math.sin(sm * 2.1 + t / 700) * 5;
+        var smr = 7 + ((t / 60 + sm * 37) % 130) * 0.16;
+        var smg = ctx.createRadialGradient(smx, smy, 0, smx, smy, smr);
+        smg.addColorStop(0, 'rgba(250,252,255,' + (0.30 * v.particle) + ')');
+        smg.addColorStop(1, 'rgba(250,252,255,0)');
+        ctx.fillStyle = smg;
+        ctx.beginPath(); ctx.arc(smx, smy, smr, 0, 6.29); ctx.fill();
+      }
+    }
+    /* 12 colour grading: one look over everything */
+    if (v.grade > 0.01) {
+      var gg = ctx.createLinearGradient(0, 0, W, H);
+      gg.addColorStop(0, 'rgba(64,110,175,' + (0.26 * v.grade) + ')');
+      gg.addColorStop(0.55, 'rgba(120,150,190,' + (0.07 * v.grade) + ')');
+      gg.addColorStop(1, 'rgba(255,166,88,' + (0.18 * v.grade) + ')');
+      ctx.fillStyle = gg; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(20,34,58,' + (0.10 * v.grade) + ')';
+      ctx.fillRect(0, H * 0.9, W, H * 0.1);
+    }
+  }
+  var w12Raf = 0;
+  function w12Loop() {
+    var cv = document.getElementById('hvp12Canvas');
+    if (!cv || pane !== 'words12') { w12Raf = 0; return; }
+    w12Draw(cv, performance.now());
+    w12Raf = requestAnimationFrame(w12Loop);
+  }
+  function words12HTML() {
+    var sliders = W12.map(function (w, i) {
+      return '<div class="hvp12-row"><div class="hvp12-head">'
+        + '<span class="hvp12-name">' + (i + 1) + ' ' + esc(w.n) + '</span>'
+        + '<span class="hvp12-val" data-w12val="' + w.k + '">' + w12State.values[w.k] + '%</span></div>'
+        + '<input type="range" class="hvp12-range" min="0" max="100" step="5" value="'
+        + w12State.values[w.k] + '" data-w12="' + w.k + '" aria-label="' + esc(w.n) + '">'
+        + '<div class="hvp12-what">' + esc(w.what) + '</div>'
+        + '<div class="hvp12-say">AIに言う言葉：「' + esc(w.say) + '」</div>'
+        + '<div class="hvp12-real">' + esc(w.real) + '</div></div>';
+    }).join('');
+    return '<p class="tl-lead">「リアルにして」だけでは変わらない。<b>技法の名前を1つずつ足す</b>と変わる。<br>'
+      + '下の雪山で、12の言葉を1つずつ足したり引いたりして見比べられる。</p>'
+      + '<div class="modelcard hvp12-stage"><canvas id="hvp12Canvas" width="640" height="460"></canvas>'
+      + '<div class="hvp12-abrow">'
+      + '<button type="button" class="hvp12-btn" data-w12ab="before">A 変更前（全部0）</button>'
+      + '<button type="button" class="hvp12-btn" data-w12ab="after">B 変更後</button>'
+      + '<span class="hvp12-abstate" id="hvp12AbState"></span></div></div>'
+      + '<div class="modelcard"><div class="modelname">プリセット</div>'
+      + '<div class="hvp12-presets">'
+      + '<button type="button" class="hvp12-btn" data-w12preset="全部入り">全部入り</button>'
+      + '<button type="button" class="hvp12-btn" data-w12preset="控えめ">控えめ</button>'
+      + '<button type="button" class="hvp12-btn" data-w12preset="切る">切る</button>'
+      + '<button type="button" class="hvp12-btn" data-w12preset="保存したやつ">保存したやつ</button>'
+      + '<button type="button" class="hvp12-btn" data-w12save="1">今の調整を保存</button>'
+      + '</div><div class="hvp12-what" id="hvp12PresetState"></div></div>'
+      + sliders
+      + '<div class="modelcard"><div class="modelname">AIに言う言葉（まとめて）</div>'
+      + '<p class="stprofiletext" id="hvp12Prompt"></p>'
+      + '<div class="hvp12-presets"><button type="button" class="hvp12-btn" data-w12copy="1">言葉をコピー</button></div>'
+      + '<div class="hvp12-what">強さが0の言葉は入らない。スライダーを動かすと文も変わる。</div></div>'
+      + '<div class="tl-src">出典：Instagram @shibarobo_ai「AIの雪山が、本物になる12の言葉」<br>'
+      + '<a href="https://www.instagram.com/reel/DhjjNDwPiCL/" target="_blank" rel="noopener">https://www.instagram.com/reel/DhjjNDwPiCL/</a>'
+      + '<br>内容は要約形で収録。2Dの絵で文字通りにはできない技法は、見た目の効果が同じになる近似で描き、各項目に明記した。</div>';
+  }
+  function w12PromptText() {
+    var on = W12.filter(function (w) { return w12State.values[w.k] > 0; });
+    if (!on.length) return '（全部0。「リアルにして」だけでは変わらない、がこの状態）';
+    return '雪山の絵を本物らしくして。' + on.map(function (w) { return w.say; }).join('。') + '。';
+  }
+  function w12SyncUI(root) {
+    W12.forEach(function (w) {
+      var s = root.querySelector('[data-w12="' + w.k + '"]');
+      var val = root.querySelector('[data-w12val="' + w.k + '"]');
+      if (s) s.value = w12State.values[w.k];
+      if (val) val.textContent = w12State.values[w.k] + '%';
+    });
+    var ab = root.querySelector('#hvp12AbState');
+    if (ab) ab.textContent = w12State.ab === 'before' ? 'A 変更前を表示中' : 'B 変更後を表示中';
+    var ps = root.querySelector('#hvp12PresetState');
+    if (ps) ps.textContent = '今のプリセット：' + w12State.preset;
+    var pr = root.querySelector('#hvp12Prompt');
+    if (pr) pr.textContent = w12PromptText();
+    root.querySelectorAll('[data-w12ab]').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.w12ab === w12State.ab);
+    });
+  }
+  function w12Preset(name) {
+    var P = {
+      '全部入り': null,
+      '控えめ': 30,
+      '切る': 0
+    };
+    if (name === '保存したやつ') {
+      if (!w12State.saved) return;
+      W12.forEach(function (w) {
+        if (w12State.saved[w.k] >= 0 && w12State.saved[w.k] <= 100)
+          w12State.values[w.k] = w12State.saved[w.k];
+      });
+    } else if (name === '全部入り') {
+      W12.forEach(function (w) { w12State.values[w.k] = 60; });
+      w12State.values.motionblur = 35;
+    } else {
+      W12.forEach(function (w) { w12State.values[w.k] = P[name]; });
+    }
+    w12State.preset = name; w12State.ab = 'after';
+    w12Save();
+  }
+  function wireWords12(root) {
+    root.querySelectorAll('[data-w12]').forEach(function (s) {
+      s.addEventListener('input', function () {
+        w12State.values[s.dataset.w12] = +s.value;
+        w12State.preset = '手動'; w12State.ab = 'after';
+        w12Save(); w12SyncUI(root);
+      });
+    });
+    root.querySelectorAll('[data-w12ab]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        w12State.ab = b.dataset.w12ab; w12SyncUI(root);
+      });
+    });
+    root.querySelectorAll('[data-w12preset]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        w12Preset(b.dataset.w12preset); w12SyncUI(root);
+      });
+    });
+    var save = root.querySelector('[data-w12save]');
+    if (save) save.addEventListener('click', function () {
+      w12State.saved = {};
+      W12.forEach(function (w) { w12State.saved[w.k] = w12State.values[w.k]; });
+      w12State.preset = '保存したやつ'; w12Save(); w12SyncUI(root);
+    });
+    var copy = root.querySelector('[data-w12copy]');
+    if (copy) copy.addEventListener('click', function () {
+      var text = w12PromptText();
+      if (navigator.clipboard && navigator.clipboard.writeText)
+        navigator.clipboard.writeText(text).catch(function () {});
+      copy.textContent = 'コピーした';
+      setTimeout(function () { copy.textContent = '言葉をコピー'; }, 1400);
+    });
+    w12SyncUI(root);
+    if (!w12Raf) w12Raf = requestAnimationFrame(w12Loop);
+  }
+
+  var TITLES = { top: 'Human Voyager', status: 'ステータス', weapons: '武器', timeline: 'モデルタイムライン', words12: '12の言葉' };
   function render() {
     var host = document.getElementById('hvpBody');
     if (!host) return;
@@ -292,6 +717,7 @@
     if (pane === 'status') host.innerHTML = statusHTML();
     else if (pane === 'weapons') host.innerHTML = weaponsHTML();
     else if (pane === 'timeline') { host.innerHTML = timelineHTML(); wireTimeline(host); }
+    else if (pane === 'words12') { host.innerHTML = words12HTML(); wireWords12(host); }
     else host.innerHTML = topHTML();
     window.scrollTo(0, 0);
   }
