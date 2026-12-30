@@ -4444,8 +4444,8 @@ function renderCharmNerves(){
    All wording is editable in-app by him (the shipped texts are
    drafts); sub missions and daily quests are editable on-device
    (localStorage); daily done-marks reset when the date changes. */
-const ST_SUB_DEF = ['バイトを辞める日を決める', '感謝を形で出す（名指しで返す）', '場慣れの反復——箱の外で歌う、次の段階へ', '髪を切る'];
-const ST_DAILY_DEF = ['その日の最初の一手は「判定の要らない工程」から——布張り・地塗り・トーン'];
+const ST_SUB_DEF = [];
+const ST_DAILY_DEF = [];
 function stList(key, def){
   try{ const v = JSON.parse(storeGet(key) || 'null'); if(Array.isArray(v)) return v; }catch(e){}
   return def.map(t=> ({ t: t, done: false }));
@@ -4477,10 +4477,10 @@ function stDraftFromSaved(){
   return {
     profileName: stTextVal('zukan.stProfileName', ''),
     profileText: stProfileTextVal(),
-    vision: stTextVal('zukan.stVision', '21世紀で最も重要な画家になる'),
-    anti: stTextVal('zukan.stAnti', '貯金も努力もせず、なんとなく大丈夫だろとダラダラして、気づかぬうちに理想から遠のいていく'),
-    mainT: stTextVal('zukan.stMainT', '東京藝術大学 油画 合格'),
-    mainS: stTextVal('zukan.stMainSub', '共通テストは1月、二次は2〜3月／今年が最後の年'),
+    vision: stTextVal('zukan.stVision', ''),
+    anti: stTextVal('zukan.stAnti', ''),
+    mainT: stTextVal('zukan.stMainT', ''),
+    mainS: stTextVal('zukan.stMainSub', ''),
     photo: stProfilePhotoVal(),
     sub: stList('zukan.stSub', ST_SUB_DEF).map(x=> ({ t: x.t, done: !!x.done })),
     daily: stDailyList().map(x=> ({ t: x.t, done: !!x.done }))
@@ -4619,7 +4619,7 @@ let stProfileMergeTried = false;
    「わかる範囲で」): career default shown only while nothing is
    saved. His own saved text (even emptied) always wins; the
    default never overwrites it. Personal area only, as before. */
-const ST_PROFILE_TEXT_DEF = '大野翔万（22歳）\n2004年5月8日生まれ、愛知出身\n現在　茨城・取手在住\n\n【学歴】\n清正幼稚園\n2011年　稲葉地小学校 入学\n2017年　豊正中学校 入学\n2020年　名古屋市立工芸高校 入学\n2023年　同校 卒業\n（年は生年月日からの計算）\n\n【受験】\n2023年度　1浪\n2024年度　2浪\n2025年度　3浪目\n予備校なし、独学\n第一志望　東京藝術大学 油画\nほか　多摩美術大学／愛知県立芸術大学\nすいどーばた美術学院（池袋）に通学\n\n【現在】\n取手の団地5階をアトリエにして制作\n居酒屋バイト（2027年1月3日が最後）\n\n【目標】\n21世紀で最も重要な画家になること';
+const ST_PROFILE_TEXT_DEF = '';
 function stProfileTextVal(){
   const v = storeGet('zukan.stProfileText');
   if(v !== null && v !== undefined) return v;
@@ -4699,8 +4699,8 @@ function stProfileCard(){
     + '<input type="file" id="stProfileFile" accept="image/*" style="display:none" onchange="stProfilePhotoChosen(this)"></div>';
 }
 function stMainCard(){
-  const t = stEditing && stDraft? stDraft.mainT: stTextVal('zukan.stMainT', '東京藝術大学 油画 合格');
-  const sub = stEditing && stDraft? stDraft.mainS: stTextVal('zukan.stMainSub', '共通テストは1月、二次は2〜3月／今年が最後の年');
+  const t = stEditing && stDraft? stDraft.mainT: stTextVal('zukan.stMainT', '');
+  const sub = stEditing && stDraft? stDraft.mainS: stTextVal('zukan.stMainSub', '');
   if(stEditing){
     return '<div class="modelcard stmain"><div class="modelname">メインミッション</div><input id="stMainTIn" class="stinput" type="text" value="' + escA(t) + '"><input id="stMainSIn" class="stinput" type="text" value="' + escA(sub) + '" style="margin-top:8px"></div>';
   }
@@ -4720,8 +4720,8 @@ function renderCharmStatus(){
   h += stProfileCard();
   h += stProfileTextCard();
   h += '<h3 class="subhead">ビジョン／アンチビジョン</h3>';
-  h += stTextCard('vision', 'ビジョン', stEditing && stDraft? stDraft.vision: stTextVal('zukan.stVision', '21世紀で最も重要な画家になる'));
-  h += stTextCard('anti', 'アンチビジョン', stEditing && stDraft? stDraft.anti: stTextVal('zukan.stAnti', '貯金も努力もせず、なんとなく大丈夫だろとダラダラして、気づかぬうちに理想から遠のいていく'));
+  h += stTextCard('vision', 'ビジョン', stEditing && stDraft? stDraft.vision: stTextVal('zukan.stVision', ''));
+  h += stTextCard('anti', 'アンチビジョン', stEditing && stDraft? stDraft.anti: stTextVal('zukan.stAnti', ''));
   h += '<h3 class="subhead">メインミッション——1年のレンズ</h3>';
   h += stMainCard();
   h += '<h3 class="subhead">サブミッション——進行中の課題</h3>' + stQuestRows('sub', stEditing && stDraft? stDraft.sub: stList('zukan.stSub', ST_SUB_DEF)) + (stEditing? stAddRow('sub'): '');

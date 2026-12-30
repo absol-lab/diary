@@ -155,7 +155,7 @@ function normalizeMoney(m){
   };
 }
 function normalizeData(d){
-  const out = { version:1, entries:[], settings: defaultSettings(), settingsUpdatedAt: 0, money: [], moneyBase: null, moneyFixed: null, moneyFixedAt: 0 };
+  const out = { version:1, entries:[], settings: defaultSettings(), settingsUpdatedAt: 0, money: [], moneyBase: null, moneyFixed: null, moneyFixedAt: 0, charmStatus: null, charmStatusAt: 0 };
   if(d && typeof d==='object'){
     if(Array.isArray(d.entries)){ for(const e of d.entries){ const n=normalizeEntry(e); if(n) out.entries.push(n); } }
     if(d.settings && typeof d.settings==='object'){
@@ -170,6 +170,14 @@ function normalizeData(d){
       out.moneyFixed=d.moneyFixed.filter(f=>f && typeof f.name==='string' && isFinite(Number(f.amount)))
         .map(f=>({ name:f.name, amount:Math.round(Number(f.amount)) }));
       out.moneyFixedAt=typeof d.moneyFixedAt==='number' ? d.moneyFixedAt : 0;
+    }
+    if(d.charmStatus && typeof d.charmStatus==='object'){
+      const cs={}, strF=['profileName','profileText','vision','anti','mainT','mainS'];
+      strF.forEach(k=>{ if(typeof d.charmStatus[k]==='string') cs[k]=d.charmStatus[k]; });
+      ['sub','daily'].forEach(k=>{ if(Array.isArray(d.charmStatus[k]))
+        cs[k]=d.charmStatus[k].filter(x=>x && typeof x.t==='string').map(x=>({ t:x.t, done:!!x.done })); });
+      out.charmStatus=cs;
+      out.charmStatusAt=typeof d.charmStatusAt==='number' ? d.charmStatusAt : 0;
     }
     if(d.moneyBase && typeof d.moneyBase==='object' && isFinite(Number(d.moneyBase.amount))){
       out.moneyBase={ amount:Math.round(Number(d.moneyBase.amount)), at: typeof d.moneyBase.at==='number' ? d.moneyBase.at : 0 };
@@ -249,8 +257,11 @@ function mergeData(local, remote){
   const lb=local.moneyBase, rb=remote.moneyBase;
   const moneyBase = (!lb) ? rb : (!rb) ? lb : (rb.at>lb.at ? rb : lb);
   const fixedSide = (remote.moneyFixedAt||0)>(local.moneyFixedAt||0) ? remote : local;
+  const charmSide = !local.charmStatus ? remote : !remote.charmStatus ? local
+    : ((remote.charmStatusAt||0)>(local.charmStatusAt||0) ? remote : local);
   const merged = normalizeData({ version:1, entries:Array.from(map.values()), settings, settingsUpdatedAt:sAt, money:Array.from(mmap.values()), moneyBase,
-    moneyFixed: fixedSide.moneyFixed, moneyFixedAt: fixedSide.moneyFixedAt||0 });
+    moneyFixed: fixedSide.moneyFixed, moneyFixedAt: fixedSide.moneyFixedAt||0,
+    charmStatus: charmSide.charmStatus, charmStatusAt: charmSide.charmStatusAt||0 });
   return merged;
 }
 
