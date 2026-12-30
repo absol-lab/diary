@@ -1012,10 +1012,11 @@
   .mn-sort button.on { background: var(--accent); color: var(--bg); }
   .mn-more { display: block; width: 100%; padding: 12px 0; color: var(--accent); font-family: var(--uifont); font-size: 14px; font-weight: 600; -webkit-touch-callout: none; user-select: none; }
 
-  /* 図鑑のmodebarをそのまま移植 */
-  .mn-modebar{display:flex; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden;}
-  .mn-modebar button{flex:0 0 40px; width:40px; background:none; border:none; border-left:1px solid var(--line); padding:9px 0; font-size:12.5px; letter-spacing:.06em; color:var(--muted); min-height:48px; border-radius:0;}
-  .mn-modebar button svg{width:19px; height:19px; display:block; margin:0 auto;}
+  /* 図鑑トップのセグメント型（v7.560: 箱が大きく右端が切れる指摘を受け、
+     40x48から32x36へ詰め、親flexで縮んで5つ目が切れないよう固定） */
+  .mn-modebar{display:flex; flex:none; flex-shrink:0; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden;}
+  .mn-modebar button{box-sizing:border-box; flex:0 0 30px; width:30px; height:30px; background:none; border:none; border-left:1px solid var(--line); padding:0; font-size:12.5px; letter-spacing:.06em; color:var(--muted); min-height:30px; border-radius:0;}
+  .mn-modebar button svg{width:16px; height:16px; display:block; margin:0 auto;}
   .mn-modebar button:first-child{border-left:none;}
   .mn-modebar button.on{color:var(--text); font-weight:600; box-shadow:inset 0 -3px 0 var(--accent);}
   .mn-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 8px 0 14px; }

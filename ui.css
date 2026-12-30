@@ -1650,10 +1650,10 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
   .mn-tabs button{ height:32px; padding:0 12px; font-size:13px; }
   .mn-sort{ gap:6px; padding:0 2px 8px; }
   .mn-sort button{ height:30px; padding:0 12px; font-size:13px; }
-  .mn-modebar{ padding:2px; gap:2px; }
-  .mn-modebar button{ width:36px; height:32px; border-radius:0; }
-  .mn-modebar button.on{ color:var(--fmt-navy); }
-  .mn-fold{ height:32px; font-size:13px; }
+  .mn-modebar{ padding:2px; gap:2px; flex:none; flex-shrink:0; box-shadow:none; border-color:#808080; }
+  .mn-modebar button{ box-sizing:border-box; flex:0 0 30px; width:30px; height:30px; min-height:30px; padding:0; border-radius:0; color:#555; }
+  .mn-modebar button.on{ background:var(--fmt-navy); color:#fff; }
+  .mn-sort .mn-fold{ height:36px; font-size:13px; }
   .mn-genre{ font-size:13px; font-weight:700; color:var(--fmt-navy); padding:10px 2px 4px; }
   .mn-cards{ gap:8px; }
   .mn-card{ overflow:hidden; }
