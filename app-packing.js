@@ -1,11 +1,11 @@
-/* Damplow: 外出時の持ち物リスト (Shoma 2026-12-21 17:01).
+/* Damplow: 外出時の持ち物リスト (2026-12-21 17:01).
    Personal section: visible and synced only in developer mode
    with a verified owner connection (damplowPersonalVisible).
    The sync file is packing.json -- deliberately NOT damplow-*.json,
    which is the guest-readable material pattern in relayCall. */
 'use strict';
 const PACKING_LS = 'diaryStandalone.packing.v1';
-/* v7.463 (Shoma 2026-12-21 17:24): the paper going-out list,
+/* v7.463 (2026-12-21 17:24): the paper going-out list,
    as initial items in its 6 categories. Items that overlapped
    the first seed (wallet / phone / battery / earphones /
    handkerchief) appear once; key and tissue from the first
@@ -164,7 +164,7 @@ function packingDoReset() {
   touchPacking();
 }
 
-/* v7.545 (Shoma 2026-12-28 12:16): no per-row x. Like Todo,
+/* v7.545 (2026-12-28 12:16): no per-row x. Like Todo,
    an Edit button opens an edit mode: select + bulk delete,
    drag the handle to reorder inside a category, tap a name
    to rename it. Reset (all checks off, for tomorrow) sits in

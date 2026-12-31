@@ -1,4 +1,4 @@
-/* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
+/* Damplow: split from index.html in v5.23 (2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= todo ================= */
 const LS_TODO = 'diaryStandalone.todo.v1';

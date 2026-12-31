@@ -10,7 +10,7 @@
    instrumental to begin with. Only the chosen version is
    fetched; the Drive fetch path is traceable from this code,
    so the private store is not completely private.
-   v7.440 (Shoma 2026-12-19 23:29, standing rule): BGM is
+   v7.440 (2026-12-19 23:29, standing rule): BGM is
    ストリーミング再生. Audio lives as mp3 files in the private
    R2 bucket behind damplow-bgm-stream (Range streaming, signed
    URLs for developer-only tracks), so a pressed track starts

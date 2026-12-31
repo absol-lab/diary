@@ -1,4 +1,4 @@
-/* Damplow button icons supplied by Shoma (2026-12-18 08:33).
+/* Damplow button icons supplied by 本人 (2026-12-18 08:33).
    One 14-icon sheet, split into transparent 96px PNGs so the
    grey Win95 button face remains the button itself. */
 'use strict';
@@ -33,7 +33,7 @@ window.DamplowButtonIcons=(function(){
  return {icons:icons,html:html};
 })();
 
-/* v7.479 (Shoma 2026-12-21 21:37 adopted all 17): the memo
+/* v7.479 (2026-12-21 21:37 adopted all 17): the memo
    folder screen's static buttons get the adopted pixel icons.
    Folder/trash rows are rendered by app-memo.js at render time. */
 (function(){

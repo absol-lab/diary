@@ -1,4 +1,4 @@
-/* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
+/* Damplow: split from index.html in v5.23 (2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= list ================= */
 let selectedYear = (()=>{ const ys=visibleEntries().map(e=>+e.date.slice(0,4)); const y=new Date().getFullYear(); return ys.includes(y)?y:(ys.length?Math.max.apply(null,ys):y); })();
@@ -315,11 +315,11 @@ function toggleEdit(force){
   if(editing){ setTimeout(()=>{ try{$('editarea').focus();}catch(e){} }, 60); }
 }
 /* ---------- sound (Web Audio synthesized feedback; small, short, quiet) ---------- */
-const SOUND_MASTER_MUTE = true; /* 2026-11-13: mute all sounds for now (Shoma's all-apps instruction). Settings UI + saved on/off + volume are kept; set this back to false to re-enable. */
+const SOUND_MASTER_MUTE = true; /* 2026-11-13: mute all sounds for now (本人の all-apps instruction). Settings UI + saved on/off + volume are kept; set this back to false to re-enable. */
 let soundOn = true; try { soundOn = localStorage.getItem('diaryStandalone.sound.v1') !== '0'; } catch (e) {}
-/* v7.504 (Shoma 2026-12-22 01:04): SE volume setting abolished.
-   v7.506 (Shoma 2026-12-22 05:28): a click-volume bar was back
-   in settings. v7.507 (Shoma 2026-12-22 10:57): bar removed
+/* v7.504 (2026-12-22 01:04): SE volume setting abolished.
+   v7.506 (2026-12-22 05:28): a click-volume bar was back
+   in settings. v7.507 (2026-12-22 10:57): bar removed
    again and the click gain is fixed at 0.02 in index.html,
    whatever this saved value says. soundVol itself remains the
    baseline for the other sound effects, as before. */
@@ -383,7 +383,7 @@ function setSoundOn(onOff) {
    Autoplay policy: the AudioContext resumes on first tap; before
    that, play() is a no-op. Distance gain is computed by the world. */
 
-/* v5.15 (Shoma): sound passes through the same low-spec
+/* v5.15 : sound passes through the same low-spec
    playback the screen does. Miles Buckle degrades his BGM on
    purpose; hi-fi audio over a coarse screen was inconsistent.
    Era logic, not noise sprinkled on: the playback device is
@@ -391,9 +391,9 @@ function setSoundOn(onOff) {
    110Hz-5kHz, and its cheap amp soft-clips a little and
    quantises coarsely. One shared chain for BGM and SE so
    they live in the same room. */
-/* v5.44 (Shoma 2026-12-15 00:30): a temporary "lower the sound
+/* v5.44 (2026-12-15 00:30): a temporary "lower the sound
    quality" bar in settings, so he could listen and pick the spot.
-   v6.64 (Shoma 2026-12-16 05:57): he picked it ("今いい感じ"),
+   v6.64 (2026-12-16 05:57): he picked it ("今いい感じ"),
    so the bar is out and the value he left on his device is fixed
    as-is. The value is a plain 0..100 number in localStorage
    ('damplow.eraQuality.v1'), default 50 = exactly the v5.40
@@ -425,7 +425,7 @@ function eraCurve(drive) {
   return curve;
 }
 window.HVEraAudio = function (ctx) {
-  /* v5.40 (Shoma 23:21-23:22, video checked): the unyo-unyo noise
+  /* v5.40 (23:21-23:22, video checked): the unyo-unyo noise
      was the coarse 40-step quantisation + hard tanh drive singing
      over quiet passages -- broadband hiss to ~9.5kHz in his
      recording. What he wants is muffled, not noisy: degrade by
@@ -444,7 +444,7 @@ window.HVEraAudio = function (ctx) {
   hp.connect(out);
   return { input: input, output: out };
 };
-/* v5.73 (Shoma 2026-12-15 10:49): BGM equaliser. Five bands,
+/* v5.73 (2026-12-15 10:49): BGM equaliser. Five bands,
    -12..+12dB, saved on-device ('damplow.eq.v1'), flat by
    default so nothing changes until he moves a slider. It sits
    BEFORE the era chain in the BGM path, so the muffle still
@@ -514,7 +514,7 @@ window.HVEQAudio = function (ctx) {
   eqChains.push({ ctx: ctx, filters: filters });
   return { input: input, output: out };
 };
-/* v5.73 (Shoma 2026-12-15 10:50): BGM effects, ten variations,
+/* v5.73 (2026-12-15 10:50): BGM effects, ten variations,
    one at a time, saved on-device ('damplow.fx.v1'), off by
    default. Sits between the equaliser and the era chain, so
    EQ -> effect -> muffle. Every effect is built from plain
@@ -679,12 +679,12 @@ window.HVFXAudio = function (ctx) {
   fxBuild(chain);
   return { input: input, output: output };
 };
-/* v5.45 manner mode (Shoma 00:38): ON = playback session
+/* v5.45 manner mode (00:38): ON = playback session
    (sound even with the silent switch on), OFF = ambient
    (silent switch respected, other apps' music keeps playing).
    Saved on-device; applied at every audio start. */
 window.HVMannerMode = function () {
-  /* v6.93 (Shoma 10:24: "the whole app has no sound"):
+  /* v6.93 (10:24: "the whole app has no sound"):
      after the home-screen shortcut was deleted and
      re-added for the new icon, on-device settings were
      gone, this key was absent, and the session fell
@@ -695,7 +695,7 @@ window.HVMannerMode = function () {
   try { return localStorage.getItem('damplow.mannerMode.v1') !== '0'; }
   catch (e) { return true; }
 };
-/* v6.93 (Shoma 10:28: tsunami warning and the Godzilla
+/* v6.93 (10:28: tsunami warning and the Godzilla
    theme overlapped and BOTH vanished; "even when they
    overlap, neither must disappear"): the audio session
    is held by NAME. EEW, tsunami, broadcast, theme/roar
@@ -726,7 +726,7 @@ window.HVApplyAudioSession = function () {
 window.HVSetMannerMode = function (on) {
   try { localStorage.setItem('damplow.mannerMode.v1', on ? '1' : '0'); } catch (e) {}
   window.HVApplyAudioSession();
-/* v7.06 (Shoma 11:26-11:27: every sound audible on the
+/* v7.06 (11:26-11:27: every sound audible on the
    friend's phone): a LINE call / screen share interrupts
    the page audio session, and nothing woke it when the
    interruption ended -- the context stayed interrupted
@@ -756,7 +756,7 @@ try{
    real audio start applies the session itself. */
 window.HVEraContext = function () {
   /* v5.80: reuse the context created/resumed in the START tap.
-     2026-12-17 (Shoma 15:42: no fin sound): a closed boot
+     2026-12-17 (15:42: no fin sound): a closed boot
      context was handed back forever, so every WebAudio
      effect (fin, footsteps) stayed silent while media
      elements kept playing. Replace it and update the
@@ -771,7 +771,7 @@ window.HVEraContext = function () {
   window.__damplowBootAudioCtx = ctx;
   return ctx;
 };
-/* v5.82 (Shoma 12:54): Windows startup sound removed. */
+/* v5.82 (12:54): Windows startup sound removed. */
 window.HVSE = (function () {
   var ctx = null, master = null, buffers = {}, loading = false,
       loaded = false, counts = {}, lastAt = {}, vol = soundVol,
@@ -993,7 +993,7 @@ window.HVSE = (function () {
         src.buffer = list[0]; src.loop = true;
         var g = c.createGain(); g.gain.value = 0;
         src.connect(g);
-        /* v7.218 (Shoma 2026-12-18 05:07): a stray copy of
+        /* v7.218 (2026-12-18 05:07): a stray copy of
            play()'s cutoffHz block sat here, referencing a
            variable setLoop does not have. The first rain
            frame threw ReferenceError inside renderFrame,

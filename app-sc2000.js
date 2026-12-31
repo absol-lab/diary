@@ -1,4 +1,4 @@
-/* Damplow v5.45 (Shoma 2026-12-15 00:35-00:43): SimCity 2000
+/* Damplow v5.45 (2026-12-15 00:35-00:43): SimCity 2000
    format -- menu strip + place/date/funds strip on the map,
    Video Player window (The Shining car scene, clip lives only
    in Drive), icon-only world toolbar with the sliders tucked
@@ -20,7 +20,7 @@
   var vp = null, vpVideo = null, vpSeek = null, vpTime = null,
       vpLoaded = false, vpLoading = false, vpDucked = false,
       vpPlayGen = 0, vpScrubbing = false;
-  /* v6.91 (Shoma 10:10): the player is permanent at the
+  /* v6.91 (10:10): the player is permanent at the
      top right of the city. With no event running it
      plays random film scenes (muted, so the BGM is not
      ducked forever); an event clip (beam / ship chase)
@@ -30,7 +30,7 @@
      while the city is up; leaving the city stops it. */
   var vpMode = "manual"; /* idle | event | manual */
   var vpIdleBad = {}; /* sources proven dead this session */
-  /* v6.92 (Shoma 10:16): the film was not moving -- a
+  /* v6.92 (10:16): the film was not moving -- a
      still frame for the whole charge. Causes stacked:
      pixelated scaling took the element off Safari's
      hardware video path (ui.css), the sync loop called
@@ -45,7 +45,7 @@
       vpWatchStage = 0;
   var vpSeekWait = false; /* event seek landing: hands off */
   var vpCity = false;
-  /* (Shoma 2026-12-16 21:24): the film kept looping
+  /* (2026-12-16 21:24): the film kept looping
      in the background after leaving the app. The v7.15
      pause-on-hide existed, but every restart path
      (watchdog, sync loop, canplay, ended->next scene,
@@ -62,7 +62,7 @@
   }
   var vpIdleTimer = null, vpIdleLast = null, vpIdleFails = 0;
   var vpIdleIndex = 0;
-  /* v7.296 (Shoma 2026-12-18 13:10): news and live
+  /* v7.296 (2026-12-18 13:10): news and live
      material are out. Idle is film scenes only: The
      Shining, Blue Velvet and Forrest Gump join the
      Godzilla ship-chase / beam scenes. The first three
@@ -85,12 +85,12 @@
     { kind: "clip", name: "damplow-video-godzilla-beam.json",
       title: "ゴジラ-1.0 — 放射熱線の場面" }
   ];
-  /* v7.141 (Shoma 2026-12-17 21:06): one press on the
+  /* v7.141 (2026-12-17 21:06): one press on the
      Video Player lists up the channels / clips; a
      double click plays. On a list row, one press only
      selects it and a double click plays that source,
      which then stays (no auto-rotation away from a
-     channel he chose). v7.203 (Shoma 2026-12-18 04:36
+     channel he chose). v7.203 (2026-12-18 04:36
      "video selection still does not work"): emergency
      used to disable every non-news row, so during
      Godzilla -- most of the city time -- three of the
@@ -138,7 +138,7 @@
     if (vpCity && vpMode === "idle" && gen === vpPlayGen)
       vpIdleNext();
   }
-  /* v6.74 (Shoma 08:17): the film and the model were out
+  /* v6.74 (08:17): the film and the model were out
      of sync. Root causes: the clip only started loading
      at the moment the scene began (relay fetch + decode
      lag), closing the window threw the loaded clip away,
@@ -171,7 +171,7 @@
     if (window.HVBGM && HVBGM.duckForGodzilla) HVBGM.duckForGodzilla(on, "video");
   }
   var vpLoadPromise = null;
-  /* v6.68 (Shoma 07:31): "here the video player finally
+  /* v6.68 (07:31): "here the video player finally
      comes alive -- while he actually chases the ship,
      play that film scene in the video player too."
      The player now takes a clip name: the default is
@@ -267,7 +267,7 @@
     });
     return vpLoadPromise;
   }
-  /* v5.55 (Shoma 2026-12-15 07:43): sound from the first
+  /* v5.55 (2026-12-15 07:43): sound from the first
      moment, and no "tap for sound" note. Root cause of the
      old fallback: play() was called only after the async
      clip load resolved, by which time iOS no longer counted
@@ -303,7 +303,7 @@
       if (want == null || !isFinite(want)) return;
       if (vpVideo.duration && want > vpVideo.duration - 0.05)
         want = vpVideo.duration - 0.05;
-      /* v6.75 (Shoma 08:34): the beam film froze. Two
+      /* v6.75 (08:34): the beam film froze. Two
          causes: this loop returned forever once the
          element paused (iOS pauses on seek stalls), and
          hard-seeking every 200ms whenever drift passed
@@ -339,7 +339,7 @@
          large diff means the film resumed behind a
          held phase -- seek it back onto the phase
          promptly instead of rate-crawling for seconds
-         (the visible drift Shoma named). */
+         (the visible drift 本人 named). */
       if ((Math.abs(diff) > 0.45 ||
            (vpSync.stallN >= 10 && Math.abs(diff) > 0.35)) &&
           nowMs - vpSync.lastSeek > 1500) {
@@ -437,7 +437,7 @@
       try { want = vpSync.getTime(); } catch (e) {}
       if (want != null && isFinite(want) &&
           Math.abs(want - vpVideo.currentTime) > 0.12) {
-        /* v7.98 (Shoma 16:37: film no longer syncs):
+        /* v7.98 (16:37: film no longer syncs):
            the old 900ms give-up re-entered here and
            re-seeked, restarting iOS decode and pushing
            the landing further out, while the watchdog
@@ -649,7 +649,7 @@
     vpSeek.addEventListener("change", vpSeekDone);
     vpSeek.addEventListener("pointerup", vpSeekDone);
     vpSeek.addEventListener("pointercancel", vpSeekDone);
-    /* v7.150 (Shoma 2026-12-17 22:14: the press list was
+    /* v7.150 (2026-12-17 22:14: the press list was
        "not applied"): only the picture overlay counted as
        a press, and a single press waited 300ms before
        listing, so tapping the title bar / frame did
@@ -664,7 +664,7 @@
        reliably deliver dblclick. A row press only
        selects. */
     var vpRowTimer = null, vpRowIdx = -1;
-    /* v7.203 (Shoma 2026-12-18 04:36: selection still
+    /* v7.203 (2026-12-18 04:36: selection still
        does not work on the iPhone). The press path was
        click-only, but the global title-bar drag handler
        (app-core) preventDefaults pointerdown in the
@@ -676,7 +676,7 @@
        the duplicate click right after pointerup
        deduped by signature. Double-press windows are
        wider (player 500ms, row 600ms) for real thumbs.
-       v7.215 (Shoma 2026-12-18 04:59: pressing still
+       v7.215 (2026-12-18 04:59: pressing still
        showed no list, only the ship chase): the click
        twin dedupe window was 120ms, but iOS can deliver
        the click well after pointerup; that late click
@@ -686,11 +686,11 @@
        state, not by a clock: a press handled on
        pointerup arms vpClickTwin, the next click is
        swallowed whenever it arrives, and the next
-       pointerdown disarms it. Shoma 06:16: no visible
+       pointerdown disarms it. 本人 06:16: no visible
        list button in the title bar; the press he meant
        is the Video Player button in the left toolbar
        (one press lists, double click plays).
-       v7.240 (Shoma 06:16): the playing picture itself
+       v7.240 (06:16): the playing picture itself
        carries no tap function at all -- no press overlay
        and no whole-player press. Only list rows (select /
        double-press play) and the window buttons act here;
@@ -866,7 +866,7 @@
     if (!info || !city.classList.contains("open")) return false;
     var r = info.getBoundingClientRect();
     if (r.width <= 80) return false;
-    /* v6.93 (Shoma 10:26: "the video player sticks out
+    /* v6.93 (10:26: "the video player sticks out
        of its frame a bit"): width was fixed and height
        never measured, so the bottom border hung below
        the info/status rows into the map. Measure the
@@ -986,7 +986,7 @@
   function openVideoPlayer() {
     buildVideoPlayer();
     vp.style.display = "";
-    /* v6.84 (Shoma 09:43 screenshot): embed the
+    /* v6.84 (09:43 screenshot): embed the
        player at the top right, over the info strip,
        at the size he dragged it to there -- top edge
        on the info strip, right edge 6px in, width
@@ -995,7 +995,7 @@
        the city it is permanent there; outside the
        city (home world) it keeps the CSS corner. */
     if (!vpAnchorCity()) vpClearCitySize();
-    /* v5.86 exclusive (Shoma 13:29): video up = world
+    /* v5.86 exclusive (13:29): video up = world
        stopped. BGM is already ducked by vpDuck. */
     if (window.HVWorld && HVWorld.setActive) HVWorld.setActive(false);
     vpPlayWithSound();
@@ -1055,7 +1055,7 @@
          start on the model's clock (v6.74) */
       vpLoadClip(name).catch(function () {});
     },
-    /* v6.82 (Shoma 09:30): when the beam ends, the
+    /* v6.82 (09:30): when the beam ends, the
        film goes away with it. v6.91: the player itself
        is permanent in the city, so the event clip
        hands back to a random scene instead of closing.
@@ -1092,7 +1092,7 @@
     clipReady: function (name) {
       return !!(vpCache[name] && vpCache[name].url);
     },
-    /* v7.238/v7.240 (Shoma 06:16): the tap he meant is this
+    /* v7.238/v7.240 (06:16): the tap he meant is this
        left-toolbar Video Player button, not the player
        window and not a list button in its title bar.
        One press opens the player (a bit larger now)
@@ -1140,15 +1140,15 @@
     var d = new Date();
     var funds = 0;
     try { funds = window.HVSimCity.getState().funds; } catch (e) {}
-    /* v6.91 (Shoma 10:11): Japanese, like the rest.
+    /* v6.91 (10:11): Japanese, like the rest.
        This is now the only date/funds display -- the
        duplicate on the status row below is gone.
-       v7.181 (Shoma 2026-12-17 23:56): the house is not
+       v7.181 (2026-12-17 23:56): the house is not
        city scale -- no funds on the Damphouse strip,
        date only. City keeps date + funds. */
     var date = d.getFullYear() + "年" + (d.getMonth() + 1) + "月";
     els.forEach(function (s) {
-      /* v7.308 (Shoma 2026-12-18 14:07): the Damphouse
+      /* v7.308 (2026-12-18 14:07): the Damphouse
          strip right side is the moved date/time + weather
          readout, updated by hvTick / hv-world. Only the
          city strip keeps year/month + funds here. */
@@ -1156,7 +1156,7 @@
       s.textContent = date + (funds ? "　資金 " + vpFundsJa(funds) : "");
     });
   }
-  /* v5.79 (Shoma 12:26): Disasters opens a choice --
+  /* v5.79 (12:26): Disasters opens a choice --
      Godzilla / King Ghidorah / King Kong / Ultraman */
   var disasterMenu = null;
   function closeDisasterMenu() {
@@ -1211,7 +1211,7 @@
       closeDisasterMenu();
   });
   function menuItems(world) {
-    /* v7.397 (Shoma 2026-12-19 14:29): Dampcity standalone.
+    /* v7.397 (2026-12-19 14:29): Dampcity standalone.
        The city-only app has no diary sync, no settings view
        and no notices to leave to, so File reports the
        connection state, Options opens the connection panel
@@ -1297,7 +1297,7 @@
     wrap.appendChild(info);
     return wrap;
   }
-  /* v5.46 (Shoma 00:54): the strip belongs on the world screen
+  /* v5.46 (00:54): the strip belongs on the world screen
      too, same format, not only on the map. */
   function buildWorldStrip() {
     var card = document.querySelector(".hv-room-card");
@@ -1366,7 +1366,7 @@
     var box = el("div", "hv-slider-box");
     box.id = "hvSliderBox";
     box.style.display = "none";
-    // v5.78: this box is THE home settings panel (Shoma:
+    // v5.78: this box is THE home settings panel (
     // consolidate everything home-related beside the Video
     // Player button): resolution row + the world-built
     // camera/light controls (#hvHomeSettings).
@@ -1389,7 +1389,7 @@
       bar.appendChild(b);
       return b;
     }
-    /* v7.282 (Shoma 2026-12-18 11:34): the GPT sheet's
+    /* v7.282 (2026-12-18 11:34): the GPT sheet's
        settings glyph reads as a house, so this entry is back
        to the pre-v7.265 sliders glyph. Function unchanged. */
     var sliderBtn = mkBarBtn(window.DamplowButtonIcons.html("housesettings","tb17"), "Damphouse設定", function () {
@@ -1405,7 +1405,7 @@
   window.addEventListener("resize", function () {
     if (vpCity && vp) vpAnchorCity();
   });
-  /* v7.15 (Shoma 14:37): the Video Player kept sounding
+  /* v7.15 (14:37): the Video Player kept sounding
      after leaving the app. Pause it the moment the app
      is hidden (home screen / app switch / lock), and
      resume on return only if it was playing and the
@@ -1470,7 +1470,7 @@
   document.addEventListener("freeze", vpAppHide);
   document.addEventListener("resume", vpAppShow);
   buildMenuStrip();
-  /* v5.81 (Shoma 12:42): Disasters button missing. city.js is
+  /* v5.81 (12:42): Disasters button missing. city.js is
      lazy since v5.80, so #simCity does not exist when this file
      first runs and buildMenuStrip returned forever. Build the
      strip whenever #simCity appears, and expose the hook for
@@ -1488,11 +1488,11 @@
   }
   buildWorldStrip();
   buildToolbar();
-  /* v5.46 (Shoma 00:59): panels that open over the screen close
+  /* v5.46 (00:59): panels that open over the screen close
      when the outside is tapped -- Video Player and the slider
      box here; the music list and sheets already did. Closing
      leaves no sound/timer/touch-eating layer behind. */
-  /* v6.81 (Shoma 09:18): the film must NOT vanish when
+  /* v6.81 (09:18): the film must NOT vanish when
      the outside is tapped -- he is working the camera
      (focus/free-view, rotation) while it plays. It
      closes only from its x button. The slider box keeps

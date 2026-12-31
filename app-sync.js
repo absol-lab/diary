@@ -1,4 +1,4 @@
-/* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
+/* Damplow: split from index.html in v5.23 (2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= Google Drive sync ================= */
 const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.file';
@@ -26,7 +26,7 @@ function canSync(){ return damplowPersonalVisible(); } /* v6.95: guest/pre-sync 
 function renderSyncDot(){
   const hd=$('syncdot');
   if(hd){
-    /* v7.439 (Shoma 2026-12-19 22:53): 公開用（通常表示）では
+    /* v7.439 (2026-12-19 22:53): 公開用（通常表示）では
        同期の緑のマークを出さない。開発者モードでは従来通り。
        表示だけの変更で、同期そのものは変えない。 */
     hd.style.display=damplowDeveloperMode()?'':'none';
@@ -203,6 +203,11 @@ async function trySilentRefresh(){
    covers them all; uploads route through driveUploadPatch /
    driveUploadCreate below. */
 const LS_RELAY='diaryStandalone.relay';
+/* 2026-12-31 two-key relay: guest secret lives only in the
+   owner device localStorage, never in public code. */
+const LS_RELAY_GUEST='diaryStandalone.relayGuestSecret';
+function relayGuestSecret(){ try{ return (storeGet(LS_RELAY_GUEST)||'').trim(); }catch(e){ return ''; } }
+function relayGuestSecretSave(){ if(!damplowDeveloperMode()) return; const g=$('relayguestsecret'); const v=(g?g.value:'').trim(); if(v) storeSet(LS_RELAY_GUEST,v); const st=$('sharelinkstat'); if(st) st.textContent=v?'友人用シークレットをこの端末に保存しました。':'友人用シークレットを入力してください。'; }
 /* v2.22: the relay URL is not a secret (without the secret every
    call is rejected), so it is embedded as the default — the user
    pastes only the secret, once. The secret itself must never be
@@ -211,7 +216,7 @@ const LS_RELAY='diaryStandalone.relay';
 const RELAY_URL_DEFAULT='https://script.google.com/macros/s/AKfycbziV1Wpv7AWSUJJgaKyRzFeBR81Td4CjryGGuq4avt1xAo-e2mbeyS2vBpCuqx4_KI/exec';
 function relayCfg(){ try{ const r=JSON.parse(storeGet(LS_RELAY)||'null'); return (r && r.secret) ? { url: r.url || RELAY_URL_DEFAULT, secret: r.secret, guest: !!r.guest, verified: r.verified } : null; }catch(e){ return null; } }
 function relayReady(){ return !!relayCfg(); }
-/* v7.445 (Shoma 2026-12-20 13:29: common public material
+/* v7.445 (2026-12-20 13:29: common public material
    must display and work with no sync connection; only
    personal data is owner-only). With no connection config,
    a get/stat of a damplow-*.json material file goes to the
@@ -221,7 +226,7 @@ function relayReady(){ return !!relayCfg(); }
    sounds). Developer-only BGM and personal files are not
    on that list and come back 403, exactly as before. */
 const DAMPLOW_ASSET_BASE='https://damplow-bgm-stream.absol-lab.workers.dev/asset/';
-/* v7.458 (Shoma 2026-12-21 14:38): sound/video assets require a
+/* v7.458 (2026-12-21 14:38): sound/video assets require a
    registered-device session (33RPM form, anonymous 401). The
    token is shared with 33RPM via localStorage (same origin);
    start/plaza photos stay public on the Worker side. */
@@ -253,7 +258,7 @@ async function relayCall(op, name, content){
     if(!(op==='ping' || ((op==='get' || op==='stat') && asset) || (op==='put' && name==='damplow-feedback.json')))
       throw new Error('この端末では素材取得だけが使えます');
   }
-  /* v7.06 (Shoma 2026-12-16 11:26-11:27: the friend DID enter
+  /* v7.06 (2026-12-16 11:26-11:27: the friend DID enter
      the secret and sync was confirmed, yet no app sound;
      make every sound audible). Sync being OK only proves a
      small diary file round-trips. The sound material is
@@ -287,7 +292,7 @@ async function relayCall(op, name, content){
   if(!j || !j.ok){
     const fb=await assetFallback().catch(()=>null);
     if(fb) return fb;
-    throw new Error('中継エラー：'+((j && j.error) || 'unknown'));
+    throw new Error((j && j.error)==='unauthorized' ? 'リンクが更新されました。新しいリンクから開いてください。' : '中継エラー：'+((j && j.error) || 'unknown'));
   }
   return j;
 }
@@ -377,10 +382,12 @@ function relayClear(){
 function damplowGuestShareLink(){
   const c=relayCfg();
   if(!c || c.guest || !damplowPersonalVisible()) return '';
-  const payload=JSON.stringify({ url:c.url, secret:c.secret });
+  const guestSecret=relayGuestSecret();
+  if(!guestSecret) return '';
+  const payload=JSON.stringify({ url:c.url, secret:guestSecret });
   const b64=btoa(unescape(encodeURIComponent(payload)))
     .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-  /* v7.143 (Shoma 2026-12-17 21:16): the friend channel is
+  /* v7.143 (2026-12-17 21:16): the friend channel is
      pinned to a verified release (stable/index.html) while
      this owner build keeps updating experimentally. The
      friend link therefore points at stable/, never here. */
@@ -390,7 +397,7 @@ function damplowGuestShareLink(){
 async function damplowCopyGuestShareLink(){
   const st=$('sharelinkstat');
   const link=damplowGuestShareLink();
-  if(!link){ if(st) st.textContent='同期を設定してから作れます。'; return; }
+  if(!link){ if(st) st.textContent=relayGuestSecret()?'同期を設定してから作れます。':'先に友人用シークレットを入力して保存してください。'; return; }
   try{
     await navigator.clipboard.writeText(link);
     if(st) st.textContent='コピーしました。友人は開いたページをそのままホーム画面に追加してください。';
@@ -400,7 +407,7 @@ async function damplowCopyGuestShareLink(){
 }
 /* Owner install link: same fragment-carried key idea as the
    guest link, but it installs the OWNER config. It exists so
-   a fresh browser of Shoma's starts with the secret already
+   a fresh browser of 本人の starts with the secret already
    filled in, without embedding the secret in public code
    (which would hand personal sync to every visitor). Only a
    verified owner device can mint it, the receiving side
@@ -523,7 +530,7 @@ async function createDiary(data){
   return res.json();
 }
 
-/* v7.53 (Shoma 2026-12-17 11:29): Loading must not reach
+/* v7.53 (2026-12-17 11:29): Loading must not reach
    100% until sync and data load are complete. The relay
    secret is already installed (owner link), so no input is
    needed here: verify an unverified owner config, then run
@@ -552,7 +559,7 @@ async function syncNow(reason){
   syncRunning=true; setSyncStatus('syncing');
   syncPromise=(async()=>{
   try{
-    /* v7.137 (Shoma 2026-12-17 20:51: Loading stuck at 98%
+    /* v7.137 (2026-12-17 20:51: Loading stuck at 98%
        同期中…): the three files used to sync strictly one
        after another -- diary stat+get+put, then todo stat+get,
        then memo stat+get -- seven slow Apps Script relay round

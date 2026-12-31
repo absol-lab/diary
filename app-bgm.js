@@ -1,4 +1,4 @@
-/* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
+/* Damplow: split from index.html in v5.23 (2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 /* BGM tracks:
    - "Danube Incident" by Le 4 Mains, from audio.com
      https://audio.com/le-4-mains/audio/danube-incident-1
@@ -7,12 +7,12 @@
    - "Twin Peaks Theme - Instrumental" by Angelo Badalamenti, via audio.com
      https://audio.com/elena-perna/audio/spotifydowncom-twin-peaks-theme-instrumental
      License not stated (API: license "none", is_downloadable false).
-     Rights-ambiguous, so per Shoma's standing rule (2026-12-14) the audio
+     Rights-ambiguous, so per 本人の standing rule (2026-12-14) the audio
      itself is NOT in the public repo: it lives only in Drive
      (damplow-bgm-twinpeaks.json, same private relay folder as the startup
      sound) and is fetched through the relay with the device-held secret.
      Public code carries no Twin Peaks audio.
-   v5.38 (Shoma 2026-12-14): nine more tracks, same Drive-only rule
+   v5.38 (2026-12-14): nine more tracks, same Drive-only rule
    (all audio.com, license "none" per API; 64kbps base64 JSON in Drive,
    fetched through the relay; public code carries no audio for them):
    - "I Want You To Love Me" by Fiona Apple
@@ -48,10 +48,10 @@
      damplow-bgm-aimee-mann-save-me.json)
    Archive.org items carry no license statement either, so the same
    Drive-only rule applies. No paid sources were used.
-   v5.40 (Shoma 2026-12-14 22:56-23:05): eleven more tracks, same
+   v5.40 (2026-12-14 22:56-23:05): eleven more tracks, same
    Drive-only rule, no paid sources: The Bookhouse Boys / Dance of
    the Dream Man / Into the Night / Audrey's Dance (Angelo
-   Badalamenti; the archive.org collection Shoma named lists them,
+   Badalamenti; the archive.org collection 本人 named lists them,
    audio taken from archive.org item
    the-complete-twin-peaks-soundtrack-s1-2, MD5 verified);
    Funny How Time Slips Away (Elvis Presley, archive.org Elvis
@@ -61,35 +61,35 @@
    vocals removed by source separation); The Pink Panther Theme
    (Henry Mancini, archive.org worthastare item, MD5 verified);
    The Swan (Saint-Saens, archive.org Carnival of the Animals /
-   Bernstein item -- not the Ray Chen recording Shoma linked);
+   Bernstein item -- not the Ray Chen recording 本人 linked);
    August 10 (Julie Doiron, free YouTube upload; Bandcamp is paid
    and was not used).
-   v5.42 (Shoma 2026-12-15): Over the Rainbow (Instrumental)
+   v5.42 (2026-12-15): Over the Rainbow (Instrumental)
    (Judy Garland, audio.com mia-lucarelli
    judy-garland-somewhere-over-the-rainbow-lyrics-1, vocals
    removed by source separation; damplow-bgm-over-the-rainbow-
    instrumental.json in Drive, same Drive-only rule).
    Home and non-home screens now have separate track choices
    (settings -> BGM); leaving home cuts to the away track.
-   v5.36 (Shoma 2026-12-14): music switch button in the camera bar.
+   v5.36 (2026-12-14): music switch button in the camera bar.
    Tapping it lists the tracks; tapping a track switches to it
-   instantly -- no crossfade transition (v7.24, Shoma 2026-12-16;
+   instantly -- no crossfade transition (v7.24, 2026-12-16;
    the ~0.8s crossfade from v5.68 is gone). The chosen track is
    remembered on-device.
-   Autoplay + loop on open (Shoma 2026-12-13). If autoplay is blocked,
+   Autoplay + loop on open (2026-12-13). If autoplay is blocked,
    the first tap anywhere starts it. Sound only while viewing the world. */
 (function () {
   var bar = document.getElementById("hvCamBar");
   if (!bar) return;
   var TRACKS = window.DAMPLOW_BGM_TRACKS || [];
   if (!TRACKS.length) return;
-  /* v5.40: home / non-home zones (Shoma 22:56-23:04). Home choice
+  /* v5.40: home / non-home zones (22:56-23:04). Home choice
      keeps the old key; away has its own. One-time v5.40 placement:
      home = The Pink Panther Theme (23:01), away = I've Told Every
      Little Star (23:04, moved there). After that the settings BGM
      panel owns both choices. */
   var LS_TRACK = "damplow.bgmTrack", LS_TRACK_AWAY = "damplow.bgmTrackAway";
-  /* v5.59 (Shoma 2026-12-15 07:56): vocal versions that have an
+  /* v5.59 (2026-12-15 07:56): vocal versions that have an
      instrumental version were removed from the list; a saved
      home/away choice pointing at one moves to the instrumental. */
   var REMOVED_TRACKS = {
@@ -121,7 +121,7 @@
   var zone = (window.__hvWorldVisible === false) ? "away" : "home";
   var stopped = { home: false, away: false };
   function validId(id) { return TRACKS.some(function (t) { return t.id === id; }); }
-  /* v7.135 (Shoma 2026-12-17 20:13): shuffle playback, and
+  /* v7.135 (2026-12-17 20:13): shuffle playback, and
      an order button -- press it, then press albums and the
      songs line up in pressed order. Pure helpers first so
      the regression test can run them for real. */
@@ -149,7 +149,7 @@
     return q;
   }
   /* bgm-order-pure:end */
-  /* v7.139 (Shoma 2026-12-17 21:02): the list shows artist
+  /* v7.139 (2026-12-17 21:02): the list shows artist
      names only; pressing the blue artist bar pops that
      artist's songs out instantly. Searching opens matching
      groups by itself so found songs stay reachable. */
@@ -165,7 +165,7 @@
     return next;
   }
   /* bgm-artist-accordion-pure:end */
-  /* v7.241 (Shoma 2026-12-18 06:21): betcover!! and any
+  /* v7.241 (2026-12-18 06:21): betcover!! and any
      other devOnly track exist only in 開発者モード. Normal
      display / friend devices never see them in a list or
      search, never reach them by shuffle, order queue, a
@@ -190,7 +190,7 @@
     return fallback;
   }
   /* bgm-dev-only-pure:end */
-  /* v7.337 (Shoma 2026-12-18 17:54): every song carries a
+  /* v7.337 (2026-12-18 17:54): every song carries a
      normal and an instrumental version, chosen per track
      with a switch inside the one list row -- the same song
      is never listed twice. Only the chosen version is
@@ -322,7 +322,7 @@
     var savedAway = migrateId(rawSavedAway);
     if (savedAway && validId(savedAway)) { awayId = savedAway; localStorage.setItem(LS_TRACK_AWAY, savedAway); }
     else if (savedAway) localStorage.setItem(LS_TRACK_AWAY, awayId);
-    /* v5.87 (Shoma 13:38: erase a removed track without a
+    /* v5.87 (13:38: erase a removed track without a
        trace): purge cached data for any track no longer in
        the list -- old localStorage base64 copies here, and
        Cache Storage entries in purgeStaleTrackCache below.
@@ -377,7 +377,7 @@
     } catch (e) {}
   }
   var on = false, loadingId = null, loadingKey = null, listOpen = false;
-  /* v5.41 (Shoma 2026-12-14 23:42: switching music froze the map
+  /* v5.41 (2026-12-14 23:42: switching music froze the map
      and every settings control). Root causes, all leftovers:
      the track panel stayed open over the screen until the new
      track finished loading (seconds, from Drive); the multi-MB
@@ -390,7 +390,7 @@
      track that was playing, and tap-retry has a cooldown. */
   var loadPromise = null, lastFailAt = 0, lastFailId = null,
       lastFailKey = null;
-  /* v7.330 (Shoma 2026-12-18 17:31): while the next track is
+  /* v7.330 (2026-12-18 17:31): while the next track is
      loading, the track already sounding keeps playing. It is
      cut only in the same step the new track starts, with no
      crossfade. pendingFromId is that audible previous track
@@ -398,7 +398,7 @@
      picks); pendingToId is the track being prepared. */
   var pendingFromId = null, pendingToId = null, lastLoadError = "";
   var players = {}; /* id -> {audio, gain, routed, level, promise} */
-  /* v7.113 (Shoma 2026-12-17 18:34): the track just switched
+  /* v7.113 (2026-12-17 18:34): the track just switched
      away from stays resident (one extra player, bounded) so
      switching back is instant and a failed load can resume it. */
   var recentId = null;
@@ -411,14 +411,14 @@
   var audioUnlocked = !!window.__damplowBootAudioEl ||
     !!(window.__damplowBootMusic && window.__damplowBootMusic.wanted);
   var fadeTimer = null, fadeGen = 0;
-  /* v7.24 (Shoma 2026-12-16): track changes cut instantly.
+  /* v7.24 (2026-12-16): track changes cut instantly.
      There is deliberately no crossfade duration constant for
      track switching any more; selectTrack passes 0. fadeTo
      itself stays for ducking / stop / restore, which are not
      track changes. Regression check:
      workspace/damplow-bgm-instant-switch/check-bgm-instant-switch.js */
 
-  /* v5.46 jackets (Shoma 00:52): degraded 72px, 36px source,
+  /* v5.46 jackets (00:52): degraded 72px, 36px source,
      32 colours + speckle, stored in Drive image folder, shown
      at the right end of each track row. Danube Incident has no
      jacket found (iTunes/Deezer/MusicBrainz) -- note mark only. */
@@ -585,7 +585,7 @@
     return TRACKS[0];
   }
   function vol() { return (typeof bgmVol === "number" ? bgmVol : 0.55); }
-  /* v5.49 (Shoma 01:14): ducking used to be only a fadeTo({}) --
+  /* v5.49 (01:14): ducking used to be only a fadeTo({}) --
      `on` stayed true, so the global tap listener (and zone
      switches, pageshow, in-flight track loads) restarted the
      BGM on the very next touch while Godzilla was roaring.
@@ -597,12 +597,12 @@
     for (var k in duckSources) if (duckSources[k]) return true;
     return false;
   }
-  /* v7.322 (Shoma 2026-12-18 16:49): background playback
+  /* v7.322 (2026-12-18 16:49): background playback
      on/off, saved per device. ON: leaving the app keeps
      the BGM playing (audio-session hold + mediaSession
      so iOS treats it as real playback). OFF: leaving
      stops it, as before.
-     v7.461 (Shoma 2026-12-21 16:09): default OFF, both
+     v7.461 (2026-12-21 16:09): default OFF, both
      developer and public. Only a saved "1" is on, so a
      device that already chose keeps its choice and an
      unset device starts off. */
@@ -610,7 +610,7 @@
     try { return localStorage.getItem("damplow.bgmBackground.v1") === "1"; }
     catch (e) { return false; }
   }
-  /* v7.330 (Shoma 2026-12-18 17:33): the on/off moved from
+  /* v7.330 (2026-12-18 17:33): the on/off moved from
      settings > sound into the music panel itself, where
      tracks are picked. One setter for the panel buttons and
      HVBGM.setBackground; same per-device key, so the state
@@ -662,14 +662,14 @@
   var btn = document.createElement("button");
   btn.type = "button"; btn.className = "hv-kenney-btn win95-btn"; btn.id = "hvBgmBtn";
   btn.innerHTML = window.DamplowButtonIcons.html("bgm","tb17");
-  /* v7.222 (Shoma 2026-12-18 05:15): the new track may take
+  /* v7.222 (2026-12-18 05:15): the new track may take
      seconds to arrive (relay fetch / cache read / decode),
      and the panel closes on pick. Since v7.330 the previous
      track keeps sounding through that load, and the load must
      still be visible until playback starts
-     or fails. v7.236 (Shoma 06:12): not a spinning badge in
+     or fails. v7.236 (06:12): not a spinning badge in
      the corner -- on this screen the speaker itself darkens
-     along a circle. v7.237 (Shoma 06:13): the colour fills
+     along a circle. v7.237 (06:13): the colour fills
      in gradually, turning round the centre of the speaker
      icon like a pie being coloured slice by slice, until
      the whole speaker is coloured in one turn
@@ -736,7 +736,7 @@
     '<button type="button" id="hvBgmClose" aria-label="閉じる" style="width:20px;height:18px;padding:0;' +
     'font-family:inherit;font-size:12px;line-height:1;background:#c0c0c0;color:#000;cursor:pointer;' +
     'border:1px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080">×</button></div>' +
-    /* v7.285 (Shoma 2026-12-18 11:56): BGM volume bar at
+    /* v7.285 (2026-12-18 11:56): BGM volume bar at
        the very top of the house music panel, above search
        and the track list. It shares the one bgmVol value
        with settings > サウンド (setBgmVol saves it on the
@@ -759,7 +759,7 @@
     'background:#c0c0c0;color:#000;border:1px solid;border-color:#fff #000 #000 #fff;' +
     'box-shadow:inset 1px 1px 0 #dfdfdf,inset -1px -1px 0 #808080;' +
     '-webkit-touch-callout:none;user-select:none;touch-action:manipulation">オフ</button></div>' +
-    /* v7.333 (Shoma 2026-12-18 17:41): the needed parts of
+    /* v7.333 (2026-12-18 17:41): the needed parts of
        settings > sound also live here, where tracks are
        picked -- EQ (音質調節), sound on/off, manner-mode
        on/off -- folded away so the track list keeps its
@@ -1061,7 +1061,7 @@
     syncSoundSection();
     if (loadingEl) {
       if (lt) {
-        /* v7.239 (Shoma 06:14): the spinning mark itself sits
+        /* v7.239 (06:14): the spinning mark itself sits
            on the album jacket in the list below; this line is
            just the words. */
         loadingEl.innerHTML = '<span></span>';
@@ -1130,7 +1130,7 @@
       var cur = t.id === currentId();
       var qIndex = effectiveQueue().indexOf(t.id);
       var queued = qIndex >= 0 && (orderEditing || bgmMode === "order");
-      /* v7.239 (Shoma 06:14): グルグルはボタンの中のアルバム
+      /* v7.239 (06:14): グルグルはボタンの中のアルバム
          のところ -- the spinner sits on the album jacket at
          the right of the row, not in this left-hand mark.
          Only a track with no jacket keeps the mark spinner. */
@@ -1153,8 +1153,8 @@
         : kinds[0] === "instrumental" ? "インストのみ" : "通常のみ";
       if (!bothKinds && t.sub && t.sub !== "Instrumental")
         subLabel = t.sub + "・" + subLabel;
-      /* v7.366 (Shoma 2026-12-19 06:50): switch inside the card.
-         Shoma 2026-12-19 10:55: the two-button 通常/インスト
+      /* v7.366 (2026-12-19 06:50): switch inside the card.
+         本人 2026-12-19 10:55: the two-button 通常/インスト
          switch becomes one "Vo." button left of the jacket;
          pressing toggles vocal on (normal) / off
          (instrumental). Pressed + navy = vocal on, muted +
@@ -1285,7 +1285,7 @@
         /* v5.70: the moment the context starts running, pull any
            already-playing element into the era chain. */
         bgmCtx.onstatechange = function () {
-          /* v5.81 (Shoma 12:42): sound sometimes vanished until
+          /* v5.81 (12:42): sound sometimes vanished until
              the next tap. iOS moves the context to suspended /
              interrupted on route/session changes; nothing used
              to bring it back. React at once while visible. */
@@ -1327,7 +1327,7 @@
     ]);
   }
   function routePlayer(p) {
-    /* v5.71 (Shoma 2026-12-15 10:43: the muffle is not off,
+    /* v5.71 (2026-12-15 10:43: the muffle is not off,
        but the highs still pierce -- v5.70 retry did not fix
        it). Root rethink: the era lowpass itself is strong
        (fc 3.6kHz, Q 0.3: about -10dB at 3.6kHz, -17dB at
@@ -1500,7 +1500,7 @@
   function b64ToUrl(b64) {
     return b64ToBlob(b64).then(function (b) { return URL.createObjectURL(b); });
   }
-  /* v7.440 (Shoma 2026-12-19 23:29, Musilabo chat): BGM streams.
+  /* v7.440 (2026-12-19 23:29, Musilabo chat): BGM streams.
      Press a track and it starts at once: audio lives as mp3 files
      in a private R2 bucket behind the damplow-bgm-stream Worker,
      which honours Range requests, so playback begins while the
@@ -1530,9 +1530,9 @@
     } catch (e) {}
     return null;
   }
-  /* Audio session (Shoma 2026-12-20): every track needs a
+  /* Audio session (2026-12-20): every track needs a
      registered-device session token issued by musilabo-public
-     (only Shoma and Shuta devices can register; registration UI
+     (only 本人 and Shuta devices can register; registration UI
      lives in 33RPM その他 > 音源の端末登録). Same origin, so the
      token in localStorage is shared between the two apps. A
      device holding the relay secret auto-registers as owner.
@@ -1579,7 +1579,7 @@
             if (!res.ok || !j || !j.ok) throw new Error("enroll");
             try {
               localStorage.setItem(AUDIO_SESSION_KEY, token);
-              localStorage.setItem("audio.session.user.v1", j.user || "shoma");
+              localStorage.setItem("audio.session.user.v1", j.user || "owner");
             } catch (e) {}
             return true;
           });
@@ -1626,7 +1626,7 @@
                : loadDanubeEmbedded();
     });
   }
-  /* v5.60 (Shoma 2026-12-15 07:57: no sound for the first
+  /* v5.60 (2026-12-15 07:57: no sound for the first
      while after opening, BGM and Video Player both). Root
      causes found: (1) a track is 1.7-3.7MB of base64 and
      localStorage quota silently refused most cache writes,
@@ -1701,7 +1701,7 @@
         return loadRelayTrackUncached(track);
       });
     }).catch(function () {
-      /* v7.05 (Shoma 2026-12-16 11:21: no app sound on the
+      /* v7.05 (2026-12-16 11:21: no app sound on the
          friend's phone): a device without the relay secret
          (normal link, not the guest link) can never fetch a
          file track, and the failure left the app silent.
@@ -1969,7 +1969,7 @@
   }
 
   /* ---------- play / switch / stop ---------- */
-  /* v7.330 (Shoma 2026-12-18 17:31): loading must not be
+  /* v7.330 (2026-12-18 17:31): loading must not be
      silence. Keep the audible previous track sounding while
      the next one is fetched/decoded, then cut it in the same
      step the new track starts. This replaces the v7.113
@@ -2161,7 +2161,7 @@
     var fromId = pendingFromId;
     var wasPlaying = !!fromId;
     sync();
-    /* v7.24 (Shoma 2026-12-16): no transition on track change.
+    /* v7.24 (2026-12-16): no transition on track change.
        0ms -- once loaded, the old track stops and the chosen
        one sounds at full level in the same step. */
     return startTrack(id, 0).then(function (st) {
@@ -2353,7 +2353,7 @@
       sync();
     },
     openList: function () { setList(true); },
-    /* v5.47/v5.49 Godzilla (Shoma 01:02, 01:14): the roar cuts
+    /* v5.47/v5.49 Godzilla (01:02, 01:14): the roar cuts
        the BGM hard -- a slow fade has no tension -- and the
        duck is held as state so taps cannot restart it. The
        Video Player shares this through its own source name,
@@ -2366,7 +2366,7 @@
       }
     },
     setWorldVisible: function (v) { setWorldVisible(v); },
-    /* v7.06 (Shoma 11:26-11:27): secret entered and sync
+    /* v7.06 (11:26-11:27): secret entered and sync
        confirmed on the friend's phone, still no sound.
        Boot had already failed / fallen back before the
        secret existed and nothing retried. Clear the fail
@@ -2467,7 +2467,7 @@
     if (!bgBackground()) suspendBgm(true);
   });
   window.addEventListener("pageshow", resumeBgm);
-  /* v7.463 (Shoma 2026-12-21 17:20): opening the app must
+  /* v7.463 (2026-12-21 17:20): opening the app must
      not stop Apple Music (2026-12-11/12 rule). On the
      developer straight-in path there is no START tap, so
      BGM starts OFF and only an explicit music tap starts
@@ -2527,7 +2527,7 @@
      switching are never fought. */
   var healing = false;
   function healAudio() {
-    /* v6.93 (Shoma 10:24/10:28: app-wide sound gone,
+    /* v6.93 (10:24/10:28: app-wide sound gone,
        sounds coming and going): the watchdog only
        repaired a suspended context or a paused element.
        A track left PLAYING at level 0 (duck fade that

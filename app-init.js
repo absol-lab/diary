@@ -1,4 +1,4 @@
-/* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
+/* Damplow: split from index.html in v5.23 (2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= init ================= */
 (function init(){
@@ -51,7 +51,7 @@
   if(!window.__damplowBoot) checkForUpdate();
 })();
 
-/* v7.267 (Shoma 2026-12-18 09:38, urgent): PC operation.
+/* v7.267 (2026-12-18 09:38, urgent): PC operation.
    Number keys 1-7 switch the bottom taskbar tabs (only the
    visible ones, in order), Esc closes an open sheet. Typing
    in a field is never hijacked. Nav buttons also get a

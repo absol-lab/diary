@@ -1,4 +1,4 @@
-/* Human Voyager page (v7.555, Shoma 2026-12-29
+/* Human Voyager page (v7.555, 2026-12-29
    「damphouseの中に君のページ作ればいいと思う」).
    Lazy-loaded with app-hvpage.js on first entry, like charm.
    Design language is Damphouse's own: win95 grey faces, bevels,
@@ -136,9 +136,9 @@
 #view-hvpage .tl-card h3{font-size:19px;margin:3px 0 2px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
 #view-hvpage .tl-maker{color:#000080;font-size:12px;margin-bottom:7px}
 #view-hvpage .tl-what{font-size:14px;line-height:1.75}
-#view-hvpage .tl-shoma{font-size:12.5px;color:#404040;line-height:1.7;margin-top:8px;
+#view-hvpage .tl-owner{font-size:12.5px;color:#404040;line-height:1.7;margin-top:8px;
   border-top:1px dashed #808080;padding-top:8px}
-#view-hvpage .tl-shoma b{color:#000;font-weight:600}
+#view-hvpage .tl-owner b{color:#000;font-weight:600}
 #view-hvpage .tl-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 #view-hvpage .tl-chip{font-size:11px;border-radius:0;padding:3px 10px;border:1px solid #808080;color:#404040;background:#dfdfdf}
 #view-hvpage .tl-chip.frontier{background:#d9a441;color:#191204;border-color:#8a6414;font-weight:700}

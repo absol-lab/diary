@@ -103,7 +103,7 @@ body{ padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
 .az-fav svg{width:19px;height:19px;display:block}
 .az-fav.on{color:var(--accent);border-color:var(--accent)}
 .az-fav.on svg{fill:currentColor}
-/* ===== v5.12: old-Windows (95) UI (Shoma 2026-12-14) =====
+/* ===== v5.12: old-Windows (95) UI (2026-12-14) =====
    Grey bevels, navy title bars, sunken fields, raised buttons
    that sink when pressed, taskbar + start + clock. CSS only,
    no image assets. Readability first: body text stays >=12.5px
@@ -288,7 +288,7 @@ header.top .topcount, #verbadge{ color:#222; font-family:var(--win-font); }
 .win95-start-sep{ height:0; margin:3px 4px;
   border-top:1px solid var(--win-shadow); border-bottom:1px solid var(--win-light); }
 body{ padding-bottom:calc(52px + env(safe-area-inset-bottom, 0px)); }
-/* v5.13 (Shoma, SimCity 2000 reference): UI was too clean.
+/* v5.13 ( SimCity 2000 reference): UI was too clean.
    Bitmap-style font, no font smoothing, crisp-edge icons --
    low-resolution pixel feel, readability kept. */
 header.top, .hv-card, #pillnav, .win95-window, .sheet, .pillrow{
@@ -312,7 +312,7 @@ input[type=text], input[type=search], input[type=date], textarea, select{
   box-shadow:inset 1px 1px 0 var(--win-dark);
   background:#fff; color:#000; font-family:var(--win-font);
 }
-/* v5.13 (Shoma): ALL tabs/screens unified Win95/SimCity2000.
+/* v5.13 : ALL tabs/screens unified Win95/SimCity2000.
    Old dark wood themes + round buttons retired by variable
    override; function untouched. */
 body[data-theme]{
@@ -427,7 +427,7 @@ button{ border-radius:0 !important; }
   box-shadow:inset 1px 1px 0 var(--win-hi), inset -1px -1px 0 var(--win-shadow);
 }
 
-/* ===== v5.14 (Shoma): UI still too clean =====
+/* ===== v5.14 : UI still too clean =====
    DotGothic16 is a 16px bitmap design: at 12.5px on a 3x
    screen the dot grid scales non-integer and blurs. UI text
    now sits on the 16px grid (1 dot = 3 device px, crisp),
@@ -447,7 +447,7 @@ header.top .pxicon{ width:22px; height:22px; }
 .win95-val, .hv-res-val{ font-size:16px; }
 #hvHomeSettings .win95-btn{ min-height:32px; }
 header.top .topcount, #verbadge{ font-size:16px; }
-/* v5.16 header margin, root fix. Measured on Shoma's
+/* v5.16 header margin, root fix. Measured on 本人の
    screenshots (1179x2556, 393x852@3): safe-area edge 59pt,
    iOS 26 Liquid Glass blur fades ~33pt below it (to ~92pt),
    no CSS/meta opt-out while black-translucent draws page
@@ -564,7 +564,7 @@ body{ padding-bottom:calc(48px + env(safe-area-inset-bottom, 0px)); }
   box-shadow:inset var(--px) var(--px) 0 var(--win-hi),
              inset calc(-1*var(--px)) calc(-1*var(--px)) 0 var(--win-shadow); }
 #hvWorldCanvas{ image-rendering:pixelated; image-rendering:crisp-edges; }
-/* v5.18 (Shoma 16:33): old-font text remained in places
+/* v5.18 (16:33): old-font text remained in places
    (Todo/diary headings, Drive save, calendar, material
    encyclopedia...). Root was --uifont being the smooth
    system stack plus body inheriting the mincho setting.
@@ -575,7 +575,7 @@ body{ padding-bottom:calc(48px + env(safe-area-inset-bottom, 0px)); }
 button, input, select, textarea, optgroup { font-family: var(--uifont); }
 
 
-/* v5.28 (Shoma 2026-12-14 20:52): faint teal margins at the
+/* v5.28 (2026-12-14 20:52): faint teal margins at the
    left/right of the home world screen are not needed, and
    neither is the "Human Voyager - 世界" title bar. The
    world window now runs edge to edge and the freed title
@@ -584,7 +584,7 @@ button, input, select, textarea, optgroup { font-family: var(--uifont); }
 .hv-col .hv-card{ margin-bottom:0; }
 
 /* ===== v5.34: Miles / SimCity 2000 texture, dissected again
-   (Shoma 2026-12-14 21:16: lowering the pixel count alone
+   (2026-12-14 21:16: lowering the pixel count alone
    made it monotone and too clean; even the flat areas are
    slightly disordered in the reference).
    What the reference actually is: pre-rendered small pictures
@@ -664,7 +664,7 @@ header.top .appsub, .win95-title,
   text-shadow:1px 1px 0 rgba(110,110,110,.55); }
 .win95-title{ text-shadow:1px 1px 0 rgba(0,0,40,.8); }
 
-/* ===== v5.40 thick frame (Shoma 2026-12-14 22:48, Miles Buckle
+/* ===== v5.40 thick frame (2026-12-14 22:48, Miles Buckle
    SimCity 2000 reference): left toolbar, right + bottom scrollbars.
    The canvas fills the content box, so the world shrinks by the
    frame instead of sliding under it. ===== */
@@ -698,7 +698,7 @@ header.top .appsub, .win95-title,
   box-shadow:inset 1px 1px 0 #000; }
 #hvSurveilUI{ inset:6px 18px 18px 28px !important; }
 
-/* ===== v5.40 settings text (Shoma 22:51: horizontally squeezed).
+/* ===== v5.40 settings text (22:51: horizontally squeezed).
    DotGothic16 is a 16px-grid face; 16.32px/15.2px sizes scale every
    glyph off-grid and read as compressed. Pin settings text to the
    grid and let the value wrap instead of crushing the label. ===== */
@@ -713,7 +713,7 @@ header.top .appsub, .win95-title,
 .panelnav .pttl, .setlabel, .seg, .groupcard, .setbox{
   font-size:16px; letter-spacing:0; }
 
-/* ===== v5.42 settings row padding (Shoma 2026-12-15 00:16:
+/* ===== v5.42 settings row padding (2026-12-15 00:16:
    row text sat hard against the left/right edges). Rows carry
    their own side padding now; gap widens icon-label and
    value-chevron spacing too. ===== */
@@ -721,7 +721,7 @@ header.top .appsub, .win95-title,
 .pillrow{ padding-left:26px; padding-right:26px; }
 .srow, .pillrow{ gap:14px; }
 
-/* ===== v5.44 world frame, no fakes (Shoma 2026-12-15 00:31,
+/* ===== v5.44 world frame, no fakes (2026-12-15 00:31,
    layout 00:33 with SimCity 2000 reference): the decorative
    left icon column and the right/bottom fake scrollbars are
    gone (bars only; the frame stays). The world runs to the
@@ -756,7 +756,7 @@ header.top .appsub, .win95-title,
   padding-top:8px; overflow-wrap:anywhere; }
 .hv-strip .hv-calbtn{ margin-left:0; justify-content:center; }
 
-/* ===== v5.45 SC2000 format (Shoma 2026-12-15 00:35) + camera
+/* ===== v5.45 SC2000 format (2026-12-15 00:35) + camera
    leftover fix (00:38: camera dead again after the toolbar
    arrived). The toolbar box itself must never eat touches:
    only its buttons/inputs take pointer events, everything
@@ -861,7 +861,7 @@ header.top .appsub, .win95-title,
 .hv-vp-btn:active{ border-color:#000 #fff #fff #000; background:#b0b0b0; }
 .hv-vp-note{ padding-top:6px; font-size:14px; }
 
-/* ===== v5.46 (Shoma 2026-12-15 00:52-00:59) ===== */
+/* ===== v5.46 (2026-12-15 00:52-00:59) ===== */
 /* left toolbar: vertical column, two icons wide */
 .hv-room-controls{ width:70px; }
 .hv-cam-bar{ grid-template-columns:repeat(2,1fr); }
@@ -898,7 +898,7 @@ header.top .appsub, .win95-title,
 .hv-vp{ left:auto; right:8px; top:calc(env(safe-area-inset-top,0px) + 96px);
   transform:none; width:min(64vw,300px); }
 .hv-vp.hv-vp-wide{ width:min(96vw,640px); }
-/* v6.92 (Shoma 10:16): the film was not moving.
+/* v6.92 (10:16): the film was not moving.
    Pixelated scaling takes the video off Safari's
    hardware compositing path, same as the loading
    movie filter did (v6.89) -- plain video only. */
@@ -906,7 +906,7 @@ header.top .appsub, .win95-title,
 .hv-vp-side{ gap:3px; }
 .hv-vp-sbtn{ width:30px; height:30px; padding:3px; }
 
-/* ===== v5.51 (Shoma 2026-12-15 01:24): the left icon column
+/* ===== v5.51 (2026-12-15 01:24): the left icon column
    overlapped the SC2000 strip and hid File / TORIDE. The strip
    rows get fixed heights (28px menu + 30px info) and the
    toolbar starts below them. Map screen already stacks its
@@ -915,7 +915,7 @@ header.top .appsub, .win95-title,
 .hv-scstrip .sc-infostrip{ height:30px; box-sizing:border-box; }
 .hv-room-controls{ top:66px; max-height:calc(100% - 74px); }
 
-/* ===== v5.52 (Shoma 2026-12-15 01:25-01:27) =====
+/* ===== v5.52 (2026-12-15 01:25-01:27) =====
    Panels open in the empty right-hand space, never under the
    left toolbar. The SC2000 strip is slim like the reference.
    Texture: honestly, v5.34's dither pair (#c6/#ba) and 1px
@@ -1035,7 +1035,7 @@ header.top .topcount, #pillnav button,
   background:var(--tex-face) !important; }
 .hv-room-controls{ background-position:17px 83px,17px 83px,17px 83px,17px 83px,17px 83px,17px 83px,17px 83px,17px 83px,0 1px; }
 
-/* ===== v5.65 F方式 (Shoma 2026-12-15 09:02): designed at low
+/* ===== v5.65 F方式 (2026-12-15 09:02): designed at low
    resolution, not degraded from modern. Win95 face is flat
    #c0c0c0; checker was desktop pattern / disabled dither, never
    the window face. Two-step bevel (outer white/black, inner
@@ -1192,7 +1192,7 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
 .sc-disaster-item:active{ background:#000080; color:#fff; }
 .sc-disaster-item:disabled{ opacity:.45; cursor:not-allowed; }
 
-/* v6.05 landscape (Shoma 2026-12-15 17:41): rotated, the
+/* v6.05 landscape (2026-12-15 17:41): rotated, the
    portrait bands ate the short height and the content was
    squeezed with dead space below. In landscape the header
    and taskbar slim down, side safe areas are honoured, and
@@ -1213,15 +1213,15 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
   .sheet{ max-height:calc(100dvh - 16px); overflow-y:auto; }
 }
 
-/* v6.75 (Shoma 08:34): video player 1/3-1/4 size,
+/* v6.75 (08:34): video player 1/3-1/4 size,
    top-left of the screen, like a small news window.
    Side buttons / seek / transport hide at this size;
    title bar (drag + close) and the film stay. */
-/* v6.84 (Shoma 09:43 screenshot): embedded top
+/* v6.84 (09:43 screenshot): embedded top
    right over the info strip; app-sc2000.js anchors
    it to the strip in the city, this is the corner
    it keeps elsewhere. */
-/* v7.238 (Shoma 06:16): opened from the left toolbar
+/* v7.238 (06:16): opened from the left toolbar
    button, the player starts a bit larger (was
    min(39vw,150px)); the city anchor still sets its
    own inline width, so the permanent city player
@@ -1237,7 +1237,7 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
 .hv-vp-body{ padding:2px; }
 .hv-vp-side,.hv-vp-seekrow,.hv-vp-btns,.hv-vp-note{ display:none; }
 
-/* v6.80 (Shoma 08:58 screenshot): the teal band between the
+/* v6.80 (08:58 screenshot): the teal band between the
    world frame and the pill tabs (~94pt on his iPhone) was
    empty desktop background. .hv-col height was
    100dvh - header - 54px - safe-bottom, but 100dvh on the
@@ -1252,7 +1252,7 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
 @media (orientation:landscape) and (max-height:500px){
   #view-home .hv-col{bottom:calc(42px + env(safe-area-inset-bottom, 0px))}}
 
-/* ===== v6.91 (Shoma 10:10-10:12): Video Player permanent
+/* ===== v6.91 (10:10-10:12): Video Player permanent
    at the city top right. The info/status rows reserve
    its width and pack their text to the left, so nothing
    runs under it. In the city it cannot be dragged or
@@ -1278,7 +1278,7 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
 
 .hv-vp.hv-vp-city{ box-sizing:border-box; }
 
-/* v7.141 (Shoma 2026-12-17 21:06): one press on the
+/* v7.141 (2026-12-17 21:06): one press on the
    Video Player lists up the film clips, a double
    click plays. Side buttons stay above the picture.
    The list drops
@@ -1315,14 +1315,13 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
   border:1px solid; border-color:#808080 #fff #fff #808080; }
 .hv-vp-list-title{ flex:1; min-width:0; white-space:nowrap;
   overflow:hidden; text-overflow:ellipsis; }
-/* v7.238: no list button in the title bar (Shoma 06:16). */
+/* v7.238: no list button in the title bar (06:16). */
 
-/* ===== v7.222 (Shoma 2026-12-18 05:15): BGM loading =====
+/* ===== v7.222 (2026-12-18 05:15): BGM loading =====
    Picking a track cuts the old one at once, but the new track
    can take seconds to arrive; show the load until it plays.
-   v7.236 (Shoma 06:12): no spinning badge in the corner. The
-   speaker itself darkens along a circle. v7.237 (Shoma
-   06:13): colour fills in gradually round the centre of the
+   v7.236 (06:12): no spinning badge in the corner. The
+   speaker itself darkens along a circle. v7.237 (06:13): colour fills in gradually round the centre of the
    speaker icon -- a navy sector grows slice by slice over
    the speaker silhouette until it is fully coloured, then
    repeats (sector painted in app-bgm.js paintShade). */
@@ -1342,7 +1341,7 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
 @media (prefers-reduced-motion: reduce){
   .hv-bgm-spinner{ animation-duration:1.8s; animation-iteration-count:1; }
 }
-/* v7.239 (Shoma 2026-12-18 06:14): inside the music button's
+/* v7.239 (2026-12-18 06:14): inside the music button's
    list, the spinning mark sits on the album jacket itself --
    a dark veil over the 44px jacket with the spinner centred
    on it. Same in the settings BGM list. */
@@ -1355,7 +1354,7 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
   background:rgba(0,0,0,.45); pointer-events:none; }
 .hv-bgm-jacket-spin .hv-bgm-spinner{ width:22px; height:22px;
   border-width:3px; vertical-align:0; }
-/* v7.366 (Shoma 2026-12-19 06:50): the 通常/インスト switch
+/* v7.366 (2026-12-19 06:50): the 通常/インスト switch
    lives inside each song card, not between cards. One bordered
    face holds title, author, jacket and the switch row. */
 .hv-bgm-track-card{ display:flex; align-items:center; gap:8px;
@@ -1374,7 +1373,7 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
   line-height:1.35; cursor:pointer;
   -webkit-touch-callout:none; user-select:none;
   touch-action:manipulation; }
-/* Shoma 2026-12-19 10:55: one "Vo." button left of the
+/* 2026-12-19 10:55: one "Vo." button left of the
    jacket toggles vocal on/off. On = navy face, pressed in.
    Off = grey face, muted letters, a slash through them. */
 .hv-bgm-vo-btn{ position:relative; flex:0 0 auto;
@@ -1411,7 +1410,7 @@ input[type=range]::-webkit-slider-runnable-track{ background:#d8d0b8; }
   margin:0; padding:0; background:transparent !important;
   color:inherit !important; border:0; box-shadow:none; }
 
-/* v7.265: Shoma-supplied GPT button icons. The artwork is
+/* v7.265: 本人-supplied GPT button icons. The artwork is
    transparent; the existing grey Win95 face stays visible. */
 .damplow-btn-icon{display:block;object-fit:contain;image-rendering:pixelated;pointer-events:none;-webkit-user-drag:none;user-select:none}
 /* v7.276: control icons must stay readable on iPhone 12; the
@@ -1422,7 +1421,7 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
 #simCity .sc-anomaly-icon{width:31px;height:31px;margin:auto}
 #simCity .sc-weapon-icon{width:42px;height:42px;margin:auto}
 
-/* v7.288 (Shoma 2026-12-18 12:41): settings rows had grown
+/* v7.288 (2026-12-18 12:41): settings rows had grown
    loose and labels such as 画面の質感 / サウンド wrapped
    against long values. Phone widths only: compact rows,
    icons, cards and controls; labels never wrap, values stay
@@ -1473,7 +1472,7 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
   #view-settings .syncstat{font-size:13px;line-height:1.4}
 }
 
-/* v7.267 (Shoma 2026-12-18 09:38, urgent): PC layout.
+/* v7.267 (2026-12-18 09:38, urgent): PC layout.
    Same design, functions and models; only the wide-screen
    arrangement changes. Below 900px nothing here applies,
    so the iPhone layout is byte-for-byte the old behaviour. */
@@ -1513,7 +1512,7 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
   :where(body) main, .mn-col, header.top .toprow{ max-width:1360px; }
 }
 
-/* v7.308 (Shoma 2026-12-18 14:07): i button + info panel
+/* v7.308 (2026-12-18 14:07): i button + info panel
    deleted. Date/time and Toride weather/temperature/
    humidity moved into the Damphouse top strip as a sunken
    two-line field (slight bevel, same family as the other
@@ -1536,7 +1535,7 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
 .hv-scstrip .hv-top-env #hvDateLine,
 .hv-scstrip .hv-top-env #hvEnvLine{
   display:block; white-space:nowrap; overflow:hidden; }
-/* v7.502 (Shoma 2026-12-22 00:48): weather cloud beside
+/* v7.502 (2026-12-22 00:48): weather cloud beside
    Damphouse stayed at the slim-strip size (22x16, glyph
    15px) after the world strip grew to 34px in v7.308.
    Box 32x28, glyph 24px = left-toolbar icon size.
@@ -1546,7 +1545,7 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
 .hv-room-controls{ top:58px; max-height:calc(100% - 66px); }
 #hvSliderBox{ top:58px; max-height:calc(100% - 66px); }
 
-/* v7.309 (Shoma 2026-12-18 14:08): format unification,
+/* v7.309 (2026-12-18 14:08): format unification,
    adopted preview = the earlier P, NOT the strong-bevel P.
    Eight screens (charm / Todo / memo / money / update
    history / display texture / credits / Damphouse settings)
@@ -1726,7 +1725,7 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
   /* v7.353: padding must be overridden too -- app.css
      .sheetbtn padding:15px inside the fixed 36px height
      left a ~4px content box and pushed the label onto
-     the bottom edge (Shoma 2026-12-18 23:20). */
+     the bottom edge (2026-12-18 23:20). */
   #bellpanel .sheetbtn{ height:36px; min-height:36px; margin-top:8px;
     padding:0 14px; display:flex; align-items:center;
     justify-content:center; white-space:nowrap;
@@ -1774,13 +1773,13 @@ img.pxicon,img.damplow-btn-icon,#pillnav img,.hv-cam-bar img,header.top img{filt
   #hvHomeSettings input[type=range]{ height:18px; }
 }
 
-/* v7.465 (Shoma 2026-12-21 17:38, via Arcanum chat): gold-and-brown
+/* v7.465 (2026-12-21 17:38, via Arcanum chat): gold-and-brown
    mode trial. Arcanum's Windows-style gold/brown was judged
    terrible (glaring gold title bar, oversized parts, overflowing
    text), so here only the colours change: Damplow's existing
    Win95 form, sizes and dot icons stay exactly as they are.
    Van Dyke brown dark-brown face and desktop (v7.466,
-   Shoma: v7.465 looked yellowed), gold only as a restrained
+   本人: v7.465 looked yellowed), gold only as a restrained
    accent, muted parchment paper. Default off;
    toggled in settings (body.gbmode). Photos/images untouched. */
 body.gbmode{
@@ -1840,13 +1839,13 @@ body.gbmode .calcell{
   background:#e9dfcd !important; background-image:none !important;
   color:#2a1b10 !important; }
 
-/* v7.468 (Shoma 2026-12-21 17:51-17:52): not bad, but the white
+/* v7.468 (2026-12-21 17:51-17:52): not bad, but the white
    edges stand out; the image he has is a chocolate bar. Every
    hardcoded Win95 white bevel (#fff/#dfdfdf/#808080) in
    ui.css/app.css/charm.css/index.html is remapped below to
    chocolate browns (generated by
    damplow-gold-brown/gen-chocolate-edge.py, direction kept),
-   v7.469 (Shoma 2026-12-21 18:06-18:08): first no lattice,
+   v7.469 (2026-12-21 18:06-18:08): first no lattice,
    then what if there is more? The lattice amount is now an
    adjustment bar directly under the mode toggle in settings:
    0 none, 100 the v7.468 amount, 200 denser and stronger.
@@ -1981,8 +1980,7 @@ body.gbmode #view-packing .packingrow.done .packingname{ color:#b89a72 !importan
    left edge in the same dark groove colour, check border
    stays the brighter muted cream instead of dull brown. */
 body.gbmode #view-packing .packingrow::after{ background:#241610; }
-/* v7.499 normal-mode packing rows are ordinary grey (Shoma
-   2026-12-22 00:07: gold-brown rows read well, normal teal rows
+/* v7.499 normal-mode packing rows are ordinary grey (2026-12-22 00:07: gold-brown rows read well, normal teal rows
    sink; "普通に灰色でええんちゃうかな", adopted 00:25).
    Rows were transparent on teal; now opaque Win95 grey faces
    with black names, dark-grey check/x, mid-grey divider.
@@ -2025,7 +2023,7 @@ body:not(.gbmode) #view-packing .packingreset{
 body.gbmode .hv-scstrip .hv-top-env{
   background:#3d2a1a !important; background-image:none !important;
   color:#efe3d0 !important; }
-/* v7.471 opaque surfaces (Shoma 2026-12-21 18:58-18:59):
+/* v7.471 opaque surfaces (2026-12-21 18:58-18:59):
    diary cards looked translucent with the lattice showing
    through; Todo's opaque rows are the standard. The lattice
    stays on the desktop ground only. Cards, rows and parts are
@@ -2123,8 +2121,7 @@ body.gbmode .textin, body.gbmode .win95-val, body.gbmode .hv-res-val{
 /* v7.469 end lattice slider brown edge */
 /* v7.466 end gold-brown mode */
 
-/* v7.479 adopted all 17 toolbar/memo icons; v7.481 (Shoma
-   2026-12-21 21:57 "the control one and such look tiny in the
+/* v7.479 adopted all 17 toolbar/memo icons; v7.481 (2026-12-21 21:57 "the control one and such look tiny in the
    preview, why?"): the 147px material carried 12-22px of
    transparent margin, so the artwork itself was only about
    22x23px in the app. The material is now trimmed to the
@@ -2152,8 +2149,7 @@ img.memo17{ display:block; object-fit:contain;
 .msearchpill img.memo17{ width:22px; height:22px; flex:0 0 auto; }
 .mroundbtn, .mcomposebtn{ overflow:hidden; }
 
-/* v7.475 frameless standalone operation icons (Shoma
-   2026-12-21 21:28, diary header screenshot): when an icon
+/* v7.475 frameless standalone operation icons (2026-12-21 21:28, diary header screenshot): when an icon
    stands alone in whitespace and reads as an object by
    itself (diary year-switch / magnifier in the header, the
    new-entry paper-and-pencil floating at bottom right,
@@ -2186,7 +2182,7 @@ body.gbmode .tdbackbar .tdiconbtn{
   opacity:.65;
 }
 
-/* v7.510 (Shoma 2026-12-23 14:02, via 33RPM chat: bell etc.
+/* v7.510 (2026-12-23 14:02, via 33RPM chat: bell etc.
    smaller, align to Arcanum; other apps too): header form
    transplanted from Arcanum source (zukan artists/index.html
    v5.82.370 win form): toprow padding safe+2/7/2 gap4,
@@ -2219,7 +2215,7 @@ header.top .appsub{ color:#6b4e00; }
   content:''; position:absolute; inset:-4px -2px; }
 body.gbmode header.top{ border-bottom-color:#2a1b10; }
 
-/* v7.518 header sharpness (Shoma 2026-12-24 05:53 via 33RPM:
+/* v7.518 header sharpness (2026-12-24 05:53 via 33RPM:
    header not improved, version hard to read, probably other
    apps too): the small header text was set in the pixel
    win-font at 11/10/9px, so LIFE ATLAS / diary count /
