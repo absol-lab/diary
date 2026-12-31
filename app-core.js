@@ -1,6 +1,6 @@
-/* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
+/* Damplow: split from index.html in v5.23 (2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
-/* v6.97 (Shoma 2026-12-16 10:45): long-press copy eliminated
+/* v6.97 (2026-12-16 10:45): long-press copy eliminated
    on every screen. CSS in index.html kills the iOS callout and
    selection; this also stops the context menu / selection /
    image drag on every surface. */
@@ -269,7 +269,7 @@ function mergeData(local, remote){
 let sheetCloseTimer = null;
 let sheetPendingResolve = null; /* v5.46: outside tap closes; a pending confirm resolves as cancel */
 function openSheet(html){
-  /* v7.63 (Shoma 2026-12-17 11:48): any sheet over Damphouse
+  /* v7.63 (2026-12-17 11:48): any sheet over Damphouse
      pauses its render loop, so the sheet itself stays
      responsive; closeSheet resumes it. */
   try{ if(window.HVWorld && HVWorld.setActive) HVWorld.setActive(false); }catch(e){}
@@ -285,7 +285,7 @@ function closeSheet(){
     document.body.classList.remove('boot-feedback-open');
     try{ if(window.__damplowBootFeedbackClosed) window.__damplowBootFeedbackClosed(); }catch(e){}
   }
-  /* v7.63 (Shoma 2026-12-17 11:48): sheets pause the Damphouse
+  /* v7.63 (2026-12-17 11:48): sheets pause the Damphouse
      render loop (see openNotices placeholder); closing hands
      the main thread back to the world if home is showing. */
   try{
@@ -300,7 +300,7 @@ function closeSheet(){
   sheetCloseTimer = setTimeout(function () { ov.classList.remove('open'); ov.classList.remove('closing'); const sh=$('sheet'); sh.innerHTML=''; sh.classList.remove('dpwheel-sheet'); sh.classList.remove('dppick-sheet'); sh.style.transform=''; sheetCloseTimer = null; }, 250);
 }
 
-/* v7.539 (Shoma 2026-12-26): bottom-sheet wheel picker,
+/* v7.539 (2026-12-26): bottom-sheet wheel picker,
    transplanted from Popcorn's sort sheet source (.recpick:
    180px drum, 36px rows, 72px padding, gold band, grab,
    title left / 完了 right, backdrop tap cancels) -- not a
@@ -309,7 +309,7 @@ function closeSheet(){
    between the gold lines is the selection; 完了 confirms,
    backdrop tap cancels without applying. */
 
-/* v7.548 (Shoma 2026-12-28, all-apps audit): every bottom sheet
+/* v7.548 (2026-12-28, all-apps audit): every bottom sheet
    closes by pulling it down; there is no 閉じる button (backdrop
    tap + pull-down are enough). Drag starts from the grab bar /
    header zone, or from non-interactive areas while the sheet is
@@ -464,7 +464,7 @@ document.addEventListener('touchstart', function(){}, { passive:true }); /* enab
 const scrollSave={}, scrollWanted={};
 let flashEntryId=null, flashMemoId=null;
 /* ===== v5.74: every window drags by its blue title bar =====
-   Shoma 2026-12-15: expanding a window pushed its close button
+   本人 2026-12-15: expanding a window pushed its close button
    off-screen and it could not be closed; drag the blue part to
    move it, for every window of this kind. One delegated handler
    covers all of them (world win95 windows, Video Player, music
@@ -571,7 +571,7 @@ let flashEntryId=null, flashMemoId=null;
   window.HVClampWindows = clampAll;
 })();
 
-/* v5.80 (Shoma 2026-12-15 12:27): the boot screen was carrying
+/* v5.80 (2026-12-15 12:27): the boot screen was carrying
    modules the first screen never shows. Assets (~142KB), charm
    (~398KB + CSS), city (~104KB) and notifications/changelog
    (~138KB) now load on first use, then warm one-by-one at idle
@@ -623,7 +623,7 @@ window.__damplowLazy=__damplowLazy;
    The bell badge stays hidden until notifications warm at idle;
    tapping the bell loads it immediately. */
 window.openNotices=function(){
-  /* v7.63 (Shoma 2026-12-17 11:48): bell tap gave no reaction.
+  /* v7.63 (2026-12-17 11:48): bell tap gave no reaction.
      The Damphouse loop saturates the main thread, so the lazy
      notifications module (~280KB) parsed behind it and the tap
      looked dead. Pause the world and show the sheet FIRST,
@@ -654,7 +654,7 @@ window.HVSimCity={__damplowStub:true,open:function(){},close:function(){},
   getState:function(){return {funds:0};},summonKaiju:function(){},
   summonGodzilla:function(){}};
 function __damplowWarmLazy(){
-  /* v5.86 (Shoma 13:27: crashing / thrown back to start,
+  /* v5.86 (13:27: crashing / thrown back to start,
      unusable -- stability first, big changes staged):
      auto-warming parsed ~780KB of lazy modules (city,
      charm, assets, notifications) in the background on
@@ -666,7 +666,7 @@ function __damplowWarmLazy(){
 }
 window.__damplowWarmLazy=__damplowWarmLazy;
 
-/* Calculator lock (Shoma 2026-12-15, moved from app-charm.js
+/* Calculator lock (2026-12-15, moved from app-charm.js
    v6.77): the secret calculator. Same password (hash only in
    localStorage, key unchanged) gates the actress tab and, since
    v6.77, memo / diary / todo / charm / money. Unlock lasts for
@@ -679,7 +679,7 @@ let actressLockPin = '';
 let actressLockStep = 0; /* set/change: 0=first entry, 1=confirm; change step0=current */
 let actressLockTmp = '';
 let actressLockText = false; /* fallback text entry for non-numeric passwords */
-/* v6.99 (Shoma 2026-12-16 10:53-10:54): the password is fixed.
+/* v6.99 (2026-12-16 10:53-10:54): the password is fixed.
    It used to live only in localStorage, so a device without it
    (friend's phone, re-added shortcut) fell into password-SET
    mode and anyone could set a new one and open the personal
@@ -687,7 +687,7 @@ let actressLockText = false; /* fallback text entry for non-numeric passwords */
    or reset path at all, on any device. */
 const ACTRESS_LOCK_HASH_FIXED = '5d82e10c7223d2f0e70c99ecc4116d0adaed8e7a0d9f23cb4e9d95f6259c6c6a';
 function actressLockHash(){ return ACTRESS_LOCK_HASH_FIXED; }
-/* Start-screen login has its OWN password (Shoma 2026-12-17
+/* Start-screen login has its OWN password (2026-12-17
    11:46 correction; restored v7.151 after he reported
    22:16 that START no longer asked for it): the value
    above is the personal-sections password and stays
@@ -710,7 +710,7 @@ let actressLockPendingBeeps = []; let actressLockPendingCat = 0;
 let actressLockLoading = false;
 let actressLockRegisterBuf = null;
 let actressLockRegisterLoading = false;
-/* 2026-12-17 23:24 (Shoma, via Arcanum): the shotgun and
+/* 2026-12-17 23:24 ( via Arcanum): the shotgun and
    the huh cat must be audible on EVERY device, including
    one with no connection key. Both clips used to arrive
    only through the relay, which needs the secret, so a
@@ -832,7 +832,7 @@ function actressLockPlay(buf, rate, gainV, delay){
   s.connect(g); g.connect(ac.destination);
   s.start(ac.currentTime + (delay || 0));
 }
-/* v7.147 (Shoma 2026-12-17 22:11, candidate 07 chosen):
+/* v7.147 (2026-12-17 22:11, candidate 07 chosen):
    key presses play the real sampled cash-register key
    (mechanical key + beep; newagesoup
    CASHIER-REGISTER-KEYBOARD-BEEP-CALC, Freesound 348240,
@@ -868,7 +868,7 @@ function actressLockBeep(freq, dur, delay){
 }
 
 
-/* v7.146 (Shoma 2026-12-17 22:06, candidate 4 chosen
+/* v7.146 (2026-12-17 22:06, candidate 4 chosen
    22:08): the real sampled meme shotgun clip is the
    passcode success sound. It first fired on every = press;
    v7.155 (22:36) narrowed it to correct passcodes only
@@ -879,14 +879,14 @@ function actressLockBeep(freq, dur, delay){
    needed; 2026-12-17 23:24), with the private relay
    JSON (damplow-passcode-shotgun-v2.json) as fallback,
    and cached on device.
-   v7.152 (Shoma 22:24: the enter sound was not in): the
+   v7.152 (22:24: the enter sound was not in): the
    original clip had ~0.89s of near-silence before the
    shot, so pressing = sounded like nothing and the shot
    landed under the loading music. The v2 clip is the same
    recording with the silent head cut (shot at ~0.03s) and
    level raised; the queue window is longer and a failed
    load retries instead of stranding the sound. */
-/* Shoma 2026-12-18 15:03: the first shotgun blast and
+/* 2026-12-18 15:03: the first shotgun blast and
    the FAH shout in this one clip were a touch loud.
    Play the whole clip about 2dB lower (gain 0.794);
    timing, register keys, cat, BGM and other SE unchanged. */
@@ -971,7 +971,7 @@ function actressLockShowCat(){
 function actressLockResult(ok){
   try{
     actressLockLoadSounds();
-    /* v7.155 (Shoma 2026-12-17 22:36): the shotgun sounds
+    /* v7.155 (2026-12-17 22:36): the shotgun sounds
        only when the passcode is correct. It used to fire on
        every = press (v7.146); now = is just a register key
        press and the shot is the success sound itself, with
@@ -1003,7 +1003,7 @@ async function actressLockTryOpen(){
     actressUnlocked = true; actressLockPin = ''; actressLockErr = ''; actressLockResult(true); actressLockRender();
   }
 }
-/* v7.157 (Shoma 2026-12-17 22:38): one calculator for
+/* v7.157 (2026-12-17 22:38): one calculator for
    every passcode -- personal sections, START login and
    now 開発者モード. The markup below is the existing
    calculator transplanted verbatim; only the pin value
@@ -1059,7 +1059,7 @@ function actressLockHTML(){
   if(mode === 'set') title = actressLockStep === 0? 'パスワードを設定（数字4桁以上）': 'もう一度入力';
   if(mode === 'change') title = actressLockStep === 0? '今のパスワード': (actressLockStep === 1? '新しいパスワード（数字4桁以上）': 'もう一度入力');
   let body = '';
-  /* v7.60 (Shoma 2026-12-17 11:51): the start login is
+  /* v7.60 (2026-12-17 11:51): the start login is
      tenkey only -- no text field, no open button, no
      back-to-tenkey link, and no skip (renderDamplowLockGate).
      The personal-sections gate keeps its text fallback. */
@@ -1123,7 +1123,7 @@ async function actressLockSubmit(){
 
 
 
-/* v6.77 (Shoma 2026-12-16): the secret calculator password also
+/* v6.77 (2026-12-16): the secret calculator password also
    gates memo, diary (list/calendar/search/entry), todo, charm
    (人間的魅力) and money (家計簿). showView is the single entry
    point for every view, so the gate sits there: a locked view is
@@ -1135,7 +1135,7 @@ const DAMPLOW_LOCK_VIEWS = { list:1, calendar:1, search:1, entry:1, todo:1, memo
 let damplowLockPending = null;
 let damplowStartUnlockCallback = null;
 let damplowStartUnlockRequired = false; /* v7.53: first-launch login has no skip */
-/* v6.95 (Shoma 2026-12-16 10:42-10:43): personal sections are
+/* v6.95 (2026-12-16 10:42-10:43): personal sections are
    present only on an owner device whose relay secret has been
    verified (legacy owner configs count as verified). Pre-sync
    and guest-link devices do not get diary/todo/memo/charm/
@@ -1146,9 +1146,9 @@ function damplowRelayCfg(){
     return (r && r.secret) ? r : null; }catch(e){ return null; }
 }
 function damplowGuestMode(){ const c=damplowRelayCfg(); return !!(c && c.guest); }
-/* v7.144 (Shoma 2026-12-17 21:17, same form as Arcanum):
+/* v7.144 (2026-12-17 21:17, same form as Arcanum):
    no start screen. The app opens directly in 通常表示;
-   開発者モード lives in settings behind a PIN key Shoma
+   開発者モード lives in settings behind a PIN key 本人
    sets there. The chosen mode is stored on the device and
    a reopen starts in the same mode. A default key (hash only)
    guards entry from the start; it can be changed inside
@@ -1168,7 +1168,7 @@ function damplowAppMode(){ return damplowAppModeState; }
 function damplowDeveloperMode(){ return damplowAppModeState==='developer'; }
 function damplowDeveloperKeyHash(){ try{ return localStorage.getItem(DAMPLOW_DEVKEY_LS)||''; }catch(e){ return ''; } }
 function damplowDeveloperKeySet(){ return !!damplowDeveloperKeyHash(); }
-/* v7.153 (Shoma 2026-12-17 22:24, same form as Arcanum):
+/* v7.153 (2026-12-17 22:24, same form as Arcanum):
    a default developer password is baked in as a hash only,
    so entering 開発者モード asks for the password from the
    very first time. Changing it in developer mode stores a
@@ -1206,13 +1206,13 @@ function damplowPersonalVisible(){
   const c=damplowRelayCfg();
   return !!(damplowDeveloperMode() && c && !c.guest && c.verified!==false);
 }
-/* v7.211 (Shoma 2026-12-18 04:52): which mode a device is in
+/* v7.211 (2026-12-18 04:52): which mode a device is in
    must be confirmable -- his friend's included. The label
    names BOTH the display mode and the connection, because
    通常表示 on an owner connection and 通常表示 on a friend
    link look identical yet mean different things, and
    開発者モード on a friend link still exposes nothing.
-   v7.224 (Shoma 2026-12-18 05:18): not on the start screen
+   v7.224 (2026-12-18 05:18): not on the start screen
    or the header any more -- he knows his own mode, and it
    does not belong displayed at the top. It lives in
    settings, just above the 開発者モード / 公開モード row. */
@@ -1277,7 +1277,7 @@ function actressLockRender(){
   if(damplowLockPending){ renderDamplowLockGate(); return; }
   if(typeof renderHumor === 'function') renderHumor();
 }
-/* v7.231 (Shoma 2026-12-18 06:03): no 戻る button at the
+/* v7.231 (2026-12-18 06:03): no 戻る button at the
    login screen's top-left any more; tapping anywhere
    outside the calculator returns to the title. Taps on
    the calculator case itself (keys included) never
@@ -1313,7 +1313,7 @@ function damplowLockGate(v){
   actressLockLoadSounds();
   actressLockReset('open'); /* renders the gate via actressLockRender */
 }
-/* v7.51 (Shoma 2026-12-17 11:23): START gets its own
+/* v7.51 (2026-12-17 11:23): START gets its own
    independent password prompt. 11:46 correction: its
    password is separate from the personal-sections one --
    passing start does not unlock diary / todo / memo /
@@ -1321,7 +1321,7 @@ function damplowLockGate(v){
    v7.151 (22:16): restored after v7.144 removed it with
    the start screen and v7.148 brought back only the
    screen.
-   v7.446 (Shoma 2026-12-20 13:33: no password after
+   v7.446 (2026-12-20 13:33: no password after
    START without sync -- show it): every device sees it
    now, owner / guest / unconnected alike. Personal
    sections keep their own rule (developer mode +
@@ -1372,7 +1372,7 @@ function showView(v){
   /* v7.465: gold-brown mode class can be wiped by the world
      builder resetting body.className; re-apply on every view. */
   try{ document.body.classList.toggle('gbmode', localStorage.getItem('damplow.goldBrown.v1')==='1'); }catch(e){}
-  /* v7.14 (Shoma 14:17): pill tabs show on the city screen;
+  /* v7.14 (14:17): pill tabs show on the city screen;
      tapping one leaves the city (no top-right x any more).
      Locked tabs close it too, then the password gate opens. */
   if(window.__damplowCityOpen && window.HVSimCity && HVSimCity.close) HVSimCity.close();
@@ -1381,7 +1381,7 @@ function showView(v){
     if(!DAMPLOW_LOCK_VIEWS[currentView]) return;
     v='home';
   }
-  /* v7.462 (Shoma 2026-12-21 17:01): personal sections only
+  /* v7.462 (2026-12-21 17:01): personal sections only
      exist in developer mode with a verified owner connection,
      so the calculator password in front of them is gone. The
      visibility rule above is unchanged; the START password and
@@ -1430,7 +1430,7 @@ function showView(v){
   if(v==='assets'){ if(typeof azRender==='function') azRender(); else __damplowLazy('assets').then(()=>{ if(currentView==='assets' && typeof azRender==='function') azRender(); }).catch(()=>{}); }
   { const g=$('navGear'); if(g) g.classList.toggle('on', v==='settings'); const dn=$('navData'); if(dn) dn.classList.toggle('on', v==='assets'); }
   document.body.classList.toggle('home-mode', v==='home');
-  /* v5.13 (Shoma): BGM/SE only while watching the world */
+  /* v5.13 : BGM/SE only while watching the world */
   window.__hvWorldVisible = (v==='home');
   /* v5.86: leaving home fully stops the world render loop
      (state saved inside), returning resumes it once. */
@@ -1454,7 +1454,7 @@ function showView(v){
    loads, version-query mismatches, the service worker and
    cache contents -- the version-mix check. Read-only:
    nothing here deletes caches or saved data. */
-/* Damphouse loop watchdog (Shoma 2026-12-17 15:46 freeze,
+/* Damphouse loop watchdog (2026-12-17 15:46 freeze,
    v7.78 diag: frames 79, last frame 28.8s ago, lifeTick
    462ms ago, heartbeat max gap 1279ms -- JS alive, render
    loop dead). Babylon queues the next animation frame only
@@ -1641,7 +1641,7 @@ window.__damplowDiag = (function () {
   return { collect: collect, text: text, beat: beat };
 })();
 
-/* v7.517 (Shoma 2026-12-24): screens that enter with the right
+/* v7.517 (2026-12-24): screens that enter with the right
    slide (popup B fullscreen type) go back one screen on a left
    swipe. Each target reuses its existing back button function,
    so saving / empty-entry cleanup / audio stop stay identical.

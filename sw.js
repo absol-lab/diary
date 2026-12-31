@@ -50,7 +50,7 @@ self.addEventListener('activate', function (e) {
     // of deleting them, then drop the old caches.
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
-      /* v7.14 (Shoma 14:02): delete caches that are no
+      /* v7.14 (14:02): delete caches that are no
          longer needed. Only the current asset cache and
          the live clip/BGM caches survive; everything
          else (old per-release caches included) goes. */
@@ -108,7 +108,7 @@ self.addEventListener('fetch', function (e) {
   if (!isShell && !isPayload) return; // HTML etc: network, untouched
   e.respondWith((async function () {
     var cache = await caches.open(CACHE);
-    // v6.28 (Shoma 20:11: whole screen unstyled): never
+    // v6.28 (20:11: whole screen unstyled): never
     // cache -- and never serve from cache -- a shell file
     // whose content type is not what its name promises.
     // A deploy-window HTML error page cached under a .css

@@ -1,4 +1,4 @@
-/* chibi-voice.js (v7.450, Shoma 2026-12-20 18:13-18:15):
+/* chibi-voice.js (v7.450, 2026-12-20 18:13-18:15):
    Japanese speech from chibi-tts (simulacra-inc, Apache-2.0)
    for Dampcity conversation-log radio voices, station
    announcements and Damplow read-aloud.

@@ -1,11 +1,11 @@
-/* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
+/* Damplow: split from index.html in v5.23 (2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= settings ================= */
 function applyAppearance(){
-  document.body.dataset.theme='sumi'; /* v5.40: theme-colour change removed (Shoma 22:51); fixed */
+  document.body.dataset.theme='sumi'; /* v5.40: theme-colour change removed (22:51); fixed */
   document.body.dataset.fontsize=DB.settings.fontSize;
-  document.body.dataset.fontfamily='dot'; /* v5.45: font fixed (Shoma 00:42); saved value ignored */
-  document.body.style.fontFamily='"DotGothic16","MS PGothic","Hiragino Kaku Gothic ProN",sans-serif'; /* v5.18: dot everywhere (Shoma 16:33); font picker previews keep their own faces */
+  document.body.dataset.fontfamily='dot'; /* v5.45: font fixed (00:42); saved value ignored */
+  document.body.style.fontFamily='"DotGothic16","MS PGothic","Hiragino Kaku Gothic ProN",sans-serif'; /* v5.18: dot everywhere (16:33); font picker previews keep their own faces */
   document.body.style.setProperty('--lh', lineHeightById(DB.settings.lineHeight).val);
   const tc=document.querySelector('meta[name="theme-color"]');
   if(tc) tc.setAttribute('content', damplowGoldBrown() ? '#241610' : '#008080');
@@ -13,12 +13,12 @@ function applyAppearance(){
   /* v7.476: lattice none and Damplow-cream text are fixed;
      saved test values are no longer read. */
 }
-/* v7.465: gold-and-brown mode trial (Shoma 2026-12-21 17:38).
+/* v7.465: gold-and-brown mode trial (2026-12-21 17:38).
    v7.466: recoloured to a Van Dyke brown dark-brown base
-   (Shoma 17:46: v7.465 looked yellowed); gold is only an accent.
+   (17:46: v7.465 looked yellowed); gold is only an accent.
    Colour only; form and sizes unchanged. Default off. */
 function damplowGoldBrown(){ try{ return localStorage.getItem('damplow.goldBrown.v1')==='1'; }catch(e){ return false; } }
-/* v7.476 (Shoma 2026-12-21 21:33-21:34): only on/off is
+/* v7.476 (2026-12-21 21:33-21:34): only on/off is
    left, inside 画面の質感. The lattice bar, presets, A/B and
    the text-colour toggle are gone; lattice none and the
    DAMPLOW-header cream text are fixed in ui.css, and saved
@@ -58,7 +58,7 @@ function driveVal(){ if(!damplowDeveloperMode()) return '通常表示'; if(dampl
 function srow(icon, label, val, onclick, danger){
   return '<button class="srow'+(danger?' danger':'')+'" onclick="'+onclick+'"><span class="ic">'+icon+'</span><span class="lb">'+esc(label)+'</span>'+(val?'<span class="val">'+esc(val)+'</span>':'')+'<span class="chev">›</span></button>';
 }
-/* v7.336 (Shoma 2026-12-18 17:39): the BGM panel could not be
+/* v7.336 (2026-12-18 17:39): the BGM panel could not be
    left -- back and the bottom tabs did nothing. The panel
    show/hide was the LAST thing renderSettings did, after
    rendering the settings main list, so any throw while
@@ -146,16 +146,16 @@ function setVertexSnapStrengthAdj(val){
    current display (通常表示 / 開発者モード); entering
    developer mode always asks for the password (a default
    is baked in as a hash; see app-core.js).
-   v7.156 (Shoma 22:37): the key-change row is gone;
+   v7.156 (22:37): the key-change row is gone;
    the password is fixed. Normal display hides sync, data,
    diagnostics and every personal section. */
 let damplowDevKeyErr='';
 let damplowDevKeyPin='';
-/* v7.157 (Shoma 2026-12-17 22:38): developer password is
+/* v7.157 (2026-12-17 22:38): developer password is
    entered on the same calculator as the other passcodes.
    Digits only collect; judgement happens on =, with the
    same correct/wrong sounds (actressLockResult). */
-/* v7.247 (Shoma 2026-12-18 06:33): the developer-mode
+/* v7.247 (2026-12-18 06:33): the developer-mode
    calculator screen is the usual calculator screen, like
    login -- no pale card behind it, no explanation text,
    no 戻る button. Tapping around the calculator returns
@@ -196,7 +196,7 @@ function damplowLeaveDeveloperMode(){
    settings. Pressing it in normal display goes straight to
    the password input; pressing it in developer mode returns
    to normal display with no password.
-   v7.154 (Shoma 22:25): while in developer mode that same
+   v7.154 (22:25): while in developer mode that same
    row reads 公開モード -- it names where pressing it takes
    you (the public display), still with no password. */
 function damplowToggleDeveloperModeRow(){
@@ -205,7 +205,7 @@ function damplowToggleDeveloperModeRow(){
   openSettingsPanel('developer');
 }
 
-/* v7.299 (Shoma 2026-12-18 13:36-13:37): 設定の「データ」は
+/* v7.299 (2026-12-18 13:36-13:37): 設定の「データ」は
    容量・描画・読み込み・重さ・フリーズ診断をここで全部
    見られる場所。容量表は app-capacity.js（実寸から生成、
    手書き数字ではない）。個人データの中身・秘密・取得経路は
@@ -434,7 +434,7 @@ async function dataRunFullDiag(){
     dataCheck(list,'住人の埋まり',buried.length===0,
       '確認した住人 '+people.length+'人／床より下にいる住人 '+buried.length+'人'+(buried.length?'（'+buried.map(function(p){return p[0]+' 高さ'+p[1].y;}).join('、')+'）':''),
       '高さの決め方が崩れて床に埋まっている可能性','この結果をそのまま報告する。誰がどこで埋まっているかも伝える');
-    /* v7.391 (Shoma 2026-12-19 13:34「診断の性能に全て
+    /* v7.391 (2026-12-19 13:34「診断の性能に全て
        かかってるよ」): audit the invariants behind today's
        bugs numerically, so a broken state names itself
        instead of reading as fine. Depth order (BUG-320):
@@ -527,7 +527,7 @@ async function dataCopyFullDiag(btn){
   try{ await navigator.clipboard.writeText(dataFullDiagText); if(btn)btn.textContent='コピーした'; }
   catch(e){ const t=document.createElement('textarea'); t.value=dataFullDiagText; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); if(btn)btn.textContent='コピーした'; }
 }
-/* v7.444 (Shoma 2026-12-20 08:24): a device that lost its owner
+/* v7.444 (2026-12-20 08:24): a device that lost its owner
    connection (shortcut re-add / storage reset) or entered on
    the friend link had no in-app way back: the drive panel only
    offered a raw secret field, or for guests only disconnect.
@@ -570,7 +570,7 @@ function damplowOwnerLinkConnect(){
 }
 function renderSettingsMain(){
   $('settingsmain').innerHTML =
-    /* v7.446 (Shoma 2026-12-20 13:34: put it inside settings,
+    /* v7.446 (2026-12-20 13:34: put it inside settings,
        not at the bottom of the screen): developer mode without
        a verified owner connection hides the personal sections;
        say the data is not gone here, at the top of settings,
@@ -595,7 +595,7 @@ function renderSettingsMain(){
     '</div>'+
     (damplowDeveloperMode() ?
     '<button class="pillrow" onclick="openSettingsPanel(\'drive\')"><span class="ic">'+SICON.cloud+'</span><span class="lb">Google Drive 同期</span><span style="color:var(--muted)">'+esc(driveVal())+'</span><span class="chev">›</span></button>' : '')+
-    /* v7.299 (Shoma 2026-12-18 13:36): 今のモード panel is
+    /* v7.299 (2026-12-18 13:36): 今のモード panel is
        gone; データ sits in the same place, just above the
        開発者モード / 公開モード row. */
     '<div class="groupcard">'+
@@ -608,7 +608,7 @@ function renderSettingsMain(){
     '<button class="pillrow" onclick="damplowToggleDeveloperModeRow()"><span class="ic">'+SICON.db+'</span><span class="lb">'+(damplowDeveloperMode() ? '公開モード' : '開発者モード')+'</span><span style="color:var(--muted)">'+(damplowDeveloperMode() ? '開発者モード中' : '通常表示')+'</span><span class="chev">›</span></button>';
 }
 
-/* v5.42 BGM panel (Shoma 2026-12-15 00:16): settings shows the
+/* v5.42 BGM panel (2026-12-15 00:16): settings shows the
    non-home track only; the home track is changed from the home
    music button. Saved homeTrack value is left untouched. */
 function bgmZoneVal(){
@@ -634,11 +634,11 @@ function bgmVariantPick(id, kind){
   const w=document.getElementById('bgmListWrap');
   if(w) w.innerHTML=bgmListHTML();
 }
-/* v5.59 (Shoma 2026-12-15 07:56): same as the home list --
+/* v5.59 (2026-12-15 07:56): same as the home list --
    grouped by artist, with a search box (title / artist). The
    search re-renders only the list wrap so focus is kept. */
 let bgmSearchQuery='';
-/* v7.139 (Shoma 2026-12-17 21:02): artist names only;
+/* v7.139 (2026-12-17 21:02): artist names only;
    pressing the blue bar pops that artist's songs out. */
 let bgmExpandedArtists={};
 function bgmArtistToggle(el){
@@ -665,9 +665,9 @@ function bgmListHTML(){
     byAuthor[t.author].push(t);
   });
   let h='<div class="setlabel" style="margin-top:14px">Damphouse以外</div>';
-  /* v7.222 (Shoma 2026-12-18 05:15): show the load, don't leave
+  /* v7.222 (2026-12-18 05:15): show the load, don't leave
      silence unexplained -- same spinner as the music button */
-  /* v7.239 (Shoma 06:14): グルグルはアルバムのところ --
+  /* v7.239 (06:14): グルグルはアルバムのところ --
      this line is just the words, the spinner sits on the
      loading track's jacket below. */
   if(loadingTrack) h+='<div role="status" aria-live="polite" style="display:flex;align-items:center;gap:7px;padding:7px 2px 2px;font-size:13px;line-height:1.35">'+
@@ -686,7 +686,7 @@ function bgmListHTML(){
         : t.instrumentalOnly ? '元々インスト'
         : (t.variants||[])[0]==='instrumental' ? 'インストのみ' : '通常のみ';
       /* v7.366: switch inside the card, same as house panel.
-         Shoma 2026-12-19 10:55: one "Vo." button left of the
+         本人 2026-12-19 10:55: one "Vo." button left of the
          jacket toggles vocal on (normal) / off
          (instrumental), same as the house panel. */
       return '<div class="hv-bgm-track-card'+(cur?' is-current':'')+'">' +
@@ -717,7 +717,7 @@ function bgmListHTML(){
   h+='<button class="srow" onclick="bgmStop(\''+zoneName+'\')"><span class="lb">止める</span></button>';
   return h;
 }
-/* v6.03 (Shoma 2026-12-15 15:54, iPhone 12): the track list
+/* v6.03 (2026-12-15 15:54, iPhone 12): the track list
    ran the full page height and pushed through under the tab
    bar, which floated mid-screen. The list is now its own
    bounded scroll region that ends above the tab bar, and the
@@ -746,7 +746,7 @@ function bgmPanelHTML(){
     '<div id="bgmListWrap" style="max-height:calc(100dvh - 262px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));min-height:min(160px,40dvh);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box">'+bgmListHTML()+'</div>'+
     '</div>';
 }
-/* v7.07 (Shoma 2026-12-16 11:48): feedback box so friends
+/* v7.07 (2026-12-16 11:48): feedback box so friends
    can send opinions. v7.14 (14:22): moved out of Settings
    to the bell panel, as the tab right of 更新予定; the
    form itself (poster tabs, outbox, received list) is
@@ -755,27 +755,27 @@ function bgmPanelHTML(){
    put, de-duped by id). Unsent entries stay in a local outbox
    and retry on panel open / after the relay is verified, so
    a pre-sync or offline device never loses what was written.
-   v7.08 (Shoma 2026-12-16 12:00): the received list now
+   v7.08 (2026-12-16 12:00): the received list now
    accumulates below the form and anyone can read it
    (no lock needed; guest devices may already get
    damplow-*.json through the relay).
-   v7.09 (Shoma 2026-12-16 12:07): the only posters are
-   Shoma and his friend, so the name field became two
-   tappable tabs (しょまん / たくみ). The choice is
+   v7.09 (2026-12-16 12:07): the only posters are
+   本人 and his friend, so the name field became two
+   tappable tabs (本人 / 友人). The choice is
    remembered per device; nothing is pre-selected on a
    fresh device so entries are never misattributed.
-   v7.10 (Shoma 2026-12-16 12:08): friend tab renamed
-   たくみ -> とびた; a stored たくみ choice migrates.
-   v7.131 (Shoma 2026-12-17 20:00): ゆうき added as a
+   v7.10 (2026-12-16 12:08): friend tab renamed
+   友人 -> 友人; a stored 友人 choice migrates.
+   v7.131 (2026-12-17 20:00): 友人 added as a
    third poster tab. */
 const FEEDBACK_FILE='damplow-feedback.json';
 const FEEDBACK_OUTBOX='diaryStandalone.feedbackOutbox';
 const FEEDBACK_POSTER='diaryStandalone.feedbackPoster';
 const FEEDBACK_OWNER_KEYS='diaryStandalone.feedbackOwnerKeys';
-const FEEDBACK_POSTERS=['しょまん','とびた','ゆうき'];
+const FEEDBACK_POSTERS=['本人', '友人A', '友人B'];
 let feedbackSending=false;
 let feedbackLastItems=[];
-/* v7.284 (Shoma 2026-12-18 11:54): feedback can carry one
+/* v7.284 (2026-12-18 11:54): feedback can carry one
    photo. The image is re-encoded on the device as JPEG
    (which also drops EXIF/location data), capped at 1280px
    on the long side and about 0.18MB, then stored inline as
@@ -785,7 +785,7 @@ const FEEDBACK_PHOTO_MAX_BYTES=180000;
 const FEEDBACK_PHOTO_MAX_DIM=1280;
 let feedbackPhotoDraft=null;
 let feedbackPhotoBusy=false;
-/* v7.441 (Shoma 2026-12-19 23:57): "ここで写真の比率自由に
+/* v7.441 (2026-12-19 23:57): "ここで写真の比率自由に
    いじれたりできない？" The shrunk full photo is kept as
    the source and the draft is the cropped result, so the
    frame can be widened again after narrowing it. Crop is
@@ -798,7 +798,7 @@ let feedbackPhotoCropImg=null;
 let feedbackPhotoCropSeq=0;
 function feedbackPoster(){
   try{ let v=localStorage.getItem(FEEDBACK_POSTER)||'';
-    if(v==='たくみ'){ v='とびた'; try{ localStorage.setItem(FEEDBACK_POSTER,v); }catch(e){} }
+    
     return FEEDBACK_POSTERS.indexOf(v)>=0?v:''; }catch(e){ return ''; }
 }
 function feedbackSetPoster(name){
@@ -1115,7 +1115,7 @@ function feedbackPhotoClose(){
   if(el) el.remove();
 }
 
-/* v7.205 (Shoma 2026-12-18 04:39): feedback that an update
+/* v7.205 (2026-12-18 04:39): feedback that an update
    has dealt with gets its check automatically in the log.
    The link lives in the changelog, not in the feedback file
    (which stays append-only): a shipment that answers
@@ -1141,7 +1141,7 @@ function feedbackPanelHTML(){
   const pending=feedbackOutbox().length;
   const poster=feedbackPoster();
   return '<div class="setbox">'+
-    /* v7.128 (Shoma 2026-12-17 19:45): say what kind of
+    /* v7.128 (2026-12-17 19:45): say what kind of
        feedback to write, above the form. */
     '<div class="setlabel">どんなことを書いてほしいか</div>'+
     '<div class="note" style="margin:0 0 14px;line-height:1.7;color:var(--text);font-size:calc(var(--fs) * .82)">'+
@@ -1166,7 +1166,7 @@ function feedbackPanelHTML(){
     '</div>'+
     '<div class="setbox" style="margin-top:12px"><div class="setlabel">届いた意見</div><div id="feedbacklist" class="syncstat">読み込み中…</div></div>';
 }
-/* v7.280 (Shoma 2026-12-18 11:26): a poster can cancel a
+/* v7.280 (2026-12-18 11:26): a poster can cancel a
    mistaken feedback entry. The feedback file stays
    append-only: cancellation is another record
    {kind:'cancel', targetId:<feedback id>} appended through
@@ -1266,7 +1266,7 @@ async function feedbackFlush(){
   const box=feedbackOutbox();
   if(!box.length) return true;
   if(!relayCfg()){
-    /* v7.445 (Shoma 2026-12-20 13:29): common public
+    /* v7.445 (2026-12-20 13:29): common public
        functions work with no sync connection. Feedback
        submission goes to the stream Worker's append-only
        /feedback route, which merges server-side; reading
@@ -1399,7 +1399,7 @@ function openSettingsPanel(name){
   /* v6.95: data export/delete sits behind the same lock as
      the personal sections, so a logged-in device handed to
      a friend cannot bypass it through Settings.
-     v7.45 (Shoma 2026-12-17 09:33): the Google Drive sync
+     v7.45 (2026-12-17 09:33): the Google Drive sync
      panel is NOT password-gated any more -- he said the
      password there is not needed. Personal sections and
      the data panel keep their lock. */
@@ -1544,7 +1544,8 @@ function renderSettingsPanel(){
       (damplowPersonalVisible() ?
       '<div class="setbox" style="margin-top:12px">'+
       '<div class="setlabel">友人用共有</div>'+
-      '<div class="setrow"><button class="btn primary" onclick="damplowCopyGuestShareLink()">友人用の共有リンクをコピー</button></div>'+
+      '<input class="textin" id="relayguestsecret" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="友人用シークレット" value="" style="margin-top:8px">'+
+      '<div class="setrow"><button class="btn" onclick="relayGuestSecretSave()">友人用シークレットを保存</button><button class="btn primary" onclick="damplowCopyGuestShareLink()">友人用の共有リンクをコピー</button></div>'+
       '<div class="syncstat" id="sharelinkstat">リンクで入った端末では日記・Todo・メモ・人間的魅力・家計簿は表示されず、音楽・映像などの素材取得だけに使う形になります。リンク自体は鍵なので、友人以外には見せないでください。</div>'+
       '</div>'+
       '<div class="setbox" style="margin-top:12px">'+
@@ -1563,7 +1564,7 @@ function renderSettingsPanel(){
     diagRefresh();
   }
   else if(settingsPanel==='credits'){
-    /* v7.35 (Shoma 2026-12-17 00:03): credits show the name only.
+    /* v7.35 (2026-12-17 00:03): credits show the name only.
        Source / license notes are not displayed, and a trailing
        full-width source tag like （audio.com） is stripped too. */
     const cr=(t,u)=>{ const s=t.replace(/（(?:audio\.com|archive\.org|YouTube|Sketchfab|Poly Haven)）\s*$/,''); const m=s.match(/^([^：]{1,12})：(.+)$/); const tag=m?m[1]:''; const title=m?m[2]:s; return '<a class="credit-row" href="'+u+'" target="_blank" rel="noopener">'+(tag?'<span class="credit-tag">'+tag+'</span>':'')+'<span class="credit-title">'+title+'</span><span class="credit-chev" aria-hidden="true">›</span></a>'; };
@@ -1748,7 +1749,7 @@ async function diagRefresh(){
     el.textContent=window.__damplowDiag.text(d);
   }catch(e){ el.textContent='診断できなかった: '+(e&&e.message||e); }
 }
-/* Copy the freeze diagnosis (Shoma 2026-12-17 15:46) so it can
+/* Copy the freeze diagnosis (2026-12-17 15:46) so it can
    be pasted into chat instead of screenshotted. Collects fresh
    at tap time so the pasted text is current, and shows it in
    the panel too. Clipboard API first (tap is a user gesture),

@@ -1,4 +1,4 @@
-/* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
+/* Damplow: split from index.html in v5.23 (2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= memo (integrated 2026-11-12; same memo.json + per-memo merge as the standalone memo app) ================= */
 const MEMO_LS='diaryStandalone.memo.v1';
@@ -629,7 +629,7 @@ $('memofoldersel').addEventListener('change', applyMemoFolder);
 $('memotags').addEventListener('input', ()=>{ applyMemoTags(); });
 
 
-/* ===== memo organize v7.536 (Shoma 2026-12-24 23:58): Memoroの良い機能だけ適用。
+/* ===== memo organize v7.536 (2026-12-24 23:58): Memoroの良い機能だけ適用。
    画面・名前・ロゴは写さず、Damplowの部品で作る。判定は端末内の規則で、
    外部AIへは送らない。提案は確認してから入れ、整える前へいつでも戻せる。
    「AIに見せない」メモ／フォルダは候補の材料にも行き先にも出さない。 */

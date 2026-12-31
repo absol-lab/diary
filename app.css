@@ -1,7 +1,7 @@
 /* Damplow base styles, split from index.html in v5.23. Load order: app.css, charm.css, ui.css (original order). */
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; touch-action: pan-x pan-y; }
-  /* v7.311/v7.443 (Shoma 2026-12-20): <16px inputs make iOS
+  /* v7.311/v7.443 (2026-12-20): <16px inputs make iOS
      auto-zoom the page on focus and leave it zoomed. Every
      input/textarea/select/contenteditable gets a 16px floor,
      unconditionally; specific larger sizes (e.g. the 28px money
@@ -9,7 +9,7 @@
      the viewport. Specific <16px rules were raised to 16px. */
   body {
     --fs: 16px;
-    --uifont: "DotGothic16","MS PGothic","Hiragino Kaku Gothic ProN",sans-serif; /* v5.18: all UI text is dot text (Shoma 16:33) */
+    --uifont: "DotGothic16","MS PGothic","Hiragino Kaku Gothic ProN",sans-serif; /* v5.18: all UI text is dot text (16:33) */
     background: var(--bg); color: var(--text);
     font-family: var(--uifont);
     font-size: var(--fs); line-height: var(--lh, 1.7);
@@ -766,7 +766,7 @@
   .yearitem.on { background: var(--card); font-weight: 700; }
 
   /* v7.539 wheel picker: Popcorn .recpick dimensions transplanted
-     (180/36/72). v7.540 (Shoma 2026-12-26): form stays Popcorn,
+     (180/36/72). v7.540 (2026-12-26): form stays Popcorn,
      colours are Damplow's own (win face/ink + accent navy, and
      gold-brown in gbmode) via variables, not Popcorn cream/gold. */
   #sheet.dpwheel-sheet { background:var(--win-face) !important; color:var(--win-ink) !important; border:none; border-top:3px solid var(--accent); border-radius:18px 18px 0 0 !important; box-shadow:none; font-family:var(--uifont); padding:8px 14px calc(12px + env(safe-area-inset-bottom, 0px)); }
@@ -985,7 +985,7 @@
   h1.appname{font-family:var(--uifont); font-size:19px; font-weight:700; letter-spacing:.12em; margin:0; white-space:nowrap; flex:none;}
   #syncdot{display:inline-block; width:8px; height:8px; border-radius:50%; background:#e5484d; vertical-align:2px; flex:none; cursor:pointer;}
   #syncdot.pulsing{animation:syncpulse 2.2s ease-in-out infinite;}
-  /* v7.439 (Shoma 2026-12-19 22:53): 公開用（通常表示）では
+  /* v7.439 (2026-12-19 22:53): 公開用（通常表示）では
      同期の緑のマークを出さない。開発者モードでは従来通り。
      同期そのものは変えない。 */
   body.damplow-normal #syncdot{display:none;}
@@ -1091,14 +1091,14 @@
      rules with larger sizes still win. */
   input,textarea,select,[contenteditable]{font-size:max(16px,1em)}
 
-  /* v7.462: 外出時の持ち物リスト (Shoma 2026-12-21 17:01);
-     input stays 16px+. v7.477 (Shoma 21:35-21:39): the outer
+  /* v7.462: 外出時の持ち物リスト (2026-12-21 17:01);
+     input stays 16px+. v7.477 (21:35-21:39): the outer
      card made a double frame and the rows were too tall, so
      the row language is transplanted from Todo (.tdrow /
      .tdcheck / .tdtitle): no outer card, 48px rows, 25px
      checks, divider from the name's left edge. Category
      headings and the delete x stay. */
-  /* v7.543 (Shoma 2026-12-28 11:56-11:58): packing takes
+  /* v7.543 (2026-12-28 11:56-11:58): packing takes
      the Todo row form itself (.tdrow paper ground, .tdmain
      grey name chip, square check, divider from the name),
      compacted to two columns with smaller text so all 38

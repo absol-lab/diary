@@ -73,7 +73,7 @@
       winLight.color.setRGB(0.86*w[0]+1.0*w[1]+0.45*w[2],
                             0.92*w[0]+0.62*w[1]+0.55*w[2],
                             0.96*w[0]+0.38*w[1]+0.85*w[2]);
-      hemi.intensity=0.12*w[0]+0.08*w[1]+0.04*w[2];
+      hemi.intensity=0.22*w[0]+0.18*w[1]+0.14*w[2];
     };
     // ---- sky backdrop: day/dusk/night crossfade by device clock ----
     // Three stacked backdrop planes (day front, dusk, night back) share
@@ -114,6 +114,31 @@
     // pass, reflectors never recurse into each other, and the window reflection
     // updates every 2nd frame. Reflection is skipped when the camera is behind
     // the plane or far away (stale texture, plane is front-side only).
+    // World bbox that understands int16-quantised positions.
+    // Box3.setFromObject reads raw attribute values, so for this
+    // GLB it returns boxes ~32767x too large. Reflector planes
+    // sized from that box became enormous dark sheets covering
+    // whole walls -- the "black wall" bug (2026-12-12). The GPU
+    // normalises the attribute; CPU code must divide likewise.
+    function hvWorldBox(o){
+      o.updateWorldMatrix(true,false);
+      var box=new THREE.Box3();
+      var pos=o.geometry&&o.geometry.attributes.position;
+      if(!pos)return box;
+      var div=1;
+      if(pos.normalized)div=(pos.array instanceof Int16Array)?32767:
+        (pos.array instanceof Int8Array)?127:
+        (pos.array instanceof Uint16Array)?65535:255;
+      if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+      var bb=o.geometry.boundingBox,v=new THREE.Vector3();
+      for(var i=0;i<8;i++){
+        v.set((i&1?bb.max.x:bb.min.x)/div,(i&2?bb.max.y:bb.min.y)/div,
+              (i&4?bb.max.z:bb.min.z)/div);
+        v.applyMatrix4(o.matrixWorld);box.expandByPoint(v);
+      }
+      return box;
+    }
+    window.__hvWorldBox=hvWorldBox;
     var hvReflecting=false;
     function makeReflector(w,h,opts){
       opts=opts||{};
@@ -205,7 +230,7 @@
     window.__hvReflectors=[]; // {mesh,src} -- visibility follows the source mesh
     function addReflectorFor(srcMesh,normal,opts){
       srcMesh.updateWorldMatrix(true,false);
-      var box=new THREE.Box3().setFromObject(srcMesh);
+      var box=hvWorldBox(srcMesh);
       var size=new THREE.Vector3(),center=new THREE.Vector3();
       box.getSize(size);box.getCenter(center);
       var n=normal.clone().normalize();
@@ -281,13 +306,10 @@
       g.scene.updateMatrixWorld(true);
       window.__hvMeshes=[];
       g.scene.traverse(function(o){if(o.isMesh&&/floor/i.test(o.name)&&o.material.map){o.material.map.wrapS=o.material.map.wrapT=THREE.RepeatWrapping;/* floor UV already baked to real scale; no extra repeat (read as black) */o.material.map.needsUpdate=true;}if(o.isMesh&&o.name.indexOf('lamp_shade')===0){o.material=new THREE.MeshBasicMaterial({color:0xffe2b0});}if(o.isMesh&&o.material.map){o.material.map.wrapS=o.material.map.wrapT=THREE.RepeatWrapping;o.material.map.needsUpdate=true;}if(o.isMesh){o.material=o.material.clone();
-        o.geometry.computeBoundingBox();
-        var c=new THREE.Vector3();o.geometry.boundingBox.getCenter(c);o.localToWorld(c);
-        o.userData.center=c;
-        var sz=new THREE.Vector3();o.geometry.boundingBox.getSize(sz);
-        var ws=new THREE.Vector3();o.getWorldScale(ws);
-        o.userData.radius=0.5*Math.hypot(sz.x*ws.x,sz.y*ws.y,sz.z*ws.z);
-        o.userData.box=new THREE.Box3().setFromObject(o);o.userData.size=o.userData.box.getSize(new THREE.Vector3()); // world bbox: raw geometry is int16-quantised, sz*ws is meaningless
+        o.userData.box=hvWorldBox(o);
+        o.userData.size=o.userData.box.getSize(new THREE.Vector3());
+        o.userData.center=o.userData.box.getCenter(new THREE.Vector3());
+        o.userData.radius=0.5*o.userData.size.length();
         window.__hvMeshes.push(o);}});
       g.scene.traverse(function(o){if(o.name==='Human')o.visible=false;});
       scene.add(g.scene);
@@ -313,8 +335,33 @@
       window.__hvCeilStrength=0;
       g.scene.traverse(function(o){
         if(!o.isMesh)return;
-        if(o.name==='floor'){o.material.transparent=false;o.material.opacity=1;o.material.depthWrite=true;o.visible=true;return;}
+        // Architecture never goes black (2026-12-12 root fix):
+        // walls are closed boxes sharing the 'wallpaper' material.
+        // DoubleSide rendered interior back-faces, every wall both
+        // cast and received point-light shadows (large flat walls
+        // fell entirely into shadow), and lighting-on ambient was
+        // 0.06 -- together the unlit-side walls read as pure black,
+        // indistinguishable from the transparency bug. Materials
+        // were already cloned per mesh above, so these settings
+        // cannot leak into furniture sharing a texture.
+        var mn2=(o.material&&o.material.name)||'';
+        var isWall=mn2==='wallpaper'||/^(wall_|wall2_(bath|toilet)|bath_wall|toilet_wall)/.test(o.name);
+        if(isWall){
+          o.castShadow=false;o.receiveShadow=false;
+          o.material.side=THREE.FrontSide;
+          o.material.transparent=false;o.material.opacity=1;
+          o.material.depthWrite=true;o.material.flatShading=false;
+          if(o.material.map){o.material.emissiveMap=o.material.map;
+            o.material.emissive=new THREE.Color(0xffffff);
+            o.material.emissiveIntensity=0.20;}
+          o.material.needsUpdate=true;
+        }
+        if(o.name==='floor'){o.castShadow=false;o.material.side=THREE.FrontSide;o.material.transparent=false;o.material.opacity=1;o.material.depthWrite=true;o.visible=true;return;}
         if(o.name.indexOf('wall2_slab')!==0&&o.name.indexOf('wall2_fascia')!==0)return;
+        o.receiveShadow=false;o.material.side=THREE.FrontSide;o.material.flatShading=false;
+        if(o.material.map){o.material.emissiveMap=o.material.map;
+          o.material.emissive=new THREE.Color(0xffffff);
+          o.material.emissiveIntensity=0.10;o.material.needsUpdate=true;}
         o.material=o.material.clone();
         o.material.transparent=true;
         o.material.opacity=1;
@@ -331,7 +378,7 @@
           o.traverse(function(m){
             if(!m.isMesh)return;
             m.updateWorldMatrix(true,false);
-            var b=new THREE.Box3().setFromObject(m),sz=new THREE.Vector3();
+            var b=hvWorldBox(m),sz=new THREE.Vector3();
             b.getSize(sz);
             var dims=[sz.x,sz.y,sz.z].sort(function(a,b2){return b2-a;});
             var area=dims[0]*dims[1];
@@ -350,7 +397,7 @@
         g.scene.traverse(function(o){if(o.name==='window_glass'&&o.isMesh)glass=o;});
         if(glass){
           glass.updateWorldMatrix(true,false);
-          var gb=new THREE.Box3().setFromObject(glass),gs=new THREE.Vector3(),gc=new THREE.Vector3();
+          var gb=hvWorldBox(glass),gs=new THREE.Vector3(),gc=new THREE.Vector3();
           gb.getSize(gs);gb.getCenter(gc);
           var axis=(gs.x<=gs.y&&gs.x<=gs.z)?new THREE.Vector3(1,0,0):
                    (gs.y<=gs.z)?new THREE.Vector3(0,1,0):new THREE.Vector3(0,0,1);
@@ -366,7 +413,7 @@
           var mn=(o.material&&o.material.name)||'';
           if(!/^glass(\.|$)/.test(mn))return;
           o.updateWorldMatrix(true,false);
-          var b=new THREE.Box3().setFromObject(o),sz=new THREE.Vector3(),ct=new THREE.Vector3();
+          var b=hvWorldBox(o),sz=new THREE.Vector3(),ct=new THREE.Vector3();
           b.getSize(sz);b.getCenter(ct);
           var dims=[sz.x,sz.y,sz.z].sort(function(a,b2){return b2-a;});
           if(dims[2]<0.04&&dims[0]*dims[1]>0.02)panes.push({o:o,sz:sz,ct:ct,area:dims[0]*dims[1]});
@@ -553,7 +600,7 @@
       lightBtn.setAttribute('aria-pressed',window.__hvLight?'true':'false');
       lightBtn.style.background=window.__hvLight?'rgba(150,110,50,.85)':'rgba(20,16,12,.72)';
       lightBtn.style.color=window.__hvLight?'#ffe9b8':'#f0e2c8';
-      if(window.__hvLight){amb.intensity=0.06;amb.color.set(0xf2e4cc);sun.intensity=0.70;window.__hvBounces[0].intensity=0.14;window.__hvBounces[1].intensity=0.10;window.__hvBounces[2].intensity=0.07;window.__hvPendants[0].intensity=0.55;window.__hvPendants[1].intensity=0.50;window.__hvLight2.intensity=0.60;window.__hvApplyWindowLight();window.__hvApplyLampGlow();}
+      if(window.__hvLight){amb.intensity=0.34;amb.color.set(0xf2e4cc);sun.intensity=0.70;window.__hvBounces[0].intensity=0.14;window.__hvBounces[1].intensity=0.10;window.__hvBounces[2].intensity=0.07;window.__hvPendants[0].intensity=0.55;window.__hvPendants[1].intensity=0.50;window.__hvLight2.intensity=0.60;window.__hvApplyWindowLight();window.__hvApplyLampGlow();}
       else{amb.intensity=1.15;amb.color.set(0xffffff);sun.intensity=0;window.__hvBounces.forEach(function(b){b.intensity=0;});window.__hvPendants[0].intensity=0;window.__hvPendants[1].intensity=0;window.__hvLight2.intensity=0;window.__hvApplyWindowLight();window.__hvEnvDirty=true;window.__hvApplyLampGlow();}};
     bar.appendChild(lightBtn);
 
@@ -786,7 +833,7 @@
     // Simplified physics (not a full engine): rigid bodies with gravity,
     // friction, restitution and AABB/support collision; particle water
     // and steam; vertex-displaced curtain/plant cloth. Distinguished
-    // from full simulation in the report to Shoma.
+    // from full simulation in the report to 本人.
     var ENV=window.__hvEnv={
       wind:new THREE.Vector3(), windBase:new THREE.Vector3(0,0,0.12),
       fan:{level:2,omega:0,yaw:0,pos:new THREE.Vector3(2.2,0.68,1.6),dir:new THREE.Vector3(0,0,1)},
@@ -874,7 +921,7 @@
         o.geometry=o.geometry.clone();
         var pos=o.geometry.attributes.position,base=new Float32Array(pos.array);
         o.updateWorldMatrix(true,false);
-        var bb=new THREE.Box3().setFromObject(o);
+        var bb=hvWorldBox(o);
         cloths.push({o:o,base:base,minY:bb.min.y,maxY:bb.max.y,
           amp:nm.indexOf('curtain')===0?0.16:0.05,phase:Math.random()*6});
       });

@@ -433,7 +433,7 @@
 #view-charm .stprofdev { margin-top:8px; font-size:11.5px; color:var(--muted); }
 #view-charm .modelpts li { overflow-wrap:anywhere; }
 
-/* v7.546 (Shoma 2026-12-28 16:15 「青緑地に黒は若干見にくい」):
+/* v7.546 (2026-12-28 16:15 「青緑地に黒は若干見にくい」):
    long reading text sits on a paper surface, not the teal ground.
    Normal mode paper is white, gold-brown mode kinari; ink stays
    dark in both. Ruby for hard kanji rides on the same text. */

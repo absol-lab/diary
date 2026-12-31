@@ -4,11 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script>
-/* v7.443 (Shoma 2026-12-20): input-focus auto-zoom is prevented
+/* v7.443 (2026-12-20): input-focus auto-zoom is prevented
    at the root by keeping every input/textarea/select at 16px
    or more; the viewport is never sealed with maximum-scale /
    user-scalable=no.
-   v7.444 (Shoma 2026-12-20 08:25: screen not displaying
+   v7.444 (2026-12-20 08:25: screen not displaying
    properly): v7.443 also removed the whole v7.311 page-zoom
    guard, so pinch / double-tap on plain UI surfaces zoomed
    the whole page again and it could not be brought back.
@@ -44,7 +44,7 @@
   },{passive:false});
 })();
 </script>
-<meta name="app-version" content="7.569">
+<meta name="app-version" content="7.570">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -54,13 +54,12 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#008080">
 <script>
-/* v7.23: start screen back to the waving Keanu (Shoma
-   2026-12-16 19:50). Remove the Dafoe cache left on
+/* v7.23: start screen back to the waving Keanu (2026-12-16 19:50). Remove the Dafoe cache left on
    devices so it cannot interfere with the display. */
 try{ localStorage.removeItem('damplow.startDafoeB64'); }catch(e){}
 </script>
 <script>
-/* v7.467 (Shoma 2026-12-21 17:47: Apple Music still stops
+/* v7.467 (2026-12-21 17:47: Apple Music still stops
    at the very beginning): one audio gate for the whole app.
    Merely opening Damplow must touch no audio at all -- no
    AudioContext, no audio-session claim, no media element
@@ -78,19 +77,19 @@ document.addEventListener('pointerdown',function(){ window.__damplowAudioGesture
 document.addEventListener('keydown',function(){ window.__damplowAudioGesture=true; },true);
 </script>
 <script>
-/* v6.98 (Shoma 2026-12-16 10:50): press sound on every
+/* v6.98 (2026-12-16 10:50): press sound on every
    button-like control in the app, from the clip he sent
    (myinstants.mp3). The clip was ~1.02s of silence, a
    ~0.15s sound, then silence; the leading silence is cut
    (trim 1.022-1.222s, tail faded) so it speaks at once.
    Slightly quiet: gain 0.4 x the SE volume.
-   v7.504 (Shoma 2026-12-22 01:04): SE volume setting
-   abolished. v7.506 (Shoma 2026-12-22 05:28): click-volume
+   v7.504 (2026-12-22 01:04): SE volume setting
+   abolished. v7.506 (2026-12-22 05:28): click-volume
    bar back in settings; gain was 0.2 x soundVol.
-   v7.507 (Shoma 2026-12-22 10:57: 33RPM at 2% is best,
+   v7.507 (2026-12-22 10:57: 33RPM at 2% is best,
    all apps this way, bar removed): click gain fixed at
    0.02 whatever saved click/SE volume value remains.
-   v7.01 (Shoma 2026-12-16 11:04): no click for screen
+   v7.01 (2026-12-16 11:04): no click for screen
    operation -- camera drags, pinches, swipes, sliders.
    Only button-press actions sound, and quieter (0.2).
    Inline in <head> so START / settings on the title
@@ -177,7 +176,7 @@ document.addEventListener('keydown',function(){ window.__damplowAudioGesture=tru
      cursor:pointer fallback is gone: it caught drag
      surfaces wholesale. Sliders and zoomable figures are
      screen operation, never a button press.
-     v7.495 (Shoma 2026-12-22 00:01: stop the click sound
+     v7.495 (2026-12-22 00:01: stop the click sound
      while scrolling, sound only on a real press): neither
      kind sounds on pointerdown any more. A scroll that
      starts on a button was clicking at once, before the
@@ -189,7 +188,7 @@ document.addEventListener('keydown',function(){ window.__damplowAudioGesture=tru
     if(!t||!t.closest) return null;
     if(t.closest('.fxkey')) return null;
     if(t.closest('input[type="range"],.zoomable')) return null;
-    /* v7.17 (Shoma 2026-12-16 16:21): camera/screen surfaces
+    /* v7.17 (2026-12-16 16:21): camera/screen surfaces
        never sound. The 3D room wrap (#hvRoomTap) is
        role=button, so pressing empty space in the world
        classified as a tap and clicked. Canvas presses are
@@ -237,10 +236,10 @@ document.addEventListener('keydown',function(){ window.__damplowAudioGesture=tru
   window.HVButtonSound=play;
 })();
 </script>
-<!-- v7.505 (Shoma 2026-12-22 02:03/02:05): campfire home icon
+<!-- v7.505 (2026-12-22 02:03/02:05): campfire home icon
      background changed to Windows teal #008080; teal 180/512
      uploaded by copy method to the link-shared image folder.
-     v7.484 (Shoma 2026-12-21 22:15: "できてないよ" "ただのdになってる"): iOS ignores data-URI apple-touch-icon, so home icon fell back to letter D. Point apple-touch-icon/icon at fetchable https PNG URLs (candidate A uploaded to Drive image folder, lh3 direct). v7.483: home-screen icon adopted candidate A, campfire plaza (GPT 4 candidates). v7.460: icon restored to the pre-v7.442 form. v5.19: icon PNGs could not be pushed (live 404), so embed as data URI. iOS caches the icon at Add-to-Home-Screen time; delete + re-add to reflect. -->
+     v7.484 (2026-12-21 22:15: "できてないよ" "ただのdになってる"): iOS ignores data-URI apple-touch-icon, so home icon fell back to letter D. Point apple-touch-icon/icon at fetchable https PNG URLs (candidate A uploaded to Drive image folder, lh3 direct). v7.483: home-screen icon adopted candidate A, campfire plaza (GPT 4 candidates). v7.460: icon restored to the pre-v7.442 form. v5.19: icon PNGs could not be pushed (live 404), so embed as data URI. iOS caches the icon at Add-to-Home-Screen time; delete + re-add to reflect. -->
 <link rel="apple-touch-icon" sizes="180x180" href="https://lh3.googleusercontent.com/d/1gk5x4-YwTfFfPkvWogIkX5qmty5gvm6e=w180">
 <link rel="icon" type="image/png" sizes="512x512" href="https://lh3.googleusercontent.com/d/1gk5x4-YwTfFfPkvWogIkX5qmty5gvm6e=w512">
 <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
@@ -254,21 +253,21 @@ document.addEventListener('keydown',function(){ window.__damplowAudioGesture=tru
      texture follows v5.34 (no flat fill: near-colour checker dither,
      sparse speckle, top-left light) rather than clean vector UI. -->
 <style id="boot-critical">
-/* v6.97 (Shoma 2026-12-16 10:45): no long-press copy anywhere
+/* v6.97 (2026-12-16 10:45): no long-press copy anywhere
    in the app. Every screen, reading text included: no iOS
    callout bubble and no text selection. Since v6.99 the
-   editing surfaces are included too (Shoma: selection off). */
+   editing surfaces are included too ( selection off). */
 html,body,body *{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important;-webkit-user-drag:none}
-/* v6.99 (Shoma 2026-12-16 10:54-10:55): long-press text selection OFF everywhere, editing surfaces included */
+/* v6.99 (2026-12-16 10:54-10:55): long-press text selection OFF everywhere, editing surfaces included */
 input,textarea,select,[contenteditable="true"],[contenteditable=""]{-webkit-touch-callout:none!important;-webkit-user-select:none!important;user-select:none!important}
 /* v7.443: inputs >=16px or iOS auto-zooms on focus and stays zoomed.
    Floor only -- larger inputs keep their size; pinch zoom stays. */
 input,textarea,select,[contenteditable]{font-size:max(16px,1em)}
 img,a{-webkit-touch-callout:none!important}
-/* v6.97 (Shoma 2026-12-16 10:46): the pill tabs stay visible
+/* v6.97 (2026-12-16 10:46): the pill tabs stay visible
    under the password (calculator) screen too. */
 body.lock-gate-open #pillnav{display:flex!important;z-index:10020!important}
-/* v7.14 (Shoma 2026-12-16 14:17): the bottom pill tabs show
+/* v7.14 (2026-12-16 14:17): the bottom pill tabs show
    on the city screen too (city reserves their height at its
    bottom). Above the city (z120), below the password gate. */
 body.city-open:not(.lock-gate-open):not(.boot-settings-open) #pillnav{display:flex!important;z-index:130!important}
@@ -284,7 +283,7 @@ body.city-open:not(.lock-gate-open):not(.boot-settings-open) #pillnav{display:fl
   -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none}
 #splash.boot.hide{opacity:0;pointer-events:none}
 /* v7.461 developer skip: no start (title) screen.
-   v7.501 (Shoma 2026-12-22 00:48: 最初ローディングするなら
+   v7.501 (2026-12-22 00:48: 最初ローディングするなら
    ロード画面出して): if it is loading at the start, show the
    Loading screen -- so only the title form is hidden and the
    existing Loading dialog shows while the developer path
@@ -298,7 +297,7 @@ body.damplow-boot-screens-off #splash.boot.home{display:none!important}
 #hvBootWait{position:absolute;inset:0;z-index:6;display:flex;align-items:center;justify-content:center;gap:8px;pointer-events:none;font-family:var(--win-font,'DotGothic16',sans-serif);font-size:16px;color:#222;text-align:center}
 body.gbmode #hvBootWait{color:#f6ead2}
 body.damplow-booting #hvToolbar,body.damplow-booting #fab{display:none!important}
-/* v7.500 (Shoma 2026-12-22 00:42: start screen collapsed --
+/* v7.500 (2026-12-22 00:42: start screen collapsed --
    giant icons, every view stacked): app.css/ui.css arrive as
    boot stages, and the developer skip hides the splash, so
    the raw unstyled shell was on screen until both sheets
@@ -348,7 +347,7 @@ body.damplow-css-pending>*:not(#splash):not(script){visibility:hidden!important}
 /* v5.48: a movie scene plays where the house picture is, once the
    clip arrives; until then (or if it never does) the house stays. */
 .boot-video{position:absolute;inset:0;z-index:1;width:100%;height:100%;
-  object-fit:cover;opacity:0; /* v6.89 (Shoma 10:01): loading movie was choppy. The v6.85 brightness/saturate filter forced a GPU filter pass on every video frame and took the element off Safari's hardware video compositing path; pixelated scaling did the same. Playback now starts mid-scene (v6.85), so the brightness lift is no longer needed -- no filter, plain hardware-composited video. */
+  object-fit:cover;opacity:0; /* v6.89 (10:01): loading movie was choppy. The v6.85 brightness/saturate filter forced a GPU filter pass on every video frame and took the element off Safari's hardware video compositing path; pixelated scaling did the same. Playback now starts mid-scene (v6.85), so the brightness lift is no longer needed -- no filter, plain hardware-composited video. */
   transition:opacity .45s steps(5,end);pointer-events:none;background:#000}
 .boot-video.on{opacity:1}
 .boot-statusrow{position:relative;display:flex;align-items:baseline;justify-content:center;margin-top:11px;font-size:16px;line-height:1.35;
@@ -367,7 +366,7 @@ body.damplow-css-pending>*:not(#splash):not(script){visibility:hidden!important}
   border:2px solid;border-color:#fff #000 #000 #fff;box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080;
   background:#c0c0c0;
   -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation}
-/* v5.67 (Shoma 2026-12-15 10:04): at 100% the bar and % go away
+/* v5.67 (2026-12-15 10:04): at 100% the bar and % go away
    and START alone sits in the centre of their space. */
 .boot-body.ready .boot-statusrow,.boot-body.ready .boot-track{display:none}
 .boot-body.ready #bootStart{margin:18px auto 14px}
@@ -385,7 +384,7 @@ body.damplow-css-pending>*:not(#splash):not(script){visibility:hidden!important}
 @media (max-height:640px){.boot-scene{height:132px}}
 @media (prefers-reduced-motion:reduce){#splash.boot *,#splash.boot *::before,#splash.boot *::after{animation:none!important;transition:none!important}}
 
-/* v5.81 (Shoma 2026-12-15 12:39): home screen is NOT a Windows
+/* v5.81 (2026-12-15 12:39): home screen is NOT a Windows
    window. Teal ground, a rectangular framed still near the top
    (Keanu, huge smile, waving), Damplow large over the picture in
    happy rainbow letters, START / settings stacked below. The
@@ -414,7 +413,7 @@ body.damplow-css-pending>*:not(#splash):not(script){visibility:hidden!important}
 .boot-home-title span:nth-child(5){color:#00a7c7;transform:rotate(-4deg) translateY(2px)}
 .boot-home-title span:nth-child(6){color:#0a6cff;transform:rotate(3deg) translateY(-3px)}
 .boot-home-title span:nth-child(7){color:#af52de;transform:rotate(-5deg) translateY(1px)}
-/* Shoma 2026-12-19 18:26: rest notice ABOVE the photo
+/* 2026-12-19 18:26: rest notice ABOVE the photo
    in y-coordinate (normal flow before .boot-scene), not
    overlaid on the photo. Start screen only; hidden in
    Loading so the loading movie stays clean. */
@@ -425,7 +424,7 @@ body.damplow-css-pending>*:not(#splash):not(script){visibility:hidden!important}
   text-shadow:1px 1px 0 rgba(0,0,0,.55);box-shadow:0 2px 8px rgba(0,0,0,.28)}
 #splash.loading .boot-rest-notice{display:none}
 #splash.home .boot-statusrow,#splash.home .boot-track{display:none}
-/* v7.00 (Shoma 2026-12-16 10:58): version label at the top
+/* v7.00 (2026-12-16 10:58): version label at the top
    of the start screen. Text is filled from the app-version
    meta by the boot script, so it can never drift from the
    shipped version. Start screen only: hidden in Loading
@@ -441,7 +440,7 @@ body.damplow-css-pending>*:not(#splash):not(script){visibility:hidden!important}
 .boot-btnrow button:active{border-color:#000 #fff #fff #000;box-shadow:inset 2px 2px 0 #808080}
 .boot-btnrow button[hidden]{display:none}
 .boot-btnrow #bootStart{margin:0}
-/* v5.81 (Shoma 12:40): START and settings stacked vertically. */
+/* v5.81 (12:40): START and settings stacked vertically. */
 #splash.home .boot-btnrow{flex-direction:column;align-items:center;gap:13px;margin-top:24px}
 #splash.home .boot-btnrow button{width:min(248px,74vw);padding:12px 0;
   border:2px solid;border-color:#fff #000 #000 #fff;border-radius:0;
@@ -450,17 +449,17 @@ body.damplow-css-pending>*:not(#splash):not(script){visibility:hidden!important}
   font-weight:400;font-size:20px;
   box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080,4px 4px 0 rgba(0,0,0,.35)}
 #splash.home #bootStart{background:#c0c0c0;color:#111}
-/* v5.83 (Shoma 13:04): home-screen settings opens IN PLACE,
+/* v5.83 (13:04): home-screen settings opens IN PLACE,
    over the title screen -- it does not enter the app/world. */
 body.boot-settings-open #pillnav,body.boot-settings-open #fab{display:none!important}
 body.lock-gate-open #pillnav,body.lock-gate-open.boot-settings-open #pillnav{display:flex!important;z-index:10020!important}
 body.damplow-start-lock #pillnav{display:none!important}
-/* v6.95 (Shoma 2026-12-16 10:42-10:43): before owner sync is
+/* v6.95 (2026-12-16 10:42-10:43): before owner sync is
    configured -- and on a friend's guest link -- personal
    sections are absent, not merely locked. Home/City/Settings
    remain; diary/todo/memo/charm/money, the diary FAB,
    diary count and personal home strip items never render.
-   v7.281 (Shoma 2026-12-18 11:29): 素材図鑑 is public too.
+   v7.281 (2026-12-18 11:29): 素材図鑑 is public too.
    It is only a catalogue of public asset sites plus this
    device's favourites, so its entry and view stay visible
    while every personal section below remains hidden. */
@@ -478,10 +477,10 @@ body.personal-hidden #view-todo,body.personal-hidden #view-memo,
 body.personal-hidden #view-memolist,body.personal-hidden #view-memoedit,
 body.personal-hidden #view-memofolders,body.personal-hidden #view-charm,
 body.personal-hidden #view-money,body.personal-hidden #view-packing{display:none!important}
-/* v7.444 (Shoma 2026-12-20 08:24): a device whose owner
+/* v7.444 (2026-12-20 08:24): a device whose owner
    connection is missing hides personal sections by design;
    a notice says the data is not gone and routes to the
-   owner-link paste. v7.446 (Shoma 13:34: not here, put it
+   owner-link paste. v7.446 (13:34: not here, put it
    inside settings): the notice moved from a fixed bottom
    bar into settings main (renderSettingsMain). */
 body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:10001;
@@ -498,7 +497,7 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
    waits until the world is actually rendering. */
 #splash.home #bootSettings{background:#c0c0c0;color:#111}
 
-/* v7.275 (Shoma 2026-12-18 10:51): safe connection panel
+/* v7.275 (2026-12-18 10:51): safe connection panel
    under 設定 on the start screen. Owner and friend routes
    are separate rows; a friend pastes the friend share link,
    never the secret. Unconnected devices still press START. */
@@ -521,20 +520,20 @@ body.boot-settings-open #view-settings{position:fixed!important;inset:0;z-index:
   cursor:pointer;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 .boot-connect-row button:active{border-color:#000 #fff #fff #000;box-shadow:inset 2px 2px 0 #808080}
 .boot-connect-note{font-size:12px;line-height:1.45;margin-top:4px}
-/* v7.277 (Shoma 2026-12-18 10:58): the panel was too big on
+/* v7.277 (2026-12-18 10:58): the panel was too big on
    the start screen -- one 接続 button only, details inside. */
 #splash:not(.home) #bootConnectToggle{display:none}
-/* v7.287 (Shoma 2026-12-18 12:35): feedback button under
+/* v7.287 (2026-12-18 12:35): feedback button under
    接続 on the start screen. It opens the existing bell
    feedback panel unchanged; the sheet must sit above the
    splash (z-index 10000) while it is open from the title. */
 #splash:not(.home) #bootFeedback{display:none}
 body.boot-feedback-open #overlay{z-index:10003}
 body.boot-feedback-open #pillnav,body.boot-feedback-open #fab{display:none!important}
-/* v7.288 (Shoma 2026-12-18 12:40): four large buttons had
+/* v7.288 (2026-12-18 12:40): four large buttons had
    pushed the photo up and made the whole title screen feel
    loose, so on phone widths all four buttons are compact.
-   v7.438 (Shoma 2026-12-19 22:06): the v7.288 anchor centred
+   v7.438 (2026-12-19 22:06): the v7.288 anchor centred
    the OLD two-button layout and let the four buttons (and,
    from v7.432, the rest notice above the photo) grow
    downward, so the whole block sat below centre. The anchor
@@ -550,7 +549,7 @@ body.boot-feedback-open #pillnav,body.boot-feedback-open #fab{display:none!impor
     padding:7px 0;font-size:16px;line-height:1.25;letter-spacing:.18em;
     box-shadow:inset 2px 2px 0 #dfdfdf,inset -2px -2px 0 #808080,3px 3px 0 rgba(0,0,0,.35)}
   #splash.home .boot-connect{width:min(330px,88vw);margin-top:10px}
-  /* v7.288 (Shoma 2026-12-18 12:41): connection opens as a
+  /* v7.288 (2026-12-18 12:41): connection opens as a
      bottom sheet like feedback, instead of expanding under
      the buttons and pushing the photo/buttons around. The
      title screen stays behind a dark backdrop; link kinds,
@@ -577,7 +576,7 @@ body.boot-feedback-open #pillnav,body.boot-feedback-open #fab{display:none!impor
   #splash.home .boot-connect-note{font-size:12px;margin-top:3px}
   #splash.home .boot-connect-close{align-self:stretch;
     margin-top:12px;padding:8px 0;font-size:15px}
-  /* v7.288 (Shoma 2026-12-18 12:42): settings opened from
+  /* v7.288 (2026-12-18 12:42): settings opened from
      the title screen uses the same bottom-sheet form as
      connection/feedback. Only body.boot-settings-open is
      restyled; in-app settings keep their existing behaviour. */
@@ -616,7 +615,7 @@ body.boot-feedback-open #pillnav,body.boot-feedback-open #fab{display:none!impor
   border-color:#000 #fff #fff #000;
   box-shadow:inset 2px 2px 0 #808080,2px 2px 0 rgba(0,0,0,.35)}
 #splash.loading .boot-window{width:min(88vw,330px);min-height:150px}
-/* v6.16 (Shoma 2026-12-15 19:13 video): between the title screen
+/* v6.16 (2026-12-15 19:13 video): between the title screen
    and Loading, the dialog collapsed to an empty grey bar for
    ~0.75s. The class swap and the heavy load (essential CSS/JS
    plus the 5.1MB world bundle) started in the same click task,
@@ -625,7 +624,7 @@ body.boot-feedback-open #pillnav,body.boot-feedback-open #fab{display:none!impor
    height with no contents. Fixes: the loading window keeps the
    dialog's full height (min-height above), and startLoading
    below waits for the dialog to paint before kicking the load. */
-/* v6.80 (Shoma 09:00): the loading movie had vanished --
+/* v6.80 (09:00): the loading movie had vanished --
    this rule hid the whole scene in Loading, and the
    video element/code were gone, leaving only the CSS.
    The scene shows again in Loading (title still hidden)
@@ -634,7 +633,7 @@ body.boot-feedback-open #pillnav,body.boot-feedback-open #fab{display:none!impor
 #splash.loading .boot-statusrow{justify-content:flex-start;margin-top:4px;font-size:15px}
 #splash.loading #bootStatus{letter-spacing:0}
 #splash.loading .boot-track{height:20px;background:#f7f7f2}
-/* v5.94 (Shoma 14:40): one continuous blue bar, no gaps
+/* v5.94 (14:40): one continuous blue bar, no gaps
    between blocks -- like the reference photo */
 #splash.loading #bootFill{background:#000080}
 #splash.loading .boot-btnrow{flex-direction:row;justify-content:flex-end;margin-top:12px}
@@ -642,7 +641,7 @@ body.boot-feedback-open #pillnav,body.boot-feedback-open #fab{display:none!impor
 </style>
 </head>
 <body class="damplow-css-pending" data-theme="sumi" data-fontsize="standard" data-fontfamily="mincho">
-<script>/* v7.461 (Shoma 2026-12-21 16:08): developer devices
+<script>/* v7.461 (2026-12-21 16:08): developer devices
    skip the opening -- no start screen, no Loading
    screen, straight in. Public / friend devices keep
    both screens exactly as they were. The skip reuses
@@ -715,27 +714,30 @@ try{
         localStorage.setItem('diaryStandalone.relay',JSON.stringify(relayCfg0));
       }
     }
+    /* 2026-12-31: strip the key from the URL at once so it
+       does not ride in the address bar / shortcut / history. */
+    history.replaceState(null,'',location.pathname+location.search);
   }
-  /* v7.144 (Shoma 2026-12-17 21:17, same form as Arcanum):
+  /* v7.144 (2026-12-17 21:17, same form as Arcanum):
      通常表示 is the default and 開発者モード is in
-     settings behind a PIN key Shoma sets; the chosen
+     settings behind a PIN key 本人 sets; the chosen
      mode is stored on the device. Personal sections
      need developer mode AND a verified owner connection.
-     v7.148 (Shoma 2026-12-17 22:12): the start screen
+     v7.148 (2026-12-17 22:12): the start screen
      that v7.144 removed is back -- START / 設定 on the
      title screen, then Loading.
-     v7.151 (Shoma 22:16): START asks the start password
+     v7.151 (22:16): START asks the start password
      again on an owner device (login first, Loading
      second, as before v7.144). The mode form is
      unchanged: personal sync stays developer-mode only.
-     v7.446 (Shoma 2026-12-20 13:33: no password after
+     v7.446 (2026-12-20 13:33: no password after
      START without sync -- show it): the prompt now shows
      on every device, connected or not. Personal sections
      still need developer mode + a verified owner
      connection, so passing START shows a friend nothing
      personal. */
   try{ sessionStorage.removeItem('damplow.mode.v1'); }catch(e){}
-  /* v7.446 (Shoma 2026-12-20 13:35: the very first open is
+  /* v7.446 (2026-12-20 13:35: the very first open is
      public display, not developer mode): no stored mode
      means normal. Developer mode is only ever entered
      from settings, with its password. */
@@ -746,7 +748,7 @@ try{
   document.body.classList.toggle('damplow-guest',!!(relayCfg0&&relayCfg0.guest));
   document.body.classList.toggle('damplow-developer',damplowMode0==='developer');
   document.body.classList.toggle('damplow-normal',damplowMode0!=='developer');
-  /* v7.486 (Shoma 2026-12-21 22:19 grey shell): gold-brown was only
+  /* v7.486 (2026-12-21 22:19 grey shell): gold-brown was only
      applied by app-settings, so the developer-skip boot showed a
      grey half-built shell until essentials landed. Apply it here. */
   document.body.classList.toggle('gbmode',localStorage.getItem('damplow.goldBrown.v1')==='1');
@@ -767,7 +769,7 @@ try{
         <div class="boot-connect" id="bootConnect" hidden>
           <div class="boot-connect-head"><div class="boot-connect-title">接続</div></div>
           <div class="boot-connect-status" id="bootConnectStatus">未接続でもSTARTできます。家と街はそのまま開けます。</div>
-          <div class="boot-connect-label">本人用（翔万だけ）</div>
+          <div class="boot-connect-label">本人用（本人だけ）</div>
           <div class="boot-connect-row"><input id="bootOwnerLink" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="本人用リンクを貼る"><button id="bootOwnerConnect" type="button" onclick="damplowBootConnect('owner')">接続</button></div>
           <div class="boot-connect-note">本人用リンクは友人に送らないでください。日記など全部に届く鍵です。</div>
           <div class="boot-connect-label">友人用</div>
@@ -779,7 +781,7 @@ try{
     </div>
   </div>
 
-  <script>/* v7.399 (Shoma 2026-12-19 14:54: start photo
+  <script>/* v7.399 (2026-12-19 14:54: start photo
      shows late). Root causes: prepareStartPhoto() ran at
      the END of the huge boot IIFE, after the synchronous
      app-bgm-tracks.js tag, and every service-worker update
@@ -797,7 +799,7 @@ try{
      never in the public repository; the fetch path is
      traceable from this code, so it is not completely
      private.
-     v7.445 (Shoma 2026-12-20 13:27: the new-icon shortcut
+     v7.445 (2026-12-20 13:27: the new-icon shortcut
      showed a blank title photo while the old shortcut was
      fine). A fresh shortcut holds no connection secret and
      no saved photo, so the relay fetch gave up silently and
@@ -990,7 +992,7 @@ try{
     };
     showStatus();
   })();</script>
-  <script>/* v7.138 (Shoma 2026-12-17 20:51: 幽霊が追加されていない):
+  <script>/* v7.138 (2026-12-17 20:51: 幽霊が追加されていない):
      this tag was hand-pinned to ?v=7129, so the service worker
      kept serving the v7.129 track list while the app updated --
      愛の花咲く時 and 幽霊 never appeared on device. Derive the
@@ -1006,7 +1008,7 @@ try{
     document.querySelector('meta[name="app-version"]').content.replace('.','')+
     '"><\/script>');</script>
   <script>
-  /* v5.81 (Shoma 2026-12-15 12:39-12:42): first screen is a
+  /* v5.81 (2026-12-15 12:39-12:42): first screen is a
      home/title screen with START. Pressing START begins the
      real load and swaps the window to an old-Windows Loading
      dialog (Please wait..., continuous blue bar, Cancel).
@@ -1049,16 +1051,16 @@ try{
     /* v7.51/v7.53: START-only password prompt, login first
        and Loading second. v7.144 removed it with the start
        screen; v7.148 restored only the screen, so START
-       went straight to Loading (Shoma 2026-12-17 22:16:
+       went straight to Loading (2026-12-17 22:16:
        the first password was gone). v7.151 restored the
        prompt on an owner device in either display mode.
-       v7.446 (Shoma 2026-12-20 13:33): it shows on every
+       v7.446 (2026-12-20 13:33): it shows on every
        device now, sync or no sync -- a fresh shortcut with
        no connection saw no password at all. Personal sync
        still runs behind Loading only in developer mode,
        and personal sections still need a verified owner
        connection, so the prompt alone exposes nothing. */
-    var startUnlockWanted=false, startUnlockDone=true, startUnlockShown=false; /* v7.463 (Shoma 2026-12-21 17:22): no START password screen; personal sections keep developer + verified owner rule */
+    var startUnlockWanted=false, startUnlockDone=true, startUnlockShown=false; /* v7.463 (2026-12-21 17:22): no START password screen; personal sections keep developer + verified owner rule */
     var firstLoginRequired=false, startRequested=false;
     /* v7.54: while the password gate is up nothing
        progresses behind it: essentials pause after the
@@ -1087,12 +1089,11 @@ try{
         !!(relay0&&relay0.secret&&!relay0.guest);
       syncDone=!syncRequired;
     }catch(e){}
-    /* v7.463: no START password on any path (Shoma
-       2026-12-21 17:22). Personal sections still need
+    /* v7.463: no START password on any path (2026-12-21 17:22). Personal sections still need
        developer mode + a verified owner connection. */
     function ensureBootSync(){
       if(startUnlockBlocking()) return; /* v7.54: no sync before password */
-      /* v7.137 (Shoma 2026-12-17 20:51: Loading stuck at 98%
+      /* v7.137 (2026-12-17 20:51: Loading stuck at 98%
          同期中…): sync used to start only after ALL essential
          stages (bgm/sc2000 included) had executed, so the whole
          relay sync ran after everything else and entry waited
@@ -1108,7 +1109,7 @@ try{
       if(typeof damplowBootSync!=='function') return;
       syncStarted=true; syncFailed=false;
       if(status&&loading) status.textContent='同期中…';
-      /* v7.315 (Shoma 2026-12-18 15:24: Loading stuck at
+      /* v7.315 (2026-12-18 15:24: Loading stuck at
          99%): the 99% cap is the sync gate. Relay calls are
          individually time-bounded, but diary/todo/memo run
          several sequential calls, so a slow relay could hold
@@ -1208,10 +1209,10 @@ try{
         maybe();
       }, firstLoginRequired);
     }
-    /* v7.02 (Shoma 2026-12-16 11:05-11:06: friend says it is
+    /* v7.02 (2026-12-16 11:05-11:06: friend says it is
        brutally heavy; make it as light for others as for me.
        Is it the data?). Yes -- it is the data, and the cache
-       gap. Shoma's phone has everything cached; a first visit
+       gap. 本人の phone has everything cached; a first visit
        has nothing, yet boot fetched in parallel: essentials
        (~0.6MB gzip), the 5.1MB world bundle (1.45MB gzip),
        its ~16MB of base64 model payloads (8.4MB gzip), the
@@ -1248,7 +1249,7 @@ try{
        so every reopen re-downloaded the whole bundle and the grey
        shell sat there. Bump WORLD_Q (here and sw.js) only when
        hv-world.js itself changes. */
-    var WORLD_Q='7519'; /* v7.148: derived from the meta -- the hand-pinned copy sat at 7144 through v7.145-v7.147 */
+    var WORLD_Q='7570'; /* v7.148: derived from the meta -- the hand-pinned copy sat at 7144 through v7.145-v7.147 */
     var STAGES=[
       ['app.css',195,'css'],['ui.css',192,'css'],
       ['app-core.js',33,'js'],['app-diary.js',51,'js'],
@@ -1261,7 +1262,7 @@ try{
       var o={w:s[1]}; o[s[2]]=s[0]+'?v='+SHELL_Q; return o;
     });
     var TOTAL=STAGES.reduce(function(a,s){return a+s.w;},0), doneWeight=0;
-    /* v7.01 (Shoma 2026-12-16 11:02: settings from the
+    /* v7.01 (2026-12-16 11:02: settings from the
        start screen took too long to appear). Root cause:
        the settings view stayed blank until ALL 14 essential
        stages had downloaded AND executed one by one --
@@ -1297,7 +1298,7 @@ try{
         ps.push(warmOne(STAGES[i].css||STAGES[i].js));
       return Promise.all(ps);
     }
-    /* v6.82 (Shoma 09:26): loading started at 98%.
+    /* v6.82 (09:26): loading started at 98%.
        Everything is cached, so the real milestones
        (60 world, 88 arrived, 98 stable frames) all
        landed before the first paint. The DISPLAYED
@@ -1332,7 +1333,7 @@ try{
           if(pctShown>=100) maybe(); }
       },40);
     }
-    /* v7.422 (Shoma 2026-12-19 17:41: 100%になっても
+    /* v7.422 (2026-12-19 17:41: 100%になっても
        ロードおわらない): the sync waiver set 100 while the
        world queue was still draining, so 100% sat there
        waiting on 20-60s world fallbacks. 100% now means
@@ -1394,7 +1395,7 @@ try{
       render();
       if(!bootScreensOff) bootVideoPlay(); /* no loading movie */
     }
-    /* v6.80 (Shoma 09:00-09:01): loading movie restored.
+    /* v6.80 (09:00-09:01): loading movie restored.
        A random scene each time -- The Shining car scene
        (the original), Blue Velvet opening, Forrest Gump
        running, Godzilla ship chase, Godzilla beam. Real
@@ -1419,7 +1420,7 @@ try{
       return bootClip;
     }
     var bootClipLoading=null,bootPrefetching=false;
-    /* v6.83 (Shoma 09:34): why the loading movie was
+    /* v6.83 (09:34): why the loading movie was
        black at first. The clip bytes were fetched
        behind the title screen, but they were only
        attached to the <video> element after START --
@@ -1447,7 +1448,7 @@ try{
       v.addEventListener('loadeddata',function h(){
         v.removeEventListener('loadeddata',h);
         if(v.dataset.clip!==name) return;
-        /* v6.85 (Shoma 09:48 screenshot): the loading
+        /* v6.85 (09:48 screenshot): the loading
            frame was a dark blue slab at 99%. The clips
            fade in from black/blue, and priming held
            frame 0.02s -- the darkest frame of the
@@ -1587,7 +1588,7 @@ try{
         bootVideoShow(v);
         return;
       }
-      /* v6.82 (Shoma 09:26): the loading movie was not
+      /* v6.82 (09:26): the loading movie was not
          showing -- a black frame. The clip fetch only
          started 1.6s after the title screen and a
          failed/slow chosen clip left black with no
@@ -1616,7 +1617,7 @@ try{
     }
     /* fetch the chosen clip behind the title screen.
        v7.149: but the loading audio goes first -- the clip
-       is multi-MB and was starving the track Shoma hears
+       is multi-MB and was starving the track 本人 hears
        the moment Loading appears. Wait for the audio to
        land (4s cap so the clip is never held hostage). */
     bootClipPick();
@@ -1633,7 +1634,7 @@ try{
         else go();
       },0);
     })();
-    /* v7.04 (Shoma 2026-12-16 11:16: my phone picks up the
+    /* v7.04 (2026-12-16 11:16: my phone picks up the
        new version on restart, apply that to my friend too).
        Root cause: the update fetch started at START but its
        result was never consumed -- app-init marked the check
@@ -1721,7 +1722,7 @@ try{
       if(!document.hidden) titleUpdateRecheck();
     });
     window.addEventListener('pageshow',function(){ titleUpdateRecheck(); });
-    /* v7.05 (Shoma 2026-12-16 11:22: the friend should open
+    /* v7.05 (2026-12-16 11:22: the friend should open
        the latest version fastest, at the same speed as this
        side). A title screen left open never re-checked, and
        one timed-out fetch (2.5s cap, slow first-visit
@@ -1797,7 +1798,7 @@ try{
           if(stage.applied){ ok(); return; }
           var l=document.createElement('link');
           l.rel='stylesheet'; l.href=stage.css+bust;
-          /* v6.28 (Shoma 20:11: whole screen unstyled, giant
+          /* v6.28 (20:11: whole screen unstyled, giant
              icons, every view stacked): a stylesheet link's
              onload only says SOMETHING arrived. If a deploy
              window or a poisoned SW cache entry served HTML
@@ -1830,7 +1831,7 @@ try{
         document.head.appendChild(s);
       });
     }
-    /* v5.82 (Shoma 12:53 ERROR 90%): one failed fetch used to
+    /* v5.82 (12:53 ERROR 90%): one failed fetch used to
        kill the whole boot. Every stage now retries with
        backoff and a cache-busting URL before giving up. */
     function loadStageRetry(stage,parallel,maxTries){
@@ -1846,18 +1847,18 @@ try{
       return attempt();
     }
     var worldStarted=false, worldTries=0;
-    /* v5.81 (Shoma 12:40 video): v5.80 entered before the world
+    /* v5.81 (12:40 video): v5.80 entered before the world
        bundle had run, leaving a grey empty world. The world now
        starts loading in parallel the moment START is pressed and
        entry waits until its canvas has real size and several
        stable frames have passed (watchWorld below).
-       v5.82 (Shoma 12:53 ERROR 90%): the world bundle is the
+       v5.82 (12:53 ERROR 90%): the world bundle is the
        long pole and one dropped fetch / one execution that
        never set HVWorld used to fail the boot after 3 instant
        retries. It now retries with backoff and a fresh URL up
        to 10 times, clearing any half-built canvas between
        attempts, and only then shows ERROR. */
-    /* v7.496 (Shoma 2026-12-22 00:04: BGM panel back button,
+    /* v7.496 (2026-12-22 00:04: BGM panel back button,
        gear, bell and assets all dead): the bundle finishing its
        download after entry started the plaza render loop without
        looking at the current view. Navigating to settings/BGM
@@ -1877,7 +1878,7 @@ try{
          frames (watchWorld) are the remaining real work */
       set(88); maybe();
     }
-    /* v5.83 (Shoma 13:02 video: stuck at 90%): 90% means the
+    /* v5.83 (13:02 video: stuck at 90%): 90% means the
        essential scripts are done and only the 5.1MB world
        bundle is missing. Root cause: the bundle URL carried
        the release version (?v=<release>), so EVERY shipment -- even
@@ -1893,7 +1894,7 @@ try{
        trapping the boot; (4) entry is no longer gated on the
        world at all (maybe below) -- the world frame shows a
        Loading placeholder until the canvas lands. */
-    /* v5.84 (Shoma 13:14 black Loading / 13:15 Safari crash):
+    /* v5.84 (13:14 black Loading / 13:15 Safari crash):
        the v5.83 fetch->chunks->Blob->objectURL execution held
        several full copies of the 5.1MB bundle at once, had no
        fetch timeout, and its plain-script fallback had no
@@ -1984,7 +1985,7 @@ try{
         });
       })();
     }
-    /* v5.87 (Shoma 13:32: loading finishes instantly, then
+    /* v5.87 (13:32: loading finishes instantly, then
        Loading inside the world -- the Loading screen means
        nothing): essential scripts no longer EXECUTE behind
        the title screen. They are download-prefetched only;
@@ -2058,7 +2059,7 @@ try{
       entered=true; loading=false;
       if(!bootScreensOff||world) bootWaitDone();
       bootVideoStop();
-      /* v6.61 (Shoma 23:30 video): removing 'loading' here
+      /* v6.61 (23:30 video): removing 'loading' here
          dropped the splash back to its base styles for the
          whole fade -- scene picture, Damplow title and all
          -- so the start screen flashed for an instant as
@@ -2104,7 +2105,7 @@ try{
          stopped, so calling it on every milestone is cheap. */
       if(loading&&world&&!entered&&window.HVWorld&&HVWorld.setActive)
         HVWorld.setActive(false);
-      /* Loading gate (Shoma 2026-12-17 09:23: rather than
+      /* Loading gate (2026-12-17 09:23: rather than
          freeze, load properly on the Loading screen first).
          The v6.96 waiver entered after 6s (first visit at
          once) while payloads kept importing behind the home
@@ -2135,7 +2136,7 @@ try{
       setTimeout(function(){
         if(done||entered||essentialError||!loading) return;
         done=true;
-        /* v7.34 (Shoma 2026-12-16 23:58): the loading sound
+        /* v7.34 (2026-12-16 23:58): the loading sound
            cuts the instant loading ends and the BGM starts
            at that same moment, from the head of the track. */
         stopLoadingAudio();
@@ -2156,7 +2157,7 @@ try{
       },120);
     }
 
-    /* v6.28 (Shoma 20:10: music must start the instant START
+    /* v6.28 (20:10: music must start the instant START
        is pressed): v6.20 only unlocked a silent element in the
        tap and the real track began at entry, after loading.
        Now the selected home track is prepared behind the title
@@ -2170,7 +2171,7 @@ try{
        muffle chain app-bgm uses (built here, adopted there;
        EQ/FX are spliced in front when app-bgm loads), never raw. */
     var bootMusic=null;
-    /* v7.34 (Shoma 2026-12-16 23:58): play the attached
+    /* v7.34 (2026-12-16 23:58): play the attached
        MyInstants sound on the Loading screen after START.
        Rights-ambiguous material: the audio itself lives
        only in the private Drive relay
@@ -2183,7 +2184,7 @@ try{
        the BGM -- held silent through Loading -- starts
        at that same moment. */
     var bootLoadingAudio=null;
-    /* v7.109 (Shoma 2026-12-17 18:17): Bad Boys joins the
+    /* v7.109 (2026-12-17 18:17): Bad Boys joins the
        Loading music. v7.110 (18:18): Can't Touch This joins
        too. All audio files live only in the private Drive
        relay, never in the public repo.
@@ -2207,7 +2208,7 @@ try{
        therefore always left a gap. Loop from the main
        onset itself, 1.82s, so the next head lands the
        instant the clip ends. The other tracks loop whole.
-       v7.145 (22:05): Shoma heard a not-finished version
+       v7.145 (22:05): 本人 heard a not-finished version
        playing, so the completed loop is now baked into
        the audio file itself (head-to-end once, then the
        1.82s-to-end segment repeated, joins measured
@@ -2215,7 +2216,7 @@ try{
        preview v4) under a new file name, so no device
        cache of the old clip or seek-based joint can
        survive. Native whole-file loop only.
-       v7.149 (Shoma 22:13): some tracks started late after
+       v7.149 (22:13): some tracks started late after
        entering Loading. Bad Boys was the cause: a 160kbps
        full song, 4.44MB (~5.9MB as relay JSON), fetched
        whole before a note could play and competing with
@@ -2225,7 +2226,7 @@ try{
        (4s cap); and the other rotation tracks are
        prefetched into cache behind the title screen so a
        rotation cache miss stops paying the relay fetch.
-       v7.271 (Shoma 2026-12-18 10:39-10:41): the first
+       v7.271 (2026-12-18 10:39-10:41): the first
        1.82s of the Hammer file -- near-silence, a
        notification-like decaying tone, then near-silence
        again -- is cut from the audio itself. The approved
@@ -2281,7 +2282,7 @@ try{
       try{ la.audio.pause(); }catch(e){}
       try{ la.audio.currentTime=0; }catch(e){}
     }
-    /* v7.151 (Shoma 2026-12-17 22:16: loading music kept
+    /* v7.151 (2026-12-17 22:16: loading music kept
        playing with the screen closed): pausing on
        visibilitychange was not enough -- a track whose
        fetch finished after backgrounding still started,
@@ -2589,7 +2590,7 @@ try{
           {headers:{'Content-Type':'audio/mpeg'}}));
       }).catch(function(){});
     }
-    /* v7.445 (Shoma 2026-12-20 13:29): common public
+    /* v7.445 (2026-12-20 13:29): common public
        material works with no sync connection. Boot clips
        and loading audio come from the stream Worker's
        unsigned /asset route first; the relay stays as
@@ -2711,7 +2712,7 @@ try{
         });
       }).catch(function(e){
         if(attempt<1) return bootLoadTrackBlob(track,attempt+1);
-        /* v7.05 (Shoma 2026-12-16 11:21: no app sound on the
+        /* v7.05 (2026-12-16 11:21: no app sound on the
            friend's phone). Root cause: every file track lives
            behind the relay secret, which a friend opening the
            normal link does not have, and the first-visit
@@ -2898,7 +2899,7 @@ try{
         }
         var pr=window.__damplowBootAudioCtx.resume();
         if(pr&&pr.catch) pr.catch(function(){});
-        /* v6.20 (Shoma 19:31: pressed START but music did not
+        /* v6.20 (19:31: pressed START but music did not
            start): START is tapped BEFORE app-bgm.js exists, so
            its tap listeners never see the gesture, and by the
            time loading finishes iOS user activation has
@@ -2951,7 +2952,7 @@ try{
         }
       }catch(e){}
     }
-    /* v5.83 (Shoma 13:04): home-screen settings opens IN
+    /* v5.83 (13:04): home-screen settings opens IN
        PLACE over the title screen. It does not enter the app,
        does not start the world or BGM, and back returns to
        the title screen. */
@@ -3111,7 +3112,7 @@ try{
     document.addEventListener('pointerdown',function(){
       if(loading&&!entered&&startUnlockDone&&!bootScreensOff){ initAudioGesture(); playLoadingAudio(); }
     },{passive:true});
-    /* v5.82 (Shoma 12:53): reload must make progress, not drop
+    /* v5.82 (12:53): reload must make progress, not drop
        back to the title screen. Remember the intent and
        auto-start after the reload. */
     if(reload) reload.onclick=function(){
@@ -3179,7 +3180,7 @@ try{
            compiles happen incrementally behind Loading.
            Pausing render outright (v7.46) deferred every
            compile to entry: the 6 warm-up frames drew clear
-           colour only and Shoma entered an empty sky
+           colour only and 本人 entered an empty sky
            (2026-12-17 09:49). Entry now requires drawn proof:
            scene ready, active meshes and draw calls. */
         var ls=(window.HVWorld.getLoadState)
@@ -3289,7 +3290,7 @@ try{
        on developer straight-in) touched audio before any
        tap and stopped Apple Music. */
     if(!bootScreensOff) showHome(); render();
-    /* v7.148 (Shoma 2026-12-17 22:12): start screen back.
+    /* v7.148 (2026-12-17 22:12): start screen back.
        The app parks on the title; START begins Loading
        (通常表示, or the stored 開発者モード) and the tap
        itself unlocks the loading audio on iPhone.
@@ -3343,7 +3344,7 @@ try{
         <div class="hv-room-wrap" id="hvRoomTap" role="button" aria-label="Human Voyager に話しかける" tabindex="0">
           <div id="hvBootWait" role="status">広場を読み込み中…<span id="hvBootWaitPct"></span></div>
         </div>
-        <!-- v5.65 (Shoma 2026-12-15 09:01): the old bottom panel
+        <!-- v5.65 (2026-12-15 09:01): the old bottom panel
              (camera/info lower tabs under the world) is gone for
              good. Controls exist only as the left icon toolbar
              floating over the world; the info strip is a panel
@@ -3575,7 +3576,7 @@ try{
     <div id="charmtoast" role="status" aria-live="polite"></div>
   </section>
 
-  <!-- ======= 持ち物 (v7.462, Shoma 2026-12-21 17:01) ======= -->
+  <!-- ======= 持ち物 (v7.462, 2026-12-21 17:01) ======= -->
   <section id="view-packing" class="view">
     <main class="packing-col">
       <div class="packing-head"><span class="packing-title">持ち物</span><span class="packing-count" id="packingcount"></span></div>
@@ -3605,7 +3606,7 @@ try{
     </main>
   </section>
 
-  <!-- ======= Human Voyager (v7.555, Shoma 2026-12-29:
+  <!-- ======= Human Voyager (v7.555, 2026-12-29:
        damphouseの中に君のページ。入口はDamphouse帯の曇り
        マーク右のボタン。中身は app-hvpage.js 遅延読み込み) ======= -->
   <section id="view-hvpage" class="view">

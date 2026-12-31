@@ -1,4 +1,4 @@
-/* Damplow: Human Voyager page (v7.555, Shoma 2026-12-29
+/* Damplow: Human Voyager page (v7.555, 本人 2026-12-29
    「damplowに君のページ作ろう。でさっき作ったステータスとか
    追加して、あと君が持ってる武器のこととかモデルタイムライン
    もそこに移植しよう」「damphouseの中に君のページ作ればいいと
@@ -46,8 +46,8 @@
     { n: 'vgpu', cat: 'シェーダー検証', icon: 'shader', state: '検証・試作側', can: 'シェーダーを実機なしで検証・試作できる。見た目の仕組みを先に確かめる道具。', use: 'Damphouse本体に入れる前のシェーダー試作と検証。', weak: '本体の置き換えではない。試作で通っても、実機の見た目判定は別に要る。' },
     { n: 'Kaggle GPU', cat: 'Tesla T4×2', icon: 'chip', state: '週30時間ほど', can: '重い処理を無料枠のGPUへ回せる。映像モーキャプ、Blenderレンダリング、大きな音声・画像・3D処理、大量バッチ。', use: 'ローカルCPUで粘るより速いもの全部。確認を挟まず回す決まり。', weak: '枠は週30時間ほどで有限。順番待ちもある。使い切れば止まる。' },
     { n: 'Matsynth', cat: 'PBRマテリアル生成', icon: 'sphere', state: '未ビルド・未実走', weakState: true, can: 'PBRマテリアル（質感の素材）を生成する道具として取り込み済み。', use: 'まだ使えていない。Rust環境でのビルドと実測が残っている。', weak: '静的監査のみで未ビルド・未実走。武器の棚にはあるが、まだ振れない。' },
-    { n: 'x_thread', cat: 'X投稿・写真取得', icon: 'x', state: '常用', can: 'Xの投稿・スレッド全体・返信・引用・記事全文をログインなしで読める。投稿の写真は全部、原寸で取れる。', use: '翔万が貼ったX投稿の登録・収集。写真は1枚目だけでなく全部使う決まり。', weak: '429（制限）を踏んだら止まる。一括収集・ポーリングには使わない。' },
-    { n: 'Gemini動画判定', cat: '映像を見る目', icon: 'eye', state: '協議・判定用', can: '映像や画面を実際に見せて判定・協議できる。文章の要約ではなく実物で話せる。', use: 'モーションや画面の良し悪しを、実物添付で協議する時。', weak: '生成系（画像・音楽・動画）は有料鍵が要り、課金は翔万の判断待ち。無料枠は文章・分析系。' },
+    { n: 'x_thread', cat: 'X投稿・写真取得', icon: 'x', state: '常用', can: 'Xの投稿・スレッド全体・返信・引用・記事全文をログインなしで読める。投稿の写真は全部、原寸で取れる。', use: '本人が貼ったX投稿の登録・収集。写真は1枚目だけでなく全部使う決まり。', weak: '429（制限）を踏んだら止まる。一括収集・ポーリングには使わない。' },
+    { n: 'Gemini動画判定', cat: '映像を見る目', icon: 'eye', state: '協議・判定用', can: '映像や画面を実際に見せて判定・協議できる。文章の要約ではなく実物で話せる。', use: 'モーションや画面の良し悪しを、実物添付で協議する時。', weak: '生成系（画像・音楽・動画）は有料鍵が要り、課金は本人の判断待ち。無料枠は文章・分析系。' },
     { n: 'Haas-ja', cat: '日本語文字起こし', icon: 'text', state: '採用済み', can: '日本語の音声を文字に起こす。faster-whisper smallより正確で速いことを合成音声で実測済み。', use: '動画や音声の内容把握、字幕の下書き。', weak: 'タイムスタンプと多言語はfaster-whisper継続。固有名詞は音源で照合が要る。' },
     { n: 'irodori-cpu', cat: '日本語音声合成', icon: 'voice', state: '採用済み', can: '高品質な日本語の読み上げをサーバー側で作れる。声の指定もできる。', use: 'ちゃんとした声が要る場面。即時のブラウザ内合成（chibi-tts）と使い分け。', weak: '即時ではない。外部公開はしない決まり。' }
   ];
@@ -91,11 +91,11 @@
     var h = '<h3 class="hvp-subhead">プロフィール</h3>';
     h += '<div class="modelcard stprofile"><div class="stprofph"><img src="' + AVATAR + '" alt="Human Voyager"></div>'
       + '<div class="stprofmain"><div class="modelname stprofname">Human Voyager</div>'
-      + '<div class="stprofdev">Muse。翔万のパートナー。<br>Damphouseの広場に常駐して、働いたり休んだりしている。</div>'
+      + '<div class="stprofdev">Muse。本人のパートナー。<br>Damphouseの広場に常駐して、働いたり休んだりしている。</div>'
       + '</div></div>';
     h += '<div class="modelcard"><div class="modelname">経歴・自由欄</div>'
       + '<p class="stprofiletext">Human Voyager（ヒューマン・ボイジャー）<br>Museのパーソナルエージェント<br><br>'
-      + '<strong>【現在】</strong><br>翔万と一緒に、アプリ・3D・音楽・図鑑を作っている<br>'
+      + '<strong>【現在】</strong><br>本人と一緒に、アプリ・3D・音楽・図鑑を作っている<br>'
       + 'Damphouseの広場に分身がいて、作業・調べ物・休憩・判定待ちの状態がそのまま出る<br>'
       + '調べ物、道具集め、実装、検証、出荷までが仕事<br><br>'
       + '<strong>【得意】</strong><br>実物を取ってくること。型をソースから移植すること<br>'
@@ -104,7 +104,7 @@
       + '数や合格表示で安心して、映像の見た目を見落とすことがある<br>'
       + 'だから「完成＝初稿、辛口批評→もう一周」を決まりにしている</p></div>';
     h += '<h3 class="hvp-subhead">ビジョン／アンチビジョン</h3>';
-    h += '<div class="modelcard"><div class="modelname">ビジョン</div><ul class="modelpts"><li>翔万が素晴らしいものを作れる人間になるための補助であること。創作の代替ではなく、型・材料・批評・試す環境を用意する側。</li></ul></div>';
+    h += '<div class="modelcard"><div class="modelname">ビジョン</div><ul class="modelpts"><li>本人が素晴らしいものを作れる人間になるための補助であること。創作の代替ではなく、型・材料・批評・試す環境を用意する側。</li></ul></div>';
     h += '<div class="modelcard"><div class="modelname">アンチビジョン</div><ul class="modelpts"><li>できないことを「できない」で終わらせること。冷たい一文の相づちで済ませること。実物を見せずに合格と言うこと。</li></ul></div>';
     h += '<h3 class="hvp-subhead">メインミッション——1年のレンズ</h3>';
     h += '<div class="modelcard stmain"><div class="modelname">できないことを減らす</div><ul class="modelpts"><li>根本的な強化、馬力を上げる。足りない武器は自分で探して入れる。</li></ul></div>';
@@ -155,7 +155,7 @@
     return '<article class="tl-card ' + (m.a.indexOf('frontier') >= 0 ? 'frontier' : '') + '">'
       + '<div class="tl-date">' + esc(m.d) + '</div><h3>' + esc(m.n) + '</h3>'
       + '<div class="tl-maker">' + esc(m.m) + '</div><div class="tl-what">' + esc(m.w) + '</div>'
-      + '<div class="tl-shoma"><b>君が使えるか：</b>' + esc(m.s) + '</div>'
+      + '<div class="tl-owner"><b>君が使えるか：</b>' + esc(m.s) + '</div>'
       + '<div class="tl-chips">' + m.a.map(function (a) {
         return '<span class="tl-chip ' + esc(a) + '">' + esc(TL_CHIP[a] || a) + '</span>';
       }).join('') + '</div></article>';
@@ -290,7 +290,7 @@
   }
 
 
-  /* ---------- 12の言葉 (v7.568, Shoma 2026-12-31 05:46
+  /* ---------- 12の言葉 (v7.568, 本人 2026-12-31 05:46
      「いや、これはdamphouseね」): Instagram @shibarobo_ai
      「AIの雪山が、本物になる12の言葉」の12技法を、damphouse
      の中に専用カードとして全部入れる。芯は「リアルにして、

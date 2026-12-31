@@ -42,7 +42,7 @@ var PRESETS={
  tft:{label:'Old TFT LCD',p:{uiRes:420,worldRes:280,videoRes:400,pixel:170,edge:30,interp:34,depth:6,colorBleed:10,contrast:98,gamma:108,saturation:88,luminance:26,dither:18,compression:8}},
  dstn:{label:'Old DSTN LCD',p:{uiRes:320,worldRes:200,videoRes:280,pixel:240,edge:46,interp:58,depth:4,colorBleed:30,contrast:92,gamma:118,saturation:72,luminance:38,dither:44,compression:22}},
  crt:{label:'VGA CRT',p:{uiRes:400,worldRes:260,videoRes:360,pixel:200,edge:38,interp:46,depth:7,colorBleed:34,contrast:108,gamma:92,saturation:104,luminance:22,dither:10,compression:6}},
- /* v7.291 (Shoma 2026-12-18 12:53, v7.289 Dampcity photo):
+ /* v7.291 (2026-12-18 12:53, v7.289 Dampcity photo):
     the old Miles values (pitch 4.2px, depth 6bit, dither 28,
     worldRes 260 -> city framebuffer ~0.46x) made the whole
     city read as sand and crushed the Stark Tower glass and
@@ -143,7 +143,7 @@ var bayerURL=null;
    latches into it for the session. The saved preset and every
    slider value are untouched -- this only drops the two
    per-frame compositor filters that can white out / crash a
-   weaker GPU, it does not change Shoma's chosen settings. */
+   weaker GPU, it does not change 本人の chosen settings. */
 var lightLatched=false, lightMonitorOn=false;
 function lightWanted(){
  if(lightLatched) return true;

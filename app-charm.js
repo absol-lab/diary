@@ -1,4 +1,4 @@
-/* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
+/* Damplow: split from index.html in v5.23 (2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 /* ===== 人間的魅力（v2.64–2.65）: 図鑑アプリから丸ごと移植。
    章データ（production.json）と Dan Koe 全文は図鑑側のファイルを読みに行く（同じサイト内）。
    起動時には何も実行しない（開いた時に初めて描画・取得する）。 ===== */
@@ -749,10 +749,10 @@ function guideLinkIndex(){
   return pairs;
 }
 
-/* v7.546 (Shoma 2026-12-28 16:17 「あとルビふってね」): ruby on
+/* v7.546 (2026-12-28 16:17 「あとルビふってね」): ruby on
    hard-to-read words only, display-side; source text unchanged. */
 const CHARM_RUBY = [
-  /* v7.547 (Shoma 2026-12-28 16:43 「わかる言葉にルビが振ってある。なかなか出てこない言葉とかにルビ振ってね」「常用漢字がいらないよ」): only rare / non-joyo words. */
+  /* v7.547 (2026-12-28 16:43 「わかる言葉にルビが振ってある。なかなか出てこない言葉とかにルビ振ってね」「常用漢字がいらないよ」): only rare / non-joyo words. */
   ['疎遠','そえん'], ['愚痴','ぐち'], ['話術','わじゅつ'], ['威厳','いげん'], ['神秘','しんぴ'], ['検閲','けんえつ'], ['機知','きち'], ['狡い','ずるい'], ['溢れ','あふれ'], ['擦る','こする'], ['嘘','うそ'], ['丼','どんぶり'], ['寿司','すし'], ['海鮮','かいせん'], ['物差し','ものさし'], ['見栄','みえ'], ['口説','くど'], ['辛口','からくち'], ['抱負','ほうふ'], ['規律','きりつ'], ['熟成','じゅくせい'], ['凡人','ぼんじん'], ['強者','きょうしゃ'], ['土地勘','とちかん'], ['句読点','くとうてん'], ['未検証','みけんしょう'], ['憧れ','あこがれ']
 ];
 function charmRubyHTML(t){
@@ -1315,7 +1315,7 @@ function charmQuoteCardHTML(q){
     + '</div>';
 }
 function renderCharmHumor(){
-  /* v7.547 (Shoma 2026-12-28 16:40 「ここのユーモアのタブいったん
+  /* v7.547 (2026-12-28 16:40 「ここのユーモアのタブいったん
      中身空っぽにして」「代わりに話術ってのを中に作って
      https://youtu.be/jKRj7Kopllo これいれといて」): the quote
      collection is emptied for now (backup kept outside the public
@@ -1328,7 +1328,7 @@ function renderCharmHumor(){
   return { html, wiring: [] };
 }
 
-/* v7.547 (Shoma 2026-12-28 16:39 「秘伝書に登録して出荷して」
+/* v7.547 (2026-12-28 16:39 「秘伝書に登録して出荷して」
    「全部入れていいよ」): 内向型の生存戦略55個を秘伝書「人との
    関わり」へ。要約形＋出典リンクで、写真は公開側に置かない。 */
 const CHARM_SURVIVAL = [
@@ -1411,7 +1411,7 @@ function renderCharmSurvival(){
   h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/notetetsugaku/status/2137363951012938032" target="_blank" rel="noopener">内向哲学（@notetetsugaku）2026-12-28</a>／<a href="https://note.com/yumaevo/n/nfe9088376dad" target="_blank" rel="noopener">note「内向型の生存戦略（完全版17000字）」</a> ↗。ここでは要約形で置く。著者の実績の主張は未検証。</p>';
   return { html: h, wiring: [] };
 }
-/* v7.553 (Shoma 2026-12-29 12:07 「マキャベリの出番だ。登録しといて」):
+/* v7.553 (2026-12-29 12:07 「マキャベリの出番だ。登録しといて」):
    @paramuhendsili のトルコ語スレッド「マキャベリの富の哲学」10項目を
    要約形＋出典リンクで秘伝書「心の型」へ。マキャベリ本人の
    言葉として紹介されているが現代の解釈であり、引用の真偽は未検証と
@@ -1437,13 +1437,13 @@ function renderCharmMachiavelli(){
   h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/paramuhendsili/status/2137454755353874885" target="_blank" rel="noopener">@paramuhendsili 2026-12-28</a>／<a href="https://x.com/itualperen/status/2137487191525999098" target="_blank" rel="noopener">引用した投稿</a> ↗。要約形。</p>';
   return { html: h, wiring: [] };
 }
-/* v7.557 (Shoma 2026-12-29 23:13 X投稿を貼付「魅力のどっかについかさて」):
+/* v7.557 (2026-12-29 23:13 X投稿を貼付「魅力のどっかについかさて」):
    @valormental のスペイン語スレッド「ウィリアム・ジェームズの方法」
    自己返信16件まで全文取得。要約形＋出典リンクで秘伝書「心の型」へ。
    習慣の格言は『心理学原理』(1890)「習慣」章に根があるが、
    「10日」は投稿側の言い方で、自動化には数か月かかることも明記する。 */
 const CHARM_WILLIAMJAMES = [
-  ['目標ではなく、行動で書く','「藝大に受かる」ではなく、毎日繰り返せる最小の行動を決める。立派に聞こえるもの、誰かに見せられるものではなく、実際に繰り返すもの。'],
+  ['目標ではなく、行動で書く','「志望校に受かる」ではなく、毎日繰り返せる最小の行動を決める。立派に聞こえるもの、誰かに見せられるものではなく、実際に繰り返すもの。'],
   ['願いではなく、時刻として書く','「もっと描きたい」ではなく「月・水・金、朝7時から30分」のように書く。時刻まで決めるのはジェームズの主張ではなく、現代の付け足しだ。だが行動が変わるのは、決断が要らなくなった時だ、という読みは使える。'],
   ['最初は強く始める','ゆるく始めない。前の晩に全部用意しておく、誰かに知らせる、初回は今日やる。ジェームズの言い方では、できるだけ強い勢いで乗り込むこと。'],
   ['例外を許さないつもりで始める','新しい習慣が根づくまで例外を許すな、とジェームズは警告した。ただし1回欠けても習慣は崩れない、と後の研究は言う。例外は失敗ではなく、翌日に戻る理由だ。この方法の芯は根性ではなく、毎朝の交渉を取り除くこと。'],
@@ -1459,7 +1459,7 @@ function renderCharmWilliamJames(){
   h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/valormental/status/2137617126122787258" target="_blank" rel="noopener">@valormental 2026-12-28</a> ↗</p>';
   return { html: h, wiring: [] };
 }
-/* v7.558 (Shoma 2026-12-30 00:49 X投稿を貼付):
+/* v7.558 (2026-12-30 00:49 X投稿を貼付):
    @awawa_adhd「ヒンメル戦法」。自己返信なし、写真なし。
    リンク先noteは有料メンバーシップで本文未読のため、投稿と引用3件の
    範囲だけを要約形＋出典リンクで秘伝書「心の型」へ。 */
@@ -1477,7 +1477,7 @@ function renderCharmHimmel(){
   h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/awawa_adhd/status/2137836780191891527" target="_blank" rel="noopener">@awawa_adhd 2026-12-29</a> ↗</p>';
   return { html: h, wiring: [] };
 }
-/* v7.559 (Shoma 2026-12-30 07:29 X投稿を貼付「なにこれ」):
+/* v7.559 (2026-12-30 07:29 X投稿を貼付「なにこれ」):
    @_tomakarentoma が引用した @corleoneYC の神経可塑性スレッドと
    X記事「Neuroplasticidade: por que voce sempre volta para o mesmo lugar」。
    ポルトガル語原文を読み、要約形＋出典リンクで秘伝書「心の型」へ。
@@ -1498,7 +1498,7 @@ function renderCharmNeuro(){
   h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/corleoneYC/status/2130437311183921494" target="_blank" rel="noopener">@corleoneYC 2026-12-08</a> ↗</p>';
   return { html: h, wiring: [] };
 }
-/* v7.562 (Shoma 2026-12-31 02:01 X投稿を貼付):
+/* v7.562 (2026-12-31 02:01 X投稿を貼付):
    @sorewakkaru「地頭のいい人が世渡りまで上手い理由 第一位」。
    自己返信なし、写真なし、引用1件（@think_hacking）。
    要約形＋出典リンクで秘伝書「人との関わり」へ。 */
@@ -1517,7 +1517,7 @@ function renderCharmTachiba(){
   h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/sorewakkaru/status/2138197660314329102" target="_blank" rel="noopener">@sorewakkaru 2026-12-30</a>／<a href="https://x.com/think_hacking/status/2138191107276369989" target="_blank" rel="noopener">引用先 @think_hacking</a> ↗。要約形。</p>';
   return { html: h, wiring: [] };
 }
-/* v7.563 (Shoma 2026-12-31 02:02 X投稿を貼付「なかなかいいヒント。
+/* v7.563 (2026-12-31 02:02 X投稿を貼付「なかなかいいヒント。
    人間的魅力にとりあえず追加しといて。後で整理する」):
    @sorewakkaru「頭のいい人間が喧嘩するときにすること 第一位」。
    自己返信なし、写真なし、引用1件（@think_hacking）。
@@ -1538,7 +1538,7 @@ function renderCharmNigemichi(){
   h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/sorewakkaru/status/2137906090662924499" target="_blank" rel="noopener">@sorewakkaru 2026-12-29</a>／<a href="https://x.com/think_hacking/status/2137843818875769286" target="_blank" rel="noopener">引用先 @think_hacking</a> ↗。要約形。</p>';
   return { html: h, wiring: [] };
 }
-/* v7.563 (Shoma 2026-12-31 02:02「この人のポスト他にもいいの探しといて」。並行便と統合):
+/* v7.563 (2026-12-31 02:02「この人のポスト他にもいいの探しといて」。並行便と統合):
    @sorewakkaru「人生で一番もったいない貯金 第1位」。
    自己返信なし、写真なし、引用1件（@think_hackingの記事リンク）。
    要約形＋出典リンクで秘伝書「心の型」へ。 */
@@ -1556,7 +1556,7 @@ function renderCharmJikan(){
   h += '<p class="bodytext bizp kaisssrc">出典：<a href="https://x.com/sorewakkaru/status/2103324921388810719" target="_blank" rel="noopener">@sorewakkaru 2026-09-25</a>／<a href="https://x.com/i/article/2102163175697473537" target="_blank" rel="noopener">引用先の記事（未読）</a> ↗。要約形。</p>';
   return { html: h, wiring: [] };
 }
-/* v7.565 (Shoma 2026-12-31 04:03 X投稿を貼付):
+/* v7.565 (2026-12-31 04:03 X投稿を貼付):
    @nanyasann「Muse行き」の写真が指す有枕 @rmkra5 のnote
    「今から『体力お化け』になるには」(2026-12-27)。
    自己返信なし、写真1枚、引用1件。note本文を読み、
@@ -1577,7 +1577,7 @@ function renderCharmTairyoku(){
   return { html: h, wiring: [] };
 }
 
-/* v7.566 (Shoma 2026-12-31 04:07 X投稿を貼付):
+/* v7.566 (2026-12-31 04:07 X投稿を貼付):
    @hasegawafusao2 が三木清『人生論ノート』「嫉妬について」
    （青空文庫で無料）を紹介した自己返信3件＋引用2件。
    原文を読み、要約形＋出典リンクで秘伝書「心の型」へ。
@@ -1599,7 +1599,7 @@ function renderCharmShitto(){
   return { html: h, wiring: [] };
 }
 
-/* v7.567 (Shoma 2026-12-31 05:06 X投稿を貼付):
+/* v7.567 (2026-12-31 05:06 X投稿を貼付):
    @ainochameleon が引用元 @123firstdream の「相反する性質」
    列挙に、心理的柔軟性・知的謙虚さの枠付けを付けた投稿。
    自己返信なし・写真なし。辛口批評を受け、未熟/成熟の採点と
@@ -1673,7 +1673,7 @@ function renderCharmCultivation(){
    2026-12-01) — the premises he acts on, reached in Social Labo:
    決める／自分を守る／見る／振る舞う, 12 items as 型+根拠.
    Data: production.json charmChapters guide-ch-mindset. */
-/* v7.541 (Shoma 2026-12-27 11:06: 「マインドセットかな」):
+/* v7.541 (2026-12-27 11:06: 「マインドセットかな」):
    海鮮丼 note の節をマインドセットの最後に足す。章データ本体は
    production.json 側なので、ここでは節を1枚だけ差し込む。
    著者の実績主張は未検証なので事実として書かない。 */
@@ -1720,7 +1720,7 @@ function dankoeEnsure(){
     .catch(()=>{ dankoeData = { title: '読み込めませんでした', meta: '', blocks: [] }; if(charmTab === 'dankoe') renderHumor(); });
 }
 const DAN_KOE_LABELS = ['はじめに', 'I 人間になっていない', 'II いたくない', 'III 怖い', 'IV 心のレベル', 'V 知性とは', 'VI 新しい人生へ発進', 'VII ビデオゲームに変えよ'];
-/* v7.552 (Shoma 2026-12-29 12:04 「朗読いらないかな」): narration
+/* v7.552 (2026-12-29 12:04 「朗読いらないかな」): narration
    players removed from the screen (Dan Koe + stock reader).
    Audio files themselves are untouched. */
 function renderCharmDanKoe(){
@@ -3739,7 +3739,7 @@ const CHARM_ALLURE = [
     '距離は、当たり障りのない会話を長く続けることでは縮まらない。相手の人生や核に触れる質問を一つ置けた時に縮む（2026-11-19、カノンの動画を本人が共有した時の読み）。',
     '出会い方や別れ方を聞くことは、その人の性格や生き方を聞くことになる。質問の際どさ自体が目的なのではない。',
     '踏み込むことと押し通すことは別物だ。相手が短く返す、引く気配がある——そういう時は止めるのが大人の側。踏み込まなければ嫌われないが、近づきもしない。その緊張を引き受けるのが、踏み込む側の役目になる。',
-    '翔万版の踏み込みは、質問の際どさではなく関心の具体性でやる。「何を描いているのか」「最近よかった展示は」「なぜその作家が好きなのか」——相手の核に触れる質問を、軽さと具体性を条件に、早めに一つ置く。'
+    '本人版の踏み込みは、質問の際どさではなく関心の具体性でやる。「何を描いているのか」「最近よかった展示は」「なぜその作家が好きなのか」——相手の核に触れる質問を、軽さと具体性を条件に、早めに一つ置く。'
   ]},
   { h:'ユーモアと魅力——研究の知見', paras:[
     '「良いユーモアのセンス」は、男女ともパートナーに求める特性の最上位に繰り返し挙がる（Buss & Barnes、1986年以来、多数の研究で）。',
@@ -4386,7 +4386,7 @@ function nerveSecDistance(){
   h += '<p class="bodytext bizp">緊張している時の頭の中の声は、一人称で回る。「俺は大丈夫か」「俺はまたやらかすんじゃないか」。この「俺」との距離が近いほど、感情に巻き込まれる。</p>';
   h += '<p class="bodytext bizp">ミシガン大学のクロスらの研究（2014、7つの実験）。内省の時に一人称ではなく、自分の名前や二人称で考えた人は、スピーチや初対面の場面で第三者の評価が高く、苦痛が少なく、終わった後のくよくよも短かった。名前で呼ぶだけで、自分を「もう一人の人間」として扱う距離が生まれる。</p>';
   h += '<p class="bodytext bizp">仕組みは単純だ。友達が緊張していたら、君は「お前はダメだ」とは言わない。「まず地だ。いつも通りやれ」と言うはずだ。その助言の形を、自分に向けて借りる。距離を取った独り言は、他人への助言の文法で書かれた自己指示だ。</p>';
-  h += nrvMemo(['使う文は短く、命令形で。', '「翔万、まず最初の手順だ」', '「君はいつも通りでいい」', '「興奮してるな。よし、そのまま行け」']);
+  h += nrvMemo(['使う文は短く、命令形で。', '「まず最初の手順だ」', '「君はいつも通りでいい」', '「興奮してるな。よし、そのまま行け」']);
   return h;
 }
 function nerveSecSoma(){
@@ -4405,17 +4405,17 @@ function nerveSecRoutine(){
   h += '<p class="bodytext bizp">模試の意味も変わる。模試は絵の練習である前に、緊張の練習だ。本番と寸分同じ条件——号数、時間、集合時刻、家からの移動まで——で通すたびに、体はその場面を「経験済み」に分類していく。緊張が一番強く出るのは、初めての場面に対してだ。</p>';
   h += '<p class="bodytext bizp">実例が水泳のフェルプスだ。2008年北京五輪、200mバタフライ決勝。飛び込んだ直後からゴーグルに水が入り、最後はほぼ見えない状態で泳いだ。それでも世界記録で金メダルを取った。準備の側に理由がある。コーチは練習でわざとゴーグルを踏んで壊すような妨害を入れていたし、フェルプス自身、毎晩「うまくいく映像」だけでなく「失敗する映像」と、その対処まで頭の中で再生していた。見えない状態は、彼にとって初めての場面ではなかった。だから彼は、数え慣れたストローク数という「いつもの手順」に戻れた。</p>';
   h += '<p class="bodytext bizp">緊張のピークは開始直後に来る。だから最初の手順だけは、考えなくても手が動くまで自動化しておく。ピークを型で越えれば、あとは体がいつもの仕事を始める。</p>';
-  h += nrvMemo(['決め打ちは、最初の一手だけでいい。藝大2次の油彩なら「最初の30分は、地を触る順番と、最初に置く色だけ決めておく」。残りはピークを越えてから考える。']);
+  h += nrvMemo(['決め打ちは、最初の一手だけでいい。本番2次の油彩なら「最初の30分は、地を触る順番と、最初に置く色だけ決めておく」。残りはピークを越えてから考える。']);
   return h;
 }
 function nerveSecExamDay(){
-  let h = '<h3 class="subhead">本番当日——藝大受験の手順</h3>';
+  let h = '<h3 class="subhead">本番当日——受験の手順</h3>';
   h += '<p class="bodytext bizp">全部を覚える必要はない。当日は、この順番を辿るだけでいい。</p>';
   const steps = [
     ['前日｜心配を紙に書く', '試験の直前に10分間、不安に思っていることを書き出した生徒は、そうでない生徒より成績が上がった（ラミレス＆ベイロック、2011。特に試験不安の強い生徒で差が出た）。不安は頭の中に置くと、考える場所を食う。紙に出せば、外に出る。'],
     ['前日｜受け皿を確認する', 'ダメだった場合の道筋は、もう決めてある。恐怖と事実を分ける——本人が11月に、落ち込んだ自分を立て直した方法そのものだ。当日に新しい心配を作らない。'],
     ['朝｜いつも通りを再現する', '起床、食事、持ち物、家を出る時刻、電車。全部、練習した通りに。当日だけの工夫はゼロにする。'],
-    ['会場｜バクバクしたら', '「興奮してる」と言う。生理的ため息を1回。名前で声をかける。「翔万、まず地だ」。'],
+    ['会場｜バクバクしたら', '「興奮してる」と言う。生理的ため息を1回。名前で声をかける。「まず地だ」。'],
     ['開始30分｜決め打ちだけをやる', '最初の一手の手順だけをやる。評価も反省もしない。緊張のピークはここで越える。'],
     ['途中｜いつもと違うことをしたくなったら', 'それが緊張のサインだ。判断をやめて、手順に戻る。新しい判断は、ピークを越えた後の体に任せる。']
   ];
@@ -4463,7 +4463,7 @@ function stDailyList(){
 function stArr(kind){ return kind === 'daily'? stDailyList(): stList('zukan.stSub', ST_SUB_DEF); }
 function stKey(kind){ return kind === 'daily'? 'zukan.stDaily': 'zukan.stSub'; }
 function stRerender(){ const y = window.scrollY; renderHumor(); window.scrollTo(0, y); }
-/* v7.551 (Shoma 2026-12-29 10:42 「編集ボタン右上に一つにして」):
+/* v7.551 (2026-12-29 10:42 「編集ボタン右上に一つにして」):
    one edit button at the top right of ステータス. Pressing it
    turns the whole page editable (profile photo/name, 経歴・自由欄,
    vision, anti-vision, main mission, sub/daily rows + add);
@@ -4598,24 +4598,24 @@ function stTextCard(field, label, val, rows){
     : '<span class="stempty">（まだ書かれていない）</span>';
   return '<div class="modelcard"><div class="modelname">' + label + '</div><ul class="modelpts"><li>' + body + '</li></ul></div>';
 }
-/* v7.544 (Shoma 2026-12-28 12:15 「ここに自分の写真とか経歴とか
+/* v7.544 (2026-12-28 12:15 「ここに自分の写真とか経歴とか
    色々プロフィール書く欄 ほしい」): profile at the head of
    ステータス — photo picked from the device (existing photo
    pipeline: processPhotoFile + downscale), name, 経歴 and a
    free field. Everything lives in on-device keys (zukan.st*),
    inside the personal area that personal-hidden already hides
    from friend/public; nothing is uploaded or put in the repo. */
-/* v7.546 (Shoma 2026-12-28 16:07 「プロフィール経歴、自由らん
+/* v7.546 (2026-12-28 16:07 「プロフィール経歴、自由らん
    全部統合して」): 経歴と自由欄を一つの欄へ。既に書かれた分は
    空行を挟んで統合後の欄へ引き継ぎ、旧キーは消さずに残す
    （統合後のキーがあればそちらが正。空に保存しても旧内容が
    復活しないよう、キーの有無で判定する）。 */
 let stProfileMergeTried = false;
-/* v7.552 (Shoma 2026-12-29 12:00 「読みにくすぎる。履歴書みたいに
+/* v7.552 (2026-12-29 12:00 「読みにくすぎる。履歴書みたいに
    書いていいよ」): prose wall rewritten as a resume — year and
    event one per line, sections headed. Same facts, same rule:
    shown only while nothing is saved. */
-/* v7.551 (Shoma 2026-12-29 10:43 「俺の経歴は君が入力しといて」
+/* v7.551 (2026-12-29 10:43 「俺の経歴は君が入力しといて」
    「わかる範囲で」): career default shown only while nothing is
    saved. His own saved text (even emptied) always wins; the
    default never overwrites it. Personal area only, as before. */
@@ -4894,12 +4894,12 @@ function renderCharmCulture(){
   return { html, wiring: [] };
 }
 
-/* Calculator lock moved to app-core.js in v6.77 (Shoma 2026-12-16):
+/* Calculator lock moved to app-core.js in v6.77 (2026-12-16):
    the same calculator/password now gates memo, diary, todo,
    charm and money. actressUnlocked / actressLockHTML /
    actressLockLoadSounds live there; renderHumor below uses them. */
 function actressBackHTML(){
-  /* v7.497 (Shoma 2026-12-22 00:06 戻るかぶってる): the back row
+  /* v7.497 (2026-12-22 00:06 戻るかぶってる): the back row
      sticks under the fixed header (same form as the settings
      panelnav) instead of scrolling underneath it on the
      calculator screen. */
@@ -4935,11 +4935,11 @@ function renderHumor(){
      the segment drags and the swipe-back arming by name — so the
      row scrolls sideways with the same right-edge fade (.more,
      wired by wireDTabs) as the artist page's tab bar. */
-  /* v7.544 (Shoma 2026-12-28 12:20): top row is ステータス and
+  /* v7.544 (2026-12-28 12:20): top row is ステータス and
      秘伝書 only. Everything that used to sit beside ステータス
      lives inside 秘伝書 — a card list to enter, then the same
      pill row to move between them. Secret stays on its lock. */
-  /* v7.546 (Shoma 2026-12-28 16:15 「大きくジャンル分けしよう」
+  /* v7.546 (2026-12-28 16:15 「大きくジャンル分けしよう」
      → 4ジャンル提案 →「一旦そうしてみよう」): 秘伝書の中身を
      心の型／人との関わり／見せ方／男女に大きく分ける。
      抱える問題は心の型へ。未知の項目は押し込まず「その他」。 */
@@ -4961,7 +4961,7 @@ function renderHumor(){
       + '<button class="' + (charmTab === 'status'? 'on': '') + '" onclick="setCharmTab(\'status\')">ステータス</button>'
       + '<button class="' + (inHiden? 'on': '') + '" onclick="setCharmTab(\'hiden\')">秘伝書</button>'
       + '<button class="' + (charmTab === 'diag'? 'on': '') + '" onclick="setCharmTab(\'diag\')">診断</button></div>';
-    /* v7.552 (Shoma 2026-12-29 12:02 「ここマインドセットとかの
+    /* v7.552 (2026-12-29 12:02 「ここマインドセットとかの
        タブがあるところ消してここに章の中身のタブを持ってきて」
        「で一番左は前に戻るボタンね」): the item pill row is gone
        from a 秘伝書 detail screen. The chapter tab row that used
