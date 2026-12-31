@@ -17,7 +17,7 @@ var CACHE = 'damplow-assets-v1';
 var SHELL_Q = '7568';
 /* v7.486: world bundle pinned to its own version (see index.html
    WORLD_Q); bump both only when hv-world.js itself changes. */
-var WORLD_Q = '7519';
+var WORLD_Q = '7570';
 var SHELL = [
   'app.css','ui.css','charm.css','app-core.js','app-diary.js','app-display.js',
   'app-capacity.js','app-settings.js','app-sync.js','app-memo.js','app-update.js','app-button-icons.js',

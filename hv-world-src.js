@@ -1,9 +1,9 @@
 // Human Voyager world — HOUSE & ATELIER plan 02 (v4.95).
-// Shoma asked for three times the room and Kenney UI Pack Adventure
+// 本人 asked for three times the room and Kenney UI Pack Adventure
 // (CC0) applied to the app UI: one open space 24m x 13.5m (three
 // times the floor area of v4.66's 12m x 9m), four exterior walls with windows,
 // real wood floor + painted-plaster wall textures (Poly Haven CC0,
-// embedded), no furniture at all. Constantine (Tripo model Shoma made,
+// embedded), no furniture at all. Constantine (Tripo model 本人 made,
 // photo texture, hv-constantine-b64.js) wanders irregularly / freely.
 // Building edit mode / camera / lighting / resolution bar stay.
 // Plan coordinates: x east 0..24, z south 0..13.5. World x is mirrored
@@ -37,6 +37,9 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import "@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent";
 import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
+import { CubeTexture } from "@babylonjs/core/Materials/Textures/cubeTexture";
+import { ParticleSystem } from "@babylonjs/core/Particles/particleSystem";
+import { MotionBlurPostProcess } from "@babylonjs/core/PostProcesses/motionBlurPostProcess";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone init (Babylon 9)
 
@@ -54,7 +57,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      runs through one queue, one model at a time, and each
      base64 global is deleted as soon as it is decoded. */
   var payloadQueue = Promise.resolve();
-  /* Loading gate (Shoma 2026-12-17 09:23): entry used to wait
+  /* Loading gate (2026-12-17 09:23): entry used to wait
      for only 3 rendered frames, then this queue kept fetching,
      evaluating, decoding and importing furniture/people behind
      the entered Damphouse -- the half-built frozen house in his
@@ -178,7 +181,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      (scene + mesh + material + bones + one buffer per light
      + shadow buffers): Babylon retried the failed shader
      compile every frame, which froze Damphouse and dropped
-     the people/furniture meshes (Shoma 2026-12-17 09:22). */
+     the people/furniture meshes (2026-12-17 09:22). */
   var hvLightCap = 4;
   function queuePayload(job, opts) {
     if (opts && opts.deferred && !deferredPayloadsReleased) {
@@ -202,7 +205,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     payloadQueue = run.catch(function () {});
     return run;
   }
-  /* v7.417 (Shoma 2026-12-19 16:35): entered the world and
+  /* v7.417 (2026-12-19 16:35): entered the world and
      no Constantines were displayed. All 47 person5 clones
      were deferred payloads: released only 3s after entry
      (never, if the world bundle landed after that one-shot
@@ -264,7 +267,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   }
 
-  /* v7.14 (Shoma 2026-12-16 14:19): every character takes
+  /* v7.14 (2026-12-16 14:19): every character takes
      the room lighting -- the newest Keanu was self-lit
      (emissive white over his photo texture) and stayed
      bright in a dark room. Standing rule for every person
@@ -272,7 +275,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      litPersonMesh, so no emissive / unlit / lighting-off
      material survives the import. Photo textures keep
      their nearest sampling when asked. */
-  /* v7.494 (Shoma 2026-12-21 23:49: a person's upper body
+  /* v7.494 (2026-12-21 23:49: a person's upper body
      was transparent, legs only). The v7.453 pin ran once
      at import; anything that later touched a shared person
      material (ghost/floor passes walk scene materials)
@@ -315,7 +318,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     if (personMeshRegistry.indexOf(m) < 0)
       personMeshRegistry.push(m);
     var mat = m.material;
-    /* v7.453 (Shoma 2026-12-21 07:53: characters look
+    /* v7.453 (2026-12-21 07:53: characters look
        transparent / invisible). The imported person models
        are front/back shells (person5 BodyFront/BodyBack):
        from the side the body is hollow unless the inner
@@ -343,7 +346,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     m.visibility = 1;
     m.renderingGroupId = 0;
     mat.maxSimultaneousLights = hvLightCap;
-    /* v7.108 (Shoma 2026-12-17 17:17, v7.102 screenshot:
+    /* v7.108 (2026-12-17 17:17, v7.102 screenshot:
        nobody is affected by the lighting -- dark silhouettes
        beside a white table).
        Imported characters are PBRMaterial, the house shell
@@ -371,7 +374,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   // Plan coordinates: site x east 0..26, z south 0..18 (2D plan 02).
   // World: centred on the site, north = -z, plan east = world -x.
   var OX = 13, OZ = 9, WALL_H = 3.0, FLOOR2_Y = 3.0;
-  /* v7.393 (Shoma 2026-12-19 13:43): "複雑にしすぎた。一回家
+  /* v7.393 (2026-12-19 13:43): "複雑にしすぎた。一回家
      なくそう。で代わりに今の家とアトリエを含んだトータルの
      広さの空き地を作ろう。壁に囲まれた" + 13:44 "外に出られる
      玄関みたいなのだけ作っといて". The house/atelier code and
@@ -382,7 +385,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      walled, with one entrance-like gate in the south wall. */
   var LOT_MODE = true;
   var LOT = { x1: 2, z1: 2, x2: 22, z2: 15, gateX: 7.0, gateHalf: 0.6 };
-  /* Chaos plaza toggle (Shoma 2026-12-20 16:00): the plaza
+  /* Chaos plaza toggle (2026-12-20 16:00): the plaza
      goes back to the slightly-earlier form (walled lot,
      garden, free residents) and the chaos form (pyramid,
      giants, Superman rings, minis, their lights and voices)
@@ -394,7 +397,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     chaosPlaza = localStorage.getItem("damplow.chaosPlaza1") === "1";
   } catch (e) { chaosPlaza = false; }
   var chaosBtn = null;
-  /* v7.400 (Shoma 2026-12-19 14:55-14:59): the Keanus are
+  /* v7.400 (2026-12-19 14:55-14:59): the Keanus are
      stacked like a card tower on the lot flooring. They do
      not move position; only their animation plays in place.
      Possessing one is the only way that body moves, and it
@@ -402,22 +405,22 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      ONE giant Constantine ten times normal height (18.6m)
      walks a continuous orbit centred on the pyramid; he
      alone walks.
-     v7.401 (Shoma 2026-12-19 15:19-15:20): make it a solid
+     v7.401 (2026-12-19 15:19-15:20): make it a solid
      pyramid, not a card tower -- bottom layer 4x4, then
      3x3, then 2x2, and the kid alone on top (30 bodies).
      The giant's orbit radius is 20m.
-     v7.406 (Shoma 2026-12-19 16:05): flying clip #6
+     v7.406 (2026-12-19 16:05): flying clip #6
      Levitate Entrance adopted for the orbit -- he
      floats around the pyramid instead of moonwalking,
      so the Godzilla footsteps stop (his feet never
      touch the ground).
-     v7.409 (Shoma 2026-12-19 16:18-16:19): ten more
+     v7.409 (2026-12-19 16:18-16:19): ten more
      Constantines, each one fifth the giant's size
      (3.72m), circle the pyramid the opposite way at
      radius 10m (halfway between centre and the giant)
      with their bodies 10m up, evenly spaced, in the
      Superman flight pose (face forward).
-     v7.412 (Shoma 2026-12-19 16:28): a second giant on the
+     v7.412 (2026-12-19 16:28): a second giant on the
      opposite side of the orbit, always half a turn away
      from the first. Both levitate and both scream when
      tapped. The 21 extra bodies
@@ -445,7 +448,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         }
     });
   })();
-  /* v7.418 (Shoma 2026-12-19 16:42): the blue-clothes body
+  /* v7.418 (2026-12-19 16:42): the blue-clothes body
      (person4) and the bug Constantine (person3) live far
      from the pyramid -- person3 in the west strip, person4
      in the east strip -- and free-roam only there. Their
@@ -472,7 +475,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   }
   var GIANT_ORBIT = { cx: 12, cz: 8.5, r: 20, speed: 3.0 };
   /* Four giants, evenly spaced by quarter turns on the
-     orbit (Shoma 2026-12-19 18:16). The phase comes from
+     orbit (2026-12-19 18:16). The phase comes from
      this table and the angle from the clock, so load order
      cannot drift the spacing. */
   var GIANT_PHASES = { houseGiant: 0,
@@ -481,12 +484,12 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
   function isGiant(p) {
     return !!p && GIANT_PHASES[p.key] !== undefined;
   }
-  /* v7.426 (Shoma 2026-12-19 18:02): mini Constantines,
+  /* v7.426 (2026-12-19 18:02): mini Constantines,
      half the kid's size (0.56m), released inside the lot.
      Very fast (cruise 4.3-5.02m/s), lot-only destinations,
      immediate restart on arrival, and a proximity Siuuu
      shout (adopted clip 18:03). Halved from ten to five
-     (Shoma 2026-12-19 18:27); speed and shout unchanged. */
+     (2026-12-19 18:27); speed and shout unchanged. */
   function isMini(p) {
     return !!p && !!p.miniHome;
   }
@@ -666,7 +669,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     /* v7.403: roots are declared far below; before they exist
        (warm-up render) return null instead of throwing --
        one throw in onAfterAnimations killed every frame and
-       Damphouse stayed grey (v7.402, Shoma 2026-12-19 15:54). */
+       Damphouse stayed grey (v7.402, 2026-12-19 15:54). */
     if (key === "person3")
       return typeof person3Root !== "undefined" ? person3Root : null;
     if (key === "person4")
@@ -705,7 +708,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
         root.rotation.x = 0; root.rotation.y = 0;
       }
     });
-    /* v7.420 (Shoma 2026-12-19 16:43-16:44): the kid on
+    /* v7.420 (2026-12-19 16:43-16:44): the kid on
        top is himself a strong light source, shining in
        every direction, with real shadows from that light.
        The point light + glow follow his body (possessed
@@ -725,7 +728,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     }
   }
 
-  /* v7.402 (Shoma 2026-12-19 15:36-15:37): human-pyramid
+  /* v7.402 (2026-12-19 15:36-15:37): human-pyramid
      posture from his reference photo -- lower tiers on
      all fours supporting, upper tiers on the backs below,
      the kid standing on top with arms raised. No model
@@ -830,7 +833,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
     });
   }
 
-  /* v7.451 (Shoma 2026-12-20 23:14): one 1.5x Constantine in
+  /* v7.451 (2026-12-20 23:14): one 1.5x Constantine in
      the NORMAL plaza; tapping him plays the SAM-trial laugh
      motion (big laugh, fold, head back, hands to head, light
      jump, shuwa) with its voice (app-home). Pose keypoints
@@ -840,7 +843,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
      spot, Idle until tapped, hidden in chaos plaza, never
      possessed, never saved. */
   var laughMotion = null, laughMotionPromise = null;
-  /* v7.453 (Shoma 2026-12-21 07:54: shuwa for everyone,
+  /* v7.453 (2026-12-21 07:54: shuwa for everyone,
      on tap). One play per body, keyed by character key,
      so several bodies can laugh at once and re-tapping a
      body restarts only that body. laughPlay stays as the
@@ -1039,10 +1042,10 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
       /* startAt is a Date.now() timestamp chosen by
          app-home on the same clock as the scheduled audio
          start, so voice and motion share one timeline
-         frame-for-frame (Shoma 2026-12-20 23:21). The
+         frame-for-frame (2026-12-20 23:21). The
          motion itself is ~12.5s; the final shuwa pose is
          then held for 3s before fading back to Idle
-         (Shoma 2026-12-21 06:33, for everyone 07:54).
+         (2026-12-21 06:33, for everyone 07:54).
          The voice is unchanged and ends with the motion,
          before the hold. baseY is where this body stands
          (pyramid slot, flyer altitude, giant orbit), so
@@ -1141,7 +1144,7 @@ import "@babylonjs/loaders/glTF"; // full loader: partial imports break Bone ini
        13 wristL 14 wristR 15 neck 16 fingL 17 fingR
        18 lear 19 rear.
        SAM x is MIRRORED against the original video
-       (v7.456, Shoma 2026-12-21 08:27 "動画と反転してない？"):
+       (v7.456, 2026-12-21 08:27 "動画と反転してない？"):
        at the shuwa (t=12.07s) her raised hand is on the
        screen RIGHT in the original, but the SAM "l" chain
        that raises sits at negative x, and both the Blender
@@ -1438,7 +1441,7 @@ function updateGiantOrbit(clone, dt, now) {
     clone.x = GIANT_ORBIT.cx + Math.cos(a) * GIANT_ORBIT.r;
     clone.z = GIANT_ORBIT.cz + Math.sin(a) * GIANT_ORBIT.r;
     clone.dir = Math.atan2(Math.cos(a), -Math.sin(a));
-    /* v7.406 (Shoma 2026-12-19 16:05): Levitate Entrance
+    /* v7.406 (2026-12-19 16:05): Levitate Entrance
        (flying clip #6) adopted for the orbit. He floats
        around the pyramid at radius 20m; the clip's hips
        lift his feet about 3.4m at 10x scale (measured by
@@ -1456,7 +1459,7 @@ function updateGiantOrbit(clone, dt, now) {
     if (clone._collider) {
       clone._collider.x = clone.x; clone._collider.z = clone.z;
     }
-    /* v7.424 (Shoma 2026-12-19 17:43: the giant stopped
+    /* v7.424 (2026-12-19 17:43: the giant stopped
        progressing): the visible root moves FIRST. It used
        to be written after the clip loop, so one throwing
        animation group froze the body in place while the
@@ -1493,7 +1496,7 @@ function updateGiantOrbit(clone, dt, now) {
       clone._orbitErr = String((e && e.message) || e);
     }
   }
-  /* v7.409 (Shoma 2026-12-19 16:18-16:19): ten sky flyers.
+  /* v7.409 (2026-12-19 16:18-16:19): ten sky flyers.
      Each is one fifth the giant (scale 0.59634, 3.72m),
      evenly spaced on a radius-10m circle (halfway
      between the pyramid centre and the giant's 20m),
@@ -1508,7 +1511,7 @@ function updateGiantOrbit(clone, dt, now) {
      and not tap targets. */
   var FLYER_ORBIT = { cx: 12, cz: 8.5, r: 10, y: 10,
     rootY: 7.08, speed: 5.0, count: 10, dirSign: -1 };
-  /* v7.423 (Shoma 2026-12-19 17:44): a lower Superman
+  /* v7.423 (2026-12-19 17:44): a lower Superman
      ring midway between the pyramid and the upper ring,
      circling opposite the upper ring. Resized
      2026-12-19 18:16: height and distance from the
@@ -1526,7 +1529,7 @@ function updateGiantOrbit(clone, dt, now) {
       p.key.indexOf("skyFlyer") === 0;
   }
 
-  /* Flying-body possession (Shoma 2026-12-19 18:20:
+  /* Flying-body possession (2026-12-19 18:20:
      "キャラ選択飛んでるやつとかも選択できるようにして").
      Giants and Superman flyers join character selection
      without joining allWalkers(): collision, crowd, drag
@@ -1742,7 +1745,7 @@ function updateGiantOrbit(clone, dt, now) {
       clone._orbitErr = String((e && e.message) || e);
     }
   }
-  /* v7.419 (Shoma 2026-12-19 16:42): every Superman
+  /* v7.419 (2026-12-19 16:42): every Superman
      Constantine is a downward light source and lights
      the ground strongly. Ten real SpotLights cannot do
      this: materials cap at hvLightCap (4) simultaneous
@@ -1753,7 +1756,7 @@ function updateGiantOrbit(clone, dt, now) {
      gradient disc, radius 3.6m, centre alpha 0.95) plus
      a faint additive cone from the body to the ground,
      both following the flyer every frame. Shadows are
-     drawn too (Shoma 16:44): people, the lot wall,
+     drawn too (16:44): people, the lot wall,
      benches and trees inside a flyer's cone throw a
      soft dark streak on the ground away from that
      flyer, length from the light geometry
@@ -1975,17 +1978,17 @@ function updateGiantOrbit(clone, dt, now) {
   function lotSouthOutside(x, z) {
     /* south apron, plus the road and the far side in front
        of the gate (x2.4..9.4, z to 26.2) where the three
-       road Constantines live (Shoma 2026-12-19 16:12) */
+       road Constantines live (2026-12-19 16:12) */
     return (x >= LOT.x1 + 0.4 && x <= LOT.x2 - 0.4 &&
       z > LOT.z2 && z <= 19.6) ||
       (x >= LOT.x1 + 0.4 && x <= 9.4 && z > 19.6 && z <= 26.2);
   }
-  // v5.05 camp (Shoma 2026-12-13): vacant lot east of the
+  // v5.05 camp (2026-12-13): vacant lot east of the
   // atelier, bright bonfire in the middle, 10 chairs radially
   // around it facing the fire. Plan coords, metres. The lot
-  // walls on three sides were removed in v7.133 (Shoma
+  // walls on three sides were removed in v7.133 (本人
   // 2026-12-17 20:05); only the atelier side remains.
-  /* v7.449 (Shoma 2026-12-20 17:30-17:31): the previous
+  /* v7.449 (2026-12-20 17:30-17:31): the previous
      campfire and its ten chairs come back, in the middle of
      the lot (too dark without it), the campfire itself 10%
      smaller, chairs exactly as before. In the chaos plaza
@@ -2024,7 +2027,7 @@ function updateGiantOrbit(clone, dt, now) {
   var campFlames = [];
   var bonfireBaseIntensity = 2.6;
   // House Constantines reuse the person5 payload (no extra
-  // download). v7.312 (Shoma 2026-12-18 14:32): the brat is
+  // download). v7.312 (2026-12-18 14:32): the brat is
   // 1.12m with a large coat/head read; the pervert is 1.90m,
   // thin, hunched and close. Scale is per clone, never shared.
   var HOUSE_CLONES = [
@@ -2051,7 +2054,7 @@ function updateGiantOrbit(clone, dt, now) {
     { key: "housePlayer", clip: "Idle", x: 7.0, z: 13.2,
       dir: -Math.PI / 2, room: "entrance", player: true,
       repertoire: ["Idle"] },
-    /* v7.511 (Shoma 2026-12-23 14:31-14:33): Human Voyager
+    /* v7.511 (2026-12-23 14:31-14:33): Human Voyager
        resident in the plaza. Teal tint + gold scarf so he is
        told apart from the Constantines at a glance. His place
        and pose follow the real work state file
@@ -2112,7 +2115,7 @@ function updateGiantOrbit(clone, dt, now) {
       scale: [2.9817, 2.9817, 2.9817], colliderR: 1.7,
       walkClip: "LevitateEntrance", walkNatural: 3.0,
       repertoire: ["LevitateEntrance"] },
-    /* Multiplayer prototype (Shoma 2026-12-18 17:13): two
+    /* Multiplayer prototype (2026-12-18 17:13): two
        remote bodies, same model tinted, hidden until a peer
        is in the room. Never NPCs, never saved. */
     { key: "houseRemote1", clip: "Idle", x: 7.6, z: 13.2,
@@ -2121,9 +2124,9 @@ function updateGiantOrbit(clone, dt, now) {
     { key: "houseRemote2", clip: "Idle", x: 6.4, z: 13.2,
       dir: -Math.PI / 2, room: "entrance", remote: true,
       tint: [1.18, 0.86, 0.58], repertoire: ["Idle"] },
-    /* Road Constantines (Shoma 2026-12-19 16:12-16:13):
+    /* Road Constantines (2026-12-19 16:12-16:13):
        three bodies across the road in front of the gate,
-       for Shoma and friends to possess. Not pinned: when
+       for 本人 and friends to possess. Not pinned: when
        nobody is operating them they free-roam the far side
        (pickDest roadHome branch); possession is the normal
        play-button search + tap. */
@@ -2203,7 +2206,7 @@ function updateGiantOrbit(clone, dt, now) {
     { key: "pyr21", clip: "Idle", x: 11.525, z: 8.975,
       dir: Math.PI / 2, room: "living", light: true,
       repertoire: ["Idle", "Idle"] },
-    /* v7.4xx (Shoma 2026-12-19 16:14): below the kid, every
+    /* v7.4xx (2026-12-19 16:14): below the kid, every
        pyramid body is a normal Constantine. pyr22/23/24 take
        the slots person3 (first-generation), person4 (blue
        clothes / bug) and housePervert (thin variant) held;
@@ -2285,10 +2288,10 @@ function updateGiantOrbit(clone, dt, now) {
   // PERSON_H = 1.86m tall and every object is sized in real metres
   // against that height (sketchbook 0.32m, mug 0.095m, chair seat
   // 0.45m, table 0.75m, door head 2.0m, ceiling/wall 3.0m).
-  // The room itself stays 24m x 13.5m because Shoma asked for a
+  // The room itself stays 24m x 13.5m because 本人 asked for a
   // room three times the original floor area; objects inside it
   // must NOT be enlarged to fill it.
-  /* v7.387 (Shoma 2026-12-19 13:08): the toggle reads as
+  /* v7.387 (2026-12-19 13:08): the toggle reads as
      壁表示 オン/オフ. オン ("none") shows every wall and
      the roof, front included, in 全体/1階/2階 alike;
      オフ ("auto") ghosts only what is in front (near wall,
@@ -2296,14 +2299,14 @@ function updateGiantOrbit(clone, dt, now) {
      In 1階/2階 the roof layer is hidden either way and the
      toggle governs that floor's walls. */
   var wallMode = "auto";           // "auto"=壁表示オフ | "none"=壁表示オン
-  /* v7.325 (Shoma 2026-12-18 17:02): first-person pitch.
+  /* v7.325 (2026-12-18 17:02): first-person pitch.
      Beta PI/2 is horizontal; below looks down, above looks
      up. The orbit ceiling 1.25 kept first person looking
      down forever, so play-first gets its own symmetric
      range (about 47 degrees up and down). */
   var PLAY_FIRST_BETA_MIN = 0.75;
   var PLAY_FIRST_BETA_MAX = 2.39;
-  /* v7.367 (Shoma 06:53-06:54): floorMode defaulted to "1F"
+  /* v7.367 (06:53-06:54): floorMode defaulted to "1F"
      from the pre-v7.355 floor toggle, so the new layer view
      hid the roof by default and old saves kept doing it.
      Default is the whole house; only versioned saves restore. */
@@ -2317,14 +2320,14 @@ function updateGiantOrbit(clone, dt, now) {
     "width:100%;height:100%;display:block;border-radius:10px;touch-action:none;outline:none;";
   canvas.setAttribute("aria-label", "部屋（ドラッグで回転）");
   wrap.appendChild(canvas);
-  // v7.308 (Shoma 2026-12-18 14:07): the i panel is gone;
+  // v7.308 (2026-12-18 14:07): the i panel is gone;
   // Toride weather/temperature/humidity live in the top
   // strip (#hvEnvLine), date/time beside it via hvTick.
   var envChip = document.getElementById("hvEnvLine");
   if (envChip && !/°C|取得失敗/.test(envChip.textContent))
     envChip.textContent = "取手 天候を取得中";
 
-  /* Freeze guard (Shoma 2026-12-17 09:22, Damphouse v7.41):
+  /* Freeze guard (2026-12-17 09:22, Damphouse v7.41):
      adaptToDeviceRatio stays off, as in Dampcity 3D. The
      saved internal width is applied before the scene and
      its shadow/reflection targets are built, so an iPhone
@@ -2340,7 +2343,7 @@ function updateGiantOrbit(clone, dt, now) {
   if (hvUboLimit) hvLightCap = Math.max(4, Math.min(4, hvUboLimit - 10));
   var scene = new Scene(engine);
   scene.clearColor = new Color4(0.09, 0.075, 0.06, 1);
-  /* v7.387 (Shoma 2026-12-19 13:04): windows seen through
+  /* v7.387 (2026-12-19 13:04): windows seen through
      the roof and walls. Babylon clears the depth buffer
      between rendering groups by default, so anything in
      group 1+ (the async window units, ghost walls, rain,
@@ -2353,7 +2356,7 @@ function updateGiantOrbit(clone, dt, now) {
   scene.setRenderingAutoClearDepthStencil(1, false);
   scene.setRenderingAutoClearDepthStencil(2, false);
   scene.setRenderingAutoClearDepthStencil(3, false);
-  // v4.94 (Shoma approved trial): ACES tone mapping. Exposure up a
+  // v4.94 (本人 approved trial): ACES tone mapping. Exposure up a
   // little to offset ACES darkening.
   scene.imageProcessingConfiguration.toneMappingEnabled = true;
   scene.imageProcessingConfiguration.toneMappingType = 1; // ACES
@@ -2361,14 +2364,14 @@ function updateGiantOrbit(clone, dt, now) {
   scene.imageProcessingConfiguration.contrast = 1.0;
 
   var camera = new ArcRotateCamera("cam", 0.8, 0.78, 45, new Vector3(-3.5, 0.7, -0.5), scene);
-  camera.lowerRadiusLimit = 3; // v5.17: 0.9 let a pinch dive to the floor (Shoma 16:10)
-  camera.upperRadiusLimit = 75; // Shoma 2026-12-19 18:23: pull back much further; pinch is proportional with no inertia now, so the v5.13 whiteout path is gone
+  camera.lowerRadiusLimit = 3; // v5.17: 0.9 let a pinch dive to the floor (16:10)
+  camera.upperRadiusLimit = 75; // 2026-12-19 18:23: pull back much further; pinch is proportional with no inertia now, so the v5.13 whiteout path is gone
   camera.lowerBetaLimit = 0.18;
-  camera.upperBetaLimit = 1.25; // v5.15: 1.38 still let sky/fog fill the frame on device (Shoma 15:22 white world); 1.25 keeps ground in frame
+  camera.upperBetaLimit = 1.25; // v5.15: 1.38 still let sky/fog fill the frame on device (15:22 white world); 1.25 keeps ground in frame
   camera.minZ = 0.08; // v5.78: 0.03/140 starved depth precision -> lining/floor z-fight flicker
   camera.maxZ = 200; // at 75m pull-back the far side sits past the old 90m far plane and would clip away
   camera.panningSensibility = 900; // v5.14: 450 panned the target into empty corners too easily (higher = slower)
-  // v5.18 (Shoma 2026-12-14 16:27): finger right = the
+  // v5.18 (2026-12-14 16:27): finger right = the
   // furniture moves right. Measured sign: alpha increasing
   // moves the scene left on screen, and with sensibility
   // -1000 a rightward drag increased alpha -- furniture went
@@ -2383,7 +2386,7 @@ function updateGiantOrbit(clone, dt, now) {
   camera.wheelPrecision = 30;
   camera.pinchPrecision = 160; // unused: pinch is ours (below)
   // v5.75: Babylon camera control stays detached; own controls below
-  /* v5.17 pinch, rebuilt (Shoma 2026-12-14 16:10: a small
+  /* v5.17 pinch, rebuilt (2026-12-14 16:10: a small
      pinch dived to the floor, pinching back white-outed and
      froze). Babylon's pinch feeds squared finger distance
      into inertialRadiusOffset, so one gesture could spend
@@ -2392,7 +2395,7 @@ function updateGiantOrbit(clone, dt, now) {
      finger spacing ratio from where the gesture started,
      hard-clamped 3..75m, no inertia, and two-finger events
      never reach Babylon (no pinch-pan target drift). */
-  /* v5.75 camera controls, rebuilt whole (Shoma 2026-12-15
+  /* v5.75 camera controls, rebuilt whole (2026-12-15
      video: view flew off, a strange axis appeared and the view
      was pulled back). Root causes were layered: Babylon's
      pointer control (velocity/inertia, stale tracking across
@@ -2409,7 +2412,7 @@ function updateGiantOrbit(clone, dt, now) {
      Signs keep the settled feel: finger right = furniture
      right (alpha decreases), finger down = scene pulled down
      (beta decreases), 700px per radian as before. */
-  // v5.78 camera sensitivity (Shoma): rotation / zoom / pan
+  // v5.78 camera sensitivity : rotation / zoom / pan
   // multipliers, persisted. 1 = the settled feel above.
   var camSens = { rot: 1, zoom: 1, pan: 1 };
   try {
@@ -2418,7 +2421,7 @@ function updateGiantOrbit(clone, dt, now) {
       if (cs0[k] >= 0.3 && cs0[k] <= 2.5) camSens[k] = +cs0[k];
     });
   } catch (e) {}
-  /* v7.130 (Shoma 2026-12-17 19:55): zoomed in, rotation
+  /* v7.130 (2026-12-17 19:55): zoomed in, rotation
      sensitivity rises. Radius 12m and beyond keeps the
      settled feel (factor 1); closer in, the factor grows
      smoothly as sqrt(12 / radius) -- about 1.41x at 6m,
@@ -2441,7 +2444,7 @@ function updateGiantOrbit(clone, dt, now) {
     return { rot: camSens.rot, zoom: camSens.zoom, pan: camSens.pan };
   }
   (function ownCameraControls() {
-    /* v6.00 (Shoma 2026-12-15 15:18: camera will not move,
+    /* v6.00 (2026-12-15 15:18: camera will not move,
        again): this is now the ONLY camera gesture handler.
        The v5.40 duplicate one-finger layer in index.html
        fought it (capture-phase stopPropagation on every
@@ -2550,7 +2553,7 @@ function updateGiantOrbit(clone, dt, now) {
       // still slammed: iOS fires many moves per gesture, each
       // allowed another 25%, so a small pinch raced the radius
       // to the 3m/40m clamp and the view jumped between a
-      // close-up and the whole site (Shoma's video). Now each
+      // close-up and the whole site (本人の video). Now each
       // move applies only the spacing change since the last
       // move, capped at 4% -- radius can only follow fingers.
       if (d > 10 && startDist > 10) {
@@ -2646,7 +2649,7 @@ function updateGiantOrbit(clone, dt, now) {
       killInertia();
     }, { capture: true, passive: false });
   })();
-  // v5.02 (Shoma): weak bloom. Only the brightest things (bare
+  // v5.02 : weak bloom. Only the brightest things (bare
   // bulbs, window light) bleed a little; the whole picture must
   // not go soft. High threshold + low weight + small kernel.
   // Lightweight set: bloom renders at 1/4 scale, no FXAA/sharpen/
@@ -2659,7 +2662,7 @@ function updateGiantOrbit(clone, dt, now) {
   var pipeline = null;
   try {
     pipeline = new DefaultRenderingPipeline("hvPipeline", true, scene, [camera]);
-    // v5.11 root fix (Shoma: bloom "not working at all"): the old
+    // v5.11 root fix ( bloom "not working at all"): the old
     // threshold 0.85 + weight 0.28 meant almost nothing in the
     // scene ever crossed it (pendant glow peaks below it after
     // ACES), so on/off looked identical. Lower threshold, real
@@ -2683,7 +2686,7 @@ function updateGiantOrbit(clone, dt, now) {
     return bloomOn;
   }
 
-  // v5.05 (Shoma): Miles Buckle / PS1-style vertex wobble. The
+  // v5.05 : Miles Buckle / PS1-style vertex wobble. The
   // vertex shader rounds clip-space XY to a coarse grid, so
   // vertices jump between grid points as the camera or a person
   // moves. One tiny uniform + a few ALU ops per vertex; no extra
@@ -2692,7 +2695,7 @@ function updateGiantOrbit(clone, dt, now) {
   // so building, furniture and people all wobble together.
   // Shadow-depth and bloom passes are untouched.
   var vertexSnapOn = true, vertexSnapStrength = 0.35;
-  /* v6.80 (Shoma 09:02): "as smooth as possible" -- the
+  /* v6.80 (09:02): "as smooth as possible" -- the
      PS1 vertex wobble is switched off once; the toggle
      in home settings brings it back any time. */
   try {
@@ -2818,7 +2821,7 @@ function updateGiantOrbit(clone, dt, now) {
   shadows.usePercentageCloserFiltering = true;
   shadows.filteringQuality = ShadowGenerator.QUALITY_MEDIUM; // v4.99 lightweight: fewer PCF taps, shadow stays clear
   shadows.bias = 0.0012; shadows.normalBias = 0.05; // v5.78 acne shimmer
-  // v4.98 shadow root fix (Shoma: no shadows at noon, light 200%):
+  // v4.98 shadow root fix ( no shadows at noon, light 200%):
   // darkness 0.22 + blur 16 + strong shadowless fill (hemi + point
   // lights) washed contact shadows out entirely. Darkness 0, tighter
   // blur, fixed ortho box over the site, less fill, stronger spots.
@@ -2830,12 +2833,12 @@ function updateGiantOrbit(clone, dt, now) {
   sun.shadowMinZ = 1; sun.shadowMaxZ = 90;
   // v4.93/v4.94: interior lights with shadows. v4.94 root fix: v4.93
   // added ~5x warm spot intensity with narrow angles, making hard
-  // circular pools on the floor (Shoma). Now wide angle (2.9rad) +
+  // circular pools on the floor . Now wide angle (2.9rad) +
   // high exponent soft falloff, no specular, total budget near v4.92,
   // spots mainly carry contact shadows. Until now the only
   // shadow came from the sun and shadowsEnabled turned OFF at
   // night, so chairs/people floated with no contact shadow at all
-  // (Shoma, 2026-12-13). Ceiling bare bulb + hanging industrial
+  // ( 2026-12-13). Ceiling bare bulb + hanging industrial
   // lamp + floor lamp each get a downward SpotLight with its own
   // shadow map; casters register into every generator.
   var shadowGens = [shadows];
@@ -2867,7 +2870,7 @@ function updateGiantOrbit(clone, dt, now) {
   // temperature -1 (cool) .. +1 (warm), shadow strength 0..1.
   // Brightness reuses lightLevel above. Persisted on device.
   var lightTemp = 0, shadowStrength = 1;
-  /* v7.201 colour grading (feedback とびた 2026-12-18 02:47):
+  /* v7.201 colour grading (feedback 友人 2026-12-18 02:47):
      the panel only had colour temperature; photo/video-style
      grading added -- contrast / whites / blacks / clarity /
      saturation plus shadow/midtone/highlight colour (hue +
@@ -2899,40 +2902,45 @@ function updateGiantOrbit(clone, dt, now) {
       { temp: lightTemp, shadow: shadowStrength, grade: grade })); }
     catch (e) {}
   }
+  /* v7.570: the 12-words grade slider adds on top of the
+     user's own grade instead of overwriting it. */
+  var hv12GradeAdd = null;
   function applyGrade() {
     var ipc = scene.imageProcessingConfiguration;
     if (!ipc) return;
     /* clarity has no local-contrast pass here (an extra
        sharpen pass is a freeze risk); it punches midtone
        saturation and adds a little contrast instead */
+    var ga = hv12GradeAdd || {};
+    function gv(k) { return grade[k] + (ga[k] || 0); }
     ipc.contrast = Math.max(0.2, Math.min(2,
-      1 + grade.contrast * 0.006 + grade.clarity * 0.002));
+      1 + gv("contrast") * 0.006 + gv("clarity") * 0.002));
     var cc = ipc.colorCurves;
-    var on = !!(cc && (grade.whites || grade.blacks ||
-      grade.clarity || grade.saturation || grade.shadowDensity ||
-      grade.midDensity || grade.highDensity));
+    var on = !!(cc && (gv("whites") || gv("blacks") ||
+      gv("clarity") || gv("saturation") || gv("shadowDensity") ||
+      gv("midDensity") || gv("highDensity")));
     ipc.colorCurvesEnabled = on;
     if (!on) return;
     cc.globalSaturation = Math.max(-100, Math.min(100,
-      grade.saturation + grade.clarity * 0.35));
+      gv("saturation") + gv("clarity") * 0.35));
     cc.globalExposure = 0;
-    cc.highlightsExposure = grade.whites;
-    cc.shadowsExposure = grade.blacks;
+    cc.highlightsExposure = gv("whites");
+    cc.shadowsExposure = gv("blacks");
     cc.midtonesSaturation = Math.max(-100, Math.min(100,
-      grade.clarity * 0.5));
-    cc.shadowsHue = grade.shadowHue;
-    cc.shadowsDensity = grade.shadowDensity;
-    cc.midtonesHue = grade.midHue;
-    cc.midtonesDensity = grade.midDensity;
-    cc.highlightsHue = grade.highHue;
-    cc.highlightsDensity = grade.highDensity;
+      gv("clarity") * 0.5));
+    cc.shadowsHue = ga.shadowDensity ? ga.shadowHue : grade.shadowHue;
+    cc.shadowsDensity = Math.max(0, Math.min(100, gv("shadowDensity")));
+    cc.midtonesHue = ga.midDensity ? ga.midHue : grade.midHue;
+    cc.midtonesDensity = Math.max(0, Math.min(100, gv("midDensity")));
+    cc.highlightsHue = ga.highDensity ? ga.highHue : grade.highHue;
+    cc.highlightsDensity = Math.max(0, Math.min(100, gv("highDensity")));
   }
   function setGrade(key, val) {
     var g = {}; g[key] = val; clampGrade(g);
     saveLightAdjust(); applyGrade();
     return grade[key];
   }
-  // v5.11 (Shoma 2026-12-14): every room's lighting is now ONE
+  // v5.11 (2026-12-14): every room's lighting is now ONE
   // pendant lamp hung at the room centre, and it is the light
   // source. All previous room lighting is gone (living bare bulb,
   // hanging industrial lamp, floor lamp, corridor/atelier/kitchen
@@ -2941,7 +2949,7 @@ function updateGiantOrbit(clone, dt, now) {
   // have one. The fixture is the real model "765027 Loft Lightstar
   // pendant lamp" (LIGHTSTAR GROUP, CC BY 4.0, lazy payload
   // hv-pendant-b64.js, cloned per room, geometry shared).
-  // Light/shadow boundary stays soft (Shoma: no hard outline even
+  // Light/shadow boundary stays soft ( no hard outline even
   // with a shade): very wide cone + low exponent so there is no
   // circular cut on the floor, and contact-hardening shadows so
   // the penumbra widens with distance like a real shaded bulb.
@@ -3052,7 +3060,7 @@ function updateGiantOrbit(clone, dt, now) {
   bonfirePoint.intensity = campfireOn() ? bonfireBaseIntensity : 0;
   bonfirePoint.shadowMinZ = 0.25; bonfirePoint.shadowMaxZ = 19;
   var bonfireGen = makeSpotShadow(bonfirePoint, 512);
-  // v5.77 (Shoma: no shadow from the fire): the generator
+  // v5.77 ( no shadow from the fire): the generator
   // existed, but the shared darkness floor + normalBias washed
   // it out against sun/hemi fill. Fire shadows are the main
   // modelling light at the camp, so they stay deep and tight.
@@ -3060,7 +3068,7 @@ function updateGiantOrbit(clone, dt, now) {
   /* v5.89: cube shadow map (6 faces) every 2nd frame; the
      fire flicker is slow enough that this is invisible */
   bonfireGen.getShadowMap().refreshRate = 2;
-  /* v7.420 (Shoma 2026-12-19 16:43-16:44): the kid on
+  /* v7.420 (2026-12-19 16:43-16:44): the kid on
      top of the pyramid is a strong light source shining
      in every direction ("こいつは全方位に光を放つ"),
      and its shadows are drawn properly ("光源からの影も
@@ -3117,7 +3125,7 @@ function updateGiantOrbit(clone, dt, now) {
     (typeof labGlowMats !== "undefined" && labGlowMats ? labGlowMats : []).forEach(function (m) {
       m.emissiveColor = new Color3(lamp.r * 1.6, lamp.g * 1.6, lamp.b * 1.6);
     });
-    // Shadow is never unrecognisable black (Shoma 2026-12-14:
+    // Shadow is never unrecognisable black (2026-12-14:
     // painting shadows were crushed flat black; in reality
     // ambient and reflected light always wrap into shadow and
     // the form stays readable). darkness has a floor of 0.24
@@ -3131,7 +3139,7 @@ function updateGiantOrbit(clone, dt, now) {
   }
   applyLightAdjust(); applyGrade();
   var pendantMats = []; // bulb glass + shade interior, glow when on
-  // v5.11 experiment lab + visible rain (Shoma 2026-12-14):
+  // v5.11 experiment lab + visible rain (2026-12-14):
   // declared here, built later; lab light/meshes stay off until
   // the lab is entered so the house pays nothing for it.
   var labState = { active: false, built: false, rainForce: false,
@@ -3141,7 +3149,7 @@ function updateGiantOrbit(clone, dt, now) {
   var labGlowMats = [], labSmoke = [], labFog = [], labUI = null;
   var weatherOverride = null; // verification / lab rain forcing
   var rainMesh = null, rainDrops = [], rainIntensity = 0;
-  /* v7.447 (Shoma 2026-12-20 15:58-15:59): time/weather must
+  /* v7.447 (2026-12-20 15:58-15:59): time/weather must
      really reflect, and the coming days' weather movement is
      built from the forecast -- snow included. Before, only the
      current values were fetched every 10 minutes, nothing moved
@@ -3297,9 +3305,9 @@ function updateGiantOrbit(clone, dt, now) {
     return "";
   }
   var glassBaseAlpha = 0.35;
-  /* v6.80 (Shoma 09:05): time-of-day switch restored --
+  /* v6.80 (09:05): time-of-day switch restored --
      real / morning / night, shared with the city. */
-  /* v7.380 (Shoma 2026-12-19 10:59-11:00): time-of-day,
+  /* v7.380 (2026-12-19 10:59-11:00): time-of-day,
      weather and lab controls are developer-mode only.
      Public display shows none of those buttons and
      ignores stored overrides (real time / real weather);
@@ -3380,7 +3388,7 @@ function updateGiantOrbit(clone, dt, now) {
       Date.UTC(tk.year, 0, 0)) / 86400000);
     var decl = -23.44 * Math.cos((360 / 365) * (dayOfYear + 10) * Math.PI / 180);
     var lat = 35.9 * Math.PI / 180, dec = decl * Math.PI / 180;
-    // v6.66 (Shoma 06:45-06:46): dawn was still dark.
+    // v6.66 (06:45-06:46): dawn was still dark.
     // Solar noon in Toride (140.06E) is ~20min before
     // JST noon (135E), plus equation of time; and
     // daylight reached full only at elevation 14deg.
@@ -3412,7 +3420,7 @@ function updateGiantOrbit(clone, dt, now) {
     sun.position.copyFrom(sunVec.scale(34).add(new Vector3(-5, 0, 0))); // shadow frustum centred on house+camp
     sun.direction.copyFrom(sunVec.scale(-1));
     if (lightOn) {
-      // v5.11 root fix (Shoma: bright rainy morning looked dark,
+      // v5.11 root fix ( bright rainy morning looked dark,
       // no light coming through the windows): the sun was capped
       // at 0.62 and the brightness slider never touched sun/hemi
       // at all, so daytime was carried by the pendants. Sun is
@@ -3428,7 +3436,7 @@ function updateGiantOrbit(clone, dt, now) {
       // ambient / reflected fill: always wraps into shadow so
       // forms stay readable there (never crushed black), while
       // the pendants carry the modelling and contact shadows
-      /* v7.519 (Shoma 2026-12-24 06:12 screenshot, foggy
+      /* v7.519 (2026-12-24 06:12 screenshot, foggy
          dawn): the plaza away from the fire was pitch
          black while the sky band was grey-purple. Night
          ambient floor 0.32 over dark ground albedo, under
@@ -3460,7 +3468,7 @@ function updateGiantOrbit(clone, dt, now) {
         p.light.intensity = lampBase * p.scale * f;
       });
       // daytime fire is a small warm accent, not an orange flood
-      // (Shoma's 09:01 screenshot: the whole camp ground was one
+      // (本人の 09:01 screenshot: the whole camp ground was one
       // flat orange face at light 195%)
       bonfireBaseIntensity = (0.5 + (1 - daylight) * 1.75) *
         Math.min(1.15, Math.max(0.35, lightLevel));
@@ -3584,7 +3592,7 @@ function updateGiantOrbit(clone, dt, now) {
   function fetchWeather() {
     if (weatherFetchBusy || typeof fetch !== "function") return Promise.resolve(weather);
     weatherFetchBusy = true;
-    /* v6.21 (Shoma 2026-12-15 19:36): weather where he is --
+    /* v6.21 (2026-12-15 19:36): weather where he is --
        the city side caches his current position; Toride
        until known. Wind joins the payload so the 3D air
        (smoke, mist, rain slant) rides the real wind. */
@@ -3825,7 +3833,7 @@ function updateGiantOrbit(clone, dt, now) {
     }
     var cx = (LOT.x1 + LOT.x2) / 2, cz = (LOT.z1 + LOT.z2) / 2;
     var W = LOT.x2 - LOT.x1, D = LOT.z2 - LOT.z1;
-    /* v7.398 (Shoma 2026-12-19 14:43-14:45): ordinary wood
+    /* v7.398 (2026-12-19 14:43-14:45): ordinary wood
        plank flooring, ONE sheet only. The dirt, worn patches,
        gravel path, weeds and stones are gone, and nothing else
        lies at this height inside the lot, so there is no
@@ -3904,7 +3912,7 @@ function updateGiantOrbit(clone, dt, now) {
     var canopy = lotBox("lotGateCanopy", 2.3, 0.07, 0.95,
       LOT.gateX, 2.44, LOT.z2, cap, true);
     canopy.rotation.x = 0.1;
-    /* v7.425 (Shoma 2026-12-19 18:02): the entrance leaf was
+    /* v7.425 (2026-12-19 18:02): the entrance leaf was
        a plain board standing open ("入口のドアバグってるよ。
        最初の家にあったドアにして"). The board is gone; the
        original house door (hv-door payload, frame + leaf +
@@ -3916,7 +3924,7 @@ function updateGiantOrbit(clone, dt, now) {
   })();
 
 
-  /* v7.407 garden rebuild (Shoma 2026-12-19 16:10-16:12):
+  /* v7.407 garden rebuild (2026-12-19 16:10-16:12):
      wires/pole/laundry/leafy carpet/grass tufts/duplicate
      south block wall/windows/steam are gone in lot mode;
      the surroundings are a tidy garden instead -- real
@@ -4041,7 +4049,7 @@ function updateGiantOrbit(clone, dt, now) {
     }).catch(function () { /* plain colours stay */ });
   })();
 
-  // v5.02 (Shoma): floor room-name labels removed
+  // v5.02 : floor room-name labels removed
 
 
   /* ================= HOUSE & ATELIER plan 02 (v4.95) =================
@@ -4121,7 +4129,7 @@ function updateGiantOrbit(clone, dt, now) {
       win(10.0, 13.0, 0.8, 2.5)], "E", "atelier", "atelierWall", 3.6],
     ["x", 3, 16, 22, [win(17, 21, 1.0, 2.6)], "N", "atelier", "atelierWall", 3.6],
     ["x", 15, 16, 22, [doorOp(19.0), win(20.2, 21.6, 0.9, 2.3)], "S", "atelier", "atelierWall", 3.6],
-    // v7.133 camp lot walls removed on three sides (Shoma
+    // v7.133 camp lot walls removed on three sides (本人
     // 2026-12-17 20:05): the brick walls that enclosed the
     // bonfire lot on its north, south and east are gone, so
     // the lot is open on those sides. The west side stays:
@@ -4238,7 +4246,7 @@ function updateGiantOrbit(clone, dt, now) {
     { x1: 6.2, z1: 10.1, x2: 7.6, z2: 11.0, top: 0.55 }  // living sofa seat
   ];
   // lot: supports stay registered; supportSurfaceY returns dirt
-  /* ================= zero-penetration collision (v5.04, Shoma) =================
+  /* ================= zero-penetration collision (v5.04, 本人) =================
      Acceptance standard: visible embedding is zero (within 2mm proxy
      tolerance) in normal walking, fixed-position activities, throwing
      and being launched. People are not points: the torso is a plan
@@ -4316,7 +4324,7 @@ function updateGiantOrbit(clone, dt, now) {
       c.colliderR || 0.34, 0, c.height || 1.86);
   });
   /* v7.511: Human Voyager stations. The plaza is remodelled
-     around five places (Shoma 2026-12-23 14:33): work desk
+     around five places (2026-12-23 14:33): work desk
      east-north, bookshelf east-south, campfire stump,
      Bug corner north-west, gate side. No zone label text
      anywhere -- the furniture itself says what the place is.
@@ -4843,7 +4851,7 @@ function updateGiantOrbit(clone, dt, now) {
   function personExceptions(key, p, out) {
     var ex = out || {};
     if (out) Object.keys(ex).forEach(function (k) { delete ex[k]; });
-    /* v5.88 ROOT CAUSE (Shoma 13:49: people at insane speed,
+    /* v5.88 ROOT CAUSE (13:49: people at insane speed,
        through walls): each house clone carries a collider
        that follows it, and the clone was colliding with its
        OWN collider -- pushed out of its own centre every
@@ -4958,7 +4966,7 @@ function updateGiantOrbit(clone, dt, now) {
         var parts = Math.max(1, Math.min(3, Math.ceil(len / 0.24)));
         var segAx = pa.x, segAz = pa.z, segBx = pb.x, segBz = pb.z;
         var segR = ld[3];
-        /* Single-person door passage (Shoma 2026-12-16: even one
+        /* Single-person door passage (2026-12-16: even one
            person cannot get through). A walking person's hands
            swing to about +-0.38m; with the 0.07m forearm capsule
            that is wider than the 0.85m opening, so the full-bone
@@ -5131,7 +5139,7 @@ function updateGiantOrbit(clone, dt, now) {
     return maxPen;
   }
 
-  /* ===== floor invariant (Shoma 2026-12-19 11:04) =====
+  /* ===== floor invariant (2026-12-19 11:04) =====
      "Is there no way that structurally cannot bury him in
      the floor?" Height used to be a sum of independent
      mutable offsets (_groundY lerped toward the floor,
@@ -5245,7 +5253,7 @@ function updateGiantOrbit(clone, dt, now) {
                  ENDS: a segment past the plane but beside the box
                  end is inside the opening, and ejecting it back
                  to the approach side is what sealed doorways even
-                 for a single walker (Shoma 2026-12-16). Corner
+                 for a single walker (2026-12-16). Corner
                  contact there uses the normal push-out below. */
               var withinSpan = thinX
                 ? Math.abs(midZ - c.z) <= c.hz - 0.02
@@ -5595,8 +5603,7 @@ function updateGiantOrbit(clone, dt, now) {
       ctx.beginPath(); ctx.moveTo(0, i * 64); ctx.lineTo(256, i * 64); ctx.stroke();
     }
   });
-  /* PLAN R Japanese house, first shipment (Shoma
-     2026-12-18 18:48 "ship the Japanese house as the first
+  /* PLAN R Japanese house, first shipment (2026-12-18 18:48 "ship the Japanese house as the first
      part"): the house shell is back ON as a present-day
      Japanese house (siding, kawara/slate roof, block wall,
      wallpaper and floors ima-koko, stair top landing with
@@ -5612,7 +5619,7 @@ function updateGiantOrbit(clone, dt, now) {
      untouched; a player saved underground is restored on
      the surface. */
   var DAMPHOUSE_HEAVY_ON = false;
-  /* v7.328 (Shoma 2026-12-18 17:16-17:28): Hello Neighbor
+  /* v7.328 (2026-12-18 17:16-17:28): Hello Neighbor
      image, translated not copied. Exterior brick becomes
      purple horizontal siding (boards with shadow lines and
      uneven wear, tile = the wall UV metre tile 1.8x0.9m so
@@ -5659,7 +5666,7 @@ function updateGiantOrbit(clone, dt, now) {
   MAT.campWall.diffuseTexture = jpSidingTex;
   MAT.campWall.diffuseColor = new Color3(0.8, 0.78, 0.72);
 
-  /* PLAN R ima-koko interior (Shoma 2026-12-18 18:23-18:24
+  /* PLAN R ima-koko interior (2026-12-18 18:23-18:24
      "wallpaper and floors to Japan, ima koko"): the floor
      plan does not move. What changes is the material of
      daily life -- vinyl wallpaper with seams and slight
@@ -5800,7 +5807,7 @@ function updateGiantOrbit(clone, dt, now) {
     }
   });
 
-  // v5.06 (Shoma): atelier canvases carry real works by favourite
+  // v5.06 : atelier canvases carry real works by favourite
   // artists from the encyclopedia (artists.json). Each work was
   // chosen so its image width/height ratio matches the canvas it
   // sits on (easel face 1.04x1.34m = 0.776, stored canvas
@@ -5890,7 +5897,7 @@ function updateGiantOrbit(clone, dt, now) {
     return mesh;
   }
 
-  // WALLPAPER RULE (Shoma, 2026-12-12): bricks run horizontally on
+  // WALLPAPER RULE ( 2026-12-12): bricks run horizontally on
   // every wall. Babylon box UVs are rotated 90 degrees on the +/-x
   // faces, so a plain texture scale makes east/west walls show
   // vertical, crushed bricks. Rewrite wall UVs in real metres
@@ -5918,7 +5925,7 @@ function updateGiantOrbit(clone, dt, now) {
     mesh.setVerticesData("uv", uv);
   }
 
-  /* v7.314 (Shoma 2026-12-18 15:03): every exterior window
+  /* v7.314 (2026-12-18 15:03): every exterior window
      opening is registered here so the real A sliding-window
      model (vinish.dev, CC BY 4.0) can replace the old red
      frame / speckled glass / fixed bars in all rooms. The
@@ -5994,10 +6001,10 @@ function updateGiantOrbit(clone, dt, now) {
             plane: plane, dir: dir, fallback: [mesh],
             sliders: [], open: 0, target: 0 };
           WINDOW_OPENINGS.push(winOpening);
-          // v7.373 (Shoma 2026-12-19 10:43): frame bars are
+          // v7.373 (2026-12-19 10:43): frame bars are
           // neverGhost -- window frames stay opaque in every
           // wall mode/view; only the wall and glass ghost.
-          // v5.77 window rebuild (Shoma: pick up real material
+          // v5.77 window rebuild ( pick up real material
           // and do it properly): frame in real dark-wood photo
           // texture (Poly Haven CC0 "dark_wood", already embedded
           // for the piano -- no new payload), full perimeter
@@ -6092,7 +6099,7 @@ function updateGiantOrbit(clone, dt, now) {
   fbox("slabBridge", 3.4, 0.14, 1.8, 14.5, -0.09, 10.5, MAT.concrete);
   fbox("porchMain", 1.9, 0.12, 0.9, 6.93, -0.04, 15.45, MAT.concrete);
   fbox("porchAtelier", 1.9, 0.12, 0.9, 19.0, -0.04, 15.45, MAT.concrete);
-  // v5.12 (Shoma 2026-12-14): ceilings exist for LIGHT, not for
+  // v5.12 (2026-12-14): ceilings exist for LIGHT, not for
   // sight. Invisible slabs over main house / bridge / atelier cast
   // the sun's shadow, so daylight enters only through the window
   // openings and rooms get their real ceiling darkness, while the
@@ -6123,7 +6130,7 @@ function updateGiantOrbit(clone, dt, now) {
       { bld: r[6], mat: r[7] ? MAT[r[7]] : null, h: r[8] || (r[5] ? WALL_H : 2.55) });
   });
   /* ================= HELLO NEIGHBOR HOUSE (v7.328) =================
-     Shoma 2026-12-18 17:16-17:28: build the house in the
+     本人 2026-12-18 17:16-17:28: build the house in the
      Hello Neighbor image, translated not copied, on the
      approved outline -- main house, west wing, bay window,
      entrance porch, tower-like gable, rear addition,
@@ -6477,7 +6484,7 @@ function updateGiantOrbit(clone, dt, now) {
     hb("hnPeepholeFrame", 0.72, 0.92, 0.07, 7.8, 1.62, 6.52, MAT.woodDark);
     hb("hnPeepholeArt", 0.58, 0.78, 0.08, 7.8, 1.62, 6.51, MAT.canvas);
     hb("hnPeephole", 0.07, 0.07, 0.1, 7.8, 1.78, 6.5, MAT.black);
-    /* ---- PLAN R ima-koko details (Shoma 2026-12-18
+    /* ---- PLAN R ima-koko details (2026-12-18
        18:23-18:24): the plan does not move; the small
        things become a present-day house in Toride.
        Gutters and downspouts, meter box, outdoor unit,
@@ -6563,7 +6570,7 @@ function updateGiantOrbit(clone, dt, now) {
           MAT.concrete);
       });
       // utility pole outside the wall + overhead wires
-      /* v7.355 (Shoma 23:17): the pole read as a black rod
+      /* v7.355 (23:17): the pole read as a black rod
          from sky to road -- dark material, crossarms parallel
          to the road so they vanished end-on, standing in the
          dollhouse foreground. Concrete-grey, crossarms
@@ -6588,7 +6595,7 @@ function updateGiantOrbit(clone, dt, now) {
         var m = MeshBuilder.CreateCylinder("jpWire" + (++seq),
           { diameter: 0.035, height: len, tessellation: 6 }, scene);
         m.position.copyFrom(a.add(b).scale(0.5));
-        /* v7.377 (Shoma 10:52): Babylon rotates via
+        /* v7.377 (10:52): Babylon rotates via
            rotationQuaternion; m.quaternion was a no-op, so
            these 54m wire cylinders stayed vertical and
            speared the sky as black rods. */
@@ -6744,7 +6751,7 @@ function updateGiantOrbit(clone, dt, now) {
         SUPPORTS.push({ x1: 5.2, z1: 7.95, x2: 6.7, z2: 10.08,
           top: 3.0 });
       })();
-      /* ---- v7.388 SECOND FLOOR (Shoma 2026-12-19 13:06
+      /* ---- v7.388 SECOND FLOOR (2026-12-19 13:06
          "build the second-floor plan with the house,
          consistent with the first floor and the stairs").
          The plan does not move: partitions and doors sit on
@@ -6989,7 +6996,7 @@ function updateGiantOrbit(clone, dt, now) {
   })();
 
   /* ================= SEWER UNDER THE HOUSE =================
-     Shoma 2026-12-18 16:11 (image, "家の下にこれ追加
+     本人 2026-12-18 16:11 (image, "家の下にこれ追加
      したい。イメージはitで、道路の排水溝とかにも
      繋がってるみたいな"), 16:31 "A中心で進める",
      16:51 "もっと暗く汚してP", 17:46 "ええやん"
@@ -7011,7 +7018,7 @@ function updateGiantOrbit(clone, dt, now) {
      stubs so drain / river / secret room can grow later.
      NPC navigation never enters (no nav room, no save or
      sync key); only the playable character descends. */
-  /* v7.339 (Shoma 2026-12-18 18:06 "地下は新しい家に
+  /* v7.339 (2026-12-18 18:06 "地下は新しい家に
      対応させた？"): re-centred under the Hello Neighbor
      house (v7.334). cx 10.2 keeps the tunnel clear of the
      west wing / bay / courtyard hedge (x..5.3) and the
@@ -7032,8 +7039,7 @@ function updateGiantOrbit(clone, dt, now) {
     if (!DAMPHOUSE_HEAVY_ON) {
       /* Rollback: the sewer itself is not built -- no tunnel
          meshes, no brick/algae/water textures, no lamp
-         lights. Only the surface road stays (Shoma
-         2026-12-18 18:16: the road alone runs to the world
+         lights. Only the surface road stays (2026-12-18 18:16: the road alone runs to the world
          edges), built plainly without the sewer materials. */
       var roadMat = mat("roadAsphalt", 0.16, 0.16, 0.17);
       var curbMat = mat("roadCurb", 0.42, 0.41, 0.38);
@@ -7350,7 +7356,7 @@ function updateGiantOrbit(clone, dt, now) {
       }
       ctx.globalAlpha = 1;
     });
-    /* v7.342 (Shoma 2026-12-18 18:16 "道路だけはワールドの
+    /* v7.342 (2026-12-18 18:16 "道路だけはワールドの
        端まで伸ばして"): the road alone runs to both edges
        of the ground apron (86m wide, world x -43..43 =
        plan x -30..56, centred plan x=13). House, garden,
@@ -7516,7 +7522,7 @@ function updateGiantOrbit(clone, dt, now) {
   }
 
   /* v7.314: A sliding windows in every room, reversed as
-     Shoma judged from the preview (2026-12-18 15:03): from
+     本人 judged from the preview (2026-12-18 15:03): from
      indoors the LEFT sash sits on the indoor rail and slides
      RIGHT over the fixed right sash (outdoor rail); the
      insect screen stays on the outdoor side of the left
@@ -7682,7 +7688,7 @@ function updateGiantOrbit(clone, dt, now) {
         var matClones = {};
         function cloneMat(src, redFrame) {
           if (!src) return src;
-          /* Shoma 2026-12-18 15:04: only the outer window
+          /* 2026-12-18 15:04: only the outer window
              frame is red. PVC_White is shared with both
              sashes, so the frame gets its own clone and
              cache key; sash/glass/screen/lock/sill keep
@@ -7699,7 +7705,7 @@ function updateGiantOrbit(clone, dt, now) {
             var isGlass = src.name.indexOf("Glass") === 0;
             var isScreen = src.name.indexOf("Mesh") === 0;
             c.maxSimultaneousLights = hvLightCap;
-            /* v7.318 (Shoma 2026-12-18 15:38): the generic
+            /* v7.318 (2026-12-18 15:38): the generic
                imported-model repayment (directIntensity 2.6)
                turned near-white PVC and clearcoat glass into
                glowing white boards at house exposure. Windows
@@ -7869,7 +7875,7 @@ function updateGiantOrbit(clone, dt, now) {
       /* v7.367: windows arrive after the first wall/floor
          apply; without this their ghost/floor state was
          whatever the clone defaults were until the camera
-         happened to move (floating windows, Shoma 06:53).
+         happened to move (floating windows, 06:53).
          v7.368 (house freeze): do not run the full floor
          scan + forced wall rewrite + reflection-list rebuild
          synchronously in the payload callback while the
@@ -7889,7 +7895,7 @@ function updateGiantOrbit(clone, dt, now) {
   // atelier ceiling 3.6m, no beams (north window stays
   // the main daylight), secret-room entrance is a sliding
   // bookshelf door on the living-room side. 2F use stays undecided.
-  // v5.77 (Shoma): no ceiling beams over the atelier.
+  // v5.77 : no ceiling beams over the atelier.
   var secretDoor = { node: null, open: 0, x: 5.38, z: 8.0,
     collider: boxC("secretDoor", 5.38, 8.0, 0.14, 0.49, 0, 2.12, 0) };
   colliderCache = null;
@@ -7952,7 +7958,7 @@ function updateGiantOrbit(clone, dt, now) {
     }
   }
   // ---- world SE (v5.08): real CC0 samples via window.HVSE
-  // (index.html). v5.21 (Shoma): footsteps were far too loud --
+  // (index.html). v5.21 : footsteps were far too loud --
   // a person far away was clearly audible. The old curve was
   // measured from the camera TARGET with a gentle 1/(1+0.22d)
   // falloff, so 20m away still played at ~1/5 volume and the
@@ -8076,7 +8082,7 @@ function updateGiantOrbit(clone, dt, now) {
     var charM = mat("campChar", 0.08, 0.06, 0.05);
     // v5.07: ash/gravel discs get a jittered, irregular rim --
     // the old perfect cylinders had a hard circular edge that
-    // read as a round pool of light cut off mid-ground (Shoma).
+    // read as a round pool of light cut off mid-ground .
     // (An alpha-gradient plane was tried first and rendered as a
     // black square in this material setup, so geometry it is.)
     function ashDisc(name, size, y, material, seed) {
@@ -8108,12 +8114,12 @@ function updateGiantOrbit(clone, dt, now) {
     }
     ashDisc("campGravel", 5.4 * CAMPFIRE_SCALE, 0.02, ashM, 1.7);
     ashDisc("campAshPit", 2.5 * CAMPFIRE_SCALE, 0.035, charM, 4.2);
-    // v5.77 (Shoma): primitive stones/logs/flame-cones/chairs
+    // v5.77 : primitive stones/logs/flame-cones/chairs
     // removed. The fire pit and the ten chairs are real models
     // (Poly Haven CC0 stone_fire_pit / painted_wooden_chair_01+02)
     // and the flame is a real fire photograph (CGHEVEN CC0),
     // all placed by loadProps from hv-props4-b64.js.
-    /* v7.494 (Shoma 2026-12-21 23:49: the campfire logs are
+    /* v7.494 (2026-12-21 23:49: the campfire logs are
        transparent). They were not transparent -- they did
        not exist. The stone_fire_pit model is stones and ash
        only (parsed: one mesh, centre vertices are the low
@@ -8207,9 +8213,9 @@ function updateGiantOrbit(clone, dt, now) {
     });
   })();
 
-  // v5.13 (Shoma): real doors + real easels.
+  // v5.13 : real doors + real easels.
   // Door model: "Low-Poly PSX Style Essential Doors Pack" by
-  // Icevanilla (CC BY). Shoma picked the 2nd from the right of
+  // Icevanilla (CC BY). 本人 picked the 2nd from the right of
   // the 6-door preview = 5th from left, medium-dark brown,
   // 3 panels (1 upper, 2 lower), black lever handle on the
   // left. In the GLB that is node "Worn Door_004.001" +
@@ -8257,7 +8263,7 @@ function updateGiantOrbit(clone, dt, now) {
         collider: boxC("doorLeaf", d[0], d[1], 0.375, 0.025, 0, 2.0, 0) });
     });
   })();
-  /* Door traffic (Shoma 2026-12-16: nobody can get out,
+  /* Door traffic (2026-12-16: nobody can get out,
      people jam in the doorway). Root cause: a doorway
      is 0.85m wide and the body radius against walls is 0.34m,
      so a walker's centre can only pass within +-0.085m of the
@@ -8283,7 +8289,7 @@ function updateGiantOrbit(clone, dt, now) {
     }
     return null;
   }
-  /* Door pocket (Shoma 2026-12-17: everybody ends up behind
+  /* Door pocket (2026-12-17: everybody ends up behind
      this door, and this guy keeps getting embedded). The open
      leaf and the wall beside the opening form a pocket on the
      swing side. Nothing excluded it: clearPoint and the nav
@@ -8681,7 +8687,7 @@ function updateGiantOrbit(clone, dt, now) {
       }
       // hold the approaching walker until the door is open
       // enough; he faces the door and plays the open motion
-      /* v7.16 fix (Shoma: someone keeps doing the door motion /
+      /* v7.16 fix ( someone keeps doing the door motion /
          a resident cannot get through): the hold used to require
          speedGoal > 0.01, but holding sets speedGoal to 0 in
          the person's own update later the same frame -- so the
@@ -8809,7 +8815,7 @@ function updateGiantOrbit(clone, dt, now) {
 
   // v5.11: bare-bulb fixtures removed -- every room now has the
   // pendant lamp at its centre (see PENDANT_ROOMS / loadPendants).
-  // v5.02 (Shoma): no text on the floor
+  // v5.02 : no text on the floor
 
   /* ---- simple finished furniture (beds/desks/easels etc: no real
      models exist in the asset set for these; built to real size with
@@ -8859,7 +8865,7 @@ function updateGiantOrbit(clone, dt, now) {
     var sf = fbox("secretFrame", 0.7, 0.9, 0.04, 2.12, 1.65, 7.9, MAT.woodDark);
     sf.unfreezeWorldMatrix(); sf.rotation.x = 0.08; sf.freezeWorldMatrix();
     fbox("secretFrameIn", 0.58, 0.78, 0.045, 2.12, 1.65, 7.9, MAT.black);
-    // v5.12 (Shoma 2026-12-14): study emptied and turned into a
+    // v5.12 (2026-12-14): study emptied and turned into a
     // switchback stair hall. Flight A (south) climbs west from the
     // living opening to a half landing at 1.5m; flight B (north)
     // turns back east and reaches the 2F floor height (3.0m) at
@@ -8904,7 +8910,7 @@ function updateGiantOrbit(clone, dt, now) {
     // No static water slab here: the simulated ellipse surface
     // (physTubWater) is the only tub water. A rectangular slab
     // stayed visible after the real oval tub loaded and its
-    // corners poked through the shell (Shoma 2026-12-18).
+    // corners poked through the shell (2026-12-18).
     bathFallback.washer = [
       fbox("washer", 0.62, 0.85, 0.6, 4.55, 0.425, 14.45, MAT.white),
       fcyl("washerDoor", 0.42, 0.04, 4.55, 0.45, 14.13, MAT.black, Math.PI / 2)];
@@ -8948,7 +8954,7 @@ function updateGiantOrbit(clone, dt, now) {
       fcyl("speakerDustCap", 0.09, 0.05, 12.345, 1.13, z, MAT.black, 0, Math.PI / 2);
       fcyl("speakerTweeter", 0.085, 0.04, 12.365, 1.38, z, MAT.speakerCone, 0, Math.PI / 2);
     });
-    // v5.12 (Shoma 2026-12-14): the entrance staircase is gone --
+    // v5.12 (2026-12-14): the entrance staircase is gone --
     // it stood in front of the bath door and nobody could get in.
     // The stair moved to the old study as a switchback (below).
     // shoe shelf
@@ -9004,12 +9010,12 @@ function updateGiantOrbit(clone, dt, now) {
         groups["1F"].push(mesh); addCaster(mesh);
         return mesh;
       }
-      // v5.13 (Shoma): the stick easel was upside down and the
+      // v5.13 : the stick easel was upside down and the
       // painting floated. Real model "Easel Low Poly" by
       // Marcin.Kwiatkowski (CC BY) is loaded by loadEasels();
       // its own canvas mesh was removed from the payload.
       easelNodes.push(node);
-      /* v5.33 (Shoma 21:11: キャンバスにイーゼルが貫通してる):
+      /* v5.33 (21:11: キャンバスにイーゼルが貫通してる):
          measured from the easel GLB itself (scaled to 1.95m,
          front = +z local). The front legs/mast plane runs
          z ~ 0.39 - 0.165*y (z=0.30 at the shelf, 0.17 at the
@@ -9084,7 +9090,7 @@ function updateGiantOrbit(clone, dt, now) {
 
   /* ================= mirror + glass reflections ================= */
   var reflectionTextures = [];
-  /* v7.124 (Shoma 2026-12-17 19:18: mirror is a flat slab):
+  /* v7.124 (2026-12-17 19:18: mirror is a flat slab):
      the quality governor used to set refreshRate = 0 at
      level >= 2, and it starts (and stays) at the safe
      level 3 -- Babylon refreshRate 0 renders ONCE, so every
@@ -9104,7 +9110,7 @@ function updateGiantOrbit(clone, dt, now) {
   }
   function registerReflection(tex, rate) {
     /* v5.89: wall mirror stays every frame (v5.77: lagged
-       reflections felt wrong, Shoma); glass / puddle / edit
+       reflections felt wrong, 本人); glass / puddle / edit
        mirror targets are small and peripheral, so they
        update every 2nd frame. Born at the governor rate so
        a runtime edit-mirror does not run unthrottled at the
@@ -9191,7 +9197,7 @@ function updateGiantOrbit(clone, dt, now) {
     w.mesh.metadata = { noReflect: true };
   });
   MAT.glass.reflectionTexture = mirrorTex; // edit-mode window units
-  // v5.77 glass reflection root fix (Shoma video: black board,
+  // v5.77 glass reflection root fix (本人 video: black board,
   // sudden brightening): a planar reflection only keeps the
   // side its clip plane faces. The planes faced the interior,
   // so from the dollhouse/outside view the reflection target
@@ -9220,7 +9226,7 @@ function updateGiantOrbit(clone, dt, now) {
   }
 
   /* ================= surroundings + floor diorama (v4.81) =================
-     Shoma asked for the Sketchfab "Simple Things" diorama on the floor
+     本人 asked for the Sketchfab "Simple Things" diorama on the floor
      and the house surrounded/covered by the skfb.ly/6nO9N model. Both
      Sketchfab downloads require an account login (official API 401,
      no connector), so the originals cannot be fetched here. Until he
@@ -9262,7 +9268,7 @@ function updateGiantOrbit(clone, dt, now) {
       mesh.material = material; mesh.isPickable = false;
       mesh.receiveShadows = true;
       // outside only: never needed in reflections, but v5.07
-      // (Shoma: shadows on everything) trees/bushes/rocks cast
+      // ( shadows on everything) trees/bushes/rocks cast
       // real shadows too -- they merge by material+zone first,
       // so the shadow pass only draws the merged meshes
       mesh.metadata = { neverGhost: true, noReflect: true, mergeStatic: true };
@@ -9287,14 +9293,14 @@ function updateGiantOrbit(clone, dt, now) {
     // deterministic pseudo-random so the layout is stable between loads
     var seed = 1234567;
     function rnd() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
-    // v5.11 (Shoma 2026-12-14): the primitive cylinder+sphere trees
+    // v5.11 (2026-12-14): the primitive cylinder+sphere trees
     // are gone. Real Poly Haven trees (tree_small_02 / jacaranda_tree
     // / pine_tree_01, CC0) are placed by loadTrees() below from the
     // lazy payload hv-trees-b64.js; here we only decide where each
     // tree stands, its species, height, facing, lean and tint, with
     // the same deterministic rnd() so the layout is stable. No two
     // neighbours share a species, heights/facings/tints all vary --
-    // no impossible regularity (Shoma: copies must not read as copies).
+    // no impossible regularity ( copies must not read as copies).
     function bush(px, pz, s) {
       var b = MeshBuilder.CreateSphere("surBush" + (++seq),
         { diameter: 0.72 * s, segments: 8 }, scene);
@@ -9413,7 +9419,7 @@ function updateGiantOrbit(clone, dt, now) {
      by its measured bounding box to real-world size (1 unit = 1m)
      and grounded at y=0. */
 
-  /* ===== experiment lab (v5.11, Shoma 2026-12-14) =====
+  /* ===== experiment lab (v5.11, 2026-12-14) =====
      A test yard a little way south of the buildings where every
      shipped feature can be checked on the phone: bloom, vertex
      wobble, shadow + light adjustment, rain/fog/smoke, reading
@@ -9439,14 +9445,14 @@ function updateGiantOrbit(clone, dt, now) {
     m.diffuseTexture = tex; m.emissiveTexture = tex;
     m.emissiveColor = new Color3(0.55, 0.55, 0.55);
     m.specularColor = new Color3(0, 0, 0);
-    /* v5.33 (Shoma 21:12: 実験場の看板が逆さま): Babylon box
+    /* v5.33 (21:12: 実験場の看板が逆さま): Babylon box
        UVs put v=1 at the BOTTOM of the +z face, so the sign
        texture read upside down from the front (and mirrored
        from the back). faceUV per face: +z upright, -z upright
        and unmirrored, the other four faces sample a plain
        dark corner of the texture so no text smears round
        the edges.
-       v7.208 (Shoma 2026-12-18 04:45: 実験場が反転してる):
+       v7.208 (2026-12-18 04:45: 実験場が反転してる):
        the v5.33 values fixed the vertical flip but left U
        running the wrong way on BOTH broad faces, so the text
        read mirrored from either side (upright, but reversed).
@@ -9628,7 +9634,7 @@ function updateGiantOrbit(clone, dt, now) {
     labRoot.setEnabled(false);
     buildLabUI();
   }
-  // v5.12 (Shoma): old-Windows (95) window chrome. The v5.11
+  // v5.12 : old-Windows (95) window chrome. The v5.11
   // light panel covered most of the world and overlapped the lab
   // buttons; panels are now small draggable windows with a navy
   // title bar, minimize/maximize/close, and the world stays
@@ -10072,15 +10078,621 @@ function updateGiantOrbit(clone, dt, now) {
   }
   buildLab();
 
+  /* ===== 12の言葉を3Dの世界へ (v7.570, 2026-12-31
+     12:29「いや、違う。実際に3dの世界に適用して欲しい」) =====
+     Instagramリール @shibarobo_ai「AIの雪山が、本物になる
+     12の言葉」の12技法を焚き火広場の描画へ全部適用する。
+     芯は「リアルにして、だけでは変わらない。技法の名前を
+     1つずつ足すと変わる」。各技法は0..100のスライダーで
+     強さを変えられ、プリセット保存とA/B（変更前/後）付き。
+     Damplowの粗さ（ベタ面のぐちゃぐちゃ・近い2色の
+     ディザ・場所ごとのむら）は仕組みなので消さない。
+     ノイズは均一にせず、まばら・よれよれに置く。
+     出典: https://www.instagram.com/reel/DhjjNDwPiCL/ */
+  var HV12_KEYS = ["noise", "normal", "rough", "ao", "hdri",
+    "softshadow", "planar", "sss", "particle", "volumetric",
+    "motionblur", "grade"];
+  var HV12_LABELS = {
+    noise: "1 プロシージャルノイズ", normal: "2 ノーマルマップ",
+    rough: "3 ラフネス", ao: "4 アンビエントオクルージョン（近似）",
+    hdri: "5 HDRI（近似・生成した空）", softshadow: "6 ソフトシャドウ",
+    planar: "7 プラナーリフレクション",
+    sss: "8 サブサーフェス・スキャタリング（近似）",
+    particle: "9 パーティクル（雪けむり）",
+    volumetric: "10 ボリューメトリックライト（近似）",
+    motionblur: "11 モーションブラー",
+    grade: "12 カラーグレーディング"
+  };
+  var HV12_DEFAULT = { noise: 35, normal: 40, rough: 40, ao: 30,
+    hdri: 30, softshadow: 50, planar: 40, sss: 20, particle: 35,
+    volumetric: 18, motionblur: 15, grade: 35 };
+  var hv12 = { values: {}, preset: "全部入り", ab: "after",
+    saved: null, built: false };
+  HV12_KEYS.forEach(function (k) { hv12.values[k] = HV12_DEFAULT[k]; });
+  try {
+    var hv12Saved = JSON.parse(
+      localStorage.getItem("damplow.12words") || "null");
+    if (hv12Saved && hv12Saved.values) {
+      HV12_KEYS.forEach(function (k) {
+        var v = +hv12Saved.values[k];
+        if (v >= 0 && v <= 100) hv12.values[k] = v;
+      });
+      if (hv12Saved.preset) hv12.preset = hv12Saved.preset;
+      if (hv12Saved.saved) hv12.saved = hv12Saved.saved;
+    }
+  } catch (e) {}
+  function hv12Save() {
+    try {
+      localStorage.setItem("damplow.12words", JSON.stringify({
+        values: hv12.values, preset: hv12.preset,
+        saved: hv12.saved }));
+    } catch (e) {}
+  }
+  function hv12Val(k) {
+    return hv12.ab === "before" ? 0 : hv12.values[k] / 100;
+  }
+  /* deterministic sparse value-noise (never uniform: the
+     roughness of Damplow is the mechanism, not dirt) */
+  function hv12NoiseTex(size, blotch) {
+    var dt = new DynamicTexture("hv12noise", size, scene, false);
+    var ctx = dt.getContext();
+    ctx.clearRect(0, 0, size, size);
+    var seed = 1234567;
+    function rnd() {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    }
+    for (var i = 0; i < blotch; i++) {
+      var x = rnd() * size, y = rnd() * size;
+      var r = 4 + rnd() * rnd() * size * 0.16;
+      var warm = rnd() < 0.55;
+      var g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      var a = 0.05 + rnd() * 0.16;
+      g.addColorStop(0, warm
+        ? "rgba(58,44,30," + a + ")"
+        : "rgba(226,232,238," + (a * 0.9) + ")");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      /* wobbly outline, not a clean circle */
+      for (var s = 0; s <= 9; s++) {
+        var ang = s / 9 * Math.PI * 2;
+        var rr = r * (0.62 + rnd() * 0.55);
+        var px = x + Math.cos(ang) * rr, py = y + Math.sin(ang) * rr;
+        if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.fill();
+    }
+    /* footprints / tracks: paired sparse marks wandering */
+    for (var t = 0; t < 7; t++) {
+      var tx = rnd() * size, ty = rnd() * size, dir = rnd() * 6.28;
+      for (var st = 0; st < 16; st++) {
+        dir += (rnd() - 0.5) * 0.5;
+        tx += Math.cos(dir) * size * 0.022;
+        ty += Math.sin(dir) * size * 0.022;
+        ctx.fillStyle = "rgba(40,32,24," + (0.10 + rnd() * 0.12) + ")";
+        ctx.beginPath();
+        ctx.ellipse(tx + (st % 2 ? 3 : -3), ty, 2.6, 4.4,
+          dir, 0, 6.29);
+        ctx.fill();
+      }
+    }
+    /* two-close-colour dither speckle (keeps the grain) */
+    for (var d = 0; d < size * 3; d++) {
+      ctx.fillStyle = rnd() < 0.5
+        ? "rgba(30,24,18,0.13)" : "rgba(235,238,240,0.10)";
+      ctx.fillRect(rnd() * size, rnd() * size, 1.6, 1.6);
+    }
+    dt.hasAlpha = true; dt.update();
+    return dt;
+  }
+  function hv12NormalTex(size) {
+    /* height from layered value noise -> tangent-space normal */
+    var dt = new DynamicTexture("hv12normal", size, scene, false);
+    var ctx = dt.getContext();
+    var img = ctx.createImageData(size, size);
+    var seed = 987654;
+    function rnd() {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    }
+    var grids = [];
+    [4, 8, 16, 32].forEach(function (n) {
+      var g = [];
+      for (var i = 0; i < (n + 1) * (n + 1); i++) g.push(rnd());
+      grids.push({ n: n, g: g });
+    });
+    function height(x, y) {
+      var h = 0, amp = 0.55;
+      grids.forEach(function (gr) {
+        var fx = x / size * gr.n, fy = y / size * gr.n;
+        var ix = Math.floor(fx) % gr.n, iy = Math.floor(fy) % gr.n;
+        var tx = fx - Math.floor(fx), ty = fy - Math.floor(fy);
+        function at(a, b) {
+          return gr.g[(b % gr.n) * (gr.n + 1) + (a % gr.n)];
+        }
+        var v = at(ix, iy) * (1 - tx) * (1 - ty) +
+          at(ix + 1, iy) * tx * (1 - ty) +
+          at(ix, iy + 1) * (1 - tx) * ty +
+          at(ix + 1, iy + 1) * tx * ty;
+        h += v * amp; amp *= 0.55;
+      });
+      return h;
+    }
+    for (var y = 0; y < size; y++) {
+      for (var x = 0; x < size; x++) {
+        var dx = height((x + 1) % size, y) -
+          height((x + size - 1) % size, y);
+        var dy = height(x, (y + 1) % size) -
+          height(x, (y + size - 1) % size);
+        var inv = 1 / Math.sqrt(dx * dx * 9 + dy * dy * 9 + 1);
+        var o = (y * size + x) * 4;
+        img.data[o] = (-dx * 3 * inv * 0.5 + 0.5) * 255;
+        img.data[o + 1] = (-dy * 3 * inv * 0.5 + 0.5) * 255;
+        img.data[o + 2] = inv * 255;
+        img.data[o + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    dt.wrapU = dt.wrapV = Texture.WRAP_ADDRESSMODE;
+    dt.update();
+    return dt;
+  }
+  var hv12Objs = {};
+  function hv12Build() {
+    if (hv12.built) return;
+    hv12.built = true;
+    var cx = OX - CAMP.cx, cz = CAMP.cz - OZ;
+    /* 1+2: ground detail sheet over the plaza lot: sparse
+       procedural blotches/tracks (diffuse+alpha) lit through a
+       real tangent-space normal map (bumpTexture) */
+    var groundMat = new StandardMaterial("hv12ground", scene);
+    groundMat.diffuseTexture = hv12NoiseTex(512, 150);
+    groundMat.bumpTexture = hv12NormalTex(256);
+    groundMat.bumpTexture.uScale = 7;
+    groundMat.bumpTexture.vScale = 7;
+    groundMat.specularColor = new Color3(0.25, 0.27, 0.3);
+    groundMat.specularPower = 42;
+    groundMat.backFaceCulling = false;
+    var ground = MeshBuilder.CreateGround("hv12groundMesh",
+      { width: 19, height: 12.4, subdivisions: 1 }, scene);
+    ground.position.set(cx, 0.021, cz);
+    ground.material = groundMat;
+    ground.isPickable = false;
+    ground.renderingGroupId = 1;
+    hv12Objs.ground = ground; hv12Objs.groundMat = groundMat;
+    /* 4: contact AO discs (approximation of SSAO: baked-style
+       darkening where things meet the ground / in crevices) */
+    var aoTex = new DynamicTexture("hv12ao", 128, scene, false);
+    var actx = aoTex.getContext();
+    var ag = actx.createRadialGradient(64, 64, 4, 64, 64, 64);
+    ag.addColorStop(0, "rgba(8,6,5,0.85)");
+    ag.addColorStop(0.62, "rgba(8,6,5,0.42)");
+    ag.addColorStop(1, "rgba(8,6,5,0)");
+    actx.fillStyle = ag; actx.fillRect(0, 0, 128, 128);
+    aoTex.hasAlpha = true; aoTex.update();
+    var aoMat = new StandardMaterial("hv12aoMat", scene);
+    aoMat.diffuseTexture = aoTex;
+    aoMat.emissiveColor = new Color3(0, 0, 0);
+    aoMat.disableLighting = true;
+    aoMat.backFaceCulling = false;
+    hv12Objs.aoMeshes = [];
+    function aoDisc(x, z, d) {
+      var m = MeshBuilder.CreateGround("hv12aoDisc",
+        { width: d, height: d }, scene);
+      m.position.set(OX - x, 0.026, z - OZ);
+      m.material = aoMat; m.isPickable = false;
+      m.renderingGroupId = 1;
+      hv12Objs.aoMeshes.push(m);
+    }
+    aoDisc(CAMP.cx, CAMP.cz, 3.4);
+    CAMP_CHAIRS.forEach(function (c) { aoDisc(c.x, c.z, 1.15); });
+    hv12Objs.aoMat = aoMat;
+    /* 5: procedural sky cube as environmentTexture (IBL).
+       Not a photographed HDRI: a generated sky/fire/ground
+       gradient cube, so the whole plaza is lit by "the sky". */
+    try {
+      var faces = [];
+      for (var f = 0; f < 6; f++) {
+        var cv = document.createElement("canvas");
+        cv.width = cv.height = 64;
+        var c2 = cv.getContext("2d");
+        var gr = c2.createLinearGradient(0, 0, 0, 64);
+        if (f === 2) { /* up: sky */
+          gr.addColorStop(0, "#8fb4d8"); gr.addColorStop(1, "#d8e2ea");
+        } else if (f === 3) { /* down: ground bounce */
+          gr.addColorStop(0, "#5a4a38"); gr.addColorStop(1, "#33291e");
+        } else {
+          gr.addColorStop(0, "#a8c2dc");
+          gr.addColorStop(0.52, "#e8ddc8");
+          gr.addColorStop(0.58, "#7a6448");
+          gr.addColorStop(1, "#40342a");
+        }
+        c2.fillStyle = gr; c2.fillRect(0, 0, 64, 64);
+        if (f !== 2 && f !== 3) { /* warm fire glow on horizon */
+          var fg = c2.createRadialGradient(32, 36, 1, 32, 36, 20);
+          fg.addColorStop(0, "rgba(255,170,80,0.95)");
+          fg.addColorStop(1, "rgba(255,120,40,0)");
+          c2.fillStyle = fg; c2.fillRect(0, 0, 64, 64);
+        }
+        faces.push(cv.toDataURL());
+      }
+      hv12Objs.envTex = new CubeTexture("", scene, null, false,
+        faces);
+      hv12Objs.envTex.name = "hv12sky";
+    } catch (e) { hv12Objs.envTex = null; }
+    /* 7: planar reflection ice/water sheet by the fire
+       (real MirrorTexture, same family as the puddles) */
+    var iceMat = new StandardMaterial("hv12ice", scene);
+    iceMat.diffuseColor = new Color3(0.42, 0.52, 0.62);
+    iceMat.alpha = 0.82;
+    iceMat.specularColor = new Color3(0.95, 0.97, 1);
+    iceMat.specularPower = 160;
+    try {
+      var iceTex = registerReflection(
+        new MirrorTexture("hv12iceTex", 128, scene, true), 2);
+      iceTex.mirrorPlane = new Plane(0, -1, 0, 0.03);
+      iceMat.reflectionTexture = iceTex;
+      iceMat.reflectionFresnelParameters = new FresnelParameters();
+      iceMat.reflectionFresnelParameters.bias = 0.55;
+      iceMat.reflectionFresnelParameters.power = 1.4;
+      hv12Objs.iceTex = iceTex;
+    } catch (e) {}
+    var ice = MeshBuilder.CreateCylinder("hv12iceMesh",
+      { height: 0.016, diameter: 2.5, tessellation: 26 }, scene);
+    ice.position.set(OX - (CAMP.cx + 3.6), 0.03,
+      (CAMP.cz + 2.2) - OZ);
+    ice.scaling.z = 0.72;
+    ice.material = iceMat; ice.isPickable = false;
+    ice.renderingGroupId = 1;
+    hv12Objs.ice = ice; hv12Objs.iceMat = iceMat;
+    /* 8: SSS approximation: warm translucent glow shells at
+       the fire + translucency on PBR materials (see apply) */
+    var sssMat = new StandardMaterial("hv12sss", scene);
+    sssMat.emissiveColor = new Color3(1, 0.42, 0.14);
+    sssMat.diffuseColor = new Color3(0, 0, 0);
+    sssMat.disableLighting = true;
+    sssMat.alpha = 0.16;
+    sssMat.backFaceCulling = false;
+    sssMat.alphaMode = 1; /* additive: light, not a solid dome */
+    var sss = MeshBuilder.CreateSphere("hv12sssMesh",
+      { diameter: 1.7, segments: 12 }, scene);
+    sss.position.set(cx, 0.55, cz);
+    sss.scaling.y = 0.62;
+    sss.material = sssMat; sss.isPickable = false;
+    sss.renderingGroupId = 2;
+    hv12Objs.sss = sss; hv12Objs.sssMat = sssMat;
+    /* 9: snow-smoke particles, capped count for iPhone */
+    try {
+      var psTex = new DynamicTexture("hv12flake", 32, scene, false);
+      var pctx = psTex.getContext();
+      var pg = pctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+      pg.addColorStop(0, "rgba(255,255,255,0.95)");
+      pg.addColorStop(0.5, "rgba(240,244,248,0.45)");
+      pg.addColorStop(1, "rgba(240,244,248,0)");
+      pctx.fillStyle = pg; pctx.fillRect(0, 0, 32, 32);
+      psTex.hasAlpha = true; psTex.update();
+      var ps = new ParticleSystem("hv12snow", 160, scene);
+      ps.particleTexture = psTex;
+      ps.emitter = new Vector3(cx, 3.4, cz);
+      ps.minEmitBox = new Vector3(-8, 0, -5);
+      ps.maxEmitBox = new Vector3(8, 0.6, 5);
+      ps.color1 = new Color4(0.96, 0.97, 1, 0.75);
+      ps.color2 = new Color4(0.88, 0.92, 0.98, 0.45);
+      ps.colorDead = new Color4(0.9, 0.93, 0.98, 0);
+      ps.minSize = 0.035; ps.maxSize = 0.11;
+      ps.minLifeTime = 3.2; ps.maxLifeTime = 6.5;
+      ps.emitRate = 26;
+      ps.direction1 = new Vector3(-0.25, -1, -0.12);
+      ps.direction2 = new Vector3(0.25, -1, 0.12);
+      ps.minEmitPower = 0.32; ps.maxEmitPower = 0.62;
+      ps.gravity = new Vector3(0.06, -0.16, 0.02);
+      ps.blendMode = ParticleSystem.BLENDMODE_STANDARD;
+      ps.start();
+      hv12Objs.particles = ps;
+    } catch (e) { hv12Objs.particles = null; }
+    /* 10: volumetric approximation: additive light-shaft
+       cones from the fire (fake volumetrics, labelled so) */
+    var volTex = new DynamicTexture("hv12vol", 64, scene, false);
+    var vctx = volTex.getContext();
+    var vg = vctx.createLinearGradient(0, 64, 0, 0);
+    vg.addColorStop(0, "rgba(255,176,92,0.55)");
+    vg.addColorStop(1, "rgba(255,150,70,0)");
+    vctx.fillStyle = vg; vctx.fillRect(0, 0, 64, 64);
+    volTex.hasAlpha = true; volTex.update();
+    var volMat = new StandardMaterial("hv12volMat", scene);
+    volMat.diffuseTexture = volTex;
+    volMat.emissiveColor = new Color3(1, 0.62, 0.3);
+    volMat.disableLighting = true;
+    volMat.alpha = 0.14;
+    volMat.backFaceCulling = false;
+    volMat.alphaMode = 1; /* additive shafts */
+    hv12Objs.volMeshes = [];
+    [[0, 0, 0.16], [0.7, 0.4, -0.3], [-0.7, -0.3, 0.42],
+     [0.2, -0.8, 0.9]].forEach(function (s) {
+      var cone = MeshBuilder.CreateCylinder("hv12shaft",
+        { height: 3.6, diameterTop: 0.35, diameterBottom: 1.9,
+          tessellation: 12, openEnded: true }, scene);
+      cone.position.set(cx + s[0], 1.8, cz + s[1]);
+      cone.rotation.z = s[2] * 0.35;
+      cone.rotation.x = s[2] * 0.2;
+      cone.material = volMat; cone.isPickable = false;
+      cone.renderingGroupId = 2;
+      hv12Objs.volMeshes.push(cone);
+    });
+    hv12Objs.volMat = volMat;
+    /* 11: real motion-blur postprocess, low samples */
+    try {
+      hv12Objs.motionBlur = new MotionBlurPostProcess(
+        "hv12mb", scene, 1.0, camera);
+      hv12Objs.motionBlur.motionBlurSamples = 8;
+      hv12Objs.motionBlur.motionStrength = 0;
+      hv12Objs.mbOn = true;
+    } catch (e) { hv12Objs.motionBlur = null; }
+    /* gentle flicker so SSS / shafts breathe with the fire */
+    scene.onBeforeRenderObservable.add(function () {
+      if (!hv12Objs.sssMat) return;
+      var t = performance.now() / 1000;
+      var fl = 0.88 + 0.12 * Math.sin(t * 7.3) *
+        Math.sin(t * 3.1 + 1.7);
+      hv12Objs.sssMat.alpha = 0.07 * hv12Val("sss") * fl;
+      if (hv12Objs.volMat)
+        hv12Objs.volMat.alpha = 0.06 * hv12Val("volumetric") * fl;
+    });
+  }
+  var hv12Orig = new WeakMap();
+  function hv12Apply() {
+    hv12Build();
+    var v = {};
+    HV12_KEYS.forEach(function (k) { v[k] = hv12Val(k); });
+    var on = campfireOn();
+    if (hv12Objs.ground) {
+      hv12Objs.ground.setEnabled(on && v.noise > 0.01);
+      hv12Objs.groundMat.alpha = 0.55 * v.noise;
+      /* 2: normal strength; 3: roughness read as specular
+         tightness on the ground sheet (trodden snow glints) */
+      hv12Objs.groundMat.bumpLevel = 1.6 * v.normal;
+      hv12Objs.groundMat.specularPower = 90 - 70 * v.rough;
+      var sp = 0.2 - 0.16 * v.rough;
+      hv12Objs.groundMat.specularColor = new Color3(sp, sp, sp * 1.08);
+    }
+    if (hv12Objs.aoMat) {
+      hv12Objs.aoMat.alpha = 0.4 * v.ao;
+      hv12Objs.aoMeshes.forEach(function (m) {
+        m.setEnabled(on && v.ao > 0.01);
+      });
+    }
+    /* 5: environment lighting strength */
+    if (hv12Objs.envTex) {
+      if (v.hdri > 0.01) {
+        if (scene.environmentTexture !== hv12Objs.envTex)
+          scene.environmentTexture = hv12Objs.envTex;
+        scene.environmentIntensity = 0.1 + 0.55 * v.hdri;
+      } else if (scene.environmentTexture === hv12Objs.envTex) {
+        scene.environmentTexture = null;
+      }
+    }
+    /* 6: soft shadows = PCF quality + blur radius on every
+       generator; 0 restores the settled medium PCF */
+    shadowGens.forEach(function (g) {
+      try {
+        g.usePercentageCloserFiltering = true;
+        g.filteringQuality = v.softshadow > 0.66
+          ? ShadowGenerator.QUALITY_HIGH
+          : v.softshadow > 0.01
+            ? ShadowGenerator.QUALITY_MEDIUM
+            : ShadowGenerator.QUALITY_MEDIUM;
+        if ("blurScale" in g) g.blurScale = 1 + 3 * v.softshadow;
+        if ("blurBoxOffset" in g) g.blurBoxOffset = 1 + 2 * v.softshadow;
+      } catch (e) {}
+    });
+    /* 7: planar reflection strength */
+    if (hv12Objs.ice) {
+      hv12Objs.ice.setEnabled(on && v.planar > 0.01);
+      hv12Objs.iceMat.alpha = 0.18 + 0.42 * v.planar;
+      if (hv12Objs.iceMat.reflectionFresnelParameters)
+        hv12Objs.iceMat.reflectionFresnelParameters.bias =
+          0.08 + 0.45 * v.planar;
+    }
+    /* 3+8 on scene PBR materials: roughness spread (some
+       faces slick, some matte -- never uniform) and
+       translucency so light seems to pass through */
+    scene.materials.forEach(hv12ApplyMaterial);
+    hv12ApplyRest();
+    hv12Save();
+    return hv12State();
+  }
+  function hv12ApplyMaterial(m) {
+    var v = {};
+    HV12_KEYS.forEach(function (k) { v[k] = hv12Val(k); });
+    (function (m) {
+      if (!m || m.name.indexOf("hv12") === 0) return;
+      if (!("roughness" in m)) return;
+      if (!hv12Orig.has(m))
+        hv12Orig.set(m, { roughness: m.roughness });
+      var orig = hv12Orig.get(m).roughness;
+      if (typeof orig !== "number") return;
+      var jitter = ((m.uniqueId * 37) % 10) / 10 - 0.5;
+      m.roughness = Math.max(0.05, Math.min(1,
+        orig * (1 + 0.45 * v.rough) + jitter * 0.22 * v.rough));
+      try {
+        if (m.subSurface) {
+          m.subSurface.isTranslucencyEnabled = v.sss > 0.01;
+          if (v.sss > 0.01 && m.subSurface.translucencyIntensity != null)
+            m.subSurface.translucencyIntensity = 0.7 * v.sss;
+        }
+      } catch (e) {}
+    })(m);
+  }
+  function hv12ApplyRest() {
+    var v = {};
+    HV12_KEYS.forEach(function (k) { v[k] = hv12Val(k); });
+    var on = campfireOn();
+    if (hv12Objs.sss)
+      hv12Objs.sss.setEnabled(on && v.sss > 0.01);
+    /* 9: particle rate (hard cap: emitRate max 52/s, 160 alive) */
+    if (hv12Objs.particles) {
+      if (on && v.particle > 0.01) {
+        hv12Objs.particles.emitRate = 6 + 46 * v.particle;
+        if (!hv12Objs.particles.isStarted())
+          hv12Objs.particles.start();
+      } else if (hv12Objs.particles.isStarted()) {
+        hv12Objs.particles.stop();
+        if (hv12Objs.particles.reset) hv12Objs.particles.reset();
+      }
+    }
+    if (hv12Objs.volMeshes)
+      hv12Objs.volMeshes.forEach(function (m) {
+        m.setEnabled(on && v.volumetric > 0.01);
+      });
+    /* 11: motion blur strength (0 = pass still attached but
+       identity; samples fixed low for iPhone) */
+    if (hv12Objs.motionBlur) {
+      hv12Objs.motionBlur.motionStrength = 0.85 * v.motionblur;
+      try {
+        if (v.motionblur > 0.01 && !hv12Objs.mbOn) {
+          camera.attachPostProcess(hv12Objs.motionBlur);
+          hv12Objs.mbOn = true;
+        } else if (v.motionblur <= 0.01 && hv12Objs.mbOn) {
+          camera.detachPostProcess(hv12Objs.motionBlur);
+          hv12Objs.mbOn = false;
+        }
+      } catch (e) {}
+    }
+    /* 12: colour grading through the existing grade system:
+       one look for the whole plaza, scaled by the slider */
+    var g12 = v.grade;
+    hv12GradeAdd = {
+      contrast: Math.round(16 * g12),
+      saturation: Math.round(12 * g12),
+      whites: Math.round(10 * g12),
+      blacks: Math.round(-8 * g12),
+      clarity: Math.round(14 * g12),
+      shadowHue: 222, shadowDensity: Math.round(16 * g12),
+      midHue: 32, midDensity: Math.round(12 * g12),
+      highHue: 38, highDensity: Math.round(12 * g12)
+    };
+    applyGrade();
+  }
+  function hv12State() {
+    return { values: Object.assign({}, hv12.values),
+      preset: hv12.preset, ab: hv12.ab,
+      built: hv12.built,
+      particles: hv12Objs.particles
+        ? hv12Objs.particles.getActiveCount() : 0,
+      env: !!(hv12Objs.envTex &&
+        scene.environmentTexture === hv12Objs.envTex),
+      motionBlur: !!hv12Objs.motionBlur,
+      approx: ["ao", "hdri", "sss", "volumetric"],
+      groundOn: !!(hv12Objs.ground && hv12Objs.ground.isEnabled()),
+      iceOn: !!(hv12Objs.ice && hv12Objs.ice.isEnabled()),
+      gradeAdd: hv12GradeAdd ? Object.assign({}, hv12GradeAdd) : null };
+  }
+  function hv12Set(key, val) {
+    if (HV12_KEYS.indexOf(key) < 0) return hv12State();
+    hv12.values[key] = Math.max(0, Math.min(100, +val || 0));
+    hv12.preset = "手動";
+    return hv12Apply();
+  }
+  function hv12Preset(name) {
+    var P = {
+      "全部入り": HV12_DEFAULT,
+      "控えめ": { noise: 30, normal: 25, rough: 25, ao: 30,
+        hdri: 25, softshadow: 35, planar: 30, sss: 25,
+        particle: 25, volumetric: 20, motionblur: 0, grade: 30 },
+      "切る": { noise: 0, normal: 0, rough: 0, ao: 0, hdri: 0,
+        softshadow: 0, planar: 0, sss: 0, particle: 0,
+        volumetric: 0, motionblur: 0, grade: 0 }
+    };
+    var src = name === "保存したやつ" ? hv12.saved : P[name];
+    if (!src) return hv12State();
+    HV12_KEYS.forEach(function (k) {
+      if (src[k] >= 0 && src[k] <= 100) hv12.values[k] = src[k];
+    });
+    hv12.preset = name; hv12.ab = "after";
+    return hv12Apply();
+  }
+  /* UI rows appended into the existing home settings panel
+     (the slider box beside the Video Player button), so
+     本人 can touch every slider while watching the plaza */
+  function hv12BuildUI(bodyEl, row, slider, toggle, refresh) {
+    var head = row("12の言葉（3D広場へ適用中）");
+    head.textContent = hv12.preset;
+    var sliders = {};
+    var HV12_GROUPS = [
+      ["質感", ["noise", "normal", "rough", "ao"]],
+      ["光", ["hdri", "softshadow", "planar", "sss", "volumetric"]],
+      ["空気と仕上げ", ["particle", "motionblur", "grade"]]
+    ];
+    HV12_GROUPS.forEach(function (grp) {
+      var gh = row("12の言葉：" + grp[0]);
+      gh.textContent = "";
+      grp[1].forEach(function (k) {
+      var val = row(HV12_LABELS[k]);
+      var s = slider(0, 100, 5, function (n) {
+        hv12Set(k, n); val.textContent = n + "%";
+        head.textContent = hv12.preset;
+      });
+      s._hv12Key = k; s._hv12Val = val;
+      sliders[k] = s;
+      });
+    });
+    var bAB = toggle("A/B：変更後", function () {
+      hv12.ab = hv12.ab === "after" ? "before" : "after";
+      hv12Apply(); refresh();
+    });
+    ["全部入り", "控えめ", "切る"].forEach(function (name) {
+      toggle("プリセット：" + name, function () {
+        hv12Preset(name); refresh();
+      });
+    });
+    toggle("今の調整を保存", function () {
+      hv12.saved = Object.assign({}, hv12.values);
+      hv12.preset = "保存したやつ"; hv12Save(); refresh();
+    });
+    toggle("プリセット：保存したやつ", function () {
+      hv12Preset("保存したやつ"); refresh();
+    });
+    return { sliders: sliders, head: head, bAB: bAB };
+  }
+  function hv12RefreshUI(u) {
+    if (!u || !u.sliders) return;
+    HV12_KEYS.forEach(function (k) {
+      var s = u.sliders[k];
+      if (!s) return;
+      s.value = hv12.values[k];
+      s._hv12Val.textContent = hv12.values[k] + "%";
+    });
+    u.head.textContent = hv12.preset +
+      (hv12.ab === "before" ? "（変更前を表示中）" : "");
+    u.bAB.textContent = "A/B：" +
+      (hv12.ab === "after" ? "変更後" : "変更前");
+  }
+    function hv12SetAll(o) {
+    o = o || {};
+    if (o.values) HV12_KEYS.forEach(function (k) {
+      var val = +o.values[k];
+      if (val >= 0 && val <= 100) hv12.values[k] = val;
+    });
+    if (o.ab === "before" || o.ab === "after") hv12.ab = o.ab;
+    if (o.preset) hv12.preset = o.preset;
+    return hv12Apply();
+  }
+  if (scene.onNewMaterialAddedObservable)
+    scene.onNewMaterialAddedObservable.add(function (m) {
+      if (hv12.built) hv12ApplyMaterial(m);
+    });
+  hv12Apply();
+
   /* ===== light adjustment panel ON the world (v5.11) =====
-     Shoma 2026-12-14: inside settings you cannot watch the
+     本人 2026-12-14: inside settings you cannot watch the
      world while adjusting, so light adjustment moved out of
      settings onto the world screen itself (light button in the
      camera bar). Works in the house and in the lab alike. */
   var lightPanel = null, lightPanelOpen = false;
   function buildLightPanel() {
     if (lightPanel) return;
-    // v5.78 (Shoma): every home/world setting lives in ONE place --
+    // v5.78 : every home/world setting lives in ONE place --
     // the settings panel beside the Video Player button (the
     // slider box app-sc2000 builds). No separate light window,
     // no duplicate light row, no settings-app light page.
@@ -10210,7 +10822,10 @@ function updateGiantOrbit(clone, dt, now) {
       window.HVWorld.setVertexSnap({ on: true, strength: 0.35 });
       refreshLightPanel();
     });
-    root._ui = { sRot: sRot, vRot: vRot, sZoom: sZoom, vZoom: vZoom,
+    var hv12UI = hv12BuildUI(bodyEl, row, slider, toggle,
+      refreshLightPanel);
+    root._ui = { hv12UI: hv12UI,
+      sRot: sRot, vRot: vRot, sZoom: sZoom, vZoom: vZoom,
       sPan: sPan, vPan: vPan,
       sLevel: sLevel, vLevel: vLevel, sTemp: sTemp,
       vTemp: vTemp, sShadow: sShadow, vShadow: vShadow,
@@ -10253,6 +10868,7 @@ function updateGiantOrbit(clone, dt, now) {
       u.bTime.textContent = "時間帯：" +
         (_tm1 === "morning" ? "朝" : _tm1 === "night" ? "夜" : "実際の時刻");
     }
+    if (u.hv12UI) hv12RefreshUI(u.hv12UI);
     u.bLab.textContent = labState.active ? "実験場から家へ戻る" : "実験場へ行く";
     u.bLab.style.display = hvDevMode() ? "" : "none";
   }
@@ -10267,7 +10883,7 @@ function updateGiantOrbit(clone, dt, now) {
   }
   buildLightPanel();
 
-  /* v5.15 (Shoma): floating windows close when you tap
+  /* v5.15 : floating windows close when you tap
      outside them. Tap, not drag: a camera orbit that starts
      outside the window must not close it, so only a short
      press with almost no movement counts. */
@@ -10324,7 +10940,7 @@ function updateGiantOrbit(clone, dt, now) {
       res.meshes.forEach(function (m) {
         if (!m.parent) m.parent = root;
         m.isPickable = false; m.receiveShadows = true;
-        /* v7.80 (Shoma 2026-12-17 15:37: sofa dark even where
+        /* v7.80 (2026-12-17 15:37: sofa dark even where
            light hits it, table shading flat): imported props
            are PBRMaterial, the house shell is StandardMaterial.
            With no environment texture, PBR direct response
@@ -10616,7 +11232,7 @@ function updateGiantOrbit(clone, dt, now) {
      not fetched. v7.449: loadProps itself fetches only
      props4 (campfire/chairs/flame) in lot mode. */
   queuePayload(loadProps);
-  /* v7.216 (Shoma 2026-12-18 05:01): real bathroom fixtures,
+  /* v7.216 (2026-12-18 05:01): real bathroom fixtures,
      picked from previews -- clawfoot bath B and front-load
      washer A (Mint, CC0), toilet B and vanity C plus mirror
      cabinet (vinish.dev, CC BY 4.0). Mint models were
@@ -10627,7 +11243,7 @@ function updateGiantOrbit(clone, dt, now) {
      runtime-cached. Primitive fallbacks hide per fixture as
      each real model lands; a failed payload leaves them. */
   var bathFixtureState = { loaded: [], error: null };
-  /* v7.255 (Shoma 2026-12-18 07:46-07:47: does water collect
+  /* v7.255 (2026-12-18 07:46-07:47: does water collect
      in the washbasin, can the drawers open, the washer and
      toilet too): the vanity/toilet/washer GLBs were re-split
      offline into named moving parts (drawerUpper/Lower with
@@ -10767,7 +11383,7 @@ function updateGiantOrbit(clone, dt, now) {
           if (m.material.name !== "LED" &&
               "emissiveIntensity" in m.material)
             m.material.emissiveIntensity = 0;
-          /* v7.244 (Shoma 2026-12-18 06:25: mirror is a black
+          /* v7.244 (2026-12-18 06:25: mirror is a black
              slab): the scene has no environment texture, so
              PBR metal (mirror face, chrome faucet, metallic=1)
              reflects nothing and renders pure black. Drop
@@ -10849,7 +11465,7 @@ function updateGiantOrbit(clone, dt, now) {
     function addBathMirrorReflection() {
       var tex = registerReflection(
         new MirrorTexture("bathMirror", 96, scene, true), 2);
-      /* v7.251 (Shoma 2026-12-18 07:46: mirror should
+      /* v7.251 (2026-12-18 07:46: mirror should
          reflect): Babylon's clip plane discards fragments
          with dot(n, p) + d > 0, i.e. it KEEPS the side
          opposite the plane normal. This mirror hangs on
@@ -10886,7 +11502,7 @@ function updateGiantOrbit(clone, dt, now) {
       plane.freezeWorldMatrix();
     }
     var specs = [
-      /* v7.264 (Shoma 2026-12-18 08:14: is the tub
+      /* v7.264 (2026-12-18 08:14: is the tub
          penetrating?): the clawfoot shell is 1.70 x 1.03m,
          so at the old centre z11.98 its north rim sat 2cm
          from the bath/study wall face (z11.445) and read as
@@ -10930,7 +11546,7 @@ function updateGiantOrbit(clone, dt, now) {
     });
   }
   if (!LOT_MODE) queuePayload(loadBathFixtures, { deferred: true });
-  /* v7.266 (Shoma 2026-12-18 08:47: "surface texture only
+  /* v7.266 (2026-12-18 08:47: "surface texture only
      would be best"): the kitchen is the openable C units
      (3DAssets Fitted Kitchen + Home Appliances, CC0 --
      every door/drawer has its hinge/slide and open clip)
@@ -11148,7 +11764,7 @@ function updateGiantOrbit(clone, dt, now) {
     });
   }
   if (!LOT_MODE) queuePayload(loadKitchen, { deferred: true });
-  /* v7.221 (Shoma 2026-12-18 05:08): 空に竜. From the M3
+  /* v7.221 (2026-12-18 05:08): 空に竜. From the M3
      candidates he picked B Eastern Dragon and C Fire Dragon
      (both vinish.dev, CC BY 4.0; credit in settings). The
      models were decimated offline (102k/68k -> ~9k tris,
@@ -11159,7 +11775,7 @@ function updateGiantOrbit(clone, dt, now) {
      Both circle above the house on opposite headings, the
      eastern dragon higher and wider. City side draws sprite
      frames baked from the same models (app-home.js).
-     v7.250 (Shoma 2026-12-18 06:36): the red fire dragon's
+     v7.250 (2026-12-18 06:36): the red fire dragon's
      own Fly was replaced by all 20 motions of dragon A
      (afk.ai sample dragon, CC0) retargeted onto C's bones
      offline (bone mapping + delta rotations, baked at 12fps,
@@ -11167,7 +11783,7 @@ function updateGiantOrbit(clone, dt, now) {
      it now cycles flap / glide / glide-left / glide-right /
      hover / dive instead of one flap loop; the other 14
      clips ride along in the same lazy payload.
-     v7.259 (Shoma 2026-12-18 07:59 "implement the faster one
+     v7.259 (2026-12-18 07:59 "implement the faster one
      once"): the eastern dragon's own Fly is replaced by the
      bold all-joint undulation he approved in preview -- the
      trunk was subdivided from 18 to 103 joints offline
@@ -11427,8 +12043,8 @@ function updateGiantOrbit(clone, dt, now) {
       updateEnvironment();
     }).catch(function (e) { pendantState.error = String(e && e.message || e); });
   })();
-  // Trees (v5.11, Shoma 2026-12-14): Poly Haven tree_small_02 /
-  // jacaranda_tree / pine_tree_01 (CC0), chosen by Shoma. The models
+  // Trees (v5.11, 2026-12-14): Poly Haven tree_small_02 /
+  // jacaranda_tree / pine_tree_01 (CC0), chosen by 本人. The models
   // are millions of triangles (leaves/twigs alone 1.9M-4.1M), so the
   // payload GLB is rebuilt light: trunk/bark quadric-decimated with
   // the real bark photo texture, canopy rebuilt as a low-poly shell
@@ -11585,7 +12201,7 @@ function updateGiantOrbit(clone, dt, now) {
           f.wob = Math.min(0.06, f.wob + push * dt * 0.05); // impact wobble
         }
       });
-      // friction only: pushed chairs stay where they land (Shoma v4.94)
+      // friction only: pushed chairs stay where they land (本人 v4.94)
       var fr = Math.exp(-dt * 2.6);
       f.vx *= fr; f.vz *= fr; f.vrot *= Math.exp(-dt * 2.2);
       f.x += f.vx * dt; f.z += f.vz * dt; f.rot += f.vrot * dt;
@@ -11872,7 +12488,7 @@ function updateGiantOrbit(clone, dt, now) {
   var legL = limb("legL", -0.1, 0.8, 0.78, 0.075), legR = limb("legR", 0.1, 0.8, 0.78, 0.075);
   var armL = limb("armL", -0.27, 1.42, 0.62, 0.055), armR = limb("armR", 0.27, 1.42, 0.62, 0.055);
 
-  /* Constantine swap (v4.74): Tripo model Shoma made + photo texture,
+  /* Constantine swap (v4.74): Tripo model 本人 made + photo texture,
      walk clip included. Capsule dummy stays only until the GLB arrives
      (or if loading fails). Modelling tweaks happen on this figure in-room. */
   var constNode = null, constWalk = null, constIdle = null, constBones = {};
@@ -11968,7 +12584,7 @@ function updateGiantOrbit(clone, dt, now) {
       refreshReflectionLists();
     }).catch(function (e) { constError = String(e && e.message || e); });
   }
-  // v5.00 removed by Shoma: Constantine v1 (Tripo) not loaded
+  // v5.00 removed by 本人: Constantine v1 (Tripo) not loaded
   dummyRoot.setEnabled(false);
 
   /* Navigation: grid A* over the whole ground (v5.72, see
@@ -12035,7 +12651,7 @@ function updateGiantOrbit(clone, dt, now) {
     }
     return true;
   }
-  /* ===== v5.72 free-roam navigation (Shoma 2026-12-15) =====
+  /* ===== v5.72 free-roam navigation (2026-12-15) =====
      Nobody is bound to a room, the house, the camp lot or the site
      any more. Destinations can be any room, the camp, or anywhere
      on the outdoor apron; routes are planned on a 0.3m grid over
@@ -12045,7 +12661,7 @@ function updateGiantOrbit(clone, dt, now) {
      The old room-graph router only knew rooms, so "outside" did
      not exist as a place a person could be, and straight legs
      between door waypoints clipped furniture and wedged people
-     into corners (the embedding Shoma kept seeing). */
+     into corners (the embedding 本人 kept seeing). */
   var NAV = { x1: -18, z1: -14, x2: 50, z2: 36, cell: 0.3 };
   var worldNow = Date.now(); // world clock
   var ANNEX_RECT = [9.9, 23.4, 16.1, 32.6]; // plan house, no colliders of its own
@@ -12415,7 +13031,7 @@ function updateGiantOrbit(clone, dt, now) {
       // target: snapping across the wall (old radius 14 cells =
       // 4.2m, no line-of-sight check) planned routes that began
       // or ended through the wall, and the walker ground into it
-      // trying to reach the first waypoint (Shoma 2026-12-17
+      // trying to reach the first waypoint (2026-12-17
       // video: everybody walking into walls). Only snap to a
       // nearby cell the body can actually see/reach directly.
       for (var r = 1; r <= (maxR || 6); r++)
@@ -12435,7 +13051,7 @@ function updateGiantOrbit(clone, dt, now) {
     // Goal snap is SHORT: a goal buried in furniture/wall gets an
     // approach cell beside it, never a cell across the room or
     // across a wall (the old 14-cell snap + exact-goal final leg
-    // is the wall-walking Shoma filmed). Start snap is longer so
+    // is the wall-walking 本人 filmed). Start snap is longer so
     // an embedded body can still route out.
     var start = nearestFree(sc[0], sc[1], from.x, from.z, 8);
     var target = nearestFree(gc[0], gc[1], goal.x, goal.z, 3);
@@ -12804,7 +13420,7 @@ function updateGiantOrbit(clone, dt, now) {
     // the wall while the root stands still. The old cap had a
     // 0.35 m/s floor, so a fully blocked body still played the
     // walk clip at a third of cruise forever -- that floor WAS
-    // the wall-walking in Shoma's 2026-12-17 video. No floor:
+    // the wall-walking in 本人の 2026-12-17 video. No floor:
     // blocked means the legs stop with the body.
     if (p._speedCap != null && p.speedCur > p._speedCap)
       p.speedCur = Math.max(p._speedCap, p.speedCur - dt * 3.2);
@@ -13378,7 +13994,7 @@ function updateGiantOrbit(clone, dt, now) {
     }
     return list;
   }
-  // v5.04 (Shoma): walk AROUND walls, furniture and other people.
+  // v5.04 : walk AROUND walls, furniture and other people.
   // Tangent steering starts earlier (influence radius +0.55), wall
   // segments repel too, and speed eases when something is close
   // ahead so nobody shoves straight into an obstacle at full pace.
@@ -13389,7 +14005,7 @@ function updateGiantOrbit(clone, dt, now) {
     /* Static furniture and walls are already in the grid path
        with body clearance; tangent-steering around them here
        fought the planned route and produced the oscillation /
-       wall-grinding Shoma saw. Steering now only handles what
+       wall-grinding 本人 saw. Steering now only handles what
        the grid cannot know: other people (and edit-mode items),
        and even then mostly by slowing and yielding, not by
        bending the heading hard. */
@@ -13606,7 +14222,7 @@ function updateGiantOrbit(clone, dt, now) {
       refreshReflectionLists();
     }).catch(function (e) { qError = String(e && e.message || e); });
   }
-  // v5.00 removed by Shoma: grey-clothes tied-hair person not loaded
+  // v5.00 removed by 本人: grey-clothes tied-hair person not loaded
   person2Root.setEnabled(false);
   function pickDestination2() { return pickDest(person2); }
   function startTrip2(goal) {
@@ -13670,7 +14286,7 @@ function updateGiantOrbit(clone, dt, now) {
 
 
   /* Third person (v4.91): Constantine v2, the low-poly Tripo model
-     Shoma sent (Constantine_v2_1000, hv-constantine2-b64.js). Its
+     本人 sent (Constantine_v2_1000, hv-constantine2-b64.js). Its
      only clip is "shovel" (digging, 373 frames at 24fps), so he
      mostly stands and digs, then walks to a new spot and digs
      again. Height 1.0 model units -> 1.86m, faces +Z like v1. */
@@ -14020,16 +14636,16 @@ function updateGiantOrbit(clone, dt, now) {
 
 
   /* Fifth person (v4.97 white clay, v4.98 Miles Constantine,
-     v5.03 Shoma's own Mixamo rig): Shoma rigged the completed
+     v5.03 本人の own Mixamo rig): 本人 rigged the completed
      Miles Constantine himself in Mixamo (25 mixamorig bones,
      No Fingers) and downloaded the Walking clip (In Place).
      That clip is used as-is for walking. The other animations
      (idle / dig / guard / punch / kick / hit / read-sit / reach)
      were procedural pose formulas on the old 12-bone rig; they
      are baked into clips on the Mixamo skeleton (build script:
-     hv-blender/shoma-rig/build_glb.py) and blended by weight
+     hv-blender/owner-rig/build_glb.py) and blended by weight
      like the other fighters. Payload hv-person5-b64.js. */
-  /* v7.464 (Shoma 2026-12-21 17:34): everybody walks and
+  /* v7.464 (2026-12-21 17:34): everybody walks and
      runs with a random gait. Candidates from the M3 comparison
      (Mesh2Motion CC0, damplow-gait-m3): walks Walking /
      GaitWalk / GaitWalkRelaxed / GaitWalkFormal, runs GaitJog /
@@ -14142,7 +14758,7 @@ function updateGiantOrbit(clone, dt, now) {
       (person5._dragY || 0), person5.z - OZ);
     person5Root.rotation.y = Math.atan2(-Math.cos(person5.dir), Math.sin(person5.dir));
   }
-  // Held book (v5.00, rebuilt v5.05). Shoma's video showed the
+  // Held book (v5.00, rebuilt v5.05). 本人の video showed the
   // book floating at chest height with hands on knees, pages
   // facing outward. Root causes: book tilt and V-opening were
   // both reversed (pages faced away from the reader), the book
@@ -14224,7 +14840,7 @@ function updateGiantOrbit(clone, dt, now) {
           if (!r.ok) throw new Error("person5 " + r.status);
           return r.text();
         }).then(function (t) { (0, eval)(t); return window.HV_PERSON5_B64; }); }
-    /* v7.421 (Shoma 2026-12-19 16:36: Loading within 5s,
+    /* v7.421 (2026-12-19 16:36: Loading within 5s,
        then restore the start/Loading screens; entered and
        no Constantines visible, 16:35): person5 is the one
        core payload left in lot mode (props/pendants/CCTV
@@ -14304,7 +14920,7 @@ function updateGiantOrbit(clone, dt, now) {
     if (c.remote) return 6;
     return 5;
   }
-  /* v7.433 (Shoma 2026-12-19 18:14: a moving body and a
+  /* v7.433 (2026-12-19 18:14: a moving body and a
      stopped copy of it both out, v7.424 video): the build
      retry disposed only the root node, so a half-built
      body could survive as a statue next to the rebuilt
@@ -14586,7 +15202,7 @@ function updateGiantOrbit(clone, dt, now) {
     return setPath(clone, pickDest(clone));
   }
 
-  /* Multiplayer prototype (Shoma 2026-12-18 17:13): remote
+  /* Multiplayer prototype (2026-12-18 17:13): remote
      bodies are driven only by validated peer positions from
      the shell client. They are not walkers, not fighters,
      not in the person-camera cycle and never saved. */
@@ -14641,7 +15257,7 @@ function updateGiantOrbit(clone, dt, now) {
     }
     clone._mpTex.update();
   }
-  /* Own name tag (Shoma 2026-12-19 13:47): while playing
+  /* Own name tag (2026-12-19 13:47): while playing
      multiplayer and possessing a character, the operator's
      own name rides above that body, same plate as the remote
      bodies. It follows possession switches, hides in first
@@ -14809,7 +15425,7 @@ function updateGiantOrbit(clone, dt, now) {
   }
   /* v7.426: approaching a mini makes it shout Siuuu
      (the soccer player's celebration; clip adopted by
-     Shoma 2026-12-19 18:03). Approach means the operated
+     本人 2026-12-19 18:03). Approach means the operated
      body, or the viewpoint target when zoomed close.
      Per-mini and global cooldowns keep ten fast bodies
      from stacking the shout continuously. The voice
@@ -14848,7 +15464,7 @@ function updateGiantOrbit(clone, dt, now) {
     }
   }
   /* ===== v7.511 Human Voyager presence + developer solo =====
-     Shoma 2026-12-23 14:31-14:33: "なんで2d" / "いれていいよ"
+     本人 2026-12-23 14:31-14:33: "なんで2d" / "いれていいよ"
      / "開発モードの方だけコンスタンティン1人残して全部消そう"
      / "広場も今回のに合わせて作り替えていいよ".
      - Human Voyager lives in the 3D plaza. Place and pose
@@ -15248,7 +15864,7 @@ function updateGiantOrbit(clone, dt, now) {
           ? hvPresence.note : "");
     }
   }
-  /* ===== v7.512 ActionMeshV2 kangaroo (Shoma 2026-12-23
+  /* ===== v7.512 ActionMeshV2 kangaroo (2026-12-23
      22:18 "とりあえず入れて" "そのあと修正", 22:19
      "軽量化してね") =====
      The generated GLB was 1,026 nodes / 2,048 animation
@@ -15315,7 +15931,7 @@ function updateGiantOrbit(clone, dt, now) {
     var mesh = new Mesh("kangaroo", scene);
     vd.applyToMesh(mesh, true);
     var mat = new StandardMaterial("kangarooMat", scene);
-    /* v7.513 texture fix (Shoma 2026-12-23 22:35 device
+    /* v7.513 texture fix (2026-12-23 22:35 device
        screenshot: white/black mottling). glTF UVs have a
        top-left origin, but Babylon Texture defaults to
        invertY=true, so every vertex sampled the vertically
@@ -15411,11 +16027,11 @@ function updateGiantOrbit(clone, dt, now) {
        instead of circling forever like a mechanism */
     kangaroo.clock = (kangaroo.clock || 0) + dt;
     var paused = (kangaroo.clock % 19.5) > 16;
-    /* v7.513 tempo/gravity (Shoma 2026-12-23 22:37
+    /* v7.513 tempo/gravity (2026-12-23 22:37
        "slow" + "not Earth gravity"): the clip holds two
        hops in 46 frames, so at 12fps one hop took 1.92s --
        lunar. Uniform tempo x2.6 keeps the motion itself
-       (Shoma: "super good") untouched while one hop takes
+       ( "super good") untouched while one hop takes
        0.74s and the fall is 2.6x faster. Ground speed
        follows the same tempo; the old extra x1.7 ground
        multiplier (stride 2.78m/hop, sliding) drops to
@@ -15503,7 +16119,7 @@ function updateGiantOrbit(clone, dt, now) {
       }
     }
   }
-  /* ===== v7.515 Maine Coon + dachshund (Shoma 2026-12-23
+  /* ===== v7.515 Maine Coon + dachshund (2026-12-23
      23:39 "cat and dachshund", "can they only walk?",
      "make them do everything at random", "the cat runs
      away when approached") =====
@@ -15574,7 +16190,7 @@ function updateGiantOrbit(clone, dt, now) {
     } catch (e) {}
   }
   function animalPick(a, now) {
-    /* v7.516 (Shoma 2026-12-24 05:32 "do not act cute
+    /* v7.516 (2026-12-24 05:32 "do not act cute
        where nobody is"): act-cute is only in the draw
        while a person is near but not so near she flees
        (flee < 2.3m, cute 2.3-5.0m). Nobody near, no cute. */
@@ -15707,7 +16323,7 @@ function updateGiantOrbit(clone, dt, now) {
           x: 8.2, z: 11.6, dir: 0.6, scale: 1.0, flee: true,
           actions: [
             /* v7.516: walk clip cycle 0.667s at speed 1
-               read as hurrying (Shoma "both walk too
+               read as hurrying (本人 "both walk too
                fast"); playback and travel scale together
                so the feet do not slide: 0.62x, cycle
                1.08s, 0.55 -> 0.34 m/s. Run likewise
@@ -15915,7 +16531,7 @@ function updateGiantOrbit(clone, dt, now) {
       others.forEach(function (o) {
         /* v7.516: cap the push-out per frame. Snapping
            straight to the rim teleported the animal
-           sideways when the kangaroo passed (Shoma:
+           sideways when the kangaroo passed (
            "moving in a weird direction"). */
         var od = Math.hypot(a.x - o[0], a.z - o[1]);
         if (od < o[2] && od > 0.001) {
@@ -15947,14 +16563,14 @@ function updateGiantOrbit(clone, dt, now) {
     try { updateAnimals(dt, now); } catch (e) {
       animals.error = String((e && e.message) || e).slice(0, 80);
     }
-    // v5.10 (Shoma): nobody loops one clip in one spot forever.
+    // v5.10 : nobody loops one clip in one spot forever.
     // Each clone works through a shuffled repertoire with random
     // durations and speeds, rests in Idle/FoldArms, and turns to a
     // new facing while resting.
-    // v5.11 (Shoma): no solo drop-kicks. A strike only exists
+    // v5.11 : no solo drop-kicks. A strike only exists
     // against a nearby opponent (the fight controller owns that);
     // a man alone in a room does not drop-kick the air.
-    // v5.72 (Shoma): the house three roam like everybody else --
+    // v5.72 : the house three roam like everybody else --
     // repertoire for a while, then walk somewhere else entirely
     // (another room, the camp, outside), through doors, on the
     // same grid routes and collision rules as the main three.
@@ -16403,7 +17019,7 @@ function updateGiantOrbit(clone, dt, now) {
         clone.root.rotation.y = clone._rotY;
       }
   }
-  // v5.03 clip weight partition. Walking is Shoma's Mixamo clip;
+  // v5.03 clip weight partition. Walking is 本人の Mixamo clip;
   // the rest are baked from the old procedural pose formulas.
   // Weights sum to ~1 so Babylon blending does not dilute poses.
   function setPerson5ClipWeights(now) {
@@ -16427,7 +17043,7 @@ function updateGiantOrbit(clone, dt, now) {
       p._clipWeights = {}; p._clipWeights[p._debugClip] = 1;
       return;
     }
-    // v5.04 emotes (Mixamo clips Shoma downloaded): scared in the
+    // v5.04 emotes (Mixamo clips 本人 downloaded): scared in the
     // secret room, dancing when bored stiff, slipping on props
     if (p._emote && now < p._emote.until && p5Clips[p._emote.clip]) {
       Object.keys(p5Clips).forEach(function (k) {
@@ -16446,7 +17062,7 @@ function updateGiantOrbit(clone, dt, now) {
     p._doorW = doorW;
     var walkW = p.blend * (1 - doorW);
     // sleepiness at the limit: the walk itself goes drunk/stumbling
-    // v7.394 (Shoma 2026-12-19 13:47): DrunkWalk swings both
+    // v7.394 (2026-12-19 13:47): DrunkWalk swings both
     // arms inward across the torso (left arm horizontal across
     // the body at t=1.36-1.52s, measured from the payload).
     // A controlled body never plays it; NPC stumbling stays.
@@ -16454,7 +17070,7 @@ function updateGiantOrbit(clone, dt, now) {
       !playControlled(p)) ? walkW : 0;
     walkW -= drunkW;
     var rest = Math.max(0, 1 - walkW - drunkW - doorW);
-    // v5.11 root fix (Shoma: "not even holding a book"): sitting
+    // v5.11 root fix ( "not even holding a book"): sitting
     // at the campfire used the ReadSit pose (arms held forward)
     // whether or not he was reading, and the book only exists
     // during campRead. Reading pose now requires an actual
@@ -16881,7 +17497,7 @@ function updateGiantOrbit(clone, dt, now) {
 
 
   /* v7.312: the former relay-only residents, their stand and
-     voice were removed at Shoma's direction. Their non-public
+     voice were removed at 本人の direction. Their non-public
      files remain in storage; this app no longer fetches them. */
 
   /* Fight (v4.88, generalised v4.92): any two of the three people
@@ -16970,12 +17586,12 @@ function updateGiantOrbit(clone, dt, now) {
     cloneFighter("housePervert")
   ];
 
-  /* Person drag & drop (Shoma 2026-12-16 21:42, height/free
+  /* Person drag & drop (2026-12-16 21:42, height/free
      22:02-22:03): press a person in the 3D world and drag --
      he is lifted and his whole 3D position follows the finger
      on a camera-parallel plane through the grab point. The
      fingertip ends up at his head and he hangs from it
-     (Shoma 2026-12-16 23:08: 「ドラッグしてる指先に人の頭が
+     (2026-12-16 23:08: 「ドラッグしてる指先に人の頭が
      来るくらい」): the grab offset decays over ~0.7s after
      the grab lands, so he slides up under the finger instead
      of teleporting there, then dangles with a slight lag/sway.
@@ -17025,7 +17641,7 @@ function updateGiantOrbit(clone, dt, now) {
     var best = null;
     (forPlayPick ? playPickPeople() : allWalkers())
       .forEach(function (p) {
-      /* v7.384 (Shoma 2026-12-19 11:05 "勝手にきあぬに
+      /* v7.384 (2026-12-19 11:05 "勝手にきあぬに
          なる"): the controlled body is centred and large in
          third person too, and its generous pick threshold
          stole taps meant for the resident behind/near it;
@@ -17067,7 +17683,7 @@ function updateGiantOrbit(clone, dt, now) {
                          e.clientY - (feet.y + vy * t));
       // finger-sized target, generous for a real thumb on a
       // small on-screen person (v7.30's 36px was too strict
-      // at normal camera distance -- Shoma could not grab).
+      // at normal camera distance -- 本人 could not grab).
       // A giant's segment is ten times tall: the ordinary
       // 0.42 ratio would swallow every nearby tap, so his
       // width follows his body instead (same rule as the
@@ -17344,7 +17960,7 @@ function updateGiantOrbit(clone, dt, now) {
   function dragSwallow(e) {
     e.stopPropagation(); e.preventDefault();
   }
-  /* Long-press grab (Shoma 2026-12-16 22:44: 「普通に長押し
+  /* Long-press grab (2026-12-16 22:44: 「普通に長押し
      したら掴めて、ドラッグできるようにして」「キャラ掴んでる
      時はマップ回転とか止めて欲しい」; no dedicated mode).
      Pressing a person and holding ~350ms grabs him: a small
@@ -17480,7 +18096,7 @@ function updateGiantOrbit(clone, dt, now) {
     return fight.a && fight.b ? fighterDist(fight.a, fight.b)
       : Math.hypot(person3.x - person4.x, person3.z - person4.z);
   }
-  /* v5.11 (Shoma): a strike only exists against a nearby opponent
+  /* v5.11 : a strike only exists against a nearby opponent
      it can actually reach, facing him, with nothing between them.
      No swinging at empty air, no hit reaction from across the room. */
   function strikeReach(clip) {
@@ -17509,7 +18125,7 @@ function updateGiantOrbit(clone, dt, now) {
     return !blocked;
   }
   function boutSpotsClear(midX, midZ, axis) {
-    // a brawl in a doorway seals the room (Shoma 2026-12-16)
+    // a brawl in a doorway seals the room (2026-12-16)
     if (nearAnyDoor(midX, midZ, 1.15)) return false;
     var ax = Math.cos(axis), az = Math.sin(axis);
     var sa = { x: midX + ax * 0.49, z: midZ + az * 0.49 };
@@ -17591,7 +18207,7 @@ function updateGiantOrbit(clone, dt, now) {
     if (g) { g.stop(); g.start(true, 1.0, g.from, g.to); }
     return g;
   }
-  /* Hit reaction physics (v5.03, Shoma): a landed strike gives the
+  /* Hit reaction physics (v5.03, 本人): a landed strike gives the
      defender real knockback velocity (friction + wall/furniture
      collision), scaled by strike power and accumulated damage.
      DropKick (or hp running out) launches the defender: ballistic
@@ -17765,7 +18381,7 @@ function updateGiantOrbit(clone, dt, now) {
       f.p._lungeX = 0; f.p._lungeZ = 0; f.p._visualY = 0;
     });
     // victory taunt: person5, if he came out ahead, taunts instead
-    // of walking off (Taunt_Gesture, Shoma 2026-12-13)
+    // of walking off (Taunt_Gesture, 2026-12-13)
     var p5f = fa.key === "person5" ? fa : fb.key === "person5" ? fb : null;
     var opp = p5f === fa ? fb : fa;
     if (p5f && p5Clips.Taunt && (p5f.p._hp || 0) >= (opp.p._hp || 0)) {
@@ -17884,7 +18500,7 @@ function updateGiantOrbit(clone, dt, now) {
         Object.keys(clips).forEach(function (k) {
           clips[k].setWeightForAllAnimatables(0);
         });
-        // person5 squares up: Angry Gesture or Taunt (Shoma clips)
+        // person5 squares up: Angry Gesture or Taunt (本人 clips)
         if (f.key === "person5" && pair[1] <= 0.05) {
           var provoke = (fight._tauntApproach && p5Clips.Taunt)
             ? p5Clips.Taunt : p5Clips.Angry;
@@ -18284,7 +18900,7 @@ function updateGiantOrbit(clone, dt, now) {
 
 
 
-  /* ================= life integration stage 2 (v5.04, Shoma) =================
+  /* ================= life integration stage 2 (v5.04, 本人) =================
      Needs drive behaviour: hunger / thirst / bladder / sleepiness /
      boredom (0..100 urgency) are scored when a person finishes
      standing idle, and the winner becomes an activity (eat at the
@@ -18333,7 +18949,7 @@ function updateGiantOrbit(clone, dt, now) {
     PENDANT_ROOMS.forEach(function (d) {
       st.lampFactor[d[0]] = 1; st.emptySec[d[0]] = 0;
     });
-    // v7.71 (Shoma: NPCs are dumb, make them human-level): each
+    // v7.71 ( NPCs are dumb, make them human-level): each
     // person has a fixed temperament. It colours every utility
     // score, where they drift, when they sleep and how readily
     // they seek company, so the three stop behaving as one
@@ -18482,7 +19098,7 @@ function updateGiantOrbit(clone, dt, now) {
       var rc = ROOM_RECTS[r];
       var m = new StandardMaterial("dust-" + r, scene);
       m.diffuseColor = new Color3(0.62, 0.58, 0.5);
-      // v6.00 (Shoma 2026-12-15 15:18: what is this floor?):
+      // v6.00 (2026-12-15 15:18: what is this floor?):
       // the v5.10 blotches were ellipses up to ~0.55m across
       // at up to 0.37 material alpha with emissive lift, and
       // dust saturated at 100 in busy rooms -- the wood floor
@@ -19057,7 +19673,7 @@ function updateGiantOrbit(clone, dt, now) {
       }
     });
   }
-  /* ================= house events (v7.287, feedback とびた) =================
+  /* ================= house events (v7.287, feedback 友人) =================
      Three rare Damphouse episodes, kept out of the saved life
      state on purpose: a reload always returns everybody to the
      normal needs machine, and no event can leave a person
@@ -19082,7 +19698,7 @@ function updateGiantOrbit(clone, dt, now) {
     approachX: 11.35, approachZ: 8.2 };
   var HE_SINK = { x: 3.5, z: 14.68, useX: 3.9, useZ: 13.35 };
   var HE_FAUCET_LINE = "ハーッ、まーただしぱっなし、、";
-  /* v7.303 (feedback とびた): early-meme emote set. These are
+  /* v7.303 (feedback 友人): early-meme emote set. These are
      existing real-motion clips only -- Charleston (Mesh2Motion
      CC0), Dancing / Taunt / Moonwalk (Mixamo, commercial use
      allowed, no raw redistribution). No Fortnite asset is used,
@@ -19351,7 +19967,7 @@ function updateGiantOrbit(clone, dt, now) {
     boxC("pianoBench", 11.98, 8.2, 0.17, 0.46, 0, 0.48, 0,
       { supportTop: 0.48 });
 
-    /* Pole-dance pole (v7.303, feedback とびた): atelier south
+    /* Pole-dance pole (v7.303, feedback 友人): atelier south
        centre, clear of the work table, day bed, stored canvases
        and the floor diorama. Ordinary depth-tested chrome mesh
        (no overlay / no depth trick), floor-to-ceiling, with a
@@ -20845,7 +21461,7 @@ function updateGiantOrbit(clone, dt, now) {
       if (lampOccupied[r]) lifeState.emptySec[r] = 0;
       else lifeState.emptySec[r] += dtReal;
       // empty rooms dim gently, never to near-black: the house
-      // was too dark overall (Shoma 2026-12-14)
+      // was too dark overall (2026-12-14)
       var target = lifeState.emptySec[r] > 180 ? 0.5 : 1;
       var f = lifeState.lampFactor[r];
       lifeState.lampFactor[r] = f + (target - f) * Math.min(1, dtReal / 20);
@@ -20939,7 +21555,7 @@ function updateGiantOrbit(clone, dt, now) {
   }
 
 
-  /* ================= physics stage 3: everything (v5.09, Shoma) =================
+  /* ================= physics stage 3: everything (v5.09, 本人) =================
      Long-term + environmental physics on top of stage 2, all cheap:
      per-room temperature / humidity with diffusion between rooms and
      outside, wall heat storage, window condensation (frost when
@@ -20989,7 +21605,7 @@ function updateGiantOrbit(clone, dt, now) {
       addCaster(m);
       return m;
     }
-    // ---- v5.10 (Shoma): no impossible regularity. Nothing here
+    // ---- v5.10 : no impossible regularity. Nothing here
     // moves on a phase, a sine, or a fixed orbit any more. Motion
     // is stateful and stochastic: Ornstein-Uhlenbeck noise (a
     // random walk pulled back to a mean -- how gusts, flicker and
@@ -21008,7 +21624,7 @@ function updateGiantOrbit(clone, dt, now) {
     var windBase = 0.32, windGust = 0,
       windDir = Math.random() * Math.PI * 2;
     function updateWind(dt) {
-      /* v6.21: the real wind where Shoma is sets the base
+      /* v6.21: the real wind where 本人 is sets the base
          strength and the direction the air actually moves;
          the OU wander and gust impulses stay as the living
          texture on top. Plan axes: x east, z south; a wind
@@ -21257,7 +21873,7 @@ function updateGiantOrbit(clone, dt, now) {
       });
       return { dew: dew, frost: frost };
     }
-    // ---- atmosphere (Shoma 2026-12-13): smoke has no outline.
+    // ---- atmosphere (2026-12-13): smoke has no outline.
     // A puff is a camera-facing plane whose density is fractal
     // noise, domain-warped by the wind flow, dissolving at an
     // irregular edge. No sphere, no disc, no rim anywhere. The
@@ -21523,13 +22139,13 @@ function updateGiantOrbit(clone, dt, now) {
       return m;
     }
     /* v7.244: the old primitive faucet stick overlapped the
-       real vanity faucet (brown bar in Shoma's screenshot);
+       real vanity faucet (brown bar in 本人の screenshot);
        the stream now falls from the real spout tip
        (plan 3.5, 14.78) into the basin centre (14.68). */
     var streamBath = stream(3.5, 0.94, 0.82, 14.75);
     var streamKitchen = stream(9.5, 1.12, 0.92, 11.62);
     var waterM = alphaMat("physWater", 0.35, 0.55, 0.65, 0.72);
-    /* v7.244 (Shoma: washbasin water is terrible): the disc
+    /* v7.244 ( washbasin water is terrible): the disc
        sat at the old primitive sink spot (z14.5, y0.87) --
        above the real basin rim (0.835) and hanging over the
        counter front as a grey-green coin. It now sits inside
@@ -21554,7 +22170,7 @@ function updateGiantOrbit(clone, dt, now) {
     tubWater.position.copyFrom(P(3.05, 0.54, 12.16));
     tubWater.rotation.x = Math.PI / 2;
     tubWater.scaling.set(1.27, 0.48, 1);
-    /* v7.252 (Shoma 2026-12-18 07:47-07:48: why is that
+    /* v7.252 (2026-12-18 07:47-07:48: why is that
        part so dark, is the floating thing a duck, bring a
        proper duck asset, it does not feel like it floats):
        the dark part was this water surface itself -- a
@@ -21674,7 +22290,7 @@ function updateGiantOrbit(clone, dt, now) {
         rotV: gauss() * 0.2, flow: Math.random() * 10 });
     }
     // bonfire smoke: many thin wisps, each dissolving on its own
-    // schedule, swaying with the wind state (Shoma: the elusive
+    // schedule, swaying with the wind state ( the elusive
     // smoke that trembles in a light wind)
     var smokes = [];
     for (var smi = 0; smi < 26; smi++) {
@@ -21685,7 +22301,7 @@ function updateGiantOrbit(clone, dt, now) {
         rot: Math.random() * 6, rotV: gauss() * 0.15,
         flow: Math.random() * 10, alpha: 0.5 + Math.random() * 0.7 });
     }
-    // ground mist (rebuilt v5.11, Shoma: it looked like a
+    // ground mist (rebuilt v5.11, 本人: it looked like a
     // motionless board; mist is elusive, has no outline, lives
     // outdoors only and flows away dissolving). Small wisps are
     // born in outdoor zones only (camp lot and the aprons around
@@ -21757,11 +22373,11 @@ function updateGiantOrbit(clone, dt, now) {
     var insectEyeM = mat("physInsectEye", 0.45, 0.12, 0.08);
     var insectWingM = alphaMat("physInsectWing", 0.85, 0.88, 0.9, 0.38);
     insectWingM.backFaceCulling = false;
-    // v5.88 (Shoma 13:48): over-built. A black dot with
+    // v5.88 (13:48): over-built. A black dot with
     // flapping wings is enough. Generation is isolated:
     // a failed insect never takes the world down with it
     // (the v5.87 merge crash did exactly that).
-    // v5.89 (Shoma 14:11-14:12): they are house flies, at
+    // v5.89 (14:11-14:12): they are house flies, at
     // actual size -- body about 7mm long, wingspan about
     // 13mm. The old dot was 3.8cm across (5.5cm at camp).
     insectM.diffuseColor = new Color3(0.05, 0.04, 0.03);
@@ -21849,7 +22465,7 @@ function updateGiantOrbit(clone, dt, now) {
     var puddleM = alphaMat("physPuddle", 0.4, 0.52, 0.62, 0.55);
     puddleM.specularColor = new Color3(0.9, 0.95, 1);
     puddleM.specularPower = 128;
-    // v5.77 (Shoma): puddles had NO reflection at all, only a
+    // v5.77 : puddles had NO reflection at all, only a
     // specular highlight. One shared 128px planar reflection
     // for every puddle (same water level), fresnel-weighted so
     // it reads at grazing angles like real water.
@@ -21936,7 +22552,7 @@ function updateGiantOrbit(clone, dt, now) {
         humidity: w.humidity == null ? 55 : w.humidity,
         code: w.weatherCode == null ? 0 : w.weatherCode };
     }
-    // ---- principles (Shoma 2026-12-13): phenomena are derived
+    // ---- principles (2026-12-13): phenomena are derived
     // from state quantities, not staged. Saturation vapour
     // pressure (Magnus), dew point, evaporation driving force
     // (vapour-pressure deficit x wind), glass temperature as the
@@ -22867,7 +23483,7 @@ function updateGiantOrbit(clone, dt, now) {
      substitutes. Remaining library clips stay unimported until a
      later shipment selects a few at a time with key decimation. */
   var CLIP_METADATA = {
-    Walking: { start: "stand", end: "stand", rootMotion: "in-place (Shoma download)", contact: null, interruptible: true, source: "Shoma Mixamo rig" },
+    Walking: { start: "stand", end: "stand", rootMotion: "in-place (本人 download)", contact: null, interruptible: true, source: "本人 Mixamo rig" },
     Idle: { start: "stand", end: "stand", rootMotion: "none", contact: null, interruptible: true, source: "baked pose" },
     Dig: { start: "stand", end: "stand", rootMotion: "none", contact: "shovel down", interruptible: true, source: "baked pose", substituteFor: "person3/person4 shovel" },
     ReadSit: { start: "sit", end: "sit", rootMotion: "none", contact: "sofa seat anchor", interruptible: false, source: "baked pose" },
@@ -22904,7 +23520,7 @@ function updateGiantOrbit(clone, dt, now) {
   };
 
   /* ================= building edit mode (v4.62) =================
-     Shoma can build/move walls, windows, stairs and furniture himself.
+     本人 can build/move walls, windows, stairs and furniture himself.
      User-added objects are saved to localStorage (hvBuildEdits5-box3);
      v4.67 placements (hvBuildEdits4-box2) are scaled into the new room.
      on every change and restored on load.
@@ -23142,7 +23758,7 @@ function updateGiantOrbit(clone, dt, now) {
       ? hitObj.pickedMesh.metadata.editId : null, plan: plan };
   }
   function setEditMode(on) {
-    on = false; // v4.94: building edit entry removed (Shoma); code kept for later
+    on = false; // v4.94: building edit entry removed ; code kept for later
     editMode = !!on;
     pickPlane.isPickable = editMode;
     pickPlane.position.y = editFloorY(floorMode === "2F" ? "2F" : "1F") + 0.01;
@@ -23223,7 +23839,7 @@ function updateGiantOrbit(clone, dt, now) {
     editSave();
   }
   /* ================= developer furniture moving =================
-     Shoma 2026-12-18 23:26: move the furniture from the
+     本人 2026-12-18 23:26: move the furniture from the
      developer side. Only a developer-mode owner device can
      open it (damplowPersonalVisible: developer + verified
      owner connection); normal / friend / unconnected devices
@@ -24028,7 +24644,7 @@ function updateGiantOrbit(clone, dt, now) {
   // stays inside the room, radius/beta stay in a range where the
   // camera cannot go under the floor or inside a wall.
   function sanitizeCamera() {
-    // v5.12 root fix (Shoma: camera range was fixed around the
+    // v5.12 root fix ( camera range was fixed around the
     // house and could not reach the lab): the old target clamp
     // (x -22..12, z -8..8) predates the lab. The lab centre is
     // world (-1, 20), so every frame sanitizeCamera dragged the
@@ -24036,7 +24652,7 @@ function updateGiantOrbit(clone, dt, now) {
     // never stay at the lab. Bounds now cover house, camp and
     // lab (plan x -5..41, z -5..37) with margin, while still
     // keeping the target from being panned into the void.
-    // v5.13 (Shoma video): radius 55 + a target panned into the
+    // v5.13 (本人 video): radius 55 + a target panned into the
     // void left only fog/sky on screen (whiteout). Bounds now
     // hug the site (plan x 0..36, z 0..35 incl. lab) and the
     // radius cap keeps the house in frame at full zoom-out.
@@ -24072,7 +24688,7 @@ function updateGiantOrbit(clone, dt, now) {
     /* v5.75: the whiteout watchdog is gone. It reset the view
        home (radius 36, fixed target) whenever a far view had no
        landmark in frame -- that was the "pulled back" in
-       Shoma's video, and it fought legitimate pans. The view
+       本人の video, and it fought legitimate pans. The view
        the user chose is the view that stays; only impossible
        states are corrected, in place, preserving target/alpha:
        non-finite values (above), clamps (above), and a camera
@@ -24113,7 +24729,7 @@ function updateGiantOrbit(clone, dt, now) {
       camera.target.y + camera.radius * Math.cos(camera.beta),
       camera.target.z + camera.radius * sb * Math.sin(camera.alpha));
   }
-  // Camera collision (v4.98, Shoma): while the camera is inside a
+  // Camera collision (v4.98, 本人): while the camera is inside a
   // building below wall height it must not pass through walls; it
   // stops/slides along them (push-out from wall segments, doors are
   // gaps in WALL_SEGS so it can pass through doorways). Outside the
@@ -24135,7 +24751,7 @@ function updateGiantOrbit(clone, dt, now) {
   var lastWallAt = 0;
   function updateWalls(force) {
     sanitizeCamera();
-    // v5.11 (Shoma, 2026-12-14): the free camera passes through
+    // v5.11 ( 2026-12-14): the free camera passes through
     // walls; no wall collision. Surveillance stays fixed at its
     // ceiling-corner mount.
     if (camMode === "surveil") applySurveilCam();
@@ -24147,7 +24763,7 @@ function updateGiantOrbit(clone, dt, now) {
        the camera/target are, the mode and the glass alpha, so
        identical frames cost one key build, and material state
        is only written on an actual flip.
-       v7.368 (house freeze, Shoma 07:23): the key used 0.1m
+       v7.368 (house freeze, 07:23): the key used 0.1m
        camera/target granularity, so a drifting person camera
        or any camera move recomputed every wall/window/roof
        entry on most frames; shared window materials could
@@ -24205,12 +24821,12 @@ function updateGiantOrbit(clone, dt, now) {
          not need material writes until a forced reapply. */
       if (!force && (!visible ||
           (w.mesh.isEnabled && !w.mesh.isEnabled()))) return;
-      /* v7.325 (Shoma 17:02): no wall ghosting while
+      /* v7.325 (17:02): no wall ghosting while
          playing. Ghosted walls (alpha 0.10) left window
          units at alpha 0.4 floating/overlapping through
          the house in both play views. wallMode itself is
          untouched, so leaving play restores it. */
-      /* v7.373 (Shoma 2026-12-19 10:43): window frames
+      /* v7.373 (2026-12-19 10:43): window frames
          (frame/sash/sill/lock, fallback bars) are excluded
          from wall ghosting and stay opaque in wall
          auto/off, every floor layer and every camera
@@ -24248,7 +24864,7 @@ function updateGiantOrbit(clone, dt, now) {
       if (w.mesh.renderingGroupId !== wantGroup)
         w.mesh.renderingGroupId = wantGroup;
     });
-    /* v5.75 (Shoma: room walls barely transparent, cannot see
+    /* v5.75 ( room walls barely transparent, cannot see
        in): interior walls ghost too, but only the ones between
        the camera and the rooms. From outside/above a building
        that is the camera-side half of its interior runs; from
@@ -24300,7 +24916,7 @@ function updateGiantOrbit(clone, dt, now) {
        or inside the house in dollhouse/person views, so
        the interior stays readable; solid in play and
        surveillance and from the garden. */
-    /* v7.351 (Shoma 23:15): roof/gable ghosting ignored
+    /* v7.351 (23:15): roof/gable ghosting ignored
        wallMode, so walls-shown still left roof and gable
        walls at alpha 0.3. The toggle governs every ghosted
        surface; auto keeps the 0.3 outline. */
@@ -24345,7 +24961,7 @@ function updateGiantOrbit(clone, dt, now) {
     { name: "KITCHEN", x: 12.6, y: 2.55, z: 14.6, tx: 9.2, ty: 0.9, tz: 11.9 },
     { name: "YARD", x: 22.6, y: 2.05, z: 2.6, tx: 28.6, ty: 0.8, tz: 9.4 }
   ];
-  // ---- surveillance camera bodies (v5.11, Shoma's pick):
+  // ---- surveillance camera bodies (v5.11, 本人の pick):
   // "Weathered CCTV Security Camera (Rigged)" by garwiglino1
   // (CC BY 4.0, Sketchfab), textures downscaled 12.8MB -> ~194KB
   // and weathered further (rust streaks, grime, fade). One body
@@ -24423,7 +25039,7 @@ function updateGiantOrbit(clone, dt, now) {
     });
   })();
   var surveilLocked = false;
-  // ---- surveillance pan (v5.12, Shoma 2026-12-14): ONE mode.
+  // ---- surveillance pan (v5.12, 2026-12-14): ONE mode.
   // The fixed ceiling-corner camera slowly pans left/right on a
   // regular period by itself; sliding a finger on the picture
   // turns it by hand in the same mode (no mode switch). After a
@@ -24453,7 +25069,7 @@ function updateGiantOrbit(clone, dt, now) {
       if (!active || camMode !== "surveil") return;
       var st = surveilPanState();
       var dx = e.clientX - lastX; lastX = e.clientX;
-      // same feel as the free camera (Shoma 2026-12-14
+      // same feel as the free camera (2026-12-14
       // 16:27): finger right = furniture right. Yaw
       // decreasing moves the scene right, so offset -= dx
       // was already the right sign; 0.0044 -> 0.0062 to
@@ -24522,7 +25138,7 @@ function updateGiantOrbit(clone, dt, now) {
     camera.fov = 0.8;
     /* v5.75: own camera controls, Babylon stays detached */
   }
-  // ---- surveillance OSD (v5.11, Shoma): 1995-2005 professional
+  // ---- surveillance OSD (v5.11, 本人): 1995-2005 professional
   // CCTV, not a futuristic HUD. Analog colour by day, infrared
   // B/W at night (auto by daylight). Plain OSD text, hard REC
   // blink, scanlines, a rolling tracking bar, tape noise,
@@ -24639,7 +25255,7 @@ function updateGiantOrbit(clone, dt, now) {
   }
   function setFloorMode(mode) { floorMode = mode; applyFloor(); updateWalls(); }
   var personCamIdx = 0;
-  // v5.11 (Shoma): the person camera covers EVERY person, and
+  // v5.11 : the person camera covers EVERY person, and
   // anyone added later is in by default. PEOPLE is the single
   // registry: it auto-collects the fighters and the house clones
   // (so new HOUSE_CLONES entries / fighters join automatically),
@@ -24791,7 +25407,7 @@ function updateGiantOrbit(clone, dt, now) {
     prevCamPlan = null; // teleport: next frame starts fresh
   }
 
-  /* Playable house character (Shoma 2026-12-18 16:11):
+  /* Playable house character (2026-12-18 16:11):
      one extra Constantine clone (existing person5 payload,
      no new model/download) driven by a left thumb stick.
      Right-side drag keeps the house camera gesture for look;
@@ -24806,7 +25422,7 @@ function updateGiantOrbit(clone, dt, now) {
     seated: false, seat: null, seatAnim: null,
     inSewer: false, sewerAnim: null, sewerNear: null
   };
-  /* Pick-to-possess (Shoma 2026-12-19 13:45): pressing the
+  /* Pick-to-possess (2026-12-19 13:45): pressing the
      play button no longer jumps straight into a body. It
      keeps the current viewpoint and enters a search state:
      eligible residents get a yellow ring at their feet, a
@@ -24897,7 +25513,7 @@ function updateGiantOrbit(clone, dt, now) {
     savePeople();
     return true;
   }
-  /* Switchable playable character (Shoma 2026-12-18 23:23):
+  /* Switchable playable character (2026-12-18 23:23):
      press 操作, then tap a resident to fly into that body,
      like boarding a helicopter in Dampcity. Every walker is
      eligible; remote multiplayer bodies are not walkers and
@@ -24908,7 +25524,7 @@ function updateGiantOrbit(clone, dt, now) {
   person3.key = "person3"; person3.height = 1.86;
   person4.key = "person4"; person4.height = 1.70;
   person5.key = "person5"; person5.height = 1.86;
-  /* Shoma 2026-12-19 13:09: the Constantines have no name
+  /* 2026-12-19 13:09: the Constantines have no name
      at all -- not a hidden label, no name concept. Keys stay
      as internal identity (saved data, restore, switching);
      only the resident who is not one of them keeps a name. */
@@ -24923,7 +25539,7 @@ function updateGiantOrbit(clone, dt, now) {
     pyr16: 1, pyr17: 1, pyr18: 1, pyr19: 1, pyr20: 1,
     pyr21: 1, pyr22: 1, pyr23: 1, pyr24: 1
   };
-  /* Flying bodies are possessable too (Shoma 2026-12-19
+  /* Flying bodies are possessable too (2026-12-19
      18:20): register every giant/flyer definition, so a
      ring that grows later keeps its saved selection. */
   HOUSE_CLONES.forEach(function (c) {
@@ -25218,7 +25834,7 @@ function updateGiantOrbit(clone, dt, now) {
     p.mode = "idle"; p.goal = null; p.path = [];
     p.speedGoal = 0; p.speedCur = 0;
   }
-  /* Sewer entry/exit (Shoma 2026-12-18 17:46): the sit
+  /* Sewer entry/exit (2026-12-18 17:46): the sit
      button becomes 降りる at the garden hatch / road
      manhole and 上がる at the ladder feet underground.
      The climb is one eased animation down the shaft;
@@ -25296,7 +25912,7 @@ function updateGiantOrbit(clone, dt, now) {
     playState.seat = best;
     startPlaySeatAnim(p, best, true);
   }
-  /* Resident crowd (Shoma 2026-12-18 23:22: people cluster
+  /* Resident crowd (2026-12-18 23:22: people cluster
      and the playable character cannot get through). Root
      cause: movePerson separation only pushes the MOVER back
      to 0.62m -- an idling resident never moves, so a cluster
@@ -25728,7 +26344,7 @@ function updateGiantOrbit(clone, dt, now) {
       if (camMode === "play") exitPlayMode();
       goLab(); syncButtons(); return;
     }
-    // v5.14 (Shoma video): zooming in left the free camera in a
+    // v5.14 (本人 video): zooming in left the free camera in a
     // degenerate close-up (white wall / sky / fog filling the
     // frame); surveillance looked fine but returning to free
     // restored nothing, so it stayed white. Save the free view
@@ -25748,7 +26364,7 @@ function updateGiantOrbit(clone, dt, now) {
     }
     clearCamInertia();
     if (labState.active && mode !== "free") leaveLab();
-    // v4.99 (Shoma): pressing the person button again cycles the
+    // v4.99 : pressing the person button again cycles the
     // target through all people in order; v5.11: the cycle is
     // the PEOPLE registry, so it always covers everyone
     if (mode === "person" && camMode === "person") {
@@ -25789,7 +26405,7 @@ function updateGiantOrbit(clone, dt, now) {
     updateSurveilUI();
     syncButtons(); updateWalls();
   }
-  /* v7.355 (Shoma 2026-12-18 23:15-23:20): floor-layer view.
+  /* v7.355 (2026-12-18 23:15-23:20): floor-layer view.
      全体 = the house as built, tile roof and all. 1階 = roof
      and upper parts removed so the ground floor reads and the
      stair top is not crushed under the roof. 2階 = roof and
@@ -25863,14 +26479,14 @@ function updateGiantOrbit(clone, dt, now) {
   function rad(d) { return d * Math.PI / 180; }
   var HOME_CAM = { alpha: 0.8, beta: 0.78, radius: 36 };
   // ---- v5.57: Toride Ino 3K+SF plan house, SEPARATE from the
-  // original house (Shoma 2026-12-15: 別で作って欲しかった).
+  // original house (2026-12-15: 別で作って欲しかった).
   // Drawing coords: x east 0..5.62, z south 0..8.73 (44m2 4F +
   // 48m2 5F service field). His unit is the MIRRORED type
   // (反転タイプ, 2026-12-15 07:48), so every drawing x is
   // flipped: mx = 5.62 - x. Built south of the original site,
   // hidden until the 間取り図の家 button is pressed.
   var planBtn = null;
-  /* v7.320 (Shoma 2026-12-18 15:56): hide this house and
+  /* v7.320 (2026-12-18 15:56): hide this house and
      its button for now. One reversible switch: set true
      to restore the annex and toolbar button together. */
   var PLAN_HOUSE_ENABLED = false;
@@ -26090,7 +26706,7 @@ function updateGiantOrbit(clone, dt, now) {
        Relay state is reported, not hidden: a guest/no-relay boot
        must not wait forever for models that cannot arrive. */
     getLoadState: function () {
-      /* Empty-sky guard (Shoma 2026-12-17 09:49, v7.46): a
+      /* Empty-sky guard (2026-12-17 09:49, v7.46): a
          rendered frame is not proof the house was drawn.
          While shader effects are still compiling, Babylon
          skips those meshes and the frame is clear colour
@@ -26525,7 +27141,7 @@ function updateGiantOrbit(clone, dt, now) {
       }) : null;
     },
     /* v7.453: every character's meshes, checked for the
-       transparency Shoma reported -- alpha, transparency
+       transparency 本人 reported -- alpha, transparency
        mode, face culling, depth write, visibility and
        render group, per body. Diagnostics and the
        regression probe read this; empty means no body. */
@@ -26677,6 +27293,14 @@ function updateGiantOrbit(clone, dt, now) {
         scale: pipeline ? pipeline.bloomScale : null };
     },
     setBloom: function (on) { setBloom(on); return window.HVWorld.getBloom(); },
+    get12Words: function () { return hv12State(); },
+    set12Word: function (k, v) { return hv12Set(k, v); },
+    set12Words: function (o) { return hv12SetAll(o); },
+    set12AB: function (ab) {
+      hv12.ab = ab === "before" ? "before" : "after";
+      return hv12Apply();
+    },
+    set12Preset: function (name) { return hv12Preset(name); },
     getVertexSnap: function () {
       return { on: vertexSnapOn, strength: vertexSnapStrength,
         grid: vertexSnapGrid(), materials: vertexSnapMaterials.size,
@@ -26913,7 +27537,7 @@ function updateGiantOrbit(clone, dt, now) {
         materials: scene.materials.length,
         lights: scene.lights.length,
         qualityLevel: qualityLevel, frameIntervalMs: frameIntervalMs,
-        /* v7.391 (Shoma 2026-12-19 13:34「診断の性能に全て
+        /* v7.391 (2026-12-19 13:34「診断の性能に全て
            かかってるよ」): raw audit facts for the settings
            diagnosis. Depth order is checked numerically here:
            whether the depth buffer survives rendering groups
@@ -27272,7 +27896,7 @@ function updateGiantOrbit(clone, dt, now) {
 
   // v4.72: room controls are icon-only (labels live in aria-label/title)
   // so the whole bar fits one row and the 3D view gets the height back.
-  // v5.14 (Shoma): icons were clean line drawings. True 16x16
+  // v5.14 : icons were clean line drawings. True 16x16
   // pixel-art PNGs, shown at 24px with image-rendering:pixelated
   // so every dot is visible, SimCity 2000 style.
   function hvIcon(uri, cls) {
@@ -27295,11 +27919,11 @@ function updateGiantOrbit(clone, dt, now) {
   var bar = document.getElementById("hvCamBar");
   var wallBtn = null, floorBtn = null, lightBtn = null, labBtn = null, timeBtn = null, camBtns = {};
   var floorSegBtns = {}, floorCaption = null;
-  /* v7.454 (Shoma 2026-12-21 08:12: the normal / chaos
+  /* v7.454 (2026-12-21 08:12: the normal / chaos
      plaza switch should be a photo, not words; 08:18:
      force-fit these two photos to the current button's
      ratio, no words on the button). The photos are
-     Shoma-supplied GTA-style screenshots, stretched
+     本人-supplied GTA-style screenshots, stretched
      (not cropped) to the button's 66:30 ratio. Rights
      are ambiguous, so they live only in the non-public
      relay file damplow-plaza-photos.json, served as a
@@ -27345,7 +27969,7 @@ function updateGiantOrbit(clone, dt, now) {
       '-webkit-touch-callout:none;user-select:none;' +
       '-webkit-user-select:none;-webkit-user-drag:none">';
   }
-  /* v7.455 (Shoma 2026-12-21 08:26: "自由視点の右の空欄何？
+  /* v7.455 (2026-12-21 08:26: "自由視点の右の空欄何？
      もし詰めれるなら詰めてカオスボタンを一番下に移動して
      欲しい"). The blank right of the free-view button was an
      unused cell of the 2-column grid: 5 camera buttons (odd),
@@ -27474,7 +28098,7 @@ function updateGiantOrbit(clone, dt, now) {
     packToolbar();
   }
   if (bar) {
-    /* v6.02 (Shoma 2026-12-15 15:52, iPhone 12): the world
+    /* v6.02 (2026-12-15 15:52, iPhone 12): the world
        bundle loads in parallel with the essential scripts.
        On a fresh/slow device app-bgm.js and app-sc2000.js
        run first and append music / home-settings / Video
@@ -27521,8 +28145,8 @@ function updateGiantOrbit(clone, dt, now) {
     wallBtn = mkBtn("壁表示", function () {
       window.HVWorld.setWallMode(wallMode === "auto" ? "none" : "auto");
     }, HV_ICON.wall);
-    /* v7.355 (Shoma 23:15): 全体／1階／2階 segment.
-       v7.367 (Shoma 06:54 "家の階層表示ボタンもない"): the
+    /* v7.355 (23:15): 全体／1階／2階 segment.
+       v7.367 (06:54 "家の階層表示ボタンもない"): the
        row was three squeezed buttons in a 70px toolbar and
        could not be found on device. Now 全体 is full width
        and 1階／2階 are halves, labels at readable size, and
@@ -27597,7 +28221,7 @@ function updateGiantOrbit(clone, dt, now) {
       if (labState.active) window.HVWorld.leaveLab();
       else window.HVWorld.goLab();
     }, HV_ICON.lab);
-    /* v7.380 (Shoma 2026-12-19 10:59 "開発者版のhouseにも
+    /* v7.380 (2026-12-19 10:59 "開発者版のhouseにも
        時間帯変えるやつつけて"): developer house gets the
        same time-of-day button as the city left toolbar,
        sharing damplow.timeMode so house and city always
@@ -27656,7 +28280,7 @@ function updateGiantOrbit(clone, dt, now) {
   var resRow = document.querySelector(".hv-res-row");
   var resInput = document.getElementById("hvRes");
   var resVal = document.getElementById("hvResVal");
-  /* v6.80 (Shoma 09:02): as smooth as possible. The
+  /* v6.80 (09:02): as smooth as possible. The
      slider value is the quality cap; if frames run long
      the internal width steps down (to 170px) until the
      frame rate recovers, and steps back up when there
@@ -27702,7 +28326,7 @@ function updateGiantOrbit(clone, dt, now) {
   window.addEventListener("resize", resize);
   window.addEventListener("orientationchange", function () { setTimeout(resize, 200); });
 
-  /* v4.99 lightweight (Shoma: heavy): merge static surroundings
+  /* v4.99 lightweight ( heavy): merge static surroundings
      (~260 meshes, few materials) into one mesh per material.
      Draw calls were the main cost: 1089 meshes total, each drawn
      in the main pass plus shadow/reflection passes. */
@@ -27720,7 +28344,7 @@ function updateGiantOrbit(clone, dt, now) {
     var byMat = {};
     scene.meshes.slice().forEach(function (m) {
       if (!m.metadata || !m.metadata.mergeStatic || !m.material) return;
-      /* v5.87 (Shoma 13:33: world never appears): one mesh
+      /* v5.87 (13:33: world never appears): one mesh
          without position data made MergeMeshes throw
          "Positions are required" near the END of bundle
          execution -- before HVWorld was assigned and before
@@ -27860,7 +28484,7 @@ function updateGiantOrbit(clone, dt, now) {
     try { applyLaughPose(Date.now()); } catch (e) {}
   });
 
-  /* v5.77 (Shoma): people continue where they were, plus
+  /* v5.77 : people continue where they were, plus
      the camera (mode/angle/zoom/target/floor). Positions,
      facing, destination, camp seat and activity are saved to
      localStorage every 2s and on hide/close; on load everyone
@@ -28065,7 +28689,7 @@ function updateGiantOrbit(clone, dt, now) {
     }
   });
   window.addEventListener("pagehide", savePeople);
-  /* Freeze guard (Shoma 2026-12-17 09:22): when iOS takes
+  /* Freeze guard (2026-12-17 09:22): when iOS takes
      Damphouse's WebGL context away under memory pressure
      (the second Babylon engine in Dampcity 3D makes this
      likelier), Babylon can restore it -- but if no restore
@@ -28134,7 +28758,7 @@ function updateGiantOrbit(clone, dt, now) {
      disposal + rebuild is the next stage, deliberately
      not bundled into the stability fix. */
   var worldLoopOn = false, worldActiveWanted = true;
-  /* Warm-up rendering behind boot Loading (Shoma 2026-12-17
+  /* Warm-up rendering behind boot Loading (2026-12-17
      09:49): pausing render for the whole payload drain
      deferred every shader compile to the first entered
      frames, which drew clear colour only (empty sky) while
@@ -28173,7 +28797,7 @@ function updateGiantOrbit(clone, dt, now) {
       if (on) setWorldActive(true);
     };
   }
-  /* Quality governor (Shoma 2026-12-17 10:59, Damphouse
+  /* Quality governor (2026-12-17 10:59, Damphouse
      freeze at v7.48). Root cause: the scene is draw-call
      bound, not pixel bound -- main pass + 14 shadow maps
      (12 pendants + sun + bonfire cube) + 6 planar
@@ -28190,7 +28814,7 @@ function updateGiantOrbit(clone, dt, now) {
      steps down on sustained slow frames and back up only
      after a long headroom cooldown, so quality returns
      when the device can afford it. */
-  /* v7.54 (Shoma 2026-12-17 11:33 video): still frozen at
+  /* v7.54 (2026-12-17 11:33 video): still frozen at
      v7.52/v7.53. The governor started at full quality
      (level 0) every launch and shed one level per 4s
      cooldown, so the first frames -- the ones he judged --
@@ -28199,7 +28823,7 @@ function updateGiantOrbit(clone, dt, now) {
      instead and earn quality back only after sustained
      headroom; shedding is never blocked by cooldown. */
   var frameIntervalMs = 33; /* v7.67: 30fps, drops to 50 (20fps) under sustained slow frames */
-  var qualityLevel = 3; /* v7.62 root revert (Shoma 2026-12-17 11:53, still frozen): start at the safe level and stay there. v7.56 raised the start to level 1 for picture quality and auto-recovery climbed back up, re-entering the freeze. No automatic step-up at all now; shedding only. */
+  var qualityLevel = 3; /* v7.62 root revert (2026-12-17 11:53, still frozen): start at the safe level and stay there. v7.56 raised the start to level 1 for picture quality and auto-recovery climbed back up, re-entering the freeze. No automatic step-up at all now; shedding only. */
   var qualityCooldownUntil = Date.now() + 8000;
   function applyQualityLevel() {
     var L = qualityLevel;
@@ -28238,7 +28862,7 @@ function updateGiantOrbit(clone, dt, now) {
     applyQualityLevel();
   }
   applyQualityLevel(); /* v7.54: safe level from the first frame */
-  /* v7.85 freeze root fix (Shoma 2026-12-17 15:46, v7.78 diag:
+  /* v7.85 freeze root fix (2026-12-17 15:46, v7.78 diag:
      frames 79, last frame 28.8s ago, yet lifeTick 462ms ago and
      JS heartbeat max gap 1279ms -- JS alive, render loop dead).
      Babylon schedules the next animation frame only AFTER the
@@ -28374,7 +28998,7 @@ function updateGiantOrbit(clone, dt, now) {
            frame interval is ~33ms. The old 60fps thresholds
            (down above 19.5ms, up below 15.2ms) could never
            recover under the cap: resolution ratcheted to
-           the 170px floor and stayed there (Shoma 2026-12-17
+           the 170px floor and stayed there (2026-12-17
            11:40, picture quality very bad). Judge against
            the 30fps budget instead. */
         /* v7.62: no automatic recovery. Climbing back up
@@ -28542,7 +29166,7 @@ function updateGiantOrbit(clone, dt, now) {
   restorePeople(); // v5.77: continue where they were
   resize();
   applyFloor();
-  /* v7.182 (Shoma): continue from the camera position and
+  /* v7.182 : continue from the camera position and
      mode of last time; the house view is only the fallback
      for a first launch with nothing saved. */
   if (!restoreCam()) resetCamHome();

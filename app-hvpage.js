@@ -606,7 +606,7 @@
         + '<div class="hvp12-real">' + esc(w.real) + '</div></div>';
     }).join('');
     return '<p class="tl-lead">「リアルにして」だけでは変わらない。<b>技法の名前を1つずつ足す</b>と変わる。<br>'
-      + '下の雪山で、12の言葉を1つずつ足したり引いたりして見比べられる。</p>'
+      + '下の雪山で見比べられる。同じ12技法は<b>実際の3D広場にも適用済み</b>で、ここのスライダーを動かすと広場にも効く。広場を見ながら調整する時は、ホーム設定（Video Playerの隣のスライダー箱）の「12の言葉」から。</p>'
       + '<div class="modelcard hvp12-stage"><canvas id="hvp12Canvas" width="640" height="460"></canvas>'
       + '<div class="hvp12-abrow">'
       + '<button type="button" class="hvp12-btn" data-w12ab="before">A 変更前（全部0）</button>'
@@ -672,22 +672,29 @@
     w12State.preset = name; w12State.ab = 'after';
     w12Save();
   }
+  function w12PushWorld() {
+    try {
+      if (window.HVWorld && window.HVWorld.set12Words)
+        window.HVWorld.set12Words({ values: w12State.values,
+          ab: w12State.ab, preset: w12State.preset });
+    } catch (e) {}
+  }
   function wireWords12(root) {
     root.querySelectorAll('[data-w12]').forEach(function (s) {
       s.addEventListener('input', function () {
         w12State.values[s.dataset.w12] = +s.value;
         w12State.preset = '手動'; w12State.ab = 'after';
-        w12Save(); w12SyncUI(root);
+        w12Save(); w12SyncUI(root); w12PushWorld();
       });
     });
     root.querySelectorAll('[data-w12ab]').forEach(function (b) {
       b.addEventListener('click', function () {
-        w12State.ab = b.dataset.w12ab; w12SyncUI(root);
+        w12State.ab = b.dataset.w12ab; w12SyncUI(root); w12PushWorld();
       });
     });
     root.querySelectorAll('[data-w12preset]').forEach(function (b) {
       b.addEventListener('click', function () {
-        w12Preset(b.dataset.w12preset); w12SyncUI(root);
+        w12Preset(b.dataset.w12preset); w12SyncUI(root); w12PushWorld();
       });
     });
     var save = root.querySelector('[data-w12save]');

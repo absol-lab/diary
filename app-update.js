@@ -1,9 +1,9 @@
-/* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
+/* Damplow: split from index.html in v5.23 (2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= self update ================= */
-const APP_VERSION='7.569';
+const APP_VERSION='7.570';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
-/* v5.39: bottom-right version badge removed (Shoma 2026-12-14).
+/* v5.39: bottom-right version badge removed (2026-12-14).
    Header version (verbadge) and SimCity title-bar version remain. */
 function splashGo(){
   /* v5.35: settled update check is one of two boot conditions; the
@@ -11,7 +11,7 @@ function splashGo(){
   if(window.__damplowBoot){ __damplowBoot.updateDone(); return; }
   const sp=$('splash'); if(!sp || sp.dataset.went) return; sp.dataset.went='1'; sp.classList.remove('wait'); sp.classList.add('hide');
   setTimeout(()=>{ try{ sp.remove(); }catch(e){} }, 520); }
-/* v7.05 (Shoma 2026-12-16 11:22: the friend should open the
+/* v7.05 (2026-12-16 11:22: the friend should open the
    latest version fastest, at the same speed as this side).
    Once entered an update must never reload (v5.86), but the
    new shell can be download-warmed in the background while
@@ -100,7 +100,7 @@ function checkForUpdate(){
         }
         /* v7.05: entered = never reload, but warm the new
            shell so the next restart is instant (see above).
-           v7.518 (Shoma 2026-12-24): on open, if a newer
+           v7.518 (2026-12-24): on open, if a newer
            version is confirmed, reload exactly once -- but
            only in the first seconds after open, before any
            touch/key, never while audio/video is playing or
@@ -125,7 +125,7 @@ function checkForUpdate(){
         if(updBusy()){ if(!document.hidden) warmNewVersionShell(latest); splashGo(); return; }
         try{ if(sessionStorage.getItem('damplow.updOnce')===latest){ splashGo(); return; } }
         catch(e){ splashGo(); return; }
-        /* v5.86 (Shoma 13:27: repeatedly dropped back to the
+        /* v5.86 (13:27: repeatedly dropped back to the
            start screen): once entered, NEVER auto-reload for
            an update. Shipments land many times a day; the
            3-minute / foreground check found a newer version
