@@ -469,11 +469,11 @@ function baseMap(){
  /* 平面図投影 (v5.31): 翔万の衛星写真の画面内を全部、同じ50m格子へ。
     原点=取手駅(35.89575,140.06297)を(24,25)。x=東、y=南、圧縮・省略なし。
     キリンビール取手工場(35.9057,140.0736)=東約960m・北約1,100m -> 中心(43,4)
-    井野団地中心(35.89735,140.07404)=東約1,000m・北約180m -> (44,22)
+    団地中心=東約1,000m・北約180m -> (44,22)
     西取手駅=西約1.3km・北約400m -> (3,17)。白山・新町はその南。
     常磐線は北東から大きくカーブして駅へ入り、南西へ利根川橋梁へ抜ける。
     利根川は南西から東へ流れ、南岸に取手緑地運動公園。台宿は南、
-    越後屋は井野団地の南西。立体では北=右上、平面では北=上。 */
+    越後屋は団地の南西。立体では北=右上、平面では北=上。 */
  // 利根川: enters from the south-west, flows east; levee + green park south bank
  for(x=0;x<64;x++){var ry=riverY(x);set(x,ry,"levee",true);
   set(x,ry+1,"water",true);set(x,ry+2,"water",true);
@@ -518,7 +518,7 @@ function baseMap(){
  // 大師通り north-south east of the shop row, curving east at the south end
  for(y=31;y<35;y++)road(32,y);
  [[33,35],[34,35],[35,36]].forEach(function(p){road(p[0],p[1]);});
- // east-west road to 井野団地 (bus route via 台宿坂上), south front of danchi
+ // east-west road to 団地 (bus route via 台宿坂上), south front of danchi
  for(x=28;x<48;x++)road(x,25);
  for(y=22;y<26;y++)road(47,y);
  [35,39,43].forEach(function(rx){for(y=26;y<33;y++)road(rx,y);});
@@ -539,7 +539,7 @@ function baseMap(){
  build(33,28,"C",1,"shinroku","新六",10);
  build(33,30,"C",2,null,"食堂",10);
  build(33,32,"C",1,null,"商店",-10);
- // 井野団地: 5-storey UR slabs east of the station (home mark in the photo)
+ // 団地: 5-storey UR slabs east of the station (home mark in the photo)
  for(x=21;x<25;x++){build(x+DX,1+DY,"R",5,"danchi","湾岸マンション "+(x-20)+"号棟",6);
    build(x+DX,3+DY,"R",5,"danchi","湾岸マンション "+(x-16)+"号棟",6);}
  // 越後屋 south-west of the danchi, 台宿 district to the south
@@ -2753,7 +2753,7 @@ function heliSpotOverlay(pts,x,y,z,nx,ny,nz){
 /* 地形の高低差 (v5.30, Shoma 2026-12-14 20:56「取手はもっと高低差がある」).
    Toride is a town of slopes: the station/rotary sit in a cut, 雁耕坂 climbs
    north-east to the 台宿 plateau, 芸大通り/さくら坂 rises gently east then
-   falls into a valley before the 井野団地 plateau, 長禅寺 stands on its own
+   falls into a valley before the 団地 plateau, 長禅寺 stands on its own
    wooded hill south-east of the station, and the land drops south to the
    利根川 floodplain and levee. Values are visual metres on the same
    uncompressed 50m grid -- no distance compression, no omission. */
@@ -2875,7 +2875,7 @@ function coreElev(ox,oy){
  var e=9;
  e+=smooth01((11-y)/11)*13;            // rises to the northern plateau
  e+=smooth01((x-7)/15)*8;              // rises east toward 井野台
- e+=smooth01((x-13)/8)*smooth01((8-y)/8)*13; // 井野団地 plateau (NE, high)
+ e+=smooth01((x-13)/8)*smooth01((8-y)/8)*13; // 団地 plateau (NE, high)
  e-=smooth01((x-10)/5)*(1-smooth01((x-17)/5))*smooth01((y-5)/6)*5; // valley dip
  // 長禅寺の丘: isolated wooded hill, steep sides, flat-ish top
  var dx=(x-5.0)/2.3,dy=(y-12.0)/2.0;
@@ -6644,7 +6644,7 @@ function drawTile(x,y){
    Sub-tile detail inside the uncompressed 50m grid: the rotary loop and
    planted island, bus bays 1-4 with shelters/signs/destinations
    (1 光風台団地・関鉄竜ヶ崎駅 / 2 大利根交通・利根ニュータウン東 /
-    3 井野団地循環・JAとりで総合医療センター / 4 ことバス),
+    3 団地循環・JAとりで総合医療センター / 4 ことバス),
    taxi rank on the north side, シュプリンゲン by bus bay 1, station canopy,
    clock, elevator tower, 東西連絡地下通路 entrance, 交番, crosswalks and
    tactile paving. Shop row east of the rotary is in baseMap. */
@@ -6715,7 +6715,7 @@ function drawStationFrontInner(){
  var bays=[
   {n:"1",y:4.72,dest:"光風台・竜ヶ崎",bus:"#e8e2d2",stripe:"#2e7a4a"},
   {n:"2",y:5.52,dest:"利根ニュータウン",bus:"#f0ece2",stripe:"#c0392b"},
-  {n:"3",y:6.32,dest:"井野団地・JAとりで",bus:"#e8e2d2",stripe:"#2e7a4a"},
+  {n:"3",y:6.32,dest:"団地・JAとりで",bus:"#e8e2d2",stripe:"#2e7a4a"},
   {n:"4",y:7.12,dest:"ことバス",bus:null,stripe:"#3a6fd8"}];
  bays.forEach(function(bay){
   // shelter roof + posts on the east pavement
