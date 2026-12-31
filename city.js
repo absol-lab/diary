@@ -1,4 +1,4 @@
-/* Damplow: split from index.html in v5.23 (Shoma 2026-12-14). SimCity (取手駅東口). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
+/* Damplow: split from index.html in v5.23 (2026-12-14). SimCity (取手駅東口). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 (function(){
   var st=document.createElement('style');
   st.textContent="#simCity{position:fixed;inset:0;width:100dvw;height:100dvh;z-index:120;display:none;flex-direction:column;overflow:hidden;box-sizing:border-box;padding-bottom:calc(48px + env(safe-area-inset-bottom,0px));background:var(--win-teal,#008080);font-family:var(--win-font,\"DotGothic16\",sans-serif);color:#111}\n#simCity.open{display:flex}\n#simCity .sc-titlebar{display:flex;align-items:center;gap:6px;background:var(--win-navy,#000080);color:#fff;padding:calc(4px + env(safe-area-inset-top,0px)) 6px 4px;font-size:16px;line-height:1.2}\n#simCity .sc-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden}\n#simCity .sc-status{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:flex-start;align-content:flex-start;height:80px;box-sizing:border-box;overflow:hidden;background:var(--win-face,#c0c0c0);padding:3px 8px;font-size:15px;border-bottom:2px solid var(--win-shadow,#808080)}\n#simCity .sc-status b{font-weight:400;color:var(--win-navy,#000080)}\n#simCity .sc-rci{display:inline-flex;align-items:flex-end;gap:2px;height:18px;vertical-align:-3px}\n#simCity .sc-rci i{display:block;width:7px;border:1px solid #333}\n#simCity .sc-titlebar,#simCity #scMenuBar,#simCity .sc-status,#simCity .sc-msg{flex:none}\n#simCity .sc-main{flex:1 1 auto;display:flex;min-height:0}\n#simCity .sc-tools{flex:none;width:39px;display:flex;flex-direction:column;gap:1px;padding:2px 1px;background:var(--win-face,#c0c0c0);border-right:2px solid var(--win-shadow,#808080);overflow-y:auto}\n#simCity .sc-tool{flex:none;box-sizing:border-box;width:100%;min-height:33px;padding:1px 0;font-family:inherit;font-size:9px;line-height:1.1;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-tool .chip{display:block;height:6px;margin:0 3px 1px;border:1px solid #333}\n#simCity .sc-tool.on{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080);background:#c0c0c0}\n#simCity .sc-stage{flex:1 1 auto;position:relative;min-width:0;min-height:0;background:#5d8a4a}\n#simCity .sc-stage>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:auto}\n#simCity #scCanvas{image-rendering:pixelated}\n#simCity #scLabels{z-index:2;pointer-events:none;image-rendering:auto}\n#simCity .sc-msg{background:var(--win-face,#c0c0c0);border-top:2px solid var(--win-shadow,#808080);padding:4px 8px;font-size:15px;line-height:1.35;height:74px;box-sizing:border-box;overflow:hidden}\n#simCity .sc-back{position:absolute;left:8px;top:8px;z-index:3;display:none;padding:6px 14px;font-family:inherit;font-size:16px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity.interior .sc-back{display:block}\n#simCity.interior .sc-tools{display:none}\n#simCity .sc-rotbtn{position:absolute;top:8px;z-index:3;display:none;width:48px;height:40px;font-family:inherit;font-size:19px;color:#111;background:var(--win-face,#c0c0c0);border:2px solid;border-color:var(--win-light,#fff) var(--win-dark,#000) var(--win-dark,#000) var(--win-light,#fff);box-shadow:inset 2px 2px 0 var(--win-hi,#fff),inset -2px -2px 0 var(--win-shadow,#808080);-webkit-touch-callout:none;user-select:none}\n#simCity .sc-rotbtn:active{border-color:var(--win-dark,#000) var(--win-light,#fff) var(--win-light,#fff) var(--win-dark,#000);box-shadow:inset 2px 2px 0 var(--win-shadow,#808080)}\n#simCity #scRotL{right:62px}#simCity #scRotR{right:8px}\n#simCity.interior .sc-rotbtn{display:block}\n#simCity.train-interior .sc-rotbtn{display:none}\n@media (orientation:landscape) and (max-height:540px){\n#simCity{padding-bottom:calc(42px + env(safe-area-inset-bottom,0px))}\n#simCity .sc-titlebar{padding:2px calc(6px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:14px;line-height:1.15}\n#simCity #scMenuBar{display:flex;align-items:stretch}\n#simCity .sc-menubar{flex:none;height:22px}\n#simCity .sc-infostrip{flex:1 1 auto;min-width:0;height:22px;border-bottom:1px solid #808080}\n#simCity .sc-status{flex-wrap:nowrap;white-space:nowrap;overflow:hidden;height:auto;gap:2px 8px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 2px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25}\n#simCity .sc-tools{width:calc(54px + env(safe-area-inset-left,0px));padding:2px 2px 2px calc(2px + env(safe-area-inset-left,0px))}\n#simCity .sc-tool{min-height:38px;font-size:12px}\n#simCity .sc-msg{height:32px;padding:2px calc(8px + env(safe-area-inset-right,0px)) 8px calc(8px + env(safe-area-inset-left,0px));font-size:13px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n}\n";
@@ -14,11 +14,11 @@ var DX=22,DY=20; /* v5.31: old station-front layout shifted east/south so the
    whole satellite-photo frame fits on the same uncompressed 50m grid:
    Nishi-Toride/Hakusan/Shinmachi west, Kirin plant north-east, Joban curve,
    Ino danchi east, Daishuku south, Tone river + green park along the south. */
-var viewMode="iso"; /* v6.91 (Shoma 10:11): the left
+var viewMode="iso"; /* v6.91 (10:11): the left
    "上から" button is gone; the city stays in the
    isometric view (a saved top-down choice must not
    trap it there with no way back) */
-var labelsOn=false; /* v6.91 (Shoma 10:12): place names
+var labelsOn=false; /* v6.91 (10:12): place names
    start hidden by default; the left button shows them */
 var projOX=0,projOY=0,projRot=0,projPivotX=0,projPivotY=0; /* v5.32: station-front detail frame rotation */
 var root=document.getElementById("simCity"),canvas=document.getElementById("scCanvas"),
@@ -27,7 +27,7 @@ var root=document.getElementById("simCity"),canvas=document.getElementById("scCa
 var ctx=canvas.getContext("2d");
 var labelCanvas=document.getElementById("scLabels"),lctx=labelCanvas.getContext("2d");
 var pendingLabels=[],viewW=0,viewH=0;
-/* v5.99 (Shoma 2026-12-15 15:09): no self-advancing game
+/* v5.99 (2026-12-15 15:09): no self-advancing game
    calendar. The date/time is realtime (Asia/Tokyo), and
    funds/population are researched real Toride figures:
    population 105,545 and 53,459 households are the
@@ -39,7 +39,7 @@ var pendingLabels=[],viewW=0,viewH=0;
    fiscal situation report). Not the general-account
    budget, and gameplay never changes them. */
 var TORIDE_POPULATION=14000000,TORIDE_HOUSEHOLDS=7600000;
-/* v6.63 (Shoma 2026-12-16 00:05): people die in this.
+/* v6.63 (2026-12-16 00:05): people die in this.
    Every building/vehicle destroyed adds dead and
    injured; the displayed population drops by the dead
    as it happens, and the casualty count is shown.
@@ -77,7 +77,7 @@ var TORIDE_FUNDS_YEN=1200000000000; /* Tokyo-scale figures (approx.) */
 var tiles=[],funds=TORIDE_FUNDS_YEN,year=2026,month=12,tool="enter",msg="";
 var denseVersion=0; /* v6.14: densifyHouses runs once per version */
 var cam={ox:0,oy:0,zoom:0.72,rot:0,tilt:1},sel=null,interior=null,roomRot=0,interiorPerson=null,raf=0,lastT=0;
-/* v6.11 (Shoma 2026-12-15 18:31): the map itself can be
+/* v6.11 (2026-12-15 18:31): the map itself can be
    rotated by gesture. cam.rot is radians clockwise (screen sense)
    applied to the ground plane before projection, so the
    town AND Godzilla are genuinely seen from another angle:
@@ -100,7 +100,7 @@ function mkBuilding(kind,level,special,name,rot){
  return {kind:kind,level:level||1,seed:Math.floor(rnd()*1e9),grow:1,rot:rot||0,
    special:special||null,name:name||NAMES[kind][Math.floor(rnd()*NAMES[kind].length)]};
 }
-/* 建物の向き (v5.32, Shoma 2026-12-14 21:07「それぞれ建物の向き合ってない。
+/* 建物の向き (v5.32, 2026-12-14 21:07「それぞれ建物の向き合ってない。
    駅とかロータリーとかの向き違うもん。そのせいで周りの建物の向きもつられて
    間違ってる」). rot = degrees clockwise from east for the building's width
    axis, so the depth (long) axis of the station at rot=22 runs SSW-NNE,
@@ -110,7 +110,7 @@ function mkBuilding(kind,level,special,name,rot){
    along the R6/Joban diagonal, Kirin sheds NNW-SSE, Ino danchi slabs
    east-west, Daishuku grid tilted, station-east town near east-west. */
 function districtRot(x,y){
- /* v7.297 (Shoma 2026-12-18 13:14): the old district
+ /* v7.297 (2026-12-18 13:14): the old district
     angles (-28/-18/-12/-8/+4/+10) made neighbouring
     buildings sit at unrelated angles inside the same
     orthogonal street block -- impossible in a real
@@ -175,7 +175,7 @@ function ensureBuildingAlignment(){
  denseVersion=7297;
  return changed;
 }
-/* Stark Tower landmark (Yuuki feedback, approved by Shoma
+/* Stark Tower landmark (Yuuki feedback, approved by 本人
    2026-12-18 10:37): one fixed tower in the Ariake-side
    centre of the bay town, where the opening camera can
    find it. ensureStarkTower also runs on saved towns, so
@@ -200,7 +200,7 @@ function ensureStarkTower(){
  }
  return changed;
 }
-/* v7.293 (Shoma 2026-12-18 12:53): "the area around
+/* v7.293 (2026-12-18 12:53): "the area around
    Avengers Tower should be more developed -- there
    would not be ordinary houses like this." One-time
    deterministic redevelopment of the ellipse around
@@ -265,7 +265,7 @@ function ensureStarkDowntown(){
  denseVersion=7293;
  return changed;
 }
-/* v7.304 (Shoma 2026-12-18 13:47): the developed
+/* v7.304 (2026-12-18 13:47): the developed
    downtown ended too abruptly -- blue towers inside
    one ellipse, red-roofed low houses immediately
    outside it, so the district read as an island.
@@ -371,7 +371,7 @@ function ensureDowntownGradient(){
  return changed;
 }
 function riverY(x){return 38+Math.min(4,Math.floor(x/12));} /* levee row; water below */
-/* Levee cross-section (v7.197, Shoma 2026-12-18 00:34:
+/* Levee cross-section (v7.197, 2026-12-18 00:34:
    "堤防なら高低差や坂があると思うけど、それは表現しないの？").
    It was one flat green diamond -- and worse, its centre
    elevation fell into the water branch, so the board floated
@@ -400,7 +400,7 @@ function leveeProfileZ(d){
  }
  return LEVEE_SECTION[LEVEE_SECTION.length-1].z1;
 }
-/* v6.59 (Shoma 23:10-23:12): the town is five times the
+/* v6.59 (23:10-23:12): the town is five times the
    area (140x92 = 12,880 tiles, exactly 5x the old 56x46)
    and it is no longer Toride -- it is the Tokyo Bay
    waterfront. The old street frame stays in the
@@ -466,14 +466,7 @@ function baseMap(){
    for(var j=0;j<=n;j++)fn(Math.round(ax+(bx-ax)*j/n),Math.round(ay+(by-ay)*j/n));
   }}
  var x,y;
- /* 平面図投影 (v5.31): 翔万の衛星写真の画面内を全部、同じ50m格子へ。
-    原点=取手駅(35.89575,140.06297)を(24,25)。x=東、y=南、圧縮・省略なし。
-    キリンビール取手工場(35.9057,140.0736)=東約960m・北約1,100m -> 中心(43,4)
-    団地中心=東約1,000m・北約180m -> (44,22)
-    西取手駅=西約1.3km・北約400m -> (3,17)。白山・新町はその南。
-    常磐線は北東から大きくカーブして駅へ入り、南西へ利根川橋梁へ抜ける。
-    利根川は南西から東へ流れ、南岸に取手緑地運動公園。台宿は南、
-    越後屋は団地の南西。立体では北=右上、平面では北=上。 */
+ /* 平面図投影 (v5.31): 50m格子。立体では北=右上、平面では北=上。 */
  // 利根川: enters from the south-west, flows east; levee + green park south bank
  for(x=0;x<64;x++){var ry=riverY(x);set(x,ry,"levee",true);
   set(x,ry+1,"water",true);set(x,ry+2,"water",true);
@@ -622,7 +615,7 @@ function parseSave(k){
 function load(){
  var s=parseSave(KEY);
  if(s&&s.tiles.length===140*92&&H!==92){
-  /* v6.68 (Shoma 07:30): the sea widened south
+  /* v6.68 (07:30): the sea widened south
      (92 -> 128 rows) so the ship-chase scene happens
      far from the coast. The saved town keeps its
      exact place; the new rows are open sea. */
@@ -685,9 +678,9 @@ function load(){
  }
  return false;
 }
-/* v6.12 (Shoma 2026-12-15 18:55): more houses, so the
+/* v6.12 (2026-12-15 18:55): more houses, so the
    destruction has something to spread through.
-   v6.14 (Shoma 19:10-19:11): still far too sparse. Fill
+   v6.14 (19:10-19:11): still far too sparse. Fill
    the town to the density of the packed block in the
    centre of his photo -- buildings shoulder to shoulder
    with only narrow grass gaps and the odd small green
@@ -794,14 +787,14 @@ function tickMonth(){
  updateStatus();
 }
 /* ---------- tools / UI ---------- */
-/* v5.41 (Shoma 2026-12-14 23:39): building tools removed. This
+/* v5.41 (2026-12-14 23:39): building tools removed. This
    screen reproduces the neighbourhood around his house; it is
    not a building/growth game. Existing saved buildings stay. */
-/* v7.190 (Shoma 2026-12-18 00:19): the "enter" tool
+/* v7.190 (2026-12-18 00:19): the "enter" tool
    button is gone. It was the only tool and only
    re-selected the already-default tool="enter", so
    tapping a building still goes inside. */
-/* v6.32 (Shoma 2026-12-15 20:24): "最初から" did not go back
+/* v6.32 (2026-12-15 20:24): "最初から" did not go back
    to the start. baseMap() rebuilt the tiles, but the whole
    destruction layer lived outside the tiles and survived:
    collapsed buildings (gzHit), scorch, rubble, footprints,
@@ -847,16 +840,16 @@ labelsBtn.addEventListener("click",function(){
  try{localStorage.setItem("hvSimCityLabels",labelsOn?"1":"0");}catch(e){}
  syncTools();msg=labelsOn?"地名を表示":"地名を非表示";updateStatus();});
 toolsEl.appendChild(labelsBtn);
-/* v7.158 (Shoma 2026-12-17 22:39): the "北を上" tool
+/* v7.158 (2026-12-17 22:39): the "北を上" tool
    button is gone -- tapping the bottom-left compass
    rose puts north up instead (see camDown). */
-/* v6.25 (Shoma 2026-12-15 19:51): test buttons. Summon
+/* v6.25 (2026-12-15 19:51): test buttons. Summon
    Godzilla on demand (with his music) and start the beam
    from the charge stage on demand, so the whole sequence
    can be checked without waiting for the random visit. */
-/* v6.78 (Shoma 08:50): Godzilla-focus / free-view
+/* v6.78 (08:50): Godzilla-focus / free-view
    camera switch.
-   Shoma 2026-12-17 11:34: the automatic focus keeps
+   本人 2026-12-17 11:34: the automatic focus keeps
    tracking him until the viewer operates the screen;
    only that operation switches to free view. Centre
    arrival and landfall no longer release it. The left
@@ -864,7 +857,7 @@ toolsEl.appendChild(labelsBtn);
    choice is never auto-released. */
 var camFocusMode="free";
 var camFocusAuto=false;
-/* v6.93 (Shoma 10:25: focus must not jump -- "from the
+/* v6.93 (10:25: focus must not jump -- "from the
    viewpoint I am at now, slowly, fearfully, creeping
    closer"): approach state. Velocity starts at zero,
    acceleration and top speed are capped, it eases off
@@ -874,13 +867,13 @@ var camFocusAuto=false;
 var camFocusVel={x:0,y:0};
 var camFocusZoomVel=0;
 var camFocusArrived=false,camFocusArrivedAt=0;
-/* Shoma 2026-12-17 11:50: the automatic focus cannot
+/* 2026-12-17 11:50: the automatic focus cannot
    be released until Godzilla has first reached the
    centre of the screen. camFocusCentred latches that
    moment; only the next screen operation after it
    releases the focus to free view. */
 var camFocusCentred=false;
-/* v7.19 (Shoma 17:13): he was in frame yet the focus
+/* v7.19 (17:13): he was in frame yet the focus
    could not be released. The old "arrived" test needed
    him within 6% of screen centre, but the creep's
    desired speed is proportional to distance
@@ -891,7 +884,7 @@ var camFocusCentred=false;
    lock never lifted and only landfall released it.
    The creep carries a feedforward of his own screen
    velocity so a swimming target cannot hold it at a
-   permanent lag outside the centre. Shoma 2026-12-17
+   permanent lag outside the centre. 本人 2026-12-17
    11:34 superseded the centre-arrival release: reaching
    centre is now just tracking, and the auto-focus stays
    on him until the viewer operates the screen. */
@@ -908,7 +901,7 @@ function camFocusResetApproach(){
 }
 try{camFocusMode=localStorage.getItem("hvSimCityCamFocus")
   ==="godzilla"?"godzilla":"free";}catch(e){}
-/* Shoma 2026-12-17 11:34: operating the screen is the
+/* 2026-12-17 11:34: operating the screen is the
    one thing that ends the automatic Godzilla focus.
    It also cancels an anomaly-event focus, so the same
    touch/drag/pinch/wheel immediately belongs to the
@@ -953,7 +946,7 @@ camFocusBtn.addEventListener("click",function(){
   ?"ゴジラ焦点モード":"自由視点モード";
  updateStatus();});
 toolsEl.appendChild(camFocusBtn);
-/* v7.13 (Shoma 2026-12-16 13:34): street-level
+/* v7.13 (2026-12-16 13:34): street-level
    low-angle mode toggle. Session only -- closing
    the city returns to the ordinary town view, so
    no leftover viewpoint greets the next open. */
@@ -963,7 +956,7 @@ var ghostArm=false; /* ghost viewpoint placement armed */
 var streetCam={az:null,azOff:0,pitchOff:0,
  dist:13.5,distT:13.5,cz:null,manual:false,
  walkX:0,walkY:0,keys:{},
- /* v7.15 (Shoma 14:39): Minecraft first person -- one
+ /* v7.15 (14:39): Minecraft first person -- one
     person's eyes, look all around on your own axis
     (yaw/pitch), walk forward/back/left/right. */
  yaw:null,pitch:0.16,fov:1,heliErrorT:0,ghost:false};
@@ -973,17 +966,17 @@ var streetProjectFn=null,streetViewer=null;
 var streetProjOn=false,streetTWOn=false;
 var streetBtn=document.createElement("button");
 streetBtn.type="button";streetBtn.className="sc-tool";
-/* v7.14 (Shoma 14:06): the low-angle button is its own
+/* v7.14 (14:06): the low-angle button is its own
    button, apart from the left tool column, and pressing
    it arms placement: tap the map and the viewpoint
    starts standing where you tapped. Pressing it again
    while armed enters at the automatic viewpoint;
    pressing it in street mode returns to the town. */
-/* v7.15 (Shoma 14:30): the independent button sits on
+/* v7.15 (14:30): the independent button sits on
    the LEFT, stacked above the walk stick. */
-/* v7.16 (Shoma 15:18): street/heli buttons live in the
+/* v7.16 (15:18): street/heli buttons live in the
    left tool column with the rest, not floating. */
-/* Ghost viewpoint (Shoma feedback mxsfkjqbr2kscb):
+/* Ghost viewpoint (本人 feedback mxsfkjqbr2kscb):
    the street first-person eye, but as a ghost -- NPC
    eye height, walk anywhere (through walls, over the
    sea), nothing in the world touches it and it touches
@@ -1064,14 +1057,14 @@ streetBtn.addEventListener("click",function(){
  msg="煽り視点：立つ場所をマップで押して";
  updateStatus();});
 toolsEl.appendChild(streetBtn);
-/* v7.14 (Shoma 14:11): a viewpoint from inside the
+/* v7.14 (14:11): a viewpoint from inside the
    helicopter, too. Its own button above the street
    button; the eye rides the JMSDF helicopter when it
    is flying, and circles him at helicopter height
    otherwise, cockpit frame and all. */
 var heliBtn=document.createElement("button");
 heliBtn.type="button";heliBtn.className="sc-tool";
-/* v7.177 (Shoma 2026-12-17 23:53): a helicopter was
+/* v7.177 (2026-12-17 23:53): a helicopter was
    visibly flying over the ordinary town, yet heli view
    said none was flying -- only the Godzilla-response
    lead counted as rideable, while the ambient civilian
@@ -1116,7 +1109,7 @@ function heliPromote(h){
  h.t=-1;h.state="gone";h.beam=0;
  h.wait=h.route?45:-60;
 }
-/* v7.378 (Shoma 2026-12-19 10:49): tapping a flying
+/* v7.378 (2026-12-19 10:49): tapping a flying
    helicopter did nothing unless the heli button had
    armed selection first -- the ordinary tap went to
    train/building picking and never reached the
@@ -1176,7 +1169,7 @@ heliBtn.addEventListener("click",function(){
      pick only runs in the ordinary town view) */
   streetExitNormal();
  }
- /* v7.15 (Shoma 14:42-14:43): ride a helicopter that
+ /* v7.15 (14:42-14:43): ride a helicopter that
     is really flying -- press this, then tap the
     flying helicopter itself to choose it. */
  if(heliArm){heliArm=false;syncTools();
@@ -1214,7 +1207,7 @@ ghostBtn.addEventListener("click",function(){
  msg="幽霊視点：立つ場所をマップで押して（建物の中・海の上でも可）";
  updateStatus();});
 toolsEl.appendChild(ghostBtn);
-/* Tobita feedback 2026-12-18 23:04 / Shoma 23:21:
+/* Tobita feedback 2026-12-18 23:04 / 本人 23:21:
    ride the passing train -- one-point Japanese car. */
 var trainBtn=document.createElement("button");trainBtn.type="button";
 trainBtn.className="sc-tool";
@@ -1222,7 +1215,7 @@ trainBtn.innerHTML='<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden=
 trainBtn.setAttribute("aria-label","電車に入る");trainBtn.title="電車に入る";
 trainBtn.addEventListener("click",function(){enterTrainInterior();});
 toolsEl.appendChild(trainBtn);
-/* v7.21 (Shoma 17:58-18:00): from the helicopter's own
+/* v7.21 (17:58-18:00): from the helicopter's own
    seat the searchlight aims where he is looking, the
    machine can be flown with the stick / WASD, and two
    weapons fire straight ahead -- a machine gun while
@@ -1238,7 +1231,7 @@ function heliViewOn(){
   typeof gzHeli!=="undefined"&&gzHeli.t>=0&&
   gzHeli.state==="fly");
 }
-/* Shoma 2026-12-18 08:02: if he is in the helicopter
+/* 2026-12-18 08:02: if he is in the helicopter
    viewpoint when Godzilla appears, release that
    viewpoint and let the usual appearance scroll take
    over. Riding and the armed "tap a helicopter" state
@@ -1255,7 +1248,7 @@ function heliViewRelease(){
  if(typeof syncTools==="function")syncTools();
  return true;
 }
-/* Shoma 2026-12-18 05:24: auto and manual are one
+/* 2026-12-18 05:24: auto and manual are one
    control now. While a lever is held (or WASD / arrows
    are down) the pilot is flying; the moment nothing is
    held, the autopilot takes the machine back. There is
@@ -1283,7 +1276,7 @@ function syncHeliWeapons(){
  var on=!!(streetMode&&streetCam.heli);
  [heliMgBtn,heliMslBtn].forEach(
   function(b){b.style.display=on?"block":"none";});
- /* v7.179 (Shoma 2026-12-17 23:43): the levers are
+ /* v7.179 (2026-12-17 23:43): the levers are
     always there in heli view. They used to appear only
     after flipping to manual, so the drawn stick and
     collective looked operable but did nothing. */
@@ -1320,7 +1313,7 @@ function heliHoldBtn(label,css,onDown,onUp){
   e.preventDefault();});
  stage.appendChild(b);return b;
 }
-/* v7.176 (Shoma 2026-12-17 23:43): the weapons live
+/* v7.176 (2026-12-17 23:43): the weapons live
    in the cockpit panel itself, bottom centre between
    the manual levers, matching the lowered UI -- not
    floating over the glass above the lip. The stick
@@ -1466,7 +1459,7 @@ function heliLevReset(){
  if(heliLevL._knob)heliLevL._knob.style.transform="";
  if(heliLevR._knob)heliLevR._knob.style.transform="";
 }
-/* v7.15 (Shoma 14:48): anomaly button. It just sits
+/* v7.15 (14:48): anomaly button. It just sits
    there normally; when something abnormal happens
    (ship attacked, deep-sea fish surfacing, and
    whatever events come later) it blinks red.
@@ -1476,7 +1469,7 @@ function heliLevReset(){
 var gzAnomalies=[];
 var anomalyBtn=document.createElement("button");
 anomalyBtn.type="button";anomalyBtn.className="sc-tool";
-/* v7.16 (Shoma 15:18): the ! button sits at the right
+/* v7.16 (15:18): the ! button sits at the right
    end of the compass mark -- the map's bottom-right. */
 anomalyBtn.style.cssText="position:absolute;right:6px;"+
  "bottom:6px;z-index:4;width:36px;min-height:36px;"+
@@ -1484,7 +1477,7 @@ anomalyBtn.style.cssText="position:absolute;right:6px;"+
 anomalyBtn.innerHTML=window.DamplowButtonIcons.html("anomaly","sc-anomaly-icon");anomalyBtn.setAttribute("aria-label","異常");anomalyBtn.title="異常";
 stage.appendChild(anomalyBtn);
 var anomalyPanel=document.createElement("div");
-/* v7.167 (Shoma 2026-12-17 23:16): scroll vertically
+/* v7.167 (2026-12-17 23:16): scroll vertically
    inside the panel to see the other anomalies below.
    overflow:auto alone did not claim the drag on the
    iPhone -- the panel and its full-width entry buttons
@@ -1516,7 +1509,7 @@ function gzPlaceName(x,y){
  return y>cy+7?"東京湾沖（"+best+"沖）"
   :y>cy+1?best+"沖":best+"付近";
 }
-/* v7.88 (Shoma 2026-12-17 16:07): one log entry per
+/* v7.88 (2026-12-17 16:07): one log entry per
    abnormal episode, not one per news line. Every omen
    beat (fish, wreck, silence, rumble...) and every
    Wadatsumi beat used to register separately, so the
@@ -1548,7 +1541,7 @@ function gzAnomaly(text,x,y,group,opts){
   noFocus:!!(opts&&opts.noFocus),ack:false});
  if(gzAnomalies.length>30)gzAnomalies.length=30;
 }
-/* v7.160 (Shoma 2026-12-17 22:43): the "!" itself
+/* v7.160 (2026-12-17 22:43): the "!" itself
    blinks red; the button face stays its normal grey. */
 function gzAnomalyBlink(){
  var un=gzAnomalies.some(function(a){return !a.ack;});
@@ -1584,12 +1577,12 @@ function gzAnomalyRender(){
    b.addEventListener("click",function(){
     var a=gzAnomalies[+b.dataset.anomaly];
     if(!a)return;
-    /* v7.165 (Shoma 2026-12-17 23:17): an earthquake
+    /* v7.165 (2026-12-17 23:17): an earthquake
        has no focus point. It stays in the log, but
        tapping it moves nothing and keeps the list open. */
     if(a.noFocus){msg="地震はフォーカスできない";updateStatus();return;}
     anomalyPanel.style.display="none";
-    /* v7.164 (Shoma 2026-12-17 23:15): anomalies never
+    /* v7.164 (2026-12-17 23:15): anomalies never
        pull the camera by themselves. This tap is the
        one deliberate move: it releases even a still-
        approaching automatic Godzilla focus (the old
@@ -1617,7 +1610,7 @@ anomalyBtn.addEventListener("click",function(){
  anomalyPanel.style.display="block";
  anomalyPanel.scrollTop=0;
 });
-/* v7.178 (Shoma 2026-12-17 23:54): conversation log.
+/* v7.178 (2026-12-17 23:54): conversation log.
    The bottom message bar only ever showed the latest
    line, so every earlier line was lost. Tapping the
    bar now opens the log; tabs split it by who is
@@ -1664,7 +1657,7 @@ function gzTalkLogRecord(text){
   gzTalkLogRender();
  gzChibiVoiceLine(text,cat);
 }
-/* v7.450 (Shoma 2026-12-20 18:13-18:15): chibi-tts voices.
+/* v7.450 (2026-12-20 18:13-18:15): chibi-tts voices.
    Conversation-log lines are spoken in sync with the log:
    sea/force lines through a radio filter (audible anywhere,
    like a real radio), press lines as a plain announcement.
@@ -1806,10 +1799,10 @@ msgEl.addEventListener("click",function(){
   "[data-talklog-list]");
  if(list)list.scrollTop=0;
 });
-/* v6.83 (Shoma 09:35): he is about to appear on his
+/* v6.83 (09:35): he is about to appear on his
    own anyway -- the Godzilla appearance test button
    is gone. The beam button stays.
-   v6.90 (Shoma 10:05): King Ghidorah is in the
+   v6.90 (10:05): King Ghidorah is in the
    Disasters menu, so his left-column button is gone
    too. */
 var beamBtn=document.createElement("button");beamBtn.type="button";
@@ -1818,7 +1811,7 @@ beamBtn.dataset.gzOnly="1";
 
 beamBtn.innerHTML=window.DamplowButtonIcons.html("beam");beamBtn.setAttribute("aria-label","ビーム撃つ");beamBtn.title="ビーム撃つ";
 toolsEl.appendChild(beamBtn);
-/* Left event button (Shoma 2026-12-18 10:43): Godzilla
+/* Left event button (2026-12-18 10:43): Godzilla
    no longer occurs automatically. Both events start
    from this one panel -- Godzilla with his full omen
    process, and the Loki invasion -- and they never
@@ -1893,7 +1886,7 @@ Array.prototype.forEach.call(
   syncTools();
  });});
 
-/* v7.29 (Shoma 2026-12-16 21:34): pressing the beam
+/* v7.29 (2026-12-16 21:34): pressing the beam
    button opens the beam-type choice first -- normal /
    a bit longer / long + two-stage. The choice is
    remembered. Pressing again mid-charge or mid-beam
@@ -1926,7 +1919,7 @@ function gzBeamTypeHide(){
  beamTypePanel.style.display="none";
  gzBeamTypeStopAnim();
 }
-/* v7.29 (Shoma 21:34): each choice is a little video
+/* v7.29 (21:34): each choice is a little video
    preview card, like the emergency-news window -- a
    light canvas loop (never three real videos) showing
    shaft length/thickness and, for two-stage, the fins
@@ -2071,7 +2064,7 @@ function gzBeamTypeRender(){
     catch(err){}
     gzTestBeam();
    }
-   /* v7.47 (Shoma 2026-12-17 09:52 "dialog cannot be
+   /* v7.47 (2026-12-17 09:52 "dialog cannot be
       pressed"): the preview canvases were caught by the
       stage-wide "#simCity canvas" rule (absolute, inset
       0, touch-action none), so three invisible canvases
@@ -2125,14 +2118,14 @@ beamBtn.addEventListener("click",function(){
  gzBeamTypeRender();
  beamTypePanel.style.display="block";
 });
-/* v6.66 (Shoma 06:46): morning/night test button
+/* v6.66 (06:46): morning/night test button
    removed -- time of day is real time only. Clear any
    leftover override so a fixed display can never stick.
-   v6.80 (Shoma 09:05): he asked for the switch back --
+   v6.80 (09:05): he asked for the switch back --
    real time / morning / night, shared with the 3D
    world (localStorage damplow.timeMode). */
 window.__damplowCityEnvOverride=null;
-/* v7.380 (Shoma 2026-12-19 10:59-11:00): time-of-day,
+/* v7.380 (2026-12-19 10:59-11:00): time-of-day,
    weather and lab controls are developer-mode only. In
    public display (normal / friend / unconnected) the
    buttons are not shown and any stored override is
@@ -2166,7 +2159,7 @@ timeModeBtn.addEventListener("click",function(){
  msg=next==="morning"?"朝の時間帯":next==="night"?"夜の時間帯"
   :"実際の時刻";updateStatus();});
 toolsEl.appendChild(timeModeBtn);
-/* v7.212 (Shoma 2026-12-18 04:54): weather simulation button.
+/* v7.212 (2026-12-18 04:54): weather simulation button.
    One shared state with Damphouse (damplow.weatherMode.v1 via
    window.damplowWeatherSim in app-home.js): changing it here
    changes the house too, and vice versa. */
@@ -2213,7 +2206,7 @@ window.addEventListener("damplow-weather-mode",function(){
 window.addEventListener("storage",function(e){
  if(e&&e.key==="damplow.weatherMode.v1"){
   cityEnvCur=null;cityEnvAt=0;syncTools();}});
-/* v7.278 (Shoma 2026-12-18 11:02): Godzilla-only left
+/* v7.278 (2026-12-18 11:02): Godzilla-only left
    buttons (beam, Godzilla focus) exist only while the
    Godzilla event is running -- hidden in normal times
    and during the Loki invasion. The event button, the
@@ -2275,7 +2268,7 @@ function syncTools(){
  timeModeBtn.title=timeModeBtn.getAttribute("aria-label");
  timeModeBtn.classList.toggle("on",_tm2!=="real");
  var _wx2=damplowWeatherMode();
- /* v7.223 (Shoma 2026-12-18 05:16): left weather button is
+ /* v7.223 (2026-12-18 05:16): left weather button is
     icon only -- current weather icon, no text. Icon set is
     shared with Damphouse (damplowWeatherSim.icon); the
     generic cloud below is only if app-home has not loaded.
@@ -2356,13 +2349,13 @@ function rciBar(v,color){
 function updateStatus(){
  var n=torideNowParts();year=n.year;month=n.month;
  funds=TORIDE_FUNDS_YEN;
- /* v6.82 (Shoma 09:28): a green flash every time the
+ /* v6.82 (09:28): a green flash every time the
     dialogue updated. Long lines wrapped the message
     bar taller, the stage shrank, and its green
     background showed for a frame. The status and
     message bars are fixed-height now (CSS above),
     and the DOM is only touched when text changes. */
- /* v6.91 (Shoma 10:11): date/funds already sit in the
+ /* v6.91 (10:11): date/funds already sit in the
     strip above (now Japanese, packed left of the
     permanent player), so the duplicate here is gone */
  var _html=
@@ -2399,7 +2392,7 @@ function applyTool(x,y){
  if(a.zone)msg="区画（建っていない）";
  updateStatus();
 }
-/* v7.191 (Shoma 2026-12-18 00:21): pressing a house
+/* v7.191 (2026-12-18 00:21): pressing a house
    normally enters it, always -- no tool needs to be
    selected first. The old tap test only measured the
    distance to each tile centre (and one fixed point
@@ -2488,7 +2481,7 @@ function cityBuildingPick(px,py){
 /* ---------- isometric drawing ---------- */
 function TW(){if(streetTWOn&&streetBasis)return streetBasis.tw;
  return viewMode==="top"?56*cam.zoom:64*cam.zoom;}
-/* Normal-view eye height (Shoma feedback
+/* Normal-view eye height (本人 feedback
    mxsfkjqbr2kscb): the painter town used to sit at one
    fixed overlooking angle -- vertical drag only fed
    the dormant GL camera, so the eye could never come
@@ -2506,7 +2499,7 @@ function camTilt(){
 function TH(){return viewMode==="top"?56*cam.zoom:
  32*cam.zoom*camTilt();}
 var MAP_CX=W/2,MAP_CY=H/2;
-/* PS1 pipeline (Shoma 2026-12-17 00:06: Dampcity had
+/* PS1 pipeline (2026-12-17 00:06: Dampcity had
    no PS1 feel at all). Root cause measured in the real
    app: v6.63 raised the backing store to device
    resolution (664x1150 for a 332x575 stage, 2x) with
@@ -2638,7 +2631,7 @@ var shadeCache={},shadeCacheN=0;
 function shade(hex,f){
  /* v6.14: ~1,400 buildings + 2,576 tiles ask for the
     same few shaded colours every frame.
-    v6.55 (Shoma 22:38, lighting/shading for real): the
+    v6.55 (22:38, lighting/shading for real): the
     facing factor is graded by the live environment --
     overcast flattens contrast, twilight warms, night
     cools and deepens, rain darkens wet surfaces. The
@@ -2669,7 +2662,7 @@ function shade(hex,f){
 }
 function clamp01(v){return Math.max(0,Math.min(1,v));}
 function smooth01(v){v=clamp01(v);return v*v*(3-2*v);}
-/* v7.187 (Shoma 2026-12-18 00:09): "can't the light
+/* v7.187 (2026-12-18 00:09): "can't the light
    light the town too, not just Godzilla?" It could
    not: the beam pool was painted behind the actors,
    so every roof and wall covered it and stayed
@@ -2724,7 +2717,7 @@ function heliSpotAt(x,y,z,nx,ny,nz){
   for(var i=0;i<gzHelis.length;i++)one(gzHelis[i]);
  return total;
 }
-/* v7.227 (Shoma 2026-12-18 05:22): the spotlight felt
+/* v7.227 (2026-12-18 05:22): the spotlight felt
    wrong -- the pool on the sea burned white while
    Godzilla stayed a black silhouette. Root cause was
    three unrelated strengths: the ground/sea pool was a
@@ -2750,7 +2743,7 @@ function heliSpotOverlay(pts,x,y,z,nx,ny,nz){
  poly(pts,"rgba(255,246,220,"+
   Math.min(0.36,sp*0.62).toFixed(3)+")");
 }
-/* 地形の高低差 (v5.30, Shoma 2026-12-14 20:56「取手はもっと高低差がある」).
+/* 地形の高低差 (v5.30, 2026-12-14 20:56「取手はもっと高低差がある」).
    Toride is a town of slopes: the station/rotary sit in a cut, 雁耕坂 climbs
    north-east to the 台宿 plateau, 芸大通り/さくら坂 rises gently east then
    falls into a valley before the 団地 plateau, 長禅寺 stands on its own
@@ -2770,7 +2763,7 @@ function elevAt(x,y){
  }
  return elevAtCalc(x,y);
 }
-/* 土地の立体感 (Shoma 2026-12-18 00:35「土地の立体感が
+/* 土地の立体感 (2026-12-18 00:35「土地の立体感が
    全然ないよ。この世界」). The expanded town used to be
    13+5sin(x/17)+4cos(y/13): median slope 0.19 units per
    10m tile, so no slope face ever showed and the ground
@@ -2979,7 +2972,7 @@ function windowsOn(faceP,faceQ,h,rows,cols,litSeed,litDen){
   winQuad(faceP,faceQ,px,py,s,s*1.25);
  }
 }
-/* v7.297 (Shoma 2026-12-18 13:14): "when I pull back
+/* v7.297 (2026-12-18 13:14): "when I pull back
    the building windows disappear." Full windows only
    ran at zoom>=0.78 and the far view kept just three
    night glows, so by day every tower became a plain
@@ -3021,7 +3014,7 @@ function farWindowsOn(faceP,faceQ,h,rows,cols,seed,detail,litDen){
   winQuad(faceP,faceQ,px,py,ps,ps*1.25);
  }
 }
-/* v7.170 (Shoma 2026-12-17 23:28): city trees were four
+/* v7.170 (2026-12-17 23:28): city trees were four
    flat daylight-green circles with raw hex colours, so at
    night they glowed over the dark town like lollipops --
    every other surface goes through shade() and follows
@@ -3253,7 +3246,7 @@ function treeSprite(kind,spe,sea,env,variant,top){
  treeSpriteCache[key]=cv;treeSpriteCacheN++;
  return cv;
 }
-/* v7.195 house-scale audit (Shoma 2026-12-18 00:29):
+/* v7.195 house-scale audit (2026-12-18 00:29):
    the house is the ruler. One tile = 10m (level-1 house
    footprint 0.90x0.78 tile = 9.0x7.8m, wall 20 z-units),
    44 z-units = 10m, so a 7.5-unit pedestrian is 1.7m and
@@ -3335,7 +3328,7 @@ function boxRot(cx,cy,w,d,rot,h,colors,baseZ,simple){
 /* v5.47: buildings Godzilla touched topple (visual only).
    Saved town data is untouched; rubble stands back up after
    he leaves (see gzPhysics).
-   v6.14 (Shoma 2026-12-15 19:11-19:12): tall buildings
+   v6.14 (2026-12-15 19:11-19:12): tall buildings
    must properly crumble, and buildings blown away by the
    beam must break in varied ways -- snapping in two,
    folding at a floor, shearing sideways, launching whole,
@@ -3386,7 +3379,7 @@ function gzHitStyle(a,source,crush,power,x,y){
  return r<0.72?"topple":"launch";
 }
 
-/* v6.82 (Shoma 09:31-09:32): a collapsing town does
+/* v6.82 (09:31-09:32): a collapsing town does
    not just fall down. Fires break out and spread --
    above all along the beam's path, which ignites
    everything it touches -- with smoke columns,
@@ -3446,7 +3439,7 @@ function gzDisasterAt(x,y,radius,cause){
  }
  if(peds.length>190)peds.splice(0,peds.length-190);
 }
-/* v6.82 (Shoma 09:32): gas cylinders in the town
+/* v6.82 (09:32): gas cylinders in the town
    explode too. Sprite: "Fuel Barrel Explosion" by
    vinish.dev (https://vinish.dev/free-vfx), CC BY 4.0,
    resized for the app. */
@@ -3472,10 +3465,10 @@ function gzCylinderBlast(x,y){
   var nx=x+dd[0],ny=y+dd[1],na=tile(nx,ny);
   if(na&&na.b&&rnd()<0.55)gzIgnite(nx,ny,1.3,0.2+rnd()*0.8);
  });
- /* v6.84 (Shoma 09:43): no gas-cylinder message */
+ /* v6.84 (09:43): no gas-cylinder message */
 }
 
-/* v6.84 (Shoma 09:40): ambulances and fire trucks
+/* v6.84 (09:40): ambulances and fire trucks
    drive on roads. They used to spawn at a random
    offset and drive axis-aligned through buildings,
    sea and Godzilla, then draw after every actor so
@@ -3600,7 +3593,7 @@ function drawResponder(r){
   flash?"80,140,255":"255,50,40",flash?0.22:0.85);
 }
 
-/* v6.94 (Shoma 10:36-10:37): after landfall society
+/* v6.94 (10:36-10:37): after landfall society
    moves -- emergency broadcast, evacuation orders,
    traffic regulation, the government speaking, the
    news carrying it, citizens reacting, and the
@@ -3619,7 +3612,7 @@ function drawResponder(r){
 var gzJSDF=[],gzShells=[];
 var gzSociety={t:-1,stage:0,lineT:0,newsFlip:false};
 function gzSocietyNews(title,camera){
- /* v7.12 (Shoma 13:30): once he has appeared every
+ /* v7.12 (13:30): once he has appeared every
     channel is emergency news -- the live camera
     (source 2) never comes back until he is gone.
     The camera argument is kept for the call sites
@@ -3910,7 +3903,7 @@ function gzSocietyUpdate(dt){
   }
  }
 }
-/* v7.161 (Shoma 2026-12-17 22:53): fires spread
+/* v7.161 (2026-12-17 22:53): fires spread
    (延焼). The old spread picked ONE cardinal neighbour
    every 3.5-8.5s and only ignited it when that exact
    tile held a building, so a road or empty lot stopped
@@ -4125,14 +4118,14 @@ function gzDisasterUpdate(dt){
   if(r.t>110)gzResponders.splice(ri,1);
  }
 }
-/* v6.90 (Shoma 10:04): "depth-order mistakes, never
+/* v6.90 (10:04): "depth-order mistakes, never
    again -- standing rule." Fires drew over Godzilla
    because disasters/fire/debris were painted after
    the whole depth list. They are per-item drawers
    now and join the same depth list as buildings and
    kaiju, so anything behind him is occluded by him
    and anything in front occludes him. */
-/* v7.278 (Shoma 2026-12-18 11:02 "a bit too heavy" during
+/* v7.278 (2026-12-18 11:02 "a bit too heavy" during
    the Loki invasion): disaster painters drew every fire,
    incident, blackout and spray in the whole town every
    frame, on screen or not -- up to 90 building fires x
@@ -4154,7 +4147,7 @@ function gzDrawBlackout(b){
   gzSoftGlow(ctx,bp[0],bp[1],b.r*tw,b.r*tw*0.5,
    "8,10,22",0.42*fade);
 }
-/* v6.93 (Shoma 10:23 screenshot: "for the burnt ruins
+/* v6.93 (10:23 screenshot: "for the burnt ruins
    and the town ablaze, this one, maybe?"): vinish.dev
    "Wall of Fire Loop" (CC BY 4.0, credit here and in
    the changelog) for building fires / town
@@ -4162,7 +4155,7 @@ function gzDrawBlackout(b){
    scorch. NOTE: the sheet download itself could not
    be fetched in this session (the image URL returned
    no readable text and retry was barred), so the
-   embedded image is the flame frame from Shoma's own
+   embedded image is the flame frame from 本人の own
    screenshot of the asset page, alpha-cut from its
    black preview. gzDrawWallFire already speaks the
    real 8x8 / 64-frame / 30fps sheet: drop the sheet
@@ -4336,10 +4329,9 @@ function gzDrawDisasters(filter){
  gzResponders.forEach(function(r){
   if(!filter||filter("spray",r))gzDrawResponderSpray(r);});
 }
-/* ParticleFX Studio "Mushroom Cloud" (the first one,
-   Shoma 09:31), enlarged. Free licence, no credit
+/* ParticleFX Studio "Mushroom Cloud" (the first one, 09:31), enlarged. Free licence, no credit
    required (particlefx.studio/effects/mushroom-cloud).
-   v6.93 (Shoma 10:31: "the mushroom cloud is small,
+   v6.93 (10:31: "the mushroom cloud is small,
    and being transparent it has no presence" + "the
    position is still wrong"): additive drawing over a
    bright town IS transparency. The strip now carries
@@ -4367,7 +4359,7 @@ function gzDrawPfxMushroom(p){
  var base=proj(p.ox,p.oy,p.baseZ);
  var scale=(p.scale||1);
  var drift=Math.max(0,age-3);
- /* v6.92 (Shoma 10:16): the mushroom sat in the wrong
+ /* v6.92 (10:16): the mushroom sat in the wrong
     place and split as it spread. Causes: the sprite
     was anchored by its frame bottom, so the stem foot
     and dust ring floated above the impact point; wind
@@ -4378,7 +4370,7 @@ function gzDrawPfxMushroom(p){
     world like the drawn cap, and one frame shows. */
  var driftPt=proj(p.ox+skyWind.vx*drift*1.7,
   p.oy+skyWind.vy*drift*1.7,p.baseZ);
- var size=TW()*10.75*scale*(0.52+0.48*Math.min(1,age/2.6)); /* Shoma 2026-12-17 15:38: explosion half size */
+ var size=TW()*10.75*scale*(0.52+0.48*Math.min(1,age/2.6)); /* 2026-12-17 15:38: explosion half size */
  /* cap drift, capped; foot stays on the impact point */
  var capDx=driftPt[0]-base[0];
  var capMax=size*0.20;
@@ -4568,7 +4560,7 @@ function drawBuilding(x,y,a){
     broken beams heaped where the house stood, spread
     further along the throw for snapped/launched tops */
  var s=hit.seed;
- /* v6.67 (Shoma 07:04-07:05): the v6.66 draw-time
+ /* v6.67 (07:04-07:05): the v6.66 draw-time
     displacement made rubble and houses follow the
     tail, undulating unnaturally. Rubble is state,
     not a draw offset: what the tail pushes is
@@ -4615,7 +4607,7 @@ function drawBuilding(x,y,a){
  }
 }
 
-/* v6.65 (Shoma 2026-12-16 06:11): house texture, take
+/* v6.65 (2026-12-16 06:11): house texture, take
    two. v6.64 was judged "not pasted on" -- and it was
    not: the pattern was screen-aligned (rows stayed
    horizontal whatever the face did), the relief alpha
@@ -4783,7 +4775,7 @@ function makeHouseTex(){
    }
    streaks(g,rnd,10,0.34);
   }),
-  /* v7.229 (Shoma 2026-12-18 05:22, heli view): the
+  /* v7.229 (2026-12-18 05:22, heli view): the
      town from the seat was flat grey slabs. Walls had
      only a faint speckle overlay (invisible at night)
      and the window pass ran out of budget on far
@@ -4961,11 +4953,11 @@ function houseTexture(x,y,a,f,h){
    -_ax.u[0],-_ax.u[1],0);}
 }
 
-/* Stark Tower (Shoma approved 2026-12-18 12:39, photo
+/* Stark Tower (本人 approved 2026-12-18 12:39, photo
    reference redesign): asymmetric sail -- dark fin on one
    side, concave scoop under a long cantilever wing deck,
    curved dark blue-green glass with bronze ribs, and the
-   Avengers mark redrawn from Shoma's underdrawing (the
+   Avengers mark redrawn from 本人の underdrawing (the
    photograph itself is not pasted). Total height 640,
    deck line at 540 (about 84% up), so the shaft below
    the deck is very long. Drawn as a contour sweep in the
@@ -5394,7 +5386,7 @@ function drawBuildingRaw(x,y,a){
  var fp={station:[0.95,1.9],danchi:[1.75,0.58],kirin:[0.9,1.75],
    nishitoride:[1.4,0.8],temple:[0.9,0.9]}[b.special]||
    /* v6.14: ordinary buildings fill more of their lot,
-      like the packed block in Shoma's photo -- narrow
+      like the packed block in 本人の photo -- narrow
       grass seams between neighbours, not lawns */
    (b.special?[0.92,0.98]:[0.90,0.78]);
  var f=boxRot(x+0.5,y+0.5,fp[0],fp[1],b.rot||0,h,
@@ -5535,7 +5527,7 @@ function drawLabel(x,y,z,text){
  if(!labelsOn)return;
  // Labels are collected and drawn last, on their own layer: the city canvas
  // is rendered at 0.62x for chunky pixels, which crushed 13px label text to
- // ~8 backing pixels and made names unreadable (Shoma 2026-12-14 20:37).
+ // ~8 backing pixels and made names unreadable (2026-12-14 20:37).
  // The label layer is device-resolution (v5.93), so small
  // DotGothic16 stays readable. Drawing last also stops buildings in
  // front from clipping the name plates.
@@ -5550,10 +5542,10 @@ function drawCompass(){
  // 方位記号（左下）: 平面では北=上。立体では北=右上、東=右下、南=左下、西=左上。
  var cx=46,cy=viewH-46;
  if(viewW<150||viewH<150)return;
- // v5.28 (Shoma): arrows and N/E/W/S only -- no black box.
+ // v5.28 : arrows and N/E/W/S only -- no black box.
  // A soft shadow keeps them readable over the terrain.
  lctx.shadowColor="rgba(0,0,0,.85)";lctx.shadowBlur=3;
- /* v7.47 (Shoma 2026-12-17 09:47: the compass arrows look
+ /* v7.47 (2026-12-17 09:47: the compass arrows look
     wrong). They used to be read off proj(), so the iso
     squash (TH=TW/2) distorted them: at the start view
     (cam.rot=+23deg) N pointed almost due right and the
@@ -5616,7 +5608,7 @@ function drawLabels(){
  var _plate=interior&&interior.b?
   interior.b.name+"（"+({R:"住宅",C:"商業",I:"工業"}[interior.b.kind])+
   " Lv"+interior.b.level+"）":"";
- /* v7.173 (Shoma 2026-12-17 23:41): no compass rose in
+ /* v7.173 (2026-12-17 23:41): no compass rose in
     the helicopter view -- the cockpit already carries
     its heading tape. The heli flag is part of the
     signature so entering/leaving the view repaints the
@@ -5641,7 +5633,7 @@ function drawLabels(){
   lctx.fillStyle="#f2ead8";lctx.fillText(_plate,16,viewH-38);
  }
  if(!pendingLabels.length){gzDrawFlash();return;}
- /* v5.92 (Shoma 14:30): the reverse of v5.91. Labels are
+ /* v5.92 (14:30): the reverse of v5.91. Labels are
     NOT stuck to the world at world size: the more you
     zoom in, the SMALLER the text gets on screen (and so
     far smaller relative to the town); zooming out makes
@@ -5700,7 +5692,7 @@ function terrainSides(x,y,e){
   }
  });
 }
-/* v5.99 (Shoma 2026-12-15 15:01): an explosion leaves a
+/* v5.99 (2026-12-15 15:01): an explosion leaves a
    burnt wasteland, not clean grass under the rubble.
    Scorch is visual only, like gzHit: saved town data is
    never touched. It stays while a kaiju is present, then
@@ -5847,7 +5839,7 @@ function depthKey(x,y){
   var rx=dx*c-dy*s2,ry=dx*s2+dy*c;dx=rx;dy=ry;}
  return viewMode==="top"?dy:dx+dy;
 }
-/* v5.99 (Shoma 2026-12-15 15:15): where he has walked is
+/* v5.99 (2026-12-15 15:15): where he has walked is
    far worse than a toppled house. Homes are pulverised,
    trampled flat, and left as rubble mounds along his
    path. Visual only; saved town data is never touched. */
@@ -5894,7 +5886,7 @@ function gzCrushAt(x,y,radius){
   gzPlayBuf(gzAudio.crashBuf,0.95*gzScreenVol(x,y),0.82+rnd()*0.14);
  }
 }
-/* v6.67 (Shoma 07:04-07:05): where he walks and
+/* v6.67 (07:04-07:05): where he walks and
    around the tail, no rubble remains -- everything
    is shoved aside and flattened. This is state:
    the tile's rubble is deleted, its collapsed house
@@ -5939,7 +5931,7 @@ function drawRubbleGround(x,y,e){
  }
 }
 
-/* v6.61 (Shoma 23:34): the sea is not tiles. It was
+/* v6.61 (23:34): the sea is not tiles. It was
    drawn per tile and read as a grid of shapes, so the
    bay is now one continuous surface: a depth gradient
    clipped to the coast line, broad swell bands that
@@ -5962,7 +5954,7 @@ function drawSeaSurface(w,h){
  }
  ctx.save();
  ctx.beginPath();
- /* (Shoma 2026-12-16 21:15): the clip must run far past
+ /* (2026-12-16 21:15): the clip must run far past
     every screen edge at any rotation -- at +41deg
     the old side edge crossed the screen as a hard
     horizontal seam in the sea. */
@@ -5980,7 +5972,7 @@ function drawSeaSurface(w,h){
     +41deg the offshore direction is near-horizontal
     on screen, so a vertical gradient collapsed into
     a ~15px band with solid shallow above and solid
-    deep below -- the seam Shoma saw. */
+    deep below -- the seam 本人 saw. */
  var top=proj(W/2,coastY(W/2),-6),bot=proj(W/2,H,-6);
  var grad=ctx.createLinearGradient(top[0],top[1],
   bot[0],bot[1]);
@@ -6128,7 +6120,7 @@ function drawSeaSurface(w,h){
  }
  ctx.restore();
 }
-/* v7.188 (Shoma 2026-12-18 00:16「道路も酷いね」):
+/* v7.188 (2026-12-18 00:16「道路も酷いね」):
    a road tile is built from its connections, not poured
    as one black slab over the whole tile. Asphalt bands
    run only toward the neighbours that are road; the rest
@@ -6278,7 +6270,7 @@ function drawTile(x,y){
  var sc=gzScorchAt(x,y),burn=sc?sc.s:0;
  if(a.t==="sea")return; /* continuous surface pass */
  if(a.t==="shore"||a.t==="water"){
-  /* v6.61 (Shoma 23:26): water as water -- swell and
+  /* v6.61 (23:26): water as water -- swell and
      trough travelling shoreward, broken crests, foam
      lace washing up the sand and draining back, rain
      rings, sun/moon glitter. No straight ruled lines,
@@ -6640,7 +6632,7 @@ function drawTile(x,y){
  if(sel&&sel.x===x&&sel.y===y)
   poly(diamond(x,y,e+1.2,0.02),null,"#ffe95a");
 }
-/* 駅前細部 (v5.30, Shoma 2026-12-14 20:55「駅前もっと細かく作って」).
+/* 駅前細部 (v5.30, 2026-12-14 20:55「駅前もっと細かく作って」).
    Sub-tile detail inside the uncompressed 50m grid: the rotary loop and
    planted island, bus bays 1-4 with shelters/signs/destinations
    (1 光風台団地・関鉄竜ヶ崎駅 / 2 大利根交通・利根ニュータウン東 /
@@ -6778,7 +6770,7 @@ function pathPoint(pts,s){
 }
 function pathLen(pts){var a=0;for(var i=0;i<pts.length-1;i++)
  a+=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]);return a;}
-/* v5.99 (Shoma 2026-12-15 15:01/15:06): cars and the train
+/* v5.99 (2026-12-15 15:01/15:06): cars and the train
    are not calm traffic around a kaiju. They flee, brake,
    reverse, get crushed flat, or are blown tumbling through
    the air and land as smoking wrecks. Visual only. */
@@ -6801,7 +6793,7 @@ function nearestThreat(x,y,maxD){
 }
 function vehicleSmoke(x,y,z,scale,burn,seed){
  var now=performance.now()/1000;
- /* v7.254 (Shoma 2026-12-18 07:55: the wrecked ship's
+ /* v7.254 (2026-12-18 07:55: the wrecked ship's
     fire goes out with time -- keep a small fire
     burning, and the smoke should billow up bending
     with the wind; not an assembly of shapes). The
@@ -6840,7 +6832,7 @@ function vehicleSmoke(x,y,z,scale,burn,seed){
  if(burn>0){
   var bp=proj(x,y,z+5);
   if(viewMode==="top")bp[1]-=5*cam.zoom;
-  /* v7.23 (Shoma 2026-12-16 19:31 screenshot: a ship
+  /* v7.23 (2026-12-16 19:31 screenshot: a ship
      ablaze on the night sea should be far brighter):
      the flames drew but threw almost no light -- a
      dim orange smudge on black water. Fire is a light
@@ -6879,7 +6871,7 @@ function vehicleSmoke(x,y,z,scale,burn,seed){
    TW()*0.38*scale*_fsz,seed*77,Math.min(1,burn/2),7);
  }
 }
-/* v7.192 (Shoma 2026-12-18 00:16): "cars are awful
+/* v7.192 (2026-12-18 00:16): "cars are awful
    too. Cars have more variety, and they are way too
    big compared to the houses." They were: one box
    0.47x0.27 tiles with a cabin box up to z=13 --
@@ -7355,7 +7347,7 @@ function drawCars(dt){
   return depthKey(a.x,a.y)-depthKey(b.x,b.y);
  }).forEach(drawCar);
 }
-/* v6.81 (Shoma 2026-12-16 09:09): "no people in the
+/* v6.81 (2026-12-16 09:09): "no people in the
    town, nobody walking -- I want it bustling with
    people. It's Tokyo." Pedestrians walk the roads,
    plaza and parks around the view (spawned near the
@@ -7369,7 +7361,7 @@ var peds=[],pedWalkCache=null,pedWalkTiles=null,pedRain=0;
 var PED_COATS=["#2e3a52","#5a2e35","#33523e","#6b5a2e","#444",
  "#7a4a6b","#274b63","#8c8c8c","#20242c","#94502e",
  "#3e5a7a","#6e2434"];
-/* v7.193 (Shoma 2026-12-18 00:28): "the people in the
+/* v7.193 (2026-12-18 00:28): "the people in the
    city walk too fast." They did: the stroll speed was
    0.34-0.68 tiles/s against cars at 1.45-2.40, so a
    citizen out for a walk moved at about a quarter of
@@ -7401,7 +7393,7 @@ function pedWalkList(){
  });
  return pedWalkCache;
 }
-/* v6.84 (Shoma 2026-12-16 09:38/09:40): as he nears
+/* v6.84 (2026-12-16 09:38/09:40): as he nears
    the coast, the people on the shore see him with
    their own eyes, notice one by one, freeze, then
    panic and run inland; the panic spreads person to
@@ -7494,7 +7486,7 @@ var pedNearCache=null,pedNearKey="";
 function pedSpawn(ctr,rad,ring){
  var list=pedWalkList();
  if(!list.length)return;
- /* v7.293 (Shoma 2026-12-18 12:55): "no people in the
+ /* v7.293 (2026-12-18 12:55): "no people in the
     low-angle view." Spawn candidates were drawn from
     the whole city's walk list and rejected by radius,
     so a small street-view radius almost never matched
@@ -7649,7 +7641,7 @@ function updatePeds(dt,w,h,ctrOverride,radOverride){
    if(p.notice<=0)pedPanicStart(p,p.noticeX,p.noticeY);
    continue;
   }
-  /* v7.31 (Shoma 22:46): once he is ashore and
+  /* v7.31 (22:46): once he is ashore and
      rampaging, nobody strolls on calmly. Reaction
      follows distance: close = panic flight, mid =
      hurry inland, far = alert, umbrellas down,
@@ -7928,14 +7920,14 @@ function updateTrain(dt){
  }
 }
 
-/* v6.61 (Shoma 23:33): ships on the bay -- a container
+/* v6.61 (23:33): ships on the bay -- a container
    ship, a ferry, fishing boats and a tug crossing the
    water with bow wave and wake, rolling and pitching
    on the swell. They sheer away from Godzilla; caught
    by the beam or a blast they burn and sink. */
 var ships=[];
 function shipSpawn(force){
- /* v7.253 (Shoma 2026-12-18 07:53: add fishing boats
+ /* v7.253 (2026-12-18 07:53: add fishing boats
     and the like). Fishing boats are the commonest
     small traffic; tankers keep to the deep water,
     yachts and yakatabune stay inshore. When the bay
@@ -7974,7 +7966,7 @@ function shipSpawn(force){
    kind==="yakata"?0.34:kind==="work"?0.30:0.42,
   seed:rnd()*100,state:"sail",sink:0,burn:0,turn:0,age:0});
 }
-/* v7.263 (Shoma 2026-12-18 08:05): "from the moment
+/* v7.263 (2026-12-18 08:05): "from the moment
    it is synchronised with the ship-chase film, make
    Godzilla chase the ship and the ship flee -- check
    the film and reproduce it as it is." The clip is
@@ -8066,7 +8058,7 @@ function updateShips(dt){
      the same ships[] the traffic sails in. */
   if(sh.state==="wreck"){
    sh.wreckT=(sh.wreckT||0)+dt;
-   /* v7.254 (Shoma 2026-12-18 07:55): the big fire
+   /* v7.254 (2026-12-18 07:55): the big fire
       dies down but a small fire keeps burning in the
       wreck -- burn used to decay to 0 in about a
       minute and the draw gate (sh.burn>0) took the
@@ -8131,7 +8123,7 @@ function updateShips(dt){
     sh.chaseFlee=0.6;
    }
   }
-  /* v6.80 (Shoma 09:08 video): the ship flipped end to
+  /* v6.80 (09:08 video): the ship flipped end to
      end several times a second. Root cause: heading was
      atan2 of the instantaneous velocity, and the flee
      push away from Godzilla cancels the cruise speed --
@@ -8161,7 +8153,7 @@ function updateShips(dt){
   if(sh.x<-12||sh.x>W+12)ships.splice(i,1);
  }
 }
-/* v7.261 (Shoma 2026-12-18 08:04: "when a ship is
+/* v7.261 (2026-12-18 08:04: "when a ship is
    attacked, wreck her properly and make her explode").
    Every attack path used to be quiet: the omen wreck
    swapped the sailing hull for the broken one with
@@ -8231,7 +8223,7 @@ function shipHit(x,y,radius,power){
    shipWreckExplode(sh,1);
  });
 }
-/* v7.220 (Shoma 2026-12-18 05:07 screenshot: "the ship
+/* v7.220 (2026-12-18 05:07 screenshot: "the ship
    is awful too" -- a dark rectangular slab with two
    navigation dots floating on it). The hull was one
    boxRot prism plus a smaller bow box; containers and
@@ -8916,7 +8908,7 @@ function vehicleShock(x,y,radius,power,kind){
   }
  });
 }
-/* v5.47 (Shoma 2026-12-15 01:03): Godzilla rebuilt in 3D.
+/* v5.47 (2026-12-15 01:03): Godzilla rebuilt in 3D.
    The v5.41 flat sprite that slid across town is abolished.
    He is now built from shaded low-poly boxes in map space --
    1954 shape: upright body, thick tail dragging, maple-leaf
@@ -8930,14 +8922,14 @@ function vehicleShock(x,y,radius,power,kind){
    leaves. Roar stops the BGM outright; his theme takes over.
    Footsteps/crashes are real samples (Kenney CC0 impacts +
    gravel steps, pitched down heavy), never synthesised. */
-/* v6.27 (Shoma 2026-12-15 20:06): Godzilla is
+/* v6.27 (2026-12-15 20:06): Godzilla is
    tremendously tough. His health is six times what it
    was (the others sit at 110-130), he barely staggers
    or gets knocked back, and wounds slowly close again.
    But when the bar does empty -- his, any kaiju's,
    Ultraman's -- he properly dies: topples over where
    he stands instead of walking away with an empty bar
-   (Shoma 20:07 correction). */
+   (20:07 correction). */
 var GZ_HP_MAX=600;
 var gz={kind:"godzilla",name:"ゴジラ",foe:null,anger:0,hp:GZ_HP_MAX,hpMax:GZ_HP_MAX,hurtAgo:99,fall:0,deadT:0,
  x:-6,y:34.5,wi:0,phase:0,hx:1,hy:0,stepSide:-1,lastStep:0,
@@ -8951,16 +8943,16 @@ var GZ_WAY=[[20.5,33.5],[24.5,31.5],[28.5,28.5],[31.5,26.5],
  [36.5,25.5],[41.5,24.5],[44.5,21.5],[47.5,17.5],[52.5,13.5],
  [58.5,10.5],[64,8]];
 var gzWay=GZ_WAY;
-/* v5.79 (Shoma 12:25): he may come from any direction. Pick a
+/* v5.79 (12:25): he may come from any direction. Pick a
    random edge to enter from, cross the town near its centre
    with a wandering line, and leave by the opposite side. */
-/* v6.59 (Shoma 23:11): Godzilla comes from Tokyo Bay.
+/* v6.59 (23:11): Godzilla comes from Tokyo Bay.
    He rises out in the bay, lands on the shore, crosses
    the waterfront town and leaves to the north-west.
    One broad arc, sampled densely like kaijuRoute. */
 function godzillaRoute(){
  var sx=102+rnd()*24;
- /* v6.71 (Shoma 08:08): he swims in from the very
+ /* v6.71 (08:08): he swims in from the very
     edge of the sea -- the southern rim of the map --
     not from mid-bay. */
  var sy=H-4+rnd()*2.5;
@@ -8984,7 +8976,7 @@ function godzillaRoute(){
  return {x:sx,y:sy,way:way,hx:dx/d,hy:dy/d,bay:true};
 }
 
-/* v6.84 (Shoma 09:38-09:39): the ship chase is a
+/* v6.84 (09:38-09:39): the ship chase is a
    mid-sea event only, and after attacking a ship he
    keeps going on that trajectory instead of swinging
    back to the original route. The route is rebuilt
@@ -9023,7 +9015,7 @@ function gzRebuildRouteFromTrajectory(){
 function kaijuRoute(curved){
  var side=Math.floor(rnd()*4),along=0.22+rnd()*0.56,
      out=0.22+rnd()*0.56;
- /* v6.22 (Shoma 2026-12-15 19:38): Godzilla does not
+ /* v6.22 (2026-12-15 19:38): Godzilla does not
     advance in a straight line. His route is one broad,
     slow curve across the town -- not a wiggle: the
     sideways offset is a single wide arc (plus a much
@@ -9086,7 +9078,7 @@ var gzAudio={ctx:null,roar:null,theme:null,roarGain:null,themeGain:null,
  finB64:null,inhaleB64:null,gachanB64:null,beamClipB64:null,
  explosionB64:null,
  loading:false,loaded:false,sources:[],fallbackKeys:{},lastLoadAt:0};
-/* v7.05 (Shoma 2026-12-16 11:21: no app sound on the
+/* v7.05 (2026-12-16 11:21: no app sound on the
    friend's phone): the Godzilla clips live behind the relay
    secret, which a normal-link friend device does not have,
    so every buffer stayed empty. The rights-ambiguous clips
@@ -9099,7 +9091,7 @@ var gzAudio={ctx:null,roar:null,theme:null,roarGain:null,themeGain:null,
 var _gzFallbackSeTried=false;
 function gzFallbackSe(){
  if(_gzFallbackSeTried)return;
- /* 2026-12-17 (Shoma 15:42: no fin protrusion sound):
+ /* 2026-12-17 (15:42: no fin protrusion sound):
     this early return skipped the fin/gachan fallback
     whenever step/crash/sea were real, so a failed fin
     fetch left no substitute at all. */
@@ -9152,7 +9144,7 @@ function gzLoadAudio(force){
  if(!force&&gzAudio.lastLoadAt&&Date.now()-gzAudio.lastLoadAt<20000)return;
  gzAudio.lastLoadAt=Date.now();
  gzAudio.loading=true;
- /* v7.93 (Shoma 2026-12-17 16:35: STILL no footsteps):
+ /* v7.93 (2026-12-17 16:35: STILL no footsteps):
     do not wait for the relay sequence to finish before
     the walking sounds exist. The embedded CC0 step/crash
     fallback loads immediately; the real relay clips
@@ -9160,7 +9152,7 @@ function gzLoadAudio(force){
     for finishLoad meant one slow/hung relay job left
     every buffer empty and the town silent. */
  gzFallbackSe();
- /* v6.01 (Shoma 15:29): Godzilla-1.0 Godzilla Suite II
+ /* v6.01 (15:29): Godzilla-1.0 Godzilla Suite II
     (arranged by Naoki Sato; original Godzilla theme by
     Akira Ifukube). Free route, rights-ambiguous: the
     audio lives only in the non-public Drive relay file,
@@ -9265,10 +9257,10 @@ function gzLoadAudio(force){
    return get("damplow-godzilla-beam.json","damplow.gzBeamB64")
     .then(function(b64){gzSetRealB64("beamB64","beamBuf",b64);});
   },
-  /* v6.40 (Shoma 21:08-21:12): the dorsal rows popping
+  /* v6.40 (21:08-21:12): the dorsal rows popping
      had no zakuzaku/garigari scrape and the inhale was
      a thin wind sample. Both sounds are clipped from
-     the video Shoma sent and he approved them ("the
+     the video 本人 sent and he approved them ("the
      sound is wonderful"). Rights-ambiguous, so they
      live only in the non-public Drive relay files,
      never in the public repository -- the fetch route
@@ -9283,14 +9275,14 @@ function gzLoadAudio(force){
    return get("damplow-godzilla-inhale.json","damplow.gzInhaleB64")
     .then(function(b64){gzSetRealB64("inhaleB64","inhaleBuf",b64);});
   },
-  /* v6.42 (Shoma 21:27-21:29): the gachan and the beam
+  /* v6.42 (21:27-21:29): the gachan and the beam
      itself, clipped from the same video, same private
      Drive relay home as the fin scrape and inhale. */
   function(){
    return get("damplow-godzilla-gachan.json","damplow.gzGachanB64")
     .then(function(b64){gzSetRealB64("gachanB64","gachanBuf",b64);});
   },
-  /* v6.45 (Shoma 21:45-21:47): the explosion itself,
+  /* v6.45 (21:45-21:47): the explosion itself,
      clipped from the same video, same private Drive
      relay home. Played at the blast instant; the old
      crash sample remains as fallback. */
@@ -9298,18 +9290,18 @@ function gzLoadAudio(force){
    return get("damplow-godzilla-explosion.json","damplow.gzExplosionB64")
     .then(function(b64){gzSetRealB64("explosionB64","explosionBuf",b64);});
   },
-  /* v6.67 (Shoma 07:04): the emergency broadcast voice
+  /* v6.67 (07:04): the emergency broadcast voice
      still never sounded through speechSynthesis on
      his iPhone. A pre-rendered voice file now plays
      through the same WebAudio path as the other
      clips, the moment the broadcast window opens;
      speechSynthesis remains only as fallback. */
-  /* v6.68 (Shoma 07:18): humans meet Godzilla for
+  /* v6.68 (07:18): humans meet Godzilla for
      the first time, so the rumble is first detected
      as an earthquake and the EEW (緊急地震速報)
      goes out. Real NHK chime + announcement clip,
      same private Drive relay home as the others. */
-  /* v6.71 (Shoma 08:06): pitch shift alone still
+  /* v6.71 (08:06): pitch shift alone still
      sounded like the real alert to bystanders. The
      EEW chime phrases are reversed (falling instead
      of rising) and the tsunami siren is pulsed
@@ -9321,7 +9313,7 @@ function gzLoadAudio(force){
    return get("damplow-godzilla-eew.json","damplow.gzEewB64v4")
     .then(function(b64){gzSetRealB64("eewB64","eewBuf",b64);});
   },
-  /* v6.68 (Shoma 07:18): the broadcast voice is no
+  /* v6.68 (07:18): the broadcast voice is no
      longer AI speech. It is the real radio breaking
      news from Godzilla-1.0 (54:08, Kasai Shinsuke:
      "臨時ニュースを申し上げます…東京湾から上陸した
@@ -9333,7 +9325,7 @@ function gzLoadAudio(force){
    return get("damplow-godzilla-broadcast.json","damplow.gzBroadcastB64v4")
     .then(function(b64){gzSetRealB64("broadcastB64","broadcastBuf",b64);});
   },
-  /* v6.69 (Shoma 07:54): while he swims in, the sea
+  /* v6.69 (07:54): while he swims in, the sea
      heaves, so a tsunami warning goes out -- the real
      J-ALERT siren and announcement ("津波警報が発表
      されました。海岸付近の方は高台に避難して
@@ -9342,7 +9334,7 @@ function gzLoadAudio(force){
    return get("damplow-godzilla-tsunami.json","damplow.gzTsunamiB64v3")
     .then(function(b64){gzSetRealB64("tsunamiB64","tsunamiBuf",b64);});
   },
-  /* v6.74 (Shoma 08:21-08:22): "is there no sound of
+  /* v6.74 (08:21-08:22): "is there no sound of
      Godzilla swimming?" + "sea sound too". Both real
      material, nothing synthesised. The swim sound is
      the film itself -- the Shinsei-maru chase wake
@@ -9358,7 +9350,7 @@ function gzLoadAudio(force){
    return get("damplow-sea-waves.json","damplow.seaWavesB64")
     .then(function(b64){gzSetRealB64("seaB64","seaBuf",b64);});
   }];
- /* v7.06 (Shoma 11:26-11:27: secret entered, sync
+ /* v7.06 (11:26-11:27: secret entered, sync
     confirmed, still no sound; make every sound audible).
     The old load was 15 relay fetches STRICTLY in sequence
     on a cache-less device, with no timeout: one slow/hung
@@ -9446,18 +9438,18 @@ function gzDecodeBufs(){
   gzAudio.decoding=false;gzAudio.decodingSince=0;
  }
  if(!gzAudio.ctx||gzAudio.ctx.state!=="running"||gzAudio.decoding)return;
- /* v7.68 (Shoma 2026-12-17 12:17: no footsteps): the
+ /* v7.68 (2026-12-17 12:17: no footsteps): the
     walking sounds decode FIRST. They used to sit tenth
     in this queue behind the alerts, the beam clips and
     the big embedded breath, so on a slow device he could
     be walking the town before the footfall buffer even
     existed -- and a non-priority play with no buffer is
     silently dropped. */
- /* 2026-12-17 (Shoma 15:42): the fin scrape decodes
+ /* 2026-12-17 (15:42): the fin scrape decodes
     right after step/crash. Ninth in queue, behind the
     alerts and beam clips, it could still be missing
     when the rows popped. */
- /* 2026-12-17 (Shoma 15:43: no gachan, no beam, no
+ /* 2026-12-17 (15:43: no gachan, no beam, no
     explosion -- fix at the root): the whole beam cue
     chain decodes together right after step/crash/fin,
     before the alerts and the big embedded breath, so
@@ -9533,7 +9525,7 @@ function gzDecodeBufs(){
 }
 function gzEnsureCtx(){
  /* Called from openSimCity (a tap) so iOS lets it run.
-    v7.59 (Shoma 2026-12-17 11:38: charge / fin / fire and
+    v7.59 (2026-12-17 11:38: charge / fin / fire and
     the other effect sounds had all vanished): this used to
     be fire-and-forget. A missing or closed context was
     never recreated by the watchdog, resume() refusals were
@@ -9616,7 +9608,7 @@ function gzPlayBuf(buf,vol,rate,delay,opts){
     so it read as the wrong sound. Priority voices
     (the beam) always play, direct to the destination
     with their own gain -- the clipped sample as-is. */
- /* v6.93 (Shoma 10:28: sounds coming and going): the
+ /* v6.93 (10:28: sounds coming and going): the
     alert code used to ASSIGN src.onended, overwriting
     this cleanup, so finished alert sources stayed in
     gzAudio.sources forever, filled the 4-source cap,
@@ -9657,7 +9649,7 @@ function gzPlayBuf(buf,vol,rate,delay,opts){
    src.loopEnd=buf.duration*0.92;
   }
   var g=gzAudio.ctx.createGain();
-  /* 2026-12-17 11:52 (Shoma: the Godzilla BGM
+  /* 2026-12-17 11:52 ( the Godzilla BGM
      momentarily vanished when the dorsal fins sounded):
      priority fin cues may ask for a few-ms attack ramp.
      An instant full-scale transient summed with the Suite
@@ -9744,7 +9736,7 @@ function gzSeaSwimUpdate(dt){
   swimT=0.09*(gz.swimAmt||0)*gzScreenVol(gz.x,gz.y); /* v6.75: matched to sea */
  gzLoopVoice("swim",gzAudio.swimBuf,swimT,dt);
 }
-/* v7.183 (Shoma 2026-12-17 23:51): the town's bustle
+/* v7.183 (2026-12-17 23:51): the town's bustle
    was barely audible. Closing in on the city now brings
    it up -- cars running and the crowd -- and pulling
    back lets it die away. Both layers are real CC0 field
@@ -9777,7 +9769,7 @@ function cityAmbienceLoad(){
   gzDecodeBufs();
  }).catch(function(){_cityAmbLoadAt=0;});
 }
-/* Night bustle (Shoma 2026-12-18 17:29: the city at night
+/* Night bustle (2026-12-18 17:29: the city at night
    should sound like a city at night -- sirens and all).
    Real CC0 field recordings only (see the payload header for
    sources): Tokyo night traffic, Roppongi chatter, midnight
@@ -9869,7 +9861,7 @@ function cityAmbienceUpdate(dt){
   }
  }
 }
-/* v7.186 (Shoma 2026-12-18 00:04): boarding a
+/* v7.186 (2026-12-18 00:04): boarding a
    helicopter was silent inside. The cockpit now has
    the rotor over your head the whole time you ride,
    and the radio breaking in now and then -- a real
@@ -9953,7 +9945,7 @@ function gzBgmStop(on){
  if(window.HVBGM&&HVBGM.duckForGodzilla)HVBGM.duckForGodzilla(on);
 }
 function gzRoarOnce(leave){
- /* v5.99 (Shoma 15:05): no roar before the music. The
+ /* v5.99 (15:05): no roar before the music. The
     Suite starts the moment he appears and the roar lands
     about 7 seconds into it, over the music. The leave
     roar remains. */
@@ -9966,14 +9958,14 @@ function gzRoarOnce(leave){
  }
  gzEnsureCtx();
  if(window.HVHoldAudioSession)HVHoldAudioSession("godzilla",true);
- /* v6.11 (Shoma 2026-12-15 18:32): the roar gets a motion,
+ /* v6.11 (2026-12-15 18:32): the roar gets a motion,
     timed from the sound itself -- head thrown up, jaw wide,
     chest swelled, arms spread, tail lashing */
  gz.roarT=0;
  gz.shake=Math.max(gz.shake,0.45*gzScreenVol(gz.x,gz.y));
  try{gzAudio.roar.currentTime=0;}catch(e){}
  gzSetVol(gzAudio.roar,gzAudio.roarGain,1.0);
- /* v6.93 (Shoma 10:28: "I can't hear the roar at all"):
+ /* v6.93 (10:28: "I can't hear the roar at all"):
     roared was marked BEFORE play() and a rejected
     play() was swallowed, so one iOS refusal consumed
     the roar forever. Mark it only when playback
@@ -9989,7 +9981,7 @@ function gzRoarOnce(leave){
  });
  else _mark();
 }
-/* v6.66 (Shoma 06:36): the Suite started late at
+/* v6.66 (06:36): the Suite started late at
    landfall. Causes: the theme element was only
    metadata-preloaded, its first play waited on
    decode/seek, and nothing primed it during the
@@ -10013,7 +10005,7 @@ function gzThemePrime(){
    /* v7.11: priming is async. If the Suite has already
       started for real (rising/landfall) by the time this
       resolves, pausing + rewinding here is exactly the
-      momentary rollback Shoma heard. Leave it playing. */
+      momentary rollback 本人 heard. Leave it playing. */
    if(gz.themeOn)return;
    try{el.pause();el.currentTime=0;}catch(e){}
    el.volume=keepVol;};
@@ -10023,13 +10015,13 @@ function gzThemePrime(){
 }
 function gzAppearanceAudio(force){
  if(gz.omenT>=0)return; /* v6.26: the omen comes first */
- /* v6.65 (Shoma 06:15): the Suite starts when he
+ /* v6.65 (06:15): the Suite starts when he
     lands on the coast, not at the fins / helicopter /
     swim-in. Until landed flips true at the shoreline
     (gzUpdate), this is a no-op and the approach stays
     quiet after the omen cut the town music. */
  if(gz.landed===false&&!gz.risen)return; /* v6.75: music from rising */
- /* v7.11 (Shoma 13:04: the landfall music momentarily
+ /* v7.11 (13:04: the landfall music momentarily
     rolls back and replays, or skips): the Suite now
     starts at RISING (v6.75), and this was called AGAIN
     at landfall, unconditionally pausing and rewinding
@@ -10051,7 +10043,7 @@ function gzAppearanceAudio(force){
  gzThemeStart(true);
 }
 function gzBeamSilence(){
- /* 2026-12-17 11:52 (Shoma): the Suite no longer
+ /* 2026-12-17 11:52 : the Suite no longer
     drops away for the beam. The old staging ducked it to
     0.30 while the film carried the charge and faded it to
     zero at the gachan until the explosion -- heard on the
@@ -10202,7 +10194,7 @@ function gzStopAudio(keepState){
  }
  gzBgmStop(false);
 }
-/* v5.64 (Shoma 08:51): leaving the app must silence Godzilla
+/* v5.64 (08:51): leaving the app must silence Godzilla
    too -- theme, roar and beam/step/crash buffer sounds. The
    BGM duck is left as-is (BGM suspends itself off-screen);
    on return the theme resumes if he is still here, the roar
@@ -10239,7 +10231,7 @@ function gzScreenVol(x,y){
  return Math.max(0.12,1-d/420);
 }
 function gzSpawnDebris(x,y,n,spread,up){
- /* v5.99 (Shoma 2026-12-15 15:13): the particle-like
+ /* v5.99 (2026-12-15 15:13): the particle-like
     grains looked buggy in his photo, so debris/dust
     particles are removed for now. Smoke, flame tongues,
     scorch and wrecks carry the destruction instead. */
@@ -10251,7 +10243,7 @@ function gzSmash(){
  kaijuBodyBump(gz,3.2);
  vehicleCrush(gz.x,gz.y,2.2,"godzilla");
  gzCrushAt(gz.x,gz.y,2.3);
- /* v6.67 (Shoma 07:04): where he walks no rubble
+ /* v6.67 (07:04): where he walks no rubble
     remains -- the path behind him is flattened
     scorched ground, not mounds. */
  for(var _fy2=Math.floor(gz.y)-2;_fy2<=Math.floor(gz.y)+2;_fy2++)
@@ -10337,7 +10329,7 @@ function gzPhysics(dt){
   }
  });
  /* v5.90: seismic linger after the foot lands.
-    v6.90 (Shoma 10:08): shaking is fine, but strong
+    v6.90 (10:08): shaking is fine, but strong
     shaking all the time is sickening -- decay about
     twice as fast so tremor is an event with quiet
     between, not the resting state. */
@@ -10350,20 +10342,20 @@ function gzFootPlant(){
      fy=gz.y+gz.hy*0.70+(gz.hx)*0.68*side;
  var vol=gzScreenVol(gz.x,gz.y);
  var _ft=tile(Math.floor(fx),Math.floor(fy));
- /* v6.70 (Shoma 08:04): ground rumble while he is
+ /* v6.70 (08:04): ground rumble while he is
     still swimming is wrong.
-    v6.73 (Shoma 08:16): once he stands up in the
+    v6.73 (08:16): once he stands up in the
     shallows the footsteps, ground rumble and tremor
     come back -- suppression is only while he is
     actually swimming (swimAmt high), not until the
     landed flag flips at the shoreline. */
- /* v6.66 (Shoma 06:35): "the sea is exploding while
+ /* v6.66 (06:35): "the sea is exploding while
     he swims". One cause was here: the walk cycle
     kept planting feet in the sea, each plant a
     splash column with step/crash sounds and shake.
     Before landfall a footfall in the water is only
     a ripple -- no splash, no sound, no crush. */
- /* v7.82 (Shoma 2026-12-17 15:42: still no footsteps):
+ /* v7.82 (2026-12-17 15:42: still no footsteps):
     the old swimAmt>0.15 gate stayed on long after the
     gait itself had started. Footplants only fire once
     gait amount passes 0.85 (sink about 0.8, upright and
@@ -10381,7 +10373,7 @@ function gzFootPlant(){
  /* v5.90: each landed step is a small earthquake --
     step sample pitched down, delayed ground rumble,
     hard shake */
- /* v7.68 (Shoma 2026-12-17 12:17: "no footsteps"):
+ /* v7.68 (2026-12-17 12:17: "no footsteps"):
     the step clip is almost all sub-bass -- measured on
     the real relay clip, mean -16.7dB raw but -31.2dB
     after the era chain's 90Hz highpass, peak -0.4 ->
@@ -10448,7 +10440,7 @@ function gzFootPlant(){
  gzCrushAt(fx,fy,1.7);
 }
 
-/* v5.58 (Shoma 07:51-07:52): atomic breath the Godzilla
+/* v5.58 (07:51-07:52): atomic breath the Godzilla
    Minus One way -- dorsal fins pop out one by one from the
    tail, glowing blue, the charge runs up to his head, then
    he fires and the impact is a mushroom-cloud blast. Plus a
@@ -10463,7 +10455,7 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
  gzTrampleAdd(x,y,radius,big?0.92:0.55);
  vehicleBlast(x,y,radius,power,big);
  vehicleBlastShips(x,y,radius);
- /* v6.12 (Shoma 18:55): the damage was only where it
+ /* v6.12 (18:55): the damage was only where it
     hit. The loop used to stop at +-3 tiles whatever
     the radius said; now it covers the whole radius,
     the core is pulverised (crush), and the outer ring
@@ -10493,7 +10485,7 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
    r:(0.30+rnd()*0.46)*(big?0.85:1),life:0,max:1.0+rnd()*1.25}); /* big-blast flames half size (15:38) */
  }
  if(big){
-  /* v5.94 (Shoma 14:39, verbalised from the reference):
+  /* v5.94 (14:39, verbalised from the reference):
      the explosion is an instant, the mushroom is slow.
      (1) the whole screen blows out white; (2) a white
      fireball swells at the centre with a thin disc of
@@ -10515,7 +10507,7 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
    scale:blastScale});
   gzFire.push({kind:"ball",x:x,y:y,z:baseZ,seed:rnd(),
    life:0,max:5.2,scale:blastScale});
-  /* v6.66 (Shoma 06:40): the geometric mushroom was
+  /* v6.66 (06:40): the geometric mushroom was
      better -- bring it back. One stem shape and one cap
      shape per blast instead of 98 smoke puffs: the puff
      version hung around as a brown mass (stem puffs kept
@@ -10533,10 +10525,10 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
  if(gzFire.length>320)gzFire.splice(0,gzFire.length-320);
  gz.shake=Math.min(2.8,gz.shake+(big?2.3:1.0)*gzScreenVol(x,y));
  /* v6.45: the big blast speaks with the explosion
-    clipped from Shoma's video, exactly at the blast
+    clipped from 本人の video, exactly at the blast
     instant (after tail-arrival + stillness); the crash
     sample is only the fallback if the clip is absent. */
- /* 2026-12-17 (Shoma 15:43: no explosion sound): this
+ /* 2026-12-17 (15:43: no explosion sound): this
     was the last beam-chain voice still routed through
     the era chain as a non-priority source -- the
     90Hz highpass cuts the blast's low body and the
@@ -10555,7 +10547,7 @@ function gzBlastAt(x,y,radius,power,big,attacker,dmg){
    big?0.62:0.78+rnd()*0.1,0,
    {direct:true,priority:true,attack:0.005});
 }
-/* v6.10 (Shoma 2026-12-15 18:23): while the beam is
+/* v6.10 (2026-12-15 18:23): while the beam is
    being spat out, the buildings around the shaft are
    blown away too -- but they do not explode. Only the
    impact point explodes, after the stillness (v6.07).
@@ -10606,7 +10598,7 @@ function gzBeamWake(ph,dt){
  for(var yy=y0;yy<=y1;yy++)for(var xx=x0;xx<=x1;xx++){
   var a=tile(xx,yy);if(!a||!a.b)continue;
   var key=xx+","+yy;if(gzHit[key])continue;
-  /* v6.12 (Shoma 18:55): corridor 1.4 -> 2.6 tiles;
+  /* v6.12 (18:55): corridor 1.4 -> 2.6 tiles;
      the outer part topples a beat after the shaft
      passes, like the pressure wave arriving. */
   var nb=nearBeam(xx+0.5,yy+0.5,
@@ -10638,7 +10630,7 @@ function gzBeamWake(ph,dt){
   p.burn=6+rnd()*7;hitNew=true;
  });
  cloudBeamWake(sx,sy,dx,dy,reach,fx,fy,px,py,dt||0.016);
- /* v6.82 (Shoma 09:31): where the beam passed, fire
+ /* v6.82 (09:31): where the beam passed, fire
     spreads and the whole corridor burns -- ignite
     along the shaft tip, with incidents and evacuees */
  if(hitNew)gzDisasterAt(sx+dx*reach,sy+dy*reach,2.9,"beam");
@@ -10652,7 +10644,7 @@ function gzBeamWake(ph,dt){
  }
 }
 function gzPickBeamTarget(){
- /* v6.22 (Shoma 2026-12-15 19:38): the beam does not
+ /* v6.22 (2026-12-15 19:38): the beam does not
     have to go straight ahead -- he may aim off to one
     side. Each shot picks an aim offset first: about a
     third of shots stay near the front, the rest aim
@@ -10666,7 +10658,7 @@ function gzPickBeamTarget(){
  if(rnd()<0.32)aim=(rnd()-0.5)*0.42;          /* near front */
  else aim=(rnd()<0.5?-1:1)*(0.48+rnd()*0.55); /* off to a side */
  gz.beamAim=aim;
- /* v6.34 (Shoma 2026-12-15 20:39): the reach was too
+ /* v6.34 (2026-12-15 20:39): the reach was too
     short. The impact point now sits about twice as far
     away -- preferred 24 tiles, allowed 15-32 -- so the
     shaft crosses a long stretch of town before it
@@ -10676,7 +10668,7 @@ function gzPickBeamTarget(){
     longest shot the town still offers instead of
     dropping back to a short one. Charge, silence and
     impact timing are untouched.
-    v6.35 (Shoma 2026-12-15 20:46): another 1.5x --
+    v6.35 (2026-12-15 20:46): another 1.5x --
     preferred 36 tiles, allowed up to 48. The town is
     56x46, so a full 36 is only on offer when he stands
     toward one side aiming across; the stepped fallback
@@ -10705,7 +10697,7 @@ function gzPickBeamTarget(){
  return [Math.max(2,Math.min(W-2,gz.x+(gz.hx*ca-gz.hy*sa)*36)),
          Math.max(2,Math.min(H-2,gz.y+(gz.hx*sa+gz.hy*ca)*36))];
 }
-/* v5.93 (Shoma 14:33): the whole verbalised Minus One
+/* v5.93 (14:33): the whole verbalised Minus One
    sequence at film pacing. Charge is about 20 seconds:
    blue light undulates from the tail tip and the dorsal
    rows rise one at a time, flickering like flame and
@@ -10717,19 +10709,19 @@ function gzPickBeamTarget(){
    arrival at 20.32s, chews to 22.3s and recovers by
    23.2s. One timeline drives act update, fins, jaw, head
    pose, beam and sound order, so they cannot drift apart.
-   v5.95 (Shoma 14:45): the silence between the gachan
+   v5.95 (14:45): the silence between the gachan
    (snap-back) and firing was a little too long: 2.4s ->
    1.2s. The 20s charge is kept by stretching the fin
    rise by the same 1.2s (rows spread over 14.4s, all lit
    at 16.2s, inhale still 2.6s to the snap at 18.8s).
-   v5.98 (Shoma 14:54): another 0.3s tighter -- silence
+   v5.98 (14:54): another 0.3s tighter -- silence
    1.2s -> 0.9s, fin rise stretched by 0.3s (rows over
    14.7s, all lit 16.5s, inhale 2.6s to snap at 19.1s,
    fire still at 20.0s).
-   v6.05 (Shoma 17:42-17:43): the beam reached its
+   v6.05 (17:42-17:43): the beam reached its
    target too fast -- it should take a full second from
    firing to impact. Travel time fire->hit 0.32s -> 1.0s.
-   v6.07 (Shoma 17:54): in the film the beam strikes,
+   v6.07 (17:54): in the film the beam strikes,
    there is a brief stillness, and only then does it
    explode -- and by then he has finished spitting the
    beam out. It no longer chews the impact point while
@@ -10739,7 +10731,7 @@ function gzPickBeamTarget(){
    still down, beam sound cut) -> explosion at 21.58,
    0.58s after impact and 0.36s after the beam is gone.
    Recovery to 22.48 while the mushroom rises. */
-/* v6.41 (Shoma 21:24): the beam is a stream of matter,
+/* v6.41 (21:24): the beam is a stream of matter,
    so it has a head AND a tail. Emission runs fire->end
    (the last of it leaves the mouth at end), the head
    reaches the target at hit, and the tail then travels
@@ -10747,15 +10739,15 @@ function gzPickBeamTarget(){
    The shaft never vanishes mid-flight: it shortens from
    the mouth end as the tail advances, and only after
    the tail arrives does the stillness run to the boom. */
-/* v6.45 (Shoma 21:44-21:49): the fin timing measured
+/* v6.45 (21:44-21:49): the fin timing measured
    from his video, whole charge lengthened to match --
    16 rows from 0 to 19.0s, 1.6s all-lit, inhale 2.6s,
    gachan, 0.55s silence, fire at 23.75s. Beam tail
    arrival + stillness -> boom is unchanged. */
-/* v6.62 (Shoma 23:57): the all-lit pause before the
+/* v6.62 (23:57): the all-lit pause before the
    inhale was a little long -- 1.6s -> 0.9s, everything
    after it shifted with it, inhale/silence/fire kept. */
-/* v6.74 (Shoma 08:17-08:18): "it is out of sync with
+/* v6.74 (08:17-08:18): "it is out of sync with
    the film -- the film cannot be moved, so move the
    model." Measured off the actual clip that plays
    (godzilla-beam-scene.mp4, 0.2s frames): the glow
@@ -10767,7 +10759,7 @@ function gzPickBeamTarget(){
    timeline now sits on the film's. */
 var GZ_BEAM={fin:18.4,hold:21.3,fire:21.95,hit:22.75,end:23.55,
  tail:24.45,boom:24.9,dur:25.8};
-/* v7.29 (Shoma 2026-12-16 21:33-21:34): beam types.
+/* v7.29 (2026-12-16 21:33-21:34): beam types.
    normal = the current short shot; long = emission
    stretched a bit; double = long emission while the
    dorsal fins recharge tail-first, then a gachan and
@@ -10776,7 +10768,7 @@ var GZ_BEAM={fin:18.4,hold:21.3,fire:21.95,hit:22.75,end:23.55,
    so every existing timeline reader (jaw, wake, draw,
    lights, silence) stays in agreement; the extension
    is always taken back off when the act ends. */
-/* v7.43 (Shoma 2026-12-17 09:18): the long beam was
+/* v7.43 (2026-12-17 09:18): the long beam was
    nowhere near long enough -- it fires for a full
    10s, and after the gachan the blue light in the
    dorsal fins drains away slowly over that whole
@@ -10834,7 +10826,7 @@ function gzBeamArmStage2(){
  updateStatus();
  return true;
 }
-/* v5.93 (Shoma 14:32): the head was far too large for the
+/* v5.93 (14:32): the head was far too large for the
    body, and the inhale was missing. All head geometry is
    authored in the old local coordinates, then scaled to
    Minus One proportions around the neck pivot. The same
@@ -10842,17 +10834,17 @@ function gzBeamArmStage2(){
    the fins charge he throws his head up and takes a big
    breath, holds it through the snap-back, then lowers
    his head to compress and fire from inside the mouth. */
-/* v6.06 (Shoma 2026-12-15 17:43): the head was still far
+/* v6.06 (2026-12-15 17:43): the head was still far
    too big. It became one third of its v6.05 size
    (0.72 -> 0.24 in every dimension: skull, jaw, teeth,
    spikes and segment widths all pass through this scale),
    carried at the top of a neck extended upward from where
    the old head sat.
-   v6.07 (Shoma 17:55): that overshot -- the top reach of
+   v6.07 (17:55): that overshot -- the top reach of
    the neck is removed and the head is twice the v6.06
    size (0.24 -> 0.48), seated where that top reach was. */
 var GZ_HEAD_SCALE=1; /* v6.38: head verts are body-local */
-/* v6.41 (Shoma 2026-12-15 21:19): twice the size, and
+/* v6.41 (2026-12-15 21:19): twice the size, and
    no inherited squash. The projection still carried the
    old suit-body deformation (length x1.10, width x0.92,
    height x0.96), which flattened the reference model
@@ -10864,7 +10856,7 @@ var GZ_HEAD_SCALE=1; /* v6.38: head verts are body-local */
    label height and the beam corridor mouth point are
    scaled to match below. */
 var GZ_SIZE=2;
-/* v5.96 (Shoma 14:47): the head grew out of the front/side
+/* v5.96 (14:47): the head grew out of the front/side
    of the chest -- its pivot sat forward of the chest top
    (x 0.84) and below it (z 1.72 vs chest top ~1.81), so
    the skull emerged horizontally instead of sitting on
@@ -10875,7 +10867,7 @@ var GZ_SIZE=2;
    mouth, glow and shaft move with the head. */
 var GZ_HEAD_SRC_PIVOT=[0.35,0,1.95]; /* v6.39 neck pivot, body-local */
 var GZ_HEAD_PIVOT=[0.35,0,1.95];     /* v6.39: in the reference neck */
-/* v5.96 (Shoma 14:48): the face read flattened/crushed.
+/* v5.96 (14:48): the face read flattened/crushed.
    Height stays at the small Minus One scale, but the
    head is stretched front-to-back (depth x1.22) and
    widened side-to-side (x1.28) inside the same rigid
@@ -10884,14 +10876,13 @@ var GZ_HEAD_PIVOT=[0.35,0,1.95];     /* v6.39: in the reference neck */
    Skull length ~0.54 -> ~0.66, half-width ~0.137 ->
    ~0.175; crown height is unchanged. */
 /* v6.06: width stretch eased 1.28 -> 1.02 as well -- the
-   face parts were so big the head read blobby (Shoma
-   17:44); a narrower skull with finer parts is the
+   face parts were so big the head read blobby (17:44); a narrower skull with finer parts is the
    delicate Minus One face, not a lump. */
 var GZ_HEAD_DEPTH=1,GZ_HEAD_WIDTH=1; /* v6.38: no shape stretch */
-/* v6.39 (Shoma 2026-12-15 21:10): Godzilla is now the
+/* v6.39 (2026-12-15 21:10): Godzilla is now the
    reference model whole -- Minus One Godzilla by
    irons3th (Sketchfab, CC BY 4.0; credit in Settings),
-   the GLB Shoma handed over. The shape is not rebuilt:
+   the GLB 本人 handed over. The shape is not rebuilt:
    one uniform scale/translation into body-local units
    (x forward, y side, z up; dorsal top z 2.44, nose
    x 0.75, tail tip x -3.51) and face reduction only
@@ -10921,7 +10912,7 @@ var GZ_BODY_XYZ=new Float32Array(7214*3),
  GZ_HEAD_XYZ=new Float32Array(4600*3),
  GZ_HEAD_SCR=new Float32Array(4600*2),
  GZ_HEAD_DEP=new Float32Array(4600);
-/* v6.55 (Shoma 2026-12-15 22:29): the early fins still
+/* v6.55 (2026-12-15 22:29): the early fins still
    came out about two at a time. Measured from the mesh:
    the 80 dorsal plates are 40 matched pairs at the same
    spine position (two components per visible fin), so
@@ -10937,13 +10928,13 @@ var GZ_BODY_XYZ=new Float32Array(7214*3),
    read the same rows. */
 var GZ_FIN_ROW_X=[-2.36,-2.05,-1.80,-1.25,-0.95,-0.63,-0.53,
  -0.45,-0.39,-0.31,-0.15,-0.11,-0.07,0.04,0.11];
-/* v6.45 (Shoma 21:44-21:49): row start times measured
+/* v6.45 (21:44-21:49): row start times measured
    frame-and-sound from his video. Intervals run
    3.4, 3.2, 1.8, 2.2, 1.3, 1.4, 1.0, 0.6, 0.5, 0.5,
    0.5, 0.9, 0.5, 0.8, 0.4s -- slow at first, tightening
    unevenly, not a smooth curve. The row sounds read
    the same table. */
-/* v6.76 (Shoma 08:40): the fin speed and spacing
+/* v6.76 (08:40): the fin speed and spacing
    must be exactly the film's. The v6.74 table was
    the old video's intervals scaled 0.92x, which is
    not this clip. Measured off the clip that plays
@@ -11004,7 +10995,7 @@ function gzMeshMeta(){
   jaw:build(GZ_HEAD_MESH.jaw.v,GZ_HEAD_MESH.jaw.f,GZ_HEAD_PALETTE),
   membrane:build(GZ_HEAD_MESH.membrane.v,
     GZ_HEAD_MESH.membrane.f,GZ_HEAD_PALETTE)};
- /* v6.23 (Shoma 2026-12-15 19:41): dorsal charge steps.
+ /* v6.23 (2026-12-15 19:41): dorsal charge steps.
     The mesh plates are separate components; group each
     plate (80 of them in the v6.36 body) and give the whole plate one of
     13 row start times, tail row first, so a plate pops
@@ -11041,7 +11032,7 @@ function gzMeshMeta(){
       startF=new Float32Array(f.length),
       baseV=new Float32Array(v.length/3);
   function rowStart(cx){return gzFinRowStart(cx);}
-  /* v6.47 (Shoma 2026-12-15 21:51): the pop slid the
+  /* v6.47 (2026-12-15 21:51): the pop slid the
      plates vertically instead of pushing them out along
      the way they grow. The old draw code scaled only the
      height above a centreline back-surface table, so the
@@ -11120,7 +11111,7 @@ function gzMeshMeta(){
    baseV[vi2]=rootZ[r2];
   }
   for(var fi2=fr[0];fi2<fr[1];fi2++)startF[fi2]=startV[f[fi2][0]];
-  /* v6.49 (Shoma 2026-12-15 21:56): the tail plates
+  /* v6.49 (2026-12-15 21:56): the tail plates
      stopped reading as lit. The glow gradient was the
      face height above a centreline back-surface table
      over a fixed 0.55, so a tail plate only ~0.2 tall
@@ -11157,7 +11148,7 @@ function gzInterp(table,x){
  }
  return table[table.length-1][1];
 }
-/* v6.11 (Shoma 18:32): roar motion envelope. Rises as the
+/* v6.11 (18:32): roar motion envelope. Rises as the
    sound starts, holds trembling, then settles -- about
    3.1s, matched to the roar sample's arc. */
 function gzRoarEnv(){
@@ -11168,7 +11159,7 @@ function gzRoarEnv(){
  if(gz.act==="beam")e*=0.3; /* the shot owns the head */
  return e;
 }
-/* v6.55 (Shoma 2026-12-15 22:29-22:30): the firing
+/* v6.55 (2026-12-15 22:29-22:30): the firing
    hunch stretched the torso forward instead of bending
    him. The old lean was a height-proportional horizontal
    shear plus a separate drop, so the chest and head
@@ -11198,7 +11189,7 @@ function gzLeanAngle(lean){
  return Math.max(-0.52,Math.min(0.52,-0.30*(lean||0)));
 }
 function gzLeanPoint(lean,x,z,wOverride){
- /* v6.62 (Shoma 23:44): the firing neck was a little
+ /* v6.62 (23:44): the firing neck was a little
     short. As the crouch deepens past the charge hunch,
     stretch the neck band forward along the chest-to-jaw
     line (graded by height, so nothing tears and the
@@ -11216,7 +11207,7 @@ function gzLeanPoint(lean,x,z,wOverride){
  return [GZ_WAIST[0]+dx*ca+dz*sa,
          GZ_WAIST[1]-dx*sa+dz*ca];
 }
-/* v6.38 (Shoma 2026-12-15 21:03-21:04): a complete
+/* v6.38 (2026-12-15 21:03-21:04): a complete
    freeze has no realism. Standing still he breathes,
    shifts his weight, turns his head a little, and the
    arms and tail follow late, all on mismatched periods
@@ -11225,7 +11216,7 @@ function gzLeanPoint(lean,x,z,wOverride){
    inhale; in the post-gachan silence the tremor stops
    but the breathing life stays. */
 function gzTremorEnv(){
- /* v6.39 (Shoma 2026-12-15 21:13): the v6.38 tremor
+ /* v6.39 (2026-12-15 21:13): the v6.38 tremor
     ran the whole charge and read as jelly wobbling.
     Now there is no tremor at all until the charge is
     two-thirds through; it creeps in fine and weak as
@@ -11244,7 +11235,7 @@ function gzTremorEnv(){
  return 0.18*(1-smooth01((ph-GZ_BEAM.tail)/(GZ_BEAM.dur-GZ_BEAM.tail)));
 }
 
-/* v6.43 (Shoma 2026-12-15 21:33): every attack from
+/* v6.43 (2026-12-15 21:33): every attack from
    Godzilla -1.0 / -0.0, not just the beam and the tail.
    Bite (head down, jaws snap, cars and train cars are
    thrown), claw (one arm rakes across), body ram (a
@@ -11333,7 +11324,7 @@ function gzAtkFront(dist,side){
 }
 function gzHeadPose(){
  var angle=0,lift=0,breath=0,lean=0,yaw=0,slam=0;
- /* v6.07 (Shoma 17:56): the neck must shake as he walks --
+ /* v6.07 (17:56): the neck must shake as he walks --
     a neck that does not move with the footsteps is
     impossible. The sway lags the gait (phase advances pi
     per foot plant): side-to-side once per cycle behind
@@ -11360,7 +11351,7 @@ function gzHeadPose(){
   yaw=(gz.beamAim||0)*(ph<=GZ_BEAM.tail
    ?smooth01(ph/3.5)
    :1-smooth01((ph-GZ_BEAM.tail)/(GZ_BEAM.dur-GZ_BEAM.tail)));
-  /* v6.82 (Shoma 09:24): measure the film and make
+  /* v6.82 (09:24): measure the film and make
      the MODEL match it, or it will never agree.
      Measured off godzilla-beam-scene.mp4 frame by
      frame (1s sheets + the 0.2s timings already in
@@ -11493,7 +11484,7 @@ function gzHeadPoint(p,pose){
          fx*syw+fy*cyw+(pose.swayY||0),
          GZ_HEAD_PIVOT[2]+pose.lift+dx*sa+dz*ca];
 }
-/* v6.78 (Shoma 2026-12-16 08:47): "from under the
+/* v6.78 (2026-12-16 08:47): "from under the
    ship, gabutto" -- in the film he comes at the
    Shinsei-maru from below. While swimming, the chase
    now ends under the hull: he dives (fins and head
@@ -11530,7 +11521,7 @@ function gzShipBiteEnv(){
  e.bodyZ=e.finZ*0.5;
  return e;
 }
-/* v6.06 (Shoma 17:45, Godzilla 2023 head model): the
+/* v6.06 (17:45, Godzilla 2023 head model): the
    mouth hangs wide open even at rest, red interior and
    thin fangs showing; wider still for the inhale/shot. */
 function gzJawDrop(){
@@ -11571,11 +11562,11 @@ function gzStartBeam(){
     the test button's ensure/load calls. */
  gzEnsureCtx();gzLoadAudio();
  /* v7.29: re-pressing mid-charge/mid-beam used to
-    restart the whole act at phase 0 (Shoma 21:33).
+    restart the whole act at phase 0 (21:33).
     It now switches the shot to two-stage instead. */
  if(gz.act==="beam"){gzBeamArmStage2();return;}
  var foe=kaijuFoe(gz);
- /* v7.94 (Shoma 2026-12-17 16:39): a counterattack on
+ /* v7.94 (2026-12-17 16:39): a counterattack on
     the helicopter that attacked him is one short shot,
     never the long / two-stage beam -- even when the
     remembered beam type is "double". The remembered
@@ -11584,7 +11575,7 @@ function gzStartBeam(){
   typeof gzHeli!=="undefined"&&gzHeli.t>=0&&
   gzHeli.state==="fly";
  gz.beamHeliCounter=heliCounter;
- /* v7.103 (Shoma 2026-12-17 16:59): the beam target
+ /* v7.103 (2026-12-17 16:59): the beam target
     carries a height. A counter shot at the helicopter
     aims at the machine's altitude; before, only x/y
     were kept and every reader put the hit on the
@@ -11614,7 +11605,7 @@ function gzStartBeam(){
  else if(gz.beamTypeCur==="double")
   gzBeamSetExt(GZ_BEAM2.doubleExt);
  gz.act="beam";gz.actPhase=0;gz.actDur=GZ_BEAM.dur;
- /* v6.68 (Shoma 07:33): the beam plays in the video
+ /* v6.68 (07:33): the beam plays in the video
     player too, in sync. The film clip is trimmed so
     its firing moment lands on the app's fire phase
     (clip trimmed from 3.0s: film fire ~26s -> app
@@ -11629,7 +11620,7 @@ function gzStartBeam(){
     load never freezes the act). */
  /* v7.12: wait longer for the film before starting
     without it -- a late film arriving behind a
-    running model is exactly the drift Shoma named.
+    running model is exactly the drift 本人 named.
     onFail still releases at once. */
  gz.beamVideoWait=8;gz.beamVideoOn=false;gz.beamWall0=null;
  if(window.HVVideoPlayer&&HVVideoPlayer.playClip)
@@ -11650,7 +11641,7 @@ function gzStartBeam(){
  gz.charge=0;gz.breathSounded=false;gz.finRowSounded=0;
  gz._finPendingRows=0;
  gz.beamQueued=false;
- /* v7.14 (Shoma 14:08): pressing the beam button made
+ /* v7.14 (14:08): pressing the beam button made
     the music dip / seem to stop. No fade is started
     here any more; a playing Suite is left exactly as
     it is through the charge. */
@@ -11720,7 +11711,7 @@ function gzActUpdate(dt){
   gz.heliStage=0;gz.heliAggro=0;
  }
  if(gz.beamQueued&&gz.landed!==false)gzStartBeam();
- /* v6.66 (Shoma 06:35): no attacks until he has
+ /* v6.66 (06:35): no attacks until he has
     landed -- fins, swimming and wading the shallows
     are quiet. The natural act pool (bite, claw,
     tail, ram, stomp, roar, beam) only opens at
@@ -11736,7 +11727,7 @@ function gzActUpdate(dt){
   if(heliFoe&&gz.heliStage>=3)gz.actT-=dt*1.6;
   if(gz.actT<=0&&gz.x>4&&gz.x<W-4&&gz.y>4&&gz.y<H-4&&
      (!foe||fdist<16||heliFoe)){
-   /* v6.43 (Shoma 21:33): all of his attacks. Close
+   /* v6.43 (21:33): all of his attacks. Close
       work -- bite, claw, tail, ram, stomp, roar --
       carries the fight; the beam is the trump card
       on a long cooldown because it burns him too.
@@ -11745,13 +11736,13 @@ function gzActUpdate(dt){
       otherwise he closes in roaring. */
    var pool=["bite","claw","tail","ram","stomp","claw",
              "bite","roar","tail","ram"];
-   /* v6.61 (Shoma 23:32): a train in reach gets bitten,
+   /* v6.61 (23:32): a train in reach gets bitten,
       torn off the line and thrown */
    var trainNear=trainCars.some(function(tc){
     return tc.state==="drive"&&tc.x>-90&&
      Math.hypot(tc.x-gz.x,tc.y-gz.y)<6.5;});
    var nextAct;
-   /* v6.65 (Shoma 06:31): the natural beam waits until
+   /* v6.65 (06:31): the natural beam waits until
       a while after landfall -- not on appearance, not
       while swimming, not just ashore. He advances into
       the town first. The test button may start sooner
@@ -11787,7 +11778,7 @@ function gzActUpdate(dt){
     gz.actDur={tail:1.5,bite:trainNear?2.6:1.7,claw:1.4,ram:1.5,
                stomp:1.6,roar:3.1}[nextAct]||1.5;
     gz.biteCar=null;gz.biteThrown=false;
-    /* v7.12 (Shoma 13:29): no technique commentary --
+    /* v7.12 (13:29): no technique commentary --
        he is not a Pokemon. The act speaks for itself;
        the status line keeps whatever society/event
        line was already there. */
@@ -11811,7 +11802,7 @@ function gzActUpdate(dt){
   if(gz.beamVideoWait<=0)gz.beamVideoOn=true;
   else return;
  }
- /* v6.81 (Shoma 09:17): film, sound and fins all out
+ /* v6.81 (09:17): film, sound and fins all out
     of sync, film freezing midway. Root cause: the
     model clock advanced by dt capped at 0.05s, so on
     a heavy frame the model ran slower than real time
@@ -11823,7 +11814,7 @@ function gzActUpdate(dt){
     on the film's timeline however heavy the frame. */
  if(gz.act==="beam"){
   var _nowW=performance.now();
-  /* v7.12 (Shoma 13:31-13:32: fins and sound still
+  /* v7.12 (13:31-13:32: fins and sound still
      off the film; if the film is delayed it drifts):
      the film is the master clock now. The old wall
      clock started when play() resolved -- before
@@ -11861,7 +11852,7 @@ function gzActUpdate(dt){
        its normal level through the whole charge. */
    }else if(gz._beamStallSince==null||
        _nowW-gz._beamStallSince<5000){
-    /* v7.98 (Shoma 16:37: film no longer syncs): the
+    /* v7.98 (16:37: film no longer syncs): the
        hold used to apply only when the film clock was
        already past 0.05s and before firing. A film that
        resolved play() then stalled buffering at t~0, or
@@ -11941,7 +11932,7 @@ function gzActUpdate(dt){
     gz.beamCut=false;
    }
   }
-  /* v7.29 (Shoma 21:35): a long shaft weakens as it
+  /* v7.29 (21:35): a long shaft weakens as it
      goes -- thinner and dimmer -- so the two-stage
      recharge visibly fights the decay, and the gachan
      jump to 1.75 reads as a surge, not a step. */
@@ -11961,19 +11952,19 @@ function gzActUpdate(dt){
   }
   gz.beamPowerK=(gz.beamPowerK||1)+
    (_powT-(gz.beamPowerK||1))*Math.min(1,dt*3.2);
-  /* sound order (Shoma 14:33): breath, fin snap-back,
+  /* sound order (14:33): breath, fin snap-back,
      beam firing, explosion. */
   /* v6.23: each dorsal row lands with a small clank as
      it pops, pitch climbing toward the head, so the
      steps are audible as well as visible. */
   var rowsOut=0;
-  /* v6.67 (Shoma 07:04): pop and sound were out of
+  /* v6.67 (07:04): pop and sound were out of
      sync. The clip's transient is at its head, but
      audio output latency puts it behind the visual
      pop, so the row sound is triggered a touch
      early to land on the pop instant. */
   while(rowsOut<16&&ph+0.09>=GZ_FIN_TIMES[rowsOut])rowsOut++;
-  /* 2026-12-17 (Shoma 15:42: no dorsal-fin protrusion
+  /* 2026-12-17 (15:42: no dorsal-fin protrusion
      sound). The real clip is loud (0.75s, mean -10.8dB,
      peak -1.8dB on the relay file), so the silence was
      this gate: whenever the beam film was judged
@@ -11994,10 +11985,10 @@ function gzActUpdate(dt){
    if(gzAudioReady(gzAudio.finBuf||gzAudio.crashBuf)){
     rowsOut=gz._finPendingRows;
    /* v6.40: each row lands with the scrape clipped
-      from Shoma's video, louder and a touch higher as
+      from 本人の video, louder and a touch higher as
       the rows climb toward the head; the old quiet
       clank stays only as fallback. */
-   /* v6.67 (Shoma 07:04): the pop sound had gone
+   /* v6.67 (07:04): the pop sound had gone
       light. Causes: playback rate pitched up to
       1.13, low early volume, and the era chain's
       highpass (90-160Hz) cutting the low thump.
@@ -12022,7 +12013,7 @@ function gzActUpdate(dt){
    }
   }
   if(ph>=GZ_BEAM.fire)gz._finPendingRows=0;
-  /* 2026-12-17 (Shoma 15:43: no gachan, no beam, no
+  /* 2026-12-17 (15:43: no gachan, no beam, no
      explosion -- fix at the root): the fin rows were
      freed from the film-audible gate in v7.84, but
      the inhale, the gachan and the beam voice were
@@ -12030,7 +12021,7 @@ function gzActUpdate(dt){
      was judged audible -- and a film that reports
      unmuted/playing yet reaches the ear silent (iOS
      session) took the whole cue chain with it, which
-     is exactly the silence Shoma reported. The app
+     is exactly the silence 本人 reported. The app
      clips are clipped from that same film and
      phase-locked to it, so they now always sound;
      an audible film only reinforces them. No cue
@@ -12057,7 +12048,7 @@ function gzActUpdate(dt){
   if(ph>=GZ_BEAM.hold&&!gz.snapped){
    gz.snapped=true;
    gz.shake=Math.min(2.2,gz.shake+1.05);
-   /* v6.42: the gachan clipped from Shoma's video -- the
+   /* v6.42: the gachan clipped from 本人の video -- the
       low impact as every fin slams back at once. The
       layered crash/step stay underneath as weight, and
       as the whole sound if the clip cannot be fetched. */
@@ -12079,7 +12070,7 @@ function gzActUpdate(dt){
   if(ph>=GZ_BEAM.fire&&!gz.beamSounded){
    /* v6.13: the arch-to-hunch snap lands in the ground */
    gz.shake=Math.max(gz.shake,0.45*gzScreenVol(gz.x,gz.y));
-   /* v6.42: the beam sound clipped from Shoma's video,
+   /* v6.42: the beam sound clipped from 本人の video,
       trimmed to the fire->tail span so it runs until
       the last of the stream reaches the target; the old
       beam sample is the fallback, and if neither has
@@ -12146,7 +12137,7 @@ function gzActUpdate(dt){
     gz.beamVoice=null;
    }
   }
-  /* v7.55 (Shoma 2026-12-17 11:39): the two-stage
+  /* v7.55 (2026-12-17 11:39): the two-stage
      shot only exploded after the second stage had
      finished firing, because stretching the emission
      shifted boom with it. The first stage is a
@@ -12349,7 +12340,7 @@ function gzBlastCol(age,stops,alpha){
 /* v5.94: cap centre height over the blast timeline --
    born inside the fireball, then rises slowly and hangs */
 function gzCapZ(age,baseZ){
- return baseZ+25+280*smooth01((age-1.0)/9.0); /* half size (Shoma 2026-12-17 15:38) */
+ return baseZ+25+280*smooth01((age-1.0)/9.0); /* half size (2026-12-17 15:38) */
 }
 function gzFirePoint(x,y,z){
  var s=proj(x,y,z);
@@ -12359,17 +12350,17 @@ function gzFirePoint(x,y,z){
   s[1]-=z*cam.zoom;
  return s;
 }
-/* v5.94 (Shoma 14:39): the impact core blows out white,
+/* v5.94 (14:39): the impact core blows out white,
    drawn on the label layer over the town and the name
    plates; the layer is cleared every frame so no white
    can be left behind.
-   v6.56 (Shoma 22:54): the town-wide white film is gone
+   v6.56 (22:54): the town-wide white film is gone
    ("昼のようではない。白身がかかってるだけこれは").
    The flash now removes the night in cityEnv() itself,
    so streets, roofs and walls render in their daylight
    colours with daylight shading for an instant, then
    the fireball light takes over as darkness returns. */
-/* v6.57 (Shoma 23:02): blue-white light must not be
+/* v6.57 (23:02): blue-white light must not be
    drawn as shapes -- no stacked circles, thick hard
    strokes or irregular polygons with a visible edge.
    Real light falls off smoothly and has no boundary.
@@ -12433,7 +12424,7 @@ function gzDrawFlash(){
   var p=gzFire[i];
   if(p.kind!=="flash"||p.life<0)continue;
   var t=p.life;
-  /* v6.56 (Shoma 22:54): no white film over the town.
+  /* v6.56 (22:54): no white film over the town.
      The flash lifts the night itself in cityEnv(), so
      the town is drawn in daylight colours and shading;
      only the impact core below stays white. */
@@ -12449,7 +12440,7 @@ function gzDrawFlash(){
   gzFlashBlob(s[0],s[1],cr*0.45,cr*0.37,seed+101,ca);
  }
 }
-/* v5.99 (Shoma 2026-12-15 15:07): explosion and mushroom
+/* v5.99 (2026-12-15 15:07): explosion and mushroom
    cloud rebuilt from grain, smoke and dust. No filled or
    stroked ellipse, no disc, no radial-gradient ball: every
    puff is an irregular seeded blob with ash/cinder grain,
@@ -12477,7 +12468,7 @@ function gzSmokePath(cx,cy,rx,ry,seed){
  }
  ctx.closePath();
 }
-/* v6.62 (Shoma 23:37): the mushroom cloud read as an
+/* v6.62 (23:37): the mushroom cloud read as an
    assembly of flat shapes -- cheap and false. Root
    cause: every puff was one uniformly filled irregular
    polygon with a hard edge. Smoke is now a density
@@ -12591,7 +12582,7 @@ function gzSmokeBlob(cx,cy,rx,ry,seed,alpha,rgb,grain,light){
  }
  ctx.restore();
 }
-/* v6.84 (Shoma 09:40 screenshot): "the fire, this
+/* v6.84 (09:40 screenshot): "the fire, this
    is not it" -- white needles leaning diagonally.
    Cause: a narrow teardrop sprite (width 0.16 at
    the top) stretched to nearly twice its height,
@@ -12650,7 +12641,7 @@ function gzFlameSpriteMake(){
 }
 function gzFlameTongues(cx,cy,rx,ry,seed,alpha,count,blast){
  if(alpha<=0.01)return;
- /* v6.92 (Shoma 10:16): the flame material is not good
+ /* v6.92 (10:16): the flame material is not good
     -- except at the explosion, where the round shape
     reads as a blast. The repeated lobed sprite made
     every building fire a flat yellow disc, and a town
@@ -12701,7 +12692,7 @@ function gzFlameTongues(cx,cy,rx,ry,seed,alpha,count,blast){
  count=count||7;
  var tNow=(typeof performance!=="undefined"?
    performance.now()/1000:0);
- /* v6.90 (Shoma 10:04 screenshot): the aspect cap
+ /* v6.90 (10:04 screenshot): the aspect cap
     plus seven broad sprites turned building fire
     into a flat pancake ~6x wider than tall. The
     requested height is honoured now and tongues
@@ -12778,7 +12769,7 @@ function gzDrawFireParticle(p){
   var seed=(p.seed==null?((p.x||p.ox||0)*12.3+(p.y||p.oy||0)*7.7)
                         :p.seed*997.3);
   if(p.kind==="swell"||p.kind==="splash"||p.kind==="ripple"){
-   /* v6.61 (Shoma 23:26): ripples and spray. A ripple
+   /* v6.61 (23:26): ripples and spray. A ripple
       is several broken foam fronts expanding at
       different rates and thinning as they go -- never
       one clean ellipse. Spray is droplets on ballistic
@@ -12798,7 +12789,7 @@ function gzDrawFireParticle(p){
    var sp2=gzFirePoint(p.x,p.y,p.z+2);
    var squash=viewMode==="top"?0.92:0.42;
    function rippleFront(rad,alpha,width,sd){
-    /* v6.66 (Shoma 06:34): the ripple was still a ring
+    /* v6.66 (06:34): the ripple was still a ring
        of white dashes -- a shape laid on the water.
        A ripple is the surface itself moving: a soft
        wash of churned foam that spreads and thins, a
@@ -13041,12 +13032,12 @@ function gzDrawFireParticle(p){
      "232,218,192",0.8);
    }
   }else if(p.kind==="ball"){
-   /* v6.46 (Shoma 21:50): the blast still read small --
+   /* v6.46 (21:50): the blast still read small --
       fireball radius was ~2.6 tiles against a 5.4-tile
       destruction radius. Ball, ground light, shockwave
       disc, flash core and cap are now scaled so the
       visible explosion covers the ground it destroys.
-      v6.45 (Shoma 21:47): after the white flash there
+      v6.45 (21:47): after the white flash there
       must be a great explosion that itself glows --
       before, the ball was small, translucent and
       swallowed by the flash and the cap, so it read as
@@ -13085,7 +13076,7 @@ function gzDrawFireParticle(p){
     gzSoftGlow(ctx,bs[0],bs[1],br*1.45,br*1.22,
      "255,242,196",0.32*glowA);
    }
-   /* v6.81 (Shoma 09:16, screenshots: "これひどすぎ"
+   /* v6.81 (09:16, screenshots: "これひどすぎ"
       / "もっと凝って"): the layered-ellipse mushroom
       read as a cartoon umbrella. Fireball, stem and
       cap are now masses of the density-smoke sprite
@@ -13267,7 +13258,7 @@ function gzDrawFire(filter){
 }
 function gzMouthScreen(exit){
  /* v5.83: the origin is the MOUTH, projected exactly like
-    the body P() including roll. v5.90 (Shoma 14:14): it
+    the body P() including roll. v5.90 (14:14): it
     sat ON the snout and looked pasted on. The origin is
     now INSIDE the mouth cavity, behind the fangs, so the
     shaft is born in the throat and emerges between the
@@ -13287,7 +13278,7 @@ function gzMouthScreen(exit){
  var local=exit?[0.72,0,2.02-jawExtra*0.12]
                :[0.60,0,2.04-jawExtra*0.10];
  var p=gzHeadPoint(local,pose);
- /* v7.15 (Shoma 14:38): in the street view the beam
+ /* v7.15 (14:38): in the street view the beam
     did not look born from the mouth. The mouth bob
     was its own formula, missing the gachan dip,
     sink and sway the body uses, so the root floated
@@ -13340,7 +13331,7 @@ function gzDrawBeam(){
   gz.beamHeliCounter&&typeof gzHeli!=="undefined"&&
   Math.hypot(gzHeli.x-sx,gzHeli.y-sy)<3.2&&
   Math.abs((elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt)-hitZ)<90);
- /* v7.15 (Shoma 14:38, 14:54): in the first-person /
+ /* v7.15 (14:38, 14:54): in the first-person /
     heli view the shaft did not read as born from the
     mouth. Screen-space interpolation mouth->hit is
     wrong under perspective -- when the target is
@@ -13372,7 +13363,7 @@ function gzDrawBeam(){
      blen=Math.hypot(bdx,bdy)||1,
      bpx=-bdy/blen,bpy=bdx/blen;
  var exitDist=Math.hypot(exit[0]-mouth[0],exit[1]-mouth[1]);
- /* v6.82 (Shoma 09:21): "no liquid feel, it is just
+ /* v6.82 (09:21): "no liquid feel, it is just
     a rod." Measured off the film beam (22-24s): a
     white core inside a cyan sheath whose diameter
     swells and necks as material pulses travel down
@@ -13529,7 +13520,7 @@ function gzDrawBeam(){
   }
  }
  ctx.shadowBlur=0;
- /* v5.99 (Shoma 15:13): droplet particles removed */
+ /* v5.99 (15:13): droplet particles removed */
  if(grow<1){
   gzSoftGlow(ctx,tip[0],tip[1],TW()*0.62,TW()*0.46,
    "150,214,255",0.55*fade);
@@ -13564,7 +13555,7 @@ function gzDrawMouthGlow(){
   gzSoftGlow(ctx,cx,cy,rx*1.25,ry*1.25,"235,250,255",alpha*0.85);
  }
  if(ph>=GZ_BEAM.fin&&ph<GZ_BEAM.hold){
-  /* v6.61 (Shoma 23:29): during the inhale the inside
+  /* v6.61 (23:29): during the inhale the inside
      of the mouth itself glows, and because it glows
      the air being drawn in becomes visible -- motes
      and wisps of atmosphere spiral in from around
@@ -13586,7 +13577,7 @@ function gzDrawMouthGlow(){
    TW()*(0.42+0.62*inhale),"120,205,255",0.20*inhale*flick);
   gzSoftGlow(ctx,exit[0],exit[1],TW()*(0.30+0.42*inhale),
    TW()*(0.23+0.32*inhale),"210,242,255",0.30*inhale*flick);
-  /* v6.82 (Shoma 09:23): the atmosphere being sucked
+  /* v6.82 (09:23): the atmosphere being sucked
      in was hard to see. Long spiral streamlines now
      converge on the mouth from well out around the
      head, brightening and accelerating inward, on
@@ -13746,7 +13737,7 @@ function gzUpdate(dt){
   }
  }
  if(gz.mode==="absent"){
-  /* Shoma 2026-12-18 10:43: automatic Godzilla
+  /* 2026-12-18 10:43: automatic Godzilla
      occurrence is OFF for now. He starts only from
      the left event button (full omen process), and
      never overlaps the Loki event. */
@@ -13767,10 +13758,10 @@ function gzUpdate(dt){
  var foe=(gz.mode==="walk"||gz.mode==="approach")?kaijuFoe(gz):null;
  if(typeof gzWada!=="undefined"&&gzWada.active)foe=null;
  var target=foe?[foe.x,foe.y]:gzWay[Math.min(gz.wi,gzWay.length-1)];
- /* v6.68 (Shoma 07:29-07:30, film frame): in
+ /* v6.68 (07:29-07:30, film frame): in
     Godzilla-1.0 he chases the Shinsei-maru with face
     and dorsal fins out of the sea, Jaws-like.
-    v6.78 (Shoma 08:47): "from under the ship,
+    v6.78 (08:47): "from under the ship,
     gabutto" -- the chase no longer breaks off at
     7 tiles. He runs the ship down, dives under the
     hull and bites it from below (gzShipBiteEnv),
@@ -13880,7 +13871,7 @@ function gzUpdate(dt){
      gzOffshore(_chase.x,_chase.y));
     _chase.chaseHx=_esc.x;_chase.chaseHy=_esc.y;
     _chase.ang=Math.atan2(_esc.y,_esc.x);
-    /* v6.68 (Shoma 07:31): at the same time, the film
+    /* v6.68 (07:31): at the same time, the film
        ship-chase scene plays in the video player.
        v6.74: slaved to the chase clock, so a load lag
        seeks the film to where the chase already is.
@@ -13947,15 +13938,15 @@ function gzUpdate(dt){
   }
   return;
  }
- /* v5.90 (Shoma 14:12): no more comical trot. He walks
+ /* v5.90 (14:12): no more comical trot. He walks
     slowly, stamping his weight down.
-    v5.91 (Shoma 14:26): still too fast -- in the film a
+    v5.91 (14:26): still too fast -- in the film a
     step takes about 1.5-2s, and the approach/foe speeds
     were landing a foot every 1.5-1.8s. With the 0.78-tile
     stride: approach/leave and foe advance 0.39 tiles/s
     (2.0s per step), town walk 0.30 (2.6s per step). No
     mode steps faster than the film's interval.
-    v5.92 (Shoma 14:31): still too fast -- 1.5x slower
+    v5.92 (14:31): still too fast -- 1.5x slower
     again. Approach/leave/foe 0.26 tiles/s (3.0s per
     step), town walk 0.20 (3.9s per step); the turn rate
     scales with it so he does not pivot faster than he
@@ -13964,7 +13955,7 @@ function gzUpdate(dt){
  var speed=gz.act!=="none"?0:((gz.mode==="approach"||gz.mode==="leave")?0.52:(foe?0.52:0.40)); /* v6.41: double size, same step interval */
  if((gz.heliStage||0)===1)speed=0; /* planted, glaring */
  else if((gz.heliStage||0)>=3&&d<5.5)speed=0;
- /* v6.65 appearance sequence (Shoma 06:14): fins
+ /* v6.65 appearance sequence (06:14): fins
     surface far offshore and hold; the helicopter
     comes and lights them; a pause; only then does
     he swim for the coast. Timeout so a lost
@@ -13975,7 +13966,7 @@ function gzUpdate(dt){
   if(gz.appearT>75)gz.appearHold=0; /* v6.82: hard cap, never trapped offshore */
   if(gz.appearHold<=0){
    gz.appearHold=0;
-   /* v6.69 (Shoma 07:54): he starts to swim for the
+   /* v6.69 (07:54): he starts to swim for the
       coast and the sea heaves -- the tsunami warning
       goes out as he swims. The emergency broadcast
       waits until he has landed (07:53). */
@@ -13990,7 +13981,7 @@ function gzUpdate(dt){
  if(gz.landed===false&&(gz.swimAmt||0)>0.2)
   speed=Math.max(speed,0.85); /* v6.82: swimming advance must read */
  if(gz._shipChaseSpeed)speed=Math.max(speed,gz._shipChaseSpeed);
- /* v7.37 (Shoma 2026-12-17 00:08): face out to torso
+ /* v7.37 (2026-12-17 00:08): face out to torso
     up was too fast -- slower reads as a giant. The
     advance itself eases down through the underwater
     switch (0.85 -> 0.34 tiles/s) and stays slow while
@@ -14016,14 +14007,14 @@ function gzUpdate(dt){
   else if(gzWada.phase!=="plan")speed=0;
  }
  if(foe&&d<=5.2)speed=0; /* in range: stand and fight */
- /* v5.97 (Shoma 14:51): during the 20s charge he kept
+ /* v5.97 (14:51): during the 20s charge he kept
     turning toward his next waypoint, so by firing time
     his body no longer faced the beam target and the
     shaft emerged from behind/under him. While the beam
     act runs he turns ONLY toward the target, slowly,
     so mouth, body axis and shaft stay one line. */
  if(gz.act==="beam"){
-  /* v7.12 (Shoma 13:31): not just the neck -- the
+  /* v7.12 (13:31): not just the neck -- the
      whole body turns to face the shot. The v6.22
      side-shot kept the body on its route and yawed
      only the head up to ~59 degrees, which read as
@@ -14051,7 +14042,7 @@ function gzUpdate(dt){
   /* v6.61: wading wake -- the body pushing through
      the bay leaves expanding broken ripples behind
      it, and spray where the legs churn */
-  /* v6.62 (Shoma 23:51): the tail tip never lies buried
+  /* v6.62 (23:51): the tail tip never lies buried
      in rubble -- rubble is nothing to that tail. As it
      drags through, it sweeps the rubble aside flat,
      throwing debris, and the ground behind him is
@@ -14068,7 +14059,7 @@ function gzUpdate(dt){
     var rub=gzRubble[tk];
     /* the roaring tail also re-hits houses already
        knocked down or trampled: what is left of them
-       is swept away and blown off (Shoma 23:53) */
+       is swept away and blown off (23:53) */
     var ta=tile(Math.floor(txx),Math.floor(tyy));
     if(ta&&ta.b){
      var thit=gzHit[tk];
@@ -14114,7 +14105,7 @@ function gzUpdate(dt){
    var _wt2=tile(Math.floor(gz.x),Math.floor(gz.y));
    if(_wt2&&(_wt2.t==="sea"||_wt2.t==="shore")){
     var _swimW=(gz.swimAmt||0)>0.2;
-    /* v6.66 (Shoma 06:47): swimming is quiet, like a
+    /* v6.66 (06:47): swimming is quiet, like a
        shark's fin approaching -- only the small wake
        where the fin row cuts the surface. That silence
        is what makes the landfall impact huge. */
@@ -14134,7 +14125,7 @@ function gzUpdate(dt){
     walking -- gait phase, sway and footplants all
     stop; the swim undulation (projectInto) moves
     him instead.
-    v7.50 (Shoma 2026-12-17 11:15 "he slides without
+    v7.50 (2026-12-17 11:15 "he slides without
     moving his legs"): the gate was swimAmt, which
     the draw step derives from sink with heavy
     inertia (v7.37 tau 1.2s). Long after the torso
@@ -14156,7 +14147,7 @@ function gzUpdate(dt){
  var _gaitAmt=gz.landed!==false?1:
   ((gz.landModelAmt||0)<1?0:
    smooth01((1.15-(gz.sink||0))/0.40));
- /* v7.59 (Shoma 2026-12-17 11:38 video: he is gunyo-gunyo in
+ /* v7.59 (2026-12-17 11:38 video: he is gunyo-gunyo in
     the shallows): v7.50 correctly let the LEGS start before
     they broke the surface, but the same amount also drove
     trunk roll, head/neck sway, arm swing and the tail spine
@@ -14198,33 +14189,33 @@ function gzUpdate(dt){
   gzRoarOnce(true); /* one last roar before he goes */
  }
  if(gz.mode!=="leave"){
-  /* v6.65 (Shoma 06:15): landfall -- the moment his
+  /* v6.65 (06:15): landfall -- the moment his
      feet reach the shore, the Suite starts (roar
      still lands ~7s after the music actually plays,
      via gzThemeStart). */
   if(gz.landed===false&&
      !(typeof gzWada!=="undefined"&&gzWada.active)){
    gzThemePrime(); /* ready before the shoreline */
-   /* v6.75 (Shoma 08:32-08:33): the music starts as
+   /* v6.75 (08:32-08:33): the music starts as
       he rises; the emergency broadcast still waits
       for landfall below.
-      v6.87 (Shoma 09:55-09:56): the shallows lift
+      v6.87 (09:55-09:56): the shallows lift
       him much earlier, so rising (back and shoulders
       out, on his way to walking the shallows) now
       begins around 7 rows offshore, not at the
       shoreline.
-      candidate (Shoma 2026-12-16 21:18): rising
+      candidate (2026-12-16 21:18): rising
       moved 5.6 rows further out, so the music starts
       at 12.8 rows (~640m), just before the back and
       shoulders surface at ~12.6 rows (~630m).
-      v7.86 (Shoma 2026-12-17 15:38): that still read a
+      v7.86 (2026-12-17 15:38): that still read a
       bit late -- by 5s after he raises his body and
       starts walking the theme must already be playing.
       Simulated with the rise speed cap + sink inertia,
       12.8 rows is only ~2.6s before full gait, so any
       device start delay / quiet intro eats the margin.
       Music started at 14.4 rows (~720m), ~7.3s
-      before full gait. v7.102 (Shoma 2026-12-17
+      before full gait. v7.102 (2026-12-17
       16:55): that was ~3s too early -- the theme
       should start once the body has properly come
       out of the sea. Trigger moved to 13.4 rows
@@ -14239,7 +14230,7 @@ function gzUpdate(dt){
    var _lt=tile(Math.floor(gz.x),Math.floor(gz.y));
    if(_lt&&_lt.t!=="sea"){
     gz.landed=true;gz.landT=0;gz.reported=true;
-    /* v7.14 (Shoma 14:01): no omniscient narrator log.
+    /* v7.14 (14:01): no omniscient narrator log.
        What reaches the screen is what people and the
        news would actually say. */
     msg="速報「巨大生物が沿岸部に上陸しました。直ちに避難してください」";
@@ -14255,7 +14246,7 @@ function gzUpdate(dt){
      seed:rnd(),strength:1.0,scale:3.4});
     gz.shake=Math.min(2.8,(gz.shake||0)+1.1);
     gzAppearanceAudio();
-    /* v6.69 (Shoma 07:53): the emergency broadcast
+    /* v6.69 (07:53): the emergency broadcast
        (radio breaking news, "東京湾から上陸した
        巨大生物が…") goes out only once he has
        landed, together with the music. */
@@ -14282,7 +14273,7 @@ function gzUpdate(dt){
  }
 }
 
-/* v6.60 (Shoma 2026-12-15 23:14): at night Godzilla is
+/* v6.60 (2026-12-15 23:14): at night Godzilla is
    pitch black and unreadable, so a helicopter is
    dispatched a little after he appears, flies in and
    holds a searchlight on him. The helicopter and its
@@ -14299,12 +14290,12 @@ function gzUpdate(dt){
 var gzHeli={wait:0,t:-1,x:0,y:0,alt:0,ang:0,beam:0,depart:0,
  state:"off",hp:100,spin:0,spinV:0,vx:0,vy:0,vz:0,roll:0,
  smokeT:0,hitKey:"",replaceIn:0,cause:"",bank:0,pitchF:0};
-/* v7.22 (Shoma 18:14): three helicopters, not one.
+/* v7.22 (18:14): three helicopters, not one.
    gzHeli stays the lead / rideable machine; two wingmen
    hold station on his flanks with their own searchlights,
    can be shot down by the same physical hazards, and a
    replacement arrives about three minutes after a loss. */
-/* v7.96 (Shoma 2026-12-17 16:41): after landfall the
+/* v7.96 (2026-12-17 16:41): after landfall the
    helicopters keep coming -- near, middle and far.
    The first two wingmen fly the old duty (unlock -1);
    the rest are dispatched one by one as landT grows,
@@ -14327,7 +14318,7 @@ var gzHelis=gzHeliFleet.map(function(f,i){
   rad:f[1],altT:f[2],unlock:f[3],bank:0,pitchF:0,
   aimX:null,aimY:null,aimZ:205,cause:""};
 });
-/* v7.99 (Shoma 2026-12-17 16:48): Tokyo has
+/* v7.99 (2026-12-17 16:48): Tokyo has
    helicopters in the sky on an ordinary day too.
    Four civilian machines (news / police / tour /
    transport) fly their own loops over the city and
@@ -14554,21 +14545,21 @@ function gzHelisUpdate(dt,want,investigating){
   if(!want&&d<2){h.t=-1;h.wait=0;h.beam=0;h.state="off";}
  });
 }
-/* v6.61 (Shoma 23:27): the helicopter can be lost.
+/* v6.61 (23:27): the helicopter can be lost.
    A direct beam hit or a blast core blows it apart
    in the air; roar shock, tail sweep, claw/bite/ram
    reach and blast edges damage it until it loses
    control, spins down trailing smoke and fire, and
    explodes where it lands -- splash and ripples if
    that is Tokyo Bay, a fireball and scorch on land.
-   v7.21 (Shoma 18:00): nothing else brings it down.
+   v7.21 (18:00): nothing else brings it down.
    The old rare random failure is gone -- it falls
    only when something physically hits it.
    A replacement is dispatched after
    a longer lag. Sounds are the real crash/explosion
    samples already in the app, never synthesised. */
 function gzHeliBoom(x,y,alt,big){
- /* v7.22 (Shoma 18:17): "didn't feel the explosion".
+ /* v7.22 (18:17): "didn't feel the explosion".
     A white flash core, a bigger fireball, a shock ring,
     burning debris thrown out, a lingering smoke/fire
     column over the wreck, and a hard shake through the
@@ -14638,10 +14629,9 @@ function gzHeliDamage(amount,cause,explodeNow){
     swatted, does not fail, and no blast reaches it */
  if(typeof gz!=="undefined"&&gz.landed===false)return;
  gzHeli.hp-=amount;
- /* v7.21 (Shoma 18:00): a hit must read as a hit --
+ /* v7.21 (18:00): a hit must read as a hit --
     fire, smoke, a shake through the airframe, never a
-    silent fall out of the sky. v7.185 (Shoma
-    2026-12-18 00:05): no play-by-play narration in the
+    silent fall out of the sky. v7.185 (2026-12-18 00:05): no play-by-play narration in the
     bottom bar; what people and the news say, and
     direct operation feedback, are what reach the bar. */
  if(amount>=6){
@@ -14685,14 +14675,14 @@ function gzHeliPresent(){
 function gzHeliUpdate(dt){
  gzAmbientHelisUpdate(dt);
  var env=cityEnv();
- /* v6.69 (Shoma 07:53): no emergency broadcast while
+ /* v6.69 (07:53): no emergency broadcast while
     he is still swimming -- it waits for landfall. */
- /* v6.65 (Shoma 06:14): at the first appearance the
+ /* v6.65 (06:14): at the first appearance the
     helicopter comes out to the surfacing dorsal fins
     whatever the hour; after he lands it is the night
     searchlight duty as before. */
  var investigating=gzHeliPresent()&&(gz.swimAmt||0)>0.2;
- /* v6.70 (Shoma 08:04): the helicopter came far too
+ /* v6.70 (08:04): the helicopter came far too
     soon. First a ship's crew spots the fins, then
     they report it, and only a while after that does
     the helicopter fly in from far away. */
@@ -14700,18 +14690,18 @@ function gzHeliUpdate(dt){
   if(gz.broadcastPending&&!gz.discovered&&(gz.appearT||0)>=16)gz.discovered=true;
   if(gz.discovered&&!gz.reported&&(gz.appearT||0)>=28)
    gz.reported=true;
-  /* v6.80 (Shoma 09:06): the crew and the JMSDF panic,
+  /* v6.80 (09:06): the crew and the JMSDF panic,
      in their own words -- discovery, disbelief, the
      report, the scramble, confirmation. Nobody knows
      a name for it yet; it is an unidentified giant
      creature until long after landfall. */
-  /* v6.81 (Shoma 09:11): endless variations, random
+  /* v6.81 (09:11): endless variations, random
      every time -- each beat of the exchange has many
      wordings and one is picked at random per
      appearance, so the combination is effectively
      never the same twice. */
   if(!gz._dlgPick){
-   /* v6.94 (Shoma 10:36): the recognition arc must
+   /* v6.94 (10:36): the recognition arc must
       not be skipped -- first a giant OBJECT (a row of
       dark protrusions, reef / wreckage / structure),
       then a life sign is detected (rhythmic sonar /
@@ -14877,13 +14867,13 @@ function gzHeliUpdate(dt){
   }
   gz._dlgI=_di;
  }
- /* v6.74 (Shoma 08:20): stop the helicopter tracking
+ /* v6.74 (08:20): stop the helicopter tracking
     him from the very start. The night-duty branch let
     it dispatch before anyone had seen him, and a
     helicopter left over from before kept tracking.
     Now: no helicopter until the ship's crew has
     spotted him and reported it, whatever the hour. */
- /* v7.96 (Shoma 16:41): once he is ashore the response
+ /* v7.96 (16:41): once he is ashore the response
     keeps building whatever the hour -- near, middle and
     far helicopters are dispatched in turn (gzHeliFleet),
     not only the night searchlight duty. */
@@ -14893,7 +14883,7 @@ function gzHeliUpdate(dt){
   investigating||landedDuty);
  gzHelisUpdate(dt,want,investigating);
  if(gzHeli.t<0){
-  /* the time lag (v6.76, Shoma 08:41: discovery,
+  /* the time lag (v6.76, 08:41: discovery,
      report and the Self-Defense Force arrival were
      all too fast): fins surface, ~16s to discovery,
      ~28s to the report, dispatch ~16s after that,
@@ -14904,7 +14894,7 @@ function gzHeliUpdate(dt){
    gzHeli.state="fly";gzHeli.hp=100;gzHeli.spin=0;gzHeli.spinV=0;
    gzHeli.vx=gzHeli.vy=gzHeli.vz=0;gzHeli.roll=0;gzHeli.hitKey="";
    gzHeli.patrol=false;gzHeli.patrolRoute=null;
-   /* v6.76 (Shoma 08:42): why was it coming from
+   /* v6.76 (08:42): why was it coming from
       over the sea? It is dispatched from land --
       it starts well inland, crosses the coast and
       flies out over the bay to the fins. */
@@ -14966,7 +14956,7 @@ function gzHeliUpdate(dt){
     else if(bd<9)gzHeliDamage(62,"blast-edge",false);
    }
   }
-  /* v6.62 (Shoma 23:40): a helicopter that comes too
+  /* v6.62 (23:40): a helicopter that comes too
      close can be swatted down by the tail -- not
      often, but by chance. The risk grows the closer
      and the longer it lingers inside tail reach on
@@ -15002,7 +14992,7 @@ function gzHeliUpdate(dt){
       gz.actPhase>0.7&&gz.actPhase<1.2&&dist<6.2)
     gzHeliDamage(66,gz.act,false);
   }
-  /* v7.21 (Shoma 18:00): the random in-flight failure
+  /* v7.21 (18:00): the random in-flight failure
      that dropped it with no warning and no hit is
      removed. Beam, blast, roar, tail and close
      attacks above are the only ways down. */
@@ -15040,12 +15030,12 @@ function gzHeliUpdate(dt){
   }
  }
  var dx=tx-gzHeli.x,dy=ty-gzHeli.y,d=Math.hypot(dx,dy);
- /* v6.70 (Shoma 08:03): it moved far too fast --
+ /* v6.70 (08:03): it moved far too fast --
     slowed toward a real helicopter's pace */
  var spd=gzHeli.depart>0?4.2
   :(gzHeli.patrol&&!want)?2.6
   :Math.min(investigating?3.4:2.8,0.45+d*0.30);
- /* v7.21 (Shoma 18:00-18:01): the left lever moves
+ /* v7.21 (18:00-18:01): the left lever moves
     it relative to where he is looking (WASD too), the
     right lever climbs and sinks. 2026-12-18 05:24:
     that is only while a lever/key is actually held --
@@ -15074,7 +15064,7 @@ function gzHeliUpdate(dt){
   gzHeli.y=Math.max(-14,Math.min(H-1,
    gzHeli.y+gzHeli.pvy*dt));
   gzHeli.ang=_yaw;
-  /* v7.22 (Shoma 18:16): manual flight slid flat like a
+  /* v7.22 (18:16): manual flight slid flat like a
      drone. The airframe now banks into lateral movement
      and pitches nose-down accelerating forward, nose-up
      braking/reversing, easing like a real helicopter. */
@@ -15153,13 +15143,13 @@ function gzHeliUpdate(dt){
  /* the lamp comes on as it closes in, not from afar */
  var _hd=Math.hypot(gzHeli.x-gz.x,gzHeli.y-gz.y);
  var near=1-Math.min(1,Math.max(0,(_hd-9)/10));
- /* v7.21 (Shoma 17:58): riding in it, the lamp is on
+ /* v7.21 (17:58): riding in it, the lamp is on
     and it lights where he is looking (aim below) */
  gzHeli.beam+=(((heliViewOn())?1
    :(gzHeli.depart>0||(gzHeli.patrol&&!want))?0
    :near*near)-
   gzHeli.beam)*Math.min(1,dt*1.6);
- /* v6.62 (Shoma 23:51): the searchlight does not stay
+ /* v6.62 (23:51): the searchlight does not stay
     glued to Godzilla. The operator tracks him most of
     the time, but when the machine repositions the beam
     swings with the movement and rakes the ground ahead,
@@ -15190,7 +15180,7 @@ function gzHeliUpdate(dt){
   var desZ=(investigating?55:205)
    +(4-(investigating?55:205))*amt;
   if(heliViewOn()){
-   /* v7.21 (Shoma 17:58): the searchlight follows the
+   /* v7.21 (17:58): the searchlight follows the
       eyes. Aim where the look ray (yaw/pitch) meets
       the ground; looking level or up, it reaches out
       ahead instead. desZ keeps the house convention:
@@ -15224,7 +15214,7 @@ function gzHeliUpdate(dt){
   gzHeli.aimZ+=(desZ-gzHeli.aimZ)*lag;
  })();
  /* fins confirmed by the searchlight */
- /* v6.82 (Shoma 09:27): he never advanced in the
+ /* v6.82 (09:27): he never advanced in the
     sea. Root cause: broadcastPending stayed true
     until landfall, so this confirmation re-armed
     appearHold=7 EVERY FRAME and the countdown in
@@ -15235,10 +15225,10 @@ function gzHeliUpdate(dt){
      (gzHeli.aimY==null?gz.y:gzHeli.aimY)-gz.y)<7){
   gz.broadcastPending=false;
   /* a held beat under the searchlight, then he
-     starts to swim for the coast (Shoma 06:14);
+     starts to swim for the coast (06:14);
      the tsunami warning goes out as he swims and
      the emergency broadcast only after landfall
-     (Shoma 07:53-07:54) */
+     (07:53-07:54) */
   gz.appearHold=7;
  }
  if(gzHeli.depart>7){gzHeli.t=-1;gzHeli.wait=0;gzHeli.beam=0;}
@@ -15257,7 +15247,7 @@ function gzHeliLampModel(){
   ay:(-gz.hy*adx+gz.hx*ady)/GZ_SIZE,
   az:(gzHeli.aimZ==null?205:gzHeli.aimZ)/64/GZ_SIZE};
 }
-/* v6.65 (Shoma 06:22): "the helicopter light is
+/* v6.65 (06:22): "the helicopter light is
    wrong" -- a hard-edged translucent trapezoid laid
    OVER Godzilla, washing him uniformly white, with a
    floating disc for the lamp. Light is not a shape:
@@ -15280,7 +15270,7 @@ function gzHeliLightDraw(){
   aim=[hp[0]+Math.cos(gzHeli.spin)*tw*4.5,
        hp[1]+Math.abs(Math.sin(gzHeli.spin))*tw*3.2];
  }
- /* v6.80 (Shoma 09:07 screenshot): the beam read as a
+ /* v6.80 (09:07 screenshot): the beam read as a
     thin line -- the stroke core accumulated along the
     centre while its gaussian halo was too faint to see.
     No stroke at all now: a cone of overlapping soft
@@ -15311,7 +15301,7 @@ function gzHeliDraw(h){
  if(h.t<0)return;
  var hp=proj(h.x,h.y,
   elevAt(h.x,h.y)+h.alt);
- /* v7.283 (Shoma 11:52 screenshots): in street/heli view
+ /* v7.283 (11:52 screenshots): in street/heli view
     TW() is Godzilla's actor scale, not this machine's.
     When Godzilla was near/behind the eye that scale blew
     up and another helicopter filled the sky; a machine
@@ -15374,7 +15364,7 @@ function gzHeliDraw(h){
  ctx.rotate(_bank*0.85);
  ctx.translate(-cxp,-cyp);
  cyp+=_pitch*s*0.55;
- /* v7.175 (Shoma 2026-12-17 23:44): the machine was a
+ /* v7.175 (2026-12-17 23:44): the machine was a
     flat ellipse body, a line tail and line skids in raw
     hex, so at night it was a pale oval with floating
     dots -- the same fault as the trees. It is now a
@@ -15437,7 +15427,7 @@ function gzHeliDraw(h){
  var glassDeep=shade("#33505f",1.05);
  var stripeCol=shade(heliCivil?"#b33a3a":"#c8cfd4",1.02);
  var panelCol=shade("#2c343d",1.0);
- /* v7.171 (Shoma 2026-12-17 23:32): only while the
+ /* v7.171 (2026-12-17 23:32): only while the
     heli-view button has armed selection, the rideable
     machine's whole outline glows so he can find where
     it is flying and tap it. v7.177: wingmen and the
@@ -15715,7 +15705,7 @@ function gzHeliDraw(h){
  ctx.fillStyle="rgba(255,250,235,0.9)";
  ctx.beginPath();ctx.arc(tailLight[0],tailLight[1],
   Math.max(0.9,tw*0.026),0,7);ctx.fill();
- /* v7.184 (Shoma 2026-12-18 00:06): the pick outline was
+ /* v7.184 (2026-12-18 00:06): the pick outline was
     ugly -- thick yellow ellipse loops (rotor ring and a
     body oval bigger than the fuselage, drawn under the
     machine with a huge shadow) floating off the shape.
@@ -15764,7 +15754,7 @@ function gzHeliDraw(h){
  ctx.restore();
 }
 
-/* v7.21 (Shoma 17:59-18:00): the helicopter's own
+/* v7.21 (17:59-18:00): the helicopter's own
    weapons, fired straight ahead from its seat --
    machine gun while the button is held, a missile
    every few seconds. Tracers and the missile fly the
@@ -15821,7 +15811,7 @@ function gzHeliFire(kind){
   +Math.cos(dir.yaw)*side;
  var oz=elevAt(gzHeli.x,gzHeli.y)+gzHeli.alt-7;
  var spd=missile?27:56;
- /* v7.260 (Shoma 2026-12-18 08:03): the pods fired
+ /* v7.260 (2026-12-18 08:03): the pods fired
     parallel to the look ray, so tracers and missiles
     ran a fixed offset beside/below the green gunsight
     and never met it. Now the shot is boresighted: find
@@ -15897,7 +15887,7 @@ function gzHeliFireMissile(){
  if(heliWeapon.mslCd>0||!heliViewOn())return;
  if(gzHeliFire("missile"))heliWeapon.mslCd=3.2;
 }
-/* v7.21 (Shoma 18:02): he recognises the machine
+/* v7.21 (18:02): he recognises the machine
    before he answers it. Stage 1: he stops, turns and
    glares at it. Stage 2: a roar straight at it.
    Stage 3: counterattack (gzActUpdate). Only then
@@ -16030,7 +16020,7 @@ function gzDrawHeliShot(sh){
 /* ---------- 3D body: shaded boxes in map space ---------- */
 var kaijuFacePool=[]; /* v5.86: one reused face list */
 function gzStreetSlim(fwdS,sideS,upS){
- /* v7.14 (Shoma 14:06 screenshot: "why is he fat?"):
+ /* v7.14 (14:06 screenshot: "why is he fat?"):
     in the low-angle view the horizontal basis came
     from a full tile at his centre while the vertical
     basis is foreshortened by looking up, and the eye
@@ -16063,7 +16053,7 @@ function gzDrawBody(beamFn){
         -0.04*Math.pow(Math.abs(Math.sin(gz.phase)),3)*gz.swayAmp
         -(gz.compress||0)*0.035+pose0.lift*0.45
         +(0.004*(pose0.idleBreath||0)-0.002)*(1-(gz.fall||0));
- /* v6.61 (Shoma 23:31): he was walking ON the sea.
+ /* v6.61 (23:31): he was walking ON the sea.
     In the bay his feet and shins are under water:
     the whole body sinks by depth (a little at the
     shore, up toward the knees offshore), easing in
@@ -16075,12 +16065,12 @@ function gzDrawBody(beamFn){
   var target=0;
   if(_st&&_st.t==="shore")target=0.04; /* v6.84: 0.12 culled the low tail */
   else if(_st&&_st.t==="sea"){
-   /* v6.61 (Shoma 23:31-23:32): he comes from far out:
+   /* v6.61 (23:31-23:32): he comes from far out:
       first only the dorsal fins and the top of the head
       break the surface, then the body rises as the bay
       shallows, and near shore he simply wades. */
    var rows=gz.y-coastY(Math.floor(gz.x));
-   /* v6.65 (Shoma 06:13): "he is not swimming at all"
+   /* v6.65 (06:13): "he is not swimming at all"
       and "the body in the sea should not be visible".
       The old sink (up to 1.76) left an upright body
       drawn OVER the sea, legs and all, with a
@@ -16088,15 +16078,15 @@ function gzDrawBody(beamFn){
       the dorsal row breaks the surface, faces below
       the waterline are not drawn at all (see the face
       loops), and the tail undulates side to side. */
-   /* v6.70 (Shoma 08:02): the whole body was out
+   /* v6.70 (08:02): the whole body was out
       of the sea -- unsightly. Sink far enough that
       the back skin stays under; only the dorsal
       plates and the face break the surface. */
-   /* v6.86 (Shoma 09:52): switching models after the
+   /* v6.86 (09:52): switching models after the
       body has broken the surface exposes the parts
       the swim model never had. So the switch happens
       UNDER WATER, before the rise.
-      v6.87 (Shoma 09:55-09:56): the bay shallows as
+      v6.87 (09:55-09:56): the bay shallows as
       he nears the coast, so waiting until the
       shoreline to stand and walk read wrong. The
       whole sequence moves seaward: from ~12.4 rows
@@ -16117,7 +16107,7 @@ function gzDrawBody(beamFn){
       shoreline. The rear plates submerge during
       the switch because the upright tail sits low;
       they come back up with the tail itself. */
-   /* candidate (Shoma 2026-12-16 21:18): the whole
+   /* candidate (2026-12-16 21:18): the whole
       rising sequence moves 5.6 rows (~280m) further out.
       Model switch starts ~18.0 rows (~900m), completes
       under water ~15.2 rows (~760m), back and shoulders
@@ -16129,12 +16119,12 @@ function gzDrawBody(beamFn){
    if(gz.landModelAmt<1)
     target=1.54+0.84*gz.landModelAmt;
    else
-    /* v6.90 (Shoma 10:03): the rise was still a little
+    /* v6.90 (10:03): the rise was still a little
        too slow. The shallowing curve now lifts him
        sooner (walking depth by ~5.2 rows out instead
        of ~4.6) while still meeting the deep switch
        depth exactly at 9.6 rows. */
-    /* v6.92 (Shoma 10:20): rise and start walking in the
+    /* v6.92 (10:20): rise and start walking in the
        sea EARLIER, and while he walks in the sea his feet
        stay under water -- he was walking ON the surface.
        Walking depth is now sink 0.34 (feet and shins
@@ -16143,7 +16133,7 @@ function gzDrawBody(beamFn){
        curve meets the deep switch depth at 9.6 rows. */
     target=0.34+2.04*smooth01((rows-11.2)/4.0);
    if(gz.landed)target=Math.min(target,0.34);
-   /* v6.62 (Shoma 23:41): far out he swims with only
+   /* v6.62 (23:41): far out he swims with only
       the dorsal fins showing, undulating -- the back
       rolls and rises/falls in a slow wave, the spine
       sways, and the fins break the surface in turn. */
@@ -16161,7 +16151,7 @@ function gzDrawBody(beamFn){
       v6.87: rising tracks the shallowing depth
       closely too (tau 0.65), or inertia would keep
       him swimming until the shoreline again. */
-   /* v7.37 (Shoma 2026-12-17 00:08): rising inertia
+   /* v7.37 (2026-12-17 00:08): rising inertia
       is heavy now (tau 0.38 -> 1.2s) so the torso
       comes up through the surface slowly instead of
       tracking the depth curve tightly. The slowed
@@ -16182,7 +16172,7 @@ function gzDrawBody(beamFn){
      target+=Math.sin(gz.swimT*1.5)*0.07*gz.swimAmt;
      gz.roll=Math.sin(gz.swimT*1.5+0.7)*0.030*gz.swimAmt; /* v6.72: was leaning to one side */
     }else target+=Math.sin(gz.swimT*1.5)*0.015*gz.swimAmt;
-    /* v6.70 (Shoma 08:05): he was WALKING in the
+    /* v6.70 (08:05): he was WALKING in the
        sea. No gait while swimming -- legs still,
        the spine wave carries him.
        v7.50: decay only in the swim model itself.
@@ -16204,7 +16194,7 @@ function gzDrawBody(beamFn){
      gzFire.push({kind:"ripple",x:gz.x,y:gz.y,
       z:elevAt(gz.x,gz.y),vx:0,vy:0,vz:0,
       life:0,max:6,seed:rnd(),strength:0.6,scale:3.6});
-     /* v7.14 (Shoma 14:01): the old line here --
+     /* v7.14 (14:01): the old line here --
         a narrator announcing him rising from the
         bay -- is gone. Nobody narrates reality;
         the people watching say what they see. */
@@ -16225,7 +16215,7 @@ function gzDrawBody(beamFn){
  })();
  bob-=gz.sink||0;
  bob-=(gz.filmSink||0); /* v7.14 Wadatsumi deep sink */
- /* v7.81 (Shoma 2026-12-17 15:41): walking in the sea he
+ /* v7.81 (2026-12-17 15:41): walking in the sea he
     read as walking ON the surface. The waterline
     cull/darken below was gated on swimAmt>0.18, but
     swimAmt is 0 at walking depth (sink 0.34), so feet
@@ -16241,7 +16231,7 @@ function gzDrawBody(beamFn){
  if(gz.act==="beam"&&gz.actPhase>=GZ_BEAM.hold&&
     gz.actPhase<GZ_BEAM.hold+0.5)
   bob-=0.075*Math.sin(Math.PI*(gz.actPhase-GZ_BEAM.hold)/0.5); /* v6.82: gachan lands in the body, readable */
- /* v6.90 (Shoma 10:03-10:04): he popped out of the
+ /* v6.90 (10:03-10:04): he popped out of the
     sea already upright -- "suddenly an upright torso
     pon out of the water", not emerging from it. The
     land model now pitches forward while still deep
@@ -16278,7 +16268,7 @@ function gzDrawBody(beamFn){
  gzBobLast=bob;
  gzStreetSlim(fwdS,sideS,upS);
  var viewer=viewerDir(); /* v6.11: turns with the map */
- /* v6.42 (Shoma 21:29): the front view was squashed,
+ /* v6.42 (21:29): the front view was squashed,
     especially the upper body -- not his imagination.
     Measured: the model itself is trunk width 0.77 /
     arm span 1.18 against height 2.44 (ratios 0.31 /
@@ -16288,15 +16278,15 @@ function gzDrawBody(beamFn){
     model's own. Width is corrected back, strongest
     through chest/shoulders/arms (x1.55) and easing to
     x1.12 at the feet so he still stands in the town.
-    v6.43 (Shoma 21:34): a little too wide now. Eased
+    v6.43 (21:34): a little too wide now. Eased
     back to x1.42 at the chest/shoulders and x1.10 at
     the feet -- still un-squashed, no longer spread. */
- /* v6.43 (Shoma 21:38): on the phone v6.42's width was
+ /* v6.43 (21:38): on the phone v6.42's width was
     right, so the amount stays (feet 1.12, upper 1.55).
     The ramp now finishes below the chest, so chest and
     belly plates widen uniformly instead of shearing
     diagonally (21:36 "chest is bad too"). */
- /* v7.22 (Shoma 18:14 video): looking up at him stretched
+ /* v7.22 (18:14 video): looking up at him stretched
     him tall and thin. Cause: vertices were placed by a
     LINEAR basis (base + fwd*px + side*yy + up*zz) sampled
     at his feet, and gzStreetSlim then shrank the width to
@@ -16357,7 +16347,7 @@ function gzDrawBody(beamFn){
   chargeEnv=gz.actPhase<GZ_BEAM.hold
    ?Math.min(1,gz.actPhase/2.2)
    :Math.max(0,1-(gz.actPhase-GZ_BEAM.hold)/0.28);
-  /* v6.55 (Shoma 22:35): charging is a braced stance --
+  /* v6.55 (22:35): charging is a braced stance --
      slight waist pitch, feet staggered and planted wide,
      tail pressed back/down as a prop, elbows drawn back.
      The brace settles in over the first seconds, eases
@@ -16374,7 +16364,7 @@ function gzDrawBody(beamFn){
  function spineYAt(x){
   if(x>=-0.35)return 0;
   var fi2=Math.min(11,(-0.35-x)/0.29),tt2=fi2/11;
-  /* v6.67 (Shoma 07:04): the tail tip looked wrong --
+  /* v6.67 (07:04): the tail tip looked wrong --
      sway amplitude grew linearly to the tip, so the
      last stretch whipped and flattened like a paddle.
      Amplitude now tapers over the last quarter, so
@@ -16392,7 +16382,7 @@ function gzDrawBody(beamFn){
  /* v6.39: the reference tail rests straight (y=0), so
     the live spine is pure added sway. */
  var REST_TAIL_Y=[[-0.35,0],[-3.51,0]];
- /* v6.30 (Shoma 2026-12-15 20:21): the tail-end values
+ /* v6.30 (2026-12-15 20:21): the tail-end values
     used to sit far below the actual plate roots (0.55
     against a root at 0.85 at the tip), so scaling the
     plate height about that low anchor lifted the root
@@ -16413,7 +16403,7 @@ function gzDrawBody(beamFn){
   [-0.3,1.75],[-0.5,1.31],[-0.7,1.13],[-0.9,0.70],
   [-1.1,0.55],[-1.3,0.44],[-1.5,0.42],[-1.9,0.37],
   [-2.3,0.41],[-2.7,0.32],[-3.1,0.29],[-3.5,0.26]];
- /* v6.30 (Shoma 20:22): toward the tip the tail axis
+ /* v6.30 (20:22): toward the tip the tail axis
     climbs at roughly 28 degrees, so the swept-back
     plates stand at a visibly wrong angle to it. Lean
     them headward, toward perpendicular to the tail --
@@ -16435,7 +16425,7 @@ function gzDrawBody(beamFn){
   q=Math.max(0,Math.min(1,q));
   return q*q*(3-2*q);
  }
- /* v6.63 (Shoma 2026-12-16 00:01, video checked):
+ /* v6.63 (2026-12-16 00:01, video checked):
     in the early rows the tail segment that is about
     to pop trembles first -- as if the fin wants out --
     and that stretch of tail lifts, segment by segment
@@ -16464,7 +16454,7 @@ function gzDrawBody(beamFn){
   var lead=0.55+0.85*early;
   var lift=0,trem=0;
   if(dtp>0&&dtp<lead){
-   /* v6.65 (Shoma 06:24-06:25): the order is fixed --
+   /* v6.65 (06:24-06:25): the order is fixed --
       the segment trembles first, itching to let the
       plate out (uzuzu), only then lifts, and the
       plate shoots out last. The tremble builds while
@@ -16488,7 +16478,7 @@ function gzDrawBody(beamFn){
   /* v6.67: lift tapers at the very tip so it does
      not curl up away from the tail */
   var tipTaper=x<-2.9?Math.max(0.35,1-(-2.9-x)*0.9):1;
-  /* v6.82 (Shoma 09:23): the segment lift was pure
+  /* v6.82 (09:23): the segment lift was pure
      +z -- ground-vertical. It now rises along the
      dorsal normal: perpendicular to the local spine
      tangent (from the measured back line), so the
@@ -16506,7 +16496,7 @@ function gzDrawBody(beamFn){
   if(st)return st;
   var ext=0,lit=0;
   if(gz.act==="beam"){
-   /* v6.65 (Shoma 06:24): no glow before the pop --
+   /* v6.65 (06:24): no glow before the pop --
       the early rows light one plate at a time, only
       once that plate is actually out. (The old
       pre-pop glow pooled at the tail tip into one
@@ -16527,7 +16517,7 @@ function gzDrawBody(beamFn){
     +0.05*Math.sin(gz.actPhase*29+start*6.1);
    if(gz.actPhase>=GZ_BEAM.hold){
     /* v6.23: the gachan -- every row slams back in.
-       v6.63 (Shoma 2026-12-16 00:03-00:04, video
+       v6.63 (2026-12-16 00:03-00:04, video
        checked): the plates go back in but the blue
        light does NOT cut out at the gachan. It stays
        lit through the silence, then drains away from
@@ -16535,7 +16525,7 @@ function gzDrawBody(beamFn){
        beam leaving his mouth, and is gone when the
        beam has fully come out. */
     var s=gz.actPhase-GZ_BEAM.hold;
-    /* v6.82 (Shoma 09:24): the gachan was hard to
+    /* v6.82 (09:24): the gachan was hard to
        read -- plates popping ground-vertical slam
        back along a direction the eye does not track
        against the back. Now they travel out of and
@@ -16598,7 +16588,7 @@ function gzDrawBody(beamFn){
  }
  function finStateAt(x){return finStateForStart(finStartAt(x));}
  var meta=gzMeshMeta();
- /* v6.55 (Shoma 22:38): real lighting on the mesh.
+ /* v6.55 (22:38): real lighting on the mesh.
     Face colours are re-lit from the unlit palette by
     the live sun (same env as the town), overcast
     flattening, twilight warmth, blue night ambient and
@@ -16698,13 +16688,13 @@ function gzDrawBody(beamFn){
         fdz=_lamp.z-part.cz[i];
     var fd=Math.hypot(fdx,fdy,fdz)||1;
     var nd=(nx*fdx+ny*fdy+nz*fdz)/fd;
-    /* v6.62 (Shoma 23:38): a strong searchlight means
+    /* v6.62 (23:38): a strong searchlight means
        contrast -- the lit side blows bright, the shadow
        side falls properly dark instead of staying at
        ambient grey. Crush the ambient on faces turned
        away from the lamp, sharpen the terminator, and
        push lit faces toward white-blue. */
-    /* v7.22 (Shoma 18:08): a spotlight, not a flood.
+    /* v7.22 (18:08): a spotlight, not a flood.
        The old cone reached ~63 degrees off axis, so he
        stayed lit even with the aim well off him. Now
        full light inside ~10 degrees, gone by ~25, and
@@ -16754,7 +16744,7 @@ function gzDrawBody(beamFn){
    var vi=inds[i]+(off||0);
    f.p[i*2]=scr[vi*2];f.p[i*2+1]=scr[vi*2+1];dsum+=dep[vi];
   }
-  /* v7.15 (Shoma 14:38): close up, the skin read as
+  /* v7.15 (14:38): close up, the skin read as
      flat textureless facets. In the street/heli view
      each face takes a stable per-face value shift and
      a faint facet edge, so the hide has grain at
@@ -16787,7 +16777,7 @@ function gzDrawBody(beamFn){
    /* tremor grows with height: feet stay planted */
    var _hw=smooth01((z-0.70)/1.20);
    x+=_tremX*_hw;y+=_tremY*_hw;
-   /* v6.74 (Shoma 08:18-08:19): the swimming body still
+   /* v6.74 (08:18-08:19): the swimming body still
       stretched into hanging sheets. Root cause: the old
       swim transform pitched the trunk by a weight that
       varied per vertex (and lifted the head by another
@@ -16820,7 +16810,7 @@ function gzDrawBody(beamFn){
      var _sx,_sy,_sz;
      if(kind===1){ /* dorsal plate: rigid, root at surface */
       _sx=x*1.22+0.40;_sy=y+_waveY; /* v6.93: row less stretched */
-      /* v6.83 (Shoma 09:35-09:36): the rear fins had all
+      /* v6.83 (09:35-09:36): the rear fins had all
          vanished and the head floated apart from the row.
          Rear plates are only ~0.13 above the dorsal-base
          table and rest sunk along their growth axis, so
@@ -16834,14 +16824,14 @@ function gzDrawBody(beamFn){
          the shoulders against 0.13 astern). Compress
          the height in the swim model and lift astern
          more, so the whole row reads as one row. */
-      /* v6.88 (Shoma 09:57): the tail was riding ON
+      /* v6.88 (09:57): the tail was riding ON
          the sea. It propels him by swinging UNDER
          water, so plates astern of the waist sink
          progressively below the surface -- waist
          plates still show, the tail itself does not.
          Plates stand taller (0.72 -> 0.90 of their
          height) so the row that does show has mass. */
-      /* v6.90 (Shoma 10:02): the tail was STILL riding
+      /* v6.90 (10:02): the tail was STILL riding
          on the sea. The v6.88 sink only reached full
          depth at x=-1.70, so the plates from the waist
          to mid-tail (x -0.55..-1.1) still broke the
@@ -16850,7 +16840,7 @@ function gzDrawBody(beamFn){
          x=-1.0: waist plates may show, everything
          astern of them is under water, swinging there
          to propel him. */
-      /* v6.93 (Shoma 10:25 screenshot: "the dorsal fins
+      /* v6.93 (10:25 screenshot: "the dorsal fins
          are too big"): v6.92's 1.18 height overshot --
          a tall spiky cluster with the head lost beside
          it. Height back to 0.74 and the base a touch
@@ -16876,7 +16866,7 @@ function gzDrawBody(beamFn){
        _sz=1.47+_bdx*_bsa+_bdz*_bca;
       }
      }else if(kind===3){ /* trunk + tail skin: the back itself */
-      /* v6.88 (Shoma 09:57-09:58): plates alone read
+      /* v6.88 (09:57-09:58): plates alone read
          sparse and weightless -- gaps of sea between
          them, no body. The back now rides awash as
          one dark mass filling between the plates:
@@ -16887,7 +16877,7 @@ function gzDrawBody(beamFn){
          a smooth function of (x,z), so faces cannot
          tear; the waterline cull keeps only the part
          at the surface. */
-      /* v6.89 (Shoma 10:01-10:02): still sparse -- "probably
+      /* v6.89 (10:01-10:02): still sparse -- "probably
          just head and dorsal fins; add the trunk or it stays
          hollow". The v6.88 back was only the strip of skin
          within ~0.09 of the dorsal line (top at 1.58 against
@@ -16901,7 +16891,7 @@ function gzDrawBody(beamFn){
          rooted in it, tail still sinking astern of the
          waist to propel him under water. */
       _sx=x*1.22+0.40;_sy=y+_waveY; /* v6.93: matches plates */
-      /* v6.92 (Shoma 10:18 screenshot + image): the raised
+      /* v6.92 (10:18 screenshot + image): the raised
          trunk with its flanks drawn became a crushed ball
          in the sea. His image is plates standing big, the
          back line at the water, head barely out -- no
@@ -16917,7 +16907,7 @@ function gzDrawBody(beamFn){
      x+=( _sx-x)*_sk;y+=(_sy-y)*_sk;z+=(_sz-z)*_sk;
     }
    }
-  /* v6.82 (Shoma 09:23): a dorsal plate is rigid --
+  /* v6.82 (09:23): a dorsal plate is rigid --
      one lean weight from its ROOT for every vertex.
      Per-vertex weights sheared the plate and swung
      its pop direction toward ground-vertical. */
@@ -16938,7 +16928,7 @@ function gzDrawBody(beamFn){
   var side=(gi===1||gi===2)?-1:1;
   var lp=ph+(side>0?0:Math.PI);
   var _gaitK=_gaitK0; /* v7.50: no gait in the swim model / deep; eases in as he stands up */
-  /* v7.15 (Shoma 14:38): hip joints tore in the
+  /* v7.15 (14:38): hip joints tore in the
      close view -- swing shear across a steep weight
      ramp. Gentler swing, wider smoother ramp. */
   var legSwing=0.30*Math.sin(lp)*gz.swayAmp*_gaitK,
@@ -16947,7 +16937,7 @@ function gzDrawBody(beamFn){
   for(var vi=GZ_BODY_MESH.vr[gi][0];vi<GZ_BODY_MESH.vr[gi][1];vi++){
    var x=bv[vi*3],y=bv[vi*3+1],z=bv[vi*3+2];
    if(gi===0){ /* trunk: breath + neck following the head */
-    /* v6.33 (Shoma 2026-12-15 20:35): the arch is
+    /* v6.33 (2026-12-15 20:35): the arch is
        chest-out. The old breath swell was a uniform
        4.5% widening that ran right up into the neck
        (one cause of the neck looking thicker), and
@@ -16979,7 +16969,7 @@ function gzDrawBody(beamFn){
     var ib=(headPose.idleBreath||0)*(1-chestEnv);
     x+=ib*cw*0.018*fw;z+=ib*cw*0.007*fw;
     y*=1+ib*cw*0.008;
-    /* v6.42 (Shoma 21:25-21:26): root fix for the tearing.
+    /* v6.42 (21:25-21:26): root fix for the tearing.
        Head, neck and chest move as ONE piece: the trunk
        takes the head's exact pitch/yaw/lift/sway, weighted
        smoothly from the waist (0 at z 1.30) to full at the
@@ -16988,7 +16978,7 @@ function gzDrawBody(beamFn){
        no wedge can open in arch, hunch, roar or side aim.
        The old part-way neck pitch (0.62) is what left the
        head floating off the shoulders in his photo. */
-    /* v6.43 (Shoma 21:34): the neck read thin. Thicken
+    /* v6.43 (21:34): the neck read thin. Thicken
        the trunk's neck band front-to-back and across,
        fading out at the chest and at the head junction
        so neither seam moves. */
@@ -17034,13 +17024,13 @@ function gzDrawBody(beamFn){
     }
     if(_ae.ram)x+=0.30*Math.max(0,_ae.ram)*lw*(side>0?1:-0.55);
    }else if(gi===2||gi===4){ /* forearms */
-    /* v6.23 (Shoma 19:43): the hands were dangling.
+    /* v6.23 (19:43): the hands were dangling.
        Godzilla thrusts his arms forward with the elbows
        bent in an L -- upper arm hangs, forearm reaches
        forward. Rotate everything below the elbow up
        about the elbow point, blended across the elbow
        so the upper arm stays put. */
-    /* v6.23 (Shoma 19:44): as he inhales at the end of
+    /* v6.23 (19:44): as he inhales at the end of
        the charge the hands rise a little with the arch
        and hold through the gachan. v6.24 (19:46): at
        the firing instant the arms are thrown DOWN hard
@@ -17052,7 +17042,7 @@ function gzDrawBody(beamFn){
     var inh=Math.max(0,Math.min(1,leanE/1.45));
     /* v6.39: the reference arms hang at his sides, so
        the forearm is bent up about the elbow into the
-       L thrust as the rest pose. v6.48 (Shoma 21:55):
+       L thrust as the rest pose. v6.48 (21:55):
        the upper arm was right but the forearm pointed
        up -- the +0.38 bend lifted the hand level with
        the elbow pivot and the extra inhale lift stacked
@@ -17068,7 +17058,7 @@ function gzDrawBody(beamFn){
     var ew=smooth01((x-0.05)/0.35)
      *(1-smooth01((z-1.75)/0.20));
     if(ew>0){
-     /* v6.84 (Shoma 09:41, 09:45): brace cocked the
+     /* v6.84 (09:41, 09:45): brace cocked the
         forearms up/out -- the "gal" hand angle. The
         elbow bend stays at the L; the brace draws
         the elbows back at the shoulder instead. */
@@ -17078,7 +17068,7 @@ function gzDrawBody(beamFn){
      x=0.20+edx*eca-edz*esa;
      z=1.52+edx*esa+edz*eca;
     }
-    /* v6.82 (Shoma 09:22 screenshot): the left arm
+    /* v6.82 (09:22 screenshot): the left arm
        was a thin horizontal stick. Cause: every arm
        offset was graded by vertex height (aw), so the
        hand translated and lifted while the shoulder
@@ -17128,7 +17118,7 @@ function gzDrawBody(beamFn){
     x-=0.070*chestEnv2;
     y+=side*0.015*chestEnv2;
     z-=0.025*chestEnv2;
-    /* v6.81 (Shoma 09:13): the old claw translated the
+    /* v6.81 (09:13): the old claw translated the
        forearm down and ACROSS the body (y -= side*0.62)
        -- elbows squeezed into the torso, his joke was
        exact. A scratch is a rotation: the forearm
@@ -17179,7 +17169,7 @@ function gzDrawBody(beamFn){
     y+=(headPose.swayY||0)*fw*0.8;
     z+=(headPose.lift||0)*fw*0.8;
     if(gi===6){ /* dorsal plates pop out of the back */
-     /* v6.47 (Shoma 21:51): the plates slid vertically
+     /* v6.47 (21:51): the plates slid vertically
         instead of being pushed out along the way they
         grow. The v6.41 code scaled only the height above
         a centreline surface table, so every tip travelled
@@ -17210,7 +17200,7 @@ function gzDrawBody(beamFn){
       var ndx=fdx*tc2+fdz*ts2;
       fdz=-fdx*ts2+fdz*tc2;fdx=ndx;
      }
-     /* v6.50 (Shoma 22:00): still not right. Measured
+     /* v6.50 (22:00): still not right. Measured
         against his film frames: the plate does not
         stretch -- the whole plate is pushed out of the
         back rigidly, root emerging from the skin, shape
@@ -17224,7 +17214,7 @@ function gzDrawBody(beamFn){
         per-vertex deformation at all -- and the sideways fan is
         halved so side plates rise with the back instead
         of separating from it. */
-     /* v6.82 (Shoma 09:23): pop perpendicular to the
+     /* v6.82 (09:23): pop perpendicular to the
         BODY. The push direction is pre-rotated by the
         share of the waist pitch the plate's root does
         not already take in projectInto, blended in
@@ -17251,7 +17241,7 @@ function gzDrawBody(beamFn){
       the same one-piece upper transform as trunk/head, so
       the shoulder and back junctions cannot tear either. */
     if(gi===2||gi===4||gi===6){
-     /* v6.55 (Shoma 22:31): the topmost fin stuck out
+     /* v6.55 (22:31): the topmost fin stuck out
         sideways like a blade. Cause: this head-follow
         transform switched on per-vertex at x>-0.40, so
         a plate crossing that line had some vertices
@@ -17288,7 +17278,7 @@ function gzDrawBody(beamFn){
  /* --- body faces (back faces culled, fills precomputed) --- */
  var bm=meta.body;
  for(var fi=0;fi<GZ_BODY_MESH.f.length;fi++){
-  /* v6.42 (Shoma 21:25-21:27): no back-face culling at
+  /* v6.42 (21:25-21:27): no back-face culling at
      all. Culling by REST normals punched see-through
      holes wherever deformation turned a face (chest,
      hip -- green ground showing through in his photo),
@@ -17309,7 +17299,7 @@ function gzDrawBody(beamFn){
   }
   if(_mxx-_mnx<0.45&&_mxy-_mny<0.45)continue; /* v6.41: less detail dropped */
   var fill=_bodyLit.fills[fi];
-  /* v6.41 (Shoma 21:22): only the dorsal plates glow.
+  /* v6.41 (21:22): only the dorsal plates glow.
      The tail skin itself was lit at 0.38 through the
      whole charge -- "it is not the fins, the tail
      itself is glowing" was the wrongness. Tail and back
@@ -17317,20 +17307,20 @@ function gzDrawBody(beamFn){
    if(fi>=GZ_BODY_MESH.fr[6][0]){
     var fst=finStateForStart(bm.finStartF[fi]),lit=fst[1];
     if(lit>0.03){
-     /* v6.55 (Shoma 22:31): not just blue paint -- the
+     /* v6.55 (22:31): not just blue paint -- the
         plate EMITS. Root stays dark blue, the body of
         the plate is saturated blue, and the upper part
         runs to a near-white hot core. Gradient is the
         height within the plate (finHgtF), so tail
         plates reach the same core as back plates. */
-     /* v6.66 (Shoma 06:38): each plate itself must
+     /* v6.66 (06:38): each plate itself must
         glow -- white core, saturated blue body, read
         plate by plate, not a vague wash over the row.
         The v6.65 blowout-area cut also dimmed the
         plates; emission is back up on the plate,
         while the aura around them stays tight. */
      var hh=bm.finHgtF[fi];
-     /* v6.67 (Shoma 06:54-06:55): the core was pale
+     /* v6.67 (06:54-06:55): the core was pale
         and did not read as glowing. Checking the
         film frame, the real core is BLUE, not white
         -- so the centre of each plate (mid-height
@@ -17339,7 +17329,7 @@ function gzDrawBody(beamFn){
         and tip, with the blue bleed around it.
         Range stays on the plates; the body does not
         blow out. */
-     /* v6.93 (Shoma 10:28 screenshot: "it still glows
+     /* v6.93 (10:28 screenshot: "it still glows
         at the tip"; 10:30: "the blue is a bit wrong --
         more green-leaning blue", then the light-blue
         heart): the old 0.94 base lit nearly the whole
@@ -17349,12 +17339,12 @@ function gzDrawBody(beamFn){
         falls from hh 0.45 and is near zero by hh 0.85;
         colour is green-leaning light blue, bright only
         in the low core, deep teal-blue at the edges. */
-     /* v7.12 (Shoma 13:31): the core glows more.
+     /* v7.12 (13:31): the core glows more.
         Brighter, hotter centre and a slightly wider
         core band, still rooted at hh~0.22 with the
         tip falloff untouched -- emission, not paint,
         and no bloom above the tips. */
-     /* 2026-12-17 (Shoma 11:41: dorsal fins not
+     /* 2026-12-17 (11:41: dorsal fins not
         glowing): the emission core sat at hh 0.22,
         which is exposed while a plate is popped out
         during the charge, but the gachan slams the
@@ -17372,7 +17362,7 @@ function gzDrawBody(beamFn){
      var _coreC=0.48-0.26*_extK;
      var _coreW=0.24-0.04*_extK;
      var core=Math.exp(-Math.pow((hh-_coreC)/_coreW,2));
-     /* 2026-12-17 (Shoma 16:13): the placed glow
+     /* 2026-12-17 (16:13): the placed glow
         points along the row read as a string of
         lamps, worst on the tail. They are abolished
         below; the plate MODEL itself emits instead.
@@ -17404,7 +17394,7 @@ function gzDrawBody(beamFn){
       +Math.round(_bodyLit.rgb[fi*3+2]+(225-_bodyLit.rgb[fi*3+2])*_bk)+")";
     }
    }
-  /* v6.72 (Shoma 08:11-08:12): swimming, the body
+  /* v6.72 (08:11-08:12): swimming, the body
      stretched into hanging sheets -- a face was drawn
      whole if ANY vertex broke the surface, so trunk
      faces hung far below the waterline. He said the
@@ -17420,7 +17410,7 @@ function gzDrawBody(beamFn){
   if(_swimOnly&&fi<GZ_BODY_MESH.fr[6][0]
    &&!(fi<GZ_BODY_MESH.fr[0][1]
     ||(fi>=GZ_BODY_MESH.fr[5][0]&&fi<GZ_BODY_MESH.fr[5][1])))continue;
-  /* v6.84 (Shoma 09:39 screenshot): no tail after
+  /* v6.84 (09:39 screenshot): no tail after
      landing. Waterline culling ran on residual sink
      alone, and the low tail faces were the first to
      vanish on the pier and in town. Cull only while
@@ -17484,7 +17474,7 @@ function gzDrawBody(beamFn){
  }
  /* --- head vertices: jaw blend, then the rigid head pose --- */
  var jawDrop=gzJawDrop();
- /* v7.15 (Shoma 14:38-14:40): the mouth opened like
+ /* v7.15 (14:38-14:40): the mouth opened like
     a dislocated jaw and tore at the sides. The old
     formula gave asin(0.767)=50 degrees at firing,
     and the hinge sat at x 0.40, far back. The hinge
@@ -17502,7 +17492,7 @@ function gzDrawBody(beamFn){
   for(var vi2=0;vi2<hv.length/3;vi2++){
    var x=hv[vi2*3],y=hv[vi2*3+1],z=hv[vi2*3+2],w=part.w[vi2];
    if(w&&jawAngle){
-    /* v6.40 (Shoma 21:14): the jaw was not opening
+    /* v6.40 (21:14): the jaw was not opening
        properly. The old weights faded by height below
        the mouth line, so the chin only travelled about
        half the rotation and the mouth barely parted.
@@ -17570,7 +17560,7 @@ function gzDrawBody(beamFn){
     part.t.charAt(fi2)==="m"?"mouth":"head",null,off);
   }
  });
- /* v6.41 (Shoma 21:20): the mouth tore open at the
+ /* v6.41 (21:20): the mouth tore open at the
     sides -- jaw rotation left a see-through slit between
     upper and lower cheek. A reptile mouth membrane now
     joins the two: a strip along each mouth line whose
@@ -17617,7 +17607,7 @@ function gzDrawBody(beamFn){
       gz.actPhase<GZ_BEAM.hold)||
      (gz.actPhase>=GZ_BEAM.fire-0.45&&
       gz.actPhase<=GZ_BEAM.end))){
-  /* v6.43 (Shoma 21:34): the glow quad stuck out of
+  /* v6.43 (21:34): the glow quad stuck out of
      the mouth as a blue triangle on his nose. Smaller,
      further back and lower, inside the mouth cavity. */
    var glowLocal=[[0.50,-0.03,1.99],[0.60,0,2.00],
@@ -17641,7 +17631,7 @@ function gzDrawBody(beamFn){
  /* v6.62: the 3D town draws this same deformed mesh in
     WebGL (captured above); skip the canvas painting. */
  if(typeof gl3Capturing!=="undefined"&&gl3Capturing)return;
- /* shadow first. v6.17 (Shoma 19:15): it was just a
+ /* shadow first. v6.17 (19:15): it was just a
     round ellipse. Now the mesh itself (tail, legs,
     torso, arms, neck, head, dorsal plates) is
     projected onto the ground plane along the light
@@ -17655,7 +17645,7 @@ function gzDrawBody(beamFn){
     projection is covered by the lit side), and each
     polygon is wound the same way so overlaps fill
     instead of cancelling. One path, one fill. */
- /* v7.56 (Shoma 2026-12-17 11:36 video): the white
+ /* v7.56 (2026-12-17 11:36 video): the white
     water read as broad screen-horizontal bands detached
     from the body. It was glow discs at lateral offsets
     up to +-1.0 local units (the trunk half-width is
@@ -17682,7 +17672,7 @@ function gzDrawBody(beamFn){
   str*=0.45+0.55*smooth01((gz.sink||0)/0.35);
   var dayK=0.32+0.68*_envL.daylight;
   var foamRgb=_envL.night>0.5?"168,198,214":"238,248,250";
-  /* v7.90 (Shoma 2026-12-17 16:11 screenshot): foam is the
+  /* v7.90 (2026-12-17 16:11 screenshot): foam is the
      water surface, not part of the body. It used to go
      through P() with z=sink (~1.5-2.4 during the model
      switch), and P applies the emergence lean with a
@@ -17840,7 +17830,7 @@ function gzDrawBody(beamFn){
  }
  ctx.save();
  var _shA=0.68*_envL.daylight*(1-_envL.cloud*0.40)*(1-smooth01(((gz.swimAmt||0)-0.05)/0.30))*(_gzInWater?0.40:1); /* v6.79: no detached black shadow while swimming; v7.81: wading shadow diffuses through water */
- /* v6.68 (Shoma 07:34): the swimming shadow was the
+ /* v6.68 (07:34): the swimming shadow was the
     upright body's shadow. The mesh XYZ already carry
     the horizontal swim transform, so the silhouette
     stretches head-to-tail along the surface; on the
@@ -17859,7 +17849,7 @@ function gzDrawBody(beamFn){
     var qfa=(gz.fall||0)*1.35,qfc=Math.cos(qfa),qfs=Math.sin(qfa);
     var qyRaw=qy0*gzWidthK(qz0)*GZ_SIZE+qh0*gz.roll;
     var qh=Math.max(0,-qyRaw*qfs+qh0*qfc);
-    /* v6.68 (Shoma 07:26): morning town had no
+    /* v6.68 (07:26): morning town had no
        shadows. His shadow now falls along the real
        sun: long in the morning, short at noon, long
        the other way in the evening, soft under cloud
@@ -17886,7 +17876,7 @@ function gzDrawBody(beamFn){
  }
  function _shadowAll(ox2,oy2){
    if((gz.swimAmt||0)>0.35){
-    /* v6.79 (Shoma 08:53 video): no swimming shadow -- from
+    /* v6.79 (08:53 video): no swimming shadow -- from
        above you would almost never see the body's
        shadow. In the film's Shinsei-maru scene the
        dorsal fins rise out of a field of white,
@@ -17921,7 +17911,7 @@ function gzDrawBody(beamFn){
   if(_inWater)drawSwimFoam(false); /* wading wrap */
  }
  ctx.lineJoin="round";
- /* v5.99 (Shoma 15:10): the beam is interleaved with the
+ /* v5.99 (15:10): the beam is interleaved with the
     head itself. Far-side head faces and the whole body
     draw first, then the shaft, then near-side skull/jaw/
     teeth over its root -- so it spouts from inside the
@@ -17974,7 +17964,7 @@ function gzDrawBody(beamFn){
  ctx.restore();
 }
 function gzDrawPrints(){
- /* v6.10 (Shoma 2026-12-15 18:20): the footprint
+ /* v6.10 (2026-12-15 18:20): the footprint
     perspective felt off. It was drawn as a screen-space
     ellipse merely rotated to the heading, so in the
     isometric view it stood up off the ground (worst
@@ -18047,7 +18037,7 @@ function gzDrawDebris(filter){
  gzDust.forEach(function(p){
   if(!filter||filter(p))gzDrawDustPuff(p);});
 }
-/* v5.79 (Shoma 12:25-12:26): King Ghidorah, King Kong and
+/* v5.79 (12:25-12:26): King Ghidorah, King Kong and
    Ultraman join Godzilla. Chosen from the Disasters menu;
    each comes from a random direction and crosses the town.
    Ghidorah (three necks, great wings, two tails, gold) and
@@ -18074,7 +18064,7 @@ function kaijuInTown(k){
    is the real one: Suite II starts at once (inside the
    tap, which iOS requires) and the roar lands about
    7 seconds into the music.
-   v6.26 (Shoma 2026-12-15 20:02): before that music there
+   v6.26 (2026-12-15 20:02): before that music there
    is an omen. The ordinary BGM cuts out, then four
    footsteps land outside the town, each one nearer --
    the real step sample pitched lower the farther away
@@ -18095,7 +18085,7 @@ function gzOmenStep(i){
  var strength=[0.16,0.32,0.55,0.90][i]||0.9;
  var pt=gzOmenPoint();
  if(gz.omenRoute&&gz.omenRoute.bay){
-  /* v6.59 (Shoma 23:11): no footstep omen from the sea.
+  /* v6.59 (23:11): no footstep omen from the sea.
      Instead a premonition: the bay surface swells and
      foams where he is about to rise, birds of spray
      bursting up, the swell growing each beat. */
@@ -18103,7 +18093,7 @@ function gzOmenStep(i){
   gzFire.push({kind:"swell",x:sp[0],y:sp[1],
    z:elevAt(sp[0],sp[1]),vx:0,vy:0,vz:0,
    life:0,max:3.4,seed:rnd(),strength:strength});
-  /* v6.70 (Shoma 08:03): the EEW rang with no
+  /* v6.70 (08:03): the EEW rang with no
      earthquake happening. First the ground rumbles
      and the screen shakes -- that is what gets
      detected -- and only then the EEW goes out. */
@@ -18133,7 +18123,7 @@ function gzOmenStep(i){
  });
 }
 /* ============================================================
-   v7.14 (Shoma 2026-12-16 13:55-14:08): the long omen, the
+   v7.14 (2026-12-16 13:55-14:08): the long omen, the
    people's conversations, and the Wadatsumi operation.
    - Omens first: deep-sea fish surfacing, and a ship that
      was really sailing the bay found wrecked. Godzilla
@@ -18143,7 +18133,7 @@ function gzOmenStep(i){
      existing sailing ship is attacked, preferably out of
      sight, and discovered later.
    - Discovery of the fish / the wreck never pulls the
-     camera (Shoma 2026-12-17 23:15). The "!" button
+     camera (2026-12-17 23:15). The "!" button
      lists the anomaly; tapping the entry is the only
      thing that moves the focus there.
    - Conversations follow the camera: pulled back over
@@ -18158,21 +18148,21 @@ function gzOmenStep(i){
      Shinden into the mouth, collapse, parachute, and the
      flesh on the seabed beginning to regenerate.
    ============================================================ */
-/* TEST SPAN (Shoma 2026-12-16 14:18): the fifteen-minute
+/* TEST SPAN (2026-12-16 14:18): the fifteen-minute
    omen beats are compressed into the first 8.9 seconds.
-   Shoma 2026-12-17 11:35: the anomaly events and the
+   本人 2026-12-17 11:35: the anomaly events and the
    appearance were too close together, and the appearance
    is delayed by 10 seconds. The beats keep their pacing,
    then a quiet 10-second interval runs before the final
    6.1-second rumble, so he surfaces at 25 seconds.
-   Shoma 2026-12-17 15:37: open the interval between the
+   本人 2026-12-17 15:37: open the interval between the
    deep-sea fish surfacing and the ship attack too. The
    attack used to land about 0.7 seconds after the fish;
    it now waits a full 10 seconds after that first fish
    beat, inside the same 25-second omen. */
 var GZ_OMEN_LONG=25;
 var GZ_OMEN_FINAL_AT=GZ_OMEN_LONG-6.1; /* 18.9s: final rumble, then fins */
-/* v7.172 (Shoma 2026-12-17 23:36): the EEW itself is
+/* v7.172 (2026-12-17 23:36): the EEW itself is
    an omen. It no longer waits until the appearance run:
    a first ground rumble is felt at 0.9s, the EEW goes
    out at 1.6s -- before the ship attack and more than
@@ -18202,7 +18192,7 @@ function gzNews(title){
  if(typeof gzSocietyNews==="function")gzSocietyNews(title);
 }
 function gzTalkReadTime(text,urgent){
- /* v7.32 (Shoma 22:45): lines switched every 2.9s no
+ /* v7.32 (22:45): lines switched every 2.9s no
     matter the length -- a 32-char line got 11 chars/s
     while he is also watching the scene. Display time
     now follows the length: about 5 chars/s plus a
@@ -18219,10 +18209,10 @@ function gzSayNow(text,urgent){
 /* ---- anomaly focus: manual only, from the "!" list.
    Fast glide that outranks Godzilla focus while it runs;
    a finger on the screen cancels it. Nothing calls this
-   automatically (Shoma 2026-12-17 23:15). ---- */
+   automatically (2026-12-17 23:15). ---- */
 function gzFocusEvent(x,y,dur,z){
  if(streetMode)return;
- /* v7.378 (Shoma 2026-12-19 10:50): the focus sat too
+ /* v7.378 (2026-12-19 10:50): the focus sat too
     low. The anchor was the ground point, so a tall
     subject (the tower, the portal above it) stood
     above the frame centre and the foreground filled
@@ -18237,7 +18227,7 @@ function gzFocusEvent(x,y,dur,z){
 }
 /* ---- deep-sea fish ---- */
 function gzFishSpawn(n,nearShore){
- /* v7.15 (Shoma 14:45-14:46): real-size fish are
+ /* v7.15 (14:45-14:46): real-size fish are
     specks from overhead, but they surface and wash
     up en masse in ONE place, so the mass is what
     reads. Two or three hotspots per omen; most fish
@@ -18285,7 +18275,7 @@ function gzFishUpdate(dt){
 }
 function gzDrawFish(f){
  var p=proj(f.x,f.y,-4.6);
- /* v7.15 (Shoma 14:45): the fish were metres long.
+ /* v7.15 (14:45): the fish were metres long.
     Real size against his 50.1m: drawn height is
     2.44*2=4.88 tile-widths, so one tile-width is
     ~10.5m and a 30-55cm deep-sea fish is ~0.04 of
@@ -18364,7 +18354,7 @@ function gzTalkContext(){
  return "town";
 }
 function gzTalkRisen(){
- /* v7.92 (Shoma 2026-12-17 16:33): gz.risen is the MUSIC
+ /* v7.92 (2026-12-17 16:33): gz.risen is the MUSIC
     trigger (13.4 rows out, before the torso is up),
     so keying speech off it made people say the body was
     fully out while he was still swimming. Speech "rise"
@@ -18391,7 +18381,7 @@ function gzTalkPhase(){
  if(gz.mode==="dead"||gz.mode==="leave")return "after";
  return "calm";
 }
-/* v7.72 (Shoma 2026-12-17 14:57): citizen speech quality.
+/* v7.72 (2026-12-17 14:57): citizen speech quality.
    The old generator concatenated a random opener, a random
    observation and a random closer, then answered it with a
    generic reaction plus another unrelated observation. That
@@ -18967,7 +18957,7 @@ var GZ_TALK_SCENES=[
   "小学生「もう帰れる？」",
   "母親「確認が終わったらね。今日はよく頑張ったね」"])
 ];
-/* NPC persona dialogue, city side (Shoma 2026-12-18
+/* NPC persona dialogue, city side (2026-12-18
    10:39-10:41). Town speakers are archetypes, not named
    individuals, so each archetype gets a core, a voice and
    explicit never-say rules. Authored scenes are filtered
@@ -19176,7 +19166,7 @@ function gzTalkQueue(lines,urgent,phase){
  if(gzTalk.q.length>9)gzTalk.q.splice(0,gzTalk.q.length-9);
 }
 function gzTalkPanic(kind){
- /* v7.31 (Shoma 22:46): nobody keeps chatting calmly
+ /* v7.31 (22:46): nobody keeps chatting calmly
     once he is ashore -- drop queued calm lines */
  gzTalk.q=gzTalk.q.filter(function(it){return it.urgent;});
  if(gzTalk.panicKind===kind)return;
@@ -19884,7 +19874,7 @@ function gzDrawFlesh(fl){
  ctx.fill();
  ctx.restore();
 }
-/* ---- cache / log cleanup (v7.14, Shoma 14:02) ----
+/* ---- cache / log cleanup (v7.14, 14:02) ----
    Delete what is no longer needed: old-version material
    caches, unknown clip caches, diagnostic/log keys and
    pre-Tokyo-Bay town saves. Current material caches,
@@ -19954,7 +19944,7 @@ function gzStartOmen(route,alreadyWarned){
      whatever mode was saved or chosen, the camera goes
      to him in the sea and stays on him through swim,
      rise and landfall until the viewer operates the
-     screen (Shoma 2026-12-17 11:34). */
+     screen (2026-12-17 11:34). */
   camFocusMode="godzilla";camFocusAuto=true;
   camFocusResetApproach();
   /* 08:02: out of the helicopter seat first, then the
@@ -19968,7 +19958,7 @@ function gzStartOmen(route,alreadyWarned){
   gz.mode="omen";
   gz.x=route.x-route.hx*4;gz.y=route.y-route.hy*4;
   gz.hx=route.hx;gz.hy=route.hy;
-  /* v6.93 (Shoma 10:25): NO snap to the appearance
+  /* v6.93 (10:25): NO snap to the appearance
      point. Focus starts from the viewpoint he is at
      now and creeps toward him slowly and fearfully
      (drawCity approach), so the sea is crossed by a
@@ -19988,7 +19978,7 @@ function gzStartOmen(route,alreadyWarned){
    try{gzAudio.theme.currentTime=0;}catch(e){}
   }
  }
- /* v6.68 (Shoma 07:18): first the rumble is detected
+ /* v6.68 (07:18): first the rumble is detected
     as an earthquake -- the EEW goes out during the
     omen, before the fins surface and long before
     anyone knows it is Godzilla.
@@ -20050,7 +20040,7 @@ function gzSpawnGodzilla(route){
   life:0,max:6.5,seed:rnd(),strength:0.55,scale:3.4});
  msg="見張り「海面に、黒い突起が並んでる……」";updateStatus();
  gzTalkPanic("fins");
- /* v6.65 (Shoma 06:14): first the dorsal fins surface
+ /* v6.65 (06:14): first the dorsal fins surface
     far offshore; a JMSDF helicopter comes to look --
     "what is that" -- and lights the fins; the
     emergency broadcast follows the confirmation
@@ -20146,7 +20136,7 @@ function summonKaiju(kind){
  gzPlayBuf(gzAudio.crashBuf,0.8,0.7);
 }
 
-/* Loki invasion (Yuuki feedback; Shoma approved the full
+/* Loki invasion (Yuuki feedback; 本人 approved the full
    event 2026-12-18 10:37). No film model, voice or music:
    the portal, sleds and leviathan are drawn in the town's
    own painter style, defenders reuse the existing
@@ -20175,7 +20165,7 @@ function lokiGodzillaActive(){
 }
 function startLokiEvent(){
  if(lokiEvent.phase!=="idle")return false;
- /* Shoma 2026-12-18 10:42-10:46: never overlap events,
+ /* 2026-12-18 10:42-10:46: never overlap events,
     and do not queue the other one either. While an event
     is running the other simply cannot start; after it
     ends nothing starts by itself. */
@@ -20321,8 +20311,7 @@ function lokiEventUpdate(dt){
   /* The tower pulse is a visible shockwave only. It used
      to deal 20 damage to everything within 13 tiles every
      11s, so a 34hp sled near the portal exploded after two
-     pulses with nothing visibly hitting it (Shoma
-     2026-12-19 11:01). Damage now comes only from shots
+     pulses with nothing visibly hitting it (2026-12-19 11:01). Damage now comes only from shots
      the player can see: defenders and the hero. */
   gzFire.push({kind:"ring",x:pp.x,y:pp.y,
    z:elevAt(pp.x,pp.y)+STARK_H,vx:0,vy:0,vz:0,
@@ -20794,7 +20783,7 @@ function drawLokiEnemy(e){
   function wing(side,fill,rib){
    /* one narrow swept blade per side, built from three
       overlapping armour plates with a bright leading
-      edge -- not a broad leaf (Shoma 2026-12-19 11:01) */
+      edge -- not a broad leaf (2026-12-19 11:01) */
    for(var pl=0;pl<3;pl++){
     var t0=pl/3,t1=(pl+1)/3;
     function wp(t,back){
@@ -20983,7 +20972,7 @@ function drawLokiHero(){
  gx/=gl;gy/=gl;
  var px=-gy,py=gx;
  var bob=Math.sin(now*3.1)*0.035;
- /* Shoma 2026-12-19 11:02: far too big against the town.
+ /* 2026-12-19 11:02: far too big against the town.
     The whole figure is drawn at 0.58 of the old size;
     orbit, speed and shots are unchanged. */
  var HS=0.58;
@@ -21164,7 +21153,7 @@ function kaijuSmash(k,radius){
   gzPlayBuf(gzAudio.crashBuf,0.9*gzScreenVol(x,y),0.9+rnd()*0.16);
  }
 }
-/* v5.81 (Shoma 12:43): every kaiju destroys the town, but when
+/* v5.81 (12:43): every kaiju destroys the town, but when
    an attack LANDS on another one, the victim gets angry, turns
    around and fights back. Beams, tail, chest-beat, specium ray
    and body contact all register; anger lasts 30s and refreshes
@@ -21219,7 +21208,7 @@ function kaijuTurn(k,dx,dy,dt,rate){
  cur+=Math.max(-max,Math.min(max,diff));
  k.hx=Math.cos(cur);k.hy=Math.sin(cur);
 }
-/* v6.27 (Shoma 2026-12-15 20:07): an empty health bar
+/* v6.27 (2026-12-15 20:07): an empty health bar
    means death, for every kaiju and for Ultraman. Before,
    hp<=0 only made them turn and walk away, bar empty,
    still on their feet. Now they topple sideways where
@@ -21292,7 +21281,7 @@ function kaijuTarget(){
          Math.hypot(b.x-ultra.x,b.y-ultra.y);});
  return cands[0];
 }
-/* v5.90 (Shoma 14:12): the other giants get the same
+/* v5.90 (14:12): the other giants get the same
    weight -- long strides, slow steps, and every landing
    shakes the ground with dust, a footprint and the real
    step sample pitched down. Ghidorah flies low, so his
@@ -21550,7 +21539,7 @@ function kaijuDraw(k){
      :0.010*kBreath-0.005)*kalive;
  var viewer=viewerDir(); /* v6.11: turns with the map */
  function P(p){
-  /* v5.83 (Shoma 13:10): less deformed, closer to the real
+  /* v5.83 (13:10): less deformed, closer to the real
      proportions -- Ghidorah longer/slimmer, Kong less wide,
      Ultraman a slim tall humanoid */
   var sc=k.kind==="ghidorah"?[1.08,0.94,1.0]
@@ -22021,7 +22010,7 @@ function kaijuLabels(actors){
 }
 function drawTownShadows(vis){
 
- /* v6.68 (Shoma 2026-12-16 07:26): "it is morning so
+ /* v6.68 (2026-12-16 07:26): "it is morning so
     it is bright, but no shadows is wrong, unnatural."
     Buildings and trees now cast ground shadows along
     the real sun (cityEnv sunEast/sunNorth/sunUp from
@@ -22036,7 +22025,7 @@ function drawTownShadows(vis){
   var _up=Math.max(0.14,_envS.sunUp||0.5);
   var _k=Math.min(3.6,0.88/_up);
   var _ox=-(_envS.sunEast||0)*_k,_oy=(_envS.sunNorth||0)*_k;
-  var _alpha=0.66*_envS.daylight*(1-_envS.cloud*0.40); /* v6.81: much darker (Shoma 09:14) */
+  var _alpha=0.66*_envS.daylight*(1-_envS.cloud*0.40); /* v6.81: much darker (09:14) */
   if(_alpha<0.015)return;
   ctx.fillStyle="rgba(10,14,24,"+_alpha.toFixed(3)+")";
   ctx.beginPath();
@@ -22098,7 +22087,7 @@ function drawTownShadows(vis){
  })();
 }
 
-/* v6.19 (Shoma 2026-12-15 19:21): clouds drifting in the
+/* v6.19 (2026-12-15 19:21): clouds drifting in the
    sky over the town, naturally. They live in world
    coordinates (so panning, zooming and turning the map
    move them with the town, and their shadows travel
@@ -22114,8 +22103,8 @@ function drawTownShadows(vis){
    gathering itself back together as its momentum dies
    and the wind takes it again. */
 var skyClouds=null,skyCloudSprites=null,skyBlastWaves=[];
-/* v6.21 (Shoma 2026-12-15 19:35): the clouds ride the real
-   wind where Shoma is. Open-Meteo current wind (direction
+/* v6.21 (2026-12-15 19:35): the clouds ride the real
+   wind where 本人 is. Open-Meteo current wind (direction
    it blows FROM, speed, gusts) and cloud cover, fetched for
    his current position (geolocation, cached; Toride until
    granted/known), refreshed every 10 minutes while the city
@@ -22328,7 +22317,7 @@ function updateSkyClouds(dt){
 }
 function drawSkyClouds(w,h,dt){
  updateSkyClouds(dt);
- /* v6.44 (Shoma 2026-12-15 21:42): zooming in close to
+ /* v6.44 (2026-12-15 21:42): zooming in close to
     Godzilla, the clouds hide him. Fade clouds AND their
     shadows out smoothly as the zoom closes in -- full at
     the pulled-back view (zoom <= 0.75), gone by 1.35 --
@@ -22390,9 +22379,9 @@ function drawGrain(w,h){
   grainPat=ctx.createPattern(c,"repeat");
  }
  if(grainPat.setTransform&&window.DOMMatrix){
-  /* v6.08 (Shoma 18:04): approaching must not blow the
+  /* v6.08 (18:04): approaching must not blow the
      grain up (it reached ~6 CSS px a speck).
-     v6.10 (Shoma 18:22): but fixing it at one screen size
+     v6.10 (18:22): but fixing it at one screen size
      made the zoomed-out town -- Godzilla above all --
      look too rough, because the grain stayed coarse
      while he shrank. The roughness at maximum zoom
@@ -22409,7 +22398,7 @@ function drawGrain(w,h){
  ctx.save();ctx.globalAlpha=0.55-0.30*cityEnv().night;ctx.fillStyle=grainPat;ctx.fillRect(0,0,w,h);ctx.restore();
 }
 
-/* v6.55 (Shoma 22:32): the town follows the same clock
+/* v6.55 (22:32): the town follows the same clock
    and weather as the 3D world -- same Asia/Tokyo solar
    calculation (Toride lat 35.9, daylight smoothstep
    -7..14deg, twilight band), same Open-Meteo weather
@@ -22421,7 +22410,7 @@ function drawGrain(w,h){
    explosion light the surrounding town at night, the
    flash turning night briefly to day. */
 var cityEnvCur=null,cityEnvAt=0;
-/* v7.213 (Shoma 2026-12-18 04:56): lightning actually
+/* v7.213 (2026-12-18 04:56): lightning actually
    strikes. Thunder weather (simulated or real code
    >=95) used to be rain only. Now a branched channel
    falls to a real point in the town or the bay, the
@@ -22710,7 +22699,7 @@ function cityLightningDraw(strike,scale){
   ctx.stroke();ctx.restore();
  }
 }
-/* v6.56 (Shoma 22:54): flash strength 0..1. Full for the
+/* v6.56 (22:54): flash strength 0..1. Full for the
    first ~0.22s after the boom, then easing out by ~0.8s
    while the fireball glow (drawCityEnv) takes over. */
 function gzFlashDaylight(){
@@ -22789,7 +22778,7 @@ function cityEnv(){
     !window.__damplowCityEnvOverride)
   return cityEnvWithFlash(cityEnvCur,flash);
  var n=torideNowParts();
- /* v6.80 (Shoma 09:05): time-of-day switch restored --
+ /* v6.80 (09:05): time-of-day switch restored --
     real time / morning / night, shared with the 3D world
     through localStorage damplow.timeMode. */
  var _tm=damplowTimeMode();
@@ -22799,7 +22788,7 @@ function cityEnv(){
   Date.UTC(n.year,0,0))/86400000);
  var decl=-23.44*Math.cos((360/365)*(doy+10)*Math.PI/180);
  var lat=35.9*Math.PI/180,dec=decl*Math.PI/180;
- /* v6.66 (Shoma 06:45-06:46): dawn was still dark.
+ /* v6.66 (06:45-06:46): dawn was still dark.
     Two causes: hour angle used clock noon, but Toride
     (140.06E) solar noon is ~20min before JST noon
     (135E) plus equation of time; and daylight only
@@ -22903,7 +22892,7 @@ function cityGlow(x,y,rx,ry,stops){
  gzSoftGlow(ctx,x,y,rx*1.45,ry*1.45,
   m[1]+","+m[2]+","+m[3],parseFloat(m[4])*1.25);
 }
-/* v7.12 (Shoma 13:29 screenshot: a car overlapping
+/* v7.12 (13:29 screenshot: a car overlapping
    Godzilla; depth order, never again): the night
    world lights -- streetlight pools, station cluster,
    car head/tail lights, train windows -- were painted
@@ -22918,7 +22907,7 @@ var NIGHT_STATION_LIGHTS=[[28.3,26.2,1.5,"255,214,150"],
  [27.2,27.4,1.1,"210,230,255"],[29.4,27.6,1.1,"255,214,150"],
  [28.3,28.6,1.3,"255,226,180"],[26.6,25.6,0.9,"255,200,130"],
  [30.0,25.8,0.9,"210,230,255"]];
-/* v7.380 (Shoma 2026-12-19 10:57: "cityの夜、暗すぎ問題。
+/* v7.380 (2026-12-19 10:57: "cityの夜、暗すぎ問題。
    画面全体を明るくしろってことじゃなくて、夜とはいえもっと
    人がいる場所は明るいはず"). Night was one uniform grade:
    shade() ambient 0.36 everywhere plus a 0.30 film over the
@@ -23183,7 +23172,7 @@ function drawTrainNightLights(tc,env,boost){
  ctx.restore();
 }
 
-/* v7.219 (Shoma 2026-12-18 05:07): rain and snow were
+/* v7.219 (2026-12-18 05:07): rain and snow were
    terrible -- one flat layer of identical vertical
    strokes / identical white dots at one alpha, evenly
    seeded over the whole screen, so at night the snow
@@ -23292,8 +23281,7 @@ function drawPrecipitation(w,h,env,tNow,street){
     /* v7.226: ellipse() on a non-empty path joins the
        current point to the ellipse start with a straight
        line, so batched landing rings were strung together
-       by long diagonals all over the screen (Shoma
-       2026-12-18 05:20). Lift the pen to each ring. */
+       by long diagonals all over the screen (2026-12-18 05:20). Lift the pen to each ring. */
     ctx.moveTo(q[0]+q[2],q[1]);
     ctx.ellipse(q[0],q[1],q[2],q[2]*(street?0.20:0.34),0,0,6.283);
     if(q[3]<0.22){
@@ -23500,7 +23488,7 @@ function drawCityEnv(w,h,env,order,onScr,lightsMode){
     (GZ_BEAM.hit-GZ_BEAM.fire));
    var tip=[mouth[0]+(hit[0]-mouth[0])*Math.pow(grow,0.85),
             mouth[1]+(hit[1]-mouth[1])*Math.pow(grow,0.85)];
-   /* v7.20 (Shoma 17:18): after he had spat the beam
+   /* v7.20 (17:18): after he had spat the beam
       out, a thin blue-white line stayed from mouth to
       target until the boom. It was this corridor: it
       always drew mouth->tip at full length, ignoring
@@ -23559,7 +23547,7 @@ function drawCityEnv(w,h,env,order,onScr,lightsMode){
  drawPrecipitation(w,h,env,performance.now()/1000,false);
 }
 /* ============================================================
-   v6.62 (Shoma 23:35-23:38): the town is true 3D now.
+   v6.62 (23:35-23:38): the town is true 3D now.
    He asked for it first, before more polish on the flat
    town: houses with real texture (not flat colour, not
    grain smeared over everything), Godzilla / cars /
@@ -24144,7 +24132,7 @@ function gl3MatMul(a,b){
  }
  return o;
 }
-/* v6.63 (Shoma 2026-12-16 00:07): camera was bugged --
+/* v6.63 (2026-12-16 00:07): camera was bugged --
    gestures moved the old 2D iso offset and the 3D
    camera re-derived its target from it every frame,
    so pinch anchors jumped, twist double-rotated and
@@ -24416,7 +24404,7 @@ function gl3BuildStatic(){
  gl3.dirty=false;
  gl3.lastBuild=performance.now();
 }
-/* v6.63 (Shoma 2026-12-16 00:11): the Tokyo Bay coast
+/* v6.63 (2026-12-16 00:11): the Tokyo Bay coast
    in detail -- sandy beaches where the shore is a
    beach, concrete seawall with promenade, railing and
    tetrapods where it is reclaimed land, working piers
@@ -25505,7 +25493,7 @@ function drawCity3D(dt){
 }
 var gl3Capturing=false;
 /* ============================================================
-   Emergency broadcast (Shoma 23:38): when Godzilla
+   Emergency broadcast (23:38): when Godzilla
    appears, an emergency announcement calls for
    evacuation -- banner over the town, cycling lines,
    and a spoken announcement where the device voice is
@@ -25513,7 +25501,7 @@ var gl3Capturing=false;
    ============================================================ */
 var gzBroadcast={el:null,timer:0,until:0,line:0,
  voicePrimed:false,voicePending:false,voiceLines:null};
-/* v6.65 (Shoma 06:15): "the emergency broadcast has
+/* v6.65 (06:15): "the emergency broadcast has
    no voice". Root cause: iOS only lets speechSynthesis
    speak when the call chain starts in a user gesture;
    the broadcast fires from the helicopter update, so
@@ -25551,14 +25539,14 @@ function gzBroadcastVoiceFlush(){
 var _gzUtterances=[]; /* iOS GCs unretained utterances
    and speech silently dies -- keep references */
 function gzBroadcastAudioSession(on,name){
- /* v6.66 (Shoma 06:47): still inaudible. The app runs
+ /* v6.66 (06:47): still inaudible. The app runs
     an ambient audio session (silent switch respected,
     so UI sounds never stop his music) -- speech under
     ambient is muted by the silent switch. An emergency
     broadcast temporarily takes the playback session,
     then restores ambient/manner setting. BGM ducks
     while it speaks so the voice is not buried.
-    v6.93 (Shoma 10:28: the tsunami warning and the
+    v6.93 (10:28: the tsunami warning and the
     Godzilla theme overlapped and BOTH vanished; "even
     when they overlap, neither must disappear"): this
     was one shared boolean + one shared "broadcast"
@@ -25619,7 +25607,7 @@ function gzBroadcastSpeak(lines){
  }else go();
 }
 
-/* v6.68 (Shoma 2026-12-16 07:18): "humans are seeing
+/* v6.68 (2026-12-16 07:18): "humans are seeing
    Godzilla for the first time, so at first the rumble
    should be detected as an earthquake -- that EEW
    should come in." Before the fins surface, the
@@ -25654,7 +25642,7 @@ function gzEarthquakeWarning(){
   stage.appendChild(el);
   gzEew.el=el;
  }
- /* v7.165 (Shoma 2026-12-17 23:17): the quake cannot
+ /* v7.165 (2026-12-17 23:17): the quake cannot
     be focused, but it is an anomaly, so it goes in
     the "!" log like the fish and the wreck. */
  var eewAlready=gzEew.el.style.display==="block";
@@ -25692,7 +25680,7 @@ function gzEewEnd(){
  if(gzEew.el)gzEew.el.style.display="none";
 }
 
-/* v6.69 (Shoma 2026-12-16 07:54): "while Godzilla
+/* v6.69 (2026-12-16 07:54): "while Godzilla
    swims in, the waves must be heaving, so a tsunami
    warning should go out too." As he starts to swim
    for the coast, the tsunami warning window opens
@@ -25756,7 +25744,7 @@ function gzEmergencyBroadcast(){
  if(!gzBroadcast.el){
   var el=document.createElement("div");
   el.id="scBroadcast";
-  /* v6.63 (Shoma 2026-12-16 00:07): like the news
+  /* v6.63 (2026-12-16 00:07): like the news
      inset in a film -- top-right corner, framed,
      with a live ticker. Voice announcement below. */
   el.style.cssText="position:absolute;right:8px;"+
@@ -25852,7 +25840,7 @@ function gzBroadcastEnd(){
 
 var cachedOrder=null,cachedOrderKey="",cachedOrderRot=null;
 
-/* v6.64 (Shoma 2026-12-16 06:03): the town is 2D again
+/* v6.64 (2026-12-16 06:03): the town is 2D again
    ("街だけ2Dに戻して、ゴジラと光は今のまま" -- the
    true-3D town made it heavy at a stroke). The coast
    detail that only existed in the 3D build (beaches,
@@ -25987,7 +25975,7 @@ function camSanity(w,h){
  while(cam.rot>Math.PI)cam.rot-=Math.PI*2;
  while(cam.rot<=-Math.PI)cam.rot+=Math.PI*2;
  if(!isFinite(cam.ox)||!isFinite(cam.oy)){centerCam();return;}
- /* v6.65 (Shoma 06:27 video): zooming pulled the
+ /* v6.65 (06:27 video): zooming pulled the
     view off to a strange place and the town ended
     up at the screen edge with green plain filling
     the frame. The old clamp only kept the map
@@ -26010,7 +25998,7 @@ function camSanity(w,h){
  if(_mxy<_needY)cam.oy+=_needY-_mxy;
  else if(_mny>h-_needY)cam.oy-=_mny-(h-_needY);
 }
-/* v7.13 (Shoma 2026-12-16 13:34): street-level
+/* v7.13 (2026-12-16 13:34): street-level
    low-angle mode -- "a mode where Godzilla is seen
    in a low-angle composition, from the viewpoint of
    the people in the town". The simulation is the
@@ -26030,7 +26018,7 @@ function camSanity(w,h){
    painter path with a perspective basis swapped in
    (streetActorBasis), so every pose and timing is
    the same Godzilla, seen from the street. */
-/* v7.163 (Shoma 2026-12-17 23:12): retro helicopter
+/* v7.163 (2026-12-17 23:12): retro helicopter
    cockpit. 1990s PC helicopter simulators (Hind,
    Longbow, Comanche, Gunship!) -- the instrument
    panel itself is a bitmap occupying the lower
@@ -26047,7 +26035,7 @@ function camSanity(w,h){
    out around them. */
 var heliCockpitCache={key:"",cv:null,
  px:null,py:null,pt:0,spd:0};
-/* v7.174 (Shoma 2026-12-17 23:42): the cockpit UI
+/* v7.174 (2026-12-17 23:42): the cockpit UI
    sits much lower and the window is wider. The
    panel was the lower ~43% of the glass with thick
    pillars, so the outside view was a narrow slot.
@@ -26266,7 +26254,7 @@ function heliCockpitDraw(w,h){
  ctx.fillText("ALT "+Math.round(gzHeli.alt||0),
   w*0.945,h*0.28);
  ctx.textAlign="center";
- /* gunsight. v7.260 (Shoma 2026-12-18 08:03): it sat
+ /* gunsight. v7.260 (2026-12-18 08:03): it sat
     at h*0.38, but the projection's principal point --
     where the look ray, and therefore every shot, lands
     on screen -- is h*0.52 (see P() in the street/heli
@@ -26589,7 +26577,7 @@ function drawStreet(dt,w,h){
    streetCam.py=coastY(Math.max(0,Math.min(W-1,
     Math.floor(streetCam.px))))-1.6;
  }
- /* v7.14 (Shoma 14:05-14:06): walkable, and no longer
+ /* v7.14 (14:05-14:06): walkable, and no longer
     moving at an impossible speed. The old eye lerped
     at 1.6/s toward an automatic viewpoint that itself
     jumped with the corridor search, so it could cross
@@ -26615,7 +26603,7 @@ function drawStreet(dt,w,h){
   var _sp=0.15*Math.min(1,_ml); /* 5.4km/h walk, was 31 */
   var _nx=streetCam.px+_wx*_sp*dt;
   var _ny=streetCam.py+_wy*_sp*dt;
-  /* v7.22 (Shoma 18:14): invisible walls. Collision used
+  /* v7.22 (18:14): invisible walls. Collision used
      to test the eye POINT against the whole tile, so he
      stopped a full tile-margin before the visible wall
      (footprint inset 0.44) and corners blocked empty air.
@@ -26665,7 +26653,7 @@ function drawStreet(dt,w,h){
     (1.7m), eyes at 7.0 (about 1.6m) */
  var cz=elevAt(cx,cy)+(streetCam.ghost?7.0:6.4);
  if(streetCam.heli){
-  /* v7.15 (Shoma 14:41-14:43): the eye rides the
+  /* v7.15 (14:41-14:43): the eye rides the
      helicopter that is really flying, approaching
      and lighting him. The old code read gzHeli.z --
      the field is alt -- so cz went NaN and sometimes
@@ -26677,7 +26665,7 @@ function drawStreet(dt,w,h){
    cz=elevAt(cx,cy)+gzHeli.alt;
    streetCam.heliErrorT=0;streetCam.heliGoneAt=0;
   }else{
-   /* v7.21 (Shoma 18:03): forced exit was too fast.
+   /* v7.21 (18:03): forced exit was too fast.
       ERROR blinks while it falls, the eye rides the
       wreck down spinning, and the camera only leaves
       two seconds AFTER it has hit the ground and
@@ -26737,7 +26725,7 @@ function drawStreet(dt,w,h){
    cy+Math.sin(streetCam.yaw)*_pedAhead],
   streetCam.heli?30:16);
  var tNow=performance.now()/1000;
- /* v7.22 (Shoma 18:14 "moved without me doing anything"):
+ /* v7.22 (18:14 "moved without me doing anything"):
     the constant sinusoidal sway is gone -- the eye only
     moves when he moves it, plus real ground shake. */
  var swayX=streetCam.ghost?0:
@@ -26761,7 +26749,7 @@ function drawStreet(dt,w,h){
   }
   return [_sx,_sy,zc];
  }
- /* v7.22 (Shoma 18:14): walls seen through, Godzilla
+ /* v7.22 (18:14): walls seen through, Godzilla
     visible through a building. Two causes: near items
     were alpha-faded, and polygons crossing the eye plane
     were projected with a clamped depth, smearing them
@@ -26830,7 +26818,7 @@ function drawStreet(dt,w,h){
  var skyHor=mixHex("#182642","#d7e4ea",env.daylight);
  skyHor=mixHex(skyHor,"#ff9a4d",
   env.twilight*0.55*(1-env.cloud*0.6));
- /* v7.104 (Shoma 16:59 video): the sky was split in
+ /* v7.104 (16:59 video): the sky was split in
     two -- dark above, a flat lighter band below a hard
     horizontal edge. The sky gradient ended at a fixed
     0.85h while the below-horizon fill started at the
@@ -26908,7 +26896,7 @@ function drawStreet(dt,w,h){
  ctx.lineTo(horP[0]-horDx*horExt+horNx*horExt*1.5,
   horP[1]-horDy*horExt+horNy*horExt*1.5);
  ctx.closePath();ctx.fill();
- /* v7.101 (Shoma 16:52 screenshot): from the sea side
+ /* v7.101 (16:52 screenshot): from the sea side
     in heli view the bay read as a black tiled floor.
     Town view already knows the sea is not tiles
     (v6.61); street/heli view still painted every sea
@@ -27021,8 +27009,7 @@ function drawStreet(dt,w,h){
   streetSeaFoam(0.80+0.20*Math.sin(tNow*0.45+1.2),0.25,1.6);
  }
  drawStreetSeaSurface();
- /* ---- ground: a real street underfoot (v7.22,
-    Shoma 18:14: could not tell where the road was,
+ /* ---- ground: a real street underfoot (v7.22, 18:14: could not tell where the road was,
     floor not made). Asphalt carriageway with edge
     lines and centre dashes that follow the road's own
     direction, raised pale sidewalks along the frontage,
@@ -27303,7 +27290,7 @@ function drawStreet(dt,w,h){
    ctx.fillStyle=fogMix(shade(color,0.58+0.52*sun),_bd);
    var _fp=clipPoly([botW[fi],botW[j],topW[j],topW[fi]]);
    if(!fillPoly(_fp))continue;
-   /* v7.14 (Shoma 14:05 screenshot): street buildings
+   /* v7.14 (14:05 screenshot): street buildings
       had no texture at all -- flat boxes. The same
       face-local house texture as the town view now
       rides every visible wall. */
@@ -27311,7 +27298,7 @@ function drawStreet(dt,w,h){
     if(!houseTex)makeHouseTex();
     /* v7.229: mid/high buildings wear the baked facade
        (day/night twins); low houses keep siding/stucco.
-       v7.381 (Shoma 11:06, ghost low angle): one affine
+       v7.381 (11:06, ghost low angle): one affine
        map sheared the texture across the perspective
        trapezoid, a 64px window on the 96px facade tile
        showed 2.66 bays and 2/3 of the floors, and the
@@ -27377,7 +27364,7 @@ function drawStreet(dt,w,h){
      already routes through the street projection. */
   if(b.special==="stark"){drawStarkTower(x,y,a);return;}
   var hgt=gzBuildingHeight(a);
-  /* v7.22 (Shoma 18:14): houses lower than his eye line,
+  /* v7.22 (18:14): houses lower than his eye line,
      as if he were 3m tall. The footprint is ~14m wide
      against a 20-unit house; at eye height that is a
      slab. Street buildings stand at real storey heights
@@ -27763,7 +27750,7 @@ function drawStreet(dt,w,h){
     carriageway, utility poles with sagging wires along
     the frontage, traffic signals at junctions. The
     verticals are what make a street read as a street
-    from eye height (v7.22, Shoma 18:14-18:15). */
+    from eye height (v7.22, 18:14-18:15). */
  function streetPole(x,y,kind,seed){
   var e=elevAt(x,y);
   var base=P(x,y,e);if(!onScrP(base,w*0.3))return;
@@ -27959,7 +27946,7 @@ function drawStreet(dt,w,h){
   items.push({d:distT(sh2.x,sh2.y),type:"shell",o:sh2});});
  gzHeliShots.forEach(function(sh3){
   items.push({d:distT(sh3.x,sh3.y),type:"heliShot",o:sh3});});
- /* v7.100 (Shoma 16:51): in the heli seat the eye sits
+ /* v7.100 (16:51): in the heli seat the eye sits
     on the lead machine, so drawing it put a small
     helicopter glued to the screen centre. The cockpit
     is the own machine; only other aircraft are drawn. */
@@ -27987,7 +27974,7 @@ function drawStreet(dt,w,h){
  if(gzWada.flesh)items.push({
   d:distT(gzWada.flesh.x,gzWada.flesh.y),
   type:"flesh",o:gzWada.flesh});
- /* v7.385 (Shoma 2026-12-19 11:11): the Loki invasion
+ /* v7.385 (2026-12-19 11:11): the Loki invasion
     was only collected into the town view's item list.
     The street/heli/ghost dispatch below already knew
     every loki type, but nothing ever pushed them, so
@@ -28351,7 +28338,7 @@ function drawStreet(dt,w,h){
   (0.10+0.16*env.night).toFixed(3)+")");
  ctx.fillStyle=vg2;ctx.fillRect(0,0,w,h);
  drawGrain(w,h);
- /* v7.103 (Shoma 2026-12-17 16:59): shot at from the
+ /* v7.103 (2026-12-17 16:59): shot at from the
     seat, the beam reaches the glass and whites it
     out, then the explosion takes over and ERROR
     blinks over it (cockpit, below). Only while the
@@ -28418,7 +28405,7 @@ function drawStreet(dt,w,h){
 }
 function drawCity(dt){
  var w=canvas.clientWidth,h=canvas.clientHeight;
- /* v6.64 (Shoma 2026-12-16 06:03): town back to 2D.
+ /* v6.64 (2026-12-16 06:03): town back to 2D.
     The WebGL town (drawCity3D and friends, kept in the
     file but never called) made it heavy at a stroke
     and could leave a green plane with streetlights
@@ -28488,7 +28475,7 @@ function drawCity(dt){
   if(gz.mode==="approach"||gz.mode==="walk"||
      gz.mode==="leave"||gz.mode==="dead"){
    _fx=gz.x;_fy=gz.y;
-   /* v7.378 (Shoma 2026-12-19 10:50): focus the body's
+   /* v7.378 (2026-12-19 10:50): focus the body's
       middle, not the feet. Anchoring the ground point
       at 46% of the canvas left him standing above the
       centre with the foreground filling the bottom.
@@ -28498,7 +28485,7 @@ function drawCity(dt){
    _fx=gz.omenRoute.x;_fy=gz.omenRoute.y;
   }
   if(_fx!=null){
-   /* v6.93 (Shoma 10:25): creep, don't jump. The old
+   /* v6.93 (10:25): creep, don't jump. The old
        exponential follow (rate 5/s) covered most of
        the distance in the first frames -- a teleport
        with a tail. Now: zero initial velocity, capped
@@ -28527,13 +28514,13 @@ function drawCity(dt){
      camFocusArrivedAt=performance.now();
     }
     if(camFocusArrived&&!camFocusAuto){
-     /* Shoma 2026-12-17 00:06: Godzilla focus at
+     /* 2026-12-17 00:06: Godzilla focus at
         twice the speed -- arrived tracking included. */
      var _fk=1-Math.exp(-_fdt*4.4);
      cam.ox+=_dx*_fk;cam.oy+=_dy*_fk;
      camFocusVel.x=0;camFocusVel.y=0;
     }else{
-     /* Shoma 2026-12-17 00:06: twice the focus speed.
+     /* 2026-12-17 00:06: twice the focus speed.
         Pan cap and acceleration both doubled (was
         0.16 / 0.10 of the short side per second); the
         tracking continues after centre arrival. */
@@ -28612,7 +28599,7 @@ function drawCity(dt){
    }
  }
  /* Anomaly focus -- manual, from the "!" list entry
-    (Shoma 2026-12-17 23:15; automatic pulls on fish /
+    (2026-12-17 23:15; automatic pulls on fish /
     wreck discovery are gone). It moves at
     up to 2.4 short-screen-sides per second (about
     800px in under a second on a phone), suppresses the
@@ -28648,7 +28635,7 @@ function drawCity(dt){
    }
   }
  }
- /* v6.74 (Shoma 08:21): "what is this green below?
+ /* v6.74 (08:21): "what is this green below?
     make it all sea." Outside the map is sea too, not
     a green plain -- the backdrop is the deep-water
     colour of the hour, and the sea surface itself
@@ -28658,7 +28645,7 @@ function drawCity(dt){
  ctx.fillRect(0,0,w,h);
  ctx.save();
  {var tNow=performance.now()/1000;
-  /* v6.90 (Shoma 10:08): always a small, fine tremor
+  /* v6.90 (10:08): always a small, fine tremor
      underneath -- the air itself trembling -- while
      the big sway is only for events (footfalls,
      blasts) and settles between them instead of
@@ -28673,7 +28660,7 @@ function drawCity(dt){
  /* v6.14: depth order only changes with view/rotation;
     cache it instead of sorting 2,576 tiles every frame
     now that ~1,400 of them carry buildings */
- /* v6.65 (Shoma 06:16): "still heavy". The order key
+ /* v6.65 (06:16): "still heavy". The order key
     carried the exact rotation float, so every frame
     of a rotate drag re-sorted all 12,880 tiles --
     the camera itself was the load. Re-sort only when
@@ -28691,7 +28678,7 @@ function drawCity(dt){
   cachedOrderKey=orderKey;cachedOrderRot=cam.rot;
  }
  var order=cachedOrder;
- /* v5.97 (Shoma 14:51 freeze): at big zoom most of the
+ /* v5.97 (14:51 freeze): at big zoom most of the
     56x46 town is off-screen; drawing every tile/building
     each frame (plus beam + blast) stalled the phone.
     Cull by projected centre with a generous margin so
@@ -28701,7 +28688,7 @@ function drawCity(dt){
   var q=proj(x+0.5,y+0.5,elevAt(x+0.5,y+0.5));
   return q[0]>-cullM&&q[0]<w+cullM&&q[1]>-cullM*1.6&&q[1]<h+cullM;
  }
- /* v7.293 (Shoma 2026-12-18 12:54): "Avengers Tower
+ /* v7.293 (2026-12-18 12:54): "Avengers Tower
     disappears when I approach it." Culling tested only
     the tile centre at ground level: zooming onto the
     deck/mark put the base centre below the bottom
@@ -28739,14 +28726,14 @@ function drawCity(dt){
    {vis.push(o);drawTile(o[1],o[2]);}});
  drawSeaSurface(w,h);
  drawCoast2D(w,h);
- /* v6.81 (Shoma 09:14): building/tree shadows were
+ /* v6.81 (09:14): building/tree shadows were
     inside drawGodzilla, which nothing called -- the
     town had NO building shadows and read flat
     ("のっぺり"). The pass is live now, over the
     tiles and under the actors, and much darker. */
  drawTownShadows(vis);
  drawNightActivity(vis,_envBg);
- /* v5.99 (Shoma 15:06): one merged depth list. Buildings,
+ /* v5.99 (15:06): one merged depth list. Buildings,
     trees, station detail, cars, train cars and kaiju all
     draw back-to-front, so a foreground building occludes
     Godzilla and he occludes what is behind him. */
@@ -28795,7 +28782,7 @@ function drawCity(dt){
  actors.forEach(function(k){
   items.push({d:depthKey(k.x,k.y),type:"kaiju",o:k});
  });
- /* v6.90 (Shoma 10:04, standing rule): disasters,
+ /* v6.90 (10:04, standing rule): disasters,
     fire particles and debris/dust are depth items
     like everything else -- never painted over the
     whole scene afterwards. Behind Godzilla means
@@ -29056,9 +29043,9 @@ function drawCity(dt){
  drawGrain(w,h);
 }
 /* ---------- train interior ---------- */
-/* Tobita feedback 2026-12-18 23:04, Shoma approved
+/* Tobita feedback 2026-12-18 23:04, 本人 approved
    23:21 「電車内画面をやる」. v7.374 rebuild
-   (Shoma 2026-12-19 10:45 「これひどいな。もっと
+   (2026-12-19 10:45 「これひどいな。もっと
    凝って」+「外の景色も棒が流れてくだけ」+
    「電光板の文字もパース合ってない」+「人が足
    浮いてる」): every surface gets material -- seat
@@ -30206,7 +30193,7 @@ function drawTrainInterior(dt){
  ctx.fillStyle=vg;ctx.fillRect(0,0,w,h);
 }
 /* ---------- interior (dollhouse) ---------- */
-/* v6.15 (Shoma 2026-12-15 19:15): a simple interior with
+/* v6.15 (2026-12-15 19:15): a simple interior with
    Keanu walking around it while the house is open. His
    update lives inside drawInterior, which only runs while
    the interior is on screen (and the city loop itself
@@ -30216,7 +30203,7 @@ function drawTrainInterior(dt){
    back walls, furniture faces and depth order all follow
    the viewing angle instead of the picture just spinning. */
 function roomProjFactory(w,h){
- /* v6.55 (Shoma 22:33): the room was crushed into the
+ /* v6.55 (22:33): the room was crushed into the
     top half with dark blank below -- scale came from
     width alone and the origin sat at h*0.24. Now the
     projected room bounds (floor + wall tops, at the
@@ -30312,7 +30299,7 @@ function updateInteriorPerson(kind,dt){
  }
  return p;
 }
-/* v6.55 (Shoma 22:33): the 3D Constantine himself in
+/* v6.55 (22:33): the 3D Constantine himself in
    the room. Frames are rendered from the actual
    person5 model (Walking + Idle clips, 16 directions)
    into hv-keanu-room-b64.js, lazy-loaded on first
@@ -30346,12 +30333,12 @@ function drawKeanu3D(P,s,v,p){
  /* sheet columns: 0 = facing viewer, then turning */
  var dir=((Math.round(-rel/(Math.PI*2)*16)%16)+16)%16;
  var row=p.moving?1+(Math.floor(p.phase/Math.PI*4)%8):0;
- /* v6.56 (Shoma 22:54「キアヌちっさ」): he read tiny
+ /* v6.56 (22:54「キアヌちっさ」): he read tiny
     against the furniture, so the figure is drawn
     ~1.52x larger, shadow included. */
  var u=s*0.92*1.2; /* 1.85m against the 3.1m wall */
  var dh=1.86*u*(144/132),dw=dh*72/108;
- /* v6.64 (Shoma 2026-12-16 05:59「浮いてる」): the sheet
+ /* v6.64 (2026-12-16 05:59「浮いてる」): the sheet
     cell is 108px tall and his soles sit at y=96..100 in
     the idle row (measured on the sheet, all 16 dirs);
     the old anchor put cell y=103.5 on the floor point,
@@ -30457,7 +30444,7 @@ function drawInterior(dt){
  if(typeof gl3!=="undefined"){gl3.on=false;
   if(gl3.canvas)gl3.canvas.style.display="none";}
  var w=canvas.clientWidth,h=canvas.clientHeight;
- /* v7.256 (Shoma 2026-12-18 07:53 "this is terrible"):
+ /* v7.256 (2026-12-18 07:53 "this is terrible"):
     the room was flat boxes floating in a dark void.
     Rebuilt as a lit cutaway home: real-time daylight,
     neighbouring windows and street around it, framed
@@ -30867,7 +30854,7 @@ function drawInterior(dt){
 function resize(){
  var r=stage.getBoundingClientRect();
  if(!(r.width>0&&r.height>0))return;
- /* PS1 framebuffer (Shoma 2026-12-17 00:06): the
+ /* PS1 framebuffer (2026-12-17 00:06): the
     v6.63 device-resolution backing (2x, smoothed)
     erased the era look entirely. Render small --
     about 0.68x CSS, capped near a 384x512 frame --
@@ -30884,8 +30871,8 @@ function resize(){
  ctx.setTransform(canvas.width/r.width,0,0,canvas.height/r.height,0,0);
  ctx.imageSmoothingEnabled=false;
  viewW=r.width;viewH=r.height;
- /* v5.91 (Shoma 14:27): labels were crushed and unreadable.
-    v5.93 (Shoma 14:34): reverse-zoom makes the text smaller
+ /* v5.91 (14:27): labels were crushed and unreadable.
+    v5.93 (14:34): reverse-zoom makes the text smaller
     on screen, so 1 backing pixel per CSS pixel still crushes
     it on a retina phone. The label layer alone is rasterised
     at device resolution (up to 3x, capped by total backing
@@ -30911,7 +30898,7 @@ function scheduleFrame(){
 function frame(now){
  cityLoopOn=false;
  if(!root.classList.contains("open"))return;
- /* v5.97 (Shoma 14:51 freeze): schedule the NEXT frame
+ /* v5.97 (14:51 freeze): schedule the NEXT frame
     before drawing, and guard the draw -- previously any
     throw (or a long blast frame) meant scheduleFrame()
     was never reached and the city froze for good. */
@@ -30921,7 +30908,7 @@ function frame(now){
    if(window.console)console.warn("city frame",e);}
  }
 }
-/* v6.05 (Shoma 2026-12-15 17:41): rotating to landscape
+/* v6.05 (2026-12-15 17:41): rotating to landscape
    squeezed the city and left the bottom empty. iOS can
    fire resize before the new layout settles, and the old
    code then kept a backing store sized for the portrait
@@ -31004,7 +30991,7 @@ function frameDraw(now){
 }
 function centerCam(){
  var r=stage.getBoundingClientRect();
- /* v6.63 (Shoma 2026-12-16 00:09): the start viewpoint
+ /* v6.63 (2026-12-16 00:09): the start viewpoint
     is from the Tokyo Bay side -- eye out over the
     water to the south-east, looking across the shore
     into the town, so Godzilla lands toward the city
@@ -31026,12 +31013,12 @@ function centerCam(){
  var c=proj(86,57,0);
  cam.ox+=r.width/2-c[0];cam.oy+=r.height/2-c[1];
 }
-var pillPrevNav=null; /* v7.14 (Shoma 14:17): pill tabs live
+var pillPrevNav=null; /* v7.14 (14:17): pill tabs live
    at the bottom of the city too; the city tab reads as
    current while open, and closing hands the mark back to
    the tab he came from. Leaving is the pill tabs now --
    the top-right x is gone. */
-/* v7.391 (Shoma 2026-12-19 13:34): read-only city facts for
+/* v7.391 (2026-12-19 13:34): read-only city facts for
    the settings diagnosis -- which view is active, whether
    helicopters are flying and boardable-state is sane,
    whether the train interior is up. Numbers only. */
@@ -31054,7 +31041,7 @@ window.openSimCity=function(){
  /* v5.86: fully stop the world render loop while the
     city is up (state saved inside the world) */
  if(window.HVWorld&&HVWorld.setActive)HVWorld.setActive(false);
- /* v5.94 (Shoma 14:41): opening the city must NOT stop
+ /* v5.94 (14:41): opening the city must NOT stop
     the music. The 3D world render loop above still stops
     (one heavy thing at a time), but the BGM keeps playing
     over the city. Godzilla's own duck (roar -> silence ->
@@ -31063,7 +31050,7 @@ window.openSimCity=function(){
     left by an older version. */
  if(typeof resetGesture==="function")resetGesture();
  root.classList.add("open");document.body.style.overflow="hidden";
- var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="none"; /* v5.28 (Shoma): no version badge at SimCity bottom-right */
+ var gb=document.getElementById("globalverbadge");if(gb)gb.style.display="none"; /* v5.28 : no version badge at SimCity bottom-right */
  resize();centerCam();
  if(window.HVApplyAudioSession)HVApplyAudioSession();
  gzEnsureCtx();gzLoadAudio();_gzAudioWatchT=0;
@@ -31140,14 +31127,14 @@ document.getElementById("scBack").addEventListener("click",function(){
 document.getElementById("scRotL").addEventListener("click",function(){roomRot-=Math.PI/12;});
 document.getElementById("scRotR").addEventListener("click",function(){roomRot+=Math.PI/12;});
 window.addEventListener("resize",queueResize);
-/* v6.64 (Shoma 2026-12-16 05:58): town camera gestures are
+/* v6.64 (2026-12-16 05:58): town camera gestures are
    one finger = rotate (drag sideways turns the town around
    its centre, drag up/down tilts the eye), two fingers =
    pinch zoom + drag to move the target. No twist any more:
    rotation belongs to the one-finger drag alone, so the
    two gestures cannot fight. Interior keeps its own room
    drag/twist below.
-   v5.81 (Shoma 12:42): pinch zoom and drag pan rebuilt as one
+   v5.81 (12:42): pinch zoom and drag pan rebuilt as one
    explicit gesture state machine. The old handler kept stale
    pointers when iOS swallowed pointerup/cancel (phantom pinch,
    dead drag), never rebased the remaining finger after a pinch
@@ -31174,7 +31161,7 @@ function pinchState(){
          cx:(p[0].x+p[1].x)/2,cy:(p[0].y+p[1].y)/2,
          ang:Math.atan2(p[1].y-p[0].y,p[1].x-p[0].x)};
 }
-/* v6.65 (Shoma 06:15): "the camera is still wrong".
+/* v6.65 (06:15): "the camera is still wrong".
    The v6.64 machine was verified with synthetic
    pointer events, but on the real iPhone Safari can
    take the gesture over (page pinch-zoom / scroll),
@@ -31202,7 +31189,7 @@ function camDown(id,x,y){
            houseOnly:true};
   return;
  }
- /* v7.158 (Shoma 2026-12-17 22:39): tap the bottom-left
+ /* v7.158 (2026-12-17 22:39): tap the bottom-left
     compass rose (drawn at 46, viewH-46) to put north up,
     replacing the old tool button. No camera gesture
     starts, so the matching camUp is a no-op. */
@@ -31220,7 +31207,7 @@ function camDown(id,x,y){
  if(streetMode&&!streetCam.heli){
   var _r=canvas.getBoundingClientRect();
   var _lx=x-_r.left,_ly=y-_r.top;
-  /* v7.22 (Shoma 18:14 "moved without me"): the walk
+  /* v7.22 (18:14 "moved without me"): the walk
      thumb and the look thumb are separate pointers.
      Before, a second finger overwrote the gesture and
      the walk vector stayed latched -- he kept walking
@@ -31282,7 +31269,7 @@ function camMove(id,x,y){
   return;
  }
  if(interior){
-  /* v6.15 (Shoma 19:15): the room itself rotates -- one
+  /* v6.15 (19:15): the room itself rotates -- one
      finger drags it around, two fingers twist it. Dragging
      right pulls the front of the room right (roomRot+ is
      clockwise seen from above, hence the minus). */
@@ -31359,7 +31346,7 @@ function camMove(id,x,y){
    gesture.pinchCy=ps.cy;gesture.pinchAng=ps.ang;
    return;
   }
-  /* v6.65 (Shoma 06:27): same operability as the 3D
+  /* v6.65 (06:27): same operability as the 3D
      world (hv-world-src ownCameraControls, read and
      transplanted, not imitated):
      - incremental zoom: each move applies only the
@@ -31620,7 +31607,7 @@ canvas.addEventListener("wheel",function(e){
  cam.zoom=nz;
 },{passive:false});
 window.HVSimCity={open:window.openSimCity,close:closeSimCity,_gz:gz,_cam:cam,_streetCam:streetCam,
- /* v7.230 (Shoma 2026-12-18 05:30): dragons live at world
+ /* v7.230 (2026-12-18 05:30): dragons live at world
     coordinates, so the overlay needs the city's own
     projection (pan / zoom / rotation / street depth),
     not screen pixels. */
