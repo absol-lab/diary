@@ -27468,7 +27468,7 @@ function updateGiantOrbit(clone, dt, now) {
       updateEnvironment(); updateWalls();
     }
     if (planBtn) { planBtn.classList.toggle("on", planHouse.active);
-      var pl2 = planHouse.active ? "元の家に戻る" : "間取り図の家（取手井野3K+SF・反転タイプ）";
+      var pl2 = planHouse.active ? "元の家に戻る" : "間取り図の家（団地3K+SF・反転タイプ）";
       planBtn.setAttribute("aria-label", pl2); planBtn.title = pl2; }
     if (lightBtn) lightBtn.classList.toggle("on", lightPanelOpen);
     packToolbar();
