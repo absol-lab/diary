@@ -44,7 +44,7 @@
   },{passive:false});
 })();
 </script>
-<meta name="app-version" content="7.592">
+<meta name="app-version" content="7.593">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -291,6 +291,28 @@ body.gbmode #splash.boot{background:
   #241610}
 body.gbmode.boot-settings-open #view-settings{background:#241610}
 @media (max-width:899px){body.gbmode.boot-settings-open #view-settings{background:#4a3421}}
+/* v7.593: boot box itself in gold-brown from the first paint */
+body.gbmode .boot-window{color:#efe3d0;border-color:#5f452c #170d07 #170d07 #5f452c;
+  box-shadow:inset 2px 2px 0 #7d5f3f,inset -2px -2px 0 #2a1b10,6px 6px 0 rgba(0,0,0,.38);
+  background:linear-gradient(180deg,rgba(255,235,210,.06),rgba(0,0,0,0) 38%,rgba(0,0,0,.14)),#4a3421}
+body.gbmode .boot-titlebar{color:#efe3d0;background:linear-gradient(90deg,#3a2817,#241610)}
+body.gbmode .boot-winbtns span,body.gbmode #bootStart,body.gbmode #bootReload,
+body.gbmode .boot-btnrow button,body.gbmode #splash.home .boot-btnrow button,
+body.gbmode #splash.home #bootStart,body.gbmode #splash.home #bootSettings,
+body.gbmode #bootSettingsBack,body.gbmode .boot-connect-close,
+body.gbmode .boot-connect-row button{color:#efe3d0;background:#4a3421;
+  border-color:#7d5f3f #170d07 #170d07 #7d5f3f;
+  box-shadow:inset 2px 2px 0 #5f452c,inset -2px -2px 0 #2a1b10}
+body.gbmode .boot-connect{color:#efe3d0;background:#4a3421;
+  border-color:#7d5f3f #170d07 #170d07 #7d5f3f;
+  box-shadow:inset 2px 2px 0 #5f452c,inset -2px -2px 0 #2a1b10,4px 4px 0 rgba(0,0,0,.35)}
+body.gbmode .boot-connect-row input{color:#2a1b10;background:#e9dfcd;
+  border-color:#2a1b10 #7d5f3f #7d5f3f #2a1b10}
+body.gbmode .boot-scene{border-color:#2a1b10 #7d5f3f #7d5f3f #2a1b10}
+body.gbmode .boot-statusrow{color:#efe3d0;text-shadow:1px 1px 0 rgba(0,0,0,.55)}
+body.gbmode .boot-track{background:#e9dfcd;border-color:#2a1b10 #7d5f3f #7d5f3f #2a1b10}
+body.gbmode #bootFill,body.gbmode #splash.loading #bootFill{background:#6f5236}
+body.gbmode.boot-settings-open #view-settings::before{background:#4a3421;color:#efe3d0}
 /* v7.461 developer skip: no start (title) screen.
    v7.501 (2026-12-22 00:48: 最初ローディングするなら
    ロード画面出して): if it is loading at the start, show the
