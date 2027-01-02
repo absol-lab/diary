@@ -281,6 +281,7 @@
   /* v5.35: full boot/loading styles are critical CSS in index.html;
      this only keeps the overlay above every app surface. */
   #splash { position: fixed; inset: 0; z-index: 10000; background: #008080; transition: opacity .5s ease; }
+  body.gbmode #splash { background: #241610; }
   #splash.hide { opacity: 0; pointer-events: none; }
 
   /* ---------- entry cards ---------- */

@@ -44,7 +44,7 @@
   },{passive:false});
 })();
 </script>
-<meta name="app-version" content="7.591">
+<meta name="app-version" content="7.592">
 <title>Damplow</title>
 <meta name="application-name" content="Damplow">
 <meta name="apple-mobile-web-app-title" content="Damplow">
@@ -282,6 +282,15 @@ body.city-open:not(.lock-gate-open):not(.boot-settings-open) #pillnav{display:fl
     #008080;
   -webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:none}
 #splash.boot.hide{opacity:0;pointer-events:none}
+/* v7.592: gold-brown ground on boot/loading/title too (the
+   gbmode class is preloaded from storage before first paint) */
+body.gbmode #splash.boot{background:
+  radial-gradient(rgba(0,0,0,.22) 1px,transparent 1.6px) 0 0/37px 29px,
+  radial-gradient(rgba(255,235,210,.07) 1px,transparent 1.6px) 19px 9px/43px 37px,
+  linear-gradient(180deg,rgba(255,235,210,.06),rgba(0,0,0,.22)),
+  #241610}
+body.gbmode.boot-settings-open #view-settings{background:#241610}
+@media (max-width:899px){body.gbmode.boot-settings-open #view-settings{background:#4a3421}}
 /* v7.461 developer skip: no start (title) screen.
    v7.501 (2026-12-22 00:48: 最初ローディングするなら
    ロード画面出して): if it is loading at the start, show the
@@ -752,6 +761,8 @@ try{
      applied by app-settings, so the developer-skip boot showed a
      grey half-built shell until essentials landed. Apply it here. */
   document.body.classList.toggle('gbmode',localStorage.getItem('damplow.goldBrown.v1')==='1');
+  var tc0=document.querySelector('meta[name="theme-color"]');
+  if(tc0)tc0.setAttribute('content',localStorage.getItem('damplow.goldBrown.v1')==='1'?'#241610':'#008080');
   if(damplowMode0==='developer')document.body.classList.add('damplow-booting');
 }catch(e){document.body.classList.add('personal-hidden');document.body.classList.add('damplow-normal');}</script>
 
