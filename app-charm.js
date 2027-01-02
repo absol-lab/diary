@@ -3761,10 +3761,28 @@ const CHARM_ALLURE = [
     '「俺はさ、人が俺に遭遇したら嬉しいような人間になりたいんだ。えっ、しょうまじゃん！って近づいてくるみたいな」——本人の言葉（2026-11-18）。魅力の目標は、評価されることではなく、会えたことが相手の側の小さな出来事になること、と置かれている。',
     '要素は分解できる。見つけてもらえる見た目と存在感（オーラ、身なり、顔を上げて歩く）。近づいても大丈夫だという安心（穏やかさ、牙を剥かない）。近づいた後に得があること（短い面白い一言、相手への関心）。そして、前回会った時に良い記憶が残っていること。',
     'この形は「確率を上げる」側の設計図でもある。操作の話ではなく、遭遇のたびに相手側に残るものを整える話だ。'
-  ]}
+  ]},
+  /* v7.572 (2027-01-02): a material card he asked to file
+     under 人間的魅力. No person registration, no name, and
+     no thumbnail: identity/adult status could not be
+     verified from public sources, so the entry is a text
+     card linking to the original public post only. */
+  { h:'素材——受け取る側の魅力', paras:[
+    '魅力は仕掛ける側だけのものではない、という素材を一つ置く。キスの場面で、相手の言葉が終わるのを待っている側——その「待っている」こと自体が欲望の表示になっていて、受け取る側が場の温度を決めている、という読みができる。',
+    '距離の詰め方の節で言えば、踏み込む側の技術とは逆側の力だ。待たせること、待つこと、受け取る姿勢そのものが相手を動かす。攻めと受けは固定ではなく、場面の中で入れ替わる。'
+  ], material:{
+    title:'史上いちばん美味しいキス',
+    note:'待っている側が場を支配する、受け取る側の魅力の素材。',
+    url:'https://x.com/IsaRicci_ok/status/2043753127476629598'
+  } }
 ];
+function charmOpenMaterial(url){
+  location.href = 'brave://open-url?url=' + encodeURIComponent(url) + '&private=true';
+  setTimeout(()=>{ if(document.visibilityState === 'visible') window.open(url, '_blank'); }, 1200);
+}
 function renderCharmAllure(){
-  const items = CHARM_ALLURE.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> '<h3 class="subhead">' + esc(sec.h) + '</h3>' + sec.paras.map(p=> '<p class="bodytext bizp">' + charmRubyHTML(p) + '</p>').join('') }));
+  const items = CHARM_ALLURE.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> '<h3 class="subhead">' + esc(sec.h) + '</h3>' + sec.paras.map(p=> '<p class="bodytext bizp">' + charmRubyHTML(p) + '</p>').join('')
+    + (sec.material? '<button class="charmxref" onclick="charmOpenMaterial(\'' + escA(sec.material.url) + '\')"><span><span class="modelname">' + esc(sec.material.title) + '</span><br><span class="charmxrefgo">' + esc(sec.material.note) + '</span></span><span class="charmxrefgo">開く ›</span></button>': '') }));
   return { html: charmSubNavHTML('allure', items), wiring: [] };
 }
 /* v5.82.75: 女の口説き方 tab — content REWORKED the same
