@@ -470,3 +470,22 @@ div.stprofph { cursor:default; }
 #view-charm .steditbar .stsavebtn { background:var(--accent); color:#ffffff; }
 .machiph { margin:10px 0 12px; }
 .machiph img { display:block; width:min(100%,340px); margin:0 auto; border:1px solid var(--line); border-radius:14px; }
+
+/* v7.576: readability — stronger genre heads, breadcrumb,
+   chapter progress + prev/next, roomier reading text */
+#view-charm h3.subhead.hidengenre { display:flex; align-items:baseline; gap:8px; font-size:15px; color:var(--text); letter-spacing:.1em; margin:26px 2px 0; padding-bottom:6px; border-bottom:2px solid var(--accent); }
+#view-charm .hidencount { font-size:11px; color:var(--muted); border:1px solid var(--line); border-radius:999px; padding:0 7px; letter-spacing:0; }
+#view-charm .hidengrid { gap:8px; margin-top:10px; }
+#view-charm .hidencard { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:52px; border-radius:10px; }
+#view-charm .hidengo { color:var(--muted); font-size:16px; flex:none; }
+#view-charm .hidencrumb { font-size:12px; color:var(--muted); letter-spacing:.04em; margin:12px 2px 2px; }
+#view-charm .hidencrumb b { color:var(--text); }
+#view-charm .gsec { min-height:36px; font-size:12.5px; padding:6px 13px; }
+#view-charm .charmsecnav { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:18px 0 8px; }
+#view-charm .charmsecnavbtn { min-height:44px; padding:8px 16px; border:1px solid var(--line); border-radius:999px; background:var(--bg2); color:var(--text); font-family:var(--uifont); font-size:13.5px; cursor:pointer; -webkit-touch-callout:none; user-select:none; }
+#view-charm .charmsecprog { font-size:12px; color:var(--muted); letter-spacing:.06em; }
+#view-charm .bodytext.bizp, #view-charm .drp { font-size:15.5px; line-height:1.95; padding:16px 17px; margin:0 0 14px; }
+#view-charm #charmsecbody h3.subhead { font-size:17px; color:var(--text); letter-spacing:.03em; line-height:1.5; margin:16px 2px 10px; padding-left:10px; border-left:3px solid var(--accent); }
+#view-charm h3.subhead.hidengenre, #view-charm #charmsecbody h3.subhead { display:block; background:none; border-top:none; border-right:none; border-bottom:none; box-shadow:none; }
+#view-charm h3.subhead.hidengenre { border-bottom:2px solid var(--accent); padding-left:2px; padding-right:2px; }
+#view-charm .charmsecnav > span:first-child, #view-charm .charmsecnav > span:last-child { min-width:96px; }

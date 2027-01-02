@@ -1213,24 +1213,35 @@ function charmSecHTML(sec){ return (sec.h? '<h3 class="subhead">' + esc(sec.h) +
    rather than cutting a label mid-word. */
 let charmSecSel = {};
 let charmSecBuilders = {};
-function charmSecLabel(h){ return String(h || '').split('——')[0]; }
+function charmSecLabel(h){ const t=String(h || ''); return t.indexOf('素材——')===0? t.replace('素材——','素材・'): t.split('——')[0]; }
+function charmSecNavHTML(tabKey, sel, total){
+  if(total < 2) return '';
+  const prev = sel > 0? '<button class="charmsecnavbtn" onclick="charmSetSec(\'' + tabKey + '\',' + (sel - 1) + ',true)">‹ 前の章</button>': '<span></span>';
+  const next = sel < total - 1? '<button class="charmsecnavbtn" onclick="charmSetSec(\'' + tabKey + '\',' + (sel + 1) + ',true)">次の章 ›</button>': '<span></span>';
+  return '<div class="charmsecnav">' + prev + '<span class="charmsecprog">' + (sel + 1) + ' / ' + total + '章</span>' + next + '</div>';
+}
 function charmSubNavHTML(tabKey, items){
   charmSecBuilders[tabKey] = items;
   let sel = charmSecSel[tabKey] || 0;
   if(sel >= items.length) sel = 0;
   charmSecSel[tabKey] = sel;
   let h = '<div class="gsecrow charmsecrow">' + items.map((it, i)=> '<button class="gsec' + (i === sel? ' on': '') + '" data-csec="' + i + '" onclick="charmSetSec(\'' + tabKey + '\',' + i + ')">' + esc(it.label) + '</button>').join('') + '</div>';
-  h += '<div id="charmsecbody">' + (items[sel]? items[sel].build(): '') + '</div>';
+  h += '<div id="charmsecbody">' + (items[sel]? items[sel].build(): '') + charmSecNavHTML(tabKey, sel, items.length) + '</div>';
   return h;
 }
-function charmSetSec(tabKey, i){
+function charmSetSec(tabKey, i, toTop){
   const items = charmSecBuilders[tabKey]; if(!items || !items[i]) return;
   charmSecSel[tabKey] = i;
   const row = document.querySelector('#viewHumor .charmsecrow');
   if(row) row.querySelectorAll('.gsec').forEach(b=> b.classList.toggle('on', +b.dataset.csec === i));
   const host = $('charmsecbody');
-  if(host){ host.innerHTML = items[i].build(); wireBizFigs(host); }
-  const onBtn = document.querySelector('.charmsecrow .gsec.on'); if(onBtn && onBtn.scrollIntoView) onBtn.scrollIntoView({ block:'nearest', inline:'center' });
+  if(host){ host.innerHTML = items[i].build() + charmSecNavHTML(tabKey, i, items.length); wireBizFigs(host); }
+  /* keep the pill row where it is; only nudge when the selected
+     pill is actually off-screen (never snap back to the left) */
+  const onBtn = document.querySelector('.charmsecrow .gsec.on');
+  if(onBtn && row){ const br = row.getBoundingClientRect(), r = onBtn.getBoundingClientRect();
+    if(r.left < br.left + 2 || r.right > br.right - 2) row.scrollLeft = Math.max(0, row.scrollLeft + (r.left - br.left) - 12); }
+  if(toTop){ const v = $('viewHumor'); if(v) v.scrollIntoView({ block:'start' }); window.scrollTo(0, 0); }
 }
 function charmChapterNavHTML(ch, tabKey, skip, extraItems){
   let h = '';
@@ -1289,7 +1300,9 @@ let charmPrevTab = 'status';
 function setCharmTab(k){ if(typeof stCaptureDraft === 'function') stCaptureDraft();
   if(k === 'actress' && charmTab !== 'actress') charmPrevTab = charmTab;
   if(k !== 'actress' && charmTab === 'actress') actressUnlocked = false; /* leaving Secret relocks it */
-  charmTab = k; renderHumor(); window.scrollTo(0, 0);
+  if(charmTab === 'hiden' && k !== 'hiden') window._charmHidenScroll = window.scrollY;
+  charmTab = k; renderHumor();
+  if(k === 'hiden' && window._charmHidenScroll) window.scrollTo(0, window._charmHidenScroll); else window.scrollTo(0, 0);
 }
 function actressBack(){ actressUnlocked = false; actressLockPin = ''; setCharmTab(charmPrevTab || 'status'); }
 /* v5.82.53: speakers in first-appearance order, for the speaker
@@ -3730,7 +3743,7 @@ function renderCharmLie(){
    humour-research.md chapter 4 (attraction/status research).
    Research is presented as findings; his principles
    （踏み込みと押し通しは別物、引いたら止める) as his stance. */
-/* v7.575 (2027-01-02): his instruction — no academic
+/* v7.576 (2027-01-02): his instruction — no academic
    writing in the 男女 section, and the main axis is the
    practical path: how it actually gets to sex, in order.
    Plain direct language, no researcher names or years.
@@ -3803,7 +3816,7 @@ function renderCharmAllure(){
     + (sec.material? '<button class="charmxref" onclick="charmOpenMaterial(\'' + escA(sec.material.url) + '\')"><span><span class="modelname">' + esc(sec.material.title) + '</span><br><span class="charmxrefgo">' + esc(sec.material.note) + '</span></span><span class="charmxrefgo">開く ›</span></button>': '') }));
   return { html: charmSubNavHTML('allure', items), wiring: [] };
 }
-/* v7.575 (2027-01-02): plain-language rewrite, ordered
+/* v7.576 (2027-01-02): plain-language rewrite, ordered
    as the practical path — close the distance, make the
    two-person plan, read the reaction, take the refusal
    well. No researcher names, no years. Premise binding:
@@ -3851,6 +3864,13 @@ const CHARM_COURTSHIP = [
       ['友人の紹介', '紹介者の文脈と共通の話題', '紹介者の手前を潰す振る舞い']
     ], note:'場が違えば、効く一言も、致命傷も違う。' }
   ]},
+  { h:'色気のある会話——下ネタより距離', paras:[
+    '色気は下ネタの量じゃない。落ち着いた話し方、目を見ること、沈黙を恐れないこと、好意を隠しすぎないこと、媚びないこと、自分の世界を持っていること。性的な単語を出さずに「あなたを特別な対象として見ている」と伝わる会話が、色気のある会話だ。',
+    '具体形は三つ。五感や距離に触れる一言——「さっきから声がすごく心地いいね」「隣にいると、ちょっと距離近くてドキドキするな」。好意の軽い提示——「話しててすごく楽しいから、もう少し一緒にいたいなって思ってる」。そして相手の言葉を拾って返すこと。質問だけだと面接になる。聞く側に、自分の感覚や気持ちを少しだけ言葉にして見せる自己開示をセットにする。',
+    '褒めは評価じゃなくて目撃証言だ。見た事実＋自分の気持ち＋質問。本人が選んだもの、気遣い、話し方みたいな「選んだこと・したこと」を具体的に言う。「笑ったとき雰囲気変わるね」みたいに、その人だけに言える形。体型や顔のパーツ、年齢、他の人との比較は避ける。',
+    '恋愛の話題へは一段だけ移す。いきなり過去の恋愛や傷に踏み込まない。深さの順番は、事実→好み→感情→価値観。相手も乗ってきている言葉や返しがある時だけ、もう一段。楽しんでいないのに性的な話題を続けるのは色気じゃなくて押し付けだ。',
+    '核心はこれだ。欲望を持ちながらも、その欲望に振り回されない人には色気がある。自信のある人は、自分の価値を証明するために相手を必要としない。'
+  ]},
   { h:'距離の詰め方——踏み込みと押し通しは別物', paras:[
     '距離は、安全な雑談の長さでは縮まらない。縮むのは、自分のことも相手のことも、一段深い層が交換された時だ。当たり障りのない会話を長く続けることは、深さの交換を先延ばしにしているだけのことが多い。',
     '踏み込みの実体は、関心の具体性だ。「何を描いてるの」「最近よかった展示は」「なんでその作家が好きなの」。相手が何に時間と情熱を使ってるかを聞く質問は、際どくなくても核に届く。出会い方や別れ方のような際どい話題は、その人の生き方を聞く形にはなるけど、好意の気配と場を選ぶ。際どさ自体は目的じゃない。',
@@ -3871,6 +3891,7 @@ const CHARM_COURTSHIP = [
     '断れる形——「ダメなら全然大丈夫」を添える。返事を急かさない。断られた時の受け方まで先に決めておく。逃げ道を残すのは弱さじゃない。相手に逃げ道を渡せること自体が、余裕の証明になる。断る側のコストを下げる設計が、結果として誘いの確率を上げる。',
     '内容は、相手の核に接続したものにする。距離を詰める場面で聞いた、その人が好きなもの。展示でも食事でも、相手にとって「誘われた内容自体が嬉しい」形が最も強い。自分の行きたい場所への付き添いじゃなくて、相手の興味への招待として設計する。',
     '場所と時間帯にも意味がある。最初の二人は、昼間の明るい場所がいい。カフェ、展示、散歩。相手が安心して来られて、帰りたくなったら帰れる形。それが「この人は安全だ」という表示になって、次の約束に繋がる。いきなり夜の密室に誘うのは、相手の警戒を上げるだけで得がない。',
+    '誘いのサイズは小さく始める。初回は30分から1時間のコーヒー、次は2時間の食事、その次に半日。理由を一言添えると通りやすい。「前に言ってた展示、今週までだから」。日程は二択で聞くと相手の判断が小さくなるけど、「選ばない選択肢」も必ず言葉にする。二択だけだと逃げ道が消えて圧力になる。「土曜か日曜、どう？ どっちも無理なら、また今度で全然いいよ」。確信が持てるまで待たない。確かめるのは気持ちじゃなくて、予定への反応だ。',
     '駆け引きの検証もしておく。「つれない態度が気を引く」は効かない。手に入りにくい相手が魅力的に見えるのは、「他の人には手に入りにくいけど、自分にはそうじゃない」という選択的な形だけだ。返信を遅らせる、冷たくする類の操作は逆効果。やるべきは逆で、好意は具体的に示して、重さだけを削ることだ。'
   ], figs:[
     { type:'table', title:'誘いの形——重い形と軽い形', head:['', '重い形', '軽い形'], rows:[
@@ -3896,6 +3917,17 @@ const CHARM_COURTSHIP = [
       { t:'場を汚さず引く', s:'説得も弁解もしない' },
       { t:'態度を変えない', s:'関係は在庫として残る' }
     ] }
+  ]},
+  { h:'セフレの作り方——形を言葉で決める', paras:[
+    'セフレは、曖昧な流れで始めるものじゃない。はっきりした合意で成立する関係だ。合意は二層ある。その場その場の同意と、関係の形そのものへの同意。両方が要る。',
+    '切り出し方は、「セフレ」という単語をぶつけるより、求める距離感を描写する方が伝わる。相手の魅力は認めていること、今の自分は恋人の枠に入るつもりがないこと、それでも会いたいと思っていること。その三つを正直に言って、選ぶ権利は相手に渡す。恋愛を望まないのに、隠して恋人候補みたいに振る舞うのは嘘になる。希望が近い人と出会う方が、結局は早いし壊れない。',
+    'ルールは抽象的な言葉じゃなくて、行動のレベルで決める。連絡の頻度、会う頻度と時間帯、泊まりの可否、家への出入り、お金の負担、他の相手の可否、SNSや写真の可否、避妊と性感染症の検査、そして終わり方。連絡の頻度そのものが、関係への期待の水準を調整している。恋人みたいに毎日連絡すれば、期待も恋人の水準になる。',
+    '「感情を持ったら負け」みたいな禁止ルールは、破綻しやすい。感情は禁止で消えるものじゃない。持った時にどうするか——言う、距離を置く、形を変える——を決めておく方が現実的だ。',
+    '壊れる最大の理由は、期待のズレだ。片方は割り切っているつもりで、もう片方は恋愛に進むつもりだった。そのズレは、始める前に言葉で潰しておく。気持ちが変わったら、すぐ言う。数回に一度、服を着ている時に「今の関係、無理してない？ 変えたいルールとか違和感はない？」と点検する。',
+    '終わり方も始める前に設計する。どちらかに恋人ができた、恋愛感情が芽生えた。その時は隠したり引き伸ばしたりせず、正直に言って、責めずに綺麗に終えるか距離を置く。最初にそう合意しておくと、終わりが裏切りにならない。恋人じゃないからといって、敬意を省略していいわけじゃない。「体だけ」と扱われた瞬間に、人は冷める。'
+  ], cards:[
+    { name:'決めること', pts:['連絡と会う頻度・時間帯', '泊まり・家への出入り・お金', '他の相手の可否', '避妊と検査', '終わり方と点検の間隔'] },
+    { name:'壊さないために', pts:['期待のズレを先に言葉で潰す', '気持ちが変わったらすぐ言う', '服を着ている時に定期点検', '「体だけ」と扱わない'] }
   ]},
   { h:'長い目で——言葉と実績', paras:[
     '言葉は最初、単独で戦う。やがて実績が言葉の後ろに立つと、同じ言葉の重みが変わる。実績は言葉の通訳として働いて、言葉は実績の届く範囲を広げる。互いの増幅器だ。だから長い目では、言葉を磨くことと、自分の仕事で実績を作ることは、別の話じゃなくなる。',
@@ -3941,7 +3973,7 @@ function renderCharmCourtship(){
    風格・オーラ・威厳の必然 / 人前でしないこと / 茂木哲也
    case). Both tabs sit right after セルフプロデュース:
    the "how one is read" cluster next to オーラを稼ぐ. */
-/* v7.575 (2027-01-02): plain-language rewrite as the
+/* v7.576 (2027-01-02): plain-language rewrite as the
    practical path to sex, in order — atmosphere, saying
    it, reading the reaction, consent, what comes after,
    safety, afterwards. Body knowledge only as much as
@@ -3961,7 +3993,7 @@ const CHARM_SEX = [
     '場所は、相手が安心できる所から始める。昼間のカフェ、展示、散歩。会話が深まって、距離が縮んで、次は少し長く、少し静かな場所へ。急に密室へ連れて行こうとすると、相手の警戒が上がって、温度は逆に下がる。',
     '時間に余裕を持つ。次の予定が詰まってる、終電が近い、そういう焦りは相手に伝わる。体も同じで、興奮の立ち上がりには先にリラックスが要る。不安や焦り、「うまくやらなければ」という緊張が勃起や潤滑を妨げるのは、気合いの問題じゃなくて体の配線の問題だ。だから場を急がないことが、そのまま体の準備になる。',
     '距離は少しずつ詰める。並んで歩く、隣に座る、手が触れる距離。相手が距離を保とうとするなら、その距離が今の答えだ。近づいてくる、もたれてくる、手を握ってくる。そういう表示があったら、受け止めて返す。こっそり先へ進めるんじゃなくて、寄ってきた分をちゃんと返すのが正解だ。',
-    '酒は雰囲気の補助にはなるけど、判断を鈍らせる道具にはしない。相手が酔って判断が怪しい状態で進めるのは、前提違反だ。自分も、酔いに任せて踏み込む形は取らない。'
+    '酒を雰囲気作りの道具にはしない。相手が酔って判断が怪しい状態で進めるのは、前提違反だ。自分も、酔いに任せて踏み込む形は取らない。'
   ], figs:[
     { type:'svg', kind:'flow', title:'雰囲気ができる順番', steps:[
       { t:'安心できる場所', s:'昼間・明るい所から' },
@@ -3976,11 +4008,18 @@ const CHARM_SEX = [
     '謝りすぎないことも大事だ。何かで謝る場面があったとしても、「とんでもないことをした」まで自分を責めると、相手は安心させるために「たまたまだよ」と誤魔化すしかなくなる。お互いに「あれは事故でした」という建前に逃げ込むと、次に近づく理由がなくなる。謝るべきことは謝って、その後は本音を置く。「嬉しかった」と「楽しかった」は、建前を外す言葉だ。',
     '伝えたら、相手の返しを待つ。乗ってくる、照れる、距離が近くなる。そういう返しなら進める。はぐらかす、距離を取る、話題を変える。そういう返しなら、その場はそれ以上行かない。言葉にした時点で、君の側の仕事は終わってる。後は相手の答えを受け取るだけだ。'
   ]},
+  { h:'誘いの言葉——要求じゃなく招待', paras:[
+    '気持ちを伝えたら、次は誘いの言葉だ。形は要求じゃなくて招待。自分の希望をはっきり言って、相手が自由に判断できる余地を残す。遠回しに家へ連れてきて意図を明かすより、正直に言う方が誠実で、通りもいい。',
+    '言い方の例。「もう少し一緒にいたいんだけど、どう？」「正直、今日はもっと親密になりたいと思ってる。そっちはどう？」「この後、もう少し二人でいたい。明日早いとか、今日は帰りたいなら全然無理しないでね」。触れる前にも短い言葉を足す。「手、繋いでもいい？」「すごく触れたいと思ってるんだけど、嫌じゃない？」。相手の動きが止まったり、考え込んだりしたら、それ以上進めずに手を引く。',
+    '事前の確認は、移動する前や酒を飲む前、まだシラフの段階で軽く済ませておく。避妊のこと、体調のこと、今夜は泊まるのか帰るのか。直前になってからだと、確認そのものが圧力になる。先に済んだ確認は、不安を消して場を軽くする。ただし事前確認は同意の予約じゃない。その場で相手が引いたら、前に何を話していても止まる。',
+    '大胆さと強引さは別物だ。大胆は、希望を言葉にして、答えを相手に委ねること。強引は、答えを待たずに進めること。好意的な態度も、二人きりでいることも、家に来ることも、同意とは別物だ。'
+  ]},
   { h:'相手の反応の読み方', paras:[
     '反応は読むものだけど、過信しない。手がかりはある。自分から近づいてくる、体を寄せる、手を握る、目が合う時間が長い、次に会う話に乗ってくる。そういう表示が重なれば、好意の可能性は高い。',
     '逆の表示もはっきりしてる。返事が短い、体が引く、距離を取る、話題を変える、手を引く。その気配があったら止める。線は相手が引いた所にある。',
     '読み違いやすい所を二つ。まず、くっつきたい・甘えたいと、セックスしたいは別だ。腕を掴んで寝る、もたれかかる、恋人繋ぎする。それは「甘えたい」の表示であって、その先の合意じゃない。「好きだけど、そこまではまだ」という状態は普通にある。',
     'もう一つ、身体の反応は同意の証明じゃない。潤滑がある、勃起してる、そういう体の反応は刺激への反射でも起きる。特に女性では、体の反応と「求めている」は一致しにくい。判断材料は体のサインより、本人の言葉と態度だ。',
+    '見るのは、断られたかどうかより断り方だ。代替案が出るか、話が具体化してくるか。そういう返しなら、温度はある。流れたら、その場は引く。もう一度誘うのは、相手から具体的な返しがあった時だけだ。曖昧な笑顔や言いよどみは同意じゃない。声や表情が気持ちよさそうでも、本音とは限らない。相手を傷つけたくなくて、不満を言えない人は少なくない。だからこそ、断れる空気を先に作ることが、反応を正しく読む前提になる。',
     'みんながいる場での大胆さも、読み方に注意が要る。周りがいるからこそ、安全に甘えられる面がある。二人だけになった時に同じ温度かどうかは、別に確かめるものだ。だから二人で会う約束が関門になる。'
   ], figs:[
     { type:'table', title:'反応の読み方——表示と注意', head:['表示', '意味しやすいこと', '注意'], rows:[
@@ -3996,6 +4035,7 @@ const CHARM_SEX = [
     '聞き方は短く、断れる形で。「キスしていい？」「このまま続けていい？」「今日はここまでにしようか」。相手が「うん」と言える形と、「やめよう」と言える形を、両方用意する。断れない聞き方は、聞いたことにならない。',
     '合意は一回取れば終わりじゃない。段階が進むごとに、その都度あるものだ。キスがOKでも、その先がOKとは限らない。途中で相手が引いたら、そこで止まる。理由を聞かない。機嫌を悪くしない。止められることが、次の機会の前提になる。',
     '避妊の確認も合意の一部だ。事前に言葉にできることは、相手の身体を預かる側の資格の話だ。直前ではなく、落ち着いた場面で。「壊す」のは雰囲気じゃなくて不安の方で、確認済みのことは最中に考えなくて済む。',
+    '合意は毎回取るものだ。過去の関係は、次の同意にならない。沈黙は同意じゃない。途中で変わったら、その時点で止まる。話す場所はベッドの外がいい。散歩、食器洗い。帰れない密室では聞かない。正面から見合わない方が、短く軽く話せる。',
     '相手が酔ってる、眠ってる、判断が怪しい。そういう状態では合意は取れない。寝てる相手に触れるのは、好意があってもやらない。起きてる時に、言葉で向き合うのが一番強いし、後で青ざめることもない。'
   ], figs:[
     { type:'svg', kind:'flow', title:'合意の取り方', steps:[
@@ -4004,6 +4044,25 @@ const CHARM_SEX = [
       { t:'段階ごとに確認', s:'一回で終わりじゃない' },
       { t:'引いたら止まる', s:'理由を聞かない' }
     ], note:'聞けることが、余裕と誠実さの表示になる。' }
+  ]},
+  { h:'断られた時——1秒で明るく引く', paras:[
+    '断られたら、「そっか、分かった。大丈夫だよ」でいい。曖昧な返事は「今はNO」として扱う。理由を問い詰める、繰り返す、急に冷たくなる、不機嫌になる、奢りを持ち出す、冗談で責める。全部ダメだ。落ち込む感情を、相手の責任にしない。',
+    '受け方の型は、1秒で明るく引くこと。「あ、そっか！ 急にごめんね。じゃあ今日はここで解散しよう」「教えてくれてありがとう、全然気にしないで」。すねる、理由を問いつめる、翌日まで引きずる。この三つが、次の「したい」を消す。',
+    '距離を取りたい表示がなかった場合だけ、翌日に通常運転の連絡を一つ置く。「昨日は楽しかった、ありがとう。ゆっくり休んでね」。断っても関係が壊れない、という信頼が残る。その信頼が、次の機会の前提になる。断られたことは自分の否定じゃない。タイミングと相性の話だ。'
+  ]},
+  { h:'安全——避妊と性病予防', paras:[
+    '避妊の効果は「通常の使い方」で見る。1年間使って妊娠する割合は、コンドームで理想的な使用なら約2%、通常の使用では約13%。低用量ピルは通常約7%で、飲み忘れが効く。子宮内避妊具は1%未満で最も確実な部類だ。何もしない場合は約85%。数字の差は大きい。',
+    'コンドームの失敗の主因は、サイズの不適合、油性の潤滑剤で素材が劣化すること、二重に着けること。潤滑剤は水性かシリコーン系を使う。着けるタイミングは、接触の前からだ。',
+    '緊急避妊薬は、避妊に失敗した後の手段としてある。72時間以内、早いほど有効で、入手の経路は地域で違う。知らないことは不安になるので、要る前に知っておく側の知識だ。',
+    '性病予防でコンドームが担う範囲は大きいけど、完全じゃない。クラミジアと淋病は無症状のまま進んで、放置すれば不妊の原因になる。梅毒、性器ヘルペス、HPVは皮膚や粘膜の接触で移るため、覆えない範囲からは防ぎきれない。HPVにはワクチンがある。検査は保健所で無料・匿名で受けられるものがあり、オーラルセックスでも感染は起こる。',
+    '安全の話は、雰囲気を壊す話じゃない。事前に言葉にできることは、相手の身体を預かる側の資格の話だ。'
+  ], figs:[
+    { type:'table', title:'避妊法の比較（1年間の妊娠率）', head:['方法', '理想的な使用', '通常の使用', '性病予防'], rows:[
+      ['コンドーム', '約2%', '約13%', '大幅に下げる（完全ではない）'],
+      ['低用量ピル', '約0.3%', '約7%', 'なし'],
+      ['子宮内避妊具', '1%未満', '1%未満', 'なし'],
+      ['何もしない', '—', '約85%', 'なし']
+    ], note:'性病予防を担うのはコンドームだけ。' }
   ]},
   { h:'その先の進め方——焦らない', paras:[
     '合意が取れたら、その先は焦らないことが全部だ。男女で温まり方が違う。男は比較的早く立ち上がるけど、女の人の興奮の立ち上がりは時間がかかるのが普通だ。欲求が最初から湧いてるのではなく、親密さの中で刺激を受けて、体が反応して、そこから欲求が生まれる順番も普通にある。「誘われ方で変わる」のは気分の問題じゃなくて、体の仕組みだ。',
@@ -4020,25 +4079,16 @@ const CHARM_SEX = [
       { t:'場所', s:'周辺から、中心へ' }
     ], result:'気持ちよさ' }
   ]},
-  { h:'安全——避妊と性病予防', paras:[
-    '避妊の効果は「通常の使い方」で見る。1年間使って妊娠する割合は、コンドームで理想的な使用なら約2%、通常の使用では約13%。低用量ピルは通常約7%で、飲み忘れが効く。子宮内避妊具は1%未満で最も確実な部類だ。何もしない場合は約85%。数字の差は大きい。',
-    'コンドームの失敗の主因は、サイズの不適合、油性の潤滑剤で素材が劣化すること、二重に着けること。潤滑剤は水性かシリコーン系を使う。着けるタイミングは、接触の前からだ。',
-    '緊急避妊薬は、避妊に失敗した後の手段としてある。72時間以内、早いほど有効で、入手の経路は地域で違う。知らないことは不安になるので、要る前に知っておく側の知識だ。',
-    '性病予防でコンドームが担う範囲は大きいけど、完全じゃない。クラミジアと淋病は無症状のまま進んで、放置すれば不妊の原因になる。梅毒、性器ヘルペス、HPVは皮膚や粘膜の接触で移るため、覆えない範囲からは防ぎきれない。HPVにはワクチンがある。検査は保健所で無料・匿名で受けられるものがあり、オーラルセックスでも感染は起こる。',
-    '安全の話は、雰囲気を壊す話じゃない。事前に言葉にできることは、相手の身体を預かる側の資格の話だ。'
-  ], figs:[
-    { type:'table', title:'避妊法の比較（1年間の妊娠率）', head:['方法', '理想的な使用', '通常の使用', '性病予防'], rows:[
-      ['コンドーム', '約2%', '約13%', '大幅に下げる（完全ではない）'],
-      ['低用量ピル', '約0.3%', '約7%', 'なし'],
-      ['子宮内避妊具', '1%未満', '1%未満', 'なし'],
-      ['何もしない', '—', '約85%', 'なし']
-    ], note:'性病予防を担うのはコンドームだけ。' }
-  ]},
   { h:'終わった後——そこまでが一回', paras:[
     '終わった後には、アフターケアの時間がある。抱擁、会話、水分。達した後は情緒が揺れやすくて、終わった後の接し方の長さと質が、その夜の満足と関係の満足の両方に効く。終わり方までが一回の出来事の内側にある。',
     '男と女で、終わった後の体の形も違う。男にはしばらく再び勃起できない時間がある。女の人は、刺激が続けば再び高まれる。この違いを知らないと、「終わった後」の齟齬が生まれる。自分が終わったから終わり、じゃない。相手がどうしたいかを聞く。',
     'その後の連絡も大事だ。翌日に短くても「昨日は楽しかった」と送る。何もないと、相手は「結局それだけだったのか」と読む。次に会う話まで置ければ、関係は続く形になる。',
     '関係の形の話も、曖昧にしない方がいい。付き合いたいのか、そういう関係でいたいのか。自分の望みを正直に言って、相手の望みも聞く。形が合わないなら、合わないまま進めると誰かが傷つく。合意は体のことだけじゃなくて、関係の形にも要る。'
+  ]},
+  { h:'セフレを続ける——点検と出口', paras:[
+    '割り切った関係を続ける側の話。壊さないために一番大事なのは三つ。友達としての敬意と、恋人ではない線引きを両立させること。服を着ている時に定期点検すること。感情が動いた時の安全な出口を、最初に決めておくこと。',
+    '点検は短くていい。「今の関係、無理してない？」「変えたいルールとか、違和感はない？」。聞かれた側が本音を言えるのは、言っても関係が壊れないと分かっている時だけだ。言ったことが次に変わる、その実績が信頼になる。',
+    '感情が生まれたら、合意に固執せず見直す。恋愛感情が芽生えた、恋人ができた。その時は隠さず言って、責めずに終えるか、形を変えるか、二人で決め直す。長く続く割り切った関係は少数派で、たいていは形が変わるか終わる。終わり方を設計しておくことが、続けることと同じくらい大事だ。'
   ]},
   { h:'思い込みを外す', paras:[
     '大きさ。男性器の大きさと女性側の満足の関係は、弱いか無い側に寄っている。膣の感度は入口側に集中していて、効くのは寸法より当たり方と動きだ。不安の産業は、実測より不安で商売をしている。',
@@ -4625,7 +4675,7 @@ let stProfileMergeTried = false;
    saved. His own saved text (even emptied) always wins; the
    default never overwrites it. Personal area only, as before. */
 const ST_PROFILE_TEXT_DEF = '';
-/* v7.575 (2027-01-02 「ここ経歴とかなかったっけ」): the career /
+/* v7.576 (2027-01-02 「ここ経歴とかなかったっけ」): the career /
    vision / mission defaults used to live in this public file and
    were emptied by the 2026-12-31 security scrub, so the fields
    showed blank on devices that had never saved their own text.
@@ -5043,9 +5093,11 @@ function renderHumor(){
   }
   const sec = secs.find(s=>s.key===charmTab);
   const out = (charmTab === 'hiden')
-    ? { html: hidenGrouped.map(([g, items])=> '<h3 class="subhead">' + g + '</h3><div class="hidengrid">' + items.map(s=> '<button class="hidencard" onclick="setCharmTab(\'' + s.key + '\')"><span class="hidenname">' + s.label + '</span></button>').join('') + '</div>').join(''), wiring: [] }
+    ? { html: hidenGrouped.map(([g, items])=> '<h3 class="subhead hidengenre">' + g + '<span class="hidencount">' + items.length + '件</span></h3><div class="hidengrid">' + items.map(s=> '<button class="hidencard" onclick="setCharmTab(\'' + s.key + '\')"><span class="hidenname">' + s.label + '</span><span class="hidengo">›</span></button>').join('') + '</div>').join(''), wiring: [] }
     : sec.render();
   if(inHiden && charmTab !== 'hiden'){
+    const genreOf = (hidenGrouped.find(([, items])=> items.some(s=> s.key === charmTab)) || [''])[0];
+    const crumb = '<div class="hidencrumb">秘伝書 › ' + esc(genreOf) + ' › <b>' + esc(sec? sec.label: '') + '</b></div>';
     const backBtn = '<button class="gsec hidenback" onclick="setCharmTab(\'hiden\')">‹ 戻る</button>';
     /* The row holds buttons only (charmSubNavHTML); if a nested
        div ever enters it this match must be revisited. Back sits
@@ -5053,9 +5105,9 @@ function renderHumor(){
        carry it off screen (harsh critique, v7.552). */
     const rowM = out.html.match(/<div class="gsecrow charmsecrow"[^>]*>[\s\S]*?<\/div>/);
     if(rowM){
-      html += '<div class="hidenchapwrap">' + backBtn + rowM[0] + '</div>' + out.html.replace(rowM[0], '');
+      html += crumb + '<div class="hidenchapwrap">' + backBtn + rowM[0] + '</div>' + out.html.replace(rowM[0], '');
     }else{
-      html += '<div class="hidenchapwrap">' + backBtn + '</div>' + out.html;
+      html += crumb + '<div class="hidenchapwrap">' + backBtn + '</div>' + out.html;
     }
   }else{
     html += out.html;
