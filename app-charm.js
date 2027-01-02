@@ -6778,6 +6778,7 @@ const PEOPLE_CATS = [
   ['free', '自由メモ']
 ];
 let peopleOpenId = null;
+let peopleEditing = false; /* false: profile view, true: edit screen */
 let peopleEditKey = null; /* 'personId|cat|itemId' */
 let peopleDelArm = null;
 let peopleSyncP = null, peopleSyncAgain = false, peopleLoaded = false;
@@ -6875,7 +6876,7 @@ async function peopleSync(){
 function peopleEnsure(){
   if(peopleLoaded || peopleSyncP || !peopleSyncAllowed()) return;
   peopleSync().then(()=>{
-    if(currentView === 'charm' && charmTab === 'people' && !peopleEditKey){
+    if(currentView === 'charm' && charmTab === 'people' && !peopleEditKey && !peopleEditing){
       const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
     }
   });
@@ -6905,12 +6906,14 @@ function peopleAdd(){
   const id = peopleNewId(), now = peopleNow();
   const cats = {}; PEOPLE_CATS.forEach(([k])=>{ cats[k] = []; });
   if(peopleSave(d=>{ d.people.push({ id, name: '', c: now, u: now, del: 0, cats }); })){
-    peopleOpenId = id; peopleEditKey = null; peopleDelArm = null;
+    peopleOpenId = id; peopleEditing = true; peopleEditKey = null; peopleDelArm = null;
     peopleRerender('peoplenamein');
   }
 }
-function peopleOpen(id){ peopleOpenId = id; peopleEditKey = null; peopleDelArm = null; renderHumor(); window.scrollTo(0, 0); }
-function peopleBack(){ peopleOpenId = null; peopleEditKey = null; peopleDelArm = null; renderHumor(); window.scrollTo(0, 0); }
+function peopleOpen(id){ peopleOpenId = id; peopleEditing = false; peopleEditKey = null; peopleDelArm = null; renderHumor(); window.scrollTo(0, 0); }
+function peopleEditMode(){ peopleEditing = true; peopleEditKey = null; peopleDelArm = null; renderHumor(); window.scrollTo(0, 0); }
+function peopleViewMode(){ peopleEditing = false; peopleEditKey = null; peopleDelArm = null; renderHumor(); window.scrollTo(0, 0); }
+function peopleBack(){ peopleOpenId = null; peopleEditing = false; peopleEditKey = null; peopleDelArm = null; renderHumor(); window.scrollTo(0, 0); }
 function peopleNameSave(id){
   const inp = document.getElementById('peoplenamein'); if(!inp) return;
   const name = inp.value.trim();
@@ -6922,7 +6925,7 @@ function peopleNameSave(id){
 }
 function peopleDelete(id){
   if(peopleDelArm !== 'person:' + id){ peopleDelArm = 'person:' + id; peopleRerender(null); return; }
-  peopleDelArm = null; peopleOpenId = null;
+  peopleDelArm = null; peopleOpenId = null; peopleEditing = false;
   peopleSave(d=>{
     const p = d.people.find(x=> x.id === id); if(!p) return;
     p.del = 1; p.u = peopleNow();
@@ -7001,6 +7004,27 @@ function renderCharmPeople(){
   }
   let h = '<div class="hidencrumb">人物メモ › <b>' + esc(person.name || '名前未入力') + '</b></div>';
   h += '<button class="gsec hidenback" onclick="peopleBack()">‹ 戻る</button>';
+  if(!peopleEditing){
+    /* v7.591: profile view first; editing lives behind the
+       translucent pencil button at the bottom right */
+    h += '<div class="peopleprofile"><div class="peopleprofilename">' + esc(person.name || '名前未入力') + '</div>';
+    let shown = 0;
+    PEOPLE_CATS.forEach(([cat, label])=>{
+      const items = (person.cats[cat] || []).filter(it=> !it.del && it.t);
+      if(!items.length) return;
+      shown++;
+      h += '<div class="peopleprofilecat"><div class="peopleprofilelabel">' + label + '</div>'
+        + items.map(it=> '<div class="peopleprofileitem">' + esc(it.t) + '</div>').join('')
+        + '</div>';
+    });
+    if(!shown) h += '<div class="pfmemotext pfmemoempty" style="margin:12px 2px">まだメモがありません。右下の鉛筆から書けます。</div>';
+    h += '</div>';
+    h += '<button class="peopleeditfab" aria-label="編集" onclick="peopleEditMode()">'
+      + '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>'
+      + '</button>';
+    return { html: h, wiring: [] };
+  }
+  h += '<button class="gsec hidenback peopledonebtn" onclick="peopleViewMode()">完了</button>';
   h += '<div class="pfmemopanel peoplenamepanel"><div class="pfmemobandrow">'
     + '<input id="peoplenamein" class="pfmemoband" type="text" maxlength="60" placeholder="名前" value="' + escA(person.name) + '" onkeydown="if(event.key===\'Enter\'&&!event.isComposing){event.preventDefault();peopleNameSave(\'' + person.id + '\')}">'
     + '<button class="pfmemobtn pfmemobandbtn" onclick="peopleNameSave(\'' + person.id + '\')">保存</button></div></div>';

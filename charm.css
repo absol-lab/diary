@@ -547,3 +547,15 @@ div.stprofph { cursor:default; }
 #view-charm .peopleitem .pfmemorow { margin-top:6px; }
 #view-charm .peopleitem .pfmemorow .pfmemobtn { min-height:36px; padding:5px 0; }
 #view-charm .peopledelbtn { min-height:40px; margin:12px 4px 20px; }
+
+/* v7.591: 人物メモはプロフィール表示が先。編集は右下の透けた
+   鉛筆ボタン（SVG、実寸で中心合わせ）から */
+#view-charm .peopleprofile { margin:14px 4px 96px; }
+#view-charm .peopleprofilename { font-size:24px; font-weight:700; line-height:1.4; overflow-wrap:anywhere; padding:2px 2px 12px; border-bottom:2px solid var(--accent); }
+#view-charm .peopleprofilecat { margin-top:18px; }
+#view-charm .peopleprofilelabel { font-size:12.5px; font-weight:700; letter-spacing:.12em; color:var(--muted); margin:0 2px 8px; }
+#view-charm .peopleprofileitem { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin-top:6px; font-size:15px; line-height:1.65; white-space:pre-wrap; overflow-wrap:anywhere; -webkit-touch-callout:default; -webkit-user-select:text; user-select:text; }
+#view-charm .peopleeditfab { position:fixed; right:16px; bottom:calc(92px + env(safe-area-inset-bottom, 0px)); z-index:44; width:52px; height:52px; border-radius:50%; border:1px solid color-mix(in srgb, var(--text) 38%, transparent); background:color-mix(in srgb, var(--bg2) 52%, transparent); color:var(--text); display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 4px 16px rgba(0,0,0,.30); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); -webkit-touch-callout:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+#view-charm .peopleeditfab svg { display:block; }
+#view-charm .peopleeditfab:active { transform:scale(.96); }
+#view-charm .peopledonebtn { margin-left:8px; }
