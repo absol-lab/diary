@@ -6876,7 +6876,7 @@ async function peopleSync(){
 function peopleEnsure(){
   if(peopleLoaded || peopleSyncP || !peopleSyncAllowed()) return;
   peopleSync().then(()=>{
-    if(currentView === 'charm' && charmTab === 'people' && !peopleEditKey && !peopleEditing){
+    if(currentView === 'charm' && (charmTab === 'people' || charmTab === 'hiden') && !peopleEditKey && !peopleEditing){
       const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
     }
   });
@@ -6989,7 +6989,8 @@ function renderCharmPeople(){
   if(!person){
     peopleOpenId = null;
     const list = peopleVisible();
-    let h = '<h3 class="subhead">人物メモ</h3>';
+    let h = '<div class="hidencrumb">秘伝書 › <b>人物メモ</b></div>';
+    h += '<button class="gsec hidenback" onclick="setCharmTab(\'hiden\')">‹ 戻る</button>';
     if(!list.length){
       h += '<div class="pfmemotext pfmemoempty" style="margin:12px 4px">まだ誰もいません。「人を追加」から名前を入れて、好きなことや覚えておくことを書いていけます。</div>';
     } else {
@@ -7002,7 +7003,7 @@ function renderCharmPeople(){
     h += '<button class="pfmemobtn peopleaddbtn" onclick="peopleAdd()">人を追加</button>';
     return { html: h, wiring: [] };
   }
-  let h = '<div class="hidencrumb">人物メモ › <b>' + esc(person.name || '名前未入力') + '</b></div>';
+  let h = '<div class="hidencrumb">秘伝書 › 人物メモ › <b>' + esc(person.name || '名前未入力') + '</b></div>';
   h += '<button class="gsec hidenback" onclick="peopleBack()">‹ 戻る</button>';
   if(!peopleEditing){
     /* v7.591: profile view first; editing lives behind the
@@ -7094,20 +7095,19 @@ function renderHumor(){
     ['心の型', ['dankoe','mindset','capital','nerves','problems','shitto','junansei','machiavelli','williamjames','himmel','neuroplasticity','jikan','tairyoku']],
     ['人との関わり', ['sociality','society','artistsocial','stature','survival','tachiba','nigemichi']],
     ['見せ方', ['humor','wit','culture','cultivation','aura','selfproduce','dignity','character','models','lie']],
-    ['男女', ['allure','courtship','sex','episodes','sextalk','topicbook']]
+    ['男女', ['allure','courtship','sex','episodes','sextalk','topicbook','experienced','homeinvite']]
   ];
   const hidenAll = secs.filter(s=> s.key !== 'actress' && s.key !== 'status' && s.key !== 'diag' && s.key !== 'people');
   const hidenGrouped = HIDEN_GENRES.map(([g, keys])=> [g, keys.map(k=> hidenAll.find(s=> s.key === k)).filter(Boolean)]).filter(([, items])=> items.length);
   const hidenRest = hidenAll.filter(s=> !HIDEN_GENRES.some(([, keys])=> keys.includes(s.key)));
   if(hidenRest.length) hidenGrouped.push(['その他', hidenRest]);
   const hidenSecs = hidenGrouped.flatMap(([, items])=> items);
-  const inHiden = charmTab === 'hiden' || hidenSecs.some(s=> s.key === charmTab);
+  const inHiden = charmTab === 'hiden' || charmTab === 'people' || hidenSecs.some(s=> s.key === charmTab);
   if(charmTab === 'actress') html = actressBackHTML();
   else{
     html += '<div class="dtabs">'
       + '<button class="' + (charmTab === 'status'? 'on': '') + '" onclick="setCharmTab(\'status\')">ステータス</button>'
       + '<button class="' + (inHiden? 'on': '') + '" onclick="setCharmTab(\'hiden\')">秘伝書</button>'
-      + '<button class="' + (charmTab === 'people'? 'on': '') + '" onclick="setCharmTab(\'people\')">人物メモ</button>'
       + '<button class="' + (charmTab === 'diag'? 'on': '') + '" onclick="setCharmTab(\'diag\')">診断</button></div>';
     /* v7.552 (2026-12-29 12:02 「ここマインドセットとかの
        タブがあるところ消してここに章の中身のタブを持ってきて」
@@ -7119,13 +7119,22 @@ function renderHumor(){
   }
   const sec = secs.find(s=>s.key===charmTab);
   hidenGrouped.forEach(([g, items])=> items.forEach(s=>{ charmHidenGenreOf[s.key] = g; }));
+  /* v7.594 (2027-01-02 23:00 「人物メモはここの一番下にうつして」):
+     人物メモ leaves the top tab row and sits as the last heading
+     under the 秘伝書 genre headings; tapping it opens the people
+     list. The count is people. On a device where the personal
+     area is not visible the heading is not rendered at all. */
+  const peopleHeading = (typeof damplowPersonalVisible !== 'function' || damplowPersonalVisible())
+    ? '<button class="subhead hidengenre hidengenrebtn" onclick="setCharmTab(\'people\')"><span>人物メモ</span><span class="hidencount">' + peopleVisible().length + '人</span><span class="hidengenrechev">›</span></button>'
+    : '';
+  if(charmTab === 'hiden') peopleEnsure();
   const out = (charmTab === 'hiden')
     ? { html: hidenGrouped.map(([g, items])=> '<button class="subhead hidengenre hidengenrebtn' + (charmHidenOpenGenre === g? ' open': '') + '" aria-expanded="' + (charmHidenOpenGenre === g) + '" onclick="charmToggleHidenGenre(\'' + g + '\')"><span>' + g + '</span><span class="hidencount">' + items.length + '件</span><span class="hidengenrechev">›</span></button>'
         + (charmHidenOpenGenre === g
           ? '<div class="hidengrid">' + items.map(s=> '<button class="hidencard" onclick="setCharmTab(\'' + s.key + '\')"><span class="hidenname">' + s.label + '</span><span class="hidengo">›</span></button>').join('') + '</div>'
-          : '')).join(''), wiring: [] }
+          : '')).join('') + peopleHeading, wiring: [] }
     : sec.render();
-  if(inHiden && charmTab !== 'hiden'){
+  if(inHiden && charmTab !== 'hiden' && charmTab !== 'people'){ /* people carries its own crumb/back */
     const genreOf = (hidenGrouped.find(([, items])=> items.some(s=> s.key === charmTab)) || [''])[0];
     const crumb = '<div class="hidencrumb">秘伝書 › ' + esc(genreOf) + ' › <b>' + esc(sec? sec.label: '') + '</b></div>';
     const backBtn = '<button class="gsec hidenback" onclick="setCharmTab(\'hiden\')">‹ 戻る</button>';
