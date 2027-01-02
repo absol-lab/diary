@@ -1353,6 +1353,7 @@ const CHARM_SECTIONS = [
   { key:'diag', label:'診断', hasData: ()=> true, render: renderCharmDiag },
   { key:'problems', label:'抱える問題', hasData: ()=> true, render: renderCharmProblems },
   { key:'mindset', label:'マインドセット', hasData: ()=> true, render: renderCharmMindset }
+  ,{ key:'people', label:'人物メモ', hasData: ()=> true, render: renderCharmPeople }
   ,{ key:'actress', label:'Secret', hasData: ()=> true, render: renderCharmActress }
 ];
 let charmPrevTab = 'status';
@@ -6757,6 +6758,278 @@ function actressBackHTML(){
      calculator screen. */
   return '<div style="display:flex;align-items:center;margin-bottom:8px;position:sticky;top:calc(var(--hdrh) + 2px);z-index:30;background:var(--tex-teal,#008080)"><button onclick="actressBack()" style="padding:7px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:14px;cursor:pointer;-webkit-touch-callout:none;user-select:none">‹ 戻る</button>' + ((typeof actressUnlocked !== 'undefined' && actressUnlocked && typeof actressRegionSeg === 'function')? actressRegionSeg(): '') + '</div>';
 }
+/* v7.588: 人物メモ — a private notebook page inside the personal
+   area for remembering what someone likes, cares about, dislikes
+   and anything else worth keeping. Names and notes are entered
+   by the owner in-app and live only on-device plus the owner-only
+   relay file below (same private pattern as the memo/profile
+   files; guest devices are refused non-material files by
+   relayCall, and this screen renders nothing personal unless
+   the owner state is verified). Nothing about any person is
+   embedded in public code. Merge is per person / per item by
+   updated_at; deletions stay as tombstones so they sync. */
+const PEOPLE_MEMO_FILE = 'zukan-private-people.json';
+const LS_PEOPLE_MEMO = 'zukan.peoplememo.v1';
+const PEOPLE_CATS = [
+  ['likes', '好きなこと'],
+  ['interests', '興味あること'],
+  ['dislikes', '苦手なこと'],
+  ['remember', '覚えておくこと'],
+  ['free', '自由メモ']
+];
+let peopleOpenId = null;
+let peopleEditKey = null; /* 'personId|cat|itemId' */
+let peopleDelArm = null;
+let peopleSyncP = null, peopleSyncAgain = false, peopleLoaded = false;
+function peopleNow(){ return new Date().toISOString(); }
+function peopleNewId(){ return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function peopleNormItem(it){
+  if(!it || typeof it !== 'object' || !it.id) return null;
+  return { id: String(it.id), t: String(it.t || ''), c: String(it.c || it.u || ''),
+           u: String(it.u || ''), del: it.del? 1: 0 };
+}
+function peopleNormPerson(p){
+  if(!p || typeof p !== 'object' || !p.id) return null;
+  const cats = {};
+  PEOPLE_CATS.forEach(([k])=>{
+    const arr = (p.cats && Array.isArray(p.cats[k]))? p.cats[k]: [];
+    cats[k] = arr.map(peopleNormItem).filter(Boolean)
+      .sort((a, b)=> a.c < b.c? -1: a.c > b.c? 1: (a.id < b.id? -1: 1));
+  });
+  return { id: String(p.id), name: String(p.name || ''),
+           c: String(p.c || ''), u: String(p.u || ''), del: p.del? 1: 0, cats };
+}
+function peopleNormData(j){
+  const arr = (j && Array.isArray(j.people))? j.people: [];
+  const people = arr.map(peopleNormPerson).filter(Boolean)
+    .sort((a, b)=> a.c < b.c? -1: a.c > b.c? 1: (a.id < b.id? -1: 1));
+  return { people, updatedAt: String((j && j.updatedAt) || '') };
+}
+function peopleGet(){
+  try{ return peopleNormData(JSON.parse(localStorage.getItem(LS_PEOPLE_MEMO) || 'null')); }
+  catch(e){ return { people: [], updatedAt: '' }; }
+}
+function peopleSet(d){
+  try{ localStorage.setItem(LS_PEOPLE_MEMO, JSON.stringify(d)); return true; }
+  catch(e){ return false; }
+}
+function peopleMerge(base, incoming){
+  let changed = false;
+  const byId = {};
+  base.people.forEach(p=>{ byId[p.id] = p; });
+  (incoming.people || []).forEach(raw=>{
+    const inc = peopleNormPerson(raw); if(!inc) return;
+    const cur = byId[inc.id];
+    if(!cur){ byId[inc.id] = inc; changed = true; return; }
+    if(inc.u > cur.u){
+      if(inc.name !== cur.name || inc.del !== cur.del) changed = true;
+      cur.name = inc.name; cur.del = inc.del; cur.u = inc.u;
+      if(!cur.c || (inc.c && inc.c < cur.c)) cur.c = inc.c;
+    }
+    PEOPLE_CATS.forEach(([k])=>{
+      const items = {};
+      cur.cats[k].forEach(it=>{ items[it.id] = it; });
+      inc.cats[k].forEach(it=>{
+        const old = items[it.id];
+        if(!old || it.u > old.u){ items[it.id] = it; changed = true; }
+      });
+      cur.cats[k] = Object.keys(items).map(id=> items[id])
+        .sort((a, b)=> a.c < b.c? -1: a.c > b.c? 1: (a.id < b.id? -1: 1));
+    });
+  });
+  base.people = Object.keys(byId).map(id=> byId[id])
+    .sort((a, b)=> a.c < b.c? -1: a.c > b.c? 1: (a.id < b.id? -1: 1));
+  return changed;
+}
+function peopleSyncAllowed(){
+  return typeof relayReady === 'function' && relayReady()
+    && (typeof damplowPersonalVisible !== 'function' || damplowPersonalVisible());
+}
+async function peopleSync(){
+  if(peopleSyncP){ peopleSyncAgain = true; return peopleSyncP; }
+  if(!peopleSyncAllowed()) return;
+  peopleSyncP = (async()=>{
+    do{ peopleSyncAgain = false;
+      try{
+        let remote = { people: [], updatedAt: '' };
+        try{
+          const got = await relayCall('get', PEOPLE_MEMO_FILE);
+          remote = peopleNormData(JSON.parse((got && got.content) || '{}'));
+        }catch(e){ /* first save: the file may not exist yet */ }
+        const merged = peopleNormData(remote);
+        const localChanged = peopleMerge(merged, peopleGet());
+        const remoteChanged = JSON.stringify(merged.people) !== JSON.stringify(remote.people);
+        if(localChanged) peopleSet(merged);
+        if(remoteChanged || !remote.people.length){
+          merged.updatedAt = peopleNow();
+          await relayCall('put', PEOPLE_MEMO_FILE, JSON.stringify(merged));
+          peopleSet(merged);
+        }
+        peopleLoaded = true;
+      }catch(e){ /* device copy remains the fallback */ }
+    }while(peopleSyncAgain);
+  })();
+  try{ await peopleSyncP; }catch(e){}
+  peopleSyncP = null;
+}
+function peopleEnsure(){
+  if(peopleLoaded || peopleSyncP || !peopleSyncAllowed()) return;
+  peopleSync().then(()=>{
+    if(currentView === 'charm' && charmTab === 'people' && !peopleEditKey){
+      const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
+    }
+  });
+}
+function peopleVisible(){ return peopleGet().people.filter(p=> !p.del); }
+function peopleFind(id){ return peopleGet().people.find(p=> p.id === id && !p.del) || null; }
+function peopleSave(mut){
+  const d = peopleGet();
+  mut(d);
+  d.updatedAt = peopleNow();
+  if(!peopleSet(d)){
+    if(typeof sheetInfo === 'function') sheetInfo('保存', '端末の保存容量がいっぱいで、保存できませんでした。');
+    return false;
+  }
+  peopleSync();
+  return true;
+}
+function peopleRerender(focusId){
+  const y = window.scrollY; renderHumor(); window.scrollTo(0, y);
+  if(focusId){
+    const inp = document.getElementById(focusId);
+    if(inp){ try{ inp.focus({ preventScroll: true }); }catch(e){ try{ inp.focus(); }catch(e2){} }
+      try{ inp.setSelectionRange(inp.value.length, inp.value.length); }catch(e){} }
+  }
+}
+function peopleAdd(){
+  const id = peopleNewId(), now = peopleNow();
+  const cats = {}; PEOPLE_CATS.forEach(([k])=>{ cats[k] = []; });
+  if(peopleSave(d=>{ d.people.push({ id, name: '', c: now, u: now, del: 0, cats }); })){
+    peopleOpenId = id; peopleEditKey = null; peopleDelArm = null;
+    peopleRerender('peoplenamein');
+  }
+}
+function peopleOpen(id){ peopleOpenId = id; peopleEditKey = null; peopleDelArm = null; renderHumor(); window.scrollTo(0, 0); }
+function peopleBack(){ peopleOpenId = null; peopleEditKey = null; peopleDelArm = null; renderHumor(); window.scrollTo(0, 0); }
+function peopleNameSave(id){
+  const inp = document.getElementById('peoplenamein'); if(!inp) return;
+  const name = inp.value.trim();
+  peopleSave(d=>{
+    const p = d.people.find(x=> x.id === id); if(!p) return;
+    p.name = name; p.u = peopleNow();
+  });
+  peopleRerender(null);
+}
+function peopleDelete(id){
+  if(peopleDelArm !== 'person:' + id){ peopleDelArm = 'person:' + id; peopleRerender(null); return; }
+  peopleDelArm = null; peopleOpenId = null;
+  peopleSave(d=>{
+    const p = d.people.find(x=> x.id === id); if(!p) return;
+    p.del = 1; p.u = peopleNow();
+  });
+  peopleRerender(null);
+}
+function peopleItemAdd(id, cat){
+  const inp = document.getElementById('peoplenew-' + cat); if(!inp) return;
+  const t = inp.value.trim(); if(!t) return;
+  const now = peopleNow();
+  if(peopleSave(d=>{
+    const p = d.people.find(x=> x.id === id); if(!p) return;
+    if(!Array.isArray(p.cats[cat])) p.cats[cat] = [];
+    p.cats[cat].push({ id: peopleNewId(), t, c: now, u: now, del: 0 });
+    p.u = now;
+  })) peopleRerender('peoplenew-' + cat);
+}
+function peopleItemEdit(id, cat, itemId){
+  peopleEditKey = id + '|' + cat + '|' + itemId; peopleDelArm = null;
+  peopleRerender('peopleeditin');
+}
+function peopleItemCancel(){ peopleEditKey = null; peopleDelArm = null; peopleRerender(null); }
+function peopleItemSave(id, cat, itemId){
+  const inp = document.getElementById('peopleeditin'); if(!inp) return;
+  const t = inp.value.trim();
+  peopleEditKey = null;
+  peopleSave(d=>{
+    const p = d.people.find(x=> x.id === id); if(!p) return;
+    const it = (p.cats[cat] || []).find(x=> x.id === itemId); if(!it) return;
+    it.t = t; it.u = peopleNow(); if(!t) it.del = 1;
+    p.u = it.u;
+  });
+  peopleRerender(null);
+}
+function peopleItemDelete(id, cat, itemId){
+  const arm = id + '|' + cat + '|' + itemId;
+  if(peopleDelArm !== arm){ peopleDelArm = arm; peopleRerender(null); return; }
+  peopleDelArm = null; peopleEditKey = null;
+  peopleSave(d=>{
+    const p = d.people.find(x=> x.id === id); if(!p) return;
+    const it = (p.cats[cat] || []).find(x=> x.id === itemId); if(!it) return;
+    it.del = 1; it.u = peopleNow(); p.u = it.u;
+  });
+  peopleRerender(null);
+}
+function peopleBandKey(ev, id, cat, itemId){
+  if(ev.key !== 'Enter' || ev.shiftKey || ev.isComposing || ev.keyCode === 229) return;
+  ev.preventDefault();
+  if(itemId) peopleItemSave(id, cat, itemId);
+  else peopleItemAdd(id, cat);
+}
+function peopleCount(p){
+  return PEOPLE_CATS.reduce((n, [k])=> n + (p.cats[k] || []).filter(it=> !it.del && it.t).length, 0);
+}
+function renderCharmPeople(){
+  if(typeof damplowPersonalVisible === 'function' && !damplowPersonalVisible()){
+    return { html: '<div class="empty" style="margin-top:26px">この画面は本人接続の端末だけで開けます。</div>', wiring: [] };
+  }
+  peopleEnsure();
+  const person = peopleOpenId? peopleFind(peopleOpenId): null;
+  if(!person){
+    peopleOpenId = null;
+    const list = peopleVisible();
+    let h = '<h3 class="subhead">人物メモ</h3>';
+    if(!list.length){
+      h += '<div class="pfmemotext pfmemoempty" style="margin:12px 4px">まだ誰もいません。「人を追加」から名前を入れて、好きなことや覚えておくことを書いていけます。</div>';
+    } else {
+      h += '<div class="peoplegrid">' + list.map(p=>
+        '<button class="peoplecard" onclick="peopleOpen(\'' + p.id + '\')">'
+        + '<span class="peoplename">' + esc(p.name || '名前未入力') + '</span>'
+        + '<span class="peoplecount">メモ ' + peopleCount(p) + '件</span>'
+        + '<span class="peoplegogo">›</span></button>').join('') + '</div>';
+    }
+    h += '<button class="pfmemobtn peopleaddbtn" onclick="peopleAdd()">人を追加</button>';
+    return { html: h, wiring: [] };
+  }
+  let h = '<div class="hidencrumb">人物メモ › <b>' + esc(person.name || '名前未入力') + '</b></div>';
+  h += '<button class="gsec hidenback" onclick="peopleBack()">‹ 戻る</button>';
+  h += '<div class="pfmemopanel"><div class="pfmemobandrow">'
+    + '<input id="peoplenamein" class="pfmemoband" type="text" maxlength="60" placeholder="名前" value="' + escA(person.name) + '" onkeydown="if(event.key===\'Enter\'&&!event.isComposing){event.preventDefault();peopleNameSave(\'' + person.id + '\')}">'
+    + '<button class="pfmemobtn pfmemobandbtn" onclick="peopleNameSave(\'' + person.id + '\')">保存</button></div></div>';
+  PEOPLE_CATS.forEach(([cat, label])=>{
+    const items = (person.cats[cat] || []).filter(it=> !it.del && it.t);
+    h += '<h3 class="subhead">' + label + (items.length? '　' + items.length + '件': '') + '</h3>';
+    h += '<div class="pfmemopanel"><div class="pfmemobandrow">'
+      + '<textarea id="peoplenew-' + cat + '" class="pfmemoband" rows="1" maxlength="4000" placeholder="' + label + 'を追加" onkeydown="peopleBandKey(event,\'' + person.id + '\',\'' + cat + '\',null)"></textarea>'
+      + '<button class="pfmemobtn pfmemobandbtn" onclick="peopleItemAdd(\'' + person.id + '\',\'' + cat + '\')">追加</button></div>';
+    if(!items.length) h += '<div class="pfmemotext pfmemoempty" style="margin-top:8px">まだありません</div>';
+    items.forEach(it=>{
+      const key = person.id + '|' + cat + '|' + it.id;
+      if(peopleEditKey === key){
+        h += '<div class="pfmemoitem editing"><textarea id="peopleeditin" class="pfmemoband" rows="2" maxlength="4000" onkeydown="peopleBandKey(event,\'' + person.id + '\',\'' + cat + '\',\'' + it.id + '\')">' + esc(it.t) + '</textarea>'
+          + '<div class="pfmemorow"><button class="pfmemobtn on" onclick="peopleItemSave(\'' + person.id + '\',\'' + cat + '\',\'' + it.id + '\')">保存</button>'
+          + '<button class="pfmemobtn" onclick="peopleItemCancel()">やめる</button>'
+          + '<button class="pfmemobtn pfmemodelbtn" onclick="peopleItemDelete(\'' + person.id + '\',\'' + cat + '\',\'' + it.id + '\')">' + (peopleDelArm === key? '本当に削除': '削除') + '</button></div></div>';
+      } else {
+        h += '<div class="pfmemoitem"><div class="pfmemotext">' + esc(it.t) + '</div>'
+          + '<button class="pfmemobtn pfmemoeditbtn" onclick="peopleItemEdit(\'' + person.id + '\',\'' + cat + '\',\'' + it.id + '\')">編集</button></div>';
+      }
+    });
+    h += '</div>';
+  });
+  h += '<button class="pfmemobtn pfmemodelbtn peopleaddbtn" onclick="peopleDelete(\'' + person.id + '\')">'
+    + (peopleDelArm === 'person:' + person.id? '本当にこの人を削除': 'この人を削除') + '</button>';
+  return { html: h, wiring: [] };
+}
+
 function renderHumor(){
   if(typeof stCaptureDraft === 'function') stCaptureDraft();
   const v = $('viewHumor'); if(!v) return;
@@ -6801,7 +7074,7 @@ function renderHumor(){
     ['見せ方', ['humor','wit','culture','cultivation','aura','selfproduce','dignity','character','models','lie']],
     ['男女', ['allure','courtship','sex','episodes','sextalk','topicbook']]
   ];
-  const hidenAll = secs.filter(s=> s.key !== 'actress' && s.key !== 'status' && s.key !== 'diag');
+  const hidenAll = secs.filter(s=> s.key !== 'actress' && s.key !== 'status' && s.key !== 'diag' && s.key !== 'people');
   const hidenGrouped = HIDEN_GENRES.map(([g, keys])=> [g, keys.map(k=> hidenAll.find(s=> s.key === k)).filter(Boolean)]).filter(([, items])=> items.length);
   const hidenRest = hidenAll.filter(s=> !HIDEN_GENRES.some(([, keys])=> keys.includes(s.key)));
   if(hidenRest.length) hidenGrouped.push(['その他', hidenRest]);
@@ -6812,6 +7085,7 @@ function renderHumor(){
     html += '<div class="dtabs">'
       + '<button class="' + (charmTab === 'status'? 'on': '') + '" onclick="setCharmTab(\'status\')">ステータス</button>'
       + '<button class="' + (inHiden? 'on': '') + '" onclick="setCharmTab(\'hiden\')">秘伝書</button>'
+      + '<button class="' + (charmTab === 'people'? 'on': '') + '" onclick="setCharmTab(\'people\')">人物メモ</button>'
       + '<button class="' + (charmTab === 'diag'? 'on': '') + '" onclick="setCharmTab(\'diag\')">診断</button></div>';
     /* v7.552 (2026-12-29 12:02 「ここマインドセットとかの
        タブがあるところ消してここに章の中身のタブを持ってきて」
