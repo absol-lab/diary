@@ -502,3 +502,21 @@ div.stprofph { cursor:default; }
 #view-charm h3.subhead.hidengenre, #view-charm #charmsecbody h3.subhead { display:block; background:none; border-top:none; border-right:none; border-bottom:none; box-shadow:none; }
 #view-charm h3.subhead.hidengenre { border-bottom:2px solid var(--accent); padding-left:2px; padding-right:2px; }
 #view-charm .charmsecnav > span:first-child, #view-charm .charmsecnav > span:last-child { min-width:96px; }
+
+/* v7.587: meta chapters (前提/結論/条件系) behind a translucent
+   round 「…」 button floating at the bottom right, above the
+   pill nav; the list opens in the usual bottom sheet */
+#view-charm .charmmetafab { position:fixed; right:16px; bottom:calc(92px + env(safe-area-inset-bottom, 0px)); z-index:44; width:48px; height:48px; border-radius:50%; border:1px solid color-mix(in srgb, var(--text) 38%, transparent); background:color-mix(in srgb, var(--bg2) 52%, transparent); color:var(--text); font-size:22px; line-height:1; font-family:inherit; display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 4px 16px rgba(0,0,0,.30); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); -webkit-touch-callout:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+#view-charm .charmmetafab.on { border-color:var(--accent); background:color-mix(in srgb, var(--accent) 34%, transparent); }
+#view-charm .charmmetafab:active { transform:scale(.96); }
+#view-charm #charmsecbody.charmhasmeta { padding-bottom:72px; }
+.sheet .charmmetalist { display:flex; flex-direction:column; gap:8px; margin:0 0 12px; }
+.sheet .charmmetaitem { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:48px; padding:10px 14px; text-align:left; font-family:inherit; font-size:14.5px; background:var(--bg2); border:1px solid var(--line); color:var(--text); cursor:pointer; -webkit-touch-callout:none; user-select:none; }
+.sheet .charmmetaitem.on { border-color:var(--accent); font-weight:600; }
+.sheet .charmmetago { color:var(--muted); font-size:16px; flex:none; }
+
+/* v7.587: 秘伝書 top genre headings are exclusive-accordion
+   buttons; only the open genre shows its item cards */
+#view-charm button.hidengenrebtn { display:flex; align-items:baseline; gap:8px; width:100%; text-align:left; background:none; border:none; border-bottom:2px solid var(--accent); font-family:inherit; font-size:15px; font-weight:700; color:var(--text); letter-spacing:.1em; margin:26px 0 0; padding:10px 2px 8px; cursor:pointer; -webkit-touch-callout:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+#view-charm .hidengenrechev { margin-left:auto; color:var(--muted); font-size:18px; line-height:1; transition:transform .18s ease; }
+#view-charm button.hidengenrebtn.open .hidengenrechev { transform:rotate(90deg); }

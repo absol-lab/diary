@@ -1214,19 +1214,71 @@ function charmSecHTML(sec){ return (sec.h? '<h3 class="subhead">' + esc(sec.h) +
 let charmSecSel = {};
 let charmSecBuilders = {};
 function charmSecLabel(h){ const t=String(h || ''); return t.indexOf('素材——')===0? t.replace('素材——','素材・'): t.split('——')[0]; }
-function charmSecNavHTML(tabKey, sel, total){
-  if(total < 2) return '';
-  const prev = sel > 0? '<button class="charmsecnavbtn" onclick="charmSetSec(\'' + tabKey + '\',' + (sel - 1) + ',true)">‹ 前の章</button>': '<span></span>';
-  const next = sel < total - 1? '<button class="charmsecnavbtn" onclick="charmSetSec(\'' + tabKey + '\',' + (sel + 1) + ',true)">次の章 ›</button>': '<span></span>';
-  return '<div class="charmsecnav">' + prev + '<span class="charmsecprog">' + (sel + 1) + ' / ' + total + '章</span>' + next + '</div>';
+/* v7.587 (2027-01-02 21:27 「前提とかのタブを右下に新しく…の
+   透けたボタン作ってそこの中に移して欲しい」): meta chapters
+   (前提 / 結論 / 条件系) leave the chapter pill row, which keeps
+   only the main chapters. They live behind a translucent round
+   「…」 button floating at the bottom right; tapping it opens a
+   bottom sheet listing them, and picking one opens that chapter
+   in place. Prev/next walks the main chapters, or the meta
+   chapters while one of those is open (with a way back to the
+   main text), so the reading order never strands the reader. */
+const CHARM_META_LABELS = { '前提':1, '結論':1, '壊れる条件・残る条件':1, '壊れた条件・残った条件':1, '壊れる型':1 };
+function charmIsMetaSec(it){ return !!(it && CHARM_META_LABELS[it.label]); }
+function charmSecIndices(items, meta){
+  const out = [];
+  items.forEach((it, i)=>{ if(charmIsMetaSec(it) === meta) out.push(i); });
+  return out;
+}
+function charmSecNavHTML(tabKey, sel, items){
+  const meta = charmIsMetaSec(items[sel]);
+  const seq = charmSecIndices(items, meta);
+  const pos = seq.indexOf(sel);
+  if(pos < 0) return '';
+  if(!meta && seq.length < 2) return '';
+  const mainFirst = charmSecIndices(items, false)[0];
+  const prevI = pos > 0? seq[pos - 1]: null;
+  const nextI = pos < seq.length - 1? seq[pos + 1]: null;
+  const prev = prevI != null
+    ? '<button class="charmsecnavbtn" onclick="charmSetSec(\'' + tabKey + '\',' + prevI + ',true)">‹ 前の章</button>'
+    : (meta && mainFirst != null
+      ? '<button class="charmsecnavbtn" onclick="charmSetSec(\'' + tabKey + '\',' + mainFirst + ',true)">‹ 本編へ</button>'
+      : '<span></span>');
+  const next = nextI != null
+    ? '<button class="charmsecnavbtn" onclick="charmSetSec(\'' + tabKey + '\',' + nextI + ',true)">次の章 ›</button>'
+    : '<span></span>';
+  const prog = meta? esc(items[sel].label) : (pos + 1) + ' / ' + seq.length + '章';
+  return '<div class="charmsecnav">' + prev + '<span class="charmsecprog">' + prog + '</span>' + next + '</div>';
+}
+function charmMetaFabHTML(tabKey, items, sel){
+  if(!charmSecIndices(items, true).length || !charmSecIndices(items, false).length) return '';
+  return '<button class="charmmetafab' + (charmIsMetaSec(items[sel])? ' on': '') + '" aria-label="前提などの章" onclick="charmOpenMetaSheet(\'' + tabKey + '\')">…</button>';
+}
+function charmOpenMetaSheet(tabKey){
+  const items = charmSecBuilders[tabKey];
+  if(!items || typeof openSheet !== 'function') return;
+  const sel = charmSecSel[tabKey];
+  const rows = charmSecIndices(items, true).map(i=>
+    '<button class="charmmetaitem' + (i === sel? ' on': '') + '" onclick="charmPickMeta(\'' + tabKey + '\',' + i + ')">'
+    + esc(items[i].full || items[i].label) + '<span class="charmmetago">›</span></button>').join('');
+  openSheet('<h3>前提などの章</h3><div class="charmmetalist">' + rows + '</div>');
+}
+function charmPickMeta(tabKey, i){
+  if(typeof closeSheet === 'function') closeSheet();
+  charmSetSec(tabKey, i, true);
 }
 function charmSubNavHTML(tabKey, items){
   charmSecBuilders[tabKey] = items;
-  let sel = charmSecSel[tabKey] || 0;
-  if(sel >= items.length) sel = 0;
+  const mainIdx = charmSecIndices(items, false);
+  const metaIdx = charmSecIndices(items, true);
+  const split = mainIdx.length && metaIdx.length;
+  let sel = charmSecSel[tabKey];
+  if(sel == null || sel >= items.length || sel < 0) sel = split? mainIdx[0]: 0;
   charmSecSel[tabKey] = sel;
-  let h = '<div class="gsecrow charmsecrow">' + items.map((it, i)=> '<button class="gsec' + (i === sel? ' on': '') + '" data-csec="' + i + '" onclick="charmSetSec(\'' + tabKey + '\',' + i + ')">' + esc(it.label) + '</button>').join('') + '</div>';
-  h += '<div id="charmsecbody">' + (items[sel]? items[sel].build(): '') + charmSecNavHTML(tabKey, sel, items.length) + '</div>';
+  const pillIdx = split? mainIdx: items.map((it, i)=> i);
+  let h = '<div class="gsecrow charmsecrow">' + pillIdx.map(i=> '<button class="gsec' + (i === sel? ' on': '') + '" data-csec="' + i + '" onclick="charmSetSec(\'' + tabKey + '\',' + i + ')">' + esc(items[i].label) + '</button>').join('') + '</div>';
+  h += '<div id="charmsecbody"' + (split? ' class="charmhasmeta"': '') + '>' + (items[sel]? items[sel].build(): '') + charmSecNavHTML(tabKey, sel, items) + '</div>';
+  h += charmMetaFabHTML(tabKey, items, sel);
   return h;
 }
 function charmSetSec(tabKey, i, toTop){
@@ -1235,7 +1287,9 @@ function charmSetSec(tabKey, i, toTop){
   const row = document.querySelector('#viewHumor .charmsecrow');
   if(row) row.querySelectorAll('.gsec').forEach(b=> b.classList.toggle('on', +b.dataset.csec === i));
   const host = $('charmsecbody');
-  if(host){ host.innerHTML = items[i].build() + charmSecNavHTML(tabKey, i, items.length); wireBizFigs(host); }
+  if(host){ host.innerHTML = items[i].build() + charmSecNavHTML(tabKey, i, items); wireBizFigs(host); }
+  const fab = document.querySelector('#viewHumor .charmmetafab');
+  if(fab) fab.classList.toggle('on', charmIsMetaSec(items[i]));
   /* keep the pill row where it is; only nudge when the selected
      pill is actually off-screen (never snap back to the left) */
   const onBtn = document.querySelector('.charmsecrow .gsec.on');
@@ -1249,8 +1303,8 @@ function charmChapterNavHTML(ch, tabKey, skip, extraItems){
   if(ch.leadFigs) h += bizFigsHTML(ch.leadFigs);
   const items = (Array.isArray(ch.sections)? ch.sections: []).map(sec=>{
     const sk = skip && skip.find(x=> x.sec === sec);
-    if(sk) return { label: charmSecLabel(sec.h), build: ()=> '<button class="charmxref" onclick="setCharmTab(\'' + sk.tab + '\')">' + esc(sec.h || '') + '<span class="charmxrefgo">「' + sk.label + '」タブで読む ›</span></button>' };
-    return { label: charmSecLabel(sec.h), build: ()=> charmSecHTML(sec) };
+    if(sk) return { label: charmSecLabel(sec.h), full: sec.h, build: ()=> '<button class="charmxref" onclick="setCharmTab(\'' + sk.tab + '\')">' + esc(sec.h || '') + '<span class="charmxrefgo">「' + sk.label + '」タブで読む ›</span></button>' };
+    return { label: charmSecLabel(sec.h), full: sec.h, build: ()=> charmSecHTML(sec) };
   });
   if(Array.isArray(extraItems)) items.push.apply(items, extraItems);
   if(items.length) h += charmSubNavHTML(tabKey, items);
@@ -1302,10 +1356,26 @@ const CHARM_SECTIONS = [
   ,{ key:'actress', label:'Secret', hasData: ()=> true, render: renderCharmActress }
 ];
 let charmPrevTab = 'status';
+/* v7.587 (2027-01-02 21:29 「心の型とかの見出しだけ出して、
+   押したら中身表示されるようにして」「他のやつ表示してる時は
+   他のは閉じてね」): the 秘伝書 top shows genre headings only;
+   tapping one opens its item list, and opening one closes the
+   others (exclusive accordion). The open genre survives the
+   trip into an item and back, so the return scroll restore
+   lands where he left. */
+let charmHidenOpenGenre = null;
+let charmHidenGenreOf = {};
+function charmToggleHidenGenre(g){
+  charmHidenOpenGenre = charmHidenOpenGenre === g? null: g;
+  const y = window.scrollY;
+  renderHumor();
+  window.scrollTo(0, y);
+}
 function setCharmTab(k){ if(typeof stCaptureDraft === 'function') stCaptureDraft();
   if(k === 'actress' && charmTab !== 'actress') charmPrevTab = charmTab;
   if(k !== 'actress' && charmTab === 'actress') actressUnlocked = false; /* leaving Secret relocks it */
   if(charmTab === 'hiden' && k !== 'hiden') window._charmHidenScroll = window.scrollY;
+  if(k === 'hiden' && charmHidenGenreOf[charmTab]) charmHidenOpenGenre = charmHidenGenreOf[charmTab];
   charmTab = k; renderHumor();
   if(k === 'hiden' && window._charmHidenScroll) window.scrollTo(0, window._charmHidenScroll); else window.scrollTo(0, 0);
 }
@@ -3827,7 +3897,7 @@ function charmOpenMaterial(url){
   setTimeout(()=>{ if(document.visibilityState === 'visible') window.open(url, '_blank'); }, 1200);
 }
 function renderCharmAllure(){
-  const items = CHARM_ALLURE.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> '<h3 class="subhead">' + esc(sec.h) + '</h3>' + sec.paras.map(p=> '<p class="bodytext bizp">' + charmRubyHTML(p) + '</p>').join('')
+  const items = CHARM_ALLURE.map(sec=> ({ label: charmSecLabel(sec.h), full: sec.h, build: ()=> '<h3 class="subhead">' + esc(sec.h) + '</h3>' + sec.paras.map(p=> '<p class="bodytext bizp">' + charmRubyHTML(p) + '</p>').join('')
     + (sec.material? '<button class="charmxref" onclick="charmOpenMaterial(\'' + escA(sec.material.url) + '\')"><span><span class="modelname">' + esc(sec.material.title) + '</span><br><span class="charmxrefgo">' + esc(sec.material.note) + '</span></span><span class="charmxrefgo">開く ›</span></button>': '') }));
   return { html: charmSubNavHTML('allure', items), wiring: [] };
 }
@@ -3975,7 +4045,7 @@ const CHARM_COURTSHIP = [
 ];
 function renderCharmCourtship(){
   bizFigStore = [];
-  const items = CHARM_COURTSHIP.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> charmStaticSecHTML(sec) + bizFigsHTML(sec.figs || []) }));
+  const items = CHARM_COURTSHIP.map(sec=> ({ label: charmSecLabel(sec.h), full: sec.h, build: ()=> charmStaticSecHTML(sec) + bizFigsHTML(sec.figs || []) }));
   let html = charmSubNavHTML('courtship', items);
   html += '<button class="charmxref" onclick="setCharmTab(\'allure\')">性的魅力——見せ方と確率を上げる前提<span class="charmxrefgo">「性的魅力」タブで読む ›</span></button>';
   return { html, wiring: [] };
@@ -4150,7 +4220,7 @@ const CHARM_SEX = [
 ];
 function renderCharmSex(){
   bizFigStore = [];
-  const items = CHARM_SEX.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> charmStaticSecHTML(sec) + bizFigsHTML(sec.figs || []) }));
+  const items = CHARM_SEX.map(sec=> ({ label: charmSecLabel(sec.h), full: sec.h, build: ()=> charmStaticSecHTML(sec) + bizFigsHTML(sec.figs || []) }));
   let html = charmSubNavHTML('sex', items);
   html += '<button class="charmxref" onclick="setCharmTab(\'courtship\')">言葉で距離を詰める側の話<span class="charmxrefgo">「女の口説き方」タブで読む ›</span></button>';
   return { html, wiring: [] };
@@ -4431,7 +4501,7 @@ const CHARM_EPISODES = [
 ];
 function renderCharmEpisodes(){
   bizFigStore = [];
-  const items = CHARM_EPISODES.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> charmStaticSecHTML(sec) + bizFigsHTML(sec.figs || []) }));
+  const items = CHARM_EPISODES.map(sec=> ({ label: charmSecLabel(sec.h), full: sec.h, build: ()=> charmStaticSecHTML(sec) + bizFigsHTML(sec.figs || []) }));
   let html = charmSubNavHTML('episodes', items);
   html += '<button class="charmxref" onclick="setCharmTab(\'sex\')">持ってき方の順番はこちら<span class="charmxrefgo">「セックスについて」タブで読む ›</span></button>';
   return { html, wiring: [] };
@@ -4784,7 +4854,7 @@ const CHARM_SEXTALK = [
 ];
 function renderCharmSextalk(){
   bizFigStore = [];
-  const items = CHARM_SEXTALK.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> charmStaticSecHTML(sec) + bizFigsHTML(sec.figs || []) }));
+  const items = CHARM_SEXTALK.map(sec=> ({ label: charmSecLabel(sec.h), full: sec.h, build: ()=> charmStaticSecHTML(sec) + bizFigsHTML(sec.figs || []) }));
   let html = charmSubNavHTML('sextalk', items);
   html += '<button class="charmxref" onclick="setCharmTab(\'courtship\')">言葉で距離を詰める側の話<span class="charmxrefgo">「女の口説き方」タブで読む ›</span></button>';
   return { html, wiring: [] };
@@ -5161,7 +5231,7 @@ const CHARM_TOPICBOOK = [
 ];
 function renderCharmTopicbook(){
   bizFigStore = [];
-  const items = CHARM_TOPICBOOK.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> charmStaticSecHTML(sec) + bizFigsHTML(sec.figs || []) }));
+  const items = CHARM_TOPICBOOK.map(sec=> ({ label: charmSecLabel(sec.h), full: sec.h, build: ()=> charmStaticSecHTML(sec) + bizFigsHTML(sec.figs || []) }));
   let html = charmSubNavHTML('topicbook', items);
   html += '<button class="charmxref" onclick="setCharmTab(\'sextalk\')">下の方へ入る型の話<span class="charmxrefgo">「下の方の話題への入り方」タブで読む ›</span></button>';
   return { html, wiring: [] };
@@ -5414,7 +5484,7 @@ const CHARM_EXPERIENCED = [
 ];
 function renderCharmExperienced(){
   bizFigStore = [];
-  const items = CHARM_EXPERIENCED.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> charmStaticSecHTML(sec) + bizFigsHTML(sec.figs || []) }));
+  const items = CHARM_EXPERIENCED.map(sec=> ({ label: charmSecLabel(sec.h), full: sec.h, build: ()=> charmStaticSecHTML(sec) + bizFigsHTML(sec.figs || []) }));
   let html = charmSubNavHTML('experienced', items);
   html += '<button class="charmxref" onclick="setCharmTab(\'courtship\')">言葉で距離を詰める側の話<span class="charmxrefgo">「女の口説き方」タブで読む ›</span></button>';
   return { html, wiring: [] };
@@ -5689,7 +5759,7 @@ const CHARM_HOMEINVITE = [
 ];
 function renderCharmHomeinvite(){
   bizFigStore = [];
-  const items = CHARM_HOMEINVITE.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> charmStaticSecHTML(sec) + bizFigsHTML(sec.figs || []) }));
+  const items = CHARM_HOMEINVITE.map(sec=> ({ label: charmSecLabel(sec.h), full: sec.h, build: ()=> charmStaticSecHTML(sec) + bizFigsHTML(sec.figs || []) }));
   let html = charmSubNavHTML('homeinvite', items);
   html += '<button class="charmxref" onclick="setCharmTab(\'experienced\')">誘う前の構造の話<span class="charmxrefgo">「慣れてる人の構造」タブで読む ›</span></button>';
   return { html, wiring: [] };
@@ -5774,7 +5844,7 @@ const CHARM_DIGNITY = [
   ]}
 ];
 function renderCharmDignity(){
-  const items = CHARM_DIGNITY.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> charmStaticSecHTML(sec) }));
+  const items = CHARM_DIGNITY.map(sec=> ({ label: charmSecLabel(sec.h), full: sec.h, build: ()=> charmStaticSecHTML(sec) }));
   let html = charmSubNavHTML('dignity', items);
   html += '<button class="charmxref" onclick="setCharmTab(\'aura\')">オーラを稼ぐ——振る舞いの総和として読まれる側<span class="charmxrefgo">「オーラを稼ぐ」タブで読む ›</span></button>';
   return { html, wiring: [] };
@@ -5803,7 +5873,7 @@ const CHARM_STATURE = [
   ]}
 ];
 function renderCharmStature(){
-  const items = CHARM_STATURE.map(sec=> ({ label: charmSecLabel(sec.h), build: ()=> charmStaticSecHTML(sec) }));
+  const items = CHARM_STATURE.map(sec=> ({ label: charmSecLabel(sec.h), full: sec.h, build: ()=> charmStaticSecHTML(sec) }));
   let html = charmSubNavHTML('stature', items);
   html += '<button class="charmxref" onclick="setCharmTab(\'dignity\')">威厳と神秘——風格は評価の増幅器<span class="charmxrefgo">「威厳と神秘」タブで読む ›</span></button>';
   return { html, wiring: [] };
@@ -6752,8 +6822,12 @@ function renderHumor(){
        Switching items goes through the card list. */
   }
   const sec = secs.find(s=>s.key===charmTab);
+  hidenGrouped.forEach(([g, items])=> items.forEach(s=>{ charmHidenGenreOf[s.key] = g; }));
   const out = (charmTab === 'hiden')
-    ? { html: hidenGrouped.map(([g, items])=> '<h3 class="subhead hidengenre">' + g + '<span class="hidencount">' + items.length + '件</span></h3><div class="hidengrid">' + items.map(s=> '<button class="hidencard" onclick="setCharmTab(\'' + s.key + '\')"><span class="hidenname">' + s.label + '</span><span class="hidengo">›</span></button>').join('') + '</div>').join(''), wiring: [] }
+    ? { html: hidenGrouped.map(([g, items])=> '<button class="subhead hidengenre hidengenrebtn' + (charmHidenOpenGenre === g? ' open': '') + '" aria-expanded="' + (charmHidenOpenGenre === g) + '" onclick="charmToggleHidenGenre(\'' + g + '\')"><span>' + g + '</span><span class="hidencount">' + items.length + '件</span><span class="hidengenrechev">›</span></button>'
+        + (charmHidenOpenGenre === g
+          ? '<div class="hidengrid">' + items.map(s=> '<button class="hidencard" onclick="setCharmTab(\'' + s.key + '\')"><span class="hidenname">' + s.label + '</span><span class="hidengo">›</span></button>').join('') + '</div>'
+          : '')).join(''), wiring: [] }
     : sec.render();
   if(inHiden && charmTab !== 'hiden'){
     const genreOf = (hidenGrouped.find(([, items])=> items.some(s=> s.key === charmTab)) || [''])[0];
