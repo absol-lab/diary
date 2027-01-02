@@ -6460,7 +6460,7 @@ function stProfileTextVal(){
    still pushes through the private profile sync. */
 function stCareerBodyHTML(val){
   return String(val || '').trim()
-    ? esc(val).replace(/^【[^】\n]+】$/gm, m=> '<strong class="stcareerhead">' + m + '</strong>').replace(/\n/g, '<br>')
+    ? esc(String(val).trim().replace(/\n[ \t]*\n+/g, '\n')).replace(/^【[^】\n]+】$/gm, m=> '<strong class="stcareerhead">' + m + '</strong>').replace(/\n/g, '<br>')
     : '<span class="stempty">（まだ書かれていない）</span>';
 }
 function stOpenCareer(){
