@@ -7006,11 +7006,9 @@ function renderCharmPeople(){
     + '<button class="pfmemobtn pfmemobandbtn" onclick="peopleNameSave(\'' + person.id + '\')">保存</button></div></div>';
   PEOPLE_CATS.forEach(([cat, label])=>{
     const items = (person.cats[cat] || []).filter(it=> !it.del && it.t);
-    h += '<h3 class="subhead">' + label + (items.length? '　' + items.length + '件': '') + '</h3>';
-    h += '<div class="pfmemopanel"><div class="pfmemobandrow">'
-      + '<textarea id="peoplenew-' + cat + '" class="pfmemoband" rows="1" maxlength="4000" placeholder="' + label + 'を追加" onkeydown="peopleBandKey(event,\'' + person.id + '\',\'' + cat + '\',null)"></textarea>'
+    h += '<div class="pfmemopanel peoplecatpanel"><div class="pfmemobandrow">'
+      + '<textarea id="peoplenew-' + cat + '" class="pfmemoband" rows="1" maxlength="4000" aria-label="' + label + '" placeholder="' + label + 'を追加' + (items.length? '（' + items.length + '件）': '') + '" onkeydown="peopleBandKey(event,\'' + person.id + '\',\'' + cat + '\',null)"></textarea>'
       + '<button class="pfmemobtn pfmemobandbtn" onclick="peopleItemAdd(\'' + person.id + '\',\'' + cat + '\')">追加</button></div>';
-    if(!items.length) h += '<div class="pfmemotext pfmemoempty" style="margin-top:8px">まだありません</div>';
     items.forEach(it=>{
       const key = person.id + '|' + cat + '|' + it.id;
       if(peopleEditKey === key){

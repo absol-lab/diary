@@ -528,3 +528,6 @@ div.stprofph { cursor:default; }
 #view-charm .peoplecount { flex:none; font-size:12px; color:var(--muted); }
 #view-charm .peoplegogo { flex:none; font-size:18px; color:var(--muted); }
 #view-charm .peopleaddbtn { display:block; width:calc(100% - 8px); margin:16px 4px 24px; min-height:48px; font-size:14px; }
+
+/* v7.589: 人物メモ詳細の欄を詰める（題名は入力欄の透けた文字のみ） */
+#view-charm .peoplecatpanel { margin:8px 4px; }
