@@ -5794,15 +5794,50 @@ function stProfileTextVal(){
 }
 /* Merged profile text is prose, not a bullet item: no ・ marker,
    paragraphs keep their line breaks. */
+/* v7.582 (2027-01-02 「経歴自由らんは自由らん消していいよ。
+   中身もっと行間とか詰めたり文字小さくしてコンパクトに。
+   そのあと経歴っていうボタンに収めて」): the free-field label
+   is gone; the profile page carries only a 経歴 button and the
+   resume opens in a bottom sheet (pull down / backdrop to
+   close, no close button), compact type, edit inside the
+   sheet. The stored text itself is unchanged (the old merged
+   field stays the source; nothing is deleted), and saving
+   still pushes through the private profile sync. */
+function stCareerBodyHTML(val){
+  return String(val || '').trim()
+    ? esc(val).replace(/^【[^】\n]+】$/gm, m=> '<strong class="stcareerhead">' + m + '</strong>').replace(/\n/g, '<br>')
+    : '<span class="stempty">（まだ書かれていない）</span>';
+}
+function stOpenCareer(){
+  if(typeof openSheet !== 'function') return;
+  openSheet('<h3>経歴</h3>'
+    + '<p class="bodytext bizp stprofiletext stcareertext">' + stCareerBodyHTML(stProfileTextVal()) + '</p>'
+    + '<button class="sheetbtn" onclick="stCareerEdit()">編集</button>');
+}
+function stCareerEdit(){
+  if(typeof openSheet !== 'function') return;
+  openSheet('<h3>経歴</h3>'
+    + '<textarea id="stCareerIn" class="stinput sttext stcareeredit" rows="16">' + esc(stProfileTextVal()) + '</textarea>'
+    + '<button class="sheetbtn primary" onclick="stCareerSave()">保存</button>');
+  const el = $('stCareerIn'); if(el) el.focus();
+}
+function stCareerSave(){
+  const el = $('stCareerIn'); if(!el) return;
+  if(!storeSet('zukan.stProfileText', el.value.trim())){
+    if(typeof sheetInfo === 'function') sheetInfo('保存', '端末の保存容量がいっぱいで、保存できませんでした。書いた内容はそのまま残してある。');
+    return;
+  }
+  storeDel('zukan.stCareer'); storeDel('zukan.stProfileFree');
+  if(typeof closeSheet === 'function') closeSheet();
+  stRerender();
+  stProfileSyncPush();
+}
 function stProfileTextCard(){
   const val = stEditing && stDraft? stDraft.profileText: stProfileTextVal();
   if(stEditing){
-    return '<div class="modelcard"><div class="modelname">経歴・自由欄</div><textarea id="stProfileTextIn" class="stinput sttext" rows="14">' + esc(val) + '</textarea></div>';
+    return '<div class="modelcard"><div class="modelname">経歴</div><textarea id="stProfileTextIn" class="stinput sttext" rows="14">' + esc(val) + '</textarea></div>';
   }
-  const body = String(val || '').trim()
-    ? esc(val).replace(/^【[^】\n]+】$/gm, m=> '<strong>' + m + '</strong>').replace(/\n/g, '<br>')
-    : '<span class="stempty">（まだ書かれていない）</span>';
-  return '<div class="modelcard"><div class="modelname">経歴・自由欄</div><p class="bodytext bizp stprofiletext">' + body + '</p></div>';
+  return '<button class="modelcard stcareerbtn" onclick="stOpenCareer()"><span class="modelname">経歴</span><span class="stcareergo">›</span></button>';
 }
 function stProfilePhotoVal(){
   const v = storeGet('zukan.stProfilePhoto');

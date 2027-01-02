@@ -426,6 +426,13 @@
 #view-charm .hidenchapwrap .gsecrow { flex:1; min-width:0; }
 #view-charm .hidenback { flex:0 0 auto; font-weight:700; min-height:36px; padding:7px 14px; border:1px solid var(--line); box-shadow:inset 0 1px 0 rgba(255,255,255,.5), inset 0 -1px 0 rgba(0,0,0,.25); }
 #view-charm .stprofiletext { line-height:1.6; }
+/* v7.582: career behind a button; compact resume in the sheet */
+#view-charm .stcareerbtn { display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; cursor:pointer; font-family:inherit; color:inherit; }
+#view-charm .stcareergo { font-size:20px; color:var(--muted); line-height:1; }
+.sheet .stcareertext { font-size:12.5px; line-height:1.45; padding:10px 12px; margin:0 0 12px; background:var(--tex-paper, #ffffff); color:#16130d; border:1px solid var(--line); }
+.sheet .stcareerhead { display:block; margin:8px 0 2px; font-size:13px; }
+.sheet .stcareerhead:first-child { margin-top:0; }
+.sheet textarea.stcareeredit { width:100%; box-sizing:border-box; font-size:16px; line-height:1.5; }
 #view-charm .stprofph { -webkit-touch-callout:none; user-select:none; }
 #view-charm .stprofph img { object-position:50% 20%; }
 #view-charm .stprofname { font-size:19px; overflow-wrap:anywhere; }
