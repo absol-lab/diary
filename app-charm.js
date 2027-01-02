@@ -3787,7 +3787,13 @@ const CHARM_ALLURE = [
   } }
 ];
 function charmOpenMaterial(url){
-  location.href = 'brave://open-url?url=' + encodeURIComponent(url) + '&private=true';
+  /* v7.574 (2027-01-02): his instruction — material cards
+     open straight in the X app, not via Brave. twitter://
+     is the X app's own scheme; if the app is absent the
+     page stays visible and we fall back to the web URL. */
+  const m = String(url).match(/\/status\/(\d+)/);
+  if(!m){ window.open(url, '_blank'); return; }
+  location.href = 'twitter://status?id=' + m[1];
   setTimeout(()=>{ if(document.visibilityState === 'visible') window.open(url, '_blank'); }, 1200);
 }
 function renderCharmAllure(){
