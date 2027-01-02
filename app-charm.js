@@ -7001,7 +7001,7 @@ function renderCharmPeople(){
   }
   let h = '<div class="hidencrumb">人物メモ › <b>' + esc(person.name || '名前未入力') + '</b></div>';
   h += '<button class="gsec hidenback" onclick="peopleBack()">‹ 戻る</button>';
-  h += '<div class="pfmemopanel"><div class="pfmemobandrow">'
+  h += '<div class="pfmemopanel peoplenamepanel"><div class="pfmemobandrow">'
     + '<input id="peoplenamein" class="pfmemoband" type="text" maxlength="60" placeholder="名前" value="' + escA(person.name) + '" onkeydown="if(event.key===\'Enter\'&&!event.isComposing){event.preventDefault();peopleNameSave(\'' + person.id + '\')}">'
     + '<button class="pfmemobtn pfmemobandbtn" onclick="peopleNameSave(\'' + person.id + '\')">保存</button></div></div>';
   PEOPLE_CATS.forEach(([cat, label])=>{
@@ -7012,18 +7012,18 @@ function renderCharmPeople(){
     items.forEach(it=>{
       const key = person.id + '|' + cat + '|' + it.id;
       if(peopleEditKey === key){
-        h += '<div class="pfmemoitem editing"><textarea id="peopleeditin" class="pfmemoband" rows="2" maxlength="4000" onkeydown="peopleBandKey(event,\'' + person.id + '\',\'' + cat + '\',\'' + it.id + '\')">' + esc(it.t) + '</textarea>'
+        h += '<div class="pfmemoitem peopleitem editing"><textarea id="peopleeditin" class="pfmemoband" rows="2" maxlength="4000" onkeydown="peopleBandKey(event,\'' + person.id + '\',\'' + cat + '\',\'' + it.id + '\')">' + esc(it.t) + '</textarea>'
           + '<div class="pfmemorow"><button class="pfmemobtn on" onclick="peopleItemSave(\'' + person.id + '\',\'' + cat + '\',\'' + it.id + '\')">保存</button>'
           + '<button class="pfmemobtn" onclick="peopleItemCancel()">やめる</button>'
           + '<button class="pfmemobtn pfmemodelbtn" onclick="peopleItemDelete(\'' + person.id + '\',\'' + cat + '\',\'' + it.id + '\')">' + (peopleDelArm === key? '本当に削除': '削除') + '</button></div></div>';
       } else {
-        h += '<div class="pfmemoitem"><div class="pfmemotext">' + esc(it.t) + '</div>'
+        h += '<div class="pfmemoitem peopleitem"><div class="pfmemotext">' + esc(it.t) + '</div>'
           + '<button class="pfmemobtn pfmemoeditbtn" onclick="peopleItemEdit(\'' + person.id + '\',\'' + cat + '\',\'' + it.id + '\')">編集</button></div>';
       }
     });
     h += '</div>';
   });
-  h += '<button class="pfmemobtn pfmemodelbtn peopleaddbtn" onclick="peopleDelete(\'' + person.id + '\')">'
+  h += '<button class="pfmemobtn pfmemodelbtn peopleaddbtn peopledelbtn" onclick="peopleDelete(\'' + person.id + '\')">'
     + (peopleDelArm === 'person:' + person.id? '本当にこの人を削除': 'この人を削除') + '</button>';
   return { html: h, wiring: [] };
 }

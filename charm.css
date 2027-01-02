@@ -531,3 +531,19 @@ div.stprofph { cursor:default; }
 
 /* v7.589: 人物メモ詳細の欄を詰める（題名は入力欄の透けた文字のみ） */
 #view-charm .peoplecatpanel { margin:8px 4px; }
+
+/* v7.590: 人物メモ詳細の行を1行分の縦幅に詰める（入力欄16pxは維持） */
+#view-charm .peoplenamepanel { margin:8px 4px; }
+#view-charm .peoplenamepanel .pfmemobandrow,
+#view-charm .peoplecatpanel .pfmemobandrow { gap:6px; }
+#view-charm .peoplenamepanel .pfmemoband,
+#view-charm .peoplecatpanel .pfmemoband { padding:6px 10px; line-height:1.4; }
+#view-charm .peoplenamepanel .pfmemobtn.pfmemobandbtn,
+#view-charm .peoplecatpanel .pfmemobtn.pfmemobandbtn { flex:0 0 56px; min-height:36px; }
+#view-charm .peopleitem { align-items:center; gap:6px; margin-top:6px; padding:6px 8px 6px 10px; }
+#view-charm .peopleitem .pfmemotext { line-height:1.45; }
+#view-charm .peopleitem .pfmemobtn.pfmemoeditbtn { min-height:34px; padding:4px 10px; font-size:12.5px; }
+#view-charm .peopleitem.editing { align-items:stretch; }
+#view-charm .peopleitem .pfmemorow { margin-top:6px; }
+#view-charm .peopleitem .pfmemorow .pfmemobtn { min-height:36px; padding:5px 0; }
+#view-charm .peopledelbtn { min-height:40px; margin:12px 4px 20px; }
