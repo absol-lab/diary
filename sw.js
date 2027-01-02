@@ -14,7 +14,7 @@ var CACHE = 'damplow-assets-v1';
    the old hand-written arrays (app-charm.js exempt). A
    missing comma in this hand-written list broke sw.js
    once (v7.122); names-only rows cannot do that. */
-var SHELL_Q = '7582';
+var SHELL_Q = '7583';
 /* v7.486: world bundle pinned to its own version (see index.html
    WORLD_Q); bump both only when hv-world.js itself changes. */
 var WORLD_Q = '7570';
@@ -25,7 +25,7 @@ var SHELL = [
   'hv-world.js','app-bgm.js','app-sc2000.js','app-assets.js',
   'app-bgm-tracks.js','app-notifications.js','app-charm.js','hvpage.css','app-hvpage.js'
 ].map(function (n) {
-  return n + '?v=' + (n === 'app-charm.js' ? '7582'
+  return n + '?v=' + (n === 'app-charm.js' ? '7583'
     : n === 'hv-world.js' ? WORLD_Q : SHELL_Q);
 });
 var PAYLOADS = [

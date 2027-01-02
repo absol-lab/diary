@@ -5154,10 +5154,54 @@ function renderCharmTopicbook(){
   html += '<button class="charmxref" onclick="setCharmTab(\'sextalk\')">下の方へ入る型の話<span class="charmxrefgo">「下の方の話題への入り方」タブで読む ›</span></button>';
   return { html, wiring: [] };
 }
+/* v7.583 (2027-01-02 「全部書いたのを積むんじゃなくて、
+   詳しいことは押したら表示するようにして」): item-style
+   sections (paras headed 【name】 -- topic book, episodes,
+   sexual-topic entries) render as a compact 3-column card
+   grid, name only; the detail (切り出し/深め方/注意 etc.)
+   opens in a bottom sheet (pull down / backdrop to close,
+   no close button), so the list scroll position is untouched.
+   Condition cards (sec.cards) join the same grid. Prose
+   chapters keep their paragraphs: they are read in flow, one
+   chapter at a time behind the chapter pills, and cutting
+   them into cards would break the argument. */
+let charmCardStore = [];
+function charmCardDetailHTML(body){
+  return charmRubyHTML(body)
+    .replace(/(切り出し|深め方|注意|転機|言い方|反応|合意|その後|条件|失敗|入口|引き方|見分け方|深め|感覚へ)([：:])/g,
+      '<br><strong>$1$2</strong>')
+    .replace(/^<br>/, '');
+}
+function charmOpenCard(i){
+  const c = charmCardStore[i];
+  if(!c || typeof openSheet !== 'function') return;
+  openSheet('<h3>' + esc(c.name) + '</h3>'
+    + '<p class="bodytext bizp charmcarddetail">' + c.html + '</p>');
+}
+function charmCardGridHTML(cards){
+  if(!cards.length) return '';
+  return '<div class="charmcardgrid">' + cards.map(c=>{
+    const i = charmCardStore.push(c) - 1;
+    return '<button class="charmcard" onclick="charmOpenCard(' + i + ')"><span class="charmcardname">' + esc(c.name) + '</span></button>';
+  }).join('') + '</div>';
+}
 function charmStaticSecHTML(sec){
+  charmCardStore = [];
   let html = '<h3 class="subhead">' + esc(sec.h) + '</h3>';
-  (sec.paras || []).forEach(p=>{ html += '<p class="bodytext bizp">' + charmRubyHTML(p) + '</p>'; });
-  if(sec.cards) sec.cards.forEach(c=>{ html += '<div class="modelcard"><div class="modelname">' + esc(c.name) + '</div><ul class="modelpts">' + c.pts.map(p=> '<li>' + esc(p) + '</li>').join('') + '</ul></div>'; });
+  let pending = [];
+  const flush = ()=>{ html += charmCardGridHTML(pending); pending = []; };
+  (sec.paras || []).forEach(p=>{
+    const m = String(p).match(/^【([^】]+)】([\s\S]*)$/);
+    if(m) pending.push({ name: m[1], html: charmCardDetailHTML(m[2].trim()) });
+    else { flush(); html += '<p class="bodytext bizp">' + charmRubyHTML(p) + '</p>'; }
+  });
+  flush();
+  if(sec.cards && sec.cards.length){
+    html += charmCardGridHTML(sec.cards.map(c=>({
+      name: c.name,
+      html: '<ul class="modelpts charmcardpts">' + c.pts.map(pt=> '<li>' + esc(pt) + '</li>').join('') + '</ul>'
+    })));
+  }
   (sec.tail || []).forEach(p=>{ html += '<p class="bodytext bizp">' + charmRubyHTML(p) + '</p>'; });
   return html;
 }

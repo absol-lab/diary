@@ -1,7 +1,7 @@
 /* Damplow: split from index.html in v5.23 (2026-12-14). Classic script, loaded in the original order; globals and localStorage keys unchanged. */
 'use strict';
 /* ================= self update ================= */
-const APP_VERSION='7.582';
+const APP_VERSION='7.583';
 { const vb=$('verbadge'); if(vb) vb.textContent='v'+APP_VERSION; }
 /* v5.39: bottom-right version badge removed (2026-12-14).
    Header version (verbadge) and SimCity title-bar version remain. */
